@@ -10,6 +10,7 @@ import { Hinweisbox } from "./ui/Bausteine";
 import { DatumFeld, Feld, Formular, GeheimFeld, Haken, LangFeld, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { Aufzeichnung, Dienststatus, Felder, HeishaWerte, Pumpenkennlinie, RaumFeld, type Testergebnis } from "./QuellenTeile";
 import { GRUPPEN, ROLLEN, anbindung, darfVerknuepfen, freieAnbindung, freieFelder, hatIntervall, istEmu, rolle, rolleWechseln, type Eingabe, type Quelle } from "./quellenModell";
+import { EntitaetFeld } from "./HaEntitaet";
 import { sende } from "./wpSteuerung";
 
 type Setzen = (p: Partial<Quelle>) => void;
@@ -54,10 +55,10 @@ function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
 
 function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
   const wp = s.deviceType === "heatpump", art = anbindung(s), ac = s.role === "acBattery";
-  const optionen: Array<[string, string]> = wp ? [["rest", "HTTP, eigene Felder"], ["heishamon", "HeishaMon über HTTP"], ["heishamon-mqtt", "HeishaMon über MQTT"]] : [["rest", "HTTP (JSON)"], ["mqtt", "MQTT"], ["udp", "Marstek über UDP"], ["modbus", "Modbus TCP"]];
+  const optionen: Array<[string, string]> = wp ? [["rest", "HTTP, eigene Felder"], ["heishamon", "HeishaMon über HTTP"], ["heishamon-mqtt", "HeishaMon über MQTT"], ["homeassistant", "Home Assistant"]] : [["rest", "HTTP (JSON)"], ["mqtt", "MQTT"], ["homeassistant", "Home Assistant"], ["udp", "Marstek über UDP"], ["modbus", "Modbus TCP"]];
   return (
     <Formular>
-      <WahlFeld label="Anbindung" wert={art} optionen={optionen} onChange={(v) => set(wp ? { wpAnbindung: v as Quelle["wpAnbindung"], connection: v === "heishamon-mqtt" ? "mqtt" : "rest" } : { connection: v as Quelle["connection"] })} />
+      <WahlFeld label="Anbindung" wert={art} optionen={optionen} onChange={(v) => set(v === "homeassistant" ? { connection: "homeassistant", ...(wp ? { wpAnbindung: "rest" as const } : {}) } : wp ? { wpAnbindung: v as Quelle["wpAnbindung"], connection: v === "heishamon-mqtt" ? "mqtt" : "rest" } : { connection: v as Quelle["connection"] })} />
       {(art === "udp" || art === "modbus") && <>
         {art === "modbus" && <WahlFeld label="Gerät" wert={s.modbusModel ?? "venus-v3"} optionen={[["venus-v3", "Marstek Venus A, D, E (Gen 3)"], ["venus-e-v12", "Marstek Venus E (Gen 1, 2)"], ["anker-m1", "Anker Solix"]]} onChange={(modbusModel) => set({ modbusModel })} />}
         <TextFeld label="Adresse" wert={s.url} platzhalter="192.168.1.150" onChange={(url) => set({ url })} />
@@ -68,6 +69,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
         <WahlFeld label="Anmeldung" wert={s.authType ?? "none"} optionen={[["none", "keine"], ["bearer", "Bearer-Token"]]} onChange={(authType) => set({ authType })} />
         {s.authType === "bearer" && <GeheimFeld label="Token" wert={s.bearerToken ?? ""} onChange={(bearerToken) => set({ bearerToken })} />}
       </>}
+      {art === "homeassistant" && <p className="ui-neben" style={{ gridColumn: "1 / -1", margin: 0 }}>FLUX liest die unten gewählten Entitäten. Die Verbindung richtest du unter <a href="#/homeassistant">Home Assistant</a> ein.{s.role === "grid" && " Für die Regelung von Speichern muss der Zähler mindestens alle 30 Sekunden einen neuen Wert melden. Sicherer ist es, ihn direkt an FLUX anzubinden."}</p>}
       {art === "mqtt" && <>
         <TextFeld label="Topic" wert={s.mqttTopic ?? ""} platzhalter="tele/geraet/SENSOR" hinweis="Enthält die Nachricht nur eine Zahl, lautet der Pfad „value“." onChange={(mqttTopic) => set({ mqttTopic })} />
         <MqttZugang s={s} set={(p) => set({ ...p })} />
@@ -124,7 +126,7 @@ export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaend
           <button type="button" className="ui-btn" onClick={() => set({ powerCorrections: [...korr, { sourceId: "", sign: "-" }] })}>Quelle hinzufügen</button></>}
       </details>}
 
-      {!r.geraet && !istEmu(s.role) && <Haken an={!!s.switchable} label={<>Gerät ist schaltbar<span className="ui-neben" style={{ display: "block" }}>Für Shelly mit Schaltausgang, auch ältere Modelle. Reine Messgeräte wie Shelly PM Mini können nicht schalten.</span></>} onChange={(switchable) => set({ switchable })} />}
+      {!r.geraet && !istEmu(s.role) && s.connection === "homeassistant" ? <Formular><EntitaetFeld label="Schalter" breit wert={s.haSchalter ?? ""} schalter hinweis="leer lassen, wenn FLUX nicht schalten soll" onChange={(haSchalter) => set({ haSchalter: haSchalter || undefined, switchable: !!haSchalter })} /></Formular> : !r.geraet && !istEmu(s.role) && <Haken an={!!s.switchable} label={<>Gerät ist schaltbar<span className="ui-neben" style={{ display: "block" }}>Für Shelly mit Schaltausgang, auch ältere Modelle. Reine Messgeräte wie Shelly PM Mini können nicht schalten.</span></>} onChange={(switchable) => set({ switchable })} />}
 
       <details className="qu-mehr"><summary>Darstellung, Abfrage und Links</summary>
         <div className="ui-zwischen">Symbol</div><IconPicker value={s.icon ?? ""} onChange={(icon) => set({ icon })} defaultIcon={effectiveIcon({ role: s.role, deviceType: s.deviceType })} />

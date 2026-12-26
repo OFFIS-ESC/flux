@@ -11,7 +11,7 @@ export type Metric = "power" | "energyTotal" | "energyReturnTotal" | "gridInTota
 export interface SourceField { metric: Metric; jsonPath: string; label: string; unit: string; scale?: number; valueType?: "number" | "bool" | "string" }
 export interface Quelle extends MqttFelder {
   id: string; label: string; role: string; url: string; enabled: boolean; intervalSec: number; timeoutMs: number; fields: SourceField[];
-  deviceType?: string; icon?: string; room?: string; connection?: "rest" | "mqtt" | "udp" | "modbus"; authType?: "none" | "bearer"; bearerToken?: string; mqttTopic?: string;
+  deviceType?: string; icon?: string; room?: string; connection?: "rest" | "mqtt" | "udp" | "modbus" | "homeassistant"; haSchalter?: string; authType?: "none" | "bearer"; bearerToken?: string; mqttTopic?: string;
   modbusPort?: number; modbusUnitId?: number; modbusModel?: string; acModel?: string; acUdpPort?: number;
   zendureAppKey?: string; zendureSerial?: string; zendureMaxChargeW?: number; zendureMaxDischargeW?: number;
   powerCorrections?: Array<{ sourceId: string; sign: "+" | "-" }>; powerSourceId?: string; subordinateOf?: string; pvTarget?: "ac" | "dc"; energySource?: "counter" | "integrated";
@@ -79,11 +79,12 @@ export const istEmu = (v: string) => v === "grid42cEmu" || v === "gridEmu";
 
 // Tatsächliche Anbindung. Ältere Marstek-Speicher ohne Angabe gelten als UDP.
 export function anbindung(s: Quelle): string {
+  if (s.connection === "homeassistant") return "homeassistant";
   if (s.deviceType === "heatpump") return s.wpAnbindung ?? "rest";
   return s.connection ?? (s.role === "acBattery" && (s.acModel ?? "marstek-venus") === "marstek-venus" ? "udp" : "rest");
 }
 export const freieAnbindung = (s: Quelle) => !istEmu(s.role) && s.role !== "dcBattery" && !rolle(s.role).geraet;
-export const freieFelder = (s: Quelle) => freieAnbindung(s) && !(s.deviceType === "heatpump" ? anbindung(s) !== "rest" : s.role === "acBattery" && ["udp", "modbus"].includes(anbindung(s)));
+export const freieFelder = (s: Quelle) => freieAnbindung(s) && !(s.deviceType === "heatpump" ? !["rest", "homeassistant"].includes(anbindung(s)) : s.role === "acBattery" && ["udp", "modbus"].includes(anbindung(s)));
 export const hatIntervall = (s: Quelle) => !["dcBattery", "entsoe", "weather"].includes(s.role);
 export const darfVerknuepfen = (s: Quelle) => !!s.powerSourceId || !!s.subordinateOf || (!istEmu(s.role) && !["entsoe", "weather", "fuel", "pleosVehicle", "smgw", "ccuHub", "hueBridge", "securitySpy"].includes(s.role));
 

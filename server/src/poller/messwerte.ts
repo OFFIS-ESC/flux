@@ -4,6 +4,7 @@
 // Zuletzt gelesene Messwerte je Quelle und ob sie noch frisch sind.
 
 import * as db from "../db.js";
+import { haAlter } from "../homeassistant/eingang.js";
 import type { SourceConfig } from "../sources.js";
 import { getSources, sources } from "./zustand.js";
 
@@ -113,6 +114,8 @@ export function isFreshForControl(id: string): boolean {
   const ls = sourceStatus[id]?.lastSuccess;
   if (ls == null) return false; // noch nie erfolgreich gelesen -> nicht regeltauglich
   const cfg = sources.find((s) => s.id === id);
+  // Aus Home Assistant kommt der letzte Wert auch dann, wenn der Zähler längst schweigt.
+  if (cfg?.connection === "homeassistant" && (haAlter(cfg) ?? Infinity) > 30_000) return false;
   const pollMs = Math.max(2, cfg?.intervalSec ?? 5) * 1000;
   const maxAgeMs = Math.min(30_000, Math.max(10_000, pollMs * 2));
   return Date.now() - ls <= maxAgeMs;

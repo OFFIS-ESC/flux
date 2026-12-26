@@ -4,6 +4,7 @@
 // Schnittstellen zur Anbindung an Home Assistant. Das Passwort wird nie zurückgegeben.
 
 import { Router } from "express";
+import { einKonfig, eingangStand, haEntitaeten, pruefeEingang, schlageVor, speichereEingang, starteEingang, type EinKonfig } from "../homeassistant/eingang.js";
 import { haKonfig, haStand, pruefeBroker, raeumeHa, speichereHa, starteHomeAssistant, type HaKonfig } from "../homeassistant.js";
 
 export const router = Router();
@@ -25,3 +26,10 @@ router.post("/api/homeassistant", async (req, res) => {
 });
 router.post("/api/homeassistant/pruefen", async (req, res) => res.json(await pruefeBroker({ ...haKonfig(), ...eingabe(req.body) })));
 router.post("/api/homeassistant/entfernen", async (_req, res) => { const r = await raeumeHa(); res.status(r.ok ? 200 : 409).json(r.ok ? haStand() : r); });
+
+// ---- Geräte aus Home Assistant in FLUX nutzen ----
+const einEingabe = (b: any): Partial<EinKonfig> => ({ ...(typeof b?.an === "boolean" ? { an: b.an } : {}), ...(typeof b?.adresse === "string" ? { adresse: b.adresse.trim().slice(0, 300) } : {}), ...(typeof b?.token === "string" && b.token.trim() ? { token: b.token.trim() } : {}) });
+router.get("/api/homeassistant/eingang", (_req, res) => res.json({ ok: true, ...eingangStand() }));
+router.post("/api/homeassistant/eingang", async (req, res) => { const r = speichereEingang(einEingabe(req.body)); if (!r.ok) return void res.status(400).json(r); await starteEingang(); res.json({ ok: true, ...eingangStand() }); });
+router.post("/api/homeassistant/eingang/pruefen", async (req, res) => res.json(await pruefeEingang({ ...einKonfig(), ...einEingabe(req.body) })));
+router.get("/api/homeassistant/entitaeten", async (_req, res) => { const e = await haEntitaeten(); res.json({ ok: true, verbunden: eingangStand().verbunden, entitaeten: e, geraete: schlageVor(e) }); });

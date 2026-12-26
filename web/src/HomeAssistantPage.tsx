@@ -12,6 +12,31 @@ interface Stand { konfig: { an: boolean; adresse: string; benutzer: string; prae
 type Entwurf = { adresse: string; benutzer: string; praefix: string; passwort: string };
 const P = "/api/homeassistant";
 
+// Geräte aus Home Assistant in FLUX nutzen: Adresse und Zugriffstoken.
+interface EinStand { an: boolean; adresse: string; tokenGesetzt: boolean; verbunden: boolean; version: string | null; entitaeten: number; fehler: { text: string; tun?: string } | null }
+function Eingang({ melde }: { melde: (m: Rueckmeldung) => void }) {
+  const [d, setD] = useState<EinStand | null>(null), [e, setE] = useState<{ adresse: string; token: string } | null>(null), [busy, setBusy] = useState(false);
+  const E = `${P}/eingang`, nimm = (j: any, neu = false) => { if (typeof j?.tokenGesetzt !== "boolean") return; setD(j); setE((x) => (x && !neu ? x : { adresse: j.adresse, token: "" })); };
+  useEffect(() => { const lade = () => fetch(E).then((r) => r.json()).then((j) => nimm(j)).catch(() => { /* die Seite zeigt den Ausfall schon an */ }); lade(); const t = setInterval(lade, 5000); return () => clearInterval(t); }, []);
+  if (!d || !e) return null;
+  const setze = async (body: object, gut: string) => { setBusy(true); const r = await sende(E, body); setBusy(false); if (r.ok) nimm(r, true); melde(r.ok ? { ok: true, text: gut } : { ok: false, text: r.error }); };
+  const verbinde = async () => { setBusy(true); const r = await sende(`${E}/pruefen`, e); setBusy(false); if (!r.ok) return melde({ ok: false, text: `${r.error}. ${r.tun ?? ""}` }); await setze({ ...e, an: true }, "Verbunden. Jetzt kannst du Geräte aus Home Assistant als Quellen hinzufügen."); };
+  const geaendert = e.adresse !== d.adresse || !!e.token;
+  return (
+    <Karte titel="Geräte aus Home Assistant nutzen" rechts={<span className={`ui-marke${d.verbunden ? " an" : ""}`}>{d.verbunden ? "verbunden" : d.an ? "nicht verbunden" : "aus"}</span>}>
+      {d.an && !d.verbunden && d.fehler && <Hinweisbox art="fehler">{d.fehler.text}. {d.fehler.tun} FLUX versucht es weiter.</Hinweisbox>}
+      {!d.tokenGesetzt && <ol className="ha-schritte"><li>Lege in Home Assistant am besten einen eigenen Benutzer für FLUX an und melde dich damit an.</li><li>Öffne unten links sein Profil, dort <i>Sicherheit, Langlebige Zugriffstoken</i>, und erzeuge ein Token.</li><li>Trage es hier zusammen mit der Adresse von Home Assistant ein.</li></ol>}
+      <Formular><TextFeld label="Home Assistant" wert={e.adresse} platzhalter="192.168.1.5" hinweis="Adresse, ohne Angabe mit Port 8123" onChange={(adresse) => setE({ ...e, adresse })} /><GeheimFeld label="Zugriffstoken" breit wert={e.token} platzhalter={d.tokenGesetzt ? "gespeichert" : ""} onChange={(token) => setE({ ...e, token })} /></Formular>
+      {d.verbunden && <p className="ui-neben">Home Assistant {d.version}, {d.entitaeten} Entitäten. Geschaltet wird nur, was du bei einer Quelle als Schalter auswählst. Schlösser, Alarmanlagen und Tore kann FLUX nicht schalten.</p>}
+      <div className="ui-reihe ui-abstand">
+        {(!d.an || geaendert) && <button type="button" className="ui-btn haupt" disabled={busy || !e.adresse.trim() || !(e.token.trim() || d.tokenGesetzt)} onClick={verbinde}>{busy ? "Einen Moment …" : d.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}</button>}
+        {d.verbunden && !geaendert && <a className="ui-btn haupt" href="#/quellen" onClick={() => window.sessionStorage.setItem("fluxHaAuswahl", "1")}>Geräte hinzufügen</a>}
+        {d.an && <button type="button" className="ui-btn" disabled={busy} onClick={() => setze({ an: false }, "Verbindung beendet. Quellen aus Home Assistant liefern jetzt keine Werte.")}>Verbindung beenden</button>}
+      </div>
+    </Karte>
+  );
+}
+
 export function HomeAssistantPage() {
   const [d, setD] = useState<Stand | null>(null), [e, setE] = useState<Entwurf | null>(null), [fehler, setFehler] = useState(false), [busy, setBusy] = useState(false), [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
@@ -34,12 +59,15 @@ export function HomeAssistantPage() {
 
   return (
     <Seite titel="Home Assistant" info={<>
-      <p>FLUX meldet sich in Home Assistant als Gerät an und sendet dorthin seine Werte: Netz, PV, Speicher, Verbraucher, Wärmepumpe, Preise, Prognose und Störungen. Die Zählerstände passen für das Energie-Dashboard.</p>
-      <p>Home Assistant kann FLUX darüber nicht bedienen. Daten von Nachbarn, Kameras, Zugang und Alarmanlage sendet FLUX nie.</p></>}>
+      <p>Es gibt zwei Richtungen, die unabhängig voneinander sind.</p>
+      <p><b>Geräte aus Home Assistant nutzen:</b> Sensoren von dort werden Quellen in FLUX, Schalter werden Ziele für Regeln und Kacheln.</p>
+      <p><b>Werte an Home Assistant senden:</b> FLUX meldet sich dort als Gerät an und sendet dorthin seine Werte: Netz, PV, Speicher, Verbraucher, Wärmepumpe, Preise, Prognose und Störungen. Die Zählerstände passen für das Energie-Dashboard.</p>
+      <p>Home Assistant kann FLUX nicht bedienen. Daten von Nachbarn, Kameras, Zugang und Alarmanlage sendet FLUX nie.</p></>}>
       {fehler && <Hinweisbox art="fehler">Der Stand konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
+      <Eingang melde={setM} />
       {d && e && k && <>
         {d.demo && <Hinweisbox>In der Demo gibt es keine Verbindung nach außen. Hier siehst du nur, welche Geräte FLUX senden würde.</Hinweisbox>}
-        <Karte titel="Verbindung" rechts={<span className={`ui-marke${d.verbunden ? " an" : ""}`}>{d.verbunden ? "verbunden" : k.an ? "nicht verbunden" : "aus"}</span>}>
+        <Karte titel="Werte an Home Assistant senden" rechts={<span className={`ui-marke${d.verbunden ? " an" : ""}`}>{d.verbunden ? "verbunden" : k.an ? "nicht verbunden" : "aus"}</span>}>
           {k.an && !d.verbunden && d.fehler && <Hinweisbox art="fehler">{d.fehler.text}. {d.fehler.tun} FLUX versucht es weiter.</Hinweisbox>}
           {!k.adresse && <ol className="ha-schritte"><li>Installiere in Home Assistant die App „Mosquitto broker“ und starte sie.</li><li>Lege dort unter <i>Einstellungen, Personen, Benutzer</i> einen Benutzer für FLUX an, zum Beispiel „flux“.</li><li>Füge unter <i>Einstellungen, Geräte &amp; Dienste</i> die Integration „MQTT“ hinzu, falls Home Assistant sie nicht schon anbietet.</li><li>Trage hier die Adresse von Home Assistant und den Benutzer ein.</li></ol>}
           <Formular>
@@ -56,7 +84,7 @@ export function HomeAssistantPage() {
           </div>
         </Karte>
         {d.verbunden && <Kennzahlen><Kennzahl label="Geräte" wert={String(an.length)} /><Kennzahl label="Werte" wert={String(an.reduce((a, g) => a + g.werte, 0))} neben="manche sind in Home Assistant zunächst ausgeblendet" /></Kennzahlen>}
-        <Karte titel="Geräte" zusatz="was gesendet wird" info={<p>Jeder Eintrag wird in Home Assistant ein eigenes Gerät. „Zähler“ eignet sich für das Energie-Dashboard. Bindest du ein Gerät dort schon direkt an, schalte es hier aus, sonst taucht es doppelt auf.</p>}>
+        <Karte titel="Gesendete Geräte" info={<p>Jeder Eintrag wird in Home Assistant ein eigenes Gerät. „Zähler“ eignet sich für das Energie-Dashboard. Bindest du ein Gerät dort schon direkt an, schalte es hier aus, sonst taucht es doppelt auf.</p>}>
           {d.geraete.map((g) => <div key={g.id} className="ui-wahlzeile ha-zeile"><div><b>{g.name}</b><div className="ui-neben">{[g.art, g.raum, g.zaehler.length ? `Zähler: ${g.zaehler.join(", ")}` : null, g.da ? null : "liefert gerade nichts"].filter(Boolean).join(" · ")}</div></div>{g.id !== "haus" && <Schalter an={g.an} label={`${g.name} senden`} disabled={busy} onChange={(v) => waehle(g, v)} />}</div>)}
         </Karte>
         <Karte titel="Energie-Dashboard einrichten">

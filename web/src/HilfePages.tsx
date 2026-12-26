@@ -105,7 +105,7 @@ export function HilfeKonfigurationPage() {
         <pre>max(0, hichi + speicher1_leistung - speicher1_max)</pre>
       </Thema>
       <Thema titel="Werte an ein anderes System geben" seite={["senken", "Senken"]}>
-        <p>Für Home Assistant gibt es eine eigene Seite: <a href="#/homeassistant">Einstellungen, Home Assistant</a>. Dort meldet FLUX alle Geräte samt Zählerständen selbst an.</p>
+        <p>Für Home Assistant gibt es eine eigene Seite: <a href="#/homeassistant">Einstellungen, Home Assistant</a>. Dort meldet FLUX alle Geräte samt Zählerständen selbst an. Umgekehrt kannst du Sensoren und Schalter aus Home Assistant als Quellen nutzen.</p>
         <p>Eine Senke für ein externes HEMS sendet ausgewählte Werte per MQTT, sobald sie sich ändern. Als Ziel eignet sich auch der eingebaute Broker von FLUX. Home Assistant kann die Werte selbst erkennen, wenn du MQTT-Discovery einschaltest.</p>
       </Thema>
       <Thema titel="Ertragsprognose" seite={["pvanlagen", "PV-Anlagen"]}>

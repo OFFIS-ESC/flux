@@ -9,6 +9,7 @@
 // Wir versuchen zuerst den RPC-Weg (verbreitet bei den hier genutzten Geräten)
 // und fallen bei Bedarf auf Gen1 zurück.
 
+import { haSchaltzustand, schalteHa } from "./homeassistant/eingang.js";
 import * as db from "./db.js";
 import type { SourceConfig } from "./sources.js";
 import { httpGetText, httpGetJson } from "./httpClient.js";
@@ -69,6 +70,11 @@ function tasmotaPower(channel: number): string {
 }
 
 export async function switchSource(src: SourceConfig, channel: number, on: boolean): Promise<boolean> {
+  if (src.haSchalter || src.connection === "homeassistant") {
+    const r = src.haSchalter ? await schalteHa(src.haSchalter, on) : { ok: false, error: "kein Schalter ausgewählt" };
+    db.addLog(r.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn, "switch", `${src.id} ${src.haSchalter ?? ""} -> ${on ? "AN" : "AUS"} (Home Assistant)${r.ok ? "" : `: ${r.error}`}`);
+    return r.ok;
+  }
   const base = switchBase(src);
   if (!base) {
     db.addLog(db.LOG_LEVELS.warn, "switch", `${src.id}: keine Schalt-Adresse`);
@@ -129,6 +135,7 @@ function extractSwitchState(doc: any, channel: number): boolean | null {
 // Poller ohnehin holt (exakte Poll-URL -> Cache-Hit, KEIN Extra-Request). Nur
 // wenn das nichts liefert, werden spezifische Endpunkte als Fallback probiert.
 export async function getSwitchState(src: SourceConfig, channel: number): Promise<boolean | null> {
+  if (src.haSchalter || src.connection === "homeassistant") return src.haSchalter ? haSchaltzustand(src.haSchalter) : null;
   const base = switchBase(src);
   if (!base) return null;
   // WICHTIG für schwache/abstürzende Geräte (Shelly Pro 2PM, 2.5, Plug M,

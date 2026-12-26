@@ -606,9 +606,30 @@ sie sonst doppelt zählen würden.
 Die Börsenpreise für heute und morgen stehen beim Sensor *Börsenstrompreis* im Attribut `preise`, je
 Eintrag mit `start` (UTC) und `preis` in EUR/kWh.
 
-Eine in FLUX deaktivierte Quelle ist in Home Assistant „nicht verfügbar“. Eine gelöschte oder unter *Geräte*
-abgewählte verschwindet dort. Wurden viele Messwerte umbenannt, hilft *Aus Home Assistant entfernen* und neu
-verbinden. Der Zugang zum Broker ist in den exportierten Einstellungen im Klartext enthalten.
+Eine in FLUX deaktivierte Quelle ist in Home Assistant „nicht verfügbar“. Eine gelöschte oder unter
+*Gesendete Geräte* abgewählte verschwindet dort. Wurden viele Messwerte umbenannt, hilft *Aus Home Assistant entfernen* und neu
+verbinden. Der Zugang zum Broker und das Zugriffstoken sind in den exportierten Einstellungen im Klartext enthalten.
+
+### Geräte aus Home Assistant nutzen
+
+FLUX kann Sensoren aus Home Assistant als Quellen verwenden und Schalter von dort bedienen. Dafür ist kein
+MQTT-Broker nötig.
+
+1. In Home Assistant am besten einen eigenen Benutzer für FLUX anlegen, Administrator muss er nicht sein. Mit
+   ihm anmelden und unter *Profil, Sicherheit* ein langlebiges Zugriffstoken erzeugen.
+2. In FLUX unter *Einstellungen, Home Assistant* Adresse und Token eintragen, dann *Prüfen und verbinden*.
+3. *Geräte hinzufügen* wählen. FLUX schlägt Rolle und Werte vor. Vorzeichen prüfen und speichern: Bezug und
+   Laden sind positiv, Einspeisung und Entladen negativ.
+
+Im Feld *Entität* geht auch eine Rechnung, etwa `sensor.laden - sensor.entladen`, ein Minus davor oder ein
+Attribut wie `climate.bad#current_temperature`. kW, Wh, Liter und °F rechnet FLUX um.
+
+Ein Gerät, das FLUX direkt erreicht, bindest du besser direkt an. Dann läuft es auch ohne Home Assistant. Für die
+Regelung von Speichern gilt das besonders: Meldet der Netzzähler länger als 30 Sekunden nichts Neues, hält FLUX
+den Wert für veraltet und regelt nicht danach.
+
+Geschaltet werden nur Schalter, Licht, Lüfter und Hilfsschalter, die bei einer Quelle als *Schalter* ausgewählt
+sind. Werte, die FLUX selbst an Home Assistant sendet, bietet es nicht zur Auswahl an, sie würden doppelt zählen.
 
 ## Störungen
 

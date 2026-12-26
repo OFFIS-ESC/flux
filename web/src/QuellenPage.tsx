@@ -7,10 +7,11 @@ import { QuellenDetail } from "./QuellenDetail";
 import { GRUPPEN, anbindung, freieAnbindung, netzKonflikt, neueQuelle, rolle, type Quelle } from "./quellenModell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { SpeicherLeiste } from "./ui/entwurf";
+import { HaAuswahl } from "./HaEntitaet";
 import { Haken } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
 
-const WEGE: Record<string, string> = { mqtt: "MQTT", udp: "UDP", modbus: "Modbus", heishamon: "HeishaMon", "heishamon-mqtt": "HeishaMon über MQTT" };
+const WEGE: Record<string, string> = { mqtt: "MQTT", udp: "UDP", modbus: "Modbus", heishamon: "HeishaMon", "heishamon-mqtt": "HeishaMon über MQTT", homeassistant: "Home Assistant" };
 const hole = async (u: string) => { const r = await fetch(u); if (!r.ok) throw new Error(); return r.json(); };
 
 export function QuellenPage() {
@@ -26,6 +27,8 @@ export function QuellenPage() {
   const [busy, setBusy] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
+  const [haDa, setHaDa] = useState(false), [haAuf, setHaAuf] = useState(false);
+  useEffect(() => { fetch("/api/homeassistant/eingang").then((r) => r.json()).then((j) => { setHaDa(!!j.an); if (j.an && window.sessionStorage.getItem("fluxHaAuswahl")) { window.sessionStorage.removeItem("fluxHaAuswahl"); setHaAuf(true); } }).catch(() => {}); }, []);
 
   // Schlägt das Laden fehl, bleibt die Seite gesperrt: Sonst würde Speichern alle
   // Quellen durch eine leere Liste ersetzen.
@@ -68,10 +71,11 @@ export function QuellenPage() {
   const passt = (s: Quelle) => { const alt = stand?.find((x) => x.id === s.id); return s.id === neu || trifft(s) || (!!alt && trifft(alt)); };
   const raumliste = [...new Set([...(raeume ?? []), ...l.map((s) => s.room?.trim()).filter((r): r is string => !!r)])];
   return (
-    <Seite titel="Quellen" aktionen={<button type="button" className="ui-btn haupt" disabled={!stand} onClick={anlegen}>Neue Quelle</button>}
+    <Seite titel="Quellen" aktionen={<><button type="button" className="ui-btn haupt" disabled={!stand} onClick={anlegen}>Neue Quelle</button>{haDa && <button type="button" className="ui-btn" disabled={!stand} aria-expanded={haAuf} onClick={() => setHaAuf(!haAuf)}>Aus Home Assistant</button>}</>}
       info={<><p>Quellen sind alle Geräte und Dienste, die FLUX abfragt. Die Rolle bestimmt, wie eine Quelle in die Auswertung eingeht.</p><p>Tippe auf eine Quelle, um sie zu bearbeiten. Mit „Verbindung testen“ prüfst du Adresse und Felder schon vor dem Speichern.</p></>}>
       {fehler && <Hinweisbox art="fehler">Die Quellen konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
       {konflikt && <Hinweisbox art="fehler">{konflikt}</Hinweisbox>}
+      {haAuf && stand && <HaAuswahl vorhanden={l} onZu={() => setHaAuf(false)} onWahl={(q) => { const s = { ...neueQuelle(), ...q } as Quelle; setSuche(""); setGruppe(""); setNeu(s.id); setEntwurf([...l, s]); }} />}
       {!stand ? !fehler && <Karte><div className="ui-leer">Quellen werden geladen …</div></Karte> : <>
         <Karte><div className="ui-reihe"><input type="search" className="ui-eingabe" style={{ flex: "2 1 200px" }} aria-label="Quelle suchen" placeholder={`${l.length} Quellen durchsuchen`} value={suche} onChange={(e) => setSuche(e.target.value)} />
           <select className="ui-auswahl" style={{ flex: "1 1 170px" }} aria-label="Bereich" value={gruppe} onChange={(e) => setGruppe(e.target.value)}><option value="">Alle Bereiche</option>{GRUPPEN.map((g) => <option key={g} value={g}>{g}</option>)}</select></div></Karte>

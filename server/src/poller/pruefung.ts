@@ -11,6 +11,7 @@ import { getEebusState } from "../eebus.js";
 import { istPvZeit } from "../anomaly.js";
 import { getCtFehler } from "../marstekCt.js";
 import { getMqttStatus } from "../mqttbroker.js";
+import { eingangBereit } from "../homeassistant/eingang.js";
 import * as pvanlagen from "../pvanlagen.js";
 import type { SourceConfig } from "../sources.js";
 import { behoben, erklaere, getStoerungen, nurNoch, stoerung } from "../stoerungen.js";
@@ -44,7 +45,8 @@ export function stummeQuellen(jetzt = Date.now()): Array<{ s: SourceConfig; seit
 }
 
 function pruefeQuellen(): void {
-  const alle = stummeQuellen(), ids = new Set(alle.map(({ s }) => `quelle:${s.id}`));
+  // Fehlt die Verbindung zu Home Assistant, meldet sich diese selbst, nicht jede Quelle einzeln.
+  const alle = stummeQuellen().filter(({ s }) => s.connection !== "homeassistant" || eingangBereit()), ids = new Set(alle.map(({ s }) => `quelle:${s.id}`));
   // Fällt vieles gleichzeitig aus, liegt es selten an den einzelnen Geräten.
   const laut = alle.filter(({ s }) => !getStoerungen().some((x) => x.stumm && x.id === `quelle:${s.id}`));
   if (laut.length >= 5) {

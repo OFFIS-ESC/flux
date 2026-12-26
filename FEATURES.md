@@ -192,6 +192,10 @@ Hardware verifiziert werden.
   Störungen, Vorgaben des Netzbetreibers, Version
 - Geräte einzeln abwählbar. Nicht verfügbar bei Ausfall von FLUX oder der Quelle
 - Nie gesendet: Daten von Nachbarn (§ 42c), Kameras, Zugang, Alarmanlage
+- Umgekehrt: Sensoren aus Home Assistant als Quellen (Anbindung `homeassistant`, WebSocket mit Zugriffstoken), mit Vorschlägen je Gerät, Umrechnung der Einheiten und einfachen Rechnungen (`sensor.a - sensor.b`, `climate.bad#current_temperature`)
+- Schalter, Licht, Lüfter und Hilfsschalter aus Home Assistant als Schaltziel einer Quelle. Schlösser, Alarmanlagen und Tore sind ausgeschlossen
+- Fehlende Werte gelten als Ausfall, nie als 0. Für die Speicherregelung zählt nur ein höchstens 30 Sekunden alter Messwert
+- Schnittstelle dafür: `GET/POST /api/homeassistant/eingang`, `POST /api/homeassistant/eingang/pruefen`, `GET /api/homeassistant/entitaeten`
 - Schnittstelle: `GET/POST /api/homeassistant`, `POST /api/homeassistant/pruefen`, `POST /api/homeassistant/entfernen`
 
 ## Störungen

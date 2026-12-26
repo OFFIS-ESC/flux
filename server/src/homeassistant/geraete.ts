@@ -114,6 +114,7 @@ export function baueGeraete(): Geraet[] {
   const ac = sources.filter((s) => s.role === "acBattery" && s.enabled && !sources.some((x) => x.powerSourceId === s.id)), dc = sources.filter((s) => s.role === "dcBattery" && s.enabled);
   const out = [haus()];
   for (const s of sources) {
+    if (s.connection === "homeassistant") continue; // kommt von dort und ist dort schon vorhanden
     if (!s.enabled || s.subordinateOf || teil.has(s.id) || !ROLLEN.has(s.role)) continue;
     const id = kennung(s.id), w: Wert[] = [], c = verbraucher.get(s.id), summe = (...t: Array<number | undefined | null>) => (t.some((x) => x == null) ? null : t.reduce<number>((a, b) => a + b!, 0));
     const lade = (v: number | null | undefined) => zaehler("geladen", "Geladen", v, `${id}.ein`), entlade = (v: number | null | undefined) => zaehler("entladen", "Entladen", v, `${id}.aus`);

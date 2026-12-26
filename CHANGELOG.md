@@ -2,6 +2,19 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v754
+
+**Geräte aus Home Assistant nutzen**
+
+- Sensoren aus Home Assistant können jetzt Quellen in FLUX sein: Zähler, PV, Speicher, Verbraucher,
+  Temperaturen. FLUX schlägt für jedes Gerät Rolle und Werte vor und rechnet Einheiten selbst um.
+- Schalter, Licht und Lüfter aus Home Assistant lassen sich über Regeln und Kacheln schalten. Schlösser,
+  Alarmanlagen und Tore bleiben ausgenommen.
+- Fehlt ein Messwert, gilt die Quelle als ausgefallen, FLUX rechnet nicht mit 0 weiter. Bleibt ein Netzzähler
+  länger als 30 Sekunden stehen, regelt FLUX danach keine Speicher mehr.
+- Einzurichten unter *Einstellungen, Home Assistant* mit Adresse und Zugriffstoken. Dort stehen jetzt beide
+  Richtungen getrennt.
+
 ## v753
 
 **Home Assistant**

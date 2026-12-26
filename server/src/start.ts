@@ -16,6 +16,7 @@ import { sendHeishaCommands } from "./heishaControl.js";
 import { loadLpcMonitorConfig, setLpcIstLeistungProvider, tickLpcMonitor } from "./lpcMonitor.js";
 import { loadLppControlConfig, setIstLeistungProvider, setLppLimit } from "./lppControl.js";
 import { starteHomeAssistant } from "./homeassistant.js";
+import { starteEingang } from "./homeassistant/eingang.js";
 import { startCtEmulation } from "./marstekCt.js";
 import { startMqttBroker } from "./mqttbroker.js";
 import { notifyTransition } from "./notify.js";
@@ -45,6 +46,7 @@ export function starteDienste(): void {
   db.addLog(db.LOG_LEVELS.info, "server", `FLUX ${APP_VERSION} gestartet auf Port ${PORT}`);
   if (!schutzAktiv()) console.log("Hinweis: FLUX ist ohne Anmeldung erreichbar. Ein Passwort setzt du unter Einstellungen, Zugriffsschutz.");
   if (!DEMO) starteUpdateSuche(APP_VERSION);
+  void starteEingang();
   setTimeout(() => { void starteHomeAssistant(); }, 15000); // erst, wenn die Quellen gelesen sind
   // Eingebauten MQTT-Broker (Aedes) auf Port 1883 starten. Geräte publizieren
   // dort ihren Zustand; die Topics sind auf der Statusseite einsehbar.

@@ -209,7 +209,7 @@ export interface SourceConfig {
   //           für die Abfrage nicht verwendet.
   // "udp"   = Marstek lokale API (UDP JSON-RPC), Speichermodell über acModel.
   // "modbus"= Modbus TCP (Port 502), Speichermodell über modbusModel.
-  connection?: "rest" | "mqtt" | "udp" | "modbus";
+  connection?: "rest" | "mqtt" | "udp" | "modbus" | "homeassistant";
 
   // --- Modbus TCP (nur bei connection "modbus") ------------------------------
   // Zieladresse wird aus url (Host/IP) und modbusPort (Default 502) gebildet.
@@ -426,6 +426,7 @@ export interface SourceConfig {
   switchChannel?: number;
   // Optionale abweichende Basis-URL fürs Schalten (sonst wird aus url abgeleitet).
   switchUrl?: string;
+  haSchalter?: string; // Entität in Home Assistant, die geschaltet wird, z. B. "switch.pumpe"
   // Verknüpfung zweier Quellen zum SELBEN Gerät: Liefert eine andere Quelle die
   // Leistungsaufnahme dieses Geräts (z. B. Wärmepumpe: Betriebsdaten per
   // HeishaMon in DIESER Quelle, Leistung aber von einem separaten Shelly), trägt

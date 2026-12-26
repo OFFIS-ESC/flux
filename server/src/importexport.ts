@@ -27,6 +27,7 @@
 // }
 
 import * as db from "./db.js";
+import { starteEingang } from "./homeassistant/eingang.js";
 import { starteHomeAssistant } from "./homeassistant.js";
 import * as pvanlagen from "./pvanlagen.js";
 import type { Settings } from "./types.js";
@@ -199,7 +200,8 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
       return { ladeplanerConfig: parse(db.getSettingRaw("ladeplanerConfig")) };
     }
     case "homeassistant": {
-      try { return { haKonfig: JSON.parse(db.getSettingRaw("haKonfig") || "null") }; } catch { return { haKonfig: null }; }
+      const l = (k: string) => { try { return JSON.parse(db.getSettingRaw(k) || "null"); } catch { return null; } };
+      return { haKonfig: l("haKonfig"), haEingang: l("haEingang") };
     }
     case "menu": {
       const parse = (raw: string | undefined) => { if (!raw) return null; try { return JSON.parse(raw); } catch { return null; } };
@@ -396,6 +398,7 @@ function applySection(
     }
     case "homeassistant": {
       if (data?.haKonfig && typeof data.haKonfig === "object") { db.setSettingRaw("haKonfig", JSON.stringify(data.haKonfig)); void starteHomeAssistant(); }
+      if (data?.haEingang && typeof data.haEingang === "object") { db.setSettingRaw("haEingang", JSON.stringify(data.haEingang)); void starteEingang(); }
       break;
     }
     case "menu": {

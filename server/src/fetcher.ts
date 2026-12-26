@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { leseHa } from "./homeassistant/eingang.js";
 import type { SourceConfig, Metric } from "./sources.js";
 import { emuPowerNow, emuMeterReading, emuMeterReadingOut, gridEmuPowerNow, gridEmuMeterIn, gridEmuMeterOut } from "./emu.js";
 import { parseMarstekTarget, readMarstek, marstekBatteryPowerW, marstekDisplayFields } from "./marstek.js";
@@ -73,6 +74,8 @@ export interface SourceReadResult {
 // Fragt eine Quelle ab und extrahiert ihre Felder. Wirft bei HTTP/Timeout.
 export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
   let doc: any;
+
+  if (src.connection === "homeassistant" && src.role !== "dcBattery") { const h = leseHa(src); return extractFields(h.src, h.doc); }
 
   if (src.role === "dcBattery") {
     // DC-Speicher hat keine eigene Datenquelle: die Werte ergeben sich aus den

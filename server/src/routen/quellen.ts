@@ -134,6 +134,7 @@ router.post("/api/switch/test", async (req, res) => {
   const ok = await switchSource(src, ch || 0, !!on);
   // Bei Fehlschlag: Schalt-Basis-URL zur Diagnose mitgeben (hilft, eine falsche
   // Abfrage-/Schalt-URL zu erkennen).
+  if (!ok && (src.haSchalter || src.connection === "homeassistant")) return res.json({ ok: false, error: src.haSchalter ? `Home Assistant hat ${src.haSchalter} nicht geschaltet. Den Grund findest du unter Logs.` : "Wähle bei der Quelle zuerst einen Schalter aus." });
   if (!ok) {
     const basis = (src.switchUrl && src.switchUrl.trim()) || src.url || "(keine)";
     return res.json({ ok: false, error: `Schalten fehlgeschlagen. Schalt-Basis aus: ${basis}. Prüfe die Schalt-URL der Quelle.` });
@@ -248,7 +249,7 @@ router.post("/api/sources/test", async (req, res) => {
       return void res.json({ ok: false, error: st.error ?? "Drucker nicht erreichbar" });
     }
 
-    if (!src.url) {
+    if (!src.url && src.connection !== "homeassistant") {
       res.status(400).json({ ok: false, error: "source mit url erwartet" });
       return;
     }

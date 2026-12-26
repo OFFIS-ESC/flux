@@ -6,6 +6,7 @@ import { nf } from "./chartUtils";
 import { Hinweisbox, Klappzeile, Werteliste } from "./ui/Bausteine";
 import { Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { GROESSEN, leeresFeld, type Quelle, type SourceField } from "./quellenModell";
+import { EntitaetFeld } from "./HaEntitaet";
 import { sende } from "./wpSteuerung";
 
 // Teile des Quellen-Editors: Auswahl der aufzuzeichnenden Messwerte, Felder mit
@@ -71,11 +72,11 @@ export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) 
     <>
       {l.length === 0 && <div className="ui-neben">Noch keine Felder angelegt.</div>}
       {l.map((f, i) => { const t = test?.ok ? test.display?.find((d) => d.label === f.label) : undefined, name = GROESSEN.find(([v]) => v === f.metric)?.[1] ?? f.metric; return (
-        <Klappzeile key={`${l.length}-${i}`} auf={i === neu} name={f.label || name} neben={<>{f.label && f.label !== name ? `${name}, ` : ""}<code>{f.jsonPath || "Pfad fehlt"}</code></>} wert={t ? `${typeof t.value === "number" ? nf(t.value, 2) : String(t.value)} ${t.unit ?? ""}` : f.unit || undefined}>
+        <Klappzeile key={`${l.length}-${i}`} auf={i === neu} name={f.label || name} neben={<>{f.label && f.label !== name ? `${name}, ` : ""}<code>{f.jsonPath || (s.connection === "homeassistant" ? "Entität fehlt" : "Pfad fehlt")}</code></>} wert={t ? `${typeof t.value === "number" ? nf(t.value, 2) : String(t.value)} ${t.unit ?? ""}` : f.unit || undefined}>
           <Formular>
             <WahlFeld label="Messgröße" wert={f.metric} optionen={GROESSEN} onChange={(metric) => ed(i, { metric })} />
             <TextFeld label="Bezeichnung" wert={f.label} onChange={(label) => ed(i, { label })} />
-            <TextFeld label="JSON-Pfad" breit wert={f.jsonPath} platzhalter="total.Power.v" onChange={(jsonPath) => ed(i, { jsonPath })} />
+            {s.connection === "homeassistant" ? <EntitaetFeld label="Entität" breit wert={f.jsonPath} hinweis="auch als Rechnung: sensor.a - sensor.b" onChange={(jsonPath, e) => ed(i, { jsonPath, ...(e ? { unit: e.einheit, label: f.label || e.name } : {}) })} /> : <TextFeld label="JSON-Pfad" breit wert={f.jsonPath} platzhalter="total.Power.v" onChange={(jsonPath) => ed(i, { jsonPath })} />}
             <TextFeld label="Einheit" wert={f.unit} onChange={(unit) => ed(i, { unit })} />
             <ZahlFeld label="Faktor" wert={f.scale} platzhalter="1" onChange={(v) => ed(i, { scale: v === "" ? undefined : v })} />
             <WahlFeld label="Art" wert={f.valueType ?? "number"} optionen={[["number", "Zahl"], ["bool", "Ja oder Nein"], ["string", "Text"]]} onChange={(valueType) => ed(i, { valueType })} />

@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Sensoren und Schalter aus Home Assistant als Quellen nutzen (WebSocket-Schnittstelle).
+//
+// FLUX hält eine Verbindung und bekommt jede Änderung sofort. Quellen mit der Anbindung
+// "homeassistant" lesen daraus. Im Feld jsonPath steht die Entität, auch als Summe oder
+// Differenz ("sensor.a - sensor.b") oder mit Attribut ("climate.bad#current_temperature").
+// Geschaltet werden nur Schalter, Licht, Lüfter und Hilfsschalter, die eine Quelle
+// ausdrücklich nennt. Schlösser, Alarmanlagen und Tore bleiben außen vor.
+
+import { DEMO } from "../config.js";
+import * as db from "../db.js";
+import type { SourceConfig } from "../sources.js";
+import { behoben, erklaere, stoerung } from "../stoerungen.js";
+import { instanz } from "../homeassistant.js";
+
+export interface EinKonfig { an: boolean; adresse: string; token: string }
+export const einKonfig = (): EinKonfig => { try { return { an: false, adresse: "", token: "", ...JSON.parse(db.getSettingRaw("haEingang") || "{}") }; } catch { return { an: false, adresse: "", token: "" }; } };
+interface Zustand { entity_id: string; state: string; attributes: Record<string, any>; last_updated: string; am?: number }
+interface Eintrag { entity_id: string; platform: string; unique_id?: string; device_id: string | null; area_id: string | null; entity_category?: string | null; hidden_by?: string | null; disabled_by?: string | null; name?: string | null; original_name?: string | null }
+
+const SCHALTBAR = new Set(["switch", "light", "input_boolean", "fan"]);
+const LESBAR = new Set([...SCHALTBAR, "sensor", "binary_sensor", "input_number", "number", "climate", "water_heater"]);
+
+export function wsUrl(adresse: string): string {
+  const a = adresse.trim().replace(/\/+$/, ""); if (!a) return "";
+  try { const u = new URL(/^\w+:\/\//.test(a) ? a : `http://${a}`); if (!/^https?:$/.test(u.protocol) || !u.hostname) return ""; const port = u.port || (u.protocol === "http:" && !/^\w+:\/\//.test(a) ? "8123" : ""); return `${u.protocol === "https:" ? "wss" : "ws"}://${u.hostname}${port ? `:${port}` : ""}${u.pathname.replace(/\/$/, "")}/api/websocket`; } catch { return ""; }
+}
+
+// ---- Verbindung --------------------------------------------------------------
+class Verbindung {
+  bereit = false; version = ""; fehler: string | null = null; abgelehnt = false;
+  zustaende = new Map<string, Zustand>(); register = new Map<string, Eintrag>(); geraete = new Map<string, any>(); bereiche = new Map<string, string>(); registerAm = 0;
+  private ws: WebSocket | null = null; private nr = 0; private offen = new Map<number, { ok: (v: any) => void; nein: (e: Error) => void; t: NodeJS.Timeout }>(); private lebt: NodeJS.Timeout | null = null;
+  constructor(private url: string, private token: string, private zu: () => void) {}
+  verbinde(): Promise<void> {
+    return new Promise((ok, nein) => {
+      const ws = new WebSocket(this.url); this.ws = ws; let fertig = false;
+      const aus = (m: string) => { if (!this.fehler || this.bereit) this.fehler = m; if (!fertig) { fertig = true; clearTimeout(t); nein(new Error(this.fehler!)); } };
+      const t = setTimeout(() => { aus("timeout"); this.schliesse(); }, 15_000);
+      ws.onerror = (e: any) => aus(String(e?.error?.cause?.message || e?.error?.message || e?.message || "Verbindung nicht möglich"));
+      ws.onclose = () => { aus("Home Assistant hat die Verbindung beendet"); this.ende(); this.zu(); };
+      ws.onmessage = async (e) => {
+        let m: any; try { m = JSON.parse(String(e.data)); } catch { return; }
+        if (m.type === "auth_required") return ws.send(JSON.stringify({ type: "auth", access_token: this.token }));
+        if (m.type === "auth_invalid") { this.abgelehnt = true; aus("Home Assistant lehnt das Token ab"); return this.schliesse(); }
+        if (m.type === "auth_ok") {
+          this.version = m.ha_version ?? "";
+          try {
+            // Erst abonnieren, dann den Bestand holen, damit dazwischen nichts verloren geht.
+            await this.rufe({ type: "subscribe_events", event_type: "state_changed" });
+            for (const z of await this.rufe({ type: "get_states" })) this.nimm(z);
+            await this.ladeRegister(); this.bereit = true; this.fehler = null; fertig = true; clearTimeout(t); this.puls(); ok();
+          } catch (x: any) { aus(x?.message ?? String(x)); this.schliesse(); }
+          return;
+        }
+        if (m.type === "event") { const d = m.event?.data; if (d?.new_state) this.nimm({ ...d.new_state, am: Date.now() }); else if (d?.entity_id) this.zustaende.delete(d.entity_id); return; }
+        const w = this.offen.get(m.id); if (!w) return; this.offen.delete(m.id); clearTimeout(w.t);
+        if (m.type === "pong" || m.success) w.ok(m.result); else w.nein(new Error(m.error?.message ?? "Home Assistant meldet einen Fehler"));
+      };
+    });
+  }
+  // Ein älterer Stand (Bestand nach Ereignis) darf einen neueren nicht überschreiben.
+  private nimm(z: Zustand) { const alt = this.zustaende.get(z.entity_id); if (alt && Date.parse(alt.last_updated) > Date.parse(z.last_updated)) return; this.zustaende.set(z.entity_id, z); }
+  rufe(b: object, frist = 10_000): Promise<any> {
+    return new Promise((ok, nein) => {
+      if (this.ws?.readyState !== WebSocket.OPEN) return nein(new Error("keine Verbindung zu Home Assistant"));
+      const id = ++this.nr, t = setTimeout(() => { this.offen.delete(id); nein(new Error("timeout")); }, frist); this.offen.set(id, { ok, nein, t }); this.ws.send(JSON.stringify({ id, ...b }));
+    });
+  }
+  async ladeRegister() {
+    const [e, g, b] = await Promise.all(["entity", "device", "area"].map((x) => this.rufe({ type: `config/${x}_registry/list` }).catch(() => null)));
+    if (e) this.register = new Map(e.map((x: Eintrag) => [x.entity_id, x])); if (g) this.geraete = new Map(g.map((x: any) => [x.id, x])); if (b) this.bereiche = new Map(b.map((x: any) => [x.area_id, x.name]));
+    this.registerAm = Date.now();
+  }
+  // Eine stehende, aber tote Verbindung erkennen.
+  private puls() { this.lebt = setInterval(() => { if (Date.now() - this.registerAm > 600_000) void this.ladeRegister().catch(() => {}); this.rufe({ type: "ping" }).catch(() => { this.fehler = "Home Assistant antwortet nicht mehr"; this.schliesse(); this.zu(); }); }, 20_000); }
+  private ende() { this.bereit = false; if (this.lebt) clearInterval(this.lebt); this.lebt = null; for (const w of this.offen.values()) { clearTimeout(w.t); w.nein(new Error("Verbindung beendet")); } this.offen.clear(); }
+  schliesse() { this.ende(); const w = this.ws; this.ws = null; if (w) { w.onclose = null; w.onerror = null; w.onmessage = null; try { w.close(); } catch { /* war nicht offen */ } } }
+}
+
+let v: Verbindung | null = null, warten: NodeJS.Timeout | null = null, pause = 5000;
+export async function starteEingang(): Promise<void> {
+  if (warten) clearTimeout(warten); warten = null; v?.schliesse(); v = null; pause = 5000;
+  const k = einKonfig(); if (!k.an || !k.token || !wsUrl(k.adresse) || DEMO) return void behoben("homeassistant_ein");
+  await versuche(k);
+}
+async function versuche(k: EinKonfig): Promise<void> {
+  let einmal = false;
+  // Nach einem Abbruch erneut verbinden, bei abgelehntem Token nur noch alle zehn Minuten,
+  // sonst füllt FLUX dort die Liste fehlgeschlagener Anmeldungen.
+  const nochmal = () => { if (einmal || v !== c) return; einmal = true; melde(); warten = setTimeout(() => { if (v === c) { c.schliesse(); void versuche(k); } }, c.abgelehnt ? 600_000 : pause); pause = Math.min(60_000, pause * 1.7); };
+  const c = new Verbindung(wsUrl(k.adresse), k.token, () => nochmal()); v = c;
+  try { await c.verbinde(); pause = 5000; behoben("homeassistant_ein"); } catch { nochmal(); }
+}
+function melde() {
+  const u = erklaereWs(v?.fehler ?? "keine Verbindung");
+  stoerung("homeassistant_ein", { stufe: "warnung", titel: "FLUX erreicht Home Assistant nicht", folge: "Quellen von dort liefern keine Werte, und ihre Schalter lassen sich nicht bedienen.", tun: u.tun ?? "Prüfe, ob Home Assistant läuft.", detail: u.text, seite: "homeassistant" }, { nachMin: 3 });
+}
+export const stoppeEingang = () => { if (warten) clearTimeout(warten); warten = null; v?.schliesse(); v = null; };
+export const eingangBereit = () => v?.bereit === true;
+function erklaereWs(m: string): { text: string; tun?: string } {
+  if (/Token/.test(m)) return { text: m, tun: "Erzeuge in Home Assistant ein neues langlebiges Zugriffstoken und trage es hier ein." };
+  if (/network error|non-101/i.test(m)) return { text: `Unter dieser Adresse antwortet kein Home Assistant (${m})`, tun: "Prüfe Adresse und Port, meist 8123." };
+  return erklaere(m);
+}
+
+// ---- Lesen -------------------------------------------------------------------
+// Alles auf die Einheiten bringen, mit denen FLUX rechnet.
+const UM: Record<string, [string, number, number?]> = { kW: ["W", 1000], MW: ["W", 1e6], mW: ["W", 0.001], Wh: ["kWh", 0.001], MWh: ["kWh", 1000], GWh: ["kWh", 1e6], mV: ["V", 0.001], mA: ["A", 0.001], L: ["m³", 0.001], l: ["m³", 0.001], "°F": ["°C", 5 / 9, -32] };
+export function normiert(wert: number, einheit?: string): { wert: number; einheit: string } { const u = einheit ? UM[einheit] : undefined; return u ? { wert: (wert + (u[2] ?? 0)) * u[1], einheit: u[0] } : { wert, einheit: einheit ?? "" }; }
+const fehlt = (z?: Zustand) => !z || z.state === "unavailable" || z.state === "unknown";
+// Werte, die FLUX selbst nach Home Assistant geschickt hat, nie wieder einlesen: Sie würden doppelt zählen.
+const eigen = (id: string) => { const e = v?.register.get(id); return e?.platform === "mqtt" && String(e.unique_id ?? "").startsWith(`flux_${instanz()}_`); };
+
+type Teil = { vz: 1 | -1; id: string; attribut?: string };
+export function zerlege(ausdruck: string): Teil[] {
+  const rest = ausdruck.trim(); if (!/^-?\s*[a-z_]+\.[a-z0-9_]+(#\w+)?(\s*[+-]\s*[a-z_]+\.[a-z0-9_]+(#\w+)?)*$/.test(rest)) throw new Error(`„${ausdruck}“ ist keine Entität. Beispiel: sensor.stromzaehler_leistung`);
+  return [...rest.matchAll(/([+-]?)\s*([a-z_]+\.[a-z0-9_]+)(?:#(\w+))?/g)].map((m) => ({ vz: m[1] === "-" ? -1 : 1, id: m[2], attribut: m[3] }));
+}
+function rohwert(t: Teil): number | string | boolean {
+  const z = v?.zustaende.get(t.id);
+  if (eigen(t.id)) throw new Error(`${t.id} stammt von diesem FLUX und würde doppelt zählen`);
+  if (!z) throw new Error(`${t.id} gibt es in Home Assistant nicht`);
+  if (fehlt(z)) throw new Error(`${t.id} ist in Home Assistant gerade nicht verfügbar`);
+  const roh = t.attribut ? z.attributes?.[t.attribut] : z.state; if (roh == null) throw new Error(`${t.id} hat kein Attribut ${t.attribut}`);
+  if (roh === "on" || roh === true) return true; if (roh === "off" || roh === false) return false;
+  const n = typeof roh === "number" ? roh : roh === "" ? NaN : Number(roh); return Number.isFinite(n) ? normiert(n, t.attribut ? undefined : z.attributes?.unit_of_measurement).wert : String(roh);
+}
+
+// Liest die Felder einer Quelle. Fehlt ein Messwert, gilt die ganze Quelle als nicht
+// gelesen, statt still mit 0 weiterzurechnen. Reine Anzeigewerte dürfen fehlen.
+export function leseHa(src: SourceConfig): { src: SourceConfig; doc: Record<string, unknown> } {
+  if (!eingangBereit()) throw new Error(einKonfig().an ? "keine Verbindung zu Home Assistant" : "Die Verbindung zu Home Assistant ist nicht eingerichtet");
+  const doc: Record<string, unknown> = {}, fields = (src.fields ?? []).map((f, i) => {
+    try {
+      const w = zerlege(f.jsonPath).map((t) => ({ t, w: rohwert(t) }));
+      if (w.length === 1 && w[0].t.vz === 1) doc[`w${i}`] = w[0].w;
+      else { const n = w.map((x) => (typeof x.w === "number" ? x.t.vz * x.w : NaN)), s = n.reduce((a, b) => a + b, 0); if (!Number.isFinite(s)) throw new Error(`„${f.jsonPath}“ lässt sich nicht berechnen, weil ein Wert keine Zahl ist`); doc[`w${i}`] = s; }
+      if (f.metric !== "info" && (f.valueType ?? "number") === "number" && typeof doc[`w${i}`] === "string") throw new Error(`${f.jsonPath} liefert keine Zahl, sondern „${doc[`w${i}`]}“`);
+    } catch (e) { delete doc[`w${i}`]; if (f.metric !== "info") throw e; }
+    return { ...f, jsonPath: `w${i}` };
+  });
+  return { src: { ...src, fields }, doc };
+}
+// Alter der Leistungsmessung in ms. Home Assistant meldet nur Änderungen. Ob ein Wert noch
+// frisch ist, zeigt also nur sein letzter Zeitpunkt, wichtig für die Regelung der Speicher.
+export function haAlter(src: SourceConfig): number | null {
+  const f = (src.fields ?? []).find((x) => x.metric === "power"); if (!f || !eingangBereit()) return null;
+  // Ab der ersten Änderung zählt die eigene Uhr, damit eine falsch gehende Uhr drüben nichts ausmacht.
+  try { const t = zerlege(f.jsonPath).map((x) => { const z = v!.zustaende.get(x.id); return z?.am ?? Date.parse(z?.last_updated ?? ""); }); return t.some(Number.isNaN) ? null : Date.now() - Math.max(...t); } catch { return null; }
+}
+
+// ---- Schalten ----------------------------------------------------------------
+export const haSchaltbar = (id: string) => SCHALTBAR.has(id.split(".")[0]) && /^[a-z_]+\.[a-z0-9_]+$/.test(id);
+export function haSchaltzustand(id: string): boolean | null { const z = eingangBereit() ? v!.zustaende.get(id) : undefined; return z?.state === "on" ? true : z?.state === "off" ? false : null; }
+export async function schalteHa(id: string, an: boolean): Promise<{ ok: boolean; error?: string }> {
+  if (!haSchaltbar(id)) return { ok: false, error: `${id} darf FLUX nicht schalten` };
+  if (!eingangBereit()) return { ok: false, error: "keine Verbindung zu Home Assistant" };
+  if (eigen(id)) return { ok: false, error: `${id} stammt von diesem FLUX` };
+  if (fehlt(v!.zustaende.get(id))) return { ok: false, error: `${id} ist in Home Assistant nicht verfügbar` };
+  try { await v!.rufe({ type: "call_service", domain: "homeassistant", service: an ? "turn_on" : "turn_off", target: { entity_id: id } }); return { ok: true }; }
+  catch (e: any) { return { ok: false, error: /timeout/.test(e?.message) ? "Home Assistant hat den Befehl nicht bestätigt" : e?.message ?? String(e) }; }
+}
+
+// ---- Auswahl und Vorschläge für die Oberfläche ---------------------------------
+export interface HaEntitaet { id: string; name: string; geraet: string | null; geraetId: string | null; raum: string | null; wert: string; einheit: string; klasse: string | null; zaehler: boolean; schaltbar: boolean; nebensache: boolean }
+export async function haEntitaeten(): Promise<HaEntitaet[]> {
+  if (!eingangBereit()) return [];
+  if (Date.now() - v!.registerAm > 30_000) await v!.ladeRegister().catch(() => {});
+  return [...v!.zustaende.values()].filter((z) => LESBAR.has(z.entity_id.split(".")[0]) && !eigen(z.entity_id) && !v!.register.get(z.entity_id)?.hidden_by).map((z) => {
+    const e = v!.register.get(z.entity_id), g = e?.device_id ? v!.geraete.get(e.device_id) : null, n = Number(z.state), w = z.state !== "" && Number.isFinite(n) ? normiert(n, z.attributes.unit_of_measurement) : null;
+    return { id: z.entity_id, name: String(z.attributes.friendly_name ?? z.entity_id), geraet: g ? g.name_by_user || g.name || null : null, geraetId: e?.device_id ?? null, raum: v!.bereiche.get(e?.area_id ?? g?.area_id ?? "") ?? null,
+      wert: w ? String(Number(w.wert.toFixed(3))) : z.state, einheit: w?.einheit ?? "", klasse: z.attributes.device_class ?? null, zaehler: /^total/.test(z.attributes.state_class ?? ""), schaltbar: haSchaltbar(z.entity_id), nebensache: !!e?.entity_category };
+  }).sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+
+export interface Vorschlag { schluessel: string; name: string; raum: string | null; rolle: string; rolleText: string; quelle: Partial<SourceConfig>; werte: string[]; hinweis?: string }
+// Aus den Entitäten eines Geräts eine fertige Quelle vorschlagen. Der Nutzer prüft sie vor
+// dem Speichern, deshalb lieber eine einfache Rolle als eine falsch geratene.
+export function schlageVor(alle: HaEntitaet[]): Vorschlag[] {
+  const gruppen = new Map<string, HaEntitaet[]>(); for (const e of alle) if (!e.nebensache) { const k = e.geraetId ?? e.id; gruppen.set(k, [...(gruppen.get(k) ?? []), e]); }
+  const out: Vorschlag[] = [];
+  for (const [schluessel, l] of gruppen) {
+    const name = l[0].geraet ?? l[0].name, raum = l.find((e) => e.raum)?.raum ?? null, sensor = l.filter((e) => e.id.startsWith("sensor."));
+    const leistung = sensor.filter((e) => e.klasse === "power"), energie = sensor.filter((e) => e.klasse === "energy" && e.zaehler), soc = sensor.find((e) => e.klasse === "battery"), wasser = sensor.find((e) => e.klasse === "water" && e.zaehler), schalter = l.find((e) => e.schaltbar);
+    const text = (e: HaEntitaet) => `${e.id} ${e.name.replace(name, "")}`, such = (x: HaEntitaet[], r: RegExp) => x.find((e) => r.test(text(e))), alles = `${name} ${l.map((e) => e.id).join(" ")}`;
+    const EIN = /import|bezug|consum|verbrauch|from_grid|eingang/i, AUS = /export|einspeis|return|to_grid|feed|ausgang/i, LADEN = /(?<!ent)gelad|(?<!ent|dis)lad(e|ung)|(?<!dis)charg/i, ENTLADEN = /entlad|discharg/i;
+    const f = (metric: string, jsonPath: string, label: string, unit: string) => ({ metric, jsonPath, label, unit, valueType: "number" }) as SourceConfig["fields"][number], P = leistung[0], felder: SourceConfig["fields"] = []; let rolle = "", rolleText = "", hinweis: string | undefined;
+    if (energie.length >= 2 && such(energie, AUS) && such(energie, EIN) && !soc && !schalter && /grid|netz|z(ä|ae)hler|meter|smart|strom|p1|hichi|import/i.test(alles)) {
+      rolle = "grid"; rolleText = "Netzanschluss"; if (P) felder.push(f("power", P.id, "Leistung", "W")); felder.push(f("gridInTotal", such(energie, EIN)!.id, "Bezug gesamt", "kWh"), f("gridOutTotal", such(energie, AUS)!.id, "Einspeisung gesamt", "kWh"));
+      hinweis = "Prüfe das Vorzeichen: Bezug muss positiv sein, Einspeisung negativ.";
+    } else if (soc && P && !/phone|handy|tablet|car|auto|vehicle/i.test(alles)) {
+      const ein = such(energie, LADEN), aus = such(energie, ENTLADEN), pE = such(leistung, LADEN), pA = such(leistung, ENTLADEN);
+      rolle = "acBattery"; rolleText = "Speicher"; felder.push(f("power", pE && pA && pE !== pA ? `${pE.id} - ${pA.id}` : P.id, "Leistung", "W"), f("soc", soc.id, "Ladestand", "%"));
+      if (ein && aus) felder.push(f("energyTotal", `${ein.id} + ${aus.id}`, "Energie gesamt", "kWh"), f("energyReturnTotal", aus.id, "Energie entladen", "kWh"));
+      hinweis = "Prüfe das Vorzeichen: Laden muss positiv sein, Entladen negativ. Sonst ein Minus vor die Entität setzen.";
+    } else if ((P || energie.length) && /solar|pv|photovolt|wechselrichter|inverter|yield|ertrag|balkon/i.test(alles)) {
+      rolle = "pv"; rolleText = "PV-Anlage"; const e = energie.find((x) => !/today|heute|daily|tag/i.test(text(x))) ?? energie[0]; if (P) felder.push(f("power", P.id, "Leistung", "W")); if (e) felder.push(f("energyTotal", e.id, "Ertrag gesamt", "kWh"));
+    } else if (P || energie.length) {
+      rolle = "consumer"; rolleText = "Verbraucher"; const e = energie.find((x) => !/today|heute|daily|tag|yesterday|gestern/i.test(text(x))) ?? energie[0]; if (P) felder.push(f("power", P.id, "Leistung", "W")); if (e) felder.push(f("energyTotal", e.id, "Energie gesamt", "kWh"));
+    } else if (wasser) { rolle = "water"; rolleText = "Wasserzähler"; felder.push(f("info", wasser.id, "Zählerstand", "m³")); }
+    else {
+      const w = sensor.filter((e) => e.einheit && e.klasse !== "battery" && e.klasse !== "signal_strength").slice(0, 6); if (!w.length && !schalter) continue;
+      rolle = "helper"; rolleText = schalter ? "Schalter" : "Sensor"; for (const e of w) felder.push(f(e.klasse === "temperature" ? "temperature" : "info", e.id, e.name.replace(name, "").trim() || e.name, e.einheit));
+    }
+    out.push({ schluessel, name, raum, rolle, rolleText, hinweis, werte: [...felder.map((x) => { const e = alle.find((y) => y.id === x.jsonPath); return e ? `${x.label} ${e.wert} ${e.einheit}`.trim() : x.label; }), ...(schalter && rolle !== "grid" ? [`schaltbar, gerade ${schalter.wert === "on" ? "an" : schalter.wert === "off" ? "aus" : "nicht verfügbar"}`] : [])],
+      quelle: { label: name, role: rolle as SourceConfig["role"], connection: "homeassistant", url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: felder, ...(rolle === "acBattery" ? { acModel: "generic" } : {}), ...(raum && ["consumer", "acBattery"].includes(rolle) ? { room: raum } : {}), ...(schalter && rolle !== "grid" ? { switchable: true, haSchalter: schalter.id } : {}) } });
+  }
+  const rang = ["grid", "pv", "acBattery", "consumer", "water", "helper"]; return out.sort((a, b) => rang.indexOf(a.rolle) - rang.indexOf(b.rolle) || a.name.localeCompare(b.name, "de"));
+}
+
+export function speichereEingang(neu: Partial<EinKonfig>): { ok: boolean; error?: string } {
+  const k = { ...einKonfig(), ...neu };
+  if (k.adresse && !wsUrl(k.adresse)) return { ok: false, error: "Die Adresse ist ungültig. Beispiel: 192.168.1.5" };
+  if (k.an && (!k.adresse || !k.token)) return { ok: false, error: "Trage Adresse und Zugriffstoken ein." };
+  db.setSettingRaw("haEingang", JSON.stringify(k)); return { ok: true };
+}
+export async function pruefeEingang(k: EinKonfig): Promise<{ ok: boolean; error?: string; tun?: string }> {
+  if (DEMO) return { ok: false, error: "In der Demo gibt es keine Verbindung nach außen." };
+  const url = wsUrl(k.adresse); if (!url) return { ok: false, error: "Die Adresse ist ungültig. Beispiel: 192.168.1.5" }; if (!k.token) return { ok: false, error: "Das Zugriffstoken fehlt." };
+  const c = new Verbindung(url, k.token, () => {});
+  try { await c.verbinde(); return { ok: true }; } catch (e: any) { const u = erklaereWs(e?.message ?? String(e)); return { ok: false, error: u.text, tun: u.tun }; } finally { c.schliesse(); }
+}
+export function eingangStand() { const k = einKonfig(); return { an: k.an, adresse: k.adresse, tokenGesetzt: !!k.token, verbunden: eingangBereit(), version: v?.version || null, entitaeten: v?.bereit ? v.zustaende.size : 0, fehler: k.an && !eingangBereit() && v?.fehler ? erklaereWs(v.fehler) : null }; }
