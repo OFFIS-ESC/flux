@@ -187,7 +187,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 // Zentrale Versionsnummer der Anwendung (Anzeige unter "Live" im Menü und klein
 // auf der Übersichtsseite). Bei jeder Auslieferung erhöhen.
-const APP_VERSION = "v746";
+const APP_VERSION = "v747";
 // Body-Limit großzügig: Der Daten-Import (Messwerte über lange Zeiträume) kann
 // viele MB groß werden. Läuft rein lokal, daher unkritisch.
 app.disable("x-powered-by");

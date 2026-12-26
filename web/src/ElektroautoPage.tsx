@@ -361,7 +361,9 @@ export function ElektroautoPage() {
         const soc = vomAuto ? fz!.soc! : d.vehicleSoc;
         const reichweite = vomAuto ? fz!.rangeKm : d.vehicleRange;
         // Phasenzahl für die kW-Angabe: eingestellt (1/3), sonst aktiv, sonst 3.
-        const ph = d.phasesConfigured === 1 ? 1 : d.phasesConfigured === 3 ? 3 : (d.phasesActive || 3);
+        // Kann die Wallbox nicht selbst umschalten, kennt evcc nur die gemeldete Stellung des Schalters.
+        const gemeldet = d.phasesConfigured || d.phasesEnabled;
+        const ph = gemeldet === 1 && (!d.phasen1p3p || d.phasesConfigured) ? 1 : gemeldet === 3 && (!d.phasen1p3p || d.phasesConfigured) ? 3 : (d.phasesActive || 3);
         const minA = Math.max(6, d.minCurrent ?? 6), maxA = d.maxCurrent ?? 16;
         const rest = d.charging ? fmtDauer(d.chargeRemainingDuration) : null;
         const modus = d.mode === "pv" || d.mode === "minpv" ? "smart" : d.mode;
@@ -382,7 +384,6 @@ export function ElektroautoPage() {
                     ["Ladeleistung", `${nf((d.chargePower ?? 0) / 1000, 1)} kW`],
                     d.chargedEnergy != null && d.chargedEnergy > 0 && ["Aktuelle Ladung", `${nf(d.chargedEnergy / 1000, 1)} kWh${fmtDauer(d.chargeDuration) ? ` in ${fmtDauer(d.chargeDuration)}` : ""}`],
                     rest != null && ["Voraussichtlich fertig", `in ${rest}, etwa ${new Date(Date.now() + (d.chargeRemainingDuration ?? 0) * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`],
-                    !d.phasen1p3p && ["Phasen", `${d.phasesEnabled ?? d.phasesActive ?? d.phasesConfigured ?? 1}, fest eingestellt`],
                   ]} />
                 </>
               )}
@@ -397,6 +398,14 @@ export function ElektroautoPage() {
                     <div className="ui-zwischen">Dauerhaft laden</div>
                     <Umschalter breit label="Dauerhaft laden" optionen={[{ v: "off", l: "Aus" }, { v: "on", l: "An" }, { v: "once", l: "Einmalig" }]} wert={d.alwaysCharge ?? "off"}
                       onChange={(wert) => sende("alwayscharge", { sourceId: d.sourceId, wert }, { alwaysCharge: wert })} />
+                  </>
+                )}
+                {!d.phasen1p3p && (
+                  <>
+                    <div className="ui-zwischen">Phasen, Stellung des Schalters</div>
+                    <Umschalter breit label="Phasen, Stellung des Schalters" optionen={[{ v: 1, l: "1-phasig" }, { v: 3, l: "3-phasig" }]} wert={ph}
+                      onChange={(phasen) => sende("phases", { sourceId: d.sourceId, phasen }, { phasesConfigured: phasen })} />
+                    <p className="ui-neben" style={{ marginTop: 6 }}>Deine Wallbox schaltet die Phasen nicht selbst um. Stelle hier ein, was tatsächlich anliegt, damit evcc Strom und Leistung richtig berechnet.</p>
                   </>
                 )}
                 {d.phasen1p3p && (

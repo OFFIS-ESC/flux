@@ -226,7 +226,7 @@ Hardware verifiziert werden.
 - Übersichts-Kachel fürs Elektroauto: Ladestand, Ladeleistung, Restladezeit bis Ziel
 - Lademodi Aus/Smart/Schnell (neue evcc-API) plus "Dauerhaft laden" (off/on/once)
 - Ladelimit (Ziel-SoC), Ladestrom-Grenzen (min/max Ampere) mit kW-Anzeige,
-  Phasen-Umschaltung (auto/1-/3-phasig), prognostizierte Restdauer
+  Phasen-Umschaltung (auto/1-/3-phasig; bei Wallboxen mit Handschalter: anliegende Phasen melden), prognostizierte Restdauer
 - Aktuelle Ladesitzung: geladene kWh, Dauer, Restzeit
 - Ladehistorie über evccs /api/sessions (inkl. Sonnenanteil je Sitzung):
   - Umschaltbar Monat / Jahr / Gesamt

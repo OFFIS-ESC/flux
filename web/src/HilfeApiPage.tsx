@@ -317,7 +317,7 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/evcc/limitsoc", desc: "Elektroauto (evcc): Ladelimit (Ziel-SoC in %) setzen." },
           { method: "POST", path: "/api/evcc/mincurrent", desc: "Elektroauto (evcc): minimalen Ladestrom (A) setzen." },
           { method: "POST", path: "/api/evcc/maxcurrent", desc: "Elektroauto (evcc): maximalen Ladestrom (A) setzen." },
-          { method: "POST", path: "/api/evcc/phases", desc: "Elektroauto (evcc): Phasen setzen (0=auto/1/3)." },
+          { method: "POST", path: "/api/evcc/phases", desc: "Elektroauto (evcc): Phasen setzen (0=auto/1/3). Kann die Wallbox nicht umschalten, meldet das nur die anliegenden Phasen (1/3)." },
           { method: "POST", path: "/api/evcc/alwayscharge", desc: "Elektroauto (evcc): Dauerhaft laden setzen (off/on/once, neue evcc-API)." },
           { method: "POST", path: "/api/smgw/test", desc: "Smart Meter Gateway: Verbindung testen / sofort über die HAN-Schnittstelle abrufen (Body: sourceId). Liefert den vollständig gelesenen Zustand zurück." },
           { method: "POST", path: "/api/co2/config", desc: "CO₂: ENTSO-E-Security-Token für die Netzintensität speichern." },

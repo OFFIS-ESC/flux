@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v747
+
+**Neu**
+
+- Elektroauto: Bei Wallboxen, die ihre Phasen nicht selbst umschalten, lässt sich die Stellung des
+  Schalters (1- oder 3-phasig) jetzt in FLUX einstellen und wird an evcc gemeldet.
+
 ## v746
 
 **Neu**
