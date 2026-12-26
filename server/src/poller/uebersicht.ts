@@ -4,6 +4,7 @@
 // Zustand für Oberfläche und Diagnose zusammenstellen.
 
 import * as db from "../db.js";
+import { getStoerungen } from "../stoerungen.js";
 import type { SourceConfig } from "../sources.js";
 import type { FullState, SourceStatus } from "../types.js";
 import { lastRead, powerOf, sourceStatus } from "./messwerte.js";
@@ -109,6 +110,7 @@ export function getState(): FullState {
         })(),
   }));
   return {
+    stoerungen: getStoerungen(),
     live: { ...live },
     day: { ...day },
     history: db.getHistory(),

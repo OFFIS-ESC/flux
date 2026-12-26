@@ -179,7 +179,7 @@ function sonnenhoeheGrad(lat: number, lon: number, d: Date): number {
 // (> -2°, deckt auch Dämmerung ab) ODER die PV-Anlage liefert noch nennenswert.
 // Nur wenn BEIDES verneint ist (Nacht UND keine Erzeugung), gilt ein PV-Ausfall
 // als sonnenuntergangsbedingt und wird nicht gemeldet.
-function istPvZeit(ctx: AnomalieKontext): boolean {
+export function istPvZeit(ctx: Pick<AnomalieKontext, "pvStraenge" | "standort" | "jetztMs">): boolean {
   const pvGesamt = ctx.pvStraenge.reduce((a, s) => a + s.watt, 0);
   if (pvGesamt > 25) return true; // Anlage liefert noch -> Tag
   if (ctx.standort && Number.isFinite(ctx.standort.lat) && Number.isFinite(ctx.standort.lon)) {

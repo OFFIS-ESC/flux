@@ -8,6 +8,7 @@
 // sie als Push. Titel, Priorität und Tags werden über HTTP-Header übergeben.
 
 import * as db from "./db.js";
+import { behoben, erklaere, stoerung } from "./stoerungen.js";
 
 // Merker für den letzten Versand je Ereignis-Schlüssel (Anti-Spam) und der
 // zuletzt gemeldete Zustand je Schlüssel (Flankenerkennung).
@@ -43,12 +44,16 @@ async function sendToChannel(ch: db.NtfyChannel, message: string, opts: NtfyOpti
     const timer = setTimeout(() => controller.abort(), 5000);
     const res = await fetch(url, { method: "POST", headers, body: Buffer.from(message, "utf-8"), signal: controller.signal });
     clearTimeout(timer);
-    if (!res.ok) { db.addLog(db.LOG_LEVELS.warn, "notify", `ntfy HTTP ${res.status} (${ch.name})`); return false; }
-    return true;
+    if (!res.ok) { nichtZugestellt(ch, new Error(`HTTP ${res.status}`)); return false; }
+    behoben(`push:${ch.id}`); return true;
   } catch (e: any) {
-    db.addLog(db.LOG_LEVELS.warn, "notify", `ntfy Fehler (${ch.name}): ${e?.message ?? e}`);
-    return false;
+    nichtZugestellt(ch, e); return false;
   }
+}
+
+function nichtZugestellt(ch: db.NtfyChannel, e: unknown): void {
+  const u = erklaere(e);
+  stoerung(`push:${ch.id}`, { stufe: "warnung", ereignis: true, titel: `Push-Nachricht über „${ch.name}“ nicht zugestellt`, folge: "Die Nachricht ist verloren, FLUX sendet sie nicht noch einmal.", tun: "Prüfe die Internetverbindung und schicke unter Benachrichtigungen eine Testnachricht.", detail: u.text, seite: "benachrichtigungen" });
 }
 
 // Sendet eine Nachricht. Mit opts.triggerId geht sie an alle diesem Auslöser

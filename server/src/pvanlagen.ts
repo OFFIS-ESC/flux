@@ -19,6 +19,7 @@
 // umgerechnet) und result.watts (zeitlicher Leistungsverlauf in W) sowie
 // result.watt_hours_period.
 
+import { behoben, erklaere, stoerung, ueberwacht } from "./stoerungen.js";
 import * as db from "./db.js";
 
 const FORECAST_BASE = "https://api.forecast.solar/estimate";
@@ -319,7 +320,7 @@ export async function getForecast(): Promise<ForecastResult> {
           anlageId: fc.anlageId, anlageName: fc.name,
           slots: slotProfileForDate(fc, tomorrow), kwhTotal: sumForDate(tomorrow), updatedAt: nowIso,
         });
-      } catch { /* Persistenz best effort */ }
+      } catch (e: any) { db.addLog(db.LOG_LEVELS.error, "forecast", `Prognose nicht gespeichert: ${e?.message ?? e}`); }
     }
   }
 
@@ -493,7 +494,13 @@ export function startPrognoseScheduler(): void {
     }
     // Nur abrufen, wenn überhaupt Anlagen mit Standort konfiguriert sind.
     if (loadPvAnlagen().length === 0) return;
-    getForecast().catch(() => { /* Fehler werden je Anlage im Ergebnis geführt */ });
+    void ueberwacht("prognose:abruf", "Die PV-Prognose bricht ab", "Prognose und Ladeplanung nutzen den letzten Stand.", async () => {
+      for (const a of (await getForecast()).anlagen) {
+        if (a.ok) { behoben(`prognose:${a.anlageId}`); continue; }
+        const u = erklaere(a.error);
+        stoerung(`prognose:${a.anlageId}`, { stufe: "warnung", titel: `Für „${a.name}“ gibt es keine neue PV-Prognose`, folge: "Prognose, Ladeplanung und Fahrplan nutzen den letzten Stand.", tun: u.tun ?? "Prüfe Standort und Ausrichtung unter PV-Anlagendaten und Prognosen.", detail: u.text, seite: "pvanlagen" }, { ab: 3 });
+      }
+    })();
   };
   if (prognoseTimer) return;
   prognoseIntervalMs = currentPrognoseIntervalMs();

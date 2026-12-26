@@ -822,6 +822,7 @@ export interface SourceStatus {
 
 // Kompletter State, der per SSE an den Browser geht
 export interface FullState {
+  stoerungen: import("./stoerungen.js").Stoerung[];
   live: LiveData;
   day: DayData;
   history: HistoryEntry[];

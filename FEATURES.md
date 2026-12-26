@@ -183,6 +183,20 @@ Hardware verifiziert werden.
   transparent statt Black-Box
 - Lebenszyklus mit Quittieren, Unterdrückung andauernder Anomalien und Hysterese
 
+## Störungen
+
+- Alles, was nicht klappt, an einer Stelle: auf der Gesamtansicht, unter *Status* und als Zahl im Menü,
+  jeweils mit Folge, Rat und technischer Meldung
+- Erkannt werden unter anderem fehlgeschlagene Regel-Aktionen, Quellen ohne Werte, die angehaltene
+  Speicherregelung, ausgefallene Fahrplan-Schaltpunkte der Wärmepumpe, nicht angenommene Begrenzungen am
+  Wechselrichter, fehlende Börsenpreise, Wetter-, PV- und CO₂-Daten, nicht zugestellte Push-Nachrichten,
+  knapper Speicherplatz, eine nicht beschreibbare Datenbank und Abstürze
+- Verschwindet von selbst nach der Behebung. Einmalige Vorfälle lassen sich abhaken, einzelne Störungen
+  stummschalten
+- Optional als Push-Nachricht, gesammelt und höchstens alle sechs Stunden je Störung
+- Hinweis bei abgerissener Verbindung, damit alte Werte nicht für aktuelle gehalten werden
+- Schnittstelle: `GET /api/stoerungen`, `POST /api/stoerungen/erledigt`, `POST /api/stoerungen/stumm`
+
 ## Smart-Home-Steuerung (Philips Hue)
 
 - Bridge als eine Quelle mit automatisch gepflegter Untergeräte-Liste

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { befehl } from "./wpSteuerung";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { BalancerLog } from "./BalancerLog";
 import { ChartDownloadButton } from "./ChartDownloadButton";
@@ -98,7 +99,7 @@ export function AcSpeicherPage() {
     let body;
     if (art === "ac") { const n = tausche(list ?? [], "AC"); setList(n); body = { acOrder: n.map((x) => x.sourceId) }; }
     else { const n = tausche(dc, "DC"); setDc(n); body = { dcOrder: n.map((x) => x.id) }; }
-    fetch("/api/speicher/reorder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
+    void befehl("/api/speicher/reorder", body, "Reihenfolge nicht gespeichert");
   };
   const hoch = (art: "ac" | "dc", i: number, label: string) => ordnen && i > 0 && (
     <button type="button" className="ui-btn ui-btn-quad" aria-label={`${label} nach vorn`} title="Nach vorn" onClick={() => verschiebe(art, i)}><Symbol name="hoch" /></button>

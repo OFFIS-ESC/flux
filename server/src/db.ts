@@ -16,7 +16,7 @@ export {
 } from "./db/einstellungen.js";
 export {
   LOG_LEVELS, type LogLevelName, LOG_LEVEL_NAME, type LogEntry, getLogMinLevel, setLogMinLevel, persistEebusLog,
-  loadEebusLog, clearEebusLogPersisted, addLog, getLogs, getLogCounts, clearLogs,
+  loadEebusLog, clearEebusLogPersisted, addLog, nimmLogFehler, getLogs, getLogCounts, clearLogs,
 } from "./db/protokoll.js";
 export {
   loadRules, saveRules, loadRuleGroups, saveRuleGroups, ensureUrlaubsRules, addRuleLog, getRuleLog,

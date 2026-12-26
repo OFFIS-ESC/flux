@@ -8,7 +8,7 @@ import { Component, type ReactNode } from "react";
 export class Fehlergrenze extends Component<{ children: ReactNode }, { fehler: string | null }> {
   state = { fehler: null as string | null };
   static getDerivedStateFromError(e: unknown) { return { fehler: e instanceof Error ? e.message : String(e) }; }
-  componentDidCatch(e: unknown) { console.error("Seite konnte nicht angezeigt werden:", e); }
+  componentDidCatch(e: unknown) { console.error("Seite konnte nicht angezeigt werden:", e); window.dispatchEvent(new CustomEvent("fluxseitenfehler", { detail: e })); }
   render() {
     if (this.state.fehler == null) return this.props.children;
     return (

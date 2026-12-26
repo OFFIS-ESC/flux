@@ -2,6 +2,25 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v752
+
+**Fehler sichtbar machen**
+
+- Neu: Klappt etwas nicht, steht es auf der Gesamtansicht und unter *Status*, mit der Folge und einem
+  Rat. Bisher landete vieles davon nur im Protokoll oder nirgends. Auf Wunsch gibt es eine Push-Nachricht.
+- Konnte eine Regel ein Gerät nicht schalten, wird das jetzt gemeldet.
+- Reißt die Verbindung zu FLUX ab, zeigt die Oberfläche das deutlich an und nennt den Stand der Werte.
+- Kacheln melden, wenn ein Befehl nicht ausgeführt wurde.
+- Programmfehler der Oberfläche stehen im Protokoll unter *Hilfe, Debugging*.
+
+**Behoben**
+
+- Ein unerwarteter Fehler in einer Schnittstelle konnte FLUX beenden. Jetzt wird er beantwortet und
+  protokolliert, FLUX läuft weiter.
+- Eine falsch eingestellte Quelle füllte das Protokoll mit immer derselben Warnung.
+- Eine volle Platte konnte FLUX schon beim Schreiben ins Protokoll beenden.
+- Wetter, Spritpreise, Fahrzeugdaten und CO₂ galten für die Anomalie-Erkennung als ausgefallene Quelle.
+
 ## v751
 
 **Signierte Updates**

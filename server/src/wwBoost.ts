@@ -13,6 +13,7 @@
 //     erreicht ODER ein Timeout abläuft, die gesicherten Werte zurücksetzen und
 //     DHW-Force beenden.
 
+import { behoben, stoerung } from "./stoerungen.js";
 import * as db from "./db.js";
 import { getSources } from "./poller.js";
 import { getLastRead } from "./poller.js";
@@ -85,6 +86,8 @@ export async function stopWwBoost(grund: string): Promise<void> {
   const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, befehle);
   const suffix = wp.heishaExternerUebergang === true ? " (Übergang via HeishaMon-Rule)" : "";
   for (const erg of r.results) db.addHeishaLog(wp.id, `[WW-Boost Ende/${grund}${suffix}] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
+  if (r.ok) behoben("wp:boostende");
+  else stoerung("wp:boostende", { stufe: "fehler", ereignis: true, titel: "Der Warmwasser-Boost ließ sich nicht beenden", folge: "Die Wärmepumpe bereitet womöglich dauerhaft Warmwasser und heizt nicht.", tun: "Schalte „Warmwasser erzwingen“ unter Wärme, Steuerung von Hand aus und prüfe die Betriebsart.", detail: r.error ?? "Befehl nicht angenommen", seite: "wp-steuerung" });
 }
 
 // Minütlich prüfen, ob der Boost beendet werden kann (Ziel erreicht oder Timeout).

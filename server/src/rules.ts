@@ -10,6 +10,7 @@
 // einem Ergebnis-Text (aufgenommene Energie, Temperaturänderung), der beim
 // Ausschalten aus den Werten zu Beginn/Ende gebildet wird.
 
+import { behoben, stoerung } from "./stoerungen.js";
 import * as db from "./db.js";
 import type {
   AutomationRule,
@@ -1083,6 +1084,15 @@ async function runAction(rule: AutomationRule, on: boolean, sources: SourceConfi
   }
 }
 
+// Hat die Aktion geklappt? Wenn nicht, steht das als Störung in der Oberfläche, bis
+// dieselbe Aktion wieder gelingt oder der Nutzer sie abhakt.
+function melde(rule: AutomationRule, art: string, ok: boolean, was: string, grund = "keine Antwort vom Gerät"): void {
+  const id = `regel:${rule.id}:${art}`, zugang = rule.id === "access";
+  if (ok) return behoben(id);
+  stoerung(id, { stufe: "fehler", ereignis: true, titel: zugang ? "Eine Aktion der Zugangskontrolle ist fehlgeschlagen" : `Regel „${rule.name}“ konnte nicht schalten`, folge: `${was} blieb wahrscheinlich im alten Zustand.${zugang ? "" : " Die Regel selbst gilt trotzdem als ausgelöst."}`, tun: "Prüfe das Gerät und schalte es bei Bedarf von Hand.", detail: `${was}: ${grund}`, seite: zugang ? "zugangskontrolle" : "automatisierung" });
+}
+const FEHLT = "Das Gerät ist nicht mehr als Quelle eingerichtet";
+
 async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boolean, sources: SourceConfig[], m?: RuleMetrics, triggerIdOverride?: string): Promise<void> {
   if (!action) return;
   if (action.type === "rule") {
@@ -1126,8 +1136,8 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
         // Explizit über switchTo, sonst nach Regel-Phase.
         toOn = action.switchTo ? action.switchTo === "on" : on;
       }
-      await switchSource(src, channel, toOn);
-    }
+      melde(rule, `switch:${src.id}`, await switchSource(src, channel, toOn), src.label);
+    } else melde(rule, `switch:${action.targetSourceId}`, false, "Der Ausgang", FEHLT);
   } else if (action.type === "hue" && action.hueSourceId && action.hueServiceId) {
     // Hue-Leuchte über die Bridge schalten. Richtung explizit über hueSwitchTo,
     // sonst nach Regel-Phase (on = Einschalt-Aktion).
@@ -1137,7 +1147,8 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
       const r = await schalteHueLicht(src.hueBridgeHost ?? "", src.hueAppKey ?? "", action.hueServiceId, toOn, action.hueBrightness);
       db.addRuleLog(rule.id, rule.name, toOn ? "on" : "off",
         r.ok ? `Hue-Leuchte ${toOn ? "ein" : "aus"}geschaltet` : `Hue-Schalten fehlgeschlagen: ${r.error ?? "?"}`);
-    }
+      melde(rule, `hue:${action.hueServiceId}`, r.ok, "Eine Hue-Leuchte", r.error);
+    } else melde(rule, `hue:${action.hueServiceId}`, false, "Eine Hue-Leuchte", FEHLT);
   } else if (action.type === "ccu" && action.ccuSourceId && action.ccuIseId) {
     // CCU/HCU-Aktion: Schalten oder Rollladen (Position/Hoch/Runter/Stopp),
     // auch für Gruppen (ccuIseId = "group:<id>").
@@ -1164,7 +1175,8 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
       const r = await schalteHub(cfg, action.ccuIseId, wert);
       db.addRuleLog(rule.id, rule.name, (wert === true || (typeof wert === "number" && wert > 0)) ? "on" : "off",
         r.ok ? logText : `CCU-Schalten fehlgeschlagen: ${r.error ?? "?"}`);
-    }
+      melde(rule, `ccu:${action.ccuIseId}`, r.ok, action.ccuAktion === "shutter" ? "Ein Rollladen" : action.ccuAktion === "lock" ? "Das Türschloss" : "Ein Homematic-Gerät", r.error);
+    } else melde(rule, `ccu:${action.ccuIseId}`, false, "Ein Homematic-Gerät", FEHLT);
   } else if (action.type === "alarm" && action.alarmSourceId && action.alarmModus) {
     // Alarm-Modus setzen (nur HCU). Bewusst ohne Sirene-Auslösung in Regeln.
     const src = sources.find((s) => s.id === action.alarmSourceId && s.role === "ccuHub");
@@ -1172,7 +1184,8 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
       const r = await setAlarmModus({ hubTyp: src.hubTyp, host: src.ccuHost ?? "", port: src.ccuPort, hcuAuthToken: src.hcuAuthToken, hcuSgtin: src.hcuSgtin }, action.alarmModus);
       db.addRuleLog(rule.id, rule.name, action.alarmModus === "unscharf" ? "off" : "on",
         r.ok ? `Alarm-Modus: ${action.alarmModus}` : `Alarm-Schalten fehlgeschlagen: ${r.error ?? "?"}`);
-    }
+      melde(rule, "alarm", r.ok, "Die Alarmanlage", r.error);
+    } else melde(rule, "alarm", false, "Die Alarmanlage", FEHLT);
 
   } else if (action.type === "klima" && action.klimaSourceId) {
     // Klimaanlage steuern (an/aus, Temperatur, Modus) über MQTT.
@@ -1191,7 +1204,8 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
       }
       db.addRuleLog(rule.id, rule.name, logText.includes("aus") ? "off" : "on",
         r.ok ? logText : `Klima-Schalten fehlgeschlagen: ${r.error ?? "?"}`);
-    }
+      melde(rule, `klima:${src.id}`, r.ok, src.label, r.error);
+    } else melde(rule, `klima:${action.klimaSourceId}`, false, "Die Klimaanlage", FEHLT);
 
   } else if (action.type === "vallox" && action.valloxSourceId) {
     // Lüftung steuern (an/aus, Stufe) über MQTT.
@@ -1207,7 +1221,8 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
       }
       db.addRuleLog(rule.id, rule.name, logText.includes("aus") ? "off" : "on",
         r.ok ? logText : `Lüftung-Schalten fehlgeschlagen: ${r.error ?? "?"}`);
-    }
+      melde(rule, `vallox:${src.id}`, r.ok, src.label, r.error);
+    } else melde(rule, `vallox:${action.valloxSourceId}`, false, "Die Lüftung", FEHLT);
 
   } else if (action.type === "evcc" && action.evccSourceId) {
     // Elektroauto-Ladung steuern (Lademodus oder Ladelimit) über evcc.
@@ -1222,7 +1237,8 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
         r = await evccSetMode(cfg, mode); logText = `E-Auto Lademodus ${mode}`;
       }
       db.addRuleLog(rule.id, rule.name, "on", r.ok ? logText : `E-Auto-Steuern fehlgeschlagen: ${r.error ?? "?"}`);
-    }
+      melde(rule, `evcc:${src.id}`, r.ok, src.label, r.error);
+    } else melde(rule, `evcc:${action.evccSourceId}`, false, "Die Wallbox", FEHLT);
 
   } else if (action.type === "timer") {
     // Der Timer startet implizit mit dem Einschalten der Regel (Zeitpunkt in
@@ -1236,6 +1252,7 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
     // (ctFadeOn true) bzw. in den Normalbetrieb zurück (false).
     const fadeOn = action.ctFadeOn === true;
     const ok = ctFadeoutProvider(fadeOn);
+    melde(rule, "ctfade", ok, "Die Speicherregelung", "keine aktive Senke mit nachgebildetem Stromzähler gefunden");
     db.addRuleLog(rule.id, rule.name, fadeOn ? "on" : "off",
       ok
         ? (fadeOn ? "CT-Ausfaden aktiviert (AC-Speicher fahren auf 0)" : "CT-Ausfaden beendet (Normalbetrieb)")
@@ -1245,6 +1262,7 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
     // (ctNoAcChargeOn true) bzw. Normalbetrieb (false).
     const noAcOn = action.ctNoAcChargeOn === true;
     const ok = ctNoAcChargeProvider(noAcOn);
+    melde(rule, "ctnoac", ok, "Die Speicherregelung", "keine aktive Senke mit nachgebildetem Stromzähler gefunden");
     db.addRuleLog(rule.id, rule.name, noAcOn ? "on" : "off",
       ok
         ? (noAcOn ? "CT 'kein AC-Laden' aktiviert (CT-Wert auf >= 0 begrenzt)" : "CT 'kein AC-Laden' beendet (Normalbetrieb)")
@@ -1254,6 +1272,7 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
     // (ctNoAcDischargeOn true) bzw. Normalbetrieb (false).
     const noAcDisOn = action.ctNoAcDischargeOn === true;
     const ok = ctNoAcDischargeProvider(noAcDisOn);
+    melde(rule, "ctnoacdis", ok, "Die Speicherregelung", "keine aktive Senke mit nachgebildetem Stromzähler gefunden");
     db.addRuleLog(rule.id, rule.name, noAcDisOn ? "on" : "off",
       ok
         ? (noAcDisOn ? "CT 'kein AC-Entladen' aktiviert (CT-Wert auf <= 0 begrenzt)" : "CT 'kein AC-Entladen' beendet (Normalbetrieb)")
@@ -1261,6 +1280,7 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
   } else if (action.type === "wp" && action.wpSet) {
     // Grundfunktion der HeishaMon-Wärmepumpe steuern (an/aus, Modus, Leise …).
     const ok = await wpControlProvider(action.wpSet, action.wpValue ?? 0);
+    melde(rule, `wp:${action.wpSet}`, ok, "Die Wärmepumpe", "Befehl nicht angenommen. HeishaMon erreichbar und Steuerung freigeschaltet?");
     db.addRuleLog(rule.id, rule.name, "wp",
       ok ? `WP ${action.wpSet}=${action.wpValue} gesendet` : `WP ${action.wpSet}: Senden nicht moeglich (Steuerung freigeschaltet?)`);
   } else if (action.type === "wwboost") {
@@ -1269,6 +1289,7 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
     if (on) {
       const temp = action.wwBoostTemp ?? 44;
       const r = await wwBoostProvider(temp);
+      melde(rule, "wwboost", r, "Die Warmwasserbereitung", "Befehl nicht angenommen. HeishaMon erreichbar und Steuerung freigeschaltet?");
       db.addRuleLog(rule.id, rule.name, "wwboost",
         r ? `Warmwasser-Boost auf ${temp}°C gestartet (zurück in vorherigen Modus nach Erreichen)` : "Warmwasser-Boost nicht moeglich (Steuerung freigeschaltet?)");
     }
@@ -1276,6 +1297,7 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
     const src = sources.find((s) => s.id === action.targetSourceId) as any;
     if (!src || src.role !== "acBattery" || src.connection !== "modbus") {
       db.addLog(db.LOG_LEVELS.warn, "rules", `AC-Speicher-Aktion: Quelle ${action.targetSourceId} ist kein Modbus-AC-Speicher`);
+      melde(rule, `ac:${action.targetSourceId}`, false, src?.label ?? "Der Speicher", src ? "Diese Aktion geht nur mit einer Modbus-Anbindung" : FEHLT);
       return;
     }
     const host = (src.url || "").replace(/^\w+:\/\//, "").replace(/[/:].*$/, "").trim();
@@ -1303,8 +1325,10 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
         const lbl = after === "manual" ? "Manuell" : after === "selfconsumption" ? "Eigenverbrauch" : "Trade";
         db.addLog(db.LOG_LEVELS.info, "rules", `Regel „${rule.name}": AC-Speicher ${src.label} → Betriebsmodus ${lbl}`);
       }
+      melde(rule, `ac:${src.id}`, true, src.label);
     } catch (e: any) {
       db.addLog(db.LOG_LEVELS.error, "rules", `Regel „${rule.name}": AC-Speicher-Ansteuerung fehlgeschlagen: ${e?.message ?? e}`);
+      melde(rule, `ac:${src.id}`, false, src.label, e?.message ?? String(e));
     }
   }
 }

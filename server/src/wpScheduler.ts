@@ -11,6 +11,7 @@
 // beschreiben (kein Schedule-Entry-Topic). Deshalb hält FLUX den Plan und schaltet
 // aktiv. Das WP-interne Programm bleibt dabei auf "aus" (SetMainSchedule=0).
 
+import { behoben, stoerung, ueberwacht } from "./stoerungen.js";
 import * as db from "./db.js";
 import { getSources } from "./poller.js";
 import { sendHeishaCommands } from "./heishaControl.js";
@@ -41,11 +42,13 @@ function wpQuelle() {
 
 // Aktionen eines Eintrags senden (nur wenn Steuerung freigeschaltet).
 async function sendeEintrag(eintrag: db.WpScheduleEntry, grund: string): Promise<void> {
-  const wp = wpQuelle();
-  if (!wp) return;
   if (eintrag.aktionen.length === 0) return;
+  const wp = wpQuelle();
+  const scheitert = (grund: string) => stoerung("wp:fahrplan", { stufe: "fehler", ereignis: true, titel: "Der Fahrplan der Wärmepumpe wurde nicht übernommen", folge: `Der Schaltpunkt um ${eintrag.zeit} Uhr ist ausgefallen. Die Wärmepumpe läuft bis zum nächsten mit den alten Einstellungen.`, tun: "Prüfe HeishaMon und stelle die Werte unter Wärme, Steuerung bei Bedarf von Hand ein.", detail: grund, seite: "wp-steuerung" });
+  if (!wp) return scheitert("Es ist keine steuerbare Wärmepumpe eingerichtet");
   const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, eintrag.aktionen);
   for (const erg of r.results) db.addHeishaLog(wp.id, `[Fahrplan ${grund}] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
+  if (r.ok) behoben("wp:fahrplan"); else scheitert(r.error ?? r.results.filter((x) => !x.ok).map((x) => `${x.set}: ${x.error}`).join(", "));
 }
 
 // Der minütliche Tick: schaltet Einträge, deren Zeitpunkt für heute gerade erreicht ist.
@@ -65,8 +68,7 @@ async function tick(): Promise<void> {
       letzterAngewandt = key;
       await sendeEintrag(e, "Zeitpunkt");
     }
-  } catch { /* ignore */ }
-  tickLaeuft = false;
+  } finally { tickLaeuft = false; }
 }
 
 // Catch-up: beim Start/Aktivieren den zuletzt fälligen Schaltpunkt VOR "jetzt" (über
@@ -97,7 +99,9 @@ export function startWpScheduler(): void {
   schedulerAktiv = db.getSettingRaw("wpSchedulerAktiv") === "1";
   if (timer) clearInterval(timer);
   // Catch-up einmal verzögert (nach dem ersten HeishaMon-Poll).
-  setTimeout(() => { catchUp().catch(() => {}); }, 20000);
+  const folge = "Schaltpunkte der Wärmepumpe können ausfallen.";
+  setTimeout(ueberwacht("wp:nachholen", "Der Fahrplan der Wärmepumpe ließ sich nach dem Start nicht anwenden", folge, catchUp), 20000);
   // Minütlicher Takt: Fahrplan-Schaltpunkte UND Warmwasser-Boost-Überwachung.
-  timer = setInterval(() => { tick().catch(() => {}); tickWwBoost().catch(() => {}); }, 60 * 1000);
+  const fahrplan = ueberwacht("wp:takt", "Der Fahrplan der Wärmepumpe läuft nicht", folge, tick), boost = ueberwacht("wp:boost", "Der Warmwasser-Boost wird nicht überwacht", "Er endet womöglich nicht von selbst.", tickWwBoost);
+  timer = setInterval(() => { void fahrplan(); void boost(); }, 60 * 1000);
 }

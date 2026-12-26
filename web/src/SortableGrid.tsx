@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { befehl } from "./wpSteuerung";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -91,17 +92,13 @@ export function useTileOrder(bereich: string): {
     setOrder(ids);
     orderCache = { ...(orderCache ?? {}), [bereich]: ids };
     merkeOrder();
-    fetch("/api/tileorder", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bereich, ids }),
-    }).catch(() => {});
+    void befehl("/api/tileorder", { bereich, ids }, "Reihenfolge nicht gespeichert");
   }, [bereich]);
 
   const reset = useCallback(() => {
     setOrder(undefined);
     if (orderCache) { const { [bereich]: _weg, ...rest } = orderCache; orderCache = rest; merkeOrder(); }
-    fetch(`/api/tileorder?bereich=${encodeURIComponent(bereich)}`, { method: "DELETE" }).catch(() => {});
+    void befehl(`/api/tileorder?bereich=${encodeURIComponent(bereich)}`, undefined, "Reihenfolge nicht zurückgesetzt", "DELETE");
   }, [bereich]);
 
   return { order, save, reset };

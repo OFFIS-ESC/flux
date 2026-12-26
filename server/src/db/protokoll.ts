@@ -72,10 +72,15 @@ export function clearEebusLogPersisted(kind: "lpp" | "eebus"): void {
   try { clearEebusLogStmt.run(kind); } catch { /* ignore */ }
 }
 
+let logFehler: string | null = null;
+export const nimmLogFehler = (): string | null => { const f = logFehler; logFehler = null; return f; };
 // Schreibt eine Logmeldung, sofern ihr Level >= Mindest-Speicher-Level ist.
 export function addLog(level: number, source: string, msg: string): void {
   if (level < getLogMinLevel()) return;
-  insertLogStmt.run(new Date().toISOString(), level, source, msg);
+  // Volle Platte oder gesperrte Datenbank: Eine Meldung, die nicht gespeichert werden
+  // kann, darf den Betrieb nicht stoppen. pruefung.ts zeigt den Grund als Störung.
+  try { insertLogStmt.run(new Date().toISOString(), level, source, msg); }
+  catch (e: any) { console.error(`${source}: ${msg}`); logFehler = String(e?.message ?? e); return; }
   logRowEstimate++;
   // Ringpuffer: bei Überschreitung älteste Einträge kappen (selten, in Schüben).
   if (logRowEstimate > MAX_LOG_ROWS + 200) {

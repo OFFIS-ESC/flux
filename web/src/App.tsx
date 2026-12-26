@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLiveState } from "./useLiveState";
 import { applyFontSizes } from "./fontSizes";
 import { useRoute } from "./useRoute";
 import { Menu } from "./Menu";
 import { Diagram } from "./Diagram";
+import { StoerungsBanner, Verbindung } from "./Stoerungen";
+import { Meldung, type Rueckmeldung } from "./ui/Bausteine";
 import { UpdateBanner } from "./UpdateKarte";
 import { EinrichtungPage, Einstieg } from "./EinrichtungPage";
 import { RunningRuleTiles } from "./RunningRuleTiles";
@@ -61,6 +63,9 @@ function Oberflaeche() {
   const { state, connected, attempts } = useLiveState();
   const [route, navigate] = useRoute();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [m, setM] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setM(null), []);
+  useEffect(() => { const h = (e: Event) => setM({ ok: false, text: String((e as CustomEvent).detail) }); window.addEventListener("fluxmeldung", h); return () => window.removeEventListener("fluxmeldung", h); }, []);
 
   // Bei jedem Seitenwechsel an den Seitenanfang springen – sonst übernimmt die
   // neue Seite die Scroll-Position der vorherigen (fällt v.a. bei langen Seiten
@@ -79,16 +84,10 @@ function Oberflaeche() {
     if (attempts >= 2) {
       return (
         <div className="loading">
-          <p style={{ color: "var(--c-warnung)" }}>Backend nicht erreichbar.</p>
+          <p style={{ color: "var(--c-warnung)" }}>FLUX ist nicht erreichbar.</p>
           <p style={{ fontSize: 15, color: "var(--g-neben)" }}>
-            Läuft der Server? In einem zweiten Terminal:
-            <br />
-            <code>cd server &amp;&amp; npm run dev</code>
-            <br />
-            Erwartet: „FLUX läuft auf http://localhost:3000"
-          </p>
-          <p style={{ fontSize: 13, color: "var(--g-matt)" }}>
-            Verbindungsversuche: {attempts}
+            Läuft der Rechner mit FLUX, und ist dieses Gerät im selben Netzwerk?<br />
+            Nach einem Neustart dauert es etwa eine Minute. Die Seite verbindet sich dann von selbst.
           </p>
         </div>
       );
@@ -102,6 +101,7 @@ function Oberflaeche() {
         route={route}
         navigate={navigate}
         connected={connected}
+        stoerungen={(state.stoerungen ?? []).filter((s) => !s.stumm).length}
         open={menuOpen}
         setOpen={setMenuOpen}
         hasMarstek={(state.sources ?? []).some((s) => (s.role === "acBattery" || s.role === "dcBattery") && s.enabled)}
@@ -112,8 +112,9 @@ function Oberflaeche() {
       />
 
       <main className="content">
+        <Verbindung connected={connected} stand={state.time} />
         <Fehlergrenze key={route}>
-        {route === "" && <><UpdateBanner navigate={navigate} /><Einstieg leer={!(state.sources ?? []).length} navigate={navigate} /><Diagram state={state} /><RunningRuleTiles /></>}
+        {route === "" && <><StoerungsBanner alle={state.stoerungen ?? []} /><UpdateBanner navigate={navigate} /><Einstieg leer={!(state.sources ?? []).length} navigate={navigate} /><Diagram state={state} /><RunningRuleTiles /></>}
         {route === "verbraucher" && <VerbraucherPage state={state} />}
         {route === "wp-energiefluss" && <WpEnergieflussPage />}
         {(route === "wp-monitoring" || route === "waermepumpe") && <WpAuswertungPage />}
@@ -159,6 +160,7 @@ function Oberflaeche() {
         {route === "hilfe-api" && <HilfeApiPage />}
         {route === "hilfe-ueber" && <HilfeUeberPage />}
         </Fehlergrenze>
+        <Meldung m={m} onZu={zu} />
       </main>
     </div>
   );

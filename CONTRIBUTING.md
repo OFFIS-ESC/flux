@@ -29,6 +29,7 @@ Es steht in `server/src/demoHaus.ts`.
 | `rules.ts` | Automatisierungsregeln |
 | `ctBalancer.ts`, `marstek*.ts`, `zendure.ts` | Batteriespeicher |
 | `eebus.ts`, `lpcMonitor.ts`, `lppControl.ts` | Vorgaben des Netzbetreibers |
+| `stoerungen.ts`, `poller/pruefung.ts` | Störungen melden, regelmäßige Prüfung |
 | `fetcher.ts` und je Gerät eine Datei | Geräte auslesen |
 
 Andere Dateien binden nur `db.ts` und `poller.ts` ein, nicht die Teile in den Ordnern.
@@ -43,6 +44,8 @@ cd web && npx tsc --noEmit -p . && npm run build
 - Jede Quelldatei beginnt mit den zwei Zeilen zu Lizenz und Copyright.
 - Die Oberfläche nutzt die Bausteine aus `web/src/ui` und Farben nur über CSS-Variablen,
   damit die helle und die dunkle Ansicht funktionieren.
+- Fehler nicht verschlucken: Hintergrundaufgaben mit `ueberwacht()` einpacken, Fehlschläge mit `stoerung()`
+  melden und mit `behoben()` aufheben (`stoerungen.ts`). In der Oberfläche dafür `sende()` oder `befehl()`.
 - Keine Zugangsdaten, Seriennummern oder Standorte in Code, Tests und Bildern.
 - `git config core.hooksPath .githooks` prüft das vor jedem Commit.
 - Beiträge stehen unter der MIT-Lizenz des Projekts.

@@ -214,6 +214,8 @@ export function buildResponse(
   return buildFrame(fields);
 }
 
+let ctFehler: string | null = null;
+export const getCtFehler = () => ctFehler;
 // Startet den CT-UDP-Listener auf Port 12345. getInfo liefert Sollwert, Modell
 // und die registrierten MACs der aktiven CT-Senke (oder null).
 export function startCtEmulation(getInfo: CtInfoProvider, log?: (m: string) => void): void {
@@ -230,7 +232,7 @@ export function startCtEmulation(getInfo: CtInfoProvider, log?: (m: string) => v
     return;
   }
   sock.on("error", (err) => {
-    log?.(`CT-Emulation Port ${CT_UDP_PORT}: ${err.message}`);
+    ctFehler = err.message; log?.(`CT-Emulation Port ${CT_UDP_PORT}: ${err.message}`);
     try { sock.close(); } catch { /* ignore */ }
   });
   sock.on("message", (msg, rinfo) => {
@@ -293,7 +295,7 @@ export function startCtEmulation(getInfo: CtInfoProvider, log?: (m: string) => v
     // Explizit an 0.0.0.0 binden (wie der echte CT), damit auch an das Gerät
     // gerichtete Broadcast-/Subnetz-Suchpakete empfangen werden.
     sock.bind(CT_UDP_PORT, "0.0.0.0", () => {
-      log?.(`CT-Emulation lauscht auf UDP ${CT_UDP_PORT}`);
+      ctFehler = null; log?.(`CT-Emulation lauscht auf UDP ${CT_UDP_PORT}`);
     });
     server = sock;
   } catch (e: any) {

@@ -131,7 +131,7 @@ router.get("/api/notify/triggers", (_req, res) => {
   gruppen.push({ kategorie: "Wärmepumpe", triggers: [
     { id: "wp:fahrplan_morgen", label: "Automatischer Fahrplan für morgen übernommen" },
   ] });
-  gruppen.push({ kategorie: "FLUX", triggers: [{ id: "system:update", label: "Neue Version verfügbar oder eingespielt" }] });
+  gruppen.push({ kategorie: "FLUX", triggers: [{ id: "system:stoerung", label: "Störung, zum Beispiel konnte eine Regel nicht schalten" }, { id: "system:update", label: "Neue Version verfügbar oder eingespielt" }] });
   // Zugangskontrolle: je Tag/PIN mit Push-Aktion ein Auslöser, damit sich die
   // Push-Nachrichten einzelnen Kanälen zuordnen lassen.
   const zugangTriggers = (db.loadAccessEntries() as any[])

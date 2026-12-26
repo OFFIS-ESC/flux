@@ -214,10 +214,10 @@ function vorfahrenVon(nodes: MenuNode[], route: string, kette: string[]): string
 
 export function Menu({
   route, navigate, connected, open, setOpen,
-  hasMarstek = false, hasSecuritySpy = false, hasAccessReader = false, hasEvcc = false, hasSmgw = false,
+  hasMarstek = false, hasSecuritySpy = false, hasAccessReader = false, hasEvcc = false, hasSmgw = false, stoerungen = 0,
 }: {
   route: string; navigate: (r: string) => void; connected: boolean; open: boolean; setOpen: (o: boolean) => void;
-  hasMarstek?: boolean; hasSecuritySpy?: boolean; hasAccessReader?: boolean; hasEvcc?: boolean; hasSmgw?: boolean;
+  hasMarstek?: boolean; hasSecuritySpy?: boolean; hasAccessReader?: boolean; hasEvcc?: boolean; hasSmgw?: boolean; stoerungen?: number;
 }) {
   const version = useVersion();
   const [update] = useUpdate();
@@ -269,7 +269,7 @@ export function Menu({
           className={`sidebar-link${depth > 0 ? " sub" : ""}${depth > 1 ? " sub3" : ""}${route === node.id ? " active" : ""}`}
           style={{ paddingLeft: padBase }}
           onClick={(e) => { e.preventDefault(); go(node.id); }}>
-          {node.label || "Gesamtansicht"}
+          {node.label || "Gesamtansicht"}{node.id === "status" && stoerungen > 0 && <span className="menue-zahl" aria-label={`${stoerungen} ${stoerungen === 1 ? "Störung" : "Störungen"}`}>{stoerungen}</span>}
         </a>
       );
     }
@@ -323,7 +323,7 @@ export function Menu({
             <OffisLogo />
           </a>
           <span className={`conn footer-conn ${connected ? "ok" : "lost"}`} onClick={() => { navigate(""); setOpen(false); }} role="button" tabIndex={0} title="Zur Gesamtansicht" style={{ cursor: "pointer" }}>
-            {connected ? "live" : "connecting…"}
+            {connected ? "live" : "getrennt"}
           </span>
           {version && <span className="sidebar-footer-version">{version}</span>}
         </div>

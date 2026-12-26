@@ -65,3 +65,11 @@ export function useSteuerung() {
   return { stand, fehler, laden };
 }
 export type Melden = (m: Rueckmeldung) => void;
+
+// Wie sende(), zeigt einen Fehlschlag aber selbst am unteren Rand an (siehe App.tsx).
+// Für Stellen ohne eigene Rückmeldung, etwa Kacheln.
+export const befehl = async (pfad: string, body: unknown, was: string, method = "POST"): Promise<any> => {
+  const r = await sende(pfad, body, method);
+  if (!r.ok) window.dispatchEvent(new CustomEvent("fluxmeldung", { detail: `${was}: ${r.error}` }));
+  return r;
+};

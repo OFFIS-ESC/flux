@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Alle 30 Sekunden nachsehen, ob Quellen liefern und die Umgebung von FLUX in Ordnung
+// ist. Auffälligkeiten gehen in die Störungsliste und verschwinden dort von selbst.
+
+import fs from "node:fs";
+import { DATEN, DEMO } from "../config.js";
+import * as db from "../db.js";
+import { getEebusState } from "../eebus.js";
+import { istPvZeit } from "../anomaly.js";
+import { getCtFehler } from "../marstekCt.js";
+import { getMqttStatus } from "../mqttbroker.js";
+import * as pvanlagen from "../pvanlagen.js";
+import type { SourceConfig } from "../sources.js";
+import { behoben, erklaere, getStoerungen, nurNoch, stoerung } from "../stoerungen.js";
+import { FLUX_START_MS, isFreshForControl, powerOf, sourceStatus } from "./messwerte.js";
+import { getCtSinkInfo, getSinkStatus } from "./senken.js";
+import { sinks, sourceById, sourceEnabled, sources } from "./zustand.js";
+
+// Rollen mit eigenem Abruf (start.ts). Sie melden sich dort selbst.
+export const EIGENER_ABRUF = new Set<string>(["weather", "fuel", "pleosVehicle", "entsoe"]);
+
+const FOLGE: Record<string, string> = {
+  grid: "Verbrauch, Kosten und die Regelung der Speicher stimmen nicht mehr.", gridEmu: "Verbrauch, Kosten und die Regelung der Speicher stimmen nicht mehr.",
+  pv: "Erzeugung und Eigenverbrauch fehlen in der Anzeige.", acBattery: "Ladestand und Leistung fehlen, der Speicher lässt sich nicht steuern.",
+  batteryIn: "Die Ladung des Speichers fehlt in der Anzeige.", batteryOut: "Die Entladung des Speichers fehlt in der Anzeige.",
+  consumer: "Der Verbrauch dieses Geräts fehlt in der Anzeige.", evcc: "Das Laden lässt sich nicht steuern, und die Werte sind veraltet.",
+  accessReader: "Tags und PINs werden womöglich nicht erkannt.", ccuHub: "Homematic-Geräte lassen sich nicht schalten, und die Werte sind veraltet.",
+  securitySpy: "Kameras und Bewegungsmeldungen fehlen.",
+};
+const min = (ms: number) => (ms < 5400_000 ? `${Math.round(ms / 60_000)} min` : ms < 172800_000 ? `${Math.round(ms / 3600_000)} h` : `${Math.round(ms / 86400_000)} Tagen`);
+
+// Quellen, die liefern sollten, es aber nicht tun.
+export function stummeQuellen(jetzt = Date.now()): Array<{ s: SourceConfig; seit: number }> {
+  const tag = istPvZeit({ standort: pvanlagen.getPvStandort(), jetztMs: jetzt, pvStraenge: sources.filter((s) => s.role === "pv" && sourceEnabled(s)).map((s) => ({ id: s.id, label: s.label, watt: Math.max(0, powerOf(s.id)), gruppe: s.id })) });
+  return sources.flatMap((s) => {
+    const st = sourceStatus[s.id];
+    if (!sourceEnabled(s) || EIGENER_ABRUF.has(s.role) || st?.ausgeschaltet) return [];
+    if (s.role === "pv" && !tag) return []; // Wechselrichter schlafen nachts
+    const seit = st?.lastSuccess ?? FLUX_START_MS;
+    return jetzt - seit > Math.max(5 * (s.intervalSec || 5), 300) * 1000 ? [{ s, seit }] : [];
+  });
+}
+
+function pruefeQuellen(): void {
+  const alle = stummeQuellen(), ids = new Set(alle.map(({ s }) => `quelle:${s.id}`));
+  // Fällt vieles gleichzeitig aus, liegt es selten an den einzelnen Geräten.
+  const laut = alle.filter(({ s }) => !getStoerungen().some((x) => x.stumm && x.id === `quelle:${s.id}`));
+  if (laut.length >= 5) {
+    nurNoch("quelle:", new Set([...ids].filter((id) => !laut.some(({ s }) => `quelle:${s.id}` === id))), true);
+    stoerung("quellen", { stufe: "fehler", titel: `${laut.length} Quellen liefern keine Werte`, folge: "Anzeige, Auswertung und Regeln arbeiten mit alten oder fehlenden Werten.", tun: "Prüfe Router, WLAN und die Verbindung des Rechners, auf dem FLUX läuft.", detail: laut.map(({ s }) => s.label).join(", "), seite: "status" }, { seit: Math.min(...laut.map((x) => x.seit)) });
+    return;
+  }
+  behoben("quellen"); nurNoch("quelle:", ids);
+  for (const { s, seit } of alle) {
+    const fehler = sourceStatus[s.id]?.lastError, u = fehler ? erklaere(fehler) : { text: "Das Gerät hat bisher keine Werte gesendet", tun: undefined }, nie = sourceStatus[s.id]?.lastSuccess == null;
+    stoerung(`quelle:${s.id}`, { stufe: s.role === "grid" ? "fehler" : "warnung", titel: `„${s.label}“ liefert keine Werte`, folge: FOLGE[s.role] ?? (s.deviceType === "heatpump" ? "Messwerte und Steuerung der Wärmepumpe fallen aus." : "Die Werte sind veraltet."), tun: u.tun ?? "Prüfe die Quelle unter Einstellungen, Quellen.", detail: `${nie ? "Seit dem Start von FLUX kein Wert" : `Letzter Wert vor ${min(Date.now() - seit)}`}. ${u.text}`, seite: "status" }, s.role === "pv" ? { nachMin: 60 } : { seit }); // morgens Zeit zum Aufwachen lassen
+  }
+}
+
+export const datenbankFehler = (m: string) => stoerung("datenbank", { stufe: "fehler", titel: "FLUX kann keine Daten speichern", folge: "Messwerte und geänderte Einstellungen gehen verloren.", tun: "Prüfe freien Speicherplatz und Schreibrechte auf dem Rechner und starte FLUX danach neu.", detail: m, seite: "datenverwaltung" });
+
+export function pruefeZustand(): void {
+  pruefeQuellen();
+
+  // Datenbank: nach einem Fehler so lange probeweise schreiben, bis es wieder geht.
+  const f = db.nimmLogFehler();
+  if (f) datenbankFehler(f);
+  else if (getStoerungen().some((s) => s.id === "datenbank")) try { db.setSettingRaw("schreibprobe", String(Date.now())); behoben("datenbank"); } catch (e: any) { datenbankFehler(e?.message ?? String(e)); }
+
+  // Speicherplatz
+  const p = fs.statfsSync(DATEN), mb = Math.floor((p.bavail * p.bsize) / 1e6);
+  if (mb > 1000) behoben("platte");
+  else stoerung("platte", { stufe: mb < 200 ? "fehler" : "warnung", titel: "Der Speicherplatz wird knapp", folge: "Ist er voll, kann FLUX keine Messwerte mehr speichern.", tun: "Gib auf dem Rechner Platz frei.", detail: `Noch ${mb} MB frei`, seite: "datenverwaltung" });
+
+  // Regelung der Speicher über den nachgebildeten Stromzähler
+  for (const s of sinks) {
+    const id = `regelung:${s.id}`, ct = s.enabled && s.sinkRole !== "extHems" && (s.emulatedMeter === "ct002" || s.emulatedMeter === "ct003");
+    if (!ct || !s.baseSourceId || isFreshForControl(s.baseSourceId)) behoben(id);
+    else stoerung(id, { stufe: "fehler", titel: "Die Speicherregelung ist angehalten", folge: "FLUX fährt die Speicher auf 0 W, damit sie nicht nach einem veralteten Messwert laden oder entladen.", tun: "Prüfe den Netzzähler. Sobald er wieder misst, läuft die Regelung von selbst weiter.", detail: `Keine frische Messung von „${sourceById(s.baseSourceId)?.label ?? s.baseSourceId}“`, seite: "senken" }, { nachMin: 1 });
+  }
+  nurNoch("regelung:", new Set(sinks.map((s) => `regelung:${s.id}`)));
+  if (getCtFehler() && getCtSinkInfo()) stoerung("ctport", { stufe: "fehler", titel: "Der nachgebildete Stromzähler ist nicht erreichbar", folge: "Die Speicher bekommen keine Vorgaben von FLUX.", tun: "Läuft auf dem Rechner ein zweites FLUX oder ein anderes Programm auf UDP-Port 12345? Beende es und starte FLUX neu.", detail: getCtFehler()!, seite: "senken" });
+  else behoben("ctport");
+
+  // Werte, die FLUX per MQTT an andere sendet
+  for (const s of getSinkStatus()) {
+    const id = `senden:${s.id}`;
+    if (!s.enabled || !s.daten || s.daten.verbunden) behoben(id);
+    else stoerung(id, { stufe: "warnung", titel: `„${s.name}“ kann keine Werte senden`, folge: "Empfänger wie ein Display oder ein anderer Energiemanager sehen alte Werte.", tun: "Prüfe Adresse und Zugangsdaten des MQTT-Brokers unter Senken.", detail: "MQTT-Broker nicht verbunden", seite: "senken" }, { nachMin: 5 });
+  }
+  nurNoch("senden:", new Set(getSinkStatus().map((s) => `senden:${s.id}`)));
+
+  if (!DEMO) {
+    const m = getMqttStatus();
+    if (m.laeuft) behoben("mqtt");
+    else stoerung("mqtt", { stufe: "warnung", titel: "Der eingebaute MQTT-Broker läuft nicht", folge: "Geräte, die ihre Werte per MQTT an FLUX senden, fallen aus.", tun: `Meist belegt ein anderes Programm den Port ${m.port}. Nutzt du nur einen eigenen Broker, kannst du diese Meldung stummschalten.`, detail: m.fehler ?? undefined, seite: "status" }, { nachMin: 2 });
+  }
+
+  // Steuerbox. Abgeregelt wird bei einem Ausfall ausdrücklich nicht.
+  const e = getEebusState();
+  if (e.enabled && e.failsafeAktiv) stoerung("steuerbox", { stufe: "warnung", titel: "Die Steuerbox des Netzbetreibers meldet sich nicht", folge: "Neue Vorgaben kommen nicht an. FLUX regelt deshalb nichts ab.", tun: "Prüfe Netzwerk und Strom der Steuerbox und den EEBUS-Dienst.", detail: e.letzterHeartbeat ? `Letztes Lebenszeichen ${new Date(e.letzterHeartbeat).toLocaleString("de-DE")}` : undefined, seite: "eebus" }, { nachMin: 5 });
+  else behoben("steuerbox");
+}

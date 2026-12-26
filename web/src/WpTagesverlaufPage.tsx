@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { befehl } from "./wpSteuerung";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { nf } from "./chartUtils";
 import { DateNav } from "./DateNav";
@@ -72,7 +73,7 @@ export function WpTagesverlaufPage() {
     const neu = { visible, axisOf: prefs?.axisOf ?? {} };
     setPrefs(neu);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { fetch("/api/waermepumpe/prefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(neu) }).catch(() => {}); }, 500);
+    timer.current = setTimeout(() => { void befehl("/api/waermepumpe/prefs", neu, "Auswahl nicht gespeichert"); }, 500);
   };
 
   const [von, bis] = useMemo<[number, number]>(() => (aus === "frei" ? frei : aus === "tag" ? [0, 1440] : aus === "betrieb" ? betrieb(da ?? [], heute) : [Number(aus) * 60, Number(aus) * 60 + 360]), [aus, frei, da, heute]);

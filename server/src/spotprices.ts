@@ -10,6 +10,7 @@
 // Antwort:
 //   { "unix_seconds": [...], "price": [...], "unit": "EUR/MWh", ... }
 
+import { behoben, stoerung, ueberwacht } from "./stoerungen.js";
 import { DEMO } from "./config.js";
 import * as db from "./db.js";
 import { log } from "./logger.js";
@@ -119,6 +120,12 @@ export async function ensureSpotpreise(): Promise<void> {
       await fetchSpotpreise(tomorrow, quiet);
     }
   }
+  // Fehlt heute, stimmt schon die laufende Abrechnung nicht. Morgen erscheint nachmittags.
+  const dyn = db.loadSettings().tarifMode === "dyn", tun = "FLUX versucht es stündlich erneut. Hält es an, prüfe die Internetverbindung.";
+  if (hasSpotpreise(today)) behoben("spot:heute");
+  else stoerung("spot:heute", { stufe: dyn ? "fehler" : "warnung", titel: "Die Börsenstrompreise für heute fehlen", folge: dyn ? "Kosten und Regeln nach Strompreis rechnen heute ohne den echten Preis." : "Der Preisverlauf für heute bleibt leer.", tun, detail: "Energy-Charts lieferte keine Werte", seite: "boersenstrompreis" });
+  if (hour < 18 || hasSpotpreise(isoDate(new Date(Date.now() + 24 * 3600 * 1000)))) behoben("spot:morgen");
+  else if (dyn) stoerung("spot:morgen", { stufe: "warnung", titel: "Die Börsenstrompreise für morgen fehlen", folge: "Ladeplanung und Fahrplan der Wärmepumpe kennen die Preise für morgen noch nicht.", tun, seite: "boersenstrompreis" });
 }
 
 function isoDate(d: Date): string {
@@ -233,7 +240,7 @@ export async function backfillFromYear(startYear = BACKFILL_START_YEAR): Promise
 // Tage werden nie erneut abgefragt (Daten sind fix).
 let timer: ReturnType<typeof setInterval> | null = null;
 export function startSpotScheduler(): void {
-  void (DEMO ? Promise.resolve() : backfillFromYear()).then(() => ensureSpotpreise());
+  void (DEMO ? Promise.resolve() : backfillFromYear()).then(() => ensureSpotpreise()).catch((e) => log.error("spot", `Abruf: ${e?.message ?? e}`));
   if (timer) clearInterval(timer);
-  timer = setInterval(() => void ensureSpotpreise(), 60 * 60 * 1000);
+  timer = setInterval(ueberwacht("spot:abruf", "Der Abruf der Börsenstrompreise bricht ab", "Neue Preise fehlen.", ensureSpotpreise), 60 * 60 * 1000);
 }

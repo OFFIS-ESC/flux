@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { effectiveIcon } from "./iconDefaults";
+import { StoerungsKarte } from "./Stoerungen";
 import { StatusHaus } from "./StatusHaus";
 import type { FullState, SinkStatus, SourceStatus } from "./types";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Meldung, Schalter, Seite, Umschalter, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
@@ -97,7 +98,7 @@ function Quellen({ state, melde }: { state: FullState; melde: (m: Rueckmeldung) 
         <Kennzahl label="Ausgeschaltet" wert={String(an.filter((s) => s.ausgeschaltet).length)} neben="stromlos, kein Fehler" />
         <Kennzahl label="Deaktiviert" wert={String(aus)} />
       </Kennzahlen>
-      {schlecht.length > 0 && <Karte titel="Gestört">{schlecht.map((s) => <Quellzeile key={s.key} s={s} melde={melde} />)}</Karte>}
+      {schlecht.length > 0 && <Karte titel="Quellen ohne Werte">{schlecht.map((s) => <Quellzeile key={s.key} s={s} melde={melde} />)}</Karte>}
       <div className="ui-saeulen">
         {GRUPPEN.map((g) => { const l = bekannt.filter((s) => g.rollen.includes(s.role) && (alle || s.enabled)); return l.length === 0 ? null : <Karte key={g.titel} titel={g.titel}>{l.map((s) => <Quellzeile key={s.key} s={s} melde={melde} />)}</Karte>; })}
         <Dienste />
@@ -158,8 +159,10 @@ export function StatusPage({ state }: { state: FullState }) {
     <Seite titel="Status" aktionen={<Umschalter breit label="Ansicht" optionen={[{ v: "quellen", l: "Quellen" }, ...(haus ? [{ v: "haus" as const, l: "Haus" }] : []), { v: "mqtt", l: "MQTT" }] as Array<{ v: Ansicht; l: string }>} wert={zeige} onChange={(v) => { setA(v); try { localStorage.setItem(MERKER, v); } catch { /* ohne Merker */ } }} />}
       info={<>
         <p>„Quellen“ zeigt, ob alle Geräte gelesen werden. Grün heißt in Ordnung. Rot heißt, dass seit dem Vierfachen des Abfrageintervalls kein Wert kam. Grau sind ausgeschaltete oder deaktivierte Geräte.</p>
+        <p>„Störungen“ sammelt alles, was gerade nicht klappt, mit der Folge und einem Rat. Was behoben ist, verschwindet von selbst. Einmalige Vorfälle hakst du ab.</p>
         <p>Unter „Haus“ bedienst du Licht, Rollläden, Klima und Lüftung. „MQTT“ zeigt, was die Geräte an FLUX senden.</p>
       </>}>
+      <StoerungsKarte alle={state.stoerungen ?? []} melde={setM} />
       {zeige === "quellen" ? <Quellen state={state} melde={setM} /> : zeige === "haus" ? <StatusHaus sources={state.sources} melde={setM} /> : <Mqtt />}
       <Meldung m={m} onZu={zu} />
     </Seite>

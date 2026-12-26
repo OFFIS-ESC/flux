@@ -19,4 +19,4 @@ export {
   getDiscoverySinkInfo, getCtSinkInfo,
 } from "./poller/senken.js";
 export { getState, getDiagnostics } from "./poller/uebersicht.js";
-export { subscribe, startTimers, startPoller } from "./poller/takt.js";
+export { broadcast, subscribe, startTimers, startPoller } from "./poller/takt.js";

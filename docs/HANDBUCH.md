@@ -587,6 +587,14 @@ Gen3) durch zu viele gleichzeitige Verbindungen ihre Netzwerkverbindung verliere
 Erwartbare Ausfälle – etwa ein Wechselrichter, der nachts nicht erreichbar ist –
 werden dabei nur einmal je Offline-Phase vermerkt und fluten das Protokoll nicht.
 
+## Störungen
+
+Was nicht klappt, zeigt FLUX auf der Gesamtansicht und unter *Status*, mit der Folge und einem Rat.
+Andauernde Störungen verschwinden nach der Behebung von selbst. Einmalige Vorfälle, etwa eine Regel, die
+ein Gerät nicht schalten konnte, bleiben stehen, bis sie beim nächsten Mal gelingen, abgehakt werden
+oder eine Woche alt sind. Eine Push-Nachricht dazu lässt sich unter *Benachrichtigungen* einem Kanal
+zuordnen („Störung“). Den Ausfall einzelner Quellen meldet dort die Anomalie-Erkennung.
+
 ## Import / Export
 
 Auf der Seite *Import / Export* sind **zwei getrennte Bereiche** klar voneinander

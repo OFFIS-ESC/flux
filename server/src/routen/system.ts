@@ -7,9 +7,10 @@ import { Router } from "express";
 import { DEMO } from "../config.js";
 import * as db from "../db.js";
 import { ergebnisGesehen, spieleEin } from "../einspielen.js";
-import { getDiagnostics, getState, subscribe } from "../poller.js";
+import { broadcast, getDiagnostics, getState, subscribe } from "../poller.js";
 import { OhneSignatur } from "../signatur.js";
 import { blendeAus, setzeUpdateSuche, spieleNeuesteEin, sucheUpdate, updateStand } from "../updates.js";
+import { getStoerungen, hakeAb, schalteStumm } from "../stoerungen.js";
 import { APP_VERSION } from "../version.js";
 
 export const router = Router();
@@ -44,6 +45,17 @@ router.get("/api/state", (_req, res) => res.json(getState()));
 
 // Diagnose: warum läuft die kWh-Aggregation (noch) nicht?
 router.get("/api/diag", (_req, res) => res.json(getDiagnostics()));
+
+// Störungen: ansehen, abhaken, stummschalten
+router.get("/api/stoerungen", (_req, res) => res.json({ ok: true, stoerungen: getStoerungen() }));
+router.post("/api/stoerungen/erledigt", (req, res) => { const ok = hakeAb(String(req.body?.id ?? "")); broadcast(); res.status(ok ? 200 : 409).json(ok ? { ok } : { ok, error: "Diese Störung besteht noch. Du kannst sie stummschalten." }); });
+router.post("/api/stoerungen/stumm", (req, res) => { const id = String(req.body?.id ?? ""); if (!id) return void res.status(400).json({ ok: false, error: "id fehlt" }); schalteStumm(id, req.body?.an !== false); broadcast(); res.json({ ok: true }); });
+// Fehler in der Oberfläche landen im Protokoll. Sonst sieht sie nur, wer die Konsole öffnet.
+let gemeldet = 0; setInterval(() => { gemeldet = 0; }, 3600_000).unref();
+router.post("/api/logs/oberflaeche", (req, res) => {
+  if (gemeldet++ < 30) db.addLog(db.LOG_LEVELS.error, "oberflaeche", `${String(req.body?.seite ?? "").slice(0, 60)}: ${String(req.body?.text ?? "").slice(0, 600)}`);
+  res.json({ ok: true });
+});
 
 router.get("/api/version", (_req, res) => res.json({ version: APP_VERSION, demo: DEMO }));
 router.get("/api/update", (_req, res) => res.json({ ok: true, ...updateStand(APP_VERSION) }));

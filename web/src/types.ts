@@ -291,7 +291,10 @@ export interface SourceStatus {
 }
 
 // Kompletter State, der per SSE an den Browser geht
+// Etwas klappt nicht (server/src/stoerungen.ts)
+export interface Stoerung { id: string; stufe: "fehler" | "warnung"; titel: string; folge: string; tun?: string; detail?: string; seite?: string; ereignis?: boolean; seit: number; zuletzt: number; anzahl: number; stumm: boolean }
 export interface FullState {
+  stoerungen: Stoerung[];
   live: LiveData;
   day: DayData;
   history: HistoryEntry[];

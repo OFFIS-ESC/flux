@@ -151,7 +151,9 @@ export function HilfeAuswertungPage() {
   return (
     <Seite titel="Auswertung" info={<p>Hier steht, wie die Zahlen auf den Auswertungsseiten zustande kommen.</p>}>
       <Thema titel="Status und Störungen" seite={["status", "Status"]}>
-        <p>Eine Quelle gilt als gestört, wenn sie viermal so lange wie ihr Abfrageintervall keinen Wert geliefert hat. Quellen, die nur einer anderen zuarbeiten, stehen nicht einzeln in der Liste. Ihre Werte findest du bei der Hauptquelle.</p>
+        <p>Klappt etwas nicht, steht es auf der Gesamtansicht und als Zahl im Menü neben „Status“. Dort liest du, was die Störung bedeutet und was hilft. Zum Beispiel: Eine Regel konnte ein Gerät nicht schalten, eine Quelle liefert keine Werte oder die Speicherregelung ist angehalten.</p>
+        <p>Dauert eine Störung an, verschwindet sie von selbst, sobald alles wieder läuft. Einmalige Vorfälle bleiben stehen, bis sie beim nächsten Mal gelingen, du sie abhakst oder eine Woche vergangen ist. Mit „Nicht mehr melden“ schaltest du eine Störung dauerhaft stumm. Eine Nachricht aufs Handy stellst du unter <a href="#/benachrichtigungen">Benachrichtigungen</a> ein.</p>
+        <p>Eine Quelle gilt in der Liste darunter als gestört, wenn sie viermal so lange wie ihr Abfrageintervall keinen Wert geliefert hat. Quellen, die nur einer anderen zuarbeiten, stehen nicht einzeln in der Liste. Ihre Werte findest du bei der Hauptquelle.</p>
       </Thema>
       <Thema titel="Verbraucher" seite={["verbraucher", "Verbraucher"]}>
         <p>Tippe auf einen Raum oder ein Gerät, um den Verlauf zu sehen. Mit einem Tipp auf einen Balken kommst du vom Jahr in den Monat und weiter in den Tag.</p>

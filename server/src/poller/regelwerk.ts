@@ -5,6 +5,7 @@
 
 import { computeTagesKosten } from "../costs.js";
 import * as db from "../db.js";
+import { behoben, stoerung } from "../stoerungen.js";
 import * as fuelModule from "../fuel.js";
 import { log } from "../logger.js";
 import * as pleosModule from "../pleos.js";
@@ -127,6 +128,7 @@ export async function evaluateAutomationRules(batterySoC: number): Promise<void>
   };
   try {
     await evaluateRules(rules, m, sources, energyDayOf);
+    behoben("regeln");
     // Kein pauschales db.saveRules(rules) mehr! Das schrieb bei JEDEM Poll die zu
     // Beginn des Zyklus geladene Regelliste zurück und überschrieb dabei parallele
     // Änderungen aus dem Regeleditor (gelöschte/umbenannte Regeln „kamen zurück",
@@ -135,7 +137,7 @@ export async function evaluateAutomationRules(batterySoC: number): Promise<void>
     // gezielt und merge-sicher über setPersistDisabled (lädt frisch, ändert nur
     // die betroffene Regel).
   } catch (e: any) {
-    db.addLog(db.LOG_LEVELS.warn, "rules", `Regel-Auswertung: ${e?.message ?? e}`);
+    stoerung("regeln", { stufe: "fehler", titel: "Die Automatisierungsregeln werden nicht ausgewertet", folge: "Solange das so ist, schaltet keine Regel zuverlässig.", tun: "Prüfe die zuletzt geänderte Regel und schalte sie testweise ab.", detail: e?.message ?? String(e), seite: "automatisierung" });
   }
 }
 

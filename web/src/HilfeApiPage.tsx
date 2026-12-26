@@ -61,6 +61,7 @@ export function HilfeApiPage() {
           { path: "/api/health", desc: "Antwortet, solange FLUX läuft. Für Überwachungsprogramme, auch ohne Anmeldung." },
           { path: "/api/update", desc: "Installierte und neueste veröffentlichte Version, dazu der Stand eines laufenden Updates." },
           { path: "/api/diag", desc: "Diagnose- und Debug-Informationen zum internen Systemzustand (Anker, Akkumulatoren, Zählerstände)." },
+          { path: "/api/stoerungen", desc: "Was gerade nicht klappt: Titel, Folge, Rat, technische Meldung und Beginn. Leere Liste heißt, es ist nichts bekannt." },
           { path: "/api/logs", desc: "Protokolleinträge (Meldungen, Warnungen, Fehler) des Systems." },
           { path: "/api/stream", desc: "Fortlaufender Ereignisstrom (Server-Sent Events). Liefert keine einmalige Antwort, sondern kontinuierliche Aktualisierungen, im Browser als Dauerverbindung sichtbar." },
         ]}
@@ -432,6 +433,9 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/resetDrosselungen", desc: "Drosselungs-Tracking zurücksetzen." },
           { method: "POST", path: "/api/logs/level", desc: "Log-Level setzen." },
           { method: "DELETE", path: "/api/logs", desc: "Protokoll löschen." },
+          { method: "POST", path: "/api/stoerungen/erledigt", desc: "Einmaligen Vorfall abhaken (id)." },
+          { method: "POST", path: "/api/stoerungen/stumm", desc: "Störung stummschalten oder wieder melden (id, an)." },
+          { method: "POST", path: "/api/logs/oberflaeche", desc: "Programmfehler der Oberfläche protokollieren (seite, text). Nutzt die Oberfläche selbst." },
         ]}
       />
 

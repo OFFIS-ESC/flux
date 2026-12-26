@@ -713,3 +713,9 @@ a.ui-btn { text-decoration: none; }
 .er-werte { margin-top: 14px; }
 .er-einheit { margin-top: 6px; }
 @media (max-width: 700px) { .er-schritte li:not(.jetzt) span { display: none; } .er-schritte li.jetzt { flex-grow: 3; } }
+
+/* ---- Störungen ---- */
+.up-banner.schwer { border-left-color: #c62f26; }
+.st-text { margin: 0 0 8px; }
+.st-getrennt { position: sticky; top: 8px; z-index: 40; margin: 10px auto; width: calc(100% - 24px); max-width: 860px; }
+.menue-zahl { display: inline-block; min-width: 20px; margin-left: 8px; padding: 1px 6px; border-radius: 10px; background: #b3261e; color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; box-sizing: border-box; }

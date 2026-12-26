@@ -17,11 +17,13 @@ import { sendNtfy } from "../notify.js";
 import * as pvanlagen from "../pvanlagen.js";
 import { setPersistDisabled } from "../rules.js";
 import type { SourceConfig } from "../sources.js";
+import { pushe, ueberwacht } from "../stoerungen.js";
 import { getSwitchState, resolveSwitchChannel } from "../switch.js";
 import type { FullState } from "../types.js";
 import { ensureStatus, FLUX_START_MS, isFreshForControl, lastRead, markUnreachable, powerOf, recordError, recordSuccess, sourceStatus } from "./messwerte.js";
 import { checkDrosselung, switchStateCache } from "./regelwerk.js";
 import { loadStartDaySums, recomputeDay } from "./tageswerte.js";
+import { EIGENER_ABRUF, datenbankFehler, pruefeZustand } from "./pruefung.js";
 import { getState } from "./uebersicht.js";
 import { getWasserSlotLiter } from "./wasser.js";
 import { live, now, nowSecondsIso, sourceById, sourceEnabled, sources } from "./zustand.js";
@@ -163,6 +165,7 @@ async function pollSource(id: string): Promise<void> {
     recomputeDay();
   } catch (e: any) {
     const msg = e?.message ?? String(e);
+    if (e?.code === "ERR_SQLITE_ERROR") datenbankFehler(msg); // Gerät hat geantwortet, nur das Speichern scheitert
     // Sonderfall: Die Quelle bezieht ihre Leistung von einem verlinkten
     // schaltbaren Messer (powerSourceId), und dieser ist gerade AUS. Dann ist das
     // Gerät bewusst stromlos und ein fehlgeschlagener Abruf ist NORMAL – nicht als
@@ -203,7 +206,8 @@ async function pollSource(id: string): Promise<void> {
         st.offlineLogged = true;
       }
     } else {
-      log.warn("poll", `${id}: ${msg}`);
+      // Dieselbe Meldung nur einmal, sonst verdrängt eine falsch eingestellte Quelle alles andere.
+      if (ensureStatus(id).lastError !== msg) log.warn("poll", `${id}: ${msg}`);
     }
     recordError(id, msg);
   }
@@ -237,7 +241,7 @@ export function startTimers(): void {
     // Rollen mit eigenem Abruf-Mechanismus (in index.ts) haben KEINE URL und
     // dürfen nicht über pollSource/readSource laufen (sonst "Invalid URL" im
     // Sekundentakt): Spritpreise, Fahrzeugdaten (Pleos), ENTSO-E-CO₂, Wetter.
-    if (src.role === "weather" || src.role === "fuel" || src.role === "pleosVehicle" || src.role === "entsoe") continue;
+    if (EIGENER_ABRUF.has(src.role)) continue;
     // Auch MQTT-Quellen bekommen einen Timer: pollSource liest bei ihnen die
     // zuletzt empfangene Payload aus dem Cache und übernimmt sie in die Bilanz.
     const sec = Math.max(MIN_INTERVAL_SEC, src.intervalSec);
@@ -293,10 +297,11 @@ export function startPoller(): void {
   // Zuletzt vom Anomalie-Tick gesehener Tages-Anker – zur Erkennung des Tageswechsels
   // für die Verbrauchs-Baseline (die nur einmal je abgeschlossenem Tag auswertet).
   let anomalieLetzterTag: string | null = db.getDayReset();
-  const anomalieTick = () => {
-    try {
+  const anomalieTick = ueberwacht("anomalien", "Die Anomalie-Erkennung läuft nicht", "Ungewöhnliche Verbräuche und Ausfälle fallen nicht auf.", () => {
+    {
       const now = Date.now();
-      const quellen = sources.map((s) => ({
+      // Wetter, Spritpreise und Ähnliches haben einen eigenen Abruf (start.ts).
+      const quellen = sources.filter((s) => !EIGENER_ABRUF.has(s.role)).map((s) => ({
         id: s.id, label: s.label, role: s.role, intervalSec: s.intervalSec,
         enabled: sourceEnabled(s),
         lastSuccess: sourceStatus[s.id]?.lastSuccess ?? null,
@@ -371,9 +376,13 @@ export function startPoller(): void {
         heuteDatum,
         hueGeraete,
       });
-    } catch { /* ignore */ }
-  };
+    }
+  });
   setInterval(anomalieTick, 60000);
+
+  // Prüfen, ob alles läuft, und Störungen aufs Handy schicken.
+  const pruefe = ueberwacht("pruefung", "FLUX kann seinen eigenen Zustand nicht prüfen", "Störungen werden womöglich nicht angezeigt.", pruefeZustand);
+  setInterval(pruefe, 30000); setInterval(() => { void pushe(); }, 60000);
 
   // Fehlende History-Tage aus Viertelstundenwerten nachtragen. Behebt Fälle, in
   // denen der Tagesabschluss übersprungen wurde (z. B. Start mitten am Tag), die

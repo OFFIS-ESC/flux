@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { befehl } from "./wpSteuerung";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { SortableGrid, type SortableItem } from "./SortableGrid";
 import { nf } from "./chartUtils";
@@ -102,7 +103,7 @@ export function RunningRuleTiles() {
   }, []);
   const saveTiles = useCallback((next: OverviewTile[]) => {
     setTiles(next);
-    fetch("/api/overviewtiles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tiles: next }) }).catch(() => {});
+    void befehl("/api/overviewtiles", { tiles: next }, "Kacheln nicht gespeichert");
   }, []);
 
   // Regel-Status + schaltbare Quellen + deren Zustände laden.
@@ -164,44 +165,22 @@ export function RunningRuleTiles() {
 
   const saveFolders = useCallback((next: TileFolder[]) => {
     setFolders(next);
-    fetch("/api/tilefolders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bereich: BEREICH, folders: next }) }).catch(() => {});
+    void befehl("/api/tilefolders", { bereich: BEREICH, folders: next }, "Ordner nicht gespeichert");
   }, []);
 
-  function triggerRule(id: string, start: boolean) {
-    fetch(`/api/rules/${id}/trigger`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ start }) }).then(() => loadData()).catch(() => {});
-  }
-  function schalteShelly(sourceId: string, on: boolean, channel?: number) {
-    fetch("/api/switch/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceId, channel, on }) })
-      .then((r) => r.json())
-      .then((j) => { if (!j.ok && j.error) window.alert(`Schalten nicht möglich: ${j.error}`); setTimeout(loadData, 800); })
-      .catch(() => {});
-  }
+  const schicke = (pfad: string, body: unknown, was: string, ms = 800) => void befehl(pfad, body, `${was} nicht ausgeführt`).then(() => setTimeout(loadData, ms));
+  function triggerRule(id: string, start: boolean) { schicke(`/api/rules/${id}/trigger`, { start }, `„${rules.get(id)?.name ?? "Regel"}“`, 0); }
+  function schalteShelly(sourceId: string, on: boolean, channel?: number) { schicke("/api/switch/test", { sourceId, channel, on }, `„${switchables.find((x) => x.id === sourceId)?.label ?? "Schalten"}“`); }
   function schalteHue(sourceId: string, serviceId: string, on: boolean) {
     setHueDevs((prev) => prev.map((d: any) => d.serviceId === serviceId ? { ...d, on } : d));
-    fetch("/api/hue/switch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceId, serviceId, on }) }).then(() => setTimeout(loadData, 1200)).catch(() => {});
+    schicke("/api/hue/switch", { sourceId, serviceId, on }, "Licht", 1200);
   }
-  function faerbeHue(sourceId: string, serviceId: string, colorX: number, colorY: number) {
-    fetch("/api/hue/switch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceId, serviceId, on: true, colorX, colorY }) }).then(() => setTimeout(loadData, 800)).catch(() => {});
-  }
-  function dimmeHue(sourceId: string, serviceId: string, brightness: number) {
-    fetch("/api/hue/switch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceId, serviceId, on: true, brightness }) }).then(() => setTimeout(loadData, 800)).catch(() => {});
-  }
-  function schalteHm(sourceId: string, iseId: string, wert: boolean | number | string) {
-    fetch("/api/ccu/switch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceId, iseId, wert }) })
-      .then((r) => r.json())
-      .then((j) => { if (j && j.ok === false) alert(`Schaltbefehl fehlgeschlagen: ${j.error ?? "unbekannter Fehler"}`); })
-      .catch(() => {})
-      .finally(() => setTimeout(loadData, 800));
-  }
-  function setzeAlarm(sourceId: string, modus: string) {
-    fetch("/api/ccu/alarm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceId, modus }) }).then(() => setTimeout(loadData, 1500)).catch(() => {});
-  }
-  function setzeKlima(sourceId: string, feld: string, wert: unknown) {
-    fetch("/api/klima/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceId, feld, wert }) }).then(() => setTimeout(loadData, 1500)).catch(() => {});
-  }
-  function setzeVallox(sourceId: string, feld: string, wert: unknown) {
-    fetch("/api/vallox/set", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sourceId, feld, wert }) }).then(() => setTimeout(loadData, 1500)).catch(() => {});
-  }
+  function faerbeHue(sourceId: string, serviceId: string, colorX: number, colorY: number) { schicke("/api/hue/switch", { sourceId, serviceId, on: true, colorX, colorY }, "Lichtfarbe"); }
+  function dimmeHue(sourceId: string, serviceId: string, brightness: number) { schicke("/api/hue/switch", { sourceId, serviceId, on: true, brightness }, "Helligkeit"); }
+  function schalteHm(sourceId: string, iseId: string, wert: boolean | number | string) { schicke("/api/ccu/switch", { sourceId, iseId, wert }, "Schaltbefehl"); }
+  function setzeAlarm(sourceId: string, modus: string) { schicke("/api/ccu/alarm", { sourceId, modus }, "Alarmanlage", 1500); }
+  function setzeKlima(sourceId: string, feld: string, wert: unknown) { schicke("/api/klima/set", { sourceId, feld, wert }, "Klimaanlage", 1500); }
+  function setzeVallox(sourceId: string, feld: string, wert: unknown) { schicke("/api/vallox/set", { sourceId, feld, wert }, "Lüftung", 1500); }
   function fuehreSzeneAus(actions: SceneAction[]) {
     for (const a of actions) {
       if (a.art === "shelly" && a.sourceId) schalteShelly(a.sourceId, a.on === true, a.channel);

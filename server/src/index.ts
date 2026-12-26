@@ -27,11 +27,13 @@ import { router as speicher } from "./routen/speicher.js";
 import { router as system } from "./routen/system.js";
 import { router as verbrauch } from "./routen/verbrauch.js";
 import { router as waermepumpe } from "./routen/waermepumpe.js";
+import { fangeAsync, fangeProgrammfehler, schnittstellenFehler } from "./fehler.js";
 import { startSpotScheduler } from "./spotprices.js";
 import { starteDienste } from "./start.js";
 import { APP_VERSION } from "./version.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+fangeProgrammfehler();
 const app = express();
 // Body-Limit großzügig: Der Daten-Import (Messwerte über lange Zeiträume) kann
 // viele MB groß werden. Läuft rein lokal, daher unkritisch.
@@ -55,7 +57,8 @@ app.use((e: any, _req: express.Request, res: express.Response, next: express.Nex
 for (const router of [
   auswertung, daten, energiemanagement, fahrplan, geraete, oberflaeche, photovoltaik, preise, profile,
   quellen, regeln, senken, sicherheit, speicher, system, verbrauch, waermepumpe,
-]) app.use(router);
+]) app.use(fangeAsync(router));
+app.use(schnittstellenFehler);
 
 // --- Statisches Frontend (gebautes Vite-Bundle) ---
 const webDist = path.join(__dirname, "..", "..", "web", "dist");
@@ -88,4 +91,7 @@ for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, () => { try { db.s
 
 // "0.0.0.0" bindet an alle Netzwerk-Interfaces, damit das Backend auch
 // von anderen Geräten im LAN erreichbar ist (nicht nur localhost).
-app.listen(PORT, "0.0.0.0", starteDienste);
+app.listen(PORT, "0.0.0.0", starteDienste).on("error", (e: any) => {
+  console.error(e?.code === "EADDRINUSE" ? `Port ${PORT} ist schon belegt. Läuft FLUX bereits?` : `FLUX kann nicht starten: ${e?.message ?? e}`);
+  process.exit(1);
+});
