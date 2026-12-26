@@ -1,3 +1,27 @@
+## 759
+
+**Behoben**
+
+- Der RFID-Leser wurde fälschlich als Quelle ohne Werte gemeldet („Invalid URL“), obwohl er per MQTT verbunden war.
+- FLUX achtet jetzt auf die regelmäßige Meldung des Lesers. Bleibt sie aus, zeigt die Zugangskontrolle nach 90 Sekunden
+  „offline“, nach drei Minuten erscheint eine Störung. Bisher blieb ein still ausgefallener Leser auf „online“ stehen.
+
+## 758
+
+**Nutzer und Berechtigungen**
+
+- Mehrere Nutzer mit eigenem Namen und Passwort, unter *Einstellungen, Zugriffsschutz*. Drei Stufen: *Ansehen*,
+  *Bedienen* (schalten, Wallbox, Warmwasser, Regeln starten) und *Verwalten* (alles).
+- Kameras, Türschloss mit Alarmanlage und der Standort des Autos sind eigens freizugeben.
+- *Wer hat was geschaltet?* zeigt die letzten Schaltvorgänge mit Namen.
+- Zugangsschlüssel für Programme gibt es jetzt auch mit „Lesen und schalten“, ohne Zugriff auf Einstellungen.
+- Wer bisher angemeldet war, bleibt es und ist Verwalter. Solange es nur einen Nutzer gibt, ändert sich beim
+  Anmelden nichts.
+
+**Behoben**
+
+- Beim Ändern des Passworts konnte die Bestätigung ausbleiben, obwohl es geändert war.
+
 ## 757
 
 **MQTT-Broker absichern**
@@ -134,35 +158,4 @@ erste Einrichtung, siehe v749.
 - Von mehreren Regeln mit Tageswechsel lief nur die erste, jetzt laufen alle.
 - Antwortete ein Gerät langsam, konnte eine einmalige Regel mehrfach schalten.
 - Nach einem Neustart warten Regeln, bis Messwerte vorliegen. Vorher galten fehlende Werte kurz als null.
-
-## 749
-
-**Demo**
-
-- FLUX lässt sich mit einem erfundenen Haus ansehen: mit `bash demo.sh` oder per Docker mit
-  `FLUX_DEMO=1`. Verlauf, Livewerte und Prognosen passen zusammen, und Schalten wirkt nur auf das
-  Beispielhaus. Die Demo nutzt eine eigene Datenbank und stellt keine Verbindung nach außen her.
-
-**Einrichtung**
-
-- Eine neue Installation begrüßt dich mit einem Assistenten für Passwort, Standort, Stromzähler,
-  PV-Anlage und Tarif. Er fragt das Gerät ab, schlägt die passenden Werte vor und zeigt sie zur
-  Kontrolle an.
-- Die Ermäßigungen nach § 14a EnWG sind bei neuen Installationen ausgeschaltet. Vorhandene
-  Einstellungen bleiben, wie sie sind.
-
-**Behoben**
-
-- Gespeicherte Wetterwerte waren um den Abstand zur Weltzeit verschoben, im Winter um eine, im
-  Sommer um zwei Stunden. Die letzten 14 Tage werden beim nächsten Abruf berichtigt.
-- Eine Wetter-Quelle erzeugt keine Fehlermeldungen im Protokoll mehr.
-
-## 748
-
-**Behoben**
-
-- Status: Senken, die Daten per MQTT senden, zeigen jetzt die gesendeten Werte statt einer
-  Zählerleistung, dazu Topic, letzte Sendezeit und ob die Verbindung zum MQTT-Broker steht.
-- Eine Senke, die von „Stromzähler nachbilden“ auf „Daten per MQTT“ umgestellt wurde, meldet sich
-  bei Speichern nicht mehr als Zähler.
 
