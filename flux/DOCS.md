@@ -1,0 +1,49 @@
+# FLUX
+
+## Einrichten
+
+1. Starte die App und schalte „In der Seitenleiste anzeigen“ ein.
+2. Öffne FLUX. Ein Assistent führt durch Standort, Stromzähler, PV-Anlage und Tarif.
+3. Öffne in FLUX *Einstellungen, Home Assistant*:
+   - **Geräte aus Home Assistant nutzen:** *Prüfen und verbinden* wählen, danach *Geräte hinzufügen*. Adresse
+     und Token sind nicht nötig.
+   - **Werte an Home Assistant senden:** Dafür braucht Home Assistant den „Mosquitto broker“ und die Integration
+     „MQTT“. Läuft beides, genügt *Prüfen und verbinden*.
+
+Geräte, die FLUX im Heimnetz selbst erreicht, bindest du besser direkt an. Dann hängt die Regelung nicht an Home
+Assistant. Für den Netzzähler gilt das besonders.
+
+## Zugang
+
+In der Seitenleiste sehen nur Administratoren von Home Assistant FLUX, ein eigenes Passwort ist dort nicht nötig.
+
+FLUX ist außerdem im Heimnetz direkt erreichbar, zum Beispiel unter `http://homeassistant.local:3000`. **Lege dafür
+in FLUX unter *Einstellungen, Zugriffsschutz* ein Passwort fest**, sonst kann dort jeder im Heimnetz alles bedienen.
+
+## Konfiguration
+
+| Einstellung | Bedeutung |
+| --- | --- |
+| Port der Oberfläche | Direkter Zugang im Heimnetz, ab Werk 3000. Startet FLUX nicht, ist der Port womöglich belegt. |
+| Eigener MQTT-Broker | Nur für Geräte, die ihre Werte ohne Anmeldung direkt an FLUX senden, etwa Klimaanlagen, Lüftung oder HeishaMon über MQTT. |
+| Port des eigenen MQTT-Brokers | Ab Werk 1884. Diesen Port trägst du im jeweiligen Gerät ein. |
+
+## Sicherung und Updates
+
+FLUX ist in den Sicherungen von Home Assistant enthalten. Es steht währenddessen kurz still, in dieser Zeit regelt
+es keine Speicher. Neue Versionen erscheinen unter *Einstellungen, Apps*. Sichere vor einem Update, dann kannst du
+zur alten Version zurück.
+
+## Umzug von einer anderen Installation
+
+Sichere dort unter *Import / Export* die Einstellungen und die Messdaten und spiele beides hier ein. Schalte die alte
+Installation danach ab, damit nicht zwei FLUX dieselben Geräte regeln.
+
+## Grenzen
+
+- Der EEBUS-Dienst für die Steuerbox des Netzbetreibers ist nicht enthalten.
+- Herunterladen von Dateien klappt in der App fürs Handy womöglich nicht. Öffne FLUX dafür im Browser.
+
+## Hilfe
+
+Handbuch, Fehler melden und Quelltext: <https://github.com/OFFIS-ESC/flux>. FLUX steht unter der MIT-Lizenz.

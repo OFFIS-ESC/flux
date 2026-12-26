@@ -1,0 +1,38 @@
+# FLUX als App für Home Assistant. Die Version setzt ablegen.sh beim Veröffentlichen ein.
+name: FLUX
+version: "757"
+slug: flux
+description: Energiemanagement für PV, Speicher, Wärmepumpe, Wallbox und dynamische Tarife
+url: https://github.com/OFFIS-ESC/flux
+image: ghcr.io/offis-esc/flux
+arch:
+  - amd64
+  - aarch64
+startup: application
+boot: auto
+timeout: 20
+# Geräte im Heimnetz ansprechen und Speichern per UDP antworten klappt nur im Netz des Rechners.
+host_network: true
+# Seitenleiste. Den Port teilt Home Assistant zu, hinein dürfen nur Administratoren.
+ingress: true
+ingress_port: 0
+ingress_stream: true
+panel_icon: mdi:home-lightning-bolt
+panel_title: FLUX
+# Sensoren lesen, Geräte schalten und Werte senden, ohne dass jemand Zugänge eintippt.
+homeassistant_api: true
+services:
+  - mqtt:want
+# Während der Sicherung steht FLUX kurz still, damit die Datenbank vollständig ist.
+backup: cold
+environment:
+  FLUX_HA_APP: "1"
+  FLUX_DATEN: /data
+options:
+  port: 3000
+  mqtt_broker: false
+  mqtt_broker_port: 1884
+schema:
+  port: port
+  mqtt_broker: bool
+  mqtt_broker_port: port
