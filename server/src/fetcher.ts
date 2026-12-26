@@ -14,7 +14,7 @@ import { pollPrusa, setPrusaState } from "./prusa.js";
 import { pollAir, setAirState } from "./airsensor.js";
 import { readEvccState, setEvccState } from "./evcc.js";
 import { readSmgwState, setSmgwState } from "./smgw.js";
-import { getMqttPayload, isMqttConnected, getHeishaMqttAll } from "./mqttClient.js";
+import { getMqttPayload, isMqttConnected, getHeishaMqttAll, heishaMqttAlter, mqttAlter } from "./mqttClient.js";
 import { readMarstekModbus, isMarstekModbusModel } from "./marstekModbus.js";
 import { httpGetJson } from "./httpClient.js";
 
@@ -70,6 +70,9 @@ export interface SourceReadResult {
   // Status der einzelnen Batteriemodule (nur Marstek-Modbus-Speicher)
   modules?: Array<{ index: number; soc: number | null; cellMinV: number | null; cellMaxV: number | null; imbalanceV: number | null }>;
 }
+
+// Zähler und Speicher melden sich laufend. Andere Geräte senden womöglich nur bei Änderungen.
+const MQTT_REGELMAESSIG = new Set(["grid", "gridEmu", "pv", "acBattery", "batteryIn", "batteryOut", "evcc"]);
 
 // Fragt eine Quelle ab und extrahiert ihre Felder. Wirft bei HTTP/Timeout.
 export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
@@ -362,6 +365,10 @@ export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
           : "keine MQTT-Verbindung",
       );
     }
+    // Der letzte Wert liegt auch dann noch vor, wenn das Gerät längst schweigt.
+    const alter = mqttAlter(src), min = Math.round(alter.ms / 60_000);
+    if (!isMqttConnected(src) && Date.now() - payload.ts > 60_000) throw new Error("keine MQTT-Verbindung");
+    if (MQTT_REGELMAESSIG.has(src.role) && Number.isFinite(alter.ms) && alter.ms > Math.max(600_000, alter.ueblich * 4)) throw new Error(`seit ${min} Minuten keine MQTT-Nachricht`);
     try {
       const parsed = JSON.parse(payload.raw);
       // Nur ein Objekt/Array taugt für jsonPath-Zugriffe. Ein reiner Skalar
@@ -382,6 +389,8 @@ export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
     if (namen.length === 0) {
       throw new Error(isMqttConnected(src) ? "noch keine HeishaMon-MQTT-Nachrichten empfangen" : "keine MQTT-Verbindung");
     }
+    // HeishaMon wiederholt alle Werte spätestens nach fünf Minuten.
+    const still = heishaMqttAlter(src); if (still > 900_000) throw new Error(`seit ${Math.round(still / 60_000)} Minuten keine Nachricht von HeishaMon`);
     doc = { heatpump: namen.map((n) => ({ Name: n, Value: alle[n] })) };
   } else {
     // Alle übrigen Quellen inkl. generischer AC-Speicher (acModel "generic"):

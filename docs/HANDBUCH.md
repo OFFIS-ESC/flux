@@ -236,7 +236,7 @@ Danach liegt alles in `~/FLUX`:
 | `starter` | der Dienst, der FLUX startet und Updates umschaltet |
 
 Im Terminal zeigt `~/FLUX/flux status` den Zustand. Weitere Befehle sind `neustart`, `log` und
-`passwort` (setzt ein vergessenes Passwort zurück).
+`passwort` (setzt ein vergessenes Passwort auf `flux` zurück).
 
 **macOS und das Heimnetz.** Ab macOS 15 dürfen Programme nicht ohne Weiteres auf Geräte im Heimnetz
 zugreifen. Systemdienste wie der von FLUX sind davon ausgenommen. Die Einrichtung prüft am Ende, ob
@@ -421,11 +421,14 @@ Dabei gibt es keine automatische Rückkehr zur alten Version. Sichere vorher unt
 
 ## Zugriffsschutz
 
-Unter *Einstellungen, Zugriffsschutz* legst du ein Passwort fest. Jedes Gerät meldet sich
+Neue Installationen beginnen mit dem Startpasswort `flux`. Damit kommst du nur bis zu der Seite, auf der du ein eigenes
+festlegst, alles andere bleibt bis dahin gesperrt. Mache das gleich nach der Installation, denn bis dahin könnte es auch
+jemand anderes im Heimnetz tun. Installationen ohne Passwort aus älteren Versionen bleiben offen, bis du unter
+*Einstellungen, Zugriffsschutz* eines festlegst. Dort lässt sich der Schutz auch ausschalten. Jedes Gerät meldet sich
 einmal an und bleibt 180 Tage nach der letzten Nutzung angemeldet. Taster und Programme
 erhalten eigene Schlüssel, entweder als `?schluessel=…` in der Adresse oder als Kopfzeile
 `Authorization: Bearer …`. Passwort vergessen: im Ordner `server` den Befehl
-`npm run passwort-zuruecksetzen` aufrufen.
+`npm run passwort-zuruecksetzen` aufrufen. Dann gilt für den ersten Verwalter wieder `flux`, bis er ein neues festlegt.
 
 ### Nutzer und Berechtigungen
 
@@ -650,7 +653,8 @@ FLUX läuft auch als App in Home Assistant OS. Trage dort unter *Einstellungen, 
 Adresse `https://github.com/OFFIS-ESC/flux#home-assistant` ein und installiere „FLUX“. Was dabei anders ist:
 
 - FLUX erscheint in der Seitenleiste, sichtbar nur für Administratoren. Ein Passwort ist dort nicht nötig. Direkt im
-  Heimnetz ist FLUX zusätzlich unter Port 3000 erreichbar, lege dafür unter *Zugriffsschutz* ein Passwort fest.
+  Heimnetz ist FLUX zusätzlich unter Port 3000 erreichbar, aber erst, nachdem du in der Seitenleiste unter
+  *Zugriffsschutz* ein Passwort festgelegt hast. Ein Startpasswort gibt es hier nicht.
 - Adresse, Token und Broker-Zugang entfallen, überall genügt *Prüfen und verbinden*.
 - Der eingebaute MQTT-Broker von FLUX ist aus, weil meist schon der „Mosquitto broker“ läuft. Für Geräte, die ihn
   brauchen, schaltest du ihn in der Konfiguration der App ein. Er hat dort den Port 1884.

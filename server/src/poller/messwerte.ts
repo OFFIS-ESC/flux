@@ -3,6 +3,7 @@
 
 // Zuletzt gelesene Messwerte je Quelle und ob sie noch frisch sind.
 
+import { mqttAlter } from "../mqttClient.js";
 import * as db from "../db.js";
 import { haAlter } from "../homeassistant/eingang.js";
 import type { SourceConfig } from "../sources.js";
@@ -116,6 +117,8 @@ export function isFreshForControl(id: string): boolean {
   const cfg = sources.find((s) => s.id === id);
   // Aus Home Assistant kommt der letzte Wert auch dann, wenn der Zähler längst schweigt.
   if (cfg?.connection === "homeassistant" && (haAlter(cfg) ?? Infinity) > 30_000) return false;
+  // Dasselbe gilt für MQTT. Zähler, die von Haus aus seltener senden, bekommen entsprechend mehr Zeit.
+  if (cfg?.connection === "mqtt") { const a = mqttAlter(cfg); if (a.ms > Math.max(30_000, Math.min(300_000, a.ueblich * 2.5))) return false; }
   const pollMs = Math.max(2, cfg?.intervalSec ?? 5) * 1000;
   const maxAgeMs = Math.min(30_000, Math.max(10_000, pollMs * 2));
   return Date.now() - ls <= maxAgeMs;

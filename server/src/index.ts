@@ -5,7 +5,7 @@ import { demoGeraete } from "./demo.js"; // zuerst: legt im Demo-Modus die Daten
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { authOeffentlich, authVerwaltung, haltBedienungFest, vomSelbenRechner, zugriffsschutz } from "./auth.js";
+import { authOeffentlich, authVerwaltung, haltBedienungFest, setzeStartpasswort, vomSelbenRechner, zugriffsschutz } from "./auth.js";
 import { getAllHubSubDevices } from "./ccu.js";
 import { PORT } from "./config.js";
 import * as db from "./db.js";
@@ -40,6 +40,7 @@ import { APP_VERSION } from "./version.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 fangeProgrammfehler();
+await setzeStartpasswort(); // bevor die erste Anfrage kommt
 const app = express();
 // Body-Limit großzügig: Der Daten-Import (Messwerte über lange Zeiträume) kann
 // viele MB groß werden. Läuft rein lokal, daher unkritisch.

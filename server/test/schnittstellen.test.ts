@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Das ganze Programm mit dem Beispielhaus: Jede Adresse muss antworten, Unsinn darf nichts umwerfen, und
+// was sich speichern lässt, muss unverändert zurückkommen. Neue Adressen werden von selbst mitgeprüft.
+import assert from "node:assert/strict";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
+
+const PORT = 3988, B = `http://127.0.0.1:${PORT}`;
+Object.assign(process.env, { TZ: "Europe/Berlin", FLUX_DEMO: "1", FLUX_DATEN: mkdtempSync(path.join(tmpdir(), "flux-api-")), FLUX_PORT: String(PORT) });
+await import("../src/index.js");
+const db = await import("../src/db.js");
+const ordner = path.join(import.meta.dirname, "../src/routen");
+const adressen = readdirSync(ordner).flatMap((d) => [...readFileSync(path.join(ordner, d), "utf8").matchAll(/router\.(get|post|delete)\("([^"]+)"/g)].map((m) => ({ m: m[1].toUpperCase(), p: m[2] })));
+const ruf = async (p: string, body?: unknown, m = body === undefined ? "GET" : "POST") => { const r = await fetch(B + p, { method: m, headers: body === undefined ? {} : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20_000) }), t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch { /* kein JSON */ } return { s: r.status, t, j }; };
+const tag = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+before(async () => { for (let i = 0; i < 60; i++) { const r = await ruf("/api/state").catch(() => null); if (r?.j?.sources?.filter((s: any) => s.lastSuccess).length > 8) return; await new Promise((ok) => setTimeout(ok, 500)); } throw new Error("Beispielhaus liefert keine Werte"); });
+after(() => { setTimeout(() => process.exit(process.exitCode ?? 0), 500); }); // Zeitgeber des Programms laufen sonst weiter
+
+test("lange Auswertungen halten die Regelung nicht auf", async () => {
+  for (const p of ["/api/history/all", "/api/sharing/analysis"]) { const t = performance.now(), r = await ruf(p), ms = performance.now() - t; assert.equal(r.s, 200); assert.ok(r.j.length > 300, `${r.j.length} Tage`); assert.ok(ms < 2500, `${p}: ${Math.round(ms)} ms bei ${r.j.length} Tagen`); }
+});
+// Bilder und Dauerverbindungen, und was Geräte braucht, die es im Beispielhaus nicht gibt
+const OHNE = /stream|^\/sink\/|securityspy\/|marstek\/status/;
+test("alle Abfragen antworten verständlich, mit und ohne Zeitraum", async () => {
+  assert.ok(adressen.length > 250, `${adressen.length} Adressen`);
+  const verbraucher = db.loadSources().find((s) => s.role === "consumer")!.id, z = `?date=${tag()}&day=${tag()}&tag=${tag()}&von=${tag(-20)}&bis=${tag()}&month=${tag().slice(0, 7)}&monat=${tag().slice(0, 7)}&year=${tag().slice(0, 4)}&jahr=${tag().slice(0, 4)}&from=${tag(-20)}&to=${tag()}&id=${verbraucher}&sourceId=${verbraucher}`;
+  for (const { p } of adressen.filter((a) => a.m === "GET" && !OHNE.test(a.p))) for (const zusatz of ["", z]) {
+    const r = await ruf(p.replace(":id", verbraucher).replace(":name", "gibtsnicht") + zusatz);
+    assert.ok(r.s === 200 || r.s === 400 || r.s === 404, `${p}: ${r.s} ${r.t.slice(0, 200)}`);
+    if (r.s !== 200) assert.ok(r.j?.error, `${p} erklärt den Fehler nicht: ${r.t.slice(0, 200)}`);
+    if (zusatz && r.s !== 200) assert.match(p, /:name|modbus|trigger$/, `${p} braucht mehr als einen Zeitraum: ${r.t.slice(0, 200)}`);
+    assert.doesNotMatch(r.t, /\bNaN\b|\bInfinity\b|\[object Object\]/, p);
+  }
+});
+test("unsinnige Eingaben werden abgelehnt, ohne etwas umzuwerfen", async () => {
+  const quellen = db.loadSources().length;
+  for (const { p } of adressen.filter((a) => a.m === "POST" && !/^\/api\/update\//.test(a.p))) for (const b of [{}, [], null, "text", { a: { b: 1 } }]) {
+    const r = await ruf(p.replace(":id", "gibtsnicht"), b); assert.ok(r.s < 500 || (r.s === 502 && r.j?.error), `${p} ${JSON.stringify(b)}: ${r.s} ${r.t.slice(0, 200)}`);
+  }
+  assert.equal(db.loadSources().length, quellen, "Quellen sind noch da"); assert.equal((await ruf("/api/state")).s, 200);
+});
+test("Einstellungen: speichern, lesen, unverändert", async () => {
+  const hin = async (p: string, wert: any, lies: (j: any) => any = (j) => j, schreib: (w: any) => any = (w) => w) => { const r = await ruf(p, schreib(wert)); assert.equal(r.s, 200, `${p}: ${r.t.slice(0, 200)}`); assert.deepEqual(lies((await ruf(p)).j), wert, p); };
+  await hin("/api/rooms", ["Bad", "Küche"], (j) => j.rooms ?? j, (rooms) => ({ rooms }));
+  await hin("/api/pvanlagen/standort", { lat: 53.14, lon: 8.21, label: "Testort" }, (j) => j.standort ?? j);
+  await hin("/api/rules", [{ id: "r1", name: "Test", enabled: false, onWhen: { op: "and", conditions: [] }, offWhen: { op: "and", conditions: [] }, onActions: [], offActions: [] }], (j) => (j.rules ?? j).map(({ id, name, enabled, onWhen, offWhen, onActions, offActions }: any) => ({ id, name, enabled, onWhen, offWhen, onActions, offActions })), (rules) => ({ rules }));
+});
+test("Datenbankkonsole: Eingriffe nur nach Bestätigung", async () => {
+  assert.equal((await ruf("/api/data/sql", { sql: "SELECT COUNT(*) AS n FROM viertelstunden" })).j.rows.length, 1);
+  assert.equal((await ruf("/api/data/sql", { sql: "DELETE FROM spotpreise" })).s, 409); assert.equal((await ruf("/api/data/sql", { sql: "Unsinn", bestaetigt: true })).s, 400);
+  assert.ok((await ruf("/api/data/sql", { sql: "SELECT COUNT(*) AS n FROM spotpreise" })).t.match(/[1-9]/));
+});

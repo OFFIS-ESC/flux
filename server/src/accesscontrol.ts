@@ -127,8 +127,8 @@ async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string, _b
   }
 
   // 2) Reine PIN-Berechtigung.
-  let treffer = entries.find((e) => e.aktiv && e.art === "pin" && e.wert !== "" && e.wert === wert);
-  if (!treffer) treffer = entries.find((e) => e.aktiv && e.art !== "kombi" && e.wert !== "" && e.wert === wert);
+  // Nur echte PINs. Kartennummern sind oft aufgedruckt und dürfen, am Tastenfeld getippt, nicht öffnen.
+  const treffer = entries.find((e) => e.aktiv && e.art === "pin" && e.wert !== "" && e.wert === wert);
   if (!treffer) { verweigere(src, "unbekannt", null); return; }
   if (!zeitlichGueltig(treffer, jetzt)) { verweigere(src, "abgelaufen", treffer.name); return; }
   await gewaehreZugang(src, treffer, "pin", wert);

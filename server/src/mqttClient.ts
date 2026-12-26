@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { createHash } from "node:crypto";
 import mqtt from "mqtt";
 import type { MqttClient, IClientOptions } from "mqtt";
 import type { SourceConfig } from "./sources.js";
@@ -43,12 +44,15 @@ interface Conn {
   key: string;
   topics: Set<string>;
   // letzte Payload je Topic (roher String) + Zeitpunkt
-  lastPayload: Map<string, { raw: string; ts: number }>;
+  lastPayload: Map<string, MqttPayload>;
   connected: boolean;
   lastError: string | null;
 }
 
 const conns = new Map<string, Conn>();
+// Zugangsdaten gehören als Prüfwert in den Schlüssel. Sonst bliebe nach einer Korrektur des
+// Passworts die alte Verbindung mit dem alten bestehen.
+const geheim = (c: MqttAuthConfig): string => createHash("sha256").update(JSON.stringify([c.mqttPassword, c.mqttClientCert, c.mqttClientKey, c.mqttCaCert, c.mqttRejectUnauthorized])).digest("hex");
 
 // Eindeutiger Schlüssel je Verbindung (Broker + Auth-Parameter), damit Quellen
 // mit identischer Broker-Konfiguration sich eine Verbindung teilen, aber
@@ -58,9 +62,7 @@ function connKey(src: SourceConfig): string {
     src.mqttUrl ?? "",
     src.mqttAuthType ?? "none",
     src.mqttUsername ?? "",
-    // Passwort/Cert nicht im Klartext in den Key – Hash-artiger Marker reicht,
-    // um verschiedene Zugangsdaten zu unterscheiden.
-    (src.mqttPassword ? "p" : "") + (src.mqttClientCert ? "c" : ""),
+    geheim(src),
   ].join("|");
 }
 
@@ -130,8 +132,10 @@ function getOrCreateConn(src: SourceConfig, onLog?: (msg: string) => void): Conn
     conn!.lastError = err?.message ?? String(err);
     if (onLog) onLog(`MQTT error ${src.mqttUrl}: ${conn!.lastError}`);
   });
-  client.on("message", (topic, payload) => {
-    conn!.lastPayload.set(topic, { raw: payload.toString(), ts: Date.now() });
+  client.on("message", (topic, payload, paket) => {
+    // Vom Broker aufbewahrte Nachrichten können beliebig alt sein.
+    const v = conn!.lastPayload.get(topic), ts = Date.now(), abstand = v && !v.alt ? [...(v.abstaende ?? []), ts - v.ts].slice(-5) : v?.abstaende;
+    conn!.lastPayload.set(topic, { raw: payload.toString(), ts, alt: paket.retain, abstaende: abstand });
   });
 
   return conn;
@@ -154,7 +158,12 @@ export function ensureMqttSubscription(src: SourceConfig, onLog?: (msg: string) 
   }
 }
 
-export interface MqttPayload { raw: string; ts: number; }
+export interface MqttPayload { raw: string; ts: number; alt?: boolean; abstaende?: number[]; }
+
+// Wie alt ist der letzte Wert, und in welchem Abstand meldet sich das Gerät üblicherweise?
+export function mqttAlter(src: SourceConfig): { ms: number; ueblich: number } {
+  const p = getMqttPayload(src); return { ms: !p || p.alt ? Infinity : Date.now() - p.ts, ueblich: Math.max(0, ...(p?.abstaende ?? [])) };
+}
 
 // Liefert die zuletzt für die Quelle empfangene Payload (oder null, wenn noch
 // nichts angekommen ist / Verbindung fehlt).
@@ -200,6 +209,12 @@ export function getHeishaMqttAll(src: SourceConfig): Record<string, string> {
     if (name) out[name] = p.raw;
   }
   return out;
+}
+// Zeit seit der letzten Nachricht der Wärmepumpe, gleich welcher Datenpunkt.
+export function heishaMqttAlter(src: SourceConfig): number {
+  const base = (src.heishaMqttBase ?? "").replace(/\/+$/, "");
+  const ts = heishaNutztInternenBroker(src) ? getMqttTopics().filter((t) => t.topic.startsWith(`${base}/`)).map((t) => t.lastTs) : [...(conns.get(connKey(src))?.lastPayload.values() ?? [])].map((p) => p.ts);
+  return ts.length ? Date.now() - Math.max(...ts) : Infinity;
 }
 export function heishaMqttVorhanden(src: SourceConfig): boolean {
   if (heishaNutztInternenBroker(src)) return Object.keys(heishaInternAlle(src.heishaMqttBase ?? "")).length > 0;
@@ -307,7 +322,7 @@ function pubKey(cfg: MqttAuthConfig): string {
     cfg.mqttUrl ?? "",
     cfg.mqttAuthType ?? "none",
     cfg.mqttUsername ?? "",
-    (cfg.mqttPassword ? "p" : "") + (cfg.mqttClientCert ? "c" : ""),
+    geheim(cfg),
   ].join("|");
 }
 

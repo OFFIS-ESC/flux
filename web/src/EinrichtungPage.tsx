@@ -89,7 +89,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
   const [quellen, setQuellen] = useState<Quelle[] | null>(null), [schutz, setSchutz] = useState(false), [fehler, setFehler] = useState(false);
   const zu = useCallback(() => setM(null), []);
   const lade = useCallback(async () => {
-    try { const [q, a] = await Promise.all(["api/sources", "api/auth/status"].map((u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.json(); }))); if (!Array.isArray(q)) throw 0; setQuellen(q); setSchutz(a.aktiv === true); setFehler(false); } catch { setFehler(true); }
+    try { const [q, a] = await Promise.all(["api/sources", "api/auth/status"].map((u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.json(); }))); if (!Array.isArray(q)) throw 0; setQuellen(q); setSchutz(a.aktiv === true && !a.start); setFehler(false); } catch { setFehler(true); }
   }, []);
   useEffect(() => { void lade(); }, [lade]);
   const geh = (n: number) => { setSchritt(n); window.scrollTo(0, 0); };

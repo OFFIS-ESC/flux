@@ -23,11 +23,11 @@ export function getCo2Uebersicht(): { von: string | null; bis: string | null; pu
 }
 // CO₂-Emissionen (g) eines Tages je Viertelstunde (für den Verbrauchs-Chart).
 export function getCo2Tag(tag: string): Array<{ ts: string; emissionenG: number; intensitaet: number }> {
-  return db.prepare("SELECT ts, emissionenG, intensitaet FROM co2_log WHERE ts LIKE ? ORDER BY ts ASC").all(`${tag}%`) as any;
+  return db.prepare("SELECT ts, emissionenG, intensitaet FROM co2_log WHERE ts >= ? AND ts < ? || '~' ORDER BY ts ASC").all(tag, tag) as any;
 }
 export function getCo2Summe(prefix: string): { emissionenG: number; netzbezugKwh: number; schnittIntensitaet: number; punkte: number; eingespeistKwh: number; vermiedenEinspeisungG: number; eigenverbrauchKwh: number; vermiedenEigenG: number } {
   const r = db.prepare(
-    "SELECT COALESCE(SUM(emissionenG),0) e, COALESCE(SUM(netzbezugKwh),0) n, COUNT(*) c, COALESCE(SUM(eingespeistKwh),0) ein, COALESCE(SUM(vermiedenEinspeisungG),0) vein, COALESCE(SUM(eigenverbrauchKwh),0) eig, COALESCE(SUM(vermiedenEigenG),0) veig FROM co2_log WHERE ts LIKE ?"
+    "SELECT COALESCE(SUM(emissionenG),0) e, COALESCE(SUM(netzbezugKwh),0) n, COUNT(*) c, COALESCE(SUM(eingespeistKwh),0) ein, COALESCE(SUM(vermiedenEinspeisungG),0) vein, COALESCE(SUM(eigenverbrauchKwh),0) eig, COALESCE(SUM(vermiedenEigenG),0) veig FROM co2_log WHERE ts >= ? AND ts < ? || '~'"
   ).get(`${prefix}%`) as any;
   const e = Number(r?.e ?? 0), n = Number(r?.n ?? 0), c = Number(r?.c ?? 0);
   return { emissionenG: e, netzbezugKwh: n, schnittIntensitaet: n > 0 ? e / n : 0, punkte: c,

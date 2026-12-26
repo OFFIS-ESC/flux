@@ -12,8 +12,9 @@ Korrekturen erscheinen in der jeweils neuesten Version. Ältere Versionen werden
 
 - FLUX ist für das eigene Heimnetz gedacht. Mache es nicht direkt aus dem Internet
   erreichbar. Für unterwegs eignet sich ein VPN.
-- Lege unter *Einstellungen, Zugriffsschutz* ein Passwort fest. Ohne Passwort kann jedes
-  Gerät im Heimnetz FLUX bedienen.
+- Ändere das Startpasswort `flux` gleich nach der Installation. Bis dahin ist zwar alles andere gesperrt, aber jeder im
+  Heimnetz könnte das eigene Passwort festlegen. Ältere Installationen ohne Passwort bleiben offen, bis du unter
+  *Einstellungen, Zugriffsschutz* eines festlegst.
 - Gib jedem ein eigenes Passwort und nur die Stufe, die er braucht. Was eine Stufe darf, steht in
   `server/src/rechte.ts` als Positivliste, alles andere dürfen nur Verwalter.
 - Neue Versionen lassen sich nur mit gesetztem Passwort in der Oberfläche einspielen. Nimm Pakete nur

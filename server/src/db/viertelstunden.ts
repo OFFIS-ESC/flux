@@ -146,6 +146,7 @@ export function saveSharingViertelstunde(
   zugabe = false
 ): void {
   upsertSharingStmt.run(zugabe, ts, source, bezogen);
+  if (bezogen > 0 && sharingQuellen && !sharingQuellen.liste.includes(source)) sharingQuellen = null;
 }
 
 // Alle Sharing-Bezüge eines Zeitbereichs (für alle Quellen), aufsteigend.
@@ -177,8 +178,11 @@ export function getSharingDates(): string[] {
 const sharingQuellenStmt = db.prepare(
   "SELECT DISTINCT source FROM sharing_viertelstunden WHERE bezogen > 0"
 );
+// Die Abfrage liest die ganze Tabelle, und Auswertungen über viele Tage brauchen sie je Tag.
+let sharingQuellen: { liste: string[]; bis: number } | null = null;
 export function getSharingQuellen(): string[] {
-  return (sharingQuellenStmt.all() as unknown as Array<{ source: string }>).map((r) => r.source);
+  if (!sharingQuellen || Date.now() > sharingQuellen.bis) sharingQuellen = { liste: (sharingQuellenStmt.all() as unknown as Array<{ source: string }>).map((r) => r.source), bis: Date.now() + 60_000 };
+  return [...sharingQuellen.liste];
 }
 
 // --- Verbraucher: 15-Min-Energieverbrauch je Gerät ---

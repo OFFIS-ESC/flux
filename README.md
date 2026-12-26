@@ -55,7 +55,8 @@ Ohne Docker startest du sie im entpackten Ordner mit `bash demo.sh`. Die Oberfl�
 
 ## Installieren
 
-FLUX startet leer. Ein Assistent führt dich durch Passwort, Standort, Stromzähler, PV-Anlage und
+FLUX startet leer. Melde dich beim ersten Mal mit dem Passwort **`flux`** an und lege gleich ein eigenes fest, vorher
+geht es nicht weiter. Danach führt dich ein Assistent durch Standort, Stromzähler, PV-Anlage und
 Tarif. Weitere Geräte trägst du unter *Einstellungen, Quellen* ein. Der Rechner muss im selben Netz sein wie die Geräte.
 
 ### Mit Docker (Raspberry Pi, Linux-Server, NAS)
@@ -109,8 +110,8 @@ im [Änderungsprotokoll](CHANGELOG.md).
 
 ## Sicherheit
 
-FLUX gehört ins Heimnetz und nicht offen ins Internet. Lege unter *Einstellungen,
-Zugriffsschutz* ein Passwort fest und nutze für unterwegs ein VPN. Mehr dazu in
+FLUX gehört ins Heimnetz und nicht offen ins Internet. Nutze für unterwegs ein VPN. Neue Installationen sind von
+Anfang an durch ein Passwort geschützt, bei älteren legst du es unter *Einstellungen, Zugriffsschutz* fest. Mehr dazu in
 [SECURITY.md](SECURITY.md).
 
 ## Mehr

@@ -55,6 +55,8 @@ export const SECTIONS = [
   { key: "zugangskontrolle", label: "Zugangskontrolle (gültige Tags/PINs)" },
   { key: "ladeplaner", label: "Ladeplaner (Szenarien, Tarife & Aktionen)" },
   { key: "homeassistant", label: "Home Assistant (Verbindung)" },
+  { key: "standort", label: "Standort (PV-Prognose und Wetter)" },
+  { key: "waermepumpe", label: "Wärmepumpe (Fahrplan, Profile, Formeln)" },
   { key: "menu", label: "Menüstruktur (eigene Gruppen & Anordnung)" },
 ] as const;
 
@@ -71,6 +73,8 @@ export type SectionKey = (typeof SECTIONS)[number]["key"];
 const ENERGIEKOSTEN_KEYS: (keyof Settings)[] = [
   "einspeiseverguetung", "eegRegelung",
 ];
+
+const einmalig = <T>(l: T[]): T[] => [...new Map(l.map((x) => [JSON.stringify(x), x])).values()];
 
 function pickKeys<T extends object>(obj: T, keys: (keyof T)[]): Partial<T> {
   const out: Partial<T> = {};
@@ -129,6 +133,10 @@ export function countSection(key: SectionKey): number {
   return 1;
 }
 
+// Gewichte und Formeln. Ob der Fahrplan läuft, gehört bewusst nicht dazu: Nach dem Einlesen
+// schaltet die Wärmepumpe erst, wenn ihn jemand einschaltet.
+const WP_SCHLUESSEL = ["wpOptGewichte", "steuerParams", "wpChartPrefs", "wwWaermeFormel"];
+
 // Sammelt die Daten eines einzelnen Bereichs.
 export function collectSection(key: SectionKey): any {  const s = db.loadSettings();
   switch (key) {
@@ -169,7 +177,7 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
     case "regelgruppen":
       return db.loadRuleGroups();
     case "benachrichtigungen":
-      return db.loadNotifySettings();
+      return { ...db.loadNotifySettings(), kanaele: db.loadNtfyChannels(), zuordnung: db.loadNotifyRouting() };
     case "eebus": {
       // Die drei EEBUS-Konfigurationen als Roh-JSON-Strings bündeln.
       const parse = (raw: string | undefined) => { if (!raw) return null; try { return JSON.parse(raw); } catch { return null; } };
@@ -203,6 +211,10 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
       const l = (k: string) => { try { return JSON.parse(db.getSettingRaw(k) || "null"); } catch { return null; } };
       return { haKonfig: l("haKonfig"), haEingang: l("haEingang") };
     }
+    case "standort":
+      return { ...pvanlagen.getPvStandort() };
+    case "waermepumpe":
+      return { fahrplan: db.getWpSchedule().map(({ id: _i, ...e }) => e), profile: db.getWpProfiles().map(({ id: _i, ...p }) => p), einstellungen: Object.fromEntries(WP_SCHLUESSEL.map((k) => [k, db.getSettingRaw(k) ?? null])) };
     case "menu": {
       const parse = (raw: string | undefined) => { if (!raw) return null; try { return JSON.parse(raw); } catch { return null; } };
       return { menuConfig: parse(db.getSettingRaw("menuConfig")) };
@@ -354,7 +366,11 @@ function applySection(
     }
     case "benachrichtigungen": {
       // ntfy-Einstellungen sind ein einzelnes Objekt -> immer Merge auf Feldebene.
-      if (data && typeof data === "object") db.saveNotifySettings(data);
+      if (data && typeof data === "object") {
+        const { kanaele, zuordnung, ...rest } = data; db.saveNotifySettings(rest);
+        if (Array.isArray(kanaele)) db.saveNtfyChannels(mode === "replace" ? kanaele : [...new Map([...db.loadNtfyChannels(), ...kanaele].map((k) => [k.id, k])).values()]);
+        if (zuordnung && typeof zuordnung === "object") db.saveNotifyRouting(mode === "replace" ? zuordnung : { ...db.loadNotifyRouting(), ...zuordnung });
+      }
       break;
     }
     case "eebus": {
@@ -394,6 +410,18 @@ function applySection(
       if (data && typeof data === "object" && data.ladeplanerConfig != null) {
         db.setSettingRaw("ladeplanerConfig", JSON.stringify(data.ladeplanerConfig));
       }
+      break;
+    }
+    case "standort":
+      if (data && typeof data === "object") pvanlagen.setPvStandort(data);
+      break;
+    case "waermepumpe": {
+      if (Array.isArray(data?.fahrplan)) db.setWpSchedule(mode === "replace" ? data.fahrplan : einmalig([...db.getWpSchedule().map(({ id: _i, ...e }) => e), ...data.fahrplan]));
+      if (Array.isArray(data?.profile)) {
+        const da = db.getWpProfiles(); if (mode === "replace") for (const p of da) db.deleteWpProfile(p.id);
+        for (const p of data.profile) if (mode === "replace" || !da.some((x) => x.name === p.name && x.ts === p.ts)) db.saveWpProfile(p.name, p.settings, p.ts);
+      }
+      for (const k of WP_SCHLUESSEL) if (typeof data?.einstellungen?.[k] === "string") db.setSettingRaw(k, data.einstellungen[k]);
       break;
     }
     case "homeassistant": {

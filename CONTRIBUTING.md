@@ -62,6 +62,13 @@ cd web && npx tsc --noEmit -p . && npm run build
 4. Ist das Repository bei Zenodo eingeschaltet, archiviert Zenodo die Version und vergibt
    eine DOI. Die Angaben dafür stehen in `.zenodo.json`.
 
+### Tests
+
+`npm test` prüft alles, `npm run test:abdeckung` zeigt dazu, welche Stellen dabei nicht durchlaufen werden. Neue Adressen
+unter `/api/` prüft `test/schnittstellen.test.ts` von selbst mit. Neue Tabellen und Spalten für Messwerte gehören in
+`server/src/dataexport.ts`, sonst schlägt `test/datensicherung.test.ts` an. Geräte werden in den Tests nachgestellt, nie
+echte angesprochen. Wer einen Fehler behebt, legt einen Test dazu, der ohne die Korrektur scheitert.
+
 ### Neue Schnittstellen und Berechtigungen
 
 Eine neue Adresse unter `/api/` ist zunächst nur für Verwalter offen. Soll sie auch mit „Ansehen“ oder „Bedienen“

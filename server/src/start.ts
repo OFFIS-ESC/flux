@@ -6,9 +6,9 @@
 import { networkInterfaces } from "node:os";
 import { initAccessControl, setAccessAktionRunner, setAccessRegelTrigger } from "./accesscontrol.js";
 import { initAccessReader, pollExterneReader } from "./accessreader.js";
-import { schutzAktiv } from "./auth.js";
+import { schutzAktiv, startpasswortGilt } from "./auth.js";
 import { getLetzteCo2Intensitaet, holeCo2Intensitaet, setLetzteCo2Intensitaet } from "./co2.js";
-import { DEMO, PORT, BROKER_PORT } from "./config.js";
+import { ALS_APP, DEMO, PORT, BROKER_PORT } from "./config.js";
 import * as db from "./db.js";
 import { getEebusState, loadEebusConfig, setLimitFlankeHandler, setLppUmsetzung, stelleLimitsWiederHer, tickEebus } from "./eebus.js";
 import { parseStationIds, readFuelPrices, readFuelStation, setFuelState } from "./fuel.js";
@@ -44,6 +44,7 @@ import { startWwBoost } from "./wwBoost.js";
 export function starteDienste(): void {
   console.log(`FLUX läuft auf http://localhost:${PORT}`);
   db.addLog(db.LOG_LEVELS.info, "server", `FLUX ${APP_VERSION} gestartet auf Port ${PORT}`);
+  if (startpasswortGilt() && !ALS_APP) console.log("Startpasswort: flux. FLUX fragt nach der ersten Anmeldung nach einem eigenen.");
   if (!schutzAktiv()) console.log("Hinweis: FLUX ist ohne Anmeldung erreichbar. Ein Passwort setzt du unter Einstellungen, Zugriffsschutz.");
   if (!DEMO) starteUpdateSuche(APP_VERSION);
   void starteEingang();

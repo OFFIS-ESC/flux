@@ -2,21 +2,23 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 // Zugriffsschutz: Nutzer mit eigenem Passwort, Sitzungen je Gerät (Cookie) und
-// Zugangsschlüssel für Programme. Ohne gesetztes Passwort bleibt FLUX offen, so
-// wie in früheren Versionen. Was ein Nutzer darf, steht in rechte.ts. Gespeichert werden nur Prüfwerte, nie das Passwort,
+// Zugangsschlüssel für Programme. Neue Installationen beginnen mit einem Startpasswort, das
+// sofort zu ändern ist. Ältere ohne Passwort bleiben offen, bis jemand eines festlegt. Was ein Nutzer darf, steht in rechte.ts. Gespeichert werden nur Prüfwerte, nie das Passwort,
 // die Sitzungskennungen oder die Schlüssel selbst.
 
-import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import express, { type NextFunction, type Request, type Response, type Router } from "express";
+import { ALS_APP, DEMO } from "./config.js";
 import * as db from "./db.js";
 import { ausSeitenleiste } from "./homeassistant/app.js";
+import { passwortHash, passwortStimmt, STARTPASSWORT } from "./passwort.js";
 import { darfNutzer, EXTRAS, istBedienung, rechteVon, setzeRechte, VOLL, type Extra, type Rechte, type Stufe } from "./rechte.js";
 
 export type Recht = "lesen" | "regeln" | "bedienen" | "alles";
 interface Sitzung { id: string; hash: string; nutzer?: string; geraet: string; erstellt: string; zuletzt: string }
 interface Schluessel { id: string; hash: string; name: string; recht: Recht; erstellt: string; zuletzt: string | null }
 
-const K = { passwort: "zugriffPasswort", sitzungen: "zugriffSitzungen", weitere: "zugriffSitzungenNutzer", nutzer: "zugriffNutzer", schluessel: "zugriffSchluessel" };
+const K = { passwort: "zugriffPasswort", sitzungen: "zugriffSitzungen", weitere: "zugriffSitzungenNutzer", nutzer: "zugriffNutzer", start: "zugriffStart", schluessel: "zugriffSchluessel" };
 const COOKIE = "flux_sitzung";
 const TAG = 86400_000;
 export const SITZUNG_TAGE = 180; // so lange ohne Nutzung gültig
@@ -27,16 +29,18 @@ const lies = <T>(k: string): T[] => { try { const a = JSON.parse(db.getSettingRa
 const schreib = (k: string, v: unknown) => db.setSettingRaw(k, JSON.stringify(v));
 const neueId = () => randomBytes(6).toString("hex");
 
-function scrypt(passwort: string, salz: Buffer): Promise<Buffer> {
-  return new Promise((ok, fehler) => scryptCb(passwort.normalize("NFKC"), salz, 32, { N: 16384, r: 8, p: 1 }, (e, k) => (e ? fehler(e) : ok(k))));
-}
-export async function passwortHash(passwort: string): Promise<string> { const s = randomBytes(16); return `${s.toString("hex")}:${(await scrypt(passwort, s)).toString("hex")}`; }
-export async function passwortStimmt(passwort: string, gespeichert: string): Promise<boolean> {
-  const [s, h] = gespeichert.split(":"); if (!s || !h) return false;
-  const soll = Buffer.from(h, "hex"), ist = await scrypt(passwort, Buffer.from(s, "hex"));
-  return soll.length === ist.length && timingSafeEqual(soll, ist);
-}
+export { passwortHash, passwortStimmt };
 export const schutzAktiv = () => !!db.getSettingRaw(K.passwort);
+const istStart = (hash: string | undefined | null) => !!hash && hash === db.getSettingRaw(K.start);
+export const startpasswortGilt = () => istStart(db.getSettingRaw(K.passwort));
+// Beim ersten Start einer neuen Installation. Wer schon Quellen angelegt oder den Schutz bewusst
+// ausgeschaltet hat, wird nicht nachträglich ausgesperrt.
+export async function setzeStartpasswort(): Promise<void> {
+  if (DEMO || schutzAktiv() || db.getSettingRaw(K.start) || db.loadSources().length) return;
+  // In Home Assistant legt man das Passwort über die Seitenleiste fest. Der direkte Weg bleibt bis dahin zu.
+  const hash = await passwortHash(ALS_APP ? randomBytes(24).toString("hex") : STARTPASSWORT);
+  db.setSettingRaw(K.start, hash); db.setSettingRaw(K.passwort, hash);
+}
 
 // --- Nutzer --------------------------------------------------------------------
 // Bis v757 gab es nur ein gemeinsames Passwort. Wer es kannte, ist seitdem der erste Verwalter.
@@ -145,6 +149,7 @@ export function zugriffsschutz(req: Request, res: Response, next: NextFunction):
   const s = sitzungVon(req), wer = s && nutzer().find((n) => n.id === s.nutzer);
   if (s && wer) {
     setzeRechte(req, rechteAus(wer));
+    if (istStart(wer.hash) && !/^\/api\/auth\/(passwort|abmelden)\/?$/i.test(req.path)) { res.status(403).json({ ok: false, passwortAendern: true, error: "Lege zuerst ein eigenes Passwort fest." }); return; }
     if (!darfNutzer(rechteAus(wer), req.method, req.path)) { res.status(403).json({ ok: false, error: KEIN_RECHT }); return; }
     const m = offen.get(s.id) ?? new Set<Response>(); offen.set(s.id, m); m.add(res);
     res.on("close", () => { m.delete(res); if (!m.size && offen.get(s.id) === m) offen.delete(s.id); });
@@ -162,12 +167,13 @@ export function authOeffentlich(): Router {
   const r = express.Router();
   r.get("/api/auth/status", (req, res) => {
     const aktiv = schutzAktiv(), leiste = ausSeitenleiste(req), s = aktiv && !leiste ? sitzungVon(req) : null, n = s && nutzer().find((x) => x.id === s.nutzer), frei = !aktiv || leiste;
-    res.json({ ok: true, aktiv, angemeldet: frei || !!n, seitenleiste: leiste, mitName: aktiv && nutzer().length > 1, ich: frei ? { name: "", stufe: "verwalten", extras: EXTRAS } : n ? { name: n.name, stufe: n.stufe, extras: n.stufe === "verwalten" ? EXTRAS : n.extras } : null });
+    res.json({ ok: true, aktiv, angemeldet: frei || !!n, seitenleiste: leiste, mitName: aktiv && nutzer().length > 1, start: startpasswortGilt() ? (ALS_APP ? "seitenleiste" : "flux") : null, passwortAendern: !!n && istStart(n.hash), ich: frei ? { name: "", stufe: "verwalten", extras: EXTRAS } : n ? { name: n.name, stufe: n.stufe, extras: n.stufe === "verwalten" ? EXTRAS : n.extras } : null });
   });
   r.post("/api/auth/anmelden", express.json({ limit: "4kb" }), async (req, res) => {
     const ip = req.socket.remoteAddress ?? "", warte = gesperrtSek(ip);
     if (!schutzAktiv()) { res.json({ ok: true }); return; }
     if (warte) { res.status(429).json({ ok: false, error: `Zu viele Versuche. Bitte ${warte} Sekunden warten.` }); return; }
+    if (ALS_APP && startpasswortGilt() && nutzer().length === 1) { res.status(403).json({ ok: false, error: "Öffne FLUX zuerst in der Seitenleiste von Home Assistant und lege dort unter Zugriffsschutz ein Passwort fest." }); return; }
     const p = typeof req.body?.passwort === "string" ? req.body.passwort.slice(0, 500) : "", name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 60) : "";
     const alle = nutzer(), n = name ? alle.find((x) => gleich(x.name, name)) : alle.length === 1 ? alle[0] : undefined;
     if (!name && alle.length > 1) { res.status(400).json({ ok: false, mitName: true, error: "Bitte gib auch deinen Namen ein." }); return; }
@@ -198,7 +204,7 @@ export function authVerwaltung(): Router {
 
   r.get("/api/auth/uebersicht", (req, res) => {
     const dieses = sitzungVon(req)?.id, n = ich(req), voll = rechteVon(req).stufe === "verwalten", namen = new Map(nutzer().map((x) => [x.id, x.name]));
-    res.json({ ok: true, aktiv: schutzAktiv(), ich: n ? { id: n.id, name: n.name, stufe: n.stufe } : null,
+    res.json({ ok: true, aktiv: schutzAktiv(), start: startpasswortGilt(), ich: n ? { id: n.id, name: n.name, stufe: n.stufe } : null,
       sitzungen: sitzungen().filter((s) => voll || s.nutzer === n?.id).map(({ hash: _h, nutzer: x, ...s }) => ({ ...s, wer: namen.get(x ?? "") ?? "", dieses: s.id === dieses })),
       ...(voll ? { nutzer: schutzAktiv() ? nutzer().map(({ hash: _h, ...x }) => x) : [], schluessel: lies<Schluessel>(K.schluessel).map(({ hash: _h, ...s }) => s) } : { nutzer: [], schluessel: [] }) });
   });
@@ -206,7 +212,7 @@ export function authVerwaltung(): Router {
   r.post("/api/auth/passwort", async (req, res) => {
     const neu = req.body?.neu, war = schutzAktiv(), n = ich(req);
     if (zuKurz(neu)) { res.status(400).json({ ok: false, error: KURZ }); return; }
-    if (war && !(await altStimmt(req, res, n?.hash))) return;
+    if (war && !istStart(n?.hash) && !(await altStimmt(req, res, n?.hash))) return; // das Startpasswort kennt ohnehin jeder
     const hash = await passwortHash(neu), l = nutzer(), id = n?.id ?? "verwalter";
     if (war || l.some((x) => x.id === id)) schreibNutzer(l.map((x) => (x.id === id ? { ...x, hash } : x)));
     else schreibNutzer([{ id, name: String(req.body?.name ?? "").trim().slice(0, 60) || "Verwalter", hash, stufe: "verwalten", extras: [], erstellt: new Date().toISOString() }, ...l]);
@@ -214,7 +220,9 @@ export function authVerwaltung(): Router {
     db.addLog(db.LOG_LEVELS.info, "zugriff", war ? `Passwort geändert: ${n?.name}` : "Zugriffsschutz eingeschaltet"); res.json({ ok: true });
   });
   r.post("/api/auth/aus", nurVerwalter, async (req, res) => {
+    if (startpasswortGilt()) { res.status(400).json({ ok: false, error: "Lege zuerst ein eigenes Passwort fest." }); return; }
     if (schutzAktiv() && !(await altStimmt(req, res, ich(req)?.hash))) return;
+    if (!db.getSettingRaw(K.start)) db.setSettingRaw(K.start, "aus"); // bewusste Entscheidung, beim nächsten Start nicht wieder einschalten
     const alle = sitzungen().map((s) => s.id); db.setSettingRaw(K.passwort, ""); schreib(K.sitzungen, []); schreib(K.weitere, []); trenne(alle, res); setzeCookie(req, res, "", 0);
     db.addLog(db.LOG_LEVELS.warn, "zugriff", "Zugriffsschutz ausgeschaltet"); res.json({ ok: true });
   });
@@ -228,7 +236,7 @@ export function authVerwaltung(): Router {
   const angaben = (b: any) => ({ stufe: (["ansehen", "bedienen", "verwalten"].includes(b?.stufe) ? b.stufe : undefined) as Stufe | undefined, extras: Array.isArray(b?.extras) ? EXTRAS.filter((e) => b.extras.includes(e)) : undefined, name: typeof b?.name === "string" ? b.name.trim().slice(0, 60) : undefined });
   r.post("/api/auth/nutzer", nurVerwalter, async (req, res) => {
     const a = angaben(req.body), l = nutzer(), nein = (t: string) => void res.status(400).json({ ok: false, error: t });
-    if (!schutzAktiv()) return nein("Lege zuerst ein eigenes Passwort fest."); if (!a.name) return nein("Gib einen Namen ein."); if (!a.stufe) return nein("Wähle eine Stufe.");
+    if (!schutzAktiv() || startpasswortGilt()) return nein("Lege zuerst ein eigenes Passwort fest."); if (!a.name) return nein("Gib einen Namen ein."); if (!a.stufe) return nein("Wähle eine Stufe.");
     if (l.some((n) => gleich(n.name, a.name!))) return nein("Diesen Namen gibt es schon."); if (zuKurz(req.body?.passwort)) return nein(KURZ);
     schreibNutzer([...l, { id: neueId(), name: a.name, hash: await passwortHash(req.body.passwort), stufe: a.stufe, extras: a.extras ?? [], erstellt: new Date().toISOString() }]);
     db.addLog(db.LOG_LEVELS.info, "zugriff", `Nutzer angelegt: ${a.name} (${a.stufe}), von ${rechteVon(req).name}`); res.json({ ok: true });

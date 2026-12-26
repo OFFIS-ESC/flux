@@ -18,7 +18,7 @@ import { sendHeishaCommands } from "./heishaControl.js";
 import { tickWwBoost } from "./wwBoost.js";
 
 let schedulerAktiv = false;        // vom Nutzer gesetzter Gesamt-Schalter
-let letzterAngewandt = "";         // id|zeit des zuletzt geschalteten Eintrags (Dedupe)
+let zuletzt: number | null = null;  // Minute (seit 1970) des letzten Ticks
 let tickLaeuft = false;
 
 export function setSchedulerAktiv(on: boolean): void { schedulerAktiv = on; }
@@ -51,22 +51,20 @@ async function sendeEintrag(eintrag: db.WpScheduleEntry, grund: string): Promise
   if (r.ok) behoben("wp:fahrplan"); else scheitert(r.error ?? r.results.filter((x) => !x.ok).map((x) => `${x.set}: ${x.error}`).join(", "));
 }
 
-// Der minütliche Tick: schaltet Einträge, deren Zeitpunkt für heute gerade erreicht ist.
-async function tick(): Promise<void> {
-  if (!schedulerAktiv || tickLaeuft) return;
+// Der minütliche Tick: schaltet alles, was seit dem letzten Tick fällig wurde. Nur auf die
+// aktuelle Minute zu sehen reicht nicht, denn der Takt verrutscht und überspringt dann eine.
+export async function tick(): Promise<void> {
+  const jetzt = Math.floor(Date.now() / 60_000), ab = zuletzt;
+  if (tickLaeuft) return; // der nächste holt nach
+  zuletzt = jetzt;
+  if (!schedulerAktiv || ab === jetzt || (ab != null && ab > jetzt)) return;
   tickLaeuft = true;
   try {
-    const jetzt = new Date();
-    const tag = wochentag(jetzt);
-    const zeit = hhmm(jetzt);
-    for (const e of db.getWpSchedule()) {
-      if (!e.aktiv) continue;
-      if (!e.tage.includes(tag)) continue;
-      if (e.zeit !== zeit) continue;
-      const key = `${e.id}|${jetzt.toDateString()}|${zeit}`;
-      if (letzterAngewandt === key) continue; // im selben Minutentakt nicht doppelt
-      letzterAngewandt = key;
-      await sendeEintrag(e, "Zeitpunkt");
+    // Nach längerer Pause (Rechner im Ruhezustand) zählt nur noch, was jetzt gelten soll.
+    if (ab != null && jetzt - ab > 60) return await catchUp();
+    for (let m = ab == null ? jetzt : ab + 1; m <= jetzt; m++) {
+      const d = new Date(m * 60_000), tag = wochentag(d), zeit = hhmm(d);
+      for (const e of db.getWpSchedule()) if (e.aktiv && e.tage.includes(tag) && e.zeit === zeit) await sendeEintrag(e, "Zeitpunkt");
     }
   } finally { tickLaeuft = false; }
 }

@@ -9,7 +9,7 @@
 // ist, einen Datenbestand von Tag X bis Tag Y auf eine andere/neue Instanz zu
 // übertragen.
 
-import db from "./db.js";
+import db, { dayBounds } from "./db.js";
 
 export const DATA_EXPORT_VERSION = 1;
 
@@ -17,27 +17,29 @@ export const DATA_EXPORT_VERSION = 1;
 //   timeCol  – Spalte mit dem Zeitbezug
 //   kind     – "ts": ISO-Zeitstempel (Filter über Datumspräfix YYYY-MM-DD),
 //              "date": reines Tagesdatum YYYY-MM-DD
-//   conflict – Spalte(n) für ON CONFLICT beim Import (Primär-/Unique-Key)
+//              "vs": Ende einer Viertelstunde, der Tag reicht von 00:15 bis 00:00 des Folgetags
+//   conflict – Spalten, an denen ein vorhandener Datensatz erkannt wird. Ohne "id" muss es
+//              ein Primärschlüssel sein, geprüft in test/datensicherung.test.ts
 interface DataTable {
   table: string;
   timeCol: string;
-  kind: "ts" | "date";
+  kind: "ts" | "vs" | "date";
   columns: string[];
   conflict: string[];
 }
 
 // Reihenfolge bewusst: erst die feinen Viertelstundenwerte, dann Aggregate.
 export const DATA_TABLES: DataTable[] = [
-  { table: "viertelstunden", timeCol: "ts", kind: "ts",
+  { table: "viertelstunden", timeCol: "ts", kind: "vs",
     columns: ["ts", "eingespeist", "bezogen", "verbrauch", "eingespeistPv", "eingespeistBatt", "verbrauchPv", "verbrauchSpeicher", "eingespeist42cPv", "eingespeist42cBatt"],
     conflict: ["ts"] },
-  { table: "consumer_viertelstunden", timeCol: "ts", kind: "ts",
+  { table: "consumer_viertelstunden", timeCol: "ts", kind: "vs",
     columns: ["ts", "consumer", "verbrauch"], conflict: ["ts", "consumer"] },
-  { table: "pv_viertelstunden", timeCol: "ts", kind: "ts",
+  { table: "pv_viertelstunden", timeCol: "ts", kind: "vs",
     columns: ["ts", "source", "ertrag"], conflict: ["ts", "source"] },
-  { table: "sharing_viertelstunden", timeCol: "ts", kind: "ts",
+  { table: "sharing_viertelstunden", timeCol: "ts", kind: "vs",
     columns: ["ts", "source", "bezogen"], conflict: ["ts", "source"] },
-  { table: "wasser_viertelstunden", timeCol: "ts", kind: "ts",
+  { table: "wasser_viertelstunden", timeCol: "ts", kind: "vs",
     columns: ["ts", "liter"], conflict: ["ts"] },
   { table: "wp_data", timeCol: "ts", kind: "ts",
     columns: ["ts", "label", "value"], conflict: ["ts", "label"] },
@@ -48,7 +50,7 @@ export const DATA_TABLES: DataTable[] = [
   { table: "warmwasser_data", timeCol: "ts", kind: "ts",
     columns: ["ts", "tankUp", "tankDown"], conflict: ["ts"] },
   { table: "wp_kpi_tag", timeCol: "tag", kind: "date",
-    columns: ["tag", "kompressorH", "heizH", "wwH", "energieKwh", "energieStandbyKwh", "energieHeizKwh", "energieWwKwh", "energieKuehlKwh", "waermeKwh", "waermeHeizKwh", "waermeWwKwh", "kaelteKwh", "takte", "abtauungen", "pvKwh", "pvSpeicherKwh", "aussenTempTag", "aussenTempBetrieb", "endKompLief", "endAbtau"],
+    columns: ["tag", "kompressorH", "heizH", "wwH", "energieKwh", "energieStandbyKwh", "energieHeizKwh", "energieWwKwh", "energieKuehlKwh", "waermeKwh", "waermeHeizKwh", "waermeWwKwh", "kaelteKwh", "takte", "abtauungen", "pvKwh", "pvSpeicherKwh", "aussenTempTag", "aussenTempBetrieb", "aussenTempHeiz", "aussenTempWw", "energiePumpeKwh", "endKompLief", "endAbtau"],
     conflict: ["tag"] },
   { table: "history", timeCol: "date", kind: "date",
     columns: ["date", "verbrauch", "pvSpeicher", "netzbezug", "eingespeist", "autarkie", "pvDirekt", "speicher", "eingespeist42cPv", "eingespeist42cSpeicher"],
@@ -56,10 +58,10 @@ export const DATA_TABLES: DataTable[] = [
   { table: "spotpreise", timeCol: "date", kind: "date",
     columns: ["date", "prices", "fetched"], conflict: ["date"] },
   { table: "drosselungen", timeCol: "date", kind: "date",
-    columns: ["id", "date", "value", "source"], conflict: ["id"] },
+    columns: ["id", "date", "value", "source"], conflict: ["date", "value", "source"] },
   { table: "pv_prognose", timeCol: "date", kind: "date",
-    columns: ["date", "anlage_id", "anlage_name", "slots", "kwh_total", "updated_at"], conflict: ["date", "anlage_id"] },
-  { table: "co2_log", timeCol: "ts", kind: "ts",
+    columns: ["date", "anlage_id", "anlage_name", "slots", "kwh_total", "updated_at"], conflict: ["date", "anlage_id", "updated_at"] },
+  { table: "co2_log", timeCol: "ts", kind: "vs",
     columns: ["ts", "intensitaet", "netzbezugKwh", "emissionenG", "eingespeistKwh", "vermiedenEinspeisungG", "eigenverbrauchKwh", "vermiedenEigenG"], conflict: ["ts"] },
   { table: "fuel_log", timeCol: "ts", kind: "ts",
     columns: ["source_id", "ts", "e5", "e10", "diesel"], conflict: ["source_id", "ts"] },
@@ -74,7 +76,7 @@ export const DATA_TABLES: DataTable[] = [
   // Anomalie-Historie + Feedback: AUTOINCREMENT-id (beim Import weglassen, s.u.);
   // Conflict über ts, um dasselbe Ereignis nicht doppelt zu importieren.
   { table: "anomalie_log", timeCol: "ts", kind: "ts",
-    columns: ["id", "ts", "data"], conflict: ["ts"] },
+    columns: ["id", "ts", "data"], conflict: ["ts", "data"] },
   { table: "anomalie_feedback", timeCol: "ts", kind: "ts",
     columns: ["id", "anom_id", "ts", "feedback", "data"], conflict: ["anom_id", "ts"] },
 ];
@@ -108,8 +110,9 @@ export const DATA_TABLE_LABELS: Record<string, string> = {
 
 // Grenzt einen [von,bis]-Tagesbereich auf die passende Filterbedingung ab.
 // Für ts-Spalten wird das Präfix genutzt (ts >= "von" AND ts <= "bis"T23:59:59).
-function rangeBounds(kind: "ts" | "date", vonDate: string, bisDate: string): [string, string] {
+function rangeBounds(kind: DataTable["kind"], vonDate: string, bisDate: string): [string, string] {
   if (kind === "date") return [vonDate, bisDate];
+  if (kind === "vs") return [dayBounds(vonDate).von, dayBounds(bisDate).bis + ":59"];
   return [vonDate, bisDate + "T23:59:59.999"];
 }
 
@@ -221,27 +224,17 @@ export function applyDataImport(obj: any, mode: "overwrite" | "skip"): Record<st
         const [lo, hi] = rangeBounds(dt.kind, von, bis);
         db.prepare(`DELETE FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`).run(lo, hi);
       }
-      const placeholders = dt.columns.map(() => "?").join(", ");
-      const conflictClause = mode === "skip"
-        ? `ON CONFLICT(${dt.conflict.join(", ")}) DO NOTHING`
-        : "";
-      const stmt = db.prepare(
-        `INSERT INTO ${dt.table} (${dt.columns.join(", ")}) VALUES (${placeholders}) ${conflictClause}`
-      );
+      // Tabellen mit fortlaufender Nummer: Die Nummer wird neu vergeben, sonst träfe sie auf
+      // fremde Datensätze. Ob es den Datensatz schon gibt, entscheidet dann sein Inhalt.
+      const nummeriert = dt.columns.includes("id"), cols = dt.columns.filter((c) => c !== "id"), ph = cols.map(() => "?").join(", ");
+      const skip = mode === "skip", pruefe = nummeriert && skip;
+      const stmt = db.prepare(`INSERT ${!skip && !nummeriert ? "OR REPLACE " : ""}INTO ${dt.table} (${cols.join(", ")}) ${pruefe
+        ? `SELECT ${ph} WHERE NOT EXISTS (SELECT 1 FROM ${dt.table} WHERE ${dt.conflict.map((c) => `${c} IS ?`).join(" AND ")})`
+        : `VALUES (${ph})${skip ? ` ON CONFLICT(${dt.conflict.join(", ")}) DO NOTHING` : ""}`}`);
       let n = 0;
-      // Tabellen mit AUTOINCREMENT-id: beim Import die id weglassen und neu
-      // vergeben, sonst würde ein fixes id Konflikte erzeugen.
-      const autoIncTabellen = ["drosselungen", "anomalie_log", "anomalie_feedback"];
-      const hatAutoInc = autoIncTabellen.includes(dt.table);
       for (const row of rows) {
-        const cols = hatAutoInc ? dt.columns.filter((c) => c !== "id") : dt.columns;
-        const ph = cols.map(() => "?").join(", ");
-        const cc = mode === "skip" ? `ON CONFLICT(${dt.conflict.join(", ")}) DO NOTHING` : "";
-        const s = hatAutoInc
-          ? db.prepare(`INSERT INTO ${dt.table} (${cols.join(", ")}) VALUES (${ph}) ${cc}`)
-          : stmt;
-        const vals = cols.map((c) => row[c] ?? null);
-        try { n += Number(s.run(...vals).changes ?? 0); } catch { /* einzelne Zeile überspringen */ }
+        const wert = (c: string) => row[c] ?? null;
+        try { n += Number(stmt.run(...cols.map(wert), ...(pruefe ? dt.conflict.map(wert) : [])).changes ?? 0); } catch { /* einzelne Zeile überspringen */ }
       }
       written[dt.table] = n;
     }
@@ -290,16 +283,17 @@ export function dataCalendar(year: number): DayInfo[] {
   const bis = `${year}-12-31`;
   // Belegte Slots der Haupttabelle je Tag
   const vsRows = db.prepare(
-    "SELECT substr(ts,1,10) d, COUNT(*) c FROM viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY d"
-  ).all(von, bis + "T23:59:59.999") as Array<{ d: string; c: number }>;
+    "SELECT date(ts, '-15 minutes') d, COUNT(*) c FROM viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY d"
+  ).all(...rangeBounds("vs", von, bis)) as Array<{ d: string; c: number }>;
   const vsMap = new Map(vsRows.map((r) => [r.d, r.c]));
 
   // Tage, an denen IRGENDEINE der übrigen ts-Datentabellen Werte hat
   const otherDays = new Set<string>();
   for (const t of ["consumer_viertelstunden", "pv_viertelstunden", "sharing_viertelstunden", "wasser_viertelstunden", "wp_data", "warmwasser_data"]) {
+    const vs = t.endsWith("_viertelstunden");
     const rows = db.prepare(
-      `SELECT DISTINCT substr(ts,1,10) d FROM ${t} WHERE ts >= ? AND ts <= ?`
-    ).all(von, bis + "T23:59:59.999") as Array<{ d: string }>;
+      `SELECT DISTINCT ${vs ? "date(ts, '-15 minutes')" : "substr(ts,1,10)"} d FROM ${t} WHERE ts >= ? AND ts <= ?`
+    ).all(...rangeBounds(vs ? "vs" : "ts", von, bis)) as Array<{ d: string }>;
     for (const r of rows) otherDays.add(r.d);
   }
   // Tagesbasierte Tabellen (history, spotpreise) ebenfalls als „Daten vorhanden"
@@ -336,9 +330,9 @@ export function dayDetail(dateStr: string): {
   const parts: Array<{ table: string; label: string; count: number; percent: number | null }> = [];
   for (const dt of DATA_TABLES) {
     let count = 0;
-    if (dt.kind === "ts") {
+    if (dt.kind !== "date") {
       const r = db.prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`)
-        .get(dateStr, dateStr + "T23:59:59.999") as { c: number };
+        .get(...rangeBounds(dt.kind, dateStr, dateStr)) as { c: number };
       count = r.c;
     } else {
       // Tages-basierte Tabellen: die Zeitspalte (z.B. "date" oder "tag") enthält
@@ -390,7 +384,7 @@ export function deleteDataRange(vonDate: string, bisDate: string): Record<string
   try {
     for (const dt of DATA_TABLES) {
       if (DELETE_PROTECTED.has(dt.table)) continue; // z. B. spotpreise erhalten
-      const [lo, hi] = dt.kind === "date" ? [vonDate, bisDate] : [vonDate, hiTs];
+      const [lo, hi] = rangeBounds(dt.kind, vonDate, bisDate);
       const before = (db.prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`).get(lo, hi) as { c: number }).c;
       db.prepare(`DELETE FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`).run(lo, hi);
       deleted[dt.table] = before;

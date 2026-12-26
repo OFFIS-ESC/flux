@@ -11,7 +11,7 @@ import { NutzerKarte, VerlaufKarte, type Nutzer } from "./NutzerKarte";
 import { darf, useIch, type Stufe } from "./rechte";
 
 type Recht = "lesen" | "regeln" | "bedienen" | "alles";
-interface Uebersicht { aktiv: boolean; ich: { id: string; name: string; stufe: Stufe } | null; nutzer: Nutzer[]; sitzungen: Array<{ id: string; wer: string; geraet: string; erstellt: string; zuletzt: string; dieses: boolean }>; schluessel: Array<{ id: string; name: string; recht: Recht; erstellt: string; zuletzt: string | null }> }
+interface Uebersicht { aktiv: boolean; start?: boolean; ich: { id: string; name: string; stufe: Stufe } | null; nutzer: Nutzer[]; sitzungen: Array<{ id: string; wer: string; geraet: string; erstellt: string; zuletzt: string; dieses: boolean }>; schluessel: Array<{ id: string; name: string; recht: Recht; erstellt: string; zuletzt: string | null }> }
 const RECHT: Record<Recht, string> = { regeln: "Nur Regeln auslösen", lesen: "Nur Messwerte lesen", bedienen: "Lesen und schalten", alles: "Alles, auch Einstellungen ändern" };
 const tag = (s: string | null) => (s ? new Date(s).toLocaleDateString("de-DE", { day: "numeric", month: "numeric", year: "numeric" }) : "noch nie");
 
@@ -45,19 +45,20 @@ export function ZugriffPage() {
     <Seite titel="Zugriffsschutz" info={<><p>Ohne Passwort kann jedes Gerät im Heimnetz FLUX ansehen und bedienen. Mit Passwort meldet sich jedes Gerät einmal an und bleibt dann angemeldet. Nach 180 Tagen ohne Nutzung ist eine neue Anmeldung nötig.</p><p>Der Schutz ersetzt kein VPN. Mache FLUX nicht direkt über das Internet erreichbar, denn die Verbindung ist nicht verschlüsselt.</p><p>Geräte, die per MQTT an FLUX senden, brauchen eigene Zugänge. Die legst du unten fest.</p></>}>
       {fehler && <Hinweisbox art="fehler">Der Stand konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
       {u && <>
-        <Karte titel={u.aktiv ? "Dein Passwort" : "Passwort festlegen"} rechts={<span className={`ui-marke${u.aktiv ? " an" : ""}`}>{u.aktiv ? "Schutz ein" : "Schutz aus"}</span>}>
+        <Karte titel={u.aktiv && !u.start ? "Dein Passwort" : "Passwort festlegen"} rechts={<span className={`ui-marke${u.aktiv ? " an" : ""}`}>{u.aktiv ? "Schutz ein" : "Schutz aus"}</span>}>
+          {u.start && <Hinweisbox>Damit öffnest du FLUX auch außerhalb der Seitenleiste von Home Assistant. Bis dahin ist der direkte Zugang gesperrt.</Hinweisbox>}
           {!u.aktiv && <Hinweisbox>Taster, Kurzbefehle und Programme, die FLUX aufrufen, brauchen danach einen eigenen Schlüssel. Adressen mit dem Token aus den Automatisierungsregeln funktionieren weiter.</Hinweisbox>}
           <form className="zg-formular" onSubmit={speichern}><input type="text" name="username" autoComplete="username" value="FLUX" readOnly hidden />
-            <Formular>{u.aktiv && <PasswortFeld label="Bisheriges Passwort" wert={alt} onChange={setAlt} />}<PasswortFeld label="Neues Passwort" wert={neu} onChange={setNeu} neu /><PasswortFeld label="Passwort wiederholen" wert={nochmal} onChange={setNochmal} neu /></Formular>
+            <Formular>{u.aktiv && !u.start && <PasswortFeld label="Bisheriges Passwort" wert={alt} onChange={setAlt} />}<PasswortFeld label="Neues Passwort" wert={neu} onChange={setNeu} neu /><PasswortFeld label="Passwort wiederholen" wert={nochmal} onChange={setNochmal} neu /></Formular>
             {(kurz || ungleich) && <p className="ui-neben ui-abstand">{kurz ? "Das Passwort braucht mindestens 8 Zeichen." : "Die beiden Eingaben stimmen nicht überein."}</p>}
-            <div className="ui-reihe ui-abstand"><button type="submit" className="ui-btn haupt" disabled={busy || neu.length < 8 || neu !== nochmal || (u.aktiv && !alt)}>{u.aktiv ? "Passwort ändern" : "Zugriffsschutz einschalten"}</button>
-              {u.aktiv && voll && <button type="button" className="ui-btn gefahr" disabled={busy || !alt} onClick={ausschalten}>Schutz ausschalten</button>}</div>
-            {u.aktiv && voll && <p className="ui-neben ui-abstand">Zum Ausschalten genügt das bisherige Passwort.</p>}
+            <div className="ui-reihe ui-abstand"><button type="submit" className="ui-btn haupt" disabled={busy || neu.length < 8 || neu !== nochmal || (u.aktiv && !u.start && !alt)}>{u.start ? "Passwort festlegen" : u.aktiv ? "Passwort ändern" : "Zugriffsschutz einschalten"}</button>
+              {u.aktiv && !u.start && voll && <button type="button" className="ui-btn gefahr" disabled={busy || !alt} onClick={ausschalten}>Schutz ausschalten</button>}</div>
+            {u.aktiv && !u.start && voll && <p className="ui-neben ui-abstand">Zum Ausschalten genügt das bisherige Passwort.</p>}
           </form>
-          <details className="qu-mehr"><summary>Passwort vergessen?</summary><p>Ein Verwalter kann es für andere unter „Nutzer“ neu setzen. Hat der einzige Verwalter seines vergessen: Auf dem Rechner, auf dem FLUX läuft, im Ordner <code>server</code>:<code className="zg-schluessel">npm run passwort-zuruecksetzen</code>Danach ist der Schutz aus und du legst ein neues Passwort für den ersten Verwalter fest. Alles andere bleibt erhalten.</p></details>
+          <details className="qu-mehr"><summary>Passwort vergessen?</summary><p>Ein Verwalter kann es für andere unter „Nutzer“ neu setzen. Hat der einzige Verwalter seines vergessen: Auf dem Rechner, auf dem FLUX läuft, im Ordner <code>server</code>:<code className="zg-schluessel">npm run passwort-zuruecksetzen</code>Danach meldet sich der erste Verwalter mit <b>flux</b> an und legt gleich ein neues Passwort fest. Alles andere bleibt erhalten.</p></details>
         </Karte>
         {u.aktiv && <>
-          {voll && <NutzerKarte nutzer={u.nutzer} ich={u.ich?.id} busy={busy} tue={tue} />}
+          {voll && !u.start && <NutzerKarte nutzer={u.nutzer} ich={u.ich?.id} busy={busy} tue={tue} />}
           <Karte titel="Angemeldete Geräte">
             {u.sitzungen.map((s) => <div key={s.id} className="ui-wahlzeile"><div><b>{s.geraet}</b><div className="ui-neben">{u.nutzer.length > 1 && `${s.wer}, `}{s.dieses ? "dieses Gerät" : `zuletzt am ${tag(s.zuletzt)}`}</div></div>
               <button type="button" className="ui-btn" disabled={busy} onClick={() => (s.dieses ? sende("api/auth/abmelden", {}).then(() => window.dispatchEvent(new Event("fluxabgemeldet"))) : tue(`api/auth/sitzung/${s.id}`, undefined, "Gerät abgemeldet.", "DELETE"))}>Abmelden</button></div>)}

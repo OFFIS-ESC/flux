@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import express from "express";
-import { authOeffentlich, authVerwaltung, darf, zugriffsschutz } from "../src/auth.js";
+import { authOeffentlich, authVerwaltung, darf, setzeStartpasswort, zugriffsschutz } from "../src/auth.js";
+import { seitenleiste } from "../src/homeassistant/app.js";
+import * as db from "../src/db.js";
 
 const app = express();
 app.use(authOeffentlich(), zugriffsschutz, express.json(), authVerwaltung());
@@ -74,4 +76,12 @@ test("Anmeldung, Schlüssel und Abmeldung", async () => {
 
 test("Leseschlüssel erreicht keine vertraulichen Bereiche", () => {
   for (const p of ["sources", "settings/export", "notify/channels", "access/entries", "trigger/token", "data/export", "logs", "securityspy/image", "vehicle/track", "pvanlagen/standort", "diag"]) assert.equal(darf("lesen", "GET", `/api/${p}`), false, p);
+});
+
+test("über die Seitenleiste von Home Assistant lässt sich das erste Passwort ohne das alte festlegen", async () => {
+  for (const k of ["zugriffPasswort", "zugriffNutzer", "zugriffStart"]) db.setSettingRaw(k, ""); await setzeStartpasswort(); assert.equal((await ruf("/api/state")).status, 401);
+  const s = seitenleiste(app, () => true); await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok)); const b = `http://127.0.0.1:${(s.address() as AddressInfo).port}`, post = (p: string, x: object) => fetch(b + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.status);
+  assert.equal((await fetch(`${b}/api/state`)).status, 200); assert.equal((await (await fetch(`${b}/api/auth/uebersicht`)).json() as any).start, true); assert.equal(await post("/api/auth/aus", { alt: "flux" }), 400); assert.equal(await post("/api/auth/nutzer", { name: "x", stufe: "ansehen", passwort: "lang-genug" }), 400);
+  assert.equal(await post("/api/auth/passwort", { neu: "aus-der-leiste" }), 200); assert.equal((await (await fetch(`${b}/api/auth/uebersicht`)).json() as any).start, false); assert.notEqual(await post("/api/auth/passwort", { neu: "noch-einmal-neu" }), 200, "ab jetzt mit dem bisherigen");
+  s.closeAllConnections(); s.close();
 });

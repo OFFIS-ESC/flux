@@ -69,8 +69,7 @@ export function getHeishaLog(limit: number): Array<{ ts: string; cmd: string; va
 }
 
 // --- Wärmepumpen-Einstellungsprofile (Sichern/Wiederherstellen) ---
-export function saveWpProfile(name: string, settings: Record<string, unknown>): number {
-  const ts = new Date().toISOString();
+export function saveWpProfile(name: string, settings: Record<string, unknown>, ts = new Date().toISOString()): number {
   const r = db.prepare("INSERT INTO wp_profile (name, ts, settings) VALUES (?, ?, ?)").run(name, ts, JSON.stringify(settings));
   return Number(r.lastInsertRowid);
 }

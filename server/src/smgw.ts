@@ -307,10 +307,14 @@ function tableRows(html: string): string[][] {
 }
 
 const OBIS_RE = /\b(\d+-\d+:\d+\.\d+\.\d+(?:\*\d+)?)\b/;
-const toNum = (s: string): number | null => {
-  const n = Number(String(s).replace(/\./g, "").replace(",", ".").replace(/[^\d.\-]/g, ""));
+// "12.345,67" (deutsch) und "12345.67": Ohne Komma ist ein einzelner Punkt das Dezimalzeichen.
+export const toNum = (s: string): number | null => {
+  const z = String(s).replace(/[^\d.,\-]/g, ""); if (!/\d/.test(z)) return null;
+  const n = Number(z.includes(",") ? z.replace(/\./g, "").replace(",", ".") : z.split(".").length > 2 ? z.replace(/\./g, "") : z);
   return Number.isFinite(n) ? n : null;
 };
+const kwh = (r: SmgwReading): number => (r.unit.toLowerCase() === "wh" ? r.value! / 1000 : r.value!);
+const watt = (r: SmgwReading | undefined): number => (r?.value == null ? 0 : r.unit.toLowerCase() === "kw" ? r.value * 1000 : r.value);
 
 // Parst OBIS-Messwerte aus einer HTML-Messwerttabelle (tolerant gegenüber
 // unterschiedlicher Spaltenanordnung der Hersteller).
@@ -516,13 +520,13 @@ function parseXmlOrJson(body: string): SmgwReading[] {
 function finalisiere(state: SmgwState): void {
   const alle: SmgwReading[] = state.meters.flatMap((m) => m.readings);
   const find = (obis: string) => alle.find((r) => r.obis.replace(/\*\d+$/, "") === obis && r.value != null);
-  const bez = find("1-0:1.8.0"); if (bez) state.bezugKwh = bez.value!;
-  const ein = find("1-0:2.8.0"); if (ein) state.einspeisungKwh = ein.value!;
+  const bez = find("1-0:1.8.0"); if (bez) state.bezugKwh = kwh(bez);
+  const ein = find("1-0:2.8.0"); if (ein) state.einspeisungKwh = kwh(ein);
   const p = find("1-0:16.7.0");
-  if (p) state.powerW = p.value!;
+  if (p) state.powerW = watt(p);
   else {
     const pbez = find("1-0:1.7.0"); const pein = find("1-0:2.7.0");
-    if (pbez || pein) state.powerW = (pbez?.value ?? 0) - (pein?.value ?? 0);
+    if (pbez || pein) state.powerW = watt(pbez) - watt(pein);
   }
 }
 

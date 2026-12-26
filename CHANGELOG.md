@@ -2,6 +2,35 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v760
+
+**Sichere Voreinstellung**
+
+- Neue Installationen sind sofort geschützt. Das Passwort lautet beim ersten Mal `flux` und muss gleich geändert werden,
+  vorher ist alles andere gesperrt. Bestehende Installationen ändern sich nicht.
+- Ein zurückgesetztes Passwort öffnet FLUX nicht mehr für alle, sondern gilt wieder als `flux` bis zur Änderung.
+- In der App für Home Assistant bleibt der direkte Zugang gesperrt, bis du in der Seitenleiste ein Passwort festlegst.
+
+**Behoben**
+
+- Ein verstummter Zähler an einem externen MQTT-Broker galt weiter als aktuell, und die Speicher regelten auf dem
+  eingefrorenen Wert. FLUX hält die Regelung jetzt an und meldet den Ausfall, wie bei anderen Zählern auch.
+- Ein geändertes MQTT-Passwort einer Quelle oder Senke wirkte erst nach einem Neustart.
+- Am Tastenfeld getippte Kartennummern öffnen nicht mehr. Dort gelten nur noch PINs.
+- Der Fahrplan der Wärmepumpe konnte einen Schaltpunkt auslassen, wenn der Minutentakt verrutschte oder der Rechner
+  kurz im Ruhezustand war. Er wird jetzt nachgeholt.
+- Messwerte einlesen mit „vorhandene behalten“ brach ab, sobald PV-Prognosen enthalten waren.
+- Beim Sichern fehlten die Push-Kanäle mit ihrer Zuordnung, der Standort sowie Fahrplan und Profile der Wärmepumpe, bei
+  den Messwerten drei Kennzahlen der Wärmepumpe.
+- Beim Löschen oder Sichern eines Tages wurde die letzte Viertelstunde des Vortags mitgenommen und die eigene vergessen.
+- Smart-Meter-Gateway: Zählerstände mit Dezimalpunkt und in Wh wurden falsch gelesen.
+- Tagesübersicht und Auswertung des Energy Sharings laden bei langem Verlauf deutlich schneller.
+
+**Unter der Haube**
+
+- 60 neue Tests. Automatisch geprüft werden jetzt alle Schnittstellen, Datensicherung, Zugangskontrolle, Fahrplan,
+  Updates, Kennzahlen, Auffälligkeiten und die Gerätetreiber für Lüftung, Klima, Wallbox, Speicher und Gateway.
+
 ## v759
 
 **Behoben**
