@@ -587,6 +587,29 @@ Gen3) durch zu viele gleichzeitige Verbindungen ihre Netzwerkverbindung verliere
 Erwartbare Ausfälle – etwa ein Wechselrichter, der nachts nicht erreichbar ist –
 werden dabei nur einmal je Offline-Phase vermerkt und fluten das Protokoll nicht.
 
+## Home Assistant
+
+FLUX sendet seine Werte auf Wunsch an Home Assistant und meldet die Geräte dort selbst an.
+
+1. In Home Assistant die App *Mosquitto broker* installieren und starten. Der eingebaute Broker von FLUX
+   eignet sich nicht, weil Home Assistant MQTT 5 verlangt.
+2. In Home Assistant einen Benutzer für FLUX anlegen.
+3. Unter *Einstellungen, Geräte & Dienste* die Integration *MQTT* hinzufügen.
+4. In FLUX unter *Einstellungen, Home Assistant* Adresse, Benutzer und Passwort eintragen und
+   *Prüfen und verbinden* wählen.
+
+Für das Energie-Dashboard eignen sich *Netzbezug*, *Einspeisung*, *Ertrag* je PV-Anlage, *Geladen* und
+*Entladen* je Speicher, *Verbrauch* je Gerät und *Wasserzähler*. Neue Zähler erscheinen dort erst nach
+einigen Minuten. Werte mit „heute“ im Namen sind Tageswerte zur Anzeige und fehlen dort absichtlich, weil
+sie sonst doppelt zählen würden.
+
+Die Börsenpreise für heute und morgen stehen beim Sensor *Börsenstrompreis* im Attribut `preise`, je
+Eintrag mit `start` (UTC) und `preis` in EUR/kWh.
+
+Eine in FLUX deaktivierte Quelle ist in Home Assistant „nicht verfügbar“. Eine gelöschte oder unter *Geräte*
+abgewählte verschwindet dort. Wurden viele Messwerte umbenannt, hilft *Aus Home Assistant entfernen* und neu
+verbinden. Der Zugang zum Broker ist in den exportierten Einstellungen im Klartext enthalten.
+
 ## Störungen
 
 Was nicht klappt, zeigt FLUX auf der Gesamtansicht und unter *Status*, mit der Folge und einem Rat.

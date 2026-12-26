@@ -35,7 +35,7 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
         <ZahlFeld label="Senden ab Änderung um" min={0} wert={sink.extHemsChangeThreshold ?? 1} hinweis="in der Einheit des Werts" onChange={(v) => { if (v !== "") onChange({ extHemsChangeThreshold: v }); }} />
         {sink.haDiscovery && <TextFeld label="Discovery-Präfix" wert={sink.haDiscoveryPrefix ?? ""} platzhalter="homeassistant" onChange={(haDiscoveryPrefix) => onChange({ haDiscoveryPrefix })} />}
       </Formular>
-      <Haken an={sink.haDiscovery === true} label={<>In Home Assistant als Gerät anlegen<span className="ui-neben" style={{ display: "block" }}>Home Assistant muss denselben Broker verwenden.</span></>} onChange={(haDiscovery) => onChange({ haDiscovery })} />
+      <Haken an={sink.haDiscovery === true} label={<>In Home Assistant als Gerät anlegen<span className="ui-neben" style={{ display: "block" }}>Home Assistant muss denselben Broker verwenden. Einfacher und mit allen Geräten geht es unter <a href="#/homeassistant">Home Assistant</a>.</span></>} onChange={(haDiscovery) => onChange({ haDiscovery })} />
 
       <h4 className="ui-zwischentitel">Topics</h4>
       {topics.length === 0 && <div className="ui-neben">Noch kein Topic angelegt.</div>}

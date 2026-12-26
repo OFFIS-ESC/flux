@@ -35,6 +35,7 @@ switchable loads. The user interface and documentation are in German.*
 - **Steuern:** Nulleinspeisung mit einem oder mehreren Speichern, Wärmepumpe, Wallbox über evcc, Regeln mit Bedingungen
 - **Vorhersagen:** PV-Ertrag, Wetter, Börsenpreise und CO₂ im Strommix
 - **Aufpassen:** auffälliger Verbrauch, ausgefallene Geräte, Nachrichten aufs Handy
+- **Home Assistant:** meldet alle Geräte und Zählerstände dort selbst an, passend für das Energie-Dashboard
 - **Anbinden:** Shelly, Tasmota, Growatt, OpenDTU, Marstek, HeishaMon, Homematic IP, Philips Hue, MQTT und viele weitere über frei einstellbare Adressen
 
 Die vollständige Liste steht in der [Funktionsübersicht](FEATURES.md).

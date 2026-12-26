@@ -9,12 +9,14 @@ import { authOeffentlich, authVerwaltung, vomSelbenRechner, zugriffsschutz } fro
 import { PORT } from "./config.js";
 import * as db from "./db.js";
 import { quellenFrisch, startPoller } from "./poller.js";
+import { stoppeHomeAssistant } from "./homeassistant.js";
 import * as pvanlagen from "./pvanlagen.js";
 import { router as auswertung } from "./routen/auswertung.js";
 import { router as daten } from "./routen/daten.js";
 import { router as energiemanagement } from "./routen/energiemanagement.js";
 import { router as fahrplan } from "./routen/fahrplan.js";
 import { router as geraete } from "./routen/geraete.js";
+import { router as homeassistant } from "./routen/homeassistant.js";
 import { router as oberflaeche } from "./routen/oberflaeche.js";
 import { router as photovoltaik } from "./routen/photovoltaik.js";
 import { router as preise } from "./routen/preise.js";
@@ -55,7 +57,7 @@ app.use((e: any, _req: express.Request, res: express.Response, next: express.Nex
 
 // --- Schnittstellen, nach Themen aufgeteilt ---
 for (const router of [
-  auswertung, daten, energiemanagement, fahrplan, geraete, oberflaeche, photovoltaik, preise, profile,
+  auswertung, daten, energiemanagement, fahrplan, geraete, homeassistant, oberflaeche, photovoltaik, preise, profile,
   quellen, regeln, senken, sicherheit, speicher, system, verbrauch, waermepumpe,
 ]) app.use(fangeAsync(router));
 app.use(schnittstellenFehler);
@@ -87,7 +89,7 @@ pvanlagen.startPrognoseScheduler();
   }
 }
 // Sauber beenden, wenn der Starter oder das Betriebssystem darum bittet.
-for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, () => { try { db.schliesse(); } catch { /* schon zu */ } process.exit(0); });
+for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, () => { void stoppeHomeAssistant().finally(() => { try { db.schliesse(); } catch { /* schon zu */ } process.exit(0); }); });
 
 // "0.0.0.0" bindet an alle Netzwerk-Interfaces, damit das Backend auch
 // von anderen Geräten im LAN erreichbar ist (nicht nur localhost).

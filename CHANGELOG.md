@@ -2,6 +2,19 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v753
+
+**Home Assistant**
+
+- Neu unter *Einstellungen, Home Assistant*: FLUX meldet sich dort selbst als Gerät an. Dazu kommt je
+  PV-Anlage, Speicher, Verbraucher, Wärmepumpe und Wallbox ein eigenes Gerät. Nötig sind nur Adresse und
+  Zugang des MQTT-Brokers.
+- Mit echten Zählerständen für das Energie-Dashboard, dazu Preise samt Börsenpreisen für morgen, PV-Prognose,
+  Kosten, Autarkie, Störungen und verfügbare Updates.
+- Fällt FLUX oder eine Quelle aus, zeigt Home Assistant das an, statt alte Werte stehen zu lassen. Aussetzer
+  eines Zählers verfälschen die Statistik dort nicht.
+- Bedienen lässt sich FLUX darüber noch nicht.
+
 ## v752
 
 **Fehler sichtbar machen**

@@ -27,6 +27,7 @@
 // }
 
 import * as db from "./db.js";
+import { starteHomeAssistant } from "./homeassistant.js";
 import * as pvanlagen from "./pvanlagen.js";
 import type { Settings } from "./types.js";
 
@@ -52,6 +53,7 @@ export const SECTIONS = [
   { key: "anomalie", label: "Anomalie-Erkennung (Einstellungen)" },
   { key: "zugangskontrolle", label: "Zugangskontrolle (gültige Tags/PINs)" },
   { key: "ladeplaner", label: "Ladeplaner (Szenarien, Tarife & Aktionen)" },
+  { key: "homeassistant", label: "Home Assistant (Verbindung)" },
   { key: "menu", label: "Menüstruktur (eigene Gruppen & Anordnung)" },
 ] as const;
 
@@ -106,7 +108,7 @@ export function countSection(key: SectionKey): number {
     const ab = Array.isArray((data as any).abnehmer) ? (data as any).abnehmer.length : 0;
     return 1 + ab;
   }
-  if (key === "eebus" || key === "schnellstart" || key === "anomalie" || key === "zugangskontrolle") {
+  if (key === "eebus" || key === "schnellstart" || key === "anomalie" || key === "homeassistant" || key === "zugangskontrolle") {
     // Nur tatsächlich vorhandene (nicht-null) Konfigurationen zählen.
     let n = 0;
     for (const v of Object.values(data)) if (v != null) n += 1;
@@ -195,6 +197,9 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
     case "ladeplaner": {
       const parse = (raw: string | undefined) => { if (!raw) return null; try { return JSON.parse(raw); } catch { return null; } };
       return { ladeplanerConfig: parse(db.getSettingRaw("ladeplanerConfig")) };
+    }
+    case "homeassistant": {
+      try { return { haKonfig: JSON.parse(db.getSettingRaw("haKonfig") || "null") }; } catch { return { haKonfig: null }; }
     }
     case "menu": {
       const parse = (raw: string | undefined) => { if (!raw) return null; try { return JSON.parse(raw); } catch { return null; } };
@@ -387,6 +392,10 @@ function applySection(
       if (data && typeof data === "object" && data.ladeplanerConfig != null) {
         db.setSettingRaw("ladeplanerConfig", JSON.stringify(data.ladeplanerConfig));
       }
+      break;
+    }
+    case "homeassistant": {
+      if (data?.haKonfig && typeof data.haKonfig === "object") { db.setSettingRaw("haKonfig", JSON.stringify(data.haKonfig)); void starteHomeAssistant(); }
       break;
     }
     case "menu": {

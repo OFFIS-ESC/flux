@@ -79,6 +79,7 @@ export function buildItems(hasMarstek: boolean, hasSecuritySpy = false, hasAcces
         { id: "pvanlagen", label: "PV-Anlagendaten und Prognosen" },
         { id: "senken", label: "Senken" },
         { id: "eebus", label: "Netzsteuerung (EEBUS)" },
+        { id: "homeassistant", label: "Home Assistant" },
         { id: "lastprofile", label: "Lastprofile" },
         { id: "erzeugerprofile", label: "Erzeugerprofile" },
         { id: "visualisierung", label: "Visualisierung" },

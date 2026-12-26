@@ -30,6 +30,7 @@ Es steht in `server/src/demoHaus.ts`.
 | `ctBalancer.ts`, `marstek*.ts`, `zendure.ts` | Batteriespeicher |
 | `eebus.ts`, `lpcMonitor.ts`, `lppControl.ts` | Vorgaben des Netzbetreibers |
 | `stoerungen.ts`, `poller/pruefung.ts` | Störungen melden, regelmäßige Prüfung |
+| `homeassistant.ts`, `homeassistant/` | Werte an Home Assistant senden |
 | `fetcher.ts` und je Gerät eine Datei | Geräte auslesen |
 
 Andere Dateien binden nur `db.ts` und `poller.ts` ein, nicht die Teile in den Ordnern.

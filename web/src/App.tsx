@@ -28,6 +28,7 @@ import { QuellenPage } from "./QuellenPage";
 import { PvAnlagenPage } from "./PvAnlagenPage";
 import { SenkenPage } from "./SenkenPage";
 import { EebusPage } from "./EebusPage";
+import { HomeAssistantPage } from "./HomeAssistantPage";
 import { AnomaliePage } from "./AnomaliePage";
 import { ProfilSeite } from "./ProfilSeite";
 import { DebugPage } from "./DebugPage";
@@ -132,6 +133,7 @@ function Oberflaeche() {
         {route === "pvanlagen" && <PvAnlagenPage />}
         {route === "senken" && <SenkenPage />}
         {route === "eebus" && <EebusPage />}
+        {route === "homeassistant" && <HomeAssistantPage />}
         {route === "anomalie" && <AnomaliePage />}
         {route === "lastprofile" && <ProfilSeite key="last" art="last" state={state} />}
         {route === "erzeugerprofile" && <ProfilSeite key="erzeugung" art="erzeugung" state={state} />}

@@ -183,6 +183,17 @@ Hardware verifiziert werden.
   transparent statt Black-Box
 - Lebenszyklus mit Quittieren, Unterdrückung andauernder Anomalien und Hysterese
 
+## Home Assistant
+
+- Automatische Anmeldung über MQTT (Discovery) mit einem Gerät für das Haus und je einem für PV-Anlagen,
+  Speicher, Verbraucher, Wärmepumpe, Wallbox, Warmwasserspeicher, Lüftung, Klima und Sensoren
+- Zählerstände für das Energie-Dashboard (Netz, PV, Speicher, Verbraucher, Wasser), gegen Aussetzer abgesichert
+- Strompreis, Einspeisevergütung, Börsenpreise für heute und morgen, PV-Prognose, Kosten, Autarkie, CO₂,
+  Störungen, Vorgaben des Netzbetreibers, Version
+- Geräte einzeln abwählbar. Nicht verfügbar bei Ausfall von FLUX oder der Quelle
+- Nie gesendet: Daten von Nachbarn (§ 42c), Kameras, Zugang, Alarmanlage
+- Schnittstelle: `GET/POST /api/homeassistant`, `POST /api/homeassistant/pruefen`, `POST /api/homeassistant/entfernen`
+
 ## Störungen
 
 - Alles, was nicht klappt, an einer Stelle: auf der Gesamtansicht, unter *Status* und als Zahl im Menü,
