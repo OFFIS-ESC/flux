@@ -1,8 +1,7 @@
-# Läuft bei jeder Änderung: Ist der Code fehlerfrei und baubar?
+# Ist der Code fehlerfrei und baubar? Läuft bei Pull Requests und als erster Teil von
+# "Veröffentlichen" bei jeder Änderung auf main.
 name: Prüfung
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_call:
 permissions:

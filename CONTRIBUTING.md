@@ -34,9 +34,11 @@ cd web && npx tsc --noEmit -p . && npm run build
 1. `APP_VERSION` in `server/src/index.ts` erhöhen, ebenso `version` in beiden
    `package.json` und in `CITATION.cff`.
 2. Im `CHANGELOG.md` oben einen Abschnitt `## vNNN` ergänzen.
-3. Alles nach `main` übertragen und warten, bis unter *Actions* die Prüfung grün ist.
-4. *Actions*, *Veröffentlichen*, *Run workflow*. GitHub prüft noch einmal, baut ZIP und
-   Container und legt die Veröffentlichung an. Installierte Systeme zeigen das Update
-   danach innerhalb eines Tages an.
-5. Ist das Repository bei Zenodo eingeschaltet, archiviert Zenodo die Version und vergibt
+3. Alles nach `main` übertragen. GitHub prüft den Stand, baut ZIP und Container und legt die
+   Veröffentlichung an. Schlägt die Prüfung fehl, wird nichts veröffentlicht. Installierte
+   Systeme zeigen das Update danach innerhalb eines Tages an.
+4. Ist das Repository bei Zenodo eingeschaltet, archiviert Zenodo die Version und vergibt
    eine DOI. Die Angaben dafür stehen in `.zenodo.json`.
+
+Bleibt `APP_VERSION` gleich, wird nur geprüft und nichts veröffentlicht. Werden mehrere Versionen
+auf einmal übertragen, erscheint nur die letzte.
