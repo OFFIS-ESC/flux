@@ -12,6 +12,7 @@ import type { HistoryEntry, DrosselungEntry, Settings, SpotpreisTag, Viertelstun
 
 fs.mkdirSync(DATEN, { recursive: true });
 const db = new DatabaseSync(DB_PFAD);
+export const schliesse = () => db.close();
 db.exec("PRAGMA journal_mode = WAL");
 // synchronous = NORMAL: im WAL-Modus ohnehin der Default, aber explizit gesetzt,
 // damit das Verhalten versionsunabhängig festgelegt ist. NORMAL erzwingt kein

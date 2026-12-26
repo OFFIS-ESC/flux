@@ -28,11 +28,16 @@ jobs:
           awk -v v="$V" '$1=="##"{an=($2==v);next} an' CHANGELOG.md > /tmp/neu.md
           grep -q '[^[:space:]]' /tmp/neu.md || { echo "::error::Im CHANGELOG.md fehlt der Abschnitt '## $V'"; exit 1; }
           echo "version=$V" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - name: ZIP packen
         run: |
           V=${{ steps.v.outputs.version }}
           git archive --format=zip --prefix=hems/ -o "flux-$V.zip" HEAD
-          sha256sum "flux-$V.zip" > SHA256SUMS
+          # Fertig gebautes Paket: Das lädt FLUX, wenn man dort auf „Jetzt einspielen“ klickt.
+          bash paket.sh "$PWD/flux-$V-fertig.zip"
+          sha256sum "flux-$V.zip" "flux-$V-fertig.zip" > SHA256SUMS
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
         with:
@@ -57,4 +62,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=${{ steps.v.outputs.version }}
-          gh release create "$V" "flux-$V.zip" SHA256SUMS --target "$GITHUB_SHA" --title "FLUX $V" --notes-file /tmp/neu.md --latest
+          gh release create "$V" "flux-$V.zip" "flux-$V-fertig.zip" SHA256SUMS --target "$GITHUB_SHA" --title "FLUX $V" --notes-file /tmp/neu.md --latest

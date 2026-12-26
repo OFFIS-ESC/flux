@@ -7,6 +7,7 @@ import { applyFontSizes } from "./fontSizes";
 import { useRoute } from "./useRoute";
 import { Menu } from "./Menu";
 import { Diagram } from "./Diagram";
+import { UpdateBanner } from "./UpdateKarte";
 import { RunningRuleTiles } from "./RunningRuleTiles";
 import { VerbraucherPage } from "./VerbraucherPage";
 import { WpTagesverlaufPage } from "./WpTagesverlaufPage";
@@ -111,7 +112,7 @@ function Oberflaeche() {
 
       <main className="content">
         <Fehlergrenze key={route}>
-        {route === "" && <><Diagram state={state} /><RunningRuleTiles /></>}
+        {route === "" && <><UpdateBanner navigate={navigate} /><Diagram state={state} /><RunningRuleTiles /></>}
         {route === "verbraucher" && <VerbraucherPage state={state} />}
         {route === "wp-energiefluss" && <WpEnergieflussPage />}
         {(route === "wp-monitoring" || route === "waermepumpe") && <WpAuswertungPage />}

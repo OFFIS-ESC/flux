@@ -42,6 +42,8 @@ export const schutzAktiv = () => !!db.getSettingRaw(K.passwort);
 const LESBAR = new Set(["state", "stream", "version", "history", "viertelstunden", "spotpreise", "boerse", "abrechnung", "tarifvergleich", "sharing", "speicherverluste", "acspeicher", "dcspeicher", "pv", "consumer", "consumers", "room", "warmwasser", "waermepumpe", "wp", "wasser", "wetter", "co2", "fuel", "air", "rueckblick", "perioden"]);
 export function darf(recht: Recht, methode: string, pfad: string): boolean {
   if (/^\/api\/auth(\/|$)/i.test(pfad)) return false; // Verwaltung nur mit Anmeldung
+  // Neue Programmversionen einspielen darf nur, wer mit dem Passwort angemeldet ist.
+  if (/^\/api\/update\/(installieren|paket)\/?$/i.test(pfad)) return false;
   if (recht === "alles") return true;
   if (recht === "regeln") return /^\/api\/trigger\/?$/i.test(pfad) && (methode === "GET" || methode === "POST");
   return (methode === "GET" || methode === "HEAD") && LESBAR.has((pfad.split("/")[2] ?? "").toLowerCase());
@@ -102,7 +104,7 @@ function schluesselVon(req: Request): Schluessel | null {
 
 // Der EEBUS-Dienst läuft auf demselben Rechner und meldet sich ohne Anmeldung.
 // Über einen vorgeschalteten Proxy käme jede Anfrage von dort, deshalb der Kopf.
-const vomSelbenRechner = (req: Request) => /^(::1|(::ffff:)?127\.)/.test(req.socket.remoteAddress ?? "") && !req.headers["x-forwarded-for"] && !req.headers.forwarded;
+export const vomSelbenRechner = (req: Request) => /^(::1|(::ffff:)?127\.)/.test(req.socket.remoteAddress ?? "") && !req.headers["x-forwarded-for"] && !req.headers.forwarded;
 
 // Prüft jede Anfrage an die API. Muss VOR dem Einlesen großer Anfragen stehen.
 export function zugriffsschutz(req: Request, res: Response, next: NextFunction): void {

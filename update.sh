@@ -22,6 +22,12 @@
 
 set -euo pipefail
 
+if [ -f "$HOME/FLUX/stand.json" ]; then
+  echo "FLUX ist auf diesem Rechner dauerhaft eingerichtet (~/FLUX)."
+  echo "Neue Versionen spielst du dort in der Oberfläche ein: Hilfe, Über FLUX."
+  exit 1
+fi
+
 # --- Argumente ---
 DO_START=1
 FROM_DIR_OVERRIDE=""

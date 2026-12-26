@@ -190,7 +190,61 @@ auszuprobieren.
 Energy-Charts-API von Fraunhofer ISE) automatisch. Beim ersten Start und danach
 laufend werden die benötigten Tage geladen und in der Datenbank zwischengespeichert.
 
-## Schnellstart mit den Skripten (macOS/Linux, empfohlen)
+## Dauerhaft einrichten (macOS, Linux, empfohlen)
+
+Einmal im entpackten Ordner einer FLUX-Version aufrufen:
+
+```bash
+bash einrichten.sh
+```
+
+Das Skript sucht daneben die Version, die zuletzt lief, übernimmt ihre Datenbank und den
+EEBUS-Dienst und richtet den Autostart ein. Läuft FLUX noch, bittet es darum, es zu beenden. Der
+bisherige Ordner bleibt unverändert liegen. Für den Autostart fragt der Rechner nach dem Passwort
+deines Benutzerkontos.
+
+| Option | Wirkung |
+| --- | --- |
+| `--leer` | ohne vorhandene Daten beginnen |
+| `--von "ORDNER"` | Daten aus diesem Ordner übernehmen |
+| `--heim "ORDNER"` | anderer Speicherort als `~/FLUX` |
+| `--anmeldung` | nur macOS: FLUX nach der Anmeldung in einem Terminalfenster starten |
+| `--entfernen` | Autostart abschalten, Daten bleiben |
+
+Danach liegt alles in `~/FLUX`:
+
+| Ordner | Inhalt |
+| --- | --- |
+| `daten` | Datenbank |
+| `sicherungen` | die drei letzten Sicherungen vor einem Update |
+| `versionen` | laufende und vorherige Version |
+| `eebus` | EEBUS-Dienst und Zertifikate, falls vorhanden |
+| `log` | `flux.log`, höchstens 2 × 10 MB |
+| `starter` | der Dienst, der FLUX startet und Updates umschaltet |
+
+Im Terminal zeigt `~/FLUX/flux status` den Zustand. Weitere Befehle sind `neustart`, `log` und
+`passwort` (setzt ein vergessenes Passwort zurück).
+
+**macOS und das Heimnetz.** Ab macOS 15 dürfen Programme nicht ohne Weiteres auf Geräte im Heimnetz
+zugreifen. Systemdienste wie der von FLUX sind davon ausgenommen. Die Einrichtung prüft am Ende, ob
+Messwerte ankommen. Falls nicht, hilft `bash einrichten.sh --anmeldung`. Ist FileVault eingeschaltet,
+startet FLUX nach einem Neustart erst, wenn sich jemand angemeldet hat. Damit FLUX durchläuft, darf
+der Mac nicht in den Ruhezustand gehen (Systemeinstellungen, Energie).
+
+### Updates einspielen
+
+Gibt es eine neue Version, erscheint auf der Übersicht ein Hinweis mit den Änderungen. *Jetzt
+einspielen* lädt das fertige Paket von GitHub und prüft seine Prüfsumme, während FLUX weiterläuft.
+Dann hält der Starter FLUX an, sichert die Datenbank und startet die neue Version. Antwortet sie
+nicht oder kommen innerhalb von zweieinhalb Minuten keine Messwerte an, spielt er die Sicherung
+zurück und startet die bisherige Version. Messwerte aus dieser kurzen Zeit fehlen dann.
+
+Unter *Hilfe, Über FLUX* lässt sich auch eine ZIP-Datei von Hand einspielen. Die Prüfsumme schützt
+vor Übertragungsfehlern, nicht vor einem gefälschten Paket. Nimm deshalb nur Dateien aus einer
+Quelle, der du vertraust. Einspielen geht nur mit gesetztem Passwort und nicht mit einem
+Zugangsschlüssel. Eine Nachricht aufs Handy stellst du unter *Benachrichtigungen* ein.
+
+## Von Hand mit den Skripten (macOS/Linux)
 
 Für den Alltag gibt es zwei Skripte, die den kompletten Ablauf automatisieren.
 Sie müssen im jeweiligen Versionsordner ausgeführt werden.
@@ -335,6 +389,15 @@ Volume `flux-daten`. Um eine vorhandene Installation umzuziehen, sichere sie unt
 Export* und spiele sie im Container ein, oder lege ihre Datenbank als `hems_old.db` in das
 Volume. Der EEBUS-Dienst ist im Abbild nicht enthalten.
 
+Der Container ersetzt sich nicht selbst. Soll er regelmäßig aktualisiert werden, trage mit
+`crontab -e` eine Zeile ein, hier für montags um 4 Uhr:
+
+```cron
+0 4 * * 1 cd /PFAD/zum/ordner && docker compose pull -q && docker compose up -d
+```
+
+Dabei gibt es keine automatische Rückkehr zur alten Version. Sichere vorher unter *Import / Export*.
+
 ## Umgebungsvariablen
 
 | Name | Bedeutung | Vorgabe |
@@ -352,41 +415,7 @@ erhalten eigene Schlüssel, entweder als `?schluessel=…` in der Adresse oder a
 
 ## Dauerbetrieb
 
-Damit das Tool dauerhaft im Hintergrund läuft, empfiehlt sich ein
-Autostart-Mechanismus des jeweiligen Betriebssystems.
-
-> Hinweis: Die folgenden Autostart-Beispiele starten nur den FLUX-Server direkt
-> (`node dist/index.js`) und **nicht** den EEBUS-Sidecar. Wer EEBUS im Autostart
-> braucht, startet den Sidecar über einen eigenen Dienst mit – oder nutzt für den
-> laufenden Betrieb `start.sh` (siehe „Schnellstart mit den Skripten"), das den
-> Sidecar automatisch mitnimmt.
-
-### macOS (launchd)
-
-Datei `~/Library/LaunchAgents/de.hems.plist`:
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-  <dict>
-    <key>Label</key><string>de.hems</string>
-    <key>ProgramArguments</key>
-    <array>
-      <string>/usr/local/bin/node</string>
-      <string>/PFAD/zu/hems/server/dist/index.js</string>
-    </array>
-    <key>WorkingDirectory</key><string>/PFAD/zu/hems/server</string>
-    <key>RunAtLoad</key><true/>
-    <key>KeepAlive</key><true/>
-    <key>StandardOutPath</key><string>/tmp/hems.log</string>
-    <key>StandardErrorPath</key><string>/tmp/hems.err</string>
-  </dict>
-</plist>
-```
-
-Laden: `launchctl load ~/Library/LaunchAgents/de.hems.plist`
+Unter macOS und Linux richtet `einrichten.sh` den Autostart ein, siehe „Dauerhaft einrichten“.
 
 ### Windows (Aufgabenplanung / Dienst)
 
@@ -400,11 +429,6 @@ Zwei einfache Wege:
 2. **Als Windows-Dienst** – mit einem Hilfsprogramm wie
    [NSSM](https://nssm.cc/) lässt sich `node dist/index.js` als echter Dienst
    registrieren, der automatisch startet und bei Absturz neu anläuft.
-
-### Linux (systemd)
-
-Analog per `systemd`-Service-Unit, die `node /PFAD/zu/hems/server/dist/index.js`
-mit `Restart=always` startet.
 
 ## Konfiguration
 

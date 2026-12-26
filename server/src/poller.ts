@@ -146,6 +146,11 @@ function ensureStatus(id: string) {
   if (!sourceStatus[id]) sourceStatus[id] = { lastSuccess: null, lastError: null };
   return sourceStatus[id];
 }
+// Wie viele eingeschaltete Quellen haben in den letzten fünf Minuten Werte geliefert?
+export function quellenFrisch(): { an: number; frisch: number } {
+  const an = getSources().filter((s) => s.enabled !== false), ab = Date.now() - 300_000;
+  return { an: an.length, frisch: an.filter((s) => (sourceStatus[s.id]?.lastSuccess ?? 0) > ab).length };
+}
 function recordSuccess(id: string) {
   const s = ensureStatus(id);
   const warOffline = s.offlineLogged;

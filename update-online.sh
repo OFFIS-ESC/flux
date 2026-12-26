@@ -13,6 +13,11 @@
 
 set -euo pipefail
 
+if [ -f "$HOME/FLUX/stand.json" ]; then
+  echo "FLUX ist auf diesem Rechner dauerhaft eingerichtet (~/FLUX)."
+  echo "Neue Versionen spielst du dort in der Oberfläche ein: Hilfe, Über FLUX."
+  exit 1
+fi
 REPO="OFFIS-ESC/flux"
 API="${FLUX_UPDATE_API:-https://api.github.com/repos/$REPO/releases/latest}"
 NUR_PRUEFEN=0; WEITER=()

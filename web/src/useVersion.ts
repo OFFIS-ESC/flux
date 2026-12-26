@@ -28,10 +28,28 @@ export function useVersion(): string {
   return version;
 }
 
-// Gibt es eine neuere Version? Der Server fragt einmal am Tag bei GitHub nach.
-export interface UpdateStand { aktuell: string; neueste: string | null; verfuegbar: boolean; url: string; notizen: string; datum: string | null; geprueft: string | null; fehler: string | null; an: boolean; art: "container" | "direkt" }
-export function useUpdate(): [UpdateStand | null, (s: UpdateStand) => void] {
-  const [stand, setStand] = useState<UpdateStand | null>(null);
-  useEffect(() => { let ab = false; fetch("/api/update").then((r) => (r.ok ? r.json() : null)).then((j) => { if (!ab && j?.aktuell) setStand(j); }).catch(() => {}); return () => { ab = true; }; }, []);
-  return [stand, setStand];
+// Gibt es eine neuere Version, und läuft gerade ein Update? Alle Stellen, die das
+// anzeigen, teilen sich einen Stand. Während eines Updates wird öfter nachgefragt.
+export interface UpdateLauf { schritt: "laden" | "pruefen" | "entpacken" | "bauen" | "umschalten"; version: string | null; anteil: number | null }
+export interface UpdateStand {
+  aktuell: string; neueste: string | null; verfuegbar: boolean; url: string; notizen: string; datum: string | null; geprueft: string | null; fehler: string | null; an: boolean; art: "container" | "direkt"; paket: boolean; ausgeblendet: boolean;
+  einspielen: { moeglich: boolean; hindernis: "container" | "starter" | "passwort" | null; lauf: UpdateLauf | null; fehler: string | null; ergebnis: { ok: boolean; von: string; nach: string; am: string; grund?: string } | null };
 }
+let update: UpdateStand | null = null, uhr = 0;
+const hoerer = new Set<() => void>();
+function setzeUpdate(s: UpdateStand): void {
+  // Läuft eine andere Version als beim Öffnen der Seite, muss auch die Oberfläche neu geladen werden.
+  if (update && update.aktuell !== s.aktuell) { window.location.reload(); return; }
+  update = s; hoerer.forEach((h) => h());
+}
+async function ladeUpdate(): Promise<void> {
+  window.clearTimeout(uhr);
+  try { const r = await fetch("/api/update"), j = r.ok ? await r.json() : null; if (j?.einspielen) setzeUpdate(j); } catch { /* startet gerade neu */ }
+  window.clearTimeout(uhr); if (hoerer.size) uhr = window.setTimeout(ladeUpdate, update?.einspielen.lauf ? 1500 : 60_000);
+}
+export function useUpdate(): [UpdateStand | null, (s: UpdateStand) => void] {
+  const [, neu] = useState(0);
+  useEffect(() => { const h = () => neu((n) => n + 1); hoerer.add(h); if (hoerer.size === 1) void ladeUpdate(); else h(); return () => { hoerer.delete(h); if (!hoerer.size) window.clearTimeout(uhr); }; }, []);
+  return [update, (s) => { setzeUpdate(s); if (s.einspielen.lauf) { window.clearTimeout(uhr); uhr = window.setTimeout(ladeUpdate, 800); } }];
+}
+export const updateNeuLaden = () => ladeUpdate();

@@ -6,8 +6,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { networkInterfaces } from "node:os";
 import { PORT } from "./config.js";
-import { authOeffentlich, authVerwaltung, schutzAktiv, zugriffsschutz } from "./auth.js";
-import { setzeUpdateSuche, starteUpdateSuche, sucheUpdate, updateStand } from "./updates.js";
+import { authOeffentlich, authVerwaltung, schutzAktiv, vomSelbenRechner, zugriffsschutz } from "./auth.js";
+import { blendeAus, setzeUpdateSuche, spieleNeuesteEin, starteUpdateSuche, sucheUpdate, updateStand } from "./updates.js";
+import { ergebnisGesehen, spieleEin } from "./einspielen.js";
 import { is42cRole, pumpeLeistungW, type SourceConfig } from "./sources.js";
 import {
   startPoller,
@@ -50,6 +51,7 @@ import {
   isStale,
   live as pollerLive,
   day as pollerDay,
+  quellenFrisch,
 } from "./poller.js";
 import { holeCo2Intensitaet, getLetzteCo2Intensitaet, setLetzteCo2Intensitaet, holeCo2Historie, holeCo2Prognose } from "./co2.js";
 import { readSource as testSource, extractFields, getHeishaRawValue, heishaRawVorhanden } from "./fetcher.js";
@@ -185,11 +187,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 // Zentrale Versionsnummer der Anwendung (Anzeige unter "Live" im Menü und klein
 // auf der Übersichtsseite). Bei jeder Auslieferung erhöhen.
-const APP_VERSION = "v745";
+const APP_VERSION = "v746";
 // Body-Limit großzügig: Der Daten-Import (Messwerte über lange Zeiträume) kann
 // viele MB groß werden. Läuft rein lokal, daher unkritisch.
 app.disable("x-powered-by");
-app.get("/api/health", (_req, res) => res.json({ ok: true }));
+// Der Starter auf demselben Rechner sieht zusätzlich Version und Zahl der Quellen mit
+// aktuellen Messwerten. Daran erkennt er nach einem Update, ob alles läuft.
+app.get("/api/health", (req, res) => res.json({ ok: true, ...(vomSelbenRechner(req) ? { version: APP_VERSION, quellen: quellenFrisch() } : {}) }));
 app.use(authOeffentlich());
 app.use(zugriffsschutz);
 app.use(express.json({ limit: "200mb" }));
@@ -1509,6 +1513,14 @@ app.post("/api/ladeplaner/solve", async (req, res) => {
 app.get("/api/version", (_req, res) => res.json({ version: APP_VERSION }));
 app.get("/api/update", (_req, res) => res.json({ ok: true, ...updateStand(APP_VERSION) }));
 app.post("/api/update/suchen", async (_req, res) => res.json({ ok: true, ...(await sucheUpdate(APP_VERSION)) }));
+app.post("/api/update/gesehen", (req, res) => { if (req.body?.was === "ergebnis") ergebnisGesehen(); else blendeAus(); res.json({ ok: true, ...updateStand(APP_VERSION) }); });
+app.post("/api/update/installieren", async (_req, res) => { try { await spieleNeuesteEin(APP_VERSION); res.json({ ok: true, ...updateStand(APP_VERSION) }); } catch (e: any) { res.status(409).json({ ok: false, error: e?.message ?? String(e) }); } });
+app.post("/api/update/paket", async (req, res) => {
+  // Eigene Kopfzeile: Fremde Webseiten können sie nicht mitschicken.
+  if (req.headers["content-type"] !== "application/zip") return void res.status(415).json({ ok: false, error: "Erwartet wird eine ZIP-Datei." });
+  try { await spieleEin({ art: "datei", strom: req, gross: Number(req.headers["content-length"]) || 0 }, APP_VERSION); res.json({ ok: true, ...updateStand(APP_VERSION) }); }
+  catch (e: any) { if (!res.headersSent) res.status(409).set("Connection", "close").json({ ok: false, error: e?.message ?? String(e) }); }
+});
 app.post("/api/update/einstellung", (req, res) => { setzeUpdateSuche(req.body?.an !== false); res.json({ ok: true, ...updateStand(APP_VERSION) }); });
 
 // Menüstruktur (vom Nutzer per Editor anpassbare Reihenfolge/Gruppierung). Es
@@ -1592,6 +1604,7 @@ app.get("/api/notify/triggers", (_req, res) => {
   gruppen.push({ kategorie: "Wärmepumpe", triggers: [
     { id: "wp:fahrplan_morgen", label: "Automatischer Fahrplan für morgen übernommen" },
   ] });
+  gruppen.push({ kategorie: "FLUX", triggers: [{ id: "system:update", label: "Neue Version verfügbar oder eingespielt" }] });
   // Zugangskontrolle: je Tag/PIN mit Push-Aktion ein Auslöser, damit sich die
   // Push-Nachrichten einzelnen Kanälen zuordnen lassen.
   const zugangTriggers = (db.loadAccessEntries() as any[])
@@ -5254,6 +5267,9 @@ pvanlagen.startPrognoseScheduler();
     try { db.addLog(db.LOG_LEVELS.warn, "migration", msg); } catch { /* ignore */ }
   }
 }
+// Sauber beenden, wenn der Starter oder das Betriebssystem darum bittet.
+for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, () => { try { db.schliesse(); } catch { /* schon zu */ } process.exit(0); });
+
 // "0.0.0.0" bindet an alle Netzwerk-Interfaces, damit das Backend auch
 // von anderen Geräten im LAN erreichbar ist (nicht nur localhost).
 app.listen(PORT, "0.0.0.0", () => {

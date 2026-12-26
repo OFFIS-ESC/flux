@@ -14,6 +14,8 @@ Korrekturen erscheinen in der jeweils neuesten Version. Ältere Versionen werden
   erreichbar. Für unterwegs eignet sich ein VPN.
 - Lege unter *Einstellungen, Zugriffsschutz* ein Passwort fest. Ohne Passwort kann jedes
   Gerät im Heimnetz FLUX bedienen.
+- Neue Versionen lassen sich nur mit gesetztem Passwort in der Oberfläche einspielen. Nimm Pakete nur
+  von der Seite des Projekts. Sie sind mit einer Prüfsumme versehen, aber nicht signiert.
 - Die Verbindung zum Browser ist nicht verschlüsselt (HTTP).
 - Der eingebaute MQTT-Broker (Port 1883) nimmt Verbindungen ohne Anmeldung an.
 - Die Datenbank und gesicherte Einstellungen enthalten Zugangsdaten angebundener Geräte

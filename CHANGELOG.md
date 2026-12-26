@@ -2,6 +2,24 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v746
+
+**Neu**
+
+- Hinweis auf der Übersicht, wenn es eine neue Version gibt, mit den Änderungen. Er lässt sich je
+  Version ausblenden. Auf Wunsch kommt zusätzlich eine Nachricht aufs Handy.
+- Updates per Knopf: FLUX lädt und prüft das Paket, sichert die Datenbank und startet neu. Läuft die
+  neue Version nicht, kehrt FLUX von selbst zur bisherigen samt Daten zurück. Dafür muss ein Passwort
+  gesetzt sein.
+- ZIP-Dateien neuer Versionen lassen sich in der Oberfläche einspielen.
+- `einrichten.sh` richtet FLUX auf Mac und Linux einmalig in `~/FLUX` ein. Danach startet es nach
+  jedem Rechnerneustart und nach einem Absturz von selbst.
+
+**Geändert**
+
+- Zu jeder Veröffentlichung gibt es zusätzlich ein fertig gebautes Paket.
+- Beim Beenden schließt FLUX die Datenbank ordentlich.
+
 ## v745
 
 **Geändert**

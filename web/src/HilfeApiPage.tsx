@@ -59,7 +59,7 @@ export function HilfeApiPage() {
           { path: "/api/state", desc: "Kompletter aktueller Zustand: Live-Werte, Tageswerte, alle Speicher und Verbraucher. Speist die Gesamtübersicht." },
           { path: "/api/version", desc: "Aktuelle Programmversion." },
           { path: "/api/health", desc: "Antwortet, solange FLUX läuft. Für Überwachungsprogramme, auch ohne Anmeldung." },
-          { path: "/api/update", desc: "Installierte und neueste veröffentlichte Version." },
+          { path: "/api/update", desc: "Installierte und neueste veröffentlichte Version, dazu der Stand eines laufenden Updates." },
           { path: "/api/diag", desc: "Diagnose- und Debug-Informationen zum internen Systemzustand (Anker, Akkumulatoren, Zählerstände)." },
           { path: "/api/logs", desc: "Protokolleinträge (Meldungen, Warnungen, Fehler) des Systems." },
           { path: "/api/stream", desc: "Fortlaufender Ereignisstrom (Server-Sent Events). Liefert keine einmalige Antwort, sondern kontinuierliche Aktualisierungen, im Browser als Dauerverbindung sichtbar." },

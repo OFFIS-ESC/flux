@@ -59,23 +59,26 @@ einen nachgebildeten Stromzähler funktioniert dort nicht. Nimm dann den direkte
 
 1. [Node.js](https://nodejs.org) ab Version 22.13 installieren
 2. Die ZIP-Datei der [neuesten Version](https://github.com/OFFIS-ESC/flux/releases/latest) herunterladen und entpacken
-3. Im Ordner `hems` im Terminal: `bash update.sh`
+3. Im Ordner `hems` im Terminal: `bash einrichten.sh --leer`
 
-Die Oberfläche erscheint unter **http://localhost:3000**. Autostart, Windows und EEBUS
-beschreibt das [Handbuch](docs/HANDBUCH.md).
+Die Oberfläche erscheint unter **http://localhost:3000**. FLUX liegt danach in `~/FLUX` und
+startet nach jedem Rechnerneustart von selbst. Läuft schon eine ältere Version, entpacke die neue
+daneben und lass `--leer` weg, dann werden die Daten übernommen. Windows, EEBUS und den Start von
+Hand beschreibt das [Handbuch](docs/HANDBUCH.md).
 
 ## Aktualisieren
 
-FLUX sieht einmal am Tag nach, ob es eine neue Version gibt, und zeigt das im Menü an.
-Installiert wird nie von selbst.
+FLUX sieht einmal am Tag nach, ob es eine neue Version gibt, und zeigt das auf der Übersicht an.
 
-| Betriebsart | Befehl |
+| Betriebsart | So geht es |
 | --- | --- |
+| Eingerichtet mit `einrichten.sh` | In FLUX auf *Jetzt einspielen* klicken |
 | Docker | `docker compose pull && docker compose up -d` |
-| Direkt | `./update-online.sh` |
+| Von Hand gestartet | `./update-online.sh` |
 
-Einstellungen und Messdaten bleiben erhalten. Beim direkten Weg bleibt der bisherige Ordner
-liegen, dort startet `bash start.sh` notfalls die alte Version. Was sich geändert hat, steht
+Einstellungen und Messdaten bleiben erhalten. Beim Einspielen in FLUX werden die Daten vorher
+gesichert. Startet die neue Version nicht oder kommen keine Messwerte mehr an, kehrt FLUX von
+selbst zur bisherigen zurück. Dafür muss ein Passwort gesetzt sein. Was sich geändert hat, steht
 im [Änderungsprotokoll](CHANGELOG.md).
 
 ## Sicherheit
