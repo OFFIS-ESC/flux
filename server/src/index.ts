@@ -97,6 +97,7 @@ import {
   applyIncomingLimit, applyIncomingFailsafe, applyIncomingHeartbeat,
   setConnectionState, setEigenerSki, getSidecarHttp, setSidecarHttp,
   setLppUmsetzung, setLimitFlankeHandler,
+  stelleLimitsWiederHer,
 } from "./eebus.js";
 import {
   getLppControlConfig, getLppControlLog, setLppControlConfig,
@@ -161,7 +162,7 @@ import {
   spotSourceUrl,
 } from "./spotprices.js";
 import { computeSharingDay } from "./sharing.js";
-import { computeTagesKosten, computeSharingAnalysis, computeTagBezugVergleich, bezugspreisVS, einspeiseWertEur } from "./costs.js";
+import { computeTagesKosten, computeSharingAnalysis, computeTagBezugVergleich, bezugspreisVS, einspeiseWertEur, preisAm } from "./costs.js";
 import { pickPeriode } from "./periods.js";
 import { computeBoersenStatistik, computeJahresvergleich, verfuegbareJahre } from "./boersenstatistik.js";
 import {
@@ -189,7 +190,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 // Zentrale Versionsnummer der Anwendung (Anzeige unter "Live" im Menü und klein
 // auf der Übersichtsseite). Bei jeder Auslieferung erhöhen.
-const APP_VERSION = "v749";
+const APP_VERSION = "v750";
 // Body-Limit großzügig: Der Daten-Import (Messwerte über lange Zeiträume) kann
 // viele MB groß werden. Läuft rein lokal, daher unkritisch.
 app.disable("x-powered-by");
@@ -2885,17 +2886,12 @@ async function sammleSteuerDaten(tarifWahl?: string): Promise<{
     const sp = db.getSpotpreise(t)?.prices ?? null;
     const arrH: Array<number | null> = Array(24).fill(null);
     const arrQ: Array<number | null> = Array(96).fill(null);
-    const hatVS = sp != null && sp.length >= 96; // echte Viertelstunden-Börsenpreise?
-    // Viertelstunden-Bruttopreise: je Viertelstunde den passenden Börsenpreis nehmen
-    // (bei 96er-Reihe direkt, sonst den Stundenwert) und über bezugspreisVS brutto rechnen.
+    // Je Viertelstunde den passenden Börsenpreis nehmen und über bezugspreisVS brutto rechnen.
     for (let q = 0; q < 96; q++) {
       const h = Math.floor(q / 4);
-      let spotCt: number | null = null;
-      if (hatVS) { const v = sp![q]; spotCt = typeof v === "number" ? v : null; }
-      else if (sp && sp.length >= 24) { const v = sp[h]; spotCt = typeof v === "number" ? v : null; }
       const minute = (q % 4) * 15;
       const slot = new Date(`${t}T${String(h).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`);
-      arrQ[q] = bezugspreisVS(settings, slot, spotCt) * 100;
+      arrQ[q] = bezugspreisVS(settings, slot, preisAm(sp, slot)) * 100;
     }
     // Stundenmittel aus den Viertelstunden (für die stündliche Steuerempfehlung).
     for (let h = 0; h < 24; h++) {
@@ -5539,6 +5535,7 @@ app.listen(PORT, "0.0.0.0", () => {
   });
   // Ist-Leistung je WR aus den Quellen (powerOf) für die Regelung bereitstellen.
   setIstLeistungProvider((sourceId) => powerOf(sourceId));
+  stelleLimitsWiederHer();
   // §14a-Überwachung: Konfiguration laden, Ist-Leistungs-Provider setzen.
   try { loadLpcMonitorConfig(db.getSettingRaw("lpcMonitorConfig") ?? null); } catch { /* ignore */ }
   setLpcIstLeistungProvider((sourceId) => powerOf(sourceId));

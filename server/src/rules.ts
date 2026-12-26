@@ -159,15 +159,14 @@ function todayStr(now: Date): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 // true, wenn heute ein neuer Kalendertag ggü. dem gespeicherten Merker ist.
-function dailyTriggerDue(now: Date): boolean {
-  const today = todayStr(now);
-  const stored = db.getLastDailyTrigger();
-  if (!stored) {
-    // Erststart mit leerem Merker: heute eintragen, nicht feuern.
-    db.setLastDailyTrigger(today);
-    return false;
-  }
-  return stored !== today;
+// Jede Bedingung hat einen eigenen Merker, sonst käme bei mehreren Tageswechsel-Regeln
+// nur die erste zum Zug. Der gemeinsame Merker ist der Startwert für neue Bedingungen.
+function dailyTriggerDue(now: Date, condId: string): boolean {
+  const today = todayStr(now), eigener = db.getNamedMarker(`dailyTrigger:${condId}`);
+  if (eigener) return eigener !== today;
+  const start = db.getLastDailyTrigger() || today;
+  db.setNamedMarker(`dailyTrigger:${condId}`, start);
+  return start !== today;
 }
 
 // Zuletzt berechneter Bedingungs-Status je Regel (für die UI: grün/rot).
@@ -691,7 +690,7 @@ function evalConditionInstant(c: RuleCondition, m: RuleMetrics, now: Date): bool
     case "dailyTrigger": {
       // true genau im ersten Auswertungszyklus eines neuen Kalendertages,
       // basierend allein auf dem persistenten Merker (siehe dailyTriggerDue).
-      return dailyTriggerDue(now);
+      return dailyTriggerDue(now, c.id);
     }
     case "dailyAtTime": {
       // Feuert einmal täglich, sobald die eingestellte Uhrzeit erreicht/über-
@@ -862,6 +861,8 @@ export async function evaluateRules(
       evalGroup(rt, rule.onWhen, m, now, status);
       evalGroup(rt, rule.offWhen, m, now, status);
       condStatus[rule.id] = status;
+      // Den Tageswechsel als gesehen merken, sonst feuert die Regel sofort beim Scharfschalten.
+      for (const c of alleBedingungen(rule.onWhen)) if (c.kind === "dailyTrigger" && status[c.id]) db.setNamedMarker(`dailyTrigger:${c.id}`, todayStr(now));
       // Eine NICHT scharfe Regel darf niemals durch die Automatik laufend sein –
       // auch nicht als bedingungslose Schalt-Regel, deren Zielzustand extern
       // erreicht ist. Ein bestehender laufend-Zustand wird hier beendet. AUSNAHME:
@@ -919,11 +920,9 @@ export async function evaluateRules(
     );
     if (hasDaily) {
       if (onOk) {
-        if (alleOnBed.some((c) => c.kind === "dailyTrigger")) {
-          db.setLastDailyTrigger(todayStr(now));
-        }
-        // dailyAtTime-Bedingungen für heute als erledigt markieren.
+        // Tages-Bedingungen für heute als erledigt markieren.
         for (const c of alleOnBed) {
+          if (c.kind === "dailyTrigger") db.setNamedMarker(`dailyTrigger:${c.id}`, todayStr(now));
           if (c.kind === "dailyAtTime") db.setNamedMarker(`dailyAt:${c.id}`, todayStr(now));
         }
         await runAction(rule, true, sources, m);
@@ -985,9 +984,9 @@ export async function evaluateRules(
         // laufend, kann aber erneut auslösen, sobald die Einschaltbedingung nach
         // einem Nicht-Erfüllt-Zwischenzustand wieder zutrifft.
         if (!rt.firedOnce) {
+          rt.firedOnce = true; // vor der Ausführung: Während sie läuft, wird weiter ausgewertet
           await runAction(rule, true, sources, m);
           db.addRuleLog(rule.id, rule.name, "on", "Einschaltbedingung erfüllt (ohne Ausschaltbedingung – einmalige Auslösung)");
-          rt.firedOnce = true;
           if (rule.notifyOnActivate) {
             sendRuleNtfy(`Regel „${rule.name}" wurde ausgelöst.`, {
               title: "HEMS-Automatisierung", priority: 3, tags: ["gear"],
@@ -1034,6 +1033,7 @@ export async function evaluateRules(
       persistActiveState();
     }
   }
+  if (db.getLastDailyTrigger() !== todayStr(now)) db.setLastDailyTrigger(todayStr(now));
 }
 
 function buildResult(rt: RuleRuntime, m: RuleMetrics, getSourceEnergyDay: (id: string) => number): string {

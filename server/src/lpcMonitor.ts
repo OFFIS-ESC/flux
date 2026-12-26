@@ -124,8 +124,8 @@ export function getLpcMonitorStatus(limitAktiv: boolean, limitW: number): LpcMon
   const summeW = einzel.reduce((a, e) => a + e.leistungW, 0);
   let status: LpcMonitorStatus["status"] = "kein-limit";
   let auslastung = 0;
-  if (limitAktiv && limitW > 0) {
-    auslastung = (summeW / limitW) * 100;
+  if (limitAktiv) { // auch 0 W ist eine gültige Vorgabe
+    auslastung = limitW > 0 ? (summeW / limitW) * 100 : summeW > 0 ? 100 : 0;
     if (summeW > limitW) status = "ueberschreitung";
     else if (auslastung >= config.warnschwelleProzent) status = "warnung";
     else status = "ok";
@@ -134,7 +134,7 @@ export function getLpcMonitorStatus(limitAktiv: boolean, limitW: number): LpcMon
   // tatsächlich empfangenen Limit).
   const berechnet = berechneteMindestleistungW(config.steuve.length);
   // Abweichung zwischen berechnetem und empfangenem Limit (nur wenn Limit aktiv).
-  const abweichungW = (limitAktiv && limitW > 0) ? Math.round(limitW - berechnet.w) : null;
+  const abweichungW = limitAktiv ? Math.round(limitW - berechnet.w) : null;
   return {
     enabled: config.enabled, limitAktiv, limitW, summeW,
     auslastungProzent: Math.round(auslastung), status, einzel,

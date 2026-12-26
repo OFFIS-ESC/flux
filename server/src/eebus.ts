@@ -133,7 +133,8 @@ export function setEebusConfig(cfg: Partial<Pick<EebusState, "enabled" | "steuer
   if (cfg.enabled != null) {
     if (cfg.enabled !== state.enabled) addLog({ useCase: "system", art: "info", text: cfg.enabled ? "EEBUS-Anbindung aktiviert" : "EEBUS-Anbindung deaktiviert" });
     state.enabled = cfg.enabled;
-    if (!cfg.enabled) { state.verbunden = false; state.heartbeatOk = false; }
+    // Ohne Anbindung kann niemand ein Limit wieder aufheben, deshalb endet es hier.
+    if (!cfg.enabled) { state.verbunden = false; state.heartbeatOk = false; for (const uc of ["lpc", "lpp"] as const) if (state[uc].aktiv) applyIncomingLimit(uc, false, 0, null); }
   }
   if (cfg.steuerboxSki !== undefined) state.steuerboxSki = cfg.steuerboxSki;
   if (cfg.eigenerSki !== undefined) state.eigenerSki = cfg.eigenerSki;
@@ -156,6 +157,7 @@ export function applyIncomingLimit(useCase: EebusUseCase, aktiv: boolean, wert: 
     gueltigBis: dauerSek != null ? new Date(jetzt.getTime() + dauerSek * 1000).toISOString() : null,
   };
   if (useCase === "lpc") state.lpc = limit; else state.lpp = limit;
+  merkeLimits();
   state.letzterKontakt = jetzt.toISOString();
   if (useCase === "lpp") meldeLpp(limit.aktiv, limit.wert);
   meldeLimitFlanke(useCase, limit.aktiv, limit.wert, limit.dauerSek);
@@ -209,9 +211,24 @@ let sidecarHttp = "http://127.0.0.1:4721";
 export function getSidecarHttp(): string { return sidecarHttp; }
 export function setSidecarHttp(url: string): void { if (url) sidecarHttp = url; }
 
+// Ein aktives Limit überlebt einen Neustart von FLUX, etwa bei einem Update. Die
+// Steuerbox schickt es sonst erst bei der nächsten Änderung wieder. Unbefristete
+// Limits gelten danach höchstens so lange wie die Failsafe-Dauer, falls die Aufhebung
+// während des Neustarts verloren ging.
+function merkeLimits(): void { try { db.setSettingRaw("eebusLimits", JSON.stringify({ lpc: state.lpc, lpp: state.lpp })); } catch { /* Anzeige läuft weiter */ } }
+export function stelleLimitsWiederHer(): void {
+  let p: any; try { p = JSON.parse(db.getSettingRaw("eebusLimits") ?? "null"); } catch { return; }
+  if (!p || !state.enabled) return;
+  for (const uc of ["lpc", "lpp"] as const) {
+    const l = p[uc]; if (!l?.aktiv || !Number.isFinite(l.wert)) continue;
+    const gesetzt = Date.parse(l.gesetztAm), ende = l.gueltigBis ? Date.parse(l.gueltigBis) : gesetzt + state[`${uc}Failsafe`].dauerSek * 1000;
+    const rest = Math.round((ende - Date.now()) / 1000);
+    if (rest > 0) { addLog({ useCase: uc, art: "info", text: "Limit nach Neustart wiederhergestellt" }); applyIncomingLimit(uc, true, l.wert, rest); }
+  }
+}
+
 // Wird periodisch aufgerufen: prüft ablaufende Limits und Heartbeat-Timeout.
 export function tickEebus(): void {
-  if (!state.enabled) return;
   const jetzt = Date.now();
   // Abgelaufene, befristete Limits deaktivieren.
   for (const uc of ["lpc", "lpp"] as EebusUseCase[]) {
@@ -220,13 +237,15 @@ export function tickEebus(): void {
       const einheit = uc === "lpc" ? "Bezug" : "Einspeisung";
       const neu: EebusLimit = { ...LEER_LIMIT };
       if (uc === "lpc") state.lpc = neu; else state.lpp = neu;
+      merkeLimits();
       if (uc === "lpp") meldeLpp(false, 0);
       meldeLimitFlanke(uc, false, 0, null);
       addLog({ useCase: uc, art: "limit", text: `${einheit}-Limit abgelaufen und aufgehoben` });
     }
   }
   // Heartbeat-Timeout: wenn verbunden, aber lange kein Heartbeat -> Failsafe.
-  if (state.verbunden && state.letzterHeartbeat) {
+  // Auch bei getrennter Verbindung: Gerade dann fehlt der Heartbeat.
+  if (state.enabled && state.letzterHeartbeat) {
     const alter = jetzt - new Date(state.letzterHeartbeat).getTime();
     if (alter > 5 * 60 * 1000 && !state.failsafeAktiv) {
       state.failsafeAktiv = true;

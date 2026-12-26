@@ -127,7 +127,12 @@ export function getLppRegelStatus(): { limitAktiv: boolean; limitW: number; soll
 }
 
 export function setLppControlConfig(patch: Partial<LppControlConfig>): LppControlConfig {
+  const alt = config;
   config = { ...config, ...patch };
+  // Beim Scharfschalten gilt nichts als gesendet: Der Probelauf hat nur gerechnet.
+  if (alt.scharf !== config.scharf) letztGesendet.clear();
+  // Wird die Umsetzung beendet, bleiben gedrosselte Wechselrichter sonst gedrosselt.
+  if (alt.enabled && alt.scharf && (!config.enabled || !config.scharf)) void gibFrei(alt.inverter.filter((i) => (sollProzent.get(i.id) ?? 100) < 100));
   if (patch.inverter) {
     // Soll-Prozente für neue WR initialisieren, alte entfernen.
     const ids = new Set(config.inverter.map((i) => i.id));
@@ -135,6 +140,13 @@ export function setLppControlConfig(patch: Partial<LppControlConfig>): LppContro
     for (const id of [...sollProzent.keys()]) if (!ids.has(id)) { sollProzent.delete(id); letztGesendet.delete(id); }
   }
   return getLppControlConfig();
+}
+async function gibFrei(inverter: LppInverter[]): Promise<void> {
+  for (const inv of inverter) {
+    sollProzent.set(inv.id, 100); letztGesendet.delete(inv.id);
+    try { await setInverter(inv, 100); addLog({ scharf: true, text: `${inv.name} freigegeben (100%), Umsetzung ausgeschaltet` }); }
+    catch (e: any) { addLog({ scharf: true, text: `${inv.name} freigeben`, fehler: e?.message ?? String(e) }); }
+  }
 }
 export function serializeLppControlConfig(): string { return JSON.stringify(config); }
 export function loadLppControlConfig(raw: string | null): void {
@@ -236,56 +248,79 @@ async function setInverter(inv: LppInverter, prozent: number): Promise<void> {
 // <0 Einspeisung). Aus der Einspeisung (max(0,-grid)) und dem Limit wird die
 // nötige Drosselung entlang der Reihenfolge bestimmt.
 
-export async function regelLpp(gridPowerW: number): Promise<void> {
-  if (!config.enabled || config.inverter.length === 0) return;
+// null = keine frische Netzmessung. Dann ist der Eigenverbrauch unbekannt, und die
+// Wechselrichter dürfen zusammen höchstens so viel leisten, wie eingespeist werden darf.
+let regelt = false;
+export async function regelLpp(gridPowerW: number | null): Promise<void> {
+  if (!config.enabled || config.inverter.length === 0 || regelt) return;
+  regelt = true;
+  try { await regelSchritt(gridPowerW); } finally { regelt = false; }
+}
 
+// Ohne eingetragene Nennleistung wird sie geschätzt: zuerst aus der höchsten gemessenen
+// Leistung, unter Drosselung aus gelieferter Leistung und Limit, sobald sich der
+// Wechselrichter eingependelt hat. Die momentane Leistung allein taugt nicht: Bei einem
+// schon gedrosselten Gerät ergäbe sie ein zu hohes Prozentlimit.
+const geschaetztW = new Map<string, number>(), letzteIstW = new Map<string, number>();
+function bezugsleistung(inv: LppInverter, ist: number): number {
+  const vorher = letzteIstW.get(inv.id), p = proz(inv); letzteIstW.set(inv.id, ist);
+  const ruhig = vorher != null && Math.abs(ist - vorher) < 0.02 * Math.max(ist, 100);
+  const wert = Math.max(geschaetztW.get(inv.id) ?? 0, ist, ruhig && p > 0 && p < 100 ? (ist / p) * 100 : 0); geschaetztW.set(inv.id, wert);
+  return inv.nennleistungW > 0 ? inv.nennleistungW : wert;
+}
+const proz = (inv: LppInverter) => sollProzent.get(inv.id) ?? 100;
+
+async function regelSchritt(gridPowerW: number | null): Promise<void> {
+  const wr = config.inverter.map((inv) => { const ist = istLeistung(inv.sourceId); return { inv, ist, nenn: bezugsleistung(inv, ist) }; });
   if (!limitAktiv) {
     // Kein Limit: sicherstellen, dass alle WR auf 100% stehen.
     await sendeGeaenderte("kein Limit – alle WR unbegrenzt");
     return;
   }
-
-  const einspeisung = Math.max(0, -gridPowerW);
   const grenze = Math.max(0, limitW - config.reserveW);
-  const ueber = einspeisung - grenze;
-  const reihenfolge = config.inverter;
+  if (gridPowerW == null) {
+    let rest = grenze;
+    for (const { inv, nenn } of [...wr].reverse()) {
+      // Ohne bekannte Größe bleibt nur, den Wechselrichter abzuregeln.
+      const darf = nenn > 0 ? Math.min(100, Math.floor((rest / nenn) * 100)) : 0;
+      sollProzent.set(inv.id, Math.min(proz(inv), darf)); rest -= (proz(inv) / 100) * nenn;
+    }
+    await sendeGeaenderte(`keine frische Netzmessung, Erzeugung auf ${grenze} W begrenzt`);
+    return;
+  }
 
+  const einspeisung = Math.max(0, -gridPowerW), ueber = einspeisung - grenze;
   if (ueber > 5) {
-    // Zu viel Einspeisung -> entlang der Reihenfolge drosseln. Basis ist die
-    // real gemessene Ist-Leistung je WR: Der neue Soll-Wattwert = aktuelle
-    // Ist-Leistung minus nötiger Reduktion; daraus wird über die Nennleistung
-    // das Prozent-Limit gebildet. (Beispiel: 5 kW Ist, 10 kW Nenn, 3 kW
-    // Reduktion -> Soll 2 kW = 20 %.)
-    let restReduktion = ueber;
-    for (const inv of reihenfolge) {
-      if (restReduktion <= 0) break;
-      const ist = istLeistung(inv.sourceId);
-      const aktProzent = sollProzent.get(inv.id) ?? 100;
-      // Nur WR anfassen, die aktuell etwas liefern und nicht schon bei 0 stehen.
-      if (ist <= 0 || aktProzent <= 0) continue;
-      const reduziere = Math.min(ist, restReduktion);
-      const neueLeistung = Math.max(0, ist - reduziere);
-      const nenn = inv.nennleistungW > 0 ? inv.nennleistungW : ist; // Fallback
-      const neuProzent = Math.max(0, Math.min(100, Math.round((neueLeistung / nenn) * 100)));
-      sollProzent.set(inv.id, neuProzent);
-      restReduktion -= reduziere;
+    // Zu viel Einspeisung -> entlang der Reihenfolge drosseln. Neuer Soll-Wattwert =
+    // Ist-Leistung minus nötiger Reduktion, umgerechnet über die Nennleistung.
+    // (Beispiel: 5 kW Ist, 10 kW Nenn, 3 kW Reduktion -> 2 kW = 20 %.) Abgerundet,
+    // damit die Grenze sicher erreicht wird, und nie über das bisherige Limit hinaus.
+    let rest = ueber;
+    for (const { inv, ist, nenn } of wr) {
+      if (rest <= 0) break;
+      if (ist <= 0 || proz(inv) <= 0) continue; // liefert nichts oder steht schon auf 0
+      const reduziere = Math.min(ist, rest);
+      sollProzent.set(inv.id, Math.min(proz(inv), Math.floor(((ist - reduziere) / nenn) * 100)));
+      rest -= reduziere;
+    }
+    // Was die messbaren WR nicht schaffen, muss von solchen ohne Messwert kommen.
+    for (const { inv, ist, nenn } of wr) {
+      if (rest <= 5) break;
+      if (ist > 0 || proz(inv) <= 0) continue;
+      const neu = nenn > 0 ? Math.max(0, proz(inv) - Math.ceil((rest / nenn) * 100)) : 0;
+      rest -= ((proz(inv) - neu) / 100) * nenn; sollProzent.set(inv.id, neu);
     }
     await sendeGeaenderte(`Einspeisung ${Math.round(einspeisung)} W > Grenze ${grenze} W -> drossle (${Math.round(ueber)} W zu viel)`);
   } else if (ueber < -50) {
-    // Deutlich unter der Grenze -> in umgekehrter Reihenfolge hochregeln. Wir
-    // erhöhen schrittweise das Prozentlimit der bereits gedrosselten WR.
-    let spielraum = -ueber;
-    for (let i = reihenfolge.length - 1; i >= 0; i--) {
+    // Deutlich unter der Grenze -> in umgekehrter Reihenfolge hochregeln, je Schritt nur
+    // um die Hälfte des Spielraums: Der Wechselrichter folgt mit Verzögerung.
+    let spielraum = -ueber / 2;
+    for (const { inv, nenn } of [...wr].reverse()) {
       if (spielraum <= 0) break;
-      const inv = reihenfolge[i];
-      const aktProzent = sollProzent.get(inv.id) ?? 100;
-      if (aktProzent >= 100) continue; // schon voll -> nächster
-      const nenn = inv.nennleistungW > 0 ? inv.nennleistungW : Math.max(1, istLeistung(inv.sourceId));
-      // Erhöhung in Watt in einen Prozentschritt umsetzen (auf Nennleistung bezogen).
-      const erhoeheW = Math.min(spielraum, nenn * (100 - aktProzent) / 100);
-      const neuProzent = Math.max(0, Math.min(100, aktProzent + Math.round((erhoeheW / nenn) * 100)));
-      sollProzent.set(inv.id, neuProzent);
-      spielraum -= erhoeheW;
+      if (proz(inv) >= 100) continue; // schon voll -> nächster
+      const schritt = nenn > 0 ? Math.min(100 - proz(inv), Math.floor((spielraum / nenn) * 100)) : 10;
+      sollProzent.set(inv.id, Math.min(100, proz(inv) + schritt));
+      spielraum -= nenn > 0 ? Math.max((schritt / 100) * nenn, nenn / 100) : spielraum;
     }
     await sendeGeaenderte(`Einspeisung ${Math.round(einspeisung)} W < Grenze ${grenze} W -> regle hoch`);
   }

@@ -30,7 +30,7 @@ import { regelLpp, getLppControlConfig } from "./lppControl.js";
 import * as pvanlagen from "./pvanlagen.js";
 import { evalFormula, validateFormula } from "./formula.js";
 import { setCustomProfiles, setGenProfiles } from "./emu.js";
-import { computeTagesKosten, bezugspreisVS, einspeiseVerguetungVS } from "./costs.js";
+import { computeTagesKosten, preisAm, bezugspreisVS, einspeiseVerguetungVS } from "./costs.js";
 import { log } from "./logger.js";
 import { persistWpKpiForDay } from "./wpkpi.js";
 import { aktuelleSpeicherWaerme } from "./wwkpi.js";
@@ -242,11 +242,21 @@ function viertelstundenEnde(d: Date): string {
   return `${dd.getFullYear()}-${p(dd.getMonth() + 1)}-${p(dd.getDate())}T${p(dd.getHours())}:${p(dd.getMinutes())}`;
 }
 
+// Direkt nach dem Start stehen alle Messwerte auf 0. Eine Regel wie „Speicher unter
+// 20 %“ würde dann sofort schalten. Deshalb warten, bis jede Quelle einmal geantwortet
+// hat oder ihr Abruf gescheitert ist, höchstens aber eine Minute.
+let regelnFrei = false;
+function regelnBereit(): boolean {
+  if (regelnFrei) return true;
+  const offen = Date.now() - FLUX_START_MS < 60_000 && sources.some((s) => sourceEnabled(s) && timers.has(s.id) && sourceStatus[s.id]?.lastSuccess == null && sourceStatus[s.id]?.lastError == null);
+  regelnFrei = !offen; return regelnFrei;
+}
+
 // Baut die Regel-Metriken aus dem aktuellen live-Zustand und wertet die
 // Automatisierungsregeln aus.
 async function evaluateAutomationRules(batterySoC: number): Promise<void> {
   const rules = db.loadRules();
-  if (rules.length === 0) return;
+  if (rules.length === 0 || !regelnBereit()) return;
   // Überschuss = Einspeisung ins Netz (negativer gridPower).
   const ueberschuss = live.gridPower < 0 ? -live.gridPower : 0;
   const sourcePower: Record<string, number> = {};
@@ -355,13 +365,7 @@ async function evaluateAutomationRules(batterySoC: number): Promise<void> {
 function currentSpotPrice(): number | null {
   const now = new Date();
   const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const tag = db.getSpotpreise(iso);
-  if (!tag || !Array.isArray(tag.prices) || tag.prices.length === 0) return null;
-  const minutesOfDay = now.getHours() * 60 + now.getMinutes();
-  const n = tag.prices.length;
-  const idx = Math.min(n - 1, Math.floor((minutesOfDay / (24 * 60)) * n));
-  const v = tag.prices[idx];
-  return typeof v === "number" && isFinite(v) ? v : null;
+  return preisAm(db.getSpotpreise(iso)?.prices, now);
 }
 
 // Aktueller dynamischer Bezugspreis BRUTTO in ct/kWh (inkl. aller
@@ -374,8 +378,7 @@ function currentBezugspreisBruttoCt(): number | null {
   const eff = db.effectiveSettings(dateStr);
   if (eff.tarifMode !== "dyn") return null;
   const spot = db.getSpotpreise(dateStr)?.prices ?? null;
-  const idx = d.getHours() * 4 + Math.floor(d.getMinutes() / 15);
-  const spotCt = spot && idx < spot.length ? spot[idx] : null;
+  const spotCt = preisAm(spot, d);
   // bezugspreisVS liefert €/kWh -> in ct/kWh umrechnen.
   return bezugspreisVS(eff, d, spotCt) * 100;
 }
@@ -393,8 +396,7 @@ function currentDrosselVorteilCt(): number | null {
   const eff = db.effectiveSettings(dateStr);
   if (eff.tarifMode !== "dyn") return null;
   const spot = db.getSpotpreise(dateStr)?.prices ?? null;
-  const idx = d.getHours() * 4 + Math.floor(d.getMinutes() / 15);
-  const spotCt = spot && idx < spot.length ? spot[idx] : null;
+  const spotCt = preisAm(spot, d);
   const bezugCt = bezugspreisVS(eff, d, spotCt) * 100;      // ct/kWh
   const vergCt = einspeiseVerguetungVS(eff, spotCt) * 100;  // ct/kWh (0 falls EEG aussetzt)
   return -(bezugCt + vergCt);
@@ -2372,7 +2374,7 @@ function checkViertelstunde(cur: {
   const verbrauchSpeicher = Math.max(0, Math.min(eigenVerbrauch, battImHaus));
   const verbrauchPv = Math.max(0, eigenVerbrauch - verbrauchSpeicher);
 
-  const tsEnd = slotEndIso(anchoredSlot);
+  const tsEnd = slotEndIso(anchoredSlot), doppelt = tsEnd === slotEndIso(anchoredSlot - 4); // wiederholte Stunde im Herbst
 
   // Externe §42c-Zähler (Energy Sharing): je Quelle den Netto-Δ-Bezug dieser
   // Viertelstunde erfassen. Hat der Abnehmer eine eigene PV-Anlage und einen
@@ -2392,7 +2394,7 @@ function checkViertelstunde(cur: {
       const eing = vsDiff(`vs.42cOut.${s.id}`, meterOut);
       bezug = Math.max(0, bezug - eing);
     }
-    db.saveSharingViertelstunde(tsEnd, s.id, bezug);
+    db.saveSharingViertelstunde(tsEnd, s.id, bezug, doppelt);
     sharing42cGesamt += bezug;
   }
 
@@ -2415,17 +2417,17 @@ function checkViertelstunde(cur: {
     verbrauchSpeicher,
     eingespeist42cPv,
     eingespeist42cBatt,
-  });
+  }, doppelt);
 
   // Verbraucher-Energie der abgeschlossenen Viertelstunde je Gerät wegschreiben
   // (zeitintegriert) und Akkumulator für die neue Viertelstunde leeren.
   for (const [id, kwh] of Object.entries(consumerVsAccum)) {
-    if (kwh > 0) db.saveConsumerViertelstunde(tsEnd, id, kwh);
+    if (kwh > 0) db.saveConsumerViertelstunde(tsEnd, id, kwh, doppelt);
     delete consumerVsAccum[id];
   }
   // PV-Ertrag je Anlage der abgeschlossenen Viertelstunde wegschreiben.
   for (const [id, kwh] of Object.entries(pvVsAccum)) {
-    if (kwh > 0) db.savePvViertelstunde(tsEnd, id, kwh);
+    if (kwh > 0) db.savePvViertelstunde(tsEnd, id, kwh, doppelt);
     delete pvVsAccum[id];
   }
 
@@ -3260,8 +3262,7 @@ function aktuellerBezugspreis(): number {
   const eff = db.effectiveSettings(dateStr);
   if (eff.tarifMode !== "dyn") return computeStrompreis(eff, d);
   const spot = db.getSpotpreise(dateStr)?.prices ?? null;
-  const idx = d.getHours() * 4 + Math.floor(d.getMinutes() / 15);
-  const spotCt = spot && idx < spot.length ? spot[idx] : null;
+  const spotCt = preisAm(spot, d);
   return bezugspreisVS(eff, d, spotCt);
 }
 
@@ -3653,11 +3654,15 @@ export function startPoller(): void {
 
   // §9-Regelung (LPP): periodisch die Wechselrichter gegen die aktuelle
   // Netzeinspeisung nachführen. Eigenes Intervall gemäß Konfiguration.
+  let lppZuletzt = 0;
   const lppTick = () => {
-    try {
-      const cfg = getLppControlConfig();
-      if (cfg.enabled) void regelLpp(live.gridPower);
-    } catch { /* ignore */ }
+    const cfg = getLppControlConfig();
+    if (!cfg.enabled || Date.now() - lppZuletzt < Math.max(5, cfg.regelIntervalSek || 10) * 1000 - 500) return;
+    lppZuletzt = Date.now();
+    // Ohne frische Netzmessung nicht auf einem alten Wert weiterregeln.
+    const netz = sources.find((s) => (s.role === "grid" || s.role === "gridEmu") && sourceEnabled(s) && (!!s.powerSourceId || (s.fields ?? []).some((f) => f.metric === "power")));
+    const frisch = !!netz && isFreshForControl(netz.powerSourceId ?? netz.id);
+    regelLpp(frisch ? live.gridPower : null).catch((e: any) => log.warn("lppcontrol", `Regelung: ${e?.message ?? e}`));
   };
   setInterval(lppTick, 5000);
 

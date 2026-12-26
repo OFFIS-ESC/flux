@@ -2,6 +2,38 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v750
+
+Speicherregelung, Regeln, Netzsteuerung und Abrechnung werden jetzt vor jeder Veröffentlichung
+automatisch geprüft. Dabei sind einige Fehler aufgefallen und behoben.
+
+Neu seit v748 sind außerdem die Demo mit einem erfundenen Haus (`bash demo.sh`) und der Assistent für die
+erste Einrichtung, siehe v749.
+
+**Kosten**
+
+- Festpreis mit § 14a Modul 3: Der Zu- oder Abschlag beim Netzentgelt wurde in den Tageskosten doppelt
+  gerechnet. Auch vergangene Tage stimmen jetzt, denn die Kosten werden immer neu berechnet.
+- An den Tagen der Zeitumstellung bekommt jede Stunde den richtigen Börsenpreis. Im Herbst zählt die
+  doppelte Stunde ganz mit.
+- Bei Tagen mit Stundenpreisen, also bis September 2025, passt der Börsenpreis wieder zur Uhrzeit.
+
+**Einspeisung begrenzen (§ 9)**
+
+- Ohne eingetragene Nennleistung hob sich die Drosselung teilweise wieder auf.
+- Nach dem Scharfschalten wird der aktuelle Wert sofort gesendet, nicht erst bei der nächsten Änderung.
+- Wird die Umsetzung oder die EEBUS-Anbindung ausgeschaltet, bleibt kein Wechselrichter gedrosselt.
+- Ein aktives Limit übersteht einen Neustart von FLUX.
+- Ohne frische Netzmessung wird die Erzeugung auf den erlaubten Wert begrenzt.
+- Wechselrichter ohne aktuellen Messwert werden einbezogen, wenn die anderen nicht reichen.
+- Die Einstellung „Nachregeln alle“ wirkt jetzt, mindestens sind es fünf Sekunden.
+
+**Regeln**
+
+- Von mehreren Regeln mit Tageswechsel lief nur die erste, jetzt laufen alle.
+- Antwortete ein Gerät langsam, konnte eine einmalige Regel mehrfach schalten.
+- Nach einem Neustart warten Regeln, bis Messwerte vorliegen. Vorher galten fehlende Werte kurz als null.
+
 ## v749
 
 **Demo**

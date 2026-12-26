@@ -1915,8 +1915,16 @@ export function getAllSpotpreise(): Array<{ date: string; prices: number[] }> {
   });
 }
 
+// Wenn im Herbst die Stunde ab 2 Uhr doppelt vorkommt, haben je zwei Viertelstunden
+// denselben Zeitstempel. Mit zugabe = true wird die zweite zur ersten addiert, sonst ginge
+// die Energie der ersten verloren.
+function mitZugabe(sql: string, tabelle: string) {
+  const plus = sql.replace(/(\w+)(\s*=\s*)excluded\.\1/g, `$1$2${tabelle}.$1 + excluded.$1`), a = db.prepare(sql), b = db.prepare(plus);
+  return { run: (zugabe: boolean, ...w: Array<string | number>) => (zugabe ? b : a).run(...w) };
+}
+
 // --- Viertelstunden-Energiewerte ---
-const upsertViertelstundeStmt = db.prepare(
+const upsertViertelstundeStmt = mitZugabe(
   `INSERT INTO viertelstunden (ts, eingespeist, bezogen, verbrauch, eingespeistPv, eingespeistBatt, verbrauchPv, verbrauchSpeicher, eingespeist42cPv, eingespeist42cBatt)
    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
    ON CONFLICT(ts) DO UPDATE SET
@@ -1928,10 +1936,11 @@ const upsertViertelstundeStmt = db.prepare(
      verbrauchPv         = excluded.verbrauchPv,
      verbrauchSpeicher   = excluded.verbrauchSpeicher,
      eingespeist42cPv    = excluded.eingespeist42cPv,
-     eingespeist42cBatt  = excluded.eingespeist42cBatt`
-);
-export function saveViertelstunde(e: ViertelstundeEntry): void {
+     eingespeist42cBatt  = excluded.eingespeist42cBatt`,
+  "viertelstunden");
+export function saveViertelstunde(e: ViertelstundeEntry, zugabe = false): void {
   upsertViertelstundeStmt.run(
+    zugabe,
     e.ts,
     e.eingespeist,
     e.bezogen,
@@ -2035,16 +2044,17 @@ export function getAutarkieStrahlung(vonTs: string, bisTs: string, ladeConsumerI
 }
 
 // --- Energy-Sharing: 15-Min-Bezüge externer §42c-Zähler ---
-const upsertSharingStmt = db.prepare(
+const upsertSharingStmt = mitZugabe(
   `INSERT INTO sharing_viertelstunden (ts, source, bezogen) VALUES (?, ?, ?)
-   ON CONFLICT(ts, source) DO UPDATE SET bezogen = excluded.bezogen`
-);
+   ON CONFLICT(ts, source) DO UPDATE SET bezogen = excluded.bezogen`,
+  "sharing_viertelstunden");
 export function saveSharingViertelstunde(
   ts: string,
   source: string,
-  bezogen: number
+  bezogen: number,
+  zugabe = false
 ): void {
-  upsertSharingStmt.run(ts, source, bezogen);
+  upsertSharingStmt.run(zugabe, ts, source, bezogen);
 }
 
 // Alle Sharing-Bezüge eines Zeitbereichs (für alle Quellen), aufsteigend.
@@ -2081,16 +2091,17 @@ export function getSharingQuellen(): string[] {
 }
 
 // --- Verbraucher: 15-Min-Energieverbrauch je Gerät ---
-const upsertConsumerVsStmt = db.prepare(
+const upsertConsumerVsStmt = mitZugabe(
   `INSERT INTO consumer_viertelstunden (ts, consumer, verbrauch) VALUES (?, ?, ?)
-   ON CONFLICT(ts, consumer) DO UPDATE SET verbrauch = excluded.verbrauch`
-);
+   ON CONFLICT(ts, consumer) DO UPDATE SET verbrauch = excluded.verbrauch`,
+  "consumer_viertelstunden");
 export function saveConsumerViertelstunde(
   ts: string,
   consumer: string,
-  verbrauch: number
+  verbrauch: number,
+  zugabe = false
 ): void {
-  upsertConsumerVsStmt.run(ts, consumer, verbrauch);
+  upsertConsumerVsStmt.run(zugabe, ts, consumer, verbrauch);
 }
 
 const consumerVsRangeStmt = db.prepare(
@@ -2153,12 +2164,12 @@ export function getConsumerBuckets(
 }
 
 // --- PV-Ertrag pro Anlage (Viertelstunden) ---
-const upsertPvVsStmt = db.prepare(
+const upsertPvVsStmt = mitZugabe(
   `INSERT INTO pv_viertelstunden (ts, source, ertrag) VALUES (?, ?, ?)
-   ON CONFLICT(ts, source) DO UPDATE SET ertrag = excluded.ertrag`
-);
-export function savePvViertelstunde(ts: string, source: string, ertrag: number): void {
-  upsertPvVsStmt.run(ts, source, ertrag);
+   ON CONFLICT(ts, source) DO UPDATE SET ertrag = excluded.ertrag`,
+  "pv_viertelstunden");
+export function savePvViertelstunde(ts: string, source: string, ertrag: number, zugabe = false): void {
+  upsertPvVsStmt.run(zugabe, ts, source, ertrag);
 }
 
 const pvVsRangeStmt = db.prepare(

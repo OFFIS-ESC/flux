@@ -93,14 +93,14 @@ export function einspeiseVerguetungVS(s: Settings, spotCt: number | null): numbe
 // Wärmepumpe. Die Einstellung ist bereits in €/kWh gespeichert, nicht in ct.
 export function einspeiseWertEur(s: Settings): number { return s.einspeiseverguetung ?? 0; }
 
-// Index der Viertelstunde (0..95) aus einem End-Zeitstempel "YYYY-MM-DDTHH:MM".
-// Die VS wird unter ihrem ENDE gespeichert; Index = (Endminute/15) - 1.
-function slotIndexFromEndTs(ts: string): number {
-  const hhmm = ts.slice(11);
-  const [h, m] = hhmm.split(":").map(Number);
-  let idx = Math.round((h * 60 + m) / 15) - 1;
-  if (idx < 0) idx = 95; // 00:00 = Ende des letzten Intervalls des Vortags
-  return idx;
+// Börsenpreis (ct/kWh) zu einem Zeitpunkt aus der Preisliste seines Tages. Gezählt wird
+// die vergangene Zeit seit Mitternacht, denn am Tag der Zeitumstellung hat die Liste
+// 92 oder 100 Werte und die Uhrzeit allein träfe die falsche Stunde. Bis September 2025
+// gab es nur Stundenpreise, dort hat die Liste 23 bis 25 Werte.
+export function preisAm(preise: number[] | null | undefined, d: Date): number | null {
+  if (!preise?.length) return null;
+  const i = Math.floor((d.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 900_000), v = preise[preise.length <= 25 ? Math.floor(i / 4) : i];
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
 // Startzeit der VS (für Netzentgelt-Fenster) aus dem End-Zeitstempel ableiten.
@@ -179,10 +179,9 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
   let modul3KwhStandard = 0;
   const ustFaktor = 1 + s.umsatzsteuer / 100;
   for (const e of vs) {
-    const idx = slotIndexFromEndTs(e.ts);
-    const spotCt = spot && idx < spot.length ? spot[idx] : null;
+    const spotCt = preisAm(spot, slotStartDate(e.ts));
     const slot = slotStartDate(e.ts);
-    let bezugVs = e.bezogen * bezugspreisVS(s, slot, spotCt);
+    const bezugVs = e.bezogen * bezugspreisVS(s, slot, spotCt);
     bezogenKwh += e.bezogen;
     // §14a-Modul-3-Effekt: das zeitvariable Netzentgelt ist ein Netzentgelt-
     // Modell und gilt unabhängig vom Liefertarif, sobald es aktiv ist. Effekt =
@@ -190,13 +189,8 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
     // brutto, auf die bezogene Energie. Negativ in Niedriglastfenstern
     // (Einsparung), positiv in Hochlastfenstern (Aufschlag).
     //
-    // Wichtig für die Kostenzuordnung ohne Doppelzählung:
-    //  - dyn. Tarif: das zeitvariable Netzentgelt steckt bereits in
-    //    bezugspreisVS (über netzentgeltCt), der Effekt ist also schon in den
-    //    Bezugskosten enthalten – hier nur SEPARAT ausweisen, nicht addieren.
-    //  - Fixtarif: bezugspreisVS liefert einen pauschalen Arbeitspreis ohne
-    //    Netzentgelt-Variation. Der Effekt ist NICHT enthalten und wird daher
-    //    zusätzlich zu den Bezugskosten ADDIERT (und ebenfalls separat gezeigt).
+    // Der Effekt steckt in beiden Tarifarten schon in bezugspreisVS und wird hier
+    // nur für die Aufschlüsselung ausgewiesen, nicht noch einmal addiert.
     if (s.paragraf14aAktiv) {
       const tarif = activeLastTarif(s, slot);
       const netzCt = tarif === "hoch" ? s.netzentgeltHoch
@@ -215,7 +209,6 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
       } else {
         modul3KwhStandard += e.bezogen;
       }
-      if (s.tarifMode !== "dyn") bezugVs += effektVs;
     }
     bezugskosten += bezugVs;
     // Klassische Einspeisevergütung nur auf die Energie, die tatsächlich ins Netz
@@ -304,7 +297,7 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
   if (stPeriode) {
     const start = new Date(stPeriode.gueltigAb + "T00:00:00");
     const heute = new Date(`${date}T00:00:00`);
-    const tageSeitStart = Math.floor((heute.getTime() - start.getTime()) / 86400000);
+    const tageSeitStart = Math.round((heute.getTime() - start.getTime()) / 86400000);
     if (tageSeitStart >= 0 && tageSeitStart < 365) {
       sofortbonusAnteil = -(s.sofortbonus ?? 0) / 365;       // negativ = Gutschrift
       neukundenbonusAnteil = -(s.neukundenbonus ?? 0) / 365;
@@ -389,8 +382,7 @@ export function computeSharingAnalysis(date: string, s: Settings): SharingAnalys
     for (const a of abnehmer) satz[a.id] = a.verguetung ?? 0;
     const slots = computeSharingDay(date, abnehmer, s.sharingMode);
     for (const sl of slots) {
-      const idx = slotIndexFromEndTs(sl.ts);
-      const spotCt = spot && idx >= 0 && idx < spot.length ? spot[idx] : null;
+      const spotCt = preisAm(spot, slotStartDate(sl.ts));
       const einspeise = einspeiseVerguetungVS(s, spotCt);
       for (const [id, h] of Object.entries(sl.haushalte)) {
         geteiltKwh += h.geteilt;
@@ -411,8 +403,7 @@ export function computeSharingAnalysis(date: string, s: Settings): SharingAnalys
   let ueberschussKwh = 0;
   let einspeiseErloes = 0;
   for (const e of db.getViertelstunden(von, bis)) {
-    const idx = slotIndexFromEndTs(e.ts);
-    const spotCt = spot && idx >= 0 && idx < spot.length ? spot[idx] : null;
+    const spotCt = preisAm(spot, slotStartDate(e.ts));
     const kwh = e.eingespeist ?? 0;
     ueberschussKwh += kwh;
     einspeiseErloes += kwh * einspeiseVerguetungVS(s, spotCt);
@@ -470,8 +461,7 @@ export function computeTagBezugVergleich(date: string, base: Settings, evccIds: 
 
   let bezogenKwh = 0, fix = 0, fixM3 = 0, dyn = 0, dynM3 = 0;
   for (const e of vs) {
-    const idx = slotIndexFromEndTs(e.ts);
-    const spotCt = spot && idx < spot.length ? spot[idx] : null;
+    const spotCt = preisAm(spot, slotStartDate(e.ts));
     const slot = slotStartDate(e.ts);
     bezogenKwh += e.bezogen;
     const preisFix = bezugspreisVS(sFix, slot, spotCt);
