@@ -20,7 +20,7 @@ window.fetch = async (...a) => { const r = await holen(...a); if (r.status === 4
 const schon = new Set<string>();
 const melde = (e: unknown) => {
   const text = String((e as any)?.stack ?? (e as any)?.message ?? e).slice(0, 600); if (schon.has(text) || schon.size > 10) return; schon.add(text);
-  holen("/api/logs/oberflaeche", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seite: location.hash || "Übersicht", text }) }).catch(() => {});
+  holen("api/logs/oberflaeche", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seite: location.hash || "Übersicht", text }) }).catch(() => {});
 };
 window.addEventListener("error", (e) => { if (e.error) melde(e.error); });
 window.addEventListener("unhandledrejection", (e) => melde(e.reason));

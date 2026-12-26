@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// FLUX als App in Home Assistant (früher „Add-on“). Dieses Modul kümmert sich um alles, was
+// dort anders ist als im gewöhnlichen Container:
+//
+//   Seitenleiste  Home Assistant reicht die Oberfläche über einen eigenen Eingang durch. Dort
+//                 lässt es nur Administratoren hinein, deshalb fragt FLUX nicht noch einmal
+//                 nach dem Passwort. Über den normalen Port gilt das Passwort wie immer.
+//   Zugänge       Zu Home Assistant und zur Mosquitto-App meldet sich FLUX selbst an.
+//
+// Die Vorlage der App liegt im Ordner homeassistant-app.
+
+import http, { type IncomingMessage, type RequestListener } from "node:http";
+import { lookup } from "node:dns/promises";
+import { ALS_APP } from "../config.js";
+import * as db from "../db.js";
+
+const SUPERVISOR = "http://supervisor", SUPERVISOR_IP = "172.30.32.2";
+export const appToken = () => (ALS_APP ? process.env.SUPERVISOR_TOKEN ?? "" : "");
+export const APP_WS = "ws://supervisor/core/websocket";
+
+async function frage(pfad: string): Promise<any> {
+  const r = await fetch(`${SUPERVISOR}${pfad}`, { headers: { Authorization: `Bearer ${appToken()}` }, signal: AbortSignal.timeout(10_000) });
+  const j: any = await r.json().catch(() => null); if (!r.ok || j?.result !== "ok") throw new Error(j?.message || `HTTP ${r.status}`); return j.data;
+}
+
+// ---- Seitenleiste --------------------------------------------------------------
+const ueberHa = new WeakSet<object>();
+export const ausSeitenleiste = (req: IncomingMessage): boolean => ueberHa.has(req);
+export const vomSupervisor = (ip: string | undefined): boolean => !!ip && ip.replace(/^::ffff:/, "") === SUPERVISOR_IP;
+export function seitenleiste(app: RequestListener, erlaubt = vomSupervisor): http.Server {
+  return http.createServer((req, res) => { if (!erlaubt(req.socket.remoteAddress)) { res.writeHead(403).end(); return; } ueberHa.add(req); app(req, res); });
+}
+export async function starteSeitenleiste(app: RequestListener): Promise<void> {
+  if (!ALS_APP) return;
+  try {
+    // Den Port vergibt Home Assistant, damit er sich mit keiner anderen App überschneidet.
+    const port = Number((await frage("/addons/self/info")).ingress_port); if (!(port > 0)) throw new Error("kein Port zugeteilt");
+    seitenleiste(app).on("error", (e) => scheitert(e)).listen(port, "0.0.0.0", () => db.addLog(db.LOG_LEVELS.info, "homeassistant", `Oberfläche für die Seitenleiste bereit (Port ${port})`));
+  } catch (e) { scheitert(e); setTimeout(() => void starteSeitenleiste(app), 30_000); }
+}
+const scheitert = (e: any) => { const m = `Die Seitenleiste von Home Assistant ist nicht verfügbar: ${e?.message ?? e}`; console.error(m); db.addLog(db.LOG_LEVELS.warn, "homeassistant", m); };
+
+// ---- MQTT-Broker von Home Assistant ----------------------------------------------
+export interface Dienst { adresse: string; benutzer: string; passwort: string }
+export async function mqttDienst(): Promise<Dienst | null> {
+  if (!ALS_APP) return null;
+  let d: any; try { d = await frage("/services/mqtt"); } catch { return null; } // keine Mosquitto-App installiert
+  if (!d?.host) return null;
+  // FLUX läuft im Netz des Rechners und kennt die internen Namen nicht. Die Mosquitto-App ist
+  // dort unter der eigenen Adresse erreichbar.
+  const host = await lookup(d.host).then(() => d.host as string, () => "127.0.0.1");
+  return { adresse: `${d.ssl ? "mqtts" : "mqtt"}://${host}:${d.port ?? 1883}`, benutzer: d.username ?? "", passwort: d.password ?? "" };
+}

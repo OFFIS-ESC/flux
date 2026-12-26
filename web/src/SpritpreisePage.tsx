@@ -22,7 +22,7 @@ function Verlauf({ id, name }: { id: string; name: string }) {
   const key = `${tage}|${bis}`;
   useEffect(() => {
     let ab = false;
-    fetch(`/api/fuel/history?sourceId=${encodeURIComponent(id)}&tage=${tage}&bis=${bis}`).then((r) => r.json()).then((j) => { if (!ab) setD({ key, h: j.history ?? [] }); }).catch(() => { if (!ab) setD({ key, h: [] }); });
+    fetch(`api/fuel/history?sourceId=${encodeURIComponent(id)}&tage=${tage}&bis=${bis}`).then((r) => r.json()).then((j) => { if (!ab) setD({ key, h: j.history ?? [] }); }).catch(() => { if (!ab) setD({ key, h: [] }); });
     return () => { ab = true; };
   }, [id, key]);
   const h = d?.key === key ? d.h : null, von = new Date(`${plusTage(bis, 1 - tage)}T00:00:00`).getTime(), ende = new Date(`${plusTage(bis, 1)}T00:00:00`).getTime();
@@ -60,7 +60,7 @@ function Verlauf({ id, name }: { id: string; name: string }) {
 
 export function SpritpreisePage() {
   const [l, setL] = useState<Tankstelle[] | null>(null);
-  useEffect(() => { const lade = () => fetch("/api/fuel/devices").then((r) => r.json()).then((j) => setL(j.devices ?? [])).catch(() => setL((p) => p ?? [])); lade(); const t = setInterval(lade, 60000); return () => clearInterval(t); }, []);
+  useEffect(() => { const lade = () => fetch("api/fuel/devices").then((r) => r.json()).then((j) => setL(j.devices ?? [])).catch(() => setL((p) => p ?? [])); lade(); const t = setInterval(lade, 60000); return () => clearInterval(t); }, []);
   return (
     <Seite titel="Spritpreise" info={<p>Aktuelle Preise der eingerichteten Tankstellen aus der Markttransparenzstelle für Kraftstoffe, abgerufen über Tankerkönig. „Günstig um“ nennt die Uhrzeit, ab der eine Stunde lang der im Mittel niedrigste Preis galt, bezogen auf den gewählten Zeitraum.</p>}>
       {!l ? <Karte><div className="ui-leer">Preise werden geladen …</div></Karte> : l.length === 0 ? <Karte><div className="ui-leer">Es ist keine Tankstelle eingerichtet. Lege unter Einstellungen, Quellen eine Quelle mit der Rolle „Spritpreise“ an.</div></Karte> : l.map((d) => (

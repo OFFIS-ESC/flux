@@ -3,6 +3,7 @@
 
 // Ausgabewerte für andere Geräte berechnen und die Regelung der Speicher ansteuern.
 
+import { BROKER_PORT } from "../config.js";
 import * as db from "../db.js";
 import { type ExtHemsInputs, extHemsStatus, publishExtHems } from "../extHems.js";
 import { evalFormula, validateFormula } from "../formula.js";
@@ -281,7 +282,7 @@ export function computeSinks(): void {
     };
     const neededPubKeys = new Set<string>();
     for (const sink of extHemsSinks) {
-      if (sink.mqttIntern) neededPubKeys.add(publisherKey({ mqttUrl: "mqtt://127.0.0.1:1883" }));
+      if (sink.mqttIntern) neededPubKeys.add(publisherKey({ mqttUrl: `mqtt://127.0.0.1:${BROKER_PORT || 1883}` }));
       else if (sink.mqttUrl) neededPubKeys.add(publisherKey(sink));
       publishExtHems(sink, inp, (msg) => log.warn("exthems", msg));
       status[sink.id].daten = extHemsStatus(sink, inp);

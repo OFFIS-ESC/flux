@@ -50,7 +50,7 @@ export function Diagram({ state }: { state: FullState }) {
   useEffect(() => {
     let ab = false;
     const load = () => {
-      fetch("/api/pvanlagen/prognose")
+      fetch("api/pvanlagen/prognose")
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
           if (ab) return;

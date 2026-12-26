@@ -11,12 +11,12 @@ export function BalancerLog() {
   const [info, setInfo] = useState<LogInfo | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    const laden = () => fetch("/api/balancer/log").then((r) => r.json()).then(setInfo).catch(() => {});
+    const laden = () => fetch("api/balancer/log").then((r) => r.json()).then(setInfo).catch(() => {});
     laden(); const t = setInterval(laden, 3000); return () => clearInterval(t);
   }, []);
   const aktion = (pfad: string) => {
     setBusy(true);
-    fetch(`/api/balancer/log/${pfad}`, { method: "POST" }).then((r) => r.json()).then((d) => setInfo({ ok: true, ...d })).catch(() => {}).finally(() => setBusy(false));
+    fetch(`api/balancer/log/${pfad}`, { method: "POST" }).then((r) => r.json()).then((d) => setInfo({ ok: true, ...d })).catch(() => {}).finally(() => setBusy(false));
   };
   const aktiv = info?.aktiv === true, zeilen = info?.zeilen ?? 0;
   const dauer = aktiv && info?.start ? Math.round((Date.now() - info.start) / 1000) : 0;
@@ -31,7 +31,7 @@ export function BalancerLog() {
       {info && !info.ok && info.error && <p className="ui-fehler">{info.error}</p>}
       <div className="ui-reihe">
         <button type="button" className="ui-btn" disabled={busy} onClick={() => aktion(aktiv ? "stop" : "start")}>{aktiv ? "Aufzeichnung stoppen" : "Aufzeichnung starten"}</button>
-        {zeilen > 0 && <a className="ui-btn" href="/api/balancer/log/csv">CSV herunterladen</a>}
+        {zeilen > 0 && <a className="ui-btn" href="api/balancer/log/csv">CSV herunterladen</a>}
         {zeilen > 0 && <button type="button" className="ui-btn" disabled={busy} onClick={() => aktion("clear")}>Log leeren</button>}
         <span className="ui-neben">{aktiv ? `läuft seit ${dauer} s, ` : ""}{zeilen} Zeilen aufgezeichnet</span>
       </div>

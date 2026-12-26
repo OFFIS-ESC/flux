@@ -69,6 +69,17 @@ docker compose up -d
 Auf Mac und Windows läuft Docker in einem eigenen Netz. Die Regelung von Speichern über
 einen nachgebildeten Stromzähler funktioniert dort nicht. Nimm dann den direkten Weg.
 
+### Als App in Home Assistant
+
+Unter *Einstellungen, Apps, App installieren* oben rechts *Repositorys* öffnen und diese Adresse eintragen:
+
+```text
+https://github.com/OFFIS-ESC/flux#home-assistant
+```
+
+Danach erscheint dort FLUX. Das geht mit Home Assistant OS auf 64-Bit-Geräten wie Raspberry Pi 4 und 5, Green, Yellow
+oder einem PC. Wer Home Assistant als Container betreibt, nimmt den Weg mit Docker. Der EEBUS-Dienst ist nicht enthalten.
+
 ### Direkt (Mac, Linux)
 
 1. [Node.js](https://nodejs.org) ab Version 22.13 installieren
@@ -88,6 +99,7 @@ FLUX sieht einmal am Tag nach, ob es eine neue Version gibt, und zeigt das auf d
 | --- | --- |
 | Eingerichtet mit `einrichten.sh` | In FLUX auf *Jetzt einspielen* klicken |
 | Docker | `docker compose pull && docker compose up -d` |
+| App in Home Assistant | dort unter *Einstellungen, Apps, FLUX* |
 | Von Hand gestartet | `./update-online.sh` |
 
 Einstellungen und Messdaten bleiben erhalten. Beim Einspielen in FLUX werden die Daten vorher

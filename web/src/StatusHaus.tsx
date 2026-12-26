@@ -41,24 +41,24 @@ const SCHLOSS: Record<string, string> = { LOCKED: "verriegelt", UNLOCKED: "entri
 const MODI = [{ v: "unscharf", l: "Unscharf" }, { v: "anwesenheit", l: "Anwesend" }, { v: "vollschutz", l: "Vollschutz" }];
 
 function Homematic({ melde }: { melde: Melde }) {
-  const { liste, extra, merke, vergiss, nachladen, laden } = useGeraete<Ccu>("/api/ccu/devices", (d) => d.id);
+  const { liste, extra, merke, vergiss, nachladen, laden } = useGeraete<Ccu>("api/ccu/devices", (d) => d.id);
   const [modusZiel, setModusZiel] = useState<{ v: string; t: number } | null>(null);
   if (!liste) return null;
   const schalte = async (d: Ccu, wert: boolean | number | string) => {
     if (wert !== "stop") merke(d, { wert });
-    const r = await sende("/api/ccu/switch", { sourceId: d.sourceId, iseId: d.id, wert });
+    const r = await sende("api/ccu/switch", { sourceId: d.sourceId, iseId: d.id, wert });
     if (!r.ok) { vergiss(d); melde({ ok: false, text: `${d.name} wurde nicht geschaltet: ${r.error}` }); }
     nachladen();
   };
   const alarmSetzen = async (sourceId: string, modus: string) => {
     setModusZiel({ v: modus, t: Date.now() });
-    const r = await sende("/api/ccu/alarm", { sourceId, modus });
+    const r = await sende("api/ccu/alarm", { sourceId, modus });
     if (!r.ok) setModusZiel(null);
     melde(r.ok ? { ok: true, text: `Alarmanlage: ${MODI.find((x) => x.v === modus)?.l} gesendet.` } : { ok: false, text: `Alarmanlage nicht umgeschaltet: ${r.error}` }); setTimeout(laden, 1500); setTimeout(laden, 5000);
   };
   const sirene = async (sourceId: string, ausloesen: boolean) => {
     if (ausloesen && !confirm("Sirene wirklich auslösen? Es ertönt ein lauter Alarm.")) return;
-    const r = await sende("/api/ccu/sirene", { sourceId, ausloesen });
+    const r = await sende("api/ccu/sirene", { sourceId, ausloesen });
     melde(r.ok ? { ok: true, text: ausloesen ? "Sirene ausgelöst." : "Sirene gestoppt." } : { ok: false, text: `Sirene: ${r.error}` });
   };
   const art = (k: string, f: (d: Ccu) => boolean = () => true) => liste.filter((d) => d.kind === k && f(d)).sort(raumSort);
@@ -137,12 +137,12 @@ function Farbwahl({ wert, onSenden }: { wert: string; onSenden: (v: string) => v
 }
 
 function Licht({ melde }: { melde: Melde }) {
-  const { liste, merke, vergiss, nachladen } = useGeraete<Hue>("/api/hue/devices", (d) => d.serviceId);
+  const { liste, merke, vergiss, nachladen } = useGeraete<Hue>("api/hue/devices", (d) => d.serviceId);
   if (!liste?.length) return null;
   const lampen = liste.filter((d) => d.kind === "light"), sensoren = liste.filter((d) => d.kind !== "light").sort(raumSort), an = lampen.filter((d) => d.on).length;
   const schalte = async (d: Hue, p: { on?: boolean; brightness?: number; colorX?: number; colorY?: number }) => {
     const on = p.on ?? d.on ?? true; merke(d, { ...p, on });
-    const r = await sende("/api/hue/switch", { sourceId: d.sourceId, serviceId: d.serviceId, on, ...p });
+    const r = await sende("api/hue/switch", { sourceId: d.sourceId, serviceId: d.serviceId, on, ...p });
     if (!r.ok) { vergiss(d); melde({ ok: false, text: `${d.name} wurde nicht geschaltet: ${r.error}` }); }
     nachladen();
   };
@@ -170,10 +170,10 @@ const stufen = (l: string[]) => l.map((v) => ({ v, l: v === "AUTO" ? "Auto" : v 
 const BREIT = [{ v: "<<", l: "ganz links" }, { v: "<", l: "links" }, { v: "|", l: "Mitte" }, { v: ">", l: "rechts" }, { v: ">>", l: "ganz rechts" }, { v: "SWING", l: "Schwenken" }];
 
 function Klima({ quellen, melde }: { quellen: string[]; melde: Melde }) {
-  const { liste, merke, vergiss, nachladen } = useGeraete<Ac>("/api/klima/devices", (d) => d.sourceId);
+  const { liste, merke, vergiss, nachladen } = useGeraete<Ac>("api/klima/devices", (d) => d.sourceId);
   const setze = async (d: Ac, feld: keyof Ac, wert: string | number | boolean) => {
     merke(d, { [feld]: wert } as Partial<Ac>);
-    const r = await sende("/api/klima/set", { sourceId: d.sourceId, feld, wert });
+    const r = await sende("api/klima/set", { sourceId: d.sourceId, feld, wert });
     if (!r.ok) { vergiss(d); melde({ ok: false, text: `${d.label ?? "Klimagerät"}: ${r.error}` }); }
     nachladen();
   };
@@ -198,10 +198,10 @@ function Klima({ quellen, melde }: { quellen: string[]; melde: Melde }) {
 // ---- Lüftung -------------------------------------------------------------------
 interface Vallox { sourceId: string; ok: boolean; on?: boolean; speed?: number; heating?: boolean; fault?: boolean; serviceNeeded?: boolean; tempInside?: number; tempOutside?: number; tempIncoming?: number; tempExhaust?: number; label?: string }
 function Lueftung({ quellen, melde }: { quellen: string[]; melde: Melde }) {
-  const { liste, merke, vergiss, nachladen } = useGeraete<Vallox>("/api/vallox/devices", (d) => d.sourceId);
+  const { liste, merke, vergiss, nachladen } = useGeraete<Vallox>("api/vallox/devices", (d) => d.sourceId);
   const setze = async (d: Vallox, feld: "power" | "speed", wert: boolean | number) => {
     merke(d, feld === "power" ? { on: wert === true } : { speed: Number(wert) });
-    const r = await sende("/api/vallox/set", { sourceId: d.sourceId, feld, wert });
+    const r = await sende("api/vallox/set", { sourceId: d.sourceId, feld, wert });
     if (!r.ok) { vergiss(d); melde({ ok: false, text: `Lüftung: ${r.error}` }); }
     nachladen();
   };

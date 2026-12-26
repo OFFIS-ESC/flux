@@ -226,7 +226,7 @@ export function Menu({
   const [menuConfig, setMenuConfig] = useState<MenuConfig | null>(null);
   useEffect(() => {
     const load = () => {
-      fetch("/api/menu").then((r) => r.json()).then((j) => { if (j?.ok) setMenuConfig(j.config ?? null); }).catch(() => {});
+      fetch("api/menu").then((r) => r.json()).then((j) => { if (j?.ok) setMenuConfig(j.config ?? null); }).catch(() => {});
     };
     load();
     window.addEventListener("menuconfigchanged", load);
@@ -239,7 +239,7 @@ export function Menu({
     () => new Set()
   );
   useEffect(() => {
-    fetch("/api/menu/expanded").then((r) => r.json()).then((j) => {
+    fetch("api/menu/expanded").then((r) => r.json()).then((j) => {
       if (j?.ok && j.gesetzt && Array.isArray(j.expanded)) setExpanded(new Set(j.expanded));
     }).catch(() => {});
   }, []);
@@ -255,7 +255,7 @@ export function Menu({
     setExpanded((prev) => {
       const s = new Set(prev);
       s.has(id) ? s.delete(id) : s.add(id);
-      fetch("/api/menu/expanded", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expanded: [...s] }) }).catch(() => {});
+      fetch("api/menu/expanded", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ expanded: [...s] }) }).catch(() => {});
       return s;
     });
 

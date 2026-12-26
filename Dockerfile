@@ -21,6 +21,6 @@ COPY --from=bau /flux/server/dist server/dist
 COPY LICENSE NOTICE.md THIRD-PARTY-LICENSES.md ./
 VOLUME /daten
 EXPOSE 3000 1883
-HEALTHCHECK --interval=60s --timeout=10s --start-period=60s CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.FLUX_PORT || (process.env.FLUX_DEMO === '1' ? 3100 : 3000)) + '/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+HEALTHCHECK --interval=60s --timeout=10s --start-period=60s CMD ["node", "/flux/server/dist/gesund.js"]
 WORKDIR /flux/server
 CMD ["node", "--disable-warning=ExperimentalWarning", "dist/index.js"]

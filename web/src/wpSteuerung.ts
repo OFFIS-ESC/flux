@@ -58,7 +58,7 @@ export function useSteuerung() {
   const [stand, setStand] = useState<SteuerStand | null>(null);
   const [fehler, setFehler] = useState(false);
   const laden = useCallback(() => {
-    fetch("/api/heishamon/control").then((r) => r.json()).then((j) => { if (j.ok) { setStand({ ...j, commands: j.commands ?? [], istWerte: j.istWerte ?? {}, erreichbar: j.erreichbar !== false }); setFehler(false); } }).catch(() => setFehler(true));
+    fetch("api/heishamon/control").then((r) => r.json()).then((j) => { if (j.ok) { setStand({ ...j, commands: j.commands ?? [], istWerte: j.istWerte ?? {}, erreichbar: j.erreichbar !== false }); setFehler(false); } }).catch(() => setFehler(true));
   }, []);
   // Gemeldete Werte regelmäßig nachführen: Befehle kommen verzögert an.
   useEffect(() => { laden(); const t = setInterval(laden, 30000); return () => clearInterval(t); }, [laden]);

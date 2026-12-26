@@ -9,6 +9,7 @@
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import express, { type NextFunction, type Request, type Response, type Router } from "express";
 import * as db from "./db.js";
+import { ausSeitenleiste } from "./homeassistant/app.js";
 
 export type Recht = "lesen" | "regeln" | "alles";
 interface Sitzung { id: string; hash: string; geraet: string; erstellt: string; zuletzt: string }
@@ -78,6 +79,7 @@ function sitzungVon(req: Request): Sitzung | null {
 }
 const https = (req: Request) => req.secure || req.headers["x-forwarded-proto"] === "https";
 function setzeCookie(req: Request, res: Response, wert: string, sek: number): void {
+  if (ausSeitenleiste(req)) return; // dort nicht nötig, und der Cookie gälte für ganz Home Assistant
   res.setHeader("Set-Cookie", `${COOKIE}=${wert}; Path=/; Max-Age=${sek}; HttpOnly; SameSite=Lax${https(req) ? "; Secure" : ""}`);
 }
 function neueSitzung(req: Request, res: Response): void {
@@ -114,6 +116,7 @@ export function zugriffsschutz(req: Request, res: Response, next: NextFunction):
   if (/^\/api\/eebus\/ingest\/?$/i.test(req.path) && vomSelbenRechner(req)) return next();
   // Der Auslöser prüft sein eigenes Token, sofern eines gesetzt ist.
   if (/^\/api\/trigger\/?$/i.test(req.path) && db.getSettingRaw("externerTriggerToken") && (req.query.token || req.headers["x-flux-token"])) return next();
+  if (ausSeitenleiste(req)) return next(); // Home Assistant hat die Anmeldung schon geprüft
   const s = sitzungVon(req);
   if (s) {
     const m = offen.get(s.id) ?? new Set<Response>(); offen.set(s.id, m); m.add(res);
@@ -128,7 +131,7 @@ export function zugriffsschutz(req: Request, res: Response, next: NextFunction):
 // Anmeldung und Status sind ohne Sitzung erreichbar, alles andere hier nicht.
 export function authOeffentlich(): Router {
   const r = express.Router();
-  r.get("/api/auth/status", (req, res) => { res.json({ ok: true, aktiv: schutzAktiv(), angemeldet: !schutzAktiv() || !!sitzungVon(req) }); });
+  r.get("/api/auth/status", (req, res) => { res.json({ ok: true, aktiv: schutzAktiv(), angemeldet: !schutzAktiv() || ausSeitenleiste(req) || !!sitzungVon(req), seitenleiste: ausSeitenleiste(req) }); });
   r.post("/api/auth/anmelden", express.json({ limit: "4kb" }), async (req, res) => {
     const ip = req.socket.remoteAddress ?? "", warte = gesperrtSek(ip), h = db.getSettingRaw(K.passwort);
     if (!h) { res.json({ ok: true }); return; }

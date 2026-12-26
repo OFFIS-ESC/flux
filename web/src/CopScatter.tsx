@@ -20,7 +20,7 @@ export function CopScatter() {
 
   useEffect(() => {
     let ab = false;
-    fetch(`/api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}`).then((r) => r.json()).then((j) => {
+    fetch(`api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}`).then((r) => r.json()).then((j) => {
       if (!ab && j.ok) { setHeiz(j.heiz ?? []); setWw(j.ww ?? []); }
     }).catch(() => {});
     return () => { ab = true; };

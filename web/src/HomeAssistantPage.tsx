@@ -8,13 +8,13 @@ import { sende } from "./wpSteuerung";
 
 // Einstellungen, Home Assistant: Verbindung zum MQTT-Broker und Auswahl der Geräte.
 interface Geraet { id: string; name: string; art: string; raum: string | null; da: boolean; an: boolean; zaehler: string[]; werte: number }
-interface Stand { konfig: { an: boolean; adresse: string; benutzer: string; praefix: string; ohne: string[]; bedienung: string[]; passwortGesetzt: boolean }; demo: boolean; verbunden: boolean; fehler: { text: string; tun?: string } | null; zuletzt: number | null; geraete: Geraet[]; bedienung: Funktion[]; letzter: { zeit: number; name: string; wert: string; ok: boolean; error?: string } | null }
+interface Stand { konfig: { an: boolean; adresse: string; benutzer: string; praefix: string; ohne: string[]; bedienung: string[]; passwortGesetzt: boolean }; app: boolean; demo: boolean; verbunden: boolean; fehler: { text: string; tun?: string } | null; zuletzt: number | null; geraete: Geraet[]; bedienung: Funktion[]; letzter: { zeit: number; name: string; wert: string; ok: boolean; error?: string } | null }
 interface Funktion { id: string; gruppe: string; name: string; hinweis: string | null; frei: boolean; gesendet: boolean }
 type Entwurf = { adresse: string; benutzer: string; praefix: string; passwort: string };
-const P = "/api/homeassistant";
+const P = "api/homeassistant";
 
 // Geräte aus Home Assistant in FLUX nutzen: Adresse und Zugriffstoken.
-interface EinStand { an: boolean; adresse: string; tokenGesetzt: boolean; verbunden: boolean; version: string | null; entitaeten: number; fehler: { text: string; tun?: string } | null }
+interface EinStand { an: boolean; app: boolean; adresse: string; tokenGesetzt: boolean; verbunden: boolean; version: string | null; entitaeten: number; fehler: { text: string; tun?: string } | null }
 function Eingang({ melde }: { melde: (m: Rueckmeldung) => void }) {
   const [d, setD] = useState<EinStand | null>(null), [e, setE] = useState<{ adresse: string; token: string } | null>(null), [busy, setBusy] = useState(false);
   const E = `${P}/eingang`, nimm = (j: any, neu = false) => { if (typeof j?.tokenGesetzt !== "boolean") return; setD(j); setE((x) => (x && !neu ? x : { adresse: j.adresse, token: "" })); };
@@ -23,14 +23,16 @@ function Eingang({ melde }: { melde: (m: Rueckmeldung) => void }) {
   const setze = async (body: object, gut: string) => { setBusy(true); const r = await sende(E, body); setBusy(false); if (r.ok) nimm(r, true); melde(r.ok ? { ok: true, text: gut } : { ok: false, text: r.error }); };
   const verbinde = async () => { setBusy(true); const r = await sende(`${E}/pruefen`, e); setBusy(false); if (!r.ok) return melde({ ok: false, text: `${r.error}. ${r.tun ?? ""}` }); await setze({ ...e, an: true }, "Verbunden. Jetzt kannst du Geräte aus Home Assistant als Quellen hinzufügen."); };
   const geaendert = e.adresse !== d.adresse || !!e.token;
+  // Als App ist FLUX schon angemeldet, Adresse und Token braucht es dann nicht.
+  const felder = <Formular><TextFeld label="Home Assistant" wert={e.adresse} platzhalter="192.168.1.5" hinweis="Adresse, ohne Angabe mit Port 8123" onChange={(adresse) => setE({ ...e, adresse })} /><GeheimFeld label="Zugriffstoken" breit wert={e.token} platzhalter={d.tokenGesetzt ? "gespeichert" : ""} onChange={(token) => setE({ ...e, token })} /></Formular>, selbst = d.app && !e.adresse.trim();
   return (
     <Karte titel="Geräte aus Home Assistant nutzen" rechts={<span className={`ui-marke${d.verbunden ? " an" : ""}`}>{d.verbunden ? "verbunden" : d.an ? "nicht verbunden" : "aus"}</span>}>
       {d.an && !d.verbunden && d.fehler && <Hinweisbox art="fehler">{d.fehler.text}. {d.fehler.tun} FLUX versucht es weiter.</Hinweisbox>}
-      {!d.tokenGesetzt && <ol className="ha-schritte"><li>Lege in Home Assistant am besten einen eigenen Benutzer für FLUX an und melde dich damit an.</li><li>Öffne unten links sein Profil, dort <i>Sicherheit, Langlebige Zugriffstoken</i>, und erzeuge ein Token.</li><li>Trage es hier zusammen mit der Adresse von Home Assistant ein.</li></ol>}
-      <Formular><TextFeld label="Home Assistant" wert={e.adresse} platzhalter="192.168.1.5" hinweis="Adresse, ohne Angabe mit Port 8123" onChange={(adresse) => setE({ ...e, adresse })} /><GeheimFeld label="Zugriffstoken" breit wert={e.token} platzhalter={d.tokenGesetzt ? "gespeichert" : ""} onChange={(token) => setE({ ...e, token })} /></Formular>
+      {!d.app && !d.tokenGesetzt && <ol className="ha-schritte"><li>Lege in Home Assistant am besten einen eigenen Benutzer für FLUX an und melde dich damit an.</li><li>Öffne unten links sein Profil, dort <i>Sicherheit, Langlebige Zugriffstoken</i>, und erzeuge ein Token.</li><li>Trage es hier zusammen mit der Adresse von Home Assistant ein.</li></ol>}
+      {d.app ? <>{!d.verbunden && !d.an && <p>FLUX läuft als App in Home Assistant und meldet sich dort selbst an.</p>}<details className="qu-mehr"><summary>Anderes Home Assistant verwenden</summary>{felder}</details></> : felder}
       {d.verbunden && <p className="ui-neben">Home Assistant {d.version}, {d.entitaeten} Entitäten. Geschaltet wird nur, was du bei einer Quelle als Schalter auswählst. Schlösser, Alarmanlagen und Tore kann FLUX nicht schalten.</p>}
       <div className="ui-reihe ui-abstand">
-        {(!d.an || geaendert) && <button type="button" className="ui-btn haupt" disabled={busy || !e.adresse.trim() || !(e.token.trim() || d.tokenGesetzt)} onClick={verbinde}>{busy ? "Einen Moment …" : d.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}</button>}
+        {(!d.an || geaendert) && <button type="button" className="ui-btn haupt" disabled={busy || !(selbst || (e.adresse.trim() && (e.token.trim() || d.tokenGesetzt)))} onClick={verbinde}>{busy ? "Einen Moment …" : d.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}</button>}
         {d.verbunden && !geaendert && <a className="ui-btn haupt" href="#/quellen" onClick={() => window.sessionStorage.setItem("fluxHaAuswahl", "1")}>Geräte hinzufügen</a>}
         {d.an && <button type="button" className="ui-btn" disabled={busy} onClick={() => setze({ an: false }, "Verbindung beendet. Quellen aus Home Assistant liefern jetzt keine Werte.")}>Verbindung beenden</button>}
       </div>
@@ -75,6 +77,11 @@ export function HomeAssistantPage() {
   const waehle = (g: Geraet, an: boolean) => { if (!d) return; const ohne = an ? d.konfig.ohne.filter((x) => x !== g.id) : [...d.konfig.ohne, g.id]; setD({ ...d, geraete: d.geraete.map((x) => (x.id === g.id ? { ...x, an } : x)) }); void tue({ ohne }, an ? `„${g.name}“ wird gesendet.` : `„${g.name}“ ist aus Home Assistant entfernt.`); };
   const gibFrei = (f: Funktion, frei: boolean) => { if (!d) return; const bedienung = frei ? [...d.konfig.bedienung, f.id] : d.konfig.bedienung.filter((x) => x !== f.id); setD({ ...d, bedienung: d.bedienung.map((x) => (x.id === f.id ? { ...x, frei } : x)) }); void tue({ bedienung }, frei ? `„${f.name}“ ist freigegeben.` : `„${f.name}“ ist gesperrt.`); };
   const k = d?.konfig, geaendert = !!k && !!e && (e.adresse !== k.adresse || e.benutzer !== k.benutzer || e.praefix !== k.praefix || !!e.passwort), an = d?.geraete.filter((g) => g.an) ?? [];
+  const zugang = e && k && <Formular>
+            <TextFeld label="MQTT-Broker" wert={e.adresse} platzhalter="192.168.1.5" hinweis="Adresse, meist die von Home Assistant" onChange={(adresse) => setE({ ...e, adresse })} />
+            <TextFeld label="Benutzer" wert={e.benutzer} platzhalter="flux" onChange={(benutzer) => setE({ ...e, benutzer })} />
+            <GeheimFeld label="Passwort" breit wert={e.passwort} platzhalter={k.passwortGesetzt ? "gespeichert" : ""} onChange={(passwort) => setE({ ...e, passwort })} />
+          </Formular>;
 
   return (
     <Seite titel="Home Assistant" info={<>
@@ -88,16 +95,12 @@ export function HomeAssistantPage() {
         {d.demo && <Hinweisbox>In der Demo gibt es keine Verbindung nach außen. Hier siehst du nur, welche Geräte FLUX senden würde.</Hinweisbox>}
         <Karte titel="Werte an Home Assistant senden" rechts={<span className={`ui-marke${d.verbunden ? " an" : ""}`}>{d.verbunden ? "verbunden" : k.an ? "nicht verbunden" : "aus"}</span>}>
           {k.an && !d.verbunden && d.fehler && <Hinweisbox art="fehler">{d.fehler.text}. {d.fehler.tun} FLUX versucht es weiter.</Hinweisbox>}
-          {!k.adresse && <ol className="ha-schritte"><li>Installiere in Home Assistant die App „Mosquitto broker“ und starte sie.</li><li>Lege dort unter <i>Einstellungen, Personen, Benutzer</i> einen Benutzer für FLUX an, zum Beispiel „flux“.</li><li>Füge unter <i>Einstellungen, Geräte &amp; Dienste</i> die Integration „MQTT“ hinzu, falls Home Assistant sie nicht schon anbietet.</li><li>Trage hier die Adresse von Home Assistant und den Benutzer ein.</li></ol>}
-          <Formular>
-            <TextFeld label="MQTT-Broker" wert={e.adresse} platzhalter="192.168.1.5" hinweis="Adresse, meist die von Home Assistant" onChange={(adresse) => setE({ ...e, adresse })} />
-            <TextFeld label="Benutzer" wert={e.benutzer} platzhalter="flux" onChange={(benutzer) => setE({ ...e, benutzer })} />
-            <GeheimFeld label="Passwort" breit wert={e.passwort} platzhalter={k.passwortGesetzt ? "gespeichert" : ""} onChange={(passwort) => setE({ ...e, passwort })} />
-          </Formular>
+          {!d.app && !k.adresse && <ol className="ha-schritte"><li>Installiere in Home Assistant die App „Mosquitto broker“ und starte sie.</li><li>Lege dort unter <i>Einstellungen, Personen, Benutzer</i> einen Benutzer für FLUX an, zum Beispiel „flux“.</li><li>Füge unter <i>Einstellungen, Geräte &amp; Dienste</i> die Integration „MQTT“ hinzu, falls Home Assistant sie nicht schon anbietet.</li><li>Trage hier die Adresse von Home Assistant und den Benutzer ein.</li></ol>}
+          {d.app ? <>{!k.an && <p>FLUX verwendet den „Mosquitto broker“ von Home Assistant und meldet sich dort selbst an. Installiere und starte ihn vorher unter <i>Einstellungen, Apps</i>.</p>}<details className="qu-mehr"><summary>Anderen MQTT-Broker verwenden</summary>{zugang}</details></> : zugang}
           <details className="qu-mehr"><summary>Erweitert</summary><Formular><TextFeld label="Discovery-Präfix" wert={e.praefix} platzhalter="homeassistant" hinweis="nur ändern, wenn es in Home Assistant geändert wurde" onChange={(praefix) => setE({ ...e, praefix })} /></Formular>
             <p className="ui-neben">Verschlüsselt geht es mit <code>mqtts://</code> vor der Adresse. Der eingebaute Broker von FLUX eignet sich nicht, weil Home Assistant MQTT 5 verlangt.</p></details>
           <div className="ui-reihe ui-abstand">
-            {(!k.an || geaendert) && <button type="button" className="ui-btn haupt" disabled={busy || d.demo || !e.adresse.trim()} onClick={verbinde}>{busy ? "Einen Moment …" : k.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}</button>}
+            {(!k.an || geaendert) && <button type="button" className="ui-btn haupt" disabled={busy || d.demo || !(d.app || e.adresse.trim())} onClick={verbinde}>{busy ? "Einen Moment …" : k.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}</button>}
             {k.an && <button type="button" className="ui-btn" disabled={busy} onClick={() => tue({ an: false }, "Verbindung beendet. Die Geräte bleiben in Home Assistant, sind dort aber nicht verfügbar.")}>Verbindung beenden</button>}
             {d.verbunden && <button type="button" className="ui-btn gefahr" disabled={busy} onClick={entfernen}>Aus Home Assistant entfernen</button>}
           </div>

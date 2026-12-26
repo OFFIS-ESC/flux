@@ -37,7 +37,7 @@ export function LadeplanerPage() {
   // würde sonst die gespeicherten Szenarien überschreiben.
   const lade = useCallback(() => {
     setLadefehler(false);
-    fetch("/api/ladeplaner/config").then((x) => x.json()).then((j) => { if (!j?.ok) throw new Error(); setBook(migrateBook(j.book ?? kopie(EMBED))); }).catch(() => setLadefehler(true));
+    fetch("api/ladeplaner/config").then((x) => x.json()).then((j) => { if (!j?.ok) throw new Error(); setBook(migrateBook(j.book ?? kopie(EMBED))); }).catch(() => setLadefehler(true));
   }, []);
   useEffect(lade, [lade]);
 
@@ -46,7 +46,7 @@ export function LadeplanerPage() {
     if (!st) return;
     const nr = ++anfrage.current; setRechnet(true);
     const t = setTimeout(async () => {
-      const j = await sende("/api/ladeplaner/solve", { st }) as any;
+      const j = await sende("api/ladeplaner/solve", { st }) as any;
       if (nr !== anfrage.current) return;
       setRechnet(false); setFehler(j.ok ? "" : j.error || "unbekannter Fehler");
       if (j.ok) { setR(j.r ?? {}); if (typeof j.r?.cash === "number" && !j.r.empty && !j.r.infeasible) setKosten((k) => ({ ...k, [sc.id]: j.r.cash })); }
@@ -55,10 +55,10 @@ export function LadeplanerPage() {
   }, [stKey, sc?.id]);
 
   // Speichern kurz nach der letzten Änderung, beim Verlassen der Seite sofort.
-  const speichere = useCallback(async (b: any) => { offen.current = null; const j = await sende("/api/ladeplaner/config", { book: b }); if (!j.ok) setM({ ok: false, text: `Nicht gespeichert: ${j.error}` }); }, []);
+  const speichere = useCallback(async (b: any) => { offen.current = null; const j = await sende("api/ladeplaner/config", { book: b }); if (!j.ok) setM({ ok: false, text: `Nicht gespeichert: ${j.error}` }); }, []);
   useEffect(() => { if (!book || !geaendert.current) return; offen.current = book; const t = setTimeout(() => speichere(book), 700); return () => clearTimeout(t); }, [book, speichere]);
   useEffect(() => {
-    const f = () => { if (offen.current) { fetch("/api/ladeplaner/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ book: offen.current }), keepalive: true }).catch(() => {}); offen.current = null; } };
+    const f = () => { if (offen.current) { fetch("api/ladeplaner/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ book: offen.current }), keepalive: true }).catch(() => {}); offen.current = null; } };
     window.addEventListener("pagehide", f); return () => { window.removeEventListener("pagehide", f); f(); };
   }, []);
 

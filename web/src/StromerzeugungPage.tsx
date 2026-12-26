@@ -36,11 +36,11 @@ export function StromerzeugungPage() {
 
   useEffect(() => {
     let ab = false;
-    fetch(`/api/pv/day?date=${date}`).then((r) => (r.ok ? r.json() : null))
+    fetch(`api/pv/day?date=${date}`).then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (!ab) setTag({ date, series: (d?.series ?? []).filter((s: PvDaySerie) => s.summe > 0) }); })
       .catch(() => { if (!ab) setTag({ date, series: [] }); });
     // Gespeicherte Prognose des Tages (auch für vergangene Tage).
-    fetch(`/api/pvanlagen/prognose?date=${date}`).then((r) => (r.ok ? r.json() : null))
+    fetch(`api/pvanlagen/prognose?date=${date}`).then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (!ab) setForecast(j?.ok && j.vorhanden && Array.isArray(j.gesamtSlots) ? { slots: j.gesamtSlots, remaining: j.remainingKwh ?? 0, total: j.kwhTotal ?? 0 } : null); })
       .catch(() => { if (!ab) setForecast(null); });
     return () => { ab = true; };
@@ -50,14 +50,14 @@ export function StromerzeugungPage() {
   useEffect(() => {
     if (!istHeute) { setSkalierung(null); return; }
     let ab = false;
-    fetch("/api/pvanlagen/prognose/skalierung").then((r) => (r.ok ? r.json() : null))
+    fetch("api/pvanlagen/prognose/skalierung").then((r) => (r.ok ? r.json() : null))
       .then((j) => { if (!ab && j?.ok) setSkalierung({ faktor: j.faktor, prozent: j.prozent, vorhanden: j.vorhanden, aktiv: !!j.aktiv }); }).catch(() => {});
     return () => { ab = true; };
   }, [istHeute]);
 
   useEffect(() => {
     let ab = false;
-    fetch(`/api/pv/month?month=${month}`).then((r) => (r.ok ? r.json() : null))
+    fetch(`api/pv/month?month=${month}`).then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (!ab) setMonat({ month, anlagen: d?.anlagen ?? [], rows: d?.rows ?? [] }); })
       .catch(() => { if (!ab) setMonat({ month, anlagen: [], rows: [] }); });
     return () => { ab = true; };

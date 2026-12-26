@@ -17,7 +17,7 @@ const NAME: Record<Block, string> = { stromtarif: "Stromtarif", modul1: "Modul 1
 export const rund = (v: number) => Math.round(v * 1e6) / 1e6;
 const nackt = (l: Zeitraum[]) => sortiert(l).map(({ gueltigAb, werte }) => ({ gueltigAb, werte }));
 async function ladeZeiten(bloecke: readonly Block[]): Promise<Zeiten> {
-  const l = await Promise.all(bloecke.map(async (b) => { const r = await fetch(`/api/perioden/${b}`), j = await r.json(); if (!r.ok || !Array.isArray(j) || !j.length) throw new Error(); return [b, j.map((z: any, i: number) => ({ id: `${b}${i}`, gueltigAb: z.gueltigAb, werte: z.werte }))]; }));
+  const l = await Promise.all(bloecke.map(async (b) => { const r = await fetch(`api/perioden/${b}`), j = await r.json(); if (!r.ok || !Array.isArray(j) || !j.length) throw new Error(); return [b, j.map((z: any, i: number) => ({ id: `${b}${i}`, gueltigAb: z.gueltigAb, werte: z.werte }))]; }));
   return Object.fromEntries(l) as Zeiten;
 }
 function pruefe(bloecke: readonly Block[], z: Zeiten): string | null {
@@ -55,8 +55,8 @@ export function useTarif<Z extends object = never>(titel: string, bloecke: reado
     try {
       const jetzt = await ladeZeiten(bloecke);
       if (bloecke.some((b) => JSON.stringify(nackt(jetzt[b])) !== JSON.stringify(nackt(stand[b]))) && !window.confirm("Die Tarifdaten wurden inzwischen an anderer Stelle geändert. Mit deinem Stand überschreiben?")) { setBusy(false); return; }
-      for (const b of bloecke) if (!fehltext && JSON.stringify(nackt(entwurf.zeiten[b])) !== JSON.stringify(nackt(jetzt[b]))) { const r = await sende(`/api/perioden/${b}`, { perioden: nackt(entwurf.zeiten[b]) }); if (!r.ok) fehltext = r.error ?? "unbekannter Fehler"; }
-      if (!fehltext && entwurf.zusatz) { const r = await sende("/api/energySettings", entwurf.zusatz); if (!r.ok) fehltext = r.error ?? "unbekannter Fehler"; }
+      for (const b of bloecke) if (!fehltext && JSON.stringify(nackt(entwurf.zeiten[b])) !== JSON.stringify(nackt(jetzt[b]))) { const r = await sende(`api/perioden/${b}`, { perioden: nackt(entwurf.zeiten[b]) }); if (!r.ok) fehltext = r.error ?? "unbekannter Fehler"; }
+      if (!fehltext && entwurf.zusatz) { const r = await sende("api/energySettings", entwurf.zusatz); if (!r.ok) fehltext = r.error ?? "unbekannter Fehler"; }
     } catch { fehltext = "FLUX ist nicht erreichbar."; }
     if (!fehltext) { setStand(entwurf.zeiten); setEntwurf(null); }
     setM(fehltext ? { ok: false, text: `Nicht vollständig gespeichert: ${fehltext}` } : { ok: true, text: "Gespeichert." }); setBusy(false);

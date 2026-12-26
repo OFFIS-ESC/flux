@@ -19,7 +19,7 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
   const [text, setText] = useState<string | null>(null);
   const [check, setCheck] = useState<Record<string, { ok: boolean; error?: string }>>({});
   const [neu, setNeu] = useState(-1);
-  useEffect(() => { fetch("/api/exthems/groessen").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.groessen) setKatalog(d.groessen); }).catch(() => {}); }, []);
+  useEffect(() => { fetch("api/exthems/groessen").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d?.groessen) setKatalog(d.groessen); }).catch(() => {}); }, []);
   const topics = sink.extHemsTopics ?? [], formeln = sink.extHemsFormeln ?? [];
   const alle: Groesse[] = [...katalog, ...formeln.map((f) => ({ id: f.id, name: f.name, einheit: f.einheit, beschreibung: `Formel: ${f.formel}` }))];
   const g = (id: string) => alle.find((x) => x.id === id);
@@ -55,13 +55,13 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
         {formeln.map((f, i) => { const c = check[f.id]; return <div key={f.id} className="lp-teil"><Formular>
           <TextFeld label="Name" wert={f.name} onChange={(name) => formel(i, { name })} /><TextFeld label="Einheit" wert={f.einheit} onChange={(einheit) => formel(i, { einheit })} /><TextFeld label="Formel" breit wert={f.formel} onChange={(v) => { formel(i, { formel: v }); setCheck(({ [f.id]: _, ...r }) => r); }} /></Formular>
           {c && (c.ok ? <div className="ui-gut">Formel ist gültig</div> : <Hinweisbox art="fehler">{c.error ?? "Die Formel ist ungültig"}</Hinweisbox>)}
-          <div className="ui-reihe" style={{ marginTop: 8 }}><button type="button" className="ui-btn" onClick={async () => { const r = await sende("/api/exthems/formel/check", { formel: f.formel }); setCheck((x) => ({ ...x, [f.id]: r })); }}>Formel prüfen</button>
+          <div className="ui-reihe" style={{ marginTop: 8 }}><button type="button" className="ui-btn" onClick={async () => { const r = await sende("api/exthems/formel/check", { formel: f.formel }); setCheck((x) => ({ ...x, [f.id]: r })); }}>Formel prüfen</button>
             <button type="button" className="ui-btn gefahr" onClick={() => onChange({ extHemsFormeln: formeln.filter((_, k) => k !== i), extHemsTopics: topics.map((t) => ({ ...t, groessen: t.groessen.filter((x) => x !== f.id) })) })}>Löschen</button></div></div>; })}
         <button type="button" className="ui-btn" style={{ marginTop: 8 }} onClick={() => onChange({ extHemsFormeln: [...formeln, { id: `formel_${Date.now().toString(36)}`, name: "Neuer Wert", einheit: "W", formel: "" }] })}>Neue Formel</button>
       </details>
       <details className="qu-mehr"><summary>Beschreibung zum Weitergeben</summary>
         <p className="ui-neben">Erklärt dem Empfänger, welches Topic welche Werte liefert.</p>
-        <button type="button" className="ui-btn" onClick={async () => { const r = await sende("/api/exthems/beschreibung", { sink }) as any; setText(r.ok ? r.text : `Fehler: ${r.error}`); }}>Beschreibung erzeugen</button>
+        <button type="button" className="ui-btn" onClick={async () => { const r = await sende("api/exthems/beschreibung", { sink }) as any; setText(r.ok ? r.text : `Fehler: ${r.error}`); }}>Beschreibung erzeugen</button>
         {text != null && <textarea className="ui-eingabe ui-lang" style={{ width: "100%", marginTop: 8 }} aria-label="Beschreibung" rows={12} readOnly value={text} onFocus={(e) => e.currentTarget.select()} />}
       </details>
     </>

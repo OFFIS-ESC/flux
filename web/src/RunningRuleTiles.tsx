@@ -98,30 +98,30 @@ export function RunningRuleTiles() {
 
   // Kacheln laden.
   const loadTiles = useCallback(() => {
-    fetch("/api/overviewtiles").then((r) => r.json())
+    fetch("api/overviewtiles").then((r) => r.json())
       .then((d) => { if (d?.ok && Array.isArray(d.tiles)) setTiles(d.tiles); }).catch(() => {});
   }, []);
   const saveTiles = useCallback((next: OverviewTile[]) => {
     setTiles(next);
-    void befehl("/api/overviewtiles", { tiles: next }, "Kacheln nicht gespeichert");
+    void befehl("api/overviewtiles", { tiles: next }, "Kacheln nicht gespeichert");
   }, []);
 
   // Regel-Status + schaltbare Quellen + deren Zustände laden.
   const loadData = useCallback(() => {
     Promise.all([
-      fetch("/api/rules").then((r) => r.json()).catch(() => []),
-      fetch("/api/rules/running").then((r) => r.json()).catch(() => []),
-      fetch("/api/switchable").then((r) => r.json()).catch(() => []),
-      fetch("/api/state").then((r) => r.json()).catch(() => null),
-      fetch("/api/hue/devices").then((r) => r.json()).catch(() => null),
-      fetch("/api/ccu/devices").then((r) => r.json()).catch(() => null),
-      fetch("/api/klima/devices").then((r) => r.json()).catch(() => null),
-      fetch("/api/vallox/devices").then((r) => r.json()).catch(() => null),
-      fetch("/api/prusa/devices").then((r) => r.json()).catch(() => null),
-      fetch("/api/air/devices").then((r) => r.json()).catch(() => null),
-      fetch("/api/evcc/devices").then((r) => r.json()).catch(() => null),
-      fetch("/api/fuel/devices").then((r) => r.json()).catch(() => null),
-      fetch("/api/wp/live").then((r) => r.json()).catch(() => null),
+      fetch("api/rules").then((r) => r.json()).catch(() => []),
+      fetch("api/rules/running").then((r) => r.json()).catch(() => []),
+      fetch("api/switchable").then((r) => r.json()).catch(() => []),
+      fetch("api/state").then((r) => r.json()).catch(() => null),
+      fetch("api/hue/devices").then((r) => r.json()).catch(() => null),
+      fetch("api/ccu/devices").then((r) => r.json()).catch(() => null),
+      fetch("api/klima/devices").then((r) => r.json()).catch(() => null),
+      fetch("api/vallox/devices").then((r) => r.json()).catch(() => null),
+      fetch("api/prusa/devices").then((r) => r.json()).catch(() => null),
+      fetch("api/air/devices").then((r) => r.json()).catch(() => null),
+      fetch("api/evcc/devices").then((r) => r.json()).catch(() => null),
+      fetch("api/fuel/devices").then((r) => r.json()).catch(() => null),
+      fetch("api/wp/live").then((r) => r.json()).catch(() => null),
     ]).then(([all, running, sw, state, hue, ccu, klima, vallox, prusa, air, evcc, fuel, wp]: any[]) => {
       const runById = new Map((running ?? []).map((r: any) => [r.id, r]));
       const rm = new Map<string, RunningRule>();
@@ -152,7 +152,7 @@ export function RunningRuleTiles() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/tilefolders").then((r) => r.json())
+    fetch("api/tilefolders").then((r) => r.json())
       .then((d) => { if (d?.ok && Array.isArray(d.folders?.[BEREICH])) setFolders(d.folders[BEREICH]); }).catch(() => {});
   }, []);
   useEffect(() => { loadTiles(); }, [loadTiles]);
@@ -165,22 +165,22 @@ export function RunningRuleTiles() {
 
   const saveFolders = useCallback((next: TileFolder[]) => {
     setFolders(next);
-    void befehl("/api/tilefolders", { bereich: BEREICH, folders: next }, "Ordner nicht gespeichert");
+    void befehl("api/tilefolders", { bereich: BEREICH, folders: next }, "Ordner nicht gespeichert");
   }, []);
 
   const schicke = (pfad: string, body: unknown, was: string, ms = 800) => void befehl(pfad, body, `${was} nicht ausgeführt`).then(() => setTimeout(loadData, ms));
-  function triggerRule(id: string, start: boolean) { schicke(`/api/rules/${id}/trigger`, { start }, `„${rules.get(id)?.name ?? "Regel"}“`, 0); }
-  function schalteShelly(sourceId: string, on: boolean, channel?: number) { schicke("/api/switch/test", { sourceId, channel, on }, `„${switchables.find((x) => x.id === sourceId)?.label ?? "Schalten"}“`); }
+  function triggerRule(id: string, start: boolean) { schicke(`api/rules/${id}/trigger`, { start }, `„${rules.get(id)?.name ?? "Regel"}“`, 0); }
+  function schalteShelly(sourceId: string, on: boolean, channel?: number) { schicke("api/switch/test", { sourceId, channel, on }, `„${switchables.find((x) => x.id === sourceId)?.label ?? "Schalten"}“`); }
   function schalteHue(sourceId: string, serviceId: string, on: boolean) {
     setHueDevs((prev) => prev.map((d: any) => d.serviceId === serviceId ? { ...d, on } : d));
-    schicke("/api/hue/switch", { sourceId, serviceId, on }, "Licht", 1200);
+    schicke("api/hue/switch", { sourceId, serviceId, on }, "Licht", 1200);
   }
-  function faerbeHue(sourceId: string, serviceId: string, colorX: number, colorY: number) { schicke("/api/hue/switch", { sourceId, serviceId, on: true, colorX, colorY }, "Lichtfarbe"); }
-  function dimmeHue(sourceId: string, serviceId: string, brightness: number) { schicke("/api/hue/switch", { sourceId, serviceId, on: true, brightness }, "Helligkeit"); }
-  function schalteHm(sourceId: string, iseId: string, wert: boolean | number | string) { schicke("/api/ccu/switch", { sourceId, iseId, wert }, "Schaltbefehl"); }
-  function setzeAlarm(sourceId: string, modus: string) { schicke("/api/ccu/alarm", { sourceId, modus }, "Alarmanlage", 1500); }
-  function setzeKlima(sourceId: string, feld: string, wert: unknown) { schicke("/api/klima/set", { sourceId, feld, wert }, "Klimaanlage", 1500); }
-  function setzeVallox(sourceId: string, feld: string, wert: unknown) { schicke("/api/vallox/set", { sourceId, feld, wert }, "Lüftung", 1500); }
+  function faerbeHue(sourceId: string, serviceId: string, colorX: number, colorY: number) { schicke("api/hue/switch", { sourceId, serviceId, on: true, colorX, colorY }, "Lichtfarbe"); }
+  function dimmeHue(sourceId: string, serviceId: string, brightness: number) { schicke("api/hue/switch", { sourceId, serviceId, on: true, brightness }, "Helligkeit"); }
+  function schalteHm(sourceId: string, iseId: string, wert: boolean | number | string) { schicke("api/ccu/switch", { sourceId, iseId, wert }, "Schaltbefehl"); }
+  function setzeAlarm(sourceId: string, modus: string) { schicke("api/ccu/alarm", { sourceId, modus }, "Alarmanlage", 1500); }
+  function setzeKlima(sourceId: string, feld: string, wert: unknown) { schicke("api/klima/set", { sourceId, feld, wert }, "Klimaanlage", 1500); }
+  function setzeVallox(sourceId: string, feld: string, wert: unknown) { schicke("api/vallox/set", { sourceId, feld, wert }, "Lüftung", 1500); }
   function fuehreSzeneAus(actions: SceneAction[]) {
     for (const a of actions) {
       if (a.art === "shelly" && a.sourceId) schalteShelly(a.sourceId, a.on === true, a.channel);

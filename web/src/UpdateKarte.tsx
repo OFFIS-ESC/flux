@@ -17,11 +17,11 @@ function useAktionen() {
     if (r.ok && r.einspielen) setS(r as UpdateStand); else { setFehler(r.error ?? "unbekannter Fehler"); void updateNeuLaden(); }
     setBusy(false);
   };
-  const installieren = () => { if (s && window.confirm(`Version ${s.neueste} jetzt einspielen? FLUX sichert vorher deine Daten und ist etwa eine Minute nicht erreichbar. In dieser Zeit laufen keine Regeln.`)) void tue("/api/update/installieren"); };
+  const installieren = () => { if (s && window.confirm(`Version ${s.neueste} jetzt einspielen? FLUX sichert vorher deine Daten und ist etwa eine Minute nicht erreichbar. In dieser Zeit laufen keine Regeln.`)) void tue("api/update/installieren"); };
   const paket = async (datei: File, ohneSignatur = false): Promise<void> => {
     if (!ohneSignatur && !window.confirm(`„${datei.name}“ einspielen? Nimm nur Pakete aus einer Quelle, der du vertraust. FLUX sichert vorher deine Daten und ist etwa eine Minute nicht erreichbar.`)) return;
     setBusy(true); setFehler(null); window.setTimeout(updateNeuLaden, 500);
-    try { const r = await fetch("/api/update/paket", { method: "POST", headers: { "Content-Type": "application/zip", ...(ohneSignatur ? { "X-Flux-Ohne-Signatur": "ja" } : {}) }, body: datei }), j = await r.json(); if (r.ok && j.einspielen) setS(j);
+    try { const r = await fetch("api/update/paket", { method: "POST", headers: { "Content-Type": "application/zip", ...(ohneSignatur ? { "X-Flux-Ohne-Signatur": "ja" } : {}) }, body: datei }), j = await r.json(); if (r.ok && j.einspielen) setS(j);
       else if (j.ohneSignatur && window.confirm("Das Paket ist nicht signiert. FLUX kann nicht prüfen, ob es vom FLUX-Projekt stammt. Spiele es nur ein, wenn du es selbst gebaut hast. Trotzdem einspielen?")) return void (await paket(datei, true));
       else setFehler(j.error ?? "unbekannter Fehler"); }
     catch { setFehler("Das Hochladen wurde abgebrochen."); }
@@ -61,7 +61,7 @@ export function UpdateBanner({ navigate }: { navigate: (r: string) => void }) {
   if (ergebnis || f) return (
     <section className={`up-banner${!f && ergebnis?.ok ? "" : " warnung"}`} aria-label="Update">
       <p>{f ? <><b>Das Update wurde nicht eingespielt.</b> {f}</> : ergebnis!.ok ? <b>FLUX läuft jetzt mit Version {ergebnis!.nach}.</b> : <><b>Das Update auf {ergebnis!.nach} hat nicht geklappt.</b> FLUX läuft wieder mit {ergebnis!.von}, deine Daten sind auf dem Stand vor dem Update. {ergebnis!.grund}</>}</p>
-      <div className="ui-reihe"><button type="button" className="ui-btn" disabled={busy} onClick={() => tue("/api/update/gesehen", { was: "ergebnis" })}>Verstanden</button></div>
+      <div className="ui-reihe"><button type="button" className="ui-btn" disabled={busy} onClick={() => tue("api/update/gesehen", { was: "ergebnis" })}>Verstanden</button></div>
     </section>
   );
   if (!s.verfuegbar || s.ausgeblendet) return null;
@@ -71,7 +71,7 @@ export function UpdateBanner({ navigate }: { navigate: (r: string) => void }) {
       <Neues s={s} />
       <div className="ui-reihe">
         {moeglich && s.paket ? <button type="button" className="ui-btn haupt" disabled={busy} onClick={installieren}>{busy ? "Einen Moment …" : "Jetzt einspielen"}</button> : <button type="button" className="ui-btn haupt" onClick={() => navigate("hilfe-ueber")}>So geht das Update</button>}
-        <button type="button" className="ui-btn" disabled={busy} onClick={() => tue("/api/update/gesehen", { was: "version" })}>Ausblenden</button>
+        <button type="button" className="ui-btn" disabled={busy} onClick={() => tue("api/update/gesehen", { was: "version" })}>Ausblenden</button>
       </div>
     </section>
   );
@@ -94,7 +94,7 @@ export function UpdateKarte() {
           {moeglich && !s.paket && <p className="ui-neben">Zu dieser Version gibt es noch kein fertiges Paket. Versuche es später noch einmal.</p>}
           <p className="ui-neben zg-link">Einstellungen und Messdaten bleiben erhalten. <a href={s.url} target="_blank" rel="noopener noreferrer">Version auf GitHub ansehen</a></p>
         </> : <p>Installiert ist {s.aktuell}.{s.fehler ? "" : s.neueste ? " Das ist die neueste Version." : s.geprueft ? " Auf GitHub ist noch keine Version veröffentlicht." : ""}</p>}
-        {hindernis === "container" && <><h4 className="ui-zwischentitel">Aktualisieren mit Docker</h4><p>Im Ordner mit der <code>docker-compose.yml</code>:<code className="zg-schluessel">docker compose pull && docker compose up -d</code></p><p className="ui-neben">Wie das regelmäßig von selbst läuft, steht im Handbuch unter „Docker“.</p></>}
+        {s.art === "homeassistant" ? s.verfuegbar && <p>In Home Assistant unter <i>Einstellungen, Apps, FLUX</i> auf „Aktualisieren“ tippen. Es kann etwas dauern, bis die Version dort erscheint.</p> : hindernis === "container" && <><h4 className="ui-zwischentitel">Aktualisieren mit Docker</h4><p>Im Ordner mit der <code>docker-compose.yml</code>:<code className="zg-schluessel">docker compose pull && docker compose up -d</code></p><p className="ui-neben">Wie das regelmäßig von selbst läuft, steht im Handbuch unter „Docker“.</p></>}
         {hindernis === "starter" && <Hinweisbox>Damit du Updates hier einspielen kannst und FLUX nach einem Rechnerneustart von selbst startet, richte es einmal dauerhaft ein. Rufe dazu im Ordner von FLUX im Terminal auf:<code className="zg-schluessel">bash einrichten.sh</code></Hinweisbox>}
         {hindernis === "passwort" && <Hinweisbox>Zum Einspielen von Updates braucht FLUX ein Passwort. Sonst könnte jedes Gerät im Heimnetz ein fremdes Programm einspielen. <a href="#/zugriff">Passwort festlegen</a></Hinweisbox>}
         {moeglich && <details className="qu-mehr"><summary>Paket von Hand einspielen</summary>
@@ -103,8 +103,8 @@ export function UpdateKarte() {
         </details>}
       </>}
       {s.fehler && <Hinweisbox>Die Suche hat nicht geklappt: {s.fehler}. FLUX läuft normal weiter.</Hinweisbox>}
-      <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn" disabled={busy || !!lauf} onClick={() => tue("/api/update/suchen")}>{busy ? "Einen Moment …" : "Jetzt suchen"}</button>{zeit && <span className="ui-neben">Zuletzt geprüft: {zeit}</span>}</div>
-      <div className="ui-reihe ui-abstand"><Schalter an={s.an} label="Täglich nach Updates suchen" disabled={busy} onChange={(an) => tue("/api/update/einstellung", { an })} /><span>Täglich nach Updates suchen</span></div>
+      <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn" disabled={busy || !!lauf} onClick={() => tue("api/update/suchen")}>{busy ? "Einen Moment …" : "Jetzt suchen"}</button>{zeit && <span className="ui-neben">Zuletzt geprüft: {zeit}</span>}</div>
+      <div className="ui-reihe ui-abstand"><Schalter an={s.an} label="Täglich nach Updates suchen" disabled={busy} onChange={(an) => tue("api/update/einstellung", { an })} /><span>Täglich nach Updates suchen</span></div>
       <p className="ui-neben zg-link">Dafür fragt FLUX bei GitHub nach der neuesten Version. Eingespielt wird erst, wenn du es auslöst. Eine Nachricht aufs Handy stellst du unter <a href="#/benachrichtigungen">Benachrichtigungen</a> ein.</p>
     </Karte>
   );

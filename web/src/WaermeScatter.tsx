@@ -16,7 +16,7 @@ export function WaermeScatter() {
   const [pts, setPts] = useState<Punkt[]>([]);
   useEffect(() => {
     let ab = false;
-    fetch(`/api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}`).then((r) => r.json()).then((j) => { if (!ab && j.ok) setPts(j.waermeHeiz ?? []); }).catch(() => {});
+    fetch(`api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}`).then((r) => r.json()).then((j) => { if (!ab && j.ok) setPts(j.waermeHeiz ?? []); }).catch(() => {});
     return () => { ab = true; };
   }, [von, bis]);
   const reg = useMemo(() => regression(pts.map((p) => ({ x: p.temp, y: p.waerme }))), [pts]);

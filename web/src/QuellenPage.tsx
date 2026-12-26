@@ -28,16 +28,16 @@ export function QuellenPage() {
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
   const [haDa, setHaDa] = useState(false), [haAuf, setHaAuf] = useState(false);
-  useEffect(() => { fetch("/api/homeassistant/eingang").then((r) => r.json()).then((j) => { setHaDa(!!j.an); if (j.an && window.sessionStorage.getItem("fluxHaAuswahl")) { window.sessionStorage.removeItem("fluxHaAuswahl"); setHaAuf(true); } }).catch(() => {}); }, []);
+  useEffect(() => { fetch("api/homeassistant/eingang").then((r) => r.json()).then((j) => { setHaDa(!!j.an); if (j.an && window.sessionStorage.getItem("fluxHaAuswahl")) { window.sessionStorage.removeItem("fluxHaAuswahl"); setHaAuf(true); } }).catch(() => {}); }, []);
 
   // Schlägt das Laden fehl, bleibt die Seite gesperrt: Sonst würde Speichern alle
   // Quellen durch eine leere Liste ersetzen.
-  const lade = useCallback(async () => { setFehler(false); try { const l = await hole("/api/sources"); if (!Array.isArray(l)) throw new Error(); setStand(l); } catch { setFehler(true); } }, []);
+  const lade = useCallback(async () => { setFehler(false); try { const l = await hole("api/sources"); if (!Array.isArray(l)) throw new Error(); setStand(l); } catch { setFehler(true); } }, []);
   useEffect(() => {
     lade();
-    hole("/api/rooms").then((l) => setRaeume(Array.isArray(l) ? l : null)).catch(() => {});
-    hole("/api/profiles").then((d) => setProfile((d.profiles ?? []).map((p: any) => p.name))).catch(() => {});
-    hole("/api/genprofiles").then((d) => setErzeugung((d.profiles ?? []).map((p: any) => p.name))).catch(() => {});
+    hole("api/rooms").then((l) => setRaeume(Array.isArray(l) ? l : null)).catch(() => {});
+    hole("api/profiles").then((d) => setProfile((d.profiles ?? []).map((p: any) => p.name))).catch(() => {});
+    hole("api/genprofiles").then((d) => setErzeugung((d.profiles ?? []).map((p: any) => p.name))).catch(() => {});
   }, [lade]);
 
   const l = entwurf ?? stand ?? [];
@@ -53,13 +53,13 @@ export function QuellenPage() {
     if (konflikt) return setM({ ok: false, text: "Nicht gespeichert. Bitte zuerst den Hinweis zu den Netz-Quellen oben auf der Seite beheben." });
     setBusy(true);
     try {
-      const jetzt = await hole("/api/sources");
+      const jetzt = await hole("api/sources");
       if (JSON.stringify(jetzt) !== JSON.stringify(stand) && !window.confirm("Die Quellen wurden inzwischen an anderer Stelle geändert. Trotzdem speichern und diese Änderungen überschreiben?")) { setBusy(false); return; }
     } catch { setM({ ok: false, text: "Nicht gespeichert: FLUX ist nicht erreichbar." }); setBusy(false); return; }
-    const r = await sende("/api/sources", { sources: entwurf });
+    const r = await sende("api/sources", { sources: entwurf });
     if (r.ok) {
       const neueRaeume = raeume ? [...new Set(entwurf.map((s) => s.room?.trim()).filter((x): x is string => !!x && !raeume.includes(x)))] : [];
-      if (raeume && neueRaeume.length) { const alle = [...raeume, ...neueRaeume]; if ((await sende("/api/rooms", { rooms: alle })).ok) setRaeume(alle); }
+      if (raeume && neueRaeume.length) { const alle = [...raeume, ...neueRaeume]; if ((await sende("api/rooms", { rooms: alle })).ok) setRaeume(alle); }
       setStand(entwurf); setEntwurf(null); setNeu(""); lade();
     }
     setM(r.ok ? { ok: true, text: "Quellen gespeichert." } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); setBusy(false);

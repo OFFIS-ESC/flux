@@ -23,7 +23,7 @@ export function DebugPage() {
   const [n, setN] = useState(50);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
-  const lade = useCallback(async () => { try { const r = await fetch(`/api/logs?min=${ab}&limit=2000`), j = await r.json(); if (!r.ok || !Array.isArray(j.logs)) throw new Error(); setD(j); setFehler(false); } catch { setFehler(true); } }, [ab]);
+  const lade = useCallback(async () => { try { const r = await fetch(`api/logs?min=${ab}&limit=2000`), j = await r.json(); if (!r.ok || !Array.isArray(j.logs)) throw new Error(); setD(j); setFehler(false); } catch { setFehler(true); } }, [ab]);
   useEffect(() => { lade(); if (!laufend) return; const t = setInterval(lade, 4000); return () => clearInterval(t); }, [lade, laufend]);
   useEffect(() => setN(50), [ab, quelle, suche]);
 
@@ -43,8 +43,8 @@ export function DebugPage() {
       </Karte>
       <Karte titel="Aufzeichnung">
         <div className="ui-wahlzeile"><div className="ui-schritt-text">Anzeige laufend aktualisieren</div><Schalter an={laufend} label="Anzeige laufend aktualisieren" onChange={setLaufend} /></div>
-        {d && <Formular><WahlFeld label="Speichern ab" wert={d.minStoreLevel} optionen={STUFEN.map((x) => [x.v, x.l] as [number, string])} hinweis="„Details“ nur zur Fehlersuche wählen, dabei verdrängen viele Meldungen schnell die älteren" onChange={(level) => tue(sende("/api/logs/level", { level }), "Einstellung gespeichert.")} /></Formular>}
-        <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn" disabled={!liste.length} onClick={() => speichereDatei(new Blob([liste.map((l) => `${l.ts}\t${stufe(l.level).id}\t${l.source}\t${l.msg}`).join("\n")], { type: "text/plain" }), `flux-meldungen-${isoLokal()}.txt`)}>Angezeigte herunterladen</button><button type="button" className="ui-btn gefahr" onClick={() => { if (window.confirm("Alle Meldungen löschen?")) tue(sende("/api/logs", undefined, "DELETE"), "Meldungen gelöscht."); }}>Alle löschen</button></div>
+        {d && <Formular><WahlFeld label="Speichern ab" wert={d.minStoreLevel} optionen={STUFEN.map((x) => [x.v, x.l] as [number, string])} hinweis="„Details“ nur zur Fehlersuche wählen, dabei verdrängen viele Meldungen schnell die älteren" onChange={(level) => tue(sende("api/logs/level", { level }), "Einstellung gespeichert.")} /></Formular>}
+        <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn" disabled={!liste.length} onClick={() => speichereDatei(new Blob([liste.map((l) => `${l.ts}\t${stufe(l.level).id}\t${l.source}\t${l.msg}`).join("\n")], { type: "text/plain" }), `flux-meldungen-${isoLokal()}.txt`)}>Angezeigte herunterladen</button><button type="button" className="ui-btn gefahr" onClick={() => { if (window.confirm("Alle Meldungen löschen?")) tue(sende("api/logs", undefined, "DELETE"), "Meldungen gelöscht."); }}>Alle löschen</button></div>
       </Karte>
       <Meldung m={m} onZu={zu} />
     </Seite>

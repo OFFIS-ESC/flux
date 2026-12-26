@@ -93,7 +93,7 @@ export function WpFahrplanPage() {
   const [busy, setBusy] = useState(false);
 
   const laden = useCallback(async () => {
-    try { const j = await fetch("/api/heishamon/schedule").then((r) => r.json()); if (j.ok) { setGespeichert(j.schedule ?? []); setAktiv(j.aktiv === true); return (j.schedule ?? []) as Schaltpunkt[]; } } catch { /* Meldung unten */ }
+    try { const j = await fetch("api/heishamon/schedule").then((r) => r.json()); if (j.ok) { setGespeichert(j.schedule ?? []); setAktiv(j.aktiv === true); return (j.schedule ?? []) as Schaltpunkt[]; } } catch { /* Meldung unten */ }
     return null;
   }, []);
   useEffect(() => { laden(); }, [laden]);
@@ -110,7 +110,7 @@ export function WpFahrplanPage() {
 
   const schreibe = async (neu: Schaltpunkt[], text: string) => {
     setBusy(true);
-    const r = await sende("/api/heishamon/schedule", { schedule: neu });
+    const r = await sende("api/heishamon/schedule", { schedule: neu });
     if (r.ok) { await laden(); setEntwurf(null); setOffen(null); }
     setMeldung(r.ok ? { ok: true, text } : { ok: false, text: `Nicht gespeichert: ${r.error}` });
     setBusy(false);
@@ -123,7 +123,7 @@ export function WpFahrplanPage() {
   };
   const schalte = async (on: boolean) => {
     setBusy(true);
-    const r = await sende("/api/heishamon/schedule/active", { on });
+    const r = await sende("api/heishamon/schedule/active", { on });
     if (r.ok) setAktiv(on);
     setMeldung(r.ok ? { ok: true, text: on ? "Fahrplan eingeschaltet. FLUX stellt jetzt den Zustand her, der laut Plan gerade gilt." : "Fahrplan ausgeschaltet. Die Wärmepumpe bleibt im jetzigen Zustand." } : { ok: false, text: `Nicht umgeschaltet: ${r.error}` });
     setBusy(false);

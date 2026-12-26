@@ -610,6 +610,19 @@ Eine in FLUX deaktivierte Quelle ist in Home Assistant „nicht verfügbar“. E
 *Gesendete Geräte* abgewählte verschwindet dort. Wurden viele Messwerte umbenannt, hilft *Aus Home Assistant entfernen* und neu
 verbinden. Der Zugang zum Broker und das Zugriffstoken sind in den exportierten Einstellungen im Klartext enthalten.
 
+### Als App in Home Assistant
+
+FLUX läuft auch als App in Home Assistant OS. Trage dort unter *Einstellungen, Apps, App installieren, Repositorys* die
+Adresse `https://github.com/OFFIS-ESC/flux#home-assistant` ein und installiere „FLUX“. Was dabei anders ist:
+
+- FLUX erscheint in der Seitenleiste, sichtbar nur für Administratoren. Ein Passwort ist dort nicht nötig. Direkt im
+  Heimnetz ist FLUX zusätzlich unter Port 3000 erreichbar, lege dafür unter *Zugriffsschutz* ein Passwort fest.
+- Adresse, Token und Broker-Zugang entfallen, überall genügt *Prüfen und verbinden*.
+- Der eingebaute MQTT-Broker von FLUX ist aus, weil meist schon der „Mosquitto broker“ läuft. Für Geräte, die ihn
+  brauchen, schaltest du ihn in der Konfiguration der App ein. Er hat dort den Port 1884.
+- Aktualisiert und gesichert wird FLUX über Home Assistant. Während der Sicherung steht es kurz still.
+- Startet FLUX nicht, ist oft der Port 3000 schon belegt. Er lässt sich in der Konfiguration der App ändern.
+
 ### FLUX aus Home Assistant bedienen
 
 Unter *FLUX aus Home Assistant bedienen* gibst du einzelne Funktionen frei. Ab Werk ist alles gesperrt.

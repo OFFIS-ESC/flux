@@ -17,7 +17,7 @@ export function HistorischesWetter() {
   const [d, setD] = useState<{ tag: string; x: TagDaten | null } | null>(null);
   useEffect(() => {
     let ab = false;
-    fetch(`/api/wetter/tag?tag=${tag}`).then((r) => r.json()).then((j) => { if (!ab) setD({ tag, x: j.ok ? j : null }); }).catch(() => { if (!ab) setD({ tag, x: null }); });
+    fetch(`api/wetter/tag?tag=${tag}`).then((r) => r.json()).then((j) => { if (!ab) setD({ tag, x: j.ok ? j : null }); }).catch(() => { if (!ab) setD({ tag, x: null }); });
     return () => { ab = true; };
   }, [tag]);
   const da = d?.tag === tag ? d : null, x = da?.x, von = new Date(`${tag}T00:00:00`).getTime();

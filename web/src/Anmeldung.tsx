@@ -11,7 +11,7 @@ export function Anmeldung({ children }: { children: ReactNode }) {
   const [passwort, setPasswort] = useState("");
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const pruefe = useCallback(() => fetch("/api/auth/status").then((r) => r.json()).then((j) => setStand(j.aktiv && !j.angemeldet ? "zu" : "auf")).catch(() => setStand((s) => (s === "laedt" ? "auf" : s))), []);
+  const pruefe = useCallback(() => fetch("api/auth/status").then((r) => r.json()).then((j) => setStand(j.aktiv && !j.angemeldet ? "zu" : "auf")).catch(() => setStand((s) => (s === "laedt" ? "auf" : s))), []);
   useEffect(() => {
     pruefe();
     const zu = () => setStand("zu");
@@ -22,7 +22,7 @@ export function Anmeldung({ children }: { children: ReactNode }) {
   const anmelden = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setFehler(null);
     try {
-      const r = await fetch("/api/auth/anmelden", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passwort }) }), j = await r.json().catch(() => ({}));
+      const r = await fetch("api/auth/anmelden", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passwort }) }), j = await r.json().catch(() => ({}));
       if (r.ok) { setPasswort(""); setStand("auf"); } else setFehler(j.error ?? "Die Anmeldung hat nicht geklappt.");
     } catch { setFehler("FLUX ist nicht erreichbar."); }
     setBusy(false);

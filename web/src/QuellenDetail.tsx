@@ -84,7 +84,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
 export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaendert, onWeg }: { s: Quelle; set: Setzen; alle: Quelle[]; raeume: string[]; profile: string[]; erzeugung: string[]; geaendert: boolean; onWeg: () => void }) {
   const [test, setTest] = useState<Testergebnis>();
   const r = rolle(s.role), wp = s.deviceType === "heatpump", frei = freieAnbindung(s), felder = freieFelder(s), dienst = ["entsoe", "fuel", "pleosVehicle", "smgw"].includes(s.role);
-  const pruefen = async () => { setTest({ ok: false, laeuft: true }); setTest(await sende("/api/sources/test", { source: s }) as Testergebnis); };
+  const pruefen = async () => { setTest({ ok: false, laeuft: true }); setTest(await sende("api/sources/test", { source: s }) as Testergebnis); };
   const quellen = (f: (q: Quelle) => boolean, leer: string, akt?: string): Array<[string, string]> => { const l = alle.filter((q) => q.id !== s.id && (q.id === akt || f(q))).map((q) => [q.id, q.label] as [string, string]); return [["", leer], ...l, ...(akt && !l.some(([v]) => v === akt) ? [[akt, "gelöschte Quelle"] as [string, string]] : [])]; };
   const links = s.extraLinks ?? [], korr = s.powerCorrections ?? [];
   return (

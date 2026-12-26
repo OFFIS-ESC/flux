@@ -52,7 +52,7 @@ function GeraetDetail({ g, tag, farbe }: { g: Geraet; tag: string; farbe: string
   useEffect(() => { setDate(tag); setYm(tag.slice(0, 7)); setJahr(Number(tag.slice(0, 4))); }, [tag]);
   useEffect(() => {
     let ab = false; const id = encodeURIComponent(g.id), leer = { key, auf: [], ab: null, namen: [], summe: 0, ein: 0 };
-    const url = gran === "tag" ? `/api/consumer/${id}/day?date=${date}` : `/api/consumer/${id}/range?gran=${gran}&date=${gran === "monat" ? `${ym}-01` : `${jahr}-01-01`}`;
+    const url = gran === "tag" ? `api/consumer/${id}/day?date=${date}` : `api/consumer/${id}/range?gran=${gran}&date=${gran === "monat" ? `${ym}-01` : `${jahr}-01-01`}`;
     fetch(url).then((r) => (r.ok ? r.json() : null)).then((x) => {
       if (ab) return;
       if (!x) setD(leer);
@@ -102,7 +102,7 @@ export function VerbraucherPage({ state }: { state: FullState }) {
 
   useEffect(() => {
     let ab = false;
-    const lade = () => fetch(`/api/consumers/day?date=${date}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!ab) setTag({ date, series: d?.series ?? [] }); })
+    const lade = () => fetch(`api/consumers/day?date=${date}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!ab) setTag({ date, series: d?.series ?? [] }); })
       .catch(() => { if (!ab) setTag((p) => (p?.date === date ? p : { date, series: [] })); });
     lade();
     const t = istHeute ? setInterval(lade, 120000) : null; // Verlauf des laufenden Tages nachführen

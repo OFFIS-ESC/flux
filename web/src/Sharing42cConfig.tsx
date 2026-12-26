@@ -29,7 +29,7 @@ export function Sharing42cConfig() {
   const [mode, setMode] = useState<Schluessel>("dynamisch");
   const [meldung, setMeldung] = useState<{ ok: boolean; text: string } | null>(null);
   const load = useCallback(() => {
-    fetch("/api/sharing").then((r) => r.json()).then((d) => { setAbnehmer(d.abnehmer ?? []); setQuellen(d.quellen ?? []); setMode(d.mode ?? "dynamisch"); }).catch(() => {});
+    fetch("api/sharing").then((r) => r.json()).then((d) => { setAbnehmer(d.abnehmer ?? []); setQuellen(d.quellen ?? []); setMode(d.mode ?? "dynamisch"); }).catch(() => {});
   }, []);
   useEffect(load, [load]);
   const sende = async (pfad: string, body: unknown) => {
@@ -40,7 +40,7 @@ export function Sharing42cConfig() {
     } catch { setMeldung({ ok: false, text: "Speichern hat nicht funktioniert." }); }
     load();
   };
-  const aendere = (id: string, p: Partial<Abnehmer>) => { const l = abnehmer.map((a) => (a.id === id ? { ...a, ...p } : a)); setAbnehmer(l); sende("/api/abnehmer", { abnehmer: l }); };
+  const aendere = (id: string, p: Partial<Abnehmer>) => { const l = abnehmer.map((a) => (a.id === id ? { ...a, ...p } : a)); setAbnehmer(l); sende("api/abnehmer", { abnehmer: l }); };
   const quelle = (a: Abnehmer) => quellen.find((q) => q.id === a.sourceId);
   const quoten = abnehmer.filter((a) => quelle(a)?.enabled).reduce((s, a) => s + (a.quote || 0), 0);
   const statisch = mode === "statisch";
@@ -51,7 +51,7 @@ export function Sharing42cConfig() {
       <p>Inaktive Abnehmer bleiben gelistet, solange Werte von ihnen aufgezeichnet sind. Ihre Vergütung wird für vergangene Tage noch gebraucht.</p>
     </>}>
       <div className="ui-zwischen" style={{ marginTop: 0 }}>Überschuss verteilen</div>
-      <Umschalter breit label="Verteilungsschlüssel" optionen={[{ v: "dynamisch", l: "Nach Verbrauch" }, { v: "statisch", l: "Feste Anteile" }]} wert={mode} onChange={(m) => { setMode(m as Schluessel); sende("/api/sharing/config", { mode: m }); }} />
+      <Umschalter breit label="Verteilungsschlüssel" optionen={[{ v: "dynamisch", l: "Nach Verbrauch" }, { v: "statisch", l: "Feste Anteile" }]} wert={mode} onChange={(m) => { setMode(m as Schluessel); sende("api/sharing/config", { mode: m }); }} />
       <p className="ui-neben" style={{ margin: "6px 0 12px" }}>{statisch ? "Jeder Abnehmer erhält in jeder Viertelstunde seinen festen Anteil." : "Aufgeteilt wird in jeder Viertelstunde nach dem tatsächlichen Verbrauch der Abnehmer."}</p>
       {abnehmer.length === 0 ? <div className="ui-leer">Noch kein Abnehmer vorhanden. Lege unter Einstellungen, Quellen eine Quelle mit der Rolle „Abnehmer nach § 42c“ an.</div> : (
         <div className="ui-tabrahmen"><table className="ui-tab">

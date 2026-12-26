@@ -48,7 +48,7 @@ function Quellzeile({ s, melde }: { s: SourceStatus; melde: (m: Rueckmeldung) =>
   const schlecht = gestoert(s), icon = effectiveIcon({ icon: s.icon, deviceType: s.deviceType, role: s.role }), haupt = s.values[0];
   const schalte = async (on: boolean) => {
     setZiel({ on, t: Date.now() });
-    const r = await sende("/api/switch/test", { sourceId: s.switchVia ?? s.key, on });
+    const r = await sende("api/switch/test", { sourceId: s.switchVia ?? s.key, on });
     if (!r.ok) { setZiel(null); melde({ ok: false, text: `${s.label} wurde nicht geschaltet: ${r.error}` }); }
   };
   return (
@@ -68,7 +68,7 @@ function Dienste() {
   const [auto, setAuto] = useState<any[]>([]), [sprit, setSprit] = useState<any[]>([]), [co2, setCo2] = useState<any>(null);
   useEffect(() => {
     const hole = (u: string, f: (j: any) => void) => fetch(u).then((r) => r.json()).then((j) => { if (j.ok) f(j); }).catch(() => {});
-    const lade = () => { hole("/api/vehicle/devices", (j) => setAuto(j.devices ?? [])); hole("/api/fuel/devices", (j) => setSprit(j.devices ?? [])); hole("/api/co2/config", setCo2); };
+    const lade = () => { hole("api/vehicle/devices", (j) => setAuto(j.devices ?? [])); hole("api/fuel/devices", (j) => setSprit(j.devices ?? [])); hole("api/co2/config", setCo2); };
     lade(); const t = setInterval(lade, 30000); return () => clearInterval(t);
   }, []);
   if (!auto.length && !sprit.length && !co2?.tokenGesetzt) return null;
@@ -120,8 +120,8 @@ function Mqtt() {
   const [suche, setSuche] = useState("");
   useEffect(() => {
     const lade = () => {
-      fetch("/api/mqtt/status").then((r) => r.json()).then((j) => { if (j.ok) setSt(j); }).catch(() => {});
-      fetch("/api/mqtt/topics").then((r) => r.json()).then((j) => { if (j.ok) setTopics(j.topics ?? []); }).catch(() => {});
+      fetch("api/mqtt/status").then((r) => r.json()).then((j) => { if (j.ok) setSt(j); }).catch(() => {});
+      fetch("api/mqtt/topics").then((r) => r.json()).then((j) => { if (j.ok) setTopics(j.topics ?? []); }).catch(() => {});
     };
     lade(); const t = setInterval(lade, 5000); return () => clearInterval(t);
   }, []);

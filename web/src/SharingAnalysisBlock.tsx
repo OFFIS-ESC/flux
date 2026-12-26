@@ -21,7 +21,7 @@ export function SharingAnalysisBlock() {
   const [gran, setGran] = useState<Gran>("monat");
   const heute = isoLokal();
   const [ym, setYm] = useState(heute.slice(0, 7));
-  useEffect(() => { fetch("/api/sharing/analysis").then((r) => (r.ok ? r.json() : [])).then((d) => setRows(Array.isArray(d) ? d : [])).catch(() => setRows([])); }, []);
+  useEffect(() => { fetch("api/sharing/analysis").then((r) => (r.ok ? r.json() : [])).then((d) => setRows(Array.isArray(d) ? d : [])).catch(() => setRows([])); }, []);
 
   const gruppen = useMemo(() => {
     const m = new Map<string, { key: string; geteilt: number; kwh: number; ohne: number; mit: number; plus: number }>();

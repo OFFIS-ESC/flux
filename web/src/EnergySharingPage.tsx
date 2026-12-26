@@ -27,7 +27,7 @@ export function EnergySharingPage({ state }: { state: FullState }) {
   const [aus, toggle] = useAusblenden();
   useEffect(() => {
     let ab = false;
-    fetch(`/api/sharing?date=${date}`).then((r) => r.json()).then((d) => { if (!ab) setData({ ...d, date }); }).catch(() => { if (!ab) setData({ date, mode: "dynamisch", abnehmer: [], quellen: [], slots: [] }); });
+    fetch(`api/sharing?date=${date}`).then((r) => r.json()).then((d) => { if (!ab) setData({ ...d, date }); }).catch(() => { if (!ab) setData({ date, mode: "dynamisch", abnehmer: [], quellen: [], slots: [] }); });
     return () => { ab = true; };
   }, [date]);
 

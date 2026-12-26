@@ -2,6 +2,19 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v756
+
+**FLUX als App für Home Assistant**
+
+- FLUX lässt sich jetzt als App in Home Assistant installieren, mit eigener Seite in der Seitenleiste. In Home
+  Assistant dafür dieses Repository eintragen: `https://github.com/OFFIS-ESC/flux#home-assistant`
+- Zu Home Assistant und zum „Mosquitto broker“ meldet sich FLUX dort selbst an, ohne Token und Passwort.
+- In der Seitenleiste genügt die Anmeldung bei Home Assistant, nur Administratoren kommen hinein. Der direkte Zugang
+  im Heimnetz ist weiter durch das Passwort von FLUX geschützt.
+- FLUX ist in den Sicherungen von Home Assistant enthalten und wird dort aktualisiert.
+- Für andere Installationen ändert sich nichts. Neu ist nur, dass FLUX auch unter einem Unterpfad läuft, etwa hinter
+  einem Reverse-Proxy.
+
 ## v755
 
 **FLUX aus Home Assistant bedienen**

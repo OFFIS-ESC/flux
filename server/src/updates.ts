@@ -4,13 +4,14 @@
 // Prüft einmal am Tag, ob auf GitHub eine neuere Version veröffentlicht wurde.
 // FLUX zeigt das an. Eingespielt wird erst auf Knopfdruck (siehe einspielen.ts).
 
+import { ALS_APP } from "./config.js";
 import * as db from "./db.js";
 import { einspielStand, meldeErgebnis, spieleEin, type Einspielen } from "./einspielen.js";
 import { sendNtfy } from "./notify.js";
 
 const REPO = "OFFIS-ESC/flux";
 const API = process.env.FLUX_UPDATE_API || `https://api.github.com/repos/${REPO}/releases/latest`;
-export interface UpdateStand { aktuell: string; neueste: string | null; verfuegbar: boolean; url: string; notizen: string; datum: string | null; geprueft: string | null; fehler: string | null; an: boolean; art: "container" | "direkt"; paket: boolean; ausgeblendet: boolean; einspielen: Einspielen }
+export interface UpdateStand { aktuell: string; neueste: string | null; verfuegbar: boolean; url: string; notizen: string; datum: string | null; geprueft: string | null; fehler: string | null; an: boolean; art: "homeassistant" | "container" | "direkt"; paket: boolean; ausgeblendet: boolean; einspielen: Einspielen }
 const nummer = (v: string | null) => Number(/^v?(\d+)$/.exec(v ?? "")?.[1] ?? NaN);
 export const istNeuer = (neu: string | null, alt: string) => nummer(neu) > nummer(alt);
 let paket: { version: string; paket: string; summen: string } | null = null;
@@ -18,7 +19,7 @@ let cache: Pick<UpdateStand, "neueste" | "url" | "notizen" | "datum" | "geprueft
 
 const an = () => db.getSettingRaw("updateSuche") !== "aus";
 export const setzeUpdateSuche = (v: boolean) => db.setSettingRaw("updateSuche", v ? "an" : "aus");
-export function updateStand(aktuell: string): UpdateStand { return { aktuell, ...cache, verfuegbar: istNeuer(cache.neueste, aktuell), an: an(), art: process.env.FLUX_CONTAINER ? "container" : "direkt", paket: !!paket && paket.version === cache.neueste, ausgeblendet: !!cache.neueste && db.getSettingRaw("updateAusgeblendet") === cache.neueste, einspielen: einspielStand() }; }
+export function updateStand(aktuell: string): UpdateStand { return { aktuell, ...cache, verfuegbar: istNeuer(cache.neueste, aktuell), an: an(), art: ALS_APP ? "homeassistant" : process.env.FLUX_CONTAINER ? "container" : "direkt", paket: !!paket && paket.version === cache.neueste, ausgeblendet: !!cache.neueste && db.getSettingRaw("updateAusgeblendet") === cache.neueste, einspielen: einspielStand() }; }
 export function blendeAus(): void { if (cache.neueste) db.setSettingRaw("updateAusgeblendet", cache.neueste); }
 export async function spieleNeuesteEin(aktuell: string): Promise<void> {
   await sucheUpdate(aktuell);

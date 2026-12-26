@@ -18,8 +18,8 @@ interface Profil { name: string; builtin: boolean }
 interface Tag { tagestyp: "WT" | "SA" | "FT"; values: number[] }
 const TYP = { WT: "Werktag", SA: "Samstag", FT: "Sonn- oder Feiertag" };
 const ARTEN = {
-  last: { titel: "Lastprofile", pfad: "/api/profiles", groesse: "jv", label: "Jahresverbrauch", einheit: "kWh", start: 4000, was: "Verbrauch", farbe: "vizColorVerbrauchGesamt", beispiel: "MeinHaushalt", feld: "emuProfile" },
-  erzeugung: { titel: "Erzeugerprofile", pfad: "/api/genprofiles", groesse: "kwp", label: "Anlagengröße", einheit: "kWp", start: 10, was: "Erzeugung", farbe: "vizColorEinspeisungPv", beispiel: "SuedDach30Grad", feld: "erzeugungsProfile" },
+  last: { titel: "Lastprofile", pfad: "api/profiles", groesse: "jv", label: "Jahresverbrauch", einheit: "kWh", start: 4000, was: "Verbrauch", farbe: "vizColorVerbrauchGesamt", beispiel: "MeinHaushalt", feld: "emuProfile" },
+  erzeugung: { titel: "Erzeugerprofile", pfad: "api/genprofiles", groesse: "kwp", label: "Anlagengröße", einheit: "kWp", start: 10, was: "Erzeugung", farbe: "vizColorEinspeisungPv", beispiel: "SuedDach30Grad", feld: "erzeugungsProfile" },
 } as const;
 const uhr = (i: number) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`;
 
@@ -50,7 +50,7 @@ export function ProfilSeite({ art, state }: { art: keyof typeof ARTEN; state: Fu
     if (r.ok) { await lade(); setWahl(n); setCsv(null); setName(""); } setM(r.ok ? { ok: true, text: `Profil „${n}“ gespeichert.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); setBusy(false);
   };
   const loeschen = async (p: Profil) => {
-    const quellen = await fetch("/api/sources").then((r) => r.json()).catch(() => []), nutzer = (Array.isArray(quellen) ? quellen : []).filter((s: any) => s[A.feld] === p.name).map((s: any) => s.label);
+    const quellen = await fetch("api/sources").then((r) => r.json()).catch(() => []), nutzer = (Array.isArray(quellen) ? quellen : []).filter((s: any) => s[A.feld] === p.name).map((s: any) => s.label);
     if (!window.confirm(`Profil „${p.name}“ löschen?${nutzer.length ? ` Es wird noch verwendet von: ${nutzer.join(", ")}.` : ""}`)) return;
     setBusy(true); const r = await sende(`${A.pfad}/${encodeURIComponent(p.name)}`, undefined, "DELETE"); await lade(); setM(r.ok ? { ok: true, text: `Profil „${p.name}“ gelöscht.` } : { ok: false, text: `Nicht gelöscht: ${r.error}` }); setBusy(false);
   };

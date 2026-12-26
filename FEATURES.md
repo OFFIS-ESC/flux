@@ -193,6 +193,7 @@ Hardware verifiziert werden.
 - Geräte einzeln abwählbar. Nicht verfügbar bei Ausfall von FLUX oder der Quelle
 - Bedienen aus Home Assistant, jede Funktion einzeln freizugeben: Speicherregelung, Wärmepumpe (HeishaMon), Wallbox (evcc), Klimaanlagen, Lüftung, schaltbare Quellen, Regeln. Türschlösser und Alarmanlage sind ausgeschlossen, gespeicherte MQTT-Nachrichten werden ignoriert
 - Nie gesendet: Daten von Nachbarn (§ 42c), Kameras, Zugang, Alarmanlage
+- Als App in Home Assistant OS installierbar, mit Seitenleiste, automatischer Anmeldung bei Home Assistant und Mosquitto, Sicherung und Updates über Home Assistant
 - Umgekehrt: Sensoren aus Home Assistant als Quellen (Anbindung `homeassistant`, WebSocket mit Zugriffstoken), mit Vorschlägen je Gerät, Umrechnung der Einheiten und einfachen Rechnungen (`sensor.a - sensor.b`, `climate.bad#current_temperature`)
 - Schalter, Licht, Lüfter und Hilfsschalter aus Home Assistant als Schaltziel einer Quelle. Schlösser, Alarmanlagen und Tore sind ausgeschlossen
 - Fehlende Werte gelten als Ausfall, nie als 0. Für die Speicherregelung zählt nur ein höchstens 30 Sekunden alter Messwert

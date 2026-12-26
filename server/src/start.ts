@@ -8,7 +8,7 @@ import { initAccessControl, setAccessAktionRunner, setAccessRegelTrigger } from 
 import { initAccessReader, pollExterneReader } from "./accessreader.js";
 import { schutzAktiv } from "./auth.js";
 import { getLetzteCo2Intensitaet, holeCo2Intensitaet, setLetzteCo2Intensitaet } from "./co2.js";
-import { DEMO, PORT } from "./config.js";
+import { DEMO, PORT, BROKER_PORT } from "./config.js";
 import * as db from "./db.js";
 import { getEebusState, loadEebusConfig, setLimitFlankeHandler, setLppUmsetzung, stelleLimitsWiederHer, tickEebus } from "./eebus.js";
 import { parseStationIds, readFuelPrices, readFuelStation, setFuelState } from "./fuel.js";
@@ -48,9 +48,9 @@ export function starteDienste(): void {
   if (!DEMO) starteUpdateSuche(APP_VERSION);
   void starteEingang();
   setTimeout(() => { void starteHomeAssistant(); }, 15000); // erst, wenn die Quellen gelesen sind
-  // Eingebauten MQTT-Broker (Aedes) auf Port 1883 starten. Geräte publizieren
+  // Eingebauten MQTT-Broker (Aedes) starten. Geräte publizieren
   // dort ihren Zustand; die Topics sind auf der Statusseite einsehbar.
-  if (!DEMO) startMqttBroker(1883).then(() => db.addLog(db.LOG_LEVELS.info, "mqtt", "MQTT-Broker gestartet auf Port 1883"))
+  if (BROKER_PORT) startMqttBroker(BROKER_PORT).then(() => db.addLog(db.LOG_LEVELS.info, "mqtt", `MQTT-Broker gestartet auf Port ${BROKER_PORT}`))
     .catch((e: any) => db.addLog(db.LOG_LEVELS.warn, "mqtt", `MQTT-Broker-Start fehlgeschlagen: ${e?.message ?? e}`));
   // Zugangskontrolle: MQTT-Reader-Empfang initialisieren (nach dem Broker-Start).
   try { initAccessReader(() => getSources()); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Reader-Init fehlgeschlagen: ${e?.message ?? e}`); }

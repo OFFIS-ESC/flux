@@ -24,7 +24,7 @@ export function FahrzeugKarte() {
   const [laden, setLaden] = useState(true);
 
   const load = () => {
-    fetch("/api/vehicle/devices").then((r) => r.json()).then((j) => {
+    fetch("api/vehicle/devices").then((r) => r.json()).then((j) => {
       if (j.ok) setDevs(j.devices ?? []);
       setLaden(false);
     }).catch(() => setLaden(false));
@@ -52,7 +52,7 @@ function FahrzeugKarteEine({ dev }: { dev: FahrzeugDev }) {
   // Positionsverlauf des gewählten Zeitraums laden (nur wenn Persistierung aktiv).
   useEffect(() => {
     if (!dev.persistPos) { setTrack([]); return; }
-    fetch(`/api/vehicle/track?sourceId=${encodeURIComponent(dev.sourceId)}&bis=${bisTag}&tage=${tage}`).then((r) => r.json())
+    fetch(`api/vehicle/track?sourceId=${encodeURIComponent(dev.sourceId)}&bis=${bisTag}&tage=${tage}`).then((r) => r.json())
       .then((j) => { if (j.ok) setTrack(j.track ?? []); }).catch(() => {});
   }, [dev.sourceId, dev.persistPos, bisTag, tage]);
 

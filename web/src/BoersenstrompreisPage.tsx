@@ -42,7 +42,7 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
 
   useEffect(() => {
     let ab = false;
-    fetch(jahr ? `/api/boerse/statistik?jahr=${jahr}` : "/api/boerse/statistik").then((r) => (r.ok ? r.json() : null))
+    fetch(jahr ? `api/boerse/statistik?jahr=${jahr}` : "api/boerse/statistik").then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (ab) return; if (d) { setStat(d); setFehler(false); } else setFehler(true); }).catch(() => { if (!ab) setFehler(true); });
     return () => { ab = true; };
   }, [jahr]);

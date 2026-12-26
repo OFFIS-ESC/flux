@@ -35,20 +35,20 @@ export function DatenverwaltungPage() {
   const [busy, setBusy] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
-  const lade = useCallback(async (j: number) => { setFehler(false); try { const r = await fetch(`/api/data/calendar?year=${j}`), d = await r.json(); if (!Array.isArray(d.days)) throw new Error(); setTage(new Map(d.days.map((t: TagInfo) => [t.date, t]))); } catch { setTage(null); setFehler(true); } }, []);
+  const lade = useCallback(async (j: number) => { setFehler(false); try { const r = await fetch(`api/data/calendar?year=${j}`), d = await r.json(); if (!Array.isArray(d.days)) throw new Error(); setTage(new Map(d.days.map((t: TagInfo) => [t.date, t]))); } catch { setTage(null); setFehler(true); } }, []);
   useEffect(() => { setTage(null); setTag(null); lade(jahr); }, [jahr, lade]);
-  useEffect(() => { if (!tag) return; let ab = false; setTeile(undefined); fetch(`/api/data/day?date=${tag}`).then((r) => r.json()).then((j) => { if (!ab) setTeile(j.ok ? j.parts : null); }).catch(() => { if (!ab) setTeile(null); }); return () => { ab = true; }; }, [tag]);
+  useEffect(() => { if (!tag) return; let ab = false; setTeile(undefined); fetch(`api/data/day?date=${tag}`).then((r) => r.json()).then((j) => { if (!ab) setTeile(j.ok ? j.parts : null); }).catch(() => { if (!ab) setTeile(null); }); return () => { ab = true; }; }, [tag]);
 
   const loesche = async (a: string, z: string) => {
     const w = a === z ? `am ${kurzD(a)}` : `vom ${kurzD(a)} bis ${kurzD(z)}`;
     if (!window.confirm(`Alle Messdaten ${w} löschen? Auch Protokolle aus dieser Zeit werden gelöscht, Börsenstrompreise bleiben.\n\nDas lässt sich nicht rückgängig machen. Eine Sicherung erstellst du unter Import / Export.`)) return;
-    setBusy(true); const r = await sende("/api/data/delete", { von: a, bis: z }), n = Object.values(r.deleted ?? {}).reduce((x: number, y) => x + Number(y), 0);
+    setBusy(true); const r = await sende("api/data/delete", { von: a, bis: z }), n = Object.values(r.deleted ?? {}).reduce((x: number, y) => x + Number(y), 0);
     setM(r.ok ? { ok: true, text: `${de(n)} Datensätze ${w} gelöscht.` } : { ok: false, text: `Nicht gelöscht: ${r.error}` }); if (r.ok) { setTag(null); await lade(jahr); } setBusy(false);
   };
   // Ob eine Anweisung etwas verändert, entscheidet FLUX und verlangt dann eine Bestätigung.
   const fuehreAus = async () => {
-    setBusy(true); setErg(null); let r = await sende("/api/data/sql", { sql });
-    if (r.bestaetigen) { if (!window.confirm(`Diese Anweisung verändert die Datenbank und lässt sich nicht rückgängig machen:\n\n${sql}\n\nAusführen?`)) { setBusy(false); return; } r = await sende("/api/data/sql", { sql, bestaetigt: true }); }
+    setBusy(true); setErg(null); let r = await sende("api/data/sql", { sql });
+    if (r.bestaetigen) { if (!window.confirm(`Diese Anweisung verändert die Datenbank und lässt sich nicht rückgängig machen:\n\n${sql}\n\nAusführen?`)) { setBusy(false); return; } r = await sende("api/data/sql", { sql, bestaetigt: true }); }
     setErg(r); if (r.ok && r.kind === "changes") lade(jahr); setBusy(false);
   };
   const id = (mo: number, t: number) => `${jahr}-${p2(mo + 1)}-${p2(t)}`, laenge = (mo: number) => new Date(jahr, mo + 1, 0).getDate(), vorher = (new Date(jahr, monat, 1).getDay() + 6) % 7;
@@ -74,7 +74,7 @@ export function DatenverwaltungPage() {
         <p className="ui-neben">Löscht Messdaten und Protokolle. Börsenstrompreise bleiben erhalten.</p>
         <button type="button" className="ui-btn gefahr ui-abstand" disabled={busy || !von || !bis || falsch} onClick={() => loesche(von, bis)}>Messdaten löschen</button>
       </Karte>
-      <details className="ui-karte ui-klapp" onToggle={(e) => { if (e.currentTarget.open && !schema.length) fetch("/api/data/sql/schema").then((r) => r.json()).then((j) => { if (j.ok) setSchema(j.schema); }).catch(() => {}); }}><summary>Datenbank direkt abfragen (SQL)</summary>
+      <details className="ui-karte ui-klapp" onToggle={(e) => { if (e.currentTarget.open && !schema.length) fetch("api/data/sql/schema").then((r) => r.json()).then((j) => { if (j.ok) setSchema(j.schema); }).catch(() => {}); }}><summary>Datenbank direkt abfragen (SQL)</summary>
         <LangFeld label="Anweisung" wert={sql} zeilen={4} platzhalter="SELECT * FROM viertelstunden ORDER BY ts DESC LIMIT 10" hinweis="Eine Anweisung je Ausführung. Vor Änderungen an der Datenbank fragt FLUX nach." onChange={setSql} />
         <button type="button" className="ui-btn haupt" style={{ marginTop: 10 }} disabled={busy || !sql.trim()} onClick={fuehreAus}>Ausführen</button>
         {erg && !erg.ok && <Hinweisbox art="fehler">{erg.error}</Hinweisbox>}

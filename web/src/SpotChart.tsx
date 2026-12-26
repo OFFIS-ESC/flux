@@ -18,14 +18,14 @@ export function useSpotpreise(date: string) {
   const [laedtNeu, setLaedtNeu] = useState(false);
   useEffect(() => {
     let ab = false;
-    fetch(`/api/spotpreise?date=${date}`).then((r) => r.json()).then((d) => { if (!ab) setData({ date, tag: d }); }).catch(() => { if (!ab) setData({ date, tag: null }); });
-    fetch("/api/spotpreise/latest").then((r) => r.json()).then((d) => { if (!ab && d?.latest) setLatest((p) => (d.latest > p ? d.latest : p)); }).catch(() => {});
+    fetch(`api/spotpreise?date=${date}`).then((r) => r.json()).then((d) => { if (!ab) setData({ date, tag: d }); }).catch(() => { if (!ab) setData({ date, tag: null }); });
+    fetch("api/spotpreise/latest").then((r) => r.json()).then((d) => { if (!ab && d?.latest) setLatest((p) => (d.latest > p ? d.latest : p)); }).catch(() => {});
     return () => { ab = true; };
   }, [date]);
   // Preise des Tages erneut herunterladen, z. B. bei fehlerhaften Daten.
   const neuLaden = useCallback(async () => {
     setLaedtNeu(true);
-    try { const r = await fetch(`/api/spotpreise/reload?date=${date}`, { method: "POST" }); const tag = await r.json(); setData({ date, tag }); } catch { /* alte Werte bleiben */ } finally { setLaedtNeu(false); }
+    try { const r = await fetch(`api/spotpreise/reload?date=${date}`, { method: "POST" }); const tag = await r.json(); setData({ date, tag }); } catch { /* alte Werte bleiben */ } finally { setLaedtNeu(false); }
   }, [date]);
   return { tag: data?.date === date ? data.tag : undefined, latest, neuLaden, laedtNeu };
 }

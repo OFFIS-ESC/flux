@@ -47,14 +47,14 @@ export function AnomaliePage() {
   const [busy, setBusy] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
-  const lade = useCallback(async () => { try { const j = await (await fetch("/api/anomalie/status")).json(); if (!j.ok) throw new Error(); setD(j); setFehler(false); } catch { setFehler(true); } }, []);
+  const lade = useCallback(async () => { try { const j = await (await fetch("api/anomalie/status")).json(); if (!j.ok) throw new Error(); setD(j); setFehler(false); } catch { setFehler(true); } }, []);
   useEffect(() => { lade(); const t = setInterval(lade, 15000); return () => clearInterval(t); }, [lade]);
-  useEffect(() => { fetch("/api/hue/devices").then((r) => r.json()).then((j) => setHue((j.devices ?? []).filter((x: any) => x.kind === "light" || x.kind === "motion").map((x: any) => ({ id: x.serviceId, l: x.name, h: x.room, gruppe: x.kind === "motion" ? "Hue-Sensoren, melden bei Bewegung" : "Hue-Leuchten, melden beim Einschalten" })))).catch(() => {}); }, []);
+  useEffect(() => { fetch("api/hue/devices").then((r) => r.json()).then((j) => setHue((j.devices ?? []).filter((x: any) => x.kind === "light" || x.kind === "motion").map((x: any) => ({ id: x.serviceId, l: x.name, h: x.room, gruppe: x.kind === "motion" ? "Hue-Sensoren, melden bei Bewegung" : "Hue-Leuchten, melden beim Einschalten" })))).catch(() => {}); }, []);
 
   const k = entwurf ?? d?.config;
   const setze = (id: string, p: Partial<Detektor>) => { if (k) setEntwurf({ ...k, detektoren: k.detektoren.map((x) => (x.id === id ? { ...x, ...p } : x)) }); };
-  const aktion = async (pfad: string, body: unknown, text: string) => { setBusy(true); const r = await sende(`/api/anomalie/${pfad}`, body); setM(r.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${r.error ?? "unbekannter Fehler"}` }); await lade(); setBusy(false); };
-  const speichern = async () => { setBusy(true); const r = await sende("/api/anomalie/config", entwurf); if (r.ok) { await lade(); setEntwurf(null); } setM(r.ok ? { ok: true, text: "Einstellungen gespeichert." } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); setBusy(false); };
+  const aktion = async (pfad: string, body: unknown, text: string) => { setBusy(true); const r = await sende(`api/anomalie/${pfad}`, body); setM(r.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${r.error ?? "unbekannter Fehler"}` }); await lade(); setBusy(false); };
+  const speichern = async () => { setBusy(true); const r = await sende("api/anomalie/config", entwurf); if (r.ok) { await lade(); setEntwurf(null); } setM(r.ok ? { ok: true, text: "Einstellungen gespeichert." } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); setBusy(false); };
 
   if (!d || !k) return <Seite titel="Anomalien">{fehler ? <Hinweisbox art="fehler">Die Anomalie-Erkennung konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox> : <Karte><div className="ui-leer">Wird geladen …</div></Karte>}</Seite>;
   const { aktiv, quittiert } = d.status, u = k.detektoren.find((x) => x.id === "urlaub"), heute = isoLokal();

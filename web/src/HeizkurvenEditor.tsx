@@ -66,7 +66,7 @@ export function HeizkurvenEditor({ kurve: k, frei, melde, neuLaden }: { kurve: K
   const senden = async () => {
     setBusy(true);
     const curve = JSON.stringify({ zone1: { heat: { target: { high: p.tKalt, low: p.tWarm }, outside: { high: p.oWarm, low: p.oKalt } } } });
-    const r = await sende("/api/heishamon/control", { befehle: [{ set: "SetCurves", value: curve }] });
+    const r = await sende("api/heishamon/control", { befehle: [{ set: "SetCurves", value: curve }] });
     melde(r.ok ? { ok: true, text: "Heizkurve gesendet. Die Wärmepumpe übernimmt sie mit kurzer Verzögerung." } : { ok: false, text: `Heizkurve nicht gesendet: ${r.error}` });
     if (r.ok) { setGesendet(JSON.stringify(p)); setTimeout(neuLaden, 4000); setTimeout(neuLaden, 10000); }
     setBusy(false);

@@ -8,6 +8,7 @@ import { Hinweisbox, Karte, Klappzeile, Meldung, Schalter, Seite, Symbol, type R
 import { SpeicherLeiste } from "./ui/entwurf";
 import { DatumFeld, Feld, Formular, GeheimFeld, TextFeld, WahlFeld } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
+import { useDirekt } from "./useVersion";
 
 interface Lauf { active?: boolean; conditionStatus?: Record<string, boolean>; actionStatus?: Record<string, boolean | null> }
 interface Gruppe { id: string; name: string }
@@ -60,9 +61,9 @@ function VonAussen({ regeln, melde }: { regeln: Regel[]; melde: (m: Rueckmeldung
   const [token, setToken] = useState<string | null>(null);
   const [gespeichert, setGespeichert] = useState("");
   const [id, setId] = useState("");
-  useEffect(() => { if (auf && token == null) fetch("/api/trigger/token").then((r) => r.json()).then((j) => { if (j.ok) { setToken(j.token ?? ""); setGespeichert(j.token ?? ""); } }).catch(() => {}); }, [auf, token]);
+  useEffect(() => { if (auf && token == null) fetch("api/trigger/token").then((r) => r.json()).then((j) => { if (j.ok) { setToken(j.token ?? ""); setGespeichert(j.token ?? ""); } }).catch(() => {}); }, [auf, token]);
   const r = regeln.find((x) => x.id === id) ?? regeln[0], doppelt = r && regeln.filter((x) => x.name.trim().toLowerCase() === r.name.trim().toLowerCase()).length > 1;
-  const url = `${window.location.origin}/api/trigger?name=${encodeURIComponent(r?.name ?? "")}${gespeichert ? "&token=" : ""}`;
+  const direkt = useDirekt(), url = `${direkt}/api/trigger?name=${encodeURIComponent(r?.name ?? "")}${gespeichert ? "&token=" : ""}`;
   return (
     <details className="ui-karte ui-klapp" onToggle={(e) => setAuf(e.currentTarget.open)}><summary>Regeln von außen starten</summary>
       <p className="ui-neben">Ein Taster, ein Kurzbefehl am iPhone oder Node-RED startet eine Regel, indem er ihre Adresse aufruft. Mit <code>&start=false</code> am Ende wird sie beendet.</p>
@@ -70,7 +71,7 @@ function VonAussen({ regeln, melde }: { regeln: Regel[]; melde: (m: Rueckmeldung
         <Feld label="Adresse"><code className="ui-code">{url}{gespeichert && "…"}</code></Feld>
         {doppelt && <Hinweisbox>Mehrere Regeln heißen so. Gestartet wird immer die erste.</Hinweisbox>}
         <button type="button" className="ui-btn" style={{ margin: "8px 0" }} disabled={!navigator.clipboard} onClick={() => navigator.clipboard.writeText(url + encodeURIComponent(gespeichert)).then(() => melde({ ok: true, text: "Adresse kopiert." }), () => melde({ ok: false, text: "Kopieren ist hier gesperrt." }))}>Adresse kopieren</button></>}
-      {token != null && <div className="ui-reihe" style={{ alignItems: "end" }}><div style={{ flex: "1 1 200px", minWidth: 0 }}><GeheimFeld label="Kennwort in der Adresse (Token)" wert={token} platzhalter="leer: ohne Schutz" onChange={setToken} /></div>{token !== gespeichert && <button type="button" className="ui-btn haupt" onClick={async () => { const j = await sende("/api/trigger/token", { token }); if (j.ok) { setGespeichert(token.trim()); setToken(token.trim()); } melde(j.ok ? { ok: true, text: "Token gespeichert. Bereits eingerichtete Geräte brauchen die neue Adresse." } : { ok: false, text: `Nicht gespeichert: ${j.error}` }); }}>Token speichern</button>}</div>}
+      {token != null && <div className="ui-reihe" style={{ alignItems: "end" }}><div style={{ flex: "1 1 200px", minWidth: 0 }}><GeheimFeld label="Kennwort in der Adresse (Token)" wert={token} platzhalter="leer: ohne Schutz" onChange={setToken} /></div>{token !== gespeichert && <button type="button" className="ui-btn haupt" onClick={async () => { const j = await sende("api/trigger/token", { token }); if (j.ok) { setGespeichert(token.trim()); setToken(token.trim()); } melde(j.ok ? { ok: true, text: "Token gespeichert. Bereits eingerichtete Geräte brauchen die neue Adresse." } : { ok: false, text: `Nicht gespeichert: ${j.error}` }); }}>Token speichern</button>}</div>}
     </details>
   );
 }
@@ -89,8 +90,8 @@ export function AutomatisierungPage() {
 
   // Schlägt das Laden fehl, bleibt die Seite gesperrt, damit Speichern nicht alle
   // Regeln durch eine leere Liste ersetzt.
-  const lade = useCallback(async () => { setFehler(false); try { const [r, g] = await Promise.all([hole("/api/rules"), hole("/api/rule-groups")]); const t = trenne(r); setStand({ regeln: t.regeln, gruppen: g }); setLauf(t.lauf); } catch { setFehler(true); } }, []);
-  const ladeLauf = useCallback(() => { hole("/api/rules").then((r) => setLauf(trenne(r).lauf)).catch(() => {}); hole("/api/rules/log?limit=50").then(setLog).catch(() => setLog((l) => l ?? [])); }, []);
+  const lade = useCallback(async () => { setFehler(false); try { const [r, g] = await Promise.all([hole("api/rules"), hole("api/rule-groups")]); const t = trenne(r); setStand({ regeln: t.regeln, gruppen: g }); setLauf(t.lauf); } catch { setFehler(true); } }, []);
+  const ladeLauf = useCallback(() => { hole("api/rules").then((r) => setLauf(trenne(r).lauf)).catch(() => {}); hole("api/rules/log?limit=50").then(setLog).catch(() => setLog((l) => l ?? [])); }, []);
   useEffect(() => { lade(); ladeLauf(); const t = setInterval(ladeLauf, 5000); return () => clearInterval(t); }, [lade, ladeLauf]);
 
   const { regeln, gruppen } = entwurf ?? stand ?? { regeln: [], gruppen: [] };
@@ -102,16 +103,16 @@ export function AutomatisierungPage() {
   const verschiebe = (r: Regel, ziel: Regel) => { const l = [...regeln], a = l.indexOf(r), b = l.indexOf(ziel); [l[a], l[b]] = [l[b], l[a]]; aendere({ regeln: l }); };
   const anlegen = (r: Regel, nach?: Regel) => { const l = [...regeln]; l.splice(nach ? l.indexOf(nach) + 1 : l.length, 0, r); setNeu(r.id); aendere({ regeln: l }); };
   const loeschen = (r: Regel) => { const nutzer = regeln.filter((x) => x.id !== r.id && [...alleBedingungen(x.onWhen), ...alleBedingungen(x.offWhen)].some((c) => c.ruleId === r.id)); if (window.confirm(`Regel „${r.name}“ löschen?${nutzer.length ? ` Sie wird noch verwendet von: ${nutzer.map((x) => x.name).join(", ")}.` : ""}`)) aendere({ regeln: regeln.filter((x) => x.id !== r.id) }); };
-  const starte = async (r: Regel, start: boolean) => { const j = await sende(`/api/rules/${r.id}/trigger`, { start }); setM(j.ok ? { ok: true, text: `„${r.name}“ ${start ? "ausgeführt" : "beendet"}.` } : { ok: false, text: `„${r.name}“ wurde nicht ${start ? "ausgeführt" : "beendet"}: ${j.error ?? "unbekannter Fehler"}` }); ladeLauf(); };
+  const starte = async (r: Regel, start: boolean) => { const j = await sende(`api/rules/${r.id}/trigger`, { start }); setM(j.ok ? { ok: true, text: `„${r.name}“ ${start ? "ausgeführt" : "beendet"}.` } : { ok: false, text: `„${r.name}“ wurde nicht ${start ? "ausgeführt" : "beendet"}: ${j.error ?? "unbekannter Fehler"}` }); ladeLauf(); };
 
   const speichern = async () => {
     if (!entwurf || !stand) return;
     setBusy(true);
     try {
-      const jetzt = trenne(await hole("/api/rules")).regeln;
+      const jetzt = trenne(await hole("api/rules")).regeln;
       if (JSON.stringify(jetzt) !== JSON.stringify(stand.regeln) && !window.confirm("Die Regeln wurden inzwischen an anderer Stelle geändert, zum Beispiel weil eine Befristung ablief. Trotzdem speichern und diese Änderungen überschreiben?")) { setBusy(false); return; }
     } catch { setM({ ok: false, text: "Nicht gespeichert: FLUX ist nicht erreichbar." }); setBusy(false); return; }
-    const a = await sende("/api/rule-groups", { groups: entwurf.gruppen }), b = a.ok ? await sende("/api/rules", { rules: entwurf.regeln }) : a;
+    const a = await sende("api/rule-groups", { groups: entwurf.gruppen }), b = a.ok ? await sende("api/rules", { rules: entwurf.regeln }) : a;
     if (b.ok) { setStand(entwurf); setEntwurf(null); setNeu(""); ladeLauf(); }
     setM(b.ok ? { ok: true, text: "Regeln gespeichert." } : { ok: false, text: `Nicht gespeichert: ${b.error}` }); setBusy(false);
   };

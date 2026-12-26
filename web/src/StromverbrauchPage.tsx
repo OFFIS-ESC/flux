@@ -64,11 +64,11 @@ function TagUndMonat({ state, date, month, onDate, onMonth }: { state: FullState
 
   useEffect(() => {
     let ab = false; setCo2Slots([]);
-    fetch(`/api/viertelstunden?date=${date}`).then((r) => r.json()).then((d) => { if (!ab) setTag({ date, rows: Array.isArray(d) ? d : [] }); }).catch(() => { if (!ab) setTag({ date, rows: [] }); });
-    fetch(`/api/co2/tag?date=${date}`).then((r) => r.json()).then((j) => { if (!ab && j.ok) setCo2Slots(j.slots ?? []); }).catch(() => {});
+    fetch(`api/viertelstunden?date=${date}`).then((r) => r.json()).then((d) => { if (!ab) setTag({ date, rows: Array.isArray(d) ? d : [] }); }).catch(() => { if (!ab) setTag({ date, rows: [] }); });
+    fetch(`api/co2/tag?date=${date}`).then((r) => r.json()).then((j) => { if (!ab && j.ok) setCo2Slots(j.slots ?? []); }).catch(() => {});
     return () => { ab = true; };
   }, [date]);
-  useEffect(() => { fetch("/api/history/all").then((r) => r.json()).then((d) => setHistory(Array.isArray(d) ? d : [])).catch(() => setHistory([])); }, []);
+  useEffect(() => { fetch("api/history/all").then((r) => r.json()).then((d) => setHistory(Array.isArray(d) ? d : [])).catch(() => setHistory([])); }, []);
 
   const c = state.settings, F = {
     pv: c.vizColorVerbrauchPv, sp: c.vizColorVerbrauchSpeicher, netz: c.vizColorNetzbezug,
@@ -289,7 +289,7 @@ function Abrechnungsblock() {
   useEffect(() => {
     if (falsch) { setD(null); setLaden(false); return; }
     let ab = false; setLaden(true);
-    fetch(`/api/abrechnung?von=${von}&bis=${bis}`).then((r) => r.json()).then((x) => { if (!ab) setD(x.error ? null : x); }).catch(() => { if (!ab) setD(null); }).finally(() => { if (!ab) setLaden(false); });
+    fetch(`api/abrechnung?von=${von}&bis=${bis}`).then((r) => r.json()).then((x) => { if (!ab) setD(x.error ? null : x); }).catch(() => { if (!ab) setD(null); }).finally(() => { if (!ab) setLaden(false); });
     return () => { ab = true; };
   }, [von, bis, falsch]);
 
@@ -398,7 +398,7 @@ function Tarifvergleichsblock() {
   useEffect(() => {
     let ab = false;
     const leer = { von: "", bis: "", tageMitDaten: 0, rows: [], summe: { bezogenKwh: 0, fix: 0, fixM3: 0, fixM3Lv: 0, dyn: 0, dynM3: 0 } };
-    fetch(`/api/tarifvergleich?von=${ym}-01&bis=${ym}-${String(tageIm(ym)).padStart(2, "0")}`).then((r) => r.json())
+    fetch(`api/tarifvergleich?von=${ym}-01&bis=${ym}-${String(tageIm(ym)).padStart(2, "0")}`).then((r) => r.json())
       .then((x) => { if (!ab) setD({ ...(x.error ? leer : x), ym }); }).catch(() => { if (!ab) setD({ ...leer, ym }); });
     return () => { ab = true; };
   }, [ym]);

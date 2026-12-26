@@ -26,14 +26,14 @@ export function PvAnlagenPage() {
   const [busy, setBusy] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
-  const lade = useCallback(() => { setFehler(false); hole("/api/pvanlagen").then(setStand).catch(() => setFehler(true)); }, []);
-  useEffect(() => { lade(); hole("/api/sources").then((l) => setQuellen(l.filter((s: any) => s.role === "pv").map((s: any) => ({ id: s.id, label: s.label ?? s.id })))).catch(() => {}); }, [lade]);
+  const lade = useCallback(() => { setFehler(false); hole("api/pvanlagen").then(setStand).catch(() => setFehler(true)); }, []);
+  useEffect(() => { lade(); hole("api/sources").then((l) => setQuellen(l.filter((s: any) => s.role === "pv").map((s: any) => ({ id: s.id, label: s.label ?? s.id })))).catch(() => {}); }, [lade]);
 
   const l = entwurf ?? stand ?? [];
   const setze = (id: string, p: Partial<Anlage>) => setEntwurf(l.map((a) => (a.id === id ? { ...a, ...p } : a)));
   // Eine Quelle gehört zu höchstens einer Anlage.
   const zuordnen = (id: string, q: string) => setEntwurf(l.map((a) => ({ ...a, sourceIds: a.id === id && !a.sourceIds.includes(q) ? [...a.sourceIds, q] : a.sourceIds.filter((x) => x !== q) })));
-  const speichern = async () => { setBusy(true); const r = await sende("/api/pvanlagen", { anlagen: entwurf }); if (r.ok) { setStand(entwurf); setEntwurf(null); setNeu(""); } setM(r.ok ? { ok: true, text: "Anlagen gespeichert. Mit „Jetzt abrufen“ wird die Prognose neu berechnet." } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); setBusy(false); };
+  const speichern = async () => { setBusy(true); const r = await sende("api/pvanlagen", { anlagen: entwurf }); if (r.ok) { setStand(entwurf); setEntwurf(null); setNeu(""); } setM(r.ok ? { ok: true, text: "Anlagen gespeichert. Mit „Jetzt abrufen“ wird die Prognose neu berechnet." } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); setBusy(false); };
   const frei = quellen.filter((q) => !l.some((a) => a.sourceIds.includes(q.id)));
   return (
     <Seite titel="PV-Anlagen" info={<p>Technische Daten der PV-Anlagen. Aus Größe, Ausrichtung und Neigung der Modulstränge berechnet FLUX die Ertragsprognose. Ordne jeder Anlage die Quellen zu, die ihre Erzeugung messen.</p>}>

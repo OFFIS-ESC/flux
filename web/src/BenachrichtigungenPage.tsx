@@ -25,7 +25,7 @@ export function BenachrichtigungenPage() {
   const [busy, setBusy] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
-  const lade = useCallback(async () => { setFehler(false); try { const [a, b, c] = await Promise.all([hole("/api/notify/channels"), hole("/api/notify/routing"), hole("/api/notify/triggers")]); setStand({ kanaele: a.channels ?? [], wege: b.routing ?? {} }); setGruppen(c.gruppen ?? []); } catch { setFehler(true); } }, []);
+  const lade = useCallback(async () => { setFehler(false); try { const [a, b, c] = await Promise.all([hole("api/notify/channels"), hole("api/notify/routing"), hole("api/notify/triggers")]); setStand({ kanaele: a.channels ?? [], wege: b.routing ?? {} }); setGruppen(c.gruppen ?? []); } catch { setFehler(true); } }, []);
   useEffect(() => { lade(); }, [lade]);
 
   const { kanaele, wege } = entwurf ?? stand ?? { kanaele: [], wege: {} };
@@ -34,11 +34,11 @@ export function BenachrichtigungenPage() {
   const loeschen = (k: Kanal) => { const n = Object.values(wege).filter((l) => l.includes(k.id)).length; if (window.confirm(`Kanal „${k.name}“ löschen?${n ? ` ${n} Meldungen gehen dann nicht mehr dorthin.` : ""}`)) setEntwurf({ kanaele: kanaele.filter((x) => x.id !== k.id), wege: Object.fromEntries(Object.entries(wege).map(([t, l]) => [t, l.filter((x) => x !== k.id)] as [string, string[]]).filter(([, l]) => l.length)) }); };
   const speichern = async () => {
     if (!entwurf) return; setBusy(true);
-    const a = await sende("/api/notify/channels", { channels: entwurf.kanaele.map((k) => ({ ...k, topic: k.topic.trim(), server: k.server.trim() })) }), b = a.ok ? await sende("/api/notify/routing", { routing: entwurf.wege }) : a;
+    const a = await sende("api/notify/channels", { channels: entwurf.kanaele.map((k) => ({ ...k, topic: k.topic.trim(), server: k.server.trim() })) }), b = a.ok ? await sende("api/notify/routing", { routing: entwurf.wege }) : a;
     if (b.ok) { setStand(entwurf); setEntwurf(null); setNeu(""); }
     setM(b.ok ? { ok: true, text: "Benachrichtigungen gespeichert." } : { ok: false, text: `Nicht gespeichert: ${b.error}` }); setBusy(false);
   };
-  const teste = async (k: Kanal) => { setBusy(true); const r = await sende("/api/notify/test", { channelId: k.id }); setM(r.ok ? { ok: true, text: `Testnachricht an „${k.name}“ gesendet.` } : { ok: false, text: `Test fehlgeschlagen: ${r.error}` }); setBusy(false); };
+  const teste = async (k: Kanal) => { setBusy(true); const r = await sende("api/notify/test", { channelId: k.id }); setM(r.ok ? { ok: true, text: `Testnachricht an „${k.name}“ gesendet.` } : { ok: false, text: `Test fehlgeschlagen: ${r.error}` }); setBusy(false); };
   const optionen = kanaele.map((k, i) => ({ v: k.id, l: k.name || "ohne Namen", farbe: FARBEN[i % FARBEN.length] }));
   return (
     <Seite titel="Benachrichtigungen" info={<><p>FLUX sendet Meldungen über den kostenlosen Dienst ntfy. Installiere die ntfy-App und abonniere dort das Topic eines Kanals.</p><p>Jede Meldung kann an mehrere Kanäle gehen. So bekommt jede Person nur, was sie interessiert. Ohne Kanal wird eine Meldung nicht gesendet.</p></>}>

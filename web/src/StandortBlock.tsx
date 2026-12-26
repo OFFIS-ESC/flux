@@ -22,7 +22,7 @@ export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: strin
   const [fehler, setFehler] = useState("");
   const [auf, setAuf] = useState(false);
   const jetzt = wahl ?? stand;
-  useEffect(() => { fetch("/api/pvanlagen/standort").then((r) => r.json()).then((j) => { if (j.standort) setStand(j.standort); else setAuf(true); }).catch(() => {}); }, []);
+  useEffect(() => { fetch("api/pvanlagen/standort").then((r) => r.json()).then((j) => { if (j.standort) setStand(j.standort); else setAuf(true); }).catch(() => {}); }, []);
   const setze = useCallback((lat: number, lon: number, zentrieren = false) => {
     const k = karte.current; if (!k) return;
     if (nadel.current) nadel.current.setLatLng([lat, lon]);
@@ -46,7 +46,7 @@ export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: strin
     } catch { setFehler("Die Adresssuche ist nicht erreichbar."); }
     setBusy(false);
   };
-  const speichern = async () => { if (!wahl) return; const r = await sende("/api/pvanlagen/standort", { lat: wahl.lat, lon: wahl.lon, label: wahl.label ?? "" }); if (r.ok) { setStand(wahl); setWahl(null); } melde(r.ok ? { ok: true, text: "Standort gespeichert." } : { ok: false, text: `Standort nicht gespeichert: ${r.error}` }); };
+  const speichern = async () => { if (!wahl) return; const r = await sende("api/pvanlagen/standort", { lat: wahl.lat, lon: wahl.lon, label: wahl.label ?? "" }); if (r.ok) { setStand(wahl); setWahl(null); } melde(r.ok ? { ok: true, text: "Standort gespeichert." } : { ok: false, text: `Standort nicht gespeichert: ${r.error}` }); };
   return (
     <Karte titel="Standort" zusatz={jetzt ? `${nf(jetzt.lat, 4)}, ${nf(jetzt.lon, 4)}` : "nicht gesetzt"} info={<p>Der Standort gilt für alle Anlagen und wird für die Ertragsprognose verwendet. Suche eine Adresse oder tippe auf die Karte, die Nadel lässt sich verschieben.</p>} rechts={<button type="button" className="ui-btn" aria-expanded={auf} onClick={() => setAuf(!auf)}>{auf ? "Karte schließen" : "Ändern"}</button>}>
       {jetzt?.label && <div className="ui-neben">{jetzt.label}</div>}

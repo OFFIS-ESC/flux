@@ -12,8 +12,9 @@
 
 import { randomBytes } from "node:crypto";
 import mqtt, { type MqttClient } from "mqtt";
-import { DEMO } from "./config.js";
+import { ALS_APP, DEMO } from "./config.js";
 import * as db from "./db.js";
+import { mqttDienst, type Dienst } from "./homeassistant/app.js";
 import { anzeige, baueBefehle, fuehreAus, letzter, type Befehl } from "./homeassistant/bedienung.js";
 import { baueGeraete, kennung, type Entitaet, type Geraet } from "./homeassistant/geraete.js";
 import { getSources } from "./poller.js";
@@ -34,6 +35,10 @@ export function brokerUrl(adresse: string): string {
   const a = adresse.trim().replace(/\/+$/, ""); if (!a) return "";
   try { const u = new URL(/^\w+:\/\//.test(a) ? a : `mqtt://${a}`); if (!/^(mqtts?|wss?|ssl|tcp|tls):$/.test(u.protocol) || !u.hostname) return ""; return `${u.protocol}//${u.hostname}:${u.port || (/^(mqtts|ssl|tls):$/.test(u.protocol) ? 8883 : 1883)}${u.pathname.replace(/^\/$/, "")}`; } catch { return ""; }
 }
+// In der App ohne eingetragene Adresse den Broker von Home Assistant nehmen. Sein Zugang wird bei
+// jeder Verbindung frisch geholt und nicht gespeichert.
+const mitDienst = async (k: HaKonfig): Promise<HaKonfig> => { if (!ALS_APP || k.adresse) return k; dienst = await mqttDienst(); return dienst ? { ...k, ...dienst } : k; };
+let dienst: Dienst | null = null, nochmal: ReturnType<typeof setTimeout> | null = null, startNr = 0;
 const praefix = (k: HaKonfig) => k.praefix.trim().replace(/^\/+|\/+$/g, "") || "homeassistant";
 const optionen = (k: HaKonfig) => ({ username: k.benutzer || undefined, password: k.passwort || undefined, connectTimeout: 10_000 });
 
@@ -121,8 +126,12 @@ function trenne(): Promise<void> {
 }
 
 export async function starteHomeAssistant(): Promise<void> {
-  await trenne(); fehler = null; haGesehen = null;
-  const k = haKonfig(), url = brokerUrl(k.adresse);
+  const ich = ++startNr; await trenne(); fehler = null; haGesehen = null;
+  const k = haKonfig().an ? await mitDienst(haKonfig()) : haKonfig(), url = brokerUrl(k.adresse);
+  if (ich !== startNr) return; // inzwischen neu gestartet oder beendet
+  // Beim Start des Rechners ist die Mosquitto-App womöglich noch nicht so weit.
+  if (nochmal) clearTimeout(nochmal); nochmal = null;
+  if (ALS_APP && k.an && !url) { fehler = "Home Assistant nennt keinen MQTT-Broker"; nochmal = setTimeout(() => void starteHomeAssistant(), 30_000); return; }
   if (!k.an || !url || DEMO) return void behoben("homeassistant");
   const c = mqtt.connect(url, { ...optionen(k), clientId: `flux_${instanz()}`, reconnectPeriod: 10_000, will: { topic: `flux/${instanz()}/status`, payload: Buffer.from("offline"), retain: true, qos: 1 } }); client = c;
   const melde = () => { const u = erklaereMqtt(fehler ?? "Keine Verbindung"); stoerung("homeassistant", { stufe: "warnung", titel: "Home Assistant bekommt keine Werte", folge: "Die Geräte von FLUX sind dort „nicht verfügbar“, Automatisierungen damit laufen nicht.", tun: u.tun ?? "Prüfe, ob der MQTT-Broker läuft.", detail: u.text, seite: "homeassistant" }, { nachMin: 5 }); };
@@ -134,9 +143,10 @@ export async function starteHomeAssistant(): Promise<void> {
   c.on("message", (t, p, paket) => { if (t !== `${praefix(k)}/status`) return befehl(t, p.toString(), paket.retain); if (p.toString() !== "online") return; haGesehen = Date.now(); setTimeout(() => { if (client === c) { gesendet.clear(); haSende(); } }, 1000 + Math.random() * 4000); });
   takt = setInterval(() => { try { haSende(); } catch (e: any) { fehler = e?.message ?? String(e); db.addLog(db.LOG_LEVELS.error, "homeassistant", fehler!); melde(); } }, 10_000);
 }
-export const stoppeHomeAssistant = trenne;
+export const stoppeHomeAssistant = (): Promise<void> => { startNr++; if (nochmal) clearTimeout(nochmal); nochmal = null; return trenne(); };
 
 export function erklaereMqtt(m: string): { text: string; tun?: string } {
+  if (/keinen MQTT-Broker/.test(m)) return { text: m, tun: "Installiere und starte in Home Assistant unter Einstellungen, Apps den „Mosquitto broker“." };
   if (/not authori[sz]ed|bad user|identifier rejected/i.test(m)) return { text: `Der Broker lehnt die Anmeldung ab (${m})`, tun: "Prüfe Benutzer und Passwort. Bei der Mosquitto-App ist das ein Benutzer von Home Assistant." };
   return erklaere(m);
 }
@@ -144,14 +154,15 @@ export function erklaereMqtt(m: string): { text: string; tun?: string } {
 export function speichereHa(neu: Partial<HaKonfig>): { ok: boolean; error?: string } {
   const k = { ...haKonfig(), ...neu };
   if (k.adresse && !brokerUrl(k.adresse)) return { ok: false, error: "Die Adresse des Brokers ist ungültig. Beispiel: 192.168.1.5" };
-  if (k.an && !k.adresse) return { ok: false, error: "Trage zuerst die Adresse des Brokers ein." };
+  if (k.an && !k.adresse && !ALS_APP) return { ok: false, error: "Trage zuerst die Adresse des Brokers ein." };
   if (/[+#]/.test(k.praefix)) return { ok: false, error: "Das Präfix darf kein + oder # enthalten." };
   db.setSettingRaw("haKonfig", JSON.stringify(k)); return { ok: true };
 }
 
 // Verbinden, schreiben und das Geschriebene wieder empfangen: So fallen auch fehlende
 // Rechte am Broker auf.
-export function pruefeBroker(k: HaKonfig): Promise<{ ok: boolean; error?: string; tun?: string }> {
+export async function pruefeBroker(roh: HaKonfig): Promise<{ ok: boolean; error?: string; tun?: string }> {
+  const k = await mitDienst(roh); if (ALS_APP && !k.adresse) return { ok: false, error: "In Home Assistant läuft kein MQTT-Broker", tun: "Installiere und starte dort unter Einstellungen, Apps den „Mosquitto broker“." };
   const url = brokerUrl(k.adresse); if (!url) return Promise.resolve({ ok: false, error: "Die Adresse des Brokers ist ungültig. Beispiel: 192.168.1.5" });
   if (DEMO) return Promise.resolve({ ok: false, error: "In der Demo gibt es keine Verbindung nach außen." });
   return new Promise((antwort) => {
@@ -173,7 +184,7 @@ function befehlsliste() {
 }
 export function haStand() {
   const { passwort, ...k } = haKonfig();
-  return { ok: true, konfig: { ...k, passwortGesetzt: !!passwort }, demo: DEMO, verbunden, fehler: k.an && !verbunden && fehler ? erklaereMqtt(fehler) : null, zuletzt, haGesehen,
+  return { ok: true, konfig: { ...k, passwortGesetzt: !!passwort }, app: ALS_APP, demo: DEMO, verbunden, fehler: k.an && !verbunden && fehler ? erklaereMqtt(fehler) : null, zuletzt, haGesehen,
     geraete: baueGeraete().map((g) => ({ id: g.id, name: g.name, art: g.modell, raum: g.raum ?? null, da: g.da, an: !k.ohne.includes(g.id), zaehler: g.werte.filter((w) => w.zustand === "total_increasing").map((w) => w.name), werte: g.werte.length })), bedienung: befehlsliste(), letzter };
 }
 // Alles in Home Assistant löschen, etwa vor dem Umzug auf einen anderen Broker.

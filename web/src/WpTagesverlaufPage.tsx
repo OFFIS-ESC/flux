@@ -46,12 +46,12 @@ export function WpTagesverlaufPage() {
   const [zeiger, setZeiger] = useState<number | null>(null);
   const heute = date === isoLokal();
 
-  useEffect(() => { fetch("/api/waermepumpe/prefs").then((r) => (r.ok ? r.json() : null)).then((p) => setPrefs({ visible: p?.visible ?? {}, axisOf: p?.axisOf ?? {} })).catch(() => setPrefs({ visible: {}, axisOf: {} })); }, []);
+  useEffect(() => { fetch("api/waermepumpe/prefs").then((r) => (r.ok ? r.json() : null)).then((p) => setPrefs({ visible: p?.visible ?? {}, axisOf: p?.axisOf ?? {} })).catch(() => setPrefs({ visible: {}, axisOf: {} })); }, []);
   useEffect(() => {
     let ab = false;
     const lade = () => {
-      fetch(`/api/waermepumpe/day?date=${date}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!ab) setTag({ date, series: d?.series ?? [] }); }).catch(() => { if (!ab) setTag((p) => (p?.date === date ? p : { date, series: [] })); });
-      fetch(`/api/waermepumpe/kpi?von=${date}&bis=${date}`).then((r) => (r.ok ? r.json() : null)).then((k) => { if (!ab) setKpi({ date, k }); }).catch(() => { if (!ab) setKpi({ date, k: null }); });
+      fetch(`api/waermepumpe/day?date=${date}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!ab) setTag({ date, series: d?.series ?? [] }); }).catch(() => { if (!ab) setTag((p) => (p?.date === date ? p : { date, series: [] })); });
+      fetch(`api/waermepumpe/kpi?von=${date}&bis=${date}`).then((r) => (r.ok ? r.json() : null)).then((k) => { if (!ab) setKpi({ date, k }); }).catch(() => { if (!ab) setKpi({ date, k: null }); });
     };
     lade();
     const t = date === isoLokal() ? setInterval(lade, 180000) : null;
@@ -73,7 +73,7 @@ export function WpTagesverlaufPage() {
     const neu = { visible, axisOf: prefs?.axisOf ?? {} };
     setPrefs(neu);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { void befehl("/api/waermepumpe/prefs", neu, "Auswahl nicht gespeichert"); }, 500);
+    timer.current = setTimeout(() => { void befehl("api/waermepumpe/prefs", neu, "Auswahl nicht gespeichert"); }, 500);
   };
 
   const [von, bis] = useMemo<[number, number]>(() => (aus === "frei" ? frei : aus === "tag" ? [0, 1440] : aus === "betrieb" ? betrieb(da ?? [], heute) : [Number(aus) * 60, Number(aus) * 60 + 360]), [aus, frei, da, heute]);

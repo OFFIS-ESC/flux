@@ -114,8 +114,8 @@ export function HilfeUeberPage() {
             Wissenschaft und Kultur und der VolkswagenStiftung.
           </p>
           <div className="foerder-logos">
-            <FoerderLogo src="/foerderung/efzn.png" alt="efzn – Energie-Forschungszentrum Niedersachsen" />
-            <FoerderLogo src="/foerderung/zukunft-niedersachsen.png" alt="zukunft.niedersachsen" />
+            <FoerderLogo src="foerderung/efzn.png" alt="efzn – Energie-Forschungszentrum Niedersachsen" />
+            <FoerderLogo src="foerderung/zukunft-niedersachsen.png" alt="zukunft.niedersachsen" />
           </div>
         </div>
 
@@ -128,7 +128,7 @@ export function HilfeUeberPage() {
             Energie (BMWE) aufgrund eines Beschlusses des Deutschen Bundestages.
           </p>
           <div className="foerder-logos">
-            <FoerderLogo src="/foerderung/bmwe.png" alt="Gefördert durch das Bundesministerium für Wirtschaft und Energie aufgrund eines Beschlusses des Deutschen Bundestages" tall />
+            <FoerderLogo src="foerderung/bmwe.png" alt="Gefördert durch das Bundesministerium für Wirtschaft und Energie aufgrund eines Beschlusses des Deutschen Bundestages" tall />
           </div>
         </div>
       </div></Karte>

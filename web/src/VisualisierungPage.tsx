@@ -33,7 +33,7 @@ export function VisualisierungPage({ state }: { state: FullState }) {
   const [busy, setBusy] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
-  const lade = useCallback(async () => { setFehler(false); try { const r = await fetch("/api/menu"), j = await r.json(); if (!r.ok || !j.ok) throw new Error(); setMenue(applyMenuConfig(STANDARD(), j.config ?? null, true)); } catch { setFehler(true); } }, []);
+  const lade = useCallback(async () => { setFehler(false); try { const r = await fetch("api/menu"), j = await r.json(); if (!r.ok || !j.ok) throw new Error(); setMenue(applyMenuConfig(STANDARD(), j.config ?? null, true)); } catch { setFehler(true); } }, []);
   useEffect(() => { lade(); }, [lade]);
 
   const setze = (p: Entwurf) => setEntwurf({ ...entwurf, ...p });
@@ -44,9 +44,9 @@ export function VisualisierungPage({ state }: { state: FullState }) {
   const speichern = async () => {
     if (!entwurf) return; setBusy(true); let r: any = { ok: true };
     // Nur die Felder dieser Seite senden, damit keine Tarifdaten überschrieben werden.
-    if (entwurf.farben || entwurf.schrift) r = await sende("/api/energySettings", { ...entwurf.farben, ...(entwurf.schrift && { fontSizes: entwurf.schrift }) });
+    if (entwurf.farben || entwurf.schrift) r = await sende("api/energySettings", { ...entwurf.farben, ...(entwurf.schrift && { fontSizes: entwurf.schrift }) });
     if (r.ok && entwurf.schrift) applyFontSizes(entwurf.schrift);
-    if (r.ok && entwurf.menue) { r = entwurf.menue === "standard" ? await sende("/api/menu", undefined, "DELETE") : await sende("/api/menu", { config: menueKonfig(entwurf.menue, STANDARD()) }); if (r.ok) { await lade(); window.dispatchEvent(new Event("menuconfigchanged")); } }
+    if (r.ok && entwurf.menue) { r = entwurf.menue === "standard" ? await sende("api/menu", undefined, "DELETE") : await sende("api/menu", { config: menueKonfig(entwurf.menue, STANDARD()) }); if (r.ok) { await lade(); window.dispatchEvent(new Event("menuconfigchanged")); } }
     if (r.ok) setEntwurf(null); setM(r.ok ? { ok: true, text: "Gespeichert." } : { ok: false, text: `Nicht vollständig gespeichert: ${r.error}` }); setBusy(false);
   };
   const schriftFelder = (keys: string[]) => keys.map((k) => { const t = FONT_TYPES.find((x) => x.key === k)!, w = schrift[k] ?? FONT_SIZE_DEFAULTS[k], s = FONT_SIZE_DEFAULTS[k], l = NAMEN[k] ?? t.label; return (

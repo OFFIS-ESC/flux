@@ -54,7 +54,7 @@ function GeraetFinden({ geraete, wuensche, busy, onSpeichern, children }: { gera
   const neu = () => { setWerte(null); setFehler(""); };
   const pruefen = async (e: FormEvent) => {
     e.preventDefault(); if (!url) return; setSucht(true); neu();
-    const r = await sende("/api/sources/werte", { url }); setSucht(false);
+    const r = await sende("api/sources/werte", { url }); setSucht(false);
     if (!r.ok) return setFehler(r.error ?? "Die Abfrage hat nicht geklappt.");
     const l = r.werte as Wert[]; if (!l.length) return setFehler("Das Gerät antwortet, liefert aber keine Zahlen.");
     const w: Record<string, string> = {}, u: Record<string, string> = {};
@@ -89,14 +89,14 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
   const [quellen, setQuellen] = useState<Quelle[] | null>(null), [schutz, setSchutz] = useState(false), [fehler, setFehler] = useState(false);
   const zu = useCallback(() => setM(null), []);
   const lade = useCallback(async () => {
-    try { const [q, a] = await Promise.all(["/api/sources", "/api/auth/status"].map((u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.json(); }))); if (!Array.isArray(q)) throw 0; setQuellen(q); setSchutz(a.aktiv === true); setFehler(false); } catch { setFehler(true); }
+    try { const [q, a] = await Promise.all(["api/sources", "api/auth/status"].map((u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.json(); }))); if (!Array.isArray(q)) throw 0; setQuellen(q); setSchutz(a.aktiv === true); setFehler(false); } catch { setFehler(true); }
   }, []);
   useEffect(() => { void lade(); }, [lade]);
   const geh = (n: number) => { setSchritt(n); window.scrollTo(0, 0); };
   // Immer an den aktuellen Stand anhängen, nie eine alte Liste zurückschreiben.
   const ergaenze = async (s: Quelle): Promise<boolean> => {
     setBusy(true); let r: any;
-    try { const a = await fetch("/api/sources"), l = await a.json(); if (!a.ok || !Array.isArray(l)) throw 0; r = await sende("/api/sources", { sources: [...l, s] }); } catch { r = { ok: false, error: "FLUX ist nicht erreichbar." }; }
+    try { const a = await fetch("api/sources"), l = await a.json(); if (!a.ok || !Array.isArray(l)) throw 0; r = await sende("api/sources", { sources: [...l, s] }); } catch { r = { ok: false, error: "FLUX ist nicht erreichbar." }; }
     setBusy(false); setM(r.ok ? { ok: true, text: `„${s.label}“ ist angelegt.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); await lade(); return !!r.ok;
   };
   const quelle = (p: Partial<Quelle> & { role: string; label: string }): Quelle => ({ id: "quelle_" + Math.random().toString(36).slice(2, 8), url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: [], ...p });
@@ -127,7 +127,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
 function Passwort({ gesetzt, melde, fertig }: { gesetzt: boolean; melde: (m: Rueckmeldung) => void; fertig: () => void }) {
   const [neu, setNeu] = useState(""), [nochmal, setNochmal] = useState(""), [busy, setBusy] = useState(false);
   if (gesetzt) return <Karte titel="Passwort"><p>Ein Passwort ist festgelegt. Ändern kannst du es unter <a href="#/zugriff">Zugriffsschutz</a>.</p></Karte>;
-  const speichern = async (e: FormEvent) => { e.preventDefault(); setBusy(true); const r = await sende("/api/auth/passwort", { neu }); setBusy(false); melde(r.ok ? { ok: true, text: "Das Passwort ist festgelegt." } : { ok: false, text: r.error ?? "Das hat nicht geklappt." }); if (r.ok) fertig(); };
+  const speichern = async (e: FormEvent) => { e.preventDefault(); setBusy(true); const r = await sende("api/auth/passwort", { neu }); setBusy(false); melde(r.ok ? { ok: true, text: "Das Passwort ist festgelegt." } : { ok: false, text: r.error ?? "Das hat nicht geklappt." }); if (r.ok) fertig(); };
   const feld = (label: string, w: string, s: (v: string) => void) => <Feld label={label}><input className="ui-eingabe" type="password" autoComplete="new-password" value={w} onChange={(e) => s(e.target.value)} /></Feld>;
   return (
     <Karte titel="Passwort festlegen"><p>Ohne Passwort kann jedes Gerät im Heimnetz FLUX bedienen. Mit Passwort spielst du außerdem neue Versionen direkt hier ein.</p>
@@ -156,8 +156,8 @@ function Pv({ da, busy, melde, anlegen }: { da: Quelle[]; busy: boolean; melde: 
   if (da.length) return <><Vorhanden da={da} was="PV-Anlage" /><p className="ui-neben">Größe und Ausrichtung für die Prognose stehen unter <a href="#/pvanlagen">PV-Anlagendaten und Prognosen</a>.</p></>;
   const speichern = async (url: string, fields: SourceField[]) => {
     const id = await anlegen({ role: "pv", label: "PV-Anlage", url, fields, pvTarget: "ac" }); if (!id || !kwp) return;
-    const alle = await fetch("/api/pvanlagen").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    const r = Array.isArray(alle) ? await sende("/api/pvanlagen", { anlagen: [...alle, { id: `anlage_${id}`, name: "PV-Anlage", sourceIds: [id], strings: [{ id: `string_${id}`, nr: 1, moduleCount: 1, moduleWp: Math.round(kwp * 1000), azimuth: azimut, tilt: neigung === "" ? 35 : neigung }] }] }) : { ok: false };
+    const alle = await fetch("api/pvanlagen").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const r = Array.isArray(alle) ? await sende("api/pvanlagen", { anlagen: [...alle, { id: `anlage_${id}`, name: "PV-Anlage", sourceIds: [id], strings: [{ id: `string_${id}`, nr: 1, moduleCount: 1, moduleWp: Math.round(kwp * 1000), azimuth: azimut, tilt: neigung === "" ? 35 : neigung }] }] }) : { ok: false };
     if (!r.ok) melde({ ok: false, text: "Die Anlage ist angelegt, die Angaben für die Prognose aber nicht. Trage sie unter PV-Anlagendaten nach." });
   };
   return (
@@ -172,10 +172,10 @@ function Pv({ da, busy, melde, anlegen }: { da: Quelle[]; busy: boolean; melde: 
 interface TarifWerte { mode: "fix" | "dyn"; preis: number | ""; aufschlag: number | ""; netz: number | ""; grund: number | ""; verguetung: number | ""; eeg: "vor2502" | "ab2502"; p14a: "nein" | "m1" | "m13" }
 function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
   const [w, setW] = useState<TarifWerte | null>(null), [busy, setBusy] = useState(false), [fehler, setFehler] = useState(false);
-  const hole = () => Promise.all(["stromtarif", "modul1", "modul3"].map((b) => fetch(`/api/perioden/${b}`).then((r) => { if (!r.ok) throw 0; return r.json(); }))).then((l) => l.map((x) => { if (!Array.isArray(x) || !x.length) throw 0; return x as Array<{ gueltigAb: string; werte: any }>; }));
+  const hole = () => Promise.all(["stromtarif", "modul1", "modul3"].map((b) => fetch(`api/perioden/${b}`).then((r) => { if (!r.ok) throw 0; return r.json(); }))).then((l) => l.map((x) => { if (!Array.isArray(x) || !x.length) throw 0; return x as Array<{ gueltigAb: string; werte: any }>; }));
   const rund = (x: number) => Math.round(x * 1e6) / 1e6;
   useEffect(() => {
-    Promise.all([hole(), fetch("/api/state").then((r) => r.json())]).then(([[s, m1, m3], st]) => {
+    Promise.all([hole(), fetch("api/state").then((r) => r.json())]).then(([[s, m1, m3], st]) => {
       const heute = isoLokal(), a = giltAm(s as any, heute)!.werte, b = giltAm(m1 as any, heute)!.werte, c = giltAm(m3 as any, heute)!.werte;
       setW({ mode: a.tarifMode as "fix" | "dyn", preis: rund((a.strompreis as number) * 100), aufschlag: a.beschaffung as number, netz: c.netzentgeltStandard as number, grund: a.grundgebuehrMonat as number, verguetung: rund(st.settings.einspeiseverguetung * 100), eeg: st.settings.eegRegelung, p14a: b.paragraf14aModul1Aktiv ? (c.paragraf14aAktiv ? "m13" : "m1") : "nein" });
     }).catch(() => setFehler(true));
@@ -187,8 +187,8 @@ function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
     setBusy(true); let ok = true;
     try {
       const [s, m1, m3] = await hole(), heute = isoLokal(), aendere = (l: Array<{ gueltigAb: string; werte: any }>, p: object) => { const a = giltAm(l as any, heute)!; return l.map((z) => (z.gueltigAb === a.gueltigAb ? { ...z, werte: { ...z.werte, ...p } } : z)); };
-      for (const [b, l] of [["stromtarif", aendere(s, { tarifMode: w.mode, grundgebuehrMonat: n(w.grund), ...(w.mode === "fix" ? { strompreis: rund(n(w.preis) / 100) } : { beschaffung: n(w.aufschlag) }) })], ["modul1", aendere(m1, { paragraf14aModul1Aktiv: w.p14a !== "nein" })], ["modul3", aendere(m3, { paragraf14aAktiv: w.p14a === "m13", ...(w.mode === "dyn" ? { netzentgeltStandard: n(w.netz) } : {}) })]] as const) ok = ok && (await sende(`/api/perioden/${b}`, { perioden: l })).ok;
-      ok = ok && (await sende("/api/energySettings", { einspeiseverguetung: rund(n(w.verguetung) / 100), eegRegelung: w.eeg })).ok;
+      for (const [b, l] of [["stromtarif", aendere(s, { tarifMode: w.mode, grundgebuehrMonat: n(w.grund), ...(w.mode === "fix" ? { strompreis: rund(n(w.preis) / 100) } : { beschaffung: n(w.aufschlag) }) })], ["modul1", aendere(m1, { paragraf14aModul1Aktiv: w.p14a !== "nein" })], ["modul3", aendere(m3, { paragraf14aAktiv: w.p14a === "m13", ...(w.mode === "dyn" ? { netzentgeltStandard: n(w.netz) } : {}) })]] as const) ok = ok && (await sende(`api/perioden/${b}`, { perioden: l })).ok;
+      ok = ok && (await sende("api/energySettings", { einspeiseverguetung: rund(n(w.verguetung) / 100), eegRegelung: w.eeg })).ok;
     } catch { ok = false; }
     setBusy(false); melde(ok ? { ok: true, text: "Der Tarif ist gespeichert." } : { ok: false, text: "Der Tarif wurde nicht vollständig gespeichert. Bitte noch einmal versuchen." });
   };

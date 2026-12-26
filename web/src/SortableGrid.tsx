@@ -56,7 +56,7 @@ function ladeOrder(): Promise<OrderMap | null> {
   // denselben Abruf.
   if (!orderPromise || Date.now() - orderGeladenAm > 30000) {
     orderGeladenAm = Date.now();
-    orderPromise = fetch("/api/tileorder")
+    orderPromise = fetch("api/tileorder")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.order && typeof d.order === "object") { orderCache = d.order as OrderMap; merkeOrder(); }
@@ -92,13 +92,13 @@ export function useTileOrder(bereich: string): {
     setOrder(ids);
     orderCache = { ...(orderCache ?? {}), [bereich]: ids };
     merkeOrder();
-    void befehl("/api/tileorder", { bereich, ids }, "Reihenfolge nicht gespeichert");
+    void befehl("api/tileorder", { bereich, ids }, "Reihenfolge nicht gespeichert");
   }, [bereich]);
 
   const reset = useCallback(() => {
     setOrder(undefined);
     if (orderCache) { const { [bereich]: _weg, ...rest } = orderCache; orderCache = rest; merkeOrder(); }
-    void befehl(`/api/tileorder?bereich=${encodeURIComponent(bereich)}`, undefined, "Reihenfolge nicht zurückgesetzt", "DELETE");
+    void befehl(`api/tileorder?bereich=${encodeURIComponent(bereich)}`, undefined, "Reihenfolge nicht zurückgesetzt", "DELETE");
   }, [bereich]);
 
   return { order, save, reset };

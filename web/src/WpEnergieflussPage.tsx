@@ -167,7 +167,7 @@ export function WpEnergieflussPage() {
   };
 
   const laden = () => {
-    fetch("/api/waermepumpe/flow").then((r) => r.json()).then((j: FlowResp) => { setResp(j); setFehler(false); })
+    fetch("api/waermepumpe/flow").then((r) => r.json()).then((j: FlowResp) => { setResp(j); setFehler(false); })
       .catch(() => setFehler(true));
   };
   useEffect(() => {

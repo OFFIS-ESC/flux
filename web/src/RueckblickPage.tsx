@@ -33,7 +33,7 @@ export function RueckblickPage() {
   useEffect(() => {
     let ab = false;
     const [y, m] = ebene === "jahr" ? [jahr, 0] : [Number(ym.slice(0, 4)), Number(ym.slice(5)) - 1];
-    fetch(`/api/rueckblick?ebene=${ebene}&jahr=${y}&monat=${m}`).then((r) => r.json()).then((j) => { if (ab) return; setD({ key, k: j.ok ? j.kennzahlen : null }); if (j.jahre) setJahre(j.jahre); }).catch(() => { if (!ab) setD({ key, k: null }); });
+    fetch(`api/rueckblick?ebene=${ebene}&jahr=${y}&monat=${m}`).then((r) => r.json()).then((j) => { if (ab) return; setD({ key, k: j.ok ? j.kennzahlen : null }); if (j.jahre) setJahre(j.jahre); }).catch(() => { if (!ab) setD({ key, k: null }); });
     return () => { ab = true; };
   }, [key, ebene]);
 

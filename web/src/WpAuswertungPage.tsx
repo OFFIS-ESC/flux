@@ -79,7 +79,7 @@ export function WpAuswertungPage() {
 
   useEffect(() => {
     let ab = false; setLaden(true);
-    fetch(`/api/waermepumpe/kpi?von=${z.von}&bis=${z.bis}`).then((r) => (r.ok ? r.json() : null))
+    fetch(`api/waermepumpe/kpi?von=${z.von}&bis=${z.bis}`).then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (!ab) setKpi(d); }).catch(() => { if (!ab) setKpi(null); }).finally(() => { if (!ab) setLaden(false); });
     return () => { ab = true; };
   }, [z.von, z.bis]);
@@ -92,7 +92,7 @@ export function WpAuswertungPage() {
 
   useEffect(() => {
     let ab = false;
-    fetch(`/api/waermepumpe/kpi/monat?month=${chartMonat}`).then((r) => (r.ok ? r.json() : null))
+    fetch(`api/waermepumpe/kpi/monat?month=${chartMonat}`).then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (!ab) setMonat({ m: chartMonat, tage: d?.tage ?? [] }); }).catch(() => { if (!ab) setMonat({ m: chartMonat, tage: [] }); });
     return () => { ab = true; };
   }, [chartMonat]);

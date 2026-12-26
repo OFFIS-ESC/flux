@@ -9,6 +9,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ALS_APP, appBroker, appOption } from "./appOptionen.js";
+
+export { ALS_APP };
 
 // Demo-Modus: erfundenes Beispielhaus in einem eigenen Wegwerfordner, siehe demo.ts.
 export const DEMO = process.env.FLUX_DEMO === "1";
@@ -27,4 +30,8 @@ export const DEFAULTS = {
 };
 
 // HTTP-Port des Servers.
-export const PORT = Number(process.env.FLUX_PORT) || (DEMO ? 3100 : 3000);
+export const PORT = Number(process.env.FLUX_PORT) || appOption("port") || (DEMO ? 3100 : 3000);
+
+// Port des eingebauten MQTT-Brokers, 0 = aus. In Home Assistant belegt meist die Mosquitto-App
+// den üblichen Port, deshalb ist er dort nur auf Wunsch an.
+export const BROKER_PORT = DEMO ? 0 : ALS_APP ? (appBroker() ? appOption("mqtt_broker_port") || 1884 : 0) : 1883;

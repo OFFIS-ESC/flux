@@ -16,7 +16,7 @@ export function AutarkieStrahlung() {
   const [aus, toggle] = useAusblenden();
   useEffect(() => {
     let ab = false;
-    fetch(`/api/waermepumpe/autarkie-strahlung?von=${von}&bis=${bis}`).then((r) => r.json()).then((j) => { if (!ab && j.ok) setPts(j.punkte ?? []); }).catch(() => {});
+    fetch(`api/waermepumpe/autarkie-strahlung?von=${von}&bis=${bis}`).then((r) => r.json()).then((j) => { if (!ab && j.ok) setPts(j.punkte ?? []); }).catch(() => {});
     return () => { ab = true; };
   }, [von, bis]);
 

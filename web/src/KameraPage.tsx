@@ -8,8 +8,8 @@ import { WahlFeld } from "./ui/Formular";
 
 interface Kamera { number: number; name: string; connected: boolean; mdEnabled?: boolean; secondsSinceMotion?: number | null; sourceId: string }
 interface Aufnahme { title: string; href: string; length: number; updated: string; cameraNum: number; sourceId: string }
-const adresse = (art: "image" | "stream", s: string, cam: number) => `/api/securityspy/${art}?sourceId=${encodeURIComponent(s)}&cam=${cam}`;
-const datei = (a: Aufnahme) => `/api/securityspy/recording?sourceId=${encodeURIComponent(a.sourceId)}&href=${encodeURIComponent(a.href)}`;
+const adresse = (art: "image" | "stream", s: string, cam: number) => `api/securityspy/${art}?sourceId=${encodeURIComponent(s)}&cam=${cam}`;
+const datei = (a: Aufnahme) => `api/securityspy/recording?sourceId=${encodeURIComponent(a.sourceId)}&href=${encodeURIComponent(a.href)}`;
 const bewegung = (k: Kamera) => { const s = k.secondsSinceMotion; return !k.mdEnabled ? "Bewegungserkennung aus" : s == null ? "keine Bewegung bekannt" : s < 60 ? "Bewegung gerade eben" : s < 3600 ? `Bewegung vor ${Math.round(s / 60)} min` : s < 172800 ? `Bewegung vor ${Math.round(s / 3600)} h` : `Bewegung vor ${Math.round(s / 86400)} Tagen`; };
 
 // Einzelbilder nacheinander laden: Das nächste wird erst geholt, wenn das vorige
@@ -44,13 +44,13 @@ export function KameraPage() {
   const [mehr, setMehr] = useState(30);
 
   useEffect(() => {
-    const lade = () => fetch("/api/securityspy/cameras").then((r) => r.json()).then((j) => { setKameras(j.cameras ?? []); setFehler((Object.values(j.server ?? {}) as Array<{ error?: string }>).map((s) => s?.error).find(Boolean) ?? null); }).catch(() => { setKameras((p) => p ?? []); setFehler("FLUX ist nicht erreichbar"); });
+    const lade = () => fetch("api/securityspy/cameras").then((r) => r.json()).then((j) => { setKameras(j.cameras ?? []); setFehler((Object.values(j.server ?? {}) as Array<{ error?: string }>).map((s) => s?.error).find(Boolean) ?? null); }).catch(() => { setKameras((p) => p ?? []); setFehler("FLUX ist nicht erreichbar"); });
     lade(); const t = setInterval(lade, 15000); return () => clearInterval(t);
   }, []);
   const da = (kameras?.length ?? 0) > 0;
   const ladeAufnahmen = useCallback(() => {
     let ab = false; setListe(null); setMehr(30);
-    fetch(`/api/securityspy/recordings?tage=14${filter !== "" ? `&cam=${filter}` : ""}`).then((r) => r.json()).then((j) => { if (!ab) setListe((j.recordings ?? []).map((a: Aufnahme) => ({ ...a, sourceId: j.sourceId })).sort((a: Aufnahme, b: Aufnahme) => (a.updated < b.updated ? 1 : -1))); }).catch(() => { if (!ab) setListe([]); });
+    fetch(`api/securityspy/recordings?tage=14${filter !== "" ? `&cam=${filter}` : ""}`).then((r) => r.json()).then((j) => { if (!ab) setListe((j.recordings ?? []).map((a: Aufnahme) => ({ ...a, sourceId: j.sourceId })).sort((a: Aufnahme, b: Aufnahme) => (a.updated < b.updated ? 1 : -1))); }).catch(() => { if (!ab) setListe([]); });
     return () => { ab = true; };
   }, [filter]);
   useEffect(() => { if (da) return ladeAufnahmen(); }, [da, ladeAufnahmen]);

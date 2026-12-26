@@ -9,6 +9,7 @@ import { authOeffentlich, authVerwaltung, vomSelbenRechner, zugriffsschutz } fro
 import { PORT } from "./config.js";
 import * as db from "./db.js";
 import { quellenFrisch, startPoller } from "./poller.js";
+import { starteSeitenleiste } from "./homeassistant/app.js";
 import { stoppeHomeAssistant } from "./homeassistant.js";
 import * as pvanlagen from "./pvanlagen.js";
 import { router as auswertung } from "./routen/auswertung.js";
@@ -66,7 +67,9 @@ app.use(schnittstellenFehler);
 const webDist = path.join(__dirname, "..", "..", "web", "dist");
 app.use(express.static(webDist));
 app.use("/api", (_req, res) => { res.status(404).json({ ok: false, error: "Diesen Endpunkt gibt es nicht." }); });
-app.get("*", (_req, res) => res.sendFile(path.join(webDist, "index.html")));
+// Die Oberfläche hat nur eine Adresse, denn ihre Pfade sind relativ. In der Seitenleiste von
+// Home Assistant liegt sie unter einem wechselnden Pfad.
+app.get("*", (req, res) => res.redirect(`${String(req.headers["x-ingress-path"] ?? "").replace(/[^\w/-]/g, "").replace(/^\/*/, "/").replace(/\/$/, "")}/`));
 
 startPoller();
 startSpotScheduler();
@@ -93,6 +96,7 @@ for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, () => { void stopp
 
 // "0.0.0.0" bindet an alle Netzwerk-Interfaces, damit das Backend auch
 // von anderen Geräten im LAN erreichbar ist (nicht nur localhost).
+void starteSeitenleiste(app);
 app.listen(PORT, "0.0.0.0", starteDienste).on("error", (e: any) => {
   console.error(e?.code === "EADDRINUSE" ? `Port ${PORT} ist schon belegt. Läuft FLUX bereits?` : `FLUX kann nicht starten: ${e?.message ?? e}`);
   process.exit(1);

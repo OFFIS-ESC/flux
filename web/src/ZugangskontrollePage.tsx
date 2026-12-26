@@ -44,11 +44,11 @@ export function ZugangskontrollePage() {
   const zu = useCallback(() => setM(null), []);
 
   useEffect(() => {
-    fetch("/api/access/entries").then((r) => r.json()).then((j) => { if (!j.ok) throw new Error(); setGespeichert(angepasst(j.entries ?? [])); }).catch(() => setLadefehler(true));
-    fetch("/api/rules").then((r) => r.json()).then((j) => setRegeln((Array.isArray(j) ? j : j.rules ?? []).map((r: any) => [r.id, r.name] as [string, string]))).catch(() => {});
+    fetch("api/access/entries").then((r) => r.json()).then((j) => { if (!j.ok) throw new Error(); setGespeichert(angepasst(j.entries ?? [])); }).catch(() => setLadefehler(true));
+    fetch("api/rules").then((r) => r.json()).then((j) => setRegeln((Array.isArray(j) ? j : j.rules ?? []).map((r: any) => [r.id, r.name] as [string, string]))).catch(() => {});
     const lade = () => {
-      fetch("/api/access/log?limit=200").then((r) => r.json()).then((j) => setLog(j.eintraege ?? [])).catch(() => setLog((p) => p ?? []));
-      fetch("/api/access/status").then((r) => r.json()).then((j) => setLeser(j.reader ?? [])).catch(() => {});
+      fetch("api/access/log?limit=200").then((r) => r.json()).then((j) => setLog(j.eintraege ?? [])).catch(() => setLog((p) => p ?? []));
+      fetch("api/access/status").then((r) => r.json()).then((j) => setLeser(j.reader ?? [])).catch(() => {});
     };
     lade(); const t = setInterval(lade, 3000); return () => clearInterval(t);
   }, []);
@@ -58,7 +58,7 @@ export function ZugangskontrollePage() {
   const anlegen = (p: Partial<Eintrag>) => { const id = String(Date.now()); setNeu(id); setEntwurf([...liste, { id, art: "card", wert: "", name: "", aktiv: true, aktionen: [], ...p }]); };
   const schreibe = async (l: Eintrag[], text: string) => {
     setBusy(true);
-    const r = await sende("/api/access/entries", { entries: l.map((e) => (e.wochentage?.length === 7 ? { ...e, wochentage: undefined } : e)) });
+    const r = await sende("api/access/entries", { entries: l.map((e) => (e.wochentage?.length === 7 ? { ...e, wochentage: undefined } : e)) });
     if (r.ok) { setGespeichert(angepasst(r.entries ?? l)); setEntwurf(null); }
     setM(r.ok ? { ok: true, text } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); setBusy(false);
   };

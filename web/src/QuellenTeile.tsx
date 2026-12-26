@@ -41,7 +41,7 @@ export function Aufzeichnung({ s, set, leistung }: { s: Quelle; set: (p: Partial
   const [liste, setListe] = useState<Punktwahl[] | null>(s.role === "pleosVehicle" ? AUTO : null);
   useEffect(() => {
     if (s.role === "pleosVehicle") return;
-    const url = s.role === "ccuHub" ? "/api/ccu/devices" : `/api/source/datapoints?sourceId=${encodeURIComponent(s.id)}`;
+    const url = s.role === "ccuHub" ? "api/ccu/devices" : `api/source/datapoints?sourceId=${encodeURIComponent(s.id)}`;
     let ab = false;
     fetch(url).then((r) => r.json()).then((j) => { if (!ab) setListe(s.role === "ccuHub"
       ? (j.devices ?? []).filter((d: any) => d.sourceId === s.id && HCU[d.kind]).sort((a: any, b: any) => Object.keys(HCU).indexOf(a.kind) - Object.keys(HCU).indexOf(b.kind)).map((d: any) => ({ id: d.id, l: `${d.name}${d.einheit ? ` in ${d.einheit}` : ""}`, h: [d.room, d.datapoint].filter(Boolean).join(", "), gruppe: HCU[d.kind] }))
@@ -59,7 +59,7 @@ export function Aufzeichnung({ s, set, leistung }: { s: Quelle; set: (p: Partial
 }
 export function HeishaWerte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) => void }) {
   const [liste, setListe] = useState<Punktwahl[] | null>(null);
-  useEffect(() => { fetch("/api/heishamon/catalog").then((r) => r.json()).then((j) => setListe((j.catalog ?? []).map((p: any) => ({ id: p.name, l: `${p.label}${p.unit ? ` in ${p.unit}` : ""}`, h: p.beschreibung, fest: (j.defaults ?? []).includes(p.name) })))).catch(() => setListe([])); }, []);
+  useEffect(() => { fetch("api/heishamon/catalog").then((r) => r.json()).then((j) => setListe((j.catalog ?? []).map((p: any) => ({ id: p.name, l: `${p.label}${p.unit ? ` in ${p.unit}` : ""}`, h: p.beschreibung, fest: (j.defaults ?? []).includes(p.name) })))).catch(() => setListe([])); }, []);
   return <MesswertAuswahl liste={liste} gewaehlt={s.heishaNames ?? []} onChange={(heishaNames) => set({ heishaNames })} leer="Die Liste der Messwerte konnte nicht geladen werden." />;
 }
 
@@ -111,17 +111,17 @@ export function Dienststatus({ s, geaendert }: { s: Quelle; geaendert: boolean }
   const [busy, setBusy] = useState(false);
   const [m, setM] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => {
-    const url = { entsoe: "/api/co2/config", fuel: "/api/fuel/devices", pleosVehicle: "/api/vehicle/devices" }[s.role]; if (!url) return;
+    const url = { entsoe: "api/co2/config", fuel: "api/fuel/devices", pleosVehicle: "api/vehicle/devices" }[s.role]; if (!url) return;
     const lade = () => fetch(url).then((r) => r.json()).then((j) => setInfo(s.role === "entsoe" ? j : (j.devices ?? []).filter((d: any) => d.sourceId === s.id || d.sourceId.startsWith(`${s.id}::`)))).catch(() => {});
     lade(); const t = setInterval(lade, 30000); return () => clearInterval(t);
   }, [s.id, s.role, n]);
   const lauf = async (pfad: string, body: unknown, text: (j: any) => string) => { setBusy(true); setM(null); const j = await sende(pfad, body) as any; setM(j.ok ? { ok: true, text: text(j) } : { ok: false, text: j.error }); setBusy(false); setN((x) => x + 1); };
   const melde = m && <Hinweisbox art={m.ok ? "hinweis" : "fehler"}>{m.text}</Hinweisbox>;
-  if (s.role === "smgw") return <><button type="button" className="ui-btn" disabled={busy || geaendert} onClick={() => lauf("/api/smgw/test", { sourceId: s.id }, (j) => `Verbindung steht. ${(j.state?.meters ?? []).length} Zähler mit ${(j.state?.meters ?? []).reduce((a: number, z: any) => a + (z.readings?.length ?? 0), 0)} Messwerten.`)}>{busy ? "Wird abgerufen …" : "Jetzt abrufen"}</button>{geaendert && <span className="ui-neben"> erst speichern, dann abrufen</span>}{melde}</>;
+  if (s.role === "smgw") return <><button type="button" className="ui-btn" disabled={busy || geaendert} onClick={() => lauf("api/smgw/test", { sourceId: s.id }, (j) => `Verbindung steht. ${(j.state?.meters ?? []).length} Zähler mit ${(j.state?.meters ?? []).reduce((a: number, z: any) => a + (z.readings?.length ?? 0), 0)} Messwerten.`)}>{busy ? "Wird abgerufen …" : "Jetzt abrufen"}</button>{geaendert && <span className="ui-neben"> erst speichern, dann abrufen</span>}{melde}</>;
   if (s.role === "entsoe") return !s.entsoeToken?.trim() ? null : <>
     <Werteliste zeilen={[["Aktuelle CO₂-Intensität", info?.aktuelleIntensitaet != null ? `${info.aktuelleIntensitaet} g/kWh` : "unbekannt"], ["Letzter Abruf", vor(info?.stand)], ["Gespeicherte Tage", info?.daten?.punkte ? `${info.daten.tage}, seit ${new Date(`${info.daten.von}`.slice(0, 10) + "T12:00:00").toLocaleDateString("de-DE")}` : "noch keine"]]} />
     <p className="ui-neben">Vergangene Werte nachladen. Gefüllt werden nur Zeiten, für die FLUX den Netzbezug gespeichert hat.</p>
-    <div className="ui-reihe">{[[30, "30 Tage"], [90, "90 Tage"], [365, "1 Jahr"]].map(([t, l]) => <button key={t} type="button" className="ui-btn" disabled={busy || geaendert} onClick={() => lauf("/api/co2/backfill", { tage: t }, (j) => `${j.geschriebeneViertelstunden} Viertelstunden geladen.`)}>{l}</button>)}{busy && <span className="ui-neben">wird geladen, ein Jahr dauert etwas</span>}</div>{melde}</>;
+    <div className="ui-reihe">{[[30, "30 Tage"], [90, "90 Tage"], [365, "1 Jahr"]].map(([t, l]) => <button key={t} type="button" className="ui-btn" disabled={busy || geaendert} onClick={() => lauf("api/co2/backfill", { tage: t }, (j) => `${j.geschriebeneViertelstunden} Viertelstunden geladen.`)}>{l}</button>)}{busy && <span className="ui-neben">wird geladen, ein Jahr dauert etwas</span>}</div>{melde}</>;
   if (!Array.isArray(info)) return null;
   return <>{info.map((d: any) => <div key={d.sourceId}>{!d.ok && <Hinweisbox art="fehler">{d.stationName ?? "Abruf"}: {d.error ?? "noch keine Daten"}</Hinweisbox>}
     <Werteliste zeilen={[["Letzter Abruf", vor(d.ts)], d.stationName && ["Tankstelle", d.stationName], d.e5 != null && ["Super E5", `${nf(d.e5, 3)} €`], d.e10 != null && ["Super E10", `${nf(d.e10, 3)} €`], d.diesel != null && ["Diesel", `${nf(d.diesel, 3)} €`], d.soc != null && ["Ladestand", `${nf(d.soc, 0)} %`], d.rangeKm != null && ["Reichweite", `${nf(d.rangeKm, 0)} km`], d.odometerKm != null && ["Kilometerstand", `${nf(d.odometerKm, 0)} km`]]} /></div>)}</>;

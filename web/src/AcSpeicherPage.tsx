@@ -63,7 +63,7 @@ export function AcSpeicherPage() {
 
   const load = useCallback(() => {
     // AC und DC getrennt abrufen, damit ein langsamer Abruf die Seite nicht aufhält.
-    fetch("/api/acspeicher/status").then((r) => r.json()).then((ac) => {
+    fetch("api/acspeicher/status").then((r) => r.json()).then((ac) => {
       const sp: Speicher[] = ac.speicher ?? [];
       // Bekannten Steuerungsstand behalten, bis die eigene Abfrage ihn erneuert.
       setList((prev) => sp.map((s) => {
@@ -72,12 +72,12 @@ export function AcSpeicherPage() {
       }));
       for (const s of sp) {
         if (s.control !== "modbus" || !s.sourceId) continue;
-        fetch(`/api/acspeicher/modbus/control-status?sourceId=${encodeURIComponent(s.sourceId)}`).then((r) => r.json()).then((c) => {
+        fetch(`api/acspeicher/modbus/control-status?sourceId=${encodeURIComponent(s.sourceId)}`).then((r) => r.json()).then((c) => {
           if (c?.ok) setList((prev) => (prev ?? []).map((x) => (x.sourceId === s.sourceId ? { ...x, mode: c.mode, forceMode: c.forceMode, chargeToSoc: c.chargeToSoc, backup: c.backup } : x)));
         }).catch(() => {});
       }
     }).catch(() => setList((p) => p ?? []));
-    fetch("/api/dcspeicher/status").then((r) => r.json()).then((d) => setDc(d.speicher ?? [])).catch(() => {});
+    fetch("api/dcspeicher/status").then((r) => r.json()).then((d) => setDc(d.speicher ?? [])).catch(() => {});
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
 
@@ -91,7 +91,7 @@ export function AcSpeicherPage() {
     } catch { setMsg((m) => ({ ...m, [id]: { ok: false, text: "Der Befehl konnte nicht übertragen werden." } })); }
     finally { setBusy(null); setTimeout(load, 1000); }
   };
-  const schalte = (id: string, quelle: string, channel: number, on: boolean) => sende(id, "/api/switch/test", { sourceId: quelle, channel, on }, on ? "Eingeschaltet." : "Ausgeschaltet.");
+  const schalte = (id: string, quelle: string, channel: number, on: boolean) => sende(id, "api/switch/test", { sourceId: quelle, channel, on }, on ? "Eingeschaltet." : "Ausgeschaltet.");
 
   // Reihenfolge bestimmt die Kürzel (AC1, AC2 …) und die Anzeige auf der Übersicht.
   const verschiebe = (art: "ac" | "dc", i: number) => {
@@ -99,7 +99,7 @@ export function AcSpeicherPage() {
     let body;
     if (art === "ac") { const n = tausche(list ?? [], "AC"); setList(n); body = { acOrder: n.map((x) => x.sourceId) }; }
     else { const n = tausche(dc, "DC"); setDc(n); body = { dcOrder: n.map((x) => x.id) }; }
-    void befehl("/api/speicher/reorder", body, "Reihenfolge nicht gespeichert");
+    void befehl("api/speicher/reorder", body, "Reihenfolge nicht gespeichert");
   };
   const hoch = (art: "ac" | "dc", i: number, label: string) => ordnen && i > 0 && (
     <button type="button" className="ui-btn ui-btn-quad" aria-label={`${label} nach vorn`} title="Nach vorn" onClick={() => verschiebe(art, i)}><Symbol name="hoch" /></button>
@@ -126,11 +126,11 @@ export function AcSpeicherPage() {
           <Zahlwahl label="Ziel beim Laden" wert={z} einheit="%" min={0} max={100} schritt={5} onChange={(v) => setZiel((x) => ({ ...x, [id]: v }))} />
           <div className="ui-zwischen">Betrieb{akt == null && " (aktueller Stand nicht bekannt)"}</div>
           <Umschalter breit label="Betrieb" disabled={zu} wert={akt} optionen={(Object.keys(NAMEN) as M[]).map((v) => ({ v, l: NAMEN[v] }))}
-            onChange={(mode) => sende(id, "/api/acspeicher/modbus/force", { sourceId: id, mode, ...(mode !== "none" ? { powerW: p } : {}), ...(mode === "charge" ? { toSoc: z } : {}) },
+            onChange={(mode) => sende(id, "api/acspeicher/modbus/force", { sourceId: id, mode, ...(mode !== "none" ? { powerW: p } : {}), ...(mode === "charge" ? { toSoc: z } : {}) },
               mode === "none" ? "Automatik ist aktiv." : mode === "charge" ? `Laden mit ${p} W bis ${z} % gesetzt.` : `Entladen mit ${p} W gesetzt.`)} />
           <div className="ui-zwischen">Notstromfunktion (Backup)</div>
           <Umschalter breit label="Notstromfunktion" disabled={zu} wert={sp.backup == null ? undefined : sp.backup ? "an" : "aus"} optionen={[{ v: "aus", l: "Aus" }, { v: "an", l: "An" }]}
-            onChange={(v) => sende(id, "/api/acspeicher/modbus/backup", { sourceId: id, on: v === "an" }, `Notstromfunktion ist ${v}.`)} />
+            onChange={(v) => sende(id, "api/acspeicher/modbus/backup", { sourceId: id, on: v === "an" }, `Notstromfunktion ist ${v}.`)} />
         </>
       );
     }
@@ -139,17 +139,17 @@ export function AcSpeicherPage() {
         {leistung}
         <div className="ui-reihe" style={{ marginTop: 10 }}>
           {([["charge", "Laden"], ["discharge", "Entladen"], ["idle", "Ruhe"]] as const).map(([mode, l]) => (
-            <button key={mode} type="button" className="ui-btn" disabled={zu} onClick={() => sende(id, "/api/acspeicher/zendure/mode", { sourceId: id, mode, ...(mode !== "idle" ? { powerW: p } : {}) }, `${l} gesetzt.`)}>{l}</button>
+            <button key={mode} type="button" className="ui-btn" disabled={zu} onClick={() => sende(id, "api/acspeicher/zendure/mode", { sourceId: id, mode, ...(mode !== "idle" ? { powerW: p } : {}) }, `${l} gesetzt.`)}>{l}</button>
           ))}
         </div>
       </>
     );
     if (sp.control === "udp") {
-      const modus = (mode: string, w?: number) => sende(id, "/api/marstek/mode", { mode, ...(w != null ? { power: w, durationS: udpDauer * 60 } : {}) }, w == null ? `Modus ${mode} gesetzt.` : `${w < 0 ? "Laden" : "Entladen"} mit ${Math.abs(w)} W für ${udpDauer} Minuten gesetzt.`);
+      const modus = (mode: string, w?: number) => sende(id, "api/marstek/mode", { mode, ...(w != null ? { power: w, durationS: udpDauer * 60 } : {}) }, w == null ? `Modus ${mode} gesetzt.` : `${w < 0 ? "Laden" : "Entladen"} mit ${Math.abs(w)} W für ${udpDauer} Minuten gesetzt.`);
       return (
         <>
           <div className="ui-zwischen" style={{ marginTop: 0 }}>Modus</div>
-          <Umschalter breit label="Modus" disabled={zu} wert={sp.mode ?? undefined} optionen={[{ v: "Auto", l: "Auto" }, { v: "AI", l: "AI" }, { v: "Manual", l: "Manuell" }]} onChange={(m) => (m === "Manual" ? sende(id, "/api/marstek/mode", { mode: m, power: 0 }, "Modus Manuell mit 0 W gesetzt.") : modus(m))} />
+          <Umschalter breit label="Modus" disabled={zu} wert={sp.mode ?? undefined} optionen={[{ v: "Auto", l: "Auto" }, { v: "AI", l: "AI" }, { v: "Manual", l: "Manuell" }]} onChange={(m) => (m === "Manual" ? sende(id, "api/marstek/mode", { mode: m, power: 0 }, "Modus Manuell mit 0 W gesetzt.") : modus(m))} />
           <div style={{ marginTop: 10 }}>
             {leistung}
             <Zahlwahl label="Dauer" wert={udpDauer} einheit="min" min={0} max={1440} schritt={5} onChange={setUdpDauer} />
@@ -267,7 +267,7 @@ function SpeicherVerluste() {
   useEffect(() => {
     if (von > bis) { setFehler("Der Beginn liegt nach dem Ende."); setData([]); return; }
     let ab = false; setFehler(null); setData(null);
-    fetch(`/api/speicherverluste?von=${von}&bis=${bis}&granularitaet=${gran}`).then((r) => r.json())
+    fetch(`api/speicherverluste?von=${von}&bis=${bis}&granularitaet=${gran}`).then((r) => r.json())
       .then((j) => { if (ab) return; if (j.error) { setFehler(j.error); setData([]); } else setData(j.speicher ?? []); })
       .catch(() => { if (!ab) { setFehler("Die Auswertung konnte nicht geladen werden."); setData([]); } });
     return () => { ab = true; };

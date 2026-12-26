@@ -371,7 +371,7 @@ interface Weblink { url: string; label: string; geraet: string }
 export function Weblinks({ roles, titel = "Weboberflächen", weitere = [] }: { roles: string; titel?: string; weitere?: Weblink[] }) {
   const [q, setQ] = useState<Array<{ id: string; label: string; links: Array<{ url: string; label: string }> }>>([]);
   useEffect(() => {
-    fetch(`/api/source-links?roles=${encodeURIComponent(roles)}`).then((r) => (r.ok ? r.json() : null)).then((d) => setQ(d?.sources ?? [])).catch(() => setQ([]));
+    fetch(`api/source-links?roles=${encodeURIComponent(roles)}`).then((r) => (r.ok ? r.json() : null)).then((d) => setQ(d?.sources ?? [])).catch(() => setQ([]));
   }, [roles]);
   const gesehen = new Set<string>();
   const links = [...q.flatMap((s) => s.links.map((l) => ({ ...l, geraet: s.label }))), ...weitere].filter((l) => !gesehen.has(l.url) && !!gesehen.add(l.url));

@@ -9,7 +9,8 @@
 // Geschaltet werden nur Schalter, Licht, Lüfter und Hilfsschalter, die eine Quelle
 // ausdrücklich nennt. Schlösser, Alarmanlagen und Tore bleiben außen vor.
 
-import { DEMO } from "../config.js";
+import { ALS_APP, DEMO } from "../config.js";
+import { APP_WS, appToken } from "./app.js";
 import * as db from "../db.js";
 import type { SourceConfig } from "../sources.js";
 import { behoben, erklaere, stoerung } from "../stoerungen.js";
@@ -17,6 +18,8 @@ import { instanz } from "../homeassistant.js";
 
 export interface EinKonfig { an: boolean; adresse: string; token: string }
 export const einKonfig = (): EinKonfig => { try { return { an: false, adresse: "", token: "", ...JSON.parse(db.getSettingRaw("haEingang") || "{}") }; } catch { return { an: false, adresse: "", token: "" }; } };
+// In der App genügt es, die Verbindung einzuschalten. Eine eingetragene Adresse hat Vorrang.
+const ziel = (k: EinKonfig): { url: string; token: string } => (ALS_APP && !k.adresse ? { url: APP_WS, token: appToken() } : { url: wsUrl(k.adresse), token: k.token });
 interface Zustand { entity_id: string; state: string; attributes: Record<string, any>; last_updated: string; am?: number }
 interface Eintrag { entity_id: string; platform: string; unique_id?: string; device_id: string | null; area_id: string | null; entity_category?: string | null; hidden_by?: string | null; disabled_by?: string | null; name?: string | null; original_name?: string | null }
 
@@ -83,7 +86,7 @@ class Verbindung {
 let v: Verbindung | null = null, warten: NodeJS.Timeout | null = null, pause = 5000;
 export async function starteEingang(): Promise<void> {
   if (warten) clearTimeout(warten); warten = null; v?.schliesse(); v = null; pause = 5000;
-  const k = einKonfig(); if (!k.an || !k.token || !wsUrl(k.adresse) || DEMO) return void behoben("homeassistant_ein");
+  const k = einKonfig(); if (!k.an || !ziel(k).token || !ziel(k).url || DEMO) return void behoben("homeassistant_ein");
   await versuche(k);
 }
 async function versuche(k: EinKonfig): Promise<void> {
@@ -91,7 +94,7 @@ async function versuche(k: EinKonfig): Promise<void> {
   // Nach einem Abbruch erneut verbinden, bei abgelehntem Token nur noch alle zehn Minuten,
   // sonst füllt FLUX dort die Liste fehlgeschlagener Anmeldungen.
   const nochmal = () => { if (einmal || v !== c) return; einmal = true; melde(); warten = setTimeout(() => { if (v === c) { c.schliesse(); void versuche(k); } }, c.abgelehnt ? 600_000 : pause); pause = Math.min(60_000, pause * 1.7); };
-  const c = new Verbindung(wsUrl(k.adresse), k.token, () => nochmal()); v = c;
+  const c = new Verbindung(ziel(k).url, ziel(k).token, () => nochmal()); v = c;
   try { await c.verbinde(); pause = 5000; behoben("homeassistant_ein"); } catch { nochmal(); }
 }
 function melde() {
@@ -214,13 +217,13 @@ export function schlageVor(alle: HaEntitaet[]): Vorschlag[] {
 export function speichereEingang(neu: Partial<EinKonfig>): { ok: boolean; error?: string } {
   const k = { ...einKonfig(), ...neu };
   if (k.adresse && !wsUrl(k.adresse)) return { ok: false, error: "Die Adresse ist ungültig. Beispiel: 192.168.1.5" };
-  if (k.an && (!k.adresse || !k.token)) return { ok: false, error: "Trage Adresse und Zugriffstoken ein." };
+  if (k.an && (!ziel(k).url || !ziel(k).token)) return { ok: false, error: "Trage Adresse und Zugriffstoken ein." };
   db.setSettingRaw("haEingang", JSON.stringify(k)); return { ok: true };
 }
 export async function pruefeEingang(k: EinKonfig): Promise<{ ok: boolean; error?: string; tun?: string }> {
   if (DEMO) return { ok: false, error: "In der Demo gibt es keine Verbindung nach außen." };
-  const url = wsUrl(k.adresse); if (!url) return { ok: false, error: "Die Adresse ist ungültig. Beispiel: 192.168.1.5" }; if (!k.token) return { ok: false, error: "Das Zugriffstoken fehlt." };
-  const c = new Verbindung(url, k.token, () => {});
+  const { url, token } = ziel(k); if (!url) return { ok: false, error: "Die Adresse ist ungültig. Beispiel: 192.168.1.5" }; if (!token) return { ok: false, error: "Das Zugriffstoken fehlt." };
+  const c = new Verbindung(url, token, () => {});
   try { await c.verbinde(); return { ok: true }; } catch (e: any) { const u = erklaereWs(e?.message ?? String(e)); return { ok: false, error: u.text, tun: u.tun }; } finally { c.schliesse(); }
 }
-export function eingangStand() { const k = einKonfig(); return { an: k.an, adresse: k.adresse, tokenGesetzt: !!k.token, verbunden: eingangBereit(), version: v?.version || null, entitaeten: v?.bereit ? v.zustaende.size : 0, fehler: k.an && !eingangBereit() && v?.fehler ? erklaereWs(v.fehler) : null }; }
+export function eingangStand() { const k = einKonfig(); return { an: k.an, app: ALS_APP, adresse: k.adresse, tokenGesetzt: !!k.token, verbunden: eingangBereit(), version: v?.version || null, entitaeten: v?.bereit ? v.zustaende.size : 0, fehler: k.an && !eingangBereit() && v?.fehler ? erklaereWs(v.fehler) : null }; }

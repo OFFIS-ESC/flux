@@ -12,7 +12,7 @@ interface Vorschlag { schluessel: string; name: string; raum: string | null; rol
 interface Daten { verbunden: boolean; entitaeten: Entitaet[]; geraete: Vorschlag[] }
 
 let cache: { am: number; p: Promise<Daten> } | null = null;
-const hole = () => { if (!cache || Date.now() - cache.am > 20_000) { const p = fetch("/api/homeassistant/entitaeten").then((r) => { if (!r.ok) throw 0; return r.json(); }); cache = { am: Date.now(), p }; p.catch(() => { cache = null; }); } return cache.p; };
+const hole = () => { if (!cache || Date.now() - cache.am > 20_000) { const p = fetch("api/homeassistant/entitaeten").then((r) => { if (!r.ok) throw 0; return r.json(); }); cache = { am: Date.now(), p }; p.catch(() => { cache = null; }); } return cache.p; };
 function useHa() { const [d, setD] = useState<Daten | null>(null), [fehler, setFehler] = useState(false); useEffect(() => { let ab = false; hole().then((x) => { if (!ab) setD(x); }).catch(() => { if (!ab) setFehler(true); }); return () => { ab = true; }; }, []); return { d, fehler }; }
 const WERT: Record<string, string> = { on: "an", off: "aus", unavailable: "nicht verfügbar", unknown: "unbekannt" };
 const zeige = (e: Entitaet) => `${WERT[e.wert] ?? e.wert} ${e.einheit}`.trim();

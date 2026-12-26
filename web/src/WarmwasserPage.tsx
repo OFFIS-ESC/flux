@@ -52,7 +52,7 @@ function Verlauf({ formel }: { formel: string | null }) {
 
   useEffect(() => {
     let ab = false; setD(null);
-    fetch(`/api/warmwasser/verlauf?von=${encodeURIComponent(lokal(von))}&bis=${encodeURIComponent(lokal(bis))}`).then((r) => r.json())
+    fetch(`api/warmwasser/verlauf?von=${encodeURIComponent(lokal(von))}&bis=${encodeURIComponent(lokal(bis))}`).then((r) => r.json())
       .then((j) => { if (!ab) setD({ series: j.series ?? [], aktivitaet: j.aktivitaet ?? null, da: j.configured !== false }); })
       .catch(() => { if (!ab) setD({ series: [], aktivitaet: null, da: true }); });
     return () => { ab = true; };
@@ -109,20 +109,20 @@ export function WarmwasserPage() {
   const [fehler, setFehler] = useState<string | null>(null);
   const [formel, setFormel] = useState<{ formel: string | null; standard: string }>({ formel: null, standard: "" });
 
-  const lade = useCallback(() => fetch(`/api/warmwasser/kpi?von=${z.von}&bis=${z.bis}`).then((r) => (r.ok ? r.json() : null)), [z.von, z.bis]);
+  const lade = useCallback(() => fetch(`api/warmwasser/kpi?von=${z.von}&bis=${z.bis}`).then((r) => (r.ok ? r.json() : null)), [z.von, z.bis]);
   useEffect(() => {
     let ab = false; setLaden(true);
     lade().then((d) => { if (!ab) setKpi(d); }).catch(() => { if (!ab) setKpi(null); }).finally(() => { if (!ab) setLaden(false); });
     return () => { ab = true; };
   }, [lade]);
   useEffect(() => {
-    fetch("/api/warmwasser/waermeformel").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setFormel({ formel: d.formel ?? null, standard: d.default ?? "" }); }).catch(() => {});
+    fetch("api/warmwasser/waermeformel").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setFormel({ formel: d.formel ?? null, standard: d.default ?? "" }); }).catch(() => {});
   }, []);
 
   const speichern = async () => {
     setFehler(null);
     try {
-      const r = await fetch("/api/warmwasser/waermeformel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ formel: text }) });
+      const r = await fetch("api/warmwasser/waermeformel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ formel: text }) });
       const d = await r.json().catch(() => null);
       if (!r.ok || !d?.ok) { setFehler(d?.error ?? "Die Formel ist ungültig."); return; }
       setEdit(false); setFormel((f) => ({ ...f, formel: text }));

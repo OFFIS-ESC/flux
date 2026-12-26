@@ -27,11 +27,11 @@ export function useRegelDaten(regeln: Optionen): Daten {
     let ab = false;
     const hole = (u: string, f: (j: any) => Partial<Daten>) => { fetch(u).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && !ab) setD((x) => ({ ...x, ...f(j) })); }).catch(() => {}); };
     const paare = (l: any[]): Optionen => (l ?? []).map((x) => [x.id ?? x.sourceId, x.label ?? x.name]);
-    hole("/api/sources", (j) => ({ quellen: paare(j) })); hole("/api/switchable", (j) => ({ schaltbar: paare(j) })); hole("/api/acspeicher/modbus-list", (j) => ({ speicher: paare(j) }));
-    hole("/api/hue/devices", (j) => ({ hue: j.devices ?? [] })); hole("/api/ccu/devices", (j) => ({ hub: j.devices ?? [], alarm: Object.keys(j.alarm ?? {}).map((id, i, a) => [id, a.length > 1 ? `Alarmanlage ${i + 1}` : "Alarmanlage"]) }));
-    hole("/api/securityspy/cameras", (j) => ({ kameras: (j.cameras ?? []).map((c: any) => [`${c.sourceId}|${c.number}`, c.name]) }));
-    for (const [u, k] of [["vallox", "vallox"], ["air", "luft"], ["prusa", "drucker"], ["vehicle", "auto"], ["fuel", "sprit"], ["evcc", "evcc"], ["klima", "klima"]] as Array<[string, keyof Daten]>) hole(`/api/${u}/devices`, (j) => ({ [k]: paare(j.devices) }));
-    hole("/api/push-variables", (j) => ({ platzhalter: (j.variables ?? []).map((v: any) => [v.key, v.beschreibung]) }));
+    hole("api/sources", (j) => ({ quellen: paare(j) })); hole("api/switchable", (j) => ({ schaltbar: paare(j) })); hole("api/acspeicher/modbus-list", (j) => ({ speicher: paare(j) }));
+    hole("api/hue/devices", (j) => ({ hue: j.devices ?? [] })); hole("api/ccu/devices", (j) => ({ hub: j.devices ?? [], alarm: Object.keys(j.alarm ?? {}).map((id, i, a) => [id, a.length > 1 ? `Alarmanlage ${i + 1}` : "Alarmanlage"]) }));
+    hole("api/securityspy/cameras", (j) => ({ kameras: (j.cameras ?? []).map((c: any) => [`${c.sourceId}|${c.number}`, c.name]) }));
+    for (const [u, k] of [["vallox", "vallox"], ["air", "luft"], ["prusa", "drucker"], ["vehicle", "auto"], ["fuel", "sprit"], ["evcc", "evcc"], ["klima", "klima"]] as Array<[string, keyof Daten]>) hole(`api/${u}/devices`, (j) => ({ [k]: paare(j.devices) }));
+    hole("api/push-variables", (j) => ({ platzhalter: (j.variables ?? []).map((v: any) => [v.key, v.beschreibung]) }));
     return () => { ab = true; };
   }, []);
   return { ...d, regeln };

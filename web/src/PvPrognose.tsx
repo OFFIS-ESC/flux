@@ -15,7 +15,7 @@ import { sende } from "./wpSteuerung";
 // Einstellungen zum Abruf.
 interface Tag { vorhanden: boolean; updatedAt: string | null; kwhTotal: number; remainingKwh: number; anlagen: Array<{ anlageId: string; anlageName: string; slots: number[]; kwhTotal: number }> }
 const FARBEN = ["#e0a100", "#3f6fb5", "#2f8f5b", "#c0503f", "#8a57b0", "#1794a5", "#d9763a", "#5c6bc0"];
-const hole = async (d: string, stand?: string): Promise<Tag | null> => { try { const j = await (await fetch(stand ? `/api/pvanlagen/prognose/verlauf?date=${d}&stand=${encodeURIComponent(stand)}` : `/api/pvanlagen/prognose?date=${d}`)).json(); return j.ok && (stand || j.vorhanden) ? j : null; } catch { return null; } };
+const hole = async (d: string, stand?: string): Promise<Tag | null> => { try { const j = await (await fetch(stand ? `api/pvanlagen/prognose/verlauf?date=${d}&stand=${encodeURIComponent(stand)}` : `api/pvanlagen/prognose?date=${d}`)).json(); return j.ok && (stand || j.vorhanden) ? j : null; } catch { return null; } };
 const uhr = (s: string) => new Date(s).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
 export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }) => void }) {
@@ -37,17 +37,17 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
   useEffect(() => {
     let ab = false; setAlt(null);
     Promise.all([hole(tag), hole(plusTage(tag, 1))]).then((t) => { if (!ab) setTage(t); });
-    fetch(`/api/pvanlagen/prognose/verlauf?date=${tag}`).then((r) => r.json()).then((j) => { if (ab) return; const z = j.zeitpunkte ?? []; setStaende(z); setIdx(z.length - 1); setHoechst(j.slotMax ?? 0); }).catch(() => { if (!ab) setStaende([]); });
+    fetch(`api/pvanlagen/prognose/verlauf?date=${tag}`).then((r) => r.json()).then((j) => { if (ab) return; const z = j.zeitpunkte ?? []; setStaende(z); setIdx(z.length - 1); setHoechst(j.slotMax ?? 0); }).catch(() => { if (!ab) setStaende([]); });
     return () => { ab = true; };
   }, [tag, n]);
   // Früheren Prognosestand laden; der neueste ist die normale Anzeige.
   useEffect(() => { let ab = false; if (idx < 0 || idx >= staende.length - 1) { setAlt(null); return; } hole(tag, staende[idx]).then((t) => { if (!ab) setAlt(t); }); return () => { ab = true; }; }, [idx, staende]);
   useEffect(() => {
-    fetch("/api/state").then((r) => r.json()).then((j) => { const v = Number(j.settings?.prognoseIntervalMin); setMinuten(v > 0 ? v : 90); }).catch(() => {});
-    fetch("/api/pvanlagen/prognose/skalierung").then((r) => r.json()).then((j) => { if (j.ok) setSkal(j); }).catch(() => {});
+    fetch("api/state").then((r) => r.json()).then((j) => { const v = Number(j.settings?.prognoseIntervalMin); setMinuten(v > 0 ? v : 90); }).catch(() => {});
+    fetch("api/pvanlagen/prognose/skalierung").then((r) => r.json()).then((j) => { if (j.ok) setSkal(j); }).catch(() => {});
   }, []);
   const abrufen = async () => {
-    setBusy(true); let j: any; try { j = await (await fetch("/api/pvanlagen/forecast")).json(); } catch { j = { ok: false, error: "FLUX ist nicht erreichbar" }; }
+    setBusy(true); let j: any; try { j = await (await fetch("api/pvanlagen/forecast")).json(); } catch { j = { ok: false, error: "FLUX ist nicht erreichbar" }; }
     melde(j.ok ? { ok: true, text: "Prognose abgerufen." } : { ok: false, text: `Prognose nicht abgerufen: ${j.error}` }); setBusy(false); setN((x) => x + 1);
   };
   const [h, mo] = kpi, slot = Math.floor((new Date().getHours() * 60 + new Date().getMinutes()) / 15), faktor = einheit === "kw" ? 4 : 1;
@@ -74,8 +74,8 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
       </Karte>
       <Karte titel="Abruf und Anpassung">
         {skal && <Haken an={skal.aktiv} label={<>Prognose an die echte Erzeugung anpassen{skal.vorhanden && ` (zurzeit ${skal.prozent >= 0 ? "+" : "−"}${Math.abs(skal.prozent)} %)`}<span className="ui-neben" style={{ display: "block" }}>FLUX vergleicht Vorhersage und Messung seit gestern und korrigiert damit den Rest des Tages, auf der Übersicht und auf der Seite Stromerzeugung.</span></>}
-          onChange={async (aktiv) => { const r = await sende("/api/pvanlagen/prognose/skalierung/einstellung", { aktiv }); if (r.ok) setSkal({ ...skal, aktiv }); melde(r.ok ? { ok: true, text: `Anpassung ${aktiv ? "eingeschaltet" : "ausgeschaltet"}.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); }} />}
-        {minuten != null && <AbrufTakt minuten={minuten} onSetze={async (v) => { const r = await sende("/api/energySettings", { prognoseIntervalMin: v }); if (r.ok) setMinuten(v); melde(r.ok ? { ok: true, text: `Die Prognose wird jetzt alle ${v} Minuten abgerufen.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); }} />}
+          onChange={async (aktiv) => { const r = await sende("api/pvanlagen/prognose/skalierung/einstellung", { aktiv }); if (r.ok) setSkal({ ...skal, aktiv }); melde(r.ok ? { ok: true, text: `Anpassung ${aktiv ? "eingeschaltet" : "ausgeschaltet"}.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); }} />}
+        {minuten != null && <AbrufTakt minuten={minuten} onSetze={async (v) => { const r = await sende("api/energySettings", { prognoseIntervalMin: v }); if (r.ok) setMinuten(v); melde(r.ok ? { ok: true, text: `Die Prognose wird jetzt alle ${v} Minuten abgerufen.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); }} />}
       </Karte>
     </>
   );

@@ -33,8 +33,8 @@ export function StoerungsKarte({ alle, melde }: { alle: Stoerung[]; melde: (m: R
       <Werteliste zeilen={[!!s.detail && ["Meldung", s.detail], !!s.ereignis && s.anzahl > 1 && ["Aufgetreten", `${s.anzahl}-mal, zuerst ${zeit(s.seit)}`]]} />
       <div className="ui-reihe ui-abstand">
         {s.seite && SEITE[s.seite] && <a className="ui-btn" href={`#/${s.seite}`}>{SEITE[s.seite]}</a>}
-        {s.ereignis && <button type="button" className="ui-btn" onClick={() => tue("/api/stoerungen/erledigt", { id: s.id })}>Erledigt</button>}
-        <button type="button" className="ui-btn" onClick={() => tue("/api/stoerungen/stumm", { id: s.id, an: !s.stumm })}>{s.stumm ? "Wieder melden" : "Nicht mehr melden"}</button>
+        {s.ereignis && <button type="button" className="ui-btn" onClick={() => tue("api/stoerungen/erledigt", { id: s.id })}>Erledigt</button>}
+        <button type="button" className="ui-btn" onClick={() => tue("api/stoerungen/stumm", { id: s.id, an: !s.stumm })}>{s.stumm ? "Wieder melden" : "Nicht mehr melden"}</button>
       </div>
     </Klappzeile>
   );

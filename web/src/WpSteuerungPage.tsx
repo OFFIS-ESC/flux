@@ -28,9 +28,9 @@ export function WpSteuerungPage() {
   const [profilName, setProfilName] = useState("");
   const [log, setLog] = useState<Array<{ ts: string; cmd: string; value: string; ok: number; error: string | null }> | null>(null);
 
-  const ladeBoost = useCallback(() => { fetch("/api/heishamon/wwboost").then((r) => r.json()).then((j) => { if (j.ok) setBoost(j.state); }).catch(() => {}); }, []);
-  const ladeProfile = () => fetch("/api/heishamon/profiles").then((r) => r.json()).then((j) => { if (j.ok) setProfile(j.profiles ?? []); }).catch(() => {});
-  const ladeLog = () => fetch("/api/heishamon/control/log?limit=50").then((r) => r.json()).then((j) => setLog(j.log ?? [])).catch(() => setLog([]));
+  const ladeBoost = useCallback(() => { fetch("api/heishamon/wwboost").then((r) => r.json()).then((j) => { if (j.ok) setBoost(j.state); }).catch(() => {}); }, []);
+  const ladeProfile = () => fetch("api/heishamon/profiles").then((r) => r.json()).then((j) => { if (j.ok) setProfile(j.profiles ?? []); }).catch(() => {});
+  const ladeLog = () => fetch("api/heishamon/control/log?limit=50").then((r) => r.json()).then((j) => setLog(j.log ?? [])).catch(() => setLog([]));
   useEffect(() => { ladeProfile(); ladeBoost(); const t = setInterval(ladeBoost, 30000); return () => clearInterval(t); }, [ladeBoost]);
 
   const frei = stand?.controlEnabled === true, gesperrt = busy || !frei;
@@ -44,7 +44,7 @@ export function WpSteuerungPage() {
     return r.ok === true;
   };
   const befehl = async (c: HeishaBefehl, v: number) => {
-    const ok = await tue(() => sende("/api/heishamon/control", { befehle: [{ set: c.set, value: v }] }), () => `${name(c)}: ${wertText(c.set, v)} gesendet. Die Wärmepumpe übernimmt den Wert mit kurzer Verzögerung.`);
+    const ok = await tue(() => sende("api/heishamon/control", { befehle: [{ set: c.set, value: v }] }), () => `${name(c)}: ${wertText(c.set, v)} gesendet. Die Wärmepumpe übernimmt den Wert mit kurzer Verzögerung.`);
     if (ok) { setOffen((o) => ({ ...o, [c.set]: { v, t: Date.now() } })); setWerte(({ [c.set]: _, ...rest }) => rest); }
   };
 
@@ -80,10 +80,10 @@ export function WpSteuerungPage() {
               <div className="ui-reihen">
                 {boost?.aktiv ? (
                   <div className="ui-wahlzeile"><div className="ui-schritt-text"><div><b>Heizt auf {boost.zielTemp} °C</b></div>{boost.wwTemp != null && <div className="ui-neben">jetzt {nf(boost.wwTemp, 1)} °C</div>}</div>
-                    <button type="button" className="ui-btn" disabled={busy} onClick={() => tue(() => sende("/api/heishamon/wwboost/stop"), () => "Aufheizen beendet. Die Wärmepumpe kehrt in die vorherige Betriebsart zurück.").then(ladeBoost)}>Beenden</button></div>
+                    <button type="button" className="ui-btn" disabled={busy} onClick={() => tue(() => sende("api/heishamon/wwboost/stop"), () => "Aufheizen beendet. Die Wärmepumpe kehrt in die vorherige Betriebsart zurück.").then(ladeBoost)}>Beenden</button></div>
                 ) : <>
                   <Zahlwahl label="Jetzt aufheizen auf" einheit="°C" min={40} max={65} wert={boostTemp} onChange={setBoostTemp} disabled={gesperrt} danach={
-                    <button type="button" className="ui-btn haupt" disabled={gesperrt} onClick={() => tue(() => sende("/api/heishamon/wwboost", { temp: boostTemp }), () => `Das Warmwasser wird auf ${boostTemp} °C aufgeheizt.`).then(ladeBoost)}>Start</button>} />
+                    <button type="button" className="ui-btn haupt" disabled={gesperrt} onClick={() => tue(() => sende("api/heishamon/wwboost", { temp: boostTemp }), () => `Das Warmwasser wird auf ${boostTemp} °C aufgeheizt.`).then(ladeBoost)}>Start</button>} />
                 </>}
                 {gruppe("warmwasser")}
               </div>
@@ -93,15 +93,15 @@ export function WpSteuerungPage() {
           <details className="ui-karte ui-klapp">
             <summary>Einstellungen sichern und wiederherstellen</summary>
             <p className="ui-neben">Ein Profil enthält Betriebsart, Temperaturen, Heizkurve und Wochenfahrplan. Sichern geht auch ohne freigeschaltete Steuerung.</p>
-            <form className="ui-reihe" style={{ margin: "8px 0" }} onSubmit={(e) => { e.preventDefault(); const n = profilName.trim(); if (n) tue(() => sende("/api/heishamon/profiles", { name: n }), (r) => `„${n}“ gesichert: ${r.anzahl} Werte${r.mitKurve ? ", Heizkurve" : ""}${r.mitFahrplan ? ", Fahrplan" : ""}.`).then((ok) => { if (ok) { setProfilName(""); ladeProfile(); } }); }}>
+            <form className="ui-reihe" style={{ margin: "8px 0" }} onSubmit={(e) => { e.preventDefault(); const n = profilName.trim(); if (n) tue(() => sende("api/heishamon/profiles", { name: n }), (r) => `„${n}“ gesichert: ${r.anzahl} Werte${r.mitKurve ? ", Heizkurve" : ""}${r.mitFahrplan ? ", Fahrplan" : ""}.`).then((ok) => { if (ok) { setProfilName(""); ladeProfile(); } }); }}>
               <input className="ui-eingabe" style={{ flex: "1 1 14em", maxWidth: 360 }} aria-label="Name des Profils" placeholder="Name, z. B. Winter" maxLength={80} value={profilName} onChange={(e) => setProfilName(e.target.value)} />
               <button type="submit" className="ui-btn" disabled={busy || !profilName.trim()}>Jetzigen Stand sichern</button>
             </form>
             {profile.map((p) => (
               <div key={p.id} className="ui-wahlzeile"><div className="ui-schritt-text"><div>{p.name}</div><div className="ui-neben">{zeit(p.ts)}</div></div>
                 <div className="ui-reihe">
-                  <button type="button" className="ui-btn" disabled={gesperrt} onClick={() => { if (confirm(`Profil „${p.name}“ wiederherstellen? Die Einstellungen werden an die Wärmepumpe gesendet, ein gesicherter Fahrplan ersetzt den jetzigen.`)) tue(() => sende(`/api/heishamon/profiles/${p.id}/restore`), () => `„${p.name}“ wird wiederhergestellt.`); }}>Wiederherstellen</button>
-                  <button type="button" className="ui-btn gefahr" disabled={busy} onClick={() => { if (confirm(`Profil „${p.name}“ löschen?`)) tue(() => sende(`/api/heishamon/profiles/${p.id}`, undefined, "DELETE"), () => `„${p.name}“ gelöscht.`).then(ladeProfile); }}>Löschen</button>
+                  <button type="button" className="ui-btn" disabled={gesperrt} onClick={() => { if (confirm(`Profil „${p.name}“ wiederherstellen? Die Einstellungen werden an die Wärmepumpe gesendet, ein gesicherter Fahrplan ersetzt den jetzigen.`)) tue(() => sende(`api/heishamon/profiles/${p.id}/restore`), () => `„${p.name}“ wird wiederhergestellt.`); }}>Wiederherstellen</button>
+                  <button type="button" className="ui-btn gefahr" disabled={busy} onClick={() => { if (confirm(`Profil „${p.name}“ löschen?`)) tue(() => sende(`api/heishamon/profiles/${p.id}`, undefined, "DELETE"), () => `„${p.name}“ gelöscht.`).then(ladeProfile); }}>Löschen</button>
                 </div></div>
             ))}
           </details>
@@ -113,7 +113,7 @@ export function WpSteuerungPage() {
           <details className="ui-karte ui-klapp">
             <summary>Auf Normalzustand zurücksetzen</summary>
             <p>Falls eine Einstellung nicht funktioniert: Die Wärmepumpe wird eingeschaltet und auf Heizen mit Warmwasser gestellt. Leisemodus, hohe Leistung und Urlaubsmodus gehen aus, ebenso der Fahrplan. Die Heizkurve bleibt unverändert.</p>
-            <button type="button" className="ui-btn gefahr" style={{ marginTop: 8 }} disabled={gesperrt} onClick={() => { if (confirm("Wärmepumpe auf den Normalzustand zurücksetzen? Der Fahrplan wird dabei ausgeschaltet.")) tue(() => sende("/api/heishamon/safe"), () => "Normalzustand gesendet, Fahrplan ausgeschaltet."); }}>Zurücksetzen</button>
+            <button type="button" className="ui-btn gefahr" style={{ marginTop: 8 }} disabled={gesperrt} onClick={() => { if (confirm("Wärmepumpe auf den Normalzustand zurücksetzen? Der Fahrplan wird dabei ausgeschaltet.")) tue(() => sende("api/heishamon/safe"), () => "Normalzustand gesendet, Fahrplan ausgeschaltet."); }}>Zurücksetzen</button>
           </details>
           <details className="ui-karte ui-klapp" onToggle={(e) => { if (e.currentTarget.open) ladeLog(); }}>
             <summary>Gesendete Befehle</summary>

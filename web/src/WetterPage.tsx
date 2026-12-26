@@ -35,7 +35,7 @@ function tagesWerte(l: Stunde[]) {
 export function WetterPage() {
   const [data, setData] = useState<Daten | null>(null);
   useEffect(() => {
-    const lade = () => fetch("/api/wetter?tage=7").then((r) => r.json()).then(setData).catch(() => setData((p) => p ?? { ok: false, error: "FLUX ist nicht erreichbar", stunden: [] }));
+    const lade = () => fetch("api/wetter?tage=7").then((r) => r.json()).then(setData).catch(() => setData((p) => p ?? { ok: false, error: "FLUX ist nicht erreichbar", stunden: [] }));
     lade(); const t = setInterval(lade, 30 * 60000); return () => clearInterval(t);
   }, []);
   const heute = isoLokal(), h = new Date().getHours();

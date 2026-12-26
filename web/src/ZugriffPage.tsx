@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Hinweisbox, Karte, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { Formular, TextFeld, WahlFeld } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
+import { useDirekt } from "./useVersion";
 
 type Recht = "lesen" | "regeln" | "alles";
 interface Uebersicht { aktiv: boolean; sitzungen: Array<{ id: string; geraet: string; erstellt: string; zuletzt: string; dieses: boolean }>; schluessel: Array<{ id: string; name: string; recht: Recht; erstellt: string; zuletzt: string | null }> }
@@ -16,13 +17,14 @@ function PasswortFeld({ label, wert, onChange, neu }: { label: string; wert: str
 }
 
 export function ZugriffPage() {
+  const direkt = useDirekt();
   const [u, setU] = useState<Uebersicht | null>(null);
   const [fehler, setFehler] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const [busy, setBusy] = useState(false);
   const [alt, setAlt] = useState(""), [neu, setNeu] = useState(""), [nochmal, setNochmal] = useState("");
   const [name, setName] = useState(""), [recht, setRecht] = useState<Recht>("regeln"), [frisch, setFrisch] = useState<{ name: string; wert: string } | null>(null);
-  const lade = useCallback(() => { fetch("/api/auth/uebersicht").then((r) => { if (!r.ok) throw 0; return r.json(); }).then((j) => { setU(j); setFehler(false); }).catch(() => setFehler(true)); }, []);
+  const lade = useCallback(() => { fetch("api/auth/uebersicht").then((r) => { if (!r.ok) throw 0; return r.json(); }).then((j) => { setU(j); setFehler(false); }).catch(() => setFehler(true)); }, []);
   useEffect(lade, [lade]);
 
   const tue = async (pfad: string, body: unknown, gut: string, method = "POST") => {
@@ -30,9 +32,9 @@ export function ZugriffPage() {
     setM(r.ok ? { ok: true, text: gut } : { ok: false, text: r.error ?? "Das hat nicht geklappt." });
     lade(); return r;
   };
-  const speichern = async (e: FormEvent) => { e.preventDefault(); const r = await tue("/api/auth/passwort", { alt, neu }, u?.aktiv ? "Passwort geändert. Alle anderen Geräte sind abgemeldet." : "Zugriffsschutz ist eingeschaltet."); if (r.ok) { setAlt(""); setNeu(""); setNochmal(""); } };
-  const ausschalten = async () => { if (!window.confirm("Danach kann jeder im Heimnetz FLUX wieder ohne Passwort bedienen. Alle Geräte werden abgemeldet. Zugriffsschutz ausschalten?")) return; const r = await tue("/api/auth/aus", { alt }, "Zugriffsschutz ist ausgeschaltet."); if (r.ok) setAlt(""); };
-  const anlegen = async (e: FormEvent) => { e.preventDefault(); const r = await tue("/api/auth/schluessel", { name: name.trim(), recht }, "Schlüssel angelegt."); if (r.ok) { setFrisch({ name: name.trim(), wert: r.schluessel }); setName(""); } };
+  const speichern = async (e: FormEvent) => { e.preventDefault(); const r = await tue("api/auth/passwort", { alt, neu }, u?.aktiv ? "Passwort geändert. Alle anderen Geräte sind abgemeldet." : "Zugriffsschutz ist eingeschaltet."); if (r.ok) { setAlt(""); setNeu(""); setNochmal(""); } };
+  const ausschalten = async () => { if (!window.confirm("Danach kann jeder im Heimnetz FLUX wieder ohne Passwort bedienen. Alle Geräte werden abgemeldet. Zugriffsschutz ausschalten?")) return; const r = await tue("api/auth/aus", { alt }, "Zugriffsschutz ist ausgeschaltet."); if (r.ok) setAlt(""); };
+  const anlegen = async (e: FormEvent) => { e.preventDefault(); const r = await tue("api/auth/schluessel", { name: name.trim(), recht }, "Schlüssel angelegt."); if (r.ok) { setFrisch({ name: name.trim(), wert: r.schluessel }); setName(""); } };
   const kurz = neu.length > 0 && neu.length < 8, ungleich = nochmal.length > 0 && neu !== nochmal;
 
   return (
@@ -53,16 +55,16 @@ export function ZugriffPage() {
         {u.aktiv && <>
           <Karte titel="Angemeldete Geräte">
             {u.sitzungen.map((s) => <div key={s.id} className="ui-wahlzeile"><div><b>{s.geraet}</b><div className="ui-neben">{s.dieses ? "dieses Gerät" : `zuletzt am ${tag(s.zuletzt)}`}</div></div>
-              <button type="button" className="ui-btn" disabled={busy} onClick={() => (s.dieses ? sende("/api/auth/abmelden", {}).then(() => window.dispatchEvent(new Event("fluxabgemeldet"))) : tue(`/api/auth/sitzung/${s.id}`, undefined, "Gerät abgemeldet.", "DELETE"))}>Abmelden</button></div>)}
+              <button type="button" className="ui-btn" disabled={busy} onClick={() => (s.dieses ? sende("api/auth/abmelden", {}).then(() => window.dispatchEvent(new Event("fluxabgemeldet"))) : tue(`api/auth/sitzung/${s.id}`, undefined, "Gerät abgemeldet.", "DELETE"))}>Abmelden</button></div>)}
           </Karte>
           <Karte titel="Schlüssel für Taster und Programme" info="Ein Schlüssel ersetzt die Anmeldung für alles, was kein Passwort eingeben kann. Gib jedem Gerät einen eigenen, dann lässt er sich einzeln löschen.">
             {frisch && <Hinweisbox><b>Schlüssel „{frisch.name}“</b><br />Er wird nur jetzt angezeigt. Kopiere ihn gleich.<code className="zg-schluessel">{frisch.wert}</code>
               <span className="ui-reihe">{navigator.clipboard && <button type="button" className="ui-btn" onClick={() => navigator.clipboard.writeText(frisch.wert).then(() => setM({ ok: true, text: "Schlüssel kopiert." }), () => setM({ ok: false, text: "Kopieren ist hier gesperrt." }))}>Kopieren</button>}<button type="button" className="ui-btn" onClick={() => setFrisch(null)}>Fertig</button></span></Hinweisbox>}
-            {u.schluessel.map((s) => <div key={s.id} className="ui-wahlzeile"><div><b>{s.name}</b><div className="ui-neben">{RECHT[s.recht]}, zuletzt genutzt: {tag(s.zuletzt)}</div></div><button type="button" className="ui-btn gefahr" disabled={busy} onClick={() => window.confirm(`Schlüssel „${s.name}“ löschen? Was ihn nutzt, hat danach keinen Zugriff mehr.`) && tue(`/api/auth/schluessel/${s.id}`, undefined, "Schlüssel gelöscht.", "DELETE")}>Löschen</button></div>)}
+            {u.schluessel.map((s) => <div key={s.id} className="ui-wahlzeile"><div><b>{s.name}</b><div className="ui-neben">{RECHT[s.recht]}, zuletzt genutzt: {tag(s.zuletzt)}</div></div><button type="button" className="ui-btn gefahr" disabled={busy} onClick={() => window.confirm(`Schlüssel „${s.name}“ löschen? Was ihn nutzt, hat danach keinen Zugriff mehr.`) && tue(`api/auth/schluessel/${s.id}`, undefined, "Schlüssel gelöscht.", "DELETE")}>Löschen</button></div>)}
             {!u.schluessel.length && !frisch && <p className="ui-neben">Noch kein Schlüssel angelegt.</p>}
             <form className="zg-formular" style={{ marginTop: 14 }} onSubmit={anlegen}><Formular><TextFeld label="Name" wert={name} onChange={setName} platzhalter="z. B. Taster Flur" /><WahlFeld label="Darf" wert={recht} onChange={setRecht} optionen={Object.entries(RECHT) as Array<[Recht, string]>} /></Formular>
               <button type="submit" className="ui-btn ui-abstand" disabled={busy || !name.trim()}>Schlüssel anlegen</button></form>
-            <details className="qu-mehr"><summary>So wird er verwendet</summary><p>Am einfachsten hinten an der Adresse:<code className="zg-schluessel">{window.location.origin}/api/trigger?name=Regelname&amp;schluessel=…</code>Programme schicken ihn besser im Kopf der Anfrage:<code className="zg-schluessel">Authorization: Bearer …</code></p></details>
+            <details className="qu-mehr"><summary>So wird er verwendet</summary><p>Am einfachsten hinten an der Adresse:<code className="zg-schluessel">{direkt}/api/trigger?name=Regelname&amp;schluessel=…</code>Programme schicken ihn besser im Kopf der Anfrage:<code className="zg-schluessel">Authorization: Bearer …</code></p></details>
           </Karte></>}
       </>}
       <Meldung m={m} onZu={() => setM(null)} />

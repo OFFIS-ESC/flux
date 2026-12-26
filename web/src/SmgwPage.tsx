@@ -22,7 +22,7 @@ function QuelleKarte({ q, laden, melde }: { q: Quelle; laden: () => void; melde:
   const [laeuft, setLaeuft] = useState(false);
   const s = q.state;
   const abrufen = async () => {
-    setLaeuft(true); const r = await sende("/api/smgw/test", { sourceId: q.sourceId });
+    setLaeuft(true); const r = await sende("api/smgw/test", { sourceId: q.sourceId });
     melde(r.ok ? { ok: true, text: "Werte vom Gateway abgerufen." } : { ok: false, text: `Abruf nicht möglich: ${r.error}` }); setLaeuft(false); laden();
   };
   return (
@@ -60,7 +60,7 @@ export function SmgwPage() {
   const [fehler, setFehler] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
-  const laden = useCallback(() => { fetch("/api/smgw").then((r) => r.json()).then((j) => { setD({ quellen: j.quellen ?? [], tafs: j.tafKatalog ?? [] }); setFehler(false); }).catch(() => setFehler(true)); }, []);
+  const laden = useCallback(() => { fetch("api/smgw").then((r) => r.json()).then((j) => { setD({ quellen: j.quellen ?? [], tafs: j.tafKatalog ?? [] }); setFehler(false); }).catch(() => setFehler(true)); }, []);
   useEffect(() => { laden(); const t = setInterval(laden, 15000); return () => clearInterval(t); }, [laden]);
   const erkannt = new Set((d?.quellen ?? []).flatMap((q) => q.state?.tafs ?? []));
   return (

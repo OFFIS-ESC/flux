@@ -2,6 +2,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
+  // Relative Pfade, denn in Home Assistant liegt FLUX unter einem wechselnden Unterpfad.
+  base: "./",
   plugins: [react()],
   server: {
     // host: true bindet an alle Netzwerk-Interfaces (0.0.0.0),

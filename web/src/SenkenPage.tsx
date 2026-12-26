@@ -34,7 +34,7 @@ function Anmeldung({ s, onMac }: { s: Senke; onMac: (mac?: string) => void }) {
   const [m, setM] = useState<{ ok: boolean; text: string } | null>(null);
   const los = async () => {
     setBusy(true); setM(null);
-    const r = await sende("/api/sinks/register-ct", { mailbox: mail.trim(), password: pw, deviceType: s.emulatedMeter, sinkId: s.id }) as any;
+    const r = await sende("api/sinks/register-ct", { mailbox: mail.trim(), password: pw, deviceType: s.emulatedMeter, sinkId: s.id }) as any;
     setM({ ok: !!r.ok, text: r.message || r.error || (r.ok ? "Der Zähler ist angemeldet." : "Die Anmeldung ist fehlgeschlagen.") });
     if (r.ok) { setMail(""); setPw(""); onMac(r.ctMac); }
     setBusy(false);
@@ -54,7 +54,7 @@ function Formel({ s, set, variablen }: { s: Senke; set: (p: Partial<Senke>) => v
   const f = s.formula?.trim() ?? "";
   useEffect(() => {
     setC(null); if (!f) return;
-    const pruefe = () => sende("/api/sinks/formula/check", { formula: f, baseSourceId: s.baseSourceId }).then(setC);
+    const pruefe = () => sende("api/sinks/formula/check", { formula: f, baseSourceId: s.baseSourceId }).then(setC);
     const a = setTimeout(pruefe, 500), t = setInterval(pruefe, 3000); return () => { clearTimeout(a); clearInterval(t); };
   }, [f, s.baseSourceId]);
   return (
@@ -77,7 +77,7 @@ export function SenkenPage() {
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
   const basis = useRef<Senke[] | null>(null);
-  const lade = useCallback(async () => { try { const r = await fetch("/api/sinks"); const j = await r.json(); if (!r.ok || !Array.isArray(j.sinks)) throw new Error(); setD(j); basis.current = j.sinks; setFehler(false); } catch { setFehler(true); } }, []);
+  const lade = useCallback(async () => { try { const r = await fetch("api/sinks"); const j = await r.json(); if (!r.ok || !Array.isArray(j.sinks)) throw new Error(); setD(j); basis.current = j.sinks; setFehler(false); } catch { setFehler(true); } }, []);
   useEffect(() => { lade(); const t = setInterval(lade, 2000); return () => clearInterval(t); }, [lade]);
 
   const l = entwurf ?? d?.sinks ?? [];
@@ -86,11 +86,11 @@ export function SenkenPage() {
     if (!entwurf) return;
     setBusy(true);
     const live = basis.current ?? [];
-    const r = await sende("/api/sinks", { sinks: entwurf.map((s) => { const x = live.find((y) => y.id === s.id); return x ? { ...s, ...Object.fromEntries(SOFORT.map((k) => [k, x[k]])) } : s; }) }) as any;
+    const r = await sende("api/sinks", { sinks: entwurf.map((s) => { const x = live.find((y) => y.id === s.id); return x ? { ...s, ...Object.fromEntries(SOFORT.map((k) => [k, x[k]])) } : s; }) }) as any;
     if (r.ok) { if (Array.isArray(r.sinks)) { basis.current = r.sinks; setD((x) => x && { ...x, sinks: r.sinks }); } setEntwurf(null); setNeu(""); }
     setM(r.ok ? { ok: true, text: "Senken gespeichert." } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); setBusy(false);
   };
-  const sofort = async (pfad: string, on: boolean, text: string) => { setBusy(true); const r = await sende(`/api/sinks/${pfad}`, { on }); setM(r.ok ? { ok: true, text: `${text} ${on ? "eingeschaltet" : "ausgeschaltet"}.` } : { ok: false, text: `Nicht geschaltet: ${r.error ?? "keine aktive Senke für Marstek-Speicher"}` }); await lade(); setBusy(false); };
+  const sofort = async (pfad: string, on: boolean, text: string) => { setBusy(true); const r = await sende(`api/sinks/${pfad}`, { on }); setM(r.ok ? { ok: true, text: `${text} ${on ? "eingeschaltet" : "ausgeschaltet"}.` } : { ok: false, text: `Nicht geschaltet: ${r.error ?? "keine aktive Senke für Marstek-Speicher"}` }); await lade(); setBusy(false); };
   const anlegen = () => { const id = `sink_${Date.now()}`, q = d?.netzQuellen ?? []; setNeu(id); setEntwurf([...l, { id, name: "Neue Senke", baseSourceId: (q.find((x) => x.enabled) ?? q[0])?.id ?? "", baseFactor: 1, offsets: [], include42c: true, maxPowerW: 0, maxPower42cW: 0, enabled: false, useDiscovery: true, formula: "" }]); };
   const optionen = (q: Daten["netzQuellen"], akt: string): Array<[string, string]> => [...(q.some((x) => x.id === akt) ? [] : [[akt, akt ? "gelöschte Quelle" : "keine Quelle"] as [string, string]]), ...q.map((x) => [x.id, x.enabled ? x.label : `${x.label} (nicht aktiv)`] as [string, string])];
   const verbund = l.find((s) => s.enabled && istCt(s) && (s.sinkRole ?? "meter") === "meter");

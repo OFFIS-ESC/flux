@@ -20,7 +20,7 @@ export function useLiveState(): {
     let closed = false;
 
     function connect() {
-      const es = new EventSource("/api/stream");
+      const es = new EventSource("api/stream");
       esRef.current = es;
 
       es.onopen = () => {
@@ -55,5 +55,5 @@ export function useLiveState(): {
 
 // Hilfsfunktion: POST an eine Aktions-Route
 export async function action(path: string): Promise<void> {
-  await fetch(`/api/${path}`, { method: "POST" });
+  await fetch(`api/${path}`, { method: "POST" });
 }

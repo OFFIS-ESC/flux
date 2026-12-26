@@ -55,24 +55,24 @@ export function WpEmpfehlung({ busy, uebernehmen, melde }: {
   const [auto, setAuto] = useState<{ modus: string; letzte: string; abStunde: number } | null>(null);
 
   const laden = useCallback((t: string | null) => {
-    fetch(`/api/wp/steuerempfehlung${t ? `?tarif=${t}` : ""}`).then((r) => r.json()).then((j) => { if (j.ok) { setData(j); setParams(j.params); setFehler(null); } else setFehler(j.error ?? "unbekannter Fehler"); }).catch(() => setFehler("FLUX ist nicht erreichbar"));
+    fetch(`api/wp/steuerempfehlung${t ? `?tarif=${t}` : ""}`).then((r) => r.json()).then((j) => { if (j.ok) { setData(j); setParams(j.params); setFehler(null); } else setFehler(j.error ?? "unbekannter Fehler"); }).catch(() => setFehler("FLUX ist nicht erreichbar"));
   }, []);
   useEffect(() => { laden(null); }, [laden]);
   useEffect(() => {
-    fetch("/api/wp/optgewichte").then((r) => r.json()).then((j) => { if (j.ok && j.gewichte) setG((p) => ({ ...p, ...j.gewichte, norm: j.gewichte.norm === "minmax" ? "minmax" : "euro" })); }).catch(() => {});
-    fetch("/api/wp/autofahrplan").then((r) => r.json()).then((j) => { if (j.ok) setAuto({ modus: j.modus, letzte: j.letzte || "", abStunde: j.abStunde ?? 18 }); }).catch(() => {});
+    fetch("api/wp/optgewichte").then((r) => r.json()).then((j) => { if (j.ok && j.gewichte) setG((p) => ({ ...p, ...j.gewichte, norm: j.gewichte.norm === "minmax" ? "minmax" : "euro" })); }).catch(() => {});
+    fetch("api/wp/autofahrplan").then((r) => r.json()).then((j) => { if (j.ok) setAuto({ modus: j.modus, letzte: j.letzte || "", abStunde: j.abStunde ?? 18 }); }).catch(() => {});
   }, []);
 
   if (!data || !params) return <Karte titel="Empfehlung"><div className="ui-leer">{fehler ? `Die Empfehlung konnte nicht berechnet werden: ${fehler}` : "Prognosen werden geladen …"}</div></Karte>;
 
   const tage = data.tage, tag = tage[Math.min(tagI, tage.length - 1)], wwDauer = data.params.wwOffsetKwh / data.params.leistungKw;
-  const gewicht = (p: Partial<Gewichte>) => { const n = { ...g, ...p }; setG(n); setOpt(null); setLp(null); sende("/api/wp/optgewichte", n).then((r) => { if (!r.ok) melde({ ok: false, text: `Gewichtung nicht gespeichert: ${r.error}` }); }); };
-  const setzeAuto = async (p: { modus?: string; abStunde?: number }) => { const r = await sende("/api/wp/autofahrplan", p); if (r.ok) setAuto((a) => (a ? { ...a, ...p } : a)); else melde({ ok: false, text: `Nicht gespeichert: ${r.error}` }); };
+  const gewicht = (p: Partial<Gewichte>) => { const n = { ...g, ...p }; setG(n); setOpt(null); setLp(null); sende("api/wp/optgewichte", n).then((r) => { if (!r.ok) melde({ ok: false, text: `Gewichtung nicht gespeichert: ${r.error}` }); }); };
+  const setzeAuto = async (p: { modus?: string; abStunde?: number }) => { const r = await sende("api/wp/autofahrplan", p); if (r.ok) setAuto((a) => (a ? { ...a, ...p } : a)); else melde({ ok: false, text: `Nicht gespeichert: ${r.error}` }); };
   // Mit lpText wird ein von Hand geändertes Rechenmodell für den gewählten Tag gelöst.
   const optimiere = async (lpText?: string) => {
     setRechnet(true);
     const q: Record<string, string> = { wKosten: String(g.wKosten), wCo2: String(g.wCo2), wEff: String(g.wEff), norm: g.norm, maxBloecke: String(g.maxBloecke), taktstrafe: String(g.taktstrafe), ...(tarif ? { tarif } : {}) };
-    const r = lpText != null ? await sende("/api/wp/fahrplanopt", { ...q, lpOverrides: { [tag.datum]: lpText } }) : await sende(`/api/wp/fahrplanopt?${new URLSearchParams(q)}`, undefined, "GET");
+    const r = lpText != null ? await sende("api/wp/fahrplanopt", { ...q, lpOverrides: { [tag.datum]: lpText } }) : await sende(`api/wp/fahrplanopt?${new URLSearchParams(q)}`, undefined, "GET");
     if (r.ok) setOpt(r.tage); else melde({ ok: false, text: `Nicht berechnet: ${r.error}` });
     setRechnet(false);
   };
@@ -173,7 +173,7 @@ export function WpEmpfehlung({ busy, uebernehmen, melde }: {
           <Zahlwahl label="Übergang vom Heizen zum Warmwasser" einheit="min" min={0} max={60} wert={params.ueberlappMin} onChange={(v) => setParams({ ...params, ueberlappMin: v })} />
         </div>
         {(["wwOffsetKwh", "leistungKw", "ueberlappMin"] as const).some((k) => params[k] !== data.params[k]) && <div className="wp-speichern"><span>Geänderte Annahmen sind noch nicht gespeichert.</span>
-          <button type="button" className="ui-btn haupt" onClick={async () => { const r = await sende("/api/wp/steuerempfehlung/params", params); if (r.ok) { setOpt(null); laden(tarif); melde({ ok: true, text: "Annahmen gespeichert, Empfehlung wird neu berechnet." }); } else melde({ ok: false, text: `Nicht gespeichert: ${r.error}` }); }}>Speichern</button>
+          <button type="button" className="ui-btn haupt" onClick={async () => { const r = await sende("api/wp/steuerempfehlung/params", params); if (r.ok) { setOpt(null); laden(tarif); melde({ ok: true, text: "Annahmen gespeichert, Empfehlung wird neu berechnet." }); } else melde({ ok: false, text: `Nicht gespeichert: ${r.error}` }); }}>Speichern</button>
           <button type="button" className="ui-btn" onClick={() => setParams(data.params)}>Verwerfen</button></div>}
       </details>
     </>

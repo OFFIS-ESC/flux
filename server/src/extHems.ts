@@ -10,6 +10,7 @@
 // wertet benutzerdefinierte Formel-Größen aus und übernimmt das änderungs-
 // basierte Publizieren je Topic.
 
+import { BROKER_PORT } from "./config.js";
 import type { Sink, SinkDaten, ExtHemsFormelGroesse } from "./types.js";
 import { evalFormula } from "./formula.js";
 import { publishExtHemsMqtt, publisherVerbunden } from "./mqttClient.js";
@@ -210,7 +211,7 @@ function unveraendert(prev: Record<string, number> | undefined, next: Record<str
 }
 
 const brokerVon = (sink: Sink) => sink.mqttIntern
-  ? { mqttUrl: "mqtt://127.0.0.1:1883" }
+  ? { mqttUrl: `mqtt://127.0.0.1:${BROKER_PORT || 1883}` }
   : { mqttUrl: sink.mqttUrl, mqttAuthType: sink.mqttAuthType, mqttUsername: sink.mqttUsername, mqttPassword: sink.mqttPassword };
 
 // Aktuelle Werte einer Senke für die Statusseite.

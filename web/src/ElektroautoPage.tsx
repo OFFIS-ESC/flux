@@ -77,13 +77,13 @@ function LadehistorieBlock() {
   const [aus, toggle] = useAusblenden();
 
   useEffect(() => {
-    fetch("/api/evcc/sessions").then((r) => r.json()).then((j) => {
+    fetch("api/evcc/sessions").then((r) => r.json()).then((j) => {
       if (j.ok) setSessions(j.sessions ?? []);
       else setFehler(j.error ?? "Historie nicht verfügbar");
       setLaden(false);
     }).catch(() => { setFehler("Historie nicht verfügbar"); setLaden(false); });
     // Externe (unterwegs bestätigte) Ladevorgänge aus dem Ladeplaner.
-    fetch("/api/ladeplaner/config").then((r) => r.json()).then((j) => {
+    fetch("api/ladeplaner/config").then((r) => r.json()).then((j) => {
       if (j?.book) setExtern(externAusBook(j.book));
     }).catch(() => { /* Ladeplaner optional */ });
   }, []);
@@ -315,7 +315,7 @@ export function ElektroautoPage() {
   const [fehler, setFehler] = useState<string | null>(null);
 
   const load = () => {
-    fetch("/api/evcc/devices").then((r) => r.json()).then((j) => {
+    fetch("api/evcc/devices").then((r) => r.json()).then((j) => {
       if (j.ok) setDevs(j.devices ?? []);
       setLaden(false);
     }).catch(() => setLaden(false));
@@ -324,14 +324,14 @@ export function ElektroautoPage() {
   // Ist das Auto nicht angeschlossen, kennt evcc keinen Ladestand. Dann hilft
   // der Wert aus der Fahrzeug-Schnittstelle, sofern eine eingerichtet ist.
   useEffect(() => {
-    const l = () => fetch("/api/vehicle/devices").then((r) => r.json()).then((j) => { if (j.ok) setFahrzeuge(j.devices ?? []); }).catch(() => {});
+    const l = () => fetch("api/vehicle/devices").then((r) => r.json()).then((j) => { if (j.ok) setFahrzeuge(j.devices ?? []); }).catch(() => {});
     l(); const t = setInterval(l, 60000); return () => clearInterval(t);
   }, []);
 
   const sende = (pfad: string, body: Record<string, unknown>, sofort?: Partial<EvccDev>) => {
     setFehler(null);
     if (sofort) setDevs((ds) => ds.map((d) => d.sourceId === body.sourceId ? { ...d, ...sofort } : d));
-    fetch(`/api/evcc/${pfad}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    fetch(`api/evcc/${pfad}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then((r) => r.json().catch(() => ({ ok: r.ok })))
       .then((j) => { if (j?.ok === false) setFehler(j.error ?? "evcc hat die Änderung nicht angenommen."); })
       .catch(() => setFehler("Die Änderung konnte nicht übertragen werden."))

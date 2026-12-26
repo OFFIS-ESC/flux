@@ -25,16 +25,16 @@ export function WasserverbrauchPage() {
   const [stand, setStand] = useState<{ ts: string | null; stand: number | null } | null>(null);
   const pickDate = (d: string) => { setDate(d); setMonth(d.slice(0, 7)); };
 
-  useEffect(() => { fetch("/api/wasser/stand").then((r) => r.json()).then(setStand).catch(() => setStand(null)); }, []);
+  useEffect(() => { fetch("api/wasser/stand").then((r) => r.json()).then(setStand).catch(() => setStand(null)); }, []);
   useEffect(() => {
     let ab = false;
-    fetch(`/api/wasser/tag?date=${date}`).then((r) => r.json()).then((d) => { if (!ab) setTag({ date, values: d?.values ?? [], summe: d?.summe ?? 0 }); })
+    fetch(`api/wasser/tag?date=${date}`).then((r) => r.json()).then((d) => { if (!ab) setTag({ date, values: d?.values ?? [], summe: d?.summe ?? 0 }); })
       .catch(() => { if (!ab) setTag({ date, values: [], summe: 0 }); });
     return () => { ab = true; };
   }, [date]);
   useEffect(() => {
     let ab = false; const leer = { rows: [], preisFrisch: 0, preisAbwasser: 0, grundpreisMonat: 0 };
-    fetch(`/api/wasser/monat?month=${month}`).then((r) => r.json()).then((d) => { if (!ab) setMonat({ ...leer, ...d, rows: d?.rows ?? [], m: month }); })
+    fetch(`api/wasser/monat?month=${month}`).then((r) => r.json()).then((d) => { if (!ab) setMonat({ ...leer, ...d, rows: d?.rows ?? [], m: month }); })
       .catch(() => { if (!ab) setMonat({ ...leer, m: month }); });
     return () => { ab = true; };
   }, [month]);

@@ -4,7 +4,7 @@
 // Schnittstellen für Zustand, Version, Updates und Protokoll.
 
 import { Router } from "express";
-import { DEMO } from "../config.js";
+import { DEMO, PORT } from "../config.js";
 import * as db from "../db.js";
 import { ergebnisGesehen, spieleEin } from "../einspielen.js";
 import { broadcast, getDiagnostics, getState, subscribe } from "../poller.js";
@@ -57,7 +57,7 @@ router.post("/api/logs/oberflaeche", (req, res) => {
   res.json({ ok: true });
 });
 
-router.get("/api/version", (_req, res) => res.json({ version: APP_VERSION, demo: DEMO }));
+router.get("/api/version", (_req, res) => res.json({ version: APP_VERSION, demo: DEMO, port: PORT }));
 router.get("/api/update", (_req, res) => res.json({ ok: true, ...updateStand(APP_VERSION) }));
 router.post("/api/update/suchen", async (_req, res) => res.json({ ok: true, ...(await sucheUpdate(APP_VERSION)) }));
 router.post("/api/update/gesehen", (req, res) => { if (req.body?.was === "ergebnis") ergebnisGesehen(); else blendeAus(); res.json({ ok: true, ...updateStand(APP_VERSION) }); });
