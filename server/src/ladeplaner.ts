@@ -9,8 +9,9 @@
 // (das HiGHS liest) gebaut, damit der Solver NICHT mehr – wie urspruenglich
 // im Web-Artefakt – in die Seite eingebettet werden muss.
 
+import { randomUUID } from "node:crypto";
 import highsLoader from "highs";
-import { solvePlan } from "./ladeplanerCore.js";
+import { applyFixed, solvePlan } from "./ladeplanerCore.js";
 import { getSettingRaw, setSettingRaw } from "./db.js";
 
 // HiGHS wird nur einmal geladen und danach wiederverwendet (wie in fahrplanOpt.ts).
@@ -110,3 +111,45 @@ export function ladeplanerConfigLesen(): any | null {
 export function ladeplanerConfigSpeichern(book: any): void {
   setSettingRaw(CFG_KEY, JSON.stringify(book));
 }
+
+// ---- Ladevorgänge unterwegs: aus dem Ladeplaner und von Hand eingetragen ----
+export interface LadungUnterwegs { id?: string; datum: string; anbieter: string; kwh: number; kosten: number | null; guthaben?: number }
+const EIGENE = "ladungUnterwegs", TAG = /^\d{4}-\d{2}-\d{2}$/;
+
+// Was im Ladeplaner als geladen eingetragen ist. Die Kosten rechnet derselbe Kern wie dort: Preis laut
+// Tarif oder Eintrag, abzüglich Rabatt, Guthaben und Cashback. Szenarien sind oft Kopien voneinander,
+// deshalb zählt derselbe Vorgang nur einmal, zwei gleiche Stopps an einem Tag aber zweimal.
+export function ladungenAusPlaner(book: any): LadungUnterwegs[] {
+  const liste: any[] = Array.isArray(book?.list) ? [...book.list].sort((a, b) => Number(b?.id === book.cur) - Number(a?.id === book.cur)) : [];
+  const alle: LadungUnterwegs[] = [], anzahl = new Map<string, number>();
+  for (const z of liste) {
+    if (!Array.isArray(z?.st?.demands)) continue;
+    const st = { ...z.st, providers: z.st.providers ?? [], credits: z.st.credits ?? [], actions: z.st.actions ?? [] }, hier = new Map<string, number>();
+    const da = new Set(st.providers.map((p: any) => p.id)), eintraege: LadungUnterwegs[] = [];
+    let fx: Record<string, any[]> = {}; try { fx = applyFixed(st).fx; } catch { /* unvollständiges Szenario: Einträge ohne Kosten */ }
+    for (const d of st.demands) {
+      if (!TAG.test(d?.date ?? "")) continue;
+      for (const l of fx[d.id] ?? []) eintraege.push({ datum: d.date, anbieter: l.p.name || "unbekannt", kwh: l.x, kosten: Number.isFinite(l.pay) ? l.pay : null, guthaben: [...l.crs, ...l.rew].reduce((s: number, c: any) => s + (+c.u || 0), 0) });
+      // Anbieter inzwischen gelöscht oder Szenario nicht berechenbar
+      for (const s of d.done ?? []) if (+s.kwh > 0 && (!da.has(s.provider) || !fx[d.id])) eintraege.push({ datum: d.date, anbieter: st.providers.find((p: any) => p.id === s.provider)?.name || "unbekannt", kwh: +s.kwh, kosten: s.price === "" || s.price == null || !Number.isFinite(+s.price) ? null : +s.price * +s.kwh });
+    }
+    for (const e of eintraege) {
+      const k = `${e.datum}|${e.anbieter}|${e.kwh.toFixed(2)}`, n = (hier.get(k) ?? 0) + 1; hier.set(k, n);
+      if (n > (anzahl.get(k) ?? 0)) { anzahl.set(k, n); alle.push(e); }
+    }
+  }
+  return alle.sort((a, b) => a.datum.localeCompare(b.datum));
+}
+
+export function eigeneLadungen(): LadungUnterwegs[] { try { const l = JSON.parse(getSettingRaw(EIGENE) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } }
+export function speichereLadung(x: any): LadungUnterwegs {
+  const kwh = Number(x?.kwh), ohne = x?.kosten == null || x.kosten === "", kosten = ohne ? null : Number(x.kosten), datum = String(x?.datum ?? "");
+  if (!TAG.test(datum) || Number.isNaN(Date.parse(`${datum}T12:00:00Z`)) || new Date(`${datum}T12:00:00Z`).toISOString().slice(0, 10) !== datum) throw new Error("Das Datum ist ungültig.");
+  if (typeof x?.kwh === "object" || !(kwh > 0 && kwh <= 1000)) throw new Error("Trage die geladene Menge in kWh ein.");
+  if (kosten != null && !(kosten >= 0 && kosten <= 10000)) throw new Error("Die Kosten sind ungültig.");
+  const liste = eigeneLadungen(), alt = typeof x?.id === "string" ? liste.find((l) => l.id === x.id) : undefined;
+  if (typeof x?.id === "string" && !alt) throw new Error("Diesen Ladevorgang gibt es nicht mehr.");
+  const neu: LadungUnterwegs = { id: alt?.id ?? randomUUID(), datum, anbieter: String(x?.anbieter ?? "").trim().slice(0, 80) || "Unterwegs", kwh, kosten };
+  setSettingRaw(EIGENE, JSON.stringify([...liste.filter((l) => l !== alt), neu])); return neu;
+}
+export function loescheLadung(id: string): void { setSettingRaw(EIGENE, JSON.stringify(eigeneLadungen().filter((l) => l.id !== id))); }

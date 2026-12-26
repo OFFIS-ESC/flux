@@ -97,6 +97,8 @@ export function getViertelstunden(
 // tatsächlicher Einstrahlung (solar > 0) – Nachtstunden ohne PV-Ertrag fallen raus.
 // cloudCover wird zusätzlich mitgegeben (für Fallback/Info). Für den Scatterplot und
 // die Autarkie-Schätzung der Fahrplanoptimierung.
+// Schwelle, ab der eine Stunde als "mit Autoladung" gilt (schließt Wallbox-Standby aus).
+const LADE_SCHWELLE_KWH = 0.1;
 export function getAutarkieStrahlung(vonTs: string, bisTs: string, ladeConsumerIds: string[] = []): Array<{ ts: string; autarkie: number; solar: number; cloudCover: number | null; verbrauch: number; ladeKwh: number; geladen: boolean }> {
   const rows = db.prepare(
     `SELECT substr(ts,1,13) AS stunde,
@@ -121,8 +123,6 @@ export function getAutarkieStrahlung(vonTs: string, bisTs: string, ladeConsumerI
       lade.set(l.stunde, l.kwh ?? 0);
     }
   }
-  // Schwelle, ab der eine Stunde als "mit Autoladung" gilt (schließt Wallbox-Standby aus).
-  const LADE_SCHWELLE_KWH = 0.1;
   const out: Array<{ ts: string; autarkie: number; solar: number; cloudCover: number | null; verbrauch: number; ladeKwh: number; geladen: boolean }> = [];
   for (const r of rows) {
     const w = wetter.get(r.stunde);
@@ -147,6 +147,13 @@ export function saveSharingViertelstunde(
 ): void {
   upsertSharingStmt.run(zugabe, ts, source, bezogen);
   if (bezogen > 0 && sharingQuellen && !sharingQuellen.liste.includes(source)) sharingQuellen = null;
+}
+
+// In wie vielen Stunden lud das Auto, unabhängig davon, ob die Sonne schien?
+export function getLadestunden(vonTs: string, bisTs: string, ids: string[]): { stunden: number; kwh: number } {
+  if (!ids.length) return { stunden: 0, kwh: 0 };
+  const l = db.prepare(`SELECT SUM(verbrauch) AS kwh FROM consumer_viertelstunden WHERE consumer IN (${ids.map(() => "?").join(",")}) AND ts >= ? AND ts <= ? GROUP BY substr(ts,1,13)`).all(...ids, vonTs, bisTs) as Array<{ kwh: number }>;
+  return { stunden: l.filter((x) => x.kwh > LADE_SCHWELLE_KWH).length, kwh: l.reduce((s, x) => s + x.kwh, 0) };
 }
 
 // Alle Sharing-Bezüge eines Zeitbereichs (für alle Quellen), aufsteigend.

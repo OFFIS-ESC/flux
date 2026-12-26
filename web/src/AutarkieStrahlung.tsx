@@ -13,10 +13,11 @@ interface Punkt { ts: string; autarkie: number; solar: number; cloudCover: numbe
 export function AutarkieStrahlung() {
   const { von, bis, wahl } = useZeitraum(["saison", "monat", "woche", "tag"], "monat");
   const [pts, setPts] = useState<Punkt[]>([]);
+  const [laden, setLaden] = useState<{ stunden: number; kwh: number; evccKwh: number | null } | null>(null);
   const [aus, toggle] = useAusblenden();
   useEffect(() => {
     let ab = false;
-    fetch(`api/waermepumpe/autarkie-strahlung?von=${von}&bis=${bis}`).then((r) => r.json()).then((j) => { if (!ab && j.ok) setPts(j.punkte ?? []); }).catch(() => {});
+    fetch(`api/waermepumpe/autarkie-strahlung?von=${von}&bis=${bis}`).then((r) => r.json()).then((j) => { if (!ab && j.ok) { setPts(j.punkte ?? []); setLaden(j.laden ?? null); } }).catch(() => {});
     return () => { ab = true; };
   }, [von, bis]);
 
@@ -26,6 +27,9 @@ export function AutarkieStrahlung() {
     { id: "ohne", label: "ohne Autoladung", farbe: "#1f8478", p: pts.filter((p) => !p.geladen) },
     { id: "mit", label: "mit Autoladung", farbe: "#d9622f", p: pts.filter((p) => p.geladen) },
   ].filter((r) => r.p.length > 0);
+  const hier = pts.filter((p) => p.geladen).length, fehlt = laden ? laden.stunden - hier : 0;
+  // evcc zählt einen Vorgang am Tag des Beginns. Erst ein deutlicher Unterschied ist eine Lücke.
+  const luecke = laden?.evccKwh != null && laden.evccKwh > laden.kwh * 1.25 + 5;
 
   return (
     <Karte titel="Autarkie und Sonneneinstrahlung" zusatz="Autarkie in %" rechts={<>{wahl}<ChartDownloadButton dateiname="autarkie-sonneneinstrahlung" /></>}
@@ -39,6 +43,8 @@ export function AutarkieStrahlung() {
               zeilen: [{ label: "Autarkie", wert: `${nf(p.autarkie, 0)} %` }, { label: "Strahlung", wert: `${nf(p.solar, 0)} W/m²` }, { label: "Verbrauch", wert: `${nf(p.verbrauch, 2)} kWh` },
                 ...(p.geladen ? [{ label: "Auto geladen", wert: `${nf(p.ladeKwh, 2)} kWh` }] : [])] })) }))} />
           <Legende aus={aus} onToggle={toggle} eintraege={reihen.map((r) => ({ id: r.id, label: r.label, farbe: r.farbe, wert: `${r.p.length} h` }))} />
+          {laden && fehlt > 0 && <p className="ui-neben">Insgesamt lud das Auto in {laden.stunden} Stunden ({nf(laden.kwh, 0)} kWh). {fehlt === 1 ? "Eine Stunde davon fehlt" : `${fehlt} Stunden davon fehlen`} hier, weil keine Sonne schien oder Wetterdaten fehlen.</p>}
+          {laden && luecke && <p className="ui-neben">evcc hat im selben Zeitraum {nf(laden.evccKwh!, 0)} kWh gezählt, FLUX hat nur {nf(laden.kwh, 0)} kWh aufgezeichnet. Einige Ladestunden stehen deshalb unter „ohne Autoladung“.</p>}
         </>
       )}
     </Karte>

@@ -7,7 +7,7 @@ import { Router } from "express";
 import { getAllAirStates } from "../airsensor.js";
 import { getAllHubSubDevices } from "../ccu.js";
 import * as db from "../db.js";
-import { ladeplanerConfigLesen, ladeplanerConfigSpeichern, loesePlan } from "../ladeplaner.js";
+import { eigeneLadungen, ladeplanerConfigLesen, ladungenAusPlaner, loescheLadung, speichereLadung, ladeplanerConfigSpeichern, loesePlan } from "../ladeplaner.js";
 import { getPvCurrentSlot, getSources } from "../poller.js";
 import * as pvanlagen from "../pvanlagen.js";
 import { holeWetter } from "../wetter.js";
@@ -87,6 +87,14 @@ router.post("/api/ladeplaner/config", (req, res) => {
   try { ladeplanerConfigSpeichern(book); res.json({ ok: true }); }
   catch (e: any) { res.status(500).json({ ok: false, error: e?.message ?? String(e) }); }
 });
+// Ladevorgänge unterwegs: aus dem Ladeplaner übernommen und von Hand eingetragen.
+router.get("/api/ladeplaner/unterwegs", (_req, res) => {
+  res.json({ ok: true, ladeplaner: ladungenAusPlaner(ladeplanerConfigLesen()), eigene: eigeneLadungen() });
+});
+router.post("/api/ladeplaner/unterwegs", (req, res) => {
+  try { res.json({ ok: true, ladung: speichereLadung(req.body) }); } catch (e: any) { res.status(400).json({ ok: false, error: e?.message ?? String(e) }); }
+});
+router.delete("/api/ladeplaner/unterwegs/:id", (req, res) => { loescheLadung(req.params.id); res.json({ ok: true }); });
 router.post("/api/ladeplaner/solve", async (req, res) => {
   const st = req.body?.st;
   if (!st || typeof st !== "object") return res.status(400).json({ ok: false, error: "st fehlt" });

@@ -358,6 +358,8 @@ Hardware verifiziert werden.
 
 ## Ladeplaner (Mobilität)
 
+- Geladene Stopps erscheinen mit Menge und Kosten bei den Ladevorgängen auf der Seite "Elektroauto", weitere
+  lassen sich dort von Hand eintragen
 - Eigene Seite "Ladeplaner" unter Mobilität: plant das günstigste
   Schnellladen des E-Autos über mehrere Tage
 - Eingaben: Ladebedarfe (je Termin in kWh oder km), Anbieter/Tarife (regulärer

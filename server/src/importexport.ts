@@ -205,7 +205,7 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
     }
     case "ladeplaner": {
       const parse = (raw: string | undefined) => { if (!raw) return null; try { return JSON.parse(raw); } catch { return null; } };
-      return { ladeplanerConfig: parse(db.getSettingRaw("ladeplanerConfig")) };
+      return { ladeplanerConfig: parse(db.getSettingRaw("ladeplanerConfig")), ladungUnterwegs: parse(db.getSettingRaw("ladungUnterwegs")) };
     }
     case "homeassistant": {
       const l = (k: string) => { try { return JSON.parse(db.getSettingRaw(k) || "null"); } catch { return null; } };
@@ -410,6 +410,7 @@ function applySection(
       if (data && typeof data === "object" && data.ladeplanerConfig != null) {
         db.setSettingRaw("ladeplanerConfig", JSON.stringify(data.ladeplanerConfig));
       }
+      if (Array.isArray(data?.ladungUnterwegs)) db.setSettingRaw("ladungUnterwegs", JSON.stringify(data.ladungUnterwegs));
       break;
     }
     case "standort":

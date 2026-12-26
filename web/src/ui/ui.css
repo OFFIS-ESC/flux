@@ -666,6 +666,8 @@ a.ui-btn { text-decoration: none; }
 /* --- Dialog --- */
 .ui-dialog-grund { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(15, 28, 34, 0.45); }
 .ui-dialog { width: 460px; max-width: 100%; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; background: var(--c-karte); border-radius: 16px; box-shadow: 0 18px 50px rgba(15, 28, 34, 0.3); font-family: var(--ui-schrift); font-size: var(--ui-fs); color: var(--c-text); text-align: left; }
+.ui-link { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.bild-sichern { display: block; width: 100%; height: auto; margin-top: 10px; border: 1px solid var(--c-rand); border-radius: 8px; -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
 .ui-dialog-kopf { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 6px 20px; }
 .content .ui-dialog h3 { margin: 0; font-size: var(--ui-fs-h); font-weight: 700; text-align: left; }
 .content .ui-dialog h4 { margin: 16px 0 6px; font-size: var(--ui-fs); font-weight: 700; text-align: left; }

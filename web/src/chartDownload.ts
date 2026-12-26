@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Lädt ein Chart als JPG herunter. Übergeben wird das umschließende Element
+// Macht aus einem Chart ein JPG (als data-URL). Übergeben wird das umschließende Element
 // (Karte/Container), das SVG und ggf. HTML-Legende enthält. Das Element wird als
 // Bild gerendert und als JPG gespeichert – so, wie es auf dem Bildschirm aussieht.
 //
@@ -13,10 +13,10 @@
 
 import { helleFarben } from "./ui/design";
 
-export async function downloadChartAlsJpg(container: HTMLElement, dateiname: string): Promise<void> {
+export async function chartAlsJpg(container: HTMLElement): Promise<string | null> {
   const plots = Array.from(container.querySelectorAll<SVGSVGElement>("svg.ui-plot-svg"));
   const svg = container.querySelector<SVGSVGElement>("svg:not(.ui-symbol)");
-  if (!svg) return;
+  if (!svg) return null;
 
   // SVG serialisieren (mit expliziten Maßen).
   const mass = (e: SVGSVGElement) => { const vb = e.viewBox.baseVal; return { w: vb?.width || e.clientWidth || 900, h: vb?.height || e.clientHeight || 320 }; };
@@ -51,7 +51,7 @@ export async function downloadChartAlsJpg(container: HTMLElement, dateiname: str
   // Titel für das Bild: bevorzugt die nähere Unterüberschrift des Charts
   // (.chart-title / .chart-titel / .src-fields-head / h4), sonst der h3 des Blocks.
   // So steht beim Hausverbrauch-Chart "Hausverbrauch" statt des Block-Titels.
-  const titelEl = container.querySelector(".chart-title, .chart-titel, .src-fields-head, h4") ?? container.querySelector("h3");
+  const titelEl = Array.from(container.querySelectorAll(".chart-title, .chart-titel, .src-fields-head, h4")).find((e) => e.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_FOLLOWING) ?? container.querySelector("h3");
   // Nur den reinen Titel-Text nehmen (ohne mitgewanderte Summen/Buttons): erstes
   // Textkind bevorzugen, sonst der getrimmte Gesamttext bis zum ersten Zeilenumbruch.
   let titel = "";
@@ -84,7 +84,7 @@ export async function downloadChartAlsJpg(container: HTMLElement, dateiname: str
   canvas.width = w * skala;
   canvas.height = (h + kopfH) * skala;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return null;
   ctx.scale(skala, skala);
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, w, h + kopfH);
@@ -122,12 +122,5 @@ export async function downloadChartAlsJpg(container: HTMLElement, dateiname: str
     img.src = svgUrl;
   });
 
-  // Als JPG speichern.
-  const jpg = canvas.toDataURL("image/jpeg", 0.92);
-  const a = document.createElement("a");
-  a.href = jpg;
-  a.download = `${dateiname}.jpg`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  return canvas.toDataURL("image/jpeg", 0.92);
 }

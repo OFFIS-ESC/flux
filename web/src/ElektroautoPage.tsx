@@ -2,15 +2,20 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { useEffect, useState, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { MonthNav, monatText } from "./MonthNav";
 import { FahrzeugKarte } from "./FahrzeugKarte";
 import { nf } from "./chartUtils";
-import { Blaettern, Karte, Legende, Schrittwahl, Seite, Umschalter, Werteliste, useAusblenden } from "./ui/Bausteine";
+import { Blaettern, Hinweisbox, Karte, Legende, Schrittwahl, Seite, Umschalter, Werteliste, useAusblenden } from "./ui/Bausteine";
 import { BalkenDiagramm } from "./ui/Diagramm";
 import { dfarbe } from "./ui/design";
 import { LADE_FARBEN } from "./ui/farben";
-import { Sperre } from "./rechte";
+import { Dialog } from "./KachelTeile";
+import { DatumFeld, Formular, TextFeld, ZahlFeld } from "./ui/Formular";
+import { isoLokal } from "./ui/zeitraum";
+import { Nur, Sperre, darf } from "./rechte";
+import { sende } from "./wpSteuerung";
 
 interface EvccSession {
   created: string; finished: string; loadpoint: string; vehicle: string;
@@ -18,36 +23,8 @@ interface EvccSession {
   price?: number; avgPowerW?: number;
 }
 
-// Im Ladeplaner bestätigter externer Ladevorgang (unterwegs), aus den „done"-
-// Einträgen aller Szenarien. Ohne Sonne/Netz-Differenzierung.
-interface ExternSession { created: string; kwh: number; price: number | null; provider: string; }
-
-// Externe Ladevorgänge aus der Ladeplaner-Konfiguration (alle Szenarien) ziehen,
-// Datum vom jeweiligen Bedarf, Anbietername aus dem Szenario, dedupliziert.
-function externAusBook(book: any): ExternSession[] {
-  const out: ExternSession[] = [];
-  const gesehen = new Set<string>();
-  const list: any[] = Array.isArray(book?.list) ? book.list : [];
-  for (const z of list) {
-    const st = z?.st; if (!st) continue;
-    const provName = new Map<string, string>();
-    for (const p of (st.providers || [])) provName.set(p.id, p.name || p.id);
-    for (const d of (st.demands || [])) {
-      const datum = d?.date; if (!datum) continue;
-      for (const dn of (d.done || [])) {
-        const kwh = +dn.kwh; if (!(kwh > 0)) continue;
-        const name = provName.get(dn.provider) || dn.provider || "extern";
-        const preisProKwh = dn.price === "" || dn.price == null ? null : +dn.price;
-        const kosten = preisProKwh != null ? preisProKwh * kwh : (dn.amt === "" || dn.amt == null ? null : +dn.amt);
-        const key = `${datum}|${dn.provider}|${kwh.toFixed(2)}`;
-        if (gesehen.has(key)) continue;
-        gesehen.add(key);
-        out.push({ created: datum, kwh, price: kosten, provider: name });
-      }
-    }
-  }
-  return out;
-}
+// Ladevorgang unterwegs: im Ladeplaner als geladen eingetragen oder hier von Hand (dann mit id).
+interface Unterwegs { id?: string; datum: string; anbieter: string; kwh: number; kosten: number | null; guthaben?: number }
 
 interface EvccDev {
   sourceId: string; label: string; ok: boolean; error?: string;
@@ -69,7 +46,7 @@ const MODI: Array<{ v: string; l: string }> = [
 // --- Ladehistorie: Barchart (Sonne/Netz), Detailtabelle, Spinnendiagramm ---
 function LadehistorieBlock() {
   const [sessions, setSessions] = useState<EvccSession[]>([]);
-  const [extern, setExtern] = useState<ExternSession[]>([]);
+  const [extern, setExtern] = useState<Unterwegs[]>([]);
   const [laden, setLaden] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
   const [ebene, setEbene] = useState<"monat" | "jahr" | "gesamt">("monat");
@@ -77,23 +54,22 @@ function LadehistorieBlock() {
   const [monat, setMonat] = useState<number>(new Date().getMonth()); // 0-basiert
   const [aus, toggle] = useAusblenden();
 
+  const [form, setForm] = useState<Unterwegs | null>(null);
+  const ladeExtern = () => fetch("api/ladeplaner/unterwegs").then((r) => r.json()).then((j) => { if (j?.ok) setExtern([...j.ladeplaner, ...j.eigene]); }).catch(() => { /* ohne Ladevorgänge unterwegs weiter */ });
   useEffect(() => {
     fetch("api/evcc/sessions").then((r) => r.json()).then((j) => {
       if (j.ok) setSessions(j.sessions ?? []);
       else setFehler(j.error ?? "Historie nicht verfügbar");
       setLaden(false);
     }).catch(() => { setFehler("Historie nicht verfügbar"); setLaden(false); });
-    // Externe (unterwegs bestätigte) Ladevorgänge aus dem Ladeplaner.
-    fetch("api/ladeplaner/config").then((r) => r.json()).then((j) => {
-      if (j?.book) setExtern(externAusBook(j.book));
-    }).catch(() => { /* Ladeplaner optional */ });
+    void ladeExtern();
   }, []);
 
   // Verfügbare Jahre aus den Daten (evcc + extern).
   const jahre = useMemo(() => {
     const set = new Set<number>();
     for (const s of sessions) { const d = new Date(s.created); if (!isNaN(d.getTime())) set.add(d.getFullYear()); }
-    for (const e of extern) { const d = new Date(e.created); if (!isNaN(d.getTime())) set.add(d.getFullYear()); }
+    for (const e of extern) { const d = new Date(`${e.datum}T12:00`); if (!isNaN(d.getTime())) set.add(d.getFullYear()); }
     return [...set].sort((a, b) => b - a);
   }, [sessions, extern]);
 
@@ -115,7 +91,7 @@ function LadehistorieBlock() {
         }
       }
       for (const e of extern) {
-        const d = new Date(e.created);
+        const d = new Date(`${e.datum}T12:00`);
         if (d.getFullYear() === jahr && d.getMonth() === monat) arr[d.getDate() - 1].extern += e.kwh;
       }
       return arr;
@@ -128,14 +104,14 @@ function LadehistorieBlock() {
         const d = new Date(s.created);
         if (d.getFullYear() === jahr) { arr[d.getMonth()].sonne += sonneKwh(s); arr[d.getMonth()].netz += netzKwh(s); }
       }
-      for (const e of extern) { const d = new Date(e.created); if (d.getFullYear() === jahr) arr[d.getMonth()].extern += e.kwh; }
+      for (const e of extern) { const d = new Date(`${e.datum}T12:00`); if (d.getFullYear() === jahr) arr[d.getMonth()].extern += e.kwh; }
       return arr;
     }
     // Gesamt: ein Balken je Jahr.
     const proJahr = new Map<number, { sonne: number; netz: number; extern: number }>();
     const hol = (y: number) => { if (!proJahr.has(y)) proJahr.set(y, { sonne: 0, netz: 0, extern: 0 }); return proJahr.get(y)!; };
     for (const s of sessions) { const d = new Date(s.created); const e = hol(d.getFullYear()); e.sonne += sonneKwh(s); e.netz += netzKwh(s); }
-    for (const x of extern) { const d = new Date(x.created); hol(d.getFullYear()).extern += x.kwh; }
+    for (const x of extern) { const d = new Date(`${x.datum}T12:00`); hol(d.getFullYear()).extern += x.kwh; }
     return [...proJahr.keys()].sort().map((y) => ({ label: String(y), sonne: proJahr.get(y)!.sonne, netz: proJahr.get(y)!.netz, extern: proJahr.get(y)!.extern }));
   }, [sessions, extern, ebene, jahr, monat]);
 
@@ -145,25 +121,22 @@ function LadehistorieBlock() {
       .sort((a, b) => a.created.localeCompare(b.created));
   }, [sessions, jahr, monat]);
   const monatsExtern = useMemo(() => {
-    return extern.filter((e) => { const d = new Date(e.created); return d.getFullYear() === jahr && d.getMonth() === monat; })
-      .sort((a, b) => a.created.localeCompare(b.created));
+    return extern.filter((e) => { const d = new Date(`${e.datum}T12:00`); return d.getFullYear() === jahr && d.getMonth() === monat; })
+      .sort((a, b) => a.datum.localeCompare(b.datum));
   }, [extern, jahr, monat]);
 
-  // Summen für die Tabelle (evcc + extern gemeinsam; Sonnenanteil auf die
-  // Gesamtmenge bezogen, da externe Vorgänge keine Sonne/Netz-Angabe haben).
+  // Summen der beiden Tabellen. Unterwegs gibt es weder Dauer noch Sonnenanteil.
   const summe = useMemo(() => {
     let kwh = 0, sonne = 0, kosten = 0, dauer = 0;
     for (const s of monatsSessions) { kwh += s.chargedEnergy; sonne += sonneKwh(s); kosten += s.price ?? 0; dauer += s.chargeDurationS ?? 0; }
-    for (const e of monatsExtern) { kwh += e.kwh; kosten += e.price ?? 0; }
-    return { kwh, sonne, kosten, dauer, sonneAnteil: kwh > 0 ? (sonne / kwh) * 100 : 0, anzahl: monatsSessions.length + monatsExtern.length };
-  }, [monatsSessions, monatsExtern]);
+    return { kwh, kosten, dauer, sonneAnteil: kwh > 0 ? (sonne / kwh) * 100 : 0 };
+  }, [monatsSessions]);
+  const summeUnterwegs = { kwh: monatsExtern.reduce((s, e) => s + e.kwh, 0), kosten: monatsExtern.reduce((s, e) => s + (e.kosten ?? 0), 0) };
 
   const fmtDauer = (s?: number) => { if (!s || s <= 0) return "–"; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h > 0 ? `${h}:${String(m).padStart(2, "0")} h` : `${m} min`; };
   const fmtZeit = (iso: string) => { try { return new Date(iso).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch { return iso; } };
 
   if (laden) return <Karte titel="Ladevorgänge"><div className="ui-leer">Daten werden geladen …</div></Karte>;
-  if (fehler) return <Karte titel="Ladevorgänge"><div className="ui-leer">{fehler}</div></Karte>;
-  if (sessions.length === 0 && extern.length === 0) return <Karte titel="Ladevorgänge"><div className="ui-leer">Noch keine Ladevorgänge aufgezeichnet.</div></Karte>;
 
   const ym = `${jahr}-${String(monat + 1).padStart(2, "0")}`;
   const setYm = (v: string) => { const [y, m] = v.split("-").map(Number); setJahr(y); setMonat(m - 1); };
@@ -192,32 +165,77 @@ function LadehistorieBlock() {
       {ebene === "jahr" && <SpinneSonnenanteil sessions={sessions} jahre={[jahr]} />}
       {ebene === "gesamt" && jahre.length > 0 && <SpinneSonnenanteil sessions={sessions} jahre={[...jahre].sort((a, b) => a - b)} />}
 
+      {fehler && <Hinweisbox>Die Ladevorgänge zu Hause fehlen gerade: {fehler}</Hinweisbox>}
+
       {/* Monat: alle einzelnen Ladevorgänge */}
-      {ebene === "monat" && (monatsSessions.length + monatsExtern.length === 0
-        ? <p className="ui-neben">Keine Ladevorgänge in diesem Monat.</p>
-        : (
-          <div className="ui-tabrahmen" style={{ marginTop: 10 }}>
+      {ebene === "monat" && <>
+        {monatsSessions.length === 0 ? !fehler && <p className="ui-neben">Zu Hause gab es in diesem Monat keine Ladevorgänge.</p> : <>
+          <h4 className="ui-zwischentitel">Zu Hause</h4>
+          <div className="ui-tabrahmen">
             <table className="ui-tab">
               <thead><tr><th scope="col">Beginn</th><th scope="col">Geladen</th><th scope="col">Sonne</th><th scope="col">Kosten</th><th scope="col">Dauer</th><th scope="col">Leistung im Mittel</th></tr></thead>
               <tbody>
                 {monatsSessions.map((s, i) => (
-                  <tr key={"e" + i}>
+                  <tr key={i}>
                     <th scope="row">{fmtZeit(s.created)}</th><td>{nf(s.chargedEnergy, 1)} kWh</td><td>{s.solarPercentage != null ? `${Math.round(s.solarPercentage)} %` : "–"}</td>
                     <td>{s.price != null ? `${nf(s.price, 2)} €` : "–"}</td><td>{fmtDauer(s.chargeDurationS)}</td><td>{s.avgPowerW != null ? `${nf(s.avgPowerW / 1000, 1)} kW` : "–"}</td>
                   </tr>
                 ))}
+              </tbody>
+              <tfoot><tr><th scope="row">{anzahlText(monatsSessions.length)}</th><td>{nf(summe.kwh, 1)} kWh</td><td>{Math.round(summe.sonneAnteil)} %</td><td>{summe.kosten > 0 ? `${nf(summe.kosten, 2)} €` : "–"}</td><td>{fmtDauer(summe.dauer)}</td><td></td></tr></tfoot>
+            </table>
+          </div>
+        </>}
+        <h4 className="ui-zwischentitel">Unterwegs</h4>
+        {monatsExtern.length === 0 ? <p className="ui-neben">In diesem Monat ist nichts eingetragen.</p> : (
+          <div className="ui-tabrahmen">
+            <table className="ui-tab">
+              <thead><tr><th scope="col">Tag</th><th scope="col">Geladen</th><th scope="col">Kosten</th></tr></thead>
+              <tbody>
                 {monatsExtern.map((e, i) => (
-                  <tr key={"x" + i}>
-                    <th scope="row"><span className="ui-punkt" style={{ background: LADE_FARBEN.unterwegs }} />{new Date(e.created).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" })}, {e.provider}</th><td>{nf(e.kwh, 1)} kWh</td><td>unterwegs</td>
-                    <td>{e.price != null ? `${nf(e.price, 2)} €` : "–"}</td><td>–</td><td>–</td>
+                  <tr key={e.id ?? `p${i}`}>
+                    <th scope="row" style={{ whiteSpace: "normal" }}><span className="ui-punkt" style={{ background: LADE_FARBEN.unterwegs }} />{new Date(`${e.datum}T12:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" })}, {e.id && darf("verwalten") ? <button type="button" className="ui-link" aria-label={`${e.anbieter} bearbeiten`} onClick={() => setForm(e)}>{e.anbieter}</button> : e.anbieter}</th>
+                    <td>{nf(e.kwh, 1)} kWh</td><td>{e.kosten != null ? `${nf(e.kosten, 2)} €` : "–"}{(e.guthaben ?? 0) > 0.005 && <div className="ui-neben">+ {nf(e.guthaben!, 2)} €<br />Guthaben</div>}</td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr><th scope="row">{summe.anzahl} Ladevorgänge</th><td>{nf(summe.kwh, 1)} kWh</td><td>{Math.round(summe.sonneAnteil)} %</td><td>{summe.kosten > 0 ? `${nf(summe.kosten, 2)} €` : "–"}</td><td>{fmtDauer(summe.dauer)}</td><td></td></tr></tfoot>
+              <tfoot><tr><th scope="row">{anzahlText(monatsExtern.length)}</th><td>{nf(summeUnterwegs.kwh, 1)} kWh</td><td>{nf(summeUnterwegs.kosten, 2)} €</td></tr></tfoot>
             </table>
           </div>
-        ))}
+        )}
+        <p className="ui-neben zg-link">Was du im <a href="#/ladeplaner">Ladeplaner</a> als geladen einträgst, erscheint hier von selbst. Dort änderst du es auch.</p>
+        <Nur ab="verwalten"><button type="button" className="ui-btn" onClick={() => setForm({ datum: ym === isoLokal().slice(0, 7) ? isoLokal() : `${ym}-01`, anbieter: "", kwh: 0, kosten: null })}>Ladevorgang eintragen</button></Nur>
+      </>}
+      {form && createPortal(<UnterwegsDialog start={form} zu={() => setForm(null)} fertig={(datum) => { setForm(null); if (datum) setYm(datum.slice(0, 7)); void ladeExtern(); }} />, document.querySelector(".content") ?? document.body)}
     </Karte>
+  );
+}
+const anzahlText = (n: number) => (n === 1 ? "1 Ladevorgang" : `${n} Ladevorgänge`);
+
+// Ladevorgang unterwegs von Hand eintragen, ändern oder löschen.
+function UnterwegsDialog({ start, zu, fertig }: { start: Unterwegs; zu: () => void; fertig: (datum?: string) => void }) {
+  const [e, setE] = useState<{ datum: string; anbieter: string; kwh: number | ""; kosten: number | "" }>({ datum: start.datum, anbieter: start.anbieter, kwh: start.kwh || "", kosten: start.kosten ?? "" });
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState("");
+  const tue = async (loeschen: boolean) => {
+    if (loeschen && !window.confirm("Diesen Ladevorgang löschen?")) return;
+    setBusy(true); setFehler("");
+    const j = loeschen ? await sende(`api/ladeplaner/unterwegs/${start.id}`, undefined, "DELETE") : await sende("api/ladeplaner/unterwegs", { ...e, kosten: e.kosten === "" ? null : e.kosten, id: start.id });
+    if (j.ok) return fertig(loeschen ? undefined : e.datum);
+    setFehler(j.error ?? "Das hat nicht geklappt."); setBusy(false);
+  };
+  return (
+    <Dialog titel={start.id ? "Ladevorgang ändern" : "Ladevorgang eintragen"} onZu={zu} fuss={<>
+      {start.id && <button type="button" className="ui-btn gefahr" disabled={busy} onClick={() => void tue(true)}>Löschen</button>}
+      <button type="button" className="ui-btn haupt" disabled={busy || !e.datum || e.kwh === "" || !(e.kwh > 0)} onClick={() => void tue(false)}>Speichern</button></>}>
+      <Formular>
+        <DatumFeld label="Datum" wert={e.datum} onChange={(datum) => setE({ ...e, datum })} />
+        <TextFeld label="Anbieter oder Ort" wert={e.anbieter} onChange={(anbieter) => setE({ ...e, anbieter })} />
+        <ZahlFeld label="Geladen" einheit="kWh" min={0} wert={e.kwh} onChange={(kwh) => setE({ ...e, kwh })} />
+        <ZahlFeld label="Kosten insgesamt" einheit="€" min={0} wert={e.kosten} hinweis={e.kwh !== "" && e.kwh > 0 && e.kosten !== "" ? `${nf((e.kosten / e.kwh) * 100, 1)} ct je kWh` : "leer: unbekannt"} onChange={(kosten) => setE({ ...e, kosten })} />
+      </Formular>
+      {fehler && <Hinweisbox art="fehler">{fehler}</Hinweisbox>}
+    </Dialog>
   );
 }
 
@@ -427,7 +445,7 @@ export function ElektroautoPage() {
         );
       })}
 
-      {devs.some((d) => d.ok) && <LadehistorieBlock />}
+      {devs.length > 0 && <LadehistorieBlock />}
       {/* Fahrzeugdaten und Standort (Hyundai/Kia/Genesis), falls eingerichtet */}
       <FahrzeugKarte />
     </Seite>

@@ -488,4 +488,4 @@ function splitSessions(x, n, acts, M, first) {
 const r1 = v => Math.round(v * 10) / 10;
 function fmtD(s) { const [y, m, d] = s.split('-'); return `${d}.${m}.`; }
 
-export { solvePlan, priceOn, demandKwh };
+export { solvePlan, applyFixed, priceOn, demandKwh };

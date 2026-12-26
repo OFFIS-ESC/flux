@@ -3,6 +3,7 @@
 
 // Schnittstellen für Wärmepumpe und Warmwasser.
 
+import { readEvccSessions } from "../evcc.js";
 import { Router } from "express";
 import { getAbkuehlung } from "../abkuehlung.js";
 import { getAllHubSubDevices } from "../ccu.js";
@@ -530,14 +531,19 @@ router.get("/api/waermepumpe/kpi/diag", (req, res) => {
 // Scatter-Daten: je Tag COP vs. Außentemperatur getrennt für Heizen und Warmwasser,
 // über den gewählten Zeitraum. Nur Tage mit echten Werten im jeweiligen Modus.
 // Autarkie vs. Bewölkung: je Stunde ein Punkt (erreichte Autarkie gegen Bewölkungsgrad).
-router.get("/api/waermepumpe/autarkie-strahlung", (req, res) => {
+router.get("/api/waermepumpe/autarkie-strahlung", async (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;
   const von = typeof req.query.von === "string" && rx.test(req.query.von) ? req.query.von : isoToday();
   const bis = typeof req.query.bis === "string" && rx.test(req.query.bis) ? req.query.bis : isoToday();
   const [a, b] = von <= bis ? [von, bis] : [bis, von];
   const evccIds = getSources().filter((x) => x.role === "evcc").map((x) => x.id);
   const punkte = db.getAutarkieStrahlung(`${a}T00:00`, `${b}T23:59`, evccIds);
-  res.json({ ok: true, punkte });
+  // Zum Vergleich, was evcc selbst für den Zeitraum gezählt hat. Fehlt evcc, geht es ohne.
+  const evcc = getSources().find((x) => x.role === "evcc" && x.enabled !== false);
+  const s = evcc && await Promise.race([readEvccSessions({ host: evcc.evccHost ?? "", loadpoint: evcc.evccLoadpoint }), new Promise<null>((ok) => setTimeout(() => ok(null), 1500).unref())]);
+  const tag = (t: string) => { const d = new Date(t); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("sv-SE"); };
+  const evccKwh = s?.ok ? s.sessions.filter((x) => tag(x.created) >= a && tag(x.created) <= b).reduce((n, x) => n + x.chargedEnergy, 0) : null;
+  res.json({ ok: true, punkte, laden: evccIds.length ? { ...db.getLadestunden(`${a}T00:00`, `${b}T23:59`, evccIds), evccKwh } : null });
 });
 router.get("/api/waermepumpe/kpi/scatter", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;

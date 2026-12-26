@@ -2,6 +2,17 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v763
+
+- Diagramme lassen sich auch auf dem Handy sichern: Das Bild erscheint in einem Fenster und lässt sich durch langes
+  Drücken sichern oder teilen.
+- Elektroauto: Ladevorgänge unterwegs übernehmen Menge und Kosten aus dem Ladeplaner, mit Tarif, Rabatt, Guthaben und
+  Cashback. Bisher fehlten die Kosten, wenn kein eigener Preis eingetragen war, und zwei gleiche Stopps an einem Tag
+  zählten nur einmal.
+- Weitere Ladevorgänge unterwegs lassen sich auf derselben Seite von Hand eintragen, ändern und löschen.
+- *Autarkie und Sonneneinstrahlung* nennt jetzt auch die Ladestunden ohne Sonne und weist darauf hin, wenn evcc
+  deutlich mehr geladen hat, als FLUX aufgezeichnet hat.
+
 ## v762
 
 **Updates nachts von selbst**

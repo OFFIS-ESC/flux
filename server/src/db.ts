@@ -45,7 +45,7 @@ export {
 } from "./db/tageswerte.js";
 export { saveSpotpreise, getSpotpreise, getSpotpreisDates, getSpotpreisLatest, getAllSpotpreise } from "./db/spotpreise.js";
 export {
-  saveViertelstunde, getViertelstundenSummen, dayBounds, getViertelstunden, getAutarkieStrahlung,
+  saveViertelstunde, getViertelstundenSummen, dayBounds, getViertelstunden, getAutarkieStrahlung, getLadestunden,
   saveSharingViertelstunde, getSharingViertelstunden, getSharingDates, getSharingQuellen, saveConsumerViertelstunde,
   getConsumerViertelstunden, getConsumerDaySums, getConsumerTagesSummen, getConsumerBuckets, savePvViertelstunde,
   getPvViertelstunden, getPvTagesSummen, getConsumerViertelstundenAlle, getPvViertelstundenAlle,
