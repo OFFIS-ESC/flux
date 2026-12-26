@@ -136,6 +136,7 @@ function ladeOverviewTiles(): any[] {
       if ((r as any).showOnOverview === true) migr.push({ id: `tile_rule_${r.id}`, typ: "rule", ruleId: r.id });
     }
   } catch { /* ignore */ }
+  if (!migr.length) migr.push({ id: "tile_urlaub", typ: "urlaub" });
   db.setSettingRaw("overviewTiles", JSON.stringify(migr));
   return migr;
 }

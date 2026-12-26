@@ -66,7 +66,7 @@ export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQ
   };
   const typen: Wahl = Object.entries(ziele).filter(([, z]) => z.wahl.length > 0).map(([v, z]) => [v, z.l]);
   if (wpVorhanden) typen.push(["wp", "Wärmepumpe (Zustand)"]);
-  typen.push(["scene", "Szene (mehrere Aktionen)"], ["link", "Link (Seite oder Adresse)"]);
+  typen.push(["urlaub", "Urlaubsmodus"], ["scene", "Szene (mehrere Aktionen)"], ["link", "Link (Seite oder Adresse)"]);
 
   const [typ, setTyp] = useState<string>(typen[0][0]);
   const [ziel, setZiel] = useState("");
@@ -80,7 +80,7 @@ export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQ
 
   function add() {
     const id = `tile_${typ}_${Date.now()}`;
-    if (typ === "wp") onAdd({ id, typ });
+    if (typ === "wp" || typ === "urlaub") onAdd({ id, typ });
     else if (typ === "scene") onAdd({ id, typ, name: sceneName.slice(0, 60), actions: [] });
     else if (typ === "link") {
       if (linkZielart === "url") { if (linkUrl.trim()) onAdd({ id, typ, linkUrl: linkUrl.trim(), linkLabel: linkLabel.trim() || linkUrl.trim() }); }
@@ -113,6 +113,7 @@ export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQ
           <TextFeld label="Beschriftung (freiwillig)" breit wert={linkLabel} platzhalter="Name der Kachel" onChange={setLinkLabel} />
         </>}
       </Formular>
+      {typ === "urlaub" && <p className="ui-neben">Schaltet den Urlaubsmodus ein und aus. Beim Einschalten fragt die Kachel nach dem letzten Tag.</p>}
       {typ === "wp" && <p className="ui-neben">Zeigt Betriebsart, Wärmeleistung, Stromaufnahme sowie Vor- und Rücklauftemperatur. Geschaltet wird damit nichts.</p>}
     </Dialog>
   );

@@ -33,14 +33,14 @@ const LESEN = muster(`state stream version stoerungen switchable source-links ov
   pv/day pv/month pvanlagen/prognose pvanlagen/prognose/historie pvanlagen/prognose/verlauf pvanlagen/prognose/skalierung pvanlagen/forecast consumer/:id/day consumer/:id/range consumers/day room/day
   wp/live wp/steuerempfehlung wp/steuerempfehlung/params wp/fahrplanopt wp/optgewichte wp/autofahrplan waermepumpe/day waermepumpe/flow waermepumpe/kpi waermepumpe/kpi/monat waermepumpe/kpi/scatter waermepumpe/abkuehlung waermepumpe/autarkie-strahlung waermepumpe/prefs
   heishamon/catalog heishamon/control heishamon/control/log heishamon/profiles heishamon/schedule heishamon/wwboost warmwasser/kpi warmwasser/verlauf warmwasser/waermeformel
-  wasser/tag wasser/monat wasser/stand wetter wetter/tag rueckblick perioden/stromtarif perioden/modul1 perioden/modul3 perioden/wasser anomalie/status ladeplaner/config`);
+  wasser/tag wasser/monat wasser/stand wetter wetter/tag rueckblick perioden/stromtarif perioden/modul1 perioden/modul3 perioden/wasser anomalie/status urlaub ladeplaner/config`);
 // Nur Rechnungen und die Anzeige auf dem eigenen Gerät, ändert nichts an der Anlage.
 const HARMLOS = muster("ladeplaner/solve wp/fahrplanopt menu/expanded logs/oberflaeche");
 const BEDIENEN = muster(`switch/test hue/switch klima/set vallox/set ccu/switch evcc/mode evcc/limitsoc evcc/mincurrent evcc/maxcurrent evcc/phases evcc/alwayscharge
   acspeicher/modbus/force acspeicher/modbus/backup acspeicher/zendure/mode marstek/mode sinks/ctfade sinks/ctnoac sinks/ctnoacdischarge
   heishamon/control heishamon/wwboost heishamon/wwboost/stop heishamon/safe heishamon/schedule/active rules/:id/trigger stoerungen/erledigt anomalie/quittieren spotpreise/reload`);
 const KAMERAS = muster("securityspy/cameras securityspy/image securityspy/stream securityspy/recordings securityspy/recording"), STANDORT = muster("vehicle/track");
-const ZUGANG_LESEN = muster("access/log access/status"), ZUGANG_BEDIENEN = muster("ccu/alarm ccu/sirene");
+const ZUGANG_LESEN = muster("access/log access/status"), ZUGANG_BEDIENEN = muster("ccu/alarm ccu/sirene urlaub/schalten");
 // Eigenes Konto. Welche Angaben und Sitzungen das sind, prüft auth.ts selbst.
 const KONTO = muster("auth/uebersicht auth/passwort auth/abmelden auth/sitzung/:id");
 

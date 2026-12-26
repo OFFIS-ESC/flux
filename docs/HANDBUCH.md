@@ -441,7 +441,7 @@ Namen. Der erste heißt „Verwalter“, das lässt sich ändern.
 | Bedienen | zusätzlich Geräte schalten, Wallbox und Speicher bedienen, Warmwasser aufheizen, Regeln starten |
 | Verwalten | alles, auch Quellen, Regeln, Tarife, Energy Sharing, Zugänge, Nutzer und Updates |
 
-Einzeln dazu kommen *Kameras*, *Türschloss und Alarmanlage* und *Standort des Autos*. Ohne das zweite lassen sich auch
+Einzeln dazu kommen *Kameras*, *Türschloss und Alarmanlage* (samt Urlaubsmodus) und *Standort des Autos*. Ohne das zweite lassen sich auch
 Regeln nicht starten, die Schloss oder Alarmanlage schalten. PINs und Karten sehen nur Verwalter.
 
 Achtung bei Türöffnern an einem gewöhnlichen Schaltausgang: FLUX hält sie für ein normales Gerät, mit *Bedienen* lassen
@@ -449,6 +449,19 @@ sie sich schalten.
 
 *Wer hat was geschaltet?* zeigt die letzten Schaltvorgänge. Hat jemand sein Passwort vergessen, setzt ein Verwalter ein
 neues. Nutzer sind in den exportierten Einstellungen nicht enthalten.
+
+### Urlaubsmodus
+
+Unter *Sicherheit, Urlaubsmodus* legst du fest, was FLUX während einer Reise überwacht: Geräte, Leuchten, Bewegungsmelder
+und Wasser. Ein- und ausschalten kannst du ihn dort oder über eine Kachel (*Anpassen, Kachel, Urlaubsmodus*). Mit einem
+letzten Tag schaltet er sich danach um Mitternacht selbst aus. Unter *Regel, die mitläuft* wählst du eine Regel, die mit
+dem Urlaub startet und endet.
+
+### Sperre am Tastenfeld
+
+Nach fünf falschen Eingaben in Folge nimmt das Tastenfeld fünf Minuten lang keine PIN an, danach mit jedem weiteren
+Fehlversuch doppelt so lange, höchstens eine Stunde. Karten öffnen weiter. Eine gültige Karte oder PIN setzt den Zähler
+zurück, Verwalter heben die Sperre unter *Zugangskontrolle* auf.
 
 ### Geräte am MQTT-Broker
 

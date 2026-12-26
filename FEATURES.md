@@ -153,7 +153,6 @@ Hardware verifiziert werden.
 - Zeitfenster auch über Mitternacht
 - Verschachtelte Bedingungslogik: Untergruppen erlauben Ausdrücke wie "(A oder B) und C" (Spotpreis, Schwellwerte, Zeitfenster, Gerätezustand)
 - Schaltaktionen mit Erkennung externer Rückschaltung
-- Vordefinierte Überwachungsregeln (z. B. Urlaub, Leckage)
 - Hue-Zustände als Regel-Bedingung (Licht an/aus, Bewegung erkannt) und
   Hue-Leuchten als Schaltaktion
 - Gerätezustände als Bedingung: Klimaanlage, Lüftung, Luftsensor, Homematic,
@@ -174,7 +173,7 @@ Hardware verifiziert werden.
 - Detektoren: Ausfall von Geräten, schwacher PV-Strang, Netzbezug trotz vollem Speicher,
   Verbrauchs-Baseline (lernt üblichen Tagesverbrauch je Verbraucher),
   Urlaubs-Überwachung
-- Urlaubs-Detektor mit planbarem Zeitraum: erkennt Abwesenheits-Auffälligkeiten
+- Urlaubsmodus mit eigener Seite und Kachel, planbar und mit letztem Tag, auf Wunsch läuft eine Regel mit. Schnittstelle: `GET/POST /api/urlaub`, `POST /api/urlaub/schalten`. Erkennt Abwesenheits-Auffälligkeiten
   über ausgewählte Verbraucher, Wasserabgabe sowie Hue-Leuchten und
   -Bewegungsmelder (präzise Anwesenheitserkennung)
 - Transparenz: einsehbarer gelernter Normalzustand je Gerät mit Verlaufsgrafik

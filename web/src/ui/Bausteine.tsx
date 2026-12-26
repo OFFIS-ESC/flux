@@ -21,6 +21,7 @@ const PFADE = {
   blitz: "M13 3L5 14h6l-1 7 8-11h-6z",
   waerme: "M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0z",
   auto: "M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v2M17 16v2",
+  koffer: "M4 8h16v11H4zM9 8V5h6v3M8 8v11M16 8v11",
   schild: "M12 3l7 3v5c0 5-3 8-7 10c-4-2-7-5-7-10V6zM9 12l2 2 4-4",
   menue: "M4 7h16M4 12h16M4 17h16",
   tropfen: "M12 3.5c3.5 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2-6 5.5-10z",

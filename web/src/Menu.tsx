@@ -39,10 +39,11 @@ export function buildItems(hasMarstek: boolean, hasSecuritySpy = false, hasAcces
     ...(alle || hasSmgw ? [{ id: "smgw", label: "Smart Meter Gateway" }] : []),
     { id: "energiekosten", label: "Stromtarif" },
   ];
-  // Gruppe „Sicherheit": Kameras und Zugangskontrolle.
+  // Gruppe „Sicherheit": Kameras, Zugangskontrolle und Urlaubsmodus.
   const sicherheitKinder: MenuNode[] = [
     ...(alle || hasSecuritySpy ? [{ id: "kameras", label: "Kameras" }] : []),
     ...(alle || hasAccessReader ? [{ id: "zugangskontrolle", label: "Zugangskontrolle" }] : []),
+    { id: "urlaub", label: "Urlaubsmodus" },
   ];
   // Gruppe „Wasser": Warmwasser, Wasserverbrauch und Wassertarif.
   const wasserKinder: MenuNode[] = [
@@ -73,7 +74,7 @@ export function buildItems(hasMarstek: boolean, hasSecuritySpy = false, hasAcces
     ] },
     { id: "mobilitaet", label: "Mobilität", children: mobilitaetKinder },
     { id: "wasser", label: "Wasser", children: wasserKinder },
-    ...(sicherheitKinder.length ? [{ id: "sicherheit", label: "Sicherheit", children: sicherheitKinder }] : []),
+    { id: "sicherheit", label: "Sicherheit", children: sicherheitKinder },
     {
       id: "einstellungen", label: "Einstellungen", children: [
         { id: "quellen", label: "Quellen" },

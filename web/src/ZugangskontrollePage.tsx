@@ -13,12 +13,12 @@ type Art = "card" | "pin" | "kombi";
 interface Eintrag { id: string; art: Art; wert: string; pinWert?: string; kombiTimeoutSek?: number; name: string; aktiv: boolean; wochentage?: number[]; vonUhr?: string; bisUhr?: string; ablauf?: string; aktionen: any[]; ausloeseRegeln?: string[] }
 interface Ereignis { id: number; ts: string; art: string; wert: string; bits: number | null; ergebnis: string | null; name: string | null }
 interface Leser {
-  sourceId: string; label: string; online: boolean | null; uptimeS?: number | null; topicBasis?: string; nachrichtenEmpfangen?: boolean; letztesEreignis?: { art: string; ts: string };
+  sourceId: string; label: string; online: boolean | null; uptimeS?: number | null; topicBasis?: string; nachrichtenEmpfangen?: boolean; letztesEreignis?: { art: string; ts: string }; gesperrtBis?: number | null;
   mqtt?: { extern: boolean; verbunden: boolean; offlineSeitMs?: number | null; fehler?: string | null; brokerLaeuft?: boolean; clients?: number; clientListe?: Array<{ id: string; seitMs: number }> };
 }
 const ART: Array<[Art, string]> = [["card", "Karte oder Anhänger"], ["pin", "PIN"], ["kombi", "Karte und PIN"]];
 const TAGE = [{ v: 1, l: "Mo" }, { v: 2, l: "Di" }, { v: 3, l: "Mi" }, { v: 4, l: "Do" }, { v: 5, l: "Fr" }, { v: 6, l: "Sa" }, { v: 0, l: "So" }];
-const ERGEBNIS: Record<string, string> = { ok: "Zutritt", denied: "abgewiesen", granted: "Zutritt" };
+const ERGEBNIS: Record<string, string> = { ok: "Zutritt", denied: "abgewiesen", granted: "Zutritt", gesperrt: "Tastenfeld gesperrt", abgelaufen: "gilt gerade nicht", "kombi-zeit": "PIN zu spät", "pin-erwartet": "wartet auf PIN" };
 const zeit = (s: string) => { const d = new Date(s); return isNaN(d.getTime()) ? s : d.toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); };
 const dauer = (s: number) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : s < 172800 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86400)} Tagen`);
 
@@ -75,10 +75,11 @@ export function ZugangskontrollePage() {
 
   return (
     <Seite titel="Zugangskontrolle" info={<>
-      <p>Hier legst du fest, welche Karten und PINs gelten und was sie auslösen. Der Leser bestätigt gültige Eingaben mit Licht und Ton, alle anderen weist er ab.</p>
+      <p>Hier legst du fest, welche Karten und PINs gelten und was sie auslösen. Der Leser bestätigt gültige Eingaben mit Licht und Ton, alle anderen weist er ab. Nach fünf falschen Eingaben in Folge nimmt das Tastenfeld für einige Minuten keine PIN mehr an.</p>
       <p>Eine neue Karte trägst du am einfachsten so ein: an den Leser halten und unten im Protokoll „Übernehmen“ wählen.</p>
     </>}>
       {schutz?.stufe === "aus" && leser.some((r) => r.mqtt && !r.mqtt.extern) && <Hinweisbox art="fehler">Die Verbindung zum Leser ist nicht geschützt. Wer im Heimnetz ist, kann Karten und PINs mitlesen und damit womöglich die Tür öffnen. <a href="#/zugriff">Jetzt schützen</a></Hinweisbox>}
+      {leser.filter((r) => r.gesperrtBis).map((r) => <Hinweisbox key={r.sourceId} art="fehler">Zu viele falsche Eingaben an „{r.label}“. PINs gelten dort bis {new Date(r.gesperrtBis!).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr nicht, Karten öffnen weiter. <button type="button" className="ui-btn" onClick={async () => { const x = await sende("api/access/entsperren", { sourceId: r.sourceId }); if (x.ok) setLeser((l) => l.map((y) => (y.sourceId === r.sourceId ? { ...y, gesperrtBis: null } : y))); setM(x.ok ? { ok: true, text: "Sperre aufgehoben." } : { ok: false, text: `Nicht aufgehoben: ${x.error}` }); }}>Sperre aufheben</button></Hinweisbox>)}
       {leser.length > 0 && <Karte titel="Leser">{leser.map((r) => { const q = r.mqtt; return (
         <Klappzeile key={r.sourceId} punkt={r.online ? "#3d9142" : r.online === false ? "#c62f26" : "#a9b6ae"} name={r.label} neben={r.letztesEreignis ? `zuletzt benutzt ${zeit(r.letztesEreignis.ts)}` : undefined} wert={r.online ? "bereit" : r.online === false ? "nicht erreichbar" : "unbekannt"}>
           {q?.extern && !q.verbunden && <Hinweisbox art="fehler">Keine Verbindung zum externen MQTT-Broker{q.offlineSeitMs != null && `, seit ${dauer(q.offlineSeitMs / 1000)}`}. FLUX versucht es weiter.{q.fehler && ` Letzter Fehler: ${q.fehler}`}</Hinweisbox>}

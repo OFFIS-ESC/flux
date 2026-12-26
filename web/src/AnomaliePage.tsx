@@ -3,20 +3,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
-import { MesswertAuswahl, type Punktwahl } from "./QuellenTeile";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Schalter, Seite, Umschalter, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { BalkenDiagramm } from "./ui/Diagramm";
 import { SpeicherLeiste } from "./ui/entwurf";
-import { DatumFeld, Formular, Haken, ZahlFeld } from "./ui/Formular";
-import { isoLokal, kurz } from "./ui/zeitraum";
+import { Formular, ZahlFeld } from "./ui/Formular";
+import { kurz } from "./ui/zeitraum";
 import { sende } from "./wpSteuerung";
 
 interface Begruendung { titel: string; felder: Array<{ label: string; wert: string; hervor?: boolean }>; verlauf?: { einheit: string; schwelleOben?: number; tage: Array<{ tag: string; wert: number }>; heuteWert: number } }
 interface Anomalie { id: string; detektorName: string; objektName: string; seit: string; beendetAm: string | null; quittiertAm: string | null; detail: string; begruendung?: Begruendung; feedback?: string | null }
-interface Detektor { id: string; enabled: boolean; params: Record<string, number>; ignoriert: string[]; erzwungen?: string[]; urlaubStart?: string | null; urlaubEnde?: string | null; ueberwachteVerbraucher?: string[]; ueberwacheWasser?: boolean; ueberwachteHue?: string[] }
+interface Detektor { id: string; enabled: boolean; params: Record<string, number>; ignoriert: string[]; erzwungen?: string[] }
 interface Konfig { enabled: boolean; detektoren: Detektor[]; vorschlagSchwelle?: number }
 interface Normal { objektId: string; objektName: string; mittelKwh: number; sigmaKwh: number; variationsKoeffProzent: number | null; geeignet: boolean; tageBasis: number; schwelleObenKwh: number; tage: Array<{ tag: string; kwh: number }> }
-interface Daten { status: { enabled: boolean; aktiv: Anomalie[]; quittiert: Anomalie[] }; config: Konfig; historie: Anomalie[]; objekte: { verbraucher: Array<{ id: string; label: string }>; wasserzaehler: Array<{ id: string }> }; baselineTransparenz: Normal[]; vorschlaege: Array<{ id: string; art: string; text: string }> }
+interface Daten { status: { enabled: boolean; aktiv: Anomalie[]; quittiert: Anomalie[] }; config: Konfig; historie: Anomalie[]; objekte: { verbraucher: Array<{ id: string; label: string }> }; baselineTransparenz: Normal[]; vorschlaege: Array<{ id: string; art: string; text: string }> }
 
 const URTEIL: Array<[string, string]> = [["richtig", "Richtig"], ["unwichtig", "Richtig, aber unwichtig"], ["fehlalarm", "Fehlalarm"]];
 // Je Detektor: Name, Zweck und einstellbare Werte [Schlüssel, Bezeichnung, Einheit, Vorgabe, min, max, Hinweis].
@@ -42,39 +41,28 @@ export function AnomaliePage() {
   const [d, setD] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState(false);
   const [entwurf, setEntwurf] = useState<Konfig | null>(null);
-  const [hue, setHue] = useState<Punktwahl[]>([]);
   const [mehr, setMehr] = useState(10);
   const [busy, setBusy] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
   const lade = useCallback(async () => { try { const j = await (await fetch("api/anomalie/status")).json(); if (!j.ok) throw new Error(); setD(j); setFehler(false); } catch { setFehler(true); } }, []);
   useEffect(() => { lade(); const t = setInterval(lade, 15000); return () => clearInterval(t); }, [lade]);
-  useEffect(() => { fetch("api/hue/devices").then((r) => r.json()).then((j) => setHue((j.devices ?? []).filter((x: any) => x.kind === "light" || x.kind === "motion").map((x: any) => ({ id: x.serviceId, l: x.name, h: x.room, gruppe: x.kind === "motion" ? "Hue-Sensoren, melden bei Bewegung" : "Hue-Leuchten, melden beim Einschalten" })))).catch(() => {}); }, []);
 
   const k = entwurf ?? d?.config;
   const setze = (id: string, p: Partial<Detektor>) => { if (k) setEntwurf({ ...k, detektoren: k.detektoren.map((x) => (x.id === id ? { ...x, ...p } : x)) }); };
   const aktion = async (pfad: string, body: unknown, text: string) => { setBusy(true); const r = await sende(`api/anomalie/${pfad}`, body); setM(r.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${r.error ?? "unbekannter Fehler"}` }); await lade(); setBusy(false); };
-  const speichern = async () => { setBusy(true); const r = await sende("api/anomalie/config", entwurf); if (r.ok) { await lade(); setEntwurf(null); } setM(r.ok ? { ok: true, text: "Einstellungen gespeichert." } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); setBusy(false); };
+  const speichern = async () => { setBusy(true); const r = await sende("api/anomalie/config", entwurf && { ...entwurf, detektoren: entwurf.detektoren.filter((x) => x.id !== "urlaub") }); if (r.ok) { await lade(); setEntwurf(null); } setM(r.ok ? { ok: true, text: "Einstellungen gespeichert." } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); setBusy(false); };
 
   if (!d || !k) return <Seite titel="Anomalien">{fehler ? <Hinweisbox art="fehler">Die Anomalie-Erkennung konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox> : <Karte><div className="ui-leer">Wird geladen …</div></Karte>}</Seite>;
-  const { aktiv, quittiert } = d.status, u = k.detektoren.find((x) => x.id === "urlaub"), heute = isoLokal();
-  const urlaub = !u?.enabled ? "aus" : u.urlaubEnde && u.urlaubEnde < heute ? "Zeitraum ist vorbei" : u.urlaubStart && u.urlaubStart > heute ? `ab ${kurz(u.urlaubStart)}` : u.urlaubStart || u.urlaubEnde ? "läuft gerade" : "Zeitraum fehlt";
-  const gewaehlt = [...(u?.ueberwachteVerbraucher ?? []), ...(u?.ueberwachteHue ?? [])], hueIds = new Set([...hue.map((h) => h.id), ...(u?.ueberwachteHue ?? [])]);
+  const { aktiv, quittiert } = d.status;
   return (
-    <Seite titel="Anomalien" info={<><p>FLUX prüft die Anlage selbst auf Auffälligkeiten, ohne dass du dafür Regeln anlegen musst.</p><p>Bewerte Meldungen, dann schlägt FLUX passende Einstellungen vor. Eine bewertete oder ausgeblendete Meldung erscheint erst wieder, wenn der Zustand zwischendurch normal war.</p><p>Wohin Meldungen gesendet werden, legst du unter Benachrichtigungen fest.</p></>}>
+    <Seite titel="Anomalien" info={<><p>FLUX prüft die Anlage selbst auf Auffälligkeiten, ohne dass du dafür Regeln anlegen musst.</p><p>Bewerte Meldungen, dann schlägt FLUX passende Einstellungen vor. Eine bewertete oder ausgeblendete Meldung erscheint erst wieder, wenn der Zustand zwischendurch normal war.</p><p>Wohin Meldungen gesendet werden, legst du unter Benachrichtigungen fest. Die Überwachung während einer Reise steht unter Sicherheit, <a href="#/urlaub">Urlaubsmodus</a>.</p></>}>
       <Karte titel={!d.status.enabled ? "Erkennung ist ausgeschaltet" : aktiv.length ? `${aktiv.length} ${aktiv.length === 1 ? "Auffälligkeit" : "Auffälligkeiten"}` : "Alles in Ordnung"}>
         {!aktiv.length && !quittiert.length && <div className="ui-neben">{d.status.enabled ? "Es liegt nichts Auffälliges vor." : "Du kannst sie unten bei „Was geprüft wird“ einschalten."}</div>}
         {aktiv.map((a) => <Klappzeile key={a.id} punkt="#c62f26" auf={aktiv.length === 1} name={a.objektName} neben={`${a.detektorName}, seit ${zeit(a.seit)}`}><p>{a.detail}</p>{a.begruendung && <details className="qu-mehr"><summary>Warum gemeldet?</summary><Warum b={a.begruendung} /></details>}<Urteil busy={busy} onWahl={(feedback) => aktion("feedback", { id: a.id, feedback }, "Danke, die Bewertung ist gespeichert.")} /><button type="button" className="ui-btn" style={{ marginTop: 8 }} disabled={busy} onClick={() => aktion("quittieren", { id: a.id }, "Meldung ausgeblendet.")}>Ohne Bewertung ausblenden</button></Klappzeile>)}
         {quittiert.map((a) => <Klappzeile key={a.id} ruht punkt="#a9b6ae" name={a.objektName} neben={`${a.detektorName}, ausgeblendet, besteht seit ${zeit(a.seit)}`}><p>{a.detail}</p></Klappzeile>)}
       </Karte>
       {d.vorschlaege.length > 0 && <Karte titel="Vorschläge" info={<p>Abgeleitet aus deinen Bewertungen.</p>}>{d.vorschlaege.map((v) => <div key={v.id} className="lp-stopp"><div>{v.text}</div>{v.art !== "positiv" && <button type="button" className="ui-btn" style={{ marginTop: 6 }} disabled={busy || !!entwurf} title={entwurf ? "erst speichern" : undefined} onClick={() => aktion("vorschlag", { id: v.id }, "Vorschlag übernommen.")}>{v.art === "ignorieren" ? "Nicht mehr überwachen" : "Weniger empfindlich"}</button>}</div>)}</Karte>}
-      {u && <Karte titel="Urlaub" zusatz={urlaub} rechts={<Schalter an={u.enabled} label="Urlaubsüberwachung" onChange={(enabled) => setze("urlaub", { enabled })} />} info={<p>Meldet im angegebenen Zeitraum, wenn ein ausgewähltes Gerät läuft, Licht angeht, sich etwas bewegt oder Wasser fließt. Geräte, die immer laufen, wie der Kühlschrank, wählst du nicht aus.</p>}>
-        {!u.enabled ? <div className="ui-neben">Schalte die Überwachung ein, um Zeitraum und Geräte festzulegen.</div> : <>
-          <Formular eng><DatumFeld label="von" wert={u.urlaubStart ?? ""} onChange={(v) => setze("urlaub", { urlaubStart: v || null })} /><DatumFeld label="bis" wert={u.urlaubEnde ?? ""} onChange={(v) => setze("urlaub", { urlaubEnde: v || null })} /><ZahlFeld label="Gerät läuft ab" einheit="W" min={1} wert={u.params.schwelleWatt ?? 15} onChange={(v) => { if (v !== "") setze("urlaub", { params: { ...u.params, schwelleWatt: v } }); }} /><ZahlFeld label="Mindestens seit" einheit="min" min={0} wert={u.params.bestaetigungMin ?? 10} onChange={(v) => { if (v !== "") setze("urlaub", { params: { ...u.params, bestaetigungMin: v } }); }} /></Formular>
-          {u.urlaubStart && u.urlaubEnde && u.urlaubEnde < u.urlaubStart && <Hinweisbox art="fehler">Das Ende liegt vor dem Beginn.</Hinweisbox>}
-          {d.objekte.wasserzaehler.length > 0 && <Haken an={u.ueberwacheWasser === true} label="Auch melden, wenn Wasser fließt" onChange={(ueberwacheWasser) => setze("urlaub", { ueberwacheWasser })} />}
-          <details className="qu-mehr"><summary>Geräte ({gewaehlt.length} gewählt)</summary><MesswertAuswahl liste={[...d.objekte.verbraucher.map((v) => ({ id: v.id, l: v.label, gruppe: "Verbraucher, melden bei Stromverbrauch" })), ...hue]} gewaehlt={gewaehlt} leer="Keine Geräte vorhanden." onChange={(l) => setze("urlaub", { ueberwachteVerbraucher: l.filter((x) => !hueIds.has(x)), ueberwachteHue: l.filter((x) => hueIds.has(x)) })} /></details></>}
-      </Karte>}
       <Karte titel="Was geprüft wird" rechts={<Schalter an={k.enabled} label="Anomalie-Erkennung insgesamt" onChange={(enabled) => setEntwurf({ ...k, enabled })} />}>
         {k.detektoren.filter((x) => DETEKTOREN[x.id]).map((x) => { const i = DETEKTOREN[x.id], an = k.enabled && x.enabled; return (
           <Klappzeile key={x.id} ruht={!an} name={i.l} neben={i.was} rechts={<Schalter an={x.enabled} disabled={!k.enabled} label={i.l} onChange={(enabled) => setze(x.id, { enabled })} />}>

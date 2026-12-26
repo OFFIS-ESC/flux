@@ -133,7 +133,7 @@ export function loadAnomalieConfig(): void {
               urlaubEnde: vorhanden.urlaubEnde ?? def.urlaubEnde ?? null,
               ueberwachteVerbraucher: vorhanden.ueberwachteVerbraucher ?? def.ueberwachteVerbraucher ?? [],
               ueberwacheWasser: vorhanden.ueberwacheWasser ?? def.ueberwacheWasser ?? false,
-              ueberwachteHue: vorhanden.ueberwachteHue ?? def.ueberwachteHue ?? [] }
+              ueberwachteHue: vorhanden.ueberwachteHue ?? def.ueberwachteHue ?? [], urlaubRegel: vorhanden.urlaubRegel ?? null }
           : { ...def });
       }
       config = merged;
@@ -590,14 +590,14 @@ let anomalieNotifyHook: AnomalieNotifyHook | null = null;
 export function setAnomalieNotifyHook(fn: AnomalieNotifyHook): void { anomalieNotifyHook = fn; }
 
 export function tickAnomalie(ctx: AnomalieKontext): void {
-  if (!config.enabled) return;
   const jetzt = ctx.jetztMs;
   const jetztIso = new Date(jetzt).toISOString();
 
   for (const cfg of config.detektoren) {
     // Ist dieser Detektor gerade aktiv? Der Urlaubs-Detektor ist zusätzlich nur
     // innerhalb seines Zeitraums aktiv.
-    let aktivJetzt = cfg.enabled;
+    // Der Urlaubsmodus hat einen eigenen Schalter und läuft auch bei ausgeschalteter Erkennung.
+    let aktivJetzt = cfg.enabled && (config.enabled || cfg.id === "urlaub");
     if (aktivJetzt && cfg.id === "urlaub") {
       const heute = ctx.heuteDatum;
       if (!heute) aktivJetzt = false;

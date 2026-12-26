@@ -36,6 +36,7 @@ import {
 import { startShellyDiscovery } from "./shellyudp.js";
 import { starteUpdateSuche } from "./updates.js";
 import { behoben, erklaere, stoerung, ueberwacht } from "./stoerungen.js";
+import { pruefeUrlaub } from "./urlaub.js";
 import { APP_VERSION } from "./version.js";
 import { backfillAussenTempModus, backfillPumpeEnergie, backfillWpKpi } from "./wpkpi.js";
 import { startWpScheduler } from "./wpScheduler.js";
@@ -318,8 +319,9 @@ export function starteDienste(): void {
   const netz = ueberwacht("netz:takt", "Vorgaben des Netzbetreibers werden nicht überwacht", "Abgelaufene Begrenzungen werden womöglich nicht aufgehoben.", tickEebus);
   const lpc = ueberwacht("netz:lpc", "Die Begrenzung des Bezugs wird nicht überwacht", "Überschreitungen nach § 14a fallen nicht auf.", () => { const est = getEebusState(); tickLpcMonitor(est.lpc.aktiv, est.lpc.wert); });
   setInterval(() => { void netz(); void lpc(); }, 10000);
-  // Vordefinierte Urlaubs-/Leckageüberwachungsregeln einmalig anlegen.
-  try { db.ensureUrlaubsRules(); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "server", `ensureUrlaubsRules: ${e?.message ?? e}`); }
+  // Urlaubsmodus: geplanten Beginn und letzten Tag bemerken.
+  const urlaub = ueberwacht("urlaub", "Der Urlaubsmodus lässt sich nicht prüfen", "Er beginnt oder endet womöglich nicht zur geplanten Zeit.", () => pruefeUrlaub());
+  setTimeout(urlaub, 10_000); setInterval(urlaub, 30_000);
   // Regel-Aktion "ctfade" mit der Poller-Funktion verbinden.
   setCtFadeoutProvider((on) => setCtFadeout(on));
   // Regel-Bedingung "ctFadeState" mit dem Lese-Zustand verbinden.

@@ -14,7 +14,7 @@ const BEREICHE: Array<{ id: string; label: string; symbol: SymbolName; seiten: s
   { id: "waerme", label: "Wärme", symbol: "waerme", seiten: ["wp-energiefluss", "wp-monitoring", "wp-messwertverlauf", "wp-steuerung", "wp-fahrplan"] },
   { id: "wasser", label: "Wasser", symbol: "tropfen", seiten: ["warmwasser", "wasserverbrauch", "wassertarif"] },
   { id: "mobilitaet", label: "Mobilität", symbol: "auto", seiten: ["elektroauto", "spritpreise", "ladeplaner"] },
-  { id: "sicherheit", label: "Sicherheit", symbol: "schild", seiten: ["kameras", "zugangskontrolle"] },
+  { id: "sicherheit", label: "Sicherheit", symbol: "schild", seiten: ["kameras", "zugangskontrolle", "urlaub"] },
 ];
 // Alte Adressen, die weiterhin auf eine Seite zeigen.
 const ALT: Record<string, string> = { waermepumpe: "wp-monitoring", "waermepumpe-steuerung": "wp-steuerung" };
@@ -38,7 +38,7 @@ export function BottomNav({ items, route, navigate, menuOffen, setMenuOffen }: {
 
   const ziel = ALT[route] ?? route;
   const sichtbar = blaetter(items);
-  const bereiche = BEREICHE.map((b) => ({ ...b, blaetter: sichtbar.filter((n) => b.seiten.includes(n.id)) })).filter((b) => b.blaetter.length > 0);
+  const bereiche = BEREICHE.map((b) => ({ ...b, blaetter: sichtbar.filter((n) => b.seiten.includes(n.id)) })).filter((b) => b.blaetter.some((n) => n.id !== "urlaub")); // allein lohnt er keinen eigenen Bereich, dann führt der Weg über das Menü
   const liste = bereiche.find((b) => b.id === offen);
   const tab = (key: string, label: string, symbol: SymbolName, aktiv: boolean, onClick: () => void, aufklapp?: boolean) => (
     <button key={key} type="button" className={aktiv ? "aktiv" : ""} aria-current={aktiv ? "page" : undefined} aria-expanded={aufklapp} onClick={onClick}>

@@ -938,6 +938,7 @@ export interface AnomalieDetektorConfig {
   // Urlaub gilt: gemeldete Bewegung oder eine eingeschaltete Leuchte ist
   // verdächtig. Werte sind die Hue-serviceIds.
   ueberwachteHue?: string[];
+  urlaubRegel?: string | null;       // Regel, die während des Urlaubs mitläuft
 }
 
 export interface AnomalieConfig {

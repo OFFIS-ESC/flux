@@ -44,3 +44,8 @@ test("Rückmeldungen: quittieren unterdrückt, wiederholter Fehlalarm führt zu 
   for (let i = 0; i < 3; i++) { q(i * 20, true); const a = A.getAnomalieStatus(T0 + i * 20 * MIN).aktiv.find((x) => x.objektId === "laut")!; assert.ok(A.bewerteAnomalie(a.id, "fehlalarm")); assert.deepEqual(aktiv(i * 20), []); q(i * 20 + 5, false); q(i * 20 + 10, false); }
   const v = A.getAnomalieVorschlaege().find((x) => x.objektId === "laut")!; assert.equal(v.art, "ignorieren"); assert.ok(A.wendeVorschlagAn(v.id)); q(100, true); assert.deepEqual(aktiv(100), []); assert.equal(A.quittiereAnomalie("gibtsnicht"), false); assert.equal(A.wendeVorschlagAn("gibtsnicht"), false);
 });
+
+test("Urlaub wird auch bei ausgeschalteter Anomalie-Erkennung überwacht", () => {
+  setze("urlaub", { urlaubStart: null, urlaubEnde: null, ueberwachteVerbraucher: ["tv"], ueberwacheWasser: false, ueberwachteHue: [] }); A.saveAnomalieConfig({ ...A.getAnomalieConfig(), enabled: false });
+  const c = { verbraucherLeistung: { tv: 80 } }; A.tickAnomalie(ctx(100, c)); A.tickAnomalie(ctx(111, c)); assert.deepEqual(aktiv(111), ["urlaub tv"]); A.saveAnomalieConfig({ ...A.getAnomalieConfig(), enabled: true });
+});

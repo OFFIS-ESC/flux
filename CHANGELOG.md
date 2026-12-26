@@ -2,6 +2,25 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v761
+
+**Urlaubsmodus**
+
+- Eigene Seite unter *Sicherheit* statt versteckt bei den Anomalien.
+- Neue Kachel für die Übersicht zum Ein- und Ausschalten, auf Wunsch mit letztem Tag. Danach schaltet er sich selbst
+  aus. Er lässt sich auch im Voraus planen.
+- Eine Regel deiner Wahl läuft während des Urlaubs mit, zum Beispiel um die Heizung abzusenken.
+- Er arbeitet auch bei ausgeschalteter Anomalie-Erkennung. Schalten darf ihn, wer *Bedienen* und
+  *Türschloss und Alarmanlage* hat.
+- Neue Installationen bekommen die mitgelieferten Regeln „Urlaubsmodus“ und „Wasserverbrauch im Urlaub“ nicht mehr.
+  Vorhandene bleiben unverändert.
+
+**Zugangskontrolle**
+
+- Nach fünf falschen Eingaben in Folge nimmt das Tastenfeld fünf Minuten keine PIN an, danach mit jedem weiteren
+  Fehlversuch doppelt so lange, höchstens eine Stunde. Karten öffnen weiter. FLUX meldet es sofort als Störung, auch
+  aufs Handy.
+
 ## v760
 
 **Sichere Voreinstellung**

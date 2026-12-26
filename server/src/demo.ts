@@ -69,10 +69,9 @@ function einstellungen(): void {
   db.saveAbnehmer(db.loadAbnehmer().map((a) => ({ ...a, verguetung: 0.12, quote: 50 })));
   db.setSettingRaw("pvStandort", JSON.stringify(ORT));
   db.setSettingRaw("pvAnlagen", JSON.stringify(DACH.map((d) => ({ id: `anlage_${d.feld}`, name: d.name, sourceIds: [d.id], strings: [{ id: `string_${d.feld}`, nr: 1, moduleCount: d.module, moduleWp: d.wp, azimuth: d.azimut, tilt: d.neigung }] }))));
-  db.ensureUrlaubsRules();
   const bed = (id: string, metric: any, op: any, value: number, forMinutes?: number) => ({ id, kind: "metric" as const, metric, op, value, ...(forMinutes ? { forMinutes } : {}) });
   db.saveRules([{ id: "demo_regel_waesche", name: "Waschmaschine bei Sonne freigeben", enabled: true, onWhen: { logic: "and", conditions: [bed("a", "ueberschuss", ">", 2000, 5)] }, offWhen: { logic: "and", conditions: [bed("b", "ueberschuss", "<", 100, 30)] }, onActions: [{ type: "switch", targetSourceId: "demo_waschmaschine", channel: 0, switchTo: "on" }], offActions: [], notifyOnActivate: false, showOnOverview: false }, ...db.loadRules()]);
-  db.setSettingRaw("overviewTiles", JSON.stringify([{ id: "demo_k1", typ: "shelly", sourceId: "demo_medien", channel: 4 }, { id: "demo_k2", typ: "rule", ruleId: "demo_regel_waesche" }]));
+  db.setSettingRaw("overviewTiles", JSON.stringify([{ id: "demo_k1", typ: "shelly", sourceId: "demo_medien", channel: 4 }, { id: "demo_k2", typ: "rule", ruleId: "demo_regel_waesche" }, { id: "demo_k3", typ: "urlaub" }]));
 }
 
 // --- Verlauf -------------------------------------------------------------------

@@ -23,6 +23,7 @@ import type { FullState } from "../types.js";
 import { ensureStatus, FLUX_START_MS, isFreshForControl, lastRead, markUnreachable, powerOf, recordError, recordSuccess, sourceStatus } from "./messwerte.js";
 import { checkDrosselung, switchStateCache } from "./regelwerk.js";
 import { loadStartDaySums, recomputeDay } from "./tageswerte.js";
+import { tagVon } from "../urlaub.js";
 import { EIGENER_ABRUF, datenbankFehler, pruefeZustand } from "./pruefung.js";
 import { getState } from "./uebersicht.js";
 import { getWasserSlotLiter } from "./wasser.js";
@@ -354,7 +355,7 @@ export function startPoller(): void {
       // ist im laufenden Slot Verbrauch entstanden, fließt aktuell Wasser. Das
       // passt zur Zähler-Granularität (m³-Stand, nur bei Verbrauch aktualisiert).
       const wasserFliesst = getWasserSlotLiter() > 0;
-      const heuteDatum = new Date(now).toISOString().slice(0, 10);
+      const heuteDatum = tagVon(new Date(now)); // Ortszeit, sonst gälte nach Mitternacht noch der Vortag
 
       // Hue-Untergeräte (Leuchten/Bewegungsmelder) für den Urlaubs-Detektor.
       const hueGeraete = getAllHueSubDevices()

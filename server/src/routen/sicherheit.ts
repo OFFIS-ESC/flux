@@ -13,7 +13,23 @@ import { getExternalBrokerStatus } from "../mqttExtClient.js";
 import { getSources } from "../poller.js";
 import { fetchAllRecordings, fetchCameraImage, fetchRecordings, getAllSsCameras, getSsSnapshot, proxyCameraStream, proxyRecording } from "../securityspy.js";
 
+import { schalteUrlaub, speichereUrlaub, urlaubStand } from "../urlaub.js";
+import { hebeSperreAuf, pinSperre } from "../accesscontrol.js";
+
 export const router = Router();
+
+// --- Urlaubsmodus ---
+const urlaubAntwort = () => ({
+  ok: true, ...urlaubStand(),
+  auswahl: { verbraucher: getSources().filter((s) => s.role === "consumer" && s.enabled !== false).map((s) => ({ id: s.id, label: s.label })), wasserzaehler: getSources().some((s) => s.role === "water" && s.enabled !== false) },
+});
+router.get("/api/urlaub", (_req, res) => res.json(urlaubAntwort()));
+router.post("/api/urlaub", async (req, res) => { await speichereUrlaub(req.body); res.json(urlaubAntwort()); });
+router.post("/api/urlaub/schalten", async (req, res) => {
+  const fehler = await schalteUrlaub(req.body ?? {});
+  if (fehler) return void res.status(400).json({ ok: false, error: fehler });
+  res.json(urlaubAntwort());
+});
 
 // --- Zugangskontrolle: Protokoll + Reader-Status (Schritt 1) ---
 router.get("/api/access/log", (req, res) => {
@@ -35,10 +51,11 @@ router.get("/api/access/status", (_req, res) => {
       const clients = getMqttClientAnzahl();
       mqtt = { extern: false, verbunden: istBrokerAktiv() && clients > 0, brokerLaeuft: istBrokerAktiv(), clients, clientListe: getMqttClients() };
     }
-    return { ...r, label: src?.label ?? r.sourceId, mqtt };
+    return { ...r, label: src?.label ?? r.sourceId, mqtt, gesperrtBis: pinSperre(r.sourceId) };
   });
   res.json({ ok: true, reader });
 });
+router.post("/api/access/entsperren", (req, res) => { hebeSperreAuf(String(req.body?.sourceId ?? "")); res.json({ ok: true }); });
 // Zugangs-Berechtigungen (Whitelist) lesen/speichern.
 router.get("/api/access/entries", (_req, res) => {
   res.json({ ok: true, entries: db.loadAccessEntries() });

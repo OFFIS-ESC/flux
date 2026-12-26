@@ -13,6 +13,7 @@ import type { AccessEntry } from "./types.js";
 import type { SourceConfig } from "./sources.js";
 import * as db from "./db.js";
 import { setAccessEreignisHook, sendeFeedback } from "./accessreader.js";
+import { pushe, stoerung } from "./stoerungen.js";
 
 // Callback zum Ausführen einer RuleAction (wird von index.ts gesetzt, damit die
 // vorhandene Aktions-Ausführung der Regeln wiederverwendet wird).
@@ -59,9 +60,28 @@ const KOMBI_TIMEOUT_SEK_DEFAULT = 8;
 // auf die PIN gewartet. Gilt nur innerhalb des Zeitfensters des Eintrags.
 const pendingKombi = new Map<string, { entryId: string; ts: number }>();
 
+// --- Sperre gegen Durchprobieren von PINs ---
+// Nach fünf falschen Eingaben ruht das Tastenfeld fünf Minuten, danach mit jedem weiteren
+// Fehlversuch doppelt so lange, höchstens eine Stunde. Karten öffnen weiter, sonst könnte
+// jemand die Bewohner aussperren. Zurück auf null geht es erst mit einem gültigen Zutritt.
+const MAX_FALSCH = 5, SPERRE_MIN = 5, SPERRE_MAX_MIN = 60;
+const falsch = new Map<string, { n: number; bis: number; letzter: string; ts: number }>();
+export const pinSperre = (sourceId: string): number | null => { const f = falsch.get(sourceId); return f && f.bis > Date.now() ? f.bis : null; };
+export function hebeSperreAuf(sourceId: string): void { if (falsch.delete(sourceId)) db.addLog(db.LOG_LEVELS.info, "access", "Sperre des Tastenfelds aufgehoben"); }
+function zaehleFalsch(src: SourceConfig, wert: string): void {
+  const f = falsch.get(src.id) ?? { n: 0, bis: 0, letzter: "", ts: 0 }, jetzt = Date.now();
+  // Dieselbe Eingabe kurz hintereinander ist kein Durchprobieren, sondern ein doppelt gelesener Anhänger.
+  if (f.bis > jetzt || (f.letzter === wert && jetzt - f.ts < 10_000)) return;
+  f.n++; f.letzter = wert; f.ts = jetzt; falsch.set(src.id, f); if (f.n < MAX_FALSCH) return;
+  const min = Math.min(SPERRE_MAX_MIN, SPERRE_MIN * 2 ** (f.n - MAX_FALSCH)); f.bis = jetzt + min * 60_000;
+  stoerung(`zugang:sperre:${src.id}`, { stufe: "warnung", ereignis: true, titel: `„${src.label}“: ${f.n} falsche Eingaben in Folge`, folge: `Das Tastenfeld nimmt ${min} Minuten lang keine PIN an. Karten öffnen weiter.`, tun: "Sieh im Protokoll der Zugangskontrolle nach. Dort lässt sich die Sperre auch aufheben.", seite: "zugangskontrolle" });
+  void pushe().catch(() => {}); // sofort aufs Handy, nicht erst beim nächsten Sammeln
+}
+
 // Gewährt den Zugang für einen (zeitlich bereits geprüften) Eintrag: Protokoll,
 // Feedback, Aktionen + Regeln auslösen.
 async function gewaehreZugang(src: SourceConfig, treffer: AccessEntry, art: string, wert: string): Promise<void> {
+  falsch.delete(src.id);
   db.updateLetztesAccessResult(src.id, "ok", treffer.name);
   sendeFeedback(src, "ok");
   db.addLog(db.LOG_LEVELS.info, "access", `Zugang gewährt: ${treffer.name} (${art === "card" ? `Karte ${wert}` : "PIN"})`);
@@ -106,11 +126,12 @@ async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string, _b
       await werteAus(src, "pin", wert, _bits);
       return;
     }
-    verweigere(src, "unbekannt", null);
+    verweigere(src, "unbekannt", null); zaehleFalsch(src, wert);
     return;
   }
 
   // art === "pin"
+  if (pinSperre(src.id)) { pendingKombi.delete(src.id); verweigere(src, "gesperrt", null); return; }
   // 1) Offene Kombi-Anforderung dieser Quelle zuerst prüfen.
   const pend = pendingKombi.get(src.id);
   if (pend) {
@@ -129,7 +150,7 @@ async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string, _b
   // 2) Reine PIN-Berechtigung.
   // Nur echte PINs. Kartennummern sind oft aufgedruckt und dürfen, am Tastenfeld getippt, nicht öffnen.
   const treffer = entries.find((e) => e.aktiv && e.art === "pin" && e.wert !== "" && e.wert === wert);
-  if (!treffer) { verweigere(src, "unbekannt", null); return; }
+  if (!treffer) { verweigere(src, "unbekannt", null); zaehleFalsch(src, wert); return; }
   if (!zeitlichGueltig(treffer, jetzt)) { verweigere(src, "abgelaufen", treffer.name); return; }
   await gewaehreZugang(src, treffer, "pin", wert);
 }

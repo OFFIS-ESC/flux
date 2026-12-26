@@ -19,7 +19,7 @@ export {
   loadEebusLog, clearEebusLogPersisted, addLog, nimmLogFehler, getLogs, getLogCounts, clearLogs,
 } from "./db/protokoll.js";
 export {
-  loadRules, saveRules, loadRuleGroups, saveRuleGroups, ensureUrlaubsRules, addRuleLog, getRuleLog,
+  loadRules, saveRules, loadRuleGroups, saveRuleGroups, addRuleLog, getRuleLog,
 } from "./db/regeln.js";
 export {
   loadSources, saveSources, loadRooms, saveRooms, loadAbnehmer, saveAbnehmer, loadCustomProfiles, saveCustomProfiles,

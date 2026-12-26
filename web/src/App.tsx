@@ -30,6 +30,7 @@ import { SenkenPage } from "./SenkenPage";
 import { EebusPage } from "./EebusPage";
 import { HomeAssistantPage } from "./HomeAssistantPage";
 import { AnomaliePage } from "./AnomaliePage";
+import { UrlaubPage } from "./UrlaubPage";
 import { ProfilSeite } from "./ProfilSeite";
 import { DebugPage } from "./DebugPage";
 import { VisualisierungPage } from "./VisualisierungPage";
@@ -150,6 +151,7 @@ function Oberflaeche() {
         {route === "stromerzeugung" && <StromerzeugungPage />}
         {route === "boersenstrompreis" && <BoersenstrompreisPage state={state} />}
         {route === "wetter" && <WetterPage />}
+        {route === "urlaub" && <UrlaubPage />}
         {route === "zugangskontrolle" && <ZugangskontrollePage />}
         {route === "elektroauto" && <ElektroautoPage />}
         {route === "smgw" && <SmgwPage />}

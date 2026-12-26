@@ -9,6 +9,7 @@ import { createServer, type AddressInfo } from "node:net";
 const B = await import("../src/mqttbroker.js");
 const L = await import("../src/accessreader.js");
 const C = await import("../src/accesscontrol.js");
+const S = await import("../src/stoerungen.js");
 const db = await import("../src/db.js");
 const leser = { id: "tuer", label: "Tür", role: "accessReader", enabled: true, intervalSec: 5, fields: [] } as any;
 const getan: string[] = [], antwort: string[] = [], ruhe = (ms = 60) => new Promise((ok) => setTimeout(ok, ms));
@@ -19,7 +20,7 @@ before(async () => {
   mock.timers.enable({ apis: ["Date"], now: new Date(2026, 5, 10, 12, 0).getTime() }); // Mittwoch
 });
 after(() => { mock.timers.reset(); B.stopMqttBroker(); db.schliesse(); });
-beforeEach(() => { getan.length = 0; antwort.length = 0; mock.timers.setTime(new Date(2026, 5, 10, 12, 0).getTime()); });
+beforeEach(() => { C.hebeSperreAuf("tuer"); getan.length = 0; antwort.length = 0; mock.timers.setTime(new Date(2026, 5, 10, 12, 0).getTime()); });
 const um = (h: number, m = 0, tag = 10) => mock.timers.setTime(new Date(2026, 5, tag, h, m).getTime());
 const erlaube = (...e: object[]) => db.saveAccessEntries(e.map((x, i) => ({ id: `e${i}`, name: `Person ${i}`, aktiv: true, art: "card", wert: "111", aktionen: [{ type: "auf" }], ...x })) as any);
 async function lese(art: "card" | "pin", value: string, o: object = {}): Promise<string> { antwort.length = 0; B.publishLocal(`zutritt/reader/${art}`, JSON.stringify({ type: art.toUpperCase(), value, bits: 26, ...o })); await ruhe(); assert.equal(antwort.length, 1, "genau eine Rückmeldung"); return antwort[0]; }
@@ -53,3 +54,14 @@ test("Karte und PIN zusammen: nur beides, in der richtigen Reihenfolge und recht
   erlaube({ art: "kombi", wert: "333", pinWert: "" }); await lese("card", "333"); assert.equal(await lese("pin", ""  || "0"), "denied"); assert.equal(getan.length, 1);
 });
 test("eine fehlschlagende Aktion hält die übrigen nicht auf", async () => { erlaube({ aktionen: [{ type: "a", kaputt: true }, { type: "b" }] }); assert.equal(await lese("card", "111"), "ok"); assert.deepEqual(getan, ["b access:e0"]); });
+
+test("PINs durchprobieren: nach fünf falschen ist das Tastenfeld zu, Karten öffnen weiter", async () => {
+  erlaube({ art: "pin", wert: "4711" }, { wert: "111" }, { art: "kombi", wert: "333", pinWert: "2580" }); const los = Date.now();
+  for (const p of ["0001", "0002", "0002", "0003", "0004"]) assert.equal(await lese("pin", p), "denied"); assert.equal(C.pinSperre("tuer"), null, "doppelt Gelesenes zählt nur einmal");
+  assert.equal(await lese("pin", "0005"), "denied"); assert.equal(C.pinSperre("tuer"), los + 5 * 60_000); assert.ok(S.getStoerungen().some((s) => s.id === "zugang:sperre:tuer")); getan.length = 0;
+  assert.equal(await lese("pin", "4711"), "denied", "auch die richtige PIN wartet"); await lese("card", "333"); assert.equal(await lese("pin", "2580"), "denied"); await lese("card", "4711"); assert.deepEqual(getan, []); assert.equal(db.getAccessLog(1)[0].ergebnis, "gesperrt");
+  for (const k of ["901", "902"]) await lese("card", k); assert.equal(C.pinSperre("tuer"), los + 5 * 60_000, "während der Sperre verlängert sich nichts");
+  mock.timers.setTime(los + 6 * 60_000); assert.equal(await lese("pin", "0006"), "denied"); assert.equal(C.pinSperre("tuer"), Date.now() + 10 * 60_000, "danach sofort und doppelt so lange");
+  assert.equal(await lese("card", "111"), "ok"); assert.equal(C.pinSperre("tuer"), null); assert.equal(await lese("pin", "4711"), "ok", "gültige Karte hebt die Sperre auf");
+  let t = Date.now(); for (let i = 0; i < 12; i++) { await lese("pin", `1${i}00`); const b = C.pinSperre("tuer"); if (b) { assert.ok(b - t <= 3600_000); mock.timers.setTime(t = b + 1); } } C.hebeSperreAuf("tuer"); assert.equal(await lese("pin", "4711"), "ok");
+});
