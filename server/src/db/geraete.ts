@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Gerätedaten, Zugang, Fahrzeug, Spritpreise und Wochenplan der Wärmepumpe.
+
+import { db, getSetting, setSetting } from "./verbindung.js";
+
+// --- Generische Geräte-Datenreihen (device_data) ---
+export const insertDeviceDataStmt = db.prepare(
+  "INSERT INTO device_data (source_id, ts, label, value) VALUES (?, ?, ?, ?) " +
+  "ON CONFLICT(source_id, ts, label) DO UPDATE SET value = excluded.value"
+);
+export function saveDeviceData(sourceId: string, ts: string, series: Record<string, number>): void {
+  const rows: Array<[string, string, string, number]> = [];
+  for (const [label, value] of Object.entries(series)) {
+    if (Number.isFinite(value)) rows.push([sourceId, ts, label, value]);
+  }
+  if (!rows.length) return;
+  db.exec("BEGIN");
+  try {
+    for (const r of rows) insertDeviceDataStmt.run(...r);
+    db.exec("COMMIT");
+  } catch (e) {
+    try { db.exec("ROLLBACK"); } catch { /* ignore */ }
+    throw e;
+  }
+}
+export function getDeviceData(sourceId: string, vonTs: string, bisTs: string, label?: string): Array<{ ts: string; label: string; value: number }> {
+  if (label != null) {
+    return db.prepare(
+      "SELECT ts, label, value FROM device_data WHERE source_id = ? AND label = ? AND ts >= ? AND ts <= ? ORDER BY ts"
+    ).all(sourceId, label, vonTs, bisTs) as unknown as Array<{ ts: string; label: string; value: number }>;
+  }
+  return db.prepare(
+    "SELECT ts, label, value FROM device_data WHERE source_id = ? AND ts >= ? AND ts <= ? ORDER BY ts"
+  ).all(sourceId, vonTs, bisTs) as unknown as Array<{ ts: string; label: string; value: number }>;
+}
+export function getDeviceDataLabels(sourceId: string): string[] {
+  return (db.prepare("SELECT DISTINCT label FROM device_data WHERE source_id = ? ORDER BY label")
+    .all(sourceId) as unknown as Array<{ label: string }>).map((r) => r.label);
+}
+
+// --- Zugangskontrolle: Protokoll ---
+const ACCESS_LOG_MAX = 2000;
+const insertAccessStmt = db.prepare(
+  "INSERT INTO access_log (source_id, ts, art, wert, bits, ergebnis, name) VALUES (?, ?, ?, ?, ?, ?, ?)"
+);
+export function addAccessLog(e: { sourceId: string; ts: string; art: string; wert: string; bits?: number; ergebnis?: string; name?: string }): void {
+  insertAccessStmt.run(e.sourceId, e.ts, e.art, e.wert, e.bits ?? null, e.ergebnis ?? null, e.name ?? null);
+  // Ringpuffer: alte Einträge kappen.
+  db.prepare(
+    "DELETE FROM access_log WHERE id NOT IN (SELECT id FROM access_log ORDER BY id DESC LIMIT ?)"
+  ).run(ACCESS_LOG_MAX);
+}
+export function getAccessLog(limit = 200): Array<{ id: number; source_id: string; ts: string; art: string; wert: string; bits: number | null; ergebnis: string | null; name: string | null }> {
+  return db.prepare("SELECT * FROM access_log ORDER BY id DESC LIMIT ?").all(Math.min(1000, limit)) as any;
+}
+
+// --- HeishaMon-Schreibprotokoll ---
+const insertHeishaLogStmt = db.prepare(
+  "INSERT INTO heisha_log (source_id, ts, cmd, value, ok, error) VALUES (?, ?, ?, ?, ?, ?)"
+);
+export function addHeishaLog(sourceId: string, cmd: string, value: string, ok: boolean, error: string | null): void {
+  const ts = new Date().toISOString();
+  insertHeishaLogStmt.run(sourceId, ts, cmd, value, ok ? 1 : 0, error);
+}
+export function getHeishaLog(limit: number): Array<{ ts: string; cmd: string; value: string; ok: number; error: string | null }> {
+  return db.prepare("SELECT ts, cmd, value, ok, error FROM heisha_log ORDER BY id DESC LIMIT ?").all(limit) as any;
+}
+
+// --- Wärmepumpen-Einstellungsprofile (Sichern/Wiederherstellen) ---
+export function saveWpProfile(name: string, settings: Record<string, unknown>): number {
+  const ts = new Date().toISOString();
+  const r = db.prepare("INSERT INTO wp_profile (name, ts, settings) VALUES (?, ?, ?)").run(name, ts, JSON.stringify(settings));
+  return Number(r.lastInsertRowid);
+}
+export function getWpProfiles(): Array<{ id: number; name: string; ts: string; settings: any }> {
+  const rows = db.prepare("SELECT id, name, ts, settings FROM wp_profile ORDER BY ts DESC").all() as any[];
+  return rows.map((r) => ({ ...r, settings: safeParse(r.settings) }));
+}
+export function getWpProfile(id: number): { id: number; name: string; ts: string; settings: any } | null {
+  const r = db.prepare("SELECT id, name, ts, settings FROM wp_profile WHERE id = ?").get(id) as any;
+  return r ? { ...r, settings: safeParse(r.settings) } : null;
+}
+export function deleteWpProfile(id: number): void {
+  db.prepare("DELETE FROM wp_profile WHERE id = ?").run(id);
+}
+function safeParse(s: string): any { try { return JSON.parse(s); } catch { return {}; } }
+
+// --- Wochen-Fahrplan der Wärmepumpe ---
+export interface WpScheduleEntry { id: number; tage: number[]; zeit: string; aktionen: Array<{ set: string; value: number | string }>; aktiv: boolean; }
+export function getWpSchedule(): WpScheduleEntry[] {
+  const rows = db.prepare("SELECT id, tage, zeit, aktionen, aktiv FROM wp_schedule ORDER BY zeit ASC").all() as any[];
+  return rows.map((r) => ({ id: r.id, tage: safeParse(r.tage) || [], zeit: r.zeit, aktionen: safeParse(r.aktionen) || [], aktiv: r.aktiv === 1 }));
+}
+// Kompletten Fahrplan ersetzen (der Editor sendet immer die ganze Liste).
+export function setWpSchedule(entries: Array<{ tage: number[]; zeit: string; aktionen: Array<{ set: string; value: number | string }>; aktiv: boolean }>): void {
+  db.exec("BEGIN");
+  try {
+    db.prepare("DELETE FROM wp_schedule").run();
+    const ins = db.prepare("INSERT INTO wp_schedule (tage, zeit, aktionen, aktiv) VALUES (?, ?, ?, ?)");
+    for (const e of entries) ins.run(JSON.stringify(e.tage ?? []), e.zeit, JSON.stringify(e.aktionen ?? []), e.aktiv ? 1 : 0);
+    db.exec("COMMIT");
+  } catch (e) { db.exec("ROLLBACK"); throw e; }
+}
+
+// --- Fahrzeug-Positionsverlauf ---
+const insertVehiclePosStmt = db.prepare(
+  "INSERT INTO vehicle_pos (source_id, ts, lat, lon, soc) VALUES (?, ?, ?, ?, ?) ON CONFLICT(source_id, ts) DO UPDATE SET lat=excluded.lat, lon=excluded.lon, soc=excluded.soc"
+);
+export function saveVehiclePos(sourceId: string, ts: string, lat: number, lon: number, soc: number | null): void {
+  insertVehiclePosStmt.run(sourceId, ts, lat, lon, soc);
+}
+export function getVehiclePos(sourceId: string, vonTs: string, bisTs: string): Array<{ ts: string; lat: number; lon: number; soc: number | null }> {
+  return db.prepare("SELECT ts, lat, lon, soc FROM vehicle_pos WHERE source_id = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC").all(sourceId, vonTs, bisTs) as any;
+}
+
+// --- Spritpreis-Verlauf ---
+const insertFuelStmt = db.prepare(
+  "INSERT INTO fuel_log (source_id, ts, e5, e10, diesel) VALUES (?, ?, ?, ?, ?) ON CONFLICT(source_id, ts) DO UPDATE SET e5=excluded.e5, e10=excluded.e10, diesel=excluded.diesel"
+);
+export function saveFuelPrice(sourceId: string, ts: string, e5: number | null, e10: number | null, diesel: number | null): void {
+  insertFuelStmt.run(sourceId, ts, e5, e10, diesel);
+}
+export function getFuelHistory(sourceId: string, vonTs: string, bisTs: string): Array<{ ts: string; e5: number | null; e10: number | null; diesel: number | null }> {
+  return db.prepare("SELECT ts, e5, e10, diesel FROM fuel_log WHERE source_id = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC").all(sourceId, vonTs, bisTs) as any;
+}
+// Einmalige Migration: Früher wurde die Spritpreis-Historie unter dem reinen Quellen-
+// Schlüssel (src.id) gespeichert; seit der Mehrfach-Tankstellen-Unterstützung unter
+// src.id::stationId. Diese Funktion schreibt vorhandene Alt-Zeilen (source_id ohne
+// "::") einer fuel-Quelle auf den neuen Schlüssel der (einzigen) Tankstelle um, damit
+// die bisherige Historie weiter erscheint. Idempotent: schreibt nur um, wenn es für
+// die Quelle Alt-Zeilen gibt und der neue Schlüssel noch keine hat.
+export function migrateFuelHistory(sourceId: string, stationId: string): number {
+  if (!stationId) return 0;
+  const neu = `${sourceId}::${stationId}`;
+  if (neu === sourceId) return 0;
+  const alt = (db.prepare("SELECT COUNT(*) AS c FROM fuel_log WHERE source_id = ?").get(sourceId) as any)?.c ?? 0;
+  if (alt === 0) return 0; // keine Alt-Daten – nichts zu tun
+  // Alt-Zeilen auf den neuen Schlüssel ÜBERNEHMEN (mergen), auch wenn dort durch neue
+  // Abrufe schon Zeilen liegen: vorhandene Zeitpunkte (ON CONFLICT) bleiben erhalten,
+  // fehlende werden ergänzt. Danach die Alt-Zeilen entfernen. So geht keine Historie
+  // verloren, egal ob schon neue Daten da sind.
+  db.exec("BEGIN");
+  try {
+    db.prepare(
+      "INSERT INTO fuel_log (source_id, ts, e5, e10, diesel) SELECT ?, ts, e5, e10, diesel FROM fuel_log WHERE source_id = ? " +
+      "ON CONFLICT(source_id, ts) DO NOTHING"
+    ).run(neu, sourceId);
+    const r = db.prepare("DELETE FROM fuel_log WHERE source_id = ?").run(sourceId);
+    db.exec("COMMIT");
+    return Number(r.changes ?? 0);
+  } catch (e) { db.exec("ROLLBACK"); throw e; }
+}
+// Aktualisiert Ergebnis + Name des jüngsten Log-Eintrags einer Quelle (nach der
+// Whitelist-Prüfung). So erscheint im Protokoll, ob berechtigt und wer.
+export function updateLetztesAccessResult(sourceId: string, ergebnis: string, name: string | null): void {
+  const row = db.prepare("SELECT id FROM access_log WHERE source_id = ? ORDER BY id DESC LIMIT 1").get(sourceId) as any;
+  if (row?.id != null) db.prepare("UPDATE access_log SET ergebnis = ?, name = ? WHERE id = ?").run(ergebnis, name, row.id);
+}
+
+// Zugangs-Berechtigungen (Whitelist) als JSON in settings.
+export function loadAccessEntries(): any[] {
+  const raw = getSetting("accessEntries");
+  if (!raw) return [];
+  try { const j = JSON.parse(raw); return Array.isArray(j) ? j : []; } catch { return []; }
+}
+export function saveAccessEntries(entries: any[]): void {
+  setSetting("accessEntries", JSON.stringify(entries));
+}

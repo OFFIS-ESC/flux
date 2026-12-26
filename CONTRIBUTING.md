@@ -18,6 +18,21 @@ sobald sie eingetragen sind.
 Gefahrlos ausprobieren lässt sich alles mit dem Beispielhaus: `cd server && FLUX_DEMO=1 FLUX_PORT=3000 npm run dev`.
 Es steht in `server/src/demoHaus.ts`.
 
+## Aufbau des Servers
+
+| Ort in `server/src` | Inhalt |
+|---|---|
+| `index.ts`, `start.ts` | Server starten, regelmäßige Aufgaben |
+| `routen/` | Schnittstellen unter `/api`, nach Themen |
+| `poller.ts`, `poller/` | Quellen abfragen, Tageswerte und Viertelstunden berechnen |
+| `db.ts`, `db/` | Datenbank, nach Themen |
+| `rules.ts` | Automatisierungsregeln |
+| `ctBalancer.ts`, `marstek*.ts`, `zendure.ts` | Batteriespeicher |
+| `eebus.ts`, `lpcMonitor.ts`, `lppControl.ts` | Vorgaben des Netzbetreibers |
+| `fetcher.ts` und je Gerät eine Datei | Geräte auslesen |
+
+Andere Dateien binden nur `db.ts` und `poller.ts` ein, nicht die Teile in den Ordnern.
+
 ## Vor einem Pull Request
 
 ```bash
@@ -34,7 +49,7 @@ cd web && npx tsc --noEmit -p . && npm run build
 
 ## Eine Version veröffentlichen
 
-1. `APP_VERSION` in `server/src/index.ts` erhöhen, ebenso `version` in beiden
+1. `APP_VERSION` in `server/src/version.ts` erhöhen, ebenso `version` in beiden
    `package.json` und in `CITATION.cff`.
 2. Im `CHANGELOG.md` oben einen Abschnitt `## vNNN` ergänzen.
 3. Alles nach `main` übertragen. GitHub prüft den Stand, baut ZIP und Container und legt die
@@ -42,6 +57,29 @@ cd web && npx tsc --noEmit -p . && npm run build
    Systeme zeigen das Update danach innerhalb eines Tages an.
 4. Ist das Repository bei Zenodo eingeschaltet, archiviert Zenodo die Version und vergibt
    eine DOI. Die Angaben dafür stehen in `.zenodo.json`.
+
+### Pakete signieren
+
+FLUX spielt über die Oberfläche nur Pakete ein, die mit dem Schlüssel des Projekts unterschrieben
+sind. Das übernimmt GitHub beim Veröffentlichen. Einmalig einrichten:
+
+1. `node signieren.mjs neu` legt das Schlüsselpaar an. Der öffentliche Teil landet in
+   `server/src/signaturSchluessel.ts`, der geheime in der Datei `FLUX-Signaturschluessel.txt` im
+   Benutzerordner.
+2. Den geheimen Teil auf GitHub unter *Settings, Secrets and variables, Actions* als
+   `FLUX_SIGNATUR` eintragen.
+3. Die geänderte `signaturSchluessel.ts` übertragen, den geheimen Teil im Passwortspeicher ablegen
+   und die Datei löschen.
+
+Solange kein Schlüssel hinterlegt ist, bleiben die Pakete unsigniert, und FLUX prüft nur die
+Prüfsumme. Ist einer hinterlegt und fehlt das Secret, bricht die Veröffentlichung ab.
+
+Schlüssel wechseln: `FLUX-Signaturschluessel.txt` darf nicht mehr im Benutzerordner liegen, dann erneut
+`neu` aufrufen. **Zuerst eine Version mit beiden öffentlichen Schlüsseln veröffentlichen, die noch
+mit dem alten unterschrieben ist.** Erst danach das Secret tauschen. Geht der geheime Schlüssel
+verloren, müssen alle die nächste Version einmal von Hand und unsigniert einspielen.
+
+### Gut zu wissen
 
 Bleibt `APP_VERSION` gleich, wird nur geprüft und nichts veröffentlicht. Werden mehrere Versionen
 auf einmal übertragen, erscheint nur die letzte.

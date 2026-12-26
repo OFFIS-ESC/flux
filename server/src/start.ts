@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Alles, was nach dem Start des Servers regelmäßig läuft: Abrufe, Nachberechnungen und das Verbinden der Regeln.
+
+import { networkInterfaces } from "node:os";
+import { initAccessControl, setAccessAktionRunner, setAccessRegelTrigger } from "./accesscontrol.js";
+import { initAccessReader, pollExterneReader } from "./accessreader.js";
+import { schutzAktiv } from "./auth.js";
+import { getLetzteCo2Intensitaet, holeCo2Intensitaet, setLetzteCo2Intensitaet } from "./co2.js";
+import { DEMO, PORT } from "./config.js";
+import * as db from "./db.js";
+import { getEebusState, loadEebusConfig, setLimitFlankeHandler, setLppUmsetzung, stelleLimitsWiederHer, tickEebus } from "./eebus.js";
+import { parseStationIds, readFuelPrices, readFuelStation, setFuelState } from "./fuel.js";
+import { sendHeishaCommands } from "./heishaControl.js";
+import { loadLpcMonitorConfig, setLpcIstLeistungProvider, tickLpcMonitor } from "./lpcMonitor.js";
+import { loadLppControlConfig, setIstLeistungProvider, setLppLimit } from "./lppControl.js";
+import { startCtEmulation } from "./marstekCt.js";
+import { startMqttBroker } from "./mqttbroker.js";
+import { notifyTransition } from "./notify.js";
+import { readPleosData, setPleosState } from "./pleos.js";
+import {
+  getCtFadeout, getCtNoAcCharge, getCtNoAcDischarge, getCtSinkInfo, getDiscoverySinkInfo, getSources, powerOf,
+  setCtFadeout, setCtNoAcCharge, setCtNoAcDischarge,
+} from "./poller.js";
+import { berechneUndUebernehmeFahrplan, sendAutoFahrplanNotify } from "./routen/fahrplan.js";
+import { holeWetterKonfiguriert } from "./routen/photovoltaik.js";
+import { aktualisierePrognoseRoh, ladePrognoseRohPersistiert, sammleSteuerDaten } from "./routen/prognosedaten.js";
+import {
+  manualTrigger, runAccessAction, setCtFadeoutProvider, setCtFadeStateProvider, setCtNoAcChargeProvider,
+  setCtNoAcChargeStateProvider, setCtNoAcDischargeProvider, setCtNoAcDischargeStateProvider, setWpControlProvider,
+  setWwBoostProvider,
+} from "./rules.js";
+import { startShellyDiscovery } from "./shellyudp.js";
+import { starteUpdateSuche } from "./updates.js";
+import { APP_VERSION } from "./version.js";
+import { backfillAussenTempModus, backfillPumpeEnergie, backfillWpKpi } from "./wpkpi.js";
+import { startWpScheduler } from "./wpScheduler.js";
+import { startWwBoost } from "./wwBoost.js";
+
+export function starteDienste(): void {
+  console.log(`FLUX läuft auf http://localhost:${PORT}`);
+  db.addLog(db.LOG_LEVELS.info, "server", `FLUX ${APP_VERSION} gestartet auf Port ${PORT}`);
+  if (!schutzAktiv()) console.log("Hinweis: FLUX ist ohne Anmeldung erreichbar. Ein Passwort setzt du unter Einstellungen, Zugriffsschutz.");
+  if (!DEMO) starteUpdateSuche(APP_VERSION);
+  // Eingebauten MQTT-Broker (Aedes) auf Port 1883 starten. Geräte publizieren
+  // dort ihren Zustand; die Topics sind auf der Statusseite einsehbar.
+  if (!DEMO) startMqttBroker(1883).then(() => db.addLog(db.LOG_LEVELS.info, "mqtt", "MQTT-Broker gestartet auf Port 1883"))
+    .catch((e: any) => db.addLog(db.LOG_LEVELS.warn, "mqtt", `MQTT-Broker-Start fehlgeschlagen: ${e?.message ?? e}`));
+  // Zugangskontrolle: MQTT-Reader-Empfang initialisieren (nach dem Broker-Start).
+  try { initAccessReader(() => getSources()); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Reader-Init fehlgeschlagen: ${e?.message ?? e}`); }
+  // Zugangskontrolle Schritt 2: Whitelist-Auswertung + Aktions-/Regel-Runner.
+  try {
+    setAccessAktionRunner((action, triggerId) => runAccessAction(action, getSources(), triggerId));
+    setAccessRegelTrigger((ruleId) => { void manualTrigger(ruleId, true); });
+    initAccessControl();
+  } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Zugangskontroll-Init fehlgeschlagen: ${e?.message ?? e}`); }
+  // Externe Reader-Broker regelmäßig auf neue Ereignisse prüfen (der lokale
+  // Broker liefert über den Listener sofort; extern wird gepollt).
+  setInterval(() => { try { pollExterneReader(); } catch { /* ignore */ } }, 2000);
+
+  // CO₂-Intensität (ENTSO-E) stündlich abrufen und je Viertelstunde mit dem
+  // aktuellen Netzbezug verrechnen. Nur wenn ein Token konfiguriert ist.
+  const co2Abruf = async () => {
+    const token = getSources().find((s) => s.role === "entsoe" && s.enabled !== false)?.entsoeToken ?? "";
+    if (!token) return;
+    try {
+      const r = await holeCo2Intensitaet({ token });
+      if (r.ok && r.gPerKwh != null) setLetzteCo2Intensitaet(r.gPerKwh);
+    } catch { /* ignore */ }
+  };
+  co2Abruf();
+  setInterval(co2Abruf, 60 * 60 * 1000); // stündlich
+
+  // Prognose-Rohdaten (Wetter/PV/CO₂) für die Fahrplanseite vorhalten: beim Start aus
+  // der Persistenz laden (sofort verfügbar), dann im Hintergrund frisch berechnen und
+  // regelmäßig (alle 15 min) aktualisieren. So lädt die Seite ohne Wartezeit.
+  // Wetter regelmäßig abrufen und persistieren (neue Prognose überschreibt alte).
+  // Bright Sky aktualisiert die DWD-Vorhersage ~4x täglich; stündlich reicht.
+  setTimeout(() => { holeWetterKonfiguriert(7, true, true, 14).catch(() => {}); }, 12000);
+  setInterval(() => { holeWetterKonfiguriert(7, true, true, 14).catch(() => {}); }, 60 * 60 * 1000);
+
+  ladePrognoseRohPersistiert();
+  setTimeout(() => { aktualisierePrognoseRoh().catch(() => {}); }, 8000); // kurz nach Start
+  setInterval(() => { aktualisierePrognoseRoh().catch(() => {}); }, 15 * 60 * 1000);
+
+  // Automatische Fahrplanübernahme für den FOLGETAG: Sobald alle nötigen Prognosedaten
+  // für morgen vorliegen (abends), wird der Fahrplan nach der gewählten Option berechnet
+  // und für den morgigen Wochentag übernommen – der heutige Tag bleibt unangetastet.
+  const autoFahrplanTick = async () => {
+    const modus = db.getSettingRaw("autoFahrplanModus") || "aus";
+    if (modus === "aus") return;
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const jetzt = new Date();
+    // Erst ab einer Abend-Uhrzeit übernehmen (Default 18 Uhr). Über den Tag ändern sich
+    // Temperatur- und PV-Prognose für morgen fortlaufend; am Abend sind sie belastbar.
+    // Vorher NICHT übernehmen, auch wenn Spot-/CO₂-Daten formal schon vorliegen.
+    const abendStunde = Number(db.getSettingRaw("autoFahrplanAbStunde")) || 18;
+    if (jetzt.getHours() < abendStunde) return;
+    const morgen = new Date(Date.now() + 24 * 3600 * 1000);
+    const morgenIso = `${morgen.getFullYear()}-${pad(morgen.getMonth() + 1)}-${pad(morgen.getDate())}`;
+    // Schon für diesen Folgetag übernommen? (einmal pro Tag)
+    if (db.getSettingRaw("autoFahrplanLetzte") === morgenIso) return;
+    try {
+      const basis = await sammleSteuerDaten();
+      // Nötige Daten für morgen: Temperatur + PV immer; bei dyn. Tarif zusätzlich Spot.
+      const aktiv = db.loadSettings();
+      const dyn = aktiv.tarifMode === "dyn";
+      const tempOk = basis.tempByTagH[morgenIso]?.some((v) => v != null);
+      const pvOk = basis.pvByTagH[morgenIso]?.some((v) => v != null);
+      const spotOk = !dyn || (db.getSpotpreise(morgenIso)?.prices?.length ?? 0) >= 24;
+      // Für CO₂-Option muss eine echte CO₂-Prognose für morgen vorliegen.
+      const co2Ok = modus !== "co2" || (basis.co2EchtBis?.[morgenIso] ?? -1) >= 0;
+      if (!tempOk || !pvOk || !spotOk || !co2Ok) return; // noch nicht alle Daten da
+      const erg = await berechneUndUebernehmeFahrplan(morgenIso, modus);
+      if (erg.ok) {
+        db.setSettingRaw("autoFahrplanLetzte", morgenIso);
+        db.addLog(db.LOG_LEVELS.info, "autofahrplan", `Fahrplan für ${morgenIso} automatisch übernommen (${modus})`);
+        void sendAutoFahrplanNotify(morgenIso, modus, erg);
+      }
+    } catch (e: any) {
+      db.addLog(db.LOG_LEVELS.warn, "autofahrplan", `Auto-Fahrplan fehlgeschlagen: ${e?.message ?? e}`);
+    }
+  };
+  setTimeout(() => { autoFahrplanTick().catch(() => {}); }, 20000);
+  setInterval(() => { autoFahrplanTick().catch(() => {}); }, 20 * 60 * 1000); // alle 20 min prüfen
+
+  // Spritpreise + Fahrzeugdaten: je Quelle konfigurierbares Intervall (intervalSec,
+  // Default 300 s). Persistierung je Quelle nur, wenn aktiviert.
+  // Je-Quelle-Intervall-Steuerung: ein 30-s-Basistakt prüft, ob das individuell
+  // konfigurierte Intervall einer Quelle (intervalSec, Default 300 s) fällig ist.
+  const letzterAbruf = new Map<string, number>();
+  const faellig = (src: any, defaultSec: number): boolean => {
+    const sec = Math.max(60, src.intervalSec || defaultSec);
+    const last = letzterAbruf.get(src.id) ?? 0;
+    if (Date.now() - last < sec * 1000) return false;
+    letzterAbruf.set(src.id, Date.now());
+    return true;
+  };
+  const fuelTick = async () => {
+    for (const src of getSources().filter((s) => s.role === "fuel" && s.enabled !== false)) {
+      if (!faellig(src, 300)) continue;
+      await fuelAbrufEine(src);
+    }
+  };
+  const fuelAbrufEine = async (src: any) => {
+    // Alle konfigurierten Tankstellen dieser Quelle abrufen und je Station unter einem
+    // zusammengesetzten Schlüssel (src.id::stationId) ablegen, sodass die Spritpreise-
+    // Seite pro Tankstelle einen eigenen Block zeigen kann.
+    const stationen = parseStationIds(src);
+    for (const stationId of stationen) {
+      try {
+        const cfg = { apiKey: src.fuelApiKey ?? "", stationId };
+        const p = await readFuelPrices(cfg);
+        if (p.ok) { const st = await readFuelStation(cfg); if (st.name) p.stationName = st.place && !st.name.includes(st.place) ? `${st.name}, ${st.place}` : st.name; }
+        const key = `${src.id}::${stationId}`;
+        setFuelState(key, p);
+        if (p.ok && src.fuelPersist) {
+          const d = new Date(); const pad = (n: number) => String(n).padStart(2, "0");
+          const ts = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+          db.saveFuelPrice(key, ts, p.e5 ?? null, p.e10 ?? null, p.diesel ?? null);
+        }
+      } catch { /* ignore */ }
+    }
+  };
+  // Fahrzeugdaten (Pleos): Positionsverlauf nur bei aktivierter Persistierung und
+  // echter Positionsänderung.
+  const pleosTick = async () => {
+    for (const src of getSources().filter((s) => s.role === "pleosVehicle" && s.enabled !== false)) {
+      if (!faellig(src, 300)) continue;
+      try {
+        const d = await readPleosData({ brand: src.pleosBrand ?? "hyundai", clientId: src.pleosClientId ?? "", clientSecret: src.pleosClientSecret ?? "", vin: src.pleosVin ?? "" });
+        setPleosState(src.id, d);
+        if (d.ok && src.pleosPersistPos && d.lat != null && d.lon != null) {
+          const dt = new Date(); const pad = (n: number) => String(n).padStart(2, "0");
+          const ts = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}:00`;
+          const letzte = db.getVehiclePos(src.id, "0000", "9999").slice(-1)[0];
+          const gleich = letzte && Math.abs(letzte.lat - d.lat) < 0.00005 && Math.abs(letzte.lon - d.lon) < 0.00005;
+          if (!gleich) db.saveVehiclePos(src.id, ts, d.lat, d.lon, d.soc ?? null);
+        }
+        // Gewählte Fahrzeug-Messwerte (persistLabels) in device_data aufzeichnen.
+        if (d.ok) {
+          const gewaehlt = new Set(src.persistLabels ?? []);
+          if (gewaehlt.size > 0) {
+            const werte: Record<string, number | null | undefined> = {
+              "Ladestand": d.soc, "Reichweite": d.rangeKm, "Kilometerstand": d.odometerKm,
+              "Ladeziel": d.limitSoc, "Ladezeit": d.timeToFullMin, "Innentemperatur": d.innenTemp,
+              "12-V-Batterie": d.twelveVSoc,
+            };
+            const series: Record<string, number> = {};
+            for (const [label, v] of Object.entries(werte)) {
+              if (gewaehlt.has(label) && typeof v === "number") series[label] = v;
+            }
+            if (Object.keys(series).length > 0) {
+              const dt2 = new Date(); const p2 = (n: number) => String(n).padStart(2, "0");
+              const ts2 = `${dt2.getFullYear()}-${p2(dt2.getMonth() + 1)}-${p2(dt2.getDate())}T${p2(dt2.getHours())}:${p2(dt2.getMinutes())}:00`;
+              db.saveDeviceDataSmart(src.id, ts2, series);
+            }
+          }
+        }
+      } catch { /* ignore */ }
+    }
+  };
+  // Direkt beim Start einmal abrufen, dann im Basistakt nach Fälligkeit.
+  // Einmalige Migration der Spritpreis-Historie auf das neue Schlüsselschema
+  // (src.id -> src.id::stationId). Nur bei fuel-Quellen mit genau EINER Tankstelle,
+  // da sonst nicht eindeutig ist, welcher Station die Alt-Historie gehört.
+  for (const src of getSources().filter((s) => s.role === "fuel")) {
+    const stationen = parseStationIds(src);
+    if (stationen.length === 1) {
+      const n = db.migrateFuelHistory(src.id, stationen[0]);
+      if (n > 0) db.addLog(db.LOG_LEVELS.info, "fuel", `Spritpreis-Historie migriert: ${n} Einträge für ${src.label ?? src.id}`);
+    }
+  }
+  fuelTick(); pleosTick();
+  setInterval(() => { fuelTick(); pleosTick(); }, 30 * 1000);
+
+  // Wochen-Fahrplan-Scheduler der Wärmepumpe starten (minütlicher Takt + Catch-up).
+  startWpScheduler();
+
+  // Fälschlich persistierte leere KPI-Tagessätze entfernen (z.B. frühere Zukunftstage).
+  try { const weg = db.cleanupLeereWpKpiTage(); if (weg > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `${weg} leere KPI-Tagessätze bereinigt`); } catch { /* ignore */ }
+  // WP-KPI-Backfill: fehlende Tagessätze einmalig vorberechnen (verzögert, damit der
+  // Start nicht blockiert). Danach sind lange Auswertungszeiträume schnell.
+  setTimeout(() => {
+    backfillWpKpi().then((r) => { if (r.berechnet > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `KPI-Backfill: ${r.berechnet} Tage vorberechnet`); })
+      // Danach die modusgetrennte Außentemperatur für Alt-Tage nachtragen (für den
+      // COP-Scatterplot). Rohdaten liegen vor, daher einmalig neu durchrechnen.
+      .then(() => backfillAussenTempModus()).then((r) => { if (r.aktualisiert > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `Außentemperatur-Backfill: ${r.aktualisiert} Tage ergänzt`); })
+      // Danach den Heizkreispumpenverbrauch (energiePumpeKwh) für Alt-Tage nachtragen.
+      .then(() => backfillPumpeEnergie()).then((r) => { if (r.aktualisiert > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `Heizkreispumpen-Backfill: ${r.aktualisiert} Tage ergänzt`); })
+      .catch(() => {});
+  }, 30000);
+  // Verrechnung alle 5 min: die gerade abgeschlossene(n) Viertelstunde(n) aus den
+  // gespeicherten Viertelstundenwerten (echte Zählerdifferenzen) mit der bekannten
+  // Netzintensität verrechnen und in co2_log ablegen. Das ist robust gegen den
+  // früheren Fehler, bei dem nur der MOMENTANE Netzbezug zum Tick-Zeitpunkt zählte –
+  // dadurch waren die meisten Viertelstunden fälschlich 0. Jetzt wird der tatsäch-
+  // liche Bezug/Einspeisung/Eigenverbrauch der Viertelstunde verwendet, unabhängig
+  // davon, ob zum Abfragezeitpunkt gerade Netzbezug herrscht.
+  const co2Verrechnung = () => {
+    try {
+      const intens = getLetzteCo2Intensitaet();
+      if (!intens) return;
+      const p = (n: number) => String(n).padStart(2, "0");
+      const now = new Date();
+      // Die letzten ~40 min abdecken (mehrere Viertelstunden, falls ein Tick ausfiel).
+      const von = new Date(now.getTime() - 45 * 60 * 1000);
+      const isoTs = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+      const vs = db.getViertelstunden(isoTs(von), isoTs(now));
+      // Nur abgeschlossene Viertelstunden (nicht die laufende) schreiben.
+      const laufendeVs = new Date(now); laufendeVs.setMinutes(Math.floor(now.getMinutes() / 15) * 15, 0, 0);
+      for (const v of vs) {
+        const tsVoll = v.ts.length === 16 ? `${v.ts}:00` : v.ts;
+        if (new Date(tsVoll) >= laufendeVs) continue; // laufende VS überspringen
+        const eigen = (v.verbrauchPv ?? 0) + (v.verbrauchSpeicher ?? 0);
+        db.saveCo2(tsVoll, intens.gPerKwh, v.bezogen ?? 0, v.eingespeist ?? 0, eigen);
+      }
+    } catch { /* ignore */ }
+  };
+  co2Verrechnung();
+  setInterval(co2Verrechnung, 5 * 60 * 1000);
+  // EEBUS-Konfiguration laden und periodische Prüfung (ablaufende Limits,
+  // Heartbeat-Timeout) starten.
+  try { loadEebusConfig(db.getSettingRaw("eebusConfig") ?? null); } catch { /* ignore */ }
+  // §9-Umsetzung (Growatt-Ansteuerung) laden und mit dem EEBUS-LPP-Empfang
+  // verbinden.
+  try { loadLppControlConfig(db.getSettingRaw("lppControlConfig") ?? null); } catch { /* ignore */ }
+  setLppUmsetzung((aktiv, wert) => { setLppLimit(aktiv, wert); });
+  // Push-Benachrichtigung bei Netzeingriff: wenn eine §9- oder §14a-Drosselung
+  // eingeht oder wieder aufgehoben wird. notifyTransition feuert nur bei der
+  // Flanke und in beide Richtungen.
+  setLimitFlankeHandler((useCase, aktiv, wert, dauerSek) => {
+    // Je Paragraph prüfen, ob Benachrichtigungen gewünscht sind.
+    const notify = db.loadNotifySettings();
+    if (useCase === "lpc" && notify.notifyLpc === false) return;
+    if (useCase !== "lpc" && notify.notifyLpp === false) return;
+    const para = useCase === "lpc" ? "§14a" : "§9";
+    const art = useCase === "lpc" ? "Bezugsbegrenzung" : "Einspeisebegrenzung";
+    const key = `eebus_limit_${useCase}`;
+    const dauerTxt = dauerSek != null ? ` für ${Math.round(dauerSek / 60)} min` : "";
+    notifyTransition(
+      key, aktiv,
+      () => ({
+        text: `Netzbetreiber-Eingriff aktiv: ${art} auf ${wert} W${dauerTxt}.`,
+        opts: { title: `${para} Drosselung aktiv`, priority: 4, tags: ["warning"], triggerId: `transition:eebus_${useCase}` },
+      }),
+      () => ({
+        text: `${art} nach ${para} wurde aufgehoben. Normalbetrieb.`,
+        opts: { title: `${para} Drosselung aufgehoben`, priority: 3, tags: ["white_check_mark"], triggerId: `transition:eebus_${useCase}` },
+      }),
+    );
+  });
+  // Ist-Leistung je WR aus den Quellen (powerOf) für die Regelung bereitstellen.
+  setIstLeistungProvider((sourceId) => powerOf(sourceId));
+  stelleLimitsWiederHer();
+  // §14a-Überwachung: Konfiguration laden, Ist-Leistungs-Provider setzen.
+  try { loadLpcMonitorConfig(db.getSettingRaw("lpcMonitorConfig") ?? null); } catch { /* ignore */ }
+  setLpcIstLeistungProvider((sourceId) => powerOf(sourceId));
+  setInterval(() => {
+    try { tickEebus(); } catch { /* ignore */ }
+    try { const est = getEebusState(); tickLpcMonitor(est.lpc.aktiv, est.lpc.wert); } catch { /* ignore */ }
+  }, 10000);
+  // Vordefinierte Urlaubs-/Leckageüberwachungsregeln einmalig anlegen.
+  try { db.ensureUrlaubsRules(); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "server", `ensureUrlaubsRules: ${e?.message ?? e}`); }
+  // Regel-Aktion "ctfade" mit der Poller-Funktion verbinden.
+  setCtFadeoutProvider((on) => setCtFadeout(on));
+  // Regel-Bedingung "ctFadeState" mit dem Lese-Zustand verbinden.
+  setCtFadeStateProvider(() => getCtFadeout());
+  // Regel-Aktion "ctnoac" (Modus "kein AC-Laden") verbinden.
+  setCtNoAcChargeProvider((on) => setCtNoAcCharge(on));
+  setCtNoAcChargeStateProvider(() => getCtNoAcCharge());
+  setCtNoAcDischargeProvider((on) => setCtNoAcDischarge(on));
+  setCtNoAcDischargeStateProvider(() => getCtNoAcDischarge());
+  // WP-Grundsteuerung + Warmwasser-Boost für die Automatisierungsregeln.
+  setWpControlProvider(async (set, value) => {
+    const wp = getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
+    if (!wp) return false;
+    const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, [{ set, value }]);
+    for (const erg of r.results) db.addHeishaLog(wp.id, `[Regel] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
+    return r.ok;
+  });
+  setWwBoostProvider(async (temp) => { const r = await startWwBoost(temp); return r.ok; });
+  // Erreichbare LAN-Adressen ausgeben
+  const nets = networkInterfaces();
+  for (const ifaces of Object.values(nets)) {
+    for (const net of ifaces ?? []) {
+      if (net.family === "IPv4" && !net.internal) {
+        console.log(`            oder http://${net.address}:${PORT}`);
+      }
+    }
+  }
+  // UDP-Discovery-Responder für den emulierten Shelly Pro 3EM starten, damit
+  // Marstek-Speicher die Senke automatisch im LAN finden können.
+  if (!DEMO) try {
+    startShellyDiscovery(
+      () => getDiscoverySinkInfo(),
+      (m) => db.addLog(db.LOG_LEVELS.info, "shelly-udp", m)
+    );
+  } catch (e: any) {
+    db.addLog(db.LOG_LEVELS.warn, "shelly-udp", `Start fehlgeschlagen: ${e?.message ?? e}`);
+  }
+  // UDP-Emulation eines Marstek CT002/CT003 (Port 12345) starten – aktiv nur,
+  // wenn eine Senke einen CT-Typ emuliert.
+  if (!DEMO) try {
+    startCtEmulation(
+      () => getCtSinkInfo(),
+      (m) => db.addLog(db.LOG_LEVELS.info, "marstek-ct", m)
+    );
+  } catch (e: any) {
+    db.addLog(db.LOG_LEVELS.warn, "marstek-ct", `Start fehlgeschlagen: ${e?.message ?? e}`);
+  }
+}

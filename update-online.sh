@@ -33,7 +33,7 @@ for p in curl unzip node; do command -v "$p" >/dev/null || fehler "Das Programm 
 
 HIER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DARUEBER="$(dirname "$HIER")"
-AKTUELL="$(grep -oE 'APP_VERSION *= *"v[0-9]+"' "$HIER/server/src/index.ts" | grep -oE '[0-9]+' | head -1 || true)"
+AKTUELL="$(grep -oE 'APP_VERSION *= *"v[0-9]+"' "$HIER/server/src/version.ts" | grep -oE '[0-9]+' | head -1 || true)"
 [ -n "$AKTUELL" ] || fehler "Die installierte Version ist nicht lesbar."
 
 ANTWORT="$(curl -fsSL -H 'Accept: application/vnd.github+json' "$API")" || fehler "GitHub ist nicht erreichbar oder es gibt noch keine Veröffentlichung."
@@ -63,6 +63,8 @@ SOLL="$(awk -v f="$ZIP" '$2==f || $2=="*"f {print $1}' "$TMP/SHA256SUMS")"
 IST="$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[1])).digest("hex"))' "$TMP/$ZIP")"
 [ -n "$SOLL" ] && [ "$SOLL" = "$IST" ] || fehler "Die Prüfsumme stimmt nicht. Es wurde nichts verändert."
 echo "==> Prüfsumme stimmt."
+# Die Signatur prüft die schon installierte Version mit ihrem eigenen Schlüssel.
+if [ -f "$HIER/server/dist/signatur.js" ]; then node "$HIER/server/dist/signatur.js" "$TMP/$ZIP" "v$NEU" || fehler "Die Signatur stimmt nicht. Es wurde nichts verändert."; fi
 
 unzip -q "$TMP/$ZIP" -d "$TMP"
 [ -f "$TMP/hems/update.sh" ] || fehler "Das Paket ist unvollständig."

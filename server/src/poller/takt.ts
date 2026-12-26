@@ -1,0 +1,396 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Quellen im Takt abfragen und alles Weitere anstoßen.
+
+import * as anomalyModule from "../anomaly.js";
+import { getAllHubSubDevices } from "../ccu.js";
+import { MIN_INTERVAL_SEC } from "../config.js";
+import * as db from "../db.js";
+import { setCustomProfiles, setGenProfiles } from "../emu.js";
+import { readSource } from "../fetcher.js";
+import { getAllHueSubDevices } from "../hue.js";
+import { log } from "../logger.js";
+import { getLppControlConfig, regelLpp } from "../lppControl.js";
+import { reconcileMqtt } from "../mqttClient.js";
+import { sendNtfy } from "../notify.js";
+import * as pvanlagen from "../pvanlagen.js";
+import { setPersistDisabled } from "../rules.js";
+import type { SourceConfig } from "../sources.js";
+import { getSwitchState, resolveSwitchChannel } from "../switch.js";
+import type { FullState } from "../types.js";
+import { ensureStatus, FLUX_START_MS, isFreshForControl, lastRead, markUnreachable, powerOf, recordError, recordSuccess, sourceStatus } from "./messwerte.js";
+import { checkDrosselung, switchStateCache } from "./regelwerk.js";
+import { loadStartDaySums, recomputeDay } from "./tageswerte.js";
+import { getState } from "./uebersicht.js";
+import { getWasserSlotLiter } from "./wasser.js";
+import { live, now, nowSecondsIso, sourceById, sourceEnabled, sources } from "./zustand.js";
+
+// --- Eine Quelle abfragen ---
+async function pollSource(id: string): Promise<void> {
+  const src = sourceById(id);
+  if (!src || !sourceEnabled(src)) return;
+  try {
+    const result = await readSource(src);
+    lastRead[id] = { values: result.values, display: result.display, modules: result.modules };
+    recordSuccess(id);
+    // Schaltbare Quellen: aktuellen Schaltzustand ermitteln und cachen. Die Poll-
+    // URL wurde gerade abgefragt (Cache-Hit), getSwitchState nutzt sie wieder.
+    if (src.switchable) {
+      try { switchStateCache[id] = await getSwitchState(src, resolveSwitchChannel(src)); }
+      catch { /* Zustand bleibt unverändert */ }
+    }
+    // Wärmepumpe: alle numerischen Datenreihen im Poll-Intervall persistieren,
+    // damit sie später als Tagesverlauf visualisiert werden können. Bool wird
+    // als 0/1 gespeichert, reine Text-Felder (z.B. Betriebsmodus) übersprungen.
+    if (src.deviceType === "heatpump") {
+      const series: Record<string, number> = {};
+      // Betriebsmodus-Rohwert und 3-Wege-Ventil separat erfassen, um daraus den
+      // internen _ModusCode abzuleiten (Reihenfolge der display-Einträge ist
+      // beliebig, daher erst sammeln, dann auswerten).
+      let modusRoh: number | string | undefined;
+      let dreiWegeDhw: boolean | undefined; // true = Ventil auf Warmwasser
+      for (const d of result.display) {
+        if (typeof d.value === "number") series[d.label] = d.value;
+        else if (typeof d.value === "boolean") series[d.label] = d.value ? 1 : 0;
+        if (/betriebsmodus|operating.?mode/i.test(d.label)) modusRoh = d.value as any;
+        if (/3-?wege|threeway|three.?way/i.test(d.label)) {
+          dreiWegeDhw = typeof d.value === "number" ? d.value >= 0.5
+            : typeof d.value === "boolean" ? d.value
+            : /dhw|wasser|tank|1/i.test(String(d.value));
+        }
+      }
+      if (modusRoh !== undefined) {
+        // _ModusCode: 1=Heizen, 2=Warmwasser(DHW), 3=Kühlen, 0=Aus/sonstiges.
+        let code = 0;
+        if (typeof modusRoh === "number" || /^\d+$/.test(String(modusRoh).trim())) {
+          // Numerischer HeishaMon-Wert Operating_Mode_State (TOP4):
+          // 0=Heat, 1=Cool, 2=Auto(Heat), 3=DHW, 4=Heat+DHW, 5=Cool+DHW,
+          // 6=Auto+DHW, 7=Auto(Cool), 8=Auto(Cool)+DHW.
+          const n = Number(modusRoh);
+          const kombiDhw = (n === 4 || n === 6 || n === 8); // Heiz/Kühl + DHW gemischt
+          if (n === 3) code = 2;                       // reines Warmwasser
+          else if (kombiDhw) code = dreiWegeDhw ? 2 : (n === 8 ? 3 : 1); // Ventil entscheidet; Default Heizen (bzw. Kühlen bei 8)
+          else if (n === 1 || n === 7) code = 3;       // Kühlen
+          else code = 1;                               // 0,2 = Heizen
+        } else {
+          // Textueller Betriebsmodus (REST-Quellen).
+          const t = String(modusRoh).toLowerCase();
+          if (/dhw|warmwasser|wasser/.test(t)) code = 2;
+          else if (/cool|kühl|kuehl/.test(t)) code = 3;
+          else if (/heat|heiz/.test(t)) code = 1;
+        }
+        series["_ModusCode"] = code;
+      }
+      if (Object.keys(series).length > 0) {
+        // Elektrische Leistungsaufnahme der WP (vom verlinkten Mess-Shelly bzw.
+        // eigenem power-Wert) synchron mitspeichern. So kann die KPI-Auswertung
+        // den Energiebedarf direkt aus dieser feinen Zeitreihe je Betriebsmodus
+        // integrieren – ohne Umweg über die groben 15-Minuten-Bilanzen und ohne
+        // die verzerrende anteilige Aufteilung nach Laufzeit.
+        const pEl = powerOf(src.id);
+        if (typeof pEl === "number" && !Number.isNaN(pEl)) series["_ElektrischW"] = pEl;
+        db.saveWpData(nowSecondsIso(), series);
+      }
+      // ZUSÄTZLICH: in persistLabels frei ausgewählte Datenpunkte flexibel in
+      // device_data speichern (über die festen KPI-Pflichtfelder hinaus). So kann
+      // der Nutzer weitere Messwerte dauerhaft aufzeichnen und im Chart dazuschalten,
+      // ohne die feste, KPI-relevante wp_data-Persistierung anzutasten.
+      const gewaehltWp = new Set(src.persistLabels ?? []);
+      if (gewaehltWp.size > 0) {
+        const extra: Record<string, number> = {};
+        for (const d of result.display) {
+          if (!gewaehltWp.has(d.label)) continue;
+          if (typeof d.value === "number") extra[d.label] = d.value;
+          else if (typeof d.value === "boolean") extra[d.label] = d.value ? 1 : 0;
+        }
+        if (Object.keys(extra).length > 0) db.saveDeviceDataSmart(src.id, nowSecondsIso(), extra);
+      }
+    }
+    // Generische Geräte-Persistierung (Luftsensor, 3D-Drucker, Lüftung): die in
+    // persistLabels ausgewählten Datenpunkte speichern (mit Änderungserkennung +
+    // Heartbeat, wie bei der Wärmepumpe). Optional zusätzlich die hochaufgelöste
+    // elektrische Leistung der verlinkten Leistungsquelle (persistPower).
+    if (src.role === "airSensor" || src.role === "prusa" || src.role === "vallox"
+        || src.role === "mitsubishiAc" || src.role === "hueBridge"
+        || src.role === "evcc") {
+      const gewaehlt = new Set(src.persistLabels ?? []);
+      const series: Record<string, number> = {};
+      for (const d of result.display) {
+        if (!gewaehlt.has(d.label)) continue;
+        if (typeof d.value === "number") series[d.label] = d.value;
+        else if (typeof d.value === "boolean") series[d.label] = d.value ? 1 : 0;
+      }
+      // Hochaufgelöste Energiemessung: elektrische Leistung entkoppelt mitspeichern.
+      if (src.persistPower) {
+        const pEl = powerOf(src.id);
+        if (typeof pEl === "number" && !Number.isNaN(pEl)) series["_ElektrischW"] = pEl;
+      }
+      if (Object.keys(series).length > 0) db.saveDeviceDataSmart(src.id, nowSecondsIso(), series);
+    }
+    // HCU/CCU: gezielte Persistierung einzelner Sensor-Datenpunkte (Temperaturen,
+    // Kontakte, Rollladen-Positionen …). Die Auswahl (persistLabels) enthält die
+    // Datenpunkt-IDs aus getAllHubSubDevices; als Label wird die ID gespeichert,
+    // die Anzeige erfolgt über die Geräteliste. Boolesche Werte als 0/1.
+    if (src.role === "ccuHub") {
+      const gewaehlt = new Set(src.persistLabels ?? []);
+      if (gewaehlt.size > 0) {
+        const series: Record<string, number> = {};
+        for (const d of getAllHubSubDevices()) {
+          if (d.sourceId !== src.id) continue;
+          if (!gewaehlt.has(d.id)) continue;
+          if (typeof d.wert === "number") series[d.id] = d.wert;
+          else if (typeof d.wert === "boolean") series[d.id] = d.wert ? 1 : 0;
+        }
+        if (Object.keys(series).length > 0) db.saveDeviceDataSmart(src.id, nowSecondsIso(), series);
+      }
+    }
+    // Warmwasserspeicher-Quelle: die zwei °C-Werte (oben/unten) im Poll-Intervall
+    // persistieren, damit sie als Temperaturverlauf visualisiert werden können.
+    if (src.role === "waterTank") {
+      const temps = result.display.filter((x) => x.unit === "°C");
+      const up = temps[0] != null ? Number(temps[0].value) : null;
+      const down = temps[1] != null ? Number(temps[1].value) : null;
+      if ((up != null && !Number.isNaN(up)) || (down != null && !Number.isNaN(down))) {
+        db.saveWarmwasser(
+          nowSecondsIso(),
+          up != null && !Number.isNaN(up) ? up : null,
+          down != null && !Number.isNaN(down) ? down : null,
+        );
+      }
+    }
+    checkDrosselung();
+    recomputeDay();
+  } catch (e: any) {
+    const msg = e?.message ?? String(e);
+    // Sonderfall: Die Quelle bezieht ihre Leistung von einem verlinkten
+    // schaltbaren Messer (powerSourceId), und dieser ist gerade AUS. Dann ist das
+    // Gerät bewusst stromlos und ein fehlgeschlagener Abruf ist NORMAL – nicht als
+    // Fehler werten (kein roter Punkt, keine Fehlermeldung, kein Log-Rauschen).
+    const srcCfg = sources.find((s) => s.id === id);
+    const linkId = (srcCfg as any)?.powerSourceId as string | undefined;
+    if (linkId) {
+      const linked = sources.find((s) => s.id === linkId);
+      if (linked?.switchable && switchStateCache[linkId] === false) {
+        // Als "aus" führen: kein Fehler, kein roter Punkt. Flag setzen, damit das
+        // Frontend einen neutralen "aus"-Zustand statt Fehler zeigt.
+        const st = ensureStatus(id);
+        st.lastError = null;
+        st.ausgeschaltet = true;
+        broadcast();
+        return;
+      }
+    }
+    // Erwartbares "Gerät nicht erreichbar"-Rauschen (Timeouts, HTTP 503, TCP-/
+    // Netzwerkfehler eines offline gegangenen Geräts) nur als debug UND nur
+    // EINMAL pro Offline-Phase loggen. So flutet ein nachts abgeschalteter
+    // Wechselrichter das Log nicht bei jedem Poll-Zyklus. Alle anderen Fehler
+    // (z. B. Parse-/Konfigurationsfehler) bleiben als warn und werden – da
+    // potenziell wechselnd – weiterhin protokolliert.
+    const istRauschen =
+      /timeout/i.test(msg) ||
+      /HTTP 503/i.test(msg) ||
+      /\b(EHOSTDOWN|EHOSTUNREACH|ENETUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETDOWN|EPIPE|ENOTFOUND|EAI_AGAIN|socket hang up)\b/i.test(msg);
+    // Speziell "Host/Netz nicht erreichbar" (für die Nicht-erreichbar-Regel):
+    // dauerhafte Erreichbarkeitsfehler, nicht bloß ein einzelner Timeout.
+    const istUnreachable =
+      /\b(EHOSTDOWN|EHOSTUNREACH|ENETUNREACH|ENETDOWN|ENOTFOUND|EAI_AGAIN)\b/i.test(msg);
+    if (istUnreachable) markUnreachable(id);
+    if (istRauschen) {
+      const st = ensureStatus(id);
+      if (!st.offlineLogged) {
+        db.addLog(db.LOG_LEVELS.debug, "poll", `${id}: nicht erreichbar (${msg}) – weitere Meldungen bis zur Wiedererreichbarkeit unterdrückt.`);
+        st.offlineLogged = true;
+      }
+    } else {
+      log.warn("poll", `${id}: ${msg}`);
+    }
+    recordError(id, msg);
+  }
+  broadcast();
+}
+
+// --- SSE ---
+type Listener = (state: FullState) => void;
+const listeners = new Set<Listener>();
+export function subscribe(fn: Listener): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+export function broadcast(): void {
+  const state = getState();
+  for (const fn of listeners) fn(state);
+}
+
+// --- Timer pro Quelle ---
+export const timers = new Map<string, ReturnType<typeof setInterval>>();
+function clearTimers(): void {
+  for (const t of timers.values()) clearInterval(t);
+  timers.clear();
+}
+export function startTimers(): void {
+  clearTimers();
+  // MQTT-Verbindungen für alle aktiven MQTT-Quellen herstellen/aufräumen.
+  reconcileMqtt(sources, (msg) => log.warn("mqtt", msg));
+  for (const src of sources) {
+    if (!sourceEnabled(src)) continue;
+    // Rollen mit eigenem Abruf-Mechanismus (in index.ts) haben KEINE URL und
+    // dürfen nicht über pollSource/readSource laufen (sonst "Invalid URL" im
+    // Sekundentakt): Spritpreise, Fahrzeugdaten (Pleos), ENTSO-E-CO₂, Wetter.
+    if (src.role === "weather" || src.role === "fuel" || src.role === "pleosVehicle" || src.role === "entsoe") continue;
+    // Auch MQTT-Quellen bekommen einen Timer: pollSource liest bei ihnen die
+    // zuletzt empfangene Payload aus dem Cache und übernimmt sie in die Bilanz.
+    const sec = Math.max(MIN_INTERVAL_SEC, src.intervalSec);
+    pollSource(src.id);
+    timers.set(src.id, setInterval(() => pollSource(src.id), sec * 1000));
+  }
+}
+export function startPoller(): void {
+  setCustomProfiles(db.loadCustomProfiles());
+  setGenProfiles(db.loadGenProfiles());
+  // Regel-Engine: automatisch abgelaufene Regeln zurückschreiben.
+  setPersistDisabled((ruleId) => {
+    const rules = db.loadRules();
+    const r = rules.find((x) => x.id === ruleId);
+    if (r) { r.enabled = false; db.saveRules(rules); }
+  });
+  // Vor dem ersten Poll: heute bereits persistierte Tagessummen laden, damit die
+  // Energiezähler nach einem Neustart die volle Tagesenergie zeigen statt bei 0
+  // zu beginnen (siehe dayDiff / loadStartDaySums).
+  loadStartDaySums();
+  startTimers();
+
+  // §9-Regelung (LPP): periodisch die Wechselrichter gegen die aktuelle
+  // Netzeinspeisung nachführen. Eigenes Intervall gemäß Konfiguration.
+  let lppZuletzt = 0;
+  const lppTick = () => {
+    const cfg = getLppControlConfig();
+    if (!cfg.enabled || Date.now() - lppZuletzt < Math.max(5, cfg.regelIntervalSek || 10) * 1000 - 500) return;
+    lppZuletzt = Date.now();
+    // Ohne frische Netzmessung nicht auf einem alten Wert weiterregeln.
+    const netz = sources.find((s) => (s.role === "grid" || s.role === "gridEmu") && sourceEnabled(s) && (!!s.powerSourceId || (s.fields ?? []).some((f) => f.metric === "power")));
+    const frisch = !!netz && isFreshForControl(netz.powerSourceId ?? netz.id);
+    regelLpp(frisch ? live.gridPower : null).catch((e: any) => log.warn("lppcontrol", `Regelung: ${e?.message ?? e}`));
+  };
+  setInterval(lppTick, 5000);
+
+  // Anomalie-Erkennung: eigener langsamer Tick (60 s), getrennt vom schnellen
+  // Poll. Baut den Kontext aus dem aktuellen Zustand und lässt die Detektoren
+  // laufen. Bewusst in try/catch, damit ein Fehler hier den Poller nicht stört.
+  anomalyModule.loadAnomalieConfig();
+  // Benachrichtigung bei neu bestätigter Anomalie – je Detektor schaltbar.
+  anomalyModule.setAnomalieNotifyHook((detektorId, detektorName, objektName, detail) => {
+    const notify = db.loadNotifySettings();
+    if (!notify.enabled) return;
+    // Je-Detektor-Schalter: fehlt der Eintrag, gilt "an" (Default).
+    if (notify.notifyAnomalie && notify.notifyAnomalie[detektorId] === false) return;
+    const ziel = objektName ? `${detektorName}: ${objektName}` : detektorName;
+    void sendNtfy(`Anomalie erkannt – ${ziel}. ${detail}`.trim(), {
+      title: "Anomalie erkannt", priority: 4, tags: ["warning"],
+      triggerId: `anomalie:${detektorId}`,
+    });
+  });
+  // Zuletzt vom Anomalie-Tick gesehener Tages-Anker – zur Erkennung des Tageswechsels
+  // für die Verbrauchs-Baseline (die nur einmal je abgeschlossenem Tag auswertet).
+  let anomalieLetzterTag: string | null = db.getDayReset();
+  const anomalieTick = () => {
+    try {
+      const now = Date.now();
+      const quellen = sources.map((s) => ({
+        id: s.id, label: s.label, role: s.role, intervalSec: s.intervalSec,
+        enabled: sourceEnabled(s),
+        lastSuccess: sourceStatus[s.id]?.lastSuccess ?? null,
+        ausgeschaltet: sourceStatus[s.id]?.ausgeschaltet ?? false,
+      }));
+      // Wechselrichter-Gruppe je PV-Strang: Stränge mit gleicher Host/IP gehören
+      // zum selben Wechselrichter und werden nur untereinander verglichen. Aus der
+      // Abfrage-URL wird der Host extrahiert; bei MQTT das Topic-Präfix; sonst die
+      // Quellen-ID (dann bildet der Strang eine eigene Gruppe).
+      const wrGruppe = (s: SourceConfig): string => {
+        try {
+          if (s.url) {
+            const u = new URL(s.url.includes("://") ? s.url : `http://${s.url}`);
+            return u.hostname || s.id;
+          }
+        } catch { /* URL nicht parsbar */ }
+        if (s.mqttTopic) return s.mqttTopic.split("/")[0] || s.id;
+        return s.id;
+      };
+      const pvStraenge = sources
+        .filter((s) => s.role === "pv" && sourceEnabled(s))
+        .map((s) => ({ id: s.id, label: s.label, watt: Math.max(0, powerOf(s.id)), gruppe: wrGruppe(s) }));
+      let socMax = 0;
+      let reserveW = 0;
+      for (const bs of (live.batterySocs ?? [])) {
+        if (bs.soc != null && bs.soc > socMax) socMax = bs.soc;
+        if (bs.soc != null && bs.soc > 10 && bs.power != null && bs.power < 0) {
+          reserveW += -bs.power;
+        }
+      }
+      // Tageswechsel für die Verbrauchs-Baseline erkennen: hat sich der zentrale
+      // Tages-Anker seit dem letzten Anomalie-Tick geändert, ist der VORHERIGE Tag
+      // abgeschlossen und kann bewertet werden.
+      const aktuellerTag = db.getDayReset();
+      let abgeschlossenerTag: string | null = null;
+      if (aktuellerTag && anomalieLetzterTag && aktuellerTag !== anomalieLetzterTag) {
+        abgeschlossenerTag = anomalieLetzterTag; // der gerade beendete Tag
+      }
+      anomalieLetzterTag = aktuellerTag;
+      // Verbraucherliste (für die Baseline).
+      const verbraucher = sources
+        .filter((s) => s.role === "consumer" && sourceEnabled(s))
+        .map((s) => ({ id: s.id, label: s.label }));
+      // Momentanleistung je Verbraucher + Wasser-Durchfluss (für Urlaubs-Detektor).
+      const verbraucherLeistung: Record<string, number> = {};
+      for (const s of sources) {
+        if (s.role === "consumer" && sourceEnabled(s)) verbraucherLeistung[s.id] = Math.max(0, powerOf(s.id));
+      }
+      // Wasser fließt? Über den Live-Wasserverbrauch der aktuellen Viertelstunde:
+      // ist im laufenden Slot Verbrauch entstanden, fließt aktuell Wasser. Das
+      // passt zur Zähler-Granularität (m³-Stand, nur bei Verbrauch aktualisiert).
+      const wasserFliesst = getWasserSlotLiter() > 0;
+      const heuteDatum = new Date(now).toISOString().slice(0, 10);
+
+      // Hue-Untergeräte (Leuchten/Bewegungsmelder) für den Urlaubs-Detektor.
+      const hueGeraete = getAllHueSubDevices()
+        .filter((h) => h.kind === "light" || h.kind === "motion")
+        .map((h) => ({ serviceId: h.serviceId, name: h.name, kind: h.kind, on: h.on, motion: h.motion }));
+
+      anomalyModule.tickAnomalie({
+        quellen, pvStraenge,
+        standort: pvanlagen.getPvStandort(),
+        startMs: FLUX_START_MS,
+        gridPowerW: live.gridPower,
+        batterieSocMax: socMax,
+        batterieEntladeReserveW: reserveW,
+        jetztMs: now,
+        verbraucher,
+        abgeschlossenerTag,
+        verbraucherLeistung,
+        wasserFliesst,
+        heuteDatum,
+        hueGeraete,
+      });
+    } catch { /* ignore */ }
+  };
+  setInterval(anomalieTick, 60000);
+
+  // Fehlende History-Tage aus Viertelstundenwerten nachtragen. Behebt Fälle, in
+  // denen der Tagesabschluss übersprungen wurde (z. B. Start mitten am Tag), die
+  // Viertelstundenwerte aber vollständig vorliegen. Nur abgeschlossene Tage in
+  // der Vergangenheit – der heutige, laufende Tag wird ausgelassen.
+  try {
+    const heute = now().date;
+    let nachgetragen = 0;
+    for (const tag of db.getDaysWithVierteldataButNoHistory()) {
+      if (tag >= heute) continue; // laufenden/künftigen Tag nicht abschließen
+      if (db.rebuildHistoryFromViertelstunden(tag)) nachgetragen++;
+    }
+    if (nachgetragen > 0) {
+      db.addLog(db.LOG_LEVELS.info, "history",
+        `${nachgetragen} fehlende Tagesbilanz(en) aus Viertelstundenwerten nachgetragen.`);
+    }
+  } catch (e) {
+    db.addLog(db.LOG_LEVELS.warn, "history", `History-Nachtrag fehlgeschlagen: ${String(e)}`);
+  }
+}

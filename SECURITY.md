@@ -15,7 +15,8 @@ Korrekturen erscheinen in der jeweils neuesten Version. Ältere Versionen werden
 - Lege unter *Einstellungen, Zugriffsschutz* ein Passwort fest. Ohne Passwort kann jedes
   Gerät im Heimnetz FLUX bedienen.
 - Neue Versionen lassen sich nur mit gesetztem Passwort in der Oberfläche einspielen. Nimm Pakete nur
-  von der Seite des Projekts. Sie sind mit einer Prüfsumme versehen, aber nicht signiert.
+  von der Seite des Projekts. Sie werden bei der Veröffentlichung signiert, sobald der Schlüssel des
+  Projekts hinterlegt ist (`server/src/signaturSchluessel.ts`). FLUX lehnt dann veränderte Pakete ab.
 - Die Verbindung zum Browser ist nicht verschlüsselt (HTTP).
 - Der eingebaute MQTT-Broker (Port 1883) nimmt Verbindungen ohne Anmeldung an.
 - Die Datenbank und gesicherte Einstellungen enthalten Zugangsdaten angebundener Geräte

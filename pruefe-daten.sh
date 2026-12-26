@@ -21,6 +21,7 @@ while IFS= read -r -d '' f; do
   grep -Iq . "$f" 2>/dev/null || continue # Bilder und andere Binärdateien
   case "$f" in *package-lock.json|pruefe-daten.sh) continue ;; esac
   T="$(grep -nEo -- '-----BEGIN [A-Z ]*PRIVATE KEY-----' "$f" | head -1)"; [ -n "$T" ] && grep -Eq '(^|[^A-Za-z0-9+/])[A-Za-z0-9+/]{60}' "$f" && melde "$f: privater Schlüssel (Zeile ${T%%:*})"
+  grep -Eq 'MC4CAQAwBQYDK2VwBCIEI[A-Za-z0-9+/]{20}' "$f" && melde "$f: geheimer Signaturschlüssel"
   T="$(grep -nEio 'ntfy\.sh/[a-z0-9_-]{6,}' "$f" | head -1)"; [ -n "$T" ] && melde "$f: ntfy-Kanal (Zeile ${T%%:*})"
   T="$(grep -nEio '\b([0-9a-f]{2}:){5}[0-9a-f]{2}\b' "$f" | head -1)"; [ -n "$T" ] && melde "$f: MAC-Adresse (Zeile ${T%%:*})"
   T="$(grep -nEio '\b[0-9a-f]{40}\b' "$f" | head -1)"; [ -n "$T" ] && melde "$f: Gerätekennung/SKI (Zeile ${T%%:*})"

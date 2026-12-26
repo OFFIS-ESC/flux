@@ -2,6 +2,22 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v751
+
+**Signierte Updates**
+
+- FLUX kann jetzt prüfen, ob ein Update-Paket wirklich vom FLUX-Projekt stammt. Veränderte oder falsch
+  signierte Pakete werden abgelehnt. Aktiv wird das, sobald der Schlüssel des Projekts hinterlegt ist.
+- Selbst gebaute Pakete ohne Signatur lassen sich weiter von Hand einspielen, dann mit einer Rückfrage.
+
+**Unter der Haube**
+
+- Die drei größten Dateien des Servers sind nach Themen aufgeteilt. Am Verhalten ändert sich nichts.
+  Eine Übersicht steht in `CONTRIBUTING.md`.
+
+Neu seit v748 sind außerdem die Demo (`bash demo.sh`), der Assistent für die erste Einrichtung und
+behobene Fehler bei Kosten, Regeln und Netzsteuerung, siehe v749 und v750.
+
 ## v750
 
 Speicherregelung, Regeln, Netzsteuerung und Abrechnung werden jetzt vor jeder Veröffentlichung

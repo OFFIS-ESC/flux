@@ -18,10 +18,12 @@ function useAktionen() {
     setBusy(false);
   };
   const installieren = () => { if (s && window.confirm(`Version ${s.neueste} jetzt einspielen? FLUX sichert vorher deine Daten und ist etwa eine Minute nicht erreichbar. In dieser Zeit laufen keine Regeln.`)) void tue("/api/update/installieren"); };
-  const paket = async (datei: File) => {
-    if (!window.confirm(`„${datei.name}“ einspielen? Nimm nur Pakete aus einer Quelle, der du vertraust. FLUX sichert vorher deine Daten und ist etwa eine Minute nicht erreichbar.`)) return;
+  const paket = async (datei: File, ohneSignatur = false): Promise<void> => {
+    if (!ohneSignatur && !window.confirm(`„${datei.name}“ einspielen? Nimm nur Pakete aus einer Quelle, der du vertraust. FLUX sichert vorher deine Daten und ist etwa eine Minute nicht erreichbar.`)) return;
     setBusy(true); setFehler(null); window.setTimeout(updateNeuLaden, 500);
-    try { const r = await fetch("/api/update/paket", { method: "POST", headers: { "Content-Type": "application/zip" }, body: datei }), j = await r.json(); if (r.ok && j.einspielen) setS(j); else setFehler(j.error ?? "unbekannter Fehler"); }
+    try { const r = await fetch("/api/update/paket", { method: "POST", headers: { "Content-Type": "application/zip", ...(ohneSignatur ? { "X-Flux-Ohne-Signatur": "ja" } : {}) }, body: datei }), j = await r.json(); if (r.ok && j.einspielen) setS(j);
+      else if (j.ohneSignatur && window.confirm("Das Paket ist nicht signiert. FLUX kann nicht prüfen, ob es vom FLUX-Projekt stammt. Spiele es nur ein, wenn du es selbst gebaut hast. Trotzdem einspielen?")) return void (await paket(datei, true));
+      else setFehler(j.error ?? "unbekannter Fehler"); }
     catch { setFehler("Das Hochladen wurde abgebrochen."); }
     setBusy(false);
   };

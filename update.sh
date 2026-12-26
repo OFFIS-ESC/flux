@@ -46,11 +46,11 @@ cd "$SCRIPT_DIR"
 # --- Version aus dem Code lesen (APP_VERSION = "vNNN") ---
 # "|| true": ohne Treffer darf das Skript hier NICHT stillschweigend abbrechen
 # (set -e/pipefail) – stattdessen folgt unten eine klare Fehlermeldung.
-VERSION="$(grep -oE 'APP_VERSION *= *"v[0-9]+"' server/src/index.ts | grep -oE 'v[0-9]+' | head -1 || true)"
+VERSION="$(grep -oE 'APP_VERSION *= *"v[0-9]+"' server/src/version.ts | grep -oE 'v[0-9]+' | head -1 || true)"
 if [ -z "$VERSION" ]; then
-  ROH="$(grep -oE 'APP_VERSION *= *"[^"]*"' server/src/index.ts | head -1 || true)"
+  ROH="$(grep -oE 'APP_VERSION *= *"[^"]*"' server/src/version.ts | head -1 || true)"
   echo "FEHLER: Konnte die Version nicht lesen. Erwartet wird APP_VERSION = \"v<Zahl>\" (nur Ziffern)."
-  echo "        Gefunden in server/src/index.ts: ${ROH:-nichts}"
+  echo "        Gefunden in server/src/version.ts: ${ROH:-nichts}"
   exit 1
 fi
 echo "==> Neue Version: $VERSION"

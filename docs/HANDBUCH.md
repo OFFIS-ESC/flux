@@ -247,14 +247,14 @@ der Mac nicht in den Ruhezustand gehen (Systemeinstellungen, Energie).
 ### Updates einspielen
 
 Gibt es eine neue Version, erscheint auf der Übersicht ein Hinweis mit den Änderungen. *Jetzt
-einspielen* lädt das fertige Paket von GitHub und prüft seine Prüfsumme, während FLUX weiterläuft.
+einspielen* lädt das fertige Paket von GitHub und prüft Prüfsumme und Signatur, während FLUX weiterläuft.
 Dann hält der Starter FLUX an, sichert die Datenbank und startet die neue Version. Antwortet sie
 nicht oder kommen innerhalb von zweieinhalb Minuten keine Messwerte an, spielt er die Sicherung
 zurück und startet die bisherige Version. Messwerte aus dieser kurzen Zeit fehlen dann.
 
-Unter *Hilfe, Über FLUX* lässt sich auch eine ZIP-Datei von Hand einspielen. Die Prüfsumme schützt
-vor Übertragungsfehlern, nicht vor einem gefälschten Paket. Nimm deshalb nur Dateien aus einer
-Quelle, der du vertraust. Einspielen geht nur mit gesetztem Passwort und nicht mit einem
+Unter *Hilfe, Über FLUX* lässt sich auch eine ZIP-Datei von Hand einspielen. Ist das
+Paket nicht signiert, etwa weil du es selbst gebaut hast, fragt FLUX vorher nach. Bestätige das nur,
+wenn du weißt, woher die Datei stammt. Ein Paket mit falscher Signatur wird immer abgelehnt. Einspielen geht nur mit gesetztem Passwort und nicht mit einem
 Zugangsschlüssel. Eine Nachricht aufs Handy stellst du unter *Benachrichtigungen* ein.
 
 ## Von Hand mit den Skripten (macOS/Linux)
@@ -288,7 +288,7 @@ umbenannt oder kopiert werden. Optionen: `--no-start` (nur migrieren und bauen),
 ```
 
 Im Ordner der installierten Version aufrufen. Das Skript lädt die neueste Veröffentlichung,
-prüft ihre Prüfsumme, entpackt sie daneben und ruft deren `update.sh` auf. Mit
+prüft Prüfsumme und Signatur, entpackt sie daneben und ruft deren `update.sh` auf. Mit
 `--nur-pruefen` sieht es nur nach.
 
 **Laufende Version neu starten** – `start.sh`:

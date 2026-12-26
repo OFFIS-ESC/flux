@@ -8,7 +8,7 @@
 
 set -euo pipefail
 HIER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; cd "$HIER"
-V="$(grep -oE 'APP_VERSION *= *"v[0-9]+"' server/src/index.ts | grep -oE 'v[0-9]+' | head -1)"
+V="$(grep -oE 'APP_VERSION *= *"v[0-9]+"' server/src/version.ts | grep -oE 'v[0-9]+' | head -1)"
 case "${1:-}" in "") ZIEL="$HIER/flux-$V-fertig.zip" ;; /*) ZIEL="$1" ;; *) ZIEL="$PWD/$1" ;; esac
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 mkdir "$TMP/hems"

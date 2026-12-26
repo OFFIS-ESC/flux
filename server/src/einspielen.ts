@@ -15,6 +15,7 @@ import * as db from "./db.js";
 import { schutzAktiv } from "./auth.js";
 import { entpacke } from "./entpacken.js";
 import { sendNtfy } from "./notify.js";
+import { OhneSignatur, pruefeSignatur, signaturNoetig } from "./signatur.js";
 
 const HEIM = process.env.FLUX_HEIM || "";
 export const MAX_PAKET = 400_000_000;
@@ -56,7 +57,7 @@ async function speichere(quelle: Readable, datei: string, gross: number): Promis
   return h.digest("hex");
 }
 
-export type Quelle = { art: "netz"; version: string; paket: string; summen: string } | { art: "datei"; strom: Readable; gross: number };
+export type Quelle = { art: "netz"; version: string; paket: string; summen: string } | { art: "datei"; strom: Readable; gross: number; ohneSignatur?: boolean };
 // Liefert, sobald die Datei angekommen ist. Der Rest läuft im Hintergrund weiter,
 // den Fortschritt zeigt einspielStand().
 export async function spieleEin(quelle: Quelle, aktuell: string): Promise<void> {
@@ -65,6 +66,15 @@ export async function spieleEin(quelle: Quelle, aktuell: string): Promise<void> 
   fehler = null; lauf = { schritt: "laden", version: quelle.art === "netz" ? quelle.version : null, anteil: null };
   const versionen = path.join(HEIM, "versionen"), temp = path.join(versionen, ".neu"), zip = path.join(temp, "paket.zip"), inhalt = path.join(temp, "inhalt");
   const schluss = (e: unknown) => { fehler = e instanceof Error ? e.message : String(e); lauf = null; fs.rmSync(temp, { recursive: true, force: true }); db.addLog(db.LOG_LEVELS.warn, "update", `Update nicht eingespielt: ${fehler}`); };
+  // Wurde das Paket vom FLUX-Projekt unterschrieben? Von Hand gewählte Pakete ohne
+  // Signatur gehen nur nach ausdrücklicher Bestätigung, falsch signierte nie.
+  let signiert: string | null = null;
+  const signatur = async () => {
+    if (!signaturNoetig()) return;
+    lauf = { ...lauf!, schritt: "pruefen", anteil: null };
+    try { signiert = await pruefeSignatur(zip); }
+    catch (e) { if (!(e instanceof OhneSignatur) || quelle.art !== "datei" || !quelle.ohneSignatur) throw e; db.addLog(db.LOG_LEVELS.warn, "update", "Paket ohne Signatur wird nach Bestätigung eingespielt"); }
+  };
   const rest = async () => {
     lauf = { schritt: "entpacken", version: lauf!.version, anteil: 0 };
     await entpacke(zip, inhalt, (a) => { if (lauf) lauf.anteil = a; });
@@ -73,6 +83,7 @@ export async function spieleEin(quelle: Quelle, aktuell: string): Promise<void> 
     const p = json(path.join(wurzel, "server", "package.json")), version = p?.name === "flux-server" ? `v${parseInt(p.version, 10)}` : "";
     if (!nummer(version) || !fs.existsSync(path.join(wurzel, "starter", "starter.mjs"))) throw new Error(version && nummer(version) ? `Das Paket enthält ${version}. Einspielen lassen sich Pakete ab v746.` : "Das ist kein FLUX-Paket.");
     if (quelle.art === "netz" && version !== quelle.version) throw new Error(`Im Paket steckt ${version} statt ${quelle.version}.`);
+    if (signiert && signiert !== version) throw new Error(`Die Signatur gilt für ${signiert}, im Paket steckt ${version}.`);
     if (!(nummer(version) > nummer(aktuell))) throw new Error(version === aktuell ? `${version} läuft bereits.` : `Das Paket enthält die ältere Version ${version}. Installiert ist ${aktuell}.`);
     lauf = { schritt: "bauen", version, anteil: null };
     const server = path.join(wurzel, "server"), web = path.join(wurzel, "web"), da = (...t: string[]) => fs.existsSync(path.join(...t));
@@ -94,8 +105,9 @@ export async function spieleEin(quelle: Quelle, aktuell: string): Promise<void> 
     const ist = await speichere(R.fromWeb(p.body as any), zip, Number(p.headers.get("content-length")) || 0);
     lauf = { ...lauf!, schritt: "pruefen", anteil: null };
     if (!soll || soll.toLowerCase() !== ist) throw new Error("Die Prüfsumme stimmt nicht. Es wurde nichts verändert.");
+    await signatur();
   };
-  try { fs.rmSync(temp, { recursive: true, force: true }); fs.mkdirSync(temp, { recursive: true }); if (quelle.art === "datei") await speichere(quelle.strom, zip, quelle.gross); }
-  catch (e) { schluss(e); throw e; }
+  try { fs.rmSync(temp, { recursive: true, force: true }); fs.mkdirSync(temp, { recursive: true }); if (quelle.art === "datei") { await speichere(quelle.strom, zip, quelle.gross); await signatur(); } }
+  catch (e) { schluss(e); if (e instanceof OhneSignatur) fehler = null; throw e; }
   void (async () => { try { if (quelle.art === "netz") await lade(); await rest(); } catch (e) { schluss(e); } })();
 }

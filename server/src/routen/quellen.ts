@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Schnittstellen für Messquellen, Räume und Schalter.
+
+import { Router } from "express";
+import { pollAir } from "../airsensor.js";
+import * as db from "../db.js";
+import { extractFields, readSource as testSource, zahlenAus } from "../fetcher.js";
+import { HEISHA_DEFAULT_NAMES, heishaFieldsFromNames } from "../heishamon.js";
+import { httpGetJson } from "../httpClient.js";
+import { getAllHueSubDevices, schalteHueLicht } from "../hue.js";
+import { testMqttSource } from "../mqttClient.js";
+import { getRooms, getSources, getState, setRooms, setSources } from "../poller.js";
+import { pollPrusa as pollPrusaTest } from "../prusa.js";
+import type { SourceConfig } from "../sources.js";
+import { resolveSwitchChannel, switchSource } from "../switch.js";
+import { validateGridCoreValues } from "./gemeinsam.js";
+
+export const router = Router();
+
+// Quellen-Konfiguration lesen (für Editor) und schreiben
+router.get("/api/sources", (_req, res) => res.json(getSources()));
+
+router.post("/api/sources", (req, res) => {
+  const next = req.body?.sources;
+  if (!Array.isArray(next)) {
+    return res.status(400).json({ ok: false, error: "sources-Array erwartet" });
+  }
+  // Netz-Validierung: Es dürfen beliebig viele aktive Netz-Quellen (Rolle
+  // "grid") existieren, aber jeder Kernwert der Netzbilanz darf nur von GENAU
+  // einer aktiven Quelle kommen – sonst würde er sich aufsummieren. Konkret:
+  // höchstens eine aktive grid-Quelle mit Leistung (power – eigenes power-Feld
+  // oder über eine verknüpfte Leistungsquelle powerSourceId), höchstens eine mit
+  // Bezugszähler (gridInTotal) und höchstens eine mit Einspeisezähler
+  // (gridOutTotal). So können sich z. B. ein Zähler mit den Zählerständen und ein
+  // schneller Leistungsmesser die Netzrolle teilen.
+  const gridErr = validateGridCoreValues(next);
+  if (gridErr) return res.status(400).json({ ok: false, error: gridErr });
+  // HeishaMon-Wärmepumpen: fields automatisch aus dem Katalog generieren (Kern-
+  // Datenpunkte fest + die zusätzlich gewählten). So muss der Nutzer keine
+  // JSON-Pfade mehr konfigurieren; der Rest der Pipeline nutzt weiter "fields".
+  for (const s of next) {
+    if (s?.deviceType === "heatpump" && (s?.wpAnbindung === "heishamon" || s?.wpAnbindung === "heishamon-mqtt")) {
+      const namen = [...new Set([...HEISHA_DEFAULT_NAMES, ...(Array.isArray(s.heishaNames) ? s.heishaNames : [])])];
+      s.fields = heishaFieldsFromNames(namen);
+    }
+  }
+  setSources(next);
+  res.json({ ok: true });
+});
+// Speicher-Reihenfolge per Drag&Drop ändern: erwartet geordnete ID-Listen für
+// AC- und/oder DC-Speicher. Die betreffenden Quellen werden in der
+// sourcesConfig in genau diese Reihenfolge gebracht (dauerhaft gespeichert);
+// alle übrigen Quellen behalten ihre Position. Daraus ergibt sich automatisch
+// die Reihenfolge der Speicher-Seite UND der SoC-Anzeige auf der Übersicht.
+router.post("/api/speicher/reorder", (req, res) => {
+  const acOrder: unknown = req.body?.acOrder;
+  const dcOrder: unknown = req.body?.dcOrder;
+  const isIdList = (x: unknown): x is string[] =>
+    Array.isArray(x) && x.every((v) => typeof v === "string");
+  if (acOrder !== undefined && !isIdList(acOrder)) {
+    return res.status(400).json({ ok: false, error: "acOrder muss eine ID-Liste sein" });
+  }
+  if (dcOrder !== undefined && !isIdList(dcOrder)) {
+    return res.status(400).json({ ok: false, error: "dcOrder muss eine ID-Liste sein" });
+  }
+
+  const current = getSources();
+  // Gewünschte Reihenfolge je Rolle als Rang-Map (id -> Position).
+  const rankOf = (order: string[] | undefined): Map<string, number> => {
+    const m = new Map<string, number>();
+    (order ?? []).forEach((id, i) => m.set(id, i));
+    return m;
+  };
+  const acRank = rankOf(isIdList(acOrder) ? acOrder : undefined);
+  const dcRank = rankOf(isIdList(dcOrder) ? dcOrder : undefined);
+
+  // Stabil neu ordnen: Wir sortieren NUR innerhalb der jeweiligen Speicher-Rolle
+  // und lassen die absoluten Positionen der übrigen Quellen unangetastet. Dazu
+  // sammeln wir die Indizes der acBattery- bzw. dcBattery-Quellen und füllen sie
+  // in der neuen Reihenfolge wieder auf.
+  const reorderRole = (
+    list: SourceConfig[], isRole: (s: SourceConfig) => boolean, rank: Map<string, number>,
+  ): SourceConfig[] => {
+    if (rank.size === 0) return list;
+    const slots: number[] = [];
+    const items: SourceConfig[] = [];
+    list.forEach((s, i) => { if (isRole(s)) { slots.push(i); items.push(s); } });
+    // Nach gewünschtem Rang sortieren; unbekannte IDs hinten anhängen (stabil).
+    items.sort((a, b) => {
+      const ra = rank.has(a.id) ? rank.get(a.id)! : Number.MAX_SAFE_INTEGER;
+      const rb = rank.has(b.id) ? rank.get(b.id)! : Number.MAX_SAFE_INTEGER;
+      return ra - rb;
+    });
+    const out = [...list];
+    slots.forEach((slotIdx, k) => { out[slotIdx] = items[k]; });
+    return out;
+  };
+
+  let next = current;
+  next = reorderRole(next, (s) => s.role === "acBattery", acRank);
+  next = reorderRole(next, (s) => s.role === "dcBattery", dcRank);
+  setSources(next);
+  res.json({ ok: true });
+});
+
+router.get("/api/rooms", (_req, res) => res.json(getRooms()));
+router.post("/api/rooms", (req, res) => {
+  const next = req.body?.rooms;
+  if (Array.isArray(next)) {
+    setRooms(next);
+    res.json({ ok: true });
+  } else {
+    res.status(400).json({ ok: false, error: "rooms-Array erwartet" });
+  }
+});
+
+// Schaltbare Quellen (für die Aktions-Auswahl in der Regel-UI).
+router.get("/api/switchable", (_req, res) => {
+  const list = getSources()
+    .filter((s) => s.switchable)
+    .map((s) => ({ id: s.id, label: s.label, channels: s.switchChannels ?? 1 }));
+  res.json(list);
+});
+// Manuelles Testschalten eines Ausgangs.
+router.post("/api/switch/test", async (req, res) => {
+  const { sourceId, channel, on } = req.body ?? {};
+  const src = getSources().find((s) => s.id === sourceId);
+  if (!src) return res.status(400).json({ ok: false, error: "Quelle nicht gefunden" });
+  if (!src.switchable) return res.status(400).json({ ok: false, error: "Quelle ist nicht als schaltbar markiert" });
+  // Kanal automatisch aus dem JSON-Pfad ableiten, falls keiner übergeben wurde.
+  const ch = channel != null && channel !== "" ? Number(channel) : resolveSwitchChannel(src);
+  const ok = await switchSource(src, ch || 0, !!on);
+  // Bei Fehlschlag: Schalt-Basis-URL zur Diagnose mitgeben (hilft, eine falsche
+  // Abfrage-/Schalt-URL zu erkennen).
+  if (!ok) {
+    const basis = (src.switchUrl && src.switchUrl.trim()) || src.url || "(keine)";
+    return res.json({ ok: false, error: `Schalten fehlgeschlagen. Schalt-Basis aus: ${basis}. Prüfe die Schalt-URL der Quelle.` });
+  }
+  res.json({ ok: true });
+});
+
+// --- Hue: Untergeräte-Liste + Schalten einer Leuchte ---
+router.get("/api/hue/devices", (_req, res) => {
+  // Alle Hue-Untergeräte über alle Bridge-Quellen (für Auswahl/Anzeige).
+  res.json({ ok: true, devices: getAllHueSubDevices() });
+});
+router.post("/api/hue/switch", async (req, res) => {
+  const { sourceId, serviceId, on, brightness, colorX, colorY } = req.body ?? {};
+  const src = getSources().find((s) => s.id === sourceId && s.role === "hueBridge");
+  if (!src) return res.status(400).json({ ok: false, error: "Hue-Bridge-Quelle nicht gefunden" });
+  if (typeof serviceId !== "string") return res.status(400).json({ ok: false, error: "serviceId erwartet" });
+  const r = await schalteHueLicht(src.hueBridgeHost ?? "", src.hueAppKey ?? "", serviceId, !!on,
+    brightness != null && brightness !== "" ? Number(brightness) : undefined,
+    colorX != null && colorX !== "" ? Number(colorX) : undefined,
+    colorY != null && colorY !== "" ? Number(colorY) : undefined);
+  res.json(r);
+});
+// Verfügbare (numerische/bool) Datenpunkt-Labels einer Quelle – für die Auswahl,
+// welche persistiert werden sollen.
+router.get("/api/source/datapoints", (req, res) => {
+  const sourceId = typeof req.query?.sourceId === "string" ? req.query.sourceId : "";
+  const st = getState();
+  const src = st.sources?.find((s: any) => s.key === sourceId);
+  // Aktuell eingehende Datenpunkte (aus dem Live-State).
+  const aktuell = (src?.values ?? [])
+    .filter((v: any) => typeof v.value === "number" || typeof v.value === "boolean")
+    .filter((v: any) => (v.label ?? "").trim() !== "" && !(v.label === "Leistung" && v.unit === "W"))
+    .map((v: any) => v.label as string);
+  // Bereits jemals persistierte Datenpunkte (aus device_data) – so bleibt die
+  // Auswahl vollständig, auch wenn das Gerät gerade weniger/andere Werte liefert
+  // (z. B. ausgeschalteter Drucker) oder künftig neue Datenpunkte dazukommen.
+  const gespeichert = db.getDeviceDataLabels(sourceId).filter((l) => l !== "_ElektrischW");
+  // Obermenge, alphabetisch.
+  const labels = [...new Set([...aktuell, ...gespeichert])].sort((a, b) => a.localeCompare(b));
+  res.json({ ok: true, labels });
+});
+
+// Liefert die in der Quellendefinition hinterlegten Links (extraLinks) aller
+// Quellen mit einer der angefragten Rollen. Wird genutzt, um die Geräte-Links
+// kontextabhängig auf den jeweiligen Seiten anzuzeigen (PV → Stromerzeugung,
+// acBattery → AC-Speicher, heatpump/waterTank → Wärmepumpe & Warmwasser).
+// Parameter: roles = kommaseparierte Rollenliste. Zusätzlich werden bei
+// role=heatpump auch Quellen mit deviceType "heatpump" einbezogen.
+router.get("/api/source-links", (req, res) => {
+  const rolesParam = typeof req.query.roles === "string" ? req.query.roles : "";
+  const roles = new Set(rolesParam.split(",").map((r) => r.trim()).filter(Boolean));
+  const wantHeatpump = roles.has("heatpump");
+  const out = getSources()
+    .filter((s: any) => {
+      const roleMatch = roles.has(s.role);
+      const hpMatch = wantHeatpump && s.deviceType === "heatpump";
+      return (roleMatch || hpMatch) && Array.isArray(s.extraLinks) && s.extraLinks.some((l: any) => l?.url);
+    })
+    .map((s: any) => ({
+      id: s.id,
+      label: s.label,
+      links: (s.extraLinks ?? []).filter((l: any) => l?.url).map((l: any) => ({ url: l.url, label: l.label || l.url })),
+    }));
+  res.json({ sources: out });
+});
+// Einrichtungsassistent: alle Zahlen auflisten, die ein Gerät unter einer Adresse liefert.
+router.post("/api/sources/werte", async (req, res) => {
+  const url = String(req.body?.url ?? "").trim();
+  if (!/^https?:\/\/[^/\s]+/i.test(url)) return void res.status(400).json({ ok: false, error: "Die Adresse ist nicht vollständig." });
+  try { res.json({ ok: true, werte: zahlenAus(await httpGetJson(url, { timeoutMs: 6000, noCache: true })) }); }
+  catch (e: any) { const m = String(e?.message ?? e); res.json({ ok: false, error: e instanceof SyntaxError ? "Unter dieser Adresse antwortet etwas, aber nicht im Format JSON." : /timeout|EHOST|ENET|ECONN|ENOTFOUND|EAI/i.test(m) ? "Unter dieser Adresse antwortet kein Gerät." : m }); }
+});
+// Testabfrage einer (noch nicht gespeicherten) Quelle: liefert die per
+// JSON-Pfad gelesenen Werte zurück, damit man die Konfiguration prüfen kann.
+router.post("/api/sources/test", async (req, res) => {
+  try {
+    const src = req.body?.source;
+    if (!src) {
+      res.status(400).json({ ok: false, error: "source erwartet" });
+      return;
+    }
+    if ((src.connection ?? "rest") === "mqtt") {
+      // MQTT: kurz verbinden und auf eine Nachricht warten, dann die Felder aus
+      // der Payload extrahieren (analog zur laufenden Auswertung).
+      if (!src.mqttUrl || !src.mqttTopic) {
+        res.status(400).json({ ok: false, error: "mqttUrl und mqttTopic erwartet" });
+        return;
+      }
+      const { raw } = await testMqttSource(src, Math.max(2000, src.timeoutMs ?? 8000));
+      let doc: any;
+      try {
+        const parsed = JSON.parse(raw);
+        doc = parsed !== null && typeof parsed === "object" ? parsed : { value: parsed };
+      } catch {
+        const n = Number(raw);
+        doc = { value: Number.isFinite(n) ? n : raw };
+      }
+      const result = extractFields(src, doc);
+      res.json({ ok: true, ...result, raw });
+      return;
+    }
+    // Geräte-spezifische Rollen: passendes Poll aufrufen und Erreichbarkeit melden.
+    if (src.role === "airSensor") {
+      const st = await pollAir({ host: src.airHost ?? "" });
+      if (st.ok) return void res.json({ ok: true, values: { pm25: st.pm25, pm10: st.pm10, temperatur: st.temperature, luftdruck: st.pressure } });
+      return void res.json({ ok: false, error: st.error ?? "Sensor nicht erreichbar" });
+    }
+    if (src.role === "prusa") {
+      const st = await pollPrusaTest({ host: src.prusaHost ?? "", auth: src.prusaAuth ?? "digest", apiKey: src.prusaApiKey, user: src.prusaUser, pass: src.prusaPass });
+      if (st.ok) return void res.json({ ok: true, values: { status: st.state, druck: st.jobDatei, fortschritt: st.jobFortschritt } });
+      return void res.json({ ok: false, error: st.error ?? "Drucker nicht erreichbar" });
+    }
+
+    if (!src.url) {
+      res.status(400).json({ ok: false, error: "source mit url erwartet" });
+      return;
+    }
+    const result = await testSource(src);
+    res.json({ ok: true, ...result });
+  } catch (e: any) {
+    res.json({ ok: false, error: e?.message ?? String(e) });
+  }
+});
