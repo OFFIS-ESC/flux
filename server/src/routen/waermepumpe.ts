@@ -12,6 +12,7 @@ import { validateFormula } from "../formula.js";
 import { buildCurveJson, HEISHA_COMMANDS, HEISHA_CURVE_READ, HEISHA_PROFILE_MAP, sendHeishaCommands } from "../heishaControl.js";
 import { HEISHA_CATALOG, HEISHA_DEFAULT_NAMES } from "../heishamon.js";
 import { getLastRead, getSources, isStale, powerOf } from "../poller.js";
+import { WP_BEDIENEN } from "../rechte.js";
 import { pumpeLeistungW } from "../sources.js";
 import { aggregateWpKpi, aggregateWpKpiRaw, backfillWpKpi } from "../wpkpi.js";
 import { istSchedulerAktiv, schalteFahrplan, setSchedulerAktiv } from "../wpScheduler.js";
@@ -33,7 +34,7 @@ router.get("/api/heishamon/control", (_req, res) => {
   const wp = getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
   res.json({
     ok: true,
-    commands: HEISHA_COMMANDS,
+    commands: HEISHA_COMMANDS.map((c) => (WP_BEDIENEN.has(c.set) ? c : { ...c, nurVerwalter: true })),
     controlEnabled: wp?.heishaControlEnabled === true,
     serie: wp?.heishaSerie ?? "J",
     zonen: wp?.heishaZonen ?? 1,

@@ -8,7 +8,7 @@ import { useRoute } from "./useRoute";
 import { Menu } from "./Menu";
 import { Diagram } from "./Diagram";
 import { StoerungsBanner, Verbindung } from "./Stoerungen";
-import { Meldung, type Rueckmeldung } from "./ui/Bausteine";
+import { Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { UpdateBanner } from "./UpdateKarte";
 import { EinrichtungPage, Einstieg } from "./EinrichtungPage";
 import { RunningRuleTiles } from "./RunningRuleTiles";
@@ -57,12 +57,13 @@ import { Anmeldung } from "./Anmeldung";
 import { ZugriffPage } from "./ZugriffPage";
 import "./app.css";
 import "./ui/ui.css";
+import { darf, darfSeite, useIch } from "./rechte";
 
 export default function App() { return <Anmeldung><Oberflaeche /></Anmeldung>; }
 
 function Oberflaeche() {
   const { state, connected, attempts } = useLiveState();
-  const [route, navigate] = useRoute();
+  const [route, navigate] = useRoute(), ich = useIch(), verwalter = darf("verwalten", undefined, ich);
   const [menuOpen, setMenuOpen] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
@@ -114,8 +115,8 @@ function Oberflaeche() {
 
       <main className="content">
         <Verbindung connected={connected} stand={state.time} />
-        <Fehlergrenze key={route}>
-        {route === "" && <><StoerungsBanner alle={state.stoerungen ?? []} /><UpdateBanner navigate={navigate} /><Einstieg leer={!(state.sources ?? []).length} navigate={navigate} /><Diagram state={state} /><RunningRuleTiles /></>}
+        {!darfSeite(route, ich) ? <Seite titel="Kein Zugriff"><p>Für diese Seite fehlt dir die Berechtigung. Ein Verwalter kann sie dir unter „Zugriffsschutz“ geben.</p></Seite> : <Fehlergrenze key={route}>
+        {route === "" && <><StoerungsBanner alle={state.stoerungen ?? []} />{verwalter && <UpdateBanner navigate={navigate} />}{verwalter && <Einstieg leer={!(state.sources ?? []).length} navigate={navigate} />}<Diagram state={state} /><RunningRuleTiles /></>}
         {route === "verbraucher" && <VerbraucherPage state={state} />}
         {route === "wp-energiefluss" && <WpEnergieflussPage />}
         {(route === "wp-monitoring" || route === "waermepumpe") && <WpAuswertungPage />}
@@ -161,7 +162,7 @@ function Oberflaeche() {
         {route === "hilfe-auswertung" && <HilfeAuswertungPage />}
         {route === "hilfe-api" && <HilfeApiPage />}
         {route === "hilfe-ueber" && <HilfeUeberPage />}
-        </Fehlergrenze>
+        </Fehlergrenze>}
         <Meldung m={m} onZu={zu} />
       </main>
     </div>

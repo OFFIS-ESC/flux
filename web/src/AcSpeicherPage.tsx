@@ -10,6 +10,7 @@ import { monatText } from "./MonthNav";
 import { Karte, Kennzahl, Kennzahlen, Legende, Seite, Symbol, Umschalter, Weblinks, Werteliste, Zahlwahl } from "./ui/Bausteine";
 import { BalkenDiagramm } from "./ui/Diagramm";
 import { VonBis, isoLokal } from "./ui/zeitraum";
+import { darf, Nur, Sperre } from "./rechte";
 
 type Wert = number | string | boolean;
 interface Speicher {
@@ -101,7 +102,7 @@ export function AcSpeicherPage() {
     else { const n = tausche(dc, "DC"); setDc(n); body = { dcOrder: n.map((x) => x.id) }; }
     void befehl("api/speicher/reorder", body, "Reihenfolge nicht gespeichert");
   };
-  const hoch = (art: "ac" | "dc", i: number, label: string) => ordnen && i > 0 && (
+  const hoch = (art: "ac" | "dc", i: number, label: string) => ordnen && darf("verwalten") && i > 0 && (
     <button type="button" className="ui-btn ui-btn-quad" aria-label={`${label} nach vorn`} title="Nach vorn" onClick={() => verschiebe(art, i)}><Symbol name="hoch" /></button>
   );
   const meldung = (id: string) => msg[id] && <p role="status" className={msg[id].ok ? "ui-gut" : "ui-fehler"} style={{ marginTop: 8 }}>{msg[id].text}</p>;
@@ -196,12 +197,12 @@ export function AcSpeicherPage() {
                 )}
                 {sp.device && <p className="ui-neben" style={{ marginTop: 8 }}>{sp.device.model ?? "Modell unbekannt"}, Firmware {sp.device.firmware ?? "unbekannt"}, IP {sp.device.ip ?? "unbekannt"}</p>}
               </div>
-              <div>
+              <Sperre ab="bedienen">
                 {sp.switchable && schalter(sp.sourceId, "Ausgang", sp.switchSourceId ?? sp.sourceId, sp.switchChannel ?? 0, sp.switchState ?? null)}
                 {st}
                 {sp.control === "none" && !sp.switchable && <p className="ui-neben">Über {sp.connection.toUpperCase()} nur zum Ablesen angebunden.</p>}
                 {meldung(sp.sourceId)}
-              </div>
+              </Sperre>
             </div>
             {sp.modules && sp.modules.length > 0 && (
               <>
@@ -246,7 +247,7 @@ export function AcSpeicherPage() {
 
       {mehrere && <div><button type="button" className="ui-btn" aria-pressed={ordnen} onClick={() => setOrdnen(!ordnen)}>{ordnen ? "Reihenfolge fertig" : "Reihenfolge ändern"}</button></div>}
       <SpeicherVerluste />
-      <BalancerLog />
+      <Nur ab="verwalten"><BalancerLog /></Nur>
       <Weblinks roles="acBattery" titel="Weboberflächen der Speicher" weitere={dc.flatMap((s) => s.links.map((l) => ({ ...l, geraet: s.label })))} />
     </Seite>
   );

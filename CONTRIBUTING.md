@@ -62,6 +62,12 @@ cd web && npx tsc --noEmit -p . && npm run build
 4. Ist das Repository bei Zenodo eingeschaltet, archiviert Zenodo die Version und vergibt
    eine DOI. Die Angaben dafür stehen in `.zenodo.json`.
 
+### Neue Schnittstellen und Berechtigungen
+
+Eine neue Adresse unter `/api/` ist zunächst nur für Verwalter offen. Soll sie auch mit „Ansehen“ oder „Bedienen“
+erreichbar sein, trage sie in `server/src/rechte.ts` ein und prüfe, ob die Antwort Zugangsdaten, Adressen oder
+persönliche Angaben enthält. Neue Seiten kommen in `web/src/rechte.tsx`, wenn sie mehr als „Ansehen“ brauchen.
+
 ### Pakete signieren
 
 FLUX spielt über die Oberfläche nur Pakete ein, die mit dem Schlüssel des Projekts unterschrieben

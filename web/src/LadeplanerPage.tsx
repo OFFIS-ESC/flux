@@ -11,6 +11,7 @@ import { LadeplanerAngaben } from "./LadeplanerAngaben";
 import { LadeplanerPlan } from "./LadeplanerPlan";
 import { DEFAULT, EMBED, FARBEN, LEER, eur, migrate, migrateBook, uid } from "./ladeplanerDaten";
 import { sende } from "./wpSteuerung";
+import { darf } from "./rechte";
 
 const kopie = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const breitGenug = () => window.matchMedia("(min-width: 1150px)").matches;
@@ -56,7 +57,7 @@ export function LadeplanerPage() {
 
   // Speichern kurz nach der letzten Änderung, beim Verlassen der Seite sofort.
   const speichere = useCallback(async (b: any) => { offen.current = null; const j = await sende("api/ladeplaner/config", { book: b }); if (!j.ok) setM({ ok: false, text: `Nicht gespeichert: ${j.error}` }); }, []);
-  useEffect(() => { if (!book || !geaendert.current) return; offen.current = book; const t = setTimeout(() => speichere(book), 700); return () => clearTimeout(t); }, [book, speichere]);
+  useEffect(() => { if (!book || !geaendert.current || !darf("verwalten")) return; offen.current = book; const t = setTimeout(() => speichere(book), 700); return () => clearTimeout(t); }, [book, speichere]);
   useEffect(() => {
     const f = () => { if (offen.current) { fetch("api/ladeplaner/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ book: offen.current }), keepalive: true }).catch(() => {}); offen.current = null; } };
     window.addEventListener("pagehide", f); return () => { window.removeEventListener("pagehide", f); f(); };

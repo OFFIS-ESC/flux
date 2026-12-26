@@ -50,7 +50,7 @@ export function HilfeApiPage() {
     <Seite titel="API-Endpunkte" info={<p>Über diese Adressen können andere Programme Werte aus FLUX lesen oder etwas auslösen. Die Antworten sind JSON. Ein Klick auf einen lesenden Endpunkt öffnet ihn in einem neuen Tab, Parameter kannst du dort in der Adresszeile ändern.</p>}>
       <Umschalter label="Art" optionen={[{ v: "lesen", l: "Lesen" }, { v: "aendern", l: "Ändern" }]} wert={art} onChange={setArt} />
       <TextFeld label="Suche" wert={text} platzhalter="zum Beispiel pv oder speicher" onChange={setText} />
-      {art === "aendern" && <Hinweisbox>Diese Aufrufe speichern, schalten oder löschen etwas. Ohne Passwort kann das jedes Gerät im Heimnetz. Mit eingeschaltetem Zugriffsschutz brauchen Programme dafür einen Schlüssel mit dem Recht „Alles lesen und schalten“.</Hinweisbox>}
+      {art === "aendern" && <Hinweisbox>Diese Aufrufe speichern, schalten oder löschen etwas. Ohne Passwort kann das jedes Gerät im Heimnetz. Mit eingeschaltetem Zugriffsschutz brauchen Programme dafür einen Schlüssel mit dem Recht „Lesen und schalten“ oder „Alles, auch Einstellungen ändern“.</Hinweisbox>}
       <Filter.Provider value={{ art, suche: text.trim().toLowerCase() }}>
       <ApiGroup
         title="Live-Zustand & System"
@@ -175,6 +175,7 @@ export function HilfeApiPage() {
           { path: "/api/source/datapoints", params: "sourceId", sample: "/api/source/datapoints?sourceId=air1", desc: "Verfügbare Datenpunkte einer Quelle (für die Persistierungs-Auswahl)." },
           { path: "/api/mqtt/status", desc: "Status des eingebauten MQTT-Brokers (Port 1883)." },
           { path: "/api/mqtt/topics", desc: "Empfangene MQTT-Topics mit Nachrichtenzahl und Zeitpunkt." },
+          { path: "/api/auth/verlauf", desc: "Die letzten 100 Schaltvorgänge mit Namen. Nur für angemeldete Verwalter." },
           { path: "/api/mqtt/schutz", desc: "Anmeldung am MQTT-Broker: Stufe, Zugänge ohne Passwörter und gesehene Geräte. Nur mit Anmeldung, nicht mit einem Zugangsschlüssel." },
           { path: "/api/access/log", params: "limit=N", sample: "/api/access/log?limit=200", desc: "Zugangskontrolle: Protokoll empfangener Karten/PINs mit Ergebnis." },
           { path: "/api/access/status", desc: "Zugangskontrolle: Online-Status der Reader und letztes Ereignis." },
@@ -437,6 +438,9 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/resetDrosselungen", desc: "Drosselungs-Tracking zurücksetzen." },
           { method: "POST", path: "/api/logs/level", desc: "Log-Level setzen." },
           { method: "DELETE", path: "/api/logs", desc: "Protokoll löschen." },
+          { method: "POST", path: "/api/auth/nutzer", desc: "Nutzer anlegen (name, stufe: ansehen, bedienen, verwalten, extras: kameras, zugang, standort, passwort). Nur für angemeldete Verwalter." },
+          { method: "POST", path: "/api/auth/nutzer/:id", desc: "Nutzer ändern, nur die angegebenen Felder." },
+          { method: "DELETE", path: "/api/auth/nutzer/:id", desc: "Nutzer löschen und abmelden." },
           { method: "POST", path: "/api/mqtt/schutz", desc: "Stufe einstellen (stufe: aus, zugang, alle)." },
           { method: "POST", path: "/api/mqtt/schutz/zugang", desc: "Zugang für ein Gerät anlegen (name, leser). Die Antwort enthält einmalig das Passwort." },
           { method: "POST", path: "/api/mqtt/schutz/zugang/:id/passwort", desc: "Neues Passwort für einen Zugang erzeugen." },

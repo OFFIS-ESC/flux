@@ -6,6 +6,7 @@ import { nf } from "./chartUtils";
 import { HeizkurvenEditor } from "./HeizkurvenEditor";
 import { Hinweisbox, Karte, Meldung, Seite, Wahlzeile, Weblinks, Zahlwahl, type Rueckmeldung } from "./ui/Bausteine";
 import { EINHEITEN, name, sende, useSteuerung, wertText, type HeishaBefehl } from "./wpSteuerung";
+import { darf, Nur } from "./rechte";
 
 const zeit = (ts: string) => new Date(ts).toLocaleString("de-DE", { day: "numeric", month: "numeric", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 // Kurze Erläuterungen dort, wo der Name allein nicht reicht.
@@ -62,7 +63,7 @@ export function WpSteuerungPage() {
       </Zahlwahl>
     );
   };
-  const gruppe = (g: string) => (stand?.commands ?? []).filter((c) => c.gruppe === g && c.kind !== "json" && (!c.serie || c.serie === stand!.serie) && (!c.nurZwei || stand!.zonen >= 2)).map(zeile);
+  const gruppe = (g: string) => (stand?.commands ?? []).filter((c) => c.gruppe === g && c.kind !== "json" && (!c.serie || c.serie === stand!.serie) && (!c.nurZwei || stand!.zonen >= 2) && (!c.nurVerwalter || darf("verwalten"))).map(zeile);
 
   return (
     <Seite titel="Wärmepumpe Steuerung" info={<>
@@ -89,7 +90,7 @@ export function WpSteuerungPage() {
               </div>
             </Karte>
           </div>
-          <HeizkurvenEditor kurve={stand.kurve} frei={!gesperrt} melde={setMeldung} neuLaden={laden} />
+          <Nur ab="verwalten"><HeizkurvenEditor kurve={stand.kurve} frei={!gesperrt} melde={setMeldung} neuLaden={laden} />
           <details className="ui-karte ui-klapp">
             <summary>Einstellungen sichern und wiederherstellen</summary>
             <p className="ui-neben">Ein Profil enthält Betriebsart, Temperaturen, Heizkurve und Wochenfahrplan. Sichern geht auch ohne freigeschaltete Steuerung.</p>
@@ -109,7 +110,7 @@ export function WpSteuerungPage() {
             <summary>Regelung und Service</summary>
             <Hinweisbox>Diese Werte beeinflussen das Regelverhalten. Falsche Einstellungen können Effizienz und Komfort verschlechtern.</Hinweisbox>
             <div className="ui-spalten"><div className="ui-reihen">{gruppe("regelung")}</div><div className="ui-reihen">{gruppe("service")}</div></div>
-          </details>
+          </details></Nur>
           <details className="ui-karte ui-klapp">
             <summary>Auf Normalzustand zurücksetzen</summary>
             <p>Falls eine Einstellung nicht funktioniert: Die Wärmepumpe wird eingeschaltet und auf Heizen mit Warmwasser gestellt. Leisemodus, hohe Leistung und Urlaubsmodus gehen aus, ebenso der Fahrplan. Die Heizkurve bleibt unverändert.</p>

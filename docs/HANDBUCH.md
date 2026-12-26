@@ -427,6 +427,26 @@ erhalten eigene Schlüssel, entweder als `?schluessel=…` in der Adresse oder a
 `Authorization: Bearer …`. Passwort vergessen: im Ordner `server` den Befehl
 `npm run passwort-zuruecksetzen` aufrufen.
 
+### Nutzer und Berechtigungen
+
+Unter *Nutzer* legt ein Verwalter weitere Personen an. Ab dem zweiten Nutzer fragt FLUX beim Anmelden auch nach dem
+Namen. Der erste heißt „Verwalter“, das lässt sich ändern.
+
+| Stufe | Darf |
+| --- | --- |
+| Ansehen | Werte und Auswertungen |
+| Bedienen | zusätzlich Geräte schalten, Wallbox und Speicher bedienen, Warmwasser aufheizen, Regeln starten |
+| Verwalten | alles, auch Quellen, Regeln, Tarife, Energy Sharing, Zugänge, Nutzer und Updates |
+
+Einzeln dazu kommen *Kameras*, *Türschloss und Alarmanlage* und *Standort des Autos*. Ohne das zweite lassen sich auch
+Regeln nicht starten, die Schloss oder Alarmanlage schalten. PINs und Karten sehen nur Verwalter.
+
+Achtung bei Türöffnern an einem gewöhnlichen Schaltausgang: FLUX hält sie für ein normales Gerät, mit *Bedienen* lassen
+sie sich schalten.
+
+*Wer hat was geschaltet?* zeigt die letzten Schaltvorgänge. Hat jemand sein Passwort vergessen, setzt ein Verwalter ein
+neues. Nutzer sind in den exportierten Einstellungen nicht enthalten.
+
 ### Geräte am MQTT-Broker
 
 Geräte, die per MQTT an FLUX senden, melden sich nicht mit dem Passwort von FLUX an, sondern mit eigenen Zugängen. Ab

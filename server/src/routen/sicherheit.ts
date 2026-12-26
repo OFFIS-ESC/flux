@@ -7,6 +7,7 @@ import { Router } from "express";
 import { getAllReaderStatus } from "../accessreader.js";
 import { getAllHubSubDevices, getHubSnapshot, loeseSirenAus, schalteHub, setAlarmModus } from "../ccu.js";
 import * as db from "../db.js";
+import { hat, rechteVon } from "../rechte.js";
 import { getMqttClientAnzahl, getMqttClients, istBrokerAktiv } from "../mqttbroker.js";
 import { getExternalBrokerStatus } from "../mqttExtClient.js";
 import { getSources } from "../poller.js";
@@ -198,7 +199,9 @@ router.get("/api/securityspy/recording", (req, res) => {
 });
 
 // --- Homematic CCU: Untergeräte-Liste + Datenpunkt schalten ---
-router.get("/api/ccu/devices", (_req, res) => {
+router.get("/api/ccu/devices", (req, res) => {
+  // Türschloss und Alarmanlage sieht nur, wer dafür freigegeben ist.
+  if (!hat(rechteVon(req), "zugang")) return res.json({ ok: true, devices: getAllHubSubDevices().filter((d) => d.kind !== "lock"), alarm: {}, automatisierungen: {} });
   // Untergeräte + Alarm-Zustand + Automatisierungen je CCU-Quelle.
   const alarmProQuelle: Record<string, unknown> = {};
   const autoProQuelle: Record<string, unknown> = {};

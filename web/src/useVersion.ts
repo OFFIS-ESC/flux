@@ -2,6 +2,7 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { useEffect, useState } from "react";
+import { darf } from "./rechte";
 
 // Lädt die Anwendungsversion einmal vom Server (/api/version) und cached sie
 // modulweit, damit mehrere Aufrufer nicht mehrfach anfragen.
@@ -49,7 +50,7 @@ function setzeUpdate(s: UpdateStand): void {
   update = s; hoerer.forEach((h) => h());
 }
 async function ladeUpdate(): Promise<void> {
-  window.clearTimeout(uhr);
+  window.clearTimeout(uhr); if (!darf("verwalten")) return; // Updates sehen nur Verwalter
   try { const r = await fetch("api/update"), j = r.ok ? await r.json() : null; if (j?.einspielen) setzeUpdate(j); } catch { /* startet gerade neu */ }
   window.clearTimeout(uhr); if (hoerer.size) uhr = window.setTimeout(ladeUpdate, update?.einspielen.lauf ? 1500 : 60_000);
 }

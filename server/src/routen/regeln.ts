@@ -6,6 +6,7 @@
 import { Router } from "express";
 import { DETEKTOR_NAMEN } from "../anomaly.js";
 import * as db from "../db.js";
+import { rechteVon } from "../rechte.js";
 import { sendNtfyTest, sendNtfyTestChannel } from "../notify.js";
 import { getActionStatus, getConditionStatus, getRuleActive, getRuleActiveSince, manualTrigger, PUSH_VARIABLES } from "../rules.js";
 
@@ -47,8 +48,10 @@ router.post("/api/rules/trigger-daily-test", (_req, res) => {
 });
 
 // --- Automatisierungsregeln ---
-router.get("/api/rules", (_req, res) => {
+router.get("/api/rules", (req, res) => {
   const rules = db.loadRules();
+  // Für die Kacheln genügt der Name. Was eine Regel prüft und schaltet, sehen nur Verwalter.
+  if (rechteVon(req).stufe !== "verwalten") return res.json(rules.map((r) => ({ id: r.id, name: r.name, enabled: r.enabled })));
   const status = getConditionStatus();
   const actStatus = getActionStatus();
   // Regeln mit Live-Status (aktiv? Bedingungen grün/rot, Aktions-Zielzustände) anreichern.

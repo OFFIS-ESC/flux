@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { Stoerung } from "./types";
 import { Hinweisbox, Karte, Klappzeile, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
+import { darf, darfSeite } from "./rechte";
 
 const zeit = (ms: number) => { const d = new Date(ms), heute = d.toDateString() === new Date().toDateString(); return heute ? `${d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr` : `${d.toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr`; };
 const FARBE = { fehler: "#c62f26", warnung: "#c77f14" };
@@ -32,9 +33,9 @@ export function StoerungsKarte({ alle, melde }: { alle: Stoerung[]; melde: (m: R
       {s.tun && <p className="st-text"><b>Das hilft:</b> {s.tun}</p>}
       <Werteliste zeilen={[!!s.detail && ["Meldung", s.detail], !!s.ereignis && s.anzahl > 1 && ["Aufgetreten", `${s.anzahl}-mal, zuerst ${zeit(s.seit)}`]]} />
       <div className="ui-reihe ui-abstand">
-        {s.seite && SEITE[s.seite] && <a className="ui-btn" href={`#/${s.seite}`}>{SEITE[s.seite]}</a>}
-        {s.ereignis && <button type="button" className="ui-btn" onClick={() => tue("api/stoerungen/erledigt", { id: s.id })}>Erledigt</button>}
-        <button type="button" className="ui-btn" onClick={() => tue("api/stoerungen/stumm", { id: s.id, an: !s.stumm })}>{s.stumm ? "Wieder melden" : "Nicht mehr melden"}</button>
+        {s.seite && SEITE[s.seite] && darfSeite(s.seite) && <a className="ui-btn" href={`#/${s.seite}`}>{SEITE[s.seite]}</a>}
+        {s.ereignis && darf("bedienen") && <button type="button" className="ui-btn" onClick={() => tue("api/stoerungen/erledigt", { id: s.id })}>Erledigt</button>}
+        {darf("verwalten") && <button type="button" className="ui-btn" onClick={() => tue("api/stoerungen/stumm", { id: s.id, an: !s.stumm })}>{s.stumm ? "Wieder melden" : "Nicht mehr melden"}</button>}
       </div>
     </Klappzeile>
   );

@@ -7,7 +7,7 @@ import type { Rueckmeldung } from "./ui/Bausteine";
 // Gemeinsame Daten und Texte der Wärmepumpen-Steuerung über HeishaMon.
 export interface HeishaBefehl {
   set: string; label: string; kind: string; min?: number; max?: number; enumValues?: number[];
-  beschreibung: string; serie?: string; nurZwei?: boolean; gruppe: string;
+  beschreibung: string; serie?: string; nurZwei?: boolean; nurVerwalter?: boolean; gruppe: string;
 }
 export interface Kurve {
   targetHigh: number | null; targetLow: number | null; outsideHigh: number | null; outsideLow: number | null;

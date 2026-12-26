@@ -8,6 +8,7 @@ import { DEMO, PORT } from "../config.js";
 import * as db from "../db.js";
 import { ergebnisGesehen, spieleEin } from "../einspielen.js";
 import { broadcast, getDiagnostics, getState, subscribe } from "../poller.js";
+import { filtereState, rechteVon } from "../rechte.js";
 import { OhneSignatur } from "../signatur.js";
 import { blendeAus, setzeUpdateSuche, spieleNeuesteEin, sucheUpdate, updateStand } from "../updates.js";
 import { getStoerungen, hakeAb, schalteStumm } from "../stoerungen.js";
@@ -17,6 +18,7 @@ export const router = Router();
 
 // --- SSE: Live-State-Stream ---
 router.get("/api/stream", (req, res) => {
+  const r = rechteVon(req);
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache",
@@ -25,10 +27,10 @@ router.get("/api/stream", (req, res) => {
   res.flushHeaders();
 
   // sofort aktuellen State senden
-  res.write(`data: ${JSON.stringify(getState())}\n\n`);
+  res.write(`data: ${JSON.stringify(filtereState(getState(), r))}\n\n`);
 
   const unsubscribe = subscribe((state) => {
-    res.write(`data: ${JSON.stringify(state)}\n\n`);
+    res.write(`data: ${JSON.stringify(filtereState(state, r))}\n\n`);
   });
 
   // Heartbeat gegen Timeouts
@@ -41,13 +43,13 @@ router.get("/api/stream", (req, res) => {
 });
 
 // einmaliger State-Abruf (z.B. für initiales Laden ohne SSE)
-router.get("/api/state", (_req, res) => res.json(getState()));
+router.get("/api/state", (req, res) => res.json(filtereState(getState(), rechteVon(req))));
 
 // Diagnose: warum läuft die kWh-Aggregation (noch) nicht?
 router.get("/api/diag", (_req, res) => res.json(getDiagnostics()));
 
 // Störungen: ansehen, abhaken, stummschalten
-router.get("/api/stoerungen", (_req, res) => res.json({ ok: true, stoerungen: getStoerungen() }));
+router.get("/api/stoerungen", (req, res) => res.json({ ok: true, stoerungen: rechteVon(req).stufe === "verwalten" ? getStoerungen() : getStoerungen().map(({ detail: _d, ...s }) => s) }));
 router.post("/api/stoerungen/erledigt", (req, res) => { const ok = hakeAb(String(req.body?.id ?? "")); broadcast(); res.status(ok ? 200 : 409).json(ok ? { ok } : { ok, error: "Diese Störung besteht noch. Du kannst sie stummschalten." }); });
 router.post("/api/stoerungen/stumm", (req, res) => { const id = String(req.body?.id ?? ""); if (!id) return void res.status(400).json({ ok: false, error: "id fehlt" }); schalteStumm(id, req.body?.an !== false); broadcast(); res.json({ ok: true }); });
 // Fehler in der Oberfläche landen im Protokoll. Sonst sieht sie nur, wer die Konsole öffnet.

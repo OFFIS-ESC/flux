@@ -2,6 +2,22 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v758
+
+**Nutzer und Berechtigungen**
+
+- Mehrere Nutzer mit eigenem Namen und Passwort, unter *Einstellungen, Zugriffsschutz*. Drei Stufen: *Ansehen*,
+  *Bedienen* (schalten, Wallbox, Warmwasser, Regeln starten) und *Verwalten* (alles).
+- Kameras, Türschloss mit Alarmanlage und der Standort des Autos sind eigens freizugeben.
+- *Wer hat was geschaltet?* zeigt die letzten Schaltvorgänge mit Namen.
+- Zugangsschlüssel für Programme gibt es jetzt auch mit „Lesen und schalten“, ohne Zugriff auf Einstellungen.
+- Wer bisher angemeldet war, bleibt es und ist Verwalter. Solange es nur einen Nutzer gibt, ändert sich beim
+  Anmelden nichts.
+
+**Behoben**
+
+- Beim Ändern des Passworts konnte die Bestätigung ausbleiben, obwohl es geändert war.
+
 ## v757
 
 **MQTT-Broker absichern**

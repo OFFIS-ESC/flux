@@ -9,6 +9,7 @@ import { ChartDownloadButton } from "./ChartDownloadButton";
 import { Karte, Kennzahl, Kennzahlen, Legende, Seite, Umschalter, Weblinks } from "./ui/Bausteine";
 import { ZeitDiagramm, type ZeitLinie } from "./ui/Diagramm";
 import { isoLokal } from "./ui/zeitraum";
+import { darf } from "./rechte";
 
 interface Reihe { label: string; unit: string; points: Array<{ t: string; v: number }> }
 interface Kpi { waermeKwh: number; energieKwh: number; cop: number | null; takte: number; kompressorH: number; abtauungen: number }
@@ -73,7 +74,7 @@ export function WpTagesverlaufPage() {
     const neu = { visible, axisOf: prefs?.axisOf ?? {} };
     setPrefs(neu);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { void befehl("api/waermepumpe/prefs", neu, "Auswahl nicht gespeichert"); }, 500);
+    if (darf("verwalten")) timer.current = setTimeout(() => { void befehl("api/waermepumpe/prefs", neu, "Auswahl nicht gespeichert"); }, 500);
   };
 
   const [von, bis] = useMemo<[number, number]>(() => (aus === "frei" ? frei : aus === "tag" ? [0, 1440] : aus === "betrieb" ? betrieb(da ?? [], heute) : [Number(aus) * 60, Number(aus) * 60 + 360]), [aus, frei, da, heute]);

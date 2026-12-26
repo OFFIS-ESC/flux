@@ -4,6 +4,7 @@
 import { befehl } from "./wpSteuerung";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { darf } from "./rechte";
 
 // Wiederverwendbare Drag&Drop-Sortierung für Kachel-Raster.
 //
@@ -114,7 +115,7 @@ export function SortableGrid({
   sortMode?: boolean;
 }) {
   const { order, save } = useTileOrder(bereich);
-  const aktiv = !!sortMode && !disabled;
+  const aktiv = !!sortMode && !disabled && darf("verwalten");
   // Lokale Reihenfolge der IDs (für flüssiges Ziehen ohne Server-Roundtrip).
   // Startwert direkt aus der (ggf. schon bekannten) Reihenfolge, damit der erste
   // Bildaufbau nicht erst in Standard-Reihenfolge erscheint.

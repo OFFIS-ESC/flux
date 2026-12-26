@@ -9,6 +9,7 @@ import { Blaettern, Karte, Kennzahl, Kennzahlen, Legende, Punkt, Seite, Umschalt
 import { ZeitDiagramm, type ZeitLinie } from "./ui/Diagramm";
 import { WP_FARBEN } from "./ui/farben";
 import { useZeitraum } from "./ui/zeitraum";
+import { Nur } from "./rechte";
 
 // Kennzahlen der Warmwassererzeugung und Temperaturverlauf des Speichers.
 interface WwKpi {
@@ -161,7 +162,7 @@ export function WarmwasserPage() {
           </div>
         )}
       </Karte>
-      <details className="ui-karte ui-klapp" open={edit} onToggle={(e) => { const o = e.currentTarget.open; if (o && !edit) { setText(formel.formel ?? sw?.formel ?? ""); setFehler(null); } setEdit(o); }}>
+      <Nur ab="verwalten"><details className="ui-karte ui-klapp" open={edit} onToggle={(e) => { const o = e.currentTarget.open; if (o && !edit) { setText(formel.formel ?? sw?.formel ?? ""); setFehler(null); } setEdit(o); }}>
         <summary>Formel für die gespeicherte Wärme</summary>
         <p className="ui-neben" style={{ marginBottom: 6 }}>T_u ist die untere, T_o die obere Temperatur in °C. Ergebnis in kWh.</p>
         <input className="ui-textfeld" type="text" aria-label="Formel" value={text} spellCheck={false} onChange={(e) => setText(e.target.value)} />
@@ -170,7 +171,7 @@ export function WarmwasserPage() {
           <button type="button" className="ui-btn" onClick={speichern}>Speichern</button>
           {formel.standard && <button type="button" className="ui-btn" onClick={() => setText(formel.standard)}>Standard einsetzen</button>}
         </div>
-      </details>
+      </details></Nur>
       <Weblinks roles="waterTank,heater" titel="Weboberflächen der Warmwassererzeuger" />
     </Seite>
   );

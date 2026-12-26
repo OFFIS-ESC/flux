@@ -6,6 +6,7 @@
 import { Router } from "express";
 import { getAllAirStates } from "../airsensor.js";
 import * as db from "../db.js";
+import { hat, rechteVon } from "../rechte.js";
 import {
   evccSetAlwaysCharge, evccSetLimitSoc, evccSetMaxCurrent, evccSetMinCurrent, evccSetMode, evccSetPhases,
   getAllEvccStates, readEvccSessions,
@@ -180,7 +181,7 @@ router.post("/api/smgw/test", async (req, res) => {
 });
 
 // --- Fahrzeugdaten (Pleos / Hyundai-Kia-Genesis) ---
-router.get("/api/vehicle/devices", (_req, res) => {
+router.get("/api/vehicle/devices", (req, res) => {
   const devices = getSources()
     .filter((q) => q.role === "pleosVehicle" && q.enabled !== false)
     .map((q) => {
@@ -199,7 +200,7 @@ router.get("/api/vehicle/devices", (_req, res) => {
         odometerKm: s?.odometerKm ?? null, charging: s?.charging ?? null, pluggedIn: s?.pluggedIn ?? null, limitSoc: s?.limitSoc ?? null,
       };
     });
-  res.json({ ok: true, devices });
+  res.json({ ok: true, devices: hat(rechteVon(req), "standort") ? devices : devices.map((d) => ({ ...d, lat: null, lon: null, persistPos: false })) });
 });
 // Diagnose: rohe Pleos-Teilantworten (um die echten Feldnamen zu sehen, falls
 // Werte leer bleiben). Zeigt die zuletzt abgerufenen Rohdaten je Quelle.

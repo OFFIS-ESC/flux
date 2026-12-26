@@ -8,6 +8,7 @@ import { useUpdate, useVersion } from "./useVersion";
 import { BottomNav } from "./BottomNav";
 import { DesignWahl, GroessenWahl } from "./ui/Bausteine";
 import markeUrl from "./flux-marke.png";
+import { darfSeite, useIch } from "./rechte";
 
 // Menü-Knoten: ein Eintrag im Baum. Hat er `children`, ist er eine Gruppe,
 // sonst eine Seite (Blatt). Die Hierarchie ist beliebig tief – Gruppen können
@@ -232,7 +233,9 @@ export function Menu({
     window.addEventListener("menuconfigchanged", load);
     return () => window.removeEventListener("menuconfigchanged", load);
   }, []);
-  const ITEMS = applyMenuConfig(defaults, menuConfig);
+  const ich = useIch();
+  const erlaubt = (l: MenuNode[]): MenuNode[] => l.flatMap((n) => (n.children ? ((k) => (k.length ? [{ ...n, children: k }] : []))(erlaubt(n.children)) : darfSeite(n.id, ich) ? [n] : []));
+  const ITEMS = erlaubt(applyMenuConfig(defaults, menuConfig));
 
   // Anfangs sind die Bereiche zugeklappt, der Bereich der offenen Seite klappt auf.
   const [expanded, setExpanded] = useState<Set<string>>(
@@ -318,7 +321,8 @@ export function Menu({
 
         <div className="sidebar-groesse">Größe auf diesem Gerät<GroessenWahl /></div>
         <div className="sidebar-groesse">Ansicht auf diesem Gerät<DesignWahl /></div>
-        {update?.verfuegbar && <a className="sidebar-update" href="#/hilfe-ueber" onClick={(e) => { e.preventDefault(); go("hilfe-ueber"); }}>Version {update.neueste} ist verfügbar</a>}
+        {update?.verfuegbar && ich.stufe === "verwalten" && <a className="sidebar-update" href="#/hilfe-ueber" onClick={(e) => { e.preventDefault(); go("hilfe-ueber"); }}>Version {update.neueste} ist verfügbar</a>}
+        {ich.name && <a className="sidebar-ich" href="#/zugriff" onClick={(e) => { e.preventDefault(); go("zugriff"); }}>Angemeldet als {ich.name}</a>}
         <div className="sidebar-footer">
           <a href="http://www.offis.de" target="_blank" rel="noopener noreferrer" className="sidebar-footer-logo" title="OFFIS – www.offis.de">
             <OffisLogo />

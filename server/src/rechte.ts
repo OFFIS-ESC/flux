@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Was darf wer? Drei Stufen, dazu drei Bereiche, die eigens freizugeben sind.
+//
+//   ansehen    Werte und Auswertungen
+//   bedienen   zusätzlich Geräte schalten und Regeln starten
+//   verwalten  alles, auch Quellen, Regeln, Zugänge und Updates
+//
+// Es gilt eine Positivliste: Was hier nicht steht, dürfen nur Verwalter. Eine neue Schnittstelle
+// ist damit zunächst gesperrt, bis sie jemand bewusst zuordnet (test/rechte.test.ts).
+
+import type { NextFunction, Request, Response } from "express";
+import type { FullState } from "./types.js";
+
+export type Stufe = "ansehen" | "bedienen" | "verwalten";
+export const EXTRAS = ["kameras", "zugang", "standort"] as const; // Kameras, Türschloss und Alarmanlage, Standort des Autos
+export type Extra = (typeof EXTRAS)[number];
+export interface Rechte { stufe: Stufe; extras: Extra[]; name: string; nutzer: string | null }
+export const VOLL: Rechte = { stufe: "verwalten", extras: [...EXTRAS], name: "", nutzer: null };
+
+const vergeben = new WeakMap<object, Rechte>();
+export const setzeRechte = (req: object, r: Rechte): void => { vergeben.set(req, r); };
+// Ohne Eintrag ist der Zugriffsschutz aus, dann darf jeder alles.
+export const rechteVon = (req: object): Rechte => vergeben.get(req) ?? VOLL;
+export const hat = (r: Rechte, e: Extra): boolean => r.stufe === "verwalten" || r.extras.includes(e);
+
+const muster = (l: string): RegExp => new RegExp(`^/api/(${l.trim().split(/\s+/).map((x) => x.replace(/:id/g, "[^/]+").replace(/\*$/, ".*")).join("|")})/?$`, "i");
+const LESEN = muster(`state stream version stoerungen switchable source-links overviewtiles tileorder tilefolders menu menu/expanded rules rules/running rooms
+  hue/devices ccu/devices klima/devices vallox/devices prusa/devices air/devices air/verlauf evcc/devices evcc/sessions fuel/devices fuel/history vehicle/devices
+  acspeicher/status acspeicher/modbus-list acspeicher/modbus/control-status dcspeicher/status marstek/status speicherverluste
+  history/all viertelstunden spotpreise spotpreise/dates spotpreise/latest boerse/statistik co2/config co2/tag co2/bilanz abrechnung tarifvergleich
+  pv/day pv/month pvanlagen/prognose pvanlagen/prognose/historie pvanlagen/prognose/verlauf pvanlagen/prognose/skalierung pvanlagen/forecast consumer/:id/day consumer/:id/range consumers/day room/day
+  wp/live wp/steuerempfehlung wp/steuerempfehlung/params wp/fahrplanopt wp/optgewichte wp/autofahrplan waermepumpe/day waermepumpe/flow waermepumpe/kpi waermepumpe/kpi/monat waermepumpe/kpi/scatter waermepumpe/abkuehlung waermepumpe/autarkie-strahlung waermepumpe/prefs
+  heishamon/catalog heishamon/control heishamon/control/log heishamon/profiles heishamon/schedule heishamon/wwboost warmwasser/kpi warmwasser/verlauf warmwasser/waermeformel
+  wasser/tag wasser/monat wasser/stand wetter wetter/tag rueckblick perioden/stromtarif perioden/modul1 perioden/modul3 perioden/wasser anomalie/status ladeplaner/config`);
+// Nur Rechnungen und die Anzeige auf dem eigenen Gerät, ändert nichts an der Anlage.
+const HARMLOS = muster("ladeplaner/solve wp/fahrplanopt menu/expanded logs/oberflaeche");
+const BEDIENEN = muster(`switch/test hue/switch klima/set vallox/set ccu/switch evcc/mode evcc/limitsoc evcc/mincurrent evcc/maxcurrent evcc/phases evcc/alwayscharge
+  acspeicher/modbus/force acspeicher/modbus/backup acspeicher/zendure/mode marstek/mode sinks/ctfade sinks/ctnoac sinks/ctnoacdischarge
+  heishamon/control heishamon/wwboost heishamon/wwboost/stop heishamon/safe heishamon/schedule/active rules/:id/trigger stoerungen/erledigt anomalie/quittieren spotpreise/reload`);
+const KAMERAS = muster("securityspy/cameras securityspy/image securityspy/stream securityspy/recordings securityspy/recording"), STANDORT = muster("vehicle/track");
+const ZUGANG_LESEN = muster("access/log access/status"), ZUGANG_BEDIENEN = muster("ccu/alarm ccu/sirene");
+// Eigenes Konto. Welche Angaben und Sitzungen das sind, prüft auth.ts selbst.
+const KONTO = muster("auth/uebersicht auth/passwort auth/abmelden auth/sitzung/:id");
+
+export function darfNutzer(r: Rechte, methode: string, pfad: string): boolean {
+  if (r.stufe === "verwalten" || KONTO.test(pfad)) return true;
+  if (methode === "GET" || methode === "HEAD") return LESEN.test(pfad) || (KAMERAS.test(pfad) && hat(r, "kameras")) || (STANDORT.test(pfad) && hat(r, "standort")) || (ZUGANG_LESEN.test(pfad) && hat(r, "zugang"));
+  if (methode !== "POST") return false;
+  if (HARMLOS.test(pfad)) return true;
+  return r.stufe === "bedienen" && (BEDIENEN.test(pfad) || (ZUGANG_BEDIENEN.test(pfad) && hat(r, "zugang")));
+}
+export const istBedienung = (pfad: string): boolean => BEDIENEN.test(pfad) || ZUGANG_BEDIENEN.test(pfad);
+
+// Manche Schnittstellen schalten je nach Inhalt Harmloses oder Heikles. Diese Prüfung läuft
+// erst, wenn die Anfrage eingelesen ist.
+export const WP_BEDIENEN = new Set(["SetHeatpump", "SetOperationMode", "SetQuietMode", "SetPowerfulMode", "SetHolidayMode", "SetForceDHW", "SetDHWTemp", "SetZ1HeatRequestTemperature", "SetZ1CoolRequestTemperature", "SetZ2HeatRequestTemperature", "SetZ2CoolRequestTemperature"]);
+export interface Nachschlagen { istSchloss: (id: string) => boolean; regelGesperrt: (id: string) => boolean }
+export function feinpruefung(n: Nachschlagen) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const r = rechteVon(req); if (r.stufe === "verwalten" || req.method !== "POST") return next();
+    const p = req.path.toLowerCase().replace(/\/$/, ""), b = req.body ?? {}, nein = (t: string) => void res.status(403).json({ ok: false, error: t });
+    if (p === "/api/ccu/switch" && !hat(r, "zugang") && (n.istSchloss(String(b.iseId)) || /lockstate/i.test(String(b.iseId)) || /^(un)?locked$|^open$/i.test(String(b.wert)))) return nein("Für das Türschloss fehlt dir die Berechtigung.");
+    const regel = /^\/api\/rules\/([^/]+)\/trigger$/i.exec(req.path.replace(/\/$/, ""));
+    if (regel && !hat(r, "zugang") && n.regelGesperrt(decodeURIComponent(regel[1]))) return nein("Diese Regel schaltet Türschloss oder Alarmanlage. Dafür fehlt dir die Berechtigung.");
+    if (p === "/api/heishamon/control" && !(Array.isArray(b.befehle) && b.befehle.every((x: any) => WP_BEDIENEN.has(x?.set)))) return nein("Diese Einstellung der Wärmepumpe dürfen nur Verwalter ändern.");
+    next();
+  };
+}
+
+// Der Gesamtzustand ohne Adressen, Fehlertexte und Werte aus Bereichen, die nicht freigegeben sind.
+const VERTRAULICH: Record<string, Extra> = { ccuHub: "zugang", accessReader: "zugang", securitySpy: "kameras", pleosVehicle: "standort" };
+export function filtereState(s: FullState, r: Rechte): FullState {
+  if (r.stufe === "verwalten") return s;
+  // Adressen von Verbrauchern sind anklickbare Links, ohne Zugangsdaten und Parameter.
+  return { ...s, live: { ...s.live, consumers: s.live.consumers.map((c) => ({ ...c, url: (c.url ?? "").replace(/\/\/[^/@]*@/, "//").replace(/[?#].*$/, "") })) }, stoerungen: s.stoerungen.map(({ detail: _d, ...x }) => x),
+    sources: s.sources.map((q) => ({ ...q, url: "", lastError: q.lastError ? "nicht erreichbar" : null, values: VERTRAULICH[q.role] && !hat(r, VERTRAULICH[q.role]) ? [] : q.values })) };
+}

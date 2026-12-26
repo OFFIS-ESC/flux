@@ -10,6 +10,7 @@ import { Blaettern, Karte, Legende, Schrittwahl, Seite, Umschalter, Werteliste, 
 import { BalkenDiagramm } from "./ui/Diagramm";
 import { dfarbe } from "./ui/design";
 import { LADE_FARBEN } from "./ui/farben";
+import { Sperre } from "./rechte";
 
 interface EvccSession {
   created: string; finished: string; loadpoint: string; vehicle: string;
@@ -389,7 +390,7 @@ export function ElektroautoPage() {
               )}
             </Karte>
             {d.ok && (
-              <Karte titel="Laden">
+              <Karte titel="Laden"><Sperre ab="bedienen">
                 <div className="ui-zwischen" style={{ marginTop: 0 }}>Modus</div>
                 <Umschalter breit label="Lademodus" optionen={MODI} wert={modus} onChange={(mode) => sende("mode", { sourceId: d.sourceId, mode }, { mode })} />
                 {/* Nur mit neuer evcc-Schnittstelle: im Smart-Modus ohne Überschuss nicht pausieren. */}
@@ -420,7 +421,7 @@ export function ElektroautoPage() {
                   <Schrittwahl label="Mindeststrom" wert={minA} einheit="A" min={6} max={maxA} neben={(a) => `etwa ${nf(kwVon(a, ph), 1)} kW`} onSenden={(ampere) => sende("mincurrent", { sourceId: d.sourceId, ampere })} />
                   <Schrittwahl label="Höchststrom" wert={maxA} einheit="A" min={minA} max={32} neben={(a) => `etwa ${nf(kwVon(a, ph), 1)} kW`} onSenden={(ampere) => sende("maxcurrent", { sourceId: d.sourceId, ampere })} />
                 </div>
-              </Karte>
+              </Sperre></Karte>
             )}
           </div>
         );

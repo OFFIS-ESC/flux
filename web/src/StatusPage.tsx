@@ -9,6 +9,7 @@ import { StatusHaus } from "./StatusHaus";
 import type { FullState, SinkStatus, SourceStatus } from "./types";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Meldung, Schalter, Seite, Umschalter, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
+import { darf, NurAnsehen } from "./rechte";
 
 type Ansicht = "quellen" | "haus" | "mqtt";
 const GUT = "#3d9142", FEHLER = "#c62f26", NEUTRAL = "#a9b6ae";
@@ -154,14 +155,15 @@ export function StatusPage({ state }: { state: FullState }) {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 5000); return () => clearInterval(t); }, []);
   const haus = state.sources.some((s) => s.enabled && HAUS.includes(s.role));
-  const zeige = a === "haus" && !haus ? "quellen" : a;
+  const zeige = (a === "haus" && !haus) || (a === "mqtt" && !darf("verwalten")) ? "quellen" : a;
   return (
-    <Seite titel="Status" aktionen={<Umschalter breit label="Ansicht" optionen={[{ v: "quellen", l: "Quellen" }, ...(haus ? [{ v: "haus" as const, l: "Haus" }] : []), { v: "mqtt", l: "MQTT" }] as Array<{ v: Ansicht; l: string }>} wert={zeige} onChange={(v) => { setA(v); try { localStorage.setItem(MERKER, v); } catch { /* ohne Merker */ } }} />}
+    <Seite titel="Status" aktionen={<Umschalter breit label="Ansicht" optionen={[{ v: "quellen", l: "Quellen" }, ...(haus ? [{ v: "haus" as const, l: "Haus" }] : []), ...(darf("verwalten") ? [{ v: "mqtt" as const, l: "MQTT" }] : [])] as Array<{ v: Ansicht; l: string }>} wert={zeige} onChange={(v) => { setA(v); try { localStorage.setItem(MERKER, v); } catch { /* ohne Merker */ } }} />}
       info={<>
         <p>„Quellen“ zeigt, ob alle Geräte gelesen werden. Grün heißt in Ordnung. Rot heißt, dass seit dem Vierfachen des Abfrageintervalls kein Wert kam. Grau sind ausgeschaltete oder deaktivierte Geräte.</p>
         <p>„Störungen“ sammelt alles, was gerade nicht klappt, mit der Folge und einem Rat. Was behoben ist, verschwindet von selbst. Einmalige Vorfälle hakst du ab.</p>
         <p>Unter „Haus“ bedienst du Licht, Rollläden, Klima und Lüftung. „MQTT“ zeigt, was die Geräte an FLUX senden.</p>
       </>}>
+      <NurAnsehen />
       <StoerungsKarte alle={state.stoerungen ?? []} melde={setM} />
       {zeige === "quellen" ? <Quellen state={state} melde={setM} /> : zeige === "haus" ? <StatusHaus sources={state.sources} melde={setM} /> : <Mqtt />}
       <Meldung m={m} onZu={zu} />

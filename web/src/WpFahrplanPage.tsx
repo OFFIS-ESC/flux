@@ -6,6 +6,7 @@ import { WpEmpfehlung } from "./WpEmpfehlung";
 import { Hinweisbox, Karte, Legende, Meldung, Seite, Symbol, Umschalter, Weblinks, Zahlwahl, type Rueckmeldung } from "./ui/Bausteine";
 import { WP_FARBEN } from "./ui/farben";
 import { EINHEITEN, name, sende, useSteuerung, wertText, type Aktion, type HeishaBefehl, type Schaltpunkt } from "./wpSteuerung";
+import { darf, Sperre } from "./rechte";
 
 export const TAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const ALLE = [0, 1, 2, 3, 4, 5, 6];
@@ -163,11 +164,11 @@ export function WpFahrplanPage() {
       {!stand ? <Karte><div className="ui-leer">{fehler ? "Der Fahrplan konnte nicht geladen werden." : "Fahrplan wird geladen …"}</div></Karte>
         : !stand.hatQuelle ? <Karte><div className="ui-leer">Es ist keine Wärmepumpe mit HeishaMon eingerichtet. Der Fahrplan setzt eine solche Quelle voraus.</div></Karte> : (
         <>
-          <Karte titel="Wochenfahrplan" rechts={<Umschalter label="Fahrplan" optionen={[{ v: 0, l: "Aus" }, { v: 1, l: "Ein" }]} wert={aktiv ? 1 : 0} disabled={busy || !frei} onChange={(v) => { if ((v === 1) !== aktiv) schalte(v === 1); }} />}
+          <Karte titel="Wochenfahrplan" rechts={<Umschalter label="Fahrplan" optionen={[{ v: 0, l: "Aus" }, { v: 1, l: "Ein" }]} wert={aktiv ? 1 : 0} disabled={busy || !frei || !darf("bedienen")} onChange={(v) => { if ((v === 1) !== aktiv) schalte(v === 1); }} />}
             info={<p>Heutige Schaltpunkte sind markiert. Beim Einschalten deaktiviert FLUX das Zeitprogramm in der Wärmepumpe, damit sich beide nicht stören. Der senkrechte Strich im Wochenbild zeigt die aktuelle Zeit.</p>}>
             {!frei && <Hinweisbox>Einschalten lässt sich der Fahrplan erst, wenn die Steuerung unter Einstellungen, Quellen bei der Wärmepumpe freigeschaltet ist. Bearbeiten geht schon jetzt.</Hinweisbox>}
             {plan.length === 0 ? <div className="ui-leer">{gespeichert ? "Noch keine Schaltpunkte. Lege den ersten an oder übernimm unten einen Vorschlag." : "Wird geladen …"}</div> : <Woche plan={plan} />}
-            <div style={{ marginTop: 6 }}>
+            <Sperre ab="verwalten"><div style={{ marginTop: 6 }}>
               {sortiert.map(({ e, i }) => {
                 const auf = offen === i, giltHeute = e.aktiv && e.tage.includes(heute);
                 return (
@@ -211,10 +212,10 @@ export function WpFahrplanPage() {
             <div className="ui-reihe" style={{ marginTop: 10 }}>
               <button type="button" className="ui-btn" disabled={!gespeichert} onClick={() => { setEntwurf([...plan, { tage: [heute], zeit: "06:00", aktionen: [{ set: "SetHeatpump", value: 1 }], aktiv: true }]); setOffen(plan.length); }}><Symbol name="plus" groesse={16} />Schaltpunkt</button>
               {plan.length > 1 && <button type="button" className="ui-btn gefahr" onClick={() => { setEntwurf([]); setOffen(null); }}>Alle entfernen</button>}
-            </div>
+            </div></Sperre>
             {taktRisiko(plan) && !stand.externerUebergang && <Hinweisbox>Der Plan wechselt an einem Tag von Warmwasser zurück auf reines Heizen. Dabei kann der Kompressor abschalten und neu starten. Besser ist es, durchgehend „Heizen + WW“ zu wählen und das Warmwasser nur über „{cmd("SetForceDHW")?.label ?? "Warmwasser erzwingen"}“ zu steuern. Alternativ gibt es bei der Quelle die Option „WW→Heizen-Übergang per HeishaMon-Rule“.</Hinweisbox>}
           </Karte>
-          <WpEmpfehlung busy={busy} uebernehmen={uebernehmen} melde={setMeldung} />
+          <WpEmpfehlung busy={busy || !darf("verwalten")} uebernehmen={uebernehmen} melde={setMeldung} />
         </>
       )}
       <Weblinks roles="heatpump" titel="Weboberfläche der Wärmepumpe" />

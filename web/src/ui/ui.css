@@ -719,6 +719,10 @@ a.ui-btn { text-decoration: none; }
 .st-text { margin: 0 0 8px; }
 .st-getrennt { position: sticky; top: 8px; z-index: 40; margin: 10px auto; width: calc(100% - 24px); max-width: 860px; }
 .menue-zahl { display: inline-block; min-width: 20px; margin-left: 8px; padding: 1px 6px; border-radius: 10px; background: #b3261e; color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; box-sizing: border-box; }
+/* Gesperrte Bedienelemente, siehe rechte.tsx */
+.ui-sperre { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ui-sperre:disabled { opacity: .55; }
+.sidebar-ich { display: block; padding: 8px 12px; font-size: 13px; color: var(--g-neben); }
 .ha-schritte { margin: 0 0 12px; padding-left: 22px; }
 .ha-schritte li { margin: 4px 0; }
 .ui-wahlzeile.ha-zeile { flex-wrap: nowrap; }

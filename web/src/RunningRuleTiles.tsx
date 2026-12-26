@@ -10,6 +10,7 @@ import { KachelHinzufuegen, SzenenEditor } from "./KachelDialoge";
 import { Regler, Schalter, Schrittwahl, Symbol, type SymbolName } from "./ui/Bausteine";
 import { Formular, WahlFeld } from "./ui/Formular";
 import { WP_FARBEN } from "./ui/farben";
+import { darf } from "./rechte";
 
 // Generisches Kachel-System der Übersicht. Eine Kachel hat einen Typ und ein Ziel.
 // Typen: "rule" (Automatisierungsregel), "shelly" (schaltbare Quelle). Weitere
@@ -566,7 +567,7 @@ export function RunningRuleTiles() {
           {ordner && <button type="button" className="ui-btn" onClick={() => ordnerUmbenennen(ordner.id)}>Umbenennen</button>}
           {ordner && <button type="button" className="ui-btn gefahr" onClick={() => ordnerLoeschen(ordner.id)}>Löschen</button>}
         </>}
-        <button type="button" className={`ui-btn${sortMode ? " haupt" : " kt-still"}`} aria-label={sortMode ? "Anpassen beenden" : "Kacheln anpassen"} onClick={() => setSortMode((v) => !v)}><Symbol name={sortMode ? "haken" : "einstellen"} groesse={16} /><span>{sortMode ? "Fertig" : "Anpassen"}</span></button>
+        {darf("verwalten") && <button type="button" className={`ui-btn${sortMode ? " haupt" : " kt-still"}`} aria-label={sortMode ? "Anpassen beenden" : "Kacheln anpassen"} onClick={() => setSortMode((v) => !v)}><Symbol name={sortMode ? "haken" : "einstellen"} groesse={16} /><span>{sortMode ? "Fertig" : "Anpassen"}</span></button>}
       </div>
       {sortMode && <p className="ui-neben kt-hinweis">Kacheln zum Anordnen ziehen. Auf dem Symbol eines Ordners abgelegt, wandern sie in diesen Ordner.</p>}
       {inhalt.length === 0 && ordner && <p className="ui-leer">Dieser Ordner ist leer.{sortMode ? "" : " Über „Anpassen“ lassen sich Kacheln hinzufügen."}</p>}

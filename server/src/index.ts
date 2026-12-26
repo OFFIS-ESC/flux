@@ -5,10 +5,12 @@ import { demoGeraete } from "./demo.js"; // zuerst: legt im Demo-Modus die Daten
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { authOeffentlich, authVerwaltung, vomSelbenRechner, zugriffsschutz } from "./auth.js";
+import { authOeffentlich, authVerwaltung, haltBedienungFest, vomSelbenRechner, zugriffsschutz } from "./auth.js";
+import { getAllHubSubDevices } from "./ccu.js";
 import { PORT } from "./config.js";
 import * as db from "./db.js";
-import { quellenFrisch, startPoller } from "./poller.js";
+import { getSources, quellenFrisch, startPoller } from "./poller.js";
+import { regelGesperrt } from "./homeassistant/bedienung.js";
 import { starteSeitenleiste } from "./homeassistant/app.js";
 import { stoppeHomeAssistant } from "./homeassistant.js";
 import * as pvanlagen from "./pvanlagen.js";
@@ -31,6 +33,7 @@ import { router as system } from "./routen/system.js";
 import { router as verbrauch } from "./routen/verbrauch.js";
 import { router as waermepumpe } from "./routen/waermepumpe.js";
 import { fangeAsync, fangeProgrammfehler, schnittstellenFehler } from "./fehler.js";
+import { feinpruefung } from "./rechte.js";
 import { startSpotScheduler } from "./spotprices.js";
 import { starteDienste } from "./start.js";
 import { APP_VERSION } from "./version.js";
@@ -49,6 +52,11 @@ app.use(authOeffentlich());
 app.use(zugriffsschutz);
 app.use(express.json({ limit: "200mb" }));
 app.use(authVerwaltung());
+app.use(feinpruefung({
+  istSchloss: (id) => getAllHubSubDevices().some((d) => d.kind === "lock" && (d.id === id || d.channelId === id || d.gruppenId === id)),
+  regelGesperrt: (id) => { const l = db.loadRules(), r = l.find((x) => x.id === id); return !!r && regelGesperrt(r, l); },
+}));
+app.use(haltBedienungFest((id) => getSources().find((s) => s.id === id)?.label ?? String(id)));
 // Unlesbare Anfragen verständlich beantworten statt mit einer HTML-Fehlerseite.
 app.use((e: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (e?.type === "entity.too.large") return void res.status(413).json({ ok: false, error: "Die Datei ist zu groß (höchstens 200 MB)." });
