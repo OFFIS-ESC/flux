@@ -436,7 +436,7 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/resetDrosselungen", desc: "Drosselungs-Tracking zurücksetzen." },
           { method: "POST", path: "/api/logs/level", desc: "Log-Level setzen." },
           { method: "DELETE", path: "/api/logs", desc: "Protokoll löschen." },
-          { method: "POST", path: "/api/homeassistant", desc: "Verbindung einstellen (an, adresse, benutzer, passwort, praefix, ohne)." },
+          { method: "POST", path: "/api/homeassistant", desc: "Verbindung einstellen (an, adresse, benutzer, passwort, praefix, ohne, bedienung). bedienung enthält die Kennungen der freigegebenen Funktionen." },
           { method: "POST", path: "/api/homeassistant/pruefen", desc: "Zugang zum MQTT-Broker testen, ohne zu speichern." },
           { method: "POST", path: "/api/homeassistant/entfernen", desc: "Alle Geräte von FLUX aus Home Assistant entfernen und die Verbindung beenden." },
           { method: "POST", path: "/api/homeassistant/eingang", desc: "Verbindung für Geräte aus Home Assistant einstellen (an, adresse, token)." },

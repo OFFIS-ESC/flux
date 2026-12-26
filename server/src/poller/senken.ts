@@ -105,7 +105,7 @@ export function evalSinkFormula(
 // Ergebnis wird auf [0 .. maxPowerW] geklemmt.
 // Bildet die Senke einen CT-Zähler nach? Eine Senke, die nur Daten per MQTT sendet, tut
 // das nie, auch wenn in ihr noch Zählereinstellungen von früher gespeichert sind.
-const istCtSenke = (s: Sink): boolean => s.sinkRole !== "extHems" && (s.emulatedMeter === "ct002" || s.emulatedMeter === "ct003");
+export const istCtSenke = (s: Sink): boolean => s.sinkRole !== "extHems" && (s.emulatedMeter === "ct002" || s.emulatedMeter === "ct003");
 
 export function computeSinks(): void {
   const status: Record<string, SinkStatus> = {};

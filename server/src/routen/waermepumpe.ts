@@ -14,7 +14,7 @@ import { HEISHA_CATALOG, HEISHA_DEFAULT_NAMES } from "../heishamon.js";
 import { getLastRead, getSources, isStale, powerOf } from "../poller.js";
 import { pumpeLeistungW } from "../sources.js";
 import { aggregateWpKpi, aggregateWpKpiRaw, backfillWpKpi } from "../wpkpi.js";
-import { catchUp, istSchedulerAktiv, setSchedulerAktiv } from "../wpScheduler.js";
+import { istSchedulerAktiv, schalteFahrplan, setSchedulerAktiv } from "../wpScheduler.js";
 import { getBoostState, istBoostAktiv, startWwBoost, stopWwBoost } from "../wwBoost.js";
 import { aktuelleSpeicherWaerme, computeWwKpi, getWwWaermeFormel, setWwWaermeFormel, warmwasserAktivitaet, WW_WAERME_FORMEL_DEFAULT } from "../wwkpi.js";
 import { isoToday } from "./gemeinsam.js";
@@ -290,21 +290,12 @@ router.post("/api/heishamon/profiles", (req, res) => {
   if (!name) return res.status(400).json({ ok: false, error: "Kein Name angegeben" });
   const wp = getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
   if (!wp) return res.status(404).json({ ok: false, error: "Keine HeishaMon-Wärmepumpe konfiguriert" });
-  const read = getLastRead(wp.id);
-  if (!read) return res.status(503).json({ ok: false, error: "Noch keine Wärmepumpen-Daten gelesen" });
-  // readName -> Label (aus dem Katalog) -> aktueller Wert aus display.
-  const labelByName = new Map(HEISHA_CATALOG.map((c) => [c.name, c.label]));
-  const valueByLabel = new Map(read.display.map((d: any) => [d.label, d.value]));
+  // Aus der Rohantwort, denn die Anzeigewerte enthalten nur ausgewählte Datenpunkte.
+  if (!heishaRawVorhanden(wp.id)) return res.status(503).json({ ok: false, error: "Noch keine Wärmepumpen-Daten gelesen" });
   const settings: Record<string, number> = {};
-  for (const m of HEISHA_PROFILE_MAP) {
-    const label = labelByName.get(m.readName);
-    const v = label != null ? valueByLabel.get(label) : undefined;
-    if (typeof v === "number") settings[m.set] = m.transform ? m.transform(v) : v;
-  }
+  for (const m of HEISHA_PROFILE_MAP) { const v = getHeishaRawValue(wp.id, m.readName); if (v != null) settings[m.set] = m.transform ? m.transform(v) : v; }
   // Heizkurve Zone 1 Heizen als SetCurves-JSON mitsichern, wenn alle vier Werte da sind.
-  const cv = (name2: string) => { const l = labelByName.get(name2); return l != null ? valueByLabel.get(l) : undefined; };
-  const th = cv(HEISHA_CURVE_READ.z1HeatTargetHigh), tl = cv(HEISHA_CURVE_READ.z1HeatTargetLow);
-  const oh = cv(HEISHA_CURVE_READ.z1HeatOutsideHigh), ol = cv(HEISHA_CURVE_READ.z1HeatOutsideLow);
+  const [th, tl, oh, ol] = [HEISHA_CURVE_READ.z1HeatTargetHigh, HEISHA_CURVE_READ.z1HeatTargetLow, HEISHA_CURVE_READ.z1HeatOutsideHigh, HEISHA_CURVE_READ.z1HeatOutsideLow].map((n) => getHeishaRawValue(wp.id, n));
   const curve = [th, tl, oh, ol].every((x) => typeof x === "number")
     ? buildCurveJson("zone1", "heat", th as number, tl as number, oh as number, ol as number) : null;
   // Zusätzlich den aktuellen Wochen-Fahrplan mitsichern, damit ein Profil den
@@ -396,20 +387,9 @@ router.post("/api/heishamon/schedule", (req, res) => {
   db.setWpSchedule(entries);
   res.json({ ok: true });
 });
-// Fahrplan scharf/unscharf schalten (FLUX-seitig). Setzt zusätzlich das WP-interne
-// Zeitprogramm auf aus, damit sich nichts überlagert, und macht beim Einschalten einen
-// Catch-up auf den aktuell gültigen Schaltpunkt.
+// Fahrplan scharf/unscharf schalten.
 router.post("/api/heishamon/schedule/active", async (req, res) => {
-  const on = req.body?.on === true;
-  db.setSettingRaw("wpSchedulerAktiv", on ? "1" : "0");
-  setSchedulerAktiv(on);
-  const wp = getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
-  if (on && wp?.heishaControlEnabled === true) {
-    // WP-internes Zeitprogramm deaktivieren (FLUX übernimmt).
-    await sendHeishaCommands(wp.url ?? "", true, [{ set: "SetMainSchedule", value: 0 }]).catch(() => {});
-    await catchUp().catch(() => {});
-  }
-  res.json({ ok: true, aktiv: on });
+  const on = req.body?.on === true; await schalteFahrplan(on); res.json({ ok: true, aktiv: on });
 });
 // Liefert je Reihe die Punkte {t: "HH:MM:SS", v} plus die Einheit (aus der
 // WP-Quellen-Konfiguration, sofern das Feld dort existiert).

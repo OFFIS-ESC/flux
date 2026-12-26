@@ -610,6 +610,26 @@ Eine in FLUX deaktivierte Quelle ist in Home Assistant „nicht verfügbar“. E
 *Gesendete Geräte* abgewählte verschwindet dort. Wurden viele Messwerte umbenannt, hilft *Aus Home Assistant entfernen* und neu
 verbinden. Der Zugang zum Broker und das Zugriffstoken sind in den exportierten Einstellungen im Klartext enthalten.
 
+### FLUX aus Home Assistant bedienen
+
+Unter *FLUX aus Home Assistant bedienen* gibst du einzelne Funktionen frei. Ab Werk ist alles gesperrt.
+Freigegebenes erscheint in Home Assistant als Schalter, Auswahl oder Regler am passenden Gerät:
+
+- **Speicherregelung:** Laden sperren, Entladen sperren, auf 0 W fahren
+- **Wärmepumpe:** ein und aus, Betriebsart, Flüsterbetrieb, Heizkurve, Warmwasser, Fahrplan. Dafür muss die
+  Steuerung bei der Quelle freigeschaltet sein. Läuft der Fahrplan von FLUX, gilt eine Änderung bis zum nächsten
+  Schaltpunkt.
+- **Wallbox:** Lademodus und Ladelimit über evcc
+- **Klimaanlage und Lüftung**, dazu alle schaltbaren Geräte
+- **Regeln:** starten und beenden, oder einmal auslösen. Damit erreichst du auch alles, was hier nicht einzeln zur
+  Wahl steht, etwa das gezielte Laden eines Speichers.
+
+Türschlösser und Alarmanlage lassen sich nicht freigeben. Regeln, die sie schalten, fehlen in der Liste. Achtung
+bei Türöffnern, die an einem gewöhnlichen Schaltausgang hängen: Die erkennt FLUX nicht.
+
+Wer in Home Assistant oder am MQTT-Broker angemeldet ist, kann freigegebene Funktionen nutzen, auch ohne das
+Passwort von FLUX. Entziehst du die Freigabe, verschwindet die Funktion in Home Assistant.
+
 ### Geräte aus Home Assistant nutzen
 
 FLUX kann Sensoren aus Home Assistant als Quellen verwenden und Schalter von dort bedienen. Dafür ist kein

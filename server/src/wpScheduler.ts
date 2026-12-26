@@ -93,6 +93,15 @@ export async function catchUp(): Promise<void> {
   if (best) await sendeEintrag(best.eintrag, "Catch-up");
 }
 
+// Fahrplan ein- oder ausschalten. Beim Einschalten das Zeitprogramm der Wärmepumpe selbst
+// abschalten, damit sich nichts überlagert, und den aktuell gültigen Schaltpunkt anwenden.
+export async function schalteFahrplan(on: boolean): Promise<void> {
+  db.setSettingRaw("wpSchedulerAktiv", on ? "1" : "0"); setSchedulerAktiv(on);
+  const wp = wpQuelle(); if (!on || wp?.heishaControlEnabled !== true) return;
+  await sendHeishaCommands(wp.url ?? "", true, [{ set: "SetMainSchedule", value: 0 }]).catch(() => {});
+  await catchUp().catch(() => {});
+}
+
 let timer: ReturnType<typeof setInterval> | null = null;
 export function startWpScheduler(): void {
   // Aktiv-Status aus den Settings laden.

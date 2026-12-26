@@ -8,7 +8,8 @@ import { sende } from "./wpSteuerung";
 
 // Einstellungen, Home Assistant: Verbindung zum MQTT-Broker und Auswahl der Geräte.
 interface Geraet { id: string; name: string; art: string; raum: string | null; da: boolean; an: boolean; zaehler: string[]; werte: number }
-interface Stand { konfig: { an: boolean; adresse: string; benutzer: string; praefix: string; ohne: string[]; passwortGesetzt: boolean }; demo: boolean; verbunden: boolean; fehler: { text: string; tun?: string } | null; zuletzt: number | null; geraete: Geraet[] }
+interface Stand { konfig: { an: boolean; adresse: string; benutzer: string; praefix: string; ohne: string[]; bedienung: string[]; passwortGesetzt: boolean }; demo: boolean; verbunden: boolean; fehler: { text: string; tun?: string } | null; zuletzt: number | null; geraete: Geraet[]; bedienung: Funktion[]; letzter: { zeit: number; name: string; wert: string; ok: boolean; error?: string } | null }
+interface Funktion { id: string; gruppe: string; name: string; hinweis: string | null; frei: boolean; gesendet: boolean }
 type Entwurf = { adresse: string; benutzer: string; praefix: string; passwort: string };
 const P = "/api/homeassistant";
 
@@ -37,6 +38,23 @@ function Eingang({ melde }: { melde: (m: Rueckmeldung) => void }) {
   );
 }
 
+// Freigabe der einzelnen Funktionen, je Gerät ein aufklappbarer Block.
+function Bedienung({ d, busy, onWahl }: { d: Stand; busy: boolean; onWahl: (f: Funktion, frei: boolean) => void }) {
+  const gruppen = [...new Set(d.bedienung.map((f) => f.gruppe))], n = d.bedienung.filter((f) => f.frei).length;
+  return (
+    <Karte titel="FLUX aus Home Assistant bedienen" rechts={<span className={`ui-marke${n ? " an" : ""}`}>{n ? `${n} frei` : "gesperrt"}</span>} info={<><p>Freigegebene Funktionen erscheinen in Home Assistant als Schalter, Auswahl oder Regler am passenden Gerät. Es gelten dieselben Grenzen wie in FLUX.</p><p>Türschlösser und die Alarmanlage lassen sich nicht freigeben. Regeln, die sie schalten, fehlen deshalb in der Liste.</p></>}>
+      <p className="ui-neben">Gib nur frei, was du brauchst. Wer in Home Assistant oder am MQTT-Broker angemeldet ist, kann diese Funktionen nutzen, auch ohne das Passwort von FLUX.</p>
+      {d.letzter && <p className="ui-neben">Letzter Befehl {new Date(d.letzter.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr: {d.letzter.name}, {d.letzter.wert}{d.letzter.ok ? "" : `. Nicht ausgeführt: ${d.letzter.error}`}</p>}
+      {gruppen.map((g) => { const l = d.bedienung.filter((f) => f.gruppe === g), frei = l.filter((f) => f.frei).length; return (
+        <details key={g} className="qu-mehr"><summary>{g}{frei > 0 && ` (${frei} frei)`}</summary>
+          {!l[0].gesendet && <p className="ui-neben">Dieses Gerät wird nicht gesendet. Schalte es unter „Gesendete Geräte“ ein.</p>}
+          {l.map((f) => <div key={f.id} className="ui-wahlzeile ha-zeile"><div><b>{f.name}</b>{f.hinweis && <div className="ui-neben">{f.hinweis}</div>}</div><Schalter an={f.frei} label={`${f.name} freigeben`} disabled={busy} onChange={(v) => onWahl(f, v)} /></div>)}
+        </details>); })}
+      {!d.bedienung.length && <div className="ui-leer">Es gibt noch nichts zu bedienen. Schaltbare Quellen und Regeln erscheinen hier.</div>}
+    </Karte>
+  );
+}
+
 export function HomeAssistantPage() {
   const [d, setD] = useState<Stand | null>(null), [e, setE] = useState<Entwurf | null>(null), [fehler, setFehler] = useState(false), [busy, setBusy] = useState(false), [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
@@ -55,14 +73,15 @@ export function HomeAssistantPage() {
     setBusy(true); const r = await sende(`${P}/entfernen`, {}); setBusy(false); if (r.ok) nimm(r, true); setM(r.ok ? { ok: true, text: "Aus Home Assistant entfernt." } : { ok: false, text: r.error });
   };
   const waehle = (g: Geraet, an: boolean) => { if (!d) return; const ohne = an ? d.konfig.ohne.filter((x) => x !== g.id) : [...d.konfig.ohne, g.id]; setD({ ...d, geraete: d.geraete.map((x) => (x.id === g.id ? { ...x, an } : x)) }); void tue({ ohne }, an ? `„${g.name}“ wird gesendet.` : `„${g.name}“ ist aus Home Assistant entfernt.`); };
+  const gibFrei = (f: Funktion, frei: boolean) => { if (!d) return; const bedienung = frei ? [...d.konfig.bedienung, f.id] : d.konfig.bedienung.filter((x) => x !== f.id); setD({ ...d, bedienung: d.bedienung.map((x) => (x.id === f.id ? { ...x, frei } : x)) }); void tue({ bedienung }, frei ? `„${f.name}“ ist freigegeben.` : `„${f.name}“ ist gesperrt.`); };
   const k = d?.konfig, geaendert = !!k && !!e && (e.adresse !== k.adresse || e.benutzer !== k.benutzer || e.praefix !== k.praefix || !!e.passwort), an = d?.geraete.filter((g) => g.an) ?? [];
 
   return (
     <Seite titel="Home Assistant" info={<>
-      <p>Es gibt zwei Richtungen, die unabhängig voneinander sind.</p>
+      <p>Die Bereiche lassen sich unabhängig voneinander nutzen.</p>
       <p><b>Geräte aus Home Assistant nutzen:</b> Sensoren von dort werden Quellen in FLUX, Schalter werden Ziele für Regeln und Kacheln.</p>
       <p><b>Werte an Home Assistant senden:</b> FLUX meldet sich dort als Gerät an und sendet dorthin seine Werte: Netz, PV, Speicher, Verbraucher, Wärmepumpe, Preise, Prognose und Störungen. Die Zählerstände passen für das Energie-Dashboard.</p>
-      <p>Home Assistant kann FLUX nicht bedienen. Daten von Nachbarn, Kameras, Zugang und Alarmanlage sendet FLUX nie.</p></>}>
+      <p><b>FLUX aus Home Assistant bedienen:</b> geht nur mit Funktionen, die du einzeln freigibst. Daten von Nachbarn, Kameras, Zugang und Alarmanlage sendet FLUX nie.</p></>}>
       {fehler && <Hinweisbox art="fehler">Der Stand konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
       <Eingang melde={setM} />
       {d && e && k && <>
@@ -87,6 +106,7 @@ export function HomeAssistantPage() {
         <Karte titel="Gesendete Geräte" info={<p>Jeder Eintrag wird in Home Assistant ein eigenes Gerät. „Zähler“ eignet sich für das Energie-Dashboard. Bindest du ein Gerät dort schon direkt an, schalte es hier aus, sonst taucht es doppelt auf.</p>}>
           {d.geraete.map((g) => <div key={g.id} className="ui-wahlzeile ha-zeile"><div><b>{g.name}</b><div className="ui-neben">{[g.art, g.raum, g.zaehler.length ? `Zähler: ${g.zaehler.join(", ")}` : null, g.da ? null : "liefert gerade nichts"].filter(Boolean).join(" · ")}</div></div>{g.id !== "haus" && <Schalter an={g.an} label={`${g.name} senden`} disabled={busy} onChange={(v) => waehle(g, v)} />}</div>)}
         </Karte>
+        <Bedienung d={d} busy={busy} onWahl={gibFrei} />
         <Karte titel="Energie-Dashboard einrichten">
           <p>Öffne in Home Assistant <i>Einstellungen, Dashboards, Energie</i> und wähle:</p>
           <ul className="ha-schritte"><li><b>Stromnetz:</b> „Netzbezug“ und „Einspeisung“, als Preis „Strompreis“ und „Einspeisevergütung“</li><li><b>Solarmodule:</b> bei jeder PV-Anlage „Ertrag“</li><li><b>Batteriespeicher:</b> „Entladen“ und „Geladen“</li><li><b>Einzelne Geräte:</b> „Verbrauch“</li><li><b>Wasser:</b> „Wasserzähler“</li></ul>

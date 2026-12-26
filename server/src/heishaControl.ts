@@ -76,6 +76,10 @@ export const HEISHA_COMMANDS: HeishaCommand[] = [
 
 const bySet = new Map(HEISHA_COMMANDS.map((c) => [c.set, c]));
 
+// Im Automatikbetrieb meldet die Wärmepumpe zusätzlich, ob sie gerade kühlt (7 und 8). Setzen
+// lässt sich nur „Auto“ ohne oder mit Warmwasser.
+export const betriebsart = (gelesen: number): number => (gelesen === 7 ? 2 : gelesen === 8 ? 6 : gelesen);
+
 // Zuordnung: welcher gelesene HeishaMon-Datenpunkt (TOP / "Name") liefert den Ist-Wert
 // für welchen Schreibbefehl (SET). Nur Parameter, die sinnvoll gesichert und
 // zurückgeschrieben werden können (Grundbetrieb/Warmwasser/Regelung – KEINE
@@ -83,7 +87,7 @@ const bySet = new Map(HEISHA_COMMANDS.map((c) => [c.set, c]));
 // wird separat behandelt (vier TOP-Werte je Zone/Modus -> SetCurves-JSON).
 export const HEISHA_PROFILE_MAP: Array<{ set: string; readName: string; transform?: (v: number) => number }> = [
   { set: "SetHeatpump", readName: "Heatpump_State" },
-  { set: "SetOperationMode", readName: "Operating_Mode_State" },
+  { set: "SetOperationMode", readName: "Operating_Mode_State", transform: (v) => betriebsart(v) },
   { set: "SetQuietMode", readName: "Quiet_Mode_Level" },
   { set: "SetHolidayMode", readName: "Holiday_Mode_State" },
   { set: "SetZones", readName: "Zones_State" },
@@ -169,7 +173,7 @@ export async function sendHeishaCommands(
   if (parts.length === 0) return { ok: false, results, error: "Kein gültiger Befehl zu senden" };
 
   try {
-    await httpGetText(`${base}?${parts.join("&")}`, { timeoutMs: 10000 });
+    await httpGetText(`${base}?${parts.join("&")}`, { timeoutMs: 10000, noCache: true });
     return { ok: true, results };
   } catch (e: any) {
     // Bei Sendefehler die zuvor als ok markierten Ergebnisse auf Fehler setzen.

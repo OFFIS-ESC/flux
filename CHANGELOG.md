@@ -2,6 +2,25 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v755
+
+**FLUX aus Home Assistant bedienen**
+
+- Neu unter *Einstellungen, Home Assistant*: Funktionen einzeln freigeben, ab Werk ist alles gesperrt. Zur Wahl
+  stehen Speicherregelung, Wärmepumpe, Wallbox (Lademodus, Ladelimit), Klimaanlagen, Lüftung, schaltbare
+  Geräte und Regeln.
+- Türschlösser und Alarmanlage lassen sich nicht freigeben, auch nicht über eine Regel, die sie schaltet.
+- Klappt ein Befehl nicht, erscheint das als Störung in FLUX und in Home Assistant.
+
+**Behoben**
+
+- Nach dem einmaligen Aufheizen von Warmwasser kehrt die Wärmepumpe jetzt zur vorherigen Betriebsart zurück.
+  Bisher blieb sie auf „Heizen + Warmwasser“. Auch die vorherige Zieltemperatur wird zuverlässig
+  wiederhergestellt, ebenso nach einem Neustart von FLUX während des Aufheizens.
+- Gesicherte Profile der Wärmepumpe enthalten jetzt alle Einstellungen. Bisher fehlten die Betriebsart und
+  Werte, die nicht als Messwert ausgewählt waren. Ältere Profile am besten neu sichern.
+- Derselbe Befehl an die Wärmepumpe kurz nacheinander wird nicht mehr verschluckt.
+
 ## v754
 
 **Geräte aus Home Assistant nutzen**

@@ -17,6 +17,7 @@ function eingabe(b: any): Partial<HaKonfig> {
   if (typeof b?.passwort === "string" && b.passwort) n.passwort = b.passwort;
   if (n.benutzer === "") n.passwort = "";
   if (Array.isArray(b?.ohne)) n.ohne = b.ohne.filter((x: unknown) => typeof x === "string" && x !== "haus");
+  if (Array.isArray(b?.bedienung)) n.bedienung = [...new Set<string>(b.bedienung.filter((x: unknown) => typeof x === "string"))].slice(0, 500);
   return n;
 }
 router.get("/api/homeassistant", (_req, res) => res.json(haStand()));

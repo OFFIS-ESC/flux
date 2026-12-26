@@ -16,9 +16,8 @@
 import { behoben, stoerung } from "./stoerungen.js";
 import * as db from "./db.js";
 import { getSources } from "./poller.js";
-import { getLastRead } from "./poller.js";
-import { sendHeishaCommands } from "./heishaControl.js";
-import { HEISHA_CATALOG } from "./heishamon.js";
+import { getHeishaRawValue } from "./fetcher.js";
+import { betriebsart, sendHeishaCommands } from "./heishaControl.js";
 
 interface BoostState {
   aktiv: boolean;
@@ -27,21 +26,18 @@ interface BoostState {
   vorWwTemp: number | null;     // gesicherte WW-Zieltemperatur
   startMs: number;
 }
-let boost: BoostState | null = null;
+let boost: BoostState | null = (() => { try { return JSON.parse(db.getSettingRaw("wwBoost") || "null"); } catch { return null; } })();
 const TIMEOUT_MS = 3 * 60 * 60 * 1000; // Sicherheits-Timeout: 3 h
 const HYSTERESE_K = 1;                  // bei Ziel −1 K als erreicht werten
 
 function wpQuelle() {
   return getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
 }
-// Aktuellen Wert eines HeishaMon-Datenpunkts (über Label aus dem Katalog).
-function istWert(name: string): number | null {
-  const wp = wpQuelle(); if (!wp) return null;
-  const read = getLastRead(wp.id); if (!read) return null;
-  const label = HEISHA_CATALOG.find((c) => c.name === name)?.label;
-  const d = read.display.find((x: any) => x.label === label);
-  return typeof d?.value === "number" ? d.value : null;
-}
+// Aktuellen Wert eines HeishaMon-Datenpunkts, aus der Rohantwort: Die Anzeigewerte enthalten
+// nur ausgewählte Datenpunkte, und die Betriebsart dort als Text.
+function istWert(name: string): number | null { const wp = wpQuelle(); return wp ? getHeishaRawValue(wp.id, name) : null; }
+// Über einen Neustart hinweg merken, sonst bliebe die Wärmepumpe im Warmwasserbetrieb.
+function setzeBoost(b: BoostState | null): void { boost = b; db.setSettingRaw("wwBoost", b ? JSON.stringify(b) : ""); }
 
 export function istBoostAktiv(): boolean { return boost?.aktiv === true; }
 export function getBoostState(): { aktiv: boolean; zielTemp: number; wwTemp: number | null } | null {
@@ -55,9 +51,11 @@ export async function startWwBoost(zielTemp: number): Promise<{ ok: boolean; err
   if (!wp) return { ok: false, error: "Keine HeishaMon-Wärmepumpe konfiguriert" };
   if (wp.heishaControlEnabled !== true) return { ok: false, error: "Schreibsteuerung nicht freigeschaltet" };
   // Aktuellen Modus + WW-Soll sichern (für die spätere Rückkehr).
-  const vorModus = istWert("Operating_Mode_State");
-  const vorWwTemp = istWert("DHW_Target_Temp");
-  boost = { aktiv: true, zielTemp, vorModus, vorWwTemp, startMs: Date.now() };
+  // Läuft schon ein Boost, bleibt der Stand davor maßgeblich, sonst käme die Wärmepumpe
+  // danach nicht mehr aus dem Warmwasserbetrieb zurück.
+  const modus = istWert("Operating_Mode_State"), vorModus = boost?.aktiv ? boost.vorModus : (modus == null ? null : betriebsart(modus));
+  const vorWwTemp = boost?.aktiv ? boost.vorWwTemp : istWert("DHW_Target_Temp");
+  setzeBoost({ aktiv: true, zielTemp, vorModus, vorWwTemp, startMs: Date.now() });
   // Auf Heizen+Warmwasser schalten, Zieltemperatur setzen, DHW erzwingen.
   const r = await sendHeishaCommands(wp.url ?? "", true, [
     { set: "SetOperationMode", value: 4 },   // Heizen + Warmwasser
@@ -72,7 +70,7 @@ export async function startWwBoost(zielTemp: number): Promise<{ ok: boolean; err
 export async function stopWwBoost(grund: string): Promise<void> {
   if (!boost) return;
   const wp = wpQuelle();
-  const b = boost; boost = null;
+  const b = boost; setzeBoost(null);
   if (!wp) return;
   // Bei externer Takt-Vermeidung übernimmt eine HeishaMon-interne Rule den
   // WW→Heizen-Übergang (sanftes Absenken der Zieltemperatur, damit der Kompressor

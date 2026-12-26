@@ -329,6 +329,9 @@ function isConditionlessSwitchRule(rule: AutomationRule): boolean {
   return (rule.onActions ?? []).some(isActivatingAction);
 }
 
+// Läuft die Regel nach dem Start weiter, bis sie beendet wird? Sonst löst sie nur einmal aus.
+export const hatEnde = (r: AutomationRule): boolean => alleBedingungen(r.offWhen).length > 0 || isConditionlessSwitchRule(r);
+
 // Prüft, ob ALLE zustandsbehafteten Einschalt-Aktionen einer Regel ihren
 // Zielzustand erreicht haben. Erst dann gilt die Regel als „laufend".
 //   - true  = jede prüfbare Aktion ist im Ziel (Regel ist vollständig laufend)

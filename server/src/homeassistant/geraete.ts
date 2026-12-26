@@ -24,7 +24,8 @@ import type { ConsumerEntry } from "../types.js";
 import { updateStand } from "../updates.js";
 import { APP_VERSION } from "../version.js";
 
-export interface Entitaet { id: string; name: string; art: "sensor" | "binary_sensor" | "update"; klasse?: string; einheit?: string; zustand?: "measurement" | "total_increasing"; stellen?: number; symbol?: string; nebensache?: boolean; zunaechstAus?: boolean; zusatz?: boolean }
+export type Bedienart = "switch" | "select" | "number" | "button" | "climate"; // siehe bedienung.ts
+export interface Entitaet { id: string; name: string; art: "sensor" | "binary_sensor" | "update" | Bedienart; klasse?: string; einheit?: string; zustand?: "measurement" | "total_increasing"; stellen?: number; symbol?: string; nebensache?: boolean; zunaechstAus?: boolean; zusatz?: boolean; min?: number; max?: number; schritt?: number; optionen?: string[]; stufen?: string[] }
 export interface Wert extends Omit<Entitaet, "zusatz"> { wert: unknown; zusatz?: object }
 export interface Geraet { id: string; name: string; modell: string; raum?: string; da: boolean; werte: Wert[] }
 
