@@ -190,6 +190,19 @@ auszuprobieren.
 Energy-Charts-API von Fraunhofer ISE) automatisch. Beim ersten Start und danach
 laufend werden die benötigten Tage geladen und in der Datenbank zwischengespeichert.
 
+## Demo mit einem Beispielhaus
+
+`bash demo.sh` startet FLUX unter http://localhost:3100 mit einem erfundenen Haus und 400 Tagen
+Verlauf. Mit Docker geht es so:
+
+```bash
+docker run --rm -p 3100:3100 -e FLUX_DEMO=1 ghcr.io/offis-esc/flux
+```
+
+Die Datenbank liegt in einem temporären Ordner und wird beim Beenden gelöscht, `FLUX_DATEN` wird
+nicht beachtet. Verbindungen zu Geräten und ins Internet sind gesperrt, der MQTT-Broker und die
+Zähler-Nachbildung starten nicht. Eine laufende Installation auf demselben Rechner bleibt unberührt.
+
 ## Dauerhaft einrichten (macOS, Linux, empfohlen)
 
 Einmal im entpackten Ordner einer FLUX-Version aufrufen:
@@ -404,6 +417,7 @@ Dabei gibt es keine automatische Rückkehr zur alten Version. Sichere vorher unt
 | --- | --- | --- |
 | `FLUX_PORT` | Port der Oberfläche. Der EEBUS-Dienst erwartet 3000. | 3000 |
 | `FLUX_DATEN` | Ordner für die Datenbank | `server` |
+| `FLUX_DEMO` | `1` startet die Demo mit einem Beispielhaus, Vorgabe für den Port ist dann 3100 | aus |
 
 ## Zugriffsschutz
 

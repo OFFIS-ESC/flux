@@ -11,6 +11,8 @@
 // transparency@entsoe.eu mit Betreff "Restful API access" freischalten lassen,
 // dann Token unter "My Account Settings" erzeugen.
 
+import { DEMO } from "./config.js";
+import { co2Intensitaet, zeit } from "./demoHaus.js";
 import https from "node:https";
 import * as db from "./db.js";
 
@@ -93,6 +95,7 @@ function berechneIntensitaet(xml: string): number | null {
 // Aktuelle CO₂-Intensität von ENTSO-E abrufen (g/kWh).
 export async function holeCo2Intensitaet(cfg: Co2Config): Promise<{ ok: boolean; gPerKwh?: number; error?: string }> {
   if (!cfg.token) return { ok: false, error: "Kein ENTSO-E-Token konfiguriert" };
+  if (DEMO) return { ok: true, gPerKwh: co2Intensitaet(Date.now()) };
   try {
     const jetzt = new Date();
     const von = new Date(jetzt.getTime() - 3 * 3600 * 1000); // letzte 3 h (Daten sind leicht verzögert)
@@ -112,6 +115,7 @@ export async function holeCo2Intensitaet(cfg: Co2Config): Promise<{ ok: boolean;
 // stündlichen Punkten; wir gewichten je Stunde nach Energieträger-Anteil.
 export async function holeCo2Historie(cfg: Co2Config, von: Date, bis: Date): Promise<{ ok: boolean; werte?: Map<string, number>; error?: string }> {
   if (!cfg.token) return { ok: false, error: "Kein ENTSO-E-Token konfiguriert" };
+  if (DEMO) return { ok: true, werte: demoWerte(von, bis) };
   try {
     const url = `${API}?documentType=A75&processType=A16&in_Domain=${EIC_DE}&periodStart=${fmtEntsoe(von)}&periodEnd=${fmtEntsoe(bis)}&securityToken=${encodeURIComponent(cfg.token)}`;
     const xml = await httpsGetText(url, 30000);
@@ -194,6 +198,7 @@ const SOLAR_TYP = new Set(["B16"]);
 const WIND_TYP = new Set(["B18", "B19"]);
 export async function holeCo2Prognose(cfg: Co2Config, von: Date, bis: Date): Promise<{ ok: boolean; werte?: Map<string, number>; error?: string }> {
   if (!cfg.token) return { ok: false, error: "Kein ENTSO-E-Token konfiguriert" };
+  if (DEMO) return { ok: true, werte: demoWerte(von, bis) };
   try {
     const q = (dt: string, pt: string, extra = "") => `${API}?documentType=${dt}&processType=${pt}&in_Domain=${EIC_DE}${extra}&periodStart=${fmtEntsoe(von)}&periodEnd=${fmtEntsoe(bis)}&securityToken=${encodeURIComponent(cfg.token)}`;
     // Parallel abrufen: Wind+Solar-Prognose (A69) und Gesamterzeugungs-Prognose (A71).
@@ -250,3 +255,8 @@ export async function holeCo2Prognose(cfg: Co2Config, von: Date, bis: Date): Pro
 let letzteIntensitaet: { gPerKwh: number; ts: number } | null = null;
 export function getLetzteCo2Intensitaet(): { gPerKwh: number; ts: number } | null { return letzteIntensitaet; }
 export function setLetzteCo2Intensitaet(gPerKwh: number): void { letzteIntensitaet = { gPerKwh, ts: Date.now() }; }
+function demoWerte(von: Date, bis: Date): Map<string, number> {
+  const m = new Map<string, number>(), ende = Math.min(bis.getTime(), Date.now() + 40 * 3600_000);
+  for (let t = von.getTime(); t <= ende; t += 3600_000) m.set(zeit(new Date(t)).slice(0, 13), co2Intensitaet(t));
+  return m;
+}

@@ -3627,8 +3627,8 @@ export function startTimers(): void {
     if (!sourceEnabled(src)) continue;
     // Rollen mit eigenem Abruf-Mechanismus (in index.ts) haben KEINE URL und
     // dürfen nicht über pollSource/readSource laufen (sonst "Invalid URL" im
-    // Sekundentakt): Spritpreise, Fahrzeugdaten (Pleos), ENTSO-E-CO₂.
-    if (src.role === "fuel" || src.role === "pleosVehicle" || src.role === "entsoe") continue;
+    // Sekundentakt): Spritpreise, Fahrzeugdaten (Pleos), ENTSO-E-CO₂, Wetter.
+    if (src.role === "weather" || src.role === "fuel" || src.role === "pleosVehicle" || src.role === "entsoe") continue;
     // Auch MQTT-Quellen bekommen einen Timer: pollSource liest bei ihnen die
     // zuletzt empfangene Payload aus dem Cache und übernimmt sie in die Bilanz.
     const sec = Math.max(MIN_INTERVAL_SEC, src.intervalSec);

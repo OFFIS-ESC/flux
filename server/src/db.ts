@@ -402,9 +402,9 @@ const ENERGY_DEFAULTS = {
   umsatzsteuer: 19,
   einspeiseverguetung: 0.08, // €/kWh, runder Startwert, in den Einstellungen änderbar
   eegRegelung: "vor2502" as "vor2502" | "ab2502",
-  paragraf14aModul1Aktiv: true,
+  paragraf14aModul1Aktiv: false, // nur wer steuerbare Geräte angemeldet hat, schaltet es ein
   modul1PauschaleNetto: 91.23, // €/Jahr netto
-  paragraf14aAktiv: true,
+  paragraf14aAktiv: false,
   netzentgeltStandard: 3.2,
   netzentgeltHoch: 5.62,
   netzentgeltNiedrig: 0.32,

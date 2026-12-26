@@ -82,7 +82,7 @@ export function QuellenPage() {
               <Haken an={s.enabled} label="Quelle ist aktiv" onChange={(enabled) => setze(s.id, { enabled })} />
               <QuellenDetail s={s} set={(p) => { if (p.role) setNeu(s.id); setze(s.id, p); }} alle={l} raeume={raumliste} profile={profile} erzeugung={erzeugung} geaendert={!!entwurf} onWeg={() => loeschen(s)} />
             </Klappzeile>))}</Karte>); })}
-        {!l.some(passt) && <Karte><div className="ui-leer">{l.length ? "Keine Quelle passt zur Suche." : "Es ist noch keine Quelle angelegt."}</div></Karte>}
+        {!l.some(passt) && <Karte><div className="ui-leer">{l.length ? "Keine Quelle passt zur Suche." : <>Es ist noch keine Quelle angelegt. <a href="#/einrichtung">Mit dem Assistenten beginnen</a></>}</div></Karte>}
       </>}
       <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => { setEntwurf(null); setNeu(""); }} />
       <Meldung m={m} onZu={zu} />

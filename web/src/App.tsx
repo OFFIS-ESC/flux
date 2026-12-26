@@ -8,6 +8,7 @@ import { useRoute } from "./useRoute";
 import { Menu } from "./Menu";
 import { Diagram } from "./Diagram";
 import { UpdateBanner } from "./UpdateKarte";
+import { EinrichtungPage, Einstieg } from "./EinrichtungPage";
 import { RunningRuleTiles } from "./RunningRuleTiles";
 import { VerbraucherPage } from "./VerbraucherPage";
 import { WpTagesverlaufPage } from "./WpTagesverlaufPage";
@@ -112,7 +113,7 @@ function Oberflaeche() {
 
       <main className="content">
         <Fehlergrenze key={route}>
-        {route === "" && <><UpdateBanner navigate={navigate} /><Diagram state={state} /><RunningRuleTiles /></>}
+        {route === "" && <><UpdateBanner navigate={navigate} /><Einstieg leer={!(state.sources ?? []).length} navigate={navigate} /><Diagram state={state} /><RunningRuleTiles /></>}
         {route === "verbraucher" && <VerbraucherPage state={state} />}
         {route === "wp-energiefluss" && <WpEnergieflussPage />}
         {(route === "wp-monitoring" || route === "waermepumpe") && <WpAuswertungPage />}
@@ -125,6 +126,7 @@ function Oberflaeche() {
         {route === "status" && <StatusPage state={state} />}
         {route === "wassertarif" && <WassertarifPage />}
         {route === "energiekosten" && <SettingsPage state={state} />}
+        {route === "einrichtung" && <EinrichtungPage navigate={navigate} />}
         {route === "quellen" && <QuellenPage />}
         {route === "pvanlagen" && <PvAnlagenPage />}
         {route === "senken" && <SenkenPage />}

@@ -8,6 +8,8 @@
 // PV-Anlagen). Es wird nichts persistiert; ein kurzer In-Memory-Cache verhindert
 // zu häufige Abrufe (die DWD-Vorhersage wird nur 4x täglich aktualisiert).
 
+import { DEMO } from "./config.js";
+import { dienst } from "./demoHaus.js";
 import https from "node:https";
 
 export interface WetterStunde {
@@ -40,6 +42,7 @@ let cacheMs = 0;
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 min (Vorhersage ändert sich nur 4x/Tag)
 
 function httpsGetJson(url: string, timeoutMs = 10000): Promise<any> {
+  if (DEMO) return Promise.resolve(dienst(url));
   return new Promise((resolve, reject) => {
     const req = https.get(url, { timeout: timeoutMs, headers: { "User-Agent": "FLUX-HEMS" } }, (res) => {
       let b = "";

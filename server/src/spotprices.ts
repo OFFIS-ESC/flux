@@ -10,6 +10,7 @@
 // Antwort:
 //   { "unix_seconds": [...], "price": [...], "unit": "EUR/MWh", ... }
 
+import { DEMO } from "./config.js";
 import * as db from "./db.js";
 import { log } from "./logger.js";
 import type { SpotpreisTag } from "./types.js";
@@ -232,7 +233,7 @@ export async function backfillFromYear(startYear = BACKFILL_START_YEAR): Promise
 // Tage werden nie erneut abgefragt (Daten sind fix).
 let timer: ReturnType<typeof setInterval> | null = null;
 export function startSpotScheduler(): void {
-  void backfillFromYear().then(() => ensureSpotpreise());
+  void (DEMO ? Promise.resolve() : backfillFromYear()).then(() => ensureSpotpreise());
   if (timer) clearInterval(timer);
   timer = setInterval(() => void ensureSpotpreise(), 60 * 60 * 1000);
 }

@@ -43,6 +43,17 @@ function getByPath(obj: any, path: string): unknown {
   return cur;
 }
 
+// Alle Zahlen eines Dokuments mit ihrem Punkt-Pfad (Gegenstück zu getByPath).
+export function zahlenAus(doc: unknown, grenze = 400): Array<{ pfad: string; wert: number }> {
+  const l: Array<{ pfad: string; wert: number }> = [];
+  const geh = (x: unknown, pfad: string, tiefe: number) => {
+    if (l.length >= grenze || tiefe > 12) return;
+    if (typeof x === "number" ? Number.isFinite(x) : typeof x === "string" && x.trim() !== "" && Number.isFinite(Number(x))) { if (pfad) l.push({ pfad, wert: Number(x) }); }
+    else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) if (!/[.[\]]/.test(k)) geh(v, pfad ? `${pfad}.${k}` : k, tiefe + 1);
+  };
+  geh(doc, "", 0); return l;
+}
+
 const toNum = (v: unknown): number => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;

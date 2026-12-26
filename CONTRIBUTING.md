@@ -15,6 +15,9 @@ Mit `FLUX_DATEN=/pfad/zu/ordner` nutzt der Server eine eigene Datenbank. So blei
 laufende Anlage unberührt. Vorsicht: Regeln und Speicherregelung schalten echte Geräte,
 sobald sie eingetragen sind.
 
+Gefahrlos ausprobieren lässt sich alles mit dem Beispielhaus: `cd server && FLUX_DEMO=1 FLUX_PORT=3000 npm run dev`.
+Es steht in `server/src/demoHaus.ts`.
+
 ## Vor einem Pull Request
 
 ```bash

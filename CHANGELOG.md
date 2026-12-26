@@ -2,6 +2,28 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v749
+
+**Demo**
+
+- FLUX lässt sich mit einem erfundenen Haus ansehen: mit `bash demo.sh` oder per Docker mit
+  `FLUX_DEMO=1`. Verlauf, Livewerte und Prognosen passen zusammen, und Schalten wirkt nur auf das
+  Beispielhaus. Die Demo nutzt eine eigene Datenbank und stellt keine Verbindung nach außen her.
+
+**Einrichtung**
+
+- Eine neue Installation begrüßt dich mit einem Assistenten für Passwort, Standort, Stromzähler,
+  PV-Anlage und Tarif. Er fragt das Gerät ab, schlägt die passenden Werte vor und zeigt sie zur
+  Kontrolle an.
+- Die Ermäßigungen nach § 14a EnWG sind bei neuen Installationen ausgeschaltet. Vorhandene
+  Einstellungen bleiben, wie sie sind.
+
+**Behoben**
+
+- Gespeicherte Wetterwerte waren um den Abstand zur Weltzeit verschoben, im Winter um eine, im
+  Sommer um zwei Stunden. Die letzten 14 Tage werden beim nächsten Abruf berichtigt.
+- Eine Wetter-Quelle erzeugt keine Fehlermeldungen im Protokoll mehr.
+
 ## v748
 
 **Behoben**

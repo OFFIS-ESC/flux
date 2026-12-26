@@ -5,12 +5,17 @@
 // Geräte/URLs werden NICHT hier gepflegt, sondern als Quellen-Konfiguration
 // (siehe sources.ts / Quellen-Seite) datengetrieben verwaltet.
 
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Demo-Modus: erfundenes Beispielhaus in einem eigenen Wegwerfordner, siehe demo.ts.
+export const DEMO = process.env.FLUX_DEMO === "1";
+
 // Ordner für Datenbank und Übernahme aus einer Vorversion. Im Container zeigt
 // FLUX_DATEN auf ein Volume, sonst ist es der Ordner "server".
-export const DATEN = process.env.FLUX_DATEN || path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const DATEN = DEMO ? mkdtempSync(path.join(tmpdir(), "flux-demo-")) : process.env.FLUX_DATEN || path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const DB_PFAD = path.join(DATEN, "hems.db");
 
 // Mindest-Pollintervall (verhindert versehentliches Dauerfeuer).
@@ -22,4 +27,4 @@ export const DEFAULTS = {
 };
 
 // HTTP-Port des Servers.
-export const PORT = Number(process.env.FLUX_PORT) || 3000;
+export const PORT = Number(process.env.FLUX_PORT) || (DEMO ? 3100 : 3000);

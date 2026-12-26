@@ -699,3 +699,17 @@ a.ui-btn { text-decoration: none; }
 .up-datei { display: inline-flex; align-items: center; position: relative; overflow: hidden; }
 .up-datei input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .up-datei:focus-within { outline: 2px solid var(--c-aktiv); outline-offset: 2px; }
+
+/* Einrichtungsassistent */
+.er { display: contents; }
+.er p a { color: var(--c-aktiv); font-weight: 600; }
+.er .ui-formular { margin-top: 10px; }
+.er-schritte { display: flex; gap: 6px; list-style: none; margin: 0 0 var(--ui-gap); padding: 0; }
+.er-schritte li { flex: 1 1 0; min-width: 0; }
+.er-schritte button { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px; font: inherit; font-size: 0.93em; color: var(--c-text); background: var(--c-karte); border: 1px solid var(--c-rand); border-radius: var(--ui-r); padding: 6px; cursor: pointer; }
+.er-schritte .war b { color: var(--c-aktiv); }
+.er-schritte .jetzt button { border-color: var(--c-aktiv); box-shadow: inset 0 -3px 0 var(--c-aktiv); font-weight: 600; }
+.er-nav { justify-content: flex-end; }
+.er-werte { margin-top: 14px; }
+.er-einheit { margin-top: 6px; }
+@media (max-width: 700px) { .er-schritte li:not(.jetzt) span { display: none; } .er-schritte li.jetzt { flex-grow: 3; } }

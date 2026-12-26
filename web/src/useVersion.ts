@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 // Lädt die Anwendungsversion einmal vom Server (/api/version) und cached sie
 // modulweit, damit mehrere Aufrufer nicht mehrfach anfragen.
-let cached: string | null = null;
+let cached: string | null = null, demo = false;
 const listeners = new Set<(v: string) => void>();
 
 export function useVersion(): string {
@@ -18,7 +18,7 @@ export function useVersion(): string {
       fetch("/api/version")
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
-          cached = j?.version ?? "";
+          cached = j?.version ?? ""; demo = j?.demo === true;
           for (const l of listeners) l(cached as string);
         })
         .catch(() => { /* ignore */ });
@@ -27,6 +27,8 @@ export function useVersion(): string {
   }, []);
   return version;
 }
+// Läuft FLUX mit dem erfundenen Beispielhaus?
+export function useDemo(): boolean { return useVersion() !== "" && demo; }
 
 // Gibt es eine neuere Version, und läuft gerade ein Update? Alle Stellen, die das
 // anzeigen, teilen sich einen Stand. Während eines Updates wird öfter nachgefragt.

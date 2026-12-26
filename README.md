@@ -39,10 +39,23 @@ switchable loads. The user interface and documentation are in German.*
 
 Die vollständige Liste steht in der [Funktionsübersicht](FEATURES.md).
 
+## Erst einmal ansehen
+
+Die Demo zeigt FLUX mit einem erfundenen Haus samt Verlauf über 400 Tage: PV, Speicher, Wärmepumpe,
+Elektroauto und Energy Sharing. Sie fragt keine Geräte ab, stellt keine Verbindung ins Internet her
+und berührt keine vorhandenen Daten.
+
+```bash
+docker run --rm -p 3100:3100 -e FLUX_DEMO=1 ghcr.io/offis-esc/flux
+```
+
+Ohne Docker startest du sie im entpackten Ordner mit `bash demo.sh`. Die Oberfläche erscheint unter
+**http://localhost:3100**. Änderungen gehen beim Beenden verloren.
+
 ## Installieren
 
-FLUX startet leer. Geräte, Tarif und Standort trägst du danach in der Oberfläche unter
-*Einstellungen* ein. Der Rechner muss im selben Netz sein wie die Geräte.
+FLUX startet leer. Ein Assistent führt dich durch Passwort, Standort, Stromzähler, PV-Anlage und
+Tarif. Weitere Geräte trägst du unter *Einstellungen, Quellen* ein. Der Rechner muss im selben Netz sein wie die Geräte.
 
 ### Mit Docker (Raspberry Pi, Linux-Server, NAS)
 

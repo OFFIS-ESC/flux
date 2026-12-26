@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { demoGeraete } from "./demo.js"; // zuerst: legt im Demo-Modus die Datenbank an
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { networkInterfaces } from "node:os";
-import { PORT } from "./config.js";
+import { DEMO, PORT } from "./config.js";
 import { authOeffentlich, authVerwaltung, schutzAktiv, vomSelbenRechner, zugriffsschutz } from "./auth.js";
 import { blendeAus, setzeUpdateSuche, spieleNeuesteEin, starteUpdateSuche, sucheUpdate, updateStand } from "./updates.js";
 import { ergebnisGesehen, spieleEin } from "./einspielen.js";
@@ -54,7 +55,8 @@ import {
   quellenFrisch,
 } from "./poller.js";
 import { holeCo2Intensitaet, getLetzteCo2Intensitaet, setLetzteCo2Intensitaet, holeCo2Historie, holeCo2Prognose } from "./co2.js";
-import { readSource as testSource, extractFields, getHeishaRawValue, heishaRawVorhanden } from "./fetcher.js";
+import { readSource as testSource, extractFields, getHeishaRawValue, heishaRawVorhanden, zahlenAus } from "./fetcher.js";
+import { httpGetJson } from "./httpClient.js";
 import { testMqttSource } from "./mqttClient.js";
 import * as pvanlagen from "./pvanlagen.js";
 import { holeWetter } from "./wetter.js";
@@ -187,13 +189,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 // Zentrale Versionsnummer der Anwendung (Anzeige unter "Live" im Menü und klein
 // auf der Übersichtsseite). Bei jeder Auslieferung erhöhen.
-const APP_VERSION = "v748";
+const APP_VERSION = "v749";
 // Body-Limit großzügig: Der Daten-Import (Messwerte über lange Zeiträume) kann
 // viele MB groß werden. Läuft rein lokal, daher unkritisch.
 app.disable("x-powered-by");
 // Der Starter auf demselben Rechner sieht zusätzlich Version und Zahl der Quellen mit
 // aktuellen Messwerten. Daran erkennt er nach einem Update, ob alles läuft.
 app.get("/api/health", (req, res) => res.json({ ok: true, ...(vomSelbenRechner(req) ? { version: APP_VERSION, quellen: quellenFrisch() } : {}) }));
+app.use(demoGeraete());
 app.use(authOeffentlich());
 app.use(zugriffsschutz);
 app.use(express.json({ limit: "200mb" }));
@@ -1510,7 +1513,7 @@ app.post("/api/ladeplaner/solve", async (req, res) => {
   catch (e: any) { res.status(500).json({ ok: false, error: e?.message ?? String(e) }); }
 });
 
-app.get("/api/version", (_req, res) => res.json({ version: APP_VERSION }));
+app.get("/api/version", (_req, res) => res.json({ version: APP_VERSION, demo: DEMO }));
 app.get("/api/update", (_req, res) => res.json({ ok: true, ...updateStand(APP_VERSION) }));
 app.post("/api/update/suchen", async (_req, res) => res.json({ ok: true, ...(await sucheUpdate(APP_VERSION)) }));
 app.post("/api/update/gesehen", (req, res) => { if (req.body?.was === "ergebnis") ergebnisGesehen(); else blendeAus(); res.json({ ok: true, ...updateStand(APP_VERSION) }); });
@@ -1783,6 +1786,8 @@ function hatWetterQuelle(): boolean {
   if (!wq) return false;
   return !!(wq.wetterStationId && wq.wetterStationId.trim()) || (Number.isFinite(wq.wetterLat) && Number.isFinite(wq.wetterLon));
 }
+// Der Wetterdienst liefert Zeiten in UTC, gespeichert wird die Ortszeit.
+const lokaleStunde = (ts: unknown) => { const d = new Date(String(ts)), p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:00`; };
 async function holeWetterKonfiguriert(tage = 7, persistieren = true, nurWennQuelle = false, rueckblickTage = 1): Promise<any> {
   const wq = getSources().find((s) => s.role === "weather" && s.enabled !== false);
   let lat: number | undefined, lon: number | undefined, stationId: string | undefined, label: string | undefined;
@@ -1812,7 +1817,7 @@ async function holeWetterKonfiguriert(tage = 7, persistieren = true, nurWennQuel
   if (w.ok && persistieren && Array.isArray(w.stunden) && w.stunden.length > 0) {
     try {
       db.saveWetterStunden(w.stunden.map((s: any) => ({
-        ts: String(s.ts).slice(0, 13) + ":00",  // auf volle Stunde normiert (lokal)
+        ts: lokaleStunde(s.ts),
         temperature: s.temperature ?? null, cloudCover: s.cloudCover ?? null, solar: s.solar ?? null,
         humidity: s.humidity ?? null, sunshineMin: s.sunshine ?? null,
       })));
@@ -4986,6 +4991,13 @@ app.post("/api/spotpreise/reload", async (req, res) => {
   const rec = await fetchSpotpreise(date);
   res.json(rec ?? { date, prices: [], fetched: "" });
 });
+// Einrichtungsassistent: alle Zahlen auflisten, die ein Gerät unter einer Adresse liefert.
+app.post("/api/sources/werte", async (req, res) => {
+  const url = String(req.body?.url ?? "").trim();
+  if (!/^https?:\/\/[^/\s]+/i.test(url)) return void res.status(400).json({ ok: false, error: "Die Adresse ist nicht vollständig." });
+  try { res.json({ ok: true, werte: zahlenAus(await httpGetJson(url, { timeoutMs: 6000, noCache: true })) }); }
+  catch (e: any) { const m = String(e?.message ?? e); res.json({ ok: false, error: e instanceof SyntaxError ? "Unter dieser Adresse antwortet etwas, aber nicht im Format JSON." : /timeout|EHOST|ENET|ECONN|ENOTFOUND|EAI/i.test(m) ? "Unter dieser Adresse antwortet kein Gerät." : m }); }
+});
 // Testabfrage einer (noch nicht gespeicherten) Quelle: liefert die per
 // JSON-Pfad gelesenen Werte zurück, damit man die Konfiguration prüfen kann.
 app.post("/api/sources/test", async (req, res) => {
@@ -5276,10 +5288,10 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log(`FLUX läuft auf http://localhost:${PORT}`);
   db.addLog(db.LOG_LEVELS.info, "server", `FLUX ${APP_VERSION} gestartet auf Port ${PORT}`);
   if (!schutzAktiv()) console.log("Hinweis: FLUX ist ohne Anmeldung erreichbar. Ein Passwort setzt du unter Einstellungen, Zugriffsschutz.");
-  starteUpdateSuche(APP_VERSION);
+  if (!DEMO) starteUpdateSuche(APP_VERSION);
   // Eingebauten MQTT-Broker (Aedes) auf Port 1883 starten. Geräte publizieren
   // dort ihren Zustand; die Topics sind auf der Statusseite einsehbar.
-  startMqttBroker(1883).then(() => db.addLog(db.LOG_LEVELS.info, "mqtt", "MQTT-Broker gestartet auf Port 1883"))
+  if (!DEMO) startMqttBroker(1883).then(() => db.addLog(db.LOG_LEVELS.info, "mqtt", "MQTT-Broker gestartet auf Port 1883"))
     .catch((e: any) => db.addLog(db.LOG_LEVELS.warn, "mqtt", `MQTT-Broker-Start fehlgeschlagen: ${e?.message ?? e}`));
   // Zugangskontrolle: MQTT-Reader-Empfang initialisieren (nach dem Broker-Start).
   try { initAccessReader(() => getSources()); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Reader-Init fehlgeschlagen: ${e?.message ?? e}`); }
@@ -5565,7 +5577,7 @@ app.listen(PORT, "0.0.0.0", () => {
   }
   // UDP-Discovery-Responder für den emulierten Shelly Pro 3EM starten, damit
   // Marstek-Speicher die Senke automatisch im LAN finden können.
-  try {
+  if (!DEMO) try {
     startShellyDiscovery(
       () => getDiscoverySinkInfo(),
       (m) => db.addLog(db.LOG_LEVELS.info, "shelly-udp", m)
@@ -5575,7 +5587,7 @@ app.listen(PORT, "0.0.0.0", () => {
   }
   // UDP-Emulation eines Marstek CT002/CT003 (Port 12345) starten – aktiv nur,
   // wenn eine Senke einen CT-Typ emuliert.
-  try {
+  if (!DEMO) try {
     startCtEmulation(
       () => getCtSinkInfo(),
       (m) => db.addLog(db.LOG_LEVELS.info, "marstek-ct", m)
