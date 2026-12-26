@@ -69,7 +69,7 @@ const LESBAR = new Set(["state", "stream", "version", "history", "viertelstunden
 export function darf(recht: Recht, methode: string, pfad: string): boolean {
   if (/^\/api\/auth(\/|$)/i.test(pfad)) return false; // Verwaltung nur mit Anmeldung
   // Neue Programmversionen einspielen darf nur, wer mit dem Passwort angemeldet ist.
-  if (/^\/api\/update\/(installieren|paket)\/?$/i.test(pfad)) return false;
+  if (/^\/api\/update\/(installieren|paket|einstellung)\/?$/i.test(pfad)) return false;
   if (/^\/api\/mqtt\/schutz(\/|$)/i.test(pfad)) return false; // Zugänge der Geräte
   if (recht === "alles") return true;
   if (recht === "bedienen") return darfNutzer({ stufe: "bedienen", extras: [], name: "", nutzer: null }, methode, pfad);

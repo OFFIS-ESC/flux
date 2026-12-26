@@ -25,6 +25,7 @@ interface BrokerConn {
   host: string;
   port: number;
   letzteNachricht: Map<string, string>; // topic -> letzter Payload
+  zeiten: Map<string, { ts: number; abstaende: number[] }>; // je Topic, für verstummtExtern
   abos: Set<string>;
   connected: boolean;
   // Zeitpunkt, seit dem die Verbindung ununterbrochen offline ist (ms), bzw. null
@@ -76,7 +77,10 @@ function clientOptions(): IClientOptions {
 // Erstaufbau und bei jedem Neuaufbau aufgerufen.
 function verdrahteHandler(conn: BrokerConn): void {
   const c = conn.client;
-  c.on("message", (topic, payload) => {
+  c.on("message", (topic, payload, paket) => {
+    const z = conn.zeiten.get(topic), jetzt = Date.now();
+    // Aufbewahrte Nachrichten kommen bei jedem Verbinden erneut und sind kein Lebenszeichen.
+    if (!z || !paket.retain) conn.zeiten.set(topic, { ts: jetzt, abstaende: z ? [...z.abstaende, jetzt - z.ts].slice(-5) : [] });
     conn.letzteNachricht.set(topic, payload.toString("utf8"));
     conn.letzteAktivitaet = Date.now();
   });
@@ -155,7 +159,7 @@ function getConn(host: string, port: number): BrokerConn {
   const client = mqtt.connect(`mqtt://${host}:${port}`, clientOptions());
   const conn: BrokerConn = {
     client, host, port,
-    letzteNachricht: new Map(), abos: new Set(),
+    letzteNachricht: new Map(), zeiten: new Map(), abos: new Set(),
     connected: false, offlineSeit: Date.now(), letzterConnectTs: null,
     letzteAktivitaet: Date.now(), letzterReconnectTs: null, letzterFehler: null, neuaufbauLief: false,
   };
@@ -173,6 +177,14 @@ export function subscribeExternal(host: string, port: number, topic: string): vo
   if (conn.client.connected) {
     conn.client.subscribe(topic, (err) => { if (err) log(db.LOG_LEVELS.warn, `Abo ${topic} @ ${host}:${port}: ${err.message}`); });
   }
+}
+
+// Wie verstummt() beim eingebauten Broker. Ob das Gerät selbst noch verbunden ist, weiß nur der andere Broker.
+export function verstummtExtern(host: string, port: number, namen: string[], nachMs: number, jetzt = Date.now()): string | null {
+  const c = conns.get(key(host, port)); if (!c) return null;
+  if (c.offlineSeit != null && jetzt - c.offlineSeit > 300_000) return "Keine Verbindung zum externen MQTT-Broker";
+  const z = namen.map((t) => c.zeiten.get(t)).filter((x) => x != null); if (!z.length) return null;
+  const alter = jetzt - Math.max(...z.map((x) => x.ts)); return alter > Math.max(nachMs, 4 * Math.max(0, ...z.flatMap((x) => x.abstaende))) ? `Seit ${Math.round(alter / 60_000)} Minuten keine Nachricht` : null;
 }
 
 // Letzten Payload eines Topics von einem externen Broker holen.

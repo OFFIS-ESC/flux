@@ -47,6 +47,19 @@ test("Ergebnis des Starters wird gemeldet und lässt sich abhaken", () => {
   fs.writeFileSync(path.join(HEIM, "ergebnis.json"), JSON.stringify({ ok: false, von: "v800", nach: "v900", am: "2026-01-01", grund: "Kein Start." })); E.meldeErgebnis(); E.meldeErgebnis();
   assert.equal(db.getLogs().filter((l) => /v900 hat nicht geklappt/.test(l.msg)).length, 1); assert.equal(E.einspielStand().ergebnis!.ok, false); E.ergebnisGesehen(); assert.equal(E.einspielStand().ergebnis, null);
 });
+test("nachts von selbst: nur in der gewählten Stunde, nur signiert, nie eine gescheiterte Version", async () => {
+  const S = (await import("../src/signaturSchluessel.js")).SCHLUESSEL as string[], um = (h: number, m = 20, tag = 1) => new Date(2030, 0, tag, h, m), vorher = [...S]; let tag = 1;
+  assert.equal(await U.pruefeNachts("v800", um(3)), "aus"); U.setzeNachts(true, 4); assert.equal(U.updateStand("v800").nachtsUhr, 4);
+  for (const [h, m] of [[3, 20], [4, 5], [5, 20]]) assert.equal(await U.pruefeNachts("v800", um(h, m)), "wartet");
+  S.length = 0; assert.equal(await U.pruefeNachts("v800", um(4, 20, ++tag)), "ohne Signaturschlüssel"); S.push(...vorher, "x");
+  try {
+    version = "v900"; fs.writeFileSync(path.join(HEIM, "ergebnis.json"), JSON.stringify({ ok: false, von: "v800", nach: "v900", am: "2026-01-01" })); assert.equal(await U.pruefeNachts("v800", um(4, 20, ++tag)), "nichts zu tun");
+    E.ergebnisGesehen(); assert.equal(await U.pruefeNachts("v800", um(4, 20, ++tag)), "nichts zu tun", "auch nach dem Abhaken");
+    version = "v903"; assert.equal(await U.pruefeNachts("v903", um(4, 20, ++tag)), "nichts zu tun");
+    const a = await import("../src/anomaly.js"), alt = a.getAnomalieConfig(); a.saveAnomalieConfig({ ...alt, detektoren: alt.detektoren.map((d) => (d.id === "urlaub" ? { ...d, enabled: true } : d)) }); assert.equal(await U.pruefeNachts("v800", um(4, 20, ++tag)), "urlaub"); a.saveAnomalieConfig(alt);
+    paket = flux(903); summe = createHash("sha256").update(paket).digest("hex"); assert.equal(await U.pruefeNachts("v800", um(4, 20, ++tag)), "spielt ein"); assert.match((await fertig()).fehler!, /signiert/); assert.equal(await U.pruefeNachts("v800", um(4, 40, tag)), "wartet", "höchstens einmal je Nacht");
+  } finally { S.splice(0, S.length, ...vorher); U.setzeNachts(false); }
+});
 test("ein neueres Paket wird vorbereitet, der Starter bekommt den Auftrag", async () => {
   await E.spieleEin(datei(flux(900)), "v800"); const s = await fertig(); assert.equal(s.fehler, null); assert.deepEqual(JSON.parse(fs.readFileSync(path.join(HEIM, "auftrag.json"), "utf8")), { version: "v900" }); assert.ok(fs.existsSync(path.join(HEIM, "versionen", "v900", "server", "dist", "index.js")));
   await assert.rejects(E.spieleEin(datei(flux(902)), "v800"), /gerade schon/);

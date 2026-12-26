@@ -67,7 +67,7 @@ export function UpdateBanner({ navigate }: { navigate: (r: string) => void }) {
   if (!s.verfuegbar || s.ausgeblendet) return null;
   return (
     <section className="up-banner" aria-label="Update">
-      <p><b>Version {s.neueste} ist da.</b> Installiert ist {s.aktuell}.</p>
+      <p><b>Version {s.neueste} ist da.</b> Installiert ist {s.aktuell}.{s.nachts && s.an && moeglich ? ` FLUX spielt sie nachts nach ${s.nachtsUhr} Uhr ein.` : ""}</p>
       <Neues s={s} />
       <div className="ui-reihe">
         {moeglich && s.paket ? <button type="button" className="ui-btn haupt" disabled={busy} onClick={installieren}>{busy ? "Einen Moment …" : "Jetzt einspielen"}</button> : <button type="button" className="ui-btn haupt" onClick={() => navigate("hilfe-ueber")}>So geht das Update</button>}
@@ -105,7 +105,9 @@ export function UpdateKarte() {
       {s.fehler && <Hinweisbox>Die Suche hat nicht geklappt: {s.fehler}. FLUX läuft normal weiter.</Hinweisbox>}
       <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn" disabled={busy || !!lauf} onClick={() => tue("api/update/suchen")}>{busy ? "Einen Moment …" : "Jetzt suchen"}</button>{zeit && <span className="ui-neben">Zuletzt geprüft: {zeit}</span>}</div>
       <div className="ui-reihe ui-abstand"><Schalter an={s.an} label="Täglich nach Updates suchen" disabled={busy} onChange={(an) => tue("api/update/einstellung", { an })} /><span>Täglich nach Updates suchen</span></div>
-      <p className="ui-neben zg-link">Dafür fragt FLUX bei GitHub nach der neuesten Version. Eingespielt wird erst, wenn du es auslöst. Eine Nachricht aufs Handy stellst du unter <a href="#/benachrichtigungen">Benachrichtigungen</a> ein.</p>
+      {s.art === "direkt" && s.an && <div className="ui-reihe ui-abstand"><Schalter an={s.nachts} label="Updates nachts von selbst einspielen" disabled={busy || (!moeglich && !s.nachts)} onChange={(nachts) => tue("api/update/einstellung", { nachts })} /><span>Nachts von selbst einspielen</span>
+        {s.nachts && <select className="ui-auswahl" aria-label="Uhrzeit" style={{ width: "auto" }} disabled={busy} value={s.nachtsUhr} onChange={(e) => tue("api/update/einstellung", { nachts: true, uhr: Number(e.target.value) })}>{[0, 1, 2, 3, 4, 5, 6].map((h) => <option key={h} value={h}>nach {h} Uhr</option>)}</select>}</div>}
+      <p className="ui-neben zg-link">Dafür fragt FLUX bei GitHub nach der neuesten Version. {s.an && s.nachts ? "Eingespielt werden nur signierte Versionen, während des Urlaubsmodus keine. Klappt ein Update nicht, kehrt FLUX zur alten Version zurück und versucht diese Version nicht noch einmal von selbst." : "Eingespielt wird erst, wenn du es auslöst."} Eine Nachricht aufs Handy stellst du unter <a href="#/benachrichtigungen">Benachrichtigungen</a> ein.</p>
     </Karte>
   );
 }

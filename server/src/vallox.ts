@@ -12,8 +12,8 @@
 // das Parsing bewusst tolerant (mehrere plausible Feldnamen werden akzeptiert).
 // Steuerung: es wird ein JSON-Kommando auf <basis>/set publiziert.
 
-import { getLastPayload, publishLocal } from "./mqttbroker.js";
-import { subscribeExternal, getExternalPayload, publishExternal } from "./mqttExtClient.js";
+import { getLastPayload, publishLocal, verstummt } from "./mqttbroker.js";
+import { subscribeExternal, getExternalPayload, publishExternal, verstummtExtern } from "./mqttExtClient.js";
 
 export interface ValloxState {
   ok: boolean;
@@ -82,6 +82,9 @@ export function readValloxState(cfg: ValloxMqttCfg): ValloxState {
   const stateRaw = holePayload(cfg, "state");
   const tempRaw = holePayload(cfg, "temp");
   if (stateRaw == null && tempRaw == null) return { ok: false, error: "Noch keine MQTT-Daten empfangen" };
+  // valloxesp sendet nur, wenn sich etwas ändert.
+  const namen = ["state", "temp"].map((t) => `${cfg.topic}/${t}`), still = cfg.extern && cfg.host ? verstummtExtern(cfg.host, cfg.port ?? 1883, namen, 12 * 3600_000) : verstummt(namen, 12 * 3600_000);
+  if (still) return { ok: false, error: still };
   const st: ValloxState = { ok: true };
   try {
     if (stateRaw) {

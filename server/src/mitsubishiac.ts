@@ -10,8 +10,8 @@
 // Standardmäßig wird der eingebaute lokale Broker (Port 1883) genutzt; optional
 // ein externer Broker (mqttExtern + mqttHost/mqttPort).
 
-import { getLastPayload, publishLocal } from "./mqttbroker.js";
-import { subscribeExternal, getExternalPayload, publishExternal } from "./mqttExtClient.js";
+import { getLastPayload, publishLocal, verstummt } from "./mqttbroker.js";
+import { subscribeExternal, getExternalPayload, publishExternal, verstummtExtern } from "./mqttExtClient.js";
 
 export interface AcState {
   ok: boolean;
@@ -75,6 +75,9 @@ export function readAcState(cfg: AcMqttCfg): AcState {
   if (settingsRaw == null && stateRaw == null) {
     return { ok: false, error: "Noch keine MQTT-Daten empfangen" };
   }
+  // mitsubishi2MQTT sendet etwa alle 30 Sekunden.
+  const namen = ["settings", "state"].map((t) => `${cfg.topic}/${t}`), still = cfg.extern && cfg.host ? verstummtExtern(cfg.host, cfg.port ?? 1883, namen, 1800_000) : verstummt(namen, 1800_000);
+  if (still) return { ok: false, error: still };
   const st: AcState = { ok: true };
   // Payloads parsen. state enthält die aktuellen Laufdaten und hat Vorrang;
   // settings dient nur als Ergänzung für Felder, die in state fehlen.

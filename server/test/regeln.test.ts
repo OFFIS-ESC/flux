@@ -69,6 +69,23 @@ test("Einmalige Regel löst erst nach zwei Minuten Pause wieder aus", async () =
   await werte(r, oben); await werte(r, oben); await werte(r); minuten(1); await werte(r, oben); assert.equal(fade.length, 1);
   await werte(r); minuten(2.1); await werte(r); await werte(r, oben); assert.equal(fade.length, 2);
 });
+test("Nach Zeitablauf wartet die Regel, bis ihre Bedingung zwischendurch nicht galt", async () => {
+  const oben = { ueberschuss: 2000 };
+  for (const [aus, x] of [[[metrik("batterySoC", ">", 99)], { autoOffAfterMin: 30 }], [[{ id: id(), kind: "timerElapsed", minutes: 30, forMinutes: 30 } as any], {}]] as const) {
+    fade = []; const r = regel([metrik("ueberschuss", ">", 1000, 5)], [...aus], x);
+    await werte(r, oben); minuten(5.1); await werte(r, oben); assert.deepEqual(fade, [true]); minuten(30.1); await werte(r, oben); assert.deepEqual(fade, [true, false]);
+    for (let i = 0; i < 20; i++) { minuten(1); await werte(r, oben); } assert.deepEqual(fade, [true, false], "bleibt aus, solange die Bedingung durchgehend gilt");
+    await werte(r); minuten(1); await werte(r, oben); minuten(6); await werte(r, oben); assert.equal(fade.length, 2, "kurzer Aussetzer zählt nicht");
+    await werte(r); minuten(2.1); await werte(r); await werte(r, oben); minuten(5.1); await werte(r, oben); assert.deepEqual(fade, [true, false, true]); await werte(r, { batterySoC: 100 });
+  }
+});
+test("Endet die Regel über ihre Ausschaltbedingung, bleibt alles wie bisher", async () => {
+  const r = regel([metrik("ueberschuss", ">", 1000)], [metrik("batterySoC", ">", 99)]); await werte(r, { ueberschuss: 2000 }); await werte(r, { batterySoC: 100 }); await werte(r, { ueberschuss: 2000 }); assert.deepEqual(fade, [true, false, true]);
+});
+test("Geänderte Bedingung hebt die Sperre auf", async () => {
+  const r = regel([metrik("ueberschuss", ">", 1000)], [], {}), oben = { ueberschuss: 2000 }; await werte(r, oben); await werte(r, oben); assert.equal(fade.length, 1);
+  await werte({ ...r, onWhen: { logic: "and", conditions: [metrik("ueberschuss", ">", 1500)] } }, oben); assert.equal(fade.length, 2);
+});
 test("Eine langsame Steckdose bekommt den Befehl trotzdem nur einmal", async () => {
   const schalte = { type: "switch", targetSourceId: "dose", switchTo: "on" } as any; wartezeit = 150;
   for (const aus of [[], [metrik("ueberschuss", "<", 1)]]) {

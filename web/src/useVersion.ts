@@ -39,7 +39,7 @@ export function useDirekt(): string { useVersion(); const { origin, hostname, pa
 // anzeigen, teilen sich einen Stand. Während eines Updates wird öfter nachgefragt.
 export interface UpdateLauf { schritt: "laden" | "pruefen" | "entpacken" | "bauen" | "umschalten"; version: string | null; anteil: number | null }
 export interface UpdateStand {
-  aktuell: string; neueste: string | null; verfuegbar: boolean; url: string; notizen: string; datum: string | null; geprueft: string | null; fehler: string | null; an: boolean; art: "homeassistant" | "container" | "direkt"; paket: boolean; ausgeblendet: boolean;
+  aktuell: string; neueste: string | null; verfuegbar: boolean; url: string; notizen: string; datum: string | null; geprueft: string | null; fehler: string | null; an: boolean; nachts: boolean; nachtsUhr: number; art: "homeassistant" | "container" | "direkt"; paket: boolean; ausgeblendet: boolean;
   einspielen: { moeglich: boolean; hindernis: "container" | "starter" | "passwort" | null; lauf: UpdateLauf | null; fehler: string | null; ergebnis: { ok: boolean; von: string; nach: string; am: string; grund?: string } | null };
 }
 let update: UpdateStand | null = null, uhr = 0;

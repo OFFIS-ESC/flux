@@ -101,6 +101,10 @@ interface RuleRuntime {
   // Zielzustands-/Bedingungserkennung darf eine nicht scharfe Regel niemals von
   // selbst auf laufend setzen.
   startedManually?: boolean;
+  // Nach Zeitablauf oder von Hand beendet, während die Einschaltbedingung noch galt. Sonst
+  // liefe die Regel sofort wieder an. Frei wird sie wie bei firedOnce.
+  wartetAufNeu?: boolean;
+  sperreFuer?: string; // Bedingungen, für die die Sperre gilt. Geändert heißt: neue Regel, neues Spiel.
 }
 const runtime: Record<string, RuleRuntime> = {};
 // Entprellung: Eine Feuer-und-vergiss-Regel (ohne Ausschaltbedingung) darf erst dann
@@ -112,9 +116,24 @@ const REARM_PAUSE_MS = 2 * 60 * 1000; // 2 Minuten
 // der DB wiederherstellen, damit ein zeitgesteuertes Auto-Off einen Neustart des
 // Servers übersteht (sonst bliebe ein geschalteter Verbraucher hängen).
 let activeStateRestored = false;
+// Einmal-Sperren überstehen einen Neustart, sonst käme etwa eine Nachricht ein zweites Mal.
+const SPERREN = "ruleSperren", fassung = (rule: AutomationRule): string => JSON.stringify(rule.onWhen);
+function merkeSperren(): void {
+  db.setSettingRaw(SPERREN, JSON.stringify(Object.fromEntries(Object.entries(runtime).filter(([, r]) => r.firedOnce || r.wartetAufNeu).map(([id, r]) => [id, { f: !!r.firedOnce, w: !!r.wartetAufNeu, b: r.sperreFuer }]))));
+}
+function sperre(rule: AutomationRule, art: "firedOnce" | "wartetAufNeu"): void { const rt = runtime[rule.id]; rt[art] = true; rt.sperreFuer = fassung(rule); rt.notOkSince = undefined; merkeSperren(); }
+function gibFrei(rt: RuleRuntime): void { rt.firedOnce = rt.wartetAufNeu = false; rt.notOkSince = rt.sperreFuer = undefined; merkeSperren(); }
+// Gilt die Einschaltbedingung gerade, ungeachtet geforderter Mindestdauern? Diese beginnen
+// nach einem Neustart oder kurzem Aussetzer von vorn und täuschen sonst ein Ende vor.
+function giltGerade(g: RuleConditionGroup, m: RuleMetrics, now: Date): boolean {
+  const l = [...(g.conditions ?? []).map((c) => (c.kind === "sourceUnreachable" ? (m.unreachableMinutes[c.sourceId ?? ""] ?? 0) > 0 : c.kind !== "timerElapsed" && evalConditionInstant(c, m, now))), ...(g.groups ?? []).map((x) => giltGerade(x, m, now))];
+  return l.length > 0 && (g.logic === "or" ? l.some(Boolean) : l.every(Boolean));
+}
+
 function restoreActiveState(): void {
   if (activeStateRestored) return;
   activeStateRestored = true;
+  try { const da = new Set(db.loadRules().map((r) => r.id)); for (const [id, s] of Object.entries<any>(JSON.parse(db.getSettingRaw(SPERREN) || "{}"))) if (da.has(id)) runtime[id] = { ...(runtime[id] ?? { condSince: {}, active: false }), firedOnce: s.f === true, wartetAufNeu: s.w === true, sperreFuer: String(s.b) }; } catch { /* ohne Sperren weiter */ }
   try {
     const stored = db.getRuleActiveState();
     // Regeln ohne Ausschaltbedingung dürfen nie als "laufend" gelten (Feuer-und-
@@ -125,11 +144,11 @@ function restoreActiveState(): void {
     for (const [ruleId, ts] of Object.entries(stored)) {
       const rule = rulesById.get(ruleId);
       if (rule && alleBedingungen(rule.offWhen).length === 0) { changed = true; continue; }
-      // Nicht scharfe Regeln werden NICHT als laufend wiederhergestellt – die
-      // Automatik darf sie nicht aktiv halten. Ein früher (im scharfen Zustand)
-      // persistierter Aktiv-Zustand wird hier verworfen und bereinigt.
-      if (rule && rule.enabled === false) { changed = true; continue; }
+      if (!rule) { changed = true; continue; }
       if (!runtime[ruleId]) runtime[ruleId] = { active: false, condSince: {} };
+      // Eine nicht scharfe Regel kann nur laufen, wenn sie von Hand oder vom Urlaubsmodus
+      // gestartet wurde. Sie bleibt laufend, sonst ließe sie sich nach dem Neustart nicht mehr stoppen.
+      runtime[ruleId].startedManually = rule.enabled === false;
       runtime[ruleId].active = true;
       // onSnapshot mit dem gespeicherten Einschalt-Zeitstempel rekonstruieren
       // (Temperatur-/Energie-Referenzen sind nach Neustart nicht mehr bekannt).
@@ -498,6 +517,7 @@ export async function manualTrigger(ruleId: string, start: boolean): Promise<boo
       await activateRule(rule, sources, m, now, "Manuell gestartet", true);
     }
   } else {
+    if (rule.enabled && runtime[rule.id] && (isConditionlessSwitchRule(rule) || (m && giltGerade(rule.onWhen, m, now)))) sperre(rule, "wartetAufNeu");
     await deactivateRule(rule, sources, m, "Manuell gestoppt");
   }
   return true;
@@ -884,20 +904,21 @@ export async function evaluateRules(
     const onOk = evalGroup(rt, rule.onWhen, m, now, status);
     const offOk = evalGroup(rt, rule.offWhen, m, now, status);
     condStatus[rule.id] = status;
+    const nichtGleichWieder = () => { if (isConditionlessSwitchRule(rule) || giltGerade(rule.onWhen, m, now)) sperre(rule, "wartetAufNeu"); };
 
     // Flankenerkennung für Regeln ohne Ausschaltbedingung mit Entprellung: Die
     // Einmal-Sperre wird erst zurückgesetzt, wenn die Einschaltbedingung MINDESTENS
     // REARM_PAUSE_MS durchgehend NICHT erfüllt war. Ein kurzzeitiges Flackern der
     // Bedingung (z.B. ein fehlender Messwert für ein, zwei Ticks) setzt die Sperre
     // dadurch NICHT zurück und verhindert das sofortige erneute Mehrfach-Auslösen.
-    if (rt.firedOnce) {
-      if (onOk) {
+    if ((rt.firedOnce || rt.wartetAufNeu) && rt.sperreFuer !== fassung(rule)) gibFrei(rt);
+    if (rt.firedOnce || (rt.wartetAufNeu && !isConditionlessSwitchRule(rule))) {
+      if (giltGerade(rule.onWhen, m, now)) {
         rt.notOkSince = undefined; // Bedingung wieder erfüllt -> Pausen-Timer verwerfen
       } else {
         if (rt.notOkSince == null) rt.notOkSince = now.getTime();
         if (now.getTime() - rt.notOkSince >= REARM_PAUSE_MS) {
-          rt.firedOnce = false;     // lange genug nicht erfüllt -> erneut scharf
-          rt.notOkSince = undefined;
+          gibFrei(rt); // lange genug nicht erfüllt -> erneut scharf
         }
       }
     }
@@ -943,7 +964,8 @@ export async function evaluateRules(
     // als laufend markiert und kann über die Kachel gestoppt werden.
     if (isConditionlessSwitchRule(rule)) {
       const atTarget = await allActionsAtTarget(rule, sources);
-      if (!rt.active && atTarget === true) {
+      if (rt.wartetAufNeu && atTarget === false) gibFrei(rt);
+      if (!rt.active && atTarget === true && !rt.wartetAufNeu) {
         // Gesamter Zielzustand erreicht -> Regel als laufend führen.
         rt.active = true;
         rt.onSnapshot = { ts: Date.now(), tankUp: 0, tankDown: 0, sourceEnergyDay: 0 };
@@ -978,7 +1000,7 @@ export async function evaluateRules(
     }
 
 
-    if (!rt.active && onOk) {
+    if (!rt.active && onOk && !rt.wartetAufNeu) {
       // Einschalten (Automatik)
       const hasOffConditions = alleBedingungen(rule.offWhen).length > 0;
       if (!hasOffConditions) {
@@ -988,7 +1010,7 @@ export async function evaluateRules(
         // laufend, kann aber erneut auslösen, sobald die Einschaltbedingung nach
         // einem Nicht-Erfüllt-Zwischenzustand wieder zutrifft.
         if (!rt.firedOnce) {
-          rt.firedOnce = true; // vor der Ausführung: Während sie läuft, wird weiter ausgewertet
+          sperre(rule, "firedOnce"); // vor der Ausführung: Während sie läuft, wird weiter ausgewertet
           await runAction(rule, true, sources, m);
           db.addRuleLog(rule.id, rule.name, "on", "Einschaltbedingung erfüllt (ohne Ausschaltbedingung – einmalige Auslösung)");
           if (rule.notifyOnActivate) {
@@ -1011,7 +1033,7 @@ export async function evaluateRules(
         `${result} (extern beendet: geschalteter Ausgang wurde von außen zurückgeschaltet)`);
       rt.onSnapshot = undefined;
       rt.watchedSwitches = undefined;
-      persistActiveState();
+      persistActiveState(); nichtGleichWieder();
       if (rule.notifyOnActivate) {
         sendRuleNtfy(`Regel „${rule.name}" wurde beendet, weil ihr Ausgang extern zurückgeschaltet wurde.`, {
           title: "HEMS-Automatisierung", priority: 3, tags: ["gear"],
@@ -1020,6 +1042,7 @@ export async function evaluateRules(
     } else if (rt.active && offOk) {
       // Ausschalten + Ergebnistext
       const result = buildResult(rt, m, getSourceEnergyDay);
+      if (alleBedingungen(rule.offWhen).some((c) => c.kind === "timerElapsed" && status[c.id])) nichtGleichWieder();
       await deactivateRule(rule, sources, m, result);
     } else if (
       rt.active &&
@@ -1029,7 +1052,7 @@ export async function evaluateRules(
       now.getTime() - rt.onSnapshot.ts >= rule.autoOffAfterMin * 60_000
     ) {
       // Zeitgesteuertes automatisches Ausschalten (unabhängig von offWhen).
-      rt.active = false;
+      rt.active = false; nichtGleichWieder();
       const result = buildResult(rt, m, getSourceEnergyDay);
       await runAction(rule, false, sources);
       db.addRuleLog(rule.id, rule.name, "off", `${result} (Zeitablauf nach ${rule.autoOffAfterMin} min)`);

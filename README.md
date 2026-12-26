@@ -98,7 +98,7 @@ FLUX sieht einmal am Tag nach, ob es eine neue Version gibt, und zeigt das auf d
 
 | Betriebsart | So geht es |
 | --- | --- |
-| Eingerichtet mit `einrichten.sh` | In FLUX auf *Jetzt einspielen* klicken |
+| Eingerichtet mit `einrichten.sh` | In FLUX auf *Jetzt einspielen* klicken, oder nachts von selbst |
 | Docker | `docker compose pull && docker compose up -d` |
 | App in Home Assistant | dort unter *Einstellungen, Apps, FLUX* |
 | Von Hand gestartet | `./update-online.sh` |

@@ -444,6 +444,7 @@ Hardware verifiziert werden.
 - Zugriffsschutz mit einem Passwort, Anmeldung je Gerät, Übersicht und Abmeldung einzelner Geräte
 - Eigene Schlüssel für Taster und Programme mit drei Rechten: Regeln auslösen, Messwerte lesen, alles
 - Hinweis auf neue Versionen (abschaltbar), auf Wunsch als Nachricht aufs Handy
+- Auf Wunsch nachts von selbst, nur mit gültiger Signatur
 - Einspielen per Knopf mit Prüfsumme, Datensicherung und selbsttätiger Rückkehr zur alten Version
 - Autostart nach Rechnerneustart und Absturz (macOS, Linux)
 - Betrieb direkt mit Node.js oder als Container (Intel/AMD und ARM, z. B. Raspberry Pi)

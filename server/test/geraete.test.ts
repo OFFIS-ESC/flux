@@ -39,6 +39,17 @@ test("Klimaanlage: aktueller Zustand hat Vorrang, unzulässige Befehle gehen nic
   assert.equal(K.acSetMode(c, "TURBO").ok, false); assert.equal(K.acSetFan(c, "9").ok, false); assert.equal(K.acSetVane(c, "x").ok, false); K.acSetTemp(c, 50); K.acSetTemp(c, 5); K.acSetPower(c, false); K.acSetPower(c, true, "HEAT"); K.acSetPower(c, true, "Unsinn"); await ruhe();
   assert.deepEqual(mqtt, ["klima/temp/set 31", "klima/temp/set 16", "klima/mode/set off", "klima/power/set OFF", "klima/mode/set HEAT", "klima/mode/set COOL"]);
 });
+test("verstummte Geräte zeigen keine alten Werte", async () => {
+  mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  try {
+    for (const t of ["vallox/state", "klima/state"]) B.publishLocal(t, '{"on":true,"mode":"COOL"}'); await ruhe(); const v = { topic: "vallox" }, k = { topic: "klima" }; assert.ok(V.readValloxState(v).ok && K.readAcState(k).ok);
+    mock.timers.tick(31 * 60_000); assert.match(K.readAcState(k).error!, /Seit 31 Minuten/); assert.ok(V.readValloxState(v).ok, "sendet nur bei Änderungen"); mock.timers.tick(12 * 3600_000); assert.equal(V.readValloxState(v).ok, false);
+    B.publishLocal("klima/state", '{"mode":"COOL"}'); await ruhe(); assert.ok(K.readAcState(k).ok, "meldet sich wieder");
+    const { connect } = (await import("mqtt")).default, g = connect(`mqtt://127.0.0.1:${bp}`, { clientId: "luefter", reconnectPeriod: 0 }); await new Promise<void>((ok) => g.on("connect", () => ok())); await g.publishAsync("vallox/state", '{"on":true}'); await ruhe(); assert.ok(V.readValloxState(v).ok);
+    await g.endAsync(true); await ruhe(); mock.timers.tick(4 * 60_000); assert.ok(V.readValloxState(v).ok, "kurze Aussetzer zählen nicht"); mock.timers.tick(2 * 60_000); assert.match(V.readValloxState(v).error!, /nicht mehr/);
+    const h = connect(`mqtt://127.0.0.1:${bp}`, { clientId: "luefter", reconnectPeriod: 0 }); await new Promise<void>((ok) => h.on("connect", () => ok())); await ruhe(); assert.ok(V.readValloxState(v).ok); await h.endAsync(true); await ruhe();
+  } finally { mock.timers.reset(); }
+});
 test("evcc: Ladepunkt lesen und nur zulässige Werte setzen", async () => {
   const c = { host: `127.0.0.1:${port}`, loadpoint: 2 }; antwort = (_a, r) => r.end(JSON.stringify({ loadpoints: [{ title: "A" }, { title: "B", mode: "smart", connected: true, charging: true, chargePower: 7400, vehicleSoc: 55, limitSoc: 0, effectiveLimitSoc: 85, chargeDuration: 3.6e12, alwaysCharge: "off" }] }));
   const s = await E.readEvccState(c); assert.deepEqual([s.ok, s.title, s.chargePower, s.limitSoc, s.chargeDuration, s.neueModusApi], [true, "B", 7400, 85, 3600, true]); assert.equal((await E.readEvccState({ ...c, loadpoint: 5 })).ok, false);

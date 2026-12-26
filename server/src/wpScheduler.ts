@@ -40,13 +40,30 @@ function wpQuelle() {
   return getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
 }
 
+// Was die Wärmepumpe nicht erreicht hat, je Einstellung der letzte Wunsch. Der Takt versucht es
+// jede Minute wieder, bis es klappt oder ein späterer Schaltpunkt etwas anderes will.
+const offen = new Map<string, number | string>(); let offenSeit = 0;
+const OFFEN_MAX_MS = 12 * 3600_000;
+async function holeNach(): Promise<void> {
+  if (!offen.size) return;
+  const wp = wpQuelle(); if (!wp || wp.heishaControlEnabled !== true || Date.now() - offenSeit > OFFEN_MAX_MS) { offen.clear(); return; }
+  const was = [...offen].map(([set, value]) => ({ set, value })), r = await sendHeishaCommands(wp.url ?? "", true, was); if (!r.ok) return;
+  for (const { set, value } of was) if (offen.get(set) === value) offen.delete(set);
+  for (const e of r.results) db.addHeishaLog(wp.id, `[Fahrplan nachgeholt] ${e.set}`, e.value, e.ok, e.error ?? null);
+  behoben("wp:fahrplan");
+}
+
 // Aktionen eines Eintrags senden (nur wenn Steuerung freigeschaltet).
 async function sendeEintrag(eintrag: db.WpScheduleEntry, grund: string): Promise<void> {
   if (eintrag.aktionen.length === 0) return;
   const wp = wpQuelle();
-  const scheitert = (grund: string) => stoerung("wp:fahrplan", { stufe: "fehler", ereignis: true, titel: "Der Fahrplan der Wärmepumpe wurde nicht übernommen", folge: `Der Schaltpunkt um ${eintrag.zeit} Uhr ist ausgefallen. Die Wärmepumpe läuft bis zum nächsten mit den alten Einstellungen.`, tun: "Prüfe HeishaMon und stelle die Werte unter Wärme, Steuerung bei Bedarf von Hand ein.", detail: grund, seite: "wp-steuerung" });
+  const scheitert = (grund: string) => stoerung("wp:fahrplan", { stufe: "fehler", ereignis: true, titel: "Der Fahrplan der Wärmepumpe wurde nicht übernommen", folge: `Der Schaltpunkt um ${eintrag.zeit} Uhr ist ausgefallen. Die Wärmepumpe läuft mit den alten Einstellungen weiter.${offen.size ? " FLUX versucht es jede Minute wieder." : ""}`, tun: "Prüfe HeishaMon und stelle die Werte unter Wärme, Steuerung bei Bedarf von Hand ein.", detail: grund, seite: "wp-steuerung" });
   if (!wp) return scheitert("Es ist keine steuerbare Wärmepumpe eingerichtet");
   const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, eintrag.aktionen);
+  // Nur Übertragungsfehler lohnen einen neuen Versuch, unzulässige Werte und fehlende Freigabe nicht.
+  const unterwegs = r.ok ? [] : r.results.filter((x) => !x.ok && x.error === r.error);
+  for (const a of eintrag.aktionen) offen.delete(a.set);
+  if (unterwegs.length) { if (!offen.size) offenSeit = Date.now(); for (const x of unterwegs) offen.set(x.set, x.value); }
   for (const erg of r.results) db.addHeishaLog(wp.id, `[Fahrplan ${grund}] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
   if (r.ok) behoben("wp:fahrplan"); else scheitert(r.error ?? r.results.filter((x) => !x.ok).map((x) => `${x.set}: ${x.error}`).join(", "));
 }
@@ -57,11 +74,13 @@ export async function tick(): Promise<void> {
   const jetzt = Math.floor(Date.now() / 60_000), ab = zuletzt;
   if (tickLaeuft) return; // der nächste holt nach
   zuletzt = jetzt;
+  if (!schedulerAktiv) offen.clear();
   if (!schedulerAktiv || ab === jetzt || (ab != null && ab > jetzt)) return;
   tickLaeuft = true;
   try {
     // Nach längerer Pause (Rechner im Ruhezustand) zählt nur noch, was jetzt gelten soll.
     if (ab != null && jetzt - ab > 60) return await catchUp();
+    await holeNach();
     for (let m = ab == null ? jetzt : ab + 1; m <= jetzt; m++) {
       const d = new Date(m * 60_000), tag = wochentag(d), zeit = hhmm(d);
       for (const e of db.getWpSchedule()) if (e.aktiv && e.tage.includes(tag) && e.zeit === zeit) await sendeEintrag(e, "Zeitpunkt");

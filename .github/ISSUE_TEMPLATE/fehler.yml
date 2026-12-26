@@ -14,7 +14,7 @@ body:
     attributes: { label: Wie lässt es sich nachstellen }
   - type: input
     id: version
-    attributes: { label: FLUX-Version, description: "Steht unten im Menü", placeholder: v761 }
+    attributes: { label: FLUX-Version, description: "Steht unten im Menü", placeholder: v762 }
     validations: { required: true }
   - type: input
     id: system

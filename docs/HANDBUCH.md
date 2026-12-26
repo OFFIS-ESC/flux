@@ -252,6 +252,11 @@ Dann hält der Starter FLUX an, sichert die Datenbank und startet die neue Versi
 nicht oder kommen innerhalb von zweieinhalb Minuten keine Messwerte an, spielt er die Sicherung
 zurück und startet die bisherige Version. Messwerte aus dieser kurzen Zeit fehlen dann.
 
+Auf Wunsch spielt FLUX neue Versionen nachts von selbst ein. Den Schalter und die Uhrzeit findest du
+unter *Hilfe, Über FLUX*. Eingespielt werden nur signierte Versionen, während des Urlaubsmodus
+keine. Eine Version, die nicht gestartet ist, versucht FLUX nicht noch einmal von selbst. Während des
+Umschaltens laufen etwa eine Minute lang keine Regeln.
+
 Unter *Hilfe, Über FLUX* lässt sich auch eine ZIP-Datei von Hand einspielen. Ist das
 Paket nicht signiert, etwa weil du es selbst gebaut hast, fragt FLUX vorher nach. Bestätige das nur,
 wenn du weißt, woher die Datei stammt. Ein Paket mit falscher Signatur wird immer abgelehnt. Einspielen geht nur mit gesetztem Passwort und nicht mit einem
@@ -553,6 +558,10 @@ unbeabsichtigt anspringen. Die Kacheln auf der Startseite zeigen den Zustand unt
 dem Namen: „bereit" steht bei scharfen Regeln, „startet nur von Hand" bei nicht
 scharfen. Läuft eine Regel, ist ihr Symbol farbig gefüllt und die Startzeit steht
 dabei.
+
+**Nach dem Zeitablauf.** Endet eine Regel nach einer festen Zeit oder stoppst du sie von Hand, während ihre
+Einschaltbedingung noch gilt, wartet sie. Sie startet erst wieder, wenn die Bedingung mindestens zwei
+Minuten nicht erfüllt war und danach erneut eintritt. Das gilt auch über einen Neustart von FLUX hinweg.
 
 **CT-Ausfaden (AC-Speicher sanft auf 0).** Für per CT002/CT003 gesteuerte
 AC-Speicher gibt es auf der Senkenseite einen Ausfade-Schalter. Ist er aktiv,

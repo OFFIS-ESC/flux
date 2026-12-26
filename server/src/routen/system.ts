@@ -10,7 +10,7 @@ import { ergebnisGesehen, spieleEin } from "../einspielen.js";
 import { broadcast, getDiagnostics, getState, subscribe } from "../poller.js";
 import { filtereState, rechteVon } from "../rechte.js";
 import { OhneSignatur } from "../signatur.js";
-import { blendeAus, setzeUpdateSuche, spieleNeuesteEin, sucheUpdate, updateStand } from "../updates.js";
+import { blendeAus, setzeNachts, setzeUpdateSuche, spieleNeuesteEin, sucheUpdate, updateStand } from "../updates.js";
 import { getStoerungen, hakeAb, schalteStumm } from "../stoerungen.js";
 import { APP_VERSION } from "../version.js";
 
@@ -71,7 +71,10 @@ router.post("/api/update/paket", async (req, res) => {
   try { await spieleEin({ art: "datei", strom: req, gross: Number(req.headers["content-length"]) || 0, ohneSignatur }, APP_VERSION); res.json({ ok: true, ...updateStand(APP_VERSION) }); }
   catch (e: any) { if (!res.headersSent) res.status(409).set("Connection", "close").json({ ok: false, error: e?.message ?? String(e), ohneSignatur: e instanceof OhneSignatur }); }
 });
-router.post("/api/update/einstellung", (req, res) => { setzeUpdateSuche(req.body?.an !== false); res.json({ ok: true, ...updateStand(APP_VERSION) }); });
+router.post("/api/update/einstellung", (req, res) => {
+  if (typeof req.body?.an === "boolean") setzeUpdateSuche(req.body.an);
+  if (typeof req.body?.nachts === "boolean") setzeNachts(req.body.nachts, req.body?.uhr);
+  res.json({ ok: true, ...updateStand(APP_VERSION) }); });
 
 // --- Debug / Logs ---
 // Logs lesen: ?min=<level>&limit=<n>. Liefert auch Counts + Mindest-Level.

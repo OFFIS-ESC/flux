@@ -37,6 +37,16 @@ function log(level: number, msg: string): void { try { db.addLog(level, "mqtt-br
 // Gerätezustände aus bestimmten Topics zu aktualisieren).
 type Listener = (topic: string, payload: string) => void;
 const listeners: Listener[] = [];
+// Je Topic der Absender und die letzten Abstände, je Gerät der Zeitpunkt der Trennung.
+const absender = new Map<string, string>(), abstaende = new Map<string, number[]>(), getrennt = new Map<string, number>();
+// Schweigt das Gerät hinter diesen Topics? Liefert den Grund oder null. Viele senden nur bei
+// Änderungen, deshalb zählt zuerst, ob es noch verbunden ist, und das Alter nur großzügig.
+export function verstummt(namen: string[], nachMs: number, jetzt = Date.now()): string | null {
+  const da = namen.filter((t) => topics.has(t)); if (!da.length) return null;
+  const neu = da.reduce((a, b) => (topics.get(b)!.lastTs > topics.get(a)!.lastTs ? b : a)), id = absender.get(neu), weg = id ? getrennt.get(id) : undefined;
+  if (weg != null && jetzt - weg > 300_000) return "Das Gerät ist nicht mehr mit dem MQTT-Broker verbunden";
+  const alter = jetzt - topics.get(neu)!.lastTs; return alter > Math.max(nachMs, 4 * Math.max(0, ...da.flatMap((t) => abstaende.get(t) ?? []))) ? `Seit ${Math.round(alter / 60_000)} Minuten keine Nachricht` : null;
+}
 export function onMqttMessage(fn: Listener): void { listeners.push(fn); }
 
 // Robuster Listen-Versuch: bei EADDRINUSE (z. B. kurz nach einem Neustart, solange
@@ -68,12 +78,14 @@ export async function startMqttBroker(port = 1883): Promise<void> {
   try {
     broker = await Aedes.createBroker(brokerRechte);
     server = net.createServer(broker.handle);
-    broker.on("publish", (packet: any, _client: any) => {
+    broker.on("publish", (packet: any, client: any) => {
       // Interne $SYS- und Broker-eigene Nachrichten ignorieren.
       if (!packet.topic || packet.topic.startsWith("$SYS")) return;
       const payloadRaw = packet.payload != null ? packet.payload.toString("utf8") : "";
       const payload = payloadRaw.length > MAX_PAYLOAD_LEN ? payloadRaw.slice(0, MAX_PAYLOAD_LEN) + "…" : payloadRaw;
       const vorhanden = topics.get(packet.topic);
+      if (vorhanden) abstaende.set(packet.topic, [...(abstaende.get(packet.topic) ?? []), Date.now() - vorhanden.lastTs].slice(-5));
+      if (client?.id) absender.set(packet.topic, client.id);
       topics.set(packet.topic, {
         topic: packet.topic,
         count: (vorhanden?.count ?? 0) + 1,
@@ -85,8 +97,8 @@ export async function startMqttBroker(port = 1883): Promise<void> {
     // Client-Lebenszyklus verfolgen (Diagnose + Erkennung toter Verbindungen).
     // Aedes trennt Clients, die ihr Keepalive-Intervall überschreiten, selbst;
     // wir protokollieren das, damit ein nicht reconnectender Reader sichtbar wird.
-    broker.on("client", (c: any) => { if (c?.id) { clients.set(c.id, Date.now()); log(db.LOG_LEVELS.info, `Client verbunden: ${c.id} (${clients.size} aktiv)`); } });
-    broker.on("clientDisconnect", (c: any) => { verbindungWeg(c); if (c?.id && clients.delete(c.id)) log(db.LOG_LEVELS.info, `Client getrennt: ${c.id} (${clients.size} aktiv)`); });
+    broker.on("client", (c: any) => { if (c?.id) { getrennt.delete(c.id); clients.set(c.id, Date.now()); log(db.LOG_LEVELS.info, `Client verbunden: ${c.id} (${clients.size} aktiv)`); } });
+    broker.on("clientDisconnect", (c: any) => { verbindungWeg(c); if (c?.id && (broker as any)?.clients?.[c.id] !== undefined && (broker as any).clients[c.id] !== c) return; if (c?.id) getrennt.set(c.id, Date.now()); if (c?.id && clients.delete(c.id)) log(db.LOG_LEVELS.info, `Client getrennt: ${c.id} (${clients.size} aktiv)`); });
     broker.on("keepaliveTimeout", (c: any) => { if (c?.id) { clients.delete(c.id); log(db.LOG_LEVELS.warn, `Client Keepalive-Timeout (tote Verbindung bereinigt): ${c.id}`); } });
     broker.on("clientError", (c: any, e: any) => { if (c?.id) { clients.delete(c.id); log(db.LOG_LEVELS.warn, `Client-Fehler ${c.id}: ${e?.message ?? e}`); } });
     broker.on("connectionError", (_c: any, e: any) => { log(db.LOG_LEVELS.warn, `Verbindungsfehler: ${e?.message ?? e}`); });

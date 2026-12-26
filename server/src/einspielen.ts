@@ -26,7 +26,7 @@ let lauf: Lauf | null = null, fehler: string | null = null;
 
 const nummer = (v: string) => Number(/^v(\d{1,6})$/.exec(v)?.[1] ?? NaN);
 const json = (d: string): any => { try { return JSON.parse(fs.readFileSync(d, "utf8")); } catch { return null; } };
-function letztes(): Ergebnis | null { const e = HEIM ? json(path.join(HEIM, "ergebnis.json")) : null; return e?.am && e?.nach ? e : null; }
+export function letztes(): Ergebnis | null { const e = HEIM ? json(path.join(HEIM, "ergebnis.json")) : null; return e?.am && e?.nach ? e : null; }
 
 export function einspielStand(): Einspielen {
   const hindernis = process.env.FLUX_CONTAINER ? "container" : !HEIM ? "starter" : !schutzAktiv() ? "passwort" : null, e = letztes();

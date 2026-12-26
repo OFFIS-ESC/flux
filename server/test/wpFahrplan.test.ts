@@ -44,6 +44,13 @@ test("ohne Freigabe oder Verbindung wird nichts geschaltet, aber gemeldet", asyn
   P.setSources([quelle()]); geht = false; plan([[0], "04:02", "SetHeatpump", 1], [[0], "04:03", "SetHeatpump", 1]); S.nurNoch("", new Set()); um(8, 4, 2); await F.tick(); assert.ok(S.getStoerungen().some((s) => s.id === "wp:fahrplan"));
   geht = true; um(8, 4, 3); await F.tick(); assert.ok(!S.getStoerungen().some((s) => s.id === "wp:fahrplan"));
 });
+test("nicht erreicht: FLUX versucht es weiter, aber nie gegen einen späteren Schaltpunkt", async () => {
+  plan([[0], "04:01", "SetHeatpump", 0], [[0], "04:01", "SetQuietMode", 2], [[0], "04:05", "SetHeatpump", 1]);
+  geht = false; um(8, 4, 1); await F.tick(); um(8, 4, 2); await F.tick(); um(8, 4, 5); await F.tick(); geht = true; um(8, 4, 6); await F.tick(); um(8, 4, 7); await F.tick();
+  assert.deepEqual(befehle.flatMap((b) => b.split("&")).sort(), ["SetHeatpump=1", "SetQuietMode=2"]); assert.ok(!S.getStoerungen().some((s) => s.id === "wp:fahrplan"));
+  for (const was of ["aus", "gesperrt", "alt"]) { befehle.length = 0; um(8, 4, 10); await F.tick(); plan([[0], "04:11", "SetHeatpump", 0]); geht = false; um(8, 4, 11); await F.tick(); geht = true;
+    if (was === "aus") F.setSchedulerAktiv(false); if (was === "gesperrt") P.setSources([quelle({ heishaControlEnabled: false })]); um(8, was === "alt" ? 17 : 4, 12); await F.tick(); F.setSchedulerAktiv(true); P.setSources([quelle()]); um(8, was === "alt" ? 17 : 4, 13); await F.tick(); assert.ok(befehle.length <= 1 && !(was !== "alt" && befehle.length), `${was}: ${befehle}`); um(8, 4, 10); await F.tick(); }
+});
 test("unzulässige Werte erreichen die Wärmepumpe nicht", async () => {
   for (const [s, w] of [["SetHeatpump", 7], ["SetDHWTemp", 200], ["SetDHWTemp", -5], ["SetDHWTemp", "x"], ["Unbekannt", 1], ["SetCurves", "{"]] as const) assert.equal(H.validateHeishaValue(s, w).ok, false, `${s} ${w}`);
   const r = await H.sendHeishaCommands(quelle().url, true, [{ set: "SetDHWTemp", value: 200 }, { set: "SetHeatpump", value: 1 }]); assert.deepEqual(befehle, ["SetHeatpump=1"]); assert.equal(r.results[0].ok, false);

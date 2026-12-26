@@ -6,12 +6,15 @@
 
 import { ALS_APP } from "./config.js";
 import * as db from "./db.js";
-import { einspielStand, meldeErgebnis, spieleEin, type Einspielen } from "./einspielen.js";
+import { einspielStand, letztes as letztesErgebnis, meldeErgebnis, spieleEin, type Einspielen } from "./einspielen.js";
+import { signaturNoetig } from "./signatur.js";
+import { ueberwacht } from "./stoerungen.js";
+import { zustand as urlaubsZustand } from "./urlaub.js";
 import { sendNtfy } from "./notify.js";
 
 const REPO = "OFFIS-ESC/flux";
 const API = process.env.FLUX_UPDATE_API || `https://api.github.com/repos/${REPO}/releases/latest`;
-export interface UpdateStand { aktuell: string; neueste: string | null; verfuegbar: boolean; url: string; notizen: string; datum: string | null; geprueft: string | null; fehler: string | null; an: boolean; art: "homeassistant" | "container" | "direkt"; paket: boolean; ausgeblendet: boolean; einspielen: Einspielen }
+export interface UpdateStand { aktuell: string; neueste: string | null; verfuegbar: boolean; url: string; notizen: string; datum: string | null; geprueft: string | null; fehler: string | null; an: boolean; nachts: boolean; nachtsUhr: number; art: "homeassistant" | "container" | "direkt"; paket: boolean; ausgeblendet: boolean; einspielen: Einspielen }
 const nummer = (v: string | null) => Number(/^v?(\d+)$/.exec(v ?? "")?.[1] ?? NaN);
 export const istNeuer = (neu: string | null, alt: string) => nummer(neu) > nummer(alt);
 let paket: { version: string; paket: string; summen: string } | null = null;
@@ -19,7 +22,7 @@ let cache: Pick<UpdateStand, "neueste" | "url" | "notizen" | "datum" | "geprueft
 
 const an = () => db.getSettingRaw("updateSuche") !== "aus";
 export const setzeUpdateSuche = (v: boolean) => db.setSettingRaw("updateSuche", v ? "an" : "aus");
-export function updateStand(aktuell: string): UpdateStand { return { aktuell, ...cache, verfuegbar: istNeuer(cache.neueste, aktuell), an: an(), art: ALS_APP ? "homeassistant" : process.env.FLUX_CONTAINER ? "container" : "direkt", paket: !!paket && paket.version === cache.neueste, ausgeblendet: !!cache.neueste && db.getSettingRaw("updateAusgeblendet") === cache.neueste, einspielen: einspielStand() }; }
+export function updateStand(aktuell: string): UpdateStand { return { aktuell, ...cache, verfuegbar: istNeuer(cache.neueste, aktuell), an: an(), nachts: nachts(), nachtsUhr: nachtsUhr(), art: ALS_APP ? "homeassistant" : process.env.FLUX_CONTAINER ? "container" : "direkt", paket: !!paket && paket.version === cache.neueste, ausgeblendet: !!cache.neueste && db.getSettingRaw("updateAusgeblendet") === cache.neueste, einspielen: einspielStand() }; }
 export function blendeAus(): void { if (cache.neueste) db.setSettingRaw("updateAusgeblendet", cache.neueste); }
 export async function spieleNeuesteEin(aktuell: string): Promise<void> {
   await sucheUpdate(aktuell);
@@ -41,11 +44,36 @@ export async function sucheUpdate(aktuell: string): Promise<UpdateStand> {
   } catch { cache = { ...cache, geprueft, fehler: "GitHub ist nicht erreichbar" }; }
   return updateStand(aktuell);
 }
+
+// ---- Nachts von selbst einspielen ------------------------------------------------
+// In der gewählten Stunde, höchstens einmal je Nacht. Nur signierte Pakete, keine übersprungene
+// Version und keine, die schon einmal gescheitert ist. Im Urlaub nicht, dann ist niemand da.
+const nachts = () => db.getSettingRaw("updateNachts") === "an";
+const nachtsUhr = () => { const n = Number(db.getSettingRaw("updateNachtsUhr") || 3); return Number.isInteger(n) && n >= 0 && n < 24 ? n : 3; };
+export function setzeNachts(v: boolean, uhr?: number): void { db.setSettingRaw("updateNachts", v ? "an" : "aus"); if (Number.isInteger(uhr) && uhr! >= 0 && uhr! < 24) db.setSettingRaw("updateNachtsUhr", String(uhr)); }
+const gescheitert = () => new Set((db.getSettingRaw("updateGescheitert") ?? "").split(",").filter(Boolean));
+let naechsterVersuch = 0;
+export async function pruefeNachts(aktuell: string, jetzt = new Date()): Promise<string> {
+  const s = einspielStand(), e = letztesErgebnis(), fehl = gescheitert();
+  if (e && !e.ok && !fehl.has(e.nach)) db.setSettingRaw("updateGescheitert", [...fehl.add(e.nach)].slice(-20).join(","));
+  if (!nachts() || !an() || !s.moeglich || s.lauf) return "aus";
+  // Zehn Minuten Abstand zur vollen Stunde, dann sind Viertelstunde und Schaltpunkte vorbei.
+  if (jetzt.getHours() !== nachtsUhr() || jetzt.getMinutes() < 10 || jetzt.getMinutes() > 50 || jetzt.getTime() < naechsterVersuch) return "wartet";
+  naechsterVersuch = jetzt.getTime() + 600_000;
+  if (urlaubsZustand() === "laeuft") return "urlaub";
+  if (!signaturNoetig()) return "ohne Signaturschlüssel";
+  const u = await sucheUpdate(aktuell); if (u.fehler) return u.fehler; // zehn Minuten später noch einmal
+  naechsterVersuch = jetzt.getTime() + 3600_000;
+  if (!u.verfuegbar || !u.paket || u.ausgeblendet || fehl.has(u.neueste!)) return "nichts zu tun";
+  db.addLog(db.LOG_LEVELS.info, "update", `Version ${u.neueste} wird jetzt automatisch eingespielt`);
+  await spieleNeuesteEin(aktuell); return "spielt ein";
+}
 export function starteUpdateSuche(aktuell: string): void {
   const lauf = async () => { if (!an()) return; const s = await sucheUpdate(aktuell); if (!s.verfuegbar || db.getSettingRaw("updateGemeldet") === s.neueste) return;
     db.setSettingRaw("updateGemeldet", s.neueste!); db.addLog(db.LOG_LEVELS.info, "update", `Neue Version ${s.neueste} verfügbar`);
-    void sendNtfy(`FLUX ${s.neueste} ist da. Installiert ist ${aktuell}. Einspielen kannst du es in FLUX auf der Übersicht.`, { title: "FLUX: Neue Version", tags: ["package"], triggerId: "system:update" }).catch(() => {});
+    void sendNtfy(`FLUX ${s.neueste} ist da. Installiert ist ${aktuell}. ${nachts() && einspielStand().moeglich ? `FLUX spielt es nachts nach ${nachtsUhr()} Uhr ein.` : "Einspielen kannst du es in FLUX auf der Übersicht."}`, { title: "FLUX: Neue Version", tags: ["package"], triggerId: "system:update" }).catch(() => {});
   };
   setTimeout(lauf, 60_000).unref(); setInterval(lauf, 86400_000).unref();
+  setInterval(ueberwacht("update:nachts", "Das nächtliche Update ist gescheitert", "FLUX läuft mit der bisherigen Version weiter.", () => pruefeNachts(aktuell)), 60_000).unref();
   meldeErgebnis(); setInterval(meldeErgebnis, 30_000).unref();
 }
