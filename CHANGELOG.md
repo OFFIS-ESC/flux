@@ -2,6 +2,18 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v757
+
+**MQTT-Broker absichern**
+
+- **Wichtig, wenn du einen RFID-Leser nutzt:** Bisher konnte jeder im Heimnetz Karten und PINs mitlesen und selbst
+  senden. Unter *Einstellungen, Zugriffsschutz* lässt sich das jetzt abstellen. Eingeschaltet wird der Schutz von Hand,
+  damit nach dem Update nichts ausfällt.
+- Geräte bekommen eigene Zugänge mit Benutzer und Passwort. FLUX zeigt, welches Gerät sich schon anmeldet.
+- Zwei Stufen: nur den RFID-Leser schützen, oder die Anmeldung für alle Geräte verlangen.
+- Wird ein Gerät abgewiesen, meldet FLUX das als Störung.
+- PINs stehen nicht mehr im Protokoll und nicht in der MQTT-Übersicht unter *Status*.
+
 ## v756
 
 **FLUX als App für Home Assistant**

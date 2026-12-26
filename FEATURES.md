@@ -38,6 +38,7 @@ Hardware verifiziert werden.
   PrusaLink, Luftsensor)
 - MQTT (Publish und Subscribe, u. a. für §42c-Zähler, externe HEMS, Klimaanlage,
   Lüftung, Zugangskontrolle)
+- Anmeldung am MQTT-Broker mit eigenen Zugängen je Gerät, in zwei Stufen (nur RFID-Leser oder alle Geräte). Karten und PINs empfängt dann nur FLUX. Schnittstelle: `GET/POST /api/mqtt/schutz`, `POST /api/mqtt/schutz/zugang`, `POST …/zugang/:id/passwort`, `DELETE …/zugang/:id`
 - Eingebauter MQTT-Broker (Aedes, Port 1883, lokal) – startet mit FLUX; Topics
   sind auf der Statusseite einsehbar
 - Modbus/TCP (u. a. Marstek, Anker Solix)

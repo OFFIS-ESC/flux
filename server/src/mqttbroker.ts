@@ -3,7 +3,7 @@
 
 // Eingebauter MQTT-Broker (Aedes), der im FLUX-Serverprozess läuft.
 //
-// Lauscht lokal auf Port 1883 ohne Authentifizierung. Erfasst alle eingehenden
+// Lauscht lokal auf Port 1883. Wer sich anmelden muss, regelt mqttZugang.ts. Erfasst alle eingehenden
 // PUBLISH-Nachrichten je Topic (Zähler, Zeitpunkt der letzten Nachricht, letzter
 // Payload) für die Anzeige auf der Statusseite. Andere Module (Klima, Lüftung,
 // ...) können die zuletzt empfangenen Daten je Topic abfragen.
@@ -11,6 +11,7 @@
 import net from "node:net";
 import { Aedes } from "aedes";
 import * as db from "./db.js";
+import { brokerRechte, verbindungWeg } from "./mqttZugang.js";
 export interface TopicInfo {
   topic: string;
   count: number;        // Anzahl empfangener Nachrichten
@@ -65,7 +66,7 @@ export async function startMqttBroker(port = 1883): Promise<void> {
   if (laeuft) return;
   aktuellerPort = port;
   try {
-    broker = await Aedes.createBroker();
+    broker = await Aedes.createBroker(brokerRechte);
     server = net.createServer(broker.handle);
     broker.on("publish", (packet: any, _client: any) => {
       // Interne $SYS- und Broker-eigene Nachrichten ignorieren.
@@ -85,7 +86,7 @@ export async function startMqttBroker(port = 1883): Promise<void> {
     // Aedes trennt Clients, die ihr Keepalive-Intervall überschreiten, selbst;
     // wir protokollieren das, damit ein nicht reconnectender Reader sichtbar wird.
     broker.on("client", (c: any) => { if (c?.id) { clients.set(c.id, Date.now()); log(db.LOG_LEVELS.info, `Client verbunden: ${c.id} (${clients.size} aktiv)`); } });
-    broker.on("clientDisconnect", (c: any) => { if (c?.id && clients.delete(c.id)) log(db.LOG_LEVELS.info, `Client getrennt: ${c.id} (${clients.size} aktiv)`); });
+    broker.on("clientDisconnect", (c: any) => { verbindungWeg(c); if (c?.id && clients.delete(c.id)) log(db.LOG_LEVELS.info, `Client getrennt: ${c.id} (${clients.size} aktiv)`); });
     broker.on("keepaliveTimeout", (c: any) => { if (c?.id) { clients.delete(c.id); log(db.LOG_LEVELS.warn, `Client Keepalive-Timeout (tote Verbindung bereinigt): ${c.id}`); } });
     broker.on("clientError", (c: any, e: any) => { if (c?.id) { clients.delete(c.id); log(db.LOG_LEVELS.warn, `Client-Fehler ${c.id}: ${e?.message ?? e}`); } });
     broker.on("connectionError", (_c: any, e: any) => { log(db.LOG_LEVELS.warn, `Verbindungsfehler: ${e?.message ?? e}`); });

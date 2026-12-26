@@ -13,6 +13,7 @@ import {
 import { getFuelState, parseStationIds } from "../fuel.js";
 import { acSetFan, acSetMode, acSetPower, acSetTemp, acSetVane, acSetWideVane, getAcState, getAllAcStates } from "../mitsubishiac.js";
 import { getMqttStatus, getMqttTopics } from "../mqttbroker.js";
+import { entferne, erneuere, istLeserThema, legeAn, mqttSchutz, setzeStufe } from "../mqttZugang.js";
 import { getPleosState } from "../pleos.js";
 import { getSources, getState } from "../poller.js";
 import { getAllPrusaStates } from "../prusa.js";
@@ -26,8 +27,15 @@ router.get("/api/mqtt/status", (_req, res) => {
   res.json({ ok: true, ...getMqttStatus() });
 });
 router.get("/api/mqtt/topics", (_req, res) => {
-  res.json({ ok: true, topics: getMqttTopics() });
+  res.json({ ok: true, // Karten und PINs gehören nicht in diese Übersicht.
+    topics: getMqttTopics().map((t) => (/\/(card|pin)$/.test(t.topic) && istLeserThema(t.topic) ? { ...t, lastPayload: "(verborgen)" } : t)) });
 });
+// Anmeldung der Geräte am Broker. Das Passwort eines Zugangs gibt es nur beim Anlegen.
+router.get("/api/mqtt/schutz", (_req, res) => res.json(mqttSchutz()));
+router.post("/api/mqtt/schutz", (req, res) => { const s = req.body?.stufe; if (!["aus", "zugang", "alle"].includes(s)) return void res.status(400).json({ ok: false, error: "Unbekannte Stufe" }); setzeStufe(s); res.json(mqttSchutz()); });
+router.post("/api/mqtt/schutz/zugang", async (req, res) => { const r = await legeAn(String(req.body?.name ?? ""), req.body?.leser === true); res.status(r.ok ? 200 : 400).json(r); });
+router.post("/api/mqtt/schutz/zugang/:id/passwort", async (req, res) => { const r = await erneuere(req.params.id); res.status(r.ok ? 200 : 404).json(r); });
+router.delete("/api/mqtt/schutz/zugang/:id", (req, res) => { const ok = entferne(req.params.id); res.status(ok ? 200 : 404).json({ ok }); });
 
 // --- Vallox-Lüftungsanlage: Zustände + Steuerung ---
 router.get("/api/vallox/devices", (_req, res) => {

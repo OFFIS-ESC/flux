@@ -12,6 +12,7 @@ import { onMqttMessage, publishLocal, getLastPayload } from "./mqttbroker.js";
 import { subscribeExternal, getExternalPayload, publishExternal } from "./mqttExtClient.js";
 import type { SourceConfig } from "./sources.js";
 import * as db from "./db.js";
+import { leserBasis } from "./mqttZugang.js";
 
 export interface ReaderStatus {
   sourceId: string;
@@ -33,7 +34,7 @@ export function setAccessEreignisHook(fn: EreignisHook): void { ereignisHook = f
 
 // Basis-Topic einer Reader-Quelle (ohne Suffix), Default "zutritt/reader".
 function topicBase(src: SourceConfig): string {
-  return (src.readerTopicBase ?? "zutritt/reader").replace(/\/+$/, "");
+  return leserBasis(src);
 }
 
 // Wertet die Nutzlast des Status-Topics aus. Unterstützt beide Formate:

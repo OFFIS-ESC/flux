@@ -64,7 +64,7 @@ const pendingKombi = new Map<string, { entryId: string; ts: number }>();
 async function gewaehreZugang(src: SourceConfig, treffer: AccessEntry, art: string, wert: string): Promise<void> {
   db.updateLetztesAccessResult(src.id, "ok", treffer.name);
   sendeFeedback(src, "ok");
-  db.addLog(db.LOG_LEVELS.info, "access", `Zugang gewährt: ${treffer.name} (${art} ${wert})`);
+  db.addLog(db.LOG_LEVELS.info, "access", `Zugang gewährt: ${treffer.name} (${art === "card" ? `Karte ${wert}` : "PIN"})`);
   for (const a of (treffer.aktionen ?? [])) {
     try { await aktionRunner?.(a, `access:${treffer.id}`); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Aktion fehlgeschlagen: ${e?.message ?? e}`); }
   }

@@ -45,6 +45,7 @@ export function darf(recht: Recht, methode: string, pfad: string): boolean {
   if (/^\/api\/auth(\/|$)/i.test(pfad)) return false; // Verwaltung nur mit Anmeldung
   // Neue Programmversionen einspielen darf nur, wer mit dem Passwort angemeldet ist.
   if (/^\/api\/update\/(installieren|paket)\/?$/i.test(pfad)) return false;
+  if (/^\/api\/mqtt\/schutz(\/|$)/i.test(pfad)) return false; // Zugänge der Geräte
   if (recht === "alles") return true;
   if (recht === "regeln") return /^\/api\/trigger\/?$/i.test(pfad) && (methode === "GET" || methode === "POST");
   return (methode === "GET" || methode === "HEAD") && LESBAR.has((pfad.split("/")[2] ?? "").toLowerCase());

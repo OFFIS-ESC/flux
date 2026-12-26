@@ -425,7 +425,21 @@ Unter *Einstellungen, Zugriffsschutz* legst du ein Passwort fest. Jedes Gerät m
 einmal an und bleibt 180 Tage nach der letzten Nutzung angemeldet. Taster und Programme
 erhalten eigene Schlüssel, entweder als `?schluessel=…` in der Adresse oder als Kopfzeile
 `Authorization: Bearer …`. Passwort vergessen: im Ordner `server` den Befehl
-`npm run passwort-zuruecksetzen` aufrufen. Der MQTT-Broker ist nicht geschützt.
+`npm run passwort-zuruecksetzen` aufrufen.
+
+### Geräte am MQTT-Broker
+
+Geräte, die per MQTT an FLUX senden, melden sich nicht mit dem Passwort von FLUX an, sondern mit eigenen Zugängen. Ab
+Werk ist der Broker offen. So stellst du um, ohne dass etwas ausfällt:
+
+1. Unter *Zugriffsschutz, Geräte am MQTT-Broker* einen Zugang anlegen, für den Leser mit der Art „RFID-Leser“.
+2. Benutzer und Passwort im Gerät eintragen. FLUX zeigt das Passwort nur einmal.
+3. Unter *Gesehene Geräte* prüfen, ob dort „angemeldet“ steht.
+4. Die Stufe wählen. *Nur RFID-Leser* schützt Karten und PINs sofort, alle anderen Geräte laufen weiter. *Alle Geräte*
+   trennt jedes Gerät ohne Zugang.
+
+Kommt ein Gerät danach nicht mehr hinein, steht es unter *Status* als Störung mit seiner Adresse. Die Zugänge sind in den
+exportierten Einstellungen nicht enthalten.
 
 ## Dauerbetrieb
 

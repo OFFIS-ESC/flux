@@ -7,6 +7,7 @@ import { useRegelDaten } from "./regelModell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Schalter, Seite, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { DatumFeld, Formular, Mehrfach, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
+import { useMqttSchutz } from "./MqttSchutz";
 
 type Art = "card" | "pin" | "kombi";
 interface Eintrag { id: string; art: Art; wert: string; pinWert?: string; kombiTimeoutSek?: number; name: string; aktiv: boolean; wochentage?: number[]; vonUhr?: string; bisUhr?: string; ablauf?: string; aktionen: any[]; ausloeseRegeln?: string[] }
@@ -69,7 +70,7 @@ export function ZugangskontrollePage() {
     if (ohneWert) return setM({ ok: false, text: `Bei „${ohneWert.name || "ohne Name"}“ fehlt die Kartennummer oder PIN.` });
     schreibe(liste, "Berechtigungen gespeichert.");
   };
-  const daten = useRegelDaten(regeln);
+  const daten = useRegelDaten(regeln), [schutz] = useMqttSchutz(30_000);
   const geheim = (art: string, w: string) => (art !== "card" && !zeigen ? "••••" : w);
 
   return (
@@ -77,6 +78,7 @@ export function ZugangskontrollePage() {
       <p>Hier legst du fest, welche Karten und PINs gelten und was sie auslösen. Der Leser bestätigt gültige Eingaben mit Licht und Ton, alle anderen weist er ab.</p>
       <p>Eine neue Karte trägst du am einfachsten so ein: an den Leser halten und unten im Protokoll „Übernehmen“ wählen.</p>
     </>}>
+      {schutz?.stufe === "aus" && leser.some((r) => r.mqtt && !r.mqtt.extern) && <Hinweisbox art="fehler">Die Verbindung zum Leser ist nicht geschützt. Wer im Heimnetz ist, kann Karten und PINs mitlesen und damit womöglich die Tür öffnen. <a href="#/zugriff">Jetzt schützen</a></Hinweisbox>}
       {leser.length > 0 && <Karte titel="Leser">{leser.map((r) => { const q = r.mqtt; return (
         <Klappzeile key={r.sourceId} punkt={r.online ? "#3d9142" : r.online === false ? "#c62f26" : "#a9b6ae"} name={r.label} neben={r.letztesEreignis ? `zuletzt benutzt ${zeit(r.letztesEreignis.ts)}` : undefined} wert={r.online ? "bereit" : r.online === false ? "nicht erreichbar" : "unbekannt"}>
           {q?.extern && !q.verbunden && <Hinweisbox art="fehler">Keine Verbindung zum externen MQTT-Broker{q.offlineSeitMs != null && `, seit ${dauer(q.offlineSeitMs / 1000)}`}. FLUX versucht es weiter.{q.fehler && ` Letzter Fehler: ${q.fehler}`}</Hinweisbox>}

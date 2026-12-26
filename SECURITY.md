@@ -18,7 +18,8 @@ Korrekturen erscheinen in der jeweils neuesten Version. Ältere Versionen werden
   von der Seite des Projekts. Sie werden bei der Veröffentlichung signiert, sobald der Schlüssel des
   Projekts hinterlegt ist (`server/src/signaturSchluessel.ts`). FLUX lehnt dann veränderte Pakete ab.
 - Die Verbindung zum Browser ist nicht verschlüsselt (HTTP).
-- Der eingebaute MQTT-Broker (Port 1883) nimmt Verbindungen ohne Anmeldung an.
+- Der eingebaute MQTT-Broker (Port 1883) nimmt ab Werk Verbindungen ohne Anmeldung an. Schütze ihn unter
+  *Zugriffsschutz*, vor allem mit einem RFID-Leser. Auch diese Verbindung ist nicht verschlüsselt.
 - Die Datenbank und gesicherte Einstellungen enthalten Zugangsdaten angebundener Geräte
   im Klartext. Gib sie nicht weiter.
 

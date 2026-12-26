@@ -131,7 +131,7 @@ function Mqtt() {
     <>
       {!st.laeuft && <Hinweisbox art="fehler">Der MQTT-Broker läuft nicht{st.fehler ? `: ${st.fehler}` : "."}</Hinweisbox>}
       <Kennzahlen>
-        <Kennzahl label="Broker" wert={st.laeuft ? "läuft" : "aus"} neben={`Port ${st.port}, ohne Anmeldung`} />
+        <Kennzahl label="Broker" wert={st.laeuft ? "läuft" : "aus"} neben={`Port ${st.port}`} />
         <Kennzahl label="Verbundene Geräte" wert={st.clients != null ? String(st.clients) : "–"} />
         <Kennzahl label="Topics" wert={String(topics.length)} />
         <Kennzahl label="Letzte Nachricht" wert={topics.length ? vor(Math.max(...topics.map((t) => t.lastTs))) : "–"} />

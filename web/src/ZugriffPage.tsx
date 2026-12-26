@@ -5,11 +5,12 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Hinweisbox, Karte, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { Formular, TextFeld, WahlFeld } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
+import { MqttSchutz } from "./MqttSchutz";
 import { useDirekt } from "./useVersion";
 
 type Recht = "lesen" | "regeln" | "alles";
 interface Uebersicht { aktiv: boolean; sitzungen: Array<{ id: string; geraet: string; erstellt: string; zuletzt: string; dieses: boolean }>; schluessel: Array<{ id: string; name: string; recht: Recht; erstellt: string; zuletzt: string | null }> }
-const RECHT: Record<Recht, string> = { regeln: "Nur Regeln auslösen", lesen: "Nur Messwerte lesen", alles: "Alles lesen und schalten" };
+const RECHT: Record<Recht, string> = { regeln: "Nur Regeln auslösen", lesen: "Nur Messwerte lesen", alles: "Alles, auch Einstellungen ändern" };
 const tag = (s: string | null) => (s ? new Date(s).toLocaleDateString("de-DE", { day: "numeric", month: "numeric", year: "numeric" }) : "noch nie");
 
 function PasswortFeld({ label, wert, onChange, neu }: { label: string; wert: string; onChange: (v: string) => void; neu?: boolean }) {
@@ -38,7 +39,7 @@ export function ZugriffPage() {
   const kurz = neu.length > 0 && neu.length < 8, ungleich = nochmal.length > 0 && neu !== nochmal;
 
   return (
-    <Seite titel="Zugriffsschutz" info={<><p>Ohne Passwort kann jedes Gerät im Heimnetz FLUX ansehen und bedienen. Mit Passwort meldet sich jedes Gerät einmal an und bleibt dann angemeldet. Nach 180 Tagen ohne Nutzung ist eine neue Anmeldung nötig.</p><p>Der Schutz ersetzt kein VPN. Mache FLUX nicht direkt über das Internet erreichbar, denn die Verbindung ist nicht verschlüsselt.</p><p>Der MQTT-Broker von FLUX ist davon nicht betroffen. Er nimmt im Heimnetz weiterhin Verbindungen ohne Anmeldung an.</p></>}>
+    <Seite titel="Zugriffsschutz" info={<><p>Ohne Passwort kann jedes Gerät im Heimnetz FLUX ansehen und bedienen. Mit Passwort meldet sich jedes Gerät einmal an und bleibt dann angemeldet. Nach 180 Tagen ohne Nutzung ist eine neue Anmeldung nötig.</p><p>Der Schutz ersetzt kein VPN. Mache FLUX nicht direkt über das Internet erreichbar, denn die Verbindung ist nicht verschlüsselt.</p><p>Geräte, die per MQTT an FLUX senden, brauchen eigene Zugänge. Die legst du unten fest.</p></>}>
       {fehler && <Hinweisbox art="fehler">Der Stand konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
       {u && <>
         <Karte titel={u.aktiv ? "Passwort ändern" : "Passwort festlegen"} rechts={<span className={`ui-marke${u.aktiv ? " an" : ""}`}>{u.aktiv ? "Schutz ein" : "Schutz aus"}</span>}>
@@ -66,6 +67,7 @@ export function ZugriffPage() {
               <button type="submit" className="ui-btn ui-abstand" disabled={busy || !name.trim()}>Schlüssel anlegen</button></form>
             <details className="qu-mehr"><summary>So wird er verwendet</summary><p>Am einfachsten hinten an der Adresse:<code className="zg-schluessel">{direkt}/api/trigger?name=Regelname&amp;schluessel=…</code>Programme schicken ihn besser im Kopf der Anfrage:<code className="zg-schluessel">Authorization: Bearer …</code></p></details>
           </Karte></>}
+        <MqttSchutz melde={setM} passwort={u.aktiv} />
       </>}
       <Meldung m={m} onZu={() => setM(null)} />
     </Seite>
