@@ -418,8 +418,9 @@ Die eigentliche Gerätekonfiguration ist **datengetrieben** und erfolgt vollstä
   gleich auf und springt zu ihr. Bei Senken wird zuerst die **Rolle** gewählt
   (Zähleremulation oder Datenbereitstellung für externes HEMS); die weitere
   Konfiguration richtet sich danach.
-- **Einstellungen → Stromtarif & -anschluss:** Einspeisevergütung, EEG-Regelung,
-  Stromtarif (inkl. monatlicher Grundgebühr), §14a-Optionen und Wasserkosten. Die
+- **Strom → Stromtarif:** Einspeisevergütung, EEG-Regelung,
+  Stromtarif (inkl. monatlicher Grundgebühr), §14a-Optionen. Die Wasserpreise stehen unter
+  **Wasser → Wassertarif**. Die
   zeitabhängigen Blöcke lassen sich in Perioden mit Gültigkeitsdatum pflegen.
   (Früher „Kosten"; die §42c-Abnehmer und der Verteilungsschlüssel sind auf die
   Energy-Sharing-Seite umgezogen.)

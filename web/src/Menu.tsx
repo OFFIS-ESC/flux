@@ -36,16 +36,18 @@ export function buildItems(hasMarstek: boolean, hasSecuritySpy = false, hasAcces
     ...(alle || hasMarstek ? [{ id: "marstek", label: "Speicher" }] : []),
     { id: "energysharing", label: "Energy Sharing" },
     ...(alle || hasSmgw ? [{ id: "smgw", label: "Smart Meter Gateway" }] : []),
+    { id: "energiekosten", label: "Stromtarif" },
   ];
   // Gruppe „Sicherheit": Kameras und Zugangskontrolle.
   const sicherheitKinder: MenuNode[] = [
     ...(alle || hasSecuritySpy ? [{ id: "kameras", label: "Kameras" }] : []),
     ...(alle || hasAccessReader ? [{ id: "zugangskontrolle", label: "Zugangskontrolle" }] : []),
   ];
-  // Gruppe „Wasser": Wasserverbrauch und Warmwasser.
+  // Gruppe „Wasser": Warmwasser, Wasserverbrauch und Wassertarif.
   const wasserKinder: MenuNode[] = [
-    { id: "wasserverbrauch", label: "Wasserverbrauch" },
     { id: "warmwasser", label: "Warmwasser" },
+    { id: "wasserverbrauch", label: "Wasserverbrauch" },
+    { id: "wassertarif", label: "Wassertarif" },
   ];
   // Gruppe „Mobilität": Elektroauto, Spritpreise, Ladeplaner.
   const mobilitaetKinder: MenuNode[] = [
@@ -54,30 +56,25 @@ export function buildItems(hasMarstek: boolean, hasSecuritySpy = false, hasAcces
     { id: "ladeplaner", label: "Ladeplaner" },
   ];
 
-  const detailsChildren: MenuNode[] = [
+  return [
+    { id: "", label: "Gesamtansicht" },
     { id: "status", label: "Status" },
     { id: "anomalie", label: "Anomalien" },
+    { id: "wetter", label: "Wetter" },
+    { id: "rueckblick", label: "Rückblick" },
     { id: "strom", label: "Strom", children: stromKinder },
-    { id: "waermepumpe", label: "Wärmepumpe", children: [
+    { id: "waermepumpe", label: "Wärme", children: [
       { id: "wp-energiefluss", label: "Liveansicht" },
       { id: "wp-monitoring", label: "Auswertung" },
       { id: "wp-messwertverlauf", label: "Tagesverlauf" },
-      { id: "wp-fahrplan", label: "Fahrplan" },
       { id: "wp-steuerung", label: "Steuerung" },
+      { id: "wp-fahrplan", label: "Fahrplan" },
     ] },
-    { id: "wasser", label: "Wasser", children: wasserKinder },
-    { id: "wetter", label: "Wetter" },
-    { id: "rueckblick", label: "Energie-Rückblick" },
-    { id: "sicherheit", label: "Sicherheit", children: sicherheitKinder },
     { id: "mobilitaet", label: "Mobilität", children: mobilitaetKinder },
-  ];
-
-  return [
-    { id: "", label: "Gesamtansicht" },
-    { id: "details", label: "Details", children: detailsChildren },
+    { id: "wasser", label: "Wasser", children: wasserKinder },
+    ...(sicherheitKinder.length ? [{ id: "sicherheit", label: "Sicherheit", children: sicherheitKinder }] : []),
     {
       id: "einstellungen", label: "Einstellungen", children: [
-        { id: "energiekosten", label: "Stromtarif & -anschluss" },
         { id: "quellen", label: "Quellen" },
         { id: "pvanlagen", label: "PV-Anlagendaten und Prognosen" },
         { id: "senken", label: "Senken" },
@@ -124,6 +121,33 @@ function collectPresent(cfg: MenuConfigNode[], known: Set<string>, present: Set<
   }
 }
 
+// Gruppe, in der eine der Seiten direkt liegt.
+function gruppeMit(nodes: MenuConfigNode[], seiten: string[]): MenuConfigNode | null {
+  for (const n of nodes) if (n.children) {
+    if (n.children.some((c) => seiten.includes(c.id))) return n;
+    const g = gruppeMit(n.children, seiten); if (g) return g;
+  }
+  return null;
+}
+function konfigGruppe(nodes: MenuConfigNode[], id: string): MenuConfigNode | null {
+  for (const n of nodes) if (n.children) { if (n.id === id) return n; const g = konfigGruppe(n.children, id); if (g) return g; }
+  return null;
+}
+
+// Ab v743 steht der Stromtarif bei den Stromseiten, der Wassertarif ist eine eigene
+// Seite. Ein vorher gespeichertes Menü kennt den Wassertarif noch nicht: Dort beide
+// passend einordnen, auch in selbst angelegte Gruppen. Gespeichert wird nichts, und
+// nach dem nächsten Speichern im Menü-Editor gilt allein die Anordnung des Nutzers.
+function ordneTarifeEin(config: MenuConfig): MenuConfig {
+  if (gruppeMit([{ id: "", children: config }], ["wassertarif"])) return config;
+  const c = structuredClone(config), einst = konfigGruppe(c, "einstellungen");
+  const strom = konfigGruppe(c, "strom") ?? gruppeMit(c, ["stromverbrauch", "stromerzeugung", "boersenstrompreis"]);
+  const i = einst?.children?.findIndex((n) => n.id === "energiekosten") ?? -1;
+  if (einst?.children && strom?.children && strom !== einst && i >= 0) strom.children.push(...einst.children.splice(i, 1));
+  (konfigGruppe(c, "wasser") ?? gruppeMit(c, ["wasserverbrauch"]))?.children?.push({ id: "wassertarif" });
+  return c;
+}
+
 function findGroup(nodes: MenuNode[], id: string): MenuNode | null {
   for (const n of nodes) {
     if (n.id === id && n.children) return n;
@@ -136,8 +160,9 @@ function findGroup(nodes: MenuNode[], id: string): MenuNode | null {
 // stammen aus dem Programm (damit Umbenennungen in Updates greifen), außer die
 // Konfiguration speichert ein eigenes Label (benutzererstellte/umbenannte
 // Gruppen). Fehlende (neue) Seiten werden ergänzt, sodass nie eine verschwindet.
-export function applyMenuConfig(defaults: MenuNode[], config: MenuConfig | null, imEditor = false): MenuNode[] {
-  if (!config || config.length === 0) return defaults;
+export function applyMenuConfig(defaults: MenuNode[], gespeichert: MenuConfig | null, imEditor = false): MenuNode[] {
+  if (!gespeichert || gespeichert.length === 0) return defaults;
+  const config = ordneTarifeEin(gespeichert);
   const labels = new Map<string, string>(), leaves = new Set<string>(), groups = new Set<string>(), pageParent = new Map<string, string>();
   indexDefaults(defaults, "", labels, leaves, groups, pageParent);
   const known = new Set<string>([...leaves, ...groups]);
@@ -154,7 +179,7 @@ export function applyMenuConfig(defaults: MenuNode[], config: MenuConfig | null,
         if (!imEditor && hidden) continue;
         out.push({ id: c.id, label: labels.get(c.id) ?? c.id, ...(imEditor ? { hidden } : {}) });
       } else if (isGroup) {
-        const label = c.label ?? labels.get(c.id) ?? "Gruppe";
+        const label = c.label ?? labels.get(c.id) ?? (c.id === "details" ? "Details" : "Gruppe");
         const kids = applyNodes(c.children ?? []);
         if (!imEditor && hidden) continue;
         out.push({ id: c.id, label, children: kids, ...(imEditor ? { hidden } : {}) });
@@ -178,10 +203,6 @@ export function applyMenuConfig(defaults: MenuNode[], config: MenuConfig | null,
   return result;
 }
 
-// Alle Gruppen-IDs eines Baums (für den Default-Aufklappzustand).
-function sammleGruppenIds(nodes: MenuNode[], out: string[]) {
-  for (const n of nodes) if (n.children) { out.push(n.id); sammleGruppenIds(n.children, out); }
-}
 // Vorfahren-Gruppen einer aktiven Route (zum automatischen Aufklappen).
 function vorfahrenVon(nodes: MenuNode[], route: string, kette: string[]): string[] | null {
   for (const n of nodes) {
@@ -212,10 +233,9 @@ export function Menu({
   }, []);
   const ITEMS = applyMenuConfig(defaults, menuConfig);
 
-  // Default aufgeklappt: alle Gruppen der OBERSTEN Ebene außer „hilfe".
-  // Verschachtelte Gruppen bleiben eingeklappt, bis man sie ansteuert.
+  // Anfangs sind die Bereiche zugeklappt, der Bereich der offenen Seite klappt auf.
   const [expanded, setExpanded] = useState<Set<string>>(
-    () => new Set(ITEMS.filter((it) => it.children && it.id !== "hilfe").map((it) => it.id))
+    () => new Set()
   );
   useEffect(() => {
     fetch("/api/menu/expanded").then((r) => r.json()).then((j) => {

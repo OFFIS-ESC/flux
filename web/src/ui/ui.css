@@ -591,4 +591,4 @@ a.ui-btn { text-decoration: none; }
 .foerder-logo { height: 60px; width: auto; max-width: 100%; object-fit: contain; }
 .foerder-logo-tall { height: 130px; }
 .ueber-zitat { padding: 10px 12px; border-left: 3px solid var(--c-aktiv); background: var(--c-hauch); }
-:is(.hi-text, .ap-zeile, .zg-link) a:not(.ui-btn) { color: var(--c-aktiv); font-weight: 600; }
+:is(.hi-text, .ap-zeile, .zg-link, .ui-info, .qu-mehr) a:not(.ui-btn) { color: var(--c-aktiv); font-weight: 600; }

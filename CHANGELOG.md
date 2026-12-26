@@ -2,6 +2,19 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v743
+
+**Neu**
+
+- Eigene Seite *Wassertarif* im Bereich Wasser.
+- DOI zum Zitieren in der README und unter *Über FLUX*.
+
+**Geändert**
+
+- Das Menü ist nach Bereichen gegliedert: Strom, Wärme, Mobilität, Wasser und Sicherheit.
+  Den Sammelpunkt *Details* gibt es nicht mehr. Selbst angelegte Menüs bleiben erhalten.
+- Der *Stromtarif* steht jetzt im Bereich Strom.
+
 ## v742
 
 Erste Version mit fertigem Paket auf GitHub. Sie enthält alle Neuerungen aus v741:

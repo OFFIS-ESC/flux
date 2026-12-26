@@ -10,9 +10,9 @@ import type { MenuNode } from "./Menu";
 // dem Menü des Nutzers: ausgeblendete fehlen auch hier, Umsortiertes behält
 // seine Reihenfolge.
 const BEREICHE: Array<{ id: string; label: string; symbol: SymbolName; seiten: string[] }> = [
-  { id: "strom", label: "Strom", symbol: "blitz", seiten: ["verbraucher", "stromverbrauch", "stromerzeugung", "boersenstrompreis", "marstek", "energysharing", "smgw"] },
+  { id: "strom", label: "Strom", symbol: "blitz", seiten: ["verbraucher", "stromverbrauch", "stromerzeugung", "boersenstrompreis", "marstek", "energysharing", "smgw", "energiekosten"] },
   { id: "waerme", label: "Wärme", symbol: "waerme", seiten: ["wp-energiefluss", "wp-monitoring", "wp-messwertverlauf", "wp-steuerung", "wp-fahrplan"] },
-  { id: "wasser", label: "Wasser", symbol: "tropfen", seiten: ["warmwasser", "wasserverbrauch"] },
+  { id: "wasser", label: "Wasser", symbol: "tropfen", seiten: ["warmwasser", "wasserverbrauch", "wassertarif"] },
   { id: "mobilitaet", label: "Mobilität", symbol: "auto", seiten: ["elektroauto", "spritpreise", "ladeplaner"] },
   { id: "sicherheit", label: "Sicherheit", symbol: "schild", seiten: ["kameras", "zugangskontrolle"] },
 ];

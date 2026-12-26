@@ -121,13 +121,13 @@ Hardware verifiziert werden.
 
 ## Menüstruktur (frei anpassbar)
 
-- Vordefinierte Gruppierung unter "Details": Strom (Verbraucher, Stromverbrauch,
-  Stromerzeugung, Börsenstrompreis, Speicher, Energy Sharing, Smart Meter Gateway),
-  Wärmepumpe, Wasser (Wasserverbrauch, Warmwasser), Sicherheit (Kameras,
-  Zugangskontrolle) und Mobilität (Elektroauto, Spritpreise, Ladeplaner)
+- Gliederung nach Bereichen: Strom (Verbraucher, Stromverbrauch, Stromerzeugung,
+  Börsenstrompreis, Speicher, Energy Sharing, Smart Meter Gateway, Stromtarif), Wärme,
+  Mobilität (Elektroauto, Spritpreise, Ladeplaner), Wasser (Warmwasser, Wasserverbrauch,
+  Wassertarif) und Sicherheit (Kameras, Zugangskontrolle)
 - Voll dynamischer Menü-Editor (unter Visualisierung): eigene Gruppen anlegen,
   umbenennen und löschen; Seiten und ganze Gruppen frei zwischen Gruppen und
-  Ebenen verschieben – bis hinauf zur obersten Ebene neben "Details"; beliebige
+  Ebenen verschieben, auch auf die oberste Ebene; beliebige
   Verschachtelungstiefe
 - Einzelne Einträge aus-/einblenden (per Direktlink weiter erreichbar)
 - Seiten-Beschriftungen programmseitig (Updates greifen automatisch), Gruppennamen
@@ -326,7 +326,7 @@ Hardware verifiziert werden.
 
 ## Ladeplaner (Mobilität)
 
-- Eigene Seite "Ladeplaner" unter Details → Mobilität: plant das günstigste
+- Eigene Seite "Ladeplaner" unter Mobilität: plant das günstigste
   Schnellladen des E-Autos über mehrere Tage
 - Eingaben: Ladebedarfe (je Termin in kWh oder km), Anbieter/Tarife (regulärer
   und befristeter kWh-Preis), Abo-Tarife (Grundgebühr gegen günstigeren Preis,

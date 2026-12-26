@@ -1,76 +1,30 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
-import { ZeitraumWahl, datum, endeVon, giltAm, sortiert, type Zeitraum } from "./KostenZeitraum";
+import { datum, endeVon, giltAm } from "./KostenZeitraum";
 import { NetzentgeltChart } from "./NetzentgeltChart";
+import { rund, useTarif, type Block, type Zeiten } from "./tarifBearbeiten";
 import type { FullState, LoadWindow } from "./types";
-import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Meldung, Schalter, Seite, Umschalter, type Rueckmeldung } from "./ui/Bausteine";
-import { SpeicherLeiste } from "./ui/entwurf";
+import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Schalter, Seite, Umschalter } from "./ui/Bausteine";
 import { DatumFeld, Formular, Mehrfach, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
-import { isoLokal } from "./ui/zeitraum";
-import { sende } from "./wpSteuerung";
 
-// Stromtarif, Einspeisung, Netzentgelte nach § 14a und Wasserkosten.
-const BLOECKE = ["stromtarif", "modul1", "modul3", "wasser"] as const;
-type Block = (typeof BLOECKE)[number];
-type Zeiten = Record<Block, Zeitraum[]>;
+// Stromtarif, Einspeisung und Netzentgelte nach § 14a.
+const BLOECKE: readonly Block[] = ["stromtarif", "modul1", "modul3"];
 interface Einspeisung { einspeiseverguetung: number; eegRegelung: "vor2502" | "ab2502" }
-interface Entwurf { zeiten: Zeiten; eeg: Einspeisung | null }
-const NAME: Record<Block, string> = { stromtarif: "Stromtarif", modul1: "Modul 1", modul3: "Netzentgelte", wasser: "Wasserkosten" };
 const BESTANDTEILE: Array<[string, string]> = [["stromsteuer", "Stromsteuer"], ["konzessionsabgabe", "Konzessionsabgabe"], ["aufschlagNetznutzung", "Aufschlag besondere Netznutzung"], ["offshoreUmlage", "Offshore-Netzumlage"], ["kwkgUmlage", "KWKG-Umlage"]];
-const rund = (v: number) => Math.round(v * 1e6) / 1e6;
 const zuZeit = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const zuMin = (s: string) => { const [h, m] = s.split(":").map(Number); return (h || 0) * 60 + (m || 0); };
-const nackt = (l: Zeitraum[]) => sortiert(l).map(({ gueltigAb, werte }) => ({ gueltigAb, werte }));
-async function ladeZeiten(): Promise<Zeiten> {
-  const l = await Promise.all(BLOECKE.map(async (b) => { const r = await fetch(`/api/perioden/${b}`), j = await r.json(); if (!r.ok || !Array.isArray(j) || !j.length) throw new Error(); return [b, j.map((z: any, i: number) => ({ id: `${b}${i}`, gueltigAb: z.gueltigAb, werte: z.werte }))]; }));
-  return Object.fromEntries(l) as Zeiten;
-}
 // Zeitraum, in dem Modul 3 ohne das nötige Modul 1 eingeschaltet wäre.
 const ohneModul1 = (z: Zeiten) => z.modul3.find((m) => m.werte.paragraf14aAktiv && z.modul1.some((e) => { const e1 = endeVon(z.modul1, e), e3 = endeVon(z.modul3, m); return !e.werte.paragraf14aModul1Aktiv && (e3 == null || e.gueltigAb <= e3) && (e1 == null || e1 >= m.gueltigAb); }));
-function pruefe(z: Zeiten): string | null {
-  for (const b of BLOECKE) {
-    if (z[b].some((x) => !/^20\d\d-/.test(x.gueltigAb))) return `${NAME[b]}: Bei einem Zeitraum fehlt ein gültiges Datum.`;
-    if (new Set(z[b].map((x) => x.gueltigAb)).size < z[b].length) return `${NAME[b]}: Zwei Zeiträume beginnen am selben Tag.`;
-  }
-  const m = ohneModul1(z); return m ? `Modul 3 ist ab ${datum(m.gueltigAb)} eingeschaltet, setzt aber durchgehend Modul 1 voraus.` : null;
-}
+const pruefeModule = (z: Zeiten) => { const m = ohneModul1(z); return m ? `Modul 3 ist ab ${datum(m.gueltigAb)} eingeschaltet, setzt aber durchgehend Modul 1 voraus.` : null; };
 
 export function SettingsPage({ state }: { state: FullState }) {
-  const [stand, setStand] = useState<Zeiten | null>(null);
-  const [entwurf, setEntwurf] = useState<Entwurf | null>(null);
-  const [wahl, setWahl] = useState<Partial<Record<Block, string>>>({});
-  const [fehler, setFehler] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
-  const lade = useCallback(async () => { setFehler(false); try { setStand(await ladeZeiten()); setWahl({}); } catch { setFehler(true); } }, []);
-  useEffect(() => { lade(); }, [lade]);
-  if (!stand) return <Seite titel="Stromtarif">{fehler ? <Hinweisbox art="fehler">Die Tarifdaten konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox> : <Karte><div className="ui-leer">Wird geladen …</div></Karte>}</Seite>;
-
-  const zeiten = entwurf?.zeiten ?? stand, st = state.settings, heute = isoLokal();
-  const eeg = entwurf?.eeg ?? { einspeiseverguetung: st.einspeiseverguetung, eegRegelung: st.eegRegelung };
-  const akt = (b: Block) => zeiten[b].find((z) => z.id === wahl[b]) ?? giltAm(zeiten[b], heute)!;
-  const setzeListe = (b: Block, l: Zeitraum[]) => setEntwurf({ zeiten: { ...zeiten, [b]: l }, eeg: entwurf?.eeg ?? null });
-  const setze = (b: Block, p: Record<string, any>) => { const a = akt(b); setzeListe(b, zeiten[b].map((z) => (z.id === a.id ? { ...z, werte: { ...z.werte, ...p } } : z))); };
-  const setzeEeg = (p: Partial<Einspeisung>) => setEntwurf({ zeiten, eeg: { ...eeg, ...p } });
-  const zeitraum = (b: Block) => <ZeitraumWahl liste={zeiten[b]} wahl={akt(b).id} onWahl={(id) => setWahl((w) => ({ ...w, [b]: id }))} onChange={(l) => setzeListe(b, l)} />;
-  const zahl = (b: Block, f: string, label: string, einheit: string, extra: { hinweis?: string; faktor?: number } = {}) => { const k = extra.faktor ?? 1; return <ZahlFeld key={f} label={label} einheit={einheit} min={0} hinweis={extra.hinweis} wert={rund((akt(b).werte[f] ?? 0) * k)} onChange={(v) => setze(b, { [f]: rund((v === "" ? 0 : v) / k) })} />; };
-
-  const speichern = async () => {
-    if (!entwurf) return; const f = pruefe(entwurf.zeiten); if (f) return setM({ ok: false, text: f });
-    setBusy(true); let fehltext: string | undefined;
-    try {
-      const jetzt = await ladeZeiten();
-      if (BLOECKE.some((b) => JSON.stringify(nackt(jetzt[b])) !== JSON.stringify(nackt(stand[b]))) && !window.confirm("Die Tarifdaten wurden inzwischen an anderer Stelle geändert. Mit deinem Stand überschreiben?")) { setBusy(false); return; }
-      for (const b of BLOECKE) if (!fehltext && JSON.stringify(nackt(entwurf.zeiten[b])) !== JSON.stringify(nackt(jetzt[b]))) { const r = await sende(`/api/perioden/${b}`, { perioden: nackt(entwurf.zeiten[b]) }); if (!r.ok) fehltext = r.error ?? "unbekannter Fehler"; }
-      if (!fehltext && entwurf.eeg) { const r = await sende("/api/energySettings", entwurf.eeg); if (!r.ok) fehltext = r.error ?? "unbekannter Fehler"; }
-    } catch { fehltext = "FLUX ist nicht erreichbar."; }
-    if (!fehltext) { setStand(entwurf.zeiten); setEntwurf(null); }
-    setM(fehltext ? { ok: false, text: `Nicht vollständig gespeichert: ${fehltext}` } : { ok: true, text: "Gespeichert." }); setBusy(false);
-  };
+  const tarif = useTarif<Einspeisung>("Stromtarif", BLOECKE, pruefeModule);
+  if (!tarif.bereit) return tarif.laden;
+  const { zeiten, heute, akt, setze, zeitraum, zahl } = tarif, st = state.settings;
+  const eeg = tarif.zusatz ?? { einspeiseverguetung: st.einspeiseverguetung, eegRegelung: st.eegRegelung };
+  const setzeEeg = (p: Partial<Einspeisung>) => tarif.setzeZusatz({ ...eeg, ...p });
 
   const t = akt("stromtarif"), tw = t.werte, dyn = tw.tarifMode === "dyn", m1 = akt("modul1").werte, n = akt("modul3"), nw = n.werte;
   // Netzentgelt und Umsatzsteuer stehen in einem anderen Bereich mit eigenen Zeiträumen.
@@ -82,7 +36,7 @@ export function SettingsPage({ state }: { state: FullState }) {
   return (
     <Seite titel="Stromtarif" info={<>
       <p>Aus diesen Angaben berechnet FLUX Bezugskosten, Vergütung und Wirtschaftlichkeit.</p>
-      <p>Tarif, Netzentgelte und Wasserpreise gelten je Zeitraum. Einen neuen Tarif kannst du schon vorher eintragen, FLUX rechnet ab dem Stichtag damit.</p></>}>
+      <p>Tarif und Netzentgelte gelten je Zeitraum. Einen neuen Tarif kannst du schon vorher eintragen, FLUX rechnet ab dem Stichtag damit.</p></>}>
       <Kennzahlen>
         <Kennzahl label="Strompreis jetzt" wert={nf(state.effektiverStrompreis * 100, 2)} einheit="ct/kWh" neben={jetztTarif.anbieterName || undefined} />
         <Kennzahl label="Einspeisevergütung" wert={nf(st.einspeiseverguetung * 100, 2)} einheit="ct/kWh" />
@@ -125,9 +79,7 @@ export function SettingsPage({ state }: { state: FullState }) {
         <div className="ui-reihe" style={{ margin: "8px 0 12px" }}>{(["hoch", "niedrig"] as const).map((kind) => <button key={kind} type="button" className="ui-btn" onClick={() => setze("modul3", { lastWindows: [...fenster, { kind, startMin: 0, endMin: 0, quarters: [1, 2, 3, 4] }] })}>{kind === "hoch" ? "Hochlast" : "Niedriglast"} hinzufügen</button>)}</div>
         <NetzentgeltChart standard={nw.netzentgeltStandard ?? 0} hoch={nw.netzentgeltHoch ?? 0} niedrig={nw.netzentgeltNiedrig ?? 0} fenster={fenster} />
       </Karte>
-      <Karte titel="Wasserkosten">{zeitraum("wasser")}<Formular>{zahl("wasser", "wasserFrischEuroM3", "Frischwasser", "€/m³")}{zahl("wasser", "wasserAbwasserEuroM3", "Abwasser", "€/m³")}{zahl("wasser", "wasserGrundpreisMonat", "Grundpreis", "€ im Monat")}</Formular></Karte>
-      <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => { setEntwurf(null); setWahl({}); }} />
-      <Meldung m={m} onZu={zu} />
+      {tarif.leiste}
     </Seite>
   );
 }

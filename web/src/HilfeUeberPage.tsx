@@ -141,8 +141,11 @@ export function HilfeUeberPage() {
         <p className="ueber-zitat">
           Rosinger, S. ({new Date().getFullYear()}). <em>FLUX – Home Energy
           Intelligence</em> [Software]. OFFIS e.V. – Institut für Informatik,
-          Oldenburg. {version ? <>Version {version}. </> : null}
-          https://github.com/OFFIS-ESC/flux
+          Oldenburg. {version ? <>Version {version}. </> : null}Zenodo.{" "}
+          <a href="https://doi.org/10.5281/zenodo.25649813" target="_blank" rel="noopener noreferrer">https://doi.org/10.5281/zenodo.25649813</a>
+        </p>
+        <p className="ui-neben">
+          Die DOI steht für alle Versionen und führt immer zur neuesten.
         </p>
         <p className="ui-neben">
           Ein maschinenlesbarer Zitationshinweis liegt dem Quellcode in der Datei{" "}

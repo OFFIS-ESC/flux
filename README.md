@@ -4,6 +4,7 @@
   <a href="https://github.com/OFFIS-ESC/flux/actions/workflows/pruefung.yml"><img src="https://github.com/OFFIS-ESC/flux/actions/workflows/pruefung.yml/badge.svg" alt="Prüfung"></a>
   <a href="https://github.com/OFFIS-ESC/flux/releases/latest"><img src="https://img.shields.io/github/v/release/OFFIS-ESC/flux?label=Version" alt="Version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-2f6600" alt="Lizenz: MIT"></a>
+  <a href="https://doi.org/10.5281/zenodo.25649813"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25649813-1a7fb5" alt="DOI 10.5281/zenodo.25649813"></a>
 </p>
 
 **FLUX zeigt, woher der Strom im Haus kommt, wohin er fließt und was das kostet, und
@@ -127,8 +128,11 @@ eines Beschlusses des Deutschen Bundestages.
 zitieren Sie es bitte wie folgt:
 
 > Rosinger, S. (2026). *FLUX – Home Energy Intelligence* [Software].
-> OFFIS e.V. – Institut für Informatik, Oldenburg.
-> https://github.com/OFFIS-ESC/flux
+> OFFIS e.V. – Institut für Informatik, Oldenburg. Zenodo.
+> https://doi.org/10.5281/zenodo.25649813
+
+Diese DOI steht für alle Versionen und führt immer zur neuesten. Für eine bestimmte
+Version nutze die DOI, die Zenodo dort unter „Versions“ nennt.
 
 Ein maschinenlesbarer Zitationshinweis liegt in [`CITATION.cff`](./CITATION.cff) bei.
 

@@ -11,7 +11,8 @@ authors:
     email: sven.rosinger@offis.de
     orcid: "https://orcid.org/0009-0004-4948-3135"
     affiliation: "OFFIS e.V. – Institut für Informatik, Oldenburg, Germany"
-version: "v742"
+doi: "10.5281/zenodo.25649813" # steht für alle Versionen
+version: "v743"
 date-released: 2026-12-26
 license: MIT
 repository-code: "https://github.com/OFFIS-ESC/flux"

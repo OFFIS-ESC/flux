@@ -32,6 +32,7 @@ import { ImportExportPage } from "./ImportExportPage";
 import { DatenverwaltungPage } from "./DatenverwaltungPage";
 import { BenachrichtigungenPage } from "./BenachrichtigungenPage";
 import { AutomatisierungPage } from "./AutomatisierungPage";
+import { WassertarifPage } from "./WassertarifPage";
 import { WasserverbrauchPage } from "./WasserverbrauchPage";
 import { StromverbrauchPage } from "./StromverbrauchPage";
 import { StromerzeugungPage } from "./StromerzeugungPage";
@@ -121,6 +122,7 @@ function Oberflaeche() {
         {route === "marstek" && <AcSpeicherPage />}
         {route === "kameras" && <KameraPage />}
         {route === "status" && <StatusPage state={state} />}
+        {route === "wassertarif" && <WassertarifPage />}
         {route === "energiekosten" && <SettingsPage state={state} />}
         {route === "quellen" && <QuellenPage />}
         {route === "pvanlagen" && <PvAnlagenPage />}
