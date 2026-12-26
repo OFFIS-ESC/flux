@@ -157,7 +157,7 @@ import {
   spotSourceUrl,
 } from "./spotprices.js";
 import { computeSharingDay } from "./sharing.js";
-import { computeTagesKosten, computeSharingAnalysis, computeTagBezugVergleich, bezugspreisVS } from "./costs.js";
+import { computeTagesKosten, computeSharingAnalysis, computeTagBezugVergleich, bezugspreisVS, einspeiseWertEur } from "./costs.js";
 import { pickPeriode } from "./periods.js";
 import { computeBoersenStatistik, computeJahresvergleich, verfuegbareJahre } from "./boersenstatistik.js";
 import {
@@ -185,7 +185,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 // Zentrale Versionsnummer der Anwendung (Anzeige unter "Live" im Menü und klein
 // auf der Übersichtsseite). Bei jeder Auslieferung erhöhen.
-const APP_VERSION = "v741";
+const APP_VERSION = "v742";
 // Body-Limit großzügig: Der Daten-Import (Messwerte über lange Zeiträume) kann
 // viele MB groß werden. Läuft rein lokal, daher unkritisch.
 app.disable("x-powered-by");
@@ -3012,7 +3012,7 @@ async function berechneUndUebernehmeFahrplan(datumIso: string, modus: string): P
   if (modus === "opt") {
     // Multikriteriell (Default-Gewichte 1/1/1, monetär, 1 Block).
     const autarkieModell = lerneAutarkieModell();
-    const einspeiseEur = (db.loadSettings().einspeiseverguetung ?? 0) / 100;
+    const einspeiseEur = einspeiseWertEur(db.loadSettings());
     const slots = Array.from({ length: 96 }, (_, qi) => {
       const h = Math.floor(qi / 4);
       return { h: qi, bezugsEurProKwh: basis.spotByTagQ[datumIso][qi] != null ? (basis.spotByTagQ[datumIso][qi] as number) / 100 : null,
@@ -3210,7 +3210,7 @@ app.get("/api/wp/steuerempfehlung", async (req, res) => {
     // PV-/COP-bewusste Kosten-/CO₂-Kennzahlen je Einzelvariante (gleiche Methodik
     // wie der multikriterielle Plan) für direkte Vergleichbarkeit.
     const autarkieModell = lerneAutarkieModell();
-    const einspeiseEur = (db.loadSettings().einspeiseverguetung ?? 0) / 100;
+    const einspeiseEur = einspeiseWertEur(db.loadSettings());
     const lkw = spH.leistungKw;
     const tageMitKennzahlen = (empf.tage as any[]).map((t) => ({
       ...t,
@@ -3296,7 +3296,7 @@ const fahrplanOptHandler = async (req: any, res: any) => {
     const copReg = schaetzeCopRegression();
     // PV-Approximation: Autarkie-Modell (Bewölkung×Tageszeit, 7 Tage) + Einspeisevergütung.
     const autarkieModell = lerneAutarkieModell();
-    const einspeiseEur = (db.loadSettings().einspeiseverguetung ?? 0) / 100; // ct→€
+    const einspeiseEur = einspeiseWertEur(db.loadSettings());
     const tage = basis.tageStr.map((t) => {
       // 96 Viertelstunden-Slots. Temperatur/CO₂ liegen stündlich vor (je 4 Slots gleich),
       // der Strombezugspreis je Viertelstunde (bei dyn. Tarif echt viertelstündlich).

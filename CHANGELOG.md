@@ -2,6 +2,17 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v742
+
+Erste Version mit fertigem Paket auf GitHub. Sie enthält alle Neuerungen aus v741:
+Zugriffsschutz, dunkle Ansicht, Hinweis auf Updates und Betrieb mit Docker.
+
+**Behoben**
+
+- Fahrplan der Wärmepumpe: Eigener PV-Strom zählt jetzt mit der vollen entgangenen
+  Einspeisevergütung. Bisher war sie um den Faktor 100 zu klein. Angezeigte Kosten steigen
+  dadurch etwas, empfohlene Zeiten können sich verschieben.
+
 ## v741
 
 **Neu**

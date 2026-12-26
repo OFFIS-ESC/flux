@@ -5,11 +5,12 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const { bezugspreisVS, einspeiseVerguetungVSRegel, netzentgeltCt } = await import("../src/costs.js");
+const { bezugspreisVS, einspeiseWertEur, einspeiseVerguetungVSRegel, netzentgeltCt } = await import("../src/costs.js");
 const { evalFormula } = await import("../src/formula.js");
 const { sqlSchreibt, expectedSlotsForDay } = await import("../src/dataexport.js");
 const { istNeuer } = await import("../src/updates.js");
 const { CtBalancer } = await import("../src/ctBalancer.js");
+const { optimiereFahrplan } = await import("../src/fahrplanOpt.js");
 const db = await import("../src/db.js");
 const nah = (ist: number, soll: number) => assert.ok(Math.abs(ist - soll) < 1e-9, `${ist} statt ${soll}`);
 
@@ -66,4 +67,16 @@ test("Speicherregelung hält die Lade- und Entladesperre ein", () => {
 test("Eine neue Installation startet ohne Geräte und ohne Passwort", () => {
   assert.deepEqual(db.loadSources(), []);
   assert.ok(!db.getSettingRaw("zugriffPasswort"));
+});
+test("Fahrplan: eigener PV-Strom kostet die entgangene Vergütung", async () => {
+  // 7:00 bis 9:00 nur Netzstrom zu 20 ct, 12:00 bis 14:00 nur eigener PV-Strom.
+  const einspeise = einspeiseWertEur({ ...db.loadSettings(), einspeiseverguetung: 0.08 });
+  assert.equal(einspeise, 0.08);
+  const plan = (vergütung: number) => optimiereFahrplan(Array.from({ length: 24 }, (_, h) => ({ h, bezugsEurProKwh: h === 7 || h === 8 ? 0.2 : 0.3, co2GPerKwh: 300, cop: 4, autarkie: h === 12 || h === 13 ? 1 : 0, einspeiseEurProKwh: vergütung })), 2,
+    { gewichte: { kosten: 1, co2: 0, effizienz: 0 }, normierung: "euro", co2PreisEurProKg: 0, leistungKw: 1, maxBloecke: 1, taktstrafe: 0, minBlockH: 2, slotDauerH: 1 } as any);
+  const mittags = await plan(einspeise);
+  assert.deepEqual(mittags.bloecke, [{ startH: 12, endH: 14 }]);
+  nah(mittags.kostenEur, 0.16); // 2 kWh zu 8 ct
+  // Liegt die Vergütung über dem Netzpreis, ist Netzstrom am Morgen günstiger.
+  assert.deepEqual((await plan(0.25)).bloecke, [{ startH: 7, endH: 9 }]);
 });

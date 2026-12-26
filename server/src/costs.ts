@@ -89,6 +89,10 @@ export function einspeiseVerguetungVS(s: Settings, spotCt: number | null): numbe
   return einspeiseVerguetungVSRegel(s.einspeiseverguetung, s.eegRegelung, spotCt);
 }
 
+// Entgangene Vergütung je selbst genutzter kWh PV-Strom in €/kWh, für den Fahrplan der
+// Wärmepumpe. Die Einstellung ist bereits in €/kWh gespeichert, nicht in ct.
+export function einspeiseWertEur(s: Settings): number { return s.einspeiseverguetung ?? 0; }
+
 // Index der Viertelstunde (0..95) aus einem End-Zeitstempel "YYYY-MM-DDTHH:MM".
 // Die VS wird unter ihrem ENDE gespeichert; Index = (Endminute/15) - 1.
 function slotIndexFromEndTs(ts: string): number {
