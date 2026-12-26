@@ -10,9 +10,9 @@
 // wertet benutzerdefinierte Formel-Größen aus und übernimmt das änderungs-
 // basierte Publizieren je Topic.
 
-import type { Sink, ExtHemsFormelGroesse } from "./types.js";
+import type { Sink, SinkDaten, ExtHemsFormelGroesse } from "./types.js";
 import { evalFormula } from "./formula.js";
-import { publishExtHemsMqtt } from "./mqttClient.js";
+import { publishExtHemsMqtt, publisherVerbunden } from "./mqttClient.js";
 
 // Eine kuratierte, für den HEMS-zu-HEMS-Austausch sinnvolle Größe.
 export interface HemsGroesse {
@@ -209,6 +209,23 @@ function unveraendert(prev: Record<string, number> | undefined, next: Record<str
   return true;
 }
 
+const brokerVon = (sink: Sink) => sink.mqttIntern
+  ? { mqttUrl: "mqtt://127.0.0.1:1883" }
+  : { mqttUrl: sink.mqttUrl, mqttAuthType: sink.mqttAuthType, mqttUsername: sink.mqttUsername, mqttPassword: sink.mqttPassword };
+
+// Aktuelle Werte einer Senke für die Statusseite.
+const zuletztGesendet = new Map<string, string>();
+export function extHemsStatus(sink: Sink, inp: ExtHemsInputs): SinkDaten {
+  const formeln = sink.extHemsFormeln ?? [];
+  return {
+    verbunden: publisherVerbunden(brokerVon(sink)),
+    topics: (sink.extHemsTopics ?? []).filter((t) => t.topic && t.groessen?.length).map((t) => ({
+      topic: t.topic, gesendet: zuletztGesendet.get(`${sink.id}::${t.topic}`) ?? null,
+      werte: t.groessen.map((id) => { const m = groesseMeta(id, formeln); return { id, name: m?.name ?? id, einheit: m?.einheit ?? "", wert: groesseWert(id, inp, formeln) }; }),
+    })),
+  };
+}
+
 // Publiziert alle Topics einer extHems-Senke, sofern sich Werte geändert haben.
 // Wird regelmäßig aus dem Poll-Zyklus aufgerufen; sendet aber nur bei Änderung.
 export function publishExtHems(
@@ -220,9 +237,7 @@ export function publishExtHems(
   if (!sink.extHemsTopics || sink.extHemsTopics.length === 0) return;
   // Ziel-Broker: interner FLUX-Broker (localhost:1883) wenn mqttIntern gesetzt,
   // sonst die konfigurierte externe URL. Ohne beides nichts zu tun.
-  const brokerCfg = sink.mqttIntern
-    ? { mqttUrl: "mqtt://127.0.0.1:1883" }
-    : { mqttUrl: sink.mqttUrl, mqttAuthType: sink.mqttAuthType, mqttUsername: sink.mqttUsername, mqttPassword: sink.mqttPassword };
+  const brokerCfg = brokerVon(sink);
   if (!brokerCfg.mqttUrl) return;
   const formeln = sink.extHemsFormeln ?? [];
   const threshold = sink.extHemsChangeThreshold ?? 1;
@@ -273,6 +288,7 @@ export function publishExtHems(
 
     if (unveraendert(lastPublished.get(key), payloadObj, threshold)) continue;
     lastPublished.set(key, payloadObj);
+    zuletztGesendet.set(key, new Date().toISOString());
 
     // Zeitstempel ergänzen (hilft dem Empfänger, Aktualität zu prüfen).
     const payload = JSON.stringify({ ...payloadObj, ts: new Date().toISOString() });

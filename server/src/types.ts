@@ -594,6 +594,13 @@ export interface SinkStatus {
   abnehmerBezugW: number; // Summe §42c-Abnehmer (falls include42c) + Offsets
   formulaError?: string | null; // Fehlermeldung, falls die Formel ungültig ist
   lastUpdate: string | null; // ISO-Zeitpunkt der letzten Aktualisierung
+  sinkRole?: "meter" | "extHems";
+  daten?: SinkDaten; // nur bei Senken, die Daten per MQTT senden
+}
+// wert = null: Der Wert ist gerade nicht bekannt und wird nicht gesendet.
+export interface SinkDaten {
+  verbunden: boolean;
+  topics: Array<{ topic: string; gesendet: string | null; werte: Array<{ id: string; name: string; einheit: string; wert: number | null }> }>;
 }
 
 // Energiemengen einer abgeschlossenen Viertelstunde (jeweils in kWh).

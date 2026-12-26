@@ -347,6 +347,8 @@ export function publishExtHemsMqtt(
   }
 }
 
+export const publisherVerbunden = (cfg: MqttAuthConfig): boolean => pubConns.get(pubKey(cfg))?.connected === true;
+
 // Räumt Publish-Verbindungen auf, die von keiner aktiven extHems-Senke mehr
 // gebraucht werden. keys = Menge der aktuell benötigten pubKey-Werte.
 export function reconcilePublishers(keys: Set<string>): void {

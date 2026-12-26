@@ -2,6 +2,15 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v748
+
+**Behoben**
+
+- Status: Senken, die Daten per MQTT senden, zeigen jetzt die gesendeten Werte statt einer
+  Zählerleistung, dazu Topic, letzte Sendezeit und ob die Verbindung zum MQTT-Broker steht.
+- Eine Senke, die von „Stromzähler nachbilden“ auf „Daten per MQTT“ umgestellt wurde, meldet sich
+  bei Speichern nicht mehr als Zähler.
+
 ## v747
 
 **Neu**

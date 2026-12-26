@@ -5,12 +5,25 @@ import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { effectiveIcon } from "./iconDefaults";
 import { StatusHaus } from "./StatusHaus";
-import type { FullState, SourceStatus } from "./types";
+import type { FullState, SinkStatus, SourceStatus } from "./types";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Meldung, Schalter, Seite, Umschalter, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
 type Ansicht = "quellen" | "haus" | "mqtt";
 const GUT = "#3d9142", FEHLER = "#c62f26", NEUTRAL = "#a9b6ae";
+
+// Senke, die Messwerte per MQTT sendet, etwa für ein Display
+function Datensenke({ s }: { s: SinkStatus }) {
+  const d = s.daten, werte = d?.topics.flatMap((t) => t.werte) ?? [], fehlt = werte.some((w) => w.wert == null);
+  const text = (w: { wert: number | null; einheit: string }) => w.wert == null ? "kein Wert" : `${nf(w.wert, w.einheit === "W" ? 0 : 1)} ${w.einheit}`;
+  const stoerung = !d ? undefined : werte.length === 0 ? "kein Wert ausgewählt" : fehlt ? "Messwert fehlt" : !d.verbunden ? "MQTT-Broker nicht verbunden" : undefined;
+  return (
+    <Klappzeile punkt={!s.enabled || !d ? NEUTRAL : stoerung ? FEHLER : GUT} name={s.name} ruht={!s.enabled} neben={s.enabled ? stoerung ?? "Daten per MQTT" : "inaktiv"}
+      wert={!s.enabled || !werte.length ? undefined : werte.length === 1 ? text(werte[0]) : `${werte.length} Werte`}>
+      {d?.topics.map((t) => <Werteliste key={t.topic} zeilen={[...t.werte.map((w): [string, string] => [w.name, text(w)]), ["Topic", t.topic], ["Zuletzt gesendet", !d.verbunden && t.gesendet ? "wartet auf Verbindung" : t.gesendet ? `${new Date(t.gesendet).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr` : "seit dem Start noch nicht"]]} />)}
+    </Klappzeile>
+  );
+}
 const HAUS = ["hueBridge", "ccuHub", "mitsubishiAc", "vallox"];
 const GRUPPEN: Array<{ rollen: string[]; titel: string }> = [
   { rollen: ["grid"], titel: "Netz" }, { rollen: ["grid42c", "grid42cEmu"], titel: "Energy Sharing" }, { rollen: ["pv"], titel: "PV-Erzeugung" },
@@ -88,8 +101,8 @@ function Quellen({ state, melde }: { state: FullState; melde: (m: Rueckmeldung) 
       <div className="ui-saeulen">
         {GRUPPEN.map((g) => { const l = bekannt.filter((s) => g.rollen.includes(s.role) && (alle || s.enabled)); return l.length === 0 ? null : <Karte key={g.titel} titel={g.titel}>{l.map((s) => <Quellzeile key={s.key} s={s} melde={melde} />)}</Karte>; })}
         <Dienste />
-        {state.sinks?.length > 0 && <Karte titel="Senken" info={<p>Senken geben berechnete Werte nach außen weiter, zum Beispiel als nachgebildeter Stromzähler für eine Wallbox oder einen Speicher.</p>}>
-          {state.sinks.map((s) => <Klappzeile key={s.id} punkt={s.enabled ? GUT : NEUTRAL} name={s.name} ruht={!s.enabled} neben={s.enabled ? undefined : "inaktiv"} wert={s.enabled ? `${nf(s.outputPowerW, 0)} W` : undefined}>
+        {state.sinks?.length > 0 && <Karte titel="Senken" info={<p>Senken geben berechnete Werte nach außen weiter, zum Beispiel als nachgebildeter Stromzähler für einen Speicher oder als Messwert per MQTT für ein Display.</p>}>
+          {state.sinks.map((s) => s.sinkRole === "extHems" ? <Datensenke key={s.id} s={s} /> : <Klappzeile key={s.id} punkt={s.enabled ? GUT : NEUTRAL} name={s.name} ruht={!s.enabled} neben={s.enabled ? undefined : "inaktiv"} wert={s.enabled ? `${nf(s.outputPowerW, 0)} W` : undefined}>
             <Werteliste zeilen={[["Grundlage", s.baseSourceLabel], ["Eigener Netzbezug", `${nf(s.eigenBezugW, 0)} W`], ["Bezug der Abnehmer", `${nf(s.abnehmerBezugW, 0)} W`]]} /></Klappzeile>)}
         </Karte>}
       </div>

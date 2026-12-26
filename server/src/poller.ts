@@ -25,7 +25,7 @@ import { getSwitchState, resolveSwitchChannel } from "./switch.js";
 const switchStateCache: Record<string, boolean | null> = {};
 import { parseMarstekTarget } from "./marstek.js";
 import { reconcileMqtt, reconcilePublishers, publisherKey } from "./mqttClient.js";
-import { publishExtHems, type ExtHemsInputs } from "./extHems.js";
+import { extHemsStatus, publishExtHems, type ExtHemsInputs } from "./extHems.js";
 import { regelLpp, getLppControlConfig } from "./lppControl.js";
 import * as pvanlagen from "./pvanlagen.js";
 import { evalFormula, validateFormula } from "./formula.js";
@@ -1632,6 +1632,10 @@ export function evalSinkFormula(
 //      ergibt sich aus der Formel mit den Variablen aus buildSinkVariables().
 //   2. Einfache Berechnung: eigenBezug*baseFactor + Offsets + optional §42c.
 // Ergebnis wird auf [0 .. maxPowerW] geklemmt.
+// Bildet die Senke einen CT-Zähler nach? Eine Senke, die nur Daten per MQTT sendet, tut
+// das nie, auch wenn in ihr noch Zählereinstellungen von früher gespeichert sind.
+const istCtSenke = (s: Sink): boolean => s.sinkRole !== "extHems" && (s.emulatedMeter === "ct002" || s.emulatedMeter === "ct003");
+
 function computeSinks(): void {
   const status: Record<string, SinkStatus> = {};
   const prevStatus = sinkStatus; // Status des Vorzyklus (für <sink>_leistung)
@@ -1650,6 +1654,7 @@ function computeSinks(): void {
   const baseVars = buildSinkVariables(abnehmerBezug, prevStatus);
 
   for (const sink of sinks) {
+    if (sink.sinkRole === "extHems") continue; // hat keine Zählerleistung, Status siehe unten
     const base = sourceById(sink.baseSourceId);
     // SICHERHEIT (CT-Regelung): Ein emulierter CT-Zähler steuert die Speicher
     // direkt. Fehlt eine FRISCHE Messung der Basis-Quelle (Netzzähler), darf NICHT
@@ -1658,7 +1663,7 @@ function computeSinks(): void {
     // Senke in einen sicheren Zustand gefahren: Ausgabe 0 und Fadeout erzwingen
     // (Speicher kontrolliert auf 0 W). Betrifft nur CT-emulierende Senken mit
     // gesetzter Basis-Quelle.
-    const istCt = sink.emulatedMeter === "ct002" || sink.emulatedMeter === "ct003";
+    const istCt = istCtSenke(sink);
     const regelungBlind =
       istCt && sink.enabled && !!sink.baseSourceId && !isFreshForControl(sink.baseSourceId);
     if (regelungBlind) {
@@ -1778,6 +1783,8 @@ function computeSinks(): void {
   // --- Datenbereitstellung an externe HEMS (sinkRole "extHems") ---
   // Nach der Senkenberechnung sind alle Live-Größen aktuell. Für jede aktive
   // extHems-Senke die aktuellen Werte bündeln und (nur bei Änderung) publizieren.
+  const leer = (s: Sink): SinkStatus => ({ id: s.id, name: s.name, sinkRole: "extHems", baseSourceId: "", baseSourceLabel: "", enabled: s.enabled, outputPowerW: 0, eigenBezugW: 0, abnehmerBezugW: 0, lastUpdate: new Date().toISOString() });
+  for (const s of sinks) if (s.sinkRole === "extHems") status[s.id] = leer(s);
   const extHemsSinks = sinks.filter((s) => s.sinkRole === "extHems" && s.enabled !== false);
   if (extHemsSinks.length > 0) {
     const pvAc = live.pvPower - live.pvDcPower;
@@ -1806,6 +1813,7 @@ function computeSinks(): void {
       if (sink.mqttIntern) neededPubKeys.add(publisherKey({ mqttUrl: "mqtt://127.0.0.1:1883" }));
       else if (sink.mqttUrl) neededPubKeys.add(publisherKey(sink));
       publishExtHems(sink, inp, (msg) => log.warn("exthems", msg));
+      status[sink.id].daten = extHemsStatus(sink, inp);
     }
     reconcilePublishers(neededPubKeys);
   } else {
@@ -3425,7 +3433,7 @@ export function setSinks(list: Sink[]): void {
 // zurück, wenn eine CT-Senke gefunden und umgeschaltet wurde.
 export function setCtFadeout(on: boolean): boolean {
   const list = db.loadSinks();
-  const s = list.find((x) => x.enabled && (x.emulatedMeter === "ct002" || x.emulatedMeter === "ct003"));
+  const s = list.find((x) => x.enabled && istCtSenke(x));
   if (!s) return false;
   s.ctFadeout = on;
   // Ausfaden hat Vorrang: beim Einschalten werden "kein AC-Laden" und
@@ -3436,14 +3444,14 @@ export function setCtFadeout(on: boolean): boolean {
 }
 // Liest, ob der CT-Ausfade-Schalter der aktiven CT-Senke an ist.
 export function getCtFadeout(): boolean {
-  return sinks.some((x) => x.enabled && (x.emulatedMeter === "ct002" || x.emulatedMeter === "ct003") && x.ctFadeout === true);
+  return sinks.some((x) => x.enabled && istCtSenke(x) && x.ctFadeout === true);
 }
 // Modus "kein AC-Laden": begrenzt den CT-Wert auf >= 0 (negative Werte, die den
 // Speicher zum Laden bewegen würden, werden auf 0 gekappt). Schließt sich mit dem
 // Ausfade-Modus gegenseitig aus.
 export function setCtNoAcCharge(on: boolean): boolean {
   const list = db.loadSinks();
-  const s = list.find((x) => x.enabled && (x.emulatedMeter === "ct002" || x.emulatedMeter === "ct003"));
+  const s = list.find((x) => x.enabled && istCtSenke(x));
   if (!s) return false;
   s.ctNoAcCharge = on;
   if (on) s.ctFadeout = false; // Ausfaden und "kein AC-Laden" schließen sich aus
@@ -3451,7 +3459,7 @@ export function setCtNoAcCharge(on: boolean): boolean {
   return true;
 }
 export function getCtNoAcCharge(): boolean {
-  return sinks.some((x) => x.enabled && (x.emulatedMeter === "ct002" || x.emulatedMeter === "ct003") && x.ctNoAcCharge === true);
+  return sinks.some((x) => x.enabled && istCtSenke(x) && x.ctNoAcCharge === true);
 }
 // Modus "kein AC-Entladen": begrenzt den CT-Wert auf <= 0 (positive Werte, die den
 // Speicher zum Entladen bewegen würden, werden auf 0 gekappt). Das Laden bleibt
@@ -3459,7 +3467,7 @@ export function getCtNoAcCharge(): boolean {
 // kombiniert werden (dann steht der Speicher komplett still).
 export function setCtNoAcDischarge(on: boolean): boolean {
   const list = db.loadSinks();
-  const s = list.find((x) => x.enabled && (x.emulatedMeter === "ct002" || x.emulatedMeter === "ct003"));
+  const s = list.find((x) => x.enabled && istCtSenke(x));
   if (!s) return false;
   s.ctNoAcDischarge = on;
   if (on) s.ctFadeout = false; // Ausfaden und "kein AC-Entladen" schließen sich aus
@@ -3467,7 +3475,7 @@ export function setCtNoAcDischarge(on: boolean): boolean {
   return true;
 }
 export function getCtNoAcDischarge(): boolean {
-  return sinks.some((x) => x.enabled && (x.emulatedMeter === "ct002" || x.emulatedMeter === "ct003") && x.ctNoAcDischarge === true);
+  return sinks.some((x) => x.enabled && istCtSenke(x) && x.ctNoAcDischarge === true);
 }
 // Laufzeit-Status aller Senken (für die Statusseite).
 export function getSinkStatus(): SinkStatus[] {
@@ -3476,6 +3484,7 @@ export function getSinkStatus(): SinkStatus[] {
       sinkStatus[s.id] ?? {
         id: s.id,
         name: s.name,
+        sinkRole: s.sinkRole,
         baseSourceId: s.baseSourceId,
         baseSourceLabel: sourceById(s.baseSourceId)?.label ?? s.baseSourceId,
         enabled: s.enabled,
@@ -3497,7 +3506,7 @@ export function getSinkOutputPower(id: string): number | null {
 // Leistung der (ersten) aktiven Senke, die per UDP-Discovery angeboten wird.
 // Für den Shelly-Pro-3EM-Discovery-Responder. null = keine solche Senke aktiv.
 export function getDiscoverySinkPower(): number | null {
-  const s = sinks.find((x) => x.enabled && x.useDiscovery);
+  const s = sinks.find((x) => x.enabled && x.useDiscovery && x.sinkRole !== "extHems");
   if (!s) return null;
   return sinkStatus[s.id]?.outputPowerW ?? 0;
 }
@@ -3509,7 +3518,7 @@ export function getDiscoverySinkPower(): number | null {
 export function getDiscoverySinkInfo(): Array<{ power: number; meter: "pro3em" | "proem50" | "emg3" }> {
   const out: Array<{ power: number; meter: "pro3em" | "proem50" | "emg3" }> = [];
   for (const s of sinks) {
-    if (!s.enabled || !s.useDiscovery) continue;
+    if (!s.enabled || !s.useDiscovery || s.sinkRole === "extHems") continue;
     const meter = s.emulatedMeter ?? "pro3em";
     if (meter !== "pro3em" && meter !== "proem50" && meter !== "emg3") continue; // CT -> nicht via Shelly
     out.push({ power: sinkStatus[s.id]?.outputPowerW ?? 0, meter });
@@ -3523,7 +3532,7 @@ export function getCtSinkInfo(): { power: number; model: "ct002" | "ct003"; ctMa
   // CT-Emulation hängt NICHT an useDiscovery (das gilt nur für die Shelly-
   // Broadcast-Erkennung). Ein CT wird über seine feste Identität angesprochen,
   // daher genügt: aktive Senke mit CT-Zählertyp.
-  const s = sinks.find((x) => x.enabled && (x.emulatedMeter === "ct002" || x.emulatedMeter === "ct003"));
+  const s = sinks.find((x) => x.enabled && istCtSenke(x));
   if (!s) return null;
   // Sicherheits-Herunterfahren (keine frische Netzmessung): Fadeout erzwingen,
   // damit die Speicher aktiv und kontrolliert auf 0 W gefahren werden, statt auf
