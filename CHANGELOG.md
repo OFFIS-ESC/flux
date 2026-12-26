@@ -2,6 +2,14 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v759
+
+**Behoben**
+
+- Der RFID-Leser wurde fälschlich als Quelle ohne Werte gemeldet („Invalid URL“), obwohl er per MQTT verbunden war.
+- FLUX achtet jetzt auf die regelmäßige Meldung des Lesers. Bleibt sie aus, zeigt die Zugangskontrolle nach 90 Sekunden
+  „offline“, nach drei Minuten erscheint eine Störung. Bisher blieb ein still ausgefallener Leser auf „online“ stehen.
+
 ## v758
 
 **Nutzer und Berechtigungen**

@@ -52,6 +52,21 @@ test("Eine überwachte Aufgabe meldet Fehler und Erholung", async () => {
   await t(); assert.equal(S.getStoerungen()[0].detail, "bumm"); kaputt = false; await t(); assert.deepEqual(ids(), []);
 });
 
+test("RFID-Leser: wird nicht abgefragt, meldet aber Ausfall, Stille und Rückkehr", async () => {
+  const L = await import("../src/accessreader.js"), B = await import("../src/mqttbroker.js");
+  const leser = { id: "tuer", label: "Tür", role: "accessReader", enabled: true, intervalSec: 5, fields: [] } as any, t0 = Date.now();
+  mock.timers.enable({ apis: ["Date"], now: t0 }); P.setSources([leser]); L.initAccessReader(() => [leser]);
+  const sende = async (p: string) => { assert.ok(B.publishLocal("zutritt/reader/status", p)); await new Promise((ok) => setTimeout(ok, 50)); };
+  await B.startMqttBroker(18831);
+  mock.timers.tick(4 * 60_000); pruefeZustand(); assert.equal(sourceStatus.tuer?.lastError ?? null, null); assert.ok(ids().includes("leser:tuer"), "nie gemeldet"); assert.ok(!ids().includes("quelle:tuer"));
+  await sende('{"status":"online","uptime":20}'); pruefeZustand(); assert.ok(!ids().includes("leser:tuer")); assert.equal(L.getAllReaderStatus()[0].online, true);
+  mock.timers.tick(2 * 60_000); pruefeZustand(); assert.ok(!ids().includes("leser:tuer"), "noch Geduld"); assert.equal(L.getAllReaderStatus()[0].online, false);
+  mock.timers.tick(2 * 60_000); pruefeZustand(); assert.ok(ids().includes("leser:tuer"), "verstummt");
+  await sende('{"status":"online","uptime":260}'); pruefeZustand(); assert.ok(!ids().includes("leser:tuer"));
+  await sende("offline"); mock.timers.tick(4 * 60_000); pruefeZustand(); assert.match(S.getStoerungen().find((s) => s.id === "leser:tuer")!.detail!, /nicht mehr mit dem MQTT-Broker/);
+  mock.timers.reset(); P.setSources([]); B.stopMqttBroker();
+});
+
 test("Kann eine Regel nicht schalten, wird das gemeldet, bis es klappt", async () => {
   const regel = (z: string) => ({ id: "r1", name: "Pumpe an", enabled: true, onActions: [{ type: "switch", targetSourceId: z, switchTo: "on" }], offActions: [], onWhen: { op: "and", conditions: [] }, offWhen: { op: "and", conditions: [] } }) as any;
   geht = false; await R.runAccessAction(regel("dose").onActions[0], [quelle]);

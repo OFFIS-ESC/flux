@@ -17,17 +17,18 @@ import type { SourceConfig } from "../sources.js";
 import { behoben, erklaere, getStoerungen, nurNoch, stoerung } from "../stoerungen.js";
 import { FLUX_START_MS, isFreshForControl, powerOf, sourceStatus } from "./messwerte.js";
 import { getCtSinkInfo, getSinkStatus } from "./senken.js";
+import { leserAusfall } from "../accessreader.js";
 import { sinks, sourceById, sourceEnabled, sources } from "./zustand.js";
 
-// Rollen mit eigenem Abruf (start.ts). Sie melden sich dort selbst.
-export const EIGENER_ABRUF = new Set<string>(["weather", "fuel", "pleosVehicle", "entsoe"]);
+// Rollen mit eigenem Abruf (start.ts) oder die sich von selbst melden (RFID-Leser). Sie haben keine Adresse zum Abfragen.
+export const EIGENER_ABRUF = new Set<string>(["weather", "fuel", "pleosVehicle", "entsoe", "accessReader"]);
 
 const FOLGE: Record<string, string> = {
   grid: "Verbrauch, Kosten und die Regelung der Speicher stimmen nicht mehr.", gridEmu: "Verbrauch, Kosten und die Regelung der Speicher stimmen nicht mehr.",
   pv: "Erzeugung und Eigenverbrauch fehlen in der Anzeige.", acBattery: "Ladestand und Leistung fehlen, der Speicher lässt sich nicht steuern.",
   batteryIn: "Die Ladung des Speichers fehlt in der Anzeige.", batteryOut: "Die Entladung des Speichers fehlt in der Anzeige.",
   consumer: "Der Verbrauch dieses Geräts fehlt in der Anzeige.", evcc: "Das Laden lässt sich nicht steuern, und die Werte sind veraltet.",
-  accessReader: "Tags und PINs werden womöglich nicht erkannt.", ccuHub: "Homematic-Geräte lassen sich nicht schalten, und die Werte sind veraltet.",
+  ccuHub: "Homematic-Geräte lassen sich nicht schalten, und die Werte sind veraltet.",
   securitySpy: "Kameras und Bewegungsmeldungen fehlen.",
 };
 const min = (ms: number) => (ms < 5400_000 ? `${Math.round(ms / 60_000)} min` : ms < 172800_000 ? `${Math.round(ms / 3600_000)} h` : `${Math.round(ms / 86400_000)} Tagen`);
@@ -42,6 +43,13 @@ export function stummeQuellen(jetzt = Date.now()): Array<{ s: SourceConfig; seit
     const seit = st?.lastSuccess ?? FLUX_START_MS;
     return jetzt - seit > Math.max(5 * (s.intervalSec || 5), 300) * 1000 ? [{ s, seit }] : [];
   });
+}
+
+// RFID-Leser melden sich selbst. Ein kurzer Neustart ist keine Störung.
+function pruefeLeser(): void {
+  const weg = sources.flatMap((s) => { const a = s.role === "accessReader" && sourceEnabled(s) ? leserAusfall(s, FLUX_START_MS) : null; return a && Date.now() - a.seit > 3 * 60_000 ? [{ s, a }] : []; });
+  nurNoch("leser:", new Set(weg.map(({ s }) => `leser:${s.id}`)));
+  for (const { s, a } of weg) stoerung(`leser:${s.id}`, { stufe: "warnung", titel: `„${s.label}“ ist nicht erreichbar`, folge: "Tags und PINs werden nicht erkannt.", tun: "Prüfe Strom und WLAN des Lesers, und ob Broker, Zugangsdaten und Topic stimmen.", detail: a.text, seite: "zugangskontrolle" }, { seit: a.seit });
 }
 
 function pruefeQuellen(): void {
@@ -65,6 +73,7 @@ export const datenbankFehler = (m: string) => stoerung("datenbank", { stufe: "fe
 
 export function pruefeZustand(): void {
   pruefeQuellen();
+  pruefeLeser();
 
   // Datenbank: nach einem Fehler so lange probeweise schreiben, bis es wieder geht.
   const f = db.nimmLogFehler();

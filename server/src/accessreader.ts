@@ -26,6 +26,22 @@ export interface ReaderStatus {
 }
 
 const status = new Map<string, ReaderStatus>();
+
+// Letzte Meldung je Leser. Ein gespeichertes „online“ allein beweist nicht, dass er noch lebt.
+const zuletzt = new Map<string, { ts: number; herzschlag: boolean; offlineSeit?: number }>();
+const STILLE_MS = 90_000; // der Leser meldet sich alle 20 s
+function gemeldet(src: SourceConfig, topic: string, payload: string): void {
+  const v = zuletzt.get(src.id), jetzt = Date.now(), an = topic.endsWith("/status") ? statusIstOnline(payload) : true;
+  zuletzt.set(src.id, { ts: jetzt, herzschlag: (v?.herzschlag ?? false) || (topic.endsWith("/status") && statusUptime(payload) !== null), offlineSeit: an === false ? v?.offlineSeit ?? jetzt : undefined });
+}
+// Seit wann ist der Leser weg, und woran merkt man es? null = alles in Ordnung.
+// Leser ohne regelmäßige Meldung gelten bis zu ihrer Abmeldung als erreichbar.
+export function leserAusfall(src: SourceConfig, start: number, jetzt = Date.now()): { seit: number; text: string } | null {
+  const z = zuletzt.get(src.id);
+  if (!z) return { seit: start, text: `Seit dem Start von FLUX keine Meldung auf ${topicBase(src)}/status` };
+  if (z.offlineSeit) return { seit: z.offlineSeit, text: "Der Leser ist nicht mehr mit dem MQTT-Broker verbunden" };
+  return z.herzschlag && jetzt - z.ts > STILLE_MS ? { seit: z.ts, text: "Der Leser meldet sich nicht mehr" } : null;
+}
 // Callback, den Schritt 2 (Whitelist/Aktionen) setzt. Bekommt das Ereignis und
 // entscheidet über Ergebnis + Feedback. In Schritt 1 nur Protokollierung.
 type EreignisHook = (src: SourceConfig, art: "card" | "pin", wert: string, bits: number | undefined) => void;
@@ -81,6 +97,7 @@ export function registriereReader(src: SourceConfig): void {
       if (on !== null) st.online = on;
       const up = statusUptime(cached);
       if (up !== null) st.uptimeS = up;
+      if (!zuletzt.has(src.id)) gemeldet(src, `${base}/status`, cached);
       status.set(src.id, st);
     }
   } catch { /* ignore */ }
@@ -99,6 +116,7 @@ function verarbeite(src: SourceConfig, topic: string, payload: string): void {
   const base = topicBase(src);
   const jetztIso = new Date().toISOString();
   const st = status.get(src.id) ?? { sourceId: src.id, online: null };
+  if (["status", "card", "pin"].some((x) => topic === `${base}/${x}`)) gemeldet(src, topic, payload);
 
   if (topic === `${base}/status`) {
     const on = statusIstOnline(payload);
@@ -171,7 +189,10 @@ export function getAllReaderStatus(): ReaderStatus[] {
     } catch { /* ignore */ }
     status.set(src.id, st);
   }
-  return [...status.values()];
+  return [...status.values()].map((st) => {
+    const q = quellen.find((s) => s.id === st.sourceId);
+    return st.online && q && leserAusfall(q, 0) ? { ...st, online: false } : st;
+  });
 }
 
 // Initialisierung: lokalen Broker-Listener anmelden. Für jede eingehende lokale
