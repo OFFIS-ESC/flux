@@ -189,18 +189,3 @@ export function SortableGrid({
     </div>
   );
 }
-
-// Kleiner Umschalter, den Seiten neben ihre Kachel-Überschrift setzen. Das Label
-// im inaktiven Zustand ist konfigurierbar (Default "Anordnen"); die Übersicht
-// nutzt "Anpassen", weil dort auch Ordner/Kacheln verwaltet werden.
-export function SortToggle({ aktiv, onToggle, label }: { aktiv: boolean; onToggle: () => void; label?: string }) {
-  return (
-    <button
-      className={`tile-sort-toggle${aktiv ? " active" : ""}`}
-      onClick={onToggle}
-      title="Kacheln, Ordner und Anordnung anpassen"
-    >
-      {aktiv ? "✓ Fertig" : `⚙ ${label ?? "Anordnen"}`}
-    </button>
-  );
-}

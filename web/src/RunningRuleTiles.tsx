@@ -2,30 +2,18 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { SortableGrid, SortToggle, type SortableItem } from "./SortableGrid";
-import { buildItems } from "./Menu";
-
-// Liste aller FLUX-Seiten (route + Label) für die Link-Kachel-Auswahl. Nutzt den
-// zentralen Menü-Aufbau im "alle"-Modus, damit auch geräteabhängige Seiten dabei
-// sind – so ist die Auswahl automatisch vollständig, wenn neue Seiten hinzukommen.
-function menuSeitenListe(): Array<{ route: string; label: string }> {
-  const out: Array<{ route: string; label: string }> = [{ route: "", label: "Übersicht" }];
-  // Baum rekursiv durchlaufen: jedes Blatt (= Seite) mit vorangestelltem
-  // Gruppenpfad aufnehmen, damit auch tief verschachtelte Seiten auswählbar sind.
-  const walk = (nodes: Array<{ id: string; label: string; children?: any[] }>, pfad: string) => {
-    for (const n of nodes) {
-      if (n.children && n.children.length) walk(n.children, pfad ? `${pfad}: ${n.label}` : n.label);
-      else if (n.id) out.push({ route: n.id, label: pfad ? `${pfad}: ${n.label}` : n.label });
-    }
-  };
-  walk(buildItems(true, true, true, true, true, true), "");
-  return out;
-}
+import { SortableGrid, type SortableItem } from "./SortableGrid";
+import { nf } from "./chartUtils";
+import { Dialog, Kachel, KachelBalken, KachelKnopf, KachelWahl, KachelWert, KachelWerte } from "./KachelTeile";
+import { KachelHinzufuegen, SzenenEditor } from "./KachelDialoge";
+import { Regler, Schalter, Schrittwahl, Symbol, type SymbolName } from "./ui/Bausteine";
+import { Formular, WahlFeld } from "./ui/Formular";
+import { WP_FARBEN } from "./ui/farben";
 
 // Generisches Kachel-System der Übersicht. Eine Kachel hat einen Typ und ein Ziel.
 // Typen: "rule" (Automatisierungsregel), "shelly" (schaltbare Quelle). Weitere
 // folgen (hue, homematic, alarm, szene, info).
-interface OverviewTile {
+export interface OverviewTile {
   id: string;
   typ: "rule" | "shelly" | "hue" | "hmGroup" | "alarm" | "scene" | "klima" | "vallox" | "prusa" | "airSensor" | "link" | "evcc" | "fuel" | "wp";
   fuelSorte?: "e5" | "e10" | "diesel";
@@ -45,14 +33,14 @@ interface OverviewTile {
   name?: string;
 }
 // Eine Szenen-Aktion (Sammelaktion). Wiederverwendung der vorhandenen Schalt-APIs.
-interface SceneAction {
+export interface SceneAction {
   art: "shelly" | "hue" | "hmGroup" | "alarm";
   sourceId?: string; channel?: number; serviceId?: string; iseId?: string;
   on?: boolean; shutter?: "up" | "down" | "stop"; alarmModus?: string;
 }
 interface TileFolder { id: string; name: string; tiles: string[]; parent?: string | null; }
-interface RunningRule { id: string; name: string; enabled: boolean; startedAt: number | null; }
-interface SwitchableSrc { id: string; label: string; channels: number; }
+export interface RunningRule { id: string; name: string; enabled: boolean; startedAt: number | null; }
+export interface SwitchableSrc { id: string; label: string; channels: number; }
 
 const BEREICH = "rules";
 
@@ -104,7 +92,7 @@ export function RunningRuleTiles() {
   const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [sceneEdit, setSceneEdit] = useState<string | null>(null);
-  const [dimPopup, setDimPopup] = useState<string | null>(null);
+  const [mehrOffen, setMehrOffen] = useState<string | null>(null); // Klima-Kachel mit offenen weiteren Einstellungen
   const dragTileRef = useRef<string | null>(null);
 
   // Kacheln laden.
@@ -283,391 +271,262 @@ export function RunningRuleTiles() {
     saveFolders(next);
   }
 
-  if (tiles.length === 0 && folders.length === 0 && !sortMode) {
-    // Nichts angelegt: nur den Anordnen-Knopf zeigen (zum Hinzufügen).
-    return (
-      <div className="tile-sort-bar tile-sort-bar-zentriert">
-        <SortToggle aktiv={sortMode} onToggle={() => setSortMode((v) => !v)} label="Anpassen" />
-      </div>
-    );
-  }
-
   const fmtTime = (ms: number | null) => { if (ms == null) return null; const d = new Date(ms); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const dauer = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")} h` : `${min} min`);
 
-  // Sortier-Modus-Knöpfe einer Kachel: entfernen (✕) und – wenn in einem Ordner –
-  // eine Ebene höher holen (↑). Wird von ALLEN Kacheltypen genutzt, damit jede
-  // Kachel aus einem Ordner herausgeholt werden kann. `stop` für klickbare Kacheln.
-  const sortTileBtns = (t: OverviewTile, stop = false) => (
+  // Ist das Gerät einer Kachel gerade eingeschaltet bzw. läuft es? (für die Ordner)
+  const kachelAn = (t: OverviewTile): boolean => {
+    if (t.typ === "rule") return rules.get(t.ruleId ?? "")?.startedAt != null;
+    if (t.typ === "shelly") return switchStates.get(t.sourceId ?? "") === true;
+    if (t.typ === "hue") return hueDevs.find((x) => x.serviceId === t.serviceId)?.on === true;
+    if (t.typ === "hmGroup") return ccuDevs.find((x) => x.id === t.iseId)?.wert === true;
+    if (t.typ === "klima") return klimaDevs.find((x) => x.sourceId === t.sourceId)?.power === true;
+    if (t.typ === "vallox") return valloxDevs.find((x) => x.sourceId === t.sourceId)?.on === true;
+    if (t.typ === "evcc") return evccDevs.find((x) => x.sourceId === t.sourceId)?.charging === true;
+    if (t.typ === "prusa") return prusaDevs.find((x) => x.sourceId === t.sourceId)?.jobAktiv === true;
+    return false;
+  };
+
+  // Symbol für die Art einer Kachel, als kleine Vorschau auf den Ordnern.
+  const artSymbol = (t: OverviewTile): SymbolName => {
+    if (t.typ === "hmGroup") { const d = ccuDevs.find((x) => x.id === t.iseId); return d?.kind === "shutter" ? "rollladen" : d?.kind === "lock" ? "schloss" : d?.kind === "temperature" || d?.kind === "humidity" ? "waerme" : "stecker"; }
+    if (t.typ === "link") return t.linkUrl ? "verweis" : "seite";
+    return ({ rule: "regel", shelly: "stecker", hue: "lampe", alarm: "schild", scene: "szene", klima: "flocke", vallox: "luefter", prusa: "drucker", airSensor: "luft", evcc: "auto", fuel: "zapfsaeule", wp: "waerme" } as const)[t.typ];
+  };
+
+  // Beim Anpassen ersetzen diese Knöpfe die Bedienelemente der Kachel. So lässt
+  // sich beim Verschieben nichts versehentlich schalten.
+  const werkzeug = (t: OverviewTile) => (
     <>
-      <button className="rrt-folder-remove" title="Kachel entfernen" onClick={(e) => { if (stop) e.stopPropagation(); kachelEntfernen(t.id); }}>✕</button>
-      {openFolder != null && <button className="rrt-folder-remove" title="Aus Ordner nehmen (eine Ebene höher)" onClick={(e) => { if (stop) e.stopPropagation(); kachelAusOrdner(t.id); }}>↑</button>}
+      {t.typ === "scene" && <KachelKnopf symbol="stift" label="Szene bearbeiten" onClick={() => setSceneEdit(t.id)} />}
+      {openFolder != null && <KachelKnopf symbol="hoch" label="Aus dem Ordner nehmen, eine Ebene höher" onClick={() => kachelAusOrdner(t.id)} />}
+      <KachelKnopf symbol="schliessen" label="Kachel entfernen" onClick={() => kachelEntfernen(t.id)} />
     </>
   );
 
   // Eine Kachel als Node bauen (je nach Typ).
-  // Fehler-/Platzhalter-Kachel, die IMMER löschbar bleibt (im Sortier-Modus).
-  const fehlerKachel = (t: OverviewTile, text: string) => (
-    <div className="rrt-tile rrt-missing">
-      <div className="rrt-name">{text}</div>
-      {sortMode && <div className="rrt-row">{sortTileBtns(t)}</div>}
-    </div>
-  );
-
   const tileNode = (t: OverviewTile) => {
+    type Teile = Omit<Parameters<typeof Kachel>[0], "children"> & { inhalt?: React.ReactNode };
+    const bau = ({ inhalt, ...k }: Teile) => sortMode
+      ? <Kachel {...k} ziel={undefined} rechts={werkzeug(t)} />
+      : <Kachel {...k}>{inhalt}</Kachel>;
+    const fehler = (text: string) => bau({ symbol: "fragezeichen", farbe: "#5c6f78", name: text, neben: "Über „Anpassen“ entfernen", fehlt: true });
+
     if (t.typ === "link") {
-      const istExtern = !!t.linkUrl;
-      const oeffnen = () => {
-        if (istExtern) window.open(t.linkUrl, "_blank", "noopener");
-        else if (t.linkRoute != null) window.location.hash = t.linkRoute ? `/${t.linkRoute}` : "/";
-      };
-      return (
-        <div className="rrt-tile rrt-link" title={istExtern ? t.linkUrl : t.linkLabel} onClick={oeffnen} style={{ cursor: "pointer" }}>
-          <div className="rrt-name">{t.linkIcon ? `${t.linkIcon} ` : (istExtern ? "🔗 " : "↗ ")}{t.linkLabel || t.name || (istExtern ? "Link" : "Seite")}</div>
-          <div className="rrt-row">
-            <span className="rrt-link-sub">{istExtern ? "externer Link" : "Seite öffnen"}</span>
-            {sortMode && sortTileBtns(t, true)}
-          </div>
-        </div>
-      );
+      const extern = !!t.linkUrl;
+      const name = t.linkLabel || t.name || (extern ? "Link" : "Seite");
+      const host = (() => { try { return new URL(t.linkUrl ?? "").hostname.replace(/^www\./, ""); } catch { return "Externer Link"; } })();
+      return bau({
+        symbol: extern ? "verweis" : "seite", zeichen: t.linkIcon, farbe: "#5a7fa5", name, neben: extern ? host : "Seite öffnen",
+        rechts: <span className="kt-pfeil"><Symbol name="rechts" groesse={18} /></span>,
+        ziel: { href: extern ? t.linkUrl : `#/${t.linkRoute ?? ""}`, extern, label: `${name} öffnen` },
+      });
     }
     if (t.typ === "rule" && t.ruleId) {
       const r = rules.get(t.ruleId);
-      if (!r) return fehlerKachel(t, "Regel entfernt");
-      const running = r.startedAt != null;
-      return (
-        <div className={`rrt-tile${running ? " rrt-running" : ""}${r.enabled ? " rrt-armed" : ""}`} title={r.enabled ? "Regel ist scharf" : "Regel ist nicht scharf"}>
-          <div className="rrt-name" title={r.name}>{t.name || r.name}</div>
-          <div className="rrt-row">
-            <button className={`rrt-btn${running ? " rrt-stop" : ""}`} onClick={() => triggerRule(r.id, !running)} title={running ? "stoppen" : "starten"}>{running ? "⏹" : "▶"}</button>
-            {running && <span className="rrt-since">seit {fmtTime(r.startedAt)}</span>}
-            {sortMode && sortTileBtns(t)}          </div>
-        </div>
-      );
+      if (!r) return fehler("Regel entfernt");
+      const laeuft = r.startedAt != null;
+      return bau({
+        symbol: "regel", farbe: "#4b7d12", an: laeuft, name: t.name || r.name,
+        neben: laeuft ? `läuft seit ${fmtTime(r.startedAt)} Uhr` : r.enabled ? "bereit" : "startet nur von Hand",
+        rechts: <KachelKnopf symbol={laeuft ? "stopp" : "spielen"} label={`${t.name || r.name} ${laeuft ? "stoppen" : "starten"}`} aktiv={laeuft} onClick={() => triggerRule(r.id, !laeuft)} />,
+      });
     }
     if (t.typ === "shelly" && t.sourceId) {
-      const sw = switchables.find((s) => s.id === t.sourceId);
-      const zustand = switchStates.get(t.sourceId);
-      const an = zustand === true;
-      return (
-        <div className={`rrt-tile rrt-shelly${an ? " rrt-on" : ""}`} title={t.name || sw?.label}>
-          <div className="rrt-name">{t.name || sw?.label || "Schalter"}</div>
-          <div className="rrt-row">
-            <button className={`rrt-btn${an ? " rrt-stop" : ""}`} onClick={() => schalteShelly(t.sourceId!, !an, t.channel)} title={an ? "ausschalten" : "einschalten"}>{an ? "An" : "Aus"}</button>
-            {sortMode && sortTileBtns(t)}          </div>
-        </div>
-      );
+      const zustand = switchStates.get(t.sourceId) ?? null;
+      const name = t.name || switchables.find((s) => s.id === t.sourceId)?.label || "Schalter";
+      return bau({
+        symbol: "stecker", farbe: "#b27400", an: zustand === true, name, neben: zustand == null ? "Zustand unbekannt" : zustand ? "Ein" : "Aus",
+        rechts: <Schalter an={zustand} label={name} onChange={(v) => schalteShelly(t.sourceId!, v, t.channel)} />,
+      });
     }
     if (t.typ === "hue" && t.sourceId && t.serviceId) {
       const d = hueDevs.find((x) => x.serviceId === t.serviceId);
-      const an = d?.on === true;
-      return (
-        <div className={`rrt-tile rrt-hue${an ? " rrt-on" : ""}`} title={t.name || d?.name}>
-          <div className="rrt-name">{t.name || d?.name || "Hue"}</div>
-          <div className="rrt-row">
-            <button className={`rrt-btn${an ? " rrt-stop" : ""}`} onClick={() => schalteHue(t.sourceId!, t.serviceId!, !an)}>{an ? "An" : "Aus"}</button>
-            {an && d?.hatDimmen && (
-              <span className="rrt-dim-wrap">
-                <button className="rrt-dim-btn" title="Helligkeit" onClick={() => setDimPopup(dimPopup === t.id ? null : t.id)}>
-                  ☀ {d?.brightness ?? 100}%
-                </button>
-                {dimPopup === t.id && (
-                  <span className="rrt-dim-popup">
-                    <input type="range" min={1} max={100} defaultValue={d?.brightness ?? 100}
-                      onMouseUp={(e) => dimmeHue(t.sourceId!, t.serviceId!, Number((e.target as HTMLInputElement).value))}
-                      onTouchEnd={(e) => dimmeHue(t.sourceId!, t.serviceId!, Number((e.target as HTMLInputElement).value))} />
-                  </span>
-                )}
-              </span>
-            )}
-            {an && d?.hatFarbe && (
-              <input type="color" className="rrt-color" title="Farbe"
-                value={d?.colorX != null && d?.colorY != null ? xyToHex(d.colorX, d.colorY) : "#ffffff"}
-                onChange={(e) => { const { x, y } = hexToXy(e.target.value); faerbeHue(t.sourceId!, t.serviceId!, x, y); }} />
-            )}
-            {sortMode && sortTileBtns(t)}
+      const an = d?.on === true, name = t.name || d?.name || "Leuchte";
+      const hell = Math.round(d?.brightness ?? 100);
+      return bau({
+        symbol: "lampe", farbe: "#c98a00", an, name, neben: d ? (an ? "Ein" : "Aus") : "Zustand unbekannt",
+        rechts: <Schalter an={d ? an : null} label={name} onChange={(v) => schalteHue(t.sourceId!, t.serviceId!, v)} />,
+        inhalt: an && (d?.hatDimmen || d?.hatFarbe) && (
+          <div className="kt-licht">
+            {d?.hatDimmen && <Regler label="Helligkeit" wert={hell} min={1} onSenden={(v) => dimmeHue(t.sourceId!, t.serviceId!, v)} />}
+            {d?.hatFarbe && <input type="color" className="kt-farbe" title="Lichtfarbe" aria-label={`Lichtfarbe ${name}`}
+              value={d?.colorX != null && d?.colorY != null ? xyToHex(d.colorX, d.colorY) : "#ffffff"}
+              onChange={(e) => { const { x, y } = hexToXy(e.target.value); faerbeHue(t.sourceId!, t.serviceId!, x, y); }} />}
           </div>
-        </div>
-      );
+        ),
+      });
     }
     if (t.typ === "hmGroup" && t.sourceId && t.iseId) {
       const d = ccuDevs.find((x) => x.id === t.iseId);
-      const istShutter = d?.kind === "shutter";
-      const istLock = d?.kind === "lock" || d?.datapoint === "lockState";
-      // Türschloss: Status + Verriegeln/Entriegeln/Öffnen statt An/Aus.
-      if (istLock) {
+      const senden = (w: boolean | number | string) => schalteHm(t.sourceId!, t.iseId!, w);
+      // Türschloss: Zustand und Verriegeln/Entriegeln/Öffnen statt Ein/Aus.
+      if (d?.kind === "lock" || d?.datapoint === "lockState") {
         const st = typeof d?.wert === "string" ? d.wert.toUpperCase() : "NONE";
-        // Statuszustand wird durch Umrandung des passenden Icons sichtbar gemacht
-        // (LOCKED→🔒, UNLOCKED→🔓, OPEN→🚪); nur Sonderfälle bekommen noch Text.
-        const statusText = st === "JAMMED" ? " · ⚠ klemmt" : st === "NONE" ? " · ?" : "";
-        const aktivCls = (s: string) => (st === s ? " rrt-lock-aktiv" : "");
-        return (
-          <div className="rrt-tile rrt-hm" title={`${t.name || d?.name || "Türschloss"} · ${st === "LOCKED" ? "verriegelt" : st === "UNLOCKED" ? "entriegelt" : st === "OPEN" ? "offen" : st === "JAMMED" ? "klemmt" : "unbekannt"}`}>
-            <div className="rrt-name">{t.name || d?.name || "Türschloss"}{statusText}</div>
-            <div className="rrt-row">
-              <button className={`rrt-btn${aktivCls("LOCKED")}`} disabled={st === "LOCKED"} onClick={() => schalteHm(t.sourceId!, t.iseId!, "LOCKED")} title={st === "LOCKED" ? "verriegelt (aktueller Zustand)" : "verriegeln"}>🔒</button>
-              <button className={`rrt-btn${aktivCls("UNLOCKED")}`} disabled={st === "UNLOCKED"} onClick={() => schalteHm(t.sourceId!, t.iseId!, "UNLOCKED")} title={st === "UNLOCKED" ? "entriegelt (aktueller Zustand)" : "entriegeln"}>🔓</button>
-              <button className={`rrt-btn${aktivCls("OPEN")}`} onClick={() => { if (window.confirm("Türschloss wirklich ÖFFNEN? Der Riegel wird vollständig zurückgezogen und die Tür entriegelt sich – nicht nur entriegeln.")) schalteHm(t.sourceId!, t.iseId!, "OPEN"); }} title={st === "OPEN" ? "offen (aktueller Zustand)" : "öffnen"}>🚪</button>
-              {sortMode && sortTileBtns(t)}
-            </div>
-          </div>
-        );
+        const texte: Record<string, string> = { LOCKED: "verriegelt", UNLOCKED: "entriegelt", OPEN: "offen", JAMMED: "klemmt" };
+        const wenn = (ziel: string) => () => { if (st !== ziel) senden(ziel); };
+        return bau({
+          symbol: st === "LOCKED" ? "schloss" : st === "OPEN" ? "tuer" : "schlossauf", farbe: st === "JAMMED" ? "#b3261e" : "#1a7fb5", an: st !== "LOCKED" && st !== "NONE",
+          name: t.name || d?.name || "Türschloss", neben: st === "JAMMED" ? <span className="ui-schlecht">klemmt, bitte prüfen</span> : texte[st] ?? "Zustand unbekannt",
+          inhalt: <KachelWahl label="Türschloss" knoepfe={[
+            { symbol: "schloss", label: "Verriegeln", aktiv: st === "LOCKED", onClick: wenn("LOCKED") },
+            { symbol: "schlossauf", label: "Entriegeln", aktiv: st === "UNLOCKED", onClick: wenn("UNLOCKED") },
+            { symbol: "tuer", label: "Öffnen", aktiv: st === "OPEN", onClick: () => { if (window.confirm("Türschloss wirklich ÖFFNEN? Der Riegel wird vollständig zurückgezogen und die Tür entriegelt sich – nicht nur entriegeln.")) senden("OPEN"); } },
+          ]} />,
+        });
       }
+      const istRollladen = d?.kind === "shutter";
       // Sensor-Gerät (Temperatur/Feuchte)? Dann Messwerte statt Schalter zeigen.
-      const istSensor = d && !istShutter && (d.kind === "temperature" || d.kind === "humidity"
-        || d.datapoint === "actualTemperature" || d.datapoint === "humidity" || d.datapoint === "setPointTemperature");
-      if (istSensor) {
+      if (d && !istRollladen && (["temperature", "humidity"].includes(d.kind) || ["actualTemperature", "humidity", "setPointTemperature"].includes(d.datapoint))) {
         // Alle Datenpunkte desselben Geräts sammeln (gleiche deviceId = id vor ":").
         const devId = String(t.iseId).split(":")[0];
-        const punkte = ccuDevs.filter((x) => String(x.id).split(":")[0] === devId);
-        const val = (dp: string) => punkte.find((p) => p.datapoint === dp)?.wert;
-        const temp = val("actualTemperature");
-        const feuchte = val("humidity");
-        const raum = d?.room || t.name || "Sensor";
-        return (
-          <div className="rrt-tile rrt-hm rrt-sensor" title={raum}>
-            <div className="rrt-name">{raum}</div>
-            <div className="rrt-sensor-werte">
-              {temp != null && <span>🌡️ {typeof temp === "number" ? temp.toFixed(1) : temp} °C</span>}
-              {feuchte != null && <span>💧 {feuchte} %</span>}
-            </div>
-            {sortMode && sortTileBtns(t)}
-          </div>
-        );
+        const val = (dp: string) => ccuDevs.find((p) => String(p.id).split(":")[0] === devId && p.datapoint === dp)?.wert;
+        const temp = val("actualTemperature"), feuchte = val("humidity");
+        return bau({
+          symbol: "waerme", farbe: "#d9622b", name: d.room || t.name || "Sensor",
+          neben: feuchte != null ? `${feuchte} % Luftfeuchte` : "Temperatur",
+          rechts: temp != null ? <KachelWert wert={typeof temp === "number" ? nf(temp, 1) : temp} einheit="°C" /> : undefined,
+        });
       }
-      const pos = typeof d?.wert === "number" ? d.wert : null;
-      return (
-        <div className="rrt-tile rrt-hm" title={t.name || d?.name}>
-          <div className="rrt-name">{t.name || d?.name || "Homematic"}{pos != null && istShutter ? ` (${pos}%)` : ""}</div>
-          <div className="rrt-row">
-            {istShutter ? (
-              <>
-                <button className="rrt-btn" onClick={() => schalteHm(t.sourceId!, t.iseId!, 0)} title="hoch">▲</button>
-                <button className="rrt-btn" onClick={() => schalteHm(t.sourceId!, t.iseId!, "stop")} title="stopp">■</button>
-                <button className="rrt-btn" onClick={() => schalteHm(t.sourceId!, t.iseId!, 100)} title="runter">▼</button>
-              </>
-            ) : (
-              <button className={`rrt-btn${d?.wert === true ? " rrt-stop" : ""}`} onClick={() => schalteHm(t.sourceId!, t.iseId!, !(d?.wert === true))}>{d?.wert === true ? "An" : "Aus"}</button>
-            )}
-            {sortMode && sortTileBtns(t)}
-          </div>
-        </div>
-      );
+      const name = t.name || d?.name || "Homematic";
+      if (istRollladen) {
+        const pos = typeof d?.wert === "number" ? d.wert : null; // 0 = offen, 100 = geschlossen
+        return bau({
+          symbol: "rollladen", farbe: "#5a7fa5", name,
+          neben: pos == null ? "Stellung unbekannt" : pos <= 0 ? "offen" : pos >= 100 ? "geschlossen" : "teilweise geschlossen",
+          rechts: pos != null && pos > 0 && pos < 100 ? <KachelWert wert={pos} einheit="%" /> : undefined,
+          inhalt: <KachelWahl label={name} knoepfe={[
+            { symbol: "hoch", label: "Hochfahren", onClick: () => senden(0) },
+            { symbol: "stopp", label: "Anhalten", onClick: () => senden("stop") },
+            { symbol: "runter", label: "Herunterfahren", onClick: () => senden(100) },
+          ]} />,
+        });
+      }
+      const an = d?.wert === true;
+      return bau({ symbol: "stecker", farbe: "#b27400", an, name, neben: d ? (an ? "Ein" : "Aus") : "Zustand unbekannt", rechts: <Schalter an={d ? an : null} label={name} onChange={(v) => senden(v)} /> });
     }
     if (t.typ === "alarm" && t.sourceId) {
-      const a = alarmQuellen.find((x) => x.id === t.sourceId);
-      const modus = a?.modus ?? "?";
-      // Layout wie Türschloss-Kachel: Name + Icon-Buttons, aktueller Zustand umrandet.
-      const aktivCls = (m: string) => (modus === m ? " rrt-lock-aktiv" : "");
-      const label = modus === "vollschutz" ? "Vollschutz" : modus === "anwesenheit" ? "Anwesenheit" : modus === "unscharf" ? "unscharf" : "unbekannt";
-      return (
-        <div className="rrt-tile rrt-alarm" title={`${t.name || "Alarmanlage"} · ${label}`}>
-          <div className="rrt-name">{t.name || "Alarmanlage"}</div>
-          <div className="rrt-row">
-            <button className={`rrt-btn${aktivCls("unscharf")}`} onClick={() => setzeAlarm(t.sourceId!, "unscharf")} title={modus === "unscharf" ? "unscharf (aktueller Zustand)" : "unscharf"}>🔓</button>
-            <button className={`rrt-btn${aktivCls("anwesenheit")}`} onClick={() => setzeAlarm(t.sourceId!, "anwesenheit")} title={modus === "anwesenheit" ? "Anwesenheit (aktueller Zustand)" : "Anwesenheit"}>🏠</button>
-            <button className={`rrt-btn${aktivCls("vollschutz")}`} onClick={() => setzeAlarm(t.sourceId!, "vollschutz")} title={modus === "vollschutz" ? "Vollschutz (aktueller Zustand)" : "Vollschutz"}>🛡️</button>
-            {sortMode && sortTileBtns(t)}
-          </div>
-        </div>
-      );
+      const modus = alarmQuellen.find((x) => x.id === t.sourceId)?.modus ?? "?";
+      const texte: Record<string, string> = { vollschutz: "Vollschutz", anwesenheit: "Anwesenheit", unscharf: "unscharf" };
+      return bau({
+        symbol: "schild", farbe: "#b3261e", an: modus === "vollschutz" || modus === "anwesenheit", name: t.name || "Alarmanlage", neben: texte[modus] ?? "Zustand unbekannt",
+        inhalt: <KachelWahl label="Alarmanlage" knoepfe={[
+          { symbol: "schlossauf", label: "Unscharf", aktiv: modus === "unscharf", onClick: () => setzeAlarm(t.sourceId!, "unscharf") },
+          { symbol: "haus", label: "Anwesenheit", aktiv: modus === "anwesenheit", onClick: () => setzeAlarm(t.sourceId!, "anwesenheit") },
+          { symbol: "schild", label: "Vollschutz", aktiv: modus === "vollschutz", onClick: () => setzeAlarm(t.sourceId!, "vollschutz") },
+        ]} />,
+      });
     }
     if (t.typ === "scene") {
-      return (
-        <div className="rrt-tile rrt-scene" title={t.name}>
-          <div className="rrt-name">{t.name || "Szene"}</div>
-          <div className="rrt-row">
-            <button className="rrt-btn" onClick={() => fuehreSzeneAus(t.actions ?? [])} title="Szene ausführen">▶ Start</button>
-            {sortMode && <button className="rrt-scene-edit" title="Szene bearbeiten" onClick={() => setSceneEdit(t.id)}>✎</button>}
-            {sortMode && sortTileBtns(t)}
-          </div>
-        </div>
-      );
+      const n = t.actions?.length ?? 0;
+      return bau({
+        symbol: "szene", farbe: "#7a5cc4", name: t.name || "Szene", neben: n === 0 ? "noch ohne Aktionen" : `${n} ${n === 1 ? "Aktion" : "Aktionen"}`,
+        rechts: <KachelKnopf symbol="spielen" label={`${t.name || "Szene"} ausführen`} onClick={() => fuehreSzeneAus(t.actions ?? [])} />,
+      });
     }
     if (t.typ === "klima" && t.sourceId) {
       const d = klimaDevs.find((x) => x.sourceId === t.sourceId);
-      const an = d?.power === true;
-      return (
-        <div className={`rrt-tile rrt-klima${an ? " an" : ""}`} title={t.name || d?.label}>
-          <div className="rrt-name">{t.name || d?.label || "Klima"}{an && d?.mode ? ` · ${d.mode}` : ""}{d?.roomTemp != null ? ` · ${d.roomTemp.toFixed(1)}°` : ""}</div>
-          <div className="rrt-row">
-            <button className={`rrt-btn${an ? " rrt-stop" : ""}`} onClick={() => setzeKlima(t.sourceId!, "power", !an)}>{an ? "An" : "Aus"}</button>
-            {an && d?.temp != null && (
-              <span className="rrt-klima-temp">
-                <button className="rrt-klima-tempbtn" onClick={() => setzeKlima(t.sourceId!, "temp", Math.max(16, (d.temp) - 1))}>−</button>
-                <b>{d.temp.toFixed(0)}°</b>
-                <button className="rrt-klima-tempbtn" onClick={() => setzeKlima(t.sourceId!, "temp", Math.min(31, (d.temp) + 1))}>+</button>
-              </span>
-            )}
-            {an && (
-              <span className="rrt-dim-wrap">
-                <button className="rrt-dim-btn" title="Mehr" onClick={() => setDimPopup(dimPopup === t.id ? null : t.id)}>⚙</button>
-                {dimPopup === t.id && (
-                  <span className="rrt-dim-popup rrt-klima-popup" onClick={(e) => e.stopPropagation()}>
-                    <label>Modus <select value={d?.mode ?? "COOL"} onChange={(e) => setzeKlima(t.sourceId!, "mode", e.target.value)}>{["AUTO", "HEAT", "COOL", "DRY", "FAN_ONLY"].map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
-                    <label>Lüfter <select value={d?.fan ?? "AUTO"} onChange={(e) => setzeKlima(t.sourceId!, "fan", e.target.value)}>{["AUTO", "QUIET", "1", "2", "3", "4"].map((f) => <option key={f} value={f}>{f}</option>)}</select></label>
-                    <label>Lamelle <select value={d?.vane ?? "AUTO"} onChange={(e) => setzeKlima(t.sourceId!, "vane", e.target.value)}>{["AUTO", "SWING", "1", "2", "3", "4", "5"].map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
-                  </span>
-                )}
-              </span>
-            )}
-            {sortMode && sortTileBtns(t)}
-          </div>
-        </div>
-      );
+      const an = d?.power === true, name = t.name || d?.label || "Klimaanlage";
+      const modus = String(d?.mode ?? "").toUpperCase();
+      const raum = d?.roomTemp != null ? `Raum ${nf(d.roomTemp, 1)} °C` : null;
+      return bau({
+        symbol: modus === "HEAT" ? "flamme" : "flocke", farbe: modus === "HEAT" ? "#d9622b" : "#1a8fc4", an, name,
+        neben: [an ? KLIMA_MODUS.find(([v]) => v === modus)?.[1] ?? "Ein" : d ? "Aus" : "Zustand unbekannt", raum].filter(Boolean).join(", "),
+        rechts: <>{an && <KachelKnopf symbol="einstellen" label="Weitere Einstellungen" onClick={() => setMehrOffen(t.id)} />}<Schalter an={d ? an : null} label={name} onChange={(v) => setzeKlima(t.sourceId!, "power", v)} /></>,
+        inhalt: an && d?.temp != null && <Schrittwahl label="Ziel" wert={Math.round(d.temp)} einheit="°C" min={16} max={31} onSenden={(v) => setzeKlima(t.sourceId!, "temp", v)} />,
+      });
     }
     if (t.typ === "vallox" && t.sourceId) {
       const d = valloxDevs.find((x) => x.sourceId === t.sourceId);
-      const an = d?.on === true;
-      return (
-        <div className={`rrt-tile rrt-vallox${an ? " an" : ""}`} title={t.name || d?.label}>
-          <div className="rrt-name">{t.name || d?.label || "Lüftung"}</div>
-          <div className="rrt-row">
-            <button className={`rrt-btn${an ? " rrt-stop" : ""}`} onClick={() => setzeVallox(t.sourceId!, "power", !an)}>{an ? "An" : "Aus"}</button>
-            {an && d?.speed != null && (
-              <span className="rrt-klima-temp">
-                <span className="rrt-vallox-lbl">Stufe</span>
-                <button className="rrt-klima-tempbtn" onClick={() => setzeVallox(t.sourceId!, "speed", Math.max(1, (d.speed) - 1))}>−</button>
-                <b>{d.speed}</b>
-                <button className="rrt-klima-tempbtn" onClick={() => setzeVallox(t.sourceId!, "speed", Math.min(8, (d.speed) + 1))}>+</button>
-              </span>
-            )}
-            {sortMode && sortTileBtns(t)}
-          </div>
-        </div>
-      );
+      const an = d?.on === true, name = t.name || d?.label || "Lüftung";
+      return bau({
+        symbol: "luefter", farbe: "#17806c", an, name, neben: d ? (an ? "Ein" : "Aus") : "Zustand unbekannt",
+        rechts: <Schalter an={d ? an : null} label={name} onChange={(v) => setzeVallox(t.sourceId!, "power", v)} />,
+        inhalt: an && d?.speed != null && <Schrittwahl label="Stufe" wert={d.speed} einheit="" min={1} max={8} onSenden={(v) => setzeVallox(t.sourceId!, "speed", v)} />,
+      });
     }
     if (t.typ === "evcc" && t.sourceId) {
       const d = evccDevs.find((x) => x.sourceId === t.sourceId);
       const laedt = d?.charging === true;
-      const soc = d?.vehicleSoc != null ? Math.round(d.vehicleSoc) : null;
-      const limit = d?.limitSoc != null && d.limitSoc > 0 ? d.limitSoc : null;
-      const kw = d?.chargePower != null && d.chargePower > 0 ? (d.chargePower / 1000).toFixed(1) : null;
-      // Restladezeit bis Ziel (evcc chargeRemainingDuration, Sekunden).
-      const restSek = d?.chargeRemainingDuration;
-      const restMin = restSek != null && restSek > 0 ? Math.round(restSek / 60) : null;
-      const restText = restMin != null ? (restMin >= 60 ? `${Math.floor(restMin / 60)}h ${restMin % 60}min` : `${restMin} min`) : null;
-      return (
-        <div className={`rrt-tile rrt-evcc${laedt ? " rrt-running" : ""}`} title={t.name || d?.label}>
-          <div className="rrt-name">🚗 {t.name || d?.label || "Elektroauto"}{soc != null ? ` · ${soc}%` : ""}</div>
-          {soc != null && (
-            <div className="rrt-evcc-soc">
-              <div className="rrt-evcc-soc-fill" style={{ width: `${soc}%` }} />
-              {limit != null && limit < 100 && <div className="rrt-evcc-soc-limit" style={{ left: `${limit}%` }} title={`Ziel ${limit}%`} />}
-            </div>
-          )}
-          <div className="rrt-row">
-            {!d?.connected ? <span className="rrt-prusa-state">getrennt</span> : laedt ? (
-              <>
-                {kw && <span className="rrt-evcc-kv">⚡ {kw} kW</span>}
-                {restText && <span className="rrt-prusa-rest" title="Restladezeit bis Ziel">⏱ {restText}</span>}
-              </>
-            ) : <span className="rrt-prusa-state">verbunden</span>}
-            {sortMode && sortTileBtns(t)}
-          </div>
-        </div>
-      );
+      // Ohne angestecktes Auto meldet evcc 0 %: Das ist kein Messwert.
+      const soc = d?.vehicleSoc != null && (d.connected || d.vehicleSoc > 0) ? Math.round(d.vehicleSoc) : null;
+      const limit = d?.limitSoc != null && d.limitSoc > 0 && d.limitSoc < 100 ? d.limitSoc : null;
+      const kw = d?.chargePower != null && d.chargePower > 0 ? `${nf(d.chargePower / 1000, 1)} kW` : null;
+      const rest = d?.chargeRemainingDuration > 0 ? `noch ${dauer(Math.round(d.chargeRemainingDuration / 60))}` : null;
+      return bau({
+        symbol: "auto", farbe: "#2b8a3e", an: laedt, name: t.name || d?.label || "Elektroauto",
+        neben: !d?.connected ? "nicht angesteckt" : laedt ? [kw, rest].filter(Boolean).join(", ") || "lädt" : "angesteckt, lädt nicht",
+        rechts: soc != null ? <KachelWert wert={soc} einheit="%" /> : undefined,
+        inhalt: soc != null && <KachelBalken wert={soc} marke={limit} label={`Ladestand ${soc} %${limit != null ? `, Ziel ${limit} %` : ""}`} />,
+      });
     }
     if (t.typ === "fuel" && t.sourceId) {
       const d = fuelDevs.find((x) => x.sourceId === t.sourceId);
-      const sorte = t.fuelSorte ?? "e10";
-      const sortenLabel: Record<string, string> = { e5: "Super E5", e10: "Super E10", diesel: "Diesel" };
-      const preis = d?.[sorte];
-      return (
-        <div className="rrt-tile rrt-fuel" title={t.name || d?.label}>
-          <div className="rrt-name">⛽ {t.name || d?.label || "Tankstelle"}</div>
-          <div className="rrt-fuel-preis">{preis != null ? `${preis.toFixed(3)} €` : "–"}</div>
-          <div className="rrt-row">
-            <span className="rrt-fuel-sorte">{sortenLabel[sorte]}</span>
-            {sortMode && sortTileBtns(t)}
-          </div>
-        </div>
-      );
+      const sorte = t.fuelSorte ?? "e10", preis = d?.[sorte];
+      const cent = preis != null ? nf(preis, 3) : null;
+      return bau({
+        symbol: "zapfsaeule", farbe: "#8e6fb0", name: t.name || d?.label || "Tankstelle",
+        neben: `${{ e5: "Super E5", e10: "Super E10", diesel: "Diesel" }[sorte]}${d?.status === "closed" ? ", geschlossen" : ""}`,
+        rechts: <KachelWert wert={cent ? <>{cent.slice(0, -1)}<sup>{cent.slice(-1)}</sup></> : "–"} einheit="€" />,
+      });
     }
     if (t.typ === "prusa" && t.sourceId) {
       const d = prusaDevs.find((x) => x.sourceId === t.sourceId);
-      const druckt = d?.jobAktiv === true;
-      const restMin = d?.jobRestzeitSek != null ? Math.round(d.jobRestzeitSek / 60) : null;
-      const restText = restMin != null ? (restMin >= 60 ? `${Math.floor(restMin / 60)}h ${restMin % 60}min` : `${restMin} min`) : null;
-      const an = d?.switchState === true;
-      const schaltbar = !!d?.switchSourceId;
-      return (
-        <div className={`rrt-tile rrt-prusa${druckt ? " rrt-running" : ""}`} title={t.name || d?.label}>
-          <div className="rrt-name">{t.name || d?.label || "3D-Drucker"}{d?.jobFortschritt != null ? ` · ${d.jobFortschritt}%` : ""}</div>
-          <div className="rrt-row">
-            {schaltbar && (
-              <button className={`rrt-btn${an ? " rrt-stop" : ""}`}
-                onClick={() => schalteShelly(d.switchSourceId, !an)}
-                title={an ? "Steckdose ausschalten" : "Steckdose einschalten"}>{an ? "An" : "Aus"}</button>
-            )}
-            {druckt && restText && <span className="rrt-prusa-rest" title="Restdruckzeit">⏱ {restText}</span>}
-            {!druckt && d?.state && <span className="rrt-prusa-state">{d.state}</span>}
-            {sortMode && sortTileBtns(t)}
-          </div>
-        </div>
-      );
+      const druckt = d?.jobAktiv === true, prozent = d?.jobFortschritt != null ? Math.round(d.jobFortschritt) : null;
+      const rest = d?.jobRestzeitSek != null ? `noch ${dauer(Math.round(d.jobRestzeitSek / 60))}` : null;
+      const name = t.name || d?.label || "3D-Drucker";
+      return bau({
+        symbol: "drucker", farbe: "#c2600a", an: druckt, name,
+        neben: druckt ? [prozent != null ? `${prozent} %` : null, rest].filter(Boolean).join(", ") || "druckt" : d?.state || (d?.switchState === true ? "Ein" : "Aus"),
+        rechts: d?.switchSourceId ? <Schalter an={d.switchState ?? null} label={`Steckdose ${name}`} onChange={(v) => schalteShelly(d.switchSourceId, v)} /> : undefined,
+        inhalt: druckt && prozent != null && <KachelBalken wert={prozent} label={`Fortschritt ${prozent} %`} />,
+      });
     }
     if (t.typ === "airSensor" && t.sourceId) {
       const d = airDevs.find((x) => x.sourceId === t.sourceId);
-      return (
-        <div className="rrt-tile rrt-air" title={t.name || d?.label}>
-          <div className="rrt-name">{t.name || d?.label || "Luftsensor"}</div>
-          <div className="rrt-air-werte">
-            {d?.pm25 != null && <span className="rrt-air-wert"><b>{d.pm25}</b><span className="rrt-air-lbl">PM2.5</span></span>}
-            {d?.pm10 != null && <span className="rrt-air-wert"><b>{d.pm10}</b><span className="rrt-air-lbl">PM10</span></span>}
-            {d?.temperature != null && <span className="rrt-air-wert"><b>{d.temperature.toFixed(1)}°</b><span className="rrt-air-lbl">Temp</span></span>}
-          </div>
-          {sortMode && <div className="rrt-row">{sortTileBtns(t)}</div>}
-        </div>
-      );
+      const zeilen: Array<[string, string]> = [];
+      if (d?.pm25 != null) zeilen.push(["PM2,5", `${nf(d.pm25, 1)} µg/m³`]);
+      if (d?.pm10 != null) zeilen.push(["PM10", `${nf(d.pm10, 1)} µg/m³`]);
+      return bau({
+        symbol: "luft", farbe: "#4a7f9c", name: t.name || d?.label || "Luftsensor", neben: zeilen.length ? "Feinstaub" : d ? undefined : "keine Daten",
+        rechts: d?.temperature != null ? <KachelWert wert={nf(d.temperature, 1)} einheit="°C" /> : undefined,
+        inhalt: zeilen.length > 0 && <KachelWerte zeilen={zeilen} />,
+      });
     }
     if (t.typ === "wp") {
       const w = wpLive;
-      if (!w || !w.vorhanden) return fehlerKachel(t, "Keine Wärmepumpe");
-      const modusInfo: Record<string, { icon: string; label: string; cls: string }> = {
-        heizen:     { icon: "🔥", label: "Heizbetrieb", cls: "rrt-wp-heiz" },
-        warmwasser: { icon: "🚿", label: "Warmwasser",  cls: "rrt-wp-ww" },
-        enteisung:  { icon: "❄️", label: "Enteisung",   cls: "rrt-wp-abtau" },
-        kuehlen:    { icon: "🧊", label: "Kühlen",      cls: "rrt-wp-kuehl" },
-        aus:        { icon: "⏸", label: "Standby",     cls: "" },
+      if (!w || !w.vorhanden) return fehler("Keine Wärmepumpe");
+      const arten: Record<string, { symbol: SymbolName; l: string; farbe: string }> = {
+        heizen: { symbol: "flamme", l: "Heizbetrieb", farbe: WP_FARBEN.heizen },
+        warmwasser: { symbol: "tropfen", l: "Warmwasser", farbe: WP_FARBEN.warmwasserText },
+        enteisung: { symbol: "flocke", l: "Enteisung", farbe: "#4aa0c8" },
+        kuehlen: { symbol: "flocke", l: "Kühlen", farbe: "#1a8fc4" },
+        aus: { symbol: "pause", l: "Bereitschaft", farbe: "#5c6f78" },
       };
-      const mi = modusInfo[w.modus] ?? modusInfo.aus;
-      const nW = (v: number | null) => (v != null ? Math.round(v) : "–");
-      const nC = (v: number | null) => (v != null ? v.toFixed(1) : "–");
-      const veraltet = w.aktuell === false;
-      return (
-        <div className={`rrt-tile rrt-wp ${mi.cls}${w.laeuft ? " rrt-running" : ""}`} title={`${t.name || w.label || "Wärmepumpe"} · ${mi.label}`}>
-          <div className="rrt-name">{t.name || w.label || "Wärmepumpe"}</div>
-          <div className="rrt-wp-head">
-            <div className="rrt-wp-modus" title={mi.label}>{mi.icon}</div>
-            {veraltet ? (
-              <div className="rrt-wp-werte"><span className="rrt-prusa-state">keine aktuellen Daten</span></div>
-            ) : (
-              <div className="rrt-wp-werte">
-                <span>⚡ {nW(w.elektrischW)}/{nW(w.waermeW)} W</span>
-                <span>🌡️ {nC(w.vorlaufC)}/{nC(w.ruecklaufC)} °C</span>
-              </div>
-            )}
-          </div>
-          {sortMode && <div className="rrt-row">{sortTileBtns(t)}</div>}
-        </div>
-      );
+      const a = arten[w.modus] ?? arten.aus;
+      const grad = (v: number | null) => (v != null ? nf(v, 1) : "–");
+      return bau({
+        symbol: a.symbol, farbe: a.farbe, an: w.laeuft === true, name: t.name || w.label || "Wärmepumpe", neben: w.aktuell === false ? "keine aktuellen Daten" : a.l,
+        rechts: w.aktuell !== false && w.waermeW != null ? <KachelWert wert={nf(w.waermeW / 1000, 1)} einheit="kW" /> : undefined,
+        inhalt: w.aktuell !== false && <KachelWerte zeilen={[["Strom", w.elektrischW != null ? `${nf(Math.round(w.elektrischW))} W` : "–"], ["Vorlauf", `${grad(w.vorlaufC)} °C`], ["Rücklauf", `${grad(w.ruecklaufC)} °C`]]} />,
+      });
     }
-    return fehlerKachel(t, "Unbekannt");
+    return fehler("Unbekannte Kachel");
   };
 
   const tileById = new Map(tiles.map((t) => [t.id, t]));
   const inOrdner = new Set(folders.flatMap((f) => f.tiles));
 
-  // Beschriftung einer Ordner-Kachel: Anzahl Kacheln und ggf. Unterordner.
-  const ordnerInhaltLabel = (f: TileFolder): string => {
-    const subs = folders.filter((x) => x.parent === f.id).length;
-    const n = f.tiles.length;
-    const kach = `${n} ${n === 1 ? "Kachel" : "Kacheln"}`;
-    return subs > 0 ? `${kach} · ${subs} ${subs === 1 ? "Ordner" : "Ordner"}` : kach;
+  // Alle Kacheln eines Ordners samt Unterordnern (für „2 an“).
+  const alleIn = (fid: string, gesehen = new Set<string>()): OverviewTile[] => {
+    if (gesehen.has(fid)) return [];
+    gesehen.add(fid);
+    const eigene = (folders.find((x) => x.id === fid)?.tiles ?? []).map((id) => tileById.get(id)).filter((t): t is OverviewTile => !!t);
+    return [...eigene, ...folders.filter((x) => x.parent === fid).flatMap((x) => alleIn(x.id, gesehen))];
   };
 
   // Eine Ordner-Kachel als Node (oberste Ebene wie Unterebene gleich aufgebaut).
-  // `elternEbene` = Ziel für „↑ eine Ebene höher" (null auf oberster Ebene).
+  // `elternEbene` = Ziel für „eine Ebene höher" (null auf oberster Ebene).
   // Hineinlegen geschieht NUR über das Ordner-Symbol (Drop-Zone). Ein Drop auf den
   // Rest der Kachel läuft an die SortableGrid-Zelle durch und ordnet nur neu an –
   // so bleiben Sortieren (zwischen Ordner ziehen) und Verschachteln getrennt.
@@ -679,304 +538,83 @@ export function RunningRuleTiles() {
     if (tid.startsWith("F:")) { const cid = tid.slice(2); if (cid !== f.id) ordnerVerschieben(cid, f.id); }
     else kachelInOrdner(tid, f.id);
   };
-  const ordnerTileNode = (f: TileFolder, imOrdner: boolean, elternEbene: string | null): SortableItem => ({
-    id: `F:${f.id}`,
-    node: (
-      <div className="rrt-folder-tile" onClick={() => { if (!sortMode) setOpenFolder(f.id); }}
-        title={sortMode ? "Zum Anordnen ziehen – zum Hineinlegen auf das Ordnersymbol ziehen" : `Ordner „${f.name}" öffnen`}>
-        <div className="rrt-folder-head">
-          <div className={`rrt-folder-icon${sortMode ? " rrt-folder-icon-drop" : ""}`}
-            onDragOver={sortMode ? (e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add("rrt-drop-aktiv"); } : undefined}
-            onDragLeave={sortMode ? (e) => { e.currentTarget.classList.remove("rrt-drop-aktiv"); } : undefined}
-            onDrop={sortMode ? (e) => { e.currentTarget.classList.remove("rrt-drop-aktiv"); ordnerDrop(f)(e); } : undefined}
-            title={sortMode ? "hier ablegen: in diesen Ordner legen" : undefined}>▤</div>
-          <div className="rrt-folder-text">
-            <div className="rrt-folder-name">{f.name}</div>
-            <div className="rrt-folder-count">{ordnerInhaltLabel(f)}</div>
-          </div>
-        </div>
-        {sortMode && <button className="rrt-folder-open-edit" onClick={(e) => { e.stopPropagation(); setOpenFolder(f.id); }} title="öffnen">▸</button>}
-        {sortMode && imOrdner && <button className="rrt-folder-up" onClick={(e) => { e.stopPropagation(); ordnerVerschieben(f.id, elternEbene); }} title="Ordner eine Ebene höher">↑</button>}
-      </div>
-    ),
-  });
+  const ordnerTileNode = (f: TileFolder, imOrdner: boolean, elternEbene: string | null): SortableItem => {
+    const unter = folders.filter((x) => x.parent === f.id).length, n = f.tiles.length, an = alleIn(f.id).filter(kachelAn).length;
+    const arten = [...new Set(alleIn(f.id).map(artSymbol))].slice(0, 3);
+    const neben = [`${n} ${n === 1 ? "Kachel" : "Kacheln"}`, unter > 0 ? `${unter} Ordner` : null, an > 0 ? `${an} an` : null].filter(Boolean).join(", ");
+    return {
+      id: `F:${f.id}`,
+      node: (
+        <Kachel symbol="ordner" farbe="#4f7a6a" name={f.name} neben={neben}
+          symbolProps={sortMode ? {
+            className: "kt-ablage", title: "Hier ablegen: in diesen Ordner legen",
+            onDragOver: (e) => { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add("ziel"); },
+            onDragLeave: (e) => { e.currentTarget.classList.remove("ziel"); },
+            onDrop: (e) => { e.currentTarget.classList.remove("ziel"); ordnerDrop(f)(e); },
+          } : undefined}
+          ziel={sortMode ? undefined : { onClick: () => setOpenFolder(f.id), label: `Ordner ${f.name} öffnen, ${neben}` }}
+          rechts={sortMode
+            ? <>{imOrdner && <KachelKnopf symbol="hoch" label="Ordner eine Ebene höher" onClick={() => ordnerVerschieben(f.id, elternEbene)} />}<KachelKnopf symbol="rechts" label={`Ordner ${f.name} öffnen`} onClick={() => setOpenFolder(f.id)} /></>
+            : <span className="kt-pfeil">{arten.map((a) => <Symbol key={a} name={a} groesse={17} />)}<Symbol name="rechts" groesse={18} /></span>} />
+      ),
+    };
+  };
 
-  // === Innerhalb eines Ordners ===
-  if (openFolder != null) {
-    const f = folders.find((x) => x.id === openFolder);
-    if (!f) { setOpenFolder(null); return null; }
-    const elternEbene = f.parent ?? null;
-    // Brotkrumen-Pfad vom obersten Ordner bis zum aktuellen.
-    const pfad: TileFolder[] = [];
-    { let cur: TileFolder | undefined = f; const seen = new Set<string>(); while (cur && !seen.has(cur.id)) { pfad.unshift(cur); seen.add(cur.id); cur = cur.parent != null ? folders.find((x) => x.id === cur!.parent) : undefined; } }
-    const unterOrdner = folders.filter((x) => x.parent === f.id).map((sf) => ordnerTileNode(sf, true, elternEbene));
-    const kachelItems: SortableItem[] = f.tiles.map((tid) => tileById.get(tid)).filter((t): t is OverviewTile => !!t).map((t) => ({ id: t.id, node: tileNode(t) }));
-    const inhalt = [...unterOrdner, ...kachelItems];
-    return (
-      <div className="rrt-root" onDragStartCapture={(e) => { try { const id = (e as any).dataTransfer?.getData?.("text/plain"); if (id) dragTileRef.current = id; } catch { /* ignore */ } }}>
-        <div className="rrt-folder-bar">
-          <button className="rrt-folder-back" onClick={() => setOpenFolder(elternEbene)} title="Eine Ebene höher">←</button>
-          <nav className="rrt-crumbs">
-            <button className="rrt-crumb" onClick={() => setOpenFolder(null)}>Übersicht</button>
-            {pfad.map((p, i) => (<span key={p.id} className="rrt-crumb-wrap"><span className="rrt-crumb-sep">/</span>{i === pfad.length - 1 ? <span className="rrt-crumb rrt-crumb-aktiv">{p.name}</span> : <button className="rrt-crumb" onClick={() => setOpenFolder(p.id)}>{p.name}</button>}</span>))}
+  const ordner = openFolder != null ? folders.find((x) => x.id === openFolder) ?? null : null;
+  // Pfad vom obersten Ordner bis zum geöffneten.
+  const pfad: TileFolder[] = [];
+  for (let cur = ordner, seen = new Set<string>(); cur && !seen.has(cur.id); cur = folders.find((x) => x.id === cur!.parent) ?? null) { pfad.unshift(cur); seen.add(cur.id); }
+
+  const kacheln: SortableItem[] = (ordner ? ordner.tiles.map((id) => tileById.get(id)).filter((t): t is OverviewTile => !!t) : tiles.filter((t) => !inOrdner.has(t.id))).map((t) => ({ id: t.id, node: tileNode(t) }));
+  const ordnerHier = folders.filter((f) => (f.parent ?? null) === (ordner?.id ?? null)).map((f) => ordnerTileNode(f, ordner != null, ordner?.parent ?? null));
+  const inhalt = [...ordnerHier, ...kacheln];
+  const klima = mehrOffen ? tiles.find((x) => x.id === mehrOffen) : undefined;
+  const szene = sceneEdit ? tiles.find((x) => x.id === sceneEdit) : undefined;
+
+  return (
+    <section className="kt-bereich" aria-label="Kacheln" onDragStartCapture={(e) => { try { const id = (e as any).dataTransfer?.getData?.("text/plain"); if (id) dragTileRef.current = id; } catch { /* ignore */ } }}>
+      <div className={`kt-leiste${ordner ? " im-ordner" : ""}`}>
+        {ordner && <button type="button" className="ui-btn ui-btn-quad" aria-label="Eine Ebene höher" title="Eine Ebene höher" onClick={() => setOpenFolder(ordner.parent ?? null)}><Symbol name="links" /></button>}
+        {ordner ? (
+          <nav className="kt-pfad" aria-label="Ordner">
+            <button type="button" onClick={() => setOpenFolder(null)}>Übersicht</button>
+            {pfad.map((p, i) => <span key={p.id}><Symbol name="rechts" groesse={14} />{i === pfad.length - 1 ? <b aria-current="page">{p.name}</b> : <button type="button" onClick={() => setOpenFolder(p.id)}>{p.name}</button>}</span>)}
           </nav>
-          {sortMode && (<span className="rrt-folder-tools"><button className="tile-sort-toggle" onClick={() => setAddOpen(true)}>+ Kachel</button><button className="tile-sort-toggle" onClick={ordnerErstellen}>+ Ordner</button><button className="rrt-folder-act" onClick={() => ordnerUmbenennen(f.id)}>Umbenennen</button><button className="rrt-folder-act" onClick={() => ordnerLoeschen(f.id)}>Löschen</button><SortToggle aktiv={sortMode} onToggle={() => setSortMode((v) => !v)} label="Anpassen" /></span>)}
-          {!sortMode && <SortToggle aktiv={sortMode} onToggle={() => setSortMode((v) => !v)} label="Anpassen" />}
-        </div>
-        {sortMode && <p className="tile-sort-hint">Ziehen zum Anordnen. Zum Hineinlegen auf das Ordnersymbol (▤) ziehen. „↑" holt einen Ordner eine Ebene höher. „+ Ordner" legt einen Unterordner an.</p>}
-        {inhalt.length === 0 ? <p className="tile-sort-hint">Leerer Ordner. „+ Kachel" oder „+ Ordner" fügt direkt hier hinzu, oder ziehe Kacheln/Ordner auf das Ordnersymbol dieses Ordners.</p> : <SortableGrid bereich={`folder_${f.id}`} className="rrt-wrap" items={inhalt} sortMode={sortMode} />}
-        {addOpen && <KachelHinzufuegen rules={[...rules.values()]} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen} klimaDevs={klimaDevs} valloxDevs={valloxDevs} prusaDevs={prusaDevs} airDevs={airDevs} evccDevs={evccDevs} fuelDevs={fuelDevs} wpVorhanden={wpLive?.vorhanden === true} onAdd={(t) => kachelHinzufuegenInOrdner(t, f.id)} onClose={() => setAddOpen(false)} />}
+        ) : <span className="kt-pfad" />}
+        {sortMode && <>
+          <button type="button" className="ui-btn" onClick={() => setAddOpen(true)}><Symbol name="plus" groesse={16} />Kachel</button>
+          <button type="button" className="ui-btn" onClick={ordnerErstellen}><Symbol name="plus" groesse={16} />Ordner</button>
+          {ordner && <button type="button" className="ui-btn" onClick={() => ordnerUmbenennen(ordner.id)}>Umbenennen</button>}
+          {ordner && <button type="button" className="ui-btn gefahr" onClick={() => ordnerLoeschen(ordner.id)}>Löschen</button>}
+        </>}
+        <button type="button" className={`ui-btn${sortMode ? " haupt" : " kt-still"}`} aria-label={sortMode ? "Anpassen beenden" : "Kacheln anpassen"} onClick={() => setSortMode((v) => !v)}><Symbol name={sortMode ? "haken" : "einstellen"} groesse={16} /><span>{sortMode ? "Fertig" : "Anpassen"}</span></button>
       </div>
-    );
-  }
-
-  // === Oberste Ebene ===
-  const freie: SortableItem[] = tiles.filter((t) => !inOrdner.has(t.id)).map((t) => ({ id: t.id, node: tileNode(t) }));
-  const ordnerKacheln: SortableItem[] = folders.filter((f) => (f.parent ?? null) === null).map((f) => ordnerTileNode(f, false, null));
-  const alle = [...ordnerKacheln, ...freie];
-
-  return (
-    <div className="rrt-root" onDragStartCapture={(e) => { try { const id = (e as any).dataTransfer?.getData?.("text/plain"); if (id) dragTileRef.current = id; } catch { /* ignore */ } }}>
-      <div className="tile-sort-bar tile-sort-bar-zentriert">
-        {sortMode && <button className="tile-sort-toggle" onClick={() => setAddOpen(true)}>+ Kachel</button>}
-        {sortMode && <button className="tile-sort-toggle" onClick={ordnerErstellen}>+ Ordner</button>}
-        <SortToggle aktiv={sortMode} onToggle={() => setSortMode((v) => !v)} label="Anpassen" />
-      </div>
-      {sortMode && <p className="tile-sort-hint">Ziehen zum Anordnen. Zum Hineinlegen auf das Ordnersymbol (▤) ziehen. „+ Ordner" legt einen neuen Ordner an.</p>}
-      <SortableGrid bereich={BEREICH} className="rrt-wrap" items={alle} sortMode={sortMode} />
-      {addOpen && <KachelHinzufuegen rules={[...rules.values()]} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen} klimaDevs={klimaDevs} valloxDevs={valloxDevs} prusaDevs={prusaDevs} airDevs={airDevs} evccDevs={evccDevs} fuelDevs={fuelDevs} wpVorhanden={wpLive?.vorhanden === true} onAdd={kachelHinzufuegen} onClose={() => setAddOpen(false)} />}
-      {sceneEdit && (() => {
-        const t = tiles.find((x) => x.id === sceneEdit);
-        if (!t) return null;
-        return <SzenenEditor tile={t} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen}
-          onSave={(actions, name) => { saveTiles(tiles.map((x) => x.id === t.id ? { ...x, actions, name } : x)); setSceneEdit(null); }}
-          onClose={() => setSceneEdit(null)} />;
-      })()}
-    </div>
+      {sortMode && <p className="ui-neben kt-hinweis">Kacheln zum Anordnen ziehen. Auf dem Symbol eines Ordners abgelegt, wandern sie in diesen Ordner.</p>}
+      {inhalt.length === 0 && ordner && <p className="ui-leer">Dieser Ordner ist leer.{sortMode ? "" : " Über „Anpassen“ lassen sich Kacheln hinzufügen."}</p>}
+      {inhalt.length > 0 && <SortableGrid key={ordner?.id ?? "oben"} bereich={ordner ? `folder_${ordner.id}` : BEREICH} className="kt-raster" items={inhalt} sortMode={sortMode} />}
+      {addOpen && <KachelHinzufuegen rules={[...rules.values()]} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen} klimaDevs={klimaDevs} valloxDevs={valloxDevs} prusaDevs={prusaDevs} airDevs={airDevs} evccDevs={evccDevs} fuelDevs={fuelDevs} wpVorhanden={wpLive?.vorhanden === true} onAdd={(t) => (ordner ? kachelHinzufuegenInOrdner(t, ordner.id) : kachelHinzufuegen(t))} onClose={() => setAddOpen(false)} />}
+      {klima?.sourceId && <KlimaDialog geraet={klimaDevs.find((x) => x.sourceId === klima.sourceId)} name={klima.name} onSetzen={(f, v) => setzeKlima(klima.sourceId!, f, v)} onZu={() => setMehrOffen(null)} />}
+      {szene && <SzenenEditor key={szene.id} tile={szene} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen}
+        onSave={(actions, name) => { saveTiles(tiles.map((x) => x.id === szene.id ? { ...x, actions, name } : x)); setSceneEdit(null); }}
+        onClose={() => setSceneEdit(null)} />}
+    </section>
   );
 }
 
-// Dialog zum Hinzufügen einer Kachel. Typen erscheinen nur, wenn passende Ziele
-// existieren (z. B. Hue nur bei vorhandenen Hue-Leuchten).
-function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQuellen, klimaDevs, valloxDevs, prusaDevs, airDevs, evccDevs, fuelDevs, wpVorhanden, onAdd, onClose }: {
-  rules: RunningRule[]; switchables: SwitchableSrc[]; hueDevs: any[]; ccuDevs: any[]; alarmQuellen: Array<{ id: string; modus: string }>; klimaDevs: any[]; valloxDevs: any[]; prusaDevs: any[]; airDevs: any[]; evccDevs: any[]; fuelDevs: any[]; wpVorhanden: boolean;
-  onAdd: (t: OverviewTile) => void; onClose: () => void;
-}) {
-  const hueLampen = hueDevs.filter((d) => d.kind === "light");
-  const hmSchaltbar = ccuDevs.filter((d) => d.schaltbar);
-  // Sensor-Geräte (Temperatur/Feuchte) einmalig je Gerät für die Kachelauswahl.
-  const hmSensoren = (() => {
-    const proGeraet = new Map<string, any>();
-    for (const d of ccuDevs) {
-      if (d.datapoint === "actualTemperature" || d.datapoint === "humidity") {
-        const devId = String(d.id).split(":")[0];
-        // Den actualTemperature-Datenpunkt bevorzugen (stabile iseId für die Kachel).
-        if (!proGeraet.has(devId) || d.datapoint === "actualTemperature") proGeraet.set(devId, d);
-      }
-    }
-    return [...proGeraet.values()];
-  })();
-  const typen: Array<{ v: string; l: string }> = [];
-  if (rules.length) typen.push({ v: "rule", l: "Automatisierungsregel" });
-  if (switchables.length) typen.push({ v: "shelly", l: "Schalter (Shelly/Tasmota)" });
-  if (hueLampen.length) typen.push({ v: "hue", l: "Hue-Leuchte" });
-  if (hmSchaltbar.length || hmSensoren.length) typen.push({ v: "hmGroup", l: "Homematic (Schalter/Rollladen/Sensor/Gruppe)" });
-  if (alarmQuellen.length) typen.push({ v: "alarm", l: "Homematic Alarm-Modus" });
-  if (klimaDevs.length) typen.push({ v: "klima", l: "Klimaanlage" });
-  if (valloxDevs.length) typen.push({ v: "vallox", l: "Lüftungsanlage" });
-  if (prusaDevs.length) typen.push({ v: "prusa", l: "3D-Drucker (Prusa)" });
-  if (evccDevs.length) typen.push({ v: "evcc", l: "Elektroauto (evcc)" });
-  if (fuelDevs.length) typen.push({ v: "fuel", l: "Spritpreis (Tankstelle)" });
-  if (airDevs.length) typen.push({ v: "airSensor", l: "Luftsensor" });
-  if (wpVorhanden) typen.push({ v: "wp", l: "Wärmepumpe (Status)" });
-  typen.push({ v: "scene", l: "Szene (Sammelaktion)" });
-  typen.push({ v: "link", l: "Link (Seite oder URL)" });
+const KLIMA_MODUS: Array<[string, string]> = [["AUTO", "Automatik"], ["HEAT", "Heizen"], ["COOL", "Kühlen"], ["DRY", "Trocknen"], ["FAN_ONLY", "Lüften"]];
+const KLIMA_LUEFTER: Array<[string, string]> = [["AUTO", "Automatik"], ["QUIET", "Leise"], ["1", "Stufe 1"], ["2", "Stufe 2"], ["3", "Stufe 3"], ["4", "Stufe 4"]];
+const KLIMA_LAMELLE: Array<[string, string]> = [["AUTO", "Automatik"], ["SWING", "Schwenken"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"]];
 
-  const [typ, setTyp] = useState<string>(typen[0]?.v ?? "rule");
-  const [ziel, setZiel] = useState("");
-  const [sceneName, setSceneName] = useState("Neue Szene");
-  const [linkZielart, setLinkZielart] = useState<"route" | "url">("route");
-  const [linkRoute, setLinkRoute] = useState("");
-  const [linkUrl, setLinkUrl] = useState("");
-  const [linkLabel, setLinkLabel] = useState("");
-  const [fuelSorte, setFuelSorte] = useState<"e5" | "e10" | "diesel">("e10");
-  // Interne Seiten für die Link-Auswahl (aus dem Menü-Aufbau).
-  const menuSeiten = menuSeitenListe();
-
-  function add() {
-    const id = `tile_${typ}_${Date.now()}`;
-    if (typ === "rule" && ziel) onAdd({ id, typ: "rule", ruleId: ziel });
-    else if (typ === "shelly" && ziel) onAdd({ id, typ: "shelly", sourceId: ziel });
-    else if (typ === "hue" && ziel) { const d = hueLampen.find((x) => x.serviceId === ziel); onAdd({ id, typ: "hue", sourceId: d?.sourceId, serviceId: ziel }); }
-    else if (typ === "hmGroup" && ziel) { const d = hmSchaltbar.find((x) => x.id === ziel) || hmSensoren.find((x) => x.id === ziel); onAdd({ id, typ: "hmGroup", sourceId: d?.sourceId, iseId: ziel }); }
-    else if (typ === "alarm" && ziel) onAdd({ id, typ: "alarm", sourceId: ziel });
-    else if (typ === "klima" && ziel) onAdd({ id, typ: "klima", sourceId: ziel });
-    else if (typ === "vallox" && ziel) onAdd({ id, typ: "vallox", sourceId: ziel });
-    else if (typ === "prusa" && ziel) onAdd({ id, typ: "prusa", sourceId: ziel });
-    else if (typ === "evcc" && ziel) onAdd({ id, typ: "evcc", sourceId: ziel });
-    else if (typ === "fuel" && ziel) onAdd({ id, typ: "fuel", sourceId: ziel, fuelSorte });
-    else if (typ === "airSensor" && ziel) onAdd({ id, typ: "airSensor", sourceId: ziel });
-    else if (typ === "wp") onAdd({ id, typ: "wp" });
-    else if (typ === "scene") onAdd({ id, typ: "scene", name: sceneName.slice(0, 60), actions: [] });
-    else if (typ === "link") {
-      if (linkZielart === "url" && linkUrl.trim()) {
-        const label = linkLabel.trim() || linkUrl.trim();
-        onAdd({ id, typ: "link", linkUrl: linkUrl.trim(), linkLabel: label });
-      } else if (linkZielart === "route") {
-        const seite = menuSeiten.find((s) => s.route === linkRoute);
-        const label = linkLabel.trim() || seite?.label || "Seite";
-        onAdd({ id, typ: "link", linkRoute, linkLabel: label });
-      }
-    }
-  }
-  const zielPflicht = typ !== "scene" && typ !== "link" && typ !== "wp";
-  const linkGueltig = typ === "link" && (linkZielart === "url" ? linkUrl.trim() !== "" : linkRoute !== "" || linkLabel.trim() !== "");
+// Betriebsart, Lüfter und Lamelle einer Klimaanlage. Jede Auswahl wird sofort gesendet.
+function KlimaDialog({ geraet, name, onSetzen, onZu }: { geraet: any; name?: string; onSetzen: (feld: string, wert: string) => void; onZu: () => void }) {
+  const [lokal, setLokal] = useState<Record<string, string>>({});
+  const feld = (label: string, f: string, opt: Array<[string, string]>) => {
+    const w = lokal[f] ?? String(geraet?.[f] ?? opt[0][0]).toUpperCase();
+    return <WahlFeld label={label} breit wert={w} onChange={(v) => { setLokal({ ...lokal, [f]: v }); onSetzen(f, v); }} optionen={opt.some(([v]) => v === w) ? opt : [[w, w], ...opt]} />;
+  };
   return (
-    <div className="kachel-add-overlay" onClick={onClose}>
-      <div className="kachel-add-dialog" onClick={(e) => e.stopPropagation()}>
-        <h4>Kachel hinzufügen</h4>
-        <label>Typ</label>
-        <select value={typ} onChange={(e) => { setTyp(e.target.value); setZiel(""); }}>
-          {typen.map((t) => <option key={t.v} value={t.v}>{t.l}</option>)}
-        </select>
-        {typ === "rule" && (<><label>Regel</label><select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– wählen –</option>{rules.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></>)}
-        {typ === "shelly" && (<><label>Schalter</label><select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– wählen –</option>{switchables.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></>)}
-        {typ === "hue" && (<><label>Leuchte</label><select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– wählen –</option>{hueLampen.map((d) => <option key={d.serviceId} value={d.serviceId}>{d.room ? d.room + ": " : ""}{d.name}</option>)}</select></>)}
-        {typ === "hmGroup" && (<><label>Gerät/Gruppe</label><select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– wählen –</option>{hmSchaltbar.map((d) => <option key={d.id} value={d.id}>{d.istGruppe ? "▤ " : ""}{d.room ? d.room + ": " : ""}{d.name}</option>)}{hmSensoren.map((d) => <option key={d.id} value={d.id}>🌡️ {d.room || d.name}</option>)}</select></>)}
-        {typ === "alarm" && (<><label>Alarmanlage</label><select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– wählen –</option>{alarmQuellen.map((a) => <option key={a.id} value={a.id}>Alarmanlage ({a.modus})</option>)}</select></>)}
-        {typ === "klima" && (<><label>Klimaanlage</label><select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– wählen –</option>{klimaDevs.map((d) => <option key={d.sourceId} value={d.sourceId}>{d.label}</option>)}</select></>)}
-        {typ === "vallox" && (<><label>Lüftungsanlage</label><select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– wählen –</option>{valloxDevs.map((d) => <option key={d.sourceId} value={d.sourceId}>{d.label}</option>)}</select></>)}
-        {typ === "prusa" && (<><label>3D-Drucker</label><select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– wählen –</option>{prusaDevs.map((d) => <option key={d.sourceId} value={d.sourceId}>{d.label}</option>)}</select></>)}
-        {typ === "evcc" && (<><label>Elektroauto</label><select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– wählen –</option>{evccDevs.map((d) => <option key={d.sourceId} value={d.sourceId}>{d.label}</option>)}</select></>)}
-        {typ === "fuel" && (<><label>Tankstelle</label><select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– wählen –</option>{fuelDevs.map((d) => <option key={d.sourceId} value={d.sourceId}>{d.label}</option>)}</select><label>Spritsorte</label><select value={fuelSorte} onChange={(e) => setFuelSorte(e.target.value as any)}><option value="e5">Super E5</option><option value="e10">Super E10</option><option value="diesel">Diesel</option></select></>)}
-        {typ === "airSensor" && (<><label>Luftsensor</label><select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– wählen –</option>{airDevs.map((d) => <option key={d.sourceId} value={d.sourceId}>{d.label}</option>)}</select></>)}
-        {typ === "wp" && (<p className="hint">Zeigt den Live-Status der Wärmepumpe an: Betriebsmodus (Heizen/Warmwasser/Enteisung), elektrische Leistungsaufnahme und Wärmeabgabe sowie Vor-/Rücklauftemperatur. Nur Anzeige, kein Schalten.</p>)}
-        {typ === "scene" && (<><label>Name der Szene</label><input type="text" value={sceneName} onChange={(e) => setSceneName(e.target.value)} /><p className="hint">Die Aktionen der Szene können nach dem Anlegen bearbeitet werden.</p></>)}
-        {typ === "link" && (
-          <>
-            <label>Ziel</label>
-            <select value={linkZielart} onChange={(e) => setLinkZielart(e.target.value as "route" | "url")}>
-              <option value="route">Seite in FLUX</option>
-              <option value="url">Externe URL</option>
-            </select>
-            {linkZielart === "route" ? (
-              <><label>Seite</label>
-                <select value={linkRoute} onChange={(e) => setLinkRoute(e.target.value)}>
-                  <option value="">– wählen –</option>
-                  {menuSeiten.map((s) => <option key={s.route} value={s.route}>{s.label}</option>)}
-                </select></>
-            ) : (
-              <><label>URL</label>
-                <input type="text" value={linkUrl} placeholder="https://…" onChange={(e) => setLinkUrl(e.target.value)} /></>
-            )}
-            <label>Beschriftung (optional)</label>
-            <input type="text" value={linkLabel} placeholder="Anzeigename der Kachel" onChange={(e) => setLinkLabel(e.target.value)} />
-          </>
-        )}
-        <div className="kachel-add-btns">
-          <button onClick={onClose}>Abbrechen</button>
-          <button className="src-add-btn" onClick={add} disabled={(zielPflicht && !ziel) || (typ === "link" && !linkGueltig)}>Hinzufügen</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// Editor zum Zusammenstellen der Aktionen einer Szene.
-function SzenenEditor({ tile, switchables, hueDevs, ccuDevs, alarmQuellen, onSave, onClose }: {
-  tile: OverviewTile; switchables: SwitchableSrc[]; hueDevs: any[]; ccuDevs: any[]; alarmQuellen: Array<{ id: string; modus: string }>;
-  onSave: (actions: SceneAction[], name: string) => void; onClose: () => void;
-}) {
-  const [name, setName] = useState(tile.name || "Szene");
-  const [actions, setActions] = useState<SceneAction[]>(tile.actions ?? []);
-  // Neue-Aktion-Formular
-  const [art, setArt] = useState<"shelly" | "hue" | "hmGroup" | "alarm">("shelly");
-  const [ziel, setZiel] = useState("");
-  const [zustand, setZustand] = useState("on");
-
-  const hueLampen = hueDevs.filter((d) => d.kind === "light");
-  const hmSchaltbar = ccuDevs.filter((d) => d.schaltbar);
-
-  const verfuegbareArten: Array<{ v: string; l: string }> = [];
-  if (switchables.length) verfuegbareArten.push({ v: "shelly", l: "Schalter" });
-  if (hueLampen.length) verfuegbareArten.push({ v: "hue", l: "Hue-Leuchte" });
-  if (hmSchaltbar.length) verfuegbareArten.push({ v: "hmGroup", l: "Homematic" });
-  if (alarmQuellen.length) verfuegbareArten.push({ v: "alarm", l: "Alarm-Modus" });
-
-  function aktionHinzufuegen() {
-    if (art !== "alarm" && !ziel) return;
-    let a: SceneAction;
-    if (art === "shelly") a = { art, sourceId: ziel, on: zustand === "on" };
-    else if (art === "hue") { const d = hueLampen.find((x) => x.serviceId === ziel); a = { art, sourceId: d?.sourceId, serviceId: ziel, on: zustand === "on" }; }
-    else if (art === "hmGroup") { const d = hmSchaltbar.find((x) => x.id === ziel); const istShutter = d?.kind === "shutter"; a = { art, sourceId: d?.sourceId, iseId: ziel, ...(istShutter ? { shutter: zustand as any } : { on: zustand === "on" }) }; }
-    else a = { art: "alarm", sourceId: alarmQuellen[0]?.id, alarmModus: zustand };
-    setActions([...actions, a]);
-    setZiel("");
-  }
-  function aktionEntfernen(i: number) { setActions(actions.filter((_, idx) => idx !== i)); }
-
-  // Klartext einer Aktion für die Liste.
-  function beschr(a: SceneAction): string {
-    if (a.art === "shelly") { const s = switchables.find((x) => x.id === a.sourceId); return `Schalter ${s?.label ?? a.sourceId}: ${a.on ? "an" : "aus"}`; }
-    if (a.art === "hue") { const d = hueLampen.find((x) => x.serviceId === a.serviceId); return `Hue ${d?.name ?? ""}: ${a.on ? "an" : "aus"}`; }
-    if (a.art === "hmGroup") { const d = hmSchaltbar.find((x) => x.id === a.iseId); const z = a.shutter ? (a.shutter === "up" ? "hoch" : a.shutter === "down" ? "runter" : "stopp") : (a.on ? "an" : "aus"); return `HM ${d?.name ?? ""}: ${z}`; }
-    if (a.art === "alarm") return `Alarm: ${a.alarmModus}`;
-    return "?";
-  }
-
-  // Zustands-Optionen je Art/Ziel.
-  const istShutterZiel = art === "hmGroup" && hmSchaltbar.find((x) => x.id === ziel)?.kind === "shutter";
-
-  return (
-    <div className="kachel-add-overlay" onClick={onClose}>
-      <div className="kachel-add-dialog szenen-editor" onClick={(e) => e.stopPropagation()}>
-        <h4>Szene bearbeiten</h4>
-        <label>Name</label>
-        <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
-
-        <div className="szene-aktionen">
-          <div className="szene-aktionen-titel">Aktionen ({actions.length})</div>
-          {actions.length === 0 && <p className="hint">Noch keine Aktionen. Unten hinzufügen.</p>}
-          {actions.map((a, i) => (
-            <div key={i} className="szene-aktion-zeile">
-              <span>{beschr(a)}</span>
-              <button onClick={() => aktionEntfernen(i)} title="entfernen">✕</button>
-            </div>
-          ))}
-        </div>
-
-        <div className="szene-neu">
-          <div className="szene-aktionen-titel">Aktion hinzufügen</div>
-          <div className="szene-neu-row">
-            <select value={art} onChange={(e) => { setArt(e.target.value as any); setZiel(""); setZustand("on"); }}>
-              {verfuegbareArten.map((x) => <option key={x.v} value={x.v}>{x.l}</option>)}
-            </select>
-            {art === "shelly" && <select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– Ziel –</option>{switchables.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>}
-            {art === "hue" && <select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– Ziel –</option>{hueLampen.map((d) => <option key={d.serviceId} value={d.serviceId}>{d.room ? d.room + ": " : ""}{d.name}</option>)}</select>}
-            {art === "hmGroup" && <select value={ziel} onChange={(e) => setZiel(e.target.value)}><option value="">– Ziel –</option>{hmSchaltbar.map((d) => <option key={d.id} value={d.id}>{d.istGruppe ? "▤ " : ""}{d.name}</option>)}</select>}
-            {/* Zustandswahl */}
-            {art === "alarm" ? (
-              <select value={zustand} onChange={(e) => setZustand(e.target.value)}>
-                <option value="unscharf">unscharf</option><option value="anwesenheit">Anwesenheit</option><option value="vollschutz">Vollschutz</option>
-              </select>
-            ) : istShutterZiel ? (
-              <select value={zustand} onChange={(e) => setZustand(e.target.value)}>
-                <option value="up">hoch</option><option value="down">runter</option><option value="stop">stopp</option>
-              </select>
-            ) : (
-              <select value={zustand} onChange={(e) => setZustand(e.target.value)}>
-                <option value="on">an</option><option value="off">aus</option>
-              </select>
-            )}
-            <button className="src-add-btn" onClick={aktionHinzufuegen}>+ Aktion</button>
-          </div>
-        </div>
-
-        <div className="kachel-add-btns">
-          <button onClick={onClose}>Abbrechen</button>
-          <button className="src-add-btn" onClick={() => onSave(actions, name.slice(0, 60))}>Speichern</button>
-        </div>
-      </div>
-    </div>
+    <Dialog titel={name || geraet?.label || "Klimaanlage"} onZu={onZu} fuss={<button type="button" className="ui-btn haupt" onClick={onZu}>Fertig</button>}>
+      <Formular>{feld("Betriebsart", "mode", KLIMA_MODUS)}{feld("Lüfter", "fan", KLIMA_LUEFTER)}{feld("Lamelle", "vane", KLIMA_LAMELLE)}</Formular>
+    </Dialog>
   );
 }

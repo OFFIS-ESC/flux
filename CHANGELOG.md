@@ -2,6 +2,24 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v745
+
+**Geändert**
+
+- Kacheln der Gesamtansicht im neuen Aussehen: ein Symbol je Art, darunter Name und Zustand, rechts
+  der Schalter oder der wichtigste Messwert. Ist etwas eingeschaltet, füllt sich das Symbol farbig.
+- Ordner zeigen, was in ihnen steckt und wie viele Geräte darin eingeschaltet sind.
+- Helligkeit von Leuchten lässt sich direkt auf der Kachel regeln. Betriebsart, Lüfter und Lamelle
+  der Klimaanlage öffnen sich in einem eigenen Fenster.
+- Beim Anpassen sind die Bedienelemente ausgeblendet. So wird beim Verschieben nichts geschaltet.
+- Fenster zum Hinzufügen von Kacheln und zum Bearbeiten von Szenen neu gestaltet.
+
+**Behoben**
+
+- Zahlen auf den Kacheln haben ein Komma statt eines Punkts.
+- Ohne angestecktes Auto zeigte die Kachel 0 % Ladestand. Jetzt steht dort „nicht angesteckt“.
+- Die Betriebsart der Klimaanlage war in der Auswahl nicht immer richtig vorbelegt.
+
 ## v744
 
 **Behoben**

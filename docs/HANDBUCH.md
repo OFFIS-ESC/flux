@@ -461,10 +461,10 @@ Laufend-Erkennung – wie überhaupt jedes selbsttätige Auslösen einer Regel �
 Automatik niemals aktiviert oder als laufend geführt, auch dann nicht, wenn ihr
 Zielzustand von außen erreicht ist; sie lässt sich lediglich **manuell** über den
 Start-Knopf auslösen. So kann man Regeln in Ruhe vorbereiten, ohne dass sie
-unbeabsichtigt anspringen. Auf der Startseite sind die Kacheln entsprechend
-markiert: scharfe Regeln haben eine kräftige Umrandung, nicht scharfe eine dezent
-gestrichelte – so ist auf einen Blick erkennbar, welche Regeln selbsttätig wirken
-können.
+unbeabsichtigt anspringen. Die Kacheln auf der Startseite zeigen den Zustand unter
+dem Namen: „bereit" steht bei scharfen Regeln, „startet nur von Hand" bei nicht
+scharfen. Läuft eine Regel, ist ihr Symbol farbig gefüllt und die Startzeit steht
+dabei.
 
 **CT-Ausfaden (AC-Speicher sanft auf 0).** Für per CT002/CT003 gesteuerte
 AC-Speicher gibt es auf der Senkenseite einen Ausfade-Schalter. Ist er aktiv,
