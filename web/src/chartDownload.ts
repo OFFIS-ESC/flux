@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Lädt ein Chart als JPG herunter. Übergeben wird das umschließende Element
+// (Karte/Container), das SVG und ggf. HTML-Legende enthält. Das Element wird als
+// Bild gerendert und als JPG gespeichert – so, wie es auf dem Bildschirm aussieht.
+//
+// Ansatz: Das enthaltene SVG wird serialisiert und über eine data-URL in ein
+// <img> geladen, dann auf ein Canvas gezeichnet. Zusätzlich wird die HTML-Legende
+// (Textzeilen über dem SVG) als einfache Kopfzeile mitgezeichnet, damit der
+// Screenshot vollständig ist. Für einen echten Pixel-genauen DOM-Screenshot wäre
+// eine Bibliothek nötig; dieser leichte Weg kommt ohne Abhängigkeit aus.
+
+import { helleFarben } from "./ui/design";
+
+export async function downloadChartAlsJpg(container: HTMLElement, dateiname: string): Promise<void> {
+  const plots = Array.from(container.querySelectorAll<SVGSVGElement>("svg.ui-plot-svg"));
+  const svg = container.querySelector<SVGSVGElement>("svg:not(.ui-symbol)");
+  if (!svg) return;
+
+  // SVG serialisieren (mit expliziten Maßen).
+  const mass = (e: SVGSVGElement) => { const vb = e.viewBox.baseVal; return { w: vb?.width || e.clientWidth || 900, h: vb?.height || e.clientHeight || 320 }; };
+  let { w, h } = mass(svg);
+  let clone = svg.cloneNode(true) as SVGSVGElement;
+  if (plots.length > 1) {
+    // Mehrere Diagramme einer Karte: untereinander in ein gemeinsames Bild.
+    clone = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    w = Math.max(...plots.map((p) => mass(p).w)); h = 0;
+    for (const p of plots) {
+      const m = mass(p), k = p.cloneNode(true) as SVGSVGElement, t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      t.textContent = p.closest<HTMLElement>("[data-titel]")?.dataset.titel ?? "";
+      t.setAttribute("x", "8"); t.setAttribute("y", String(h + 16)); t.setAttribute("font-size", "13"); t.setAttribute("font-family", "Helvetica, Arial, sans-serif"); t.setAttribute("fill", "#4a5c65");
+      k.setAttribute("y", String(h + 24)); k.setAttribute("width", String(m.w)); k.setAttribute("height", String(m.h));
+      clone.append(t, k); h += m.h + 30;
+    }
+  }
+  clone.setAttribute("width", String(w));
+  clone.setAttribute("height", String(h));
+  // Weißer Hintergrund einfügen (JPG hat keine Transparenz).
+  const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  bg.setAttribute("x", "0"); bg.setAttribute("y", "0");
+  bg.setAttribute("width", String(w)); bg.setAttribute("height", String(h));
+  bg.setAttribute("fill", "#ffffff");
+  clone.insertBefore(bg, clone.firstChild);
+
+  const svgText = helleFarben(new XMLSerializer().serializeToString(clone));
+  const svgUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText);
+
+  // Legende (Titel + Legenden-Buttons) als Textzeilen sammeln, um sie oben
+  // mitzuzeichnen.
+  // Titel für das Bild: bevorzugt die nähere Unterüberschrift des Charts
+  // (.chart-title / .chart-titel / .src-fields-head / h4), sonst der h3 des Blocks.
+  // So steht beim Hausverbrauch-Chart "Hausverbrauch" statt des Block-Titels.
+  const titelEl = container.querySelector(".chart-title, .chart-titel, .src-fields-head, h4") ?? container.querySelector("h3");
+  // Nur den reinen Titel-Text nehmen (ohne mitgewanderte Summen/Buttons): erstes
+  // Textkind bevorzugen, sonst der getrimmte Gesamttext bis zum ersten Zeilenumbruch.
+  let titel = "";
+  if (titelEl) {
+    const ersterTextKnoten = Array.from(titelEl.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent?.trim() ?? ""));
+    titel = (ersterTextKnoten?.textContent?.trim() || titelEl.textContent?.trim().split("\n")[0] || "").trim();
+  }
+  const legendeEls = Array.from(container.querySelectorAll(".ww-legend-item, .ui-legende-item:has(.ui-punkt)"));
+  const legende = legendeEls
+    .filter((el) => !/\b(off|aus)\b/.test(el.className))
+    .map((el) => ({
+      text: (el.querySelector(".ui-legende-text") ?? el).textContent?.trim() ?? "",
+      farbe: el.querySelector<HTMLElement>(".ui-punkt")?.dataset.farbe || el.querySelector<HTMLElement>(".ww-legend-dot")?.style.background || "#888",
+    }))
+    .filter((l) => l.text);
+
+  const skala = 2; // für schärfere Ausgabe
+  // Legende vorab auf Zeilen verteilen, damit sie auch bei schmalen Bildern passt.
+  const mess = document.createElement("canvas").getContext("2d");
+  if (mess) mess.font = "12px system-ui, sans-serif";
+  let lx = 8, zeilen = 1;
+  const platz = legende.map((l) => {
+    const breite = 14 + (mess?.measureText(l.text).width ?? l.text.length * 7);
+    if (lx > 8 && lx + breite > w - 4) { lx = 8; zeilen++; }
+    const p = { x: lx, zeile: zeilen - 1 }; lx += breite + 22;
+    return p;
+  });
+  const kopfH = (titel ? 26 : 0) + (legende.length ? 20 * zeilen + 2 : 0) + 8;
+  const canvas = document.createElement("canvas");
+  canvas.width = w * skala;
+  canvas.height = (h + kopfH) * skala;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.scale(skala, skala);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, w, h + kopfH);
+
+  // Titel zeichnen.
+  let y = 4;
+  if (titel) {
+    ctx.fillStyle = "#222";
+    ctx.font = "600 15px system-ui, sans-serif";
+    ctx.textBaseline = "top";
+    ctx.fillText(titel, 8, y);
+    y += 24;
+  }
+  // Legende zeichnen (farbiger Punkt + Text nebeneinander).
+  if (legende.length) {
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.textBaseline = "middle";
+    legende.forEach((l, i) => {
+      const { x, zeile } = platz[i], ly = y + zeile * 20;
+      ctx.fillStyle = l.farbe;
+      ctx.beginPath(); ctx.arc(x + 5, ly + 8, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#333";
+      ctx.fillText(l.text, x + 14, ly + 8);
+    });
+  }
+
+  // SVG-Bild laden und unter den Kopf zeichnen.
+  await new Promise<void>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      ctx.drawImage(img, 0, kopfH, w, h);
+      resolve();
+    };
+    img.onerror = () => reject(new Error("SVG konnte nicht gerendert werden"));
+    img.src = svgUrl;
+  });
+
+  // Als JPG speichern.
+  const jpg = canvas.toDataURL("image/jpeg", 0.92);
+  const a = document.createElement("a");
+  a.href = jpg;
+  a.download = `${dateiname}.jpg`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}

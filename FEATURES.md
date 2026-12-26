@@ -1,0 +1,424 @@
+# FLUX – Home Energy Intelligence: Funktionsübersicht
+
+Diese Liste beschreibt den Funktionsumfang von FLUX. Sie spiegelt den Stand der
+Software wider; wie ausgereift oder hardware-getestet ein einzelnes Feature in
+einer konkreten Installation ist, kann davon abweichen. Insbesondere reale
+Steuereingriffe (§9-Wechselrichteransteuerung, EEBUS-Steuerbox-Kopplung) sind mit
+Dry-Run- und Testfunktionen versehen und sollten vor dem Scharfschalten an echter
+Hardware verifiziert werden.
+
+## Unterstützte Geräte & Hardware
+
+- Netz-Smartmeter: Hichi/Tasmota (SML), Shelly Pro 3EM
+- PV-Wechselrichter: Growatt (MOD, MIC), Hoymiles über OpenDTU, EPEver-Laderegler
+- AC-Speicher: Marstek Venus (C/D/E), Anker Solix, Zendure SolarFlow
+- DC-Speicher: EPEver-basierte DIY-Speicher (24 V/12 V), Soyosource-Einspeiseregler
+- Batterie-Ladegeräte (AC-Lader) als steuerbare Ladequellen
+- Wärmepumpe: Panasonic Aquarea über HeishaMon
+- Wallbox/E-Auto: über evcc (vollständige Rolle mit eigener Seite, Live-Steuerung
+  und Ladehistorie – siehe unten)
+- Schaltbare Verbraucher: Shelly (diverse Serien), Tasmota
+- Klimaanlagen: Mitsubishi über mitsubishi2MQTT (Zustand + Steuerung per MQTT)
+- Lüftungsanlage: Vallox über valloxesp (Zustand + Steuerung per MQTT)
+- 3D-Drucker: Prusa über PrusaLink (Druckauftrag, Telemetrie, Steckdosen-Schalter)
+- Luftsensor: Feinstaub (PM2.5/PM10), Temperatur, Luftdruck über lokale HTTP-API
+- Kameras: SecuritySpy (Live-Bilder, Aufnahmen, Bewegungs-/KI-Ereignisse)
+- Zugangskontrolle: Wiegand-RFID/PIN-Reader über MQTT (Whitelist, Aktionen, Feedback)
+- Sensorik: Warmwasserspeicher-Temperaturen (Shelly Uni), Wasserzähler
+- Philips Hue: Bridge als eine Quelle, die alle Leuchten und Sensoren
+  (Bewegungsmelder, Temperatur, Lichtstärke, Batterie) automatisch als
+  Untergeräte einliest und synchron hält
+- Homematic: CCU3 (XML-API-Addon) und HCU1 (lokale Homematic-IP-API) – Geräte,
+  Kanäle, Alarmzonen und Sirene
+- §42c-Sharing-Partner (Nachbar-Einspeisung/-bezug)
+
+## Kommunikationswege & Protokolle
+
+- HTTP/REST-Polling (Shelly, Growatt, OpenDTU, EPEver, Tasmota, evcc, HeishaMon,
+  PrusaLink, Luftsensor)
+- MQTT (Publish und Subscribe, u. a. für §42c-Zähler, externe HEMS, Klimaanlage,
+  Lüftung, Zugangskontrolle)
+- Eingebauter MQTT-Broker (Aedes, Port 1883, lokal) – startet mit FLUX; Topics
+  sind auf der Statusseite einsehbar
+- Modbus/TCP (u. a. Marstek, Anker Solix)
+- UDP (Marstek-JSON-RPC, Shelly-Discovery)
+- EEBUS/SHIP/SPINE über Go-Sidecar
+- Philips Hue CLIP-v2-API (lokale HTTPS-Anbindung an die Bridge)
+- Homematic-IP lokale API (HCU1) und XML-API (CCU3)
+- Automatische Geräteerkennung im Netzwerk (Shelly-Broadcast)
+
+## Speicher-Unterstützung
+
+- Gleichzeitige Verwaltung von DC- und AC-Speichern
+- Multi-Speicher-Balancer mit CT002/CT003-Emulation (mehrere AC-Speicher an einem
+  virtuellen Zähler)
+- Parallele Entladung (gewichtsproportional) und alternierende Entladung
+  (nacheinander nach Ladestand, zur Verlustminimierung)
+- Selbstlernende Lade-/Entladegrenzen mit Sättigungserkennung
+- Konfigurierbarer Netz-Zielwert (z. B. leichte Einspeisung statt Nulleinspeisung)
+- SoC-Anzeige und -Berücksichtigung je Speicher
+- Schutz gegen AC-Laden, Fadeout/Slew-Rate-Begrenzung für schwache Geräte
+
+## Wärmepumpe
+
+- Elektrische und thermische Leistungserfassung
+- Wärmemengen-Integration, getrennt nach Betriebsmodus (Heizen/Warmwasser/Kühlen)
+- COP-/Effizienz-Kennzahlen
+- Erkennung von Kompressorbetrieb und Abtauphasen
+- Entkoppelte, rausch-robuste Erfassung der Leistungsaufnahme
+- Datensparsame Speicherung mit Änderungserkennung
+- Animierte Energiefluss-Seite: Live-Schema vom Kältekreis der Außeneinheit
+  (Lüfter, Kompressor mit Hz/Strom, Heißgas, Hoch-/Niederdruck, Verdampfer-,
+  Außenrohr-, Flüssigkeitstemperatur) über den Wärmetauscher und den Wasserkreis
+  (Vorlauf/Rücklauf, Durchfluss, Spreizung) per 3-Wege-Ventil ins Haus oder in
+  den Warmwasserspeicher (mit innenliegendem Wärmetauscher, seitliche Anschlüsse);
+  fließende Animation, COP, Leistungen in Watt. Die Raumtemperatur ist das Mittel
+  aller Homematic-IP-Innensensoren. Werte live aus HeishaMon (REST + MQTT),
+  Aktualisierung alle 5 s
+
+## Warmwasser
+
+- Speichertemperatur oben/unten (Schichtung)
+- Berechnung der gespeicherten Wärmemenge
+- Einbindung von Solarthermie und Heizstab
+- Warmwasser-Betriebserkennung der Wärmepumpe
+
+## EEBUS-Fähigkeit (§14a / §9)
+
+- §14a-Bezugsüberwachung (LPC): empfangenes Limit gegen realen SteuVE-Bezug
+- Berechnung der erwarteten §14a-Mindestleistung (BNetzA-Formel mit
+  Gleichzeitigkeitsfaktor) zum Abgleich mit dem empfangenen Limit
+- §9-Einspeisebegrenzung (LPP): reale Ansteuerung mehrerer Wechselrichter mit
+  Prioritätsreihenfolge (Growatt, OpenDTU/Hoymiles)
+- Automatische Erkennung steuerbarer Wechselrichter aus den Quellen
+- Probelauf und scharfer Betrieb mit Rückfrage, Testfunktionen
+- Heartbeat-Überwachung mit Anzeige bei Ausfall (Failsafe-Werte werden
+  gespeichert, aber noch nicht selbst angewendet)
+- Push-Benachrichtigung bei Netzeingriff (ein/aus)
+- Go-Sidecar für echte Steuerbox-Kopplung, Simulator-Unterstützung zum Testen
+- Persistente Ansteuerungs- und Ereignisprotokolle
+
+## Visualisierung & Analyse
+
+- Helle und dunkle Ansicht, je Gerät wählbar oder automatisch
+
+- Anlagen-Übersichtsdiagramm mit Live-Energieflüssen
+- Stromerzeugung, Stromverbrauch, Wasserverbrauch je eigene Ansicht
+- Tagesverläufe, Monats- und Jahresstatistiken
+- Verbraucher nach Raum oder Verbrauch, mit Verlauf je Gerät und Raum (Tag, Monat, Jahr)
+- Autarkie- und Eigenverbrauchsquote
+- Konfigurierbare Diagrammfarben, anpassbare Schriftgrößen für Gesamtansicht
+  und Menü (Desktop/Mobil)
+- Statusseite mit drei Ansichten: Quellen (Ampel, Störungen, Schalter), Haus
+  (Alarm, Schloss, Rollläden, Raumklima, Licht, Klima, Lüftung) und MQTT
+- Drag-and-drop-anpassbare Kacheln
+- Größe der Bedienelemente je Gerät wählbar: Klein, Mittel oder Groß
+- Am Handy untere Leiste mit Übersicht, Strom, Wärme, Wasser, Mobilität,
+  Sicherheit und Menü; die Einträge folgen der eigenen Menüstruktur
+- Diagramme der neu gestalteten Seiten (Stromverbrauch, Stromerzeugung,
+  Speicher, Verbraucher, Börsenstrompreis, Energy Sharing, Wärmepumpe,
+  Warmwasser, Wasserverbrauch, Elektroauto, Wetter, Rückblick, Smart Meter Gateway) passen sich der Bildschirmbreite an, die Schrift bleibt lesbar
+
+## Menüstruktur (frei anpassbar)
+
+- Vordefinierte Gruppierung unter "Details": Strom (Verbraucher, Stromverbrauch,
+  Stromerzeugung, Börsenstrompreis, Speicher, Energy Sharing, Smart Meter Gateway),
+  Wärmepumpe, Wasser (Wasserverbrauch, Warmwasser), Sicherheit (Kameras,
+  Zugangskontrolle) und Mobilität (Elektroauto, Spritpreise, Ladeplaner)
+- Voll dynamischer Menü-Editor (unter Visualisierung): eigene Gruppen anlegen,
+  umbenennen und löschen; Seiten und ganze Gruppen frei zwischen Gruppen und
+  Ebenen verschieben – bis hinauf zur obersten Ebene neben "Details"; beliebige
+  Verschachtelungstiefe
+- Einzelne Einträge aus-/einblenden (per Direktlink weiter erreichbar)
+- Seiten-Beschriftungen programmseitig (Updates greifen automatisch), Gruppennamen
+  frei wählbar; Struktur serverseitig persistiert (geräteübergreifend) und in
+  Import/Export enthalten
+
+## Kosten, Tarife & Prognosen
+
+- Dynamischer Börsenstromtarif (Spotpreise) und Fixtarif
+- Vollständige Strompreiskalkulation (Beschaffung, Netzentgelt, Steuern, Umlagen,
+  Grundgebühr)
+- §14a-Netzentgeltreduzierung (Modul 1 und Modul 3 mit Hoch-/Niedriglast-Zeitfenstern)
+- Einspeisevergütung und Tageskostenberechnung
+- PV-Ertragsprognose (forecast.solar), Rest-PV-Ertrag des Tages
+- Börsenpreis-Statistiken je Jahr, mit Kalender der negativen Stunden und Jahresvergleich
+
+## Automatisierung & Benachrichtigung
+
+- Regelsystem mit Auslösern; jede Regel steht als lesbarer Satz in der Liste
+- Hinweis bei fehlenden Angaben und bei Aktionen, die nie ausgeführt würden
+- Zeitfenster auch über Mitternacht
+- Verschachtelte Bedingungslogik: Untergruppen erlauben Ausdrücke wie "(A oder B) und C" (Spotpreis, Schwellwerte, Zeitfenster, Gerätezustand)
+- Schaltaktionen mit Erkennung externer Rückschaltung
+- Vordefinierte Überwachungsregeln (z. B. Urlaub, Leckage)
+- Hue-Zustände als Regel-Bedingung (Licht an/aus, Bewegung erkannt) und
+  Hue-Leuchten als Schaltaktion
+- Gerätezustände als Bedingung: Klimaanlage, Lüftung, Luftsensor, Homematic,
+  3D-Drucker (Druckfortschritt, Restzeit, druckt), Elektroauto (Ladestand,
+  Verbindung, Ladeaktivität, Lademodus)
+- Geräte als Schaltaktion: Shelly/Tasmota, Hue, Homematic, Klima, Lüftung,
+  Alarm-Modus, Elektroauto (Lademodus/Ladelimit setzen)
+- Push-Benachrichtigungen über mehrere frei konfigurierbare ntfy-Kanäle;
+  jeder Auslöser (einzelne Regel, Anomalie-Typ, Netzbegrenzung) wird durch
+  Antippen den gewünschten Kanälen zugeordnet
+- Push-Benachrichtigungen (ntfy) für konfigurierbare Ereignisse
+- Anti-Spam-Entprellung
+
+## Anomalie-Erkennung
+
+- Eigenständiges Überwachungs-Subsystem mit kategorienbasierten Detektoren
+  (kein Anlegen pro Gerät nötig)
+- Detektoren: Ausfall von Geräten, schwacher PV-Strang, Netzbezug trotz vollem Speicher,
+  Verbrauchs-Baseline (lernt üblichen Tagesverbrauch je Verbraucher),
+  Urlaubs-Überwachung
+- Urlaubs-Detektor mit planbarem Zeitraum: erkennt Abwesenheits-Auffälligkeiten
+  über ausgewählte Verbraucher, Wasserabgabe sowie Hue-Leuchten und
+  -Bewegungsmelder (präzise Anwesenheitserkennung)
+- Transparenz: einsehbarer gelernter Normalzustand je Gerät mit Verlaufsgrafik
+- Nachvollziehbare, zum Auslösezeitpunkt eingefrorene Begründung je Anomalie
+- Dreistufiges Feedback (richtig / richtig aber unwichtig / Fehlalarm) mit
+  Persistenz
+- Regelbasierte Verbesserungsvorschläge aus dem Feedback (Ein-Klick-Übernahme),
+  transparent statt Black-Box
+- Lebenszyklus mit Quittieren, Unterdrückung andauernder Anomalien und Hysterese
+
+## Smart-Home-Steuerung (Philips Hue)
+
+- Bridge als eine Quelle mit automatisch gepflegter Untergeräte-Liste
+- Anzeige aller Leuchten und Sensoren nach Räumen auf der Statusseite
+- Direktes Schalten der Leuchten (an/aus, Helligkeit, Farbe) über die Bridge
+- Nutzung in Automatisierungsregeln (Bedingung und Aktion) und in der
+  Anomalie-/Abwesenheitserkennung
+
+## Smart-Home-Steuerung (Homematic IP)
+
+- Homematic-Zentrale (CCU3 über XML-API oder HCU über lokale API) als eine
+  Quelle mit automatisch eingelesenen Geräten und Kanälen
+- Anzeige aller Geräte (Schalter, Kontakte, Bewegungsmelder, Temperatur,
+  Feuchte) auf der Statusseite
+- Schalten von Aktoren, Rollläden (Hoch/Runter/Stopp/Position) und
+  Funktionsgruppen (z. B. etagenweise Rollladen-Bedienung)
+- Alarm-/Sicherheitssystem: Modi (unscharf/Anwesenheit/Vollschutz) anzeigen und
+  setzen, Sirene auslösen (mit Sicherheitsabfrage), Automatisierungen anzeigen
+- Nutzung in Automatisierungsregeln (Zustände als Bedingung, Schalten/Rollladen/
+  Alarm als Aktion)
+- Generisches Hub-Konzept: CCU3 und HCU als austauschbare Backends
+
+## Weitere Geräteintegrationen
+
+- Klimaanlage (Mitsubishi): Zustand (Modus, Ziel-/Raumtemperatur, Lüfter,
+  Lamellen) über MQTT lesen und steuern; auf Statusseite, in Regeln und als Kachel
+- Lüftungsanlage (Vallox): An/Aus und Lüfterstufe über MQTT lesen und steuern;
+  auf Statusseite, in Regeln und als Kachel
+- 3D-Drucker (Prusa): Druckauftrag (Fortschritt, Restzeit), Telemetrie
+  (Temperaturen, Achsen, Flow, Speed), Ein/Aus über verlinkte Steckdose; als Kachel
+- Luftsensor: PM2.5, PM10, Temperatur, Luftdruck auf Statusseite und als Kachel;
+  Tagesverlauf-Diagramm auf der Wetterseite; nutzbar in Regel-Bedingungen
+- Wetter-Dashboard: DWD-Vorhersage (über Bright Sky) für den PV-Standort,
+  je Tag Symbol, Regen, Sonnenstunden und Temperatur, aufklappbar mit allen Stunden
+
+## Elektroauto (evcc)
+
+- Eigene Quellenrolle "Elektroauto (evcc)" mit eigener Menüseite
+- Live-Status: Lademodus (Aus/PV/Min+PV/Schnell) anzeigen und umschalten,
+  Fahrzeug-Ladestand, Verbindungs-/Ladezustand, Ladeleistung, Phasenzahl
+- Übersichts-Kachel fürs Elektroauto: Ladestand, Ladeleistung, Restladezeit bis Ziel
+- Lademodi Aus/Smart/Schnell (neue evcc-API) plus "Dauerhaft laden" (off/on/once)
+- Ladelimit (Ziel-SoC), Ladestrom-Grenzen (min/max Ampere) mit kW-Anzeige,
+  Phasen-Umschaltung (auto/1-/3-phasig), prognostizierte Restdauer
+- Aktuelle Ladesitzung: geladene kWh, Dauer, Restzeit
+- Ladehistorie über evccs /api/sessions (inkl. Sonnenanteil je Sitzung):
+  - Umschaltbar Monat / Jahr / Gesamt
+  - Gestapeltes Balkendiagramm Sonne vs. Netz (pro Tag/Monat/Jahr)
+  - Monatsansicht: Detailtabelle aller Ladevorgänge (Beginn, kWh, Sonne, Kosten,
+    Dauer, Ø Leistung) mit Summenzeile
+  - Jahresansicht: Spinnendiagramm des Sonnenanteils je Monat
+  - Diagramm-Download als JPG
+
+## Energie-Rückblick ("Wrapped")
+
+- Eigene Seite mit Umschalter Jahr/Monat
+- Kennzahlen, besondere Tage und Monate, Aufteilung des Verbrauchs mit Anteil des
+  eigenen Stroms je Bereich, Energie- und CO₂-Bilanz
+- Diagramm mit Erzeugung, Verbrauch und Autarkie; Klick auf einen Monat zeigt die Tage
+- Eigene Quellenrolle "ENTSO-E REST API" für den CO₂-Netzintensitäts-Token
+- CO₂-Bilanz mit echtem Netzmix über ENTSO-E: laufende Aufzeichnung der
+  Netz-CO₂-Intensität (g/kWh) und viertelstündliche Verrechnung mit dem Netzbezug;
+  Vergangenheit aus ENTSO-E-Historie nachladbar (bis 1 Jahr); im Export/Import und
+  bei der DB-Übernahme berücksichtigt
+
+## Wärmepumpe (HeishaMon)
+
+- Anbindung wählbar: REST-API (manuelle JSON-Pfade) oder HeishaMon
+  (eingebauter Katalog aller Panasonic-Aquarea-Datenpunkte mit Einheit/Erklärung,
+  keine JSON-Pfade nötig – nur noch auswählen)
+- Feste Aufzeichnung der KPI-relevanten Kern-Datenpunkte (Heizleistung,
+  Betriebsmodus, Vor-/Rücklauf, Warmwasser, Kompressor, Volumenstrom, Abtauung)
+- Zusätzliche Datenpunkte frei zur Persistierung auswählbar (Quellenkonfig),
+  erscheinen als zuschaltbare Reihe im Messwert-Verlauf
+
+## Elektroauto-Standort (Hyundai/Kia/Genesis, Pleos / EU Data Act)
+
+- Eigene Quellenrolle: Fahrzeugdaten über die Pleos Vehicle Data API (Standort,
+  SoC, Reichweite, Kilometerstand, Lade-/Steckerstatus); Zugangsdaten (Marke,
+  Client-ID/Secret, Refresh-Token, VIN) in der Quellenkonfig
+- Erinnerung vor Ablauf des 180-Tage-Refresh-Tokens ("Gültig bis")
+- Kartenansicht (Leaflet/OSM) auf der Elektroauto-Seite: aktueller Standort als
+  hervorgehobene Stecknadel; bei aktivierter Persistierung der Positionsverlauf
+  eines Tages als verbundene Chronologie (frühere Standorte dezent)
+- Abruf alle 5 Minuten
+
+## Wärmepumpen-Steuerung (HeishaMon, Cloud-Ersatz)
+
+- Schreibsteuerung über HeishaMon (SET-Befehle), optional freischaltbar; voll
+  rückwärtskompatibel zum reinen Lesebetrieb (Parallelbetrieb zur Panasonic-Cloud)
+- Grundbetrieb-Panel: Ein/Aus, Modus, Warmwasser, Leisemodus, Zonen
+- Einstellungsprofile sichern/wiederherstellen (inkl. Heizkurve)
+- Anbindung wahlweise HeishaMon REST-JSON oder HeishaMon MQTT (Topic-Base)
+- Ist-Werte aller steuerbaren Parameter neben den Bedienelementen (aktueller Modus
+  hervorgehoben, Zahlenwerte mit "aktuell"-Anzeige), gelesen ohne Persistierung
+- Warmwasser-Boost: einmaliger Extra-Zyklus mit Zieltemperatur, danach automatisch
+  zurück in den vorherigen Modus (auch als Automatisierungs-Aktion)
+- Grafischer Heizkurven-Editor (ziehbare Punkte, auch per Finger, Live-Außentemperatur)
+- Wochen-Fahrplan, den FLUX selbst abfährt (zeitgesteuerte SET-Befehle, Catch-up,
+  Wochenbild der Laufzeiten, heutiger Tag hervorgehoben)
+- Empfehlung: nötige Laufzeit aus der Temperaturprognose; Zeitfenster für heute und
+  morgen nach Außentemperatur, PV-Ertrag, Strompreis, CO₂ oder gewichtet; Übernahme
+  in den Wochenfahrplan per Knopf oder abends automatisch
+- Option "WW→Heizen-Übergang per HeishaMon-Rule": FLUX überlässt die
+  Kompressor-Takt-Vermeidung einer nativen HeishaMon-Rule und steuert ihr nicht
+  entgegen (FLUX sendet grundsätzlich keine automatischen Soll-Ist-Korrekturen)
+- WP-Grundfunktionen (Ein/Aus, Modus, Leise, WW-Temp) als Automatisierungs-Aktionen
+- Experten-/Serviceparameter, Not-Aus (sicherer Normalzustand), Schreibprotokoll,
+  Erreichbarkeits-Warnung
+- COP-Scatterplot (COP über Außentemperatur, getrennt Heizen/Warmwasser, mit
+  Regression, R² und RMSE) im Kennzahlen-Block
+
+## Quellen, Senken, PV-Anlagen (Einstellungen)
+
+- Quellen nach Bereichen gruppiert, mit Suche; je Rolle nur die nötigen Eingaben
+- Änderungen gelten erst nach „Speichern“, mit Rückfrage beim Verlassen der Seite
+  und bei zwischenzeitlicher Änderung an anderer Stelle
+- Passwörter, Token und Schlüssel sind verdeckt und lassen sich einblenden
+- Zuordnungen (PV-Quellen zu Anlagen, Werte zu Topics) ohne Ziehen, auch am Handy
+
+## Externer Zugriff / Integrationen
+
+- HTTP-Trigger: beliebige Automatisierungsregel per GET/POST /api/trigger auslösen
+  (optional per Token), z.B. für Taster (ESP32), Shortcuts, Node-RED
+- Externes-HEMS-Senke: Publish ausgewählter Größen per MQTT an externen ODER
+  FLUX-internen Broker; optional Home-Assistant-MQTT-Discovery (Auto-Sensoren);
+  Warmwassertemperatur als Größe verfügbar
+- ESP32-C3-Referenzfirmware (0.42" OLED): zeigt Warmwassertemperatur, Taster löst
+  WW-Boost-Regel aus, OTA-Updates (Arduino IDE + Web-Updater)
+
+## Spritpreise (MTS-K)
+
+- Eigene Quellenrolle "Spritpreise (MTS-K / Tankerkönig)": aktuelle Preise
+  (Super E5, E10, Diesel) mehrerer Tankstellen per Tankerkönig-API (amtliche
+  MTS-K-Daten, CC BY 4.0); API-Key und mehrere Tankstellen-UUIDs in der Quellenkonfig
+- Live-Kachel und eigene Seite "Spritpreise" (je Tankstelle ein Block mit Name)
+- Optionale lokale Persistierung für Tages-/Wochen-/Monatsverlauf (Chart) mit
+  tiefstem, mittlerem und höchstem Preis und der meist günstigsten Stunde
+- In Automatisierungsregeln nutzbar (Bedingung "Spritpreis unter/über Schwelle",
+  z. B. Push bei Unterschreitung eines Zielpreises)
+
+## Ladeplaner (Mobilität)
+
+- Eigene Seite "Ladeplaner" unter Details → Mobilität: plant das günstigste
+  Schnellladen des E-Autos über mehrere Tage
+- Eingaben: Ladebedarfe (je Termin in kWh oder km), Anbieter/Tarife (regulärer
+  und befristeter kWh-Preis), Abo-Tarife (Grundgebühr gegen günstigeren Preis,
+  Mindestlaufzeit, Buchungsfenster), Aktionen (Rabatt je Vorgang, Cashback je
+  kWh, gestaffelter Startbonus), Guthaben und Gutscheine (Pool/je-Vorgang,
+  Auto-Verrechnung, Gültigkeit)
+- Guthaben nach Erwerbsart: „vorhanden" (bereits im Besitz, auch vergünstigt
+  gekauft) ist ein wiederverwendbarer Vermögenswert mit realem Preis je Einheit
+  (bezahlter Preis / Gesamtwert). Der Solver setzt es nur ein, wenn Laden sonst
+  teurer wäre als dieser Preis; andernfalls bleibt es für künftige Szenarien
+  erhalten. Nur der tatsächlich eingesetzte Anteil zählt mit seinem Preis zu den
+  Gesamtkosten (der Solver minimiert so echtes Geld). „kaufbar" (z. B. über
+  Corporate Benefits): der Planer entscheidet anhand des Kaufpreises, ob sich der
+  Kauf überhaupt lohnt – der Kaufpreis fließt dann als echte Ausgabe in die Kosten ein
+- Guthaben mit Gültigkeits-/Ablaufdatum (gültig von/bis); verfallendes
+  Restguthaben wird im Ergebnis ausgewiesen
+- Bereits getätigte Ladevorgänge festhaltbar; nur der Restbedarf wird weitergeplant.
+  Bestätigte externe Ladevorgänge erscheinen zusätzlich in der Ladehistorie der
+  Elektroauto-Seite (eigene Farbe „Unterwegs", ohne Sonne/Netz-Aufteilung)
+- Am Handy getrennte Ansichten „Plan“ und „Angaben“, am Desktop nebeneinander;
+  fällige Ladestopps lassen sich im Plan als geladen eintragen
+- Optimierung als gemischt-ganzzahliges Modell (MILP) im FLUX-Backend mit dem
+  bereits vorhandenen HiGHS-Solver (nicht im Browser eingebettet)
+- Ergebnis: kostenminimaler Plan (wann/wo/womit laden), Abo-Empfehlung, Ersparnis,
+  Ø-Preis, Umgang mit verfallendem Restguthaben; mehrere Szenarien vergleichbar
+- Einstellungen werden serverseitig in FLUX persistiert (geräteübergreifend) und
+  sind in Import/Export enthalten
+
+## Zugangskontrolle
+
+- RFID/PIN-Reader (Wiegand) über MQTT als eigene Quellenrolle
+- Whitelist gültiger Tags/PINs mit Gültigkeitszeiten (Wochentage, Tageszeit-
+  Fenster, Ablaufdatum)
+- Frei zuordenbare Aktionen je Tag/PIN (Regel auslösen, Aktor schalten,
+  Alarm-Modus, Nachricht) – dieselben Aktionstypen wie in Regeln
+- Änderungen werden erst mit „Speichern“ wirksam; PINs sind verdeckt, bis man sie
+  einblendet
+- Automatisches LED/Buzzer-Feedback an den Reader (ok/denied)
+- Protokoll aller Ereignisse mit Ergebnis; Übernahme gelesener Werte in die
+  Whitelist per Klick
+
+## Datenpersistierung (je Gerät wählbar)
+
+- Für Geräte-Quellen (Luftsensor, Lüftung, Drucker, Klimaanlage, Homematic, Hue)
+  einzeln wählbar, welche Datenpunkte mit Zeitstempel aufgezeichnet werden
+- Optionale hochaufgelöste Energiemessung je Gerät (entkoppelt, wie bei der
+  Wärmepumpe)
+- Generische device_data/device_power-Struktur; die Wärmepumpe nutzt denselben
+  Mechanismus
+- Auswahl als Obermenge aus aktuell eingehenden und bereits gespeicherten
+  Datenpunkten
+
+## Schnellstart-Kacheln (Übersichtsseite)
+
+- Frei konfigurierbare Kacheln auf der Übersicht: Automatisierungsregeln,
+  Schalter (Shelly/Tasmota, auch Gen1), Hue-Leuchten, Homematic-Geräte/-Gruppen,
+  Alarm-Modus, Klimaanlage, Lüftung, 3D-Drucker, Luftsensor
+- Szenen-Kacheln: mehrere Aktionen als Sammelaktion mit einem Klick
+- Ordner zum Bündeln von Kacheln, per „Eintauchen" navigierbar
+- Drag-and-drop-Anordnung, serverseitig gespeichert
+
+## Energy Sharing (§42c)
+
+- Erfassung und Bilanzierung von geteilter Energie mit Sharing-Partnern
+- Dynamischer und statischer Sharing-Modus
+- Wirtschaftlichkeitsanalyse gegenüber klassischer Einspeisung, Speicherverluste mit
+  gemessenem Wirkungsgrad berücksichtigt
+- Auswertungen bleiben erhalten, wenn ein Abnehmer deaktiviert wird
+- Bereitstellung von Daten an externe HEMS (extHems) per MQTT
+
+## Datenverwaltung & Betrieb
+
+- Lokale SQLite-Datenbank, datensparsame Speicherung (Änderungserkennung,
+  Ringpuffer)
+- Automatische DB-Migration aus Vorversionen
+- Vollständiger Konfigurations-Export/-Import
+- Datenexport für externe Auswertung
+- Automatische Start-/Update-Skripte (inkl. Sidecar-Start und SKI-Übernahme)
+- Läuft lokal, ohne Cloud-Zwang
+
+## Zugriff, Bereitstellung & Updates
+
+- Zugriffsschutz mit einem Passwort, Anmeldung je Gerät, Übersicht und Abmeldung einzelner Geräte
+- Eigene Schlüssel für Taster und Programme mit drei Rechten: Regeln auslösen, Messwerte lesen, alles
+- Hinweis auf neue Versionen (abschaltbar), Aktualisierung mit einem Aufruf und Prüfsumme
+- Betrieb direkt mit Node.js oder als Container (Intel/AMD und ARM, z. B. Raspberry Pi)
+
+## Dokumentation & Hilfestellungen
+
+- Ausführliche README mit Installations- und Betriebsanleitung
+- Kontextbezogene Hilfeseiten in der Oberfläche
+- Vollständige API-Dokumentation (alle Endpunkte)
+- Schritt-für-Schritt-Anleitung für EEBUS-Simulatortests
+- Open Source unter MIT-Lizenz, mit Drittanbieter-Lizenzübersicht und
+  transparentem KI-/Haftungshinweis

@@ -1,0 +1,24 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Bitte keine Passwörter, Tokens, Standortdaten oder Seriennummern eintragen. Sicherheitslücken bitte nicht hier melden, siehe SECURITY.md.
+  - type: textarea
+    id: was
+    attributes: { label: Was ist passiert, description: "Und was hättest du erwartet?" }
+    validations: { required: true }
+  - type: textarea
+    id: schritte
+    attributes: { label: Wie lässt es sich nachstellen }
+  - type: input
+    id: version
+    attributes: { label: FLUX-Version, description: "Steht unten im Menü", placeholder: v741 }
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes: { label: Betriebssystem und Betriebsart, placeholder: "macOS, direkt oder Raspberry Pi, Docker" }
+  - type: textarea
+    id: log
+    attributes: { label: Meldungen, description: "Hilfe, Debugging oder die Ausgabe im Terminal", render: text }

@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+import type { MqttFelder } from "./MqttZugang";
+
+// Datenmodell der Quellen (Spiegel von SourceConfig im Server) und Beschreibung
+// der Rollen. Welche Eingaben eine Rolle braucht, steht hier als Daten; gezeichnet
+// werden sie in QuellenDetail.
+
+export type Metric = "power" | "energyTotal" | "energyReturnTotal" | "gridInTotal" | "gridOutTotal" | "soc" | "voltage" | "temperature" | "rate" | "connected" | "info";
+export interface SourceField { metric: Metric; jsonPath: string; label: string; unit: string; scale?: number; valueType?: "number" | "bool" | "string" }
+export interface Quelle extends MqttFelder {
+  id: string; label: string; role: string; url: string; enabled: boolean; intervalSec: number; timeoutMs: number; fields: SourceField[];
+  deviceType?: string; icon?: string; room?: string; connection?: "rest" | "mqtt" | "udp" | "modbus"; authType?: "none" | "bearer"; bearerToken?: string; mqttTopic?: string;
+  modbusPort?: number; modbusUnitId?: number; modbusModel?: string; acModel?: string; acUdpPort?: number;
+  zendureAppKey?: string; zendureSerial?: string; zendureMaxChargeW?: number; zendureMaxDischargeW?: number;
+  powerCorrections?: Array<{ sourceId: string; sign: "+" | "-" }>; powerSourceId?: string; subordinateOf?: string; pvTarget?: "ac" | "dc"; energySource?: "counter" | "integrated";
+  emuProfile?: string; jahresverbrauch?: number; erzeugungsProfile?: string; kwp?: number;
+  dcLinkedPv?: string; dcLinkedBatteryOut?: string; dcLinkedCharger?: string;
+  hubTyp?: "ccu3" | "hcu"; heishaMqttBase?: string; heishaMqttIntern?: boolean; heishaNames?: string[]; heishaControlEnabled?: boolean; heishaSerie?: string; heishaZonen?: number; heishaExternerUebergang?: boolean;
+  wpAnbindung?: "rest" | "heishamon" | "heishamon-mqtt"; wpStandbyW?: number; wpPumpeKennlinie?: Array<{ lMin: number; watt: number }>;
+  persistLabels?: string[]; persistPower?: boolean; geraeteMqttExtern?: boolean; geraeteMqttHost?: string; geraeteMqttPort?: number; geraeteMqttTopic?: string; readerTopicBase?: string;
+  pleosPersistPos?: boolean; entsoeToken?: string; extraLinks?: Array<{ url: string; label: string }>; switchable?: boolean;
+  [k: string]: unknown;
+}
+
+export interface Eingabe { art: "text" | "geheim" | "zahl" | "wahl" | "haken" | "datum" | "lang"; f: string; l: string; p?: string; h?: string; std?: string | number | boolean; min?: number; max?: number; o?: Array<[string, string]>; pflicht?: boolean }
+export interface Rolle {
+  v: string; l: string; gruppe: string;
+  geraet?: boolean;          // eigene Anbindung, keine frei definierbaren Felder
+  info?: string; felder?: (s: Quelle) => Eingabe[];
+  mqtt?: boolean;            // spricht über den eingebauten oder einen externen Broker
+  aufzeichnen?: boolean; leistungImmer?: boolean; test?: boolean; raum?: boolean;
+}
+const text = (f: string, l: string, p?: string, h?: string): Eingabe => ({ art: "text", f, l, p, h });
+const geheim = (f: string, l: string, p?: string): Eingabe => ({ art: "geheim", f, l, p });
+const zahl = (f: string, l: string, std?: number, x: Partial<Eingabe> = {}): Eingabe => ({ art: "zahl", f, l, std, ...x });
+const wahl = (f: string, l: string, std: string, o: Array<[string, string]>): Eingabe => ({ art: "wahl", f, l, std, o });
+
+export const GRUPPEN = ["Netz und Erzeugung", "Speicher", "Verbraucher", "Haus und Geräte", "Dienste und Hilfswerte"];
+const [NETZ, SPEICHER, VERBRAUCHER, HAUS, DIENSTE] = GRUPPEN;
+export const ROLLEN: Rolle[] = [
+  { v: "grid", l: "Netzanschluss", gruppe: NETZ, info: "Der Hauszähler. Mehrere Netz-Quellen sind erlaubt, aber Leistung, Bezugszähler und Einspeisezähler dürfen jeweils nur von einer aktiven Quelle kommen." },
+  { v: "pv", l: "PV-Erzeugung", gruppe: NETZ },
+  { v: "smgw", l: "Smart Meter Gateway", gruppe: NETZ, geraet: true,
+    info: "Liest die Messwerte des intelligenten Messsystems über die HAN-Schnittstelle. Zugangsdaten und Adresse vergibt der Messstellenbetreiber auf Anfrage. Verbinde die mit „HAN“ beschriftete Buchse mit deinem Netz. Die Werte dienen nur der Anzeige. Wähle das Intervall nicht unter 60 Sekunden, viele Gateways sperren sonst.",
+    felder: (s) => [wahl("smgwVariant", "Gerät", "ppc", [["ppc", "PPC oder EMH CASA"], ["theben", "Theben CONEXA 3.0"], ["generic", "anderes (BSI-XML oder JSON)"]]), text("smgwHost", "Adresse", "192.168.1.200"), zahl("smgwPort", "HTTPS-Port", 443), text("smgwUser", "Benutzername", "vom Messstellenbetreiber"), geheim("smgwPassword", "Passwort"), text("smgwPath", "Pfad", s.smgwVariant === "theben" ? "/smgw/m2m/" : "/cgi-bin/hanservice.cgi", "leer: Standard des Geräts"), { art: "haken", f: "smgwRejectUnauthorized", l: "Zertifikat prüfen (meist aus, da selbst signiert)" }] },
+  { v: "gridEmu", l: "Netzanschluss, simuliert", gruppe: NETZ, info: "Simuliert einen Haushalt aus Lastprofil und Erzeugungsprofil. Es wird kein Gerät abgefragt." },
+  { v: "grid42c", l: "Abnehmer nach § 42c", gruppe: NETZ, info: "Zähler eines Abnehmers im Energy Sharing." },
+  { v: "grid42cEmu", l: "Abnehmer nach § 42c, simuliert", gruppe: NETZ, info: "Simuliert den Bezug eines Abnehmers aus einem Lastprofil, skaliert auf den Jahresverbrauch. Es wird kein Gerät abgefragt." },
+  { v: "acBattery", l: "AC-Speicher", gruppe: SPEICHER, raum: true },
+  { v: "dcBattery", l: "DC-Speicher", gruppe: SPEICHER, info: "Ein DC-Speicher misst nicht selbst. Seine Werte stammen aus den verknüpften Quellen. Ist eine davon schaltbar, erscheint ihr Schalter auf der Speicherseite." },
+  { v: "batteryOut", l: "Batterie-Einspeisung", gruppe: SPEICHER, raum: true, info: "Misst, was eine Batterie ins Haus einspeist. Ein Zähler, der nur einspeisen kann, braucht die Felder Leistung und Energie gesamt. Misst er in beide Richtungen, füge Energie Rückspeisung hinzu, dann zählt nur die Rückrichtung als Einspeisung und der Rest als Hausverbrauch." },
+  { v: "batteryIn", l: "Batterie-Netzladung", gruppe: SPEICHER, raum: true },
+  { v: "consumer", l: "Verbraucher", gruppe: VERBRAUCHER, raum: true },
+  { v: "evcc", l: "Wallbox über evcc", gruppe: HAUS, geraet: true, aufzeichnen: true, leistungImmer: true, info: "Zeigt und steuert auf der Seite „Elektroauto“ Lademodus, Ladestand und Limit einer evcc-Instanz.", felder: () => [text("evccHost", "Adresse und Port", "192.168.1.130:7070"), zahl("evccLoadpoint", "Ladepunkt", 1, { min: 1 })] },
+  { v: "pleosVehicle", l: "Elektroauto (Hyundai, Kia, Genesis)", gruppe: HAUS, geraet: true, info: "Liest Fahrzeugdaten über die Pleos-Schnittstelle, eine Steuerung ist nicht möglich. Erzeuge auf pleos.ai einen API-Schlüssel vom Typ „My Vehicle“. Er läuft ab: Mit dem Ablaufdatum erinnert dich FLUX rechtzeitig.",
+    felder: () => [wahl("pleosBrand", "Marke", "hyundai", [["hyundai", "Hyundai"], ["kia", "Kia"], ["genesis", "Genesis"]]), text("pleosClientId", "Client-ID"), geheim("pleosClientSecret", "Client-Secret"), text("pleosVin", "Fahrgestellnummer", "wird sonst ermittelt"), { art: "datum", f: "pleosValidUntil", l: "Schlüssel gültig bis" }] },
+  { v: "waterTank", l: "Warmwasserspeicher", gruppe: HAUS, info: "Lege genau zwei Temperaturfelder in °C an: zuerst die obere, dann die untere Speichertemperatur." },
+  { v: "water", l: "Wasserzähler", gruppe: HAUS },
+  { v: "ccuHub", l: "Homematic-Zentrale", gruppe: HAUS, geraet: true,
+    info: "Liest alle Geräte der Zentrale ein. Eine CCU3 braucht das Zusatzprogramm XML-API. Bei der HCU erzeugst du Token und Geräte-ID per Knopfdruck an der Zentrale, die Schritte stehen in der Hilfe.",
+    felder: (s) => [wahl("hubTyp", "Zentrale", "ccu3", [["ccu3", "CCU3"], ["hcu", "Home Control Unit (HCU)"]]), text("ccuHost", "Adresse", "192.168.1.150"), zahl("ccuPort", "Port", 80), ...(s.hubTyp === "hcu" ? [geheim("hcuAuthToken", "Token"), text("hcuSgtin", "Geräte-ID (SGTIN)", "ohne Bindestriche"), geheim("hcuDoorLockPin", "PIN des Türschlosses", "nur falls vergeben")] : [])] },
+  { v: "hueBridge", l: "Philips Hue Bridge", gruppe: HAUS, geraet: true, aufzeichnen: true, info: "Liest alle Leuchten und Sensoren der Bridge ein, verwaltet werden sie weiter in der Hue-App. Den Schlüssel erzeugst du einmalig per Knopfdruck an der Bridge, die Schritte stehen in der Hilfe.", felder: () => [text("hueBridgeHost", "Adresse", "192.168.1.140"), geheim("hueAppKey", "Schlüssel (Application-Key)")] },
+  { v: "mitsubishiAc", l: "Klimaanlage Mitsubishi", gruppe: HAUS, geraet: true, mqtt: true, aufzeichnen: true, info: "Anbindung über mitsubishi2MQTT. FLUX liest <Topic>/settings und <Topic>/state und steuert über <Topic>/…/set.", felder: () => [text("geraeteMqttTopic", "Basis-Topic", "mitsubishi2mqtt")] },
+  { v: "vallox", l: "Lüftungsanlage Vallox", gruppe: HAUS, geraet: true, mqtt: true, aufzeichnen: true, info: "Anbindung über valloxesp. FLUX liest <Topic>/state und <Topic>/temp und steuert über <Topic>/set.", felder: () => [text("geraeteMqttTopic", "Basis-Topic", "vallox")] },
+  { v: "airSensor", l: "Luftsensor", gruppe: HAUS, geraet: true, aufzeichnen: true, test: true, info: "Liest Feinstaub, Temperatur und Luftdruck über die lokale Schnittstelle des Sensors.", felder: () => [text("airHost", "Adresse", "192.168.1.190")] },
+  { v: "securitySpy", l: "Kameras (SecuritySpy)", gruppe: HAUS, geraet: true, info: "Schalte in SecuritySpy unter Einstellungen, Web den HTTP-Server ein. Danach erscheint im Menü die Seite „Kameras“.", felder: () => [text("ssHost", "Adresse", "192.168.1.185"), zahl("ssPort", "Port", 8000), text("ssUser", "Benutzername"), geheim("ssPass", "Passwort")] },
+  { v: "accessReader", l: "Zugangskontrolle (RFID, PIN)", gruppe: HAUS, geraet: true, mqtt: true, info: "Empfängt Karten und PINs über <Topic>/card, /pin und /status und antwortet über /cmd. Berechtigungen verwaltest du auf der Seite „Zugangskontrolle“.", felder: () => [text("readerTopicBase", "Basis-Topic", "zutritt/reader")] },
+  { v: "prusa", l: "3D-Drucker Prusa", gruppe: HAUS, geraet: true, aufzeichnen: true, test: true, info: "Liest Druckauftrag und Zustand über PrusaLink. Passwort oder API-Key stehen in den PrusaLink-Einstellungen des Druckers.",
+    felder: (s) => [text("prusaHost", "Adresse", "192.168.1.180"), wahl("prusaAuth", "Anmeldung", "digest", [["digest", "Benutzer und Passwort"], ["apikey", "API-Key"]]), ...(s.prusaAuth === "apikey" ? [geheim("prusaApiKey", "API-Key")] : [{ ...text("prusaUser", "Benutzername", "maker"), std: "maker" }, geheim("prusaPass", "Passwort")])] },
+  { v: "weather", l: "Wetter (DWD)", gruppe: DIENSTE, geraet: true, info: "Stündliche Vorhersage des Deutschen Wetterdienstes über Bright Sky. Trage Koordinaten oder eine Stationskennung ein, die Kennung hat Vorrang. Ohne diese Quelle gilt der Standort der PV-Anlagen.", felder: () => [zahl("wetterLat", "Breitengrad", undefined, { p: "53,1435", min: -90, max: 90 }), zahl("wetterLon", "Längengrad", undefined, { p: "8,2146", min: -180, max: 180 }), text("wetterStationId", "Stationskennung", "01526")] },
+  { v: "entsoe", l: "CO₂ im Netzstrom (ENTSO-E)", gruppe: DIENSTE, geraet: true, info: "Liefert die CO₂-Intensität des deutschen Netzstroms für den Rückblick. Lege auf transparency.entsoe.eu ein kostenloses Konto an, lass es per E-Mail an transparency@entsoe.eu mit dem Betreff „Restful API access“ freischalten und erzeuge dann in den Kontoeinstellungen ein Token.", felder: () => [geheim("entsoeToken", "Token")] },
+  { v: "fuel", l: "Spritpreise (Tankerkönig)", gruppe: DIENSTE, geraet: true, info: "Aktuelle Preise der Markttransparenzstelle. Den Schlüssel bekommst du kostenlos auf tankerkoenig.de, dort findest du auch die Kennungen der Tankstellen.", felder: (s) => [geheim("fuelApiKey", "API-Schlüssel"), { art: "lang", f: "fuelStationIds", l: "Kennungen der Tankstellen", h: "eine je Zeile", std: (s.fuelStationId as string) ?? "" }, { art: "haken", f: "fuelPersist", l: "Preise lokal speichern, für den Verlauf" }] },
+  { v: "helper", l: "Hilfswert", gruppe: DIENSTE, info: "Beliebiger Wert für die Anzeige, für Formeln und Regeln. Er zählt nicht in die Energiebilanz." },
+];
+export const rolle = (v: string): Rolle => ROLLEN.find((r) => r.v === v) ?? { v, l: v, gruppe: DIENSTE };
+export const istEmu = (v: string) => v === "grid42cEmu" || v === "gridEmu";
+
+// Tatsächliche Anbindung. Ältere Marstek-Speicher ohne Angabe gelten als UDP.
+export function anbindung(s: Quelle): string {
+  if (s.deviceType === "heatpump") return s.wpAnbindung ?? "rest";
+  return s.connection ?? (s.role === "acBattery" && (s.acModel ?? "marstek-venus") === "marstek-venus" ? "udp" : "rest");
+}
+export const freieAnbindung = (s: Quelle) => !istEmu(s.role) && s.role !== "dcBattery" && !rolle(s.role).geraet;
+export const freieFelder = (s: Quelle) => freieAnbindung(s) && !(s.deviceType === "heatpump" ? anbindung(s) !== "rest" : s.role === "acBattery" && ["udp", "modbus"].includes(anbindung(s)));
+export const hatIntervall = (s: Quelle) => !["dcBattery", "entsoe", "weather"].includes(s.role);
+export const darfVerknuepfen = (s: Quelle) => !!s.powerSourceId || !!s.subordinateOf || (!istEmu(s.role) && !["entsoe", "weather", "fuel", "pleosVehicle", "smgw", "ccuHub", "hueBridge", "securitySpy"].includes(s.role));
+
+export const GROESSEN: Array<[Metric, string]> = [["power", "Leistung"], ["energyTotal", "Energie gesamt"], ["energyReturnTotal", "Energie Rückspeisung"], ["gridInTotal", "Zähler Netzbezug"], ["gridOutTotal", "Zähler Einspeisung"], ["soc", "Ladestand"], ["voltage", "Spannung"], ["temperature", "Temperatur"], ["rate", "Durchfluss oder Rate"], ["connected", "Verbunden"], ["info", "nur Anzeige"]];
+export const leeresFeld = (): SourceField => ({ metric: "power", jsonPath: "", label: "", unit: "W", valueType: "number" });
+export const neueQuelle = (): Quelle => ({ id: "quelle_" + Math.random().toString(36).slice(2, 8), label: "Neue Quelle", role: "consumer", url: "http://", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: [leeresFeld()] });
+export function rolleWechseln(s: Quelle, role: string): Partial<Quelle> {
+  const p: Partial<Quelle> = { role };
+  if ((role === "fuel" || role === "pleosVehicle") && (s.intervalSec ?? 5) < 60) p.intervalSec = 300;
+  if (role === "waterTank" && (s.fields ?? []).filter((f) => f.unit === "°C").length < 2) p.fields = ["oben", "unten"].map((x) => ({ metric: "temperature" as Metric, jsonPath: "", label: `Temperatur ${x}`, unit: "°C" }));
+  return p;
+}
+// Leistung und Zählerstände des Netzes dürfen nur aus einer aktiven Quelle kommen.
+export function netzKonflikt(l: Quelle[]): string | null {
+  const a = l.filter((s) => s.role === "grid" && s.enabled), hat = (s: Quelle, m: Metric) => (s.fields ?? []).some((f) => f.metric === m);
+  for (const [name, test] of [["die Leistung", (s: Quelle) => hat(s, "power") || !!s.powerSourceId], ["den Zähler für Netzbezug", (s: Quelle) => hat(s, "gridInTotal")], ["den Zähler für Einspeisung", (s: Quelle) => hat(s, "gridOutTotal")]] as Array<[string, (s: Quelle) => boolean]>) {
+    const t = a.filter(test); if (t.length > 1) return `Mehrere aktive Netz-Quellen liefern ${name}: ${t.map((s) => s.label).join(" und ")}. Stelle das Feld bei allen bis auf eine auf „nur Anzeige“.`;
+  }
+  return null;
+}

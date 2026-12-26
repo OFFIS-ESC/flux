@@ -1,0 +1,11 @@
+name: Idee vorschlagen
+description: Neue Funktion oder neues Gerät
+labels: [enhancement]
+body:
+  - type: textarea
+    id: ziel
+    attributes: { label: Was möchtest du erreichen }
+    validations: { required: true }
+  - type: textarea
+    id: idee
+    attributes: { label: Wie könnte das aussehen, description: "Bei neuen Geräten hilft ein Link zur Beschreibung der Schnittstelle." }

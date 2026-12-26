@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+import { useEffect, useState } from "react";
+import { nf } from "./chartUtils";
+import { ChartDownloadButton } from "./ChartDownloadButton";
+import { Karte, Legende, useAusblenden } from "./ui/Bausteine";
+import { StreuDiagramm } from "./ui/Diagramm";
+import { useZeitraum } from "./ui/zeitraum";
+
+interface Punkt { ts: string; autarkie: number; solar: number; cloudCover: number | null; verbrauch: number; ladeKwh: number; geladen: boolean; }
+
+export function AutarkieStrahlung() {
+  const { von, bis, wahl } = useZeitraum(["saison", "monat", "woche", "tag"], "monat");
+  const [pts, setPts] = useState<Punkt[]>([]);
+  const [aus, toggle] = useAusblenden();
+  useEffect(() => {
+    let ab = false;
+    fetch(`/api/waermepumpe/autarkie-strahlung?von=${von}&bis=${bis}`).then((r) => r.json()).then((j) => { if (!ab && j.ok) setPts(j.punkte ?? []); }).catch(() => {});
+    return () => { ab = true; };
+  }, [von, bis]);
+
+  // Stunden mit paralleler Autoladung getrennt: die Ladung dominiert dort den
+  // Verbrauch, die Autarkie wirkt künstlich niedrig.
+  const reihen = [
+    { id: "ohne", label: "ohne Autoladung", farbe: "#1f8478", p: pts.filter((p) => !p.geladen) },
+    { id: "mit", label: "mit Autoladung", farbe: "#d9622f", p: pts.filter((p) => p.geladen) },
+  ].filter((r) => r.p.length > 0);
+
+  return (
+    <Karte titel="Autarkie und Sonneneinstrahlung" zusatz="Autarkie in %" rechts={<>{wahl}<ChartDownloadButton dateiname="autarkie-sonneneinstrahlung" /></>}
+      info={<p>Jeder Punkt ist eine Stunde mit Sonneneinstrahlung: die Globalstrahlung gegen den Anteil des Hausverbrauchs, der aus PV und Speicher kam. Stunden, in denen gleichzeitig das Auto lud, haben eine eigene Farbe und lassen sich über die Legende ausblenden.</p>}>
+      {pts.length === 0 ? <div className="ui-leer">Für diesen Zeitraum liegen noch keine Stundenwerte vor.</div> : (
+        <>
+          <StreuDiagramm beschreibung="Autarkie je Stunde über der Globalstrahlung" xName="Globalstrahlung" xEinheit="W/m²" xAb0 yMax={100}
+            reihen={reihen.filter((r) => !aus.has(r.id)).map((r) => ({ id: r.id, label: r.label, farbe: r.farbe, punkte: r.p.map((p) => ({
+              x: p.solar, y: Math.max(0, Math.min(100, p.autarkie)),
+              titel: `${new Date(p.ts).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit" })}`,
+              zeilen: [{ label: "Autarkie", wert: `${nf(p.autarkie, 0)} %` }, { label: "Strahlung", wert: `${nf(p.solar, 0)} W/m²` }, { label: "Verbrauch", wert: `${nf(p.verbrauch, 2)} kWh` },
+                ...(p.geladen ? [{ label: "Auto geladen", wert: `${nf(p.ladeKwh, 2)} kWh` }] : [])] })) }))} />
+          <Legende aus={aus} onToggle={toggle} eintraege={reihen.map((r) => ({ id: r.id, label: r.label, farbe: r.farbe, wert: `${r.p.length} h` }))} />
+        </>
+      )}
+    </Karte>
+  );
+}

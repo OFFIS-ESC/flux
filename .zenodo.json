@@ -1,0 +1,28 @@
+{
+  "title": "FLUX – Home Energy Intelligence",
+  "upload_type": "software",
+  "description": "<p>FLUX ist ein selbst betriebenes Heimenergiemanagement-System. Es erfasst alle Energieflüsse eines Haushalts in viertelstündlicher Auflösung, bewertet Stromtarife, Einspeisung, § 14a EnWG und Energy Sharing nach § 42c EnWG und steuert Batteriespeicher, Wärmepumpe, Wallbox und schaltbare Verbraucher.</p><p><em>FLUX is a self-hosted home energy management system. It records and visualises all energy flows of a household in 15-minute resolution, evaluates tariffs, feed-in and energy sharing under German regulation, and controls batteries, heat pumps, EV charging and switchable loads.</em></p><p>Förderung: Entstanden im Rahmen des Forschungsprogramms „Transformation des Energiesystems Niedersachsen“ (TEN.efzn), gefördert mit Mitteln aus zukunft.niedersachsen, und im Forschungsprojekt ENaQ2 (Förderkennzeichen 03EN311), gefördert durch das Bundesministerium für Wirtschaft und Energie aufgrund eines Beschlusses des Deutschen Bundestages.</p>",
+  "creators": [
+    {
+      "name": "Rosinger, Sven",
+      "affiliation": "OFFIS e.V. – Institut für Informatik, Oldenburg, Germany",
+      "orcid": "0009-0004-4948-3135"
+    }
+  ],
+  "access_right": "open",
+  "license": "mit",
+  "language": "deu",
+  "keywords": [
+    "home energy management system",
+    "HEMS",
+    "energy sharing",
+    "smart home",
+    "battery storage",
+    "heat pump",
+    "photovoltaics",
+    "dynamic tariffs",
+    "EEBUS",
+    "§ 14a EnWG",
+    "§ 42c EnWG"
+  ]
+}

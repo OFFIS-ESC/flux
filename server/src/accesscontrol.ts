@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Zugangskontrolle Schritt 2: Whitelist-Prüfung, Aktions-Auslösung, Feedback.
+//
+// Hängt sich in den Ereignis-Hook des Reader-Moduls (Schritt 1). Für jedes
+// empfangene card/pin-Ereignis wird geprüft, ob eine passende, aktive und aktuell
+// gültige Berechtigung existiert. Wenn ja: Aktionen + Regeln auslösen, "ok"-
+// Feedback senden. Wenn nein: "denied"-Feedback. Das Protokoll wird um Ergebnis
+// und Klartext-Namen ergänzt.
+
+import type { AccessEntry } from "./types.js";
+import type { SourceConfig } from "./sources.js";
+import * as db from "./db.js";
+import { setAccessEreignisHook, sendeFeedback } from "./accessreader.js";
+
+// Callback zum Ausführen einer RuleAction (wird von index.ts gesetzt, damit die
+// vorhandene Aktions-Ausführung der Regeln wiederverwendet wird).
+// triggerId: Auslöser-ID für das Kanal-Routing der Push-Nachrichten. Für die
+// Zugangskontrolle "access:<entryId>", damit sich die Push-Nachrichten je Tag/PIN
+// in den Benachrichtigungen einzelnen Kanälen zuordnen lassen.
+type AktionRunner = (action: any, triggerId?: string) => Promise<void> | void;
+let aktionRunner: AktionRunner | null = null;
+export function setAccessAktionRunner(fn: AktionRunner): void { aktionRunner = fn; }
+
+// Callback zum Auslösen einer Regel per ID (wie /api/rules/:id/trigger).
+type RegelTrigger = (ruleId: string) => Promise<void> | void;
+let regelTrigger: RegelTrigger | null = null;
+export function setAccessRegelTrigger(fn: RegelTrigger): void { regelTrigger = fn; }
+
+// Prüft, ob eine Berechtigung JETZT zeitlich gültig ist.
+function zeitlichGueltig(e: AccessEntry, jetzt: Date): boolean {
+  if (e.ablauf) {
+    // Ablaufdatum inklusive: bis Ende des Tages gültig.
+    const ab = new Date(e.ablauf + "T23:59:59");
+    if (!Number.isNaN(ab.getTime()) && jetzt > ab) return false;
+  }
+  if (e.wochentage && e.wochentage.length > 0) {
+    if (!e.wochentage.includes(jetzt.getDay())) return false;
+  }
+  if (e.vonUhr || e.bisUhr) {
+    const min = jetzt.getHours() * 60 + jetzt.getMinutes();
+    const parse = (s?: string) => { if (!s) return null; const [h, m] = s.split(":").map(Number); return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0); };
+    const von = parse(e.vonUhr); const bis = parse(e.bisUhr);
+    if (von != null && bis != null) {
+      // Fenster, ggf. über Mitternacht (von > bis).
+      if (von <= bis) { if (min < von || min > bis) return false; }
+      else { if (min < von && min > bis) return false; }
+    } else if (von != null) { if (min < von) return false; }
+    else if (bis != null) { if (min > bis) return false; }
+  }
+  return true;
+}
+
+// Default-Zeitfenster für die PIN-Eingabe nach dem Tag (Kombi-Modus).
+const KOMBI_TIMEOUT_SEK_DEFAULT = 8;
+
+// Offene Kombi-Anforderung je Reader-Quelle: Tag wurde vorgehalten, es wird noch
+// auf die PIN gewartet. Gilt nur innerhalb des Zeitfensters des Eintrags.
+const pendingKombi = new Map<string, { entryId: string; ts: number }>();
+
+// Gewährt den Zugang für einen (zeitlich bereits geprüften) Eintrag: Protokoll,
+// Feedback, Aktionen + Regeln auslösen.
+async function gewaehreZugang(src: SourceConfig, treffer: AccessEntry, art: string, wert: string): Promise<void> {
+  db.updateLetztesAccessResult(src.id, "ok", treffer.name);
+  sendeFeedback(src, "ok");
+  db.addLog(db.LOG_LEVELS.info, "access", `Zugang gewährt: ${treffer.name} (${art} ${wert})`);
+  for (const a of (treffer.aktionen ?? [])) {
+    try { await aktionRunner?.(a, `access:${treffer.id}`); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Aktion fehlgeschlagen: ${e?.message ?? e}`); }
+  }
+  for (const rid of (treffer.ausloeseRegeln ?? [])) {
+    try { await regelTrigger?.(rid); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Regel-Trigger fehlgeschlagen: ${e?.message ?? e}`); }
+  }
+}
+
+function verweigere(src: SourceConfig, grund: string, name: string | null): void {
+  db.updateLetztesAccessResult(src.id, grund, name);
+  sendeFeedback(src, "denied");
+}
+
+// Ein Ereignis auswerten.
+async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string, _bits: number | undefined): Promise<void> {
+  const jetzt = new Date();
+  const entries = db.loadAccessEntries() as AccessEntry[];
+
+  if (art === "card") {
+    // 1) Reine Karten-Berechtigung → sofort öffnen.
+    const karte = entries.find((e) => e.aktiv && e.art === "card" && e.wert !== "" && e.wert === wert);
+    if (karte) {
+      if (!zeitlichGueltig(karte, jetzt)) { verweigere(src, "abgelaufen", karte.name); return; }
+      await gewaehreZugang(src, karte, "card", wert);
+      return;
+    }
+    // 2) Kombi-Berechtigung (Tag + PIN): Tag vormerken, auf PIN warten.
+    const kombi = entries.find((e) => e.aktiv && e.art === "kombi" && e.wert !== "" && e.wert === wert);
+    if (kombi) {
+      if (!zeitlichGueltig(kombi, jetzt)) { verweigere(src, "abgelaufen", kombi.name); return; }
+      pendingKombi.set(src.id, { entryId: kombi.id, ts: Date.now() });
+      db.updateLetztesAccessResult(src.id, "pin-erwartet", kombi.name);
+      db.addLog(db.LOG_LEVELS.info, "access", `Tag erkannt, PIN erwartet: ${kombi.name}`);
+      sendeFeedback(src, "wait"); // Zwischen-Feedback (Firmware ohne "wait" ignoriert es)
+      return;
+    }
+    // 3) Fallback: Keypad sendet PIN evtl. als CARD-Frame → als PIN behandeln.
+    if (pendingKombi.has(src.id) || entries.some((e) => e.aktiv && e.art === "pin" && e.wert === wert)) {
+      await werteAus(src, "pin", wert, _bits);
+      return;
+    }
+    verweigere(src, "unbekannt", null);
+    return;
+  }
+
+  // art === "pin"
+  // 1) Offene Kombi-Anforderung dieser Quelle zuerst prüfen.
+  const pend = pendingKombi.get(src.id);
+  if (pend) {
+    const kombi = entries.find((e) => e.id === pend.entryId && e.aktiv && e.art === "kombi");
+    const fensterMs = ((kombi?.kombiTimeoutSek ?? KOMBI_TIMEOUT_SEK_DEFAULT) * 1000);
+    const frisch = Date.now() - pend.ts <= fensterMs;
+    pendingKombi.delete(src.id); // in jedem Fall verbraucht
+    if (kombi && frisch && (kombi.pinWert ?? "") !== "" && kombi.pinWert === wert && zeitlichGueltig(kombi, jetzt)) {
+      await gewaehreZugang(src, kombi, "kombi", wert);
+      return;
+    }
+    if (kombi && !frisch) { verweigere(src, "kombi-zeit", kombi.name); return; }
+    // Falsche PIN nach Tag: unten noch auf reine PIN prüfen, sonst verweigern.
+  }
+
+  // 2) Reine PIN-Berechtigung.
+  let treffer = entries.find((e) => e.aktiv && e.art === "pin" && e.wert !== "" && e.wert === wert);
+  if (!treffer) treffer = entries.find((e) => e.aktiv && e.art !== "kombi" && e.wert !== "" && e.wert === wert);
+  if (!treffer) { verweigere(src, "unbekannt", null); return; }
+  if (!zeitlichGueltig(treffer, jetzt)) { verweigere(src, "abgelaufen", treffer.name); return; }
+  await gewaehreZugang(src, treffer, "pin", wert);
+}
+
+// Auswertung aktivieren (Hook registrieren).
+export function initAccessControl(): void {
+  setAccessEreignisHook((src, art, wert, bits) => { void werteAus(src, art, wert, bits); });
+}

@@ -1,0 +1,60 @@
+# Gibt eine neue Version frei. Startet nur von Hand:
+# Reiter "Actions", links "Veröffentlichen", rechts "Run workflow".
+# Die Versionsnummer steht im Code (APP_VERSION), der Text im CHANGELOG.md.
+name: Veröffentlichen
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: veroeffentlichen
+jobs:
+  pruefung:
+    uses: ./.github/workflows/pruefung.yml
+  freigabe:
+    needs: pruefung
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version lesen
+        id: v
+        run: |
+          V=$(grep -oE 'APP_VERSION *= *"v[0-9]+"' server/src/index.ts | grep -oE 'v[0-9]+' | head -1)
+          test -n "$V" || { echo "::error::Keine Version gefunden"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/$V" >/dev/null; then echo "::error::$V ist schon veröffentlicht. Bitte zuerst APP_VERSION erhöhen."; exit 1; fi
+          awk -v v="$V" '$1=="##"{an=($2==v);next} an' CHANGELOG.md > /tmp/neu.md
+          grep -q '[^[:space:]]' /tmp/neu.md || { echo "::error::Im CHANGELOG.md fehlt der Abschnitt '## $V'"; exit 1; }
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: ZIP packen
+        run: |
+          V=${{ steps.v.outputs.version }}
+          git archive --format=zip --prefix=hems/ -o "flux-$V.zip" HEAD
+          sha256sum "flux-$V.zip" > SHA256SUMS
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Container bauen und ablegen
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ghcr.io/offis-esc/flux:latest
+            ghcr.io/offis-esc/flux:${{ steps.v.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.v.outputs.version }}
+            org.opencontainers.image.licenses=MIT
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${{ steps.v.outputs.version }}
+          gh release create "$V" "flux-$V.zip" SHA256SUMS --target "$GITHUB_SHA" --title "FLUX $V" --notes-file /tmp/neu.md --latest

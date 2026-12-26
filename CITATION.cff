@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "Wenn Sie FLUX verwenden, zitieren Sie es bitte wie folgt."
+title: "FLUX – Home Energy Intelligence"
+abstract: >-
+  Heimenergiemanagement-System mit Schwerpunkt auf der Auswertung sämtlicher
+  Energieflüsse eines Haushalts und der aktiven Steuerung angeschlossener Geräte.
+type: software
+authors:
+  - family-names: Rosinger
+    given-names: Sven
+    email: sven.rosinger@offis.de
+    orcid: "https://orcid.org/0009-0004-4948-3135"
+    affiliation: "OFFIS e.V. – Institut für Informatik, Oldenburg, Germany"
+version: "v741"
+date-released: 2026-12-26
+license: MIT
+repository-code: "https://github.com/OFFIS-ESC/flux"
+url: "https://github.com/OFFIS-ESC/flux"

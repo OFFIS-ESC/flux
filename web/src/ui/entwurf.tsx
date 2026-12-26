@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+import { useEffect } from "react";
+
+// Einstellungsseiten arbeiten mit einem Entwurf: Änderungen gelten erst nach
+// „Speichern". Solange einer offen ist, fragt FLUX vor dem Verlassen nach.
+let offen = 0;
+export const darfVerlassen = () => offen === 0 || window.confirm("Es gibt nicht gespeicherte Änderungen. Seite trotzdem verlassen?");
+export function SpeicherLeiste({ offen: zeigen, busy, onSpeichern, onVerwerfen }: { offen: boolean; busy: boolean; onSpeichern: () => void; onVerwerfen: () => void }) {
+  useEffect(() => {
+    if (!zeigen) return;
+    offen++;
+    const f = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", f);
+    return () => { offen--; window.removeEventListener("beforeunload", f); };
+  }, [zeigen]);
+  if (!zeigen) return null;
+  return <div className="ui-speicherleiste"><span>Nicht gespeicherte Änderungen</span><button type="button" className="ui-btn haupt" disabled={busy} onClick={onSpeichern}>Speichern</button><button type="button" className="ui-btn" disabled={busy} onClick={() => { if (window.confirm("Alle nicht gespeicherten Änderungen verwerfen?")) onVerwerfen(); }}>Verwerfen</button></div>;
+}

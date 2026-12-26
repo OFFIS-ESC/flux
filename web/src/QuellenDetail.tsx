@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+import { useState } from "react";
+import { IconPicker } from "./IconPicker";
+import { effectiveIcon } from "./iconDefaults";
+import { MqttZugang } from "./MqttZugang";
+import { profileLabel } from "./profileLabels";
+import { Hinweisbox } from "./ui/Bausteine";
+import { DatumFeld, Feld, Formular, GeheimFeld, Haken, LangFeld, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
+import { Aufzeichnung, Dienststatus, Felder, HeishaWerte, Pumpenkennlinie, RaumFeld, type Testergebnis } from "./QuellenTeile";
+import { GRUPPEN, ROLLEN, anbindung, darfVerknuepfen, freieAnbindung, freieFelder, hatIntervall, istEmu, rolle, rolleWechseln, type Eingabe, type Quelle } from "./quellenModell";
+import { sende } from "./wpSteuerung";
+
+type Setzen = (p: Partial<Quelle>) => void;
+// Eine Eingabe laut Beschreibung im Modell.
+function Eingabefeld({ e, s, set }: { e: Eingabe; s: Quelle; set: Setzen }) {
+  const w = (s[e.f] ?? e.std) as any, f = { label: e.l, hinweis: e.h }, o = (v: unknown) => set({ [e.f]: v });
+  if (e.art === "zahl") return <ZahlFeld {...f} wert={w} min={e.min} max={e.max} platzhalter={e.p} onChange={(v) => { if (v !== "") o(v); else if (e.std == null) o(undefined); }} />;
+  if (e.art === "wahl") return <WahlFeld {...f} wert={w} optionen={e.o ?? []} onChange={o} />;
+  if (e.art === "haken") return <div className="ui-feld breit"><Haken an={w === true} label={e.l} onChange={o} /></div>;
+  if (e.art === "datum") return <DatumFeld {...f} wert={w} onChange={o} />;
+  if (e.art === "geheim") return <GeheimFeld {...f} wert={w ?? ""} platzhalter={e.p} onChange={o} />;
+  if (e.art === "lang") return <LangFeld {...f} wert={w ?? ""} platzhalter={e.p} onChange={o} />;
+  return <TextFeld {...f} wert={w ?? ""} platzhalter={e.p} onChange={o} />;
+}
+const Titel = ({ children }: { children: string }) => <h4 className="ui-zwischentitel">{children}</h4>;
+
+function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
+  const art = anbindung(s), mqtt = art === "heishamon-mqtt", intern = s.heishaMqttIntern ?? !s.mqttUrl?.trim();
+  return (
+    <>
+      {art !== "rest" && <>
+        {mqtt && <>
+          <div><Haken an={intern} label="Eingebauten MQTT-Broker von FLUX verwenden (Port 1883)" onChange={(heishaMqttIntern) => set({ heishaMqttIntern })} /></div>
+          <Formular>{!intern && <MqttZugang s={s} set={(p) => set({ ...p })} />}
+            <TextFeld label="Basis-Topic" wert={s.heishaMqttBase ?? ""} platzhalter="panasonic_heat_pump" onChange={(v) => set({ heishaMqttBase: v.trim() })} />
+            <TextFeld label="Adresse von HeishaMon" wert={s.url ?? ""} platzhalter="http://192.168.1.164" hinweis="nur zum Steuern nötig" onChange={(url) => set({ url })} /></Formular>
+        </>}
+        <Titel>Gelesene Messwerte</Titel>
+        <HeishaWerte s={s} set={set} />
+        <Titel>Steuerung</Titel>
+        <Haken an={s.heishaControlEnabled === true} label="FLUX darf die Wärmepumpe steuern" onChange={(heishaControlEnabled) => set({ heishaControlEnabled })} />
+        <Hinweisbox>Nur einschalten, wenn das Cloud-Modul von Panasonic (CZ-TAW1) abgeklemmt ist und HeishaMon nicht im Modus „Listen Only“ läuft. Sonst bleiben Befehle wirkungslos.</Hinweisbox>
+        <Formular><WahlFeld label="Baureihe" wert={s.heishaSerie ?? "J"} optionen={[["J", "J"], ["K/L", "K oder L"], ["M", "M"], ["H", "H"]]} onChange={(heishaSerie) => set({ heishaSerie })} /><WahlFeld label="Heizzonen" wert={s.heishaZonen ?? 1} optionen={[[1, "1 Zone"], [2, "2 Zonen"]]} onChange={(heishaZonen) => set({ heishaZonen })} /></Formular>
+        <Haken an={s.heishaExternerUebergang === true} label={<>Übergang von Warmwasser zu Heizen macht eine Regel in HeishaMon<span className="ui-neben" style={{ display: "block" }}>FLUX beendet dann nur die Warmwasserladung und überlässt Modus und Vorlauf der Regel.</span></>} onChange={(heishaExternerUebergang) => set({ heishaExternerUebergang })} />
+      </>}
+      <Titel>Verbrauchsmodell</Titel>
+      <Formular><ZahlFeld label="Leistung im Stillstand" einheit="W" min={0} wert={s.wpStandbyW ?? 11} onChange={(v) => { if (v !== "") set({ wpStandbyW: v }); }} /></Formular>
+      <details className="qu-mehr"><summary>Kennlinie der Heizkreispumpe</summary><Pumpenkennlinie s={s} set={set} /></details>
+    </>
+  );
+}
+
+function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
+  const wp = s.deviceType === "heatpump", art = anbindung(s), ac = s.role === "acBattery";
+  const optionen: Array<[string, string]> = wp ? [["rest", "HTTP, eigene Felder"], ["heishamon", "HeishaMon über HTTP"], ["heishamon-mqtt", "HeishaMon über MQTT"]] : [["rest", "HTTP (JSON)"], ["mqtt", "MQTT"], ["udp", "Marstek über UDP"], ["modbus", "Modbus TCP"]];
+  return (
+    <Formular>
+      <WahlFeld label="Anbindung" wert={art} optionen={optionen} onChange={(v) => set(wp ? { wpAnbindung: v as Quelle["wpAnbindung"], connection: v === "heishamon-mqtt" ? "mqtt" : "rest" } : { connection: v as Quelle["connection"] })} />
+      {(art === "udp" || art === "modbus") && <>
+        {art === "modbus" && <WahlFeld label="Gerät" wert={s.modbusModel ?? "venus-v3"} optionen={[["venus-v3", "Marstek Venus A, D, E (Gen 3)"], ["venus-e-v12", "Marstek Venus E (Gen 1, 2)"], ["anker-m1", "Anker Solix"]]} onChange={(modbusModel) => set({ modbusModel })} />}
+        <TextFeld label="Adresse" wert={s.url} platzhalter="192.168.1.150" onChange={(url) => set({ url })} />
+        {art === "udp" ? <ZahlFeld label="UDP-Port" min={1} max={65535} wert={s.acUdpPort ?? 30000} onChange={(v) => { if (v !== "") set({ acUdpPort: v }); }} /> : <><ZahlFeld label="Modbus-Port" min={1} max={65535} wert={s.modbusPort ?? 502} onChange={(v) => { if (v !== "") set({ modbusPort: v }); }} /><ZahlFeld label="Geräte-ID" min={0} max={255} wert={s.modbusUnitId ?? 1} onChange={(v) => { if (v !== "") set({ modbusUnitId: v }); }} /></>}
+      </>}
+      {(art === "rest" || art === "heishamon") && <>
+        <TextFeld label="Adresse (URL)" breit wert={s.url} platzhalter={art === "heishamon" ? "http://192.168.1.164/json" : "http://192.168.1.150/status"} onChange={(url) => set({ url })} />
+        <WahlFeld label="Anmeldung" wert={s.authType ?? "none"} optionen={[["none", "keine"], ["bearer", "Bearer-Token"]]} onChange={(authType) => set({ authType })} />
+        {s.authType === "bearer" && <GeheimFeld label="Token" wert={s.bearerToken ?? ""} onChange={(bearerToken) => set({ bearerToken })} />}
+      </>}
+      {art === "mqtt" && <>
+        <TextFeld label="Topic" wert={s.mqttTopic ?? ""} platzhalter="tele/geraet/SENSOR" hinweis="Enthält die Nachricht nur eine Zahl, lautet der Pfad „value“." onChange={(mqttTopic) => set({ mqttTopic })} />
+        <MqttZugang s={s} set={(p) => set({ ...p })} />
+        {ac && <WahlFeld label="Steuerung" wert={s.acModel === "zendure" ? "zendure" : ""} optionen={[["", "keine, nur Anzeige"], ["zendure", "Zendure SolarFlow"]]} onChange={(acModel) => set({ acModel })} />}
+        {ac && s.acModel === "zendure" && <><GeheimFeld label="App-Key von Zendure" wert={s.zendureAppKey ?? ""} onChange={(zendureAppKey) => set({ zendureAppKey })} /><TextFeld label="Seriennummer" wert={s.zendureSerial ?? ""} onChange={(zendureSerial) => set({ zendureSerial })} />
+          <ZahlFeld label="Höchste Ladeleistung" einheit="W" min={0} wert={s.zendureMaxChargeW ?? 800} onChange={(v) => { if (v !== "") set({ zendureMaxChargeW: v }); }} /><ZahlFeld label="Höchste Entladeleistung" einheit="W" min={0} wert={s.zendureMaxDischargeW ?? 800} hinweis="Der Speicher muss mit demselben Broker verbunden sein." onChange={(v) => { if (v !== "") set({ zendureMaxDischargeW: v }); }} /></>}
+      </>}
+    </Formular>
+  );
+}
+
+export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaendert, onWeg }: { s: Quelle; set: Setzen; alle: Quelle[]; raeume: string[]; profile: string[]; erzeugung: string[]; geaendert: boolean; onWeg: () => void }) {
+  const [test, setTest] = useState<Testergebnis>();
+  const r = rolle(s.role), wp = s.deviceType === "heatpump", frei = freieAnbindung(s), felder = freieFelder(s), dienst = ["entsoe", "fuel", "pleosVehicle", "smgw"].includes(s.role);
+  const pruefen = async () => { setTest({ ok: false, laeuft: true }); setTest(await sende("/api/sources/test", { source: s }) as Testergebnis); };
+  const quellen = (f: (q: Quelle) => boolean, leer: string, akt?: string): Array<[string, string]> => { const l = alle.filter((q) => q.id !== s.id && (q.id === akt || f(q))).map((q) => [q.id, q.label] as [string, string]); return [["", leer], ...l, ...(akt && !l.some(([v]) => v === akt) ? [[akt, "gelöschte Quelle"] as [string, string]] : [])]; };
+  const links = s.extraLinks ?? [], korr = s.powerCorrections ?? [];
+  return (
+    <>
+      <Formular>
+        <TextFeld label="Bezeichnung" breit wert={s.label} onChange={(label) => set({ label })} />
+        <Feld label="Rolle"><select className="ui-eingabe" value={s.role} onChange={(e) => { set(rolleWechseln(s, e.target.value)); setTest(undefined); }}>{GRUPPEN.map((g) => <optgroup key={g} label={g}>{ROLLEN.filter((x) => x.gruppe === g).map((x) => <option key={x.v} value={x.v}>{x.l}</option>)}</optgroup>)}{!ROLLEN.some((x) => x.v === s.role) && <option value={s.role}>{s.role}</option>}</select></Feld>
+        {s.role === "consumer" && <WahlFeld label="Gerätetyp" wert={s.deviceType ?? "generic"} optionen={[["generic", "allgemein"], ["car", "Elektroauto"], ["heater", "Heizstab"], ["heatpump", "Wärmepumpe"], ["climate", "Klimaanlage"]]} onChange={(deviceType) => set({ deviceType })} />}
+        {r.raum && <RaumFeld wert={s.room} raeume={raeume} onChange={(room) => set({ room })} />}
+        {s.role === "pv" && <><WahlFeld label="Speist ein" wert={s.pvTarget ?? "ac"} optionen={[["ac", "ins Hausnetz (AC)"], ["dc", "in die Batterie (DC)"]]} onChange={(pvTarget) => set({ pvTarget })} /><WahlFeld label="Energie aus" wert={s.energySource ?? "counter"} optionen={[["counter", "Zählerstand (genau)"], ["integrated", "Leistung (gleichmäßiger)"]]} hinweis="Leistung eignet sich, wenn der Zähler nur grob auflöst, etwa in 0,1 kWh." onChange={(energySource) => set({ energySource })} /></>}
+        {istEmu(s.role) && <><WahlFeld label="Lastprofil" wert={s.emuProfile ?? "H25"} optionen={[...new Set([...profile, s.emuProfile ?? "H25"])].map((p) => [p, profileLabel(p)] as [string, string])} onChange={(emuProfile) => set({ emuProfile })} /><ZahlFeld label="Jahresverbrauch" einheit="kWh" min={0} wert={s.jahresverbrauch ?? 3500} onChange={(v) => { if (v !== "") set({ jahresverbrauch: v }); }} /></>}
+        {s.role === "gridEmu" && <><WahlFeld label="Erzeugungsprofil" wert={s.erzeugungsProfile ?? ""} optionen={[["", "keines"], ...[...new Set([...erzeugung, ...(s.erzeugungsProfile ? [s.erzeugungsProfile] : [])])].map((p) => [p, p] as [string, string])]} onChange={(v) => set({ erzeugungsProfile: v || undefined })} /><ZahlFeld label="Größe der PV-Anlage" einheit="kWp" min={0} wert={s.kwp ?? 0} onChange={(v) => { if (v !== "") set({ kwp: v }); }} /></>}
+      </Formular>
+      {r.info && <p className="ui-neben">{r.info}</p>}
+      {s.role === "acBattery" && felder && <p className="ui-neben">Eine negative Leistung bedeutet Einspeisung ins Haus, eine positive das Laden aus dem Netz.</p>}
+
+      {(frei || r.felder || r.mqtt) && <Titel>Verbindung</Titel>}
+      {frei && <Anbindung s={s} set={set} />}
+      {r.felder && <Formular>{r.felder(s).map((e) => <Eingabefeld key={e.f} e={e} s={s} set={set} />)}</Formular>}
+      {r.mqtt && <><Haken an={!!s.geraeteMqttExtern} label="Externen MQTT-Broker statt des eingebauten verwenden" onChange={(geraeteMqttExtern) => set({ geraeteMqttExtern })} />{s.geraeteMqttExtern && <Formular><TextFeld label="Broker-Adresse" wert={s.geraeteMqttHost ?? ""} platzhalter="192.168.1.110" onChange={(geraeteMqttHost) => set({ geraeteMqttHost })} /><ZahlFeld label="Broker-Port" min={1} max={65535} wert={s.geraeteMqttPort ?? 1883} onChange={(v) => { if (v !== "") set({ geraeteMqttPort: v }); }} /></Formular>}</>}
+      {(felder || r.test) && <div className="ui-reihe" style={{ marginTop: 10 }}><button type="button" className="ui-btn" disabled={test?.laeuft} onClick={pruefen}>{test?.laeuft ? "Wird geprüft …" : "Verbindung testen"}</button>{test?.ok && <span className="ui-gut">Gerät antwortet{felder && test.display ? `, ${test.display.length} Werte gelesen` : ""}</span>}</div>}
+      {test && !test.ok && !test.laeuft && <Hinweisbox art="fehler">{test.error ?? "Keine Antwort"}</Hinweisbox>}
+      {dienst && <Dienststatus s={s} geaendert={geaendert} />}
+
+      {s.role === "dcBattery" && <><Titel>Verknüpfte Quellen</Titel><Formular>
+        <WahlFeld label="Ladung aus PV" wert={s.dcLinkedPv ?? ""} optionen={quellen((q) => q.role === "pv", "keine", s.dcLinkedPv)} onChange={(v) => set({ dcLinkedPv: v || undefined })} />
+        <WahlFeld label="Entladung" wert={s.dcLinkedBatteryOut ?? ""} optionen={quellen((q) => q.role === "batteryOut", "keine", s.dcLinkedBatteryOut)} onChange={(v) => set({ dcLinkedBatteryOut: v || undefined })} />
+        <WahlFeld label="AC-Ladegerät" wert={s.dcLinkedCharger ?? ""} optionen={quellen((q) => q.role === "batteryIn", "keines", s.dcLinkedCharger)} onChange={(v) => set({ dcLinkedCharger: v || undefined })} /></Formular></>}
+      {wp && <Waermepumpe s={s} set={set} />}
+      {felder && <><Titel>Messwerte</Titel><Felder s={s} set={set} test={test} /></>}
+
+      {(r.aufzeichnen || wp || s.role === "ccuHub" || s.role === "pleosVehicle") && <details className="qu-mehr"><summary>Aufzeichnen{(s.persistLabels ?? []).length > 0 ? ` (${s.persistLabels!.length} gewählt)` : ""}</summary><Aufzeichnung key={s.role} s={s} set={set} leistung={!!r.aufzeichnen && (!!r.leistungImmer || !!s.powerSourceId)} /></details>}
+
+      {(darfVerknuepfen(s) || (s.role === "consumer" && felder)) && <details className="qu-mehr" open={!!s.powerSourceId || !!s.subordinateOf || korr.length > 0 || undefined}><summary>Leistung aus anderen Quellen</summary>
+        {s.subordinateOf ? <p>Diese Quelle liefert die Leistung für „{alle.find((q) => q.id === s.subordinateOf)?.label ?? s.subordinateOf}“ und zählt deshalb nicht als eigenes Gerät.</p>
+          : darfVerknuepfen(s) && <><Formular><WahlFeld label="Leistung kommt von" breit wert={s.powerSourceId ?? ""} optionen={quellen((q) => !q.powerSourceId, "dieser Quelle selbst", s.powerSourceId)} onChange={(v) => set({ powerSourceId: v || undefined })} /></Formular><p className="ui-neben">Für Geräte, deren Verbrauch ein eigener Zähler misst, etwa eine Wärmepumpe mit Shelly. Der Zähler zählt dann nicht mehr als eigenes Gerät.</p></>}
+        {s.role === "consumer" && felder && <><Titel>Andere Verbraucher abziehen oder dazurechnen</Titel>
+          {korr.map((k, i) => { const ed = (p: Partial<typeof k>) => set({ powerCorrections: korr.map((x, j) => (j === i ? { ...x, ...p } : x)) }); return <div key={i} className="ui-reihe qu-zeile"><select className="ui-auswahl" aria-label="Rechenart" value={k.sign} onChange={(e) => ed({ sign: e.target.value as "+" | "-" })}><option value="+">plus</option><option value="-">minus</option></select><select className="ui-auswahl" style={{ flex: "1 1 160px" }} aria-label="Quelle" value={k.sourceId} onChange={(e) => ed({ sourceId: e.target.value })}>{quellen(() => true, "Quelle wählen", k.sourceId).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select><button type="button" className="ui-btn" onClick={() => set({ powerCorrections: korr.filter((_, j) => j !== i) })}>Entfernen</button></div>; })}
+          <button type="button" className="ui-btn" onClick={() => set({ powerCorrections: [...korr, { sourceId: "", sign: "-" }] })}>Quelle hinzufügen</button></>}
+      </details>}
+
+      {!r.geraet && !istEmu(s.role) && <Haken an={!!s.switchable} label={<>Gerät ist schaltbar<span className="ui-neben" style={{ display: "block" }}>Für Shelly mit Schaltausgang, auch ältere Modelle. Reine Messgeräte wie Shelly PM Mini können nicht schalten.</span></>} onChange={(switchable) => set({ switchable })} />}
+
+      <details className="qu-mehr"><summary>Darstellung, Abfrage und Links</summary>
+        <div className="ui-zwischen">Symbol</div><IconPicker value={s.icon ?? ""} onChange={(icon) => set({ icon })} defaultIcon={effectiveIcon({ role: s.role, deviceType: s.deviceType })} />
+        {hatIntervall(s) && <div style={{ marginTop: 10 }}><Formular eng><ZahlFeld label="Abfrage alle" einheit="s" min={2} wert={s.intervalSec} onChange={(v) => { if (v !== "") set({ intervalSec: v }); }} />{!istEmu(s.role) && <ZahlFeld label="Höchstens warten" einheit="ms" min={200} wert={s.timeoutMs} onChange={(v) => { if (v !== "") set({ timeoutMs: v }); }} />}</Formular></div>}
+        <div className="ui-zwischen">Links, zum Beispiel zur Oberfläche des Geräts</div>
+        {links.map((x, i) => { const ed = (p: Partial<typeof x>) => set({ extraLinks: links.map((y, j) => (j === i ? { ...y, ...p } : y)) }); return <div key={i} className="ui-reihe qu-zeile"><input className="ui-eingabe" aria-label="Bezeichnung des Links" placeholder="Bezeichnung" value={x.label} onChange={(e) => ed({ label: e.target.value })} /><input className="ui-eingabe" style={{ flex: "2 1 180px" }} aria-label="Adresse des Links" placeholder="http://192.168.1.150" inputMode="url" value={x.url} onChange={(e) => ed({ url: e.target.value })} /><button type="button" className="ui-btn" onClick={() => set({ extraLinks: links.filter((_, j) => j !== i) })}>Entfernen</button></div>; })}
+        <button type="button" className="ui-btn" onClick={() => set({ extraLinks: [...links, { url: "", label: "" }] })}>Link hinzufügen</button>
+        <p className="ui-neben">Kennung dieser Quelle in Meldungen: <code style={{ userSelect: "all" }}>{s.id}</code></p>
+      </details>
+      <button type="button" className="ui-btn gefahr" style={{ marginTop: 14 }} onClick={onWeg}>Quelle löschen</button>
+    </>
+  );
+}

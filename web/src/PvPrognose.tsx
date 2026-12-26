@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+import { useCallback, useEffect, useState } from "react";
+import { ChartDownloadButton } from "./ChartDownloadButton";
+import { DateNav } from "./DateNav";
+import { nf } from "./chartUtils";
+import { Karte, Kennzahl, Kennzahlen, Legende, Punkt, Umschalter, useAusblenden } from "./ui/Bausteine";
+import { BalkenDiagramm } from "./ui/Diagramm";
+import { Formular, Haken, ZahlFeld } from "./ui/Formular";
+import { isoLokal, kurz, plusTage } from "./ui/zeitraum";
+import { sende } from "./wpSteuerung";
+
+// Ertragsprognose: Werte für heute und morgen, Verlauf über zwei Tage und die
+// Einstellungen zum Abruf.
+interface Tag { vorhanden: boolean; updatedAt: string | null; kwhTotal: number; remainingKwh: number; anlagen: Array<{ anlageId: string; anlageName: string; slots: number[]; kwhTotal: number }> }
+const FARBEN = ["#e0a100", "#3f6fb5", "#2f8f5b", "#c0503f", "#8a57b0", "#1794a5", "#d9763a", "#5c6bc0"];
+const hole = async (d: string, stand?: string): Promise<Tag | null> => { try { const j = await (await fetch(stand ? `/api/pvanlagen/prognose/verlauf?date=${d}&stand=${encodeURIComponent(stand)}` : `/api/pvanlagen/prognose?date=${d}`)).json(); return j.ok && (stand || j.vorhanden) ? j : null; } catch { return null; } };
+const uhr = (s: string) => new Date(s).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+
+export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }) => void }) {
+  const heute = isoLokal(), morgen = plusTage(heute, 1);
+  const [kpi, setKpi] = useState<[Tag | null, Tag | null]>([null, null]);
+  const [tag, setTag] = useState(heute);
+  const [tage, setTage] = useState<[Tag | null, Tag | null]>([null, null]);
+  const [staende, setStaende] = useState<string[]>([]);
+  const [idx, setIdx] = useState(0);
+  const [alt, setAlt] = useState<Tag | null>(null);
+  const [hoechst, setHoechst] = useState(0);
+  const [einheit, setEinheit] = useState<"kw" | "kwh">("kw");
+  const [n, setN] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [minuten, setMinuten] = useState<number | null>(null);
+  const [skal, setSkal] = useState<{ aktiv: boolean; prozent: number; vorhanden: boolean } | null>(null);
+  const [aus, toggle] = useAusblenden();
+  useEffect(() => { Promise.all([hole(heute), hole(morgen)]).then(setKpi); }, [n, heute, morgen]);
+  useEffect(() => {
+    let ab = false; setAlt(null);
+    Promise.all([hole(tag), hole(plusTage(tag, 1))]).then((t) => { if (!ab) setTage(t); });
+    fetch(`/api/pvanlagen/prognose/verlauf?date=${tag}`).then((r) => r.json()).then((j) => { if (ab) return; const z = j.zeitpunkte ?? []; setStaende(z); setIdx(z.length - 1); setHoechst(j.slotMax ?? 0); }).catch(() => { if (!ab) setStaende([]); });
+    return () => { ab = true; };
+  }, [tag, n]);
+  // Früheren Prognosestand laden; der neueste ist die normale Anzeige.
+  useEffect(() => { let ab = false; if (idx < 0 || idx >= staende.length - 1) { setAlt(null); return; } hole(tag, staende[idx]).then((t) => { if (!ab) setAlt(t); }); return () => { ab = true; }; }, [idx, staende]);
+  useEffect(() => {
+    fetch("/api/state").then((r) => r.json()).then((j) => { const v = Number(j.settings?.prognoseIntervalMin); setMinuten(v > 0 ? v : 90); }).catch(() => {});
+    fetch("/api/pvanlagen/prognose/skalierung").then((r) => r.json()).then((j) => { if (j.ok) setSkal(j); }).catch(() => {});
+  }, []);
+  const abrufen = async () => {
+    setBusy(true); let j: any; try { j = await (await fetch("/api/pvanlagen/forecast")).json(); } catch { j = { ok: false, error: "FLUX ist nicht erreichbar" }; }
+    melde(j.ok ? { ok: true, text: "Prognose abgerufen." } : { ok: false, text: `Prognose nicht abgerufen: ${j.error}` }); setBusy(false); setN((x) => x + 1);
+  };
+  const [h, mo] = kpi, slot = Math.floor((new Date().getHours() * 60 + new Date().getMinutes()) / 15), faktor = einheit === "kw" ? 4 : 1;
+  const namen = (l: Array<Tag | null>) => [...new Map(l.flatMap((t) => t?.anlagen ?? []).map((a) => [a.anlageId, a.anlageName])).entries()];
+  // Farben hängen an der Anlage, nicht an ihrer Position im gewählten Zeitraum.
+  const alle = namen([h, mo, ...tage]), farbe = (id: string) => FARBEN[Math.max(0, alle.findIndex(([x]) => x === id)) % FARBEN.length];
+  const zwei: [Tag | null, Tag | null] = [alt ?? tage[0], tage[1]], anlagen = namen(zwei);
+  return (
+    <>
+      <Karte titel="Ertragsprognose" zusatz={h?.updatedAt || mo?.updatedAt ? `Stand ${uhr((h?.updatedAt ?? mo?.updatedAt)!)}` : undefined} rechts={<button type="button" className="ui-btn" disabled={busy} onClick={abrufen}>{busy ? "Wird abgerufen …" : "Jetzt abrufen"}</button>}
+        info={<p>Die Prognose stammt von forecast.solar und wird aus Standort, Größe, Ausrichtung und Neigung der Anlagen berechnet. Die Werte hier sind die unveränderten Vorhersagen, auch wenn die Anpassung an die echte Erzeugung eingeschaltet ist.</p>}>
+        {!h && !mo ? <div className="ui-leer">Es ist noch keine Prognose gespeichert. Lege Standort und Anlagen an, dann ruft FLUX sie automatisch ab.</div> : <>
+          <Kennzahlen><Kennzahl label="Heute" wert={nf(h?.kwhTotal ?? 0, 1)} einheit="kWh" /><Kennzahl label="Heute noch" wert={nf(h?.remainingKwh ?? 0, 1)} einheit="kWh" /><Kennzahl label="Morgen" wert={nf(mo?.kwhTotal ?? 0, 1)} einheit="kWh" /></Kennzahlen>
+          <div className="ui-tabrahmen" style={{ marginTop: 8 }}><table className="ui-tab"><thead><tr><th scope="col">in kWh</th><th scope="col">heute</th><th scope="col">noch</th><th scope="col">morgen</th></tr></thead><tbody>{namen(kpi).map(([id, name]) => { const a = h?.anlagen.find((x) => x.anlageId === id); return <tr key={id}><th scope="row"><Punkt farbe={farbe(id)} />{name}</th><td>{nf(a?.kwhTotal ?? 0, 1)}</td><td>{nf((a?.slots ?? []).slice(slot).reduce((s, v) => s + v, 0), 1)}</td><td>{nf(mo?.anlagen.find((x) => x.anlageId === id)?.kwhTotal ?? 0, 1)}</td></tr>; })}</tbody></table></div></>}
+      </Karte>
+      <Karte titel="Verlauf der Prognose" zusatz={`${kurz(tag)} und ${kurz(plusTage(tag, 1))}`} rechts={<ChartDownloadButton dateiname="ertragsprognose" />}>
+        <div className="ui-reihe" style={{ justifyContent: "space-between", marginBottom: 6 }}><DateNav value={tag} onChange={setTag} max={heute} /><Umschalter label="Einheit" optionen={[{ v: "kw", l: "kW" }, { v: "kwh", l: "kWh" }]} wert={einheit} onChange={(v) => setEinheit(v as "kw" | "kwh")} /></div>
+        {!anlagen.length ? <div className="ui-leer">Für diese Tage ist keine Prognose gespeichert.</div> : <>
+          <BalkenDiagramm anzahl={192} einheit={einheit === "kw" ? "kW" : "kWh"} nk={einheit === "kw" ? 2 : 3} summe max={hoechst > 0 && !aus.size ? Math.max(hoechst * faktor, ...Array.from({ length: 192 }, (_, i) => anlagen.reduce((s, [id]) => s + (zwei[i < 96 ? 0 : 1]?.anlagen.find((a) => a.anlageId === id)?.slots[i % 96] ?? 0), 0) * faktor)) : undefined} beschreibung="Prognose je Viertelstunde über zwei Tage"
+            balken={anlagen.filter(([id]) => !aus.has(id)).map(([id, label]) => ({ id, label, farbe: farbe(id), werte: Array.from({ length: 192 }, (_, i) => (zwei[i < 96 ? 0 : 1]?.anlagen.find((a) => a.anlageId === id)?.slots[i % 96] ?? 0) * faktor) }))}
+            xTicks={[0, 48, 96, 144].map((i) => ({ i, l: i % 96 ? "12 Uhr" : kurz(i ? plusTage(tag, 1) : tag) }))} titel={(i) => `${kurz(i < 96 ? tag : plusTage(tag, 1))} ${String(Math.floor((i % 96) / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`} />
+          <Legende aus={aus} onToggle={toggle} eintraege={anlagen.map(([id, label]) => ({ id, label, farbe: farbe(id) }))} /></>}
+        {staende.length > 1 && idx >= 0 && <label className="pv-stand"><span>Prognose vom {kurz(tag)}, Stand {uhr(staende[idx])} Uhr{idx === staende.length - 1 ? ", der neueste" : ""}</span><input type="range" min={0} max={staende.length - 1} value={idx} onChange={(e) => setIdx(Number(e.target.value))} /></label>}
+      </Karte>
+      <Karte titel="Abruf und Anpassung">
+        {skal && <Haken an={skal.aktiv} label={<>Prognose an die echte Erzeugung anpassen{skal.vorhanden && ` (zurzeit ${skal.prozent >= 0 ? "+" : "−"}${Math.abs(skal.prozent)} %)`}<span className="ui-neben" style={{ display: "block" }}>FLUX vergleicht Vorhersage und Messung seit gestern und korrigiert damit den Rest des Tages, auf der Übersicht und auf der Seite Stromerzeugung.</span></>}
+          onChange={async (aktiv) => { const r = await sende("/api/pvanlagen/prognose/skalierung/einstellung", { aktiv }); if (r.ok) setSkal({ ...skal, aktiv }); melde(r.ok ? { ok: true, text: `Anpassung ${aktiv ? "eingeschaltet" : "ausgeschaltet"}.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); }} />}
+        {minuten != null && <AbrufTakt minuten={minuten} onSetze={async (v) => { const r = await sende("/api/energySettings", { prognoseIntervalMin: v }); if (r.ok) setMinuten(v); melde(r.ok ? { ok: true, text: `Die Prognose wird jetzt alle ${v} Minuten abgerufen.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); }} />}
+      </Karte>
+    </>
+  );
+}
+function AbrufTakt({ minuten, onSetze }: { minuten: number; onSetze: (v: number) => void }) {
+  const [v, setV] = useState<number>(minuten);
+  const setze = useCallback((n: number | "") => { if (n !== "") setV(n); }, []);
+  useEffect(() => setV(minuten), [minuten]);
+  return <div className="ui-reihe" style={{ alignItems: "end", marginTop: 8 }}><div style={{ flex: "0 1 240px" }}><Formular><ZahlFeld breit label="Prognose abrufen alle" einheit="Minuten" min={15} max={1440} wert={v} onChange={setze} /></Formular></div>{v !== minuten && <button type="button" className="ui-btn haupt" onClick={() => onSetze(v)}>Übernehmen</button>}<span className="ui-neben" style={{ flex: "1 1 200px" }}>üblich sind 90, der kostenlose Dienst begrenzt die Zahl der Abrufe</span></div>;
+}

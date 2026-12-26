@@ -1,0 +1,880 @@
+/* ============================================================================
+   SCHRIFTGRÖSSEN-RASTER (zentrale Variablen für alle Text-Typen)
+   ----------------------------------------------------------------------------
+   Jeder Text-Typ hat genau eine Variable. Überall im CSS werden diese Variablen
+   statt fester px-Werte verwendet. Die Werte lassen sich auf der
+   Visualisierungsseite pro Text-Typ anpassen (getrennt für Desktop und Mobil) –
+   dort werden die Variablen zur Laufzeit überschrieben. Standardwerte hier:
+   ============================================================================ */
+:root {
+  --fs-h1: 26px;   /* Seiten-Hauptüberschrift (h1)               */
+  --fs-h2: 20px;   /* Seitentitel (h2)                           */
+  --fs-h3: 18px;   /* Block-/Kartenüberschrift                   */
+  --fs-h4: 16px;   /* Zwischenüberschrift                        */
+  --fs-body: 14px; /* Normaler Text (Basis)                      */
+  --fs-hint: 14px; /* Erklärtext / Hinweis                       */
+  --fs-table: 13px;/* Text in Tabellen                           */
+  --fs-small: 12px;/* Kleine Beschriftungen / Detail / Tags      */
+  --fs-tiny: 11px; /* Sehr kleine Angaben (Fußzeile, Version)    */
+  /* Ergänzende Text-Typen (ebenfalls auf der Visualisierungsseite anpassbar) */
+  --fs-diagram-value: 14px; /* Messwerte an den Diagramm-Knoten          */
+  --fs-diagram-text: 20px;  /* Große Texte im Übersichts-Diagramm        */
+  --fs-kpi: 24px;           /* Große Kennzahl-Werte (Statistik-Karten)   */
+  --fs-nav: 15px;           /* Seitenleiste / Menü                       */
+  --fs-charttitle: 15px;    /* Chart-/Tabellen-Titel                     */
+  --fs-badge: 12px;         /* Status-Badges                             */
+  --fs-axis: 10px;          /* Diagramm-Achsenbeschriftung               */
+}
+
+html {
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 23px;
+  text-align: center;
+  /* Mobile Browser (iOS/Android) blähen längere Textzellen automatisch auf
+     ("Auto Text Sizing"), damit sie lesbarer wirken – kurze Zellen (Zahlen)
+     bleiben unberührt. Das führte dazu, dass die erste Spalte von Tabellen mit
+     langem Text (z. B. "Saldo für den Zeitraum") größer erschien als der Rest,
+     OBWOHL die CSS-font-size korrekt war. Hier global abschalten, damit die
+     gesetzten Schriftgrößen exakt eingehalten werden. */
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--c-seite);
+}
+
+.app {
+  /* Desktop: Sidebar links, Inhalt rechts (Sidebar überdeckt nichts). */
+  --sidebar-w: 290px;
+}
+
+.content {
+  padding: 24px 0 80px;
+  margin-left: var(--sidebar-w);
+  /* Basis-Schriftgröße für ALLE Seiteninhalte. Ohne diese erbt jedes Element,
+     das keine eigene font-size setzt, die große html-Basis (23px) und erscheint
+     dadurch viel zu groß ("Default-Falle"). Mit dieser Zeile erben neue oder
+     nicht explizit gestylte Elemente automatisch eine passende Größe, sodass das
+     wiederkehrende Schriftgrößen-Problem nicht erneut auftritt. */
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--g-text);
+}
+/* Formular- und Tabellenelemente erben zuverlässig die Container-Basis, statt in
+   den Browser-Default zurückzufallen – das sind die Elemente, die von sich aus
+   eine eigene (oft größere) Default-Schrift mitbringen. Bewusst NICHT pauschal
+   span/div, damit klassenbasierte Schriftgrößen (z. B. im Übersichts-Diagramm)
+   nicht überschrieben werden. */
+.content input,
+.content select,
+.content textarea,
+.content button {
+  font-size: inherit;
+}
+/* Überschriften über zentrale Raster-Variablen. */
+.content h1 { font-size: var(--fs-h1); }
+.content h2 { font-size: var(--fs-h2); }
+.content h3 { font-size: var(--fs-h4); }
+.content h4 { font-size: var(--fs-body); }
+
+.loading {
+  padding: 80px;
+  font-size: var(--fs-h2);
+  color: var(--g-neben);
+}
+
+/* Verbindungsanzeige (in Sidebar-Kopf und Top-Bar) */
+.conn {
+  display: inline-block;
+  font-size: var(--fs-small);
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.conn.ok {
+  background: #76b900;
+  color: #000;
+}
+.conn.lost {
+  background: #f0a020;
+  color: #000;
+}
+
+/* Overlays: Links unauffällig */
+.app a {
+  text-decoration: none;
+}
+
+/* Einheitliches Tabellendesign über alle Seiten.
+   Gilt generisch für jede <table> sowie die benannten Tabellen
+   (lp-table, dbg-table, es-haushalte). */
+table {
+  border-collapse: collapse;
+  margin-left: auto;
+  margin-right: auto;
+  font-size: var(--fs-body);
+}
+th,
+td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--g-linie);
+  text-align: left;
+}
+thead th,
+table > tbody > tr:first-child th,
+tr > th {
+  font-size: var(--fs-table);
+  font-weight: 600;
+  color: var(--g-neben);
+  background: var(--g-knopf);
+  border-bottom: 1px solid var(--g-rand);
+  white-space: nowrap;
+}
+caption {
+  font-size: var(--fs-charttitle);
+  font-weight: 600;
+  color: var(--g-text);
+  padding: 0 0 10px;
+  caption-side: top;
+}
+
+/* --- Navigationsmenü (dezent) --- */
+/* --- Top-Bar (Hamburger + Live-Anzeige), primär mobil --- */
+.topbar {
+  display: none; /* auf Desktop verborgen, Sidebar ist immer offen */
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  position: sticky;
+  top: 0;
+  background: var(--c-karte);
+  border-bottom: 1px solid var(--g-linie);
+  z-index: 60;
+}
+
+/* --- Sidebar --- */
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--sidebar-w);
+  height: 100vh;
+  background: var(--g-flaeche);
+  border-right: 1px solid var(--g-rand);
+  display: flex;
+  flex-direction: column;
+  z-index: 70;
+  overflow-y: auto;
+  text-align: left;
+}
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--g-linie);
+}
+.sidebar-close {
+  display: none; /* nur mobil */
+  background: none;
+  border: none;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--g-neben);
+  cursor: pointer;
+  padding: 0 4px;
+}
+.sidebar-items {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sidebar-link {
+  display: block;
+  padding: 9px 14px;
+  border-radius: 8px;
+  color: var(--g-text);
+  font-size: var(--fs-nav);
+  transition: background 0.12s;
+}
+.sidebar-link:hover {
+  background: var(--g-hauch);
+}
+.sidebar-link.active {
+  background: #76b900;
+  color: #000;
+  font-weight: 600;
+}
+.sidebar-link.sub {
+  padding-left: 26px;
+  font-size: var(--fs-body);
+  color: var(--g-neben);
+}
+.sidebar-group {
+  display: flex;
+  flex-direction: column;
+}
+.sidebar-group-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  border: none;
+  background: none;
+  border-radius: 8px;
+  color: var(--g-text);
+  font-size: var(--fs-nav);
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.sidebar-group-label:hover {
+  background: var(--g-hauch);
+}
+.sidebar-group-label.active {
+  color: var(--g-gruen);
+  font-weight: 600;
+}
+.sidebar-group-label .caret {
+  font-size: 12px;
+  color: var(--g-matt);
+  transition: transform 0.15s;
+}
+.sidebar-group-label .caret.up {
+  transform: rotate(180deg);
+}
+.sidebar-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 4px;
+}
+.sidebar-backdrop {
+  display: none; /* nur mobil, wenn offen */
+}
+
+/* --- Unterseiten --- */
+.page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 16px 60px;
+}
+/* Einheitliche Überschriften-Hierarchie über alle Seiten:
+   h2 = Seitentitel, h3 = Box-/Abschnittstitel, h4 = Unterüberschrift.
+   Alle Überschriften werden einheitlich zentriert. */
+.page h2 {
+  font-size: var(--fs-h2);
+  font-weight: 600;
+  margin: 0 0 4px;
+  text-align: center;
+}
+.page h3 {
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  margin: 0 0 12px;
+  text-align: left;
+}
+.page h4 {
+  font-size: var(--fs-h4);
+  font-weight: 600;
+  color: var(--g-neben);
+  margin: 14px 0 4px;
+  text-align: center;
+}
+/* Basis für alle Erklär-/Hinweistexte: feste Schriftgröße unabhängig vom
+   Container. Verhindert, dass sich die Größe verschiebt, wenn Blöcke umgebaut
+   werden und ein bestimmter Vorfahre (.page/.card) wegfällt. */
+.hint {
+  font-size: var(--fs-hint);
+  color: var(--g-matt);
+}
+/* Einleitungstext direkt unter einer Überschrift: einheitlicher Abstand. */
+.page .hint {
+  font-size: var(--fs-hint);
+  color: var(--g-matt);
+  margin: 0 0 16px;
+}
+.page table {
+  font-size: var(--fs-table);
+}
+/* Thematische Box ("Karte") – einheitlicher Container auf allen Seiten.
+   Vereinheitlicht die früheren Insel-Klassen (ek-section, es-section,
+   lp-section, dbg-section, tv-section). */
+.card {
+  text-align: left;
+  margin: 0 0 20px;
+  padding: 16px 18px;
+  border: 1px solid var(--g-rand);
+  border-radius: 10px;
+  background: var(--g-flaeche);
+}
+.card h3 {
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  margin: 0 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+/* Einleitungstext innerhalb einer Box: gleiche Schriftgröße und gleicher
+   Abstand wie auf Seitenebene – unabhängig davon, ob ein .page-Vorfahre
+   existiert (sonst würde die Größe beim Umbau von Containern verrutschen). */
+.card .hint {
+  font-size: var(--fs-hint);
+  color: var(--g-matt);
+  margin: 0 0 14px;
+}
+@keyframes spot-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Einheitlicher Chart-Titel mit optionaler Summe rechts (es + tv gleich). */
+.chart-title {
+  font-weight: 600;
+  font-size: var(--fs-charttitle);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+/* --- Chart-Tooltips --- */
+.chart-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.chart-hover-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.chart-hover-col {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.chart-tooltip {
+  position: absolute;
+  /* Vertikale Position wird per tooltipTop-Prop gesetzt (je Chart unterschiedlich,
+     abhängig davon, wie viel Inhalt über dem SVG steht). */
+  transform: translateX(-50%);
+  background: rgba(30, 30, 30, 0.92);
+  color: #fff;
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.chart-tooltip-time {
+  font-weight: bold;
+  margin-bottom: 3px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  padding-bottom: 2px;
+}
+.chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chart-tooltip-label {
+  opacity: 0.85;
+}
+.chart-tooltip-value {
+  margin-left: auto;
+  font-weight: bold;
+  padding-left: 10px;
+}
+.chart-tooltip-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+}
+
+/* --- Responsive Skalierung des Diagramms --- */
+/* Der innere Block bleibt fix 800px (Overlays sitzen pixelgenau).
+   Die Skalierung (transform:scale) setzt die Diagram-Komponente per JS
+   anhand der gemessenen Containerbreite. Der Scaler kappt den Überlauf
+   und bekommt seine Höhe ebenfalls per JS gesetzt. */
+.diagram-scaler {
+  width: 100%;
+  max-width: 800px;
+  margin: 0 auto;
+  overflow: hidden;
+  /* Höhe deterministisch über Seitenverhältnis reservieren, damit
+     nachfolgende Elemente (Verbraucher-Tabelle) nie überlappen –
+     unabhängig davon, wann/ob JS die Höhe misst. Verhältnis = SVG-Bild
+     (viewBox 2240 x 2630), das die Höhe des Diagramms bestimmt. */
+  aspect-ratio: 2240 / 2630;
+}
+/* Das Übersichts-Diagramm hat eine feste innere Auslegung; seine Texte laufen
+   über inline-Größen bzw. erben die frühere globale Basis. Damit die neue
+   .content-Basis (14px) die Übersicht NICHT verändert, wird hier die ursprünglich
+   geerbte Größe explizit wiederhergestellt. */
+.diagram-inner {
+  font-size: var(--fs-diagram-text);
+}
+
+/* --- Quellen-Editor --- */
+/* Kompakte Schnellauswahl aller Quellen oben auf der Seite. */
+/* Kurzes Hervorheben der angesprungenen Box. */
+@keyframes srcHighlight {
+  0% { box-shadow: 0 0 0 3px #76b90066; background: var(--k-lauf); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.src-fields-head { font-size: var(--fs-table); color: var(--g-neben); margin-bottom: 6px; }
+
+/* === Mobile Anpassungen ans Dateiende verschoben, damit sie die
+   Basis-Regeln zuverlässig überschreiben (CSS-Kaskade nach Reihenfolge) === */
+/* --- Allgemeine Mobil-Anpassungen --- */
+@media (max-width: 800px) {
+  html {
+    font-size: var(--fs-h3);
+  }
+/* Seiten und Tabellen-Wrapper: volle Breite, kein fixes 800 */
+.page {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-left: 8px;
+    padding-right: 8px;
+    box-sizing: border-box;
+  }
+  /* --- Mobil: Sidebar als Overlay, per Hamburger --- */
+  .topbar {
+    display: flex;
+  }
+  .content {
+    margin-left: 0; /* Sidebar überdeckt nicht mehr, sondern schiebt sich drüber */
+    padding-top: 8px;
+  }
+  .sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+    box-shadow: 2px 0 16px rgba(0, 0, 0, 0.18);
+    width: min(82vw, 300px);
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  /* Auf Mobil ist die html-Basisschrift vergrößert (--fs-h3); die Menü-Links erben
+     das und werden zu groß. Hier feste, kompakte Schriftgrößen je Menü-Ebene. */
+  .sidebar-link, .sidebar-group-label { font-size: var(--fs-body); }
+  /* Zweite UND dritte Ebene exakt gleich groß (eine gemeinsame Regel, damit keine
+     Spezifitäts-/Reihenfolge-Konflikte entstehen). */
+  .sidebar-link.sub,
+  .sidebar-subgroup-label.sub,
+  .sidebar-link.sub.sub3 { font-size: var(--fs-small); }
+
+  .sidebar-close {
+    display: inline-block;
+  }
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 65;
+  }
+}
+
+/* Icon-Auswahl im Quelleneditor */
+.src-icon-opt {
+  width: 32px; height: 32px; font-size: 17px; line-height: 1;
+  border: 1px solid var(--g-rand2); border-radius: 6px; background: var(--c-karte); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0;
+}
+.src-icon-opt:hover { border-color: #76b900; }
+.src-icon-opt.sel { border-color: #76b900; background: var(--g-hauch); box-shadow: 0 0 0 1px #76b900 inset; }
+
+/* Durchsuchbarer Icon-Picker */
+.icon-picker { position: relative; }
+.icon-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-start;
+}
+.icon-more {
+  font-size: 13px; border: 1px solid var(--g-rand2); border-radius: 6px; background: var(--g-flaeche2);
+  padding: 4px 10px; cursor: pointer; height: 32px;
+}
+.icon-more:hover { border-color: #76b900; }
+.icon-popover {
+  position: absolute; z-index: 50; top: 38px; left: 0;
+  width: 340px; max-width: 90vw; background: var(--c-karte); border: 1px solid var(--g-rand2);
+  border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); padding: 10px;
+}
+.icon-search { width: 100%; box-sizing: border-box; padding: 6px 8px; margin-bottom: 8px;
+  border: 1px solid var(--g-rand2); border-radius: 6px; font-size: 14px; }
+.icon-grid { display: flex; flex-wrap: wrap; gap: 4px; max-height: 260px; overflow-y: auto; }
+.icon-empty { color: var(--g-matt); font-size: 13px; padding: 8px; }
+
+/* Datums-Schnellnavigation (Vortag/Folgetag) für Tagescharts */
+.datenav { display: inline-flex; align-items: center; gap: 6px; }
+.datenav-label { font-size: var(--fs-body); color: var(--g-neben); }
+
+/* Mobile: kompaktere Datenreihen-Tabelle (niedrigere Zeilen) */
+
+/* Default-Icon-Vorschau in der Standard-Schaltfläche des IconPickers */
+.icon-default-preview {
+  opacity: 0.55;
+  filter: grayscale(0.3);
+}
+
+/* --- Quellen: Schaltbarkeit --- */
+
+/* --- Wasserverbrauch-Tabelle --- */
+/* --- Einheitliche Basis für tabellarische Monats-/Vergleichsaufstellungen --- */
+/* ============================================================================
+   EINHEITLICHE TABELLEN-BASIS (gilt für ALLE Tabellen im Tool)
+   Ziel: gleiche Schriftgröße überall, keine Sonderfälle pro Tabelle mehr.
+   Wer hier etwas ändert, ändert es für das gesamte Tool – bewusst so.
+   ============================================================================ */
+.content table { font-size: var(--fs-table); }
+.content table th,
+.content table td { font-size: var(--fs-table); }
+.ww-legend-item { display: inline-flex; align-items: center; gap: 6px; border: none; background: none; cursor: pointer; font-size: var(--fs-table); color: var(--g-text); padding: 2px 4px; }
+.ww-legend-item.off { opacity: 0.4; text-decoration: line-through; }
+.ww-legend-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.ww-tooltip { position: absolute; top: 8px; transform: translateX(-50%); background: var(--c-karte); border: 1px solid var(--g-rand); border-radius: 6px; padding: 6px 9px; font-size: var(--fs-small); pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,0.1); white-space: nowrap; }
+.ww-tooltip-row { display: flex; align-items: center; gap: 5px; }
+
+/* Automatisierungsregeln: Drag & Drop zum Umsortieren */
+
+/* Automatisierungsregeln: Gruppen */
+.rule-groups { display: flex; flex-direction: column; gap: 18px; }
+
+/* Automatisierungsregeln: Aktionslisten (mehrere Aktionen) */
+
+/* Übersicht: Kacheln laufender/markierter Automatisierungsregeln */
+.rrt-wrap {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  max-width: 800px;
+  margin: 12px auto 0;
+}
+.rrt-tile {
+  border: 1px solid var(--g-rand);
+  border-radius: 8px;
+  background: var(--g-flaeche);
+  padding: 8px 10px;
+  font-size: var(--fs-table);
+}
+.rrt-tile.rrt-running {
+  border-color: #76b900;
+  background: var(--k-lauf);
+  box-shadow: 0 0 0 1px #76b90033;
+}
+/* Scharfe (aktive/„armed") Regeln: kräftig umrandet, damit sie sich optisch von
+   nicht scharfen Kacheln unterscheiden. Wirkt auch kombiniert mit rrt-running. */
+.rrt-tile.rrt-armed {
+  border-width: 2px;
+  border-color: #2f6db0;
+}
+.rrt-tile.rrt-armed.rrt-running {
+  /* laufend UND scharf: grüner Lauf-Hintergrund, aber blaue kräftige Kante */
+  border-color: #2f6db0;
+  box-shadow: 0 0 0 1px #76b90033;
+}
+/* Nicht scharfe Kacheln dezent gestrichelt, zur klaren Abgrenzung. */
+.rrt-tile:not(.rrt-armed) {
+  border-style: dashed;
+  opacity: 0.85;
+}
+.rrt-name {
+  font-weight: 600;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.rrt-row { display: flex; align-items: center; gap: 8px; }
+.rrt-btn {
+  border: none;
+  border-radius: 6px;
+  background: var(--g-knopf2);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 4px 9px;
+  color: var(--g-text);
+}
+.rrt-btn:hover { background: #76b900; color: #fff; }
+.rrt-btn.rrt-stop { background: #76b900; color: #fff; }
+.rrt-btn.rrt-stop:hover { background: #c0152f; }
+/* Türschloss: aktueller Zustand durch umrandetes Icon sichtbar (statt Text). */
+.rrt-btn.rrt-lock-aktiv { outline: 2px solid #2f6db0; outline-offset: 1px; background: var(--k-gewaehlt); color: var(--g-text); }
+.rrt-btn.rrt-lock-aktiv:disabled { opacity: 1; }
+.rrt-since { font-size: var(--fs-small); color: var(--g-neben); }
+
+/* Mobil: kompaktere Kacheln, damit sie nicht zu klobig wirken. Mehr Kacheln pro
+   Reihe, weniger Innenabstand, kleinere Schrift und Buttons. */
+@media (max-width: 800px) {
+  .rrt-wrap {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .rrt-tile { padding: 5px 7px; font-size: var(--fs-small); }
+  .rrt-name { margin-bottom: 4px; font-size: var(--fs-small); line-height: 1.2; }
+  .rrt-row { gap: 6px; }
+  .rrt-btn { font-size: 12px; padding: 2px 7px; }
+  .rrt-since { font-size: var(--fs-tiny); }
+}
+.pv-string { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid var(--g-linie); }
+.pv-string label { display: flex; flex-direction: column; font-size: var(--fs-tiny); font-weight: 600; color: var(--g-text); gap: 2px; }
+.pv-string input { padding: 3px 6px; border: 1px solid var(--g-rand2); border-radius: 5px; font-size: var(--fs-table); width: 82px; }
+
+/* Menü-Footer: OFFIS-Logo (verlinkt) + Versionsnummer, ganz unten */
+.sidebar-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--g-rand);
+}
+.footer-conn { flex: 0 0 auto; }
+.sidebar-footer-logo { display: inline-flex; }
+.sidebar-footer-logo svg,
+.sidebar-footer-logo img { height: 32px; width: auto; display: block; }
+.sidebar-footer-version { font-size: var(--fs-tiny); color: var(--g-matt); }
+.sidebar-flux-logo {
+  height: 80px;
+  width: auto;
+  margin: 0 auto;
+  display: block;
+}
+
+/* Farbige Icons auf der Übersicht (Sonne bei Rest-Prognose, Pfeile bei den
+   Zählerständen). Emoji werden vom System farbig gerendert – anders als die
+   früheren schwarzen Unicode-Symbole. Größe dezent an den Text angepasst. */
+.sun-icon,
+.grid-arrow {
+  font-size: 0.95em;
+  vertical-align: -0.05em;
+}
+
+/* Prognoselieferant-Auswahl im Block Ertragsprognose */
+
+/* Gelernte Lade-/Entladegrenzen im Balancer: dezent grau, monospace-Ziffern */
+
+/* FLUX-Logo als klickbarer Button (führt zur Gesamtübersicht) – ohne Button-Optik */
+.flux-logo-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.sidebar-flux-btn { margin: 0 auto; }
+
+/* Ausgegrautes Label für Max. Leistung §42c (wenn include42c aus) */
+input:disabled { background: var(--g-flaeche2); color: var(--g-blass); cursor: not-allowed; }
+.wpkpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+/* Drag&Drop-Sortierung der Kachel-Raster (SortableGrid) */
+.sortable-cell { display: flex; min-width: 0; }
+.sortable-cell > * { flex: 1 1 auto; min-width: 0; }
+.sortable-cell.draggable { cursor: grab; }
+.sortable-cell.draggable:active { cursor: grabbing; }
+.sortable-cell.drop-target { outline: 2px dashed #2d6ab0; outline-offset: 2px; border-radius: 10px; }
+.sortable-cell.draggable > * { transition: transform .08s; }
+.sortable-cell.draggable:hover > * { transform: translateY(-1px); }
+/* Sortiermodus-Umschalter */
+.tile-sort-toggle {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
+  font-size: var(--fs-small); border: 1px solid var(--g-rand); background: var(--c-karte);
+  color: var(--g-text); border-radius: 6px; padding: 3px 9px; cursor: pointer;
+}
+.tile-sort-toggle.active { background: #2d6ab0; color: #fff; border-color: #2d6ab0; }
+.tile-sort-hint { font-size: var(--fs-small); color: var(--g-matt); margin: 4px 0 8px; }
+.tile-sort-bar { display: flex; justify-content: flex-end; margin: 2px 0 6px; }
+/* In der zentrierten Bearbeiten-Leiste und im Ordner darf der Umschalter nicht per
+   margin-left:auto nach ganz rechts (über den Kachelbereich hinaus) geschoben werden. */
+.tile-sort-bar-zentriert .tile-sort-toggle,
+.rrt-folder-bar .tile-sort-toggle,
+.rrt-folder-tools .tile-sort-toggle { margin-left: 0; }
+@keyframes alarmblink { 50% { background: var(--k-alarm); } }
+
+/* Übersichts-Kachelbereich: gleiche Breite/Zentrierung wie das Kachelraster
+   (.rrt-wrap: max-width 800px, zentriert), damit die Bearbeiten-Leisten nicht
+   über den Kachelbereich hinausragen. */
+.rrt-root { max-width: 800px; margin: 0 auto; }
+/* Kachel-Ordner: Icon links neben Name + Anzahl (flache Kachel) */
+.rrt-folder-tile { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--g-rand); border-radius: 10px; background: var(--k-ordner); cursor: pointer; min-height: 0; text-align: left; }
+.rrt-folder-tile:hover { background: var(--k-ordner-hover); }
+.rrt-folder-head { display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%; }
+.rrt-folder-icon { font-size: 20px; color: var(--g-neben); flex: 0 0 auto; line-height: 1; }
+/* Im Sortiermodus ist das Ordnersymbol die Drop-Zone zum Hineinlegen. */
+.rrt-folder-icon-drop { border: 1px dashed var(--g-rand2); border-radius: 6px; padding: 2px 5px; background: var(--k-schleier); }
+.rrt-folder-icon.rrt-drop-aktiv { border-color: #2d6ab0; border-style: solid; background: var(--k-gewaehlt); box-shadow: 0 0 0 2px #2d6ab055; }
+.rrt-folder-text { display: flex; flex-direction: column; min-width: 0; }
+.rrt-folder-name { font-size: var(--fs-small); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rrt-folder-count { font-size: var(--fs-tiny); color: var(--g-matt); }
+.rrt-folder-open-edit { position: absolute; top: 4px; right: 4px; border: none; background: var(--k-schleier); border-radius: 4px; cursor: pointer; font-size: 12px; padding: 0 4px; }
+.rrt-folder-up { position: absolute; top: 4px; right: 26px; border: none; background: var(--k-schleier); border-radius: 4px; cursor: pointer; font-size: 12px; padding: 0 4px; }
+/* Bearbeiten-Leiste im Ordner: Brotkrumen links, Werkzeuge kompakt dahinter */
+.rrt-folder-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.rrt-folder-back { border: 1px solid var(--g-rand); background: var(--c-karte); border-radius: 6px; cursor: pointer; padding: 2px 10px; font-size: 15px; flex: 0 0 auto; }
+.rrt-crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; min-width: 0; }
+.rrt-crumb { border: none; background: none; color: var(--g-blau); cursor: pointer; font-size: var(--fs-small); padding: 2px 4px; border-radius: 4px; }
+.rrt-crumb:hover { background: var(--k-ordner); }
+.rrt-crumb-aktiv { color: var(--g-text); font-weight: 600; padding: 2px 4px; }
+.rrt-crumb-sep { color: var(--g-matt); margin: 0 1px; }
+.rrt-folder-tools { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.rrt-folder-act { border: 1px solid var(--g-rand); background: var(--c-karte); border-radius: 6px; cursor: pointer; padding: 3px 9px; font-size: var(--fs-small); }
+.rrt-folder-remove { border: none; background: var(--k-schleier); border-radius: 4px; cursor: pointer; font-size: 12px; margin-left: 4px; }
+
+/* Kachel hinzufügen-Dialog */
+.kachel-add-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.kachel-add-dialog { background: var(--c-karte); border-radius: 12px; padding: 20px; min-width: 300px; max-width: 90vw; display: flex; flex-direction: column; gap: 8px; }
+.kachel-add-dialog h4 { margin: 0 0 8px; }
+.kachel-add-dialog label { font-size: var(--fs-small); color: var(--g-neben); font-weight: 600; }
+.kachel-add-dialog select { padding: 6px; }
+.kachel-add-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.kachel-add-btns button { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--g-rand); background: var(--c-karte); cursor: pointer; }
+/* Shelly-Kachel */
+.rrt-shelly.rrt-on { background: var(--k-licht); border-color: var(--k-licht-rand); }
+.rrt-missing { opacity: 0.5; font-style: italic; }
+
+/* Übersichts-Kachel-Leiste: Knöpfe zentriert, untereinander, mit Abstand */
+.tile-sort-bar-zentriert { flex-direction: row; align-items: center; justify-content: center; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
+
+/* Weitere Kacheltypen */
+.rrt-hue.rrt-on { background: var(--k-licht); border-color: var(--k-licht-rand); }
+.rrt-color { width: 28px; height: 22px; border: 1px solid var(--g-rand); border-radius: 4px; padding: 0; cursor: pointer; margin-left: 4px; }
+.rrt-scene { background: var(--k-ordner); }
+
+/* Szenen-Editor */
+.szenen-editor { min-width: 380px; }
+.szene-aktionen { margin: 10px 0; border: 1px solid var(--g-linie); border-radius: 8px; padding: 8px; }
+.szene-aktionen-titel { font-size: var(--fs-small); font-weight: 600; color: var(--g-neben); margin-bottom: 6px; }
+.szene-aktion-zeile { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--g-linie); font-size: var(--fs-small); }
+.szene-aktion-zeile button { border: none; background: none; cursor: pointer; color: var(--g-rot); }
+.szene-neu { margin: 10px 0; }
+.szene-neu-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.szene-neu-row select { padding: 4px; }
+.rrt-scene-edit { border: none; background: var(--k-schleier); border-radius: 4px; cursor: pointer; margin-left: 4px; }
+
+/* Dimm-Popup bei Hue-Kacheln */
+.rrt-dim-wrap { position: relative; display: inline-flex; }
+.rrt-dim-btn { border: 1px solid var(--g-rand); background: var(--c-karte); border-radius: 6px; padding: 1px 8px; cursor: pointer; font-size: var(--fs-tiny); }
+.rrt-dim-popup { position: absolute; left: 0; top: 26px; background: var(--c-karte); border: 1px solid var(--g-rand); border-radius: 8px; padding: 8px 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); z-index: 50; }
+.rrt-dim-popup input[type="range"] { width: 110px; }
+
+/* Klima-Kachel */
+.rrt-klima.an { background: var(--k-klima); border-color: var(--k-klima-rand); }
+.rrt-klima-temp { display: inline-flex; align-items: center; gap: 2px; }
+.rrt-klima-tempbtn { border: 1px solid var(--g-rand); background: var(--c-karte); border-radius: 5px; width: 20px; height: 20px; cursor: pointer; padding: 0; }
+.rrt-klima-popup label { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.rrt-klima-popup select { padding: 2px; }
+
+/* MQTT-Broker-Anzeige */
+
+/* Vallox-Kachel */
+.rrt-vallox.an { background: var(--k-luft); border-color: var(--k-luft-rand); }
+.rrt-vallox-lbl { font-size: var(--fs-tiny); color: var(--g-neben); margin-right: 2px; }
+
+/* Prusa-Kachel */
+.rrt-prusa.rrt-running { background: var(--k-druck); border-color: var(--k-druck-rand); }
+.rrt-prusa-rest { font-size: var(--fs-small); color: var(--g-gruen2); font-weight: 600; }
+.rrt-prusa-state { font-size: var(--fs-tiny); color: var(--g-matt); }
+
+/* Luftsensor-Kachel */
+.rrt-air-werte { display: flex; gap: 12px; margin-top: 4px; }
+.rrt-air-wert { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.rrt-air-wert b { font-size: var(--fs-body); }
+.rrt-air-lbl { font-size: var(--fs-tiny); color: var(--g-matt); }
+.chart-download-btn { border: 1px solid var(--g-rand); background: var(--c-karte); border-radius: 6px; padding: 3px 9px; cursor: pointer; font-size: 15px; color: var(--g-neben); flex-shrink: 0; }
+.chart-download-btn:hover { background: var(--k-ordner); border-color: var(--g-rand2); }
+
+/* Homematic-Sensor-Kachel: Raum + Messwerte, kein Schalter */
+.rrt-sensor-werte { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); color: var(--g-text); margin-top: 4px; }
+
+/* Wärmepumpen-Statuskachel (nur Anzeige) */
+/* WP-Statuskachel: Betriebsmodus-Icon links, rechts die beiden Wertezeilen (wie Ordner). */
+.rrt-wp-head { display: flex; align-items: center; gap: 10px; }
+.rrt-wp-modus { font-size: 22px; line-height: 1; flex: 0 0 auto; }
+.rrt-wp-werte { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-small); color: var(--g-text); margin-top: 4px; }
+.rrt-wp-head .rrt-wp-werte { margin-top: 0; }
+.rrt-wp.rrt-wp-heiz { border-left: 3px solid #e76f51; }
+.rrt-wp.rrt-wp-ww { border-left: 3px solid #4a9fd8; }
+.rrt-wp.rrt-wp-abtau { border-left: 3px solid #6ac0e0; }
+.rrt-wp.rrt-wp-kuehl { border-left: 3px solid #5bb3c9; }
+.ev-legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.ev-spinne-wrap { margin-top: 14px; text-align: center; }
+.ev-spinne-wrap h4 { margin: 0 0 6px; }
+.ev-spinne { max-width: 320px; }
+
+/* Link-Kachel */
+.rrt-link { background: linear-gradient(135deg, var(--k-link1), var(--k-link2)); }
+.rrt-link-sub { font-size: var(--fs-tiny); color: var(--g-matt); }
+
+/* Verschachtelte Bedingungs-Untergruppen */
+
+/* Spritpreise */
+
+/* evcc-Kachel (Übersicht) */
+.rrt-evcc-soc { position: relative; height: 8px; background: var(--g-knopf); border-radius: 4px; margin: 4px 0; overflow: hidden; }
+.rrt-evcc-soc-fill { height: 100%; background: #5aa469; border-radius: 4px; transition: width 0.4s; }
+.rrt-evcc-soc-limit { position: absolute; top: -2px; width: 2px; height: 12px; background: var(--g-text); }
+.rrt-evcc-kv { font-size: var(--fs-small); color: var(--g-neben); }
+
+/* Spritpreis-Kachel */
+.rrt-fuel { text-align: center; }
+.rrt-fuel-preis { font-size: 22px; font-weight: 700; color: var(--g-text); margin: 2px 0; }
+.rrt-fuel-sorte { font-size: var(--fs-small); color: var(--g-neben); }
+
+/* Spritpreis-Statistiken */
+
+/* HeishaMon-Datenpunkt-Auswahl */
+
+/* Fahrzeug-Standortkarte (Pleos) */
+.fz-karte { height: 360px; border-radius: 10px; overflow: hidden; margin-top: 8px; }
+.fz-pin { font-size: 24px; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4)); }
+.fz-pin.laedt { animation: fz-puls 1.5s ease-in-out infinite; }
+@keyframes fz-puls { 0%,100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+
+/* Tooltip-Titel (Tag) im WP-Monatschart */
+.ww-tooltip-t { color: var(--g-neben); margin-bottom: 3px; font-size: var(--fs-tiny); font-weight: 600; }
+
+/* Dritte Menü-Ebene (z.B. Wärmepumpe → Monitoring/Steuerung/…) */
+.sidebar-subgroup-label { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: none; cursor: pointer; }
+.sidebar-sub3 { margin-left: 14px; border-left: 1px solid var(--g-rand); padding-left: 4px; }
+/* Dritte Ebene: gleiche Schriftgröße wie die zweite (--fs-body), nur stärker
+   eingerückt. Gilt für Desktop UND Mobil, da keine Query sie überschreibt. */
+.sidebar-link.sub.sub3 { padding-left: 20px; padding-top: 6px; padding-bottom: 6px; }
+.sidebar-subgroup-label.sub { font-size: var(--fs-body); }
+
+/* Wochenfahrplan auf Mobil: diese Query steht bewusst am DATEI-ENDE, nach den
+   Basisregeln (.wpfp-tage { flex: 0 0 150px }), damit sie in der Kaskade gewinnt.
+   Die Tage-Spalte wird nur so breit wie ihr Inhalt, damit kein großer Leerraum
+   zwischen Wochentag und Uhrzeit entsteht und die Aktionsbeschreibung Platz behält. */

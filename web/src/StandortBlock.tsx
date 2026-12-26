@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { nf } from "./chartUtils";
+import { Hinweisbox, Karte } from "./ui/Bausteine";
+import { sende } from "./wpSteuerung";
+
+// Gemeinsamer Standort aller PV-Anlagen, wählbar per Karte oder Adresssuche
+// (OpenStreetMap). Grundlage der Ertragsprognose und Ersatz für die Wetterquelle.
+interface Standort { lat: number; lon: number; label?: string }
+const NADEL = L.divIcon({ className: "pv-nadel", iconSize: [30, 40], iconAnchor: [15, 39], html: '<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 39C9 28 2 23 2 14a13 13 0 0 1 26 0c0 9-7 14-13 25z" fill="#2f6b00" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>' });
+
+export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: string }) => void }) {
+  const el = useRef<HTMLDivElement>(null), karte = useRef<L.Map | null>(null), nadel = useRef<L.Marker | null>(null);
+  const [stand, setStand] = useState<Standort | null>(null);
+  const [wahl, setWahl] = useState<Standort | null>(null); // noch nicht gespeichert
+  const [suche, setSuche] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState("");
+  const [auf, setAuf] = useState(false);
+  const jetzt = wahl ?? stand;
+  useEffect(() => { fetch("/api/pvanlagen/standort").then((r) => r.json()).then((j) => { if (j.standort) setStand(j.standort); else setAuf(true); }).catch(() => {}); }, []);
+  const setze = useCallback((lat: number, lon: number, zentrieren = false) => {
+    const k = karte.current; if (!k) return;
+    if (nadel.current) nadel.current.setLatLng([lat, lon]);
+    else { nadel.current = L.marker([lat, lon], { icon: NADEL, draggable: true }).addTo(k); nadel.current.on("dragend", () => { const p = nadel.current!.getLatLng(); setWahl({ lat: p.lat, lon: p.lng }); }); }
+    if (zentrieren) k.setView([lat, lon], 15);
+  }, []);
+  useEffect(() => {
+    if (!auf || !el.current) return;
+    const k = L.map(el.current).setView([51.16, 10.45], 6); karte.current = k;
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap-Mitwirkende" }).addTo(k);
+    k.on("click", (e: L.LeafletMouseEvent) => { setze(e.latlng.lat, e.latlng.lng); setWahl({ lat: e.latlng.lat, lon: e.latlng.lng }); });
+    if (jetzt) setze(jetzt.lat, jetzt.lon, true);
+    return () => { k.remove(); karte.current = null; nadel.current = null; };
+  }, [auf]);
+  const suchen = async () => {
+    const q = suche.trim(); if (!q) return;
+    setBusy(true); setFehler("");
+    try {
+      const [t] = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`, { headers: { "Accept-Language": "de" } })).json();
+      if (t) { const s = { lat: Number(t.lat), lon: Number(t.lon), label: String(t.display_name ?? q) }; setze(s.lat, s.lon, true); setWahl(s); } else setFehler("Zu dieser Adresse gibt es keinen Treffer.");
+    } catch { setFehler("Die Adresssuche ist nicht erreichbar."); }
+    setBusy(false);
+  };
+  const speichern = async () => { if (!wahl) return; const r = await sende("/api/pvanlagen/standort", { lat: wahl.lat, lon: wahl.lon, label: wahl.label ?? "" }); if (r.ok) { setStand(wahl); setWahl(null); } melde(r.ok ? { ok: true, text: "Standort gespeichert." } : { ok: false, text: `Standort nicht gespeichert: ${r.error}` }); };
+  return (
+    <Karte titel="Standort" zusatz={jetzt ? `${nf(jetzt.lat, 4)}, ${nf(jetzt.lon, 4)}` : "nicht gesetzt"} info={<p>Der Standort gilt für alle Anlagen und wird für die Ertragsprognose verwendet. Suche eine Adresse oder tippe auf die Karte, die Nadel lässt sich verschieben.</p>} rechts={<button type="button" className="ui-btn" aria-expanded={auf} onClick={() => setAuf(!auf)}>{auf ? "Karte schließen" : "Ändern"}</button>}>
+      {jetzt?.label && <div className="ui-neben">{jetzt.label}</div>}
+      {auf && <>
+        <form className="ui-reihe" onSubmit={(e) => { e.preventDefault(); suchen(); }}><input type="search" className="ui-eingabe" style={{ flex: "1 1 200px" }} aria-label="Adresse suchen" placeholder="Straße und Ort" value={suche} onChange={(e) => setSuche(e.target.value)} /><button className="ui-btn" disabled={busy || !suche.trim()}>{busy ? "Sucht …" : "Suchen"}</button></form>
+        {fehler && <Hinweisbox art="fehler">{fehler}</Hinweisbox>}
+        <div ref={el} className="pv-karte" />
+      </>}
+      {wahl && <div className="ui-reihe" style={{ marginTop: 8 }}><button type="button" className="ui-btn haupt" onClick={speichern}>Standort speichern</button><button type="button" className="ui-btn" onClick={() => { setWahl(null); if (stand) setze(stand.lat, stand.lon, true); else { nadel.current?.remove(); nadel.current = null; } }}>Verwerfen</button></div>}
+    </Karte>
+  );
+}

@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Wochen-Fahrplan-Scheduler für die Wärmepumpe. FLUX fährt den Fahrplan selbst ab:
+// Ein minütlicher Takt prüft, ob der Schaltzeitpunkt eines Eintrags für den heutigen
+// Wochentag gerade erreicht wurde, und sendet dann dessen SET-Aktionen an HeishaMon.
+// Beim Start/Reload wird zusätzlich der "für jetzt gültige" Eintrag einmal angewandt
+// (Catch-up), damit nach einem Neustart der korrekte Zustand steht.
+//
+// Begründung (siehe Konzept): HeishaMon kann das WP-INTERNE Zeitprogramm nicht
+// beschreiben (kein Schedule-Entry-Topic). Deshalb hält FLUX den Plan und schaltet
+// aktiv. Das WP-interne Programm bleibt dabei auf "aus" (SetMainSchedule=0).
+
+import * as db from "./db.js";
+import { getSources } from "./poller.js";
+import { sendHeishaCommands } from "./heishaControl.js";
+import { tickWwBoost } from "./wwBoost.js";
+
+let schedulerAktiv = false;        // vom Nutzer gesetzter Gesamt-Schalter
+let letzterAngewandt = "";         // id|zeit des zuletzt geschalteten Eintrags (Dedupe)
+let tickLaeuft = false;
+
+export function setSchedulerAktiv(on: boolean): void { schedulerAktiv = on; }
+export function istSchedulerAktiv(): boolean { return schedulerAktiv; }
+
+// Wochentag 0..6 (0=Montag) aus einem Date.
+function wochentag(d: Date): number { return (d.getDay() + 6) % 7; }
+function hhmm(d: Date): string { return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }
+
+// Minuten seit Wochenbeginn (Mo 00:00) für einen Schaltpunkt – für "welcher Eintrag
+// gilt jetzt" (Catch-up) und die Sortierung.
+function wochenMinute(tag: number, zeit: string): number {
+  const [h, m] = zeit.split(":").map(Number);
+  return tag * 1440 + h * 60 + m;
+}
+
+// Die HeishaMon-WP-Quelle finden.
+function wpQuelle() {
+  return getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
+}
+
+// Aktionen eines Eintrags senden (nur wenn Steuerung freigeschaltet).
+async function sendeEintrag(eintrag: db.WpScheduleEntry, grund: string): Promise<void> {
+  const wp = wpQuelle();
+  if (!wp) return;
+  if (eintrag.aktionen.length === 0) return;
+  const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, eintrag.aktionen);
+  for (const erg of r.results) db.addHeishaLog(wp.id, `[Fahrplan ${grund}] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
+}
+
+// Der minütliche Tick: schaltet Einträge, deren Zeitpunkt für heute gerade erreicht ist.
+async function tick(): Promise<void> {
+  if (!schedulerAktiv || tickLaeuft) return;
+  tickLaeuft = true;
+  try {
+    const jetzt = new Date();
+    const tag = wochentag(jetzt);
+    const zeit = hhmm(jetzt);
+    for (const e of db.getWpSchedule()) {
+      if (!e.aktiv) continue;
+      if (!e.tage.includes(tag)) continue;
+      if (e.zeit !== zeit) continue;
+      const key = `${e.id}|${jetzt.toDateString()}|${zeit}`;
+      if (letzterAngewandt === key) continue; // im selben Minutentakt nicht doppelt
+      letzterAngewandt = key;
+      await sendeEintrag(e, "Zeitpunkt");
+    }
+  } catch { /* ignore */ }
+  tickLaeuft = false;
+}
+
+// Catch-up: beim Start/Aktivieren den zuletzt fälligen Schaltpunkt VOR "jetzt" (über
+// die Woche rückwärts) einmal anwenden, damit der aktuell gültige Zustand steht.
+export async function catchUp(): Promise<void> {
+  if (!schedulerAktiv) return;
+  const eintraege = db.getWpSchedule().filter((e) => e.aktiv && e.aktionen.length > 0 && e.tage.length > 0);
+  if (eintraege.length === 0) return;
+  const jetzt = new Date();
+  const jetztMin = wochenMinute(wochentag(jetzt), hhmm(jetzt));
+  // Alle (Tag,Zeit)-Schaltpunkte über die Woche aufspannen und den letzten <= jetzt
+  // finden (mit Umlauf über das Wochenende hinweg).
+  let best: { eintrag: db.WpScheduleEntry; min: number } | null = null;
+  for (const e of eintraege) {
+    for (const t of e.tage) {
+      const m = wochenMinute(t, e.zeit);
+      // Abstand rückwärts von jetzt (0..10080 min), der kleinste gewinnt.
+      const abstand = (jetztMin - m + 10080) % 10080;
+      if (best == null || abstand < best.min) best = { eintrag: e, min: abstand };
+    }
+  }
+  if (best) await sendeEintrag(best.eintrag, "Catch-up");
+}
+
+let timer: ReturnType<typeof setInterval> | null = null;
+export function startWpScheduler(): void {
+  // Aktiv-Status aus den Settings laden.
+  schedulerAktiv = db.getSettingRaw("wpSchedulerAktiv") === "1";
+  if (timer) clearInterval(timer);
+  // Catch-up einmal verzögert (nach dem ersten HeishaMon-Poll).
+  setTimeout(() => { catchUp().catch(() => {}); }, 20000);
+  // Minütlicher Takt: Fahrplan-Schaltpunkte UND Warmwasser-Boost-Überwachung.
+  timer = setInterval(() => { tick().catch(() => {}); tickWwBoost().catch(() => {}); }, 60 * 1000);
+}

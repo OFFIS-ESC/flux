@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Bedeutungsfarben: Gleiches hat auf allen Seiten dieselbe Farbe.
+export const WP_FARBEN = {
+  heizen: "#d9534f", warmwasser: "#f0ad4e", warmwasserText: "#c77f14", kuehlen: "#5bc0de", standby: "#9aa4b0",
+  pv: "#f2b01e", speicher: "#5b8db8",
+} as const;
+export const WASSER_FARBE = "#3b7dd8";
+export const LADE_FARBEN = { sonne: "#f2b01e", netz: "#5a7fa5", unterwegs: "#8e6fb0" } as const;

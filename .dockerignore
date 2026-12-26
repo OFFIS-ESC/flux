@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/*.db*
+**/*.pem
+**/*.key
+**/*.crt
+.git
+.github
+docs
+eebus-sidecar

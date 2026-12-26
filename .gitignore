@@ -1,0 +1,20 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+.vscode/
+.idea/
+
+# Daten und Zugangsdaten gehören nie ins Repository
+*.db
+*.db-*
+*.pem
+*.key
+*.crt
+.env
+.env.*
+flux-config*.json
+flux-daten*.json
+eebus-sidecar/flux-eebus-sidecar
+eebus-sidecar/sidecar.log
+eebus-sidecar/sidecar.pid

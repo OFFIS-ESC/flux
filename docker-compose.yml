@@ -1,0 +1,21 @@
+# Starten:       docker compose up -d
+# Aktualisieren: docker compose pull && docker compose up -d
+services:
+  flux:
+    image: ghcr.io/offis-esc/flux:latest
+    container_name: flux
+    restart: unless-stopped
+    init: true
+    # FLUX spricht mit Geräten im Heimnetz und antwortet Speichern per UDP.
+    # Das klappt zuverlässig nur im Netz des Rechners selbst (Linux, Raspberry Pi).
+    # Mit Docker Desktop auf Mac oder Windows stattdessen "ports" verwenden. Die
+    # Nachbildung eines Stromzählers für Speicher funktioniert dort nicht.
+    network_mode: host
+    # ports: ["3000:3000", "1883:1883"]
+    environment:
+      TZ: Europe/Berlin
+      # FLUX_PORT: 3000
+    volumes:
+      - flux-daten:/daten
+volumes:
+  flux-daten:

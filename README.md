@@ -1,0 +1,153 @@
+<p align="center"><img src="web/src/flux-logo.png" alt="FLUX – Home Energy Intelligence" width="340"></p>
+
+<p align="center">
+  <a href="https://github.com/OFFIS-ESC/flux/actions/workflows/pruefung.yml"><img src="https://github.com/OFFIS-ESC/flux/actions/workflows/pruefung.yml/badge.svg" alt="Prüfung"></a>
+  <a href="https://github.com/OFFIS-ESC/flux/releases/latest"><img src="https://img.shields.io/github/v/release/OFFIS-ESC/flux?label=Version" alt="Version"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-2f6600" alt="Lizenz: MIT"></a>
+</p>
+
+**FLUX zeigt, woher der Strom im Haus kommt, wohin er fließt und was das kostet, und
+steuert auf Wunsch Speicher, Wärmepumpe, Wallbox und Verbraucher.** Es läuft auf einem
+eigenen Rechner im Heimnetz und wird im Browser bedient, am Rechner wie am Handy.
+Deine Messdaten bleiben bei dir.
+
+*English: FLUX is a self-hosted home energy management system. It records and visualises
+all energy flows of a household in 15-minute resolution, evaluates tariffs, feed-in and
+energy sharing under German regulation, and controls batteries, heat pumps, EV charging and
+switchable loads. The user interface and documentation are in German.*
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/bilder/gesamtansicht.png" alt="Gesamtansicht mit allen Energieflüssen"></td>
+    <td width="50%"><img src="docs/bilder/stromerzeugung-dunkel.png" alt="Stromerzeugung in der dunklen Ansicht"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/bilder/waermepumpe.png" alt="Liveansicht der Wärmepumpe"></td>
+    <td align="center"><img src="docs/bilder/handy-hell.png" alt="Rückblick am Handy" width="48%"> <img src="docs/bilder/handy-dunkel.png" alt="Stromerzeugung am Handy" width="48%"></td>
+  </tr>
+</table>
+
+## Was FLUX kann
+
+- **Auswerten:** Erzeugung, Verbrauch, Speicher, Bezug und Einspeisung live, je Tag, Monat und Jahr
+- **Rechnen:** feste und dynamische Stromtarife, EEG-Vergütung, § 14a EnWG, Energy Sharing nach § 42c EnWG
+- **Steuern:** Nulleinspeisung mit einem oder mehreren Speichern, Wärmepumpe, Wallbox über evcc, Regeln mit Bedingungen
+- **Vorhersagen:** PV-Ertrag, Wetter, Börsenpreise und CO₂ im Strommix
+- **Aufpassen:** auffälliger Verbrauch, ausgefallene Geräte, Nachrichten aufs Handy
+- **Anbinden:** Shelly, Tasmota, Growatt, OpenDTU, Marstek, HeishaMon, Homematic IP, Philips Hue, MQTT und viele weitere über frei einstellbare Adressen
+
+Die vollständige Liste steht in der [Funktionsübersicht](FEATURES.md).
+
+## Installieren
+
+FLUX startet leer. Geräte, Tarif und Standort trägst du danach in der Oberfläche unter
+*Einstellungen* ein. Der Rechner muss im selben Netz sein wie die Geräte.
+
+### Mit Docker (Raspberry Pi, Linux-Server, NAS)
+
+Lade die [docker-compose.yml](docker-compose.yml) in einen eigenen Ordner und starte dort:
+
+```bash
+docker compose up -d
+```
+
+Auf Mac und Windows läuft Docker in einem eigenen Netz. Die Regelung von Speichern über
+einen nachgebildeten Stromzähler funktioniert dort nicht. Nimm dann den direkten Weg.
+
+### Direkt (Mac, Linux)
+
+1. [Node.js](https://nodejs.org) ab Version 22.13 installieren
+2. Die ZIP-Datei der [neuesten Version](https://github.com/OFFIS-ESC/flux/releases/latest) herunterladen und entpacken
+3. Im Ordner `hems` im Terminal: `bash update.sh`
+
+Die Oberfläche erscheint unter **http://localhost:3000**. Autostart, Windows und EEBUS
+beschreibt das [Handbuch](docs/HANDBUCH.md).
+
+## Aktualisieren
+
+FLUX sieht einmal am Tag nach, ob es eine neue Version gibt, und zeigt das im Menü an.
+Installiert wird nie von selbst.
+
+| Betriebsart | Befehl |
+| --- | --- |
+| Docker | `docker compose pull && docker compose up -d` |
+| Direkt | `./update-online.sh` |
+
+Einstellungen und Messdaten bleiben erhalten. Beim direkten Weg bleibt der bisherige Ordner
+liegen, dort startet `bash start.sh` notfalls die alte Version. Was sich geändert hat, steht
+im [Änderungsprotokoll](CHANGELOG.md).
+
+## Sicherheit
+
+FLUX gehört ins Heimnetz und nicht offen ins Internet. Lege unter *Einstellungen,
+Zugriffsschutz* ein Passwort fest und nutze für unterwegs ein VPN. Mehr dazu in
+[SECURITY.md](SECURITY.md).
+
+## Mehr
+
+- [Handbuch](docs/HANDBUCH.md): Aufbau, Konfiguration, Betrieb, Datenbank
+- [Smart Meter Gateway anbinden](docs/SMGW_INTERFACE.md)
+- [EEBUS-Dienst](eebus-sidecar/README.md)
+- [Mitmachen](CONTRIBUTING.md), [Fehler melden](https://github.com/OFFIS-ESC/flux/issues)
+
+## Förderhinweis / Danksagung
+
+**Autor.** Sven Rosinger, OFFIS e.V. – Institut für Informatik, Oldenburg,
+Germany · [sven.rosinger@offis.de](mailto:sven.rosinger@offis.de) ·
+ORCID [0009-0004-4948-3135](https://orcid.org/0009-0004-4948-3135).
+
+Beiträge (CRediT-Rollen): *Conceptualization · Methodology · Software ·
+Investigation · Visualization · Validation*. Beiträge entsprechend der
+[CRediT Taxonomy](https://credit.niso.org/).
+
+**Förderung.** Diese Veröffentlichung ist im Rahmen des Forschungsprogramms
+„Transformation des Energiesystems Niedersachsen" (TEN.efzn) am
+Energie-Forschungszentrum Niedersachsen (efzn) entstanden. Gefördert mit Mitteln
+aus zukunft.niedersachsen, dem gemeinsamen Wissenschaftsförderprogramm des
+Niedersächsischen Ministeriums für Wissenschaft und Kultur und der
+VolkswagenStiftung.
+
+<p>
+  <img src="web/public/foerderung/efzn.png" alt="efzn" height="70">
+  &nbsp;&nbsp;
+  <img src="web/public/foerderung/zukunft-niedersachsen.png" alt="zukunft.niedersachsen" height="70">
+</p>
+
+Diese Software wurde im Rahmen des Forschungsprojekts ENaQ2 –
+Betriebsoptimierung, -monitoring und Transfer im Energetischen
+Nachbarschaftsquartier Helleheide (Förderkennzeichen 03EN311) entwickelt,
+gefördert durch das Bundesministerium für Wirtschaft und Energie (BMWE) aufgrund
+eines Beschlusses des Deutschen Bundestages.
+
+<p>
+  <img src="web/public/foerderung/bmwe.png" alt="Gefördert durch das BMWE aufgrund eines Beschlusses des Deutschen Bundestages" height="140">
+</p>
+
+**Zitierung.** Wenn Sie FLUX in einer wissenschaftlichen Arbeit verwenden,
+zitieren Sie es bitte wie folgt:
+
+> Rosinger, S. (2026). *FLUX – Home Energy Intelligence* [Software].
+> OFFIS e.V. – Institut für Informatik, Oldenburg.
+> https://github.com/OFFIS-ESC/flux
+
+Ein maschinenlesbarer Zitationshinweis liegt in [`CITATION.cff`](./CITATION.cff) bei.
+
+## Lizenz, Haftung und Entstehung
+
+FLUX steht unter der **MIT-Lizenz** – frei nutzbar, veränderbar und
+weiterverteilbar, ohne Einschränkung. Der vollständige Lizenztext liegt in der
+Datei [`LICENSE`](./LICENSE). Copyright © 2026 OFFIS e.V. (http://www.offis.de).
+
+> **Wichtiger Hinweis (Vibe Coding / KI-generiert, keine Haftung).**
+> FLUX ist zu wesentlichen Teilen im Dialog mit einer KI entstanden
+> („Vibe Coding"); ein großer Teil des Quelltexts wurde KI-generiert und nicht
+> Zeile für Zeile manuell auditiert. Die Software steuert und überwacht reale
+> elektrische Anlagen. Sie wird **„wie besehen", ohne jede Gewährleistung** und
+> **ohne jegliche Haftung** bereitgestellt; die Nutzung erfolgt vollständig auf
+> eigenes Risiko. Die vollständigen Hinweise – auch zur Verantwortung der
+> Nutzerin/des Nutzers und zum sicheren Umgang mit realen Steuereingriffen –
+> stehen in [`NOTICE.md`](./NOTICE.md). **Bitte vor dem Einsatz lesen.**
+
+FLUX nutzt Open-Source-Bibliotheken unter permissiven Lizenzen (MIT, BSD,
+Apache 2.0). Die Übersicht und die Weitergabe der Lizenzhinweise findet sich in
+[`THIRD-PARTY-LICENSES.md`](./THIRD-PARTY-LICENSES.md).
