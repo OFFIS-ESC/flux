@@ -73,7 +73,7 @@ export function EnergySharingPage({ state }: { state: FullState }) {
         info={<p>Der Solarstrom, den du nicht selbst verbrauchst. Der grüne Teil ging an die Abnehmer, der Rest wurde normal eingespeist. Strom, der gezielt aus dem Speicher geliefert wurde, ist hier nicht enthalten.</p>}>
         {!da ? <div className="ui-leer">Daten werden geladen …</div> : pv + rest <= 0 ? <div className="ui-leer">An diesem Tag gab es keinen PV-Überschuss.</div> : <>{bild(uebersch, `PV-Überschuss am ${date}`)}{legende(uebersch)}</>}
       </Karte>
-      {da && abnehmer.length === 0 && <Karte titel="Abnehmer"><div className="ui-leer">Es ist kein Abnehmer aktiv. Abnehmer entstehen aus Quellen mit der Rolle „Netz §42c“.</div></Karte>}
+      {da && abnehmer.length === 0 && <Karte titel="Abnehmer"><div className="ui-leer">Es ist kein Abnehmer aktiv. Abnehmer entstehen aus Quellen mit der Rolle „Abnehmer nach § 42c“.</div></Karte>}
       {abnehmer.length > 0 && (
         <div className="ui-spalten">
           {abnehmer.map((a) => { const r = teile(a.id); return (

@@ -15,6 +15,7 @@ const X0 = -20, X1 = 20, Y0 = 20, YMAX = 60, ROT = "#d9534f", BLAU = "#1f77b4";
 export function HeizkurvenEditor({ kurve: k, frei, melde, neuLaden }: { kurve: Kurve | null; frei: boolean; melde: Melden; neuLaden: () => void }) {
   const [neu, setNeu] = useState<Punkte | null>(null); // eigene, noch nicht gesendete Einstellung
   const [zieht, setZieht] = useState<"kalt" | "warm" | null>(null);
+  const skala = useRef(YMAX); // obere Grenze der Achse beim Anfassen
   const [busy, setBusy] = useState(false);
   const [gesendet, setGesendet] = useState(""); // zuletzt gesendete Punkte, bis sie bestätigt sind
   const { ref, b, h, fs } = useMasse(1.05);
@@ -36,8 +37,10 @@ export function HeizkurvenEditor({ kurve: k, frei, melde, neuLaden }: { kurve: K
   if (!p) return <Karte titel="Heizkurve"><div className="ui-leer">Die Heizkurve wurde noch nicht von der Wärmepumpe gelesen.</div></Karte>;
 
   const pL = 34, pR = 12, pT = 10, pB = fs * 2 + 14, w = Math.max(10, b - pL - pR), ph = h - pT - pB;
-  // Beim Ziehen bleibt die Achse stehen, sonst liefe der Punkt dem Finger davon.
-  const oben = zieht ? YMAX : Math.min(YMAX, Math.max(40, Math.ceil((Math.max(p.tKalt, p.tWarm) + 3) / 10) * 10));
+  // Beim Ziehen bleibt die Achse so stehen, wie sie beim Anfassen war. Sonst liefe
+  // der Punkt dem Finger davon oder spränge auf einen anderen Wert.
+  const passend = Math.min(YMAX, Math.max(40, Math.ceil((Math.max(p.tKalt, p.tWarm) + 3) / 10) * 10));
+  const oben = zieht ? skala.current : passend;
   const x = (t: number) => pL + ((t - X0) / (X1 - X0)) * w, y = (v: number) => pT + (1 - (v - Y0) / (oben - Y0)) * ph;
   const klemme = (v: number, a: number, z: number) => Math.max(a, Math.min(z, Math.round(v)));
   const setze = (q: Partial<Punkte>) => setNeu({ ...p, ...q });
@@ -53,11 +56,11 @@ export function HeizkurvenEditor({ kurve: k, frei, melde, neuLaden }: { kurve: K
   const greife = (e: PointerEvent<SVGSVGElement>) => {
     const m = maus(e), punkt = nahe.current(m.px, m.py);
     if (!punkt) return;
-    e.currentTarget.setPointerCapture(e.pointerId); setZieht(punkt); setNeu({ ...p });
+    e.currentTarget.setPointerCapture(e.pointerId); skala.current = oben; setZieht(punkt); setNeu({ ...p });
   };
   const ziehe = (e: PointerEvent<SVGSVGElement>) => {
     if (!zieht) return;
-    const m = maus(e), v = klemme(m.v, Y0, YMAX);
+    const m = maus(e), v = klemme(m.v, Y0, oben);
     if (zieht === "kalt") setze({ oKalt: klemme(m.t, X0, p.oWarm - 1), tKalt: v }); else setze({ oWarm: klemme(m.t, p.oKalt + 1, X1), tWarm: v });
   };
   const senden = async () => {

@@ -2,6 +2,17 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v744
+
+**Behoben**
+
+- Heizkurve: Beim Anfassen eines Punktes wechselte die Skala, und der Wert sprang um mehrere
+  Grad. Jetzt bleibt die Skala während des Ziehens stehen.
+- Verbraucher: Bei Speichern stand an früheren Tagen immer 0,00 kWh Einspeisung. Dort steht
+  jetzt nur noch die geladene Energie, die Einspeisung zeigt der Verlauf des Geräts.
+- Hinweistexte zu Speichern und Energy Sharing nennen die Rollen so, wie sie in der Auswahl
+  der Quellen stehen.
+
 ## v743
 
 **Neu**

@@ -47,13 +47,13 @@ export function Sharing42cConfig() {
 
   return (
     <Karte titel="Abnehmer und Verteilung" info={<>
-      <p>Jede Quelle mit der Rolle „Netz §42c“ ergibt einen Abnehmer, entweder mit echtem Zähler oder mit nachgebildetem Lastprofil. Die Vergütung ist der Preis, den er dir je Kilowattstunde zahlt.</p>
+      <p>Jede Quelle mit der Rolle „Abnehmer nach § 42c“ ergibt einen Abnehmer, entweder mit echtem Zähler oder mit nachgebildetem Lastprofil. Die Vergütung ist der Preis, den er dir je Kilowattstunde zahlt.</p>
       <p>Inaktive Abnehmer bleiben gelistet, solange Werte von ihnen aufgezeichnet sind. Ihre Vergütung wird für vergangene Tage noch gebraucht.</p>
     </>}>
       <div className="ui-zwischen" style={{ marginTop: 0 }}>Überschuss verteilen</div>
       <Umschalter breit label="Verteilungsschlüssel" optionen={[{ v: "dynamisch", l: "Nach Verbrauch" }, { v: "statisch", l: "Feste Anteile" }]} wert={mode} onChange={(m) => { setMode(m as Schluessel); sende("/api/sharing/config", { mode: m }); }} />
       <p className="ui-neben" style={{ margin: "6px 0 12px" }}>{statisch ? "Jeder Abnehmer erhält in jeder Viertelstunde seinen festen Anteil." : "Aufgeteilt wird in jeder Viertelstunde nach dem tatsächlichen Verbrauch der Abnehmer."}</p>
-      {abnehmer.length === 0 ? <div className="ui-leer">Noch kein Abnehmer vorhanden. Lege unter Einstellungen, Quellen eine Quelle mit der Rolle „Netz §42c“ an.</div> : (
+      {abnehmer.length === 0 ? <div className="ui-leer">Noch kein Abnehmer vorhanden. Lege unter Einstellungen, Quellen eine Quelle mit der Rolle „Abnehmer nach § 42c“ an.</div> : (
         <div className="ui-tabrahmen"><table className="ui-tab">
           <thead><tr><th scope="col">Abnehmer</th><th scope="col">Vergütung</th>{statisch && <th scope="col">Anteil</th>}</tr></thead>
           <tbody>{abnehmer.map((a) => { const q = quelle(a); return (

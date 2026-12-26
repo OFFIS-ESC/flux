@@ -14,7 +14,7 @@ import { BalkenDiagramm, type BalkenReihe } from "./ui/Diagramm";
 import { isoLokal } from "./ui/zeitraum";
 
 interface TagSerie { id: string; label: string; room: string; icon: string | null; deviceType: string | null; role: string | null; values: number[]; summe: number; disabled?: boolean }
-interface Geraet { id: string; label: string; raum: string; icon: string; leistung: number; kwh: number; ein: number; beidseitig: boolean; aus: boolean; links: Array<{ url: string; label: string }> }
+interface Geraet { id: string; label: string; raum: string; icon: string; leistung: number; kwh: number; ein: number | null; beidseitig: boolean; aus: boolean; links: Array<{ url: string; label: string }> }
 
 const OHNE = "Ohne Raum";
 const FARBEN = ["#3f6fb5", "#d9822b", "#4d9a68", "#b5475a", "#7d62a8", "#2f93a3", "#b99a1e", "#8a5a3c"], UEBRIGE = "#a9b4ae", EINSPEISUNG = "#d9822b";
@@ -115,11 +115,12 @@ export function VerbraucherPage({ state }: { state: FullState }) {
     icon: effectiveIcon({ icon: ic ?? c?.icon, deviceType: dt ?? c?.deviceType, role: rolle ?? c?.role ?? "consumer" }),
   });
   // Heute gelten die Live-Werte, für vergangene Tage die gespeicherten Summen.
+  // Deren Tagesliste enthält bei Speichern nur das Laden (ein = null).
   const geraete: Geraet[] = istHeute
     ? live.map((c) => ausLive(c, { id: c.id, label: c.label, raum: c.room?.trim() || OHNE, leistung: c.power, kwh: c.energyDay ?? 0, ein: c.energyDayFeedin ?? 0, aus: !!c.disabled }, null, null, null))
-    : (series ?? []).map((s) => ausLive(live.find((c) => c.id === s.id), { id: s.id, label: s.label, raum: s.room || OHNE, leistung: 0, kwh: s.summe, ein: 0, aus: !!s.disabled }, s.icon, s.deviceType, s.role));
+    : (series ?? []).map((s) => ausLive(live.find((c) => c.id === s.id), { id: s.id, label: s.label, raum: s.room || OHNE, leistung: 0, kwh: s.summe, ein: null, aus: !!s.disabled }, s.icon, s.deviceType, s.role));
 
-  const ruht = (g: Geraet) => g.kwh + g.ein <= 0 && !(istHeute && Math.abs(g.leistung) >= 1);
+  const ruht = (g: Geraet) => g.kwh + (g.ein ?? 0) <= 0 && !(istHeute && Math.abs(g.leistung) >= 1);
   const versteckt = geraete.filter(ruht).length;
   const liste = alle ? geraete : geraete.filter((g) => !ruht(g));
   const sum = (l: Geraet[], f: (g: Geraet) => number) => l.reduce((a, g) => a + f(g), 0);
@@ -148,7 +149,7 @@ export function VerbraucherPage({ state }: { state: FullState }) {
           <span className="ui-zeile-icon" aria-hidden="true">{g.icon}</span>
           <span className="ui-zeile-name">{g.label}{g.aus && <span className="ui-neben"> deaktiviert</span>}</span>
           {istHeute && <span className="ui-zeile-w">{(g.beidseitig ? Math.abs(g.leistung) >= 1 : g.leistung >= 1) ? `${g.beidseitig && g.leistung > 0 ? "+" : ""}${watt(g.leistung)}` : "–"}</span>}
-          <span className="ui-zeile-kwh">{g.beidseitig ? (g.kwh + g.ein > 0 ? `${nf(g.kwh, 2)} / ${nf(g.ein, 2)}` : "–") : g.kwh > 0 ? nf(g.kwh, 2) : "–"}</span>
+          <span className="ui-zeile-kwh">{g.beidseitig && g.ein != null ? (g.kwh + g.ein > 0 ? `${nf(g.kwh, 2)} / ${nf(g.ein, 2)}` : "–") : g.kwh > 0 ? nf(g.kwh, 2) : "–"}</span>
         </button>
         {auf && <GeraetDetail g={g} tag={date} farbe={state.settings.vizColorVerbrauchGesamt} />}
       </Fragment>
@@ -158,7 +159,7 @@ export function VerbraucherPage({ state }: { state: FullState }) {
   return (
     <Seite titel="Verbraucher" aktionen={<DateNav value={date} onChange={setDate} />} info={<>
       <p>Alle Geräte mit ihrem Verbrauch am gewählten Tag, heute auch mit der aktuellen Leistung. Tippe auf ein Gerät oder einen Raum, um den Verlauf zu sehen.</p>
-      <p>Der Verbrauch wird aus der gemessenen Leistung berechnet, weil die meisten Geräte keinen eigenen Zähler haben. Bei Speichern steht links die geladene und rechts die eingespeiste Energie.</p>
+      <p>Der Verbrauch wird aus der gemessenen Leistung berechnet, weil die meisten Geräte keinen eigenen Zähler haben. Bei Speichern steht heute links die geladene und rechts die eingespeiste Energie, an früheren Tagen nur die geladene. Beides zeigt der Verlauf des Geräts.</p>
     </>}>
       {live.length === 0 ? <Karte><div className="ui-leer">Es sind keine Verbraucher eingerichtet.</div></Karte> : (
         <>
