@@ -772,6 +772,16 @@ Energie-Dashboard oder später im Abschnitt *Vergangene Werte*.
 **Nur Zählerstand oder nur Leistung:** Meldet ein Gerät nur Kilowattstunden, mittelt FLUX die Leistung daraus. Zum
 Regeln reicht das nicht. Meldet Netz, PV oder Speicher nur eine Leistung, führt FLUX einen eigenen Zählerstand.
 
+**Wärmepumpe, Wallbox und Auto:** FLUX erkennt sie am Namen und an ihren Werten und schlägt die passende Rolle vor.
+Prüfe die Zuordnung danach bei der Quelle unter *Werte aus Home Assistant*, die Hersteller benennen ihre Werte sehr
+unterschiedlich.
+
+- *Wärmepumpe:* Für die Arbeitszahl braucht FLUX den Stromverbrauch und dazu die thermische Heizleistung oder einen
+  Wärmezähler. Fehlt ein Sensor am Kompressor, gilt er ab 200 W Leistungsaufnahme als laufend.
+- *Wallbox:* Nur Anzeige und Auswertung. Zum Steuern bindest du evcc direkt an. Ein Ladevorgang endet, wenn länger
+  als eine Stunde nicht geladen wird.
+- *Auto:* Ladestand, Reichweite, Kilometerstand und auf Wunsch der Standort.
+
 **Gas-, Öl- und Pelletheizung:** Am einfachsten geht es im Einrichtungsassistenten, Schritt *Heizung*, oder über
 *Geräte hinzufügen*. Der erste Messwert ist der Zähler in m³, Litern, kg oder bei Gas auch kWh. Am genauesten ist einer,
 der nicht jeden Tag neu beginnt. Kennt Home Assistant nur den Brenner, wähle *Leistung des Brenners* und trage die

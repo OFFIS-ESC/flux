@@ -7,7 +7,8 @@
 
 import * as db from "../db.js";
 import type { SourceConfig } from "../sources.js";
-import { eingangBereit, frageHa, haEntitaeten, type HaEntitaet } from "./eingang.js";
+import { erkenne, felderFuer, ROLLE } from "./geraetearten.js";
+import { eingangBereit, frageHa, haEntitaeten, schlageVor, type HaEntitaet } from "./eingang.js";
 
 export interface Posten { schluessel: string; name: string; raum: string | null; rolleText: string; werte: string[]; hinweis?: string; gewaehlt: boolean; sperre?: string; quelle?: Partial<SourceConfig> }
 type Feld = SourceConfig["fields"][number];
@@ -37,7 +38,7 @@ export function uebersetze(prefs: any, alle: HaEntitaet[], vorhanden: SourceConf
     const sperre = extern ? "Dahinter steckt kein Sensor, sondern eine in Home Assistant importierte Statistik. Sie liefert keine laufenden Werte." : fort ? `${fort} liefert Home Assistant nicht, oder der Wert stammt von FLUX selbst.` : schon ? `Schon in FLUX: ${schon}` : undefined;
     const raum = alleIds.map((i) => e.get(i)?.raum).find(Boolean) ?? null;
     out.push({ schluessel, name, raum, rolleText, hinweis: sperre ? undefined : hinweis, gewaehlt: gewaehlt && !sperre, ...(sperre ? { sperre } : {}), werte: fields.map((y) => { const w = e.get(y.jsonPath); return w ? `${y.label} ${w.wert} ${w.einheit}`.trim() : y.label; }),
-      quelle: { label: name, role: rolle, connection: "homeassistant", url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields, ...(raum && ["consumer", "acBattery"].includes(rolle) ? { room: raum } : {}), ...x } });
+      quelle: { label: name, role: rolle, connection: "homeassistant", url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields, ...(raum && ["consumer", "acBattery", "evcc"].includes(rolle) ? { room: raum } : {}), ...x } });
   };
 
   // Netz: Mehrere Zähler, etwa Hoch- und Niedertarif, bilden zusammen einen Anschluss.
@@ -71,15 +72,28 @@ export function uebersetze(prefs: any, alle: HaEntitaet[], vorhanden: SourceConf
   const gName = (g: any) => text(g.name) ?? nameVon(text(g.stat_consumption), "Gerät");
   for (const g of geraete) {
     const z = text(g.stat_consumption); if (!z) continue; const p = text(g.stat_rate) ?? amGeraet(z), in_ = text(g.included_in_stat), ober = in_ ? geraete.find((x) => x.stat_consumption === in_) : undefined;
-    dazu(`geraet:${z}`, gName(g), "consumer", "Verbraucher", [...(p ? [f("power", p, "Leistung", "W")] : []), f("energyTotal", z, "Energie gesamt", "kWh")], {}, ober ? `Steckt schon in „${gName(ober)}“ und würde doppelt zählen.` : p ? undefined : "Meldet nur den Zählerstand. FLUX mittelt die Leistung daraus.", !ober);
+    // Wärmepumpe und Wallbox bekommen ihre Rolle und die übrigen Werte ihres Geräts gleich dazu.
+    const gid = e.get(z)?.geraetId, l = gid ? alle.filter((x) => x.geraetId === gid) : [], gn = l[0]?.geraet ?? gName(g), art = l.length ? erkenne(gn, l) : null, sonder = art === "wp" || art === "wallbox" ? ROLLE[art] : null, mehr = sonder ? felderFuer(art!, gn, l).filter((x) => x.metric !== "energyTotal" && x.jsonPath !== z && x.jsonPath !== p) : [];
+    const strom = p ?? mehr.find((x) => x.metric === "power")?.jsonPath;
+    dazu(`geraet:${z}`, gName(g), sonder?.quelle.role ?? "consumer", sonder?.text ?? "Verbraucher", [...(strom ? [f("power", strom, art === "wallbox" ? "Ladeleistung" : "Leistung", "W")] : []), f("energyTotal", z, "Energie gesamt", "kWh"), ...mehr.filter((x) => x.metric !== "power")], sonder?.quelle ?? {}, ober ? `Steckt schon in „${gName(ober)}“ und würde doppelt zählen.` : strom ? undefined : "Meldet nur den Zählerstand. FLUX mittelt die Leistung daraus.", !ober);
   }
   return out;
+}
+
+// Wärmepumpe, Wallbox und Auto, die nicht im Energie-Dashboard stehen.
+export function weitere(posten: Posten[], alle: HaEntitaet[], vorhanden: SourceConfig[]): Posten[] {
+  const belegt = new Set(posten.flatMap((p) => ids({ fields: p.quelle?.fields ?? [] }))), genutzt = new Map(vorhanden.flatMap((s) => ids(s).map((i) => [i, s.label] as const)));
+  return schlageVor(alle).filter((v) => ["evcc", "pleosVehicle"].includes(v.rolle) || v.quelle.deviceType === "heatpump").flatMap((v) => {
+    const l = ids({ fields: v.quelle.fields ?? [] }); if (l.some((i) => belegt.has(i))) return [];
+    const schon = l.map((i) => genutzt.get(i)).find(Boolean), leer = v.rolle !== "pleosVehicle" && !v.quelle.fields?.some((f) => ["power", "energyTotal"].includes(f.metric));
+    return [{ schluessel: `art:${v.schluessel}`, name: v.name, raum: v.raum, rolleText: v.rolleText, werte: v.werte, quelle: v.quelle, gewaehlt: !schon && !leer, ...(schon ? { sperre: `Schon in FLUX: ${schon}` } : { hinweis: v.hinweis }) }];
+  });
 }
 
 export interface Vorschau { ok: boolean; verbunden: boolean; eingerichtet: boolean; posten: Posten[]; error?: string }
 export async function vorschau(): Promise<Vorschau> {
   if (!eingangBereit()) return { ok: true, verbunden: false, eingerichtet: false, posten: [] };
-  let prefs: any; try { prefs = await frageHa({ type: "energy/get_prefs" }); } catch (e: any) { return /prefs/i.test(e?.message ?? "") ? { ok: true, verbunden: true, eingerichtet: false, posten: [] } : { ok: false, verbunden: true, eingerichtet: false, posten: [], error: `Home Assistant gibt das Energie-Dashboard nicht heraus: ${e?.message ?? e}` }; }
-  const namen: any[] = await frageHa({ type: "recorder/list_statistic_ids" }, 30_000).catch(() => []), posten = uebersetze(prefs, await haEntitaeten(), db.loadSources(), new Map(liste(namen).filter((x) => x?.name).map((x) => [x.statistic_id, x.name])));
-  return { ok: true, verbunden: true, eingerichtet: posten.length > 0, posten };
+  let prefs: any; try { prefs = await frageHa({ type: "energy/get_prefs" }); } catch (e: any) { return /prefs/i.test(e?.message ?? "") ? { ok: true, verbunden: true, eingerichtet: false, posten: weitere([], await haEntitaeten(), db.loadSources()) } : { ok: false, verbunden: true, eingerichtet: false, posten: [], error: `Home Assistant gibt das Energie-Dashboard nicht heraus: ${e?.message ?? e}` }; }
+  const namen: any[] = await frageHa({ type: "recorder/list_statistic_ids" }, 30_000).catch(() => []), alle = await haEntitaeten(), quellen = db.loadSources(), posten = uebersetze(prefs, alle, quellen, new Map(liste(namen).filter((x) => x?.name).map((x) => [x.statistic_id, x.name])));
+  return { ok: true, verbunden: true, eingerichtet: posten.length > 0, posten: [...posten, ...weitere(posten, alle, quellen)] };
 }

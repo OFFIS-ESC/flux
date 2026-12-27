@@ -64,7 +64,8 @@ function FahrzeugKarteEine({ dev }: { dev: FahrzeugDev }) {
   };
   const istHeute = bisTag >= isoLokal();
 
-  // Karte einmal initialisieren.
+  // Karte einmal initialisieren. Nicht jedes Auto meldet seinen Standort.
+  const mitOrt = dev.lat != null && dev.lon != null;
   useEffect(() => {
     if (!mapEl.current || mapRef.current) return;
     const start: [number, number] = dev.lat != null && dev.lon != null ? [dev.lat, dev.lon] : [51.163, 10.448];
@@ -73,7 +74,7 @@ function FahrzeugKarteEine({ dev }: { dev: FahrzeugDev }) {
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapEl.current]);
+  }, [mitOrt, dev.persistPos]);
 
   // Marker + Chronologie neu zeichnen, wenn sich Standort oder Track ändern.
   useEffect(() => {
@@ -113,7 +114,7 @@ function FahrzeugKarteEine({ dev }: { dev: FahrzeugDev }) {
   const ttf = dev.timeToFullMin;
 
   return (
-    <Karte titel={dev.label} zusatz="Fahrzeug und Standort" rechts={dev.ts ? <span className="ui-neben">Stand {new Date(dev.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr</span> : undefined}>
+    <Karte titel={dev.label} zusatz={mitOrt ? "Fahrzeug und Standort" : "Fahrzeug"} rechts={dev.ts ? <span className="ui-neben">Stand {new Date(dev.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr</span> : undefined}>
       {!dev.ok && <p className="ui-fehler">Abruf fehlgeschlagen: {dev.error ?? "keine Antwort"}</p>}
       {dev.tokenTageRest != null && dev.tokenTageRest <= 14 && (
         <p className="ui-fehler">
@@ -126,7 +127,7 @@ function FahrzeugKarteEine({ dev }: { dev: FahrzeugDev }) {
           ["Ladestand", fmt(dev.soc, "%")],
           ["Reichweite", fmt(dev.rangeKm, "km")],
           ["Kilometerstand", fmt(dev.odometerKm, "km")],
-          ["Ladekabel", dev.charging ? "lädt" : dev.pluggedIn ? "verbunden" : "getrennt"],
+          ["Ladekabel", dev.charging ? "lädt" : dev.pluggedIn ? "verbunden" : dev.pluggedIn == null ? "–" : "getrennt"],
           dev.charging && ttf != null && ["Ladezeit bis voll", ttf >= 60 ? `${Math.floor(ttf / 60)} h ${ttf % 60} min` : `${ttf} min`],
           dev.limitSoc != null && dev.limitSoc > 0 && ["Ladeziel im Auto", fmt(dev.limitSoc, "%")],
           dev.doorsLocked != null && ["Verriegelung", dev.doorsLocked ? "verriegelt" : "offen"],
@@ -135,8 +136,8 @@ function FahrzeugKarteEine({ dev }: { dev: FahrzeugDev }) {
           dev.twelveVSoc != null && ["12-V-Batterie", fmt(dev.twelveVSoc, "%")],
         ]} />
         <div>
-          <div ref={mapEl} className="fz-karte" />
-          {dev.persistPos ? (
+          {(mitOrt || dev.persistPos) && <div ref={mapEl} className="fz-karte" />}
+          {!mitOrt && !dev.persistPos ? null : dev.persistPos ? (
             <div className="ui-zeitraum" style={{ marginTop: 8 }}>
               <Umschalter label="Zeitraum des Standortverlaufs" optionen={[{ v: 1, l: "1 Tag" }, { v: 2, l: "2 Tage" }, { v: 4, l: "4 Tage" }, { v: 7, l: "Woche" }]} wert={tage} onChange={setTage} />
               <Blaettern text={tage === 1 ? kurz(bisTag) : `${kurz(plusTage(bisTag, 1 - tage))} bis ${kurz(bisTag)}`} zurueckText="Früherer Zeitraum" vorText="Späterer Zeitraum"
@@ -145,7 +146,7 @@ function FahrzeugKarteEine({ dev }: { dev: FahrzeugDev }) {
               <span className="ui-neben">{track.length} Standorte</span>
             </div>
           ) : (
-            <p className="ui-neben" style={{ marginTop: 6 }}>Für einen Standortverlauf in der Quellenkonfiguration „Positionsverlauf speichern“ einschalten.</p>
+            <p className="ui-neben" style={{ marginTop: 6 }}>Für die Karte mit den Fahrten schalte bei der Quelle unter „Aufzeichnen“ die Standorte ein.</p>
           )}
         </div>
       </div>

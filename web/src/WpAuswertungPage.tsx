@@ -29,7 +29,7 @@ interface Kpi {
   aussenTempTag: number | null; aussenTempBetrieb: number | null;
 }
 interface MonatTag {
-  tag: string; label: string;
+  tag: string; label: string; energieKwh: number; waermeKwh: number;
   energieHeizKwh: number; energieWwKwh: number; energieKuehlKwh: number; energieStandbyKwh: number;
   waermeHeizKwh: number; waermeWwKwh: number; kaelteKwh: number;
   takte: number; abtauungen: number; kompressorH: number; pvAnteil: number; pvSpeicherAnteil: number;
@@ -47,12 +47,14 @@ const F = WP_FARBEN;
 function diagramm(k: Groesse, t: MonatTag[]): { zusatz: string; einheit: string; nk: number; max?: number; balken: BalkenReihe[]; linien: LinienReihe[] } {
   const r = (id: string, label: string, farbe: string, f: (x: MonatTag) => number): BalkenReihe => ({ id, label, farbe, werte: t.map(f) });
   const l = (id: string, label: string, farbe: string, f: (x: MonatTag) => number | null, o: Partial<LinienReihe> = {}): LinienReihe => ({ id, label, farbe, werte: t.map(f), ...o });
+  // Übernommene Tage und einfache Zähler kennen keine Betriebsart. Rundungsreste zählen nicht.
+  const ohneArt = (f: (x: MonatTag) => number) => { const w = (x: MonatTag) => (f(x) > 0.05 ? f(x) : 0); return t.some((x) => w(x) > 0) ? [r("ohne", "ohne Betriebsart", "#6f8fae", w)] : []; };
   switch (k) {
     case "strom": return { zusatz: "Strom je Tag in kWh", einheit: "kWh", nk: 1, linien: [], balken: [
       r("heiz", "Heizen", F.heizen, (x) => x.energieHeizKwh), r("ww", "Warmwasser", F.warmwasser, (x) => x.energieWwKwh),
-      r("kuehl", "Kühlen", F.kuehlen, (x) => x.energieKuehlKwh), r("standby", "Standby", F.standby, (x) => x.energieStandbyKwh)] };
+      r("kuehl", "Kühlen", F.kuehlen, (x) => x.energieKuehlKwh), r("standby", "Standby", F.standby, (x) => x.energieStandbyKwh), ...ohneArt((x) => x.energieKwh - x.energieHeizKwh - x.energieWwKwh - x.energieKuehlKwh - x.energieStandbyKwh)] };
     case "waerme": return { zusatz: "abgegebene Wärme je Tag in kWh", einheit: "kWh", nk: 1, linien: [], balken: [
-      r("heiz", "Heizen", F.heizen, (x) => x.waermeHeizKwh), r("ww", "Warmwasser", F.warmwasser, (x) => x.waermeWwKwh), r("kuehl", "Kälte", F.kuehlen, (x) => x.kaelteKwh)] };
+      r("heiz", "Heizen", F.heizen, (x) => x.waermeHeizKwh), r("ww", "Warmwasser", F.warmwasser, (x) => x.waermeWwKwh), r("kuehl", "Kälte", F.kuehlen, (x) => x.kaelteKwh), ...ohneArt((x) => x.waermeKwh - x.waermeHeizKwh - x.waermeWwKwh - x.kaelteKwh)] };
     case "cop": return { zusatz: "COP je Tag, rechts Außentemperatur in °C", einheit: "", nk: 2, balken: [], linien: [
       l("cop", "COP gesamt", "#16262f", (x) => x.cop), l("heiz", "COP Heizen", F.heizen, (x) => x.copHeiz), l("ww", "COP Warmwasser", F.warmwasserText, (x) => x.copWw),
       l("kuehl", "COP Kühlen", F.kuehlen, (x) => x.copKuehl),
@@ -107,7 +109,7 @@ export function WpAuswertungPage() {
     ...balken.map((r) => ({ id: key(r.id), label: r.label, farbe: r.farbe })),
     ...linien.map((r) => ({ id: key(r.id), label: r.label, farbe: r.farbe, linie: r.strich ?? "" })),
   ];
-  const cop = (v: number | null) => (v == null ? "–" : nf(v, 2));
+  const cop = (v: number | null) => (v == null || v === 0 ? "–" : nf(v, 2));
   const grad = (v: number | null) => (v == null ? "–" : `${nf(v, 1)} °C`);
   const durchAbtauung = kpi ? Math.min(kpi.takte, 2 * kpi.abtauungen) : 0;
 

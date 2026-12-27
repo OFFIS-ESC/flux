@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { PLAETZE, platzArt, setzePlatz, type Platz } from "./haPlaetze";
 import { useState } from "react";
 import { IconPicker } from "./IconPicker";
 import { effectiveIcon } from "./iconDefaults";
@@ -112,6 +113,13 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
   </>);
 }
 
+// Feste Plätze für Werte aus Home Assistant, statt Felder von Hand zu benennen.
+function HaPlaetze({ s, set, plaetze }: { s: Quelle; set: Setzen; plaetze: Platz[] }) {
+  return (<><Titel>Werte aus Home Assistant</Titel><p className="ui-neben">Fülle aus, was dein Gerät liefert. Tippe einen Namen ein und wähle aus der Liste.</p>
+    <Formular>{plaetze.map((p) => <EntitaetFeld key={p.l} breit label={p.l} hinweis={p.tipp} wert={s.fields?.find((f) => f.label === p.l)?.jsonPath ?? ""} onChange={(id, e) => set({ fields: setzePlatz(s.fields ?? [], p, id, e) })}
+      passt={(e) => (p.l === "Standort" ? e.id.startsWith("device_tracker.") : p.unit ? [p.unit, ...(p.auch ?? [])].includes(e.einheit) || (p.unit === "Hz" && e.id.startsWith("binary_sensor.")) : p.typ === "bool" ? /^(on|off)$/.test(e.wert) : !e.einheit && !e.id.startsWith("device_tracker."))} />)}</Formular></>);
+}
+
 function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
   const wp = s.deviceType === "heatpump", art = anbindung(s), ac = s.role === "acBattery";
   const optionen: Array<[string, string]> = wp ? [["rest", "HTTP, eigene Felder"], ["heishamon", "HeishaMon über HTTP"], ["heishamon-mqtt", "HeishaMon über MQTT"], ["homeassistant", "Home Assistant"]] : [["rest", "HTTP (JSON)"], ["mqtt", "MQTT"], ["homeassistant", "Home Assistant"], ["udp", "Marstek über UDP"], ["modbus", "Modbus TCP"]];
@@ -143,6 +151,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
 export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaendert, onWeg }: { s: Quelle; set: Setzen; alle: Quelle[]; raeume: string[]; profile: string[]; erzeugung: string[]; geaendert: boolean; onWeg: () => void }) {
   const [test, setTest] = useState<Testergebnis>();
   const r = rolle(s.role), wp = s.deviceType === "heatpump", frei = freieAnbindung(s), felder = freieFelder(s), dienst = ["entsoe", "fuel", "pleosVehicle", "smgw"].includes(s.role);
+  const plaetze = platzArt(s);
   const pruefen = async () => { setTest({ ok: false, laeuft: true }); setTest(await sende("api/sources/test", { source: s }) as Testergebnis); };
   const quellen = (f: (q: Quelle) => boolean, leer: string, akt?: string): Array<[string, string]> => { const l = alle.filter((q) => q.id !== s.id && (q.id === akt || f(q))).map((q) => [q.id, q.label] as [string, string]); return [["", leer], ...l, ...(akt && !l.some(([v]) => v === akt) ? [[akt, "gelöschte Quelle"] as [string, string]] : [])]; };
   const links = s.extraLinks ?? [], korr = s.powerCorrections ?? [];
@@ -162,7 +171,9 @@ export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaend
 
       {(frei || r.felder || r.mqtt) && <Titel>Verbindung</Titel>}
       {frei && <Anbindung s={s} set={set} />}
+      {["evcc", "pleosVehicle"].includes(s.role) && <Formular><WahlFeld label="Anbindung" wert={s.connection === "homeassistant" ? "homeassistant" : ""} optionen={[["", s.role === "evcc" ? "evcc" : "Pleos (Hyundai, Kia, Genesis)"], ["homeassistant", "Home Assistant"]]} onChange={(v) => { set({ connection: v ? "homeassistant" : undefined, fields: [], ...(v && s.role === "pleosVehicle" ? { intervalSec: 60 } : {}) }); setTest(undefined); }} /></Formular>}
       {r.felder && <Formular>{r.felder(s).map((e) => <Eingabefeld key={e.f} e={e} s={s} set={set} />)}</Formular>}
+      {plaetze && <HaPlaetze s={s} set={set} plaetze={PLAETZE[plaetze]} />}
       {r.mqtt && <GeraeteBroker s={s} set={set} />}
       {(felder || r.test) && <div className="ui-reihe" style={{ marginTop: 10 }}><button type="button" className="ui-btn" disabled={test?.laeuft} onClick={pruefen}>{test?.laeuft ? "Wird geprüft …" : "Verbindung testen"}</button>{test?.ok && <span className="ui-gut">Gerät antwortet{felder && test.display ? `, ${test.display.length} Werte gelesen` : ""}</span>}</div>}
       {test && !test.ok && !test.laeuft && <Hinweisbox art="fehler">{test.error ?? "Keine Antwort"}</Hinweisbox>}
@@ -175,7 +186,7 @@ export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaend
       {s.role === "brennstoff" && <Brennstoff s={s} set={set} alle={alle} />}
       {s.role === "waterTank" && <Tank s={s} set={set} />}
       {wp && <Waermepumpe s={s} set={set} />}
-      {felder && <><Titel>Messwerte</Titel><Felder s={s} set={set} test={test} /></>}
+      {felder && <><Titel>{plaetze ? "Alle Messwerte" : "Messwerte"}</Titel><Felder s={s} set={set} test={test} /></>}
 
       {(s.role === "consumer" || (s.fields ?? []).some((x) => x.metric === "heatTotal")) && s.deviceType !== "car" && !s.subordinateOf && <Warmwasser s={s} set={set} alle={alle} />}
 

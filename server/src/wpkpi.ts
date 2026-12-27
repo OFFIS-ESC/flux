@@ -31,7 +31,7 @@ const L_HEIZ_CANDS = ["Heizleistung (thermisch)", "Heizleistung", "Heat_Power_Pr
 const L_DHW_CANDS = ["Warmwasserleistung (thermisch)", "DHW_Power_Production"];
 const L_COOL_CANDS = ["Kühlleistung (thermisch)", "Cool_Power_Production"];
 const L_AUSSEN_CANDS = ["Außentemperatur", "Outside_Temp"];
-const L_KOMP_CANDS = ["Kompressorfrequenz", "Compressor_Freq"];
+const L_KOMP_CANDS = ["Kompressorfrequenz", "Compressor_Freq", "_Laeuft"];
 const L_ABTAU_CANDS = ["Abtauung", "Defrosting_State"];
 const L_FLOW_CANDS = ["Volumenstrom", "Pump_Flow", "Durchfluss"];  // l/min
 const L_MODUS = "_ModusCode";         // 1=Heiz, 2=WW, 3=Kühl (intern abgeleitet)
@@ -286,6 +286,9 @@ export function computeWpKpiForDay(
     pvKwh = ab.pv;
     pvSpeicherKwh = ab.pvSpeicher;
   }
+
+  // Ohne laufend gemessene Wärmeleistung zählt der Wärmezähler, dann allerdings ohne Betriebsart.
+  if (waermeWh === 0 && (wp?.fields ?? []).some((f) => f.metric === "heatTotal")) { const g = db.dayBounds(tag); waermeWh = db.getWaermeViertelstunden(wp!.id, g.von, g.bis).reduce((n, x) => n + x.kwh, 0) * 1000; }
 
   return {
     tag,

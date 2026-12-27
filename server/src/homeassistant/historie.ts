@@ -8,7 +8,7 @@
 // gleichmäßig auf ihre vier Viertelstunden verteilt, innerhalb der Stunde stimmt der Verlauf also nicht.
 
 import * as db from "../db.js";
-import { ersterWert, ineinem, loescheTage, loescheWerte, type ImportArt } from "../db/importe.js";
+import { ersterWert, ineinem, loescheTage, loescheWerte, vergissWpTage, type ImportArt } from "../db/importe.js";
 import { log } from "../logger.js";
 import { BRENNSTOFFE } from "../brennstoff.js";
 import { slotEndIso } from "../poller/viertelstunden.js";
@@ -28,9 +28,9 @@ export function planeImport(quellen: SourceConfig[]): Plan {
   const l = quellen.filter((s) => s.enabled !== false), ha = l.filter((s) => s.connection === "homeassistant"), p: Plan = { netz: null, pv: [], laden: [], entladen: [], spuren: [] };
   const spur = (s: SourceConfig, art: Spur["art"], t: Teile, x: Partial<Spur> = {}) => { if (t.length) p.spuren.push({ art, id: s.id, label: s.label, teile: t, faktor: 1, mittel: false, ...x }); };
   for (const s of ha) {
-    const e = teile(s, "energyTotal"), w = teile(s, "power");
+    const e = teile(s, "energyTotal"), w = teile(s, "power"); spur(s, "waerme", teile(s, "heatTotal"));
     if (s.role === "pv") { spur(s, "pv", e.length ? e : w, e.length ? {} : { mittel: true, faktor: 0.001 }); if (e.length) p.pv.push(e); }
-    else if (s.role === "consumer") spur(s, "verbrauch", e.length ? e : w, e.length ? {} : { mittel: true, faktor: 0.001 });
+    else if (s.role === "consumer" || s.role === "evcc") spur(s, "verbrauch", e.length ? e : w, e.length ? {} : { mittel: true, faktor: 0.001 });
     else if (s.role === "acBattery") { const aus = teile(s, "energyReturnTotal"), ein = minus(e, aus); if (aus.length && ein.length) { p.laden.push(ein); p.entladen.push(aus); spur(s, "verbrauch", ein); spur(s, "verbrauch", aus, { id: `${s.id}::feedin` }); } }
     else if (s.role === "batteryIn" && e.length) p.laden.push(e);
     else if (s.role === "batteryOut" && e.length) p.entladen.push(teile(s, "energyReturnTotal").length ? teile(s, "energyReturnTotal") : e);
@@ -129,14 +129,15 @@ async function uebernimm(p: Plan): Promise<void> {
     // Der Bereich ist leer. Dazuzählen muss man trotzdem, weil Lücken über den Monatswechsel reichen können.
     for (const z of ziele) { ineinem(() => { for (const [ts, w] of sammel.get(z.k) ?? []) {
       if (!erste.has(z.k) || ts < erste.get(z.k)!) erste.set(z.k, ts);
-      if (z.art === "bilanz") db.saveViertelstunde({ ts, ...w }, true); else if (z.art === "pv") db.savePvViertelstunde(ts, z.id, w, true); else if (z.art === "verbrauch") db.saveConsumerViertelstunde(ts, z.id, w, true); else if (z.art === "wasser") db.addWasserViertelstunde(ts, w); else db.addBrennstoff(ts, z.id, w, null);
+      if (z.art === "bilanz") db.saveViertelstunde({ ts, ...w }, true); else if (z.art === "pv") db.savePvViertelstunde(ts, z.id, w, true); else if (z.art === "verbrauch") db.saveConsumerViertelstunde(ts, z.id, w, true); else if (z.art === "wasser") db.addWasserViertelstunde(ts, w); else if (z.art === "waerme") db.addWaermeViertelstunde(ts, z.id, w, 0); else db.addBrennstoff(ts, z.id, w, null);
     } }); await pause(); }
   }
   for (const z of ziele) if (!erste.has(z.k)) delete g[z.k]; else g[z.k].von = erste.get(z.k)!; sichere(g);
   if (g["bilanz:"]) { const b = g["bilanz:"], heute = jetzt.slice(0, 10); let n = 0; for (const tag of db.getViertelstundenTage()) { if (tag < b.von.slice(0, 10) || tag > b.bis.slice(0, 10) || tag >= heute) continue; db.rebuildHistoryFromViertelstunden(tag, true); if (++n % 60 === 0) await pause(); } }
+  const wpTage = Object.values(g); if (wpTage.length) vergissWpTage(wpTage.map((x) => x.von).sort()[0].slice(0, 10), wpTage.map((x) => x.bis).sort().at(-1)!.slice(0, 10));
   if (verworfen) stand.hinweise.push(`${verworfen} unmögliche Sprünge in den Zählerständen wurden ausgelassen.`);
   if (ohnePv) stand.hinweise.push(`${ohnePv} Stunden fehlen in der Hausbilanz: Es wurde eingespeist, bevor Home Assistant die PV-Anlage erfasst hat.`);
-  stand.ergebnis = ziele.filter((z) => erste.has(z.k) && !z.id.endsWith("::feedin")).map((z) => ({ label: z.label, von: erste.get(z.k)!.slice(0, 10) }));
+  stand.ergebnis = ziele.filter((z) => erste.has(z.k) && !z.id.endsWith("::feedin")).map((z) => ({ label: z.art === "waerme" ? `${z.label} (Wärme)` : z.label, von: erste.get(z.k)!.slice(0, 10) }));
   if (!stand.ergebnis.length) throw new Error("Vor der eigenen Aufzeichnung gibt es in Home Assistant keine Werte.");
   stand.von = [...erste.values()].sort()[0]; stand.bis = ziele.map((z) => z.bis).sort().at(-1)!; stand.anteil = 1;
   log.info("homeassistant", `Vergangene Werte aus Home Assistant übernommen, ab ${stand.von.slice(0, 10)}`);
@@ -147,6 +148,7 @@ export function entferneHistorie(): { ok: boolean; error?: string } {
   if (stand.laeuft) return { ok: false, error: "Die Übernahme läuft noch." };
   const g = lade(), b = g["bilanz:"], heute = slotEndIso(Math.floor(Date.now() / SLOT)).slice(0, 10);
   ineinem(() => { for (const [k, x] of Object.entries(g)) { const i = k.indexOf(":"); loescheWerte(k.slice(0, i) as ImportArt, k.slice(i + 1), x.von, x.bis); } if (b) loescheTage(b.von.slice(0, 10), b.bis.slice(0, 10)); sichere({}); });
+  const alle = Object.values(g); if (alle.length) vergissWpTage(alle.map((x) => x.von).sort()[0].slice(0, 10), alle.map((x) => x.bis).sort().at(-1)!.slice(0, 10));
   if (b && b.bis.slice(0, 10) < heute) db.rebuildHistoryFromViertelstunden(b.bis.slice(0, 10), true);
   stand = { ...stand, ergebnis: [], hinweise: [], von: null, bis: null, fehler: null, fertigAm: null }; return { ok: true };
 }

@@ -98,7 +98,7 @@ function wpAktivitaet(vonTs: string, bisTs: string): AktivIntervall[] {
   const kompByTs = new Map<string, number>(); // Kompressorfrequenz je Zeitpunkt
   for (const r of wpRows) {
     if (r.label === "_ModusCode") modusByTs.set(r.ts, r.value);
-    else if (r.label === "Kompressorfrequenz" || r.label === "Compressor_Freq") kompByTs.set(r.ts, r.value);
+    else if (r.label === "Kompressorfrequenz" || r.label === "Compressor_Freq" || r.label === "_Laeuft") kompByTs.set(r.ts, r.value);
   }
   const modusTimes = [...modusByTs.keys()].sort();
   const modusMs = modusTimes.map((t) => Date.parse(t.replace(" ", "T")));

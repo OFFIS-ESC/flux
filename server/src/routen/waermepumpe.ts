@@ -3,7 +3,7 @@
 
 // Schnittstellen für Wärmepumpe und Warmwasser.
 
-import { readEvccSessions } from "../evcc.js";
+import { ladevorgaenge } from "../ladevorgaenge.js";
 import { Router } from "express";
 import { getAbkuehlung } from "../abkuehlung.js";
 import { getAllHubSubDevices } from "../ccu.js";
@@ -404,7 +404,7 @@ router.get("/api/wp/live", (_req, res) => {
   const num = (label: string): number | null => { const v = latest.get(label); return v ? v.value : null; };
   const modusCode = num("_ModusCode");
   const abtau = num("Abtauung");
-  const kompf = num("Kompressorfrequenz");
+  const kompf = num("Kompressorfrequenz") ?? num("_Laeuft");
   const hpState = num("Wärmepumpe Zustand");
   // Modusbestimmung: Enteisung hat Vorrang, sonst nach _ModusCode.
   let modus: "heizen" | "warmwasser" | "enteisung" | "kuehlen" | "aus";
@@ -513,7 +513,7 @@ router.get("/api/waermepumpe/kpi/diag", (req, res) => {
   const power = db.getWpPower(von, bis);
   const labels = [...new Set(rows.map((r: any) => r.label))];
   const zeitpunkte = new Set(rows.map((r: any) => r.ts));
-  const kompRows = rows.filter((r: any) => r.label === "Kompressorfrequenz" || r.label === "Compressor_Freq");
+  const kompRows = rows.filter((r: any) => r.label === "Kompressorfrequenz" || r.label === "Compressor_Freq" || r.label === "_Laeuft");
   const kompMax = kompRows.length ? Math.max(...kompRows.map((r: any) => r.value)) : null;
   const ersterTs = rows.length ? rows[0].ts : null;
   const letzterTs = rows.length ? rows[rows.length - 1].ts : null;
@@ -537,7 +537,7 @@ router.get("/api/waermepumpe/autarkie-strahlung", async (req, res) => {
   const punkte = db.getAutarkieStrahlung(`${a}T00:00`, `${b}T23:59`, evccIds);
   // Zum Vergleich, was evcc selbst für den Zeitraum gezählt hat. Fehlt evcc, geht es ohne.
   const evcc = getSources().find((x) => x.role === "evcc" && x.enabled !== false);
-  const s = evcc && await Promise.race([readEvccSessions({ host: evcc.evccHost ?? "", loadpoint: evcc.evccLoadpoint }), new Promise<null>((ok) => setTimeout(() => ok(null), 1500).unref())]);
+  const s = !evcc || evcc.connection === "homeassistant" ? null : await Promise.race([ladevorgaenge(evcc), new Promise<null>((ok) => setTimeout(() => ok(null), 1500).unref())]);
   const tag = (t: string) => { const d = new Date(t); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("sv-SE"); };
   const evccKwh = s?.ok ? s.sessions.filter((x) => tag(x.created) >= a && tag(x.created) <= b).reduce((n, x) => n + x.chargedEnergy, 0) : null;
   res.json({ ok: true, punkte, laden: evccIds.length ? { ...db.getLadestunden(`${a}T00:00`, `${b}T23:59`, evccIds), evccKwh } : null });
@@ -617,12 +617,19 @@ function kesselListe() {
   return brennstoffZaehler(getSources()).flatMap((z) => { const x = l.find((q) => q.id === z.id); if (!x) return []; const e = erz.find((q) => q.id === z.src.bsErzeuger); return [{ id: z.id, erzeuger: z.src.bsErzeuger || null, label: getSources().find((s) => s.id === z.src.bsErzeuger)?.label ?? z.label, art: z.art, kw: x.kw, heuteKosten: x.heuteKosten, heizung: !e || e.auchHeizung, warmwasser: !!e || Number(z.src.bsWwAnteil) > 0 || (z.src.fields ?? []).some((f) => f.valueType === "bool" && /warmwasser|dhw/i.test(f.label)), machtWw: (() => { const w = (lastRead[z.id]?.display ?? []).find((d) => typeof d.value === "boolean" && /warmwasser|dhw/i.test(d.label)); return w ? w.value === true : null; })(), werte: (lastRead[z.id]?.display ?? []).filter((d) => d.label !== hauptwert(z.src, lastRead[z.id].display)?.label) }]; });
 }
 // Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon: alle Erzeuger, Speicher und Temperaturen.
+// Was die Wärmepumpe selbst meldet: abgegebene Leistung, Betriebsart und Temperaturen.
+function wpWerte(id: string): { waermeW: number | null; machtWw: boolean | null; aussen: number | null; werte: Array<{ label: string; value: number | boolean | string; unit: string }> } {
+  const l = isStale(id) ? [] : getLastRead(id)?.display ?? [], w = (n: string) => l.find((x) => x.label === n)?.value, z = (n: string) => { const v = w(n); return typeof v === "number" && Number.isFinite(v) ? v : null; };
+  const ww = w("Warmwasserbetrieb"), modus = String(w("Betriebsmodus") ?? ""), machtWw = typeof ww === "boolean" ? ww : /dhw|wasser|hot.?water/i.test(modus) ? true : /heat|heiz|cool|k(ü|ue)hl/i.test(modus) ? false : null;
+  const th = [z("Heizleistung (thermisch)"), z("Warmwasserleistung (thermisch)")].filter((x): x is number => x != null);
+  return { waermeW: th.length ? Math.round(Math.max(...th)) : null, machtWw, aussen: z("Außentemperatur"), werte: l.filter((x) => ["°C", "l/min", "Hz"].includes(x.unit) && x.label !== "Außentemperatur").slice(0, 8) };
+}
 router.get("/api/waerme/live", (_req, res) => {
   const quellen = getSources(), kessel = kesselListe(), belegt = new Set(kessel.map((k) => k.erzeuger)), ww = db.getLatestWarmwasser(), t = speicher(quellen), jetzt = new Date(), z = (n: number) => String(n).padStart(2, "0"), tag = `${jetzt.getFullYear()}-${z(jetzt.getMonth() + 1)}-${z(jetzt.getDate())}`;
-  const geraete = erzeuger(quellen).filter((g) => g.aktiv && !belegt.has(g.id)).map((g) => { const w = Math.round(powerOf(g.id)); return { id: g.id, label: quellen.find((s) => s.id === g.id)?.label ?? ARTEN[g.art].label, art: g.art, w, an: w > g.abW, heizung: g.auchHeizung || g.art === "wp", warmwasser: true }; });
+  const geraete = erzeuger(quellen).filter((g) => g.aktiv && !belegt.has(g.id)).map((g) => { const w = Math.round(powerOf(g.id)); return { id: g.id, label: quellen.find((s) => s.id === g.id)?.label ?? ARTEN[g.art].label, art: g.art, w, an: w > g.abW, heizung: g.auchHeizung || g.art === "wp", warmwasser: true, ...(g.art === "wp" ? wpWerte(g.id) : {}) }; });
   const wetter = (db.getWetterStunden(`${tag}T00:00`, `${tag}T${z(jetzt.getHours())}:59`) as any[]).filter((r) => r?.temperature != null).pop();
   let kwh: number | null = null; try { kwh = aktuelleSpeicherWaerme().kwh; } catch { /* ohne Speicher */ }
-  res.json({ ok: true, kessel, geraete, aussen: wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh } : null });
+  res.json({ ok: true, kessel, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh } : null });
 });
 router.get("/api/warmwasser/kpi", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;

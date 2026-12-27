@@ -2,6 +2,18 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v776
+
+- Home Assistant: FLUX erkennt Wärmepumpen, Wallboxen und Elektroautos und ordnet ihre Werte selbst zu. Damit
+  funktionieren Auswertung, Tagesverlauf und Wärmebilanz auch für Wärmepumpen ohne HeishaMon und die Seite
+  *Elektroauto* auch ohne evcc oder Pleos. Gesteuert wird aus Home Assistant heraus nichts.
+- Ladevorgänge einer Wallbox aus Home Assistant leitet FLUX aus dem gemessenen Verbrauch ab, mit Sonnenanteil und
+  Kosten und auch für übernommene vergangene Werte.
+- Im Quellen-Editor haben Wärmepumpe, Wallbox und Auto feste Felder für die Werte aus Home Assistant.
+- Der Wärmezähler einer Wärmepumpe wird mit in die Vergangenheit übernommen. Fehlt eine laufende Wärmeleistung,
+  kommt die Arbeitszahl aus dem Wärmezähler.
+- Elektroautos ohne gemeldeten Standort zeigen keine leere Karte mehr.
+
 ## v775
 
 - Home Assistant: FLUX übernimmt auf Wunsch die Zuordnung aus dem Energie-Dashboard und legt Netz, PV, Speicher, Gas,

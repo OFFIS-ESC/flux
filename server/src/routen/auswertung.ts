@@ -7,7 +7,7 @@ import { Router } from "express";
 import { getLetzteCo2Intensitaet, holeCo2Historie } from "../co2.js";
 import { computeTagesKosten } from "../costs.js";
 import * as db from "../db.js";
-import { readEvccSessions } from "../evcc.js";
+import { ladevorgaenge } from "../ladevorgaenge.js";
 import {
   computeCurrentViertelstunde, currentDayHistory, currentViertelstunde, deleteHistoryMonth, getSources, newDay,
   day as pollerDay, resetDrosselungen, resetDrosselungenForSource, resetHistory, saveEnergySettings,
@@ -190,7 +190,7 @@ router.get("/api/rueckblick", async (req, res) => {
   let sessions: Array<{ created: string; chargedEnergy: number; solarPercentage?: number }> = [];
   const evccSrc = getSources().find((s) => s.role === "evcc");
   if (evccSrc) {
-    const r = await readEvccSessions({ host: evccSrc.evccHost ?? "", loadpoint: evccSrc.evccLoadpoint });
+    const r = await ladevorgaenge(evccSrc);
     if (r.ok) sessions = r.sessions;
   }
   // evcc kennt oft Ladedaten aus der Zeit VOR FLUX. Für einen konsistenten

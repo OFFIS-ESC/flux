@@ -10,12 +10,13 @@ import { ALS_APP, BROKER_PORT } from "../config.js";
 import { hat, rechteVon } from "../rechte.js";
 import {
   evccSetAlwaysCharge, evccSetLimitSoc, evccSetMaxCurrent, evccSetMinCurrent, evccSetMode, evccSetPhases,
-  getAllEvccStates, readEvccSessions,
+  getAllEvccStates,
 } from "../evcc.js";
 import { getFuelState, parseStationIds } from "../fuel.js";
 import { acSetFan, acSetMode, acSetPower, acSetTemp, acSetVane, acSetWideVane, getAcState, getAllAcStates } from "../mitsubishiac.js";
 import { getMqttStatus, getMqttTopics } from "../mqttbroker.js";
 import { entferne, erneuere, istLeserThema, legeAn, mqttSchutz, setzeStufe } from "../mqttZugang.js";
+import { ladevorgaenge } from "../ladevorgaenge.js";
 import { getPleosState } from "../pleos.js";
 import { getSources, getState } from "../poller.js";
 import { getAllPrusaStates } from "../prusa.js";
@@ -138,7 +139,7 @@ router.get("/api/evcc/sessions", async (req, res) => {
   const sourceId = typeof req.query?.sourceId === "string" ? req.query.sourceId : "";
   const src = getSources().find((s) => (sourceId ? s.id === sourceId : s.role === "evcc") && s.role === "evcc");
   if (!src) return res.json({ ok: false, error: "Keine evcc-Quelle", sessions: [] });
-  const r = await readEvccSessions({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint });
+  const r = await ladevorgaenge(src);
   res.json(r);
 });
 

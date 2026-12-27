@@ -46,5 +46,5 @@ export function getWaermeViertelstunden(source: string, von: string, bis: string
   return db.prepare("SELECT ts, kwh FROM waerme_viertelstunden WHERE source = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC").all(source, von, bis) as any[];
 }
 export function getLetzterWaermeStand(source: string): { ts: string; stand: number } | null {
-  return (db.prepare("SELECT ts, stand FROM waerme_viertelstunden WHERE source = ? ORDER BY ts DESC LIMIT 1").get(source) as any) ?? null;
+  return (db.prepare("SELECT ts, stand FROM waerme_viertelstunden WHERE source = ? AND stand > 0 ORDER BY ts DESC LIMIT 1").get(source) as any) ?? null; // 0: übernommen, ohne eigenen Stand
 }

@@ -60,7 +60,7 @@ export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQ
     klima: { l: "Klimaanlage", feld: "Klimaanlage", wahl: quellen(klimaDevs) },
     vallox: { l: "Lüftungsanlage", feld: "Lüftungsanlage", wahl: quellen(valloxDevs) },
     prusa: { l: "3D-Drucker (Prusa)", feld: "3D-Drucker", wahl: quellen(prusaDevs) },
-    evcc: { l: "Elektroauto (evcc)", feld: "Elektroauto", wahl: quellen(evccDevs) },
+    evcc: { l: "Elektroauto", feld: "Elektroauto", wahl: quellen(evccDevs) },
     fuel: { l: "Spritpreis (Tankstelle)", feld: "Tankstelle", wahl: quellen(fuelDevs) },
     brennstoff: { l: "Brennstoff (Gas, Öl, Pellets, Fernwärme)", feld: "Zähler", wahl: brennstoff.map((b): [string, string] => [b.id, b.label]) },
     airSensor: { l: "Luftsensor", feld: "Luftsensor", wahl: quellen(airDevs) },

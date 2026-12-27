@@ -56,7 +56,7 @@ function beobachte(k: string, neu: number, jetzt: number, buche?: (kwh: number, 
 }
 function ausStand(s: SourceConfig, alle: SourceConfig[], v: Werte, jetzt: number): boolean {
   const b = (art: string, x: number | undefined, buche?: (kwh: number, von: number, bis: number) => void) => (x == null ? 0 : beobachte(`${s.id}.${art}`, x, jetzt, buche));
-  if (s.role === "consumer" && v.energyTotal != null) v.power = b("e", v.energyTotal, (k, a, z) => bucheEnergie("verbrauch", s.id, k, a, z));
+  if ((s.role === "consumer" || s.role === "evcc") && v.energyTotal != null) v.power = b("e", v.energyTotal, (k, a, z) => bucheEnergie("verbrauch", s.id, k, a, z));
   else if (s.role === "pv" && v.energyTotal != null) v.power = b("e", v.energyTotal, (k, a, z) => bucheEnergie("pv", s.id, k, a, z));
   else if (s.role === "acBattery" && v.energyTotal != null) { const aus = b("aus", v.energyReturnTotal); v.power = Math.max(0, b("e", v.energyTotal) - aus) - aus; }
   else if (s.role === "grid" && v.gridInTotal != null && !alle.some((x) => x.id !== s.id && x.role === "grid" && an(x) && (x.powerSourceId || hat(x, "power")))) v.power = b("ein", v.gridInTotal) - b("aus", v.gridOutTotal);

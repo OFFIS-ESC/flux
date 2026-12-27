@@ -23,6 +23,9 @@ import { beobachteDienst, haDienst } from "./homeassistant/app.js";
 import { reconcileMqtt } from "./mqttClient.js";
 import { sperreBroker, startMqttBroker } from "./mqttbroker.js";
 import { notifyTransition } from "./notify.js";
+import { autoZustand } from "./homeassistant/geraetearten.js";
+import { haStandort } from "./homeassistant/eingang.js";
+import { readSource } from "./fetcher.js";
 import { readPleosData, setPleosState } from "./pleos.js";
 import {
   getCtFadeout, getCtNoAcCharge, getCtNoAcDischarge, getCtSinkInfo, getDiscoverySinkInfo, getSources, powerOf,
@@ -192,7 +195,7 @@ export function starteDienste(): void {
     for (const src of getSources().filter((s) => s.role === "pleosVehicle" && s.enabled !== false)) {
       if (!faellig(src, 300)) continue;
       try {
-        const d = await readPleosData({ brand: src.pleosBrand ?? "hyundai", clientId: src.pleosClientId ?? "", clientSecret: src.pleosClientSecret ?? "", vin: src.pleosVin ?? "" });
+        const d = src.connection === "homeassistant" ? await readSource(src).then((r) => autoZustand(r, haStandort(src))) : await readPleosData({ brand: src.pleosBrand ?? "hyundai", clientId: src.pleosClientId ?? "", clientSecret: src.pleosClientSecret ?? "", vin: src.pleosVin ?? "" });
         setPleosState(src.id, d);
         dienst(`fahrzeug:${src.id}`, d.ok, `Fahrzeugdaten von „${src.label}“ kommen nicht an`, "Ladestand und Reichweite sind veraltet, Regeln dazu lösen nicht aus.", d.error, "elektroauto");
         if (d.ok && src.pleosPersistPos && d.lat != null && d.lon != null) {

@@ -71,7 +71,7 @@ export function baueBefehle(geraete: Set<string>): Befehl[] {
   }
   for (const s of ein) {
     const g = kennung(s.id), dran = { geraet: geraete.has(g) ? g : "haus", gruppe: s.label || s.id }, takt = Math.max(30, 2 * (s.intervalSec ?? 10) + 10);
-    if (s.role === "evcc") {
+    if (s.role === "evcc" && s.connection !== "homeassistant") {
       const cfg = { host: s.evccHost ?? "", loadpoint: s.evccLoadpoint }, st = getEvccState(s.id), m = st?.mode === "pv" || st?.mode === "minpv" ? "smart" : st?.mode;
       l.push({ ...dran, id: `${g}_lademodus`, name: "Lademodus", art: "select", symbol: "ev-station", optionen: LADEN.map((x) => x[1]), wert: m ? nenne(LADEN, m) : null, haltbarS: takt, tue: auswahl(LADEN, (w) => evccSetMode(cfg, w)) },
         { ...dran, id: `${g}_ladelimit`, name: "Ladelimit", art: "number", symbol: "battery-charging-80", einheit: "%", min: 20, max: 100, schritt: 5, wert: st?.limitSoc ?? null, haltbarS: takt, tue: zahl(20, 100, (n) => evccSetLimitSoc(cfg, n)) });

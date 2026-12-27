@@ -34,6 +34,8 @@ export interface EvccState {
   maxCurrent?: number;       // A
   chargeDuration?: number;   // Ladedauer (s)
   chargeRemainingDuration?: number; // Restdauer (s)
+  nurLesen?: boolean;        // Wallbox aus Home Assistant: Werte ja, Steuerung nein
+  statusBekannt?: boolean;   // false: ob ein Auto angesteckt ist, meldet die Wallbox nicht
 }
 
 function httpGetJson(url: string, timeoutMs = 8000): Promise<any> {
@@ -63,6 +65,7 @@ function httpPost(url: string, timeoutMs = 8000): Promise<void> {
 
 function baseUrl(cfg: EvccConfig): string {
   let h = (cfg.host || "").trim().replace(/\/+$/, "");
+  if (!h) throw new Error("Diese Wallbox lässt sich nur über evcc steuern");
   if (!h.includes("://")) h = `http://${h}`;
   return h;
 }

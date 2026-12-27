@@ -57,8 +57,11 @@ async function pollSource(id: string): Promise<void> {
       // internen _ModusCode abzuleiten (Reihenfolge der display-Einträge ist
       // beliebig, daher erst sammeln, dann auswerten).
       let modusRoh: number | string | undefined;
+      let wwBetrieb: boolean | undefined; // meldet die Wärmepumpe Warmwasser als eigenen Zustand
       let dreiWegeDhw: boolean | undefined; // true = Ventil auf Warmwasser
       for (const d of result.display) {
+        // Leistung und Zählerstände stehen schon in eigenen Reihen.
+        if (src.connection === "homeassistant" && ["Leistung", "Energie gesamt", "Wärmezähler"].includes(d.label)) continue;
         if (typeof d.value === "number") series[d.label] = d.value;
         else if (typeof d.value === "boolean") series[d.label] = d.value ? 1 : 0;
         if (/betriebsmodus|operating.?mode/i.test(d.label)) modusRoh = d.value as any;
@@ -67,6 +70,7 @@ async function pollSource(id: string): Promise<void> {
             : typeof d.value === "boolean" ? d.value
             : /dhw|wasser|tank|1/i.test(String(d.value));
         }
+        if (d.label === "Warmwasserbetrieb") wwBetrieb = d.value === true || d.value === 1;
       }
       if (modusRoh !== undefined) {
         // _ModusCode: 1=Heizen, 2=Warmwasser(DHW), 3=Kühlen, 0=Aus/sonstiges.
@@ -90,6 +94,10 @@ async function pollSource(id: string): Promise<void> {
         }
         series["_ModusCode"] = code;
       }
+      if (wwBetrieb === true) series["_ModusCode"] = 2;
+      else if (wwBetrieb === false && modusRoh === undefined) series["_ModusCode"] = 1;
+      // Ohne Sensor am Kompressor zeigt die Leistungsaufnahme, ob er läuft. Pumpe und Elektronik bleiben unter 200 W.
+      if (src.connection === "homeassistant" && series["Kompressorfrequenz"] == null) { const p = powerOf(src.id); if (Number.isFinite(p)) series["_Laeuft"] = p > 200 ? 1 : 0; }
       if (Object.keys(series).length > 0) {
         // Elektrische Leistungsaufnahme der WP (vom verlinkten Mess-Shelly bzw.
         // eigenem power-Wert) synchron mitspeichern. So kann die KPI-Auswertung

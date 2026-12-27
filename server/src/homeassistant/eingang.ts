@@ -9,6 +9,7 @@
 // Geschaltet werden nur Schalter, Licht, Lüfter und Hilfsschalter, die eine Quelle
 // ausdrücklich nennt. Schlösser, Alarmanlagen und Tore bleiben außen vor.
 
+import { erkenne, felderFuer, hinweisFuer, ROLLE } from "./geraetearten.js";
 import { ALS_APP, DEMO } from "../config.js";
 import { APP_WS, appToken } from "./app.js";
 import * as db from "../db.js";
@@ -24,7 +25,7 @@ interface Zustand { entity_id: string; state: string; attributes: Record<string,
 interface Eintrag { entity_id: string; platform: string; unique_id?: string; device_id: string | null; area_id: string | null; entity_category?: string | null; hidden_by?: string | null; disabled_by?: string | null; name?: string | null; original_name?: string | null }
 
 const SCHALTBAR = new Set(["switch", "light", "input_boolean", "fan"]);
-const LESBAR = new Set([...SCHALTBAR, "sensor", "binary_sensor", "input_number", "number", "climate", "water_heater"]);
+const LESBAR = new Set([...SCHALTBAR, "sensor", "binary_sensor", "input_number", "number", "climate", "water_heater", "device_tracker"]);
 
 export function wsUrl(adresse: string): string {
   const a = adresse.trim().replace(/\/+$/, ""); if (!a) return "";
@@ -112,7 +113,7 @@ function erklaereWs(m: string): { text: string; tun?: string } {
 
 // ---- Lesen -------------------------------------------------------------------
 // Alles auf die Einheiten bringen, mit denen FLUX rechnet.
-const UM: Record<string, [string, number, number?]> = { kW: ["W", 1000], MW: ["W", 1e6], mW: ["W", 0.001], Wh: ["kWh", 0.001], MWh: ["kWh", 1000], GWh: ["kWh", 1e6], mV: ["V", 0.001], mA: ["A", 0.001], L: ["m³", 0.001], l: ["m³", 0.001], "°F": ["°C", 5 / 9, -32] };
+const UM: Record<string, [string, number, number?]> = { kW: ["W", 1000], MW: ["W", 1e6], mW: ["W", 0.001], Wh: ["kWh", 0.001], MWh: ["kWh", 1000], GWh: ["kWh", 1e6], mV: ["V", 0.001], mA: ["A", 0.001], L: ["m³", 0.001], l: ["m³", 0.001], "°F": ["°C", 5 / 9, -32], mi: ["km", 1.609344] };
 export function normiert(wert: number, einheit?: string): { wert: number; einheit: string } { const u = einheit ? UM[einheit] : undefined; return u ? { wert: (wert + (u[2] ?? 0)) * u[1], einheit: u[0] } : { wert, einheit: einheit ?? "" }; }
 const fehlt = (z?: Zustand) => !z || z.state === "unavailable" || z.state === "unknown";
 // Werte, die FLUX selbst nach Home Assistant geschickt hat, nie wieder einlesen: Sie würden doppelt zählen.
@@ -149,6 +150,11 @@ export function leseHa(src: SourceConfig): { src: SourceConfig; doc: Record<stri
   });
   return { src: { ...src, fields }, doc };
 }
+// Standort eines Autos. Ohne GPS kennt Home Assistant nur „zuhause“ oder „unterwegs“.
+export function haStandort(src: SourceConfig): { lat: number; lon: number } | null {
+  const a = v?.zustaende.get((src.fields ?? []).find((f) => f.label === "Standort")?.jsonPath ?? "")?.attributes, lat = Number(a?.latitude), lon = Number(a?.longitude);
+  return a?.latitude != null && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
+}
 // Alter der Leistungsmessung in ms. Home Assistant meldet nur Änderungen. Ob ein Wert noch
 // frisch ist, zeigt also nur sein letzter Zeitpunkt, wichtig für die Regelung der Speicher.
 export function haAlter(src: SourceConfig): number | null {
@@ -181,6 +187,7 @@ export async function haEntitaeten(): Promise<HaEntitaet[]> {
   }).sort((a, b) => a.name.localeCompare(b.name, "de"));
 }
 
+const WORT: Record<string, string> = { on: "an", off: "aus", unavailable: "nicht verfügbar", unknown: "unbekannt", not_home: "unterwegs", home: "zuhause" };
 export interface Vorschlag { schluessel: string; name: string; raum: string | null; rolle: string; rolleText: string; quelle: Partial<SourceConfig>; werte: string[]; hinweis?: string }
 // Aus den Entitäten eines Geräts eine fertige Quelle vorschlagen. Der Nutzer prüft sie vor
 // dem Speichern, deshalb lieber eine einfache Rolle als eine falsch geratene.
@@ -188,7 +195,12 @@ export function schlageVor(alle: HaEntitaet[]): Vorschlag[] {
   const gruppen = new Map<string, HaEntitaet[]>(); for (const e of alle) if (!e.nebensache) { const k = e.geraetId ?? e.id; gruppen.set(k, [...(gruppen.get(k) ?? []), e]); }
   const out: Vorschlag[] = [];
   for (const [schluessel, l] of gruppen) {
-    const name = l[0].geraet ?? l[0].name, raum = l.find((e) => e.raum)?.raum ?? null, sensor = l.filter((e) => e.id.startsWith("sensor."));
+    const name = l[0].geraet ?? l[0].name, raum = l.find((e) => e.raum)?.raum ?? null, ganz = l[0].geraetId ? alle.filter((e) => e.geraetId === l[0].geraetId) : l, art = erkenne(name, ganz), sensor = l.filter((e) => e.id.startsWith("sensor."));
+    if (art) {
+      const fields = felderFuer(art, name, ganz), r = ROLLE[art];
+      if (fields.length) { out.push({ schluessel, name, raum, rolle: r.quelle.role!, rolleText: r.text, hinweis: hinweisFuer(art, name, ganz, fields), werte: fields.map((x) => { const e = alle.find((y) => y.id === x.jsonPath); return e && e.wert.length < 30 ? `${x.label} ${WORT[e.wert] ?? e.wert} ${e.einheit}`.trim() : x.label; }),
+        quelle: { label: name, connection: "homeassistant", url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields, ...(raum && art !== "auto" ? { room: raum } : {}), ...r.quelle } }); continue; }
+    }
     const leistung = sensor.filter((e) => e.klasse === "power"), energie = sensor.filter((e) => e.klasse === "energy" && e.zaehler), soc = sensor.find((e) => e.klasse === "battery"), wasser = sensor.find((e) => e.klasse === "water" && e.zaehler), gas = sensor.find((e) => e.klasse === "gas" && e.zaehler && /^m(³|3)$/.test(e.einheit)), schalter = l.find((e) => e.schaltbar);
     const text = (e: HaEntitaet) => `${e.id} ${e.name.replace(name, "")}`, such = (x: HaEntitaet[], r: RegExp) => x.find((e) => r.test(text(e))), alles = `${name} ${l.map((e) => e.id).join(" ")}`;
     const EIN = /import|bezug|consum|verbrauch|from_grid|eingang/i, AUS = /export|einspeis|return|to_grid|feed|ausgang/i, LADEN = /(?<!ent)gelad|(?<!ent|dis)lad(e|ung)|(?<!dis)charg/i, ENTLADEN = /entlad|discharg/i;
@@ -227,7 +239,7 @@ export function schlageVor(alle: HaEntitaet[]): Vorschlag[] {
     out.push({ schluessel, name, raum, rolle, rolleText, hinweis, werte: [...felder.map((x) => { const e = alle.find((y) => y.id === x.jsonPath); return e ? `${x.label} ${e.wert} ${e.einheit}`.trim() : x.label; }), ...(schalter && !["grid", "brennstoff"].includes(rolle) ? [`schaltbar, gerade ${schalter.wert === "on" ? "an" : schalter.wert === "off" ? "aus" : "nicht verfügbar"}`] : [])],
       quelle: { label: name, role: rolle as SourceConfig["role"], connection: "homeassistant", url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: felder, ...(rolle === "brennstoff" ? { bsArt: "gas" as const, bsMessung: "zaehler" as const, intervalSec: 30, ...bs } : {}), ...(rolle === "acBattery" ? { acModel: "generic" } : {}), ...(raum && ["consumer", "acBattery"].includes(rolle) ? { room: raum } : {}), ...(schalter && !["grid", "brennstoff"].includes(rolle) ? { switchable: true, haSchalter: schalter.id } : {}) } });
   }
-  const rang = ["grid", "pv", "acBattery", "consumer", "water", "brennstoff", "helper"]; return out.sort((a, b) => rang.indexOf(a.rolle) - rang.indexOf(b.rolle) || a.name.localeCompare(b.name, "de"));
+  const rang = ["grid", "pv", "acBattery", "evcc", "pleosVehicle", "consumer", "water", "brennstoff", "helper"]; return out.sort((a, b) => rang.indexOf(a.rolle) - rang.indexOf(b.rolle) || a.name.localeCompare(b.name, "de"));
 }
 
 export function speichereEingang(neu: Partial<EinKonfig>): { ok: boolean; error?: string } {

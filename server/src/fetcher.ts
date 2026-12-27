@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { wallboxZustand } from "./homeassistant/geraetearten.js";
 import { leseHa } from "./homeassistant/eingang.js";
 import type { SourceConfig, Metric } from "./sources.js";
 import { emuPowerNow, emuMeterReading, emuMeterReadingOut, gridEmuPowerNow, gridEmuMeterIn, gridEmuMeterOut } from "./emu.js";
@@ -79,7 +80,13 @@ export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
   let doc: any;
 
   if (src.role === "brennstoff" && (src.bsMessung === "hand" || src.bsMessung === "laufzeit")) return { values: {}, display: [] }; // kein Gerät
-  if (src.connection === "homeassistant" && src.role !== "dcBattery") { const h = leseHa(src); return extractFields(h.src, h.doc); }
+  if (src.connection === "homeassistant" && src.role !== "dcBattery") {
+    try {
+      const h = leseHa(src), r = extractFields(h.src, h.doc);
+      if (src.role === "evcc") setEvccState(src.id, { ...wallboxZustand(r), title: src.label });
+      return r;
+    } catch (e: any) { if (src.role === "evcc") setEvccState(src.id, { ok: false, nurLesen: true, error: e?.message ?? String(e) }); throw e; }
+  }
 
   if (src.role === "dcBattery") {
     // DC-Speicher hat keine eigene Datenquelle: die Werte ergeben sich aus den

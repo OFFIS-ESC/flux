@@ -35,6 +35,7 @@ interface EvccDev {
   chargeRemainingDuration?: number;
   phasesConfigured?: number; minCurrent?: number; maxCurrent?: number;
   alwaysCharge?: string; neueModusApi?: boolean; phasesEnabled?: number; phasen1p3p?: boolean;
+  nurLesen?: boolean; statusBekannt?: boolean;
 }
 
 const MODI: Array<{ v: string; l: string }> = [
@@ -367,11 +368,11 @@ export function ElektroautoPage() {
 
   return (
     <Seite titel="Elektroauto" info={<>
-      <p>Ladestand und Steuerung der Wallbox über evcc. Smart lädt mit Überschuss oder günstigem Strom, Schnell mit voller Leistung.</p>
+      <p>Ladestand und Steuerung der Wallbox. Steuern lässt sie sich über evcc, aus Home Assistant kommen nur die Werte. Bei ihr leitet FLUX die Ladevorgänge aus dem gemessenen Verbrauch ab.</p><p> Smart lädt mit Überschuss oder günstigem Strom, Schnell mit voller Leistung.</p>
       <p>Ladelimit und Ströme werden kurz nach dem letzten Antippen übertragen. Der Mindeststrom kann technisch nicht unter 6 A liegen.</p>
     </>}>
       {laden && <Karte><div className="ui-leer">Daten werden geladen …</div></Karte>}
-      {!laden && devs.length === 0 && <Karte><div className="ui-leer">Es ist keine evcc-Quelle eingerichtet.</div></Karte>}
+      {!laden && devs.length === 0 && !fahrzeuge.length && <Karte><div className="ui-leer">Es ist keine Wallbox eingerichtet.</div></Karte>}
       {fehler && <div className="ui-info ui-fehler" role="alert">{fehler}</div>}
 
       {devs.map((d) => {
@@ -389,14 +390,14 @@ export function ElektroautoPage() {
         return (
           <div key={d.sourceId} className="ui-spalten">
             <Karte titel={d.vehicleTitle || d.title || d.label} zusatz={d.vehicleTitle && d.title ? d.title : undefined}
-              rechts={d.ok && <span className={`ui-marke${d.connected ? " an" : ""}`}>{d.connected ? (d.charging ? "lädt" : "verbunden") : "nicht verbunden"}</span>}>
-              {!d.ok ? <p className="ui-fehler">{d.error ?? "evcc ist nicht erreichbar."}</p> : (
+              rechts={d.ok && <span className={`ui-marke${d.connected ? " an" : ""}`}>{d.connected ? (d.charging ? "lädt" : "verbunden") : d.statusBekannt === false ? "lädt nicht" : "nicht verbunden"}</span>}>
+              {!d.ok ? <p className="ui-fehler">{d.error ?? (d.nurLesen ? "Home Assistant liefert keine Werte." : "evcc ist nicht erreichbar.")}</p> : (
                 <>
                   {soc != null && (
                     <>
                       <div className="ui-akku-zeile"><span className="ui-akku-wert">{nf(soc, 0)} <span className="ui-kennzahl-einheit">%</span></span>{reichweite != null && <b>{nf(reichweite, 0)} km Reichweite</b>}</div>
                       <div className="ui-akku"><div style={{ width: `${Math.min(100, soc)}%` }} />{d.limitSoc != null && d.limitSoc > 0 && d.limitSoc < 100 && <i style={{ left: `${d.limitSoc}%` }} title={`Ladelimit ${d.limitSoc} %`} />}</div>
-                      {vomAuto && <p className="ui-neben">Vom Fahrzeug gemeldet, weil es nicht angeschlossen ist.</p>}
+                      {vomAuto && <p className="ui-neben">Vom Fahrzeug gemeldet{d.nurLesen || d.connected ? "" : ", weil es nicht angeschlossen ist"}.</p>}
                     </>
                   )}
                   <Werteliste zeilen={[
@@ -407,7 +408,7 @@ export function ElektroautoPage() {
                 </>
               )}
             </Karte>
-            {d.ok && (
+            {d.ok && !d.nurLesen && (
               <Karte titel="Laden"><Sperre ab="bedienen">
                 <div className="ui-zwischen" style={{ marginTop: 0 }}>Modus</div>
                 <Umschalter breit label="Lademodus" optionen={MODI} wert={modus} onChange={(mode) => sende("mode", { sourceId: d.sourceId, mode }, { mode })} />
