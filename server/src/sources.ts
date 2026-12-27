@@ -51,6 +51,8 @@ export type SourceRole =
   | "water" // Wasserzähler des Hauses (misst keinen Strom). Zählerstand in m³,
   //             z.B. via AI-on-the-Edge (/json -> main.value). Wird zu Wasser-
   //             Viertelstunden und Tagesverbräuchen verarbeitet.
+  | "brennstoff" // Zähler für Gas, Öl, Flüssiggas, Pellets oder Fernwärme (siehe brennstoff.ts).
+  //             Misst keinen Strom und zählt nicht in die Strombilanz.
   | "hueBridge" // Philips Hue Bridge: EINE Quelle, die per CLIP-v2-API alle
 //             Leuchten/Sensoren der Bridge in EINEM Poll einliest und als
 //             Untergeräte führt. Zählt nicht in die Energiebilanz; dient der
@@ -387,6 +389,16 @@ export interface SourceConfig {
   wwArt?: WwArt | "nein";       // Erzeugt dieses Gerät Warmwasser?
   wwAbW?: number;               // läuft ab dieser Leistung (W)
   wwAuchHeizung?: boolean;      // derselbe Erzeuger heizt auch das Haus
+  // Nur Rolle "brennstoff" (siehe brennstoff.ts):
+  bsArt?: BrennstoffArt;
+  bsMessung?: "zaehler" | "fuellstand" | "hand" | "laufzeit";
+  bsErzeuger?: string;          // Quellen-ID des Kessels: Laufzeit, Wärmezähler, Betriebsart
+  bsLeistungKw?: number;        // Brennstoffleistung, nur bei "laufzeit"
+  bsKwhJe?: number;             // Energie je Liter oder kg, abweichend von der Vorgabe
+  bsNutzungsgrad?: number;      // %, für die Wärme ohne Wärmezähler
+  bsWwAnteil?: number;          // %, fester Anteil für Warmwasser
+  bsCo2?: number;               // g/kWh, abweichend von der Vorgabe
+  bsWartungJahr?: number;       // € im Jahr für Wartung und Schornsteinfeger
   // Nur Rolle "waterTank":
   speicherLiter?: number;       // Inhalt
   fuehlerObenPct?: number;      // Höhe der Fühler im Speicher, 0 = Boden, 100 = Deckel
@@ -460,6 +472,8 @@ export interface SourceConfig {
   dcLinkedBatteryOut?: string;
   dcLinkedCharger?: string;
 }
+
+export type BrennstoffArt = "gas" | "fernwaerme" | "oel" | "fluessiggas" | "pellets";
 
 // Zusätzlicher benannter Link einer Quelle (nur Anzeige, kein Abruf).
 export interface ExtraLink {

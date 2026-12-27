@@ -45,9 +45,9 @@ test("Messwerte: ein Tag reicht von 00:15 bis Mitternacht, Nachbartage bleiben u
   assert.deepEqual(X.dataCalendar(2026).map((t) => [t.date, t.vsSlots]), [["2026-03-09", 1], ["2026-03-10", 3], ["2026-03-11", 1]]);
   X.deleteDataRange("2026-03-10", "2026-03-10"); assert.deepEqual((inhalt().viertelstunden as any[]).map((r) => r.ts), ["2026-03-10T00:00", "2026-03-11T00:15"]);
 });
-test("Löschen: Börsenpreise bleiben, alles andere im Zeitraum geht", () => {
+test("Löschen: Börsenpreise, Ablesungen und Lieferungen bleiben, alles andere im Zeitraum geht", () => {
   fuelle("2026-03-10"); fuelle("2026-03-12", "b"); X.deleteDataRange("2026-03-09", "2026-03-11"); const n = Object.entries(inhalt()).map(([k, v]) => [k, v.length]);
-  for (const [k, v] of n) assert.equal(v, k === "spotpreise" ? 2 : 1, String(k));
+  for (const [k, v] of n) assert.equal(v, ["spotpreise", "brennstoff_ablesung", "brennstoff_lieferung"].includes(k as string) ? 2 : 1, String(k));
 });
 test("Zeitumstellung: 92, 96 und 100 Viertelstunden", () => { assert.deepEqual(["2026-03-29", "2026-03-28", "2026-10-25", "2027-03-28", "2027-10-31"].map(X.expectedSlotsForDay), [92, 96, 100, 92, 100]); });
 test("Datenbankkonsole erkennt, was verändert", () => {

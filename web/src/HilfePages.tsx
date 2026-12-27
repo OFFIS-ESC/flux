@@ -120,6 +120,7 @@ export function HilfeKonfigurationPage() {
       </Thema>
       <Thema titel="Regeln von außen starten" seite={["automatisierung", "Automatisierung"]}>
         <p>Ein Taster, ein iOS-Kurzbefehl oder Node-RED startet eine Regel mit dem Aufruf <code>/api/trigger?name=&lt;Regelname&gt;</code>. Adresse und optionales Token stehen auf der Seite Automatisierung.</p>
+        <p>Über MQTT geht es auch: Ein Gerät sendet an <code>flux/regel/start</code> zum Beispiel <code>{'{"regel": "Aufheizen", "start": true, "antwort": "taster/antwort"}'}</code>. Mit eigenem Zugang am Broker genügt das. Ohne Zugang gehört das Token als <code>token</code> in die Nachricht, sofern eines gesetzt ist. Die Antwort kommt an das genannte Thema, das auf <code>/antwort</code> enden muss.</p>
       </Thema>
       <Thema titel="Wärmepumpe steuern" seite={["wp-steuerung", "Steuerung"]}>
         <p>FLUX steuert Panasonic-Wärmepumpen über HeishaMon. Die Freigabe schaltest du bei der Quelle ein. Trenne vorher das Cloud-Modul des Herstellers (zum Beispiel CZ-TAW1), damit sich die Befehle nicht überlagern.</p>
@@ -181,6 +182,16 @@ export function HilfeAuswertungPage() {
         <p>FLUX schätzt die Energie, ohne andere Angabe gegenüber 20 °C, aus den Temperaturen oben und unten und nimmt dazwischen einen gleichmäßigen Verlauf an. Dafür braucht es den Inhalt des Speichers, einzutragen unter Quellen beim Warmwasserspeicher. Mit den Einbauhöhen der Fühler wird es genauer, mit nur einem Fühler gilt dessen Temperatur für den ganzen Speicher.</p>
         <p>Welche Geräte Warmwasser erzeugen, wählst du bei der jeweiligen Quelle im Abschnitt „Warmwasser“.</p>
         <p>Bei der Solarthermie zeigt FLUX nur den Strom der Pumpe. Die gewonnene Wärme lässt sich ohne Wärmemengenzähler nicht messen.</p>
+      </Thema>
+      <Thema titel="Gas, Öl, Pellets und Fernwärme" seite={["quellen", "Quellen"]}>
+        <p>Lege eine Quelle mit der Rolle „Brennstoffzähler“ an und wähle Art und Messung: einen Zähler, einen Füllstand, die Laufzeit des Kessels oder Ablesungen von Hand. Preise, Lieferungen und Ablesungen stehen auf der Seite <a href="#/brennstofftarif">Brennstofftarif</a>.</p>
+        <p>Bei Gas rechnen Brennwert und Zustandszahl der Rechnung Kubikmeter in Kilowattstunden um. Bei Öl, Pellets und Flüssiggas gilt der Durchschnittspreis dessen, was im Lager ist.</p>
+        <p>Ohne Wärmezähler am Kessel schätzt FLUX die Wärme aus dem Nutzungsgrad. Die Vorgabe ist ein üblicher Wert, trage möglichst den deines Kessels ein.</p>
+      </Thema>
+      <Thema titel="Wärmebilanz" seite={["waermebilanz", "Wärmebilanz"]}>
+        <p>Verglichen werden Wärme, Euro und CO₂. Eine Kilowattstunde Gas und eine Kilowattstunde Strom sind nicht dasselbe, deshalb zählt immer die gelieferte Wärme.</p>
+        <p>Netzstrom der Wärmepumpe kostet den Preis seiner Viertelstunde, eigener Strom die entgangene Einspeisevergütung. Grundpreis und Wartung stehen getrennt, weil sie auch ohne Verbrauch anfallen.</p>
+        <p>Schraffierte Balken sind geschätzt. In Regeln gibt es dazu die Größen „Wärmepreis Wärmepumpe“, „Wärmepreis Brennstoff“ und „Preisvorteil Wärmepumpe“.</p>
       </Thema>
       <Thema titel="Speicher" seite={["marstek", "Speicher"]}>
         <p>Verluste sind der Unterschied zwischen geladener und entladener Energie. An einzelnen Tagen täuscht der Wert, weil am Abend mehr oder weniger im Speicher ist als am Morgen. Aussagekräftig ist der Monat.</p>

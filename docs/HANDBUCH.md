@@ -111,6 +111,14 @@ eingreifen und benachrichtigen:
   Solarthermie, Gas, Öl, Fernwärme oder etwas anderes. Die gelieferte Wärme kennt FLUX nur
   von der Wärmepumpe oder mit einem Feld „Wärmezähler“.
 
+**Brennstoffe.** Gas, Flüssiggas, Heizöl, Pellets und Fernwärme erfasst eine Quelle mit der
+Rolle „Brennstoffzähler“. Den Verbrauch liefert ein Zähler, ein Füllstand, die Laufzeit des
+Kessels oder die Ablesung von Hand. Unter *Wärme, Brennstofftarif* stehen Verträge, Lieferungen
+und Ablesungen. Die *Wärmebilanz* vergleicht alle Erzeuger nach Wärme, Kosten und CO₂. Eigener
+Strom der Wärmepumpe zählt dort mit der entgangenen Einspeisevergütung. Beide Seiten erscheinen,
+sobald ein Brennstoffzähler angelegt ist. In Regeln lässt sich mit dem Preisvorteil der
+Wärmepumpe zwischen beiden Erzeugern wechseln.
+
 **Wasserverbrauch.** Neben Strom kann der **Hauswasserzähler** eingebunden werden
 (Rolle „Wasserzähler", z. B. per AI-on-the-Edge über dessen JSON-Schnittstelle).
 Aus den Zählerständen werden viertelstundengenaue Verbräuche und Tagesbilanzen
@@ -486,6 +494,18 @@ Werk ist der Broker offen. So stellst du um, ohne dass etwas ausfällt:
 
 Kommt ein Gerät danach nicht mehr hinein, steht es unter *Status* als Störung mit seiner Adresse. Die Zugänge sind in den
 exportierten Einstellungen nicht enthalten.
+
+### Regeln per MQTT starten
+
+Ein Gerät startet eine Regel mit einer Nachricht an `flux/regel/start`:
+
+```json
+{ "regel": "Aufheizen", "start": true, "antwort": "taster/antwort" }
+```
+
+`"start": false` beendet sie. Hat das Gerät einen eigenen Zugang am Broker, braucht es kein Token. Sonst gehört das Token
+der Seite *Automatisierung* als `"token"` in die Nachricht, sofern eines gesetzt ist. Die Antwort `{"ok": true, …}` geht
+an das genannte Thema, das auf `/antwort` enden muss. Hinterlegte Nachrichten (retained) ignoriert FLUX.
 
 ## Dauerbetrieb
 

@@ -65,7 +65,7 @@ function schreibNutzer(l: Nutzer[]): void {
 // --- Was darf ein Schlüssel? ------------------------------------------------
 // "lesen" ist eine Positivliste: Bereiche mit Zugangsdaten, Kameras, Standort
 // oder Zutrittscodes gehören bewusst nicht dazu.
-const LESBAR = new Set(["state", "stream", "version", "history", "viertelstunden", "spotpreise", "boerse", "abrechnung", "tarifvergleich", "sharing", "speicherverluste", "acspeicher", "dcspeicher", "pv", "consumer", "consumers", "room", "warmwasser", "waermepumpe", "wp", "wasser", "wetter", "co2", "fuel", "air", "rueckblick", "perioden"]);
+const LESBAR = new Set(["state", "stream", "version", "history", "viertelstunden", "spotpreise", "boerse", "abrechnung", "tarifvergleich", "sharing", "speicherverluste", "acspeicher", "dcspeicher", "pv", "consumer", "consumers", "room", "warmwasser", "waermepumpe", "wp", "wasser", "wetter", "co2", "fuel", "air", "rueckblick", "waerme", "brennstoff", "perioden"]);
 export function darf(recht: Recht, methode: string, pfad: string): boolean {
   if (/^\/api\/auth(\/|$)/i.test(pfad)) return false; // Verwaltung nur mit Anmeldung
   // Neue Programmversionen einspielen darf nur, wer mit dem Passwort angemeldet ist.

@@ -32,7 +32,7 @@ test("alle Abfragen antworten verständlich, mit und ohne Zeitraum", async () =>
     const r = await ruf(p.replace(":id", verbraucher).replace(":name", "gibtsnicht") + zusatz);
     assert.ok(r.s === 200 || r.s === 400 || r.s === 404, `${p}: ${r.s} ${r.t.slice(0, 200)}`);
     if (r.s !== 200) assert.ok(r.j?.error, `${p} erklärt den Fehler nicht: ${r.t.slice(0, 200)}`);
-    if (zusatz && r.s !== 200) assert.match(p, /:name|modbus|trigger$/, `${p} braucht mehr als einen Zeitraum: ${r.t.slice(0, 200)}`);
+    if (zusatz && r.s !== 200) assert.match(p, /:name|modbus|trigger$|brennstoff\/tag$/, `${p} braucht mehr als einen Zeitraum: ${r.t.slice(0, 200)}`);
     assert.doesNotMatch(r.t, /\bNaN\b|\bInfinity\b|\[object Object\]/, p);
   }
 });

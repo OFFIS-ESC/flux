@@ -37,7 +37,8 @@ interface Werte {
   solarKollektorC: number | null; solarThermPumpeW: number | null; solarThermPumpeAn: boolean;
 }
 interface FlowResp { ok: boolean; hatQuelle: boolean; erreichbar?: boolean; serie?: string; werte?: Werte; warmwasser?: WwAnlage }
-interface WwAnlage { speicher: boolean; liter: number | null; vollKwh: number; wpMacht: boolean; erzeuger: Array<{ art: string; label: string; w: number; an: boolean }> }
+interface Kessel { label: string; art: string; kw: number | null; heizung: boolean; warmwasser: boolean }
+interface WwAnlage { kessel?: Kessel | null; speicher: boolean; liter: number | null; vollKwh: number; wpMacht: boolean; erzeuger: Array<{ art: string; label: string; w: number; an: boolean }> }
 
 const WARM = "#e8732c";   // Vorlauf / Wärme (warm)
 const KALT = "#2f73c0";   // Rücklauf / Kältemittel kalt
@@ -138,7 +139,7 @@ export function WpEnergieflussPage() {
   const downloadGrafik = () => {
     const svg = svgRef.current;
     if (!svg) return;
-    const W = 2600, H = Math.round(W * 580 / 1300);
+    const W = 2600, H = Math.round(W * (svg.viewBox.baseVal.height || 580) / 1300);
     const clone = svg.cloneNode(true) as SVGSVGElement;
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     clone.setAttribute("width", String(W));
@@ -250,8 +251,9 @@ export function WpEnergieflussPage() {
   const solDauer = 1.1;
   const flowStyle2: CSSProperties = solarAktiv ? { animation: `wpf-flow ${solDauer * 2}s linear infinite` } : { strokeDashoffset: 0 };
 
+  const kessel = ww?.kessel ?? null, kesselAn = (kessel?.kw ?? 0) > 0, hoehe = kessel ? 680 : 580;
   const schema = (
-        <svg ref={svgRef} viewBox="0 0 1300 580" className="wpf-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Live-Schema der Wärmepumpe">
+        <svg ref={svgRef} viewBox={`0 0 1300 ${hoehe}`} className="wpf-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Live-Schema der Wärmepumpe">
         <defs>
           <marker id="wpf-aw" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" refX="8" refY="5.5" orient="auto"><path d="M0,0 L11,5.5 L0,11 Z" fill={WARM} /></marker>
           <marker id="wpf-ak" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" refX="8" refY="5.5" orient="auto"><path d="M0,0 L11,5.5 L0,11 Z" fill={KALT} /></marker>
@@ -473,6 +475,16 @@ export function WpEnergieflussPage() {
         {hausAktiv && <path d="M916,466 H948 V514 H636 V372 H624" className="wpf-flow" stroke={rlOv} style={{ strokeWidth: Math.max(2, rohr - 6), ...flowStyle(true) }} fill="none" markerEnd={umkehr ? "url(#wpf-aw)" : "url(#wpf-ak)"} />}
         {wwAktiv && <path d="M1100,340 H1000 V514 H636 V372 H624" className="wpf-flow" stroke="#bcd6f2" style={{ strokeWidth: Math.max(2, rohr - 6), ...flowStyle(true) }} fill="none" markerEnd="url(#wpf-ak)" />}
 
+        {/* ===== Zweiter Wärmeerzeuger: Kessel oder Fernwärme, unter dem Haus ===== */}
+        {kessel && <>
+          {kessel.heizung && <><path d="M903,590 V478" className="wpf-pipe" stroke={kesselAn ? WARM : INAKTIV} style={{ strokeWidth: 7 }} />{kesselAn && <path d="M903,590 V478" className="wpf-flow" stroke="#ffd9b0" style={{ strokeWidth: 3.5, animation: "wpf-flow 1.6s linear infinite" }} />}</>}
+          {kessel.warmwasser && mitTank && <><path d="M940,624 H1064 V452 H1086" className="wpf-pipe" stroke={kesselAn ? WARM : INAKTIV} style={{ strokeWidth: 7 }} />{kesselAn && <path d="M940,624 H1064 V452 H1086" className="wpf-flow" stroke="#ffd9b0" style={{ strokeWidth: 3.5, animation: "wpf-flow 1.6s linear infinite" }} />}</>}
+          <rect x="740" y="590" width="200" height="70" rx="10" className={`wpf-tank ${kesselAn ? "an" : ""}`} />
+          <path d="M768,646 c-12,-8 -8,-22 2,-32 c2,8 8,8 8,14 c4,-4 4,-8 3,-12 c10,10 8,24 -2,30 Z" fill={kesselAn ? "#e8732c" : "#c3cdda"} />
+          <text x="796" y="620" className="wpf-lbl wpf-l">{kessel.label.length > 18 ? `${kessel.label.slice(0, 17)}…` : kessel.label}</text>
+          <text x="796" y="643" className="wpf-val wpf-l">{kessel.kw == null ? "–" : kesselAn ? `${nf(kessel.kw, 1)} kW` : "aus"}</text>
+        </>}
+
         {/* Raumtemperatur = Mittel der Homematic-Innensensoren */}
         <text x="828" y="300" className="wpf-room-lbl">Raum (Mittel der Sensoren)</text>
         <text x="828" y="338" className="wpf-room">{f(w?.raum)} °C</text>
@@ -527,6 +539,7 @@ export function WpEnergieflussPage() {
         <Karte titel="Warmwasser" info={<p>Hier stehen die Geräte, die als Warmwassererzeuger eingetragen sind. Die gespeicherte Wärme wird wie auf der Seite Warmwasser berechnet.</p>}>
           <Werteliste zeilen={[w?.wwObenC != null && zeile(w.wwUntenC != null ? "Speicher oben" : "Speicher", nt(w.wwObenC, "°C")), w?.wwUntenC != null && zeile("Speicher unten", nt(w.wwUntenC, "°C")), w?.wwIst != null && zeile("Fühler der Wärmepumpe", nt(w.wwIst, "°C"), w.wwZiel != null ? `Ziel ${f(w.wwZiel, 0)}` : undefined), w?.wwSpeicherKwh != null && zeile("Gespeicherte Wärme", nt(w.wwSpeicherKwh, "kWh")), mitStab && zeile("Heizstab", heizstabAktiv ? wt(w?.heizstabW) : "aus"), mitSolar && zeile("Solarthermie, Pumpe", solarAktiv ? wt(w?.solarThermPumpeW) : "aus"), ...(ww?.erzeuger ?? []).filter((e) => !["heizstab", "solar"].includes(e.art)).map((e) => zeile(e.label, e.an ? "läuft" : "aus"))]} />
         </Karte>
+        {kessel && <Karte titel="Zweiter Wärmeerzeuger"><Werteliste zeilen={[zeile(kessel.label, kessel.kw == null ? "–" : kesselAn ? `${nf(kessel.kw, 1)} kW` : "aus"), zeile("Versorgt", [kessel.heizung && "Heizung", kessel.warmwasser && "Warmwasser"].filter(Boolean).join(" und ") || "–")]} /><p className="ui-neben">Kosten und Vergleich stehen in der <a href="#/waermebilanz">Wärmebilanz</a>.</p></Karte>}
         <Karte titel="Außeneinheit" info={<p>Der Verdichter bringt das Kältemittel auf hohen Druck und hohe Temperatur (Heißgas). Am Wärmetauscher gibt es die Wärme an das Heizwasser ab, am Verdampfer nimmt es neue aus der Außenluft auf. „–“ bedeutet, dass die Wärmepumpe keinen Wert liefert.</p>}>
           <Werteliste zeilen={[zeile("Außentemperatur", nt(w?.aussen, "°C")), zeile("Verdichter", nt(w?.kompressorHz, "Hz", 0), w?.kompressorStrom != null ? `${f(w.kompressorStrom)} A` : undefined), zeile("Lüfter", nt(w?.luefterRpm, "U/min", 0), w?.luefter2Rpm ? `zweiter ${f(w.luefter2Rpm, 0)}` : undefined), zeile("Hochdruck", nt(w?.hochdruck, "kgf/cm²")), zeile("Niederdruck", nt(w?.niederdruck, "kgf/cm²")), zeile("Heißgas", nt(w?.heissgas, "°C")), zeile("Wärmetauscher, Austritt", nt(w?.hexAustritt, "°C")), zeile("Verdampfer, Austritt", nt(w?.verdampferAus, "°C")), zeile("Außenrohr", nt(w?.aussenrohr, "°C")), w?.innenrohr != null && zeile("Innenrohr", nt(w.innenrohr, "°C")), w?.bypass != null && zeile("Bypass, Austritt", nt(w.bypass, "°C")), w?.ipm != null && zeile("Leistungselektronik", nt(w.ipm, "°C"))]} />
         </Karte>

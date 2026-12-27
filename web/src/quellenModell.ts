@@ -58,6 +58,7 @@ export const ROLLEN: Rolle[] = [
     felder: () => [wahl("pleosBrand", "Marke", "hyundai", [["hyundai", "Hyundai"], ["kia", "Kia"], ["genesis", "Genesis"]]), text("pleosClientId", "Client-ID"), geheim("pleosClientSecret", "Client-Secret"), text("pleosVin", "Fahrgestellnummer", "wird sonst ermittelt"), { art: "datum", f: "pleosValidUntil", l: "Schlüssel gültig bis" }] },
   { v: "waterTank", l: "Warmwasserspeicher", gruppe: HAUS, info: "Lege ein oder zwei Temperaturfelder in °C an. Bei zweien steht die obere Temperatur zuerst." },
   { v: "water", l: "Wasserzähler", gruppe: HAUS },
+  { v: "brennstoff", l: "Brennstoffzähler (Gas, Öl, Pellets, Fernwärme)", gruppe: HAUS, info: "Misst, was an Gas, Öl, Pellets oder Fernwärme ins Haus kommt. Er zählt nicht in die Strombilanz. Preise trägst du auf der Seite „Brennstofftarif“ ein." },
   { v: "ccuHub", l: "Homematic-Zentrale", gruppe: HAUS, geraet: true,
     info: "Liest alle Geräte der Zentrale ein. Eine CCU3 braucht das Zusatzprogramm XML-API. Bei der HCU erzeugst du Token und Geräte-ID per Knopfdruck an der Zentrale, die Schritte stehen in der Hilfe.",
     felder: (s) => [wahl("hubTyp", "Zentrale", "ccu3", [["ccu3", "CCU3"], ["hcu", "Home Control Unit (HCU)"]]), text("ccuHost", "Adresse", "192.168.1.150"), zahl("ccuPort", "Port", 80), ...(s.hubTyp === "hcu" ? [geheim("hcuAuthToken", "Token"), text("hcuSgtin", "Geräte-ID (SGTIN)", "ohne Bindestriche"), geheim("hcuDoorLockPin", "PIN des Türschlosses", "nur falls vergeben")] : [])] },
@@ -78,6 +79,12 @@ export const rolle = (v: string): Rolle => ROLLEN.find((r) => r.v === v) ?? { v,
 // Warmwassererzeuger: Vorgabe aus Gerätetyp und Name, wie im Server (warmwasser.ts).
 export const WW_ARTEN: Array<[string, string, number]> = [["wp", "Wärmepumpe", 100], ["heizstab", "Heizstab", 20], ["solar", "Solarthermie", 6], ["gas", "Gasheizung", 25], ["oel", "Ölheizung", 50], ["fernwaerme", "Fernwärme", 10], ["sonstig", "anderer Erzeuger", 50]];
 export const wwArt = (s: { id: string; label: string; deviceType?: string; wwArt?: unknown }): string => (s.wwArt as string) || (s.deviceType === "heatpump" ? "wp" : s.deviceType === "heater" ? "heizstab" : /solar.?thermie/i.test(s.id) || /solar.?thermie/i.test(s.label) ? "solar" : "nein");
+// Brennstoffe: Vorgaben wie im Server (brennstoff.ts).
+export interface BsArt { v: string; l: string; e: string; kwh: number | null; grad: number; co2: number; vertrag: boolean }
+export const BS_ARTEN: BsArt[] = [
+  { v: "gas", l: "Erdgas", e: "m³", kwh: null, grad: 90, co2: 182, vertrag: true }, { v: "fernwaerme", l: "Fernwärme", e: "kWh", kwh: null, grad: 100, co2: 280, vertrag: true },
+  { v: "oel", l: "Heizöl", e: "l", kwh: 10, grad: 85, co2: 266, vertrag: false }, { v: "fluessiggas", l: "Flüssiggas", e: "l", kwh: 6.6, grad: 90, co2: 239, vertrag: false }, { v: "pellets", l: "Pellets", e: "kg", kwh: 4.8, grad: 85, co2: 36, vertrag: false }];
+export const bsArt = (s: { [k: string]: unknown }): BsArt => BS_ARTEN.find((a) => a.v === s.bsArt) ?? BS_ARTEN[0];
 export const istEmu = (v: string) => v === "grid42cEmu" || v === "gridEmu";
 
 // Tatsächliche Anbindung. Ältere Marstek-Speicher ohne Angabe gelten als UDP.
@@ -86,10 +93,12 @@ export function anbindung(s: Quelle): string {
   if (s.deviceType === "heatpump") return s.wpAnbindung ?? "rest";
   return s.connection ?? (s.role === "acBattery" && (s.acModel ?? "marstek-venus") === "marstek-venus" ? "udp" : "rest");
 }
-export const freieAnbindung = (s: Quelle) => !istEmu(s.role) && s.role !== "dcBattery" && !rolle(s.role).geraet;
+// Brennstoffe ohne Messgerät werden abgelesen oder aus der Laufzeit des Kessels berechnet.
+export const ohneGeraet = (s: Quelle) => s.role === "brennstoff" && (s.bsMessung === "hand" || s.bsMessung === "laufzeit");
+export const freieAnbindung = (s: Quelle) => !ohneGeraet(s) && !istEmu(s.role) && s.role !== "dcBattery" && !rolle(s.role).geraet;
 export const freieFelder = (s: Quelle) => freieAnbindung(s) && !(s.deviceType === "heatpump" ? !["rest", "homeassistant"].includes(anbindung(s)) : s.role === "acBattery" && ["udp", "modbus"].includes(anbindung(s)));
-export const hatIntervall = (s: Quelle) => !["dcBattery", "entsoe", "weather"].includes(s.role);
-export const darfVerknuepfen = (s: Quelle) => !!s.powerSourceId || !!s.subordinateOf || (!istEmu(s.role) && !["entsoe", "weather", "fuel", "pleosVehicle", "smgw", "ccuHub", "hueBridge", "securitySpy"].includes(s.role));
+export const hatIntervall = (s: Quelle) => !ohneGeraet(s) && !["dcBattery", "entsoe", "weather"].includes(s.role);
+export const darfVerknuepfen = (s: Quelle) => !!s.powerSourceId || !!s.subordinateOf || (!istEmu(s.role) && !["brennstoff", "entsoe", "weather", "fuel", "pleosVehicle", "smgw", "ccuHub", "hueBridge", "securitySpy"].includes(s.role));
 
 export const GROESSEN: Array<[Metric, string]> = [["power", "Leistung"], ["energyTotal", "Energie gesamt"], ["energyReturnTotal", "Energie Rückspeisung"], ["gridInTotal", "Zähler Netzbezug"], ["gridOutTotal", "Zähler Einspeisung"], ["soc", "Ladestand"], ["voltage", "Spannung"], ["temperature", "Temperatur"], ["rate", "Durchfluss oder Rate"], ["heatTotal", "Wärmezähler"], ["connected", "Verbunden"], ["info", "nur Anzeige"]];
 export const leeresFeld = (): SourceField => ({ metric: "power", jsonPath: "", label: "", unit: "W", valueType: "number" });
@@ -97,6 +106,7 @@ export const neueQuelle = (): Quelle => ({ id: "quelle_" + Math.random().toStrin
 export function rolleWechseln(s: Quelle, role: string): Partial<Quelle> {
   const p: Partial<Quelle> = { role };
   if ((role === "fuel" || role === "pleosVehicle") && (s.intervalSec ?? 5) < 60) p.intervalSec = 300;
+  if (role === "brennstoff") { p.fields = [{ metric: "info", jsonPath: s.fields?.[0]?.jsonPath ?? "", label: "Zählerstand", unit: bsArt(s).e }]; if ((s.intervalSec ?? 5) < 30) p.intervalSec = 30; p.switchable = false; }
   if (role === "waterTank" && (s.fields ?? []).filter((f) => f.unit === "°C").length < 2) p.fields = ["oben", "unten"].map((x) => ({ metric: "temperature" as Metric, jsonPath: "", label: `Temperatur ${x}`, unit: "°C" }));
   return p;
 }

@@ -15,6 +15,7 @@ fs.mkdirSync(DATEN, { recursive: true });
 export const db = new DatabaseSync(DB_PFAD);
 export const schliesse = () => db.close();
 db.exec("PRAGMA journal_mode = WAL");
+db.exec("PRAGMA busy_timeout = 3000"); // Liest gerade ein anderes Programm die Datei, wird kurz gewartet statt abgebrochen.
 // synchronous = NORMAL: im WAL-Modus ohnehin der Default, aber explizit gesetzt,
 // damit das Verhalten versionsunabhängig festgelegt ist. NORMAL erzwingt kein
 // fsync bei jedem Commit, sondern flusht gebündelt beim WAL-Checkpoint. Das
@@ -103,6 +104,31 @@ db.exec(`
     kwh     REAL NOT NULL,  -- Wärme in dieser Viertelstunde
     stand   REAL NOT NULL,  -- letzter Zählerstand in kWh
     PRIMARY KEY (ts, source)
+  );
+  CREATE TABLE IF NOT EXISTS brennstoff_viertelstunden (
+    ts      TEXT NOT NULL,  -- Ende der Viertelstunde, lokal: YYYY-MM-DDTHH:MM
+    source  TEXT NOT NULL,  -- Quellen-ID des Brennstoffzählers
+    menge   REAL NOT NULL,  -- Verbrauch in der Einheit des Zählers (m³, l, kg, kWh)
+    ww      REAL,           -- davon für Warmwasser, NULL = Betriebsart nicht bekannt
+    PRIMARY KEY (ts, source)
+  );
+  CREATE TABLE IF NOT EXISTS brennstoff_stand (
+    source  TEXT PRIMARY KEY,
+    stand   REAL NOT NULL,  -- letzter Zähler- oder Füllstand
+    ts      INTEGER NOT NULL -- zuletzt gelesen, Millisekunden seit 1970
+  );
+  CREATE TABLE IF NOT EXISTS brennstoff_ablesung (
+    source  TEXT NOT NULL,
+    tag     TEXT NOT NULL,  -- YYYY-MM-DD, abgelesen zu Beginn dieses Tages
+    stand   REAL NOT NULL,
+    PRIMARY KEY (source, tag)
+  );
+  CREATE TABLE IF NOT EXISTS brennstoff_lieferung (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    art     TEXT NOT NULL,  -- oel, fluessiggas, pellets
+    tag     TEXT NOT NULL,
+    menge   REAL NOT NULL,
+    betrag  REAL NOT NULL   -- Rechnungsbetrag in Euro
   );
   CREATE TABLE IF NOT EXISTS wasser_zaehler (
     ts    TEXT PRIMARY KEY, -- Zeitpunkt der Ablesung, ISO

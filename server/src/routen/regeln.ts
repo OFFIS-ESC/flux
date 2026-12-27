@@ -5,6 +5,7 @@
 
 import { Router } from "express";
 import { DETEKTOR_NAMEN } from "../anomaly.js";
+import { loeseAus, tokenGesetzt } from "../ausloeser.js";
 import * as db from "../db.js";
 import { rechteVon } from "../rechte.js";
 import { sendNtfyTest, sendNtfyTestChannel } from "../notify.js";
@@ -160,20 +161,15 @@ router.post("/api/rules/:id/trigger", async (req, res) => {
 // ?token=… oder Header "X-FLUX-Token" mitgegeben werden. GET wird ebenfalls akzeptiert,
 // damit ein simpler Tastendruck (ein HTTP-GET) genügt.
 async function externerTrigger(req: any, res: any): Promise<void> {
-  const token = db.getSettingRaw("externerTriggerToken") ?? "";
+  const token = tokenGesetzt();
   if (token) {
     const mitgegeben = (typeof req.query?.token === "string" ? req.query.token : "") || req.headers?.["x-flux-token"] || "";
     if (mitgegeben !== token) { res.status(401).json({ ok: false, error: "Token fehlt oder falsch" }); return; }
   }
   const name = typeof req.query?.name === "string" ? req.query.name : (typeof req.body?.name === "string" ? req.body.name : "");
   const start = (req.query?.start ?? req.body?.start) !== "false" && (req.query?.start ?? req.body?.start) !== false;
-  if (!name) { res.status(400).json({ ok: false, error: "Regel-Name fehlt (Parameter name)" }); return; }
-  // Regel per Name finden (Groß-/Kleinschreibung egal, erste Übereinstimmung).
-  const regel = db.loadRules().find((r: any) => (r.name ?? "").trim().toLowerCase() === name.trim().toLowerCase());
-  if (!regel) { res.status(404).json({ ok: false, error: `Keine Regel mit Name "${name}"` }); return; }
-  const ok = await manualTrigger(regel.id, start);
-  db.addLog(db.LOG_LEVELS.info, "trigger", `Externer Trigger: Regel "${regel.name}" ${start ? "gestartet" : "gestoppt"}`);
-  res.status(ok ? 200 : 500).json({ ok, regel: regel.name, start });
+  const r = await loeseAus(name, start, "HTTP");
+  if (r.ok) res.json(r); else res.status({ name: 400, regel: 404, token: 401, fehler: 500 }[r.fehler]).json({ ok: false, error: r.text });
 }
 router.get("/api/trigger", externerTrigger);
 router.post("/api/trigger", externerTrigger);

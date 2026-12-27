@@ -9,7 +9,8 @@ import { Dialog, Kachel, KachelBalken, KachelKnopf, KachelWahl, KachelWert, Kach
 import { KachelHinzufuegen, SzenenEditor } from "./KachelDialoge";
 import { Regler, Schalter, Schrittwahl, Symbol, type SymbolName } from "./ui/Bausteine";
 import { Formular, WahlFeld } from "./ui/Formular";
-import { WP_FARBEN } from "./ui/farben";
+import { WAERME_FARBEN, WP_FARBEN } from "./ui/farben";
+import type { BrennstoffLive } from "./types";
 import { darf } from "./rechte";
 import { darfUrlaub, UrlaubDialog, urlaubText, type Urlaub } from "./UrlaubPage";
 
@@ -18,7 +19,7 @@ import { darfUrlaub, UrlaubDialog, urlaubText, type Urlaub } from "./UrlaubPage"
 // folgen (hue, homematic, alarm, szene, info).
 export interface OverviewTile {
   id: string;
-  typ: "rule" | "shelly" | "hue" | "hmGroup" | "alarm" | "scene" | "klima" | "vallox" | "prusa" | "airSensor" | "link" | "evcc" | "fuel" | "wp" | "urlaub";
+  typ: "rule" | "shelly" | "hue" | "hmGroup" | "alarm" | "scene" | "klima" | "vallox" | "prusa" | "airSensor" | "link" | "evcc" | "fuel" | "wp" | "urlaub" | "brennstoff";
   fuelSorte?: "e5" | "e10" | "diesel";
   ruleId?: string;
   sourceId?: string;
@@ -89,6 +90,7 @@ export function RunningRuleTiles() {
   const [airDevs, setAirDevs] = useState<any[]>([]);
   const [evccDevs, setEvccDevs] = useState<any[]>([]);
   const [fuelDevs, setFuelDevs] = useState<any[]>([]);
+  const [brennstoff, setBrennstoff] = useState<BrennstoffLive[]>([]);
   const [urlaub, setUrlaub] = useState<Urlaub | null>(null), [urlaubDialog, setUrlaubDialog] = useState(false);
   const urlaubZu = useCallback(() => setUrlaubDialog(false), []);
   const [wpLive, setWpLive] = useState<any | null>(null);
@@ -152,6 +154,7 @@ export function RunningRuleTiles() {
       if (air?.ok) setAirDevs(air.devices ?? []);
       if (evcc?.ok) setEvccDevs(evcc.devices ?? []);
       if (fuel?.ok) setFuelDevs(fuel.devices ?? []);
+      if (Array.isArray(state?.brennstoff)) setBrennstoff(state.brennstoff);
       if (wp?.ok) setWpLive(wp);
       if (url?.ok) setUrlaub(url);
     }).catch(() => {});
@@ -277,7 +280,7 @@ export function RunningRuleTiles() {
   const artSymbol = (t: OverviewTile): SymbolName => {
     if (t.typ === "hmGroup") { const d = ccuDevs.find((x) => x.id === t.iseId); return d?.kind === "shutter" ? "rollladen" : d?.kind === "lock" ? "schloss" : d?.kind === "temperature" || d?.kind === "humidity" ? "waerme" : "stecker"; }
     if (t.typ === "link") return t.linkUrl ? "verweis" : "seite";
-    return ({ rule: "regel", shelly: "stecker", hue: "lampe", alarm: "schild", scene: "szene", klima: "flocke", vallox: "luefter", prusa: "drucker", airSensor: "luft", evcc: "auto", fuel: "zapfsaeule", wp: "waerme", urlaub: "koffer" } as const)[t.typ];
+    return ({ rule: "regel", shelly: "stecker", hue: "lampe", alarm: "schild", scene: "szene", klima: "flocke", vallox: "luefter", prusa: "drucker", airSensor: "luft", evcc: "auto", fuel: "zapfsaeule", wp: "waerme", brennstoff: "waerme", urlaub: "koffer" } as const)[t.typ];
   };
 
   // Beim Anpassen ersetzen diese Knöpfe die Bedienelemente der Kachel. So lässt
@@ -464,6 +467,18 @@ export function RunningRuleTiles() {
         rechts: <KachelWert wert={cent ? <>{cent.slice(0, -1)}<sup>{cent.slice(-1)}</sup></> : "–"} einheit="€" />,
       });
     }
+    if (t.typ === "brennstoff" && t.sourceId) {
+      const d = brennstoff.find((x) => x.id === t.sourceId); if (!d) return fehler("Kein Brennstoffzähler");
+      const zeilen: Array<[string, string]> = [];
+      if (d.heuteKosten != null) zeilen.push(["Kosten heute", `${nf(d.heuteKosten, 2)} €`]);
+      if (d.vorrat != null) zeilen.push(["Vorrat", `${nf(d.vorrat, 0)} ${d.einheit}`]);
+      if (d.reichweiteTage != null) zeilen.push(["reicht noch", `${d.reichweiteTage} ${d.reichweiteTage === 1 ? "Tag" : "Tage"}`]);
+      return bau({
+        symbol: "flamme", farbe: WAERME_FARBEN[d.art] ?? WAERME_FARBEN.sonstig, an: (d.kw ?? 0) > 0, name: t.name || d.label, neben: d.kw != null ? (d.kw > 0 ? `läuft mit ${nf(d.kw, 1)} kW` : "aus") : d.heuteMenge != null ? "heute" : undefined,
+        rechts: d.heuteMenge != null ? <KachelWert wert={nf(d.heuteMenge, 1)} einheit={d.einheit} /> : undefined,
+        inhalt: zeilen.length > 0 && <KachelWerte zeilen={zeilen} />,
+      });
+    }
     if (t.typ === "prusa" && t.sourceId) {
       const d = prusaDevs.find((x) => x.sourceId === t.sourceId);
       const druckt = d?.jobAktiv === true, prozent = d?.jobFortschritt != null ? Math.round(d.jobFortschritt) : null;
@@ -586,7 +601,7 @@ export function RunningRuleTiles() {
       {sortMode && <p className="ui-neben kt-hinweis">Kacheln zum Anordnen ziehen. Auf dem Symbol eines Ordners abgelegt, wandern sie in diesen Ordner.</p>}
       {inhalt.length === 0 && ordner && <p className="ui-leer">Dieser Ordner ist leer.{sortMode ? "" : " Über „Anpassen“ lassen sich Kacheln hinzufügen."}</p>}
       {inhalt.length > 0 && <SortableGrid key={ordner?.id ?? "oben"} bereich={ordner ? `folder_${ordner.id}` : BEREICH} className="kt-raster" items={inhalt} sortMode={sortMode} />}
-      {addOpen && <KachelHinzufuegen rules={[...rules.values()]} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen} klimaDevs={klimaDevs} valloxDevs={valloxDevs} prusaDevs={prusaDevs} airDevs={airDevs} evccDevs={evccDevs} fuelDevs={fuelDevs} wpVorhanden={wpLive?.vorhanden === true} onAdd={(t) => (ordner ? kachelHinzufuegenInOrdner(t, ordner.id) : kachelHinzufuegen(t))} onClose={() => setAddOpen(false)} />}
+      {addOpen && <KachelHinzufuegen rules={[...rules.values()]} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen} klimaDevs={klimaDevs} valloxDevs={valloxDevs} prusaDevs={prusaDevs} airDevs={airDevs} evccDevs={evccDevs} fuelDevs={fuelDevs} brennstoff={brennstoff} wpVorhanden={wpLive?.vorhanden === true} onAdd={(t) => (ordner ? kachelHinzufuegenInOrdner(t, ordner.id) : kachelHinzufuegen(t))} onClose={() => setAddOpen(false)} />}
       {urlaubDialog && urlaub && <UrlaubDialog u={urlaub} onZu={urlaubZu} onFertig={setUrlaub} />}
       {klima?.sourceId && <KlimaDialog geraet={klimaDevs.find((x) => x.sourceId === klima.sourceId)} name={klima.name} onSetzen={(f, v) => setzeKlima(klima.sourceId!, f, v)} onZu={() => setMehrOffen(null)} />}
       {szene && <SzenenEditor key={szene.id} tile={szene} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen}

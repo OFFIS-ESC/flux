@@ -31,6 +31,7 @@ import { router as sicherheit } from "./routen/sicherheit.js";
 import { router as speicher } from "./routen/speicher.js";
 import { router as system } from "./routen/system.js";
 import { router as verbrauch } from "./routen/verbrauch.js";
+import { router as waerme } from "./routen/waerme.js";
 import { router as waermepumpe } from "./routen/waermepumpe.js";
 import { fangeAsync, fangeProgrammfehler, schnittstellenFehler } from "./fehler.js";
 import { feinpruefung } from "./rechte.js";
@@ -68,7 +69,7 @@ app.use((e: any, _req: express.Request, res: express.Response, next: express.Nex
 // --- Schnittstellen, nach Themen aufgeteilt ---
 for (const router of [
   auswertung, daten, energiemanagement, fahrplan, geraete, homeassistant, oberflaeche, photovoltaik, preise, profile,
-  quellen, regeln, senken, sicherheit, speicher, system, verbrauch, waermepumpe,
+  quellen, regeln, senken, sicherheit, speicher, system, verbrauch, waerme, waermepumpe,
 ]) app.use(fangeAsync(router));
 app.use(schnittstellenFehler);
 

@@ -3,7 +3,7 @@
 
 // Automatisierungsregeln mit aktuellen Werten versorgen, Drosselungen erkennen.
 
-import { computeTagesKosten } from "../costs.js";
+import { computeTagesKosten, einspeiseVerguetungVS } from "../costs.js";
 import * as db from "../db.js";
 import { behoben, stoerung } from "../stoerungen.js";
 import * as fuelModule from "../fuel.js";
@@ -11,10 +11,21 @@ import { log } from "../logger.js";
 import * as pleosModule from "../pleos.js";
 import { evaluateRules, type RuleMetrics } from "../rules.js";
 import { FLUX_START_MS, lastRead, powerOf, sourceStatus } from "./messwerte.js";
-import { currentBezugspreisBruttoCt, currentDrosselVorteilCt, currentSpotPrice } from "./preise.js";
+import { preisvergleich } from "../waermebilanz.js";
+import { aktuellerBezugspreis, currentBezugspreisBruttoCt, currentDrosselVorteilCt, currentSpotPrice } from "./preise.js";
 import { timers } from "./takt.js";
 import { getWasserSlotLiter } from "./wasser.js";
 import { day, live, now, sourceEnabled, sources } from "./zustand.js";
+
+// Wärmepreise für Regeln. Der Strom, den die Wärmepumpe gerade selbst zieht, zählt zum verfügbaren Überschuss,
+// sonst würde sie sich nach dem Einschalten selbst den Vorteil nehmen.
+function waermepreise(): { waermepreisWp: number | null; waermepreisBrennstoff: number | null; wpVorteilCt: number | null } {
+  if (!sources.some((s) => s.role === "brennstoff" && s.enabled !== false)) return { waermepreisWp: null, waermepreisBrennstoff: null, wpVorteilCt: null };
+  const wp = sources.find((s) => s.deviceType === "heatpump" && s.enabled !== false), gelesen = wp ? lastRead[wp.id]?.display.find((x) => x.label === "Außentemperatur" || x.label === "Outside_Temp")?.value : null;
+  const heute = now().date, stunde = new Date().getHours(), wetter = typeof gelesen === "number" ? null : db.getWetterStunden(`${heute}T00`, `${heute}T99`).find((x) => Number(x.ts.slice(11, 13)) === stunde)?.temperature;
+  const v = preisvergleich(aktuellerBezugspreis(), einspeiseVerguetungVS(db.effectiveSettings(heute), currentSpotPrice()), Math.max(0, (wp ? Math.max(0, powerOf(wp.id)) : 0) - live.gridPower), typeof gelesen === "number" ? gelesen : wetter ?? null);
+  return { waermepreisWp: v.wp, waermepreisBrennstoff: v.brennstoff, wpVorteilCt: v.vorteil };
+}
 
 // Cache des zuletzt ermittelten Schaltzustands je schaltbarer Quelle. Wird im
 // Poll-Zyklus gefüllt (Cache-Hit auf die ohnehin gepollte URL) und synchron im
@@ -101,6 +112,7 @@ export async function evaluateAutomationRules(batterySoC: number | null): Promis
     bezugspreisBrutto: currentBezugspreisBruttoCt(),
     drosselVorteilCt: currentDrosselVorteilCt(),
     wasserverbrauch: getWasserSlotLiter(),
+    ...waermepreise(),
     sourcePower,
     offlineSources,
     disabledSources,

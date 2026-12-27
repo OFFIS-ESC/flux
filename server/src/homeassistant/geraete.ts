@@ -10,6 +10,7 @@
 
 import { getLetzteCo2Intensitaet } from "../co2.js";
 import { einspeiseVerguetungVS } from "../costs.js";
+import { brennstoffLive } from "../brennstoff.js";
 import * as db from "../db.js";
 import { getEebusState } from "../eebus.js";
 import { day, live } from "../poller.js";
@@ -98,6 +99,8 @@ function haus(): Geraet {
   if (spot != null || preisListe().length) w.push(preis("boersenpreis", "Börsenstrompreis", spot == null ? null : spot / 100, { preise: preisListe() }));
   const co2 = getLetzteCo2Intensitaet(); if (co2 || hat((s) => s.role === "entsoe")) w.push({ id: "co2", name: "CO₂ im Netzstrom", art: "sensor", einheit: "g/kWh", zustand: "measurement", stellen: 0, symbol: "molecule-co2", wert: co2 && Date.now() - co2.ts < 6 * 3600_000 ? zahl(co2.gPerKwh, 0) : null });
   if (hat((s) => s.role === "water")) { const v = db.getLetzterWasserStand()?.stand; w.push({ id: "wasser", name: "Wasserzähler", art: "sensor", klasse: "water", einheit: "m³", zustand: "total_increasing", stellen: 3, wert: zahl(pruefeZaehler("wasser", v || null), 3) }); }
+  // Energie für das Energie-Dashboard gibt es nur für Gas, dort in m³. Alles andere sind einfache Messwerte.
+  for (const b of brennstoffLive(powerOf)) { const k = kennung(b.id); if (b.kw != null) w.push({ id: `${k}_leistung`, name: `${b.label} Leistung`, art: "sensor", klasse: "power", einheit: "kW", zustand: "measurement", stellen: 1, wert: zahl(b.kw, 2) }); if (b.heuteKosten != null) w.push(euro(`${k}_kosten_heute`, `${b.label} Kosten heute`, b.heuteKosten)); if (b.vorrat != null) w.push({ id: `${k}_vorrat`, name: `${b.label} Vorrat`, art: "sensor", einheit: b.einheit, zustand: "measurement", stellen: 0, symbol: "storage-tank", wert: zahl(b.vorrat, 0) }); const st0 = b.art === "gas" ? db.getBrennstoffStand(b.id)?.stand : null; if (st0) w.push({ id: `${k}_zaehler`, name: `${b.label} Zähler`, art: "sensor", klasse: "gas", einheit: "m³", zustand: "total_increasing", stellen: 2, wert: zahl(pruefeZaehler(k, st0), 3) }); }
   const st = getStoerungen().filter((s) => !s.stumm);
   w.push({ id: "stoerung", name: "Störung", art: "binary_sensor", klasse: "problem", wert: st.length > 0, zusatz: { anzahl: st.length, stoerungen: st.slice(0, 10).map((s) => ({ titel: s.titel, folge: s.folge, seit: new Date(s.seit).toISOString() })) } });
   const e = getEebusState(); if (e.enabled) w.push({ id: "bezug_begrenzt", name: "Bezug begrenzt (§ 14a)", art: "binary_sensor", symbol: "transmission-tower", wert: e.lpc.aktiv }, { id: "einspeisung_begrenzt", name: "Einspeisung begrenzt (§ 9)", art: "binary_sensor", symbol: "transmission-tower", wert: e.lpp.aktiv });

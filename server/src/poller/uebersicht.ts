@@ -8,6 +8,7 @@ import { getStoerungen } from "../stoerungen.js";
 import type { SourceConfig } from "../sources.js";
 import type { FullState, SourceStatus } from "../types.js";
 import { lastRead, powerOf, sourceStatus } from "./messwerte.js";
+import { brennstoffLive } from "../brennstoff.js";
 import { aktuellerBezugspreis } from "./preise.js";
 import { currentDrosselung, switchStateCache } from "./regelwerk.js";
 import { getSinkStatus } from "./senken.js";
@@ -112,6 +113,7 @@ export function getState(): FullState {
   }));
   return {
     stoerungen: getStoerungen(),
+    brennstoff: brennstoffLive(powerOf),
     live: { ...live },
     day: { ...day },
     history: db.getHistory(),

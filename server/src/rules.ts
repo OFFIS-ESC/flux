@@ -55,6 +55,8 @@ export interface RuleMetrics {
   bezugspreisBrutto: number | null; // aktueller dyn. Bezugspreis brutto ct/kWh (null wenn nicht dyn./unbekannt)
   drosselVorteilCt: number | null; // Vorteil je kWh fürs Abschalten+Beziehen (ct/kWh); null wenn nicht dyn.
   wasserverbrauch: number; // Liter im laufenden Viertelstunden-Slot
+  // Wärme jetzt in ct/kWh, null ohne Brennstoffzähler, Preis oder Arbeitszahl. Bedingungen gelten dann nicht.
+  waermepreisWp?: number | null; waermepreisBrennstoff?: number | null; wpVorteilCt?: number | null;
   sourcePower: Record<string, number>; // je Quelle W (Betrag der Momentanleistung)
   offlineSources: Record<string, boolean>; // Quelle liefert aktuell keine Daten
   // Quelle ist in der Quellendefinition deaktiviert (Häkchen „aktiv" nicht
@@ -781,6 +783,9 @@ function metricValue(metric: RuleMetric | undefined, sourceId: string | undefine
     case "bezugspreisBrutto": return m.bezugspreisBrutto;
     case "drosselVorteilCt": return m.drosselVorteilCt;
     case "wasserverbrauch": return m.wasserverbrauch;
+    case "waermepreisWp": return m.waermepreisWp ?? null;
+    case "waermepreisBrennstoff": return m.waermepreisBrennstoff ?? null;
+    case "wpVorteilCt": return m.wpVorteilCt ?? null;
     case "sourcePower": return sourceId ? (m.sourcePower[sourceId] ?? 0) : null;
     default: return null;
   }

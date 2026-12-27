@@ -39,7 +39,7 @@ export const SECTIONS = [
   { key: "quellen", label: "Quellen (Geräte-Konfiguration)" },
   { key: "pvanlagen", label: "PV-Anlagendaten" },
   { key: "energiekosten", label: "Einspeisevergütung & EEG-Regelung" },
-  { key: "kostenperioden", label: "Kostenperioden (Strom, §14a, Wasser)" },
+  { key: "kostenperioden", label: "Kostenperioden (Strom, §14a, Wasser, Gas, Fernwärme)" },
   { key: "visualisierung", label: "Visualisierung (Farben, Schriftgrößen)" },
   { key: "sharing", label: "Energy Sharing (§42c)" },
   { key: "senken", label: "Senken" },
@@ -152,6 +152,8 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
         modul1: db.loadModul1Perioden(),
         modul3: db.loadModul3Perioden(),
         wasser: db.loadWasserPerioden(),
+        gas: db.loadBrennstoffPerioden("gas"),
+        fernwaerme: db.loadBrennstoffPerioden("fernwaerme"),
       };
     case "visualisierung": {
       const vizKeys = (Object.keys(s) as (keyof Settings)[]).filter((k) =>
@@ -445,6 +447,7 @@ function applySection(
         if (Array.isArray(data.modul1)) db.saveModul1Perioden(data.modul1);
         if (Array.isArray(data.modul3)) db.saveModul3Perioden(data.modul3);
         if (Array.isArray(data.wasser)) db.saveWasserPerioden(data.wasser);
+        for (const art of ["gas", "fernwaerme"] as const) if (Array.isArray(data[art])) db.saveBrennstoffPerioden(art, data[art]);
       }
       break;
     }

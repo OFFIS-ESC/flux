@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { nf, niceScale } from "../chartUtils";
 import { dfarbe, useDesign } from "./design";
 import { useGroesse } from "./groesse";
@@ -44,7 +44,7 @@ const tickText = (t: number, ticks: number[]) => {
   return nf(t, st >= 1 ? (Number.isInteger(st) ? 0 : 1) : st >= 0.1 ? (Math.round(st * 100) % 10 === 0 ? 1 : 2) : 2);
 };
 
-export interface BalkenReihe { id: string; label: string; farbe: string; werte: number[] }
+export interface BalkenReihe { id: string; label: string; farbe: string; werte: number[]; schraffiert?: boolean } // schraffiert: geschätzte Werte
 export interface LinienReihe { id: string; label: string; farbe: string; werte: Array<number | null>; strich?: string; rechts?: boolean; nk?: number; einheit?: string }
 
 // Hinweisfeld neben der gewählten Stelle, immer innerhalb des Diagramms – ragte
@@ -76,7 +76,8 @@ export function BalkenDiagramm({ balken = [], unten = [], vorzeichen = false, li
   titel: (i: number) => string; einheit: string; nk?: number; max?: number; summe?: boolean;
   gewaehlt?: number | null; onWahl?: (i: number) => void; beschreibung: string; faktor?: number;
 }) {
-  const { ref, b, h, fs } = useMasse(faktor);
+  const { ref, b, h, fs } = useMasse(faktor), muster = useId().replace(/:/g, "");
+  const fuell = (r: BalkenReihe) => (r.schraffiert ? `url(#${muster}${r.id.replace(/\W/g, "_")})` : dfarbe(r.farbe));
   const [akt, setAkt] = useState<number | null>(null);
   useEffect(() => setAkt(null), [anzahl]);
 
@@ -137,6 +138,7 @@ export function BalkenDiagramm({ balken = [], unten = [], vorzeichen = false, li
       onClick={() => { if (akt != null) onWahl?.(akt); }}>
       {b > 0 && (
         <svg className="ui-plot-svg" width={b} height={h} viewBox={`0 0 ${b} ${h}`} role="img" aria-label={beschreibung} fontFamily={SCHRIFT} fontSize={fs}>
+          <defs>{balken.filter((r) => r.schraffiert).map((r) => <pattern key={r.id} id={`${muster}${r.id.replace(/\W/g, "_")}`} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width={6} height={6} fill={dfarbe(r.farbe)} opacity={0.3} /><rect width={2.6} height={6} fill={dfarbe(r.farbe)} /></pattern>)}</defs>
           {A.ticks.map((t) => (
             <g key={t}><line x1={pL} x2={b - pR} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--c-null)" : RASTER} /><text x={pL - 6} y={y(t) + fs * 0.35} textAnchor="end" fill={TEXT}>{aT(t)}</text></g>
           ))}
@@ -157,7 +159,7 @@ export function BalkenDiagramm({ balken = [], unten = [], vorzeichen = false, li
                 {!nebeneinander && balken.map((r) => {
                   const v = r.werte[i] ?? 0; if (!(v > 0)) return null;
                   const o = y(o0 + v), u = y(o0); o0 += v;
-                  return <rect key={r.id} x={x(i) - bw / 2} y={o} width={bw} height={Math.max(0.5, u - o)} fill={dfarbe(r.farbe)} />;
+                  return <rect key={r.id} x={x(i) - bw / 2} y={o} width={bw} height={Math.max(0.5, u - o)} fill={fuell(r)} />;
                 })}
               </g>
             );

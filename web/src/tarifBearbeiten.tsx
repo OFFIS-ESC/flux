@@ -9,11 +9,11 @@ import { ZahlFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
 import { sende } from "./wpSteuerung";
 
-// Gemeinsame Bearbeitung von Tarifen, die je Zeitraum gelten (Strom und Wasser).
+// Gemeinsame Bearbeitung von Tarifen, die je Zeitraum gelten (Strom, Wasser, Gas, Fernwärme).
 // Jede Seite lädt und speichert nur ihre eigenen Blöcke.
-export type Block = "stromtarif" | "modul1" | "modul3" | "wasser";
+export type Block = "stromtarif" | "modul1" | "modul3" | "wasser" | "gas" | "fernwaerme";
 export type Zeiten = Record<Block, Zeitraum[]>;
-const NAME: Record<Block, string> = { stromtarif: "Stromtarif", modul1: "Modul 1", modul3: "Netzentgelte", wasser: "Wassertarif" };
+const NAME: Record<Block, string> = { stromtarif: "Stromtarif", modul1: "Modul 1", modul3: "Netzentgelte", wasser: "Wassertarif", gas: "Gasvertrag", fernwaerme: "Fernwärmevertrag" };
 export const rund = (v: number) => Math.round(v * 1e6) / 1e6;
 const nackt = (l: Zeitraum[]) => sortiert(l).map(({ gueltigAb, werte }) => ({ gueltigAb, werte }));
 async function ladeZeiten(bloecke: readonly Block[]): Promise<Zeiten> {

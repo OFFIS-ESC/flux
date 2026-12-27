@@ -9,7 +9,7 @@ import { profileLabel } from "./profileLabels";
 import { Hinweisbox } from "./ui/Bausteine";
 import { DatumFeld, Feld, Formular, GeheimFeld, Haken, LangFeld, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { Aufzeichnung, Dienststatus, Felder, HeishaWerte, Pumpenkennlinie, RaumFeld, type Testergebnis } from "./QuellenTeile";
-import { GRUPPEN, ROLLEN, anbindung, darfVerknuepfen, freieAnbindung, freieFelder, WW_ARTEN, hatIntervall, istEmu, rolle, rolleWechseln, wwArt, type Eingabe, type Quelle } from "./quellenModell";
+import { GRUPPEN, ROLLEN, anbindung, darfVerknuepfen, freieAnbindung, freieFelder, BS_ARTEN, WW_ARTEN, bsArt, hatIntervall, istEmu, rolle, rolleWechseln, wwArt, type Eingabe, type Quelle } from "./quellenModell";
 import { EntitaetFeld } from "./HaEntitaet";
 import { sende } from "./wpSteuerung";
 
@@ -75,6 +75,28 @@ function Warmwasser({ s, set }: { s: Quelle; set: Setzen }) {
   </details>);
 }
 
+// Brennstoffzähler: Art, Messung und alles, was für Wärme, Kosten und CO₂ nötig ist.
+function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }) {
+  const a = bsArt(s), mess = (s.bsMessung as string) ?? "zaehler", z = (f: string) => (s[f] ?? "") as number | "", o = (f: string) => (v: number | "") => set({ [f]: v === "" ? undefined : v });
+  const kessel = alle.filter((q) => q.role === "consumer" && !q.subordinateOf && ["gas", "oel", "fernwaerme", "sonstig"].includes(wwArt(q)) || q.id === s.bsErzeuger), k = alle.find((q) => q.id === s.bsErzeuger);
+  const einheit = (v: string) => (s.fields ?? []).map((f, i) => (i === 0 ? { ...f, unit: bsArt({ bsArt: v }).e } : f)), feld = s.fields?.[0];
+  return (<><Titel>Brennstoff</Titel><Formular>
+    <WahlFeld label="Art" wert={a.v} optionen={BS_ARTEN.map((x) => [x.v, x.l] as [string, string])} onChange={(v) => set({ bsArt: v, bsKwhJe: undefined, bsNutzungsgrad: undefined, bsCo2: undefined, fields: einheit(v), ...(bsArt({ bsArt: v }).vertrag && mess === "fuellstand" ? { bsMessung: "zaehler" } : {}) })} />
+    <WahlFeld label="Verbrauch kommt von" wert={mess} optionen={[["zaehler", `Zähler in ${a.e}`], ...(a.vertrag ? [] : [["fuellstand", `Füllstand in ${a.e}`] as [string, string]]), ["hand", a.vertrag ? "Ablesen von Hand" : "Füllstand von Hand ablesen"], ["laufzeit", "Laufzeit des Kessels"]]} onChange={(v) => set({ bsMessung: v, ...(["zaehler", "fuellstand"].includes(v) && !s.fields?.length ? { fields: [{ metric: "info" as const, jsonPath: "", label: "Zählerstand", unit: a.e }] } : {}) })} />
+    <WahlFeld label="Kessel" wert={(s.bsErzeuger as string) ?? ""} optionen={[["", "keiner"], ...kessel.map((q) => [q.id, q.label] as [string, string])]} hinweis={kessel.length ? "liefert Laufzeit, Betriebsart und Wärmezähler" : "Erscheint hier, wenn bei einem Verbraucher unter „Warmwasser“ Gas, Öl oder Fernwärme gewählt ist"} onChange={(v) => set({ bsErzeuger: v || undefined })} />
+    {mess === "laufzeit" && <ZahlFeld label="Leistung des Brenners" einheit="kW" min={0.1} wert={z("bsLeistungKw")} hinweis="Brennstoffleistung im üblichen Betrieb" onChange={o("bsLeistungKw")} />}
+    {a.kwh != null && <ZahlFeld label={`Energie je ${a.e === "l" ? "Liter" : "Kilogramm"}`} einheit="kWh" min={0.1} wert={z("bsKwhJe")} platzhalter={String(a.kwh).replace(".", ",")} onChange={o("bsKwhJe")} />}
+    {a.v !== "fernwaerme" && <ZahlFeld label="Nutzungsgrad" einheit="%" min={1} max={110} wert={z("bsNutzungsgrad")} platzhalter={String(a.grad)} hinweis="Anteil, der als Wärme ankommt. Mit einem Wärmezähler am Kessel nicht nötig" onChange={o("bsNutzungsgrad")} />}
+    <ZahlFeld label="Anteil für Warmwasser" einheit="%" min={0} max={100} wert={z("bsWwAnteil")} hinweis="leer: FLUX ermittelt ihn, soweit möglich" onChange={o("bsWwAnteil")} />
+    <ZahlFeld label="CO₂" einheit="g/kWh" min={0} wert={z("bsCo2")} platzhalter={String(a.co2)} hinweis={a.v === "fernwaerme" ? "besser der Wert deines Versorgers" : undefined} onChange={o("bsCo2")} />
+    <ZahlFeld label="Wartung und Schornsteinfeger" einheit="€ im Jahr" min={0} wert={z("bsWartungJahr")} onChange={o("bsWartungJahr")} />
+  </Formular>
+    {mess === "laufzeit" && !k && <Hinweisbox>Wähle den Kessel. FLUX rechnet mit den Zeiten, in denen er Strom für Brenner und Pumpe braucht.</Hinweisbox>}
+    {mess === "hand" && <p className="ui-neben">Die abgelesenen Stände trägst du auf der Seite <a href="#/brennstofftarif">Brennstofftarif</a> ein.</p>}
+    {["zaehler", "fuellstand"].includes(mess) && feld && <p className="ui-neben">Der erste Messwert unten muss in {a.e} ankommen. Liefert das Gerät etwas anderes, etwa Impulse, Prozent oder MWh, rechnet der Faktor des Feldes um.</p>}
+  </>);
+}
+
 function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
   const wp = s.deviceType === "heatpump", art = anbindung(s), ac = s.role === "acBattery";
   const optionen: Array<[string, string]> = wp ? [["rest", "HTTP, eigene Felder"], ["heishamon", "HeishaMon über HTTP"], ["heishamon-mqtt", "HeishaMon über MQTT"], ["homeassistant", "Home Assistant"]] : [["rest", "HTTP (JSON)"], ["mqtt", "MQTT"], ["homeassistant", "Home Assistant"], ["udp", "Marstek über UDP"], ["modbus", "Modbus TCP"]];
@@ -135,6 +157,7 @@ export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaend
         <WahlFeld label="Ladung aus PV" wert={s.dcLinkedPv ?? ""} optionen={quellen((q) => q.role === "pv", "keine", s.dcLinkedPv)} onChange={(v) => set({ dcLinkedPv: v || undefined })} />
         <WahlFeld label="Entladung" wert={s.dcLinkedBatteryOut ?? ""} optionen={quellen((q) => q.role === "batteryOut", "keine", s.dcLinkedBatteryOut)} onChange={(v) => set({ dcLinkedBatteryOut: v || undefined })} />
         <WahlFeld label="AC-Ladegerät" wert={s.dcLinkedCharger ?? ""} optionen={quellen((q) => q.role === "batteryIn", "keines", s.dcLinkedCharger)} onChange={(v) => set({ dcLinkedCharger: v || undefined })} /></Formular></>}
+      {s.role === "brennstoff" && <Brennstoff s={s} set={set} alle={alle} />}
       {s.role === "waterTank" && <Tank s={s} set={set} />}
       {wp && <Waermepumpe s={s} set={set} />}
       {felder && <><Titel>Messwerte</Titel><Felder s={s} set={set} test={test} /></>}

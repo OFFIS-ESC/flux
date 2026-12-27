@@ -294,6 +294,7 @@ export interface SourceStatus {
 // Kompletter State, der per SSE an den Browser geht
 // Etwas klappt nicht (server/src/stoerungen.ts)
 export interface Stoerung { id: string; stufe: "fehler" | "warnung"; titel: string; folge: string; tun?: string; detail?: string; seite?: string; ereignis?: boolean; seit: number; zuletzt: number; anzahl: number; stumm: boolean }
+export interface BrennstoffLive { id: string; label: string; art: string; einheit: string; kw: number | null; heuteMenge: number | null; heuteKwh: number | null; heuteKosten: number | null; vorrat: number | null; reichweiteTage: number | null }
 export interface FullState {
   stoerungen: Stoerung[];
   live: LiveData;
@@ -301,6 +302,7 @@ export interface FullState {
   history: HistoryEntry[];
   drosselungen: DrosselungEntry[];
   settings: Settings;
+  brennstoff?: BrennstoffLive[];
   sources: SourceStatus[];
   sinks: SinkStatus[];
   time: string; // HH:MM:SS

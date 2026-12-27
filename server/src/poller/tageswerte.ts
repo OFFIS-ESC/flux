@@ -705,6 +705,8 @@ function aggregate(): void {
         }
         break;
       }
+      case "brennstoff": // eigene Auswertung in takt.ts, zählt nicht in die Strombilanz
+        break;
       case "info":
       case "helper": {
         // Hilfswert/Info: keine Bilanz- oder Übersichtswirkung. Die Leistung

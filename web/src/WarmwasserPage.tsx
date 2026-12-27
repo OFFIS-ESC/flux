@@ -7,17 +7,17 @@ import { ChartDownloadButton } from "./ChartDownloadButton";
 import { evalTempFormel } from "./tempFormel";
 import { Blaettern, Hinweisbox, Karte, Kennzahl, Kennzahlen, Legende, Punkt, Seite, Umschalter, Weblinks, useAusblenden } from "./ui/Bausteine";
 import { ZeitDiagramm, type ZeitLinie } from "./ui/Diagramm";
-import { WP_FARBEN } from "./ui/farben";
+import { WAERME_FARBEN } from "./ui/farben";
 import { useZeitraum } from "./ui/zeitraum";
 import { Nur } from "./rechte";
 
 // Kennzahlen der Warmwassererzeugung und Temperaturverlauf des Speichers.
 interface WwKpi {
   kalendertage: number; tageGesamt: number;
-  erzeuger: Array<{ art: string; label: string; tage: number; anteil: number; stromKwh: number; waermeKwh: number | null; stunden: number; auchHeizung: boolean }>;
+  erzeuger: Array<{ art: string; label: string; tage: number; anteil: number; stromKwh: number; waermeKwh: number | null; stunden: number; auchHeizung: boolean; kosten?: number | null; preisCt?: number | null }>;
   speicherWaerme?: { kwh: number | null; tankUp: number | null; tankDown: number | null; formel: string | null; speicher: { da: boolean; liter: number | null; bezugC: number; herkunft: "eigene" | "volumen" | "alt" | "fehlt" } };
 }
-const FARBEN: Record<string, string> = { wp: WP_FARBEN.heizen, heizstab: "#8e6fc0", solar: WP_FARBEN.pv, gas: "#3f7f93", oel: "#7a5c43", fernwaerme: "#b0487a", sonstig: "#6b7a83" };
+const FARBEN = WAERME_FARBEN;
 
 type Spanne = "tag" | "1" | "2" | "4" | "7";
 const SPANNEN: Array<{ v: Spanne; l: string }> = [{ v: "tag", l: "Tag" }, { v: "1", l: "24 h" }, { v: "2", l: "2 Tage" }, { v: "4", l: "4 Tage" }, { v: "7", l: "Woche" }];
@@ -127,7 +127,7 @@ export function WarmwasserPage() {
 
   const sw = kpi?.speicherWaerme;
   const grad = (v: number | null | undefined) => (v == null ? "–" : nf(v, 1));
-  const zeilen = kpi?.erzeuger ?? [], mitWaerme = zeilen.some((r) => r.waermeKwh != null), sp = sw?.speicher, zwei = sw?.tankDown != null;
+  const zeilen = kpi?.erzeuger ?? [], mitWaerme = zeilen.some((r) => r.waermeKwh != null), mitKosten = zeilen.some((r) => r.preisCt != null), sp = sw?.speicher, zwei = sw?.tankDown != null;
 
   return (
     <Seite titel="Warmwasser" info={<>
@@ -147,8 +147,8 @@ export function WarmwasserPage() {
         {kpi && !zeilen.length ? <div className="ui-leer">Noch kein Erzeuger eingetragen. Wähle unter <a href="#/quellen">Quellen</a> beim Gerät im Abschnitt „Warmwasser“ aus, was es ist.</div> : !kpi ? <div className="ui-leer">{laden ? "Kennzahlen werden berechnet …" : "Für diesen Zeitraum liegen keine Werte vor."}</div> : (
           <div className="ui-tabrahmen" style={{ opacity: laden ? 0.55 : 1 }}>
             <table className="ui-tab">
-              <thead><tr><th scope="col">Erzeuger</th><th scope="col">Tage</th><th scope="col">Anteil der Tage</th><th scope="col">Laufzeit</th><th scope="col">Strom</th>{mitWaerme && <th scope="col">Wärme</th>}</tr></thead>
-              <tbody>{zeilen.map((r) => <tr key={r.art}><th scope="row"><Punkt farbe={FARBEN[r.art] ?? FARBEN.sonstig} />{r.label}{r.auchHeizung ? "*" : ""}</th><td>{r.tage}</td><td>{nf(r.anteil, 0)} %</td><td>{nf(r.stunden, r.stunden < 10 ? 1 : 0)} h</td><td>{nf(r.stromKwh, 1)} kWh</td>{mitWaerme && <td>{r.waermeKwh != null ? `${nf(r.waermeKwh, 1)} kWh` : "–"}</td>}</tr>)}</tbody>
+              <thead><tr><th scope="col">Erzeuger</th><th scope="col">Tage</th><th scope="col">Anteil der Tage</th><th scope="col">Laufzeit</th><th scope="col">Strom</th>{mitWaerme && <th scope="col">Wärme</th>}{mitKosten && <><th scope="col">Kosten Warmwasser</th><th scope="col">je kWh Wärme</th></>}</tr></thead>
+              <tbody>{zeilen.map((r) => <tr key={r.art}><th scope="row"><Punkt farbe={FARBEN[r.art] ?? FARBEN.sonstig} />{r.label}{r.auchHeizung ? "*" : ""}</th><td>{r.tage}</td><td>{nf(r.anteil, 0)} %</td><td>{nf(r.stunden, r.stunden < 10 ? 1 : 0)} h</td><td>{nf(r.stromKwh, 1)} kWh</td>{mitWaerme && <td>{r.waermeKwh != null ? `${nf(r.waermeKwh, 1)} kWh` : "–"}</td>}{mitKosten && <><td>{r.kosten != null ? `${nf(r.kosten, 2)} €` : "–"}</td><td>{r.preisCt != null ? `${nf(r.preisCt, 1)} ct` : "–"}</td></>}</tr>)}</tbody>
             </table>
             {zeilen.some((r) => r.auchHeizung) && <p className="ui-neben">* heizt auch das Haus. Die Werte enthalten beides.</p>}
           </div>

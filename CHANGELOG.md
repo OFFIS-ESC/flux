@@ -2,6 +2,29 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v767
+
+**Gas, Öl, Pellets und Fernwärme**
+
+- Neue Quellenrolle „Brennstoffzähler“. Der Verbrauch kommt von einem Zähler, einem Füllstand, der Laufzeit des Kessels
+  oder aus Ablesungen von Hand.
+- Neue Seite *Brennstofftarif*: Gas- und Fernwärmevertrag je Zeitraum, Lieferungen, Ablesungen, Vorrat und Reichweite.
+- Neue Seite *Wärmebilanz*: Wer hat wie viel Wärme geliefert, was hat die Kilowattstunde gekostet, wie viel CO₂ ist
+  entstanden? Eigener Strom der Wärmepumpe zählt mit der entgangenen Einspeisevergütung.
+- Der Rückblick zeigt Herkunft der Wärme, Energiekosten und verursachtes CO₂ insgesamt, Warmwasser zeigt Kosten je Erzeuger.
+- Brennstoffe erscheinen in der Gesamtansicht, als Kachel, in der Liveansicht der Wärmepumpe und in Home Assistant.
+- Regeln kennen den Wärmepreis beider Erzeuger und den Preisvorteil der Wärmepumpe.
+- Ohne Brennstoffzähler ändert sich nichts.
+
+**Regeln per MQTT starten**
+
+- Geräte am Broker starten und beenden Regeln mit einer Nachricht an `flux/regel/start` und bekommen eine Antwort. Mit
+  eigenem Zugang am Broker brauchen sie kein Token.
+
+**Korrekturen**
+
+- Liest ein anderes Programm gerade die Datenbank, wartet FLUX kurz, statt eine Störung zu melden.
+
 ## v766
 
 **Warmwasser passt sich dem Haus an**

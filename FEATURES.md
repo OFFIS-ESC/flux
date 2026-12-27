@@ -86,6 +86,20 @@ Hardware verifiziert werden.
 - Erzeuger frei wählbar: Wärmepumpe, Heizstab, Solarthermie, Gas, Öl, Fernwärme, andere, mit Tagen, Laufzeit, Strom
   und gemessener Wärme aus einem Wärmemengenzähler
 - Warmwasser-Betriebserkennung der Wärmepumpe
+- Mit Brennstoffzähler auch Kosten und Preis je kWh Wärme
+
+## Brennstoffe und Wärmebilanz
+
+- Quellenrolle „Brennstoffzähler“ für Erdgas, Flüssiggas, Heizöl, Pellets und Fernwärme
+- Vier Messwege: Zähler, Füllstand, Laufzeit des Kessels, Ablesung von Hand (nach Außentemperatur auf Tage verteilt)
+- Gas- und Fernwärmeverträge je Zeitraum mit Brennwert, Zustandszahl, Grund- und Leistungspreis
+- Lieferungen mit Durchschnittspreis des Lagers, Vorrat und Reichweite
+- Wärmebilanz je Tag, Monat, Jahr und Heizsaison: Wärme, Kosten, Preis je kWh Wärme und CO₂ aller Erzeuger;
+  eigener Strom zählt mit der entgangenen Einspeisevergütung
+- Rückblick mit Herkunft der Wärme, Energiekosten und CO₂ insgesamt
+- Kachel, eigener Knoten in der Gesamtansicht, zweiter Erzeuger in der Liveansicht der Wärmepumpe
+- Regelgrößen Wärmepreis Wärmepumpe, Wärmepreis Brennstoff und Preisvorteil, für den Wechsel zwischen beiden
+- Sensoren für Home Assistant (Leistung, Kosten, Vorrat, Gaszähler)
 
 ## EEBUS-Fähigkeit (§14a / §9)
 
@@ -341,6 +355,8 @@ Hardware verifiziert werden.
 
 - HTTP-Trigger: beliebige Automatisierungsregel per GET/POST /api/trigger auslösen
   (optional per Token), z.B. für Taster (ESP32), Shortcuts, Node-RED
+- MQTT-Trigger: Regeln per Nachricht an `flux/regel/start` starten oder beenden, mit Antwort an das Gerät; der Zugang
+  am Broker ersetzt das Token
 - Externes-HEMS-Senke: Publish ausgewählter Größen per MQTT an externen ODER
   FLUX-internen Broker; optional Home-Assistant-MQTT-Discovery (Auto-Sensoren);
   Warmwassertemperatur als Größe verfügbar

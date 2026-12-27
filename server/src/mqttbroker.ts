@@ -11,7 +11,7 @@
 import net from "node:net";
 import { Aedes } from "aedes";
 import * as db from "./db.js";
-import { brokerRechte, verbindungWeg } from "./mqttZugang.js";
+import { brokerRechte, istAngemeldet, verbindungWeg } from "./mqttZugang.js";
 export interface TopicInfo {
   topic: string;
   count: number;        // Anzahl empfangener Nachrichten
@@ -35,7 +35,7 @@ function log(level: number, msg: string): void { try { db.addLog(level, "mqtt-br
 
 // Abonnenten, die bei jeder Nachricht benachrichtigt werden wollen (z. B. um
 // Gerätezustände aus bestimmten Topics zu aktualisieren).
-type Listener = (topic: string, payload: string) => void;
+type Listener = (topic: string, payload: string, von?: { angemeldet: boolean; hinterlegt: boolean }) => void;
 const listeners: Listener[] = [];
 // Je Topic der Absender und die letzten Abstände, je Gerät der Zeitpunkt der Trennung.
 const absender = new Map<string, string>(), abstaende = new Map<string, number[]>(), getrennt = new Map<string, number>();
@@ -92,7 +92,7 @@ export async function startMqttBroker(port = 1883): Promise<void> {
         lastTs: Date.now(),
         lastPayload: payload,
       });
-      for (const fn of listeners) { try { fn(packet.topic, payload); } catch { /* ignore */ } }
+      for (const fn of listeners) { try { fn(packet.topic, payload, { angemeldet: !!client && istAngemeldet(client), hinterlegt: packet.retain === true }); } catch { /* ignore */ } }
     });
     // Client-Lebenszyklus verfolgen (Diagnose + Erkennung toter Verbindungen).
     // Aedes trennt Clients, die ihr Keepalive-Intervall überschreiten, selbst;

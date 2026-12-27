@@ -11,7 +11,7 @@ export { schliesse, getSettingRaw, setSettingRaw } from "./db/verbindung.js";
 export {
   FONT_SIZE_DEFAULTS, loadSettings, saveSettings, saveSetting, loadNotifySettings, type NtfyChannel,
   type NotifyRouting, loadNtfyChannels, saveNtfyChannels, loadNotifyRouting, saveNotifyRouting, saveNotifySettings,
-  loadStromtarifPerioden, loadModul1Perioden, loadModul3Perioden, loadWasserPerioden, saveStromtarifPerioden,
+  loadStromtarifPerioden, loadModul1Perioden, loadModul3Perioden, loadWasserPerioden, loadBrennstoffPerioden, saveBrennstoffPerioden, saveStromtarifPerioden,
   saveModul1Perioden, saveModul3Perioden, saveWasserPerioden, effectiveSettings,
 } from "./db/einstellungen.js";
 export {
@@ -39,6 +39,10 @@ export {
   saveWasserStand, addWasserViertelstunde, setWasserViertelstunde, getWasserViertelstunden, getLetzterWasserStand,
   getWasserTagesverbrauch,
 } from "./db/wasser.js";
+export {
+  addBrennstoff, getBrennstoffVs, getBrennstoffTage, getBrennstoffStand, setBrennstoffStand, getAblesungen, saveAblesung,
+  deleteAblesung, getLieferungen, saveLieferung, deleteLieferung, getErsterBrennstoffTag, getTagesmittelTemperatur, type Lieferung,
+} from "./db/brennstoff.js";
 export {
   upsertHistory, getHistory, getDaysWithVierteldataButNoHistory, cleanupLeereWpKpiTage, getWpDataTage,
   getWpKpiFehlendeTage, getViertelstundenTage, rebuildHistoryFromViertelstunden, getAllHistory, getHistoryByDate,

@@ -18,6 +18,7 @@ import { loadLppControlConfig, setIstLeistungProvider, setLppLimit } from "./lpp
 import { starteHomeAssistant } from "./homeassistant.js";
 import { starteEingang } from "./homeassistant/eingang.js";
 import { startCtEmulation } from "./marstekCt.js";
+import { starteAusloeser } from "./ausloeser.js";
 import { startMqttBroker } from "./mqttbroker.js";
 import { notifyTransition } from "./notify.js";
 import { readPleosData, setPleosState } from "./pleos.js";
@@ -52,6 +53,7 @@ export function starteDienste(): void {
   setTimeout(() => { void starteHomeAssistant(); }, 15000); // erst, wenn die Quellen gelesen sind
   // Eingebauten MQTT-Broker (Aedes) starten. Geräte publizieren
   // dort ihren Zustand; die Topics sind auf der Statusseite einsehbar.
+  starteAusloeser();
   if (BROKER_PORT) startMqttBroker(BROKER_PORT).then(() => db.addLog(db.LOG_LEVELS.info, "mqtt", `MQTT-Broker gestartet auf Port ${BROKER_PORT}`))
     .catch((e: any) => db.addLog(db.LOG_LEVELS.warn, "mqtt", `MQTT-Broker-Start fehlgeschlagen: ${e?.message ?? e}`));
   // Zugangskontrolle: MQTT-Reader-Empfang initialisieren (nach dem Broker-Start).

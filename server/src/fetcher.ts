@@ -78,6 +78,7 @@ const MQTT_REGELMAESSIG = new Set(["grid", "gridEmu", "pv", "acBattery", "batter
 export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
   let doc: any;
 
+  if (src.role === "brennstoff" && (src.bsMessung === "hand" || src.bsMessung === "laufzeit")) return { values: {}, display: [] }; // kein Gerät
   if (src.connection === "homeassistant" && src.role !== "dcBattery") { const h = leseHa(src); return extractFields(h.src, h.doc); }
 
   if (src.role === "dcBattery") {

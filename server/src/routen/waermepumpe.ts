@@ -14,6 +14,8 @@ import { buildCurveJson, HEISHA_COMMANDS, HEISHA_CURVE_READ, HEISHA_PROFILE_MAP,
 import { HEISHA_CATALOG, HEISHA_DEFAULT_NAMES } from "../heishamon.js";
 import { getLastRead, getSources, isStale, powerOf } from "../poller.js";
 import { WP_BEDIENEN } from "../rechte.js";
+import { brennstoffLive, brennstoffZaehler } from "../brennstoff.js";
+import { waermebilanz } from "../waermebilanz.js";
 import { pumpeLeistungW } from "../sources.js";
 import { aggregateWpKpi, aggregateWpKpiRaw, backfillWpKpi } from "../wpkpi.js";
 import { istSchedulerAktiv, schalteFahrplan, setSchedulerAktiv } from "../wpScheduler.js";
@@ -207,7 +209,7 @@ router.get("/api/waermepumpe/flow", (_req, res) => {
     hatQuelle: true,
     erreichbar: getLastRead(wp.id) != null,
     serie: wp.heishaSerie ?? "J",
-    warmwasser: { speicher: tank.da, liter: tank.liter, vollKwh: tank.vollKwh, wpMacht: geraete.some((g) => g.id === wp.id), erzeuger: andere },
+    warmwasser: { kessel: kesselLive(), speicher: tank.da, liter: tank.liter, vollKwh: tank.vollKwh, wpMacht: geraete.some((g) => g.id === wp.id), erzeuger: andere },
     werte: {
       aussen,
       vorlauf, ruecklauf,
@@ -614,6 +616,12 @@ router.get("/api/waermepumpe/kpi", (req, res) => {
 });
 
 // Warmwasser-Kennzahlen über einen Zeitraum (Erzeugungsarten WP/Heizstab/Solar).
+// Zweiter Wärmeerzeuger fürs Schema: der erste Brennstoffzähler mit seinem Kessel.
+function kesselLive() {
+  const z = brennstoffZaehler(getSources())[0], l = z && brennstoffLive(powerOf).find((x) => x.id === z.id); if (!z || !l) return null;
+  const e = erzeuger(getSources()).find((x) => x.id === z.src.bsErzeuger);
+  return { label: z.label, art: z.art, kw: l.kw, heizung: !e || e.auchHeizung, warmwasser: !!e || Number(z.src.bsWwAnteil) > 0 };
+}
 router.get("/api/warmwasser/kpi", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;
   const von = typeof req.query.von === "string" && rx.test(req.query.von) ? req.query.von : isoToday();
@@ -621,7 +629,13 @@ router.get("/api/warmwasser/kpi", (req, res) => {
   const [a, b] = von <= bis ? [von, bis] : [bis, von];
   // Zusätzlich die aktuell im Speicher gebundene thermische Energie (Momentanwert
   // aus den zuletzt gemessenen Temperaturen und der editierbaren Formel).
-  res.json({ ...computeWwKpi(a, b), speicherWaerme: aktuelleSpeicherWaerme() });
+  const kpi = computeWwKpi(a, b);
+  // Kosten erst, wenn es einen Brennstoff zum Vergleichen gibt.
+  const zaehler = brennstoffZaehler(); if (zaehler.length) {
+    const da = erzeuger(), b2 = waermebilanz(a, b), artVon = (z: { id: string; art: string; brennstoff: boolean }) => (z.brennstoff ? da.find((e) => e.id === zaehler.find((x) => x.id === z.id)?.src.bsErzeuger)?.art : z.art);
+    res.json({ ...kpi, erzeuger: kpi.erzeuger.map((e) => { const z = b2.filter((x) => artVon(x) === e.art && x.preisCt != null), ww = z.reduce((n, x) => n + (x.ww ?? 0), 0), w = z.reduce((n, x) => n + (x.waerme ?? 0), 0), k = z.reduce((n, x) => n + (x.waerme ?? 0) * x.preisCt!, 0); return { ...e, preisCt: w > 0 ? k / w : null, kosten: z.some((x) => x.ww != null) ? z.reduce((n, x) => n + ((x.ww ?? 0) * x.preisCt!) / 100, 0) : null, waermeWwKwh: ww }; }), speicherWaerme: aktuelleSpeicherWaerme() }); return;
+  }
+  res.json({ ...kpi, speicherWaerme: aktuelleSpeicherWaerme() });
 });
 
 // Formel für die gespeicherte thermische Energie laden/speichern.

@@ -94,6 +94,8 @@ export const brokerRechte = {
   authorizeForward(c: Client, packet: AedesPublishPacket): AedesPublishPacket | null | void { return istLeserThema(packet.topic) && gesperrt(aktiv.get(c)) ? null : packet; },
 };
 const gesperrt = (v: Verbindung | undefined) => S().stufe !== "aus" && !v?.leser;
+// Mit eigenem Zugang angemeldet, also nicht bloß geduldet?
+export const istAngemeldet = (c: Client): boolean => !!aktiv.get(c)?.zugang;
 export const verbindungWeg = (c: Client) => { const v = aktiv.get(c); if (!v) return; beendet.set(c, v); aktiv.delete(c); if (!v.zugang && !v.intern) umgestellt(v.ip); };
 // Ein Gerät, das jetzt angemeldet ist, verschwindet aus der Liste der übrigen. Seine alte Verbindung kann
 // noch minutenlang offen aussehen, deshalb wird auch beim Trennen geprüft.

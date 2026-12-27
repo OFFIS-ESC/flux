@@ -43,6 +43,12 @@ export const DATA_TABLES: DataTable[] = [
     columns: ["ts", "liter"], conflict: ["ts"] },
   { table: "waerme_viertelstunden", timeCol: "ts", kind: "vs",
     columns: ["ts", "source", "kwh", "stand"], conflict: ["ts", "source"] },
+  { table: "brennstoff_viertelstunden", timeCol: "ts", kind: "vs",
+    columns: ["ts", "source", "menge", "ww"], conflict: ["ts", "source"] },
+  { table: "brennstoff_ablesung", timeCol: "tag", kind: "date",
+    columns: ["source", "tag", "stand"], conflict: ["source", "tag"] },
+  { table: "brennstoff_lieferung", timeCol: "tag", kind: "date",
+    columns: ["id", "art", "tag", "menge", "betrag"], conflict: ["art", "tag", "menge", "betrag"] },
   { table: "wp_data", timeCol: "ts", kind: "ts",
     columns: ["ts", "label", "value"], conflict: ["ts", "label"] },
   { table: "device_data", timeCol: "ts", kind: "ts",
@@ -91,6 +97,9 @@ export const DATA_TABLE_LABELS: Record<string, string> = {
   sharing_viertelstunden: "Sharing-Viertelstundenwerte",
   wasser_viertelstunden: "Wasser-Viertelstundenwerte",
   waerme_viertelstunden: "Wärme-Viertelstundenwerte",
+  brennstoff_viertelstunden: "Brennstoff-Viertelstundenwerte",
+  brennstoff_ablesung: "Abgelesene Brennstoffzähler",
+  brennstoff_lieferung: "Brennstofflieferungen",
   wp_data: "Wärmepumpen-Daten",
   device_data: "Geräte-Datenreihen (Luftsensor, Lüftung, 3D-Drucker)",
   device_power: "Geräte-Energiemessung (hochaufgelöst)",
@@ -363,8 +372,8 @@ export function dayDetail(dateStr: string): {
 // Tabellen, die beim Löschen von Tagen/Zeiträumen NICHT entfernt werden.
 // Börsenstrompreise sind externe Marktdaten, die sich nicht wiederbeschaffen
 // lassen – sie bleiben immer erhalten, auch wenn alle eigenen Messdaten des Tages
-// gelöscht werden.
-const DELETE_PROTECTED = new Set(["spotpreise"]);
+// gelöscht werden. Abgelesene Zähler und Rechnungen für Brennstoffe ebenso.
+const DELETE_PROTECTED = new Set(["spotpreise", "brennstoff_ablesung", "brennstoff_lieferung"]);
 
 // Protokoll-Tabellen (Log-/Regelmeldungen). Sie gehören nicht zu den Messdaten
 // (DATA_TABLES), werden bei einer Zeitraum-Löschung aber mit entfernt, damit auch

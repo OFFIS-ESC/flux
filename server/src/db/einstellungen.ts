@@ -5,7 +5,7 @@
 
 import { DEFAULTS } from "../config.js";
 import { MIN_DATE, modul1FromSettings, modul3FromSettings, pickPeriode, stromtarifFromSettings, wasserFromSettings } from "../periods.js";
-import type { Modul1Periode, Modul3Periode, NotifySettings, Settings, StromtarifPeriode, WasserPeriode } from "../types.js";
+import type { BrennstoffPeriode, Modul1Periode, Modul3Periode, NotifySettings, Settings, StromtarifPeriode, WasserPeriode } from "../types.js";
 import { ENERGY_DEFAULTS, getSetting, setSetting, setSettingRaw } from "./verbindung.js";
 
 // Standard-Schriftgrößen je Text-Typ (Desktop/Mobil, px) – entsprechen dem
@@ -274,6 +274,14 @@ export function loadWasserPerioden(): WasserPeriode[] {
   ensurePerioden();
   return loadPerioden<WasserPeriode>("wasserPerioden") ?? [];
 }
+
+// Verträge für Leitungsenergie. Vorgabe sind übliche Umrechnungswerte und ein noch leerer Preis.
+const BRENNSTOFF_LEER = { arbeitspreisCt: 0, grundpreisMonat: 0, leistungspreisJahr: 0, anschlussKw: 0, brennwert: 11.2, zustandszahl: 0.95 };
+export function loadBrennstoffPerioden(art: "gas" | "fernwaerme"): BrennstoffPeriode[] {
+  const l = getSetting(`${art}Perioden`) ? loadPerioden<BrennstoffPeriode>(`${art}Perioden`) : null;
+  return l?.length ? l.map((p) => ({ ...p, werte: { ...BRENNSTOFF_LEER, ...p.werte } })) : [{ gueltigAb: MIN_DATE, werte: { ...BRENNSTOFF_LEER } }];
+}
+export function saveBrennstoffPerioden(art: "gas" | "fernwaerme", p: BrennstoffPeriode[]): void { setSetting(`${art}Perioden`, JSON.stringify(p)); }
 
 export function saveStromtarifPerioden(p: StromtarifPeriode[]): void {
   setSetting("stromtarifPerioden", JSON.stringify(p));

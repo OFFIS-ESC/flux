@@ -21,7 +21,7 @@ function menuSeitenListe(): Array<{ route: string; label: string }> {
       else if (n.id) out.push({ route: n.id, label: pfad ? `${pfad}: ${n.label}` : n.label });
     }
   };
-  walk(buildItems(true, true, true, true, true, true), "");
+  walk(buildItems(true, true, true, true, true, true, true, true), "");
   return out;
 }
 
@@ -32,8 +32,8 @@ const quellen = (l: any[]): Wahl => l.map((d) => [d.sourceId, d.label]);
 
 // Dialog zum Hinzufügen einer Kachel. Typen erscheinen nur, wenn passende Ziele
 // existieren (z. B. Hue nur bei vorhandenen Hue-Leuchten).
-export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQuellen, klimaDevs, valloxDevs, prusaDevs, airDevs, evccDevs, fuelDevs, wpVorhanden, onAdd, onClose }: Geraete & {
-  rules: RunningRule[]; klimaDevs: any[]; valloxDevs: any[]; prusaDevs: any[]; airDevs: any[]; evccDevs: any[]; fuelDevs: any[]; wpVorhanden: boolean;
+export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQuellen, klimaDevs, valloxDevs, prusaDevs, airDevs, evccDevs, fuelDevs, brennstoff, wpVorhanden, onAdd, onClose }: Geraete & {
+  rules: RunningRule[]; klimaDevs: any[]; valloxDevs: any[]; prusaDevs: any[]; airDevs: any[]; evccDevs: any[]; fuelDevs: any[]; brennstoff: Array<{ id: string; label: string }>; wpVorhanden: boolean;
   onAdd: (t: OverviewTile) => void; onClose: () => void;
 }) {
   const hueLampen = hueDevs.filter((d) => d.kind === "light");
@@ -62,6 +62,7 @@ export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQ
     prusa: { l: "3D-Drucker (Prusa)", feld: "3D-Drucker", wahl: quellen(prusaDevs) },
     evcc: { l: "Elektroauto (evcc)", feld: "Elektroauto", wahl: quellen(evccDevs) },
     fuel: { l: "Spritpreis (Tankstelle)", feld: "Tankstelle", wahl: quellen(fuelDevs) },
+    brennstoff: { l: "Brennstoff (Gas, Öl, Pellets, Fernwärme)", feld: "Zähler", wahl: brennstoff.map((b): [string, string] => [b.id, b.label]) },
     airSensor: { l: "Luftsensor", feld: "Luftsensor", wahl: quellen(airDevs) },
   };
   const typen: Wahl = Object.entries(ziele).filter(([, z]) => z.wahl.length > 0).map(([v, z]) => [v, z.l]);

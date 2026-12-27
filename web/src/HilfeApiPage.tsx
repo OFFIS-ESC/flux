@@ -141,6 +141,10 @@ export function HilfeApiPage() {
           { path: "/api/warmwasser/kpi", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/kpi?von=${m}-01&bis=${d}`, desc: "Warmwasser-Kennzahlen über den Zeitraum: je vorhandenem Erzeuger Tage, Anteil, Laufzeit, Strom und, falls gemessen, Wärme (erzeuger), dazu die aktuell gespeicherte thermische Energie (speicherWaerme)." },
           { path: "/api/warmwasser/waermeformel", desc: "Aktuelle Formel für die gespeicherte thermische Energie und eigene Formel, falls gesetzt." },
           { path: "/api/warmwasser/verlauf", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/verlauf?von=${m}-01&bis=${d}`, desc: "Temperaturverlauf des Warmwasserspeichers (oben/unten) samt Aktivitätsintervallen der vorhandenen Erzeuger für die farbigen Overlays." },
+          { path: "/api/waerme/bilanz", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD&raster=tag|monat", sample: `/api/waerme/bilanz?von=${m}-01&bis=${d}`, desc: "Wärmebilanz: je Erzeuger Einsatz, Wärme, Kosten, Preis je kWh Wärme und CO₂, dazu der Verlauf je Tag oder Monat." },
+          { path: "/api/waerme/energiekosten", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/waerme/energiekosten?von=${m}-01&bis=${d}`, desc: "Kosten für Strom und Brennstoffe über den Zeitraum, dazu das verursachte CO₂." },
+          { path: "/api/brennstoff", desc: "Brennstoffzähler mit Preisen, Vorrat, Lieferungen und Ablesungen." },
+          { path: "/api/brennstoff/tag", params: "source=<Quelle>&date=YYYY-MM-DD", desc: "Verbrauch eines Brennstoffzählers im Tagesverlauf." },
           { path: "/api/wasser/tag", params: "date=YYYY-MM-DD", sample: `/api/wasser/tag?date=${d}`, desc: "Wasserverbrauch im Tagesverlauf." },
           { path: "/api/wasser/monat", params: "month=YYYY-MM", sample: `/api/wasser/monat?month=${m}`, desc: "Wasserverbrauch je Tag über den Monat." },
           { path: "/api/wasser/stand", desc: "Aktueller Zählerstand des Wasserzählers." },
@@ -262,6 +266,8 @@ export function HilfeApiPage() {
         eps={[
           { path: "/api/perioden/stromtarif", desc: "Stromtarif-Perioden (z.B. bei Anbieter-/Preiswechsel)." },
           { path: "/api/perioden/wasser", desc: "Wassertarif-Perioden." },
+          { path: "/api/perioden/gas", desc: "Gasvertrag je Zeitraum." },
+          { path: "/api/perioden/fernwaerme", desc: "Fernwärmevertrag je Zeitraum." },
           { path: "/api/perioden/modul1", desc: "§14a-Modul-1-Perioden." },
           { path: "/api/perioden/modul3", desc: "§14a-Modul-3-Perioden (zeitvariables Netzentgelt)." },
         ]}
@@ -376,6 +382,12 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/energySettings", desc: "Energiebezogene Einstellungen speichern." },
           { method: "POST", path: "/api/perioden/stromtarif", desc: "Stromtarif-Perioden speichern." },
           { method: "POST", path: "/api/perioden/wasser", desc: "Wassertarif-Perioden speichern." },
+          { method: "POST", path: "/api/perioden/gas", desc: "Gasvertrag je Zeitraum speichern." },
+          { method: "POST", path: "/api/perioden/fernwaerme", desc: "Fernwärmevertrag je Zeitraum speichern." },
+          { method: "POST", path: "/api/brennstoff/ablesung", desc: "Ablesung eintragen: source, tag, stand." },
+          { method: "POST", path: "/api/brennstoff/ablesung/loeschen", desc: "Ablesung löschen: source, tag." },
+          { method: "POST", path: "/api/brennstoff/lieferung", desc: "Lieferung eintragen: art, tag, menge, betrag." },
+          { method: "POST", path: "/api/brennstoff/lieferung/loeschen", desc: "Lieferung löschen: id." },
           { method: "POST", path: "/api/perioden/modul1", desc: "§14a-Modul-1-Perioden speichern." },
           { method: "POST", path: "/api/perioden/modul3", desc: "§14a-Modul-3-Perioden speichern." },
         ]}
@@ -466,7 +478,7 @@ export function HilfeApiPage() {
       <WriteGroup
         title="Regeln von außen, Fahrplan & Aufzeichnung"
         eps={[
-          { method: "GET", path: "/api/trigger?name=<Regelname>", desc: "Regel starten. Funktioniert auch als POST. Ein optionales Token legst du auf der Seite Automatisierung fest." },
+          { method: "GET", path: "/api/trigger?name=<Regelname>", desc: "Regel starten. Funktioniert auch als POST und über MQTT mit einer Nachricht an flux/regel/start. Ein optionales Token legst du auf der Seite Automatisierung fest." },
           { method: "POST", path: "/api/trigger", desc: "Regel starten." },
           { method: "POST", path: "/api/trigger/token", desc: "Token für den Start von außen setzen." },
           { method: "POST", path: "/api/heishamon/schedule", desc: "Wochenfahrplan der Wärmepumpe speichern." },

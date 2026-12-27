@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
+import { RueckblickWaerme } from "./RueckblickWaerme";
 import { MonthNav, monatText } from "./MonthNav";
 import { Blaettern, Karte, Kennzahl, Kennzahlen, Legende, Seite, Umschalter, Werteliste } from "./ui/Bausteine";
 import { BalkenDiagramm } from "./ui/Diagramm";
@@ -81,6 +82,7 @@ export function RueckblickPage() {
               k.autoGeladen > 0 && ["Elektroauto geladen", kwh(k.autoGeladen)], !!k.autoSonnenKm && ["Kilometer mit Sonnenstrom, etwa", `${nf(k.autoSonnenKm, 0)} km`],
               k.sharing42c > 0 && ["Mit Energy Sharing geliefert", kwh(k.sharing42c)]]} /></Karte>
             <Karte titel="Energiebilanz"><Werteliste zeilen={[["Selbst genutzt", kwh(k.eigenverbrauch)], [<span className="ui-neben">direkt aus PV</span>, kwh(k.pvDirekt)], [<span className="ui-neben">über den Speicher</span>, kwh(k.speicher)], ["Eingespeist", kwh(k.eingespeist)], ["Aus dem Netz bezogen", kwh(k.netzbezug)], ["Anteil der Erzeugung selbst genutzt", `${nf(k.eigenverbrauchsquote, 0)} %`]]} /></Karte>
+            <RueckblickWaerme von={ebene === "jahr" ? `${jahr}-01-01` : `${ym}-01`} bis={ebene === "jahr" ? `${jahr}-12-31` : `${ym}-${String(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate()).padStart(2, "0")}`} />
             <Karte titel="CO₂" info={<p>{k.co2Geschaetzt ? "Der Wert ist eine Schätzung mit 380 g je selbst genutzter Kilowattstunde. Genauer wird es mit einer Quelle „ENTSO-E REST API“ unter Einstellungen, Quellen." : "Berechnet je Viertelstunde mit der tatsächlichen CO₂-Intensität des deutschen Stromnetzes (ENTSO-E)."}</p>}>
               <Werteliste zeilen={[["Vermieden durch eigenen Strom", kg(k.co2VermiedenKg)], !!k.co2VermiedenEinspeisungKg && ["Vermieden durch Einspeisung", kg(k.co2VermiedenEinspeisungKg)], k.co2NetzEmissionenKg != null && ["Verursacht durch Netzstrom", kg(k.co2NetzEmissionenKg)], k.co2SchnittIntensitaet != null && ["Netzstrom im Mittel", `${nf(k.co2SchnittIntensitaet, 0)} g/kWh`], ["Verfahren", k.co2Geschaetzt ? "Schätzung" : "gemessene Netzdaten"]]} /></Karte>
           </div>

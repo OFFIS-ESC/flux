@@ -729,3 +729,12 @@ a.ui-btn { text-decoration: none; }
 .ha-schritte li { margin: 4px 0; }
 .ui-wahlzeile.ha-zeile { flex-wrap: nowrap; }
 .ui-wahlzeile.ha-zeile > div:first-child { min-width: 0; }
+
+/* Brennstoffe in der Gesamtansicht */
+.wk-reihe{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 14px;padding:0 10px;box-sizing:border-box;max-width:800px;margin-inline:auto;font-family:var(--ui-schrift);}
+.ui-btn.nur-symbol{padding:6px 8px;line-height:0;}
+.wk-knoten{display:flex;align-items:center;gap:12px;flex:1 1 320px;padding:10px 14px;border:2px solid;border-radius:12px;background:var(--c-karte);color:var(--c-text);text-decoration:none;}
+.wk-symbol{display:grid;place-items:center;width:40px;height:40px;flex:none;border:2px solid;border-radius:50%;}
+.wk-text{text-align:left;display:flex;flex-direction:column;flex:1 1 auto;min-width:0;}
+.wk-werte{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-variant-numeric:tabular-nums;}
+.ui-versteckt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}

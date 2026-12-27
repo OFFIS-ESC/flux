@@ -90,6 +90,9 @@ export type RuleMetric =
   | "bezugspreisBrutto" // aktueller dyn. Bezugspreis brutto (ct/kWh, inkl. aller Bestandteile)
   | "drosselVorteilCt"  // Vorteil je kWh, den WR abzuschalten + zu beziehen (ct/kWh, >0 = lohnt)
   | "wasserverbrauch"   // Wasserverbrauch im laufenden Viertelstunden-Slot (Liter)
+  | "waermepreisWp"     // Wärme aus der Wärmepumpe, gerade ct/kWh
+  | "waermepreisBrennstoff" // Wärme aus Gas, Öl, Pellets oder Fernwärme, ct/kWh
+  | "wpVorteilCt"       // Brennstoff minus Wärmepumpe, ct/kWh (>0 = Wärmepumpe günstiger)
   | "sourcePower";      // Leistung einer bestimmten Quelle W (sourceId nötig)
 
 export type RuleOp = ">" | ">=" | "<" | "<=" | "==" | "!=";
@@ -676,6 +679,16 @@ export interface WasserWerte {
   wasserGrundpreisMonat: number;
 }
 
+// Vertrag für Gas oder Fernwärme.
+export interface BrennstoffWerte {
+  arbeitspreisCt: number;     // ct/kWh, brutto
+  grundpreisMonat: number;    // €/Monat, mit Messpreis
+  leistungspreisJahr: number; // € je kW Anschlussleistung und Jahr (Fernwärme)
+  anschlussKw: number;
+  brennwert: number;          // kWh/m³ (Gas)
+  zustandszahl: number;       // (Gas)
+}
+
 export interface Periode<T> {
   gueltigAb: string; // YYYY-MM-DD
   werte: T;
@@ -685,6 +698,7 @@ export type StromtarifPeriode = Periode<StromtarifWerte>;
 export type Modul1Periode = Periode<Modul1Werte>;
 export type Modul3Periode = Periode<Modul3Werte>;
 export type WasserPeriode = Periode<WasserWerte>;
+export type BrennstoffPeriode = Periode<BrennstoffWerte>;
 
 // Persistente Einstellungen
 // Konfigurierbare Schriftgrößen je Text-Typ, getrennt für Desktop und Mobil.
@@ -824,6 +838,7 @@ export interface SourceStatus {
 // Kompletter State, der per SSE an den Browser geht
 export interface FullState {
   stoerungen: import("./stoerungen.js").Stoerung[];
+  brennstoff: import("./brennstoff.js").BrennstoffLive[]; // leer ohne Brennstoffzähler
   live: LiveData;
   day: DayData;
   history: HistoryEntry[];

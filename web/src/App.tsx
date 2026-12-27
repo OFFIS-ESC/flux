@@ -39,6 +39,9 @@ import { ImportExportPage } from "./ImportExportPage";
 import { DatenverwaltungPage } from "./DatenverwaltungPage";
 import { BenachrichtigungenPage } from "./BenachrichtigungenPage";
 import { AutomatisierungPage } from "./AutomatisierungPage";
+import { BrennstofftarifPage } from "./BrennstofftarifPage";
+import { WaermeKnoten } from "./WaermeKnoten";
+import { WaermebilanzPage } from "./WaermebilanzPage";
 import { WassertarifPage } from "./WassertarifPage";
 import { WasserverbrauchPage } from "./WasserverbrauchPage";
 import { StromverbrauchPage } from "./StromverbrauchPage";
@@ -113,13 +116,14 @@ function Oberflaeche() {
         hasAccessReader={(state.sources ?? []).some((s) => s.role === "accessReader" && s.enabled)}
         hasEvcc={(state.sources ?? []).some((s) => s.role === "evcc" && s.enabled)}
         hasWarmwasser={(state.sources ?? []).some((s) => s.enabled && (s.role === "waterTank" || wwArt({ id: s.key, label: s.label, deviceType: s.deviceType, wwArt: s.wwArt }) !== "nein"))}
+        hasBrennstoff={(state.sources ?? []).some((s) => s.role === "brennstoff" && s.enabled)}
         hasSmgw={(state.sources ?? []).some((s) => s.role === "smgw" && s.enabled)}
       />
 
       <main className="content">
         <Verbindung connected={connected} stand={state.time} />
         {!darfSeite(route, ich) ? <Seite titel="Kein Zugriff"><p>Für diese Seite fehlt dir die Berechtigung. Ein Verwalter kann sie dir unter „Zugriffsschutz“ geben.</p></Seite> : <Fehlergrenze key={route}>
-        {route === "" && <><StoerungsBanner alle={state.stoerungen ?? []} />{verwalter && <UpdateBanner navigate={navigate} />}{verwalter && <Einstieg leer={!(state.sources ?? []).length} navigate={navigate} />}<Diagram state={state} /><RunningRuleTiles /></>}
+        {route === "" && <><StoerungsBanner alle={state.stoerungen ?? []} />{verwalter && <UpdateBanner navigate={navigate} />}{verwalter && <Einstieg leer={!(state.sources ?? []).length} navigate={navigate} />}<Diagram state={state} /><WaermeKnoten l={state.brennstoff ?? []} /><RunningRuleTiles /></>}
         {route === "verbraucher" && <VerbraucherPage state={state} />}
         {route === "wp-energiefluss" && <WpEnergieflussPage />}
         {(route === "wp-monitoring" || route === "waermepumpe") && <WpAuswertungPage />}
@@ -130,6 +134,8 @@ function Oberflaeche() {
         {route === "marstek" && <AcSpeicherPage />}
         {route === "kameras" && <KameraPage />}
         {route === "status" && <StatusPage state={state} />}
+        {route === "waermebilanz" && <WaermebilanzPage />}
+        {route === "brennstofftarif" && <BrennstofftarifPage />}
         {route === "wassertarif" && <WassertarifPage />}
         {route === "energiekosten" && <SettingsPage state={state} />}
         {route === "einrichtung" && <EinrichtungPage navigate={navigate} />}
