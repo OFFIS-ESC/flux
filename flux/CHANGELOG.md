@@ -1,3 +1,16 @@
+## 770
+
+- Solarthermie ohne Wärmemengenzähler: FLUX schätzt die gewonnene Wärme daraus, wie sich der Speicher erwärmt, während die
+  Solarpumpe läuft. Sie erscheint in Warmwasser, Wärmebilanz und Rückblick, auch rückwirkend, und ist als geschätzt
+  gekennzeichnet.
+- Das Feld „Eigene Formel für die gespeicherte Wärme“ entfällt. FLUX rechnet mit Inhalt und Fühlerhöhen des Speichers.
+
+## 769
+
+- Der Einrichtungsassistent hat einen eigenen Schritt *Heizung*: Wärmepumpe, Gas, Fernwärme, Öl, Pellets oder Flüssiggas
+  wählen, Gerät prüfen oder von Hand ablesen, bei Gas und Fernwärme gleich den Preis eintragen.
+- *Verbindung testen* zeigt bei HeishaMon schon vor dem Speichern, ob wirklich eine Wärmepumpe antwortet.
+
 ## 768
 
 - Die *Wärmebilanz* erscheint jetzt auch ohne Brennstoffzähler, sobald es einen Wärmeerzeuger gibt, etwa eine Wärmepumpe.
@@ -113,41 +126,4 @@
 - Nach fünf falschen Eingaben in Folge nimmt das Tastenfeld fünf Minuten keine PIN an, danach mit jedem weiteren
   Fehlversuch doppelt so lange, höchstens eine Stunde. Karten öffnen weiter. FLUX meldet es sofort als Störung, auch
   aufs Handy.
-
-## 760
-
-**Sichere Voreinstellung**
-
-- Neue Installationen sind sofort geschützt. Das Passwort lautet beim ersten Mal `flux` und muss gleich geändert werden,
-  vorher ist alles andere gesperrt. Bestehende Installationen ändern sich nicht.
-- Ein zurückgesetztes Passwort öffnet FLUX nicht mehr für alle, sondern gilt wieder als `flux` bis zur Änderung.
-- In der App für Home Assistant bleibt der direkte Zugang gesperrt, bis du in der Seitenleiste ein Passwort festlegst.
-
-**Behoben**
-
-- Ein verstummter Zähler an einem externen MQTT-Broker galt weiter als aktuell, und die Speicher regelten auf dem
-  eingefrorenen Wert. FLUX hält die Regelung jetzt an und meldet den Ausfall, wie bei anderen Zählern auch.
-- Ein geändertes MQTT-Passwort einer Quelle oder Senke wirkte erst nach einem Neustart.
-- Am Tastenfeld getippte Kartennummern öffnen nicht mehr. Dort gelten nur noch PINs.
-- Der Fahrplan der Wärmepumpe konnte einen Schaltpunkt auslassen, wenn der Minutentakt verrutschte oder der Rechner
-  kurz im Ruhezustand war. Er wird jetzt nachgeholt.
-- Messwerte einlesen mit „vorhandene behalten“ brach ab, sobald PV-Prognosen enthalten waren.
-- Beim Sichern fehlten die Push-Kanäle mit ihrer Zuordnung, der Standort sowie Fahrplan und Profile der Wärmepumpe, bei
-  den Messwerten drei Kennzahlen der Wärmepumpe.
-- Beim Löschen oder Sichern eines Tages wurde die letzte Viertelstunde des Vortags mitgenommen und die eigene vergessen.
-- Smart-Meter-Gateway: Zählerstände mit Dezimalpunkt und in Wh wurden falsch gelesen.
-- Tagesübersicht und Auswertung des Energy Sharings laden bei langem Verlauf deutlich schneller.
-
-**Unter der Haube**
-
-- 60 neue Tests. Automatisch geprüft werden jetzt alle Schnittstellen, Datensicherung, Zugangskontrolle, Fahrplan,
-  Updates, Kennzahlen, Auffälligkeiten und die Gerätetreiber für Lüftung, Klima, Wallbox, Speicher und Gateway.
-
-## 759
-
-**Behoben**
-
-- Der RFID-Leser wurde fälschlich als Quelle ohne Werte gemeldet („Invalid URL“), obwohl er per MQTT verbunden war.
-- FLUX achtet jetzt auf die regelmäßige Meldung des Lesers. Bleibt sie aus, zeigt die Zugangskontrolle nach 90 Sekunden
-  „offline“, nach drei Minuten erscheint eine Störung. Bisher blieb ein still ausgefallener Leser auf „online“ stehen.
 
