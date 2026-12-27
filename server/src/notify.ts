@@ -25,13 +25,16 @@ export interface NtfyOptions {
   // Auslöser-ID für das Kanal-Routing (z. B. "rule:<id>", "anomalie:<detektor>",
   // "transition:securityspy"). Bestimmt, an welche Kanäle gesendet wird.
   triggerId?: string;
+  // Jemand hat genau diese Nachricht eingerichtet. Fehlt der Kanal, steht das im Protokoll.
+  gewollt?: boolean;
 }
 
 // Sendet eine Nachricht an das konfigurierte ntfy-Topic. Liefert true bei
 // Erfolg, false wenn deaktiviert/entprellt/fehlgeschlagen.
 // Versand an EINEN konkreten Kanal (Server+Topic+Priorität).
-async function sendToChannel(ch: db.NtfyChannel, message: string, opts: NtfyOptions): Promise<boolean> {
-  if (!ch.enabled || !ch.topic.trim()) return false;
+async function sendToChannel(ch: db.NtfyChannel, message: string, opts: NtfyOptions): Promise<{ ok: boolean; grund?: string }> {
+  if (!ch.enabled) return { ok: false, grund: "Der Kanal ist ausgeschaltet." };
+  if (!ch.topic.trim()) return { ok: false, grund: "Beim Kanal fehlt das Topic." };
   const base = (ch.server || "").trim().replace(/\/+$/, "") || "https://ntfy.sh";
   const url = `${base}/${encodeURIComponent(ch.topic.trim())}`;
   const headers: Record<string, string> = { "Content-Type": "text/plain; charset=utf-8" };
@@ -44,16 +47,23 @@ async function sendToChannel(ch: db.NtfyChannel, message: string, opts: NtfyOpti
     const timer = setTimeout(() => controller.abort(), 5000);
     const res = await fetch(url, { method: "POST", headers, body: Buffer.from(message, "utf-8"), signal: controller.signal });
     clearTimeout(timer);
-    if (!res.ok) { nichtZugestellt(ch, new Error(`HTTP ${res.status}`)); return false; }
-    behoben(`push:${ch.id}`); return true;
+    if (!res.ok) return { ok: false, grund: nichtZugestellt(ch, new Error(`HTTP ${res.status}`)) };
+    behoben(`push:${ch.id}`); return { ok: true };
   } catch (e: any) {
-    nichtZugestellt(ch, e); return false;
+    return { ok: false, grund: nichtZugestellt(ch, e) };
   }
 }
 
-function nichtZugestellt(ch: db.NtfyChannel, e: unknown): void {
+function nichtZugestellt(ch: db.NtfyChannel, e: unknown): string {
   const u = erklaere(e);
   stoerung(`push:${ch.id}`, { stufe: "warnung", ereignis: true, titel: `Push-Nachricht über „${ch.name}“ nicht zugestellt`, folge: "Die Nachricht ist verloren, FLUX sendet sie nicht noch einmal.", tun: "Prüfe die Internetverbindung und schicke unter Benachrichtigungen eine Testnachricht.", detail: u.text, seite: "benachrichtigungen" });
+  return u.text;
+}
+
+// Ein Fehler beim Protokollieren darf keine Nachricht aufhalten.
+function protokolliere(message: string, opts: NtfyOptions, kanal: string, grund?: string): void {
+  try { db.addPushLog({ titel: opts.title ?? "", text: message, kanal, gesendet: !grund, grund }); }
+  catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "push", `Protokoll der Push-Nachrichten: ${e?.message ?? e}`); }
 }
 
 // Sendet eine Nachricht. Mit opts.triggerId geht sie an alle diesem Auslöser
@@ -68,7 +78,7 @@ export async function sendNtfy(message: string, opts: NtfyOptions = {}): Promise
   }
 
   const channels = db.loadNtfyChannels();
-  if (channels.length === 0) return false;
+  if (channels.length === 0) { if (opts.gewollt) protokolliere(message, opts, "", "Es ist noch kein Kanal angelegt."); return false; }
 
   // Zielkanäle bestimmen.
   let ziele: db.NtfyChannel[];
@@ -76,13 +86,19 @@ export async function sendNtfy(message: string, opts: NtfyOptions = {}): Promise
     const routing = db.loadNotifyRouting();
     const ids = new Set(routing[opts.triggerId] ?? []);
     ziele = channels.filter((c) => ids.has(c.id));
-    if (ziele.length === 0) return false; // Auslöser keinem Kanal zugeordnet -> nichts senden
+    // Auslöser keinem Kanal zugeordnet -> nichts senden
+    if (ziele.length === 0) { if (opts.gewollt) protokolliere(message, opts, "", "Dieser Meldung ist kein Kanal zugeordnet."); return false; }
   } else {
     ziele = channels.slice(0, 1); // Legacy/Test: erster Kanal
   }
 
-  let erfolg = false;
-  for (const ch of ziele) { if (await sendToChannel(ch, message, opts)) erfolg = true; }
+  const an: string[] = [];
+  for (const ch of ziele) {
+    const r = await sendToChannel(ch, message, opts);
+    if (r.ok) an.push(ch.name || "ohne Namen"); else protokolliere(message, opts, ch.name || "ohne Namen", r.grund ?? "unbekannter Fehler");
+  }
+  const erfolg = an.length > 0;
+  if (erfolg) protokolliere(message, opts, an.join(", "));
   if (erfolg && opts.dedupeKey) lastSent[opts.dedupeKey] = Date.now();
   return erfolg;
 }
@@ -104,7 +120,9 @@ function encodeHeaderUtf8(s: string): string {
 
 // Testnachricht an einen konkreten Kanal (ignoriert enabled, für den Test-Button).
 export async function sendNtfyTestChannel(ch: db.NtfyChannel): Promise<{ ok: boolean; error?: string }> {
-  const ok = await sendToChannel({ ...ch, enabled: true }, "FLUX-Testnachricht – dieser Kanal funktioniert.", { title: `Test: ${ch.name}`, priority: 3, tags: ["bell"] });
+  const text = "FLUX-Testnachricht – dieser Kanal funktioniert.", opts: NtfyOptions = { title: `Test: ${ch.name}`, priority: 3, tags: ["bell"] };
+  const { ok, grund } = await sendToChannel({ ...ch, enabled: true }, text, opts);
+  protokolliere(text, opts, ch.name || "ohne Namen", ok ? undefined : grund ?? "unbekannter Fehler");
   return ok ? { ok: true } : { ok: false, error: "Versand fehlgeschlagen (Server/Topic prüfen)" };
 }
 

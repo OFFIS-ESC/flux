@@ -118,6 +118,7 @@ export const DATA_TABLE_LABELS: Record<string, string> = {
   anomalie_feedback: "Anomalie-Feedback",
   logs: "Log-Meldungen",
   rule_log: "Regel-Protokoll",
+  push_log: "Push-Nachrichten",
 };
 
 // Grenzt einen [von,bis]-Tagesbereich auf die passende Filterbedingung ab.
@@ -383,6 +384,7 @@ const LOG_TABLES: Array<{ table: string; timeCol: string; label: string }> = [
   { table: "logs", timeCol: "ts", label: "Log-Meldungen" },
   { table: "rule_log", timeCol: "ts", label: "Regel-Protokoll" },
   { table: "access_log", timeCol: "ts", label: "Zugangskontrolle-Protokoll" },
+  { table: "push_log", timeCol: "ts", label: "Push-Nachrichten" },
 ];
 
 // Löscht alle Messdaten im Tagesbereich [vonDate, bisDate] (inklusive) aus allen

@@ -61,7 +61,7 @@ export {
   updateWpKpiPumpe, getWpKpiTag, updateWpKpiAussenTemp, getWpKpiRange,
 } from "./db/waermepumpe.js";
 export {
-  saveDeviceData, getDeviceData, getDeviceDataLabels, addAccessLog, getAccessLog, addHeishaLog, getHeishaLog,
+  saveDeviceData, getDeviceData, getDeviceDataLabels, addAccessLog, getAccessLog, addPushLog, getPushLog, type PushEintrag, addHeishaLog, getHeishaLog,
   saveWpProfile, getWpProfiles, getWpProfile, deleteWpProfile, type WpScheduleEntry, getWpSchedule, setWpSchedule,
   saveVehiclePos, getVehiclePos, saveFuelPrice, getFuelHistory, migrateFuelHistory, updateLetztesAccessResult,
   loadAccessEntries, saveAccessEntries,

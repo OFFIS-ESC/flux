@@ -484,6 +484,10 @@ Nach fünf falschen Eingaben in Folge nimmt das Tastenfeld fünf Minuten lang ke
 Fehlversuch doppelt so lange, höchstens eine Stunde. Karten öffnen weiter. Eine gültige Karte oder PIN setzt den Zähler
 zurück, Verwalter heben die Sperre unter *Zugangskontrolle* auf.
 
+Auf Wunsch meldet FLUX jede abgewiesene Karte oder PIN aufs Handy. Wähle dazu unter *Benachrichtigungen* bei „Falsche PIN
+oder unbekannte Karte“ einen Kanal. Die eingegebene PIN steht nicht in der Nachricht. Während der Sperre kommen keine
+weiteren Nachrichten.
+
 ### Geräte am MQTT-Broker
 
 Geräte, die per MQTT an FLUX senden, melden sich nicht mit dem Passwort von FLUX an, sondern mit eigenen Zugängen. Ab

@@ -10,11 +10,34 @@ import { sende } from "./wpSteuerung";
 interface Kanal { id: string; name: string; server: string; topic: string; priority: number; enabled: boolean }
 interface Gruppe { kategorie: string; triggers: Array<{ id: string; label: string }> }
 type Wege = Record<string, string[]>;
+interface Gesendet { id: number; ts: string; titel: string; text: string; kanal: string; gesendet: number; grund: string | null }
 interface Stand { kanaele: Kanal[]; wege: Wege }
 const FARBEN = ["#2f6b00", "#3f6fb5", "#c77f14", "#8a57b0", "#c0503f", "#1794a5", "#5c6b73", "#a0527c"];
 const PRIO: Array<[number, string]> = [[1, "sehr niedrig, ohne Ton"], [2, "niedrig, ohne Ton"], [3, "normal"], [4, "hoch"], [5, "dringend"]];
 const hole = async (u: string) => { const r = await fetch(u), j = await r.json(); if (!r.ok || !j.ok) throw new Error(); return j; };
 const adresse = (k: Kanal) => `${(k.server || "https://ntfy.sh").replace(/\/+$/, "")}/${k.topic}`;
+
+const zeit = (s: string) => new Date(s).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+
+// Die letzten Nachrichten, auch solche, die niemanden erreicht haben.
+function Verlauf({ stoss }: { stoss: unknown }) {
+  const [l, setL] = useState<Gesendet[] | null>(null), [fehler, setFehler] = useState(false), [mehr, setMehr] = useState(10);
+  useEffect(() => {
+    const lade = () => hole("api/notify/log").then((j) => { setL(j.eintraege ?? []); setFehler(false); }, () => setFehler(true));
+    lade(); const t = setInterval(() => { if (!document.hidden) lade(); }, 10_000); return () => clearInterval(t);
+  }, [stoss]);
+  return (
+    <Karte titel="Protokoll" zusatz={l?.length ? `die letzten ${l.length}` : undefined}>
+      {!l ? <div className="ui-leer">{fehler ? "Das Protokoll konnte nicht geladen werden." : "Wird geladen …"}</div> : l.length === 0 ? <div className="ui-leer">Seit dem Update auf diese Version wurde noch keine Nachricht verschickt.</div> : <>
+        {l.slice(0, mehr).map((e) => (
+          <Klappzeile key={e.id} punkt={e.gesendet ? "#3d9142" : "#c62f26"} name={e.text.split("\n")[0]} neben={[zeit(e.ts), e.kanal ? `an ${e.kanal}` : ""].filter(Boolean).join(", ")} wert={e.gesendet ? undefined : "nicht gesendet"}>
+            {e.grund && <Hinweisbox art="fehler">{e.grund}</Hinweisbox>}
+            {e.titel && <div className="ui-zwischen">{e.titel}</div>}<div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{e.text}</div>
+          </Klappzeile>))}
+        {l.length > mehr && <button type="button" className="ui-btn" style={{ marginTop: 10 }} onClick={() => setMehr(mehr + 50)}>Ältere anzeigen</button>}
+      </>}
+    </Karte>);
+}
 
 export function BenachrichtigungenPage() {
   const [stand, setStand] = useState<Stand | null>(null);
@@ -41,7 +64,7 @@ export function BenachrichtigungenPage() {
   const teste = async (k: Kanal) => { setBusy(true); const r = await sende("api/notify/test", { channelId: k.id }); setM(r.ok ? { ok: true, text: `Testnachricht an „${k.name}“ gesendet.` } : { ok: false, text: `Test fehlgeschlagen: ${r.error}` }); setBusy(false); };
   const optionen = kanaele.map((k, i) => ({ v: k.id, l: k.name || "ohne Namen", farbe: FARBEN[i % FARBEN.length] }));
   return (
-    <Seite titel="Benachrichtigungen" info={<><p>FLUX sendet Meldungen über den kostenlosen Dienst ntfy. Installiere die ntfy-App und abonniere dort das Topic eines Kanals.</p><p>Jede Meldung kann an mehrere Kanäle gehen. So bekommt jede Person nur, was sie interessiert. Ohne Kanal wird eine Meldung nicht gesendet.</p></>}>
+    <Seite titel="Benachrichtigungen" info={<><p>FLUX sendet Meldungen über den kostenlosen Dienst ntfy. Installiere die ntfy-App und abonniere dort das Topic eines Kanals.</p><p>Jede Meldung kann an mehrere Kanäle gehen. So bekommt jede Person nur, was sie interessiert. Ohne Kanal wird eine Meldung nicht gesendet.</p><p>Das Protokoll zeigt die letzten 100 gesendeten Nachrichten. Rot markiert sind Nachrichten, die nicht ankamen, etwa weil einer Push-Aktion der Kanal fehlt.</p></>}>
       {fehler && <Hinweisbox art="fehler">Die Benachrichtigungen konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
       {!stand ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : <>
         <Karte titel="Kanäle" rechts={<button type="button" className="ui-btn" onClick={() => { const id = `ch_${Date.now()}`; setNeu(id); setEntwurf({ kanaele: [...kanaele, { id, name: "Neuer Kanal", server: "https://ntfy.sh", topic: "", priority: 3, enabled: true }], wege }); }}>Neuer Kanal</button>}>
@@ -53,6 +76,7 @@ export function BenachrichtigungenPage() {
               <div className="ui-reihe" style={{ marginTop: 10 }}><button type="button" className="ui-btn" disabled={busy || !gleich || !k.topic} onClick={() => teste(k)}>Testnachricht senden</button>{k.topic && navigator.clipboard && <button type="button" className="ui-btn" onClick={() => navigator.clipboard.writeText(adresse(k)).then(() => setM({ ok: true, text: "Adresse zum Abonnieren kopiert." }), () => setM({ ok: false, text: "Kopieren ist hier gesperrt." }))}>Adresse kopieren</button>}<button type="button" className="ui-btn gefahr" onClick={() => loeschen(k)}>Kanal löschen</button>{!gleich && <span className="ui-neben">erst speichern, dann testen</span>}</div>
             </Klappzeile>); })}
         </Karte>
+        <Verlauf stoss={m} />
         {kanaele.length > 0 && gruppen.map((g) => { const ohne = g.triggers.filter((t) => !wege[t.id]?.length).length; return (
           <Karte key={g.kategorie} titel={g.kategorie} zusatz={ohne ? `${ohne} ohne Kanal` : undefined}>{g.triggers.map((t) => (
             <div key={t.id} className="ui-wahlzeile"><div className={`ui-schritt-text${wege[t.id]?.length ? "" : " ui-neben"}`}>{t.label}</div><Mehrfach label={`Kanäle für ${t.label}`} optionen={optionen} an={(k) => (wege[t.id] ?? []).includes(k)} onToggle={(k) => schalte(t.id, k)} /></div>))}</Karte>); })}

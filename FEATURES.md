@@ -183,6 +183,9 @@ Hardware verifiziert werden.
   jeder Auslöser (einzelne Regel, Anomalie-Typ, Netzbegrenzung) wird durch
   Antippen den gewünschten Kanälen zugeordnet
 - Push-Benachrichtigungen (ntfy) für konfigurierbare Ereignisse
+- Push-Nachricht bei falscher PIN, unbekannter oder gerade nicht gültiger Karte
+- Protokoll der letzten 100 gesendeten Push-Nachrichten, dazu nicht zugestellte mit Grund
+  (`GET /api/notify/log`)
 - Anti-Spam-Entprellung
 
 ## Anomalie-Erkennung

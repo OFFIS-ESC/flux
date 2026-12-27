@@ -56,6 +56,18 @@ export function getAccessLog(limit = 200): Array<{ id: number; source_id: string
   return db.prepare("SELECT * FROM access_log ORDER BY id DESC LIMIT ?").all(Math.min(1000, limit)) as any;
 }
 
+// --- Push-Nachrichten: die letzten 100 gesendeten und die letzten 100 nicht gesendeten ---
+export interface PushEintrag { id: number; ts: string; titel: string; text: string; kanal: string; gesendet: number; grund: string | null }
+const PUSH_LOG_MAX = 100;
+export function addPushLog(e: { titel: string; text: string; kanal: string; gesendet: boolean; grund?: string }): void {
+  const g = e.gesendet ? 1 : 0;
+  db.prepare("INSERT INTO push_log (ts, titel, text, kanal, gesendet, grund) VALUES (?, ?, ?, ?, ?, ?)").run(new Date().toISOString(), e.titel, e.text.slice(0, 2000), e.kanal, g, e.grund ?? null);
+  db.prepare("DELETE FROM push_log WHERE gesendet = ? AND id NOT IN (SELECT id FROM push_log WHERE gesendet = ? ORDER BY id DESC LIMIT ?)").run(g, g, PUSH_LOG_MAX);
+}
+export function getPushLog(): PushEintrag[] {
+  return db.prepare("SELECT * FROM push_log ORDER BY id DESC").all() as unknown as PushEintrag[];
+}
+
 // --- HeishaMon-Schreibprotokoll ---
 const insertHeishaLogStmt = db.prepare(
   "INSERT INTO heisha_log (source_id, ts, cmd, value, ok, error) VALUES (?, ?, ?, ?, ?, ?)"

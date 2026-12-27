@@ -5,6 +5,7 @@
 
 import { Router } from "express";
 import { DETEKTOR_NAMEN } from "../anomaly.js";
+import { FEHLVERSUCH } from "../accesscontrol.js";
 import { loeseAus, tokenGesetzt } from "../ausloeser.js";
 import * as db from "../db.js";
 import { rechteVon } from "../rechte.js";
@@ -112,6 +113,8 @@ router.post("/api/notify/routing", (req, res) => {
   db.saveNotifyRouting(clean);
   res.json({ ok: true });
 });
+// Die letzten 100 gesendeten und nicht gesendeten Push-Nachrichten, neueste zuerst.
+router.get("/api/notify/log", (_req, res) => { res.json({ ok: true, eintraege: db.getPushLog() }); });
 // Katalog aller Benachrichtigungs-Auslöser (zum Zuordnen auf Kanäle).
 router.get("/api/notify/triggers", (_req, res) => {
   const gruppen: Array<{ kategorie: string; triggers: Array<{ id: string; label: string }> }> = [];
@@ -141,6 +144,8 @@ router.get("/api/notify/triggers", (_req, res) => {
   const zugangTriggers = (db.loadAccessEntries() as any[])
     .filter((e) => Array.isArray(e.aktionen) && e.aktionen.some((a: any) => a?.type === "notify"))
     .map((e) => ({ id: `access:${e.id}`, label: e.name || (e.wert ? `${e.art === "pin" ? "PIN" : "Tag"} ${e.wert}` : e.id) }));
+  // Abgewiesene Eingaben, sobald es einen Leser gibt.
+  if (zugangTriggers.length || db.loadSources().some((s: any) => s.role === "accessReader")) zugangTriggers.unshift({ id: FEHLVERSUCH, label: "Falsche PIN oder unbekannte Karte" });
   if (zugangTriggers.length) gruppen.push({ kategorie: "Zugangskontrolle", triggers: zugangTriggers });
   res.json({ ok: true, gruppen });
 });

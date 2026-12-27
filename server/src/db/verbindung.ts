@@ -180,6 +180,16 @@ db.exec(`
     name      TEXT             -- Klartext-Name des Whitelist-Eintrags (Schritt 2)
   );
   CREATE INDEX IF NOT EXISTS idx_access_log ON access_log(source_id, ts);
+  -- Verschickte Push-Nachrichten und solche, die niemanden erreicht haben.
+  CREATE TABLE IF NOT EXISTS push_log (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts        TEXT NOT NULL,   -- ISO-Zeit
+    titel     TEXT NOT NULL,
+    text      TEXT NOT NULL,
+    kanal     TEXT NOT NULL,   -- Namen der Kanäle, leer ohne Zuordnung
+    gesendet  INTEGER NOT NULL,
+    grund     TEXT             -- warum nicht gesendet
+  );
   -- CO₂-Bilanz: je Viertelstunde die Netz-CO₂-Intensität (g/kWh) und die daraus
   -- berechneten verursachten (Netzbezug) und vermiedenen (Einspeisung,
   -- Eigenverbrauch) Emissionen. Grundlage der echten CO₂-Bilanz.

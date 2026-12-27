@@ -1141,12 +1141,13 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
       // Push aus einem anderen Kontext (z. B. Zugangskontrolle): eigenes
       // Kanal-Routing per triggerId, unabhängig vom Regel-Benachrichtigungs-
       // Schalter. Gesendet wird nur, wenn der Auslöser einem Kanal zugeordnet ist.
-      void sendNtfy(text, { title: "FLUX-Zugangskontrolle", priority: 4, tags: ["warning"], triggerId: triggerIdOverride });
+      void sendNtfy(text, { title: "FLUX-Zugangskontrolle", priority: 4, tags: ["warning"], triggerId: triggerIdOverride, gewollt: true });
     } else {
       sendRuleNtfy(text, {
         title: "HEMS-Automatisierung",
         priority: 4,
         tags: ["warning"],
+        gewollt: true,
       }, rule.id);
     }
   } else if (action.type === "switch" && action.targetSourceId) {

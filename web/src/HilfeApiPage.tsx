@@ -231,6 +231,7 @@ export function HilfeApiPage() {
           { path: "/api/notify/channels", desc: "Benachrichtigungs-Kanäle (mehrere ntfy-Topics)." },
           { path: "/api/notify/triggers", desc: "Katalog aller Benachrichtigungs-Auslöser (Regeln, Anomalien, Übergänge)." },
           { path: "/api/notify/routing", desc: "Zuordnung Auslöser → Kanäle." },
+          { path: "/api/notify/log", desc: "Die letzten 100 gesendeten und 100 nicht gesendeten Push-Nachrichten mit Kanal und Grund." },
           { path: "/api/tileorder", desc: "Gespeicherte Reihenfolge der sortierbaren Kachel-Bereiche (Drag&Drop)." },
           { path: "/api/rules", desc: "Automatisierungsregeln." },
           { path: "/api/rule-groups", desc: "Gruppen von Automatisierungsregeln." },

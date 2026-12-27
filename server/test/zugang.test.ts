@@ -65,3 +65,23 @@ test("PINs durchprobieren: nach fünf falschen ist das Tastenfeld zu, Karten öf
   assert.equal(await lese("card", "111"), "ok"); assert.equal(C.pinSperre("tuer"), null); assert.equal(await lese("pin", "4711"), "ok", "gültige Karte hebt die Sperre auf");
   let t = Date.now(); for (let i = 0; i < 12; i++) { await lese("pin", `1${i}00`); const b = C.pinSperre("tuer"); if (b) { assert.ok(b - t <= 3600_000); mock.timers.setTime(t = b + 1); } } C.hebeSperreAuf("tuer"); assert.equal(await lese("pin", "4711"), "ok");
 });
+
+test("Push bei abgewiesenen Eingaben: ohne PIN im Text, gebündelt und im Protokoll", async () => {
+  const post: { url: string; text: string }[] = [], echt = globalThis.fetch; let kaputt = false;
+  globalThis.fetch = (async (u: any, o: any) => { post.push({ url: String(u), text: String(o.body) }); return new Response("", { status: kaputt ? 500 : 200 }); }) as any;
+  const N = await import("../src/notify.js"), texte = () => post.splice(0).map((x) => x.text), leeren = () => { while (post.length) post.pop(); };
+  try {
+    db.saveNtfyChannels([{ id: "k", name: "Handy", server: "https://push.test", topic: "t", enabled: true }, { id: "aus", name: "Alt", server: "", topic: "t", enabled: false }]);
+    erlaube({ art: "pin", wert: "4711", vonUhr: "08:00" }, { art: "kombi", wert: "333", pinWert: "2580", name: "Anna" }); const n0 = db.getPushLog().length;
+    await lese("pin", "7391"); assert.deepEqual(texte(), [], "ohne Kanal keine Nachricht"); assert.equal(db.getPushLog().length, n0, "nicht zugeordnet ist hier kein Fehler"); C.hebeSperreAuf("tuer");
+    db.saveNotifyRouting({ [C.FEHLVERSUCH]: ["k"] }); await lese("pin", "7392"); await lese("pin", "7392"); assert.deepEqual(texte(), ["Falsche PIN an „Tür“."], "doppelt gelesen meldet einmal");
+    await lese("card", "999"); assert.match(texte()[0], /^Unbekannte Karte oder PIN an „Tür“\. Das war der 2\. Fehlversuch/);
+    await lese("card", "333"); await lese("pin", "7393"); assert.match(texte()[0], /^Falsche PIN zur Karte von „Anna“/); await lese("pin", "7394"); leeren(); await lese("pin", "7395"); assert.match(texte()[0], /5\. Fehlversuch.*5 Minuten/);
+    await lese("pin", "7396"); await lese("card", "998"); assert.deepEqual(texte(), [], "während der Sperre still"); C.hebeSperreAuf("tuer");
+    um(7); await lese("pin", "4711"); assert.match(texte()[0], /^PIN „Person 0“ .* gilt gerade nicht/); um(12); await lese("pin", "4711"); assert.deepEqual(texte(), [], "gültiger Zutritt meldet nicht als falsch");
+    const l = db.getPushLog(); assert.ok(l.every((x) => x.gesendet === 1 && x.kanal === "Handy") && l.length >= 6); assert.ok(!/739\d|4711/.test(JSON.stringify(l.map((x) => x.text))), "keine PIN im Protokoll");
+    kaputt = true; assert.equal(await N.sendNtfy("a", { triggerId: C.FEHLVERSUCH }), false); assert.deepEqual([db.getPushLog()[0].gesendet, db.getPushLog()[0].kanal], [0, "Handy"]); assert.ok(db.getPushLog()[0].grund); kaputt = false;
+    await N.sendNtfy("b", { triggerId: "access:e0", gewollt: true }); assert.match(db.getPushLog()[0].grund!, /kein Kanal/); db.saveNotifyRouting({ x: ["aus", "k"] }); assert.equal(await N.sendNtfy("c", { triggerId: "x" }), true); assert.deepEqual(db.getPushLog().slice(0, 2).map((x) => x.gesendet), [1, 0]);
+    for (let i = 0; i < 130; i++) db.addPushLog({ titel: "", text: `${i}`, kanal: "", gesendet: false, grund: "g" }); const g = db.getPushLog(); assert.equal(g.filter((x) => !x.gesendet).length, 100); assert.ok(g.some((x) => x.text === "c"), "Fehlversuche verdrängen keine gesendeten");
+  } finally { globalThis.fetch = echt; db.saveNtfyChannels([]); db.saveNotifyRouting({}); }
+});

@@ -42,6 +42,8 @@ function migrateFromOldDb() {
     "device_data", "device_power",
     // Zugangskontrolle-Protokoll.
     "access_log",
+    // Verschickte Push-Nachrichten.
+    "push_log",
     // CO₂-Bilanz (Netzintensität × Netzbezug je Viertelstunde).
     "co2_log",
     // Spritpreis-Verlauf.

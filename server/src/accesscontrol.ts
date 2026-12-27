@@ -14,6 +14,7 @@ import type { SourceConfig } from "./sources.js";
 import * as db from "./db.js";
 import { setAccessEreignisHook, sendeFeedback } from "./accessreader.js";
 import { pushe, stoerung } from "./stoerungen.js";
+import { sendNtfy } from "./notify.js";
 
 // Callback zum Ausführen einer RuleAction (wird von index.ts gesetzt, damit die
 // vorhandene Aktions-Ausführung der Regeln wiederverwendet wird).
@@ -78,6 +79,25 @@ function zaehleFalsch(src: SourceConfig, wert: string): void {
   void pushe().catch(() => {}); // sofort aufs Handy, nicht erst beim nächsten Sammeln
 }
 
+// --- Push bei abgewiesenen Eingaben ---
+// Auslöser für die Kanal-Zuordnung unter „Benachrichtigungen“. Die eingegebene PIN steht nie in der Nachricht.
+export const FEHLVERSUCH = "access:fehlversuch";
+const zuletztGemeldet = new Map<string, { wert: string; ts: number }>();
+function meldeFehlversuch(src: SourceConfig, wert: string, was: string): void {
+  const z = zuletztGemeldet.get(src.id), jetzt = Date.now();
+  if (z?.wert === wert && jetzt - z.ts < 10_000) return; // doppelt gelesen
+  zuletztGemeldet.set(src.id, { wert, ts: jetzt });
+  const f = falsch.get(src.id), min = f && f.bis > jetzt ? Math.round((f.bis - jetzt) / 60_000) : 0;
+  const text = `${was}${f && f.n > 1 ? ` Das war der ${f.n}. Fehlversuch in Folge.` : ""}${min ? ` Das Tastenfeld nimmt jetzt ${min} Minuten lang keine PIN an.` : ""}`;
+  void sendNtfy(text, { title: "FLUX: Zutritt abgewiesen", priority: 4, tags: ["no_entry"], triggerId: FEHLVERSUCH }).catch(() => {});
+}
+const giltNicht = (src: SourceConfig, art: string, name: string): string => `${art} „${name}“ an „${src.label}“ abgewiesen, sie gilt gerade nicht.`;
+// Zählt und meldet. Während der Sperre bleibt es still, sonst käme bei jedem Tastendruck eine Nachricht.
+function falscheEingabe(src: SourceConfig, wert: string, was: string): void {
+  verweigere(src, "unbekannt", null); if (pinSperre(src.id)) return;
+  zaehleFalsch(src, wert); meldeFehlversuch(src, wert, was);
+}
+
 // Gewährt den Zugang für einen (zeitlich bereits geprüften) Eintrag: Protokoll,
 // Feedback, Aktionen + Regeln auslösen.
 async function gewaehreZugang(src: SourceConfig, treffer: AccessEntry, art: string, wert: string): Promise<void> {
@@ -107,14 +127,14 @@ async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string, _b
     // 1) Reine Karten-Berechtigung → sofort öffnen.
     const karte = entries.find((e) => e.aktiv && e.art === "card" && e.wert !== "" && e.wert === wert);
     if (karte) {
-      if (!zeitlichGueltig(karte, jetzt)) { verweigere(src, "abgelaufen", karte.name); return; }
+      if (!zeitlichGueltig(karte, jetzt)) { verweigere(src, "abgelaufen", karte.name); meldeFehlversuch(src, wert, giltNicht(src, "Karte", karte.name)); return; }
       await gewaehreZugang(src, karte, "card", wert);
       return;
     }
     // 2) Kombi-Berechtigung (Tag + PIN): Tag vormerken, auf PIN warten.
     const kombi = entries.find((e) => e.aktiv && e.art === "kombi" && e.wert !== "" && e.wert === wert);
     if (kombi) {
-      if (!zeitlichGueltig(kombi, jetzt)) { verweigere(src, "abgelaufen", kombi.name); return; }
+      if (!zeitlichGueltig(kombi, jetzt)) { verweigere(src, "abgelaufen", kombi.name); meldeFehlversuch(src, wert, giltNicht(src, "Karte", kombi.name)); return; }
       pendingKombi.set(src.id, { entryId: kombi.id, ts: Date.now() });
       db.updateLetztesAccessResult(src.id, "pin-erwartet", kombi.name);
       db.addLog(db.LOG_LEVELS.info, "access", `Tag erkannt, PIN erwartet: ${kombi.name}`);
@@ -126,14 +146,14 @@ async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string, _b
       await werteAus(src, "pin", wert, _bits);
       return;
     }
-    verweigere(src, "unbekannt", null); zaehleFalsch(src, wert);
+    falscheEingabe(src, wert, `Unbekannte Karte oder PIN an „${src.label}“.`);
     return;
   }
 
   // art === "pin"
   if (pinSperre(src.id)) { pendingKombi.delete(src.id); verweigere(src, "gesperrt", null); return; }
   // 1) Offene Kombi-Anforderung dieser Quelle zuerst prüfen.
-  const pend = pendingKombi.get(src.id);
+  const pend = pendingKombi.get(src.id); let inhaber: string | null = null;
   if (pend) {
     const kombi = entries.find((e) => e.id === pend.entryId && e.aktiv && e.art === "kombi");
     const fensterMs = ((kombi?.kombiTimeoutSek ?? KOMBI_TIMEOUT_SEK_DEFAULT) * 1000);
@@ -143,15 +163,16 @@ async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string, _b
       await gewaehreZugang(src, kombi, "kombi", wert);
       return;
     }
-    if (kombi && !frisch) { verweigere(src, "kombi-zeit", kombi.name); return; }
+    if (kombi && !frisch) { verweigere(src, "kombi-zeit", kombi.name); meldeFehlversuch(src, wert, `„${kombi.name}“ hat an „${src.label}“ die PIN zu spät eingegeben.`); return; }
+    inhaber = kombi?.name || null;
     // Falsche PIN nach Tag: unten noch auf reine PIN prüfen, sonst verweigern.
   }
 
   // 2) Reine PIN-Berechtigung.
   // Nur echte PINs. Kartennummern sind oft aufgedruckt und dürfen, am Tastenfeld getippt, nicht öffnen.
   const treffer = entries.find((e) => e.aktiv && e.art === "pin" && e.wert !== "" && e.wert === wert);
-  if (!treffer) { verweigere(src, "unbekannt", null); zaehleFalsch(src, wert); return; }
-  if (!zeitlichGueltig(treffer, jetzt)) { verweigere(src, "abgelaufen", treffer.name); return; }
+  if (!treffer) { falscheEingabe(src, wert, pend && inhaber ? `Falsche PIN zur Karte von „${inhaber}“ an „${src.label}“.` : `Falsche PIN an „${src.label}“.`); return; }
+  if (!zeitlichGueltig(treffer, jetzt)) { verweigere(src, "abgelaufen", treffer.name); meldeFehlversuch(src, wert, giltNicht(src, "PIN", treffer.name)); return; }
   await gewaehreZugang(src, treffer, "pin", wert);
 }
 
