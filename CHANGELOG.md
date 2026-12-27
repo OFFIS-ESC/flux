@@ -2,6 +2,12 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v764
+
+- Auf MQTT-Anmeldung umgestellte Geräte stehen unter *Gesehene Geräte* nicht mehr zusätzlich als „ohne Anmeldung“.
+- Reißt die Verbindung eines angemeldeten Geräts ab, gilt seine letzte Nachricht nicht mehr als fremd. Beim RFID-Leser
+  konnte das eine falsche Störung auslösen.
+
 ## v763
 
 - Diagramme lassen sich auch auf dem Handy sichern: Das Bild erscheint in einem Fenster und lässt sich durch langes

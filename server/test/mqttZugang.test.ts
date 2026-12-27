@@ -46,6 +46,14 @@ test("Stufe „zugang“: Karten nur vom Leser, niemand sonst liest mit, andere 
   // und nicht, indem jemand die Kennung des Lesers übernimmt
   assert.match(String(await verbinde({ clientId: "leser-1" })), /[Nn]ot authorized/); await ruhe(); assert.ok(echt.connected);
 });
+test("umgestelltes Gerät steht nur einmal in der Liste, auch wenn seine alte Verbindung erst später abreißt", async () => {
+  for (const c of offen) c.end(true); await ruhe(); const will = { topic: "klima/sz/availability", payload: Buffer.from("offline"), qos: 0 as const, retain: false }, liste = () => Z.mqttSchutz().geraete.filter((g) => g.grund !== "ok");
+  const alt = await client({ clientId: "klima-alt", will }); alt.publish("klima/sz/state", "1"); await ruhe(); assert.ok(liste().some((g) => g.themen.includes("klima/sz")));
+  const neu = await client({ ...dose, clientId: "klima-neu", will }); await ruhe(); assert.equal(liste().filter((g) => g.verbunden).length, 1, "solange beide verbunden sind, bleibt der Hinweis");
+  empfangen.length = 0; (alt as any).stream.destroy(); await ruhe(400); assert.deepEqual(empfangen, ["klima/sz/availability offline"]); assert.deepEqual(liste(), []);
+  (neu as any).stream.destroy(); await ruhe(400); assert.equal(empfangen.length, 2); assert.deepEqual(liste(), [], "die letzte Nachricht eines angemeldeten Geräts zählt nicht als fremd");
+  const vorher = abgelehnt("RFID-Leser"), l = await client({ ...leser, will: { ...will, topic: "zutritt/reader/status" } }); (l as any).stream.destroy(); await ruhe(400); assert.equal(empfangen.at(-1), "zutritt/reader/status offline"); assert.equal(abgelehnt("RFID-Leser"), vorher);
+});
 test("Stufe „alle“: ohne gültigen Zugang keine Verbindung, FLUX selbst kommt immer hinein", async () => {
   const alt = await client(); Z.setzeStufe("alle"); await ruhe(); assert.equal(alt.connected, false, "bestehende Verbindung ohne Anmeldung getrennt");
   assert.match(String(await verbinde()), /[Nn]ot authorized/); assert.match(String(await verbinde({ ...leser, password: "falsch" })), /[Bb]ad u|password/); assert.match(String(await verbinde({ username: "gibtsnicht", password: "x" })), /[Bb]ad u|password/); assert.equal(abgelehnt("abgewiesen"), 1 - abgelehnt("RFID-Leser"));

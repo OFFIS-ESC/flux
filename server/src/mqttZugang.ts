@@ -37,6 +37,9 @@ export const istLeserThema = (t: string): boolean => eigeneLeser().some((s) => {
 // ---- Verbindungen --------------------------------------------------------------
 interface Verbindung { zugang: string | null; intern: boolean; leser: boolean; ip: string; client: Client }
 const aktiv = new Map<Client, Verbindung>();
+// Reißt eine Verbindung ab, verschickt der Broker noch die hinterlegte letzte Nachricht des Geräts. Dafür gelten
+// seine bisherigen Rechte. Von FLUX getrennte Verbindungen stehen hier nicht.
+const beendet = new WeakMap<Client, Verbindung>();
 // Zuletzt gesehene Geräte je Adresse. Die Kennung taugt nicht als Schlüssel, manche Geräte würfeln sie.
 interface Gesehen { ip: string; id: string; name: string | null; grund: "ok" | "ohne" | "falsch"; abgelehnt: boolean; themen: string[]; leser: boolean; zuletzt: number }
 const gesehen = new Map<string, Gesehen>(), platz = (ip: string, name: string | null) => `${ip}|${name ?? ""}`;
@@ -73,16 +76,16 @@ export const brokerRechte = {
       }
       aktiv.set(c, { zugang: z?.id ?? null, intern: false, leser: !!z?.leser, ip, client: c });
       merke(c, { name: z?.name ?? null, grund, abgelehnt: false });
-      if (z) { behoben(`mqttab:${ip}`); if (![...aktiv.values()].some((x) => x.ip === ip && !x.zugang && !x.intern)) gesehen.delete(platz(ip, null)); } // umgestellt
+      if (z) { behoben(`mqttab:${ip}`); umgestellt(ip); }
       fertig(null, true);
     })().catch(() => fertig(nein(5), false));
   },
   authorizePublish(c: Client | null, packet: PublishPacket, fertig: (e?: Error | null) => void): void {
     if (packet.topic.startsWith("$SYS/")) return fertig(new Error("$SYS/ ist reserviert"));
     if (!c) return fertig(null);
-    const v = aktiv.get(c), leser = istLeserThema(packet.topic);
+    const v = aktiv.get(c) ?? beendet.get(c), leser = istLeserThema(packet.topic);
     if (v?.intern) return fertig(null);
-    const g = merke(c, {}), kurz = packet.topic.split("/").slice(0, 2).join("/"); if (!g.themen.includes(kurz) && g.themen.length < 6) g.themen.push(kurz); if (leser) g.leser = true;
+    const g: Partial<Gesehen> & { themen: string[] } = aktiv.has(c) ? merke(c, {}) : { themen: [] }, kurz = packet.topic.split("/").slice(0, 2).join("/"); if (!g.themen.includes(kurz) && g.themen.length < 6) g.themen.push(kurz); if (leser) g.leser = true;
     if (leser && gesperrt(v)) { g.abgelehnt = true; melde(ipVon(c), "leser"); return fertig(new Error(`${packet.topic} nur mit Zugang für RFID-Leser`)); }
     fertig(null);
   },
@@ -91,7 +94,10 @@ export const brokerRechte = {
   authorizeForward(c: Client, packet: AedesPublishPacket): AedesPublishPacket | null | void { return istLeserThema(packet.topic) && gesperrt(aktiv.get(c)) ? null : packet; },
 };
 const gesperrt = (v: Verbindung | undefined) => S().stufe !== "aus" && !v?.leser;
-export const verbindungWeg = (c: Client) => { aktiv.delete(c); };
+export const verbindungWeg = (c: Client) => { const v = aktiv.get(c); if (!v) return; beendet.set(c, v); aktiv.delete(c); if (!v.zugang && !v.intern) umgestellt(v.ip); };
+// Ein Gerät, das jetzt angemeldet ist, verschwindet aus der Liste der übrigen. Seine alte Verbindung kann
+// noch minutenlang offen aussehen, deshalb wird auch beim Trennen geprüft.
+function umgestellt(ip: string): void { const l = [...aktiv.values()].filter((x) => x.ip === ip && !x.intern); if (l.some((x) => x.zugang) && !l.some((x) => !x.zugang)) gesehen.delete(platz(ip, null)); }
 
 function melde(ip: string, grund: "ohne" | "falsch" | "leser") {
   stoerung(`mqttab:${ip}`, { stufe: grund === "leser" ? "fehler" : "warnung", ereignis: true, titel: grund === "leser" ? "Ein RFID-Leser sendet ohne gültigen Zugang" : "Ein Gerät wurde vom MQTT-Broker abgewiesen",
