@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { PLAETZE, platzArt, setzePlatz, type Platz } from "./haPlaetze";
+import { PLAETZE, platzArt, platzIndex, setzePlatz, type Platz } from "./haPlaetze";
 import { useState } from "react";
 import { IconPicker } from "./IconPicker";
 import { effectiveIcon } from "./iconDefaults";
@@ -9,8 +9,8 @@ import { EIGENER_AUS, MqttZugang, useBroker } from "./MqttZugang";
 import { profileLabel } from "./profileLabels";
 import { Hinweisbox } from "./ui/Bausteine";
 import { DatumFeld, Feld, Formular, GeheimFeld, Haken, LangFeld, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
-import { Aufzeichnung, Dienststatus, Felder, HeishaWerte, Pumpenkennlinie, RaumFeld, type Testergebnis } from "./QuellenTeile";
-import { GRUPPEN, ROLLEN, anbindung, darfVerknuepfen, freieAnbindung, freieFelder, BS_ARTEN, HA_BROKER, WW_ARTEN, bsArt, bsEinheit, hatIntervall, istEmu, rolle, rolleWechseln, wwArt, type Eingabe, type Quelle } from "./quellenModell";
+import { Aufzeichnung, Dienststatus, Felder, FuehlerOrte, HeishaWerte, Pumpenkennlinie, RaumFeld, type Testergebnis } from "./QuellenTeile";
+import { GRUPPEN, ROLLEN, anbindung, darfVerknuepfen, freieAnbindung, freieFelder, BS_ARTEN, HA_BROKER, WW_ARTEN, bsArt, bsEinheit, hatIntervall, istEmu, rolle, rolleWechseln, setzeZweck, wwArt, type Eingabe, type Quelle, type SourceField } from "./quellenModell";
 import { EntitaetFeld } from "./HaEntitaet";
 import { sende } from "./wpSteuerung";
 
@@ -93,31 +93,41 @@ function Warmwasser({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
 function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }) {
   const a = bsArt(s), mess = (s.bsMessung as string) ?? "zaehler", z = (f: string) => (s[f] ?? "") as number | "", o = (f: string) => (v: number | "") => set({ [f]: v === "" ? undefined : v });
   const kessel = alle.filter((q) => q.role === "consumer" && !q.subordinateOf && ["gas", "oel", "fernwaerme", "sonstig"].includes(wwArt(q)) || q.id === s.bsErzeuger), k = alle.find((q) => q.id === s.bsErzeuger);
-  const einheit = (v: string) => (s.fields ?? []).map((f, i) => (i === 0 ? { ...f, unit: bsArt({ bsArt: v }).e } : f)), feld = s.fields?.[0], e = bsEinheit(s), ausHa = s.connection === "homeassistant";
+  const l = s.fields ?? [], hi = l.findIndex((f) => f.zweck === "haupt"), feld = l[hi] as SourceField | undefined, e = bsEinheit(s), ausHa = s.connection === "homeassistant";
+  const haupt = (p: Partial<SourceField>): SourceField[] => (hi < 0 ? l : l.map((f, i) => (i === hi ? { ...f, ...p } : f))), einheit = (v: string) => haupt({ unit: bsArt({ bsArt: v }).e });
+  const mitMin = mess === "leistung" ? feld?.unit !== "W" : ["gas", "fluessiggas"].includes(a.v) && mess !== "laufzeit";
+  const jaNein = l.flatMap((f, i) => (f.valueType === "bool" && f.jsonPath && i !== hi ? [{ f, i }] : []));
   return (<><Titel>Brennstoff</Titel><Formular>
     <WahlFeld label="Art" wert={a.v} optionen={BS_ARTEN.map((x) => [x.v, x.l] as [string, string])} onChange={(v) => set({ bsArt: v, bsEinheit: undefined, bsKwhJe: undefined, bsNutzungsgrad: undefined, bsCo2: undefined, fields: einheit(v), ...(bsArt({ bsArt: v }).vertrag && mess === "fuellstand" ? { bsMessung: "zaehler" } : {}) })} />
-    <WahlFeld label="Verbrauch kommt von" wert={mess} optionen={[["zaehler", `Zähler in ${e}`], ...(a.vertrag ? [] : [["fuellstand", `Füllstand in ${a.e}`] as [string, string]]), ["hand", a.vertrag ? "Ablesen von Hand" : "Füllstand von Hand ablesen"], ["laufzeit", "Laufzeit des Kessels"], ...(a.v === "fernwaerme" ? [] : [["leistung", "Leistung des Brenners"] as [string, string]])]} onChange={(v) => { const haupt = v === "leistung" ? { label: "Brenner", unit: "%" } : { label: "Zählerstand", unit: e }; set({ bsMessung: v, ...(!["zaehler", "fuellstand", "leistung"].includes(v) ? {} : !s.fields?.length ? { fields: [{ metric: "info" as const, jsonPath: "", ...haupt }] } : (v === "leistung") !== (mess === "leistung") ? { fields: s.fields.map((f, i) => (i ? f : { ...f, ...haupt, jsonPath: "", valueType: "number" as const })) } : {}) }); }} />
-    {a.v === "gas" && mess === "zaehler" && <WahlFeld label="Der Zähler zählt in" wert={e} optionen={[["m³", "m³"], ["kWh", "kWh"]]} hinweis={e === "kWh" ? "üblich bei Zählern in der Heizung" : undefined} onChange={(v) => set({ bsEinheit: v === "kWh" ? "kwh" : undefined, fields: (s.fields ?? []).map((f, i) => (i ? f : { ...f, unit: v })) })} />}
+    <WahlFeld label="Verbrauch kommt von" wert={mess} optionen={[["zaehler", `Zähler in ${e}`], ...(a.vertrag ? [] : [["fuellstand", `Füllstand in ${a.e}`] as [string, string]]), ["hand", a.vertrag ? "Ablesen von Hand" : "Füllstand von Hand ablesen"], ["laufzeit", "Laufzeit des Kessels"], ...(a.v === "fernwaerme" ? [] : [["leistung", "Leistung des Brenners"] as [string, string]])]} onChange={(v) => { const neu = v === "leistung" ? { label: "Brenner", unit: "%" } : { label: "Zählerstand", unit: e }; set({ bsMessung: v, ...(!["zaehler", "fuellstand", "leistung"].includes(v) ? {} : hi < 0 ? { fields: [{ metric: "info" as const, jsonPath: "", ...neu, zweck: "haupt" as const }, ...l] } : (v === "leistung") !== (mess === "leistung") ? { fields: haupt({ ...neu, jsonPath: "", valueType: "number" }) } : {}) }); }} />
+    {a.v === "gas" && mess === "zaehler" && <WahlFeld label="Der Zähler zählt in" wert={e} optionen={[["m³", "m³"], ["kWh", "kWh"]]} hinweis={e === "kWh" ? "üblich bei Zählern in der Heizung" : undefined} onChange={(v) => set({ bsEinheit: v === "kWh" ? "kwh" : undefined, fields: haupt({ unit: v }) })} />}
     <WahlFeld label="Kessel" wert={(s.bsErzeuger as string) ?? ""} optionen={[["", "keiner"], ...kessel.map((q) => [q.id, q.label] as [string, string])]} hinweis={kessel.length ? "liefert Laufzeit, Betriebsart und Wärmezähler" : "Erscheint hier, wenn bei einem Verbraucher unter „Warmwasser“ Gas, Öl oder Fernwärme gewählt ist"} onChange={(v) => set({ bsErzeuger: v || undefined })} />
     {(mess === "laufzeit" || (mess === "leistung" && feld?.unit !== "W")) && <ZahlFeld label={mess === "laufzeit" ? "Leistung des Brenners" : "Größte Leistung des Brenners"} einheit="kW" min={0.1} wert={z("bsLeistungKw")} hinweis={mess === "laufzeit" ? "Brennstoffleistung im üblichen Betrieb" : "gilt bei 100 %, steht auf dem Typenschild als Wärmebelastung"} onChange={o("bsLeistungKw")} />}
+    {["gas", "fluessiggas"].includes(a.v) && !["laufzeit", "leistung"].includes(mess) && <ZahlFeld label="Größte Leistung des Brenners" einheit="kW" min={0.1} wert={z("bsLeistungKw")} platzhalter="20" hinweis="für die Flamme in der Liveansicht" onChange={o("bsLeistungKw")} />}
+    {mitMin && <ZahlFeld label="Kleinste Leistung des Brenners" einheit="kW" min={0.1} wert={z("bsMinKw")} hinweis={mess === "leistung" ? "steht im Datenblatt. Weniger rechnet FLUX nie, solange der Brenner läuft" : "steht im Datenblatt, für die Flamme in der Liveansicht"} onChange={o("bsMinKw")} />}
     {a.kwh != null && <ZahlFeld label={`Energie je ${a.e === "l" ? "Liter" : "Kilogramm"}`} einheit="kWh" min={0.1} wert={z("bsKwhJe")} platzhalter={String(a.kwh).replace(".", ",")} onChange={o("bsKwhJe")} />}
     {a.v !== "fernwaerme" && <ZahlFeld label="Nutzungsgrad" einheit="%" min={1} max={110} wert={z("bsNutzungsgrad")} platzhalter={String(a.grad)} hinweis="Anteil, der als Wärme ankommt. Mit einem Wärmezähler am Kessel nicht nötig" onChange={o("bsNutzungsgrad")} />}
+    {jaNein.length > 0 && <WahlFeld label="Warmwasserbetrieb meldet" wert={String(jaNein.find(({ f }) => f.zweck === "wwBetrieb")?.i ?? "")} optionen={[["", "kein Messwert"], ...jaNein.map(({ f, i }) => [String(i), f.label || f.jsonPath] as [string, string])]} hinweis="trennt Heizung und Warmwasser" onChange={(v) => set({ fields: v === "" ? l.map((f) => { const { zweck, ...rest } = f; return zweck === "wwBetrieb" ? rest : f; }) : setzeZweck(l, Number(v), "wwBetrieb") })} />}
     <ZahlFeld label="Anteil für Warmwasser" einheit="%" min={0} max={100} wert={z("bsWwAnteil")} hinweis="leer: FLUX ermittelt ihn, soweit möglich" onChange={o("bsWwAnteil")} />
     <ZahlFeld label="CO₂" einheit="g/kWh" min={0} wert={z("bsCo2")} platzhalter={String(a.co2)} hinweis={a.v === "fernwaerme" ? "besser der Wert deines Versorgers" : undefined} onChange={o("bsCo2")} />
     <ZahlFeld label="Wartung und Schornsteinfeger" einheit="€ im Jahr" min={0} wert={z("bsWartungJahr")} onChange={o("bsWartungJahr")} />
   </Formular>
+    {(l.some((f) => f.zweck === "modulation") || (mess === "leistung" && feld?.unit === "%")) && <><div><Haken an={s.bsNullIstMin === true} onChange={(v) => set({ bsNullIstMin: v || undefined })} label="0 % Modulation heißt kleinste Stufe, nicht aus" /></div>
+      {s.bsNullIstMin === true && !l.some((f) => f.zweck === "brenner") && <Hinweisbox>Ordne noch einen Wert „Brenner an oder aus“ zu. Sonst erkennt FLUX nicht, ob der Brenner bei 0 % läuft.</Hinweisbox>}</>}
+    {["gas", "fluessiggas"].includes(a.v) && <div><Haken an={s.bsBrennwert !== false} onChange={(v) => set({ bsBrennwert: v ? undefined : false })} label="Brennwertgerät, das Abgas kondensiert (für die Liveansicht)" /></div>}
+    {mitMin && Number(s.bsMinKw) > 0 && Number(s.bsMinKw) >= (Number(s.bsLeistungKw) || 20) && <Hinweisbox>Die kleinste Leistung muss unter der größten liegen.</Hinweisbox>}
     {mess === "laufzeit" && !k && <Hinweisbox>Wähle den Kessel. FLUX rechnet mit den Zeiten, in denen er Strom für Brenner und Pumpe braucht.</Hinweisbox>}
     {mess === "hand" && <p className="ui-neben">Die abgelesenen Stände trägst du auf der Seite <a href="#/brennstofftarif">Brennstofftarif</a> ein.</p>}
-    {["zaehler", "fuellstand"].includes(mess) && feld && <p className="ui-neben">Der erste Messwert unten muss in {e} ankommen. Liefert das Gerät etwas anderes, etwa Impulse, Prozent oder MWh, rechnet der Faktor des Feldes um.{ausHa && " Weitere Messwerte, etwa Vorlauf oder Warmwasser, erscheinen in der Liveansicht."}</p>}
-    {mess === "leistung" && <><p className="ui-neben">Der erste Messwert unten ist die Leistung in W, die Modulation in % oder ein Zustand an und aus. FLUX schätzt daraus den Verbrauch. Weitere Messwerte erscheinen in der Liveansicht.</p>{feld?.unit !== "W" && !(Number(s.bsLeistungKw) > 0) && <Hinweisbox>Ohne die Leistung des Brenners kann FLUX keinen Verbrauch berechnen.</Hinweisbox>}</>}
+    {["zaehler", "fuellstand"].includes(mess) && feld && <p className="ui-neben">Der Messwert mit der Bedeutung „Verbrauch“ muss in {e} ankommen. Liefert das Gerät etwas anderes, etwa Impulse, Prozent oder MWh, rechnet der Faktor des Feldes um.{" "}Welche Werte Vorlauf, Rücklauf oder Warmwasser sind, wählst du {ausHa ? "oben" : "beim Feld unter „Bedeutung“"}. Daraus zeichnet FLUX die Liveansicht.</p>}
+    {mess === "leistung" && <><p className="ui-neben">Der Messwert mit der Bedeutung „Verbrauch“ ist hier die Leistung in W, die Modulation in % oder ein Zustand an und aus. FLUX schätzt daraus den Verbrauch. Ordne auch Vorlauf und Rücklauf zu, dann zeichnet FLUX die Liveansicht.</p>{feld?.unit !== "W" && !(Number(s.bsLeistungKw) > 0) && <Hinweisbox>Ohne die Leistung des Brenners kann FLUX keinen Verbrauch berechnen.</Hinweisbox>}</>}
   </>);
 }
 
-// Feste Plätze für Werte aus Home Assistant, statt Felder von Hand zu benennen.
+// Feste Plätze für Werte aus Home Assistant. Jeder Platz legt die Bedeutung seines Werts fest.
 function HaPlaetze({ s, set, plaetze }: { s: Quelle; set: Setzen; plaetze: Platz[] }) {
   return (<><Titel>Werte aus Home Assistant</Titel><p className="ui-neben">Fülle aus, was dein Gerät liefert. Tippe einen Namen ein und wähle aus der Liste.</p>
-    <Formular>{plaetze.map((p) => <EntitaetFeld key={p.l} breit label={p.l} hinweis={p.tipp} wert={s.fields?.find((f) => f.label === p.l)?.jsonPath ?? ""} onChange={(id, e) => set({ fields: setzePlatz(s.fields ?? [], p, id, e) })}
-      passt={(e) => (p.l === "Standort" ? e.id.startsWith("device_tracker.") : p.unit ? [p.unit, ...(p.auch ?? [])].includes(e.einheit) || (p.unit === "Hz" && e.id.startsWith("binary_sensor.")) : p.typ === "bool" ? /^(on|off)$/.test(e.wert) : !e.einheit && !e.id.startsWith("device_tracker."))} />)}</Formular></>);
+    <Formular>{plaetze.map((p) => <EntitaetFeld key={p.l} breit label={p.l} hinweis={p.tipp} wert={s.fields?.[platzIndex(s.fields, p)]?.jsonPath ?? ""} onChange={(id, e) => set({ fields: setzePlatz(s.fields ?? [], p, id, e) })}
+      passt={(e) => (p.z === "standort" ? e.id.startsWith("device_tracker.") : p.unit ? [p.unit, ...(p.auch ?? [])].includes(e.einheit) || (p.unit === "Hz" && e.id.startsWith("binary_sensor.")) : p.typ === "bool" ? /^(on|off)$/.test(e.wert) : !e.einheit && !e.id.startsWith("device_tracker."))} />)}</Formular></>);
 }
 
 function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
@@ -186,6 +196,7 @@ export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaend
       {s.role === "brennstoff" && <Brennstoff s={s} set={set} alle={alle} />}
       {s.role === "waterTank" && <Tank s={s} set={set} />}
       {wp && <Waermepumpe s={s} set={set} />}
+      {s.role === "ccuHub" && <FuehlerOrte s={s} set={set} />}
       {felder && <><Titel>{plaetze ? "Alle Messwerte" : "Messwerte"}</Titel><Felder s={s} set={set} test={test} /></>}
 
       {(s.role === "consumer" || (s.fields ?? []).some((x) => x.metric === "heatTotal")) && s.deviceType !== "car" && !s.subordinateOf && <Warmwasser s={s} set={set} alle={alle} />}

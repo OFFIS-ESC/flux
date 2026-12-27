@@ -5,7 +5,7 @@
 // Zuwachs der gespeicherten Wärme von der Sonne. Dazu kommt, was der Speicher in dieser Zeit an den Raum verliert.
 // Wird währenddessen gezapft oder heizt ein anderes Gerät mit, sagt der Speicher nichts über die Sonne aus. Solche
 // Viertelstunden bekommen den Mittelwert der nächsten brauchbaren davor und danach.
-import { plusTage } from "./brennstoff.js";
+import { plusTage, wwViertelstunden, wwZaehler } from "./brennstoff.js";
 import * as db from "./db.js";
 import { erzeuger, speicher, speicherKwh, type WwGeraet } from "./warmwasser.js";
 import { warmwasserAktivitaet } from "./wwkpi.js";
@@ -20,7 +20,7 @@ export const kannSchaetzen = (g: WwGeraet, s = speicher()): boolean => g.art ===
 
 // Geschätzte Wärme eines Tages in kWh. `null`: Die Pumpe lief, aber es gibt keine brauchbaren Temperaturen.
 export function solarWaermeTag(g: WwGeraet, tag: string, heute: string): number | null {
-  const s = speicher(), alle = erzeuger(), stand = JSON.stringify([s.formel, s.liter, alle.map((x) => [x.id, x.art, x.abW, x.aktiv])]); if (stand !== cacheStand || cache.size > 20_000) { cache.clear(); cacheStand = stand; }
+  const s = speicher(), alle = erzeuger(), stand = JSON.stringify([s.formel, s.liter, alle.map((x) => [x.id, x.art, x.abW, x.aktiv]), wwZaehler().map((z) => z.id)]); if (stand !== cacheStand || cache.size > 20_000) { cache.clear(); cacheStand = stand; }
   const key = `${g.id}|${tag}`, c = tag < heute ? cache.get(key) : undefined; if (c != null) return Number.isNaN(c) ? null : c;
   const w = rechne(g, tag, alle, s); if (tag < heute) cache.set(key, w ?? NaN); return w;
 }
@@ -32,6 +32,7 @@ function rechne(g: WwGeraet, tag: string, alle: WwGeraet[], s: ReturnType<typeof
   // Andere Geräte, die gerade auch in den Speicher heizen. Der Heizstab lässt sich abziehen, sein Strom wird zu Wärme.
   const stab = new Map<number, number>(), fremd = new Set<number>();
   for (const e of alle) if (e.id !== g.id && e.aktiv && !e.ueberModus) for (const q of db.getConsumerViertelstunden(e.id, von, bis)) if (q.verbrauch * 4000 > e.abW) { const ms = Date.parse(q.ts); if (e.art === "heizstab") stab.set(ms, (stab.get(ms) ?? 0) + q.verbrauch); else fremd.add(ms); }
+  for (const z of wwZaehler()) for (const q of wwViertelstunden(z, von, bis)) fremd.add(Date.parse(q.ts));
   if (alle.some((e) => e.ueberModus && e.aktiv)) for (const i of warmwasserAktivitaet(`${tag}T00:00:00`, `${tag}T23:59:59`).wp ?? []) { const a = Date.parse(i.von), b = Date.parse(i.bis); for (const ms of an) if (b > ms - VS && a < ms) fremd.add(ms); }
   const wert = new Map<number, number | null>();
   for (const ms of [...an].sort((a, b) => a - b)) {

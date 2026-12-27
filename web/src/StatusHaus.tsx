@@ -70,10 +70,10 @@ function Homematic({ melde }: { melde: Melde }) {
   };
   const gruppen = art("shutter", (d) => !!d.istGruppe), einzeln = art("shutter", (d) => !d.istGruppe), schloesser = art("lock"), schalter = art("switch"), dimmer = art("dimmer"), kontakte = art("contact"), offen = kontakte.filter((d) => d.wert === true);
   // Raumklima: Temperatur, Sollwert und Feuchte eines Sensors in eine Zeile.
-  const klima = new Map<string, { raum: string; t?: number; soll?: number; f?: number }>();
-  for (const d of liste) if (["temperature", "climate", "humidity"].includes(d.kind) && typeof d.wert === "number") { const k = `${d.room ?? ""}|${d.name}`, x = klima.get(k) ?? { raum: d.room || (/außen/i.test(d.name) ? "Außen" : d.name) }; if (d.kind === "temperature") x.t = d.wert; else if (d.kind === "climate") x.soll = d.wert; else x.f = d.wert; klima.set(k, x); }
+  const klima = new Map<string, { raum: string; t?: number; soll?: number; f?: number; v?: number }>();
+  for (const d of liste) if (["temperature", "climate", "humidity", "valve"].includes(d.kind) && typeof d.wert === "number") { const k = `${d.room ?? ""}|${d.name}`, x = klima.get(k) ?? { raum: d.room || d.name }; if (d.kind === "temperature") x.t = d.wert; else if (d.kind === "climate") x.soll = d.wert; else if (d.kind === "valve") x.v = d.einheit === "%" ? d.wert : d.wert * 100; else x.f = d.wert; klima.set(k, x); }
   const raeume = [...klima.values()].sort((a, b) => a.raum.localeCompare(b.raum, "de"));
-  const rest = liste.filter((d) => !["shutter", "lock", "switch", "dimmer", "contact", "temperature", "climate", "humidity"].includes(d.kind)).sort(raumSort);
+  const rest = liste.filter((d) => !["shutter", "lock", "switch", "dimmer", "contact", "temperature", "climate", "humidity", "valve"].includes(d.kind)).sort(raumSort);
   const autos: Array<{ id: string; name: string; aktiv: boolean; zuletzt?: number }> = Object.values(extra?.automatisierungen ?? {}).flat() as any;
   return (
     <>
@@ -101,8 +101,8 @@ function Homematic({ melde }: { melde: Melde }) {
         {gruppen.map(rollladen)}
         {einzeln.length > 0 && (gruppen.length > 0 ? <Klapp titel={`Einzelne Rollläden (${einzeln.length})`}>{einzeln.map(rollladen)}</Klapp> : einzeln.map(rollladen))}
       </Karte>}
-      {raeume.length > 0 && <Karte titel="Raumklima"><div className="ui-tabrahmen"><table className="ui-tab"><thead><tr><th scope="col">Raum</th><th scope="col">jetzt</th><th scope="col">Soll</th><th scope="col">Feuchte</th></tr></thead>
-        <tbody>{raeume.map((r, i) => <tr key={i}><th scope="row">{r.raum}</th><td>{r.t != null ? `${nf(r.t, 1)} °C` : "–"}</td><td>{r.soll != null ? `${nf(r.soll, 1)} °C` : "–"}</td><td>{r.f != null ? `${nf(r.f, 0)} %` : "–"}</td></tr>)}</tbody></table></div></Karte>}
+      {raeume.length > 0 && <Karte titel="Raumklima"><div className="ui-tabrahmen"><table className="ui-tab"><thead><tr><th scope="col">Raum</th><th scope="col">jetzt</th><th scope="col">Soll</th><th scope="col">Feuchte</th>{raeume.some((r) => r.v != null) && <th scope="col">Ventil</th>}</tr></thead>
+        <tbody>{raeume.map((r, i) => <tr key={i}><th scope="row">{r.raum}</th><td>{r.t != null ? `${nf(r.t, 1)} °C` : "–"}</td><td>{r.soll != null ? `${nf(r.soll, 1)} °C` : "–"}</td><td>{r.f != null ? `${nf(r.f, 0)} %` : "–"}</td>{raeume.some((x) => x.v != null) && <td>{r.v != null ? `${nf(r.v, 0)} %` : "–"}</td>}</tr>)}</tbody></table></div></Karte>}
       {(schalter.length > 0 || dimmer.length > 0 || rest.length > 0 || autos.length > 0) && <Karte titel="Weitere Geräte">
         {schalter.map((d) => <Klappzeile key={d.id} name={d.name} neben={d.room} rechts={<Schalter an={typeof d.wert === "boolean" ? d.wert : null} label={d.name} onChange={(v) => schalte(d, v)} />} />)}
         {dimmer.map((d) => <Klappzeile key={d.id} name={d.name} neben={d.room} wert={typeof d.wert === "number" ? `${nf(d.wert, 0)} %` : "–"} />)}

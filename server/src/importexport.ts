@@ -26,6 +26,7 @@
 //   "sections": { "<bereich>": <daten>, ... }
 // }
 
+import { uebernimmAlt } from "./zuordnung.js";
 import * as db from "./db.js";
 import { starteEingang } from "./homeassistant/eingang.js";
 import { starteHomeAssistant } from "./homeassistant.js";
@@ -263,6 +264,7 @@ function applySection(
   switch (key) {
     case "quellen": {
       if (!Array.isArray(data)) break;
+      data = uebernimmAlt(data).quellen; // Export aus der Zeit vor v778
       let next: any[];
       if (mode === "replace") {
         next = data;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { HEISHA_ZWECK } from "./zuordnung.js";
+
 // Katalog der HeishaMon-Datenpunkte (Panasonic Aquarea, H/J/K/L/M-Serie).
 // Namen, Einheiten und Beschreibungen nach der offiziellen MQTT-Topics.md des
 // HeishaMon-Projekts. Das /json-Format liefert die Werte im Array "heatpump" als
@@ -125,13 +127,13 @@ export const HEISHA_CATALOG: HeishaPoint[] = [
 
 // Baut die fields-Liste (für den Abruf) aus einer Auswahl von HeishaMon-Namen.
 // Extra-Topics (…_Extra) liegen unter "extra/" statt "heatpump[Name=…]".
-export function heishaFieldsFromNames(names: string[]): Array<{ metric: string; jsonPath: string; label: string; unit: string; valueType?: string }> {
-  const out: Array<{ metric: string; jsonPath: string; label: string; unit: string; valueType?: string }> = [];
+export function heishaFieldsFromNames(names: string[]): Array<{ metric: string; jsonPath: string; label: string; unit: string; valueType?: string; zweck?: string }> {
+  const out: Array<{ metric: string; jsonPath: string; label: string; unit: string; valueType?: string; zweck?: string }> = [];
   for (const n of names) {
     const p = HEISHA_CATALOG.find((x) => x.name === n);
     if (!p) continue;
     const metric = p.valueType === "string" ? "info" : p.unit === "°C" ? "temperature" : p.unit === "W" ? "power" : "info";
-    out.push({ metric, jsonPath: `heatpump[Name=${n}].Value`, label: p.label, unit: p.unit, valueType: p.valueType });
+    out.push({ metric, jsonPath: `heatpump[Name=${n}].Value`, label: p.label, unit: p.unit, valueType: p.valueType, ...(HEISHA_ZWECK[n] ? { zweck: HEISHA_ZWECK[n] } : {}) });
   }
   return out;
 }

@@ -4,8 +4,7 @@
 // Schnittstellen für PV-Anlagen, Prognose, Wetter und Ladeplaner.
 
 import { Router } from "express";
-import { getAllAirStates } from "../airsensor.js";
-import { getAllHubSubDevices } from "../ccu.js";
+import { aussenLuft } from "../raeume.js";
 import * as db from "../db.js";
 import { eigeneLadungen, ladeplanerConfigLesen, ladungenAusPlaner, loescheLadung, speichereLadung, ladeplanerConfigSpeichern, loesePlan } from "../ladeplaner.js";
 import { getPvCurrentSlot, getSources } from "../poller.js";
@@ -113,23 +112,7 @@ router.get("/api/pvanlagen/standort", (_req, res) => {
 function getGemesseneTageswerte(tag: string): { temp: number | null; humidity: number | null } {
   const heute = isoToday();
   if (tag !== heute) return { temp: null, humidity: null };
-  let temp: number | null = null, humidity: number | null = null;
-  try {
-    // Außentemperatur aus einem Luftsensor (airsensor), erster mit Temperaturwert.
-    for (const a of getAllAirStates()) { if (typeof a.temperature === "number") { temp = a.temperature; break; } }
-  } catch { /* ignore */ }
-  try {
-    // Außenfeuchte aus der CCU (Homematic): ein humidity-Gerät, dessen Name/Raum auf
-    // "außen"/"outdoor" hindeutet.
-    for (const dev of getAllHubSubDevices() as any[]) {
-      if (dev.kind !== "humidity") continue;
-      const name = `${dev.name ?? ""} ${dev.room ?? ""}`.toLowerCase();
-      if (!/au(ss|ß)en|outdoor|garten|terrasse/.test(name)) continue;
-      const w = typeof dev.wert === "number" ? dev.wert : null;
-      if (w != null) { humidity = w; break; }
-    }
-  } catch { /* ignore */ }
-  return { temp, humidity };
+  const a = aussenLuft(); return { temp: a.temp, humidity: a.feuchte };
 }
 
 // Prüft, ob eine Wetter-Quelle (Rolle "weather") mit brauchbarer Konfiguration da ist.

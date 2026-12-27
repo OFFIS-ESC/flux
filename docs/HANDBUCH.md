@@ -110,7 +110,9 @@ eingreifen und benachrichtigen:
   ob er Warmwasser erzeugt und ab welcher Leistung er läuft: Wärmepumpe, Heizstab,
   Solarthermie, Gas, Öl, Fernwärme oder etwas anderes. Die gelieferte Wärme kennt FLUX
   von der Wärmepumpe oder mit einem Feld „Wärmezähler“. Bei der Solarthermie schätzt FLUX sie
-  sonst aus der Erwärmung des Speichers, während die Solarpumpe läuft.
+  sonst aus der Erwärmung des Speichers, während die Solarpumpe läuft. Ein Brennstoffzähler
+  zählt von selbst dazu, wenn er Warmwasserbetrieb meldet. Tage, Laufzeit, Wärme und Kosten
+  enthalten dann nur den Teil für Warmwasser.
 
 **Brennstoffe.** Gas, Flüssiggas, Heizöl, Pellets und Fernwärme erfasst eine Quelle mit der
 Rolle „Brennstoffzähler“. Den Verbrauch liefert ein Zähler, ein Füllstand, die Laufzeit des
@@ -565,6 +567,20 @@ Nur wenige technische Grundwerte stehen in `server/src/config.ts` (Server-Port,
 Mindest-Pollintervall, Standard-Strompreis). Geräte-IPs gehören **nicht** hierher,
 sondern in die Quellen-Konfiguration.
 
+### Bedeutung der Messwerte
+
+FLUX leitet aus Bezeichnungen nichts ab. Was ein Wert ist, wählst du ausdrücklich:
+
+- Beim Feld einer Quelle unter *Messgröße* und, wo es sie gibt, unter *Bedeutung*, etwa *Vorlauftemperatur*, *oben im
+  Speicher* oder *Verbrauch*. Ein Wert ohne Bedeutung wird nur angezeigt.
+- Bei HeishaMon steht die Bedeutung durch die festen Kennungen der Messwerte fest.
+- Bei einer Zentrale (CCU3, HCU, Home Assistant) unter *Fühler innen und außen*. Ohne Angabe zählt ein Fühler weder zur
+  Raumtemperatur noch als Außenfühler. Beim Luftsensor wählst du, ob er draußen hängt.
+- Ob ein Gerät Warmwasser erzeugt, etwa eine Solarthermie, unter *Warmwasser*.
+
+Bis Version 777 hat FLUX einen Teil davon am Namen erkannt. Beim ersten Start mit Version 778 trägt es die bisherigen
+Ergebnisse einmalig in die Quellen ein, damit alles weiterläuft. Unter *Protokoll* steht, welche Quellen das betrifft.
+
 ## Automatisierung, Speicher-Steuerung & Betrieb
 
 **Regeln mit Bedingungen und Aktionen.** Unter *Automatisierung* lassen sich
@@ -772,9 +788,12 @@ Energie-Dashboard oder später im Abschnitt *Vergangene Werte*.
 **Nur Zählerstand oder nur Leistung:** Meldet ein Gerät nur Kilowattstunden, mittelt FLUX die Leistung daraus. Zum
 Regeln reicht das nicht. Meldet Netz, PV oder Speicher nur eine Leistung, führt FLUX einen eigenen Zählerstand.
 
-**Wärmepumpe, Wallbox und Auto:** FLUX erkennt sie am Namen und an ihren Werten und schlägt die passende Rolle vor.
-Prüfe die Zuordnung danach bei der Quelle unter *Werte aus Home Assistant*, die Hersteller benennen ihre Werte sehr
-unterschiedlich.
+**Zuordnung:** FLUX schlägt nach Name, Einheit und Art vor, welcher Sensor welcher Wert ist, und zeigt das vor dem
+Anlegen an. Prüfe es dort, *Zuordnung ändern* wählt andere Sensoren. Danach gilt nur noch diese Auswahl. Benennst du
+eine Quelle, ein Feld oder einen Raum um, ändert sich an den Auswertungen nichts.
+
+**Wärmepumpe, Wallbox und Auto:** FLUX schlägt die passende Rolle vor. Die Zuordnung änderst du später bei der Quelle
+unter *Werte aus Home Assistant*.
 
 - *Wärmepumpe:* Für die Arbeitszahl braucht FLUX den Stromverbrauch und dazu die thermische Heizleistung oder einen
   Wärmezähler. Fehlt ein Sensor am Kompressor, gilt er ab 200 W Leistungsaufnahme als laufend.
@@ -786,17 +805,31 @@ unterschiedlich.
 Bewegungsmelder, Thermostate und Raumfühler aus. Sie stehen danach unter *Status, Haus*, in Regeln und bei den Kacheln.
 
 - Vorgeschlagen wird, was eindeutig ist. Schalter wählst du selbst, denn manche sind in Home Assistant nur Einstellungen.
-- Raumfühler schlägt FLUX vor, wenn sie dort einem Raum zugeordnet sind.
+- Raumfühler schlägt FLUX vor, wenn sie dort einem Raum zugeordnet sind. Bei jedem Fühler steht, ob er als *Raum* oder
+  *außen* zählt. Prüfe das vor dem Speichern.
+- Meldet ein Thermostat die Öffnung seines Ventils, wählst du den Sensor dazu bei der Quelle unter *Ventile der Heizkörper*.
 - Bindet FLUX Homematic oder Hue schon direkt an, sind deren Geräte nicht vorgewählt. Sonst kämen sie doppelt.
 - Bei Rollläden bedeutet 100 % in FLUX geschlossen, in Home Assistant offen. FLUX rechnet das um.
 - Wird eine Entität in Home Assistant umbenannt, wähle sie hier neu aus und prüfe Regeln und Kacheln.
 
 **Gas-, Öl- und Pelletheizung:** Am einfachsten geht es im Einrichtungsassistenten, Schritt *Heizung*, oder über
-*Geräte hinzufügen*. Der erste Messwert ist der Zähler in m³, Litern, kg oder bei Gas auch kWh. Am genauesten ist einer,
+*Geräte hinzufügen*. Der Messwert mit der Bedeutung *Verbrauch* ist der Zähler in m³, Litern, kg oder bei Gas auch kWh. Am genauesten ist einer,
 der nicht jeden Tag neu beginnt. Kennt Home Assistant nur den Brenner, wähle *Leistung des Brenners* und trage die
-Leistung des Kessels ein. FLUX schätzt den Verbrauch dann aus der Modulation in % oder aus an und aus. Weitere
-Messwerte wie Vorlauf oder Rücklauf erscheinen in der Liveansicht. Ein Zustand an oder aus, dessen Bezeichnung
-„Warmwasser“ enthält, trennt den Verbrauch für Heizung und Warmwasser.
+größte und kleinste Leistung des Kessels ein. FLUX schätzt den Verbrauch dann aus der Modulation in % oder aus an und aus.
+Weniger als die kleinste Leistung rechnet FLUX dabei nie, solange der Brenner läuft. 0 % gilt als aus. Meldet dein Kessel
+0 % auf kleinster Stufe, setze den Haken *0 % Modulation heißt kleinste Stufe* und ordne den Zustand *Brenner* zu. Weitere
+Messwerte wie Vorlauf oder Rücklauf erscheinen in der Liveansicht. Ein Zustand an oder aus,
+den du unter *Warmwasserbetrieb meldet* auswählst, trennt den Verbrauch für Heizung und Warmwasser. Der Brennstoffzähler erscheint dann auch auf der Seite *Warmwasser* als Erzeuger, ein eigenes
+Gerät für den Kessel brauchst du dafür nicht. Der Speicher ist eine zweite Quelle mit der Rolle *Warmwasserspeicher*.
+
+**Schema der Gasheizung:** Kennt FLUX bei Gas oder Flüssiggas zusätzlich Vorlauf, Rücklauf oder Modulation, zeichnet
+die *Liveansicht* den Kessel mit Flamme, Wärmetauscher, Warmwasserspeicher und Heizkörpern. Welcher Messwert
+was ist, wählst du bei der Quelle: aus Home Assistant unter *Werte aus Home Assistant*, sonst beim Feld unter *Bedeutung*. Fehlt ein Wert, bleibt dieser Teil leer. Die Räume stammen von
+den Thermostaten deiner Zentralen. Die Prozentzahl am Heizkörper ist die gemeldete Öffnung des Ventils. Auf die Wassermenge
+schließt FLUX daraus nicht, denn Ventile öffnen nicht linear. Wirkungsgrad, Kondensat und die gesamte Wassermenge sind
+geschätzt. Ob es ein Brennwertgerät ist und wie viel es leistet, steht beim Brennstoffzähler. Die *Vorführung* zeigt einen
+erfundenen Wintertag im Zeitraffer. Heizt daneben eine Wärmepumpe mit HeishaMon, wechselst du oben auf der Seite zwischen
+*Wärmepumpe* und *Gasheizung*.
 
 Ein Gerät, das FLUX direkt erreicht, bindest du besser direkt an. Dann läuft es auch ohne Home Assistant. Für die
 Regelung von Speichern gilt das besonders: Meldet der Netzzähler länger als 30 Sekunden nichts Neues, hält FLUX

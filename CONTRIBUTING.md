@@ -30,6 +30,8 @@ Es steht in `server/src/demoHaus.ts`.
 | `ctBalancer.ts`, `marstek*.ts`, `zendure.ts` | Batteriespeicher |
 | `eebus.ts`, `lpcMonitor.ts`, `lppControl.ts` | Vorgaben des Netzbetreibers |
 | `stoerungen.ts`, `poller/pruefung.ts` | Störungen melden, regelmäßige Prüfung |
+| `zuordnung.ts` | Welcher Messwert was bedeutet (`zweck`). Auswertungen fragen immer danach und nie nach der Bezeichnung eines Felds, einer Quelle oder eines Raums |
+| `raeume.ts` | Räume, Raumtemperatur und Außenluft aus den Fühlern der Zentralen |
 | `homeassistant.ts`, `homeassistant/` | Werte an Home Assistant senden, Geräte von dort nutzen (`eingang.ts`), Befehle von dort (`bedienung.ts`), Betrieb als App (`app.ts`, Vorlage in `homeassistant-app/`) |
 | `fetcher.ts` und je Gerät eine Datei | Geräte auslesen |
 

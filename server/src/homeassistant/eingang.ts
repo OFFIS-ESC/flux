@@ -9,7 +9,7 @@
 // Geschaltet werden nur Schalter, Licht, Lüfter und Hilfsschalter, die eine Quelle
 // ausdrücklich nennt. Schlösser, Alarmanlagen und Tore bleiben außen vor.
 
-import { erkenne, felderFuer, hinweisFuer, ROLLE } from "./geraetearten.js";
+import { erkenne, felderFuer, hinweisFuer, ROLLE, kesselZweck } from "./geraetearten.js";
 import { ALS_APP, DEMO } from "../config.js";
 import { APP_WS, appToken } from "./app.js";
 import * as db from "../db.js";
@@ -21,7 +21,7 @@ export interface EinKonfig { an: boolean; adresse: string; token: string }
 export const einKonfig = (): EinKonfig => { try { return { an: false, adresse: "", token: "", ...JSON.parse(db.getSettingRaw("haEingang") || "{}") }; } catch { return { an: false, adresse: "", token: "" }; } };
 // In der App genügt es, die Verbindung einzuschalten. Eine eingetragene Adresse hat Vorrang.
 const ziel = (k: EinKonfig): { url: string; token: string } => (ALS_APP && !k.adresse ? { url: APP_WS, token: appToken() } : { url: wsUrl(k.adresse), token: k.token });
-interface Zustand { entity_id: string; state: string; attributes: Record<string, any>; last_updated: string; am?: number }
+export interface Zustand { entity_id: string; state: string; attributes: Record<string, any>; last_updated: string; am?: number }
 interface Eintrag { entity_id: string; platform: string; unique_id?: string; device_id: string | null; area_id: string | null; entity_category?: string | null; hidden_by?: string | null; disabled_by?: string | null; name?: string | null; original_name?: string | null }
 
 const SCHALTBAR = new Set(["switch", "light", "input_boolean", "fan"]);
@@ -115,7 +115,7 @@ function erklaereWs(m: string): { text: string; tun?: string } {
 // Alles auf die Einheiten bringen, mit denen FLUX rechnet.
 const UM: Record<string, [string, number, number?]> = { kW: ["W", 1000], MW: ["W", 1e6], mW: ["W", 0.001], Wh: ["kWh", 0.001], MWh: ["kWh", 1000], GWh: ["kWh", 1e6], mV: ["V", 0.001], mA: ["A", 0.001], L: ["m³", 0.001], l: ["m³", 0.001], "°F": ["°C", 5 / 9, -32], mi: ["km", 1.609344] };
 export function normiert(wert: number, einheit?: string): { wert: number; einheit: string } { const u = einheit ? UM[einheit] : undefined; return u ? { wert: (wert + (u[2] ?? 0)) * u[1], einheit: u[0] } : { wert, einheit: einheit ?? "" }; }
-const fehlt = (z?: Zustand) => !z || z.state === "unavailable" || z.state === "unknown";
+export const fehlt = (z?: Zustand) => !z || z.state === "unavailable" || z.state === "unknown";
 // Werte, die FLUX selbst nach Home Assistant geschickt hat, nie wieder einlesen: Sie würden doppelt zählen.
 const eigen = (id: string) => { const e = v?.register.get(id); return e?.platform === "mqtt" && String(e.unique_id ?? "").startsWith(`flux_${instanz()}_`); };
 
@@ -152,7 +152,7 @@ export function leseHa(src: SourceConfig): { src: SourceConfig; doc: Record<stri
 }
 // Standort eines Autos. Ohne GPS kennt Home Assistant nur „zuhause“ oder „unterwegs“.
 export function haStandort(src: SourceConfig): { lat: number; lon: number } | null {
-  const a = v?.zustaende.get((src.fields ?? []).find((f) => f.label === "Standort")?.jsonPath ?? "")?.attributes, lat = Number(a?.latitude), lon = Number(a?.longitude);
+  const a = v?.zustaende.get((src.fields ?? []).find((f) => f.zweck === "standort")?.jsonPath ?? "")?.attributes, lat = Number(a?.latitude), lon = Number(a?.longitude);
   return a?.latitude != null && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
 }
 // Alter der Leistungsmessung in ms. Home Assistant meldet nur Änderungen. Ob ein Wert noch
@@ -216,10 +216,12 @@ export function schlageVor(alle: HaEntitaet[]): Vorschlag[] {
     const kBrenner = kessel && !kZaehler ? sensor.find((e) => e.einheit === "%" && /modul|burner|brenner/i.test(text(e))) ?? l.find((e) => e.id.startsWith("binary_sensor.") && /burner|brenner|flame|flamme/i.test(text(e))) : undefined, haupt = kZaehler ?? kBrenner;
     let bs: Partial<SourceConfig> = {};
     if (haupt) {
+      // Vorschlag, welcher Wert was bedeutet. Der Nutzer sieht ihn beim Hinzufügen als „Bedeutung“ und kann ihn ändern.
+      const mitVorschlag = (x: SourceConfig["fields"][number], t: string) => { const z = kesselZweck(t, x.unit, x.valueType === "bool"); return z && !felder.some((y) => y !== x && y.zweck === z) ? { ...x, zweck: z } : x; };
       const kurz = (e: HaEntitaet) => e.name.replace(name, "").trim() || e.name, an = haupt.id.startsWith("binary_sensor.");
-      rolle = "brennstoff"; rolleText = "Heizkessel"; felder.push({ ...f("info", haupt.id, kZaehler ? "Zählerstand" : an ? "Brenner" : "Modulation", haupt.einheit), ...(an ? { valueType: "bool" as const } : {}) });
-      for (const e of sensor.filter((x) => x !== haupt && (x.klasse === "temperature" || (x.einheit === "%" && /modul/i.test(text(x))) || x.klasse === "pressure")).slice(0, 8)) felder.push(f("info", e.id, kurz(e), e.einheit));
-      for (const e of l.filter((x) => x !== haupt && x.id.startsWith("binary_sensor.") && /burner|brenner|flame|flamme|dhw|warmwasser|hot.?water|tapwater|pump/i.test(text(x))).slice(0, 4)) felder.push({ ...f("info", e.id, /dhw|warmwasser|hot.?water|tapwater/i.test(text(e)) && !/warmwasser|dhw/i.test(kurz(e)) ? `Warmwasser ${kurz(e)}` : kurz(e), ""), valueType: "bool" });
+      rolle = "brennstoff"; rolleText = "Heizkessel"; felder.push({ ...f("info", haupt.id, kZaehler ? "Zählerstand" : an ? "Brenner" : "Modulation", haupt.einheit), zweck: "haupt", ...(an ? { valueType: "bool" as const } : {}) });
+      for (const e of sensor.filter((x) => x !== haupt && (x.klasse === "temperature" || (x.einheit === "%" && /modul/i.test(text(x))) || x.klasse === "pressure")).slice(0, 8)) felder.push(mitVorschlag(f("info", e.id, kurz(e), e.einheit), text(e)));
+      for (const e of l.filter((x) => x !== haupt && x.id.startsWith("binary_sensor.") && /burner|brenner|flame|flamme|dhw|warmwasser|hot.?water|tapwater|pump/i.test(text(x))).slice(0, 4)) felder.push({ ...f("info", e.id, /dhw|warmwasser|hot.?water|tapwater/i.test(text(e)) && !/warmwasser|dhw/i.test(kurz(e)) ? `Warmwasser ${kurz(e)}` : kurz(e), ""), valueType: "bool" }), felder[felder.length - 1] = mitVorschlag(felder[felder.length - 1], text(e));
       const doppelt = new Map<string, number>(); for (const x of felder) { const n = (doppelt.get(x.label) ?? 0) + 1; doppelt.set(x.label, n); if (n > 1) x.label += ` ${n}`; }
       bs = kZaehler ? { bsArt: "gas", bsMessung: "zaehler", ...(kZaehler.einheit === "kWh" ? { bsEinheit: "kwh" as const } : {}) } : { bsArt: "gas", bsMessung: "leistung" };
       hinweis = kZaehler ? `Prüfe die Art des Brennstoffs.${KURZ.test(text(kZaehler)) ? " Der Zähler beginnt wohl jeden Tag neu, ein durchlaufender ist genauer." : ""} Den Preis trägst du unter Wärme, Brennstofftarif ein.` : "Trage die Leistung des Kessels ein. FLUX schätzt den Verbrauch daraus, wie stark der Brenner läuft.";
@@ -235,8 +237,8 @@ export function schlageVor(alle: HaEntitaet[]): Vorschlag[] {
       rolle = "pv"; rolleText = "PV-Anlage"; const e = energie.find((x) => !/today|heute|daily|tag/i.test(text(x))) ?? energie[0]; if (P) felder.push(f("power", P.id, "Leistung", "W")); if (e) felder.push(f("energyTotal", e.id, "Ertrag gesamt", "kWh"));
     } else if (P || energie.length) {
       rolle = "consumer"; rolleText = "Verbraucher"; const e = energie.find((x) => !/today|heute|daily|tag|yesterday|gestern/i.test(text(x))) ?? energie[0]; if (P) felder.push(f("power", P.id, "Leistung", "W")); if (e) felder.push(f("energyTotal", e.id, "Energie gesamt", "kWh"));
-    } else if (wasser) { rolle = "water"; rolleText = "Wasserzähler"; felder.push(f("info", wasser.id, "Zählerstand", "m³")); }
-    else if (gas) { rolle = "brennstoff"; rolleText = "Gaszähler"; felder.push(f("info", gas.id, "Zählerstand", "m³")); hinweis = "Den Gaspreis trägst du danach unter Wärme, Brennstofftarif ein."; }
+    } else if (wasser) { rolle = "water"; rolleText = "Wasserzähler"; felder.push({ ...f("info", wasser.id, "Zählerstand", "m³"), zweck: "haupt" }); }
+    else if (gas) { rolle = "brennstoff"; rolleText = "Gaszähler"; felder.push({ ...f("info", gas.id, "Zählerstand", "m³"), zweck: "haupt" }); hinweis = "Den Gaspreis trägst du danach unter Wärme, Brennstofftarif ein."; }
     else {
       const w = sensor.filter((e) => e.einheit && e.klasse !== "battery" && e.klasse !== "signal_strength").slice(0, 6); if (!w.length && !schalter) continue;
       rolle = "helper"; rolleText = schalter ? "Schalter" : "Sensor"; for (const e of w) felder.push(f(e.klasse === "temperature" ? "temperature" : "info", e.id, e.name.replace(name, "").trim() || e.name, e.einheit));

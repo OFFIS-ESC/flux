@@ -56,7 +56,6 @@ export const vergissZaehler = () => staende.clear();
 const EINHEIT: Record<string, [string, string]> = { "°C": ["°C", "temperature"], W: ["W", "power"], kW: ["kW", "power"], V: ["V", "voltage"], A: ["A", "current"], Hz: ["Hz", "frequency"], "l/min": ["L/min", "volume_flow_rate"], "L/min": ["L/min", "volume_flow_rate"], bar: ["bar", "pressure"], hPa: ["hPa", "pressure"], ppm: ["ppm", "carbon_dioxide"] };
 export const kennung = (s: string) => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "wert";
 const BETRIEBSART = ["Heizen", "Kühlen", "Auto (Heizen)", "Warmwasser", "Heizen + Warmwasser", "Kühlen + Warmwasser", "Auto + Warmwasser", "Auto (Kühlen)", "Auto (Kühlen) + Warmwasser"]; // HeishaMon, Operating_Mode_State
-const WICHTIG = /ladestand|soc|vorlauf|r(ü|ue)cklauf|au(ß|ss)entemp|warmwasser|modus|temperatur (oben|unten)|innen|co2|feuchte/i;
 
 // Alle weiteren Werte einer Quelle, wie sie auch unter Status stehen.
 function weitere(s: SourceConfig, schon: Set<string>): Wert[] {
@@ -64,10 +63,10 @@ function weitere(s: SourceConfig, schon: Set<string>): Wert[] {
   for (const d of lastRead[s.id]?.display ?? []) {
     const name = String(d.label ?? "").trim(); if (!name || fertig.has(d.label) || out.length >= 80) continue;
     const id = kennung(name); if (schon.has(id)) continue; schon.add(id); // z. B. der Ladestand steht schon oben
-    const e = EINHEIT[d.unit], prozent = d.unit === "%", rest = { nebensache: !WICHTIG.test(name), zunaechstAus: !WICHTIG.test(name) };
-    if (s.deviceType === "heatpump" && /betriebsmodus/i.test(name) && BETRIEBSART[Number(d.value)] && String(d.value).trim() !== "") out.push({ id, name, art: "sensor", wert: BETRIEBSART[Number(d.value)], ...rest });
+    const e = EINHEIT[d.unit], prozent = d.unit === "%", wichtig = !!d.zweck || d.unit === "°C", rest = { nebensache: !wichtig, zunaechstAus: !wichtig };
+    if (s.deviceType === "heatpump" && d.zweck === "betriebsmodus" && BETRIEBSART[Number(d.value)] && String(d.value).trim() !== "") out.push({ id, name, art: "sensor", wert: BETRIEBSART[Number(d.value)], ...rest });
     else if (typeof d.value === "boolean") out.push({ id, name, art: "binary_sensor", wert: d.value, ...rest });
-    else if (typeof d.value === "number") out.push({ id, name, art: "sensor", einheit: e?.[0] ?? (d.unit || undefined), klasse: e?.[1] ?? (d.unit === "kWh" ? "energy" : prozent && /ladestand|soc|akku|batterie/i.test(name) ? "battery" : prozent && /feucht/i.test(name) ? "humidity" : undefined), zustand: d.unit === "kWh" || !d.unit ? undefined : "measurement", wert: zahl(d.value, 2), ...rest });
+    else if (typeof d.value === "number") out.push({ id, name, art: "sensor", einheit: e?.[0] ?? (d.unit || undefined), klasse: e?.[1] ?? (d.unit === "kWh" ? "energy" : prozent && d.zweck === "ladestand" ? "battery" : undefined), zustand: d.unit === "kWh" || !d.unit ? undefined : "measurement", wert: zahl(d.value, 2), ...rest });
     else out.push({ id, name, art: "sensor", wert: d.value == null || d.value === "" ? null : String(d.value).slice(0, 250), ...rest });
   }
   return out;

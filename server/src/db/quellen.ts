@@ -3,8 +3,10 @@
 
 // Messquellen, Räume, Abnehmer und eigene Profile.
 
+import { uebernimmAlt } from "../zuordnung.js";
 import { is42cRole, type SourceConfig } from "../sources.js";
 import type { Abnehmer } from "../types.js";
+import { LOG_LEVELS, addLog } from "./protokoll.js";
 import { getSetting, setSetting } from "./verbindung.js";
 import { getSharingQuellen } from "./viertelstunden.js";
 
@@ -19,6 +21,13 @@ export function loadSources(): SourceConfig[] {
     /* beschädigter Eintrag: ohne Quellen starten */
   }
   return [];
+}
+
+// Einmal beim Start und nach jedem Import alter Einstellungen, siehe zuordnung.ts. Der Stand davor bleibt erhalten.
+export function schreibeZuordnungFest(): void {
+  const l = loadSources(); if (!l.some((s) => !s.zuordnung)) return;
+  const r = uebernimmAlt(l); if (getSetting("sourcesConfigVorV778") === undefined) setSetting("sourcesConfigVorV778", getSetting("sourcesConfig") ?? "[]");
+  saveSources(r.quellen); if (r.geaendert.length) addLog(LOG_LEVELS.info, "quellen", `Zuordnung der Messwerte festgeschrieben: ${r.geaendert.join(", ")}`);
 }
 
 // Erzwingt für die Emulations-Rollen die passende mock-Kennung und die
@@ -46,7 +55,7 @@ function normalizeEmuSource(s: SourceConfig): SourceConfig {
 }
 
 export function saveSources(sources: SourceConfig[]): void {
-  const normalized = sources.map(normalizeEmuSource);
+  const normalized = sources.map(normalizeEmuSource).map((s) => ({ ...s, zuordnung: 1 })); // was gespeichert wird, ist ausdrücklich zugeordnet
   // Konsistenz der Geräte-Verknüpfung (powerSourceId <-> subordinateOf):
   // Jede Quelle, die als powerSourceId einer anderen referenziert wird, bekommt
   // subordinateOf gesetzt; nicht mehr referenzierte Quellen verlieren es wieder.
@@ -180,3 +189,5 @@ export function loadGenProfiles(): Record<string, any> {
 export function saveGenProfiles(profiles: Record<string, any>): void {
   setSetting("genProfiles", JSON.stringify(profiles));
 }
+
+schreibeZuordnungFest();

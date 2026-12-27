@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { HeizungLive } from "./HeizungLive";
 import { nf } from "./chartUtils";
-import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Seite, Symbol, Weblinks, Werteliste } from "./ui/Bausteine";
+import { gasKessel, type Messwert } from "./gasheizungModell";
+import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Seite, Symbol, Umschalter, Weblinks, Werteliste } from "./ui/Bausteine";
+import { ROHR_FARBEN } from "./ui/farben";
 
 // Animierte Live-Darstellung der Wärmepumpe (Monoblock): Kältekreis der
 // Außeneinheit (Luft → Lüfter → Verdampfer → Verdichter → Verflüssiger/
@@ -38,16 +40,13 @@ interface Werte {
   solarKollektorC: number | null; solarThermPumpeW: number | null; solarThermPumpeAn: boolean;
 }
 interface FlowResp { ok: boolean; hatQuelle: boolean; erreichbar?: boolean; serie?: string; werte?: Werte; warmwasser?: WwAnlage }
-interface Kessel { label: string; art: string; kw: number | null; heizung: boolean; warmwasser: boolean }
+interface Kessel { label: string; art: string; kw: number | null; heizung: boolean; warmwasser: boolean; brennerwert?: Messwert | null; werte?: Messwert[] }
 interface WwAnlage { kessel?: Kessel[]; speicher: boolean; liter: number | null; vollKwh: number; wpMacht: boolean; erzeuger: Array<{ art: string; label: string; w: number; an: boolean }> }
 
-const WARM = "#e8732c";   // Vorlauf / Wärme (warm)
-const KALT = "#2f73c0";   // Rücklauf / Kältemittel kalt
-const LUFT = "#3a9bd4";   // Luft/Außen
+const { warm: WARM, kalt: KALT, luft: LUFT, aus: INAKTIV } = ROHR_FARBEN; // Vorlauf und Wärme, Rücklauf und kaltes Kältemittel, Außenluft
 const STROM = "#d9a400";  // Elektrische Energie
 const SOLG = "#eab308";   // Solar
 const VERL = "#b05a5a";   // Verluste
-const INAKTIV = "#c9ccd2";
 
 function f(v: number | null | undefined, d = 1): string {
   return v == null || !isFinite(v) ? "–" : nf(v, d);
@@ -121,6 +120,7 @@ function demoWerte(tick: number): Werte {
   };
 }
 
+const MERKER = "fluxHeizungAnsicht";
 export function WpEnergieflussPage() {
   const [resp, setResp] = useState<FlowResp | null>(null);
   const [fehler, setFehler] = useState(false);
@@ -129,11 +129,16 @@ export function WpEnergieflussPage() {
   const timer = useRef<number | null>(null);
   const demoTimer = useRef<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  // Heizt neben der Wärmepumpe ein Gaskessel, hat er seine eigene Ansicht. Die Wahl merkt sich der Browser.
+  const [ansicht, setAnsicht] = useState<"wp" | "gas">(() => { try { return localStorage.getItem(MERKER) === "gas" ? "gas" : "wp"; } catch { return "wp"; } });
+  const beides = resp?.hatQuelle === true && !!gasKessel(resp.warmwasser?.kessel ?? []), zeigeGas = ansicht === "gas" && (beides || !resp);
+  const umschalter = beides && <Umschalter label="Ansicht" optionen={[{ v: "wp", l: "Wärmepumpe" }, { v: "gas", l: "Gasheizung" }]} wert={ansicht} onChange={(v) => { setAnsicht(v); setDemo(false); try { localStorage.setItem(MERKER, v); } catch { /* ohne Merker */ } }} />;
+
   // Das ausführliche Schema braucht Platz. Auf schmalen Anzeigen steht dafür eine
   // eigene, hochkant gezeichnete Fassung.
   const rahmen = useRef<HTMLDivElement | null>(null);
   const [schmal, setSchmal] = useState(() => window.innerWidth < 1000);
-  useEffect(() => { const el = rahmen.current; if (!el) return; const m = () => setSchmal(el.clientWidth < 760); m(); const ro = new ResizeObserver(m); ro.observe(el); return () => ro.disconnect(); }, []);
+  useEffect(() => { const el = rahmen.current; if (!el) return; const m = () => setSchmal(el.clientWidth < 760); m(); const ro = new ResizeObserver(m); ro.observe(el); return () => ro.disconnect(); }, [zeigeGas]);
 
   // Grafik als PNG herunterladen: SVG klonen, Styles einbetten, über ein Canvas
   // rastern. Fängt den aktuellen (statischen) Animationszustand ab.
@@ -512,9 +517,9 @@ export function WpEnergieflussPage() {
   const zeile = (k: string, v: string, hinweis?: string): [string, ReactNode] => [k, <>{v}{hinweis && <span className="ui-neben"> {hinweis}</span>}</>];
   const tau = w?.zeitkonstanteH ?? null;
 
-  if (ohneQuelle) return <HeizungLive onVorfuehrung={() => setDemo(true)} />;
+  if (ohneQuelle || zeigeGas) return <HeizungLive aktionen={umschalter} onVorfuehrung={() => setDemo(true)} />;
   return (
-    <Seite titel="Wärmepumpe live" info={<>
+    <Seite titel="Wärmepumpe live" aktionen={umschalter} info={<>
       <p>Das Bild zeigt, wie die Wärmepumpe gerade arbeitet: links die Außeneinheit mit dem Kältekreis, rechts das Haus mit Heizung und Warmwasser. Die Werte kommen alle fünf Sekunden von HeishaMon.</p>
       <p>Steht die Wärmepumpe, zeigt die Vorführung mit Beispielwerten nacheinander Heizen, Warmwasser, Abtauen und Kühlen.</p>
     </>}>

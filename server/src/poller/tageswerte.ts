@@ -5,6 +5,7 @@
 
 import { computeTagesKosten } from "../costs.js";
 import * as db from "../db.js";
+import { zahlMit } from "../zuordnung.js";
 import { istGrenztag } from "../db/importe.js";
 import { log } from "../logger.js";
 import * as pvanlagen from "../pvanlagen.js";
@@ -685,21 +686,14 @@ function aggregate(): void {
         // Warmwasserspeicher: ein oder zwei °C-Felder (oben, unten). Schweigt der Fühler, gilt der alte Wert nicht weiter.
         const zuletzt = sourceStatus[src.id]?.lastSuccess;
         if (zuletzt != null && Date.now() - zuletzt > Math.max(600_000, 5000 * (src.intervalSec || 60))) break;
-        const temps = read.display.filter((x) => x.unit === "°C");
-        const grad = (x: { value: unknown } | undefined) => { const n = x && x.value !== "" && x.value != null ? Number(x.value) : NaN; return Number.isFinite(n) ? n : null; };
-        tankUp ??= grad(temps[0]); tankDown ??= grad(temps[1]);
+        tankUp ??= zahlMit(read.display, "oben"); tankDown ??= zahlMit(read.display, "unten");
         break;
       }
       case "water": {
         // Wasserzähler: Zählerstand (m³) aus dem konfigurierten Feld lesen und
         // die Differenz zum letzten Stand als Liter in die laufende Viertelstunde
         // buchen. Feldwert kann "512.3020" (AI-on-the-Edge main.value) sein.
-        // Wir nehmen den ersten numerisch interpretierbaren Anzeigewert.
-        let standM3 = NaN;
-        for (const x of read.display) {
-          const v = Number(x.value);
-          if (isFinite(v) && v > 0) { standM3 = v; break; }
-        }
+        const standM3 = zahlMit(read.display, "haupt") ?? NaN;
         if (isFinite(standM3) && standM3 > 0) {
           verarbeiteWasserstand(standM3);
         }

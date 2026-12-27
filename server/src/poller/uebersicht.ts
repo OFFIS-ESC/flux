@@ -8,7 +8,7 @@ import { getStoerungen } from "../stoerungen.js";
 import type { SourceConfig } from "../sources.js";
 import type { FullState, SourceStatus } from "../types.js";
 import { lastRead, powerOf, sourceStatus } from "./messwerte.js";
-import { brennstoffLive } from "../brennstoff.js";
+import { brennstoffLive, wwFeld } from "../brennstoff.js";
 import { aktuellerBezugspreis } from "./preise.js";
 import { currentDrosselung, switchStateCache } from "./regelwerk.js";
 import { getSinkStatus } from "./senken.js";
@@ -58,6 +58,7 @@ export function getState(): FullState {
     wwArt: src.wwArt,
     ...(src.deviceType === "heatpump" && src.connection !== "homeassistant" && String(src.wpAnbindung ?? "").startsWith("heishamon") ? { heishamon: true } : {}),
     ...(src.role === "gridEmu" && Number(src.kwp) > 0 ? { mitPv: true } : {}),
+    ...(src.role === "brennstoff" && wwFeld(src) ? { mitWarmwasser: true } : {}),
     icon: src.icon,
     lastSuccess: src.role === "dcBattery"
       ? // DC-Speicher gilt als „frisch", wenn eine verlinkte Quelle frisch ist.

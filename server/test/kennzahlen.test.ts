@@ -10,7 +10,7 @@ const W = await import("../src/wpkpi.js"), WW = await import("../src/wwkpi.js"),
 const nahe = (ist: number | null | undefined, soll: number, was: string, tol = 0.001) => assert.ok(ist != null && Math.abs(ist - soll) <= tol, `${was}: ${ist} statt ${soll}`);
 const p2 = (n: number) => String(n).padStart(2, "0"), iso = (t: Date) => `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}T${p2(t.getHours())}:${p2(t.getMinutes())}:00`;
 const wert = d.prepare("INSERT OR REPLACE INTO device_data (source_id, ts, label, value) VALUES (?, ?, ?, ?)"), leistung = d.prepare("INSERT OR REPLACE INTO device_power (source_id, ts, value) VALUES (?, ?, ?)");
-before(() => { db.saveSources([{ id: "wp", label: "Wärmepumpe", role: "consumer", deviceType: "heatpump" }, { id: "stab", label: "Heizstab", role: "consumer", deviceType: "heater" }, { id: "solarthermie", label: "Pumpe Solarthermie", role: "consumer" }].map((s) => ({ url: "", enabled: true, intervalSec: 5, timeoutMs: 500, fields: [], ...s })) as any); });
+before(() => { db.saveSources([{ id: "wp", label: "Wärmepumpe", role: "consumer", deviceType: "heatpump", fields: [{ metric: "info", jsonPath: "x", label: "Außentemperatur", unit: "°C", zweck: "aussen" }] }, { id: "stab", label: "Heizstab", role: "consumer", deviceType: "heater" }, { id: "solarthermie", label: "Pumpe", role: "consumer", wwArt: "solar" }, { id: "hcu", label: "HCU", role: "ccuHub", sensorOrt: { t1: "innen", t2: "aussen" } }].map((s) => ({ url: "", enabled: true, intervalSec: 5, timeoutMs: 500, fields: [], ...s })) as any); });
 after(() => db.schliesse());
 
 test("Wärmepumpe: Laufzeit, Wärme, Strom, Takte und Abtauungen eines Tages", () => {

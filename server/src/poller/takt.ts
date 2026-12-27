@@ -27,7 +27,8 @@ import { loadStartDaySums, recomputeDay } from "./tageswerte.js";
 import { tagVon } from "../urlaub.js";
 import { EIGENER_ABRUF, datenbankFehler, pruefeZustand } from "./pruefung.js";
 import { getState } from "./uebersicht.js";
-import { brennstoffZaehler, hauptwert, verarbeiteBrenner, verarbeiteBrennstoff } from "../brennstoff.js";
+import { brennerZustand, brennstoffZaehler, hauptwert, machtWarmwasser, verarbeiteBrenner, verarbeiteBrennstoff } from "../brennstoff.js";
+import { ortVorschlag, reihenName, zahlMit } from "../zuordnung.js";
 import { verarbeiteWaerme } from "../warmwasser.js";
 import { viertelstundenEnde } from "./viertelstunden.js";
 import { getWasserSlotLiter } from "./wasser.js";
@@ -61,16 +62,17 @@ async function pollSource(id: string): Promise<void> {
       let dreiWegeDhw: boolean | undefined; // true = Ventil auf Warmwasser
       for (const d of result.display) {
         // Leistung und Zählerstände stehen schon in eigenen Reihen.
-        if (src.connection === "homeassistant" && ["Leistung", "Energie gesamt", "Wärmezähler"].includes(d.label)) continue;
-        if (typeof d.value === "number") series[d.label] = d.value;
-        else if (typeof d.value === "boolean") series[d.label] = d.value ? 1 : 0;
-        if (/betriebsmodus|operating.?mode/i.test(d.label)) modusRoh = d.value as any;
-        if (/3-?wege|threeway|three.?way/i.test(d.label)) {
+        if (src.connection === "homeassistant" && (src.fields ?? []).some((f) => f.label === d.label && ["power", "energyTotal", "heatTotal"].includes(f.metric))) continue;
+        const reihe = reihenName(d);
+        if (typeof d.value === "number") series[reihe] = d.value;
+        else if (typeof d.value === "boolean") series[reihe] = d.value ? 1 : 0;
+        if (d.zweck === "betriebsmodus") modusRoh = d.value as any;
+        if (d.zweck === "dreiwege") {
           dreiWegeDhw = typeof d.value === "number" ? d.value >= 0.5
             : typeof d.value === "boolean" ? d.value
             : /dhw|wasser|tank|1/i.test(String(d.value));
         }
-        if (d.label === "Warmwasserbetrieb") wwBetrieb = d.value === true || d.value === 1;
+        if (d.zweck === "wwBetrieb") wwBetrieb = d.value === true || d.value === 1;
       }
       if (modusRoh !== undefined) {
         // _ModusCode: 1=Heizen, 2=Warmwasser(DHW), 3=Kühlen, 0=Aus/sonstiges.
@@ -148,6 +150,10 @@ async function pollSource(id: string): Promise<void> {
     // Kontakte, Rollladen-Positionen …). Die Auswahl (persistLabels) enthält die
     // Datenpunkt-IDs aus getAllHubSubDevices; als Label wird die ID gespeichert,
     // die Anzeige erfolgt über die Geräteliste. Boolesche Werte als 0/1.
+    if (src.role === "ccuHub" && src.ortOffen) {
+      const l = getAllHubSubDevices().filter((d) => d.sourceId === src.id && (d.kind === "temperature" || d.kind === "humidity"));
+      if (l.length) { src.sensorOrt = Object.fromEntries(l.map((d) => [d.id, ortVorschlag(d)])); delete src.ortOffen; db.saveSources(sources); db.addLog(db.LOG_LEVELS.info, "poller", `„${src.label}“: ${l.length} Fühler einmalig als innen oder außen eingetragen, zu prüfen bei der Quelle`); }
+    }
     if (src.role === "ccuHub") {
       const gewaehlt = new Set(src.persistLabels ?? []);
       if (gewaehlt.size > 0) {
@@ -167,14 +173,13 @@ async function pollSource(id: string): Promise<void> {
     if (src.role === "brennstoff") {
       const z = brennstoffZaehler([src])[0], wert = hauptwert(src, result.display);
       // Meldet der Zähler oder der Kessel einen Zustand „Warmwasser“, gehört der Verbrauch dorthin.
-      const ww = [result.display, lastRead[src.bsErzeuger ?? ""]?.display ?? []].flat().find((x) => typeof x.value === "boolean" && /warmwasser|dhw/i.test(x.label));
-      if (z?.messung === "leistung") { if (wert) verarbeiteBrenner(z, wert.value, wert.unit, ww ? ww.value === true : null); }
-      else if (z && wert) verarbeiteBrennstoff(z, Number(wert.value), ww ? ww.value === true : null);
+      const ww = machtWarmwasser(result.display, lastRead[src.bsErzeuger ?? ""]?.display);
+      if (z?.messung === "leistung") { if (wert) verarbeiteBrenner(z, wert.value, wert.unit, ww, Date.now(), brennerZustand(result.display)); }
+      else if (z && wert) verarbeiteBrennstoff(z, Number(wert.value), ww);
     }
     if (src.role === "waterTank") {
-      const temps = result.display.filter((x) => x.unit === "°C");
-      const up = temps[0] != null ? Number(temps[0].value) : null;
-      const down = temps[1] != null ? Number(temps[1].value) : null;
+      const up = zahlMit(result.display, "oben");
+      const down = zahlMit(result.display, "unten");
       if ((up != null && !Number.isNaN(up)) || (down != null && !Number.isNaN(down))) {
         db.saveWarmwasser(
           nowSecondsIso(),

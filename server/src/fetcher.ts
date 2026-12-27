@@ -5,6 +5,7 @@ import { leseHaus } from "./homeassistant/hausgeraete.js";
 import { wallboxZustand } from "./homeassistant/geraetearten.js";
 import { haEntitaeten, leseHa } from "./homeassistant/eingang.js";
 import type { SourceConfig, Metric } from "./sources.js";
+import type { Anzeige } from "./zuordnung.js";
 import { emuPowerNow, emuMeterReading, emuMeterReadingOut, gridEmuPowerNow, gridEmuMeterIn, gridEmuMeterOut } from "./emu.js";
 import { parseMarstekTarget, readMarstek, marstekBatteryPowerW, marstekDisplayFields } from "./marstek.js";
 import { pollHueBridge, setHueSnapshot } from "./hue.js";
@@ -68,7 +69,7 @@ const toNum = (v: unknown): number => {
 export interface SourceReadResult {
   values: Partial<Record<Metric, number>>;
   // rohe Werte je Feld-Label (für die Statusseite-Anzeige)
-  display: Array<{ label: string; value: number | boolean | string; unit: string }>;
+  display: Anzeige[];
   // Status der einzelnen Batteriemodule (nur Marstek-Modbus-Speicher)
   modules?: Array<{ index: number; soc: number | null; cellMinV: number | null; cellMaxV: number | null; imbalanceV: number | null }>;
 }
@@ -265,7 +266,7 @@ export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
     } catch (e: any) { const error = e?.message ?? String(e); setHubSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] }); setHueSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] }); throw e; }
   }
   if (src.role === "ccuHub") {
-    // Smart-Home-Hub (CCU3 oder später HCU): ein Poll liefert alle Geräte/Kanäle.
+    // Smart-Home-Hub (CCU3, HCU oder Thermostate aus Home Assistant): ein Poll liefert alle Geräte/Kanäle.
     // Die Weiche wählt anhand hubTyp das Backend; Default CCU3.
     const snap = await pollHub({ hubTyp: src.hubTyp, host: src.ccuHost ?? "", port: src.ccuPort, hcuAuthToken: src.hcuAuthToken, hcuSgtin: src.hcuSgtin });
     setHubSnapshot(src.id, snap);
@@ -367,7 +368,7 @@ export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
         values[k as Metric] = v;
       }
     }
-    const display = reading.display.map((d) => ({ label: d.label, value: d.value, unit: d.unit }));
+    const display = reading.display.map((d) => ({ label: d.label, value: d.value, unit: d.unit, ...(d.metric === "soc" ? { soc: true as const } : {}) }));
     return { values, display, modules: reading.modules };
   } else if ((src.connection ?? "rest") === "mqtt") {
     // MQTT-Quelle: die zuletzt empfangene Payload aus dem Cache lesen. Der
@@ -460,7 +461,7 @@ export function heishaRawVorhanden(sourceId: string): boolean {
 // Von readSource (REST/MQTT-Cache) und vom MQTT-Verbindungstest genutzt.
 export function extractFields(src: SourceConfig, doc: any): SourceReadResult {
   const values: Partial<Record<Metric, number>> = {};
-  const display: Array<{ label: string; value: number | boolean | string; unit: string }> = [];
+  const display: Anzeige[] = [];
 
   for (const f of src.fields) {
     const raw = getByPath(doc, f.jsonPath);
@@ -476,7 +477,7 @@ export function extractFields(src: SourceConfig, doc: any): SourceReadResult {
     if (f.valueType === "bool") disp = toNum(raw) > 0.5;
     else if (f.valueType === "string") disp = raw == null ? "" : String(raw);
     else disp = num;
-    display.push({ label: f.label, value: disp, unit: f.unit });
+    display.push({ label: f.label, value: disp, unit: f.unit, ...(f.zweck ? { zweck: f.zweck } : {}), ...(f.metric === "soc" ? { soc: true as const } : {}) });
   }
 
   return { values, display };

@@ -6,9 +6,10 @@
 // ein nachgetragener Brennwert oder Preis auch rückwirkend stimmt. Die Strombilanz bleibt davon unberührt.
 import * as db from "./db.js";
 import { pickPeriode } from "./periods.js";
-import type { BrennstoffArt, SourceConfig } from "./sources.js";
+import type { BrennstoffArt, SourceConfig, WwArt } from "./sources.js";
 import type { BrennstoffWerte } from "./types.js";
 import { erzeuger, speicherKwh } from "./warmwasser.js";
+import { feldMit, mitZweck, type Anzeige } from "./zuordnung.js";
 
 // Vorgaben, alle in der Quelle änderbar. Der CO₂-Wert für Gas bezieht sich wie die Abrechnung auf den Brennwert.
 // Nutzungsgrade sind Annahmen für übliche Anlagen.
@@ -85,20 +86,30 @@ export function verarbeiteBrennstoff(z: Zaehler, stand: number, warmwasser: bool
   if (stand > vor.stand + Math.max(20, vor.stand * 0.05)) { const n = (hoeher.get(z.id) ?? 0) + 1; hoeher.set(z.id, n); if (n >= 3) { hoeher.delete(z.id); return merke(stand, true); } } else hoeher.delete(z.id);
   merke(vor.stand, neuerSlot);
 }
+// Kein Brenner geht beliebig weit herunter: Läuft er, zählt mindestens die kleinste Leistung. Die Modulation reicht je nach
+// Kessel von null oder von der kleinsten Stufe (bsNullIstMin) bis zur größten. Ob der Brenner bei 0 % läuft, sagt erst ein
+// eigener Zustand. Ist der nicht bekannt, gilt 0 % als aus.
+export function brennerKw(z: Zaehler, wert: number | boolean, einheit: string, brennt: boolean | null = null): number {
+  const n = Number(wert), nenn = positiv(z.src.bsLeistungKw) ?? 0; if (brennt === false) return 0;
+  if (einheit === "W") return n / 1000; if (einheit === "kW") return n; if (einheit !== "%" && n <= 1) return n * nenn;
+  const min = Math.min(nenn, positiv(z.src.bsMinKw) ?? 0), teil = Math.min(100, n) / 100; if (!(n > 0) && !brennt) return 0;
+  return z.src.bsNullIstMin ? min + (nenn - min) * teil : Math.max(min, nenn * teil);
+}
+export const brennerZustand = (display: Anzeige[]): boolean | null => { const v = mitZweck(display, "brenner")?.value; return typeof v === "boolean" ? v : null; };
 // Nur der Brenner ist bekannt: Leistung in W oder kW, Modulation in % oder an und aus. FLUX rechnet daraus den Verbrauch.
 // Nach einer Lücke zählen höchstens fünf Minuten, sonst liefe ein Kessel während eines Ausfalls weiter.
 const zuletztBrenner = new Map<string, number>();
-export function verarbeiteBrenner(z: Zaehler, wert: number | boolean, einheit: string, warmwasser: boolean | null = null, jetzt = Date.now()): void {
-  const n = Number(wert), nenn = positiv(z.src.bsLeistungKw) ?? 0; if (!Number.isFinite(n) || n < 0) return;
-  const kw = einheit === "W" ? n / 1000 : einheit === "kW" ? n : einheit === "%" || n > 1 ? (nenn * Math.min(100, n)) / 100 : n * nenn; if (kw > MAX_KW) return;
+export function verarbeiteBrenner(z: Zaehler, wert: number | boolean, einheit: string, warmwasser: boolean | null = null, jetzt = Date.now(), brennt: boolean | null = null): void {
+  const n = Number(wert); if (!Number.isFinite(n) || n < 0) return;
+  const kw = brennerKw(z, wert, einheit, brennt); if (kw > MAX_KW) return;
   const vor = zuletztBrenner.get(z.id), je = kwhJe(z, vertragAm(z.art, heuteTag())); zuletztBrenner.set(z.id, jetzt); leistung.set(z.id, { kw, ts: jetzt, takt: 0 });
   if (vor == null || kw === 0 || !(je > 0)) return;
   const ab = Math.max(vor, jetzt - 300_000); if (jetzt > ab) buche(z.id, (kw * (jetzt - ab)) / 3600_000 / je, ab, jetzt, warmwasser);
 }
 // Welcher Messwert ist der Zähler? Der erste, der nach Menge aussieht. Temperaturen und Zustände stehen nur daneben. Fehlt
 // der Zähler gerade, darf keiner davon einspringen.
-export function hauptwert(src: SourceConfig, display: Array<{ label: string; value: number | boolean | string; unit: string }>): { label: string; value: number | boolean; unit: string } | null {
-  const l = src.fields ?? [], f = src.bsMessung === "leistung" ? l[0] : l.find((x) => (x.valueType ?? "number") === "number" && !["°C", "%"].includes(x.unit)) ?? l[0], d = f && display.find((x) => x.label === f.label); if (!d) return null;
+export function hauptwert(src: SourceConfig, display: Anzeige[]): { label: string; value: number | boolean; unit: string } | null {
+  const d = mitZweck(display, "haupt"); if (!d) return null;
   const v = typeof d.value === "string" ? (d.value.trim() === "" ? NaN : Number(d.value)) : d.value; return typeof v === "boolean" ? (src.bsMessung === "leistung" ? { ...d, value: v } : null) : Number.isFinite(v) ? { ...d, value: v } : null;
 }
 export function vergiss(id: string): void { zuletztBrenner.delete(id); letzter.delete(id); leistung.delete(id); spruenge.delete(id); hoeher.delete(id); }
@@ -136,6 +147,20 @@ export function verbrauchJeTag(z: Zaehler, von: string, bis: string): Map<string
 }
 
 // ---- Heizung oder Warmwasser? ----------------------------------------------------
+// Meldet die Quelle oder ihr Kessel, dass gerade Warmwasser bereitet wird? `null`: nicht zugeordnet.
+export function machtWarmwasser(eigene: Anzeige[], kessel: Anzeige[] = []): boolean | null { const v = (mitZweck(eigene, "wwBetrieb") ?? mitZweck(kessel, "wwBetrieb"))?.value; return typeof v === "boolean" ? v : null; }
+export const wwFeld = (s: SourceConfig) => feldMit(s, "wwBetrieb");
+// Ein Brennstoffzähler, der Warmwasserbetrieb kennt, ist selbst ein Erzeuger. Hängt an ihm ein Kessel als eigenes Gerät, zählt der.
+const WW_ARTEN: Record<BrennstoffArt, WwArt> = { gas: "gas", fluessiggas: "gas", oel: "oel", pellets: "sonstig", fernwaerme: "fernwaerme" };
+export function wwZaehler(quellen: SourceConfig[] = db.loadSources()): Array<Zaehler & { wwArt: WwArt }> {
+  const geraete = new Set(erzeuger(quellen).map((e) => e.id));
+  return brennstoffZaehler(quellen).filter((z) => ["zaehler", "fuellstand", "leistung"].includes(z.messung) && !geraete.has(z.src.bsErzeuger ?? "") && wwFeld(z.src)).map((z) => ({ ...z, wwArt: WW_ARTEN[z.art] }));
+}
+// Viertelstunden, in denen Brennstoff für Warmwasser gebucht wurde, mit der gelieferten Wärme. `null`: Der Brennwert fehlt noch.
+export function wwViertelstunden(z: Zaehler, von: string, bis: string): Array<{ ts: string; kwh: number | null }> {
+  const v = vertraege(z.art), grad = nutzungsgrad(z);
+  return db.getBrennstoffVs(z.id, von, bis).filter((r) => (r.ww ?? 0) > 0).map((r) => { const je = kwhJe(z, v(tagIso(new Date(Date.parse(r.ts) - 60_000)))); return { ts: r.ts, kwh: je > 0 ? r.ww! * je * grad : null }; });
+}
 // Genommen wird die beste vorhandene Angabe: Kessel nur für Warmwasser, gemeldete Betriebsart (schon beim Messen gebucht),
 // Anstieg der Speichertemperatur, während der Kessel läuft, und zuletzt der eingetragene Anteil.
 function teileAuf(z: Zaehler, tage: Map<string, TagVerbrauch>, von: string, bis: string): void {

@@ -14,8 +14,10 @@ import { HEISHA_CATALOG, HEISHA_DEFAULT_NAMES } from "../heishamon.js";
 import { getLastRead, getSources, isStale, powerOf } from "../poller.js";
 import { WP_BEDIENEN } from "../rechte.js";
 import { lastRead } from "../poller/messwerte.js";
-import { brennstoffLive, brennstoffZaehler, hauptwert } from "../brennstoff.js";
+import { brennstoffLive, brennstoffZaehler, hauptwert, machtWarmwasser, wwFeld, wwZaehler } from "../brennstoff.js";
 import { waermebilanz } from "../waermebilanz.js";
+import { heizRaeume, raumTemperatur } from "../raeume.js";
+import { feldMit, mitZweck, zahlMit, type Anzeige } from "../zuordnung.js";
 import { pumpeLeistungW } from "../sources.js";
 import { aggregateWpKpi, aggregateWpKpiRaw, backfillWpKpi } from "../wpkpi.js";
 import { istSchedulerAktiv, schalteFahrplan, setSchedulerAktiv } from "../wpScheduler.js";
@@ -76,13 +78,6 @@ router.get("/api/heishamon/control", (_req, res) => {
     })(),
   });
 });
-
-function raumTemperatur(): { mittel: number | null; anzahl: number } {
-  try {
-    const werte = (getAllHubSubDevices() as any[]).filter((d) => d.kind === "temperature" && !/au(ss|ß)en|outdoor|garten|terrasse|balkon|wetter/.test(`${d.name ?? ""} ${d.room ?? ""}`.toLowerCase())).map((d) => d.wert).filter((w): w is number => typeof w === "number" && w > 0 && w < 45);
-    return { mittel: werte.length ? Math.round((werte.reduce((x, y) => x + y, 0) / werte.length) * 10) / 10 : null, anzahl: werte.length };
-  } catch { return { mittel: null, anzahl: 0 }; } // Homematic optional
-}
 
 // --- Live-Momentaufnahme der WP-Werte für die Energiefluss-Visualisierung ---
 // Liefert eine kompakte Momentaufnahme aller für die animierte Darstellung
@@ -614,22 +609,23 @@ router.get("/api/waermepumpe/kpi", (req, res) => {
 // Alle Brennstoffzähler mit ihrem Kessel, für die Liveansichten.
 function kesselListe() {
   const l = brennstoffLive(powerOf), erz = erzeuger(getSources());
-  return brennstoffZaehler(getSources()).flatMap((z) => { const x = l.find((q) => q.id === z.id); if (!x) return []; const e = erz.find((q) => q.id === z.src.bsErzeuger); return [{ id: z.id, erzeuger: z.src.bsErzeuger || null, label: getSources().find((s) => s.id === z.src.bsErzeuger)?.label ?? z.label, art: z.art, kw: x.kw, heuteKosten: x.heuteKosten, heizung: !e || e.auchHeizung, warmwasser: !!e || Number(z.src.bsWwAnteil) > 0 || (z.src.fields ?? []).some((f) => f.valueType === "bool" && /warmwasser|dhw/i.test(f.label)), machtWw: (() => { const w = (lastRead[z.id]?.display ?? []).find((d) => typeof d.value === "boolean" && /warmwasser|dhw/i.test(d.label)); return w ? w.value === true : null; })(), werte: (lastRead[z.id]?.display ?? []).filter((d) => d.label !== hauptwert(z.src, lastRead[z.id].display)?.label) }]; });
+  return brennstoffZaehler(getSources()).flatMap((z) => { const x = l.find((q) => q.id === z.id); if (!x) return []; const e = erz.find((q) => q.id === z.src.bsErzeuger); return [{ id: z.id, erzeuger: z.src.bsErzeuger || null, label: getSources().find((s) => s.id === z.src.bsErzeuger)?.label ?? z.label, art: z.art, nullIstMin: z.src.bsNullIstMin === true, brennwert: z.src.bsBrennwert !== false, nennKw: Number(z.src.bsLeistungKw) > 0 ? Number(z.src.bsLeistungKw) : null, minKw: Number(z.src.bsMinKw) > 0 ? Number(z.src.bsMinKw) : null, kw: x.kw, heuteKosten: x.heuteKosten, heizung: !e || e.auchHeizung, warmwasser: !!e || Number(z.src.bsWwAnteil) > 0 || !!wwFeld(z.src), machtWw: machtWarmwasser(lastRead[z.id]?.display ?? [], lastRead[z.src.bsErzeuger ?? ""]?.display), brennerwert: z.messung === "leistung" && lastRead[z.id] ? hauptwert(z.src, lastRead[z.id].display) : null, werte: (lastRead[z.id]?.display ?? []).filter((d) => d.label !== hauptwert(z.src, lastRead[z.id].display)?.label) }]; });
 }
 // Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon: alle Erzeuger, Speicher und Temperaturen.
 // Was die Wärmepumpe selbst meldet: abgegebene Leistung, Betriebsart und Temperaturen.
-function wpWerte(id: string): { waermeW: number | null; machtWw: boolean | null; aussen: number | null; werte: Array<{ label: string; value: number | boolean | string; unit: string }> } {
-  const l = isStale(id) ? [] : getLastRead(id)?.display ?? [], w = (n: string) => l.find((x) => x.label === n)?.value, z = (n: string) => { const v = w(n); return typeof v === "number" && Number.isFinite(v) ? v : null; };
-  const ww = w("Warmwasserbetrieb"), modus = String(w("Betriebsmodus") ?? ""), machtWw = typeof ww === "boolean" ? ww : /dhw|wasser|hot.?water/i.test(modus) ? true : /heat|heiz|cool|k(ü|ue)hl/i.test(modus) ? false : null;
-  const th = [z("Heizleistung (thermisch)"), z("Warmwasserleistung (thermisch)")].filter((x): x is number => x != null);
-  return { waermeW: th.length ? Math.round(Math.max(...th)) : null, machtWw, aussen: z("Außentemperatur"), werte: l.filter((x) => ["°C", "l/min", "Hz"].includes(x.unit) && x.label !== "Außentemperatur").slice(0, 8) };
+function wpWerte(id: string): { waermeW: number | null; machtWw: boolean | null; aussen: number | null; werte: Anzeige[] } {
+  const l = isStale(id) ? [] : getLastRead(id)?.display ?? [], ww = mitZweck(l, "wwBetrieb")?.value, modus = String(mitZweck(l, "betriebsmodus")?.value ?? "");
+  // Hier wird der gemeldete Wert gedeutet, nicht der Name des Feldes.
+  const machtWw = typeof ww === "boolean" ? ww : /dhw|wasser|hot.?water/i.test(modus) ? true : /heat|heiz|cool|k(ü|ue)hl/i.test(modus) ? false : null;
+  const th = [zahlMit(l, "heizleistung"), zahlMit(l, "wwLeistung")].filter((x): x is number => x != null);
+  return { waermeW: th.length ? Math.round(Math.max(...th)) : null, machtWw, aussen: zahlMit(l, "aussen"), werte: l.filter((x) => ["°C", "l/min", "Hz"].includes(x.unit) && x.zweck !== "aussen").slice(0, 8) };
 }
 router.get("/api/waerme/live", (_req, res) => {
   const quellen = getSources(), kessel = kesselListe(), belegt = new Set(kessel.map((k) => k.erzeuger)), ww = db.getLatestWarmwasser(), t = speicher(quellen), jetzt = new Date(), z = (n: number) => String(n).padStart(2, "0"), tag = `${jetzt.getFullYear()}-${z(jetzt.getMonth() + 1)}-${z(jetzt.getDate())}`;
   const geraete = erzeuger(quellen).filter((g) => g.aktiv && !belegt.has(g.id)).map((g) => { const w = Math.round(powerOf(g.id)); return { id: g.id, label: quellen.find((s) => s.id === g.id)?.label ?? ARTEN[g.art].label, art: g.art, w, an: w > g.abW, heizung: g.auchHeizung || g.art === "wp", warmwasser: true, ...(g.art === "wp" ? wpWerte(g.id) : {}) }; });
   const wetter = (db.getWetterStunden(`${tag}T00:00`, `${tag}T${z(jetzt.getHours())}:59`) as any[]).filter((r) => r?.temperature != null).pop();
   let kwh: number | null = null; try { kwh = aktuelleSpeicherWaerme().kwh; } catch { /* ohne Speicher */ }
-  res.json({ ok: true, kessel, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh } : null });
+  res.json({ ok: true, kessel, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh } : null, raeume: heizRaeume() });
 });
 router.get("/api/warmwasser/kpi", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;
@@ -641,7 +637,7 @@ router.get("/api/warmwasser/kpi", (req, res) => {
   const kpi = computeWwKpi(a, b);
   // Kosten erst, wenn es einen Brennstoff zum Vergleichen gibt.
   const zaehler = brennstoffZaehler(); if (zaehler.length) {
-    const da = erzeuger(), b2 = waermebilanz(a, b), artVon = (z: { id: string; art: string; brennstoff: boolean }) => (z.brennstoff ? da.find((e) => e.id === zaehler.find((x) => x.id === z.id)?.src.bsErzeuger)?.art : z.art);
+    const da = erzeuger(), wwz = wwZaehler(), b2 = waermebilanz(a, b), artVon = (z: { id: string; art: string; brennstoff: boolean }) => (z.brennstoff ? da.find((e) => e.id === zaehler.find((x) => x.id === z.id)?.src.bsErzeuger)?.art ?? wwz.find((x) => x.id === z.id)?.wwArt : z.art);
     res.json({ ...kpi, erzeuger: kpi.erzeuger.map((e) => { const z = b2.filter((x) => artVon(x) === e.art && x.preisCt != null), ww = z.reduce((n, x) => n + (x.ww ?? 0), 0), w = z.reduce((n, x) => n + (x.waerme ?? 0), 0), k = z.reduce((n, x) => n + (x.waerme ?? 0) * x.preisCt!, 0); return { ...e, preisCt: w > 0 ? k / w : null, kosten: z.some((x) => x.ww != null) ? z.reduce((n, x) => n + ((x.ww ?? 0) * x.preisCt!) / 100, 0) : null, waermeWwKwh: ww }; }), speicherWaerme: aktuelleSpeicherWaerme() }); return;
   }
   res.json({ ...kpi, speicherWaerme: aktuelleSpeicherWaerme() });
@@ -737,16 +733,16 @@ router.get("/api/warmwasser/verlauf", (req, res) => {
   const down = rows.filter((r) => r.tankDown != null).map((r) => ({ t: r.ts, v: r.tankDown as number }));
   // Label der aktiven Warmwasserquelle (für die Anzeige der Feldnamen).
   const wtSrc = getSources().find((s) => s.role === "waterTank" && s.enabled !== false);
-  const upLabel = wtSrc?.fields?.[0]?.label ?? "Oben";
-  const downLabel = wtSrc?.fields?.[1]?.label ?? "Unten";
+  const upLabel = (wtSrc && feldMit(wtSrc, "oben")?.label) ?? "Oben";
+  const downLabel = (wtSrc && feldMit(wtSrc, "unten")?.label) ?? "Unten";
   res.json({
     von: vonTs, bis: bisTs,
     configured: !!wtSrc,
     series: [
       { key: "tankUp", label: upLabel, unit: "°C", points: up },
-      ...(down.length || wtSrc?.fields?.[1] ? [{ key: "tankDown", label: downLabel, unit: "°C", points: down }] : []),
+      ...(down.length || (wtSrc && feldMit(wtSrc, "unten")) ? [{ key: "tankDown", label: downLabel, unit: "°C", points: down }] : []),
     ],
-    erzeuger: [...new Set(erzeuger().map((g) => g.art))].map((art) => ({ id: art, label: ARTEN[art].label })),
+    erzeuger: [...new Set([...erzeuger().map((g) => g.art), ...wwZaehler().map((z) => z.wwArt)])].map((art) => ({ id: art, label: ARTEN[art].label })),
     // Aktivitätsintervalle der Warmwassererzeuger (für farbige Overlays).
     aktivitaet: warmwasserAktivitaet(vonTs, bisTs),
   });

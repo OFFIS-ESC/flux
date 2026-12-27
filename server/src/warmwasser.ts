@@ -18,7 +18,7 @@ export function wwArt(s: SourceConfig): WwArt | null {
   if (s.wwArt) return s.wwArt === "nein" || !ARTEN[s.wwArt] ? null : s.wwArt;
   if (s.deviceType === "heatpump") return "wp";
   if (s.deviceType === "heater") return "heizstab";
-  return /solar.?thermie/i.test(s.id) || /solar.?thermie/i.test(s.label ?? "") ? "solar" : null;
+  return null; // Solarthermie und Kessel wählt der Nutzer bei der Quelle
 }
 export interface WwGeraet { id: string; art: WwArt; abW: number; auchHeizung: boolean; ueberModus: boolean; mitWaerme: boolean; aktiv: boolean }
 // `ueberModus`: Die Wärmepumpe meldet selbst, wann sie Warmwasser macht. Sonst entscheidet die Leistung.

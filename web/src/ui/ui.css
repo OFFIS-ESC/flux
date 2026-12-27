@@ -735,6 +735,12 @@ a.ui-btn { text-decoration: none; }
 .ha-link { color: var(--c-aktiv); font-weight: 600; }
 .ui-wahlzeile.ha-zeile { flex-wrap: nowrap; }
 .ui-wahlzeile.ha-zeile > div:first-child { min-width: 0; }
+.ha-posten { border-top: 1px solid var(--c-raster); padding-bottom: 10px; }
+.ha-posten > .ui-wahlzeile { border-top: 0; }
+.ha-zuordnung { margin: 0 0 8px; font-size: var(--ui-fs-klein, 14px); }
+.ha-zuordnung > div { display: flex; flex-wrap: wrap; gap: 0 12px; padding: 2px 0; }
+.ha-zuordnung dt { flex: 0 0 11em; color: var(--c-neben); }
+.ha-zuordnung dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
 /* Brennstoffe in der Gesamtansicht */
 .wk-reihe{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 14px;padding:0 10px;box-sizing:border-box;max-width:800px;margin-inline:auto;font-family:var(--ui-schrift);}

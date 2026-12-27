@@ -16,7 +16,7 @@ export function ausstattung(s: Pick<FullState, "sources" | "sinks"> & { settings
   const pv = rolle("pv", "gridEmu") && l.some((q) => q.role === "pv" || q.mitPv), speicher = rolle("acBattery", "dcBattery", "batteryIn", "batteryOut"), wallbox = rolle("evcc"), fahrzeug = wallbox || rolle("pleosVehicle") || typ("car");
   return {
     leer: !l.length, netz: rolle("grid", "gridEmu"), pv, speicher, verbraucher: rolle("consumer", "evcc", "mitsubishiAc"), abnehmer: rolle("grid42c", "grid42cEmu"), simuliert: rolle("gridEmu", "grid42cEmu"), dynamisch: s.settings?.tarifMode === "dyn", senken: speicher || (s.sinks ?? []).length > 0,
-    wp, heishamon: l.some((q) => q.heishamon), brennstoff, waerme: brennstoff || arten.length > 0 || wp, warmwasser: arten.length > 0 || rolle("waterTank"), tank: rolle("waterTank"), wasser: rolle("water"),
+    wp, heishamon: l.some((q) => q.heishamon), brennstoff, waerme: brennstoff || arten.length > 0 || wp, warmwasser: arten.length > 0 || rolle("waterTank") || l.some((q) => q.mitWarmwasser), tank: rolle("waterTank"), wasser: rolle("water"),
     wallbox, fahrzeug, sprit: rolle("fuel"), kameras: rolle("securitySpy"), zutritt: rolle("accessReader"), smgw: rolle("smgw"), luft: rolle("airSensor"),
     steuerbar: wp || fahrzeug || speicher || typ("climate") || rolle("mitsubishiAc"), // Geräte, für die § 14a gelten kann
   };

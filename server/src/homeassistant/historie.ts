@@ -34,8 +34,8 @@ export function planeImport(quellen: SourceConfig[]): Plan {
     else if (s.role === "acBattery") { const aus = teile(s, "energyReturnTotal"), ein = minus(e, aus); if (aus.length && ein.length) { p.laden.push(ein); p.entladen.push(aus); spur(s, "verbrauch", ein); spur(s, "verbrauch", aus, { id: `${s.id}::feedin` }); } }
     else if (s.role === "batteryIn" && e.length) p.laden.push(e);
     else if (s.role === "batteryOut" && e.length) p.entladen.push(teile(s, "energyReturnTotal").length ? teile(s, "energyReturnTotal") : e);
-    else if (s.role === "water") { const f = teile({ ...s, fields: (s.fields ?? []).slice(0, 1) }, "info"); spur(s, "wasser", f, { faktor: 1000, id: "" }); }
-    else if (s.role === "brennstoff" && (s.bsMessung ?? "zaehler") === "zaehler") spur(s, "brennstoff", teile({ ...s, fields: (s.fields ?? []).slice(0, 1) }, "info"), { faktor: BRENNSTOFFE[s.bsArt ?? "gas"]?.einheit === "l" ? 1000 : 1 });
+    else if (s.role === "water") { const f = teile({ ...s, fields: (s.fields ?? []).filter((f) => f.zweck === "haupt") }, "info"); spur(s, "wasser", f, { faktor: 1000, id: "" }); }
+    else if (s.role === "brennstoff" && (s.bsMessung ?? "zaehler") === "zaehler") spur(s, "brennstoff", teile({ ...s, fields: (s.fields ?? []).filter((f) => f.zweck === "haupt") }, "info"), { faktor: BRENNSTOFFE[s.bsArt ?? "gas"]?.einheit === "l" ? 1000 : 1 });
   }
   // Die Hausbilanz stimmt nur, wenn Netz, PV und Speicher vollständig aus Home Assistant kommen.
   const netz = l.filter((s) => s.role === "grid" || s.role === "gridEmu"), ein = ha.filter((s) => s.role === "grid").flatMap((s) => teile(s, "gridInTotal")), aus = ha.filter((s) => s.role === "grid").flatMap((s) => teile(s, "gridOutTotal"));

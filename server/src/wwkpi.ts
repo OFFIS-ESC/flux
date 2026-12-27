@@ -3,6 +3,7 @@
 
 // Kennzahlen der Warmwassererzeugung: an wie vielen Tagen lief welcher Erzeuger, wie viel Strom brauchte er und
 // wie viel Wärme lieferte er. Welche Erzeuger es gibt, steht in warmwasser.ts.
+import { wwViertelstunden, wwZaehler } from "./brennstoff.js";
 import * as db from "./db.js";
 import { ARTEN, erzeuger, speicher, speicherKwh, type Speicher, type WwGeraet } from "./warmwasser.js";
 import { kannSchaetzen, solarWaermeTag } from "./solarwaerme.js";
@@ -18,7 +19,7 @@ export function aktuelleSpeicherWaerme(): { kwh: number | null; tankUp: number |
 const WP_TAG_KWH = 0.05; // darunter gilt ein Tag nicht als Warmwassertag der Wärmepumpe
 const WAERME_VS_KWH = 0.05; // ab dieser Wärme je Viertelstunde (200 W) läuft ein Erzeuger auch ohne Strommessung
 
-export interface WwZeile { art: WwArt; label: string; tage: number; anteil: number; stromKwh: number; waermeKwh: number | null; waermeGeschaetzt?: boolean; stunden: number; auchHeizung: boolean }
+export interface WwZeile { art: WwArt; label: string; tage: number; anteil: number; stromKwh: number; waermeKwh: number | null; waermeGeschaetzt?: boolean; stunden: number; auchHeizung: boolean; ohneStrom?: boolean }
 export interface WwKpi {
   von: string; bis: string;
   tageGesamt: number;        // Tage mit irgendeiner WW-Erzeugung
@@ -39,6 +40,9 @@ function laeufe(g: WwGeraet, von: string, bis: string): Lauf[] {
   if (g.mitWaerme) for (const q of db.getWaermeViertelstunden(g.id, von, bis)) { const l = hole(q.ts); l.waerme = q.kwh; if (q.kwh > WAERME_VS_KWH) l.laeuft = true; }
   return [...m.values()].sort((a, b) => a.ts.localeCompare(b.ts));
 }
+
+// Beim Brennstoffzähler zählt nur, was für Warmwasser gebucht ist. Seinen Strom kennt FLUX nicht.
+const laeufeZaehler = (z: ReturnType<typeof wwZaehler>[number], von: string, bis: string): Lauf[] => wwViertelstunden(z, von, bis).map((q) => ({ ts: q.ts, laeuft: true, strom: 0, waerme: q.kwh ?? 0 }));
 
 // --- Aktivitäts-Intervalle der Warmwassererzeuger (für den Temperaturchart) ---
 
@@ -79,10 +83,11 @@ function zuIntervallen(punkte: Array<{ ts: number; aktiv: boolean }>, luecke: nu
 //    Warmwasserbetrieb (_ModusCode == 2), Schwelle > 50 W.
 //  - alle anderen: Viertelstunden, in denen sie liefen.
 export function warmwasserAktivitaet(vonTs: string, bisTs: string): WwAktivitaet {
-  const da = erzeuger(), VS = 15 * 60 * 1000, out: WwAktivitaet = {};
-  for (const art of new Set(da.filter((g) => !g.ueberModus).map((g) => g.art))) {
+  const da = erzeuger(), zaehler = wwZaehler(), VS = 15 * 60 * 1000, out: WwAktivitaet = {};
+  for (const art of new Set([...da.filter((g) => !g.ueberModus).map((g) => g.art), ...zaehler.map((z) => z.wwArt)])) {
     const an = new Map<number, boolean>();
     for (const g of da) if (g.art === art && !g.ueberModus) for (const l of laeufe(g, vonTs, bisTs)) { const ms = Date.parse(l.ts); an.set(ms, l.laeuft || (an.get(ms) ?? false)); }
+    for (const z of zaehler) if (z.wwArt === art) for (const l of laeufeZaehler(z, vonTs, bisTs)) an.set(Date.parse(l.ts), true);
     // Zeitstempel ist das Ende der Viertelstunde
     out[art] = zuIntervallen([...an.entries()].sort((a, b) => a[0] - b[0]).map(([ts, aktiv]) => ({ ts: ts - VS, aktiv })), VS, VS);
   }
@@ -143,15 +148,17 @@ export function computeWwKpi(vonTag: string, bisTag: string): WwKpi {
   const heute = tagVon(new Date()), bisEffektiv = bisTag > heute ? heute : bisTag, a = Date.parse(`${vonTag}T12:00:00Z`), b = Date.parse(`${bisEffektiv}T12:00:00Z`);
   const kalendertage = Number.isNaN(a) || Number.isNaN(b) || b < a ? 0 : Math.round((b - a) / 86400000) + 1;
 
-  const da = erzeuger(), alleTage = new Set<string>(), zeilen: WwZeile[] = [];
+  const da = erzeuger(), zaehler = wwZaehler(), alleTage = new Set<string>(), zeilen: WwZeile[] = [];
   for (const art of Object.keys(ARTEN) as WwArt[]) {
-    const g = da.filter((x) => x.art === art); if (!g.length) continue;
+    const g = da.filter((x) => x.art === art), bs = zaehler.filter((z) => z.wwArt === art); if (!g.length && !bs.length) continue;
     const tage = new Set<string>(), an = new Set<string>(); let stromKwh = 0, waermeKwh = 0, stunden = 0, mitWaerme = false, geschaetzt = false;
+    const nimm = (l: Lauf) => { stromKwh += l.strom; waermeKwh += l.waerme; if (l.laeuft) { an.add(l.ts); tage.add(tagVon(new Date(Date.parse(l.ts) - 900_000))); } };
     for (const x of g) {
       if (x.ueberModus) continue;
       if (x.mitWaerme) mitWaerme = true;
-      for (const l of laeufe(x, von, bis)) { stromKwh += l.strom; waermeKwh += l.waerme; if (l.laeuft) { an.add(l.ts); tage.add(tagVon(new Date(Date.parse(l.ts) - 900_000))); } }
+      laeufe(x, von, bis).forEach(nimm);
     }
+    for (const z of bs) { const l = laeufeZaehler(z, von, bis); l.forEach(nimm); if (l.some((q) => q.waerme > 0)) mitWaerme = geschaetzt = true; }
     for (const x of g) if (x.aktiv && kannSchaetzen(x)) for (const t of tage) { const w = solarWaermeTag(x, t, heute); if (w != null) { waermeKwh += w; mitWaerme = geschaetzt = true; } }
     stunden += an.size / 4;
     if (g.some((x) => x.ueberModus)) {
@@ -159,7 +166,7 @@ export function computeWwKpi(vonTag: string, bisTag: string): WwKpi {
       for (const row of aggregateWpKpiRaw(vonTag, bisTag)) { const ww = row.energieWwKwh ?? 0; stromKwh += ww; waermeKwh += row.waermeWwKwh ?? 0; stunden += row.wwH ?? 0; if (ww >= WP_TAG_KWH) tage.add(row.tag); }
     }
     for (const t of tage) alleTage.add(t);
-    zeilen.push({ art, label: ARTEN[art].label, tage: tage.size, anteil: kalendertage > 0 ? (100 * tage.size) / kalendertage : 0, stromKwh, waermeKwh: mitWaerme ? waermeKwh : null, ...(geschaetzt ? { waermeGeschaetzt: true } : {}), stunden, auchHeizung: g.some((x) => x.auchHeizung) });
+    zeilen.push({ art, label: ARTEN[art].label, tage: tage.size, anteil: kalendertage > 0 ? (100 * tage.size) / kalendertage : 0, stromKwh, waermeKwh: mitWaerme ? waermeKwh : null, ...(geschaetzt ? { waermeGeschaetzt: true } : {}), stunden, auchHeizung: g.some((x) => x.auchHeizung), ...(g.length ? {} : { ohneStrom: true }) });
   }
   const z = (art: WwArt) => zeilen.find((x) => x.art === art);
   return {

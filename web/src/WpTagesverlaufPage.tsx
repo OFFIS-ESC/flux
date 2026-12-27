@@ -29,7 +29,8 @@ const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${St
 // Ausschnitt „Betrieb": 30 min vor dem ersten bis 30 min nach dem letzten Betrieb.
 // Läuft die Wärmepumpe noch, reicht er bis kurz nach jetzt. Ohne Betrieb: ganzer Tag.
 function betrieb(reihen: Reihe[], heute: boolean): [number, number] {
-  const s = reihen.find((x) => /kompressor|compressor_freq/i.test(x.label) && x.points.length) ?? reihen.find((x) => /leistung|power/i.test(x.label) && x.points.length);
+  const reihe = (n: string) => reihen.find((x) => x.label === n && x.points.length); // feste Namen der Zeitreihen, zuordnung.ts im Server
+  const s = reihe("Kompressorfrequenz") ?? reihe("Compressor_Freq") ?? reihe("Leistungsaufnahme");
   const lauf = s?.points.filter((p) => p.v > 0) ?? [];
   if (!s || lauf.length === 0) return [0, 1440];
   const jetzt = new Date(), an = heute && s.points[s.points.length - 1].v > 0;

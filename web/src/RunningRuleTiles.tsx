@@ -278,7 +278,7 @@ export function RunningRuleTiles() {
 
   // Symbol für die Art einer Kachel, als kleine Vorschau auf den Ordnern.
   const artSymbol = (t: OverviewTile): SymbolName => {
-    if (t.typ === "hmGroup") { const d = ccuDevs.find((x) => x.id === t.iseId); return d?.kind === "shutter" ? "rollladen" : d?.kind === "lock" ? "schloss" : d?.kind === "temperature" || d?.kind === "humidity" ? "waerme" : "stecker"; }
+    if (t.typ === "hmGroup") { const d = ccuDevs.find((x) => x.id === t.iseId); return d?.kind === "shutter" ? "rollladen" : d?.kind === "lock" ? "schloss" : ["temperature", "humidity", "climate", "valve"].includes(d?.kind ?? "") ? "waerme" : "stecker"; }
     if (t.typ === "link") return t.linkUrl ? "verweis" : "seite";
     return ({ rule: "regel", shelly: "stecker", hue: "lampe", alarm: "schild", scene: "szene", klima: "flocke", vallox: "luefter", prusa: "drucker", airSensor: "luft", evcc: "auto", fuel: "zapfsaeule", wp: "waerme", brennstoff: "waerme", urlaub: "koffer" } as const)[t.typ];
   };
@@ -366,7 +366,7 @@ export function RunningRuleTiles() {
       }
       const istRollladen = d?.kind === "shutter";
       // Sensor-Gerät (Temperatur/Feuchte)? Dann Messwerte statt Schalter zeigen.
-      if (d && !istRollladen && (["temperature", "humidity"].includes(d.kind) || ["actualTemperature", "humidity", "setPointTemperature"].includes(d.datapoint))) {
+      if (d && !istRollladen && (["temperature", "humidity"].includes(d.kind) || ["actualTemperature", "humidity", "setPointTemperature", "valvePosition"].includes(d.datapoint))) {
         // Alle Datenpunkte desselben Geräts sammeln (gleiche deviceId = id vor ":").
         const devId = String(t.iseId).split(":")[0];
         const val = (dp: string) => ccuDevs.find((p) => String(p.id).split(":")[0] === devId && p.datapoint === dp)?.wert;

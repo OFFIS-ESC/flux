@@ -49,6 +49,18 @@ test("Einstellungen: speichern, lesen, unverändert", async () => {
   await hin("/api/pvanlagen/standort", { lat: 53.14, lon: 8.21, label: "Testort" }, (j) => j.standort ?? j);
   await hin("/api/rules", [{ id: "r1", name: "Test", enabled: false, onWhen: { op: "and", conditions: [] }, offWhen: { op: "and", conditions: [] }, onActions: [], offActions: [] }], (j) => (j.rules ?? j).map(({ id, name, enabled, onWhen, offWhen, onActions, offActions }: any) => ({ id, name, enabled, onWhen, offWhen, onActions, offActions })), (rules) => ({ rules }));
 });
+test("Warmwasserseite: Gaszähler ohne eigenes Kesselgerät, mit Kosten nur für Warmwasser", async () => {
+  const vorher = db.loadSources(), t = tag(-3), wasser = vorher.find((s) => s.role === "water")!, feld = { metric: "info", jsonPath: "gibtsnicht", label: "Warmwasser", unit: "", valueType: "bool", zweck: "wwBetrieb" };
+  try {
+    assert.equal((await ruf("/api/sources", { sources: [...vorher, { ...wasser, id: "gas", label: "Gaszähler", role: "brennstoff", bsArt: "gas", bsEinheit: "kwh", bsNutzungsgrad: 90, fields: [{ metric: "info", jsonPath: "main.value", label: "Zählerstand", unit: "kWh" }, feld] }] })).s, 200);
+    assert.equal((await ruf("/api/perioden/gas", { perioden: [{ gueltigAb: "2000-01-01", werte: { arbeitspreisCt: 10, grundpreisMonat: 0, leistungspreisJahr: 0, anschlussKw: 0, brennwert: 0, zustandszahl: 0 } }] })).s, 200);
+    db.addBrennstoff(`${t}T06:30`, "gas", 6, 0); db.addBrennstoff(`${t}T06:45`, "gas", 4, 4);
+    const g = (await ruf(`/api/warmwasser/kpi?von=${t}&bis=${t}`)).j.erzeuger.find((e: any) => e.art === "gas"), rund = (n: number) => Math.round(n * 100) / 100;
+    assert.deepEqual([g.tage, g.stunden, rund(g.waermeKwh), rund(g.kosten), rund(g.preisCt)], [1, 0.25, 3.6, 0.4, 11.11]);
+    const v = (await ruf(`/api/warmwasser/verlauf?von=${t}T00:00:00&bis=${t}T23:59:59`)).j; assert.ok(v.erzeuger.some((e: any) => e.id === "gas")); assert.equal(v.aktivitaet.gas.length, 1);
+    assert.equal((await ruf("/api/state")).j.sources.find((s: any) => s.key === "gas").mitWarmwasser, true);
+  } finally { await ruf("/api/sources", { sources: vorher }); }
+});
 test("Datenbankkonsole: Eingriffe nur nach Bestätigung", async () => {
   assert.equal((await ruf("/api/data/sql", { sql: "SELECT COUNT(*) AS n FROM viertelstunden" })).j.rows.length, 1);
   assert.equal((await ruf("/api/data/sql", { sql: "DELETE FROM spotpreise" })).s, 409); assert.equal((await ruf("/api/data/sql", { sql: "Unsinn", bestaetigt: true })).s, 400);

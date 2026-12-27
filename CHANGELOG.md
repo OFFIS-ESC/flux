@@ -2,6 +2,17 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v778
+
+- Liveansicht für Gasheizungen: Flamme, Wärmetauscher, Kondensat, Vorlauf und Rücklauf, Speicher und Räume mit Ventilöffnung, dazu Brennwertnutzung und eine Vorführung. Neben einer Wärmepumpe mit HeishaMon per Umschalter
+- Brennstoffzähler, die Warmwasserbetrieb melden, erscheinen auf der Seite „Warmwasser“ als Erzeuger. Kleinste Leistung des Brenners und „0 % heißt kleinste Stufe“ einstellbar
+- Ventilöffnung aus CCU3 und HCU, aus Home Assistant über einen ausgewählten Sensor
+- Übernahme aus dem Energie-Dashboard: Vor dem Anlegen steht bei jedem Wert der Sensor, und er lässt sich ändern
+- Die Bedeutung eines Messwerts wird immer ausdrücklich zugeordnet und nie mehr aus Bezeichnungen, Räumen oder der Reihenfolge abgeleitet. Umbenennen ändert an Auswertungen nichts
+- Fühler einer Zentrale zählen nur als Raum oder außen, wenn das bei der Quelle eingetragen ist
+- Solarthermie wird nicht mehr am Namen erkannt, sondern bei der Quelle gewählt
+- Bestehende Quellen: Beim ersten Start trägt FLUX die bisher am Namen erkannten Zuordnungen einmalig ein und sichert den alten Stand. Bitte unter „Quellen“ kurz prüfen
+
 ## v777
 
 - Home Assistant: Licht, Rollläden, Schalter, Tür- und Fensterkontakte, Bewegungsmelder, Thermostate, Temperatur und

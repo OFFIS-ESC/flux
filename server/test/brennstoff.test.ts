@@ -97,8 +97,16 @@ test("Nur der Brenner bekannt: Verbrauch aus Modulation, Zustand oder Leistung, 
   l(false, "", "2026-03-05T10:13:00"); l(0, "%", "2026-03-05T10:14:00"); nahe(kwh(), 1.8, 1e-6); l(100, "%", "2026-03-05T14:14:00"); nahe(kwh(), 1.8 + 20 / 12, 1e-6); l(1, "%", "2026-03-05T14:17:00"); nahe(kwh(), 1.8 + 20 / 12 + 0.01, 1e-6);
   const oel = z("bo", { bsArt: "oel", bsMessung: "leistung", bsLeistungKw: 20 }); B.verarbeiteBrenner(oel, 100, "%", null, ms("2026-03-05T10:01:00")); B.verarbeiteBrenner(oel, 100, "%", null, ms("2026-03-05T10:04:00")); nahe(summe(oel, "2026-03-05", "2026-03-05"), 0.1, 1e-6);
 });
+test("Modulation: nie unter der kleinsten Leistung, 0 % heißt aus oder auf Wunsch kleinste Stufe", () => {
+  const b = z("mod", { bsMessung: "leistung", bsLeistungKw: 20, bsNullIstMin: true, bsMinKw: 4 }), alt = z("alt", { bsMessung: "leistung", bsLeistungKw: 20, bsMinKw: 4 }), ohne = z("ohne", { bsMessung: "leistung", bsLeistungKw: 20 }), kw = (v: number | boolean, brennt: boolean | null, e = "%", q = b) => B.brennerKw(q, v, e, brennt);
+  assert.deepEqual([kw(0, true), kw(50, true), kw(100, true), kw(120, true)], [4, 12, 20, 20]); assert.deepEqual([kw(0, false), kw(50, false), kw(0, null), kw(50, null)], [0, 0, 0, 12]);
+  assert.deepEqual([kw(0, null, "%", alt), kw(1, null, "%", alt), kw(0, true, "%", alt), kw(50, true, "%", alt), kw(true, null, "", alt), kw(6000, null, "W", alt)], [0, 4, 4, 10, 20, 6], "Anteil der größten Leistung, aber nie unter der kleinsten");
+  assert.deepEqual([kw(0, null, "%", ohne), kw(0, true, "%", ohne), kw(1, null, "%", ohne), kw(50, true, "%", ohne)], [0, 0, 0.2, 10], "ohne kleinste Leistung wie bisher");
+  const d = [{ label: "Modulation", value: 0, unit: "%", zweck: "haupt" }, { label: "Brenner", value: false, unit: "" }, { label: "x7", value: true, unit: "", zweck: "brenner" }] as any[]; assert.equal(B.brennerZustand(d), true); assert.equal(B.brennerZustand(d.slice(0, 2)), null, "der Name allein genügt nicht");
+  for (const t of ["2026-03-06T10:01:00", "2026-03-06T10:04:00"]) B.verarbeiteBrenner(b, 0, "%", null, ms(t), true); nahe(summe(b, "2026-03-06", "2026-03-06"), 0.2, 1e-6);
+});
 test("Fehlt der Zähler, springt keine Temperatur für ihn ein", () => {
-  const f = (label: string, unit: string, valueType = "number") => ({ metric: "info", jsonPath: "x", label, unit, valueType }), s = q("k", { fields: [f("Zählerstand", "m³"), f("Vorlauf", "°C"), f("Druck", "bar")] });
-  assert.equal(B.hauptwert(s, [{ label: "Zählerstand", value: "12.5", unit: "m³" }, { label: "Vorlauf", value: 55, unit: "°C" }])!.value, 12.5); assert.equal(B.hauptwert(s, [{ label: "Vorlauf", value: 55, unit: "°C" }, { label: "Druck", value: 1.5, unit: "bar" }]), null);
-  assert.equal(B.hauptwert(q("k", { fields: [f("Zustand", "", "bool"), f("Stand", "m³")] }), [{ label: "Zustand", value: true, unit: "" }, { label: "Stand", value: 7, unit: "m³" }])!.value, 7, "Reihenfolge wie bisher");
+  const f = (label: string, unit: string, valueType = "number") => ({ metric: "info", jsonPath: "x", label, unit, valueType }), s = q("k", { fields: [f("Zählerstand", "m³"), f("Vorlauf", "°C"), f("Druck", "bar")] }), haupt = "haupt" as const;
+  assert.equal(B.hauptwert(s, [{ label: "irgendwas", value: "12.5", unit: "m³", zweck: haupt }, { label: "Vorlauf", value: 55, unit: "°C" }])!.value, 12.5); assert.equal(B.hauptwert(s, [{ label: "Vorlauf", value: 55, unit: "°C" }, { label: "Druck", value: 1.5, unit: "bar" }]), null);
+assert.equal(B.hauptwert(s, [{ label: "Zählerstand", value: 7, unit: "m³" }]), null, "ohne Zuordnung zählt nichts");
 });

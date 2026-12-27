@@ -10,7 +10,7 @@ const q = (role: string, x = {}) => ({ key: role, label: role, role, enabled: tr
 
 test("Gasheizung und Zähler: keine Wärmepumpe, kein Auto, keine PV, kein Wasser", () => {
   assert.deepEqual(da([q("grid"), q("brennstoff")]), ["anomalie", "brennstofftarif", "energiekosten", "rueckblick", "stromverbrauch", "urlaub", "waermebilanz", "wp-energiefluss"]);
-  assert.ok(da([q("grid")], { settings: { tarifMode: "dyn" } }).includes("boersenstrompreis"));
+  assert.ok(da([q("grid")], { settings: { tarifMode: "dyn" } }).includes("boersenstrompreis")); assert.ok(da([q("brennstoff", { mitWarmwasser: true })]).includes("warmwasser"));
 });
 test("Leere Installation: nur, was ohne Geräte Sinn ergibt", () => assert.deepEqual(da([]), []));
 test("Wärmepumpe: Steuerung und Fahrplan nur mit HeishaMon", () => {

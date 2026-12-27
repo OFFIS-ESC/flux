@@ -3,6 +3,7 @@
 
 // Zuletzt gelesene Messwerte je Quelle und ob sie noch frisch sind.
 
+import type { Anzeige } from "../zuordnung.js";
 import { mqttAlter } from "../mqttClient.js";
 import * as db from "../db.js";
 import { haAlter } from "../homeassistant/eingang.js";
@@ -26,7 +27,7 @@ export const FLUX_START_MS = Date.now();
 // Pro Quelle der zuletzt gelesene Stand (für Aggregation + Anzeige).
 interface LastRead {
   values: Partial<Record<string, number>>; // metric -> Wert
-  display: Array<{ label: string; value: number | boolean | string; unit: string }>;
+  display: Anzeige[];
   modules?: Array<{ index: number; soc: number | null; cellMinV: number | null; cellMaxV: number | null; imbalanceV: number | null }>;
 }
 export const lastRead: Record<string, LastRead> = {};

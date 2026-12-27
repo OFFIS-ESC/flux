@@ -113,7 +113,7 @@ export interface MarstekModuleStatus {
 
 export interface MarstekModbusReading {
   values: Record<string, number>;
-  display: Array<{ label: string; value: number; unit: string }>;
+  display: Array<{ label: string; value: number; unit: string; metric?: string }>;
   modules?: MarstekModuleStatus[]; // Status der einzelnen Batteriemodule (falls verfügbar)
 }
 
@@ -179,7 +179,7 @@ export function readMarstekModbus(
   return withClient(host, port, unitId, timeoutMs, async (client) => {
     const regs = coreRegs(model);
     const values: Record<string, number> = {};
-    const display: Array<{ label: string; value: number; unit: string }> = [];
+    const display: Array<{ label: string; value: number; unit: string; metric?: string }> = [];
     for (const r of regs) {
       try {
         const resp = await client.readHoldingRegisters(r.addr, r.words);
@@ -189,7 +189,7 @@ export function readMarstekModbus(
         values[r.metric] = rounded;
         // Batteriestrom wird zwar gelesen, aber auf Wunsch nicht mehr angezeigt.
         if (r.metric !== "current") {
-          display.push({ label: r.label, value: rounded, unit: r.unit });
+          display.push({ label: r.label, value: rounded, unit: r.unit, metric: r.metric });
         }
       } catch {
         // Modellabhängig nicht verfügbare Register überspringen.

@@ -139,7 +139,10 @@ export interface SourceField {
   unit: string; // "W", "kWh", "%", "V", "°C", ""
   scale?: number; // optionaler Umrechnungsfaktor (z.B. 1/1000/60), Default 1
   valueType?: ValueType; // Default "number"
+  zweck?: Zweck; // wofür FLUX den Wert auswertet. Die Bezeichnung spielt dafür keine Rolle (zuordnung.ts)
 }
+export type Zweck = "haupt" | "oben" | "unten" | "heizleistung" | "wwLeistung" | "kuehlleistung" | "betriebsmodus" | "wwBetrieb" | "dreiwege" | "kompressor" | "abtauung" | "aussen" | "vorlauf" | "vorlaufSoll" | "ruecklauf"
+  | "wwTemperatur" | "wwSoll" | "volumenstrom" | "brenner" | "modulation" | "pumpe" | "abgas" | "druck" | "status" | "sitzung" | "ladestand" | "reichweite" | "kilometerstand" | "laedt" | "angesteckt" | "ladeziel" | "standort";
 
 // Korrektur-Term für virtuelle Verbraucher: addiert/subtrahiert die
 // power-Metrik einer anderen Quelle.
@@ -300,6 +303,11 @@ export interface SourceConfig {
   ccuHost?: string;
   ccuPort?: number;
   hubTyp?: "ccu3" | "hcu" | "homeassistant";
+  zuordnung?: number; // 1: Zuordnungen stehen ausdrücklich in der Quelle, siehe zuordnung.ts
+  sensorOrt?: Record<string, "innen" | "aussen">; // Fühler einer Zentrale. Ohne Eintrag zählt ein Fühler nirgends mit
+  ortOffen?: boolean; // Zentrale aus der Zeit vor v778, Fühler werden einmal nach der alten Regel zugeordnet
+  luftOrt?: "innen" | "aussen"; // Luftsensor
+  haVentile?: Record<string, string>; // Thermostat (climate.…) -> Sensor mit der Ventilöffnung in %
   haGeraete?: string[]; // hubTyp "homeassistant": ausgewählte Entitäten, nur sie werden gelesen und geschaltet
   // Nur für hubTyp "hcu": Auth-Token (per Knopfdruck erzeugt) und SGTIN/Access-
   // Point-ID der HCU. Werden als Header für die lokale Homematic-IP-API genutzt.
@@ -395,7 +403,10 @@ export interface SourceConfig {
   bsMessung?: "zaehler" | "fuellstand" | "hand" | "laufzeit" | "leistung";
   bsEinheit?: "kwh";            // Gaszähler, der schon in kWh zählt, etwa der in der Heizung
   bsErzeuger?: string;          // Quellen-ID des Kessels: Laufzeit, Wärmezähler, Betriebsart
-  bsLeistungKw?: number;        // Brennstoffleistung, nur bei "laufzeit" und "leistung"
+  bsLeistungKw?: number;        // Brennstoffleistung. Bei "laufzeit" und "leistung" für den Verbrauch, sonst nur für die Liveansicht
+  bsNullIstMin?: boolean;       // 0 % Modulation heißt kleinste Stufe. Fehlt es, heißt 0 % aus
+  bsMinKw?: number;             // Brennstoffleistung der kleinsten Stufe. Solange der Brenner läuft, rechnet FLUX nie mit weniger
+  bsBrennwert?: boolean;        // false: Heizwertgerät, das Abgas kondensiert nicht (nur Liveansicht)
   bsKwhJe?: number;             // Energie je Liter oder kg, abweichend von der Vorgabe
   bsNutzungsgrad?: number;      // %, für die Wärme ohne Wärmezähler
   bsWwAnteil?: number;          // %, fester Anteil für Warmwasser

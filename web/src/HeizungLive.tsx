@@ -1,27 +1,34 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { useEffect, useState, type ReactNode } from "react";
+import { grad, kurz, nf } from "./chartUtils";
+import { Gasheizung } from "./GasheizungKarten";
+import { GasheizungVorfuehrung } from "./GasheizungVorfuehrung";
+import { alleWerte, gasKessel, type Messwert, type Raum } from "./gasheizungModell";
 import { Hinweisbox, Karte, Seite, Werteliste } from "./ui/Bausteine";
 import { dfarbe, useDesign } from "./ui/design";
-import { WAERME_FARBEN } from "./ui/farben";
+import { ROHR_FARBEN, WAERME_FARBEN } from "./ui/farben";
 
-// Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon: links alle Wärmeerzeuger, rechts Heizung und Warmwasser.
-// Eine Zeichnung für alle Breiten, deshalb schmal und mit großer Schrift.
+// Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon, auf Wunsch auch neben ihr: links alle Wärmeerzeuger, rechts Heizung und Warmwasser.
+// Eine Zeichnung für alle Breiten, deshalb schmal und mit großer Schrift. Kennt FLUX die Temperaturen einer Gasheizung,
+// zeigt GasheizungSchema.tsx sie ausführlich.
 interface Erz { machtWw?: boolean | null; id: string; label: string; art: string; wert: string; neben: string; an: boolean; heizung: boolean; warmwasser: boolean }
-interface Live { kessel: Array<{ machtWw?: boolean | null; id: string; label: string; art: string; kw: number | null; heuteKosten: number | null; heizung: boolean; warmwasser: boolean; werte?: Array<{ label: string; value: number | boolean | string; unit: string }> }>; geraete: Array<{ id: string; label: string; art: string; w: number; an: boolean; heizung: boolean; warmwasser: boolean; waermeW?: number | null; machtWw?: boolean | null; werte?: Array<{ label: string; value: number | boolean | string; unit: string }> }>; aussen: number | null; raum: number | null; speicher: { oben: number | null; unten: number | null; kwh: number | null } | null }
-const grad = (v: number | null | undefined) => (v == null ? "–" : `${nf(v, 1)} °C`), kurz = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s), watt = (w: number) => (w >= 1000 ? `${nf(w / 1000, 1)} kW` : `${nf(w, 0)} W`);
+interface Live { kessel: Array<{ machtWw?: boolean | null; id: string; label: string; art: string; brennwert?: boolean; nullIstMin?: boolean; nennKw?: number | null; minKw?: number | null; kw: number | null; heuteKosten: number | null; heizung: boolean; warmwasser: boolean; brennerwert?: Messwert | null; werte?: Messwert[] }>; geraete: Array<{ id: string; label: string; art: string; w: number; an: boolean; heizung: boolean; warmwasser: boolean; waermeW?: number | null; machtWw?: boolean | null; werte?: Messwert[] }>; aussen: number | null; raum: number | null; speicher: { oben: number | null; unten: number | null; kwh: number | null } | null; raeume?: Raum[] }
+const watt = (w: number) => (w >= 1000 ? `${nf(w / 1000, 1)} kW` : `${nf(w, 0)} W`);
 
-export function HeizungLive({ onVorfuehrung }: { onVorfuehrung: () => void }) {
-  const [d, setD] = useState<Live | null>(null), [fehler, setFehler] = useState(false);
+export function HeizungLive({ onVorfuehrung, aktionen }: { onVorfuehrung: () => void; aktionen?: ReactNode }) {
+  const [d, setD] = useState<Live | null>(null), [fehler, setFehler] = useState(false), [demo, setDemo] = useState(false);
   useEffect(() => { let ab = false; const lade = () => fetch("api/waerme/live").then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then((j) => { if (!ab) { setD(j); setFehler(false); } }).catch(() => { if (!ab) setFehler(true); }); void lade(); const t = setInterval(lade, 5000); return () => { ab = true; clearInterval(t); }; }, []);
   const l: Erz[] = d ? [...d.kessel.map((k) => ({ ...k, an: (k.kw ?? 0) > 0, wert: k.kw == null ? "–" : k.kw > 0 ? `${nf(k.kw, 1)} kW` : "aus", neben: k.heuteKosten != null ? `heute ${nf(k.heuteKosten, 2)} €` : k.kw == null ? "ohne laufende Messung" : "" })), ...d.geraete.map((g) => ({ ...g, wert: g.an ? (g.waermeW ? watt(g.waermeW) : g.art === "heizstab" ? watt(g.w) : "läuft") : "aus", neben: g.an && g.art !== "heizstab" ? `${g.art === "solar" ? "Pumpe" : "Strom"} ${watt(g.w)}` : "" }))] : [];
+  const gas = gasKessel(d?.kessel ?? []);
+  if (demo) return <Seite titel="Heizung live" aktionen={aktionen}><Hinweisbox>Vorführung mit einem erfundenen Haus, nicht deine Anlage.</Hinweisbox><GasheizungVorfuehrung onEnde={() => setDemo(false)} /></Seite>;
   return (
-    <Seite titel="Heizung live" info={<><p>Links stehen alle Wärmeerzeuger, rechts Heizung und Warmwasser. Farbige Leitungen zeigen, was gerade läuft. Was ein Kessel versorgt, stellst du bei seiner Quelle ein.</p><p>Bei Gas, Öl und Fernwärme steht die Leistung des Brennstoffs, bei der Wärmepumpe die abgegebene Wärme, falls sie gemeldet wird, bei der Solarthermie der Strom der Pumpe.</p></>}>
+    <Seite titel="Heizung live" aktionen={aktionen} info={<><p>Links stehen alle Wärmeerzeuger, rechts Heizung und Warmwasser. Farbige Leitungen zeigen, was gerade läuft. Was ein Kessel versorgt, stellst du bei seiner Quelle ein.</p><p>Bei Gas, Öl und Fernwärme steht die Leistung des Brennstoffs, bei der Wärmepumpe die abgegebene Wärme, falls sie gemeldet wird, bei der Solarthermie der Strom der Pumpe.</p></>}>
       {fehler && <Hinweisbox art="fehler">Die Werte konnten nicht geladen werden.</Hinweisbox>}
-      {!d ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : !l.length ? <Karte><div className="ui-leer">Es ist kein Wärmeerzeuger eingerichtet. Lege unter <a href="#/quellen">Quellen</a> eine Wärmepumpe oder einen Brennstoffzähler an.</div><button type="button" className="ui-btn" onClick={onVorfuehrung}>Vorführung mit einer Wärmepumpe</button></Karte> : <>
-        <Karte titel="Anlage"><Schema l={l} d={d} /></Karte>
+      {!d ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : !l.length ? <Karte><div className="ui-leer">Es ist kein Wärmeerzeuger eingerichtet. Lege unter <a href="#/quellen">Quellen</a> eine Wärmepumpe oder einen Brennstoffzähler an.</div><button type="button" className="ui-btn" onClick={onVorfuehrung}>Vorführung mit einer Wärmepumpe</button> <button type="button" className="ui-btn" onClick={() => setDemo(true)}>Vorführung mit einer Gasheizung</button></Karte> : <>
+        {gas && <Gasheizung d={{ ...gas, werte: alleWerte(gas), aussen: d.aussen, raum: d.raum, speicher: d.speicher?.oben ?? null, raeume: d.raeume ?? [] }} onVorfuehrung={() => setDemo(true)} />}
+        {(!gas || l.length > 1) && <Karte titel={gas ? "Alle Wärmeerzeuger" : "Anlage"}><Schema l={l} d={d} /></Karte>}
         <Karte titel="Temperaturen"><Werteliste zeilen={[d.aussen != null && ["Außen", grad(d.aussen)], d.raum != null && ["Räume im Mittel", grad(d.raum)], d.speicher?.oben != null && [d.speicher.unten != null ? "Speicher oben" : "Speicher", grad(d.speicher.oben)], d.speicher?.unten != null && ["Speicher unten", grad(d.speicher.unten)], d.speicher?.kwh != null && ["Im Speicher", `${nf(d.speicher.kwh, 1)} kWh`]]} /><p className="ui-neben hi-text">Verbrauch, Kosten und Vergleich stehen in der <a href="#/waermebilanz">Wärmebilanz</a>.</p></Karte>
         {[...d.kessel, ...d.geraete].filter((k) => k.werte?.length).map((k) => <Karte key={k.id} titel={k.label} zusatz="Werte des Geräts"><Werteliste zeilen={k.werte!.map((w) => [w.label, typeof w.value === "boolean" ? (w.value ? "an" : "aus") : typeof w.value === "number" ? `${nf(w.value, w.unit === "%" ? 0 : 1)} ${w.unit}`.trim() : `${w.value} ${w.unit}`.trim()])} /></Karte>)}</>}
     </Seite>
@@ -30,7 +37,7 @@ export function HeizungLive({ onVorfuehrung }: { onVorfuehrung: () => void }) {
 
 // Meldet der Kessel, ob er gerade Warmwasser macht, läuft nur der passende Weg.
 const heiztGerade = (x: Erz) => x.an && x.heizung && x.machtWw !== true, wwGerade = (x: Erz) => x.an && x.warmwasser && x.machtWw !== false;
-const AUS = "#c9ccd2", WARM = "#e8732c", H = 82, A = 94;
+const { aus: AUS, warm: WARM } = ROHR_FARBEN, H = 82, A = 94;
 function Schema({ l, d }: { l: Erz[]; d: Live }) {
   useDesign(); const hoch = Math.max(2, l.length) * A - (A - H) + 4, h2 = Math.min(150, (hoch - 16) / 2), yW = hoch - 2 - h2, heizt = l.some((x) => x.heizung), wwDa = l.some((x) => x.warmwasser) || !!d.speicher, xH = 194, xW = 178;
   const text = (x: number, y: number, s: string, g: number, fett = false, neben = false) => <text x={x} y={y} fontSize={g} fontWeight={fett ? 700 : 400} fill={neben ? "var(--c-neben)" : "var(--c-text)"}>{s}</text>;

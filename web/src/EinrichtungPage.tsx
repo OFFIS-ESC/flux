@@ -6,7 +6,7 @@ import { nf } from "./chartUtils";
 import { StandortBlock } from "./StandortBlock";
 import { EntitaetFeld, haNeuLaden, type Entitaet } from "./HaEntitaet";
 import { EnergieDashboard } from "./HaUebernahme";
-import { bsArt, type Metric, type Quelle, type SourceField } from "./quellenModell";
+import { type Zweck, bsArt, type Metric, type Quelle, type SourceField } from "./quellenModell";
 import { Hinweisbox, Karte, Meldung, Seite, Symbol, Umschalter, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { dfarbe, useDesign } from "./ui/design";
 import { WAERME_FARBEN } from "./ui/farben";
@@ -34,7 +34,7 @@ export function Einstieg({ leer, navigate }: { leer: boolean; navigate: (r: stri
 
 // --- Gerät finden: Adresse abfragen, gelieferte Zahlen anzeigen, passende auswählen ---
 interface Geraet { v: string; l: string; pfad?: string; hinweis?: string }
-interface Wunsch { metric: Metric; l: string; einheit?: string; energie?: boolean; pflicht?: boolean; muster: RegExp[]; einheiten?: string[]; an?: boolean; tipp?: string }
+interface Wunsch { metric: Metric; zweck?: Zweck; l: string; einheit?: string; energie?: boolean; pflicht?: boolean; muster: RegExp[]; einheiten?: string[]; an?: boolean; tipp?: string }
 const SHELLY: Geraet = { v: "shelly", l: "Shelly", pfad: "/rpc/Shelly.GetStatus", hinweis: "Geräte ab der zweiten Generation (Plus, Pro, Gen3 und neuer)" };
 const TASMOTA: Geraet = { v: "tasmota", l: "Lesekopf oder Steckdose mit Tasmota", pfad: "/cm?cmnd=status%2010" };
 const ANDERES: Geraet = { v: "json", l: "Anderes Gerät mit JSON-Schnittstelle", hinweis: "vollständige Adresse, z. B. http://192.168.1.50/status" };
@@ -59,7 +59,7 @@ function HaFinden({ wuensche, busy, onSpeichern, children }: { wuensche: Wunsch[
   const verbinde = async () => { setVerbindet(true); setFehler(""); const r = await sende("api/homeassistant/eingang", { an: true }) as any; setVerbindet(false); haNeuLaden(); if (r.ok && r.verbunden) setSt({ app: true, verbunden: true }); else setFehler(r.fehler?.text ?? r.error ?? "Die Verbindung kam nicht zustande."); };
   const passt = (x: Wunsch) => (e: Entitaet) => (x.an ? /^(on|off)$/.test(e.wert) : x.einheiten ? x.einheiten.includes(e.einheit) || (x.einheit === "" && /^(on|off)$/.test(e.wert)) : x.energie ? e.einheit === "kWh" : e.einheit === (x.einheit ?? "W"));
   const speichern = () => { const da = wuensche.flatMap((x, i) => (wahl[i]?.id.trim() ? [{ x, ...wahl[i] }] : [])), haupt = da[0]?.e?.einheit;
-    onSpeichern(da.map(({ x, id, e }) => ({ metric: x.metric, jsonPath: id.trim(), label: x.l, unit: x.einheiten ? (e && x.einheiten.includes(e.einheit) && e.einheit !== "m³" ? e.einheit : x.einheit ?? "") : x.an ? "" : x.energie ? "kWh" : x.einheit ?? "W", ...((x.an || /^(on|off)$/.test(e?.wert ?? "")) ? { valueType: "bool" as const } : {}) })), { connection: "homeassistant", ...(haupt === "kWh" && wuensche[0].einheiten && wuensche[0].einheit === "m³" ? { bsEinheit: "kwh" } : {}) }); };
+    onSpeichern(da.map(({ x, id, e }) => ({ metric: x.metric, ...(x.zweck ? { zweck: x.zweck } : {}), jsonPath: id.trim(), label: x.l, unit: x.einheiten ? (e && x.einheiten.includes(e.einheit) && e.einheit !== "m³" ? e.einheit : x.einheit ?? "") : x.an ? "" : x.energie ? "kWh" : x.einheit ?? "W", ...((x.an || /^(on|off)$/.test(e?.wert ?? "")) ? { valueType: "bool" as const } : {}) })), { connection: "homeassistant", ...(haupt === "kWh" && wuensche[0].einheiten && wuensche[0].einheit === "m³" ? { bsEinheit: "kwh" } : {}) }); };
   if (fehler && !st) return <Hinweisbox art="fehler">{fehler}</Hinweisbox>;
   if (!st) return <div className="ui-leer">Wird geladen …</div>;
   if (!st.verbunden) return <>{fehler && <Hinweisbox art="fehler">{fehler}</Hinweisbox>}{st.app ? <button type="button" className="ui-btn haupt ui-abstand" disabled={verbindet} onClick={verbinde}>{verbindet ? "Verbindet …" : "Mit Home Assistant verbinden"}</button> : <Hinweisbox>FLUX ist noch nicht mit Home Assistant verbunden. <a href="#/homeassistant">Verbindung einrichten</a>, danach hier weitermachen.</Hinweisbox>}</>;
@@ -83,7 +83,7 @@ function GeraetFinden({ geraete, wuensche, haWuensche, busy, onSpeichern, childr
     setWerte(l); setWahl(w); setEinheit(u);
   };
   const faktor = (x: Wunsch) => (x.energie && einheit[x.metric] === "Wh" ? 0.001 : 1), fehlt = wuensche.some((x) => x.pflicht && !wahl[x.metric]);
-  const speichern = () => onSpeichern(url, wuensche.filter((x) => wahl[x.metric]).map((x) => ({ metric: x.metric, jsonPath: wahl[x.metric], label: x.l, unit: x.energie ? "kWh" : x.einheit ?? "W", ...(faktor(x) !== 1 ? { scale: faktor(x) } : {}) })), {});
+  const speichern = () => onSpeichern(url, wuensche.filter((x) => wahl[x.metric]).map((x) => ({ metric: x.metric, ...(x.zweck ? { zweck: x.zweck } : {}), jsonPath: wahl[x.metric], label: x.l, unit: x.energie ? "kWh" : x.einheit ?? "W", ...(faktor(x) !== 1 ? { scale: faktor(x) } : {}) })), {});
   if (ger.v === "ha") return <><Formular><WahlFeld breit label="Gerät" wert={g} optionen={geraete.map((x) => [x.v, x.l])} onChange={(v) => { setG(v); neu(); }} /></Formular><HaFinden wuensche={haWuensche ?? wuensche} busy={busy} onSpeichern={(f, z) => onSpeichern("", f, z)}>{children}</HaFinden></>;
   return (<>
     <form onSubmit={pruefen}><Formular><WahlFeld breit label="Gerät" wert={g} optionen={geraete.map((x) => [x.v, x.l])} hinweis={ger.hinweis && ger.pfad ? ger.hinweis : undefined} onChange={(v) => { setG(v); neu(); }} />
@@ -233,12 +233,12 @@ function WpHeizung({ busy, anlegen, fertig }: { busy: boolean; anlegen: HzAnlege
 
 function BrennstoffHeizung({ art, name, busy, melde, anlegen, fertig }: { art: Exclude<HzArt, "wp">; name: string; busy: boolean; melde: (m: Rueckmeldung) => void; anlegen: HzAnlegen; fertig: () => void }) {
   const a = bsArt({ bsArt: art }), [weg, setWeg] = useState<"zaehler" | "hand" | "leistung">(a.vertrag ? "zaehler" : "hand"), [nenn, setNenn] = useState<number | "">(""), [stand, setStand] = useState<number | "">(""), [preis, setPreis] = useState<number | "">(""), [grund, setGrund] = useState<number | "">("");
-  const wuensche: Wunsch[] = [{ metric: "info", l: "Zählerstand", pflicht: true, ...(a.e === "kWh" ? { energie: true } : { einheit: a.e }), muster: [/^main\.value$/, /total|value|stand|zaehler|gas|counter/i] }];
+  const wuensche: Wunsch[] = [{ metric: "info", zweck: "haupt", l: "Zählerstand", pflicht: true, ...(a.e === "kWh" ? { energie: true } : { einheit: a.e }), muster: [/^main\.value$/, /total|value|stand|zaehler|gas|counter/i] }];
   // Was eine Heizung in Home Assistant sonst noch meldet, erscheint in der Liveansicht.
-  const mehr: Wunsch[] = art === "fernwaerme" ? [] : [["Vorlauf", "°C"], ["Rücklauf", "°C"], ["Warmwasser", "°C"]].map(([l, einheit]) => ({ metric: "info" as const, l, einheit, muster: [] }));
-  const heizt: Wunsch[] = art === "fernwaerme" ? [] : [{ metric: "info", l: "Bereitet Warmwasser", an: true, muster: [], tipp: "Zustand an oder aus, trennt Heizung und Warmwasser" }];
-  const haZaehler: Wunsch[] = [{ metric: "info", l: "Zählerstand", pflicht: true, einheit: a.e, einheiten: art === "gas" ? ["m³", "kWh"] : a.e === "l" ? ["m³"] : [a.e], muster: [], tipp: "am besten ein Zähler, der nicht jeden Tag neu beginnt" }, ...mehr, ...heizt];
-  const haBrenner: Wunsch[] = [{ metric: "info", l: "Brenner", pflicht: true, einheit: "", einheiten: ["%", "W"], muster: [], tipp: "Modulation in %, Leistung oder ein Zustand an und aus" }, ...mehr, ...heizt];
+  const mehr: Wunsch[] = art === "fernwaerme" ? [] : ([["vorlauf", "Vorlauf"], ["ruecklauf", "Rücklauf"], ["wwTemperatur", "Warmwasser"]] as Array<[Zweck, string]>).map(([zweck, l]) => ({ metric: "info" as const, zweck, l, einheit: "°C", muster: [] }));
+  const heizt: Wunsch[] = art === "fernwaerme" ? [] : [{ metric: "info", zweck: "wwBetrieb", l: "Bereitet Warmwasser", an: true, muster: [], tipp: "Zustand an oder aus, trennt Heizung und Warmwasser" }];
+  const haZaehler: Wunsch[] = [{ metric: "info", zweck: "haupt", l: "Zählerstand", pflicht: true, einheit: a.e, einheiten: art === "gas" ? ["m³", "kWh"] : a.e === "l" ? ["m³"] : [a.e], muster: [], tipp: "am besten ein Zähler, der nicht jeden Tag neu beginnt" }, ...mehr, ...heizt];
+  const haBrenner: Wunsch[] = [{ metric: "info", zweck: "haupt", l: "Brenner", pflicht: true, einheit: "", einheiten: ["%", "W"], muster: [], tipp: "Modulation in %, Leistung oder ein Zustand an und aus" }, ...mehr, ...heizt];
   const speichern = async (url: string, fields: SourceField[], zusatz: Zusatz = {}) => {
     const id = await anlegen({ role: "brennstoff", label: art === "fernwaerme" ? "Fernwärme" : art === "pellets" ? "Pelletheizung" : `${name}heizung`, url, fields, bsArt: art, bsMessung: weg, intervalSec: 30, ...(weg === "leistung" && nenn !== "" ? { bsLeistungKw: nenn } : {}), ...zusatz }); if (!id) return;
     let ok = true;

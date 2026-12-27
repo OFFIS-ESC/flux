@@ -12,13 +12,14 @@
 //
 // Datenbasis (alles bereits persistiert):
 //  - Innentemperatur: Homematic-Temperatursensoren (device_data je ccuHub-Quelle),
-//    Außensensoren per Name ausgeschlossen, Mittelwert über alle Innensensoren.
-//  - Außentemperatur: WP-Reihe „Outside_Temp" (device_data der WP-Quelle).
+//    Mittelwert über alle Fühler, die dort als Raum eingetragen sind.
+//  - Außentemperatur: Wärmepumpe, Luftsensor oder Fühler, die als außen eingetragen sind.
 //  - WP-Betrieb: wp_power (elektrische Leistungsaufnahme).
 //  - Solar: Globalstrahlung aus wetter_stunde (zusätzlich Nachtfenster).
 
 import * as db from "./db.js";
-import { getAllHubSubDevices } from "./ccu.js";
+import { fuehler } from "./raeume.js";
+import { feldMit } from "./zuordnung.js";
 
 export interface AbkuehlErgebnis {
   tauH: number | null;              // geschätzte Zeitkonstante [h]
@@ -62,18 +63,10 @@ function regress(xs: number[], ys: number[]): { m: number; r2: number } | null {
 }
 
 function berechne(): AbkuehlErgebnis {
-  // 1) Innentemperatur-Datenpunkte bestimmen (Homematic), Außensensoren ausschließen.
-  const innenIds = new Map<string, Set<string>>(); // sourceId -> Datenpunkt-IDs
-  try {
-    for (const d of getAllHubSubDevices() as any[]) {
-      if (d.kind !== "temperature") continue;
-      const nm = `${d.name ?? ""} ${d.room ?? ""}`.toLowerCase();
-      if (/au(ss|ß)en|outdoor|garten|terrasse|balkon|wetter/.test(nm)) continue;
-      if (!innenIds.has(d.sourceId)) innenIds.set(d.sourceId, new Set());
-      innenIds.get(d.sourceId)!.add(d.id);
-    }
-  } catch { /* Homematic optional */ }
-  if (innenIds.size === 0) return leer("keine Innentemperatur-Sensoren gefunden", TAGE);
+  // 1) Innentemperaturen: Fühler, die bei ihrer Zentrale als Raum eingetragen sind.
+  const quellen = db.loadSources(), innenIds = new Map<string, Set<string>>(); // sourceId -> Datenpunkt-IDs
+  for (const d of fuehler("innen", "temperature", quellen)) innenIds.set(d.sourceId, (innenIds.get(d.sourceId) ?? new Set()).add(d.id));
+  if (innenIds.size === 0) return leer("keine Fühler als Raum eingetragen", TAGE);
 
   const bis = new Date();
   const von = new Date(bis.getTime() - TAGE * 86400 * 1000);
@@ -91,25 +84,25 @@ function berechne(): AbkuehlErgebnis {
   }
   if (innen.size === 0) return leer("keine persistierten Innentemperaturen im Zeitraum", TAGE);
 
-  // Außentemperatur: in device_data unter dem Anzeige-Label persistiert (z. B.
-  // „Außentemperatur" bei HeishaMon), nicht unter dem Rohnamen „Outside_Temp".
-  // Deshalb per Label-Muster über WP- und Luftsensor-Quellen suchen.
-  const aussenQuellen: Array<{ id: string; rx: RegExp }> = [];
-  try {
-    for (const s of db.loadSources() as any[]) {
-      if (s.deviceType === "heatpump") aussenQuellen.push({ id: s.id, rx: /au(ss|ß)en|outside|outdoor/i });
-      else if (s.role === "airSensor") aussenQuellen.push({ id: s.id, rx: /au(ss|ß)en|outside|outdoor|lufttemp|^temperatur$|^temp/i });
-    }
-  } catch { /* Quellen optional */ }
-  const aussen = new Map<string, { s: number; n: number }>();
-  for (const q of aussenQuellen) {
+  // Außentemperatur: in device_data unter der Bezeichnung des zugeordneten Felds aufgezeichnet.
+  const aussenQuellen: Array<{ id: string; labels: Set<string> }> = [];
+  for (const s of quellen) {
+    if (s.deviceType === "heatpump") { const f = feldMit(s, "aussen"); if (f) aussenQuellen.push({ id: s.id, labels: new Set([f.label]) }); }
+    else if (s.role === "airSensor" && s.luftOrt === "aussen") aussenQuellen.push({ id: s.id, labels: new Set(["Temperatur"]) }); // den Namen vergibt FLUX selbst (fetcher.ts)
+    else if (s.role === "ccuHub") aussenQuellen.push({ id: s.id, labels: new Set(fuehler("aussen", "temperature", quellen).filter((d) => d.sourceId === s.id).map((d) => d.id)) });
+  }
+  const aussen = new Map<string, { s: number; n: number }>(); let aussenDa = false;
+  // Wärmepumpe und Luftsensor gehen vor, Fühler einer Zentrale springen nur ein, wenn beide fehlen.
+  const zentrale = new Set(quellen.filter((s) => s.role === "ccuHub").map((s) => s.id));
+  for (const nurZentrale of [false, true]) for (const q of aussenQuellen) {
+    if (zentrale.has(q.id) !== nurZentrale || (nurZentrale && aussenDa)) continue;
     for (const r of db.getDeviceData(q.id, vonS, bisS)) {
-      if (!q.rx.test(r.label)) continue;
+      if (!q.labels.has(r.label)) continue;
       if (r.value < -45 || r.value > 55) continue; // Plausibilitätsfilter Temperatur
-      const k = bucket(r.ts); const a = aussen.get(k) ?? { s: 0, n: 0 }; a.s += r.value; a.n++; aussen.set(k, a);
+      const k = bucket(r.ts); const a = aussen.get(k) ?? { s: 0, n: 0 }; a.s += r.value; a.n++; aussen.set(k, a); if (!nurZentrale) aussenDa = true;
     }
   }
-  if (aussen.size === 0) return leer("keine persistierte Außentemperatur gefunden (WP-Label Außentemperatur oder Luftsensor)", TAGE);
+  if (aussen.size === 0) return leer("keine persistierte Außentemperatur gefunden (Wärmepumpe, Luftsensor oder ein als außen eingetragener Fühler)", TAGE);
 
   const wpMax = new Map<string, number>();
   for (const r of db.getWpPower(vonS, bisS)) { const k = bucket(r.ts); wpMax.set(k, Math.max(wpMax.get(k) ?? 0, r.value)); }

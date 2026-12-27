@@ -87,6 +87,7 @@ Hardware verifiziert werden.
   und gemessener Wärme aus einem Wärmemengenzähler
 - Solarthermie ohne Wärmemengenzähler: Wärme geschätzt aus der Erwärmung des Speichers bei laufender Solarpumpe
 - Warmwasser-Betriebserkennung der Wärmepumpe
+- Gas-, Öl- und Pelletkessel ohne eigene Strommessung: Tage, Laufzeit, Wärme und Kosten aus dem Brennstoffzähler, sobald er Warmwasserbetrieb meldet
 - Mit Brennstoffzähler auch Kosten und Preis je kWh Wärme
 
 ## Brennstoffe und Wärmebilanz
@@ -101,6 +102,7 @@ Hardware verifiziert werden.
 - Rückblick mit Herkunft der Wärme, Energiekosten und CO₂ insgesamt
 - Kachel, eigener Knoten in der Gesamtansicht, zweiter Erzeuger in der Liveansicht der Wärmepumpe
 - Liveansicht der Heizung auch für Häuser ohne Wärmepumpe: alle Erzeuger, Heizung und Warmwasserspeicher
+- Animiertes Schema für Gasheizungen: Flamme, Wärmetauscher, Kondensat, Speicher und Räume, dazu Brennwertnutzung und Vorführung. Neben einer Wärmepumpe per Umschalter
 - Regelgrößen Wärmepreis Wärmepumpe, Wärmepreis Brennstoff und Preisvorteil, für den Wechsel zwischen beiden
 - Sensoren für Home Assistant (Leistung, Kosten, Vorrat, Gaszähler)
 
@@ -247,6 +249,7 @@ Hardware verifiziert werden.
 
 ## Smart-Home-Steuerung (Homematic IP)
 
+- Jeder Messwert bekommt seine Bedeutung ausdrücklich zugewiesen, Bezeichnungen sind frei wählbar. Aus Home Assistant kommen Vorschläge, die du vor dem Anlegen siehst und ändern kannst
 - Homematic-Zentrale (CCU3 über XML-API oder HCU über lokale API) als eine
   Quelle mit automatisch eingelesenen Geräten und Kanälen
 - Anzeige aller Geräte (Schalter, Kontakte, Bewegungsmelder, Temperatur,

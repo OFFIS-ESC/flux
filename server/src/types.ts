@@ -832,6 +832,7 @@ export interface SourceStatus {
   heishamon?: boolean; // Wärmepumpe, die FLUX steuern kann
   mitPv?: boolean; // simulierter Netzanschluss mit PV
   wwArt?: string; // Warmwassererzeuger, falls ausdrücklich gewählt
+  mitWarmwasser?: boolean; // Brennstoffzähler, der Warmwasserbetrieb meldet
   icon?: string; // optionales benutzerdefiniertes Icon (Emoji)
   lastSuccess: number | null; // Unix-ms des letzten erfolgreichen Lesens
   lastError: string | null; // letzte Fehlermeldung (falls vorhanden)

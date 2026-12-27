@@ -7,7 +7,9 @@ import { Router } from "express";
 import { pollAir } from "../airsensor.js";
 import * as db from "../db.js";
 import { extractFields, readSource as testSource, zahlenAus } from "../fetcher.js";
+import { getAllHubSubDevices } from "../ccu.js";
 import { HEISHA_DEFAULT_NAMES, heishaFieldsFromNames } from "../heishamon.js";
+import { ortVorschlag, uebernimmAlt } from "../zuordnung.js";
 import { httpGetJson } from "../httpClient.js";
 import { getAllHueSubDevices, hatLeuchten, schalteLeuchte } from "../hue.js";
 import { testMqttSource } from "../mqttClient.js";
@@ -40,6 +42,8 @@ router.post("/api/sources", (req, res) => {
   // HeishaMon-Wärmepumpen: fields automatisch aus dem Katalog generieren (Kern-
   // Datenpunkte fest + die zusätzlich gewählten). So muss der Nutzer keine
   // JSON-Pfade mehr konfigurieren; der Rest der Pipeline nutzt weiter "fields".
+  // Ein Browserfenster aus der Zeit vor v778 kennt die Zuordnungen noch nicht und schickt die Quellen ohne sie.
+  const da = new Set(getSources().map((s) => s.id)); next.forEach((s: any, i: number) => { if (s && !s.zuordnung && da.has(s.id)) next[i] = uebernimmAlt([s]).quellen[0]; });
   for (const s of next) heishaFelder(s);
   setSources(next);
   res.json({ ok: true });
@@ -159,10 +163,11 @@ router.get("/api/source/datapoints", (req, res) => {
   const sourceId = typeof req.query?.sourceId === "string" ? req.query.sourceId : "";
   const st = getState();
   const src = st.sources?.find((s: any) => s.key === sourceId);
+  const leistung = new Set((getSources().find((s) => s.id === sourceId)?.fields ?? []).filter((f) => f.metric === "power").map((f) => f.label)); // hat einen eigenen Schalter
   // Aktuell eingehende Datenpunkte (aus dem Live-State).
   const aktuell = (src?.values ?? [])
     .filter((v: any) => typeof v.value === "number" || typeof v.value === "boolean")
-    .filter((v: any) => (v.label ?? "").trim() !== "" && !(v.label === "Leistung" && v.unit === "W"))
+    .filter((v: any) => (v.label ?? "").trim() !== "" && !leistung.has(v.label))
     .map((v: any) => v.label as string);
   // Bereits jemals persistierte Datenpunkte (aus device_data) – so bleibt die
   // Auswahl vollständig, auch wenn das Gerät gerade weniger/andere Werte liefert
@@ -172,6 +177,9 @@ router.get("/api/source/datapoints", (req, res) => {
   const labels = [...new Set([...aktuell, ...gespeichert])].sort((a, b) => a.localeCompare(b));
   res.json({ ok: true, labels });
 });
+
+// Fühler einer Zentrale mit Vorschlag, ob sie innen oder außen hängen. Festlegen muss es der Nutzer.
+router.get("/api/source/fuehler", (req, res) => res.json({ ok: true, fuehler: getAllHubSubDevices().filter((d) => d.sourceId === req.query.sourceId && ["temperature", "humidity"].includes(d.kind)).map((d) => ({ id: d.id, name: d.name, raum: d.room ?? null, art: d.kind, wert: d.wert, vorschlag: ortVorschlag(d) })) }));
 
 // Liefert die in der Quellendefinition hinterlegten Links (extraLinks) aller
 // Quellen mit einer der angefragten Rollen. Wird genutzt, um die Geräte-Links

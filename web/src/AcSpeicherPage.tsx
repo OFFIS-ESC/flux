@@ -13,7 +13,7 @@ import { VonBis, isoLokal } from "./ui/zeitraum";
 import { darf, Nur, Sperre } from "./rechte";
 
 type Wert = number | string | boolean;
-interface Speicher {
+interface Speicher { values?: { soc?: number };
   sourceId: string; kuerzel?: string; label: string;
   connection: "udp" | "modbus" | "rest" | "mqtt"; control?: "udp" | "modbus" | "zendure" | "none";
   online?: boolean; error?: string;
@@ -181,8 +181,7 @@ export function AcSpeicherPage() {
         const felder = sp.connection === "udp"
           ? [{ label: "Batterieleistung", value: sp.batPowerW == null ? "–" : `${zahl(Math.abs(sp.batPowerW))} W, ${sp.batPowerW > 5 ? "lädt" : sp.batPowerW < -5 ? "entlädt" : "Ruhe"}` }, { label: "Netzleistung", value: sp.ongridPowerW ?? NaN, unit: "W" as string | undefined }, { label: "PV-Leistung", value: sp.pvPowerW ?? NaN, unit: "W" }, { label: "Temperatur", value: sp.tempC ?? NaN, unit: "°C" }, { label: "Betriebsmodus", value: sp.mode ?? "–" }]
           : sp.fields ?? [];
-        const socFeld = felder.find((f) => f.label.includes("Ladezustand") && typeof f.value === "number");
-        const soc = sp.connection === "udp" ? sp.soc : (socFeld?.value as number | undefined);
+        const soc = sp.connection === "udp" ? sp.soc : sp.values?.soc;
         const st = steuerung(sp);
         return (
           <Karte key={sp.sourceId} titel={kopf(sp.kuerzel, sp.label)}
@@ -192,7 +191,7 @@ export function AcSpeicherPage() {
                 {sp.online === false ? <p className="ui-fehler">Der Speicher antwortet nicht{sp.error ? ` (${sp.error})` : ""}.</p> : (
                   <>
                     {soc != null && <Akku soc={soc} />}
-                    <Werteliste zeilen={felder.filter((f) => f !== socFeld).map((f) => [f.label, wertText(f.value, f.unit)])} />
+                    <Werteliste zeilen={felder.filter((f) => !("soc" in f && f.soc)).map((f) => [f.label, wertText(f.value, f.unit)])} />
                   </>
                 )}
                 {sp.device && <p className="ui-neben" style={{ marginTop: 8 }}>{sp.device.model ?? "Modell unbekannt"}, Firmware {sp.device.firmware ?? "unbekannt"}, IP {sp.device.ip ?? "unbekannt"}</p>}

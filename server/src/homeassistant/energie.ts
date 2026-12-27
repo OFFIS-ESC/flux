@@ -7,10 +7,27 @@
 
 import * as db from "../db.js";
 import type { SourceConfig } from "../sources.js";
-import { erkenne, felderFuer, ROLLE } from "./geraetearten.js";
-import { eingangBereit, frageHa, haEntitaeten, schlageVor, type HaEntitaet } from "./eingang.js";
+import { erkenne, felderFuer, ROLLE, STROM } from "./geraetearten.js";
+import { eingangBereit, frageHa, haEntitaeten, schlageVor, zerlege, type HaEntitaet } from "./eingang.js";
 
-export interface Posten { schluessel: string; name: string; raum: string | null; rolleText: string; werte: string[]; hinweis?: string; gewaehlt: boolean; sperre?: string; quelle?: Partial<SourceConfig> }
+export interface Posten { schluessel: string; name: string; raum: string | null; rolleText: string; werte: Wert[]; hinweis?: string; gewaehlt: boolean; sperre?: string; quelle?: Partial<SourceConfig> }
+// Eine Zeile der Vorschau: welche Entität wofür verwendet wird. `platz` ist die feste Kennung für Änderungen.
+export interface Wert { platz: string; l: string; einheit: string; entitaet: string; name: string | null; wert: string | null }
+const platz = (f: SourceConfig["fields"][number]) => f.zweck ?? f.metric;
+const zeilen = (fields: SourceConfig["fields"], e: Map<string, HaEntitaet>): Wert[] => fields.map((f) => { const x = e.get(f.jsonPath.split("#")[0]); return { platz: platz(f), l: f.label, einheit: f.unit, entitaet: f.jsonPath, name: x?.name ?? null, wert: x && !f.jsonPath.includes("#") ? `${x.wert} ${x.einheit}`.trim() : null }; });
+// Änderungen des Nutzers an der vorgeschlagenen Zuordnung. Leer heißt: diesen Wert nicht verwenden.
+export function aendere(fields: SourceConfig["fields"], neu: unknown, alle: HaEntitaet[]): { fields: SourceConfig["fields"]; error?: string } {
+  if (!neu || typeof neu !== "object") return { fields }; const e = new Map(alle.map((x) => [x.id, x])), out: SourceConfig["fields"] = [];
+  for (const f of fields) {
+    const n = (neu as Record<string, unknown>)[platz(f)]; if (typeof n !== "string" || n.trim() === f.jsonPath) { out.push(f); continue; }
+    const id = n.trim(); if (!id) continue; let teile: string[]; try { teile = zerlege(id).map((t) => t.id); } catch { return { fields, error: `„${f.label}“: ${id} ist keine Entität.` }; }
+    const fort = teile.find((t) => !e.has(t)); if (!teile.length || fort) return { fields, error: `„${f.label}“: ${fort ?? id} gibt es in Home Assistant nicht.` };
+    const x = e.get(teile[0])!, faktor = f.unit === "l/min" ? STROM[x.einheit] : undefined, falsch = f.unit && teile.map((t) => e.get(t)!).find((y) => y.einheit !== f.unit && !(f.unit === "l/min" && (STROM[y.einheit] || /^l\/min$/i.test(y.einheit))) && !(f.unit === "Hz" && (["rpm", "%"].includes(y.einheit) || y.id.startsWith("binary_sensor."))) && !(f.unit === "m³" && y.einheit === "m3"));
+    if (falsch) return { fields, error: `„${f.label}“ braucht einen Wert in ${f.unit}, ${falsch.id} liefert ${falsch.einheit || "keine Einheit"}.` };
+    const { scale: _s, ...rest } = f; out.push({ ...rest, jsonPath: id, ...(faktor ? { scale: faktor } : {}), valueType: /^(on|off)$/.test(x.wert) ? "bool" : f.valueType === "bool" ? "string" : f.valueType });
+  }
+  return { fields: out };
+}
 type Feld = SourceConfig["fields"][number];
 const ENTITAET = /^[a-z_]+\.[a-z0-9_]+$/, ids = (s: Pick<SourceConfig, "fields">) => (s.fields ?? []).flatMap((f) => f.jsonPath.match(/[a-z_]+\.[a-z0-9_]+/g) ?? []);
 const text = (x: unknown): string | undefined => (typeof x === "string" && x ? x : undefined), liste = (x: unknown): any[] => (Array.isArray(x) ? x : []);
@@ -37,7 +54,7 @@ export function uebersetze(prefs: any, alle: HaEntitaet[], vorhanden: SourceConf
     const alleIds = ids({ fields }), roh = fields.flatMap((y) => y.jsonPath.split(/\s[+-]\s|^-/).map((t) => t.trim()).filter(Boolean)), extern = roh.find((y) => !ENTITAET.test(y)), fort = roh.find((y) => ENTITAET.test(y) && !e.has(y)), schon = alleIds.map((i) => genutzt.get(i)).find(Boolean);
     const sperre = extern ? "Dahinter steckt kein Sensor, sondern eine in Home Assistant importierte Statistik. Sie liefert keine laufenden Werte." : fort ? `${fort} liefert Home Assistant nicht, oder der Wert stammt von FLUX selbst.` : schon ? `Schon in FLUX: ${schon}` : undefined;
     const raum = alleIds.map((i) => e.get(i)?.raum).find(Boolean) ?? null;
-    out.push({ schluessel, name, raum, rolleText, hinweis: sperre ? undefined : hinweis, gewaehlt: gewaehlt && !sperre, ...(sperre ? { sperre } : {}), werte: fields.map((y) => { const w = e.get(y.jsonPath); return w ? `${y.label} ${w.wert} ${w.einheit}`.trim() : y.label; }),
+    out.push({ schluessel, name, raum, rolleText, hinweis: sperre ? undefined : hinweis, gewaehlt: gewaehlt && !sperre, ...(sperre ? { sperre } : {}), werte: zeilen(fields, e),
       quelle: { label: name, role: rolle, connection: "homeassistant", url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields, ...(raum && ["consumer", "acBattery", "evcc"].includes(rolle) ? { room: raum } : {}), ...x } });
   };
 
@@ -61,11 +78,11 @@ export function uebersetze(prefs: any, alle: HaEntitaet[], vorhanden: SourceConf
   }
   for (const s of quellen.filter((x) => ["gas/meter", "heat/meter"].includes(art(x)))) {
     const z = text(s.stat_energy_from); if (!z) continue; const waerme = s.resource === "heat", kwh = e.get(z)?.einheit === "kWh";
-    dazu(`gas:${z}`, text(s.name) ?? nameVon(z, waerme ? "Fernwärme" : "Gaszähler"), "brennstoff", waerme ? "Wärmezähler" : "Gaszähler", [f("info", z, "Zählerstand", kwh ? "kWh" : "m³")], { bsArt: waerme ? "fernwaerme" : "gas", bsMessung: "zaehler", intervalSec: 30, ...(kwh && !waerme ? { bsEinheit: "kwh" as const } : {}) }, "Den Preis trägst du unter Wärme, Brennstofftarif ein.");
+    dazu(`gas:${z}`, text(s.name) ?? nameVon(z, waerme ? "Fernwärme" : "Gaszähler"), "brennstoff", waerme ? "Wärmezähler" : "Gaszähler", [{ ...f("info", z, "Zählerstand", kwh ? "kWh" : "m³"), zweck: "haupt" }], { bsArt: waerme ? "fernwaerme" : "gas", bsMessung: "zaehler", intervalSec: 30, ...(kwh && !waerme ? { bsEinheit: "kwh" as const } : {}) }, "Den Preis trägst du unter Wärme, Brennstofftarif ein.");
     const o = out[out.length - 1]; if (!o.sperre && !(kwh || (!waerme && /^m[³3]$/.test(e.get(z)?.einheit ?? "")))) { o.sperre = `Die Einheit ${e.get(z)?.einheit || "des Zählers"} kann FLUX nicht umrechnen.`; o.gewaehlt = false; delete o.hinweis; }
   }
   const wasser = quellen.filter((x) => art(x) === "water/meter").map((s) => text(s.stat_energy_from)).filter((x): x is string => !!x);
-  if (wasser.length) { dazu("wasser", nameVon(wasser[0], "Wasserzähler"), "water", "Wasserzähler", [f("info", wasser.join(" + "), "Zählerstand", "m³")], { intervalSec: 30 }); const da = aktiv.find((s) => s.role === "water"), o = out[out.length - 1]; if (da && !o.sperre) { o.sperre = `FLUX hat schon einen Wasserzähler: ${da.label}`; o.gewaehlt = false; } }
+  if (wasser.length) { dazu("wasser", nameVon(wasser[0], "Wasserzähler"), "water", "Wasserzähler", [{ ...f("info", wasser.join(" + "), "Zählerstand", "m³"), zweck: "haupt" }], { intervalSec: 30 }); const da = aktiv.find((s) => s.role === "water"), o = out[out.length - 1]; if (da && !o.sperre) { o.sperre = `FLUX hat schon einen Wasserzähler: ${da.label}`; o.gewaehlt = false; } }
 
   // Geräte. Was schon in einem anderen steckt, würde doppelt zählen und ist deshalb nicht vorgewählt.
   const geraete = (liste(prefs?.devices).length ? liste(prefs.devices) : liste(prefs?.device_consumption)).filter((g) => !g.resource || g.resource === "electricity");
@@ -82,11 +99,11 @@ export function uebersetze(prefs: any, alle: HaEntitaet[], vorhanden: SourceConf
 
 // Wärmepumpe, Wallbox und Auto, die nicht im Energie-Dashboard stehen.
 export function weitere(posten: Posten[], alle: HaEntitaet[], vorhanden: SourceConfig[]): Posten[] {
-  const belegt = new Set(posten.flatMap((p) => ids({ fields: p.quelle?.fields ?? [] }))), genutzt = new Map(vorhanden.flatMap((s) => ids(s).map((i) => [i, s.label] as const)));
+  const belegt = new Set(posten.flatMap((p) => ids({ fields: p.quelle?.fields ?? [] }))), e = new Map(alle.map((x) => [x.id, x])), genutzt = new Map(vorhanden.flatMap((s) => ids(s).map((i) => [i, s.label] as const)));
   return schlageVor(alle).filter((v) => ["evcc", "pleosVehicle"].includes(v.rolle) || v.quelle.deviceType === "heatpump").flatMap((v) => {
     const l = ids({ fields: v.quelle.fields ?? [] }); if (l.some((i) => belegt.has(i))) return [];
     const schon = l.map((i) => genutzt.get(i)).find(Boolean), leer = v.rolle !== "pleosVehicle" && !v.quelle.fields?.some((f) => ["power", "energyTotal"].includes(f.metric));
-    return [{ schluessel: `art:${v.schluessel}`, name: v.name, raum: v.raum, rolleText: v.rolleText, werte: v.werte, quelle: v.quelle, gewaehlt: !schon && !leer, ...(schon ? { sperre: `Schon in FLUX: ${schon}` } : { hinweis: v.hinweis }) }];
+    return [{ schluessel: `art:${v.schluessel}`, name: v.name, raum: v.raum, rolleText: v.rolleText, werte: zeilen(v.quelle.fields ?? [], e), quelle: v.quelle, gewaehlt: !schon && !leer, ...(schon ? { sperre: `Schon in FLUX: ${schon}` } : { hinweis: v.hinweis }) }];
   });
 }
 

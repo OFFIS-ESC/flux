@@ -12,14 +12,14 @@ const G = await import("../src/homeassistant/geraete.js");
 const P = await import("../src/poller.js");
 const { isFreshForControl, lastRead, recordSuccess } = await import("../src/poller/messwerte.js");
 const { switchSource, getSwitchState } = await import("../src/switch.js");
-const db = await import("../src/db.js");
+const db = await import("../src/db.js"), C = await import("../src/ccu.js"), { aussenLuft, heizRaeume, raumTemperatur } = await import("../src/raeume.js"), { readSource } = await import("../src/fetcher.js");
 const { WebSocketServer } = createRequire(createRequire(import.meta.url).resolve("mqtt"))("ws");
 const warte = async (f: () => boolean) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 30)); assert.ok(f()); };
 
 // Kleines Home Assistant zum Testen
 const uhr = (vorS = 0) => new Date(Date.now() - vorS * 1000).toISOString();
 const z = (entity_id: string, state: string, unit?: string, k?: string, x = {}) => ({ entity_id, state, last_updated: uhr(), attributes: { friendly_name: entity_id, unit_of_measurement: unit, device_class: k, ...(k === "energy" ? { state_class: "total_increasing" } : {}), ...x } });
-const bestand = [z("sensor.netz", "1.5", "kW", "power"), z("sensor.ein", "250", "W"), z("sensor.aus", "0", "W"), z("sensor.zaehler", "1234000", "Wh", "energy"), z("sensor.weg", "unavailable", "W"), z("sensor.text", "Sommer"), z("sensor.eigen", "500", "W"), z("sensor.oel", "1500", "L", "volume_storage"), z("sensor.vorlauf", "55", "°C", "temperature"), z("binary_sensor.brenner", "on"), z("climate.bad", "heat", undefined, undefined, { current_temperature: 21.5 }), z("switch.pumpe", "off"), z("switch.taub", "unavailable"), z("lock.tuer", "locked")];
+const bestand = [z("sensor.netz", "1.5", "kW", "power"), z("sensor.ein", "250", "W"), z("sensor.aus", "0", "W"), z("sensor.zaehler", "1234000", "Wh", "energy"), z("sensor.weg", "unavailable", "W"), z("sensor.text", "Sommer"), z("sensor.eigen", "500", "W"), z("sensor.oel", "1500", "L", "volume_storage"), z("sensor.vorlauf", "55", "°C", "temperature"), z("binary_sensor.brenner", "on"), z("climate.bad", "heat", undefined, undefined, { current_temperature: 21.5 }), z("climate.gruppe", "auto", undefined, undefined, { current_temperature: 19.44, temperature: 20, current_humidity: 51, hvac_modes: ["auto", "heat", "off"] }), z("sensor.gruppe_ventil", "42", "%"), z("sensor.gruppe_feuchte", "55", "%"), z("climate.kopf", "auto", undefined, undefined, { current_temperature: 25, temperature: 20, hvac_modes: ["auto", "heat"] }), z("climate.klima", "cool", undefined, undefined, { current_temperature: 22, temperature: 21, hvac_modes: ["cool", "heat"], fan_modes: ["auto", "low"] }), z("climate.gast", "off", undefined, undefined, { current_temperature: 16, temperature: 5, hvac_modes: ["heat", "off"] }), z("climate.weg", "unavailable"), z("switch.pumpe", "off"), z("switch.taub", "unavailable"), z("lock.tuer", "locked")];
 let server: any, kunde: any, befehle: any[] = [], anmeldungen = 0;
 before(async () => {
   server = new WebSocketServer({ port: 0, host: "127.0.0.1", path: "/api/websocket" }); await new Promise((r) => server.once("listening", r));
@@ -27,7 +27,9 @@ before(async () => {
     if (m.type === "auth") { anmeldungen++; if (m.access_token !== "richtig") { ws.send('{"type":"auth_invalid"}'); return ws.close(); } kunde = ws; return ws.send('{"type":"auth_ok","ha_version":"2026.12.3"}'); }
     if (m.type === "ping") return ws.send(JSON.stringify({ id: m.id, type: "pong" }));
     if (m.type === "get_states") return gut(bestand);
-    if (m.type === "config/entity_registry/list") return gut([{ entity_id: "sensor.eigen", platform: "mqtt", unique_id: `flux_${H.instanz()}_haus_netz`, device_id: null, area_id: null }]);
+    if (m.type === "config/entity_registry/list") return gut([{ entity_id: "sensor.eigen", platform: "mqtt", unique_id: `flux_${H.instanz()}_haus_netz`, device_id: null, area_id: null }, ...([["climate.gruppe", "g", null], ["sensor.gruppe_ventil", "g", null], ["sensor.gruppe_feuchte", "g", null], ["climate.kopf", "k", "wz"], ["climate.klima", null, "wz"], ["climate.gast", null, "gast"]] as const).map(([entity_id, device_id, area_id]) => ({ entity_id, platform: "x", device_id, area_id }))]);
+    if (m.type === "config/device_registry/list") return gut([{ id: "g", area_id: "wz" }, { id: "k", area_id: null }]);
+    if (m.type === "config/area_registry/list") return gut([{ area_id: "wz", name: "Wohnzimmer" }, { area_id: "gast", name: "Gästezimmer" }]);
     if (m.type === "call_service") { befehle.push(m); gut(); return melde("switch.pumpe", m.service === "turn_on" ? "on" : "off"); }
     gut([]); }); });
   assert.equal(E.speichereEingang({ an: true, adresse: `127.0.0.1:${server.address().port}`, token: "richtig" }).ok, true);
@@ -48,6 +50,14 @@ test("Schalten: nur erlaubte und erreichbare Entitäten", async () => {
   assert.equal(await switchSource(s, 0, true), true); assert.deepEqual([befehle[0].service, befehle[0].target.entity_id], ["turn_on", "switch.pumpe"]); await warte(() => E.haSchaltzustand("switch.pumpe") === true);
   for (const id of ["lock.tuer", "switch.taub", "switch.gibtsnicht", "alarm_control_panel.haus", "cover.tor", ""]) assert.equal(await switchSource({ ...s, haSchalter: id }, 0, true), false, id);
   assert.equal(befehle.length, 1); assert.equal(await getSwitchState({ ...s, haSchalter: "switch.taub" }, 0), null);
+});
+test("Thermostate: Raumwerte wie bei einer Homematic-Zentrale, das Ventil nur aus dem ausgewählten Sensor", async () => {
+  const quelle = q("", "info", { id: "th", role: "ccuHub", connection: undefined, hubTyp: "homeassistant", haGeraete: ["climate.gruppe", "climate.gast"], fields: [] }); P.setSources([quelle]); await readSource(quelle);
+  assert.deepEqual(heizRaeume().map((r) => [r.name, r.soll, r.ventil]), [["Gästezimmer", 5, null], ["Wohnzimmer", 20, null]], "ein Sensor am selben Gerät wird nicht geraten");
+  const mit = { ...quelle, haVentile: { "climate.gruppe": "sensor.gruppe_ventil" } }; P.setSources([mit]); await readSource(mit); assert.equal(heizRaeume().find((r) => r.name === "Wohnzimmer")!.ventil, 42);
+  assert.equal(raumTemperatur().anzahl, 0, "ohne Angabe zählt kein Fühler"); const id = C.getAllHubSubDevices().find((d) => d.channelId === "climate.gruppe" && d.kind === "temperature")!.id;
+  P.setSources([{ ...mit, sensorOrt: { [id]: "innen" } }]); assert.deepEqual(raumTemperatur(), { mittel: 19.4, anzahl: 1 }); P.setSources([{ ...mit, sensorOrt: { [id]: "aussen" } }]); assert.equal(raumTemperatur().anzahl, 0); assert.equal(aussenLuft().temp, 19.44);
+  P.setSources([{ ...mit, enabled: false }]); assert.deepEqual(heizRaeume(), [], "abgeschaltete Quellen zählen nicht");
 });
 test("Regelung: ein stehengebliebener Wert gilt nicht als frisch", async () => {
   P.setSources([q("sensor.netz", "power", { role: "grid", intervalSec: 5 })]); lastRead.q = { values: { power: 1500 }, display: [] } as any; recordSuccess("q"); assert.equal(isFreshForControl("q"), true);

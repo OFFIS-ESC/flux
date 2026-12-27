@@ -38,9 +38,10 @@ export interface HubSubDevice {
   // Einheit angesteuert wird (nicht ein Einzelgerät).
   istGruppe?: boolean;
   gruppenId?: string;  // groupId für Gruppen-Schaltbefehle
+  geraetId?: string;   // Gerät, zu dem der Wert gehört, wenn der Name dafür nicht eindeutig ist (Home Assistant)
 }
 
-export type HubKind = "switch" | "dimmer" | "shutter" | "contact" | "motion" | "temperature" | "humidity" | "climate" | "button" | "lock" | "sonstiges";
+export type HubKind = "switch" | "dimmer" | "shutter" | "contact" | "motion" | "temperature" | "humidity" | "climate" | "valve" | "button" | "lock" | "sonstiges"; // valve: Öffnung eines Heizkörperventils
 
 export interface HubSnapshot {
   rawState?: any; // roher getCurrentState (nur HCU, für Diagnose)
@@ -141,6 +142,8 @@ export function parseCcuStatelist(xml: string): HubSnapshot {
       const chId = attr(chTag, "ise_id") ?? "";
       // Datenpunkte des Kanals
       const dpMatches = cb.match(/<datapoint\b[^>]*\/?>/g) ?? [];
+      // LEVEL ist beim Heizkörperthermostat die Öffnung des Ventils, nicht die Helligkeit eines Dimmers.
+      const thermostat = dpMatches.some((x) => /SET_POINT_TEMPERATURE"/i.test(x));
       for (const dpTag of dpMatches) {
         const dpName = attr(dpTag, "type") ?? attr(dpTag, "name") ?? "";
         const dpFull = attr(dpTag, "name") ?? ""; // enthält den Gerätetyp, z.B. HmIP-SWDO...
@@ -162,6 +165,7 @@ export function parseCcuStatelist(xml: string): HubSnapshot {
           else if (schreibbar) kind = "switch";
           else kind = "contact"; // nicht schreibbarer STATE -> eher Sensor
         }
+        if (thermostat && kurz.toUpperCase() === "LEVEL") kind = "valve";
         const schaltbar = schreibbar && (kind === "switch" || kind === "dimmer");
         devices.push({
           id: iseId, channelId: chId, name: chName, kind,
@@ -321,6 +325,7 @@ function extractChannelStates(ch: any): Array<{ datapoint: string; wert: number 
   const ist = ch.actualTemperature ?? ch.valveActualTemperature;
   if (ist != null) out.push({ datapoint: "actualTemperature", wert: ist, einheit: "°C", schaltbar: false });
   if (ch.setPointTemperature != null) out.push({ datapoint: "setPointTemperature", wert: ch.setPointTemperature, einheit: "°C", schaltbar: true });
+  if (typeof ch.valvePosition === "number") out.push({ datapoint: "valvePosition", wert: Math.round(ch.valvePosition * 100), einheit: "%", schaltbar: false });
   if (ch.humidity != null) out.push({ datapoint: "humidity", wert: ch.humidity, einheit: "%", schaltbar: false });
   // Türschloss (HmIP-DLD): lockState als Status (LOCKED/UNLOCKED/OPEN/NONE). Schaltbar
   // (Ziel-Lock-Status wird über setLockState gesetzt). Erkennung robust: entweder der
@@ -404,6 +409,7 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
         let stKind = kind;
         if (st.datapoint === "actualTemperature") stKind = "temperature";
         else if (st.datapoint === "humidity") stKind = "humidity";
+        else if (st.datapoint === "valvePosition") stKind = "valve";
         else if (st.datapoint === "shutterLevel") stKind = "shutter";
         else if (st.datapoint === "dimLevel") stKind = "dimmer";
         else if (st.datapoint === "lockState") stKind = "lock";
