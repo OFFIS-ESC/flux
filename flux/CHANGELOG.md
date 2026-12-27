@@ -1,3 +1,16 @@
+## 774
+
+- FLUX zeigt nur noch, was zum Haus passt. Seiten für Wärmepumpe, Auto, PV, Speicher, Wasser, Energy Sharing und
+  Netzsteuerung stehen erst im Menü, wenn das passende Gerät eingerichtet ist. Steuerung und Fahrplan der Wärmepumpe
+  brauchen HeishaMon. Der Menü-Editor unter *Visualisierung* nennt den Grund und blendet auf Wunsch jede Seite ein.
+- Die Gesamtansicht zeichnet nur vorhandene Teile: ohne PV, Speicher, Warmwasserspeicher oder Abnehmer entfallen deren
+  Symbole und Pfeile.
+- *Stromverbrauch*, *Rückblick*, *Stromtarif*, *Anomalien* und der Regel-Editor lassen weg, was es im Haus nicht gibt,
+  etwa Autarkie ohne PV oder § 14a ohne steuerbares Gerät.
+- Wetterdaten speichert FLUX jetzt auch ohne eigene Wetterquelle, sobald der Standort eingetragen ist. Eintragen lässt
+  er sich auch auf der Seite *Wetter*.
+- Neue Installationen beginnen ohne die Beispiel-Senke „Speicher-Regelung“ und ohne Kachel für den Urlaubsmodus.
+
 ## 773
 
 - In Home Assistant zeigt die Karte beim Standort wieder OpenStreetMap statt „Access blocked“.
@@ -95,10 +108,4 @@
 
 - Die untere Leiste am Handy folgt jetzt dem eigenen Menü. In einen Bereich verschobene Seiten erscheinen auch dort,
   herausgenommene nicht mehr. Umbenannte Bereiche tragen ihren neuen Namen.
-
-## 764
-
-- Auf MQTT-Anmeldung umgestellte Geräte stehen unter *Gesehene Geräte* nicht mehr zusätzlich als „ohne Anmeldung“.
-- Reißt die Verbindung eines angemeldeten Geräts ab, gilt seine letzte Nachricht nicht mehr als fremd. Beim RFID-Leser
-  konnte das eine falsche Störung auslösen.
 
