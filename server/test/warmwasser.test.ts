@@ -8,6 +8,7 @@ import { after, test } from "node:test";
 import type { SourceConfig } from "../src/sources.js";
 const db = await import("../src/db.js"), M = await import("../src/warmwasser.js"), W = await import("../src/wwkpi.js"); after(() => db.schliesse());
 const q = (id: string, x: object = {}): SourceConfig => ({ id, label: id, role: "consumer", url: "", enabled: true, intervalSec: 5, timeoutMs: 500, fields: [], ...x }) as any;
+const p2 = (n: number) => String(n).padStart(2, "0");
 const nahe = (a: number | null, b: number, tol = 0.02) => assert.ok(a != null && Math.abs(a - b) <= tol, `${a} statt ${b}`);
 const waerme = (tank: object, o: number | null, u: number | null) => M.speicherKwh(o, u, M.speicher([q("t", { role: "waterTank", ...tank })]));
 
@@ -20,7 +21,6 @@ test("gespeicherte Wärme aus Inhalt, Fühlern und Bezugstemperatur", () => {
 test("ohne Inhalt fragt eine neue Anlage danach, eine bestehende rechnet wie bisher", () => {
   assert.equal(waerme({}, 55, 45), null); assert.equal(M.speicher([q("t", { role: "waterTank" })]).herkunft, "fehlt"); assert.equal(M.speicher([]).da, false);
   db.setSettingRaw("wwAltbestand", "1"); nahe(waerme({}, 55, 45), 0.2295 * 45 + 0.1068 * 55 - 6.724, 1e-9); nahe(waerme({ speicherLiter: 200 }, 55, 45), 6.98); db.setSettingRaw("wwAltbestand", "0");
-  M.setzeEigeneFormel("0.2295 * T_u + 0.1068 * T_o - 6.724"); assert.equal(M.eigeneFormel(), null, "die alte Vorgabe gilt nicht als eigene Formel"); M.setzeEigeneFormel("");
 });
 test("Erzeuger: Vorgaben wie bisher, alles einstellbar", () => {
   const a = (x: object) => M.erzeuger([q("g", x)])[0];
@@ -42,4 +42,20 @@ test("Wärmezähler: Neustart, Rücksprung und Fehlwerte", async () => {
   M.verarbeiteWaerme("z", 1000, "2026-04-01T10:15", t0); M.verarbeiteWaerme("z", 1002, "2026-04-01T10:15", t0 + 300_000); M.verarbeiteWaerme("z", 1003, "2026-04-01T10:30", t0 + 900_000); nahe(summe(), 3);
   const N = await import("../src/warmwasser.js?neustart=1" as string) as typeof M; N.verarbeiteWaerme("z", 1004.5, "2026-04-01T10:45", t0 + 1800_000); nahe(summe(), 4.5);
   N.verarbeiteWaerme("z", 5, "2026-04-01T11:00", t0 + 2400_000); N.verarbeiteWaerme("z", 9999, "2026-04-01T11:15", t0 + 3300_000); N.verarbeiteWaerme("z", NaN, "2026-04-01T11:15", t0 + 3300_000); nahe(summe(), 4.5); N.verarbeiteWaerme("z", 10000, "2026-04-01T11:30", t0 + 4200_000); nahe(summe(), 5.5);
+});
+
+test("Solarthermie ohne Wärmezähler: geschätzt aus der Erwärmung des Speichers", async () => {
+  const S = await import("../src/solarwaerme.js"), { db: roh } = await import("../src/db/verbindung.js"), tag = "2026-05-10", LITER = 289, wh = (LITER * 1.163) / 1000; let zufall = 7; const rausch = () => ((zufall = (zufall * 16807) % 2147483647) / 2147483647 - 0.5) * 0.2;
+  // Speicher mit bekannter Sonnenleistung, Verlust, Zapfungen und Messrauschen
+  const fahre = (zapfen: number[], stab: number[] = []) => {
+    roh.exec("DELETE FROM warmwasser_data"); roh.exec("DELETE FROM consumer_viertelstunden"); let T = 30;
+    for (let m = 0; m < 1440; m += 2) {
+      const sonne = m >= 600 && m < 960 ? 2 : 0; T += ((sonne + (stab.includes(Math.floor(m / 15)) ? 1.5 : 0)) * (2 / 60) - (1.7 * Math.max(0, T - 20) * (2 / 60)) / 1000) / wh; if (zapfen.includes(m)) T -= 1.2 / wh;
+      roh.exec(`INSERT INTO warmwasser_data VALUES ('${tag}T${p2(Math.floor(m / 60))}:${p2(m % 60)}:00', ${(T + 4 + rausch()).toFixed(1)}, ${(T - 4 + rausch()).toFixed(1)})`);
+    }
+    for (let i = 1; i <= 95; i++) { const ts = `${tag}T${p2(Math.floor(i / 4))}:${p2((i % 4) * 15)}`; if (i > 40 && i <= 64) db.saveConsumerViertelstunde(ts, "sonne", 0.01); if (stab.includes(i - 1)) db.saveConsumerViertelstunde(ts, "stab", 0.375); }
+    db.saveSources([q("sonne", { wwArt: "solar" }), q("stab", { deviceType: "heater" }), q("tank", { role: "waterTank", speicherLiter: LITER })]);
+    return S.solarWaermeTag(M.erzeuger()[0], tag, "9999-01-01");
+  };
+  nahe(fahre([]), 12, 0.3); nahe(fahre([660, 780, 850]), 12, 0.6); nahe(fahre([], [44, 45, 46, 47]), 12, 0.4);
 });

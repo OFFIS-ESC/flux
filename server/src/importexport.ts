@@ -135,7 +135,7 @@ export function countSection(key: SectionKey): number {
 
 // Gewichte und Formeln. Ob der Fahrplan läuft, gehört bewusst nicht dazu: Nach dem Einlesen
 // schaltet die Wärmepumpe erst, wenn ihn jemand einschaltet.
-const WP_SCHLUESSEL = ["wpOptGewichte", "steuerParams", "wpChartPrefs", "wwWaermeFormel"];
+const WP_SCHLUESSEL = ["wpOptGewichte", "steuerParams", "wpChartPrefs"];
 
 // Sammelt die Daten eines einzelnen Bereichs.
 export function collectSection(key: SectionKey): any {  const s = db.loadSettings();

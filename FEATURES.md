@@ -85,6 +85,7 @@ Hardware verifiziert werden.
 - Berechnung für jeden Speicher aus Inhalt und Fühlerhöhen, ein Fühler genügt
 - Erzeuger frei wählbar: Wärmepumpe, Heizstab, Solarthermie, Gas, Öl, Fernwärme, andere, mit Tagen, Laufzeit, Strom
   und gemessener Wärme aus einem Wärmemengenzähler
+- Solarthermie ohne Wärmemengenzähler: Wärme geschätzt aus der Erwärmung des Speichers bei laufender Solarpumpe
 - Warmwasser-Betriebserkennung der Wärmepumpe
 - Mit Brennstoffzähler auch Kosten und Preis je kWh Wärme
 

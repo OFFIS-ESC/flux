@@ -39,7 +39,7 @@ test("Warmwasser: Tage und Anteile je Erzeuger, Bereitschaft der Solarpumpe zäh
   assert.deepEqual(WW.warmwasserAktivitaet("2026-02-10T00:00:00", "2026-02-10T23:59:59").wp, [{ von: "2026-02-10T11:00:00", bis: "2026-02-10T11:30:00" }]);
   assert.deepEqual(k.erzeuger.map((e) => [e.art, e.tage, e.stunden]), [["wp", 0, 0], ["heizstab", 2, 0.5], ["solar", 1, 0.25]]);
   const M = await import("../src/warmwasser.js"); d.exec("DELETE FROM warmwasser_data"); assert.equal(WW.aktuelleSpeicherWaerme().kwh, null); db.saveWarmwasser("2026-02-10T12:00:00", 60, 40);
-  M.setzeEigeneFormel("T_o + T_u"); assert.equal(WW.aktuelleSpeicherWaerme().kwh, 100); M.setzeEigeneFormel("T_o +"); assert.equal(WW.aktuelleSpeicherWaerme().kwh, null); M.setzeEigeneFormel("");
+  db.setSettingRaw("wwAltbestand", "1"); nahe(WW.aktuelleSpeicherWaerme().kwh!, 0.2295 * 40 + 0.1068 * 60 - 6.724, "Speicherinhalt");
 });
 test("Börsenpreise: Stunden- und Viertelstundentage gemeinsam", () => {
   db.saveSpotpreise({ date: "2024-06-03", prices: Array.from({ length: 24 }, (_, h) => (h === 12 || h === 13 ? -5 : 10)), fetched: "x" }); db.saveSpotpreise({ date: "2024-06-04", prices: Array.from({ length: 96 }, (_, i) => (i < 4 ? 0 : 20)), fetched: "x" }); db.saveSpotpreise({ date: "2024-06-05", prices: [1, 2, 3], fetched: "x" });

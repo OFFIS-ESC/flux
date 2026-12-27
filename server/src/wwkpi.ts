@@ -5,6 +5,7 @@
 // wie viel Wärme lieferte er. Welche Erzeuger es gibt, steht in warmwasser.ts.
 import * as db from "./db.js";
 import { ARTEN, erzeuger, speicher, speicherKwh, type Speicher, type WwGeraet } from "./warmwasser.js";
+import { kannSchaetzen, solarWaermeTag } from "./solarwaerme.js";
 import type { WwArt } from "./sources.js";
 import { aggregateWpKpiRaw } from "./wpkpi.js";
 
@@ -17,7 +18,7 @@ export function aktuelleSpeicherWaerme(): { kwh: number | null; tankUp: number |
 const WP_TAG_KWH = 0.05; // darunter gilt ein Tag nicht als Warmwassertag der Wärmepumpe
 const WAERME_VS_KWH = 0.05; // ab dieser Wärme je Viertelstunde (200 W) läuft ein Erzeuger auch ohne Strommessung
 
-export interface WwZeile { art: WwArt; label: string; tage: number; anteil: number; stromKwh: number; waermeKwh: number | null; stunden: number; auchHeizung: boolean }
+export interface WwZeile { art: WwArt; label: string; tage: number; anteil: number; stromKwh: number; waermeKwh: number | null; waermeGeschaetzt?: boolean; stunden: number; auchHeizung: boolean }
 export interface WwKpi {
   von: string; bis: string;
   tageGesamt: number;        // Tage mit irgendeiner WW-Erzeugung
@@ -101,16 +102,9 @@ function wpAktivitaet(vonTs: string, bisTs: string): AktivIntervall[] {
   }
   const modusTimes = [...modusByTs.keys()].sort();
   const modusMs = modusTimes.map((t) => Date.parse(t.replace(" ", "T")));
-  const modusBei = (tsMs: number): number | undefined => {
-    // letzter Modus-Zeitpunkt <= tsMs (binäre Suche wäre möglich; linear reicht,
-    // da pro Tag wenige Moduswechsel gespeichert sind).
-    let m: number | undefined;
-    for (let k = 0; k < modusMs.length; k++) {
-      if (modusMs[k] <= tsMs) m = modusByTs.get(modusTimes[k]);
-      else break;
-    }
-    return m;
-  };
+  // Letzter Eintrag bis zu einem Zeitpunkt, -1 wenn es keinen gibt.
+  const letzterBis = (l: number[], ms: number): number => { let a = 0, b = l.length; while (a < b) { const m = (a + b) >> 1; if (l[m] <= ms) a = m + 1; else b = m; } return a - 1; };
+  const modusBei = (tsMs: number): number | undefined => { const k = letzterBis(modusMs, tsMs); return k < 0 ? undefined : modusByTs.get(modusTimes[k]); };
   // Kompressorfrequenz je Zeitpunkt (nächster Wert in einem kleinen Fenster), damit
   // "Kompressor läuft" sicher erkannt wird. Ein WW-Zyklus liegt nur vor, wenn der
   // Kompressor tatsächlich läuft – nicht schon, wenn nur das 3-Wege-Ventil auf WW
@@ -121,8 +115,9 @@ function wpAktivitaet(vonTs: string, bisTs: string): AktivIntervall[] {
   const kompLaeuftBei = (tsMs: number): boolean => {
     // nächstliegenden Kompressor-Messwert innerhalb des Fensters suchen.
     let bestDiff = Infinity, bestVal = 0;
-    for (let k = 0; k < kompMs.length; k++) {
-      const diff = Math.abs(kompMs[k] - tsMs);
+    const n = letzterBis(kompMs, tsMs);
+    for (const k of [n, n + 1]) {
+      const diff = k >= 0 && k < kompMs.length ? Math.abs(kompMs[k] - tsMs) : Infinity;
       if (diff < bestDiff) { bestDiff = diff; bestVal = kompByTs.get(kompTimes[k]) ?? 0; }
     }
     return bestDiff <= KOMP_FENSTER && bestVal > 0;
@@ -151,19 +146,20 @@ export function computeWwKpi(vonTag: string, bisTag: string): WwKpi {
   const da = erzeuger(), alleTage = new Set<string>(), zeilen: WwZeile[] = [];
   for (const art of Object.keys(ARTEN) as WwArt[]) {
     const g = da.filter((x) => x.art === art); if (!g.length) continue;
-    const tage = new Set<string>(), an = new Set<string>(); let stromKwh = 0, waermeKwh = 0, stunden = 0, mitWaerme = false;
+    const tage = new Set<string>(), an = new Set<string>(); let stromKwh = 0, waermeKwh = 0, stunden = 0, mitWaerme = false, geschaetzt = false;
     for (const x of g) {
       if (x.ueberModus) continue;
       if (x.mitWaerme) mitWaerme = true;
       for (const l of laeufe(x, von, bis)) { stromKwh += l.strom; waermeKwh += l.waerme; if (l.laeuft) { an.add(l.ts); tage.add(tagVon(new Date(Date.parse(l.ts) - 900_000))); } }
     }
+    for (const x of g) if (x.aktiv && kannSchaetzen(x)) for (const t of tage) { const w = solarWaermeTag(x, t, heute); if (w != null) { waermeKwh += w; mitWaerme = geschaetzt = true; } }
     stunden += an.size / 4;
     if (g.some((x) => x.ueberModus)) {
       mitWaerme = true;
       for (const row of aggregateWpKpiRaw(vonTag, bisTag)) { const ww = row.energieWwKwh ?? 0; stromKwh += ww; waermeKwh += row.waermeWwKwh ?? 0; stunden += row.wwH ?? 0; if (ww >= WP_TAG_KWH) tage.add(row.tag); }
     }
     for (const t of tage) alleTage.add(t);
-    zeilen.push({ art, label: ARTEN[art].label, tage: tage.size, anteil: kalendertage > 0 ? (100 * tage.size) / kalendertage : 0, stromKwh, waermeKwh: mitWaerme ? waermeKwh : null, stunden, auchHeizung: g.some((x) => x.auchHeizung) });
+    zeilen.push({ art, label: ARTEN[art].label, tage: tage.size, anteil: kalendertage > 0 ? (100 * tage.size) / kalendertage : 0, stromKwh, waermeKwh: mitWaerme ? waermeKwh : null, ...(geschaetzt ? { waermeGeschaetzt: true } : {}), stunden, auchHeizung: g.some((x) => x.auchHeizung) });
   }
   const z = (art: WwArt) => zeilen.find((x) => x.art === art);
   return {

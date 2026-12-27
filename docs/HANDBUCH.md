@@ -108,8 +108,9 @@ eingreifen und benachrichtigen:
   berechnet FLUX die gespeicherte Wärme.
 - **Warmwassererzeuger** – bei jedem Verbraucher legst du im Abschnitt „Warmwasser“ fest,
   ob er Warmwasser erzeugt und ab welcher Leistung er läuft: Wärmepumpe, Heizstab,
-  Solarthermie, Gas, Öl, Fernwärme oder etwas anderes. Die gelieferte Wärme kennt FLUX nur
-  von der Wärmepumpe oder mit einem Feld „Wärmezähler“.
+  Solarthermie, Gas, Öl, Fernwärme oder etwas anderes. Die gelieferte Wärme kennt FLUX
+  von der Wärmepumpe oder mit einem Feld „Wärmezähler“. Bei der Solarthermie schätzt FLUX sie
+  sonst aus der Erwärmung des Speichers, während die Solarpumpe läuft.
 
 **Brennstoffe.** Gas, Flüssiggas, Heizöl, Pellets und Fernwärme erfasst eine Quelle mit der
 Rolle „Brennstoffzähler“. Den Verbrauch liefert ein Zähler, ein Füllstand, die Laufzeit des

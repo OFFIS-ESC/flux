@@ -60,13 +60,13 @@ test("Einstellungen: alles sichern und in ein leeres FLUX einlesen", () => {
   db.saveSources([{ id: "q1", label: "Zähler", role: "grid", url: "http://10.0.0.1", enabled: false, intervalSec: 5, timeoutMs: 500, fields: [] }] as any);
   db.saveRooms(["Bad"]); db.saveRules([{ id: "r", name: "Regel" }] as any); db.saveRuleGroups([{ id: "g", name: "Gruppe" }] as any);
   db.saveNtfyChannels([{ id: "k1", name: "Handy", server: "https://ntfy.sh", topic: "geheim", priority: 3, enabled: true }] as any); db.saveNotifyRouting({ "rule:r": ["k1"] });
-  db.setWpSchedule([{ tage: [0, 6], zeit: "05:30", aktionen: [{ set: "SetHeatpump", value: 1 }], aktiv: true }]); db.saveWpProfile("Winter", { a: 1 }, "2026-01-01T00:00:00Z"); db.setSettingRaw("wwWaermeFormel", "T_u * 2"); db.setSettingRaw("wpSchedulerAktiv", "1");
+  db.setWpSchedule([{ tage: [0, 6], zeit: "05:30", aktionen: [{ set: "SetHeatpump", value: 1 }], aktiv: true }]); db.saveWpProfile("Winter", { a: 1 }, "2026-01-01T00:00:00Z"); db.setSettingRaw("wpSchedulerAktiv", "1");
   db.setSettingRaw("pvStandort", JSON.stringify({ lat: 53, lon: 8, label: "x" })); db.saveAccessEntries([{ id: "a", name: "Tag", art: "card", wert: "1", aktiv: true }] as any); db.setSettingRaw("menuConfig", "[{\"id\":\"x\"}]"); db.saveSettings({ einspeiseverguetung: 0.0812 } as any);
   db.setSettingRaw("zugriffPasswort", "geheimer-pruefwert"); db.setSettingRaw("mqttZugang", "{\"x\":1}");
   const datei = JSON.parse(JSON.stringify(E.buildExport(alle))); assert.doesNotMatch(JSON.stringify(datei), /geheimer-pruefwert|mqttZugang/, "Zugänge gehören nicht in die Datei");
   assert.deepEqual(E.inspectImport(datei).sections, alle); for (const k of alle) assert.ok(E.countSection(k) >= 0, k);
 
-  E.applyImport(leer, alle, "replace"); db.setSettingRaw("wwWaermeFormel", ""); db.setSettingRaw("pvStandort", ""); db.setSettingRaw("menuConfig", ""); db.setSettingRaw("wpSchedulerAktiv", "0");
+  E.applyImport(leer, alle, "replace"); db.setSettingRaw("pvStandort", ""); db.setSettingRaw("menuConfig", ""); db.setSettingRaw("wpSchedulerAktiv", "0");
   assert.deepEqual(db.loadNtfyChannels(), []); assert.deepEqual(db.getWpSchedule(), []);
   const angewandt = E.applyImport(datei, alle, "replace"); assert.deepEqual([...angewandt].sort(), [...alle].sort());
   assert.deepEqual(JSON.parse(JSON.stringify(E.buildExport(alle).sections)), datei.sections);

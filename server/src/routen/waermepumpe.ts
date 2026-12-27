@@ -9,7 +9,6 @@ import { getAbkuehlung } from "../abkuehlung.js";
 import { getAllHubSubDevices } from "../ccu.js";
 import * as db from "../db.js";
 import { getHeishaRawValue, heishaRawVorhanden } from "../fetcher.js";
-import { validateFormula } from "../formula.js";
 import { buildCurveJson, HEISHA_COMMANDS, HEISHA_CURVE_READ, HEISHA_PROFILE_MAP, sendHeishaCommands } from "../heishaControl.js";
 import { HEISHA_CATALOG, HEISHA_DEFAULT_NAMES } from "../heishamon.js";
 import { getLastRead, getSources, isStale, powerOf } from "../poller.js";
@@ -20,7 +19,7 @@ import { pumpeLeistungW } from "../sources.js";
 import { aggregateWpKpi, aggregateWpKpiRaw, backfillWpKpi } from "../wpkpi.js";
 import { istSchedulerAktiv, schalteFahrplan, setSchedulerAktiv } from "../wpScheduler.js";
 import { getBoostState, istBoostAktiv, startWwBoost, stopWwBoost } from "../wwBoost.js";
-import { ARTEN, eigeneFormel, erzeuger, setzeEigeneFormel, speicher } from "../warmwasser.js";
+import { ARTEN, erzeuger, speicher } from "../warmwasser.js";
 import { aktuelleSpeicherWaerme, computeWwKpi, warmwasserAktivitaet } from "../wwkpi.js";
 import { isoToday } from "./gemeinsam.js";
 import { schaetzeWaermeRegression } from "./prognosedaten.js";
@@ -640,21 +639,8 @@ router.get("/api/warmwasser/kpi", (req, res) => {
   res.json({ ...kpi, speicherWaerme: aktuelleSpeicherWaerme() });
 });
 
-// Formel für die gespeicherte thermische Energie laden/speichern.
-router.get("/api/warmwasser/waermeformel", (_req, res) => {
-  const s = speicher(); res.json({ formel: s.formel, eigene: eigeneFormel(), default: "", speicher: s });
-});
-router.post("/api/warmwasser/waermeformel", (req, res) => {
-  const expr = typeof req.body?.formel === "string" ? req.body.formel.trim() : "";
-  // Leer heißt: wieder aus dem Volumen rechnen
-  if (typeof req.body?.formel !== "string") { res.status(400).json({ ok: false, error: "Formel fehlt" }); return; }
-  if (!expr) { setzeEigeneFormel(""); res.json({ ok: true, formel: speicher().formel, probe: aktuelleSpeicherWaerme() }); return; }
-  // Syntaxprüfung: nur die Variablen T_u und T_o sind erlaubt.
-  const chk = validateFormula(expr, ["T_u", "T_o"]);
-  if (!chk.ok) { res.status(400).json({ ok: false, error: chk.error }); return; }
-  setzeEigeneFormel(expr);
-  res.json({ ok: true, formel: expr, probe: aktuelleSpeicherWaerme() });
-});
+// Formel für die gespeicherte Wärme, berechnet aus dem Inhalt des Speichers und der Höhe der Fühler.
+router.get("/api/warmwasser/waermeformel", (_req, res) => { const s = speicher(); res.json({ formel: s.formel, speicher: s }); });
 
 // Wärmepumpen-KPI je Tag über einen Monat (für die Monats-Diagramme in der
 // Kennzahlen-Auswertung). month=YYYY-MM. Liefert für jeden Tag des Monats einen

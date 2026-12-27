@@ -33,18 +33,15 @@ export function erzeuger(quellen: SourceConfig[] = db.loadSources()): WwGeraet[]
 // ---- Speicher ------------------------------------------------------------------
 // Bis v765 galt für alle diese Formel (Vaillant VIH S 300, 289 Liter, lineare Schichtung). Anlagen, die damals schon
 // einen Speicher hatten, behalten sie, bis jemand das Volumen einträgt.
-const FORMEL_ALT = "0.2295 * T_u + 0.1068 * T_o - 6.724", EIGENE = "wwWaermeFormel", ALTBESTAND = "wwAltbestand";
+const FORMEL_ALT = "0.2295 * T_u + 0.1068 * T_o - 6.724", ALTBESTAND = "wwAltbestand";
 const istTank = (s: SourceConfig) => s.role === "waterTank";
 if (db.getSettingRaw(ALTBESTAND) == null) db.setSettingRaw(ALTBESTAND, db.loadSources().some((s) => istTank(s) && !s.speicherLiter) ? "1" : "0");
 const WH_JE_LITER_K = 1.163, VOLL_C = 60;
 
-export interface Speicher { da: boolean; liter: number | null; bezugC: number; formel: string | null; herkunft: "eigene" | "volumen" | "alt" | "fehlt"; vollKwh: number }
-export function eigeneFormel(): string | null { const f = db.getSettingRaw(EIGENE)?.trim(); return f && f !== FORMEL_ALT ? f : null; }
-export function setzeEigeneFormel(f: string): void { db.setSettingRaw(EIGENE, f.trim()); }
+export interface Speicher { da: boolean; liter: number | null; bezugC: number; formel: string | null; herkunft: "volumen" | "alt" | "fehlt"; vollKwh: number }
 export function speicher(quellen: SourceConfig[] = db.loadSources()): Speicher {
   const t = quellen.find((s) => istTank(s) && s.enabled !== false) ?? quellen.find(istTank), liter = Number(t?.speicherLiter) > 0 ? Number(t!.speicherLiter) : null, bezugC = t?.speicherBezugC != null && Number.isFinite(Number(t.speicherBezugC)) ? Number(t.speicherBezugC) : 20;
-  const basis = { da: !!t && t.enabled !== false, liter, bezugC, vollKwh: liter ? Math.max(1, (liter * WH_JE_LITER_K * Math.max(5, VOLL_C - bezugC)) / 1000) : 12 }, eigen = eigeneFormel();
-  if (eigen) return { ...basis, formel: eigen, herkunft: "eigene" };
+  const basis = { da: !!t && t.enabled !== false, liter, bezugC, vollKwh: liter ? Math.max(1, (liter * WH_JE_LITER_K * Math.max(5, VOLL_C - bezugC)) / 1000) : 12 };
   if (liter) {
     // Mittlere Temperatur bei gleichmäßigem Verlauf zwischen den Fühlern. Ohne Höhenangaben zählen beide gleich.
     const o = Number(t!.fuehlerObenPct), u = Number(t!.fuehlerUntenPct), mitHoehe = t!.fuehlerObenPct != null && t!.fuehlerUntenPct != null && o > u, go = mitHoehe ? Math.min(1, Math.max(0, (50 - u) / (o - u))) : 0.5, k = (liter * WH_JE_LITER_K) / 1000;

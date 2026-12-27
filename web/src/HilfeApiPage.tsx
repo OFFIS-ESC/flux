@@ -139,7 +139,7 @@ export function HilfeApiPage() {
           { path: "/api/waermepumpe/kpi/monat", params: "month=YYYY-MM", sample: `/api/waermepumpe/kpi/monat?month=${m}`, desc: "Wärmepumpen-Kennzahlen je Tag über einen Monat (Energie/Wärme je Betriebsart, Takte, Abtauungen, Kompressor-Laufzeit, PV-Deckung), für die Monats-Diagramme der Kennzahlen-Auswertung." },
           { path: "/api/waermepumpe/prefs", desc: "Einstellungen/Präferenzen der Wärmepumpen-Auswertung." },
           { path: "/api/warmwasser/kpi", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/kpi?von=${m}-01&bis=${d}`, desc: "Warmwasser-Kennzahlen über den Zeitraum: je vorhandenem Erzeuger Tage, Anteil, Laufzeit, Strom und, falls gemessen, Wärme (erzeuger), dazu die aktuell gespeicherte thermische Energie (speicherWaerme)." },
-          { path: "/api/warmwasser/waermeformel", desc: "Aktuelle Formel für die gespeicherte thermische Energie und eigene Formel, falls gesetzt." },
+          { path: "/api/warmwasser/waermeformel", desc: "Formel für die gespeicherte Wärme, berechnet aus Inhalt und Fühlerhöhen des Speichers." },
           { path: "/api/warmwasser/verlauf", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/verlauf?von=${m}-01&bis=${d}`, desc: "Temperaturverlauf des Warmwasserspeichers (oben/unten) samt Aktivitätsintervallen der vorhandenen Erzeuger für die farbigen Overlays." },
           { path: "/api/waerme/bilanz", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD&raster=tag|monat", sample: `/api/waerme/bilanz?von=${m}-01&bis=${d}`, desc: "Wärmebilanz: je Erzeuger Einsatz, Wärme, Kosten, Preis je kWh Wärme und CO₂, dazu der Verlauf je Tag oder Monat." },
           { path: "/api/waerme/live", desc: "Wärmeerzeuger, Speicher und Temperaturen gerade jetzt, auch ohne Wärmepumpe." },
@@ -435,7 +435,6 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/genprofiles", desc: "Erzeugerprofil hochladen/speichern." },
           { method: "DELETE", path: "/api/genprofiles/<name>", desc: "Erzeugerprofil löschen." },
           { method: "POST", path: "/api/waermepumpe/prefs", desc: "Wärmepumpen-Einstellungen speichern." },
-          { method: "POST", path: "/api/warmwasser/waermeformel", desc: "Formel für die gespeicherte thermische Energie speichern (Variablen T_u, T_o; wird geprüft). Leer: aus dem Inhalt des Speichers rechnen." },
         ]}
       />
 

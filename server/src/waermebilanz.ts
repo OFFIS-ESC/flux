@@ -6,6 +6,7 @@
 import * as db from "./db.js";
 import { alleTage, brennstoffZaehler, nutzungsgrad, tageskosten, tagIso, waermepreisCt } from "./brennstoff.js";
 import { bezugspreisVS, computeTagesKosten, einspeiseVerguetungVS, preisAm } from "./costs.js";
+import { kannSchaetzen, solarWaermeTag } from "./solarwaerme.js";
 import type { SourceConfig } from "./sources.js";
 import { ARTEN, erzeuger } from "./warmwasser.js";
 import { aggregateWpKpiRaw } from "./wpkpi.js";
@@ -67,16 +68,16 @@ export function waermebilanz(von: string, bis: string, quellen: SourceConfig[] =
   // Elektrische Erzeuger und Solarthermie. Der Kessel eines Zählers steckt schon oben.
   const kessel = new Set(zaehler.map((z) => z.src.bsErzeuger).filter(Boolean)), andere = erz.filter((e) => !kessel.has(e.id) && !["gas", "oel", "fernwaerme"].includes(e.art) && e.aktiv), strom = stromJeTag(andere.map((e) => e.id), von, bis);
   for (const e of andere) {
-    const kpi = e.ueberModus ? new Map(aggregateWpKpiRaw(von, bis < heute ? bis : heute).map((r) => [r.tag, r])) : null, gem = e.mitWaerme ? waermeJeTag(e.id) : null, tage: TagWerte[] = [];
+    const kpi = e.ueberModus ? new Map(aggregateWpKpiRaw(von, bis < heute ? bis : heute).map((r) => [r.tag, r])) : null, gem = e.mitWaerme ? waermeJeTag(e.id) : null, sonne = kannSchaetzen(e), tage: TagWerte[] = [];
     for (const [tag, x] of strom.get(e.id)!) {
       const k = kpi?.get(tag); let anteil = 1, waerme: number | null = null, ww: number | null = null;
       if (kpi) { // Strom fürs Kühlen gehört nicht zur Wärme
         anteil = k && k.energieKwh > 0 ? Math.max(0, 1 - (k.energieKuehlKwh ?? 0) / k.energieKwh) : 1; waerme = k ? k.waermeKwh : 0; ww = k ? k.waermeWwKwh ?? 0 : 0;
-      } else { waerme = gem ? gem.get(tag) ?? 0 : e.art === "heizstab" ? x.kwh : null; ww = e.auchHeizung ? null : waerme; }
+      } else { waerme = gem ? gem.get(tag) ?? 0 : e.art === "heizstab" ? x.kwh : sonne ? solarWaermeTag(e, tag, heute) : null; ww = e.auchHeizung ? null : waerme; }
       tage.push({ tag, ein: x.kwh * anteil, menge: x.kwh * anteil, waerme, ww, kosten: (x.netzKosten + x.eigenKosten) * anteil, grund: 0, bonus: 0, co2Kg: x.co2Kg * anteil, netzKwh: x.netzKwh * anteil, netzKosten: x.netzKosten * anteil, eigenKwh: x.eigenKwh * anteil, eigenKosten: x.eigenKosten * anteil });
     }
     while (tage.length && tage[0].ein <= 0 && !(tage[0].waerme! > 0)) tage.shift(); // vor der ersten Aufzeichnung
-    if (tage.length) zeile({ id: e.id, art: e.art, label: name(e.id) || ARTEN[e.art].label, brennstoff: false, einheit: "kWh", geschaetzt: false, waermeGemessen: !!kpi || !!gem, tage });
+    if (tage.length) zeile({ id: e.id, art: e.art, label: name(e.id) || ARTEN[e.art].label, brennstoff: false, einheit: "kWh", geschaetzt: sonne, waermeGemessen: !!kpi || !!gem, tage });
   }
   return zeilen;
 }

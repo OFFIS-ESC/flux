@@ -9,13 +9,12 @@ import { Blaettern, Hinweisbox, Karte, Kennzahl, Kennzahlen, Legende, Punkt, Sei
 import { ZeitDiagramm, type ZeitLinie } from "./ui/Diagramm";
 import { WAERME_FARBEN } from "./ui/farben";
 import { useZeitraum } from "./ui/zeitraum";
-import { Nur } from "./rechte";
 
 // Kennzahlen der Warmwassererzeugung und Temperaturverlauf des Speichers.
 interface WwKpi {
   kalendertage: number; tageGesamt: number;
-  erzeuger: Array<{ art: string; label: string; tage: number; anteil: number; stromKwh: number; waermeKwh: number | null; stunden: number; auchHeizung: boolean; kosten?: number | null; preisCt?: number | null }>;
-  speicherWaerme?: { kwh: number | null; tankUp: number | null; tankDown: number | null; formel: string | null; speicher: { da: boolean; liter: number | null; bezugC: number; herkunft: "eigene" | "volumen" | "alt" | "fehlt" } };
+  erzeuger: Array<{ art: string; label: string; tage: number; anteil: number; stromKwh: number; waermeKwh: number | null; waermeGeschaetzt?: boolean; stunden: number; auchHeizung: boolean; kosten?: number | null; preisCt?: number | null }>;
+  speicherWaerme?: { kwh: number | null; tankUp: number | null; tankDown: number | null; formel: string | null; speicher: { da: boolean; liter: number | null; bezugC: number; herkunft: "volumen" | "alt" | "fehlt" } };
 }
 const FARBEN = WAERME_FARBEN;
 
@@ -100,10 +99,7 @@ export function WarmwasserPage() {
   const z = useZeitraum(["tag", "monat", "jahr", "frei"], "monat");
   const [kpi, setKpi] = useState<WwKpi | null>(null);
   const [laden, setLaden] = useState(true);
-  const [edit, setEdit] = useState(false);
-  const [text, setText] = useState("");
-  const [fehler, setFehler] = useState<string | null>(null);
-  const [formel, setFormel] = useState<{ formel: string | null; eigene: string | null }>({ formel: null, eigene: null });
+  const [formel, setFormel] = useState<string | null>(null);
 
   const lade = useCallback(() => fetch(`api/warmwasser/kpi?von=${z.von}&bis=${z.bis}`).then((r) => (r.ok ? r.json() : null)), [z.von, z.bis]);
   useEffect(() => {
@@ -111,19 +107,7 @@ export function WarmwasserPage() {
     lade().then((d) => { if (!ab) setKpi(d); }).catch(() => { if (!ab) setKpi(null); }).finally(() => { if (!ab) setLaden(false); });
     return () => { ab = true; };
   }, [lade]);
-  const ladeFormel = useCallback(() => fetch("api/warmwasser/waermeformel").then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) setFormel({ formel: d.formel ?? null, eigene: d.eigene ?? null }); }).catch(() => {}), []);
-  useEffect(() => { void ladeFormel(); }, [ladeFormel]);
-
-  const speichern = async () => {
-    setFehler(null);
-    try {
-      const r = await fetch("api/warmwasser/waermeformel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ formel: text }) });
-      const d = await r.json().catch(() => null);
-      if (!r.ok || !d?.ok) { setFehler(d?.error ?? "Die Formel ist ungültig."); return; }
-      setEdit(false); await ladeFormel();
-      const k = await lade(); if (k) setKpi(k);
-    } catch { setFehler("Speichern hat nicht funktioniert."); }
-  };
+  useEffect(() => { fetch("api/warmwasser/waermeformel").then((r) => (r.ok ? r.json() : null)).then((d) => setFormel(d?.formel ?? null)).catch(() => {}); }, []);
 
   const sw = kpi?.speicherWaerme;
   const grad = (v: number | null | undefined) => (v == null ? "–" : nf(v, 1));
@@ -137,33 +121,24 @@ export function WarmwasserPage() {
       <Kennzahlen>
         <Kennzahl label={zwei ? "Temperatur oben" : "Temperatur"} wert={grad(sw?.tankUp)} einheit="°C" />
         {zwei && <Kennzahl label="Temperatur unten" wert={grad(sw?.tankDown)} einheit="°C" />}
-        <Kennzahl label="Gespeicherte Wärme" wert={grad(sw?.kwh)} einheit="kWh" neben={sp?.herkunft === "eigene" ? "eigene Formel" : `gegenüber ${sp?.bezugC ?? 20} °C`} />
+        <Kennzahl label="Gespeicherte Wärme" wert={grad(sw?.kwh)} einheit="kWh" neben={`gegenüber ${sp?.bezugC ?? 20} °C`} />
         <Kennzahl label="Tage mit Erzeugung" wert={kpi ? String(kpi.tageGesamt) : "…"} neben={kpi ? `von ${kpi.kalendertage} im gewählten Zeitraum` : undefined} />
       </Kennzahlen>
+      {sp?.herkunft === "alt" && <Hinweisbox>FLUX rechnet noch mit der alten Vorgabe von 289 Litern. Trage unter <a href="#/quellen">Quellen</a> beim Warmwasserspeicher Inhalt und Höhe der Fühler ein.</Hinweisbox>}
       {sp?.da && sp.herkunft === "fehlt" && <Hinweisbox>Für die gespeicherte Wärme fehlt der Inhalt des Speichers. Trage ihn unter <a href="#/quellen">Quellen</a> beim Warmwasserspeicher ein.</Hinweisbox>}
-      <Verlauf formel={formel.formel} />
+      <Verlauf formel={formel} />
       <Karte titel="Erzeugung" rechts={z.wahl}
-        info={<><p>An einem Tag können mehrere Erzeuger beteiligt sein, deshalb ergeben die Anteile zusammen nicht 100 %. Strom ist, was das Gerät selbst braucht, bei der Solarthermie also nur die Pumpe und bei Gas oder Öl nur Brenner und Pumpe. Die gelieferte Wärme kennt FLUX nur mit einem Wärmezähler oder von der Wärmepumpe.</p><p>Die Laufzeit zählt FLUX bei Geräten ohne eigene Rückmeldung in ganzen Viertelstunden.</p></>}>
+        info={<><p>An einem Tag können mehrere Erzeuger beteiligt sein, deshalb ergeben die Anteile zusammen nicht 100 %. Strom ist, was das Gerät selbst braucht, bei der Solarthermie also nur die Pumpe und bei Gas oder Öl nur Brenner und Pumpe. Die gelieferte Wärme kennt FLUX mit einem Wärmezähler oder von der Wärmepumpe. Bei der Solarthermie schätzt FLUX sie sonst daraus, wie sich der Speicher erwärmt, während die Pumpe läuft.</p><p>Die Laufzeit zählt FLUX bei Geräten ohne eigene Rückmeldung in ganzen Viertelstunden.</p></>}>
         {kpi && !zeilen.length ? <div className="ui-leer">Noch kein Erzeuger eingetragen. Wähle unter <a href="#/quellen">Quellen</a> beim Gerät im Abschnitt „Warmwasser“ aus, was es ist.</div> : !kpi ? <div className="ui-leer">{laden ? "Kennzahlen werden berechnet …" : "Für diesen Zeitraum liegen keine Werte vor."}</div> : (
           <div className="ui-tabrahmen" style={{ opacity: laden ? 0.55 : 1 }}>
             <table className="ui-tab">
               <thead><tr><th scope="col">Erzeuger</th><th scope="col">Tage</th><th scope="col">Anteil der Tage</th><th scope="col">Laufzeit</th><th scope="col">Strom</th>{mitWaerme && <th scope="col">Wärme</th>}{mitKosten && <><th scope="col">Kosten Warmwasser</th><th scope="col">je kWh Wärme</th></>}</tr></thead>
-              <tbody>{zeilen.map((r) => <tr key={r.art}><th scope="row"><Punkt farbe={FARBEN[r.art] ?? FARBEN.sonstig} />{r.label}{r.auchHeizung ? "*" : ""}</th><td>{r.tage}</td><td>{nf(r.anteil, 0)} %</td><td>{nf(r.stunden, r.stunden < 10 ? 1 : 0)} h</td><td>{nf(r.stromKwh, 1)} kWh</td>{mitWaerme && <td>{r.waermeKwh != null ? `${nf(r.waermeKwh, 1)} kWh` : "–"}</td>}{mitKosten && <><td>{r.kosten != null ? `${nf(r.kosten, 2)} €` : "–"}</td><td>{r.preisCt != null ? `${nf(r.preisCt, 1)} ct` : "–"}</td></>}</tr>)}</tbody>
+              <tbody>{zeilen.map((r) => <tr key={r.art}><th scope="row"><Punkt farbe={FARBEN[r.art] ?? FARBEN.sonstig} />{r.label}{r.auchHeizung ? "*" : ""}</th><td>{r.tage}</td><td>{nf(r.anteil, 0)} %</td><td>{nf(r.stunden, r.stunden < 10 ? 1 : 0)} h</td><td>{nf(r.stromKwh, 1)} kWh</td>{mitWaerme && <td>{r.waermeKwh != null ? `${r.waermeGeschaetzt ? "etwa " : ""}${nf(r.waermeKwh, 1)} kWh` : "–"}</td>}{mitKosten && <><td>{r.kosten != null ? `${nf(r.kosten, 2)} €` : "–"}</td><td>{r.preisCt != null ? `${nf(r.preisCt, 1)} ct` : "–"}</td></>}</tr>)}</tbody>
             </table>
             {zeilen.some((r) => r.auchHeizung) && <p className="ui-neben">* heizt auch das Haus. Die Werte enthalten beides.</p>}
           </div>
         )}
       </Karte>
-      <Nur ab="verwalten"><details className="ui-karte ui-klapp" open={edit} onToggle={(e) => { const o = e.currentTarget.open; if (o && !edit) { setText(formel.eigene ?? ""); setFehler(null); } setEdit(o); }}>
-        <summary>Eigene Formel für die gespeicherte Wärme</summary>
-        <p className="ui-neben" style={{ marginBottom: 6 }}>{sp?.herkunft === "alt" ? "Bisher rechnet FLUX mit 289 Litern. Einfacher als eine eigene Formel ist es, unter Quellen den Inhalt deines Speichers einzutragen." : "Normalerweise nicht nötig, FLUX rechnet mit dem Inhalt des Speichers. Ein leeres Feld schaltet die eigene Formel ab."}</p>
-        <p className="ui-neben" style={{ marginBottom: 6 }}>T_u ist die untere, T_o die obere Temperatur in °C. Ergebnis in kWh.</p>
-        <input className="ui-textfeld" type="text" aria-label="Formel" value={text} placeholder="leer: aus dem Inhalt berechnet" spellCheck={false} onChange={(e) => setText(e.target.value)} />
-        {fehler && <p className="ui-fehler" role="alert">{fehler}</p>}
-        <div className="ui-reihe" style={{ marginTop: 8 }}>
-          <button type="button" className="ui-btn" onClick={speichern}>Speichern</button>
-        </div>
-      </details></Nur>
       <Weblinks roles="waterTank,heater" titel="Weboberflächen der Warmwassererzeuger" />
     </Seite>
   );

@@ -181,7 +181,7 @@ export function HilfeAuswertungPage() {
       <Thema titel="Energie im Warmwasserspeicher" seite={["warmwasser", "Warmwasser"]}>
         <p>FLUX schätzt die Energie, ohne andere Angabe gegenüber 20 °C, aus den Temperaturen oben und unten und nimmt dazwischen einen gleichmäßigen Verlauf an. Dafür braucht es den Inhalt des Speichers, einzutragen unter Quellen beim Warmwasserspeicher. Mit den Einbauhöhen der Fühler wird es genauer, mit nur einem Fühler gilt dessen Temperatur für den ganzen Speicher.</p>
         <p>Welche Geräte Warmwasser erzeugen, wählst du bei der jeweiligen Quelle im Abschnitt „Warmwasser“.</p>
-        <p>Bei der Solarthermie zeigt FLUX nur den Strom der Pumpe. Die gewonnene Wärme lässt sich ohne Wärmemengenzähler nicht messen.</p>
+        <p>Bei der Solarthermie schätzt FLUX die gewonnene Wärme, wenn es keinen Wärmemengenzähler gibt. Läuft die Solarpumpe, stammt der Zuwachs der gespeicherten Wärme von der Sonne, dazu kommt der Wärmeverlust des Speichers. Wird gleichzeitig gezapft oder heizt ein anderes Gerät mit, gilt der Mittelwert der Viertelstunden davor und danach. Je genauer Inhalt und Fühlerhöhen eingetragen sind, desto besser passt die Schätzung.</p>
       </Thema>
       <Thema titel="Gas, Öl, Pellets und Fernwärme" seite={["quellen", "Quellen"]}>
         <p>Lege eine Quelle mit der Rolle „Brennstoffzähler“ an und wähle Art und Messung: einen Zähler, einen Füllstand, die Laufzeit des Kessels oder Ablesungen von Hand. Preise, Lieferungen und Ablesungen stehen auf der Seite <a href="#/brennstofftarif">Brennstofftarif</a>.</p>
