@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Vergangene Werte, die aus einem anderen System übernommen wurden.
+import { db, getSettingRaw } from "./verbindung.js";
+
+// Je Auswertung eine Tabelle, bei Geräten zusätzlich die Spalte mit der Kennung.
+export type ImportArt = "bilanz" | "pv" | "verbrauch" | "wasser" | "brennstoff";
+const ORT: Record<ImportArt, [string, string | null]> = { bilanz: ["viertelstunden", null], pv: ["pv_viertelstunden", "source"], verbrauch: ["consumer_viertelstunden", "consumer"], wasser: ["wasser_viertelstunden", null], brennstoff: ["brennstoff_viertelstunden", "source"] };
+
+export function ersterWert(art: ImportArt, id: string): string | null {
+  const [t, s] = ORT[art], sql = `SELECT MIN(ts) AS ts FROM ${t}${s ? ` WHERE ${s} = ?` : ""}`;
+  return (db.prepare(sql).get(...(s ? [id] : [])) as { ts: string | null } | undefined)?.ts ?? null;
+}
+// Grenzen: von eingeschlossen, bis ausgeschlossen.
+export function loescheWerte(art: ImportArt, id: string, von: string, bis: string): void {
+  const [t, s] = ORT[art]; db.prepare(`DELETE FROM ${t} WHERE ts >= ? AND ts < ?${s ? ` AND ${s} = ?` : ""}`).run(von, bis, ...(s ? [id] : []));
+}
+export const loescheTage = (von: string, bis: string): void => { db.prepare("DELETE FROM history WHERE date >= ? AND date < ?").run(von, bis); };
+export function ineinem(tu: () => void): void { db.exec("BEGIN"); try { tu(); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; } }
+// Der Tag, an dem Übernommenes und eigene Aufzeichnung zusammentreffen. Seine Tagesbilanz muss
+// aus den Viertelstunden kommen, die eigenen Tageszähler kennen nur die zweite Hälfte.
+export function istGrenztag(tag: string): boolean { try { return JSON.parse(getSettingRaw("haHistorie") ?? "{}")["bilanz:"]?.bis?.slice(0, 10) === tag; } catch { return false; } }

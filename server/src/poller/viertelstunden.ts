@@ -73,6 +73,18 @@ export function consumerDaySumsToday(): Record<string, number> {
   return sums;
 }
 
+// Quellen, deren Leistung nur aus dem Zählerstand gemittelt ist. Ihre Energie bucht
+// bucheEnergie() aus dem Zähler, sie dürfen nicht zusätzlich integriert werden.
+export const ausZaehler = new Set<string>();
+// Verteilt einen Zuwachs des Zählers gleichmäßig auf die Zeit, in der er entstanden ist.
+export function bucheEnergie(art: "verbrauch" | "pv", id: string, kwh: number, von: number, bis: number): void {
+  const S = 900_000, offen = db.getReset(VS_ANCHOR.slot, Math.floor(bis / S)), accum = art === "pv" ? pvVsAccum : consumerVsAccum, dauer = Math.max(1, bis - von);
+  for (let s = Math.floor(von / S); s <= Math.floor((bis - 1) / S); s++) {
+    const teil = (kwh * Math.max(0, Math.min(bis, (s + 1) * S) - Math.max(von, s * S))) / dauer; if (!(teil > 0)) continue;
+    if (s >= offen) accum[id] = (accum[id] ?? 0) + teil; else if (art === "pv") db.savePvViertelstunde(slotEndIso(s), id, teil, true); else db.saveConsumerViertelstunde(slotEndIso(s), id, teil, true);
+  }
+}
+
 // Integriert die aktuellen Verbraucherleistungen in die VS-Akkumulatoren.
 // Normale Verbraucher: nur positive Leistung (Verbrauch). Bidirektionale
 // Speicher (AC-Batterie): Bezug (power>0) und Einspeisung (power<0) werden
@@ -85,6 +97,7 @@ export function accumulateConsumers(consumers: ConsumerEntry[]): void {
     const dtH = (nowMs - lastConsumerTick) / 3_600_000;
     if (dtH > 0 && dtH < 0.5) {
       for (const c of consumers) {
+        if (ausZaehler.has(c.id) && !c.bidirectional) continue;
         if (c.bidirectional) {
           if (c.power > 0) {
             consumerVsAccum[c.id] = (consumerVsAccum[c.id] ?? 0) + (c.power / 1000) * dtH;
@@ -132,7 +145,7 @@ function slotIndex(d: Date): number {
   return Math.floor(d.getTime() / 1000 / 60 / 15);
 }
 // Ende-Zeitstempel eines Slots als lokaler ISO-String YYYY-MM-DDTHH:MM
-function slotEndIso(slot: number): string {
+export function slotEndIso(slot: number): string {
   const end = new Date((slot + 1) * 15 * 60 * 1000);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${end.getFullYear()}-${p(end.getMonth() + 1)}-${p(end.getDate())}T${p(end.getHours())}:${p(end.getMinutes())}`;

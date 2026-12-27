@@ -5,6 +5,7 @@
 
 import { computeTagesKosten } from "../costs.js";
 import * as db from "../db.js";
+import { istGrenztag } from "../db/importe.js";
 import { log } from "../logger.js";
 import * as pvanlagen from "../pvanlagen.js";
 import { is42cRole } from "../sources.js";
@@ -14,7 +15,7 @@ import { batteryOutHasReturn, batteryOutMeter, energyMetricOf, lastRead, powerOf
 import { evaluateAutomationRules } from "./regelwerk.js";
 import { computeSinks } from "./senken.js";
 import {
-  accumulateConsumers, accumulatePv, checkViertelstunde, consumerDaySumsToday, consumerVsAccum, VS_ANCHOR, vsBattKey,
+  accumulateConsumers, accumulatePv, ausZaehler, checkViertelstunde, consumerDaySumsToday, consumerVsAccum, VS_ANCHOR, vsBattKey,
   vsBattOutAcKey, vsPvDcKey, vsPvKey, vsReanchored,
 } from "./viertelstunden.js";
 import { verarbeiteWasserstand } from "./wasser.js";
@@ -55,13 +56,12 @@ export function resetsReady(): boolean {
   // (Anker -1) gelten als "noch nicht bereit" – sonst würde die Initialisierung
   // an einem Tag ohne Netzbezug nie abschließen und es würden keine
   // Viertelstundenwerte geschrieben.
-  for (const src of sources) {
-    if (src.role !== "grid" && src.role !== "gridEmu") continue;
-    const inA = db.getReset(gridInAnchorKey(src.id), -1);
-    const outA = db.getReset(gridOutAnchorKey(src.id), -1);
-    if (inA >= 0 && outA >= 0) return true;
-  }
-  return false;
+  // Bezug und Einspeisung dürfen aus zwei Quellen kommen. Wer nichts einspeist, hat oft gar
+  // keinen Einspeisezähler, dann genügt der Bezug.
+  const netz = sources.filter((s) => (s.role === "grid" || s.role === "gridEmu") && sourceEnabled(s));
+  const da = (key: (id: string) => string) => netz.some((s) => db.getReset(key(s.id), -1) >= 0);
+  const mitAus = netz.some((s) => s.role === "gridEmu" || (s.fields ?? []).some((f) => f.metric === "gridOutTotal"));
+  return da(gridInAnchorKey) && (!mitAus || da(gridOutAnchorKey));
 }
 
 // --- Tagesdifferenzen pro Quelle (RESETFEST) ---
@@ -383,7 +383,7 @@ function aggregate(): void {
         // liefert (eigenes power-Feld oder verknüpfte Leistungsquelle). So zählt
         // ein schneller Leistungsmesser, ohne dass ein zweiter Netzzähler die
         // Leistung ein zweites Mal beisteuert.
-        const liefertPower = !!src.powerSourceId || (src.fields ?? []).some((f) => f.metric === "power");
+        const liefertPower = !!src.powerSourceId || (src.fields ?? []).some((f) => f.metric === "power") || ausZaehler.has(src.id);
         if (liefertPower && !gridPowerSet) {
           gridPower += power;
           gridPowerSet = true;
@@ -1167,6 +1167,7 @@ export function newDay(resetAnchors = true): void {
         autarkie: verbrauch > 0 ? 100 * (energyConsumed / verbrauch) : 0,
       });
     }
+    if (istGrenztag(dayReset)) db.rebuildHistoryFromViertelstunden(dayReset, true);
   }
 
   // Wärmepumpen-Kennzahlen des abgeschlossenen Tages berechnen und persistieren.

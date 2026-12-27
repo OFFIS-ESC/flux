@@ -103,6 +103,7 @@ function melde() {
 }
 export const stoppeEingang = () => { if (warten) clearTimeout(warten); warten = null; v?.schliesse(); v = null; };
 export const eingangBereit = () => v?.bereit === true;
+export const frageHa = (b: object, frist?: number): Promise<any> => (v?.bereit ? v.rufe(b, frist) : Promise.reject(new Error("keine Verbindung zu Home Assistant")));
 function erklaereWs(m: string): { text: string; tun?: string } {
   if (/Token/.test(m)) return { text: m, tun: "Erzeuge in Home Assistant ein neues langlebiges Zugriffstoken und trage es hier ein." };
   if (/network error|non-101/i.test(m)) return { text: `Unter dieser Adresse antwortet kein Home Assistant (${m})`, tun: "Prüfe Adresse und Port, meist 8123." };

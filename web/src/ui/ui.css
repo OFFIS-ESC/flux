@@ -731,6 +731,7 @@ a.ui-btn { text-decoration: none; }
 .sidebar-ich { display: block; padding: 8px 12px; font-size: 13px; color: var(--g-neben); }
 .ha-schritte { margin: 0 0 12px; padding-left: 22px; }
 .ha-schritte li { margin: 4px 0; }
+.ha-link { color: var(--c-aktiv); font-weight: 600; }
 .ui-wahlzeile.ha-zeile { flex-wrap: nowrap; }
 .ui-wahlzeile.ha-zeile > div:first-child { min-width: 0; }
 

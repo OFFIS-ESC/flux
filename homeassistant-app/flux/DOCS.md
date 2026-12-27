@@ -5,8 +5,8 @@
 1. Starte die App und schalte „In der Seitenleiste anzeigen“ ein.
 2. Öffne FLUX. Ein Assistent führt durch Standort, Stromzähler, PV-Anlage und Tarif.
 3. Öffne in FLUX *Einstellungen, Home Assistant*:
-   - **Geräte aus Home Assistant nutzen:** *Prüfen und verbinden* wählen, danach *Geräte hinzufügen*. Adresse
-     und Token sind nicht nötig.
+   - **Geräte aus Home Assistant nutzen:** *Prüfen und verbinden* wählen, danach *Aus dem Energie-Dashboard
+     übernehmen*. Auch vergangene Werte kommen auf Wunsch mit. Adresse und Token sind nicht nötig.
    - **Werte an Home Assistant senden:** Dafür braucht Home Assistant den „Mosquitto broker“ und die Integration
      „MQTT“. Läuft beides, genügt *Prüfen und verbinden*.
 

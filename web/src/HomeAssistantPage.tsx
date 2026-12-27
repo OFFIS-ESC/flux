@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Meldung, Schalter, Seite, type Rueckmeldung } from "./ui/Bausteine";
+import { EnergieDashboard } from "./HaUebernahme";
 import { Formular, GeheimFeld, TextFeld } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
 
@@ -25,7 +26,7 @@ function Eingang({ melde }: { melde: (m: Rueckmeldung) => void }) {
   const geaendert = e.adresse !== d.adresse || !!e.token;
   // Als App ist FLUX schon angemeldet, Adresse und Token braucht es dann nicht.
   const felder = <Formular><TextFeld label="Home Assistant" wert={e.adresse} platzhalter="192.168.1.5" hinweis="Adresse, ohne Angabe mit Port 8123" onChange={(adresse) => setE({ ...e, adresse })} /><GeheimFeld label="Zugriffstoken" breit wert={e.token} platzhalter={d.tokenGesetzt ? "gespeichert" : ""} onChange={(token) => setE({ ...e, token })} /></Formular>, selbst = d.app && !e.adresse.trim();
-  return (
+  return (<>
     <Karte titel="Geräte aus Home Assistant nutzen" rechts={<span className={`ui-marke${d.verbunden ? " an" : ""}`}>{d.verbunden ? "verbunden" : d.an ? "nicht verbunden" : "aus"}</span>}>
       {d.an && !d.verbunden && d.fehler && <Hinweisbox art="fehler">{d.fehler.text}. {d.fehler.tun} FLUX versucht es weiter.</Hinweisbox>}
       {!d.app && !d.tokenGesetzt && <ol className="ha-schritte"><li>Lege in Home Assistant am besten einen eigenen Benutzer für FLUX an und melde dich damit an.</li><li>Öffne unten links sein Profil, dort <i>Sicherheit, Langlebige Zugriffstoken</i>, und erzeuge ein Token.</li><li>Trage es hier zusammen mit der Adresse von Home Assistant ein.</li></ol>}
@@ -33,11 +34,12 @@ function Eingang({ melde }: { melde: (m: Rueckmeldung) => void }) {
       {d.verbunden && <p className="ui-neben">Home Assistant {d.version}, {d.entitaeten} Entitäten. Geschaltet wird nur, was du bei einer Quelle als Schalter auswählst. Schlösser, Alarmanlagen und Tore kann FLUX nicht schalten.</p>}
       <div className="ui-reihe ui-abstand">
         {(!d.an || geaendert) && <button type="button" className="ui-btn haupt" disabled={busy || !(selbst || (e.adresse.trim() && (e.token.trim() || d.tokenGesetzt)))} onClick={verbinde}>{busy ? "Einen Moment …" : d.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}</button>}
-        {d.verbunden && !geaendert && <a className="ui-btn haupt" href="#/quellen" onClick={() => window.sessionStorage.setItem("fluxHaAuswahl", "1")}>Geräte hinzufügen</a>}
+        {d.verbunden && !geaendert && <a className="ui-btn haupt" href="#/quellen" onClick={() => window.sessionStorage.setItem("fluxHaAuswahl", "1")}>Einzelne Geräte hinzufügen</a>}
         {d.an && <button type="button" className="ui-btn" disabled={busy} onClick={() => setze({ an: false }, "Verbindung beendet. Quellen aus Home Assistant liefern jetzt keine Werte.")}>Verbindung beenden</button>}
       </div>
     </Karte>
-  );
+    {d.verbunden && <EnergieDashboard melde={melde} />}
+  </>);
 }
 
 // Freigabe der einzelnen Funktionen, je Gerät ein aufklappbarer Block.
@@ -110,7 +112,7 @@ export function HomeAssistantPage() {
           {d.geraete.map((g) => <div key={g.id} className="ui-wahlzeile ha-zeile"><div><b>{g.name}</b><div className="ui-neben">{[g.art, g.raum, g.zaehler.length ? `Zähler: ${g.zaehler.join(", ")}` : null, g.da ? null : "liefert gerade nichts"].filter(Boolean).join(" · ")}</div></div>{g.id !== "haus" && <Schalter an={g.an} label={`${g.name} senden`} disabled={busy} onChange={(v) => waehle(g, v)} />}</div>)}
         </Karte>
         <Bedienung d={d} busy={busy} onWahl={gibFrei} />
-        <Karte titel="Energie-Dashboard einrichten">
+        <Karte titel="FLUX im Energie-Dashboard verwenden">
           <p>Öffne in Home Assistant <i>Einstellungen, Dashboards, Energie</i> und wähle:</p>
           <ul className="ha-schritte"><li><b>Stromnetz:</b> „Netzbezug“ und „Einspeisung“, als Preis „Strompreis“ und „Einspeisevergütung“</li><li><b>Solarmodule:</b> bei jeder PV-Anlage „Ertrag“</li><li><b>Batteriespeicher:</b> „Entladen“ und „Geladen“</li><li><b>Einzelne Geräte:</b> „Verbrauch“</li><li><b>Wasser:</b> „Wasserzähler“</li></ul>
           <p className="ui-neben">Neue Zähler bietet Home Assistant dort erst nach einigen Minuten an. Vergangene Tage überträgt FLUX nicht.</p>

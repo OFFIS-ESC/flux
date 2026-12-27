@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 import { nf } from "./chartUtils";
 import { StandortBlock } from "./StandortBlock";
 import { EntitaetFeld, haNeuLaden, type Entitaet } from "./HaEntitaet";
+import { EnergieDashboard } from "./HaUebernahme";
 import { bsArt, type Metric, type Quelle, type SourceField } from "./quellenModell";
 import { Hinweisbox, Karte, Meldung, Seite, Symbol, Umschalter, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { dfarbe, useDesign } from "./ui/design";
@@ -131,6 +132,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
       {!quellen ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : <>
         {schritt === 0 && <Passwort gesetzt={schutz} melde={setM} fertig={lade} />}
         {schritt === 1 && <><p className="ui-neben">Der Standort wird für PV-Prognose und Wetter gebraucht. Adresssuche und Karte kommen von OpenStreetMap, die Prognosen später von forecast.solar und Bright Sky.</p><StandortBlock melde={setM} /></>}
+        {schritt === 2 && <EnergieDashboard melde={setM} fertig={lade} imAssistent />}
         {schritt === 2 && <Zaehler da={vorhanden(["grid", "gridEmu"])} busy={busy} anlegen={(p) => ergaenze(quelle(p))} />}
         {schritt === 3 && <Pv da={vorhanden(["pv"])} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
         {schritt === 4 && <Heizung da={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}

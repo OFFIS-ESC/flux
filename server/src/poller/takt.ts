@@ -12,6 +12,7 @@ import { readSource } from "../fetcher.js";
 import { getAllHueSubDevices } from "../hue.js";
 import { log } from "../logger.js";
 import { getLppControlConfig, regelLpp } from "../lppControl.js";
+import { ergaenze } from "../homeassistant/ergaenzung.js";
 import { reconcileMqtt } from "../mqttClient.js";
 import { sendNtfy } from "../notify.js";
 import * as pvanlagen from "../pvanlagen.js";
@@ -38,6 +39,7 @@ async function pollSource(id: string): Promise<void> {
   if (!src || !sourceEnabled(src)) return;
   try {
     const result = await readSource(src);
+    if (src.connection === "homeassistant") ergaenze(src, sources, result.values);
     lastRead[id] = { values: result.values, display: result.display, modules: result.modules };
     recordSuccess(id);
     // Schaltbare Quellen: aktuellen Schaltzustand ermitteln und cachen. Die Poll-

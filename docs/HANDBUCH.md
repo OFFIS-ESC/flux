@@ -750,11 +750,27 @@ MQTT-Broker nötig.
 1. In Home Assistant am besten einen eigenen Benutzer für FLUX anlegen, Administrator muss er nicht sein. Mit
    ihm anmelden und unter *Profil, Sicherheit* ein langlebiges Zugriffstoken erzeugen.
 2. In FLUX unter *Einstellungen, Home Assistant* Adresse und Token eintragen, dann *Prüfen und verbinden*.
-3. *Geräte hinzufügen* wählen. FLUX schlägt Rolle und Werte vor. Vorzeichen prüfen und speichern: Bezug und
+3. *Aus dem Energie-Dashboard übernehmen*: FLUX zeigt, was in Home Assistant unter *Einstellungen, Dashboards,
+   Energie* ausgewählt ist, und legt die eingeschalteten Einträge als Quellen an.
+4. Alles Weitere über *Einzelne Geräte hinzufügen*. FLUX schlägt Rolle und Werte vor. Vorzeichen prüfen und speichern: Bezug und
    Laden sind positiv, Einspeisung und Entladen negativ.
 
 Im Feld *Entität* geht auch eine Rechnung, etwa `sensor.laden - sensor.entladen`, ein Minus davor oder ein
 Attribut wie `climate.bad#current_temperature`. kW, Wh, Liter und °F rechnet FLUX um.
+
+**Vergangene Werte:** FLUX kann die Langzeitstatistik von Home Assistant übernehmen, beim Anlegen aus dem
+Energie-Dashboard oder später im Abschnitt *Vergangene Werte*.
+
+- Gefüllt wird nur die Zeit vor der eigenen Aufzeichnung. Was FLUX selbst gemessen hat, bleibt.
+- Home Assistant liefert Stundenwerte. Die Mengen stimmen, aber Autarkie, Eigenverbrauch und Kosten mit dynamischem
+  Tarif sind für diese Zeit etwas ungenauer.
+- Die Hausbilanz entsteht nur, wenn Netz, PV und Speicher vollständig aus Home Assistant kommen. Verbraucher, Gas
+  und Wasser gehen immer.
+- Frühere Tarife trägst du unter *Stromtarif* mit ihrem Startdatum ein, sonst rechnet FLUX mit dem ältesten bekannten.
+- Kommt später eine Quelle dazu, *Erneut übernehmen* wählen. *Entfernen* löscht nur das Übernommene.
+
+**Nur Zählerstand oder nur Leistung:** Meldet ein Gerät nur Kilowattstunden, mittelt FLUX die Leistung daraus. Zum
+Regeln reicht das nicht. Meldet Netz, PV oder Speicher nur eine Leistung, führt FLUX einen eigenen Zählerstand.
 
 **Gas-, Öl- und Pelletheizung:** Am einfachsten geht es im Einrichtungsassistenten, Schritt *Heizung*, oder über
 *Geräte hinzufügen*. Der erste Messwert ist der Zähler in m³, Litern, kg oder bei Gas auch kWh. Am genauesten ist einer,
