@@ -2,6 +2,7 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { useEffect, useState } from "react";
+import type { Ausstattung } from "./ausstattung";
 import { nf } from "./chartUtils";
 
 // Regeln der Automatisierung (Spiegel des Servermodells) und Beschreibung aller
@@ -155,6 +156,16 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
   timer: { l: "Laufzeit vermerken", gruppe: "Weitere", std: () => ({ timerMinutes: 30 }), felder: (a) => [zahl("Laufzeit", a.timerMinutes, (v) => ({ timerMinutes: v }), { e: "min", min: 1, h: "schaltet nicht selbst ab, dafür sorgt die Bedingung „Regel läuft seit“" })], satz: (a) => `Laufzeit ${z(a.timerMinutes)} min vermerken` },
   rule: { l: "Regel ausführen", gruppe: "Weitere", felder: (a, d) => [wahl("Regel", a.ruleId, d.regeln, (v) => ({ ruleId: v }))], satz: (a, d) => `Regel „${name(d.regeln, a.ruleId)}“ ausführen` },
 };
+
+// ---- Was passt zum Haus? ---------------------------------------------------
+// Bedingungen und Aktionen ohne passendes Gerät stehen nicht zur Wahl. Schon verwendete bleiben sichtbar.
+export function regelOhne(a: Ausstattung, d: Daten): string[] {
+  const l: Array<[boolean, string[]]> = [[a.sprit, ["fuelPrice"]], [a.speicher, ["ctFadeState", "ctfade", "ctnoac", "ctnoacdis"]], [!!d.speicher.length, ["acspeicher"]], [!!d.hue.length, ["hueState", "hue"]], [!!d.hub.length, ["ccuState", "ccu"]], [!!d.alarm.length, ["alarmMode", "alarm"]], [a.kameras, ["ssEvent"]],
+    [!!d.klima.length, ["klimaState", "klima"]], [!!d.vallox.length, ["valloxState", "vallox"]], [a.luft, ["airState"]], [!!d.drucker.length, ["prusaState"]], [a.wallbox, ["evccState", "evcc"]], [!!d.auto.length, ["vehicleState"]], [a.heishamon, ["wp", "wwboost"]]];
+  return l.flatMap(([da, k]) => (da ? [] : k));
+}
+const GROESSE_BRAUCHT: Record<string, (a: Ausstattung) => boolean> = { ueberschuss: (a) => a.pv, pvPower: (a) => a.pv, drosselVorteilCt: (a) => a.pv, batterySoC: (a) => a.speicher, tankUp: (a) => a.tank, tankDown: (a) => a.tank, wasserverbrauch: (a) => a.wasser, wpVorteilCt: (a) => a.wp && a.brennstoff, waermepreisWp: (a) => a.wp, waermepreisBrennstoff: (a) => a.brennstoff };
+export const groessePasst = (a: Ausstattung, v: string) => GROESSE_BRAUCHT[v]?.(a) ?? true;
 
 // ---- Regel als Ganzes ------------------------------------------------------
 export const uid = () => Math.random().toString(36).slice(2, 10);

@@ -2,9 +2,10 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { useRef, useState } from "react";
+import { useAusstattung } from "./haus";
 import { Klappzeile, Symbol, Umschalter } from "./ui/Bausteine";
 import { DatumFeld, Feld, Formular, Mehrfach, WahlFeld, ZahlFeld } from "./ui/Formular";
-import { AKTIONEN, BEDINGUNGEN, aFehlt, aSatz, bFehlt, bSatz, uid, type Aktion, type Bedingung, type Daten, type Feldart, type Gruppe, type Phase } from "./regelModell";
+import { AKTIONEN, BEDINGUNGEN, aFehlt, aSatz, bFehlt, bSatz, groessePasst, regelOhne, uid, type Aktion, type Bedingung, type Daten, type Feldart, type Gruppe, type Phase } from "./regelModell";
 
 // Bedingungen und Aktionen bearbeiten. Zugeklappt steht dort jeweils ein Satz,
 // aufgeklappt die zugehörigen Eingaben aus regelModell.
@@ -29,7 +30,7 @@ function Artwahl({ label, wert, arten, ohne, onChange }: { label: string; wert: 
 const Fehlt = () => <span className="rg-fehlt">Angabe fehlt</span>;
 
 export function Bedingungen({ g, onChange, d, status, leer, tiefe = 0, onWeg }: { g: Gruppe; onChange: (g: Gruppe) => void; d: Daten; status?: Record<string, boolean>; leer: string; tiefe?: number; onWeg?: () => void }) {
-  const [neu, setNeu] = useState("");
+  const [neu, setNeu] = useState(""), a = useAusstattung(), ohneB = regelOhne(a, d), erste = a.pv ? BEDINGUNGEN.metric.std!(d, "on") : { metric: "gridPower", op: ">", value: 1000 };
   const l = g.conditions ?? [], u = g.groups ?? [], setze = (i: number, c: Bedingung) => onChange({ ...g, conditions: l.map((x, k) => (k === i ? c : x)) });
   return (
     <div className={tiefe ? "rg-gruppe" : undefined}>
@@ -37,12 +38,12 @@ export function Bedingungen({ g, onChange, d, status, leer, tiefe = 0, onWeg }: 
       {l.length + u.length === 0 && <div className="ui-neben">{leer}</div>}
       {l.map((c, i) => { const b = BEDINGUNGEN[c.kind], s = status?.[c.id]; return (
         <Klappzeile key={c.id} auf={c.id === neu} punkt={s == null ? "transparent" : s ? ERFUELLT : OFFEN} name={bSatz(c, d)} neben={bFehlt(c, d) ? <Fehlt /> : s ? "erfüllt" : undefined}>
-          <Formular eng><Artwahl label="Art der Bedingung" wert={c.kind} arten={BEDINGUNGEN} onChange={(kind) => setze(i, { id: c.id, kind, ...BEDINGUNGEN[kind].std?.(d, "on") })} />{b?.felder(c, d, "on").map((f) => <Eingabe key={f.l} f={f} d={d} set={(p) => setze(i, { ...c, ...p })} />)}</Formular>
+          <Formular eng><Artwahl label="Art der Bedingung" wert={c.kind} arten={BEDINGUNGEN} ohne={ohneB} onChange={(kind) => setze(i, { id: c.id, kind, ...(kind === "metric" ? erste : BEDINGUNGEN[kind].std?.(d, "on")) })} />{b?.felder(c, d, "on").map((f) => <Eingabe key={f.l} f={c.kind === "metric" && f.w === c.metric && f.o ? { ...f, o: f.o.filter(([v]) => v === c.metric || groessePasst(a, v)) } : f} d={d} set={(p) => setze(i, { ...c, ...p })} />)}</Formular>
           <button type="button" className="ui-btn gefahr" style={{ marginTop: 10 }} onClick={() => onChange({ ...g, conditions: l.filter((_, k) => k !== i) })}>Bedingung löschen</button>
         </Klappzeile>); })}
       {u.map((x, i) => <Bedingungen key={`${u.length}-${i}`} g={x} d={d} status={status} leer="Noch keine Bedingung in dieser Gruppe." tiefe={tiefe + 1} onChange={(n) => onChange({ ...g, groups: u.map((y, k) => (k === i ? n : y)) })} onWeg={() => onChange({ ...g, groups: u.filter((_, k) => k !== i) })} />)}
       <div className="ui-reihe" style={{ marginTop: 8 }}>
-        <button type="button" className="ui-btn" onClick={() => { const id = uid(); setNeu(id); onChange({ ...g, conditions: [...l, { id, kind: "metric", ...BEDINGUNGEN.metric.std!(d, "on") }] }); }}>Bedingung hinzufügen</button>
+        <button type="button" className="ui-btn" onClick={() => { const id = uid(); setNeu(id); onChange({ ...g, conditions: [...l, { id, kind: "metric", ...erste }] }); }}>Bedingung hinzufügen</button>
         {tiefe < 1 && l.length > 0 && <button type="button" className="ui-btn" onClick={() => onChange({ ...g, groups: [...u, { logic: g.logic === "and" ? "or" : "and", conditions: [] }] })}>Gruppe hinzufügen</button>}
         {onWeg && <button type="button" className="ui-btn gefahr" onClick={onWeg}>Gruppe löschen</button>}
       </div>
@@ -51,7 +52,7 @@ export function Bedingungen({ g, onChange, d, status, leer, tiefe = 0, onWeg }: 
 }
 
 export function Aktionen({ l, onChange, d, phase, status, ohne = ["rule"], leer }: { l: Aktion[]; onChange: (l: Aktion[]) => void; d: Daten; phase: Phase; status?: Record<string, boolean | null>; ohne?: string[]; leer: string }) {
-  const [neu, setNeu] = useState(-1);
+  const [neu, setNeu] = useState(-1), a1 = useAusstattung(), nicht = [...ohne, ...regelOhne(a1, d)];
   const setze = (i: number, a: Aktion) => onChange(l.map((x, k) => (k === i ? a : x)));
   const hoch = (i: number) => { const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; setNeu(i - 1); onChange(n); };
   return (
@@ -59,10 +60,10 @@ export function Aktionen({ l, onChange, d, phase, status, ohne = ["rule"], leer 
       {l.length === 0 && <div className="ui-neben">{leer}</div>}
       {l.map((a, i) => { const s = status?.[`${phase}:${i}`]; return (
         <Klappzeile key={`${l.length}-${i}-${a.type}`} auf={i === neu} punkt={s == null ? "transparent" : s ? ERFUELLT : OFFEN} name={aSatz(a, d, phase)} neben={aFehlt(a, d, phase) ? <Fehlt /> : s ? "ist gerade so" : undefined}>
-          <Formular eng><Artwahl label="Art der Aktion" wert={a.type} arten={AKTIONEN} ohne={ohne} onChange={(type) => { setNeu(i); setze(i, { type, ...AKTIONEN[type].std?.(d, phase) }); }} />{AKTIONEN[a.type]?.felder(a, d, phase).map((f) => <Eingabe key={f.l} f={f} d={d} set={(p) => setze(i, { ...a, ...p })} />)}</Formular>
+          <Formular eng><Artwahl label="Art der Aktion" wert={a.type} arten={AKTIONEN} ohne={nicht} onChange={(type) => { setNeu(i); setze(i, { type, ...AKTIONEN[type].std?.(d, phase) }); }} />{AKTIONEN[a.type]?.felder(a, d, phase).map((f) => <Eingabe key={f.l} f={f} d={d} set={(p) => setze(i, { ...a, ...p })} />)}</Formular>
           <div className="ui-reihe" style={{ marginTop: 10 }}>{i > 0 && <button type="button" className="ui-btn" onClick={() => hoch(i)}><Symbol name="hoch" groesse={16} /> Früher ausführen</button>}<button type="button" className="ui-btn gefahr" onClick={() => { setNeu(-1); onChange(l.filter((_, k) => k !== i)); }}>Aktion löschen</button></div>
         </Klappzeile>); })}
-      <button type="button" className="ui-btn" style={{ marginTop: 8 }} onClick={() => { setNeu(l.length); onChange([...l, { type: "switch", ...AKTIONEN.switch.std!(d, phase) }]); }}>Aktion hinzufügen</button>
+      <button type="button" className="ui-btn" style={{ marginTop: 8 }} onClick={() => { setNeu(l.length); onChange([...l, d.schaltbar.length ? { type: "switch", ...AKTIONEN.switch.std!(d, phase) } : { type: "notify" }]); }}>Aktion hinzufügen</button>
     </>
   );
 }

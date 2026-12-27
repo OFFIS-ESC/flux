@@ -33,6 +33,7 @@ function Inhalt({ d, lade, bloecke }: { d: BrennstoffStand; lade: () => void; bl
   const tarif = useTarif("Brennstofftarif", bloecke), [m, setM] = useState<Rueckmeldung | null>(null), zu = useCallback(() => setM(null), []);
   if (!tarif.bereit) return tarif.laden;
   const { zeiten, heute, zeitraum, zahl, akt, setze } = tarif, jetzt = (b: Block) => giltAm(zeiten[b], heute)!.werte, gas = bloecke.includes("gas") ? jetzt("gas") : null, fw = bloecke.includes("fernwaerme") ? jetzt("fernwaerme") : null;
+  const inKwh = d.zaehler.filter((z) => z.art === "gas").every((z) => z.einheit === "kWh"); // dann braucht es keinen Brennwert
   const hand = d.zaehler.filter((z) => z.messung === "hand"), lager = [...new Set(d.zaehler.filter((z) => !d.arten[z.art].vertrag).map((z) => z.art))];
   const anbieter = (b: Block) => <TextFeld label="Anbieter" wert={akt(b).werte.anbieterName ?? ""} platzhalter="Stadtwerke" onChange={(anbieterName) => setze(b, { anbieterName })} />;
   const boni = (b: Block) => <>{zahl(b, "sofortbonus", "Sofortbonus", "€")}{zahl(b, "neukundenbonus", "Neukundenbonus", "€")}</>;
@@ -41,11 +42,11 @@ function Inhalt({ d, lade, bloecke }: { d: BrennstoffStand; lade: () => void; bl
   return (
     <Seite titel="Brennstofftarif" info={<><p>Mit diesen Preisen berechnet FLUX die Kosten auf der Seite <a href="#/waermebilanz">Wärmebilanz</a>. Der CO₂-Preis ist in Brennstoffpreisen schon enthalten.</p><p>Verträge gelten je Zeitraum. Trägst du Brennwert oder Preis erst mit der Jahresrechnung nach, stimmen auch die zurückliegenden Monate.</p><p>Lieferungen verbraucht FLUX zum Durchschnittspreis des Vorrats, weil sich alte und neue Ware mischen.</p></>}>
       <Kennzahlen>
-        {gas && <Kennzahl label="Gaspreis jetzt" wert={gas.arbeitspreisCt ? nf(gas.arbeitspreisCt, 2) : "fehlt"} einheit={gas.arbeitspreisCt ? "ct/kWh" : undefined} neben={`1 m³ sind ${nf((gas.brennwert ?? 0) * (gas.zustandszahl ?? 0), 2)} kWh`} />}
+        {gas && <Kennzahl label="Gaspreis jetzt" wert={gas.arbeitspreisCt ? nf(gas.arbeitspreisCt, 2) : "fehlt"} einheit={gas.arbeitspreisCt ? "ct/kWh" : undefined} neben={inKwh ? undefined : `1 m³ sind ${nf((gas.brennwert ?? 0) * (gas.zustandszahl ?? 0), 2)} kWh`} />}
         {fw && <Kennzahl label="Fernwärmepreis jetzt" wert={fw.arbeitspreisCt ? nf(fw.arbeitspreisCt, 2) : "fehlt"} einheit={fw.arbeitspreisCt ? "ct/kWh" : undefined} />}
         {d.vorrat.map((v) => <Kennzahl key={v.art} label={`Vorrat ${v.label}`} wert={nf(v.menge, 0)} einheit={v.einheit} neben={[v.geschaetzt && "geschätzt", v.euroJe != null && `${eur(v.euroJe)} je ${v.einheit}`].filter(Boolean).join(", ") || undefined} />)}
       </Kennzahlen>
-      {gas && <Karte titel="Gasvertrag">{zeitraum("gas")}<Formular>{anbieter("gas")}{zahl("gas", "arbeitspreisCt", "Arbeitspreis", "ct/kWh", { hinweis: "mit allen Steuern" })}{zahl("gas", "grundpreisMonat", "Grundpreis", "€ im Monat")}{zahl("gas", "brennwert", "Brennwert", "kWh/m³", { hinweis: "steht auf der Gasrechnung, oft um 11" })}{zahl("gas", "zustandszahl", "Zustandszahl", "", { hinweis: "steht auf der Gasrechnung, oft um 0,95" })}{boni("gas")}</Formular>{boniText}</Karte>}
+      {gas && <Karte titel="Gasvertrag">{zeitraum("gas")}<Formular>{anbieter("gas")}{zahl("gas", "arbeitspreisCt", "Arbeitspreis", "ct/kWh", { hinweis: "mit allen Steuern" })}{zahl("gas", "grundpreisMonat", "Grundpreis", "€ im Monat")}{!inKwh && <>{zahl("gas", "brennwert", "Brennwert", "kWh/m³", { hinweis: "steht auf der Gasrechnung, oft um 11" })}{zahl("gas", "zustandszahl", "Zustandszahl", "", { hinweis: "steht auf der Gasrechnung, oft um 0,95" })}</>}{boni("gas")}</Formular>{boniText}</Karte>}
       {fw && <Karte titel="Fernwärmevertrag">{zeitraum("fernwaerme")}<Formular>{anbieter("fernwaerme")}{zahl("fernwaerme", "arbeitspreisCt", "Arbeitspreis", "ct/kWh", { hinweis: "mit Emissionspreis und Steuern" })}{zahl("fernwaerme", "grundpreisMonat", "Mess- und Grundpreis", "€ im Monat")}{zahl("fernwaerme", "leistungspreisJahr", "Leistungspreis", "€ je kW und Jahr")}{zahl("fernwaerme", "anschlussKw", "Anschlussleistung", "kW")}{boni("fernwaerme")}</Formular>{boniText}</Karte>}
       {lager.map((art) => <Lieferungen key={art} art={art} d={d} schicke={schicke} />)}
       {hand.map((z) => <Ablesungen key={z.id} z={z} zaehlt={d.arten[z.art].vertrag} schicke={schicke} />)}

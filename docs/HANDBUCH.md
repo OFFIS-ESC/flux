@@ -558,6 +558,8 @@ Die eigentliche Gerätekonfiguration ist **datengetrieben** und erfolgt vollstä
   hochladen und den Emulations-Quellen zuordnen.
 - **Einstellungen → Visualisierung:** einheitliche Farben der Charts,
   Größe der Bedienelemente (je Gerät), Schriftgrößen und Menüstruktur.
+  Im Menü stehen nur Seiten, die zum Haus passen. Die übrigen erscheinen, sobald das passende Gerät
+  eingerichtet ist, oder du schaltest sie hier von Hand ein.
 
 Nur wenige technische Grundwerte stehen in `server/src/config.ts` (Server-Port,
 Mindest-Pollintervall, Standard-Strompreis). Geräte-IPs gehören **nicht** hierher,

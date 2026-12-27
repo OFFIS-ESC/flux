@@ -7,21 +7,13 @@ import type { Sink } from "../types.js";
 import { getSetting, setSetting } from "./verbindung.js";
 
 // --- Senken (emulierter Shelly Pro 3EM für Speicher-Ansteuerung) ---
-const DEFAULT_SINKS: Sink[] = [
-  {
-    id: "sink_speicher",
-    name: "Speicher-Regelung (§42c)",
-    baseSourceId: "hichi",
-    baseFactor: 1,
-    offsets: [],
-    include42c: true,
-    maxPowerW: 0,
-    enabled: false,
-  },
-];
-
-if (getSetting("sinks") === undefined)
-  setSetting("sinks", JSON.stringify(DEFAULT_SINKS));
+// Bis v773 legte FLUX bei jeder Installation eine Beispiel-Senke an, deren Zähler es nur in einem Haus gab. Wer sie nie
+// angefasst hat, wird sie hier los.
+if (getSetting("sinks") === undefined) setSetting("sinks", "[]");
+else try {
+  const l = JSON.parse(getSetting("sinks") ?? "[]"), ohne = l.filter((x: any) => !(x.id === "sink_speicher" && x.baseSourceId === "hichi" && x.enabled !== true));
+  if (ohne.length < l.length && !(getSetting("sources") ?? "").includes('"hichi"')) setSetting("sinks", JSON.stringify(ohne));
+} catch { /* loadSinks kommt mit Unlesbarem zurecht */ }
 
 export function loadSinks(): Sink[] {
   try {
@@ -90,7 +82,7 @@ export function loadSinks(): Sink[] {
   } catch {
     /* Default */
   }
-  return DEFAULT_SINKS.map((s) => ({ ...s }));
+  return [];
 }
 
 export function saveSinks(list: Sink[]): void {

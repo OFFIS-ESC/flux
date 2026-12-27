@@ -56,6 +56,8 @@ export function getState(): FullState {
     role: src.role,
     deviceType: src.deviceType,
     wwArt: src.wwArt,
+    ...(src.deviceType === "heatpump" && src.connection !== "homeassistant" && String(src.wpAnbindung ?? "").startsWith("heishamon") ? { heishamon: true } : {}),
+    ...(src.role === "gridEmu" && Number(src.kwp) > 0 ? { mitPv: true } : {}),
     icon: src.icon,
     lastSuccess: src.role === "dcBattery"
       ? // DC-Speicher gilt als „frisch", wenn eine verlinkte Quelle frisch ist.

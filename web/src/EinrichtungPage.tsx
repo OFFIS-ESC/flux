@@ -137,6 +137,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
         {schritt === 5 && <Tarif melde={setM} />}
         {schritt >= SCHRITTE.length && <Karte titel="Fertig">
           {vorhanden(["grid", "gridEmu"]).length ? <p>FLUX zeichnet ab jetzt auf. Die ersten Viertelstundenwerte erscheinen nach etwa einer halben Stunde.</p> : <Hinweisbox>Es fehlt noch ein Stromzähler. Ohne ihn kann FLUX keine Bilanz bilden. <button type="button" className="ui-btn" onClick={() => geh(2)}>Stromzähler anlegen</button></Hinweisbox>}
+          <p>Im Menü steht nur, was zu deinem Haus passt. Neue Seiten erscheinen, sobald du das passende Gerät anlegst. Alle zeigt der <a href="#/visualisierung">Menü-Editor</a>.</p>
           <p>So geht es weiter: <a href="#/quellen">weitere Geräte anlegen</a>, <a href="#/automatisierung">Regeln erstellen</a> oder <a href="#/benachrichtigungen">Nachrichten aufs Handy</a> einrichten.</p>
           <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn haupt" onClick={() => navigate("")}>Zur Gesamtansicht</button><button type="button" className="ui-btn" onClick={() => geh(SCHRITTE.length - 1)}>Zurück</button></div></Karte>}
         {schritt < SCHRITTE.length && weiter}

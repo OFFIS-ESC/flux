@@ -25,7 +25,7 @@ export function HistorischesWetter() {
   const wert = (v: number | null | undefined, e: string, nk = 1) => (v == null ? "–" : `${nf(v, nk)} ${e}`);
   return (
     <Karte titel="Wetter eines Tages" rechts={<><DateNav value={tag} onChange={setTag} /><ChartDownloadButton dateiname="historisches-wetter" /></>} info={<p>Stündliche Werte des Wetterdienstes, wie sie beim Abruf der Vorhersage gespeichert wurden. Zum Vergleich stehen darunter die Mittelwerte deiner eigenen Außensensoren.</p>}>
-      {x?.hatWetterQuelle === false && <Hinweisbox>Es ist keine Wetterquelle eingerichtet. Lege unter Einstellungen, Quellen eine Quelle mit der Rolle „Wetter“ an, damit Wetterdaten gespeichert werden.</Hinweisbox>}
+      {x?.hatWetterQuelle === false && <Hinweisbox>Es werden noch keine Wetterdaten gespeichert. Dafür fehlt der Standort.</Hinweisbox>}
       {!da ? <div className="ui-leer">Wetterdaten werden geladen …</div> : !x || x.stunden.length === 0 ? <div className="ui-leer">Für diesen Tag sind keine Wetterdaten gespeichert.</div> : (
         <>
           <MessDiagramme von={von} bis={von + 86400000} luecke={2.5 * 3600000} beschreibung={`Wetter am ${tag}`} felder={[

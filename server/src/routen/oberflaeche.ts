@@ -35,6 +35,7 @@ router.post("/api/menu", (req, res) => {
         id: String(n.id),
         label: typeof n.label === "string" && n.label.trim() ? String(n.label).slice(0, 80) : undefined,
         hidden: n.hidden === true ? true : undefined,
+        immer: n.immer === true ? true : undefined, // zeigen, auch wenn das passende Gerät fehlt
         children: Array.isArray(n.children) ? cleanNodes(n.children, tiefe + 1) : undefined,
       }));
   };
@@ -136,7 +137,6 @@ function ladeOverviewTiles(): any[] {
       if ((r as any).showOnOverview === true) migr.push({ id: `tile_rule_${r.id}`, typ: "rule", ruleId: r.id });
     }
   } catch { /* ignore */ }
-  if (!migr.length) migr.push({ id: "tile_urlaub", typ: "urlaub" });
   db.setSettingRaw("overviewTiles", JSON.stringify(migr));
   return migr;
 }

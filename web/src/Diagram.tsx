@@ -1,13 +1,26 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { nf } from "./chartUtils";
-import diagramUrl from "./diagram.svg";
+import type { Ausstattung } from "./ausstattung";
+import diagramSvg from "./diagram.svg?raw";
 import { pos } from "./positions";
 import type { FullState } from "./types";
 
 const DIAGRAM_WIDTH = 800; // intrinsische Breite des Diagramms
+const DIAGRAM_HOEHE = (DIAGRAM_WIDTH * 2629.636) / 2240.001;
+
+// Zeichnung ohne das, was es im Haus nicht gibt. Fällt oben oder unten etwas weg, rückt der Rest zusammen.
+function zeichnung(a: Ausstattung): string {
+  const sp = a.speicher, weg = [!a.pv && ["flow-yellow", "flow-lightgrey"], !(a.pv && sp) && ["flow-green"], !sp && ["flow-grey-right", "flow-darkgreen"], !a.abnehmer && ["flow-grey-bottom"], !(a.abnehmer && (a.pv || sp)) && ["flow-orange-main"]].flatMap((x) => x || []);
+  let s = diagramSvg; for (const id of weg) s = s.replace(new RegExp(`<use xlink:href="#${id}"[^>]*></use>`, "g"), "");
+  for (const [id, da] of [["node-pv", a.pv], ["node-tank", a.tank], ["node-battery", sp], ["node-households", a.abnehmer]] as const) if (!da) s = s.replace(new RegExp(`<g id="${id}">[\\s\\S]*?</g>`), "");
+  // Der orange Pfeil hat zwei Zuflüsse, einen von der PV und einen vom Speicher.
+  if (!a.pv) s = s.replace("m 1175.81,387.834 39.5,47 39.5,-47 V 2201", "m 1175.81,1499 h 79 V 2201");
+  if (!sp) s = s.replace(/<path d="M 1754\.93,1050\.834[^>]*><\/path>/, "");
+  return `data:image/svg+xml,${encodeURIComponent(s)}`;
+}
 
 // Zahl mit fester Nachkommastelle wie Arduinos String(float) (2 Stellen).
 // Robust gegen null/undefined/NaN, damit ein einzelner fehlender Wert
@@ -17,7 +30,9 @@ const f2 = (n: number | null | undefined) =>
 const i0 = (n: number | null | undefined) =>
   Math.trunc(Number.isFinite(n as number) ? (n as number) : 0).toString();
 
-export function Diagram({ state }: { state: FullState }) {
+export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
+  const bild = useMemo(() => zeichnung(a), [a.pv, a.speicher, a.tank, a.abnehmer]);
+  const oben = a.pv || a.tank ? 0 : 240, unten = a.abnehmer ? DIAGRAM_HOEHE : a.pv ? 785 : 760;
   const { live: l, day: d, time } = state;
 
   // Responsive Skalierung: Diagramm bleibt intern 800px (Overlays sitzen
@@ -106,6 +121,7 @@ export function Diagram({ state }: { state: FullState }) {
     <div
       ref={wrapRef}
       className="diagram-scaler"
+      style={{ aspectRatio: `${DIAGRAM_WIDTH} / ${unten - oben}` }}
       onClick={() => { try { window.dispatchEvent(new Event("flux-close-folder")); } catch { /* ignore */ } }}
     >
       <div
@@ -115,11 +131,11 @@ export function Diagram({ state }: { state: FullState }) {
           width: DIAGRAM_WIDTH,
           color: "var(--c-diagramm, #000)",
           textAlign: "center",
-          transform: `scale(${scale})`,
+          transform: `scale(${scale}) translateY(${-oben}px)`,
           transformOrigin: "top left",
         }}
       >
-        <img src={diagramUrl} alt="" style={{ width: "100%" }} />
+        <img src={bild} alt="" style={{ width: "100%" }} />
 
       {/* Alle Speicher mit SoC + vorzeichenbehafteter Leistung untereinander
           (AC1, AC2, DC1, …), ab der bisherigen SoC-Position, aber 10 px tiefer.
@@ -334,7 +350,7 @@ export function Diagram({ state }: { state: FullState }) {
           <span className="grid-arrow einspeisung">⬇️</span> {f2(l.gridOutTotal)} kWh
         </div>
       )}
-      {d.energyAutarkie > 0 && (
+      {(a.pv || a.speicher) && d.energyAutarkie > 0 && (
         <div style={{ ...pos("gridAutarkieDay"), textAlign: "right", whiteSpace: "nowrap" }}>
           Autarkie: {f2(d.energyAutarkie)} %
         </div>
@@ -487,7 +503,7 @@ export function Diagram({ state }: { state: FullState }) {
           &#x1F321; {f2(l.tankDownTemp)} &#8451;
         </div>
       )}
-      <div style={pos("time")}>{time}</div>
+      <div style={{ ...pos("time"), ...(oben ? { top: oben + 10 } : {}) }}>{time}</div>
       </div>
     </div>
   );

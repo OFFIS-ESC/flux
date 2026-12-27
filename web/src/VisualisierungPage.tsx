@@ -23,7 +23,7 @@ const SCHRIFT = ["diagram-value", "diagram-text", "small", "tiny", "nav", "body"
 const NAMEN: Record<string, string> = { "diagram-value": "Messwerte in der Gesamtansicht", "diagram-text": "Große Texte in der Gesamtansicht", small: "Kacheln in der Gesamtansicht", tiny: "Kleine Angaben in Kacheln", nav: "Menü am Rechner", body: "Untermenü am Rechner" };
 interface Entwurf { farben?: Record<Farbe, string>; schrift?: FontSizeConfig; menue?: MenuNode[] | "standard" }
 // Im Editor stehen alle Seiten, auch solche, für die gerade ein Gerät fehlt.
-const STANDARD = () => buildItems(true, true, true, true, true, true);
+const STANDARD = () => buildItems(null);
 
 export function VisualisierungPage({ state }: { state: FullState }) {
   const st = state.settings;
@@ -58,7 +58,7 @@ export function VisualisierungPage({ state }: { state: FullState }) {
       <Karte titel="Farben in Diagrammen" rechts={<button type="button" className="ui-btn" onClick={() => setze({ farben: Object.fromEntries(KEYS.map((k) => [k, FARBEN[k][0]])) as Record<Farbe, string> })}>Standardfarben</button>}>
         <div className="ui-farben">{KEYS.map((k) => <label key={k} className="ui-farbwahl"><input type="color" value={farben[k]} onChange={(e) => setze({ farben: { ...farben, [k]: e.target.value } })} /><span>{FARBEN[k][1]}</span></label>)}</div>
       </Karte>
-      <Karte titel="Menü" info={<p>Tippe auf einen Eintrag, um ihn zu verschieben, oder auf eine Gruppe, um sie umzubenennen. Der Schalter blendet einen Eintrag aus, die Seite bleibt über ihre Adresse erreichbar. Beim Auflösen einer Gruppe rücken ihre Einträge eine Ebene höher.</p>} rechts={baum ? <span className="ui-reihe"><button type="button" className="ui-btn" onClick={() => setze({ menue: [...baum, neueGruppe()] })}>Neue Gruppe</button><button type="button" className="ui-btn" onClick={() => setze({ menue: "standard" })}>Standardmenü</button></span> : undefined}>
+      <Karte titel="Menü" info={<p>Tippe auf einen Eintrag, um ihn zu verschieben, oder auf eine Gruppe, um sie umzubenennen. Der Schalter blendet einen Eintrag aus, die Seite bleibt über ihre Adresse erreichbar. Seiten, für die noch das Gerät fehlt, erscheinen von selbst, sobald es eingerichtet ist. Du kannst sie auch schon vorher einblenden. Beim Auflösen einer Gruppe rücken ihre Einträge eine Ebene höher.</p>} rechts={baum ? <span className="ui-reihe"><button type="button" className="ui-btn" onClick={() => setze({ menue: [...baum, neueGruppe()] })}>Neue Gruppe</button><button type="button" className="ui-btn" onClick={() => setze({ menue: "standard" })}>Standardmenü</button></span> : undefined}>
         {fehler ? <Hinweisbox art="fehler">Das Menü konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox> : !baum ? <div className="ui-leer">Wird geladen …</div> : <MenuEditor nodes={baum} onChange={(menue) => setze({ menue })} />}
       </Karte>
       <details className="ui-karte ui-klapp"><summary>Schriftgrößen</summary>

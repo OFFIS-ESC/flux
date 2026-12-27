@@ -21,7 +21,7 @@ function menuSeitenListe(): Array<{ route: string; label: string }> {
       else if (n.id) out.push({ route: n.id, label: pfad ? `${pfad}: ${n.label}` : n.label });
     }
   };
-  walk(buildItems(true, true, true, true, true, true, true, true), "");
+  walk(buildItems(null), "");
   return out;
 }
 

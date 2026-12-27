@@ -9,11 +9,13 @@ import { BottomNav } from "./BottomNav";
 import { DesignWahl, GroessenWahl } from "./ui/Bausteine";
 import markeUrl from "./flux-marke.png";
 import { darfSeite, useIch } from "./rechte";
+import { useAusstattung } from "./haus";
+import { SEITEN, type Ausstattung } from "./ausstattung";
 
 // Menü-Knoten: ein Eintrag im Baum. Hat er `children`, ist er eine Gruppe,
 // sonst eine Seite (Blatt). Die Hierarchie ist beliebig tief – Gruppen können
 // Gruppen enthalten, bis hinauf zur obersten Ebene.
-export type MenuNode = { id: string; label: string; hidden?: boolean; children?: MenuNode[] };
+export type MenuNode = { id: string; label: string; hidden?: boolean; immer?: boolean; children?: MenuNode[] };
 // Alt-Namen für Abwärtskompatibilität (an anderen Stellen importiert).
 export type Item = MenuNode;
 export type Child = MenuNode;
@@ -21,44 +23,45 @@ export type Enkel = MenuNode;
 // Gespeicherte Konfiguration: dieselbe rekursive Struktur, nur dass Labels NUR
 // bei benutzererstellten/umbenannten Gruppen mitgespeichert werden (sonst kommt
 // die Beschriftung aus dem Programm). `children` kennzeichnet eine Gruppe.
-export type MenuConfigNode = { id: string; label?: string; hidden?: boolean; children?: MenuConfigNode[] };
+export type MenuConfigNode = { id: string; label?: string; hidden?: boolean; immer?: boolean; children?: MenuConfigNode[] };
 export type MenuConfig = MenuConfigNode[];
 
-// Baut die Standard-Menüstruktur. Optionale (geräteabhängige) Seiten werden im
-// „alle"-Modus (Menü-Editor) IMMER aufgeführt, damit die Konfiguration
-// vollständig ist. Neue Standard-Seiten/-Gruppen hier eintragen.
-export function buildItems(hasMarstek: boolean, hasSecuritySpy = false, hasAccessReader = false, hasEvcc = false, hasSmgw = false, alle = false, hasWarmwasser = true, hasBrennstoff = false, hasWp = true, hasWaerme = hasBrennstoff): MenuNode[] {
+// Baut die Standard-Menüstruktur. Ohne Angabe zur Ausstattung (Menü-Editor) stehen
+// alle Seiten darin, sonst nur die, die zum Haus passen (siehe ausstattung.tsx),
+// und solche, die der Nutzer trotzdem sehen will. Neue Standard-Seiten/-Gruppen hier eintragen.
+export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = new Set()): MenuNode[] {
   // Gruppe „Strom": alles rund um Strombezug, -erzeugung, Speicher und Zähler.
   const stromKinder: MenuNode[] = [
     { id: "verbraucher", label: "Verbraucher" },
     { id: "stromverbrauch", label: "Stromverbrauch" },
     { id: "stromerzeugung", label: "Stromerzeugung" },
     { id: "boersenstrompreis", label: "Börsenstrompreis" },
-    ...(alle || hasMarstek ? [{ id: "marstek", label: "Speicher" }] : []),
+    { id: "marstek", label: "Speicher" },
     { id: "energysharing", label: "Energy Sharing" },
-    ...(alle || hasSmgw ? [{ id: "smgw", label: "Smart Meter Gateway" }] : []),
+    { id: "smgw", label: "Smart Meter Gateway" },
     { id: "energiekosten", label: "Stromtarif" },
   ];
   // Gruppe „Sicherheit": Kameras, Zugangskontrolle und Urlaubsmodus.
   const sicherheitKinder: MenuNode[] = [
-    ...(alle || hasSecuritySpy ? [{ id: "kameras", label: "Kameras" }] : []),
-    ...(alle || hasAccessReader ? [{ id: "zugangskontrolle", label: "Zugangskontrolle" }] : []),
+    { id: "kameras", label: "Kameras" },
+    { id: "zugangskontrolle", label: "Zugangskontrolle" },
     { id: "urlaub", label: "Urlaubsmodus" },
   ];
   // Gruppe „Wasser": Warmwasser, Wasserverbrauch und Wassertarif.
   const wasserKinder: MenuNode[] = [
-    ...(alle || hasWarmwasser ? [{ id: "warmwasser", label: "Warmwasser" }] : []),
+    { id: "warmwasser", label: "Warmwasser" },
     { id: "wasserverbrauch", label: "Wasserverbrauch" },
     { id: "wassertarif", label: "Wassertarif" },
   ];
   // Gruppe „Mobilität": Elektroauto, Spritpreise, Ladeplaner.
   const mobilitaetKinder: MenuNode[] = [
-    ...(alle || hasEvcc ? [{ id: "elektroauto", label: "Elektroauto" }] : []),
+    { id: "elektroauto", label: "Elektroauto" },
     { id: "spritpreise", label: "Spritpreise" },
     { id: "ladeplaner", label: "Ladeplaner" },
   ];
 
-  return [
+  const passt = (l: MenuNode[]): MenuNode[] => l.flatMap((n) => (n.children ? [{ ...n, children: passt(n.children) }] : !a || !SEITEN[n.id] || immer.has(n.id) || SEITEN[n.id].da(a) ? [n] : []));
+  return passt([
     { id: "", label: "Gesamtansicht" },
     { id: "status", label: "Status" },
     { id: "anomalie", label: "Anomalien" },
@@ -67,9 +70,9 @@ export function buildItems(hasMarstek: boolean, hasSecuritySpy = false, hasAcces
     { id: "strom", label: "Strom", children: stromKinder },
     { id: "waermepumpe", label: "Wärme", children: [
       { id: "wp-energiefluss", label: "Liveansicht" },
-      ...(alle || hasWp ? [{ id: "wp-monitoring", label: "Auswertung" }, { id: "wp-messwertverlauf", label: "Tagesverlauf" }, { id: "wp-steuerung", label: "Steuerung" }, { id: "wp-fahrplan", label: "Fahrplan" }] : []),
-      ...(alle || hasWaerme ? [{ id: "waermebilanz", label: "Wärmebilanz" }] : []),
-      ...(alle || hasBrennstoff ? [{ id: "brennstofftarif", label: "Brennstofftarif" }] : []),
+      { id: "wp-monitoring", label: "Auswertung" }, { id: "wp-messwertverlauf", label: "Tagesverlauf" }, { id: "wp-steuerung", label: "Steuerung" }, { id: "wp-fahrplan", label: "Fahrplan" },
+      { id: "waermebilanz", label: "Wärmebilanz" },
+      { id: "brennstofftarif", label: "Brennstofftarif" },
     ] },
     { id: "mobilitaet", label: "Mobilität", children: mobilitaetKinder },
     { id: "wasser", label: "Wasser", children: wasserKinder },
@@ -101,7 +104,7 @@ export function buildItems(hasMarstek: boolean, hasSecuritySpy = false, hasAcces
         { id: "hilfe-ueber", label: "Über FLUX" },
       ],
     },
-  ];
+  ]);
 }
 
 // ---- Indizes über die Default-Struktur (Labels, bekannte Blätter/Gruppen) ----
@@ -179,7 +182,7 @@ export function applyMenuConfig(defaults: MenuNode[], gespeichert: MenuConfig | 
       const isGroup = groups.has(c.id) || Array.isArray(c.children);
       if (isLeaf && !Array.isArray(c.children)) {
         if (!imEditor && hidden) continue;
-        out.push({ id: c.id, label: labels.get(c.id) ?? c.id, ...(imEditor ? { hidden } : {}) });
+        out.push({ id: c.id, label: labels.get(c.id) ?? c.id, ...(imEditor ? { hidden, ...(c.immer ? { immer: true } : {}) } : {}) });
       } else if (isGroup) {
         const label = c.label ?? labels.get(c.id) ?? (c.id === "details" ? "Details" : "Gruppe");
         const kids = applyNodes(c.children ?? []);
@@ -216,14 +219,13 @@ function vorfahrenVon(nodes: MenuNode[], route: string, kette: string[]): string
 
 export function Menu({
   route, navigate, connected, open, setOpen,
-  hasMarstek = false, hasSecuritySpy = false, hasAccessReader = false, hasEvcc = false, hasSmgw = false, hasWarmwasser = true, hasBrennstoff = false, hasWp = true, hasWaerme = false, stoerungen = 0,
+  stoerungen = 0,
 }: {
   route: string; navigate: (r: string) => void; connected: boolean; open: boolean; setOpen: (o: boolean) => void;
-  hasMarstek?: boolean; hasSecuritySpy?: boolean; hasAccessReader?: boolean; hasEvcc?: boolean; hasSmgw?: boolean; hasWarmwasser?: boolean; hasBrennstoff?: boolean; hasWp?: boolean; hasWaerme?: boolean; stoerungen?: number;
+  stoerungen?: number;
 }) {
   const version = useVersion();
   const [update] = useUpdate();
-  const defaults = buildItems(hasMarstek, hasSecuritySpy, hasAccessReader, hasEvcc, hasSmgw, false, hasWarmwasser, hasBrennstoff, hasWp, hasWaerme);
   const [menuConfig, setMenuConfig] = useState<MenuConfig | null>(null);
   useEffect(() => {
     const load = () => {
@@ -233,7 +235,8 @@ export function Menu({
     window.addEventListener("menuconfigchanged", load);
     return () => window.removeEventListener("menuconfigchanged", load);
   }, []);
-  const ich = useIch();
+  const a = useAusstattung(), immer = new Set<string>(); (function f(l: MenuConfigNode[]) { for (const n of l) { if (n.immer) immer.add(n.id); if (n.children) f(n.children); } })(menuConfig ?? []);
+  const defaults = buildItems(a, immer), ich = useIch();
   const erlaubt = (l: MenuNode[]): MenuNode[] => l.flatMap((n) => (n.children ? ((k) => (k.length ? [{ ...n, children: k }] : []))(erlaubt(n.children)) : darfSeite(n.id, ich) ? [n] : []));
   const ITEMS = erlaubt(applyMenuConfig(defaults, menuConfig));
 

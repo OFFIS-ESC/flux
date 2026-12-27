@@ -2,6 +2,7 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { useEffect, useMemo, useState } from "react";
+import { useAusstattung } from "./haus";
 import type { FullState, HistoryEntry, ViertelstundeEntry } from "./types";
 import { DateNav } from "./DateNav";
 import { MonthNav, monatText } from "./MonthNav";
@@ -74,6 +75,8 @@ function TagUndMonat({ state, date, month, onDate, onMonth }: { state: FullState
     pv: c.vizColorVerbrauchPv, sp: c.vizColorVerbrauchSpeicher, netz: c.vizColorNetzbezug,
     ein: c.vizColorEinspeisungGesamt, epv: c.vizColorEinspeisungPv, esp: c.vizColorEinspeisungSpeicher,
   };
+  // PV und Speicher erscheinen, wenn es sie gibt oder an den gezeigten Tagen gab.
+  const aus1 = useAusstattung(), zeigt = (r: BalkenReihe) => r.id === "netz" || (r.id === "pv" ? aus1.pv : aus1.speicher) || r.werte.some((v) => (v ?? 0) > 0);
   const rows = tag?.date === date ? tag.rows : null;
   const mal = einheit === "kW" ? 4 : 1; // kWh je Viertelstunde -> mittlere kW
   const reihe = (f: (r: ViertelstundeEntry) => number) => { const w = new Array(96).fill(0); for (const r of rows ?? []) w[slot(r.ts)] = f(r) * mal; return w; };
@@ -84,7 +87,7 @@ function TagUndMonat({ state, date, month, onDate, onMonth }: { state: FullState
     { id: "pv", label: "aus PV", farbe: F.pv, werte: reihe((r) => r.verbrauchPv ?? 0) },
     { id: "sp", label: "aus Speicher", farbe: F.sp, werte: reihe((r) => r.verbrauchSpeicher ?? 0) },
     { id: "netz", label: "aus dem Netz", farbe: F.netz, werte: reihe((r) => r.bezogen) },
-  ];
+  ].filter(zeigt);
   const einsp: BalkenReihe[] = [
     { id: "ein", label: "Einspeisung", farbe: F.ein, werte: reihe(rest) },
     { id: "epv", label: "§ 42c aus PV", farbe: F.epv, werte: reihe((r) => r.eingespeist42cPv ?? 0) },
@@ -111,7 +114,7 @@ function TagUndMonat({ state, date, month, onDate, onMonth }: { state: FullState
   const mRest = (r: HistoryRow) => Math.max(0, r.eingespeist - (r.eingespeist42cPv ?? 0) - (r.eingespeist42cSpeicher ?? 0));
   const mOben: BalkenReihe[] = [
     { id: "pv", label: "aus PV", farbe: F.pv, werte: mReihe((r) => r.pvDirekt) }, { id: "sp", label: "aus Speicher", farbe: F.sp, werte: mReihe((r) => r.speicher) }, { id: "netz", label: "aus dem Netz", farbe: F.netz, werte: mReihe((r) => r.netzbezug) },
-  ];
+  ].filter(zeigt);
   const mUnten: BalkenReihe[] = [
     { id: "ein", label: "Einspeisung", farbe: F.ein, werte: mReihe(mRest) }, { id: "epv", label: "§ 42c aus PV", farbe: F.epv, werte: mReihe((r) => r.eingespeist42cPv) }, { id: "esp", label: "§ 42c aus Speicher", farbe: F.esp, werte: mReihe((r) => r.eingespeist42cSpeicher) },
   ].filter((r) => r.werte.some((v) => v > 0));
@@ -121,7 +124,15 @@ function TagUndMonat({ state, date, month, onDate, onMonth }: { state: FullState
     for (const r of mRows) if (r.kostenAufschluesselung) for (const k of Object.keys(s) as Array<keyof KostenAufschluesselung>) s[k] += r.kostenAufschluesselung[k] ?? 0;
     return kostenTeile(s);
   }, [mRows]);
+  const mitPv = mOben.some((x) => x.id === "pv") || herkunft.some((x) => x.id === "pv"), mitSp = mOben.some((x) => x.id === "sp") || herkunft.some((x) => x.id === "sp"), eigen = mitPv || mitSp, mEin = m((r) => r.eingespeist), m42 = m((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0));
   const kostenTipp = (r: HistoryRow) => (r.kostenAufschluesselung ? kostenTeile(r.kostenAufschluesselung).map(([l, v]) => `${l}: ${eur(v)}`).join("\n") : undefined);
+  const menge = (l: string, f: (r: HistoryRow) => number | undefined, da = true) => da && { l, w: (r: HistoryRow) => nf(f(r) ?? 0, 2), s: nf(m(f), 1) };
+  const spalten: Array<{ l: string; w: (r: HistoryRow) => string; s: string; gut?: boolean }> = [
+    menge("Verbrauch", (r) => r.verbrauch), menge("PV", (r) => r.pvDirekt, mitPv), menge("Speicher", (r) => r.speicher, mitSp), menge("Netz", (r) => r.netzbezug, eigen), menge("Einspeisung", (r) => r.eingespeist, eigen || mEin > 0.05),
+    menge("§ 42c PV", (r) => r.eingespeist42cPv, m42 > 0), menge("§ 42c Speicher", (r) => r.eingespeist42cSpeicher, m42 > 0 && mitSp),
+    eigen && { l: "Selbst versorgt", w: (r: HistoryRow) => `${nf(r.autarkie, 0)} %`, s: `${nf(mAutarkie, 0)} %` }, { l: "CO₂", w: (r: HistoryRow) => co2(r.co2G), s: co2(m((r) => r.co2G)) },
+    { l: "Kosten", w: (r: HistoryRow) => eur(r.kosten), s: eur(m((r) => r.kosten)) }, eigen && { l: "Gespart", w: (r: HistoryRow) => eur(r.einsparung ?? 0), s: eur(m((r) => r.einsparung)), gut: true },
+  ].filter((x) => x !== false);
   const legende = (l: Array<{ id: string; label: string; farbe: string }>, pre = "") => l.map((r) => ({ id: pre + r.id, label: r.label, farbe: r.farbe }));
   const einheitWahl = <Umschalter label="Einheit" optionen={[{ v: "kW", l: "kW" }, { v: "kWh", l: "kWh" }]} wert={einheit} onChange={setEinheit} />;
   const nk = einheit === "kW" ? 2 : 3;
@@ -130,9 +141,9 @@ function TagUndMonat({ state, date, month, onDate, onMonth }: { state: FullState
     <>
       <Kennzahlen>
         <Kennzahl label={date === isoLokal() ? "Verbrauch bisher" : "Verbrauch"} wert={rows ? nf(verbrauch, 2) : "…"} einheit="kWh" neben={co2Tag > 0 ? `CO₂ ${co2(co2Tag)}` : undefined} />
-        <Kennzahl label="Selbst versorgt" wert={rows ? (verbrauch > 0 ? nf((100 * (ausPv + ausSp)) / verbrauch, 0) : "–") : "…"} einheit="%" neben={rows ? `PV ${nf(ausPv, 1)} und Speicher ${nf(ausSp, 1)} kWh` : undefined} />
+        {eigen && <Kennzahl label="Selbst versorgt" wert={rows ? (verbrauch > 0 ? nf((100 * (ausPv + ausSp)) / verbrauch, 0) : "–") : "…"} einheit="%" neben={!rows ? undefined : mitPv && mitSp ? `PV ${nf(ausPv, 1)} und Speicher ${nf(ausSp, 1)} kWh` : undefined} />}
         <Kennzahl label="Netzbezug" wert={rows ? nf(bezug, 2) : "…"} einheit="kWh" />
-        <Kennzahl label="Einspeisung" wert={rows ? nf(eAlle, 2) : "…"} einheit="kWh" neben={e42 > 0 ? `davon § 42c ${nf(e42, 2)} kWh` : undefined} />
+        {(eigen || eAlle > 0.005) && <Kennzahl label="Einspeisung" wert={rows ? nf(eAlle, 2) : "…"} einheit="kWh" neben={e42 > 0 ? `davon § 42c ${nf(e42, 2)} kWh` : undefined} />}
       </Kennzahlen>
 
       <Karte titel="Hausverbrauch" rechts={<>{einheitWahl}<ChartDownloadButton dateiname="tagesverlaeufe-hausverbrauch" /></>}
@@ -144,21 +155,21 @@ function TagUndMonat({ state, date, month, onDate, onMonth }: { state: FullState
         {!!rows?.length && <Legende aus={aus} onToggle={toggle} eintraege={[...legende(herkunft), ...co2Linien.map((l) => ({ id: l.id, label: l.label, farbe: l.farbe, linie: "" }))]} />}
       </Karte>
 
-      <Karte titel="Netzbezug und Einspeisung" rechts={<ChartDownloadButton dateiname="tagesverlaeufe-netzbezug" />}
+      {(eigen || eAlle > 0.005) && <Karte titel="Netzbezug und Einspeisung" rechts={<ChartDownloadButton dateiname="tagesverlaeufe-netzbezug" />}
         info={<p>Bezug aus dem Netz nach oben, Einspeisung nach unten, beides im selben Maßstab. Was im Rahmen von § 42c an Abnehmer geliefert wurde, ist getrennt nach PV und Speicher dargestellt.</p>}>
         {!rows ? LAEDT : rows.length === 0 ? <div className="ui-leer">Für diesen Tag liegen noch keine Viertelstundenwerte vor.</div> : (
           <BalkenDiagramm faktor={0.85} beschreibung={`Netzbezug und Einspeisung am ${date}`} anzahl={96} xTicks={xTicks} titel={(i) => `${slotTimeRange(i)} Uhr`} einheit={einheit} nk={nk}
-            balken={an([{ id: "bezug", label: "Netzbezug", farbe: F.netz, werte: herkunft[2].werte }])} unten={an(einsp)} />
+            balken={an([{ id: "bezug", label: "Netzbezug", farbe: F.netz, werte: reihe((r) => r.bezogen) }])} unten={an(einsp)} />
         )}
         {!!rows?.length && <Legende aus={aus} onToggle={toggle} eintraege={legende([{ id: "bezug", label: "Netzbezug", farbe: F.netz }, ...einsp])} />}
-      </Karte>
+      </Karte>}
 
       <Karte titel="Tage im Monat" zusatz="in kWh" rechts={<><MonthNav value={month} onChange={onMonth} /><ChartDownloadButton dateiname="statistik-monatsbilanz" /></>}
         info={<p>Je Tag der Hausverbrauch nach Herkunft (nach oben) und die Einspeisung (nach unten). Ein Klick auf einen Tag zeigt ihn oben.</p>}>
         {!history ? LAEDT : mRows.length === 0 ? <div className="ui-leer">Für {monatText(month)} liegen keine Daten vor.</div> : (
           <BalkenDiagramm beschreibung={`Verbrauch und Einspeisung je Tag im ${monatText(month)}`} anzahl={nTage} xMitte xTicks={TAGE_ACHSE(nTage)} titel={(i) => `${i + 1}. ${monatText(month)}`} einheit="kWh" nk={1}
             gewaehlt={date.slice(0, 7) === month ? Number(date.slice(8, 10)) - 1 : null} onWahl={(i) => { const r = byDay.get(i); if (r) onDate(r.date); }}
-            extra={(i) => { const r = byDay.get(i); return r ? [{ label: "Selbst versorgt", wert: `${nf(r.autarkie, 0)} %` }, { label: "Kosten", wert: eur(r.kosten) }] : []; }}
+            extra={(i) => { const r = byDay.get(i); return r ? [...(eigen ? [{ label: "Selbst versorgt", wert: `${nf(r.autarkie, 0)} %` }] : []), { label: "Kosten", wert: eur(r.kosten) }] : []; }}
             balken={an(mOben, "m")} unten={an(mUnten, "m")} />
         )}
         {mRows.length > 0 && <Legende aus={aus} onToggle={toggle} eintraege={legende([...mOben, ...mUnten], "m")} />}
@@ -169,11 +180,11 @@ function TagUndMonat({ state, date, month, onDate, onMonth }: { state: FullState
           <Karte titel={`${monatText(month)} im Überblick`}>
             <Werteliste zeilen={[
               ["Verbrauch", kwh(mVerbrauch)],
-              [<><Punkt farbe={F.pv} /> aus PV</>, kwh(m((r) => r.pvDirekt))],
-              [<><Punkt farbe={F.sp} /> aus Speicher</>, kwh(m((r) => r.speicher))],
-              [<><Punkt farbe={F.netz} /> aus dem Netz</>, kwh(m((r) => r.netzbezug))],
-              ["Selbst versorgt", `${nf(mAutarkie, 0)} %`],
-              ["Einspeisung", kwh(m((r) => r.eingespeist))],
+              mitPv && [<><Punkt farbe={F.pv} /> aus PV</>, kwh(m((r) => r.pvDirekt))],
+              mitSp && [<><Punkt farbe={F.sp} /> aus Speicher</>, kwh(m((r) => r.speicher))],
+              eigen && [<><Punkt farbe={F.netz} /> aus dem Netz</>, kwh(m((r) => r.netzbezug))],
+              eigen && ["Selbst versorgt", `${nf(mAutarkie, 0)} %`],
+              (eigen || mEin > 0.05) && ["Einspeisung", kwh(m((r) => r.eingespeist))],
               m((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0)) > 0 && ["davon § 42c", kwh(m((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0)))],
               ["CO₂", co2(m((r) => r.co2G))],
             ]} />
@@ -182,7 +193,7 @@ function TagUndMonat({ state, date, month, onDate, onMonth }: { state: FullState
             <Werteliste zeilen={[
               ...mTeile.map(([l, v]) => [l, <span className={v < 0 ? "ui-gut" : undefined}>{eur(v)}</span>] as [string, JSX.Element]),
               [<b>Kosten</b>, <b>{eur(m((r) => r.kosten))}</b>],
-              ["Durch Eigenverbrauch gespart", <span className="ui-gut">{eur(m((r) => r.einsparung))}</span>],
+              eigen && ["Durch Eigenverbrauch gespart", <span className="ui-gut">{eur(m((r) => r.einsparung))}</span>],
             ]} />
           </Karte>
         </div>
@@ -191,14 +202,13 @@ function TagUndMonat({ state, date, month, onDate, onMonth }: { state: FullState
         <details className="ui-karte ui-klapp">
           <summary>Alle Tageswerte im {monatText(month)}</summary>
           <div className="ui-tabrahmen"><table className="ui-tab">
-            <thead><tr>{["Tag", "Verbrauch", "PV", "Speicher", "Netz", "Einspeisung", "§ 42c PV", "§ 42c Speicher", "Selbst versorgt", "CO₂", "Kosten", "Gespart"].map((h) => <th scope="col" key={h}>{h}</th>)}</tr></thead>
+            <thead><tr><th scope="col">Tag</th>{spalten.map((x) => <th scope="col" key={x.l}>{x.l}</th>)}</tr></thead>
             <tbody>{mRows.map((r) => (
               <tr key={r.date} className={`wahl${r.date === date ? " aktiv" : ""}`} onClick={() => onDate(r.date)}>
-                <th scope="row">{Number(r.date.slice(8, 10))}.</th><td>{nf(r.verbrauch, 2)}</td><td>{nf(r.pvDirekt ?? 0, 2)}</td><td>{nf(r.speicher ?? 0, 2)}</td><td>{nf(r.netzbezug, 2)}</td><td>{nf(r.eingespeist, 2)}</td><td>{nf(r.eingespeist42cPv ?? 0, 2)}</td><td>{nf(r.eingespeist42cSpeicher ?? 0, 2)}</td>
-                <td>{nf(r.autarkie, 0)} %</td><td>{co2(r.co2G)}</td><td title={kostenTipp(r)}>{eur(r.kosten)}</td><td className="ui-gut">{eur(r.einsparung ?? 0)}</td>
+                <th scope="row">{Number(r.date.slice(8, 10))}.</th>{spalten.map((x) => <td key={x.l} className={x.gut ? "ui-gut" : undefined} title={x.l === "Kosten" ? kostenTipp(r) : undefined}>{x.w(r)}</td>)}
               </tr>
             ))}</tbody>
-            <tfoot><tr><th scope="row">Summe</th><td>{nf(mVerbrauch, 1)}</td><td>{nf(m((r) => r.pvDirekt), 1)}</td><td>{nf(m((r) => r.speicher), 1)}</td><td>{nf(m((r) => r.netzbezug), 1)}</td><td>{nf(m((r) => r.eingespeist), 1)}</td><td>{nf(m((r) => r.eingespeist42cPv), 1)}</td><td>{nf(m((r) => r.eingespeist42cSpeicher), 1)}</td><td>{nf(mAutarkie, 0)} %</td><td>{co2(m((r) => r.co2G))}</td><td>{eur(m((r) => r.kosten))}</td><td className="ui-gut">{eur(m((r) => r.einsparung))}</td></tr></tfoot>
+            <tfoot><tr><th scope="row">Summe</th>{spalten.map((x) => <td key={x.l} className={x.gut ? "ui-gut" : undefined}>{x.s}</td>)}</tr></tfoot>
           </table></div>
           <p className="ui-neben" style={{ marginTop: 8 }}>Energie in kWh.</p>
         </details>
@@ -280,6 +290,7 @@ interface Abrechnung {
 type EurKey = "grundgebuehr" | "messstelle" | "modul1" | "sofortbonus" | "neukundenbonus";
 
 function Abrechnungsblock() {
+  const aus1 = useAusstattung();
   const heute = isoLokal();
   const [von, setVon] = useState(`${heute.slice(0, 4)}-01-01`);
   const [bis, setBis] = useState(heute);
@@ -324,7 +335,7 @@ function Abrechnungsblock() {
             {posten("Netzentgeltreduktion (§ 14a Modul 1)", d.modul1, "modul1")}
             {posten("Sofortbonus", d.sofortbonus, "sofortbonus")}
             {posten("Neukundenbonus", d.neukundenbonus, "neukundenbonus")}
-            {(d.einspeiseverguetung !== 0 || d.eingespeistKwh > 0) && (
+            {(d.einspeiseverguetung !== 0 || d.eingespeistKwh > (aus1.pv ? 0 : 0.05)) && (
               <Posten label="Einspeisevergütung" wert={eur(-d.einspeiseverguetung)} farbe="gut" neben={`${kwh(d.eingespeistKwh)}, im Mittel ${ct(d.einspeiseMittelCt)}`}
                 unter={d.mehrperiodig ? d.perioden.filter((p) => p.eingespeistKwh > 0).map((p) => ({ label: `${per(p)}: ${kwh(p.eingespeistKwh)} zu ${ct(p.einspeiseMittelCt)}`, wert: eur(-p.einspeiseverguetung) })) : []}>
                 <EegVergleich d={d} />
@@ -334,7 +345,7 @@ function Abrechnungsblock() {
             <div className="ui-posten summe"><div><span>{d.saldo < 0 ? "Guthaben" : "Saldo"}</span><span>{eur(d.saldo)}</span></div></div>
             <p className="ui-neben">{d.tageMitDaten} Tage mit Daten{d.ersterTag && d.letzterTag ? `, ${dat(d.ersterTag)} bis ${dat(d.letzterTag)}` : ""}</p>
           </div>
-          <div>
+          {(aus1.pv || aus1.speicher || d.einsparung > 0) && <div>
             <h4 className="ui-zwischentitel" style={{ marginTop: 0 }}>Zusätzlich gespart durch Eigenverbrauch</h4>
             <Werteliste zeilen={[
               [<>Direkt aus PV<div className="ui-neben">{kwh(d.eigenKwhPv)}</div></>, <span className="ui-gut">{eur(d.einsparungPv)}</span>],
@@ -342,7 +353,7 @@ function Abrechnungsblock() {
               [<b>Zusammen</b>, <b className="ui-gut">{eur(d.einsparung)}</b>],
             ]} />
             <p className="ui-neben">Vermiedene Bezugskosten, abzüglich der entgangenen Einspeisevergütung. Im Saldo nicht enthalten.</p>
-          </div>
+          </div>}
         </div>
       )}
     </Karte>
@@ -381,16 +392,18 @@ interface Tarifvergleich {
   summe: { bezogenKwh: number; fix: number; fixM3: number; fixM3Lv: number; dyn: number; dynM3: number };
 }
 
-const VARIANTEN = [
+const ALLE_VARIANTEN = [
   { key: "fix", label: "Fixtarif", farbe: "#3f63a0" },
   { key: "fixM3", label: "Fix mit Modul 3", farbe: "#8fb0d9" },
   { key: "fixM3Lv", label: "Fix mit Modul 3, Auto verschoben", farbe: "#4d9a68" },
   { key: "dyn", label: "Dynamisch", farbe: "#b8641b" },
   { key: "dynM3", label: "Dynamisch mit Modul 3", farbe: "#efb768" },
 ] as const;
-type VarKey = (typeof VARIANTEN)[number]["key"];
+type VarKey = (typeof ALLE_VARIANTEN)[number]["key"];
 
 function Tarifvergleichsblock() {
+  // Modul 3 gibt es nur mit einem steuerbaren Gerät wie Wärmepumpe oder Wallbox.
+  const aus1 = useAusstattung(), VARIANTEN = ALLE_VARIANTEN.filter((v) => (v.key === "fixM3Lv" ? aus1.fahrzeug : v.key === "fix" || v.key === "dyn" || aus1.steuerbar));
   const [ym, setYm] = useState(isoLokal().slice(0, 7));
   const [d, setD] = useState<({ ym: string } & Tarifvergleich) | null>(null);
   const [basis, setBasis] = useState<VarKey>("fix");
@@ -411,8 +424,8 @@ function Tarifvergleichsblock() {
   return (
     <Karte titel="Tarifvergleich" zusatz="Netzbezugskosten in €" rechts={<><MonthNav value={ym} onChange={setYm} /><ChartDownloadButton dateiname="tarifvergleich" /></>}
       info={<>
-        <p>Was dein tatsächlicher Netzbezug in fünf Tarifvarianten gekostet hätte, ohne Einspeisevergütung. Modul 3 ist das zeitvariable Netzentgelt nach § 14a mit Aufschlag bei Hochlast und Rabatt bei Niedriglast.</p>
-        <p>„Auto verschoben“ nimmt an, dass die Autoladung aus dem Netz komplett in der Niedriglastzeit gelegen hätte. Das ist der größtmögliche Spareffekt durch Verschieben.</p>
+        <p>Was dein tatsächlicher Netzbezug in verschiedenen Tarifen gekostet hätte, ohne Einspeisevergütung.{aus1.steuerbar && " Modul 3 ist das zeitvariable Netzentgelt nach § 14a mit Aufschlag bei Hochlast und Rabatt bei Niedriglast."}</p>
+        {aus1.fahrzeug && <p>„Auto verschoben“ nimmt an, dass die Autoladung aus dem Netz komplett in der Niedriglastzeit gelegen hätte. Das ist der größtmögliche Spareffekt durch Verschieben.</p>}
       </>}>
       {!da ? LAEDT : da.tageMitDaten === 0 ? <div className="ui-leer">Für {monatText(ym)} liegen keine Daten vor.</div> : (
         <>

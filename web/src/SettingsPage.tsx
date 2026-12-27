@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { useAusstattung } from "./haus";
 import { nf } from "./chartUtils";
 import { datum, endeVon, giltAm } from "./KostenZeitraum";
 import { NetzentgeltChart } from "./NetzentgeltChart";
@@ -20,6 +21,7 @@ const ohneModul1 = (z: Zeiten) => z.modul3.find((m) => m.werte.paragraf14aAktiv 
 const pruefeModule = (z: Zeiten) => { const m = ohneModul1(z); return m ? `Modul 3 ist ab ${datum(m.gueltigAb)} eingeschaltet, setzt aber durchgehend Modul 1 voraus.` : null; };
 
 export function SettingsPage({ state }: { state: FullState }) {
+  const a = useAusstattung();
   const tarif = useTarif<Einspeisung>("Stromtarif", BLOECKE, pruefeModule);
   if (!tarif.bereit) return tarif.laden;
   const { zeiten, heute, akt, setze, zeitraum, zahl } = tarif, st = state.settings;
@@ -33,13 +35,15 @@ export function SettingsPage({ state }: { state: FullState }) {
   const summe = ((tw.beschaffung ?? 0) + BESTANDTEILE.reduce((s, [f]) => s + (tw[f] ?? 0), 0) + netz) * (1 + (tw.umsatzsteuer ?? 0) / 100);
   const jetztTarif = giltAm(zeiten.stromtarif, heute)!.werte, fenster: LoadWindow[] = nw.lastWindows ?? [], fehlt1 = ohneModul1(zeiten);
   const setzeF = (i: number, p: Partial<LoadWindow>) => setze("modul3", { lastWindows: fenster.map((w, k) => (k === i ? { ...w, ...p } : w)) });
+  // Einspeisung und § 14a nur, wenn es passende Geräte gibt oder etwas davon schon eingetragen ist.
+  const einspeisung = a.pv || a.speicher, m1Da = a.steuerbar || zeiten.modul1.some((z) => z.werte.paragraf14aModul1Aktiv), m3Da = a.steuerbar || zeiten.modul3.some((z) => z.werte.paragraf14aAktiv);
   return (
     <Seite titel="Stromtarif" info={<>
       <p>Aus diesen Angaben berechnet FLUX Bezugskosten, Vergütung und Wirtschaftlichkeit.</p>
       <p>Tarif und Netzentgelte gelten je Zeitraum. Einen neuen Tarif kannst du schon vorher eintragen, FLUX rechnet ab dem Stichtag damit.</p></>}>
       <Kennzahlen>
         <Kennzahl label="Strompreis jetzt" wert={nf(state.effektiverStrompreis * 100, 2)} einheit="ct/kWh" neben={jetztTarif.anbieterName || undefined} />
-        <Kennzahl label="Einspeisevergütung" wert={nf(st.einspeiseverguetung * 100, 2)} einheit="ct/kWh" />
+        {einspeisung && <Kennzahl label="Einspeisevergütung" wert={nf(st.einspeiseverguetung * 100, 2)} einheit="ct/kWh" />}
       </Kennzahlen>
       <Karte titel="Stromtarif">
         {zeitraum("stromtarif")}
@@ -57,27 +61,27 @@ export function SettingsPage({ state }: { state: FullState }) {
           <Formular>{BESTANDTEILE.map(([f, l]) => zahl("stromtarif", f, l, "ct/kWh"))}{zahl("stromtarif", "umsatzsteuer", "Umsatzsteuer", "%")}</Formular>
           <p className="ui-neben ui-abstand">{dyn ? <>Zusammen mit dem Aufschlag und {nf(netz, 2)} ct Netzentgelt kommen <strong>{nf(summe, 2)} ct/kWh</strong> brutto auf den Börsenpreis.</> : "Beim festen Preis sind sie im Arbeitspreis enthalten. FLUX nutzt sie nur für den Vergleich mit dem Börsenpreis."} Alle Angaben ohne Umsatzsteuer. Den Preisverlauf zeigt die Seite <a href="#/boersenstrompreis">Börsenstrompreis</a>.</p></details>
       </Karte>
-      <Karte titel="Einspeisung">
+      {einspeisung && <Karte titel="Einspeisung">
         <Formular><ZahlFeld label="Vergütung" einheit="ct/kWh" min={0} hinweis="bei mehreren Anlagen der gewichtete Mittelwert" wert={rund(eeg.einspeiseverguetung * 100)} onChange={(v) => setzeEeg({ einspeiseverguetung: rund((v === "" ? 0 : v) / 100) })} />
           <WahlFeld label="Inbetriebnahme der Anlage" wert={eeg.eegRegelung} optionen={[["vor2502", "vor dem 25.2.2025"], ["ab2502", "ab dem 25.2.2025"]]} hinweis={eeg.eegRegelung === "ab2502" ? "keine Vergütung bei negativem Börsenpreis" : "Vergütung auch bei negativem Börsenpreis"} onChange={(eegRegelung) => setzeEeg({ eegRegelung })} /></Formular>
         <p className="ui-neben">Diese Angaben gelten dauerhaft und haben keine Zeiträume.</p>
-      </Karte>
-      <Karte titel="§ 14a Modul 1" info={<p>Modul 1 senkt das Netzentgelt um einen festen Betrag im Jahr.</p>} rechts={<Schalter an={m1.paragraf14aModul1Aktiv === true} label="Modul 1" onChange={(v) => setze("modul1", { paragraf14aModul1Aktiv: v })} />}>
+      </Karte>}
+      {m1Da && <Karte titel="§ 14a Modul 1" info={<p>Modul 1 senkt das Netzentgelt um einen festen Betrag im Jahr.</p>} rechts={<Schalter an={m1.paragraf14aModul1Aktiv === true} label="Modul 1" onChange={(v) => setze("modul1", { paragraf14aModul1Aktiv: v })} />}>
         {zeitraum("modul1")}
         <Formular>{zahl("modul1", "modul1PauschaleNetto", "Ermäßigung", "€ im Jahr", { hinweis: `netto, entspricht ${nf((m1.modul1PauschaleNetto ?? 0) * (1 + ust / 100), 2)} € brutto` })}</Formular>
-      </Karte>
-      <Karte titel="Netzentgelt, § 14a Modul 3" rechts={<Schalter an={nw.paragraf14aAktiv === true} label="Modul 3" onChange={(v) => setze("modul3", { paragraf14aAktiv: v })} />} info={<p>Mit Modul 3 ist das Netzentgelt zu bestimmten Uhrzeiten höher oder niedriger. Es gilt der Standardpreis, solange kein Zeitfenster zutrifft. Modul 3 gibt es nur zusammen mit Modul 1.</p>}>
+      </Karte>}
+      <Karte titel={m3Da ? "Netzentgelt, § 14a Modul 3" : "Netzentgelt"} rechts={m3Da && <Schalter an={nw.paragraf14aAktiv === true} label="Modul 3" onChange={(v) => setze("modul3", { paragraf14aAktiv: v })} />} info={!m3Da ? <p>FLUX braucht das Netzentgelt für den Börsenpreis-Tarif und den Tarifvergleich.</p> : <p>Mit Modul 3 ist das Netzentgelt zu bestimmten Uhrzeiten höher oder niedriger. Es gilt der Standardpreis, solange kein Zeitfenster zutrifft. Modul 3 gibt es nur zusammen mit Modul 1.</p>}>
         {zeitraum("modul3")}
         {fehlt1 && <Hinweisbox art="fehler">Modul 3 ist ab {datum(fehlt1.gueltigAb)} eingeschaltet, Modul 1 in dieser Zeit aber nicht durchgehend.</Hinweisbox>}
-        <Formular>{zahl("modul3", "netzentgeltStandard", "Standard", "ct/kWh", { hinweis: "netto, gilt auch ohne Modul 3" })}{zahl("modul3", "netzentgeltHoch", "Hochlast", "ct/kWh")}{zahl("modul3", "netzentgeltNiedrig", "Niedriglast", "ct/kWh")}</Formular>
-        <h4 className="ui-zwischentitel">Zeitfenster</h4>
+        <Formular>{zahl("modul3", "netzentgeltStandard", "Standard", "ct/kWh", { hinweis: m3Da ? "netto, gilt auch ohne Modul 3" : "netto, aus dem Preisblatt des Netzbetreibers" })}{m3Da && <>{zahl("modul3", "netzentgeltHoch", "Hochlast", "ct/kWh")}{zahl("modul3", "netzentgeltNiedrig", "Niedriglast", "ct/kWh")}</>}</Formular>
+        {m3Da && <><h4 className="ui-zwischentitel">Zeitfenster</h4>
         {fenster.map((w, i) => (
           <Klappzeile key={i} punkt={w.kind === "hoch" ? "#c0503f" : "#3d9142"} name={`${w.kind === "hoch" ? "Hochlast" : "Niedriglast"} ${zuZeit(w.startMin)} bis ${zuZeit(w.endMin)} Uhr`} neben={w.startMin === w.endMin ? <span className="rg-fehlt">Beginn und Ende sind gleich, das Fenster wirkt nicht</span> : !w.quarters.length ? <span className="rg-fehlt">kein Quartal gewählt, das Fenster wirkt nicht</span> : w.quarters.length === 4 ? "ganzjährig" : `Quartal ${w.quarters.join(", ")}`}>
             <Formular eng><WahlFeld label="Art" wert={w.kind} optionen={[["hoch", "Hochlast"], ["niedrig", "Niedriglast"]]} onChange={(kind) => setzeF(i, { kind })} /><DatumFeld art="time" label="von" wert={zuZeit(w.startMin)} onChange={(v) => { if (v) setzeF(i, { startMin: zuMin(v) }); }} /><DatumFeld art="time" label="bis" wert={zuZeit(w.endMin)} onChange={(v) => { if (v) setzeF(i, { endMin: zuMin(v) }); }} /></Formular>
             <div className="ui-reihe pf-quartale"><Mehrfach label="Quartale" optionen={[1, 2, 3, 4].map((q) => ({ v: q, l: `Q${q}` }))} an={(q) => w.quarters.includes(q)} onToggle={(q) => setzeF(i, { quarters: w.quarters.includes(q) ? w.quarters.filter((x) => x !== q) : [...w.quarters, q].sort() })} /><button type="button" className="ui-btn gefahr" onClick={() => setze("modul3", { lastWindows: fenster.filter((_, k) => k !== i) })}>Entfernen</button></div>
           </Klappzeile>))}
         <div className="ui-reihe" style={{ margin: "8px 0 12px" }}>{(["hoch", "niedrig"] as const).map((kind) => <button key={kind} type="button" className="ui-btn" onClick={() => setze("modul3", { lastWindows: [...fenster, { kind, startMin: 0, endMin: 0, quarters: [1, 2, 3, 4] }] })}>{kind === "hoch" ? "Hochlast" : "Niedriglast"} hinzufügen</button>)}</div>
-        <NetzentgeltChart standard={nw.netzentgeltStandard ?? 0} hoch={nw.netzentgeltHoch ?? 0} niedrig={nw.netzentgeltNiedrig ?? 0} fenster={fenster} />
+        <NetzentgeltChart standard={nw.netzentgeltStandard ?? 0} hoch={nw.netzentgeltHoch ?? 0} niedrig={nw.netzentgeltNiedrig ?? 0} fenster={fenster} /></>}
       </Karte>
       {tarif.leiste}
     </Seite>

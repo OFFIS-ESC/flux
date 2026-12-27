@@ -278,6 +278,8 @@ export interface SourceStatus {
   url: string; // abgefragte URL
   role: string; // Rolle (grid/pv/batteryOut/batteryIn/consumer/helper/info)
   deviceType?: string; // bei consumer: car/heater/heatpump/climate/generic
+  heishamon?: boolean; // Wärmepumpe, die FLUX steuern kann
+  mitPv?: boolean; // simulierter Netzanschluss mit PV
   wwArt?: string; // Warmwassererzeuger, falls ausdrücklich gewählt
   icon?: string; // optionales benutzerdefiniertes Icon (Emoji)
   lastSuccess: number | null; // Unix-ms des letzten erfolgreichen Lesens

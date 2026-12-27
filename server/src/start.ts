@@ -90,7 +90,7 @@ export function starteDienste(): void {
   // Wetter regelmäßig abrufen und persistieren (neue Prognose überschreibt alte).
   // Bright Sky aktualisiert die DWD-Vorhersage ~4x täglich; stündlich reicht.
   const wetter = ueberwacht("wetter", "Die Wettervorhersage kommt nicht an", "Wetterseite und Fahrplan der Wärmepumpe nutzen den letzten Stand.", async () => {
-    const w = await holeWetterKonfiguriert(7, true, true, 14); if (!w.ok && !w.keineQuelle) throw new Error(w.error);
+    const w = await holeWetterKonfiguriert(7, true, 14); if (!w.ok && !w.keineQuelle) throw new Error(w.error);
   }, { ab: 2 });
   setTimeout(wetter, 12000); setInterval(wetter, 60 * 60 * 1000);
 

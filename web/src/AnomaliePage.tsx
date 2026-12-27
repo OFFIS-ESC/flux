@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { useAusstattung } from "./haus";
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Schalter, Seite, Umschalter, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
@@ -38,6 +39,7 @@ function Warum({ b }: { b: Begruendung }) {
 const Urteil = ({ onWahl, busy }: { onWahl: (f: string) => void; busy: boolean }) => <div style={{ marginTop: 8 }}><div className="ui-neben" style={{ marginBottom: 4 }}>War die Meldung berechtigt?</div><div className="ui-reihe">{URTEIL.map(([v, l]) => <button key={v} type="button" className="ui-btn" disabled={busy} onClick={() => onWahl(v)}>{l}</button>)}</div></div>;
 
 export function AnomaliePage() {
+  const a = useAusstattung();
   const [d, setD] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState(false);
   const [entwurf, setEntwurf] = useState<Konfig | null>(null);
@@ -64,7 +66,7 @@ export function AnomaliePage() {
       </Karte>
       {d.vorschlaege.length > 0 && <Karte titel="Vorschläge" info={<p>Abgeleitet aus deinen Bewertungen.</p>}>{d.vorschlaege.map((v) => <div key={v.id} className="lp-stopp"><div>{v.text}</div>{v.art !== "positiv" && <button type="button" className="ui-btn" style={{ marginTop: 6 }} disabled={busy || !!entwurf} title={entwurf ? "erst speichern" : undefined} onClick={() => aktion("vorschlag", { id: v.id }, "Vorschlag übernommen.")}>{v.art === "ignorieren" ? "Nicht mehr überwachen" : "Weniger empfindlich"}</button>}</div>)}</Karte>}
       <Karte titel="Was geprüft wird" rechts={<Schalter an={k.enabled} label="Anomalie-Erkennung insgesamt" onChange={(enabled) => setEntwurf({ ...k, enabled })} />}>
-        {k.detektoren.filter((x) => DETEKTOREN[x.id]).map((x) => { const i = DETEKTOREN[x.id], an = k.enabled && x.enabled; return (
+        {k.detektoren.filter((x) => DETEKTOREN[x.id] && (x.id !== "pv-string" || a.pv) && (x.id !== "grid-trotz-speicher" || a.speicher)).map((x) => { const i = DETEKTOREN[x.id], an = k.enabled && x.enabled; return (
           <Klappzeile key={x.id} ruht={!an} name={i.l} neben={i.was} rechts={<Schalter an={x.enabled} disabled={!k.enabled} label={i.l} onChange={(enabled) => setze(x.id, { enabled })} />}>
             <Formular>{i.p.map(([f, l, e, std, min, max, h]) => <ZahlFeld key={f} label={l} einheit={e} min={min} max={max} hinweis={h} wert={x.params[f] ?? std} onChange={(v) => { if (v !== "") setze(x.id, { params: { ...x.params, [f]: v } }); }} />)}</Formular>
             {x.id === "verbrauch-baseline" && <><h4 className="ui-zwischentitel">Geräte und gelernter Verbrauch</h4><p className="ui-neben">„Automatisch“ überlässt FLUX die Entscheidung, ob sich ein Gerät eignet.</p>

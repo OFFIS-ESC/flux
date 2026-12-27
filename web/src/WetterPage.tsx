@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { HistorischesWetter } from "./HistorischesWetter";
 import { LuftsensorChart } from "./LuftsensorChart";
 import { LAGENAME, WetterSymbol, wetterlage, type Wetterlage } from "./WetterSymbol";
-import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Seite } from "./ui/Bausteine";
+import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
+import { StandortBlock } from "./StandortBlock";
+import { useAusstattung } from "./haus";
 import { isoLokal, plusTage } from "./ui/zeitraum";
 
 interface Stunde { ts: string; temperature?: number; cloudCover?: number; precipitation?: number; precipProb?: number; sunshine?: number; icon?: string; windSpeed?: number }
-interface Daten { ok: boolean; error?: string; quelle?: string; standortLabel?: string; stunden: Stunde[] }
+interface Daten { ok: boolean; keineQuelle?: boolean; error?: string; quelle?: string; standortLabel?: string; stunden: Stunde[] }
 
 const std = (s: Stunde) => new Date(s.ts).getHours();
 // Das Symbol des Wetterdienstes nennt oft nur die Bewölkung. Fällt Niederschlag,
@@ -33,11 +35,12 @@ function tagesWerte(l: Stunde[]) {
 }
 
 export function WetterPage() {
+  const a = useAusstattung(), [m, setM] = useState<Rueckmeldung | null>(null), zu = useCallback(() => setM(null), []), [neu, setNeu] = useState(0);
   const [data, setData] = useState<Daten | null>(null);
   useEffect(() => {
     const lade = () => fetch("api/wetter?tage=7").then((r) => r.json()).then(setData).catch(() => setData((p) => p ?? { ok: false, error: "FLUX ist nicht erreichbar", stunden: [] }));
     lade(); const t = setInterval(lade, 30 * 60000); return () => clearInterval(t);
-  }, []);
+  }, [neu]);
   const heute = isoLokal(), h = new Date().getHours();
   const proTag = new Map<string, Stunde[]>();
   for (const s of data?.stunden ?? []) { const k = isoLokal(new Date(s.ts)); if (k >= heute) proTag.set(k, [...(proTag.get(k) ?? []), s]); }
@@ -46,8 +49,8 @@ export function WetterPage() {
   const name = (iso: string) => (iso === heute ? "Heute" : iso === plusTage(heute, 1) ? "Morgen" : new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" }));
 
   return (
-    <Seite titel="Wetter" info={<p>Vorhersage des Deutschen Wetterdienstes{data?.quelle ? `, Station ${data.quelle}` : ""}, für den Standort der PV-Anlagen. Darunter folgen die gespeicherten Wetterdaten vergangener Tage und die Werte deines Luftsensors.</p>}>
-      {!data ? <Karte><div className="ui-leer">Vorhersage wird geladen …</div></Karte> : !data.ok ? <Hinweisbox art="fehler">{data.error ?? "Es sind keine Wetterdaten verfügbar."}{data.error?.includes("Standort") && " Der Standort wird bei den PV-Anlagen eingetragen."}</Hinweisbox> : (
+    <Seite titel="Wetter" info={<p>Vorhersage des Deutschen Wetterdienstes{data?.quelle ? `, Station ${data.quelle}` : ""}, für den Standort deines Hauses. Darunter folgen die gespeicherten Wetterdaten vergangener Tage{a.luft && " und die Werte deines Luftsensors"}.</p>}>
+      {!data ? <Karte><div className="ui-leer">Vorhersage wird geladen …</div></Karte> : !data.ok ? <Hinweisbox art="fehler">{!data.error ? "Es sind keine Wetterdaten verfügbar." : /getaddrinfo|fetch|timeout|ECONN|HTTP/i.test(data.error) ? "Der Wetterdienst ist gerade nicht erreichbar." : data.error}</Hinweisbox> : (
         <>
           <Kennzahlen>
             <Kennzahl label="Jetzt" wert={jetzt?.temperature != null ? nf(jetzt.temperature, 1) : "–"} einheit="°C" neben={lage ? LAGENAME[lage] : undefined} />
@@ -69,8 +72,10 @@ export function WetterPage() {
           </Karte>
         </>
       )}
-      <HistorischesWetter />
-      <LuftsensorChart />
+      {(!a.pv || data?.keineQuelle) && <StandortBlock melde={(x) => { setM(x); if (x.ok) setNeu(neu + 1); }} />}
+      {!data?.keineQuelle && <HistorischesWetter />}
+      {a.luft && <LuftsensorChart />}
+      <Meldung m={m} onZu={zu} />
     </Seite>
   );
 }

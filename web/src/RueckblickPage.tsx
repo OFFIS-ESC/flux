@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { useAusstattung } from "./haus";
 import { useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
@@ -43,48 +44,49 @@ export function RueckblickPage() {
   const ber = BEREICHE.map((b) => ({ ...b, w: k?.bereiche?.[b.k] })).filter((b): b is typeof b & { w: Bereich } => !!b.w && b.w.kwh > 0).sort((a, b) => b.w.kwh - a.w.kwh);
   const summe = ber.reduce((a, b) => a + b.w.kwh, 0), groesster = Math.max(1, ...ber.map((b) => b.w.kwh)), co2 = k?.co2VermiedenGesamtKg ?? k?.co2VermiedenKg ?? 0;
   const v = k?.verlauf ?? [];
+  const a = useAusstattung(), pv = a.pv || (k?.erzeugung ?? 0) > 0, sp = a.speicher || (k?.speicher ?? 0) > 0, eigen = pv || sp;
 
   return (
     <Seite titel="Rückblick" aktionen={<div className="ui-zeitraum"><Umschalter label="Zeitraum" optionen={[{ v: "jahr", l: "Jahr" }, { v: "monat", l: "Monat" }]} wert={ebene} onChange={setEbene} />
       {ebene === "jahr" ? <Blaettern text={String(jahr)} zurueck={jahr > erstes ? () => setJahr(jahr - 1) : undefined} vor={jahr < aktJahr ? () => setJahr(jahr + 1) : undefined} zurueckText="Vorheriges Jahr" vorText="Nächstes Jahr" /> : <MonthNav value={ym} onChange={setYm} />}</div>}
-      info={<p>Was in einem Jahr oder Monat zusammengekommen ist. Der laufende Tag zählt mit. Autarkie ist der Anteil deines Verbrauchs, den du aus PV und Speicher gedeckt hast.</p>}>
+      info={<p>Was in einem Jahr oder Monat zusammengekommen ist. Der laufende Tag zählt mit.{eigen && " Autarkie ist der Anteil deines Verbrauchs, den du aus PV und Speicher gedeckt hast."}</p>}>
       {!da ? <Karte><div className="ui-leer">Rückblick wird geladen …</div></Karte> : !k || k.tageMitDaten === 0 ? <Karte><div className="ui-leer">Für {text} liegen keine Tagesdaten vor.</div></Karte> : (
         <>
           <Kennzahlen>
-            <Kennzahl label="Erzeugt" wert={kwh(k.erzeugung)} neben={`an ${k.tageMitDaten} ${k.tageMitDaten === 1 ? "Tag" : "Tagen"}`} />
-            <Kennzahl label="Verbraucht" wert={kwh(k.verbrauch)} neben={`davon ${kwh(k.netzbezug)} aus dem Netz`} />
-            <Kennzahl label="Autarkie" wert={nf(k.autarkie, 0)} einheit="%" />
-            <Kennzahl label="CO₂ vermieden" wert={kg(co2)} neben={k.co2Geschaetzt ? "geschätzt" : undefined} />
+            {pv && <Kennzahl label="Erzeugt" wert={kwh(k.erzeugung)} neben={`an ${k.tageMitDaten} ${k.tageMitDaten === 1 ? "Tag" : "Tagen"}`} />}
+            <Kennzahl label="Verbraucht" wert={kwh(k.verbrauch)} neben={eigen ? `davon ${kwh(k.netzbezug)} aus dem Netz` : `an ${k.tageMitDaten} ${k.tageMitDaten === 1 ? "Tag" : "Tagen"}`} />
+            {eigen && <Kennzahl label="Autarkie" wert={nf(k.autarkie, 0)} einheit="%" />}
+            {eigen && <Kennzahl label="CO₂ vermieden" wert={kg(co2)} neben={k.co2Geschaetzt ? "geschätzt" : undefined} />}
           </Kennzahlen>
-          <Karte titel="Erzeugung und Verbrauch" zusatz={ebene === "jahr" ? "je Monat" : "je Tag"} rechts={<ChartDownloadButton dateiname={`rueckblick-${key}`} />}>
-            <BalkenDiagramm nebeneinander anzahl={v.length} einheit="kWh" nk={ebene === "jahr" ? 0 : 1} xMitte beschreibung={`Erzeugung und Verbrauch ${text}`} titel={(i) => (ebene === "jahr" ? `${v[i].label} ${jahr}` : `${v[i].label}. ${monatText(ym)}`)}
+          <Karte titel={pv ? "Erzeugung und Verbrauch" : "Stromverbrauch"} zusatz={ebene === "jahr" ? "je Monat" : "je Tag"} rechts={<ChartDownloadButton dateiname={`rueckblick-${key}`} />}>
+            <BalkenDiagramm nebeneinander anzahl={v.length} einheit="kWh" nk={ebene === "jahr" ? 0 : 1} xMitte beschreibung={`${pv ? "Erzeugung und Verbrauch" : "Stromverbrauch"} ${text}`} titel={(i) => (ebene === "jahr" ? `${v[i].label} ${jahr}` : `${v[i].label}. ${monatText(ym)}`)}
               xTicks={v.map((x, i) => ({ i, l: ebene === "jahr" ? x.label : `${x.label}.` })).filter((_, i) => i % (ebene === "jahr" ? 2 : 5) === 0)} onWahl={ebene === "jahr" ? (i) => { const m = `${jahr}-${String(i + 1).padStart(2, "0")}`; if (m <= heute.slice(0, 7)) { setYm(m); setEbene("monat"); } } : undefined}
-              balken={[{ id: "e", label: "Erzeugung", farbe: ERZEUGT, werte: v.map((x) => x.erzeugung) }, { id: "v", label: "Verbrauch", farbe: VERBRAUCHT, werte: v.map((x) => x.verbrauch) }]}
-              linien={[{ id: "a", label: "Autarkie", farbe: AUTARK, rechts: true, einheit: "%", nk: 0, werte: v.map((x) => (x.verbrauch > 0 ? x.autarkie : null)) }]} />
-            <Legende eintraege={[{ id: "e", label: "Erzeugung", farbe: ERZEUGT }, { id: "v", label: "Verbrauch", farbe: VERBRAUCHT }, { id: "a", label: "Autarkie in %, rechts", farbe: AUTARK, linie: "" }]} />
+              balken={[...(pv ? [{ id: "e", label: "Erzeugung", farbe: ERZEUGT, werte: v.map((x) => x.erzeugung) }] : []), { id: "v", label: "Verbrauch", farbe: VERBRAUCHT, werte: v.map((x) => x.verbrauch) }]}
+              linien={eigen ? [{ id: "a", label: "Autarkie", farbe: AUTARK, rechts: true, einheit: "%", nk: 0, werte: v.map((x) => (x.verbrauch > 0 ? x.autarkie : null)) }] : []} />
+            <Legende eintraege={[...(pv ? [{ id: "e", label: "Erzeugung", farbe: ERZEUGT }] : []), { id: "v", label: "Verbrauch", farbe: VERBRAUCHT }, ...(eigen ? [{ id: "a", label: "Autarkie in %, rechts", farbe: AUTARK, linie: "" }] : [])]} />
             {ebene === "jahr" && <p className="ui-neben">Ein Klick auf einen Monat zeigt dessen Tage.</p>}
           </Karte>
           <div className="ui-spalten">
-            {summe > 0 && <Karte titel="Wohin ging der Strom" info={<p>Der kräftige Teil jedes Balkens war eigener Strom. Der helle Teil kam aus dem Netz. „Haushalt“ ist alles, was nicht einzeln erfasst wird.</p>}>
+            {summe > 0 && <Karte titel="Wohin ging der Strom" info={<p>{eigen && "Der kräftige Teil jedes Balkens war eigener Strom. Der helle Teil kam aus dem Netz. "}„Haushalt“ ist alles, was nicht einzeln erfasst wird.</p>}>
               {ber.map((b) => (
                 <div key={b.k} className="rb-bereich">
                   <div className="rb-bereich-kopf"><span>{b.l}</span><b>{kwh(b.w.kwh)}, {nf((b.w.kwh / summe) * 100, 0)} %</b></div>
                   <div className="rb-balken" role="img" aria-label={`${nf(b.w.autarkie, 0)} Prozent eigener Strom`}><div style={{ width: `${(b.w.kwh / groesster) * 100}%`, background: b.hell }}><span style={{ width: `${Math.min(100, b.w.autarkie)}%`, background: b.dunkel }} /></div></div>
-                  <div className="ui-neben">{nf(b.w.autarkie, 0)} % eigener Strom{b.w.heizstabKwh ? `, Wärmepumpe ${kwh(b.w.wpKwh ?? 0)}, Heizstab ${kwh(b.w.heizstabKwh)}` : ""}</div>
+                  <div className="ui-neben">{eigen && `${nf(b.w.autarkie, 0)} % eigener Strom`}{b.w.heizstabKwh ? `${eigen ? ", " : ""}Wärmepumpe ${kwh(b.w.wpKwh ?? 0)}, Heizstab ${kwh(b.w.heizstabKwh)}` : ""}</div>
                 </div>
               ))}
             </Karte>}
             <Karte titel="Besondere Werte"><Werteliste zeilen={[
-              k.ertragreichsterTag && [`Sonnigster Tag, ${tag(k.ertragreichsterTag.datum)}`, `${nf(k.ertragreichsterTag.kwh, 1)} kWh`],
-              ebene === "jahr" && k.ertragreichsterMonat && [`Bester Monat, ${k.ertragreichsterMonat.monat}`, kwh(k.ertragreichsterMonat.kwh)],
-              k.besterAutarkieTag && [`Unabhängigster Tag, ${tag(k.besterAutarkieTag.datum)}`, `${nf(k.besterAutarkieTag.autarkie, 0)} %`],
+              pv && k.ertragreichsterTag && [`Sonnigster Tag, ${tag(k.ertragreichsterTag.datum)}`, `${nf(k.ertragreichsterTag.kwh, 1)} kWh`],
+              pv && ebene === "jahr" && k.ertragreichsterMonat && [`Bester Monat, ${k.ertragreichsterMonat.monat}`, kwh(k.ertragreichsterMonat.kwh)],
+              eigen && k.besterAutarkieTag && [`Unabhängigster Tag, ${tag(k.besterAutarkieTag.datum)}`, `${nf(k.besterAutarkieTag.autarkie, 0)} %`],
               k.verbrauchsreichsterTag && [`Höchster Verbrauch, ${tag(k.verbrauchsreichsterTag.datum)}`, `${nf(k.verbrauchsreichsterTag.kwh, 1)} kWh`],
               k.autoGeladen > 0 && ["Elektroauto geladen", kwh(k.autoGeladen)], !!k.autoSonnenKm && ["Kilometer mit Sonnenstrom, etwa", `${nf(k.autoSonnenKm, 0)} km`],
               k.sharing42c > 0 && ["Mit Energy Sharing geliefert", kwh(k.sharing42c)]]} /></Karte>
-            <Karte titel="Energiebilanz"><Werteliste zeilen={[["Selbst genutzt", kwh(k.eigenverbrauch)], [<span className="ui-neben">direkt aus PV</span>, kwh(k.pvDirekt)], [<span className="ui-neben">über den Speicher</span>, kwh(k.speicher)], ["Eingespeist", kwh(k.eingespeist)], ["Aus dem Netz bezogen", kwh(k.netzbezug)], ["Anteil der Erzeugung selbst genutzt", `${nf(k.eigenverbrauchsquote, 0)} %`]]} /></Karte>
+            {eigen && <Karte titel="Energiebilanz"><Werteliste zeilen={[["Selbst genutzt", kwh(k.eigenverbrauch)], [<span className="ui-neben">direkt aus PV</span>, kwh(k.pvDirekt)], sp && [<span className="ui-neben">über den Speicher</span>, kwh(k.speicher)], ["Eingespeist", kwh(k.eingespeist)], ["Aus dem Netz bezogen", kwh(k.netzbezug)], ["Anteil der Erzeugung selbst genutzt", `${nf(k.eigenverbrauchsquote, 0)} %`]]} /></Karte>}
             <RueckblickWaerme von={ebene === "jahr" ? `${jahr}-01-01` : `${ym}-01`} bis={ebene === "jahr" ? `${jahr}-12-31` : `${ym}-${String(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0).getDate()).padStart(2, "0")}`} />
-            <Karte titel="CO₂" info={<p>{k.co2Geschaetzt ? "Der Wert ist eine Schätzung mit 380 g je selbst genutzter Kilowattstunde. Genauer wird es mit einer Quelle „ENTSO-E REST API“ unter Einstellungen, Quellen." : "Berechnet je Viertelstunde mit der tatsächlichen CO₂-Intensität des deutschen Stromnetzes (ENTSO-E)."}</p>}>
-              <Werteliste zeilen={[["Vermieden durch eigenen Strom", kg(k.co2VermiedenKg)], !!k.co2VermiedenEinspeisungKg && ["Vermieden durch Einspeisung", kg(k.co2VermiedenEinspeisungKg)], k.co2NetzEmissionenKg != null && ["Verursacht durch Netzstrom", kg(k.co2NetzEmissionenKg)], k.co2SchnittIntensitaet != null && ["Netzstrom im Mittel", `${nf(k.co2SchnittIntensitaet, 0)} g/kWh`], ["Verfahren", k.co2Geschaetzt ? "Schätzung" : "gemessene Netzdaten"]]} /></Karte>
+            {(eigen || !k.co2Geschaetzt) && <Karte titel="CO₂" info={<p>{k.co2Geschaetzt ? "Der Wert ist eine Schätzung mit 380 g je selbst genutzter Kilowattstunde. Genauer wird es mit einer Quelle „ENTSO-E REST API“ unter Einstellungen, Quellen." : "Berechnet je Viertelstunde mit der tatsächlichen CO₂-Intensität des deutschen Stromnetzes (ENTSO-E)."}</p>}>
+              <Werteliste zeilen={[eigen && ["Vermieden durch eigenen Strom", kg(k.co2VermiedenKg)], !!k.co2VermiedenEinspeisungKg && ["Vermieden durch Einspeisung", kg(k.co2VermiedenEinspeisungKg)], k.co2NetzEmissionenKg != null && ["Verursacht durch Netzstrom", kg(k.co2NetzEmissionenKg)], k.co2SchnittIntensitaet != null && ["Netzstrom im Mittel", `${nf(k.co2SchnittIntensitaet, 0)} g/kWh`], ["Verfahren", k.co2Geschaetzt ? "Schätzung" : "gemessene Netzdaten"]]} /></Karte>}
           </div>
         </>
       )}

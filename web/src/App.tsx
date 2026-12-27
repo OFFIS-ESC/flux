@@ -19,7 +19,6 @@ import { Fehlergrenze } from "./ui/Fehlergrenze";
 import { WpSteuerungPage } from "./WpSteuerungPage";
 import { WpFahrplanPage } from "./WpFahrplanPage";
 import { WpEnergieflussPage } from "./WpEnergieflussPage";
-import { wwArt } from "./quellenModell";
 import { WarmwasserPage } from "./WarmwasserPage";
 import { AcSpeicherPage } from "./AcSpeicherPage";
 import { KameraPage } from "./KameraPage";
@@ -63,6 +62,8 @@ import { ZugriffPage } from "./ZugriffPage";
 import "./app.css";
 import "./ui/ui.css";
 import { darf, darfSeite, useIch } from "./rechte";
+import { AusstattungGeber } from "./haus";
+import { ausstattung } from "./ausstattung";
 
 export default function App() { return <Anmeldung><Oberflaeche /></Anmeldung>; }
 
@@ -102,9 +103,9 @@ function Oberflaeche() {
     return <div className="loading">Verbinde mit FLUX…</div>;
   }
 
-  const waerme = (state.sources ?? []).filter((s) => s.enabled).map((s) => (s.role === "brennstoff" ? "brennstoff" : wwArt({ id: s.key, label: s.label, deviceType: s.deviceType, wwArt: s.wwArt }))).filter((a) => a !== "nein");
+  const a = ausstattung(state);
   return (
-    <div className={`app${route === "" ? " start" : " neu"}`}>
+    <AusstattungGeber a={a}><div className={`app${route === "" ? " start" : " neu"}`}>
       <Menu
         route={route}
         navigate={navigate}
@@ -112,21 +113,12 @@ function Oberflaeche() {
         stoerungen={(state.stoerungen ?? []).filter((s) => !s.stumm).length}
         open={menuOpen}
         setOpen={setMenuOpen}
-        hasMarstek={(state.sources ?? []).some((s) => (s.role === "acBattery" || s.role === "dcBattery") && s.enabled)}
-        hasSecuritySpy={(state.sources ?? []).some((s) => s.role === "securitySpy" && s.enabled)}
-        hasAccessReader={(state.sources ?? []).some((s) => s.role === "accessReader" && s.enabled)}
-        hasEvcc={(state.sources ?? []).some((s) => s.role === "evcc" && s.enabled)}
-        hasWarmwasser={(state.sources ?? []).some((s) => s.enabled && (s.role === "waterTank" || wwArt({ id: s.key, label: s.label, deviceType: s.deviceType, wwArt: s.wwArt }) !== "nein"))}
-        hasBrennstoff={(state.sources ?? []).some((s) => s.role === "brennstoff" && s.enabled)}
-        hasWp={!(state.sources ?? []).length || waerme.includes("wp")}
-        hasWaerme={waerme.length > 0}
-        hasSmgw={(state.sources ?? []).some((s) => s.role === "smgw" && s.enabled)}
       />
 
       <main className="content">
         <Verbindung connected={connected} stand={state.time} />
         {!darfSeite(route, ich) ? <Seite titel="Kein Zugriff"><p>Für diese Seite fehlt dir die Berechtigung. Ein Verwalter kann sie dir unter „Zugriffsschutz“ geben.</p></Seite> : <Fehlergrenze key={route}>
-        {route === "" && <><StoerungsBanner alle={state.stoerungen ?? []} />{verwalter && <UpdateBanner navigate={navigate} />}{verwalter && <Einstieg leer={!(state.sources ?? []).length} navigate={navigate} />}<Diagram state={state} /><WaermeKnoten l={state.brennstoff ?? []} /><RunningRuleTiles /></>}
+        {route === "" && <><StoerungsBanner alle={state.stoerungen ?? []} />{verwalter && <UpdateBanner navigate={navigate} />}{verwalter && <Einstieg leer={!(state.sources ?? []).length} navigate={navigate} />}{!a.leer && <Diagram state={state} a={a} />}<WaermeKnoten l={state.brennstoff ?? []} /><RunningRuleTiles /></>}
         {route === "verbraucher" && <VerbraucherPage state={state} />}
         {route === "wp-energiefluss" && <WpEnergieflussPage />}
         {(route === "wp-monitoring" || route === "waermepumpe") && <WpAuswertungPage />}
@@ -178,6 +170,6 @@ function Oberflaeche() {
         </Fehlergrenze>}
         <Meldung m={m} onZu={zu} />
       </main>
-    </div>
+    </div></AusstattungGeber>
   );
 }

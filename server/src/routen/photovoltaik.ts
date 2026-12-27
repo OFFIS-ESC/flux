@@ -134,13 +134,14 @@ function getGemesseneTageswerte(tag: string): { temp: number | null; humidity: n
 
 // Prüft, ob eine Wetter-Quelle (Rolle "weather") mit brauchbarer Konfiguration da ist.
 export function hatWetterQuelle(): boolean {
+  const ort = pvanlagen.getPvStandort(); if (ort && Number.isFinite(ort.lat) && Number.isFinite(ort.lon)) return true; // dann holt FLUX das Wetter dafür
   const wq = getSources().find((s) => s.role === "weather" && s.enabled !== false);
   if (!wq) return false;
   return !!(wq.wetterStationId && wq.wetterStationId.trim()) || (Number.isFinite(wq.wetterLat) && Number.isFinite(wq.wetterLon));
 }
 // Der Wetterdienst liefert Zeiten in UTC, gespeichert wird die Ortszeit.
 const lokaleStunde = (ts: unknown) => { const d = new Date(String(ts)), p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:00`; };
-export async function holeWetterKonfiguriert(tage = 7, persistieren = true, nurWennQuelle = false, rueckblickTage = 1): Promise<any> {
+export async function holeWetterKonfiguriert(tage = 7, persistieren = true, rueckblickTage = 1): Promise<any> {
   const wq = getSources().find((s) => s.role === "weather" && s.enabled !== false);
   let lat: number | undefined, lon: number | undefined, stationId: string | undefined, label: string | undefined;
   if (wq) {
@@ -149,21 +150,15 @@ export async function holeWetterKonfiguriert(tage = 7, persistieren = true, nurW
     lon = Number.isFinite(wq.wetterLon) ? wq.wetterLon : undefined;
     label = wq.label;
   }
-  const hatQuelle = stationId != null || (lat != null && lon != null);
-  // nurWennQuelle (für den automatischen Scheduler): ohne echte Wetter-Quelle NICHT
-  // auf den PV-Standort ausweichen, sondern gar nicht abrufen.
-  if (nurWennQuelle && !hatQuelle) {
-    return { ok: false, error: "Keine Wetter-Quelle konfiguriert", keineQuelle: true, stunden: [] };
-  }
   if (stationId == null && (lat == null || lon == null)) {
-    // Fallback: PV-Standort (nur für manuelle Abfragen/Abwärtskompatibilität).
+    // Ohne eigene Wetterquelle gilt der Standort des Hauses.
     const standort = pvanlagen.getPvStandort();
     if (standort && Number.isFinite(standort.lat) && Number.isFinite(standort.lon)) {
       lat = standort.lat; lon = standort.lon; label = label ?? standort.label;
     }
   }
   if (stationId == null && (lat == null || lon == null)) {
-    return { ok: false, error: "Keine Wetter-Quelle und kein Standort konfiguriert", stunden: [] };
+    return { ok: false, error: "Für die Vorhersage fehlt noch der Standort", keineQuelle: true, stunden: [] };
   }
   const w = await holeWetter(lat ?? 0, lon ?? 0, tage, stationId, rueckblickTage);
   if (w.ok && persistieren && Array.isArray(w.stunden) && w.stunden.length > 0) {
