@@ -1,3 +1,10 @@
+## 772
+
+- Vor einem Update sichert FLUX weiterhin die Datenbank, behält aber nur noch die letzte Sicherung. Ältere im Ordner
+  `sicherungen` entfernt es beim Start selbst.
+- Fünf Videos zu Einrichtung, Strom, Wärme, Energy Sharing und Wasser sind in der README verlinkt.
+- Handbuch: Die Zeile für automatische Updates mit Docker braucht `sudo crontab -e`.
+
 ## 771
 
 - Push-Nachricht bei falscher PIN, unbekannter Karte oder gerade nicht gültiger Berechtigung. Den Kanal wählst du unter
@@ -90,28 +97,4 @@
 - Weitere Ladevorgänge unterwegs lassen sich auf derselben Seite von Hand eintragen, ändern und löschen.
 - *Autarkie und Sonneneinstrahlung* nennt jetzt auch die Ladestunden ohne Sonne und weist darauf hin, wenn evcc
   deutlich mehr geladen hat, als FLUX aufgezeichnet hat.
-
-## 762
-
-**Updates nachts von selbst**
-
-- Unter *Hilfe, Über FLUX* lässt sich einschalten, dass FLUX neue Versionen nachts selbst einspielt, auf Wunsch zu
-  einer anderen Uhrzeit. Vorgabe ist aus.
-- Eingespielt werden nur signierte Versionen, während des Urlaubsmodus keine. Eine gescheiterte Version wird nicht noch
-  einmal von selbst versucht.
-
-**Regeln**
-
-- Eine Regel, die nach Ablauf ihrer Zeit endet oder von Hand gestoppt wird, schaltet nicht sofort wieder ein, wenn ihre
-  Bedingung noch gilt. Sie wartet, bis die Bedingung mindestens zwei Minuten nicht erfüllt war.
-- Einmalige Regeln lösen nach einem Neustart von FLUX nicht noch einmal aus.
-- Eine von Hand gestartete, nicht scharfe Regel bleibt nach einem Neustart als laufend sichtbar und lässt sich stoppen.
-  Das gilt auch für die Regel des Urlaubsmodus.
-
-**Geräte**
-
-- Erreicht der Fahrplan die Wärmepumpe nicht, versucht FLUX es jede Minute wieder, bis zu zwölf Stunden lang oder bis
-  ein späterer Schaltpunkt etwas anderes will.
-- Lüftung und Klimaanlage zeigen keine alten Werte mehr, wenn das Gerät die Verbindung verloren hat oder lange nichts
-  gesendet hat.
 
