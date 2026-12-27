@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { HeizungLive } from "./HeizungLive";
 import { nf } from "./chartUtils";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Seite, Symbol, Weblinks, Werteliste } from "./ui/Bausteine";
 
@@ -38,7 +39,7 @@ interface Werte {
 }
 interface FlowResp { ok: boolean; hatQuelle: boolean; erreichbar?: boolean; serie?: string; werte?: Werte; warmwasser?: WwAnlage }
 interface Kessel { label: string; art: string; kw: number | null; heizung: boolean; warmwasser: boolean }
-interface WwAnlage { kessel?: Kessel | null; speicher: boolean; liter: number | null; vollKwh: number; wpMacht: boolean; erzeuger: Array<{ art: string; label: string; w: number; an: boolean }> }
+interface WwAnlage { kessel?: Kessel[]; speicher: boolean; liter: number | null; vollKwh: number; wpMacht: boolean; erzeuger: Array<{ art: string; label: string; w: number; an: boolean }> }
 
 const WARM = "#e8732c";   // Vorlauf / Wärme (warm)
 const KALT = "#2f73c0";   // Rücklauf / Kältemittel kalt
@@ -251,7 +252,7 @@ export function WpEnergieflussPage() {
   const solDauer = 1.1;
   const flowStyle2: CSSProperties = solarAktiv ? { animation: `wpf-flow ${solDauer * 2}s linear infinite` } : { strokeDashoffset: 0 };
 
-  const kessel = ww?.kessel ?? null, kesselAn = (kessel?.kw ?? 0) > 0, hoehe = kessel ? 680 : 580;
+  const kessel = ww?.kessel?.[0] ?? null, kesselAn = (kessel?.kw ?? 0) > 0, hoehe = kessel ? 680 : 580;
   const schema = (
         <svg ref={svgRef} viewBox={`0 0 1300 ${hoehe}`} className="wpf-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Live-Schema der Wärmepumpe">
         <defs>
@@ -505,12 +506,13 @@ export function WpEnergieflussPage() {
         {w?.uaWperK != null && <text x="676" y="131" className="wpf-xs">UA {w.uaWperK} W/K</text>}
       </svg>
   );
-  const kompakt = <Kompakt w={w} modus={modus} cop={cop} thermW={thermW} elektrW={elektrW} luftW={luftW} umkehr={umkehr} heizAktiv={hausAktiv} wwAktiv={wwAktiv} solarAktiv={solarAktiv} heizstabAktiv={heizstabAktiv}
+  const kompakt = <Kompakt kessel={kessel} w={w} modus={modus} cop={cop} thermW={thermW} elektrW={elektrW} luftW={luftW} umkehr={umkehr} heizAktiv={hausAktiv} wwAktiv={wwAktiv} solarAktiv={solarAktiv} heizstabAktiv={heizstabAktiv}
     farben={{ vl: vlCol, vlOv, rl: rlCol, rlOv }} fluss={flowStyle(true)} fanAn={fanAn} kompAn={kompAn} />;
   const nt = (v: number | null | undefined, e: string, d = 1) => (v == null ? "–" : `${f(v, d)} ${e}`);
   const zeile = (k: string, v: string, hinweis?: string): [string, ReactNode] => [k, <>{v}{hinweis && <span className="ui-neben"> {hinweis}</span>}</>];
   const tau = w?.zeitkonstanteH ?? null;
 
+  if (ohneQuelle) return <HeizungLive onVorfuehrung={() => setDemo(true)} />;
   return (
     <Seite titel="Wärmepumpe live" info={<>
       <p>Das Bild zeigt, wie die Wärmepumpe gerade arbeitet: links die Außeneinheit mit dem Kältekreis, rechts das Haus mit Heizung und Warmwasser. Die Werte kommen alle fünf Sekunden von HeishaMon.</p>
@@ -520,7 +522,6 @@ export function WpEnergieflussPage() {
       {!erreichbar && !demo && <Hinweisbox art="fehler">HeishaMon liefert gerade keine Daten. Zu sehen ist der letzte bekannte Stand.</Hinweisbox>}
       {fehler && !resp && !demo && <Hinweisbox art="fehler">Die Werte konnten nicht geladen werden.</Hinweisbox>}
       {demo && <Hinweisbox>Vorführung mit Beispielwerten, nicht deine Anlage.</Hinweisbox>}
-      {ohneQuelle && <Hinweisbox>Es ist keine Wärmepumpe mit HeishaMon eingerichtet. Die Vorführung zeigt, wie die Ansicht aussieht.</Hinweisbox>}
       <Kennzahlen>
         <Kennzahl label="Betrieb" wert={w ? modus : "–"} neben={w?.kompressorHz ? `Verdichter ${f(w.kompressorHz, 0)} Hz` : undefined} />
         <Kennzahl label="COP jetzt" wert={cop != null ? nf(cop, 1) : "–"} />
@@ -539,7 +540,7 @@ export function WpEnergieflussPage() {
         <Karte titel="Warmwasser" info={<p>Hier stehen die Geräte, die als Warmwassererzeuger eingetragen sind. Die gespeicherte Wärme wird wie auf der Seite Warmwasser berechnet.</p>}>
           <Werteliste zeilen={[w?.wwObenC != null && zeile(w.wwUntenC != null ? "Speicher oben" : "Speicher", nt(w.wwObenC, "°C")), w?.wwUntenC != null && zeile("Speicher unten", nt(w.wwUntenC, "°C")), w?.wwIst != null && zeile("Fühler der Wärmepumpe", nt(w.wwIst, "°C"), w.wwZiel != null ? `Ziel ${f(w.wwZiel, 0)}` : undefined), w?.wwSpeicherKwh != null && zeile("Gespeicherte Wärme", nt(w.wwSpeicherKwh, "kWh")), mitStab && zeile("Heizstab", heizstabAktiv ? wt(w?.heizstabW) : "aus"), mitSolar && zeile("Solarthermie, Pumpe", solarAktiv ? wt(w?.solarThermPumpeW) : "aus"), ...(ww?.erzeuger ?? []).filter((e) => !["heizstab", "solar"].includes(e.art)).map((e) => zeile(e.label, e.an ? "läuft" : "aus"))]} />
         </Karte>
-        {kessel && <Karte titel="Zweiter Wärmeerzeuger"><Werteliste zeilen={[zeile(kessel.label, kessel.kw == null ? "–" : kesselAn ? `${nf(kessel.kw, 1)} kW` : "aus"), zeile("Versorgt", [kessel.heizung && "Heizung", kessel.warmwasser && "Warmwasser"].filter(Boolean).join(" und ") || "–")]} /><p className="ui-neben">Kosten und Vergleich stehen in der <a href="#/waermebilanz">Wärmebilanz</a>.</p></Karte>}
+        {kessel && <Karte titel="Weitere Wärmeerzeuger"><Werteliste zeilen={ww!.kessel!.map((k) => zeile(k.label, k.kw == null ? "–" : k.kw > 0 ? `${nf(k.kw, 1)} kW` : "aus", [k.heizung && "Heizung", k.warmwasser && "Warmwasser"].filter(Boolean).join(" und ")))} />{ww!.kessel!.length > 1 && <p className="ui-neben">Das Schema zeigt davon den ersten.</p>}<p className="ui-neben">Kosten und Vergleich stehen in der <a href="#/waermebilanz">Wärmebilanz</a>.</p></Karte>}
         <Karte titel="Außeneinheit" info={<p>Der Verdichter bringt das Kältemittel auf hohen Druck und hohe Temperatur (Heißgas). Am Wärmetauscher gibt es die Wärme an das Heizwasser ab, am Verdampfer nimmt es neue aus der Außenluft auf. „–“ bedeutet, dass die Wärmepumpe keinen Wert liefert.</p>}>
           <Werteliste zeilen={[zeile("Außentemperatur", nt(w?.aussen, "°C")), zeile("Verdichter", nt(w?.kompressorHz, "Hz", 0), w?.kompressorStrom != null ? `${f(w.kompressorStrom)} A` : undefined), zeile("Lüfter", nt(w?.luefterRpm, "U/min", 0), w?.luefter2Rpm ? `zweiter ${f(w.luefter2Rpm, 0)}` : undefined), zeile("Hochdruck", nt(w?.hochdruck, "kgf/cm²")), zeile("Niederdruck", nt(w?.niederdruck, "kgf/cm²")), zeile("Heißgas", nt(w?.heissgas, "°C")), zeile("Wärmetauscher, Austritt", nt(w?.hexAustritt, "°C")), zeile("Verdampfer, Austritt", nt(w?.verdampferAus, "°C")), zeile("Außenrohr", nt(w?.aussenrohr, "°C")), w?.innenrohr != null && zeile("Innenrohr", nt(w.innenrohr, "°C")), w?.bypass != null && zeile("Bypass, Austritt", nt(w.bypass, "°C")), w?.ipm != null && zeile("Leistungselektronik", nt(w.ipm, "°C"))]} />
         </Karte>
@@ -568,18 +569,18 @@ export function WpEnergieflussPage() {
 
 // Hochkant gezeichnete Kurzfassung für schmale Anzeigen: Luft und Strom oben,
 // Wärmepumpe in der Mitte, Heizung oder Warmwasser unten.
-function Kompakt({ w, modus, cop, thermW, elektrW, luftW, umkehr, heizAktiv, wwAktiv, solarAktiv, heizstabAktiv, farben: c, fluss, fanAn, kompAn }: {
-  w: Werte | null; modus: string; cop: number | null; thermW: number; elektrW: number; luftW: number; umkehr: boolean; heizAktiv: boolean; wwAktiv: boolean; solarAktiv: boolean; heizstabAktiv: boolean;
+function Kompakt({ kessel, w, modus, cop, thermW, elektrW, luftW, umkehr, heizAktiv, wwAktiv, solarAktiv, heizstabAktiv, farben: c, fluss, fanAn, kompAn }: {
+  kessel: Kessel | null; w: Werte | null; modus: string; cop: number | null; thermW: number; elektrW: number; luftW: number; umkehr: boolean; heizAktiv: boolean; wwAktiv: boolean; solarAktiv: boolean; heizstabAktiv: boolean;
   farben: { vl: string; vlOv: string; rl: string; rlOv: string }; fluss: CSSProperties; fanAn: boolean; kompAn: boolean;
 }) {
-  const an = heizAktiv || wwAktiv, T = "var(--c-text)", N = "var(--c-neben)";
+  const kAn = (kessel?.kw ?? 0) > 0, an = heizAktiv || wwAktiv, T = "var(--c-text)", N = "var(--c-neben)";
   const rohr = (d: string, farbe: string, ov: string | null) => <><path d={d} className="wpf-pipe" stroke={farbe} strokeWidth={9} />{ov && <path d={d} className="wpf-flow" stroke={ov} strokeWidth={4} style={fluss} />}</>;
   const pfeil = (x: number, farbe: string, aktiv: boolean, auf = false) => <path d={auf ? `M${x},94 V76 m-7,8 l7,-9 l7,9` : `M${x},72 V92 m-7,-8 l7,9 l7,-9`} fill="none" stroke={aktiv ? farbe : INAKTIV} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />;
   const kasten = (x: number, y: number, b: number, h: number, rand: string) => <rect x={x} y={y} width={b} height={h} rx={12} fill="var(--c-karte)" stroke={rand} strokeWidth={1.8} />;
   const text = (x: number, y: number, s: string, gross = 14, fett = false, farbe = T, anker: "middle" | "start" | "end" = "middle") => <text x={x} y={y} fontSize={gross} fontWeight={fett ? 700 : 400} fill={farbe} textAnchor={anker}>{s}</text>;
   const vlHeiz = "M110,190 V296", rlHeiz = "M150,296 V282 H250 V190", vlWw = "M110,190 V282 H214 V296", rlWw = "M250,296 V190";
   return (
-    <svg viewBox="0 0 360 412" className="wpf-kompakt" role="img" aria-label={`Wärmepumpe: ${modus}, Wärme ${wt(thermW)}, Strom ${wt(elektrW)}`} fontFamily="'Inter Variable', Helvetica, Arial, sans-serif">
+    <svg viewBox={`0 0 360 ${kessel ? 496 : 412}`} className="wpf-kompakt" role="img" aria-label={`Wärmepumpe: ${modus}, Wärme ${wt(thermW)}, Strom ${wt(elektrW)}`} fontFamily="'Inter Variable', Helvetica, Arial, sans-serif">
       {kasten(2, 2, 172, 66, fanAn ? LUFT : "var(--c-bedienrand)")}{text(88, 21, "Außenluft", 13, false, N)}{text(88, 41, `${f(w?.aussen)} °C`, 17, true)}{text(88, 59, fanAn && luftW > 0 ? wt(luftW) : " ", 13, false, N)}
       {kasten(186, 2, 172, 66, kompAn ? STROM : "var(--c-bedienrand)")}{text(272, 21, "Strom", 13, false, N)}{text(272, 41, wt(elektrW), 17, true)}{text(272, 59, w?.kompressorStrom ? `${f(w.kompressorStrom)} A` : " ", 13, false, N)}
       {pfeil(88, LUFT, fanAn && luftW > 0, umkehr)}{pfeil(272, STROM, kompAn)}
@@ -592,6 +593,8 @@ function Kompakt({ w, modus, cop, thermW, elektrW, luftW, umkehr, heizAktiv, wwA
       {text(180, 258, `${f(w?.durchfluss)} l/min`, 13, false, N)}
       {kasten(2, 300, 172, 108, heizAktiv ? c.vl : "var(--c-bedienrand)")}{text(88, 321, "Heizung", 13, false, N)}{text(88, 345, heizAktiv ? wt(thermW) : "aus", 19, true)}{text(88, 370, `Raum ${f(w?.raum)} °C`, 14)}{text(88, 392, w?.vorlaufZiel != null ? `Vorlaufziel ${f(w.vorlaufZiel, 0)} °C` : " ", 13, false, N)}
       {kasten(186, 300, 172, 108, wwAktiv ? c.vl : "var(--c-bedienrand)")}{text(272, 321, "Warmwasser", 13, false, N)}{text(272, 345, wwAktiv ? wt(thermW) : `${f(w?.wwObenC ?? w?.wwIst)} °C`, 19, true)}{text(272, 370, wwAktiv ? `${w?.wwUntenC != null ? "oben " : ""}${f(w?.wwObenC ?? w?.wwIst)} °C` : w?.wwUntenC != null ? `unten ${f(w.wwUntenC)} °C` : " ", 14)}{text(272, 392, heizstabAktiv ? `Heizstab ${wt(w?.heizstabW)}` : solarAktiv ? "Solarthermie läuft" : " ", 13, false, heizstabAktiv ? "var(--c-warnung)" : N)}
+      {kessel && <>{kessel.heizung && rohr("M88,432 V412", kAn ? WARM : INAKTIV, kAn ? "#ffd9b0" : null)}{kessel.warmwasser && rohr("M272,432 V412", kAn ? WARM : INAKTIV, kAn ? "#ffd9b0" : null)}
+        {kasten(2, 434, 356, 60, kAn ? WARM : "var(--c-bedienrand)")}{text(18, 459, kessel.label, 14, false, N, "start")}{text(18, 481, [kessel.heizung && "Heizung", kessel.warmwasser && "Warmwasser"].filter(Boolean).join(" und "), 13, false, N, "start")}{text(342, 471, kessel.kw == null ? "–" : kAn ? `${nf(kessel.kw, 1)} kW` : "aus", 19, true, T, "end")}</>}
     </svg>
   );
 }

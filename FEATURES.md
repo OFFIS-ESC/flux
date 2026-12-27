@@ -92,12 +92,14 @@ Hardware verifiziert werden.
 
 - Quellenrolle „Brennstoffzähler“ für Erdgas, Flüssiggas, Heizöl, Pellets und Fernwärme
 - Vier Messwege: Zähler, Füllstand, Laufzeit des Kessels, Ablesung von Hand (nach Außentemperatur auf Tage verteilt)
-- Gas- und Fernwärmeverträge je Zeitraum mit Brennwert, Zustandszahl, Grund- und Leistungspreis
+- Gas- und Fernwärmeverträge je Zeitraum mit Brennwert, Zustandszahl, Grund- und Leistungspreis,
+  Sofort- und Neukundenbonus
 - Lieferungen mit Durchschnittspreis des Lagers, Vorrat und Reichweite
 - Wärmebilanz je Tag, Monat, Jahr und Heizsaison: Wärme, Kosten, Preis je kWh Wärme und CO₂ aller Erzeuger;
   eigener Strom zählt mit der entgangenen Einspeisevergütung
 - Rückblick mit Herkunft der Wärme, Energiekosten und CO₂ insgesamt
 - Kachel, eigener Knoten in der Gesamtansicht, zweiter Erzeuger in der Liveansicht der Wärmepumpe
+- Liveansicht der Heizung auch für Häuser ohne Wärmepumpe: alle Erzeuger, Heizung und Warmwasserspeicher
 - Regelgrößen Wärmepreis Wärmepumpe, Wärmepreis Brennstoff und Preisvorteil, für den Wechsel zwischen beiden
 - Sensoren für Home Assistant (Leistung, Kosten, Vorrat, Gaszähler)
 

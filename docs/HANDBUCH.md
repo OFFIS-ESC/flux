@@ -115,8 +115,10 @@ eingreifen und benachrichtigen:
 Rolle „Brennstoffzähler“. Den Verbrauch liefert ein Zähler, ein Füllstand, die Laufzeit des
 Kessels oder die Ablesung von Hand. Unter *Wärme, Brennstofftarif* stehen Verträge, Lieferungen
 und Ablesungen. Die *Wärmebilanz* vergleicht alle Erzeuger nach Wärme, Kosten und CO₂. Eigener
-Strom der Wärmepumpe zählt dort mit der entgangenen Einspeisevergütung. Beide Seiten erscheinen,
-sobald ein Brennstoffzähler angelegt ist. In Regeln lässt sich mit dem Preisvorteil der
+Strom der Wärmepumpe zählt dort mit der entgangenen Einspeisevergütung. Die Wärmebilanz
+erscheint, sobald es einen Wärmeerzeuger gibt, der Brennstofftarif mit dem ersten
+Brennstoffzähler. Häuser ohne Wärmepumpe zeigen unter *Wärme, Liveansicht* ihre
+Kessel, Heizung und Warmwasser. In Regeln lässt sich mit dem Preisvorteil der
 Wärmepumpe zwischen beiden Erzeugern wechseln.
 
 **Wasserverbrauch.** Neben Strom kann der **Hauswasserzähler** eingebunden werden

@@ -17,14 +17,14 @@ import { isoLokal, plusTage, useZeitraum } from "./ui/zeitraum";
 // Wärme aus allen Erzeugern: Woher kam sie, was hat sie gekostet, wer ist günstiger?
 export interface BilanzZeile {
   id: string; art: string; label: string; brennstoff: boolean; einheit: string; geschaetzt: boolean; waermeGemessen: boolean; ein: number; menge: number; waerme: number | null; ww: number | null;
-  kosten: number | null; grund: number; wartung: number; co2Kg: number; netzKwh: number; netzKosten: number; eigenKwh: number; eigenKosten: number; preisCt: number | null;
+  kosten: number | null; grund: number; bonus: number; wartung: number; co2Kg: number; netzKwh: number; netzKosten: number; eigenKwh: number; eigenKosten: number; preisCt: number | null;
 }
-interface Punkt_ { k: string; je: Record<string, { waerme: number | null; kosten: number | null; co2Kg: number; ein: number }>; grund: number }
+interface Punkt_ { k: string; je: Record<string, { waerme: number | null; kosten: number | null; co2Kg: number; ein: number }>; grund: number; bonus: number }
 export interface Bilanz { raster: "tag" | "monat"; zeilen: BilanzZeile[]; verlauf: Punkt_[]; streu: Array<{ id: string; punkte: Array<{ tag: string; t: number; kwh: number }> }> }
 export const farbe = (z: { art: string }) => WAERME_FARBEN[z.art] ?? WAERME_FARBEN.sonstig;
 export const eur = (n: number, nk = 2) => `${nf(n, nk)} €`;
 const kwh = (n: number) => `${nf(n, n < 100 ? 1 : 0)} kWh`, kg = (n: number) => (n >= 1000 ? `${nf(n / 1000, 1)} t` : `${nf(n, n < 10 ? 1 : 0)} kg`);
-const GRUND = "#a9b4ba", MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+const GRUND = "#a9b4ba", BONUS = "#3f8f3a", MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 
 export function useBilanz(von: string, bis: string, raster: "tag" | "monat", aktiv = true): { d: Bilanz | null; fehler: boolean } {
   const key = `${von}|${bis}|${raster}`, [s, setS] = useState<{ key: string; d: Bilanz | null; fehler: boolean } | null>(null);
@@ -36,7 +36,7 @@ export function WaermebilanzPage() {
   const z = useZeitraum(["tag", "monat", "jahr", "saison"], "monat"), tag = z.modus === "tag", raster = z.modus === "jahr" || z.modus === "saison" ? "monat" : "tag", { d, fehler } = useBilanz(z.von, z.bis, raster);
   const [st, setSt] = useState<BrennstoffStand | null>(null), [aus, schalte] = useAusblenden();
   useEffect(() => { fetch("api/brennstoff").then((r) => (r.ok ? r.json() : null)).then(setSt).catch(() => {}); }, []);
-  const l = d?.zeilen ?? [], v = d?.verlauf ?? [], bs = l.filter((x) => x.brennstoff), summe = (f: (x: BilanzZeile) => number) => l.reduce((n, x) => n + f(x), 0), waerme = summe((x) => x.waerme ?? 0), kosten = summe((x) => x.kosten ?? 0), grund = summe((x) => x.grund), wartung = summe((x) => x.wartung), ww = summe((x) => x.ww ?? 0), ohnePreis = bs.filter((x) => x.ein > 0 && x.kosten == null);
+  const l = d?.zeilen ?? [], v = d?.verlauf ?? [], bs = l.filter((x) => x.brennstoff), summe = (f: (x: BilanzZeile) => number) => l.reduce((n, x) => n + f(x), 0), waerme = summe((x) => x.waerme ?? 0), kosten = summe((x) => x.kosten ?? 0), grund = summe((x) => x.grund), wartung = summe((x) => x.wartung), bonus = summe((x) => x.bonus), ww = summe((x) => x.ww ?? 0), ohnePreis = bs.filter((x) => x.ein > 0 && x.kosten == null);
   const titel = (i: number) => (raster === "monat" ? monatText(v[i].k) : datum(v[i].k)), ticks = v.map((p, i) => ({ i, l: raster === "monat" ? MONATE[Number(p.k.slice(5)) - 1] : `${Number(p.k.slice(8))}.` })).filter((_, i) => i % (raster === "monat" ? 2 : 7) === 0);
   const mitWaerme = l.filter((x) => x.waerme != null), mitPreis = l.filter((x) => x.preisCt != null), rows = l.filter((x) => !aus.has(x.id)), geschaetzt = l.some((x) => x.geschaetzt || (x.brennstoff && !x.waermeGemessen));
   const legende = (r: BilanzZeile[], mehr: Array<{ id: string; label: string; farbe: string }> = []) => <Legende aus={aus} onToggle={schalte} eintraege={[...r.map((x) => ({ id: x.id, label: x.label, farbe: farbe(x) })), ...mehr]} />;
@@ -51,7 +51,7 @@ export function WaermebilanzPage() {
         {ohnePreis.length > 0 && <Hinweisbox>Für {ohnePreis.map((x) => x.label).join(" und ")} fehlt noch der Preis, deshalb fehlen dort die Kosten. {darfSeite("brennstofftarif") && <a href="#/brennstofftarif">Preis eintragen</a>}</Hinweisbox>}
         <Kennzahlen>
           <Kennzahl label="Wärme" wert={kwh(waerme)} neben={ww > 0 ? `davon ${kwh(ww)} für Warmwasser` : undefined} />
-          <Kennzahl label="Kosten" wert={eur(kosten + grund + wartung)} neben={grund + wartung > 0 ? `davon ${eur(grund + wartung)} ${wartung > 0 ? "Grundpreis und Wartung" : "Grundpreis"}` : undefined} />
+          <Kennzahl label="Kosten" wert={eur(kosten + grund + wartung - bonus)} neben={[grund + wartung > 0 && `davon ${eur(grund + wartung)} ${wartung > 0 ? (grund > 0 ? "Grundpreis und Wartung" : "Wartung") : "Grundpreis"}`, bonus > 0 && `abzüglich ${eur(bonus)} Bonus`].filter(Boolean).join(", ") || undefined} />
           <Kennzahl label="Preis der Wärme" wert={(() => { const w = mitPreis.reduce((n, x) => n + x.waerme!, 0); return w > 0 ? nf(mitPreis.reduce((n, x) => n + x.waerme! * x.preisCt!, 0) / w, 1) : "–"; })()} einheit="ct/kWh" neben="ohne Grundpreis" />
           <Kennzahl label="CO₂" wert={kg(summe((x) => x.co2Kg))} />
         </Kennzahlen>
@@ -61,6 +61,7 @@ export function WaermebilanzPage() {
             <tbody>{l.map((x) => <tr key={x.id}><th scope="row"><Punkt farbe={farbe(x)} />{x.label}</th><td>{x.brennstoff && x.einheit !== "kWh" ? `${nf(x.menge, x.menge < 100 ? 1 : 0)} ${x.einheit}` : kwh(x.ein)}{!x.brennstoff && " Strom"}</td><td>{x.waerme == null ? "unbekannt" : kwh(x.waerme)}</td><td>{x.kosten == null ? "–" : eur(x.kosten)}</td><td>{x.preisCt == null ? "–" : `${nf(x.preisCt, 1)} ct`}</td><td>{kg(x.co2Kg)}</td></tr>)}</tbody>
           </table></div>
           {l.filter((x) => !x.brennstoff && x.eigenKwh > 0.05).map((x) => <p key={x.id} className="ui-neben">{x.label}: {kwh(x.netzKwh)} aus dem Netz für {eur(x.netzKosten)}, {kwh(x.eigenKwh)} eigener Strom, bewertet mit {eur(x.eigenKosten)}.</p>)}
+          {l.some((x) => !x.brennstoff && x.waerme == null) && <p className="ui-neben">{l.filter((x) => !x.brennstoff && x.waerme == null).map((x) => x.label).join(" und ")}: Ohne Wärmezähler ist nur der Strom bekannt, nicht die gelieferte Wärme.</p>}
           {geschaetzt && <p className="ui-neben">{l.some((x) => x.geschaetzt) ? `${l.filter((x) => x.geschaetzt).map((x) => x.label).join(" und ")}: Verbrauch geschätzt.` : ""} {l.some((x) => x.brennstoff && !x.waermeGemessen) ? "Die Wärme aus Brennstoff ist mit dem Nutzungsgrad berechnet." : ""}</p>}</>}
         </Karte>
         {tag ? bs.map((x) => <Tagesverlauf key={x.id} x={x} tag={z.von} messung={st?.zaehler.find((q) => q.id === x.id)?.messung} />) : l.length > 0 && <>
@@ -69,8 +70,8 @@ export function WaermebilanzPage() {
             {legende(mitWaerme)}
           </Karte>
           <Karte titel="Was hat sie gekostet" zusatz={`Euro ${raster === "monat" ? "je Monat" : "je Tag"}`} rechts={<ChartDownloadButton dateiname="waerme-kosten" />}>
-            <BalkenDiagramm beschreibung="Kosten der Wärme je Erzeuger" anzahl={v.length} einheit="€" summe xMitte xTicks={ticks} titel={titel} balken={[...rows.filter((x) => x.kosten != null).map((x) => ({ id: x.id, label: x.label, farbe: farbe(x), schraffiert: x.geschaetzt, werte: jeZeile((j) => j.kosten)(x) })), ...(grund > 0 && !aus.has("grund") ? [{ id: "grund", label: "Grundpreis", farbe: GRUND, werte: v.map((p) => p.grund) }] : [])]} />
-            {legende(l.filter((x) => x.kosten != null), grund > 0 ? [{ id: "grund", label: "Grundpreis", farbe: GRUND }] : [])}
+            <BalkenDiagramm beschreibung="Kosten der Wärme je Erzeuger" anzahl={v.length} einheit="€" summe xMitte xTicks={ticks} titel={titel} balken={[...rows.filter((x) => x.kosten != null).map((x) => ({ id: x.id, label: x.label, farbe: farbe(x), schraffiert: x.geschaetzt, werte: jeZeile((j) => j.kosten)(x) })), ...(grund > 0 && !aus.has("grund") ? [{ id: "grund", label: "Grundpreis", farbe: GRUND, werte: v.map((p) => p.grund) }] : [])]} unten={bonus > 0 && !aus.has("bonus") ? [{ id: "bonus", label: "Bonus", farbe: BONUS, werte: v.map((p) => p.bonus) }] : []} vorzeichen />
+            {legende(l.filter((x) => x.kosten != null), [...(grund > 0 ? [{ id: "grund", label: "Grundpreis", farbe: GRUND }] : []), ...(bonus > 0 ? [{ id: "bonus", label: "Bonus", farbe: BONUS }] : [])])}
           </Karte>
           {mitPreis.length > 0 && <Karte titel="Welcher Erzeuger ist günstiger" zusatz="ct je kWh Wärme" info={<p>Ohne Grundpreis und Wartung. An Tagen mit sehr wenig Wärme bleibt die Linie unterbrochen, dort schwankt der Preis zufällig.</p>} rechts={<ChartDownloadButton dateiname="waermepreis" />}>
             <BalkenDiagramm beschreibung="Preis je Kilowattstunde Wärme" anzahl={v.length} einheit="ct/kWh" nk={1} xMitte xTicks={ticks} titel={titel} linien={mitPreis.filter((x) => !aus.has(x.id)).map((x) => ({ id: x.id, label: x.label, farbe: farbe(x), werte: v.map((p) => { const j = p.je[x.id]; return j?.waerme != null && j.kosten != null && j.waerme > 0.5 ? (100 * j.kosten) / j.waerme : null; }) }))} />

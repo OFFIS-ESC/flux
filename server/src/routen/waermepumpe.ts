@@ -77,6 +77,13 @@ router.get("/api/heishamon/control", (_req, res) => {
   });
 });
 
+function raumTemperatur(): { mittel: number | null; anzahl: number } {
+  try {
+    const werte = (getAllHubSubDevices() as any[]).filter((d) => d.kind === "temperature" && !/au(ss|ß)en|outdoor|garten|terrasse|balkon|wetter/.test(`${d.name ?? ""} ${d.room ?? ""}`.toLowerCase())).map((d) => d.wert).filter((w): w is number => typeof w === "number" && w > 0 && w < 45);
+    return { mittel: werte.length ? Math.round((werte.reduce((x, y) => x + y, 0) / werte.length) * 10) / 10 : null, anzahl: werte.length };
+  } catch { return { mittel: null, anzahl: 0 }; } // Homematic optional
+}
+
 // --- Live-Momentaufnahme der WP-Werte für die Energiefluss-Visualisierung ---
 // Liefert eine kompakte Momentaufnahme aller für die animierte Darstellung
 // benötigten HeishaMon-Werte (aus der rohen, im Speicher gehaltenen Antwort).
@@ -105,19 +112,7 @@ router.get("/api/waermepumpe/flow", (_req, res) => {
 
   // Repräsentative Raumtemperatur = Mittel über alle Innentemperatur-Sensoren
   // (Homematic IP). Außensensoren werden über Name/Raum ausgeschlossen.
-  let raumMittel: number | null = null, raumAnzahl = 0;
-  try {
-    const werte: number[] = [];
-    for (const dev of getAllHubSubDevices() as any[]) {
-      if (dev.kind !== "temperature") continue;
-      const name = `${dev.name ?? ""} ${dev.room ?? ""}`.toLowerCase();
-      if (/au(ss|ß)en|outdoor|garten|terrasse|balkon|wetter/.test(name)) continue;
-      const w = typeof dev.wert === "number" ? dev.wert : null;
-      if (w != null && w > 0 && w < 45) werte.push(w);
-    }
-    raumAnzahl = werte.length;
-    if (werte.length) raumMittel = Math.round((werte.reduce((a, b) => a + b, 0) / werte.length) * 10) / 10;
-  } catch { /* Homematic optional */ }
+  const { mittel: raumMittel, anzahl: raumAnzahl } = raumTemperatur();
 
   const aussen = v("Outside_Temp");
 
@@ -209,7 +204,7 @@ router.get("/api/waermepumpe/flow", (_req, res) => {
     hatQuelle: true,
     erreichbar: getLastRead(wp.id) != null,
     serie: wp.heishaSerie ?? "J",
-    warmwasser: { kessel: kesselLive(), speicher: tank.da, liter: tank.liter, vollKwh: tank.vollKwh, wpMacht: geraete.some((g) => g.id === wp.id), erzeuger: andere },
+    warmwasser: { kessel: kesselListe(), speicher: tank.da, liter: tank.liter, vollKwh: tank.vollKwh, wpMacht: geraete.some((g) => g.id === wp.id), erzeuger: andere },
     werte: {
       aussen,
       vorlauf, ruecklauf,
@@ -616,12 +611,19 @@ router.get("/api/waermepumpe/kpi", (req, res) => {
 });
 
 // Warmwasser-Kennzahlen über einen Zeitraum (Erzeugungsarten WP/Heizstab/Solar).
-// Zweiter Wärmeerzeuger fürs Schema: der erste Brennstoffzähler mit seinem Kessel.
-function kesselLive() {
-  const z = brennstoffZaehler(getSources())[0], l = z && brennstoffLive(powerOf).find((x) => x.id === z.id); if (!z || !l) return null;
-  const e = erzeuger(getSources()).find((x) => x.id === z.src.bsErzeuger);
-  return { label: z.label, art: z.art, kw: l.kw, heizung: !e || e.auchHeizung, warmwasser: !!e || Number(z.src.bsWwAnteil) > 0 };
+// Alle Brennstoffzähler mit ihrem Kessel, für die Liveansichten.
+function kesselListe() {
+  const l = brennstoffLive(powerOf), erz = erzeuger(getSources());
+  return brennstoffZaehler(getSources()).flatMap((z) => { const x = l.find((q) => q.id === z.id); if (!x) return []; const e = erz.find((q) => q.id === z.src.bsErzeuger); return [{ id: z.id, erzeuger: z.src.bsErzeuger || null, label: getSources().find((s) => s.id === z.src.bsErzeuger)?.label ?? z.label, art: z.art, kw: x.kw, heuteKosten: x.heuteKosten, heizung: !e || e.auchHeizung, warmwasser: !!e || Number(z.src.bsWwAnteil) > 0 }]; });
 }
+// Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon: alle Erzeuger, Speicher und Temperaturen.
+router.get("/api/waerme/live", (_req, res) => {
+  const quellen = getSources(), kessel = kesselListe(), belegt = new Set(kessel.map((k) => k.erzeuger)), ww = db.getLatestWarmwasser(), t = speicher(quellen), jetzt = new Date(), z = (n: number) => String(n).padStart(2, "0"), tag = `${jetzt.getFullYear()}-${z(jetzt.getMonth() + 1)}-${z(jetzt.getDate())}`;
+  const geraete = erzeuger(quellen).filter((g) => g.aktiv && !belegt.has(g.id)).map((g) => { const w = Math.round(powerOf(g.id)); return { id: g.id, label: quellen.find((s) => s.id === g.id)?.label ?? ARTEN[g.art].label, art: g.art, w, an: w > g.abW, heizung: g.auchHeizung || g.art === "wp", warmwasser: true }; });
+  const wetter = (db.getWetterStunden(`${tag}T00:00`, `${tag}T${z(jetzt.getHours())}:59`) as any[]).filter((r) => r?.temperature != null).pop();
+  let kwh: number | null = null; try { kwh = aktuelleSpeicherWaerme().kwh; } catch { /* ohne Speicher */ }
+  res.json({ ok: true, kessel, geraete, aussen: wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh } : null });
+});
 router.get("/api/warmwasser/kpi", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;
   const von = typeof req.query.von === "string" && rx.test(req.query.von) ? req.query.von : isoToday();

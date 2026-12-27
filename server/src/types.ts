@@ -687,6 +687,9 @@ export interface BrennstoffWerte {
   anschlussKw: number;
   brennwert: number;          // kWh/m³ (Gas)
   zustandszahl: number;       // (Gas)
+  sofortbonus: number;        // €, verteilt auf die ersten 365 Tage ab gueltigAb, wie beim Stromtarif
+  neukundenbonus: number;     // €, ebenso
+  anbieterName?: string;
 }
 
 export interface Periode<T> {

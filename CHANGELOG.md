@@ -2,6 +2,17 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v768
+
+- Die *Wärmebilanz* erscheint jetzt auch ohne Brennstoffzähler, sobald es einen Wärmeerzeuger gibt, etwa eine Wärmepumpe.
+  Der Rückblick zeigt „Woher kam die Wärme“ ab zwei Erzeugern.
+- Gas- und Fernwärmevertrag kennen Anbieter, Sofort- und Neukundenbonus. Boni zählen wie beim Strom anteilig im ersten Jahr.
+- Häuser ohne Wärmepumpe haben eine eigene Liveansicht mit allen Erzeugern, Heizung und Warmwasser. Seiten, die eine
+  Wärmepumpe brauchen, erscheinen dort nicht mehr im Menü.
+- Die Kurzfassung der Liveansicht am Handy zeigt den zweiten Wärmeerzeuger, mehrere Kessel stehen alle in der Liste.
+- Bei Gas-, Öl- und Fernwärmegeräten steht in den Quellen, welcher Brennstoffzähler dazugehört.
+- Gaszähler aus Home Assistant werden als Brennstoffzähler vorgeschlagen. Das Beispielhaus hat einen Pelletofen.
+
 ## v767
 
 **Gas, Öl, Pellets und Fernwärme**

@@ -276,7 +276,7 @@ export function loadWasserPerioden(): WasserPeriode[] {
 }
 
 // Verträge für Leitungsenergie. Vorgabe sind übliche Umrechnungswerte und ein noch leerer Preis.
-const BRENNSTOFF_LEER = { arbeitspreisCt: 0, grundpreisMonat: 0, leistungspreisJahr: 0, anschlussKw: 0, brennwert: 11.2, zustandszahl: 0.95 };
+const BRENNSTOFF_LEER = { arbeitspreisCt: 0, grundpreisMonat: 0, leistungspreisJahr: 0, anschlussKw: 0, brennwert: 11.2, zustandszahl: 0.95, sofortbonus: 0, neukundenbonus: 0 };
 export function loadBrennstoffPerioden(art: "gas" | "fernwaerme"): BrennstoffPeriode[] {
   const l = getSetting(`${art}Perioden`) ? loadPerioden<BrennstoffPeriode>(`${art}Perioden`) : null;
   return l?.length ? l.map((p) => ({ ...p, werte: { ...BRENNSTOFF_LEER, ...p.werte } })) : [{ gueltigAb: MIN_DATE, werte: { ...BRENNSTOFF_LEER } }];

@@ -58,6 +58,7 @@ function quellen(): SourceConfig[] {
     ...STECKDOSEN.map((s, i) => q(s.id, s.name, "consumer", "steckdosen", dose(i), { switchable: true, icon: s.icon, room: s.raum })),
     q("demo_tank", "Warmwasserspeicher", "waterTank", "tank", [f("temperature", "oben", "Temperatur oben", "°C"), f("temperature", "unten", "Temperatur unten", "°C")], { intervalSec: 30, speicherLiter: 300, fuehlerObenPct: 85, fuehlerUntenPct: 30 }),
     q("demo_wasser", "Wasserzähler", "water", "wasser", [f("info", "main.value", "Zählerstand", "m³")], { intervalSec: 30 }),
+    q("demo_ofen", "Pelletofen", "brennstoff", "", [], { bsArt: "pellets", bsMessung: "hand", bsWwAnteil: 0, bsWartungJahr: 90 }),
     ...NACHBARN.map((n) => q(n.id, n.name, "grid42cEmu", "", [], { emuProfile: "H25", jahresverbrauch: n.kwh, intervalSec: 30 })),
     q("demo_wetter", "Wetter", "weather", "", [], { wetterLat: ORT.lat, wetterLon: ORT.lon }),
     q("demo_co2", "CO₂ im Netzstrom", "entsoe", "", [], { entsoeToken: "demo" }),
@@ -66,6 +67,10 @@ function quellen(): SourceConfig[] {
 function einstellungen(): void {
   db.saveSources(quellen());
   db.saveSettings({ tarifMode: "dyn", anbieterName: "Musterstrom", strompreis: 0.32, grundgebuehrMonat: 6, messstelleEuroJahr: 40, beschaffung: 1.8, netzentgeltStandard: 8.6, netzentgeltHoch: 13.4, netzentgeltNiedrig: 2.6, paragraf14aModul1Aktiv: true, paragraf14aAktiv: true, einspeiseverguetung: 0.08 });
+  // Pelletofen: Lieferungen und Ablesungen des letzten Jahres, wie sie jemand von Hand einträgt
+  const vor = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  for (const [n, menge, betrag] of [[395, 1200, 432], [100, 900, 297]]) db.saveLieferung({ art: "pellets", tag: vor(n), menge, betrag });
+  for (const [n, stand] of [[394, 1200], [300, 760], [200, 420], [101, 330], [40, 1010], [3, 800]]) db.saveAblesung("demo_ofen", vor(n), stand);
   db.saveAbnehmer(db.loadAbnehmer().map((a) => ({ ...a, verguetung: 0.12, quote: 50 })));
   db.setSettingRaw("pvStandort", JSON.stringify(ORT));
   db.setSettingRaw("pvAnlagen", JSON.stringify(DACH.map((d) => ({ id: `anlage_${d.feld}`, name: d.name, sourceIds: [d.id], strings: [{ id: `string_${d.feld}`, nr: 1, moduleCount: d.module, moduleWp: d.wp, azimuth: d.azimut, tilt: d.neigung }] }))));

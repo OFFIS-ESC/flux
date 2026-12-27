@@ -187,7 +187,7 @@ export function schlageVor(alle: HaEntitaet[]): Vorschlag[] {
   const out: Vorschlag[] = [];
   for (const [schluessel, l] of gruppen) {
     const name = l[0].geraet ?? l[0].name, raum = l.find((e) => e.raum)?.raum ?? null, sensor = l.filter((e) => e.id.startsWith("sensor."));
-    const leistung = sensor.filter((e) => e.klasse === "power"), energie = sensor.filter((e) => e.klasse === "energy" && e.zaehler), soc = sensor.find((e) => e.klasse === "battery"), wasser = sensor.find((e) => e.klasse === "water" && e.zaehler), schalter = l.find((e) => e.schaltbar);
+    const leistung = sensor.filter((e) => e.klasse === "power"), energie = sensor.filter((e) => e.klasse === "energy" && e.zaehler), soc = sensor.find((e) => e.klasse === "battery"), wasser = sensor.find((e) => e.klasse === "water" && e.zaehler), gas = sensor.find((e) => e.klasse === "gas" && e.zaehler && /^m(³|3)$/.test(e.einheit)), schalter = l.find((e) => e.schaltbar);
     const text = (e: HaEntitaet) => `${e.id} ${e.name.replace(name, "")}`, such = (x: HaEntitaet[], r: RegExp) => x.find((e) => r.test(text(e))), alles = `${name} ${l.map((e) => e.id).join(" ")}`;
     const EIN = /import|bezug|consum|verbrauch|from_grid|eingang/i, AUS = /export|einspeis|return|to_grid|feed|ausgang/i, LADEN = /(?<!ent)gelad|(?<!ent|dis)lad(e|ung)|(?<!dis)charg/i, ENTLADEN = /entlad|discharg/i;
     const f = (metric: string, jsonPath: string, label: string, unit: string) => ({ metric, jsonPath, label, unit, valueType: "number" }) as SourceConfig["fields"][number], P = leistung[0], felder: SourceConfig["fields"] = []; let rolle = "", rolleText = "", hinweis: string | undefined;
@@ -204,14 +204,15 @@ export function schlageVor(alle: HaEntitaet[]): Vorschlag[] {
     } else if (P || energie.length) {
       rolle = "consumer"; rolleText = "Verbraucher"; const e = energie.find((x) => !/today|heute|daily|tag|yesterday|gestern/i.test(text(x))) ?? energie[0]; if (P) felder.push(f("power", P.id, "Leistung", "W")); if (e) felder.push(f("energyTotal", e.id, "Energie gesamt", "kWh"));
     } else if (wasser) { rolle = "water"; rolleText = "Wasserzähler"; felder.push(f("info", wasser.id, "Zählerstand", "m³")); }
+    else if (gas) { rolle = "brennstoff"; rolleText = "Gaszähler"; felder.push(f("info", gas.id, "Zählerstand", "m³")); hinweis = "Den Gaspreis trägst du danach unter Wärme, Brennstofftarif ein."; }
     else {
       const w = sensor.filter((e) => e.einheit && e.klasse !== "battery" && e.klasse !== "signal_strength").slice(0, 6); if (!w.length && !schalter) continue;
       rolle = "helper"; rolleText = schalter ? "Schalter" : "Sensor"; for (const e of w) felder.push(f(e.klasse === "temperature" ? "temperature" : "info", e.id, e.name.replace(name, "").trim() || e.name, e.einheit));
     }
     out.push({ schluessel, name, raum, rolle, rolleText, hinweis, werte: [...felder.map((x) => { const e = alle.find((y) => y.id === x.jsonPath); return e ? `${x.label} ${e.wert} ${e.einheit}`.trim() : x.label; }), ...(schalter && rolle !== "grid" ? [`schaltbar, gerade ${schalter.wert === "on" ? "an" : schalter.wert === "off" ? "aus" : "nicht verfügbar"}`] : [])],
-      quelle: { label: name, role: rolle as SourceConfig["role"], connection: "homeassistant", url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: felder, ...(rolle === "acBattery" ? { acModel: "generic" } : {}), ...(raum && ["consumer", "acBattery"].includes(rolle) ? { room: raum } : {}), ...(schalter && rolle !== "grid" ? { switchable: true, haSchalter: schalter.id } : {}) } });
+      quelle: { label: name, role: rolle as SourceConfig["role"], connection: "homeassistant", url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: felder, ...(rolle === "brennstoff" ? { bsArt: "gas" as const, bsMessung: "zaehler" as const } : {}), ...(rolle === "acBattery" ? { acModel: "generic" } : {}), ...(raum && ["consumer", "acBattery"].includes(rolle) ? { room: raum } : {}), ...(schalter && rolle !== "grid" ? { switchable: true, haSchalter: schalter.id } : {}) } });
   }
-  const rang = ["grid", "pv", "acBattery", "consumer", "water", "helper"]; return out.sort((a, b) => rang.indexOf(a.rolle) - rang.indexOf(b.rolle) || a.name.localeCompare(b.name, "de"));
+  const rang = ["grid", "pv", "acBattery", "consumer", "water", "brennstoff", "helper"]; return out.sort((a, b) => rang.indexOf(a.rolle) - rang.indexOf(b.rolle) || a.name.localeCompare(b.name, "de"));
 }
 
 export function speichereEingang(neu: Partial<EinKonfig>): { ok: boolean; error?: string } {

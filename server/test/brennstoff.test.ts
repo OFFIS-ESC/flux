@@ -79,3 +79,11 @@ test("Gaszähler: Leistung stimmt auch, wenn der Zähler nur alle paar Sekunden 
   nahe(B.brennstoffLive(() => 0, t).find((x) => x.id === "live")!.kw, 2.2 * 11.2 * 0.95, 4);
   nahe(B.brennstoffLive(() => 0, t + 200_000).find((x) => x.id === "live")!.kw, 0); P.setSources([]);
 });
+
+test("Boni: ein Jahr lang anteilig ab Beginn des Zeitraums, nur beim ersten Zähler, nicht im Wärmepreis", () => {
+  db.saveBrennstoffPerioden("gas", [{ gueltigAb: "2024-01-01", werte: { arbeitspreisCt: 10, grundpreisMonat: 31, brennwert: 10, zustandszahl: 1, sofortbonus: 100, neukundenbonus: 265 } as any }]);
+  const l = [q("b1", { bsArt: "gas" }), q("b2", { bsArt: "gas" })]; for (const id of ["b1", "b2"]) for (const t of ["2024-01-01", "2024-12-30", "2024-12-31"]) db.addBrennstoff(`${t}T12:00`, id, 1, null);
+  const b = (id: string, a: string, e: string) => W.waermebilanz(a, e, l).find((x) => x.id === id)!;
+  nahe(b("b1", "2024-01-01", "2024-12-31").bonus, 365); nahe(b("b1", "2024-12-30", "2024-12-30").bonus, 1); nahe(b("b1", "2024-12-31", "2024-12-31").bonus, 0); nahe(b("b2", "2024-01-01", "2024-01-31").bonus, 0);
+  nahe(b("b1", "2024-01-01", "2024-01-01").preisCt, 10 / 0.9);
+});

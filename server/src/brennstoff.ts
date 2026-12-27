@@ -44,6 +44,11 @@ export function kwhJe(z: Zaehler, v: BrennstoffWerte | null): number {
   if (z.art === "gas") return positiv(z.src.bsKwhJe) ?? (v?.brennwert ?? 0) * (v?.zustandszahl ?? 0);
   return z.art === "fernwaerme" ? 1 : positiv(z.src.bsKwhJe) ?? BRENNSTOFFE[z.art].kwhJe;
 }
+// Boni gelten wie beim Strom als Gutschrift über die ersten 365 Tage ab Beginn des Zeitraums.
+export function bonusJeTag(art: BrennstoffArt): (tag: string) => number {
+  if (!BRENNSTOFFE[art].vertrag) return () => 0;
+  const l = db.loadBrennstoffPerioden(art as "gas" | "fernwaerme"); return (tag) => { const p = pickPeriode(l, tag), n = p ? tageZwischen(p.gueltigAb, tag) : -1; return p && n >= 0 && n < 365 ? ((Number(p.werte.sofortbonus) || 0) + (Number(p.werte.neukundenbonus) || 0)) / 365 : 0; };
+}
 export const nutzungsgrad = (z: Zaehler) => Math.min(1.1, (positiv(z.src.bsNutzungsgrad) ?? BRENNSTOFFE[z.art].grad) / 100);
 export const co2JeKwh = (z: Zaehler) => (z.src.bsCo2 != null && Number(z.src.bsCo2) >= 0 ? Number(z.src.bsCo2) : BRENNSTOFFE[z.art].co2);
 
@@ -172,14 +177,14 @@ export function bestandVerlauf(v: Vorrat, von: string, zaehler = brennstoffZaehl
 
 // ---- Kosten -------------------------------------------------------------------------
 const tageImMonat = (tag: string) => { const [j, m] = tag.split("-").map(Number); return new Date(j, m, 0).getDate(); };
-export interface TagBrennstoff { tag: string; menge: number; kwh: number; wwKwh: number | null; kosten: number | null; grund: number; co2Kg: number }
+export interface TagBrennstoff { tag: string; menge: number; kwh: number; wwKwh: number | null; kosten: number | null; grund: number; bonus: number; co2Kg: number }
 // `erster`: Den Grundpreis trägt je Vertrag nur ein Zähler.
 export function tageskosten(z: Zaehler, von: string, bis: string, zaehler = brennstoffZaehler()): TagBrennstoff[] {
-  const v = vertraege(z.art), p = BRENNSTOFFE[z.art].vertrag ? [] : preisVerlauf(z.art, zaehler), m = verbrauchJeTag(z, von, bis), traegt = zaehler.find((x) => x.art === z.art)?.id === z.id, ab = db.getErsterBrennstoffTag(z.id) ?? (m.size ? [...m.keys()].sort()[0] : null), heute = heuteTag(), co2 = co2JeKwh(z);
+  const v = vertraege(z.art), bonus = bonusJeTag(z.art), p = BRENNSTOFFE[z.art].vertrag ? [] : preisVerlauf(z.art, zaehler), m = verbrauchJeTag(z, von, bis), traegt = zaehler.find((x) => x.art === z.art)?.id === z.id, ab = db.getErsterBrennstoffTag(z.id) ?? (m.size ? [...m.keys()].sort()[0] : null), heute = heuteTag(), co2 = co2JeKwh(z);
   if (!ab) return [];
   return alleTage(von > ab ? von : ab, bis < heute ? bis : heute).map((tag) => {
     const w = v(tag), je = kwhJe(z, w), x = m.get(tag) ?? { menge: 0, ww: null }, kwh = x.menge * je, stueck = w ? (w.arbeitspreisCt > 0 ? w.arbeitspreisCt / 100 : null) : (() => { const e = preisAmTag(p, tag); return e != null && je > 0 ? e / je : null; })();
-    return { tag, menge: x.menge, kwh, wwKwh: x.ww == null ? null : x.ww * je, kosten: stueck == null ? null : kwh * stueck, grund: w && traegt ? (w.grundpreisMonat || 0) / tageImMonat(tag) + ((w.leistungspreisJahr || 0) * (w.anschlussKw || 0)) / 365 : 0, co2Kg: (kwh * co2) / 1000 };
+    return { tag, menge: x.menge, kwh, wwKwh: x.ww == null ? null : x.ww * je, kosten: stueck == null ? null : kwh * stueck, grund: w && traegt ? (w.grundpreisMonat || 0) / tageImMonat(tag) + ((w.leistungspreisJahr || 0) * (w.anschlussKw || 0)) / 365 : 0, bonus: traegt ? bonus(tag) : 0, co2Kg: (kwh * co2) / 1000 };
   });
 }
 // Was eine Kilowattstunde Wärme aus diesem Brennstoff heute kostet, ohne Grundpreis.

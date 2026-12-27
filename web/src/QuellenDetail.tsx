@@ -63,13 +63,15 @@ function Tank({ s, set }: { s: Quelle; set: Setzen }) {
   </Formular>{oben !== "" && unten !== "" && oben <= unten && <Hinweisbox>Der obere Fühler muss höher sitzen als der untere. So zählen beide gleich.</Hinweisbox>}</>);
 }
 // Erzeugt dieses Gerät Warmwasser?
-function Warmwasser({ s, set }: { s: Quelle; set: Setzen }) {
+function Warmwasser({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }) {
+  const zaehler = alle.filter((q) => q.role === "brennstoff" && q.bsErzeuger === s.id);
   const art = wwArt(s), a = WW_ARTEN.find(([v]) => v === art), ueberModus = art === "wp" && (!s.wwArt || anbindung(s).startsWith("heishamon")), nurWaerme = s.role !== "consumer";
   return (<details className="qu-mehr" open={art !== "nein" || undefined}><summary>Warmwasser</summary><Formular>
     <WahlFeld label="Erzeugt Warmwasser" wert={art} optionen={[["nein", "nein"], ...WW_ARTEN.map(([v, l]) => [v, l] as [string, string])]} onChange={(v) => set({ wwArt: v, wwAbW: undefined })} />
     {a && !ueberModus && !nurWaerme && <ZahlFeld label="Läuft ab" einheit="W" min={1} wert={(s.wwAbW ?? "") as number | ""} platzhalter={String(a[2])} hinweis="im Mittel einer Viertelstunde, über dem Verbrauch im Stillstand" onChange={(v) => set({ wwAbW: v === "" ? undefined : v })} />}
   </Formular>
     {a && ["gas", "oel", "fernwaerme", "sonstig"].includes(art) && <Haken an={s.wwAuchHeizung === true} label="Heizt auch das Haus" onChange={(wwAuchHeizung) => set({ wwAuchHeizung })} />}
+    {["gas", "oel", "fernwaerme"].includes(art) && <p className="ui-neben">{zaehler.length ? <>Verbrauch und Kosten kommen von: {zaehler.map((q) => q.label).join(", ")}. Preise stehen im <a href="#/brennstofftarif">Brennstofftarif</a>.</> : "Für Verbrauch und Kosten lege eine Quelle mit der Rolle „Brennstoffzähler“ an und wähle dort dieses Gerät als Kessel."}</p>}
     {ueberModus && <p className="ui-neben">Wann die Wärmepumpe Warmwasser macht, erkennt FLUX an ihrer Betriebsart.</p>}
     {a && !ueberModus && <p className="ui-neben">Misst ein Zähler die gelieferte Wärme, lege dafür unter „Messwerte“ ein Feld „Wärmezähler“ in kWh an.</p>}
   </details>);
@@ -162,7 +164,7 @@ export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaend
       {wp && <Waermepumpe s={s} set={set} />}
       {felder && <><Titel>Messwerte</Titel><Felder s={s} set={set} test={test} /></>}
 
-      {(s.role === "consumer" || (s.fields ?? []).some((x) => x.metric === "heatTotal")) && s.deviceType !== "car" && !s.subordinateOf && <Warmwasser s={s} set={set} />}
+      {(s.role === "consumer" || (s.fields ?? []).some((x) => x.metric === "heatTotal")) && s.deviceType !== "car" && !s.subordinateOf && <Warmwasser s={s} set={set} alle={alle} />}
 
       {(r.aufzeichnen || wp || s.role === "ccuHub" || s.role === "pleosVehicle") && <details className="qu-mehr"><summary>Aufzeichnen{(s.persistLabels ?? []).length > 0 ? ` (${s.persistLabels!.length} gewählt)` : ""}</summary><Aufzeichnung key={s.role} s={s} set={set} leistung={!!r.aufzeichnen && (!!r.leistungImmer || !!s.powerSourceId)} /></details>}
 

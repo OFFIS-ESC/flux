@@ -185,7 +185,7 @@ export function HilfeAuswertungPage() {
       </Thema>
       <Thema titel="Gas, Öl, Pellets und Fernwärme" seite={["quellen", "Quellen"]}>
         <p>Lege eine Quelle mit der Rolle „Brennstoffzähler“ an und wähle Art und Messung: einen Zähler, einen Füllstand, die Laufzeit des Kessels oder Ablesungen von Hand. Preise, Lieferungen und Ablesungen stehen auf der Seite <a href="#/brennstofftarif">Brennstofftarif</a>.</p>
-        <p>Bei Gas rechnen Brennwert und Zustandszahl der Rechnung Kubikmeter in Kilowattstunden um. Bei Öl, Pellets und Flüssiggas gilt der Durchschnittspreis dessen, was im Lager ist.</p>
+        <p>Bei Gas rechnen Brennwert und Zustandszahl der Rechnung Kubikmeter in Kilowattstunden um. Sofort- und Neukundenbonus zählen wie beim Strom anteilig im ersten Jahr. Bei Öl, Pellets und Flüssiggas gilt der Durchschnittspreis dessen, was im Lager ist.</p>
         <p>Ohne Wärmezähler am Kessel schätzt FLUX die Wärme aus dem Nutzungsgrad. Die Vorgabe ist ein üblicher Wert, trage möglichst den deines Kessels ein.</p>
       </Thema>
       <Thema titel="Wärmebilanz" seite={["waermebilanz", "Wärmebilanz"]}>

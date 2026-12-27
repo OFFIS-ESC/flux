@@ -102,6 +102,7 @@ function Oberflaeche() {
     return <div className="loading">Verbinde mit FLUX…</div>;
   }
 
+  const waerme = (state.sources ?? []).filter((s) => s.enabled).map((s) => (s.role === "brennstoff" ? "brennstoff" : wwArt({ id: s.key, label: s.label, deviceType: s.deviceType, wwArt: s.wwArt }))).filter((a) => a !== "nein");
   return (
     <div className={`app${route === "" ? " start" : " neu"}`}>
       <Menu
@@ -117,6 +118,8 @@ function Oberflaeche() {
         hasEvcc={(state.sources ?? []).some((s) => s.role === "evcc" && s.enabled)}
         hasWarmwasser={(state.sources ?? []).some((s) => s.enabled && (s.role === "waterTank" || wwArt({ id: s.key, label: s.label, deviceType: s.deviceType, wwArt: s.wwArt }) !== "nein"))}
         hasBrennstoff={(state.sources ?? []).some((s) => s.role === "brennstoff" && s.enabled)}
+        hasWp={!(state.sources ?? []).length || waerme.includes("wp")}
+        hasWaerme={waerme.length > 0}
         hasSmgw={(state.sources ?? []).some((s) => s.role === "smgw" && s.enabled)}
       />
 
