@@ -7,4 +7,4 @@ configuration:
     description: Only needed for devices that publish to FLUX directly without a login. Home Assistant does not need it.
   mqtt_broker_port:
     name: Port of the built-in MQTT broker
-    description: Port 1883 is usually taken by the Mosquitto broker.
+    description: Not 1883, 1884, 8883 or 8884, these belong to the Mosquitto broker.

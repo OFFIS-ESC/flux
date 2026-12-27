@@ -4,7 +4,7 @@ configuration:
     description: Unter dieser Nummer ist FLUX auch direkt erreichbar, etwa vom Handy oder für Geräte, die Werte bei FLUX abholen. Ändern, wenn sie schon belegt ist.
   mqtt_broker:
     name: Eigener MQTT-Broker
-    description: Nur nötig für Geräte, die ihre Werte ohne Anmeldung direkt an FLUX senden. Für Home Assistant wird er nicht gebraucht.
+    description: Nur nötig für Geräte, die ihre Werte ohne Anmeldung direkt an FLUX senden. Läuft der Mosquitto broker, können sie besser ihn verwenden.
   mqtt_broker_port:
     name: Port des eigenen MQTT-Brokers
-    description: Den üblichen Port 1883 belegt meist schon der Mosquitto broker.
+    description: Nicht 1883, 1884, 8883 oder 8884, die belegt der Mosquitto broker.
