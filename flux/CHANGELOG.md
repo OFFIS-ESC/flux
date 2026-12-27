@@ -1,3 +1,10 @@
+## 771
+
+- Push-Nachricht bei falscher PIN, unbekannter Karte oder gerade nicht gültiger Berechtigung. Den Kanal wählst du unter
+  *Benachrichtigungen* bei „Falsche PIN oder unbekannte Karte“.
+- *Benachrichtigungen* hat ein Protokoll mit den letzten 100 gesendeten Nachrichten. Es zeigt auch, welche nicht
+  ankamen und warum, etwa weil einer Push-Aktion kein Kanal zugeordnet ist. Bisher fielen solche Nachrichten still weg.
+
 ## 770
 
 - Solarthermie ohne Wärmemengenzähler: FLUX schätzt die gewonnene Wärme daraus, wie sich der Speicher erwärmt, während die
@@ -107,23 +114,4 @@
   ein späterer Schaltpunkt etwas anderes will.
 - Lüftung und Klimaanlage zeigen keine alten Werte mehr, wenn das Gerät die Verbindung verloren hat oder lange nichts
   gesendet hat.
-
-## 761
-
-**Urlaubsmodus**
-
-- Eigene Seite unter *Sicherheit* statt versteckt bei den Anomalien.
-- Neue Kachel für die Übersicht zum Ein- und Ausschalten, auf Wunsch mit letztem Tag. Danach schaltet er sich selbst
-  aus. Er lässt sich auch im Voraus planen.
-- Eine Regel deiner Wahl läuft während des Urlaubs mit, zum Beispiel um die Heizung abzusenken.
-- Er arbeitet auch bei ausgeschalteter Anomalie-Erkennung. Schalten darf ihn, wer *Bedienen* und
-  *Türschloss und Alarmanlage* hat.
-- Neue Installationen bekommen die mitgelieferten Regeln „Urlaubsmodus“ und „Wasserverbrauch im Urlaub“ nicht mehr.
-  Vorhandene bleiben unverändert.
-
-**Zugangskontrolle**
-
-- Nach fünf falschen Eingaben in Folge nimmt das Tastenfeld fünf Minuten keine PIN an, danach mit jedem weiteren
-  Fehlversuch doppelt so lange, höchstens eine Stunde. Karten öffnen weiter. FLUX meldet es sofort als Störung, auch
-  aufs Handy.
 
