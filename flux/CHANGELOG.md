@@ -1,3 +1,37 @@
+## 768
+
+- Die *Wärmebilanz* erscheint jetzt auch ohne Brennstoffzähler, sobald es einen Wärmeerzeuger gibt, etwa eine Wärmepumpe.
+  Der Rückblick zeigt „Woher kam die Wärme“ ab zwei Erzeugern.
+- Gas- und Fernwärmevertrag kennen Anbieter, Sofort- und Neukundenbonus. Boni zählen wie beim Strom anteilig im ersten Jahr.
+- Häuser ohne Wärmepumpe haben eine eigene Liveansicht mit allen Erzeugern, Heizung und Warmwasser. Seiten, die eine
+  Wärmepumpe brauchen, erscheinen dort nicht mehr im Menü.
+- Die Kurzfassung der Liveansicht am Handy zeigt den zweiten Wärmeerzeuger, mehrere Kessel stehen alle in der Liste.
+- Bei Gas-, Öl- und Fernwärmegeräten steht in den Quellen, welcher Brennstoffzähler dazugehört.
+- Gaszähler aus Home Assistant werden als Brennstoffzähler vorgeschlagen. Das Beispielhaus hat einen Pelletofen.
+
+## 767
+
+**Gas, Öl, Pellets und Fernwärme**
+
+- Neue Quellenrolle „Brennstoffzähler“. Der Verbrauch kommt von einem Zähler, einem Füllstand, der Laufzeit des Kessels
+  oder aus Ablesungen von Hand.
+- Neue Seite *Brennstofftarif*: Gas- und Fernwärmevertrag je Zeitraum, Lieferungen, Ablesungen, Vorrat und Reichweite.
+- Neue Seite *Wärmebilanz*: Wer hat wie viel Wärme geliefert, was hat die Kilowattstunde gekostet, wie viel CO₂ ist
+  entstanden? Eigener Strom der Wärmepumpe zählt mit der entgangenen Einspeisevergütung.
+- Der Rückblick zeigt Herkunft der Wärme, Energiekosten und verursachtes CO₂ insgesamt, Warmwasser zeigt Kosten je Erzeuger.
+- Brennstoffe erscheinen in der Gesamtansicht, als Kachel, in der Liveansicht der Wärmepumpe und in Home Assistant.
+- Regeln kennen den Wärmepreis beider Erzeuger und den Preisvorteil der Wärmepumpe.
+- Ohne Brennstoffzähler ändert sich nichts.
+
+**Regeln per MQTT starten**
+
+- Geräte am Broker starten und beenden Regeln mit einer Nachricht an `flux/regel/start` und bekommen eine Antwort. Mit
+  eigenem Zugang am Broker brauchen sie kein Token.
+
+**Korrekturen**
+
+- Liest ein anderes Programm gerade die Datenbank, wartet FLUX kurz, statt eine Störung zu melden.
+
 ## 766
 
 **Warmwasser passt sich dem Haus an**
@@ -116,32 +150,4 @@
 - Der RFID-Leser wurde fälschlich als Quelle ohne Werte gemeldet („Invalid URL“), obwohl er per MQTT verbunden war.
 - FLUX achtet jetzt auf die regelmäßige Meldung des Lesers. Bleibt sie aus, zeigt die Zugangskontrolle nach 90 Sekunden
   „offline“, nach drei Minuten erscheint eine Störung. Bisher blieb ein still ausgefallener Leser auf „online“ stehen.
-
-## 758
-
-**Nutzer und Berechtigungen**
-
-- Mehrere Nutzer mit eigenem Namen und Passwort, unter *Einstellungen, Zugriffsschutz*. Drei Stufen: *Ansehen*,
-  *Bedienen* (schalten, Wallbox, Warmwasser, Regeln starten) und *Verwalten* (alles).
-- Kameras, Türschloss mit Alarmanlage und der Standort des Autos sind eigens freizugeben.
-- *Wer hat was geschaltet?* zeigt die letzten Schaltvorgänge mit Namen.
-- Zugangsschlüssel für Programme gibt es jetzt auch mit „Lesen und schalten“, ohne Zugriff auf Einstellungen.
-- Wer bisher angemeldet war, bleibt es und ist Verwalter. Solange es nur einen Nutzer gibt, ändert sich beim
-  Anmelden nichts.
-
-**Behoben**
-
-- Beim Ändern des Passworts konnte die Bestätigung ausbleiben, obwohl es geändert war.
-
-## 757
-
-**MQTT-Broker absichern**
-
-- **Wichtig, wenn du einen RFID-Leser nutzt:** Bisher konnte jeder im Heimnetz Karten und PINs mitlesen und selbst
-  senden. Unter *Einstellungen, Zugriffsschutz* lässt sich das jetzt abstellen. Eingeschaltet wird der Schutz von Hand,
-  damit nach dem Update nichts ausfällt.
-- Geräte bekommen eigene Zugänge mit Benutzer und Passwort. FLUX zeigt, welches Gerät sich schon anmeldet.
-- Zwei Stufen: nur den RFID-Leser schützen, oder die Anmeldung für alle Geräte verlangen.
-- Wird ein Gerät abgewiesen, meldet FLUX das als Störung.
-- PINs stehen nicht mehr im Protokoll und nicht in der MQTT-Übersicht unter *Status*.
 
