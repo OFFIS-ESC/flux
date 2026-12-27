@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import mqtt from "mqtt";
 import type { MqttClient, IClientOptions } from "mqtt";
+import { HA_BROKER, haDienst } from "./homeassistant/app.js";
 import type { SourceConfig } from "./sources.js";
 import { getMqttTopics, istBrokerAktiv } from "./mqttbroker.js";
 
@@ -57,8 +58,13 @@ const geheim = (c: MqttAuthConfig): string => createHash("sha256").update(JSON.s
 // Eindeutiger Schlüssel je Verbindung (Broker + Auth-Parameter), damit Quellen
 // mit identischer Broker-Konfiguration sich eine Verbindung teilen, aber
 // unterschiedliche Zugangsdaten getrennte Verbindungen bekommen.
-function connKey(src: SourceConfig): string {
-  return [
+const HA_URL = `mqtt://${HA_BROKER}`;
+function echt<T extends MqttAuthConfig>(c: T): T {
+  if (c.mqttUrl !== HA_URL) return c;
+  const d = haDienst(); return { ...c, mqttUrl: d?.adresse ?? "", mqttAuthType: "userpass", mqttUsername: d?.benutzer, mqttPassword: d?.passwort, mqttCaCert: undefined };
+}
+function connKey(s: SourceConfig): string {
+  const src = echt(s); return [
     src.mqttUrl ?? "",
     src.mqttAuthType ?? "none",
     src.mqttUsername ?? "",
@@ -101,7 +107,8 @@ function buildOptions(src: MqttAuthConfig): IClientOptions {
   return opts;
 }
 
-function getOrCreateConn(src: SourceConfig, onLog?: (msg: string) => void): Conn | null {
+function getOrCreateConn(s: SourceConfig, onLog?: (msg: string) => void): Conn | null {
+  const src = echt(s);
   if (!src.mqttUrl) return null;
   const key = connKey(src);
   let conn = conns.get(key);
@@ -251,9 +258,10 @@ export function publishMqtt(
 // Einmaliger Verbindungstest für eine MQTT-Quelle: verbindet kurz, abonniert das
 // Topic und wartet bis zu timeoutMs auf die erste Nachricht. Nutzt eine eigene,
 // sofort wieder geschlossene Verbindung, um die laufenden Abos nicht zu stören.
-export function testMqttSource(src: SourceConfig, timeoutMs = 8000): Promise<{ raw: string }> {
+export function testMqttSource(s: SourceConfig, timeoutMs = 8000): Promise<{ raw: string }> {
+  const src = echt(s);
   return new Promise((resolve, reject) => {
-    if (!src.mqttUrl) { reject(new Error("Broker-URL fehlt")); return; }
+    if (!src.mqttUrl) { reject(new Error(s.mqttUrl ? "Der Mosquitto broker von Home Assistant läuft nicht" : "Broker-URL fehlt")); return; }
     if (!src.mqttTopic) { reject(new Error("Topic fehlt")); return; }
     let done = false;
     const client = mqtt.connect(src.mqttUrl, { ...buildOptions(src), reconnectPeriod: 0 });
@@ -317,7 +325,8 @@ interface PubConn {
 }
 const pubConns = new Map<string, PubConn>();
 
-function pubKey(cfg: MqttAuthConfig): string {
+function pubKey(c: MqttAuthConfig): string {
+  const cfg = echt(c);
   return [
     cfg.mqttUrl ?? "",
     cfg.mqttAuthType ?? "none",
@@ -326,7 +335,8 @@ function pubKey(cfg: MqttAuthConfig): string {
   ].join("|");
 }
 
-function getOrCreatePubConn(cfg: MqttAuthConfig, onLog?: (msg: string) => void): PubConn | null {
+function getOrCreatePubConn(c: MqttAuthConfig, onLog?: (msg: string) => void): PubConn | null {
+  const cfg = echt(c);
   if (!cfg.mqttUrl) return null;
   const key = pubKey(cfg);
   let conn = pubConns.get(key);

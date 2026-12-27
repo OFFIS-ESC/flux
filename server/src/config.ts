@@ -32,6 +32,11 @@ export const DEFAULTS = {
 // HTTP-Port des Servers.
 export const PORT = Number(process.env.FLUX_PORT) || appOption("port") || (DEMO ? 3100 : 3000);
 
-// Port des eingebauten MQTT-Brokers, 0 = aus. In Home Assistant belegt meist die Mosquitto-App
-// den üblichen Port, deshalb ist er dort nur auf Wunsch an.
-export const BROKER_PORT = DEMO ? 0 : ALS_APP ? (appBroker() ? appOption("mqtt_broker_port") || 1884 : 0) : 1883;
+// Port des eingebauten MQTT-Brokers, 0 = aus. In Home Assistant belegt die Mosquitto-App 1883, 1884, 8883 und 8884,
+// deshalb ist der von FLUX dort nur auf Wunsch an und bekommt 1885. Bis v772 war 1884 vorgegeben. Steht das noch in
+// den Einstellungen, gilt trotzdem 1885, sonst startet einer der beiden nicht.
+export const MOSQUITTO_PORTS = [1883, 1884, 8883, 8884];
+export const brokerPort = (wahl: number) => (!wahl || wahl === 1884 ? 1885 : wahl);
+export const BROKER_UMGEZOGEN = ALS_APP && appBroker() && appOption("mqtt_broker_port") === 1884;
+const ausUmgebung = Number(process.env.FLUX_MQTT_PORT?.trim() || NaN);
+export const BROKER_PORT = DEMO ? 0 : ALS_APP ? (appBroker() ? brokerPort(appOption("mqtt_broker_port")) : 0) : Number.isInteger(ausUmgebung) && ausUmgebung >= 0 && ausUmgebung < 65536 ? ausUmgebung : 1883;

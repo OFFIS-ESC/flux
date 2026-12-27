@@ -30,7 +30,7 @@ const HAUS = ["hueBridge", "ccuHub", "mitsubishiAc", "vallox"];
 const GRUPPEN: Array<{ rollen: string[]; titel: string }> = [
   { rollen: ["grid"], titel: "Netz" }, { rollen: ["grid42c", "grid42cEmu"], titel: "Energy Sharing" }, { rollen: ["pv"], titel: "PV-Erzeugung" },
   { rollen: ["batteryOut", "batteryIn", "acBattery", "dcBattery"], titel: "Speicher" }, { rollen: ["consumer"], titel: "Verbraucher" }, { rollen: ["evcc"], titel: "Wallbox" },
-  { rollen: ["waterTank", "water"], titel: "Wasser" }, { rollen: ["info", "airSensor", "helper"], titel: "Sensoren und Hilfswerte" }, { rollen: HAUS, titel: "Haustechnik" }, { rollen: ["prusa", "securitySpy"], titel: "Weitere Geräte" },
+  { rollen: ["brennstoff"], titel: "Heizung" }, { rollen: ["waterTank", "water"], titel: "Wasser" }, { rollen: ["info", "airSensor", "helper"], titel: "Sensoren und Hilfswerte" }, { rollen: HAUS, titel: "Haustechnik" }, { rollen: ["prusa", "securitySpy"], titel: "Weitere Geräte" },
 ];
 
 const vor = (ms: number | null | undefined) => {
@@ -116,7 +116,7 @@ function Quellen({ state, melde }: { state: FullState; melde: (m: Rueckmeldung) 
 interface Topic { topic: string; count: number; lastTs: number; lastPayload: string }
 const huebsch = (p: string) => { try { return JSON.stringify(JSON.parse(p), null, 2); } catch { return p || "(leer)"; } };
 function Mqtt() {
-  const [st, setSt] = useState<{ laeuft: boolean; port: number; fehler: string | null; clients?: number } | null>(null);
+  const [st, setSt] = useState<{ laeuft: boolean; an?: boolean; app?: boolean; port: number; fehler: string | null; clients?: number } | null>(null);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [suche, setSuche] = useState("");
   useEffect(() => {
@@ -130,9 +130,10 @@ function Mqtt() {
   const q = suche.trim().toLowerCase(), l = q ? topics.filter((t) => t.topic.toLowerCase().includes(q)) : topics;
   return (
     <>
-      {!st.laeuft && <Hinweisbox art="fehler">Der MQTT-Broker läuft nicht{st.fehler ? `: ${st.fehler}` : "."}</Hinweisbox>}
+      {st.an === false && <Hinweisbox>Der MQTT-Broker von FLUX ist ausgeschaltet. {st.app ? "Geräte können den „Mosquitto broker“ von Home Assistant verwenden, das wählst du bei der Quelle." : "Zum Einschalten FLUX_MQTT_PORT entfernen oder einen Port angeben."}</Hinweisbox>}
+      {!st.laeuft && st.an !== false && <Hinweisbox art="fehler">Der MQTT-Broker läuft nicht{st.fehler ? `: ${st.fehler}` : "."}</Hinweisbox>}
       <Kennzahlen>
-        <Kennzahl label="Broker" wert={st.laeuft ? "läuft" : "aus"} neben={`Port ${st.port}`} />
+        <Kennzahl label="Broker" wert={st.laeuft ? "läuft" : "aus"} neben={st.an === false ? undefined : `Port ${st.port}`} />
         <Kennzahl label="Verbundene Geräte" wert={st.clients != null ? String(st.clients) : "–"} />
         <Kennzahl label="Topics" wert={String(topics.length)} />
         <Kennzahl label="Letzte Nachricht" wert={topics.length ? vor(Math.max(...topics.map((t) => t.lastTs))) : "–"} />

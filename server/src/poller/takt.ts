@@ -26,7 +26,7 @@ import { loadStartDaySums, recomputeDay } from "./tageswerte.js";
 import { tagVon } from "../urlaub.js";
 import { EIGENER_ABRUF, datenbankFehler, pruefeZustand } from "./pruefung.js";
 import { getState } from "./uebersicht.js";
-import { brennstoffZaehler, verarbeiteBrennstoff } from "../brennstoff.js";
+import { brennstoffZaehler, hauptwert, verarbeiteBrenner, verarbeiteBrennstoff } from "../brennstoff.js";
 import { verarbeiteWaerme } from "../warmwasser.js";
 import { viertelstundenEnde } from "./viertelstunden.js";
 import { getWasserSlotLiter } from "./wasser.js";
@@ -155,10 +155,11 @@ async function pollSource(id: string): Promise<void> {
     // persistieren, damit sie als Temperaturverlauf visualisiert werden können.
     if (result.values.heatTotal != null) verarbeiteWaerme(id, Number(result.values.heatTotal), viertelstundenEnde(new Date()));
     if (src.role === "brennstoff") {
-      const z = brennstoffZaehler([src])[0], wert = result.display.find((x) => typeof x.value === "number" && Number.isFinite(x.value) || (typeof x.value === "string" && x.value.trim() !== "" && Number.isFinite(Number(x.value))));
+      const z = brennstoffZaehler([src])[0], wert = hauptwert(src, result.display);
       // Meldet der Zähler oder der Kessel einen Zustand „Warmwasser“, gehört der Verbrauch dorthin.
       const ww = [result.display, lastRead[src.bsErzeuger ?? ""]?.display ?? []].flat().find((x) => typeof x.value === "boolean" && /warmwasser|dhw/i.test(x.label));
-      if (z && wert) verarbeiteBrennstoff(z, Number(wert.value), ww ? ww.value === true : null);
+      if (z?.messung === "leistung") { if (wert) verarbeiteBrenner(z, wert.value, wert.unit, ww ? ww.value === true : null); }
+      else if (z && wert) verarbeiteBrennstoff(z, Number(wert.value), ww ? ww.value === true : null);
     }
     if (src.role === "waterTank") {
       const temps = result.display.filter((x) => x.unit === "°C");

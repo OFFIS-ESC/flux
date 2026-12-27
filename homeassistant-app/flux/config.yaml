@@ -31,7 +31,7 @@ environment:
 options:
   port: 3000
   mqtt_broker: false
-  mqtt_broker_port: 1884
+  mqtt_broker_port: 1885
 schema:
   port: port
   mqtt_broker: bool

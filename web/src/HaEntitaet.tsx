@@ -13,17 +13,19 @@ interface Daten { verbunden: boolean; entitaeten: Entitaet[]; geraete: Vorschlag
 
 let cache: { am: number; p: Promise<Daten> } | null = null;
 const hole = () => { if (!cache || Date.now() - cache.am > 20_000) { const p = fetch("api/homeassistant/entitaeten").then((r) => { if (!r.ok) throw 0; return r.json(); }); cache = { am: Date.now(), p }; p.catch(() => { cache = null; }); } return cache.p; };
+export const haNeuLaden = () => { cache = null; };
 function useHa() { const [d, setD] = useState<Daten | null>(null), [fehler, setFehler] = useState(false); useEffect(() => { let ab = false; hole().then((x) => { if (!ab) setD(x); }).catch(() => { if (!ab) setFehler(true); }); return () => { ab = true; }; }, []); return { d, fehler }; }
 const WERT: Record<string, string> = { on: "an", off: "aus", unavailable: "nicht verfügbar", unknown: "unbekannt" };
 const zeige = (e: Entitaet) => `${WERT[e.wert] ?? e.wert} ${e.einheit}`.trim();
 
-export function EntitaetFeld({ label, wert, onChange, breit, hinweis, schalter }: { label: string; wert: string; breit?: boolean; hinweis?: string; schalter?: boolean; onChange: (v: string, e?: Entitaet) => void }) {
+// `passt` stellt die Vorschläge zusammen. Eintippen lässt sich trotzdem jede Entität.
+export function EntitaetFeld({ label, wert, onChange, breit, hinweis, schalter, passt }: { label: string; wert: string; breit?: boolean; hinweis?: string; schalter?: boolean; passt?: (e: Entitaet) => boolean; onChange: (v: string, e?: Entitaet) => void }) {
   const { d } = useHa(), id = useId(), l = (d?.entitaeten ?? []).filter((e) => !schalter || e.schaltbar), da = l.find((e) => e.id === wert.trim());
   const unbekannt = d?.verbunden && !!wert.trim() && /^[a-z_]+\.[a-z0-9_]+$/.test(wert.trim()) && !da;
   return (
     <Feld label={label} breit={breit} hinweis={da ? `${da.name}, zurzeit ${zeige(da)}` : unbekannt ? "Diese Entität gibt es in Home Assistant nicht." : hinweis}>
-      <input className="ui-eingabe" list={id} value={wert} placeholder={schalter ? "switch.pumpe" : "sensor.stromzaehler_leistung"} autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-invalid={unbekannt || undefined} onChange={(e) => { const w = e.target.value; onChange(w, l.find((x) => x.id === w)); }} />
-      <datalist id={id}>{l.map((e) => <option key={e.id} value={e.id}>{e.name} ({zeige(e)})</option>)}</datalist>
+      <input className="ui-eingabe" list={id} value={wert} placeholder={schalter ? "switch.pumpe" : "sensor.…"} autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-invalid={unbekannt || undefined} onChange={(e) => { const w = e.target.value; onChange(w, l.find((x) => x.id === w)); }} />
+      <datalist id={id}>{(passt && l.some(passt) ? l.filter(passt) : l).map((e) => <option key={e.id} value={e.id}>{e.name} ({zeige(e)})</option>)}</datalist>
     </Feld>
   );
 }

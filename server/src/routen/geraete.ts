@@ -6,6 +6,7 @@
 import { Router } from "express";
 import { getAllAirStates } from "../airsensor.js";
 import * as db from "../db.js";
+import { ALS_APP, BROKER_PORT } from "../config.js";
 import { hat, rechteVon } from "../rechte.js";
 import {
   evccSetAlwaysCharge, evccSetLimitSoc, evccSetMaxCurrent, evccSetMinCurrent, evccSetMode, evccSetPhases,
@@ -25,7 +26,7 @@ export const router = Router();
 
 // --- MQTT-Broker: Status + Topics ---
 router.get("/api/mqtt/status", (_req, res) => {
-  res.json({ ok: true, ...getMqttStatus() });
+  res.json({ ok: true, an: BROKER_PORT > 0, app: ALS_APP, ...getMqttStatus(), port: BROKER_PORT || 1883 });
 });
 router.get("/api/mqtt/topics", (_req, res) => {
   res.json({ ok: true, // Karten und PINs gehören nicht in diese Übersicht.

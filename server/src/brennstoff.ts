@@ -26,11 +26,11 @@ export const tageZwischen = (a: string, b: string) => Math.round((Date.parse(`${
 export const alleTage = (von: string, bis: string) => Array.from({ length: Math.max(0, tageZwischen(von, bis) + 1) }, (_, i) => plusTage(von, i));
 const slotEnde = (ms: number) => { const d = new Date(Math.floor(ms / 900_000) * 900_000 + 900_000); return `${tagIso(d)}T${zwei(d.getHours())}:${zwei(d.getMinutes())}`; };
 
-export interface Zaehler { id: string; label: string; art: BrennstoffArt; einheit: string; messung: "zaehler" | "fuellstand" | "hand" | "laufzeit"; geschaetzt: boolean; src: SourceConfig }
+export interface Zaehler { id: string; label: string; art: BrennstoffArt; einheit: string; messung: "zaehler" | "fuellstand" | "hand" | "laufzeit" | "leistung"; geschaetzt: boolean; src: SourceConfig }
 export function brennstoffZaehler(quellen: SourceConfig[] = db.loadSources()): Zaehler[] {
   return quellen.filter((s) => s.role === "brennstoff" && s.enabled !== false).map((src) => {
     const art = src.bsArt && BRENNSTOFFE[src.bsArt] ? src.bsArt : "gas", messung = src.bsMessung ?? "zaehler";
-    return { id: src.id, label: src.label, art, einheit: BRENNSTOFFE[art].einheit, messung, geschaetzt: messung === "hand" || messung === "laufzeit", src };
+    return { id: src.id, label: src.label, art, einheit: art === "gas" && (src.bsEinheit === "kwh" || messung === "leistung") ? "kWh" : BRENNSTOFFE[art].einheit, messung, geschaetzt: ["hand", "laufzeit", "leistung"].includes(messung), src };
   });
 }
 export const vertragAm = (art: BrennstoffArt, tag: string): BrennstoffWerte | null => (BRENNSTOFFE[art].vertrag ? pickPeriode(db.loadBrennstoffPerioden(art as "gas" | "fernwaerme"), tag)?.werte ?? null : null);
@@ -41,6 +41,7 @@ export function vertraege(art: BrennstoffArt): (tag: string) => BrennstoffWerte 
   const l = db.loadBrennstoffPerioden(art as "gas" | "fernwaerme"); return (tag) => pickPeriode(l, tag)?.werte ?? null;
 }
 export function kwhJe(z: Zaehler, v: BrennstoffWerte | null): number {
+  if (z.art === "gas" && z.einheit === "kWh") return 1;
   if (z.art === "gas") return positiv(z.src.bsKwhJe) ?? (v?.brennwert ?? 0) * (v?.zustandszahl ?? 0);
   return z.art === "fernwaerme" ? 1 : positiv(z.src.bsKwhJe) ?? BRENNSTOFFE[z.art].kwhJe;
 }
@@ -84,7 +85,23 @@ export function verarbeiteBrennstoff(z: Zaehler, stand: number, warmwasser: bool
   if (stand > vor.stand + Math.max(20, vor.stand * 0.05)) { const n = (hoeher.get(z.id) ?? 0) + 1; hoeher.set(z.id, n); if (n >= 3) { hoeher.delete(z.id); return merke(stand, true); } } else hoeher.delete(z.id);
   merke(vor.stand, neuerSlot);
 }
-export function vergiss(id: string): void { letzter.delete(id); leistung.delete(id); spruenge.delete(id); hoeher.delete(id); }
+// Nur der Brenner ist bekannt: Leistung in W oder kW, Modulation in % oder an und aus. FLUX rechnet daraus den Verbrauch.
+// Nach einer Lücke zählen höchstens fünf Minuten, sonst liefe ein Kessel während eines Ausfalls weiter.
+const zuletztBrenner = new Map<string, number>();
+export function verarbeiteBrenner(z: Zaehler, wert: number | boolean, einheit: string, warmwasser: boolean | null = null, jetzt = Date.now()): void {
+  const n = Number(wert), nenn = positiv(z.src.bsLeistungKw) ?? 0; if (!Number.isFinite(n) || n < 0) return;
+  const kw = einheit === "W" ? n / 1000 : einheit === "kW" ? n : einheit === "%" || n > 1 ? (nenn * Math.min(100, n)) / 100 : n * nenn; if (kw > MAX_KW) return;
+  const vor = zuletztBrenner.get(z.id), je = kwhJe(z, vertragAm(z.art, heuteTag())); zuletztBrenner.set(z.id, jetzt); leistung.set(z.id, { kw, ts: jetzt, takt: 0 });
+  if (vor == null || kw === 0 || !(je > 0)) return;
+  const ab = Math.max(vor, jetzt - 300_000); if (jetzt > ab) buche(z.id, (kw * (jetzt - ab)) / 3600_000 / je, ab, jetzt, warmwasser);
+}
+// Welcher Messwert ist der Zähler? Der erste, der nach Menge aussieht. Temperaturen und Zustände stehen nur daneben. Fehlt
+// der Zähler gerade, darf keiner davon einspringen.
+export function hauptwert(src: SourceConfig, display: Array<{ label: string; value: number | boolean | string; unit: string }>): { label: string; value: number | boolean; unit: string } | null {
+  const l = src.fields ?? [], f = src.bsMessung === "leistung" ? l[0] : l.find((x) => (x.valueType ?? "number") === "number" && !["°C", "%"].includes(x.unit)) ?? l[0], d = f && display.find((x) => x.label === f.label); if (!d) return null;
+  const v = typeof d.value === "string" ? (d.value.trim() === "" ? NaN : Number(d.value)) : d.value; return typeof v === "boolean" ? (src.bsMessung === "leistung" ? { ...d, value: v } : null) : Number.isFinite(v) ? { ...d, value: v } : null;
+}
+export function vergiss(id: string): void { zuletztBrenner.delete(id); letzter.delete(id); leistung.delete(id); spruenge.delete(id); hoeher.delete(id); }
 
 // ---- Verbrauch je Tag -----------------------------------------------------------
 export interface TagVerbrauch { menge: number; ww: number | null }
@@ -202,7 +219,7 @@ export function brennstoffLive(leistungW: (id: string) => number = () => 0, jetz
   const heute = tagIso(new Date(jetzt)), v = vorraete(alle), w = alle.map((z): BrennstoffLive => {
     const l = leistung.get(z.id), t = z.messung === "hand" ? null : tageskosten(z, heute, heute, alle)[0] ?? null, vr = v.find((x) => x.art === z.art), g = z.src.bsErzeuger ? erzeuger().find((x) => x.id === z.src.bsErzeuger) : null;
     // Bleibt der Zähler länger stehen als zwischen den letzten Schritten, ist der Brenner aus.
-    const kw = z.messung === "laufzeit" ? (z.src.bsErzeuger && leistungW(z.src.bsErzeuger) > (g?.abW ?? 25) ? positiv(z.src.bsLeistungKw) : 0) : z.messung === "zaehler" ? (l && jetzt - l.ts < Math.max(180_000, 2 * l.takt) ? l.kw : gelesen(z.id) ? 0 : null) : null;
+    const kw = z.messung === "laufzeit" ? (z.src.bsErzeuger && leistungW(z.src.bsErzeuger) > (g?.abW ?? 25) ? positiv(z.src.bsLeistungKw) : 0) : z.messung === "zaehler" ? (l && jetzt - l.ts < Math.max(180_000, 2 * l.takt) ? l.kw : gelesen(z.id) ? 0 : null) : z.messung === "leistung" ? (l && jetzt - l.ts < 300_000 ? l.kw : null) : null;
     return { id: z.id, label: z.label, art: z.art, einheit: z.einheit, kw, heuteMenge: t?.menge ?? null, heuteKwh: t?.kwh ?? null, heuteKosten: t?.kosten ?? null, vorrat: vr?.menge ?? null, reichweiteTage: vr?.reichweiteTage ?? null };
   });
   liveCache = { ts: jetzt, w }; return w;

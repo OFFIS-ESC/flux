@@ -53,3 +53,13 @@ export async function mqttDienst(): Promise<Dienst | null> {
   const host = await lookup(d.host).then(() => d.host as string, () => "127.0.0.1");
   return { adresse: `${d.ssl ? "mqtts" : "mqtt"}://${host}:${d.port ?? 1883}`, benutzer: d.username ?? "", passwort: d.password ?? "" };
 }
+// Quellen mit dieser Broker-Adresse verwenden die Mosquitto-App. Den Zugang holt FLUX selbst und immer frisch.
+export const HA_BROKER = "ha-mosquitto";
+let bekannt: Dienst | null = null;
+export const haDienst = (): Dienst | null => bekannt;
+export async function beobachteDienst(neu: () => void): Promise<void> {
+  if (!ALS_APP) return;
+  // Fehlt die Antwort, bleibt der letzte Zugang stehen, etwa während Mosquitto neu startet.
+  const lade = async () => { const d = await mqttDienst(); if (d && JSON.stringify(d) !== JSON.stringify(bekannt)) { bekannt = d; neu(); } };
+  await lade(); setInterval(() => void lade(), 60_000).unref();
+}

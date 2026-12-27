@@ -138,6 +138,9 @@ function neustartPlanen(): void {
   }, 5000);
 }
 
+// Nicht starten, weil der Port einem anderen Programm gehört. Die Statusprüfung meldet den Grund.
+export function sperreBroker(port: number, grund: string): void { aktuellerPort = port; letzterFehler = grund; log(db.LOG_LEVELS.error, grund); }
+
 export function stopMqttBroker(): void {
   try { server?.close(); } catch { /* ignore */ }
   try { broker?.close(); } catch { /* ignore */ }

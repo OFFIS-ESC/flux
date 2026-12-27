@@ -15,6 +15,7 @@ services:
     environment:
       TZ: Europe/Berlin
       # FLUX_PORT: 3000
+      # FLUX_MQTT_PORT: 1885   # falls hier schon Mosquitto auf 1883 läuft, 0 = aus
     volumes:
       - flux-daten:/daten
 volumes:

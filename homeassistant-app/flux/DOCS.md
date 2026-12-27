@@ -25,8 +25,8 @@ ist gesperrt, bis du FLUX in der Seitenleiste öffnest und unter *Einstellungen,
 | Einstellung | Bedeutung |
 | --- | --- |
 | Port der Oberfläche | Direkter Zugang im Heimnetz, ab Werk 3000. Startet FLUX nicht, ist der Port womöglich belegt. |
-| Eigener MQTT-Broker | Nur für Geräte, die ihre Werte ohne Anmeldung direkt an FLUX senden, etwa Klimaanlagen, Lüftung oder HeishaMon über MQTT. |
-| Port des eigenen MQTT-Brokers | Ab Werk 1884. Diesen Port trägst du im jeweiligen Gerät ein. |
+| Eigener MQTT-Broker | Nur für Geräte, die ihre Werte ohne Anmeldung direkt an FLUX senden. Klimaanlagen, Lüftung oder HeishaMon verwenden besser den Mosquitto broker, das wählst du in FLUX bei der Quelle. |
+| Port des eigenen MQTT-Brokers | Ab Werk 1885. Diesen Port trägst du im jeweiligen Gerät ein. 1883, 1884, 8883 und 8884 gehören dem Mosquitto broker. |
 
 ## Sicherung und Updates
 

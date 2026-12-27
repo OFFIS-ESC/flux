@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { nf } from "./chartUtils";
+import { osmKarte } from "./osm";
 import { Blaettern, Karte, Umschalter, Werteliste } from "./ui/Bausteine";
 import { isoLokal, kurz, plusTage } from "./ui/zeitraum";
 
@@ -68,7 +69,7 @@ function FahrzeugKarteEine({ dev }: { dev: FahrzeugDev }) {
     if (!mapEl.current || mapRef.current) return;
     const start: [number, number] = dev.lat != null && dev.lon != null ? [dev.lat, dev.lon] : [51.163, 10.448];
     const map = L.map(mapEl.current).setView(start, dev.lat != null ? 14 : 6);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap-Mitwirkende" }).addTo(map);
+    osmKarte(map);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
     // eslint-disable-next-line react-hooks/exhaustive-deps

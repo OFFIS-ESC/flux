@@ -19,6 +19,7 @@
 
 import mqtt, { type MqttClient, type IClientOptions } from "mqtt";
 import * as db from "./db.js";
+import { HA_BROKER, haDienst } from "./homeassistant/app.js";
 
 interface BrokerConn {
   client: MqttClient;
@@ -36,6 +37,7 @@ interface BrokerConn {
   letzterReconnectTs: number | null; // letzter Reconnect-Versuch der mqtt-Lib
   letzterFehler: string | null;
   neuaufbauLief: boolean;      // verhindert parallele Neuaufbauten
+  zugang: string;              // Adresse und Anmeldung, mit denen verbunden wurde
 }
 
 const conns = new Map<string, BrokerConn>();
@@ -60,6 +62,15 @@ function key(host: string, port: number): string { return `${host}:${port}`; }
 function log(level: number, msg: string): void {
   try { db.addLog(level, "mqtt-extern", msg); } catch { /* ignore */ }
 }
+
+// Adresse und Anmeldung stehen bei der Quelle, bei der Mosquitto-App von Home Assistant kennt FLUX sie selbst.
+interface Ziel { url: string; benutzer?: string; passwort?: string }
+function ziel(host: string, port: number): Ziel {
+  if (host === HA_BROKER) { const d = haDienst(); return { url: d?.adresse ?? "mqtt://127.0.0.1:1883", benutzer: d?.benutzer, passwort: d?.passwort }; }
+  const s = db.loadSources().find((x) => x.geraeteMqttExtern && x.geraeteMqttHost === host && (x.geraeteMqttPort ?? 1883) === port && x.geraeteMqttUser);
+  return { url: `mqtt://${host}:${port}`, benutzer: s?.geraeteMqttUser, passwort: s?.geraeteMqttPass };
+}
+const verbinde = (z: Ziel) => mqtt.connect(z.url, { ...clientOptions(), ...(z.benutzer ? { username: z.benutzer, password: z.passwort ?? "" } : {}) });
 
 function clientOptions(): IClientOptions {
   return {
@@ -121,13 +132,14 @@ function verdrahteHandler(conn: BrokerConn): void {
 
 // Baut den Client einer Verbindung neu auf (alte Instanz sauber beenden, neue
 // verbinden, Abos werden beim connect erneut gesetzt).
-function baueNeuAuf(conn: BrokerConn): void {
+function baueNeuAuf(conn: BrokerConn, grund = "gilt als tot"): void {
   if (conn.neuaufbauLief) return;
   conn.neuaufbauLief = true;
-  log(db.LOG_LEVELS.warn, `Verbindung ${conn.host}:${conn.port} gilt als tot – beende und baue neu auf`);
+  log(db.LOG_LEVELS.warn, `Verbindung ${conn.host}:${conn.port} ${grund}, wird neu aufgebaut`);
   try { conn.client.removeAllListeners(); } catch { /* ignore */ }
   try { conn.client.end(true); } catch { /* ignore */ }
-  conn.client = mqtt.connect(`mqtt://${conn.host}:${conn.port}`, clientOptions());
+  const z = ziel(conn.host, conn.port); conn.zugang = JSON.stringify(z);
+  conn.client = verbinde(z);
   conn.connected = false;
   conn.offlineSeit = Date.now();
   conn.letzterReconnectTs = Date.now(); // dem neuen Client Zeit geben, bevor erneut geprüft wird
@@ -154,14 +166,14 @@ function starteWatchdog(): void {
 // Verbindung zu einem externen Broker holen/aufbauen (idempotent).
 function getConn(host: string, port: number): BrokerConn {
   const k = key(host, port);
-  let c = conns.get(k);
-  if (c) return c;
-  const client = mqtt.connect(`mqtt://${host}:${port}`, clientOptions());
+  const c = conns.get(k), z = ziel(host, port), zugang = JSON.stringify(z);
+  if (c) { if (c.zugang !== zugang) baueNeuAuf(c, "hat eine neue Anmeldung"); return c; }
+  const client = verbinde(z);
   const conn: BrokerConn = {
     client, host, port,
     letzteNachricht: new Map(), zeiten: new Map(), abos: new Set(),
     connected: false, offlineSeit: Date.now(), letzterConnectTs: null,
-    letzteAktivitaet: Date.now(), letzterReconnectTs: null, letzterFehler: null, neuaufbauLief: false,
+    letzteAktivitaet: Date.now(), letzterReconnectTs: null, letzterFehler: null, neuaufbauLief: false, zugang,
   };
   verdrahteHandler(conn);
   conns.set(k, conn);

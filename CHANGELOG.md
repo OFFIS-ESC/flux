@@ -2,6 +2,21 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v773
+
+- In Home Assistant zeigt die Karte beim Standort wieder OpenStreetMap statt „Access blocked“.
+- Der MQTT-Broker von FLUX stößt nicht mehr mit dem „Mosquitto broker“ von Home Assistant zusammen. Der belegt neben
+  1883 auch 1884. FLUX nimmt dort jetzt 1885, auch wenn in der Konfiguration noch 1884 steht. **Geräte, die bisher an
+  1884 senden, musst du umstellen.** Ist der Broker von FLUX aus, meldet FLUX keinen belegten Port mehr.
+- Klimaanlage, Lüftung, Zugangsleser, HeishaMon und alle MQTT-Quellen können den Broker von Home Assistant verwenden,
+  FLUX meldet sich dort selbst an. Andere Broker gehen auch mit Benutzer und Passwort.
+- Mit Docker legt `FLUX_MQTT_PORT` den Port des Brokers fest, 0 schaltet ihn aus.
+- Heizungen aus Home Assistant: Der Einrichtungsassistent und *Geräte hinzufügen* kennen jetzt Gas-, Öl- und
+  Pelletkessel. Der Gaszähler darf auch in kWh zählen. Gibt es keinen, schätzt FLUX den Verbrauch aus Modulation oder
+  Brennerzustand. Vorlauf, Rücklauf, Warmwasser und weitere Werte erscheinen in der Liveansicht.
+- Im Assistenten lassen sich auch Stromzähler, PV-Anlage und Wärmepumpe aus Home Assistant übernehmen.
+- Fällt der Brennstoffzähler einer Quelle aus, zählt nicht mehr versehentlich ein anderer Messwert an seiner Stelle.
+
 ## v772
 
 - Vor einem Update sichert FLUX weiterhin die Datenbank, behält aber nur noch die letzte Sicherung. Ältere im Ordner

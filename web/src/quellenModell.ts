@@ -19,7 +19,7 @@ export interface Quelle extends MqttFelder {
   dcLinkedPv?: string; dcLinkedBatteryOut?: string; dcLinkedCharger?: string;
   hubTyp?: "ccu3" | "hcu"; heishaMqttBase?: string; heishaMqttIntern?: boolean; heishaNames?: string[]; heishaControlEnabled?: boolean; heishaSerie?: string; heishaZonen?: number; heishaExternerUebergang?: boolean;
   wpAnbindung?: "rest" | "heishamon" | "heishamon-mqtt"; wpStandbyW?: number; wpPumpeKennlinie?: Array<{ lMin: number; watt: number }>;
-  persistLabels?: string[]; persistPower?: boolean; geraeteMqttExtern?: boolean; geraeteMqttHost?: string; geraeteMqttPort?: number; geraeteMqttTopic?: string; readerTopicBase?: string;
+  persistLabels?: string[]; persistPower?: boolean; geraeteMqttExtern?: boolean; geraeteMqttHost?: string; geraeteMqttPort?: number; geraeteMqttUser?: string; geraeteMqttPass?: string; geraeteMqttTopic?: string; readerTopicBase?: string;
   pleosPersistPos?: boolean; entsoeToken?: string; extraLinks?: Array<{ url: string; label: string }>; switchable?: boolean;
   [k: string]: unknown;
 }
@@ -85,6 +85,9 @@ export const BS_ARTEN: BsArt[] = [
   { v: "gas", l: "Erdgas", e: "m³", kwh: null, grad: 90, co2: 182, vertrag: true }, { v: "fernwaerme", l: "Fernwärme", e: "kWh", kwh: null, grad: 100, co2: 280, vertrag: true },
   { v: "oel", l: "Heizöl", e: "l", kwh: 10, grad: 85, co2: 266, vertrag: false }, { v: "fluessiggas", l: "Flüssiggas", e: "l", kwh: 6.6, grad: 90, co2: 239, vertrag: false }, { v: "pellets", l: "Pellets", e: "kg", kwh: 4.8, grad: 85, co2: 36, vertrag: false }];
 export const bsArt = (s: { [k: string]: unknown }): BsArt => BS_ARTEN.find((a) => a.v === s.bsArt) ?? BS_ARTEN[0];
+export const bsEinheit = (s: { [k: string]: unknown }): string => (bsArt(s).v === "gas" && s.bsEinheit === "kwh" ? "kWh" : bsArt(s).e);
+// Broker-Adresse, hinter der FLUX die Mosquitto-App von Home Assistant verwendet (homeassistant/app.ts).
+export const HA_BROKER = "ha-mosquitto";
 export const istEmu = (v: string) => v === "grid42cEmu" || v === "gridEmu";
 
 // Tatsächliche Anbindung. Ältere Marstek-Speicher ohne Angabe gelten als UDP.

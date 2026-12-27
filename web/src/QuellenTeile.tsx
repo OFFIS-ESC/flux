@@ -5,8 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { nf } from "./chartUtils";
 import { Hinweisbox, Klappzeile, Werteliste } from "./ui/Bausteine";
 import { Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
-import { GROESSEN, leeresFeld, type Quelle, type SourceField } from "./quellenModell";
-import { EntitaetFeld } from "./HaEntitaet";
+import { GROESSEN, bsArt, leeresFeld, type Quelle, type SourceField } from "./quellenModell";
+import { EntitaetFeld, type Entitaet } from "./HaEntitaet";
 import { sende } from "./wpSteuerung";
 
 // Teile des Quellen-Editors: Auswahl der aufzuzeichnenden Messwerte, Felder mit
@@ -65,6 +65,11 @@ export function HeishaWerte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) =
 
 // ---- Felder mit JSON-Pfad --------------------------------------------------
 export interface Testergebnis { ok: boolean; error?: string; display?: Array<{ label: string; value: unknown; unit?: string }>; laeuft?: boolean }
+// Der Zähler eines Brennstoffs behält seine Einheit, FLUX rechnet Liter und m³ selbst um. Gas gibt es auch in kWh.
+function brennstoffFeld(s: Quelle, i: number, e?: Entitaet): { quelle: Partial<Quelle>; einheit?: string } {
+  if (s.role !== "brennstoff" || i > 0 || !e || s.bsMessung === "leistung") return { quelle: {} };
+  const a = bsArt(s); if (a.v !== "gas") return { quelle: {}, einheit: a.e }; const kwh = e.einheit === "kWh"; return { quelle: { bsEinheit: kwh ? "kwh" : undefined }, einheit: kwh ? "kWh" : "m³" };
+}
 export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) => void; test?: Testergebnis }) {
   const [neu, setNeu] = useState(-1);
   const l = s.fields ?? [], ed = (i: number, p: Partial<SourceField>) => set({ fields: l.map((f, k) => (k === i ? { ...f, ...p } : f)) });
@@ -76,7 +81,7 @@ export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) 
           <Formular>
             <WahlFeld label="Messgröße" wert={f.metric} optionen={GROESSEN} onChange={(metric) => ed(i, { metric })} />
             <TextFeld label="Bezeichnung" wert={f.label} onChange={(label) => ed(i, { label })} />
-            {s.connection === "homeassistant" ? <EntitaetFeld label="Entität" breit wert={f.jsonPath} hinweis="auch als Rechnung: sensor.a - sensor.b" onChange={(jsonPath, e) => ed(i, { jsonPath, ...(e ? { unit: e.einheit, label: f.label || e.name } : {}) })} /> : <TextFeld label="JSON-Pfad" breit wert={f.jsonPath} platzhalter="total.Power.v" onChange={(jsonPath) => ed(i, { jsonPath })} />}
+            {s.connection === "homeassistant" ? <EntitaetFeld label="Entität" breit wert={f.jsonPath} hinweis="auch als Rechnung: sensor.a - sensor.b" onChange={(jsonPath, e) => { const h = brennstoffFeld(s, i, e); set({ ...h.quelle, fields: l.map((x, k) => (k === i ? { ...x, jsonPath, ...(e ? { unit: h.einheit ?? e.einheit, label: x.label || e.name, ...(/^(on|off)$/.test(e.wert) ? { valueType: "bool" as const } : x.valueType === "bool" ? { valueType: "number" as const } : {}) } : {}) } : x)) }); }} /> : <TextFeld label="JSON-Pfad" breit wert={f.jsonPath} platzhalter="total.Power.v" onChange={(jsonPath) => ed(i, { jsonPath })} />}
             <TextFeld label="Einheit" wert={f.unit} onChange={(unit) => ed(i, { unit })} />
             <ZahlFeld label="Faktor" wert={f.scale} platzhalter="1" onChange={(v) => ed(i, { scale: v === "" ? undefined : v })} />
             <WahlFeld label="Art" wert={f.valueType ?? "number"} optionen={[["number", "Zahl"], ["bool", "Ja oder Nein"], ["string", "Text"]]} onChange={(valueType) => ed(i, { valueType })} />

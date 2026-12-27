@@ -5,12 +5,13 @@
 // ist. Auffälligkeiten gehen in die Störungsliste und verschwinden dort von selbst.
 
 import fs from "node:fs";
-import { DATEN, DEMO } from "../config.js";
+import { BROKER_PORT, DATEN, DEMO } from "../config.js";
 import * as db from "../db.js";
 import { getEebusState } from "../eebus.js";
 import { istPvZeit } from "../anomaly.js";
 import { getCtFehler } from "../marstekCt.js";
 import { getMqttStatus } from "../mqttbroker.js";
+import { heishaNutztInternenBroker } from "../mqttClient.js";
 import { eingangBereit } from "../homeassistant/eingang.js";
 import * as pvanlagen from "../pvanlagen.js";
 import type { SourceConfig } from "../sources.js";
@@ -105,7 +106,10 @@ export function pruefeZustand(): void {
 
   if (!DEMO) {
     const m = getMqttStatus();
-    if (m.laeuft) behoben("mqtt");
+    // In Home Assistant ist der Broker ab Werk aus. Das ist nur dann ein Fehler, wenn ein Gerät ihn braucht.
+    const braucht = BROKER_PORT ? [] : sources.filter((s) => s.enabled !== false && (heishaNutztInternenBroker(s) || (["mitsubishiAc", "vallox", "accessReader"].includes(s.role) && !(s.geraeteMqttExtern && s.geraeteMqttHost))));
+    if (m.laeuft || (!BROKER_PORT && !braucht.length)) behoben("mqtt");
+    else if (!BROKER_PORT) stoerung("mqtt", { stufe: "warnung", titel: "Für manche Geräte fehlt ein MQTT-Broker", folge: `Keine Werte von: ${braucht.map((s) => s.label).join(", ")}.`, tun: "Wähle bei diesen Quellen den Mosquitto broker von Home Assistant oder schalte den Broker von FLUX in der Konfiguration der App ein.", seite: "quellen" }, { nachMin: 2 });
     else stoerung("mqtt", { stufe: "warnung", titel: "Der eingebaute MQTT-Broker läuft nicht", folge: "Geräte, die ihre Werte per MQTT an FLUX senden, fallen aus.", tun: `Meist belegt ein anderes Programm den Port ${m.port}. Nutzt du nur einen eigenen Broker, kannst du diese Meldung stummschalten.`, detail: m.fehler ?? undefined, seite: "status" }, { nachMin: 2 });
   }
 

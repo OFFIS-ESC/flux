@@ -4,12 +4,12 @@
 import { useState } from "react";
 import { IconPicker } from "./IconPicker";
 import { effectiveIcon } from "./iconDefaults";
-import { MqttZugang } from "./MqttZugang";
+import { EIGENER_AUS, MqttZugang, useBroker } from "./MqttZugang";
 import { profileLabel } from "./profileLabels";
 import { Hinweisbox } from "./ui/Bausteine";
 import { DatumFeld, Feld, Formular, GeheimFeld, Haken, LangFeld, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { Aufzeichnung, Dienststatus, Felder, HeishaWerte, Pumpenkennlinie, RaumFeld, type Testergebnis } from "./QuellenTeile";
-import { GRUPPEN, ROLLEN, anbindung, darfVerknuepfen, freieAnbindung, freieFelder, BS_ARTEN, WW_ARTEN, bsArt, hatIntervall, istEmu, rolle, rolleWechseln, wwArt, type Eingabe, type Quelle } from "./quellenModell";
+import { GRUPPEN, ROLLEN, anbindung, darfVerknuepfen, freieAnbindung, freieFelder, BS_ARTEN, HA_BROKER, WW_ARTEN, bsArt, bsEinheit, hatIntervall, istEmu, rolle, rolleWechseln, wwArt, type Eingabe, type Quelle } from "./quellenModell";
 import { EntitaetFeld } from "./HaEntitaet";
 import { sende } from "./wpSteuerung";
 
@@ -25,15 +25,26 @@ function Eingabefeld({ e, s, set }: { e: Eingabe; s: Quelle; set: Setzen }) {
   if (e.art === "lang") return <LangFeld {...f} wert={w ?? ""} platzhalter={e.p} onChange={o} />;
   return <TextFeld {...f} wert={w ?? ""} platzhalter={e.p} onChange={o} />;
 }
+// Broker für Geräte, die FLUX selbst kennt: eingebaut, Mosquitto von Home Assistant oder ein anderer.
+function GeraeteBroker({ s, set }: { s: Quelle; set: Setzen }) {
+  const b = useBroker(), w = !s.geraeteMqttExtern ? "eigen" : s.geraeteMqttHost === HA_BROKER ? "ha" : "extern";
+  return (<><Formular>
+    <WahlFeld label="MQTT-Broker" breit wert={w} optionen={[["eigen", `eingebaut in FLUX, Port ${b.port}`], ...(b.app || w === "ha" ? [["ha", "Mosquitto von Home Assistant"] as [string, string]] : []), ["extern", "anderer Broker"]]} hinweis={w === "ha" ? "FLUX meldet sich dort selbst an" : undefined} onChange={(v) => set({ geraeteMqttExtern: v !== "eigen", geraeteMqttHost: v === "ha" ? HA_BROKER : v === "extern" && w === "ha" ? "" : s.geraeteMqttHost === HA_BROKER ? undefined : s.geraeteMqttHost, ...(v === "ha" ? { geraeteMqttPort: undefined } : {}) })} />
+    {w === "extern" && <><TextFeld label="Broker-Adresse" wert={s.geraeteMqttHost ?? ""} platzhalter="192.168.1.110" onChange={(geraeteMqttHost) => set({ geraeteMqttHost: geraeteMqttHost.trim() })} /><ZahlFeld label="Broker-Port" min={1} max={65535} wert={s.geraeteMqttPort ?? 1883} onChange={(v) => { if (v !== "") set({ geraeteMqttPort: v }); }} />
+      <TextFeld label="Benutzername" wert={s.geraeteMqttUser ?? ""} hinweis="leer, wenn der Broker keine Anmeldung verlangt" onChange={(v) => set({ geraeteMqttUser: v || undefined })} /><GeheimFeld label="Passwort" wert={s.geraeteMqttPass ?? ""} onChange={(v) => set({ geraeteMqttPass: v || undefined })} /></>}
+  </Formular>
+    {w === "eigen" && !b.an && <Hinweisbox>{b.app ? `${EIGENER_AUS} Einfacher ist „Mosquitto von Home Assistant“.` : "Der Broker von FLUX ist mit FLUX_MQTT_PORT ausgeschaltet. Wähle einen anderen."}</Hinweisbox>}
+    {w === "ha" && <p className="ui-neben">Trage im Gerät die Adresse von Home Assistant, Port 1883 und einen Benutzer von Home Assistant ein.</p>}</>);
+}
 const Titel = ({ children }: { children: string }) => <h4 className="ui-zwischentitel">{children}</h4>;
 
 function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
-  const art = anbindung(s), mqtt = art === "heishamon-mqtt", intern = s.heishaMqttIntern ?? !s.mqttUrl?.trim();
+  const b = useBroker(), art = anbindung(s), mqtt = art === "heishamon-mqtt", intern = s.heishaMqttIntern ?? !s.mqttUrl?.trim();
   return (
     <>
       {art !== "rest" && <>
         {mqtt && <>
-          <div><Haken an={intern} label="Eingebauten MQTT-Broker von FLUX verwenden (Port 1883)" onChange={(heishaMqttIntern) => set({ heishaMqttIntern })} /></div>
+          <div><Haken an={intern} label={`Eingebauten MQTT-Broker von FLUX verwenden (Port ${b.port})`} onChange={(heishaMqttIntern) => set({ heishaMqttIntern })} />{intern && !b.an && <Hinweisbox>{EIGENER_AUS} Einfacher ist es, den Haken zu entfernen und Mosquitto zu wählen.</Hinweisbox>}</div>
           <Formular>{!intern && <MqttZugang s={s} set={(p) => set({ ...p })} />}
             <TextFeld label="Basis-Topic" wert={s.heishaMqttBase ?? ""} platzhalter="panasonic_heat_pump" onChange={(v) => set({ heishaMqttBase: v.trim() })} />
             <TextFeld label="Adresse von HeishaMon" wert={s.url ?? ""} platzhalter="http://192.168.1.164" hinweis="nur zum Steuern nötig" onChange={(url) => set({ url })} /></Formular>
@@ -81,12 +92,13 @@ function Warmwasser({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
 function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }) {
   const a = bsArt(s), mess = (s.bsMessung as string) ?? "zaehler", z = (f: string) => (s[f] ?? "") as number | "", o = (f: string) => (v: number | "") => set({ [f]: v === "" ? undefined : v });
   const kessel = alle.filter((q) => q.role === "consumer" && !q.subordinateOf && ["gas", "oel", "fernwaerme", "sonstig"].includes(wwArt(q)) || q.id === s.bsErzeuger), k = alle.find((q) => q.id === s.bsErzeuger);
-  const einheit = (v: string) => (s.fields ?? []).map((f, i) => (i === 0 ? { ...f, unit: bsArt({ bsArt: v }).e } : f)), feld = s.fields?.[0];
+  const einheit = (v: string) => (s.fields ?? []).map((f, i) => (i === 0 ? { ...f, unit: bsArt({ bsArt: v }).e } : f)), feld = s.fields?.[0], e = bsEinheit(s), ausHa = s.connection === "homeassistant";
   return (<><Titel>Brennstoff</Titel><Formular>
-    <WahlFeld label="Art" wert={a.v} optionen={BS_ARTEN.map((x) => [x.v, x.l] as [string, string])} onChange={(v) => set({ bsArt: v, bsKwhJe: undefined, bsNutzungsgrad: undefined, bsCo2: undefined, fields: einheit(v), ...(bsArt({ bsArt: v }).vertrag && mess === "fuellstand" ? { bsMessung: "zaehler" } : {}) })} />
-    <WahlFeld label="Verbrauch kommt von" wert={mess} optionen={[["zaehler", `Zähler in ${a.e}`], ...(a.vertrag ? [] : [["fuellstand", `Füllstand in ${a.e}`] as [string, string]]), ["hand", a.vertrag ? "Ablesen von Hand" : "Füllstand von Hand ablesen"], ["laufzeit", "Laufzeit des Kessels"]]} onChange={(v) => set({ bsMessung: v, ...(["zaehler", "fuellstand"].includes(v) && !s.fields?.length ? { fields: [{ metric: "info" as const, jsonPath: "", label: "Zählerstand", unit: a.e }] } : {}) })} />
+    <WahlFeld label="Art" wert={a.v} optionen={BS_ARTEN.map((x) => [x.v, x.l] as [string, string])} onChange={(v) => set({ bsArt: v, bsEinheit: undefined, bsKwhJe: undefined, bsNutzungsgrad: undefined, bsCo2: undefined, fields: einheit(v), ...(bsArt({ bsArt: v }).vertrag && mess === "fuellstand" ? { bsMessung: "zaehler" } : {}) })} />
+    <WahlFeld label="Verbrauch kommt von" wert={mess} optionen={[["zaehler", `Zähler in ${e}`], ...(a.vertrag ? [] : [["fuellstand", `Füllstand in ${a.e}`] as [string, string]]), ["hand", a.vertrag ? "Ablesen von Hand" : "Füllstand von Hand ablesen"], ["laufzeit", "Laufzeit des Kessels"], ...(a.v === "fernwaerme" ? [] : [["leistung", "Leistung des Brenners"] as [string, string]])]} onChange={(v) => { const haupt = v === "leistung" ? { label: "Brenner", unit: "%" } : { label: "Zählerstand", unit: e }; set({ bsMessung: v, ...(!["zaehler", "fuellstand", "leistung"].includes(v) ? {} : !s.fields?.length ? { fields: [{ metric: "info" as const, jsonPath: "", ...haupt }] } : (v === "leistung") !== (mess === "leistung") ? { fields: s.fields.map((f, i) => (i ? f : { ...f, ...haupt, jsonPath: "", valueType: "number" as const })) } : {}) }); }} />
+    {a.v === "gas" && mess === "zaehler" && <WahlFeld label="Der Zähler zählt in" wert={e} optionen={[["m³", "m³"], ["kWh", "kWh"]]} hinweis={e === "kWh" ? "üblich bei Zählern in der Heizung" : undefined} onChange={(v) => set({ bsEinheit: v === "kWh" ? "kwh" : undefined, fields: (s.fields ?? []).map((f, i) => (i ? f : { ...f, unit: v })) })} />}
     <WahlFeld label="Kessel" wert={(s.bsErzeuger as string) ?? ""} optionen={[["", "keiner"], ...kessel.map((q) => [q.id, q.label] as [string, string])]} hinweis={kessel.length ? "liefert Laufzeit, Betriebsart und Wärmezähler" : "Erscheint hier, wenn bei einem Verbraucher unter „Warmwasser“ Gas, Öl oder Fernwärme gewählt ist"} onChange={(v) => set({ bsErzeuger: v || undefined })} />
-    {mess === "laufzeit" && <ZahlFeld label="Leistung des Brenners" einheit="kW" min={0.1} wert={z("bsLeistungKw")} hinweis="Brennstoffleistung im üblichen Betrieb" onChange={o("bsLeistungKw")} />}
+    {(mess === "laufzeit" || (mess === "leistung" && feld?.unit !== "W")) && <ZahlFeld label={mess === "laufzeit" ? "Leistung des Brenners" : "Größte Leistung des Brenners"} einheit="kW" min={0.1} wert={z("bsLeistungKw")} hinweis={mess === "laufzeit" ? "Brennstoffleistung im üblichen Betrieb" : "gilt bei 100 %, steht auf dem Typenschild als Wärmebelastung"} onChange={o("bsLeistungKw")} />}
     {a.kwh != null && <ZahlFeld label={`Energie je ${a.e === "l" ? "Liter" : "Kilogramm"}`} einheit="kWh" min={0.1} wert={z("bsKwhJe")} platzhalter={String(a.kwh).replace(".", ",")} onChange={o("bsKwhJe")} />}
     {a.v !== "fernwaerme" && <ZahlFeld label="Nutzungsgrad" einheit="%" min={1} max={110} wert={z("bsNutzungsgrad")} platzhalter={String(a.grad)} hinweis="Anteil, der als Wärme ankommt. Mit einem Wärmezähler am Kessel nicht nötig" onChange={o("bsNutzungsgrad")} />}
     <ZahlFeld label="Anteil für Warmwasser" einheit="%" min={0} max={100} wert={z("bsWwAnteil")} hinweis="leer: FLUX ermittelt ihn, soweit möglich" onChange={o("bsWwAnteil")} />
@@ -95,7 +107,8 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
   </Formular>
     {mess === "laufzeit" && !k && <Hinweisbox>Wähle den Kessel. FLUX rechnet mit den Zeiten, in denen er Strom für Brenner und Pumpe braucht.</Hinweisbox>}
     {mess === "hand" && <p className="ui-neben">Die abgelesenen Stände trägst du auf der Seite <a href="#/brennstofftarif">Brennstofftarif</a> ein.</p>}
-    {["zaehler", "fuellstand"].includes(mess) && feld && <p className="ui-neben">Der erste Messwert unten muss in {a.e} ankommen. Liefert das Gerät etwas anderes, etwa Impulse, Prozent oder MWh, rechnet der Faktor des Feldes um.</p>}
+    {["zaehler", "fuellstand"].includes(mess) && feld && <p className="ui-neben">Der erste Messwert unten muss in {e} ankommen. Liefert das Gerät etwas anderes, etwa Impulse, Prozent oder MWh, rechnet der Faktor des Feldes um.{ausHa && " Weitere Messwerte, etwa Vorlauf oder Warmwasser, erscheinen in der Liveansicht."}</p>}
+    {mess === "leistung" && <><p className="ui-neben">Der erste Messwert unten ist die Leistung in W, die Modulation in % oder ein Zustand an und aus. FLUX schätzt daraus den Verbrauch. Weitere Messwerte erscheinen in der Liveansicht.</p>{feld?.unit !== "W" && !(Number(s.bsLeistungKw) > 0) && <Hinweisbox>Ohne die Leistung des Brenners kann FLUX keinen Verbrauch berechnen.</Hinweisbox>}</>}
   </>);
 }
 
@@ -150,7 +163,7 @@ export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaend
       {(frei || r.felder || r.mqtt) && <Titel>Verbindung</Titel>}
       {frei && <Anbindung s={s} set={set} />}
       {r.felder && <Formular>{r.felder(s).map((e) => <Eingabefeld key={e.f} e={e} s={s} set={set} />)}</Formular>}
-      {r.mqtt && <><Haken an={!!s.geraeteMqttExtern} label="Externen MQTT-Broker statt des eingebauten verwenden" onChange={(geraeteMqttExtern) => set({ geraeteMqttExtern })} />{s.geraeteMqttExtern && <Formular><TextFeld label="Broker-Adresse" wert={s.geraeteMqttHost ?? ""} platzhalter="192.168.1.110" onChange={(geraeteMqttHost) => set({ geraeteMqttHost })} /><ZahlFeld label="Broker-Port" min={1} max={65535} wert={s.geraeteMqttPort ?? 1883} onChange={(v) => { if (v !== "") set({ geraeteMqttPort: v }); }} /></Formular>}</>}
+      {r.mqtt && <GeraeteBroker s={s} set={set} />}
       {(felder || r.test) && <div className="ui-reihe" style={{ marginTop: 10 }}><button type="button" className="ui-btn" disabled={test?.laeuft} onClick={pruefen}>{test?.laeuft ? "Wird geprüft …" : "Verbindung testen"}</button>{test?.ok && <span className="ui-gut">Gerät antwortet{felder && test.display ? `, ${test.display.length} Werte gelesen` : ""}</span>}</div>}
       {test && !test.ok && !test.laeuft && <Hinweisbox art="fehler">{test.error ?? "Keine Antwort"}</Hinweisbox>}
       {dienst && <Dienststatus s={s} geaendert={geaendert} />}

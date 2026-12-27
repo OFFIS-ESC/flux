@@ -8,7 +8,7 @@ import { initAccessControl, setAccessAktionRunner, setAccessRegelTrigger } from 
 import { initAccessReader, pollExterneReader } from "./accessreader.js";
 import { schutzAktiv, startpasswortGilt } from "./auth.js";
 import { getLetzteCo2Intensitaet, holeCo2Intensitaet, setLetzteCo2Intensitaet } from "./co2.js";
-import { ALS_APP, DEMO, PORT, BROKER_PORT } from "./config.js";
+import { ALS_APP, DEMO, PORT, BROKER_PORT, BROKER_UMGEZOGEN, MOSQUITTO_PORTS } from "./config.js";
 import * as db from "./db.js";
 import { getEebusState, loadEebusConfig, setLimitFlankeHandler, setLppUmsetzung, stelleLimitsWiederHer, tickEebus } from "./eebus.js";
 import { parseStationIds, readFuelPrices, readFuelStation, setFuelState } from "./fuel.js";
@@ -19,7 +19,9 @@ import { starteHomeAssistant } from "./homeassistant.js";
 import { starteEingang } from "./homeassistant/eingang.js";
 import { startCtEmulation } from "./marstekCt.js";
 import { starteAusloeser } from "./ausloeser.js";
-import { startMqttBroker } from "./mqttbroker.js";
+import { beobachteDienst, haDienst } from "./homeassistant/app.js";
+import { reconcileMqtt } from "./mqttClient.js";
+import { sperreBroker, startMqttBroker } from "./mqttbroker.js";
 import { notifyTransition } from "./notify.js";
 import { readPleosData, setPleosState } from "./pleos.js";
 import {
@@ -54,8 +56,10 @@ export function starteDienste(): void {
   // Eingebauten MQTT-Broker (Aedes) starten. Geräte publizieren
   // dort ihren Zustand; die Topics sind auf der Statusseite einsehbar.
   starteAusloeser();
-  if (BROKER_PORT) startMqttBroker(BROKER_PORT).then(() => db.addLog(db.LOG_LEVELS.info, "mqtt", `MQTT-Broker gestartet auf Port ${BROKER_PORT}`))
-    .catch((e: any) => db.addLog(db.LOG_LEVELS.warn, "mqtt", `MQTT-Broker-Start fehlgeschlagen: ${e?.message ?? e}`));
+  if (BROKER_UMGEZOGEN) stoerung("mqtt_port", { stufe: "warnung", titel: `Der MQTT-Broker von FLUX hat jetzt den Port ${BROKER_PORT}`, folge: "Geräte, die noch an Port 1884 senden, erreichen FLUX nicht mehr. Der Port gehört dem Mosquitto broker.", tun: `Trage in der Konfiguration der App ${BROKER_PORT} ein, starte FLUX neu und stelle die Geräte um.`, seite: "status" }); else behoben("mqtt_port");
+  void beobachteDienst(() => reconcileMqtt(getSources())).then(() => { if (BROKER_PORT && haDienst() && MOSQUITTO_PORTS.includes(BROKER_PORT)) return sperreBroker(BROKER_PORT, `Port ${BROKER_PORT} gehört dem Mosquitto broker von Home Assistant. Trage in der Konfiguration der App 1885 ein.`);
+    if (BROKER_PORT) return startMqttBroker(BROKER_PORT).then(() => db.addLog(db.LOG_LEVELS.info, "mqtt", `MQTT-Broker gestartet auf Port ${BROKER_PORT}`));
+  }).catch((e: any) => db.addLog(db.LOG_LEVELS.warn, "mqtt", `MQTT-Broker-Start fehlgeschlagen: ${e?.message ?? e}`));
   // Zugangskontrolle: MQTT-Reader-Empfang initialisieren (nach dem Broker-Start).
   try { initAccessReader(() => getSources()); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Reader-Init fehlgeschlagen: ${e?.message ?? e}`); }
   // Zugangskontrolle Schritt 2: Whitelist-Auswertung + Aktions-/Regel-Runner.

@@ -88,7 +88,7 @@ export function WaermebilanzPage() {
 }
 
 function Tagesverlauf({ x, tag, messung }: { x: BilanzZeile; tag: string; messung?: string }) {
-  const [d, setD] = useState<{ key: string; values: number[]; summe: number } | null>(null), key = `${x.id}|${tag}`, misst = messung === "zaehler" || messung === "fuellstand";
+  const [d, setD] = useState<{ key: string; values: number[]; summe: number } | null>(null), key = `${x.id}|${tag}`, misst = messung === "zaehler" || messung === "fuellstand" || messung === "leistung";
   useEffect(() => { if (!misst) return; let ab = false; fetch(`api/brennstoff/tag?source=${encodeURIComponent(x.id)}&date=${tag}`).then((r) => r.json()).then((j) => { if (!ab) setD({ key, values: j.values ?? [], summe: j.summe ?? 0 }); }).catch(() => { if (!ab) setD({ key, values: [], summe: 0 }); }); return () => { ab = true; }; }, [key, misst]); // eslint-disable-line react-hooks/exhaustive-deps
   const da = d?.key === key ? d : null, nk = x.einheit === "m³" ? 2 : 1;
   return <Karte titel={`Tagesverlauf ${x.label}`} zusatz={misst ? `${x.einheit} je Viertelstunde` : undefined} rechts={misst ? <ChartDownloadButton dateiname="brennstoff-tag" /> : undefined}>

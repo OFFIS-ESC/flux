@@ -136,13 +136,14 @@ function rohwert(t: Teil): number | string | boolean {
 // gelesen, statt still mit 0 weiterzurechnen. Reine Anzeigewerte dürfen fehlen.
 export function leseHa(src: SourceConfig): { src: SourceConfig; doc: Record<string, unknown> } {
   if (!eingangBereit()) throw new Error(einKonfig().an ? "keine Verbindung zu Home Assistant" : "Die Verbindung zu Home Assistant ist nicht eingerichtet");
-  const doc: Record<string, unknown> = {}, fields = (src.fields ?? []).map((f, i) => {
+  const brennstoff = src.role === "brennstoff", doc: Record<string, unknown> = {}, fields = (src.fields ?? []).map((f, i) => {
     try {
       const w = zerlege(f.jsonPath).map((t) => ({ t, w: rohwert(t) }));
       if (w.length === 1 && w[0].t.vz === 1) doc[`w${i}`] = w[0].w;
       else { const n = w.map((x) => (typeof x.w === "number" ? x.t.vz * x.w : NaN)), s = n.reduce((a, b) => a + b, 0); if (!Number.isFinite(s)) throw new Error(`„${f.jsonPath}“ lässt sich nicht berechnen, weil ein Wert keine Zahl ist`); doc[`w${i}`] = s; }
       if (f.metric !== "info" && (f.valueType ?? "number") === "number" && typeof doc[`w${i}`] === "string") throw new Error(`${f.jsonPath} liefert keine Zahl, sondern „${doc[`w${i}`]}“`);
-    } catch (e) { delete doc[`w${i}`]; if (f.metric !== "info") throw e; }
+      if (brennstoff && f.unit === "l" && f.scale == null && zerlege(f.jsonPath).every((t) => /^(l|L|m³)$/.test(v?.zustaende.get(t.id)?.attributes?.unit_of_measurement ?? ""))) doc[`w${i}`] = Number(doc[`w${i}`]) * 1000; // Öl in Litern, nicht in m³
+    } catch (e) { delete doc[`w${i}`]; if (f.metric !== "info" || (brennstoff && i === 0)) throw e; } // ohne Zähler ist die Quelle nicht gelesen
     return { ...f, jsonPath: `w${i}` };
   });
   return { src: { ...src, fields }, doc };
@@ -191,7 +192,20 @@ export function schlageVor(alle: HaEntitaet[]): Vorschlag[] {
     const text = (e: HaEntitaet) => `${e.id} ${e.name.replace(name, "")}`, such = (x: HaEntitaet[], r: RegExp) => x.find((e) => r.test(text(e))), alles = `${name} ${l.map((e) => e.id).join(" ")}`;
     const EIN = /import|bezug|consum|verbrauch|from_grid|eingang/i, AUS = /export|einspeis|return|to_grid|feed|ausgang/i, LADEN = /(?<!ent)gelad|(?<!ent|dis)lad(e|ung)|(?<!dis)charg/i, ENTLADEN = /entlad|discharg/i;
     const f = (metric: string, jsonPath: string, label: string, unit: string) => ({ metric, jsonPath, label, unit, valueType: "number" }) as SourceConfig["fields"][number], P = leistung[0], felder: SourceConfig["fields"] = []; let rolle = "", rolleText = "", hinweis: string | undefined;
-    if (energie.length >= 2 && such(energie, AUS) && such(energie, EIN) && !soc && !schalter && /grid|netz|z(ä|ae)hler|meter|smart|strom|p1|hichi|import/i.test(alles)) {
+    // Heizkessel: Zähler für Gas, sonst die Leistung des Brenners. Temperaturen und Zustände kommen zur Anzeige dazu.
+    const KURZ = /today|heute|daily|tag|day|week|woche|month|monat|year|jahr|yesterday|gestern/i, kessel = /boiler|kessel|therme|gas.?heiz|heizung|burner|brenner|ems.?esp|vicare|viessmann|vaillant|buderus|junkers|ecotec|weishaupt/i.test(alles) && !/heat.?pump|w(ä|ae)rmepumpe/i.test(alles);
+    const gasKwh = energie.filter((e) => /gas|fuel|brennstoff/i.test(text(e))), kZaehler = kessel ? gas ?? gasKwh.find((e) => !KURZ.test(text(e))) ?? gasKwh[0] : undefined;
+    const kBrenner = kessel && !kZaehler ? sensor.find((e) => e.einheit === "%" && /modul|burner|brenner/i.test(text(e))) ?? l.find((e) => e.id.startsWith("binary_sensor.") && /burner|brenner|flame|flamme/i.test(text(e))) : undefined, haupt = kZaehler ?? kBrenner;
+    let bs: Partial<SourceConfig> = {};
+    if (haupt) {
+      const kurz = (e: HaEntitaet) => e.name.replace(name, "").trim() || e.name, an = haupt.id.startsWith("binary_sensor.");
+      rolle = "brennstoff"; rolleText = "Heizkessel"; felder.push({ ...f("info", haupt.id, kZaehler ? "Zählerstand" : an ? "Brenner" : "Modulation", haupt.einheit), ...(an ? { valueType: "bool" as const } : {}) });
+      for (const e of sensor.filter((x) => x !== haupt && (x.klasse === "temperature" || (x.einheit === "%" && /modul/i.test(text(x))) || x.klasse === "pressure")).slice(0, 8)) felder.push(f("info", e.id, kurz(e), e.einheit));
+      for (const e of l.filter((x) => x !== haupt && x.id.startsWith("binary_sensor.") && /burner|brenner|flame|flamme|dhw|warmwasser|hot.?water|tapwater|pump/i.test(text(x))).slice(0, 4)) felder.push({ ...f("info", e.id, /dhw|warmwasser|hot.?water|tapwater/i.test(text(e)) && !/warmwasser|dhw/i.test(kurz(e)) ? `Warmwasser ${kurz(e)}` : kurz(e), ""), valueType: "bool" });
+      const doppelt = new Map<string, number>(); for (const x of felder) { const n = (doppelt.get(x.label) ?? 0) + 1; doppelt.set(x.label, n); if (n > 1) x.label += ` ${n}`; }
+      bs = kZaehler ? { bsArt: "gas", bsMessung: "zaehler", ...(kZaehler.einheit === "kWh" ? { bsEinheit: "kwh" as const } : {}) } : { bsArt: "gas", bsMessung: "leistung" };
+      hinweis = kZaehler ? `Prüfe die Art des Brennstoffs.${KURZ.test(text(kZaehler)) ? " Der Zähler beginnt wohl jeden Tag neu, ein durchlaufender ist genauer." : ""} Den Preis trägst du unter Wärme, Brennstofftarif ein.` : "Trage die Leistung des Kessels ein. FLUX schätzt den Verbrauch daraus, wie stark der Brenner läuft.";
+    } else if (energie.length >= 2 && such(energie, AUS) && such(energie, EIN) && !soc && !schalter && /grid|netz|z(ä|ae)hler|meter|smart|strom|p1|hichi|import/i.test(alles)) {
       rolle = "grid"; rolleText = "Netzanschluss"; if (P) felder.push(f("power", P.id, "Leistung", "W")); felder.push(f("gridInTotal", such(energie, EIN)!.id, "Bezug gesamt", "kWh"), f("gridOutTotal", such(energie, AUS)!.id, "Einspeisung gesamt", "kWh"));
       hinweis = "Prüfe das Vorzeichen: Bezug muss positiv sein, Einspeisung negativ.";
     } else if (soc && P && !/phone|handy|tablet|car|auto|vehicle/i.test(alles)) {
@@ -209,8 +223,8 @@ export function schlageVor(alle: HaEntitaet[]): Vorschlag[] {
       const w = sensor.filter((e) => e.einheit && e.klasse !== "battery" && e.klasse !== "signal_strength").slice(0, 6); if (!w.length && !schalter) continue;
       rolle = "helper"; rolleText = schalter ? "Schalter" : "Sensor"; for (const e of w) felder.push(f(e.klasse === "temperature" ? "temperature" : "info", e.id, e.name.replace(name, "").trim() || e.name, e.einheit));
     }
-    out.push({ schluessel, name, raum, rolle, rolleText, hinweis, werte: [...felder.map((x) => { const e = alle.find((y) => y.id === x.jsonPath); return e ? `${x.label} ${e.wert} ${e.einheit}`.trim() : x.label; }), ...(schalter && rolle !== "grid" ? [`schaltbar, gerade ${schalter.wert === "on" ? "an" : schalter.wert === "off" ? "aus" : "nicht verfügbar"}`] : [])],
-      quelle: { label: name, role: rolle as SourceConfig["role"], connection: "homeassistant", url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: felder, ...(rolle === "brennstoff" ? { bsArt: "gas" as const, bsMessung: "zaehler" as const } : {}), ...(rolle === "acBattery" ? { acModel: "generic" } : {}), ...(raum && ["consumer", "acBattery"].includes(rolle) ? { room: raum } : {}), ...(schalter && rolle !== "grid" ? { switchable: true, haSchalter: schalter.id } : {}) } });
+    out.push({ schluessel, name, raum, rolle, rolleText, hinweis, werte: [...felder.map((x) => { const e = alle.find((y) => y.id === x.jsonPath); return e ? `${x.label} ${e.wert} ${e.einheit}`.trim() : x.label; }), ...(schalter && !["grid", "brennstoff"].includes(rolle) ? [`schaltbar, gerade ${schalter.wert === "on" ? "an" : schalter.wert === "off" ? "aus" : "nicht verfügbar"}`] : [])],
+      quelle: { label: name, role: rolle as SourceConfig["role"], connection: "homeassistant", url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: felder, ...(rolle === "brennstoff" ? { bsArt: "gas" as const, bsMessung: "zaehler" as const, intervalSec: 30, ...bs } : {}), ...(rolle === "acBattery" ? { acModel: "generic" } : {}), ...(raum && ["consumer", "acBattery"].includes(rolle) ? { room: raum } : {}), ...(schalter && !["grid", "brennstoff"].includes(rolle) ? { switchable: true, haSchalter: schalter.id } : {}) } });
   }
   const rang = ["grid", "pv", "acBattery", "consumer", "water", "brennstoff", "helper"]; return out.sort((a, b) => rang.indexOf(a.rolle) - rang.indexOf(b.rolle) || a.name.localeCompare(b.name, "de"));
 }

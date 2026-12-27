@@ -438,6 +438,7 @@ Dabei gibt es keine automatische Rückkehr zur alten Version. Sichere vorher unt
 | Name | Bedeutung | Vorgabe |
 | --- | --- | --- |
 | `FLUX_PORT` | Port der Oberfläche. Der EEBUS-Dienst erwartet 3000. | 3000 |
+| `FLUX_MQTT_PORT` | Port des eingebauten MQTT-Brokers, 0 schaltet ihn aus. Nötig, wenn auf demselben Rechner schon Mosquitto läuft. | 1883 |
 | `FLUX_DATEN` | Ordner für die Datenbank | `server` |
 | `FLUX_DEMO` | `1` startet die Demo mit einem Beispielhaus, Vorgabe für den Port ist dann 3100 | aus |
 
@@ -711,8 +712,11 @@ Adresse `https://github.com/OFFIS-ESC/flux#home-assistant` ein und installiere �
   Heimnetz ist FLUX zusätzlich unter Port 3000 erreichbar, aber erst, nachdem du in der Seitenleiste unter
   *Zugriffsschutz* ein Passwort festgelegt hast. Ein Startpasswort gibt es hier nicht.
 - Adresse, Token und Broker-Zugang entfallen, überall genügt *Prüfen und verbinden*.
-- Der eingebaute MQTT-Broker von FLUX ist aus, weil meist schon der „Mosquitto broker“ läuft. Für Geräte, die ihn
-  brauchen, schaltest du ihn in der Konfiguration der App ein. Er hat dort den Port 1884.
+- Der eingebaute MQTT-Broker von FLUX ist aus. Geräte wie Klimaanlage, Lüftung oder HeishaMon verwenden besser den
+  „Mosquitto broker“: Wähle bei der Quelle *Mosquitto von Home Assistant* und trage im Gerät die Adresse von Home
+  Assistant, Port 1883 und einen Benutzer von Home Assistant ein. FLUX meldet sich dort selbst an.
+- Wer den Broker von FLUX trotzdem braucht, schaltet ihn in der Konfiguration der App ein. Er hat dort den Port 1885.
+  1883, 1884, 8883 und 8884 gehören Mosquitto.
 - Aktualisiert und gesichert wird FLUX über Home Assistant. Während der Sicherung steht es kurz still.
 - Startet FLUX nicht, ist oft der Port 3000 schon belegt. Er lässt sich in der Konfiguration der App ändern.
 
@@ -749,6 +753,13 @@ MQTT-Broker nötig.
 
 Im Feld *Entität* geht auch eine Rechnung, etwa `sensor.laden - sensor.entladen`, ein Minus davor oder ein
 Attribut wie `climate.bad#current_temperature`. kW, Wh, Liter und °F rechnet FLUX um.
+
+**Gas-, Öl- und Pelletheizung:** Am einfachsten geht es im Einrichtungsassistenten, Schritt *Heizung*, oder über
+*Geräte hinzufügen*. Der erste Messwert ist der Zähler in m³, Litern, kg oder bei Gas auch kWh. Am genauesten ist einer,
+der nicht jeden Tag neu beginnt. Kennt Home Assistant nur den Brenner, wähle *Leistung des Brenners* und trage die
+Leistung des Kessels ein. FLUX schätzt den Verbrauch dann aus der Modulation in % oder aus an und aus. Weitere
+Messwerte wie Vorlauf oder Rücklauf erscheinen in der Liveansicht. Ein Zustand an oder aus, dessen Bezeichnung
+„Warmwasser“ enthält, trennt den Verbrauch für Heizung und Warmwasser.
 
 Ein Gerät, das FLUX direkt erreicht, bindest du besser direkt an. Dann läuft es auch ohne Home Assistant. Für die
 Regelung von Speichern gilt das besonders: Meldet der Netzzähler länger als 30 Sekunden nichts Neues, hält FLUX

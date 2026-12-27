@@ -9,8 +9,8 @@ import { WAERME_FARBEN } from "./ui/farben";
 
 // Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon: links alle Wärmeerzeuger, rechts Heizung und Warmwasser.
 // Eine Zeichnung für alle Breiten, deshalb schmal und mit großer Schrift.
-interface Erz { id: string; label: string; art: string; wert: string; neben: string; an: boolean; heizung: boolean; warmwasser: boolean }
-interface Live { kessel: Array<{ id: string; label: string; art: string; kw: number | null; heuteKosten: number | null; heizung: boolean; warmwasser: boolean }>; geraete: Array<{ id: string; label: string; art: string; w: number; an: boolean; heizung: boolean; warmwasser: boolean }>; aussen: number | null; raum: number | null; speicher: { oben: number | null; unten: number | null; kwh: number | null } | null }
+interface Erz { machtWw?: boolean | null; id: string; label: string; art: string; wert: string; neben: string; an: boolean; heizung: boolean; warmwasser: boolean }
+interface Live { kessel: Array<{ machtWw?: boolean | null; id: string; label: string; art: string; kw: number | null; heuteKosten: number | null; heizung: boolean; warmwasser: boolean; werte?: Array<{ label: string; value: number | boolean | string; unit: string }> }>; geraete: Array<{ id: string; label: string; art: string; w: number; an: boolean; heizung: boolean; warmwasser: boolean }>; aussen: number | null; raum: number | null; speicher: { oben: number | null; unten: number | null; kwh: number | null } | null }
 const grad = (v: number | null | undefined) => (v == null ? "–" : `${nf(v, 1)} °C`), kurz = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s), watt = (w: number) => (w >= 1000 ? `${nf(w / 1000, 1)} kW` : `${nf(w, 0)} W`);
 
 export function HeizungLive({ onVorfuehrung }: { onVorfuehrung: () => void }) {
@@ -22,25 +22,28 @@ export function HeizungLive({ onVorfuehrung }: { onVorfuehrung: () => void }) {
       {fehler && <Hinweisbox art="fehler">Die Werte konnten nicht geladen werden.</Hinweisbox>}
       {!d ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : !l.length ? <Karte><div className="ui-leer">Es ist kein Wärmeerzeuger eingerichtet. Lege unter <a href="#/quellen">Quellen</a> eine Wärmepumpe oder einen Brennstoffzähler an.</div><button type="button" className="ui-btn" onClick={onVorfuehrung}>Vorführung mit einer Wärmepumpe</button></Karte> : <>
         <Karte titel="Anlage"><Schema l={l} d={d} /></Karte>
-        <Karte titel="Temperaturen"><Werteliste zeilen={[d.aussen != null && ["Außen", grad(d.aussen)], d.raum != null && ["Räume im Mittel", grad(d.raum)], d.speicher?.oben != null && [d.speicher.unten != null ? "Speicher oben" : "Speicher", grad(d.speicher.oben)], d.speicher?.unten != null && ["Speicher unten", grad(d.speicher.unten)], d.speicher?.kwh != null && ["Im Speicher", `${nf(d.speicher.kwh, 1)} kWh`]]} /><p className="ui-neben">Verbrauch, Kosten und Vergleich stehen in der <a href="#/waermebilanz">Wärmebilanz</a>.</p></Karte></>}
+        <Karte titel="Temperaturen"><Werteliste zeilen={[d.aussen != null && ["Außen", grad(d.aussen)], d.raum != null && ["Räume im Mittel", grad(d.raum)], d.speicher?.oben != null && [d.speicher.unten != null ? "Speicher oben" : "Speicher", grad(d.speicher.oben)], d.speicher?.unten != null && ["Speicher unten", grad(d.speicher.unten)], d.speicher?.kwh != null && ["Im Speicher", `${nf(d.speicher.kwh, 1)} kWh`]]} /><p className="ui-neben">Verbrauch, Kosten und Vergleich stehen in der <a href="#/waermebilanz">Wärmebilanz</a>.</p></Karte>
+        {d.kessel.filter((k) => k.werte?.length).map((k) => <Karte key={k.id} titel={k.label} zusatz="Werte des Geräts"><Werteliste zeilen={k.werte!.map((w) => [w.label, typeof w.value === "boolean" ? (w.value ? "an" : "aus") : typeof w.value === "number" ? `${nf(w.value, w.unit === "%" ? 0 : 1)} ${w.unit}`.trim() : `${w.value} ${w.unit}`.trim()])} /></Karte>)}</>}
     </Seite>
   );
 }
 
+// Meldet der Kessel, ob er gerade Warmwasser macht, läuft nur der passende Weg.
+const heiztGerade = (x: Erz) => x.an && x.heizung && x.machtWw !== true, wwGerade = (x: Erz) => x.an && x.warmwasser && x.machtWw !== false;
 const AUS = "#c9ccd2", WARM = "#e8732c", H = 82, A = 94;
 function Schema({ l, d }: { l: Erz[]; d: Live }) {
   useDesign(); const hoch = Math.max(2, l.length) * A - (A - H) + 4, h2 = Math.min(150, (hoch - 16) / 2), yW = hoch - 2 - h2, heizt = l.some((x) => x.heizung), wwDa = l.some((x) => x.warmwasser) || !!d.speicher, xH = 194, xW = 178;
   const text = (x: number, y: number, s: string, g: number, fett = false, neben = false) => <text x={x} y={y} fontSize={g} fontWeight={fett ? 700 : 400} fill={neben ? "var(--c-neben)" : "var(--c-text)"}>{s}</text>;
   const kasten = (x: number, y: number, b: number, h: number, rand: string) => <rect x={x} y={y} width={b} height={h} rx={11} fill="var(--c-karte)" stroke={rand} strokeWidth={1.8} />;
   // Leitungen: erst die ruhenden, dann die laufenden, damit diese oben liegen. Ein Rand trennt Kreuzungen.
-  const rohre = l.flatMap((x, i) => { const y = 2 + i * A; return [...(x.heizung ? [{ k: `${x.id}h`, an: x.an, d: `M156,${y + 26} H${xH} V${2 + h2 / 2} H216` }] : []), ...(x.warmwasser ? [{ k: `${x.id}w`, an: x.an, d: `M156,${y + 56} H${xW} V${yW + h2 / 2} H216` }] : [])]; }).sort((a, b) => Number(a.an) - Number(b.an));
-  const hAn = l.some((x) => x.an && x.heizung), wAn = l.some((x) => x.an && x.warmwasser), nurW = l.some((x) => x.an && x.warmwasser && !x.heizung);
+  const rohre = l.flatMap((x, i) => { const y = 2 + i * A; return [...(x.heizung ? [{ k: `${x.id}h`, an: heiztGerade(x), d: `M156,${y + 26} H${xH} V${2 + h2 / 2} H216` }] : []), ...(x.warmwasser ? [{ k: `${x.id}w`, an: wwGerade(x), d: `M156,${y + 56} H${xW} V${yW + h2 / 2} H216` }] : [])]; }).sort((a, b) => Number(a.an) - Number(b.an));
+  const hAn = l.some(heiztGerade), wAn = l.some(wwGerade), nurW = l.some((x) => wwGerade(x) && !heiztGerade(x));
   const stand = (an: boolean, sicher: boolean) => (!an ? "aus" : sicher ? "läuft" : "in Betrieb"); // heizt ein Kessel beides, ist nicht bekannt, was gerade
   return <svg viewBox={`0 0 380 ${hoch}`} style={{ display: "block", width: "100%", maxWidth: 620, margin: "0 auto" }} role="img" aria-label={`Wärmeerzeuger: ${l.map((x) => `${x.label} ${x.wert}`).join(", ")}`} fontFamily="'Inter Variable', Helvetica, Arial, sans-serif">
     <style>{"@keyframes hl-fluss{to{stroke-dashoffset:-36}}@media (prefers-reduced-motion:reduce){.hl-fluss{animation:none!important}}"}</style>
     {rohre.map((r) => <g key={r.k} fill="none" strokeLinejoin="round"><path d={r.d} stroke="var(--c-karte)" strokeWidth={10} /><path d={r.d} stroke={r.an ? WARM : AUS} strokeWidth={6} />{r.an && <path className="hl-fluss" d={r.d} stroke="#ffd9b0" strokeWidth={2.5} strokeDasharray="8 10" style={{ animation: "hl-fluss 1.6s linear infinite" }} />}</g>)}
     {l.map((x, i) => { const y = 2 + i * A, f = dfarbe(WAERME_FARBEN[x.art] ?? WAERME_FARBEN.sonstig); return <g key={x.id}>{kasten(2, y, 154, H, x.an ? WARM : "var(--c-bedienrand)")}<rect x={2} y={y + 12} width={5} height={H - 24} rx={2.5} fill={f} />{text(16, y + 23, kurz(x.label, 18), 13, false, true)}{text(16, y + 47, x.wert, 19, true)}{text(16, y + 68, kurz(x.neben, 22), 12, false, true)}</g>; })}
-    {heizt && <>{kasten(216, 2, 162, h2, hAn ? WARM : "var(--c-bedienrand)")}{text(230, 25, "Heizung", 13, false, true)}{text(230, 49, stand(hAn, l.some((x) => x.an && x.heizung && !x.warmwasser)), 17, true)}{h2 > 70 && text(230, 70, d.raum != null ? `Räume ${grad(d.raum)}` : d.aussen != null ? `außen ${grad(d.aussen)}` : "", 13, false, true)}</>}
+    {heizt && <>{kasten(216, 2, 162, h2, hAn ? WARM : "var(--c-bedienrand)")}{text(230, 25, "Heizung", 13, false, true)}{text(230, 49, stand(hAn, l.some((x) => heiztGerade(x) && !wwGerade(x))), 17, true)}{h2 > 70 && text(230, 70, d.raum != null ? `Räume ${grad(d.raum)}` : d.aussen != null ? `außen ${grad(d.aussen)}` : "", 13, false, true)}</>}
     {wwDa && <>{kasten(216, yW, 162, h2, wAn ? WARM : "var(--c-bedienrand)")}{text(230, yW + 23, "Warmwasser", 13, false, true)}{text(230, yW + 47, d.speicher?.oben != null ? grad(d.speicher.oben) : stand(wAn, nurW), 17, true)}{h2 > 70 && text(230, yW + 68, d.speicher?.unten != null ? `unten ${grad(d.speicher.unten)}` : "", 13, false, true)}</>}
   </svg>;
 }

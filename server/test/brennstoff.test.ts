@@ -87,3 +87,18 @@ test("Boni: ein Jahr lang anteilig ab Beginn des Zeitraums, nur beim ersten Zäh
   nahe(b("b1", "2024-01-01", "2024-12-31").bonus, 365); nahe(b("b1", "2024-12-30", "2024-12-30").bonus, 1); nahe(b("b1", "2024-12-31", "2024-12-31").bonus, 0); nahe(b("b2", "2024-01-01", "2024-01-31").bonus, 0);
   nahe(b("b1", "2024-01-01", "2024-01-01").preisCt, 10 / 0.9);
 });
+test("Gaszähler der Heizung in kWh braucht keinen Brennwert", () => {
+  const g = z("gk", { bsEinheit: "kwh" }), l = (s: number, t: string) => B.verarbeiteBrennstoff(g, s, null, ms(t)); assert.equal(g.einheit, "kWh"); assert.equal(B.kwhJe(g, null), 1);
+  l(5000, "2026-03-01T10:01"); l(5004, "2026-03-01T10:16"); nahe(summe(g, "2026-03-01", "2026-03-01"), 4, 1e-9); assert.equal(z("oe", { bsArt: "oel", bsEinheit: "kwh" }).einheit, "l", "nur bei Gas");
+});
+test("Nur der Brenner bekannt: Verbrauch aus Modulation, Zustand oder Leistung, Lücken zählen höchstens fünf Minuten", () => {
+  const b = z("br", { bsMessung: "leistung", bsLeistungKw: 20 }), l = (v: number | boolean, e: string, t: string) => B.verarbeiteBrenner(b, v, e, null, ms(t)), kwh = () => summe(b, "2026-03-05", "2026-03-05"); assert.ok(b.geschaetzt); assert.equal(b.einheit, "kWh");
+  l(50, "%", "2026-03-05T10:01:00"); l(50, "%", "2026-03-05T10:04:00"); nahe(kwh(), 0.5, 1e-6); l(true, "", "2026-03-05T10:07:00"); nahe(kwh(), 1.5, 1e-6); l(6000, "W", "2026-03-05T10:10:00"); nahe(kwh(), 1.8, 1e-6);
+  l(false, "", "2026-03-05T10:13:00"); l(0, "%", "2026-03-05T10:14:00"); nahe(kwh(), 1.8, 1e-6); l(100, "%", "2026-03-05T14:14:00"); nahe(kwh(), 1.8 + 20 / 12, 1e-6); l(1, "%", "2026-03-05T14:17:00"); nahe(kwh(), 1.8 + 20 / 12 + 0.01, 1e-6);
+  const oel = z("bo", { bsArt: "oel", bsMessung: "leistung", bsLeistungKw: 20 }); B.verarbeiteBrenner(oel, 100, "%", null, ms("2026-03-05T10:01:00")); B.verarbeiteBrenner(oel, 100, "%", null, ms("2026-03-05T10:04:00")); nahe(summe(oel, "2026-03-05", "2026-03-05"), 0.1, 1e-6);
+});
+test("Fehlt der Zähler, springt keine Temperatur für ihn ein", () => {
+  const f = (label: string, unit: string, valueType = "number") => ({ metric: "info", jsonPath: "x", label, unit, valueType }), s = q("k", { fields: [f("Zählerstand", "m³"), f("Vorlauf", "°C"), f("Druck", "bar")] });
+  assert.equal(B.hauptwert(s, [{ label: "Zählerstand", value: "12.5", unit: "m³" }, { label: "Vorlauf", value: 55, unit: "°C" }])!.value, 12.5); assert.equal(B.hauptwert(s, [{ label: "Vorlauf", value: 55, unit: "°C" }, { label: "Druck", value: 1.5, unit: "bar" }]), null);
+  assert.equal(B.hauptwert(q("k", { fields: [f("Zustand", "", "bool"), f("Stand", "m³")] }), [{ label: "Zustand", value: true, unit: "" }, { label: "Stand", value: 7, unit: "m³" }])!.value, 7, "Reihenfolge wie bisher");
+});

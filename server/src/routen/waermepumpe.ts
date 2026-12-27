@@ -13,7 +13,8 @@ import { buildCurveJson, HEISHA_COMMANDS, HEISHA_CURVE_READ, HEISHA_PROFILE_MAP,
 import { HEISHA_CATALOG, HEISHA_DEFAULT_NAMES } from "../heishamon.js";
 import { getLastRead, getSources, isStale, powerOf } from "../poller.js";
 import { WP_BEDIENEN } from "../rechte.js";
-import { brennstoffLive, brennstoffZaehler } from "../brennstoff.js";
+import { lastRead } from "../poller/messwerte.js";
+import { brennstoffLive, brennstoffZaehler, hauptwert } from "../brennstoff.js";
 import { waermebilanz } from "../waermebilanz.js";
 import { pumpeLeistungW } from "../sources.js";
 import { aggregateWpKpi, aggregateWpKpiRaw, backfillWpKpi } from "../wpkpi.js";
@@ -613,7 +614,7 @@ router.get("/api/waermepumpe/kpi", (req, res) => {
 // Alle Brennstoffzähler mit ihrem Kessel, für die Liveansichten.
 function kesselListe() {
   const l = brennstoffLive(powerOf), erz = erzeuger(getSources());
-  return brennstoffZaehler(getSources()).flatMap((z) => { const x = l.find((q) => q.id === z.id); if (!x) return []; const e = erz.find((q) => q.id === z.src.bsErzeuger); return [{ id: z.id, erzeuger: z.src.bsErzeuger || null, label: getSources().find((s) => s.id === z.src.bsErzeuger)?.label ?? z.label, art: z.art, kw: x.kw, heuteKosten: x.heuteKosten, heizung: !e || e.auchHeizung, warmwasser: !!e || Number(z.src.bsWwAnteil) > 0 }]; });
+  return brennstoffZaehler(getSources()).flatMap((z) => { const x = l.find((q) => q.id === z.id); if (!x) return []; const e = erz.find((q) => q.id === z.src.bsErzeuger); return [{ id: z.id, erzeuger: z.src.bsErzeuger || null, label: getSources().find((s) => s.id === z.src.bsErzeuger)?.label ?? z.label, art: z.art, kw: x.kw, heuteKosten: x.heuteKosten, heizung: !e || e.auchHeizung, warmwasser: !!e || Number(z.src.bsWwAnteil) > 0 || (z.src.fields ?? []).some((f) => f.valueType === "bool" && /warmwasser|dhw/i.test(f.label)), machtWw: (() => { const w = (lastRead[z.id]?.display ?? []).find((d) => typeof d.value === "boolean" && /warmwasser|dhw/i.test(d.label)); return w ? w.value === true : null; })(), werte: (lastRead[z.id]?.display ?? []).filter((d) => d.label !== hauptwert(z.src, lastRead[z.id].display)?.label) }]; });
 }
 // Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon: alle Erzeuger, Speicher und Temperaturen.
 router.get("/api/waerme/live", (_req, res) => {

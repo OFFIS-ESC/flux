@@ -29,3 +29,7 @@ test("Die Oberfläche verwendet nur relative Adressen", () => {
   const src = new URL("../../web/src/", import.meta.url), schlecht = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !f.includes("HilfeApiPage")).flatMap((f) => readFileSync(new URL(f.replace(/\\/g, "/"), src), "utf8").split("\n").filter((z) => /["'`]\/(api|foerderung)\//.test(z) && !z.includes("OpenDTU")).map((z) => `${f}: ${z.trim().slice(0, 100)}`));
   assert.deepEqual(schlecht, [], "Bitte ohne führenden Schrägstrich schreiben: fetch(\"api/…\")");
 });
+test("Karten nennen OpenStreetMap ihre Herkunft, auch in der Seitenleiste von Home Assistant", () => {
+  const src = new URL("../../web/src/", import.meta.url), l = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f)).filter((f) => /tileLayer\(|(tile|nominatim)\.openstreetmap/.test(readFileSync(new URL(f.replace(/\\/g, "/"), src), "utf8")));
+  assert.deepEqual(l, ["osm.ts"], "Karten bitte über osm.ts einbinden");
+});

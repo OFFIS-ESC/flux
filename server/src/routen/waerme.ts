@@ -28,7 +28,7 @@ router.get("/api/waerme/energiekosten", (req, res) => {
 router.get("/api/brennstoff/tag", (req, res) => {
   const z = brennstoffZaehler().find((x) => x.id === req.query.source); if (!z || !istTag(req.query.date)) return res.status(400).json({ ok: false, error: "Zähler oder Tag fehlt." });
   const { von, bis } = db.dayBounds(req.query.date), values = new Array(96).fill(0);
-  if (z.messung === "zaehler" || z.messung === "fuellstand") for (const r of db.getBrennstoffVs(z.id, von, bis)) { const [h, m] = r.ts.slice(11).split(":").map(Number); values[(Math.round((h * 60 + m) / 15) + 95) % 96] += r.menge; }
+  if (["zaehler", "fuellstand", "leistung"].includes(z.messung)) for (const r of db.getBrennstoffVs(z.id, von, bis)) { const [h, m] = r.ts.slice(11).split(":").map(Number); values[(Math.round((h * 60 + m) / 15) + 95) % 96] += r.menge; }
   res.json({ ok: true, einheit: z.einheit, values, summe: values.reduce((a: number, x: number) => a + x, 0), kwhJe: kwhJe(z, vertragAm(z.art, req.query.date)) });
 });
 router.get("/api/brennstoff", (_req, res) => {

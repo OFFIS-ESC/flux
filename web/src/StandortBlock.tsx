@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { nf } from "./chartUtils";
+import { osmKarte, osmSuche } from "./osm";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
@@ -32,7 +33,7 @@ export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: strin
   useEffect(() => {
     if (!auf || !el.current) return;
     const k = L.map(el.current).setView([51.16, 10.45], 6); karte.current = k;
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap-Mitwirkende" }).addTo(k);
+    osmKarte(k);
     k.on("click", (e: L.LeafletMouseEvent) => { setze(e.latlng.lat, e.latlng.lng); setWahl({ lat: e.latlng.lat, lon: e.latlng.lng }); });
     if (jetzt) setze(jetzt.lat, jetzt.lon, true);
     return () => { k.remove(); karte.current = null; nadel.current = null; };
@@ -41,7 +42,7 @@ export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: strin
     const q = suche.trim(); if (!q) return;
     setBusy(true); setFehler("");
     try {
-      const [t] = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`, { headers: { "Accept-Language": "de" } })).json();
+      const [t] = await osmSuche(q);
       if (t) { const s = { lat: Number(t.lat), lon: Number(t.lon), label: String(t.display_name ?? q) }; setze(s.lat, s.lon, true); setWahl(s); } else setFehler("Zu dieser Adresse gibt es keinen Treffer.");
     } catch { setFehler("Die Adresssuche ist nicht erreichbar."); }
     setBusy(false);

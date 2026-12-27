@@ -391,9 +391,10 @@ export interface SourceConfig {
   wwAuchHeizung?: boolean;      // derselbe Erzeuger heizt auch das Haus
   // Nur Rolle "brennstoff" (siehe brennstoff.ts):
   bsArt?: BrennstoffArt;
-  bsMessung?: "zaehler" | "fuellstand" | "hand" | "laufzeit";
+  bsMessung?: "zaehler" | "fuellstand" | "hand" | "laufzeit" | "leistung";
+  bsEinheit?: "kwh";            // Gaszähler, der schon in kWh zählt, etwa der in der Heizung
   bsErzeuger?: string;          // Quellen-ID des Kessels: Laufzeit, Wärmezähler, Betriebsart
-  bsLeistungKw?: number;        // Brennstoffleistung, nur bei "laufzeit"
+  bsLeistungKw?: number;        // Brennstoffleistung, nur bei "laufzeit" und "leistung"
   bsKwhJe?: number;             // Energie je Liter oder kg, abweichend von der Vorgabe
   bsNutzungsgrad?: number;      // %, für die Wärme ohne Wärmezähler
   bsWwAnteil?: number;          // %, fester Anteil für Warmwasser
@@ -432,6 +433,8 @@ export interface SourceConfig {
   geraeteMqttExtern?: boolean;
   geraeteMqttHost?: string;
   geraeteMqttPort?: number;
+  geraeteMqttUser?: string;    // Anmeldung am externen Broker, leer = keine
+  geraeteMqttPass?: string;
   geraeteMqttTopic?: string;   // Basis-Topic, z. B. "mitsubishi2mqtt"
   // Beliebige weitere URLs je Quelle (z. B. Link zur Weboberfläche des Geräts),
   // jeweils mit einem Beschreibungstext, der als Link-Name dient. Rein zur

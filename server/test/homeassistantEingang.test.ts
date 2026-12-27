@@ -19,7 +19,7 @@ const warte = async (f: () => boolean) => { for (let i = 0; i < 100 && !f(); i++
 // Kleines Home Assistant zum Testen
 const uhr = (vorS = 0) => new Date(Date.now() - vorS * 1000).toISOString();
 const z = (entity_id: string, state: string, unit?: string, k?: string, x = {}) => ({ entity_id, state, last_updated: uhr(), attributes: { friendly_name: entity_id, unit_of_measurement: unit, device_class: k, ...(k === "energy" ? { state_class: "total_increasing" } : {}), ...x } });
-const bestand = [z("sensor.netz", "1.5", "kW", "power"), z("sensor.ein", "250", "W"), z("sensor.aus", "0", "W"), z("sensor.zaehler", "1234000", "Wh", "energy"), z("sensor.weg", "unavailable", "W"), z("sensor.text", "Sommer"), z("sensor.eigen", "500", "W"), z("climate.bad", "heat", undefined, undefined, { current_temperature: 21.5 }), z("switch.pumpe", "off"), z("switch.taub", "unavailable"), z("lock.tuer", "locked")];
+const bestand = [z("sensor.netz", "1.5", "kW", "power"), z("sensor.ein", "250", "W"), z("sensor.aus", "0", "W"), z("sensor.zaehler", "1234000", "Wh", "energy"), z("sensor.weg", "unavailable", "W"), z("sensor.text", "Sommer"), z("sensor.eigen", "500", "W"), z("sensor.oel", "1500", "L", "volume_storage"), z("sensor.vorlauf", "55", "°C", "temperature"), z("binary_sensor.brenner", "on"), z("climate.bad", "heat", undefined, undefined, { current_temperature: 21.5 }), z("switch.pumpe", "off"), z("switch.taub", "unavailable"), z("lock.tuer", "locked")];
 let server: any, kunde: any, befehle: any[] = [], anmeldungen = 0;
 before(async () => {
   server = new WebSocketServer({ port: 0, host: "127.0.0.1", path: "/api/websocket" }); await new Promise((r) => server.once("listening", r));
@@ -58,6 +58,11 @@ test("Abbruch: keine alten Werte, danach von selbst wieder verbunden", async () 
   kunde.terminate(); await warte(() => !E.eingangBereit()); assert.throws(() => lies("sensor.netz"), /keine Verbindung/); assert.equal(isFreshForControl("q"), false); assert.equal((await E.schalteHa("switch.pumpe", true)).ok, false);
   for (let i = 0; i < 80 && !E.eingangBereit(); i++) await new Promise((r) => setTimeout(r, 100)); assert.equal(E.eingangBereit(), true);
 });
+test("Heizkessel: Öl bleibt in Litern, ohne Zähler gilt die Quelle als nicht gelesen", () => {
+  const k = (jsonPath: string, unit: string, x = {}) => q(jsonPath, "info", { role: "brennstoff", bsArt: "oel", fields: [{ metric: "info", jsonPath, label: "Stand", unit, ...x }, { metric: "info", jsonPath: "sensor.vorlauf", label: "Vorlauf", unit: "°C" }] });
+  assert.deepEqual(E.leseHa(k("sensor.oel", "l")).doc, { w0: 1500, w1: 55 }); assert.equal(E.leseHa(k("sensor.oel", "l", { scale: 1000 })).doc.w0, 1.5, "eigener Faktor bleibt maßgeblich"); assert.equal(E.leseHa(k("binary_sensor.brenner", "")).doc.w0, true);
+  assert.throws(() => E.leseHa(k("sensor.weg", "l")), /nicht verfügbar/);
+});
 test("falsches Token: klare Meldung, kein Dauerversuch, und das Token bleibt geheim", async () => {
   E.speichereEingang({ token: "falsch" }); const vor = anmeldungen; await E.starteEingang(); assert.match(E.eingangStand().fehler!.text, /Token/); await new Promise((r) => setTimeout(r, 6000)); assert.equal(anmeldungen, vor + 1); assert.ok(!JSON.stringify(E.eingangStand()).includes("falsch"));
 });
@@ -66,4 +71,10 @@ test("Vorschläge", () => {
   const v = E.schlageVor([e("sensor.m_power", "power", "Shelly Pro 3EM"), e("sensor.m_import", "energy", "Shelly Pro 3EM"), e("sensor.m_export", "energy", "Shelly Pro 3EM"), e("sensor.s_power", "power", "Steckdose"), e("switch.s", null, "Steckdose"), e("sensor.b_charging_power", "power", "Akku"), e("sensor.b_discharging_power", "power", "Akku"), e("sensor.b_soc", "battery", "Akku"), e("sensor.h_akku", "battery", "Handy"), e("sensor.d", "signal_strength", "X", { nebensache: true })]);
   assert.deepEqual(v.map((x) => [x.name, x.rolle, x.quelle.haSchalter ?? null]), [["Shelly Pro 3EM", "grid", null], ["Akku", "acBattery", null], ["Steckdose", "consumer", "switch.s"]]);
   assert.equal(v[1].quelle.fields![0].jsonPath, "sensor.b_charging_power - sensor.b_discharging_power");
+});
+test("Vorschlag für eine Gasheizung mit Zähler in kWh und für eine ohne Zähler", () => {
+  const e = (id: string, klasse: string | null, geraet: string, einheit = "", x = {}) => ({ id, name: `${geraet} ${id.split(".")[1]}`, geraet, geraetId: geraet, raum: null, wert: "1", einheit, klasse, zaehler: klasse === "energy", schaltbar: id.startsWith("switch."), nebensache: false, ...x });
+  const v = E.schlageVor([e("sensor.gas_today", "energy", "ViCare", "kWh"), e("sensor.gas_total", "energy", "ViCare", "kWh"), e("sensor.supply", "temperature", "ViCare", "°C"), e("binary_sensor.dhw_active", null, "ViCare"), e("switch.dhw", null, "ViCare"), e("sensor.modulation", null, "Boiler", "%"), e("sensor.flow", "temperature", "Boiler", "°C"), e("sensor.hp_power", "power", "Wärmepumpe Vaillant", "W")]);
+  const [a, b] = ["ViCare", "Boiler"].map((n) => v.find((x) => x.name === n)!.quelle as any); assert.equal(a.role, "brennstoff"); assert.equal(a.bsEinheit, "kwh"); assert.equal(a.haSchalter, undefined); assert.deepEqual(a.fields.map((f: any) => f.jsonPath), ["sensor.gas_total", "sensor.supply", "binary_sensor.dhw_active"]); assert.equal(a.fields[2].valueType, "bool");
+  assert.equal(b.bsMessung, "leistung"); assert.equal(b.fields[0].unit, "%"); assert.equal(v.find((x) => /pumpe/.test(x.name))!.rolle, "consumer");
 });
