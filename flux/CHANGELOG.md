@@ -1,3 +1,97 @@
+## 765
+
+- Die untere Leiste am Handy folgt jetzt dem eigenen Menü. In einen Bereich verschobene Seiten erscheinen auch dort,
+  herausgenommene nicht mehr. Umbenannte Bereiche tragen ihren neuen Namen.
+
+## 764
+
+- Auf MQTT-Anmeldung umgestellte Geräte stehen unter *Gesehene Geräte* nicht mehr zusätzlich als „ohne Anmeldung“.
+- Reißt die Verbindung eines angemeldeten Geräts ab, gilt seine letzte Nachricht nicht mehr als fremd. Beim RFID-Leser
+  konnte das eine falsche Störung auslösen.
+
+## 763
+
+- Diagramme lassen sich auch auf dem Handy sichern: Das Bild erscheint in einem Fenster und lässt sich durch langes
+  Drücken sichern oder teilen.
+- Elektroauto: Ladevorgänge unterwegs übernehmen Menge und Kosten aus dem Ladeplaner, mit Tarif, Rabatt, Guthaben und
+  Cashback. Bisher fehlten die Kosten, wenn kein eigener Preis eingetragen war, und zwei gleiche Stopps an einem Tag
+  zählten nur einmal.
+- Weitere Ladevorgänge unterwegs lassen sich auf derselben Seite von Hand eintragen, ändern und löschen.
+- *Autarkie und Sonneneinstrahlung* nennt jetzt auch die Ladestunden ohne Sonne und weist darauf hin, wenn evcc
+  deutlich mehr geladen hat, als FLUX aufgezeichnet hat.
+
+## 762
+
+**Updates nachts von selbst**
+
+- Unter *Hilfe, Über FLUX* lässt sich einschalten, dass FLUX neue Versionen nachts selbst einspielt, auf Wunsch zu
+  einer anderen Uhrzeit. Vorgabe ist aus.
+- Eingespielt werden nur signierte Versionen, während des Urlaubsmodus keine. Eine gescheiterte Version wird nicht noch
+  einmal von selbst versucht.
+
+**Regeln**
+
+- Eine Regel, die nach Ablauf ihrer Zeit endet oder von Hand gestoppt wird, schaltet nicht sofort wieder ein, wenn ihre
+  Bedingung noch gilt. Sie wartet, bis die Bedingung mindestens zwei Minuten nicht erfüllt war.
+- Einmalige Regeln lösen nach einem Neustart von FLUX nicht noch einmal aus.
+- Eine von Hand gestartete, nicht scharfe Regel bleibt nach einem Neustart als laufend sichtbar und lässt sich stoppen.
+  Das gilt auch für die Regel des Urlaubsmodus.
+
+**Geräte**
+
+- Erreicht der Fahrplan die Wärmepumpe nicht, versucht FLUX es jede Minute wieder, bis zu zwölf Stunden lang oder bis
+  ein späterer Schaltpunkt etwas anderes will.
+- Lüftung und Klimaanlage zeigen keine alten Werte mehr, wenn das Gerät die Verbindung verloren hat oder lange nichts
+  gesendet hat.
+
+## 761
+
+**Urlaubsmodus**
+
+- Eigene Seite unter *Sicherheit* statt versteckt bei den Anomalien.
+- Neue Kachel für die Übersicht zum Ein- und Ausschalten, auf Wunsch mit letztem Tag. Danach schaltet er sich selbst
+  aus. Er lässt sich auch im Voraus planen.
+- Eine Regel deiner Wahl läuft während des Urlaubs mit, zum Beispiel um die Heizung abzusenken.
+- Er arbeitet auch bei ausgeschalteter Anomalie-Erkennung. Schalten darf ihn, wer *Bedienen* und
+  *Türschloss und Alarmanlage* hat.
+- Neue Installationen bekommen die mitgelieferten Regeln „Urlaubsmodus“ und „Wasserverbrauch im Urlaub“ nicht mehr.
+  Vorhandene bleiben unverändert.
+
+**Zugangskontrolle**
+
+- Nach fünf falschen Eingaben in Folge nimmt das Tastenfeld fünf Minuten keine PIN an, danach mit jedem weiteren
+  Fehlversuch doppelt so lange, höchstens eine Stunde. Karten öffnen weiter. FLUX meldet es sofort als Störung, auch
+  aufs Handy.
+
+## 760
+
+**Sichere Voreinstellung**
+
+- Neue Installationen sind sofort geschützt. Das Passwort lautet beim ersten Mal `flux` und muss gleich geändert werden,
+  vorher ist alles andere gesperrt. Bestehende Installationen ändern sich nicht.
+- Ein zurückgesetztes Passwort öffnet FLUX nicht mehr für alle, sondern gilt wieder als `flux` bis zur Änderung.
+- In der App für Home Assistant bleibt der direkte Zugang gesperrt, bis du in der Seitenleiste ein Passwort festlegst.
+
+**Behoben**
+
+- Ein verstummter Zähler an einem externen MQTT-Broker galt weiter als aktuell, und die Speicher regelten auf dem
+  eingefrorenen Wert. FLUX hält die Regelung jetzt an und meldet den Ausfall, wie bei anderen Zählern auch.
+- Ein geändertes MQTT-Passwort einer Quelle oder Senke wirkte erst nach einem Neustart.
+- Am Tastenfeld getippte Kartennummern öffnen nicht mehr. Dort gelten nur noch PINs.
+- Der Fahrplan der Wärmepumpe konnte einen Schaltpunkt auslassen, wenn der Minutentakt verrutschte oder der Rechner
+  kurz im Ruhezustand war. Er wird jetzt nachgeholt.
+- Messwerte einlesen mit „vorhandene behalten“ brach ab, sobald PV-Prognosen enthalten waren.
+- Beim Sichern fehlten die Push-Kanäle mit ihrer Zuordnung, der Standort sowie Fahrplan und Profile der Wärmepumpe, bei
+  den Messwerten drei Kennzahlen der Wärmepumpe.
+- Beim Löschen oder Sichern eines Tages wurde die letzte Viertelstunde des Vortags mitgenommen und die eigene vergessen.
+- Smart-Meter-Gateway: Zählerstände mit Dezimalpunkt und in Wh wurden falsch gelesen.
+- Tagesübersicht und Auswertung des Energy Sharings laden bei langem Verlauf deutlich schneller.
+
+**Unter der Haube**
+
+- 60 neue Tests. Automatisch geprüft werden jetzt alle Schnittstellen, Datensicherung, Zugangskontrolle, Fahrplan,
+  Updates, Kennzahlen, Auffälligkeiten und die Gerätetreiber für Lüftung, Klima, Wallbox, Speicher und Gateway.
+
 ## 759
 
 **Behoben**
@@ -46,116 +140,4 @@
 - FLUX ist in den Sicherungen von Home Assistant enthalten und wird dort aktualisiert.
 - Für andere Installationen ändert sich nichts. Neu ist nur, dass FLUX auch unter einem Unterpfad läuft, etwa hinter
   einem Reverse-Proxy.
-
-## 755
-
-**FLUX aus Home Assistant bedienen**
-
-- Neu unter *Einstellungen, Home Assistant*: Funktionen einzeln freigeben, ab Werk ist alles gesperrt. Zur Wahl
-  stehen Speicherregelung, Wärmepumpe, Wallbox (Lademodus, Ladelimit), Klimaanlagen, Lüftung, schaltbare
-  Geräte und Regeln.
-- Türschlösser und Alarmanlage lassen sich nicht freigeben, auch nicht über eine Regel, die sie schaltet.
-- Klappt ein Befehl nicht, erscheint das als Störung in FLUX und in Home Assistant.
-
-**Behoben**
-
-- Nach dem einmaligen Aufheizen von Warmwasser kehrt die Wärmepumpe jetzt zur vorherigen Betriebsart zurück.
-  Bisher blieb sie auf „Heizen + Warmwasser“. Auch die vorherige Zieltemperatur wird zuverlässig
-  wiederhergestellt, ebenso nach einem Neustart von FLUX während des Aufheizens.
-- Gesicherte Profile der Wärmepumpe enthalten jetzt alle Einstellungen. Bisher fehlten die Betriebsart und
-  Werte, die nicht als Messwert ausgewählt waren. Ältere Profile am besten neu sichern.
-- Derselbe Befehl an die Wärmepumpe kurz nacheinander wird nicht mehr verschluckt.
-
-## 754
-
-**Geräte aus Home Assistant nutzen**
-
-- Sensoren aus Home Assistant können jetzt Quellen in FLUX sein: Zähler, PV, Speicher, Verbraucher,
-  Temperaturen. FLUX schlägt für jedes Gerät Rolle und Werte vor und rechnet Einheiten selbst um.
-- Schalter, Licht und Lüfter aus Home Assistant lassen sich über Regeln und Kacheln schalten. Schlösser,
-  Alarmanlagen und Tore bleiben ausgenommen.
-- Fehlt ein Messwert, gilt die Quelle als ausgefallen, FLUX rechnet nicht mit 0 weiter. Bleibt ein Netzzähler
-  länger als 30 Sekunden stehen, regelt FLUX danach keine Speicher mehr.
-- Einzurichten unter *Einstellungen, Home Assistant* mit Adresse und Zugriffstoken. Dort stehen jetzt beide
-  Richtungen getrennt.
-
-## 753
-
-**Home Assistant**
-
-- Neu unter *Einstellungen, Home Assistant*: FLUX meldet sich dort selbst als Gerät an. Dazu kommt je
-  PV-Anlage, Speicher, Verbraucher, Wärmepumpe und Wallbox ein eigenes Gerät. Nötig sind nur Adresse und
-  Zugang des MQTT-Brokers.
-- Mit echten Zählerständen für das Energie-Dashboard, dazu Preise samt Börsenpreisen für morgen, PV-Prognose,
-  Kosten, Autarkie, Störungen und verfügbare Updates.
-- Fällt FLUX oder eine Quelle aus, zeigt Home Assistant das an, statt alte Werte stehen zu lassen. Aussetzer
-  eines Zählers verfälschen die Statistik dort nicht.
-- Bedienen lässt sich FLUX darüber noch nicht.
-
-## 752
-
-**Fehler sichtbar machen**
-
-- Neu: Klappt etwas nicht, steht es auf der Gesamtansicht und unter *Status*, mit der Folge und einem
-  Rat. Bisher landete vieles davon nur im Protokoll oder nirgends. Auf Wunsch gibt es eine Push-Nachricht.
-- Konnte eine Regel ein Gerät nicht schalten, wird das jetzt gemeldet.
-- Reißt die Verbindung zu FLUX ab, zeigt die Oberfläche das deutlich an und nennt den Stand der Werte.
-- Kacheln melden, wenn ein Befehl nicht ausgeführt wurde.
-- Programmfehler der Oberfläche stehen im Protokoll unter *Hilfe, Debugging*.
-
-**Behoben**
-
-- Ein unerwarteter Fehler in einer Schnittstelle konnte FLUX beenden. Jetzt wird er beantwortet und
-  protokolliert, FLUX läuft weiter.
-- Eine falsch eingestellte Quelle füllte das Protokoll mit immer derselben Warnung.
-- Eine volle Platte konnte FLUX schon beim Schreiben ins Protokoll beenden.
-- Wetter, Spritpreise, Fahrzeugdaten und CO₂ galten für die Anomalie-Erkennung als ausgefallene Quelle.
-
-## 751
-
-**Signierte Updates**
-
-- FLUX kann jetzt prüfen, ob ein Update-Paket wirklich vom FLUX-Projekt stammt. Veränderte oder falsch
-  signierte Pakete werden abgelehnt. Aktiv wird das, sobald der Schlüssel des Projekts hinterlegt ist.
-- Selbst gebaute Pakete ohne Signatur lassen sich weiter von Hand einspielen, dann mit einer Rückfrage.
-
-**Unter der Haube**
-
-- Die drei größten Dateien des Servers sind nach Themen aufgeteilt. Am Verhalten ändert sich nichts.
-  Eine Übersicht steht in `CONTRIBUTING.md`.
-
-Neu seit v748 sind außerdem die Demo (`bash demo.sh`), der Assistent für die erste Einrichtung und
-behobene Fehler bei Kosten, Regeln und Netzsteuerung, siehe v749 und v750.
-
-## 750
-
-Speicherregelung, Regeln, Netzsteuerung und Abrechnung werden jetzt vor jeder Veröffentlichung
-automatisch geprüft. Dabei sind einige Fehler aufgefallen und behoben.
-
-Neu seit v748 sind außerdem die Demo mit einem erfundenen Haus (`bash demo.sh`) und der Assistent für die
-erste Einrichtung, siehe v749.
-
-**Kosten**
-
-- Festpreis mit § 14a Modul 3: Der Zu- oder Abschlag beim Netzentgelt wurde in den Tageskosten doppelt
-  gerechnet. Auch vergangene Tage stimmen jetzt, denn die Kosten werden immer neu berechnet.
-- An den Tagen der Zeitumstellung bekommt jede Stunde den richtigen Börsenpreis. Im Herbst zählt die
-  doppelte Stunde ganz mit.
-- Bei Tagen mit Stundenpreisen, also bis September 2025, passt der Börsenpreis wieder zur Uhrzeit.
-
-**Einspeisung begrenzen (§ 9)**
-
-- Ohne eingetragene Nennleistung hob sich die Drosselung teilweise wieder auf.
-- Nach dem Scharfschalten wird der aktuelle Wert sofort gesendet, nicht erst bei der nächsten Änderung.
-- Wird die Umsetzung oder die EEBUS-Anbindung ausgeschaltet, bleibt kein Wechselrichter gedrosselt.
-- Ein aktives Limit übersteht einen Neustart von FLUX.
-- Ohne frische Netzmessung wird die Erzeugung auf den erlaubten Wert begrenzt.
-- Wechselrichter ohne aktuellen Messwert werden einbezogen, wenn die anderen nicht reichen.
-- Die Einstellung „Nachregeln alle“ wirkt jetzt, mindestens sind es fünf Sekunden.
-
-**Regeln**
-
-- Von mehreren Regeln mit Tageswechsel lief nur die erste, jetzt laufen alle.
-- Antwortete ein Gerät langsam, konnte eine einmalige Regel mehrfach schalten.
-- Nach einem Neustart warten Regeln, bis Messwerte vorliegen. Vorher galten fehlende Werte kurz als null.
 
