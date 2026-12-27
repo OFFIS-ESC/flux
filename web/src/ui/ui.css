@@ -713,6 +713,10 @@ a.ui-btn { text-decoration: none; }
 .er-schritte .jetzt button { border-color: var(--c-aktiv); box-shadow: inset 0 -3px 0 var(--c-aktiv); font-weight: 600; }
 .er-nav { justify-content: flex-end; }
 .er-werte { margin-top: 14px; }
+.er-arten { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
+.er-arten button { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px 12px; font: inherit; font-weight: 600; color: var(--c-text); background: var(--c-karte); border: 1px solid var(--c-rand); border-radius: var(--ui-r); cursor: pointer; }
+.er-arten button i { position: absolute; inset: auto 0 0; height: 4px; }
+.er-arten button[aria-pressed="true"] { border-color: var(--c-aktiv); box-shadow: 0 0 0 2px var(--c-aktiv); }
 .er-einheit { margin-top: 6px; }
 @media (max-width: 700px) { .er-schritte li:not(.jetzt) span { display: none; } .er-schritte li.jetzt { flex-grow: 3; } }
 

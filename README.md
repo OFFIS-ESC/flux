@@ -56,16 +56,22 @@ Ohne Docker startest du sie im entpackten Ordner mit `bash demo.sh`. Die Oberfl�
 ## Installieren
 
 FLUX startet leer. Melde dich beim ersten Mal mit dem Passwort **`flux`** an und lege gleich ein eigenes fest, vorher
-geht es nicht weiter. Danach führt dich ein Assistent durch Standort, Stromzähler, PV-Anlage und
-Tarif. Weitere Geräte trägst du unter *Einstellungen, Quellen* ein. Der Rechner muss im selben Netz sein wie die Geräte.
+geht es nicht weiter. Danach führt dich ein Assistent durch Standort, Stromzähler, PV-Anlage,
+Heizung und Tarif. Weitere Geräte trägst du unter *Einstellungen, Quellen* ein. Der Rechner muss im selben Netz sein wie die Geräte.
 
 ### Mit Docker (Raspberry Pi, Linux-Server, NAS)
 
-Lade die [docker-compose.yml](docker-compose.yml) in einen eigenen Ordner und starte dort:
+Auf einem Raspberry Pi mit 64-Bit-Betriebssystem oder einem Linux-Rechner genügen diese Befehle im Terminal. Ist Docker
+schon da, lass den ersten weg.
 
 ```bash
-docker compose up -d
+curl -fsSL https://get.docker.com | sh
+mkdir flux && cd flux
+curl -O https://raw.githubusercontent.com/OFFIS-ESC/flux/main/docker-compose.yml
+sudo docker compose up -d
 ```
+
+Danach öffnest du an einem anderen Gerät `http://ADRESSE-DES-RECHNERS:3000`.
 
 Auf Mac und Windows läuft Docker in einem eigenen Netz. Die Regelung von Speichern über
 einen nachgebildeten Stromzähler funktioniert dort nicht. Nimm dann den direkten Weg.

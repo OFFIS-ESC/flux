@@ -4,8 +4,10 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { nf } from "./chartUtils";
 import { StandortBlock } from "./StandortBlock";
-import type { Metric, Quelle, SourceField } from "./quellenModell";
-import { Hinweisbox, Karte, Meldung, Seite, Umschalter, type Rueckmeldung } from "./ui/Bausteine";
+import { bsArt, type Metric, type Quelle, type SourceField } from "./quellenModell";
+import { Hinweisbox, Karte, Meldung, Seite, Symbol, Umschalter, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
+import { dfarbe, useDesign } from "./ui/design";
+import { WAERME_FARBEN } from "./ui/farben";
 import { Feld, Formular, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
 import { giltAm } from "./KostenZeitraum";
@@ -22,7 +24,7 @@ export function Einstieg({ leer, navigate }: { leer: boolean; navigate: (r: stri
   if (!leer) return null;
   return (
     <section className="up-banner" aria-label="Einrichtung">
-      <p><b>Willkommen bei FLUX.</b> Es ist noch kein Gerät angelegt. Der Assistent führt dich in fünf Schritten durch die wichtigsten Angaben.</p>
+      <p><b>Willkommen bei FLUX.</b> Es ist noch kein Gerät angelegt. Der Assistent führt dich in sechs Schritten durch die wichtigsten Angaben.</p>
       <div className="ui-reihe"><button type="button" className="ui-btn haupt" onClick={() => navigate("einrichtung")}>Einrichtung starten</button><button type="button" className="ui-btn" onClick={() => navigate("importexport")}>Einstellungen importieren</button></div>
     </section>
   );
@@ -30,7 +32,7 @@ export function Einstieg({ leer, navigate }: { leer: boolean; navigate: (r: stri
 
 // --- Gerät finden: Adresse abfragen, gelieferte Zahlen anzeigen, passende auswählen ---
 interface Geraet { v: string; l: string; pfad?: string; hinweis?: string }
-interface Wunsch { metric: Metric; l: string; energie?: boolean; pflicht?: boolean; muster: RegExp[] }
+interface Wunsch { metric: Metric; l: string; einheit?: string; energie?: boolean; pflicht?: boolean; muster: RegExp[] }
 const SHELLY: Geraet = { v: "shelly", l: "Shelly", pfad: "/rpc/Shelly.GetStatus", hinweis: "Geräte ab der zweiten Generation (Plus, Pro, Gen3 und neuer)" };
 const TASMOTA: Geraet = { v: "tasmota", l: "Lesekopf oder Steckdose mit Tasmota", pfad: "/cm?cmnd=status%2010" };
 const ANDERES: Geraet = { v: "json", l: "Anderes Gerät mit JSON-Schnittstelle", hinweis: "vollständige Adresse, z. B. http://192.168.1.50/status" };
@@ -62,7 +64,7 @@ function GeraetFinden({ geraete, wuensche, busy, onSpeichern, children }: { gera
     setWerte(l); setWahl(w); setEinheit(u);
   };
   const faktor = (x: Wunsch) => (x.energie && einheit[x.metric] === "Wh" ? 0.001 : 1), fehlt = wuensche.some((x) => x.pflicht && !wahl[x.metric]);
-  const speichern = () => onSpeichern(url, wuensche.filter((x) => wahl[x.metric]).map((x) => ({ metric: x.metric, jsonPath: wahl[x.metric], label: x.l, unit: x.energie ? "kWh" : "W", ...(faktor(x) !== 1 ? { scale: faktor(x) } : {}) })), ger.l);
+  const speichern = () => onSpeichern(url, wuensche.filter((x) => wahl[x.metric]).map((x) => ({ metric: x.metric, jsonPath: wahl[x.metric], label: x.l, unit: x.energie ? "kWh" : x.einheit ?? "W", ...(faktor(x) !== 1 ? { scale: faktor(x) } : {}) })), ger.l);
   return (<>
     <form onSubmit={pruefen}><Formular><WahlFeld breit label="Gerät" wert={g} optionen={geraete.map((x) => [x.v, x.l])} hinweis={ger.hinweis && ger.pfad ? ger.hinweis : undefined} onChange={(v) => { setG(v); neu(); }} />
       <TextFeld label="Adresse" wert={adresse} platzhalter={ger.pfad ? "192.168.1.50" : "http://192.168.1.50/status"} hinweis={ger.pfad ? "die IP-Adresse steht in der App des Geräts oder im Router" : ger.hinweis} onChange={(v) => { setAdresse(v); neu(); }} /></Formular>
@@ -71,7 +73,7 @@ function GeraetFinden({ geraete, wuensche, busy, onSpeichern, children }: { gera
     {werte && <div className="er-werte">
       <h4 className="ui-zwischentitel">Das Gerät antwortet. Stimmen diese Werte?</h4>
       <Formular>{wuensche.map((x) => { const v = werte.find((w) => w.pfad === wahl[x.metric]); return (
-        <Feld key={x.metric} breit label={x.l + (x.pflicht ? "" : " (falls vorhanden)")} hinweis={v ? <>{x.energie ? `Zählerstand ${nf(v.wert * faktor(x), 1)} kWh` : `gerade ${nf(v.wert, 0)} W`}</> : "bitte auswählen"}>
+        <Feld key={x.metric} breit label={x.l + (x.pflicht ? "" : " (falls vorhanden)")} hinweis={v ? <>{x.energie ? `Zählerstand ${nf(v.wert * faktor(x), 1)} kWh` : x.einheit ? `Stand ${nf(v.wert, 1)} ${x.einheit}` : `gerade ${nf(v.wert, 0)} W`}</> : "bitte auswählen"}>
           <select className="ui-eingabe" value={wahl[x.metric]} onChange={(e) => { const p = e.target.value; setWahl({ ...wahl, [x.metric]: p }); if (x.energie) setEinheit({ ...einheit, [x.metric]: inWh(p) ? "Wh" : "kWh" }); }}><option value="">nicht vorhanden</option>{werte.map((w) => <option key={w.pfad} value={w.pfad}>{w.pfad}: {nf(w.wert, 1)}</option>)}</select>
           {x.energie && v && !inWh(v.pfad) && <select className="ui-eingabe er-einheit" aria-label={`Einheit von ${x.l}`} value={einheit[x.metric]} onChange={(e) => setEinheit({ ...einheit, [x.metric]: e.target.value })}><option value="kWh">in kWh</option><option value="Wh">in Wh</option></select>}
         </Feld>); })}</Formular>
@@ -81,7 +83,7 @@ function GeraetFinden({ geraete, wuensche, busy, onSpeichern, children }: { gera
   </>);
 }
 
-const SCHRITTE = ["Passwort", "Standort", "Stromzähler", "PV-Anlage", "Stromtarif"] as const;
+const SCHRITTE = ["Passwort", "Standort", "Stromzähler", "PV-Anlage", "Heizung", "Stromtarif"] as const;
 const HIMMEL: Array<[number, string]> = [[-90, "Osten"], [-45, "Südosten"], [0, "Süden"], [45, "Südwesten"], [90, "Westen"], [135, "Nordwesten"], [180, "Norden"], [-135, "Nordosten"]];
 
 export function EinrichtungPage({ navigate }: { navigate: (r: string) => void }) {
@@ -104,7 +106,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
   const weiter = <div className="ui-reihe er-nav">{schritt > 0 && <button type="button" className="ui-btn" onClick={() => geh(schritt - 1)}>Zurück</button>}<button type="button" className="ui-btn" onClick={() => geh(schritt + 1)}>{schritt === SCHRITTE.length - 1 ? "Zum Abschluss" : "Weiter"}</button></div>;
 
   return (
-    <Seite titel="Einrichtung" info={<><p>Jeder Schritt lässt sich überspringen und später nachholen. Was du übernimmst, ist sofort gespeichert.</p><p>Wärmepumpe, Speicher, Wallbox und weitere Geräte legst du danach unter Einstellungen, Quellen an.</p></>}>
+    <Seite titel="Einrichtung" info={<><p>Jeder Schritt lässt sich überspringen und später nachholen. Was du übernimmst, ist sofort gespeichert.</p><p>Speicher, Wallbox und weitere Geräte legst du danach unter Einstellungen, Quellen an.</p></>}>
       <div className="er"><ol className="er-schritte" aria-label="Schritte">{SCHRITTE.map((s, i) => <li key={s} className={i === schritt ? "jetzt" : i < schritt ? "war" : ""}><button type="button" aria-current={i === schritt ? "step" : undefined} onClick={() => geh(i)}><b>{i + 1}</b><span>{s}</span></button></li>)}</ol>
       {fehler && <Hinweisbox art="fehler">Der Stand konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
       {!quellen ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : <>
@@ -112,7 +114,8 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
         {schritt === 1 && <><p className="ui-neben">Der Standort wird für PV-Prognose und Wetter gebraucht. Adresssuche und Karte kommen von OpenStreetMap, die Prognosen später von forecast.solar und Bright Sky.</p><StandortBlock melde={setM} /></>}
         {schritt === 2 && <Zaehler da={vorhanden(["grid", "gridEmu"])} busy={busy} anlegen={(p) => ergaenze(quelle(p))} />}
         {schritt === 3 && <Pv da={vorhanden(["pv"])} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
-        {schritt === 4 && <Tarif melde={setM} />}
+        {schritt === 4 && <Heizung da={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
+        {schritt === 5 && <Tarif melde={setM} />}
         {schritt >= SCHRITTE.length && <Karte titel="Fertig">
           {vorhanden(["grid", "gridEmu"]).length ? <p>FLUX zeichnet ab jetzt auf. Die ersten Viertelstundenwerte erscheinen nach etwa einer halben Stunde.</p> : <Hinweisbox>Es fehlt noch ein Stromzähler. Ohne ihn kann FLUX keine Bilanz bilden. <button type="button" className="ui-btn" onClick={() => geh(2)}>Stromzähler anlegen</button></Hinweisbox>}
           <p>So geht es weiter: <a href="#/quellen">weitere Geräte anlegen</a>, <a href="#/automatisierung">Regeln erstellen</a> oder <a href="#/benachrichtigungen">Nachrichten aufs Handy</a> einrichten.</p>
@@ -166,6 +169,68 @@ function Pv({ da, busy, melde, anlegen }: { da: Quelle[]; busy: boolean; melde: 
         <h4 className="ui-zwischentitel">Für die Ertragsprognose</h4>
         <Formular><ZahlFeld label="Leistung der Module" einheit="kWp" min={0} max={1000} wert={kwp} onChange={setKwp} hinweis="ohne Angabe gibt es keine Prognose" /><WahlFeld label="Ausrichtung" wert={azimut} optionen={HIMMEL} onChange={setAzimut} /><ZahlFeld label="Neigung" einheit="°" min={0} max={90} wert={neigung} onChange={setNeigung} hinweis="0 ist flach, 90 ist senkrecht" /></Formular>
       </GeraetFinden></Karte>
+  );
+}
+
+// --- Heizung: erst die Art, dann nur die Angaben, die dafür nötig sind ---
+type HzArt = "wp" | "gas" | "fernwaerme" | "oel" | "fluessiggas" | "pellets";
+const HEIZUNGEN: Array<[HzArt, string]> = [["wp", "Wärmepumpe"], ["gas", "Gas"], ["fernwaerme", "Fernwärme"], ["oel", "Öl"], ["pellets", "Pellets"], ["fluessiggas", "Flüssiggas"]];
+const KAMERA: Geraet = { v: "aiedge", l: "Zählerkamera (AI-on-the-Edge)", pfad: "/json" };
+type HzAnlegen = (p: Partial<Quelle> & { role: string; label: string }) => Promise<string | null>;
+function Heizung({ da, busy, melde, anlegen }: { da: Quelle[]; busy: boolean; melde: (m: Rueckmeldung) => void; anlegen: HzAnlegen }) {
+  useDesign(); const [art, setArt] = useState<HzArt | "">(""), [weitere, setWeitere] = useState(false), fertig = () => { setArt(""); setWeitere(false); };
+  if (da.length && !weitere) return <><Vorhanden da={da} was="Heizung" /><button type="button" className="ui-btn" onClick={() => setWeitere(true)}>Weitere Heizung hinzufügen</button></>;
+  return (<>
+    <Karte titel="Womit heizt du?" info={<p>FLUX vergleicht damit, was deine Wärme kostet und wie viel CO₂ sie verursacht. Heizt du mit mehreren Geräten, legst du sie nacheinander an.</p>}><p className="ui-neben">Du kannst diesen Schritt auch überspringen. Heizstab und Solarthermie legst du später unter Quellen an.</p>
+      <div className="er-arten" role="group" aria-label="Art der Heizung">{HEIZUNGEN.map(([v, l]) => <button key={v} type="button" aria-pressed={art === v} onClick={() => setArt(v)}><Symbol name={v === "wp" ? "waerme" : v === "fernwaerme" ? "haus" : "flamme"} groesse={24} /><i style={{ background: dfarbe(WAERME_FARBEN[v]) }} />{l}</button>)}</div></Karte>
+    {art === "wp" && <WpHeizung busy={busy} anlegen={anlegen} fertig={fertig} />}
+    {art && art !== "wp" && <BrennstoffHeizung key={art} art={art} name={HEIZUNGEN.find(([v]) => v === art)![1]} busy={busy} melde={melde} anlegen={anlegen} fertig={fertig} />}</>);
+}
+
+const WP_ZAEHLER: Geraet[] = [{ ...SHELLY, l: "Shelly" }, { ...TASMOTA, l: "Steckdose oder Zähler mit Tasmota" }, ANDERES];
+const WPWERTE: Wunsch[] = [
+  { metric: "power", l: "Leistung", pflicht: true, muster: [/^em:\d+\.total_act_power$/, /^(switch|pm1):\d+\.apower$/, /ENERGY\.Power$/, /power|leistung/i] },
+  { metric: "energyTotal", l: "Energie gesamt", energie: true, pflicht: true, muster: [/^emdata:\d+\.total_act$/, /^(switch|pm1):\d+\.aenergy\.total$/, /ENERGY\.Total$/, /total|energy/i] }];
+function WpHeizung({ busy, anlegen, fertig }: { busy: boolean; anlegen: HzAnlegen; fertig: () => void }) {
+  const [weg, setWeg] = useState<"heishamon" | "strom">("heishamon"), [adresse, setAdresse] = useState(""), [test, setTest] = useState<{ ok: boolean; error?: string; display?: Array<{ label: string; value: unknown; unit?: string }> } | null>(null), [sucht, setSucht] = useState(false);
+  const url = adresse.trim() ? `http://${adresse.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "")}/json` : "", basis = { role: "consumer", label: "Wärmepumpe", deviceType: "heatpump" };
+  const pruefen = async (e: FormEvent) => { e.preventDefault(); if (!url) return; setSucht(true); setTest(null); setTest(await sende("api/sources/test", { source: { ...basis, id: "test", url, wpAnbindung: "heishamon", enabled: true, intervalSec: 5, timeoutMs: 6000, fields: [] } }) as any); setSucht(false); };
+  const grad = (test?.display ?? []).filter((x) => x.unit === "°C" && typeof x.value === "number").slice(0, 3), leer = !!test?.ok && !grad.length;
+  return (
+    <Karte titel="Wärmepumpe" info={<p>HeishaMon ist ein kleiner Adapter für Wärmepumpen von Panasonic. Mit ihm kennt FLUX auch Temperaturen und abgegebene Wärme. Ein Stromzähler liefert nur den Verbrauch. Wärmepumpen aus Home Assistant oder über MQTT legst du unter Quellen an.</p>}>
+      <Umschalter label="Anbindung" optionen={[{ v: "heishamon", l: "Panasonic mit HeishaMon" }, { v: "strom", l: "Nur Stromzähler" }]} wert={weg} onChange={(v) => { setWeg(v); setTest(null); }} />
+      {weg === "strom" ? <GeraetFinden geraete={WP_ZAEHLER} wuensche={WPWERTE} busy={busy} onSpeichern={async (u, fields) => { if (await anlegen({ ...basis, url: u, fields, wpAnbindung: "rest" })) fertig(); }} /> : <>
+        <form onSubmit={pruefen}><Formular><TextFeld label="Adresse von HeishaMon" wert={adresse} platzhalter="192.168.1.164" onChange={(v) => { setAdresse(v); setTest(null); }} /></Formular>
+          <button type="submit" className={`ui-btn ui-abstand${test?.ok ? "" : " haupt"}`} disabled={!url || sucht}>{sucht ? "Wird abgefragt …" : "Verbindung prüfen"}</button></form>
+        {test && (!test.ok || leer) && <Hinweisbox art="fehler">{leer ? "Unter dieser Adresse antwortet etwas, aber keine Wärmepumpe mit HeishaMon." : test.error ?? "Die Abfrage hat nicht geklappt."}</Hinweisbox>}
+        {test?.ok && !leer && <div className="er-werte"><h4 className="ui-zwischentitel">Die Wärmepumpe antwortet. Stimmen diese Werte?</h4><Werteliste zeilen={grad.map((x) => [x.label, `${nf(x.value as number, 1)} °C`])} />
+          <button type="button" className="ui-btn haupt ui-abstand" disabled={busy} onClick={async () => { if (await anlegen({ ...basis, url, wpAnbindung: "heishamon" })) fertig(); }}>Übernehmen</button></div>}</>}
+    </Karte>
+  );
+}
+
+function BrennstoffHeizung({ art, name, busy, melde, anlegen, fertig }: { art: Exclude<HzArt, "wp">; name: string; busy: boolean; melde: (m: Rueckmeldung) => void; anlegen: HzAnlegen; fertig: () => void }) {
+  const a = bsArt({ bsArt: art }), [weg, setWeg] = useState<"zaehler" | "hand">(a.vertrag ? "zaehler" : "hand"), [stand, setStand] = useState<number | "">(""), [preis, setPreis] = useState<number | "">(""), [grund, setGrund] = useState<number | "">("");
+  const wuensche: Wunsch[] = [{ metric: "info", l: "Zählerstand", pflicht: true, ...(a.e === "kWh" ? { energie: true } : { einheit: a.e }), muster: [/^main\.value$/, /total|value|stand|zaehler|gas|counter/i] }];
+  const speichern = async (url: string, fields: SourceField[]) => {
+    const id = await anlegen({ role: "brennstoff", label: art === "fernwaerme" ? "Fernwärme" : art === "pellets" ? "Pelletheizung" : `${name}heizung`, url, fields, bsArt: art, bsMessung: weg, intervalSec: 30 }); if (!id) return;
+    let ok = true;
+    if (weg === "hand" && a.vertrag && stand !== "") ok = (await sende("api/brennstoff/ablesung", { source: id, tag: isoLokal(), stand })).ok;
+    if (a.vertrag && (preis !== "" || grund !== "")) try {
+      const l = await fetch(`api/perioden/${art}`).then((r) => { if (!r.ok) throw 0; return r.json(); }), z = giltAm(l, isoLokal())!;
+      ok = (await sende(`api/perioden/${art}`, { perioden: l.map((x: any) => (x.gueltigAb === z.gueltigAb ? { ...x, werte: { ...x.werte, ...(preis !== "" ? { arbeitspreisCt: preis } : {}), ...(grund !== "" ? { grundpreisMonat: grund } : {}) } } : x)) })).ok && ok;
+    } catch { ok = false; }
+    if (!ok) melde({ ok: false, text: "Die Heizung ist angelegt, Preis oder Zählerstand aber nicht. Trage sie unter Wärme, Brennstofftarif nach." });
+    fertig();
+  };
+  const preise = a.vertrag ? <><h4 className="ui-zwischentitel">Was kostet {name}?</h4><Formular><ZahlFeld label="Arbeitspreis" einheit="ct/kWh" min={0} wert={preis} onChange={setPreis} hinweis="mit allen Steuern" /><ZahlFeld label="Grundpreis" einheit="€ im Monat" min={0} wert={grund} onChange={setGrund} /></Formular></> : <p className="ui-neben ui-abstand">Lieferungen mit Menge und Rechnungsbetrag{weg === "hand" ? " und den abgelesenen Vorrat" : ""} trägst du danach unter Wärme, Brennstofftarif ein.</p>;
+  return (
+    <Karte titel={name} info={<p>{a.vertrag ? "Brennwert, Zustandszahl, Boni und weitere Zeiträume stehen später unter Wärme, Brennstofftarif." : "Füllstandsensoren im Tank oder Lager legst du unter Quellen an."}</p>}>
+      <Umschalter label="Verbrauch" optionen={[{ v: "zaehler", l: "Zähler im Heimnetz" }, { v: "hand", l: "Ich lese von Hand ab" }]} wert={weg} onChange={setWeg} />
+      {weg === "zaehler" ? <GeraetFinden geraete={[KAMERA, { ...TASMOTA, l: "Lesekopf mit Tasmota" }, ANDERES]} wuensche={wuensche} busy={busy} onSpeichern={(u, f) => void speichern(u, f)}>{preise}</GeraetFinden> : <>
+        {a.vertrag && <Formular><ZahlFeld label="Zählerstand heute" einheit={a.e} min={0} wert={stand} onChange={setStand} hinweis="kannst du auch später eintragen" /></Formular>}
+        {preise}<button type="button" className="ui-btn haupt ui-abstand" disabled={busy} onClick={() => void speichern("", [])}>Übernehmen</button></>}
+    </Karte>
   );
 }
 

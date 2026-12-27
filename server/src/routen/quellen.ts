@@ -40,12 +40,7 @@ router.post("/api/sources", (req, res) => {
   // HeishaMon-Wärmepumpen: fields automatisch aus dem Katalog generieren (Kern-
   // Datenpunkte fest + die zusätzlich gewählten). So muss der Nutzer keine
   // JSON-Pfade mehr konfigurieren; der Rest der Pipeline nutzt weiter "fields".
-  for (const s of next) {
-    if (s?.deviceType === "heatpump" && (s?.wpAnbindung === "heishamon" || s?.wpAnbindung === "heishamon-mqtt")) {
-      const namen = [...new Set([...HEISHA_DEFAULT_NAMES, ...(Array.isArray(s.heishaNames) ? s.heishaNames : [])])];
-      s.fields = heishaFieldsFromNames(namen);
-    }
-  }
+  for (const s of next) heishaFelder(s);
   setSources(next);
   res.json({ ok: true });
 });
@@ -202,6 +197,10 @@ router.get("/api/source-links", (req, res) => {
   res.json({ sources: out });
 });
 // Einrichtungsassistent: alle Zahlen auflisten, die ein Gerät unter einer Adresse liefert.
+function heishaFelder(s: any): void {
+  if (s?.deviceType !== "heatpump" || (s.wpAnbindung !== "heishamon" && s.wpAnbindung !== "heishamon-mqtt")) return;
+  s.fields = heishaFieldsFromNames([...new Set([...HEISHA_DEFAULT_NAMES, ...(Array.isArray(s.heishaNames) ? s.heishaNames : [])])]);
+}
 router.post("/api/sources/werte", async (req, res) => {
   const url = String(req.body?.url ?? "").trim();
   if (!/^https?:\/\/[^/\s]+/i.test(url)) return void res.status(400).json({ ok: false, error: "Die Adresse ist nicht vollständig." });
@@ -217,6 +216,7 @@ router.post("/api/sources/test", async (req, res) => {
       res.status(400).json({ ok: false, error: "source erwartet" });
       return;
     }
+    heishaFelder(src);
     if ((src.connection ?? "rest") === "mqtt") {
       // MQTT: kurz verbinden und auf eine Nachricht warten, dann die Felder aus
       // der Payload extrahieren (analog zur laufenden Auswertung).
