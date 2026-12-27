@@ -2,6 +2,11 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v765
+
+- Die untere Leiste am Handy folgt jetzt dem eigenen Menü. In einen Bereich verschobene Seiten erscheinen auch dort,
+  herausgenommene nicht mehr. Umbenannte Bereiche tragen ihren neuen Namen.
+
 ## v764
 
 - Auf MQTT-Anmeldung umgestellte Geräte stehen unter *Gesehene Geräte* nicht mehr zusätzlich als „ohne Anmeldung“.
