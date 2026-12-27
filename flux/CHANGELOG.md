@@ -1,3 +1,48 @@
+## 778
+
+- Liveansicht für Gasheizungen: Flamme, Wärmetauscher, Kondensat, Vorlauf und Rücklauf, Speicher und Räume mit Ventilöffnung, dazu Brennwertnutzung und eine Vorführung. Neben einer Wärmepumpe mit HeishaMon per Umschalter
+- Brennstoffzähler, die Warmwasserbetrieb melden, erscheinen auf der Seite „Warmwasser“ als Erzeuger. Kleinste Leistung des Brenners und „0 % heißt kleinste Stufe“ einstellbar
+- Ventilöffnung aus CCU3 und HCU, aus Home Assistant über einen ausgewählten Sensor
+- Übernahme aus dem Energie-Dashboard: Vor dem Anlegen steht bei jedem Wert der Sensor, und er lässt sich ändern
+- Die Bedeutung eines Messwerts wird immer ausdrücklich zugeordnet und nie mehr aus Bezeichnungen, Räumen oder der Reihenfolge abgeleitet. Umbenennen ändert an Auswertungen nichts
+- Fühler einer Zentrale zählen nur als Raum oder außen, wenn das bei der Quelle eingetragen ist
+- Solarthermie wird nicht mehr am Namen erkannt, sondern bei der Quelle gewählt
+- Bestehende Quellen: Beim ersten Start trägt FLUX die bisher am Namen erkannten Zuordnungen einmalig ein und sichert den alten Stand. Bitte unter „Quellen“ kurz prüfen
+
+## 777
+
+- Home Assistant: Licht, Rollläden, Schalter, Tür- und Fensterkontakte, Bewegungsmelder, Thermostate, Temperatur und
+  Feuchte lassen sich gesammelt übernehmen, egal ob sie dort über Homematic, Hue, Zigbee oder Matter laufen. Sie
+  erscheinen auf der Statusseite, als Kacheln, in Regeln und bei der Auskühlung des Hauses. Auszuwählen unter
+  *Einstellungen, Home Assistant, Licht, Rollläden und Räume*.
+- Gelesen und geschaltet wird nur, was dort ausgewählt ist. Schlösser, Alarmanlagen, Garagen und Tore stehen nicht zur
+  Wahl, Thermostate zeigt FLUX nur an.
+- Der Urlaubsmodus überwacht jetzt auch Bewegungsmelder von Homematic und aus Home Assistant.
+
+## 776
+
+- Home Assistant: FLUX erkennt Wärmepumpen, Wallboxen und Elektroautos und ordnet ihre Werte selbst zu. Damit
+  funktionieren Auswertung, Tagesverlauf und Wärmebilanz auch für Wärmepumpen ohne HeishaMon und die Seite
+  *Elektroauto* auch ohne evcc oder Pleos. Gesteuert wird aus Home Assistant heraus nichts.
+- Ladevorgänge einer Wallbox aus Home Assistant leitet FLUX aus dem gemessenen Verbrauch ab, mit Sonnenanteil und
+  Kosten und auch für übernommene vergangene Werte.
+- Im Quellen-Editor haben Wärmepumpe, Wallbox und Auto feste Felder für die Werte aus Home Assistant.
+- Der Wärmezähler einer Wärmepumpe wird mit in die Vergangenheit übernommen. Fehlt eine laufende Wärmeleistung,
+  kommt die Arbeitszahl aus dem Wärmezähler.
+- Elektroautos ohne gemeldeten Standort zeigen keine leere Karte mehr.
+
+## 775
+
+- Home Assistant: FLUX übernimmt auf Wunsch die Zuordnung aus dem Energie-Dashboard und legt Netz, PV, Speicher, Gas,
+  Fernwärme, Wasser und Geräte auf einmal als Quellen an. Zu finden im Einrichtungsassistenten beim Stromzähler und
+  unter *Einstellungen, Home Assistant*. Geräte, die schon in einem anderen stecken, sind nicht vorgewählt.
+- Home Assistant: Vergangene Werte lassen sich übernehmen, so weit die Langzeitstatistik dort zurückreicht. Gefüllt
+  wird nur die Zeit vor der eigenen Aufzeichnung. Das Übernommene lässt sich wieder entfernen.
+- Geräte aus Home Assistant, die nur einen Zählerstand melden, erscheinen jetzt mit Verbrauch und gemittelter
+  Leistung. Netz, PV und Speicher, die nur eine Leistung melden, bekommen einen eigenen Zählerstand.
+- Mehrere Bezugszähler, etwa für Hoch- und Niedertarif, ergeben zusammen einen Netzanschluss.
+- Behoben: Ohne Einspeisezähler schrieb FLUX keine Viertelstundenwerte und keine Tagesbilanz.
+
 ## 774
 
 - FLUX zeigt nur noch, was zum Haus passt. Seiten für Wärmepumpe, Auto, PV, Speicher, Wasser, Energy Sharing und
@@ -52,60 +97,4 @@
 - Der Einrichtungsassistent hat einen eigenen Schritt *Heizung*: Wärmepumpe, Gas, Fernwärme, Öl, Pellets oder Flüssiggas
   wählen, Gerät prüfen oder von Hand ablesen, bei Gas und Fernwärme gleich den Preis eintragen.
 - *Verbindung testen* zeigt bei HeishaMon schon vor dem Speichern, ob wirklich eine Wärmepumpe antwortet.
-
-## 768
-
-- Die *Wärmebilanz* erscheint jetzt auch ohne Brennstoffzähler, sobald es einen Wärmeerzeuger gibt, etwa eine Wärmepumpe.
-  Der Rückblick zeigt „Woher kam die Wärme“ ab zwei Erzeugern.
-- Gas- und Fernwärmevertrag kennen Anbieter, Sofort- und Neukundenbonus. Boni zählen wie beim Strom anteilig im ersten Jahr.
-- Häuser ohne Wärmepumpe haben eine eigene Liveansicht mit allen Erzeugern, Heizung und Warmwasser. Seiten, die eine
-  Wärmepumpe brauchen, erscheinen dort nicht mehr im Menü.
-- Die Kurzfassung der Liveansicht am Handy zeigt den zweiten Wärmeerzeuger, mehrere Kessel stehen alle in der Liste.
-- Bei Gas-, Öl- und Fernwärmegeräten steht in den Quellen, welcher Brennstoffzähler dazugehört.
-- Gaszähler aus Home Assistant werden als Brennstoffzähler vorgeschlagen. Das Beispielhaus hat einen Pelletofen.
-
-## 767
-
-**Gas, Öl, Pellets und Fernwärme**
-
-- Neue Quellenrolle „Brennstoffzähler“. Der Verbrauch kommt von einem Zähler, einem Füllstand, der Laufzeit des Kessels
-  oder aus Ablesungen von Hand.
-- Neue Seite *Brennstofftarif*: Gas- und Fernwärmevertrag je Zeitraum, Lieferungen, Ablesungen, Vorrat und Reichweite.
-- Neue Seite *Wärmebilanz*: Wer hat wie viel Wärme geliefert, was hat die Kilowattstunde gekostet, wie viel CO₂ ist
-  entstanden? Eigener Strom der Wärmepumpe zählt mit der entgangenen Einspeisevergütung.
-- Der Rückblick zeigt Herkunft der Wärme, Energiekosten und verursachtes CO₂ insgesamt, Warmwasser zeigt Kosten je Erzeuger.
-- Brennstoffe erscheinen in der Gesamtansicht, als Kachel, in der Liveansicht der Wärmepumpe und in Home Assistant.
-- Regeln kennen den Wärmepreis beider Erzeuger und den Preisvorteil der Wärmepumpe.
-- Ohne Brennstoffzähler ändert sich nichts.
-
-**Regeln per MQTT starten**
-
-- Geräte am Broker starten und beenden Regeln mit einer Nachricht an `flux/regel/start` und bekommen eine Antwort. Mit
-  eigenem Zugang am Broker brauchen sie kein Token.
-
-**Korrekturen**
-
-- Liest ein anderes Programm gerade die Datenbank, wartet FLUX kurz, statt eine Störung zu melden.
-
-## 766
-
-**Warmwasser passt sich dem Haus an**
-
-- Beim Warmwasserspeicher trägst du den Inhalt in Litern ein, auf Wunsch auch die Höhe der Fühler. Daraus rechnet FLUX
-  die gespeicherte Wärme. Ein einzelner Fühler genügt. Bestehende Anlagen rechnen wie bisher, bis ein Inhalt eingetragen ist.
-- Bei jedem Verbraucher lässt sich wählen, ob und wie er Warmwasser erzeugt: Wärmepumpe, Heizstab, Solarthermie, Gas, Öl,
-  Fernwärme oder etwas anderes. Die Leistung, ab der er als laufend zählt, ist einstellbar und gilt überall.
-- Neu ist die Messgröße „Wärmezähler“. Damit erscheint die gelieferte Wärme, auch die der Solarthermie.
-- Tabelle, Verlauf, Liveansicht und Menü zeigen nur noch, was es im Haus gibt. Neu in der Tabelle ist die Laufzeit.
-
-**Korrekturen**
-
-- Fehlt der Messwert des Warmwasserspeichers oder der Batterie, rechneten Regeln mit 0 °C oder 0 %. Eine Bedingung wie
-  „unter 45 °C“ galt dann als erfüllt. Jetzt gilt sie ohne Messwert nie.
-- Im Verlauf des Warmwassers waren die Laufzeiten von Heizstab und Solarthermie um eine Viertelstunde verschoben.
-
-## 765
-
-- Die untere Leiste am Handy folgt jetzt dem eigenen Menü. In einen Bereich verschobene Seiten erscheinen auch dort,
-  herausgenommene nicht mehr. Umbenannte Bereiche tragen ihren neuen Namen.
 
