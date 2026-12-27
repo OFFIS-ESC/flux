@@ -35,6 +35,7 @@ export {
   setNamedMarker, getRuleActiveState, setRuleActiveState, getInitDone, setInitDone,
 } from "./db/merker.js";
 export {
+  addWaermeViertelstunde, getWaermeViertelstunden, getLetzterWaermeStand,
   saveWasserStand, addWasserViertelstunde, setWasserViertelstunde, getWasserViertelstunden, getLetzterWasserStand,
   getWasserTagesverbrauch,
 } from "./db/wasser.js";

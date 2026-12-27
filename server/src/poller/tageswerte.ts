@@ -10,7 +10,7 @@ import * as pvanlagen from "../pvanlagen.js";
 import { is42cRole } from "../sources.js";
 import type { ConsumerEntry, HistoryEntry } from "../types.js";
 import { persistWpKpiForDay } from "../wpkpi.js";
-import { batteryOutHasReturn, batteryOutMeter, energyMetricOf, lastRead, powerOf } from "./messwerte.js";
+import { batteryOutHasReturn, batteryOutMeter, energyMetricOf, lastRead, powerOf, sourceStatus } from "./messwerte.js";
 import { evaluateAutomationRules } from "./regelwerk.js";
 import { computeSinks } from "./senken.js";
 import {
@@ -276,7 +276,9 @@ function aggregate(): void {
   let gridPower = 0, gridIn = 0, gridOut = 0;
   let pvPower = 0, pvDcPower = 0, batteryOutPower = 0, batteryInPower = 0;
   let gridDayBezug = 0, gridDayEing = 0, pvDay = 0, pvDcDay = 0, batteryOutDay = 0, batteryInDay = 0;
-  let batterySoC = 0, batteryVoltage = 0, tankUp = 0, tankDown = 0;
+  let batterySoC = 0, socBekannt = false, batteryVoltage = 0;
+  // null heißt: kein Wert. 0 °C wäre für Regeln ein echter Messwert.
+  let tankUp: number | null = null, tankDown: number | null = null;
   // Merker, damit jeder Netz-Kernwert nur von der ERSTEN aktiven grid-Quelle
   // gezählt wird, die ihn liefert (mehrere Netz-Quellen dürfen sich die Rolle
   // teilen: z. B. eine mit Zählerständen, eine mit schneller Leistung).
@@ -449,6 +451,7 @@ function aggregate(): void {
           pvDcPower += power;
         }
         if (src.pvTarget === "dc") pvDcTotal += e ?? 0;
+        if (v.soc != null) socBekannt = true;
         if ((v.soc ?? 0) > batterySoC) batterySoC = v.soc ?? 0;
         if ((v.voltage ?? 0) > batteryVoltage) batteryVoltage = v.voltage ?? 0;
         break;
@@ -679,10 +682,12 @@ function aggregate(): void {
         break;
       }
       case "waterTank": {
-        // Warmwasserspeicher-Temperaturen: genau zwei °C-Felder (oben/unten).
+        // Warmwasserspeicher: ein oder zwei °C-Felder (oben, unten). Schweigt der Fühler, gilt der alte Wert nicht weiter.
+        const zuletzt = sourceStatus[src.id]?.lastSuccess;
+        if (zuletzt != null && Date.now() - zuletzt > Math.max(600_000, 5000 * (src.intervalSec || 60))) break;
         const temps = read.display.filter((x) => x.unit === "°C");
-        if (temps[0] && tankUp === 0) tankUp = Number(temps[0].value) || 0;
-        if (temps[1]) tankDown = Number(temps[1].value) || 0;
+        const grad = (x: { value: unknown } | undefined) => { const n = x && x.value !== "" && x.value != null ? Number(x.value) : NaN; return Number.isFinite(n) ? n : null; };
+        tankUp ??= grad(temps[0]); tankDown ??= grad(temps[1]);
         break;
       }
       case "water": {
@@ -968,7 +973,7 @@ function aggregate(): void {
   }
 
   // --- Automatisierungsregeln auswerten (inkl. aller Push-Auslöser) ---
-  void evaluateAutomationRules(batterySoC);
+  void evaluateAutomationRules(socBekannt ? batterySoC : null);
 
   day.gridDayBezug = gridDayBezug;
   day.gridDayEingespeist = gridDayEing;

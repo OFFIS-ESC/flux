@@ -9,7 +9,7 @@ import { profileLabel } from "./profileLabels";
 import { Hinweisbox } from "./ui/Bausteine";
 import { DatumFeld, Feld, Formular, GeheimFeld, Haken, LangFeld, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { Aufzeichnung, Dienststatus, Felder, HeishaWerte, Pumpenkennlinie, RaumFeld, type Testergebnis } from "./QuellenTeile";
-import { GRUPPEN, ROLLEN, anbindung, darfVerknuepfen, freieAnbindung, freieFelder, hatIntervall, istEmu, rolle, rolleWechseln, type Eingabe, type Quelle } from "./quellenModell";
+import { GRUPPEN, ROLLEN, anbindung, darfVerknuepfen, freieAnbindung, freieFelder, WW_ARTEN, hatIntervall, istEmu, rolle, rolleWechseln, wwArt, type Eingabe, type Quelle } from "./quellenModell";
 import { EntitaetFeld } from "./HaEntitaet";
 import { sende } from "./wpSteuerung";
 
@@ -51,6 +51,28 @@ function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
       <details className="qu-mehr"><summary>Kennlinie der Heizkreispumpe</summary><Pumpenkennlinie s={s} set={set} /></details>
     </>
   );
+}
+
+// Angaben zum Warmwasserspeicher. Daraus rechnet FLUX die gespeicherte Wärme.
+function Tank({ s, set }: { s: Quelle; set: Setzen }) {
+  const z = (f: string) => (s[f] ?? "") as number | "", o = (f: string) => (v: number | "") => set({ [f]: v === "" ? undefined : v }), oben = z("fuehlerObenPct"), unten = z("fuehlerUntenPct");
+  return (<><Titel>Speicher</Titel><Formular>
+    <ZahlFeld label="Inhalt" einheit="Liter" min={1} max={10000} wert={z("speicherLiter")} hinweis="steht auf dem Typenschild" onChange={o("speicherLiter")} />
+    <ZahlFeld label="Wärme zählt ab" einheit="°C" min={0} max={60} wert={(s.speicherBezugC ?? 20) as number} onChange={o("speicherBezugC")} />
+    {(s.fields?.length ?? 0) > 1 && <><ZahlFeld label="Höhe des oberen Fühlers" einheit="%" min={0} max={100} wert={oben} hinweis="0 ist der Boden, 100 der Deckel. Leer: beide Fühler zählen gleich" onChange={o("fuehlerObenPct")} /><ZahlFeld label="Höhe des unteren Fühlers" einheit="%" min={0} max={100} wert={unten} onChange={o("fuehlerUntenPct")} /></>}
+  </Formular>{oben !== "" && unten !== "" && oben <= unten && <Hinweisbox>Der obere Fühler muss höher sitzen als der untere. So zählen beide gleich.</Hinweisbox>}</>);
+}
+// Erzeugt dieses Gerät Warmwasser?
+function Warmwasser({ s, set }: { s: Quelle; set: Setzen }) {
+  const art = wwArt(s), a = WW_ARTEN.find(([v]) => v === art), ueberModus = art === "wp" && (!s.wwArt || anbindung(s).startsWith("heishamon")), nurWaerme = s.role !== "consumer";
+  return (<details className="qu-mehr" open={art !== "nein" || undefined}><summary>Warmwasser</summary><Formular>
+    <WahlFeld label="Erzeugt Warmwasser" wert={art} optionen={[["nein", "nein"], ...WW_ARTEN.map(([v, l]) => [v, l] as [string, string])]} onChange={(v) => set({ wwArt: v, wwAbW: undefined })} />
+    {a && !ueberModus && !nurWaerme && <ZahlFeld label="Läuft ab" einheit="W" min={1} wert={(s.wwAbW ?? "") as number | ""} platzhalter={String(a[2])} hinweis="im Mittel einer Viertelstunde, über dem Verbrauch im Stillstand" onChange={(v) => set({ wwAbW: v === "" ? undefined : v })} />}
+  </Formular>
+    {a && ["gas", "oel", "fernwaerme", "sonstig"].includes(art) && <Haken an={s.wwAuchHeizung === true} label="Heizt auch das Haus" onChange={(wwAuchHeizung) => set({ wwAuchHeizung })} />}
+    {ueberModus && <p className="ui-neben">Wann die Wärmepumpe Warmwasser macht, erkennt FLUX an ihrer Betriebsart.</p>}
+    {a && !ueberModus && <p className="ui-neben">Misst ein Zähler die gelieferte Wärme, lege dafür unter „Messwerte“ ein Feld „Wärmezähler“ in kWh an.</p>}
+  </details>);
 }
 
 function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
@@ -113,8 +135,11 @@ export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaend
         <WahlFeld label="Ladung aus PV" wert={s.dcLinkedPv ?? ""} optionen={quellen((q) => q.role === "pv", "keine", s.dcLinkedPv)} onChange={(v) => set({ dcLinkedPv: v || undefined })} />
         <WahlFeld label="Entladung" wert={s.dcLinkedBatteryOut ?? ""} optionen={quellen((q) => q.role === "batteryOut", "keine", s.dcLinkedBatteryOut)} onChange={(v) => set({ dcLinkedBatteryOut: v || undefined })} />
         <WahlFeld label="AC-Ladegerät" wert={s.dcLinkedCharger ?? ""} optionen={quellen((q) => q.role === "batteryIn", "keines", s.dcLinkedCharger)} onChange={(v) => set({ dcLinkedCharger: v || undefined })} /></Formular></>}
+      {s.role === "waterTank" && <Tank s={s} set={set} />}
       {wp && <Waermepumpe s={s} set={set} />}
       {felder && <><Titel>Messwerte</Titel><Felder s={s} set={set} test={test} /></>}
+
+      {(s.role === "consumer" || (s.fields ?? []).some((x) => x.metric === "heatTotal")) && s.deviceType !== "car" && !s.subordinateOf && <Warmwasser s={s} set={set} />}
 
       {(r.aufzeichnen || wp || s.role === "ccuHub" || s.role === "pleosVehicle") && <details className="qu-mehr"><summary>Aufzeichnen{(s.persistLabels ?? []).length > 0 ? ` (${s.persistLabels!.length} gewählt)` : ""}</summary><Aufzeichnung key={s.role} s={s} set={set} leistung={!!r.aufzeichnen && (!!r.leistungImmer || !!s.powerSourceId)} /></details>}
 

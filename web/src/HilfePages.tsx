@@ -178,7 +178,8 @@ export function HilfeAuswertungPage() {
         <p>In den Streudiagrammen sagt <strong>R²</strong>, wie stark ein Wert von der Temperatur abhängt. Die <strong>mittlere Abweichung</strong> sagt, wie dicht die Punkte an der Linie liegen.</p>
       </Thema>
       <Thema titel="Energie im Warmwasserspeicher" seite={["warmwasser", "Warmwasser"]}>
-        <p>FLUX schätzt die Energie gegenüber 20 °C aus den Temperaturen oben und unten und nimmt dazwischen einen gleichmäßigen Verlauf an. Die Formel ist auf einen Speicher mit 289 Litern abgestimmt und lässt sich unten auf der Seite ändern.</p>
+        <p>FLUX schätzt die Energie, ohne andere Angabe gegenüber 20 °C, aus den Temperaturen oben und unten und nimmt dazwischen einen gleichmäßigen Verlauf an. Dafür braucht es den Inhalt des Speichers, einzutragen unter Quellen beim Warmwasserspeicher. Mit den Einbauhöhen der Fühler wird es genauer, mit nur einem Fühler gilt dessen Temperatur für den ganzen Speicher.</p>
+        <p>Welche Geräte Warmwasser erzeugen, wählst du bei der jeweiligen Quelle im Abschnitt „Warmwasser“.</p>
         <p>Bei der Solarthermie zeigt FLUX nur den Strom der Pumpe. Die gewonnene Wärme lässt sich ohne Wärmemengenzähler nicht messen.</p>
       </Thema>
       <Thema titel="Speicher" seite={["marstek", "Speicher"]}>

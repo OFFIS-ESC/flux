@@ -36,7 +36,8 @@ interface Werte {
   heizstabW: number | null; heizstabAn: boolean;
   solarKollektorC: number | null; solarThermPumpeW: number | null; solarThermPumpeAn: boolean;
 }
-interface FlowResp { ok: boolean; hatQuelle: boolean; erreichbar?: boolean; serie?: string; werte?: Werte; }
+interface FlowResp { ok: boolean; hatQuelle: boolean; erreichbar?: boolean; serie?: string; werte?: Werte; warmwasser?: WwAnlage }
+interface WwAnlage { speicher: boolean; liter: number | null; vollKwh: number; wpMacht: boolean; erzeuger: Array<{ art: string; label: string; w: number; an: boolean }> }
 
 const WARM = "#e8732c";   // Vorlauf / Wärme (warm)
 const KALT = "#2f73c0";   // Rücklauf / Kältemittel kalt
@@ -182,6 +183,9 @@ export function WpEnergieflussPage() {
 
   const ohneQuelle = resp?.ok === true && !resp.hatQuelle && !demo;
   const w: Werte | null = demo ? demoWerte(tick) : resp?.werte ? bereinigt(resp.werte) : null;
+  // Gezeichnet wird nur, was es im Haus gibt. Die Vorführung zeigt alles.
+  const ww = demo ? null : resp?.warmwasser ?? null, hat = (art: string) => !ww || ww.erzeuger.some((e) => e.art === art);
+  const mitStab = hat("heizstab"), mitSolar = hat("solar"), mitTank = !ww || ww.speicher || mitStab || mitSolar || w?.wwIst != null, mitWp = mitTank && (!ww || ww.wpMacht), vollKwh = ww?.vollKwh ?? 12;
   const erreichbar = demo ? true : (resp?.erreichbar !== false);
 
   const heizT = w?.heizThermW ?? 0, wwT = w?.wwThermW ?? 0;
@@ -242,7 +246,7 @@ export function WpEnergieflussPage() {
   const wwCol = wwAktiv ? WARM : INAKTIV;
   const solarAktiv = (w?.solarThermPumpeAn ?? false);
   const solarCol = solarAktiv ? WARM : INAKTIV;
-  const heizstabAktiv = (w?.heizstabAn ?? false) || (w?.heizstabW ?? 0) > 5;
+  const heizstabAktiv = w?.heizstabAn ?? false;
   const solDauer = 1.1;
   const flowStyle2: CSSProperties = solarAktiv ? { animation: `wpf-flow ${solDauer * 2}s linear infinite` } : { strokeDashoffset: 0 };
 
@@ -371,7 +375,7 @@ export function WpEnergieflussPage() {
           <circle cx="1012" cy="52" r="14" className="wpf-sun" />
           {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const r1 = 18, r2 = 25, rad = a * Math.PI / 180; return <line key={a} x1={1012 + r1 * Math.cos(rad)} y1={52 + r1 * Math.sin(rad)} x2={1012 + r2 * Math.cos(rad)} y2={52 + r2 * Math.sin(rad)} className="wpf-sunray" />; })}
           {/* Strahl 1: auf die Solarthermie-Kollektoren (rechtes Dach) */}
-          <path d="M1028,62 L1116,116" className="wpf-solar" markerEnd="url(#wpf-as)" />
+          {mitSolar && <path d="M1028,62 L1116,116" className="wpf-solar" markerEnd="url(#wpf-as)" />}
           {/* Strahl 2: solare Gewinne durch die Fenster (ins Haus) */}
           <path d="M998,64 L828,198" className="wpf-solar" markerEnd="url(#wpf-as)" />
         </>}
@@ -392,39 +396,49 @@ export function WpEnergieflussPage() {
         <text x="724" y="268" className="wpf-sm wpf-l" fill={wwModus ? KALT : WARM}>{wwModus ? "→ Warmwasser" : "→ Heizen"}</text>
 
         {/* ===== Warmwasserspeicher (im Haus): 2 Wärmetauscher, Heizstab, 2 Fühler ===== */}
+        {mitTank && <>
         <rect x="1086" y="246" width="100" height="224" rx="14" className="wpf-tank" />
-        <text x="1136" y="240" className="wpf-sm">WW-Speicher</text>
+        <text x="1136" y="240" className="wpf-sm">WW-Speicher{ww?.liter ? ` ${ww.liter} l` : ""}</text>
         {/* --- WW-Vorlauf: Ventil rechts, dann von LINKS direkt an die obere Rohrwendel
                (über dem Speicher gezeichnet, damit der Anschluss sichtbar die Wendel erreicht) --- */}
+        {mitWp && <>
         <path d="M717,232 H1070 V276 H1100" className="wpf-pipe" stroke={wwCol} style={{ strokeWidth: 7 }} fill="none" />
         {wwAktiv && <path d="M717,232 H1070 V276 H1100" className="wpf-flow" stroke="#ffd9b0" style={{ strokeWidth: 3.5, ...flowStyle(true) }} fill="none" markerEnd="url(#wpf-aw)" />}
         {/* Oberer WT (von der WP gespeist) – senkrechte Rohrwendel, Anschlüsse links */}
         <path d="M1100,276 L1178,292 L1100,308 L1178,324 L1100,340" className="wpf-wt" style={{ stroke: wwAktiv ? WARM : "#c6903f" }} />
         <text x="1140" y="266" className="wpf-xs2 wpf-tag-wp">WT oben · WP</text>
+        </>}
         {/* Unterer WT (Solarthermie) – senkrechte Rohrwendel, Anschlüsse rechts */}
+        {mitSolar && <>
         <path d="M1178,384 L1100,400 L1178,416 L1100,432 L1178,448" className="wpf-wt" style={{ stroke: solarAktiv ? "#d9542e" : "#c6903f" }} />
         <text x="1132" y="462" className="wpf-xs2 wpf-tag-sol">WT unten · Solar</text>
+        </>}
         {/* Elektrischer Heizstab – mittig zwischen den WT, Flansch an der Wand */}
+        {mitStab && <>
         <rect x="1181" y="355" width="8" height="14" rx="1" className={`wpf-heizstab-fl ${heizstabAktiv ? "an" : ""}`} />
         <path d="M1181,362 H1136" className={`wpf-heizstab ${heizstabAktiv ? "an" : ""}`} />
         <text x="1150" y="353" className="wpf-xs">Heizstab</text>
         {heizstabAktiv && <text x="1150" y="377" className="wpf-xs" fill={STROM}>{wt(w?.heizstabW)}</text>}
+        </>}
         {/* Zwei Speicherfühler (per Shelly, wie auf der Warmwasser-Seite) */}
-        <circle cx="1092" cy="305" r="4" className="wpf-fuehler" />
-        <text x="1078" y="309" className="wpf-xs wpf-r">{f(w?.wwObenC)} °C</text>
-        <circle cx="1092" cy="412" r="4" className="wpf-fuehler" />
-        <text x="1078" y="416" className="wpf-xs wpf-r">{f(w?.wwUntenC)} °C</text>
+        {(w?.wwObenC != null || !ww) && <><circle cx="1092" cy="305" r="4" className="wpf-fuehler" />
+        <text x="1078" y="309" className="wpf-xs wpf-r">{f(w?.wwObenC)} °C</text></>}
+        {(w?.wwUntenC != null || !ww) && <><circle cx="1092" cy="412" r="4" className="wpf-fuehler" />
+        <text x="1078" y="416" className="wpf-xs wpf-r">{f(w?.wwUntenC)} °C</text></>}
         {/* WW-Rücklauf (oberer WT, Austritt links unten) → gemeinsamer Rücklauf */}
-        <path d="M1100,340 H1000 V514" className="wpf-pipe" stroke={wwAktiv ? KALT : INAKTIV} style={{ strokeWidth: 6 }} fill="none" />
+        {mitWp && <path d="M1100,340 H1000 V514" className="wpf-pipe" stroke={wwAktiv ? KALT : INAKTIV} style={{ strokeWidth: 6 }} fill="none" />}
         {/* Thermisch gespeicherte Energie im WW-Speicher – Balken (analog zum Gebäude-Speicher) */}
         {w?.wwSpeicherKwh != null && <>
           <text x="1136" y="490" className="wpf-xs2">Therm. Speicher</text>
           <rect x="1091" y="498" width="90" height="22" rx="6" className="wpf-store" />
-          <rect x="1094" y="501" width={Math.max(0, Math.min(84, (w?.wwSpeicherKwh ?? 0) / 12 * 84))} height="16" rx="4" className="wpf-store-fill" />
+          <rect x="1094" y="501" width={Math.max(0, Math.min(84, (w?.wwSpeicherKwh ?? 0) / vollKwh * 84))} height="16" rx="4" className="wpf-store-fill" />
           <text x="1136" y="513" className="wpf-store-val">{f(w?.wwSpeicherKwh, 1)} kWh</text>
         </>}
 
+        </>}
+
         {/* ===== Solarthermie: Kollektor auf dem Dach → unterer WT ===== */}
+        {mitSolar && <>
         <path d="M1096,118 L1176,150 L1172,160 L1092,128 Z" className={`wpf-kollektor ${solarAktiv ? "an" : ""}`} />
         {[0, 1, 2, 3, 4].map((i) => { const t = 0.14 + i * 0.17; return <line key={i} x1={1096 + 80 * t} y1={118 + 32 * t} x2={1092 + 80 * t} y2={128 + 32 * t} className="wpf-koll-line" />; })}
         <text x="1128" y="104" className="wpf-sm" fill="#b06a3a">Solarthermie</text>
@@ -439,6 +453,7 @@ export function WpEnergieflussPage() {
         <g style={solarAktiv ? spinStyle(solDauer) : undefined}><path d="M1226,350 v20 M1216,360 h20" className="wpf-pumpx" /></g>
         <text x="1244" y="352" className="wpf-xs wpf-l">Pumpe</text>
         <text x="1244" y="366" className="wpf-xs wpf-l" fill={solarAktiv ? STROM : undefined}>{solarAktiv ? wt(w?.solarThermPumpeW) : "aus"}</text>
+        </>}
 
         {/* Fußbodenheizung (Heizkreis) */}
         <rect x="716" y="456" width="200" height="22" rx="5" className="wpf-floor" />
@@ -451,7 +466,7 @@ export function WpEnergieflussPage() {
         {/* FBH-Rücklauf: erst horizontal, dann im Winkel nach unten */}
         <path d="M916,466 H948 V514" className="wpf-pipe" stroke={hausAktiv ? rlCol : INAKTIV} style={{ strokeWidth: 6 }} fill="none" />
         {/* Abschnitt nur für WW (Speicher-Abzweig → FBH-Knoten) */}
-        <path d="M1000,514 H948" className="wpf-pipe" stroke={wwAktiv ? KALT : INAKTIV} style={{ strokeWidth: 6 }} fill="none" />
+        {mitWp && <path d="M1000,514 H948" className="wpf-pipe" stroke={wwAktiv ? KALT : INAKTIV} style={{ strokeWidth: 6 }} fill="none" />}
         {/* Gemeinsamer Abschnitt (Knoten → Monoblock) */}
         <path d="M948,514 H636 V372 H624" className="wpf-pipe" stroke={rueckCol} style={{ strokeWidth: Math.max(6, rohr - 2) }} fill="none" />
         {/* Animierte Überlagerung – nur der aktive Pfad */}
@@ -509,8 +524,8 @@ export function WpEnergieflussPage() {
         <Karte titel="Heizkreis" info={<p>Vorlauf ist das Wasser zum Haus, Rücklauf das zurückkommende. Aus dem Unterschied (Spreizung) und dem Durchfluss ergibt sich die abgegebene Leistung.</p>}>
           <Werteliste zeilen={[zeile("Vorlauf", nt(w?.vorlauf, "°C"), w?.vorlaufZiel != null ? `Ziel ${f(w.vorlaufZiel)}` : undefined), zeile("Rücklauf", nt(w?.ruecklauf, "°C")), zeile("Spreizung", nt(w?.spreizung, "K")), zeile("Durchfluss", nt(w?.durchfluss, "l/min")), w?.pumpeW != null && zeile("Umwälzpumpe", wt(w.pumpeW)), zeile("Heizleistung", wt(w?.heizThermW)), w?.wasserdruck != null && zeile("Wasserdruck", nt(w.wasserdruck, "bar"))]} />
         </Karte>
-        <Karte titel="Warmwasser" info={<p>Den oberen Teil des Speichers heizen Wärmepumpe und Heizstab, den unteren die Solarthermie. Die gespeicherte Wärme wird aus beiden Fühlern berechnet, wie auf der Seite Warmwasser.</p>}>
-          <Werteliste zeilen={[zeile("Speicher oben", nt(w?.wwObenC, "°C")), zeile("Speicher unten", nt(w?.wwUntenC, "°C")), w?.wwIst != null && zeile("Fühler der Wärmepumpe", nt(w.wwIst, "°C"), w.wwZiel != null ? `Ziel ${f(w.wwZiel, 0)}` : undefined), w?.wwSpeicherKwh != null && zeile("Gespeicherte Wärme", nt(w.wwSpeicherKwh, "kWh")), zeile("Heizstab", heizstabAktiv ? wt(w?.heizstabW) : "aus"), zeile("Solarthermie, Pumpe", solarAktiv ? wt(w?.solarThermPumpeW) : "aus")]} />
+        <Karte titel="Warmwasser" info={<p>Hier stehen die Geräte, die als Warmwassererzeuger eingetragen sind. Die gespeicherte Wärme wird wie auf der Seite Warmwasser berechnet.</p>}>
+          <Werteliste zeilen={[w?.wwObenC != null && zeile(w.wwUntenC != null ? "Speicher oben" : "Speicher", nt(w.wwObenC, "°C")), w?.wwUntenC != null && zeile("Speicher unten", nt(w.wwUntenC, "°C")), w?.wwIst != null && zeile("Fühler der Wärmepumpe", nt(w.wwIst, "°C"), w.wwZiel != null ? `Ziel ${f(w.wwZiel, 0)}` : undefined), w?.wwSpeicherKwh != null && zeile("Gespeicherte Wärme", nt(w.wwSpeicherKwh, "kWh")), mitStab && zeile("Heizstab", heizstabAktiv ? wt(w?.heizstabW) : "aus"), mitSolar && zeile("Solarthermie, Pumpe", solarAktiv ? wt(w?.solarThermPumpeW) : "aus"), ...(ww?.erzeuger ?? []).filter((e) => !["heizstab", "solar"].includes(e.art)).map((e) => zeile(e.label, e.an ? "läuft" : "aus"))]} />
         </Karte>
         <Karte titel="Außeneinheit" info={<p>Der Verdichter bringt das Kältemittel auf hohen Druck und hohe Temperatur (Heißgas). Am Wärmetauscher gibt es die Wärme an das Heizwasser ab, am Verdampfer nimmt es neue aus der Außenluft auf. „–“ bedeutet, dass die Wärmepumpe keinen Wert liefert.</p>}>
           <Werteliste zeilen={[zeile("Außentemperatur", nt(w?.aussen, "°C")), zeile("Verdichter", nt(w?.kompressorHz, "Hz", 0), w?.kompressorStrom != null ? `${f(w.kompressorStrom)} A` : undefined), zeile("Lüfter", nt(w?.luefterRpm, "U/min", 0), w?.luefter2Rpm ? `zweiter ${f(w.luefter2Rpm, 0)}` : undefined), zeile("Hochdruck", nt(w?.hochdruck, "kgf/cm²")), zeile("Niederdruck", nt(w?.niederdruck, "kgf/cm²")), zeile("Heißgas", nt(w?.heissgas, "°C")), zeile("Wärmetauscher, Austritt", nt(w?.hexAustritt, "°C")), zeile("Verdampfer, Austritt", nt(w?.verdampferAus, "°C")), zeile("Außenrohr", nt(w?.aussenrohr, "°C")), w?.innenrohr != null && zeile("Innenrohr", nt(w.innenrohr, "°C")), w?.bypass != null && zeile("Bypass, Austritt", nt(w.bypass, "°C")), w?.ipm != null && zeile("Leistungselektronik", nt(w.ipm, "°C"))]} />
@@ -563,7 +578,7 @@ function Kompakt({ w, modus, cop, thermW, elektrW, luftW, umkehr, heizAktiv, wwA
       {text(239, 211, "Rücklauf", 13, false, N, "end")}{text(239, 229, `${f(w?.ruecklauf)} °C`, 15, true, T, "end")}
       {text(180, 258, `${f(w?.durchfluss)} l/min`, 13, false, N)}
       {kasten(2, 300, 172, 108, heizAktiv ? c.vl : "var(--c-bedienrand)")}{text(88, 321, "Heizung", 13, false, N)}{text(88, 345, heizAktiv ? wt(thermW) : "aus", 19, true)}{text(88, 370, `Raum ${f(w?.raum)} °C`, 14)}{text(88, 392, w?.vorlaufZiel != null ? `Vorlaufziel ${f(w.vorlaufZiel, 0)} °C` : " ", 13, false, N)}
-      {kasten(186, 300, 172, 108, wwAktiv ? c.vl : "var(--c-bedienrand)")}{text(272, 321, "Warmwasser", 13, false, N)}{text(272, 345, wwAktiv ? wt(thermW) : `${f(w?.wwObenC)} °C`, 19, true)}{text(272, 370, wwAktiv ? `oben ${f(w?.wwObenC)} °C` : `unten ${f(w?.wwUntenC)} °C`, 14)}{text(272, 392, heizstabAktiv ? `Heizstab ${wt(w?.heizstabW)}` : solarAktiv ? "Solarthermie läuft" : " ", 13, false, heizstabAktiv ? "var(--c-warnung)" : N)}
+      {kasten(186, 300, 172, 108, wwAktiv ? c.vl : "var(--c-bedienrand)")}{text(272, 321, "Warmwasser", 13, false, N)}{text(272, 345, wwAktiv ? wt(thermW) : `${f(w?.wwObenC ?? w?.wwIst)} °C`, 19, true)}{text(272, 370, wwAktiv ? `${w?.wwUntenC != null ? "oben " : ""}${f(w?.wwObenC ?? w?.wwIst)} °C` : w?.wwUntenC != null ? `unten ${f(w.wwUntenC)} °C` : " ", 14)}{text(272, 392, heizstabAktiv ? `Heizstab ${wt(w?.heizstabW)}` : solarAktiv ? "Solarthermie läuft" : " ", 13, false, heizstabAktiv ? "var(--c-warnung)" : N)}
     </svg>
   );
 }

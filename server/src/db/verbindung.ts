@@ -97,6 +97,13 @@ db.exec(`
     ts       TEXT PRIMARY KEY, -- Ende der Viertelstunde, lokal: YYYY-MM-DDTHH:MM
     liter    REAL NOT NULL     -- Wasserverbrauch dieser Viertelstunde in Litern
   );
+  CREATE TABLE IF NOT EXISTS waerme_viertelstunden (
+    ts      TEXT NOT NULL,  -- Ende der Viertelstunde, lokal: YYYY-MM-DDTHH:MM
+    source  TEXT NOT NULL,  -- Quellen-ID des Wärmemengenzählers
+    kwh     REAL NOT NULL,  -- Wärme in dieser Viertelstunde
+    stand   REAL NOT NULL,  -- letzter Zählerstand in kWh
+    PRIMARY KEY (ts, source)
+  );
   CREATE TABLE IF NOT EXISTS wasser_zaehler (
     ts    TEXT PRIMARY KEY, -- Zeitpunkt der Ablesung, ISO
     stand REAL NOT NULL     -- Zählerstand in m³ (kubik)

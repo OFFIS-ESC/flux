@@ -256,9 +256,10 @@ router.get("/api/rueckblick", async (req, res) => {
 
     // Einzelgrößen der Wärmepumpe (nach Betriebsmodus getrennt) und des Heizstabs.
     const wpHeizKwh = wp.energieHeizKwh ?? 0;      // WP für Heizen
-    const wpWwKwh = wp.energieWwKwh ?? 0;          // WP für Warmwasser
+    const wpWwKwh = wp.energieWwKwh ?? 0;          // WP für Warmwasser, nach Betriebsart getrennt
+    const wpWwExtra = Math.max(0, ww.energieWpKwh - wpWwKwh); // Wärmepumpen nur für Warmwasser, eigener Zähler
     const heizstabWwKwh = ww.energieHeizstabKwh ?? 0; // Heizstab (eigener Zähler)
-    const warmwasserKwh = wpWwKwh + heizstabWwKwh; // Warmwasser gesamt
+    const warmwasserKwh = wpWwKwh + wpWwExtra + heizstabWwKwh; // Warmwasser gesamt
 
     // PV-Deckung je WP-Betriebsart anteilig an der WP-Gesamt-PV-Deckung.
     const wpPv = wp.pvKwh ?? 0;
@@ -266,7 +267,7 @@ router.get("/api/rueckblick", async (req, res) => {
     const wpWwPv = wpKwh > 0 ? wpPv * (wpWwKwh / wpKwh) : 0;
     // Heizstab ohne eigene PV-Zuordnung: über die Gesamt-Autarkie genaehert.
     const gesamtAutarkie = kennzahlen.verbrauch > 0 ? kennzahlen.eigenverbrauch / kennzahlen.verbrauch : 0;
-    const heizstabPv = heizstabWwKwh * gesamtAutarkie;
+    const heizstabPv = (heizstabWwKwh + wpWwExtra) * gesamtAutarkie;
     const warmwasserPv = wpWwPv + heizstabPv;
 
     // Haushalt-Rest = Gesamt - Heizen - Warmwasser(inkl. Heizstab) - Auto.
@@ -278,7 +279,7 @@ router.get("/api/rueckblick", async (req, res) => {
       heizen: { kwh: wpHeizKwh, autarkie: aut(heizPv, wpHeizKwh) },
       warmwasser: {
         kwh: warmwasserKwh, autarkie: aut(warmwasserPv, warmwasserKwh),
-        wpKwh: wpWwKwh, heizstabKwh: heizstabWwKwh,
+        wpKwh: wpWwKwh + wpWwExtra, heizstabKwh: heizstabWwKwh,
       },
       auto: { kwh: autoKwh, autarkie: autoAutark },
       haushalt: { kwh: haushaltKwh, autarkie: aut(haushaltEigen, haushaltKwh) },

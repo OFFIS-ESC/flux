@@ -33,7 +33,7 @@ function regelnBereit(): boolean {
 
 // Baut die Regel-Metriken aus dem aktuellen live-Zustand und wertet die
 // Automatisierungsregeln aus.
-export async function evaluateAutomationRules(batterySoC: number): Promise<void> {
+export async function evaluateAutomationRules(batterySoC: number | null): Promise<void> {
   const rules = db.loadRules();
   if (rules.length === 0 || !regelnBereit()) return;
   // Überschuss = Einspeisung ins Netz (negativer gridPower).

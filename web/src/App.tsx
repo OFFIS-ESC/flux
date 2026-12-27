@@ -19,6 +19,7 @@ import { Fehlergrenze } from "./ui/Fehlergrenze";
 import { WpSteuerungPage } from "./WpSteuerungPage";
 import { WpFahrplanPage } from "./WpFahrplanPage";
 import { WpEnergieflussPage } from "./WpEnergieflussPage";
+import { wwArt } from "./quellenModell";
 import { WarmwasserPage } from "./WarmwasserPage";
 import { AcSpeicherPage } from "./AcSpeicherPage";
 import { KameraPage } from "./KameraPage";
@@ -111,6 +112,7 @@ function Oberflaeche() {
         hasSecuritySpy={(state.sources ?? []).some((s) => s.role === "securitySpy" && s.enabled)}
         hasAccessReader={(state.sources ?? []).some((s) => s.role === "accessReader" && s.enabled)}
         hasEvcc={(state.sources ?? []).some((s) => s.role === "evcc" && s.enabled)}
+        hasWarmwasser={(state.sources ?? []).some((s) => s.enabled && (s.role === "waterTank" || wwArt({ id: s.key, label: s.label, deviceType: s.deviceType, wwArt: s.wwArt }) !== "nein"))}
         hasSmgw={(state.sources ?? []).some((s) => s.role === "smgw" && s.enabled)}
       />
 

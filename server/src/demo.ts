@@ -56,7 +56,7 @@ function quellen(): SourceConfig[] {
     q("demo_wp_zaehler", "Stromzähler der Wärmepumpe", "consumer", "wp-zaehler", dose(0), { subordinateOf: "demo_wp" }),
     q("demo_auto", "Wallbox", "evcc", "", [], { evccHost: `127.0.0.1:${PORT}/demo-haus/evcc`, evccLoadpoint: 1, deviceType: "car", room: "Garage" }),
     ...STECKDOSEN.map((s, i) => q(s.id, s.name, "consumer", "steckdosen", dose(i), { switchable: true, icon: s.icon, room: s.raum })),
-    q("demo_tank", "Warmwasserspeicher", "waterTank", "tank", [f("temperature", "oben", "Temperatur oben", "°C"), f("temperature", "unten", "Temperatur unten", "°C")], { intervalSec: 30 }),
+    q("demo_tank", "Warmwasserspeicher", "waterTank", "tank", [f("temperature", "oben", "Temperatur oben", "°C"), f("temperature", "unten", "Temperatur unten", "°C")], { intervalSec: 30, speicherLiter: 300, fuehlerObenPct: 85, fuehlerUntenPct: 30 }),
     q("demo_wasser", "Wasserzähler", "water", "wasser", [f("info", "main.value", "Zählerstand", "m³")], { intervalSec: 30 }),
     ...NACHBARN.map((n) => q(n.id, n.name, "grid42cEmu", "", [], { emuProfile: "H25", jahresverbrauch: n.kwh, intervalSec: 30 })),
     q("demo_wetter", "Wetter", "weather", "", [], { wetterLat: ORT.lat, wetterLon: ORT.lon }),

@@ -59,8 +59,8 @@ export interface LiveData {
   // und durchnummeriert (AC1, AC2, DC1, …). soc = null, wenn nicht verfügbar.
   batterySocs?: Array<{ label: string; soc: number | null; power: number | null }>;
   batteryVoltage: number;
-  tankUpTemp: number;
-  tankDownTemp: number;
+  tankUpTemp: number | null; // null: kein Wert
+  tankDownTemp: number | null;
 
   // Verbraucher-Aufschlüsselung (für die Tabelle unter dem Diagramm).
   consumers: ConsumerEntry[];
@@ -278,6 +278,7 @@ export interface SourceStatus {
   url: string; // abgefragte URL
   role: string; // Rolle (grid/pv/batteryOut/batteryIn/consumer/helper/info)
   deviceType?: string; // bei consumer: car/heater/heatpump/climate/generic
+  wwArt?: string; // Warmwassererzeuger, falls ausdrücklich gewählt
   icon?: string; // optionales benutzerdefiniertes Icon (Emoji)
   lastSuccess: number | null; // Unix-ms des letzten erfolgreichen Lesens
   lastError: string | null; // letzte Fehlermeldung (falls vorhanden)

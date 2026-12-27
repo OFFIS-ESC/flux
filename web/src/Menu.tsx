@@ -27,7 +27,7 @@ export type MenuConfig = MenuConfigNode[];
 // Baut die Standard-Menüstruktur. Optionale (geräteabhängige) Seiten werden im
 // „alle"-Modus (Menü-Editor) IMMER aufgeführt, damit die Konfiguration
 // vollständig ist. Neue Standard-Seiten/-Gruppen hier eintragen.
-export function buildItems(hasMarstek: boolean, hasSecuritySpy = false, hasAccessReader = false, hasEvcc = false, hasSmgw = false, alle = false): MenuNode[] {
+export function buildItems(hasMarstek: boolean, hasSecuritySpy = false, hasAccessReader = false, hasEvcc = false, hasSmgw = false, alle = false, hasWarmwasser = true): MenuNode[] {
   // Gruppe „Strom": alles rund um Strombezug, -erzeugung, Speicher und Zähler.
   const stromKinder: MenuNode[] = [
     { id: "verbraucher", label: "Verbraucher" },
@@ -47,7 +47,7 @@ export function buildItems(hasMarstek: boolean, hasSecuritySpy = false, hasAcces
   ];
   // Gruppe „Wasser": Warmwasser, Wasserverbrauch und Wassertarif.
   const wasserKinder: MenuNode[] = [
-    { id: "warmwasser", label: "Warmwasser" },
+    ...(alle || hasWarmwasser ? [{ id: "warmwasser", label: "Warmwasser" }] : []),
     { id: "wasserverbrauch", label: "Wasserverbrauch" },
     { id: "wassertarif", label: "Wassertarif" },
   ];
@@ -217,14 +217,14 @@ function vorfahrenVon(nodes: MenuNode[], route: string, kette: string[]): string
 
 export function Menu({
   route, navigate, connected, open, setOpen,
-  hasMarstek = false, hasSecuritySpy = false, hasAccessReader = false, hasEvcc = false, hasSmgw = false, stoerungen = 0,
+  hasMarstek = false, hasSecuritySpy = false, hasAccessReader = false, hasEvcc = false, hasSmgw = false, hasWarmwasser = true, stoerungen = 0,
 }: {
   route: string; navigate: (r: string) => void; connected: boolean; open: boolean; setOpen: (o: boolean) => void;
-  hasMarstek?: boolean; hasSecuritySpy?: boolean; hasAccessReader?: boolean; hasEvcc?: boolean; hasSmgw?: boolean; stoerungen?: number;
+  hasMarstek?: boolean; hasSecuritySpy?: boolean; hasAccessReader?: boolean; hasEvcc?: boolean; hasSmgw?: boolean; hasWarmwasser?: boolean; stoerungen?: number;
 }) {
   const version = useVersion();
   const [update] = useUpdate();
-  const defaults = buildItems(hasMarstek, hasSecuritySpy, hasAccessReader, hasEvcc, hasSmgw);
+  const defaults = buildItems(hasMarstek, hasSecuritySpy, hasAccessReader, hasEvcc, hasSmgw, false, hasWarmwasser);
   const [menuConfig, setMenuConfig] = useState<MenuConfig | null>(null);
   useEffect(() => {
     const load = () => {

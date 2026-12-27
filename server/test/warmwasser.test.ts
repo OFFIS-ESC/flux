@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Warmwasserspeicher und Erzeuger: beliebige Häuser, bestehende Anlagen unverändert.
+import "./hilfen.js";
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import type { SourceConfig } from "../src/sources.js";
+const db = await import("../src/db.js"), M = await import("../src/warmwasser.js"), W = await import("../src/wwkpi.js"); after(() => db.schliesse());
+const q = (id: string, x: object = {}): SourceConfig => ({ id, label: id, role: "consumer", url: "", enabled: true, intervalSec: 5, timeoutMs: 500, fields: [], ...x }) as any;
+const nahe = (a: number | null, b: number, tol = 0.02) => assert.ok(a != null && Math.abs(a - b) <= tol, `${a} statt ${b}`);
+const waerme = (tank: object, o: number | null, u: number | null) => M.speicherKwh(o, u, M.speicher([q("t", { role: "waterTank", ...tank })]));
+
+test("gespeicherte Wärme aus Inhalt, Fühlern und Bezugstemperatur", () => {
+  nahe(waerme({ speicherLiter: 200 }, 55, 45), 6.98); nahe(waerme({ speicherLiter: 200 }, 50, null), 6.98); nahe(waerme({ speicherLiter: 200, speicherBezugC: 10 }, 50, 50), 9.3);
+  nahe(waerme({ speicherLiter: 289, fuehlerObenPct: 87.1, fuehlerUntenPct: 32.7 }, 55, 45), 9.48, 0.03); // wie die alte feste Formel
+  nahe(waerme({ speicherLiter: 200, fuehlerObenPct: 30, fuehlerUntenPct: 80 }, 55, 45), 6.98); // vertauscht: beide gleich
+  assert.equal(waerme({ speicherLiter: 200 }, 15, 15), 0); assert.equal(waerme({ speicherLiter: 200 }, null, null), null);
+});
+test("ohne Inhalt fragt eine neue Anlage danach, eine bestehende rechnet wie bisher", () => {
+  assert.equal(waerme({}, 55, 45), null); assert.equal(M.speicher([q("t", { role: "waterTank" })]).herkunft, "fehlt"); assert.equal(M.speicher([]).da, false);
+  db.setSettingRaw("wwAltbestand", "1"); nahe(waerme({}, 55, 45), 0.2295 * 45 + 0.1068 * 55 - 6.724, 1e-9); nahe(waerme({ speicherLiter: 200 }, 55, 45), 6.98); db.setSettingRaw("wwAltbestand", "0");
+  M.setzeEigeneFormel("0.2295 * T_u + 0.1068 * T_o - 6.724"); assert.equal(M.eigeneFormel(), null, "die alte Vorgabe gilt nicht als eigene Formel"); M.setzeEigeneFormel("");
+});
+test("Erzeuger: Vorgaben wie bisher, alles einstellbar", () => {
+  const a = (x: object) => M.erzeuger([q("g", x)])[0];
+  assert.deepEqual([a({ deviceType: "heater" }).art, a({ deviceType: "heatpump" }).art, a({ label: "Pumpe Solarthermie" }).art, a({})], ["heizstab", "wp", "solar", undefined]);
+  assert.equal(a({ deviceType: "heater", wwArt: "nein" }), undefined, "Heizstab im Heizungspuffer"); assert.equal(a({ wwArt: "gas" }).abW, 25); assert.equal(a({ wwArt: "gas", wwAbW: 40 }).abW, 40);
+  assert.equal(a({ deviceType: "heatpump", wpAnbindung: "heishamon", wwArt: "wp" }).ueberModus, true); assert.equal(a({ wwArt: "wp" }).ueberModus, false, "Warmwasser-Wärmepumpe an der Steckdose");
+});
+test("Kennzahlen: Gas, Fernwärme mit Wärmezähler, zwei Heizstäbe zusammen, Mitternacht zählt zum Vortag", () => {
+  db.saveSources([q("kessel", { wwArt: "gas", wwAuchHeizung: true }), q("station", { wwArt: "fernwaerme", role: "helper", fields: [{ metric: "heatTotal", jsonPath: "x", label: "Wärme", unit: "kWh" }] }), q("a", { deviceType: "heater" }), q("b", { deviceType: "heater" }), q("puffer", { deviceType: "heater", wwArt: "nein" })]);
+  for (const [ts, id, w] of [["2026-03-02T07:00", "kessel", 60], ["2026-03-02T07:15", "kessel", 60], ["2026-03-02T08:00", "kessel", 8], ["2026-03-03T00:00", "kessel", 60], ["2026-03-02T12:00", "a", 3000], ["2026-03-02T12:00", "b", 1500], ["2026-03-02T12:00", "puffer", 3000]] as const) db.saveConsumerViertelstunde(ts, id, w / 4000);
+  db.addWaermeViertelstunde("2026-03-04T10:15", "station", 1.5, 100);
+  const k = W.computeWwKpi("2026-03-02", "2026-03-05"), z = Object.fromEntries(k.erzeuger.map((e) => [e.art, e]));
+  assert.deepEqual(Object.keys(z).sort(), ["fernwaerme", "gas", "heizstab"]); assert.deepEqual([z.gas.tage, z.gas.stunden, z.gas.waermeKwh, z.gas.auchHeizung], [1, 0.75, null, true]);
+  assert.deepEqual([z.heizstab.tage, z.heizstab.stunden, z.heizstab.stromKwh], [1, 0.25, 1.125]); assert.deepEqual([z.fernwaerme.tage, z.fernwaerme.waermeKwh], [1, 1.5]); assert.deepEqual([k.tageGesamt, k.kalendertage, k.tageWp], [2, 4, 0]);
+  assert.deepEqual(W.warmwasserAktivitaet("2026-03-02T00:00:00", "2026-03-02T23:59:59").gas, [{ von: "2026-03-02T06:45:00", bis: "2026-03-02T07:15:00" }]);
+});
+test("Wärmezähler: Neustart, Rücksprung und Fehlwerte", async () => {
+  const t0 = new Date(2026, 3, 1, 10, 5).getTime(), summe = () => db.getWaermeViertelstunden("z", "2026-04-01T00:00", "2026-04-02T00:00").reduce((s, x) => s + x.kwh, 0);
+  M.verarbeiteWaerme("z", 1000, "2026-04-01T10:15", t0); M.verarbeiteWaerme("z", 1002, "2026-04-01T10:15", t0 + 300_000); M.verarbeiteWaerme("z", 1003, "2026-04-01T10:30", t0 + 900_000); nahe(summe(), 3);
+  const N = await import("../src/warmwasser.js?neustart=1" as string) as typeof M; N.verarbeiteWaerme("z", 1004.5, "2026-04-01T10:45", t0 + 1800_000); nahe(summe(), 4.5);
+  N.verarbeiteWaerme("z", 5, "2026-04-01T11:00", t0 + 2400_000); N.verarbeiteWaerme("z", 9999, "2026-04-01T11:15", t0 + 3300_000); N.verarbeiteWaerme("z", NaN, "2026-04-01T11:15", t0 + 3300_000); nahe(summe(), 4.5); N.verarbeiteWaerme("z", 10000, "2026-04-01T11:30", t0 + 4200_000); nahe(summe(), 5.5);
+});

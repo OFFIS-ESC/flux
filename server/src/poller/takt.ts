@@ -26,6 +26,8 @@ import { loadStartDaySums, recomputeDay } from "./tageswerte.js";
 import { tagVon } from "../urlaub.js";
 import { EIGENER_ABRUF, datenbankFehler, pruefeZustand } from "./pruefung.js";
 import { getState } from "./uebersicht.js";
+import { verarbeiteWaerme } from "../warmwasser.js";
+import { viertelstundenEnde } from "./viertelstunden.js";
 import { getWasserSlotLiter } from "./wasser.js";
 import { live, now, nowSecondsIso, sourceById, sourceEnabled, sources } from "./zustand.js";
 
@@ -150,6 +152,7 @@ async function pollSource(id: string): Promise<void> {
     }
     // Warmwasserspeicher-Quelle: die zwei °C-Werte (oben/unten) im Poll-Intervall
     // persistieren, damit sie als Temperaturverlauf visualisiert werden können.
+    if (result.values.heatTotal != null) verarbeiteWaerme(id, Number(result.values.heatTotal), viertelstundenEnde(new Date()));
     if (src.role === "waterTank") {
       const temps = result.display.filter((x) => x.unit === "°C");
       const up = temps[0] != null ? Number(temps[0].value) : null;

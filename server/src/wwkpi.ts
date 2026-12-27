@@ -1,94 +1,48 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Warmwasser-Kennzahlen (KPI).
-//
-// Es gibt drei Arten der Warmwassererzeugung: Wärmepumpe (WW-Betrieb), Heizstab
-// und Solarthermie. An einem Tag können mehrere Arten zum Einsatz kommen. Die
-// Auswertung liefert je Art: Anzahl der Tage mit Einsatz, das Verhältnis (Anteil
-// an allen Tagen mit WW-Erzeugung) sowie – für Heizstab und WP – die
-// eingesetzte elektrische Energiemenge.
-
+// Kennzahlen der Warmwassererzeugung: an wie vielen Tagen lief welcher Erzeuger, wie viel Strom brauchte er und
+// wie viel Wärme lieferte er. Welche Erzeuger es gibt, steht in warmwasser.ts.
 import * as db from "./db.js";
+import { ARTEN, erzeuger, speicher, speicherKwh, type Speicher, type WwGeraet } from "./warmwasser.js";
+import type { WwArt } from "./sources.js";
 import { aggregateWpKpiRaw } from "./wpkpi.js";
-import { evalFormula } from "./formula.js";
 
-// Default-Formel für die im Speicher gebundene thermische Energie (kWh)
-// gegenüber 20 °C Referenz. T_u = untere, T_o = obere Speichertemperatur.
-// Herleitung siehe Hilfe/Doku (lineare Schichtung, Vaillant VIH S 300, 289 l).
-export const WW_WAERME_FORMEL_DEFAULT = "0.2295 * T_u + 0.1068 * T_o - 6.724";
-const WW_WAERME_FORMEL_KEY = "wwWaermeFormel";
-
-export function getWwWaermeFormel(): string {
-  const raw = db.getSettingRaw(WW_WAERME_FORMEL_KEY);
-  return raw && raw.trim() ? raw : WW_WAERME_FORMEL_DEFAULT;
-}
-export function setWwWaermeFormel(expr: string): void {
-  db.setSettingRaw(WW_WAERME_FORMEL_KEY, expr);
+// Aktuell gespeicherte Wärme aus den zuletzt gemessenen Temperaturen.
+export function aktuelleSpeicherWaerme(): { kwh: number | null; tankUp: number | null; tankDown: number | null; formel: string | null; speicher: Speicher } {
+  const s = speicher(), last = db.getLatestWarmwasser(), tankUp = last?.tankUp ?? null, tankDown = last?.tankDown ?? null;
+  return { kwh: speicherKwh(tankUp, tankDown, s), tankUp, tankDown, formel: s.formel, speicher: s };
 }
 
-// Aktuell im Speicher gebundene thermische Energie aus den zuletzt gemessenen
-// Speichertemperaturen und der (editierbaren) Formel. Liefert null, wenn keine
-// Temperaturen vorliegen oder die Formel fehlerhaft ist.
-export function aktuelleSpeicherWaerme(): { kwh: number | null; tankUp: number | null; tankDown: number | null; formel: string } {
-  const formel = getWwWaermeFormel();
-  const last = db.getLatestWarmwasser();
-  if (!last || last.tankUp == null || last.tankDown == null) {
-    return { kwh: null, tankUp: last?.tankUp ?? null, tankDown: last?.tankDown ?? null, formel };
-  }
-  const r = evalFormula(formel, { T_u: last.tankDown, T_o: last.tankUp });
-  return { kwh: r.ok ? r.value : null, tankUp: last.tankUp, tankDown: last.tankDown, formel };
-}
+const WP_TAG_KWH = 0.05; // darunter gilt ein Tag nicht als Warmwassertag der Wärmepumpe
+const WAERME_VS_KWH = 0.05; // ab dieser Wärme je Viertelstunde (200 W) läuft ein Erzeuger auch ohne Strommessung
 
-// Schwelle, ab der ein Tageseinsatz einer Erzeugungsart als "aktiv" gilt (kWh).
-// Verhindert, dass Mess-/Standby-Rauschen als Erzeugungstag gezählt wird.
-const AKTIV_KWH = 0.05;
-// Schwelle (mittlere Watt je Viertelstunde), ab der die Solarkreis-Pumpe als
-// LAUFEND gilt. Muss deutlich über dem Standby-Verbrauch (~4-5 W) liegen, damit
-// Standby nicht als aktiver Solar-Tag zählt. Eine laufende Pumpe zieht typisch
-// 30-60 W, daher ist 6 W ein Trennwert knapp uber dem beobachteten Standby (max. 5 W).
-const SOLAR_LAUF_W = 6;
-
+export interface WwZeile { art: WwArt; label: string; tage: number; anteil: number; stromKwh: number; waermeKwh: number | null; stunden: number; auchHeizung: boolean }
 export interface WwKpi {
   von: string; bis: string;
   tageGesamt: number;        // Tage mit irgendeiner WW-Erzeugung
   kalendertage: number;      // Kalendertage im Zeitraum (bis max. heute) – Basis der Prozent-KPI
+  erzeuger: WwZeile[];       // nur vorhandene
+  // Bisherige Felder, für Programme, die sie schon lesen
   tageWp: number; tageHeizstab: number; tageSolar: number;
-  anteilWp: number; anteilHeizstab: number; anteilSolar: number; // % der Kalendertage im Zeitraum
-  energieHeizstabKwh: number; // elektrische Energie Heizstab
-  energieWpKwh: number;       // elektrische Energie WP für Warmwasser
-  energieSolarKwh: number;    // erfasster Pumpenstrom Solarthermie
+  anteilWp: number; anteilHeizstab: number; anteilSolar: number;
+  energieHeizstabKwh: number; energieWpKwh: number; energieSolarKwh: number;
 }
 
-// Findet die relevanten Quellen-IDs.
-function heizstabIds(): string[] {
-  return db.loadSources()
-    .filter((s) => s.deviceType === "heater")
-    .map((s) => s.id);
-}
-function solarthermieIds(): string[] {
-  return db.loadSources()
-    .filter((s) => /solarthermie|solar.?thermie/i.test(s.id) || /solarthermie/i.test(s.label ?? ""))
-    .map((s) => s.id);
-}
-
-// Tages-kWh je Consumer-ID im Zeitraum (bucket = YYYY-MM-DD).
-function tagesKwh(id: string, von: string, bis: string): Map<string, number> {
-  const m = new Map<string, number>();
-  for (const b of db.getConsumerBuckets(id, von, bis, "tag")) {
-    m.set(b.bucket, (m.get(b.bucket) ?? 0) + b.kwh);
-  }
-  return m;
+// Viertelstunden, in denen ein Gerät lief: nach Leistung oder, falls vorhanden, nach gelieferter Wärme.
+// Der Zeitstempel ist das Ende der Viertelstunde, gezählt wird deshalb ihr Beginn.
+interface Lauf { ts: string; laeuft: boolean; strom: number; waerme: number }
+function laeufe(g: WwGeraet, von: string, bis: string): Lauf[] {
+  const m = new Map<string, Lauf>(), hole = (ts: string) => { let l = m.get(ts); if (!l) m.set(ts, (l = { ts, laeuft: false, strom: 0, waerme: 0 })); return l; };
+  for (const q of db.getConsumerViertelstunden(g.id, von, bis)) { const l = hole(q.ts); l.strom = q.verbrauch; if (q.verbrauch * 4000 > g.abW) l.laeuft = true; }
+  if (g.mitWaerme) for (const q of db.getWaermeViertelstunden(g.id, von, bis)) { const l = hole(q.ts); l.waerme = q.kwh; if (q.kwh > WAERME_VS_KWH) l.laeuft = true; }
+  return [...m.values()].sort((a, b) => a.ts.localeCompare(b.ts));
 }
 
 // --- Aktivitäts-Intervalle der Warmwassererzeuger (für den Temperaturchart) ---
 
 export interface AktivIntervall { von: string; bis: string } // lokale ISO-Zeitstempel
-export interface WwAktivitaet {
-  wp: AktivIntervall[];
-  heizstab: AktivIntervall[];
-  solar: AktivIntervall[];
-}
+export type WwAktivitaet = Partial<Record<WwArt, AktivIntervall[]>>;
 
 // Fasst Zeitpunkte, an denen eine Quelle "aktiv" ist, zu zusammenhängenden
 // Intervallen zusammen. `punkte` müssen chronologisch sein; `luecke` (ms) gibt
@@ -122,10 +76,19 @@ function zuIntervallen(punkte: Array<{ ts: number; aktiv: boolean }>, luecke: nu
 // Ermittelt für den Zeitraum, wann welcher Warmwassererzeuger aktiv war.
 //  - Wärmepumpe: feine Reihe _ElektrischW aus wp_data, aber nur im
 //    Warmwasserbetrieb (_ModusCode == 2), Schwelle > 50 W.
-//  - Heizstab: 15-min-Verbräuche, mittlere Leistung > 200 W.
-//  - Solarthermie: 15-min-Verbräuche, mittlere Leistung > SOLAR_LAUF_W (Pumpe
-//    läuft; Standby ~4-5 W wird so nicht als aktiv gezählt).
+//  - alle anderen: Viertelstunden, in denen sie liefen.
 export function warmwasserAktivitaet(vonTs: string, bisTs: string): WwAktivitaet {
+  const da = erzeuger(), VS = 15 * 60 * 1000, out: WwAktivitaet = {};
+  for (const art of new Set(da.filter((g) => !g.ueberModus).map((g) => g.art))) {
+    const an = new Map<number, boolean>();
+    for (const g of da) if (g.art === art && !g.ueberModus) for (const l of laeufe(g, vonTs, bisTs)) { const ms = Date.parse(l.ts); an.set(ms, l.laeuft || (an.get(ms) ?? false)); }
+    // Zeitstempel ist das Ende der Viertelstunde
+    out[art] = zuIntervallen([...an.entries()].sort((a, b) => a[0] - b[0]).map(([ts, aktiv]) => ({ ts: ts - VS, aktiv })), VS, VS);
+  }
+  if (da.some((g) => g.ueberModus)) out.wp = [...(out.wp ?? []), ...wpAktivitaet(vonTs, bisTs)];
+  return out;
+}
+function wpAktivitaet(vonTs: string, bisTs: string): AktivIntervall[] {
   // Wärmepumpe (Warmwasserbetrieb): Modus aus wp_data, Leistung aus der
   // separaten Reihe wp_power. Für jeden Leistungspunkt wird der zuletzt bekannte
   // Betriebsmodus zugeordnet (Moduswechsel ist spätestens im nächsten Sample da).
@@ -175,105 +138,38 @@ export function warmwasserAktivitaet(vonTs: string, bisTs: string): WwAktivitaet
     return { ts: ms, aktiv: wwModus && kompLaeuft && p.value > 50 };
   });
 
-  // Heizstab + Solarthermie aus den 15-min-Verbräuchen (kWh je 15 min -> W).
-  const punkteFuer = (ids: string[], schwelleW: number) => {
-    const merged = new Map<number, number>(); // ts -> W (max über die Quellen)
-    for (const id of ids) {
-      for (const q of db.getConsumerViertelstunden(id, vonTs, bisTs)) {
-        const w = q.verbrauch * 4000; // kWh/15min -> mittlere Watt
-        const ms = Date.parse(q.ts.replace(" ", "T"));
-        merged.set(ms, Math.max(merged.get(ms) ?? 0, w));
-      }
-    }
-    return [...merged.entries()].sort((a, b) => a[0] - b[0])
-      .map(([ts, w]) => ({ ts, aktiv: w > schwelleW }));
-  };
-
-  const VS = 15 * 60 * 1000; // Viertelstunde
-  const WP_LUECKE = 6 * 60 * 1000; // WP-Sampling fein -> kleine Lücke erlaubt
-  return {
-    wp: zuIntervallen(wpPunkte, WP_LUECKE, 0),
-    heizstab: zuIntervallen(punkteFuer(heizstabIds(), 200), VS, VS),
-    solar: zuIntervallen(punkteFuer(solarthermieIds(), SOLAR_LAUF_W), VS, VS),
-  };
+  return zuIntervallen(wpPunkte, 6 * 60 * 1000, 0); // feine Messung, kleine Lücken erlaubt
 }
 
 export function computeWwKpi(vonTag: string, bisTag: string): WwKpi {
-  const von = `${vonTag}T00:00:00`;
-  const bis = `${bisTag}T23:59:59`;
+  const von = `${vonTag}T00:15`, ende = new Date(`${bisTag}T00:00:00`); ende.setDate(ende.getDate() + 1);
+  const p = (n: number) => String(n).padStart(2, "0"), tagVon = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, bis = `${tagVon(ende)}T00:00`;
+  // Ein laufender Zeitraum zählt nur bis heute, künftige Tage noch nicht.
+  const heute = tagVon(new Date()), bisEffektiv = bisTag > heute ? heute : bisTag, a = Date.parse(`${vonTag}T12:00:00Z`), b = Date.parse(`${bisEffektiv}T12:00:00Z`);
+  const kalendertage = Number.isNaN(a) || Number.isNaN(b) || b < a ? 0 : Math.round((b - a) / 86400000) + 1;
 
-  // Heizstab: Tage mit Einsatz + Energiemenge (über alle Heizstab-Quellen).
-  const heizstabTage = new Set<string>();
-  let energieHeizstabKwh = 0;
-  for (const id of heizstabIds()) {
-    for (const [tag, kwh] of tagesKwh(id, von, bis)) {
-      energieHeizstabKwh += kwh;
-      if (kwh >= AKTIV_KWH) heizstabTage.add(tag);
+  const da = erzeuger(), alleTage = new Set<string>(), zeilen: WwZeile[] = [];
+  for (const art of Object.keys(ARTEN) as WwArt[]) {
+    const g = da.filter((x) => x.art === art); if (!g.length) continue;
+    const tage = new Set<string>(), an = new Set<string>(); let stromKwh = 0, waermeKwh = 0, stunden = 0, mitWaerme = false;
+    for (const x of g) {
+      if (x.ueberModus) continue;
+      if (x.mitWaerme) mitWaerme = true;
+      for (const l of laeufe(x, von, bis)) { stromKwh += l.strom; waermeKwh += l.waerme; if (l.laeuft) { an.add(l.ts); tage.add(tagVon(new Date(Date.parse(l.ts) - 900_000))); } }
     }
-  }
-
-  // Solarthermie: Tage mit Einsatz + erfasste Energie. Gemessen wird der
-  // Stromverbrauch der Solarkreis-Pumpe. WICHTIG: Die Pumpe hat einen dauerhaften
-  // Standby-Verbrauch (~4-5 W), der sich über 24 h zu ~0,12 kWh summiert – das
-  // läge über einer reinen kWh-Tagesschwelle und würde JEDEN Tag fälschlich als
-  // Solar-Tag zählen. Ein Tag zählt daher nur als aktiv, wenn die Pumpe an dem Tag
-  // TATSÄCHLICH lief, d. h. mindestens eine Viertelstunde die mittlere Leistung
-  // über der Pumpen-Laufschwelle lag (deutlich über Standby).
-  const solarTage = new Set<string>();
-  let energieSolarKwh = 0;
-  for (const id of solarthermieIds()) {
-    for (const [tag, kwh] of tagesKwh(id, von, bis)) {
-      energieSolarKwh += kwh;
+    stunden += an.size / 4;
+    if (g.some((x) => x.ueberModus)) {
+      mitWaerme = true;
+      for (const row of aggregateWpKpiRaw(vonTag, bisTag)) { const ww = row.energieWwKwh ?? 0; stromKwh += ww; waermeKwh += row.waermeWwKwh ?? 0; stunden += row.wwH ?? 0; if (ww >= WP_TAG_KWH) tage.add(row.tag); }
     }
-    // Aktive Tage aus den Viertelstunden-Spitzen bestimmen.
-    for (const q of db.getConsumerViertelstunden(id, von, bis)) {
-      const w = q.verbrauch * 4000; // kWh/15min -> mittlere Watt
-      if (w > SOLAR_LAUF_W) {
-        const tag = q.ts.slice(0, 10);
-        solarTage.add(tag);
-      }
-    }
+    for (const t of tage) alleTage.add(t);
+    zeilen.push({ art, label: ARTEN[art].label, tage: tage.size, anteil: kalendertage > 0 ? (100 * tage.size) / kalendertage : 0, stromKwh, waermeKwh: mitWaerme ? waermeKwh : null, stunden, auchHeizung: g.some((x) => x.auchHeizung) });
   }
-
-  // Wärmepumpe im Warmwasserbetrieb: Tage mit WW-Energie + Energiemenge aus den
-  // persistierten WP-KPI-Tagessätzen (energieWwKwh je Tag).
-  const wpTage = new Set<string>();
-  let energieWpKwh = 0;
-  for (const row of aggregateWpKpiRaw(vonTag, bisTag)) {
-    const ww = row.energieWwKwh ?? 0;
-    energieWpKwh += ww;
-    if (ww >= AKTIV_KWH) wpTage.add(row.tag);
-  }
-
-  // Menge der Tage, an denen überhaupt Warmwasser erzeugt wurde.
-  const alleTage = new Set<string>([...heizstabTage, ...solarTage, ...wpTage]);
-  const tageGesamt = alleTage.size;
-  // Für die Prozent-KPI zählt JEDER Kalendertag des gewählten Zeitraums, nicht nur
-  // die Tage mit Erzeugung. Ein laufender Zeitraum wird auf "heute" begrenzt
-  // (zukünftige Tage zählen noch nicht). So ergibt z. B. Solarthermie an 10 von 12
-  // bisher vergangenen Tagen 83 %, nicht 100 %.
-  const heute = new Date().toISOString().slice(0, 10);
-  const bisEffektiv = bisTag > heute ? heute : bisTag;
-  const kalendertage = (() => {
-    const von = new Date(vonTag + "T00:00:00");
-    const bis = new Date(bisEffektiv + "T00:00:00");
-    if (Number.isNaN(von.getTime()) || Number.isNaN(bis.getTime()) || bis < von) return 0;
-    return Math.floor((bis.getTime() - von.getTime()) / 86400000) + 1; // inklusive
-  })();
-  const anteil = (n: number) => (kalendertage > 0 ? 100 * (n / kalendertage) : 0);
-
+  const z = (art: WwArt) => zeilen.find((x) => x.art === art);
   return {
-    von: vonTag, bis: bisTag,
-    tageGesamt,
-    kalendertage,
-    tageWp: wpTage.size,
-    tageHeizstab: heizstabTage.size,
-    tageSolar: solarTage.size,
-    anteilWp: anteil(wpTage.size),
-    anteilHeizstab: anteil(heizstabTage.size),
-    anteilSolar: anteil(solarTage.size),
-    energieHeizstabKwh,
-    energieWpKwh,
-    energieSolarKwh,
+    von: vonTag, bis: bisTag, tageGesamt: alleTage.size, kalendertage, erzeuger: zeilen,
+    tageWp: z("wp")?.tage ?? 0, tageHeizstab: z("heizstab")?.tage ?? 0, tageSolar: z("solar")?.tage ?? 0,
+    anteilWp: z("wp")?.anteil ?? 0, anteilHeizstab: z("heizstab")?.anteil ?? 0, anteilSolar: z("solar")?.anteil ?? 0,
+    energieHeizstabKwh: z("heizstab")?.stromKwh ?? 0, energieWpKwh: z("wp")?.stromKwh ?? 0, energieSolarKwh: z("solar")?.stromKwh ?? 0,
   };
 }

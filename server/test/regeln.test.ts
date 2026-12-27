@@ -69,6 +69,11 @@ test("Einmalige Regel löst erst nach zwei Minuten Pause wieder aus", async () =
   await werte(r, oben); await werte(r, oben); await werte(r); minuten(1); await werte(r, oben); assert.equal(fade.length, 1);
   await werte(r); minuten(2.1); await werte(r); await werte(r, oben); assert.equal(fade.length, 2);
 });
+test("ohne Messwert gilt keine Bedingung auf Speicher oder Batterie", async () => {
+  for (const [m, op, grenze, wert] of [["tankUp", "<", 45, 40], ["tankDown", "<", 45, 40], ["batterySoC", "<=", 20, 15]] as const) {
+    fade = []; const r = regel([metrik(m, op, grenze)], [metrik("ueberschuss", ">", 99999)]); await werte(r, { [m]: null }); assert.deepEqual(fade, [], `${m} fehlt`); await werte(r, { [m]: wert }); assert.deepEqual(fade, [true]);
+  }
+});
 test("Nach Zeitablauf wartet die Regel, bis ihre Bedingung zwischendurch nicht galt", async () => {
   const oben = { ueberschuss: 2000 };
   for (const [aus, x] of [[[metrik("batterySoC", ">", 99)], { autoOffAfterMin: 30 }], [[{ id: id(), kind: "timerElapsed", minutes: 30, forMinutes: 30 } as any], {}]] as const) {

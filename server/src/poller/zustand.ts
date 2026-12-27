@@ -28,8 +28,8 @@ export const live: LiveData = {
   batterySoC: 0,
   batterySocs: [],
   batteryVoltage: 0,
-  tankUpTemp: 0,
-  tankDownTemp: 0,
+  tankUpTemp: null,
+  tankDownTemp: null,
   restPvKwh: 0,
   consumers: [],
 };

@@ -48,9 +48,9 @@ export interface RuleMetrics {
   pvPower: number;       // W
   gridPower: number;     // W (>0 Bezug)
   hausverbrauch: number; // W
-  batterySoC: number;    // %
-  tankUp: number;        // °C
-  tankDown: number;      // °C
+  batterySoC: number | null; // %, null ohne Messwert. Bedingungen darauf gelten dann als nicht erfüllt.
+  tankUp: number | null;     // °C
+  tankDown: number | null;   // °C
   spotpreis: number | null; // aktueller Börsenpreis ct/kWh (null wenn unbekannt)
   bezugspreisBrutto: number | null; // aktueller dyn. Bezugspreis brutto ct/kWh (null wenn nicht dyn./unbekannt)
   drosselVorteilCt: number | null; // Vorteil je kWh fürs Abschalten+Beziehen (ct/kWh); null wenn nicht dyn.
@@ -83,7 +83,7 @@ interface RuleRuntime {
   // seit wann gilt eine forMinutes-Bedingung? key = condId
   condSince: Record<string, number>;
   // Momentaufnahme beim Einschalten (für Ergebnis-Text beim Ausschalten)
-  onSnapshot?: { ts: number; tankUp: number; tankDown: number; sourceEnergyDay: number; targetId?: string };
+  onSnapshot?: { ts: number; tankUp: number | null; tankDown: number | null; sourceEnergyDay: number; targetId?: string };
   // Geschaltete Aktoren dieser Regel + ihr beim Einschalten erwarteter Zustand.
   // Wird während der Laufzeit überwacht: Weicht ein Aktor extern ab (z. B. manuell
   // über die Hersteller-App zurückgeschaltet), wird die Regel beendet.
@@ -152,7 +152,7 @@ function restoreActiveState(): void {
       runtime[ruleId].active = true;
       // onSnapshot mit dem gespeicherten Einschalt-Zeitstempel rekonstruieren
       // (Temperatur-/Energie-Referenzen sind nach Neustart nicht mehr bekannt).
-      runtime[ruleId].onSnapshot = { ts, tankUp: 0, tankDown: 0, sourceEnergyDay: 0 };
+      runtime[ruleId].onSnapshot = { ts, tankUp: null, tankDown: null, sourceEnergyDay: 0 };
     }
     if (changed) persistActiveState();
   } catch {
@@ -265,8 +265,8 @@ async function activateRule(rule: AutomationRule, sources: SourceConfig[], m: Ru
   )?.targetSourceId;
   rt.onSnapshot = {
     ts: now.getTime(),
-    tankUp: m?.tankUp ?? 0,
-    tankDown: m?.tankDown ?? 0,
+    tankUp: m?.tankUp ?? null,
+    tankDown: m?.tankDown ?? null,
     sourceEnergyDay: primaryTarget && m ? getSourceEnergyDayCb(primaryTarget) : 0,
     targetId: primaryTarget,
   };
@@ -506,7 +506,7 @@ export async function manualTrigger(ruleId: string, start: boolean): Promise<boo
       const rt = runtime[rule.id];
       rt.active = true;
       rt.startedManually = true;
-      rt.onSnapshot = { ts: Date.now(), tankUp: 0, tankDown: 0, sourceEnergyDay: 0 };
+      rt.onSnapshot = { ts: Date.now(), tankUp: null, tankDown: null, sourceEnergyDay: 0 };
       rt.watchedSwitches = await captureWatchedSwitches(rule, sources);
       persistActiveState();
       db.addRuleLog(rule.id, rule.name, "on", "Manuell gestartet");
@@ -968,7 +968,7 @@ export async function evaluateRules(
       if (!rt.active && atTarget === true && !rt.wartetAufNeu) {
         // Gesamter Zielzustand erreicht -> Regel als laufend führen.
         rt.active = true;
-        rt.onSnapshot = { ts: Date.now(), tankUp: 0, tankDown: 0, sourceEnergyDay: 0 };
+        rt.onSnapshot = { ts: Date.now(), tankUp: null, tankDown: null, sourceEnergyDay: 0 };
         rt.watchedSwitches = await captureWatchedSwitches(rule, sources);
         db.addRuleLog(rule.id, rule.name, "on",
           "Zielzustand vollständig erreicht – Regel gilt als laufend");
@@ -1076,10 +1076,10 @@ function buildResult(rt: RuleRuntime, m: RuleMetrics, getSourceEnergyDay: (id: s
   const kwh = Math.max(0, now - rt.onSnapshot.sourceEnergyDay);
   parts.push(`${kwh.toFixed(2)} kWh aufgenommen`);
   // Speichertemperaturen nur, wenn überhaupt ein Warmwasserspeicher Werte liefert.
-  const hatSpeicher = m.tankUp > 0 || m.tankDown > 0 || rt.onSnapshot.tankUp > 0 || rt.onSnapshot.tankDown > 0;
-  if (hatSpeicher) {
+  const g = (x: number | null) => (x == null ? "–" : x.toFixed(0)), v = rt.onSnapshot;
+  if (m.tankUp != null || m.tankDown != null) {
     parts.push(
-      `Speicher ${rt.onSnapshot.tankDown.toFixed(0)}/${rt.onSnapshot.tankUp.toFixed(0)} → ${m.tankDown.toFixed(0)}/${m.tankUp.toFixed(0)} °C (unten/oben)`
+      m.tankDown == null ? `Speicher ${g(v.tankUp)} → ${g(m.tankUp)} °C` : `Speicher ${g(v.tankDown)}/${g(v.tankUp)} → ${g(m.tankDown)}/${g(m.tankUp)} °C (unten/oben)`
     );
   }
   return parts.join(", ");
@@ -1388,7 +1388,7 @@ function interpolateMessage(msg: string, m?: RuleMetrics): string {
     einspeisung: m ? `${fmt(m.tagEinspeisungKwh)} kWh` : "–",
     kosten: m ? `${fmt(m.tagKostenEuro)} €` : "–",
     pv: m ? `${fmt(m.pvPower / 1000)} kW` : "–",
-    soc: m ? `${fmt(m.batterySoC, 0)} %` : "–",
+    soc: m?.batterySoC != null ? `${fmt(m.batterySoC, 0)} %` : "–",
     netzbezug: m ? `${fmt(Math.max(0, m.gridPower) / 1000)} kW` : "–",
     spotpreis: m && m.spotpreis != null ? `${fmt(m.spotpreis)} ct/kWh` : "–",
     endpreis: m && m.bezugspreisBrutto != null ? `${fmt(m.bezugspreisBrutto)} ct/kWh` : "–",

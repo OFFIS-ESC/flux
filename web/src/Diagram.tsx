@@ -477,12 +477,12 @@ export function Diagram({ state }: { state: FullState }) {
       )} */}
 
       {/* Wasser / Zeit */}
-      {l.tankUpTemp > 1 && (
+      {(l.tankUpTemp ?? 0) > 1 && (
         <div style={pos("waterUp")}>
           &#128167; {f2(l.tankUpTemp)} &#8451;
         </div>
       )}
-      {l.tankDownTemp > 1 && (
+      {(l.tankDownTemp ?? 0) > 1 && (
         <div style={pos("waterDown")}>
           &#x1F321; {f2(l.tankDownTemp)} &#8451;
         </div>

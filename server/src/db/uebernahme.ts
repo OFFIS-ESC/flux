@@ -31,7 +31,7 @@ function migrateFromOldDb() {
   // angefasst; fehlende werden übersprungen.
   const TABLES = [
     "settings", "history", "resets", "viertelstunden", "pv_viertelstunden",
-    "consumer_viertelstunden", "sharing_viertelstunden", "wasser_viertelstunden",
+    "consumer_viertelstunden", "sharing_viertelstunden", "wasser_viertelstunden", "waerme_viertelstunden",
     "wasser_zaehler", "warmwasser_data", "wp_data", "wp_power", "wp_kpi_tag", "drosselungen", "spotpreise",
     "pv_prognose", "logs", "rule_log",
     // Anomalie-Erkennung (Verlauf + Feedback) und EEBUS-Protokolle: müssen bei der

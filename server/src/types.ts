@@ -62,8 +62,8 @@ export interface LiveData {
   // Alle Speicher mit SoC für die Übersicht (AC1, AC2, DC1, …); soc null = n. v.
   batterySocs?: Array<{ label: string; soc: number | null; power: number | null }>;
   batteryVoltage: number;
-  tankUpTemp: number;
-  tankDownTemp: number;
+  tankUpTemp: number | null; // null: kein Wert
+  tankDownTemp: number | null;
   // Prognostizierter Rest-PV-Ertrag des heutigen Tages (kWh, unskalierte
   // Basisprognose ab der aktuellen Viertelstunde). Für die Datenbereitstellung
   // an externe HEMS und optional andere Verbraucher.
@@ -812,6 +812,7 @@ export interface SourceStatus {
   url: string; // abgefragte URL
   role: string; // Rolle (grid/pv/batteryOut/batteryIn/consumer/helper)
   deviceType?: string; // bei consumer: car/heater/heatpump/climate/generic
+  wwArt?: string; // Warmwassererzeuger, falls ausdrücklich gewählt
   icon?: string; // optionales benutzerdefiniertes Icon (Emoji)
   lastSuccess: number | null; // Unix-ms des letzten erfolgreichen Lesens
   lastError: string | null; // letzte Fehlermeldung (falls vorhanden)

@@ -121,6 +121,7 @@ export type Metric =
   | "voltage" // Spannung (V)
   | "temperature" // Temperatur (°C)
   | "rate" // Drosselung/ActivePowerRate (%)
+  | "heatTotal" // Wärmezähler gesamt (kWh) -> Wärme je Viertelstunde
   | "connected" // bool (z.B. Auto verbunden)
   | "info"; // generischer Anzeigewert (nur Statusseite)
 
@@ -188,6 +189,7 @@ export function pumpeLeistungW(flowLMin: number, kennlinie?: Array<{ lMin: numbe
   return last.watt;
 }
 
+export type WwArt = "wp" | "heizstab" | "solar" | "gas" | "oel" | "fernwaerme" | "sonstig";
 export interface SourceConfig {
   id: string; // eindeutige ID (stabil, für DB-Anker)
   label: string; // Anzeigename
@@ -381,6 +383,15 @@ export interface SourceConfig {
   // Nur deviceType "heatpump": Standby-Leistungsaufnahme der Elektronik (W).
   // Default DEFAULT_WP_STANDBY_W (11 W). Reine Hinterlegung zur Information.
   wpStandbyW?: number;
+  // Warmwasser (siehe warmwasser.ts). Fehlt wwArt, gilt die Vorgabe aus Gerätetyp und Name.
+  wwArt?: WwArt | "nein";       // Erzeugt dieses Gerät Warmwasser?
+  wwAbW?: number;               // läuft ab dieser Leistung (W)
+  wwAuchHeizung?: boolean;      // derselbe Erzeuger heizt auch das Haus
+  // Nur Rolle "waterTank":
+  speicherLiter?: number;       // Inhalt
+  fuehlerObenPct?: number;      // Höhe der Fühler im Speicher, 0 = Boden, 100 = Deckel
+  fuehlerUntenPct?: number;
+  speicherBezugC?: number;      // ab dieser Temperatur zählt Wärme als gespeichert, Vorgabe 20
   // Nur deviceType "heatpump": Kennlinie der Heizkreispumpe als Stützstellen
   // Durchfluss (l/min) -> elektrische Leistungsaufnahme (W). Zwischen Stützstellen
   // wird linear interpoliert (siehe pumpeLeistungW). Leer/fehlt = Default-Kennlinie

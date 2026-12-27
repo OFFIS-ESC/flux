@@ -31,13 +31,15 @@ test("Wärmepumpe: ein Lauf über Mitternacht zählt nur einmal", () => {
   for (const [ts, f] of [["2026-02-20T23:50:00", 30], ["2026-02-20T23:55:00", 30], ["2026-02-21T00:00:00", 30], ["2026-02-21T00:05:00", 0]] as const) wert.run("wp", ts, "Kompressorfrequenz", f);
   const a = W.persistWpKpiForDay("2026-02-20"), b = W.persistWpKpiForDay("2026-02-21"); assert.deepEqual([a.takte, a.endKompLief, b.takte], [1, 1, 0]);
 });
-test("Warmwasser: Tage und Anteile je Erzeuger, Bereitschaft der Solarpumpe zählt nicht", () => {
+test("Warmwasser: Tage und Anteile je Erzeuger, Bereitschaft der Solarpumpe zählt nicht", async () => {
   for (let i = 1; i <= 4; i++) db.saveConsumerViertelstunde(`2026-02-0${i}T12:00`, "stab", i <= 2 ? 0.5 : 0.001);
   for (let h = 0; h < 24; h++) db.saveConsumerViertelstunde(`2026-02-03T${p2(h)}:15`, "solarthermie", 0.00125); // 5 W
   db.saveConsumerViertelstunde("2026-02-04T13:00", "solarthermie", 0.01); // 40 W
   const k = WW.computeWwKpi("2026-02-01", "2026-02-04"); assert.deepEqual([k.kalendertage, k.tageHeizstab, k.tageSolar, k.tageWp, k.tageGesamt, k.anteilHeizstab], [4, 2, 1, 0, 3, 50]); nahe(k.energieHeizstabKwh, 1.002, "Heizstab");
   assert.deepEqual(WW.warmwasserAktivitaet("2026-02-10T00:00:00", "2026-02-10T23:59:59").wp, [{ von: "2026-02-10T11:00:00", bis: "2026-02-10T11:30:00" }]);
-  d.exec("DELETE FROM warmwasser_data"); assert.equal(WW.aktuelleSpeicherWaerme().kwh, null); db.saveWarmwasser("2026-02-10T12:00:00", 60, 40); WW.setWwWaermeFormel("T_o + T_u"); assert.equal(WW.aktuelleSpeicherWaerme().kwh, 100); WW.setWwWaermeFormel("T_o +"); assert.equal(WW.aktuelleSpeicherWaerme().kwh, null); WW.setWwWaermeFormel("");
+  assert.deepEqual(k.erzeuger.map((e) => [e.art, e.tage, e.stunden]), [["wp", 0, 0], ["heizstab", 2, 0.5], ["solar", 1, 0.25]]);
+  const M = await import("../src/warmwasser.js"); d.exec("DELETE FROM warmwasser_data"); assert.equal(WW.aktuelleSpeicherWaerme().kwh, null); db.saveWarmwasser("2026-02-10T12:00:00", 60, 40);
+  M.setzeEigeneFormel("T_o + T_u"); assert.equal(WW.aktuelleSpeicherWaerme().kwh, 100); M.setzeEigeneFormel("T_o +"); assert.equal(WW.aktuelleSpeicherWaerme().kwh, null); M.setzeEigeneFormel("");
 });
 test("Börsenpreise: Stunden- und Viertelstundentage gemeinsam", () => {
   db.saveSpotpreise({ date: "2024-06-03", prices: Array.from({ length: 24 }, (_, h) => (h === 12 || h === 13 ? -5 : 10)), fetched: "x" }); db.saveSpotpreise({ date: "2024-06-04", prices: Array.from({ length: 96 }, (_, i) => (i < 4 ? 0 : 20)), fetched: "x" }); db.saveSpotpreise({ date: "2024-06-05", prices: [1, 2, 3], fetched: "x" });

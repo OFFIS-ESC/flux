@@ -138,9 +138,9 @@ export function HilfeApiPage() {
           { path: "/api/waermepumpe/kpi/scatter", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", desc: "Scatter-Daten je Tag: COP vs. mittlere Außentemperatur, getrennt für Heizen und Warmwasser (für den COP-Scatterplot mit Regression)." },
           { path: "/api/waermepumpe/kpi/monat", params: "month=YYYY-MM", sample: `/api/waermepumpe/kpi/monat?month=${m}`, desc: "Wärmepumpen-Kennzahlen je Tag über einen Monat (Energie/Wärme je Betriebsart, Takte, Abtauungen, Kompressor-Laufzeit, PV-Deckung), für die Monats-Diagramme der Kennzahlen-Auswertung." },
           { path: "/api/waermepumpe/prefs", desc: "Einstellungen/Präferenzen der Wärmepumpen-Auswertung." },
-          { path: "/api/warmwasser/kpi", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/kpi?von=${m}-01&bis=${d}`, desc: "Warmwasser-Kennzahlen über den Zeitraum: Tage und Anteile je Erzeugungsart (Wärmepumpe/Heizstab/Solarthermie), Energie von Heizstab, WP-Warmwasser und Solarthermie sowie die aktuell gespeicherte thermische Energie (speicherWaerme)." },
-          { path: "/api/warmwasser/waermeformel", desc: "Aktuelle Formel für die gespeicherte thermische Energie (mit Default)." },
-          { path: "/api/warmwasser/verlauf", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/verlauf?von=${m}-01&bis=${d}`, desc: "Temperaturverlauf des Warmwasserspeichers (oben/unten) samt Aktivitätsintervallen der Erzeuger (Wärmepumpe/Heizstab/Solarthermie) für die farbigen Overlays." },
+          { path: "/api/warmwasser/kpi", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/kpi?von=${m}-01&bis=${d}`, desc: "Warmwasser-Kennzahlen über den Zeitraum: je vorhandenem Erzeuger Tage, Anteil, Laufzeit, Strom und, falls gemessen, Wärme (erzeuger), dazu die aktuell gespeicherte thermische Energie (speicherWaerme)." },
+          { path: "/api/warmwasser/waermeformel", desc: "Aktuelle Formel für die gespeicherte thermische Energie und eigene Formel, falls gesetzt." },
+          { path: "/api/warmwasser/verlauf", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/verlauf?von=${m}-01&bis=${d}`, desc: "Temperaturverlauf des Warmwasserspeichers (oben/unten) samt Aktivitätsintervallen der vorhandenen Erzeuger für die farbigen Overlays." },
           { path: "/api/wasser/tag", params: "date=YYYY-MM-DD", sample: `/api/wasser/tag?date=${d}`, desc: "Wasserverbrauch im Tagesverlauf." },
           { path: "/api/wasser/monat", params: "month=YYYY-MM", sample: `/api/wasser/monat?month=${m}`, desc: "Wasserverbrauch je Tag über den Monat." },
           { path: "/api/wasser/stand", desc: "Aktueller Zählerstand des Wasserzählers." },
@@ -422,7 +422,7 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/genprofiles", desc: "Erzeugerprofil hochladen/speichern." },
           { method: "DELETE", path: "/api/genprofiles/<name>", desc: "Erzeugerprofil löschen." },
           { method: "POST", path: "/api/waermepumpe/prefs", desc: "Wärmepumpen-Einstellungen speichern." },
-          { method: "POST", path: "/api/warmwasser/waermeformel", desc: "Formel für die gespeicherte thermische Energie speichern (Variablen T_u, T_o; wird syntaktisch geprüft)." },
+          { method: "POST", path: "/api/warmwasser/waermeformel", desc: "Formel für die gespeicherte thermische Energie speichern (Variablen T_u, T_o; wird geprüft). Leer: aus dem Inhalt des Speichers rechnen." },
         ]}
       />
 

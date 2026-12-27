@@ -104,7 +104,12 @@ eingreifen und benachrichtigen:
   weist Wirkungsgrad und Verlust aus. So werden Speicherverluste über die Zeit
   sichtbar.
 - **Warmwasserspeicher** – eine eigene Rolle erfasst die Speichertemperaturen
-  (oben/unten) und zeigt sie auf der Übersicht.
+  (ein oder zwei Fühler) und zeigt sie auf der Übersicht. Aus dem Inhalt in Litern
+  berechnet FLUX die gespeicherte Wärme.
+- **Warmwassererzeuger** – bei jedem Verbraucher legst du im Abschnitt „Warmwasser“ fest,
+  ob er Warmwasser erzeugt und ab welcher Leistung er läuft: Wärmepumpe, Heizstab,
+  Solarthermie, Gas, Öl, Fernwärme oder etwas anderes. Die gelieferte Wärme kennt FLUX nur
+  von der Wärmepumpe oder mit einem Feld „Wärmezähler“.
 
 **Wasserverbrauch.** Neben Strom kann der **Hauswasserzähler** eingebunden werden
 (Rolle „Wasserzähler", z. B. per AI-on-the-Edge über dessen JSON-Schnittstelle).
@@ -778,6 +783,7 @@ Wichtige Tabellen:
 - `pv_viertelstunden` – viertelstundengenauer PV-Ertrag je Erzeuger.
 - `wasser_viertelstunden` – viertelstundengenauer Wasserverbrauch.
 - `warmwasser_data` – Warmwasser-Temperaturen (oben/unten).
+- `waerme_viertelstunden` – Wärme je Viertelstunde aus Wärmemengenzählern.
 - `wp_data` – hochaufgelöste Wärmepumpen-Messreihen.
 - `spotpreise` – Börsenstrompreise je Tag (für dynamische Tarife/Vergütung).
 - `pv_prognose` – Ertragsprognose je Anlage und Tag (96-Slot-Profil + Tagessumme;

@@ -38,3 +38,13 @@ export function getWasserTagesverbrauch(von: string, bis: string): Array<{ tag: 
     "SELECT substr(ts,1,10) AS tag, SUM(liter) AS liter FROM wasser_viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY tag ORDER BY tag ASC"
   ).all(von, bis) as any[];
 }
+
+// ---- Wärmemengenzähler je Viertelstunde ----
+const insWaermeStmt = db.prepare("INSERT INTO waerme_viertelstunden (ts, source, kwh, stand) VALUES (?, ?, ?, ?) ON CONFLICT(ts, source) DO UPDATE SET kwh = kwh + excluded.kwh, stand = excluded.stand");
+export function addWaermeViertelstunde(ts: string, source: string, kwh: number, stand: number): void { insWaermeStmt.run(ts, source, kwh, stand); }
+export function getWaermeViertelstunden(source: string, von: string, bis: string): Array<{ ts: string; kwh: number }> {
+  return db.prepare("SELECT ts, kwh FROM waerme_viertelstunden WHERE source = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC").all(source, von, bis) as any[];
+}
+export function getLetzterWaermeStand(source: string): { ts: string; stand: number } | null {
+  return (db.prepare("SELECT ts, stand FROM waerme_viertelstunden WHERE source = ? ORDER BY ts DESC LIMIT 1").get(source) as any) ?? null;
+}

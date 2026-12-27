@@ -54,6 +54,7 @@ export function getState(): FullState {
     url: src.url,
     role: src.role,
     deviceType: src.deviceType,
+    wwArt: src.wwArt,
     icon: src.icon,
     lastSuccess: src.role === "dcBattery"
       ? // DC-Speicher gilt als „frisch", wenn eine verlinkte Quelle frisch ist.

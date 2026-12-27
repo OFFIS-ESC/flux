@@ -18,7 +18,8 @@ import { pumpeLeistungW } from "../sources.js";
 import { aggregateWpKpi, aggregateWpKpiRaw, backfillWpKpi } from "../wpkpi.js";
 import { istSchedulerAktiv, schalteFahrplan, setSchedulerAktiv } from "../wpScheduler.js";
 import { getBoostState, istBoostAktiv, startWwBoost, stopWwBoost } from "../wwBoost.js";
-import { aktuelleSpeicherWaerme, computeWwKpi, getWwWaermeFormel, setWwWaermeFormel, warmwasserAktivitaet, WW_WAERME_FORMEL_DEFAULT } from "../wwkpi.js";
+import { ARTEN, eigeneFormel, erzeuger, setzeEigeneFormel, speicher } from "../warmwasser.js";
+import { aktuelleSpeicherWaerme, computeWwKpi, warmwasserAktivitaet } from "../wwkpi.js";
 import { isoToday } from "./gemeinsam.js";
 import { schaetzeWaermeRegression } from "./prognosedaten.js";
 
@@ -181,6 +182,11 @@ router.get("/api/waermepumpe/flow", (_req, res) => {
   //  - Heizstab-Leistung: Quelle(n) mit deviceType "heater" (Shelly), powerOf()
   //  - Solarthermie-Pumpenleistung: Quelle "solarthermie" (Shelly PM), powerOf()
   let wwObenC: number | null = null, wwUntenC: number | null = null;
+  // Laufende Erzeuger außer der Wärmepumpe selbst, je Art zusammengefasst
+  const geraete = erzeuger(getSources()).filter((g) => g.aktiv), tank = speicher(getSources());
+  const andere = [...new Set(geraete.filter((g) => g.id !== wp.id).map((g) => g.art))].map((art) => {
+    const l = geraete.filter((g) => g.art === art && g.id !== wp.id); return { art, label: ARTEN[art].label, w: Math.round(l.reduce((s, g) => s + powerOf(g.id), 0)), an: l.some((g) => powerOf(g.id) > g.abW) };
+  }), von = (art: string) => andere.find((x) => x.art === art);
   let heizstabW: number | null = null, heizstabAn = false;
   let solarThermPumpeW: number | null = null, solarThermPumpeAn = false;
   const solarKollektorC: number | null = null; // kein separater Kollektorfühler angebunden
@@ -193,21 +199,15 @@ router.get("/api/waermepumpe/flow", (_req, res) => {
   // wie auf der Warmwasser-Seite (Formel über die beiden Speicherfühler).
   let wwSpeicherKwh: number | null = null;
   try { wwSpeicherKwh = aktuelleSpeicherWaerme().kwh; } catch { /* optional */ }
-  try {
-    let hs = 0, hsAny = false, sp = 0, spAny = false;
-    for (const s of getSources()) {
-      if (s.deviceType === "heater") { hs += powerOf(s.id); hsAny = true; }
-      if (/solarthermie|solar.?thermie/i.test(s.id) || /solarthermie/i.test(s.label ?? "")) { sp += powerOf(s.id); spAny = true; }
-    }
-    if (hsAny) { heizstabW = Math.round(hs); heizstabAn = hs > 20; }       // >20 W: echt an (über Standby)
-    if (spAny) { solarThermPumpeW = Math.round(sp); solarThermPumpeAn = sp > 6; } // >6 W: Pumpe läuft
-  } catch { /* optional */ }
+  if (von("heizstab")) { heizstabW = von("heizstab")!.w; heizstabAn = von("heizstab")!.an; }
+  if (von("solar")) { solarThermPumpeW = von("solar")!.w; solarThermPumpeAn = von("solar")!.an; }
 
   res.json({
     ok: true,
     hatQuelle: true,
     erreichbar: getLastRead(wp.id) != null,
     serie: wp.heishaSerie ?? "J",
+    warmwasser: { speicher: tank.da, liter: tank.liter, vollKwh: tank.vollKwh, wpMacht: geraete.some((g) => g.id === wp.id), erzeuger: andere },
     werte: {
       aussen,
       vorlauf, ruecklauf,
@@ -626,15 +626,17 @@ router.get("/api/warmwasser/kpi", (req, res) => {
 
 // Formel für die gespeicherte thermische Energie laden/speichern.
 router.get("/api/warmwasser/waermeformel", (_req, res) => {
-  res.json({ formel: getWwWaermeFormel(), default: WW_WAERME_FORMEL_DEFAULT });
+  const s = speicher(); res.json({ formel: s.formel, eigene: eigeneFormel(), default: "", speicher: s });
 });
 router.post("/api/warmwasser/waermeformel", (req, res) => {
   const expr = typeof req.body?.formel === "string" ? req.body.formel.trim() : "";
-  if (!expr) { res.status(400).json({ ok: false, error: "leere Formel" }); return; }
+  // Leer heißt: wieder aus dem Volumen rechnen
+  if (typeof req.body?.formel !== "string") { res.status(400).json({ ok: false, error: "Formel fehlt" }); return; }
+  if (!expr) { setzeEigeneFormel(""); res.json({ ok: true, formel: speicher().formel, probe: aktuelleSpeicherWaerme() }); return; }
   // Syntaxprüfung: nur die Variablen T_u und T_o sind erlaubt.
   const chk = validateFormula(expr, ["T_u", "T_o"]);
   if (!chk.ok) { res.status(400).json({ ok: false, error: chk.error }); return; }
-  setWwWaermeFormel(expr);
+  setzeEigeneFormel(expr);
   res.json({ ok: true, formel: expr, probe: aktuelleSpeicherWaerme() });
 });
 
@@ -732,8 +734,9 @@ router.get("/api/warmwasser/verlauf", (req, res) => {
     configured: !!wtSrc,
     series: [
       { key: "tankUp", label: upLabel, unit: "°C", points: up },
-      { key: "tankDown", label: downLabel, unit: "°C", points: down },
+      ...(down.length || wtSrc?.fields?.[1] ? [{ key: "tankDown", label: downLabel, unit: "°C", points: down }] : []),
     ],
+    erzeuger: [...new Set(erzeuger().map((g) => g.art))].map((art) => ({ id: art, label: ARTEN[art].label })),
     // Aktivitätsintervalle der Warmwassererzeuger (für farbige Overlays).
     aktivitaet: warmwasserAktivitaet(vonTs, bisTs),
   });

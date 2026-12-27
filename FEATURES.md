@@ -82,7 +82,9 @@ Hardware verifiziert werden.
 
 - Speichertemperatur oben/unten (Schichtung)
 - Berechnung der gespeicherten Wärmemenge
-- Einbindung von Solarthermie und Heizstab
+- Berechnung für jeden Speicher aus Inhalt und Fühlerhöhen, ein Fühler genügt
+- Erzeuger frei wählbar: Wärmepumpe, Heizstab, Solarthermie, Gas, Öl, Fernwärme, andere, mit Tagen, Laufzeit, Strom
+  und gemessener Wärme aus einem Wärmemengenzähler
 - Warmwasser-Betriebserkennung der Wärmepumpe
 
 ## EEBUS-Fähigkeit (§14a / §9)
