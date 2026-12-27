@@ -34,6 +34,17 @@ export function einspielStand(): Einspielen {
 }
 export function ergebnisGesehen(): void { fehler = null; const e = letztes(); if (e) db.setSettingRaw("updateErgebnisGesehen", e.am); }
 
+// Vor jedem Update sichert der Starter die Datenbank. Behalten wird nur die neueste Sicherung,
+// sie genügt für die Rückkehr zur vorherigen Version. Der laufende Starter erneuert sich erst beim
+// nächsten Start des Dienstes, deshalb räumt FLUX hier selbst auf. Fremde Dateien bleiben liegen.
+export function raeumeSicherungen(heim = HEIM): string[] {
+  const ordner = path.join(heim, "sicherungen"); if (!heim || !fs.existsSync(ordner)) return [];
+  const alt = fs.readdirSync(ordner).filter((n) => /^v\d{1,6}_\d{4}-\d\d-\d\dT[\d-]+Z$/.test(n)).sort((a, b) => (a.split("_")[1] < b.split("_")[1] ? 1 : -1)).slice(1);
+  for (const n of alt) fs.rmSync(path.join(ordner, n), { recursive: true, force: true });
+  if (alt.length) db.addLog(db.LOG_LEVELS.info, "update", `${alt.length} ältere ${alt.length === 1 ? "Sicherung" : "Sicherungen"} entfernt`);
+  return alt;
+}
+
 // Nach einem Update melden, wie es ausgegangen ist. Das Ergebnis schreibt der Starter
 // erst, wenn die neue Version eine Weile gelaufen ist.
 export function meldeErgebnis(): void {

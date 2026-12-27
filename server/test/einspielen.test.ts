@@ -64,3 +64,9 @@ test("ein neueres Paket wird vorbereitet, der Starter bekommt den Auftrag", asyn
   await E.spieleEin(datei(flux(900)), "v800"); const s = await fertig(); assert.equal(s.fehler, null); assert.deepEqual(JSON.parse(fs.readFileSync(path.join(HEIM, "auftrag.json"), "utf8")), { version: "v900" }); assert.ok(fs.existsSync(path.join(HEIM, "versionen", "v900", "server", "dist", "index.js")));
   await assert.rejects(E.spieleEin(datei(flux(902)), "v800"), /gerade schon/);
 });
+test("nur die neueste Sicherung bleibt, Fremdes wird nicht angefasst", () => {
+  const o = path.join(HEIM, "sicherungen"); assert.deepEqual(E.raeumeSicherungen(), [], "ohne Ordner nichts zu tun");
+  const alt = ["v768_2026-12-26T02-00-00-000Z", "v1000_2026-12-25T02-00-00-000Z", "v9_2026-12-27T01-59-59-999Z"], neu = "v770_2026-12-27T02-00-00-000Z", fremd = ["meine Kopie", "v700", "v771_alt"];
+  for (const n of [...alt, neu, ...fremd]) { fs.mkdirSync(path.join(o, n), { recursive: true }); fs.writeFileSync(path.join(o, n, "hems.db"), n); }
+  assert.deepEqual(E.raeumeSicherungen().sort(), [...alt].sort()); assert.deepEqual(fs.readdirSync(o).sort(), [neu, ...fremd].sort()); assert.equal(fs.readFileSync(path.join(o, neu, "hems.db"), "utf8"), neu); assert.deepEqual(E.raeumeSicherungen(), []);
+});

@@ -245,7 +245,7 @@ Danach liegt alles in `~/FLUX`:
 | Ordner | Inhalt |
 | --- | --- |
 | `daten` | Datenbank |
-| `sicherungen` | die drei letzten Sicherungen vor einem Update |
+| `sicherungen` | die letzte Sicherung der Datenbank vor einem Update, ältere entfernt FLUX selbst |
 | `versionen` | laufende und vorherige Version |
 | `eebus` | EEBUS-Dienst und Zertifikate, falls vorhanden |
 | `log` | `flux.log`, höchstens 2 × 10 MB |
@@ -424,7 +424,8 @@ Export* und spiele sie im Container ein, oder lege ihre Datenbank als `hems_old.
 Volume. Der EEBUS-Dienst ist im Abbild nicht enthalten.
 
 Der Container ersetzt sich nicht selbst. Soll er regelmäßig aktualisiert werden, trage mit
-`crontab -e` eine Zeile ein, hier für montags um 4 Uhr:
+`sudo crontab -e` eine Zeile ein, hier für montags um 4 Uhr. Mit `sudo` läuft sie mit den Rechten, die Docker
+braucht. Ohne geht es nur, wenn dein Benutzer Docker selbst bedienen darf:
 
 ```cron
 0 4 * * 1 cd /PFAD/zum/ordner && docker compose pull -q && docker compose up -d

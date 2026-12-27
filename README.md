@@ -28,6 +28,23 @@ switchable loads. The user interface and documentation are in German.*
   </tr>
 </table>
 
+## Videos
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#einrichtung"><img src="docs/bilder/video-1-einrichtung.jpg" alt="Video: Erste Schritte"></a><br><b>Erste Schritte</b><br>Installieren und einrichten, 6:30 min</td>
+    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#strom"><img src="docs/bilder/video-2-strom.jpg" alt="Video: Strom"></a><br><b>Strom</b><br>Erzeugung, Speicher, Kosten, 14:45 min</td>
+    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#waerme"><img src="docs/bilder/video-3-waerme.jpg" alt="Video: Wärme"></a><br><b>Wärme</b><br>Wärmepumpe verstehen und planen, 8 min</td>
+  </tr>
+  <tr>
+    <td valign="top"><a href="https://offis-esc.github.io/flux-videos/#energy-sharing"><img src="docs/bilder/video-4-energy-sharing.jpg" alt="Video: Energy Sharing"></a><br><b>Energy Sharing</b><br>Strom und Speicher teilen, 11:30 min</td>
+    <td valign="top"><a href="https://offis-esc.github.io/flux-videos/#wasser"><img src="docs/bilder/video-5-wasser.jpg" alt="Video: Wasser"></a><br><b>Wasser</b><br>Verbrauch, Kosten, Warmwasser, 6 min</td>
+    <td valign="top"></td>
+  </tr>
+</table>
+
+Alle Videos mit Untertiteln und zum Herunterladen stehen auf der **[Videoseite](https://offis-esc.github.io/flux-videos/)**.
+
 ## Was FLUX kann
 
 - **Auswerten:** Erzeugung, Verbrauch, Speicher, Bezug und Einspeisung live, je Tag, Monat und Jahr
@@ -105,7 +122,7 @@ FLUX sieht einmal am Tag nach, ob es eine neue Version gibt, und zeigt das auf d
 | Betriebsart | So geht es |
 | --- | --- |
 | Eingerichtet mit `einrichten.sh` | In FLUX auf *Jetzt einspielen* klicken, oder nachts von selbst |
-| Docker | `docker compose pull && docker compose up -d` |
+| Docker | `sudo docker compose pull && sudo docker compose up -d` |
 | App in Home Assistant | dort unter *Einstellungen, Apps, FLUX* |
 | Von Hand gestartet | `./update-online.sh` |
 

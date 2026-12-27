@@ -6,7 +6,7 @@
 
 import { ALS_APP } from "./config.js";
 import * as db from "./db.js";
-import { einspielStand, letztes as letztesErgebnis, meldeErgebnis, spieleEin, type Einspielen } from "./einspielen.js";
+import { einspielStand, letztes as letztesErgebnis, meldeErgebnis, raeumeSicherungen, spieleEin, type Einspielen } from "./einspielen.js";
 import { signaturNoetig } from "./signatur.js";
 import { ueberwacht } from "./stoerungen.js";
 import { zustand as urlaubsZustand } from "./urlaub.js";
@@ -75,5 +75,6 @@ export function starteUpdateSuche(aktuell: string): void {
   };
   setTimeout(lauf, 60_000).unref(); setInterval(lauf, 86400_000).unref();
   setInterval(ueberwacht("update:nachts", "Das nächtliche Update ist gescheitert", "FLUX läuft mit der bisherigen Version weiter.", () => pruefeNachts(aktuell)), 60_000).unref();
+  try { raeumeSicherungen(); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "update", `Alte Sicherungen nicht entfernt: ${e?.message ?? e}`); }
   meldeErgebnis(); setInterval(meldeErgebnis, 30_000).unref();
 }

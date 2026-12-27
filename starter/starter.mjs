@@ -18,7 +18,7 @@ const NODE = process.env.FLUX_NODE || process.execPath;
 const P = pfade(process.env.FLUX_HEIM || path.join(path.dirname(fileURLToPath(import.meta.url)), ".."));
 // Fristen in ms. Die Tests setzen kürzere.
 const F = { start: 600_000, messwerte: 150_000, ruhe: 30_000, ende: 15_000, takt: 1000, ...JSON.parse(process.env.FLUX_STARTER_FRISTEN || "{}") };
-const BEHALTEN = 3; // Sicherungen
+const BEHALTEN = 1; // Sicherungen, älteste zuerst weg. FLUX räumt beim Start ebenso auf (server/src/einspielen.ts)
 
 fs.mkdirSync(P.log, { recursive: true });
 const LOGDATEI = path.join(P.log, "flux.log");
@@ -111,8 +111,8 @@ async function pruefe(k, frisch) {
 
 function raeumeAuf(stand) {
   for (const v of fs.readdirSync(P.versionen)) if (v !== stand.aktuell && v !== stand.vorher && !v.startsWith(".")) fs.rmSync(path.join(P.versionen, v), { recursive: true, force: true });
-  const alle = fs.existsSync(P.sicherungen) ? fs.readdirSync(P.sicherungen).map((n) => ({ n, t: fs.statSync(path.join(P.sicherungen, n)).mtimeMs })).sort((a, b) => b.t - a.t) : [];
-  for (const { n } of alle.slice(BEHALTEN)) fs.rmSync(path.join(P.sicherungen, n), { recursive: true, force: true });
+  const alle = fs.existsSync(P.sicherungen) ? fs.readdirSync(P.sicherungen).filter((n) => /^v\d{1,6}_\d{4}-\d\d-\d\dT[\d-]+Z$/.test(n)).sort((a, b) => (a.split("_")[1] < b.split("_")[1] ? 1 : -1)) : [];
+  for (const n of alle.slice(BEHALTEN)) fs.rmSync(path.join(P.sicherungen, n), { recursive: true, force: true });
 }
 // Den Starter selbst erneuern. Wirksam wird das beim nächsten Start des Dienstes.
 function erneuereStarter(version) {
