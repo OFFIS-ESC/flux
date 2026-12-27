@@ -7,6 +7,7 @@ import { Router } from "express";
 import { einKonfig, eingangStand, haEntitaeten, pruefeEingang, schlageVor, speichereEingang, starteEingang, type EinKonfig } from "../homeassistant/eingang.js";
 import { vorschau } from "../homeassistant/energie.js";
 import { entferneHistorie, historieStand, starteHistorie } from "../homeassistant/historie.js";
+import { kandidaten, leseHaus } from "../homeassistant/hausgeraete.js";
 import { getSources, setSources } from "../poller.js";
 import { validateGridCoreValues } from "./gemeinsam.js";
 import type { SourceConfig } from "../sources.js";
@@ -53,3 +54,23 @@ router.post("/api/homeassistant/energie/uebernehmen", async (req, res) => {
 router.get("/api/homeassistant/historie", (_req, res) => res.json({ ok: true, ...historieStand() }));
 router.post("/api/homeassistant/historie", (_req, res) => { const r = starteHistorie(); res.status(r.ok ? 200 : 409).json(r.ok ? { ok: true, ...historieStand() } : r); });
 router.post("/api/homeassistant/historie/entfernen", (_req, res) => { const r = entferneHistorie(); res.status(r.ok ? 200 : 409).json(r.ok ? { ok: true, ...historieStand() } : r); });
+
+// ---- Licht, Rollläden, Kontakte und Raumklima ----
+const hausQuelle = () => getSources().find((s) => s.role === "ccuHub" && s.hubTyp === "homeassistant");
+const hausListe = async () => { const l = getSources().filter((s) => s.enabled); return kandidaten(await haEntitaeten(), { homematic: l.some((s) => s.role === "ccuHub" && s.hubTyp !== "homeassistant"), hue: l.some((s) => s.role === "hueBridge") }); };
+const hausStand = async () => { const q = hausQuelle(), an = new Set(q?.haGeraete ?? []); return { ok: true, verbunden: eingangStand().verbunden, eingerichtet: !!q, geraete: (await hausListe()).map(({ vorschlag, ...k }) => ({ ...k, gewaehlt: q ? an.has(k.id) : vorschlag })) }; };
+router.get("/api/homeassistant/haus", async (_req, res) => res.json(await hausStand()));
+router.post("/api/homeassistant/haus", async (req, res) => {
+  if (!eingangStand().verbunden) return void res.status(409).json({ ok: false, error: "Home Assistant ist nicht verbunden." });
+  const wahl = new Set<unknown>(Array.isArray(req.body?.geraete) ? req.body.geraete : []), da = await hausListe(), q = hausQuelle(), bekannt = new Set(da.map((k) => k.id));
+  // Was gerade fehlt, weil die Integration dort stillsteht, bleibt ausgewählt.
+  const haGeraete = [...da.filter((k) => wahl.has(k.id)).map((k) => k.id), ...(q?.haGeraete ?? []).filter((id) => !bekannt.has(id))];
+  if (!haGeraete.length && !q) return void res.status(400).json({ ok: false, error: "Wähle mindestens ein Gerät aus." });
+  if (q) setSources(getSources().map((s) => (s.id === q.id ? { ...s, haGeraete, enabled: true } : s)));
+  else {
+    const neu = { id: `quelle_${Math.random().toString(36).slice(2, 10)}`, label: "Haus (Home Assistant)", role: "ccuHub", hubTyp: "homeassistant", haGeraete, url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: [] } as SourceConfig;
+    // Raumtemperaturen gleich aufzeichnen, daraus ermittelt FLUX, wie schnell das Haus auskühlt.
+    neu.persistLabels = leseHaus(neu, await haEntitaeten()).hub.subDevices.filter((d) => d.kind === "temperature").map((d) => d.id); setSources([...getSources(), neu]);
+  }
+  res.json(await hausStand());
+});

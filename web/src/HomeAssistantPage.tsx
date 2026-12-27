@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Meldung, Schalter, Seite, type Rueckmeldung } from "./ui/Bausteine";
+import { HaHaus } from "./HaHaus";
 import { EnergieDashboard } from "./HaUebernahme";
 import { Formular, GeheimFeld, TextFeld } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
@@ -31,14 +32,14 @@ function Eingang({ melde }: { melde: (m: Rueckmeldung) => void }) {
       {d.an && !d.verbunden && d.fehler && <Hinweisbox art="fehler">{d.fehler.text}. {d.fehler.tun} FLUX versucht es weiter.</Hinweisbox>}
       {!d.app && !d.tokenGesetzt && <ol className="ha-schritte"><li>Lege in Home Assistant am besten einen eigenen Benutzer für FLUX an und melde dich damit an.</li><li>Öffne unten links sein Profil, dort <i>Sicherheit, Langlebige Zugriffstoken</i>, und erzeuge ein Token.</li><li>Trage es hier zusammen mit der Adresse von Home Assistant ein.</li></ol>}
       {d.app ? <>{!d.verbunden && !d.an && <p>FLUX läuft als App in Home Assistant und meldet sich dort selbst an.</p>}<details className="qu-mehr"><summary>Anderes Home Assistant verwenden</summary>{felder}</details></> : felder}
-      {d.verbunden && <p className="ui-neben">Home Assistant {d.version}, {d.entitaeten} Entitäten. Geschaltet wird nur, was du bei einer Quelle als Schalter auswählst. Schlösser, Alarmanlagen und Tore kann FLUX nicht schalten.</p>}
+      {d.verbunden && <p className="ui-neben">Home Assistant {d.version}, {d.entitaeten} Entitäten. Geschaltet wird nur, was du dafür auswählst. Schlösser, Alarmanlagen und Tore kann FLUX nicht schalten.</p>}
       <div className="ui-reihe ui-abstand">
         {(!d.an || geaendert) && <button type="button" className="ui-btn haupt" disabled={busy || !(selbst || (e.adresse.trim() && (e.token.trim() || d.tokenGesetzt)))} onClick={verbinde}>{busy ? "Einen Moment …" : d.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}</button>}
         {d.verbunden && !geaendert && <a className="ui-btn haupt" href="#/quellen" onClick={() => window.sessionStorage.setItem("fluxHaAuswahl", "1")}>Einzelne Geräte hinzufügen</a>}
         {d.an && <button type="button" className="ui-btn" disabled={busy} onClick={() => setze({ an: false }, "Verbindung beendet. Quellen aus Home Assistant liefern jetzt keine Werte.")}>Verbindung beenden</button>}
       </div>
     </Karte>
-    {d.verbunden && <EnergieDashboard melde={melde} />}
+    {d.verbunden && <><EnergieDashboard melde={melde} /><HaHaus melde={melde} /></>}
   </>);
 }
 

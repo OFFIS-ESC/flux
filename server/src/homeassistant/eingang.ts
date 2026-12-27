@@ -25,7 +25,7 @@ interface Zustand { entity_id: string; state: string; attributes: Record<string,
 interface Eintrag { entity_id: string; platform: string; unique_id?: string; device_id: string | null; area_id: string | null; entity_category?: string | null; hidden_by?: string | null; disabled_by?: string | null; name?: string | null; original_name?: string | null }
 
 const SCHALTBAR = new Set(["switch", "light", "input_boolean", "fan"]);
-const LESBAR = new Set([...SCHALTBAR, "sensor", "binary_sensor", "input_number", "number", "climate", "water_heater", "device_tracker"]);
+const LESBAR = new Set([...SCHALTBAR, "sensor", "binary_sensor", "input_number", "number", "climate", "water_heater", "device_tracker", "cover"]);
 
 export function wsUrl(adresse: string): string {
   const a = adresse.trim().replace(/\/+$/, ""); if (!a) return "";
@@ -168,22 +168,27 @@ export const haSchaltbar = (id: string) => SCHALTBAR.has(id.split(".")[0]) && /^
 export function haSchaltzustand(id: string): boolean | null { const z = eingangBereit() ? v!.zustaende.get(id) : undefined; return z?.state === "on" ? true : z?.state === "off" ? false : null; }
 export async function schalteHa(id: string, an: boolean): Promise<{ ok: boolean; error?: string }> {
   if (!haSchaltbar(id)) return { ok: false, error: `${id} darf FLUX nicht schalten` };
+  return haBefehl(id, "homeassistant", an ? "turn_on" : "turn_off");
+}
+export const haZustand = (id: string): Zustand | undefined => (eingangBereit() ? v!.zustaende.get(id) : undefined);
+// Ob das Gerät geschaltet werden darf, prüfen schalteHa und hausgeraete.ts vorher.
+export async function haBefehl(id: string, domain: string, service: string, service_data: object = {}): Promise<{ ok: boolean; error?: string }> {
   if (!eingangBereit()) return { ok: false, error: "keine Verbindung zu Home Assistant" };
   if (eigen(id)) return { ok: false, error: `${id} stammt von diesem FLUX` };
   if (fehlt(v!.zustaende.get(id))) return { ok: false, error: `${id} ist in Home Assistant nicht verfügbar` };
-  try { await v!.rufe({ type: "call_service", domain: "homeassistant", service: an ? "turn_on" : "turn_off", target: { entity_id: id } }); return { ok: true }; }
+  try { await v!.rufe({ type: "call_service", domain, service, service_data, target: { entity_id: id } }); return { ok: true }; }
   catch (e: any) { return { ok: false, error: /timeout/.test(e?.message) ? "Home Assistant hat den Befehl nicht bestätigt" : e?.message ?? String(e) }; }
 }
 
 // ---- Auswahl und Vorschläge für die Oberfläche ---------------------------------
-export interface HaEntitaet { id: string; name: string; geraet: string | null; geraetId: string | null; raum: string | null; wert: string; einheit: string; klasse: string | null; zaehler: boolean; schaltbar: boolean; nebensache: boolean }
+export interface HaEntitaet { id: string; name: string; geraet: string | null; geraetId: string | null; raum: string | null; wert: string; einheit: string; klasse: string | null; zaehler: boolean; schaltbar: boolean; nebensache: boolean; plattform?: string }
 export async function haEntitaeten(): Promise<HaEntitaet[]> {
   if (!eingangBereit()) return [];
   if (Date.now() - v!.registerAm > 30_000) await v!.ladeRegister().catch(() => {});
   return [...v!.zustaende.values()].filter((z) => LESBAR.has(z.entity_id.split(".")[0]) && !eigen(z.entity_id) && !v!.register.get(z.entity_id)?.hidden_by).map((z) => {
     const e = v!.register.get(z.entity_id), g = e?.device_id ? v!.geraete.get(e.device_id) : null, n = Number(z.state), w = z.state !== "" && Number.isFinite(n) ? normiert(n, z.attributes.unit_of_measurement) : null;
     return { id: z.entity_id, name: String(z.attributes.friendly_name ?? z.entity_id), geraet: g ? g.name_by_user || g.name || null : null, geraetId: e?.device_id ?? null, raum: v!.bereiche.get(e?.area_id ?? g?.area_id ?? "") ?? null,
-      wert: w ? String(Number(w.wert.toFixed(3))) : z.state, einheit: w?.einheit ?? "", klasse: z.attributes.device_class ?? null, zaehler: /^total/.test(z.attributes.state_class ?? ""), schaltbar: haSchaltbar(z.entity_id), nebensache: !!e?.entity_category };
+      wert: w ? String(Number(w.wert.toFixed(3))) : z.state, einheit: w?.einheit ?? "", klasse: z.attributes.device_class ?? null, zaehler: /^total/.test(z.attributes.state_class ?? ""), schaltbar: haSchaltbar(z.entity_id), nebensache: !!e?.entity_category, plattform: e?.platform };
   }).sort((a, b) => a.name.localeCompare(b.name, "de"));
 }
 

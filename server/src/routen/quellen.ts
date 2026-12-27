@@ -9,7 +9,7 @@ import * as db from "../db.js";
 import { extractFields, readSource as testSource, zahlenAus } from "../fetcher.js";
 import { HEISHA_DEFAULT_NAMES, heishaFieldsFromNames } from "../heishamon.js";
 import { httpGetJson } from "../httpClient.js";
-import { getAllHueSubDevices, schalteHueLicht } from "../hue.js";
+import { getAllHueSubDevices, hatLeuchten, schalteLeuchte } from "../hue.js";
 import { testMqttSource } from "../mqttClient.js";
 import { getRooms, getSources, getState, setRooms, setSources } from "../poller.js";
 import { pollPrusa as pollPrusaTest } from "../prusa.js";
@@ -144,10 +144,10 @@ router.get("/api/hue/devices", (_req, res) => {
 });
 router.post("/api/hue/switch", async (req, res) => {
   const { sourceId, serviceId, on, brightness, colorX, colorY } = req.body ?? {};
-  const src = getSources().find((s) => s.id === sourceId && s.role === "hueBridge");
-  if (!src) return res.status(400).json({ ok: false, error: "Hue-Bridge-Quelle nicht gefunden" });
+  const src = getSources().find((s) => s.id === sourceId && hatLeuchten(s));
+  if (!src) return res.status(400).json({ ok: false, error: "Quelle der Leuchte nicht gefunden" });
   if (typeof serviceId !== "string") return res.status(400).json({ ok: false, error: "serviceId erwartet" });
-  const r = await schalteHueLicht(src.hueBridgeHost ?? "", src.hueAppKey ?? "", serviceId, !!on,
+  const r = await schalteLeuchte(src, serviceId, !!on,
     brightness != null && brightness !== "" ? Number(brightness) : undefined,
     colorX != null && colorX !== "" ? Number(colorX) : undefined,
     colorY != null && colorY !== "" ? Number(colorY) : undefined);

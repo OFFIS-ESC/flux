@@ -782,6 +782,15 @@ unterschiedlich.
   als eine Stunde nicht geladen wird.
 - *Auto:* Ladestand, Reichweite, Kilometerstand und auf Wunsch der Standort.
 
+**Licht, Rollläden und Räume:** Im gleichnamigen Abschnitt wählst du Leuchten, Rollläden, Schalter, Kontakte,
+Bewegungsmelder, Thermostate und Raumfühler aus. Sie stehen danach unter *Status, Haus*, in Regeln und bei den Kacheln.
+
+- Vorgeschlagen wird, was eindeutig ist. Schalter wählst du selbst, denn manche sind in Home Assistant nur Einstellungen.
+- Raumfühler schlägt FLUX vor, wenn sie dort einem Raum zugeordnet sind.
+- Bindet FLUX Homematic oder Hue schon direkt an, sind deren Geräte nicht vorgewählt. Sonst kämen sie doppelt.
+- Bei Rollläden bedeutet 100 % in FLUX geschlossen, in Home Assistant offen. FLUX rechnet das um.
+- Wird eine Entität in Home Assistant umbenannt, wähle sie hier neu aus und prüfe Regeln und Kacheln.
+
 **Gas-, Öl- und Pelletheizung:** Am einfachsten geht es im Einrichtungsassistenten, Schritt *Heizung*, oder über
 *Geräte hinzufügen*. Der erste Messwert ist der Zähler in m³, Litern, kg oder bei Gas auch kWh. Am genauesten ist einer,
 der nicht jeden Tag neu beginnt. Kennt Home Assistant nur den Brenner, wähle *Leistung des Brenners* und trage die

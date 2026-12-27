@@ -41,7 +41,9 @@ export function UrlaubPage() {
   const lade = useCallback(async () => { try { const r = await fetch("api/urlaub"), j = await r.json(); if (!r.ok) throw 0; setU(j); setLadefehler(false); } catch { setLadefehler(true); } }, []);
   useEffect(() => { void lade(); const t = setInterval(lade, 15000); return () => clearInterval(t); }, [lade]);
   useEffect(() => {
-    fetch("api/hue/devices").then((r) => r.json()).then((j) => setHue((j.devices ?? []).filter((x: any) => x.kind === "light" || x.kind === "motion").map((x: any) => ({ id: x.serviceId, l: x.name, h: x.room, gruppe: x.kind === "motion" ? "Hue-Sensoren, melden bei Bewegung" : "Hue-Leuchten, melden beim Einschalten" })))).catch(() => {});
+    // Bewegung melden auch die Sensoren einer Zentrale oder aus Home Assistant.
+    const hole = (u: string) => fetch(u).then((r) => r.json()).then((j) => j.devices ?? []).catch(() => []);
+    void Promise.all([hole("api/hue/devices"), hole("api/ccu/devices")]).then(([h, c]) => setHue([...h, ...c.filter((x: any) => x.kind === "motion").map((x: any) => ({ ...x, serviceId: x.id }))].filter((x: any) => x.kind === "light" || x.kind === "motion").map((x: any) => ({ id: x.serviceId, l: x.name, h: x.room, gruppe: x.kind === "motion" ? "Bewegungsmelder, melden bei Bewegung" : "Leuchten, melden beim Einschalten" }))));
     fetch("api/rules").then((r) => r.json()).then((j) => setRegeln((Array.isArray(j) ? j : []).map((r: any): [string, string] => [r.id, r.name]))).catch(() => {});
   }, []);
   if (!u) return <Seite titel="Urlaubsmodus">{ladefehler ? <Hinweisbox art="fehler">Der Urlaubsmodus konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox> : <Karte><div className="ui-leer">Wird geladen …</div></Karte>}</Seite>;

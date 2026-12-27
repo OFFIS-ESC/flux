@@ -103,7 +103,7 @@ function Homematic({ melde }: { melde: Melde }) {
       </Karte>}
       {raeume.length > 0 && <Karte titel="Raumklima"><div className="ui-tabrahmen"><table className="ui-tab"><thead><tr><th scope="col">Raum</th><th scope="col">jetzt</th><th scope="col">Soll</th><th scope="col">Feuchte</th></tr></thead>
         <tbody>{raeume.map((r, i) => <tr key={i}><th scope="row">{r.raum}</th><td>{r.t != null ? `${nf(r.t, 1)} °C` : "–"}</td><td>{r.soll != null ? `${nf(r.soll, 1)} °C` : "–"}</td><td>{r.f != null ? `${nf(r.f, 0)} %` : "–"}</td></tr>)}</tbody></table></div></Karte>}
-      {(schalter.length > 0 || dimmer.length > 0 || rest.length > 0 || autos.length > 0) && <Karte titel="Homematic, Weiteres">
+      {(schalter.length > 0 || dimmer.length > 0 || rest.length > 0 || autos.length > 0) && <Karte titel="Weitere Geräte">
         {schalter.map((d) => <Klappzeile key={d.id} name={d.name} neben={d.room} rechts={<Schalter an={typeof d.wert === "boolean" ? d.wert : null} label={d.name} onChange={(v) => schalte(d, v)} />} />)}
         {dimmer.map((d) => <Klappzeile key={d.id} name={d.name} neben={d.room} wert={typeof d.wert === "number" ? `${nf(d.wert, 0)} %` : "–"} />)}
         {rest.map((d) => <Klappzeile key={d.id} name={d.name} neben={d.room} wert={d.kind === "motion" ? (d.wert ? "Bewegung" : "ruhig") : typeof d.wert === "boolean" ? (d.wert ? "ja" : "nein") : d.wert == null ? "–" : `${d.wert}${d.einheit ? ` ${d.einheit}` : ""}`} />)}
@@ -222,7 +222,7 @@ export function StatusHaus({ sources, melde }: { sources: SourceStatus[]; melde:
   return (
     <div className="ui-saeulen">
       {ids("ccuHub").length > 0 && <Homematic melde={melde} />}
-      {ids("hueBridge").length > 0 && <Licht melde={melde} />}
+      {(ids("hueBridge").length > 0 || ids("ccuHub").length > 0) && <Licht melde={melde} />}
       {ids("mitsubishiAc").length > 0 && <Klima quellen={ids("mitsubishiAc")} melde={melde} />}
       {ids("vallox").length > 0 && <Lueftung quellen={ids("vallox")} melde={melde} />}
     </div>

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { leseHaus } from "./homeassistant/hausgeraete.js";
 import { wallboxZustand } from "./homeassistant/geraetearten.js";
-import { leseHa } from "./homeassistant/eingang.js";
+import { haEntitaeten, leseHa } from "./homeassistant/eingang.js";
 import type { SourceConfig, Metric } from "./sources.js";
 import { emuPowerNow, emuMeterReading, emuMeterReadingOut, gridEmuPowerNow, gridEmuMeterIn, gridEmuMeterOut } from "./emu.js";
 import { parseMarstekTarget, readMarstek, marstekBatteryPowerW, marstekDisplayFields } from "./marstek.js";
@@ -256,6 +257,13 @@ export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
     return { values: {}, display };
   }
 
+  if (src.role === "ccuHub" && src.hubTyp === "homeassistant") {
+    try {
+      const { hub, licht } = leseHaus(src, await haEntitaeten()); setHubSnapshot(src.id, hub); setHueSnapshot(src.id, licht);
+      const an = licht.subDevices.filter((x) => x.on).length, offen = hub.subDevices.filter((x) => x.kind === "contact" && x.wert === true).length, n = (k: string) => hub.subDevices.filter((x) => x.kind === k).length;
+      return { values: {}, display: [{ label: "Geräte", value: hub.geraeteAnzahl, unit: "" }, ...(licht.subDevices.length ? [{ label: "Leuchten an", value: `${an} / ${licht.subDevices.length}`, unit: "" }] : []), ...(n("contact") ? [{ label: "Kontakte offen", value: `${offen} / ${n("contact")}`, unit: "" }] : [])] };
+    } catch (e: any) { const error = e?.message ?? String(e); setHubSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] }); setHueSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] }); throw e; }
+  }
   if (src.role === "ccuHub") {
     // Smart-Home-Hub (CCU3 oder später HCU): ein Poll liefert alle Geräte/Kanäle.
     // Die Weiche wählt anhand hubTyp das Backend; Default CCU3.

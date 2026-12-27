@@ -2,6 +2,16 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v777
+
+- Home Assistant: Licht, Rollläden, Schalter, Tür- und Fensterkontakte, Bewegungsmelder, Thermostate, Temperatur und
+  Feuchte lassen sich gesammelt übernehmen, egal ob sie dort über Homematic, Hue, Zigbee oder Matter laufen. Sie
+  erscheinen auf der Statusseite, als Kacheln, in Regeln und bei der Auskühlung des Hauses. Auszuwählen unter
+  *Einstellungen, Home Assistant, Licht, Rollläden und Räume*.
+- Gelesen und geschaltet wird nur, was dort ausgewählt ist. Schlösser, Alarmanlagen, Garagen und Tore stehen nicht zur
+  Wahl, Thermostate zeigt FLUX nur an.
+- Der Urlaubsmodus überwacht jetzt auch Bewegungsmelder von Homematic und aus Home Assistant.
+
 ## v776
 
 - Home Assistant: FLUX erkennt Wärmepumpen, Wallboxen und Elektroautos und ordnet ihre Werte selbst zu. Damit

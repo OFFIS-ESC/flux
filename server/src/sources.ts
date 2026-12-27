@@ -299,7 +299,8 @@ export interface SourceConfig {
   // (Default 80). hubTyp erlaubt später weitere Hubs (Default "ccu3").
   ccuHost?: string;
   ccuPort?: number;
-  hubTyp?: "ccu3" | "hcu";
+  hubTyp?: "ccu3" | "hcu" | "homeassistant";
+  haGeraete?: string[]; // hubTyp "homeassistant": ausgewählte Entitäten, nur sie werden gelesen und geschaltet
   // Nur für hubTyp "hcu": Auth-Token (per Knopfdruck erzeugt) und SGTIN/Access-
   // Point-ID der HCU. Werden als Header für die lokale Homematic-IP-API genutzt.
   hcuAuthToken?: string;

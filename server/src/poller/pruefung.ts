@@ -29,7 +29,7 @@ const FOLGE: Record<string, string> = {
   pv: "Erzeugung und Eigenverbrauch fehlen in der Anzeige.", acBattery: "Ladestand und Leistung fehlen, der Speicher lässt sich nicht steuern.",
   batteryIn: "Die Ladung des Speichers fehlt in der Anzeige.", batteryOut: "Die Entladung des Speichers fehlt in der Anzeige.",
   consumer: "Der Verbrauch dieses Geräts fehlt in der Anzeige.", evcc: "Das Laden lässt sich nicht steuern, und die Werte sind veraltet.",
-  ccuHub: "Homematic-Geräte lassen sich nicht schalten, und die Werte sind veraltet.",
+  ccuHub: "Die Geräte dahinter lassen sich nicht schalten, und die Werte sind veraltet.",
   securitySpy: "Kameras und Bewegungsmeldungen fehlen.",
 };
 const min = (ms: number) => (ms < 5400_000 ? `${Math.round(ms / 60_000)} min` : ms < 172800_000 ? `${Math.round(ms / 3600_000)} h` : `${Math.round(ms / 86400_000)} Tagen`);

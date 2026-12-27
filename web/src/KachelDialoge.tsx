@@ -52,8 +52,8 @@ export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQ
   const ziele: Record<string, { l: string; feld: string; wahl: Wahl }> = {
     rule: { l: "Automatisierungsregel", feld: "Regel", wahl: rules.map((r) => [r.id, r.name]) },
     shelly: { l: "Schalter (Shelly, Tasmota)", feld: "Schalter", wahl: switchables.map((s) => [s.id, s.label]) },
-    hue: { l: "Hue-Leuchte", feld: "Leuchte", wahl: hueLampen.map((d) => [d.serviceId, mitRaum(d)]) },
-    hmGroup: { l: "Homematic (Schalter, Rollladen, Sensor, Gruppe)", feld: "Gerät oder Gruppe", wahl: [
+    hue: { l: "Leuchte", feld: "Leuchte", wahl: hueLampen.map((d) => [d.serviceId, mitRaum(d)]) },
+    hmGroup: { l: "Schalter, Rollladen oder Sensor im Haus", feld: "Gerät oder Gruppe", wahl: [
       ...hmSchaltbar.map((d): [string, string] => [d.id, `${d.istGruppe ? "Gruppe: " : ""}${mitRaum(d)}`]),
       ...hmSensoren.map((d): [string, string] => [d.id, `Sensor: ${d.room || d.name}`])] },
     alarm: { l: "Homematic Alarmanlage", feld: "Alarmanlage", wahl: alarmQuellen.map((a) => [a.id, `Alarmanlage (${a.modus})`]) },
@@ -130,7 +130,7 @@ export function SzenenEditor({ tile, switchables, hueDevs, ccuDevs, alarmQuellen
   const hmSchaltbar = ccuDevs.filter((d) => d.schaltbar);
   const arten: Wahl = [];
   if (switchables.length) arten.push(["shelly", "Schalter"]);
-  if (hueLampen.length) arten.push(["hue", "Hue-Leuchte"]);
+  if (hueLampen.length) arten.push(["hue", "Leuchte"]);
   if (hmSchaltbar.length) arten.push(["hmGroup", "Homematic"]);
   if (alarmQuellen.length) arten.push(["alarm", "Alarmanlage"]);
   // Neue Aktion

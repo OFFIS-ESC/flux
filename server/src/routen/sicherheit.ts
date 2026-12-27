@@ -5,7 +5,7 @@
 
 import { Router } from "express";
 import { getAllReaderStatus } from "../accessreader.js";
-import { getAllHubSubDevices, getHubSnapshot, loeseSirenAus, schalteHub, setAlarmModus } from "../ccu.js";
+import { getAllHubSubDevices, getHubSnapshot, hubKonfig, loeseSirenAus, schalteHub, setAlarmModus } from "../ccu.js";
 import * as db from "../db.js";
 import { hat, rechteVon } from "../rechte.js";
 import { getMqttClientAnzahl, getMqttClients, istBrokerAktiv } from "../mqttbroker.js";
@@ -244,7 +244,7 @@ router.post("/api/ccu/switch", async (req, res) => {
   else if (wert === "false") w = false;
   else if (typeof wert === "string" && ["LOCKED", "UNLOCKED", "OPEN"].includes(wert.toUpperCase())) w = wert.toUpperCase();
   else w = Number(wert);
-  const r = await schalteHub({ hubTyp: src.hubTyp, host: src.ccuHost ?? "", port: src.ccuPort, hcuAuthToken: src.hcuAuthToken, hcuSgtin: src.hcuSgtin, hcuDoorLockPin: src.hcuDoorLockPin }, iseId, w);
+  const r = await schalteHub(hubKonfig(src), iseId, w);
   res.json(r);
 });
 // Homematic Alarm-Modus setzen (unscharf/anwesenheit/vollschutz).

@@ -21,8 +21,8 @@ import type {
 } from "./types.js";
 import type { SourceConfig } from "./sources.js";
 import { switchSource, getSwitchState, resolveSwitchChannel } from "./switch.js";
-import { getHueSnapshot, schalteHueLicht } from "./hue.js";
-import { getHubSnapshot, schalteCcuDatenpunkt, schalteHub, setAlarmModus } from "./ccu.js";
+import { getHueSnapshot, hatLeuchten, schalteLeuchte } from "./hue.js";
+import { getHubSnapshot, schalteCcuDatenpunkt, hubKonfig, schalteHub, setAlarmModus } from "./ccu.js";
 import { hatSsEreignis } from "./securityspy.js";
 import { getAcState, acSetPower, acSetTemp, acSetMode } from "./mitsubishiac.js";
 import { getValloxState, valloxSetPower, valloxSetSpeed } from "./vallox.js";
@@ -1173,20 +1173,20 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
   } else if (action.type === "hue" && action.hueSourceId && action.hueServiceId) {
     // Hue-Leuchte über die Bridge schalten. Richtung explizit über hueSwitchTo,
     // sonst nach Regel-Phase (on = Einschalt-Aktion).
-    const src = sources.find((s) => s.id === action.hueSourceId && s.role === "hueBridge");
+    const src = sources.find((s) => s.id === action.hueSourceId && hatLeuchten(s));
     if (src) {
       const toOn = action.hueSwitchTo ? action.hueSwitchTo === "on" : on;
-      const r = await schalteHueLicht(src.hueBridgeHost ?? "", src.hueAppKey ?? "", action.hueServiceId, toOn, action.hueBrightness);
+      const r = await schalteLeuchte(src, action.hueServiceId, toOn, action.hueBrightness);
       db.addRuleLog(rule.id, rule.name, toOn ? "on" : "off",
-        r.ok ? `Hue-Leuchte ${toOn ? "ein" : "aus"}geschaltet` : `Hue-Schalten fehlgeschlagen: ${r.error ?? "?"}`);
-      melde(rule, `hue:${action.hueServiceId}`, r.ok, "Eine Hue-Leuchte", r.error);
-    } else melde(rule, `hue:${action.hueServiceId}`, false, "Eine Hue-Leuchte", FEHLT);
+        r.ok ? `Leuchte ${toOn ? "ein" : "aus"}geschaltet` : `Schalten der Leuchte fehlgeschlagen: ${r.error ?? "?"}`);
+      melde(rule, `hue:${action.hueServiceId}`, r.ok, "Eine Leuchte", r.error);
+    } else melde(rule, `hue:${action.hueServiceId}`, false, "Eine Leuchte", FEHLT);
   } else if (action.type === "ccu" && action.ccuSourceId && action.ccuIseId) {
     // CCU/HCU-Aktion: Schalten oder Rollladen (Position/Hoch/Runter/Stopp),
     // auch für Gruppen (ccuIseId = "group:<id>").
     const src = sources.find((s) => s.id === action.ccuSourceId && s.role === "ccuHub");
     if (src) {
-      const cfg = { hubTyp: src.hubTyp, host: src.ccuHost ?? "", port: src.ccuPort, hcuAuthToken: src.hcuAuthToken, hcuSgtin: src.hcuSgtin, hcuDoorLockPin: src.hcuDoorLockPin };
+      const cfg = hubKonfig(src);
       let wert: number | boolean | string;
       let logText: string;
       if (action.ccuAktion === "shutter") {
@@ -1202,13 +1202,13 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
       } else {
         // Schalten (an/aus). Richtung explizit oder nach Regel-Phase.
         const toOn = action.ccuSwitchTo ? action.ccuSwitchTo === "on" : on;
-        wert = toOn; logText = `CCU-Gerät ${toOn ? "ein" : "aus"}geschaltet`;
+        wert = toOn; logText = `Gerät ${toOn ? "ein" : "aus"}geschaltet`;
       }
       const r = await schalteHub(cfg, action.ccuIseId, wert);
       db.addRuleLog(rule.id, rule.name, (wert === true || (typeof wert === "number" && wert > 0)) ? "on" : "off",
-        r.ok ? logText : `CCU-Schalten fehlgeschlagen: ${r.error ?? "?"}`);
-      melde(rule, `ccu:${action.ccuIseId}`, r.ok, action.ccuAktion === "shutter" ? "Ein Rollladen" : action.ccuAktion === "lock" ? "Das Türschloss" : "Ein Homematic-Gerät", r.error);
-    } else melde(rule, `ccu:${action.ccuIseId}`, false, "Ein Homematic-Gerät", FEHLT);
+        r.ok ? logText : `Schalten fehlgeschlagen: ${r.error ?? "?"}`);
+      melde(rule, `ccu:${action.ccuIseId}`, r.ok, action.ccuAktion === "shutter" ? "Ein Rollladen" : action.ccuAktion === "lock" ? "Das Türschloss" : "Ein Gerät im Haus", r.error);
+    } else melde(rule, `ccu:${action.ccuIseId}`, false, "Ein Gerät im Haus", FEHLT);
   } else if (action.type === "alarm" && action.alarmSourceId && action.alarmModus) {
     // Alarm-Modus setzen (nur HCU). Bewusst ohne Sirene-Auslösung in Regeln.
     const src = sources.find((s) => s.id === action.alarmSourceId && s.role === "ccuHub");

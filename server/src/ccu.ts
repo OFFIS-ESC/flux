@@ -18,6 +18,8 @@
 //   /addons/xmlapi/statelist.cgi   – alle Geräte/Kanäle/Zustände (ein Abruf)
 //   /addons/xmlapi/statechange.cgi?ise_id=<id>&new_value=<v> – Wert setzen
 
+import { schalteHaus } from "./homeassistant/hausgeraete.js";
+import type { SourceConfig } from "./sources.js";
 import http from "node:http";
 
 // Ein aus dem Hub abgeleitetes Untergerät (ein Datenpunkt eines Kanals). Bewusst
@@ -587,7 +589,8 @@ async function schalteHcuDatenpunkt(cfg: HcuConfig, id: string, wert: number | b
 // Bekommt die volle relevante Config, damit hub-spezifische Felder (HCU-Token)
 // durchgereicht werden können.
 export interface HubConfig {
-  hubTyp?: "ccu3" | "hcu";
+  hubTyp?: "ccu3" | "hcu" | "homeassistant";
+  haGeraete?: string[];
   host: string; port?: number;
   hcuAuthToken?: string; hcuSgtin?: string; hcuDoorLockPin?: string;
 }
@@ -595,7 +598,9 @@ export async function pollHub(cfg: HubConfig): Promise<HubSnapshot> {
   if (cfg.hubTyp === "hcu") return pollHcuHub({ host: cfg.host, port: cfg.port, authToken: cfg.hcuAuthToken, sgtin: cfg.hcuSgtin });
   return pollCcuHub(cfg.host, cfg.port ?? 80);
 }
+export const hubKonfig = (s: SourceConfig): HubConfig => ({ hubTyp: s.hubTyp, host: s.ccuHost ?? "", port: s.ccuPort, hcuAuthToken: s.hcuAuthToken, hcuSgtin: s.hcuSgtin, hcuDoorLockPin: s.hcuDoorLockPin, haGeraete: s.haGeraete });
 export async function schalteHub(cfg: HubConfig, id: string, wert: number | boolean | string): Promise<{ ok: boolean; error?: string }> {
+  if (cfg.hubTyp === "homeassistant") return schalteHaus(cfg.haGeraete ?? [], id, wert);
   if (cfg.hubTyp === "hcu") return schalteHcuDatenpunkt({ host: cfg.host, port: cfg.port, authToken: cfg.hcuAuthToken, sgtin: cfg.hcuSgtin, doorLockPin: cfg.hcuDoorLockPin }, id, wert);
   // CCU3 kennt bislang nur bool/Zahl; "stop" und String-Befehle (z.B. Lock-Status)
   // werden dort nicht unterstützt (das DLD läuft nur über die HCU-JSON-API).

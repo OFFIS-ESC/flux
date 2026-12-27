@@ -381,7 +381,8 @@ export function startPoller(): void {
       // Hue-Untergeräte (Leuchten/Bewegungsmelder) für den Urlaubs-Detektor.
       const hueGeraete = getAllHueSubDevices()
         .filter((h) => h.kind === "light" || h.kind === "motion")
-        .map((h) => ({ serviceId: h.serviceId, name: h.name, kind: h.kind, on: h.on, motion: h.motion }));
+        .map((h) => ({ serviceId: h.serviceId, name: h.name, kind: h.kind as string, on: h.on, motion: h.motion }))
+        .concat(getAllHubSubDevices().filter((d) => d.kind === "motion").map((d) => ({ serviceId: d.id, name: d.name, kind: "motion", on: undefined, motion: typeof d.wert === "boolean" ? d.wert : null })));
 
       anomalyModule.tickAnomalie({
         quellen, pvStraenge,
