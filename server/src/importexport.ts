@@ -9,6 +9,7 @@
 // entstehen zur Laufzeit aus den Quellen und werden bewusst nicht mitgesichert.
 // Exportierte Bereiche:
 //   - quellen       : Quellen-Konfiguration (Geräte/Rollen/URLs/Felder)
+//   - anlage        : Anlagenmodell (anlage/modell.ts)
 //   - pvanlagen     : PV-Anlagendaten (Strings, Standort, Quellenzuordnung)
 //   - energiekosten : Tarif, Preisbestandteile, Einspeisung, §14a
 //   - visualisierung: Chart-Farben
@@ -31,6 +32,7 @@ import * as db from "./db.js";
 import { starteEingang } from "./homeassistant/eingang.js";
 import { starteHomeAssistant } from "./homeassistant.js";
 import * as pvanlagen from "./pvanlagen.js";
+import { ladeAnlage, speichereAnlage } from "./anlage/speicher.js";
 import type { Settings } from "./types.js";
 
 export const EXPORT_VERSION = 4;
@@ -38,6 +40,7 @@ export const EXPORT_VERSION = 4;
 // Alle exportierbaren Bereiche mit menschenlesbarem Namen.
 export const SECTIONS = [
   { key: "quellen", label: "Quellen (Geräte-Konfiguration)" },
+  { key: "anlage", label: "Anlage (Heizung, Speicher, Strom und ihre Verbindungen)" },
   { key: "pvanlagen", label: "PV-Anlagendaten" },
   { key: "energiekosten", label: "Einspeisevergütung & EEG-Regelung" },
   { key: "kostenperioden", label: "Kostenperioden (Strom, §14a, Wasser, Gas, Fernwärme)" },
@@ -92,6 +95,7 @@ export function countSection(key: SectionKey): number {
   const data = collectSection(key);
   if (data == null) return 0;
   if (Array.isArray(data)) return data.length;
+  if (key === "anlage") return data.teile?.length ?? 0;
 
   if (key === "visualisierung") {
     // Jede Farbe zählt als ein Datensatz; jede konfigurierte Schriftgröße
@@ -143,6 +147,8 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
   switch (key) {
     case "quellen":
       return db.loadSources();
+    case "anlage":
+      return ladeAnlage();
     case "pvanlagen":
       return pvanlagen.loadPvAnlagen();
     case "energiekosten":
@@ -309,6 +315,10 @@ function applySection(
         for (const x of data) byId.set(x.id, x);
         db.saveSinks([...byId.values()]);
       }
+      break;
+    }
+    case "anlage": {
+      if (data && Array.isArray(data.teile)) speichereAnlage(data); // ein Modell ist nur als Ganzes sinnvoll
       break;
     }
     case "pvanlagen": {

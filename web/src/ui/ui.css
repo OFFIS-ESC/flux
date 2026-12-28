@@ -709,6 +709,7 @@ a.ui-btn { text-decoration: none; }
 .er-schritte { display: flex; gap: 6px; list-style: none; margin: 0 0 var(--ui-gap); padding: 0; }
 .er-schritte li { flex: 1 1 0; min-width: 0; }
 .er-schritte button { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px; font: inherit; font-size: 0.93em; color: var(--c-text); background: var(--c-karte); border: 1px solid var(--c-rand); border-radius: var(--ui-r); padding: 6px; cursor: pointer; }
+.er-schritte button:disabled { opacity: 0.5; cursor: default; }
 .er-schritte .war b { color: var(--c-aktiv); }
 .er-schritte .jetzt button { border-color: var(--c-aktiv); box-shadow: inset 0 -3px 0 var(--c-aktiv); font-weight: 600; }
 .er-nav { justify-content: flex-end; }
@@ -750,3 +751,28 @@ a.ui-btn { text-decoration: none; }
 .wk-text{text-align:left;display:flex;flex-direction:column;flex:1 1 auto;min-width:0;}
 .wk-werte{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-variant-numeric:tabular-nums;}
 .ui-versteckt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+
+/* ---- Anlage ------------------------------------------------------------- */
+.an-bild { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.an-bild svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.an-kasten { cursor: pointer; }
+.an-kasten:hover > rect:first-of-type { fill: var(--c-hauch); }
+.an-kasten:focus-visible { outline: none; }
+.an-kasten:focus-visible > rect:first-of-type { stroke: var(--c-fokus); stroke-width: 3; }
+.an-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 8px; }
+.an-kachel { display: flex; min-height: 48px; border: 1px solid var(--c-rand); border-radius: var(--ui-r); background: var(--c-karte); overflow: hidden; }
+.an-kachel button { font: inherit; color: var(--c-text); background: none; border: 0; cursor: pointer; }
+.an-kachel > button { flex: 1; min-width: 0; padding: 8px 12px; text-align: left; font-weight: 600; }
+.an-kachel button:focus-visible { outline: 3px solid var(--c-fokus); outline-offset: -3px; }
+.an-kachel.an { border-color: var(--c-aktiv); background: var(--c-gewaehlt); }
+.an-anzahl { display: flex; align-items: center; }
+.an-anzahl button { width: 36px; align-self: stretch; font-size: 1.2em; }
+.an-anzahl b { min-width: 1.2em; text-align: center; font-variant-numeric: tabular-nums; }
+.an-formular > .ui-formular { margin: 0 0 12px; }
+.an-formular > .ui-umschalter { margin-bottom: 12px; }
+.an-ziel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; min-height: 44px; border-top: 1px solid var(--c-linie); }
+.an-befund { border-top: 1px solid var(--c-linie); padding: var(--ui-zeile) 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.an-befund > div { flex: 1 1 16em; }
+.an-gewaehlt { border-color: var(--c-aktiv); }
+@media (max-width: 800px) { .an-anzahl button { width: 44px; } }
+.an-status:empty { display: none; }

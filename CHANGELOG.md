@@ -2,6 +2,14 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v779
+
+- Neue Seite „Einstellungen, Anlage“: erfasst, welche Technik im Haus ist und wie sie verbunden ist, mit Schritt-für-Schritt-Abfrage, Prüfung auf Widersprüche und je einem Schema für Wärme und Strom
+- Möglich sind auch Mischformen: mehrere Erzeuger an einem Puffer, Solarthermie mit Heizungsunterstützung, Kombispeicher, Frischwasserstation, Ofen mit Wassertasche, Durchlauferhitzer, Monoblock und Split-Bauarten
+- Bestehende Installationen: FLUX schlägt einen Entwurf aus den Quellen vor, der erst nach deiner Bestätigung gilt
+- Neue Installationen: Der Assistent fragt zuerst, was es im Haus gibt, und überspringt danach, was fehlt. Quellen lassen sich erst danach anlegen
+- Die Anlage ist Teil von Import und Export. Auswertungen und Regelung bleiben unverändert
+
 ## v778
 
 - Liveansicht für Gasheizungen: Flamme, Wärmetauscher, Kondensat, Vorlauf und Rücklauf, Speicher und Räume mit Ventilöffnung, dazu Brennwertnutzung und eine Vorführung. Neben einer Wärmepumpe mit HeishaMon per Umschalter

@@ -20,6 +20,8 @@ import { emuBezug } from "./emu.js";
 import { heishaFieldsFromNames, HEISHA_DEFAULT_NAMES } from "./heishamon.js";
 import type { SourceConfig, SourceField } from "./sources.js";
 import { vomSelbenRechner } from "./auth.js";
+import { leiteAb } from "./anlage/ableiten.js";
+import type { Anlage, Teil } from "./anlage/modell.js";
 import { DACH, Haus, ORT, STECKDOSEN, boersentag, co2Intensitaet, datum, dienst, strahlung, vorhersagefehler, wetter, zeit } from "./demoHaus.js";
 
 const TAGE = 400, ROHTAGE = 21, VS = 900_000;
@@ -64,6 +66,17 @@ function quellen(): SourceConfig[] {
     q("demo_co2", "CO₂ im Netzstrom", "entsoe", "", [], { entsoeToken: "demo" }),
   ];
 }
+// Die Anlage des Musterhauses: der Entwurf aus den Quellen, ergänzt um das, was ein Bewohner von Hand einträgt.
+function musteranlage(): Anlage {
+  const a = leiteAb(db.loadSources(), JSON.parse(db.getSettingRaw("pvAnlagen") ?? "[]")), mehr: Record<string, Partial<Teil>> = {
+    demo_wp: { werte: { quelle: "luft", bauform: "mono_aussen" }, ziele: [{ zu: "q_demo_tank", anschluss: "wt" }, { zu: "q_heizkreis_1" }] },
+    demo_tank: { anschluesse: [{ id: "wt", typ: "wendel", hoehe: "unten" }] },
+    demo_ofen: { art: "ofen", werte: { brennstoff: "pellets", wasser: false }, ziele: [{ zu: "raeume" }] },
+    demo_auto: { ziele: [{ zu: "auto" }] },
+  };
+  const teile = a.teile.map(({ abgeleitet: _a, ...t }) => ({ ...t, ...(mehr[t.quellen?.[0] ?? ""] ?? {}), ...(t.art === "heizkreis" ? { werte: { uebergabe: "fussboden", raumregelung: "keine" } } : {}) }));
+  return { ...a, bestaetigt: true, teile: [...teile, { id: "auto", art: "fahrzeug", name: "Elektroauto", status: "betrieb", werte: { antrieb: "bev" }, ziele: [] }] };
+}
 function einstellungen(): void {
   db.saveSources(quellen());
   db.saveSettings({ tarifMode: "dyn", anbieterName: "Musterstrom", strompreis: 0.32, grundgebuehrMonat: 6, messstelleEuroJahr: 40, beschaffung: 1.8, netzentgeltStandard: 8.6, netzentgeltHoch: 13.4, netzentgeltNiedrig: 2.6, paragraf14aModul1Aktiv: true, paragraf14aAktiv: true, einspeiseverguetung: 0.08 });
@@ -74,6 +87,7 @@ function einstellungen(): void {
   db.saveAbnehmer(db.loadAbnehmer().map((a) => ({ ...a, verguetung: 0.12, quote: 50 })));
   db.setSettingRaw("pvStandort", JSON.stringify(ORT));
   db.setSettingRaw("pvAnlagen", JSON.stringify(DACH.map((d) => ({ id: `anlage_${d.feld}`, name: d.name, sourceIds: [d.id], strings: [{ id: `string_${d.feld}`, nr: 1, moduleCount: d.module, moduleWp: d.wp, azimuth: d.azimut, tilt: d.neigung }] }))));
+  db.setSettingRaw("anlage", JSON.stringify(musteranlage()));
   const bed = (id: string, metric: any, op: any, value: number, forMinutes?: number) => ({ id, kind: "metric" as const, metric, op, value, ...(forMinutes ? { forMinutes } : {}) });
   db.saveRules([{ id: "demo_regel_waesche", name: "Waschmaschine bei Sonne freigeben", enabled: true, onWhen: { logic: "and", conditions: [bed("a", "ueberschuss", ">", 2000, 5)] }, offWhen: { logic: "and", conditions: [bed("b", "ueberschuss", "<", 100, 30)] }, onActions: [{ type: "switch", targetSourceId: "demo_waschmaschine", channel: 0, switchTo: "on" }], offActions: [], notifyOnActivate: false, showOnOverview: false }, ...db.loadRules()]);
   db.setSettingRaw("overviewTiles", JSON.stringify([{ id: "demo_k1", typ: "shelly", sourceId: "demo_medien", channel: 4 }, { id: "demo_k2", typ: "rule", ruleId: "demo_regel_waesche" }, { id: "demo_k3", typ: "urlaub" }]));

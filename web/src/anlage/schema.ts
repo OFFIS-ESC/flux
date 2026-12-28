@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Vom Anlagenmodell zum Bild: Spalten, Reihenfolge und Leitungswege nach festen Regeln, für jedes Haus dieselben.
+// Hier wird nur gerechnet, gezeichnet wird in AnlagenSchema.tsx.
+
+import { ARTEN, ENERGIE, ERZEUGER, RAEUME, aktiv, anschlussName, brauchtAnschluss, energien, felder, freieAnschluesse, wertText, type Anlage, type Art, type Teil } from "./modell.js";
+
+export interface Port { id: string; l: string; art: "belegt" | "frei" | "fehlt" }
+export interface Knoten { id: string; teil?: string; titel: string; unter: string; spalte: number; ports?: Port[]; geplant: boolean; energie?: string; x: number; y: number; w: number; h: number }
+export interface Kante { von: string; zu: string; farbe: string; port?: string; geplant: boolean; beide?: boolean; d: string }
+export interface Bild { w: number; h: number; knoten: Knoten[]; kanten: Kante[]; spalten: Array<{ x: number; l: string }> }
+
+const B = 170, LUECKE = 56, HOCH = 48, ABSTAND = 18, PORT = 24, KOPF = 44, OBEN = 34, RAND = 4;
+type K = Omit<Knoten, "x" | "y" | "w" | "h" | "spalte"> & { stufe: number };
+type L = Omit<Kante, "d">;
+
+const unter = (t: Teil): string => {
+  const f = (k: string) => { const x = felder(t).find((y) => y.k === k), v = t.werte[k]; return x && v != null && v !== "?" ? wertText(x, v) : ""; };
+  const l: Partial<Record<Art, string[]>> = { waermepumpe: [f("quelle"), f("leistung")], kessel: [t.werte.brennwert === true ? "Brennwert" : "", f("leistung")], speicher: [f("liter")], heizkreis: [f("uebergabe")], solarthermie: [f("flaeche")], pv: [f("kwp")], batterie: [f("kapazitaet")], wallbox: [f("leistung")], fahrzeug: [f("kapazitaet")], heizstab: [f("leistung")], durchlauferhitzer: [f("leistung")], klima: [t.werte.heizt === true ? "kühlt und heizt" : t.werte.heizt === false ? "kühlt" : ""] };
+  return t.status === "geplant" ? "geplant" : (l[t.art] ?? []).filter(Boolean).join(", ");
+};
+// Gleichartige Geräte mit gleichen Zielen teilen sich ein Kästchen, sonst wird das Bild unlesbar.
+const GRUPPIERT: Partial<Record<Art, number>> = { klima: 3, direktheizung: 3, durchlauferhitzer: 4, verbraucher: 2, pv: 4, fahrzeug: 4 };
+function gruppiere(l: Teil[]): Map<string, Teil[]> {
+  const m = new Map<string, Teil[]>(); for (const t of l) { const k = `${t.art}|${t.status}|${t.hinter ?? ""}|${t.ziele.map((z) => z.zu).sort().join()}|${l.some((x) => x.ziele.some((z) => z.zu === t.id)) ? t.id : ""}`; m.set(k, [...(m.get(k) ?? []), t]); }
+  const out = new Map<string, Teil[]>(); for (const g of m.values()) if (g.length >= (GRUPPIERT[g[0].art] ?? 99)) out.set(`g_${g[0].id}`, g); else for (const t of g) out.set(t.id, [t]); return out;
+}
+const knoten = (id: string, g: Teil[], stufe: number): K => ({ id, ...(g.length === 1 ? { teil: g[0].id } : {}), titel: g.length === 1 ? g[0].name : `${g.length} ${ARTEN[g[0].art].viele}`, unter: g.length === 1 ? unter(g[0]) : g[0].status === "geplant" ? "geplant" : "", stufe, geplant: g[0].status === "geplant" });
+
+export function waermeBild(a: Anlage): Bild {
+  const l = aktiv(a), k: K[] = [], e: L[] = [], SCHEMA: Art[] = [...ERZEUGER, "speicher", "frischwasser", "heizkreis", "lueftung", "zapfstellen", "raum"];
+  const da = l.filter((t) => SCHEMA.includes(t.art)), gespeist = (id: string) => da.some((t) => t.ziele.some((z) => z.zu === id));
+  const raeume = da.filter((t) => t.art === "raum"), einzeln = raeume.length > 0 && raeume.length <= 5, wer = new Map<string, string>();
+  const stufe = (t: Teil) => (t.art === "speicher" ? 2 : t.art === "frischwasser" || t.art === "heizkreis" ? 3 : t.art === "durchlauferhitzer" && gespeist(t.id) ? 3 : t.art === "zapfstellen" || t.art === "raum" ? 4 : 1);
+  for (const [id, g] of gruppiere(da.filter((t) => t.art !== "raum" || einzeln))) { for (const t of g) wer.set(t.id, id); k.push(knoten(id, g, stufe(g[0]))); }
+  if (!einzeln) for (const r of raeume) wer.set(r.id, RAEUME);
+  const verbinde = (von: string, zu: string, farbe: string, geplant: boolean, port?: string) => { if (!e.some((x) => x.von === von && x.zu === zu && x.port === port)) e.push({ von, zu, farbe, geplant, ...(port ? { port } : {}) }); };
+  for (const t of da) {
+    const ich = wer.get(t.id)!, plan = t.status === "geplant"; if (t.art === "raum") continue;
+    if (k.find((x) => x.id === ich)!.stufe === 1 || t.art === "durchlauferhitzer") for (const x of energien(t)) { if (!k.some((y) => y.id === `e_${x}`)) k.push({ id: `e_${x}`, titel: ENERGIE[x], unter: "", stufe: 0, geplant: false, energie: x }); verbinde(`e_${x}`, ich, x, plan); }
+    for (const z of t.ziele) {
+      const s = l.find((x) => x.id === z.zu), zu = z.zu === RAEUME ? RAEUME : wer.get(z.zu); if (!zu) continue;
+      const farbe = t.art === "solarthermie" ? "sonne" : s?.art === "zapfstellen" || s?.art === "durchlauferhitzer" ? "wasser" : t.art === "klima" || t.art === "lueftung" ? "luft" : t.art === "heizstab" ? "strom" : "waerme";
+      let port: string | undefined;
+      if (s?.art === "speicher") {
+        const p = (k.find((x) => x.id === zu)!.ports ??= []);
+        const x = brauchtAnschluss(t, s) && s.anschluesse?.find((y) => y.id === z.anschluss);
+        port = x ? x.id : `p_${ich}`; if (!p.some((y) => y.id === port)) p.push({ id: port, l: x ? anschlussName(s, x.id) : !brauchtAnschluss(t, s) ? t.art === "heizstab" ? "Heizstab" : "eingebaut" : !s.anschluesse ? "Anschluss offen" : freieAnschluesse(a, t, s).length ? "Anschluss wählen" : "Anschluss fehlt", art: x || !brauchtAnschluss(t, s) ? "belegt" : s.anschluesse && !freieAnschluesse(a, t, s).length ? "fehlt" : "frei" });
+      }
+      verbinde(ich, zu, farbe, plan || s?.status === "geplant", port);
+    }
+    if (t.art === "heizkreis" && !t.ziele.length) verbinde(ich, RAEUME, "waerme", plan);
+  }
+  // Freie Anschlüsse gehören mit ins Bild, sie zeigen, was noch möglich ist.
+  for (const t of da) if (t.art === "speicher") { const n = k.find((x) => x.teil === t.id)!; n.ports ??= []; for (const x of t.anschluesse ?? []) if (!n.ports.some((p) => p.id === x.id)) n.ports.push({ id: x.id, l: `${anschlussName(t, x.id)}, frei`, art: "frei" }); }
+  if (e.some((x) => x.zu === RAEUME)) k.push({ id: RAEUME, titel: raeume.length && !einzeln ? `${raeume.length} Räume` : "Räume", unter: da.some((t) => t.werte.raumregelung === "einzelraum") ? "einzeln geregelt" : "", stufe: 4, geplant: false });
+  return ordne(k, e, ["Energie", "Erzeuger", "Speicher", "Verteilung", "Nutzung"]);
+}
+
+export function stromBild(a: Anlage): Bild {
+  const l = aktiv(a), k: K[] = [], e: L[] = [], HAUS = "haus", wer = new Map<string, string>();
+  const quelle: Art[] = ["netz", "pv", "wind", "bhkw"], laeuft = (t: Teil) => !quelle.includes(t.art) && energien(t).includes("strom"), da = l.filter((t) => quelle.includes(t.art) || laeuft(t) || ["batterie", "wechselrichter", "wallbox", "fahrzeug", "verbraucher", "zaehler"].includes(t.art) || (t.art === "solarthermie" && t.werte.kollektor === "pvt"));
+  const dc = (t: Teil) => t.art === "batterie" && l.some((x) => x.ziele.some((z) => z.zu === t.id));
+  const stufe = (t: Teil) => (quelle.includes(t.art) || t.art === "solarthermie" ? 0 : t.art === "wechselrichter" ? 1 : dc(t) ? 1 : t.art === "zaehler" ? 3 : t.art === "fahrzeug" ? 5 : 4);
+  for (const [id, g] of gruppiere(da)) { for (const t of g) wer.set(t.id, id); k.push(knoten(id, g, stufe(g[0]))); }
+  if (!da.length) return ordne([], [], []);
+  k.push({ id: HAUS, titel: "Hausnetz", unter: "", stufe: 2, geplant: false });
+  const verbinde = (von: string, zu: string, plan: boolean, beide = false) => { if (von !== zu && !e.some((x) => x.von === von && x.zu === zu)) e.push({ von, zu, farbe: "strom", geplant: plan, ...(beide ? { beide } : {}) }); };
+  for (const t of da) {
+    const ich = wer.get(t.id)!, plan = t.status === "geplant", ziele = t.ziele.filter((z) => wer.has(z.zu) && ["batterie", "wechselrichter", "fahrzeug"].includes(l.find((x) => x.id === z.zu)!.art)), vor = t.hinter && l.find((x) => x.id === t.hinter)?.art === "zaehler" ? wer.get(t.hinter)! : HAUS;
+    for (const z of ziele) verbinde(ich, wer.get(z.zu)!, plan || l.find((x) => x.id === z.zu)!.status === "geplant", t.art === "wechselrichter" || (t.art === "wallbox" && t.werte.bidirektional === true));
+    const ueberWr = l.some((x) => x.art === "wechselrichter" && x.ziele.some((z) => z.zu === t.id));
+    if (quelle.includes(t.art) || t.art === "solarthermie") { if (!ziele.length) verbinde(ich, vor, plan, t.art === "netz"); }
+    else if (t.art === "wechselrichter") verbinde(ich, vor, plan);
+    else if (dc(t)) { if (!ueberWr) verbinde(ich, vor, plan); }
+    else if (t.art !== "fahrzeug") verbinde(vor, ich, plan, t.art === "batterie" || (t.art === "wallbox" && t.werte.bidirektional === true));
+    else if (!l.some((x) => x.ziele.some((z) => z.zu === t.id))) verbinde(HAUS, ich, plan);
+  }
+  return ordne(k, e, ["Herkunft", "Umwandlung", "Haus", "Zähler", "Verbrauch", "Fahrzeug"]);
+}
+
+// ---- Anordnung -------------------------------------------------------------------
+// Spalte = Stufe, aber immer rechts von allem, was hineinliefert. Leitungen über mehrere Spalten bekommen in jeder
+// Spalte dazwischen einen eigenen Platz, damit sie nie über ein Kästchen laufen. Danach ordnet der Mittelwert der
+// Nachbarn die Reihenfolge, das hält Kreuzungen klein.
+interface P { id: string; sp: number; y: number; h: number; weg?: boolean }
+function ordne(k: K[], e: L[], namen: string[]): Bild {
+  if (!k.length) return { w: 0, h: 0, knoten: [], kanten: [], spalten: [] };
+  const kl = new Map(k.map((x) => [x.id, x])), kanten = e.filter((x) => kl.has(x.von) && kl.has(x.zu));
+  // Rang aus Stufe (Hauptteil) und Tiefe innerhalb der Stufe, etwa Speicher hinter Speicher
+  const tiefe = new Map(k.map((x) => [x.id, 0])); for (let n = 0; n < k.length; n++) { let neu = false; for (const x of kanten) if (kl.get(x.von)!.stufe === kl.get(x.zu)!.stufe && tiefe.get(x.zu)! < tiefe.get(x.von)! + 1 && tiefe.get(x.von)! < 6) { tiefe.set(x.zu, tiefe.get(x.von)! + 1); neu = true; } if (!neu) break; }
+  const raenge = [...new Set(k.map((x) => x.stufe * 10 + tiefe.get(x.id)!))].sort((x, y) => x - y), sp = (id: string) => raenge.indexOf(kl.get(id)!.stufe * 10 + tiefe.get(id)!);
+  const grad = (id: string, seite: "von" | "zu") => kanten.filter((x) => x[seite] === id).length;
+  const spalten: P[][] = raenge.map(() => []), p = new Map<string, P>();
+  for (const x of k) { const n: P = { id: x.id, sp: sp(x.id), y: 0, h: x.ports ? KOPF + Math.max(1, x.ports.length) * PORT + 6 : Math.max(HOCH, 16 * Math.max(grad(x.id, "von"), grad(x.id, "zu")) + 8) }; p.set(x.id, n); spalten[n.sp].push(n); }
+  const wege = kanten.map((x, i) => { const a = p.get(x.von)!, b = p.get(x.zu)!, l = [a]; for (let s = a.sp + 1; s < b.sp; s++) { const n: P = { id: `w${i}_${s}`, sp: s, y: 0, h: 10, weg: true }; spalten[s].push(n); l.push(n); } l.push(b); return { x, l: b.sp > a.sp ? l : [a, b] }; });
+  const nachbarn = new Map<P, { links: P[]; rechts: P[] }>(); const nb = (n: P) => { let v = nachbarn.get(n); if (!v) nachbarn.set(n, v = { links: [], rechts: [] }); return v; };
+  for (const { l } of wege) for (let i = 1; i < l.length; i++) { nb(l[i]).links.push(l[i - 1]); nb(l[i - 1]).rechts.push(l[i]); }
+  const mitte = (n: P) => n.y + n.h / 2, stapel = (s: P[]) => { let y = 0; for (const n of s) { n.y = y; y += n.h + ABSTAND; } };
+  spalten.forEach(stapel);
+  for (let lauf = 0; lauf < 12; lauf++) for (const s of lauf % 2 ? [...spalten].reverse() : spalten) {
+    const wunsch = new Map(s.map((n) => { const l = lauf % 2 ? nb(n).rechts : nb(n).links; return [n, l.length ? l.reduce((v, x) => v + mitte(x), 0) / l.length : mitte(n)] as const; }));
+    s.sort((x, y) => wunsch.get(x)! - wunsch.get(y)!); stapel(s);
+  }
+  // Senkrecht zu den Nachbarn rücken, Reihenfolge und Abstand bleiben
+  for (let lauf = 0; lauf < 10; lauf++) for (const s of lauf % 2 ? [...spalten].reverse() : spalten) {
+    const ziel = s.map((n) => { const l = [...nb(n).links, ...nb(n).rechts]; return l.length ? l.reduce((v, x) => v + mitte(x), 0) / l.length - n.h / 2 : n.y; });
+    const ab = [...ziel], auf = [...ziel]; for (let i = 1; i < s.length; i++) ab[i] = Math.max(ab[i], ab[i - 1] + s[i - 1].h + ABSTAND); for (let i = s.length - 2; i >= 0; i--) auf[i] = Math.min(auf[i], auf[i + 1] - s[i].h - ABSTAND);
+    s.forEach((n, i) => { n.y = (ab[i] + auf[i]) / 2; });
+  }
+  const min = Math.min(...spalten.flat().map((n) => n.y)); for (const n of spalten.flat()) n.y += OBEN - min;
+  const X = (s: number) => RAND + s * (B + LUECKE);
+  // Anschlusspunkte: gleichmäßig verteilt, in der Reihenfolge der Gegenseite. Beim Speicher an seinen Anschlüssen.
+  for (const x of k) if (x.ports) { const lage = (id: string) => { const l = wege.filter((w) => w.x.zu === x.id && w.x.port === id).map((w) => mitte(w.l[w.l.length - 2])); return l.length ? l.reduce((v, y) => v + y, 0) / l.length : 1e6; }; x.ports.sort((y, z) => lage(y.id) - lage(z.id)); }
+  const ende = (n: P, rechts: boolean, w: (typeof wege)[number], i: number): number => {
+    if (n.weg) return mitte(n);
+    const ports = kl.get(n.id)?.ports; if (!rechts && ports && w.x.port) return n.y + KOPF + PORT * (ports.findIndex((q) => q.id === w.x.port) + 0.5);
+    const alle = wege.flatMap((v) => v.l.flatMap((q, j) => (q === n && (rechts ? j < v.l.length - 1 : j > 0) ? [{ v, j, y: mitte(v.l[rechts ? j + 1 : j - 1]) }] : []))).sort((q, r) => q.y - r.y);
+    return n.y + (n.h * (alle.findIndex((q) => q.v === w && q.j === i) + 1)) / (alle.length + 1);
+  };
+  const stuecke = wege.flatMap((w) => w.l.slice(1).map((n, i) => ({ w, i, sp: w.l[i].sp, y1: ende(w.l[i], true, w, i), y2: ende(n, false, w, i + 1) })));
+  // Kleine Versätze begradigen: Umwege und Kästchen mit nur einer Leitung haben Spielraum, die 8 bleiben unter dem halben Abstand.
+  for (const w of wege) { let y: number | null = null; for (const q of stuecke.filter((z) => z.w === w).sort((a, b) => a.i - b.i)) { if (y != null) q.y1 = y; const n = w.l[q.i + 1]; if (Math.abs(q.y1 - q.y2) < 8 && (n.weg || (!kl.get(n.id)?.ports && grad(n.id, "zu") === 1))) q.y2 = q.y1; y = q.y2; } }
+  // Jede senkrechte Strecke bekommt in der Lücke ihre eigene Spur.
+  const spur = new Map<(typeof stuecke)[number], number>();
+  for (let s = 0; s < spalten.length; s++) { const l = stuecke.filter((q) => q.sp === s && Math.abs(q.y1 - q.y2) > 0.5).sort((q, r) => (q.y2 > q.y1) !== (r.y2 > r.y1) ? (q.y2 > q.y1 ? 1 : -1) : q.y2 > q.y1 ? r.y1 - q.y1 : q.y1 - r.y1); l.forEach((q, i) => spur.set(q, X(s) + B + 8 + ((LUECKE - 24) * (i + 1)) / (l.length + 1))); }
+  const f = (n: number) => Math.round(n * 10) / 10, linien = wege.map((w) => {
+    let d = ""; for (const q of stuecke.filter((y) => y.w === w).sort((x, y) => x.i - y.i)) {
+      const xa = q.i === 0 ? X(q.sp) + B : X(q.sp), xb = X(q.sp + 1), xm = spur.get(q); if (!d) d = `M${f(xa)} ${f(q.y1)}`;
+      if (xm == null) d += `H${f(xb)}`; else { const r = Math.min(6, Math.abs(q.y2 - q.y1) / 2), v = Math.sign(q.y2 - q.y1); d += `H${f(xm - r)}Q${f(xm)} ${f(q.y1)} ${f(xm)} ${f(q.y1 + v * r)}V${f(q.y2 - v * r)}Q${f(xm)} ${f(q.y2)} ${f(xm + r)} ${f(q.y2)}H${f(xb)}`; }
+    } return { ...w.x, d };
+  });
+  const fertig = k.map(({ stufe: _s, ...x }) => { const n = p.get(x.id)!; return { ...x, spalte: n.sp, x: X(n.sp), y: f(n.y), w: B, h: n.h }; });
+  return { w: X(spalten.length - 1) + B + RAND, h: f(Math.max(...spalten.flat().map((n) => n.y + n.h)) + RAND), knoten: fertig, kanten: linien, spalten: raenge.map((r, i) => ({ x: X(i) + B / 2, l: r % 10 ? "" : namen[Math.floor(r / 10)] ?? "" })) };
+}

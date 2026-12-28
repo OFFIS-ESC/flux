@@ -25,6 +25,7 @@ import { KameraPage } from "./KameraPage";
 import { StatusPage } from "./StatusPage";
 import { SettingsPage } from "./SettingsPage";
 import { QuellenPage } from "./QuellenPage";
+import { AnlagePage } from "./AnlagePage";
 import { PvAnlagenPage } from "./PvAnlagenPage";
 import { SenkenPage } from "./SenkenPage";
 import { EebusPage } from "./EebusPage";
@@ -134,6 +135,7 @@ function Oberflaeche() {
         {route === "wassertarif" && <WassertarifPage />}
         {route === "energiekosten" && <SettingsPage state={state} />}
         {route === "einrichtung" && <EinrichtungPage navigate={navigate} />}
+        {route === "anlage" && <AnlagePage />}
         {route === "quellen" && <QuellenPage />}
         {route === "pvanlagen" && <PvAnlagenPage />}
         {route === "senken" && <SenkenPage />}

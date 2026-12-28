@@ -352,6 +352,15 @@ Hardware verifiziert werden.
 - COP-Scatterplot (COP über Außentemperatur, getrennt Heizen/Warmwasser, mit
   Regression, R² und RMSE) im Kennzahlen-Block
 
+## Anlage (Einstellungen)
+
+- Gebäudetechnik erfassen, bevor Quellen angelegt werden: Wärmepumpen (Monoblock und Split-Bauarten), Kessel, Fernwärme,
+  Solarthermie, Öfen, BHKW, Heizstäbe, Durchlauferhitzer, Warmwasser-, Puffer- und Kombispeicher, Heizkreise,
+  Klima, Lüftung, PV, Batterie, Wallbox
+- Verbindungen, Anschlüsse am Speicher und Rangfolge der Erzeuger, mit Prüfung auf Widersprüche
+- Schema für Wärme und Strom, das aus den Angaben entsteht
+- Bei bestehenden Installationen ein Entwurf aus den Quellen zum Bestätigen
+
 ## Quellen, Senken, PV-Anlagen (Einstellungen)
 
 - Quellen nach Bereichen gruppiert, mit Suche; je Rolle nur die nötigen Eingaben

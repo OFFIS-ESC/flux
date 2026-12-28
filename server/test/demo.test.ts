@@ -37,6 +37,10 @@ test("Demo nutzt eine eigene Datenbank mit Verlauf", () => {
   assert.ok(db.getViertelstundenTage().length >= 400); assert.ok(db.loadSources().length > 10);
   for (const s of db.loadSources()) assert.match(s.url || "http://localhost:3987/", /^http:\/\/(127\.0\.0\.1|localhost):3987\//);
 });
+test("Demo zeigt eine vollständig erfasste, bestätigte Anlage", async () => {
+  const { ladeAnlage } = await import("../src/anlage/speicher.js"), { pruefe, offen, fehlende } = await import("../src/anlage/modell.js"), { entwurf } = await import("../src/anlage/speicher.js"), a = ladeAnlage()!;
+  assert.equal(a.bestaetigt, true); assert.deepEqual(pruefe(a), []); assert.deepEqual(offen(a), []); assert.deepEqual(fehlende(a, entwurf()).map((t) => t.name), []); assert.ok(a.teile.some((t) => t.art === "ofen" && t.ziele.length === 1));
+});
 test("Demo lässt keine Verbindung zu anderen Geräten oder ins Internet zu", async () => {
   let angekommen = 0; const s = http.createServer((_q, r) => { angekommen++; r.end("{}"); }); await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
   const port = (s.address() as net.AddressInfo).port;

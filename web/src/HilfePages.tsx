@@ -56,6 +56,11 @@ export function HilfeKonzeptPage() {
 export function HilfeKonfigurationPage() {
   return (
     <Seite titel="Konfiguration" info={<p>Hier steht, was du zum Einrichten wissen musst und nicht direkt auf den Seiten findest.</p>}>
+      <Thema titel="Anlage erfassen" seite={["anlage", "Anlage"]}>
+        <p>Hier beschreibst du, was im Haus steht und wie es verbunden ist, unabhängig davon, was gemessen wird. Du kreuzt zuerst an, was es gibt, und sagst dann, wohin jedes Gerät liefert. Das Schema daneben entsteht aus deinen Angaben.</p>
+        <p>„Weiß ich nicht“ ist immer eine gültige Antwort. Was offen ist, sammelt FLUX in einer Liste. Mit dem Zustand „Geplant“ trägst du Geräte ein, die es noch nicht gibt.</p>
+        <p>Hast du schon Quellen, leitet FLUX daraus einen Entwurf ab. Prüfe und bestätige ihn. Die Auswertungen richten sich weiterhin nach den Quellen.</p>
+      </Thema>
       <Thema titel="Quellen anlegen" seite={["quellen", "Quellen"]}>
         <p>Du legst fest, wie FLUX die Daten holt (Anbindung), wofür die Werte zählen (Rolle) und welche Messwerte gelesen werden.</p>
         <p>Bei <strong>REST</strong> gibst du eine Adresse an, die JSON liefert, bei <strong>MQTT</strong> Broker und Topic. Je Messwert nennst du den Pfad im JSON. Liefert ein Topic nur eine Zahl, heißt der Pfad <code>value</code>. Mit dem Test siehst du sofort, was ankommt.</p>

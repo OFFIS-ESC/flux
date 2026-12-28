@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Meldung, Schalter, Seite, type Rueckmeldung } from "./ui/Bausteine";
+import { AnlageZuerst } from "./anlageStand";
 import { HaHaus } from "./HaHaus";
 import { EnergieDashboard } from "./HaUebernahme";
 import { Formular, GeheimFeld, TextFeld } from "./ui/Formular";
@@ -39,7 +40,7 @@ function Eingang({ melde }: { melde: (m: Rueckmeldung) => void }) {
         {d.an && <button type="button" className="ui-btn" disabled={busy} onClick={() => setze({ an: false }, "Verbindung beendet. Quellen aus Home Assistant liefern jetzt keine Werte.")}>Verbindung beenden</button>}
       </div>
     </Karte>
-    {d.verbunden && <><EnergieDashboard melde={melde} /><HaHaus melde={melde} /></>}
+    {d.verbunden && <AnlageZuerst><EnergieDashboard melde={melde} /><HaHaus melde={melde} /></AnlageZuerst>}
   </>);
 }
 

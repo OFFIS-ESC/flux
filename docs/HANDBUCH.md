@@ -194,6 +194,7 @@ Wiese".
 
 Die gesamte Einrichtung geschieht über die Oberfläche unter **Einstellungen**:
 
+- **Anlage** erfassen: ankreuzen, was es im Haus gibt. Das kommt vor der ersten Quelle.
 - **Quellen** und **Senken** für die eigenen Geräte anlegen (IP-Adressen, URLs,
   JSON-Pfade). Mit der Testfunktion lässt sich pro Quelle prüfen, ob die Angaben
   zusammenpassen; die **Status**-Seite zeigt, welche Geräte erreichbar sind.
@@ -567,6 +568,27 @@ Nur wenige technische Grundwerte stehen in `server/src/config.ts` (Server-Port,
 Mindest-Pollintervall, Standard-Strompreis). Geräte-IPs gehören **nicht** hierher,
 sondern in die Quellen-Konfiguration.
 
+### Anlage erfassen
+
+Unter **Einstellungen → Anlage** steht, welche Technik im Haus ist und wie sie verbunden ist, unabhängig davon, ob FLUX
+sie messen kann. Daraus zeichnet FLUX je ein Schema für Wärme und Strom.
+
+- **Neue Installation:** Zuerst kreuzt du an, was es gibt. Bis dahin sind neue Quellen und die Übernahme aus Home
+  Assistant gesperrt. Das Ankreuzen genügt, alles Weitere kannst du später ergänzen.
+- **Bestehende Installation:** FLUX schlägt einen Entwurf vor, abgeleitet aus Rollen, Gerätetypen und Einstellungen der
+  Quellen, nie aus Namen. Er gilt erst, wenn du ihn bestätigst. Nicht wissen kann FLUX zum Beispiel, welche
+  Wärmetauscher der Speicher hat und wie viele Heizkreise es gibt. Kommen später Quellen hinzu, fragt die Seite nach.
+- **Abfrage:** Geräte, Erzeuger, Speicher, Verteilung, Strom, Rangfolge, Haus, Prüfen. Jede Änderung ist sofort
+  gespeichert. Mit „weiß ich nicht“ bleibt eine Frage auf der Liste der offenen Angaben.
+- **Verbindungen** legst du ausdrücklich fest: wohin ein Gerät liefert, über welchen Anschluss des Speichers, und wer bei
+  mehreren Erzeugern zuerst kommt.
+- **Prüfung:** „Passt nicht“ verhindert das Bestätigen, etwa eine Solarthermie ohne freien Wärmetauscher. Alles andere
+  sind Hinweise. Geräte lassen sich auch als „geplant“ oder „stillgelegt“ eintragen.
+- **Was nicht passt:** Dafür gibt es „Anderes Gerät“ mit frei wählbarer Energie und frei wählbaren Zielen.
+
+Auswertungen und Regelung nutzen das Modell noch nicht, sie rechnen wie bisher mit den Quellen. Mehrere Wohnungen in einem
+Haus lassen sich noch nicht getrennt erfassen.
+
 ### Bedeutung der Messwerte
 
 FLUX leitet aus Bezeichnungen nichts ab. Was ein Wert ist, wählst du ausdrücklich:
@@ -851,7 +873,7 @@ zuordnen („Störung“). Den Ausfall einzelner Quellen meldet dort die Anomali
 Auf der Seite *Import / Export* sind **zwei getrennte Bereiche** klar voneinander
 abgesetzt:
 
-- **Einstellungen** (oben): Konfiguration wie Quellen, PV-Anlagendaten, Senken,
+- **Einstellungen** (oben): Konfiguration wie Anlage, Quellen, PV-Anlagendaten, Senken,
   Kosten, Profile, Regeln und Regelgruppen – abschnittsweise aus-/einwählbar,
   Import wahlweise zusammenführend (*merge*) oder ersetzend (*replace*).
 - **Messdaten (Zeitspanne)** (unten, sichtbar abgetrennt): der gesammelte

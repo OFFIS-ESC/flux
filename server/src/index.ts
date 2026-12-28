@@ -14,6 +14,7 @@ import { regelGesperrt } from "./homeassistant/bedienung.js";
 import { starteSeitenleiste } from "./homeassistant/app.js";
 import { stoppeHomeAssistant } from "./homeassistant.js";
 import * as pvanlagen from "./pvanlagen.js";
+import { router as anlage } from "./routen/anlage.js";
 import { router as auswertung } from "./routen/auswertung.js";
 import { router as daten } from "./routen/daten.js";
 import { router as energiemanagement } from "./routen/energiemanagement.js";
@@ -69,7 +70,7 @@ app.use((e: any, _req: express.Request, res: express.Response, next: express.Nex
 // --- Schnittstellen, nach Themen aufgeteilt ---
 for (const router of [
   auswertung, daten, energiemanagement, fahrplan, geraete, homeassistant, oberflaeche, photovoltaik, preise, profile,
-  quellen, regeln, senken, sicherheit, speicher, system, verbrauch, waerme, waermepumpe,
+  anlage, quellen, regeln, senken, sicherheit, speicher, system, verbrauch, waerme, waermepumpe,
 ]) app.use(fangeAsync(router));
 app.use(schnittstellenFehler);
 

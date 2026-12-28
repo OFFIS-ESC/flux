@@ -14,6 +14,8 @@ import { Feld, Formular, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
 import { giltAm } from "./KostenZeitraum";
 import { useDemo } from "./useVersion";
+import { Ankreuzen } from "./AnlageTeile";
+import { useAnlage } from "./anlageStand";
 import { sende } from "./wpSteuerung";
 
 // Führt eine neue Installation durch die Angaben, ohne die FLUX nichts anzeigen kann.
@@ -26,7 +28,7 @@ export function Einstieg({ leer, navigate }: { leer: boolean; navigate: (r: stri
   if (!leer) return null;
   return (
     <section className="up-banner" aria-label="Einrichtung">
-      <p><b>Willkommen bei FLUX.</b> Es ist noch kein Gerät angelegt. Der Assistent führt dich in sechs Schritten durch die wichtigsten Angaben.</p>
+      <p><b>Willkommen bei FLUX.</b> Es ist noch kein Gerät angelegt. Der Assistent führt dich in sieben Schritten durch die wichtigsten Angaben.</p>
       <div className="ui-reihe"><button type="button" className="ui-btn haupt" onClick={() => navigate("einrichtung")}>Einrichtung starten</button><button type="button" className="ui-btn" onClick={() => navigate("importexport")}>Einstellungen importieren</button></div>
     </section>
   );
@@ -103,12 +105,15 @@ function GeraetFinden({ geraete, wuensche, haWuensche, busy, onSpeichern, childr
   </>);
 }
 
-const SCHRITTE = ["Passwort", "Standort", "Stromzähler", "PV-Anlage", "Heizung", "Stromtarif"] as const;
+const SCHRITTE = ["Passwort", "Anlage", "Standort", "Stromzähler", "PV-Anlage", "Heizung", "Stromtarif"] as const;
 const HIMMEL: Array<[number, string]> = [[-90, "Osten"], [-45, "Südosten"], [0, "Süden"], [45, "Südwesten"], [90, "Westen"], [135, "Nordwesten"], [180, "Norden"], [-135, "Nordosten"]];
 
 export function EinrichtungPage({ navigate }: { navigate: (r: string) => void }) {
   const [schritt, setSchritt] = useState(0), [m, setM] = useState<Rueckmeldung | null>(null), [busy, setBusy] = useState(false);
   const [quellen, setQuellen] = useState<Quelle[] | null>(null), [schutz, setSchutz] = useState(false), [fehler, setFehler] = useState(false);
+  const anlage = useAnlage(), teile = anlage.a?.teile ?? [], erfasst = !anlage.a || teile.length > 0 || !!quellen?.length;
+  // Was es im Haus nicht gibt, wird übersprungen. Ohne Angaben erscheint alles.
+  const entfaellt = (n: number) => teile.length > 0 && ((n === 4 && !teile.some((t) => t.art === "pv")) || (n === 5 && !teile.some((t) => ["waermepumpe", "kessel", "fernwaerme"].includes(t.art)))), naechster = (n: number, d: 1 | -1) => { let x = n + d; while (entfaellt(x)) x += d; return x; };
   const zu = useCallback(() => setM(null), []);
   const lade = useCallback(async () => {
     try { const [q, a] = await Promise.all(["api/sources", "api/auth/status"].map((u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.json(); }))); if (!Array.isArray(q)) throw 0; setQuellen(q); setSchutz(a.aktiv === true && !a.start); setFehler(false); } catch { setFehler(true); }
@@ -123,23 +128,25 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
   };
   const quelle = (p: Partial<Quelle> & { role: string; label: string }): Quelle => ({ id: "quelle_" + Math.random().toString(36).slice(2, 8), url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: [], ...p });
   const vorhanden = (rollen: string[]) => (quellen ?? []).filter((q) => rollen.includes(q.role) && q.enabled);
-  const weiter = <div className="ui-reihe er-nav">{schritt > 0 && <button type="button" className="ui-btn" onClick={() => geh(schritt - 1)}>Zurück</button>}<button type="button" className="ui-btn" onClick={() => geh(schritt + 1)}>{schritt === SCHRITTE.length - 1 ? "Zum Abschluss" : "Weiter"}</button></div>;
+  const weiter = <div className="ui-reihe er-nav">{schritt > 0 && <button type="button" className="ui-btn" onClick={() => geh(naechster(schritt, -1))}>Zurück</button>}<button type="button" className="ui-btn" disabled={schritt > 0 && !erfasst} onClick={() => geh(naechster(schritt, 1))}>{schritt === SCHRITTE.length - 1 ? "Zum Abschluss" : "Weiter"}</button></div>;
 
   return (
-    <Seite titel="Einrichtung" info={<><p>Jeder Schritt lässt sich überspringen und später nachholen. Was du übernimmst, ist sofort gespeichert.</p><p>Speicher, Wallbox und weitere Geräte legst du danach unter Einstellungen, Quellen an.</p></>}>
-      <div className="er"><ol className="er-schritte" aria-label="Schritte">{SCHRITTE.map((s, i) => <li key={s} className={i === schritt ? "jetzt" : i < schritt ? "war" : ""}><button type="button" aria-current={i === schritt ? "step" : undefined} onClick={() => geh(i)}><b>{i + 1}</b><span>{s}</span></button></li>)}</ol>
+    <Seite titel="Einrichtung" info={<><p>Nach dem Ankreuzen deiner Anlage lässt sich jeder Schritt überspringen und später nachholen. Was du übernimmst, ist sofort gespeichert.</p><p>Speicher, Wallbox und weitere Geräte legst du danach unter Einstellungen, Quellen an.</p></>}>
+      <div className="er"><ol className="er-schritte" aria-label="Schritte">{SCHRITTE.map((s, i) => <li key={s} className={i === schritt ? "jetzt" : i < schritt ? "war" : ""}><button type="button" aria-current={i === schritt ? "step" : undefined} disabled={(i > 1 && !erfasst) || (i !== schritt && entfaellt(i))} onClick={() => geh(i)}><b>{i + 1}</b><span>{s}</span></button></li>)}</ol>
       {fehler && <Hinweisbox art="fehler">Der Stand konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
       {!quellen ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : <>
         {schritt === 0 && <Passwort gesetzt={schutz} melde={setM} fertig={lade} />}
-        {schritt === 1 && <><p className="ui-neben">Der Standort wird für PV-Prognose und Wetter gebraucht. Adresssuche und Karte kommen von OpenStreetMap, die Prognosen später von forecast.solar und Bright Sky.</p><StandortBlock melde={setM} /></>}
-        {schritt === 2 && <EnergieDashboard melde={setM} fertig={lade} imAssistent />}
-        {schritt === 2 && <Zaehler da={vorhanden(["grid", "gridEmu"])} busy={busy} anlegen={(p) => ergaenze(quelle(p))} />}
-        {schritt === 3 && <Pv da={vorhanden(["pv"])} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
-        {schritt === 4 && <Heizung da={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
-        {schritt === 5 && <Tarif melde={setM} />}
+        {schritt === 1 && <Karte titel="Was gibt es bei dir?" info={<p>Kreuze an, was im Haus steht, auch wenn FLUX es noch nicht messen kann. Wie alles verbunden ist, fragt danach die Seite Anlage.</p>}>{anlage.fehler ? <Hinweisbox art="fehler">Die Anlage konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={anlage.lade}>Erneut versuchen</button></Hinweisbox> : anlage.a ? <Ankreuzen a={anlage.a} setze={anlage.setze} /> : <div className="ui-leer">Wird geladen …</div>}</Karte>}
+        {schritt === 2 && <><p className="ui-neben">Der Standort wird für PV-Prognose und Wetter gebraucht. Adresssuche und Karte kommen von OpenStreetMap, die Prognosen später von forecast.solar und Bright Sky.</p><StandortBlock melde={setM} /></>}
+        {schritt === 3 && <EnergieDashboard melde={setM} fertig={lade} imAssistent />}
+        {schritt === 3 && <Zaehler da={vorhanden(["grid", "gridEmu"])} busy={busy} anlegen={(p) => ergaenze(quelle(p))} />}
+        {schritt === 4 && <Pv da={vorhanden(["pv"])} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
+        {schritt === 5 && <Heizung da={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
+        {schritt === 6 && <Tarif melde={setM} />}
         {schritt >= SCHRITTE.length && <Karte titel="Fertig">
-          {vorhanden(["grid", "gridEmu"]).length ? <p>FLUX zeichnet ab jetzt auf. Die ersten Viertelstundenwerte erscheinen nach etwa einer halben Stunde.</p> : <Hinweisbox>Es fehlt noch ein Stromzähler. Ohne ihn kann FLUX keine Bilanz bilden. <button type="button" className="ui-btn" onClick={() => geh(2)}>Stromzähler anlegen</button></Hinweisbox>}
+          {vorhanden(["grid", "gridEmu"]).length ? <p>FLUX zeichnet ab jetzt auf. Die ersten Viertelstundenwerte erscheinen nach etwa einer halben Stunde.</p> : <Hinweisbox>Es fehlt noch ein Stromzähler. Ohne ihn kann FLUX keine Bilanz bilden. <button type="button" className="ui-btn" onClick={() => geh(3)}>Stromzähler anlegen</button></Hinweisbox>}
           <p>Im Menü steht nur, was zu deinem Haus passt. Neue Seiten erscheinen, sobald du das passende Gerät anlegst. Alle zeigt der <a href="#/visualisierung">Menü-Editor</a>.</p>
+          <p>Unter <a href="#/anlage">Anlage</a> trägst du ein, wie deine Geräte verbunden sind.</p>
           <p>So geht es weiter: <a href="#/quellen">weitere Geräte anlegen</a>, <a href="#/automatisierung">Regeln erstellen</a> oder <a href="#/benachrichtigungen">Nachrichten aufs Handy</a> einrichten.</p>
           <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn haupt" onClick={() => navigate("")}>Zur Gesamtansicht</button><button type="button" className="ui-btn" onClick={() => geh(SCHRITTE.length - 1)}>Zurück</button></div></Karte>}
         {schritt < SCHRITTE.length && weiter}

@@ -3,7 +3,7 @@
 ## Einrichten
 
 1. Starte die App und schalte „In der Seitenleiste anzeigen“ ein.
-2. Öffne FLUX. Ein Assistent führt durch Standort, Stromzähler, PV-Anlage und Tarif.
+2. Öffne FLUX. Ein Assistent fragt, was es im Haus gibt, und führt durch Standort, Stromzähler, PV-Anlage, Heizung und Tarif.
 3. Öffne in FLUX *Einstellungen, Home Assistant*:
    - **Geräte aus Home Assistant nutzen:** *Prüfen und verbinden* wählen, danach *Aus dem Energie-Dashboard
      übernehmen*. Auch vergangene Werte kommen auf Wunsch mit. Adresse und Token sind nicht nötig.

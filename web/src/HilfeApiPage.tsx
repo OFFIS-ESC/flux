@@ -214,6 +214,7 @@ export function HilfeApiPage() {
         title="Konfiguration & Quellen"
         note="Konfigurierte Geräte, Regeln und Programmstruktur (nur lesend)."
         eps={[
+          { path: "/api/anlage", desc: "Anlagenmodell: Geräte im Haus, ihre Verbindungen und offene Angaben. Ohne gespeichertes Modell der Entwurf aus den Quellen." },
           { path: "/api/sources", desc: "Alle konfigurierten Quellen (Zähler, Wechselrichter, Speicher, Verbraucher)." },
           { path: "/api/source-links", desc: "Verknüpfungen zwischen Quellen (z.B. Leistungsquelle einer Anlage)." },
           { path: "/api/sinks", desc: "Konfigurierte Senken (emulierte Zähler nach außen)." },
@@ -322,6 +323,7 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/waermepumpe/kpi/backfill", desc: "Fehlende WP-KPI-Tagessätze vorberechnen (Beschleunigung langer Auswertungen)." },
           { method: "POST", path: "/api/heishamon/safe", desc: "Not-Aus: WP auf sicheren Normalzustand setzen, Fahrplan deaktivieren." },
           { method: "POST", path: "/api/history/rebuild", desc: "Tagesbilanz aus Viertelstundenwerten neu aufbauen (Body: date? YYYY-MM-DD; ohne date alle Tage). Für Korrekturen nach gestörtem Tageswechsel." },
+          { method: "POST", path: "/api/anlage", desc: "Anlagenmodell speichern (als Ganzes)." },
           { method: "POST", path: "/api/sources", desc: "Quellenliste speichern (anlegen/ändern/löschen über die komplette Liste)." },
           { method: "POST", path: "/api/sources/test", desc: "Eine Quelle testweise abfragen (Verbindungsprüfung)." },
           { method: "POST", path: "/api/switch/test", desc: "Einen schaltbaren Verbraucher testweise ein-/ausschalten." },

@@ -79,6 +79,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
     { id: "sicherheit", label: "Sicherheit", children: sicherheitKinder },
     {
       id: "einstellungen", label: "Einstellungen", children: [
+        { id: "anlage", label: "Anlage" },
         { id: "quellen", label: "Quellen" },
         { id: "pvanlagen", label: "PV-Anlagendaten und Prognosen" },
         { id: "senken", label: "Senken" },

@@ -9,6 +9,7 @@ import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from
 import { SpeicherLeiste } from "./ui/entwurf";
 import { HaAuswahl } from "./HaEntitaet";
 import { Haken } from "./ui/Formular";
+import { AnlageHinweis, AnlageZuerst } from "./anlageStand";
 import { sende } from "./wpSteuerung";
 
 const WEGE: Record<string, string> = { mqtt: "MQTT", udp: "UDP", modbus: "Modbus", heishamon: "HeishaMon", "heishamon-mqtt": "HeishaMon über MQTT", homeassistant: "Home Assistant" };
@@ -41,6 +42,9 @@ export function QuellenPage() {
   }, [lade]);
 
   const l = entwurf ?? stand ?? [];
+  // Neue Installation: erst die Anlage, dann die Quellen.
+  const [erfasst, setErfasst] = useState(true), zuerst = !!stand && !stand.length && !erfasst;
+  useEffect(() => { hole("api/anlage").then((j) => setErfasst(j.gespeichert !== false)).catch(() => {}); }, []);
   const setze = (id: string, p: Partial<Quelle>) => { setEntwurf((e) => (e ?? stand ?? []).map((s) => (s.id === id ? { ...s, ...p } : s))); };
   const anlegen = () => { const s = neueQuelle(); setSuche(""); setGruppe(""); setNeu(s.id); setEntwurf([...l, s]); };
   const loeschen = (s: Quelle) => {
@@ -71,9 +75,10 @@ export function QuellenPage() {
   const passt = (s: Quelle) => { const alt = stand?.find((x) => x.id === s.id); return s.id === neu || trifft(s) || (!!alt && trifft(alt)); };
   const raumliste = [...new Set([...(raeume ?? []), ...l.map((s) => s.room?.trim()).filter((r): r is string => !!r)])];
   return (
-    <Seite titel="Quellen" aktionen={<><button type="button" className="ui-btn haupt" disabled={!stand} onClick={anlegen}>Neue Quelle</button>{haDa && <button type="button" className="ui-btn" disabled={!stand} aria-expanded={haAuf} onClick={() => setHaAuf(!haAuf)}>Aus Home Assistant</button>}</>}
+    <Seite titel="Quellen" aktionen={<><button type="button" className="ui-btn haupt" disabled={!stand || zuerst} onClick={anlegen}>Neue Quelle</button>{haDa && <button type="button" className="ui-btn" disabled={!stand || zuerst} aria-expanded={haAuf} onClick={() => setHaAuf(!haAuf)}>Aus Home Assistant</button>}</>}
       info={<><p>Quellen sind alle Geräte und Dienste, die FLUX abfragt. Die Rolle bestimmt, wie eine Quelle in die Auswertung eingeht.</p><p>Tippe auf eine Quelle, um sie zu bearbeiten. Mit „Verbindung testen“ prüfst du Adresse und Felder schon vor dem Speichern.</p></>}>
       {fehler && <Hinweisbox art="fehler">Die Quellen konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
+      {zuerst ? <AnlageZuerst>{null}</AnlageZuerst> : !entwurf && <AnlageHinweis />}
       {konflikt && <Hinweisbox art="fehler">{konflikt}</Hinweisbox>}
       {haAuf && stand && <HaAuswahl vorhanden={l} onZu={() => setHaAuf(false)} onWahl={(q) => { const s = { ...neueQuelle(), ...q } as Quelle; setSuche(""); setGruppe(""); setNeu(s.id); setEntwurf([...l, s]); }} />}
       {!stand ? !fehler && <Karte><div className="ui-leer">Quellen werden geladen …</div></Karte> : <>
@@ -86,7 +91,7 @@ export function QuellenPage() {
               <Haken an={s.enabled} label="Quelle ist aktiv" onChange={(enabled) => setze(s.id, { enabled })} />
               <QuellenDetail s={s} set={(p) => { if (p.role) setNeu(s.id); setze(s.id, p); }} alle={l} raeume={raumliste} profile={profile} erzeugung={erzeugung} geaendert={!!entwurf} onWeg={() => loeschen(s)} />
             </Klappzeile>))}</Karte>); })}
-        {!l.some(passt) && <Karte><div className="ui-leer">{l.length ? "Keine Quelle passt zur Suche." : <>Es ist noch keine Quelle angelegt. <a href="#/einrichtung">Mit dem Assistenten beginnen</a></>}</div></Karte>}
+        {!l.some(passt) && !zuerst && <Karte><div className="ui-leer">{l.length ? "Keine Quelle passt zur Suche." : <>Es ist noch keine Quelle angelegt. <a href="#/einrichtung">Mit dem Assistenten beginnen</a></>}</div></Karte>}
       </>}
       <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => { setEntwurf(null); setNeu(""); }} />
       <Meldung m={m} onZu={zu} />

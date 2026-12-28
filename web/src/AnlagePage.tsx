@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+import { useCallback, useEffect, useState } from "react";
+import { Angaben, Ankreuzen, Marke, TeilFormular } from "./AnlageTeile";
+import { AnlagenSchema } from "./AnlagenSchema";
+import { useAnlage, type AnlageStand } from "./anlageStand";
+import { ARTEN, ERZEUGER, GEBAEUDE, KACHELN, aktiv, konkurrenz, nimmAuf, offen, neuesTeil, plus, pruefe, setzeRang, zielName, type Anlage, type Art, type Bereich, type Teil } from "./anlage/modell";
+import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
+
+// Was steht im Haus, und wie ist es verbunden? Erst ankreuzen, dann Schritt für Schritt verbinden, am Ende bestätigen.
+// Das Schema daneben wächst mit. Jede Änderung ist sofort gespeichert, abbrechen geht jederzeit.
+type Schritt = "da" | "erzeuger" | "speicher" | "verteilung" | "strom" | "rang" | "haus" | "pruefen";
+const NAMEN: Record<Schritt, string> = { da: "Geräte", erzeuger: "Erzeuger", speicher: "Speicher", verteilung: "Verteilung", strom: "Strom", rang: "Rangfolge", haus: "Haus", pruefen: "Prüfen" };
+const IN: Partial<Record<Schritt, Art[]>> = { erzeuger: [...ERZEUGER, "lueftung"], speicher: ["speicher", "frischwasser"], verteilung: ["heizkreis", "zapfstellen", "raum"], strom: ["netz", "zaehler", "pv", "wechselrichter", "batterie", "wind", "wallbox", "fahrzeug"] };
+const schritte = (a: Anlage): Schritt[] => (["da", "erzeuger", "speicher", "verteilung", "strom", "rang", "haus", "pruefen"] as Schritt[]).filter((s) => (s === "rang" ? konkurrenz(a).length > 0 : !IN[s] || a.teile.some((t) => IN[s]!.includes(t.art))));
+const GRUPPEN: Array<[string, Bereich[]]> = [["Heizen und Warmwasser", ["Heizen", "Warmwasser", "Verteilung"]], ["Kühlen und Lüften", ["Kühlen und Lüften"]], ["Strom und Laden", ["Strom", "Laden"]], ["Wasser und Umgebung", ["Wasser und Umgebung"]]];
+
+export function AnlagePage() {
+  const s = useAnlage(), { a } = s, [schritt, setSchritt] = useState<Schritt | null>(null), [gewaehlt, setGewaehlt] = useState<string | null>(null), [m, setM] = useState<Rueckmeldung | null>(null), zu = useCallback(() => setM(null), []);
+  const leer = !!a && !a.teile.length; useEffect(() => { if (leer) setSchritt((x) => x ?? "da"); }, [leer]);
+  const geh = (n: Schritt | null) => { setSchritt(n); setGewaehlt(null); window.scrollTo(0, 0); };
+  const bestaetige = async () => { const r = await s.bestaetige(); setM(r.ok ? { ok: true, text: "Deine Anlage ist bestätigt." } : { ok: false, text: r.error ?? "Das hat nicht geklappt." }); if (r.ok) geh(null); };
+  const info = <><p>Hier steht, welche Technik es im Haus gibt und wie sie verbunden ist, unabhängig davon, was gemessen wird. Geplantes kannst du auch schon eintragen.</p><p>Woher die Messwerte kommen, legst du unter <a href="#/quellen">Quellen</a> fest. Deine Auswertungen ändern sich durch Angaben auf dieser Seite noch nicht.</p></>;
+  return (
+    <Seite titel="Anlage" info={info} aktionen={a && <><span className="ui-neben an-status" role="status">{s.status === "speichert" ? "Wird gespeichert …" : s.status === "gespeichert" ? "Gespeichert" : ""}</span>{schritt ? !leer && <button type="button" className="ui-btn" onClick={() => geh(null)}>Zur Übersicht</button> : <button type="button" className={`ui-btn${a.bestaetigt ? "" : " haupt"}`} onClick={() => geh("da")}>{a.bestaetigt ? "Abfrage öffnen" : "Schritt für Schritt prüfen"}</button>}</>}>
+      {s.fehler && <Hinweisbox art="fehler">Die Anlage konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={s.lade}>Erneut versuchen</button></Hinweisbox>}
+      {s.status === "fehler" && <Hinweisbox art="fehler">Die letzte Änderung ist nicht gespeichert. <button type="button" className="ui-btn" onClick={() => s.setze((x) => ({ ...x }))}>Noch einmal speichern</button></Hinweisbox>}
+      {!a ? !s.fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : schritt ? <Abfrage s={s} a={a} schritt={schritt} geh={geh} gewaehlt={gewaehlt} setGewaehlt={setGewaehlt} bestaetige={bestaetige} /> : <Uebersicht s={s} a={a} gewaehlt={gewaehlt} setGewaehlt={setGewaehlt} bestaetige={bestaetige} />}
+      <Meldung m={m} onZu={zu} />
+    </Seite>
+  );
+}
+
+const Marken = ({ t }: { t: Teil }) => <>{t.abgeleitet && <Marke>aus Quellen abgeleitet</Marke>}{t.status === "geplant" && <Marke>geplant</Marke>}{t.status === "stillgelegt" && <Marke>stillgelegt</Marke>}</>;
+
+function Befunde({ a, onWahl, nurTeile }: { a: Anlage; onWahl?: (id: string) => void; nurTeile?: Set<string> }) {
+  const l = pruefe(a).filter((b) => !nurTeile || (b.teil && nurTeile.has(b.teil))); if (!l.length) return null;
+  return <Karte titel={nurTeile ? "Noch offen" : "Was noch fehlt"}>{l.map((b) => <div key={`${b.teil}${b.text}`} className="an-befund"><div><b className={b.art === "fehler" ? "ui-schlecht" : undefined}>{b.art === "fehler" ? "Passt nicht: " : ""}</b>{b.text}{b.auswege && <div className="ui-neben">Möglich sind: {b.auswege.join(", ")}.</div>}</div>{b.teil && onWahl && a.teile.some((t) => t.id === b.teil) && <button type="button" className="ui-btn" onClick={() => onWahl(b.teil!)}>Bearbeiten</button>}</div>)}</Karte>;
+}
+
+// Geräte, die nach dem Erfassen als Quelle dazugekommen sind. Ein passender Baustein ist vorgeschlagen, der Nutzer entscheidet.
+function Neue({ s, a }: { s: AnlageStand; a: Anlage }) {
+  const [wahl, setWahl] = useState<Record<string, string>>({}); if (!s.neu.length) return null;
+  const passend = (n: Teil) => aktiv(a).filter((t) => t.art === n.art && !t.quellen?.length), jetzt = (n: Teil) => wahl[n.id] ?? (passend(n).length === 1 ? passend(n)[0].id : "");
+  return <Karte titel="Neu in den Quellen" info={<p>Diese Geräte liefern Messwerte, stehen aber noch nicht in deiner Anlage.</p>}>{s.neu.map((n) => <div key={n.id} className="ui-wahlzeile"><div><b>{n.name}</b><div className="ui-neben">{ARTEN[n.art].l}</div></div><div className="ui-reihe">
+    <select className="ui-auswahl" aria-label={`Was ist ${n.name}?`} value={jetzt(n)} onChange={(e) => setWahl({ ...wahl, [n.id]: e.target.value })}><option value="">ein weiteres Gerät</option>{passend(n).map((t) => <option key={t.id} value={t.id}>das eingetragene Gerät „{t.name}“</option>)}</select>
+    <button type="button" className="ui-btn haupt" onClick={() => s.setze((x) => nimmAuf(x, n, jetzt(n) || undefined))}>Übernehmen</button><button type="button" className="ui-btn" onClick={() => s.setze((x) => ({ ...x, verworfen: [...x.verworfen, ...(n.quellen ?? [])] }))}>Gehört nicht dazu</button></div></div>)}</Karte>;
+}
+
+interface Teilen { s: AnlageStand; a: Anlage; gewaehlt: string | null; setGewaehlt: (id: string | null) => void; bestaetige: () => void }
+const zeige = (id: string) => setTimeout(() => document.getElementById(`teil-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
+
+function Uebersicht({ s, a, gewaehlt, setGewaehlt, bestaetige }: Teilen) {
+  const waehle = (id: string) => { setGewaehlt(id); zeige(id); }, befunde = pruefe(a), fehler = befunde.some((b) => b.art === "fehler"), luecken = offen(a);
+  return (<>
+    {!a.bestaetigt && <Hinweisbox>{!s.gespeichert ? "Diesen Entwurf hat FLUX aus Rollen, Gerätetypen und Einstellungen deiner Quellen abgeleitet. Verbindungen, Wärmetauscher und Heizkreise kennt FLUX nicht, ergänze sie bitte." : "Die Anlage ist noch nicht bestätigt."} {fehler ? "Bestätigen kannst du sie, sobald die Punkte mit „Passt nicht“ behoben sind." : <button type="button" className="ui-btn" onClick={bestaetige}>So bestätigen</button>}</Hinweisbox>}
+    <AnlagenSchema a={a} gewaehlt={gewaehlt} onWahl={waehle} />
+    <Neue s={s} a={a} />
+    <Befunde a={a} onWahl={waehle} />
+    {luecken.length > 0 && <Karte titel="Offene Angaben" zusatz={String(luecken.length)} info={<p>Diese Angaben braucht FLUX später für Auswertungen und Darstellung. Du kannst sie jederzeit nachtragen.</p>}>{luecken.map(({ teil: t, feld, unbekannt }) => <div key={t.id + feld.k} className="ui-posten an-befund"><div>{t.name}: {feld.l.replace(/\?$/, "")}{unbekannt && <span className="ui-neben">, bisher unbekannt</span>}</div><button type="button" className="ui-btn" onClick={() => waehle(t.id)}>Bearbeiten</button></div>)}</Karte>}
+    {GRUPPEN.map(([titel, b]) => { const l = a.teile.filter((t) => b.includes(ARTEN[t.art].bereich)); return l.length > 0 && <Karte key={titel} titel={titel} zusatz={String(l.length)}>{l.map((t) => (
+      <div key={t.id} id={`teil-${t.id}`}><Klappzeile key={gewaehlt === t.id ? "auf" : "zu"} auf={gewaehlt === t.id} ruht={t.status === "stillgelegt"} name={t.name} neben={[t.name !== ARTEN[t.art].l && ARTEN[t.art].l, t.ziele.length > 0 && `liefert an ${t.ziele.length > 3 ? `${t.ziele.length} Ziele` : t.ziele.map((z) => zielName(a, z.zu)).join(", ")}`].filter(Boolean).join(", ")} rechts={<Marken t={t} />}>
+        <TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} onWeg={() => setGewaehlt(null)} /></Klappzeile></div>))}</Karte>; })}
+    <Karte titel="Etwas hinzufügen"><Hinzufuegen s={s} onNeu={waehle} arten={KACHELN.map((k) => k.art).concat(["heizkreis", "zapfstellen", "raum"])} /></Karte>
+  </>);
+}
+
+function Hinzufuegen({ s, arten, onNeu }: { s: AnlageStand; arten: Art[]; onNeu?: (id: string) => void }) {
+  const optionen: Array<[string, string, (x: Anlage) => Anlage]> = [...KACHELN.filter((k) => arten.includes(k.art)).map((k) => [k.v, k.l, (x: Anlage) => plus(x, k)] as [string, string, (x: Anlage) => Anlage]), ...(["heizkreis", "zapfstellen", "raum"] as Art[]).filter((x) => arten.includes(x)).map((art) => [art, ARTEN[art].l, (x: Anlage) => ({ ...x, teile: [...x.teile, neuesTeil(x, art)] })] as [string, string, (x: Anlage) => Anlage])];
+  if (!optionen.length) return null;
+  return <select className="ui-auswahl" aria-label="Gerät hinzufügen" value="" onChange={(e) => { const o = optionen.find(([v]) => v === e.target.value); if (!o) return; let id = ""; s.setze((x) => { const da = new Set(x.teile.map((t) => t.id)), n = o[2](x); id = n.teile.find((t) => !da.has(t.id))?.id ?? ""; return n; }); if (id) onNeu?.(id); }}><option value="">Hinzufügen …</option>{optionen.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
+}
+
+function Abfrage({ s, a, schritt, geh, gewaehlt, setGewaehlt, bestaetige }: Teilen & { schritt: Schritt; geh: (n: Schritt | null) => void }) {
+  const l = schritte(a), i = Math.max(0, l.indexOf(schritt)), hier = l[i], teile = IN[hier] ? a.teile.filter((t) => IN[hier]!.includes(t.art) && t.status !== "stillgelegt") : [], fehler = pruefe(a).some((b) => b.art === "fehler");
+  const waehle = (id: string) => { const t = a.teile.find((x) => x.id === id), ziel = t && l.find((x) => IN[x]?.includes(t.art)); if (ziel && ziel !== hier) geh(ziel); setGewaehlt(id); zeige(id); };
+  return (<div className="er">
+    <ol className="er-schritte" aria-label="Schritte">{l.map((x, n) => <li key={x} className={n === i ? "jetzt" : n < i ? "war" : ""}><button type="button" aria-current={n === i ? "step" : undefined} onClick={() => geh(x)}><b>{n + 1}</b><span>{NAMEN[x]}</span></button></li>)}</ol>
+    {hier === "da" && <Karte titel="Was gibt es bei dir?" info={<p>Kreuze an, was im Haus steht, auch wenn FLUX es noch nicht messen kann. Mit Plus trägst du weitere Geräte derselben Art ein.</p>}><Ankreuzen a={a} setze={s.setze} /></Karte>}
+    {hier !== "da" && hier !== "haus" && <AnlagenSchema a={a} gewaehlt={gewaehlt} onWahl={waehle} />}
+    {IN[hier] && <>{teile.map((t) => <div key={t.id} id={`teil-${t.id}`}><Karte titel={t.name} zusatz={t.name === ARTEN[t.art].l ? undefined : ARTEN[t.art].l} rechts={<Marken t={t} />} className={gewaehlt === t.id ? "an-gewaehlt" : ""}><TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} /></Karte></div>)}
+      <Hinzufuegen s={s} arten={IN[hier]!} onNeu={(id) => { setGewaehlt(id); zeige(id); }} /><Befunde a={a} nurTeile={new Set(teile.map((t) => t.id))} /></>}
+    {hier === "rang" && konkurrenz(a).map((k) => { const folge = k.von.map((t) => t.id), gesetzt = k.von.every((t) => t.ziele.find((z) => z.zu === k.zu)?.rang != null), tausche = (n: number, d: number) => { const f = [...folge]; [f[n], f[n + d]] = [f[n + d], f[n]]; s.setze((x) => setzeRang(x, k.zu, f)); }; return (
+      <Karte key={k.zu} titel={`Wer versorgt „${zielName(a, k.zu)}“ zuerst?`} info={<p>Oben steht, was bevorzugt läuft. Was darunter steht, springt ein, wenn es nicht reicht.</p>}>{k.von.map((t, n) => <div key={t.id} className="ui-wahlzeile"><div><b>{n + 1}.</b> {t.name}</div><div className="ui-reihe"><button type="button" className="ui-btn ui-btn-quad" aria-label={`${t.name} nach oben`} disabled={!n} onClick={() => tausche(n, -1)}>↑</button><button type="button" className="ui-btn ui-btn-quad" aria-label={`${t.name} nach unten`} disabled={n === k.von.length - 1} onClick={() => tausche(n, 1)}>↓</button></div></div>)}
+        {!gesetzt && <button type="button" className="ui-btn haupt ui-abstand" onClick={() => s.setze((x) => setzeRang(x, k.zu, folge))}>Diese Reihenfolge stimmt</button>}</Karte>); })}
+    {hier === "haus" && <Karte titel="Dein Haus" info={<p>Alles hier ist freiwillig. FLUX schätzt damit später genauer, wie viel Wärme das Haus braucht.</p>}><Angaben liste={GEBAEUDE} werte={a.gebaeude} onChange={(gebaeude) => s.setze((x) => ({ ...x, gebaeude }))} /></Karte>}
+    {hier === "pruefen" && <><Befunde a={a} onWahl={waehle} /><Karte titel={fehler ? "Noch nicht ganz fertig" : "Stimmt das so?"}><p>{fehler ? "Behebe zuerst die Punkte mit „Passt nicht“. Dein Stand ist gespeichert, du kannst jederzeit weitermachen." : "Vergleiche das Schema mit deiner Technik. Offene Angaben kannst du später nachtragen."}</p><button type="button" className="ui-btn haupt ui-abstand" disabled={fehler || !a.teile.length} onClick={bestaetige}>Anlage bestätigen</button></Karte></>}
+    <div className="ui-reihe er-nav">{i > 0 && <button type="button" className="ui-btn" onClick={() => geh(l[i - 1])}>Zurück</button>}{i < l.length - 1 && <button type="button" className="ui-btn haupt" disabled={!a.teile.length} onClick={() => geh(l[i + 1])}>Weiter</button>}</div>
+  </div>);
+}
