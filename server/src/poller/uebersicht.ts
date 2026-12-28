@@ -9,6 +9,8 @@ import type { SourceConfig } from "../sources.js";
 import type { FullState, SourceStatus } from "../types.js";
 import { lastRead, powerOf, sourceStatus } from "./messwerte.js";
 import { brennstoffLive, wwFeld } from "../brennstoff.js";
+import { aktiv, leereAnlage } from "../anlage/modell.js";
+import { bestaetigt } from "../anlage/stand.js";
 import { aktuellerBezugspreis } from "./preise.js";
 import { currentDrosselung, switchStateCache } from "./regelwerk.js";
 import { getSinkStatus } from "./senken.js";
@@ -134,7 +136,8 @@ export function getState(): FullState {
     date,
     initDone: db.getInitDone(),
     effektiverStrompreis: aktuellerBezugspreis(),
-    anlage: db.getSettingRaw("anlage")?.includes('"bestaetigt":true') === true,
+    anlage: !!bestaetigt(),
+    anlageArten: [...new Set(aktiv(bestaetigt() ?? leereAnlage()).map((t) => t.art))],
   };
 }
 

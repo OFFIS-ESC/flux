@@ -54,8 +54,11 @@ export function waermeBild(a: Anlage): Bild {
   }
   // Freie Anschlüsse gehören mit ins Bild, sie zeigen, was noch möglich ist.
   for (const t of da) if (t.art === "speicher") { const n = k.find((x) => x.teil === t.id)!; n.ports ??= []; for (const x of t.anschluesse ?? []) if (!n.ports.some((p) => p.id === x.id)) n.ports.push({ id: x.id, l: `${anschlussName(t, x.id)}, frei`, art: "frei" }); }
+  // Kaltwasser: Der Zähler steht am Hausanschluss, alles Wasser im Haus kommt von dort.
+  const zapf = da.filter((t) => t.art === "zapfstellen"), kalt = zapf.length ? l.filter((t) => t.art === "wasser") : [];
+  for (const t of kalt) { k.push(knoten(t.id, [t], 0)); for (const z of zapf) verbinde(t.id, wer.get(z.id)!, "wasser", t.status === "geplant" || z.status === "geplant"); }
   if (e.some((x) => x.zu === RAEUME)) k.push({ id: RAEUME, titel: raeume.length && !einzeln ? `${raeume.length} Räume` : "Räume", unter: da.some((t) => t.werte.raumregelung === "einzelraum") ? "einzeln geregelt" : "", stufe: 4, geplant: false });
-  return ordne(k, e, ["Energie", "Erzeuger", "Speicher", "Verteilung", "Nutzung"]);
+  return ordne(k, e, [kalt.length ? "Energie und Wasser" : "Energie", "Erzeuger", "Speicher", "Verteilung", "Nutzung"]);
 }
 
 export function stromBild(a: Anlage): Bild {

@@ -5,12 +5,14 @@
 // nach Rolle, Größe und Bedeutung, nie nach Namen. Was niemand misst, bleibt unbekannt (null) und wird nicht vermutet.
 
 import { brennstoffLive, machtWarmwasser } from "../brennstoff.js";
+import * as db from "../db.js";
 import { getEebusState } from "../eebus.js";
 import { getEvccState } from "../evcc.js";
 import { getAcState } from "../mitsubishiac.js";
 import { getPleosState } from "../pleos.js";
 import { getLastRead, getSources, isStale, powerOf } from "../poller.js";
 import { sourceStatus } from "../poller/messwerte.js";
+import { wasserLaeuft } from "../poller/wasser.js";
 import { aussenLuft, raumGeraete, raumTemperatur, raumWerte } from "../raeume.js";
 import type { SourceConfig } from "../sources.js";
 import { getValloxState } from "../vallox.js";
@@ -61,7 +63,8 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
       case "fahrzeug": { const w = l.flatMap(werte), soc = zahlMit(w, "ladestand") ?? rolle("pleosVehicle").map((q) => getPleosState(q.id)?.soc).find((x) => x != null) ?? null, laedt = mitZweck(w, "laedt")?.value; return { an: typeof laedt === "boolean" ? laedt : null, ...(soc != null ? { wert: `${nf(soc, 0)} %` } : {}) }; }
       case "wallbox": { const e = rolle("evcc").map((q) => getEvccState(q.id)).find((x) => x?.ok), g = gemessen(summe(l)); return e && !g.an ? { ...g, an: false, wert: e.connected ? "verbunden" : "frei" } : g; }
       case "steuerbox": { const e = getEebusState(); if (!e.enabled || !t.quellen?.includes("eebus")) return { an: null }; const g = [e.lpc.aktiv ? `Bezug höchstens ${watt(e.lpc.wert)}` : "", e.lpp.aktiv ? `Einspeisung höchstens ${watt(e.lpp.wert)}` : ""].filter(Boolean); return { an: g.length > 0, wert: g[0] ?? (e.verbunden ? "keine Begrenzung" : "nicht verbunden"), neben: g.slice(1) }; }
-      case "aussen": case "wasser": case "lager": case "smgw": return { an: null };
+      case "wasser": { const q = l.find((x) => x.role === "water"); if (!q || !antwortet(q)) return { an: null }; const d = new Date(), p = (n: number) => String(n).padStart(2, "0"), tag = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, liter = db.getWasserTagesverbrauch(tag, tag)[0]?.liter ?? 0; return { an: wasserLaeuft(), wert: `heute ${nf(liter, 0)} l` }; }
+      case "aussen": case "lager": case "smgw": return { an: null };
       default: return gemessen(summe(l));
     }
   }

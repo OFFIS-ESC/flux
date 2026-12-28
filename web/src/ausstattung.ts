@@ -4,20 +4,21 @@
 import { wwArt } from "./quellenModell.js";
 import type { FullState } from "./types.js";
 
-// Was gibt es in diesem Haus? Menü und Seiten zeigen nur, was dazu passt. Es zählen aktive Quellen.
+// Was gibt es in diesem Haus? Menü und Seiten zeigen nur, was dazu passt. Es zählen aktive Quellen. Ein Smart Meter Gateway
+// bleibt eingebaut, auch wenn FLUX es gerade nicht abfragt: Dafür genügt die Verbindung oder der Eintrag in der Anlage.
 export interface Ausstattung {
   leer: boolean; netz: boolean; pv: boolean; speicher: boolean; verbraucher: boolean; abnehmer: boolean; simuliert: boolean; dynamisch: boolean; senken: boolean;
   wp: boolean; heishamon: boolean; brennstoff: boolean; waerme: boolean; warmwasser: boolean; tank: boolean; wasser: boolean;
   wallbox: boolean; fahrzeug: boolean; sprit: boolean; kameras: boolean; zutritt: boolean; smgw: boolean; luft: boolean; steuerbar: boolean; anlage: boolean;
 }
-export function ausstattung(s: Pick<FullState, "sources" | "sinks" | "anlage"> & { settings?: { tarifMode?: string } }): Ausstattung {
+export function ausstattung(s: Pick<FullState, "sources" | "sinks" | "anlage"> & { anlageArten?: string[] } & { settings?: { tarifMode?: string } }): Ausstattung {
   const l = (s.sources ?? []).filter((q) => q.enabled), rolle = (...r: string[]) => l.some((q) => r.includes(q.role)), typ = (t: string) => l.some((q) => q.deviceType === t);
   const arten = l.filter((q) => q.role !== "brennstoff").map((q) => wwArt({ id: q.key, label: q.label, deviceType: q.deviceType, wwArt: q.wwArt })).filter((a) => a !== "nein"), wp = typ("heatpump") || arten.includes("wp"), brennstoff = rolle("brennstoff");
   const pv = rolle("pv", "gridEmu") && l.some((q) => q.role === "pv" || q.mitPv), speicher = rolle("acBattery", "dcBattery", "batteryIn", "batteryOut"), wallbox = rolle("evcc"), fahrzeug = wallbox || rolle("pleosVehicle") || typ("car");
   return {
     leer: !l.length, netz: rolle("grid", "gridEmu"), pv, speicher, verbraucher: rolle("consumer", "evcc", "mitsubishiAc"), abnehmer: rolle("grid42c", "grid42cEmu"), simuliert: rolle("gridEmu", "grid42cEmu"), dynamisch: s.settings?.tarifMode === "dyn", senken: speicher || (s.sinks ?? []).length > 0,
     wp, heishamon: l.some((q) => q.heishamon), brennstoff, waerme: brennstoff || arten.length > 0 || wp, warmwasser: arten.length > 0 || rolle("waterTank") || l.some((q) => q.mitWarmwasser), tank: rolle("waterTank"), wasser: rolle("water"),
-    wallbox, fahrzeug, sprit: rolle("fuel"), kameras: rolle("securitySpy"), zutritt: rolle("accessReader"), smgw: rolle("smgw"), luft: rolle("airSensor"), anlage: s.anlage === true,
+    wallbox, fahrzeug, sprit: rolle("fuel"), kameras: rolle("securitySpy"), zutritt: rolle("accessReader"), smgw: (s.sources ?? []).some((q) => q.role === "smgw") || (s.anlageArten ?? []).includes("smgw"), luft: rolle("airSensor"), anlage: s.anlage === true,
     steuerbar: wp || fahrzeug || speicher || typ("climate") || rolle("mitsubishiAc"), // Geräte, für die § 14a gelten kann
   };
 }

@@ -2,6 +2,16 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v785
+
+- Anlage: Auch abgeschaltete Geräte werden vorgeschlagen, etwa DC-Speicher im Winter. „Übernehmen“ trägt Ladegerät, Einspeisung und die zugehörige PV-Anlage gleich mit ein
+- Verbindungen: Ein Gerät mit eigenem Stromzähler steht nur noch einmal in der Liste, der Zähler darunter. Ebenso DC-Speicher mit Ladegerät und Einspeisung
+- Verbindungen: Unter „Gehört zu“ lässt sich ein neues Gerät direkt eintragen. Was bewusst nicht zur Anlage gehört, steht in einem eigenen Abschnitt
+- Steckdosen, die nur schalten, brauchen kein Gerät mehr und stehen bei der Haustechnik
+- Der Wasserzähler hat einen eigenen Schritt in der Abfrage und steht im Wärmeschema vor den Zapfstellen, mit dem Verbrauch von heute
+- Die Seite „Smart Meter Gateway“ erscheint auch, wenn FLUX das Gateway gerade nicht abfragt
+- Neue Vorgabe für das Menü: Warmwasser steht bei der Wärme, Rückblick, PV-Anlagendaten und Netzsteuerung beim Strom, Anomalien in den Einstellungen. Ein selbst angeordnetes Menü bleibt, wie es ist
+
 ## v784
 
 - Mehrere Wärmepumpen und Speicher werden getrennt aufgezeichnet und ausgewertet. Auf den Seiten für Wärmepumpe und Warmwasser wählst du das Gerät, die Auswertung zählt auf Wunsch alle Wärmepumpen zusammen

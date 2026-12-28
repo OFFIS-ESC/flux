@@ -129,7 +129,7 @@ Wärmepumpe zwischen beiden Erzeugern wechseln.
 Aus den Zählerständen werden viertelstundengenaue Verbräuche und Tagesbilanzen
 berechnet; die Wasserkosten (Frischwasser, Abwasser, Grundpreis) sind einstellbar.
 
-**PV-Ertragsprognose.** Auf der Seite **PV Anlagendaten** (unter Einstellungen)
+**PV-Ertragsprognose.** Auf der Seite **PV-Anlagendaten und Prognosen** (unter Strom)
 lassen sich Anlagen mit ihren technischen Daten hinterlegen – Standort und je
 Anlage beliebig viele Strings mit Modulzahl, Modulleistung, Ausrichtung und
 Neigung; Quellen mit der Rolle „PV-Erzeugung" werden per Drag&Drop zugeordnet.
@@ -603,8 +603,19 @@ FLUX trennt zwei Fragen. Unter **Anlage** steht, welche Werte zu welchem Gerät 
 - **Zuordnen** bietet an, was zur Größe passt: einen gelesenen Wert ohne Aufgabe, einen eigenen Stromzähler oder einen
   Sensor aus Home Assistant. Ausgewählt wird immer von dir.
 - **Neue Verbindung anlegen** trägt Rolle, Gerätetyp und Felder passend zum Gerät ein. Du ergänzt Adresse und Zugang.
-- Unter *Verbindungen* wählst du bei **Gehört zu** das Gerät. Was keinem Gerät zugeordnet ist, steht in einem eigenen
-  Abschnitt. In die Bilanz geht es nach seiner Rolle trotzdem ein.
+- Unter *Verbindungen* wählst du bei **Gehört zu** das Gerät oder trägst dort ein neues ein. Was keinem Gerät zugeordnet
+  ist, steht in einem eigenen Abschnitt. In die Bilanz geht es nach seiner Rolle trotzdem ein.
+- Hat ein Gerät mehrere Verbindungen, steht es in der Liste einmal. Der Stromzähler dazu, etwa ein Shelly vor dem
+  3D-Drucker, liegt aufgeklappt darunter. Beim DC-Speicher sind das Ladegerät und Einspeisung.
+- Steckdosen, die nur schalten und nichts messen, gehören nicht zur Anlage. Sie stehen unter *Haustechnik und Sicherheit*.
+
+**Neue Verbindungen:** Für Verbindungen ohne Gerät schlägt FLUX unter *Anlage* eins vor, auch wenn sie gerade
+abgeschaltet sind. *Übernehmen* trägt das Gerät mit allem ein, was dazugehört, zum Beispiel einen DC-Speicher samt
+Ladegerät, Einspeisung und der PV-Anlage, aus der er lädt. Ruht ein Gerät, meldet FLUX keine fehlenden Werte.
+
+**Ein Zähler für mehrere Geräte**, etwa die gemeinsame Zuleitung zweier Klimaanlagen: Wähle bei der Verbindung unter
+*Gehört zu* als neues Gerät *Weiterer Stromzähler*. Bei den Klimaanlagen stellst du danach *Strom wird gezählt von* auf
+diesen Zähler.
 
 **Werte ergänzen:** Liefert ein Gerät mit eigener Anbindung einen Wert nicht, kann er aus Home Assistant kommen, zum
 Beispiel der Vorlauf bei einer Wärmepumpe mit HeishaMon. Der ergänzte Wert geht vor. Fällt er aus, bleibt er leer, der des
@@ -626,6 +637,8 @@ etwas fließt. Beim Netz und bei Batterien zeigt sie auch die Richtung.
 - Blasse Leitungen ruhen, oder FLUX weiß es nicht. Heizt eine Wärmepumpe Räume und Warmwasser, braucht FLUX zum Beispiel
   den Wert *Warmwasserbetrieb*, *3-Wege-Ventil* oder die *Betriebsart*, um zu wissen, wohin die Wärme geht.
 - Wie viel Warmwasser gezapft wird, misst niemand. Diese Leitung bleibt deshalb immer blass.
+- Der Wasserzähler steht im Wärmeschema vor den Zapfstellen, mit dem Verbrauch von heute. Die Leitung bewegt sich, wenn er
+  in den letzten drei Minuten weitergezählt hat.
 - „≈“ steht vor geschätzten Werten, etwa beim Brennstoff aus der Laufzeit.
 - Beide Seiten sehen auch Nutzer, die nur ansehen dürfen.
 

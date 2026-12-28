@@ -300,6 +300,7 @@ export interface Stoerung { id: string; stufe: "fehler" | "warnung"; titel: stri
 export interface BrennstoffLive { id: string; label: string; art: string; einheit: string; kw: number | null; heuteMenge: number | null; heuteKwh: number | null; heuteKosten: number | null; vorrat: number | null; reichweiteTage: number | null }
 export interface FullState {
   anlage?: boolean; // bestätigtes Anlagenmodell vorhanden
+  anlageArten?: string[]; // Arten der Geräte darin
   stoerungen: Stoerung[];
   live: LiveData;
   day: DayData;

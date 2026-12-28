@@ -9,7 +9,7 @@
 
 import { setzePlatz } from "../haPlaetze.js";
 import { bsEinheit, neueQuelle, rolle, setzeZweck, wwArt, type Metric, type Quelle, type SourceField, type Zweck } from "../quellenModell.js";
-import { aktiv, aendere, teil, type Anlage, type Art, type Teil } from "./modell.js";
+import { aktiv, aendere, geruest, neuesTeil, teil, type Anlage, type Art, type Teil } from "./modell.js";
 
 export interface Stelle { k: string; l: string; einheit: string; metric: Metric; zweck?: Zweck; typ?: "bool" | "string"; auch?: string[]; wichtig?: boolean; fuer?: string; ohne?: string }
 export interface Belegung { stelle: Stelle; art: "gemessen" | "geschaetzt" | "offen"; quelle?: Quelle; feld?: SourceField; text?: string }
@@ -64,7 +64,9 @@ function eine(s: Stelle, t: Teil, l: Quelle[], alle: Quelle[]): Belegung {
 }
 export const belegung = (t: Teil, alle: Quelle[]): Belegung[] => { const l = quellenVon(t, alle).filter((q) => q.enabled !== false); return (STELLEN[t.art] ?? []).map((s) => eine(s, t, l, alle)); };
 // Wichtige Werte, die bei Geräten in Betrieb fehlen.
-export const fehlendeWerte = (a: Anlage, alle: Quelle[]): Array<{ teil: Teil; stelle: Stelle }> => aktiv(a).filter((t) => t.status === "betrieb").flatMap((t) => belegung(t, alle).filter((b) => b.art === "offen" && (b.stelle.wichtig || (b.stelle.k === "einspeisung" && aktiv(a).some((x) => x.art === "pv")))).map((b) => ({ teil: t, stelle: b.stelle })));
+// Hat ein Gerät nur abgeschaltete Verbindungen, fehlt nichts, es ruht.
+export const ruht = (t: Teil, alle: Quelle[]): boolean => { const l = quellenVon(t, alle); return l.length > 0 && l.every((q) => q.enabled === false); };
+export const fehlendeWerte = (a: Anlage, alle: Quelle[]): Array<{ teil: Teil; stelle: Stelle }> => aktiv(a).filter((t) => t.status === "betrieb" && !ruht(t, alle)).flatMap((t) => belegung(t, alle).filter((b) => b.art === "offen" && (b.stelle.wichtig || (b.stelle.k === "einspeisung" && aktiv(a).some((x) => x.art === "pv")))).map((b) => ({ teil: t, stelle: b.stelle })));
 export const zaehle = (l: Belegung[]): string => (l.length ? `${l.filter((b) => b.art !== "offen").length} von ${l.length} Werten` : "");
 
 // ---- Verbindungen und ihr Gerät ---------------------------------------------------
@@ -75,15 +77,28 @@ export function teilVon(a: Anlage, q: Quelle, alle: Quelle[]): Teil | undefined 
 }
 const ROLLEN: Partial<Record<Art, (q: Quelle) => boolean>> = (() => {
   const r = (...l: string[]) => (q: Quelle) => l.includes(q.role), geraet = (...l: string[]) => (q: Quelle) => q.role === "consumer" && l.includes(q.deviceType ?? "generic"), oder = (...l: Array<(q: Quelle) => boolean>) => (q: Quelle) => l.some((f) => f(q)), ww = (...l: string[]) => (q: Quelle) => q.role === "consumer" && l.includes(wwArt(q));
-  return { netz: r("grid", "gridEmu"), zaehler: oder(r("helper", "info"), geraet("generic")), pv: r("pv"), wind: r("pv"), batterie: r("acBattery", "dcBattery", "batteryOut", "batteryIn"), wallbox: oder(r("evcc"), geraet("car")), fahrzeug: r("pleosVehicle"), waermepumpe: geraet("heatpump"), wwwp: oder(geraet("heatpump"), ww("wp")),
+  return { netz: r("grid", "gridEmu"), zaehler: r("helper", "info", "consumer"), pv: r("pv"), wind: r("pv"), batterie: r("acBattery", "dcBattery", "batteryOut", "batteryIn"), wallbox: oder(r("evcc"), geraet("car")), fahrzeug: r("pleosVehicle"), waermepumpe: geraet("heatpump"), wwwp: oder(geraet("heatpump"), ww("wp")),
     kessel: oder(r("brennstoff"), ww("gas", "oel")), ofen: r("brennstoff"), bhkw: r("brennstoff"), fernwaerme: oder(r("brennstoff"), ww("fernwaerme")), solarthermie: ww("solar"), heizstab: oder(geraet("heater"), ww("heizstab")), durchlauferhitzer: geraet("generic", "heater"), direktheizung: geraet("generic", "heater"), klima: oder(r("mitsubishiAc"), geraet("climate")), lueftung: r("vallox"), verbraucher: geraet("generic", "car", "heater", "climate"), anderes: r("consumer", "brennstoff"),
     speicher: r("waterTank"), wasser: r("water"), smgw: r("smgw"), aussen: r("airSensor") };
 })();
 export const passtZu = (t: Teil, q: Quelle): boolean => !!ROLLEN[t.art]?.(q);
 // Gehört diese Art Verbindung überhaupt zu einem Gerät der Anlage? Licht, Kameras und Dienste nicht.
-export const brauchtGeraet = (q: Quelle): boolean => ["grid", "gridEmu", "pv", "acBattery", "dcBattery", "batteryOut", "batteryIn", "consumer", "evcc", "pleosVehicle", "brennstoff", "waterTank", "water", "mitsubishiAc", "vallox", "smgw"].includes(q.role);
-// Zuordnungen von der Seite „Verbindungen“: Kennung der Verbindung zu Gerät, leer heißt keinem.
-export const verknuepfeAlle = (a: Anlage, z: Record<string, string>): Anlage => Object.entries(z).reduce((n, [q, t]) => { const frei: Anlage = { ...n, teile: n.teile.map((x) => (x.quellen?.includes(q) ? { ...x, quellen: x.quellen.filter((y) => y !== q) } : x)) }; return teil(frei, t) ? verknuepfe(frei, t, q) : { ...frei, verworfen: [...new Set([...frei.verworfen, q])] }; }, a);
+// Eine Steckdose, die nur schaltet und nichts misst, auch nicht. Gleiche Regel wie nurSchalter() im Server.
+export const nurSchalter = (q: Quelle): boolean => q.role === "consumer" && q.switchable === true && ["", "generic"].includes(q.deviceType ?? "") && !q.wwArt && !q.powerSourceId && !(q.fields ?? []).some((f) => ["power", "energyTotal", "energyReturnTotal", "heatTotal"].includes(f.metric)) && !(q.haZusatz ?? []).length;
+export const brauchtGeraet = (q: Quelle): boolean => !nurSchalter(q) && ["grid", "gridEmu", "pv", "acBattery", "dcBattery", "batteryOut", "batteryIn", "consumer", "evcc", "pleosVehicle", "brennstoff", "waterTank", "water", "mitsubishiAc", "vallox", "smgw"].includes(q.role);
+// Manche Geräte haben mehrere Verbindungen: eine eigene und dazu einen Stromzähler, oder ein DC-Speicher sein Ladegerät und
+// seine Einspeisung. Auf der Seite „Verbindungen“ steht das Gerät einmal, das Übrige darunter.
+export function hauptVerbindung(q: Quelle, alle: Quelle[]): Quelle | undefined {
+  const eltern = (y: Quelle) => alle.find((x) => x.id !== y.id && (y.subordinateOf === x.id || x.powerSourceId === y.id || x.dcLinkedBatteryOut === y.id || x.dcLinkedCharger === y.id)), h = eltern(q);
+  for (let x = h, n = 0; x; x = eltern(x)) if (x.id === q.id || ++n > 8) return undefined; // im Kreis verknüpft: lieber einzeln zeigen als gar nicht
+  return h;
+}
+// Welche Geräte ließen sich für diese Verbindung neu eintragen?
+export const neueArten = (q: Quelle): Art[] => (Object.keys(ROLLEN) as Art[]).filter((art) => ROLLEN[art]!(q) && !(art === "wind" && q.role === "pv"));
+const NEU = "neu:";
+const neuesGeraet = (a: Anlage, art: Art, q: string, name: string): Anlage => geruest({ ...a, teile: [...a.teile, { ...neuesTeil(a, art, name), id: `v_${q.replace(/[^\w-]/g, "_").slice(0, 70)}`, quellen: [q] }], verworfen: a.verworfen.filter((x) => x !== q) });
+// Zuordnungen von der Seite „Verbindungen“, auch „neu:<Art>:<Name>“ für ein Gerät, das dabei entsteht: Kennung der Verbindung zu Gerät, leer heißt keinem.
+export const verknuepfeAlle = (a: Anlage, z: Record<string, string>): Anlage => Object.entries(z).reduce((n, [q, t]) => { const frei: Anlage = { ...n, teile: n.teile.map((x) => (x.quellen?.includes(q) ? { ...x, quellen: x.quellen.filter((y) => y !== q) } : x)) }; if (t.startsWith(NEU)) { const [, art, ...name] = t.split(":"); return neuesGeraet(frei, art as Art, q, name.join(":")); } return teil(frei, t) ? verknuepfe(frei, t, q) : { ...frei, verworfen: [...new Set([...frei.verworfen, q])] }; }, a);
 export const verknuepfe = (a: Anlage, teilId: string, quelle: string): Anlage => { const t = teil(a, teilId); return t ? { ...aendere(a, teilId, { quellen: [...new Set([...(t.quellen ?? []), quelle])] }), verworfen: a.verworfen.filter((x) => x !== quelle) } : a; };
 
 // Eine neue Verbindung für ein Gerät. Rolle, Gerätetyp und Bedeutung der Felder stehen damit schon fest.
@@ -135,9 +150,9 @@ export const leistungsQuellen = (a: Anlage, t: Teil, alle: Quelle[]): Quelle[] =
 export const freieVerbindungen = (a: Anlage, t: Teil, alle: Quelle[]): Quelle[] => alle.filter((q) => passtZu(t, q) && !teilVon(a, q, alle));
 
 // Gliederung der Seite „Verbindungen“
-export const ABSCHNITTE = ["Heizen und Warmwasser", "Kühlen und Lüften", "Strom und Laden", "Wasser und Umgebung", "Keinem Gerät zugeordnet", "Energy Sharing", "Haustechnik und Sicherheit", "Dienste und Hilfswerte"] as const;
+export const ABSCHNITTE = ["Heizen und Warmwasser", "Kühlen und Lüften", "Strom und Laden", "Wasser und Umgebung", "Keinem Gerät zugeordnet", "Energy Sharing", "Haustechnik und Sicherheit", "Dienste und Hilfswerte", "Gehört nicht zur Anlage"] as const;
 const BEREICH: Record<string, (typeof ABSCHNITTE)[number]> = { Heizen: ABSCHNITTE[0], Warmwasser: ABSCHNITTE[0], Verteilung: ABSCHNITTE[0], "Kühlen und Lüften": ABSCHNITTE[1], Strom: ABSCHNITTE[2], Laden: ABSCHNITTE[2], "Wasser und Umgebung": ABSCHNITTE[3] };
-export function abschnitt(q: Quelle, bereich: string | undefined): (typeof ABSCHNITTE)[number] {
-  if (bereich) return BEREICH[bereich]; if (brauchtGeraet(q)) return ABSCHNITTE[4]; if (q.role.startsWith("grid42c")) return ABSCHNITTE[5];
+export function abschnitt(q: Quelle, bereich: string | undefined, verworfen = false): (typeof ABSCHNITTE)[number] {
+  if (bereich) return BEREICH[bereich]; if (nurSchalter(q)) return ABSCHNITTE[6]; if (brauchtGeraet(q)) return ABSCHNITTE[verworfen ? 8 : 4]; if (q.role.startsWith("grid42c")) return ABSCHNITTE[5];
   return rolle(q.role).gruppe === "Haus und Geräte" ? ABSCHNITTE[6] : ABSCHNITTE[7];
 }

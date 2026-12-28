@@ -7,15 +7,15 @@ import { AnlagenSchema } from "./AnlagenSchema";
 import { useAnlage, type AnlageStand } from "./anlageStand";
 import { FehlendeWerte, messText, Messwerte, useMessdaten } from "./AnlageMesswerte";
 import { belegung } from "./anlage/messstellen";
-import { ARTEN, ERZEUGER, GEBAEUDE, KACHELN, VERB, aktiv, konkurrenz, nimmAuf, offen, neuesTeil, plus, pruefe, setzeRang, zielName, type Anlage, type Art, type Bereich, type Teil } from "./anlage/modell";
+import { ARTEN, ERZEUGER, GEBAEUDE, KACHELN, VERB, aktiv, konkurrenz, nimmAuf, offen, neuesTeil, plus, pruefe, setzeRang, zielName, type Anlage, type Art, type Bereich, type Teil, type Vorschlag } from "./anlage/modell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 
 // Was steht im Haus, und wie ist es verbunden? Erst ankreuzen, dann Schritt für Schritt verbinden, am Ende bestätigen.
 // Das Schema daneben wächst mit. Jede Änderung ist sofort gespeichert, abbrechen geht jederzeit.
-type Schritt = "da" | "erzeuger" | "speicher" | "verteilung" | "luft" | "strom" | "rang" | "haus" | "pruefen";
-const NAMEN: Record<Schritt, string> = { da: "Geräte", erzeuger: "Erzeuger", speicher: "Speicher", verteilung: "Verteilung", luft: "Lüftung", strom: "Strom", rang: "Rangfolge", haus: "Haus", pruefen: "Prüfen" };
-const IN: Partial<Record<Schritt, Art[]>> = { erzeuger: ERZEUGER, luft: ["lueftung"], speicher: ["speicher", "frischwasser"], verteilung: ["heizkreis", "zapfstellen", "raum"], strom: ["netz", "zaehler", "smgw", "steuerbox", "pv", "wechselrichter", "batterie", "wind", "wallbox", "fahrzeug"] };
-const schritte = (a: Anlage): Schritt[] => (["da", "erzeuger", "speicher", "verteilung", "luft", "strom", "rang", "haus", "pruefen"] as Schritt[]).filter((s) => (s === "rang" ? konkurrenz(a).length > 0 : !IN[s] || a.teile.some((t) => IN[s]!.includes(t.art))));
+type Schritt = "da" | "erzeuger" | "speicher" | "verteilung" | "luft" | "strom" | "wasser" | "rang" | "haus" | "pruefen";
+const NAMEN: Record<Schritt, string> = { da: "Geräte", erzeuger: "Erzeuger", speicher: "Speicher", verteilung: "Verteilung", luft: "Lüftung", strom: "Strom", wasser: "Wasser", rang: "Rangfolge", haus: "Haus", pruefen: "Prüfen" };
+const IN: Partial<Record<Schritt, Art[]>> = { erzeuger: ERZEUGER, luft: ["lueftung"], speicher: ["speicher", "frischwasser"], verteilung: ["heizkreis", "zapfstellen", "raum"], strom: ["netz", "zaehler", "smgw", "steuerbox", "pv", "wechselrichter", "batterie", "wind", "wallbox", "fahrzeug"], wasser: ["wasser"] };
+const schritte = (a: Anlage): Schritt[] => (["da", "erzeuger", "speicher", "verteilung", "luft", "strom", "wasser", "rang", "haus", "pruefen"] as Schritt[]).filter((s) => (s === "rang" ? konkurrenz(a).length > 0 : !IN[s] || a.teile.some((t) => IN[s]!.includes(t.art))));
 const GRUPPEN: Array<[string, Bereich[]]> = [["Heizen und Warmwasser", ["Heizen", "Warmwasser", "Verteilung"]], ["Kühlen und Lüften", ["Kühlen und Lüften"]], ["Strom und Laden", ["Strom", "Laden"]], ["Wasser und Umgebung", ["Wasser und Umgebung"]]];
 
 export function AnlagePage() {
@@ -44,8 +44,8 @@ function Befunde({ a, onWahl, nurTeile }: { a: Anlage; onWahl?: (id: string) => 
 // Geräte, die nach dem Erfassen als Quelle dazugekommen sind. Ein passender Baustein ist vorgeschlagen, der Nutzer entscheidet.
 function Neue({ s, a }: { s: AnlageStand; a: Anlage }) {
   const [wahl, setWahl] = useState<Record<string, string>>({}); if (!s.neu.length) return null;
-  const passend = (n: Teil) => aktiv(a).filter((t) => t.art === n.art && !t.quellen?.length), jetzt = (n: Teil) => wahl[n.id] ?? (passend(n).length === 1 ? passend(n)[0].id : "");
-  return <Karte titel="Neue Verbindungen" info={<p>Diese Geräte liefern Messwerte, stehen aber noch nicht in deiner Anlage.</p>}>{s.neu.map((n) => <div key={n.id} className="ui-wahlzeile"><div><b>{n.name}</b><div className="ui-neben">{ARTEN[n.art].l}</div></div><div className="ui-reihe">
+  const passend = (n: Vorschlag) => aktiv(a).filter((t) => t.art === n.art && !t.quellen?.length), jetzt = (n: Vorschlag) => wahl[n.id] ?? (passend(n).length === 1 ? passend(n)[0].id : "");
+  return <Karte titel="Neue Verbindungen" info={<p>Für diese Geräte gibt es Verbindungen, sie stehen aber noch nicht in deiner Anlage. „Übernehmen“ trägt sie mit allen zugehörigen Verbindungen ein, zum Beispiel einen DC-Speicher samt Ladegerät und Einspeisung.</p>}>{s.neu.map((n) => <div key={n.id} className="ui-wahlzeile"><div><b>{n.name}</b><div className="ui-neben">{[ARTEN[n.art].l, n.quellen!.length > 1 && `${n.quellen!.length} Verbindungen: ${n.quellen!.map((q) => s.quellen.find((x) => x.id === q)?.label ?? q).join(", ")}`, n.von?.length && `lädt aus ${n.von.map((v) => a.teile.find((t) => t.id === v)?.name).join(", ")}`, n.inaktiv && "gerade nicht aktiv"].filter(Boolean).join(", ")}</div></div><div className="ui-reihe">
     <select className="ui-auswahl" aria-label={`Was ist ${n.name}?`} value={jetzt(n)} onChange={(e) => setWahl({ ...wahl, [n.id]: e.target.value })}><option value="">ein weiteres Gerät</option>{passend(n).map((t) => <option key={t.id} value={t.id}>das eingetragene Gerät „{t.name}“</option>)}</select>
     <button type="button" className="ui-btn haupt" onClick={() => s.setze((x) => nimmAuf(x, n, jetzt(n) || undefined))}>Übernehmen</button><button type="button" className="ui-btn" onClick={() => s.setze((x) => ({ ...x, verworfen: [...x.verworfen, ...(n.quellen ?? [])] }))}>Gehört nicht dazu</button></div></div>)}</Karte>;
 }

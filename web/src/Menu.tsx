@@ -33,24 +33,26 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
   // Gruppe „Strom": alles rund um Strombezug, -erzeugung, Speicher und Zähler.
   const stromKinder: MenuNode[] = [
     { id: "stromschema", label: "Stromschema" },
-    { id: "verbraucher", label: "Verbraucher" },
     { id: "stromverbrauch", label: "Stromverbrauch" },
+    { id: "verbraucher", label: "Verbraucher" },
     { id: "stromerzeugung", label: "Stromerzeugung" },
     { id: "boersenstrompreis", label: "Börsenstrompreis" },
-    { id: "marstek", label: "Speicher" },
     { id: "energysharing", label: "Energy Sharing" },
     { id: "smgw", label: "Smart Meter Gateway" },
+    { id: "marstek", label: "Speicher" },
     { id: "energiekosten", label: "Stromtarif" },
+    { id: "pvanlagen", label: "PV-Anlagendaten und Prognosen" },
+    { id: "eebus", label: "Netzsteuerung (EEBUS)" },
+    { id: "rueckblick", label: "Rückblick" },
   ];
-  // Gruppe „Sicherheit": Kameras, Zugangskontrolle und Urlaubsmodus.
+  // Gruppe „Sicherheit": Zugangskontrolle, Kameras und Urlaubsmodus.
   const sicherheitKinder: MenuNode[] = [
-    { id: "kameras", label: "Kameras" },
     { id: "zugangskontrolle", label: "Zugangskontrolle" },
+    { id: "kameras", label: "Kameras" },
     { id: "urlaub", label: "Urlaubsmodus" },
   ];
-  // Gruppe „Wasser": Warmwasser, Wasserverbrauch und Wassertarif.
+  // Gruppe „Wasser": Wasserverbrauch und Wassertarif. Warmwasser steht bei der Wärme.
   const wasserKinder: MenuNode[] = [
-    { id: "warmwasser", label: "Warmwasser" },
     { id: "wasserverbrauch", label: "Wasserverbrauch" },
     { id: "wassertarif", label: "Wassertarif" },
   ];
@@ -65,14 +67,13 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
   return passt([
     { id: "", label: "Gesamtansicht" },
     { id: "status", label: "Status" },
-    { id: "anomalie", label: "Anomalien" },
     { id: "wetter", label: "Wetter" },
-    { id: "rueckblick", label: "Rückblick" },
     { id: "strom", label: "Strom", children: stromKinder },
     { id: "waermepumpe", label: "Wärme", children: [
       { id: "waermeschema", label: "Wärmeschema" }, { id: "wp-energiefluss", label: "Liveansicht" },
       { id: "wp-monitoring", label: "Auswertung" }, { id: "wp-messwertverlauf", label: "Tagesverlauf" }, { id: "wp-steuerung", label: "Steuerung" }, { id: "wp-fahrplan", label: "Fahrplan" },
       { id: "waermebilanz", label: "Wärmebilanz" },
+      { id: "warmwasser", label: "Warmwasser" },
       { id: "brennstofftarif", label: "Brennstofftarif" },
     ] },
     { id: "mobilitaet", label: "Mobilität", children: mobilitaetKinder },
@@ -82,18 +83,17 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
       id: "einstellungen", label: "Einstellungen", children: [
         { id: "anlage", label: "Anlage" },
         { id: "quellen", label: "Verbindungen" },
-        { id: "pvanlagen", label: "PV-Anlagendaten und Prognosen" },
+        { id: "automatisierung", label: "Automatisierungsregeln" },
         { id: "senken", label: "Senken" },
-        { id: "eebus", label: "Netzsteuerung (EEBUS)" },
-        { id: "homeassistant", label: "Home Assistant" },
         { id: "lastprofile", label: "Lastprofile" },
         { id: "erzeugerprofile", label: "Erzeugerprofile" },
-        { id: "visualisierung", label: "Visualisierung" },
-        { id: "zugriff", label: "Zugriffsschutz" },
+        { id: "benachrichtigungen", label: "Benachrichtigungen" },
         { id: "importexport", label: "Import / Export" },
         { id: "datenverwaltung", label: "Daten verwalten" },
-        { id: "automatisierung", label: "Automatisierungsregeln" },
-        { id: "benachrichtigungen", label: "Benachrichtigungen" },
+        { id: "visualisierung", label: "Visualisierung" },
+        { id: "homeassistant", label: "Home Assistant" },
+        { id: "zugriff", label: "Zugriffsschutz" },
+        { id: "anomalie", label: "Anomalien" },
       ],
     },
     {

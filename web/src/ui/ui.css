@@ -707,7 +707,7 @@ a.ui-btn { text-decoration: none; }
 .er p a { color: var(--c-aktiv); font-weight: 600; }
 .er .ui-formular { margin-top: 10px; }
 .er-schritte { display: flex; gap: 6px; list-style: none; margin: 0 0 var(--ui-gap); padding: 0; }
-.er-schritte li { flex: 1 1 0; min-width: 0; }
+.er-schritte li { flex: 1 1 auto; min-width: 0; }
 .er-schritte button { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px; font: inherit; font-size: 0.93em; color: var(--c-text); background: var(--c-karte); border: 1px solid var(--c-rand); border-radius: var(--ui-r); padding: 6px; cursor: pointer; }
 .er-schritte button:disabled { opacity: 0.5; cursor: default; }
 .er-schritte .war b { color: var(--c-aktiv); }

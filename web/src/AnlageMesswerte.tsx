@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { aendere, type Anlage, type Teil } from "./anlage/modell";
-import { belegung, fehlendeWerte, freieFelder, freieVerbindungen, hauptQuelle, kannErgaenzen, leistungsQuellen, loeseZusatz, ordneZu, quelleFuer, verknuepfe, zaehle, type Belegung, type Stelle, type Wahl } from "./anlage/messstellen";
+import { belegung, fehlendeWerte, freieFelder, freieVerbindungen, hauptQuelle, kannErgaenzen, leistungsQuellen, loeseZusatz, ordneZu, quelleFuer, ruht, verknuepfe, zaehle, type Belegung, type Stelle, type Wahl } from "./anlage/messstellen";
 import type { AnlageStand } from "./anlageStand";
 import { EntitaetFeld, useHa, type Entitaet } from "./HaEntitaet";
 import { netzKonflikt, type Quelle } from "./quellenModell";
@@ -85,7 +85,7 @@ function Geraetewerte({ a, t, d, s }: { a: Anlage; t: Teil; d: Messdaten; s: Anl
       {auf === b.stelle.k && <Zuordnen a={a} t={t} b={b} d={d} s={s} onZu={() => setAuf(null)} />}</div>)}
   </div>);
 }
-export const messText = (t: Teil, d: Messdaten): string => (d.quellen && t.status === "betrieb" ? (hauptQuelle(t, d.quellen) ? zaehle(belegung(t, d.quellen)) : belegung(t, d.quellen).length ? "ohne Messwerte" : "") : "");
+export const messText = (t: Teil, d: Messdaten): string => (d.quellen && t.status === "betrieb" ? ruht(t, d.quellen) ? "Verbindung nicht aktiv" : (hauptQuelle(t, d.quellen) ? zaehle(belegung(t, d.quellen)) : belegung(t, d.quellen).length ? "ohne Messwerte" : "") : "");
 
 export function FehlendeWerte({ a, d, onWahl }: { a: Anlage; d: Messdaten; onWahl: (id: string) => void }) {
   if (!d.quellen?.length) return null; const l = fehlendeWerte(a, d.quellen), je = new Map<string, { t: Teil; s: Stelle[] }>(); for (const x of l) je.set(x.teil.id, { t: x.teil, s: [...(je.get(x.teil.id)?.s ?? []), x.stelle] }); if (!l.length) return null;

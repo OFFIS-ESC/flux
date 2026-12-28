@@ -363,6 +363,8 @@ Hardware verifiziert werden.
 - Messwerte je Gerät: was gemessen, geschätzt oder offen ist, wofür FLUX den Wert braucht und woher er kommt
 - Auswertungen rechnen mit der bestätigten Anlage: wer Heizung und Warmwasser versorgt, welcher Speicher geladen wird
 - Mehrere Wärmepumpen und Speicher, jedes Gerät für sich und alle Wärmepumpen zusammen
+- Vorschläge für Verbindungen ohne Gerät, auch für abgeschaltete, mit allen zugehörigen Verbindungen
+- Wasserzähler in der Abfrage und im Wärmeschema
 - Räume mit zugeordneten Thermostaten und Fühlern
 - Einzelne Werte aus Home Assistant als Ergänzung zu Geräten mit eigener Anbindung (HeishaMon, HTTP, MQTT)
 - Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Verbindungen bringen Rolle und Gerätetyp mit

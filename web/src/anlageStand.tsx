@@ -2,15 +2,15 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { leereAnlage, type Anlage, type Teil } from "./anlage/modell";
+import { leereAnlage, type Anlage, type Vorschlag } from "./anlage/modell";
 import { pruefe } from "./anlage/modell";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
 // Anlagenmodell laden und jede Änderung sofort speichern.
-export interface AnlageStand { a: Anlage | null; gespeichert: boolean; neu: Teil[]; quellen: Array<{ id: string; label: string }>; fehler: boolean; status: "" | "speichert" | "gespeichert" | "fehler"; setze: (f: (a: Anlage) => Anlage) => void; bestaetige: () => Promise<{ ok: boolean; error?: string }>; lade: () => void }
+export interface AnlageStand { a: Anlage | null; gespeichert: boolean; neu: Vorschlag[]; quellen: Array<{ id: string; label: string }>; fehler: boolean; status: "" | "speichert" | "gespeichert" | "fehler"; setze: (f: (a: Anlage) => Anlage) => void; bestaetige: () => Promise<{ ok: boolean; error?: string }>; lade: () => void }
 export function useAnlage(): AnlageStand {
-  const [a, setA] = useState<Anlage | null>(null), [rest, setRest] = useState<{ gespeichert: boolean; neu: Teil[]; quellen: Array<{ id: string; label: string }> }>({ gespeichert: false, neu: [], quellen: [] }), [fehler, setFehler] = useState(false), [status, setStatus] = useState<AnlageStand["status"]>("");
+  const [a, setA] = useState<Anlage | null>(null), [rest, setRest] = useState<{ gespeichert: boolean; neu: Vorschlag[]; quellen: Array<{ id: string; label: string }> }>({ gespeichert: false, neu: [], quellen: [] }), [fehler, setFehler] = useState(false), [status, setStatus] = useState<AnlageStand["status"]>("");
   const jetzt = useRef<Anlage | null>(null), uhr = useRef<ReturnType<typeof setTimeout>>(undefined), kette = useRef<Promise<unknown>>(Promise.resolve());
   const lade = useCallback(async () => {
     try { const r = await fetch("api/anlage"), j = await r.json(); if (!r.ok || !j.ok) throw 0; jetzt.current = j.anlage; setA(j.anlage); setRest({ gespeichert: j.gespeichert, neu: j.neu, quellen: j.quellen }); setFehler(false); } catch { setFehler(true); }
@@ -43,6 +43,6 @@ export function AnlageZuerst({ children }: { children: ReactNode }) {
 // Hinweis für bestehende Installationen, bis der Entwurf bestätigt ist.
 export function AnlageHinweis() {
   const [text, setText] = useState("");
-  useEffect(() => { fetch("api/anlage").then((r) => r.json()).then((j) => { if (!j.ok || !j.quellen.length) return; if (!j.gespeichert) setText("FLUX hat aus deinen Quellen abgeleitet, was in deinem Haus steht. Bitte prüfe den Entwurf und ergänze, was fehlt."); else if (!j.anlage.bestaetigt) setText("Deine Anlage ist noch nicht bestätigt."); else if (j.neu.length) setText(`${j.neu.length === 1 ? "Eine Quelle ist" : `${j.neu.length} Quellen sind`} noch keinem Gerät deiner Anlage zugeordnet.`); }).catch(() => {}); }, []);
+  useEffect(() => { fetch("api/anlage").then((r) => r.json()).then((j) => { if (!j.ok || !j.quellen.length) return; if (!j.gespeichert) setText("FLUX hat aus deinen Quellen abgeleitet, was in deinem Haus steht. Bitte prüfe den Entwurf und ergänze, was fehlt."); else if (!j.anlage.bestaetigt) setText("Deine Anlage ist noch nicht bestätigt."); else { const n = j.neu.filter((x: Vorschlag) => !x.inaktiv).length; if (n) setText(`${n === 1 ? "Eine Verbindung ist" : `${n} Verbindungen sind`} noch keinem Gerät deiner Anlage zugeordnet.`); }; }).catch(() => {}); }, []);
   return text ? <Hinweisbox>{text} <a className="ui-btn" href="#/anlage">Anlage ansehen</a></Hinweisbox> : null;
 }

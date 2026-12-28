@@ -27,7 +27,7 @@ function QuelleKarte({ q, laden, melde }: { q: Quelle; laden: () => void; melde:
   };
   return (
     <Karte titel={q.label} zusatz={`${VARIANTE[q.variant] ?? q.variant}${q.host ? `, ${q.host}` : ""}`} rechts={<><span className={`ui-marke${q.enabled && s?.ok ? " an" : ""}`}>{!q.enabled ? "deaktiviert" : !s ? "noch kein Abruf" : s.ok ? "verbunden" : "nicht verbunden"}</span><button type="button" className="ui-btn" disabled={laeuft || !q.enabled} onClick={abrufen}>{laeuft ? "Ruft ab …" : "Jetzt abrufen"}</button></>}>
-      {!q.enabled ? <div className="ui-leer">Diese Quelle ist deaktiviert.</div> : !s ? <div className="ui-leer">Es wurden noch keine Werte gelesen.{!q.host && " Bei der Quelle ist noch keine Adresse des Gateways eingetragen."}</div>
+      {!q.enabled ? <div className="ui-leer">FLUX fragt das Gateway gerade nicht ab. Schalte die Verbindung unter <a href="#/quellen">Verbindungen</a> ein, dann erscheinen hier die Werte.</div> : !s ? <div className="ui-leer">Es wurden noch keine Werte gelesen.{!q.host && " Bei der Quelle ist noch keine Adresse des Gateways eingetragen."}</div>
         : !s.ok ? <Hinweisbox art="fehler">Der letzte Abruf ist fehlgeschlagen{s.error ? `: ${s.error}` : "."}</Hinweisbox> : (
         <>
           <Kennzahlen>

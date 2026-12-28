@@ -101,9 +101,9 @@ test("Entwurf: Namen spielen keine Rolle, Zähler und Kessel sind ein Gerät", (
   assert.deepEqual(leiteAb([]).teile, []);
 });
 test("Gespeichert gilt vor Entwurf, neue Quellen werden gemeldet, Verworfenes nicht", () => {
-  P.setSources(BESTAND); assert.equal(S.anlageStand().gespeichert, false); S.speichereAnlage({ ...S.entwurf(), bestaetigt: true }); assert.deepEqual([S.anlageStand().gespeichert, S.anlageStand().neu], [true, []]);
-  P.setSources([...BESTAND, q("akku2", "acBattery"), q("trockner", "consumer")]); let s = S.anlageStand(); assert.deepEqual(s.neu.map((t) => t.name), ["akku2", "trockner"]);
-  const voll = M.nimmAuf(s.anlage, s.neu[0]); S.speichereAnlage({ ...voll, verworfen: ["trockner"] }); s = S.anlageStand(); assert.deepEqual(s.neu, []); S.speichereAnlage(M.ohne(s.anlage, s.anlage.teile.find((t) => t.quellen?.includes("akku2"))!.id)); assert.deepEqual(S.anlageStand().neu, [], "Entferntes kommt nicht wieder");
+  P.setSources(BESTAND); assert.equal(S.anlageStand().gespeichert, false); S.speichereAnlage({ ...S.entwurf(), bestaetigt: true }); assert.deepEqual([S.anlageStand().gespeichert, S.anlageStand().neu.map((t) => [t.name, t.inaktiv])], [true, [["alt", true]]], "abgeschaltete stehen zur Wahl");
+  P.setSources([...BESTAND, q("akku2", "acBattery"), q("trockner", "consumer")]); const stand = () => { const x = S.anlageStand(); return { ...x, neu: x.neu.filter((t) => !t.inaktiv) }; }; let s = stand(); assert.deepEqual(s.neu.map((t) => t.name), ["akku2", "trockner"]);
+  const voll = M.nimmAuf(s.anlage, s.neu[0]); S.speichereAnlage({ ...voll, verworfen: ["trockner"] }); s = stand(); assert.deepEqual(s.neu, []); S.speichereAnlage(M.ohne(s.anlage, s.anlage.teile.find((t) => t.quellen?.includes("akku2"))!.id)); assert.deepEqual(stand().neu, [], "Entferntes kommt nicht wieder");
   // Angekreuztes Gerät bekommt seine Quelle, statt doppelt dazustehen.
   const k = M.plus(M.leereAnlage(), M.KACHELN.find((x) => x.v === "batterie")!), n = M.nimmAuf(k, s.anlage.teile.find((t) => t.quellen?.includes("akku"))!, k.teile[0].id); assert.deepEqual([n.teile.length, n.teile[0].quellen, n.teile[0].werte.kopplung], [1, ["akku"], "ac"]);
   const ex = IE.collectSection("anlage"); assert.ok(ex.teile.length > 5); IE.applySection?.("anlage", M.leereAnlage(), "replace"); P.setSources([]);

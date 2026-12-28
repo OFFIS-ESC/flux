@@ -39,6 +39,7 @@ export function verarbeiteWasserstand(standM3: number): void {
   lastWasserStand = standM3;
   // Nur plausible positive Differenzen buchen (Zählerrücksprung/Fehler ignorieren).
   if (deltaM3 <= 0 || deltaM3 > 5) return; // >5 m³ in einem Intervall = unplausibel
+  letzterZuwachs = Date.now();
   const liter = deltaM3 * 1000;
   const slotEnd = viertelstundenEnde(new Date());
   db.addWasserViertelstunde(slotEnd, liter);
@@ -51,6 +52,10 @@ export function verarbeiteWasserstand(standM3: number): void {
   }
   wasserSlotLiter += liter;
 }
+
+// Läuft gerade Wasser? Ja, wenn der Zähler in den letzten drei Minuten weitergezählt hat.
+let letzterZuwachs = 0;
+export const wasserLaeuft = (): boolean => Date.now() - letzterZuwachs < 180_000;
 
 // Liter im aktuell laufenden Viertelstunden-Slot (Live-Wasserverbrauch).
 let wasserSlotLiter = 0;

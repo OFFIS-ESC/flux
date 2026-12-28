@@ -14,8 +14,12 @@ import { ARTEN, geruest, leereAnlage, type Anlage, type Art, type Teil, type Wer
 export interface RaumInfo { name: string; ventil: number | null; geraete?: string[] }
 const sauber = (id: string) => id.replace(/[^\w-]/g, "_").slice(0, 70), zahl = (v: unknown): number | undefined => (Number(v) > 0 ? Number(v) : undefined);
 
-export function leiteAb(quellen: SourceConfig[], pvAnlagen: PvAnlage[] = [], raeume: RaumInfo[] = [], steuerbox = false): Anlage {
-  const l = quellen.filter((s) => s.enabled !== false), a = leereAnlage(), von = new Map<string, Teil>();
+// Eine Steckdose, die nur schaltet und nichts misst, ist kein Gerät der Anlage.
+export const nurSchalter = (s: SourceConfig): boolean => s.role === "consumer" && s.switchable === true && ["", "generic"].includes(s.deviceType ?? "") && !s.wwArt && !s.powerSourceId && !(s.fields ?? []).some((f) => ["power", "energyTotal", "energyReturnTotal", "heatTotal"].includes(f.metric)) && !(s.haZusatz ?? []).length;
+
+// `auchInaktive` bezieht abgeschaltete Verbindungen ein, etwa einen Speicher, der im Winter ruht.
+export function leiteAb(quellen: SourceConfig[], pvAnlagen: PvAnlage[] = [], raeume: RaumInfo[] = [], steuerbox = false, auchInaktive = false): Anlage {
+  const l = quellen.filter((s) => (auchInaktive || s.enabled !== false) && !nurSchalter(s)), a = leereAnlage(), von = new Map<string, Teil>();
   // Zwei Quellen für ein Gerät: Die eine liefert nur die Leistung der anderen.
   const nebenbei = new Map<string, string>(); for (const s of l) { if (s.subordinateOf) nebenbei.set(s.id, s.subordinateOf); if (s.powerSourceId) nebenbei.set(s.powerSourceId, s.id); }
   const teil = (art: Art, name: string, werte: Record<string, Wert | undefined>, ids: string[], x: Partial<Teil> = {}): Teil => {
@@ -34,7 +38,7 @@ export function leiteAb(quellen: SourceConfig[], pvAnlagen: PvAnlage[] = [], rae
   for (const s of rolle("gridEmu")) if (zahl(s.kwp)) teil("pv", "PV-Anlage", { kwp: zahl(s.kwp) }, [`${s.id}_pv`]);
   const imDc = new Set(rolle("dcBattery").flatMap((s) => [s.dcLinkedPv, s.dcLinkedBatteryOut, s.dcLinkedCharger]).filter((x): x is string => !!x));
   for (const s of rolle("acBattery")) teil("batterie", s.label, { kopplung: "ac" }, [s.id]);
-  for (const s of rolle("dcBattery")) { const t = teil("batterie", s.label, { kopplung: "dc" }, [s.id, ...[s.dcLinkedBatteryOut, s.dcLinkedCharger].filter((x): x is string => !!x)]), p = s.dcLinkedPv && von.get(s.dcLinkedPv); if (p && p.art === "pv" && !p.ziele.some((z) => z.zu === t.id)) p.ziele.push({ zu: t.id }); }
+  for (const s of rolle("dcBattery")) { const t = teil("batterie", s.label, { kopplung: s.dcLinkedPv ? "dc" : "ac" }, [s.id, ...[s.dcLinkedBatteryOut, s.dcLinkedCharger].filter((x): x is string => !!x)]), p = s.dcLinkedPv && von.get(s.dcLinkedPv); if (p && p.art === "pv" && !p.ziele.some((z) => z.zu === t.id)) p.ziele.push({ zu: t.id }); }
   const aus = rolle("batteryOut").filter((s) => !imDc.has(s.id)), ein = rolle("batteryIn").filter((s) => !imDc.has(s.id));
   if (aus.length === 1 && ein.length === 1) teil("batterie", aus[0].label, {}, [aus[0].id, ein[0].id]); else for (const s of [...aus, ...ein]) teil("batterie", s.label, {}, [s.id]);
 

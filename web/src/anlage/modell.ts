@@ -85,7 +85,7 @@ export const ARTEN: Record<Art, Info> = {
   fahrzeug: { l: "Elektroauto", viele: "Elektroautos", bereich: "Laden", ziele: [], felder: [wahl("antrieb", "Antrieb", [["bev", "rein elektrisch"], ["phev", "Plug-in-Hybrid"]]), zahl("kapazitaet", "Batteriegröße", "kWh")] },
   wind: { l: "Kleinwindanlage", viele: "Kleinwindanlagen", bereich: "Strom", ziele: [], medium: "strom", felder: [zahl("leistung", "Leistung", "kW")] },
   verbraucher: { l: "Stromverbraucher", viele: "Stromverbraucher", bereich: "Strom", ziele: [], felder: [ja("gruppe", "Mehrere Geräte zusammen gemessen")] },
-  wasser: { l: "Wasseranschluss", viele: "Wasseranschlüsse", bereich: "Wasser und Umgebung", ziele: [], felder: [ja("garten", "Eigener Gartenzähler"), ja("regenwasser", "Regenwassernutzung")] },
+  wasser: { l: "Wasserzähler", viele: "Wasserzähler", bereich: "Wasser und Umgebung", ziele: [], felder: [ja("garten", "Eigener Gartenzähler"), ja("regenwasser", "Regenwassernutzung")] },
   lager: { l: "Brennstofflager", viele: "Brennstofflager", bereich: "Wasser und Umgebung", ziele: ["kessel"], felder: [wahl("inhalt", "Inhalt", [["oel", "Öl"], ["fluessiggas", "Flüssiggas"], ["pellets", "Pellets"], ["holz", "Holz"]], W), zahl("menge", "Größe", "l oder kg")] },
   aussen: { l: "Außenfühler", viele: "Außenfühler", bereich: "Wasser und Umgebung", ziele: [], felder: [] },
 };
@@ -236,10 +236,18 @@ export function setzeRang(a: Anlage, zu: string, folge: string[]): Anlage { retu
 
 // Vorschläge aus den Quellen ergänzen: nur, was weder vorhanden noch verworfen ist.
 export function fehlende(a: Anlage, entwurf: Anlage): Teil[] { const da = new Set([...a.verworfen, ...a.teile.flatMap((t) => [t.id, ...(t.quellen ?? [])])]); return entwurf.teile.filter((t) => t.quellen?.length && !t.quellen.some((q) => da.has(q)) && !da.has(t.id)); }
+// Vorschlag für ein weiteres Gerät. `von`: eingetragene Geräte, die hineinliefern, etwa die PV-Anlage in die Batterie.
+// `inaktiv`: Alle Verbindungen dieses Geräts sind gerade abgeschaltet.
+export type Vorschlag = Teil & { von?: string[]; inaktiv?: boolean };
+export function vorschlaege(a: Anlage, entwurf: Anlage, aktiveQuellen: ReadonlySet<string>): Vorschlag[] {
+  const da = (t: Teil) => a.teile.find((x) => x.id === t.id || x.quellen?.some((q) => t.quellen?.includes(q)));
+  return fehlende(a, entwurf).map((n) => { const von = entwurf.teile.filter((t) => t.ziele.some((z) => z.zu === n.id)).flatMap((t) => da(t)?.id ?? []); return { ...n, ...(von.length ? { von } : {}), ...(n.quellen!.some((q) => aktiveQuellen.has(q)) ? {} : { inaktiv: true }) }; });
+}
 // Ein neues Gerät aufnehmen, als eigenen Baustein oder als Datenquelle eines schon eingetragenen (`zu`).
-export function nimmAuf(a: Anlage, n: Teil, zu?: string): Anlage {
-  const t = teil(a, zu); if (!t) return geruest(mit(a, { ...n, ziele: n.ziele.filter((z) => z.zu === RAEUME || !!teil(a, z.zu)) }));
-  return aendere(a, t.id, { quellen: [...new Set([...(t.quellen ?? []), ...(n.quellen ?? [])])], werte: { ...n.werte, ...t.werte } });
+export function nimmAuf(a: Anlage, v: Vorschlag, zu?: string): Anlage {
+  const { von = [], inaktiv: _i, ...n } = v, id = teil(a, zu)?.id ?? n.id, liefert = (x: Anlage): Anlage => ({ ...x, teile: x.teile.map((t) => (von.includes(t.id) && t.id !== id && !t.ziele.some((z) => z.zu === id) ? { ...t, ziele: [...t.ziele, { zu: id }] } : t)) });
+  const t = teil(a, zu); if (!t) return geruest(liefert(mit(a, { ...n, ziele: n.ziele.filter((z) => z.zu === RAEUME || !!teil(a, z.zu)) })));
+  return liefert(aendere(a, t.id, { quellen: [...new Set([...(t.quellen ?? []), ...(n.quellen ?? [])])], werte: { ...n.werte, ...t.werte } }));
 }
 
 // ---- Einlesen --------------------------------------------------------------------
