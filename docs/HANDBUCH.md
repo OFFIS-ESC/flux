@@ -589,7 +589,8 @@ sie messen kann. Daraus zeichnet FLUX je ein Schema für Wärme und Strom.
   sind Hinweise. Geräte lassen sich auch als „geplant“ oder „stillgelegt“ eintragen.
 - **Was nicht passt:** Dafür gibt es „Anderes Gerät“ mit frei wählbarer Energie und frei wählbaren Zielen.
 
-Auswertungen und Regelung nutzen das Modell noch nicht, sie rechnen wie bisher mit den Verbindungen. Mehrere Wohnungen in einem
+Ist die Anlage bestätigt, rechnen auch die Auswertungen damit, siehe *Mehrere Wärmepumpen und Speicher*. Die Regelung
+arbeitet weiter mit den Verbindungen. Mehrere Wohnungen in einem
 Haus lassen sich noch nicht getrennt erfassen.
 
 ### Messwerte zuordnen
@@ -627,6 +628,27 @@ etwas fließt. Beim Netz und bei Batterien zeigt sie auch die Richtung.
 - Wie viel Warmwasser gezapft wird, misst niemand. Diese Leitung bleibt deshalb immer blass.
 - „≈“ steht vor geschätzten Werten, etwa beim Brennstoff aus der Laufzeit.
 - Beide Seiten sehen auch Nutzer, die nur ansehen dürfen.
+
+### Mehrere Wärmepumpen und Speicher
+
+Jede Wärmepumpe und jeder Speicher mit Fühlern bekommt eigene Aufzeichnungen und Kennzahlen.
+
+- Gibt es mehr als ein Gerät, erscheint oben auf den Seiten *Auswertung*, *Tagesverlauf*, *Liveansicht* und *Warmwasser*
+  eine Auswahl. In der Auswertung zählt *Alle* die Wärmepumpen zusammen.
+- Bis Version 783 landeten die Werte aller Wärmepumpen in einer gemeinsamen Reihe. Diese Tage bleiben beim ersten Gerät.
+- Fahrplan, Steuerung, einmaliges Aufheizen und Regeln gelten für eine Wärmepumpe mit HeishaMon. Welche, steht auf den
+  Seiten *Steuerung* und *Fahrplan*.
+
+Aus der bestätigten Anlage liest FLUX:
+
+- Was ein Erzeuger versorgt. Eine Wärmepumpe nur für die Heizung zählt nicht mehr als Warmwassererzeuger, sie bleibt aber
+  in der Wärmebilanz.
+- In welchen Speicher er heizt. Daran hängen die Schätzung der Solarwärme und der Anteil für Warmwasser beim Brennstoff.
+- Ob ein Speicher Warmwasser enthält. Ein Puffer mit Heizungswasser zählt nicht dazu.
+- Das Volumen des Speichers, wenn es bei der Verbindung fehlt.
+- Elektrische Direktheizungen und Durchlauferhitzer mit eigenem Stromzähler. Bei ihnen ist die Wärme gleich dem Strom.
+
+Fehlen im Schema die Verbindungen zwischen den Geräten, gelten wie bisher die Einstellungen an der Verbindung.
 
 ### Bedeutung der Messwerte
 

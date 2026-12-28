@@ -32,8 +32,8 @@ const quellen = (l: any[]): Wahl => l.map((d) => [d.sourceId, d.label]);
 
 // Dialog zum Hinzufügen einer Kachel. Typen erscheinen nur, wenn passende Ziele
 // existieren (z. B. Hue nur bei vorhandenen Hue-Leuchten).
-export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQuellen, klimaDevs, valloxDevs, prusaDevs, airDevs, evccDevs, fuelDevs, brennstoff, wpVorhanden, onAdd, onClose }: Geraete & {
-  rules: RunningRule[]; klimaDevs: any[]; valloxDevs: any[]; prusaDevs: any[]; airDevs: any[]; evccDevs: any[]; fuelDevs: any[]; brennstoff: Array<{ id: string; label: string }>; wpVorhanden: boolean;
+export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQuellen, klimaDevs, valloxDevs, prusaDevs, airDevs, evccDevs, fuelDevs, brennstoff, wps, onAdd, onClose }: Geraete & {
+  rules: RunningRule[]; klimaDevs: any[]; valloxDevs: any[]; prusaDevs: any[]; airDevs: any[]; evccDevs: any[]; fuelDevs: any[]; brennstoff: Array<{ id: string; label: string }>; wps: Array<{ id: string; label: string }>;
   onAdd: (t: OverviewTile) => void; onClose: () => void;
 }) {
   const hueLampen = hueDevs.filter((d) => d.kind === "light");
@@ -64,9 +64,10 @@ export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQ
     fuel: { l: "Spritpreis (Tankstelle)", feld: "Tankstelle", wahl: quellen(fuelDevs) },
     brennstoff: { l: "Brennstoff (Gas, Öl, Pellets, Fernwärme)", feld: "Zähler", wahl: brennstoff.map((b): [string, string] => [b.id, b.label]) },
     airSensor: { l: "Luftsensor", feld: "Luftsensor", wahl: quellen(airDevs) },
+    wp: { l: "Wärmepumpe (Zustand)", feld: "Wärmepumpe", wahl: wps.length > 1 ? wps.map((w): [string, string] => [w.id, w.label]) : [] },
   };
   const typen: Wahl = Object.entries(ziele).filter(([, z]) => z.wahl.length > 0).map(([v, z]) => [v, z.l]);
-  if (wpVorhanden) typen.push(["wp", "Wärmepumpe (Zustand)"]);
+  if (wps.length === 1) typen.push(["wp", "Wärmepumpe (Zustand)"]);
   typen.push(["urlaub", "Urlaubsmodus"], ["scene", "Szene (mehrere Aktionen)"], ["link", "Link (Seite oder Adresse)"]);
 
   const [typ, setTyp] = useState<string>(typen[0][0]);
@@ -81,7 +82,7 @@ export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQ
 
   function add() {
     const id = `tile_${typ}_${Date.now()}`;
-    if (typ === "wp" || typ === "urlaub") onAdd({ id, typ });
+    if (typ === "wp" || typ === "urlaub") onAdd({ id, typ, ...(ziel ? { sourceId: ziel } : {}) });
     else if (typ === "scene") onAdd({ id, typ, name: sceneName.slice(0, 60), actions: [] });
     else if (typ === "link") {
       if (linkZielart === "url") { if (linkUrl.trim()) onAdd({ id, typ, linkUrl: linkUrl.trim(), linkLabel: linkLabel.trim() || linkUrl.trim() }); }

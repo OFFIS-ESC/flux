@@ -105,7 +105,7 @@ function berechne(): AbkuehlErgebnis {
   if (aussen.size === 0) return leer("keine persistierte Außentemperatur gefunden (Wärmepumpe, Luftsensor oder ein als außen eingetragener Fühler)", TAGE);
 
   const wpMax = new Map<string, number>();
-  for (const r of db.getWpPower(vonS, bisS)) { const k = bucket(r.ts); wpMax.set(k, Math.max(wpMax.get(k) ?? 0, r.value)); }
+  for (const id of db.wpIds()) for (const r of db.getWpPower(vonS, bisS, id)) { const k = bucket(r.ts); wpMax.set(k, Math.max(wpMax.get(k) ?? 0, r.value)); }
 
   const solarMax = new Map<string, number>();
   try {

@@ -54,6 +54,7 @@ function normalizeEmuSource(s: SourceConfig): SourceConfig {
   return s;
 }
 
+export const quellenStand = { n: 0 }; // zählt jede Änderung, damit abgeleitete Werte wissen, wann sie veraltet sind
 export function saveSources(sources: SourceConfig[]): void {
   const normalized = sources.map(normalizeEmuSource).map((s) => ({ ...s, zuordnung: 1 })); // was gespeichert wird, ist ausdrücklich zugeordnet
   // Konsistenz der Geräte-Verknüpfung (powerSourceId <-> subordinateOf):
@@ -67,7 +68,7 @@ export function saveSources(sources: SourceConfig[]): void {
     if (referenced.has(s.id)) s.subordinateOf = referenced.get(s.id);
     else if (s.subordinateOf) delete s.subordinateOf;
   }
-  setSetting("sourcesConfig", JSON.stringify(normalized));
+  setSetting("sourcesConfig", JSON.stringify(normalized)); quellenStand.n++;
 }
 
 // --- Raumliste (persistent, im Editor verwaltbar) ---

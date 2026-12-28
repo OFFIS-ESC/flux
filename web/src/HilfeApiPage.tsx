@@ -136,14 +136,16 @@ export function HilfeApiPage() {
       <ApiGroup
         title="Wärmepumpe & Wasser"
         eps={[
-          { path: "/api/waermepumpe/day", params: "date=YYYY-MM-DD", sample: `/api/waermepumpe/day?date=${d}`, desc: "Tagesverlauf der Wärmepumpen-Messreihen." },
-          { path: "/api/waermepumpe/kpi", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/waermepumpe/kpi?von=${m}-01&bis=${d}`, desc: "Kennzahlen der Wärmepumpe über den Zeitraum: Kompressor-Laufzeit, Heiz-/WW-/Kühl-Anteile, Energiebedarf (gesamt/Standby/je Betriebsart), Wärme (gesamt/Heizen/Warmwasser) und Kälte, COP, Takte, Abtauungen, PV-Abdeckung." },
-          { path: "/api/waermepumpe/kpi/scatter", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", desc: "Scatter-Daten je Tag: COP vs. mittlere Außentemperatur, getrennt für Heizen und Warmwasser (für den COP-Scatterplot mit Regression)." },
-          { path: "/api/waermepumpe/kpi/monat", params: "month=YYYY-MM", sample: `/api/waermepumpe/kpi/monat?month=${m}`, desc: "Wärmepumpen-Kennzahlen je Tag über einen Monat (Energie/Wärme je Betriebsart, Takte, Abtauungen, Kompressor-Laufzeit, PV-Deckung), für die Monats-Diagramme der Kennzahlen-Auswertung." },
+          { path: "/api/waermepumpe/day", params: "date=YYYY-MM-DD", sample: `/api/waermepumpe/day?date=${d}`, desc: "Tagesverlauf der Wärmepumpen-Messreihen. Mit geraet=ID eine bestimmte Wärmepumpe, sonst das Hauptgerät." },
+          { path: "/api/waermepumpe/kpi", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/waermepumpe/kpi?von=${m}-01&bis=${d}`, desc: "Kennzahlen der Wärmepumpe über den Zeitraum: Kompressor-Laufzeit, Heiz-/WW-/Kühl-Anteile, Energiebedarf (gesamt/Standby/je Betriebsart), Wärme (gesamt/Heizen/Warmwasser) und Kälte, COP, Takte, Abtauungen, PV-Abdeckung. Mit geraet=ID nur eine Wärmepumpe, sonst alle zusammen." },
+          { path: "/api/waermepumpe/kpi/scatter", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", desc: "Scatter-Daten je Tag: COP vs. mittlere Außentemperatur, getrennt für Heizen und Warmwasser (für den COP-Scatterplot mit Regression). Mit geraet=ID nur eine Wärmepumpe, sonst alle zusammen." },
+          { path: "/api/waermepumpe/kpi/monat", params: "month=YYYY-MM", sample: `/api/waermepumpe/kpi/monat?month=${m}`, desc: "Wärmepumpen-Kennzahlen je Tag über einen Monat (Energie/Wärme je Betriebsart, Takte, Abtauungen, Kompressor-Laufzeit, PV-Deckung), für die Monats-Diagramme der Kennzahlen-Auswertung. Mit geraet=ID nur eine Wärmepumpe, sonst alle zusammen." },
+          { path: "/api/waermepumpe/geraete", desc: "Alle Wärmepumpen mit ID und Name, das Hauptgerät zuerst. „steuerbar“ ist die, für die Fahrplan und Steuerung gelten." },
+          { path: "/api/warmwasser/speicher", desc: "Alle Speicher mit Temperaturfühlern, mit ID und Name. „warmwasser“ ist bei einem Puffer für die Heizung falsch." },
           { path: "/api/waermepumpe/prefs", desc: "Einstellungen/Präferenzen der Wärmepumpen-Auswertung." },
-          { path: "/api/warmwasser/kpi", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/kpi?von=${m}-01&bis=${d}`, desc: "Warmwasser-Kennzahlen über den Zeitraum: je vorhandenem Erzeuger Tage, Anteil, Laufzeit, Strom und, falls gemessen, Wärme (erzeuger), dazu die aktuell gespeicherte thermische Energie (speicherWaerme)." },
-          { path: "/api/warmwasser/waermeformel", desc: "Formel für die gespeicherte Wärme, berechnet aus Inhalt und Fühlerhöhen des Speichers." },
-          { path: "/api/warmwasser/verlauf", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/verlauf?von=${m}-01&bis=${d}`, desc: "Temperaturverlauf des Warmwasserspeichers (oben/unten) samt Aktivitätsintervallen der vorhandenen Erzeuger für die farbigen Overlays." },
+          { path: "/api/warmwasser/kpi", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/kpi?von=${m}-01&bis=${d}`, desc: "Warmwasser-Kennzahlen über den Zeitraum: je vorhandenem Erzeuger Tage, Anteil, Laufzeit, Strom und, falls gemessen, Wärme (erzeuger), dazu die aktuell gespeicherte thermische Energie (speicherWaerme). Mit speicher=ID ein bestimmter Speicher." },
+          { path: "/api/warmwasser/waermeformel", desc: "Formel für die gespeicherte Wärme, berechnet aus Inhalt und Fühlerhöhen des Speichers. Mit speicher=ID ein bestimmter Speicher." },
+          { path: "/api/warmwasser/verlauf", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/warmwasser/verlauf?von=${m}-01&bis=${d}`, desc: "Temperaturverlauf des Warmwasserspeichers (oben/unten) samt Aktivitätsintervallen der vorhandenen Erzeuger für die farbigen Overlays. Mit speicher=ID ein bestimmter Speicher." },
           { path: "/api/waerme/bilanz", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD&raster=tag|monat", sample: `/api/waerme/bilanz?von=${m}-01&bis=${d}`, desc: "Wärmebilanz: je Erzeuger Einsatz, Wärme, Kosten, Preis je kWh Wärme und CO₂, dazu der Verlauf je Tag oder Monat." },
           { path: "/api/waerme/live", desc: "Wärmeerzeuger, Speicher und Temperaturen gerade jetzt, auch ohne Wärmepumpe. Dazu die Räume mit Thermostat." },
           { path: "/api/waerme/energiekosten", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", sample: `/api/waerme/energiekosten?von=${m}-01&bis=${d}`, desc: "Kosten für Strom und Brennstoffe über den Zeitraum, dazu das verursachte CO₂." },
@@ -283,8 +285,8 @@ export function HilfeApiPage() {
       <ApiGroup
         title="Wärmepumpe: Fahrplan & Optimierung"
         eps={[
-          { path: "/api/wp/live", desc: "Aktueller Betrieb der Wärmepumpe: Betriebsart, Leistung, Wärme und Temperaturen." },
-          { path: "/api/waermepumpe/flow", desc: "Momentaufnahme aller Werte für das Bild der Liveansicht." },
+          { path: "/api/wp/live", desc: "Aktueller Betrieb der Wärmepumpe: Betriebsart, Leistung, Wärme und Temperaturen. Mit geraet=ID eine bestimmte Wärmepumpe, sonst das Hauptgerät. „weitere“ enthält die übrigen." },
+          { path: "/api/waermepumpe/flow", desc: "Momentaufnahme aller Werte für das Bild der Liveansicht. Mit geraet=ID eine bestimmte Wärmepumpe, sonst das Hauptgerät." },
           { path: "/api/wp/autofahrplan", desc: "Einstellung für den täglich übernommenen Fahrplan." },
           { path: "/api/wp/optgewichte", desc: "Gewichte für Kosten, CO₂ und Effizienz in der Empfehlung." },
           { path: "/api/waermepumpe/abkuehlung", params: "force=1", desc: "Auswertung, wie schnell das Haus auskühlt. Mit force=1 wird neu berechnet." },
@@ -309,7 +311,7 @@ export function HilfeApiPage() {
         note="Rohdaten für die Fehlersuche."
         eps={[
           { path: "/api/viertelstunden/debug", desc: "Zwischenwerte der laufenden Viertelstunde und warum sie noch fehlt." },
-          { path: "/api/waermepumpe/kpi/diag", params: "tag=YYYY-MM-DD", desc: "Rohdaten hinter den Wärmepumpen-Kennzahlen eines Tages." },
+          { path: "/api/waermepumpe/kpi/diag", params: "tag=YYYY-MM-DD", desc: "Rohdaten hinter den Wärmepumpen-Kennzahlen eines Tages. Mit geraet=ID eine bestimmte Wärmepumpe, sonst das Hauptgerät." },
           { path: "/api/ccu/raw", params: "geraet=<Namensteil>", desc: "Rohdaten eines Homematic-Geräts." },
           { path: "/api/evcc/raw", desc: "Rohdaten des Ladepunkts aus evcc." },
           { path: "/api/vehicle/raw", params: "sourceId=<id>", desc: "Zuletzt abgerufene Rohdaten des Fahrzeugs." },

@@ -2,6 +2,15 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v784
+
+- Mehrere Wärmepumpen und Speicher werden getrennt aufgezeichnet und ausgewertet. Auf den Seiten für Wärmepumpe und Warmwasser wählst du das Gerät, die Auswertung zählt auf Wunsch alle Wärmepumpen zusammen
+- Auswertungen rechnen mit der bestätigten Anlage: Sie bestimmt, welches Gerät Heizung oder Warmwasser versorgt und welchen Speicher es lädt. Pufferspeicher zählen nicht mehr als Warmwasser
+- Elektrische Direktheizungen und Durchlauferhitzer mit Stromzähler stehen in der Wärmebilanz
+- Kachel „Wärmepumpe“ je Gerät
+- Fahrplan, Steuerung und Regeln gelten weiter für eine Wärmepumpe mit HeishaMon. Bei mehreren steht dabei, für welche
+- Behoben: Bei zwei Wärmepumpen oder zwei Speichern liefen die Messwerte in einer Reihe zusammen
+
 ## v783
 
 - Räume bekommen in der Anlage ihre Thermostate und Fühler zugeordnet. Das Wärmeschema zeigt Temperatur, Sollwert und Ventilöffnung

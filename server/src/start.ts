@@ -47,6 +47,7 @@ import { APP_VERSION } from "./version.js";
 import { backfillAussenTempModus, backfillPumpeEnergie, backfillWpKpi } from "./wpkpi.js";
 import { startWpScheduler } from "./wpScheduler.js";
 import { startWwBoost } from "./wwBoost.js";
+import { steuerWp } from "./wpGeraet.js";
 
 export function starteDienste(): void {
   console.log(`FLUX läuft auf http://localhost:${PORT}`);
@@ -342,7 +343,7 @@ export function starteDienste(): void {
   setCtNoAcDischargeStateProvider(() => getCtNoAcDischarge());
   // WP-Grundsteuerung + Warmwasser-Boost für die Automatisierungsregeln.
   setWpControlProvider(async (set, value) => {
-    const wp = getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
+    const wp = steuerWp(getSources());
     if (!wp) return false;
     const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, [{ set, value }]);
     for (const erg of r.results) db.addHeishaLog(wp.id, `[Regel] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);

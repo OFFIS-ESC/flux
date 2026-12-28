@@ -7,33 +7,34 @@
 // Viertelstunden bekommen den Mittelwert der nächsten brauchbaren davor und danach.
 import { plusTage, wwViertelstunden, wwZaehler } from "./brennstoff.js";
 import * as db from "./db.js";
-import { erzeuger, speicher, speicherKwh, type WwGeraet } from "./warmwasser.js";
-import { warmwasserAktivitaet } from "./wwkpi.js";
+import { erzeuger, speicherKwh, speicherVon, type Speicher, type WwGeraet } from "./warmwasser.js";
+import { wpAktivitaet } from "./wwkpi.js";
 
 const VS = 900_000, MAX_KWH = 2.5; // je Viertelstunde, also 10 kW. Mehr ist ein Messfehler.
 const ZAPFUNG_KWH = 0.1;           // fällt der Inhalt je Viertelstunde stärker, wurde gezapft
 const NACHBARN = 4;                // so viele Viertelstunden darf eine Lücke zum nächsten brauchbaren Wert haben
 const verlustW = (liter: number, mittelC: number) => 0.1 * Math.sqrt(liter) * Math.max(0, mittelC - 20); // 300 l bei 65 °C: rund 1,9 kWh am Tag
 
-const cache = new Map<string, number>(); let cacheStand = "";
-export const kannSchaetzen = (g: WwGeraet, s = speicher()): boolean => g.art === "solar" && !g.mitWaerme && !!s.formel;
+const cache = new Map<string, number>(), staende = new Map<string, number>();
+export const kannSchaetzen = (g: WwGeraet, s = speicherVon(g.id)): boolean => g.art === "solar" && !g.mitWaerme && !!s.formel;
 
 // Geschätzte Wärme eines Tages in kWh. `null`: Die Pumpe lief, aber es gibt keine brauchbaren Temperaturen.
 export function solarWaermeTag(g: WwGeraet, tag: string, heute: string): number | null {
-  const s = speicher(), alle = erzeuger(), stand = JSON.stringify([s.formel, s.liter, alle.map((x) => [x.id, x.art, x.abW, x.aktiv]), wwZaehler().map((z) => z.id)]); if (stand !== cacheStand || cache.size > 20_000) { cache.clear(); cacheStand = stand; }
-  const key = `${g.id}|${tag}`, c = tag < heute ? cache.get(key) : undefined; if (c != null) return Number.isNaN(c) ? null : c;
+  // Nur Geräte, die denselben Speicher laden, stören die Schätzung. Ohne Modell sind das alle.
+  const s = speicherVon(g.id), alle = erzeuger().filter((x) => x.id === g.id || speicherVon(x.id).id === s.id), stand = JSON.stringify([s.id, s.formel, s.liter, alle.map((x) => [x.id, x.art, x.abW, x.aktiv]), wwZaehler().map((z) => z.id)]); if (cache.size > 20_000 || staende.size > 200) { cache.clear(); staende.clear(); } if (!staende.has(stand)) staende.set(stand, staende.size);
+  const key = `${g.id}|${tag}|${staende.get(stand)}`, c = tag < heute ? cache.get(key) : undefined; if (c != null) return Number.isNaN(c) ? null : c;
   const w = rechne(g, tag, alle, s); if (tag < heute) cache.set(key, w ?? NaN); return w;
 }
-function rechne(g: WwGeraet, tag: string, alle: WwGeraet[], s: ReturnType<typeof speicher>): number | null {
+function rechne(g: WwGeraet, tag: string, alle: WwGeraet[], s: Speicher): number | null {
   if (!s.formel) return null;
   const { von, bis } = db.dayBounds(tag), an = new Set(db.getConsumerViertelstunden(g.id, von, bis).filter((q) => q.verbrauch * 4000 > g.abW).map((q) => Date.parse(q.ts))); if (!an.size) return 0;
-  const l = db.getWarmwasser(`${tag}T00:00`, `${plusTage(tag, 1)}T00:01`).map((t) => ({ ms: Date.parse(t.ts.replace(" ", "T")), kwh: speicherKwh(t.tankUp, t.tankDown, s), mittel: ((t.tankUp ?? t.tankDown ?? 0) + (t.tankDown ?? t.tankUp ?? 0)) / 2 })).filter((t) => t.kwh != null); if (l.length < 2) return null;
+  const l = db.getWarmwasser(`${tag}T00:00`, `${plusTage(tag, 1)}T00:01`, s.id).map((t) => ({ ms: Date.parse(t.ts.replace(" ", "T")), kwh: speicherKwh(t.tankUp, t.tankDown, s), mittel: ((t.tankUp ?? t.tankDown ?? 0) + (t.tankDown ?? t.tankUp ?? 0)) / 2 })).filter((t) => t.kwh != null); if (l.length < 2) return null;
   const bei = (ms: number) => { let x: (typeof l)[number] | null = null; for (const t of l) { if (t.ms > ms) break; x = t; } return x && ms - x.ms < 3600_000 ? x : null; };
   // Andere Geräte, die gerade auch in den Speicher heizen. Der Heizstab lässt sich abziehen, sein Strom wird zu Wärme.
   const stab = new Map<number, number>(), fremd = new Set<number>();
   for (const e of alle) if (e.id !== g.id && e.aktiv && !e.ueberModus) for (const q of db.getConsumerViertelstunden(e.id, von, bis)) if (q.verbrauch * 4000 > e.abW) { const ms = Date.parse(q.ts); if (e.art === "heizstab") stab.set(ms, (stab.get(ms) ?? 0) + q.verbrauch); else fremd.add(ms); }
   for (const z of wwZaehler()) for (const q of wwViertelstunden(z, von, bis)) fremd.add(Date.parse(q.ts));
-  if (alle.some((e) => e.ueberModus && e.aktiv)) for (const i of warmwasserAktivitaet(`${tag}T00:00:00`, `${tag}T23:59:59`).wp ?? []) { const a = Date.parse(i.von), b = Date.parse(i.bis); for (const ms of an) if (b > ms - VS && a < ms) fremd.add(ms); }
+  for (const e of alle) if (e.ueberModus && e.aktiv) for (const i of wpAktivitaet(`${tag}T00:00:00`, `${tag}T23:59:59`, e.id)) { const a = Date.parse(i.von), b = Date.parse(i.bis); for (const ms of an) if (b > ms - VS && a < ms) fremd.add(ms); }
   const wert = new Map<number, number | null>();
   for (const ms of [...an].sort((a, b) => a - b)) {
     const a = bei(ms - VS), b = bei(ms), d = a && b ? b.kwh! - a.kwh! - (stab.get(ms) ?? 0) : null;

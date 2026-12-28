@@ -33,7 +33,7 @@ function migrateFromOldDb() {
     "settings", "history", "resets", "viertelstunden", "pv_viertelstunden",
     "consumer_viertelstunden", "sharing_viertelstunden", "wasser_viertelstunden", "waerme_viertelstunden",
     "brennstoff_viertelstunden", "brennstoff_stand", "brennstoff_ablesung", "brennstoff_lieferung",
-    "wasser_zaehler", "warmwasser_data", "wp_data", "wp_power", "wp_kpi_tag", "drosselungen", "spotpreise",
+    "wasser_zaehler", "warmwasser_data", "warmwasser_weitere", "wp_data", "wp_power", "wp_kpi_tag", "wp_kpi_weitere", "drosselungen", "spotpreise",
     "pv_prognose", "logs", "rule_log",
     // Anomalie-Erkennung (Verlauf + Feedback) und EEBUS-Protokolle: müssen bei der
     // Versionsübernahme mitkommen, sonst ist die Anomalie-Liste nach dem Update leer.

@@ -4,7 +4,7 @@
 // Messwerte und Kennzahlen von Geräten, Wärmepumpe und Warmwasser.
 
 import { insertDeviceDataStmt } from "./geraete.js";
-import { loadSources } from "./quellen.js";
+import { loadSources, quellenStand } from "./quellen.js";
 import { db, getSetting, setSetting } from "./verbindung.js";
 
 // --- Heartbeat-Konstante für die intelligente Persistierung ---
@@ -71,28 +71,25 @@ export function saveDeviceDataSmart(sourceId: string, ts: string, series: Record
   }
 }
 
-// WP-Speicherung: dünner Wrapper auf die verallgemeinerte Funktion, mit der
-// WP-Quellen-ID. Erhält die bisherige Aufrufsignatur (nur ts + series).
-export function saveWpData(ts: string, series: Record<string, number>): void {
-  const id = wpSourceId();
-  if (!id) return;
-  saveDeviceDataSmart(id, ts, series);
-}
 
-// Die Quellen-ID der Wärmepumpe (deviceType heatpump). Gecacht, da sich Quellen
-// selten ändern; bei Bedarf neu ermittelt.
-let wpSourceIdCache: string | null | undefined;
-function wpSourceId(): string | null {
-  if (wpSourceIdCache === undefined) {
-    wpSourceIdCache = loadSources().find((s) => s.deviceType === "heatpump")?.id ?? null;
-  }
-  return wpSourceIdCache;
+// Welches Gerät liegt in den Tabellen ohne Quellenangabe? Das wird einmal festgehalten. Sonst wechselte es, sobald jemand
+// die Verbindungen umsortiert, und die Verläufe zweier Geräte gerieten durcheinander. Fehlt das Gerät später, rückt ein
+// anderes nach, aber nur, wenn es noch keine eigenen Aufzeichnungen hat. So geht die Reihe weiter, wenn jemand die
+// Verbindung löscht und neu anlegt.
+function hauptgeraet(schluessel: string, ids: string[], tabelle: "wp_kpi_weitere" | "warmwasser_weitere"): string | null {
+  const fest = getSetting(schluessel); if (fest && ids.includes(fest)) return fest;
+  const neu = ids.find((id) => !db.prepare(`SELECT 1 FROM ${tabelle} WHERE source = ? LIMIT 1`).get(id)); if (!neu) return fest || null;
+  setSetting(schluessel, neu); return neu;
 }
-export function invalidateWpSourceId(): void { wpSourceIdCache = undefined; }
+let haupt: { n: number; wp?: string | null; tank?: string | null } = { n: -1 };
+const stand = () => (haupt.n === quellenStand.n ? haupt : (haupt = { n: quellenStand.n }));
+export function wpSourceId(): string | null { const h = stand(); return h.wp !== undefined ? h.wp : (h.wp = hauptgeraet("wpHauptgeraet", loadSources().filter((s) => s.deviceType === "heatpump").map((s) => s.id), "wp_kpi_weitere")); }
+export function tankSourceId(): string | null { const h = stand(); return h.tank !== undefined ? h.tank : (h.tank = hauptgeraet("tankHauptgeraet", loadSources().filter((s) => s.role === "waterTank").sort((a, b) => Number(b.enabled !== false) - Number(a.enabled !== false)).map((s) => s.id), "warmwasser_weitere")); }
+// Alle Wärmepumpen, das Hauptgerät zuerst.
+export function wpIds(): string[] { const h = wpSourceId(); return loadSources().filter((s) => s.deviceType === "heatpump").map((s) => s.id).sort((a, b) => Number(b === h) - Number(a === h)); }
 
 // Leistungsreihe (jetzt device_power mit WP-source_id) für einen Zeitraum lesen.
-export function getWpPower(vonTs: string, bisTs: string): Array<{ ts: string; value: number }> {
-  const id = wpSourceId();
+export function getWpPower(vonTs: string, bisTs: string, id = wpSourceId()): Array<{ ts: string; value: number }> {
   if (!id) return [];
   return db.prepare(
     "SELECT ts, value FROM device_power WHERE source_id = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC"
@@ -101,8 +98,7 @@ export function getWpPower(vonTs: string, bisTs: string): Array<{ ts: string; va
 
 // Jüngster Wert je WP-Datenreihe seit `seitTs` (für die Live-Statusanzeige).
 // Map label -> { value, ts }.
-export function getWpLatest(seitTs: string): Map<string, { value: number; ts: string }> {
-  const id = wpSourceId();
+export function getWpLatest(seitTs: string, id = wpSourceId()): Map<string, { value: number; ts: string }> {
   const m = new Map<string, { value: number; ts: string }>();
   if (!id) return m;
   const rows = db.prepare(
@@ -113,8 +109,7 @@ export function getWpLatest(seitTs: string): Map<string, { value: number; ts: st
 }
 
 // Jüngster elektrischer Leistungswert der WP seit `seitTs`.
-export function getWpPowerLatest(seitTs: string): { value: number; ts: string } | null {
-  const id = wpSourceId();
+export function getWpPowerLatest(seitTs: string, id = wpSourceId()): { value: number; ts: string } | null {
   if (!id) return null;
   const r = db.prepare(
     "SELECT ts, value FROM device_power WHERE source_id = ? AND ts >= ? ORDER BY ts DESC LIMIT 1"
@@ -125,9 +120,9 @@ export function getWpPowerLatest(seitTs: string): { value: number; ts: string } 
 // Tagesdaten: je Datenreihe die Zeitpunkte + Werte in [vonTs, bisTs] (device_data).
 export function getWpData(
   vonTs: string,
-  bisTs: string
+  bisTs: string,
+  id = wpSourceId()
 ): Array<{ ts: string; label: string; value: number }> {
-  const id = wpSourceId();
   if (!id) return [];
   return db.prepare(
     "SELECT ts, label, value FROM device_data WHERE source_id = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC"
@@ -135,8 +130,7 @@ export function getWpData(
 }
 
 // Alle jemals gespeicherten Datenreihen-Labels der WP (device_data).
-export function getWpLabels(): string[] {
-  const id = wpSourceId();
+export function getWpLabels(id = wpSourceId()): string[] {
   if (!id) return [];
   return (db.prepare("SELECT DISTINCT label FROM device_data WHERE source_id = ? ORDER BY label ASC")
     .all(id) as unknown as Array<{ label: string }>).map((r) => r.label);
@@ -178,15 +172,14 @@ const insertWarmwasserStmt = db.prepare(
 // Daten werden nur visualisiert und für den letzten Speicherwärme-Wert genutzt
 // (keine Integration), daher ist das unkritisch; der Heartbeat hält den
 // Temperaturverlauf ohne größere Lücken.
-let lastWwUp: number | null | undefined;
-let lastWwDown: number | null | undefined;
-let lastWwWriteMs = 0;
-export function saveWarmwasser(ts: string, tankUp: number | null, tankDown: number | null): void {
-  const jetztMs = Date.now();
-  const unveraendert = lastWwUp === tankUp && lastWwDown === tankDown && lastWwUp !== undefined;
-  if (unveraendert && (jetztMs - lastWwWriteMs) < WP_HEARTBEAT_MS) return;
-  insertWarmwasserStmt.run(ts, tankUp, tankDown);
-  lastWwUp = tankUp; lastWwDown = tankDown; lastWwWriteMs = jetztMs;
+const lastWw = new Map<string, { up: number | null; down: number | null; ms: number }>();
+const insertWarmwasserWeitereStmt = db.prepare("INSERT OR REPLACE INTO warmwasser_weitere (source, ts, tankUp, tankDown) VALUES (?, ?, ?, ?)");
+const istHauptTank = (id: string | null | undefined) => !id || id === tankSourceId();
+export function saveWarmwasser(ts: string, tankUp: number | null, tankDown: number | null, id: string | null = tankSourceId()): void {
+  const jetztMs = Date.now(), k = id ?? "", l = lastWw.get(k);
+  if (l && l.up === tankUp && l.down === tankDown && jetztMs - l.ms < WP_HEARTBEAT_MS) return;
+  if (istHauptTank(id)) insertWarmwasserStmt.run(ts, tankUp, tankDown); else insertWarmwasserWeitereStmt.run(id, ts, tankUp, tankDown);
+  lastWw.set(k, { up: tankUp, down: tankDown, ms: jetztMs });
 }
 
 const warmwasserRangeStmt = db.prepare(
@@ -194,9 +187,9 @@ const warmwasserRangeStmt = db.prepare(
 );
 // Verlauf im Zeitfenster [vonTs, bisTs].
 export function getWarmwasser(
-  vonTs: string, bisTs: string
+  vonTs: string, bisTs: string, id: string | null = tankSourceId()
 ): Array<{ ts: string; tankUp: number | null; tankDown: number | null }> {
-  return warmwasserRangeStmt.all(vonTs, bisTs) as unknown as Array<{
+  return (istHauptTank(id) ? warmwasserRangeStmt.all(vonTs, bisTs) : db.prepare("SELECT ts, tankUp, tankDown FROM warmwasser_weitere WHERE source = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC").all(id, vonTs, bisTs)) as unknown as Array<{
     ts: string; tankUp: number | null; tankDown: number | null;
   }>;
 }
@@ -205,9 +198,9 @@ const warmwasserLatestStmt = db.prepare(
   "SELECT ts, tankUp, tankDown FROM warmwasser_data ORDER BY ts DESC LIMIT 1"
 );
 // Zuletzt gespeicherte Speichertemperaturen (oben/unten) oder null.
-export function getLatestWarmwasser():
+export function getLatestWarmwasser(id: string | null = tankSourceId()):
   { ts: string; tankUp: number | null; tankDown: number | null } | null {
-  return (warmwasserLatestStmt.get() as any) ?? null;
+  return ((istHauptTank(id) ? warmwasserLatestStmt.get() : db.prepare("SELECT ts, tankUp, tankDown FROM warmwasser_weitere WHERE source = ? ORDER BY ts DESC LIMIT 1").get(id)) as any) ?? null;
 }
 
 // --- Wärmepumpen-KPI (Tagesaggregate) ---
@@ -223,28 +216,31 @@ const wpKpiUpsertStmt = db.prepare(
      takte=excluded.takte, abtauungen=excluded.abtauungen,
      pvKwh=excluded.pvKwh, pvSpeicherKwh=excluded.pvSpeicherKwh, aussenTempTag=excluded.aussenTempTag, aussenTempBetrieb=excluded.aussenTempBetrieb, aussenTempHeiz=excluded.aussenTempHeiz, aussenTempWw=excluded.aussenTempWw, endKompLief=excluded.endKompLief, endAbtau=excluded.endAbtau`
 );
+const KPI_SPALTEN = ["kompressorH", "heizH", "wwH", "energieKwh", "energieStandbyKwh", "energieHeizKwh", "energieWwKwh", "energieKuehlKwh", "waermeKwh", "waermeHeizKwh", "waermeWwKwh", "kaelteKwh", "energiePumpeKwh", "takte", "abtauungen", "pvKwh", "pvSpeicherKwh", "aussenTempTag", "aussenTempBetrieb", "aussenTempHeiz", "aussenTempWw", "endKompLief", "endAbtau"];
+const istHauptWp = (id: string | null | undefined) => !id || id === wpSourceId();
 export function saveWpKpiTag(k: {
   tag: string; kompressorH: number; heizH: number; wwH: number; energieKwh: number;
   energieStandbyKwh: number; energieHeizKwh: number; energieWwKwh: number; energieKuehlKwh: number;
   waermeKwh: number; waermeHeizKwh: number; waermeWwKwh: number; kaelteKwh: number; energiePumpeKwh: number;
   takte: number; abtauungen: number;
   pvKwh: number; pvSpeicherKwh: number; aussenTempTag: number | null; aussenTempBetrieb: number | null; aussenTempHeiz: number | null; aussenTempWw: number | null; endKompLief: number; endAbtau: number;
-}): void {
-  wpKpiUpsertStmt.run(k as any);
+}, id: string | null = wpSourceId()): void {
+  if (istHauptWp(id)) wpKpiUpsertStmt.run(k as any);
+  else db.prepare(`INSERT OR REPLACE INTO wp_kpi_weitere (source, tag, ${KPI_SPALTEN.join(", ")}) VALUES (?, ?, ${KPI_SPALTEN.map(() => "?").join(", ")})`).run(id, k.tag, ...KPI_SPALTEN.map((s) => ((k as any)[s] ?? null) as number | null));
 }
 // Aktualisiert NUR den Heizkreispumpenverbrauch eines Tages (für den einmaligen Backfill).
-export function updateWpKpiPumpe(tag: string, energiePumpeKwh: number): void {
+export function updateWpKpiPumpe(tag: string, energiePumpeKwh: number): void { // nur alte Tagessätze des Hauptgeräts
   db.prepare("UPDATE wp_kpi_tag SET energiePumpeKwh = ? WHERE tag = ?").run(energiePumpeKwh, tag);
 }
 const wpKpiGetStmt = db.prepare("SELECT * FROM wp_kpi_tag WHERE tag = ?");
-export function getWpKpiTag(tag: string): any {
-  return wpKpiGetStmt.get(tag) ?? null;
+export function getWpKpiTag(tag: string, id: string | null = wpSourceId()): any {
+  return (istHauptWp(id) ? wpKpiGetStmt.get(tag) : db.prepare("SELECT * FROM wp_kpi_weitere WHERE source = ? AND tag = ?").get(id, tag)) ?? null;
 }
 const wpKpiRangeStmt = db.prepare("SELECT * FROM wp_kpi_tag WHERE tag >= ? AND tag <= ? ORDER BY tag ASC");
 // Aktualisiert NUR die modusgetrennte Außentemperatur eines Tages (für den Backfill).
 export function updateWpKpiAussenTemp(tag: string, heiz: number | null, ww: number | null): void {
   db.prepare("UPDATE wp_kpi_tag SET aussenTempHeiz = ?, aussenTempWw = ? WHERE tag = ?").run(heiz, ww, tag);
 }
-export function getWpKpiRange(vonTag: string, bisTag: string): any[] {
-  return wpKpiRangeStmt.all(vonTag, bisTag) as any[];
+export function getWpKpiRange(vonTag: string, bisTag: string, id: string | null = wpSourceId()): any[] {
+  return (istHauptWp(id) ? wpKpiRangeStmt.all(vonTag, bisTag) : db.prepare("SELECT * FROM wp_kpi_weitere WHERE source = ? AND tag >= ? AND tag <= ? ORDER BY tag ASC").all(id, vonTag, bisTag)) as any[];
 }

@@ -22,9 +22,9 @@ import { day, live, now, sourceEnabled, sources } from "./zustand.js";
 // sonst würde sie sich nach dem Einschalten selbst den Vorteil nehmen.
 function waermepreise(): { waermepreisWp: number | null; waermepreisBrennstoff: number | null; wpVorteilCt: number | null } {
   if (!sources.some((s) => s.role === "brennstoff" && s.enabled !== false)) return { waermepreisWp: null, waermepreisBrennstoff: null, wpVorteilCt: null };
-  const wp = sources.find((s) => s.deviceType === "heatpump" && s.enabled !== false), gelesen = wp ? zahlMit(lastRead[wp.id]?.display, "aussen") : null;
+  const wps = sources.filter((s) => s.deviceType === "heatpump" && s.enabled !== false), gelesen = wps.map((s) => zahlMit(lastRead[s.id]?.display, "aussen")).find((x) => typeof x === "number") ?? null;
   const heute = now().date, stunde = new Date().getHours(), wetter = typeof gelesen === "number" ? null : db.getWetterStunden(`${heute}T00`, `${heute}T99`).find((x) => Number(x.ts.slice(11, 13)) === stunde)?.temperature;
-  const v = preisvergleich(aktuellerBezugspreis(), einspeiseVerguetungVS(db.effectiveSettings(heute), currentSpotPrice()), Math.max(0, (wp ? Math.max(0, powerOf(wp.id)) : 0) - live.gridPower), typeof gelesen === "number" ? gelesen : wetter ?? null);
+  const v = preisvergleich(aktuellerBezugspreis(), einspeiseVerguetungVS(db.effectiveSettings(heute), currentSpotPrice()), Math.max(0, wps.reduce((n, s) => n + Math.max(0, powerOf(s.id)), 0) - live.gridPower), typeof gelesen === "number" ? gelesen : wetter ?? null);
   return { waermepreisWp: v.wp, waermepreisBrennstoff: v.brennstoff, wpVorteilCt: v.vorteil };
 }
 

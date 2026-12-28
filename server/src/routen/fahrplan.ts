@@ -10,7 +10,7 @@ import { optimiereFahrplan } from "../fahrplanOpt.js";
 import { sendNtfy } from "../notify.js";
 import { berechneEmpfehlung, getSteuerParams, setSteuerParams } from "../steuerempfehlung.js";
 import { hatWetterQuelle } from "./photovoltaik.js";
-import { autarkieFuerStunde, copVonTemp, lerneAutarkieModell, sammleSteuerDaten, schaetzeCopRegression, schaetzeWaermeRegression } from "./prognosedaten.js";
+import { autarkieFuerStunde, copVonTemp, lerneAutarkieModell, sammleSteuerDaten, schaetzeCopRegression, schaetzeWaermeRegression, steuerIds } from "./prognosedaten.js";
 
 export const router = Router();
 
@@ -176,7 +176,7 @@ router.get("/api/wp/steuerempfehlung", async (req, res) => {
     // Herleitungsdaten für die ausführliche Darstellung (Wärme- und COP-Regression aus
     // den Monitoring-Daten, plus je Tag der "Arbeitspunkt" = ØTemp, Wärmebedarf, COP,
     // elektrische Leistung, Laufzeit).
-    const waermeReg = schaetzeWaermeRegression();
+    const waermeReg = schaetzeWaermeRegression(steuerIds());
     const copRegH = schaetzeCopRegression();
     const spH = getSteuerParams();
     const herleitung = {

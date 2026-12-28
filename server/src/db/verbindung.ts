@@ -291,6 +291,17 @@ db.exec(`
     endKompLief      INTEGER,-- lief der Kompressor am Tagesende? (0/1)
     endAbtau         INTEGER  -- war am Tagesende eine Abtauung aktiv? (0/1)
   );
+  -- Kennzahlen und Temperaturen weiterer Wärmepumpen und Speicher. Das erste Gerät bleibt in den Tabellen, die es schon
+  -- immer hat (wp_kpi_tag, warmwasser_data), damit alte Aufzeichnungen unverändert gelten.
+  CREATE TABLE IF NOT EXISTS wp_kpi_weitere (
+    source TEXT NOT NULL, tag TEXT NOT NULL,
+    kompressorH REAL, heizH REAL, wwH REAL, energieKwh REAL, energieStandbyKwh REAL, energieHeizKwh REAL, energieWwKwh REAL, energieKuehlKwh REAL, waermeKwh REAL, waermeHeizKwh REAL, waermeWwKwh REAL, kaelteKwh REAL, energiePumpeKwh REAL, takte REAL, abtauungen REAL, pvKwh REAL, pvSpeicherKwh REAL, aussenTempTag REAL, aussenTempBetrieb REAL, aussenTempHeiz REAL, aussenTempWw REAL, endKompLief REAL, endAbtau REAL,
+    PRIMARY KEY (source, tag)
+  );
+  CREATE TABLE IF NOT EXISTS warmwasser_weitere (
+    source TEXT NOT NULL, ts TEXT NOT NULL, tankUp REAL, tankDown REAL,
+    PRIMARY KEY (source, ts)
+  );
   CREATE TABLE IF NOT EXISTS warmwasser_data (
     ts       TEXT PRIMARY KEY,  -- Zeitpunkt der Messung, lokal: YYYY-MM-DDTHH:MM:SS
     tankUp   REAL,              -- Warmwasserspeicher oben (°C), null wenn n/a

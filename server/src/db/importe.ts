@@ -18,7 +18,7 @@ export function loescheWerte(art: ImportArt, id: string, von: string, bis: strin
 }
 export const loescheTage = (von: string, bis: string): void => { db.prepare("DELETE FROM history WHERE date >= ? AND date < ?").run(von, bis); };
 // Kennzahlen der Wärmepumpe für diese Tage beim nächsten Aufruf neu berechnen.
-export const vergissWpTage = (von: string, bis: string): void => { db.prepare("DELETE FROM wp_kpi_tag WHERE tag >= ? AND tag < ?").run(von, bis); };
+export const vergissWpTage = (von: string, bis: string): void => { for (const t of ["wp_kpi_tag", "wp_kpi_weitere"]) db.prepare(`DELETE FROM ${t} WHERE tag >= ? AND tag < ?`).run(von, bis); };
 export function ineinem(tu: () => void): void { db.exec("BEGIN"); try { tu(); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; } }
 // Der Tag, an dem Übernommenes und eigene Aufzeichnung zusammentreffen. Seine Tagesbilanz muss
 // aus den Viertelstunden kommen, die eigenen Tageszähler kennen nur die zweite Hälfte.

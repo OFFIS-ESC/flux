@@ -16,6 +16,7 @@ import * as db from "./db.js";
 import { getSources } from "./poller.js";
 import { sendHeishaCommands } from "./heishaControl.js";
 import { tickWwBoost } from "./wwBoost.js";
+import { steuerWp } from "./wpGeraet.js";
 
 let schedulerAktiv = false;        // vom Nutzer gesetzter Gesamt-Schalter
 let zuletzt: number | null = null;  // Minute (seit 1970) des letzten Ticks
@@ -37,7 +38,7 @@ function wochenMinute(tag: number, zeit: string): number {
 
 // Die HeishaMon-WP-Quelle finden.
 function wpQuelle() {
-  return getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
+  return steuerWp(getSources());
 }
 
 // Was die Wärmepumpe nicht erreicht hat, je Einstellung der letzte Wunsch. Der Takt versucht es

@@ -8,7 +8,8 @@ import * as db from "./db.js";
 import { pickPeriode } from "./periods.js";
 import type { BrennstoffArt, SourceConfig, WwArt } from "./sources.js";
 import type { BrennstoffWerte } from "./types.js";
-import { erzeuger, speicherKwh } from "./warmwasser.js";
+import { erzeuger, speicherKwh, speicherVon, waermeerzeuger } from "./warmwasser.js";
+import { bestaetigt, teilZu, versorgt } from "./anlage/stand.js";
 import { feldMit, mitZweck, type Anzeige } from "./zuordnung.js";
 
 // Vorgaben, alle in der Quelle änderbar. Der CO₂-Wert für Gas bezieht sich wie die Abrechnung auf den Brennwert.
@@ -122,7 +123,7 @@ export function vergiss(id: string): void { zuletztBrenner.delete(id); letzter.d
 export interface TagVerbrauch { menge: number; ww: number | null }
 // Laufzeit des Kessels: läuft er in einer Viertelstunde, zählt die eingetragene Leistung.
 function ausLaufzeit(z: Zaehler, vonTs: string, bisTs: string, je: number): Array<{ ts: string; menge: number }> {
-  const kw = positiv(z.src.bsLeistungKw), g = z.src.bsErzeuger ? erzeuger().find((x) => x.id === z.src.bsErzeuger) : null; if (!kw || !z.src.bsErzeuger || !(je > 0)) return [];
+  const kw = positiv(z.src.bsLeistungKw), g = z.src.bsErzeuger ? waermeerzeuger().find((x) => x.id === z.src.bsErzeuger) : null; if (!kw || !z.src.bsErzeuger || !(je > 0)) return [];
   const ab = g?.abW ?? 25; return db.getConsumerViertelstunden(z.src.bsErzeuger, vonTs, bisTs).filter((q) => q.verbrauch * 4000 > ab).map((q) => ({ ts: q.ts, menge: (kw * 0.25) / je }));
 }
 // Zwischen zwei Ablesungen verteilt sich der Verbrauch nach der Außentemperatur, dazu ein gleichbleibender Teil für
@@ -169,20 +170,22 @@ export function wwViertelstunden(z: Zaehler, von: string, bis: string): Array<{ 
 // Anstieg der Speichertemperatur, während der Kessel läuft, und zuletzt der eingetragene Anteil.
 function teileAuf(z: Zaehler, tage: Map<string, TagVerbrauch>, von: string, bis: string): void {
   if (![...tage.values()].some((x) => x.ww == null)) return;
-  const g = z.src.bsErzeuger ? erzeuger().find((x) => x.id === z.src.bsErzeuger) : null, fest = z.src.bsWwAnteil != null && Number(z.src.bsWwAnteil) >= 0 ? Math.min(100, Number(z.src.bsWwAnteil)) / 100 : null;
-  if (g && !g.auchHeizung) { for (const x of tage.values()) x.ww ??= x.menge; return; }
+  const g = z.src.bsErzeuger ? waermeerzeuger().find((x) => x.id === z.src.bsErzeuger) : null, fest = z.src.bsWwAnteil != null && Number(z.src.bsWwAnteil) >= 0 ? Math.min(100, Number(z.src.bsWwAnteil)) / 100 : null;
+  // Laut Modell nur für die Heizung da: nichts davon ist Warmwasser.
+  const a = bestaetigt(), t = a && (teilZu(a, z.id) ?? teilZu(a, z.src.bsErzeuger ?? "")), v = a && t ? versorgt(a, t) : null; if (v && !v.warmwasser && fest == null) { for (const x of tage.values()) x.ww ??= 0; return; }
+  if (v ? !v.heizung : g && !g.auchHeizung) { for (const x of tage.values()) x.ww ??= x.menge; return; }
   if (g && fest == null && !z.geschaetzt) {
     const sp = ausSpeicher(z, von, bis); if (sp) { for (const [t, x] of tage) x.ww ??= Math.min(x.menge, sp.get(t) ?? 0); return; }
   }
   if (fest != null) for (const x of tage.values()) x.ww ??= x.menge * fest;
 }
 function ausSpeicher(z: Zaehler, von: string, bis: string): Map<string, number> | null {
-  const a = db.dayBounds(von).von, b = db.dayBounds(bis).bis, temp = db.getWarmwasser(a, b); if (temp.length < 2) return null;
+  const a = db.dayBounds(von).von, b = db.dayBounds(bis).bis, sp = speicherVon(z.src.bsErzeuger ?? z.id), temp = db.getWarmwasser(a, b, sp.id); if (temp.length < 2) return null;
   const je = kwhJe(z, vertragAm(z.art, bis)) * nutzungsgrad(z); if (!(je > 0)) return null;
   // Läuft gleichzeitig ein anderer Erzeuger, ist der Anstieg nicht dem Kessel zuzuordnen.
-  const andere = new Set<string>(); for (const e of erzeuger()) if (e.id !== z.src.bsErzeuger && e.aktiv) for (const q of db.getConsumerViertelstunden(e.id, a, b)) if (q.verbrauch * 4000 > e.abW) andere.add(q.ts);
+  const andere = new Set<string>(); for (const e of erzeuger()) if (e.id !== z.src.bsErzeuger && e.aktiv && speicherVon(e.id).id === sp.id) for (const q of db.getConsumerViertelstunden(e.id, a, b)) if (q.verbrauch * 4000 > e.abW) andere.add(q.ts);
   const verbrauch = new Map(db.getBrennstoffVs(z.id, a, b).map((r) => [r.ts, r.menge])), anstieg = new Map<string, number>(); let vor: number | null = null;
-  for (const t of temp) { const k = speicherKwh(t.tankUp, t.tankDown); if (k != null && vor != null && k > vor) { const s = slotEnde(Date.parse(t.ts.replace(" ", "T"))); anstieg.set(s, (anstieg.get(s) ?? 0) + k - vor); } if (k != null) vor = k; }
+  for (const t of temp) { const k = speicherKwh(t.tankUp, t.tankDown, sp); if (k != null && vor != null && k > vor) { const s = slotEnde(Date.parse(t.ts.replace(" ", "T"))); anstieg.set(s, (anstieg.get(s) ?? 0) + k - vor); } if (k != null) vor = k; }
   const out = new Map<string, number>(); for (const [ts, k] of anstieg) { const m = verbrauch.get(ts); if (!m || andere.has(ts)) continue; const t = tagIso(new Date(Date.parse(ts) - 60_000)); out.set(t, (out.get(t) ?? 0) + Math.min(m, k / je)); }
   return out;
 }
@@ -246,7 +249,7 @@ export function brennstoffLive(leistungW: (id: string) => number = () => 0, jetz
   if (liveCache && jetzt - liveCache.ts < 10_000 && jetzt >= liveCache.ts) return liveCache.w;
   const alle = brennstoffZaehler(); if (!alle.length) { liveCache = { ts: jetzt, w: [] }; return []; }
   const heute = tagIso(new Date(jetzt)), v = vorraete(alle), w = alle.map((z): BrennstoffLive => {
-    const l = leistung.get(z.id), t = z.messung === "hand" ? null : tageskosten(z, heute, heute, alle)[0] ?? null, vr = v.find((x) => x.art === z.art), g = z.src.bsErzeuger ? erzeuger().find((x) => x.id === z.src.bsErzeuger) : null;
+    const l = leistung.get(z.id), t = z.messung === "hand" ? null : tageskosten(z, heute, heute, alle)[0] ?? null, vr = v.find((x) => x.art === z.art), g = z.src.bsErzeuger ? waermeerzeuger().find((x) => x.id === z.src.bsErzeuger) : null;
     // Bleibt der Zähler länger stehen als zwischen den letzten Schritten, ist der Brenner aus.
     const kw = z.messung === "laufzeit" ? (z.src.bsErzeuger && leistungW(z.src.bsErzeuger) > (g?.abW ?? 25) ? positiv(z.src.bsLeistungKw) : 0) : z.messung === "zaehler" ? (l && jetzt - l.ts < Math.max(180_000, 2 * l.takt) ? l.kw : gelesen(z.id) ? 0 : null) : z.messung === "leistung" ? (l && jetzt - l.ts < 300_000 ? l.kw : null) : null;
     return { id: z.id, label: z.label, art: z.art, einheit: z.einheit, kw, heuteMenge: t?.menge ?? null, heuteKwh: t?.kwh ?? null, heuteKosten: t?.kosten ?? null, vorrat: vr?.menge ?? null, reichweiteTage: vr?.reichweiteTage ?? null };

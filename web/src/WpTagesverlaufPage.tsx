@@ -10,6 +10,7 @@ import { Karte, Kennzahl, Kennzahlen, Legende, Seite, Umschalter, Weblinks } fro
 import { ZeitDiagramm, type ZeitLinie } from "./ui/Diagramm";
 import { isoLokal } from "./ui/zeitraum";
 import { darf } from "./rechte";
+import { useGeraetewahl } from "./ui/geraetewahl";
 
 interface Reihe { label: string; unit: string; points: Array<{ t: string; v: number }> }
 interface Kpi { waermeKwh: number; energieKwh: number; cop: number | null; takte: number; kompressorH: number; abtauungen: number }
@@ -39,7 +40,7 @@ function betrieb(reihen: Reihe[], heute: boolean): [number, number] {
 }
 
 export function WpTagesverlaufPage() {
-  const [date, setDate] = useState(isoLokal());
+  const g = useGeraetewahl("waermepumpe"), [date, setDate] = useState(isoLokal());
   const [tag, setTag] = useState<{ date: string; series: Reihe[] } | null>(null);
   const [kpi, setKpi] = useState<{ date: string; k: Kpi | null } | null>(null);
   const [prefs, setPrefs] = useState<{ visible: Record<string, boolean>; axisOf: Record<string, unknown> } | null>(null);
@@ -52,13 +53,13 @@ export function WpTagesverlaufPage() {
   useEffect(() => {
     let ab = false;
     const lade = () => {
-      fetch(`api/waermepumpe/day?date=${date}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!ab) setTag({ date, series: d?.series ?? [] }); }).catch(() => { if (!ab) setTag((p) => (p?.date === date ? p : { date, series: [] })); });
-      fetch(`api/waermepumpe/kpi?von=${date}&bis=${date}`).then((r) => (r.ok ? r.json() : null)).then((k) => { if (!ab) setKpi({ date, k }); }).catch(() => { if (!ab) setKpi({ date, k: null }); });
+      fetch(`api/waermepumpe/day?date=${date}${g.frage}`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!ab) setTag({ date, series: d?.series ?? [] }); }).catch(() => { if (!ab) setTag((p) => (p?.date === date ? p : { date, series: [] })); });
+      fetch(`api/waermepumpe/kpi?von=${date}&bis=${date}${g.frage}`).then((r) => (r.ok ? r.json() : null)).then((k) => { if (!ab) setKpi({ date, k }); }).catch(() => { if (!ab) setKpi({ date, k: null }); });
     };
     lade();
     const t = date === isoLokal() ? setInterval(lade, 180000) : null;
     return () => { ab = true; if (t) clearInterval(t); };
-  }, [date]);
+  }, [date, g.frage]);
 
   const da = tag?.date === date ? tag.series : null;
   const k = kpi?.date === date ? kpi.k : null;
@@ -101,7 +102,7 @@ export function WpTagesverlaufPage() {
   const weitere = mitDaten.filter((s) => !gewaehlt(s.label));
 
   return (
-    <Seite titel="Wärmepumpe Tagesverlauf" aktionen={<DateNav value={date} onChange={setDate} />} info={<>
+    <Seite titel="Wärmepumpe Tagesverlauf" aktionen={<>{g.wahl}<DateNav value={date} onChange={setDate} /></>} info={<>
       <p>Alle Messwerte der Wärmepumpe im Tagesverlauf, etwa ein Wert je Minute. Damit werden auch kurze Vorgänge wie das Abtauen sichtbar. Jede Einheit hat ein eigenes Diagramm.</p>
       <p>Welche Messwerte angezeigt werden, wählst du unter den Diagrammen. Die Auswahl wird gespeichert.</p>
     </>}>

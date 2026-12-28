@@ -15,10 +15,9 @@ import * as db from "./db.js";
 import { pumpeLeistungW } from "./sources.js";
 import { alleFelder } from "./zuordnung.js";
 
-// Findet die Wärmepumpen-Quelle (deviceType heatpump).
-function findWpSource() {
-  return db.loadSources().find((s) => s.deviceType === "heatpump");
-}
+// Alle Kennzahlen gelten für genau eine Wärmepumpe. Ohne Angabe ist es das Hauptgerät. Zusammengefasst wird erst in
+// aggregateWpKpi, dort ohne Angabe über alle.
+const findWpSource = (id: string | null) => db.loadSources().find((s) => s.id === id);
 
 // Reihen-Labels (wie in sources.ts definiert).
 // Mögliche Anzeige-Labels je Messgröße. Je nach Anbindung tragen die Datenpunkte
@@ -93,15 +92,16 @@ export interface WpKpiTagRow extends WpKpi {
 export function computeWpKpiForDay(
   tag: string,
   prevEndKompLief = 0,
-  prevEndAbtau = 0
+  prevEndAbtau = 0,
+  id: string | null = db.wpSourceId()
 ): WpKpiTagRow {
   const von = `${tag}T00:00:00`;
   const bis = `${tag}T23:59:59`;
-  const rows = db.getWpData(von, bis); // {ts,label,value} chronologisch
+  const rows = db.getWpData(von, bis, id); // {ts,label,value} chronologisch
   // Elektrische Leistung liegt in einer eigenen, dichten Reihe (entkoppelt, weil
   // der Messwert fast bei jedem Poll leicht schwankt). Wird separat integriert
   // und dabei dem zuletzt bekannten Betriebszustand (Modus/Kompressor) zugeordnet.
-  const powerRows = db.getWpPower(von, bis); // {ts,value} chronologisch
+  const powerRows = db.getWpPower(von, bis, id); // {ts,value} chronologisch
 
   // Rohdaten je Zeitpunkt gruppieren (ts -> {label: value}).
   const byTs = new Map<string, Record<string, number>>();
@@ -119,7 +119,7 @@ export function computeWpKpiForDay(
   const hatDhwReihe = times.some((t) => pick(byTs.get(t)!, L_DHW_CANDS) != null);
   const hatCoolReihe = times.some((t) => pick(byTs.get(t)!, L_COOL_CANDS) != null);
   // Heizkreispumpen-Kennlinie der WP-Quelle (Default, falls nichts hinterlegt).
-  const pumpeKennlinie = findWpSource()?.wpPumpeKennlinie;
+  const pumpeKennlinie = findWpSource(id)?.wpPumpeKennlinie;
   let pumpeWh = 0; // integrierter Heizkreispumpenverbrauch (Wh)
 
   let kompressorSec = 0, heizSec = 0, wwSec = 0, waermeWh = 0;
@@ -259,7 +259,7 @@ export function computeWpKpiForDay(
   // Bevorzugt wird die aus der feinen _ElektrischW-Reihe integrierte Energie
   // (modusgenau). Fehlt sie (Altdaten ohne diese Reihe), wird als Rückfall die
   // grobe 15-Minuten-Bilanz herangezogen (dann ohne Modustrennung).
-  const wp = findWpSource();
+  const wp = findWpSource(id);
   let energieKwh = 0, energieStandbyKwh = 0, pvKwh = 0, pvSpeicherKwh = 0;
   let energieHeizKwh = 0, energieWwKwh = 0, energieKuehlKwh = 0;
   if (hatElektrisch) {
@@ -382,12 +382,11 @@ function lokalHeute(): string {
 
 // Persistiert die KPIs eines Tages (Tagesabschluss). Holt den Endzustand des
 // Vortags für robuste Zählung über Mitternacht.
-export function persistWpKpiForDay(tag: string): WpKpiTagRow {
-  const prev = db.getWpKpiTag(vortag(tag));
-  const kpi = computeWpKpiForDay(tag, prev?.endKompLief ?? 0, prev?.endAbtau ?? 0);
-  db.saveWpKpiTag(kpi);
+export function persistWpKpiForDay(tag: string, id: string | null = db.wpSourceId()): WpKpiTagRow {
+  const kpi = frisch(tag, id); db.saveWpKpiTag(kpi, id);
   return kpi;
 }
+const frisch = (tag: string, id: string | null): WpKpiTagRow => { const prev = db.getWpKpiTag(vortag(tag), id); return computeWpKpiForDay(tag, prev?.endKompLief ?? 0, prev?.endAbtau ?? 0, id); };
 
 // Einmaliger Backfill der modusgetrennten Außentemperatur (aussenTempHeiz/aussenTempWw)
 // für bereits persistierte Tage, bei denen diese Felder noch fehlen. Die Rohdaten
@@ -467,14 +466,13 @@ export async function backfillWpKpi(): Promise<{ berechnet: number }> {
 // Cache für den heutigen (live berechneten) Tag: die KPI-Berechnung eines Tages mit
 // feinem Sampling kostet mehrere hundert ms; ein kurzer Cache verhindert, dass bei
 // jedem Seitenaufruf neu gerechnet wird.
-let heuteCache: { tag: string; stand: number; kpi: WpKpiTagRow } | null = null;
+const heuteCache = new Map<string, { tag: string; stand: number; kpi: WpKpiTagRow }>();
 const HEUTE_CACHE_MS = 2 * 60 * 1000; // 2 Minuten
-export function computeHeuteKpiCached(tag: string): WpKpiTagRow {
-  const now = Date.now();
-  if (heuteCache && heuteCache.tag === tag && now - heuteCache.stand < HEUTE_CACHE_MS) return heuteCache.kpi;
-  const prev = db.getWpKpiTag(vortag(tag));
-  const kpi = computeWpKpiForDay(tag, prev?.endKompLief ?? 0, prev?.endAbtau ?? 0);
-  heuteCache = { tag, stand: now, kpi };
+export function computeHeuteKpiCached(tag: string, id: string | null = db.wpSourceId()): WpKpiTagRow {
+  const now = Date.now(), c = heuteCache.get(id ?? "");
+  if (c && c.tag === tag && now - c.stand < HEUTE_CACHE_MS) return c.kpi;
+  const kpi = frisch(tag, id);
+  heuteCache.set(id ?? "", { tag, stand: now, kpi });
   return kpi;
 }
 
@@ -484,63 +482,29 @@ function vortag(tag: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-// Aggregiert die KPIs über einen Zeitraum [vonTag, bisTag] (inklusive) aus den
-// persistierten Tagessätzen. Fehlende Tage (noch nicht aggregiert, z.B. der
-// laufende Tag) werden on-the-fly berechnet, aber nicht gespeichert.
-export function aggregateWpKpi(vonTag: string, bisTag: string): WpKpi & { tage: number } {
-  const rows = db.getWpKpiRange(vonTag, bisTag);
-  const have = new Set(rows.map((r) => r.tag));
-  const acc: WpKpi = {
-    kompressorH: 0, heizH: 0, wwH: 0, energieKwh: 0, energieStandbyKwh: 0,
-    energieHeizKwh: 0, energieWwKwh: 0, energieKuehlKwh: 0,
-    waermeKwh: 0, waermeHeizKwh: 0, waermeWwKwh: 0, kaelteKwh: 0, energiePumpeKwh: 0,
-    takte: 0, abtauungen: 0, pvKwh: 0, pvSpeicherKwh: 0,
-    aussenTempTag: null, aussenTempBetrieb: null, aussenTempHeiz: null, aussenTempWw: null,
-  };
-  let tage = 0;
-  // Außentemperatur über den Zeitraum mitteln (einfacher Tagesmittel-Durchschnitt
-  // über alle Tage mit Werten).
-  let atTagSum = 0, atTagN = 0, atBetrSum = 0, atBetrN = 0;
-  const add = (k: WpKpi) => {
-    acc.kompressorH += k.kompressorH; acc.heizH += k.heizH; acc.wwH += k.wwH;
-    acc.energieKwh += k.energieKwh; acc.energieStandbyKwh += k.energieStandbyKwh;
-    acc.energieHeizKwh += k.energieHeizKwh ?? 0; acc.energieWwKwh += k.energieWwKwh ?? 0;
-    acc.energieKuehlKwh += k.energieKuehlKwh ?? 0;
-    acc.waermeKwh += k.waermeKwh;
-    acc.waermeHeizKwh += k.waermeHeizKwh ?? 0; acc.waermeWwKwh += k.waermeWwKwh ?? 0;
-    acc.kaelteKwh += k.kaelteKwh ?? 0; acc.energiePumpeKwh += k.energiePumpeKwh ?? 0;
-    acc.takte += k.takte; acc.abtauungen += k.abtauungen;
-    acc.pvKwh += k.pvKwh; acc.pvSpeicherKwh += k.pvSpeicherKwh;
-    if (k.aussenTempTag != null) { atTagSum += k.aussenTempTag; atTagN++; }
-    if (k.aussenTempBetrieb != null) { atBetrSum += k.aussenTempBetrieb; atBetrN++; }
-  };
-  for (const r of rows) {
-    add(r);
-    // Nur Tage mit echten Daten zaehlen (ein gespeicherter 0-Satz ist kein Datentag).
-    if (r.kompressorH > 0 || r.energieKwh > 0 || r.waermeKwh > 0) tage++;
+// Aggregiert die KPIs über einen Zeitraum [vonTag, bisTag] (inklusive) aus den Tagessätzen.
+// `ids`: welche Wärmepumpen, ohne Angabe alle. Mengen werden addiert, Temperaturen über die Tage gemittelt.
+const SUMMEN = ["kompressorH", "heizH", "wwH", "energieKwh", "energieStandbyKwh", "energieHeizKwh", "energieWwKwh", "energieKuehlKwh", "waermeKwh", "waermeHeizKwh", "waermeWwKwh", "kaelteKwh", "energiePumpeKwh", "takte", "abtauungen", "pvKwh", "pvSpeicherKwh"] as const;
+const hatDaten = (k: WpKpi) => k.kompressorH > 0 || k.energieKwh > 0 || k.waermeKwh > 0;
+export const wpAuswahl = (id?: string | null): Array<string | null> => { const alle = db.wpIds(), h = db.wpSourceId(); return id && alle.includes(id) ? [id] : alle.includes(h!) ? alle : [h, ...alle]; }; // auch was ein entferntes Hauptgerät aufgezeichnet hat
+export function aggregateWpKpi(vonTag: string, bisTag: string, ids: Array<string | null> = wpAuswahl()): WpKpi & { tage: number } {
+  const rows = ids.flatMap((id) => aggregateWpKpiRaw(vonTag, bisTag, id)), acc = { aussenTempTag: null, aussenTempBetrieb: null, aussenTempHeiz: null, aussenTempWw: null } as unknown as WpKpi;
+  for (const k of SUMMEN) acc[k] = rows.reduce((n, r) => n + (r[k] ?? 0), 0);
+  const mittel = (k: "aussenTempTag" | "aussenTempBetrieb") => { const l = rows.map((r) => r[k]).filter((x): x is number => x != null); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null; };
+  acc.aussenTempTag = mittel("aussenTempTag"); acc.aussenTempBetrieb = mittel("aussenTempBetrieb");
+  return { ...acc, tage: new Set(rows.filter(hatDaten).map((r) => r.tag)).size }; // ein gespeicherter Satz aus Nullen ist kein Tag mit Daten
+}
+// Mehrere Wärmepumpen zu einem Satz je Tag zusammengefasst, für Verläufe.
+export function wpKpiJeTag(vonTag: string, bisTag: string, ids: Array<string | null> = wpAuswahl(), hole: (von: string, bis: string, id: string | null) => WpKpiTagRow[] = aggregateWpKpiRaw): WpKpiTagRow[] {
+  if (ids.length === 1) return hole(vonTag, bisTag, ids[0]);
+  const m = new Map<string, WpKpiTagRow>(), n = new Map<string, number>();
+  for (const id of ids) for (const r of hole(vonTag, bisTag, id)) {
+    const x = m.get(r.tag); if (!x) { m.set(r.tag, { ...r }); continue; }
+    for (const k of SUMMEN) x[k] = (x[k] ?? 0) + (r[k] ?? 0);
+    // Alle Geräte stehen am selben Haus, ein Mittel der Außentemperaturen genügt.
+    for (const k of ["aussenTempTag", "aussenTempBetrieb", "aussenTempHeiz", "aussenTempWw"] as const) if (r[k] != null) { const s = `${r.tag}|${k}`, c = n.get(s) ?? (x[k] == null ? 0 : 1); x[k] = ((x[k] ?? 0) * c + r[k]!) / (c + 1); n.set(s, c + 1); }
   }
-  // Fehlende Tage im Bereich (v.a. der heutige, noch nicht abgeschlossene Tag)
-  // live berechnen.
-  const heute = lokalHeute();
-  for (const t of eachDay(vonTag, bisTag)) {
-    if (have.has(t)) continue;
-    if (t > heute) continue; // Zukunftstage überspringen (keine Daten, nicht rechnen)
-    // Heutiger (offener) Tag: gecachte Live-Berechnung (nicht persistieren, noch offen).
-    // Vergangene fehlende Tage: einmalig berechnen und NUR persistieren, wenn der Tag
-    // echte Daten hat – sonst würde die DB mit leeren 0-Sätzen aufgebläht und die
-    // "Tage mit Daten"-Zählung verfälscht.
-    const live: WpKpiTagRow = t === heute
-      ? computeHeuteKpiCached(t)
-      : computeWpKpiForDay(t, db.getWpKpiTag(vortag(t))?.endKompLief ?? 0, db.getWpKpiTag(vortag(t))?.endAbtau ?? 0);
-    const hatDaten = live.kompressorH > 0 || live.energieKwh > 0 || live.waermeKwh > 0;
-    if (hatDaten) {
-      if (t !== heute) db.saveWpKpiTag(live); // nur echte, abgeschlossene Tage persistieren
-      add(live); tage++;
-    }
-  }
-  acc.aussenTempTag = atTagN > 0 ? atTagSum / atTagN : null;
-  acc.aussenTempBetrieb = atBetrN > 0 ? atBetrSum / atBetrN : null;
-  return { ...acc, tage };
+  return [...m.values()].sort((a, b) => a.tag.localeCompare(b.tag));
 }
 
 function eachDay(vonTag: string, bisTag: string): string[] {
@@ -554,27 +518,15 @@ function eachDay(vonTag: string, bisTag: string): string[] {
 // Liefert die einzelnen Tages-KPI-Sätze im Zeitraum (persistierte plus live
 // berechnete für noch nicht abgeschlossene Tage). Für Auswertungen, die die
 // Tagesauflösung brauchen (z.B. Warmwasser-Erzeugungstage).
-export function aggregateWpKpiRaw(vonTag: string, bisTag: string): WpKpiTagRow[] {
-  const rows = db.getWpKpiRange(vonTag, bisTag) as WpKpiTagRow[];
-  const have = new Set(rows.map((r) => r.tag));
-  const out: WpKpiTagRow[] = [...rows];
-  const heute = lokalHeute();
+// Fehlende Tage werden berechnet. Gespeichert werden sie nur, wenn sie abgeschlossen sind und Daten haben, sonst füllte
+// sich die Datenbank mit leeren Sätzen. Der heutige Tag kommt aus dem Zwischenspeicher.
+export function aggregateWpKpiRaw(vonTag: string, bisTag: string, id: string | null = db.wpSourceId()): WpKpiTagRow[] {
+  const rows = db.getWpKpiRange(vonTag, bisTag, id) as WpKpiTagRow[], have = new Set(rows.map((r) => r.tag)), out: WpKpiTagRow[] = [...rows], heute = lokalHeute();
   for (const t of eachDay(vonTag, bisTag)) {
-    if (have.has(t)) continue;
-    if (t > heute) continue; // Zukunftstage: keine Daten, nicht rechnen
-    // Heute: gecachte Live-Berechnung (gleicher Cache wie die KPI-Kacheln).
-    // Vergangene Tage ohne Satz: einmal berechnen und bei Daten persistieren.
-    let live: WpKpiTagRow;
-    if (t === heute) {
-      live = computeHeuteKpiCached(t);
-    } else {
-      const prev = db.getWpKpiTag(vortag(t));
-      live = computeWpKpiForDay(t, prev?.endKompLief ?? 0, prev?.endAbtau ?? 0);
-    }
-    if (live.kompressorH > 0 || live.energieKwh > 0 || live.waermeKwh > 0) {
-      if (t !== heute) db.saveWpKpiTag(live);
-      out.push(live);
-    }
+    if (have.has(t) || t > heute) continue;
+    const live = t === heute ? computeHeuteKpiCached(t, id) : frisch(t, id); if (!hatDaten(live)) continue;
+    if (t !== heute) db.saveWpKpiTag(live, id);
+    out.push(live);
   }
   return out;
 }

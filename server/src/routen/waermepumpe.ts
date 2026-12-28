@@ -19,15 +19,18 @@ import { waermebilanz } from "../waermebilanz.js";
 import { heizRaeume, raumTemperatur } from "../raeume.js";
 import { feldMit, mitZweck, zahlMit, type Anzeige } from "../zuordnung.js";
 import { pumpeLeistungW } from "../sources.js";
-import { aggregateWpKpi, aggregateWpKpiRaw, backfillWpKpi } from "../wpkpi.js";
+import { aggregateWpKpi, backfillWpKpi, wpAuswahl, wpKpiJeTag } from "../wpkpi.js";
 import { istSchedulerAktiv, schalteFahrplan, setSchedulerAktiv } from "../wpScheduler.js";
 import { getBoostState, istBoostAktiv, startWwBoost, stopWwBoost } from "../wwBoost.js";
-import { ARTEN, erzeuger, speicher } from "../warmwasser.js";
+import { ARTEN, erzeuger, speicher, speicherListe, speicherVon, waermeerzeuger } from "../warmwasser.js";
+import { istHeishamon, steuerWp, wpListe, wpOder } from "../wpGeraet.js";
 import { aktuelleSpeicherWaerme, computeWwKpi, warmwasserAktivitaet } from "../wwkpi.js";
 import { isoToday } from "./gemeinsam.js";
 import { schaetzeWaermeRegression } from "./prognosedaten.js";
 
 export const router = Router();
+// `geraet` in der Adresse meint eine Wärmepumpe, ohne Angabe zählen alle zusammen. `speicher` entsprechend den Hauptspeicher.
+const wahl = (g: unknown) => wpAuswahl(typeof g === "string" ? g : null), text = (x: unknown) => (typeof x === "string" && x ? x : null);
 
 // --- HeishaMon-Datenpunkt-Katalog (für die Wärmepumpen-Auswahl) ---
 router.get("/api/heishamon/catalog", (_req, res) => {
@@ -37,7 +40,7 @@ router.get("/api/heishamon/catalog", (_req, res) => {
 // --- HeishaMon-Schreibsteuerung (Etappe 1: Schreib-Grundlage) ---
 // Liefert den Befehlskatalog (für UI) + ob die Steuerung für die WP-Quelle aktiv ist.
 router.get("/api/heishamon/control", (_req, res) => {
-  const wp = getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
+  const wp = steuerWp(getSources());
   res.json({
     ok: true,
     commands: HEISHA_COMMANDS.map((c) => (WP_BEDIENEN.has(c.set) ? c : { ...c, nurVerwalter: true })),
@@ -82,8 +85,8 @@ router.get("/api/heishamon/control", (_req, res) => {
 // --- Live-Momentaufnahme der WP-Werte für die Energiefluss-Visualisierung ---
 // Liefert eine kompakte Momentaufnahme aller für die animierte Darstellung
 // benötigten HeishaMon-Werte (aus der rohen, im Speicher gehaltenen Antwort).
-router.get("/api/waermepumpe/flow", (_req, res) => {
-  const wp = getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
+router.get("/api/waermepumpe/flow", (req, res) => {
+  const g = wpOder(getSources(), req.query.geraet), wp = g && istHeishamon(g) ? g : steuerWp(getSources());
   if (!wp) return res.json({ ok: true, hatQuelle: false });
   const v = (name: string) => getHeishaRawValue(wp.id, name);
   const vorlauf = v("Main_Outlet_Temp"), ruecklauf = v("Main_Inlet_Temp");
@@ -175,7 +178,7 @@ router.get("/api/waermepumpe/flow", (_req, res) => {
   //  - Solarthermie-Pumpenleistung: Quelle "solarthermie" (Shelly PM), powerOf()
   let wwObenC: number | null = null, wwUntenC: number | null = null;
   // Laufende Erzeuger außer der Wärmepumpe selbst, je Art zusammengefasst
-  const geraete = erzeuger(getSources()).filter((g) => g.aktiv), tank = speicher(getSources());
+  const geraete = erzeuger(getSources()).filter((g) => g.aktiv), tank = speicherVon(wp.id, getSources());
   const andere = [...new Set(geraete.filter((g) => g.id !== wp.id).map((g) => g.art))].map((art) => {
     const l = geraete.filter((g) => g.art === art && g.id !== wp.id); return { art, label: ARTEN[art].label, w: Math.round(l.reduce((s, g) => s + powerOf(g.id), 0)), an: l.some((g) => powerOf(g.id) > g.abW) };
   }), von = (art: string) => andere.find((x) => x.art === art);
@@ -183,14 +186,14 @@ router.get("/api/waermepumpe/flow", (_req, res) => {
   let solarThermPumpeW: number | null = null, solarThermPumpeAn = false;
   const solarKollektorC: number | null = null; // kein separater Kollektorfühler angebunden
   try {
-    const ww = db.getLatestWarmwasser();
+    const ww = db.getLatestWarmwasser(tank.id);
     wwObenC = ww?.tankUp ?? null;      // oberer Speicherfühler
     wwUntenC = ww?.tankDown ?? null;   // unterer Speicherfühler
   } catch { /* optional */ }
   // Thermisch gespeicherte Energie im Warmwasserspeicher – dieselbe Berechnung
   // wie auf der Warmwasser-Seite (Formel über die beiden Speicherfühler).
   let wwSpeicherKwh: number | null = null;
-  try { wwSpeicherKwh = aktuelleSpeicherWaerme().kwh; } catch { /* optional */ }
+  try { wwSpeicherKwh = aktuelleSpeicherWaerme(tank.id).kwh; } catch { /* optional */ }
   if (von("heizstab")) { heizstabW = von("heizstab")!.w; heizstabAn = von("heizstab")!.an; }
   if (von("solar")) { solarThermPumpeW = von("solar")!.w; solarThermPumpeAn = von("solar")!.an; }
 
@@ -255,7 +258,7 @@ router.get("/api/waermepumpe/abkuehlung", (req, res) => {
 // Sendet einen oder mehrere SET-Befehle an HeishaMon (nur wenn freigeschaltet).
 // Body: { befehle: [{ set, value }, ...] }. Protokolliert jeden Schreibvorgang.
 router.post("/api/heishamon/control", async (req, res) => {
-  const wp = getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
+  const wp = steuerWp(getSources());
   if (!wp) return res.status(404).json({ ok: false, error: "Keine HeishaMon-Wärmepumpe konfiguriert" });
   const befehle = Array.isArray(req.body?.befehle) ? req.body.befehle : [];
   if (befehle.length === 0) return res.status(400).json({ ok: false, error: "Keine Befehle angegeben" });
@@ -282,7 +285,7 @@ router.get("/api/heishamon/profiles", (_req, res) => {
 router.post("/api/heishamon/profiles", (req, res) => {
   const name = typeof req.body?.name === "string" && req.body.name.trim() ? req.body.name.trim().slice(0, 80) : null;
   if (!name) return res.status(400).json({ ok: false, error: "Kein Name angegeben" });
-  const wp = getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
+  const wp = steuerWp(getSources());
   if (!wp) return res.status(404).json({ ok: false, error: "Keine HeishaMon-Wärmepumpe konfiguriert" });
   // Aus der Rohantwort, denn die Anzeigewerte enthalten nur ausgewählte Datenpunkte.
   if (!heishaRawVorhanden(wp.id)) return res.status(503).json({ ok: false, error: "Noch keine Wärmepumpen-Daten gelesen" });
@@ -306,7 +309,7 @@ router.post("/api/heishamon/profiles/:id/restore", async (req, res) => {
   const id = Number(req.params.id);
   const prof = db.getWpProfile(id);
   if (!prof) return res.status(404).json({ ok: false, error: "Profil nicht gefunden" });
-  const wp = getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
+  const wp = steuerWp(getSources());
   if (!wp) return res.status(404).json({ ok: false, error: "Keine HeishaMon-Wärmepumpe konfiguriert" });
   const befehle: Array<{ set: string; value: number | string }> = [];
   let mitFahrplan = false;
@@ -333,7 +336,7 @@ router.delete("/api/heishamon/profiles/:id", (req, res) => {
 // moderate Grenzen) und schaltet den FLUX-Fahrplan ab – falls eine Konfiguration
 // unbrauchbar wurde. Erfordert freigeschaltete Steuerung.
 router.post("/api/heishamon/safe", async (_req, res) => {
-  const wp = getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
+  const wp = steuerWp(getSources());
   if (!wp) return res.status(404).json({ ok: false, error: "Keine HeishaMon-Wärmepumpe konfiguriert" });
   // Fahrplan deaktivieren, damit er nicht gegensteuert.
   db.setSettingRaw("wpSchedulerAktiv", "0"); setSchedulerAktiv(false);
@@ -390,12 +393,18 @@ router.post("/api/heishamon/schedule/active", async (req, res) => {
 // Live-Status der Wärmepumpe für die Übersichts-Kachel (nur Anzeige, kein Schalten):
 // Betriebsmodus (heizen/warmwasser/enteisung/kühlen/aus), elektrische Leistungsaufnahme,
 // thermische Wärmeabgabe sowie Vor-/Rücklauftemperatur – aus den jüngsten Messwerten.
-router.get("/api/wp/live", (_req, res) => {
-  const wpSrc = getSources().find((s) => s.deviceType === "heatpump");
-  if (!wpSrc) return res.json({ ok: true, vorhanden: false });
+// Alle Wärmepumpen und Speicher, für die Auswahl auf den Seiten. Das Hauptgerät steht vorn.
+router.get("/api/waermepumpe/geraete", (_req, res) => { res.json({ ok: true, geraete: wpListe(getSources()) }); });
+router.get("/api/warmwasser/speicher", (_req, res) => { res.json({ ok: true, speicher: speicherListe(getSources()).map((s, i) => ({ id: s.id, label: s.label, haupt: i === 0, warmwasser: s.warmwasser })) }); });
+router.get("/api/wp/live", (req, res) => {
+  const wpSrc = wpOder(getSources(), req.query.geraet); if (!wpSrc) return res.json({ ok: true, vorhanden: false });
+  const andere = req.query.geraet ? [] : wpListe(getSources()).filter((w) => w.id !== wpSrc.id && w.aktiv);
+  res.json({ ok: true, ...wpStand(wpSrc), ...(andere.length ? { weitere: andere.map((w) => wpStand(w)) } : {}) });
+});
+function wpStand(wpSrc: { id: string; label: string }) {
   // Nur Werte der letzten 15 Minuten gelten als „aktuell".
   const seit = new Date(Date.now() - 15 * 60 * 1000).toISOString().slice(0, 19);
-  const latest = db.getWpLatest(seit);
+  const latest = db.getWpLatest(seit, wpSrc.id);
   const num = (label: string): number | null => { const v = latest.get(label); return v ? v.value : null; };
   const modusCode = num("_ModusCode");
   const abtau = num("Abtauung");
@@ -415,19 +424,19 @@ router.get("/api/wp/live", (_req, res) => {
   const ruecklaufC = num("Rücklauftemperatur");
   // Elektrische Leistung: bevorzugt die synchron gespeicherte Reihe, sonst device_power.
   let elektrischW = num("_ElektrischW");
-  if (elektrischW == null) elektrischW = db.getWpPowerLatest(seit)?.value ?? null;
+  if (elektrischW == null) elektrischW = db.getWpPowerLatest(seit, wpSrc.id)?.value ?? null;
   // Wärmeabgabe je nach Modus (Warmwasser- bzw. Heizleistung thermisch).
   const waermeW = modus === "warmwasser"
     ? (num("Warmwasserleistung (thermisch)") ?? num("Heizleistung (thermisch)"))
     : num("Heizleistung (thermisch)");
   const alleTs = [...latest.values()].map((v) => v.ts).sort();
   const neuesteTs = alleTs.length ? alleTs[alleTs.length - 1] : null;
-  res.json({
-    ok: true, vorhanden: true, aktuell: neuesteTs != null,
-    label: wpSrc.label, modus, laeuft,
+  return {
+    vorhanden: true, aktuell: neuesteTs != null,
+    id: wpSrc.id, label: wpSrc.label, modus, laeuft,
     elektrischW, waermeW, vorlaufC, ruecklaufC, ts: neuesteTs,
-  });
-});
+  };
+}
 
 router.get("/api/waermepumpe/day", (req, res) => {
   const date =
@@ -435,7 +444,7 @@ router.get("/api/waermepumpe/day", (req, res) => {
       ? req.query.date
       : isoToday();
   const { von, bis } = db.dayBounds(date);
-  const rows = db.getWpData(von, bis);
+  const wpSrc = wpOder(getSources(), req.query.geraet), wpId = wpSrc?.id ?? db.wpSourceId(), rows = db.getWpData(von, bis, wpId);
 
   // Downsampling: Für den Tageschart genügt ein grobes Raster. Statt aller
   // Rohpunkte (bei 10-s-Sampling ~130.000/Tag) wird je Reihe höchstens ein Punkt
@@ -452,7 +461,6 @@ router.get("/api/waermepumpe/day", (req, res) => {
   };
 
   // Einheiten aus der WP-Quelle (nur numerische Felder relevant).
-  const wpSrc = getSources().find((s) => s.deviceType === "heatpump");
   const unitByLabel: Record<string, string> = {};
   for (const f of wpSrc?.fields ?? []) unitByLabel[f.label] = f.unit ?? "";
 
@@ -464,7 +472,7 @@ router.get("/api/waermepumpe/day", (req, res) => {
   }
   // Elektrische Leistung liegt in der separaten Reihe wp_power – als eigene
   // Datenreihe "_ElektrischW" wieder in die Anzeige einfügen.
-  for (const p of db.getWpPower(von, bis)) {
+  for (const p of db.getWpPower(von, bis, wpId)) {
     if (nimm("_ElektrischW", p.ts)) (seriesMap["_ElektrischW"] ??= []).push({ t: p.ts.slice(11), v: p.value });
   }
   // ZUSÄTZLICH frei persistierte Datenpunkte (device_data) der WP-Quelle einbinden,
@@ -474,7 +482,7 @@ router.get("/api/waermepumpe/day", (req, res) => {
       (seriesMap[d.label] ??= []).push({ t: d.ts.slice(11), v: d.value });
     }
   }
-  const allLabels = new Set<string>([...db.getWpLabels(), ...Object.keys(unitByLabel), ...Object.keys(seriesMap)]);
+  const allLabels = new Set<string>([...db.getWpLabels(wpId), ...Object.keys(unitByLabel), ...Object.keys(seriesMap)]);
   // Interne Hilfs-Datenpunkte (Unterstrich-Präfix) nicht als wählbare Chart-Reihe
   // anbieten – außer "_ElektrischW", das als echte Leistungsreihe erwünscht ist.
   // "_ModusCode" etwa ist nur die numerische Kodierung des Betriebsmodus für die
@@ -504,8 +512,7 @@ router.get("/api/waermepumpe/kpi/diag", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;
   const tag = typeof req.query.tag === "string" && rx.test(req.query.tag) ? req.query.tag : isoToday();
   const von = `${tag}T00:00:00`, bis = `${tag}T23:59:59`;
-  const rows = db.getWpData(von, bis);
-  const power = db.getWpPower(von, bis);
+  const wpId = wpOder(getSources(), req.query.geraet)?.id ?? db.wpSourceId(), rows = db.getWpData(von, bis, wpId), power = db.getWpPower(von, bis, wpId);
   const labels = [...new Set(rows.map((r: any) => r.label))];
   const zeitpunkte = new Set(rows.map((r: any) => r.ts));
   const kompRows = rows.filter((r: any) => r.label === "Kompressorfrequenz" || r.label === "Compressor_Freq" || r.label === "_Laeuft");
@@ -542,7 +549,7 @@ router.get("/api/waermepumpe/kpi/scatter", (req, res) => {
   const von = typeof req.query.von === "string" && rx.test(req.query.von) ? req.query.von : isoToday();
   const bis = typeof req.query.bis === "string" && rx.test(req.query.bis) ? req.query.bis : isoToday();
   const [a, b] = von <= bis ? [von, bis] : [bis, von];
-  const rows = db.getWpKpiRange(a, b) as any[];
+  const rows = wpKpiJeTag(a, b, wahl(req.query.geraet), (x, y, id) => db.getWpKpiRange(x, y, id)) as any[];
   const heiz: any[] = [], ww: any[] = [], waermeHeiz: any[] = [];
   for (const r of rows) {
     // Heizen: COP = Wärme/Strom, Punkt nur wenn Außentemp (Heiz) + Strom + Wärme da.
@@ -565,7 +572,7 @@ router.get("/api/waermepumpe/kpi", (req, res) => {
   const von = typeof req.query.von === "string" && rx.test(req.query.von) ? req.query.von : isoToday();
   const bis = typeof req.query.bis === "string" && rx.test(req.query.bis) ? req.query.bis : isoToday();
   const [a, b] = von <= bis ? [von, bis] : [bis, von];
-  const kpi = aggregateWpKpi(a, b);
+  const kpi = aggregateWpKpi(a, b, wahl(req.query.geraet));
   const heizAnteil = kpi.kompressorH > 0 ? 100 * (kpi.heizH / kpi.kompressorH) : 0;
   const wwAnteil = kpi.kompressorH > 0 ? 100 * (kpi.wwH / kpi.kompressorH) : 0;
   const pvAnteil = kpi.energieKwh > 0 ? 100 * (kpi.pvKwh / kpi.energieKwh) : 0;
@@ -608,8 +615,8 @@ router.get("/api/waermepumpe/kpi", (req, res) => {
 // Warmwasser-Kennzahlen über einen Zeitraum (Erzeugungsarten WP/Heizstab/Solar).
 // Alle Brennstoffzähler mit ihrem Kessel, für die Liveansichten.
 function kesselListe() {
-  const l = brennstoffLive(powerOf), erz = erzeuger(getSources());
-  return brennstoffZaehler(getSources()).flatMap((z) => { const x = l.find((q) => q.id === z.id); if (!x) return []; const e = erz.find((q) => q.id === z.src.bsErzeuger); return [{ id: z.id, erzeuger: z.src.bsErzeuger || null, label: getSources().find((s) => s.id === z.src.bsErzeuger)?.label ?? z.label, art: z.art, nullIstMin: z.src.bsNullIstMin === true, brennwert: z.src.bsBrennwert !== false, nennKw: Number(z.src.bsLeistungKw) > 0 ? Number(z.src.bsLeistungKw) : null, minKw: Number(z.src.bsMinKw) > 0 ? Number(z.src.bsMinKw) : null, kw: x.kw, heuteKosten: x.heuteKosten, heizung: !e || e.auchHeizung, warmwasser: !!e || Number(z.src.bsWwAnteil) > 0 || !!wwFeld(z.src), machtWw: machtWarmwasser(lastRead[z.id]?.display ?? [], lastRead[z.src.bsErzeuger ?? ""]?.display), brennerwert: z.messung === "leistung" && lastRead[z.id] ? hauptwert(z.src, lastRead[z.id].display) : null, werte: (lastRead[z.id]?.display ?? []).filter((d) => d.label !== hauptwert(z.src, lastRead[z.id].display)?.label) }]; });
+  const l = brennstoffLive(powerOf), erz = waermeerzeuger(getSources());
+  return brennstoffZaehler(getSources()).flatMap((z) => { const x = l.find((q) => q.id === z.id); if (!x) return []; const e = erz.find((q) => q.id === z.src.bsErzeuger); return [{ id: z.id, erzeuger: z.src.bsErzeuger || null, label: getSources().find((s) => s.id === z.src.bsErzeuger)?.label ?? z.label, art: z.art, nullIstMin: z.src.bsNullIstMin === true, brennwert: z.src.bsBrennwert !== false, nennKw: Number(z.src.bsLeistungKw) > 0 ? Number(z.src.bsLeistungKw) : null, minKw: Number(z.src.bsMinKw) > 0 ? Number(z.src.bsMinKw) : null, kw: x.kw, heuteKosten: x.heuteKosten, heizung: !e || e.auchHeizung, warmwasser: !!e?.warmwasser || Number(z.src.bsWwAnteil) > 0 || !!wwFeld(z.src), machtWw: machtWarmwasser(lastRead[z.id]?.display ?? [], lastRead[z.src.bsErzeuger ?? ""]?.display), brennerwert: z.messung === "leistung" && lastRead[z.id] ? hauptwert(z.src, lastRead[z.id].display) : null, werte: (lastRead[z.id]?.display ?? []).filter((d) => d.label !== hauptwert(z.src, lastRead[z.id].display)?.label) }]; });
 }
 // Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon: alle Erzeuger, Speicher und Temperaturen.
 // Was die Wärmepumpe selbst meldet: abgegebene Leistung, Betriebsart und Temperaturen.
@@ -621,11 +628,12 @@ function wpWerte(id: string): { waermeW: number | null; machtWw: boolean | null;
   return { waermeW: th.length ? Math.round(Math.max(...th)) : null, machtWw, aussen: zahlMit(l, "aussen"), werte: l.filter((x) => ["°C", "l/min", "Hz"].includes(x.unit) && x.zweck !== "aussen").slice(0, 8) };
 }
 router.get("/api/waerme/live", (_req, res) => {
-  const quellen = getSources(), kessel = kesselListe(), belegt = new Set(kessel.map((k) => k.erzeuger)), ww = db.getLatestWarmwasser(), t = speicher(quellen), jetzt = new Date(), z = (n: number) => String(n).padStart(2, "0"), tag = `${jetzt.getFullYear()}-${z(jetzt.getMonth() + 1)}-${z(jetzt.getDate())}`;
-  const geraete = erzeuger(quellen).filter((g) => g.aktiv && !belegt.has(g.id)).map((g) => { const w = Math.round(powerOf(g.id)); return { id: g.id, label: quellen.find((s) => s.id === g.id)?.label ?? ARTEN[g.art].label, art: g.art, w, an: w > g.abW, heizung: g.auchHeizung || g.art === "wp", warmwasser: true, ...(g.art === "wp" ? wpWerte(g.id) : {}) }; });
+  const quellen = getSources(), kessel = kesselListe(), belegt = new Set(kessel.map((k) => k.erzeuger)), t = speicher(quellen), ww = db.getLatestWarmwasser(t.id), jetzt = new Date(), z = (n: number) => String(n).padStart(2, "0"), tag = `${jetzt.getFullYear()}-${z(jetzt.getMonth() + 1)}-${z(jetzt.getDate())}`;
+  const geraete = waermeerzeuger(quellen).filter((g) => g.aktiv && !belegt.has(g.id)).map((g) => { const w = Math.round(powerOf(g.id)); return { id: g.id, label: quellen.find((s) => s.id === g.id)?.label ?? ARTEN[g.art].label, art: g.art, w, an: w > g.abW, heizung: g.auchHeizung || (g.art === "wp" && !g.ausModell), warmwasser: g.warmwasser, ...(g.art === "wp" ? wpWerte(g.id) : {}) }; });
   const wetter = (db.getWetterStunden(`${tag}T00:00`, `${tag}T${z(jetzt.getHours())}:59`) as any[]).filter((r) => r?.temperature != null).pop();
-  let kwh: number | null = null; try { kwh = aktuelleSpeicherWaerme().kwh; } catch { /* ohne Speicher */ }
-  res.json({ ok: true, kessel, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh } : null, raeume: heizRaeume().map(({ geraete: _g, ...r }) => r) });
+  let kwh: number | null = null; try { kwh = aktuelleSpeicherWaerme(t.id).kwh; } catch { /* ohne Speicher */ }
+  const weitere = speicherListe(quellen).filter((s) => s.id !== t.id).map((s) => { const w = aktuelleSpeicherWaerme(s.id); return { id: s.id, label: s.label, warmwasser: s.warmwasser, oben: w.tankUp, unten: w.tankDown, kwh: w.kwh }; });
+  res.json({ ok: true, kessel, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { label: t.label, oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh } : null, weitereSpeicher: weitere, raeume: heizRaeume().map(({ geraete: _g, ...r }) => r) });
 });
 router.get("/api/warmwasser/kpi", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;
@@ -634,17 +642,17 @@ router.get("/api/warmwasser/kpi", (req, res) => {
   const [a, b] = von <= bis ? [von, bis] : [bis, von];
   // Zusätzlich die aktuell im Speicher gebundene thermische Energie (Momentanwert
   // aus den zuletzt gemessenen Temperaturen und der editierbaren Formel).
-  const kpi = computeWwKpi(a, b);
+  const kpi = computeWwKpi(a, b), sp = text(req.query.speicher);
   // Kosten erst, wenn es einen Brennstoff zum Vergleichen gibt.
   const zaehler = brennstoffZaehler(); if (zaehler.length) {
     const da = erzeuger(), wwz = wwZaehler(), b2 = waermebilanz(a, b), artVon = (z: { id: string; art: string; brennstoff: boolean }) => (z.brennstoff ? da.find((e) => e.id === zaehler.find((x) => x.id === z.id)?.src.bsErzeuger)?.art ?? wwz.find((x) => x.id === z.id)?.wwArt : z.art);
-    res.json({ ...kpi, erzeuger: kpi.erzeuger.map((e) => { const z = b2.filter((x) => artVon(x) === e.art && x.preisCt != null), ww = z.reduce((n, x) => n + (x.ww ?? 0), 0), w = z.reduce((n, x) => n + (x.waerme ?? 0), 0), k = z.reduce((n, x) => n + (x.waerme ?? 0) * x.preisCt!, 0); return { ...e, preisCt: w > 0 ? k / w : null, kosten: z.some((x) => x.ww != null) ? z.reduce((n, x) => n + ((x.ww ?? 0) * x.preisCt!) / 100, 0) : null, waermeWwKwh: ww }; }), speicherWaerme: aktuelleSpeicherWaerme() }); return;
+    res.json({ ...kpi, erzeuger: kpi.erzeuger.map((e) => { const z = b2.filter((x) => artVon(x) === e.art && x.preisCt != null), ww = z.reduce((n, x) => n + (x.ww ?? 0), 0), w = z.reduce((n, x) => n + (x.waerme ?? 0), 0), k = z.reduce((n, x) => n + (x.waerme ?? 0) * x.preisCt!, 0); return { ...e, preisCt: w > 0 ? k / w : null, kosten: z.some((x) => x.ww != null) ? z.reduce((n, x) => n + ((x.ww ?? 0) * x.preisCt!) / 100, 0) : null, waermeWwKwh: ww }; }), speicherWaerme: aktuelleSpeicherWaerme(sp) }); return;
   }
-  res.json({ ...kpi, speicherWaerme: aktuelleSpeicherWaerme() });
+  res.json({ ...kpi, speicherWaerme: aktuelleSpeicherWaerme(sp) });
 });
 
 // Formel für die gespeicherte Wärme, berechnet aus dem Inhalt des Speichers und der Höhe der Fühler.
-router.get("/api/warmwasser/waermeformel", (_req, res) => { const s = speicher(); res.json({ formel: s.formel, speicher: s }); });
+router.get("/api/warmwasser/waermeformel", (req, res) => { const s = speicher(undefined, text(req.query.speicher)); res.json({ formel: s.formel, speicher: s }); });
 
 // Wärmepumpen-KPI je Tag über einen Monat (für die Monats-Diagramme in der
 // Kennzahlen-Auswertung). month=YYYY-MM. Liefert für jeden Tag des Monats einen
@@ -656,7 +664,7 @@ router.get("/api/waermepumpe/kpi/monat", (req, res) => {
   const lastDay = new Date(y, mo, 0).getDate();
   const von = `${month}-01`;
   const bis = `${month}-${String(lastDay).padStart(2, "0")}`;
-  const rows = aggregateWpKpiRaw(von, bis);
+  const rows = wpKpiJeTag(von, bis, wahl(req.query.geraet));
   const byTag = new Map(rows.map((r) => [r.tag, r]));
   const p = (n: number) => String(n).padStart(2, "0");
   const tage: any[] = [];
@@ -728,11 +736,11 @@ router.get("/api/warmwasser/verlauf", (req, res) => {
     };
     vonTs = fmt(past); bisTs = fmt(now);
   }
-  const rows = db.getWarmwasser(vonTs, bisTs);
+  const mehrere = speicherListe(getSources()).length > 1, tank = speicher(getSources(), text(req.query.speicher)), rows = db.getWarmwasser(vonTs, bisTs, tank.id);
   const up = rows.filter((r) => r.tankUp != null).map((r) => ({ t: r.ts, v: r.tankUp as number }));
   const down = rows.filter((r) => r.tankDown != null).map((r) => ({ t: r.ts, v: r.tankDown as number }));
   // Label der aktiven Warmwasserquelle (für die Anzeige der Feldnamen).
-  const wtSrc = getSources().find((s) => s.role === "waterTank" && s.enabled !== false);
+  const wtSrc = getSources().find((s) => s.id === tank.id && s.enabled !== false);
   const upLabel = (wtSrc && feldMit(wtSrc, "oben")?.label) ?? "Oben";
   const downLabel = (wtSrc && feldMit(wtSrc, "unten")?.label) ?? "Unten";
   res.json({
@@ -744,6 +752,6 @@ router.get("/api/warmwasser/verlauf", (req, res) => {
     ],
     erzeuger: [...new Set([...erzeuger().map((g) => g.art), ...wwZaehler().map((z) => z.wwArt)])].map((art) => ({ id: art, label: ARTEN[art].label })),
     // Aktivitätsintervalle der Warmwassererzeuger (für farbige Overlays).
-    aktivitaet: warmwasserAktivitaet(vonTs, bisTs),
+    aktivitaet: warmwasserAktivitaet(vonTs, bisTs, mehrere ? tank.id : null),
   });
 });

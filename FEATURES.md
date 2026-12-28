@@ -361,6 +361,8 @@ Hardware verifiziert werden.
 - Schema für Wärme und Strom, das aus den Angaben entsteht, als eigene Seiten mit Livewerten und Flussrichtung, am Handy untereinander
 - Bei bestehenden Installationen ein Entwurf aus den Quellen zum Bestätigen
 - Messwerte je Gerät: was gemessen, geschätzt oder offen ist, wofür FLUX den Wert braucht und woher er kommt
+- Auswertungen rechnen mit der bestätigten Anlage: wer Heizung und Warmwasser versorgt, welcher Speicher geladen wird
+- Mehrere Wärmepumpen und Speicher, jedes Gerät für sich und alle Wärmepumpen zusammen
 - Räume mit zugeordneten Thermostaten und Fühlern
 - Einzelne Werte aus Home Assistant als Ergänzung zu Geräten mit eigener Anbindung (HeishaMon, HTTP, MQTT)
 - Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Verbindungen bringen Rolle und Gerätetyp mit

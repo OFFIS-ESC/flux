@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { useGeraetewahl } from "./ui/geraetewahl";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { HeizungLive } from "./HeizungLive";
@@ -125,14 +126,14 @@ export function WpEnergieflussPage() {
   const [resp, setResp] = useState<FlowResp | null>(null);
   const [fehler, setFehler] = useState(false);
   const [demo, setDemo] = useState(false);
-  const [tick, setTick] = useState(0);
+  const [tick, setTick] = useState(0), g = useGeraetewahl("waermepumpe", { nur: (x) => x.heishamon === true });
   const timer = useRef<number | null>(null);
   const demoTimer = useRef<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   // Heizt neben der Wärmepumpe ein Gaskessel, hat er seine eigene Ansicht. Die Wahl merkt sich der Browser.
   const [ansicht, setAnsicht] = useState<"wp" | "gas">(() => { try { return localStorage.getItem(MERKER) === "gas" ? "gas" : "wp"; } catch { return "wp"; } });
   const beides = resp?.hatQuelle === true && !!gasKessel(resp.warmwasser?.kessel ?? []), zeigeGas = ansicht === "gas" && (beides || !resp);
-  const umschalter = beides && <Umschalter label="Ansicht" optionen={[{ v: "wp", l: "Wärmepumpe" }, { v: "gas", l: "Gasheizung" }]} wert={ansicht} onChange={(v) => { setAnsicht(v); setDemo(false); try { localStorage.setItem(MERKER, v); } catch { /* ohne Merker */ } }} />;
+  const umschalter = <>{!zeigeGas && !demo && g.wahl}{beides && <Umschalter label="Ansicht" optionen={[{ v: "wp", l: "Wärmepumpe" }, { v: "gas", l: "Gasheizung" }]} wert={ansicht} onChange={(v) => { setAnsicht(v); setDemo(false); try { localStorage.setItem(MERKER, v); } catch { /* ohne Merker */ } }} />}</>;
 
   // Das ausführliche Schema braucht Platz. Auf schmalen Anzeigen steht dafür eine
   // eigene, hochkant gezeichnete Fassung.
@@ -175,14 +176,14 @@ export function WpEnergieflussPage() {
   };
 
   const laden = () => {
-    fetch("api/waermepumpe/flow").then((r) => r.json()).then((j: FlowResp) => { setResp(j); setFehler(false); })
+    fetch(`api/waermepumpe/flow?${g.frage.slice(1)}`).then((r) => r.json()).then((j: FlowResp) => { setResp(j); setFehler(false); })
       .catch(() => setFehler(true));
   };
   useEffect(() => {
     laden();
     timer.current = window.setInterval(laden, 5000);
     return () => { if (timer.current) window.clearInterval(timer.current); };
-  }, []);
+  }, [g.frage]);
   useEffect(() => {
     if (demo) { demoTimer.current = window.setInterval(() => setTick((t) => t + 1), 1500); }
     return () => { if (demoTimer.current) { window.clearInterval(demoTimer.current); demoTimer.current = null; } };

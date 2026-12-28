@@ -56,7 +56,7 @@ export {
   getPvViertelstunden, getPvTagesSummen, getConsumerViertelstundenAlle, getPvViertelstundenAlle,
 } from "./db/viertelstunden.js";
 export {
-  saveDeviceDataSmart, saveWpData, invalidateWpSourceId, getWpPower, getWpLatest, getWpPowerLatest, getWpData,
+  saveDeviceDataSmart, wpSourceId, tankSourceId, wpIds, getWpPower, getWpLatest, getWpPowerLatest, getWpData,
   getWpLabels, getWpPrefs, saveWpPrefs, saveWarmwasser, getWarmwasser, getLatestWarmwasser, saveWpKpiTag,
   updateWpKpiPumpe, getWpKpiTag, updateWpKpiAussenTemp, getWpKpiRange,
 } from "./db/waermepumpe.js";

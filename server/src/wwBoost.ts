@@ -18,6 +18,7 @@ import * as db from "./db.js";
 import { getSources } from "./poller.js";
 import { getHeishaRawValue } from "./fetcher.js";
 import { betriebsart, sendHeishaCommands } from "./heishaControl.js";
+import { steuerWp } from "./wpGeraet.js";
 
 interface BoostState {
   aktiv: boolean;
@@ -31,7 +32,7 @@ const TIMEOUT_MS = 3 * 60 * 60 * 1000; // Sicherheits-Timeout: 3 h
 const HYSTERESE_K = 1;                  // bei Ziel −1 K als erreicht werten
 
 function wpQuelle() {
-  return getSources().find((s) => s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt"));
+  return steuerWp(getSources());
 }
 // Aktuellen Wert eines HeishaMon-Datenpunkts, aus der Rohantwort: Die Anzeigewerte enthalten
 // nur ausgewählte Datenpunkte, und die Betriebsart dort als Text.

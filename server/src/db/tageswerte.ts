@@ -92,10 +92,7 @@ export function getDaysWithVierteldataButNoHistory(): string[] {
 // fälschlich für Zukunfts-/Leertage gespeicherte. Gibt die Anzahl gelöschter Zeilen
 // zurück.
 export function cleanupLeereWpKpiTage(): number {
-  const r = db.prepare(
-    "DELETE FROM wp_kpi_tag WHERE COALESCE(kompressorH,0)=0 AND COALESCE(energieKwh,0)=0 AND COALESCE(waermeKwh,0)=0"
-  ).run();
-  return Number(r.changes ?? 0);
+  return ["wp_kpi_tag", "wp_kpi_weitere"].reduce((n, t) => n + Number(db.prepare(`DELETE FROM ${t} WHERE COALESCE(kompressorH,0)=0 AND COALESCE(energieKwh,0)=0 AND COALESCE(waermeKwh,0)=0`).run().changes ?? 0), 0);
 }
 export function getWpDataTage(): string[] {
   const rows = db.prepare("SELECT DISTINCT substr(ts,1,10) AS d FROM wp_data ORDER BY d").all() as Array<{ d: string }>;

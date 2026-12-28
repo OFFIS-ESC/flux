@@ -503,7 +503,7 @@ export function RunningRuleTiles() {
       });
     }
     if (t.typ === "wp") {
-      const w = wpLive;
+      const w = t.sourceId ? [wpLive, ...(wpLive?.weitere ?? [])].find((x) => x?.id === t.sourceId) : wpLive;
       if (!w || !w.vorhanden) return fehler("Keine Wärmepumpe");
       const arten: Record<string, { symbol: SymbolName; l: string; farbe: string }> = {
         heizen: { symbol: "flamme", l: "Heizbetrieb", farbe: WP_FARBEN.heizen },
@@ -601,7 +601,7 @@ export function RunningRuleTiles() {
       {sortMode && <p className="ui-neben kt-hinweis">Kacheln zum Anordnen ziehen. Auf dem Symbol eines Ordners abgelegt, wandern sie in diesen Ordner.</p>}
       {inhalt.length === 0 && ordner && <p className="ui-leer">Dieser Ordner ist leer.{sortMode ? "" : " Über „Anpassen“ lassen sich Kacheln hinzufügen."}</p>}
       {inhalt.length > 0 && <SortableGrid key={ordner?.id ?? "oben"} bereich={ordner ? `folder_${ordner.id}` : BEREICH} className="kt-raster" items={inhalt} sortMode={sortMode} />}
-      {addOpen && <KachelHinzufuegen rules={[...rules.values()]} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen} klimaDevs={klimaDevs} valloxDevs={valloxDevs} prusaDevs={prusaDevs} airDevs={airDevs} evccDevs={evccDevs} fuelDevs={fuelDevs} brennstoff={brennstoff} wpVorhanden={wpLive?.vorhanden === true} onAdd={(t) => (ordner ? kachelHinzufuegenInOrdner(t, ordner.id) : kachelHinzufuegen(t))} onClose={() => setAddOpen(false)} />}
+      {addOpen && <KachelHinzufuegen rules={[...rules.values()]} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen} klimaDevs={klimaDevs} valloxDevs={valloxDevs} prusaDevs={prusaDevs} airDevs={airDevs} evccDevs={evccDevs} fuelDevs={fuelDevs} brennstoff={brennstoff} wps={wpLive?.vorhanden ? [wpLive, ...(wpLive.weitere ?? [])] : []} onAdd={(t) => (ordner ? kachelHinzufuegenInOrdner(t, ordner.id) : kachelHinzufuegen(t))} onClose={() => setAddOpen(false)} />}
       {urlaubDialog && urlaub && <UrlaubDialog u={urlaub} onZu={urlaubZu} onFertig={setUrlaub} />}
       {klima?.sourceId && <KlimaDialog geraet={klimaDevs.find((x) => x.sourceId === klima.sourceId)} name={klima.name} onSetzen={(f, v) => setzeKlima(klima.sourceId!, f, v)} onZu={() => setMehrOffen(null)} />}
       {szene && <SzenenEditor key={szene.id} tile={szene} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen}

@@ -9,6 +9,7 @@ import { Blaettern, Hinweisbox, Karte, Kennzahl, Kennzahlen, Legende, Punkt, Sei
 import { ZeitDiagramm, type ZeitLinie } from "./ui/Diagramm";
 import { WAERME_FARBEN } from "./ui/farben";
 import { useZeitraum } from "./ui/zeitraum";
+import { useGeraetewahl } from "./ui/geraetewahl";
 
 // Kennzahlen der Warmwassererzeugung und Temperaturverlauf des Speichers.
 interface WwKpi {
@@ -28,7 +29,7 @@ function lokal(d: Date): string {
 }
 const ms = (s: string) => new Date(s.replace(" ", "T")).getTime();
 
-function Verlauf({ formel }: { formel: string | null }) {
+function Verlauf({ formel, frage }: { formel: string | null; frage: string }) {
   const [spanne, setSpanne] = useState<Spanne>("tag");
   const [offset, setOffset] = useState(0);
   const [d, setD] = useState<{ series: Array<{ key: string; label: string; points: Array<{ t: string; v: number }> }>; aktivitaet: Record<string, Array<{ von: string; bis: string }>> | null; erzeuger: Array<{ id: string; label: string }>; da: boolean } | null>(null);
@@ -46,11 +47,11 @@ function Verlauf({ formel }: { formel: string | null }) {
 
   useEffect(() => {
     let ab = false; setD(null);
-    fetch(`api/warmwasser/verlauf?von=${encodeURIComponent(lokal(von))}&bis=${encodeURIComponent(lokal(bis))}`).then((r) => r.json())
+    fetch(`api/warmwasser/verlauf?von=${encodeURIComponent(lokal(von))}&bis=${encodeURIComponent(lokal(bis))}${frage}`).then((r) => r.json())
       .then((j) => { if (!ab) setD({ series: j.series ?? [], aktivitaet: j.aktivitaet ?? null, erzeuger: j.erzeuger ?? [], da: j.configured !== false }); })
       .catch(() => { if (!ab) setD({ series: [], aktivitaet: null, erzeuger: [], da: true }); });
     return () => { ab = true; };
-  }, [von, bis]);
+  }, [von, bis, frage]);
 
   const linien: ZeitLinie[] = useMemo(() => (d?.series ?? []).map((s) => ({
     id: s.key, label: s.label, farbe: TEMP_FARBEN[s.key] ?? "#4a5c65",
@@ -97,24 +98,24 @@ function Verlauf({ formel }: { formel: string | null }) {
 
 export function WarmwasserPage() {
   const z = useZeitraum(["tag", "monat", "jahr", "frei"], "monat");
-  const [kpi, setKpi] = useState<WwKpi | null>(null);
+  const g = useGeraetewahl("speicher"), [kpi, setKpi] = useState<WwKpi | null>(null);
   const [laden, setLaden] = useState(true);
   const [formel, setFormel] = useState<string | null>(null);
 
-  const lade = useCallback(() => fetch(`api/warmwasser/kpi?von=${z.von}&bis=${z.bis}`).then((r) => (r.ok ? r.json() : null)), [z.von, z.bis]);
+  const lade = useCallback(() => fetch(`api/warmwasser/kpi?von=${z.von}&bis=${z.bis}${g.frage}`).then((r) => (r.ok ? r.json() : null)), [z.von, z.bis, g.frage]);
   useEffect(() => {
     let ab = false; setLaden(true);
     lade().then((d) => { if (!ab) setKpi(d); }).catch(() => { if (!ab) setKpi(null); }).finally(() => { if (!ab) setLaden(false); });
     return () => { ab = true; };
   }, [lade]);
-  useEffect(() => { fetch("api/warmwasser/waermeformel").then((r) => (r.ok ? r.json() : null)).then((d) => setFormel(d?.formel ?? null)).catch(() => {}); }, []);
+  useEffect(() => { fetch(`api/warmwasser/waermeformel?${g.frage.slice(1)}`).then((r) => (r.ok ? r.json() : null)).then((d) => setFormel(d?.formel ?? null)).catch(() => {}); }, [g.frage]);
 
   const sw = kpi?.speicherWaerme;
   const grad = (v: number | null | undefined) => (v == null ? "–" : nf(v, 1));
   const zeilen = kpi?.erzeuger ?? [], mitWaerme = zeilen.some((r) => r.waermeKwh != null), mitKosten = zeilen.some((r) => r.preisCt != null), sp = sw?.speicher, zwei = sw?.tankDown != null;
 
   return (
-    <Seite titel="Warmwasser" info={<>
+    <Seite titel="Warmwasser" aktionen={g.wahl} info={<>
       <p>Oben stehen die aktuellen Werte des Speichers, darunter der Temperaturverlauf und die Auswertung, welcher Erzeuger an wie vielen Tagen Warmwasser bereitet hat.</p>
       <p>Die gespeicherte Wärme ist eine Näherung gegenüber {sp?.bezugC ?? 20} °C. Sie folgt aus dem Inhalt des Speichers und seinen Temperaturen. Bei zwei Fühlern nimmt FLUX dazwischen einen gleichmäßigen Anstieg an.</p>
     </>}>
@@ -126,7 +127,7 @@ export function WarmwasserPage() {
       </Kennzahlen>
       {sp?.herkunft === "alt" && <Hinweisbox>FLUX rechnet noch mit der alten Vorgabe von 289 Litern. Trage unter <a href="#/quellen">Verbindungen</a> beim Warmwasserspeicher Inhalt und Höhe der Fühler ein.</Hinweisbox>}
       {sp?.da && sp.herkunft === "fehlt" && <Hinweisbox>Für die gespeicherte Wärme fehlt der Inhalt des Speichers. Trage ihn unter <a href="#/quellen">Verbindungen</a> beim Warmwasserspeicher ein.</Hinweisbox>}
-      <Verlauf formel={formel} />
+      <Verlauf formel={formel} frage={g.frage} />
       <Karte titel="Erzeugung" rechts={z.wahl}
         info={<><p>An einem Tag können mehrere Erzeuger beteiligt sein, deshalb ergeben die Anteile zusammen nicht 100 %. Strom ist, was das Gerät selbst braucht, bei der Solarthermie also nur die Pumpe und bei Gas oder Öl nur Brenner und Pumpe. Die gelieferte Wärme kennt FLUX mit einem Wärmezähler oder von der Wärmepumpe. Bei der Solarthermie schätzt FLUX sie sonst daraus, wie sich der Speicher erwärmt, während die Pumpe läuft.</p><p>Meldet ein Brennstoffzähler Warmwasserbetrieb, zählt nur der Brennstoff aus dieser Zeit. Die Wärme schätzt FLUX dann aus dem Nutzungsgrad.</p><p>Die Laufzeit zählt FLUX bei Geräten ohne eigene Rückmeldung in ganzen Viertelstunden.</p></>}>
         {kpi && !zeilen.length ? <div className="ui-leer">Noch kein Erzeuger eingetragen. Wähle unter <a href="#/quellen">Verbindungen</a> beim Gerät im Abschnitt „Warmwasser“ aus, was es ist. Beim Brennstoffzähler genügt ein Feld der Art „Ja oder Nein“, das Warmwasserbetrieb meldet.</div> : !kpi ? <div className="ui-leer">{laden ? "Kennzahlen werden berechnet …" : "Für diesen Zeitraum liegen keine Werte vor."}</div> : (

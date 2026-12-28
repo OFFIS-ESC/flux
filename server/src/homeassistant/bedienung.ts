@@ -25,6 +25,7 @@ import { getValloxState, VALLOX_SPEED_MAX, VALLOX_SPEED_MIN, valloxSetPower, val
 import { istSchedulerAktiv, schalteFahrplan } from "../wpScheduler.js";
 import { istBoostAktiv, startWwBoost, stopWwBoost } from "../wwBoost.js";
 import { kennung, type Entitaet } from "./geraete.js";
+import { steuerWp } from "../wpGeraet.js";
 
 type Antwort = { ok: boolean; error?: string };
 export interface Befehl extends Omit<Entitaet, "id" | "zusatz"> {
@@ -107,7 +108,7 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
   const g = kennung(s.id), haltbarS = Math.max(90, takt), ist = (n: string) => getHeishaRawValue(s.id, n);
   const sende = async (set: string, value: number): Promise<Antwort> => { const r = await sendHeishaCommands(s.url ?? "", s.heishaControlEnabled === true, [{ set, value }]); for (const e of r.results) db.addHeishaLog(s.id, `[Home Assistant] ${e.set}`, e.value, e.ok, e.error ?? null); return { ok: r.ok, error: r.error ?? r.results.find((e) => e.error)?.error }; };
   const modus = ist("Operating_Mode_State"), vorlauf = ist("Z1_Heat_Request_Temp"), direkt = vorlauf != null && vorlauf >= 15, [min, max] = direkt ? [20, 60] : [-5, 5], fahrplan = "Der Fahrplan von FLUX überschreibt das beim nächsten Schaltpunkt.", wahr = (n: string) => { const v = ist(n); return v == null ? null : v > 0; };
-  return [
+  const l: Befehl[] = [
     { ...dran, id: `${g}_an`, name: "Wärmepumpe", art: "switch", symbol: "heat-pump", hinweis: fahrplan, wert: wahr("Heatpump_State"), haltbarS, tue: schalter((a) => sende("SetHeatpump", Number(a))) },
     { ...dran, id: `${g}_betriebsart`, name: "Betriebsart", art: "select", symbol: "heat-pump", hinweis: fahrplan, optionen: BETRIEB.map((x) => x[1]), wert: modus == null ? null : nenne(BETRIEB, betriebsart(modus)), haltbarS, tue: auswahl(BETRIEB, (w) => sende("SetOperationMode", w)) },
     { ...dran, id: `${g}_leise`, name: "Flüsterbetrieb", art: "select", symbol: "volume-low", hinweis: fahrplan, optionen: LEISE.map((x) => x[1]), wert: ist("Quiet_Mode_Level") == null ? null : nenne(LEISE, ist("Quiet_Mode_Level")!), haltbarS, tue: auswahl(LEISE, (w) => sende("SetQuietMode", w)) },
@@ -117,6 +118,8 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
     { ...dran, id: `${g}_aufheizziel`, name: "Aufheizen bis", art: "number", symbol: "thermometer-chevron-up", hinweis: "Zieltemperatur für das einmalige Aufheizen aus Home Assistant, ab Werk 50 °C.", einheit: "°C", min: 40, max: 65, schritt: 1, wert: aufheizziel(), tue: zahl(40, 65, (n) => { db.setSettingRaw("haAufheizziel", String(Math.round(n))); return { ok: true }; }) },
     { ...dran, id: `${g}_fahrplan`, name: "Fahrplan", art: "switch", symbol: "calendar-clock", hinweis: "Beim Einschalten gilt sofort der zuletzt fällige Schaltpunkt.", wert: istSchedulerAktiv(), tue: schalter(async (a) => { await schalteFahrplan(a); return { ok: true }; }) },
   ];
+  // Aufheizen und Fahrplan gibt es nur für die eine Wärmepumpe, die FLUX selbst steuert.
+  return steuerWp(sources)?.id === s.id ? l : l.filter((b) => ![`${g}_aufheizen`, `${g}_aufheizziel`, `${g}_fahrplan`].includes(b.id));
 }
 
 // ---- Ausführen ----------------------------------------------------------------

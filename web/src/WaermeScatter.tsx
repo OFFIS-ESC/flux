@@ -11,14 +11,14 @@ import { useZeitraum } from "./ui/zeitraum";
 
 interface Punkt { datum: string; temp: number; waerme: number; strom: number; }
 
-export function WaermeScatter() {
+export function WaermeScatter({ frage = "" }: { frage?: string }) {
   const { von, bis, wahl } = useZeitraum(["saison", "monat"], "saison");
   const [pts, setPts] = useState<Punkt[]>([]);
   useEffect(() => {
     let ab = false;
-    fetch(`api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}`).then((r) => r.json()).then((j) => { if (!ab && j.ok) setPts(j.waermeHeiz ?? []); }).catch(() => {});
+    fetch(`api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}${frage}`).then((r) => r.json()).then((j) => { if (!ab && j.ok) setPts(j.waermeHeiz ?? []); }).catch(() => {});
     return () => { ab = true; };
-  }, [von, bis]);
+  }, [von, bis, frage]);
   const reg = useMemo(() => regression(pts.map((p) => ({ x: p.temp, y: p.waerme }))), [pts]);
   return (
     <Karte titel="Heizwärme und Außentemperatur" zusatz="in kWh je Tag" rechts={<>{wahl}<ChartDownloadButton dateiname="waermemenge-ueber-aussentemperatur" /></>}

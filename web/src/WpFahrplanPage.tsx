@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { SteuerHinweis } from "./ui/geraetewahl";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { WpEmpfehlung } from "./WpEmpfehlung";
 import { Hinweisbox, Karte, Legende, Meldung, Seite, Symbol, Umschalter, Weblinks, Zahlwahl, type Rueckmeldung } from "./ui/Bausteine";
@@ -164,6 +165,7 @@ export function WpFahrplanPage() {
       {!stand ? <Karte><div className="ui-leer">{fehler ? "Der Fahrplan konnte nicht geladen werden." : "Fahrplan wird geladen …"}</div></Karte>
         : !stand.hatQuelle ? <Karte><div className="ui-leer">Es ist keine Wärmepumpe mit HeishaMon eingerichtet. Der Fahrplan setzt eine solche Quelle voraus.</div></Karte> : (
         <>
+          <SteuerHinweis />
           <Karte titel="Wochenfahrplan" rechts={<Umschalter label="Fahrplan" optionen={[{ v: 0, l: "Aus" }, { v: 1, l: "Ein" }]} wert={aktiv ? 1 : 0} disabled={busy || !frei || !darf("bedienen")} onChange={(v) => { if ((v === 1) !== aktiv) schalte(v === 1); }} />}
             info={<p>Heutige Schaltpunkte sind markiert. Beim Einschalten deaktiviert FLUX das Zeitprogramm in der Wärmepumpe, damit sich beide nicht stören. Der senkrechte Strich im Wochenbild zeigt die aktuelle Zeit.</p>}>
             {!frei && <Hinweisbox>Einschalten lässt sich der Fahrplan erst, wenn die Steuerung unter Einstellungen, Verbindungen bei der Wärmepumpe freigeschaltet ist. Bearbeiten geht schon jetzt.</Hinweisbox>}

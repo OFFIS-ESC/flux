@@ -12,6 +12,7 @@ import * as pvanlagen from "../pvanlagen.js";
 import { is42cRole } from "../sources.js";
 import type { ConsumerEntry, HistoryEntry } from "../types.js";
 import { persistWpKpiForDay } from "../wpkpi.js";
+import { speicher } from "../warmwasser.js";
 import { batteryOutHasReturn, batteryOutMeter, energyMetricOf, lastRead, powerOf, sourceStatus } from "./messwerte.js";
 import { evaluateAutomationRules } from "./regelwerk.js";
 import { computeSinks } from "./senken.js";
@@ -686,6 +687,7 @@ function aggregate(): void {
         // Warmwasserspeicher: ein oder zwei °C-Felder (oben, unten). Schweigt der Fühler, gilt der alte Wert nicht weiter.
         const zuletzt = sourceStatus[src.id]?.lastSuccess;
         if (zuletzt != null && Date.now() - zuletzt > Math.max(600_000, 5000 * (src.intervalSec || 60))) break;
+        if (src.id !== speicher(sources).id) break; // die Übersicht zeigt den Hauptspeicher
         tankUp ??= zahlMit(read.display, "oben"); tankDown ??= zahlMit(read.display, "unten");
         break;
       }
@@ -1169,7 +1171,7 @@ export function newDay(resetAnchors = true): void {
   // Fehler dürfen den Tageswechsel nicht blockieren.
   if (initDone && dayReset) {
     try {
-      persistWpKpiForDay(dayReset);
+      for (const id of db.wpIds()) persistWpKpiForDay(dayReset, id);
     } catch (e: any) {
       log.warn("wpkpi", `Aggregation für ${dayReset} fehlgeschlagen: ${e?.message ?? e}`);
     }

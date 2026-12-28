@@ -14,7 +14,7 @@ import { sourceStatus } from "../poller/messwerte.js";
 import { aussenLuft, raumGeraete, raumTemperatur, raumWerte } from "../raeume.js";
 import type { SourceConfig } from "../sources.js";
 import { getValloxState } from "../vallox.js";
-import { erzeuger } from "../warmwasser.js";
+import { waermeerzeuger } from "../warmwasser.js";
 import { mitZweck, zahlMit } from "../zuordnung.js";
 import { aktiv, type Anlage, type Teil } from "./modell.js";
 
@@ -25,7 +25,7 @@ const nf = (v: number, n: number) => v.toLocaleString("de-DE", { minimumFraction
 const AB = 10; // W, darunter gilt ein Gerät als aus
 
 export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen: number | null; raum: number | null } {
-  const alle = getSources(), jetzt = Date.now(), brenn = brennstoffLive(powerOf), erz = erzeuger(alle), out: Record<string, TeilLive> = {};
+  const alle = getSources(), jetzt = Date.now(), brenn = brennstoffLive(powerOf), erz = waermeerzeuger(alle), out: Record<string, TeilLive> = {};
   const antwortet = (q: SourceConfig) => { const t = sourceStatus[q.id]?.lastSuccess; return t != null && jetzt - t < Math.max(180_000, (q.intervalSec ?? 5) * 4000); };
   // Leistung nur, wenn wirklich ein Leistungswert ankommt. powerOf liefert sonst 0, das wäre eine Behauptung.
   const strom = (q: SourceConfig): number | null => { const id = q.powerSourceId || q.id, s = q.powerSourceId ? alle.find((x) => x.id === q.powerSourceId) : q; if (!s || s.enabled === false) return null; const p = getLastRead(id)?.values.power; return p == null || !antwortet(s) ? null : p; };

@@ -9,6 +9,7 @@ import { Karte, Kennzahl, Kennzahlen, Legende, Punkt, Seite, Umschalter, Weblink
 import { BalkenDiagramm, type BalkenReihe, type LinienReihe } from "./ui/Diagramm";
 import { isoLokal, useZeitraum } from "./ui/zeitraum";
 import { WP_FARBEN } from "./ui/farben";
+import { useGeraetewahl } from "./ui/geraetewahl";
 import { CopScatter } from "./CopScatter";
 import { WaermeScatter } from "./WaermeScatter";
 import { AutarkieStrahlung } from "./AutarkieStrahlung";
@@ -72,6 +73,7 @@ function diagramm(k: Groesse, t: MonatTag[]): { zusatz: string; einheit: string;
 
 export function WpAuswertungPage() {
   const z = useZeitraum(["saison", "monat", "woche", "tag", "frei"], "saison");
+  const g = useGeraetewahl("waermepumpe", { alle: true });
   const [kpi, setKpi] = useState<Kpi | null>(null);
   const [laden, setLaden] = useState(true);
   const [groesse, setGroesse] = useState<Groesse>("strom");
@@ -81,10 +83,10 @@ export function WpAuswertungPage() {
 
   useEffect(() => {
     let ab = false; setLaden(true);
-    fetch(`api/waermepumpe/kpi?von=${z.von}&bis=${z.bis}`).then((r) => (r.ok ? r.json() : null))
+    fetch(`api/waermepumpe/kpi?von=${z.von}&bis=${z.bis}${g.frage}`).then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (!ab) setKpi(d); }).catch(() => { if (!ab) setKpi(null); }).finally(() => { if (!ab) setLaden(false); });
     return () => { ab = true; };
-  }, [z.von, z.bis]);
+  }, [z.von, z.bis, g.frage]);
 
   // Das Monatsdiagramm folgt der Auswahl oben, bleibt aber eigenständig blätterbar.
   useEffect(() => {
@@ -94,10 +96,10 @@ export function WpAuswertungPage() {
 
   useEffect(() => {
     let ab = false;
-    fetch(`api/waermepumpe/kpi/monat?month=${chartMonat}`).then((r) => (r.ok ? r.json() : null))
+    fetch(`api/waermepumpe/kpi/monat?month=${chartMonat}${g.frage}`).then((r) => (r.ok ? r.json() : null))
       .then((d) => { if (!ab) setMonat({ m: chartMonat, tage: d?.tage ?? [] }); }).catch(() => { if (!ab) setMonat({ m: chartMonat, tage: [] }); });
     return () => { ab = true; };
-  }, [chartMonat]);
+  }, [chartMonat, g.frage]);
 
   const tage = monat?.m === chartMonat ? monat.tage : null;
   const d = tage ? diagramm(groesse, tage) : null;
@@ -114,10 +116,11 @@ export function WpAuswertungPage() {
   const durchAbtauung = kpi ? Math.min(kpi.takte, 2 * kpi.abtauungen) : 0;
 
   return (
-    <Seite titel="Wärmepumpe Auswertung" aktionen={z.wahl}
+    <Seite titel="Wärmepumpe Auswertung" aktionen={<>{g.wahl}{z.wahl}</>}
       info={<>
         <p>Kennzahlen der Wärmepumpe für den gewählten Zeitraum. Die Tageswerte werden beim Tagesabschluss berechnet und hier zusammengefasst, der laufende Tag kommt live hinzu.</p>
         <p>COP (oder Arbeitszahl) ist die abgegebene Wärme geteilt durch den aufgenommenen Strom. Standby ist die Zeit mit weniger als 20 W Leistungsaufnahme. Der Verbrauch der Heizkreispumpe wird aus dem Volumenstrom berechnet.</p>
+        {g.geraete.length > 1 && <p>Mehrere Wärmepumpen werden unter „Alle“ zusammengezählt. Laufzeiten und Starts sind dann die Summe aller Geräte.</p>}
       </>}>
       {!kpi ? <Karte><div className="ui-leer">{laden ? "Kennzahlen werden berechnet …" : "Für diesen Zeitraum liegen keine Kennzahlen vor."}</div></Karte> : (
         <div className="ui-stapel" style={{ opacity: laden ? 0.55 : 1 }}>
@@ -172,7 +175,7 @@ export function WpAuswertungPage() {
         )}
       </Karte>
 
-      <div className="ui-spalten"><CopScatter /><WaermeScatter /></div>
+      <div className="ui-spalten"><CopScatter frage={g.frage} /><WaermeScatter frage={g.frage} /></div>
       <AutarkieStrahlung />
       <Weblinks roles="heatpump" titel="Weboberfläche der Wärmepumpe" />
     </Seite>

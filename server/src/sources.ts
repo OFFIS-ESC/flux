@@ -194,7 +194,7 @@ export function pumpeLeistungW(flowLMin: number, kennlinie?: Array<{ lMin: numbe
   return last.watt;
 }
 
-export type WwArt = "wp" | "heizstab" | "solar" | "gas" | "oel" | "fernwaerme" | "sonstig";
+export type WwArt = "wp" | "heizstab" | "solar" | "gas" | "oel" | "fernwaerme" | "sonstig" | "dle" | "direkt"; // die letzten beiden nur aus dem Anlagenmodell
 export interface SourceConfig {
   id: string; // eindeutige ID (stabil, für DB-Anker)
   label: string; // Anzeigename

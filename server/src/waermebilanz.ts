@@ -8,8 +8,8 @@ import { alleTage, brennstoffZaehler, nutzungsgrad, tageskosten, tagIso, waermep
 import { bezugspreisVS, computeTagesKosten, einspeiseVerguetungVS, preisAm } from "./costs.js";
 import { kannSchaetzen, solarWaermeTag } from "./solarwaerme.js";
 import type { SourceConfig } from "./sources.js";
-import { ARTEN, erzeuger } from "./warmwasser.js";
-import { aggregateWpKpiRaw } from "./wpkpi.js";
+import { ARTEN, REIN_ELEKTRISCH, waermeerzeuger } from "./warmwasser.js";
+import { aggregateWpKpiRaw, wpAuswahl } from "./wpkpi.js";
 
 const CO2_NETZ_ERSATZ = 380; // g/kWh, wenn für den Tag keine Netzdaten vorliegen
 
@@ -58,7 +58,7 @@ export function waermebilanz(von: string, bis: string, quellen: SourceConfig[] =
     const mit = x.tage.filter((t) => t.kosten != null && t.waerme != null), w = mit.reduce((n, t) => n + t.waerme!, 0);
     zeilen.push({ ...x, ein: s((t) => t.ein), menge: s((t) => t.menge), waerme: teil((t) => t.waerme), ww: teil((t) => t.ww), kosten: teil((t) => t.kosten), grund: s((t) => t.grund), bonus: s((t) => t.bonus), wartung: (wartungJahr * x.tage.length) / 365, co2Kg: s((t) => t.co2Kg), netzKwh: s((t) => t.netzKwh), netzKosten: s((t) => t.netzKosten), eigenKwh: s((t) => t.eigenKwh), eigenKosten: s((t) => t.eigenKosten), preisCt: w > 0.5 ? (100 * mit.reduce((n, t) => n + t.kosten!, 0)) / w : null });
   };
-  const leer = { netzKwh: 0, netzKosten: 0, eigenKwh: 0, eigenKosten: 0 }, erz = erzeuger(quellen);
+  const leer = { netzKwh: 0, netzKosten: 0, eigenKwh: 0, eigenKosten: 0 }, erz = waermeerzeuger(quellen);
 
   for (const z of zaehler) {
     const gem = z.art !== "fernwaerme" && z.src.bsErzeuger && erz.find((e) => e.id === z.src.bsErzeuger)?.mitWaerme ? waermeJeTag(z.src.bsErzeuger) : null, grad = nutzungsgrad(z);
@@ -68,12 +68,12 @@ export function waermebilanz(von: string, bis: string, quellen: SourceConfig[] =
   // Elektrische Erzeuger und Solarthermie. Der Kessel eines Zählers steckt schon oben.
   const kessel = new Set(zaehler.map((z) => z.src.bsErzeuger).filter(Boolean)), andere = erz.filter((e) => !kessel.has(e.id) && !["gas", "oel", "fernwaerme"].includes(e.art) && e.aktiv), strom = stromJeTag(andere.map((e) => e.id), von, bis);
   for (const e of andere) {
-    const kpi = e.ueberModus ? new Map(aggregateWpKpiRaw(von, bis < heute ? bis : heute).map((r) => [r.tag, r])) : null, gem = e.mitWaerme ? waermeJeTag(e.id) : null, sonne = kannSchaetzen(e), tage: TagWerte[] = [];
+    const kpi = e.ueberModus ? new Map(aggregateWpKpiRaw(von, bis < heute ? bis : heute, e.id).map((r) => [r.tag, r])) : null, gem = e.mitWaerme ? waermeJeTag(e.id) : null, sonne = kannSchaetzen(e), tage: TagWerte[] = [];
     for (const [tag, x] of strom.get(e.id)!) {
       const k = kpi?.get(tag); let anteil = 1, waerme: number | null = null, ww: number | null = null;
       if (kpi) { // Strom fürs Kühlen gehört nicht zur Wärme
         anteil = k && k.energieKwh > 0 ? Math.max(0, 1 - (k.energieKuehlKwh ?? 0) / k.energieKwh) : 1; waerme = k ? k.waermeKwh : 0; ww = k ? k.waermeWwKwh ?? 0 : 0;
-      } else { waerme = gem ? gem.get(tag) ?? 0 : e.art === "heizstab" ? x.kwh : sonne ? solarWaermeTag(e, tag, heute) : null; ww = e.auchHeizung ? null : waerme; }
+      } else { waerme = gem ? gem.get(tag) ?? 0 : REIN_ELEKTRISCH.includes(e.art) ? x.kwh : sonne ? solarWaermeTag(e, tag, heute) : null; ww = !e.warmwasser ? 0 : e.auchHeizung ? null : waerme; }
       tage.push({ tag, ein: x.kwh * anteil, menge: x.kwh * anteil, waerme, ww, kosten: (x.netzKosten + x.eigenKosten) * anteil, grund: 0, bonus: 0, co2Kg: x.co2Kg * anteil, netzKwh: x.netzKwh * anteil, netzKosten: x.netzKosten * anteil, eigenKwh: x.eigenKwh * anteil, eigenKosten: x.eigenKosten * anteil });
     }
     while (tage.length && tage[0].ein <= 0 && !(tage[0].waerme! > 0)) tage.shift(); // vor der ersten Aufzeichnung
@@ -104,7 +104,7 @@ export function energiekosten(von: string, bis: string): { strom: number; vergue
 // Außentemperatur, denn eine Regel soll entscheiden, bevor die Wärmepumpe läuft.
 export interface Preisvergleich { wp: number | null; brennstoff: number | null; vorteil: number | null; arbeitszahl: number | null }
 export function arbeitszahlBei(aussen: number | null, heute = tagIso(new Date())): number | null {
-  const r = db.getWpKpiRange(alleTage(heute, heute)[0].replace(/^\d{4}/, (j) => String(Number(j) - 1)), heute).filter((x) => x.waermeHeizKwh > 2 && x.energieHeizKwh > 0.5), nah = aussen == null ? [] : r.filter((x) => (x.aussenTempHeiz ?? x.aussenTempTag) != null && Math.abs((x.aussenTempHeiz ?? x.aussenTempTag)! - aussen) <= 3), l = nah.length >= 3 ? nah : r.slice(-30);
+  const seit = alleTage(heute, heute)[0].replace(/^\d{4}/, (j) => String(Number(j) - 1)), r = wpAuswahl().flatMap((id) => db.getWpKpiRange(seit, heute, id)).sort((x, y) => x.tag.localeCompare(y.tag)).filter((x) => x.waermeHeizKwh > 2 && x.energieHeizKwh > 0.5), nah = aussen == null ? [] : r.filter((x) => (x.aussenTempHeiz ?? x.aussenTempTag) != null && Math.abs((x.aussenTempHeiz ?? x.aussenTempTag)! - aussen) <= 3), l = nah.length >= 3 ? nah : r.slice(-30);
   const w = l.reduce((n, x) => n + x.waermeHeizKwh, 0), e = l.reduce((n, x) => n + x.energieHeizKwh, 0); return l.length >= 3 && e > 0 ? w / e : null;
 }
 let vglCache: { ts: number; b: number | null; az: number | null; aussen: number | null } | null = null;

@@ -9,6 +9,8 @@ import * as db from "../db.js";
 import { getSources } from "../poller.js";
 import * as pvanlagen from "../pvanlagen.js";
 import { getSteuerParams } from "../steuerempfehlung.js";
+import { steuerWp } from "../wpGeraet.js";
+import { wpAuswahl, wpKpiJeTag } from "../wpkpi.js";
 import { holeWetterKonfiguriert } from "./photovoltaik.js";
 
 // --- Steuerungsempfehlung (optimales Laufzeitfenster aus Temp + PV-Prognose) ---
@@ -191,8 +193,7 @@ export async function sammleSteuerDaten(tarifWahl?: string): Promise<{
   // Temperatur steigende COP korrekt berücksichtigt wird. Fehlen die Regressionsdaten
   // (zu wenige Tage aufgezeichnet), greift der bisherige kWh-Regressions-Fallback.
   const sp2 = getSteuerParams();
-  const waermeReg = schaetzeWaermeRegression();
-  const copReg = schaetzeCopRegression();
+  const ids = steuerIds(), waermeReg = schaetzeWaermeRegression(ids), copReg = schaetzeCopRegression(ids);
   const laufzeitByTag: Record<string, number> = {};
   for (const t of tageStr) {
     const vorhanden = tempByTagH[t].filter((x): x is number => typeof x === "number");
@@ -214,12 +215,15 @@ export async function sammleSteuerDaten(tarifWahl?: string): Promise<{
 
 // Lineare COP(T)-Regression aus der Heiz-COP-Historie (Scatter-Daten). Liefert
 // {a,b} mit COP ≈ a·T + b, oder null wenn zu wenige Datenpunkte.
-export function schaetzeCopRegression(): { a: number; b: number } | null {
+// Fahrplan und Empfehlung gelten für die Wärmepumpe, die FLUX steuern kann. Zwei Geräte haben verschiedene Arbeitszahlen.
+export const steuerIds = (): Array<string | null> => { const s = steuerWp(getSources()); return s ? [s.id] : wpAuswahl(); };
+const tageVon = (von: string, bis: string, ids: Array<string | null>) => wpKpiJeTag(von, bis, ids, (a, b, id) => db.getWpKpiRange(a, b, id)) as any[];
+export function schaetzeCopRegression(ids = steuerIds()): { a: number; b: number } | null {
   const pad = (n: number) => String(n).padStart(2, "0");
   const heute = new Date();
   const von = new Date(heute.getTime() - 120 * 24 * 3600 * 1000);
   const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const rows = db.getWpKpiRange(iso(von), iso(heute)) as any[];
+  const rows = tageVon(iso(von), iso(heute), ids);
   const pts: Array<{ x: number; y: number }> = [];
   for (const r of rows) {
     if (r.aussenTempHeiz != null && r.energieHeizKwh > 0 && r.waermeHeizKwh > 0) {
@@ -290,12 +294,12 @@ export function autarkieFuerStunde(m: AutarkieModell, solarW: number | null): nu
 }
 // Lineare Regression der Tages-Heizwärme (kWh) über die ØTages-Außentemperatur, aus
 // den Tagesdaten der letzten 120 Tage. Liefert {a,b} mit Heizwärme ≈ a·T + b.
-export function schaetzeWaermeRegression(): { a: number; b: number } | null {
+export function schaetzeWaermeRegression(ids = wpAuswahl()): { a: number; b: number } | null {
   const pad = (n: number) => String(n).padStart(2, "0");
   const heute = new Date();
   const von = new Date(heute.getTime() - 120 * 24 * 3600 * 1000);
   const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const rows = db.getWpKpiRange(iso(von), iso(heute)) as any[];
+  const rows = tageVon(iso(von), iso(heute), ids);
   const pts: Array<{ x: number; y: number }> = [];
   for (const r of rows) {
     if (r.aussenTempTag != null && r.waermeHeizKwh > 0) pts.push({ x: r.aussenTempTag, y: r.waermeHeizKwh });

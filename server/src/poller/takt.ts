@@ -108,7 +108,7 @@ async function pollSource(id: string): Promise<void> {
         // die verzerrende anteilige Aufteilung nach Laufzeit.
         const pEl = powerOf(src.id);
         if (typeof pEl === "number" && !Number.isNaN(pEl)) series["_ElektrischW"] = pEl;
-        db.saveWpData(nowSecondsIso(), series);
+        db.saveDeviceDataSmart(src.id, nowSecondsIso(), series);
       }
       // ZUSÄTZLICH: in persistLabels frei ausgewählte Datenpunkte flexibel in
       // device_data speichern (über die festen KPI-Pflichtfelder hinaus). So kann
@@ -185,6 +185,7 @@ async function pollSource(id: string): Promise<void> {
           nowSecondsIso(),
           up != null && !Number.isNaN(up) ? up : null,
           down != null && !Number.isNaN(down) ? down : null,
+          src.id,
         );
       }
     }

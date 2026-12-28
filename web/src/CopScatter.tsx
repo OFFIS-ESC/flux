@@ -12,7 +12,7 @@ import { useZeitraum } from "./ui/zeitraum";
 interface Punkt { datum: string; temp: number; cop: number; strom: number; waerme: number; }
 const datum = (d: string) => d.split("-").reverse().join(".");
 
-export function CopScatter() {
+export function CopScatter({ frage = "" }: { frage?: string }) {
   const { von, bis, wahl } = useZeitraum(["saison", "monat"], "saison");
   const [heiz, setHeiz] = useState<Punkt[]>([]);
   const [ww, setWw] = useState<Punkt[]>([]);
@@ -20,11 +20,11 @@ export function CopScatter() {
 
   useEffect(() => {
     let ab = false;
-    fetch(`api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}`).then((r) => r.json()).then((j) => {
+    fetch(`api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}${frage}`).then((r) => r.json()).then((j) => {
       if (!ab && j.ok) { setHeiz(j.heiz ?? []); setWw(j.ww ?? []); }
     }).catch(() => {});
     return () => { ab = true; };
-  }, [von, bis]);
+  }, [von, bis, frage]);
 
   const reihen = useMemo(() => [
     { id: "heiz", label: "Heizen", farbe: WP_FARBEN.heizen as string, daten: heiz },
