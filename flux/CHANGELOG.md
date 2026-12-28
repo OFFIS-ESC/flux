@@ -1,3 +1,10 @@
+## 806
+
+- Heizlast: Der gemessene Verlustwert und die Heizgrenze kommen jetzt von jeder Heizung mit Messwerten, auch Gas, Öl, Pellets, Holz, Fernwärme und elektrischer Direktheizung. Mehrere Heizungen werden addiert
+- Heizlast: Bei Ablesungen von Hand zählen die Zeiträume dazwischen
+- Heizlast: „Womit gerechnet wird“ nennt die Herkunft der Heizwärme und Geräte, die ohne Messwerte mitheizen
+- Kälteste Tage und Wärmebilanz funktionieren auch ohne eigenen Außenfühler, dann mit den Wetterdaten
+
 ## 805
 
 - Netzsteuerung: Steuerbare Geräte und zugesicherte Mindestleistung kommen aus Gebäude & Anlagen, dort sind sie bei der Steuerbox angekreuzt
@@ -60,11 +67,4 @@
 - Heizlast: FLUX zeigt für jeden Raum, welche Vorlauftemperatur seine Fußbodenheizung oder seine Heizkörper am kältesten Tag brauchen und welcher Raum den Vorlauf bestimmt
 - Durchfluss je Raum und je Rohrschleife als Anhaltspunkt für die Durchflussregler am Verteiler
 - Nötige Vorlauftemperatur bei verschiedenen Außentemperaturen, auch nach dem gemessenen Verlustwert, neben der eingestellten Heizkurve der Wärmepumpe
-
-## 796
-
-- Gebäudehülle erfassen: Unter „Gebäude & Anlagen“ legst du beim Haus Aufbauten für Wand, Fenster, Dach und Boden mit U-Wert an. FLUX schlägt übliche Werte zum Baualter vor, übernommen werden sie erst auf Klick
-- Räume haben jetzt Außenflächen: Himmelsrichtungen antippen, Fenster und Türen an ihre Wand setzen, Boden und Dach ergänzen. Eine Übersicht zeigt die Flächen je Himmelsrichtung
-- Neue Seite „Heizlast“ unter Wärme: Wärmebedarf jedes Raums am kältesten Tag, aufgeteilt nach Wänden, Fenstern, Boden, Dach und Lüftung, dazu der Vergleich mit dem gemessenen Verlustwert des Hauses
-- Die Außentemperatur dafür schätzt FLUX aus 20 Jahren Wetterdaten am Standort (Open-Meteo), ein eigener Wert geht vor
 
