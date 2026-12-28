@@ -279,7 +279,6 @@ export interface SourceStatus {
   role: string; // Rolle (grid/pv/batteryOut/batteryIn/consumer/helper/info)
   deviceType?: string; // bei consumer: car/heater/heatpump/climate/generic
   heishamon?: boolean; // Wärmepumpe, die FLUX steuern kann
-  mitPv?: boolean; // simulierter Netzanschluss mit PV
   wwArt?: string; // Warmwassererzeuger, falls ausdrücklich gewählt
   mitWarmwasser?: boolean; // Brennstoffzähler, der Warmwasserbetrieb meldet
   mitWpBild?: boolean; // Wärmepumpe mit Werten aus dem Inneren, etwa Vorlauf oder Verdichter

@@ -30,20 +30,11 @@ const BUILTIN_NAMES = Object.keys(builtinProfiles);
 // Benutzerdefinierte (hochgeladene) Profile – zur Laufzeit gesetzt (aus DB).
 let customProfiles: AllProfiles = {};
 
-// Erzeugungsprofile (auf 1 kWp normiert, kWh je Viertelstunde bei 1 kWp).
-// Gleiche Datenstruktur wie Lastprofile, aber eigene Verwaltung/Skalierung.
-let genProfiles: AllProfiles = {};
-
 export const DEFAULT_EMU_PROFILE = "H25";
 
 // Benutzerprofile injizieren (wird beim Start und nach Upload/Löschen gerufen).
 export function setCustomProfiles(p: AllProfiles): void {
   customProfiles = p ?? {};
-}
-
-// Erzeugungsprofile injizieren (Start + nach Upload/Löschen).
-export function setGenProfiles(p: AllProfiles): void {
-  genProfiles = p ?? {};
 }
 
 // Liste aller verfügbaren Profilnamen mit Quelle (eingebaut/benutzerdefiniert).
@@ -53,47 +44,6 @@ export function listProfiles(): Array<{ name: string; builtin: boolean }> {
     if (!BUILTIN_NAMES.includes(n)) out.push({ name: n, builtin: false });
   }
   return out;
-}
-
-// Liste der Erzeugungsprofile. Es gibt (noch) keine eingebauten Profile.
-export function listGenProfiles(): Array<{ name: string; builtin: boolean }> {
-  return Object.keys(genProfiles).map((n) => ({ name: n, builtin: false }));
-}
-
-// Rohes Erzeugungs-Monatsprofil (für Visualisierung/Download).
-export function getGenProfileData(name: string): MonatsProfil | null {
-  return name in genProfiles ? genProfiles[name] : null;
-}
-
-// Erzeugungsleistung (W) jetzt, skaliert auf die Anlagengröße kwp. Die Profile
-// sind auf 1 kWp normiert (kWh je Viertelstunde bei 1 kWp), daher genügt die
-// lineare Multiplikation mit kwp – KEINE Jahresnormierung wie beim Lastprofil.
-export function genPowerNow(
-  profilName: string,
-  kwp: number,
-  now = new Date()
-): number {
-  const prof = genProfiles[profilName];
-  if (!prof) return 0;
-  const slot = now.getHours() * 4 + Math.floor(now.getMinutes() / 15);
-  const arr = prof[String(now.getMonth() + 1)][tagestyp(now)];
-  const raw = arr[Math.max(0, Math.min(95, slot))];
-  const kwh = raw * (kwp || 0);
-  return (kwh / 0.25) * 1000;
-}
-
-// Erzeugungs-Tagesgang (96 Viertelstundenwerte in kWh) für die Visualisierung
-// auf der Erzeugerprofil-Seite, skaliert auf kwp.
-export function genDayProfile(
-  profilName: string,
-  kwp: number,
-  d: Date
-): { tagestyp: Tagestyp; values: number[] } {
-  const prof = genProfiles[profilName];
-  const t = tagestyp(d);
-  if (!prof) return { tagestyp: t, values: new Array(96).fill(0) };
-  const arr = prof[String(d.getMonth() + 1)][t];
-  return { tagestyp: t, values: arr.map((v) => v * (kwp || 0)) };
 }
 
 // Rohes Monatsprofil (für Visualisierung/Download).
@@ -252,94 +202,6 @@ function emuMeterReadingSigned(
   return sum * Math.abs(scale);
 }
 
-// ============================================================================
-//  EIGENHAUSHALT-EMULATION (Rolle "gridEmu")
-//  Netto-Netzleistung = Lastprofil (skaliert auf jahresverbrauch) minus
-//  Erzeugungsprofil (skaliert auf kwp). Positiv = Netzbezug, negativ =
-//  Einspeisung. Liefert Momentanleistung und kumulierte Netto-Zählerstände.
-// ============================================================================
-
-// Skalierter Last-Slotwert (kWh je Viertelstunde) am gegebenen Tag/Slot.
-function lastSlotKwh(profilName: string, jahresverbrauchKWh: number, d: Date, slot: number): number {
-  const prof = profilOf(profilName);
-  const arr = prof[String(d.getMonth() + 1)][tagestyp(d)];
-  const raw = arr[Math.max(0, Math.min(95, slot))];
-  const scale = jahresverbrauchKWh / rohsumme(profilName, prof, d.getFullYear());
-  return raw * scale;
-}
-
-// Skalierter Erzeugungs-Slotwert (kWh je Viertelstunde) am gegebenen Tag/Slot.
-// Profile sind auf 1 kWp normiert -> lineare Skalierung mit kwp.
-function genSlotKwh(genName: string | undefined, kwp: number, d: Date, slot: number): number {
-  if (!genName) return 0;
-  const prof = genProfiles[genName];
-  if (!prof) return 0;
-  const arr = prof[String(d.getMonth() + 1)][tagestyp(d)];
-  const raw = arr[Math.max(0, Math.min(95, slot))];
-  return raw * (kwp || 0);
-}
-
-// Momentane Netto-Netzleistung (W): +Bezug / -Einspeisung.
-export function gridEmuPowerNow(
-  lastProfil: string,
-  jahresverbrauchKWh: number,
-  genProfil: string | undefined,
-  kwp: number,
-  now = new Date()
-): number {
-  const slot = now.getHours() * 4 + Math.floor(now.getMinutes() / 15);
-  const nettoKwh =
-    lastSlotKwh(lastProfil, jahresverbrauchKWh, now, slot) -
-    genSlotKwh(genProfil, kwp, now, slot);
-  return (nettoKwh / 0.25) * 1000;
-}
-
-// Kumulierter Netto-Zählerstand seit Jahresbeginn. which="in": Summe der
-// positiven Netto-Slots (Netzbezug), which="out": Summe der Beträge negativer
-// Netto-Slots (Einspeisung). Laufende Viertelstunde anteilig interpoliert.
-function gridEmuMeterSigned(
-  lastProfil: string,
-  jahresverbrauchKWh: number,
-  genProfil: string | undefined,
-  kwp: number,
-  now: Date,
-  which: "in" | "out"
-): number {
-  const year = now.getFullYear();
-  const take = (v: number) => (which === "in" ? Math.max(0, v) : Math.max(0, -v));
-  const netto = (d: Date, slot: number) =>
-    lastSlotKwh(lastProfil, jahresverbrauchKWh, d, slot) - genSlotKwh(genProfil, kwp, d, slot);
-  let sum = 0;
-  const d = new Date(year, 0, 1);
-  while (
-    d.getMonth() < now.getMonth() ||
-    (d.getMonth() === now.getMonth() && d.getDate() < now.getDate())
-  ) {
-    for (let i = 0; i < 96; i++) sum += take(netto(d, i));
-    d.setDate(d.getDate() + 1);
-  }
-  const slotNow = now.getHours() * 4 + Math.floor(now.getMinutes() / 15);
-  for (let i = 0; i < slotNow && i < 96; i++) sum += take(netto(now, i));
-  if (slotNow < 96) {
-    const secsIntoSlot =
-      (now.getMinutes() % 15) * 60 + now.getSeconds() + now.getMilliseconds() / 1000;
-    const frac = Math.min(1, secsIntoSlot / (15 * 60));
-    sum += take(netto(now, slotNow)) * frac;
-  }
-  return sum;
-}
-
-export function gridEmuMeterIn(
-  lastProfil: string, jahresverbrauchKWh: number, genProfil: string | undefined, kwp: number, now = new Date()
-): number {
-  return gridEmuMeterSigned(lastProfil, jahresverbrauchKWh, genProfil, kwp, now, "in");
-}
-export function gridEmuMeterOut(
-  lastProfil: string, jahresverbrauchKWh: number, genProfil: string | undefined, kwp: number, now = new Date()
-): number {
-  return gridEmuMeterSigned(lastProfil, jahresverbrauchKWh, genProfil, kwp, now, "out");
-}
-
 // Lastgang (96 Viertelstundenwerte in kWh) eines konkreten Tages, skaliert auf
 // den Jahresverbrauch. Für die Visualisierung auf der Lastprofil-Seite.
 export function dayProfile(
@@ -464,13 +326,6 @@ export function profileToCsv(name: string): string | null {
   const prof = getProfileData(name);
   if (!prof) return null;
   return profToCsv(name, prof, "Lastprofil");
-}
-
-// CSV-Export eines Erzeugungsprofils (auf 1 kWp normiert).
-export function genProfileToCsv(name: string): string | null {
-  const prof = getGenProfileData(name);
-  if (!prof) return null;
-  return profToCsv(name, prof, "Erzeugungsprofil (1 kWp)");
 }
 
 function profToCsv(name: string, prof: MonatsProfil, art: string): string {

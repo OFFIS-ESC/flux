@@ -197,7 +197,7 @@ Hardware verifiziert werden.
 - Detektoren: Ausfall von Geräten, schwacher PV-Strang, Netzbezug trotz vollem Speicher,
   Verbrauchs-Baseline (lernt üblichen Tagesverbrauch je Verbraucher),
   Urlaubs-Überwachung
-- Urlaubsmodus mit eigener Seite und Kachel, planbar und mit letztem Tag, als Bedingung in Regeln nutzbar. Schnittstelle: `GET/POST /api/urlaub`, `POST /api/urlaub/schalten`, `POST /api/urlaub/regel-abloesen`. Erkennt Abwesenheits-Auffälligkeiten
+- Urlaubsmodus mit eigener Seite und Kachel, planbar auf die Minute, Wasser ab dem ersten Liter, als Bedingung in Regeln nutzbar. Schnittstelle: `GET/POST /api/urlaub`, `POST /api/urlaub/schalten`, `POST /api/urlaub/regel-abloesen`. Erkennt Abwesenheits-Auffälligkeiten
   über ausgewählte Verbraucher, Wasserabgabe sowie Hue-Leuchten und
   -Bewegungsmelder (präzise Anwesenheitserkennung)
 - Transparenz: einsehbarer gelernter Normalzustand je Gerät mit Verlaufsgrafik
@@ -363,7 +363,8 @@ Hardware verifiziert werden.
 - Messwerte je Gerät: was gemessen, geschätzt oder offen ist, wofür FLUX den Wert braucht und woher er kommt
 - Auswertungen rechnen mit der bestätigten Anlage: wer Heizung und Warmwasser versorgt, welcher Speicher geladen wird
 - Mehrere Wärmepumpen und Speicher, jedes Gerät für sich und alle Wärmepumpen zusammen
-- Vorschläge für Verbindungen ohne Gerät, auch für abgeschaltete, mit allen zugehörigen Verbindungen
+- Haus und Räume mit Geschoss, Größe und Heizflächen (Fußbodenheizung, Heizkörper mit Typ und Maßen)
+- Vorschläge für Quellen ohne Gerät, auch für abgeschaltete, mit allen zugehörigen Quellen
 - Wasserzähler in der Abfrage und im Wärmeschema
 - Räume aus der Raumliste, Homematic, Hue und Home Assistant übernehmen, mit Thermostaten, Fühlern und Stellventilen
 - Temperatur, Sollwert und Ventilöffnung je Raum im Wärmeschema und in den Liveansichten von Wärmepumpe und Gasheizung
@@ -371,11 +372,11 @@ Hardware verifiziert werden.
 - Häuser ohne Zentralheizung: Infrarot, Nachtspeicher, elektrische Fußbodenheizung, Klimaanlage, Ofen
 - Jeder Wärmeerzeuger kombinierbar mit Klimaanlage, Ofen, Direktheizung, Durchlauferhitzer, Speicher, Solarthermie, Heizstab, Puffer, Heizflächen und Räumen, Solarthermie auch zur Heizungsunterstützung, zum Ausprobieren im Einrichtungsassistenten
 - Einzelne Werte aus Home Assistant als Ergänzung zu Geräten mit eigener Anbindung (HeishaMon, HTTP, MQTT)
-- Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Verbindungen bringen Rolle und Gerätetyp mit
+- Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Quellen bringen Rolle und Gerätetyp mit
 
 ## Quellen, Senken, PV-Anlagen (Einstellungen)
 
-- Seite „Verbindungen“: Quellen nach den Geräten der Anlage gegliedert, mit Suche; je Rolle nur die nötigen Eingaben
+- Seite „Quellen“: nach den Geräten der Anlage gegliedert, mit Suche; je Rolle nur die nötigen Eingaben
 - Änderungen gelten erst nach „Speichern“, mit Rückfrage beim Verlassen der Seite
   und bei zwischenzeitlicher Änderung an anderer Stelle
 - Passwörter, Token und Schlüssel sind verdeckt und lassen sich einblenden

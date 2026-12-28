@@ -36,8 +36,11 @@ test("Verbrauch: Ausreißer und Stillstand erkannt, unregelmäßige Geräte ausg
   A.tickAnomalie(ctx(1, { verbraucher, abgeschlossenerTag: "2026-05-11" })); assert.deepEqual(aktiv(1).sort(), ["verbrauch-baseline kuehl", "verbrauch-baseline pumpe"]);
 });
 test("Urlaub: überwacht nur im Zeitraum und nur, was ausgewählt ist", () => {
-  const u = { urlaubStart: "2026-06-09", urlaubEnde: "2026-06-12", ueberwachteVerbraucher: ["tv"], ueberwacheWasser: true, ueberwachteHue: ["m1"] }, c = { verbraucherLeistung: { tv: 80, herd: 2000 }, wasserFliesst: true, hueGeraete: [{ serviceId: "m1", name: "Flur", kind: "motion", motion: true }] };
-  setze("urlaub", u); A.tickAnomalie(ctx(0, c)); A.tickAnomalie(ctx(11, c)); assert.deepEqual(aktiv(11).sort(), ["urlaub hue:m1", "urlaub tv", "urlaub wasser"]); A.tickAnomalie(ctx(12, { ...c, heuteDatum: "2026-06-13" })); assert.deepEqual(aktiv(12), [], "nach dem Urlaub Schluss");
+  const u = { urlaubStart: "2026-06-09", urlaubEnde: "2026-06-12", ueberwachteVerbraucher: ["tv"], ueberwacheWasser: true, ueberwachteHue: ["m1"] }, c = { verbraucherLeistung: { tv: 80, herd: 2000 }, hueGeraete: [{ serviceId: "m1", name: "Flur", kind: "motion", motion: true }] };
+  setze("urlaub", u); const w = (min: number, liter: number) => ({ ...c, wasser: { zuletztMs: T0 + min * MIN, liter } });
+  A.tickAnomalie(ctx(0, w(-1, 40))); assert.deepEqual(aktiv(0), ["urlaub hue:m1"], "Bewegung sofort, Wasser von vor dem Urlaub nicht, Geräte erst nach zehn Minuten");
+  A.tickAnomalie(ctx(1, w(0.5, 1))); assert.deepEqual(aktiv(1).sort(), ["urlaub hue:m1", "urlaub wasser"], "schon der erste Liter"); assert.match(A.getAnomalieStatus(T0 + MIN).aktiv.find((x) => x.objektId === "wasser")!.detail, /bisher 1 Liter/);
+  A.tickAnomalie(ctx(11, w(10.5, 9))); assert.deepEqual(aktiv(11).sort(), ["urlaub hue:m1", "urlaub tv", "urlaub wasser"]); setze("urlaub", { ...u, urlaubEnde: "2026-06-09" }); A.tickAnomalie(ctx(12 + 5 * 1440, c)); assert.deepEqual(aktiv(12 + 5 * 1440), [], "nach dem Urlaub Schluss");
 });
 test("Rückmeldungen: quittieren unterdrückt, wiederholter Fehlalarm führt zu einem Vorschlag", () => {
   setze("source-offline"); const q = (min: number, weg: boolean) => A.tickAnomalie(ctx(min, { quellen: [{ id: "laut", label: "Laut", role: "info", intervalSec: 5, enabled: true, lastSuccess: weg ? T0 - 100 * MIN : T0 + min * MIN }] }));

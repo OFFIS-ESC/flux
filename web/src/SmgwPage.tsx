@@ -27,7 +27,7 @@ function QuelleKarte({ q, laden, melde }: { q: Quelle; laden: () => void; melde:
   };
   return (
     <Karte titel={q.label} zusatz={`${VARIANTE[q.variant] ?? q.variant}${q.host ? `, ${q.host}` : ""}`} rechts={<><span className={`ui-marke${q.enabled && s?.ok ? " an" : ""}`}>{!q.enabled ? "deaktiviert" : !s ? "noch kein Abruf" : s.ok ? "verbunden" : "nicht verbunden"}</span><button type="button" className="ui-btn" disabled={laeuft || !q.enabled} onClick={abrufen}>{laeuft ? "Ruft ab …" : "Jetzt abrufen"}</button></>}>
-      {!q.enabled ? <div className="ui-leer">FLUX fragt das Gateway gerade nicht ab. Schalte die Verbindung unter <a href="#/quellen">Verbindungen</a> ein, dann erscheinen hier die Werte.</div> : !s ? <div className="ui-leer">Es wurden noch keine Werte gelesen.{!q.host && " Bei der Quelle ist noch keine Adresse des Gateways eingetragen."}</div>
+      {!q.enabled ? <div className="ui-leer">FLUX fragt das Gateway gerade nicht ab. Schalte die Quelle unter <a href="#/quellen">Quellen</a> ein, dann erscheinen hier die Werte.</div> : !s ? <div className="ui-leer">Es wurden noch keine Werte gelesen.{!q.host && " Bei der Quelle ist noch keine Adresse des Gateways eingetragen."}</div>
         : !s.ok ? <Hinweisbox art="fehler">Der letzte Abruf ist fehlgeschlagen{s.error ? `: ${s.error}` : "."}</Hinweisbox> : (
         <>
           <Kennzahlen>
@@ -66,9 +66,9 @@ export function SmgwPage() {
   return (
     <Seite titel="Smart Meter Gateway" info={<>
       <p>FLUX liest das Gateway über die lokale Kundenschnittstelle (HAN) nach BSI TR-03109-1. Zu sehen ist alles, was es dort bereitstellt.</p>
-      <p>Adresse und Zugangsdaten erhältst du vom Messstellenbetreiber. Eingetragen werden sie unter Einstellungen, Verbindungen.</p>
+      <p>Adresse und Zugangsdaten erhältst du vom Messstellenbetreiber. Eingetragen werden sie unter Einstellungen, Quellen.</p>
     </>}>
-      {!d ? <Karte><div className="ui-leer">{fehler ? "Die Werte konnten nicht geladen werden." : "Wird geladen …"}</div></Karte> : d.quellen.length === 0 ? <Karte><div className="ui-leer">Es ist kein Smart Meter Gateway eingerichtet. Lege unter Einstellungen, Verbindungen eine Quelle mit der Rolle „Smart Meter Gateway“ an.</div></Karte>
+      {!d ? <Karte><div className="ui-leer">{fehler ? "Die Werte konnten nicht geladen werden." : "Wird geladen …"}</div></Karte> : d.quellen.length === 0 ? <Karte><div className="ui-leer">Es ist kein Smart Meter Gateway eingerichtet. Lege unter Einstellungen, Quellen eine neue mit der Rolle „Smart Meter Gateway“ an.</div></Karte>
         : d.quellen.map((q) => <QuelleKarte key={q.sourceId} q={q} laden={laden} melde={setM} />)}
       {d && d.tafs.length > 0 && <details className="ui-karte ui-klapp"><summary>Tarifanwendungsfälle (TAF)</summary>
         <p className="ui-neben">Sie legen fest, welche Werte das Gateway wie oft erfasst und an wen es sie übermittelt. Eingestellt werden sie vom Messstellenbetreiber. Für FLUX sind TAF7 mit Viertelstundenwerten und TAF14 mit minütlichen Werten wichtig.{erkannt.size > 0 && " Grün hinterlegte Fälle sind bei dir aktiv."}</p>

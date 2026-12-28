@@ -10,6 +10,7 @@
 // Flattern und die Unterdrückung quittierter Dauer-Anomalien werden zentral hier
 // verwaltet – die einzelnen Detektoren bleiben dadurch einfach und zustandslos.
 
+import { urlaubsPhase, urlaubsZeit } from "./urlaubMelder.js";
 import * as db from "./db.js";
 import type {
   AnomalieConfig, AnomalieDetektorConfig, AnomalieDetektorId,
@@ -25,6 +26,7 @@ export interface Befund {
   detail: string;
   messwerte: Record<string, number>;
   begruendung?: import("./types.js").AnomalieBegruendung;
+  sofort?: boolean; // ohne Bestätigungsdauer melden
 }
 // Kontext, den die Detektoren zum Prüfen brauchen (von außen injiziert, damit das
 // Modul nicht direkt vom Poller abhängt -> keine Zirkularität).
@@ -47,10 +49,9 @@ export interface AnomalieKontext {
   verbraucher?: Array<{ id: string; label: string }>;
   abgeschlossenerTag?: string | null; // "YYYY-MM-DD" oder null
   // Für den Urlaubs-Detektor: aktuelle Momentanleistung je Verbraucher (W) und
-  // aktueller Wasserdurchfluss (l/min oder >0 = Abgabe), plus das heutige Datum.
+  // letzter Zuwachs am Wasserzähler mit den Litern dieser Entnahme.
   verbraucherLeistung?: Record<string, number>;
-  wasserFliesst?: boolean;
-  heuteDatum?: string; // "YYYY-MM-DD"
+  wasser?: { zuletztMs: number; liter: number };
   // Für den Urlaubs-Detektor: aktuelle Hue-Untergeräte (Zustand von Leuchten und
   // Bewegungsmeldern), je serviceId.
   hueGeraete?: Array<{ serviceId: string; name: string; kind: string; on?: boolean; motion?: boolean | null }>;
@@ -109,7 +110,10 @@ interface LaufendeAnomalie extends Anomalie {
   normalSeitMs: number | null; // seit wann wieder normal (für Beruhigung); null = aktuell auffällig
   // Kandidat-Startzeit für Detektoren mit Bestätigungsdauer (pv/grid):
   auffaelligSeitMs: number;
+  sofort?: boolean;
 }
+let urlaubAb: number | null = null; // seit wann der Urlaub überwacht wird
+const WASSER_NACHLAUF_MS = 180_000;
 const laufend = new Map<string, LaufendeAnomalie>();
 const schluessel = (d: AnomalieDetektorId, o: string) => `${d}|${o}`;
 
@@ -494,17 +498,12 @@ export function getBaselineTransparenz(verbraucher: Array<{ id: string; label: s
   return out;
 }
 
-// Detektor 5: Urlaubs-Überwachung. Nur aktiv, wenn heute im geplanten Zeitraum
-// [urlaubStart, urlaubEnde] liegt. Meldet einen überwachten Verbraucher, der über
+// Detektor 5: Urlaubs-Überwachung, läuft nur im geplanten Zeitraum. Wasser, Licht und Bewegung
+// meldet sie sofort. Dazu einen überwachten Verbraucher, der über
 // schwelleWatt zieht (nach Bestätigungsdauer), bzw. Wasserabgabe. Negativliste:
 // nur die in ueberwachteVerbraucher gelisteten Geräte werden geprüft.
 function detektorUrlaub(ctx: AnomalieKontext, cfg: AnomalieDetektorConfig): Befund[] {
-  const heute = ctx.heuteDatum;
-  if (!heute) return [];
-  // Zeitraum-Prüfung (inklusive Grenzen). Fehlt ein Datum, gilt es als offen.
-  if (cfg.urlaubStart && heute < cfg.urlaubStart) return [];
-  if (cfg.urlaubEnde && heute > cfg.urlaubEnde) return [];
-
+  const bis = cfg.urlaubEnde ? urlaubsZeit(cfg.urlaubEnde) : "offen";
   const schwelle = cfg.params.schwelleWatt ?? 15;
   const ueberwacht = cfg.ueberwachteVerbraucher ?? [];
   const out: Befund[] = [];
@@ -517,14 +516,14 @@ function detektorUrlaub(ctx: AnomalieKontext, cfg: AnomalieDetektorConfig): Befu
     const auffaellig = watt > schwelle;
     out.push({
       objektId: id, objektName: name, auffaellig,
-      detail: auffaellig ? `Zieht ${Math.round(watt)} W, obwohl Urlaub (bis ${cfg.urlaubEnde ?? "offen"}).` : "",
+      detail: auffaellig ? `Zieht ${Math.round(watt)} W, obwohl Urlaub (bis ${bis}).` : "",
       messwerte: { watt: Math.round(watt), schwelleWatt: schwelle },
       begruendung: auffaellig ? {
         titel: "Warum wurde das gemeldet? (Urlaub)",
         felder: [
           { label: "Aktuelle Leistung", wert: `${Math.round(watt)} W`, hervor: true },
           { label: "Alarmschwelle", wert: `${schwelle} W` },
-          { label: "Urlaubszeitraum", wert: `${cfg.urlaubStart ?? "offen"} bis ${cfg.urlaubEnde ?? "offen"}` },
+          { label: "Urlaubszeitraum", wert: `${cfg.urlaubStart ? urlaubsZeit(cfg.urlaubStart) : "offen"} bis ${bis}` },
         ],
       } : undefined,
     });
@@ -532,11 +531,12 @@ function detektorUrlaub(ctx: AnomalieKontext, cfg: AnomalieDetektorConfig): Befu
 
   // Wasserabgabe im Urlaub (falls aktiviert).
   if (cfg.ueberwacheWasser) {
-    const fliesst = ctx.wasserFliesst === true;
+    // Schon der erste Liter zählt. Was vor dem Einschalten lief, zählt nicht.
+    const w = ctx.wasser, fliesst = !!w && w.zuletztMs >= (urlaubAb ?? 0) && ctx.jetztMs - w.zuletztMs < WASSER_NACHLAUF_MS, l = w ? Math.max(1, Math.round(w.liter)) : 0;
     out.push({
-      objektId: "wasser", objektName: "Wasserabgabe", auffaellig: fliesst,
-      detail: fliesst ? `Wasserabgabe erkannt, obwohl Urlaub (bis ${cfg.urlaubEnde ?? "offen"}).` : "",
-      messwerte: { fliesst: fliesst ? 1 : 0 },
+      objektId: "wasser", objektName: "Wasser", auffaellig: fliesst, sofort: true,
+      detail: fliesst ? `Es fließt Wasser, bisher ${l} Liter, obwohl Urlaub (bis ${bis}).` : "",
+      messwerte: { fliesst: fliesst ? 1 : 0, liter: fliesst ? l : 0 },
     });
   }
 
@@ -557,7 +557,7 @@ function detektorUrlaub(ctx: AnomalieKontext, cfg: AnomalieDetektorConfig): Befu
       if (auffaellig) detail = `Leuchte „${g.name}" ist an, obwohl Urlaub.`;
     }
     out.push({
-      objektId: `hue:${svc}`, objektName: g.name, auffaellig, detail,
+      objektId: `hue:${svc}`, objektName: g.name, auffaellig, detail, sofort: true,
       messwerte: g.kind === "motion" ? { bewegung: g.motion ? 1 : 0 } : { an: g.on ? 1 : 0 },
     });
   }
@@ -599,11 +599,9 @@ export function tickAnomalie(ctx: AnomalieKontext): void {
     // Der Urlaubsmodus hat einen eigenen Schalter und läuft auch bei ausgeschalteter Erkennung.
     let aktivJetzt = cfg.enabled && (config.enabled || cfg.id === "urlaub");
     if (aktivJetzt && cfg.id === "urlaub") {
-      const heute = ctx.heuteDatum;
-      if (!heute) aktivJetzt = false;
-      else if (cfg.urlaubStart && heute < cfg.urlaubStart) aktivJetzt = false;
-      else if (cfg.urlaubEnde && heute > cfg.urlaubEnde) aktivJetzt = false;
+      aktivJetzt = urlaubsPhase(cfg.urlaubStart, cfg.urlaubEnde, jetzt) === "laeuft";
     }
+    if (cfg.id === "urlaub") urlaubAb = aktivJetzt ? urlaubAb ?? jetzt : null;
     if (!aktivJetzt) {
       // Detektor inaktiv -> alle seine laufenden Anomalien beenden (aufräumen),
       // damit z.B. nach Urlaubsende oder Abschalten keine Alt-Einträge kleben.
@@ -640,7 +638,7 @@ export function tickAnomalie(ctx: AnomalieKontext): void {
             seit: jetztIso, zuletztGesehen: jetztIso, beendetAm: null, quittiertAm: null,
             detail: b.detail, messwerte: b.messwerte,
             begruendung: b.begruendung, // eingefroren zum Auslösezeitpunkt
-            normalSeitMs: null, auffaelligSeitMs: jetzt,
+            normalSeitMs: null, auffaelligSeitMs: jetzt, sofort: b.sofort,
           });
           // Bei Bestätigungsdauer > 0: noch NICHT als bestätigt melden.
           const eintrag = laufend.get(key)!;
@@ -686,7 +684,7 @@ export function tickAnomalie(ctx: AnomalieKontext): void {
 // erreicht). Für source-offline immer true.
 function istBestaetigt(a: LaufendeAnomalie, jetztMs: number): boolean {
   const cfg = detektorCfg(a.detektorId);
-  if (!cfg) return true;
+  if (!cfg || a.sofort) return true;
   const bestMs = bestaetigungMin(a.detektorId, cfg) * 60 * 1000;
   if (bestMs <= 0) return true;
   return (jetztMs - a.auffaelligSeitMs) >= bestMs;
@@ -702,8 +700,8 @@ function beendeUndProtokolliere(a: LaufendeAnomalie, jetztIso: string): void {
 }
 
 function stripIntern(a: LaufendeAnomalie): Anomalie {
-  const { normalSeitMs, auffaelligSeitMs, ...rest } = a;
-  void normalSeitMs; void auffaelligSeitMs;
+  const { normalSeitMs, auffaelligSeitMs, sofort, ...rest } = a;
+  void normalSeitMs; void sofort; void auffaelligSeitMs;
   return rest;
 }
 

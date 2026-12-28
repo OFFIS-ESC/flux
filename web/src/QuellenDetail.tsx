@@ -158,7 +158,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
   );
 }
 
-export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaendert, onWeg }: { s: Quelle; set: Setzen; alle: Quelle[]; raeume: string[]; profile: string[]; erzeugung: string[]; geaendert: boolean; onWeg: () => void }) {
+export function QuellenDetail({ s, set, alle, raeume, profile, geaendert, onWeg }: { s: Quelle; set: Setzen; alle: Quelle[]; raeume: string[]; profile: string[]; geaendert: boolean; onWeg: () => void }) {
   const [test, setTest] = useState<Testergebnis>();
   const r = rolle(s.role), wp = s.deviceType === "heatpump", frei = freieAnbindung(s), felder = freieFelder(s), dienst = ["entsoe", "fuel", "pleosVehicle", "smgw"].includes(s.role);
   const plaetze = platzArt(s);
@@ -174,7 +174,6 @@ export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaend
         {r.raum && <RaumFeld wert={s.room} raeume={raeume} onChange={(room) => set({ room })} />}
         {s.role === "pv" && <><WahlFeld label="Speist ein" wert={s.pvTarget ?? "ac"} optionen={[["ac", "ins Hausnetz (AC)"], ["dc", "in die Batterie (DC)"]]} onChange={(pvTarget) => set({ pvTarget })} /><WahlFeld label="Energie aus" wert={s.energySource ?? "counter"} optionen={[["counter", "Zählerstand (genau)"], ["integrated", "Leistung (gleichmäßiger)"]]} hinweis="Leistung eignet sich, wenn der Zähler nur grob auflöst, etwa in 0,1 kWh." onChange={(energySource) => set({ energySource })} /></>}
         {istEmu(s.role) && <><WahlFeld label="Lastprofil" wert={s.emuProfile ?? "H25"} optionen={[...new Set([...profile, s.emuProfile ?? "H25"])].map((p) => [p, profileLabel(p)] as [string, string])} onChange={(emuProfile) => set({ emuProfile })} /><ZahlFeld label="Jahresverbrauch" einheit="kWh" min={0} wert={s.jahresverbrauch ?? 3500} onChange={(v) => { if (v !== "") set({ jahresverbrauch: v }); }} /></>}
-        {s.role === "gridEmu" && <><WahlFeld label="Erzeugungsprofil" wert={s.erzeugungsProfile ?? ""} optionen={[["", "keines"], ...[...new Set([...erzeugung, ...(s.erzeugungsProfile ? [s.erzeugungsProfile] : [])])].map((p) => [p, p] as [string, string])]} onChange={(v) => set({ erzeugungsProfile: v || undefined })} /><ZahlFeld label="Größe der PV-Anlage" einheit="kWp" min={0} wert={s.kwp ?? 0} onChange={(v) => { if (v !== "") set({ kwp: v }); }} /></>}
       </Formular>
       {r.info && <p className="ui-neben">{r.info}</p>}
       {s.role === "acBattery" && felder && <p className="ui-neben">Eine negative Leistung bedeutet Einspeisung ins Haus, eine positive das Laden aus dem Netz.</p>}
@@ -199,7 +198,7 @@ export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaend
       {s.role === "ccuHub" && <FuehlerOrte s={s} set={set} />}
       {felder && <><Titel>{plaetze ? "Alle Messwerte" : "Messwerte"}</Titel><Felder s={s} set={set} test={test} /></>}
 
-      {s.connection !== "homeassistant" && (s.haZusatz?.length ?? 0) > 0 && <><Titel>Ergänzt aus Home Assistant</Titel><p className="ui-neben">Diese Werte liefert nicht das Gerät selbst. Zugeordnet werden sie unter <a href="#/anlage">Anlage</a>.</p>
+      {s.connection !== "homeassistant" && (s.haZusatz?.length ?? 0) > 0 && <><Titel>Ergänzt aus Home Assistant</Titel><p className="ui-neben">Diese Werte liefert nicht das Gerät selbst. Zugeordnet werden sie unter <a href="#/anlage">Gebäude & Anlagen</a>.</p>
         {s.haZusatz!.map((x, i) => <div key={x.jsonPath + i} className="ui-wahlzeile"><div><b>{x.label}</b><div className="ui-neben">{x.jsonPath}</div></div><button type="button" className="ui-btn" onClick={() => set({ haZusatz: s.haZusatz!.filter((_, k) => k !== i) })}>Entfernen</button></div>)}</>}
 
       {(s.role === "consumer" || (s.fields ?? []).some((x) => x.metric === "heatTotal")) && s.deviceType !== "car" && !s.subordinateOf && <Warmwasser s={s} set={set} alle={alle} />}

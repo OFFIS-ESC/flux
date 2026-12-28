@@ -118,7 +118,8 @@ export function wpBau(a: Anlage | null, wpId: string, k: Bekannt): WpBau {
   }
 
   const heiz = (x: Teil) => x.art === "speicher" && x.werte.inhalt === "heizung", p = weg.find(heiz) ?? alle.find((x) => heiz(x) && x.werte.einbindung === "ruecklauf");
-  const ueber = [...new Set(kreise.map((x) => wort(x.werte.uebergabe)).filter((x): x is string => !!x))], regel = kreise.map((x) => x.werte.raumregelung);
+  // Steht am Heizkreis nichts, zählt, was in den Räumen eingetragen ist.
+  const raeume = weg.filter((x) => x.art === "raum"), amKreis = kreise.map((x) => wort(x.werte.uebergabe)).filter((x): x is string => !!x && x !== "?"), ueber = [...new Set(amKreis.length ? amKreis : raeume.flatMap((x) => (x.heizflaechen ?? []).map((h) => h.art as string)))], regel = [...kreise, ...raeume].map((x) => x.werte.raumregelung ?? x.werte.regelung);
   return {
     ...(solar && kreise.length && tank?.werte.inhalt === "kombi" ? { solarHeizt: true } : {}),
     quelle: wort(t.werte.quelle), bauform: wort(t.werte.bauform), solar, heizstab, tank: !!tank || k.tank, tankArt: tank ? wort(tank.werte.inhalt) ?? "trinkwasser" : null,

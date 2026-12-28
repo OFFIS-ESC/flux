@@ -6,6 +6,7 @@
 // sofort zu ändern ist. Ältere ohne Passwort bleiben offen, bis jemand eines festlegt. Was ein Nutzer darf, steht in rechte.ts. Gespeichert werden nur Prüfwerte, nie das Passwort,
 // die Sitzungskennungen oder die Schlüssel selbst.
 
+import { urlaubsZeit } from "./urlaubMelder.js";
 import { createHash, randomBytes } from "node:crypto";
 import express, { type NextFunction, type Request, type Response, type Router } from "express";
 import { ALS_APP, DEMO } from "./config.js";
@@ -275,7 +276,7 @@ export function authVerwaltung(): Router {
 type Name = (id: unknown) => string;
 const TEXT: Array<[RegExp, (b: any, t: string, name: Name) => string]> = [
   [/switch\/test$/, (b, _p, name) => `${name(b.sourceId)} ${b.on ? "ein" : "aus"}`], [/hue\/switch$/, (b) => `Licht ${b.on ? "ein" : "aus"}${b.brightness != null ? `, ${b.brightness} %` : ""}`], [/ccu\/switch$/, (b) => `Homematic ${b.iseId} → ${b.wert}`], [/ccu\/alarm$/, (b) => `Alarmanlage ${b.modus}`], [/ccu\/sirene$/, (b) => `Sirene ${b.ausloesen ? "ausgelöst" : "beendet"}`],
-  [/urlaub\/schalten$/, (b) => (b.an ? `Urlaubsmodus ein${b.ende ? ` bis ${String(b.ende).split("-").reverse().map(Number).join(".")}` : ""}` : "Urlaubsmodus aus")],
+  [/urlaub\/schalten$/, (b) => (b.an ? `Urlaubsmodus ein${b.ende ? ` bis ${urlaubsZeit(String(b.ende))}` : ""}` : "Urlaubsmodus aus")],
   [/klima\/set$/, (b) => `Klimaanlage ${b.feld} ${b.wert}`], [/vallox\/set$/, (b) => `Lüftung ${b.feld} ${b.wert}`], [/evcc\/(\w+)$/, (b, p) => `Wallbox ${p.split("/").pop()} ${b.mode ?? b.soc ?? b.ampere ?? b.phasen ?? b.wert ?? ""}`],
   [/heishamon\/control$/, (b) => `Wärmepumpe ${(Array.isArray(b.befehle) ? b.befehle : []).map((x: any) => `${x.set}=${x.value}`).join(", ")}`], [/heishamon\/wwboost$/, (b) => `Warmwasser aufheizen bis ${b.temp} °C`], [/heishamon\/schedule\/active$/, (b) => `Fahrplan ${b.on ? "ein" : "aus"}`],
   [/sinks\/(\w+)$/, (b, p) => `Speicherregelung ${{ ctfade: "auf 0 W", ctnoac: "Laden sperren", ctnoacdischarge: "Entladen sperren" }[p.split("/").pop()!] ?? ""} ${b.on ? "ein" : "aus"}`], [/rules\/([^/]+)\/trigger$/, (b, p) => `Regel „${db.loadRules().find((r) => r.id === decodeURIComponent(p.split("/")[3]))?.name ?? "?"}“ ${b.start === false ? "beendet" : "gestartet"}`],

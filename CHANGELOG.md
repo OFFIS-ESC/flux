@@ -2,6 +2,18 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v794
+
+- Urlaubsmodus: Wasser, Licht und Bewegung werden sofort gemeldet, Wasser schon ab dem ersten gezählten Liter. Die eingestellte Wartezeit gilt nur noch für Geräte
+- Urlaubsmodus: Beginn und Ende auf Wunsch mit Uhrzeit
+- „Anlage“ heißt jetzt „Gebäude & Anlagen“ und beginnt mit Haus und Räumen. Dort steht auch der Standort, nicht mehr bei den PV-Anlagen
+- Räume: Geschoss, Nutzung, Größe, Raumhöhe, Regelung und Heizflächen, zum Beispiel Fußbodenheizung mit Rohrschleifen und Rohrlänge oder Heizkörper mit Typ und Maßen
+- Welches Gerät zuerst liefert, wird direkt beim Speicher und bei der Verteilung gefragt, der eigene Schritt „Rangfolge“ entfällt
+- Einrichtungsassistent mit den Schritten Haus und Räume
+- „Verbindungen“ heißen wieder „Quellen“
+- „Über FLUX“ sucht beim Öffnen von selbst nach einer neuen Version
+- Entfernt: Erzeugerprofile samt Schnittstelle `/api/genprofiles`. Ein simulierter Netzanschluss folgt nur noch dem Lastprofil
+
 ## v793
 
 - Einrichtungsassistent: Neuer Schritt „Liveansicht“ zeigt vorab, wie das Bild der eigenen Heizung aussehen wird. Andere Kombinationen lassen sich dort ausprobieren. Die Vorführung in der Liveansicht entfällt dafür

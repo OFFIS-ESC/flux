@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { PvPrognose } from "./PvPrognose";
-import { StandortBlock } from "./StandortBlock";
+import { StandortFehlt } from "./AnlageHaus";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { SpeicherLeiste } from "./ui/entwurf";
 import { Formular, Mehrfach, TextFeld, ZahlFeld } from "./ui/Formular";
@@ -53,7 +53,7 @@ export function PvAnlagenPage() {
           </Klappzeile>); })}
         {stand && frei.length > 0 && <Hinweisbox>Noch keiner Anlage zugeordnet: {frei.map((q) => q.label).join(", ")}</Hinweisbox>}
       </Karte>
-      <StandortBlock melde={setM} />
+      <StandortFehlt wofuer="die Ertragsprognose" />
       <PvPrognose melde={setM} />
       <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => { setEntwurf(null); setNeu(""); }} />
       <Meldung m={m} onZu={zu} />

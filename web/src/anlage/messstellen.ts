@@ -3,8 +3,8 @@
 
 // Messstellen: Welche Werte gehören zu einem Gerät der Anlage, wofür braucht FLUX sie, und woher kommen sie?
 //
-// Gespeichert wird hier nichts Eigenes. Die Zuordnung steht an der Verbindung (Rolle, Größe und Bedeutung eines Felds),
-// und der Baustein merkt sich in `quellen`, welche Verbindungen zu ihm gehören. So rechnen alle Auswertungen weiter mit
+// Gespeichert wird hier nichts Eigenes. Die Zuordnung steht an der Quelle (Rolle, Größe und Bedeutung eines Felds),
+// und der Baustein merkt sich in `quellen`, welche Quellen zu ihm gehören. So rechnen alle Auswertungen weiter mit
 // denselben Angaben, und es kann keine zweite, abweichende Zuordnung geben. Namen spielen nirgends eine Rolle.
 
 import { setzePlatz } from "../haPlaetze.js";
@@ -41,7 +41,7 @@ const FEST: Record<string, string[]> = { evcc: ["leistung", "energie", "status",
 const fest = (q: Quelle): string[] => (q.connection === "homeassistant" ? [] : q.role === "acBattery" && (["udp", "modbus"].includes(q.connection ?? "") || (!q.connection && (q.acModel ?? "marstek-venus") === "marstek-venus")) ? ["leistung", "soc", "geladen", "entladen"] : FEST[q.role] ?? []);
 
 const istLeistung = (s: Stelle) => s.metric === "power";
-// Verbindungen eines Geräts: seine eigenen und die, die nur die Leistung dazu liefern.
+// Quellen eines Geräts: seine eigenen und die, die nur die Leistung dazu liefern.
 export function quellenVon(t: Teil, alle: Quelle[]): Quelle[] {
   const eigene = (t.quellen ?? []).flatMap((id) => alle.filter((q) => q.id === id)), mit = eigene.flatMap((q) => alle.filter((x) => x.id === q.powerSourceId || x.subordinateOf === q.id));
   return [...new Set([...eigene, ...mit])];
@@ -58,19 +58,19 @@ function eine(s: Stelle, t: Teil, l: Quelle[], alle: Quelle[]): Belegung {
     if (fest(q).includes(s.k)) return { stelle: s, art: "gemessen", quelle: q };
     if (s.k === "verbrauch" && q.role === "brennstoff" && q.bsMessung === "hand") return { stelle: s, art: "geschaetzt", quelle: q, text: "von Hand abgelesen" };
     if (s.k === "verbrauch" && q.role === "brennstoff" && q.bsMessung === "laufzeit") return { stelle: s, art: "geschaetzt", quelle: q, text: "geschätzt aus der Laufzeit" };
-    if (q.role === "dcBattery" && s.k !== "soc" && (q.dcLinkedPv || q.dcLinkedBatteryOut)) return { stelle: s, art: "gemessen", quelle: alle.find((x) => x.id === (s.k === "geladen" ? q.dcLinkedPv : q.dcLinkedBatteryOut)) ?? q, text: "aus verknüpften Verbindungen" };
+    if (q.role === "dcBattery" && s.k !== "soc" && (q.dcLinkedPv || q.dcLinkedBatteryOut)) return { stelle: s, art: "gemessen", quelle: alle.find((x) => x.id === (s.k === "geladen" ? q.dcLinkedPv : q.dcLinkedBatteryOut)) ?? q, text: "aus verknüpften Quellen" };
   }
   return { stelle: s, art: "offen" };
 }
 export const belegung = (t: Teil, alle: Quelle[]): Belegung[] => { const l = quellenVon(t, alle).filter((q) => q.enabled !== false); return (STELLEN[t.art] ?? []).map((s) => eine(s, t, l, alle)); };
 // Wichtige Werte, die bei Geräten in Betrieb fehlen.
-// Hat ein Gerät nur abgeschaltete Verbindungen, fehlt nichts, es ruht.
+// Hat ein Gerät nur abgeschaltete Quellen, fehlt nichts, es ruht.
 export const ruht = (t: Teil, alle: Quelle[]): boolean => { const l = quellenVon(t, alle); return l.length > 0 && l.every((q) => q.enabled === false); };
 export const fehlendeWerte = (a: Anlage, alle: Quelle[]): Array<{ teil: Teil; stelle: Stelle }> => aktiv(a).filter((t) => t.status === "betrieb" && !ruht(t, alle)).flatMap((t) => belegung(t, alle).filter((b) => b.art === "offen" && (b.stelle.wichtig || (b.stelle.k === "einspeisung" && aktiv(a).some((x) => x.art === "pv")))).map((b) => ({ teil: t, stelle: b.stelle })));
 export const zaehle = (l: Belegung[]): string => (l.length ? `${l.filter((b) => b.art !== "offen").length} von ${l.length} Werten` : "");
 
-// ---- Verbindungen und ihr Gerät ---------------------------------------------------
-// Zu welchem Gerät gehört eine Verbindung? Auch über die, der sie ihre Leistung leiht.
+// ---- Quellen und ihr Gerät ---------------------------------------------------
+// Zu welchem Gerät gehört eine Quelle? Auch über die, der sie ihre Leistung leiht.
 export function teilVon(a: Anlage, q: Quelle, alle: Quelle[]): Teil | undefined {
   const direkt = a.teile.find((t) => t.quellen?.includes(q.id)); if (direkt) return direkt;
   const haupt = alle.find((x) => x.id !== q.id && (x.id === q.subordinateOf || x.powerSourceId === q.id || x.dcLinkedPv === q.id || x.dcLinkedBatteryOut === q.id || x.dcLinkedCharger === q.id)); return haupt && a.teile.find((t) => t.quellen?.includes(haupt.id));
@@ -82,26 +82,26 @@ const ROLLEN: Partial<Record<Art, (q: Quelle) => boolean>> = (() => {
     speicher: r("waterTank"), wasser: r("water"), smgw: r("smgw"), aussen: r("airSensor") };
 })();
 export const passtZu = (t: Teil, q: Quelle): boolean => !!ROLLEN[t.art]?.(q);
-// Gehört diese Art Verbindung überhaupt zu einem Gerät der Anlage? Licht, Kameras und Dienste nicht.
+// Gehört diese Art Quelle überhaupt zu einem Gerät der Anlage? Licht, Kameras und Dienste nicht.
 // Eine Steckdose, die nur schaltet und nichts misst, auch nicht. Gleiche Regel wie nurSchalter() im Server.
 export const nurSchalter = (q: Quelle): boolean => q.role === "consumer" && q.switchable === true && ["", "generic"].includes(q.deviceType ?? "") && !q.wwArt && !q.powerSourceId && !(q.fields ?? []).some((f) => ["power", "energyTotal", "energyReturnTotal", "heatTotal"].includes(f.metric)) && !(q.haZusatz ?? []).length;
 export const brauchtGeraet = (q: Quelle): boolean => !nurSchalter(q) && ["grid", "gridEmu", "pv", "acBattery", "dcBattery", "batteryOut", "batteryIn", "consumer", "evcc", "pleosVehicle", "brennstoff", "waterTank", "water", "mitsubishiAc", "vallox", "smgw"].includes(q.role);
-// Manche Geräte haben mehrere Verbindungen: eine eigene und dazu einen Stromzähler, oder ein DC-Speicher sein Ladegerät und
-// seine Einspeisung. Auf der Seite „Verbindungen“ steht das Gerät einmal, das Übrige darunter.
+// Manche Geräte haben mehrere Quellen: eine eigene und dazu einen Stromzähler, oder ein DC-Speicher sein Ladegerät und
+// seine Einspeisung. Auf der Seite „Quellen“ steht das Gerät einmal, das Übrige darunter.
 export function hauptVerbindung(q: Quelle, alle: Quelle[]): Quelle | undefined {
   const eltern = (y: Quelle) => alle.find((x) => x.id !== y.id && (y.subordinateOf === x.id || x.powerSourceId === y.id || x.dcLinkedBatteryOut === y.id || x.dcLinkedCharger === y.id)), h = eltern(q);
   for (let x = h, n = 0; x; x = eltern(x)) if (x.id === q.id || ++n > 8) return undefined; // im Kreis verknüpft: lieber einzeln zeigen als gar nicht
   return h;
 }
-// Welche Geräte ließen sich für diese Verbindung neu eintragen?
+// Welche Geräte ließen sich für diese Quelle neu eintragen?
 export const neueArten = (q: Quelle): Art[] => (Object.keys(ROLLEN) as Art[]).filter((art) => ROLLEN[art]!(q) && !(art === "wind" && q.role === "pv"));
 const NEU = "neu:";
 const neuesGeraet = (a: Anlage, art: Art, q: string, name: string): Anlage => geruest({ ...a, teile: [...a.teile, { ...neuesTeil(a, art, name), id: `v_${q.replace(/[^\w-]/g, "_").slice(0, 70)}`, quellen: [q] }], verworfen: a.verworfen.filter((x) => x !== q) });
-// Zuordnungen von der Seite „Verbindungen“, auch „neu:<Art>:<Name>“ für ein Gerät, das dabei entsteht: Kennung der Verbindung zu Gerät, leer heißt keinem.
+// Zuordnungen von der Seite „Quellen“, auch „neu:<Art>:<Name>“ für ein Gerät, das dabei entsteht: Kennung der Quelle zu Gerät, leer heißt keinem.
 export const verknuepfeAlle = (a: Anlage, z: Record<string, string>): Anlage => Object.entries(z).reduce((n, [q, t]) => { const frei: Anlage = { ...n, teile: n.teile.map((x) => (x.quellen?.includes(q) ? { ...x, quellen: x.quellen.filter((y) => y !== q) } : x)) }; if (t.startsWith(NEU)) { const [, art, ...name] = t.split(":"); return neuesGeraet(frei, art as Art, q, name.join(":")); } return teil(frei, t) ? verknuepfe(frei, t, q) : { ...frei, verworfen: [...new Set([...frei.verworfen, q])] }; }, a);
 export const verknuepfe = (a: Anlage, teilId: string, quelle: string): Anlage => { const t = teil(a, teilId); return t ? { ...aendere(a, teilId, { quellen: [...new Set([...(t.quellen ?? []), quelle])] }), verworfen: a.verworfen.filter((x) => x !== quelle) } : a; };
 
-// Eine neue Verbindung für ein Gerät. Rolle, Gerätetyp und Bedeutung der Felder stehen damit schon fest.
+// Eine neue Quelle für ein Gerät. Rolle, Gerätetyp und Bedeutung der Felder stehen damit schon fest.
 export function quelleFuer(t: Teil): Quelle | null {
   const w = t.werte, feld = (s: Stelle): SourceField => ({ metric: s.metric, jsonPath: "", label: s.l, unit: s.einheit, valueType: s.typ ?? "number", ...(s.zweck ? { zweck: s.zweck } : {}) }), stellen = (STELLEN[t.art] ?? []).filter((s) => s.wichtig || ["energie", "bezug", "einspeisung", "unten"].includes(s.k)).map(feld);
   const basis: Quelle = { ...neueQuelle(), label: t.name, fields: stellen, zuordnung: 1 }, verbraucher = (deviceType: string, x: Partial<Quelle> = {}): Quelle => ({ ...basis, role: "consumer", deviceType, ...x });
@@ -120,16 +120,16 @@ export function quelleFuer(t: Teil): Quelle | null {
 
 // ---- Zuordnen von der Messstelle aus ----------------------------------------------
 export type Wahl = { art: "feld"; quelle: string; feld: number } | { art: "leistung"; quelle: string } | { art: "ha"; id: string; e?: { einheit: string; wert: string } };
-// Welche Verbindung nimmt den Wert auf? Die, deren Rolle zum Gerät passt.
+// Welche Quelle nimmt den Wert auf? Die, deren Rolle zum Gerät passt.
 export const hauptQuelle = (t: Teil, alle: Quelle[]): Quelle | undefined => { const l = (t.quellen ?? []).flatMap((id) => alle.filter((q) => q.id === id)); return l.find((q) => passtZu(t, q) && q.role === "brennstoff") ?? l.find((q) => passtZu(t, q)) ?? l[0]; };
 // Geräte, deren Auswertungen einzelne Werte nach ihrer Bedeutung lesen, dürfen sie auch von woanders bekommen.
 export const kannErgaenzen = (q: Quelle, s: Stelle): boolean => ["consumer", "waterTank"].includes(q.role) || (q.role === "brennstoff" && s.k !== "verbrauch");
 export const loeseZusatz = (alle: Quelle[], id: string, s: Stelle): { quellen: Quelle[] } => ({ quellen: alle.map((q) => (q.id === id ? { ...q, haZusatz: (q.haZusatz ?? []).filter((f) => (s.zweck ? f.zweck !== s.zweck : f.metric !== s.metric)) } : q)) });
-// Liefert die geänderten Verbindungen und, falls eine neue dabei ist, deren Kennung zum Verknüpfen.
+// Liefert die geänderten Quellen und, falls eine neue dabei ist, deren Kennung zum Verknüpfen.
 export function ordneZu(alle: Quelle[], t: Teil, s: Stelle, w: Wahl): { quellen: Quelle[]; neu?: string } | { fehler: string } {
   const haupt = hauptQuelle(t, alle), ersetze = (id: string, p: (q: Quelle) => Partial<Quelle>) => alle.map((q) => (q.id === id ? { ...q, ...p(q) } : q));
   if (w.art === "feld") return { quellen: ersetze(w.quelle, (q) => ({ fields: s.zweck ? setzeZweck(q.fields, w.feld, s.zweck) : q.fields.map((f, i) => (i === w.feld ? { ...f, metric: s.metric } : f.metric === s.metric ? { ...f, metric: "info" as Metric } : f)) })) };
-  if (w.art === "leistung") return !haupt ? { fehler: `${t.name} hat noch keine eigene Verbindung.` } : haupt.id === w.quelle ? { fehler: "Das ist die Verbindung selbst." } : { quellen: ersetze(haupt.id, () => ({ powerSourceId: w.quelle })) };
+  if (w.art === "leistung") return !haupt ? { fehler: `${t.name} hat noch keine eigene Quelle.` } : haupt.id === w.quelle ? { fehler: "Das ist die Quelle selbst." } : { quellen: ersetze(haupt.id, () => ({ powerSourceId: w.quelle })) };
   const platz = { l: s.l, z: s.zweck, metric: s.metric, unit: s.einheit, typ: s.typ, auch: s.auch };
   if (!haupt) { const n = quelleFuer(t), kwh = n?.bsArt === "gas" && ["kWh", "MWh", "Wh"].includes(w.e?.einheit ?? ""); if (n && kwh) n.bsEinheit = "kwh"; return !n ? { fehler: "Dieses Gerät kann FLUX noch nicht auslesen." } : { quellen: [...alle, { ...n, connection: "homeassistant", url: "", ...(n.bsMessung === "hand" && s.k === "verbrauch" ? { bsMessung: "zaehler" } : {}), fields: setzePlatz([], n.role === "brennstoff" && s.zweck === "haupt" ? { ...platz, unit: bsEinheit(n) } : platz, w.id, w.e) }], neu: n.id }; }
   if (haupt.connection === "homeassistant") return { quellen: ersetze(haupt.id, (q) => ({ fields: setzePlatz(q.fields ?? [], q.role === "brennstoff" && s.zweck === "haupt" ? { ...platz, unit: bsEinheit(q) } : platz, w.id, w.e) })) };
@@ -138,18 +138,18 @@ export function ordneZu(alle: Quelle[], t: Teil, s: Stelle, w: Wahl): { quellen:
     const z = alle.find((q) => q.id === haupt.powerSourceId); return z?.connection === "homeassistant" ? { quellen: ersetze(z.id, (q) => ({ fields: setzePlatz(q.fields ?? [], platz, w.id, w.e) })) } : { fehler: "Ordne zuerst die Leistung aus Home Assistant zu. Der Zählerstand kommt dann vom selben Stromzähler." };
   }
   if (!istLeistung(s)) return kannErgaenzen(haupt, s) ? { quellen: ersetze(haupt.id, (q) => ({ haZusatz: setzePlatz(q.haZusatz ?? [], platz, w.id, w.e) })) } : { fehler: `„${haupt.label}“ kann diesen Wert nicht aufnehmen.` };
-  // Das Gerät hat schon eine eigene Anbindung, nur der Strom kommt von woanders: eigene Verbindung für den Zähler.
+  // Das Gerät hat schon eine eigene Anbindung, nur der Strom kommt von woanders: eigene Quelle für den Zähler.
   const n: Quelle = { ...neueQuelle(), label: `Stromzähler ${t.name}`, role: "consumer", connection: "homeassistant", url: "", zuordnung: 1, fields: setzePlatz([], platz, w.id, w.e) };
   return { quellen: [...ersetze(haupt.id, () => ({ powerSourceId: n.id })), n] };
 }
-// Felder, die für eine Messstelle in Frage kommen: aus den eigenen Verbindungen, gleiche Einheit und noch ohne Aufgabe.
-// Bei HeishaMon stehen die Felder fest, dort wählt man die Werte in der Verbindung aus.
+// Felder, die für eine Messstelle in Frage kommen: aus den eigenen Quellen, gleiche Einheit und noch ohne Aufgabe.
+// Bei HeishaMon stehen die Felder fest, dort wählt man die Werte in der Quelle aus.
 export const freieFelder = (t: Teil, s: Stelle, alle: Quelle[]): Array<{ quelle: Quelle; feld: SourceField; i: number }> => (t.quellen ?? []).flatMap((id) => alle.filter((q) => q.id === id)).filter((q) => !String(q.wpAnbindung ?? "").startsWith("heishamon") || q.connection === "homeassistant").flatMap((q) => (q.fields ?? []).map((feld, i) => ({ quelle: q, feld, i }))).filter(({ feld: f }) => !!f.jsonPath.trim() && !f.zweck && (s.typ === "bool" ? f.valueType === "bool" : s.typ === "string" ? f.valueType === "string" : (f.valueType ?? "number") === "number" && ((!s.einheit && !s.auch) || f.unit === s.einheit || !!s.auch?.includes(f.unit))) && (s.zweck ? f.metric === "info" || f.metric === s.metric : f.metric === "info"));
-// Verbindungen, die allein die Leistung für ein anderes Gerät liefern dürfen.
+// Quellen, die allein die Leistung für ein anderes Gerät liefern dürfen.
 export const leistungsQuellen = (a: Anlage, t: Teil, alle: Quelle[]): Quelle[] => alle.filter((q) => ["consumer", "helper", "info"].includes(q.role) && !q.powerSourceId && !q.subordinateOf && !t.quellen?.includes(q.id) && (q.fields ?? []).some((f) => f.metric === "power" && f.jsonPath.trim()) && (() => { const b = teilVon(a, q, alle); return !b || b.art === "verbraucher" || b.art === "zaehler"; })());
 export const freieVerbindungen = (a: Anlage, t: Teil, alle: Quelle[]): Quelle[] => alle.filter((q) => passtZu(t, q) && !teilVon(a, q, alle));
 
-// Gliederung der Seite „Verbindungen“
+// Gliederung der Seite „Quellen“
 export const ABSCHNITTE = ["Heizen und Warmwasser", "Kühlen und Lüften", "Strom und Laden", "Wasser und Umgebung", "Keinem Gerät zugeordnet", "Energy Sharing", "Haustechnik und Sicherheit", "Dienste und Hilfswerte", "Gehört nicht zur Anlage"] as const;
 const BEREICH: Record<string, (typeof ABSCHNITTE)[number]> = { Heizen: ABSCHNITTE[0], Warmwasser: ABSCHNITTE[0], Verteilung: ABSCHNITTE[0], "Kühlen und Lüften": ABSCHNITTE[1], Strom: ABSCHNITTE[2], Laden: ABSCHNITTE[2], "Wasser und Umgebung": ABSCHNITTE[3] };
 export function abschnitt(q: Quelle, bereich: string | undefined, verworfen = false): (typeof ABSCHNITTE)[number] {

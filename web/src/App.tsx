@@ -145,8 +145,7 @@ function Oberflaeche() {
         {route === "eebus" && <EebusPage />}
         {route === "homeassistant" && <HomeAssistantPage />}
         {route === "anomalie" && <AnomaliePage />}
-        {route === "lastprofile" && <ProfilSeite key="last" art="last" state={state} />}
-        {route === "erzeugerprofile" && <ProfilSeite key="erzeugung" art="erzeugung" state={state} />}
+        {route === "lastprofile" && <ProfilSeite state={state} />}
         {route === "debug" && <DebugPage />}
         {route === "visualisierung" && <VisualisierungPage state={state} />}
         {route === "zugriff" && <ZugriffPage />}

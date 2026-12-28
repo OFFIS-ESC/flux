@@ -13,18 +13,14 @@ import { DateiWahl, Formular, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular
 import { isoLokal } from "./ui/zeitraum";
 import { sende } from "./wpSteuerung";
 
-// Last- und Erzeugerprofile: gleiche Seite, nur Bezugsgröße und Texte sind anders.
+// Lastprofile für simulierte Haushalte.
 interface Profil { name: string; builtin: boolean }
 interface Tag { tagestyp: "WT" | "SA" | "FT"; values: number[] }
 const TYP = { WT: "Werktag", SA: "Samstag", FT: "Sonn- oder Feiertag" };
-const ARTEN = {
-  last: { titel: "Lastprofile", pfad: "api/profiles", groesse: "jv", label: "Jahresverbrauch", einheit: "kWh", start: 4000, was: "Verbrauch", farbe: "vizColorVerbrauchGesamt", beispiel: "MeinHaushalt", feld: "emuProfile" },
-  erzeugung: { titel: "Erzeugerprofile", pfad: "api/genprofiles", groesse: "kwp", label: "Anlagengröße", einheit: "kWp", start: 10, was: "Erzeugung", farbe: "vizColorEinspeisungPv", beispiel: "SuedDach30Grad", feld: "erzeugungsProfile" },
-} as const;
+const A = { titel: "Lastprofile", pfad: "api/profiles", groesse: "jv", label: "Jahresverbrauch", einheit: "kWh", start: 4000, was: "Verbrauch", farbe: "vizColorVerbrauchGesamt", beispiel: "MeinHaushalt", feld: "emuProfile" } as const;
 const uhr = (i: number) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`;
 
-export function ProfilSeite({ art, state }: { art: keyof typeof ARTEN; state: FullState }) {
-  const A = ARTEN[art];
+export function ProfilSeite({ state }: { state: FullState }) {
   const [liste, setListe] = useState<Profil[] | null>(null);
   const [fehler, setFehler] = useState(false);
   const [wahl, setWahl] = useState("");
@@ -36,13 +32,13 @@ export function ProfilSeite({ art, state }: { art: keyof typeof ARTEN; state: Fu
   const [busy, setBusy] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
-  const lade = useCallback(async () => { setFehler(false); try { const r = await fetch(A.pfad), j = await r.json(); if (!r.ok) throw new Error(); const l: Profil[] = j.profiles ?? []; setListe(l); setWahl((w) => (l.some((p) => p.name === w) ? w : l[0]?.name ?? "")); } catch { setFehler(true); } }, [A.pfad]);
+  const lade = useCallback(async () => { setFehler(false); try { const r = await fetch(A.pfad), j = await r.json(); if (!r.ok) throw new Error(); const l: Profil[] = j.profiles ?? []; setListe(l); setWahl((w) => (l.some((p) => p.name === w) ? w : l[0]?.name ?? "")); } catch { setFehler(true); } }, []);
   useEffect(() => { lade(); }, [lade]);
   useEffect(() => {
     if (!wahl) return; let ab = false;
     const t = setTimeout(() => fetch(`${A.pfad}/${encodeURIComponent(wahl)}/day?date=${datum}&${A.groesse}=${groesse}`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!ab) setTag(Array.isArray(j?.values) ? j : null); }).catch(() => { if (!ab) setTag(null); }), 200);
     return () => { ab = true; clearTimeout(t); };
-  }, [A, wahl, datum, groesse]);
+  }, [wahl, datum, groesse]);
 
   const hochladen = async () => {
     const n = name.trim(); if (liste?.some((p) => p.name === n && !p.builtin) && !window.confirm(`Das Profil „${n}“ gibt es schon. Ersetzen?`)) return;
@@ -56,10 +52,10 @@ export function ProfilSeite({ art, state }: { art: keyof typeof ARTEN; state: Fu
   };
   const w = tag?.values ?? [], negativ = w.some((v) => v < 0), farbe = state.settings[A.farbe];
   return (
-    <Seite titel={A.titel} info={<><p>Mit einem Profil simuliert FLUX ein Gerät, das noch nicht vorhanden oder nicht angebunden ist. Du wählst es unter Verbindungen bei einem simulierten Netzanschluss aus.</p>
-      <p>{art === "last" ? "Die eingebauten Profile sind die Standardlastprofile des BDEW. Sie werden auf den Jahresverbrauch umgerechnet." : "Die Profile gelten für 1 kWp und werden auf die Größe der Anlage umgerechnet. Eingebaute Profile gibt es nicht."}</p></>}>
+    <Seite titel={A.titel} info={<><p>Mit einem Profil simuliert FLUX ein Gerät, das noch nicht vorhanden oder nicht angebunden ist. Du wählst es unter Quellen bei einem simulierten Netzanschluss aus.</p>
+      <p>Die eingebauten Profile sind die Standardlastprofile des BDEW. Sie werden auf den Jahresverbrauch umgerechnet.</p></>}>
       {fehler && <Hinweisbox art="fehler">Die Profile konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
-      {!!liste?.length && <Karte titel="Vorschau" rechts={<><DateNav value={datum} onChange={setDatum} max={`${new Date().getFullYear() + 1}-12-31`} /><ChartDownloadButton dateiname={art === "last" ? "lastprofil" : "erzeugerprofil"} /></>}>
+      {!!liste?.length && <Karte titel="Vorschau" rechts={<><DateNav value={datum} onChange={setDatum} max={`${new Date().getFullYear() + 1}-12-31`} /><ChartDownloadButton dateiname={"lastprofil"} /></>}>
         <Formular><WahlFeld label="Profil" wert={wahl} optionen={liste.map((p) => [p.name, profileLabel(p.name)] as [string, string])} onChange={setWahl} /><ZahlFeld label={A.label} einheit={A.einheit} min={0.1} wert={groesse} onChange={(v) => { if (v !== "") setGroesse(v); }} /></Formular>
         {tag === null ? <div className="ui-leer">Für diesen Tag konnte kein Verlauf berechnet werden.</div> : tag && <div style={{ marginTop: 10 }}>
           <p className="ui-neben">{TYP[tag.tagestyp]}, zusammen <strong>{nf(w.reduce((a, b) => a + b, 0), 2)} kWh</strong>{negativ && ". Werte unter null sind Einspeisung."}</p>
@@ -75,7 +71,7 @@ export function ProfilSeite({ art, state }: { art: keyof typeof ARTEN; state: Fu
         {csv && <div style={{ marginTop: 10 }}><Formular><TextFeld label="Name des Profils" wert={name} platzhalter={A.beispiel} hinweis="Buchstaben ohne Umlaute, Ziffern, Leerzeichen und _ . -" onChange={setName} /></Formular><button type="button" className="ui-btn haupt" style={{ marginTop: 10 }} disabled={busy || !name.trim()} onClick={hochladen}>Hochladen</button></div>}
         <details className="qu-mehr"><summary>Aufbau der Datei</summary>
           <p>Eine Kopfzeile und 96 Zeilen, eine je Viertelstunde ab 00:00 Uhr. Spalten mit Semikolon trennen, Kommazahlen mit Punkt schreiben. Die erste Spalte ist nur zur Orientierung, Zeilen mit # werden übersprungen.</p>
-          <p>{art === "last" ? "Die Höhe der Werte ist egal, es zählt nur der Verlauf. FLUX rechnet ihn auf den Jahresverbrauch um." : "Die Werte sind kWh je Viertelstunde für eine Anlage mit 1 kWp."}</p>
+          <p>Die Höhe der Werte ist egal, es zählt nur der Verlauf. FLUX rechnet ihn auf den Jahresverbrauch um.</p>
           {([["einfach", "Einfach", "ein Tagesverlauf für alle Tage", "zeit;wert"], ["erweitert", "Nach Wochentag", "je ein Verlauf für Werktag, Samstag und Sonn- oder Feiertag", "zeit;WT;SA;FT"], ["vollstaendig", "Nach Monat und Wochentag", "36 Spalten, von Januar bis Dezember", "zeit;1_WT;1_SA;1_FT; … ;12_FT"]] as const).map(([f, l, t, k]) => <div key={f} className="ui-wahlzeile"><div className="ui-schritt-text"><div>{l}</div><div className="ui-neben">{t}<br /><code>{k}</code></div></div><a className="ui-btn" href={`${A.pfad}-template?format=${f}`} download>Vorlage</a></div>)}</details>
       </Karte>
       <Meldung m={m} onZu={zu} />

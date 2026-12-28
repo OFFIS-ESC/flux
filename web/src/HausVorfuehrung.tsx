@@ -46,7 +46,7 @@ export function HausVorfuehrung({ start: eigen }: { start?: WpBau | null }) {
   const haken = (label: string, an: boolean, set: (x: boolean) => void, aus = false) => <label style={{ display: "flex", gap: 8, alignItems: "center", opacity: aus ? 0.5 : 1 }}><input type="checkbox" checked={an} disabled={aus} onChange={(e) => set(e.target.checked)} />{label}</label>;
   if (tag) return <><Hinweisbox>Ein erfundener Wintertag mit deiner Zusammenstellung.</Hinweisbox><GasheizungVorfuehrung bau={bau} onEnde={() => setTag(false)} /></>;
   return <>
-    <Hinweisbox>So sieht später deine Liveansicht aus, dann mit echten Werten. {start ? "Voreingestellt ist, was du angekreuzt hast. " : ""}Probiere hier ruhig andere Kombinationen aus, gespeichert wird davon nichts. Gezeichnet wird später, was unter <a href="#/anlage">Anlage</a> steht.</Hinweisbox>
+    <Hinweisbox>So sieht später deine Liveansicht aus, dann mit echten Werten. {start ? "Voreingestellt ist, was du angekreuzt hast. " : ""}Probiere hier ruhig andere Kombinationen aus, gespeichert wird davon nichts. Gezeichnet wird später, was unter <a href="#/anlage">Gebäude & Anlagen</a> steht.</Hinweisbox>
     {!!start?.unpassend?.length && <Hinweisbox>Für deine Anlage gibt es noch kein eigenes Bild ({start.unpassend.join(", ")}). Die Liveansicht zeigt dann das Wärmeschema. Hier siehst du eine ähnliche Anlage.</Hinweisbox>}
     <Karte titel="Zusammenstellen" rechts={kb?.art === "gas" && <button type="button" className="ui-btn" onClick={() => setTag(true)}>Ganzer Tag</button>}>
       <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))" }}>

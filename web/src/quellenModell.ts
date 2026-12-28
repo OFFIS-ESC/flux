@@ -18,7 +18,7 @@ export interface Quelle extends MqttFelder {
   modbusPort?: number; modbusUnitId?: number; modbusModel?: string; acModel?: string; acUdpPort?: number;
   zendureAppKey?: string; zendureSerial?: string; zendureMaxChargeW?: number; zendureMaxDischargeW?: number;
   powerCorrections?: Array<{ sourceId: string; sign: "+" | "-" }>; powerSourceId?: string; subordinateOf?: string; pvTarget?: "ac" | "dc"; energySource?: "counter" | "integrated";
-  emuProfile?: string; jahresverbrauch?: number; erzeugungsProfile?: string; kwp?: number;
+  emuProfile?: string; jahresverbrauch?: number;
   dcLinkedPv?: string; dcLinkedBatteryOut?: string; dcLinkedCharger?: string;
   haZusatz?: SourceField[]; hubTyp?: "ccu3" | "hcu" | "homeassistant"; haGeraete?: string[]; sensorOrt?: Record<string, "innen" | "aussen">; haVentile?: Record<string, string>; bsBrennwert?: boolean; bsNullIstMin?: boolean; heishaMqttBase?: string; heishaMqttIntern?: boolean; heishaNames?: string[]; heishaControlEnabled?: boolean; heishaSerie?: string; heishaZonen?: number; heishaExternerUebergang?: boolean;
   wpAnbindung?: "rest" | "heishamon" | "heishamon-mqtt"; wpStandbyW?: number; wpPumpeKennlinie?: Array<{ lMin: number; watt: number }>;
@@ -48,7 +48,7 @@ export const ROLLEN: Rolle[] = [
   { v: "smgw", l: "Smart Meter Gateway", gruppe: NETZ, geraet: true,
     info: "Liest die Messwerte des intelligenten Messsystems über die HAN-Schnittstelle. Zugangsdaten und Adresse vergibt der Messstellenbetreiber auf Anfrage. Verbinde die mit „HAN“ beschriftete Buchse mit deinem Netz. Die Werte dienen nur der Anzeige. Wähle das Intervall nicht unter 60 Sekunden, viele Gateways sperren sonst.",
     felder: (s) => [wahl("smgwVariant", "Gerät", "ppc", [["ppc", "PPC oder EMH CASA"], ["theben", "Theben CONEXA 3.0"], ["generic", "anderes (BSI-XML oder JSON)"]]), text("smgwHost", "Adresse", "192.168.1.200"), zahl("smgwPort", "HTTPS-Port", 443), text("smgwUser", "Benutzername", "vom Messstellenbetreiber"), geheim("smgwPassword", "Passwort"), text("smgwPath", "Pfad", s.smgwVariant === "theben" ? "/smgw/m2m/" : "/cgi-bin/hanservice.cgi", "leer: Standard des Geräts"), { art: "haken", f: "smgwRejectUnauthorized", l: "Zertifikat prüfen (meist aus, da selbst signiert)" }] },
-  { v: "gridEmu", l: "Netzanschluss, simuliert", gruppe: NETZ, info: "Simuliert einen Haushalt aus Lastprofil und Erzeugungsprofil. Es wird kein Gerät abgefragt." },
+  { v: "gridEmu", l: "Netzanschluss, simuliert", gruppe: NETZ, info: "Simuliert einen Haushalt nach einem Lastprofil. Es wird kein Gerät abgefragt." },
   { v: "grid42c", l: "Abnehmer nach § 42c", gruppe: NETZ, info: "Zähler eines Abnehmers im Energy Sharing." },
   { v: "grid42cEmu", l: "Abnehmer nach § 42c, simuliert", gruppe: NETZ, info: "Simuliert den Bezug eines Abnehmers aus einem Lastprofil, skaliert auf den Jahresverbrauch. Es wird kein Gerät abgefragt." },
   { v: "acBattery", l: "AC-Speicher", gruppe: SPEICHER, raum: true },

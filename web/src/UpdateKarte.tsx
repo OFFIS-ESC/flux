@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Hinweisbox, Karte, Schalter } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 import { updateNeuLaden, useUpdate, type UpdateLauf, type UpdateStand } from "./useVersion";
@@ -78,7 +78,9 @@ export function UpdateBanner({ navigate }: { navigate: (r: string) => void }) {
 }
 
 export function UpdateKarte() {
-  const { s, busy, fehler, tue, installieren, paket } = useAktionen();
+  const { s, busy, fehler, tue, installieren, paket } = useAktionen(), gesucht = useRef(false);
+  // Beim Öffnen der Seite gleich nachsehen, außer gerade eben war schon jemand hier.
+  useEffect(() => { if (!s || gesucht.current) return; gesucht.current = true; if (!s.einspielen.lauf && !(s.geprueft && Date.now() - Date.parse(s.geprueft) < 60_000)) void tue("api/update/suchen"); }, [s]);
   if (!s) return null;
   const { lauf, ergebnis, moeglich, hindernis } = s.einspielen, f = fehler ?? s.einspielen.fehler;
   const zeit = s.geprueft && new Date(s.geprueft).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });

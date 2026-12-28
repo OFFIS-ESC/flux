@@ -783,6 +783,8 @@ a.ui-btn { text-decoration: none; }
 .an-formular > .ui-formular { margin: 0 0 12px; }
 .an-formular > .ui-umschalter { margin-bottom: 12px; }
 .an-ziel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; min-height: 44px; border-top: 1px solid var(--c-linie); }
+.an-heizflaeche { margin: 10px 0; padding: 4px 14px 14px; border: 1px solid var(--c-linie); border-radius: 12px; }
+.an-heizflaeche .ui-wahlzeile { border-top: 0; }
 .an-befund { border-top: 1px solid var(--c-linie); padding: var(--ui-zeile) 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
 .an-befund > div { flex: 1 1 16em; }
 .an-gewaehlt { border-color: var(--c-aktiv); }

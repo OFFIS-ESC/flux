@@ -3,7 +3,8 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { nf } from "./chartUtils";
-import { StandortBlock } from "./StandortBlock";
+import { HausSchritt } from "./AnlageHaus";
+import { RaeumeSchritt } from "./AnlageRaeume";
 import { EntitaetFeld, haNeuLaden, type Entitaet } from "./HaEntitaet";
 import { EnergieDashboard } from "./HaUebernahme";
 import { type Zweck, bsArt, type Metric, type Quelle, type SourceField } from "./quellenModell";
@@ -31,7 +32,7 @@ export function Einstieg({ leer, navigate }: { leer: boolean; navigate: (r: stri
   if (!leer) return null;
   return (
     <section className="up-banner" aria-label="Einrichtung">
-      <p><b>Willkommen bei FLUX.</b> Es ist noch kein Gerät angelegt. Der Assistent führt dich in acht Schritten durch die wichtigsten Angaben.</p>
+      <p><b>Willkommen bei FLUX.</b> Es ist noch kein Gerät angelegt. Der Assistent führt dich in neun Schritten durch die wichtigsten Angaben.</p>
       <div className="ui-reihe"><button type="button" className="ui-btn haupt" onClick={() => navigate("einrichtung")}>Einrichtung starten</button><button type="button" className="ui-btn" onClick={() => navigate("importexport")}>Einstellungen importieren</button></div>
     </section>
   );
@@ -108,17 +109,17 @@ function GeraetFinden({ geraete, wuensche, haWuensche, busy, onSpeichern, childr
   </>);
 }
 
-const SCHRITTE = ["Passwort", "Anlage", "Standort", "Stromzähler", "PV-Anlage", "Heizung", "Liveansicht", "Stromtarif"] as const;
-const ANSICHT = 6, WAERME = ["waermepumpe", "kessel", "fernwaerme", "bhkw", "ofen", "direktheizung", "klima"];
+const SCHRITTE = ["Passwort", "Haus", "Räume", "Geräte", "Stromzähler", "PV-Anlage", "Heizung", "Liveansicht", "Stromtarif"] as const;
+const [HAUS, RAEUME, GERAETE, ZAEHLER_S, PV_S, HEIZUNG, ANSICHT, TARIF] = [1, 2, 3, 4, 5, 6, 7, 8], WAERME = ["waermepumpe", "kessel", "fernwaerme", "bhkw", "ofen", "direktheizung", "klima"];
 const HIMMEL: Array<[number, string]> = [[-90, "Osten"], [-45, "Südosten"], [0, "Süden"], [45, "Südwesten"], [90, "Westen"], [135, "Nordwesten"], [180, "Norden"], [-135, "Nordosten"]];
 
 export function EinrichtungPage({ navigate }: { navigate: (r: string) => void }) {
   const [start] = useState(nimmAnsicht);
   const [schritt, setSchritt] = useState(() => (start ? ANSICHT : 0)), [m, setM] = useState<Rueckmeldung | null>(null), [busy, setBusy] = useState(false);
   const [quellen, setQuellen] = useState<Quelle[] | null>(null), [schutz, setSchutz] = useState(false), [fehler, setFehler] = useState(false);
-  const anlage = useAnlage(), teile = anlage.a?.teile ?? [], erfasst = !anlage.a || teile.length > 0 || !!quellen?.length;
+  const anlage = useAnlage(), teile = (anlage.a?.teile ?? []).filter((t) => t.art !== "raum"), erfasst = !anlage.a || teile.length > 0 || !!quellen?.length;
   // Was es im Haus nicht gibt, wird übersprungen. Ohne Angaben erscheint alles.
-  const entfaellt = (n: number) => teile.length > 0 && ((n === 4 && !teile.some((t) => t.art === "pv")) || (n === 5 && !teile.some((t) => ["waermepumpe", "kessel", "fernwaerme"].includes(t.art))) || (n === ANSICHT && !teile.some((t) => WAERME.includes(t.art)))), naechster = (n: number, d: 1 | -1) => { let x = n + d; while (entfaellt(x)) x += d; return x; };
+  const entfaellt = (n: number) => teile.length > 0 && ((n === PV_S && !teile.some((t) => t.art === "pv")) || (n === HEIZUNG && !teile.some((t) => ["waermepumpe", "kessel", "fernwaerme"].includes(t.art))) || (n === ANSICHT && !teile.some((t) => WAERME.includes(t.art)))), naechster = (n: number, d: 1 | -1) => { let x = n + d; while (entfaellt(x)) x += d; return x; };
   const zu = useCallback(() => setM(null), []);
   const lade = useCallback(async () => {
     try { const [q, a] = await Promise.all(["api/sources", "api/auth/status"].map((u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.json(); }))); if (!Array.isArray(q)) throw 0; setQuellen(q); setSchutz(a.aktiv === true && !a.start); setFehler(false); } catch { setFehler(true); }
@@ -133,26 +134,26 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
   };
   const quelle = (p: Partial<Quelle> & { role: string; label: string }): Quelle => ({ id: "quelle_" + Math.random().toString(36).slice(2, 8), url: "", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: [], ...p });
   const vorhanden = (rollen: string[]) => (quellen ?? []).filter((q) => rollen.includes(q.role) && q.enabled);
-  const weiter = <div className="ui-reihe er-nav">{schritt > 0 && <button type="button" className="ui-btn" onClick={() => geh(naechster(schritt, -1))}>Zurück</button>}<button type="button" className="ui-btn" disabled={schritt > 0 && !erfasst} onClick={() => geh(naechster(schritt, 1))}>{schritt === SCHRITTE.length - 1 ? "Zum Abschluss" : "Weiter"}</button></div>;
+  const weiter = <div className="ui-reihe er-nav">{schritt > 0 && <button type="button" className="ui-btn" onClick={() => geh(naechster(schritt, -1))}>Zurück</button>}<button type="button" className="ui-btn" disabled={schritt >= GERAETE && !erfasst} onClick={() => geh(naechster(schritt, 1))}>{schritt === SCHRITTE.length - 1 ? "Zum Abschluss" : "Weiter"}</button></div>;
 
   return (
-    <Seite titel="Einrichtung" info={<><p>Nach dem Ankreuzen deiner Anlage lässt sich jeder Schritt überspringen und später nachholen. Was du übernimmst, ist sofort gespeichert.</p><p>Speicher, Wallbox und weitere Geräte legst du danach unter Einstellungen, Verbindungen an.</p></>}>
-      <div className="er"><ol className="er-schritte" aria-label="Schritte">{SCHRITTE.map((s, i) => <li key={s} className={i === schritt ? "jetzt" : i < schritt ? "war" : ""}><button type="button" aria-current={i === schritt ? "step" : undefined} disabled={(i > 1 && !erfasst) || (i !== schritt && entfaellt(i))} onClick={() => geh(i)}><b>{i + 1}</b><span>{s}</span></button></li>)}</ol>
+    <Seite titel="Einrichtung" info={<><p>Nur die Geräte müssen angekreuzt sein, alles andere lässt sich überspringen und später nachholen. Was du übernimmst, ist sofort gespeichert.</p><p>Speicher, Wallbox und weitere Geräte legst du danach unter Einstellungen, Quellen an.</p></>}>
+      <div className="er"><ol className="er-schritte" aria-label="Schritte">{SCHRITTE.map((s, i) => <li key={s} className={i === schritt ? "jetzt" : i < schritt ? "war" : ""}><button type="button" aria-current={i === schritt ? "step" : undefined} disabled={(i > GERAETE && !erfasst) || (i !== schritt && entfaellt(i))} onClick={() => geh(i)}><b>{i + 1}</b><span>{s}</span></button></li>)}</ol>
       {fehler && <Hinweisbox art="fehler">Der Stand konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
       {!quellen ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : <>
         {schritt === 0 && <Passwort gesetzt={schutz} melde={setM} fertig={lade} />}
-        {schritt === 1 && <Karte titel="Was gibt es bei dir?" info={<p>Kreuze an, was im Haus steht, auch wenn FLUX es noch nicht messen kann. Wie alles verbunden ist, fragt danach die Seite Anlage.</p>}>{anlage.fehler ? <Hinweisbox art="fehler">Die Anlage konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={anlage.lade}>Erneut versuchen</button></Hinweisbox> : anlage.a ? <Ankreuzen a={anlage.a} setze={anlage.setze} /> : <div className="ui-leer">Wird geladen …</div>}</Karte>}
-        {schritt === 2 && <><p className="ui-neben">Der Standort wird für PV-Prognose und Wetter gebraucht. Adresssuche und Karte kommen von OpenStreetMap, die Prognosen später von forecast.solar und Bright Sky.</p><StandortBlock melde={setM} /></>}
-        {schritt === 3 && <EnergieDashboard melde={setM} fertig={lade} imAssistent />}
-        {schritt === 3 && <Zaehler da={vorhanden(["grid", "gridEmu"])} busy={busy} anlegen={(p) => ergaenze(quelle(p))} />}
-        {schritt === 4 && <Pv da={vorhanden(["pv"])} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
-        {schritt === 5 && <Heizung da={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
+        {(schritt === HAUS || schritt === RAEUME) && (anlage.fehler ? <Hinweisbox art="fehler">Die Angaben konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={anlage.lade}>Erneut versuchen</button></Hinweisbox> : !anlage.a ? <Karte><div className="ui-leer">Wird geladen …</div></Karte> : schritt === HAUS ? <><p className="ui-neben">Adresssuche und Karte kommen von OpenStreetMap, die Prognosen später von forecast.solar und Bright Sky.</p><HausSchritt s={anlage} a={anlage.a} melde={setM} /></> : <RaeumeSchritt s={anlage} a={anlage.a} />)}
+        {schritt === GERAETE && <Karte titel="Was gibt es bei dir?" info={<p>Kreuze an, was im Haus steht, auch wenn FLUX es noch nicht messen kann. Wie alles verbunden ist, fragt danach die Seite „Gebäude & Anlagen“.</p>}>{anlage.fehler ? <Hinweisbox art="fehler">Die Anlage konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={anlage.lade}>Erneut versuchen</button></Hinweisbox> : anlage.a ? <Ankreuzen a={anlage.a} setze={anlage.setze} /> : <div className="ui-leer">Wird geladen …</div>}</Karte>}
+        {schritt === ZAEHLER_S && <EnergieDashboard melde={setM} fertig={lade} imAssistent />}
+        {schritt === ZAEHLER_S && <Zaehler da={vorhanden(["grid", "gridEmu"])} busy={busy} anlegen={(p) => ergaenze(quelle(p))} />}
+        {schritt === PV_S && <Pv da={vorhanden(["pv"])} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
+        {schritt === HEIZUNG && <Heizung da={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
         {schritt === ANSICHT && <Ansicht />}
-        {schritt === 7 && <Tarif melde={setM} />}
+        {schritt === TARIF && <Tarif melde={setM} />}
         {schritt >= SCHRITTE.length && <Karte titel="Fertig">
-          {vorhanden(["grid", "gridEmu"]).length ? <p>FLUX zeichnet ab jetzt auf. Die ersten Viertelstundenwerte erscheinen nach etwa einer halben Stunde.</p> : <Hinweisbox>Es fehlt noch ein Stromzähler. Ohne ihn kann FLUX keine Bilanz bilden. <button type="button" className="ui-btn" onClick={() => geh(3)}>Stromzähler anlegen</button></Hinweisbox>}
+          {vorhanden(["grid", "gridEmu"]).length ? <p>FLUX zeichnet ab jetzt auf. Die ersten Viertelstundenwerte erscheinen nach etwa einer halben Stunde.</p> : <Hinweisbox>Es fehlt noch ein Stromzähler. Ohne ihn kann FLUX keine Bilanz bilden. <button type="button" className="ui-btn" onClick={() => geh(ZAEHLER_S)}>Stromzähler anlegen</button></Hinweisbox>}
           <p>Im Menü steht nur, was zu deinem Haus passt. Neue Seiten erscheinen, sobald du das passende Gerät anlegst. Alle zeigt der <a href="#/visualisierung">Menü-Editor</a>.</p>
-          <p>Unter <a href="#/anlage">Anlage</a> trägst du ein, wie deine Geräte verbunden sind.</p>
+          <p>Unter <a href="#/anlage">Gebäude & Anlagen</a> ergänzt du, wie deine Geräte verbunden sind und wie das Haus gebaut ist.</p>
           <p>So geht es weiter: <a href="#/quellen">weitere Geräte anlegen</a>, <a href="#/automatisierung">Regeln erstellen</a> oder <a href="#/benachrichtigungen">Nachrichten aufs Handy</a> einrichten.</p>
           <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn haupt" onClick={() => navigate("")}>Zur Gesamtansicht</button><button type="button" className="ui-btn" onClick={() => geh(SCHRITTE.length - 1)}>Zurück</button></div></Karte>}
         {schritt < SCHRITTE.length && weiter}
@@ -162,7 +163,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
   );
 }
 
-// Vorschau der Liveansicht. Ausgangspunkt ist, was im Schritt „Anlage“ angekreuzt wurde.
+// Vorschau der Liveansicht. Ausgangspunkt ist, was im Schritt „Geräte“ angekreuzt wurde.
 function Ansicht() {
   const [bau, setBau] = useState<WpBau | null | undefined>(undefined);
   useEffect(() => { fetch("api/anlage/ansicht").then((r) => r.json()).then((j) => setBau(j.bau ?? null)).catch(() => setBau(null)); }, []);
@@ -182,18 +183,18 @@ function Passwort({ gesetzt, melde, fertig }: { gesetzt: boolean; melde: (m: Rue
   );
 }
 
-const Vorhanden = ({ da, was }: { da: Quelle[]; was: string }) => <Karte titel={was}><p>Angelegt: <b>{da.map((q) => q.label).join(", ")}</b>. Ändern kannst du das unter <a href="#/quellen">Verbindungen</a>.</p></Karte>;
+const Vorhanden = ({ da, was }: { da: Quelle[]; was: string }) => <Karte titel={was}><p>Angelegt: <b>{da.map((q) => q.label).join(", ")}</b>. Ändern kannst du das unter <a href="#/quellen">Quellen</a>.</p></Karte>;
 type Anlegen = (p: Partial<Quelle> & { role: string; label: string }) => Promise<unknown>;
 
 function Zaehler({ da, busy, anlegen }: { da: Quelle[]; busy: boolean; anlegen: Anlegen }) {
   const [jahr, setJahr] = useState<number | "">(3500);
   if (da.length) return <Vorhanden da={da} was="Stromzähler" />;
   return (<>
-    <Karte titel="Stromzähler" info={<p>Gemeint ist der Zähler am Netzanschluss. Er muss Bezug und Einspeisung messen. Geräte über MQTT oder das Smart Meter Gateway legst du unter Verbindungen an.</p>}>
+    <Karte titel="Stromzähler" info={<p>Gemeint ist der Zähler am Netzanschluss. Er muss Bezug und Einspeisung messen. Geräte über MQTT oder das Smart Meter Gateway legst du unter Quellen an.</p>}>
       <GeraetFinden geraete={ZAEHLER} wuensche={NETZWERTE} busy={busy} onSpeichern={(url, fields, z) => void anlegen({ role: "grid", label: "Stromzähler", url, fields, ...z })}><p className="ui-neben">Bei Einspeisung muss die Leistung negativ sein.</p></GeraetFinden></Karte>
     <Karte titel="Noch kein Messgerät?"><p>Dann rechnet FLUX mit einem typischen Haushalt. So kannst du alles ausprobieren und den Zähler später austauschen.</p>
       <Formular><ZahlFeld label="Verbrauch im Jahr" einheit="kWh" min={100} max={100000} wert={jahr} onChange={setJahr} /></Formular>
-      <button type="button" className="ui-btn ui-abstand" disabled={busy || !jahr} onClick={() => void anlegen({ role: "gridEmu", label: "Netzanschluss, simuliert", emuProfile: "H25", jahresverbrauch: Number(jahr), kwp: 0, intervalSec: 30 })}>Haushalt simulieren</button></Karte></>);
+      <button type="button" className="ui-btn ui-abstand" disabled={busy || !jahr} onClick={() => void anlegen({ role: "gridEmu", label: "Netzanschluss, simuliert", emuProfile: "H25", jahresverbrauch: Number(jahr), intervalSec: 30 })}>Haushalt simulieren</button></Karte></>);
 }
 
 function Pv({ da, busy, melde, anlegen }: { da: Quelle[]; busy: boolean; melde: (m: Rueckmeldung) => void; anlegen: (p: Partial<Quelle> & { role: string; label: string }) => Promise<string | null> }) {
@@ -206,7 +207,7 @@ function Pv({ da, busy, melde, anlegen }: { da: Quelle[]; busy: boolean; melde: 
     if (!r.ok) melde({ ok: false, text: "Die Anlage ist angelegt, die Angaben für die Prognose aber nicht. Trage sie unter PV-Anlagendaten nach." });
   };
   return (
-    <Karte titel="PV-Anlage" info={<p>Mehrere Dachflächen oder Wechselrichter ergänzt du später unter Verbindungen und PV-Anlagendaten.</p>}><p className="ui-neben">Ohne PV-Anlage gehst du einfach weiter.</p>
+    <Karte titel="PV-Anlage" info={<p>Mehrere Dachflächen oder Wechselrichter ergänzt du später unter Quellen und PV-Anlagendaten.</p>}><p className="ui-neben">Ohne PV-Anlage gehst du einfach weiter.</p>
       <GeraetFinden geraete={WECHSELRICHTER} wuensche={PVWERTE} busy={busy} onSpeichern={(url, fields, z) => void speichern(url, fields, z)}>
         <h4 className="ui-zwischentitel">Für die Ertragsprognose</h4>
         <Formular><ZahlFeld label="Leistung der Module" einheit="kWp" min={0} max={1000} wert={kwp} onChange={setKwp} hinweis="ohne Angabe gibt es keine Prognose" /><WahlFeld label="Ausrichtung" wert={azimut} optionen={HIMMEL} onChange={setAzimut} /><ZahlFeld label="Neigung" einheit="°" min={0} max={90} wert={neigung} onChange={setNeigung} hinweis="0 ist flach, 90 ist senkrecht" /></Formular>
@@ -223,7 +224,7 @@ function Heizung({ da, busy, melde, anlegen }: { da: Quelle[]; busy: boolean; me
   useDesign(); const [art, setArt] = useState<HzArt | "">(""), [weitere, setWeitere] = useState(false), fertig = () => { setArt(""); setWeitere(false); };
   if (da.length && !weitere) return <><Vorhanden da={da} was="Heizung" /><button type="button" className="ui-btn" onClick={() => setWeitere(true)}>Weitere Heizung hinzufügen</button></>;
   return (<>
-    <Karte titel="Womit heizt du?" info={<p>FLUX vergleicht damit, was deine Wärme kostet und wie viel CO₂ sie verursacht. Heizt du mit mehreren Geräten, legst du sie nacheinander an.</p>}><p className="ui-neben">Du kannst diesen Schritt auch überspringen. Heizstab und Solarthermie legst du später unter Verbindungen an.</p>
+    <Karte titel="Womit heizt du?" info={<p>FLUX vergleicht damit, was deine Wärme kostet und wie viel CO₂ sie verursacht. Heizt du mit mehreren Geräten, legst du sie nacheinander an.</p>}><p className="ui-neben">Du kannst diesen Schritt auch überspringen. Heizstab und Solarthermie legst du später unter Quellen an.</p>
       <div className="er-arten" role="group" aria-label="Art der Heizung">{HEIZUNGEN.map(([v, l]) => <button key={v} type="button" aria-pressed={art === v} onClick={() => setArt(v)}><Symbol name={v === "wp" ? "waerme" : v === "fernwaerme" ? "haus" : "flamme"} groesse={24} /><i style={{ background: dfarbe(WAERME_FARBEN[v]) }} />{l}</button>)}</div></Karte>
     {art === "wp" && <WpHeizung busy={busy} anlegen={anlegen} fertig={fertig} />}
     {art && art !== "wp" && <BrennstoffHeizung key={art} art={art} name={HEIZUNGEN.find(([v]) => v === art)![1]} busy={busy} melde={melde} anlegen={anlegen} fertig={fertig} />}</>);
@@ -239,7 +240,7 @@ function WpHeizung({ busy, anlegen, fertig }: { busy: boolean; anlegen: HzAnlege
   const pruefen = async (e: FormEvent) => { e.preventDefault(); if (!url) return; setSucht(true); setTest(null); setTest(await sende("api/sources/test", { source: { ...basis, id: "test", url, wpAnbindung: "heishamon", enabled: true, intervalSec: 5, timeoutMs: 6000, fields: [] } }) as any); setSucht(false); };
   const grad = (test?.display ?? []).filter((x) => x.unit === "°C" && typeof x.value === "number").slice(0, 3), leer = !!test?.ok && !grad.length;
   return (
-    <Karte titel="Wärmepumpe" info={<p>HeishaMon ist ein kleiner Adapter für Wärmepumpen von Panasonic. Mit ihm kennt FLUX auch Temperaturen und abgegebene Wärme. Ein Stromzähler liefert nur den Verbrauch. Den gibt es auch aus Home Assistant. Weitere Werte und MQTT legst du unter Verbindungen an.</p>}>
+    <Karte titel="Wärmepumpe" info={<p>HeishaMon ist ein kleiner Adapter für Wärmepumpen von Panasonic. Mit ihm kennt FLUX auch Temperaturen und abgegebene Wärme. Ein Stromzähler liefert nur den Verbrauch. Den gibt es auch aus Home Assistant. Weitere Werte und MQTT legst du unter Quellen an.</p>}>
       <Umschalter label="Anbindung" optionen={[{ v: "heishamon", l: "Panasonic mit HeishaMon" }, { v: "strom", l: "Nur Stromzähler" }]} wert={weg} onChange={(v) => { setWeg(v); setTest(null); }} />
       {weg === "strom" ? <GeraetFinden geraete={WP_ZAEHLER} wuensche={WPWERTE} busy={busy} onSpeichern={async (u, fields, z) => { if (await anlegen({ ...basis, url: u, fields, wpAnbindung: "rest", ...z })) fertig(); }} /> : <>
         <form onSubmit={pruefen}><Formular><TextFeld label="Adresse von HeishaMon" wert={adresse} platzhalter="192.168.1.164" onChange={(v) => { setAdresse(v); setTest(null); }} /></Formular>
@@ -272,7 +273,7 @@ function BrennstoffHeizung({ art, name, busy, melde, anlegen, fertig }: { art: E
   };
   const preise = a.vertrag ? <><h4 className="ui-zwischentitel">Was kostet {name}?</h4><Formular><ZahlFeld label="Arbeitspreis" einheit="ct/kWh" min={0} wert={preis} onChange={setPreis} hinweis="mit allen Steuern" /><ZahlFeld label="Grundpreis" einheit="€ im Monat" min={0} wert={grund} onChange={setGrund} /></Formular></> : <p className="ui-neben ui-abstand">Lieferungen mit Menge und Rechnungsbetrag{weg === "hand" ? " und den abgelesenen Vorrat" : ""} trägst du danach unter Wärme, Brennstofftarif ein.</p>;
   return (
-    <Karte titel={name} info={<p>{a.vertrag ? "Brennwert, Zustandszahl, Boni und weitere Zeiträume stehen später unter Wärme, Brennstofftarif." : "Füllstandsensoren im Tank oder Lager legst du unter Verbindungen an."}</p>}>
+    <Karte titel={name} info={<p>{a.vertrag ? "Brennwert, Zustandszahl, Boni und weitere Zeiträume stehen später unter Wärme, Brennstofftarif." : "Füllstandsensoren im Tank oder Lager legst du unter Quellen an."}</p>}>
       <Umschalter label="Verbrauch" optionen={[{ v: "zaehler" as const, l: "Zähler" }, ...(art === "fernwaerme" ? [] : [{ v: "leistung" as const, l: "Nur Brenner" }]), { v: "hand" as const, l: "Von Hand ablesen" }]} wert={weg} onChange={setWeg} />
       {weg === "zaehler" ? <GeraetFinden geraete={[KAMERA, { ...TASMOTA, l: "Lesekopf mit Tasmota" }, HA, ANDERES]} wuensche={wuensche} haWuensche={haZaehler} busy={busy} onSpeichern={(u, f, z) => void speichern(u, f, z)}>{preise}</GeraetFinden>
         : weg === "leistung" ? <><p className="ui-neben">Kennt Home Assistant die Heizung, aber keinen Zähler, schätzt FLUX den Verbrauch daraus, wie stark der Brenner läuft.</p>

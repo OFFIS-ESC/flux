@@ -17,9 +17,13 @@ export type Status = "betrieb" | "geplant" | "stillgelegt";
 export type Wert = string | number | boolean;
 export interface Ziel { zu: string; anschluss?: string; rang?: number }                       // zu: ID eines Teils oder RAEUME
 export interface Anschluss { id: string; typ: "wendel" | "direkt" | "schicht" | "extern"; hoehe?: "unten" | "mitte" | "oben" }
+// Was die Wärme im Raum abgibt. Ein Raum kann mehreres haben, etwa Fußbodenheizung und einen Badheizkörper.
+export type HeizflaechenArt = "fussboden" | "heizkoerper" | "wand" | "decke" | "konvektor";
+export interface Heizflaeche { id: string; art: HeizflaechenArt; werte: Record<string, Wert> }
 export interface Teil {
   id: string; art: Art; name: string; status: Status; seit?: string; bis?: string; raum?: string; haushalt?: string;
   werte: Record<string, Wert>; ziele: Ziel[]; anschluesse?: Anschluss[]; // anschluesse nur beim Speicher, fehlt = unbekannt
+  heizflaechen?: Heizflaeche[];                                          // nur beim Raum: Fußbodenheizung, Heizkörper …
   fuehler?: string[];                                                    // nur beim Raum: Thermostate und Fühler der Zentralen
   eingebautIn?: string; hinter?: string;                                 // im Innengerät von …, elektrisch hinter Zähler …
   abgeleitet?: boolean; quellen?: string[];                              // aus vorhandenen Quellen vorgeschlagen, noch nicht bestätigt
@@ -71,7 +75,11 @@ export const ARTEN: Record<Art, Info> = {
     zahl("rueckgewinnung", "Wärmerückgewinnung", "%", { hinweis: "steht im Datenblatt", wenn: (w) => w.bauart !== "abluft", ...W }), ja("feuchte", "Gewinnt auch Feuchte zurück", { wenn: (w) => w.bauart !== "abluft" }), zahl("volumenstrom", "Luftmenge im Normalbetrieb", "m³/h"),
     ja("bypass", "Mit Sommer-Bypass", { wenn: (w) => w.bauart === "zentral" }), ja("vorheizung", "Mit elektrischer Vorheizung", { wenn: (w) => w.bauart === "zentral" }), ja("erdwaerme", "Mit Erdwärmetauscher", { wenn: (w) => w.bauart === "zentral" }), ja("nachheizung", "Mit elektrischer Nachheizung", { wenn: (w) => w.bauart === "zentral" })] },
   zapfstellen: { l: "Zapfstellen", viele: "Zapfstellen", bereich: "Warmwasser", ziele: [], felder: [wahl("zirkulation", "Zirkulation", [["keine", "keine"], ["dauerhaft", "läuft dauerhaft"], ["zeit", "nach Zeitplan"], ["bedarf", "nach Bedarf"]])] },
-  raum: { l: "Raum", viele: "Räume", bereich: "Verteilung", ziele: [], felder: [zahl("flaeche", "Fläche", "m²")] },
+  raum: { l: "Raum", viele: "Räume", bereich: "Verteilung", ziele: [], felder: [
+    wahl("geschoss", "Geschoss", [["keller", "Keller"], ["eg", "Erdgeschoss"], ["og1", "1. Obergeschoss"], ["og2", "2. Obergeschoss"], ["og3", "3. Obergeschoss oder höher"], ["dach", "Dachgeschoss"]]),
+    wahl("nutzung", "Nutzung", [["wohnen", "Wohnen und Essen"], ["schlafen", "Schlafen"], ["kind", "Kinderzimmer"], ["bad", "Bad oder WC"], ["kueche", "Küche"], ["arbeiten", "Arbeiten"], ["flur", "Flur oder Treppe"], ["technik", "Technik oder Hauswirtschaft"], ["sonstiges", "etwas anderes"]]),
+    zahl("flaeche", "Fläche", "m²"), zahl("hoehe", "Raumhöhe", "m"),
+    wahl("regelung", "Regelung im Raum", [["keine", "keine"], ["thermostat", "Thermostat ohne Daten"], ["einzelraum", "Einzelraumregelung (ERR) mit Daten"]])] },
   netz: { l: "Netzanschluss", viele: "Netzanschlüsse", bereich: "Strom", ziele: [], felder: [wahl("phasen", "Phasen", [["3", "drei"], ["1", "eine"]]), zahl("leistung", "Anschlussleistung", "kW")] },
   smgw: { l: "Smart Meter Gateway", viele: "Smart Meter Gateways", bereich: "Strom", ziele: ["netz", "zaehler", "steuerbox"], felder: [ja("han", "Kundenschnittstelle (HAN) nutzbar", { hinweis: "Zugangsdaten gibt es beim Messstellenbetreiber", ...W }), wahl("betreiber", "Messstellenbetreiber", [["grundzustaendig", "vom Netzbetreiber (grundzuständig)"], ["wettbewerblich", "selbst gewählt (wettbewerblich)"]])] },
   steuerbox: { l: "Steuerbox", viele: "Steuerboxen", bereich: "Strom", ziele: ["waermepumpe", "heizstab", "klima", "wallbox", "batterie", "pv", "wechselrichter"], felder: [
@@ -89,8 +97,28 @@ export const ARTEN: Record<Art, Info> = {
   lager: { l: "Brennstofflager", viele: "Brennstofflager", bereich: "Wasser und Umgebung", ziele: ["kessel"], felder: [wahl("inhalt", "Inhalt", [["oel", "Öl"], ["fluessiggas", "Flüssiggas"], ["pellets", "Pellets"], ["holz", "Holz"]], W), zahl("menge", "Größe", "l oder kg")] },
   aussen: { l: "Außenfühler", viele: "Außenfühler", bereich: "Wasser und Umgebung", ziele: [], felder: [] },
 };
+// Angaben je Heizfläche. „Rohrschleifen“ sind die Abgänge am Verteiler. „Heizkreis“ heißt in FLUX nur der Kreis der Heizung selbst.
+const ROHR = [zahl("flaeche", "Belegte Fläche", "m²"), zahl("schleifen", "Rohrschleifen", "", { hinweis: "so viele Abgänge am Verteiler gehören zu diesem Raum" }), zahl("laenge", "Rohrlänge", "m", { hinweis: "alle Schleifen zusammen, steht im Verlegeplan" }), zahl("abstand", "Verlegeabstand", "cm")];
+const LEISTUNG = zahl("leistung", "Normwärmeleistung", "W", { hinweis: "aus dem Datenblatt, meist bei 75/65/20 °C" });
+export const HEIZFLAECHEN: Record<HeizflaechenArt, { l: string; felder: Feld[] }> = {
+  fussboden: { l: "Fußbodenheizung", felder: [...ROHR, wahl("belag", "Bodenbelag", [["fliesen", "Fliesen oder Stein"], ["parkett", "Parkett oder Holz"], ["laminat", "Laminat oder Vinyl"], ["teppich", "Teppich"]])] },
+  heizkoerper: { l: "Heizkörper", felder: [wahl("bauart", "Bauart", [["platten", "Plattenheizkörper"], ["glieder", "Gliederheizkörper"], ["bad", "Badheizkörper"], ["konvektor", "Konvektor"]]),
+    wahl("typ", "Typ", [["10", "Typ 10"], ["11", "Typ 11"], ["20", "Typ 20"], ["21", "Typ 21"], ["22", "Typ 22"], ["33", "Typ 33"]], { hinweis: "erste Ziffer: Zahl der Platten, zweite: Zahl der Lamellenbleche", wenn: (w) => w.bauart === "platten" }),
+    zahl("glieder", "Glieder", "", { wenn: (w) => w.bauart === "glieder" }), zahl("breite", "Breite", "cm"), zahl("hoehe", "Höhe", "cm"), LEISTUNG, zahl("anzahl", "Gleiche im Raum", "", { hinweis: "leer heißt einer" })] },
+  wand: { l: "Wandheizung", felder: ROHR }, decke: { l: "Deckenheizung", felder: ROHR }, konvektor: { l: "Gebläsekonvektor", felder: [LEISTUNG] },
+};
+export const heizFelder = (h: Heizflaeche): Feld[] => HEIZFLAECHEN[h.art].felder.filter((f) => !f.wenn || f.wenn(h.werte));
+export const GESCHOSSE = ["keller", "eg", "og1", "og2", "og3", "dach"];
+// Räume nach Geschoss, von unten nach oben. Ohne Angabe stehen sie am Ende.
+export function nachGeschoss(l: Teil[]): Array<{ geschoss: string; raeume: Teil[] }> {
+  const f = ARTEN.raum.felder[0]; return [...GESCHOSSE, ""].map((g) => ({ geschoss: g ? wertText(f, g) : "Ohne Geschoss", raeume: l.filter((t) => (GESCHOSSE.includes(String(t.werte.geschoss)) ? t.werte.geschoss : "") === g) })).filter((x) => x.raeume.length);
+}
+export const raumText = (t: Teil): string => [...(typeof t.werte.flaeche === "number" ? [`${String(t.werte.flaeche).replace(".", ",")} m²`] : []), ...new Set((t.heizflaechen ?? []).map((h) => HEIZFLAECHEN[h.art].l))].join(", ");
 export const GEBAEUDE: Feld[] = [
-  wahl("standard", "Baujahr oder Standard", [["vor1979", "vor 1979"], ["bis1995", "1979 bis 1995"], ["bis2009", "1996 bis 2009"], ["ab2009", "ab 2009"], ["effizienz", "Effizienzhaus 55 oder besser"], ["saniert", "Altbau, energetisch saniert"]]),
+  wahl("typ", "Gebäude", [["frei", "Freistehendes Haus"], ["dhh", "Doppelhaushälfte"], ["reihe", "Reihenmittelhaus"], ["ende", "Reihenendhaus"], ["wohnung", "Wohnung"], ["mfh", "Mehrfamilienhaus"]]),
+  zahl("baujahr", "Baujahr", ""), wahl("bauweise", "Bauweise", [["massiv", "massiv (Stein, Beton)"], ["holz", "Holz oder Fertighaus"], ["gemischt", "gemischt"]]),
+  zahl("vollgeschosse", "Vollgeschosse", ""), wahl("keller", "Keller", [["keiner", "keiner"], ["kalt", "unbeheizt"], ["warm", "beheizt"]]), wahl("dach", "Dachgeschoss", [["kalt", "unbeheizt"], ["warm", "ausgebaut und beheizt"], ["flach", "Flachdach"]]),
+  wahl("standard", "Energetischer Standard", [["vor1979", "vor 1979"], ["bis1995", "1979 bis 1995"], ["bis2009", "1996 bis 2009"], ["ab2009", "ab 2009"], ["effizienz", "Effizienzhaus 55 oder besser"], ["saniert", "Altbau, energetisch saniert"]]),
   zahl("flaeche", "Beheizte Fläche", "m²"), zahl("personen", "Personen", ""), zahl("fenster_sued", "Fensterfläche nach Süden", "m²"), zahl("fenster_ostwest", "Fensterfläche nach Osten und Westen", "m²")];
 export const HOEHEN: Record<string, string> = { unten: "unten", mitte: "Mitte", oben: "oben" };
 export const ANSCHLUSS: Record<Anschluss["typ"], string> = { wendel: "Wärmetauscher", direkt: "Direkter Anschluss", schicht: "Schichtlader", extern: "Externer Wärmetauscher" };
@@ -205,10 +233,12 @@ export function neuesTeil(a: Anlage, art: Art, name = ARTEN[art].l, werte: Recor
   return { id: neueId(art), art, name: n, status: "betrieb", werte: { ...werte }, ziele: [], ...x };
 }
 const mit = (a: Anlage, ...t: Teil[]): Anlage => ({ ...a, teile: [...a.teile, ...t] });
+// Räume, die noch niemand versorgt. Der erste Heizkreis übernimmt sie.
+const ohneHeizung = (a: Anlage): Teil[] => aktiv(a).filter((t) => t.art === "raum" && !aktiv(a).some((x) => x.ziele.some((z) => z.zu === t.id)));
 // Heizkreis und Zapfstellen gibt es in jedem Haus, das so heizt. Sie werden angelegt, aber nicht verbunden, danach fragt FLUX.
 export function geruest(a: Anlage): Anlage {
   const l = aktiv(a), hat = (...x: Art[]) => l.some((t) => x.includes(t.art)); let n = a;
-  if (!hat("heizkreis") && hat("waermepumpe", "kessel", "fernwaerme", "bhkw")) n = mit(n, neuesTeil(n, "heizkreis"));
+  if (!hat("heizkreis") && hat("waermepumpe", "kessel", "fernwaerme", "bhkw")) n = mit(n, neuesTeil(n, "heizkreis", ARTEN.heizkreis.l, {}, { ziele: ohneHeizung(n).map((t) => ({ zu: t.id })) }));
   if (!hat("zapfstellen") && (hat("durchlauferhitzer", "frischwasser", "wwwp") || l.some((t) => t.art === "speicher" && t.werte.inhalt !== "heizung" && t.werte.inhalt !== "eis"))) n = mit(n, neuesTeil(n, "zapfstellen"));
   return n;
 }
@@ -267,7 +297,7 @@ export function lesAnlage(roh: unknown): Anlage {
     if (!t || typeof t !== "object" || !Object.hasOwn(ARTEN, String(t.art)) || !ID.test(String(t.id)) || t.id === RAEUME || ids.has(t.id)) continue; ids.add(t.id);
     const art = t.art as Art, an = art === "speicher" && Array.isArray(t.anschluesse) ? (t.anschluesse as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(ANSCHLUSS, String(x.typ)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, typ: x.typ, ...(Object.hasOwn(HOEHEN, String(x.hoehe)) ? { hoehe: x.hoehe } : {}) }) as Anschluss) : undefined;
     teile.push({ id: t.id, art, name: txt(t.name) || ARTEN[art].l, status: ["betrieb", "geplant", "stillgelegt"].includes(t.status) ? t.status : "betrieb", werte: lies(ARTEN[art].felder, t.werte), ziele: Array.isArray(t.ziele) ? t.ziele.slice(0, 60) : [],
-      ...(TAG.test(t.seit) ? { seit: t.seit } : {}), ...(TAG.test(t.bis) ? { bis: t.bis } : {}), ...(txt(t.raum) ? { raum: txt(t.raum) } : {}), ...(txt(t.haushalt) ? { haushalt: txt(t.haushalt) } : {}), ...(an ? { anschluesse: an } : {}), ...(art === "raum" && Array.isArray(t.fuehler) ? { fuehler: [...new Set((t.fuehler as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 300))].slice(0, 12) } : {}),
+      ...(TAG.test(t.seit) ? { seit: t.seit } : {}), ...(TAG.test(t.bis) ? { bis: t.bis } : {}), ...(txt(t.raum) ? { raum: txt(t.raum) } : {}), ...(txt(t.haushalt) ? { haushalt: txt(t.haushalt) } : {}), ...(an ? { anschluesse: an } : {}), ...(art === "raum" && Array.isArray(t.heizflaechen) ? { heizflaechen: (t.heizflaechen as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(HEIZFLAECHEN, String(x.art)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, art: x.art, werte: lies(HEIZFLAECHEN[x.art as HeizflaechenArt].felder, x.werte) }) as Heizflaeche) } : {}), ...(art === "raum" && Array.isArray(t.fuehler) ? { fuehler: [...new Set((t.fuehler as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 300))].slice(0, 12) } : {}),
       ...(typeof t.eingebautIn === "string" ? { eingebautIn: t.eingebautIn } : {}), ...(typeof t.hinter === "string" ? { hinter: t.hinter } : {}), ...(t.abgeleitet === true ? { abgeleitet: true } : {}), ...(Array.isArray(t.quellen) ? { quellen: t.quellen.filter((q: unknown) => typeof q === "string").slice(0, 50) } : {}) });
   }
   const da = new Map(teile.map((t) => [t.id, t]));

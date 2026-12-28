@@ -90,7 +90,7 @@ function GezaehlteGeraete({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze })
   return (<><h4 className="ui-zwischentitel">Welche Geräte zählt er?</h4><p className="ui-neben">Im Stromschema stehen sie dann in einem gemeinsamen Kästchen mit dem Wert dieses Zählers.</p>{erst.map(zeile)}
     {rest.length > 0 && <details className="qu-mehr" open={rest.some((x) => x.hinter === t.id)}><summary>Einzelne Verbraucher</summary>{rest.map(zeile)}</details>}</>);
 }
-export function TeilFormular({ a, t, setze, quellen, onWeg }: { a: Anlage; t: Teil; setze: Setze; quellen: Array<{ id: string; label: string }>; onWeg?: () => void }) {
+export function TeilFormular({ a, t, setze, quellen, onWeg, mitte }: { mitte?: ReactNode; a: Anlage; t: Teil; setze: Setze; quellen: Array<{ id: string; label: string }>; onWeg?: () => void }) {
   const set = (p: Partial<Teil>) => setze((x) => aendere(x, t.id, p)), wps = aktiv(a).filter((x) => x.id !== t.id && (x.art === "waermepumpe" || x.art === "wwwp")), zaehler = aktiv(a).filter((x) => x.id !== t.id && x.art === "zaehler"), daten = (t.quellen ?? []).flatMap((q) => quellen.filter((x) => x.id === q).map((x) => x.label));
   const verweis = (k: "eingebautIn" | "hinter", v: string) => setze((x) => ({ ...x, teile: x.teile.map((y) => { if (y.id !== t.id) return y; const { [k]: _alt, ...r } = y; return v ? { ...r, [k]: v } : r; }) }));
   return (<div className="an-formular">
@@ -98,6 +98,7 @@ export function TeilFormular({ a, t, setze, quellen, onWeg }: { a: Anlage; t: Te
     <Umschalter label="Zustand" optionen={[{ v: "betrieb", l: "In Betrieb" }, { v: "geplant", l: "Geplant" }, { v: "stillgelegt", l: "Stillgelegt" }]} wert={t.status} onChange={(status: Status) => set({ status })} />
     <Angaben liste={felder(t)} werte={t.werte} onChange={(werte) => set({ werte })} />
     {t.art === "speicher" && <SpeicherFormular a={a} t={t} setze={setze} />}
+    {mitte}
     <Ziele a={a} t={t} setze={setze} />
     {t.art === "raum" && <Beheizt a={a} t={t} setze={setze} />}
     {t.art === "zaehler" && <GezaehlteGeraete a={a} t={t} setze={setze} />}

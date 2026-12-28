@@ -16,7 +16,6 @@
 //   - sharing       : §42c-Modus + Abnehmerliste
 //   - senken        : Senken-Definitionen (Speicheransteuerung)
 //   - lastprofile   : benutzerdefinierte Lastprofile (für Emulation)
-//   - erzeugerprofile: benutzerdefinierte Erzeugungsprofile (für Emulation)
 //   - raeume        : Raumliste
 //
 // Dateiformat (JSON):
@@ -48,7 +47,6 @@ export const SECTIONS = [
   { key: "sharing", label: "Energy Sharing (§42c)" },
   { key: "senken", label: "Senken" },
   { key: "lastprofile", label: "Lastprofile" },
-  { key: "erzeugerprofile", label: "Erzeugerprofile" },
   { key: "raeume", label: "Räume" },
   { key: "regeln", label: "Automatisierungsregeln" },
   { key: "regelgruppen", label: "Regelgruppen" },
@@ -177,8 +175,6 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
       return db.loadSinks();
     case "lastprofile":
       return db.loadCustomProfiles();
-    case "erzeugerprofile":
-      return db.loadGenProfiles();
     case "raeume":
       return db.loadRooms();
     case "regeln":
@@ -337,12 +333,6 @@ function applySection(
       if (!data || typeof data !== "object") break;
       const merged = mode === "replace" ? data : { ...db.loadCustomProfiles(), ...data };
       db.saveCustomProfiles(merged);
-      break;
-    }
-    case "erzeugerprofile": {
-      if (!data || typeof data !== "object") break;
-      const merged = mode === "replace" ? data : { ...db.loadGenProfiles(), ...data };
-      db.saveGenProfiles(merged);
       break;
     }
     case "raeume": {

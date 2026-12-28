@@ -51,7 +51,7 @@ export function WpEnergieflussPage() {
   return (
     <Seite titel="Wärmepumpe live" aktionen={umschalter} info={<>
       <p>Das Bild zeigt, wie die Wärmepumpe gerade arbeitet: links der Kältekreis, rechts das Haus mit Heizung{bau.tank && " und Warmwasser"}. {ERKLAERUNG[art]}</p>
-      <p>Gezeichnet wird, was unter <a href="#/anlage">Anlage</a> steht: Bauart, Wärmequelle, Speicher mit Wärmetauschern, Heizstab, Solarthermie, Puffer, Heizflächen und Räume. Neue Werte kommen alle fünf Sekunden.</p>
+      <p>Gezeichnet wird, was unter <a href="#/anlage">Gebäude & Anlagen</a> steht: Bauart, Wärmequelle, Speicher mit Wärmetauschern, Heizstab, Solarthermie, Puffer, Heizflächen und Räume. Neue Werte kommen alle fünf Sekunden.</p>
       <AnsichtLink />
     </>}>
       {!erreichbar && <Hinweisbox art="fehler">{geraet} liefert gerade keine Daten. Zu sehen ist der letzte bekannte Stand.</Hinweisbox>}

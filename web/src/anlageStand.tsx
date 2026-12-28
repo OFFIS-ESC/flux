@@ -43,6 +43,6 @@ export function AnlageZuerst({ children }: { children: ReactNode }) {
 // Hinweis für bestehende Installationen, bis der Entwurf bestätigt ist.
 export function AnlageHinweis() {
   const [text, setText] = useState("");
-  useEffect(() => { fetch("api/anlage").then((r) => r.json()).then((j) => { if (!j.ok || !j.quellen.length) return; if (!j.gespeichert) setText("FLUX hat aus deinen Quellen abgeleitet, was in deinem Haus steht. Bitte prüfe den Entwurf und ergänze, was fehlt."); else if (!j.anlage.bestaetigt) setText("Deine Anlage ist noch nicht bestätigt."); else { const n = j.neu.filter((x: Vorschlag) => !x.inaktiv).length; if (n) setText(`${n === 1 ? "Eine Verbindung ist" : `${n} Verbindungen sind`} noch keinem Gerät deiner Anlage zugeordnet.`); }; }).catch(() => {}); }, []);
+  useEffect(() => { fetch("api/anlage").then((r) => r.json()).then((j) => { if (!j.ok || !j.quellen.length) return; if (!j.gespeichert) setText("FLUX hat aus deinen Quellen abgeleitet, was in deinem Haus steht. Bitte prüfe den Entwurf und ergänze, was fehlt."); else if (!j.anlage.bestaetigt) setText("Deine Anlage ist noch nicht bestätigt."); else { const n = j.neu.filter((x: Vorschlag) => !x.inaktiv).length; if (n) setText(`${n === 1 ? "Eine Quelle ist" : `${n} Quellen sind`} noch keinem Gerät deiner Anlage zugeordnet.`); }; }).catch(() => {}); }, []);
   return text ? <Hinweisbox>{text} <a className="ui-btn" href="#/anlage">Anlage ansehen</a></Hinweisbox> : null;
 }

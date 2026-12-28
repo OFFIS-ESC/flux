@@ -95,3 +95,8 @@ test("Zu viele Räume: ohne Temperatur bleiben zuerst weg", () => {
   const l = [["a", null], ["b", 20], ["c", null], ["d", 21], ["e", 22]].map(([id, ist]) => ({ id, ist: ist as number | null })), n = (x: typeof l) => x.map((y) => y.id).join("");
   assert.deepEqual([3, 4, 2, 9].map((p) => { const { drin, rest } = raumAuswahl(l, p); return [n(drin), n(rest)]; }), [["bde", "ac"], ["abde", "c"], ["bd", "ace"], ["abcde", ""]]);
 });
+test("Heizflächen und Regelung der Räume ergänzen den Heizkreis", () => {
+  const raum = (id: string, arten: string[], regelung?: string) => t(id, "raum", regelung ? { regelung } : {}, [], { heizflaechen: arten.map((art, i) => ({ id: `${id}${i}`, art, werte: {} })) }), wp = t("wp", "waermepumpe", {}, ["hk"], { quellen: ["q"] }), hk = (w = {}) => t("hk", "heizkreis", w, ["a", "b"]);
+  const b = wpBau(an(wp, hk(), raum("a", ["fussboden"]), raum("b", ["fussboden", "heizkoerper"], "einzelraum")), "q", nichts); assert.deepEqual([b.uebergabe, b.raumregelung], ["gemischt", "einzelraum"]);
+  assert.equal(wpBau(an(wp, hk({ uebergabe: "wand" }), raum("a", ["fussboden"]), raum("b", [])), "q", nichts).uebergabe, "wand", "die Angabe am Heizkreis geht vor");
+});

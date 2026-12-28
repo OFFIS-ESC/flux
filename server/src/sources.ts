@@ -40,8 +40,7 @@ export type SourceRole =
   //             eingegebenen Jahresverbrauch. Verhält sich bilanziell wie grid42c.
   | "gridEmu" // Netz (Bezug/Einspeisung) Emulation: simuliert den EIGENEN
   //             Haushalt (virtueller Netzzähler). Werte = Lastprofil (skaliert
-  //             auf jahresverbrauch) minus Erzeugungsprofil (skaliert auf kwp,
-  //             Profile sind auf 1 kWp normiert). Verhält sich bilanziell wie grid.
+  //             auf jahresverbrauch). Verhält sich bilanziell wie grid.
   | "info" // reine Infoquelle (z.B. Temperatursensoren) – im Diagramm/Status,
   //             aber nicht in der Bilanz und nicht in der Verbraucher-Tabelle.
   | "waterTank" // Warmwasserspeicher-Temperaturen: genau zwei °C-Werte (oben/
@@ -265,18 +264,14 @@ export interface SourceConfig {
   energySource?: "counter" | "integrated";
   // Gemockte Datenquelle statt HTTP-Abruf. "emu" spielt ein BDEW-Lastprofil
   // ein (Auswahl über emuProfile, skaliert auf jahresverbrauch). "gridEmu"
-  // simuliert den eigenen Haushalt: Lastprofil minus Erzeugungsprofil. Für
+  // simuliert den eigenen Haushalt: nur das Lastprofil. Für
   // Energy-Sharing-Tests/-Betrieb ohne echten externen Zähler bzw. ohne echte
   // eigene Anlage.
-  mock?: "emu" | "gridEmu";
+  mock?: "emu";
   // Gewähltes BDEW-Lastprofil der Emulation (H25/G25/L25/P25/S25), Default H25.
   emuProfile?: string;
   // Ziel-Jahresverbrauch (kWh/a) der gemockten Quelle.
   jahresverbrauch?: number;
-  // Nur für Rolle "gridEmu": gewähltes Erzeugungsprofil (auf 1 kWp normiert)
-  // und die PV-Anlagengröße (kWp), auf die das Erzeugungsprofil skaliert wird.
-  erzeugungsProfile?: string;
-  kwp?: number;
   // Statische Verteilungsquote (%) für Energy Sharing (nur Anzeige/Default;
   // wird im Energy-Sharing-Modul verwendet, wenn "statischer Schlüssel" gewählt).
   sharingQuote?: number;

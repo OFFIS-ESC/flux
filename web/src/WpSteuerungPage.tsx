@@ -75,7 +75,7 @@ export function WpSteuerungPage() {
         : !stand.hatQuelle ? <Karte><div className="ui-leer">Es ist keine Wärmepumpe mit HeishaMon eingerichtet. Die Steuerung setzt eine solche Quelle voraus.</div></Karte> : (
         <>
           <SteuerHinweis />
-          {!frei && <Hinweisbox>Die Steuerung ist nicht freigeschaltet, die Werte werden nur angezeigt. Freischalten lässt sie sich unter Einstellungen, Verbindungen bei der Wärmepumpe. Das Panasonic-Cloud-Modul (CZ-TAW1) sollte vorher abgeklemmt sein.</Hinweisbox>}
+          {!frei && <Hinweisbox>Die Steuerung ist nicht freigeschaltet, die Werte werden nur angezeigt. Freischalten lässt sie sich unter Einstellungen, Quellen bei der Wärmepumpe. Das Panasonic-Cloud-Modul (CZ-TAW1) sollte vorher abgeklemmt sein.</Hinweisbox>}
           {!stand.erreichbar && <Hinweisbox art="fehler">HeishaMon liefert gerade keine Daten. Befehle kommen möglicherweise nicht an.</Hinweisbox>}
           <div className="ui-spalten">
             <Karte titel="Betrieb"><div className="ui-reihen">{gruppe("grundbetrieb")}</div></Karte>

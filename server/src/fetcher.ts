@@ -6,7 +6,7 @@ import { wallboxZustand } from "./homeassistant/geraetearten.js";
 import { haEntitaeten, leseHa } from "./homeassistant/eingang.js";
 import type { SourceConfig, Metric } from "./sources.js";
 import type { Anzeige } from "./zuordnung.js";
-import { emuPowerNow, emuMeterReading, emuMeterReadingOut, gridEmuPowerNow, gridEmuMeterIn, gridEmuMeterOut } from "./emu.js";
+import { emuPowerNow, emuMeterReading, emuMeterReadingOut } from "./emu.js";
 import { parseMarstekTarget, readMarstek, marstekBatteryPowerW, marstekDisplayFields } from "./marstek.js";
 import { pollHueBridge, setHueSnapshot } from "./hue.js";
 import { pollCcuHub, setHubSnapshot, pollHub } from "./ccu.js";
@@ -316,18 +316,6 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
       power: emuPowerNow(prof, jv), // momentane Netto-Leistung (W, +Bezug/−Einspeisung)
       meter: emuMeterReading(prof, jv), // kumulierter Bezug seit Jahresbeginn (kWh)
       meterOut: emuMeterReadingOut(prof, jv), // kumulierte Einspeisung (kWh, 0 ohne neg. Werte)
-    };
-  } else if (src.mock === "gridEmu") {
-    // Eigenhaushalt-Emulation: virtueller Netzzähler = Lastprofil (skaliert auf
-    // Jahresverbrauch) minus Erzeugungsprofil (skaliert auf kWp).
-    const jv = src.jahresverbrauch ?? 3500;
-    const last = src.emuProfile ?? "H25";
-    const gen = src.erzeugungsProfile;
-    const kwp = src.kwp ?? 0;
-    doc = {
-      power: gridEmuPowerNow(last, jv, gen, kwp), // +Bezug / −Einspeisung (W)
-      meter: gridEmuMeterIn(last, jv, gen, kwp), // kumulierter Netto-Bezug (kWh)
-      meterOut: gridEmuMeterOut(last, jv, gen, kwp), // kumulierte Netto-Einspeisung (kWh)
     };
   } else if (
     (src.connection === "udp") ||

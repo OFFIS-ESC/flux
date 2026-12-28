@@ -251,17 +251,13 @@ export function HilfeApiPage() {
       />
 
       <ApiGroup
-        title="Lastprofile, Erzeugerprofile & Daten"
+        title="Lastprofile & Daten"
         note="Referenzprofile und Rohdaten-/Exportfunktionen."
         eps={[
           { path: "/api/profiles", desc: "Verfügbare Lastprofile." },
           { path: "/api/profiles/<name>/day", params: "date=YYYY-MM-DD&jv=<Jahresverbrauch>", desc: "Tagesverlauf eines Lastprofils, skaliert auf einen Jahresverbrauch." },
           { path: "/api/profiles/<name>/download", desc: "Ein Lastprofil als CSV-Datei herunterladen." },
           { path: "/api/profiles-template", desc: "CSV-Vorlage für ein eigenes Lastprofil herunterladen." },
-          { path: "/api/genprofiles", desc: "Verfügbare Erzeugerprofile." },
-          { path: "/api/genprofiles/<name>/day", params: "date=YYYY-MM-DD&kwp=<kWp>", desc: "Tagesverlauf eines Erzeugerprofils, skaliert auf eine Anlagenleistung." },
-          { path: "/api/genprofiles/<name>/download", desc: "Ein Erzeugerprofil als CSV-Datei herunterladen." },
-          { path: "/api/genprofiles-template", desc: "CSV-Vorlage für ein eigenes Erzeugerprofil herunterladen." },
           { path: "/api/viertelstunden", params: "date=YYYY-MM-DD", sample: `/api/viertelstunden?date=${d}`, desc: "Rohe Viertelstundenwerte (Bezug, Einspeisung, Eigenverbrauch) eines Tages." },
           { path: "/api/data/calendar", desc: "Kalenderübersicht der Tage mit gespeicherten Daten." },
           { path: "/api/data/day", params: "date=YYYY-MM-DD", desc: "Alle gespeicherten Rohdaten eines einzelnen Tages." },
@@ -359,7 +355,7 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/lppcontrol/config", desc: "§9-Umsetzung konfigurieren (Wechselrichter-Liste in Drosselreihenfolge, Dry-Run/Scharf, Limit-Typ)." },
           { method: "POST", path: "/api/lppcontrol/test", desc: "Test-Schreibvorgang für einen Wechselrichter (invId + prozent, respektiert Dry-Run)." },
           { method: "POST", path: "/api/lpcmonitor/config", desc: "§14a-Überwachung konfigurieren (SteuVE-Liste, Warnschwelle, aktiv)." },
-          { method: "POST", path: "/api/urlaub/schalten", desc: "Urlaubsmodus schalten (an, freiwillig start und ende als JJJJ-MM-TT, beide einschließlich)." },
+          { method: "POST", path: "/api/urlaub/schalten", desc: "Urlaubsmodus schalten (an, freiwillig start und ende als JJJJ-MM-TT, beide einschließlich, oder als JJJJ-MM-TTThh:mm)." },
           { method: "POST", path: "/api/urlaub/regel-abloesen", desc: "Löscht die Regel, die nur als Merker für den Urlaub diente, und stellt abhängige Regeln auf die Bedingung „Urlaubsmodus“ um." },
           { method: "POST", path: "/api/urlaub", desc: "Einstellungen des Urlaubsmodus (verbraucher, hue, wasser, schwelleWatt, bestaetigungMin, regel)." },
           { method: "POST", path: "/api/access/entsperren", desc: "Sperre des Tastenfelds nach falschen Eingaben aufheben (sourceId)." },
@@ -444,8 +440,6 @@ export function HilfeApiPage() {
         eps={[
           { method: "POST", path: "/api/profiles", desc: "Lastprofil hochladen/speichern." },
           { method: "DELETE", path: "/api/profiles/<name>", desc: "Lastprofil löschen." },
-          { method: "POST", path: "/api/genprofiles", desc: "Erzeugerprofil hochladen/speichern." },
-          { method: "DELETE", path: "/api/genprofiles/<name>", desc: "Erzeugerprofil löschen." },
           { method: "POST", path: "/api/waermepumpe/prefs", desc: "Wärmepumpen-Einstellungen speichern." },
         ]}
       />

@@ -77,8 +77,7 @@ mit den neuen Werten gerechnet, und es bleibt nachvollziehbar, was wann galt.
 Jeder Block wird getrennt versioniert.
 
 **Integrierte Simulation.** Sind noch nicht alle Geräte real angebunden, lassen
-sich über **Lastprofile** (typische Verbrauchsverläufe) und **Erzeugerprofile**
-(typische PV-Erzeugung) Geräte nachbilden. Das erlaubt Betrachtungen zukünftiger
+sich über **Lastprofile** (typische Verbrauchsverläufe) Haushalte nachbilden. Das erlaubt Betrachtungen zukünftiger
 Szenarien und „Was-wäre-wenn"-Analysen, bevor tatsächlich investiert wird.
 
 **Steuern und Automatisieren.** Über die Auswertung hinaus kann das Tool aktiv
@@ -130,7 +129,7 @@ Aus den Zählerständen werden viertelstundengenaue Verbräuche und Tagesbilanze
 berechnet; die Wasserkosten (Frischwasser, Abwasser, Grundpreis) sind einstellbar.
 
 **PV-Ertragsprognose.** Auf der Seite **PV-Anlagendaten und Prognosen** (unter Strom)
-lassen sich Anlagen mit ihren technischen Daten hinterlegen – Standort und je
+lassen sich Anlagen mit ihren technischen Daten hinterlegen – je
 Anlage beliebig viele Strings mit Modulzahl, Modulleistung, Ausrichtung und
 Neigung; Quellen mit der Rolle „PV-Erzeugung" werden per Drag&Drop zugeordnet.
 Daraus wird über den Dienst *forecast.solar* eine Ertragsprognose für heute und
@@ -194,15 +193,15 @@ Wiese".
 
 Die gesamte Einrichtung geschieht über die Oberfläche unter **Einstellungen**:
 
-- **Anlage** erfassen: ankreuzen, was es im Haus gibt. Das kommt vor der ersten Quelle.
-- **Verbindungen** und **Senken** für die eigenen Geräte anlegen (IP-Adressen, URLs,
+- **Gebäude & Anlagen** erfassen: Haus und Räume eintragen, ankreuzen, was es im Haus gibt. Das kommt vor der ersten Quelle.
+- **Quellen** und **Senken** für die eigenen Geräte anlegen (IP-Adressen, URLs,
   JSON-Pfade). Mit der Testfunktion lässt sich pro Quelle prüfen, ob die Angaben
   zusammenpassen; die **Status**-Seite zeigt, welche Geräte erreichbar sind.
 - **Tarif**, **PV-Anlagenstammdaten**, **Standort** und die übrigen Parameter
   hinterlegen.
 
-Solange noch keine realen Geräte angebunden sind, lassen sich über Last- und
-Erzeugerprofile Geräte simulieren (siehe Gesamtkonzept), um das Tool bereits
+Solange noch keine realen Geräte angebunden sind, lässt sich über
+Lastprofile ein Haushalt simulieren (siehe Gesamtkonzept), um das Tool bereits
 auszuprobieren.
 
 **Börsenstrompreise:** FLUX bezieht die Day-Ahead-Preise (Zeitreihe DE-LU der
@@ -479,8 +478,10 @@ neues. Nutzer sind in den exportierten Einstellungen nicht enthalten.
 ### Urlaubsmodus
 
 Unter *Sicherheit, Urlaubsmodus* legst du fest, was FLUX während einer Reise überwacht: Geräte, Leuchten, Bewegungsmelder
-und Wasser. Ein- und ausschalten kannst du ihn dort oder über eine Kachel (*Anpassen, Kachel, Urlaubsmodus*). Mit einem
-letzten Tag schaltet er sich danach um Mitternacht selbst aus. Soll im Urlaub noch etwas
+und Wasser. Ein- und ausschalten kannst du ihn dort oder über eine Kachel (*Anpassen, Kachel, Urlaubsmodus*). Beginn und
+Ende können eine Uhrzeit haben, dann endet er zum Beispiel kurz vor deiner Rückkehr. Ohne Uhrzeit zählt der letzte Tag ganz
+mit. Wasser meldet FLUX ab dem ersten Liter, den der Zähler weiterzählt, Licht und Bewegung ebenfalls sofort. Die Wartezeit
+gilt nur für Geräte, die Strom ziehen. Soll im Urlaub noch etwas
 geschehen, legst du eine Regel mit der Bedingung *Urlaubsmodus* an. Gibt es noch eine eigene Regel, die nur den Urlaub
 anzeigt, bietet die Seite an, sie zu löschen und abhängige Regeln umzustellen.
 
@@ -558,7 +559,7 @@ Die eigentliche Gerätekonfiguration ist **datengetrieben** und erfolgt vollstä
 - **Energy Sharing:** §42c-Abnehmer mit ihren (ggf. individuellen)
   Vergütungssätzen und dem Verteilungsschlüssel; zudem Verbrauchsverlauf,
   Sharing-Anteil und Wirtschaftlichkeitsanalyse.
-- **Einstellungen → Lastprofile / Erzeugerprofile:** Profile für die Simulation
+- **Einstellungen → Lastprofile:** Profile für die Simulation
   hochladen und den Emulations-Quellen zuordnen.
 - **Einstellungen → Visualisierung:** einheitliche Farben der Charts,
   Größe der Bedienelemente (je Gerät), Schriftgrößen und Menüstruktur.
@@ -571,16 +572,21 @@ sondern in die Quellen-Konfiguration.
 
 ### Anlage erfassen
 
-Unter **Einstellungen → Anlage** steht, welche Technik im Haus ist und wie sie verbunden ist, unabhängig davon, ob FLUX
-sie messen kann. Daraus zeichnet FLUX je ein Schema für Wärme und Strom.
+Unter **Einstellungen → Gebäude & Anlagen** steht alles, was fest gebaut oder geplant ist: das Haus, seine Räume und die
+Technik darin mit ihren Verbindungen, unabhängig davon, ob FLUX sie messen kann. Daraus zeichnet FLUX je ein Schema für Wärme und Strom.
 
 - **Neue Installation:** Zuerst kreuzt du an, was es gibt. Bis dahin sind neue Quellen und die Übernahme aus Home
   Assistant gesperrt. Das Ankreuzen genügt, alles Weitere kannst du später ergänzen.
 - **Bestehende Installation:** FLUX schlägt einen Entwurf vor, abgeleitet aus Rollen, Gerätetypen und Einstellungen der
   Quellen, nie aus Namen. Er gilt erst, wenn du ihn bestätigst. Nicht wissen kann FLUX zum Beispiel, welche
   Wärmetauscher der Speicher hat und wie viele Heizkreise es gibt. Kommen später Quellen hinzu, fragt die Seite nach.
-- **Abfrage:** Geräte, Erzeuger, Speicher, Verteilung, Lüftung, Strom, Rangfolge, Haus, Prüfen. Jede Änderung ist sofort
+- **Abfrage:** Haus, Räume, Geräte, Erzeuger, Speicher, Verteilung, Lüftung, Strom, Wasser, Prüfen. Jede Änderung ist sofort
   gespeichert. Mit „weiß ich nicht“ bleibt eine Frage auf der Liste der offenen Angaben.
+- **Haus:** Standort, Gebäudeart, Baujahr, Bauweise, Geschosse und Fläche. Der Standort gilt für Wetter, Sonnenstand und
+  Ertragsprognose.
+- **Räume:** Geschoss, Nutzung, Fläche, Raumhöhe, Regelung und Heizflächen. Ein Raum kann mehrere haben, etwa
+  Fußbodenheizung und einen Badheizkörper. *Rohrschleifen* sind die Abgänge am Verteiler, die zu diesem Raum gehören. Mit
+  *Heizkreis* meint FLUX immer den Kreis der Heizung selbst. Alle Angaben sind freiwillig.
 - **Verbindungen** legst du ausdrücklich fest: wohin ein Gerät liefert, über welchen Anschluss des Speichers, und wer bei
   mehreren Erzeugern zuerst kommt.
 - **Smart Meter Gateway und Steuerbox** sind eigene Bausteine beim Strom. Du gibst an, welche Zähler das Gateway ausliest,
@@ -591,36 +597,36 @@ sie messen kann. Daraus zeichnet FLUX je ein Schema für Wärme und Strom.
 - **Was nicht passt:** Dafür gibt es „Anderes Gerät“ mit frei wählbarer Energie und frei wählbaren Zielen.
 
 Ist die Anlage bestätigt, rechnen auch die Auswertungen damit, siehe *Mehrere Wärmepumpen und Speicher*. Die Regelung
-arbeitet weiter mit den Verbindungen. Mehrere Wohnungen in einem
+arbeitet weiter mit den Quellen. Mehrere Wohnungen in einem
 Haus lassen sich noch nicht getrennt erfassen.
 
 ### Messwerte zuordnen
 
-FLUX trennt zwei Fragen. Unter **Anlage** steht, welche Werte zu welchem Gerät gehören. Unter **Verbindungen** (bis Version
-780 *Quellen*) steht die Technik dahinter: Adressen, Zugänge und Abfrageintervalle.
+FLUX trennt zwei Fragen. Unter **Gebäude & Anlagen** steht, welche Werte zu welchem Gerät gehören. Unter **Quellen** (Version 781 bis
+793 *Verbindungen*) steht die Technik dahinter: Adressen, Zugänge und Abfrageintervalle.
 
-- Klappst du unter *Anlage* ein Gerät auf, siehst du seine Messwerte, den aktuellen Stand, die Verbindung, aus der sie
+- Klappst du dort ein Gerät auf, siehst du seine Messwerte, den aktuellen Stand, die Quelle, aus der sie
   kommen, und was ohne sie fehlt. In der Liste steht zum Beispiel „5 von 11 Werten“.
 - **Zuordnen** bietet an, was zur Größe passt: einen gelesenen Wert ohne Aufgabe, einen eigenen Stromzähler oder einen
   Sensor aus Home Assistant. Ausgewählt wird immer von dir.
-- **Neue Verbindung anlegen** trägt Rolle, Gerätetyp und Felder passend zum Gerät ein. Du ergänzt Adresse und Zugang.
-- Unter *Verbindungen* wählst du bei **Gehört zu** das Gerät oder trägst dort ein neues ein. Was keinem Gerät zugeordnet
+- **Neue Quelle anlegen** trägt Rolle, Gerätetyp und Felder passend zum Gerät ein. Du ergänzt Adresse und Zugang.
+- Unter *Quellen* wählst du bei **Gehört zu** das Gerät oder trägst dort ein neues ein. Was keinem Gerät zugeordnet
   ist, steht in einem eigenen Abschnitt. In die Bilanz geht es nach seiner Rolle trotzdem ein.
-- Hat ein Gerät mehrere Verbindungen, steht es in der Liste einmal. Der Stromzähler dazu, etwa ein Shelly vor dem
+- Hat ein Gerät mehrere Quellen, steht es in der Liste einmal. Der Stromzähler dazu, etwa ein Shelly vor dem
   3D-Drucker, liegt aufgeklappt darunter. Beim DC-Speicher sind das Ladegerät und Einspeisung.
 - Steckdosen, die nur schalten und nichts messen, gehören nicht zur Anlage. Sie stehen unter *Haustechnik und Sicherheit*.
 
-**Neue Verbindungen:** Für Verbindungen ohne Gerät schlägt FLUX unter *Anlage* eins vor, auch wenn sie gerade
+**Neue Quellen:** Für Quellen ohne Gerät schlägt FLUX unter *Gebäude & Anlagen* eins vor, auch wenn sie gerade
 abgeschaltet sind. *Übernehmen* trägt das Gerät mit allem ein, was dazugehört, zum Beispiel einen DC-Speicher samt
 Ladegerät, Einspeisung und der PV-Anlage, aus der er lädt. Ruht ein Gerät, meldet FLUX keine fehlenden Werte.
 
-**Ein Zähler für mehrere Geräte**, etwa die gemeinsame Zuleitung zweier Klimaanlagen: Wähle bei der Verbindung unter
-*Gehört zu* als neues Gerät *Zwischenzähler*. Unter *Anlage* kreuzt du beim Zähler danach an, welche Geräte er zählt.
+**Ein Zähler für mehrere Geräte**, etwa die gemeinsame Zuleitung zweier Klimaanlagen: Wähle bei der Quelle unter
+*Gehört zu* als neues Gerät *Zwischenzähler*. Unter *Gebäude & Anlagen* kreuzt du beim Zähler danach an, welche Geräte er zählt.
 
 **Werte ergänzen:** Liefert ein Gerät mit eigener Anbindung einen Wert nicht, kann er aus Home Assistant kommen, zum
 Beispiel der Vorlauf bei einer Wärmepumpe mit HeishaMon. Der ergänzte Wert geht vor. Fällt er aus, bleibt er leer, der des
-Geräts springt nicht ein. In der Verbindung steht er unter *Ergänzt aus Home Assistant*. Den Strom misst besser ein eigener
-Zähler, dafür legt FLUX eine zweite Verbindung an.
+Geräts springt nicht ein. In der Quelle steht er unter *Ergänzt aus Home Assistant*. Den Strom misst besser ein eigener
+Zähler, dafür legt FLUX eine zweite Quelle an.
 
 **Räume:** Im Schritt *Räume* der Abfrage kreuzt du an, was geheizt oder gekühlt wird. Zur Wahl stehen deine Raumliste und
 die Räume, die Homematic, Hue oder Home Assistant melden. Thermostate und Fühler eines Raums kommen gleich mit, neue Räume
@@ -667,7 +673,7 @@ es sie nur für Wärmepumpen, denen Vorlauf, Rücklauf, Verdichter oder Heizleis
 Fernwärme und BHKW, denen Vorlauf, Rücklauf oder Modulation zugeordnet ist. Andere Häuser sehen dort ein einfaches Bild der Erzeuger, bis die Anlage
 bestätigt ist.
 
-**Bild der Liveansicht:** Links steht der Wärmeerzeuger, rechts das Haus. Beides folgt den Angaben unter *Anlage* und lässt
+**Bild der Liveansicht:** Links steht der Wärmeerzeuger, rechts das Haus. Beides folgt den Angaben unter *Gebäude & Anlagen* und lässt
 sich beliebig kombinieren. Ohne bestätigte Anlage zeigt es bei Wärmepumpen einen Monoblock im Freien.
 
 | Angabe | Wirkung im Bild |
@@ -699,7 +705,7 @@ zeigt das Bild nur den Weg zum Heizwasser, nicht die Innengeräte für Luft.
 
 ### Welche Seiten erscheinen
 
-Eine Seite steht im Menü, sobald es im Haus etwas Passendes gibt. Dafür zählen eingeschaltete Verbindungen und
+Eine Seite steht im Menü, sobald es im Haus etwas Passendes gibt. Dafür zählen eingeschaltete Quellen und
 abgeschaltete, deren Gerät laut bestätigter Anlage in Betrieb ist. Schaltest du einen Speicher im Winter ab, bleibt seine
 Seite also stehen. Dazu kommt, was der angemeldete Nutzer sehen darf. Unter *Visualisierung* blendest du Seiten aus oder
 zeigst sie trotzdem an. Dort stellt auch jeder Nutzer helle oder dunkle Ansicht und Größe für sein Gerät ein.
@@ -723,7 +729,7 @@ Aus der bestätigten Anlage liest FLUX:
 - Das Volumen des Speichers, wenn es bei der Verbindung fehlt.
 - Elektrische Direktheizungen und Durchlauferhitzer mit eigenem Stromzähler. Bei ihnen ist die Wärme gleich dem Strom.
 
-Fehlen im Schema die Verbindungen zwischen den Geräten, gelten wie bisher die Einstellungen an der Verbindung.
+Fehlen im Schema die Verbindungen zwischen den Geräten, gelten wie bisher die Einstellungen an der Quelle.
 
 ### Bedeutung der Messwerte
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Urlaubsmodus: von Hand oder nach Plan, mit oder ohne letzten Tag. Solange er läuft, meldet
+// Urlaubsmodus: von Hand oder nach Plan, mit oder ohne Ende, auf Wunsch zur Uhrzeit. Solange er läuft, meldet
 // die Anomalie-Erkennung, wenn sich zu Hause etwas tut (Detektor „urlaub“ in anomaly.ts, dort
 // liegen auch die Einstellungen). Regeln fragen ihn über die Bedingung „Urlaubsmodus“ ab. Wer früher eine Regel
 // ausgewählt hat, die mitläuft, behält sie.
@@ -9,21 +9,21 @@ import { getAnomalieConfig, getAnomalieStatus, saveAnomalieConfig } from "./anom
 import * as db from "./db.js";
 import { sendNtfy } from "./notify.js";
 import { manualTrigger } from "./rules.js";
-import { urlaubMelder } from "./urlaubMelder.js";
+import { urlaubMelder, urlaubsPhase, urlaubsZeit, zeitraumPasst } from "./urlaubMelder.js";
 import type { AnomalieDetektorConfig, AutomationRule, RuleCondition } from "./types.js";
 
 export type Zustand = "aus" | "geplant" | "laeuft";
 const LIEF = "urlaubLief"; // JSON { regel }, solange der Urlaub läuft
 export const tagVon = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const deutsch = (t: string) => t.split("-").reverse().map(Number).join(".");
 const istTag = (t: unknown): t is string => typeof t === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(Date.parse(`${t}T12:00:00`)) && tagVon(new Date(`${t}T12:00:00`)) === t;
+
+const istZeit = (t: unknown): t is string => typeof t === "string" && istTag(t.slice(0, 10)) && (t.length === 10 || /^T([01]\d|2[0-3]):[0-5]\d$/.test(t.slice(10)));
 
 const einstellung = (): AnomalieDetektorConfig => getAnomalieConfig().detektoren.find((d) => d.id === "urlaub")!;
 function aendere(p: Partial<AnomalieDetektorConfig>): void { const c = getAnomalieConfig(); saveAnomalieConfig({ ...c, detektoren: c.detektoren.map((d) => (d.id === "urlaub" ? { ...d, ...p } : d)) }); }
 
-export function zustand(u = einstellung(), heute = tagVon(new Date())): Zustand {
-  if (!u.enabled || (u.urlaubEnde && u.urlaubEnde < heute)) return "aus";
-  return u.urlaubStart && u.urlaubStart > heute ? "geplant" : "laeuft";
+export function zustand(u = einstellung(), jetztMs = Date.now()): Zustand {
+  const p = u.enabled ? urlaubsPhase(u.urlaubStart, u.urlaubEnde, jetztMs) : "vorbei"; return p === "vorbei" ? "aus" : p;
 }
 urlaubMelder.laeuft = () => zustand() === "laeuft";
 
@@ -63,11 +63,11 @@ export function urlaubStand() {
 // Ein- oder ausschalten. Liefert eine Fehlermeldung oder null.
 export async function schalteUrlaub(b: { an?: unknown; start?: unknown; ende?: unknown }): Promise<string | null> {
   if (typeof b.an !== "boolean") return "Es fehlt, ob der Urlaubsmodus ein- oder ausgeschaltet werden soll.";
-  const start = b.start || null, ende = b.ende || null, heute = tagVon(new Date());
+  const start = b.start || null, ende = b.ende || null;
   if (b.an) {
-    if ((start && !istTag(start)) || (ende && !istTag(ende))) return "Das Datum ist ungültig.";
-    if (ende && (ende as string) < heute) return "Der letzte Tag liegt in der Vergangenheit.";
-    if (start && ende && ende < start) return "Der letzte Tag liegt vor dem ersten.";
+    if ((start && !istZeit(start)) || (ende && !istZeit(ende))) return "Das Datum ist ungültig.";
+    if (ende && urlaubsPhase(null, ende as string, Date.now()) === "vorbei") return "Das Ende liegt in der Vergangenheit.";
+    if (start && ende && !zeitraumPasst(start as string, ende as string)) return "Das Ende liegt vor dem Beginn.";
   }
   aendere(b.an ? { enabled: true, urlaubStart: start as string | null, urlaubEnde: ende as string | null } : { enabled: false, urlaubStart: null, urlaubEnde: null });
   await pruefeUrlaub(true); return null;
@@ -90,7 +90,7 @@ export function pruefeUrlaub(vonHand = false): Promise<void> { const p = kette.t
 async function pruefe(vonHand: boolean): Promise<void> {
   const u = einstellung(), laeuft = zustand(u) === "laeuft", ende = u.urlaubEnde; let lief: { regel: string | null } | null = null;
   try { lief = JSON.parse(db.getSettingRaw(LIEF) || "null"); } catch { /* wie nicht gelaufen */ }
-  if (u.enabled && ende && ende < tagVon(new Date())) aendere({ enabled: false, urlaubStart: null, urlaubEnde: null });
+  if (u.enabled && ende && urlaubsPhase(null, ende, Date.now()) === "vorbei") aendere({ enabled: false, urlaubStart: null, urlaubEnde: null });
   const regel = laeuft ? u.urlaubRegel ?? null : null, alt = lief?.regel ?? null;
   if (laeuft === !!lief && regel === alt) return;
   // Erst merken, dann schalten: Scheitert eine Regel, meldet sie das selbst und wird nicht jede halbe Minute neu gestartet.
@@ -98,7 +98,7 @@ async function pruefe(vonHand: boolean): Promise<void> {
   if (alt && alt !== regel) await manualTrigger(alt, false);
   if (regel && regel !== alt && !(await manualTrigger(regel, true))) db.addLog(db.LOG_LEVELS.warn, "urlaub", "Die Regel, die im Urlaub mitlaufen soll, gibt es nicht mehr.");
   if (laeuft === !!lief) return;
-  const text = laeuft ? `Der Urlaubsmodus läuft${ende ? ` bis einschließlich ${deutsch(ende)}` : ""}.` : "Der Urlaubsmodus ist beendet, das Haus wird nicht mehr überwacht.";
+  const text = laeuft ? `Der Urlaubsmodus läuft${ende ? ` bis ${ende.length > 10 ? "" : "einschließlich "}${urlaubsZeit(ende)}` : ""}.` : "Der Urlaubsmodus ist beendet, das Haus wird nicht mehr überwacht.";
   db.addLog(db.LOG_LEVELS.info, "urlaub", text);
   if (!vonHand) void sendNtfy(text, { title: laeuft ? "FLUX: Schönen Urlaub" : "FLUX: Urlaubsmodus beendet", tags: ["palm_tree"], triggerId: "anomalie:urlaub" }).catch(() => {});
 }

@@ -83,12 +83,11 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
     { id: "sicherheit", label: "Sicherheit", children: sicherheitKinder },
     {
       id: "einstellungen", label: "Einstellungen", children: [
-        { id: "anlage", label: "Anlage" },
-        { id: "quellen", label: "Verbindungen" },
+        { id: "anlage", label: "Gebäude & Anlagen" },
+        { id: "quellen", label: "Quellen" },
         { id: "automatisierung", label: "Automatisierungsregeln" },
         { id: "senken", label: "Senken" },
         { id: "lastprofile", label: "Lastprofile" },
-        { id: "erzeugerprofile", label: "Erzeugerprofile" },
         { id: "benachrichtigungen", label: "Benachrichtigungen" },
         { id: "importexport", label: "Import / Export" },
         { id: "datenverwaltung", label: "Daten verwalten" },

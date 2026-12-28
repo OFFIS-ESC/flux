@@ -118,3 +118,14 @@ test("Wärmeschema nennt die Wärmequelle der Wärmepumpe, aber nur, wenn sie ei
   for (const [q, e] of [["luft", "e_luft"], ["sole", "e_erdwaerme"], ["wasser", "e_grundwasser"], ["nahwaerme", "e_nahwaerme"], ["abluft", "e_abluft"]]) assert.deepEqual(von(t("wp", "waermepumpe", { quelle: q }, ["hk"])), [e, "e_strom"].sort(), q);
   assert.deepEqual(von(t("wp", "waermepumpe", { quelle: "?" }, ["hk"])), ["e_strom"]); assert.deepEqual(von(t("wp", "waermepumpe", { quelle: "abluft" }, ["hk"]), t("l", "lueftung", {}, ["wp"])), ["e_strom", "l"], "Abluft kommt schon von der Lüftung");
 });
+
+test("Räume: Heizflächen überstehen Speichern und Laden, Unsinn fällt weg", () => {
+  const roh = { teile: [{ id: "r", art: "raum", name: "Bad", werte: { geschoss: "og1", flaeche: 8.5, hoehe: 2.5, regelung: "einzelraum", quatsch: 1 }, ziele: [], heizflaechen: [{ id: "h1", art: "fussboden", werte: { schleifen: 2, laenge: 140, belag: "fliesen", typ: "22" } }, { id: "h2", art: "heizkoerper", werte: { bauart: "platten", typ: "22", breite: 100 } }, { id: "h2", art: "wand" }, { id: "x", art: "kamin" }, null] }, { id: "k", art: "heizkreis", ziele: [], heizflaechen: [{ id: "h", art: "wand" }] }] };
+  const a = M.lesAnlage(roh), r = a.teile[0]; assert.deepEqual(r.werte, { geschoss: "og1", flaeche: 8.5, hoehe: 2.5, regelung: "einzelraum" }); assert.deepEqual(r.heizflaechen!.map((h) => [h.id, Object.keys(h.werte).join()]), [["h1", "schleifen,laenge,belag"], ["h2", "bauart,typ,breite"]].map(([i, w]) => [i, w])); assert.equal(a.teile[1].heizflaechen, undefined); assert.deepEqual(M.lesAnlage(JSON.parse(JSON.stringify(a))), a);
+  assert.equal(M.raumText(r), "8,5 m², Fußbodenheizung, Heizkörper"); assert.ok(!M.heizFelder({ id: "z", art: "heizkoerper", werte: { bauart: "bad" } }).some((f) => f.k === "typ"));
+});
+test("Räume vor den Geräten: Der erste Heizkreis übernimmt sie, die Liste folgt den Geschossen", () => {
+  let a = M.raumDazu(M.raumDazu(M.leereAnlage(), "Küche"), "Keller"); a = M.aendere(a, a.teile[1].id, { werte: { geschoss: "keller" } }); const ids = a.teile.map((t) => t.id);
+  const b = M.plus(a, M.KACHELN.find((k) => k.art === "waermepumpe")!); assert.deepEqual(b.teile.find((t) => t.art === "heizkreis")!.ziele.map((z) => z.zu), ids);
+  assert.deepEqual(M.nachGeschoss(b.teile.filter((t) => t.art === "raum")).map((x) => [x.geschoss, x.raeume.length]), [["Keller", 1], ["Ohne Geschoss", 1]]);
+});

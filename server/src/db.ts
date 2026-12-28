@@ -23,7 +23,6 @@ export {
 } from "./db/regeln.js";
 export {
   loadSources, saveSources, loadRooms, saveRooms, loadAbnehmer, saveAbnehmer, loadCustomProfiles, saveCustomProfiles,
-  loadGenProfiles, saveGenProfiles,
 } from "./db/quellen.js";
 export { type OldDbImportResult, getOldDbImportResult } from "./db/uebernahme.js";
 export {

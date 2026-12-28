@@ -63,7 +63,6 @@ export function getState(): FullState {
     wwArt: src.wwArt,
     ...(src.deviceType === "heatpump" && src.connection !== "homeassistant" && String(src.wpAnbindung ?? "").startsWith("heishamon") ? { heishamon: true } : {}),
     ...(mitBild(src) ? { mitWpBild: true } : {}),
-    ...(src.role === "gridEmu" && Number(src.kwp) > 0 ? { mitPv: true } : {}),
     ...(src.role === "brennstoff" && wwFeld(src) ? { mitWarmwasser: true } : {}),
     ...(src.role === "brennstoff" && alleFelder(src).some((f) => ["vorlauf", "ruecklauf", "modulation"].includes(f.zweck ?? "")) ? { mitKesselbild: true } : {}),
     ...(imHaus.has(src.id) ? { inAnlage: true } : {}),

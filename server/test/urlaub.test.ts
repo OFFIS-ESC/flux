@@ -27,6 +27,12 @@ test("andere Regel während des Urlaubs, gelöschte Regel und unsinnige Angaben"
   for (const b of [{}, { an: "ja" }, { an: true, ende: "2026-07-09" }, { an: true, start: "2026-07-20", ende: "2026-07-15" }, { an: true, ende: "2026-02-31" }, { an: true, ende: 5 }]) assert.ok(await U.schalteUrlaub(b), JSON.stringify(b)); assert.equal(U.urlaubStand().zustand, "aus");
   await U.speichereUrlaub({ verbraucher: ["a", 5], schwelleWatt: -3, bestaetigungMin: "x" }); const s = U.urlaubStand(); assert.deepEqual([s.verbraucher, s.schwelleWatt, s.bestaetigungMin], [["a"], 1, 10]); await U.speichereUrlaub(null); assert.deepEqual(U.urlaubStand().verbraucher, ["a"]);
 });
+test("mit Uhrzeit beginnt und endet er auf die Minute", async () => {
+  assert.equal(await U.schalteUrlaub({ an: true, start: "2026-07-11T08:30", ende: "2026-07-14T15:45" }), null); assert.equal(U.urlaubStand().zustand, "geplant"); um(11, 8, 29); assert.equal(U.urlaubStand().zustand, "geplant"); um(11, 8, 30); assert.equal(U.urlaubStand().zustand, "laeuft");
+  um(14, 15, 44); await U.pruefeUrlaub(); assert.deepEqual([U.urlaubStand().zustand, U.urlaubStand().ende], ["laeuft", "2026-07-14T15:45"]); um(14, 15, 45); await U.pruefeUrlaub(); assert.equal(U.urlaubStand().zustand, "aus"); assert.equal(U.urlaubStand().ende, null);
+  um(10); for (const b of [{ ende: "2026-07-10T11:59" }, { ende: "2026-07-12T24:10" }, { ende: "2026-07-12T9:00" }, { start: "2026-07-12T10:00", ende: "2026-07-12T09:00" }]) assert.ok(await U.schalteUrlaub({ an: true, ...b }), JSON.stringify(b));
+  assert.equal(await U.schalteUrlaub({ an: true, start: "2026-07-12T10:00", ende: "2026-07-12" }), null, "am selben Tag bis Mitternacht");
+});
 test("Bedingung Urlaubsmodus folgt dem Schalter, die Merker-Regel lässt sich ablösen", async () => {
   const leer = { logic: "and", conditions: [] }, frage = { logic: "and", conditions: [{ id: "x", kind: "ruleRunning", ruleId: "m", ruleRunningExpected: true }], groups: [{ logic: "or", conditions: [{ id: "y", kind: "ruleRunning", ruleId: "m", ruleRunningExpected: false }, { id: "z", kind: "ruleRunning", ruleId: "r" }] }] };
   const vorher = db.loadRules(), regeln: any[] = [...vorher, { id: "m", name: "Urlaubsmodus", enabled: false, onWhen: leer, offWhen: endlos, onActions: [], offActions: [] }, { id: "w", name: "Wasser im Urlaub", enabled: true, onWhen: frage, offWhen: leer, onActions: [{ type: "notify", message: "Wasser" }], offActions: [] }];

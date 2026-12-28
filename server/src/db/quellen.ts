@@ -40,11 +40,8 @@ const EMU_FIELDS = [
 ] as const;
 
 function normalizeEmuSource(s: SourceConfig): SourceConfig {
-  if (s.role === "grid42cEmu") {
+  if (s.role === "grid42cEmu" || s.role === "gridEmu") {
     return { ...s, mock: "emu", url: "", fields: EMU_FIELDS.map((f) => ({ ...f })) };
-  }
-  if (s.role === "gridEmu") {
-    return { ...s, mock: "gridEmu", url: "", fields: EMU_FIELDS.map((f) => ({ ...f })) };
   }
   // Rolle ist keine Emu-Rolle mehr: eventuell gesetzten mock entfernen.
   if (s.mock) {
@@ -175,20 +172,6 @@ export function loadCustomProfiles(): Record<string, any> {
 }
 export function saveCustomProfiles(profiles: Record<string, any>): void {
   setSetting("customProfiles", JSON.stringify(profiles));
-}
-
-// --- Erzeugungsprofile (auf 1 kWp normiert, für den gridEmu-Simulator) ---
-export function loadGenProfiles(): Record<string, any> {
-  try {
-    const obj = JSON.parse(getSetting("genProfiles") ?? "{}");
-    if (obj && typeof obj === "object") return obj;
-  } catch {
-    /* leer */
-  }
-  return {};
-}
-export function saveGenProfiles(profiles: Record<string, any>): void {
-  setSetting("genProfiles", JSON.stringify(profiles));
 }
 
 schreibeZuordnungFest();

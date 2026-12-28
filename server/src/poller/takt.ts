@@ -7,7 +7,7 @@ import * as anomalyModule from "../anomaly.js";
 import { getAllHubSubDevices } from "../ccu.js";
 import { MIN_INTERVAL_SEC } from "../config.js";
 import * as db from "../db.js";
-import { setCustomProfiles, setGenProfiles } from "../emu.js";
+import { setCustomProfiles } from "../emu.js";
 import { readSource } from "../fetcher.js";
 import { getAllHueSubDevices } from "../hue.js";
 import { log } from "../logger.js";
@@ -31,7 +31,7 @@ import { brennerZustand, brennstoffZaehler, hauptwert, machtWarmwasser, verarbei
 import { ortVorschlag, reihenName, zahlMit } from "../zuordnung.js";
 import { verarbeiteWaerme } from "../warmwasser.js";
 import { viertelstundenEnde } from "./viertelstunden.js";
-import { getWasserSlotLiter } from "./wasser.js";
+import { letzteEntnahme } from "./wasser.js";
 import { live, now, nowSecondsIso, sourceById, sourceEnabled, sources } from "./zustand.js";
 
 // --- Eine Quelle abfragen ---
@@ -279,7 +279,6 @@ export function startTimers(): void {
 }
 export function startPoller(): void {
   setCustomProfiles(db.loadCustomProfiles());
-  setGenProfiles(db.loadGenProfiles());
   // Regel-Engine: automatisch abgelaufene Regeln zurückschreiben.
   setPersistDisabled((ruleId) => {
     const rules = db.loadRules();
@@ -378,12 +377,6 @@ export function startPoller(): void {
       for (const s of sources) {
         if (s.role === "consumer" && sourceEnabled(s)) verbraucherLeistung[s.id] = Math.max(0, powerOf(s.id));
       }
-      // Wasser fließt? Über den Live-Wasserverbrauch der aktuellen Viertelstunde:
-      // ist im laufenden Slot Verbrauch entstanden, fließt aktuell Wasser. Das
-      // passt zur Zähler-Granularität (m³-Stand, nur bei Verbrauch aktualisiert).
-      const wasserFliesst = getWasserSlotLiter() > 0;
-      const heuteDatum = tagVon(new Date(now)); // Ortszeit, sonst gälte nach Mitternacht noch der Vortag
-
       // Hue-Untergeräte (Leuchten/Bewegungsmelder) für den Urlaubs-Detektor.
       const hueGeraete = getAllHueSubDevices()
         .filter((h) => h.kind === "light" || h.kind === "motion")
@@ -401,8 +394,7 @@ export function startPoller(): void {
         verbraucher,
         abgeschlossenerTag,
         verbraucherLeistung,
-        wasserFliesst,
-        heuteDatum,
+        wasser: letzteEntnahme(),
         hueGeraete,
       });
     }

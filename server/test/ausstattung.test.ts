@@ -19,7 +19,7 @@ test("Wärmepumpe: Steuerung und Fahrplan nur mit HeishaMon", () => {
 });
 test("Jedes Gerät bringt seine Seiten mit, ein deaktiviertes nicht", () => {
   for (const [r, s] of [["evcc", "elektroauto"], ["evcc", "ladeplaner"], ["pleosVehicle", "elektroauto"], ["fuel", "spritpreise"], ["water", "wassertarif"], ["waterTank", "warmwasser"], ["pv", "stromerzeugung"], ["pv", "pvanlagen"], ["acBattery", "marstek"], ["acBattery", "senken"], ["grid42cEmu", "energysharing"], ["smgw", "smgw"], ["securitySpy", "kameras"], ["accessReader", "zugangskontrolle"], ["gridEmu", "lastprofile"]]) { assert.ok(da([q(r)]).includes(s), `${r}: ${s}`); assert.equal(da([q(r, { enabled: false })]).includes(s), r === "smgw", `${r}: ein Gateway bleibt eingebaut`); }
-  assert.ok(da([q("gridEmu", { mitPv: true })]).includes("stromerzeugung")); assert.ok(!da([q("gridEmu")]).includes("stromerzeugung"));
+  assert.ok(!da([q("gridEmu")]).includes("stromerzeugung"));
 });
 test("Alle Regeln gehören zu Seiten, die es im Menü gibt", () => { const m = readFileSync(new URL("../../web/src/Menu.tsx", import.meta.url), "utf8"); for (const s of Object.keys(SEITEN)) assert.ok(m.includes(`id: "${s}"`), s); });
 test("Bestätigte Anlage: Ein ruhendes Gerät behält seine Seiten", () => {

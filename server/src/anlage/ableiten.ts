@@ -35,7 +35,6 @@ export function leiteAb(quellen: SourceConfig[], pvAnlagen: PvAnlage[] = [], rae
   const pv = rolle("pv"), vergeben = new Set<string>();
   for (const p of pvAnlagen) { const ids = pv.filter((s) => p.sourceIds?.includes(s.id)).map((s) => s.id); if (!ids.length && !p.strings?.length) continue; ids.forEach((i) => vergeben.add(i)); const kwp = Math.round((p.strings ?? []).reduce((n, s) => n + (s.moduleCount * s.moduleWp) / 1000, 0) * 100) / 100; teil("pv", p.name, { kwp: zahl(kwp) }, ids.length ? ids : [p.id]); }
   for (const s of pv) if (!vergeben.has(s.id)) teil("pv", s.label, {}, [s.id]);
-  for (const s of rolle("gridEmu")) if (zahl(s.kwp)) teil("pv", "PV-Anlage", { kwp: zahl(s.kwp) }, [`${s.id}_pv`]);
   const imDc = new Set(rolle("dcBattery").flatMap((s) => [s.dcLinkedPv, s.dcLinkedBatteryOut, s.dcLinkedCharger]).filter((x): x is string => !!x));
   for (const s of rolle("acBattery")) teil("batterie", s.label, { kopplung: "ac" }, [s.id]);
   for (const s of rolle("dcBattery")) { const t = teil("batterie", s.label, { kopplung: s.dcLinkedPv ? "dc" : "ac" }, [s.id, ...[s.dcLinkedBatteryOut, s.dcLinkedCharger].filter((x): x is string => !!x)]), p = s.dcLinkedPv && von.get(s.dcLinkedPv); if (p && p.art === "pv" && !p.ziele.some((z) => z.zu === t.id)) p.ziele.push({ zu: t.id }); }

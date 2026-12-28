@@ -16,19 +16,19 @@ export interface Urlaub extends Einstellungen {
   zustand: "aus" | "geplant" | "laeuft"; start: string | null; ende: string | null; merker: { id: string; name: string; nutzer: string[] } | null; meldungen: Array<{ id: string; name: string; detail: string; seit: string }>;
   auswahl: { verbraucher: Array<{ id: string; label: string }>; wasserzaehler: boolean };
 }
-const tag = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
-export const urlaubText = (u: Urlaub): string => (u.zustand === "aus" ? "Aus" : u.zustand === "geplant" ? `ab ${tag(u.start!)}${u.ende ? ` bis ${tag(u.ende)}` : ""}` : u.ende ? `bis ${tag(u.ende)}` : "läuft, ohne Enddatum");
+const tag = (s: string) => `${new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })}${s.length > 10 ? `, ${s.slice(11)} Uhr` : ""}`;
+export const urlaubText = (u: Urlaub): string => (u.zustand === "aus" ? "Aus" : u.zustand === "geplant" ? `ab ${tag(u.start!)}${u.ende ? ` bis ${tag(u.ende)}` : ""}` : u.ende ? `bis ${tag(u.ende)}` : "läuft, ohne Ende");
 export const darfUrlaub = () => darf("bedienen", "zugang");
 
 // Zeitraum festlegen und einschalten, von der Kachel und der Seite aus.
 export function UrlaubDialog({ u, onZu, onFertig }: { u: Urlaub; onZu: () => void; onFertig: (u: Urlaub) => void }) {
-  const heute = isoLokal(), [start, setStart] = useState(u.start ?? heute), [ende, setEnde] = useState(u.ende ?? ""), [fehler, setFehler] = useState<string | null>(null), [busy, setBusy] = useState(false);
-  const falsch = ende && ende < heute ? "Der letzte Tag liegt in der Vergangenheit." : ende && start && ende < start ? "Der letzte Tag liegt vor dem ersten." : null;
-  const los = async () => { setBusy(true); const r: any = await sende("api/urlaub/schalten", { an: true, start: start > heute ? start : null, ende: ende || null }); setBusy(false); if (r.ok) { onFertig(r); onZu(); } else setFehler(r.error ?? "Das hat nicht geklappt."); };
+  const heute = isoLokal(), teile = (t: string | null, tag: string) => [t?.slice(0, 10) ?? tag, t?.slice(11) ?? ""], [[start, ab], setStart] = useState(() => teile(u.start, heute)), [[ende, um], setEnde] = useState(() => teile(u.ende, "")), [fehler, setFehler] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const falsch = ende && new Date(`${ende}T${um || "23:59"}`) < new Date() ? "Das Ende liegt in der Vergangenheit." : ende && start && `${ende}T${um || "23:59"}` <= `${start}T${ab || "00:00"}` ? "Das Ende liegt vor dem Beginn." : null;
+  const los = async () => { setBusy(true); const r: any = await sende("api/urlaub/schalten", { an: true, start: start && new Date(`${start}T${ab || "00:00"}`) > new Date() ? `${start}${ab ? `T${ab}` : ""}` : null, ende: ende ? `${ende}${um ? `T${um}` : ""}` : null }); setBusy(false); if (r.ok) { onFertig(r); onZu(); } else setFehler(r.error ?? "Das hat nicht geklappt."); };
   return (
     <Dialog titel="Urlaubsmodus" onZu={onZu} fuss={<><button type="button" className="ui-btn" onClick={onZu}>Abbrechen</button><button type="button" className="ui-btn haupt" disabled={busy || !!falsch} onClick={los}>{u.zustand === "aus" ? "Einschalten" : "Übernehmen"}</button></>}>
-      <Formular eng><DatumFeld label="erster Tag" wert={start} onChange={setStart} /><DatumFeld label="letzter Tag" wert={ende} onChange={setEnde} /></Formular>
-      <p className="ui-neben">{ende ? "Danach schaltet er sich um Mitternacht selbst aus." : "Ohne letzten Tag läuft er, bis du ihn ausschaltest."}</p>
+      <Formular eng><DatumFeld label="Beginn" wert={start} onChange={(v) => setStart([v, ab])} /><DatumFeld label="Uhrzeit Beginn" art="time" wert={ab} disabled={!start} onChange={(v) => setStart([start, v])} /></Formular><Formular eng><DatumFeld label="Ende" wert={ende} onChange={(v) => setEnde([v, um])} /><DatumFeld label="Uhrzeit Ende" art="time" wert={um} disabled={!ende} onChange={(v) => setEnde([ende, v])} /></Formular>
+      <p className="ui-neben">{!ende ? "Ohne Ende läuft er, bis du ihn ausschaltest." : um ? `Um ${um} Uhr schaltet er sich selbst aus.` : "Der Tag zählt ganz mit, um Mitternacht schaltet er sich selbst aus. Mit Uhrzeit endet er schon vor deiner Rückkehr."}</p>
       {(falsch ?? fehler) && <p role="alert" className="ui-schlecht">{falsch ?? fehler}</p>}
     </Dialog>
   );
@@ -57,16 +57,16 @@ export function UrlaubPage() {
     <Seite titel="Urlaubsmodus" info={<><p>Solange der Urlaubsmodus läuft, meldet FLUX, wenn ein ausgewähltes Gerät Strom zieht, Licht angeht, sich etwas bewegt oder Wasser fließt.</p><p>Schneller schaltest du ihn auf der Übersicht: „Anpassen“, „Kachel“, „Urlaubsmodus“.</p><p>Wohin die Meldungen gehen, legst du unter Benachrichtigungen fest.</p></>}>
       <Karte titel={u.zustand === "laeuft" ? "Läuft" : u.zustand === "geplant" ? "Geplant" : "Ausgeschaltet"} zusatz={an ? urlaubText(u) : undefined} rechts={<Schalter an={an} disabled={busy || !darfUrlaub()} label="Urlaubsmodus" onChange={(v) => (v ? setDialog(true) : void aus())} />}>
         {u.zustand === "laeuft" && !u.meldungen.length && <div className="ui-neben">Bisher ist nichts Auffälliges passiert.</div>}
-        {u.zustand === "aus" && <div className="ui-neben">Beim Einschalten legst du fest, wie lange er läuft.</div>}
+        {u.zustand === "aus" && <div className="ui-neben">Beim Einschalten legst du fest, wie lange er läuft, auf Wunsch mit Uhrzeit.</div>}
         {u.meldungen.map((x) => <Klappzeile key={x.id} punkt="#c62f26" name={x.name} neben={`seit ${new Date(x.seit).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" })} Uhr`}><p>{x.detail}</p><a href="#/anomalie">Bewerten oder ausblenden</a></Klappzeile>)}
         {an && darfUrlaub() && <button type="button" className="ui-btn ui-abstand" onClick={() => setDialog(true)}>Zeitraum ändern</button>}
         {!gewaehlt.length && !(e.wasser && u.auswahl.wasserzaehler) && <Hinweisbox>Es ist noch nichts ausgewählt, das FLUX überwachen soll.</Hinweisbox>}
       </Karte>
       <Nur ab="verwalten">
-        <Karte titel="Was überwacht wird" info={<p>Geräte, die immer laufen, wie den Kühlschrank, wählst du nicht aus.</p>}>
-          {u.auswahl.wasserzaehler && <Haken an={e.wasser} label="Melden, wenn Wasser fließt" onChange={(wasser) => setze({ wasser })} />}
+        <Karte titel="Was überwacht wird" info={<><p>Wasser, Licht und Bewegung meldet FLUX sofort, beim Wasser schon den ersten Liter, den der Zähler weiterzählt. Wasser und Bewegung prüft es einmal in der Minute.</p><p>Geräte, die immer laufen, wie den Kühlschrank, wählst du nicht aus.</p></>}>
+          {u.auswahl.wasserzaehler && <Haken an={e.wasser} label="Sofort melden, wenn Wasser fließt" onChange={(wasser) => setze({ wasser })} />}
           <details className="qu-mehr"><summary>Geräte ({gewaehlt.length} gewählt)</summary><MesswertAuswahl liste={[...u.auswahl.verbraucher.map((v) => ({ id: v.id, l: v.label, gruppe: "Verbraucher, melden bei Stromverbrauch" })), ...hue]} gewaehlt={gewaehlt} leer="Keine Geräte vorhanden." onChange={(l) => setze({ verbraucher: l.filter((x) => !hueIds.has(x)), hue: l.filter((x) => hueIds.has(x)) })} /></details>
-          <Formular eng><ZahlFeld label="Gerät läuft ab" einheit="W" min={1} wert={e.schwelleWatt} onChange={(v) => { if (v !== "") setze({ schwelleWatt: v }); }} /><ZahlFeld label="Mindestens seit" einheit="min" min={0} wert={e.bestaetigungMin} onChange={(v) => { if (v !== "") setze({ bestaetigungMin: v }); }} /></Formular>
+          <Formular eng><ZahlFeld label="Gerät läuft ab" einheit="W" min={1} wert={e.schwelleWatt} onChange={(v) => { if (v !== "") setze({ schwelleWatt: v }); }} /><ZahlFeld label="Meldet Geräte erst nach" einheit="min" min={0} wert={e.bestaetigungMin} onChange={(v) => { if (v !== "") setze({ bestaetigungMin: v }); }} /></Formular>
         </Karte>
         {u.merker ? <Karte titel={`Regel „${u.merker.name}“ ist doppelt`} info={<p>Startest du die Regel von außen, zum Beispiel über einen Taster oder einen Kurzbefehl, dann stelle das vorher um. Nach dem Löschen gibt es sie nicht mehr.</p>}>
           <p>Sie schaltet selbst nichts und merkt sich nur, dass Urlaub ist. Das übernimmt der Schalter oben. {u.merker.nutzer.length > 0 && <>{u.merker.nutzer.map((n) => `„${n}“`).join(", ")} {u.merker.nutzer.length === 1 ? "fragt" : "fragen"} sie noch ab und {u.merker.nutzer.length === 1 ? "richtet" : "richten"} sich danach nach dem Schalter.</>}</p>

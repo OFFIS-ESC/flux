@@ -4,9 +4,9 @@
 import { wwArt } from "./quellenModell.js";
 import type { FullState } from "./types.js";
 
-// Was gibt es in diesem Haus? Menü und Seiten zeigen nur, was dazu passt. Es zählen eingeschaltete Verbindungen und
+// Was gibt es in diesem Haus? Menü und Seiten zeigen nur, was dazu passt. Es zählen eingeschaltete Quellen und
 // abgeschaltete, deren Gerät laut bestätigter Anlage in Betrieb ist: Ein Speicher, der im Winter ruht, behält seine Seiten.
-// Beim Smart Meter Gateway genügt die Verbindung oder der Eintrag in der Anlage.
+// Beim Smart Meter Gateway genügt die Quelle oder der Eintrag in der Anlage.
 export interface Ausstattung {
   leer: boolean; netz: boolean; pv: boolean; speicher: boolean; verbraucher: boolean; abnehmer: boolean; simuliert: boolean; dynamisch: boolean; senken: boolean;
   wp: boolean; wpWerte: boolean; heishamon: boolean; wpBild: boolean; kesselbild: boolean; ohneZentrale: boolean; brennstoff: boolean; waerme: boolean; warmwasser: boolean; tank: boolean; wasser: boolean;
@@ -16,7 +16,7 @@ export function ausstattung(s: Pick<FullState, "sources" | "sinks" | "anlage"> &
   const l = (s.sources ?? []).filter((q) => q.enabled || q.inAnlage), rolle = (...r: string[]) => l.some((q) => r.includes(q.role)), typ = (t: string) => l.some((q) => q.deviceType === t);
   const arten = l.filter((q) => q.role !== "brennstoff").map((q) => wwArt({ id: q.key, label: q.label, deviceType: q.deviceType, wwArt: q.wwArt })).filter((a) => a !== "nein"), wp = typ("heatpump") || arten.includes("wp"), brennstoff = rolle("brennstoff");
   const hatArt = (...x: string[]) => (s.anlageArten ?? []).some((y) => x.includes(y));
-  const pv = rolle("pv", "gridEmu") && l.some((q) => q.role === "pv" || q.mitPv), speicher = rolle("acBattery", "dcBattery", "batteryIn", "batteryOut"), wallbox = rolle("evcc"), fahrzeug = wallbox || rolle("pleosVehicle") || typ("car");
+  const pv = rolle("pv"), speicher = rolle("acBattery", "dcBattery", "batteryIn", "batteryOut"), wallbox = rolle("evcc"), fahrzeug = wallbox || rolle("pleosVehicle") || typ("car");
   return {
     leer: !l.length, netz: rolle("grid", "gridEmu"), pv, speicher, verbraucher: rolle("consumer", "evcc", "mitsubishiAc"), abnehmer: rolle("grid42c", "grid42cEmu"), simuliert: rolle("gridEmu", "grid42cEmu"), dynamisch: s.settings?.tarifMode === "dyn", senken: speicher || (s.sinks ?? []).length > 0,
     wp, wpWerte: typ("heatpump"), heishamon: l.some((q) => q.heishamon), wpBild: l.some((q) => q.mitWpBild || q.heishamon), kesselbild: l.some((q) => q.mitKesselbild), ohneZentrale: s.anlage === true && hatArt("direktheizung", "klima", "ofen") && !hatArt("waermepumpe", "kessel", "fernwaerme", "bhkw"), brennstoff, waerme: brennstoff || arten.length > 0 || wp, warmwasser: arten.length > 0 || rolle("waterTank") || l.some((q) => q.mitWarmwasser), tank: rolle("waterTank"), wasser: rolle("water"),
@@ -41,5 +41,5 @@ export const SEITEN: Record<string, { da: (a: Ausstattung) => boolean; wann: str
   warmwasser: { da: (a) => a.warmwasser, wann: "mit einem Warmwasserspeicher oder Warmwassererzeuger" }, wasserverbrauch: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" }, wassertarif: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" },
   kameras: { da: (a) => a.kameras, wann: "mit SecuritySpy" }, zugangskontrolle: { da: (a) => a.zutritt, wann: "mit einem Kartenleser" }, urlaub: { da: (a) => !a.leer, wann: "sobald eine Quelle eingerichtet ist" },
   pvanlagen: { da: (a) => a.pv, wann: "mit einer PV-Anlage" }, senken: { da: (a) => a.senken, wann: "mit einem Speicher" }, eebus: { da: (a) => a.steuerbar || a.pv, wann: "mit PV-Anlage, Speicher, Wallbox oder Wärmepumpe" },
-  lastprofile: { da: (a) => a.simuliert, wann: "mit einem simulierten Netzanschluss" }, erzeugerprofile: { da: (a) => a.simuliert, wann: "mit einem simulierten Netzanschluss" },
+  lastprofile: { da: (a) => a.simuliert, wann: "mit einem simulierten Netzanschluss" },
 };
