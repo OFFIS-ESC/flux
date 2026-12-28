@@ -1,3 +1,7 @@
+## 799
+
+- Heizlast: Der Vorlaufbedarf wird mit dem verglichen, was die Wärmepumpe wirklich liefert. FLUX misst dafür Vorlauf, Spreizung und Abweichung vom Sollwert beim Heizen der letzten 14 Tage. Der Vergleich gelingt damit auch bei Wärmepumpen ohne auslesbare Heizkurve
+
 ## 798
 
 - Heizlast: Gemessene Raumtemperaturen an den kältesten Tagen neben der Rechnung. FLUX nennt Räume, die zu kühl oder deutlich zu warm waren
@@ -68,13 +72,4 @@
 - Speicher, Kombitherme, Solarthermie, Heizstab, Puffer, Fußbodenheizung oder Heizkörper und Räume lassen sich mit jedem Wärmeerzeuger kombinieren. Gezeichnet wird, was unter „Anlage“ steht
 - Das Detailbild gibt es für jeden Kessel und Fernwärmeanschluss, dem Vorlauf, Rücklauf oder Modulation zugeordnet ist, bisher nur bei Gas
 - Vorführung mit Baukasten: Wärmeerzeuger und Haus frei zusammenstellen. Den ganzen Tag im Zeitraffer gibt es weiterhin für die Gasheizung
-
-## 789
-
-- Liveansicht der Wärmepumpe richtet sich nach deiner Anlage: eigene Bilder für Monoblock, Monoblock innen, Split, Hydrosplit und Wärmepumpen mit Erdreich, Grundwasser oder kalter Nahwärme
-- Solarthermie, Heizstab und Warmwasserspeicher erscheinen nur, wenn es sie gibt. Wärmetauscher stehen auf der eingetragenen Höhe, ein einzelner nimmt den ganzen Speicher ein
-- Räume stehen mit ihren Namen und Temperaturen im Haus, bei Einzelraumregelung mit Stellventil. Dazu kommen Fußbodenheizung oder Heizkörper und ein Puffer im Rücklauf, im Vorlauf oder als Trennung
-- Die Liveansicht gibt es jetzt auch ohne HeishaMon, sobald der Wärmepumpe Vorlauf, Rücklauf, Verdichter oder Heizleistung zugeordnet ist, etwa aus Home Assistant
-- Neue Messwerte „Sole vom Erdreich“ und „Sole zum Erdreich“
-- Vorführung mit Auswahl der Bauart
 
