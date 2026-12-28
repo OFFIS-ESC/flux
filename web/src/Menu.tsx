@@ -73,7 +73,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
       { id: "wp", label: "Wärmepumpe", children: [
         { id: "wp-monitoring", label: "Auswertung" }, { id: "wp-messwertverlauf", label: "Tagesverlauf" }, { id: "wp-steuerung", label: "Steuerung" }, { id: "wp-fahrplan", label: "Fahrplan" },
       ] },
-      { id: "waermebilanz", label: "Wärmebilanz" },
+      { id: "waermebilanz", label: "Wärmebilanz" }, { id: "heizlast", label: "Heizlast" },
       { id: "warmwasser", label: "Warmwasser" },
       { id: "brennstofftarif", label: "Brennstofftarif" },
     ] },

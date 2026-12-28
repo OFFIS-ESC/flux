@@ -785,6 +785,12 @@ a.ui-btn { text-decoration: none; }
 .an-ziel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; min-height: 44px; border-top: 1px solid var(--c-linie); }
 .an-heizflaeche { margin: 10px 0; padding: 4px 14px 14px; border: 1px solid var(--c-linie); border-radius: 12px; }
 .an-heizflaeche .ui-wahlzeile { border-top: 0; }
+.an-oeffnung { margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--c-linie); }
+.hl-balken { display: grid; gap: 10px; }
+.hl-zeile { display: flex; justify-content: space-between; gap: 12px; }
+.hl-zeile span:last-child { color: var(--c-neben); font-variant-numeric: tabular-nums; }
+.hl-bahn { height: 8px; margin-top: 4px; border-radius: 4px; background: var(--c-linie); overflow: hidden; }
+.hl-bahn span { display: block; height: 100%; border-radius: 4px; background: var(--c-aktiv); }
 .an-befund { border-top: 1px solid var(--c-linie); padding: var(--ui-zeile) 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
 .an-befund > div { flex: 1 1 16em; }
 .an-gewaehlt { border-color: var(--c-aktiv); }

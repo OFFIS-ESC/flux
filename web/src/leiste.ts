@@ -8,7 +8,7 @@ import type { MenuNode } from "./Menu";
 // Gruppe, in der die meisten dieser Seiten liegen, und ohne eine solche Gruppe zählen die Seiten selbst.
 export const BEREICHE = [
   { id: "strom", gruppe: "strom", label: "Strom", symbol: "blitz", seiten: ["stromschema", "verbraucher", "stromverbrauch", "stromerzeugung", "boersenstrompreis", "marstek", "energysharing", "smgw", "energiekosten", "eebus", "rueckblick"] },
-  { id: "waerme", gruppe: "waermepumpe", label: "Wärme", symbol: "waerme", seiten: ["waermeschema", "wp-energiefluss", "wp-monitoring", "wp-messwertverlauf", "wp-steuerung", "wp-fahrplan", "waermebilanz", "warmwasser", "brennstofftarif"] },
+  { id: "waerme", gruppe: "waermepumpe", label: "Wärme", symbol: "waerme", seiten: ["waermeschema", "wp-energiefluss", "wp-monitoring", "wp-messwertverlauf", "wp-steuerung", "wp-fahrplan", "waermebilanz", "heizlast", "warmwasser", "brennstofftarif"] },
   { id: "wasser", gruppe: "wasser", label: "Wasser", symbol: "tropfen", seiten: ["wasserverbrauch", "wassertarif"] },
   { id: "mobilitaet", gruppe: "mobilitaet", label: "Mobilität", symbol: "auto", seiten: ["elektroauto", "spritpreise", "ladeplaner"] },
   { id: "sicherheit", gruppe: "sicherheit", label: "Sicherheit", symbol: "schild", seiten: ["kameras", "zugangskontrolle", "urlaub"] },

@@ -218,6 +218,7 @@ export function HilfeApiPage() {
         eps={[
           { path: "/api/anlage/fuehler", desc: "Thermostate und Fühler, die sich Räumen zuordnen lassen. „raeume“ enthält Vorschläge aus Raumliste und Zentralen mit aktuellen Werten." },
           { path: "/api/anlage/live", desc: "Bestätigte Anlage mit dem aktuellen Zustand jedes Geräts, für die Schemata. „an“ ist null, wenn FLUX es nicht weiß." },
+          { path: "/api/anlage/heizlast", desc: "Heizlast je Raum aus der Gebäudehülle: Verlustwert, Leistung am kältesten Tag, fehlende Angaben, dazu die verwendete Außentemperatur und der gemessene Verlustwert." },
           { path: "/api/anlage/ansicht", desc: "Aufbau des Detailbilds der Liveansicht für die eingetragene Anlage, für den Einrichtungsassistenten." },
           { path: "/api/anlage", desc: "Anlagenmodell: Geräte im Haus, ihre Verbindungen und offene Angaben. Ohne gespeichertes Modell der Entwurf aus den Quellen." },
           { path: "/api/sources", desc: "Alle konfigurierten Quellen (Zähler, Wechselrichter, Speicher, Verbraucher)." },

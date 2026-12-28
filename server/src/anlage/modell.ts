@@ -6,10 +6,12 @@
 // Eine Anlage besteht aus Bausteinen (`Teil`) und deren Zielen: „Der Kessel liefert an Heizkreis 1 und über den
 // unteren Wärmetauscher in den Speicher.“ Neue Technik kommt durch einen Eintrag in ARTEN dazu, nicht durch eine
 // neue Zeichnung. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/anlage.test.ts prüft
-// das. Sie importiert deshalb nichts.
+// das. Sie importiert deshalb nur huelle.ts, für das dasselbe gilt.
 //
 // Jede Angabe hat drei Zustände: beantwortet, "?" (weiß ich nicht) und nicht vorhanden (noch nicht gefragt). FLUX
 // setzt keinen stillen Standardwert ein. `offen()` listet, was fehlt.
+
+import { liesAufbauten, liesFlaechen, type Aufbau, type Flaeche } from "./huelle.js";
 
 export type Art = "waermepumpe" | "wwwp" | "kessel" | "fernwaerme" | "solarthermie" | "ofen" | "heizstab" | "durchlauferhitzer" | "direktheizung" | "klima" | "bhkw" | "anderes"
   | "speicher" | "heizkreis" | "frischwasser" | "lueftung" | "zapfstellen" | "raum" | "netz" | "zaehler" | "smgw" | "steuerbox" | "pv" | "wechselrichter" | "batterie" | "wallbox" | "fahrzeug" | "wind" | "verbraucher" | "wasser" | "lager" | "aussen";
@@ -26,16 +28,17 @@ export interface Teil {
   id: string; art: Art; name: string; status: Status; seit?: string; bis?: string; raum?: string; haushalt?: string;
   werte: Record<string, Wert>; ziele: Ziel[]; anschluesse?: Anschluss[]; // anschluesse nur beim Speicher, fehlt = unbekannt
   straenge?: Strang[];                                                   // nur bei der PV-Anlage. Gespeichert werden sie bei der Prognose, siehe pvStraenge.ts
+  flaechen?: Flaeche[];                                                  // nur beim Raum: Wände, Dach, Boden nach außen. Fehlt = nicht erfasst, leer = keine
   heizflaechen?: Heizflaeche[];                                          // nur beim Raum: Fußbodenheizung, Heizkörper …
   fuehler?: string[];                                                    // nur beim Raum: Thermostate und Fühler der Zentralen
   eingebautIn?: string; hinter?: string;                                 // im Innengerät von …, elektrisch hinter Zähler …
   abgeleitet?: boolean; quellen?: string[];                              // aus vorhandenen Quellen vorgeschlagen, noch nicht bestätigt
 }
-export interface Anlage { version: 1; bestaetigt: boolean; gebaeude: Record<string, Wert>; teile: Teil[]; verworfen: string[] }
+export interface Anlage { version: 1; bestaetigt: boolean; gebaeude: Record<string, Wert>; teile: Teil[]; verworfen: string[]; aufbauten?: Aufbau[] }
 export const RAEUME = "raeume"; // Ziel „die Räume“, wenn einzelne Räume nicht erfasst sind
 export const leereAnlage = (): Anlage => ({ version: 1, bestaetigt: false, gebaeude: {}, teile: [], verworfen: [] });
 
-export interface Feld { k: string; l: string; typ: "wahl" | "zahl" | "ja"; optionen?: Array<[string, string]>; einheit?: string; hinweis?: string; wichtig?: boolean; wenn?: (w: Record<string, Wert>) => boolean }
+export interface Feld { k: string; l: string; typ: "wahl" | "zahl" | "ja"; optionen?: Array<[string, string]>; einheit?: string; hinweis?: string; wichtig?: boolean; min?: number; wenn?: (w: Record<string, Wert>) => boolean }
 export type Bereich = "Heizen" | "Warmwasser" | "Verteilung" | "Kühlen und Lüften" | "Strom" | "Laden" | "Wasser und Umgebung";
 interface Info { l: string; viele: string; bereich: Bereich; ziele: Array<Art | typeof RAEUME>; medium?: Medium; felder: Feld[] }
 export type Medium = "heizwasser" | "solar" | "trinkwasser" | "strom" | "luft";
@@ -81,7 +84,7 @@ export const ARTEN: Record<Art, Info> = {
   raum: { l: "Raum", viele: "Räume", bereich: "Verteilung", ziele: [], felder: [
     wahl("geschoss", "Geschoss", [["keller", "Keller"], ["eg", "Erdgeschoss"], ["og1", "1. Obergeschoss"], ["og2", "2. Obergeschoss"], ["og3", "3. Obergeschoss oder höher"], ["dach", "Dachgeschoss"]]),
     wahl("nutzung", "Nutzung", [["wohnen", "Wohnen und Essen"], ["schlafen", "Schlafen"], ["kind", "Kinderzimmer"], ["bad", "Bad oder WC"], ["kueche", "Küche"], ["arbeiten", "Arbeiten"], ["flur", "Flur oder Treppe"], ["technik", "Technik oder Hauswirtschaft"], ["sonstiges", "etwas anderes"]]),
-    zahl("flaeche", "Fläche", "m²"), zahl("hoehe", "Raumhöhe", "m"),
+    zahl("flaeche", "Fläche", "m²"), zahl("hoehe", "Raumhöhe", "m"), ja("unbeheizt", "Unbeheizter Raum"), zahl("soll", "Temperatur für die Heizlast", "°C", { hinweis: "leer heißt 20 °C, im Bad 24 °C", wenn: (w) => w.unbeheizt !== true }),
     wahl("regelung", "Regelung im Raum", [["keine", "keine"], ["thermostat", "Thermostat ohne Daten"], ["einzelraum", "Einzelraumregelung (ERR) mit Daten"]])] },
   netz: { l: "Netzanschluss", viele: "Netzanschlüsse", bereich: "Strom", ziele: [], felder: [wahl("phasen", "Phasen", [["3", "drei"], ["1", "eine"]]), zahl("leistung", "Anschlussleistung", "kW")] },
   smgw: { l: "Smart Meter Gateway", viele: "Smart Meter Gateways", bereich: "Strom", ziele: ["netz", "zaehler", "steuerbox"], felder: [ja("han", "Kundenschnittstelle (HAN) nutzbar", { hinweis: "Zugangsdaten gibt es beim Messstellenbetreiber", ...W }), wahl("betreiber", "Messstellenbetreiber", [["grundzustaendig", "vom Netzbetreiber (grundzuständig)"], ["wettbewerblich", "selbst gewählt (wettbewerblich)"]])] },
@@ -125,7 +128,8 @@ export const GEBAEUDE: Feld[] = [
   zahl("baujahr", "Baujahr", ""), wahl("bauweise", "Bauweise", [["massiv", "massiv (Stein, Beton)"], ["holz", "Holz oder Fertighaus"], ["gemischt", "gemischt"]]),
   zahl("vollgeschosse", "Vollgeschosse", ""), wahl("keller", "Keller", [["keiner", "keiner"], ["kalt", "unbeheizt"], ["warm", "beheizt"]]), wahl("dach", "Dachgeschoss", [["kalt", "unbeheizt"], ["warm", "ausgebaut und beheizt"], ["flach", "Flachdach"]]),
   wahl("standard", "Energetischer Standard", [["vor1979", "vor 1979"], ["bis1995", "1979 bis 1995"], ["bis2009", "1996 bis 2009"], ["ab2009", "ab 2009"], ["effizienz", "Effizienzhaus 55 oder besser"], ["saniert", "Altbau, energetisch saniert"]]),
-  zahl("flaeche", "Beheizte Fläche", "m²"), zahl("personen", "Personen", ""), zahl("fenster_sued", "Fensterfläche nach Süden", "m²"), zahl("fenster_ostwest", "Fensterfläche nach Osten und Westen", "m²")];
+  zahl("flaeche", "Beheizte Fläche", "m²"), zahl("personen", "Personen", ""), zahl("fenster_sued", "Fensterfläche nach Süden", "m²"), zahl("fenster_ostwest", "Fensterfläche nach Osten und Westen", "m²"),
+  zahl("n50", "Luftdichtheit (n50)", "1/h", { hinweis: "vom Blower-Door-Test, sonst leer lassen" }), zahl("normaussen", "Außentemperatur für die Heizlast", "°C", { min: -40, hinweis: "leer lassen, dann schätzt FLUX sie aus Wetterdaten am Standort" })];
 export const HOEHEN: Record<string, string> = { unten: "unten", mitte: "Mitte", oben: "oben" };
 export const ANSCHLUSS: Record<Anschluss["typ"], string> = { wendel: "Wärmetauscher", direkt: "Direkter Anschluss", schicht: "Schichtlader", extern: "Externer Wärmetauscher" };
 
@@ -296,16 +300,16 @@ export function nimmAuf(a: Anlage, v: Vorschlag, zu?: string): Anlage {
 // ---- Einlesen --------------------------------------------------------------------
 // Alles, was von außen kommt, wird auf das Modell zurückgeführt. Unbekanntes fällt weg, tote Verweise auch.
 const ID = /^[\w-]{1,80}$/, TAG = /^\d{4}-\d{2}(-\d{2})?$/, txt = (v: unknown, n = 80) => (typeof v === "string" ? v.trim().slice(0, n) : "");
-const lies = (f: Feld[], w: unknown): Record<string, Wert> => { const o: Record<string, Wert> = {}, q = (w && typeof w === "object" ? w : {}) as Record<string, unknown>; for (const x of f) { const v = q[x.k]; if (v === "?") o[x.k] = "?"; else if (x.typ === "zahl" && typeof v === "number" && Number.isFinite(v) && v >= 0) o[x.k] = v; else if (x.typ === "ja" && typeof v === "boolean") o[x.k] = v; else if (x.typ === "wahl" && x.optionen!.some(([k]) => k === v)) o[x.k] = v as string; } return o; };
+const lies = (f: Feld[], w: unknown): Record<string, Wert> => { const o: Record<string, Wert> = {}, q = (w && typeof w === "object" ? w : {}) as Record<string, unknown>; for (const x of f) { const v = q[x.k]; if (v === "?") o[x.k] = "?"; else if (x.typ === "zahl" && typeof v === "number" && Number.isFinite(v) && v >= (x.min ?? 0)) o[x.k] = v; else if (x.typ === "ja" && typeof v === "boolean") o[x.k] = v; else if (x.typ === "wahl" && x.optionen!.some(([k]) => k === v)) o[x.k] = v as string; } return o; };
 const inGrenzen = (v: unknown, von: number, bis: number, sonst: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(von, Math.min(bis, v)) : sonst);
 const liesStraenge = (l: any[]): Strang[] => l.slice(0, 40).filter((x, i) => x && ID.test(String(x.id)) && l.findIndex((y) => y?.id === x.id) === i).map((x, i) => ({ id: String(x.id), nr: inGrenzen(x.nr, 1, 99, i + 1), moduleCount: inGrenzen(x.moduleCount, 0, 100000, 0), moduleWp: inGrenzen(x.moduleWp, 0, 1000000, 0), azimuth: inGrenzen(x.azimuth, -180, 180, 0), tilt: inGrenzen(x.tilt, 0, 90, 30) }));
 export function lesAnlage(roh: unknown): Anlage {
-  const r = (roh && typeof roh === "object" ? roh : {}) as Record<string, any>, ids = new Set<string>(), teile: Teil[] = [];
+  const r = (roh && typeof roh === "object" ? roh : {}) as Record<string, any>, ids = new Set<string>(), teile: Teil[] = [], aufbauten = liesAufbauten(r.aufbauten);
   for (const t of Array.isArray(r.teile) ? r.teile.slice(0, 500) : []) {
     if (!t || typeof t !== "object" || !Object.hasOwn(ARTEN, String(t.art)) || !ID.test(String(t.id)) || t.id === RAEUME || ids.has(t.id)) continue; ids.add(t.id);
     const art = t.art as Art, an = art === "speicher" && Array.isArray(t.anschluesse) ? (t.anschluesse as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(ANSCHLUSS, String(x.typ)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, typ: x.typ, ...(Object.hasOwn(HOEHEN, String(x.hoehe)) ? { hoehe: x.hoehe } : {}) }) as Anschluss) : undefined;
     teile.push({ id: t.id, art, name: txt(t.name) || ARTEN[art].l, status: ["betrieb", "geplant", "stillgelegt"].includes(t.status) ? t.status : "betrieb", werte: lies(ARTEN[art].felder, t.werte), ziele: Array.isArray(t.ziele) ? t.ziele.slice(0, 60) : [],
-      ...(TAG.test(t.seit) ? { seit: t.seit } : {}), ...(TAG.test(t.bis) ? { bis: t.bis } : {}), ...(txt(t.raum) ? { raum: txt(t.raum) } : {}), ...(txt(t.haushalt) ? { haushalt: txt(t.haushalt) } : {}), ...(an ? { anschluesse: an } : {}), ...(art === "pv" && Array.isArray(t.straenge) ? { straenge: liesStraenge(t.straenge) } : {}), ...(art === "raum" && Array.isArray(t.heizflaechen) ? { heizflaechen: (t.heizflaechen as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(HEIZFLAECHEN, String(x.art)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, art: x.art, werte: lies(HEIZFLAECHEN[x.art as HeizflaechenArt].felder, x.werte) }) as Heizflaeche) } : {}), ...(art === "raum" && Array.isArray(t.fuehler) ? { fuehler: [...new Set((t.fuehler as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 300))].slice(0, 12) } : {}),
+      ...(TAG.test(t.seit) ? { seit: t.seit } : {}), ...(TAG.test(t.bis) ? { bis: t.bis } : {}), ...(txt(t.raum) ? { raum: txt(t.raum) } : {}), ...(txt(t.haushalt) ? { haushalt: txt(t.haushalt) } : {}), ...(an ? { anschluesse: an } : {}), ...(art === "pv" && Array.isArray(t.straenge) ? { straenge: liesStraenge(t.straenge) } : {}), ...(art === "raum" && Array.isArray(t.flaechen) ? { flaechen: liesFlaechen(t.flaechen, aufbauten) } : {}), ...(art === "raum" && Array.isArray(t.heizflaechen) ? { heizflaechen: (t.heizflaechen as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(HEIZFLAECHEN, String(x.art)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, art: x.art, werte: lies(HEIZFLAECHEN[x.art as HeizflaechenArt].felder, x.werte) }) as Heizflaeche) } : {}), ...(art === "raum" && Array.isArray(t.fuehler) ? { fuehler: [...new Set((t.fuehler as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 300))].slice(0, 12) } : {}),
       ...(typeof t.eingebautIn === "string" ? { eingebautIn: t.eingebautIn } : {}), ...(typeof t.hinter === "string" ? { hinter: t.hinter } : {}), ...(t.abgeleitet === true ? { abgeleitet: true } : {}), ...(Array.isArray(t.quellen) ? { quellen: t.quellen.filter((q: unknown) => typeof q === "string").slice(0, 50) } : {}) });
   }
   const da = new Map(teile.map((t) => [t.id, t]));
@@ -314,5 +318,5 @@ export function lesAnlage(roh: unknown): Anlage {
     for (const z of t.ziele as any[]) { const s = da.get(z?.zu); if (z?.zu === t.id || neu.some((y) => y.zu === z?.zu) || !(z?.zu === RAEUME ? darf.includes(RAEUME) : s && darf.includes(s.art))) continue; neu.push({ zu: z.zu, ...(s?.anschluesse?.some((x) => x.id === z.anschluss) ? { anschluss: z.anschluss } : {}), ...(Number.isInteger(z.rang) && z.rang > 0 && z.rang < 100 ? { rang: z.rang } : {}) }); }
     t.ziele = neu; if (t.eingebautIn && !da.has(t.eingebautIn)) delete t.eingebautIn; if (t.hinter && !["netz", "zaehler"].includes(da.get(t.hinter)?.art ?? "")) delete t.hinter;
   }
-  return { version: 1, bestaetigt: r.bestaetigt === true, gebaeude: lies(GEBAEUDE, r.gebaeude), teile, verworfen: Array.isArray(r.verworfen) ? r.verworfen.filter((x: unknown) => typeof x === "string").slice(0, 500) : [] };
+  return { version: 1, bestaetigt: r.bestaetigt === true, gebaeude: lies(GEBAEUDE, r.gebaeude), teile, verworfen: Array.isArray(r.verworfen) ? r.verworfen.filter((x: unknown) => typeof x === "string").slice(0, 500) : [], ...(aufbauten.length ? { aufbauten } : {}) };
 }

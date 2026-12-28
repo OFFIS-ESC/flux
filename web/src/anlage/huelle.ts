@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Gebäudehülle: Aufbauten des Hauses und Außenflächen je Raum. Diese Datei liegt gleichlautend in server/src/anlage und
+// web/src/anlage, test/heizlast.test.ts prüft das. Sie importiert nichts.
+
+export type AufbauArt = "wand" | "fenster" | "tuer" | "dach" | "decke" | "boden" | "innenwand";
+export interface Aufbau { id: string; art: AufbauArt; name: string; u?: number; vorlage?: boolean } // u in W/(m²K), vorlage: Pauschalwert, nicht vom Nutzer
+export type FlaechenArt = "wand" | "dach" | "decke" | "boden" | "innenwand";
+export type Grenze = "aussen" | "erdreich" | "unbeheizt";
+export type Richtung = "n" | "no" | "o" | "so" | "s" | "sw" | "w" | "nw";
+export interface Oeffnung { id: string; art: "fenster" | "tuer"; breite?: number; hoehe?: number; anzahl?: number; aufbau?: string }
+export interface Flaeche { id: string; art: FlaechenArt; grenzt: Grenze; richtung?: Richtung; neigung?: number; laenge?: number; hoehe?: number; m2?: number; aufbau?: string; geschaetzt?: boolean; oeffnungen?: Oeffnung[] }
+
+export const AUFBAUTEN: Record<AufbauArt, string> = { wand: "Außenwand", fenster: "Fenster", tuer: "Außentür", dach: "Dach", decke: "Decke zum Dachraum", boden: "Boden oder Kellerdecke", innenwand: "Wand zu unbeheizt" };
+export const FLAECHEN: Record<FlaechenArt, { l: string; grenzt: Grenze[]; mitRichtung?: boolean; aufRaum?: boolean }> = { // aufRaum: üblicherweise so groß wie der Raum
+  wand: { l: "Außenwand", grenzt: ["aussen", "erdreich"], mitRichtung: true }, dach: { l: "Dachfläche", grenzt: ["aussen"], mitRichtung: true, aufRaum: true },
+  decke: { l: "Decke", grenzt: ["unbeheizt", "aussen"], aufRaum: true }, boden: { l: "Boden", grenzt: ["erdreich", "unbeheizt", "aussen"], aufRaum: true }, innenwand: { l: "Wand zu unbeheiztem Raum", grenzt: ["unbeheizt"] } };
+export const GRENZEN: Record<Grenze, string> = { aussen: "Außenluft", erdreich: "Erdreich", unbeheizt: "unbeheizten Raum" };
+export const RICHTUNGEN: Array<[Richtung, string]> = [["n", "Norden"], ["no", "Nordosten"], ["o", "Osten"], ["so", "Südosten"], ["s", "Süden"], ["sw", "Südwesten"], ["w", "Westen"], ["nw", "Nordwesten"]];
+export const HOEHE = 2.5; // m, wenn beim Raum nichts steht
+
+// ---- Flächen ---------------------------------------------------------------------
+const rund = (x: number, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
+export const oeffnungM2 = (o: Oeffnung): number => (o.breite ?? 0) * (o.hoehe ?? 0) * (o.anzahl ?? 1);
+export function bruttoM2(f: Flaeche, raumhoehe = HOEHE): number | null { if (f.m2 != null) return f.m2; return f.laenge != null ? rund(f.laenge * (f.hoehe ?? raumhoehe)) : null; }
+export const nettoM2 = (f: Flaeche, raumhoehe = HOEHE): number | null => { const b = bruttoM2(f, raumhoehe); return b == null ? null : rund(Math.max(0, b - (f.oeffnungen ?? []).reduce((n, o) => n + oeffnungM2(o), 0))); };
+
+// ---- Vorlagen --------------------------------------------------------------------
+// Pauschalwerte je Baualter aus der „Bekanntmachung der Regeln zur Datenaufnahme und Datenverwendung im Wohngebäudebestand“
+// (Tabellen 2 und 3): Hochlochziegel oder Holzrahmen, Dach in Holz, Holzbalkendecke, Stahlbetonboden, Kunststofffenster.
+// Ab 2009 das Referenzgebäude (EnEV 2009, GEG Anlage 1), saniert nach GEG Anlage 7, Effizienzhaus nach den
+// Bauteilwerten für das KfW-Effizienzhaus 55. Die Wand zu unbeheizten Räumen folgt der Außenwand.
+type Werte = Record<AufbauArt, number>;
+const alt = (wand: number, holz: number, dach: number, decke: number, boden: number, fenster: number) => (h: boolean): Werte => ({ wand: h ? holz : wand, dach, decke, boden, fenster, tuer: 2.9, innenwand: h ? holz : wand });
+const fest = (w: Werte) => () => w;
+const KLASSEN: Array<{ bis: number; l: string; werte: (holz: boolean) => Werte; bruecken: number; n50: number }> = [
+  { bis: 1918, l: "bis 1918", werte: alt(1.4, 0.5, 2.6, 1.0, 1.6, 3.0), bruecken: 0.1, n50: 6 }, { bis: 1948, l: "1919 bis 1948", werte: alt(1.4, 0.5, 1.4, 1.0, 1.6, 3.0), bruecken: 0.1, n50: 6 },
+  { bis: 1957, l: "1949 bis 1957", werte: alt(1.4, 0.5, 1.4, 0.8, 2.3, 3.0), bruecken: 0.1, n50: 6 }, { bis: 1968, l: "1958 bis 1968", werte: alt(1.4, 0.5, 1.4, 0.7, 1.2, 3.0), bruecken: 0.1, n50: 6 },
+  { bis: 1978, l: "1969 bis 1978", werte: alt(1.0, 0.5, 0.8, 0.6, 1.2, 3.0), bruecken: 0.1, n50: 5 }, { bis: 1983, l: "1979 bis 1983", werte: alt(0.8, 0.5, 0.7, 0.4, 0.8, 3.0), bruecken: 0.1, n50: 4 },
+  { bis: 1994, l: "1984 bis 1994", werte: alt(0.6, 0.4, 0.5, 0.3, 0.6, 3.0), bruecken: 0.1, n50: 4 }, { bis: 2008, l: "1995 bis 2008", werte: alt(0.5, 0.4, 0.3, 0.3, 0.6, 1.9), bruecken: 0.1, n50: 3 },
+  { bis: 9999, l: "ab 2009", werte: fest({ wand: 0.28, dach: 0.2, decke: 0.2, boden: 0.35, fenster: 1.3, tuer: 1.8, innenwand: 0.35 }), bruecken: 0.05, n50: 1.5 }];
+const SANIERT = { l: "energetisch saniert", werte: fest({ wand: 0.24, dach: 0.24, decke: 0.24, boden: 0.3, fenster: 1.3, tuer: 1.8, innenwand: 0.3 }), bruecken: 0.1, n50: 3 }, EFFIZIENZ = { l: "Effizienzhaus 55", werte: fest({ wand: 0.2, dach: 0.14, decke: 0.14, boden: 0.25, fenster: 0.9, tuer: 1.2, innenwand: 0.25 }), bruecken: 0.05, n50: 1.5 };
+const JAHR: Record<string, number> = { vor1979: 1965, bis1995: 1988, bis2009: 2003, ab2009: 2012 };
+// Was ist für dieses Haus üblich? `null`, solange weder Baujahr noch Standard bekannt sind.
+export function vorlage(g: Record<string, unknown>): { l: string; werte: Werte; bruecken: number; n50: number } | null {
+  const jahr = typeof g.baujahr === "number" && g.baujahr > 1000 ? g.baujahr : JAHR[String(g.standard)], k = g.standard === "effizienz" ? EFFIZIENZ : g.standard === "saniert" ? SANIERT : jahr ? KLASSEN.find((x) => jahr <= x.bis)! : null;
+  return k && { l: k.l, werte: k.werte(g.bauweise === "holz"), bruecken: k.bruecken, n50: k.n50 };
+}
+
+// ---- Einlesen --------------------------------------------------------------------
+const ID = /^[\w-]{1,80}$/, zahl = (v: unknown, bis: number): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= bis ? v : undefined), hat = (o: object, k: unknown): boolean => typeof k === "string" && Object.hasOwn(o, k);
+const ohneLeer = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+const liste = (l: unknown, n: number): any[] => (Array.isArray(l) ? l.slice(0, n).filter((x, i, a) => x && ID.test(String(x.id)) && a.findIndex((y) => y?.id === x.id) === i) : []);
+export const liesAufbauten = (l: unknown): Aufbau[] => liste(l, 60).filter((x) => hat(AUFBAUTEN, x.art)).map((x) => ohneLeer({ id: String(x.id), art: x.art as AufbauArt, name: (typeof x.name === "string" && x.name.trim().slice(0, 80)) || AUFBAUTEN[x.art as AufbauArt], u: zahl(x.u, 10), vorlage: x.vorlage === true || undefined }));
+export function liesFlaechen(l: unknown, aufbauten: Aufbau[]): Flaeche[] {
+  const passt = (id: unknown, art: AufbauArt) => (aufbauten.some((a) => a.id === id && a.art === art) ? String(id) : undefined);
+  return liste(l, 40).filter((x) => hat(FLAECHEN, x.art)).map((x) => { const art = x.art as FlaechenArt, i = FLAECHEN[art]; return ohneLeer<Flaeche>({
+    id: String(x.id), art, grenzt: i.grenzt.includes(x.grenzt) ? x.grenzt : i.grenzt[0], richtung: i.mitRichtung && RICHTUNGEN.some(([r]) => r === x.richtung) ? x.richtung : undefined, neigung: art === "dach" ? zahl(x.neigung, 90) : undefined,
+    laenge: zahl(x.laenge, 200), hoehe: zahl(x.hoehe, 30), m2: zahl(x.m2, 10000), aufbau: passt(x.aufbau, art), geschaetzt: x.geschaetzt === true || undefined,
+    oeffnungen: art === "wand" || art === "dach" ? liste(x.oeffnungen, 20).filter((o) => o.art === "fenster" || o.art === "tuer").map((o) => ohneLeer<Oeffnung>({ id: String(o.id), art: o.art, breite: zahl(o.breite, 50), hoehe: zahl(o.hoehe, 20), anzahl: zahl(o.anzahl, 50), aufbau: passt(o.aufbau, o.art) })) : undefined }); });
+}

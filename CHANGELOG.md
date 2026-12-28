@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v796
+
+- Gebäudehülle erfassen: Unter „Gebäude & Anlagen“ legst du beim Haus Aufbauten für Wand, Fenster, Dach und Boden mit U-Wert an. FLUX schlägt übliche Werte zum Baualter vor, übernommen werden sie erst auf Klick
+- Räume haben jetzt Außenflächen: Himmelsrichtungen antippen, Fenster und Türen an ihre Wand setzen, Boden und Dach ergänzen. Eine Übersicht zeigt die Flächen je Himmelsrichtung
+- Neue Seite „Heizlast“ unter Wärme: Wärmebedarf jedes Raums am kältesten Tag, aufgeteilt nach Wänden, Fenstern, Boden, Dach und Lüftung, dazu der Vergleich mit dem gemessenen Verlustwert des Hauses
+- Die Außentemperatur dafür schätzt FLUX aus 20 Jahren Wetterdaten am Standort (Open-Meteo), ein eigener Wert geht vor
+
 ## v795
 
 - Die technischen Daten der PV-Anlagen stehen jetzt unter „Gebäude & Anlagen“: Modulstränge mit Anzahl, Leistung, Ausrichtung und Neigung direkt bei der Anlage. Vorhandene Daten und gespeicherte Prognosen bleiben erhalten

@@ -12,7 +12,7 @@ export type Setze = (f: (a: Anlage) => Anlage) => void;
 
 // „Weiß ich nicht“ ist eine Antwort, leer heißt noch nicht beantwortet.
 export function Angabe({ f, wert, onChange }: { f: F; wert: Wert | undefined; onChange: (v: Wert | undefined) => void }) {
-  if (f.typ === "zahl") return <ZahlFeld label={f.l} einheit={f.einheit || undefined} min={0} hinweis={f.hinweis ?? (f.wichtig ? "leer lassen, wenn unbekannt" : undefined)} wert={typeof wert === "number" ? wert : ""} onChange={(v) => onChange(v === "" ? undefined : v)} />;
+  if (f.typ === "zahl") return <ZahlFeld label={f.l} einheit={f.einheit || undefined} min={f.min ?? 0} hinweis={f.hinweis ?? (f.wichtig ? "leer lassen, wenn unbekannt" : undefined)} wert={typeof wert === "number" ? wert : ""} onChange={(v) => onChange(v === "" ? undefined : v)} />;
   const opt: Array<[string, string]> = f.typ === "ja" ? [["ja", "ja"], ["nein", "nein"]] : f.optionen!, w = wert == null ? "" : wert === true ? "ja" : wert === false ? "nein" : String(wert);
   return <WahlFeld label={f.l} hinweis={f.hinweis} wert={w} optionen={[["", "bitte wählen"], ...opt, ["?", "weiß ich nicht"]]} onChange={(v) => onChange(v === "" ? undefined : v === "?" ? "?" : f.typ === "ja" ? v === "ja" : v)} />;
 }

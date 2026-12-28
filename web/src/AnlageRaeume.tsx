@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { RaumFuehler } from "./AnlageMesswerte";
+import { Aussenflaechen, HuelleUebersicht } from "./AnlageHuelle";
 import { Angaben, TeilFormular, type Setze } from "./AnlageTeile";
 import { grad, nf } from "./chartUtils";
 import { HEIZFLAECHEN, aendere, aktiv, heizFelder, nachGeschoss, neueId, raumDazu, raumText, type Anlage, type Heizflaeche, type HeizflaechenArt, type Teil } from "./anlage/modell";
@@ -35,9 +36,9 @@ function Heizflaechen({ t, setze }: { t: Teil; setze: Setze }) {
 // Räume nach Geschoss, jeder mit Maßen, Heizflächen, Messwerten und dem, was ihn versorgt.
 export function RaumListe({ s, a, offenId, onWeg }: { s: AnlageStand; a: Anlage; offenId?: string | null; onWeg?: () => void }) {
   const da = a.teile.filter((t) => t.art === "raum"), g = nachGeschoss(da), m2 = da.reduce((n, t) => n + (typeof t.werte.flaeche === "number" ? t.werte.flaeche : 0), 0); if (!da.length) return null;
-  return <Karte titel="Räume" zusatz={`${da.length}${m2 ? `, zusammen ${nf(m2, 0)} m²` : ""}`}>{/* Eine flache Liste, damit ein Raum beim Wechsel des Geschosses aufgeklappt bleibt. */}{g.flatMap((x) => [...(g.length > 1 || x.geschoss !== "Ohne Geschoss" ? [<h4 key={`g:${x.geschoss}`} className="ui-zwischentitel">{x.geschoss}</h4>] : []), ...x.raeume.map((t) => { const v = aktiv(a).filter((y) => y.ziele.some((z) => z.zu === t.id)); return (
+  return <><Karte titel="Räume" zusatz={`${da.length}${m2 ? `, zusammen ${nf(m2, 0)} m²` : ""}`}>{/* Eine flache Liste, damit ein Raum beim Wechsel des Geschosses aufgeklappt bleibt. */}{g.flatMap((x) => [...(g.length > 1 || x.geschoss !== "Ohne Geschoss" ? [<h4 key={`g:${x.geschoss}`} className="ui-zwischentitel">{x.geschoss}</h4>] : []), ...x.raeume.map((t) => { const v = aktiv(a).filter((y) => y.ziele.some((z) => z.zu === t.id)); return (
     <div key={t.id} id={`teil-${t.id}`}><Klappzeile key={offenId === t.id ? "auf" : "zu"} auf={offenId === t.id} ruht={t.status === "stillgelegt"} name={t.name} neben={[raumText(t), v.length ? `an ${v.map((y) => y.name).join(", ")}` : "noch an keinem Heizkreis", !t.fuehler?.length && "ohne Messwerte"].filter(Boolean).join(", ")}>
-      <TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} onWeg={onWeg} mitte={<><Heizflaechen t={t} setze={s.setze} /><RaumFuehler t={t} s={s} /></>} /></Klappzeile></div>); })])}</Karte>;
+      <TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} onWeg={onWeg} mitte={<>{t.werte.unbeheizt !== true && <><Aussenflaechen a={a} t={t} setze={s.setze} /><Heizflaechen t={t} setze={s.setze} /></>}<RaumFuehler t={t} s={s} /></>} /></Klappzeile></div>); })])}</Karte><HuelleUebersicht a={a} /></>;
 }
 
 export function RaeumeSchritt({ s, a }: { s: AnlageStand; a: Anlage }) {

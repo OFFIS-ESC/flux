@@ -225,6 +225,10 @@ export function dienst(url: string, jetzt = Date.now()): unknown {
     }
     return { result: { watts, watt_hours_day: tage } };
   }
+  if (u.hostname === "archive-api.open-meteo.com") { // das erfundene Wetter ist mild, für die Heizlast braucht es kältere Winter
+    const a = new Date(`${p.get("start_date")}T12:00:00Z`).getTime(), n = Math.round((new Date(`${p.get("end_date")}T12:00:00Z`).getTime() - a) / TAG) + 1;
+    return { daily: { temperature_2m_mean: Array.from({ length: n }, (_, i) => { const t = wetter(a + i * TAG).temperatur; return Math.round((t < 6 ? 6 - (6 - t) * 2.2 : t) * 10) / 10; }) } };
+  }
   if (u.hostname === "api.energy-charts.info") { const tag = p.get("start") ?? ""; return tag > datum(new Date(jetzt)) && new Date(jetzt).getHours() < 13 ? { price: [] } : { price: boersentag(tag).map((x) => x * 10) }; }
   return null;
 }

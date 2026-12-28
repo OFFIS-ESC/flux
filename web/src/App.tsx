@@ -32,6 +32,7 @@ import { EebusPage } from "./EebusPage";
 import { HomeAssistantPage } from "./HomeAssistantPage";
 import { AnomaliePage } from "./AnomaliePage";
 import { UrlaubPage } from "./UrlaubPage";
+import { HeizlastPage } from "./HeizlastPage";
 import { ProfilSeite } from "./ProfilSeite";
 import { DebugPage } from "./DebugPage";
 import { VisualisierungPage } from "./VisualisierungPage";
@@ -153,6 +154,7 @@ function Oberflaeche() {
         {route === "automatisierung" && <AutomatisierungPage />}
         {route === "wasserverbrauch" && <WasserverbrauchPage />}
         {route === "stromverbrauch" && <StromverbrauchPage state={state} />}
+        {route === "heizlast" && <HeizlastPage />}
         {(route === "stromerzeugung" || route === "pvanlagen") && <StromerzeugungPage />}
         {route === "boersenstrompreis" && <BoersenstrompreisPage state={state} />}
         {route === "wetter" && <WetterPage />}

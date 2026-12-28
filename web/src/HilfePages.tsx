@@ -203,6 +203,11 @@ export function HilfeAuswertungPage() {
         <p>Netzstrom der Wärmepumpe kostet den Preis seiner Viertelstunde, eigener Strom die entgangene Einspeisevergütung. Grundpreis und Wartung stehen getrennt, weil sie auch ohne Verbrauch anfallen.</p>
         <p>Schraffierte Balken sind geschätzt. In Regeln gibt es dazu die Größen „Wärmepreis Wärmepumpe“, „Wärmepreis Brennstoff“ und „Preisvorteil Wärmepumpe“.</p>
       </Thema>
+      <Thema titel="Heizlast" seite={["heizlast", "Heizlast"]}>
+        <p>Die Heizlast sagt, wie viel Wärme ein Raum am kältesten Tag braucht. FLUX rechnet sie aus Außenflächen, U-Werten und Lüftung. Lege dafür unter <a href="#/anlage">Gebäude & Anlagen</a> beim Haus die Aufbauten an und trage bei jedem Raum die Außenflächen ein.</p>
+        <p>Kennst du die U-Werte nicht, übernimm die Vorlagen zum Baualter. Die Außentemperatur schätzt FLUX aus 20 Jahren Wetterdaten von <Extern href="https://open-meteo.com/">Open-Meteo</Extern>. Dafür wird der Standort auf ein Zehntelgrad gerundet übertragen. Trägst du selbst eine Außentemperatur ein, entfällt der Abruf.</p>
+        <p>Das Ergebnis ist eine Schätzung. Für die Auslegung einer Heizung oder einen Förderantrag brauchst du eine Berechnung nach DIN EN 12831.</p>
+      </Thema>
       <Thema titel="Speicher" seite={["marstek", "Speicher"]}>
         <p>Verluste sind der Unterschied zwischen geladener und entladener Energie. An einzelnen Tagen täuscht der Wert, weil am Abend mehr oder weniger im Speicher ist als am Morgen. Aussagekräftig ist der Monat.</p>
       </Thema>

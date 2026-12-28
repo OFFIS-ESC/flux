@@ -599,6 +599,37 @@ Ist die Anlage bestätigt, rechnen auch die Auswertungen damit, siehe *Mehrere W
 arbeitet weiter mit den Quellen. Mehrere Wohnungen in einem
 Haus lassen sich noch nicht getrennt erfassen.
 
+### Gebäudehülle und Heizlast
+
+**Aufbauten** legst du einmal beim Haus an: Außenwand, Fenster, Außentür, Dach, Decke zum Dachraum, Boden und Wand zu
+unbeheizten Räumen, jeweils mit U-Wert. Zum Baualter bietet FLUX Vorlagen an. Bis 2008 sind das die Pauschalwerte aus der
+Bekanntmachung der Regeln zur Datenaufnahme im Wohngebäudebestand, ab 2009 die Werte des Referenzgebäudes. Änderst du
+einen Wert, gilt er als deiner.
+
+**Außenflächen** trägst du bei jedem Raum ein. Tippe die Himmelsrichtungen der Außenwände an. Die Länge schätzt FLUX aus der
+Raumfläche und kennzeichnet sie, bis du sie änderst. Fenster und Türen gehören zu ihrer Wand und werden von ihr
+abgezogen. Boden, Dach, Decke und Wände zu unbeheizten Räumen fügst du über die Liste hinzu. Hat ein Raum keine Außenflächen, sagst du das
+ausdrücklich, sonst gilt er als unvollständig.
+
+Die Seite **Wärme → Heizlast** rechnet daraus je Raum:
+
+Heizlast = (Summe aus f · U · A + ΔU · A + 0,34 · n · V) · (Raumtemperatur − Außentemperatur)
+
+| Größe | Annahme |
+|---|---|
+| f | 1 zur Außenluft, 0,5 zu Erdreich, Keller und unbeheizten Räumen, 0,8 bei einer Decke zum unbeheizten Dachraum |
+| ΔU | 0,05 W/(m²K) ab Baujahr 2009 und beim Effizienzhaus, sonst 0,10 |
+| n | mit Lüftungsanlage 0,4 je Stunde abzüglich Wärmerückgewinnung (ohne Angabe 80 %) plus Fugen, sonst mindestens 0,5 je Stunde |
+| Fugen | 0,07 · n50, ohne Messwert nach Baualter |
+| Raumtemperatur | 20 °C, im Bad 24 °C, je Raum änderbar |
+
+Die **Außentemperatur** ist das tiefste Zweitagesmittel, das am Standort in 20 Jahren zehnmal erreicht wurde. FLUX fragt die
+Tagesmittel einmal bei Open-Meteo ab (CC BY 4.0, für nicht kommerzielle Nutzung) und überträgt dabei den auf ein Zehntelgrad
+gerundeten Standort. Kennst du den Normwert aus DIN/TS 12831-1, trage ihn beim Haus ein, dann entfällt der Abruf.
+
+Meldet die Wärmepumpe Wärmemengen, steht daneben der gemessene Verlustwert des Hauses. Weichen beide stark
+voneinander ab, weist FLUX darauf hin und korrigiert nichts. Die Seite ersetzt keine Berechnung nach DIN EN 12831.
+
 ### Messwerte zuordnen
 
 FLUX trennt zwei Fragen. Unter **Gebäude & Anlagen** steht, welche Werte zu welchem Gerät gehören. Unter **Quellen** (Version 781 bis

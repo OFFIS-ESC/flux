@@ -10,7 +10,7 @@ import type { FullState } from "./types.js";
 export interface Ausstattung {
   leer: boolean; netz: boolean; pv: boolean; speicher: boolean; verbraucher: boolean; abnehmer: boolean; simuliert: boolean; dynamisch: boolean; senken: boolean;
   wp: boolean; wpWerte: boolean; heishamon: boolean; wpBild: boolean; kesselbild: boolean; ohneZentrale: boolean; brennstoff: boolean; waerme: boolean; warmwasser: boolean; tank: boolean; wasser: boolean;
-  wallbox: boolean; fahrzeug: boolean; sprit: boolean; kameras: boolean; zutritt: boolean; smgw: boolean; luft: boolean; steuerbar: boolean; anlage: boolean;
+  wallbox: boolean; fahrzeug: boolean; sprit: boolean; kameras: boolean; zutritt: boolean; smgw: boolean; luft: boolean; steuerbar: boolean; anlage: boolean; raeume: boolean;
 }
 export function ausstattung(s: Pick<FullState, "sources" | "sinks" | "anlage"> & { anlageArten?: string[] } & { settings?: { tarifMode?: string } }): Ausstattung {
   const l = (s.sources ?? []).filter((q) => q.enabled || q.inAnlage), rolle = (...r: string[]) => l.some((q) => r.includes(q.role)), typ = (t: string) => l.some((q) => q.deviceType === t);
@@ -21,7 +21,7 @@ export function ausstattung(s: Pick<FullState, "sources" | "sinks" | "anlage"> &
     leer: !l.length, netz: rolle("grid", "gridEmu"), pv, speicher, verbraucher: rolle("consumer", "evcc", "mitsubishiAc"), abnehmer: rolle("grid42c", "grid42cEmu"), simuliert: rolle("gridEmu", "grid42cEmu"), dynamisch: s.settings?.tarifMode === "dyn", senken: speicher || (s.sinks ?? []).length > 0,
     wp, wpWerte: typ("heatpump"), heishamon: l.some((q) => q.heishamon), wpBild: l.some((q) => q.mitWpBild || q.heishamon), kesselbild: l.some((q) => q.mitKesselbild), ohneZentrale: s.anlage === true && hatArt("direktheizung", "klima", "ofen") && !hatArt("waermepumpe", "kessel", "fernwaerme", "bhkw"), brennstoff, waerme: brennstoff || arten.length > 0 || wp, warmwasser: arten.length > 0 || rolle("waterTank") || l.some((q) => q.mitWarmwasser), tank: rolle("waterTank"), wasser: rolle("water"),
     wallbox, fahrzeug, sprit: rolle("fuel"), kameras: rolle("securitySpy"), zutritt: rolle("accessReader"), smgw: (s.sources ?? []).some((q) => q.role === "smgw") || (s.anlageArten ?? []).includes("smgw"), luft: rolle("airSensor"), anlage: s.anlage === true,
-    steuerbar: wp || fahrzeug || speicher || typ("climate") || rolle("mitsubishiAc"), // Geräte, für die § 14a gelten kann
+    raeume: hatArt("raum"), steuerbar: wp || fahrzeug || speicher || typ("climate") || rolle("mitsubishiAc"), // Geräte, für die § 14a gelten kann
   };
 }
 
@@ -36,7 +36,7 @@ export const SEITEN: Record<string, { da: (a: Ausstattung) => boolean; wann: str
   // Eine Warmwasser-Wärmepumpe an einer Messsteckdose liefert dafür zu wenig.
   "wp-monitoring": { da: (a) => a.wpWerte, wann: "mit einer Wärmepumpe" }, "wp-messwertverlauf": { da: (a) => a.wpWerte, wann: "mit einer Wärmepumpe" }, "wp-steuerung": { da: (a) => a.heishamon, wann: "mit einer Wärmepumpe an HeishaMon" }, "wp-fahrplan": { da: (a) => a.heishamon, wann: "mit einer Wärmepumpe an HeishaMon" },
   waermeschema: { da: (a) => a.anlage && a.waerme, wann: "sobald deine Anlage bestätigt ist" }, stromschema: { da: (a) => a.anlage && a.netz, wann: "sobald deine Anlage bestätigt ist" },
-  waermebilanz: { da: (a) => a.waerme, wann: "mit einer Heizung" }, brennstofftarif: { da: (a) => a.brennstoff, wann: "mit einem Brennstoffzähler" },
+  waermebilanz: { da: (a) => a.waerme, wann: "mit einer Heizung" }, heizlast: { da: (a) => a.raeume, wann: "sobald unter „Gebäude & Anlagen“ Räume eingetragen sind" }, brennstofftarif: { da: (a) => a.brennstoff, wann: "mit einem Brennstoffzähler" },
   elektroauto: { da: (a) => a.wallbox || a.fahrzeug, wann: "mit einer Wallbox oder einem Elektroauto" }, spritpreise: { da: (a) => a.sprit, wann: "mit einer Quelle „Spritpreise“" }, ladeplaner: { da: (a) => a.fahrzeug, wann: "mit einer Wallbox oder einem Elektroauto" },
   warmwasser: { da: (a) => a.warmwasser, wann: "mit einem Warmwasserspeicher oder Warmwassererzeuger" }, wasserverbrauch: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" }, wassertarif: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" },
   kameras: { da: (a) => a.kameras, wann: "mit SecuritySpy" }, zugangskontrolle: { da: (a) => a.zutritt, wann: "mit einem Kartenleser" }, urlaub: { da: (a) => !a.leer, wann: "sobald eine Quelle eingerichtet ist" },
