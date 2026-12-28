@@ -1,3 +1,10 @@
+## 791
+
+- Liveansicht zeigt auch Klimaanlage, Ofen, elektrische Direktheizung und Durchlauferhitzer, mit Betrieb und Leistung, zusätzlich zu jeder Zentralheizung. Mehrere Klimaanlagen stehen zusammen in einem Bild
+- Ein Durchlauferhitzer sitzt ohne Warmwasserspeicher an der Zapfstelle, sonst als weiteres Gerät im Haus
+- Häuser ohne Heizwasser haben jetzt ein eigenes Bild, etwa mit Infrarotheizung, Nachtspeicher, elektrischer Fußbodenheizung, Klimaanlage oder Ofen
+- Die vier Geräte und „Keine Zentralheizung“ sind neue Bausteine der Vorführung
+
 ## 790
 
 - Liveansicht im gleichen Stil für alle Heizungen: Gas, Flüssiggas, Öl, Pellets, Scheitholz, Hackschnitzel, Fernwärme und BHKW, wie bei der Wärmepumpe mit dem ganzen Haus
@@ -72,11 +79,4 @@
 - Was niemand misst, bleibt blass. Geschätzte Werte tragen ein „≈“
 - Am Handy stehen die Spalten der Schemata untereinander
 - Tippen auf ein Gerät zeigt Einzelheiten und führt zur passenden Auswertung
-
-## 781
-
-- Anlage: Jedes Gerät zeigt seine Messwerte mit aktuellem Stand und Herkunft, dazu was fehlt und wofür FLUX es braucht
-- Messwerte lassen sich direkt am Gerät zuordnen: aus vorhandenen Werten, einem eigenen Stromzähler oder einem Sensor aus Home Assistant
-- Neue Verbindungen entstehen aus dem Gerät heraus, Rolle und Gerätetyp sind dann schon eingetragen
-- „Quellen“ heißt jetzt „Verbindungen“ und ist nach den Geräten der Anlage gegliedert. Was keinem Gerät zugeordnet ist, steht getrennt
 
