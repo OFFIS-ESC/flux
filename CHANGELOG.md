@@ -2,6 +2,10 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v799
+
+- Heizlast: Der Vorlaufbedarf wird mit dem verglichen, was die Wärmepumpe wirklich liefert. FLUX misst dafür Vorlauf, Spreizung und Abweichung vom Sollwert beim Heizen der letzten 14 Tage. Der Vergleich gelingt damit auch bei Wärmepumpen ohne auslesbare Heizkurve
+
 ## v798
 
 - Heizlast: Gemessene Raumtemperaturen an den kältesten Tagen neben der Rechnung. FLUX nennt Räume, die zu kühl oder deutlich zu warm waren

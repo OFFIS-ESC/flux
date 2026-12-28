@@ -4,11 +4,13 @@
 // Schnittstelle zum Anlagenmodell.
 
 import { Router } from "express";
+import * as db from "../db.js";
 import { anlageLive } from "../anlage/live.js";
 import { anlagenBau } from "../anlage/wpBau.js";
 import { ANTEILE, heizlast } from "../anlage/heizlast.js";
 import { heizflaechen, type Kurve } from "../anlage/heizflaechen.js";
 import { aussenFuerHeizlast } from "../anlage/normaussen.js";
+import { messeVorlauf, type VorlaufMessung } from "../vorlaufMessung.js";
 import { kalteTage, type KalteTage } from "../raumverlauf.js";
 import { raumGeraete, raumVorschlaege } from "../raeume.js";
 import { getHeishaRawValue } from "../fetcher.js";
@@ -30,11 +32,17 @@ function heizkurve(): Kurve | null {
   const wp = steuerWp(getSources()), v = (n: string) => (wp ? getHeishaRawValue(wp.id, n) : null), l = ["Outside_Low", "Target_High", "Outside_High", "Target_Low"].map((n) => v(`Z1_Heat_Curve_${n}_Temp`)); if (l.some((x) => x == null) || v("Heating_Mode") !== 0) return null;
   const [ok, tk, ow, tw] = l as number[], s = v("Z1_Heat_Request_Temp"); return { kalt: [ok, tk], warm: [ow, tw], versatz: s != null && Math.abs(s) <= 5 ? s : 0 };
 }
+// Gemessener Vorlauf der Wärmepumpe. Auch hier gilt die Auswertung eine Stunde.
+let vorlauf: { id: string; ab: number; m: VorlaufMessung | null } | null = null;
+function vorlaufMessung(): VorlaufMessung | null {
+  const l = getSources(), wp = steuerWp(l) ?? l.find((s) => s.id === db.wpSourceId()); if (!wp) return null;
+  if (vorlauf?.id !== wp.id || Date.now() - vorlauf.ab > 3600_000) vorlauf = { id: wp.id, ab: Date.now(), m: messeVorlauf(wp) }; return vorlauf.m;
+}
 // Heizlast je Raum, dazu der Verlustwert, den die Wärmepumpe über die Tage zeigt.
 router.get("/api/anlage/heizlast", async (_req, res) => {
   const a = ladeAnlage(); if (!a?.teile.some((t) => t.art === "raum")) return void res.json({ ok: true, heizlast: null });
   const aussen = await aussenFuerHeizlast(a); let gemessen: number | null = null; try { const r = schaetzeWaermeRegression(); if (r && r.a < 0) gemessen = Math.round((-r.a / 24) * 1000); } catch { /* ohne Vergleich */ }
-  const h = heizlast(a, aussen.wert); res.json({ ok: true, aussen, gemessen, anteile: ANTEILE, heizlast: h, flaechen: heizflaechen(a, h, aussen.wert, gemessen, heizkurve()) });
+  const h = heizlast(a, aussen.wert), m = vorlaufMessung(); res.json({ ok: true, aussen, gemessen, anteile: ANTEILE, heizlast: h, flaechen: heizflaechen(a, h, aussen.wert, gemessen, heizkurve(), m), vorlauf: m && { vorlauf: m.vorlauf, spreizung: m.spreizung, abweichung: m.abweichung, tage: m.tage } });
 });
 // Gemessene Raumtemperaturen an den kältesten Tagen. Die Auswertung liest viele Werte, deshalb gilt sie eine Stunde.
 let kalt: { schluessel: string; ab: number; k: KalteTage } | null = null;

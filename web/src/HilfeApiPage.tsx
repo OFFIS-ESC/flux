@@ -218,7 +218,7 @@ export function HilfeApiPage() {
         eps={[
           { path: "/api/anlage/fuehler", desc: "Thermostate und Fühler, die sich Räumen zuordnen lassen. „raeume“ enthält Vorschläge aus Raumliste und Zentralen mit aktuellen Werten." },
           { path: "/api/anlage/live", desc: "Bestätigte Anlage mit dem aktuellen Zustand jedes Geräts, für die Schemata. „an“ ist null, wenn FLUX es nicht weiß." },
-          { path: "/api/anlage/heizlast", desc: "Heizlast je Raum aus der Gebäudehülle: Verlustwert, Leistung am kältesten Tag, fehlende Angaben, nötige Vorlauftemperatur und Durchfluss je Raum („flaechen“), dazu die verwendete Außentemperatur und der gemessene Verlustwert." },
+          { path: "/api/anlage/heizlast", desc: "Heizlast je Raum aus der Gebäudehülle: Verlustwert, Leistung am kältesten Tag, fehlende Angaben, nötige Vorlauftemperatur und Durchfluss je Raum („flaechen“), gemessener Vorlauf der Wärmepumpe („vorlauf“), dazu die verwendete Außentemperatur und der gemessene Verlustwert." },
           { path: "/api/anlage/kalte-tage", desc: "Gemessene Raumtemperaturen an den kältesten Tagen der letzten 180 Tage, für den Vergleich mit der Heizlast." },
           { path: "/api/anlage/ansicht", desc: "Aufbau des Detailbilds der Liveansicht für die eingetragene Anlage, für den Einrichtungsassistenten." },
           { path: "/api/anlage", desc: "Anlagenmodell: Geräte im Haus, ihre Verbindungen und offene Angaben. Ohne gespeichertes Modell der Entwurf aus den Quellen." },

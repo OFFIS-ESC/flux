@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { heizflaechen, kennwert, kurvenwert, uebertemperatur } from "../src/anlage/heizflaechen.js";
+import { gelieferterVorlauf, heizflaechen, kennwert, kurvenwert, uebertemperatur, vergleichbar } from "../src/anlage/heizflaechen.js";
 import { heizlast } from "../src/anlage/heizlast.js";
 import { lesAnlage } from "../src/anlage/modell.js";
 
@@ -46,4 +46,9 @@ test("Ganzes Haus: Die Summe der Heizflächen zählt, auch für Räume ohne eige
 });
 test("Raumtemperatur: Raum geht vor Haus, Haus vor Norm", () => {
   const a = haus(raum("a", 3, [], { nutzung: "bad" }), raum("b", 3, [], { nutzung: "bad", soll: 22 })), soll = () => heizlast(a, -12).raeume.map((r) => r.soll); assert.deepEqual(soll(), [24, 22]); a.gebaeude.soll = 20; assert.deepEqual(soll(), [20, 22]);
+});
+test("Gemessener Vorlauf: gleiche Leistung bei 5 K Spreizung, Heizkurve plus Abweichung", () => {
+  assert.equal(Math.round(vergleichbar(30, 5, 20)! * 1000), 30000); const v = vergleichbar(28, 4, 20)!; nah(v, 28.6, 0.05); nah(uebertemperatur(v, 5, 20), uebertemperatur(28, 4, 20), 1e-6); assert.equal(vergleichbar(23, 4, 20), null);
+  const m = { spreizung: 4, abweichung: 1, punkte: [{ aussen: 2, vorlauf: 30 }, { aussen: 4, vorlauf: 32 }] }, k = { kalt: [-10, 35], warm: [15, 25], versatz: 0 } as const; assert.equal(gelieferterVorlauf(m, k as any, -10), 36); assert.equal(gelieferterVorlauf(m, null, 3), 31); assert.equal(gelieferterVorlauf(m, null, -7), null);
+  const a = haus(raum("a", 9, [fbh()])), f = heizflaechen(a, heizlast(a, -12), -12, null, k as any, m); nah(f.punkte[0].heizung, vergleichbar(36, 4, 20)!, 1e-6); assert.equal(rechne(a).punkte[0].heizung, null);
 });

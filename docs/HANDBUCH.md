@@ -644,8 +644,13 @@ Heizlast decken. Der Raum mit dem höchsten Wert bestimmt den Vorlauf für alle.
 
 Die Tabelle **Vorlauftemperatur** zeigt den Bedarf bei verschiedenen Außentemperaturen. *Jeder Raum* gilt, wenn jeder Raum seine Heizlast
 allein decken muss. *Ganzes Haus* gilt, wenn sich die Wärme verteilt, etwa durch eine Lüftungsanlage und offene Türen: Dann decken alle
-Heizflächen zusammen die gesamte Heizlast. *Nach Messung* rechnet ebenso, aber mit dem gemessenen Verlustwert. Regelt eine Wärmepumpe an HeishaMon nach Heizkurve, steht deren Wert samt Verschiebung daneben. FLUX verstellt
-hier nichts.
+Heizflächen zusammen die gesamte Heizlast. *Nach Messung* rechnet ebenso, aber mit dem gemessenen Verlustwert.
+
+Daneben steht *deine Heizung*. FLUX wertet dafür das Heizen der letzten 14 Tage aus, jeweils ab 30 Minuten nach dem Start und ohne Warmwasser und
+Abtauung: Vorlauf, Spreizung und Abweichung vom Sollwert. Bei einer Wärmepumpe an HeishaMon zählt die eingestellte Heizkurve samt Verschiebung plus
+diese Abweichung, bei anderen der gemessene Vorlauf an ähnlich kalten Tagen. Das Ergebnis ist auf 5 K Spreizung umgerechnet, damit es
+zu den anderen Spalten passt. Ein Beispiel: 28 °C Vorlauf mit 4 K Spreizung heizen einen Raum mit 20 °C so stark wie 28,6 °C mit 5 K. Fehlen
+Messwerte, steht dort die Heizkurve selbst. FLUX verstellt hier nichts.
 
 **An den kältesten Tagen gemessen:** FLUX sucht in den letzten 180 Tagen die bis zu zehn kältesten Tage mit weniger als 10 °C im Mittel und
 zeigt, wie warm die Räume dann waren. Dafür muss dem Raum ein Thermostat oder Fühler einer Zentrale zugeordnet und dessen Temperatur zum Aufzeichnen

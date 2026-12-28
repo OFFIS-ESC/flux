@@ -35,12 +35,18 @@ const abgabe = (k: Koerper, vorlauf: number, spreizung: number, raum: number): n
 function suche(f: (x: number) => number, ziel: number, a: number, b: number): number | null { if (f(b) < ziel) return null; for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (f(m) < ziel) a = m; else b = m; } return b; }
 
 export interface RaumFlaeche { id: string; name: string; watt: number; vorlauf: number | null; oberflaeche: number | null; zuWarm: boolean; spreizung: number | null; literH: number | null; schleifen: number; jeSchleife: number | null; hinweise: string[] }
-export interface Punkt { aussen: number; berechnet: number | null; haus: number | null; gemessen: number | null; kurve: number | null }
+export interface Punkt { aussen: number; berechnet: number | null; haus: number | null; gemessen: number | null; kurve: number | null; heizung: number | null }
 export interface Flaechen { raeume: RaumFlaeche[]; vorlauf: number | null; bestimmt: string | null; punkte: Punkt[]; literH: number; ohne: string[] }
 export interface Kurve { kalt: [number, number]; warm: [number, number]; versatz: number } // je [außen, Vorlauf]
 export function kurvenwert(k: Kurve, aussen: number): number { const [[x0, y0], [x1, y1]] = [k.kalt, k.warm]; return k.versatz + (aussen <= x0 || x1 <= x0 ? y0 : aussen >= x1 ? y1 : y0 + ((aussen - x0) / (x1 - x0)) * (y1 - y0)); }
 
-export function heizflaechen(a: Anlage, h: Heizlast, aussen: number, gemessen: number | null, kurve: Kurve | null): Flaechen {
+// Vorlauf bei 5 K Spreizung, der den Heizflächen gleich viel Wärme entlockt wie der gemessene mit seiner Spreizung.
+export function vergleichbar(vorlauf: number, spreizung: number, raum: number): number | null { const d = uebertemperatur(vorlauf, spreizung, raum); if (d <= 0) return null; const q = Math.exp(SPREIZUNG / d); return raum + (SPREIZUNG * q) / (q - 1); }
+export interface Messung { spreizung: number; abweichung: number | null; punkte: Array<{ aussen: number; vorlauf: number }> }
+// Was die Heizung bei dieser Außentemperatur liefert: Heizkurve plus gemessene Abweichung, sonst der Mittelwert ähnlich kalter Tage.
+export function gelieferterVorlauf(m: Messung, kurve: Kurve | null, aussen: number): number | null { if (kurve) return kurvenwert(kurve, aussen) + (m.abweichung ?? 0); const l = m.punkte.filter((p) => Math.abs(p.aussen - aussen) <= 3); return l.length ? l.reduce((n, p) => n + p.vorlauf, 0) / l.length : null; }
+
+export function heizflaechen(a: Anlage, h: Heizlast, aussen: number, gemessen: number | null, kurve: Kurve | null, messung: Messung | null = null): Flaechen {
   const teile = new Map(a.teile.map((t) => [t.id, t])), auf = new Map((a.aufbauten ?? []).map((x) => [x.id, x])), ohne: string[] = [];
   const l = h.raeume.filter((r) => r.wk != null).map((r) => ({ r, t: teile.get(r.id)!, k: koerper(teile.get(r.id)!.heizflaechen ?? []) })).filter((x) => { const da = x.k.boden.length > 0 || x.k.norm > 0; if (!da) ohne.push(x.r.name); return da; });
   // Unter der Fußbodenheizung verliert der Raum selbst nichts nach unten, das deckt die Heizung zusätzlich.
@@ -58,6 +64,7 @@ export function heizflaechen(a: Anlage, h: Heizlast, aussen: number, gemessen: n
     const literH = s == null ? null : (w + nachUnten(x.t, x.k, vorlauf! - s / 2, x.r.soll, w)) / (1.163 * s);
     return { id: x.r.id, name: x.r.name, watt: w, vorlauf: v, oberflaeche: boden, zuWarm: boden != null && boden > grenze, spreizung: s, literH, schleifen: x.k.schleifen, jeSchleife: literH != null && x.k.schleifen && !x.k.norm ? literH / 60 / x.k.schleifen : null, hinweise: x.k.hinweise };
   }).sort((p, q) => (q.vorlauf ?? 999) - (p.vorlauf ?? 999));
+  const raumT = l.length ? l.reduce((n, x) => n + x.r.soll, 0) / l.length : 20, heizung = (t: number): number | null => { const v = messung && gelieferterVorlauf(messung, kurve, t); return v == null ? null : vergleichbar(v, messung!.spreizung, raumT); };
   const f = h.vollstaendig && gemessen && h.wk ? gemessen / h.wk : null;
-  return { raeume, vorlauf, bestimmt: raeume[0]?.name ?? null, ohne, literH: raeume.reduce((n, r) => n + (r.literH ?? 0), 0), punkte: [aussen, ...[-7, 0, 7].filter((t) => t > aussen + 1)].map((t) => ({ aussen: t, berechnet: hoechste(t), haus: haus(t), gemessen: f ? haus(t, f) : null, kurve: kurve ? kurvenwert(kurve, t) : null })) };
+  return { raeume, vorlauf, bestimmt: raeume[0]?.name ?? null, ohne, literH: raeume.reduce((n, r) => n + (r.literH ?? 0), 0), punkte: [aussen, ...[-7, 0, 7].filter((t) => t > aussen + 1)].map((t) => ({ aussen: t, berechnet: hoechste(t), haus: haus(t), gemessen: f ? haus(t, f) : null, kurve: kurve ? kurvenwert(kurve, t) : null, heizung: heizung(t) })) };
 }
