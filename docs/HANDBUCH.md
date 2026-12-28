@@ -672,9 +672,15 @@ sich beliebig kombinieren. Ohne bestätigte Anlage zeigt es bei Wärmepumpen ein
 | Kombitherme | Warmwasser geht ohne Speicher direkt zur Zapfstelle |
 | Solarthermie, Heizstab, Warmwasserspeicher | erscheinen nur, wenn es sie gibt |
 | Wärmetauscher am Speicher | stehen auf der eingetragenen Höhe, ein einzelner über die ganze Höhe |
+| Klimaanlage, Ofen, elektrische Direktheizung | stehen mit Betrieb und Leistung im Haus, mehrere Klimaanlagen als ein Gerät mit Anzahl |
+| Durchlauferhitzer | sitzt ohne Speicher an der Zapfstelle, sonst als weiteres Gerät im Haus |
 | Puffer | liegt im Rücklauf, steht im Vorlauf oder trennt Erzeuger und Heizkreise |
 | Wärmeabgabe | Fußbodenheizung oder Heizkörper |
 | Räume, Regelung je Raum | Räume mit Temperatur, bei Einzelraumregelung mit Stellventil und Öffnung |
+
+Gibt es weder Wärmepumpe, Kessel, Fernwärme noch BHKW, zeigt das Bild ein Haus ohne Heizwasser mit elektrischen Heizungen,
+Klimaanlage oder Ofen. Ob eine Klimaanlage gerade heizt oder kühlt, steht nur dabei, wenn sie es selbst meldet. Ein Ofen mit
+Wassertasche gehört zur Zentralheizung und erscheint nicht als einzelnes Gerät.
 
 Messwerte, die deine Wärmepumpe nicht meldet, fehlen im Bild. Bei einer Wärmepumpe mit Erdreich lassen sich zusätzlich
 *Sole vom Erdreich* und *Sole zum Erdreich* zuordnen. In der *Vorführung* stellst du dir

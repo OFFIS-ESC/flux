@@ -9,16 +9,17 @@ import type { FullState } from "./types.js";
 // Beim Smart Meter Gateway genügt die Verbindung oder der Eintrag in der Anlage.
 export interface Ausstattung {
   leer: boolean; netz: boolean; pv: boolean; speicher: boolean; verbraucher: boolean; abnehmer: boolean; simuliert: boolean; dynamisch: boolean; senken: boolean;
-  wp: boolean; wpWerte: boolean; heishamon: boolean; wpBild: boolean; kesselbild: boolean; brennstoff: boolean; waerme: boolean; warmwasser: boolean; tank: boolean; wasser: boolean;
+  wp: boolean; wpWerte: boolean; heishamon: boolean; wpBild: boolean; kesselbild: boolean; ohneZentrale: boolean; brennstoff: boolean; waerme: boolean; warmwasser: boolean; tank: boolean; wasser: boolean;
   wallbox: boolean; fahrzeug: boolean; sprit: boolean; kameras: boolean; zutritt: boolean; smgw: boolean; luft: boolean; steuerbar: boolean; anlage: boolean;
 }
 export function ausstattung(s: Pick<FullState, "sources" | "sinks" | "anlage"> & { anlageArten?: string[] } & { settings?: { tarifMode?: string } }): Ausstattung {
   const l = (s.sources ?? []).filter((q) => q.enabled || q.inAnlage), rolle = (...r: string[]) => l.some((q) => r.includes(q.role)), typ = (t: string) => l.some((q) => q.deviceType === t);
   const arten = l.filter((q) => q.role !== "brennstoff").map((q) => wwArt({ id: q.key, label: q.label, deviceType: q.deviceType, wwArt: q.wwArt })).filter((a) => a !== "nein"), wp = typ("heatpump") || arten.includes("wp"), brennstoff = rolle("brennstoff");
+  const hatArt = (...x: string[]) => (s.anlageArten ?? []).some((y) => x.includes(y));
   const pv = rolle("pv", "gridEmu") && l.some((q) => q.role === "pv" || q.mitPv), speicher = rolle("acBattery", "dcBattery", "batteryIn", "batteryOut"), wallbox = rolle("evcc"), fahrzeug = wallbox || rolle("pleosVehicle") || typ("car");
   return {
     leer: !l.length, netz: rolle("grid", "gridEmu"), pv, speicher, verbraucher: rolle("consumer", "evcc", "mitsubishiAc"), abnehmer: rolle("grid42c", "grid42cEmu"), simuliert: rolle("gridEmu", "grid42cEmu"), dynamisch: s.settings?.tarifMode === "dyn", senken: speicher || (s.sinks ?? []).length > 0,
-    wp, wpWerte: typ("heatpump"), heishamon: l.some((q) => q.heishamon), wpBild: l.some((q) => q.mitWpBild || q.heishamon), kesselbild: l.some((q) => q.mitKesselbild), brennstoff, waerme: brennstoff || arten.length > 0 || wp, warmwasser: arten.length > 0 || rolle("waterTank") || l.some((q) => q.mitWarmwasser), tank: rolle("waterTank"), wasser: rolle("water"),
+    wp, wpWerte: typ("heatpump"), heishamon: l.some((q) => q.heishamon), wpBild: l.some((q) => q.mitWpBild || q.heishamon), kesselbild: l.some((q) => q.mitKesselbild), ohneZentrale: s.anlage === true && hatArt("direktheizung", "klima", "ofen") && !hatArt("waermepumpe", "kessel", "fernwaerme", "bhkw"), brennstoff, waerme: brennstoff || arten.length > 0 || wp, warmwasser: arten.length > 0 || rolle("waterTank") || l.some((q) => q.mitWarmwasser), tank: rolle("waterTank"), wasser: rolle("water"),
     wallbox, fahrzeug, sprit: rolle("fuel"), kameras: rolle("securitySpy"), zutritt: rolle("accessReader"), smgw: (s.sources ?? []).some((q) => q.role === "smgw") || (s.anlageArten ?? []).includes("smgw"), luft: rolle("airSensor"), anlage: s.anlage === true,
     steuerbar: wp || fahrzeug || speicher || typ("climate") || rolle("mitsubishiAc"), // Geräte, für die § 14a gelten kann
   };
@@ -31,7 +32,7 @@ export const SEITEN: Record<string, { da: (a: Ausstattung) => boolean; wann: str
   stromerzeugung: { da: (a) => a.pv, wann: "mit einer PV-Anlage" }, boersenstrompreis: { da: (a) => a.netz && (a.dynamisch || a.pv), wann: "mit einem Börsenpreis-Tarif oder einer PV-Anlage" }, marstek: { da: (a) => a.speicher, wann: "mit einem Speicher" },
   energysharing: { da: (a) => a.abnehmer, wann: "mit einer Quelle „Abnehmer nach § 42c“" }, smgw: { da: (a) => a.smgw, wann: "mit einem Smart Meter Gateway" },
   // Das Innere eines Geräts. Das einfache Bild aller Erzeuger ersetzt das Wärmeschema, sobald die Anlage bestätigt ist.
-  "wp-energiefluss": { da: (a) => a.wpBild || a.kesselbild || (a.waerme && !a.anlage), wann: "mit einer Wärmepumpe, die Vorlauf, Rücklauf, Verdichter oder Heizleistung meldet, oder einem Kessel, Fernwärmeanschluss oder BHKW mit Vorlauf, Rücklauf oder Modulation" },
+  "wp-energiefluss": { da: (a) => a.wpBild || a.kesselbild || a.ohneZentrale || (a.waerme && !a.anlage), wann: "mit einer Wärmepumpe, die Vorlauf, Rücklauf, Verdichter oder Heizleistung meldet, oder einem Kessel, Fernwärmeanschluss oder BHKW mit Vorlauf, Rücklauf oder Modulation, und in Häusern, die nur mit Klimaanlage, Ofen oder Strom heizen" },
   // Eine Warmwasser-Wärmepumpe an einer Messsteckdose liefert dafür zu wenig.
   "wp-monitoring": { da: (a) => a.wpWerte, wann: "mit einer Wärmepumpe" }, "wp-messwertverlauf": { da: (a) => a.wpWerte, wann: "mit einer Wärmepumpe" }, "wp-steuerung": { da: (a) => a.heishamon, wann: "mit einer Wärmepumpe an HeishaMon" }, "wp-fahrplan": { da: (a) => a.heishamon, wann: "mit einer Wärmepumpe an HeishaMon" },
   waermeschema: { da: (a) => a.anlage && a.waerme, wann: "sobald deine Anlage bestätigt ist" }, stromschema: { da: (a) => a.anlage && a.netz, wann: "sobald deine Anlage bestätigt ist" },

@@ -9,10 +9,15 @@ import { teilZu } from "./stand.js";
 
 export type Lage = "oben" | "mitte" | "unten" | "ganz";
 export interface Tauscher { lage: Lage; typ: "wendel" | "direkt" | "schicht" | "extern"; von: "wp" | "solar" | "kessel" | null }
+// Bausteine neben der Zentralheizung. Mehrere Geräte einer Art stehen zusammen. w, an, modus: was sie gerade tun, null = unbekannt.
+export type ExtraArt = "ofen" | "direkt" | "dle" | "klima";
+export interface Extra { art: ExtraArt; typ: string | null; anzahl: number; w: number | null; an: boolean | null; modus: "heizen" | "kuehlen" | null }
 // Alles außer Wärmepumpen: Kessel, Fernwärmestation, BHKW
 export type KesselArt = "gas" | "fluessiggas" | "oel" | "pellets" | "scheitholz" | "hackschnitzel" | "fernwaerme" | "bhkw";
 export interface KesselBau { art: KesselArt; brennwert: boolean; kombi: boolean; direkt: boolean } // kombi: Warmwasser ohne Speicher, direkt: Fernwärme ohne Wärmetauscher
 export interface WpBau {
+  ohne?: boolean; // keine Heizung mit Heizwasser
+  extras?: Extra[];
   kessel?: KesselBau | null; // fehlt bei Wärmepumpen
   quelle: string | null; bauform: string | null;
   solar: boolean; heizstab: boolean; tank: boolean; tankArt: string | null; tauscher: Tauscher[];
@@ -25,6 +30,32 @@ export interface Bekannt { solar: boolean; heizstab: boolean; tank: boolean; kes
 const wort = (x: unknown): string | null => (typeof x === "string" && x ? x : null);
 const erreicht = (a: Anlage, t: Teil): Teil[] => { const out: Teil[] = [], l = [...t.ziele]; while (l.length) { const s = teil(a, l.pop()!.zu); if (!s || s.status !== "betrieb" || out.includes(s)) continue; out.push(s); l.push(...s.ziele); } return out; };
 const ZWEITER = ["kessel", "fernwaerme", "ofen", "bhkw", "waermepumpe"], WASSER = ["trinkwasser", "kombi"];
+
+// ---- Geräte neben der Zentralheizung -------------------------------------------
+const EXTRA_ART: Partial<Record<Teil["art"], ExtraArt>> = { ofen: "ofen", direktheizung: "direkt", durchlauferhitzer: "dle", klima: "klima" }, ZENTRAL = ["waermepumpe", "kessel", "fernwaerme", "bhkw"];
+export interface ExtraLive { an: boolean | null; w?: number; messung?: string; // messung: woher die Leistung kommt, damit ein gemeinsamer Zähler nur einmal zählt
+  modus?: "heizen" | "kuehlen" | null }
+// Ein Ofen mit Wassertasche gehört zur Zentralheizung und zählt hier nicht.
+const istExtra = (t: Teil) => t.status === "betrieb" && !!EXTRA_ART[t.art] && !(t.art === "ofen" && t.werte.wasser === true);
+// Steht diese Verbindung als einzelnes Gerät im Haus, etwa ein Pelletofen ohne Wassertasche?
+export const alsExtra = (a: Anlage | null, quelle: string): boolean => { const t = a ? teilZu(a, quelle) : undefined; return !!t && istExtra(t); };
+export function extras(a: Anlage | null, live: (t: Teil) => ExtraLive | undefined): Extra[] {
+  const m = new Map<ExtraArt, Array<{ t: Teil; l: ExtraLive }>>(); for (const t of a?.teile ?? []) if (istExtra(t)) { const art = EXTRA_ART[t.art]!; m.set(art, [...(m.get(art) ?? []), { t, l: live(t) ?? { an: null } }]); }
+  return [...m].map(([art, l]) => {
+    const einzeln = new Map(l.filter((x) => x.l.w != null).map((x) => [x.l.messung ?? x.t.id, x.l.w!])), w = [...einzeln.values()], ids = l.map((x) => x.t.id);
+    // Misst niemand einzeln, zählt der Zwischenzähler, der genau diese Geräte versorgt.
+    const z = w.length ? undefined : a!.teile.find((t) => t.art === "zaehler" && t.status === "betrieb" && t.ziele.length === ids.length && t.ziele.every((y) => ids.includes(y.zu))), zw = z ? live(z)?.w : undefined; if (zw != null) w.push(zw);
+    const an = l.some((x) => x.l.an) ? true : !l.some((x) => x.l.an == null) ? false : zw != null ? zw > 10 : null, modi = [...new Set(l.filter((x) => x.l.an).map((x) => x.l.modus ?? null))];
+    return { art, typ: wort(l[0].t.werte[art === "dle" ? "energie" : art === "ofen" ? "brennstoff" : art === "direkt" ? "bauart" : "bauform"]), anzahl: l.length, w: w.length ? Math.round(w.reduce((x, y) => x + y, 0)) : null, an, modus: modi.length === 1 ? modi[0] : null };
+  });
+}
+// Haus ohne Heizwasser, zum Beispiel nur mit Infrarotheizungen, Klimaanlagen oder einem Ofen.
+export function ohneZentrale(a: Anlage | null, k: Bekannt): WpBau | null {
+  const l = a?.teile.filter((t) => t.status === "betrieb") ?? [];
+  if (!a || l.some((t) => ZENTRAL.includes(t.art) || (t.art === "ofen" && t.werte.wasser === true)) || !l.some((t) => istExtra(t) && t.art !== "durchlauferhitzer")) return null;
+  const id = "__haus", t: Teil = { id, art: "anderes", name: "", status: "betrieb", werte: {}, ziele: [], quellen: [id] };
+  const b = wpBau({ ...a, teile: [...a.teile, t] }, id, k); return { ...b, tauscher: b.tauscher.filter((x) => x.von !== "wp"), ohne: true, puffer: null };
+}
 
 // `von: "wp"` meint in `tauscher` immer das Gerät selbst, auch wenn es ein Kessel ist, „kessel“ einen zweiten Erzeuger.
 export function kesselBau(a: Anlage | null, id: string, g: { art: string; brennwert: boolean }, k: Bekannt): WpBau {

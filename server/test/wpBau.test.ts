@@ -6,8 +6,8 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import * as A from "../src/anlage/modell.js";
-import { kesselBau, wpBau } from "../src/anlage/wpBau.js";
-import { mass, raumRaster, stimmig, variante, VOLL } from "../../web/src/wpBau.js";
+import { extras, kesselBau, ohneZentrale, wpBau } from "../src/anlage/wpBau.js";
+import { mass, plaetze, raumRaster, stimmig, variante, VOLL, zapfDle, type Extra } from "../../web/src/wpBau.js";
 const db = await import("../src/db.js"), P = await import("../src/poller.js"), { wertAusZuordnung } = await import("../src/routen/waermepumpe.js"), { mitBild } = await import("../src/wpGeraet.js");
 after(() => { P.setSources([]); db.schliesse(); setTimeout(() => process.exit(process.exitCode ?? 0), 300); });
 const t = (id: string, art: A.Art, werte: object = {}, ziele: any[] = [], x: object = {}): any => ({ id, art, name: id, status: "betrieb", werte, ziele: ziele.map((z) => (typeof z === "string" ? { zu: z } : z)), ...x });
@@ -38,6 +38,24 @@ test("Kessel, Fernwärme und BHKW: dasselbe Haus, eigener Erzeuger", () => {
 test("Baukasten der Vorführung: unmögliche Zusammenstellungen werden berichtigt", () => {
   const k = (art: any, kombi: boolean) => ({ kessel: { art, brennwert: true, kombi, direkt: false } }), ohne = stimmig({ ...VOLL, tank: false }); assert.ok(!ohne.solar && !ohne.heizstab && !ohne.tauscher.length);
   assert.ok(!stimmig({ ...VOLL, ...k("gas", true) }).kessel!.kombi, "mit Speicher keine Kombitherme"); assert.ok(stimmig({ ...VOLL, tank: false, ...k("gas", true) }).kessel!.kombi); assert.ok(!stimmig({ ...VOLL, tank: false, ...k("pellets", true) }).kessel!.kombi);
+});
+test("Klimaanlagen, Ofen, Direktheizung und Durchlauferhitzer mit ihrem Stand, gleiche zusammen", () => {
+  const a = an(t("k1", "klima"), t("k2", "klima"), t("k3", "klima", {}, [], { status: "stillgelegt" }), t("o", "ofen", { brennstoff: "pellets", wasser: true }), t("d", "durchlauferhitzer", { energie: "gas" })), live: any = { k1: { an: true, w: 400, modus: "heizen" }, k2: { an: false, w: 0, modus: null } };
+  assert.deepEqual(extras(a, (x) => live[x.id]), [{ art: "klima", typ: null, anzahl: 2, w: 400, an: true, modus: "heizen" }, { art: "dle", typ: "gas", anzahl: 1, w: null, an: null, modus: null }], "Ofen mit Wassertasche gehört zur Zentralheizung"); assert.deepEqual(extras(null, () => undefined), []);
+  const zz = { ...a, teile: [...a.teile, t("z", "zaehler", {}, ["k1", "k2"])] }, w = (o: any) => { const e = extras(zz, (x) => o[x.id])[0]; return [e.w, e.an]; };
+  assert.deepEqual(w({ k1: { an: true, w: 500, messung: "q" }, k2: { an: false, w: 500, messung: "q" } }), [500, true], "gemeinsamer Zähler zählt einmal"); assert.deepEqual(w({ z: { an: true, w: 700 } }), [700, true], "Zwischenzähler springt ein"); assert.deepEqual(w({ z: { an: false, w: 4 } }), [4, false]);
+  live.k2 = { an: true, w: 300, modus: "kuehlen" }; assert.equal(extras(a, (x) => live[x.id])[0].modus, null, "uneinig heißt unbekannt");
+});
+test("Haus ohne Heizwasser nur, wenn es keine Zentralheizung gibt", () => {
+  const d = t("d", "direktheizung", { bauart: "infrarot" }), ww = t("ww", "speicher", { inhalt: "trinkwasser" }), h = ohneZentrale(an(d, ww, t("st", "heizstab", {}, ["ww"])), nichts)!; assert.deepEqual(ohneZentrale(an(d), { ...nichts, tank: true })!.tauscher, []); assert.ok(h.ohne && h.tank && h.heizstab && !h.tauscher.length); assert.equal(variante(h), "ohne");
+  assert.equal(ohneZentrale(an(d, t("wp", "waermepumpe")), nichts), null); assert.equal(ohneZentrale(an(d, t("o", "ofen", { wasser: true })), nichts), null); assert.equal(ohneZentrale(an(t("x", "durchlauferhitzer")), nichts), null); assert.equal(ohneZentrale(null, nichts), null);
+});
+test("Plätze im Haus: jedes Gerät genau einmal und ohne Überschneidung, bei jedem Wärmeerzeuger", () => {
+  const e = (art: any): Extra => ({ art, typ: null, anzahl: 1, w: null, an: null, modus: null }), alle = ["klima", "dle", "direkt", "ofen"].map(e), kessel = (kombi: boolean) => ({ kessel: { art: "gas" as const, brennwert: true, kombi, direkt: false } });
+  for (const b of [{}, { bauform: "split" }, { bauform: "hydrosplit" }, { quelle: "sole" }, kessel(false), { tank: false, ...kessel(true) }, { tank: false }, { ohne: true }, { ohne: true, tank: false }]) {
+    const x = stimmig({ ...VOLL, ...b, extras: alle }), l = plaetze(x, mass(x)), xs = l.map((p) => p.x).sort((p, q) => p - q); assert.equal(l.length + (zapfDle(x) ? 1 : 0) + (x.ohne ? 1 : 0), 4, JSON.stringify(b)); for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] >= 104, `${JSON.stringify(b)} ${xs}`);
+  }
+  assert.equal(mass(VOLL).traufe, 186); assert.equal(mass({ ...VOLL, extras: [e("klima")] }).traufe, 90, "der Monoblock macht oben Platz");
 });
 test("Bauart folgt Quelle und Bauform", () => {
   const v = (quelle: string | null, bauform: string | null) => variante({ quelle, bauform });

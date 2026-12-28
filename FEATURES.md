@@ -368,7 +368,8 @@ Hardware verifiziert werden.
 - Räume aus der Raumliste, Homematic, Hue und Home Assistant übernehmen, mit Thermostaten, Fühlern und Stellventilen
 - Temperatur, Sollwert und Ventilöffnung je Raum im Wärmeschema und in den Liveansichten von Wärmepumpe und Gasheizung
 - Liveansicht passend zur Anlage: Wärmepumpe als Monoblock, Split, Hydrosplit, mit Sole, Grundwasser oder kalter Nahwärme, Gas- und Ölkessel, Kombitherme, Pellets, Scheitholz, Hackschnitzel, Fernwärme, BHKW
-- Jeder Wärmeerzeuger kombinierbar mit Speicher, Solarthermie, Heizstab, Puffer, Heizflächen und Räumen, zum Ausprobieren als Baukasten in der Vorführung
+- Häuser ohne Zentralheizung: Infrarot, Nachtspeicher, elektrische Fußbodenheizung, Klimaanlage, Ofen
+- Jeder Wärmeerzeuger kombinierbar mit Klimaanlage, Ofen, Direktheizung, Durchlauferhitzer, Speicher, Solarthermie, Heizstab, Puffer, Heizflächen und Räumen, zum Ausprobieren als Baukasten in der Vorführung
 - Einzelne Werte aus Home Assistant als Ergänzung zu Geräten mit eigener Anbindung (HeishaMon, HTTP, MQTT)
 - Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Verbindungen bringen Rolle und Gerätetyp mit
 

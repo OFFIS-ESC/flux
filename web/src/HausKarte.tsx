@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GasheizungSchmal } from "./GasheizungKarten";
 import type { Raum } from "./gasheizungModell";
+import { ExtraKacheln } from "./HausExtras";
 import { mitKern, type KesselDaten } from "./KesselBild";
 import { RaumKacheln } from "./RaumKacheln";
 import { Karte, Symbol } from "./ui/Bausteine";
@@ -14,7 +15,9 @@ import { WPF_CSS, WpSchema, betrieb, type Werte, type WwAnlage } from "./WpSchem
 import { Kompakt } from "./WpKompakt";
 import { RAUM_MAX, type WpBau } from "./wpBau";
 
-export function HausKarte({ w, bau, ww, raeume, erreichbar = true, kessel, rechts, info }: { w: Werte | null; bau: WpBau; ww: WwAnlage | null; raeume: Raum[]; erreichbar?: boolean; kessel?: KesselDaten; rechts?: ReactNode; info?: ReactNode }) {
+export function HausKarte({ w, bau, ww: alle, raeume, erreichbar = true, kessel, rechts, info }: { w: Werte | null; bau: WpBau; ww: WwAnlage | null; raeume: Raum[]; erreichbar?: boolean; kessel?: KesselDaten; rechts?: ReactNode; info?: ReactNode }) {
+  // Ein Ofen ohne Wassertasche steht schon als eigenes Gerät im Haus.
+  const ww = alle?.kessel ? { ...alle, kessel: alle.kessel.filter((k) => !k.extra) } : alle;
   const svgRef = useRef<SVGSVGElement | null>(null), rahmen = useRef<HTMLDivElement | null>(null), b = betrieb(w, erreichbar);
   const [schmal, setSchmal] = useState(() => window.innerWidth < 1000);
   useEffect(() => { const el = rahmen.current; if (!el) return; const m = () => setSchmal(el.clientWidth < 760); m(); const ro = new ResizeObserver(m); ro.observe(el); return () => ro.disconnect(); }, []);
@@ -58,7 +61,7 @@ export function HausKarte({ w, bau, ww, raeume, erreichbar = true, kessel, recht
   const innen = kessel && bau.kessel && mitKern(bau.kessel.art);
   return <div ref={rahmen}><style>{WPF_CSS}</style>
     <Karte titel="Anlage" info={info} rechts={<>{rechts}{!schmal && <button type="button" className="chart-download-btn" title="Als Bild herunterladen" aria-label="Als Bild herunterladen" onClick={downloadGrafik}><Symbol name="laden" groesse={17} /></button>}</>}>
-      {schmal ? <>{innen ? <GasheizungSchmal d={kessel} bau={bau} raum={w?.raum ?? null} speicher={w?.wwObenC ?? null} /> : <Kompakt kessel={ww?.kessel?.[0] ?? null} w={w} b={b} bau={bau} brenn={kessel} />}<details className="ui-klapp"><summary>Ausführliches Schema</summary><p className="ui-neben">Seitlich wischen, um alles zu sehen.</p><div className="ui-tabrahmen"><div style={{ width: 1100 }}>{schema}</div></div></details></> : schema}
-      {raeume.length > 0 && (schmal || raeume.length > RAUM_MAX) && <RaumKacheln raeume={raeume} farbe={b.kuehlen ? ROHR_FARBEN.kalt : ROHR_FARBEN.warm} fliesst={b.hausAktiv} />}
+      {schmal ? <>{bau.ohne ? null : innen ? <GasheizungSchmal d={kessel} bau={bau} raum={w?.raum ?? null} speicher={w?.wwObenC ?? null} /> : <Kompakt kessel={ww?.kessel?.[0] ?? null} w={w} b={b} bau={bau} brenn={kessel} />}{!!bau.extras?.length && <ExtraKacheln l={bau.extras} />}{bau.ohne && bau.tank && <p className="ui-neben">Warmwasserspeicher {w?.wwObenC != null ? `oben ${Math.round(w.wwObenC)} °C` : "ohne Temperatur"}</p>}<details className="ui-klapp"><summary>Ausführliches Schema</summary><p className="ui-neben">Seitlich wischen, um alles zu sehen.</p><div className="ui-tabrahmen"><div style={{ width: 1100 }}>{schema}</div></div></details></> : schema}
+      {raeume.length > 0 && (schmal || raeume.length > RAUM_MAX) && <RaumKacheln raeume={raeume} farbe={b.kuehlen ? ROHR_FARBEN.kalt : ROHR_FARBEN.warm} fliesst={bau.ohne ? !!bau.extras?.some((e) => e.an && e.modus !== "kuehlen") : b.hausAktiv} />}
     </Karte></div>;
 }
