@@ -12,6 +12,7 @@ import { brennstoffLive, wwFeld } from "../brennstoff.js";
 import { aktiv, leereAnlage } from "../anlage/modell.js";
 import { bestaetigt } from "../anlage/stand.js";
 import { alleFelder } from "../zuordnung.js";
+import { mitBild } from "../wpGeraet.js";
 import { aktuellerBezugspreis } from "./preise.js";
 import { currentDrosselung, switchStateCache } from "./regelwerk.js";
 import { getSinkStatus } from "./senken.js";
@@ -61,6 +62,7 @@ export function getState(): FullState {
     deviceType: src.deviceType,
     wwArt: src.wwArt,
     ...(src.deviceType === "heatpump" && src.connection !== "homeassistant" && String(src.wpAnbindung ?? "").startsWith("heishamon") ? { heishamon: true } : {}),
+    ...(mitBild(src) ? { mitWpBild: true } : {}),
     ...(src.role === "gridEmu" && Number(src.kwp) > 0 ? { mitPv: true } : {}),
     ...(src.role === "brennstoff" && wwFeld(src) ? { mitWarmwasser: true } : {}),
     ...(src.role === "brennstoff" && ["gas", "fluessiggas"].includes(src.bsArt ?? "gas") && alleFelder(src).some((f) => ["vorlauf", "ruecklauf", "modulation"].includes(f.zweck ?? "")) ? { mitKesselbild: true } : {}),

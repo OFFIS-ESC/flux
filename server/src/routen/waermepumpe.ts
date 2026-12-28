@@ -17,13 +17,16 @@ import { lastRead } from "../poller/messwerte.js";
 import { brennstoffLive, brennstoffZaehler, hauptwert, machtWarmwasser, wwFeld, wwZaehler } from "../brennstoff.js";
 import { waermebilanz } from "../waermebilanz.js";
 import { hausRaeume, raumTemperatur } from "../raeume.js";
-import { feldMit, mitZweck, zahlMit, type Anzeige } from "../zuordnung.js";
-import { pumpeLeistungW } from "../sources.js";
+import { HEISHA_ZWECK, feldMit, mitZweck, zahlMit, type Anzeige } from "../zuordnung.js";
+import { pumpeLeistungW, type Zweck } from "../sources.js";
 import { aggregateWpKpi, backfillWpKpi, wpAuswahl, wpKpiJeTag } from "../wpkpi.js";
 import { istSchedulerAktiv, schalteFahrplan, setSchedulerAktiv } from "../wpScheduler.js";
 import { getBoostState, istBoostAktiv, startWwBoost, stopWwBoost } from "../wwBoost.js";
 import { ARTEN, erzeuger, speicher, speicherListe, speicherVon, waermeerzeuger } from "../warmwasser.js";
-import { istHeishamon, steuerWp, wpListe, wpOder } from "../wpGeraet.js";
+import { istHeishamon, mitBild, steuerWp, wpListe, wpOder } from "../wpGeraet.js";
+import { wwBetrieb } from "../anlage/live.js";
+import { bestaetigt } from "../anlage/stand.js";
+import { wpBau } from "../anlage/wpBau.js";
 import { aktuelleSpeicherWaerme, computeWwKpi, warmwasserAktivitaet } from "../wwkpi.js";
 import { isoToday } from "./gemeinsam.js";
 import { schaetzeWaermeRegression } from "./prognosedaten.js";
@@ -84,16 +87,27 @@ router.get("/api/heishamon/control", (_req, res) => {
 
 // --- Live-Momentaufnahme der WP-Werte für die Energiefluss-Visualisierung ---
 // Liefert eine kompakte Momentaufnahme aller für die animierte Darstellung
-// benötigten HeishaMon-Werte (aus der rohen, im Speicher gehaltenen Antwort).
+// benötigten Werte, bei HeishaMon aus der rohen, im Speicher gehaltenen Antwort. Bei jeder anderen
+// Wärmepumpe zählt, was der Nutzer den Messwerten als Bedeutung zugeordnet hat.
+const HEISHA_NAME: Partial<Record<Zweck, string>> = Object.fromEntries(Object.entries(HEISHA_ZWECK).map(([n, z]) => [z, n]));
+const NAME_ZWECK = new Map(Object.entries(HEISHA_NAME).map(([z, n]) => [n, z as Zweck]));
+export function wertAusZuordnung(l: Anzeige[] | undefined, z: Zweck): number | null {
+  const x = zahlMit(l, z), e = mitZweck(l, z)?.unit ?? ""; if (x == null) return typeof mitZweck(l, z)?.value === "boolean" ? Number(mitZweck(l, z)!.value) : null;
+  return e === "kW" ? x * 1000 : e === "m³/h" ? x / 0.06 : /^l\/h$/i.test(e) ? x / 60 : x;
+}
 router.get("/api/waermepumpe/flow", (req, res) => {
-  const g = wpOder(getSources(), req.query.geraet), wp = g && istHeishamon(g) ? g : steuerWp(getSources());
+  const g = wpOder(getSources(), req.query.geraet), wp = g && mitBild(g) ? g : steuerWp(getSources()) ?? getSources().find((s) => mitBild(s) && s.enabled !== false);
   if (!wp) return res.json({ ok: true, hatQuelle: false });
-  const v = (name: string) => getHeishaRawValue(wp.id, name);
+  const heisha = istHeishamon(wp), anzeige = getLastRead(wp.id)?.display;
+  const v = (name: string) => (heisha ? getHeishaRawValue(wp.id, name) : NAME_ZWECK.has(name) ? wertAusZuordnung(anzeige, NAME_ZWECK.get(name)!) : null);
   const vorlauf = v("Main_Outlet_Temp"), ruecklauf = v("Main_Inlet_Temp");
   // „Extra"-Block ist präziser, falls vorhanden; sonst Standardwert.
-  const heizThermW = v("Heat_Power_Production_Extra") ?? v("Heat_Power_Production");
+  const macht = heisha ? null : wwBetrieb(anzeige ?? [], wertAusZuordnung(anzeige, "heizleistung"), wertAusZuordnung(anzeige, "wwLeistung"));
+  const heizRoh = v("Heat_Power_Production_Extra") ?? v("Heat_Power_Production"), wwRoh = v("DHW_Power_Production_Extra") ?? v("DHW_Power_Production");
+  // Meldet das Gerät nur eine Wärmeleistung, gilt sie für den Weg, den es gerade bedient.
+  const heizThermW = macht === true && wwRoh == null ? 0 : heizRoh;
   const heizElektrW = v("Heat_Power_Consumption_Extra") ?? v("Heat_Power_Consumption");
-  const wwThermW = v("DHW_Power_Production_Extra") ?? v("DHW_Power_Production");
+  const wwThermW = macht === true && wwRoh == null ? heizRoh : wwRoh;
   const wwElektrW = v("DHW_Power_Consumption_Extra") ?? v("DHW_Power_Consumption");
   // Elektrische Aufnahme: Die HeishaMon-Werte sind nur grobe Schätzungen der WP
   // (200-W-Raster). Ist der Quelle ein externes Messgerät zugeordnet
@@ -107,6 +121,7 @@ router.get("/api/waermepumpe/flow", (req, res) => {
       elektrischQuelle = getSources().find((s) => s.id === wp.powerSourceId)?.label ?? wp.powerSourceId;
     }
   }
+  if (!heisha && elektrischW == null) { const p = getLastRead(wp.id)?.values.power; if (typeof p === "number" && Number.isFinite(p)) { elektrischW = Math.max(0, Math.round(p)); elektrischQuelle = wp.label; } }
 
   // Repräsentative Raumtemperatur = Mittel über alle Innentemperatur-Sensoren
   // (Homematic IP). Außensensoren werden über Name/Raum ausgeschlossen.
@@ -118,11 +133,11 @@ router.get("/api/waermepumpe/flow", (req, res) => {
   // hinterlegten Kennlinie (sonst Default-Kennlinie). Dieser Verbrauch ist Teil
   // der gemessenen elektrischen Aufnahme der WP (kein zusätzlicher Verbraucher).
   const durchflussV = v("Pump_Flow");
-  const pumpeW = Math.round(pumpeLeistungW(durchflussV ?? 0, (wp as any).wpPumpeKennlinie));
+  const pumpeW = heisha ? Math.round(pumpeLeistungW(durchflussV ?? 0, (wp as any).wpPumpeKennlinie)) : null;
 
   // Kühlbetrieb aus Operating_Mode_State (1=Cool, 5=Cool+DHW, 7=Auto(Cool), 8=Auto(Cool)+DHW).
-  const modusRaw = v("Operating_Mode_State");
-  const kuehlen = modusRaw != null && [1, 5, 7, 8].includes(Math.round(modusRaw));
+  const modusRaw = v("Operating_Mode_State"), hz = v("Compressor_Freq");
+  const kuehlen = heisha ? modusRaw != null && [1, 5, 7, 8].includes(Math.round(modusRaw)) : /cool|k(ü|ue)hl/i.test(String(mitZweck(anzeige, "betriebsmodus")?.value ?? ""));
 
   // --- Abgeleitete Gebäude-Größen ---------------------------------------------
   // Wärmeverluste: Aus der Regression der Tages-Heizwärme über die
@@ -201,7 +216,9 @@ router.get("/api/waermepumpe/flow", (req, res) => {
     ok: true,
     hatQuelle: true,
     erreichbar: getLastRead(wp.id) != null,
+    heishamon: heisha,
     serie: wp.heishaSerie ?? "J",
+    bau: wpBau(bestaetigt(), wp.id, { solar: !!von("solar"), heizstab: !!von("heizstab"), tank: tank.da || !!von("heizstab") || !!von("solar") || v("DHW_Temp") != null, kesselWw: kesselListe().some((x) => x.warmwasser) }),
     raeume: hausRaeume().map(({ geraete: _g, ...r }) => r),
     warmwasser: { kessel: kesselListe(), speicher: tank.da, liter: tank.liter, vollKwh: tank.vollKwh, wpMacht: geraete.some((g) => g.id === wp.id), erzeuger: andere },
     werte: {
@@ -210,7 +227,8 @@ router.get("/api/waermepumpe/flow", (req, res) => {
       vorlaufZiel: v("Main_Target_Temp"),
       spreizung: (vorlauf != null && ruecklauf != null) ? Math.round((vorlauf - ruecklauf) * 10) / 10 : null,
       durchfluss: v("Pump_Flow"),
-      kompressorHz: v("Compressor_Freq"),
+      kompressorHz: hz, kompressorEinheit: heisha ? "Hz" : mitZweck(anzeige, "kompressor")?.unit || "Hz",
+      soleEin: heisha ? null : wertAusZuordnung(anzeige, "soleEin"), soleAus: heisha ? null : wertAusZuordnung(anzeige, "soleAus"),
       kompressorStrom: v("Compressor_Current"),
       luefterRpm: v("Fan1_Motor_Speed"),
       luefter2Rpm: v("Fan2_Motor_Speed"),
@@ -230,10 +248,10 @@ router.get("/api/waermepumpe/flow", (req, res) => {
       raum: raumMittel, raumAnzahl,
       pumpeDuty: v("Pump_Duty"),
       wasserdruck: v("Water_Pressure"),
-      dreiWege: v("ThreeWay_Valve_State"),           // 0=Heizen/Raum, >0=Warmwasser
-      kompressorAn: (v("Compressor_Freq") ?? 0) > 0,
+      dreiWege: heisha ? v("ThreeWay_Valve_State") : macht == null ? null : Number(macht),           // 0=Heizen/Raum, >0=Warmwasser
+      kompressorAn: hz != null ? hz > 0 : !heisha && (elektrischW ?? 0) > 200,
       abtauen: (v("Defrosting_State") ?? 0) > 0,
-      wpAn: (v("Heatpump_State") ?? 0) > 0,
+      wpAn: heisha ? (v("Heatpump_State") ?? 0) > 0 : hz != null ? hz > 0 : (elektrischW ?? 0) > 200,
       modus: v("Operating_Mode_State"),
       kuehlen,
       pumpeW,

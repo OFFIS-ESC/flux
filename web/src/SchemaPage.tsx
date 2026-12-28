@@ -35,7 +35,7 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
   const raeume = a && !fehler ? a.teile.filter((x) => x.art === "raum" && d?.teile[x.id]) : [];
   const t = a && wahl ? teil(a, wahl) : undefined, l = t && d?.teile[t.id];
   // Die Liveansicht gibt es nur für Geräte, deren Inneres FLUX zeichnen kann.
-  const ziele = !t || t.status !== "betrieb" ? [] : (ZIEL[t.art] ?? []).filter(([r]) => darfSeite(r) && (!SEITEN[r] || SEITEN[r].da(haus)) && (r !== LIVE[0] || (t.art === "kessel" ? haus.kesselbild && ["gas", "fluessiggas"].includes(String(t.werte.brennstoff)) : haus.heishamon)));
+  const ziele = !t || t.status !== "betrieb" ? [] : (ZIEL[t.art] ?? []).filter(([r]) => darfSeite(r) && (!SEITEN[r] || SEITEN[r].da(haus)) && (r !== LIVE[0] || (t.art === "kessel" ? haus.kesselbild && ["gas", "fluessiggas"].includes(String(t.werte.brennstoff)) : haus.wpBild)));
   // Bei mehreren Geräten derselben Art öffnet die Seite gleich das richtige.
   const oeffne = (r: string) => { const q = t?.quellen?.[0]; if (q && t!.art === "waermepumpe") merkeGeraet("waermepumpe", q); if (q && t!.art === "speicher") merkeGeraet("speicher", q); if (r === LIVE[0]) merkeHeizung(t!.art === "kessel" ? "gas" : "wp"); navigate(r); };
   return (

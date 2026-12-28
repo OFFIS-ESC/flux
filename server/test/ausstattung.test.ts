@@ -27,6 +27,6 @@ test("Bestätigte Anlage: Ein ruhendes Gerät behält seine Seiten", () => {
 });
 test("Liveansicht: nur mit Detailbild, das einfache Bild nur ohne Schema", () => {
   const live = (l: any[], x = {}) => da(l, x).includes("wp-energiefluss"), hm = q("consumer", { deviceType: "heatpump", heishamon: true }), an = { anlage: true };
-  assert.ok(live([hm], an)); assert.ok(live([q("brennstoff", { mitKesselbild: true })], an)); assert.ok(!live([q("brennstoff")], an)); assert.ok(live([q("brennstoff")])); assert.ok(!live([q("consumer", { deviceType: "heatpump" })], an));
+  assert.ok(live([hm], an)); assert.ok(live([q("brennstoff", { mitKesselbild: true })], an)); assert.ok(!live([q("brennstoff")], an)); assert.ok(live([q("brennstoff")])); assert.ok(!live([q("consumer", { deviceType: "heatpump" })], an)); assert.ok(live([q("consumer", { deviceType: "heatpump", mitWpBild: true })], an));
 });
 test("Warmwasser-Wärmepumpe an der Messsteckdose: keine leere Auswertung", () => { const s = da([q("consumer", { wwArt: "wp" })]); assert.ok(!s.includes("wp-monitoring") && !s.includes("wp-messwertverlauf") && s.includes("warmwasser") && s.includes("waermebilanz")); });

@@ -15,6 +15,7 @@ export const PLAETZE: Record<"wp" | "kessel" | "wallbox" | "auto", Platz[]> = {
     { l: "Warmwasserbetrieb", z: "wwBetrieb", metric: "info", unit: "", typ: "bool", tipp: "an, solange Warmwasser bereitet wird" }, { l: "Kompressorfrequenz", z: "kompressor", metric: "info", unit: "Hz", auch: ["rpm", "%"], tipp: "ohne diesen Wert gilt: über 200 W läuft er" },
     { l: "Abtauung", z: "abtauung", metric: "info", unit: "", typ: "bool" }, { l: "Außentemperatur", z: "aussen", metric: "info", unit: G }, { l: "Vorlauftemperatur", z: "vorlauf", metric: "info", unit: G }, { l: "Rücklauftemperatur", z: "ruecklauf", metric: "info", unit: G },
     { l: "Warmwassertemperatur", z: "wwTemperatur", metric: "info", unit: G }, { l: "Volumenstrom", z: "volumenstrom", metric: "info", unit: "l/min", auch: ["L/min", "m³/h", "L/h", "l/h"] },
+    { l: "Sole vom Erdreich", z: "soleEin", metric: "info", unit: G }, { l: "Sole zum Erdreich", z: "soleAus", metric: "info", unit: G },
   ],
   kessel: [
     { l: "Vorlauf", z: "vorlauf", metric: "info", unit: G }, { l: "Vorlauf Soll", z: "vorlaufSoll", metric: "info", unit: G }, { l: "Rücklauf", z: "ruecklauf", metric: "info", unit: G, tipp: "für Spreizung und Wirkungsgrad" }, { l: "Modulation", z: "modulation", metric: "info", unit: "%", tipp: "Leistung des Brenners in %" },

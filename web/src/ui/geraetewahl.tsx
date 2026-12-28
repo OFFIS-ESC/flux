@@ -6,7 +6,7 @@ import { Umschalter } from "./Bausteine";
 
 // Auswahl von Wärmepumpe oder Speicher. Sie erscheint nur, wenn es mehr als ein Gerät gibt. Die Wahl gilt auf allen Seiten,
 // bis FLUX neu geladen wird.
-interface Geraet { id: string; label: string; haupt: boolean; heishamon?: boolean; steuerbar?: boolean; warmwasser?: boolean }
+interface Geraet { id: string; label: string; haupt: boolean; heishamon?: boolean; bild?: boolean; steuerbar?: boolean; warmwasser?: boolean }
 const gemerkt: Record<string, string> = {}, listen: Record<string, Geraet[]> = {};
 const ART = { waermepumpe: { pfad: "api/waermepumpe/geraete", feld: "geraete", label: "Wärmepumpe" }, speicher: { pfad: "api/warmwasser/speicher", feld: "speicher", label: "Speicher" } };
 

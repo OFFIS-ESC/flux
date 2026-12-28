@@ -2,6 +2,15 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v789
+
+- Liveansicht der Wärmepumpe richtet sich nach deiner Anlage: eigene Bilder für Monoblock, Monoblock innen, Split, Hydrosplit und Wärmepumpen mit Erdreich, Grundwasser oder kalter Nahwärme
+- Solarthermie, Heizstab und Warmwasserspeicher erscheinen nur, wenn es sie gibt. Wärmetauscher stehen auf der eingetragenen Höhe, ein einzelner nimmt den ganzen Speicher ein
+- Räume stehen mit ihren Namen und Temperaturen im Haus, bei Einzelraumregelung mit Stellventil. Dazu kommen Fußbodenheizung oder Heizkörper und ein Puffer im Rücklauf, im Vorlauf oder als Trennung
+- Die Liveansicht gibt es jetzt auch ohne HeishaMon, sobald der Wärmepumpe Vorlauf, Rücklauf, Verdichter oder Heizleistung zugeordnet ist, etwa aus Home Assistant
+- Neue Messwerte „Sole vom Erdreich“ und „Sole zum Erdreich“
+- Vorführung mit Auswahl der Bauart
+
 ## v788
 
 - Anlage: Neuer Schritt „Räume“. Zur Wahl stehen deine Raumliste und die Räume aus Homematic, Hue und Home Assistant, Thermostate und Fühler kommen gleich mit

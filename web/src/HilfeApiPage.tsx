@@ -286,7 +286,7 @@ export function HilfeApiPage() {
         title="Wärmepumpe: Fahrplan & Optimierung"
         eps={[
           { path: "/api/wp/live", desc: "Aktueller Betrieb der Wärmepumpe: Betriebsart, Leistung, Wärme und Temperaturen. Mit geraet=ID eine bestimmte Wärmepumpe, sonst das Hauptgerät. „weitere“ enthält die übrigen." },
-          { path: "/api/waermepumpe/flow", desc: "Momentaufnahme aller Werte für das Bild der Liveansicht. Mit geraet=ID eine bestimmte Wärmepumpe, sonst das Hauptgerät." },
+          { path: "/api/waermepumpe/flow", desc: "Momentaufnahme aller Werte für das Bild der Liveansicht, dazu unter bau die Bauart aus der bestätigten Anlage. Mit geraet=ID eine bestimmte Wärmepumpe, sonst das Hauptgerät." },
           { path: "/api/wp/autofahrplan", desc: "Einstellung für den täglich übernommenen Fahrplan." },
           { path: "/api/wp/optgewichte", desc: "Gewichte für Kosten, CO₂ und Effizienz in der Empfehlung." },
           { path: "/api/waermepumpe/abkuehlung", params: "force=1", desc: "Auswertung, wie schnell das Haus auskühlt. Mit force=1 wird neu berechnet." },

@@ -80,7 +80,7 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
   return { teile: out, aussen: aussenLuft().temp, raum: raumTemperatur().mittel };
 }
 // Meldet das Gerät selbst, ob es Warmwasser macht? Erst der eigene Wert dafür, dann Ventil, abgegebene Leistung und Betriebsart.
-function wwBetrieb(w: NonNullable<ReturnType<typeof getLastRead>>["display"], heiz: number | null, warm: number | null): boolean | null {
+export function wwBetrieb(w: NonNullable<ReturnType<typeof getLastRead>>["display"], heiz: number | null, warm: number | null): boolean | null {
   const b = mitZweck(w, "wwBetrieb")?.value; if (typeof b === "boolean") return b;
   const v = mitZweck(w, "dreiwege")?.value; if (v === 1 || v === "1" || v === true) return true; if (v === 0 || v === "0" || v === false) return false;
   if ((warm ?? 0) > 0) return true; if ((heiz ?? 0) > 0) return false;

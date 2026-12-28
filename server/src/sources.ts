@@ -142,7 +142,7 @@ export interface SourceField {
   zweck?: Zweck; // wofür FLUX den Wert auswertet. Die Bezeichnung spielt dafür keine Rolle (zuordnung.ts)
 }
 export type Zweck = "haupt" | "oben" | "unten" | "heizleistung" | "wwLeistung" | "kuehlleistung" | "betriebsmodus" | "wwBetrieb" | "dreiwege" | "kompressor" | "abtauung" | "aussen" | "vorlauf" | "vorlaufSoll" | "ruecklauf"
-  | "wwTemperatur" | "wwSoll" | "volumenstrom" | "brenner" | "modulation" | "pumpe" | "abgas" | "druck" | "status" | "sitzung" | "ladestand" | "reichweite" | "kilometerstand" | "laedt" | "angesteckt" | "ladeziel" | "standort";
+  | "wwTemperatur" | "wwSoll" | "volumenstrom" | "brenner" | "modulation" | "pumpe" | "abgas" | "druck" | "status" | "sitzung" | "ladestand" | "reichweite" | "kilometerstand" | "laedt" | "angesteckt" | "ladeziel" | "standort" | "soleEin" | "soleAus";
 
 // Korrektur-Term für virtuelle Verbraucher: addiert/subtrahiert die
 // power-Metrik einer anderen Quelle.

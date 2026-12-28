@@ -833,6 +833,7 @@ export interface SourceStatus {
   mitPv?: boolean; // simulierter Netzanschluss mit PV
   wwArt?: string; // Warmwassererzeuger, falls ausdrücklich gewählt
   mitWarmwasser?: boolean; // Brennstoffzähler, der Warmwasserbetrieb meldet
+  mitWpBild?: boolean; // Wärmepumpe mit Werten aus dem Inneren, etwa Vorlauf oder Verdichter
   mitKesselbild?: boolean; // Gasheizung mit Vorlauf, Rücklauf oder Modulation, dafür gibt es ein Bild des Kessels
   inAnlage?: boolean; // gehört zu einem Gerät in Betrieb in der bestätigten Anlage
   icon?: string; // optionales benutzerdefiniertes Icon (Emoji)
