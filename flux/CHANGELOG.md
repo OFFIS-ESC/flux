@@ -1,3 +1,9 @@
+## 807
+
+- Heizlast: „Reichen die Heizflächen?“ beginnt mit der Antwort in Worten und stellt je Raum den Wärmebedarf dem gegenüber, was die Heizfläche beim Vorlauf der Heizung abgibt
+- Heizlast: Gerechnet wird mit der gemessenen Spreizung der Wärmepumpe statt mit festen 5 K. Diese gelten nur noch, solange Messwerte fehlen
+- Heizlast: „Deine Heizung“ zeigt den tatsächlichen Vorlauf ohne Umrechnung
+
 ## 806
 
 - Heizlast: Der gemessene Verlustwert und die Heizgrenze kommen jetzt von jeder Heizung mit Messwerten, auch Gas, Öl, Pellets, Holz, Fernwärme und elektrischer Direktheizung. Mehrere Heizungen werden addiert
@@ -61,10 +67,4 @@
 - Heizlast: Gemessene Raumtemperaturen an den kältesten Tagen neben der Rechnung. FLUX nennt Räume, die zu kühl oder deutlich zu warm waren
 - Vorlauftemperatur auch für das ganze Haus: Verteilt sich die Wärme zwischen den Räumen, etwa durch eine Lüftungsanlage, zählt die Summe aller Heizflächen statt des anspruchsvollsten Raums
 - Raumtemperatur für die Heizlast lässt sich beim Haus für alle Räume festlegen, zum Beispiel 20 °C auch in den Bädern
-
-## 797
-
-- Heizlast: FLUX zeigt für jeden Raum, welche Vorlauftemperatur seine Fußbodenheizung oder seine Heizkörper am kältesten Tag brauchen und welcher Raum den Vorlauf bestimmt
-- Durchfluss je Raum und je Rohrschleife als Anhaltspunkt für die Durchflussregler am Verteiler
-- Nötige Vorlauftemperatur bei verschiedenen Außentemperaturen, auch nach dem gemessenen Verlustwert, neben der eingestellten Heizkurve der Wärmepumpe
 
