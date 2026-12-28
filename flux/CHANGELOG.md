@@ -1,3 +1,12 @@
+## 800
+
+- Heizlast: Neue Karte „Was das Haus warm hält“. Sie zeigt für die kältesten Tage, wie viel Heizung, Haushaltsstrom, Menschen und Sonne zum berechneten Wärmeverlust beitragen
+- Der gemessene Verlustwert des Hauses stützt sich auf Tage unter 8 °C. Milde Tage haben ihn bisher zu klein gemacht
+- Der Vorlaufbedarf „nach Messung“ berücksichtigt, dass Menschen, Geräte und Sonne mitheizen
+- Durchflüsse sind als berechnete Mindestmenge gekennzeichnet, daneben steht der gemessene Durchfluss. Sind die Räume gleich warm, rät FLUX nicht mehr zum Abgleich
+- Die eingetragene Luftmenge der Lüftungsanlage geht in die Heizlast ein
+- Menü bearbeiten: Seiten, die nur auf deinen Wunsch im Menü stehen, sind gekennzeichnet
+
 ## 799
 
 - Heizlast: Der Vorlaufbedarf wird mit dem verglichen, was die Wärmepumpe wirklich liefert. FLUX misst dafür Vorlauf, Spreizung und Abweichung vom Sollwert beim Heizen der letzten 14 Tage. Der Vergleich gelingt damit auch bei Wärmepumpen ohne auslesbare Heizkurve
@@ -65,11 +74,4 @@
 - Ein Durchlauferhitzer sitzt ohne Warmwasserspeicher an der Zapfstelle, sonst als weiteres Gerät im Haus
 - Häuser ohne Heizwasser haben jetzt ein eigenes Bild, etwa mit Infrarotheizung, Nachtspeicher, elektrischer Fußbodenheizung, Klimaanlage oder Ofen
 - Die vier Geräte und „Keine Zentralheizung“ sind neue Bausteine der Vorführung
-
-## 790
-
-- Liveansicht im gleichen Stil für alle Heizungen: Gas, Flüssiggas, Öl, Pellets, Scheitholz, Hackschnitzel, Fernwärme und BHKW, wie bei der Wärmepumpe mit dem ganzen Haus
-- Speicher, Kombitherme, Solarthermie, Heizstab, Puffer, Fußbodenheizung oder Heizkörper und Räume lassen sich mit jedem Wärmeerzeuger kombinieren. Gezeichnet wird, was unter „Anlage“ steht
-- Das Detailbild gibt es für jeden Kessel und Fernwärmeanschluss, dem Vorlauf, Rücklauf oder Modulation zugeordnet ist, bisher nur bei Gas
-- Vorführung mit Baukasten: Wärmeerzeuger und Haus frei zusammenstellen. Den ganzen Tag im Zeitraffer gibt es weiterhin für die Gasheizung
 
