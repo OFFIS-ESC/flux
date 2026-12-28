@@ -848,3 +848,5 @@ button.an-karte { cursor: pointer; }
 .gr-liste li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
 
 .ui-seite p a:not(.ui-btn) { color: var(--c-aktiv); text-decoration: underline; }
+.ui-seite p.hl-antwort { margin-bottom: 8px; }
+.ui-seite .ui-tab.hl-vorlauf thead tr > th { white-space: normal; vertical-align: bottom; }

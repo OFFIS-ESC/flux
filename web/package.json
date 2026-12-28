@@ -1,6 +1,6 @@
 {
   "name": "flux-web",
-  "version": "806.0.0",
+  "version": "807.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

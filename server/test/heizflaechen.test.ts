@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { gelieferterVorlauf, heizflaechen, kennwert, kurvenwert, uebertemperatur, vergleichbar } from "../src/anlage/heizflaechen.js";
+import { gelieferterVorlauf, heizflaechen, kennwert, kurvenwert, uebertemperatur } from "../src/anlage/heizflaechen.js";
 import { heizlast } from "../src/anlage/heizlast.js";
 import { lesAnlage } from "../src/anlage/modell.js";
 
@@ -47,10 +47,15 @@ test("Ganzes Haus: Die Summe der Heizflächen zählt, auch für Räume ohne eige
 test("Raumtemperatur: Raum geht vor Haus, Haus vor Norm", () => {
   const a = haus(raum("a", 3, [], { nutzung: "bad" }), raum("b", 3, [], { nutzung: "bad", soll: 22 })), soll = () => heizlast(a, -12).raeume.map((r) => r.soll); assert.deepEqual(soll(), [24, 22]); a.gebaeude.soll = 20; assert.deepEqual(soll(), [20, 22]);
 });
-test("Gemessener Vorlauf: gleiche Leistung bei 5 K Spreizung, Heizkurve plus Abweichung", () => {
-  assert.equal(Math.round(vergleichbar(30, 5, 20)! * 1000), 30000); const v = vergleichbar(28, 4, 20)!; nah(v, 28.6, 0.05); nah(uebertemperatur(v, 5, 20), uebertemperatur(28, 4, 20), 1e-6); assert.equal(vergleichbar(23, 4, 20), null);
+test("Gemessener Vorlauf: Heizkurve plus Abweichung, sonst ähnlich kalte Tage", () => {
   const m = { spreizung: 4, abweichung: 1, punkte: [{ aussen: 2, vorlauf: 30 }, { aussen: 4, vorlauf: 32 }] }, k = { kalt: [-10, 35], warm: [15, 25], versatz: 0 } as const; assert.equal(gelieferterVorlauf(m, k as any, -10), 36); assert.equal(gelieferterVorlauf(m, null, 3), 31); assert.equal(gelieferterVorlauf(m, null, -7), null);
-  const a = haus(raum("a", 9, [fbh()])), f = heizflaechen(a, heizlast(a, -12), -12, null, k as any, m); nah(f.punkte[0].heizung, vergleichbar(36, 4, 20)!, 1e-6); assert.equal(rechne(a).punkte[0].heizung, null);
+});
+test("Spreizung: gerechnet wird mit der gemessenen, 5 K gelten nur ohne Messung", () => {
+  const a = haus(raum("a", 9, [fbh()])), h = heizlast(a, -12), k = { kalt: [-10, 35], warm: [15, 25], versatz: 0 } as any, ohne = heizflaechen(a, h, -12, null, null), mit = heizflaechen(a, h, -12, null, k, { spreizung: 3.52, abweichung: 1, punkte: [] });
+  assert.deepEqual([ohne.spreizung, ohne.spreizungGemessen, ohne.geliefert, ohne.raeume[0].moeglich], [5, false, null, null]); assert.deepEqual([mit.spreizung, mit.spreizungGemessen, mit.geliefert, mit.punkte[0].heizung], [3.5, true, 36, 36]);
+  // Gleiche Leistung bei gleicher mittlerer Übertemperatur, also rund 0,75 K weniger Vorlauf, dafür mehr Wasser.
+  nah(uebertemperatur(mit.vorlauf!, 3.5, 20), uebertemperatur(ohne.vorlauf!, 5, 20), 1e-6); nah(ohne.vorlauf! - mit.vorlauf!, 0.75, 0.15); nah(mit.raeume[0].literH! / ohne.raeume[0].literH!, 5 / 3.5, 0.01);
+  nah(mit.raeume[0].moeglich, kennwert(15, 0.02) * 18 * uebertemperatur(36, 3.5, 20), 0.5); assert.equal(heizflaechen(a, h, -12, null, k).geliefert, 35);
 });
 test("Nach Messung: Die Heizgrenze zieht Menschen, Geräte und Sonne ab", () => {
   const a = haus(raum("a", 9, [fbh()])), wk = heizlast(a, -12).wk, g = rechne(a, { wk, grenze: 14 }); assert.ok(g.punkte[0].gemessen! < g.punkte[0].haus!); nah(rechne(a, { wk, grenze: 20 }).punkte[0].gemessen, g.punkte[0].haus!, 0.01);

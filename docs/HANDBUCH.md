@@ -698,14 +698,18 @@ Ab 15 Tagen unter 8 °C zählen nur diese, denn an milden Tagen verfälschen Son
 voneinander ab, weist FLUX darauf hin und korrigiert nichts. Die Seite ersetzt keine Berechnung nach DIN EN 12831.
 
 **Reichen die Heizflächen?** Sind bei einem Raum Heizflächen eingetragen, rechnet FLUX aus, mit welcher Vorlauftemperatur sie die
-Heizlast decken. Der Raum mit dem höchsten Wert bestimmt den Vorlauf für alle.
+Heizlast decken. Der Raum mit dem höchsten Wert bestimmt den Vorlauf für alle. Oben steht die Antwort in Worten. Zu jedem Raum steht, wie viel Wärme er
+am kältesten Tag braucht, wie viel seine Heizfläche beim Vorlauf deiner Heizung abgibt und rechts, ab welchem Vorlauf sie reicht.
 
+- **Spreizung:** Um so viel kühlt das Wasser zwischen Vorlauf und Rücklauf ab. FLUX rechnet mit dem Mittel, das es in den letzten 14 Tagen beim
+  Heizen mit der Wärmepumpe gemessen hat. Ohne Messung nimmt es 5 K an. Kleinere Spreizung heißt mehr Wasser und etwas weniger Vorlauf: Von
+  5 K auf 4 K sinkt er bei gleicher Wärme um rund 0,5 K.
 - **Fußbodenheizung:** Kennlinie nach dem Ansatz der EN 1264 aus belegter Fläche, Verlegeabstand und Bodenbelag, für Rohre um 14 bis
   17 mm mit 45 mm Zementestrich darüber. Wärmewiderstand des Belags: Fliesen 0,02, Laminat oder Vinyl 0,07, Parkett oder Holz und ohne Angabe
   0,10, Teppich 0,15 m²K/W. Was die belegte Fläche an das Erdreich verliert, zählt nicht zur Leistung in den Raum, aber zum Durchfluss.
 - **Heizkörper:** Normwärmeleistung bei 75/65/20 °C mit Exponent 1,3. Heizkörper ohne Leistung, Wand- und Deckenheizung und
   Gebläsekonvektoren zählen nicht mit, die Seite nennt sie beim Raum.
-- **Durchfluss:** 5 K Spreizung im anspruchsvollsten Raum. Für die übrigen gilt beim gleichen Vorlauf die Menge, die sie mindestens
+- **Durchfluss:** Im anspruchsvollsten Raum gilt die Spreizung von oben. Für die übrigen gilt beim gleichen Vorlauf die Menge, die sie mindestens
   brauchen, bei höchstens 10 K Spreizung.
 - **Oberfläche:** FLUX meldet, wenn der Boden wärmer als 29 °C, im Bad wärmer als 33 °C werden müsste.
 
@@ -716,8 +720,8 @@ kalten Tagen wirklich nötig war. Menschen, Geräte und Sonne sind darin schon b
 
 Daneben steht *deine Heizung*. FLUX wertet dafür das Heizen der letzten 14 Tage aus, jeweils ab 30 Minuten nach dem Start und ohne Warmwasser und
 Abtauung: Vorlauf, Spreizung und Abweichung vom Sollwert. Bei einer Wärmepumpe an HeishaMon zählt die eingestellte Heizkurve samt Verschiebung plus
-diese Abweichung, bei anderen der gemessene Vorlauf an ähnlich kalten Tagen. Das Ergebnis ist auf 5 K Spreizung umgerechnet, damit es
-zu den anderen Spalten passt. Ein Beispiel: 28 °C Vorlauf mit 4 K Spreizung heizen einen Raum mit 20 °C so stark wie 28,6 °C mit 5 K. Fehlen
+diese Abweichung, bei anderen der gemessene Vorlauf an ähnlich kalten Tagen. Alle Spalten
+gelten für die gemessene Spreizung und lassen sich direkt mit der Vorlaufanzeige der Heizung vergleichen. Fehlen
 Messwerte, steht dort die Heizkurve selbst. FLUX verstellt hier nichts.
 
 Der Durchfluss je Raum ist die berechnete Mindestmenge, kein Messwert und keine Empfehlung zum Drosseln. Bei offenen Heizkreisen fließt mehr, dafür

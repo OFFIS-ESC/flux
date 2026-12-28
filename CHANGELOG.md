@@ -2,6 +2,12 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v807
+
+- Heizlast: „Reichen die Heizflächen?“ beginnt mit der Antwort in Worten und stellt je Raum den Wärmebedarf dem gegenüber, was die Heizfläche beim Vorlauf der Heizung abgibt
+- Heizlast: Gerechnet wird mit der gemessenen Spreizung der Wärmepumpe statt mit festen 5 K. Diese gelten nur noch, solange Messwerte fehlen
+- Heizlast: „Deine Heizung“ zeigt den tatsächlichen Vorlauf ohne Umrechnung
+
 ## v806
 
 - Heizlast: Der gemessene Verlustwert und die Heizgrenze kommen jetzt von jeder Heizung mit Messwerten, auch Gas, Öl, Pellets, Holz, Fernwärme und elektrischer Direktheizung. Mehrere Heizungen werden addiert
