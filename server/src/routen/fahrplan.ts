@@ -10,7 +10,8 @@ import { optimiereFahrplan } from "../fahrplanOpt.js";
 import { sendNtfy } from "../notify.js";
 import { berechneEmpfehlung, getSteuerParams, setSteuerParams } from "../steuerempfehlung.js";
 import { hatWetterQuelle } from "./photovoltaik.js";
-import { autarkieFuerStunde, copVonTemp, lerneAutarkieModell, sammleSteuerDaten, schaetzeCopRegression, schaetzeWaermeRegression, steuerIds } from "./prognosedaten.js";
+import { gemessenerVerlust } from "../hauswerte.js";
+import { autarkieFuerStunde, copFuerPlan, copVonTemp, lerneAutarkieModell, sammleSteuerDaten, schaetzeCopRegression, waermeFuerPlan } from "./prognosedaten.js";
 
 export const router = Router();
 
@@ -172,11 +173,11 @@ router.get("/api/wp/steuerempfehlung", async (req, res) => {
     const basis = await sammleSteuerDaten(tarifWahl);
     const { tageStr, tempByTagH, pvByTagH, spotByTagH, co2ByTagH } = basis;
     // Einzelpläne nutzen dieselbe Wärme÷COP-Laufzeit wie die Optimierung (laufzeitByTag).
-    const empf = berechneEmpfehlung(tageStr.map((t) => ({ datum: t, temps: tempByTagH[t], pv: pvByTagH[t], spot: spotByTagH[t], co2: co2ByTagH[t] })), basis.laufzeitByTag);
+    const empf = berechneEmpfehlung(tageStr.map((t) => ({ datum: t, temps: tempByTagH[t], pv: pvByTagH[t], spot: spotByTagH[t], co2: co2ByTagH[t] })), basis.laufzeitByTag, gemessenerVerlust()?.grenze);
     // Herleitungsdaten für die ausführliche Darstellung (Wärme- und COP-Regression aus
     // den Monitoring-Daten, plus je Tag der "Arbeitspunkt" = ØTemp, Wärmebedarf, COP,
     // elektrische Leistung, Laufzeit).
-    const waermeReg = schaetzeWaermeRegression(steuerIds());
+    const waermeReg = waermeFuerPlan();
     const copRegH = schaetzeCopRegression();
     const spH = getSteuerParams();
     const herleitung = {
@@ -185,7 +186,7 @@ router.get("/api/wp/steuerempfehlung", async (req, res) => {
         const vorhanden = tempByTagH[t].filter((x): x is number => typeof x === "number");
         const avgTemp = vorhanden.length ? vorhanden.reduce((a, b) => a + b, 0) / vorhanden.length : null;
         const heizWaerme = (waermeReg && avgTemp != null) ? Math.max(0, waermeReg.a * avgTemp + waermeReg.b) : null;
-        const cop = (copRegH && avgTemp != null) ? Math.max(1, copRegH.a * avgTemp + copRegH.b) : null;
+        const cop = avgTemp != null && (copRegH || waermeReg?.ausHuelle) ? copFuerPlan(copRegH, avgTemp) : null;
         const elektrischKwh = (heizWaerme != null && cop != null) ? heizWaerme / cop + spH.wwOffsetKwh : null;
         return [t, { avgTemp, heizWaerme, cop, elektrischKwh, laufzeitH: basis.laufzeitByTag[t] ?? null }];
       })),

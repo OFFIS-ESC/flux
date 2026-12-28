@@ -56,7 +56,7 @@ test("Thermostate: Raumwerte wie bei einer Homematic-Zentrale, das Ventil nur au
   assert.deepEqual(heizRaeume().map((r) => [r.name, r.soll, r.ventil]), [["Gästezimmer", 5, null], ["Wohnzimmer", 20, null]], "ein Sensor am selben Gerät wird nicht geraten");
   const mit = { ...quelle, haVentile: { "climate.gruppe": "sensor.gruppe_ventil" } }; P.setSources([mit]); await readSource(mit); assert.equal(heizRaeume().find((r) => r.name === "Wohnzimmer")!.ventil, 42);
   assert.equal(raumTemperatur().anzahl, 0, "ohne Angabe zählt kein Fühler"); const id = C.getAllHubSubDevices().find((d) => d.channelId === "climate.gruppe" && d.kind === "temperature")!.id;
-  P.setSources([{ ...mit, sensorOrt: { [id]: "innen" } }]); assert.deepEqual(raumTemperatur(), { mittel: 19.4, anzahl: 1 }); P.setSources([{ ...mit, sensorOrt: { [id]: "aussen" } }]); assert.equal(raumTemperatur().anzahl, 0); assert.equal(aussenLuft().temp, 19.44);
+  P.setSources([{ ...mit, sensorOrt: { [id]: "innen" } }]); assert.deepEqual(raumTemperatur(), { mittel: 19.4, anzahl: 1, aus: "fuehler" }); P.setSources([{ ...mit, sensorOrt: { [id]: "aussen" } }]); assert.equal(raumTemperatur().anzahl, 0); assert.equal(aussenLuft().temp, 19.44);
   P.setSources([{ ...mit, enabled: false }]); assert.deepEqual(heizRaeume(), [], "abgeschaltete Quellen zählen nicht");
 });
 test("Regelung: ein stehengebliebener Wert gilt nicht als frisch", async () => {

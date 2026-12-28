@@ -3,6 +3,7 @@
 
 // Wetter-, PV- und CO₂-Prognose für den Fahrplan bereithalten und daraus lernen.
 
+import { waermeAusHuelle } from "../hauswerte.js";
 import { holeCo2Prognose } from "../co2.js";
 import { bezugspreisVS, preisAm } from "../costs.js";
 import * as db from "../db.js";
@@ -193,16 +194,16 @@ export async function sammleSteuerDaten(tarifWahl?: string): Promise<{
   // Temperatur steigende COP korrekt berücksichtigt wird. Fehlen die Regressionsdaten
   // (zu wenige Tage aufgezeichnet), greift der bisherige kWh-Regressions-Fallback.
   const sp2 = getSteuerParams();
-  const ids = steuerIds(), waermeReg = schaetzeWaermeRegression(ids), copReg = schaetzeCopRegression(ids);
+  const ids = steuerIds(), waermeReg = waermeFuerPlan(ids), copReg = schaetzeCopRegression(ids);
   const laufzeitByTag: Record<string, number> = {};
   for (const t of tageStr) {
     const vorhanden = tempByTagH[t].filter((x): x is number => typeof x === "number");
     const avg = vorhanden.length ? vorhanden.reduce((a, b) => a + b, 0) / vorhanden.length : null;
     if (avg == null) { laufzeitByTag[t] = 0; continue; }
     let elektrischKwh: number;
-    if (waermeReg && copReg) {
+    if (waermeReg && (copReg || waermeReg.ausHuelle)) {
       const heizWaerme = Math.max(0, waermeReg.a * avg + waermeReg.b);   // kWh thermisch
-      const cop = Math.max(1, copReg.a * avg + copReg.b);                // Arbeitszahl
+      const cop = copFuerPlan(copReg, avg);
       elektrischKwh = heizWaerme / cop + sp2.wwOffsetKwh;                // + WW-Strom
     } else {
       // Fallback: alte direkte kWh-über-Temperatur-Regression.
@@ -297,6 +298,9 @@ export function heizwaermeTage(tage = 120, ids = wpAuswahl()): Array<{ tag: stri
   const p = (n: number) => String(n).padStart(2, "0"), iso = (v: number) => { const d = new Date(); d.setDate(d.getDate() - v); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   return tageVon(iso(tage), iso(1), ids).filter((r) => r.aussenTempTag != null).map((r) => ({ tag: r.tag, aussen: r.aussenTempTag, kwh: r.waermeHeizKwh ?? 0 }));
 }
+// Wärmebedarf für den Fahrplan: gemessen, sonst aus der Gebäudehülle. Fehlt beides, gelten die Ersatzwerte in steuerempfehlung.ts.
+export function waermeFuerPlan(ids = steuerIds()): { a: number; b: number; ausHuelle?: true } | null { const g = schaetzeWaermeRegression(ids); if (g) return g; const h = waermeAusHuelle(); return h && { ...h, ausHuelle: true }; }
+export const copFuerPlan = (r: { a: number; b: number } | null, temp: number): number => (r ? Math.max(1, r.a * temp + r.b) : 3.5); // Arbeitszahl, ohne Messwerte ein üblicher Wert
 // Lineare Regression der Tages-Heizwärme (kWh) über die ØTages-Außentemperatur, aus
 // den Tagesdaten der letzten 120 Tage. Liefert {a,b} mit Heizwärme ≈ a·T + b.
 export function schaetzeWaermeRegression(ids = wpAuswahl()): { a: number; b: number } | null {

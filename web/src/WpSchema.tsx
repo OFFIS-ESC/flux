@@ -22,14 +22,14 @@ export interface Werte {
   heizThermW: number | null; heizElektrW: number | null; wwThermW: number | null; wwElektrW: number | null;
   // Gesamtaufnahme vom externen Messgerät (z. B. Shelly); fehlt sie, gilt der HeishaMon-Schätzwert.
   elektrischW?: number | null; elektrischQuelle?: string | null;
-  wwIst: number | null; wwZiel: number | null; raum: number | null; raumAnzahl: number;
+  wwIst: number | null; wwZiel: number | null; raum: number | null; raumAnzahl: number; raumAus?: "raeume" | "fuehler"; innenErsatz?: number | null;
   pumpeDuty: number | null; wasserdruck: number | null; dreiWege: number | null;
   kompressorAn: boolean; abtauen: boolean; kuehlen: boolean; pumpeW: number | null; wpAn: boolean; modus: number | null;
+  bedarfW?: number | null; uaAus?: "gemessen" | "berechnet" | null; uaBerechnet?: number | null; solarFenster?: number; solarOhneRichtung?: number;
   verlustW: number | null; uaWperK: number | null; heizgrenze: number | null;
-  regA: number | null; regB: number | null;
   speicherKwh: number | null; speicherCwhK: number | null; zeitkonstanteH: number | null;
   tauQuelle: string | null; abkuehlSegmente: number | null; abkuehlStunden: number | null;
-  abkuehlR2: number | null; abkuehlSpanne: [number, number] | null; abkuehlTage: number | null; abkuehlHinweis: string | null;
+  abkuehlR2: number | null; abkuehlSpanne: [number, number] | null; abkuehlHinweis: string | null;
   solarW: number | null; solarWm2: number | null;
   wwObenC: number | null; wwUntenC: number | null; wwSpeicherKwh: number | null;
   heizstabW: number | null; heizstabAn: boolean;
@@ -61,7 +61,8 @@ export function wt(v: number | null | undefined): string {
 // Durchläuft alle ~8 Ticks (12 s) die vier Betriebszustände Heizen → Warmwasser
 // → Abtauen (Enteisung) → Kühlen, damit auch Ventilstellung, umgekehrte Farben
 // und die Eiskristalle zu sehen sind. Die Fließanimation läuft über CSS.
-export function demoWerte(tick: number, abtauen = true): Werte {
+export function demoWerte(tick: number, abtauen = true): Werte { const w = demoPhase(tick, abtauen), dT = Math.max(0, w.raum! - w.aussen!); return { ...w, verlustW: Math.round(w.uaWperK! * dT), bedarfW: Math.round(w.uaWperK! * Math.max(0, w.heizgrenze! - w.aussen!)), speicherKwh: Math.round((w.speicherCwhK! * dT) / 1000) }; }
+function demoPhase(tick: number, abtauen: boolean): Werte {
   const s = Math.sin(tick / 3);
   const phase = [0, 1, ...(abtauen ? [2] : []), 3][Math.floor(tick / 8) % (abtauen ? 4 : 3)]; // 0 Heizen, 1 Warmwasser, 2 Abtauen, 3 Kühlen
   const gemeinsam = {
@@ -70,8 +71,8 @@ export function demoWerte(tick: number, abtauen = true): Werte {
     kompressorStrom: Math.round((2.1 + s * 0.2) * 10) / 10,
     raumAnzahl: 6, pumpeDuty: 70, wasserdruck: 1.8, kompressorAn: true, wpAn: true, abtauen: false, kuehlen: false,
     soleEin: 8.4, soleAus: 5.1,
-    verlustW: 1400, uaWperK: 120, heizgrenze: 16.7, regA: -2.88, regB: 48, speicherKwh: 100, speicherCwhK: 6240, zeitkonstanteH: 52,
-    tauQuelle: "gemessen", abkuehlSegmente: 14, abkuehlStunden: 73, abkuehlR2: 0.94, abkuehlSpanne: [38, 61] as [number, number], abkuehlTage: 60, abkuehlHinweis: null,
+    verlustW: 0, uaWperK: 120, uaAus: "gemessen" as const, heizgrenze: 16.7, speicherKwh: 100, speicherCwhK: 6240, zeitkonstanteH: 52,
+    tauQuelle: "gemessen", abkuehlSegmente: 14, abkuehlStunden: 73, abkuehlR2: 0.94, abkuehlSpanne: [38, 61] as [number, number], abkuehlHinweis: null,
     solarW: 650, solarWm2: 130, wwObenC: 52 + s * 0.4, wwUntenC: 44 + s * 0.3,
     // WW-Speicherwärme analog zur WW-Seite: 0.2295·T_u + 0.1068·T_o − 6.724
     wwSpeicherKwh: Math.round((0.2295 * (44 + s * 0.3) + 0.1068 * (52 + s * 0.4) - 6.724) * 10) / 10,
@@ -398,8 +399,8 @@ export function WpSchema({ w, bau, ww, raeume, erreichbar = true, bild, kessel: 
         })}
         {raeume.length > raster.gezeigt && <text x={mitte} y={F - (liegt ? 36 : 20)} className="wpf-xs">und {raeume.length - raster.gezeigt} weitere</text>}
       </> : w?.raum == null ? null : <>
-        <text x={mitte} y="300" className="wpf-room-lbl">Raum (Mittel der Sensoren)</text><text x={mitte} y="338" className="wpf-room">{f(w.raum)} °C</text>
-        {w.raumAnzahl ? <text x={mitte} y="356" className="wpf-xs">Mittel aus {w.raumAnzahl} Sensor{w.raumAnzahl === 1 ? "" : "en"}</text> : null}
+        <text x={mitte} y="300" className="wpf-room-lbl">{w.raumAus === "raeume" ? "Mittel der Räume" : "Raum (Mittel der Sensoren)"}</text><text x={mitte} y="338" className="wpf-room">{f(w.raum)} °C</text>
+        {w.raumAnzahl ? <text x={mitte} y="356" className="wpf-xs">Mittel aus {w.raumAnzahl} {w.raumAus === "raeume" ? (w.raumAnzahl === 1 ? "Raum" : "Räumen") : w.raumAnzahl === 1 ? "Sensor" : "Sensoren"}</text> : null}
         {w.speicherKwh != null && <Gebaeude x={mitte - 75} y={377} kwh={w.speicherKwh} />}
       </>}
 

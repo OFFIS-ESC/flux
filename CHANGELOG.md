@@ -2,6 +2,14 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v804
+
+- Liveansicht der Wärmepumpe: Sonne durch Fenster kommt aus den eingetragenen Fenstern statt aus angenommenen 5 m²
+- Wärmeverlust, Heizgrenze und Raumtemperatur stammen in Liveansicht, Heizlast und Steuerempfehlung aus derselben Rechnung. Der Wärmeverlust folgt jetzt dem Unterschied zwischen innen und außen, was davon die Heizung deckt, steht daneben
+- Zeitkonstante ohne Messung aus Bauweise und Fläche des Hauses statt pauschal 48 Stunden
+- Steuerempfehlung: Fehlen Messwerte, kommt der Wärmebedarf aus der Gebäudehülle
+- Fensterflächen beim Haus zählen für die Sonne, solange bei den Räumen keine Außenflächen stehen
+
 ## v803
 
 - Heizlast: Gerechnet wird mit der Normaußentemperatur. Sie wird einmal auf der Klimakarte des Bundesverbands Wärmepumpe nachgeschlagen und beim Haus eingetragen, fehlt sie, erscheint ein Hinweis

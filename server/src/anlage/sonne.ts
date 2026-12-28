@@ -3,18 +3,20 @@
 
 // Wie viel Wärme bringt die Sonne durch die Fenster? Aus der Globalstrahlung der Wetterstunden, dem Sonnenstand und der Richtung
 // jedes Fensters. Reine Rechnung, ohne Datenbank und Netz.
-import { azimutVon, gWert, oeffnungM2, VERSCHATTUNG } from "./huelle.js";
+import { azimutVon, gWert, oeffnungM2, VERSCHATTUNG, vorlage } from "./huelle.js";
 import type { Anlage } from "./modell.js";
 
 // Glasanteil des Fensters und Abschlag, weil die Sonne selten senkrecht auftrifft. Beides übliche Pauschalwerte.
 const GLAS = 0.7, SCHRAEG = 0.9, BODEN = 0.2, RAD = Math.PI / 180;
 export interface SonnenFenster { m2: number; azimut: number; neigung: number } // m2: wirksame Fläche nach g-Wert, Rahmen und Verschattung
 export function sonnenFenster(a: Anlage): { fenster: SonnenFenster[]; ohneRichtung: number } {
-  const auf = new Map((a.aufbauten ?? []).map((x) => [x.id, x])), drehung = typeof a.gebaeude.drehung === "number" ? a.gebaeude.drehung : 0, fenster: SonnenFenster[] = []; let ohneRichtung = 0;
+  const auf = new Map((a.aufbauten ?? []).map((x) => [x.id, x])), drehung = typeof a.gebaeude.drehung === "number" ? a.gebaeude.drehung : 0, fenster: SonnenFenster[] = [], glas = gWert({ u: vorlage(a.gebaeude)?.werte.fenster }); let ohneRichtung = 0;
+  // Ohne Außenflächen gelten die Fensterflächen aus den Angaben zum Haus, Osten und Westen je zur Hälfte.
+  if (!a.teile.some((t) => t.flaechen?.length)) { for (const [m2, azimut] of [[a.gebaeude.fenster_sued, 180], [a.gebaeude.fenster_ostwest, 90], [a.gebaeude.fenster_ostwest, 270]] as const) if (typeof m2 === "number" && m2 > 0) fenster.push({ m2: (azimut === 180 ? m2 : m2 / 2) * GLAS * SCHRAEG * glas, azimut: (azimut + drehung + 360) % 360, neigung: 90 }); return { fenster, ohneRichtung }; }
   for (const t of a.teile) { if (t.art !== "raum" || t.status !== "betrieb" || t.werte.unbeheizt === true) continue;
     for (const f of t.flaechen ?? []) { if (f.grenzt !== "aussen") continue; const neigung = f.art === "dach" ? f.neigung ?? 0 : 90, azimut = azimutVon(f, drehung);
       for (const o of f.oeffnungen ?? []) { const m2 = o.art === "fenster" ? oeffnungM2(o) : 0; if (!m2) continue; if (azimut == null && neigung > 0) { ohneRichtung++; continue; }
-        fenster.push({ m2: m2 * GLAS * SCHRAEG * gWert(o.aufbau ? auf.get(o.aufbau) : undefined) * (o.verschattung ? VERSCHATTUNG[o.verschattung][1] : 1), azimut: azimut ?? 0, neigung }); } } }
+        fenster.push({ m2: m2 * GLAS * SCHRAEG * (o.aufbau && auf.has(o.aufbau) ? gWert(auf.get(o.aufbau)) : glas) * (o.verschattung ? VERSCHATTUNG[o.verschattung][1] : 1), azimut: azimut ?? 0, neigung }); } } }
   return { fenster, ohneRichtung };
 }
 // Sonnenstand: Höhe über dem Horizont als Sinus, Richtung als Anteile nach Osten und Norden. Auf etwa ein Grad genau.

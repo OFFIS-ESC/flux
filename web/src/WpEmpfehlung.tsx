@@ -19,7 +19,7 @@ interface Params { regA: number; regB: number; wwOffsetKwh: number; leistungKw: 
 interface OptPlan extends Kennwerte { ok: boolean; startH: number | null; endH: number | null; bloecke?: Array<{ startH: number; endH: number }>; lpModell?: string; solverStatus?: string; solverLog?: string; error?: string }
 interface Daten {
   params: Params; tage: TagE[]; tarif: string; defaultTarif: string; vollstaendig: Record<string, Record<Ziel, boolean>>; co2EchtBis?: Record<string, number>; hatWetterQuelle?: boolean;
-  herleitung?: { wwOffsetKwh: number; leistungKw: number; tage: Record<string, { avgTemp: number | null; heizWaerme: number | null; cop: number | null; elektrischKwh: number | null; laufzeitH: number | null }> };
+  herleitung?: { waermeReg?: { ausHuelle?: boolean } | null; wwOffsetKwh: number; leistungKw: number; tage: Record<string, { avgTemp: number | null; heizWaerme: number | null; cop: number | null; elektrischKwh: number | null; laufzeitH: number | null }> };
 }
 interface Gewichte { wKosten: number; wCo2: number; wEff: number; norm: "euro" | "minmax"; maxBloecke: number; taktstrafe: number }
 
@@ -161,7 +161,7 @@ export function WpEmpfehlung({ busy, uebernehmen, melde }: {
 
       <details className="ui-karte ui-klapp">
         <summary>So entsteht die Laufzeit</summary>
-        <p className="ui-neben">Wärmebedarf und COP werden aus den bisherigen Messwerten bei der erwarteten Außentemperatur abgeleitet.</p>
+        <p className="ui-neben">{data.herleitung?.waermeReg?.ausHuelle ? <>Noch fehlen Messwerte der Wärmepumpe. Der Wärmebedarf kommt deshalb aus der <a href="#/heizlast">Heizlast</a> deines Hauses.</> : "Wärmebedarf und COP werden aus den bisherigen Messwerten bei der erwarteten Außentemperatur abgeleitet."}</p>
         {h && <Werteliste zeilen={[
           [`Außentemperatur ${tagName(tag.datum)}, im Mittel`, h.avgTemp != null ? `${nf(h.avgTemp, 1)} °C` : "–"], ["Wärmebedarf der Heizung", h.heizWaerme != null ? `${nf(h.heizWaerme, 1)} kWh` : "–"],
           ["erwarteter COP", h.cop != null ? nf(h.cop, 2) : "–"], ["Strom für Heizung und Warmwasser", h.elektrischKwh != null ? `${nf(h.elektrischKwh, 1)} kWh` : "–"],

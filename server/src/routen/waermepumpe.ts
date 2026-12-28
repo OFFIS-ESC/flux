@@ -25,13 +25,12 @@ import { getBoostState, istBoostAktiv, startWwBoost, stopWwBoost } from "../wwBo
 import { ARTEN, erzeuger, speicher, speicherListe, speicherVon, waermeerzeuger } from "../warmwasser.js";
 import { istHeishamon, mitBild, steuerWp, wpListe, wpOder } from "../wpGeraet.js";
 import { anlageLive, wwBetrieb } from "../anlage/live.js";
-import { bestaetigt } from "../anlage/stand.js";
+import { bestaetigt, ladeAnlage } from "../anlage/stand.js";
 import { alsExtra, extras, kesselBau, ohneZentrale, unpassend, wpBau, type Extra, type WpBau } from "../anlage/wpBau.js";
 import { getAcState } from "../mitsubishiac.js";
 import { aktuelleSpeicherWaerme, computeWwKpi, warmwasserAktivitaet } from "../wwkpi.js";
 import { isoToday } from "./gemeinsam.js";
-import { heizwaermeTage, schaetzeWaermeRegression } from "./prognosedaten.js";
-import { verlustwert } from "../verlustwert.js";
+import { hauswerte, sonneJetzt } from "../hauswerte.js";
 
 export const router = Router();
 // `geraet` in der Adresse meint eine Wärmepumpe, ohne Angabe zählen alle zusammen. `speicher` entsprechend den Hauptspeicher.
@@ -125,9 +124,7 @@ router.get("/api/waermepumpe/flow", (req, res) => {
   }
   if (!heisha && elektrischW == null) { const p = getLastRead(wp.id)?.values.power; if (typeof p === "number" && Number.isFinite(p)) { elektrischW = Math.max(0, Math.round(p)); elektrischQuelle = wp.label; } }
 
-  // Repräsentative Raumtemperatur = Mittel über alle Innentemperatur-Sensoren
-  // (Homematic IP). Außensensoren werden über Name/Raum ausgeschlossen.
-  const { mittel: raumMittel, anzahl: raumAnzahl } = raumTemperatur();
+  const { mittel: raumMittel, anzahl: raumAnzahl, aus: raumAus } = raumTemperatur();
 
   const aussen = v("Outside_Temp");
 
@@ -141,52 +138,11 @@ router.get("/api/waermepumpe/flow", (req, res) => {
   const modusRaw = v("Operating_Mode_State"), hz = v("Compressor_Freq");
   const kuehlen = heisha ? modusRaw != null && [1, 5, 7, 8].includes(Math.round(modusRaw)) : /cool|k(ü|ue)hl/i.test(String(mitZweck(anzeige, "betriebsmodus")?.value ?? ""));
 
-  // --- Abgeleitete Gebäude-Größen ---------------------------------------------
-  // Wärmeverluste: Aus der Regression der Tages-Heizwärme über die
-  // Außentemperatur (Q[kWh/Tag] ≈ a·T + b). Im zeitlichen Mittel deckt die WP
-  // gerade die Transmissions-/Lüftungsverluste → Verlustleistung = Q/24 h.
-  // UA = -a/24·1000 [W/K], Heizgrenze = -b/a. Das ist die belastbarste der drei
-  // Größen (direkt aus Messdaten). Solarerträge und thermische Speichermenge
-  // sind Schätzungen (siehe unten) und entsprechend gekennzeichnet.
-  let verlustW: number | null = null, uaWperK: number | null = null, heizgrenze: number | null = null;
-  let regA: number | null = null, regB: number | null = null;
-  try {
-    const wr = schaetzeWaermeRegression();
-    if (wr) {
-      regA = Math.round(wr.a * 1000) / 1000;                   // kWh/(Tag·K)
-      regB = Math.round(wr.b * 100) / 100;                     // kWh/Tag
-      if (aussen != null) {
-        const qTag = Math.max(0, wr.a * aussen + wr.b);        // kWh/Tag bei aktueller Außentemp
-        verlustW = Math.round((qTag / 24) * 1000);             // W
-        if (wr.a < 0) { const vw = verlustwert(heizwaermeTage()); uaWperK = Math.round(vw?.wk ?? (-wr.a / 24) * 1000); heizgrenze = Math.round((vw?.grenze ?? -wr.b / wr.a) * 10) / 10; }
-      }
-    }
-  } catch { /* Regression optional */ }
-
-  // Thermische Speichermenge (Schätzung): C = UA·τ. Die Zeitkonstante τ wird,
-  // wenn möglich, aus realen Abkühlkurven (WP-Pausen ohne Solar) bestimmt, sonst
-  // mit 48 h (Massivbau) angenommen. Gespeicherte Wärme über Außenniveau = C·ΔT.
-  const ab = getAbkuehlung();
-  const TAU_H = ab.tauH ?? 48;
-  const tauQuelle = ab.tauH != null ? "gemessen" : "Annahme";
-  let speicherKwh: number | null = null, cWhK: number | null = null;
-  if (uaWperK != null && raumMittel != null && aussen != null) {
-    cWhK = Math.round(uaWperK * TAU_H);                        // Wh/K
-    speicherKwh = Math.round((cWhK * Math.max(0, raumMittel - aussen)) / 100) / 10; // kWh über Außenniveau
-  }
-
-  // Solare Wärmeerträge (Schätzung): aktuelle Globalstrahlung × effektive solare
-  // Apertur (Fensterfläche·g-Wert·Verschattung ≈ 5 m² für dieses Haus).
-  const SOLAR_APERTUR_M2 = 5;
-  let solarWm2: number | null = null, solarW: number | null = null;
-  try {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const tag = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-    const rows = db.getWetterStunden(`${tag}T00:00`, `${tag}T${pad(now.getHours())}:59`) as any[];
-    for (let i = rows.length - 1; i >= 0; i--) { if (rows[i]?.solar != null) { solarWm2 = rows[i].solar; break; } }
-    if (solarWm2 != null) solarW = Math.round(solarWm2 * SOLAR_APERTUR_M2);
-  } catch { /* Wetter optional */ }
+  // Gebäudewerte: dieselben wie auf der Seite Heizlast, siehe hauswerte.ts. Der Verlust folgt aus dem Unterschied zwischen innen
+  // und außen. Was die Heizung davon decken muss, beginnt erst unter der Heizgrenze, den Rest liefern Menschen, Geräte und Sonne.
+  const haus = hauswerte(), anlage = ladeAnlage(), innenErsatz = raumMittel != null ? null : typeof anlage?.gebaeude.soll === "number" ? anlage.gebaeude.soll : 20, dT = aussen != null ? (raumMittel ?? innenErsatz!) - aussen : null, ab = getAbkuehlung(), sonne = sonneJetzt(anlage);
+  const verlustW = haus.wk != null && dT != null ? Math.round(haus.wk * Math.max(0, dT)) : null, bedarfW = haus.wk != null && haus.grenze != null && aussen != null ? Math.min(verlustW ?? Infinity, Math.round(haus.wk * Math.max(0, haus.grenze - aussen))) : null;
+  const speicherKwh = haus.speicherWhK != null && dT != null ? Math.round((haus.speicherWhK * Math.max(0, dT)) / 100) / 10 : null, rund1 = (x: number | null) => (x == null ? null : Math.round(x * 10) / 10);
 
   // WW-Speicher-Details, die HeishaMon NICHT liefert, aber über Shelly erfasst
   // werden – dieselben Quellen wie auf der Warmwasser-Seite:
@@ -247,7 +203,7 @@ router.get("/api/waermepumpe/flow", (req, res) => {
       niederdruck: v("Low_Pressure"),
       heizThermW, heizElektrW, wwThermW, wwElektrW, elektrischW, elektrischQuelle,
       wwIst: v("DHW_Temp"), wwZiel: v("DHW_Target_Temp"),
-      raum: raumMittel, raumAnzahl,
+      raum: raumMittel, raumAnzahl, raumAus, innenErsatz,
       pumpeDuty: v("Pump_Duty"),
       wasserdruck: v("Water_Pressure"),
       dreiWege: heisha ? v("ThreeWay_Valve_State") : macht == null ? null : Number(macht),           // 0=Heizen/Raum, >0=Warmwasser
@@ -257,13 +213,10 @@ router.get("/api/waermepumpe/flow", (req, res) => {
       modus: v("Operating_Mode_State"),
       kuehlen,
       pumpeW,
-      // Abgeleitete Gebäude-Größen (verlustW: aus Regression; speicherKwh & solarW: Schätzung)
-      verlustW, uaWperK, heizgrenze, regA, regB,
-      speicherKwh, speicherCwhK: cWhK,
-      zeitkonstanteH: Math.round(TAU_H * 10) / 10, tauQuelle,
-      abkuehlSegmente: ab.segmente, abkuehlStunden: ab.stundenGesamt, abkuehlR2: ab.r2,
-      abkuehlSpanne: ab.spanne, abkuehlTage: ab.tageBasis, abkuehlHinweis: ab.hinweis ?? null,
-      solarW, solarWm2,
+      verlustW, bedarfW, uaWperK: haus.wk == null ? null : Math.round(haus.wk), uaAus: haus.wkAus, uaBerechnet: haus.wkBerechnet == null ? null : Math.round(haus.wkBerechnet), heizgrenze: rund1(haus.grenze),
+      speicherKwh, speicherCwhK: haus.speicherWhK == null ? null : Math.round(haus.speicherWhK), zeitkonstanteH: rund1(haus.tauH), tauQuelle: haus.tauAus,
+      abkuehlSegmente: ab.segmente, abkuehlStunden: ab.stundenGesamt, abkuehlR2: ab.r2, abkuehlSpanne: ab.spanne, abkuehlHinweis: ab.hinweis ?? null,
+      solarW: sonne.watt, solarWm2: sonne.global, solarFenster: sonne.fenster, solarOhneRichtung: sonne.ohneRichtung,
       // WW-Speicher (oben/unten-Fühler, Heizstab, Solarthermie) – Shelly, s.o.
       wwObenC, wwUntenC, wwSpeicherKwh, heizstabW, heizstabAn, solarKollektorC, solarThermPumpeW, solarThermPumpeAn,
     },

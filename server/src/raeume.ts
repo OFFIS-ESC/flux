@@ -79,7 +79,11 @@ export function fuehler(ort: "innen" | "aussen", kind: "temperature" | "humidity
   return getAllHubSubDevices().filter((d) => d.kind === kind && orte.get(d.sourceId)?.[d.id] === ort);
 }
 const gueltig = (d: HubSubDevice, von: number, bis: number): number[] => (typeof d.wert === "number" && d.wert > von && d.wert < bis ? [d.wert] : []);
-export function raumTemperatur(): { mittel: number | null; anzahl: number } { const l = fuehler("innen", "temperature").flatMap((d) => gueltig(d, 0, 45)); return { mittel: rund(mittel(l), 1), anzahl: l.length }; }
+// Mittel der beheizten Räume aus Gebäude & Anlagen. Ist dort kein Fühler zugeordnet, zählen alle Fühler, die als innen eingetragen sind.
+export function raumTemperatur(): { mittel: number | null; anzahl: number; aus: "raeume" | "fuehler" } {
+  const zugeordnet = (bestaetigt()?.teile ?? []).filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true && t.fuehler?.length), alle = zugeordnet.length ? raumGeraete() : [], r = zugeordnet.flatMap((t) => { const x = raumWerte(t.fuehler!, alle).ist; return x == null ? [] : [x]; });
+  const l = r.length ? r : fuehler("innen", "temperature").flatMap((d) => gueltig(d, 0, 45)); return { mittel: rund(mittel(l), 1), anzahl: l.length, aus: r.length ? "raeume" : "fuehler" };
+}
 export function aussenLuft(): { temp: number | null; feuchte: number | null } {
   const luft = new Set(getSources().filter((s) => s.role === "airSensor" && s.enabled !== false && s.luftOrt === "aussen").map((s) => s.id));
   return { temp: getAllAirStates().find((a) => luft.has(a.sourceId) && typeof a.temperature === "number")?.temperature ?? fuehler("aussen", "temperature").flatMap((d) => gueltig(d, -45, 55))[0] ?? null, feuchte: fuehler("aussen", "humidity").flatMap((d) => gueltig(d, 0, 101))[0] ?? null };

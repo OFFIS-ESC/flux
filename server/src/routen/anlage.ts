@@ -17,7 +17,8 @@ import { getHeishaRawValue } from "../fetcher.js";
 import { getSources } from "../poller.js";
 import { steuerWp } from "../wpGeraet.js";
 import { heizwaermeTage } from "./prognosedaten.js";
-import { hausBilanz, verlustwert, type HausBilanz, type Verlustwert } from "../verlustwert.js";
+import { gemessenerVerlust } from "../hauswerte.js";
+import { hausBilanz, type HausBilanz } from "../verlustwert.js";
 import { hat, rechteVon } from "../rechte.js";
 import { anlageStand, ladeAnlage, speichereAnlage, speichereMitPv } from "../anlage/speicher.js";
 import { sonnenFenster, sonnenTag } from "../anlage/sonne.js";
@@ -42,7 +43,6 @@ function vorlaufMessung(): VorlaufMessung | null {
   const l = getSources(), wp = steuerWp(l) ?? l.find((s) => s.id === db.wpSourceId()); if (!wp) return null;
   if (vorlauf?.id !== wp.id || Date.now() - vorlauf.ab > 3600_000) vorlauf = { id: wp.id, ab: Date.now(), m: messeVorlauf(wp) }; return vorlauf.m;
 }
-const verlust = (): Verlustwert | null => { try { return verlustwert(heizwaermeTage()); } catch { return null; } };
 // Bilanz der kältesten Tage. Vom Stromverbrauch zählt, was im Haus zu Wärme wird: ohne Wärmepumpe, Heizstab und Auto.
 function bilanz(a: Anlage, k: KalteTage): HausBilanz | null {
   const h = heizlast(a, 0); if (!h.vollstaendig || !k.tage.length) return null;
@@ -55,7 +55,7 @@ function bilanz(a: Anlage, k: KalteTage): HausBilanz | null {
 router.get("/api/anlage/heizlast", (_req, res) => {
   const roh = ladeAnlage(); if (!roh?.teile.some((t) => t.art === "raum")) return void res.json({ ok: true, heizlast: null });
   const { a, quelle } = mitThermostaten(roh);
-  const aussen = aussenFuerHeizlast(a); const gemessen = verlust();
+  const aussen = aussenFuerHeizlast(a); const gemessen = gemessenerVerlust();
   const h = heizlast(a, aussen.wert), m = vorlaufMessung(); res.json({ ok: true, aussen, sollThermostat: a.gebaeude.sollThermostat === true, gemessen: gemessen && Math.round(gemessen.wk), heizgrenze: gemessen?.grenze ?? null, anteile: ANTEILE, heizlast: { ...h, raeume: h.raeume.map((r) => ({ ...r, sollAus: quelle.get(r.id) })) }, flaechen: heizflaechen(a, h, aussen.wert, gemessen, heizkurve(), m), vorlauf: m && { vorlauf: m.vorlauf, spreizung: m.spreizung, abweichung: m.abweichung, durchfluss: m.durchfluss, tage: m.tage } });
 });
 // Gemessene Raumtemperaturen an den kältesten Tagen. Die Auswertung liest viele Werte, deshalb gilt sie eine Stunde.

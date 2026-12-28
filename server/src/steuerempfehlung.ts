@@ -97,9 +97,10 @@ export function berechneEmpfehlung(
   // dieselbe Laufzeit-Schätzung wie die multikriterielle Optimierung. Fehlt sie,
   // greift der bisherige kWh-Regressions-Fallback (regA*T+regB).
   laufzeitByTag?: Record<string, number>,
+  gemesseneGrenze?: number, // Heizgrenze des Hauses, dieselbe wie auf der Seite Heizlast
 ): SteuerEmpfehlung {
   const p = getSteuerParams();
-  const grenze = heizgrenzTemp(p);
+  const grenze = gemesseneGrenze ?? heizgrenzTemp(p);
   const tage: TagesEmpfehlung[] = daten.map((d) => {
     const vorhanden = d.temps.filter((t): t is number => typeof t === "number");
     const avgTemp = vorhanden.length ? vorhanden.reduce((a, b) => a + b, 0) / vorhanden.length : null;

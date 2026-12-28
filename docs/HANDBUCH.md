@@ -706,6 +706,17 @@ rechnet FLUX stündlich aus Globalstrahlung, Sonnenstand, Richtung, g-Wert und V
 Fenster oder Wetterdaten, steht sie zusammen mit dem Rest. Im Rest stecken auch
 Klimageräte im Heizbetrieb, Öfen und die Ungenauigkeit der Rechnung.
 
+**Dieselben Werte auf allen Seiten:** Verlustwert, Heizgrenze, Raumtemperatur und Sonne durch die Fenster kommen überall aus derselben Rechnung, auch in
+der *Liveansicht* der Wärmepumpe und in der Steuerempfehlung.
+
+| Wert | Herkunft |
+| --- | --- |
+| Verlust je Grad | aus der Heizwärme kalter Tage, ohne Messwerte aus der Gebäudehülle |
+| Raumtemperatur | Mittel der beheizten Räume mit zugeordnetem Fühler, sonst aller Fühler, die als innen eingetragen sind |
+| Zeitkonstante | aus Pausen der Wärmepumpe, sonst aus Bauweise und beheizter Fläche (massiv 130, gemischt 90, Holz 50 Wh je m² und Grad) |
+| Sonne durch Fenster | Fenster der Räume, ohne Außenflächen die Fensterflächen beim Haus |
+| Wärmebedarf im Fahrplan | gemessene Tage, sonst Verlustwert aus der Gebäudehülle mit 15 °C Heizgrenze und Arbeitszahl 3,5 |
+
 **An den kältesten Tagen gemessen:** FLUX sucht in den letzten 180 Tagen die bis zu zehn kältesten Tage mit weniger als 10 °C im Mittel und
 zeigt, wie warm die Räume dann waren. Dafür muss dem Raum ein Thermostat oder Fühler einer Zentrale zugeordnet und dessen Temperatur zum Aufzeichnen
 ausgewählt sein. Mehr als 0,7 K unter dem Ziel gilt als zu kühl, mehr als 1,5 K darüber als deutlich zu warm.
