@@ -39,11 +39,12 @@ export function BottomNav({ items, route, navigate, menuOffen, setMenuOffen }: {
       {liste && (
         <div className="ui-blatt" role="dialog" aria-label={liste.titel}>
           <div className="ui-blatt-titel">{liste.titel}</div>
-          <div className="ui-blatt-liste">
-            {liste.blaetter.map((n) => (
+          {[...new Set(liste.blaetter.map((n) => n.unter))].map((u) => <div key={u ?? ""}>
+            {u && <div className="ui-blatt-unter">{u}</div>}
+            <div className="ui-blatt-liste">{liste.blaetter.filter((n) => n.unter === u).map((n) => (
               <a key={n.id} href={`#/${n.id}`} className={n.id === ziel ? "aktiv" : ""} aria-current={n.id === ziel ? "page" : undefined} onClick={() => setOffen(null)}>{n.label}</a>
-            ))}
-          </div>
+            ))}</div>
+          </div>)}
         </div>
       )}
       <nav className="ui-leiste" aria-label="Hauptbereiche">

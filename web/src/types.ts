@@ -282,6 +282,8 @@ export interface SourceStatus {
   mitPv?: boolean; // simulierter Netzanschluss mit PV
   wwArt?: string; // Warmwassererzeuger, falls ausdrücklich gewählt
   mitWarmwasser?: boolean; // Brennstoffzähler, der Warmwasserbetrieb meldet
+  mitKesselbild?: boolean; // Gasheizung mit Vorlauf, Rücklauf oder Modulation
+  inAnlage?: boolean; // gehört zu einem Gerät in Betrieb in der bestätigten Anlage
   icon?: string; // optionales benutzerdefiniertes Icon (Emoji)
   lastSuccess: number | null; // Unix-ms des letzten erfolgreichen Lesens
   lastError: string | null; // letzte Fehlermeldung (falls vorhanden)

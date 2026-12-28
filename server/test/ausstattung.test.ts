@@ -22,3 +22,11 @@ test("Jedes Gerät bringt seine Seiten mit, ein deaktiviertes nicht", () => {
   assert.ok(da([q("gridEmu", { mitPv: true })]).includes("stromerzeugung")); assert.ok(!da([q("gridEmu")]).includes("stromerzeugung"));
 });
 test("Alle Regeln gehören zu Seiten, die es im Menü gibt", () => { const m = readFileSync(new URL("../../web/src/Menu.tsx", import.meta.url), "utf8"); for (const s of Object.keys(SEITEN)) assert.ok(m.includes(`id: "${s}"`), s); });
+test("Bestätigte Anlage: Ein ruhendes Gerät behält seine Seiten", () => {
+  const ruht = { enabled: false, inAnlage: true }; assert.ok(da([q("acBattery", ruht)]).includes("marstek")); assert.ok(da([q("consumer", { deviceType: "heatpump", heishamon: true, ...ruht })]).includes("wp-fahrplan")); assert.ok(!da([q("acBattery", { enabled: false })]).includes("marstek"));
+});
+test("Liveansicht: nur mit Detailbild, das einfache Bild nur ohne Schema", () => {
+  const live = (l: any[], x = {}) => da(l, x).includes("wp-energiefluss"), hm = q("consumer", { deviceType: "heatpump", heishamon: true }), an = { anlage: true };
+  assert.ok(live([hm], an)); assert.ok(live([q("brennstoff", { mitKesselbild: true })], an)); assert.ok(!live([q("brennstoff")], an)); assert.ok(live([q("brennstoff")])); assert.ok(!live([q("consumer", { deviceType: "heatpump" })], an));
+});
+test("Warmwasser-Wärmepumpe an der Messsteckdose: keine leere Auswertung", () => { const s = da([q("consumer", { wwArt: "wp" })]); assert.ok(!s.includes("wp-monitoring") && !s.includes("wp-messwertverlauf") && s.includes("warmwasser") && s.includes("waermebilanz")); });

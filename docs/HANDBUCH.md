@@ -120,7 +120,7 @@ Kessels oder die Ablesung von Hand. Unter *Wärme, Brennstofftarif* stehen Vertr
 und Ablesungen. Die *Wärmebilanz* vergleicht alle Erzeuger nach Wärme, Kosten und CO₂. Eigener
 Strom der Wärmepumpe zählt dort mit der entgangenen Einspeisevergütung. Die Wärmebilanz
 erscheint, sobald es einen Wärmeerzeuger gibt, der Brennstofftarif mit dem ersten
-Brennstoffzähler. Häuser ohne Wärmepumpe zeigen unter *Wärme, Liveansicht* ihre
+Brennstoffzähler. Häuser ohne Wärmepumpe zeigen unter *Wärme, Wärmeschema* ihre
 Kessel, Heizung und Warmwasser. In Regeln lässt sich mit dem Preisvorteil der
 Wärmepumpe zwischen beiden Erzeugern wechseln.
 
@@ -646,6 +646,19 @@ etwas fließt. Beim Netz und bei Batterien zeigt sie auch die Richtung.
   in den letzten drei Minuten weitergezählt hat.
 - „≈“ steht vor geschätzten Werten, etwa beim Brennstoff aus der Laufzeit.
 - Beide Seiten sehen auch Nutzer, die nur ansehen dürfen.
+- Tippst du auf ein Gerät, stehen darunter die Seiten, die es dafür gibt, bei einer Wärmepumpe etwa Liveansicht, Auswertung
+  und Fahrplan. Bei mehreren Geräten öffnet sich gleich das richtige.
+
+**Schema oder Liveansicht?** Das Schema zeigt das ganze Haus. Die *Liveansicht* zeigt das Innere eines Geräts, deshalb gibt
+es sie nur für Wärmepumpen mit HeishaMon und für Gasheizungen, die Vorlauf, Rücklauf oder Modulation melden. Andere Häuser
+sehen dort ein einfaches Bild der Erzeuger, bis die Anlage bestätigt ist.
+
+### Welche Seiten erscheinen
+
+Eine Seite steht im Menü, sobald es im Haus etwas Passendes gibt. Dafür zählen eingeschaltete Verbindungen und
+abgeschaltete, deren Gerät laut bestätigter Anlage in Betrieb ist. Schaltest du einen Speicher im Winter ab, bleibt seine
+Seite also stehen. Dazu kommt, was der angemeldete Nutzer sehen darf. Unter *Visualisierung* blendest du Seiten aus oder
+zeigst sie trotzdem an.
 
 ### Mehrere Wärmepumpen und Speicher
 

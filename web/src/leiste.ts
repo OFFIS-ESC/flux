@@ -16,7 +16,8 @@ export const BEREICHE = [
 const ANDERE = ["einstellungen", "hilfe"]; // haben keinen Platz in der Leiste
 const PLATZ = 12; // so viele Zeichen passen unter ein Symbol
 
-export interface Bereich { id: string; label: string; titel: string; symbol: (typeof BEREICHE)[number]["symbol"]; blaetter: MenuNode[] }
+export interface Bereich { id: string; label: string; titel: string; symbol: (typeof BEREICHE)[number]["symbol"]; blaetter: Blatt[] }
+export type Blatt = MenuNode & { unter?: string }; // `unter`: Name der Gruppe innerhalb des Bereichs
 
 export function leistenBereiche(menue: MenuNode[]): Bereich[] {
   const gruppen: MenuNode[] = [];
@@ -31,7 +32,8 @@ export function leistenBereiche(menue: MenuNode[]): Bereich[] {
   }
   const vergeben = new Set(zu.values());
   // Liegt ein Bereich in einem anderen, zeigt nur er selbst seine Seiten.
-  const blaetter = (l: MenuNode[]): MenuNode[] => l.flatMap((n) => (n.children ? (vergeben.has(n) ? [] : blaetter(n.children)) : [n]));
+  // Alles steht flach auf einem Blatt, Gruppen sind dort nur Zwischenüberschriften.
+  const blaetter = (l: MenuNode[], unter?: string): Blatt[] => l.flatMap((n) => (n.children ? (vergeben.has(n) ? [] : blaetter(n.children, n.label)) : [unter ? { ...n, unter } : n]));
   const rest = blaetter(menue.filter((n) => !ANDERE.includes(n.id)));
   return BEREICHE.map((b) => {
     const g = zu.get(b.id), titel = g?.label || b.label;

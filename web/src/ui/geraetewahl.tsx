@@ -10,6 +10,8 @@ interface Geraet { id: string; label: string; haupt: boolean; heishamon?: boolea
 const gemerkt: Record<string, string> = {}, listen: Record<string, Geraet[]> = {};
 const ART = { waermepumpe: { pfad: "api/waermepumpe/geraete", feld: "geraete", label: "Wärmepumpe" }, speicher: { pfad: "api/warmwasser/speicher", feld: "speicher", label: "Speicher" } };
 
+export const merkeGeraet = (art: keyof typeof ART, id: string): void => { gemerkt[art] = id; };
+
 // `alle`: Zusammen auswerten ist möglich und die Vorgabe. `frage` ist der fertige Teil der Adresse, leer ohne Auswahl.
 export function useGeraetewahl(art: keyof typeof ART, { alle = false, nur }: { alle?: boolean; nur?: (g: Geraet) => boolean } = {}): { id: string | null; frage: string; geraete: Geraet[]; wahl: ReactNode } {
   const [da, setDa] = useState<Geraet[]>(listen[art] ?? []), [id, setId] = useState(gemerkt[art] ?? "");

@@ -23,3 +23,7 @@ test("umbenannte, selbst angelegte und aufgelöste Gruppen", () => {
   assert.deepEqual(zeige(s("stromverbrauch"), s("wetter"), g("einstellungen", "Einstellungen", s("verbraucher"))), { Strom: ["stromverbrauch"] });
   assert.deepEqual(zeige(g("sicherheit", "Sicherheit", s("urlaub"))), {}); assert.deepEqual(zeige(g("sicherheit", "Sicherheit", s("urlaub"), s("anomalie"))), { Sicherheit: ["urlaub", "anomalie"] });
 });
+test("Eine Gruppe im Bereich bleibt flach und wird zur Zwischenüberschrift", () => {
+  const [b] = leistenBereiche([g("waermepumpe", "Wärme", s("waermeschema"), s("wp-energiefluss"), g("wp", "Wärmepumpe", s("wp-monitoring")), s("waermebilanz"))]);
+  assert.deepEqual(b.blaetter.map((n) => [n.id, n.unter]), [["waermeschema", undefined], ["wp-energiefluss", undefined], ["wp-monitoring", "Wärmepumpe"], ["waermebilanz", undefined]]);
+});

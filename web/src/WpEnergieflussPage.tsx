@@ -122,6 +122,7 @@ function demoWerte(tick: number): Werte {
 }
 
 const MERKER = "fluxHeizungAnsicht";
+export const merkeHeizung = (v: "wp" | "gas"): void => { try { localStorage.setItem(MERKER, v); } catch { /* ohne Merker */ } };
 export function WpEnergieflussPage() {
   const [resp, setResp] = useState<FlowResp | null>(null);
   const [fehler, setFehler] = useState(false);

@@ -9,12 +9,18 @@ import { Zeichnung } from "./AnlagenSchema";
 import { SEITEN } from "./ausstattung";
 import { useAusstattung } from "./haus";
 import { darf, darfSeite } from "./rechte";
+import { merkeGeraet } from "./ui/geraetewahl";
+import { merkeHeizung } from "./WpEnergieflussPage";
 import { Hinweisbox, Karte, Seite, Werteliste } from "./ui/Bausteine";
 
 // Die ganze Wärme- oder Stromseite des Hauses mit aktuellen Werten, gezeichnet aus dem Anlagenmodell.
-const ZIEL: Partial<Record<Art, [string, string]>> = {
-  waermepumpe: ["wp-energiefluss", "Liveansicht"], kessel: ["wp-energiefluss", "Liveansicht"], fernwaerme: ["wp-energiefluss", "Liveansicht"], bhkw: ["wp-energiefluss", "Liveansicht"], speicher: ["warmwasser", "Warmwasser"], heizstab: ["warmwasser", "Warmwasser"], solarthermie: ["warmwasser", "Warmwasser"], wwwp: ["warmwasser", "Warmwasser"], zapfstellen: ["warmwasser", "Warmwasser"],
-  netz: ["stromverbrauch", "Stromverbrauch"], pv: ["stromerzeugung", "Stromerzeugung"], batterie: ["marstek", "Speicher"], wallbox: ["elektroauto", "Elektroauto"], fahrzeug: ["elektroauto", "Elektroauto"], smgw: ["smgw", "Smart Meter Gateway"], steuerbox: ["eebus", "Netzsteuerung"], verbraucher: ["verbraucher", "Verbraucher"], klima: ["status", "Status"], lueftung: ["status", "Status"],
+// Zu jedem Gerät die Seiten, die es dafür gibt. Angeboten wird nur, was auch im Menü stehen könnte.
+const LIVE: Ziel = ["wp-energiefluss", "Liveansicht"], WW: Ziel = ["warmwasser", "Warmwasser"], BILANZ: Ziel = ["waermebilanz", "Wärmebilanz"], AUTO: Ziel[] = [["elektroauto", "Elektroauto"], ["ladeplaner", "Ladeplaner"]];
+type Ziel = [string, string];
+const ZIEL: Partial<Record<Art, Ziel[]>> = {
+  waermepumpe: [LIVE, ["wp-monitoring", "Auswertung"], ["wp-messwertverlauf", "Tagesverlauf"], ["wp-steuerung", "Steuerung"], ["wp-fahrplan", "Fahrplan"], BILANZ], kessel: [LIVE, BILANZ, ["brennstofftarif", "Brennstofftarif"]], fernwaerme: [BILANZ, ["brennstofftarif", "Brennstofftarif"]], bhkw: [BILANZ], ofen: [BILANZ], direktheizung: [BILANZ], anderes: [BILANZ],
+  speicher: [WW], heizstab: [WW, BILANZ], solarthermie: [WW, BILANZ], wwwp: [WW, BILANZ], durchlauferhitzer: [WW, BILANZ], zapfstellen: [WW], wasser: [["wasserverbrauch", "Wasserverbrauch"], ["wassertarif", "Wassertarif"]],
+  netz: [["stromverbrauch", "Stromverbrauch"], ["rueckblick", "Rückblick"], ["energiekosten", "Stromtarif"]], pv: [["stromerzeugung", "Stromerzeugung"], ["pvanlagen", "PV-Anlagendaten"]], batterie: [["marstek", "Speicher"]], wallbox: AUTO, fahrzeug: AUTO, smgw: [["smgw", "Smart Meter Gateway"]], steuerbox: [["eebus", "Netzsteuerung"]], verbraucher: [["verbraucher", "Verbraucher"]], zaehler: [["verbraucher", "Verbraucher"]], klima: [["verbraucher", "Verbraucher"]], lueftung: [["verbraucher", "Verbraucher"]],
 };
 const TITEL = { waerme: "Wärmeschema", strom: "Stromschema" };
 
@@ -26,14 +32,19 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
   }, []);
   const a = d?.anlage ?? null, plan = a && JSON.stringify(a), b = useMemo(() => (plan ? (art === "waerme" ? waermeBild : stromBild)(JSON.parse(plan)) : null), [plan, art]);
   const raeume = a && !fehler ? a.teile.filter((x) => x.art === "raum" && d?.teile[x.id]) : [];
-  const t = a && wahl ? teil(a, wahl) : undefined, l = t && d?.teile[t.id], z = t && ZIEL[t.art], ziel = z && darfSeite(z[0]) && (!SEITEN[z[0]] || SEITEN[z[0]].da(haus)) ? z : undefined;
+  const t = a && wahl ? teil(a, wahl) : undefined, l = t && d?.teile[t.id];
+  // Die Liveansicht gibt es nur für Geräte, deren Inneres FLUX zeichnen kann.
+  const ziele = !t || t.status !== "betrieb" ? [] : (ZIEL[t.art] ?? []).filter(([r]) => darfSeite(r) && (!SEITEN[r] || SEITEN[r].da(haus)) && (r !== LIVE[0] || (t.art === "kessel" ? haus.kesselbild && ["gas", "fluessiggas"].includes(String(t.werte.brennstoff)) : haus.heishamon)));
+  // Bei mehreren Geräten derselben Art öffnet die Seite gleich das richtige.
+  const oeffne = (r: string) => { const q = t?.quellen?.[0]; if (q && t!.art === "waermepumpe") merkeGeraet("waermepumpe", q); if (q && t!.art === "speicher") merkeGeraet("speicher", q); if (r === LIVE[0]) merkeHeizung(t!.art === "kessel" ? "gas" : "wp"); navigate(r); };
   return (
-    <Seite titel={TITEL[art]} info={<><p>Das Schema entsteht aus deiner Anlage. Bewegung zeigt, wo gerade etwas fließt. Blasse Leitungen ruhen, oder FLUX weiß es nicht, weil dort niemand misst.</p><p>„≈“ steht vor geschätzten Werten. Tippe auf ein Gerät für Einzelheiten.</p></>} aktionen={darf("verwalten") ? <a className="ui-btn" href="#/anlage">Anlage bearbeiten</a> : undefined}>
+    <Seite titel={TITEL[art]} info={<><p>Das Schema entsteht aus deiner Anlage. Bewegung zeigt, wo gerade etwas fließt. Blasse Leitungen ruhen, oder FLUX weiß es nicht, weil dort niemand misst.</p><p>„≈“ steht vor geschätzten Werten. Tippe auf ein Gerät für Einzelheiten und die Seiten dazu.</p></>} aktionen={darf("verwalten") ? <a className="ui-btn" href="#/anlage">Anlage bearbeiten</a> : undefined}>
       {fehler && <Hinweisbox art="fehler">Die Werte konnten nicht geladen werden.</Hinweisbox>}
       {!d ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : !a || !b ? <Karte><div className="ui-leer">{darf("verwalten") ? <>Das Schema erscheint, sobald deine Anlage bestätigt ist. <a href="#/anlage">Anlage ansehen</a></> : "Das Schema erscheint, sobald ein Verwalter die Anlage bestätigt hat."}</div></Karte> : <Karte><Zeichnung b={b} titel={TITEL[art]} live={fehler ? { teile: {}, aussen: null, raum: null } : d} a={a} art={art} gewaehlt={wahl} onWahl={(id) => { setWahl(id === wahl ? null : id); if (id !== wahl) setTimeout(() => document.getElementById("an-wahl")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60); }} /></Karte>}
       {a && art === "waerme" && raeume.length > 0 && <Karte titel="Räume" zusatz={`${raeume.length}`}><Werteliste zeilen={raeume.map((r) => [r.name, [d!.teile[r.id].wert ?? "keine Temperatur", ...(d!.teile[r.id].neben ?? [])].join(", ")])} /></Karte>}
-      {t && <div id="an-wahl"><Karte titel={t.name} zusatz={t.name === ARTEN[t.art].l ? undefined : ARTEN[t.art].l} rechts={ziel && <button type="button" className="ui-btn haupt" onClick={() => navigate(ziel[0])}>{ziel[1]}</button>}>
-        <p>{l?.wert ? `${l.schaetzung ? "geschätzt " : ""}${l.wert}` : t.status === "geplant" ? "Dieses Gerät ist erst geplant." : "Für dieses Gerät gibt es keine Messwerte."}{l?.neben?.length ? `, ${l.neben.join(", ")}` : ""}</p></Karte></div>}
+      {t && <div id="an-wahl"><Karte titel={t.name} zusatz={t.name === ARTEN[t.art].l ? undefined : ARTEN[t.art].l}>
+        <p>{l?.wert ? `${l.schaetzung ? "geschätzt " : ""}${l.wert}` : t.status === "geplant" ? "Dieses Gerät ist erst geplant." : "Für dieses Gerät gibt es keine Messwerte."}{l?.neben?.length ? `, ${l.neben.join(", ")}` : ""}</p>
+        {ziele.length > 0 && <div className="ui-reihe ui-abstand">{ziele.map(([r, l2], i) => <button key={r} type="button" className={`ui-btn${i ? "" : " haupt"}`} onClick={() => oeffne(r)}>{l2}</button>)}</div>}</Karte></div>}
     </Seite>
   );
 }

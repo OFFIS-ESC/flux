@@ -2,6 +2,15 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v787
+
+- Menü am Rechner kompakter: schmaler, engere Zeilen, die Auswahl für Größe und Ansicht ist eingeklappt
+- Menü: Auswertung, Tagesverlauf, Steuerung und Fahrplan stehen in der Gruppe „Wärmepumpe“. Am Handy bleibt alles flach, die Gruppe ist dort nur eine Zwischenüberschrift
+- Wärmeschema und Stromschema: Ein Tipp auf ein Gerät zeigt alle Seiten, die es dafür gibt, und öffnet sie gleich für dieses Gerät
+- Liveansicht erscheint nur noch für Wärmepumpen mit HeishaMon und Gasheizungen mit passenden Messwerten. Sonst zeigt das Wärmeschema die Anlage
+- Abgeschaltete Geräte, die laut bestätigter Anlage in Betrieb sind, behalten ihre Seiten im Menü
+- Behoben: Eine Warmwasser-Wärmepumpe an einer Messsteckdose blendete eine leere Auswertung ein
+
 ## v786
 
 - Stromschema: Alle Speicher stehen in einer Spalte, egal ob sie an der PV-Anlage oder am Hausnetz hängen

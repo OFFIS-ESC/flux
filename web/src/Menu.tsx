@@ -41,7 +41,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
     { id: "smgw", label: "Smart Meter Gateway" },
     { id: "marstek", label: "Speicher" },
     { id: "energiekosten", label: "Stromtarif" },
-    { id: "pvanlagen", label: "PV-Anlagendaten und Prognosen" },
+    { id: "pvanlagen", label: "PV-Anlagendaten" },
     { id: "eebus", label: "Netzsteuerung (EEBUS)" },
     { id: "rueckblick", label: "Rückblick" },
   ];
@@ -71,7 +71,10 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
     { id: "strom", label: "Strom", children: stromKinder },
     { id: "waermepumpe", label: "Wärme", children: [
       { id: "waermeschema", label: "Wärmeschema" }, { id: "wp-energiefluss", label: "Liveansicht" },
-      { id: "wp-monitoring", label: "Auswertung" }, { id: "wp-messwertverlauf", label: "Tagesverlauf" }, { id: "wp-steuerung", label: "Steuerung" }, { id: "wp-fahrplan", label: "Fahrplan" },
+      // Die Liveansicht steht außerhalb der Gruppe, sie zeigt auch Gasheizungen und soll schnell erreichbar sein.
+      { id: "wp", label: "Wärmepumpe", children: [
+        { id: "wp-monitoring", label: "Auswertung" }, { id: "wp-messwertverlauf", label: "Tagesverlauf" }, { id: "wp-steuerung", label: "Steuerung" }, { id: "wp-fahrplan", label: "Fahrplan" },
+      ] },
       { id: "waermebilanz", label: "Wärmebilanz" },
       { id: "warmwasser", label: "Warmwasser" },
       { id: "brennstofftarif", label: "Brennstofftarif" },
@@ -199,12 +202,13 @@ export function applyMenuConfig(defaults: MenuNode[], gespeichert: MenuConfig | 
   const result = applyNodes(config);
 
   // Fehlende Standard-Seiten (neu hinzugekommen) ergänzen: in ihre Default-Gruppe,
-  // falls diese sichtbar vorhanden ist, sonst auf oberster Ebene.
+  // falls diese sichtbar vorhanden ist, sonst in die Gruppe darüber oder auf oberster Ebene.
+  const drueber = new Map<string, string>(); (function f(l: MenuNode[], p: string) { for (const n of l) if (n.children) { drueber.set(n.id, p); f(n.children, n.id); } })(defaults, "");
   for (const id of leaves) {
     if (present.has(id)) continue;
     const node: MenuNode = { id, label: labels.get(id) ?? id, ...(imEditor ? { hidden: false } : {}) };
-    const parentId = pageParent.get(id) ?? "";
-    const grp = parentId ? findGroup(result, parentId) : null;
+    let parentId = pageParent.get(id) ?? "", grp = parentId ? findGroup(result, parentId) : null;
+    while (!grp && parentId) { parentId = drueber.get(parentId) ?? ""; grp = parentId ? findGroup(result, parentId) : null; }
     if (grp && grp.children) grp.children.push(node); else result.push(node);
   }
   return result;
@@ -259,6 +263,9 @@ export function Menu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route, menuConfig]);
 
+  const [schmal, setSchmal] = useState(() => window.matchMedia("(max-width: 800px)").matches);
+  useEffect(() => { const m = window.matchMedia("(max-width: 800px)"), h = () => setSchmal(m.matches); m.addEventListener("change", h); return () => m.removeEventListener("change", h); }, []);
+
   const toggleGroup = (id: string) =>
     setExpanded((prev) => {
       const s = new Set(prev);
@@ -282,16 +289,16 @@ export function Menu({
         </a>
       );
     }
-    const isExp = expanded.has(node.id);
+    const fest = schmal && depth > 0, isExp = fest || expanded.has(node.id); // am Handy kostet eine Gruppe in der Gruppe keinen weiteren Tipp
     const grpActive = (function enth(n: MenuNode): boolean { return (n.children || []).some((c) => c.id === route || (c.children && enth(c))); })(node);
     return (
       <div key={node.id} className={depth === 0 ? "sidebar-group" : "sidebar-subgroup"}>
         <button
           className={`${depth === 0 ? "sidebar-group-label" : "sidebar-link sub sidebar-subgroup-label"}${grpActive ? " active" : ""}`}
           style={{ paddingLeft: padBase }}
-          onClick={() => toggleGroup(node.id)} aria-expanded={isExp}>
+          onClick={() => { if (!fest) toggleGroup(node.id); }} aria-expanded={isExp}>
           <span>{node.label}</span>
-          <span className={`caret${isExp ? " up" : ""}`}>▾</span>
+          {!fest && <span className={`caret${isExp ? " up" : ""}`}>▾</span>}
         </button>
         {isExp && (
           <div className={`sidebar-sub${depth > 0 ? " sidebar-sub3" : ""}`}>
@@ -324,8 +331,7 @@ export function Menu({
           {ITEMS.map((it) => renderNode(it, 0))}
         </div>
 
-        <div className="sidebar-groesse">Größe auf diesem Gerät<GroessenWahl /></div>
-        <div className="sidebar-groesse">Ansicht auf diesem Gerät<DesignWahl /></div>
+        <details className="sidebar-groesse"><summary>Darstellung auf diesem Gerät</summary><GroessenWahl /><DesignWahl /></details>
         {update?.verfuegbar && ich.stufe === "verwalten" && <a className="sidebar-update" href="#/hilfe-ueber" onClick={(e) => { e.preventDefault(); go("hilfe-ueber"); }}>Version {update.neueste} ist verfügbar</a>}
         {ich.name && <a className="sidebar-ich" href="#/zugriff" onClick={(e) => { e.preventDefault(); go("zugriff"); }}>Angemeldet als {ich.name}</a>}
         <div className="sidebar-footer">
