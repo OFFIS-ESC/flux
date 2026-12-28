@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v790
+
+- Liveansicht im gleichen Stil für alle Heizungen: Gas, Flüssiggas, Öl, Pellets, Scheitholz, Hackschnitzel, Fernwärme und BHKW, wie bei der Wärmepumpe mit dem ganzen Haus
+- Speicher, Kombitherme, Solarthermie, Heizstab, Puffer, Fußbodenheizung oder Heizkörper und Räume lassen sich mit jedem Wärmeerzeuger kombinieren. Gezeichnet wird, was unter „Anlage“ steht
+- Das Detailbild gibt es für jeden Kessel und Fernwärmeanschluss, dem Vorlauf, Rücklauf oder Modulation zugeordnet ist, bisher nur bei Gas
+- Vorführung mit Baukasten: Wärmeerzeuger und Haus frei zusammenstellen. Den ganzen Tag im Zeitraffer gibt es weiterhin für die Gasheizung
+
 ## v789
 
 - Liveansicht der Wärmepumpe richtet sich nach deiner Anlage: eigene Bilder für Monoblock, Monoblock innen, Split, Hydrosplit und Wärmepumpen mit Erdreich, Grundwasser oder kalter Nahwärme

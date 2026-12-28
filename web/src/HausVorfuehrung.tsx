@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Vorführung der Liveansicht mit Beispielwerten. Jede Heizung lässt sich frei zusammenstellen. Gespeichert wird nichts.
+
+import { useEffect, useState } from "react";
+import { nf } from "./chartUtils";
+import { GasheizungVorfuehrung } from "./GasheizungVorfuehrung";
+import { LEER, rechneFuer, type KesselWerte } from "./gasheizungModell";
+import { HausKarte } from "./HausKarte";
+import type { KesselDaten } from "./KesselBild";
+import { Hinweisbox, Karte, Kennzahl, Kennzahlen } from "./ui/Bausteine";
+import { DEMO_RAEUME, betrieb, demoWerte, f, hausWerte, type Werte } from "./WpSchema";
+import { ERKLAERUNG, NAME, STOFF, UEBERGABE, VOLL, stimmig, variante, type KesselArt, type KesselBau, type WpBau } from "./wpBau";
+
+const WP: Record<string, [string, Partial<WpBau>]> = {
+  mono: [NAME.mono, { quelle: "luft", bauform: "mono_aussen" }], innen: [NAME.innen, { quelle: "luft", bauform: "mono_innen" }], split: [NAME.split, { quelle: "luft", bauform: "split" }], hydro: [NAME.hydro, { quelle: "luft", bauform: "hydrosplit" }],
+  sole: ["Erdreich (Sole)", { quelle: "sole", bauform: "mono_innen" }], wasser: ["Grundwasser", { quelle: "wasser", bauform: "mono_innen" }], nahwaerme: ["Kalte Nahwärme", { quelle: "nahwaerme", bauform: "mono_innen" }], abluft: ["Abluft", { quelle: "abluft", bauform: "mono_innen" }],
+};
+const wahlVon = (b: WpBau): string => (b.kessel ? b.kessel.art : variante(b) === "erde" || b.quelle === "abluft" ? b.quelle ?? "sole" : variante(b));
+
+// Beispielwerte eines Kessels: heizt, macht Warmwasser, Pause.
+const NENN: Record<KesselArt, [number, number]> = { gas: [6.4, 17], fluessiggas: [6.4, 17], oel: [9, 18], pellets: [7.5, 14], scheitholz: [16, 18], hackschnitzel: [12, 19], fernwaerme: [5.6, 21], bhkw: [9.5, 9.5] };
+export function demoKessel(kb: KesselBau, bau: WpBau, tick: number): KesselDaten {
+  const ww = bau.tank || kb.kombi, p = [0, ...(ww ? [1] : []), 2][Math.floor(tick / 8) % (ww ? 3 : 2)], s = Math.sin(tick / 3), warm = bau.uebergabe === "heizkoerper" || bau.uebergabe === "gemischt", an = p < 2, kw = p === 2 ? 0 : NENN[kb.art][p] + 0.3 * s, [vl, rl] = p === 1 ? [63, 49] : warm ? [51, 40] : [35, 29];
+  const w: KesselWerte = { ...LEER, vorlauf: vl + 0.5 * s - (an ? 0 : 6), ruecklauf: rl + 0.4 * s, vorlaufSoll: vl, modulation: kb.art === "scheitholz" || kb.art === "fernwaerme" || kb.art === "bhkw" ? null : an ? Math.round(kw * 4.6) : 0, pumpe: an ? 55 : 0, aussen: 3.2, warmwasser: bau.tank ? 52 + 0.4 * s : null, brenner: an, machtWw: p === 1 };
+  return { label: STOFF[kb.art].geraet, kw, heuteKosten: null, stromW: kb.art === "bhkw" && an ? 2600 : null, w, r: rechneFuer(kb.art, w, kw) };
+}
+
+export function HausVorfuehrung({ start, onEnde }: { start?: WpBau; onEnde: () => void }) {
+  const [bau, setBau] = useState<WpBau>(() => (start ? { ...start, uebergabe: start.uebergabe ?? "fussboden" } : VOLL)), [tick, setTick] = useState(0), [tag, setTag] = useState(false);
+  useEffect(() => { const id = window.setInterval(() => setTick((t) => t + 1), 1500); return () => window.clearInterval(id); }, []);
+  const aendere = (x: Partial<WpBau>) => { setBau((b) => stimmig({ ...b, ...x })); setTick(0); }, kb = bau.kessel ?? null, v = variante(bau), hatKombi = !!kb && ["gas", "fluessiggas", "oel"].includes(kb.art);
+  const raeume = DEMO_RAEUME.map((r) => (bau.raumregelung === "keine" ? { ...r, ventil: null } : r)), d = kb ? demoKessel(kb, bau, tick) : null, voll = demoWerte(tick, v !== "erde");
+  const haus: Partial<Werte> = { raum: 21.5, raumAnzahl: 4, wwObenC: bau.tank ? voll.wwObenC : null, wwUntenC: bau.tank ? voll.wwUntenC : null, wwSpeicherKwh: bau.tank ? voll.wwSpeicherKwh : null, solarW: 420, solarThermPumpeW: voll.solarThermPumpeW, solarThermPumpeAn: voll.solarThermPumpeAn };
+  const w: Werte = d ? hausWerte(d, haus) : bau.tank ? voll : { ...voll, dreiWege: 0, wwThermW: 0, heizThermW: voll.heizThermW || voll.wwThermW, heizElektrW: voll.heizElektrW || voll.wwElektrW, wwIst: null, wwObenC: null, wwUntenC: null, wwSpeicherKwh: null }, b = betrieb(w, true);
+  const waehle = (x: string) => aendere(WP[x] ? { ...WP[x][1], kessel: null } : { kessel: { art: x as KesselArt, brennwert: true, kombi: false, direkt: false } });
+  const feld = (label: string, wert: string, opt: Array<[string, string]>, set: (x: string) => void) => <label style={{ display: "grid", gap: 4 }}><span className="ui-neben">{label}</span><select className="ui-auswahl" aria-label={label} value={wert} onChange={(e) => set(e.target.value)}>{opt.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>;
+  const haken = (label: string, an: boolean, set: (x: boolean) => void, aus = false) => <label style={{ display: "flex", gap: 8, alignItems: "center", opacity: aus ? 0.5 : 1 }}><input type="checkbox" checked={an} disabled={aus} onChange={(e) => set(e.target.checked)} />{label}</label>;
+  if (tag) return <><Hinweisbox>Vorführung mit einem erfundenen Haus, nicht deine Anlage.</Hinweisbox><GasheizungVorfuehrung bau={bau} onEnde={() => setTag(false)} /></>;
+  return <>
+    <Hinweisbox>Vorführung mit Beispielwerten, nicht deine Anlage. Stelle dir zusammen, was du sehen willst. Gespeichert wird nichts.</Hinweisbox>
+    <Karte titel="Zusammenstellen" rechts={<>{kb?.art === "gas" && <button type="button" className="ui-btn" onClick={() => setTag(true)}>Ganzer Tag</button>}<button type="button" className="ui-btn" onClick={onEnde}>Vorführung beenden</button></>}>
+      <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))" }}>
+        <label style={{ display: "grid", gap: 4 }}><span className="ui-neben">Wärmeerzeuger</span><select className="ui-auswahl" aria-label="Wärmeerzeuger" value={wahlVon(bau)} onChange={(e) => waehle(e.target.value)}>
+          <optgroup label="Wärmepumpe">{Object.entries(WP).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</optgroup>
+          <optgroup label="Andere">{Object.entries(STOFF).map(([k, x]) => <option key={k} value={k}>{x.geraet}</option>)}</optgroup></select></label>
+        {feld("Warmwasser", bau.tank ? "tank" : kb?.kombi ? "kombi" : "ohne", [["tank", "Speicher"], ...(hatKombi ? [["kombi", "Kombitherme, ohne Speicher"] as [string, string]] : []), ["ohne", "nicht über die Heizung"]], (x) => aendere({ tank: x === "tank", ...(kb ? { kessel: { ...kb, kombi: x === "kombi" } } : {}) }))}
+        {feld("Wärmeabgabe", bau.uebergabe ?? "fussboden", Object.entries(UEBERGABE), (x) => aendere({ uebergabe: x }))}
+        {feld("Puffer", bau.puffer?.einbindung ?? "", [["", "keiner"], ["ruecklauf", "klein, im Rücklauf"], ["vorlauf", "im Vorlauf"], ["parallel", "trennt Erzeuger und Heizkreise"]], (x) => aendere({ puffer: x ? { einbindung: x as "parallel", liter: x === "ruecklauf" ? 50 : 200 } : null }))}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 22px", marginTop: 14 }}>
+        {haken("Solarthermie", bau.solar, (x) => aendere({ solar: x }), !bau.tank)}{haken("Heizstab im Speicher", bau.heizstab, (x) => aendere({ heizstab: x }), !bau.tank)}{haken("Einzelraumregelung", bau.raumregelung !== "keine", (x) => aendere({ raumregelung: x ? "einzelraum" : "keine" }))}
+        {hatKombi && kb && haken("Brennwertgerät", kb.brennwert, (x) => aendere({ kessel: { ...kb, brennwert: x } }))}{kb?.art === "fernwaerme" && haken("mit Wärmetauscher", !kb.direkt, (x) => aendere({ kessel: { ...kb, direkt: !x } }))}
+      </div>
+    </Karte>
+    <Kennzahlen>
+      <Kennzahl label="Betrieb" wert={b.modus === "Standby" ? "Pause" : b.modus} />
+      {d ? <Kennzahl label={STOFF[kb!.art].kurz} wert={nf(d.kw ?? 0, 1)} einheit="kW" /> : <Kennzahl label="COP jetzt" wert={b.cop != null ? nf(b.cop, 1) : "–"} />}
+      {b.thermW != null && <Kennzahl label={b.kuehlen ? "Kälte" : "Wärme"} wert={f(b.thermW, 0)} einheit="W" />}
+      {!d && <Kennzahl label="Strom" wert={f(b.elektrW, 0)} einheit="W" />}
+    </Kennzahlen>
+    <HausKarte bau={bau} w={w} ww={null} raeume={raeume} kessel={d ?? undefined} info={ERKLAERUNG[v] ? <p>{ERKLAERUNG[v]}</p> : undefined} />
+  </>;
+}

@@ -6,25 +6,37 @@
 
 export type Lage = "oben" | "mitte" | "unten" | "ganz";
 export interface Tauscher { lage: Lage; typ: "wendel" | "direkt" | "schicht" | "extern"; von: "wp" | "solar" | "kessel" | null }
+// Alles außer Wärmepumpen: Kessel, Fernwärmestation, BHKW
+export type KesselArt = "gas" | "fluessiggas" | "oel" | "pellets" | "scheitholz" | "hackschnitzel" | "fernwaerme" | "bhkw";
+export interface KesselBau { art: KesselArt; brennwert: boolean; kombi: boolean; direkt: boolean } // kombi: Warmwasser ohne Speicher, direkt: Fernwärme ohne Wärmetauscher
 export interface WpBau {
+  kessel?: KesselBau | null; // fehlt bei Wärmepumpen
   quelle: string | null; bauform: string | null;
   solar: boolean; heizstab: boolean; tank: boolean; tankArt: string | null; tauscher: Tauscher[];
   puffer: { einbindung: "parallel" | "vorlauf" | "ruecklauf"; liter: number | null } | null;
   uebergabe: string | null; raumregelung: "keine" | "thermostat" | "einzelraum";
 }
-export type Variante = "mono" | "innen" | "split" | "hydro" | "erde";
+export type Variante = "kessel" | "mono" | "innen" | "split" | "hydro" | "erde";
 export const VOLL: WpBau = { quelle: "luft", bauform: "mono_aussen", solar: true, heizstab: true, tank: true, tankArt: "trinkwasser", tauscher: [{ lage: "oben", typ: "wendel", von: "wp" }, { lage: "unten", typ: "wendel", von: "solar" }], puffer: null, uebergabe: "fussboden", raumregelung: "keine" };
 
 const ERDE = ["sole", "wasser", "nahwaerme"];
-export function variante(b: Pick<WpBau, "quelle" | "bauform">): Variante {
+export function variante(b: Pick<WpBau, "quelle" | "bauform" | "kessel">): Variante {
+  if (b.kessel) return "kessel";
   if (ERDE.includes(b.quelle ?? "")) return "erde"; // steht im Haus, draußen liegt nur die Quelle
   if (b.quelle === "abluft" || b.bauform === "mono_innen") return "innen";
   return b.bauform === "split" || b.bauform === "multisplit" ? "split" : b.bauform === "hydrosplit" ? "hydro" : "mono";
 }
-export const NAME: Record<Variante, string> = { mono: "Monoblock", innen: "Monoblock innen", split: "Split", hydro: "Hydrosplit", erde: "Sole" };
+export const STOFF: Record<KesselArt, { l: string; kurz: string; geraet: string; kreis: string }> = {
+  gas: { l: "Erdgas", kurz: "Gas", geraet: "Gasheizung", kreis: "Kessel" }, fluessiggas: { l: "Flüssiggas", kurz: "Flüssiggas", geraet: "Flüssiggasheizung", kreis: "Kessel" }, oel: { l: "Heizöl", kurz: "Öl", geraet: "Ölheizung", kreis: "Kessel" },
+  pellets: { l: "Pellets", kurz: "Pellets", geraet: "Pelletkessel", kreis: "Kessel" }, scheitholz: { l: "Scheitholz", kurz: "Scheitholz", geraet: "Scheitholzkessel", kreis: "Kessel" }, hackschnitzel: { l: "Hackschnitzel", kurz: "Hackschnitzel", geraet: "Hackschnitzelkessel", kreis: "Kessel" },
+  fernwaerme: { l: "Fernwärme", kurz: "Fernwärme", geraet: "Fernwärmestation", kreis: "Netz" }, bhkw: { l: "Brennstoff", kurz: "BHKW", geraet: "BHKW", kreis: "BHKW" },
+};
+export const istStoff = (x: string): x is KesselArt => x in STOFF;
+export const NAME: Record<Variante, string> = { kessel: "Kessel", mono: "Monoblock", innen: "Monoblock innen", split: "Split", hydro: "Hydrosplit", erde: "Sole" };
 export const QUELLE: Record<string, string> = { luft: "Außenluft", sole: "Erdreich", wasser: "Grundwasser", abluft: "Abluft", nahwaerme: "Kalte Nahwärme" };
 export const UEBERGABE: Record<string, string> = { fussboden: "Fußbodenheizung", heizkoerper: "Heizkörper", wand: "Wandheizung", decke: "Deckenheizung", konvektor: "Gebläsekonvektoren", bauteil: "Betonkern", gemischt: "Fußboden und Heizkörper" };
 export const ERKLAERUNG: Record<Variante, string> = {
+  kessel: "",
   mono: "Links steht die Außeneinheit mit dem ganzen Kältekreis, ins Haus führt nur Heizwasser.",
   innen: "Der ganze Kältekreis steht im Haus.",
   split: "Links steht die Außeneinheit mit Verdampfer und Verdichter. Das Kältemittel führt ins Haus, erst dort geht die Wärme an das Heizwasser über.",
@@ -32,12 +44,20 @@ export const ERKLAERUNG: Record<Variante, string> = {
   erde: "Der ganze Kältekreis steht im Haus. Die Wärme kommt über den Kreis links aus dem Boden, deshalb gibt es weder Lüfter noch Abtauen.",
 };
 
+// Hält eine frei zusammengestellte Anlage stimmig: Ohne Speicher gibt es weder Heizstab noch Solarthermie, ein einzelner
+// Wärmetauscher nimmt die ganze Höhe ein, und nur Gas- und Ölgeräte machen Warmwasser im Durchlauf.
+export function stimmig(b: WpBau): WpBau {
+  const kombi = !!b.kessel?.kombi && !b.tank && ["gas", "fluessiggas", "oel"].includes(b.kessel.art), solar = b.solar && b.tank;
+  return { ...b, solar, heizstab: b.heizstab && b.tank, tankArt: b.tank ? b.tankArt ?? "trinkwasser" : null, ...(b.kessel ? { kessel: { ...b.kessel, kombi } } : {}),
+    tauscher: !b.tank ? [] : solar ? [{ lage: "oben", typ: "wendel", von: "wp" }, { lage: "unten", typ: "wendel", von: "solar" }] : [{ lage: "ganz", typ: "wendel", von: "wp" }] };
+}
+
 // Maße der Zeichnung. `hx` ist die linke Kante des Wärmetauschers zum Heizwasser, `wand` die linke Hauswand,
 // `traufe` die Höhe, auf der das Dach beginnt, `rueck` die Steigleitung des Rücklaufs, `raum` der Platz für die Räume.
 export interface Mass { v: Variante; hx: number; pumpe: number; wand: number; traufe: number; rueck: number; aussen: [number, number] | null; innen: [number, number] | null; raum: [number, number]; links: number }
 export function mass(b: WpBau): Mass {
-  const v = variante(b), rechts = b.tank ? 1008 : 1226;
-  const m = { mono: { hx: 430, pumpe: 516, wand: 624, traufe: 186, rueck: 636, aussen: [44, 576], innen: null, l: 722, links: 0 },
+  const v = variante(b), rechts = b.tank ? 1008 : b.kessel?.kombi ? 1066 : 1226;
+  const m = { kessel: { hx: 384, pumpe: 516, wand: 116, traufe: 90, rueck: 638, aussen: null, innen: [134, 626], l: 722, links: 0 }, mono: { hx: 430, pumpe: 516, wand: 624, traufe: 186, rueck: 636, aussen: [44, 576], innen: null, l: 722, links: 0 },
     innen: { hx: 430, pumpe: 516, wand: 48, traufe: 90, rueck: 638, aussen: null, innen: [62, 626], l: 722, links: b.quelle === "abluft" ? 0 : -70 },
     split: { hx: 500, pumpe: 604, wand: 448, traufe: 90, rueck: 672, aussen: [44, 430], innen: [460, 658], l: 722, links: 0 },
     hydro: { hx: 414, pumpe: 616, wand: 542, traufe: 90, rueck: 672, aussen: [44, 530], innen: [562, 752], l: 764, links: 0 },

@@ -31,7 +31,7 @@ export const SEITEN: Record<string, { da: (a: Ausstattung) => boolean; wann: str
   stromerzeugung: { da: (a) => a.pv, wann: "mit einer PV-Anlage" }, boersenstrompreis: { da: (a) => a.netz && (a.dynamisch || a.pv), wann: "mit einem Börsenpreis-Tarif oder einer PV-Anlage" }, marstek: { da: (a) => a.speicher, wann: "mit einem Speicher" },
   energysharing: { da: (a) => a.abnehmer, wann: "mit einer Quelle „Abnehmer nach § 42c“" }, smgw: { da: (a) => a.smgw, wann: "mit einem Smart Meter Gateway" },
   // Das Innere eines Geräts. Das einfache Bild aller Erzeuger ersetzt das Wärmeschema, sobald die Anlage bestätigt ist.
-  "wp-energiefluss": { da: (a) => a.wpBild || a.kesselbild || (a.waerme && !a.anlage), wann: "mit einer Wärmepumpe, die Vorlauf, Rücklauf, Verdichter oder Heizleistung meldet, oder einer Gasheizung mit Vorlauf, Rücklauf oder Modulation" },
+  "wp-energiefluss": { da: (a) => a.wpBild || a.kesselbild || (a.waerme && !a.anlage), wann: "mit einer Wärmepumpe, die Vorlauf, Rücklauf, Verdichter oder Heizleistung meldet, oder einem Kessel, Fernwärmeanschluss oder BHKW mit Vorlauf, Rücklauf oder Modulation" },
   // Eine Warmwasser-Wärmepumpe an einer Messsteckdose liefert dafür zu wenig.
   "wp-monitoring": { da: (a) => a.wpWerte, wann: "mit einer Wärmepumpe" }, "wp-messwertverlauf": { da: (a) => a.wpWerte, wann: "mit einer Wärmepumpe" }, "wp-steuerung": { da: (a) => a.heishamon, wann: "mit einer Wärmepumpe an HeishaMon" }, "wp-fahrplan": { da: (a) => a.heishamon, wann: "mit einer Wärmepumpe an HeishaMon" },
   waermeschema: { da: (a) => a.anlage && a.waerme, wann: "sobald deine Anlage bestätigt ist" }, stromschema: { da: (a) => a.anlage && a.netz, wann: "sobald deine Anlage bestätigt ist" },

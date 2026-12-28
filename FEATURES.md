@@ -367,7 +367,8 @@ Hardware verifiziert werden.
 - Wasserzähler in der Abfrage und im Wärmeschema
 - Räume aus der Raumliste, Homematic, Hue und Home Assistant übernehmen, mit Thermostaten, Fühlern und Stellventilen
 - Temperatur, Sollwert und Ventilöffnung je Raum im Wärmeschema und in den Liveansichten von Wärmepumpe und Gasheizung
-- Liveansicht der Wärmepumpe passend zur Anlage: Monoblock, Split, Hydrosplit, Sole, Grundwasser, kalte Nahwärme, mit Wärmetauschern, Puffer, Heizflächen und Räumen
+- Liveansicht passend zur Anlage: Wärmepumpe als Monoblock, Split, Hydrosplit, mit Sole, Grundwasser oder kalter Nahwärme, Gas- und Ölkessel, Kombitherme, Pellets, Scheitholz, Hackschnitzel, Fernwärme, BHKW
+- Jeder Wärmeerzeuger kombinierbar mit Speicher, Solarthermie, Heizstab, Puffer, Heizflächen und Räumen, zum Ausprobieren als Baukasten in der Vorführung
 - Einzelne Werte aus Home Assistant als Ergänzung zu Geräten mit eigener Anbindung (HeishaMon, HTTP, MQTT)
 - Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Verbindungen bringen Rolle und Gerätetyp mit
 

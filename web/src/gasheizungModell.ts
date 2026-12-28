@@ -30,12 +30,12 @@ export function kesselWerte(werte: Messwert[]): KesselWerte {
 export const GASE = { gas: { hsHi: 1.108, taupunkt: 55 }, fluessiggas: { hsHi: 1.086, taupunkt: 51 } } as const;
 export type Gas = keyof typeof GASE;
 export const istGas = (art: string): art is Gas => art === "gas" || art === "fluessiggas";
-// Der erste Gaskessel, der mehr als nur seinen Verbrauch meldet. Für ihn gibt es das ausführliche Schema. Schätzt FLUX den
+// Der erste Kessel oder Fernwärmeanschluss, der mehr als nur seinen Verbrauch meldet. Für ihn gibt es das ausführliche Schema. Schätzt FLUX den
 // Verbrauch aus dem Brenner, steht dessen Messwert nicht bei den übrigen.
 interface Meldung { art: string; brennerwert?: Messwert | null; werte?: Messwert[] }
 // „Leistung des Brenners“ hat der Nutzer bei der Quelle gewählt. Ob das ein Zustand oder ein Anteil ist, sagt der Wert selbst.
 export const alleWerte = (k: Meldung): Messwert[] => { const b = k.brennerwert, z: Zweck | undefined = !b ? undefined : typeof b.value === "boolean" ? "brenner" : b.unit === "%" ? "modulation" : undefined; return [...(b ? [{ ...b, zweck: z }] : []), ...(k.werte ?? [])]; };
-export const gasKessel = <T extends Meldung>(l: T[]): (T & { art: Gas }) | undefined => l.find((k): k is T & { art: Gas } => { const w = kesselWerte(alleWerte(k)); return istGas(k.art) && (w.vorlauf != null || w.ruecklauf != null || w.modulation != null); });
+export const bildKessel = <T extends Meldung>(l: T[]): T | undefined => l.find((k) => { const w = kesselWerte(alleWerte(k)); return (w.vorlauf != null || w.ruecklauf != null || w.modulation != null); });
 const TROCKEN = 0.97, VOLL = 30, L_JE_KWH = 0.16; // höchstens 0,16 l Kondensat je kWh Heizwert
 const klemm = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
@@ -69,8 +69,9 @@ export function rechne(w: KesselWerte, kw: number | null, gas: Gas = "gas", b: B
   };
 }
 
-// Räume gleichmäßig auf Zeilen verteilen. Wie viel Wasser durch welchen Heizkörper fließt, bleibt offen: Ventile öffnen
-// nicht linear, und niemand misst es.
-export function zeilen<T>(l: T[], jeZeile = 5): T[][] {
-  const n = Math.ceil(l.length / jeZeile), out: T[][] = []; for (let i = 0, ab = 0; i < n; i++) { const k = Math.ceil((l.length - ab) / (n - i)); out.push(l.slice(ab, ab + k)); ab += k; } return out;
+// Für alles außer Gas gibt es keine Schätzung des Wirkungsgrads. Fernwärme zählt die Wärme selbst.
+export function rechneFuer(art: string, w: KesselWerte, kw: number | null, b: Brenner = {}): Rechnung {
+  if (istGas(art)) return rechne(w, kw, art, b);
+  const r = rechne(w, kw, "gas", b), nutzKw = art === "fernwaerme" && (kw ?? 0) > 0 ? kw : null;
+  return { ...r, kond: null, etaHi: null, etaHs: null, dampfKw: null, abgasKw: null, kondensatLh: null, nutzKw, literMin: nutzKw != null && r.spreizung != null && r.spreizung >= 3 ? (nutzKw / (1.163 * r.spreizung)) * (1000 / 60) : null };
 }

@@ -283,7 +283,7 @@ export interface SourceStatus {
   wwArt?: string; // Warmwassererzeuger, falls ausdrücklich gewählt
   mitWarmwasser?: boolean; // Brennstoffzähler, der Warmwasserbetrieb meldet
   mitWpBild?: boolean; // Wärmepumpe mit Werten aus dem Inneren, etwa Vorlauf oder Verdichter
-  mitKesselbild?: boolean; // Gasheizung mit Vorlauf, Rücklauf oder Modulation
+  mitKesselbild?: boolean; // Kessel, Fernwärme oder BHKW mit Vorlauf, Rücklauf oder Modulation, dafür gibt es ein Detailbild
   inAnlage?: boolean; // gehört zu einem Gerät in Betrieb in der bestätigten Anlage
   icon?: string; // optionales benutzerdefiniertes Icon (Emoji)
   lastSuccess: number | null; // Unix-ms des letzten erfolgreichen Lesens

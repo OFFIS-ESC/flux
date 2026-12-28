@@ -2,31 +2,40 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { nf } from "./chartUtils";
-import { GASE, kesselWerte, rechne, wirkungsgradHi, type Gas, type Messwert, type Raum } from "./gasheizungModell";
-import { GasheizungSchema, wasserFarbe } from "./GasheizungSchema";
+import { GASE, istGas, kesselWerte, rechne, rechneFuer, wirkungsgradHi, type Gas, type Messwert, type Raum } from "./gasheizungModell";
+import { Schmal, wasserFarbe } from "./GasheizungSchema";
+import { HausKarte } from "./HausKarte";
+import type { KesselDaten } from "./KesselBild";
+import { hausWerte, type Werte, type WwAnlage } from "./WpSchema";
+import { STOFF, istStoff, stimmig, VOLL, type WpBau } from "./wpBau";
 import { Karte, Kennzahl, Kennzahlen } from "./ui/Bausteine";
 import { useMasse } from "./ui/Diagramm";
 import { ROHR_FARBEN } from "./ui/farben";
 
-export interface GasDaten { label: string; art: Gas; brennwert?: boolean; nullIstMin?: boolean; nennKw?: number | null; minKw?: number | null; kw: number | null; heuteKosten: number | null; machtWw?: boolean | null; heizung: boolean; warmwasser: boolean; werte: Messwert[]; aussen: number | null; raum: number | null; speicher: number | null; raeume: Raum[] }
+export interface GasDaten { label: string; art: string; bau?: WpBau; stromW?: number | null; haus?: Partial<Werte>; ww?: WwAnlage | null; brennwert?: boolean; nullIstMin?: boolean; nennKw?: number | null; minKw?: number | null; kw: number | null; heuteKosten: number | null; machtWw?: boolean | null; heizung: boolean; warmwasser: boolean; werte: Messwert[]; aussen: number | null; raum: number | null; speicher: number | null; raeume: Raum[] }
 
-// Gasheizung mit Temperaturen vom Kessel: Schema und Brennwertnutzung.
+// Fassung fürs Handy: der Kessel von innen, die Räume stehen darunter.
+export const GasheizungSchmal = ({ d, bau, raum, speicher }: { d: KesselDaten; bau: WpBau; raum: number | null; speicher: number | null }) =>
+  <Schmal d={{ ...d, w: { ...d.w, warmwasser: d.w.warmwasser ?? speicher }, raeume: [], raum, mitWw: bau.tank || !!bau.kessel?.kombi, mitHeizung: true, brennwert: bau.kessel?.brennwert !== false, oel: bau.kessel?.art === "oel" }} />;
+
+// Kessel, Fernwärmestation oder BHKW mit eigenen Temperaturen: Detailbild und bei Gas die Brennwertnutzung.
 export function Gasheizung({ d, demo = false, onVorfuehrung }: { d: GasDaten; demo?: boolean; onVorfuehrung?: () => void }) {
-  const brennwert = d.brennwert !== false, e = kesselWerte(d.werte), w = { ...e, aussen: e.aussen ?? d.aussen, warmwasser: e.warmwasser ?? d.speicher, machtWw: d.machtWw ?? e.machtWw }, r = rechne(w, d.kw, d.art, d);
+  const art = d.bau?.kessel?.art ?? (istStoff(d.art) ? d.art : "gas"), gas = istGas(art), brennwert = (d.bau?.kessel?.brennwert ?? d.brennwert) !== false && gas, e = kesselWerte(d.werte), w = { ...e, aussen: e.aussen ?? d.aussen, warmwasser: e.warmwasser ?? d.speicher, machtWw: d.machtWw ?? e.machtWw }, r = rechneFuer(art, w, d.kw, d);
   const mittel = d.raeume.map((x) => x.ist).filter((x): x is number => x != null), raum = mittel.length ? mittel.reduce((a, b) => a + b, 0) / mittel.length : d.raum;
+  const kessel: KesselDaten = { label: d.label, kw: d.kw, heuteKosten: d.heuteKosten, stromW: d.stromW, w, r };
+  const bau: WpBau = d.bau ?? { ...stimmig({ ...VOLL, solar: false, heizstab: false, tank: d.warmwasser || w.warmwasser != null, uebergabe: "heizkoerper" }), kessel: { art, brennwert: d.brennwert !== false, kombi: false, direkt: false } };
   return <>
     <Kennzahlen>
-      <Kennzahl label="Betrieb" wert={{ heizen: "Heizen", warmwasser: "Warmwasser", pumpe: "Pumpe läuft", aus: "Aus", unbekannt: "–" }[r.betrieb]} neben={r.betrieb === "pumpe" ? "Brenner aus" : r.an && w.modulation != null ? `Modulation ${nf(w.modulation, 0)} %${d.nullIstMin && w.modulation < 0.5 ? ", kleinste Stufe" : ""}` : undefined} />
-      <Kennzahl label="Gas" wert={d.kw != null ? nf(d.kw, 1) : "–"} einheit="kW" neben={w.brenner === false && (d.kw ?? 0) > 0 ? "laut Zähler, der Brenner ist aus" : d.heuteKosten != null ? `heute ${nf(d.heuteKosten, 2)} €` : undefined} />
+      <Kennzahl label="Betrieb" wert={{ heizen: "Heizen", warmwasser: "Warmwasser", pumpe: "Pumpe läuft", aus: "Aus", unbekannt: "–" }[r.betrieb]} neben={r.betrieb === "pumpe" ? (art === "fernwaerme" ? undefined : "Brenner aus") : r.an && w.modulation != null ? `Modulation ${nf(w.modulation, 0)} %${d.nullIstMin && w.modulation < 0.5 ? ", kleinste Stufe" : ""}` : undefined} />
+      <Kennzahl label={STOFF[art].kurz} wert={d.kw != null ? nf(d.kw, 1) : "–"} einheit="kW" neben={w.brenner === false && (d.kw ?? 0) > 0 ? "laut Zähler, der Brenner ist aus" : d.heuteKosten != null ? `heute ${nf(d.heuteKosten, 2)} €` : undefined} />
       {brennwert && <Kennzahl label="Wirkungsgrad" wert={r.etaHs != null ? nf(r.etaHs * 100, 0) : "–"} einheit="%" neben={r.etaHi != null ? `geschätzt, ${nf(r.etaHi * 100, 0)} % vom Heizwert` : "nur bei laufendem Brenner"} />}
       <Kennzahl label="Spreizung" wert={r.spreizung != null && r.betrieb !== "aus" ? nf(r.spreizung, 1) : "–"} einheit="K" neben={r.literMin != null ? `rund ${nf(r.literMin, 0)} l/min` : undefined} />
     </Kennzahlen>
-    <Karte titel="Anlage" rechts={onVorfuehrung && <button type="button" className="ui-btn" onClick={onVorfuehrung}>{demo ? "Vorführung beenden" : "Vorführung"}</button>}
-      info={<><p>Prinzipbild, kein Schnitt durch dein Gerät. Die Farbe des Wassers folgt seiner Temperatur, die Flamme der Leistung. Je tiefer der Rücklauf unter dem Taupunkt des Abgases liegt, desto mehr Wasserdampf kondensiert unten im Wärmetauscher.</p><p>Wirkungsgrad, Kondensat und Wassermenge sind aus Gas und Temperaturen geschätzt.</p><p>Die Räume stammen von den Thermostaten deiner Quellen. Die Prozentzahl ist die Öffnung, die das Ventil meldet, nicht die Wassermenge: Ventile öffnen nicht linear. Grün umrandet ist das am weitesten geöffnete.</p></>}>
-      <GasheizungSchema d={{ label: d.label, kw: d.kw, heuteKosten: d.heuteKosten, w, r, raeume: d.raeume, raum, mitWw: d.warmwasser || w.warmwasser != null, mitHeizung: d.heizung, brennwert }} />
-    </Karte>
+    <HausKarte bau={bau} kessel={kessel} ww={d.ww ?? null} raeume={d.raeume} w={hausWerte(kessel, { raum, wwObenC: d.speicher, ...d.haus })}
+      rechts={onVorfuehrung && <button type="button" className="ui-btn" onClick={onVorfuehrung}>{demo ? "Vorführung beenden" : "Vorführung"}</button>}
+      info={<><p>Prinzipbild, kein Schnitt durch dein Gerät. Links steht der Wärmeerzeuger, rechts das Haus, so wie es unter <a href="#/anlage">Anlage</a> eingetragen ist. Die Flamme folgt der Leistung.{brennwert && " Je tiefer der Rücklauf unter dem Taupunkt des Abgases liegt, desto mehr Wasserdampf kondensiert unten im Wärmetauscher."}</p>{gas && <p>Wirkungsgrad, Kondensat und Wassermenge sind aus Gas und Temperaturen geschätzt.</p>}<p>Die Prozentzahl bei den Räumen ist die Öffnung, die das Ventil meldet, nicht die Wassermenge: Ventile öffnen nicht linear.</p></>} />
     {brennwert && w.ruecklauf != null && <div className="ui-spalten">
-      <Karte titel="Wie gut wird der Brennwert genutzt?" info={<><p>Unterhalb des Taupunkts ({GASE[d.art].taupunkt} °C) gibt der Wasserdampf im Abgas seine Wärme ab. Angenommen sind {nf(97, 0)} % vom Heizwert ohne Kondensation und die volle Ausbeute ab 30 °C Rücklauf, dazwischen eine Gerade. Echte Geräte bleiben meist etwas darunter.</p><p>Die Wärmebilanz rechnet dagegen mit dem Nutzungsgrad, der bei der Quelle eingetragen ist.</p></>}><Kennlinie gas={d.art} t={w.ruecklauf} an={r.an || r.betrieb === "unbekannt"} /></Karte>
+      <Karte titel="Wie gut wird der Brennwert genutzt?" info={<><p>Unterhalb des Taupunkts ({GASE[art as Gas].taupunkt} °C) gibt der Wasserdampf im Abgas seine Wärme ab. Angenommen sind {nf(97, 0)} % vom Heizwert ohne Kondensation und die volle Ausbeute ab 30 °C Rücklauf, dazwischen eine Gerade. Echte Geräte bleiben meist etwas darunter.</p><p>Die Wärmebilanz rechnet dagegen mit dem Nutzungsgrad, der bei der Quelle eingetragen ist.</p></>}><Kennlinie gas={art as Gas} t={w.ruecklauf} an={r.an || r.betrieb === "unbekannt"} /></Karte>
       <Karte titel="Wohin geht das Gas?"><Bilanz r={r} kw={d.kw} /></Karte>
     </div>}
   </>;

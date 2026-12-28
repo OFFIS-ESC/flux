@@ -6,13 +6,14 @@ import { DEMO_SCHRITT, demoTag } from "./gasheizungDemo";
 import { Gasheizung, type GasDaten } from "./GasheizungKarten";
 import type { Messwert } from "./gasheizungModell";
 import type { Zweck } from "./quellenModell";
+import type { WpBau } from "./wpBau";
 import { Karte, Symbol, Umschalter } from "./ui/Bausteine";
 import { ZeitDiagramm } from "./ui/Diagramm";
 import { ROHR_FARBEN, WAERME_FARBEN, WP_FARBEN } from "./ui/farben";
 
 // Ein erfundener Wintertag mit Gasheizung im Zeitraffer. Gespeichert wird dabei nichts.
 const MIN = 60_000, zahl = (l: Messwert[], n: Zweck) => { const v = l.find((x) => x.zweck === n)?.value; return typeof v === "number" ? v : null; }, an = (l: Messwert[], n: Zweck) => l.find((x) => x.zweck === n)?.value === true;
-export function GasheizungVorfuehrung({ onEnde }: { onEnde?: () => void }) {
+export function GasheizungVorfuehrung({ onEnde, bau }: { onEnde?: () => void; bau?: WpBau }) {
   const tag = useMemo(demoTag, []), N = tag.length - 1, start = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }, []);
   const stellen = useMemo(() => { const ab = (h: number, f: (i: number) => boolean) => Math.max(0, tag.findIndex((_, i) => i >= (h * 60) / DEMO_SCHRITT && f(i))), ww = ab(6, (i) => an(tag[i].werte, "wwBetrieb")); return [["Nacht", ab(2, () => true)], ["Aufheizen", ab(6.5, (i) => an(tag[i].werte, "brenner") && !an(tag[i].werte, "wwBetrieb"))], ["Mittag", ab(11.5, (i) => an(tag[i].werte, "brenner"))], ["Warmwasser", Math.min(N, ab(ww * DEMO_SCHRITT / 60, () => true) + 5)]] as Array<[string, number]>; }, [tag, N]);
   const [p, setP] = useState(stellen[1][1]), [laeuft, setLaeuft] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches), [tempo, setTempo] = useState(2), t = useRef(tempo); t.current = tempo;
@@ -20,7 +21,7 @@ export function GasheizungVorfuehrung({ onEnde }: { onEnde?: () => void }) {
   const gehe = (i: number) => { setLaeuft(false); setP(Math.max(0, Math.min(N, i))); }, jetzt = start + p * DEMO_SCHRITT * MIN;
   // Zwischen zwei Schritten liegt eine Gerade, Schaltzustände gelten bis zum nächsten.
   const i = Math.floor(p), a = tag[i], b = tag[Math.min(N, i + 1)], m = (x: number, y: number) => x + (y - x) * (p - i);
-  const d: GasDaten = { label: "Gas-Brennwertheizung", art: "gas", nullIstMin: true, kw: m(a.kw, b.kw), heuteKosten: null, heizung: true, warmwasser: true, aussen: m(a.aussen, b.aussen), raum: null, speicher: null, raeume: a.raeume.map((r, k) => ({ ...r, ist: m(r.ist!, b.raeume[k].ist!) })), werte: a.werte.map((x) => { const y = zahl(b.werte, x.zweck!); return typeof x.value === "number" && y != null && x.unit === "°C" ? { ...x, value: m(x.value, y) } : x; }) };
+  const d: GasDaten = { label: "Gas-Brennwertheizung", art: "gas", nullIstMin: true, kw: m(a.kw, b.kw), heuteKosten: null, heizung: true, warmwasser: true, aussen: m(a.aussen, b.aussen), raum: null, speicher: null, bau, raeume: a.raeume.map((r, k) => ({ ...r, ist: m(r.ist!, b.raeume[k].ist!) })), werte: a.werte.map((x) => { const y = zahl(b.werte, x.zweck!); return typeof x.value === "number" && y != null && x.unit === "°C" ? { ...x, value: m(x.value, y) } : x; }) };
   const linien = useMemo(() => { const l = (id: string, label: string, farbe: string, f: (x: (typeof tag)[number]) => number | null) => ({ id, label, farbe, punkte: tag.flatMap((x, k): Array<[number, number]> => { const v = f(x); return v == null || k % 2 ? [] : [[start + k * DEMO_SCHRITT * MIN, v]]; }) }); return [l("vl", "Vorlauf", ROHR_FARBEN.warm, (x) => zahl(x.werte, "vorlauf")), l("rl", "Rücklauf", ROHR_FARBEN.kalt, (x) => zahl(x.werte, "ruecklauf")), l("ww", "Warmwasser", WP_FARBEN.warmwasserText, (x) => zahl(x.werte, "wwTemperatur")), l("au", "Außen", WAERME_FARBEN.sonstig, (x) => x.aussen)]; }, [tag, start]);
   return <>
     <Karte><div className="ui-stapel">

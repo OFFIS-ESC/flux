@@ -6,7 +6,7 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { demoTag } from "../../web/src/gasheizungDemo.js";
-import { LEER, kesselWerte, gasKessel, kondensation, rechne, wirkungsgradHi, zeilen } from "../../web/src/gasheizungModell.js";
+import { LEER, bildKessel, kesselWerte, kondensation, rechne, rechneFuer, wirkungsgradHi } from "../../web/src/gasheizungModell.js";
 const db = await import("../src/db.js"), C = await import("../src/ccu.js"), P = await import("../src/poller.js"), { heizRaeume } = await import("../src/raeume.js"), { kesselZweck } = await import("../src/homeassistant/geraetearten.js"); after(() => { P.setSources([]); db.schliesse(); });
 const w = (label: string, value: number | boolean | string, unit = "°C", zweck?: any) => ({ label, value, unit, ...(zweck ? { zweck } : {}) }), nahe = (a: number | null, b: number, d = 0.01) => assert.ok(a != null && Math.abs(a - b) < d, `${a} statt ${b}`);
 
@@ -34,11 +34,14 @@ test("Ohne Messwert keine Zahl, und ob der Brenner läuft, sagt nicht die Modula
   assert.equal(rechne({ ...LEER, brenner: true, machtWw: true }, 12).betrieb, "warmwasser");
   const last = (modulation: number, kw: number | null, x = {}) => Math.round(rechne({ ...LEER, brenner: true, modulation }, kw, "gas", { nennKw: 20, minKw: 5, ...x }).last * 100); assert.deepEqual([last(1, 0), last(50, 0), last(0, 0, { nullIstMin: true }), last(50, 0, { nullIstMin: true }), last(1, 1), last(1, 15)], [25, 50, 25, 63, 25, 75], "die Flamme geht nie unter die kleinste Leistung");
 });
-test("Eine eigene Ansicht gibt es für den ersten Gaskessel mit Temperaturen oder Modulation", () => {
-  const vl = [w("Vorlauf", 45, "°C", "vorlauf")], l = [{ id: "nur", art: "gas", werte: [w("Druck", 1.5, "bar")] }, { id: "oel", art: "oel", werte: vl }, { id: "a", art: "fluessiggas", werte: vl }, { id: "b", art: "gas", werte: vl }];
-  assert.equal(gasKessel(l)?.id, "a"); assert.equal(gasKessel(l.slice(0, 2)), undefined); assert.equal(gasKessel([{ id: "m", art: "gas", brennerwert: w("Modulation", 0, "%") }])?.id, "m");
+test("Ein Detailbild gibt es für den ersten Kessel mit Temperaturen oder Modulation, gleich mit welchem Brennstoff", () => {
+  const vl = [w("Vorlauf", 45, "°C", "vorlauf")], l = [{ id: "nur", art: "gas", werte: [w("Druck", 1.5, "bar")] }, { id: "oel", art: "oel", werte: vl }, { id: "a", art: "gas", werte: vl }];
+  assert.equal(bildKessel(l)?.id, "oel"); assert.equal(bildKessel(l.slice(0, 1)), undefined); assert.equal(bildKessel([{ id: "m", art: "pellets", brennerwert: w("Modulation", 0, "%") }])?.id, "m");
 });
-test("Räume gleichmäßig auf Zeilen verteilen", () => { const n = (k: number) => zeilen(Array.from({ length: k }, (_, i) => i)).map((l) => l.length); assert.deepEqual([n(0), n(1), n(5), n(6), n(11), n(12)], [[], [1], [5], [3, 3], [4, 4, 3], [4, 4, 4]]); });
+test("Wirkungsgrad und Kondensat nur bei Gas geschätzt, Fernwärme zählt die Wärme selbst", () => {
+  const k = { ...LEER, vorlauf: 60, ruecklauf: 45, brenner: true }, p = rechneFuer("pellets", k, 8), f = rechneFuer("fernwaerme", k, 8); assert.deepEqual([p.an, p.etaHs, p.kond, p.kondensatLh, p.nutzKw, p.literMin], [true, null, null, null, null, null]);
+  assert.equal(f.nutzKw, 8); nahe(f.literMin, 7.64, 0.05); assert.deepEqual(rechneFuer("gas", k, 8), rechne(k, 8));
+});
 test("Räume aus Homematic: Wandthermostat vor Heizkörper, Fühler ohne Regelung zählen nicht, Doppelte verschmelzen", () => {
   const d = (channelId: string, name: string, room: string | undefined, werte: Record<string, number>, einheit = "%") => Object.entries(werte).map(([kind, wert]) => ({ id: `${channelId}:${kind}`, channelId, name, room, kind, datapoint: kind, wert, einheit: kind === "valve" ? einheit : "°C" })) as any[];
   P.setSources(["hcu", "ccu"].map((id) => ({ id, label: id, role: "ccuHub", url: "", enabled: true, intervalSec: 60, timeoutMs: 500, fields: [] })) as any);

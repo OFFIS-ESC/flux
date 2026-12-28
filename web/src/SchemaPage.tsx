@@ -19,7 +19,7 @@ import { Hinweisbox, Karte, Seite } from "./ui/Bausteine";
 const LIVE: Ziel = ["wp-energiefluss", "Liveansicht"], WW: Ziel = ["warmwasser", "Warmwasser"], BILANZ: Ziel = ["waermebilanz", "Wärmebilanz"], AUTO: Ziel[] = [["elektroauto", "Elektroauto"], ["ladeplaner", "Ladeplaner"]];
 type Ziel = [string, string];
 const ZIEL: Partial<Record<Art, Ziel[]>> = {
-  waermepumpe: [LIVE, ["wp-monitoring", "Auswertung"], ["wp-messwertverlauf", "Tagesverlauf"], ["wp-steuerung", "Steuerung"], ["wp-fahrplan", "Fahrplan"], BILANZ], kessel: [LIVE, BILANZ, ["brennstofftarif", "Brennstofftarif"]], fernwaerme: [BILANZ, ["brennstofftarif", "Brennstofftarif"]], bhkw: [BILANZ], ofen: [BILANZ], direktheizung: [BILANZ], anderes: [BILANZ],
+  waermepumpe: [LIVE, ["wp-monitoring", "Auswertung"], ["wp-messwertverlauf", "Tagesverlauf"], ["wp-steuerung", "Steuerung"], ["wp-fahrplan", "Fahrplan"], BILANZ], kessel: [LIVE, BILANZ, ["brennstofftarif", "Brennstofftarif"]], fernwaerme: [LIVE, BILANZ, ["brennstofftarif", "Brennstofftarif"]], bhkw: [LIVE, BILANZ], ofen: [LIVE, BILANZ], direktheizung: [BILANZ], anderes: [BILANZ],
   speicher: [WW], heizstab: [WW, BILANZ], solarthermie: [WW, BILANZ], wwwp: [WW, BILANZ], durchlauferhitzer: [WW, BILANZ], zapfstellen: [WW], wasser: [["wasserverbrauch", "Wasserverbrauch"], ["wassertarif", "Wassertarif"]],
   netz: [["stromverbrauch", "Stromverbrauch"], ["rueckblick", "Rückblick"], ["energiekosten", "Stromtarif"]], pv: [["stromerzeugung", "Stromerzeugung"], ["pvanlagen", "PV-Anlagendaten"]], batterie: [["marstek", "Speicher"]], wallbox: AUTO, fahrzeug: AUTO, smgw: [["smgw", "Smart Meter Gateway"]], steuerbox: [["eebus", "Netzsteuerung"]], verbraucher: [["verbraucher", "Verbraucher"]], zaehler: [["verbraucher", "Verbraucher"]], klima: [["verbraucher", "Verbraucher"]], lueftung: [["verbraucher", "Verbraucher"]],
 };
@@ -35,9 +35,9 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
   const raeume = a && !fehler ? a.teile.filter((x) => x.art === "raum" && d?.teile[x.id]) : [];
   const t = a && wahl ? teil(a, wahl) : undefined, l = t && d?.teile[t.id];
   // Die Liveansicht gibt es nur für Geräte, deren Inneres FLUX zeichnen kann.
-  const ziele = !t || t.status !== "betrieb" ? [] : (ZIEL[t.art] ?? []).filter(([r]) => darfSeite(r) && (!SEITEN[r] || SEITEN[r].da(haus)) && (r !== LIVE[0] || (t.art === "kessel" ? haus.kesselbild && ["gas", "fluessiggas"].includes(String(t.werte.brennstoff)) : haus.wpBild)));
+  const ziele = !t || t.status !== "betrieb" ? [] : (ZIEL[t.art] ?? []).filter(([r]) => darfSeite(r) && (!SEITEN[r] || SEITEN[r].da(haus)) && (r !== LIVE[0] || (t.art === "waermepumpe" ? haus.wpBild : haus.kesselbild)));
   // Bei mehreren Geräten derselben Art öffnet die Seite gleich das richtige.
-  const oeffne = (r: string) => { const q = t?.quellen?.[0]; if (q && t!.art === "waermepumpe") merkeGeraet("waermepumpe", q); if (q && t!.art === "speicher") merkeGeraet("speicher", q); if (r === LIVE[0]) merkeHeizung(t!.art === "kessel" ? "gas" : "wp"); navigate(r); };
+  const oeffne = (r: string) => { const q = t?.quellen?.[0]; if (q && t!.art === "waermepumpe") merkeGeraet("waermepumpe", q); if (q && t!.art === "speicher") merkeGeraet("speicher", q); if (r === LIVE[0]) merkeHeizung(t!.art === "waermepumpe" ? "wp" : "gas"); navigate(r); };
   return (
     <Seite titel={TITEL[art]} info={<><p>Das Schema entsteht aus deiner Anlage. Bewegung zeigt, wo gerade etwas fließt. Blasse Leitungen ruhen, oder FLUX weiß es nicht, weil dort niemand misst.</p><p>„≈“ steht vor geschätzten Werten. Tippe auf ein Gerät für Einzelheiten und die Seiten dazu.</p></>} aktionen={darf("verwalten") ? <a className="ui-btn" href="#/anlage">Anlage bearbeiten</a> : undefined}>
       {fehler && <Hinweisbox art="fehler">Die Werte konnten nicht geladen werden.</Hinweisbox>}

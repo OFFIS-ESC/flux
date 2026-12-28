@@ -627,8 +627,8 @@ landen auch in der Raumliste. Gibt es nur einen Heizkreis, hängt der Raum daran
 einen Raum auf, um Geräte zu ändern, etwa den Fühler einer Klimaanlage dazuzunehmen. Umbenennen in der Zentrale ändert an
 der Zuordnung nichts.
 
-Temperatur, Sollwert und Ventilöffnung der Räume stehen im Wärmeschema und in der Liveansicht, bei der Wärmepumpe im
-Haus selbst, bei der Gasheizung und auf dem Handy unter dem Bild. Ohne Stellventile fehlt nur die Ventilöffnung. Ein Wandthermostat geht dem Fühler am
+Temperatur, Sollwert und Ventilöffnung der Räume stehen im Wärmeschema und in der Liveansicht, im Haus
+selbst, auf dem Handy unter dem Bild. Ohne Stellventile fehlt nur die Ventilöffnung. Ein Wandthermostat geht dem Fühler am
 Heizkörper und in anderen Geräten vor.
 
 **Holz:** FLUX rechnet Scheitholz und Hackschnitzel in Kilogramm. Vorgegeben sind 4,2 kWh je Kilogramm für trockenes
@@ -658,16 +658,18 @@ etwas fließt. Beim Netz und bei Batterien zeigt sie auch die Richtung.
   und Fahrplan. Bei mehreren Geräten öffnet sich gleich das richtige.
 
 **Schema oder Liveansicht?** Das Schema zeigt das ganze Haus. Die *Liveansicht* zeigt das Innere eines Geräts, deshalb gibt
-es sie nur für Wärmepumpen, denen Vorlauf, Rücklauf, Verdichter oder Heizleistung zugeordnet ist, und für Gasheizungen, die
-Vorlauf, Rücklauf oder Modulation melden. Andere Häuser sehen dort ein einfaches Bild der Erzeuger, bis die Anlage
+es sie nur für Wärmepumpen, denen Vorlauf, Rücklauf, Verdichter oder Heizleistung zugeordnet ist, und für Kessel,
+Fernwärme und BHKW, denen Vorlauf, Rücklauf oder Modulation zugeordnet ist. Andere Häuser sehen dort ein einfaches Bild der Erzeuger, bis die Anlage
 bestätigt ist.
 
-**Liveansicht der Wärmepumpe:** Das Bild folgt den Angaben unter *Anlage*. Ohne bestätigte Anlage zeigt es einen Monoblock
-im Freien.
+**Bild der Liveansicht:** Links steht der Wärmeerzeuger, rechts das Haus. Beides folgt den Angaben unter *Anlage* und lässt
+sich beliebig kombinieren. Ohne bestätigte Anlage zeigt es bei Wärmepumpen einen Monoblock im Freien.
 
 | Angabe | Wirkung im Bild |
 | --- | --- |
 | Wärmequelle, Bauform | Monoblock außen oder innen, Split, Hydrosplit, Gerät im Haus mit Erdreich, Grundwasser oder kalter Nahwärme |
+| Brennstoff, Fernwärme, BHKW | eigenes Bild für Gas, Flüssiggas, Öl, Pellets, Scheitholz, Hackschnitzel, Übergabestation mit oder ohne Wärmetauscher und BHKW |
+| Kombitherme | Warmwasser geht ohne Speicher direkt zur Zapfstelle |
 | Solarthermie, Heizstab, Warmwasserspeicher | erscheinen nur, wenn es sie gibt |
 | Wärmetauscher am Speicher | stehen auf der eingetragenen Höhe, ein einzelner über die ganze Höhe |
 | Puffer | liegt im Rücklauf, steht im Vorlauf oder trennt Erzeuger und Heizkreise |
@@ -675,7 +677,8 @@ im Freien.
 | Räume, Regelung je Raum | Räume mit Temperatur, bei Einzelraumregelung mit Stellventil und Öffnung |
 
 Messwerte, die deine Wärmepumpe nicht meldet, fehlen im Bild. Bei einer Wärmepumpe mit Erdreich lassen sich zusätzlich
-*Sole vom Erdreich* und *Sole zum Erdreich* zuordnen. Über *Vorführung* siehst du auch die anderen Bauarten. Bei Multi-Split
+*Sole vom Erdreich* und *Sole zum Erdreich* zuordnen. In der *Vorführung* stellst du dir
+jede Heizung mit Beispielwerten selbst zusammen. Bei Multi-Split
 zeigt das Bild nur den Weg zum Heizwasser, nicht die Innengeräte für Luft.
 
 ### Welche Seiten erscheinen
@@ -961,14 +964,14 @@ Messwerte wie Vorlauf oder Rücklauf erscheinen in der Liveansicht. Ein Zustand 
 den du unter *Warmwasserbetrieb meldet* auswählst, trennt den Verbrauch für Heizung und Warmwasser. Der Brennstoffzähler erscheint dann auch auf der Seite *Warmwasser* als Erzeuger, ein eigenes
 Gerät für den Kessel brauchst du dafür nicht. Der Speicher ist eine zweite Quelle mit der Rolle *Warmwasserspeicher*.
 
-**Schema der Gasheizung:** Kennt FLUX bei Gas oder Flüssiggas zusätzlich Vorlauf, Rücklauf oder Modulation, zeichnet
-die *Liveansicht* den Kessel mit Flamme, Wärmetauscher, Warmwasserspeicher und Heizkörpern. Welcher Messwert
+**Schema der Gasheizung:** Kennt FLUX bei Gas oder Flüssiggas zusätzlich Vorlauf, Rücklauf oder Modulation, zeigt
+die *Liveansicht* den Kessel mit Flamme, Wärmetauscher und Kondensat und dazu das Haus. Welcher Messwert
 was ist, wählst du bei der Quelle: aus Home Assistant unter *Werte aus Home Assistant*, sonst beim Feld unter *Bedeutung*. Fehlt ein Wert, bleibt dieser Teil leer. Die Räume stammen von
-den Thermostaten deiner Zentralen. Die Prozentzahl am Heizkörper ist die gemeldete Öffnung des Ventils. Auf die Wassermenge
+den Thermostaten deiner Zentralen. Die Prozentzahl beim Raum ist die gemeldete Öffnung des Ventils. Auf die Wassermenge
 schließt FLUX daraus nicht, denn Ventile öffnen nicht linear. Wirkungsgrad, Kondensat und die gesamte Wassermenge sind
-geschätzt. Ob es ein Brennwertgerät ist und wie viel es leistet, steht beim Brennstoffzähler. Die *Vorführung* zeigt einen
-erfundenen Wintertag im Zeitraffer. Heizt daneben eine Wärmepumpe mit HeishaMon, wechselst du oben auf der Seite zwischen
-*Wärmepumpe* und *Gasheizung*.
+geschätzt. Ob es ein Brennwertgerät ist und wie viel es leistet, steht beim Brennstoffzähler. In der *Vorführung* zeigt
+*Ganzer Tag* einen erfundenen Wintertag im Zeitraffer. Heizt daneben eine Wärmepumpe mit HeishaMon, wechselst du oben auf der Seite zwischen
+beiden.
 
 Ein Gerät, das FLUX direkt erreicht, bindest du besser direkt an. Dann läuft es auch ohne Home Assistant. Für die
 Regelung von Speichern gilt das besonders: Meldet der Netzzähler länger als 30 Sekunden nichts Neues, hält FLUX

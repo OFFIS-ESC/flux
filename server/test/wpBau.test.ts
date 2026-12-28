@@ -6,8 +6,8 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import * as A from "../src/anlage/modell.js";
-import { wpBau } from "../src/anlage/wpBau.js";
-import { mass, raumRaster, variante, VOLL } from "../../web/src/wpBau.js";
+import { kesselBau, wpBau } from "../src/anlage/wpBau.js";
+import { mass, raumRaster, stimmig, variante, VOLL } from "../../web/src/wpBau.js";
 const db = await import("../src/db.js"), P = await import("../src/poller.js"), { wertAusZuordnung } = await import("../src/routen/waermepumpe.js"), { mitBild } = await import("../src/wpGeraet.js");
 after(() => { P.setSources([]); db.schliesse(); setTimeout(() => process.exit(process.exitCode ?? 0), 300); });
 const t = (id: string, art: A.Art, werte: object = {}, ziele: any[] = [], x: object = {}): any => ({ id, art, name: id, status: "betrieb", werte, ziele: ziele.map((z) => (typeof z === "string" ? { zu: z } : z)), ...x });
@@ -26,6 +26,18 @@ test("Anlage: Wärmetauscher, Heizstab, Puffer im Rücklauf, Heizkörper und Ein
 test("Einziger Wärmetauscher über die ganze Höhe, Solarthermie und Heizstab nur, wenn es sie gibt", () => {
   const b = wpBau(an(t("wp", "waermepumpe", {}, ["ww"], { quellen: ["q"] }), t("ww", "speicher", { inhalt: "trinkwasser" }, [], { anschluesse: [{ id: "a", typ: "wendel", hoehe: "unten" }] }), t("so", "solarthermie", {}, ["ww"], { status: "geplant" })), "q", nichts);
   assert.deepEqual(b.tauscher, [{ lage: "ganz", typ: "wendel", von: "wp" }]); assert.ok(!b.solar && !b.heizstab && b.puffer === null);
+});
+test("Kessel, Fernwärme und BHKW: dasselbe Haus, eigener Erzeuger", () => {
+  const ww = t("ww", "speicher", { inhalt: "trinkwasser" }, [], { anschluesse: [{ id: "a", typ: "wendel", hoehe: "oben" }, { id: "b", typ: "wendel", hoehe: "unten" }] }), hk = t("hk", "heizkreis", { uebergabe: "heizkoerper" }), g = { art: "gas", brennwert: true };
+  const b = kesselBau(an(t("k", "kessel", { brennstoff: "gas", brennwert: false }, [{ zu: "ww", anschluss: "a" }, "hk"], { quellen: ["q"] }), t("so", "solarthermie", {}, [{ zu: "ww", anschluss: "b" }]), ww, hk), "q", g, nichts);
+  assert.equal(variante(b), "kessel"); assert.deepEqual(b.kessel, { art: "gas", brennwert: false, kombi: false, direkt: false }); assert.deepEqual(b.tauscher.map((x) => [x.lage, x.von]), [["oben", "wp"], ["unten", "solar"]]); assert.equal(b.uebergabe, "heizkoerper");
+  const kombi = kesselBau(an(t("k", "kessel", { kombi: true }, ["hk", "z"], { quellen: ["q"] }), hk, t("z", "zapfstellen")), "q", g, { ...nichts, tank: true }); assert.ok(kombi.kessel!.kombi && !kombi.tank, "Kombitherme hat keinen Speicher");
+  assert.ok(kesselBau(an(t("f", "fernwaerme", { anschluss: "direkt" }, ["hk"], { quellen: ["q"] }), hk), "q", { art: "fernwaerme", brennwert: true }, nichts).kessel!.direkt);
+  assert.equal(kesselBau(an(t("m", "bhkw", {}, ["hk"], { quellen: ["q"] }), hk), "q", g, nichts).kessel!.art, "bhkw"); assert.equal(kesselBau(null, "q", { art: "pellets", brennwert: true }, { ...nichts, tank: true }).tauscher[0].lage, "ganz");
+});
+test("Baukasten der Vorführung: unmögliche Zusammenstellungen werden berichtigt", () => {
+  const k = (art: any, kombi: boolean) => ({ kessel: { art, brennwert: true, kombi, direkt: false } }), ohne = stimmig({ ...VOLL, tank: false }); assert.ok(!ohne.solar && !ohne.heizstab && !ohne.tauscher.length);
+  assert.ok(!stimmig({ ...VOLL, ...k("gas", true) }).kessel!.kombi, "mit Speicher keine Kombitherme"); assert.ok(stimmig({ ...VOLL, tank: false, ...k("gas", true) }).kessel!.kombi); assert.ok(!stimmig({ ...VOLL, tank: false, ...k("pellets", true) }).kessel!.kombi);
 });
 test("Bauart folgt Quelle und Bauform", () => {
   const v = (quelle: string | null, bauform: string | null) => variante({ quelle, bauform });

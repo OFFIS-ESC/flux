@@ -65,7 +65,7 @@ export function getState(): FullState {
     ...(mitBild(src) ? { mitWpBild: true } : {}),
     ...(src.role === "gridEmu" && Number(src.kwp) > 0 ? { mitPv: true } : {}),
     ...(src.role === "brennstoff" && wwFeld(src) ? { mitWarmwasser: true } : {}),
-    ...(src.role === "brennstoff" && ["gas", "fluessiggas"].includes(src.bsArt ?? "gas") && alleFelder(src).some((f) => ["vorlauf", "ruecklauf", "modulation"].includes(f.zweck ?? "")) ? { mitKesselbild: true } : {}),
+    ...(src.role === "brennstoff" && alleFelder(src).some((f) => ["vorlauf", "ruecklauf", "modulation"].includes(f.zweck ?? "")) ? { mitKesselbild: true } : {}),
     ...(imHaus.has(src.id) ? { inAnlage: true } : {}),
     icon: src.icon,
     lastSuccess: src.role === "dcBattery"
