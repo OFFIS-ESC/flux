@@ -1,3 +1,9 @@
+## 797
+
+- Heizlast: FLUX zeigt für jeden Raum, welche Vorlauftemperatur seine Fußbodenheizung oder seine Heizkörper am kältesten Tag brauchen und welcher Raum den Vorlauf bestimmt
+- Durchfluss je Raum und je Rohrschleife als Anhaltspunkt für die Durchflussregler am Verteiler
+- Nötige Vorlauftemperatur bei verschiedenen Außentemperaturen, auch nach dem gemessenen Verlustwert, neben der eingestellten Heizkurve der Wärmepumpe
+
 ## 796
 
 - Gebäudehülle erfassen: Unter „Gebäude & Anlagen“ legst du beim Haus Aufbauten für Wand, Fenster, Dach und Boden mit U-Wert an. FLUX schlägt übliche Werte zum Baualter vor, übernommen werden sie erst auf Klick
@@ -74,13 +80,4 @@
 - Stellventile am Verteiler einer Fußbodenheizung zählen zum Raum, dem sie in der Zentrale zugeordnet sind
 - Größe und helle oder dunkle Ansicht stehen nur noch unter „Visualisierung“, erreichbar für alle Nutzer
 - Behoben: Bei Homematic IP mit HCU wurden gleiche Thermostate aus verschiedenen Räumen zu einem Raum zusammengefasst, mit gemittelter Temperatur
-
-## 787
-
-- Menü am Rechner kompakter: schmaler, engere Zeilen, die Auswahl für Größe und Ansicht ist eingeklappt
-- Menü: Auswertung, Tagesverlauf, Steuerung und Fahrplan stehen in der Gruppe „Wärmepumpe“. Am Handy bleibt alles flach, die Gruppe ist dort nur eine Zwischenüberschrift
-- Wärmeschema und Stromschema: Ein Tipp auf ein Gerät zeigt alle Seiten, die es dafür gibt, und öffnet sie gleich für dieses Gerät
-- Liveansicht erscheint nur noch für Wärmepumpen mit HeishaMon und Gasheizungen mit passenden Messwerten. Sonst zeigt das Wärmeschema die Anlage
-- Abgeschaltete Geräte, die laut bestätigter Anlage in Betrieb sind, behalten ihre Seiten im Menü
-- Behoben: Eine Warmwasser-Wärmepumpe an einer Messsteckdose blendete eine leere Auswertung ein
 
