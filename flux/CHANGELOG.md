@@ -1,3 +1,13 @@
+## 792
+
+- Liveansicht: Für Anlagen, zu denen es noch kein passendes Detailbild gibt, etwa mehrere Wärmepumpen oder zwei Pufferspeicher, erscheint das Wärmeschema mit einem Hinweis und dem Grund
+- Liveansicht: Eine Warmwasser-Wärmepumpe erscheint am Speicher, eine Wärmepumpe neben einem Kessel als zweiter Erzeuger
+- Wärmeschema: Außenluft, Erdwärme, Grundwasser, Abluft oder kalte Nahwärme führen zur Wärmepumpe, Außenluft auch zur Klimaanlage. Beim Kühlen läuft die Bewegung andersherum
+- Behoben: Der Wasserzähler im Wärmeschema zeigte immer „heute 0 l“
+- Behoben: Im Stromschema fehlte die Marke § 9, wenn die Steuerbox nur einen Teil der PV-Anlagen begrenzt. Diese stehen jetzt in einem eigenen Kästchen
+- § 9 und § 14a erscheinen nur, wenn die Steuerbox laut Anlage Einspeisung oder Bezug begrenzt
+- PV-Anlagen haben in Prognose und Stromerzeugung dieselben Farben
+
 ## 791
 
 - Liveansicht zeigt auch Klimaanlage, Ofen, elektrische Direktheizung und Durchlauferhitzer, mit Betrieb und Leistung, zusätzlich zu jeder Zentralheizung. Mehrere Klimaanlagen stehen zusammen in einem Bild
@@ -72,11 +82,4 @@
 - Scheitholz und Hackschnitzel als Brennstoff, mit Lieferungen, Kosten und CO₂ wie bei Pellets
 - Einzelne Werte aus Home Assistant lassen sich auch bei Geräten mit eigener Anbindung ergänzen, etwa bei einer Wärmepumpe mit HeishaMon
 - Behoben: Bei einer Wärmepumpe mit HeishaMon ohne eigenen Stromzähler zählte die abgegebene Wärme als Stromverbrauch. Jetzt gilt die Stromaufnahme, die HeishaMon meldet. Dafür die Verbindung der Wärmepumpe einmal öffnen und speichern
-
-## 782
-
-- Neue Seiten „Wärmeschema“ und „Stromschema“: die ganze Anlage mit aktuellen Werten, Bewegung zeigt, wo gerade etwas fließt und in welche Richtung. Sie erscheinen, sobald die Anlage bestätigt ist
-- Was niemand misst, bleibt blass. Geschätzte Werte tragen ein „≈“
-- Am Handy stehen die Spalten der Schemata untereinander
-- Tippen auf ein Gerät zeigt Einzelheiten und führt zur passenden Auswertung
 
