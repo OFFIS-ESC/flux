@@ -1,3 +1,10 @@
+## 801
+
+- Die Seite „Smart Meter Gateway“ verschwindet aus dem Menü, wenn ihre Quelle abgeschaltet ist
+- Handbuch, Hilfe und Funktionsübersicht auf dem aktuellen Stand, mit einer Liste der Dienste, die FLUX im Internet abruft
+- API-Endpunkte vollständig beschrieben, auch Anmeldung und Updates
+- Störungsmeldungen verweisen auf die Seite „Quellen“ statt auf „Verbindungen“
+
 ## 800
 
 - Heizlast: Neue Karte „Was das Haus warm hält“. Sie zeigt für die kältesten Tage, wie viel Heizung, Haushaltsstrom, Menschen und Sonne zum berechneten Wärmeverlust beitragen
@@ -67,11 +74,4 @@
 - Behoben: Im Stromschema fehlte die Marke § 9, wenn die Steuerbox nur einen Teil der PV-Anlagen begrenzt. Diese stehen jetzt in einem eigenen Kästchen
 - § 9 und § 14a erscheinen nur, wenn die Steuerbox laut Anlage Einspeisung oder Bezug begrenzt
 - PV-Anlagen haben in Prognose und Stromerzeugung dieselben Farben
-
-## 791
-
-- Liveansicht zeigt auch Klimaanlage, Ofen, elektrische Direktheizung und Durchlauferhitzer, mit Betrieb und Leistung, zusätzlich zu jeder Zentralheizung. Mehrere Klimaanlagen stehen zusammen in einem Bild
-- Ein Durchlauferhitzer sitzt ohne Warmwasserspeicher an der Zapfstelle, sonst als weiteres Gerät im Haus
-- Häuser ohne Heizwasser haben jetzt ein eigenes Bild, etwa mit Infrarotheizung, Nachtspeicher, elektrischer Fußbodenheizung, Klimaanlage oder Ofen
-- Die vier Geräte und „Keine Zentralheizung“ sind neue Bausteine der Vorführung
 
