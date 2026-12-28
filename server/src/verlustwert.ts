@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Was sagt die gelieferte Heizwärme über das Haus? Reine Rechnung, ohne Datenbank.
+//
+// Die Steigung der Tageswärme über der Außentemperatur ist der Verlustwert. Der Schnittpunkt mit null ist die Heizgrenze: Ab dort
+// reichen Menschen, Geräte und Sonne. An milden Tagen verfälschen Sonne und Mindestleistung der Wärmepumpe die Steigung nach
+// unten, deshalb zählen nur Tage unter KALT, sobald es genug davon gibt.
+export interface Verlustwert { wk: number; grenze: number; tage: number; nurKalt: boolean }
+const KALT = 8, MINDEST = 15, SPANNE = 6;
+export function verlustwert(tage: Array<{ aussen: number; kwh: number }>): Verlustwert | null {
+  const warm = tage.filter((t) => t.kwh > 0), kalt = warm.filter((t) => t.aussen < KALT), weit = kalt.length ? Math.max(...kalt.map((t) => t.aussen)) - Math.min(...kalt.map((t) => t.aussen)) : 0, nurKalt = kalt.length >= MINDEST && weit >= SPANNE, l = nurKalt ? kalt : warm; if (l.length < 3) return null;
+  const mx = l.reduce((n, t) => n + t.aussen, 0) / l.length, my = l.reduce((n, t) => n + t.kwh, 0) / l.length, sxx = l.reduce((n, t) => n + (t.aussen - mx) ** 2, 0); if (!sxx) return null;
+  const a = l.reduce((n, t) => n + (t.aussen - mx) * (t.kwh - my), 0) / sxx; return a < 0 ? { wk: (-a / 24) * 1000, grenze: mx - my / a, tage: l.length, nurKalt } : null;
+}
+
+// Wohin die Wärme an kalten Tagen ging und woher sie kam, alles als mittlere Leistung in Watt.
+export const JE_PERSON = 60; // W im Tagesmittel: rund 100 W bei Anwesenheit, gut 14 Stunden am Tag
+export interface HausBilanz { tage: number; aussen: number; raum: number; verlust: number; heizung: number; strom: number | null; personen: number | null; rest: number }
+export function hausBilanz(wk: number, raum: number, tage: Array<{ aussen: number; heizKwh: number; stromKwh: number | null }>, personen: number | null): HausBilanz | null {
+  if (tage.length < 3) return null; const m = (f: (t: (typeof tage)[number]) => number) => tage.reduce((n, t) => n + f(t), 0) / tage.length, aussen = m((t) => t.aussen), heizung = (m((t) => t.heizKwh) / 24) * 1000;
+  const strom = tage.every((t) => t.stromKwh != null) ? (m((t) => t.stromKwh!) / 24) * 1000 : null, p = personen ? personen * JE_PERSON : null, verlust = wk * (raum - aussen); return { tage: tage.length, aussen, raum, verlust, heizung, strom, personen: p, rest: verlust - heizung - (strom ?? 0) - (p ?? 0) };
+}

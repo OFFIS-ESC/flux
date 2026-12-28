@@ -54,3 +54,6 @@ test("Außentemperatur: zehntkältestes Zweitagesmittel, Tage zählen nur einmal
   const tage: Array<number | null> = Array(400).fill(5); for (let i = 0; i < 12; i++) { tage[i * 10] = -10 - i; tage[i * 10 + 1] = -10 - i; }
   assert.equal(ausTagesmitteln(tage), -12); tage[110] = null; assert.equal(ausTagesmitteln(tage), -11); assert.equal(ausTagesmitteln([1, 2, 3]), null);
 });
+test("Luftwechsel: Die eingetragene Luftmenge zählt, bei fehlenden Räumen mit der Hausfläche", () => {
+  const x = haus() as any; x.teile[0].werte.volumenstrom = 20; nah(luftwechsel(les(x), 1.4), (20 / 80) * 0.2 + 0.098, 0.0001); x.gebaeude.flaeche = 100; nah(luftwechsel(les(x), 1.4), (20 / 250) * 0.2 + 0.098, 0.0001);
+});

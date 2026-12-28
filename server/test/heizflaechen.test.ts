@@ -11,7 +11,7 @@ const nah = (x: number | null | undefined, y: number, d: number) => assert.ok(x 
 const raum = (id: string, laenge: number, hf: unknown[], mehr = {}) => ({ id, art: "raum", name: id, status: "betrieb", werte: { nutzung: "wohnen", flaeche: 20, hoehe: 2.5, ...mehr }, flaechen: [{ id: `w${id}`, art: "wand", grenzt: "aussen", richtung: "s", laenge, aufbau: "w" }], heizflaechen: hf });
 const fbh = (w = {}) => ({ id: "h", art: "fussboden", werte: { flaeche: 18, abstand: 15, belag: "fliesen", schleifen: 2, ...w } });
 const haus = (...teile: unknown[]) => { const a = lesAnlage({ version: 1, bestaetigt: true, gebaeude: { baujahr: 2000 }, verworfen: [], aufbauten: [{ id: "w", art: "wand", name: "Wand", u: 0.5 }, { id: "b", art: "boden", name: "Boden", u: 0.4 }], teile }); assert.ok(a); return a; };
-const rechne = (a: ReturnType<typeof haus>, gemessen: number | null = null, k: Parameters<typeof heizflaechen>[4] = null) => heizflaechen(a, heizlast(a, -12), -12, gemessen, k);
+const rechne = (a: ReturnType<typeof haus>, gemessen: Parameters<typeof heizflaechen>[3] = null, k: Parameters<typeof heizflaechen>[4] = null) => heizflaechen(a, heizlast(a, -12), -12, gemessen, k);
 
 test("Fußbodenheizung: Kennlinie trifft eine Auslegung nach EN 1264 auf 4 %", () => {
   // Abstand cm, Belag m²K/W, Raum °C, Spreizung K bei 35 °C Vorlauf, Leistung W/m²
@@ -23,7 +23,7 @@ test("Heizflächen: Der Raum mit der größten Last bestimmt den Vorlauf, die an
   const r = f.raeume[0]; nah(kennwert(15, 0.02) * 18 * uebertemperatur(r.vorlauf!, 5, 20), r.watt, 0.5); nah(r.jeSchleife, r.literH! / 120, 0.001); nah(r.literH, (r.watt * 1.2) / (1.163 * 5), 0.5);
 });
 test("Heizflächen: Vorlauf sinkt mit milderem Wetter, der gemessene Verlustwert rechnet eigene Werte", () => {
-  const a = haus(raum("a", 9, [fbh()])), wk = heizlast(a, -12).wk, f = rechne(a, wk / 2, { kalt: [-10, 35], warm: [15, 25], versatz: 1 });
+  const a = haus(raum("a", 9, [fbh()])), wk = heizlast(a, -12).wk, f = rechne(a, { wk: wk / 2, grenze: 20 }, { kalt: [-10, 35], warm: [15, 25], versatz: 1 });
   assert.deepEqual(f.punkte.map((p) => p.aussen), [-12, -7, 0, 7]); for (let i = 1; i < 4; i++) assert.ok(f.punkte[i].berechnet! < f.punkte[i - 1].berechnet!); assert.ok(f.punkte[0].gemessen! < f.punkte[0].haus!); nah(f.punkte[0].haus, f.punkte[0].berechnet!, 0.01); assert.equal(f.punkte[0].kurve, 36); nah(f.punkte[2].kurve, 32, 0.001);
   assert.equal(kurvenwert({ kalt: [-10, 35], warm: [15, 25], versatz: 0 }, 20), 25); assert.equal(rechne(a).punkte[0].gemessen, null);
 });
@@ -51,4 +51,7 @@ test("Gemessener Vorlauf: gleiche Leistung bei 5 K Spreizung, Heizkurve plus Abw
   assert.equal(Math.round(vergleichbar(30, 5, 20)! * 1000), 30000); const v = vergleichbar(28, 4, 20)!; nah(v, 28.6, 0.05); nah(uebertemperatur(v, 5, 20), uebertemperatur(28, 4, 20), 1e-6); assert.equal(vergleichbar(23, 4, 20), null);
   const m = { spreizung: 4, abweichung: 1, punkte: [{ aussen: 2, vorlauf: 30 }, { aussen: 4, vorlauf: 32 }] }, k = { kalt: [-10, 35], warm: [15, 25], versatz: 0 } as const; assert.equal(gelieferterVorlauf(m, k as any, -10), 36); assert.equal(gelieferterVorlauf(m, null, 3), 31); assert.equal(gelieferterVorlauf(m, null, -7), null);
   const a = haus(raum("a", 9, [fbh()])), f = heizflaechen(a, heizlast(a, -12), -12, null, k as any, m); nah(f.punkte[0].heizung, vergleichbar(36, 4, 20)!, 1e-6); assert.equal(rechne(a).punkte[0].heizung, null);
+});
+test("Nach Messung: Die Heizgrenze zieht Menschen, Geräte und Sonne ab", () => {
+  const a = haus(raum("a", 9, [fbh()])), wk = heizlast(a, -12).wk, g = rechne(a, { wk, grenze: 14 }); assert.ok(g.punkte[0].gemessen! < g.punkte[0].haus!); nah(rechne(a, { wk, grenze: 20 }).punkte[0].gemessen, g.punkte[0].haus!, 0.01);
 });

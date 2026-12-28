@@ -30,7 +30,8 @@ import { alsExtra, extras, kesselBau, ohneZentrale, unpassend, wpBau, type Extra
 import { getAcState } from "../mitsubishiac.js";
 import { aktuelleSpeicherWaerme, computeWwKpi, warmwasserAktivitaet } from "../wwkpi.js";
 import { isoToday } from "./gemeinsam.js";
-import { schaetzeWaermeRegression } from "./prognosedaten.js";
+import { heizwaermeTage, schaetzeWaermeRegression } from "./prognosedaten.js";
+import { verlustwert } from "../verlustwert.js";
 
 export const router = Router();
 // `geraet` in der Adresse meint eine Wärmepumpe, ohne Angabe zählen alle zusammen. `speicher` entsprechend den Hauptspeicher.
@@ -157,7 +158,7 @@ router.get("/api/waermepumpe/flow", (req, res) => {
       if (aussen != null) {
         const qTag = Math.max(0, wr.a * aussen + wr.b);        // kWh/Tag bei aktueller Außentemp
         verlustW = Math.round((qTag / 24) * 1000);             // W
-        if (wr.a < 0) { uaWperK = Math.round((-wr.a / 24) * 1000); heizgrenze = Math.round((-wr.b / wr.a) * 10) / 10; }
+        if (wr.a < 0) { const vw = verlustwert(heizwaermeTage()); uaWperK = Math.round(vw?.wk ?? (-wr.a / 24) * 1000); heizgrenze = Math.round((vw?.grenze ?? -wr.b / wr.a) * 10) / 10; }
       }
     }
   } catch { /* Regression optional */ }

@@ -46,7 +46,7 @@ export interface Messung { spreizung: number; abweichung: number | null; punkte:
 // Was die Heizung bei dieser Außentemperatur liefert: Heizkurve plus gemessene Abweichung, sonst der Mittelwert ähnlich kalter Tage.
 export function gelieferterVorlauf(m: Messung, kurve: Kurve | null, aussen: number): number | null { if (kurve) return kurvenwert(kurve, aussen) + (m.abweichung ?? 0); const l = m.punkte.filter((p) => Math.abs(p.aussen - aussen) <= 3); return l.length ? l.reduce((n, p) => n + p.vorlauf, 0) / l.length : null; }
 
-export function heizflaechen(a: Anlage, h: Heizlast, aussen: number, gemessen: number | null, kurve: Kurve | null, messung: Messung | null = null): Flaechen {
+export function heizflaechen(a: Anlage, h: Heizlast, aussen: number, gemessen: { wk: number; grenze: number } | null, kurve: Kurve | null, messung: Messung | null = null): Flaechen {
   const teile = new Map(a.teile.map((t) => [t.id, t])), auf = new Map((a.aufbauten ?? []).map((x) => [x.id, x])), ohne: string[] = [];
   const l = h.raeume.filter((r) => r.wk != null).map((r) => ({ r, t: teile.get(r.id)!, k: koerper(teile.get(r.id)!.heizflaechen ?? []) })).filter((x) => { const da = x.k.boden.length > 0 || x.k.norm > 0; if (!da) ohne.push(x.r.name); return da; });
   // Unter der Fußbodenheizung verliert der Raum selbst nichts nach unten, das deckt die Heizung zusätzlich.
@@ -65,6 +65,7 @@ export function heizflaechen(a: Anlage, h: Heizlast, aussen: number, gemessen: n
     return { id: x.r.id, name: x.r.name, watt: w, vorlauf: v, oberflaeche: boden, zuWarm: boden != null && boden > grenze, spreizung: s, literH, schleifen: x.k.schleifen, jeSchleife: literH != null && x.k.schleifen && !x.k.norm ? literH / 60 / x.k.schleifen : null, hinweise: x.k.hinweise };
   }).sort((p, q) => (q.vorlauf ?? 999) - (p.vorlauf ?? 999));
   const raumT = l.length ? l.reduce((n, x) => n + x.r.soll, 0) / l.length : 20, heizung = (t: number): number | null => { const v = messung && gelieferterVorlauf(messung, kurve, t); return v == null ? null : vergleichbar(v, messung!.spreizung, raumT); };
-  const f = h.vollstaendig && gemessen && h.wk ? gemessen / h.wk : null;
-  return { raeume, vorlauf, bestimmt: raeume[0]?.name ?? null, ohne, literH: raeume.reduce((n, r) => n + (r.literH ?? 0), 0), punkte: [aussen, ...[-7, 0, 7].filter((t) => t > aussen + 1)].map((t) => ({ aussen: t, berechnet: hoechste(t), haus: haus(t), gemessen: f ? haus(t, f) : null, kurve: kurve ? kurvenwert(kurve, t) : null, heizung: heizung(t) })) };
+  // Anteil der berechneten Heizlast, den die Heizung nach den gemessenen Tagen decken muss. Menschen, Geräte und Sonne sind darin schon abgezogen.
+  const anteil = (t: number): number | null => { const w = h.raeume.reduce((n, r) => n + (r.wk ?? 0) * (r.soll - t), 0); return h.vollstaendig && gemessen && w > 0 ? Math.max(0, gemessen.wk * (gemessen.grenze - t)) / w : null; };
+  return { raeume, vorlauf, bestimmt: raeume[0]?.name ?? null, ohne, literH: raeume.reduce((n, r) => n + (r.literH ?? 0), 0), punkte: [aussen, ...[-7, 0, 7].filter((t) => t > aussen + 1)].map((t) => ({ aussen: t, berechnet: hoechste(t), haus: haus(t), gemessen: anteil(t) != null ? haus(t, anteil(t)!) : null, kurve: kurve ? kurvenwert(kurve, t) : null, heizung: heizung(t) })) };
 }

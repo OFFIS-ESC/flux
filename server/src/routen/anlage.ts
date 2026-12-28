@@ -16,10 +16,11 @@ import { raumGeraete, raumVorschlaege } from "../raeume.js";
 import { getHeishaRawValue } from "../fetcher.js";
 import { getSources } from "../poller.js";
 import { steuerWp } from "../wpGeraet.js";
-import { schaetzeWaermeRegression } from "./prognosedaten.js";
+import { heizwaermeTage } from "./prognosedaten.js";
+import { hausBilanz, verlustwert, type HausBilanz, type Verlustwert } from "../verlustwert.js";
 import { hat, rechteVon } from "../rechte.js";
 import { anlageStand, ladeAnlage, speichereAnlage, speichereMitPv } from "../anlage/speicher.js";
-import { pruefe } from "../anlage/modell.js";
+import { pruefe, type Anlage } from "../anlage/modell.js";
 
 export const router = Router();
 router.get("/api/anlage", (_req, res) => res.json({ ok: true, ...anlageStand() }));
@@ -38,11 +39,19 @@ function vorlaufMessung(): VorlaufMessung | null {
   const l = getSources(), wp = steuerWp(l) ?? l.find((s) => s.id === db.wpSourceId()); if (!wp) return null;
   if (vorlauf?.id !== wp.id || Date.now() - vorlauf.ab > 3600_000) vorlauf = { id: wp.id, ab: Date.now(), m: messeVorlauf(wp) }; return vorlauf.m;
 }
+const verlust = (): Verlustwert | null => { try { return verlustwert(heizwaermeTage()); } catch { return null; } };
+// Bilanz der kältesten Tage. Vom Stromverbrauch zählt, was im Haus zu Wärme wird: ohne Wärmepumpe, Heizstab und Auto.
+function bilanz(a: Anlage, k: KalteTage): HausBilanz | null {
+  const h = heizlast(a, 0); if (!h.vollstaendig || !k.tage.length) return null;
+  const waerme = new Map(heizwaermeTage(180).map((t) => [t.tag, t])), ohne = new Set(getSources().filter((s) => s.role === "evcc" || (s.role === "consumer" && ["heatpump", "heater", "car"].includes(s.deviceType ?? ""))).map((s) => s.id));
+  const tage = k.tage.flatMap((tag) => { const w = waerme.get(tag); if (!w) return []; const { von, bis } = db.dayBounds(tag), s = db.getViertelstundenSummen(von, bis)?.verbrauch, ab = Object.entries(db.getConsumerDaySums(von, bis)).reduce((n, [id, kwh]) => n + (ohne.has(id) ? kwh : 0), 0); return [{ aussen: w.aussen, heizKwh: w.kwh, stromKwh: s ? Math.max(0, s - ab) : null }]; });
+  return hausBilanz(h.wk, k.mittel ?? h.raeume.reduce((n, r) => n + r.soll, 0) / h.raeume.length, tage, typeof a.gebaeude.personen === "number" ? a.gebaeude.personen : null);
+}
 // Heizlast je Raum, dazu der Verlustwert, den die Wärmepumpe über die Tage zeigt.
 router.get("/api/anlage/heizlast", async (_req, res) => {
   const a = ladeAnlage(); if (!a?.teile.some((t) => t.art === "raum")) return void res.json({ ok: true, heizlast: null });
-  const aussen = await aussenFuerHeizlast(a); let gemessen: number | null = null; try { const r = schaetzeWaermeRegression(); if (r && r.a < 0) gemessen = Math.round((-r.a / 24) * 1000); } catch { /* ohne Vergleich */ }
-  const h = heizlast(a, aussen.wert), m = vorlaufMessung(); res.json({ ok: true, aussen, gemessen, anteile: ANTEILE, heizlast: h, flaechen: heizflaechen(a, h, aussen.wert, gemessen, heizkurve(), m), vorlauf: m && { vorlauf: m.vorlauf, spreizung: m.spreizung, abweichung: m.abweichung, tage: m.tage } });
+  const aussen = await aussenFuerHeizlast(a); const gemessen = verlust();
+  const h = heizlast(a, aussen.wert), m = vorlaufMessung(); res.json({ ok: true, aussen, gemessen: gemessen && Math.round(gemessen.wk), heizgrenze: gemessen?.grenze ?? null, anteile: ANTEILE, heizlast: h, flaechen: heizflaechen(a, h, aussen.wert, gemessen, heizkurve(), m), vorlauf: m && { vorlauf: m.vorlauf, spreizung: m.spreizung, abweichung: m.abweichung, durchfluss: m.durchfluss, tage: m.tage } });
 });
 // Gemessene Raumtemperaturen an den kältesten Tagen. Die Auswertung liest viele Werte, deshalb gilt sie eine Stunde.
 let kalt: { schluessel: string; ab: number; k: KalteTage } | null = null;
@@ -50,7 +59,8 @@ router.get("/api/anlage/kalte-tage", (_req, res) => {
   const a = ladeAnlage(); if (!a) return void res.json({ ok: true, messung: null });
   const schluessel = JSON.stringify([a.gebaeude.soll, a.teile.filter((t) => t.art === "raum").map((t) => [t.id, t.name, t.status, t.werte.soll, t.werte.nutzung, t.werte.unbeheizt, t.fuehler])]);
   if (kalt?.schluessel !== schluessel || Date.now() - kalt.ab > 3600_000) kalt = { schluessel, ab: Date.now(), k: kalteTage(a) };
-  res.json({ ok: true, messung: kalt.k });
+  let b: HausBilanz | null = null; try { b = bilanz(a, kalt.k); } catch { /* ohne Bilanz */ }
+  res.json({ ok: true, messung: kalt.k, bilanz: b });
 });
 // Für die Schemata mit Livewerten. Auch wer nur ansehen darf, sieht sie, aber ohne Kennungen der Verbindungen.
 router.get("/api/anlage/live", (req, res) => {

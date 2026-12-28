@@ -292,6 +292,11 @@ export function autarkieFuerStunde(m: AutarkieModell, solarW: number | null): nu
   if (!Number.isFinite(a)) a = m.gesamt;
   return Math.max(0, Math.min(1, a / 100));
 }
+// Heizwärme und Außentemperatur je Tag. Tage ohne Heizung stehen mit 0 darin.
+export function heizwaermeTage(tage = 120, ids = wpAuswahl()): Array<{ tag: string; aussen: number; kwh: number }> {
+  const p = (n: number) => String(n).padStart(2, "0"), iso = (v: number) => { const d = new Date(); d.setDate(d.getDate() - v); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  return tageVon(iso(tage), iso(1), ids).filter((r) => r.aussenTempTag != null).map((r) => ({ tag: r.tag, aussen: r.aussenTempTag, kwh: r.waermeHeizKwh ?? 0 }));
+}
 // Lineare Regression der Tages-Heizwärme (kWh) über die ØTages-Außentemperatur, aus
 // den Tagesdaten der letzten 120 Tage. Liefert {a,b} mit Heizwärme ≈ a·T + b.
 export function schaetzeWaermeRegression(ids = wpAuswahl()): { a: number; b: number } | null {

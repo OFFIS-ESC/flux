@@ -619,7 +619,7 @@ Heizlast = (Summe aus f · U · A + ΔU · A + 0,34 · n · V) · (Raumtemperatu
 |---|---|
 | f | 1 zur Außenluft, 0,5 zu Erdreich, Keller und unbeheizten Räumen, 0,8 bei einer Decke zum unbeheizten Dachraum |
 | ΔU | 0,05 W/(m²K) ab Baujahr 2009 und beim Effizienzhaus, sonst 0,10 |
-| n | mit Lüftungsanlage 0,4 je Stunde abzüglich Wärmerückgewinnung (ohne Angabe 80 %) plus Fugen, sonst mindestens 0,5 je Stunde |
+| n | mit Lüftungsanlage die eingetragene Luftmenge geteilt durch das Raumvolumen, ohne Angabe 0,4 je Stunde, abzüglich Wärmerückgewinnung (ohne Angabe 80 %) plus Fugen, sonst mindestens 0,5 je Stunde |
 | Fugen | 0,07 · n50, ohne Messwert nach Baualter |
 | Raumtemperatur | nach Norm 20 °C, im Bad 24 °C, für das ganze Haus und je Raum änderbar |
 
@@ -627,7 +627,8 @@ Die **Außentemperatur** ist das tiefste Zweitagesmittel, das am Standort in 20 
 Tagesmittel einmal bei Open-Meteo ab (CC BY 4.0, für nicht kommerzielle Nutzung) und überträgt dabei den auf ein Zehntelgrad
 gerundeten Standort. Kennst du den Normwert aus DIN/TS 12831-1, trage ihn beim Haus ein, dann entfällt der Abruf.
 
-Meldet die Wärmepumpe Wärmemengen, steht daneben der gemessene Verlustwert des Hauses. Weichen beide stark
+Meldet die Wärmepumpe Wärmemengen, steht daneben der gemessene Verlustwert des Hauses: die Steigung der täglichen Heizwärme über der
+Außentemperatur. Ab 15 Tagen unter 8 °C zählen nur diese, denn an milden Tagen verfälschen Sonne und Mindestleistung der Wärmepumpe das Ergebnis. Weichen beide stark
 voneinander ab, weist FLUX darauf hin und korrigiert nichts. Die Seite ersetzt keine Berechnung nach DIN EN 12831.
 
 **Reichen die Heizflächen?** Sind bei einem Raum Heizflächen eingetragen, rechnet FLUX aus, mit welcher Vorlauftemperatur sie die
@@ -644,13 +645,21 @@ Heizlast decken. Der Raum mit dem höchsten Wert bestimmt den Vorlauf für alle.
 
 Die Tabelle **Vorlauftemperatur** zeigt den Bedarf bei verschiedenen Außentemperaturen. *Jeder Raum* gilt, wenn jeder Raum seine Heizlast
 allein decken muss. *Ganzes Haus* gilt, wenn sich die Wärme verteilt, etwa durch eine Lüftungsanlage und offene Türen: Dann decken alle
-Heizflächen zusammen die gesamte Heizlast. *Nach Messung* rechnet ebenso, aber mit dem gemessenen Verlustwert.
+Heizflächen zusammen die gesamte Heizlast. *Nach Messung* rechnet ebenso, aber mit der Heizwärme, die an
+kalten Tagen wirklich nötig war. Menschen, Geräte und Sonne sind darin schon berücksichtigt.
 
 Daneben steht *deine Heizung*. FLUX wertet dafür das Heizen der letzten 14 Tage aus, jeweils ab 30 Minuten nach dem Start und ohne Warmwasser und
 Abtauung: Vorlauf, Spreizung und Abweichung vom Sollwert. Bei einer Wärmepumpe an HeishaMon zählt die eingestellte Heizkurve samt Verschiebung plus
 diese Abweichung, bei anderen der gemessene Vorlauf an ähnlich kalten Tagen. Das Ergebnis ist auf 5 K Spreizung umgerechnet, damit es
 zu den anderen Spalten passt. Ein Beispiel: 28 °C Vorlauf mit 4 K Spreizung heizen einen Raum mit 20 °C so stark wie 28,6 °C mit 5 K. Fehlen
 Messwerte, steht dort die Heizkurve selbst. FLUX verstellt hier nichts.
+
+Der Durchfluss je Raum ist die berechnete Mindestmenge, kein Messwert und keine Empfehlung zum Drosseln. Bei offenen Heizkreisen fließt mehr, dafür
+kommt die Wärmepumpe mit weniger Vorlauf aus.
+
+**Was das Haus warm hält:** Für die bis zu zehn kältesten Tage vergleicht FLUX den berechneten Verlust mit dem, was ihn gedeckt hat: gelieferte Heizwärme,
+Stromverbrauch ohne Wärmepumpe, Heizstab und Auto, 60 Watt je Mensch im Tagesmittel. Was fehlt, steht als „Sonne und Rest“. Darin stecken auch
+Klimageräte im Heizbetrieb, Öfen und die Ungenauigkeit der Rechnung.
 
 **An den kältesten Tagen gemessen:** FLUX sucht in den letzten 180 Tagen die bis zu zehn kältesten Tage mit weniger als 10 °C im Mittel und
 zeigt, wie warm die Räume dann waren. Dafür muss dem Raum ein Thermostat oder Fühler einer Zentrale zugeordnet und dessen Temperatur zum Aufzeichnen

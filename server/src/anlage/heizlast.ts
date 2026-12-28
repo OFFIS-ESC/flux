@@ -17,14 +17,17 @@ export interface Heizlast { raeume: RaumLast[]; wk: number; watt: number; m2: nu
 
 // Der Raum geht vor, dann das Haus, sonst die Normwerte.
 export const sollVon = (t: Teil, haus: Anlage["gebaeude"] = {}): number => (typeof t.werte.soll === "number" ? t.werte.soll : typeof haus.soll === "number" ? haus.soll : t.werte.nutzung === "bad" ? 24 : 20);
+const zahl = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined), raeumeIn = (a: Anlage): Teil[] => a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true);
 // Wirksamer Luftwechsel: Mit Lüftungsanlage zählt nur, was nach der Rückgewinnung fehlt, dazu die Fugen.
 export function luftwechsel(a: Anlage, n50: number): number {
   const fugen = 0.07 * n50, l = aktiv(a).find((t) => t.art === "lueftung" && t.status === "betrieb" && t.werte.bauart !== "abluft"); if (!l) return Math.max(0.5, fugen);
-  const eta = typeof l.werte.rueckgewinnung === "number" ? Math.min(100, l.werte.rueckgewinnung) / 100 : 0.8; return 0.4 * (1 - eta) + fugen;
+  const eta = typeof l.werte.rueckgewinnung === "number" ? Math.min(100, l.werte.rueckgewinnung) / 100 : 0.8, volumen = Math.max(raeumeIn(a).reduce((n, t) => n + (zahl(t.werte.flaeche) ?? 0) * (zahl(t.werte.hoehe) ?? HOEHE), 0), (zahl(a.gebaeude.flaeche) ?? 0) * HOEHE), // solange Räume fehlen, gilt die Hausfläche
+    menge = zahl(l.werte.volumenstrom);
+  return (menge && volumen ? menge / volumen : 0.4) * (1 - eta) + fugen;
 }
 export function heizlast(a: Anlage, aussen: number): Heizlast {
   const v = vorlage(a.gebaeude), n50 = typeof a.gebaeude.n50 === "number" ? { wert: a.gebaeude.n50, angenommen: false } : { wert: v?.n50 ?? 3, angenommen: true }, n = luftwechsel(a, n50.wert), du = v?.bruecken ?? 0.1, auf = new Map((a.aufbauten ?? []).map((x) => [x.id, x]));
-  const raeume = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true).map((t): RaumLast => {
+  const raeume = raeumeIn(a).map((t): RaumLast => {
     const m2 = typeof t.werte.flaeche === "number" ? t.werte.flaeche : null, h = typeof t.werte.hoehe === "number" ? t.werte.hoehe : HOEHE, soll = sollVon(t, a.gebaeude), fehlt = new Set<string>(), annahmen = new Set<string>(), anteile: RaumLast["anteile"] = {}, plus = (k: Anteil, x: number) => { anteile[k] = (anteile[k] ?? 0) + x; };
     if (m2 == null) fehlt.add("Fläche"); if (!t.flaechen) fehlt.add("Außenflächen"); if (typeof t.werte.hoehe !== "number") annahmen.add(`Raumhöhe ${String(HOEHE).replace(".", ",")} m`);
     const u = (id: string | undefined, art: keyof typeof AUFBAUTEN): number | null => { const x = id ? auf.get(id) : undefined; if (x?.u == null) { fehlt.add(`Aufbau: ${AUFBAUTEN[art]}`); return null; } if (x.vorlage) annahmen.add("U-Werte aus Vorlage"); return x.u; };
