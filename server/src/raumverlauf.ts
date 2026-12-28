@@ -21,7 +21,7 @@ const tag = (vorher: number) => { const d = new Date(); d.setDate(d.getDate() - 
 function aussenTage(von: string, bis: string): Map<string, number> {
   const quellen = getSources(), zentrale = new Set(quellen.filter((s) => s.role === "ccuHub").map((s) => s.id)), l = aussenQuellen(quellen);
   for (const nurZentrale of [false, true]) for (const q of l) { if (zentrale.has(q.id) !== nurZentrale) continue; for (const label of q.labels) { const m = tagesmittel(db.getDeviceStunden(q.id, label, von, bis)); if (m.size) return m; } }
-  return new Map();
+  return db.getTagesmittelTemperatur(von.slice(0, 10), bis.slice(0, 10)); // ohne eigenen Fühler die Wetterdaten
 }
 export function kalteTage(a: Anlage): KalteTage {
   const von = `${tag(TAGE)}T00:00:00`, bis = `${tag(1)}T23:59:59`, raeume = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true);

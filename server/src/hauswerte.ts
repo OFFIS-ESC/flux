@@ -10,15 +10,10 @@ import type { Anlage } from "./anlage/modell.js";
 import { aufFlaeche, sonnenFenster } from "./anlage/sonne.js";
 import { ladeAnlage } from "./anlage/stand.js";
 import { getPvStandort } from "./pvanlagen.js";
-import { heizwaermeTage } from "./routen/prognosedaten.js";
-import { verlustwert, type Verlustwert } from "./verlustwert.js";
+import { hausWaerme, verlustAus, type HausVerlust } from "./hauswaerme.js";
 
-// Der gemessene Verlustwert ändert sich nur einmal am Tag, die Liveansicht fragt alle paar Sekunden.
-let gemerkt: { ab: number; tag: string; v: Verlustwert | null } | null = null;
-export function gemessenerVerlust(): Verlustwert | null {
-  const tag = new Date().toDateString(); if (gemerkt && gemerkt.tag === tag && Date.now() - gemerkt.ab < 600_000) return gemerkt.v;
-  let v: Verlustwert | null = null; try { v = verlustwert(heizwaermeTage()); } catch { /* ohne Wärmepumpe */ } gemerkt = { ab: Date.now(), tag, v }; return v;
-}
+// Aus der Heizwärme aller Erzeuger, nicht nur der Wärmepumpe.
+export function gemessenerVerlust(): HausVerlust | null { try { return verlustAus(hausWaerme()); } catch { return null; } }
 // Aus der Gebäudehülle, nur wenn alle Räume erfasst sind.
 export const berechneterVerlust = (a: Anlage | null): number | null => { if (!a?.teile.some((t) => t.art === "raum")) return null; const h = heizlast(a, 0); return h.vollstaendig && h.wk > 0 ? h.wk : null; };
 
@@ -41,7 +36,7 @@ export function sonneJetzt(a: Anlage | null, jetzt = new Date()): { watt: number
 export function waermeAusHuelle(a = ladeAnlage()): { a: number; b: number } | null { const wk = berechneterVerlust(a); return wk == null ? null : { a: (-wk * 24) / 1000, b: (wk * 24 * 15) / 1000 }; }
 
 export interface Hauswerte { wk: number | null; wkAus: "gemessen" | "berechnet" | null; wkBerechnet: number | null; grenze: number | null; tauH: number | null; tauAus: "gemessen" | "bauweise" | null; speicherWhK: number | null }
-export function hauswerte(a = ladeAnlage(), v = gemessenerVerlust(), tau = getAbkuehlung().tauH): Hauswerte {
+export function hauswerte(a = ladeAnlage(), v: Pick<HausVerlust, "wk" | "grenze"> | null = gemessenerVerlust(), tau = getAbkuehlung().tauH): Hauswerte {
   const ber = berechneterVerlust(a), wk = v?.wk ?? ber, c = tau != null && wk != null ? wk * tau : speicherfaehigkeit(a), tauH = tau ?? (c != null && wk ? c / wk : null);
   return { wk, wkAus: v ? "gemessen" : ber != null ? "berechnet" : null, wkBerechnet: ber, grenze: v?.grenze ?? null, tauH, tauAus: tau != null ? "gemessen" : tauH != null ? "bauweise" : null, speicherWhK: c };
 }

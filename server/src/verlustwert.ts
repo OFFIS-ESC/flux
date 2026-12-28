@@ -9,7 +9,11 @@
 export interface Verlustwert { wk: number; grenze: number; tage: number; nurKalt: boolean }
 const KALT = 8, MINDEST = 15, SPANNE = 6;
 export function verlustwert(tage: Array<{ aussen: number; kwh: number }>): Verlustwert | null {
-  const warm = tage.filter((t) => t.kwh > 0), kalt = warm.filter((t) => t.aussen < KALT), weit = kalt.length ? Math.max(...kalt.map((t) => t.aussen)) - Math.min(...kalt.map((t) => t.aussen)) : 0, nurKalt = kalt.length >= MINDEST && weit >= SPANNE, l = nurKalt ? kalt : warm; if (l.length < 3) return null;
+  const warm = tage.filter((t) => t.kwh > 0), kalt = warm.filter((t) => t.aussen < KALT), weit = kalt.length ? Math.max(...kalt.map((t) => t.aussen)) - Math.min(...kalt.map((t) => t.aussen)) : 0, nurKalt = kalt.length >= MINDEST && weit >= SPANNE; return gerade(nurKalt ? kalt : warm, nurKalt);
+}
+// Ausgleichsgerade durch Tageswärme und Außentemperatur.
+export function gerade(l: Array<{ aussen: number; kwh: number }>, nurKalt = false): Verlustwert | null {
+  if (l.length < 3) return null;
   const mx = l.reduce((n, t) => n + t.aussen, 0) / l.length, my = l.reduce((n, t) => n + t.kwh, 0) / l.length, sxx = l.reduce((n, t) => n + (t.aussen - mx) ** 2, 0); if (!sxx) return null;
   const a = l.reduce((n, t) => n + (t.aussen - mx) * (t.kwh - my), 0) / sxx; return a < 0 ? { wk: (-a / 24) * 1000, grenze: mx - my / a, tage: l.length, nurKalt } : null;
 }

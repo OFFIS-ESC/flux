@@ -677,8 +677,24 @@ Die **Normaußentemperatur** steht in der DIN/TS 12831-1 für jede Postleitzahl.
 [Klimakarte des Bundesverbands Wärmepumpe](https://www.waermepumpe.de/werkzeuge/klimakarte/) nach und trage sie unter *Gebäude & Anlagen → Haus* ein. Automatisch
 übernehmen darf FLUX die Werte nicht. Solange der Wert fehlt, rechnet FLUX mit −12 °C und zeigt auf der Seite Heizlast einen Hinweis.
 
-Meldet die Wärmepumpe Wärmemengen, steht daneben der gemessene Verlustwert des Hauses: die Steigung der täglichen Heizwärme über der
-Außentemperatur. Ab 15 Tagen unter 8 °C zählen nur diese, denn an milden Tagen verfälschen Sonne und Mindestleistung der Wärmepumpe das Ergebnis. Weichen beide stark
+Daneben steht der **gemessene Verlustwert** des Hauses: die Steigung der täglichen Heizwärme über der Außentemperatur. Das geht mit jeder Heizung,
+deren Wärme oder Verbrauch FLUX kennt:
+
+| Heizung | Heizwärme |
+| --- | --- |
+| Wärmepumpe | gemeldete Wärmemenge |
+| Gas, Öl, Pellets, Scheitholz, Hackschnitzel | Verbrauch mal Nutzungsgrad, oder ein Wärmemengenzähler am Kessel |
+| Fernwärme | Wärmezähler |
+| elektrische Direktheizung | Stromverbrauch |
+
+Heizen mehrere Geräte, addiert FLUX ihre Wärme ab dem Tag, an dem alle aufgezeichnet sind. Geräte, die mitheizen, aber keine Messwerte liefern, nennt
+die Seite unter „Womit gerechnet wird“. Der Verlustwert fällt dann zu niedrig aus. Der Anteil für Warmwasser wird abgezogen. Ist er unbekannt, nimmt FLUX den
+Verbrauch der Tage ab 18 °C im Mittel. Gibt es auch davon keine zehn, bleibt der Verlustwert gültig, nur die Heizgrenze und die Wärmebilanz kalter Tage fehlen. Liest du den Zähler
+von Hand ab, zählen die Zeiträume zwischen den Ablesungen der letzten zwei Jahre. Dafür braucht es mindestens vier Zeiträume von höchstens zwei Monaten in der kühlen Zeit, am
+besten liest du wöchentlich bis monatlich ab. Heizt daneben eine Wärmepumpe, oder macht der abgelesene Teil höchstens ein Viertel der Wärme aus, verteilt FLUX
+ihn nach der Außentemperatur auf die Tage und kennzeichnet den Wert als teils geschätzt.
+
+Ab 15 Tagen unter 8 °C zählen nur diese, denn an milden Tagen verfälschen Sonne und die Mindestleistung der Heizung das Ergebnis. Weichen beide stark
 voneinander ab, weist FLUX darauf hin und korrigiert nichts. Die Seite ersetzt keine Berechnung nach DIN EN 12831.
 
 **Reichen die Heizflächen?** Sind bei einem Raum Heizflächen eingetragen, rechnet FLUX aus, mit welcher Vorlauftemperatur sie die
@@ -708,7 +724,7 @@ Der Durchfluss je Raum ist die berechnete Mindestmenge, kein Messwert und keine 
 kommt die Wärmepumpe mit weniger Vorlauf aus.
 
 **Was das Haus warm hält:** Für die bis zu zehn kältesten Tage vergleicht FLUX den berechneten Verlust mit dem, was ihn gedeckt hat: gelieferte Heizwärme,
-Stromverbrauch ohne Wärmepumpe, Heizstab und Auto, 60 Watt je Mensch im Tagesmittel und die Sonne durch die Fenster. Die Sonne
+Stromverbrauch ohne elektrische Heizgeräte und Auto, 60 Watt je Mensch im Tagesmittel und die Sonne durch die Fenster. Die Sonne
 rechnet FLUX stündlich aus Globalstrahlung, Sonnenstand, Richtung, g-Wert und Verschattung, mit 70 % Glasanteil und 10 % Abschlag für schrägen Einfall. Fehlen
 Fenster oder Wetterdaten, steht sie zusammen mit dem Rest. Im Rest stecken auch
 Klimageräte im Heizbetrieb, Öfen und die Ungenauigkeit der Rechnung.
@@ -718,7 +734,7 @@ der *Liveansicht* der Wärmepumpe und in der Steuerempfehlung.
 
 | Wert | Herkunft |
 | --- | --- |
-| Verlust je Grad | aus der Heizwärme kalter Tage, ohne Messwerte aus der Gebäudehülle |
+| Verlust je Grad | aus der Heizwärme kalter Tage, bei jeder Heizung mit Messwerten, sonst aus der Gebäudehülle |
 | Raumtemperatur | Mittel der beheizten Räume mit zugeordnetem Fühler, sonst aller Fühler, die als innen eingetragen sind |
 | Zeitkonstante | aus Pausen der Wärmepumpe, sonst aus Bauweise und beheizter Fläche (massiv 130, gemischt 90, Holz 50 Wh je m² und Grad) |
 | Sonne durch Fenster | Fenster der Räume, ohne Außenflächen die Fensterflächen beim Haus |

@@ -173,7 +173,7 @@ router.get("/api/wp/steuerempfehlung", async (req, res) => {
     const basis = await sammleSteuerDaten(tarifWahl);
     const { tageStr, tempByTagH, pvByTagH, spotByTagH, co2ByTagH } = basis;
     // Einzelpläne nutzen dieselbe Wärme÷COP-Laufzeit wie die Optimierung (laufzeitByTag).
-    const empf = berechneEmpfehlung(tageStr.map((t) => ({ datum: t, temps: tempByTagH[t], pv: pvByTagH[t], spot: spotByTagH[t], co2: co2ByTagH[t] })), basis.laufzeitByTag, gemessenerVerlust()?.grenze);
+    const empf = berechneEmpfehlung(tageStr.map((t) => ({ datum: t, temps: tempByTagH[t], pv: pvByTagH[t], spot: spotByTagH[t], co2: co2ByTagH[t] })), basis.laufzeitByTag, gemessenerVerlust()?.grenze ?? undefined);
     // Herleitungsdaten für die ausführliche Darstellung (Wärme- und COP-Regression aus
     // den Monitoring-Daten, plus je Tag der "Arbeitspunkt" = ØTemp, Wärmebedarf, COP,
     // elektrische Leistung, Laufzeit).

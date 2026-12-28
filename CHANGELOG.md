@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v806
+
+- Heizlast: Der gemessene Verlustwert und die Heizgrenze kommen jetzt von jeder Heizung mit Messwerten, auch Gas, Öl, Pellets, Holz, Fernwärme und elektrischer Direktheizung. Mehrere Heizungen werden addiert
+- Heizlast: Bei Ablesungen von Hand zählen die Zeiträume dazwischen
+- Heizlast: „Womit gerechnet wird“ nennt die Herkunft der Heizwärme und Geräte, die ohne Messwerte mitheizen
+- Kälteste Tage und Wärmebilanz funktionieren auch ohne eigenen Außenfühler, dann mit den Wetterdaten
+
 ## v805
 
 - Netzsteuerung: Steuerbare Geräte und zugesicherte Mindestleistung kommen aus Gebäude & Anlagen, dort sind sie bei der Steuerbox angekreuzt

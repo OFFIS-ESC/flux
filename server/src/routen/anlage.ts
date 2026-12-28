@@ -16,7 +16,7 @@ import { raumGeraete, raumVorschlaege } from "../raeume.js";
 import { getHeishaRawValue } from "../fetcher.js";
 import { getSources } from "../poller.js";
 import { steuerWp } from "../wpGeraet.js";
-import { heizwaermeTage } from "./prognosedaten.js";
+import { hausWaerme } from "../hauswaerme.js";
 import { gemessenerVerlust } from "../hauswerte.js";
 import { hausBilanz, type HausBilanz } from "../verlustwert.js";
 import { hat, rechteVon } from "../rechte.js";
@@ -46,17 +46,18 @@ function vorlaufMessung(): VorlaufMessung | null {
 // Bilanz der kältesten Tage. Vom Stromverbrauch zählt, was im Haus zu Wärme wird: ohne Wärmepumpe, Heizstab und Auto.
 function bilanz(a: Anlage, k: KalteTage): HausBilanz | null {
   const h = heizlast(a, 0); if (!h.vollstaendig || !k.tage.length) return null;
-  const waerme = new Map(heizwaermeTage(180).map((t) => [t.tag, t])), ohne = new Set(getSources().filter((s) => s.role === "evcc" || (s.role === "consumer" && ["heatpump", "heater", "car"].includes(s.deviceType ?? ""))).map((s) => s.id));
+  const hw = hausWaerme(180); if (hw.mitWarmwasser) return null;
+  const waerme = new Map(hw.tage.map((t) => [t.tag, t])), ohne = new Set(getSources().filter((s) => hw.ids.includes(s.id) || s.role === "evcc" || (s.role === "consumer" && ["heatpump", "heater", "car"].includes(s.deviceType ?? ""))).map((s) => s.id));
   const ort = getPvStandort(), { fenster } = sonnenFenster(a), sonneW = (tag: string) => (ort && fenster.length ? sonnenTag(db.getWetterStunden(`${tag}T00:00`, `${tag}T23:59`).map((x) => ({ t: new Date(x.ts).getTime(), solar: x.solar })), fenster, ort.lat, ort.lon) : null);
   const tage = k.tage.flatMap((tag) => { const w = waerme.get(tag); if (!w) return []; const { von, bis } = db.dayBounds(tag), s = db.getViertelstundenSummen(von, bis)?.verbrauch, ab = Object.entries(db.getConsumerDaySums(von, bis)).reduce((n, [id, kwh]) => n + (ohne.has(id) ? kwh : 0), 0); return [{ aussen: w.aussen, heizKwh: w.kwh, stromKwh: s ? Math.max(0, s - ab) : null, sonneW: sonneW(tag) }]; });
   return hausBilanz(h.wk, k.mittel ?? h.raeume.reduce((n, r) => n + r.soll, 0) / h.raeume.length, tage, typeof a.gebaeude.personen === "number" ? a.gebaeude.personen : null);
 }
-// Heizlast je Raum, dazu der Verlustwert, den die Wärmepumpe über die Tage zeigt.
+// Heizlast je Raum, dazu der Verlustwert, den die Heizwärme über die Tage zeigt.
 router.get("/api/anlage/heizlast", (_req, res) => {
   const roh = ladeAnlage(); if (!roh?.teile.some((t) => t.art === "raum")) return void res.json({ ok: true, heizlast: null });
   const { a, quelle } = mitThermostaten(roh);
   const aussen = aussenFuerHeizlast(a); const gemessen = gemessenerVerlust();
-  const h = heizlast(a, aussen.wert), m = vorlaufMessung(); res.json({ ok: true, aussen, sollThermostat: a.gebaeude.sollThermostat === true, gemessen: gemessen && Math.round(gemessen.wk), heizgrenze: gemessen?.grenze ?? null, anteile: ANTEILE, heizlast: { ...h, raeume: h.raeume.map((r) => ({ ...r, sollAus: quelle.get(r.id) })) }, flaechen: heizflaechen(a, h, aussen.wert, gemessen, heizkurve(), m), vorlauf: m && { vorlauf: m.vorlauf, spreizung: m.spreizung, abweichung: m.abweichung, durchfluss: m.durchfluss, tage: m.tage } });
+  const h = heizlast(a, aussen.wert), m = vorlaufMessung(); res.json({ ok: true, aussen, sollThermostat: a.gebaeude.sollThermostat === true, gemessen: gemessen && Math.round(gemessen.wk), waerme: ((w) => ({ quellen: w.quellen, ohne: w.ohne, mitWarmwasser: w.mitWarmwasser, abgelesen: !!w.ablesungen, tage: w.tage.filter((t) => t.kwh > 0).length }))(hausWaerme()), heizgrenze: gemessen?.grenze ?? null, anteile: ANTEILE, heizlast: { ...h, raeume: h.raeume.map((r) => ({ ...r, sollAus: quelle.get(r.id) })) }, flaechen: heizflaechen(a, h, aussen.wert, gemessen?.grenze != null ? { wk: gemessen.wk, grenze: gemessen.grenze } : null, heizkurve(), m), vorlauf: m && { vorlauf: m.vorlauf, spreizung: m.spreizung, abweichung: m.abweichung, durchfluss: m.durchfluss, tage: m.tage } });
 });
 // Gemessene Raumtemperaturen an den kältesten Tagen. Die Auswertung liest viele Werte, deshalb gilt sie eine Stunde.
 let kalt: { schluessel: string; ab: number; k: KalteTage } | null = null;
