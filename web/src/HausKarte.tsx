@@ -14,7 +14,7 @@ import { ROHR_FARBEN } from "./ui/farben";
 import { WaermeschemaLive } from "./WaermeschemaLive";
 import { WPF_CSS, WpSchema, betrieb, type Werte, type WwAnlage } from "./WpSchema";
 import { Kompakt } from "./WpKompakt";
-import { RAUM_MAX, type WpBau } from "./wpBau";
+import { mass, raumAuswahl, raumRaster, type WpBau } from "./wpBau";
 
 export function HausKarte({ w, bau, ww: alle, raeume, erreichbar = true, kessel, rechts, info }: { w: Werte | null; bau: WpBau; ww: WwAnlage | null; raeume: Raum[]; erreichbar?: boolean; kessel?: KesselDaten; rechts?: ReactNode; info?: ReactNode }) {
   // Ein Ofen ohne Wassertasche steht schon als eigenes Gerät im Haus.
@@ -57,6 +57,8 @@ export function HausKarte({ w, bau, ww: alle, raeume, erreichbar = true, kessel,
     img.src = url;
   };
 
+  // Was schon im Bild steht, braucht keine Kachel. Auf schmalen Anzeigen ist das Bild zugeklappt.
+  const kacheln = schmal ? raeume : raumAuswahl(raeume, raumRaster(raeume.length, mass(bau)).gezeigt).rest.filter((x) => x.ist != null || x.soll != null || x.ventil != null);
   if (bau.unpassend?.length) return <div ref={rahmen}><Karte titel="Anlage" rechts={rechts}><WaermeschemaLive gruende={bau.unpassend} />{raeume.length > 0 && <RaumKacheln raeume={raeume} fliesst={b.hausAktiv} />}</Karte></div>;
   const schema = <WpSchema bild={svgRef} w={w} bau={bau} ww={ww} raeume={raeume} erreichbar={erreichbar} kessel={kessel} />;
   // Gas- und Ölkessel haben fürs Handy ein eigenes Bild vom Inneren, alle anderen die Kurzfassung.
@@ -64,6 +66,6 @@ export function HausKarte({ w, bau, ww: alle, raeume, erreichbar = true, kessel,
   return <div ref={rahmen}><style>{WPF_CSS}</style>
     <Karte titel="Anlage" info={info} rechts={<>{rechts}{!schmal && <button type="button" className="chart-download-btn" title="Als Bild herunterladen" aria-label="Als Bild herunterladen" onClick={downloadGrafik}><Symbol name="laden" groesse={17} /></button>}</>}>
       {schmal ? <>{bau.ohne ? null : innen ? <GasheizungSchmal d={kessel} bau={bau} raum={w?.raum ?? null} speicher={w?.wwObenC ?? null} /> : <Kompakt kessel={ww?.kessel?.[0] ?? null} w={w} b={b} bau={bau} brenn={kessel} />}{!!bau.extras?.length && <ExtraKacheln l={bau.extras} />}{bau.ohne && bau.tank && <p className="ui-neben">Warmwasserspeicher {w?.wwObenC != null ? `oben ${Math.round(w.wwObenC)} °C` : "ohne Temperatur"}</p>}<details className="ui-klapp"><summary>Ausführliches Schema</summary><p className="ui-neben">Seitlich wischen, um alles zu sehen.</p><div className="ui-tabrahmen"><div style={{ width: 1100 }}>{schema}</div></div></details></> : schema}
-      {raeume.length > 0 && (schmal || raeume.length > RAUM_MAX) && <RaumKacheln raeume={raeume} farbe={b.kuehlen ? ROHR_FARBEN.kalt : ROHR_FARBEN.warm} fliesst={bau.ohne ? !!bau.extras?.some((e) => e.an && e.modus !== "kuehlen") : b.hausAktiv} />}
+      {kacheln.length > 0 && <RaumKacheln raeume={kacheln} farbe={b.kuehlen ? ROHR_FARBEN.kalt : ROHR_FARBEN.warm} fliesst={bau.ohne ? !!bau.extras?.some((e) => e.an && e.modus !== "kuehlen") : b.hausAktiv} />}
     </Karte></div>;
 }

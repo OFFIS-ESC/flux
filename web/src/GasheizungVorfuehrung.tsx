@@ -30,7 +30,7 @@ export function GasheizungVorfuehrung({ onEnde, bau }: { onEnde?: () => void; ba
         {stellen.map(([l, k]) => <button key={l} type="button" className="ui-btn" onClick={() => gehe(k)}>{l}</button>)}<Umschalter label="Tempo" wert={tempo} onChange={setTempo} optionen={[{ v: 1, l: "langsam" }, { v: 2, l: "normal" }, { v: 12, l: "schnell" }]} /></div>
       <input type="range" min={0} max={N} step={0.1} value={p} style={{ width: "100%", margin: 0, accentColor: "var(--c-aktiv)" }} aria-label="Uhrzeit" aria-valuetext={new Date(jetzt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} onChange={(e) => gehe(Number(e.target.value))} />
     </div></Karte>
-    <Gasheizung d={d} demo onVorfuehrung={onEnde} />
+    <Gasheizung d={d} onVorfuehrung={onEnde} />
     <Karte titel="Der ganze Tag" zusatz="Tippen springt zur Uhrzeit"><ZeitDiagramm linien={linien} von={start} bis={start + 1440 * MIN} einheit="°C" beschreibung="Vorlauf, Rücklauf, Warmwasser und Außentemperatur über den Tag" zeiger={jetzt} onZeiger={(x) => { if (x != null) gehe((x - start) / MIN / DEMO_SCHRITT); }} /></Karte>
   </>;
 }

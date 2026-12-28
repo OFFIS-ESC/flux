@@ -22,6 +22,7 @@ export interface WpBau {
   extras?: Extra[];
   kessel?: KesselBau | null; // fehlt bei Wärmepumpen
   quelle: string | null; bauform: string | null;
+  solarHeizt?: boolean; // Solarthermie am Kombispeicher, durch den auch der Rücklauf der Heizung läuft
   solar: boolean; heizstab: boolean; tank: boolean; tankArt: string | null; tauscher: Tauscher[];
   puffer: { einbindung: "parallel" | "vorlauf" | "ruecklauf"; liter: number | null } | null;
   uebergabe: string | null; raumregelung: "keine" | "thermostat" | "einzelraum";
@@ -61,6 +62,7 @@ export function unpassend(a: Anlage | null): string[] {
   const inhalt = (...x: string[]) => art("speicher").filter((t) => x.includes(String(t.werte.inhalt ?? "trinkwasser"))), ww = inhalt("trinkwasser", "kombi"), puffer = inhalt("heizung"), sole = art("solarthermie");
   if (ww.length > 1) out.push(`${ww.length} Warmwasserspeicher`); if (puffer.length > 1) out.push(`${puffer.length} Pufferspeicher`); if (inhalt("eis").length) out.push("Eisspeicher"); if (art("frischwasser").length) out.push("Frischwasserstation");
   if (sole.some((t) => t.ziele.length && t.ziele.every((z) => puffer.some((p) => p.id === z.zu)))) out.push("Solarthermie am Pufferspeicher");
+  else if (sole.some((t) => t.ziele.some((z) => puffer.some((p) => p.id === z.zu)))) out.push("Solarthermie an Warmwasser- und Pufferspeicher");
   if (ww.some((s) => [...zentral, ...sole].filter((t) => t.ziele.some((z) => z.zu === s.id)).length > 2)) out.push("mehr als zwei Geräte laden den Warmwasserspeicher");
   return out;
 }
@@ -69,7 +71,18 @@ export function ohneZentrale(a: Anlage | null, k: Bekannt): WpBau | null {
   const l = a?.teile.filter((t) => t.status === "betrieb") ?? [];
   if (!a || l.some((t) => ZENTRAL.includes(t.art) || (t.art === "ofen" && t.werte.wasser === true)) || !l.some((t) => istExtra(t) && t.art !== "durchlauferhitzer")) return null;
   const id = "__haus", t: Teil = { id, art: "anderes", name: "", status: "betrieb", werte: {}, ziele: [], quellen: [id] };
-  const b = wpBau({ ...a, teile: [...a.teile, t] }, id, k); return { ...b, tauscher: b.tauscher.filter((x) => x.von !== "wp"), ohne: true, puffer: null };
+  const b = wpBau({ ...a, teile: [...a.teile, t] }, id, k); return { ...b, tauscher: b.tauscher.filter((x) => x.von !== "wp"), ohne: true, solarHeizt: false, puffer: null };
+}
+
+// Wie sähe das Bild dieser Anlage aus? Für den Einrichtungsassistenten, auch ohne Verbindungen und Bestätigung.
+export function anlagenBau(a: Anlage): WpBau | null {
+  const l = a.teile.filter((t) => t.status === "betrieb"), id = "__ansicht", z = ZENTRAL.map((x) => l.find((t) => t.art === x)).find(Boolean), nichts: Bekannt = { solar: false, heizstab: false, tank: false, kesselWw: false }, da = (x: string) => l.some((t) => t.art === x);
+  const u = unpassend(a), dazu = { extras: extras(a, () => undefined), ...(u.length ? { unpassend: u } : {}) }; if (!z) { const b = ohneZentrale(a, nichts); return b && { ...b, ...dazu }; }
+  const tank = l.find((t) => t.art === "speicher" && WASSER.includes(String(t.werte.inhalt ?? "trinkwasser"))), k: Bekannt = { ...nichts, solar: !!tank && da("solarthermie"), heizstab: !!tank && da("heizstab") };
+  // Solange noch nichts verbunden ist, lädt der Erzeuger den Speicher und heizt.
+  const verbunden = z.ziele.length ? z.ziele : [...(tank ? [{ zu: tank.id }] : []), ...l.filter((t) => t.art === "heizkreis").map((t) => ({ zu: t.id }))], n = { ...a, teile: a.teile.map((t) => (t.id === z.id ? { ...t, ziele: verbunden, quellen: [...(t.quellen ?? []), id] } : t)) };
+  const b = z.art === "waermepumpe" ? wpBau(n, id, k) : kesselBau(n, id, { art: z.art === "fernwaerme" ? "fernwaerme" : z.art === "bhkw" ? "bhkw" : (["gas", "fluessiggas", "oel", "pellets", "scheitholz", "hackschnitzel"].find((x) => x === z.werte.brennstoff) ?? "gas"), brennwert: z.werte.brennwert !== false }, k);
+  return { ...b, ...dazu };
 }
 
 // `von: "wp"` meint in `tauscher` immer das Gerät selbst, auch wenn es ein Kessel ist, „kessel“ einen zweiten Erzeuger.
@@ -107,6 +120,7 @@ export function wpBau(a: Anlage | null, wpId: string, k: Bekannt): WpBau {
   const heiz = (x: Teil) => x.art === "speicher" && x.werte.inhalt === "heizung", p = weg.find(heiz) ?? alle.find((x) => heiz(x) && x.werte.einbindung === "ruecklauf");
   const ueber = [...new Set(kreise.map((x) => wort(x.werte.uebergabe)).filter((x): x is string => !!x))], regel = kreise.map((x) => x.werte.raumregelung);
   return {
+    ...(solar && kreise.length && tank?.werte.inhalt === "kombi" ? { solarHeizt: true } : {}),
     quelle: wort(t.werte.quelle), bauform: wort(t.werte.bauform), solar, heizstab, tank: !!tank || k.tank, tankArt: tank ? wort(tank.werte.inhalt) ?? "trinkwasser" : null,
     tauscher: tank ? tauscher : k.tank ? ueblich(k.solar, k.kesselWw) : [],
     puffer: p ? { einbindung: (wort(p.werte.einbindung) ?? "parallel") as "parallel", liter: typeof p.werte.liter === "number" ? p.werte.liter : null } : null,

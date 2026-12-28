@@ -9,13 +9,13 @@ import { HeizungLive } from "./HeizungLive";
 import { nf } from "./chartUtils";
 import { bildKessel } from "./gasheizungModell";
 import { HausKarte } from "./HausKarte";
-import { HausVorfuehrung } from "./HausVorfuehrung";
+import { AnsichtLink } from "./einrichtungStart";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Seite, Umschalter, Weblinks, Werteliste } from "./ui/Bausteine";
 import { bereinigt, betrieb, f, wt, type Werte, type WwAnlage } from "./WpSchema";
 import { ERKLAERUNG, QUELLE, VOLL, variante, type WpBau } from "./wpBau";
 
 // Liveansicht der Wärmepumpe. Das Bild steht in WpSchema.tsx und richtet sich nach der Anlage, hier stehen Abruf,
-// Kurzfassung fürs Handy, Vorführung und die Listen darunter. Werte: /api/waermepumpe/flow.
+// Kurzfassung fürs Handy und die Listen darunter. Werte: /api/waermepumpe/flow.
 
 interface FlowResp { ok: boolean; hatQuelle: boolean; erreichbar?: boolean; serie?: string; heishamon?: boolean; bau?: WpBau; werte?: Werte; warmwasser?: WwAnlage; raeume?: Raum[] }
 const MERKER = "fluxHeizungAnsicht";
@@ -23,13 +23,12 @@ export const merkeHeizung = (v: "wp" | "gas"): void => { try { localStorage.setI
 export function WpEnergieflussPage() {
   const [resp, setResp] = useState<FlowResp | null>(null);
   const [fehler, setFehler] = useState(false);
-  const [demo, setDemo] = useState(false);
   const g = useGeraetewahl("waermepumpe", { nur: (x) => x.bild === true });
   const timer = useRef<number | null>(null);
   // Heizt neben der Wärmepumpe ein Kessel oder Fernwärme, hat er seine eigene Ansicht. Die Wahl merkt sich der Browser.
   const [ansicht, setAnsicht] = useState<"wp" | "gas">(() => { try { return localStorage.getItem(MERKER) === "gas" ? "gas" : "wp"; } catch { return "wp"; } });
   const zweiter = bildKessel(resp?.warmwasser?.kessel ?? []), beides = resp?.hatQuelle === true && !!zweiter, zeigeGas = ansicht === "gas" && (beides || !resp);
-  const umschalter = <>{!zeigeGas && g.wahl}{beides && <Umschalter label="Ansicht" optionen={[{ v: "wp", l: "Wärmepumpe" }, { v: "gas", l: zweiter!.label }]} wert={ansicht} onChange={(v) => { setAnsicht(v); setDemo(false); try { localStorage.setItem(MERKER, v); } catch { /* ohne Merker */ } }} />}</>;
+  const umschalter = <>{!zeigeGas && g.wahl}{beides && <Umschalter label="Ansicht" optionen={[{ v: "wp", l: "Wärmepumpe" }, { v: "gas", l: zweiter!.label }]} wert={ansicht} onChange={(v) => { setAnsicht(v); try { localStorage.setItem(MERKER, v); } catch { /* ohne Merker */ } }} />}</>;
 
   const laden = () => {
     fetch(`api/waermepumpe/flow?${g.frage.slice(1)}`).then((r) => r.json()).then((j: FlowResp) => { setResp(j); setFehler(false); })
@@ -48,13 +47,12 @@ export function WpEnergieflussPage() {
   const zeile = (k: string, v: string, hinweis?: string): [string, ReactNode] => [k, <>{v}{hinweis && <span className="ui-neben"> {hinweis}</span>}</>];
   const tau = w?.zeitkonstanteH ?? null;
 
-  if (demo) return <Seite titel="Heizung live" aktionen={umschalter}><HausVorfuehrung start={resp?.bau} onEnde={() => setDemo(false)} /></Seite>;
-  if (ohneQuelle || zeigeGas) return <HeizungLive aktionen={umschalter} onVorfuehrung={() => setDemo(true)} />;
+  if (ohneQuelle || zeigeGas) return <HeizungLive aktionen={umschalter} />;
   return (
     <Seite titel="Wärmepumpe live" aktionen={umschalter} info={<>
       <p>Das Bild zeigt, wie die Wärmepumpe gerade arbeitet: links der Kältekreis, rechts das Haus mit Heizung{bau.tank && " und Warmwasser"}. {ERKLAERUNG[art]}</p>
       <p>Gezeichnet wird, was unter <a href="#/anlage">Anlage</a> steht: Bauart, Wärmequelle, Speicher mit Wärmetauschern, Heizstab, Solarthermie, Puffer, Heizflächen und Räume. Neue Werte kommen alle fünf Sekunden.</p>
-      <p>Die Vorführung zeigt das Bild mit Beispielwerten. Dort stellst du dir jede Heizung selbst zusammen.</p>
+      <AnsichtLink />
     </>}>
       {!erreichbar && <Hinweisbox art="fehler">{geraet} liefert gerade keine Daten. Zu sehen ist der letzte bekannte Stand.</Hinweisbox>}
       {fehler && !resp && <Hinweisbox art="fehler">Die Werte konnten nicht geladen werden.</Hinweisbox>}
@@ -64,7 +62,7 @@ export function WpEnergieflussPage() {
         <Kennzahl label={kuehlen ? "Kälte" : "Wärme"} wert={f(thermW, 0)} einheit="W" />
         <Kennzahl label="Strom" wert={f(elektrW, 0)} einheit="W" neben={!w || elektrW == null ? undefined : w.elektrischW != null ? "gemessen" : "von HeishaMon geschätzt"} />
       </Kennzahlen>
-      <HausKarte w={w} bau={bau} ww={ww} raeume={raeume} erreichbar={erreichbar} rechts={<button type="button" className="ui-btn" onClick={() => setDemo(true)}>Vorführung</button>} />
+      <HausKarte w={w} bau={bau} ww={ww} raeume={raeume} erreichbar={erreichbar} />
       <div className="ui-spalten">
         <Karte titel="Heizkreis" info={<p>Vorlauf ist das Wasser zum Haus, Rücklauf das zurückkommende. Aus dem Unterschied (Spreizung) und dem Durchfluss ergibt sich die abgegebene Leistung.</p>}>
           <Werteliste zeilen={[zeile("Vorlauf", nt(w?.vorlauf, "°C"), w?.vorlaufZiel != null ? `Ziel ${f(w.vorlaufZiel)}` : undefined), zeile("Rücklauf", nt(w?.ruecklauf, "°C")), zeile("Spreizung", nt(w?.spreizung, "K")), zeile("Durchfluss", nt(w?.durchfluss, "l/min")), w?.pumpeW != null && zeile("Umwälzpumpe", wt(w.pumpeW)), zeile("Heizleistung", wt(w?.heizThermW)), w?.wasserdruck != null && zeile("Wasserdruck", nt(w.wasserdruck, "bar"))]} />

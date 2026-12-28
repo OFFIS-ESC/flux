@@ -19,6 +19,7 @@ export interface WpBau {
   extras?: Extra[];
   kessel?: KesselBau | null; // fehlt bei Wärmepumpen
   quelle: string | null; bauform: string | null;
+  solarHeizt?: boolean; // Solarthermie am Kombispeicher, durch den auch der Rücklauf der Heizung läuft
   solar: boolean; heizstab: boolean; tank: boolean; tankArt: string | null; tauscher: Tauscher[];
   puffer: { einbindung: "parallel" | "vorlauf" | "ruecklauf"; liter: number | null } | null;
   uebergabe: string | null; raumregelung: "keine" | "thermostat" | "einzelraum";
@@ -70,8 +71,8 @@ export function plaetze(b: WpBau, m: Pick<Mass, "raum">): Array<{ e: Extra; x: n
 // Hält eine frei zusammengestellte Anlage stimmig: Ohne Speicher gibt es weder Heizstab noch Solarthermie, ein einzelner
 // Wärmetauscher nimmt die ganze Höhe ein, und nur Gas- und Ölgeräte machen Warmwasser im Durchlauf.
 export function stimmig(b: WpBau): WpBau {
-  const kombi = !!b.kessel?.kombi && !b.tank && ["gas", "fluessiggas", "oel"].includes(b.kessel.art), solar = b.solar && b.tank;
-  return { ...b, ...(b.ohne ? { kessel: null, puffer: null } : {}), solar, heizstab: b.heizstab && b.tank, tankArt: b.tank ? b.tankArt ?? "trinkwasser" : null, ...(b.kessel && !b.ohne ? { kessel: { ...b.kessel, kombi } } : {}),
+  const kombi = !!b.kessel?.kombi && !b.tank && ["gas", "fluessiggas", "oel"].includes(b.kessel.art), solar = b.solar && b.tank, solarHeizt = solar && !b.ohne && !!b.solarHeizt;
+  return { ...b, solarHeizt, ...(b.ohne ? { kessel: null, puffer: null } : {}), solar, heizstab: b.heizstab && b.tank, tankArt: !b.tank ? null : solarHeizt ? "kombi" : b.solarHeizt === false && b.tankArt === "kombi" ? "trinkwasser" : b.tankArt ?? "trinkwasser", ...(b.kessel && !b.ohne ? { kessel: { ...b.kessel, kombi } } : {}),
     tauscher: !b.tank ? [] : b.ohne ? (solar ? [{ lage: "ganz", typ: "wendel", von: "solar" }] : []) : solar ? [{ lage: "oben", typ: "wendel", von: "wp" }, { lage: "unten", typ: "wendel", von: "solar" }] : [{ lage: "ganz", typ: "wendel", von: "wp" }] };
 }
 
@@ -94,6 +95,11 @@ export const RAUM_MAX = 12;
 export function raumRaster(anzahl: number, m: Mass): { spalten: number; zeilen: number; breite: number; mehr: number; gezeigt: number } {
   const platz = m.raum[1] - m.raum[0], spalten = Math.max(1, Math.min(anzahl || 1, Math.floor((platz + 5) / 92))), gezeigt = Math.min(anzahl, Math.max(RAUM_MAX, spalten * 3)), zeilen = Math.ceil(gezeigt / spalten);
   return { spalten, zeilen, breite: Math.min(120, (platz + 5) / spalten - 5), mehr: Math.max(0, zeilen * 47 - 97), gezeigt };
+}
+// Passen nicht alle Räume ins Bild, bleiben zuerst die ohne Temperatur weg. Die Reihenfolge der gezeigten bleibt.
+export function raumAuswahl<T extends { ist: number | null }>(l: T[], platz: number): { drin: T[]; rest: T[] } {
+  const drin = new Set([...l.filter((x) => x.ist != null), ...l.filter((x) => x.ist == null)].slice(0, platz));
+  return { drin: l.filter((x) => drin.has(x)), rest: l.filter((x) => !drin.has(x)) };
 }
 // Höhe der Anschlüsse eines Wärmetauschers im Speicher: Eintritt und Austritt.
 export const WENDEL: Record<Lage, [number, number]> = { oben: [276, 340], mitte: [330, 394], unten: [384, 448], ganz: [276, 448] };

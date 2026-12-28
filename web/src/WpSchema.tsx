@@ -11,7 +11,7 @@ import type { Messwert, Raum } from "./gasheizungModell";
 import { DirektReihe, HausExtras } from "./HausExtras";
 import { KesselBild, ROHRWEG, type KesselDaten } from "./KesselBild";
 import { ROHR_FARBEN } from "./ui/farben";
-import { NAME, QUELLE, STOFF, UEBERGABE, WENDEL, mass, plaetze, raumRaster, zapfDle, type Tauscher, type WpBau } from "./wpBau";
+import { NAME, QUELLE, STOFF, UEBERGABE, WENDEL, mass, plaetze, raumAuswahl, raumRaster, zapfDle, type Tauscher, type WpBau } from "./wpBau";
 
 export interface Werte {
   aussen: number | null; vorlauf: number | null; ruecklauf: number | null; vorlaufZiel: number | null;
@@ -298,6 +298,8 @@ export function WpSchema({ w, bau, ww, raeume, erreichbar = true, bild, kessel: 
       </g>}
       {w?.solarW != null && <><text x="980" y={150 + dy + flach} className="wpf-sm" fill="#9a7b00">Solare Gewinne {wt(w.solarW)}</text><text x="980" y={166 + dy + flach} className="wpf-xs" fill="#b9a24a">Fenster · geschätzt</text></>}
 
+      {/* Der Speicher liegt unter allen Leitungen, damit sie bis an die Wärmetauscher reichen. */}
+      {tank && <rect x="1086" y="246" width="100" height="224" rx="14" className="wpf-tank" />}
       {direkt && <DirektReihe e={direkt} l={l} r={r} y={F} />}
       {!ohne && <>
       {/* ============ Heizkreis ============ */}
@@ -315,12 +317,15 @@ export function WpSchema({ w, bau, ww, raeume, erreichbar = true, bild, kessel: 
 
       {/* ============ Rücklauf ============ */}
       {(() => {
-        const fe = fx + fb, k = tank ? 948 : fe + 24;
+        const fe = fx + fb, k = tank ? 948 : fe + 24, stuetzt = bau.solar && !!bau.solarHeizt && tank;
+        // Solarthermie mit Heizungsunterstützung: Der Rücklauf läuft unten durch den Kombispeicher und kommt wärmer wieder heraus.
+        const durch = [`M${fe},${F} H1033 V462 H1088`, `M1094,434 H1048 V${R}`], hebt = (w?.wwUntenC ?? -99) > (w?.ruecklauf ?? 99) + 1;
         return <>
-          <path d={`M${fe},${F} H${k} V${R}`} className="wpf-pipe" stroke={hausAktiv ? c.rl : INAKTIV} style={{ strokeWidth: hausAktiv ? rohrR : 6 }} />
+          {!stuetzt && <path d={`M${fe},${F} H${k} V${R}`} className="wpf-pipe" stroke={hausAktiv ? c.rl : INAKTIV} style={{ strokeWidth: hausAktiv ? rohrR : 6 }} />}
           {mitWp && <path d={`M1100,${wE} H1018 V${R} H948`} className="wpf-pipe" stroke={wwAktiv ? KALT : INAKTIV} style={{ strokeWidth: wwAktiv ? rohrR : 6 }} />}
-          <path d={`M${k},${R} H${m.rueck} V372`} className="wpf-pipe" stroke={imHaus ? c.rl : INAKTIV} style={{ strokeWidth: rohrR }} />
-          {hausAktiv && <path d={`M${fe},${F} H${k} V${R} H${m.rueck} V372`} className="wpf-flow" stroke={c.rlOv} style={{ strokeWidth: engR, ...fluss }} />}
+          {stuetzt && <>{leitung(durch[0], hausAktiv, c.rl, c.rlOv, 7)}{leitung(durch[1], hausAktiv, hebt ? WARM : c.rl, hebt ? "#ffd9b0" : c.rlOv, 7)}</>}
+          <path d={`M${stuetzt ? 1048 : k},${R} H${m.rueck} V372`} className="wpf-pipe" stroke={imHaus ? c.rl : INAKTIV} style={{ strokeWidth: rohrR }} />
+          {hausAktiv && <path d={stuetzt ? `M1048,${R} H${m.rueck} V372` : `M${fe},${F} H${k} V${R} H${m.rueck} V372`} className="wpf-flow" stroke={c.rlOv} style={{ strokeWidth: engR, ...fluss }} />}
           {wwAktiv && mitWp && <path d={`M1100,${wE} H1018 V${R} H${m.rueck} V372`} className="wpf-flow" stroke="#bcd6f2" style={{ strokeWidth: engR, ...fluss }} />}
           {liegt && <><rect x="718" y={R - 19} width="106" height="38" rx="13" className="wpf-tank" /><text x="771" y={R + 5} className="wpf-xs2">Puffer{puf.liter ? ` ${puf.liter} l` : ""}</text></>}
         </>;
@@ -330,7 +335,6 @@ export function WpSchema({ w, bau, ww, raeume, erreichbar = true, bild, kessel: 
 
       {/* ============ Warmwasserspeicher ============ */}
       {tank && <>
-        <rect x="1086" y="246" width="100" height="224" rx="14" className="wpf-tank" />
         <text x="1136" y="240" className="wpf-sm">{bau.wwwp ? "WW-Wärmepumpe" : bau.tankArt === "kombi" ? "Kombispeicher" : "WW-Speicher"}{ww?.liter ? ` ${ww.liter} l` : ""}</text>
         {bau.wwwp && <><circle cx="1106" cy="260" r="10" className="wpf-fanring" style={{ fill: "#fff" }} /><g style={bau.wwwp.an ? dreht(1.1) : undefined}>{[0, 90, 180, 270].map((x) => <ellipse key={x} cx="1106" cy="260" rx="2.6" ry="8" transform={`rotate(${x} 1106 260)`} className="wpf-blade" />)}</g><text x="1120" y="264" className="wpf-xs wpf-l" fill={bau.wwwp.an ? STROM : undefined}>{bau.wwwp.an == null ? "–" : !bau.wwwp.an ? "aus" : bau.wwwp.w != null ? wt(bau.wwwp.w) : "an"}</text></>}
         {mitWp && <>
@@ -373,7 +377,7 @@ export function WpSchema({ w, bau, ww, raeume, erreichbar = true, bild, kessel: 
       {/* ============ Zweiter Wärmeerzeuger unter dem Haus ============ */}
       {kessel && <g>
         {kessel.heizung && leitung(`M${tank ? 908 : 880},${590 + D} V${F + 12}`, kesselAn, WARM, "#ffd9b0", 7, 3.5, undefined, { animation: "wpf-flow 1.6s linear infinite" })}
-        {kessel.warmwasser && tank && leitung(`M940,${624 + D} H1064 V460 H1086`, kesselAn, WARM, "#ffd9b0", 7, 3.5, undefined, { animation: "wpf-flow 1.6s linear infinite" })}
+        {kessel.warmwasser && tank && leitung(`M940,${624 + D} ${kesT ? `H1064 V${WENDEL[kesT.lage][1]} H1100` : "H1064 V460 H1090"}`, kesselAn, WARM, "#ffd9b0", 7, 3.5, undefined, { animation: "wpf-flow 1.6s linear infinite" })}
         <g transform={`translate(0 ${D})`}><rect x="740" y="590" width="200" height="70" rx="10" className={`wpf-tank ${kesselAn ? "an" : ""}`} />{kessel.wp ? <><circle cx="770" cy="625" r="18" className="wpf-fanring" />{[0, 72, 144, 216, 288].map((x) => <ellipse key={x} cx="770" cy="625" rx="4.5" ry="14" transform={`rotate(${x} 770 625)`} className="wpf-blade" />)}</> : <path d="M768,646 c-12,-8 -8,-22 2,-32 c2,8 8,8 8,14 c4,-4 4,-8 3,-12 c10,10 8,24 -2,30 Z" fill={kesselAn ? "#e8732c" : "#c3cdda"} />}
           <text x="796" y="620" className="wpf-lbl wpf-l">{kessel.label.length > 18 ? `${kessel.label.slice(0, 17)}…` : kessel.label}</text><text x="796" y="643" className="wpf-val wpf-l">{kessel.kw == null ? "–" : kesselAn ? `${nf(kessel.kw, 1)} kW` : "aus"}</text></g>
       </g>}
@@ -382,7 +386,7 @@ export function WpSchema({ w, bau, ww, raeume, erreichbar = true, bild, kessel: 
       {raeume.length ? <>
         <text x={l + 2} y="294" className="wpf-xs2 wpf-l">Räume im Mittel</text><text x={l + 2} y="320" className="wpf-mittel">{f(w?.raum)} °C</text>
         {w?.speicherKwh != null && <Gebaeude x={r - 146} y={287} kwh={w.speicherKwh} />}
-        {raeume.slice(0, raster.gezeigt).map((x, i) => {
+        {raumAuswahl(raeume, raster.gezeigt).drin.map((x, i) => {
           const bx = l + (i % raster.spalten) * (raster.breite + 5), by = 332 + Math.floor(i / raster.spalten) * 47, regel = bau.raumregelung !== "keine" || x.ventil != null, offen = (x.ventil ?? 0) > 0, voll = raster.breite, platz = Math.floor((voll - 8) / 6), warm = warmAn && (x.ventil == null || offen);
           const vx1 = bx + voll - (x.ventil == null ? 11 : x.ventil >= 99.5 ? 43 : 38), vy = by + 29;
           return <g key={x.id}><title>{[x.name, x.ist != null ? `${f(x.ist)} °C` : "", x.soll != null ? `Soll ${f(x.soll)} °C` : "", x.ventil != null ? `Ventil ${f(x.ventil, 0)} %` : ""].filter(Boolean).join(" · ")}</title>

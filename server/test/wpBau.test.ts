@@ -6,8 +6,8 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import * as A from "../src/anlage/modell.js";
-import { extras, kesselBau, ohneZentrale, unpassend, wpBau } from "../src/anlage/wpBau.js";
-import { mass, plaetze, raumRaster, stimmig, variante, VOLL, zapfDle, type Extra } from "../../web/src/wpBau.js";
+import { anlagenBau, extras, kesselBau, ohneZentrale, unpassend, wpBau } from "../src/anlage/wpBau.js";
+import { mass, plaetze, raumAuswahl, raumRaster, stimmig, variante, VOLL, zapfDle, type Extra } from "../../web/src/wpBau.js";
 import { pvFarben } from "../../web/src/ui/pvFarben.js";
 const db = await import("../src/db.js"), P = await import("../src/poller.js"), { wertAusZuordnung } = await import("../src/routen/waermepumpe.js"), { mitBild } = await import("../src/wpGeraet.js");
 after(() => { P.setSources([]); db.schliesse(); setTimeout(() => process.exit(process.exitCode ?? 0), 300); });
@@ -79,4 +79,19 @@ test("Andere Wärmepumpen: Nur zugeordnete Werte zählen, Einheiten werden umger
   const l: any[] = [{ label: "x", value: 1.2, unit: "m³/h", zweck: "volumenstrom" }, { label: "Vorlauftemperatur", value: 35, unit: "°C" }, { label: "y", value: 4.5, unit: "kW", zweck: "heizleistung" }];
   assert.equal(Math.round(wertAusZuordnung(l, "volumenstrom")!), 20); assert.equal(wertAusZuordnung(l, "vorlauf"), null); assert.equal(wertAusZuordnung(l, "heizleistung"), 4500);
   const wp = (zweck?: string): any => ({ id: "a", deviceType: "heatpump", wpAnbindung: "rest", fields: [{ label: "Vorlauftemperatur", jsonPath: "a", metric: "info", unit: "°C", zweck }] }); assert.ok(!mitBild(wp()) && mitBild(wp("vorlauf")));
+});
+test("Solarthermie heizt mit: am Kombispeicher im Bild, an zwei Speichern im Wärmeschema", () => {
+  const wp = t("wp", "waermepumpe", { quelle: "luft" }, ["ww", "hk"], { quellen: ["q"] }), so = t("so", "solarthermie", {}, ["ww"]), hk = t("hk", "heizkreis"), sp = (inhalt: string) => t("ww", "speicher", { inhalt }, ["hk"]), pu = t("pu", "speicher", { inhalt: "heizung" }, ["hk"]);
+  assert.equal(wpBau(an(wp, so, sp("kombi"), hk), "q", nichts).solarHeizt, true); assert.ok(!wpBau(an(wp, so, sp("trinkwasser"), hk), "q", nichts).solarHeizt); assert.ok(!wpBau(an(wp, sp("kombi"), hk), "q", nichts).solarHeizt);
+  assert.deepEqual(unpassend(an(wp, so, sp("kombi"), hk)), []); assert.deepEqual(unpassend(an(wp, t("so", "solarthermie", {}, ["ww", "pu"]), sp("trinkwasser"), pu, hk)), ["Solarthermie an Warmwasser- und Pufferspeicher"]);
+  const b = stimmig({ ...VOLL, solarHeizt: true }); assert.deepEqual([b.solarHeizt, b.tankArt], [true, "kombi"]); const c = stimmig({ ...b, solarHeizt: false }); assert.deepEqual([c.solarHeizt, c.tankArt], [false, "trinkwasser"]); assert.equal(stimmig({ ...VOLL, solarHeizt: true, tank: false }).solarHeizt, false);
+});
+test("Vorschau im Assistenten: aus Angekreuztem ohne Verbindungen", () => {
+  const b = anlagenBau(an(t("k", "kessel", { brennstoff: "pellets" }), t("ww", "speicher", { inhalt: "trinkwasser" }), t("so", "solarthermie"), t("hk", "heizkreis", { uebergabe: "heizkoerper" }), t("kl", "klima")))!;
+  assert.deepEqual([b.kessel!.art, b.tank, b.solar, b.uebergabe, b.extras!.map((e) => e.art)], ["pellets", true, true, "heizkoerper", ["klima"]]); assert.deepEqual(b.tauscher.map((x) => [x.lage, x.von]), [["oben", "wp"], ["unten", "solar"]]);
+  assert.equal(anlagenBau(an(t("kl", "klima")))!.ohne, true); assert.equal(anlagenBau(an(t("pv", "pv"))), null); assert.deepEqual(anlagenBau(an(t("a", "waermepumpe"), t("b", "waermepumpe")))!.unpassend, ["2 Wärmepumpen"]);
+});
+test("Zu viele Räume: ohne Temperatur bleiben zuerst weg", () => {
+  const l = [["a", null], ["b", 20], ["c", null], ["d", 21], ["e", 22]].map(([id, ist]) => ({ id, ist: ist as number | null })), n = (x: typeof l) => x.map((y) => y.id).join("");
+  assert.deepEqual([3, 4, 2, 9].map((p) => { const { drin, rest } = raumAuswahl(l, p); return [n(drin), n(rest)]; }), [["bde", "ac"], ["abde", "c"], ["bd", "ace"], ["abcde", ""]]);
 });

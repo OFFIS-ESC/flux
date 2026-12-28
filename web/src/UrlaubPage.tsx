@@ -13,7 +13,7 @@ import { sende } from "./wpSteuerung";
 
 interface Einstellungen { schwelleWatt: number; bestaetigungMin: number; verbraucher: string[]; hue: string[]; wasser: boolean; regel: string | null }
 export interface Urlaub extends Einstellungen {
-  zustand: "aus" | "geplant" | "laeuft"; start: string | null; ende: string | null; meldungen: Array<{ id: string; name: string; detail: string; seit: string }>;
+  zustand: "aus" | "geplant" | "laeuft"; start: string | null; ende: string | null; merker: { id: string; name: string; nutzer: string[] } | null; meldungen: Array<{ id: string; name: string; detail: string; seit: string }>;
   auswahl: { verbraucher: Array<{ id: string; label: string }>; wasserzaehler: boolean };
 }
 const tag = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
@@ -49,8 +49,9 @@ export function UrlaubPage() {
   if (!u) return <Seite titel="Urlaubsmodus">{ladefehler ? <Hinweisbox art="fehler">Der Urlaubsmodus konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox> : <Karte><div className="ui-leer">Wird geladen …</div></Karte>}</Seite>;
 
   const e: Einstellungen = entwurf ?? { schwelleWatt: u.schwelleWatt, bestaetigungMin: u.bestaetigungMin, verbraucher: u.verbraucher, hue: u.hue, wasser: u.wasser, regel: u.regel }, setze = (p: Partial<Einstellungen>) => setEntwurf({ ...e, ...p });
-  const an = u.zustand !== "aus", gewaehlt = [...e.verbraucher, ...e.hue], hueIds = new Set([...hue.map((h) => h.id), ...e.hue]), alteRegel = regeln.find(([, n]) => n === "Urlaubsmodus");
+  const an = u.zustand !== "aus", gewaehlt = [...e.verbraucher, ...e.hue], hueIds = new Set([...hue.map((h) => h.id), ...e.hue]);
   const aus = async () => { setBusy(true); const r: any = await sende("api/urlaub/schalten", { an: false }); setBusy(false); if (r.ok) setU(r); setM(r.ok ? { ok: true, text: "Urlaubsmodus ausgeschaltet." } : { ok: false, text: r.error ?? "Das hat nicht geklappt." }); };
+  const loeseAb = async () => { setBusy(true); const r: any = await sende("api/urlaub/regel-abloesen", {}); setBusy(false); if (r.ok) { setU(r); setEntwurf(null); setRegeln((l) => l.filter(([id]) => id !== u.merker?.id)); } setM(r.ok ? { ok: true, text: "Die Regel ist gelöscht, der Schalter übernimmt." } : { ok: false, text: r.error ?? "Das hat nicht geklappt." }); };
   const speichern = async () => { setBusy(true); const r: any = await sende("api/urlaub", entwurf); setBusy(false); if (r.ok) { setU(r); setEntwurf(null); } setM(r.ok ? { ok: true, text: "Einstellungen gespeichert." } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); };
   return (
     <Seite titel="Urlaubsmodus" info={<><p>Solange der Urlaubsmodus läuft, meldet FLUX, wenn ein ausgewähltes Gerät Strom zieht, Licht angeht, sich etwas bewegt oder Wasser fließt.</p><p>Schneller schaltest du ihn auf der Übersicht: „Anpassen“, „Kachel“, „Urlaubsmodus“.</p><p>Wohin die Meldungen gehen, legst du unter Benachrichtigungen fest.</p></>}>
@@ -67,10 +68,12 @@ export function UrlaubPage() {
           <details className="qu-mehr"><summary>Geräte ({gewaehlt.length} gewählt)</summary><MesswertAuswahl liste={[...u.auswahl.verbraucher.map((v) => ({ id: v.id, l: v.label, gruppe: "Verbraucher, melden bei Stromverbrauch" })), ...hue]} gewaehlt={gewaehlt} leer="Keine Geräte vorhanden." onChange={(l) => setze({ verbraucher: l.filter((x) => !hueIds.has(x)), hue: l.filter((x) => hueIds.has(x)) })} /></details>
           <Formular eng><ZahlFeld label="Gerät läuft ab" einheit="W" min={1} wert={e.schwelleWatt} onChange={(v) => { if (v !== "") setze({ schwelleWatt: v }); }} /><ZahlFeld label="Mindestens seit" einheit="min" min={0} wert={e.bestaetigungMin} onChange={(v) => { if (v !== "") setze({ bestaetigungMin: v }); }} /></Formular>
         </Karte>
-        <Karte titel="Was zusätzlich passieren soll" info={<p>Die gewählte Regel startet mit dem Urlaub und endet mit ihm. Lege in ihr fest, was beim Einschalten und beim Ausschalten geschieht, zum Beispiel die Heizung absenken und danach wieder anheben. Ihre eigenen Bedingungen gelten weiter, sie kann also auch früher enden.</p>}>
-          <Formular><WahlFeld label="Regel, die mitläuft" breit wert={e.regel ?? ""} onChange={(v) => setze({ regel: v || null })} optionen={[["", "keine"], ...regeln, ...(e.regel && regeln.length && !regeln.some(([id]) => id === e.regel) ? [[e.regel, "gelöschte Regel"] as [string, string]] : [])]} /></Formular>
-          {alteRegel && !e.regel && <p className="ui-neben ui-abstand">Es gibt bereits eine Regel „Urlaubsmodus“. Wähle sie aus, wenn sie zusammen mit diesem Schalter laufen soll.</p>}
-        </Karte>
+        {u.merker ? <Karte titel={`Regel „${u.merker.name}“ ist doppelt`} info={<p>Startest du die Regel von außen, zum Beispiel über einen Taster oder einen Kurzbefehl, dann stelle das vorher um. Nach dem Löschen gibt es sie nicht mehr.</p>}>
+          <p>Sie schaltet selbst nichts und merkt sich nur, dass Urlaub ist. Das übernimmt der Schalter oben. {u.merker.nutzer.length > 0 && <>{u.merker.nutzer.map((n) => `„${n}“`).join(", ")} {u.merker.nutzer.length === 1 ? "fragt" : "fragen"} sie noch ab und {u.merker.nutzer.length === 1 ? "richtet" : "richten"} sich danach nach dem Schalter.</>}</p>
+          <button type="button" className="ui-btn haupt ui-abstand" disabled={busy || !!entwurf} onClick={() => { if (window.confirm(`Regel „${u.merker!.name}“ löschen${u.merker!.nutzer.length ? " und die anderen Regeln umstellen" : ""}?`)) void loeseAb(); }}>{u.merker.nutzer.length ? "Umstellen und Regel löschen" : "Regel löschen"}</button>
+        </Karte> : e.regel ? <Karte titel="Regel, die mitläuft" info={<p>Sie startet mit dem Urlaub und endet mit ihm. Ihre eigenen Bedingungen gelten weiter. Einfacher geht es inzwischen mit der Bedingung „Urlaubsmodus“ in der Regel selbst.</p>}>
+          <Formular><WahlFeld label="Regel" breit wert={e.regel} onChange={(v) => setze({ regel: v || null })} optionen={[["", "keine"], ...regeln, ...(regeln.length && !regeln.some(([id]) => id === e.regel) ? [[e.regel, "gelöschte Regel"] as [string, string]] : [])]} /></Formular>
+        </Karte> : <Karte titel="Was zusätzlich passieren soll"><p>Lege dafür eine <a href="#/automatisierung">Regel</a> mit der Bedingung „Urlaubsmodus läuft“ an, zum Beispiel um die Heizung abzusenken oder abends das Licht zu schalten.</p></Karte>}
       </Nur>
       {dialog && <UrlaubDialog u={u} onZu={dialogZu} onFertig={(n) => { setU(n); setM({ ok: true, text: n.zustand === "geplant" ? "Urlaub ist geplant." : "Urlaubsmodus läuft." }); }} />}
       <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => setEntwurf(null)} />

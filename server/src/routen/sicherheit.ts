@@ -13,7 +13,7 @@ import { getExternalBrokerStatus } from "../mqttExtClient.js";
 import { getSources } from "../poller.js";
 import { fetchAllRecordings, fetchCameraImage, fetchRecordings, getAllSsCameras, getSsSnapshot, proxyCameraStream, proxyRecording } from "../securityspy.js";
 
-import { schalteUrlaub, speichereUrlaub, urlaubStand } from "../urlaub.js";
+import { loeseMerkerAb, schalteUrlaub, speichereUrlaub, urlaubStand } from "../urlaub.js";
 import { hebeSperreAuf, pinSperre } from "../accesscontrol.js";
 
 export const router = Router();
@@ -25,6 +25,11 @@ const urlaubAntwort = () => ({
 });
 router.get("/api/urlaub", (_req, res) => res.json(urlaubAntwort()));
 router.post("/api/urlaub", async (req, res) => { await speichereUrlaub(req.body); res.json(urlaubAntwort()); });
+router.post("/api/urlaub/regel-abloesen", async (_req, res) => {
+  const fehler = await loeseMerkerAb();
+  if (fehler) return void res.status(400).json({ ok: false, error: fehler });
+  res.json(urlaubAntwort());
+});
 router.post("/api/urlaub/schalten", async (req, res) => {
   const fehler = await schalteUrlaub(req.body ?? {});
   if (fehler) return void res.status(400).json({ ok: false, error: fehler });

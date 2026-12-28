@@ -19,7 +19,7 @@ export const GasheizungSchmal = ({ d, bau, raum, speicher }: { d: KesselDaten; b
   <Schmal d={{ ...d, w: { ...d.w, warmwasser: d.w.warmwasser ?? speicher }, raeume: [], raum, mitWw: bau.tank || !!bau.kessel?.kombi, mitHeizung: true, brennwert: bau.kessel?.brennwert !== false, oel: bau.kessel?.art === "oel" }} />;
 
 // Kessel, Fernwärmestation oder BHKW mit eigenen Temperaturen: Detailbild und bei Gas die Brennwertnutzung.
-export function Gasheizung({ d, demo = false, onVorfuehrung }: { d: GasDaten; demo?: boolean; onVorfuehrung?: () => void }) {
+export function Gasheizung({ d, onVorfuehrung }: { d: GasDaten; onVorfuehrung?: () => void }) {
   const art = d.bau?.kessel?.art ?? (istStoff(d.art) ? d.art : "gas"), gas = istGas(art), brennwert = (d.bau?.kessel?.brennwert ?? d.brennwert) !== false && gas, e = kesselWerte(d.werte), w = { ...e, aussen: e.aussen ?? d.aussen, warmwasser: e.warmwasser ?? d.speicher, machtWw: d.machtWw ?? e.machtWw }, r = rechneFuer(art, w, d.kw, d);
   const mittel = d.raeume.map((x) => x.ist).filter((x): x is number => x != null), raum = mittel.length ? mittel.reduce((a, b) => a + b, 0) / mittel.length : d.raum;
   const kessel: KesselDaten = { label: d.label, kw: d.kw, heuteKosten: d.heuteKosten, stromW: d.stromW, w, r };
@@ -32,7 +32,7 @@ export function Gasheizung({ d, demo = false, onVorfuehrung }: { d: GasDaten; de
       <Kennzahl label="Spreizung" wert={r.spreizung != null && r.betrieb !== "aus" ? nf(r.spreizung, 1) : "–"} einheit="K" neben={r.literMin != null ? `rund ${nf(r.literMin, 0)} l/min` : undefined} />
     </Kennzahlen>
     <HausKarte bau={bau} kessel={kessel} ww={d.ww ?? null} raeume={d.raeume} w={hausWerte(kessel, { raum, wwObenC: d.speicher, ...d.haus })}
-      rechts={onVorfuehrung && <button type="button" className="ui-btn" onClick={onVorfuehrung}>{demo ? "Vorführung beenden" : "Vorführung"}</button>}
+      rechts={onVorfuehrung && <button type="button" className="ui-btn" onClick={onVorfuehrung}>Zurück zum Zusammenstellen</button>}
       info={<><p>Prinzipbild, kein Schnitt durch dein Gerät. Links steht der Wärmeerzeuger, rechts das Haus, so wie es unter <a href="#/anlage">Anlage</a> eingetragen ist. Die Flamme folgt der Leistung.{brennwert && " Je tiefer der Rücklauf unter dem Taupunkt des Abgases liegt, desto mehr Wasserdampf kondensiert unten im Wärmetauscher."}</p>{gas && <p>Wirkungsgrad, Kondensat und Wassermenge sind aus Gas und Temperaturen geschätzt.</p>}<p>Die Prozentzahl bei den Räumen ist die Öffnung, die das Ventil meldet, nicht die Wassermenge: Ventile öffnen nicht linear.</p></>} />
     {brennwert && w.ruecklauf != null && <div className="ui-spalten">
       <Karte titel="Wie gut wird der Brennwert genutzt?" info={<><p>Unterhalb des Taupunkts ({GASE[art as Gas].taupunkt} °C) gibt der Wasserdampf im Abgas seine Wärme ab. Angenommen sind {nf(97, 0)} % vom Heizwert ohne Kondensation und die volle Ausbeute ab 30 °C Rücklauf, dazwischen eine Gerade. Echte Geräte bleiben meist etwas darunter.</p><p>Die Wärmebilanz rechnet dagegen mit dem Nutzungsgrad, der bei der Quelle eingetragen ist.</p></>}><Kennlinie gas={art as Gas} t={w.ruecklauf} an={r.an || r.betrieb === "unbekannt"} /></Karte>

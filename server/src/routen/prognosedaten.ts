@@ -67,7 +67,7 @@ export async function aktualisierePrognoseRoh(): Promise<PrognoseRoh> {
   // Nur falls für einen Tag keine persistierte Prognose existiert, wird live abgerufen.
   let pvAusPersistenz = false;
   for (const t of tageStr) {
-    const anlagen = db.loadPvPrognoseTag(t); // letzter Stand je Anlage
+    const anlagen = pvanlagen.nurVorhandene(t, db.loadPvPrognoseTag(t)); // letzter Stand je Anlage
     if (anlagen.length === 0) continue;
     // Slots aller Anlagen summieren, dann je Stunde die 4 Viertelstunden (kWh) -> Wh/h.
     for (let h = 0; h < 24; h++) {

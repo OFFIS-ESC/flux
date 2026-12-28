@@ -3,12 +3,14 @@
 
 // Urlaubsmodus: von Hand oder nach Plan, mit oder ohne letzten Tag. Solange er läuft, meldet
 // die Anomalie-Erkennung, wenn sich zu Hause etwas tut (Detektor „urlaub“ in anomaly.ts, dort
-// liegen auch die Einstellungen). Auf Wunsch läuft eine Regel mit, etwa um die Heizung abzusenken.
+// liegen auch die Einstellungen). Regeln fragen ihn über die Bedingung „Urlaubsmodus“ ab. Wer früher eine Regel
+// ausgewählt hat, die mitläuft, behält sie.
 import { getAnomalieConfig, getAnomalieStatus, saveAnomalieConfig } from "./anomaly.js";
 import * as db from "./db.js";
 import { sendNtfy } from "./notify.js";
 import { manualTrigger } from "./rules.js";
-import type { AnomalieDetektorConfig } from "./types.js";
+import { urlaubMelder } from "./urlaubMelder.js";
+import type { AnomalieDetektorConfig, AutomationRule, RuleCondition } from "./types.js";
 
 export type Zustand = "aus" | "geplant" | "laeuft";
 const LIEF = "urlaubLief"; // JSON { regel }, solange der Urlaub läuft
@@ -23,10 +25,35 @@ export function zustand(u = einstellung(), heute = tagVon(new Date())): Zustand 
   if (!u.enabled || (u.urlaubEnde && u.urlaubEnde < heute)) return "aus";
   return u.urlaubStart && u.urlaubStart > heute ? "geplant" : "laeuft";
 }
+urlaubMelder.laeuft = () => zustand() === "laeuft";
+
+// Früher ließ sich „Es ist Urlaub“ nur über eine eigene Regel ohne Aktionen abfragen. Diese Merker-Regel ist neben dem
+// Schalter doppelt. Gefunden wird sie, wenn sie mitläuft oder „Urlaubsmodus“ heißt, selbst nichts tut und nirgends gestartet wird.
+type Gruppe = AutomationRule["onWhen"];
+const fragtAb = (g: Gruppe | undefined, id: string): boolean => !!g && ((g.conditions ?? []).some((c) => c.kind === "ruleRunning" && c.ruleId === id) || (g.groups ?? []).some((x) => fragtAb(x, id)));
+const ersetze = (g: Gruppe, id: string): Gruppe => ({ ...g, conditions: (g.conditions ?? []).map((c): RuleCondition => { if (c.kind !== "ruleRunning" || c.ruleId !== id) return c; const { ruleId: _r, ruleRunningExpected: e, ...rest } = c; return { ...rest, kind: "urlaub", urlaubExpected: e !== false }; }), ...(g.groups ? { groups: g.groups.map((x) => ersetze(x, id)) } : {}) });
+export function merkerRegel(): { id: string; name: string; nutzer: string[] } | null {
+  const l = db.loadRules(), mit = einstellung().urlaubRegel, r = l.find((x) => x.id === mit) ?? l.find((x) => x.name.trim().toLowerCase() === "urlaubsmodus");
+  if (!r || r.onActions?.length || r.offActions?.length || r.notifyOnActivate || r.onWhen?.conditions?.length || r.onWhen?.groups?.length) return null;
+  const gestartet = l.some((x) => [...(x.onActions ?? []), ...(x.offActions ?? [])].some((a) => a.ruleId === r.id)) || db.loadAccessEntries().some((e: any) => e.ausloeseRegeln?.includes(r.id));
+  return gestartet ? null : { id: r.id, name: r.name, nutzer: l.filter((x) => x.id !== r.id && (fragtAb(x.onWhen, r.id) || fragtAb(x.offWhen, r.id))).map((x) => x.name) };
+}
+// Ersetzt die Abfragen der Merker-Regel durch die Bedingung „Urlaubsmodus“ und löscht die Regel. Nur auf Wunsch des Nutzers.
+export async function loeseMerkerAb(): Promise<string | null> {
+  const m = merkerRegel(); if (!m) return "Es gibt keine Regel, die sich ablösen lässt.";
+  await manualTrigger(m.id, false);
+  if (einstellung().urlaubRegel === m.id) aendere({ urlaubRegel: null });
+  db.saveRules(db.loadRules().filter((r) => r.id !== m.id).map((r) => ({ ...r, onWhen: ersetze(r.onWhen, m.id), offWhen: ersetze(r.offWhen, m.id) })));
+  // Ihre Kachel auf der Übersicht wird zur Kachel des Urlaubsmodus.
+  let k: any = null; try { k = JSON.parse(db.getSettingRaw("overviewTiles") || "null"); } catch { /* ohne Kacheln */ }
+  if (Array.isArray(k)) { let da = k.some((x) => x.typ === "urlaub"); db.setSettingRaw("overviewTiles", JSON.stringify(k.flatMap((x) => { if (x.typ !== "rule" || x.ruleId !== m.id) return [x]; if (da) return []; da = true; const { ruleId: _r, ...rest } = x; return [{ ...rest, typ: "urlaub" }]; }))); }
+  await pruefeUrlaub(true);
+  db.addLog(db.LOG_LEVELS.info, "urlaub", `Die Regel „${m.name}“ ist durch die Bedingung „Urlaubsmodus“ ersetzt${m.nutzer.length ? ` in ${m.nutzer.map((n) => `„${n}“`).join(", ")}` : ""}.`); return null;
+}
 export function urlaubStand() {
   const u = einstellung(), z = zustand(u);
   return {
-    zustand: z, start: z === "aus" ? null : u.urlaubStart ?? null, ende: z === "aus" ? null : u.urlaubEnde ?? null, regel: u.urlaubRegel ?? null,
+    zustand: z, start: z === "aus" ? null : u.urlaubStart ?? null, ende: z === "aus" ? null : u.urlaubEnde ?? null, regel: u.urlaubRegel ?? null, merker: merkerRegel(),
     schwelleWatt: u.params.schwelleWatt ?? 15, bestaetigungMin: u.params.bestaetigungMin ?? 10,
     verbraucher: u.ueberwachteVerbraucher ?? [], hue: u.ueberwachteHue ?? [], wasser: u.ueberwacheWasser === true,
     meldungen: z === "laeuft" ? getAnomalieStatus().aktiv.filter((a) => a.detektorId === "urlaub").map((a) => ({ id: a.id, name: a.objektName, detail: a.detail, seit: a.seit })) : [],

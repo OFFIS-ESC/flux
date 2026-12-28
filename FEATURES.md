@@ -102,7 +102,7 @@ Hardware verifiziert werden.
 - Rückblick mit Herkunft der Wärme, Energiekosten und CO₂ insgesamt
 - Kachel, eigener Knoten in der Gesamtansicht, zweiter Erzeuger in der Liveansicht der Wärmepumpe
 - Liveansicht der Heizung auch für Häuser ohne Wärmepumpe: alle Erzeuger, Heizung und Warmwasserspeicher
-- Animiertes Schema für Gasheizungen: Flamme, Wärmetauscher, Kondensat, Speicher und Räume, dazu Brennwertnutzung und Vorführung. Neben einer Wärmepumpe per Umschalter
+- Animiertes Schema für Gasheizungen: Flamme, Wärmetauscher, Kondensat, Speicher und Räume, dazu Brennwertnutzung. Neben einer Wärmepumpe per Umschalter
 - Regelgrößen Wärmepreis Wärmepumpe, Wärmepreis Brennstoff und Preisvorteil, für den Wechsel zwischen beiden
 - Sensoren für Home Assistant (Leistung, Kosten, Vorrat, Gaszähler)
 
@@ -197,7 +197,7 @@ Hardware verifiziert werden.
 - Detektoren: Ausfall von Geräten, schwacher PV-Strang, Netzbezug trotz vollem Speicher,
   Verbrauchs-Baseline (lernt üblichen Tagesverbrauch je Verbraucher),
   Urlaubs-Überwachung
-- Urlaubsmodus mit eigener Seite und Kachel, planbar und mit letztem Tag, auf Wunsch läuft eine Regel mit. Schnittstelle: `GET/POST /api/urlaub`, `POST /api/urlaub/schalten`. Erkennt Abwesenheits-Auffälligkeiten
+- Urlaubsmodus mit eigener Seite und Kachel, planbar und mit letztem Tag, als Bedingung in Regeln nutzbar. Schnittstelle: `GET/POST /api/urlaub`, `POST /api/urlaub/schalten`, `POST /api/urlaub/regel-abloesen`. Erkennt Abwesenheits-Auffälligkeiten
   über ausgewählte Verbraucher, Wasserabgabe sowie Hue-Leuchten und
   -Bewegungsmelder (präzise Anwesenheitserkennung)
 - Transparenz: einsehbarer gelernter Normalzustand je Gerät mit Verlaufsgrafik
@@ -369,7 +369,7 @@ Hardware verifiziert werden.
 - Temperatur, Sollwert und Ventilöffnung je Raum im Wärmeschema und in den Liveansichten von Wärmepumpe und Gasheizung
 - Liveansicht passend zur Anlage: Wärmepumpe als Monoblock, Split, Hydrosplit, mit Sole, Grundwasser oder kalter Nahwärme, Gas- und Ölkessel, Kombitherme, Pellets, Scheitholz, Hackschnitzel, Fernwärme, BHKW
 - Häuser ohne Zentralheizung: Infrarot, Nachtspeicher, elektrische Fußbodenheizung, Klimaanlage, Ofen
-- Jeder Wärmeerzeuger kombinierbar mit Klimaanlage, Ofen, Direktheizung, Durchlauferhitzer, Speicher, Solarthermie, Heizstab, Puffer, Heizflächen und Räumen, zum Ausprobieren als Baukasten in der Vorführung
+- Jeder Wärmeerzeuger kombinierbar mit Klimaanlage, Ofen, Direktheizung, Durchlauferhitzer, Speicher, Solarthermie, Heizstab, Puffer, Heizflächen und Räumen, Solarthermie auch zur Heizungsunterstützung, zum Ausprobieren im Einrichtungsassistenten
 - Einzelne Werte aus Home Assistant als Ergänzung zu Geräten mit eigener Anbindung (HeishaMon, HTTP, MQTT)
 - Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Verbindungen bringen Rolle und Gerätetyp mit
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Vorführung der Liveansicht mit Beispielwerten. Jede Heizung lässt sich frei zusammenstellen. Gespeichert wird nichts.
+// Vorschau der Liveansicht im Einrichtungsassistenten, mit Beispielwerten. Jede Heizung lässt sich frei zusammenstellen. Gespeichert wird nichts.
 
 import { useEffect, useState } from "react";
 import { nf } from "./chartUtils";
@@ -31,8 +31,9 @@ export function demoKessel(kb: KesselBau, bau: WpBau, tick: number): KesselDaten
 const demoExtra = (art: ExtraArt, kuehlt: boolean, tick: number): Extra => { const s = Math.sin(tick / 3), zapft = tick % 8 > 3; return art === "klima" ? { art, typ: "single", anzahl: 1, w: Math.round(620 + 60 * s), an: true, modus: kuehlt ? "kuehlen" : "heizen" } : art === "dle" ? { art, typ: "elektronisch", anzahl: 1, w: zapft ? Math.round(14200 + 500 * s) : 0, an: zapft, modus: null } : art === "ofen" ? { art, typ: "scheitholz", anzahl: 1, w: null, an: !kuehlt, modus: null } : { art, typ: "infrarot", anzahl: 1, w: kuehlt ? 0 : Math.round(1150 + 80 * s), an: !kuehlt, modus: null }; };
 const BAUSTEINE: Array<[ExtraArt, string]> = [["klima", "Klimaanlage"], ["ofen", "Ofen"], ["direkt", "Elektrische Direktheizung"], ["dle", "Durchlauferhitzer"]];
 
-export function HausVorfuehrung({ start, onEnde }: { start?: WpBau; onEnde: () => void }) {
-  const [roh, setBau] = useState<WpBau>(() => (start ? { ...start, uebergabe: start.uebergabe ?? "fussboden" } : VOLL)), [tick, setTick] = useState(0), [tag, setTag] = useState(false);
+export function HausVorfuehrung({ start: eigen }: { start?: WpBau | null }) {
+  const start = eigen ?? undefined;
+  const [roh, setBau] = useState<WpBau>(() => (start ? { ...start, unpassend: undefined, uebergabe: start.uebergabe ?? "fussboden" } : VOLL)), [tick, setTick] = useState(0), [tag, setTag] = useState(false);
   useEffect(() => { const id = window.setInterval(() => setTick((t) => t + 1), 1500); return () => window.clearInterval(id); }, []);
   const [wahl, setWahl] = useState<ExtraArt[]>(() => (start?.extras ?? []).map((e) => e.art));
   const aendere = (x: Partial<WpBau>) => { setBau((b) => stimmig({ ...b, ...x })); setTick(0); }, kb = roh.kessel ?? null, v = variante(roh), hatKombi = !!kb && ["gas", "fluessiggas", "oel"].includes(kb.art);
@@ -43,10 +44,11 @@ export function HausVorfuehrung({ start, onEnde }: { start?: WpBau; onEnde: () =
   const waehle = (x: string) => x === "ohne" ? (aendere({ ohne: true, kessel: null }), setWahl((l) => (l.some((a) => a !== "dle") ? l : [...l, "direkt"]))) : aendere(WP[x] ? { ...WP[x][1], kessel: null, ohne: false } : { ohne: false, kessel: { art: x as KesselArt, brennwert: true, kombi: false, direkt: false } });
   const feld = (label: string, wert: string, opt: Array<[string, string]>, set: (x: string) => void) => <label style={{ display: "grid", gap: 4 }}><span className="ui-neben">{label}</span><select className="ui-auswahl" aria-label={label} value={wert} onChange={(e) => set(e.target.value)}>{opt.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>;
   const haken = (label: string, an: boolean, set: (x: boolean) => void, aus = false) => <label style={{ display: "flex", gap: 8, alignItems: "center", opacity: aus ? 0.5 : 1 }}><input type="checkbox" checked={an} disabled={aus} onChange={(e) => set(e.target.checked)} />{label}</label>;
-  if (tag) return <><Hinweisbox>Vorführung mit einem erfundenen Haus, nicht deine Anlage.</Hinweisbox><GasheizungVorfuehrung bau={bau} onEnde={() => setTag(false)} /></>;
+  if (tag) return <><Hinweisbox>Ein erfundener Wintertag mit deiner Zusammenstellung.</Hinweisbox><GasheizungVorfuehrung bau={bau} onEnde={() => setTag(false)} /></>;
   return <>
-    <Hinweisbox>Vorführung mit Beispielwerten, nicht deine Anlage. Stelle dir zusammen, was du sehen willst. Gespeichert wird nichts.</Hinweisbox>
-    <Karte titel="Zusammenstellen" rechts={<>{kb?.art === "gas" && <button type="button" className="ui-btn" onClick={() => setTag(true)}>Ganzer Tag</button>}<button type="button" className="ui-btn" onClick={onEnde}>Vorführung beenden</button></>}>
+    <Hinweisbox>So sieht später deine Liveansicht aus, dann mit echten Werten. {start ? "Voreingestellt ist, was du angekreuzt hast. " : ""}Probiere hier ruhig andere Kombinationen aus, gespeichert wird davon nichts. Gezeichnet wird später, was unter <a href="#/anlage">Anlage</a> steht.</Hinweisbox>
+    {!!start?.unpassend?.length && <Hinweisbox>Für deine Anlage gibt es noch kein eigenes Bild ({start.unpassend.join(", ")}). Die Liveansicht zeigt dann das Wärmeschema. Hier siehst du eine ähnliche Anlage.</Hinweisbox>}
+    <Karte titel="Zusammenstellen" rechts={kb?.art === "gas" && <button type="button" className="ui-btn" onClick={() => setTag(true)}>Ganzer Tag</button>}>
       <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))" }}>
         <label style={{ display: "grid", gap: 4 }}><span className="ui-neben">Wärmeerzeuger</span><select className="ui-auswahl" aria-label="Wärmeerzeuger" value={wahlVon(bau)} onChange={(e) => waehle(e.target.value)}>
           <optgroup label="Wärmepumpe">{Object.entries(WP).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</optgroup>
@@ -57,7 +59,7 @@ export function HausVorfuehrung({ start, onEnde }: { start?: WpBau; onEnde: () =
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "10px 22px", marginTop: 14 }}>
         {BAUSTEINE.map(([a, l]) => <span key={a}>{haken(l, wahl.includes(a), (x) => setWahl((y) => (x ? [...y, a] : y.filter((z) => z !== a))))}</span>)}
-        {haken("Solarthermie", bau.solar, (x) => aendere({ solar: x }), !bau.tank)}{haken("Heizstab im Speicher", bau.heizstab, (x) => aendere({ heizstab: x }), !bau.tank)}{!bau.ohne && haken("Einzelraumregelung", bau.raumregelung !== "keine", (x) => aendere({ raumregelung: x ? "einzelraum" : "keine" }))}
+        {haken("Solarthermie", bau.solar, (x) => aendere({ solar: x, ...(x ? {} : { solarHeizt: false }) }), !bau.tank)}{!bau.ohne && haken("Solarthermie heizt mit (Kombispeicher)", !!bau.solarHeizt, (x) => aendere({ solarHeizt: x, ...(x ? { solar: true } : {}) }), !bau.tank)}{haken("Heizstab im Speicher", bau.heizstab, (x) => aendere({ heizstab: x }), !bau.tank)}{!bau.ohne && haken("Einzelraumregelung", bau.raumregelung !== "keine", (x) => aendere({ raumregelung: x ? "einzelraum" : "keine" }))}
         {hatKombi && kb && haken("Brennwertgerät", kb.brennwert, (x) => aendere({ kessel: { ...kb, brennwert: x } }))}{kb?.art === "fernwaerme" && haken("mit Wärmetauscher", !kb.direkt, (x) => aendere({ kessel: { ...kb, direkt: !x } }))}
       </div>
     </Karte>

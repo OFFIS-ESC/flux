@@ -5,6 +5,7 @@
 
 import { Router } from "express";
 import { anlageLive } from "../anlage/live.js";
+import { anlagenBau } from "../anlage/wpBau.js";
 import { raumGeraete, raumVorschlaege } from "../raeume.js";
 import { hat, rechteVon } from "../rechte.js";
 import { anlageStand, ladeAnlage, speichereAnlage } from "../anlage/speicher.js";
@@ -14,6 +15,8 @@ export const router = Router();
 router.get("/api/anlage", (_req, res) => res.json({ ok: true, ...anlageStand() }));
 // Thermostate und Fühler zum Zuordnen zu Räumen.
 router.get("/api/anlage/fuehler", (_req, res) => { const m = (l: number[]) => (l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10 : null); res.json({ ok: true, geraete: raumGeraete().filter((g) => g.regelt || g.ist.length || g.ventil.length).map((g) => ({ id: g.id, name: g.name, raum: g.raum, ist: m(g.ist), regelt: g.regelt })), raeume: raumVorschlaege() }); });
+// Wie das Detailbild der Liveansicht für die eingetragene Anlage aussehen wird, für den Einrichtungsassistenten.
+router.get("/api/anlage/ansicht", (_req, res) => { const a = anlageStand().anlage; res.json({ ok: true, bau: a ? anlagenBau(a) : null }); });
 // Für die Schemata mit Livewerten. Auch wer nur ansehen darf, sieht sie, aber ohne Kennungen der Verbindungen.
 router.get("/api/anlage/live", (req, res) => {
   const a = ladeAnlage(); if (!a?.bestaetigt) return void res.json({ ok: true, anlage: null });

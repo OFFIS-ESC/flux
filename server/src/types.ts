@@ -99,7 +99,7 @@ export type RuleOp = ">" | ">=" | "<" | "<=" | "==" | "!=";
 
 export interface RuleCondition {
   id: string;
-  kind: "metric" | "time" | "sourceActive" | "sourceInactive" | "sourceOffline" | "sourceUnreachable" | "dailyTrigger" | "dailyAtTime" | "tarifMode" | "timerElapsed" | "ctFadeState" | "ruleRunning" | "hueState" | "ccuState" | "alarmMode" | "ssEvent" | "klimaState" | "valloxState" | "airState" | "prusaState" | "evccState" | "fuelPrice" | "vehicleState";
+  kind: "urlaub" | "metric" | "time" | "sourceActive" | "sourceInactive" | "sourceOffline" | "sourceUnreachable" | "dailyTrigger" | "dailyAtTime" | "tarifMode" | "timerElapsed" | "ctFadeState" | "ruleRunning" | "hueState" | "ccuState" | "alarmMode" | "ssEvent" | "klimaState" | "valloxState" | "airState" | "prusaState" | "evccState" | "fuelPrice" | "vehicleState";
   // kind "metric":
   metric?: RuleMetric;
   sourceId?: string;      // für metric=sourcePower bzw. sourceActive/Inactive
@@ -120,6 +120,8 @@ export interface RuleCondition {
   // Zustand entspricht. ctFadeExpected true = erfüllt wenn Ausfaden AN,
   // false = erfüllt wenn Ausfaden AUS.
   ctFadeExpected?: boolean;
+  // kind "urlaub": erfüllt, wenn der Urlaubsmodus läuft (true, Standard) bzw. nicht läuft (false).
+  urlaubExpected?: boolean;
   // kind "ruleRunning": erfüllt, wenn die referenzierte andere Regel (ruleId)
   // aktuell läuft (ruleRunningExpected true) bzw. nicht läuft (false).
   ruleId?: string;

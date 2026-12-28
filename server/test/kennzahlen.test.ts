@@ -72,6 +72,12 @@ test("Ladeplaner: billigster Anbieter, Ausschluss, Guthaben und Aktionspreis", a
   nahe((await L.loesePlan(st({ credits: [{ id: "g", provider: "a", kind: "pool", value: 10, count: 1, from: "", to: "2026-07-01" }] }))).cash, 10, "Guthaben bei A");
   nahe((await L.loesePlan(st({ providers: [{ id: "a", price: 0.5, specials: [{ price: 0.1, from: "2026-07-01", to: "2026-07-01" }] }, { id: "b", price: 0.4 }] }))).cash, 4, "Aktionspreis"); assert.equal((await L.loesePlan(st({ demands: [] }))).empty, true);
 });
+test("Prognose: gelöschte Anlagen zählen ab heute nicht mehr, vergangene Tage bleiben", () => {
+  const tag = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, heute = tag(new Date()), gestern = tag(new Date(Date.now() - 86400000)), vorher = P.loadPvAnlagen(), slots = (x: number) => Array(96).fill(x), z = `${heute}T00:00:01.000Z`;
+  for (const d of [gestern, heute]) for (const [id, x] of [["da", 0.01], ["weg", 0.05]] as const) db.savePvPrognoseAnlage(d, { anlageId: id, anlageName: id, slots: slots(x), kwhTotal: x * 96, updatedAt: z });
+  P.savePvAnlagen([{ id: "da", name: "da", sourceIds: [], strings: [] }] as any);
+  assert.deepEqual([P.loadStoredPrognose(heute), P.loadStoredPrognoseStand(heute, z), P.loadStoredPrognose(gestern)].map((p) => p.anlagen.map((a) => a.anlageId)), [["da"], ["da"], ["da", "weg"]]); nahe(P.loadStoredPrognose(heute).kwhTotal, 0.96, "Summe"); nahe(P.maxSlotTagesverlauf(heute), 0.01, "Höchstwert"); P.savePvAnlagen(vorher);
+});
 test("Speicher und Prognose: unplausible Messungen verfälschen nichts", () => {
   assert.deepEqual(G.wirkungsgradAus(100, 85), { wert: 0.85, gemessen: true }); for (const [l, e] of [[10, 8], [100, 120], [100, 10], [100, 0]]) assert.equal(G.wirkungsgradAus(l, e).gemessen, false);
   P.setPvStandort(null); assert.equal(P.getPvStandort(), null); assert.equal(P.computePrognoseSkalierung("2026-01-02", "2026-01-01", Array(96).fill(1), Array(96).fill(1), 48).faktor, 1);

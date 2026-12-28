@@ -16,6 +16,9 @@ import { giltAm } from "./KostenZeitraum";
 import { useDemo } from "./useVersion";
 import { Ankreuzen } from "./AnlageTeile";
 import { useAnlage } from "./anlageStand";
+import { nimmAnsicht } from "./einrichtungStart";
+import { HausVorfuehrung } from "./HausVorfuehrung";
+import type { WpBau } from "./wpBau";
 import { sende } from "./wpSteuerung";
 
 // Führt eine neue Installation durch die Angaben, ohne die FLUX nichts anzeigen kann.
@@ -28,7 +31,7 @@ export function Einstieg({ leer, navigate }: { leer: boolean; navigate: (r: stri
   if (!leer) return null;
   return (
     <section className="up-banner" aria-label="Einrichtung">
-      <p><b>Willkommen bei FLUX.</b> Es ist noch kein Gerät angelegt. Der Assistent führt dich in sieben Schritten durch die wichtigsten Angaben.</p>
+      <p><b>Willkommen bei FLUX.</b> Es ist noch kein Gerät angelegt. Der Assistent führt dich in acht Schritten durch die wichtigsten Angaben.</p>
       <div className="ui-reihe"><button type="button" className="ui-btn haupt" onClick={() => navigate("einrichtung")}>Einrichtung starten</button><button type="button" className="ui-btn" onClick={() => navigate("importexport")}>Einstellungen importieren</button></div>
     </section>
   );
@@ -105,15 +108,17 @@ function GeraetFinden({ geraete, wuensche, haWuensche, busy, onSpeichern, childr
   </>);
 }
 
-const SCHRITTE = ["Passwort", "Anlage", "Standort", "Stromzähler", "PV-Anlage", "Heizung", "Stromtarif"] as const;
+const SCHRITTE = ["Passwort", "Anlage", "Standort", "Stromzähler", "PV-Anlage", "Heizung", "Liveansicht", "Stromtarif"] as const;
+const ANSICHT = 6, WAERME = ["waermepumpe", "kessel", "fernwaerme", "bhkw", "ofen", "direktheizung", "klima"];
 const HIMMEL: Array<[number, string]> = [[-90, "Osten"], [-45, "Südosten"], [0, "Süden"], [45, "Südwesten"], [90, "Westen"], [135, "Nordwesten"], [180, "Norden"], [-135, "Nordosten"]];
 
 export function EinrichtungPage({ navigate }: { navigate: (r: string) => void }) {
-  const [schritt, setSchritt] = useState(0), [m, setM] = useState<Rueckmeldung | null>(null), [busy, setBusy] = useState(false);
+  const [start] = useState(nimmAnsicht);
+  const [schritt, setSchritt] = useState(() => (start ? ANSICHT : 0)), [m, setM] = useState<Rueckmeldung | null>(null), [busy, setBusy] = useState(false);
   const [quellen, setQuellen] = useState<Quelle[] | null>(null), [schutz, setSchutz] = useState(false), [fehler, setFehler] = useState(false);
   const anlage = useAnlage(), teile = anlage.a?.teile ?? [], erfasst = !anlage.a || teile.length > 0 || !!quellen?.length;
   // Was es im Haus nicht gibt, wird übersprungen. Ohne Angaben erscheint alles.
-  const entfaellt = (n: number) => teile.length > 0 && ((n === 4 && !teile.some((t) => t.art === "pv")) || (n === 5 && !teile.some((t) => ["waermepumpe", "kessel", "fernwaerme"].includes(t.art)))), naechster = (n: number, d: 1 | -1) => { let x = n + d; while (entfaellt(x)) x += d; return x; };
+  const entfaellt = (n: number) => teile.length > 0 && ((n === 4 && !teile.some((t) => t.art === "pv")) || (n === 5 && !teile.some((t) => ["waermepumpe", "kessel", "fernwaerme"].includes(t.art))) || (n === ANSICHT && !teile.some((t) => WAERME.includes(t.art)))), naechster = (n: number, d: 1 | -1) => { let x = n + d; while (entfaellt(x)) x += d; return x; };
   const zu = useCallback(() => setM(null), []);
   const lade = useCallback(async () => {
     try { const [q, a] = await Promise.all(["api/sources", "api/auth/status"].map((u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.json(); }))); if (!Array.isArray(q)) throw 0; setQuellen(q); setSchutz(a.aktiv === true && !a.start); setFehler(false); } catch { setFehler(true); }
@@ -142,7 +147,8 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
         {schritt === 3 && <Zaehler da={vorhanden(["grid", "gridEmu"])} busy={busy} anlegen={(p) => ergaenze(quelle(p))} />}
         {schritt === 4 && <Pv da={vorhanden(["pv"])} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
         {schritt === 5 && <Heizung da={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
-        {schritt === 6 && <Tarif melde={setM} />}
+        {schritt === ANSICHT && <Ansicht />}
+        {schritt === 7 && <Tarif melde={setM} />}
         {schritt >= SCHRITTE.length && <Karte titel="Fertig">
           {vorhanden(["grid", "gridEmu"]).length ? <p>FLUX zeichnet ab jetzt auf. Die ersten Viertelstundenwerte erscheinen nach etwa einer halben Stunde.</p> : <Hinweisbox>Es fehlt noch ein Stromzähler. Ohne ihn kann FLUX keine Bilanz bilden. <button type="button" className="ui-btn" onClick={() => geh(3)}>Stromzähler anlegen</button></Hinweisbox>}
           <p>Im Menü steht nur, was zu deinem Haus passt. Neue Seiten erscheinen, sobald du das passende Gerät anlegst. Alle zeigt der <a href="#/visualisierung">Menü-Editor</a>.</p>
@@ -154,6 +160,13 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
       <Meldung m={m} onZu={zu} />
     </Seite>
   );
+}
+
+// Vorschau der Liveansicht. Ausgangspunkt ist, was im Schritt „Anlage“ angekreuzt wurde.
+function Ansicht() {
+  const [bau, setBau] = useState<WpBau | null | undefined>(undefined);
+  useEffect(() => { fetch("api/anlage/ansicht").then((r) => r.json()).then((j) => setBau(j.bau ?? null)).catch(() => setBau(null)); }, []);
+  return bau === undefined ? <Karte><div className="ui-leer">Wird geladen …</div></Karte> : <HausVorfuehrung start={bau} />;
 }
 
 function Passwort({ gesetzt, melde, fertig }: { gesetzt: boolean; melde: (m: Rueckmeldung) => void; fertig: () => void }) {

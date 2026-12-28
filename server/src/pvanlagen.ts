@@ -327,6 +327,13 @@ export async function getForecast(): Promise<ForecastResult> {
   return { anlagen: results, summary, today, todaySlots, todayKwhTotal, remainingTodayKwhTotal };
 }
 
+// Für heute und die Zukunft zählen nur Anlagen, die es noch gibt. Eine gelöschte Anlage hat für diese Tage noch
+// gespeicherte Stände. Vergangene Tage bleiben, wie sie waren, damals lief sie ja.
+export function nurVorhandene<T extends { anlageId: string }>(date: string, rows: T[]): T[] {
+  if (date < isoDateLocal(new Date())) return rows;
+  const da = new Set(loadPvAnlagen().map((a) => a.id)); return rows.filter((r) => da.has(r.anlageId));
+}
+
 // Gespeicherte Tagesprognose laden – je Anlage UND als Gesamtverlauf. Für "heute"
 // wird zusätzlich der verbleibende Ertrag aus den Slots ab der aktuellen
 // Viertelstunde berechnet. So zeigt die PV-Anlagenseite die Werte auch nach
@@ -340,12 +347,12 @@ export interface StoredPrognose {
   anlagen: Array<{ anlageId: string; anlageName: string; slots: number[]; kwhTotal: number }>;
 }
 export function loadStoredPrognose(date: string): StoredPrognose {
-  return prognoseFromRows(date, db.loadPvPrognoseTag(date));
+  return prognoseFromRows(date, nurVorhandene(date, db.loadPvPrognoseTag(date)));
 }
 
 // Prognose-Gesamtstand zu einem bestimmten Zeitpunkt (fuer den Verlaufs-Slider).
 export function loadStoredPrognoseStand(date: string, zeitpunkt: string): StoredPrognose {
-  return prognoseFromRows(date, db.loadPvPrognoseTagStand(date, zeitpunkt));
+  return prognoseFromRows(date, nurVorhandene(date, db.loadPvPrognoseTagStand(date, zeitpunkt)));
 }
 
 // Liste aller Prognose-Zeitpunkte eines Tages (aufsteigend).
@@ -358,7 +365,7 @@ export function maxSlotTagesverlauf(date: string): number {
   const zeitpunkte = db.listPvPrognoseZeitpunkte(date);
   let max = 0;
   for (const z of zeitpunkte) {
-    const p = prognoseFromRows(date, db.loadPvPrognoseTagStand(date, z));
+    const p = prognoseFromRows(date, nurVorhandene(date, db.loadPvPrognoseTagStand(date, z)));
     for (const v of p.gesamtSlots) if (v > max) max = v;
   }
   return max;

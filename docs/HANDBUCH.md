@@ -480,8 +480,9 @@ neues. Nutzer sind in den exportierten Einstellungen nicht enthalten.
 
 Unter *Sicherheit, Urlaubsmodus* legst du fest, was FLUX während einer Reise überwacht: Geräte, Leuchten, Bewegungsmelder
 und Wasser. Ein- und ausschalten kannst du ihn dort oder über eine Kachel (*Anpassen, Kachel, Urlaubsmodus*). Mit einem
-letzten Tag schaltet er sich danach um Mitternacht selbst aus. Unter *Regel, die mitläuft* wählst du eine Regel, die mit
-dem Urlaub startet und endet.
+letzten Tag schaltet er sich danach um Mitternacht selbst aus. Soll im Urlaub noch etwas
+geschehen, legst du eine Regel mit der Bedingung *Urlaubsmodus* an. Gibt es noch eine eigene Regel, die nur den Urlaub
+anzeigt, bietet die Seite an, sie zu löschen und abhängige Regeln umzustellen.
 
 ### Sperre am Tastenfeld
 
@@ -687,12 +688,13 @@ Klimaanlage oder Ofen. Ob eine Klimaanlage gerade heizt oder kühlt, steht nur d
 Wassertasche gehört zur Zentralheizung und erscheint nicht als einzelnes Gerät.
 
 Fällt eine Anlage aus der Reihe, zum Beispiel mit mehreren Wärmepumpen, mehr als zwei Wärmeerzeugern, zwei
-Pufferspeichern, einer Frischwasserstation oder Solarthermie am Puffer, zeigt die Liveansicht statt des Detailbilds das
+Pufferspeichern, einer Frischwasserstation oder Solarthermie an einem Pufferspeicher, zeigt die Liveansicht statt des Detailbilds das
 Wärmeschema und nennt den Grund.
 
 Messwerte, die deine Wärmepumpe nicht meldet, fehlen im Bild. Bei einer Wärmepumpe mit Erdreich lassen sich zusätzlich
-*Sole vom Erdreich* und *Sole zum Erdreich* zuordnen. In der *Vorführung* stellst du dir
-jede Heizung mit Beispielwerten selbst zusammen. Bei Multi-Split
+*Sole vom Erdreich* und *Sole zum Erdreich* zuordnen. Heizt die Solarthermie über einen
+Kombispeicher mit, führt im Bild der Rücklauf der Heizung durch den Speicher. Im Einrichtungsassistenten stellst du dir im
+Schritt *Liveansicht* jede Heizung mit Beispielwerten selbst zusammen. Bei Multi-Split
 zeigt das Bild nur den Weg zum Heizwasser, nicht die Innengeräte für Luft.
 
 ### Welche Seiten erscheinen
@@ -983,8 +985,8 @@ die *Liveansicht* den Kessel mit Flamme, Wärmetauscher und Kondensat und dazu d
 was ist, wählst du bei der Quelle: aus Home Assistant unter *Werte aus Home Assistant*, sonst beim Feld unter *Bedeutung*. Fehlt ein Wert, bleibt dieser Teil leer. Die Räume stammen von
 den Thermostaten deiner Zentralen. Die Prozentzahl beim Raum ist die gemeldete Öffnung des Ventils. Auf die Wassermenge
 schließt FLUX daraus nicht, denn Ventile öffnen nicht linear. Wirkungsgrad, Kondensat und die gesamte Wassermenge sind
-geschätzt. Ob es ein Brennwertgerät ist und wie viel es leistet, steht beim Brennstoffzähler. In der *Vorführung* zeigt
-*Ganzer Tag* einen erfundenen Wintertag im Zeitraffer. Heizt daneben eine Wärmepumpe mit HeishaMon, wechselst du oben auf der Seite zwischen
+geschätzt. Ob es ein Brennwertgerät ist und wie viel es leistet, steht beim Brennstoffzähler. Im Einrichtungsassistenten zeigt im
+Schritt *Liveansicht* der Knopf *Ganzer Tag* einen erfundenen Wintertag im Zeitraffer. Heizt daneben eine Wärmepumpe mit HeishaMon, wechselst du oben auf der Seite zwischen
 beiden.
 
 Ein Gerät, das FLUX direkt erreicht, bindest du besser direkt an. Dann läuft es auch ohne Home Assistant. Für die

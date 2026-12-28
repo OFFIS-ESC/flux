@@ -31,6 +31,7 @@ import { getPrusaState } from "./prusa.js";
 import { getEvccState } from "./evcc.js";
 import { evccSetMode, evccSetLimitSoc } from "./evcc.js";
 import { sendNtfy } from "./notify.js";
+import { urlaubMelder } from "./urlaubMelder.js";
 // Regel-Benachrichtigungen respektieren den thematischen Schalter notifyRules.
 function sendRuleNtfy(text: string, opts: Parameters<typeof sendNtfy>[1], ruleId?: string): void {
   const notify = db.loadNotifySettings();
@@ -744,6 +745,7 @@ function evalConditionInstant(c: RuleCondition, m: RuleMetrics, now: Date): bool
       const expected = c.ctFadeExpected === true;
       return isOn === expected;
     }
+    case "urlaub": return urlaubMelder.laeuft() === (c.urlaubExpected !== false);
     case "ruleRunning": {
       // Erfüllt, wenn die referenzierte andere Regel gerade läuft (bzw. nicht
       // läuft). Selbstbezug wird ignoriert (immer nicht erfüllt), um triviale
