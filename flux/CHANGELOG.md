@@ -1,3 +1,12 @@
+## 793
+
+- Einrichtungsassistent: Neuer Schritt „Liveansicht“ zeigt vorab, wie das Bild der eigenen Heizung aussehen wird. Andere Kombinationen lassen sich dort ausprobieren. Die Vorführung in der Liveansicht entfällt dafür
+- Liveansicht: Solarthermie mit Heizungsunterstützung über einen Kombispeicher
+- Liveansicht: Passen nicht alle Räume ins Bild, bleiben zuerst Räume ohne Temperatur weg. Kacheln gibt es darunter nur noch für Räume, die nicht im Bild stehen
+- Regeln: Neue Bedingung „Urlaubsmodus“. Eine Regel, die bisher nur als Merker für den Urlaub diente, lässt sich auf der Seite Urlaubsmodus ablösen, abhängige Regeln werden dabei umgestellt
+- Behoben: Der Rücklauf vom Warmwasserspeicher endete am Rand des Speichers statt am Wärmetauscher
+- Behoben: Gelöschte PV-Anlagen zählten für heute und morgen weiter in der Ertragsprognose, im Verlauf und in der Prognose für Fahrpläne
+
 ## 792
 
 - Liveansicht: Für Anlagen, zu denen es noch kein passendes Detailbild gibt, etwa mehrere Wärmepumpen oder zwei Pufferspeicher, erscheint das Wärmeschema mit einem Hinweis und dem Grund
@@ -75,11 +84,4 @@
 - Kachel „Wärmepumpe“ je Gerät
 - Fahrplan, Steuerung und Regeln gelten weiter für eine Wärmepumpe mit HeishaMon. Bei mehreren steht dabei, für welche
 - Behoben: Bei zwei Wärmepumpen oder zwei Speichern liefen die Messwerte in einer Reihe zusammen
-
-## 783
-
-- Räume bekommen in der Anlage ihre Thermostate und Fühler zugeordnet. Das Wärmeschema zeigt Temperatur, Sollwert und Ventilöffnung
-- Scheitholz und Hackschnitzel als Brennstoff, mit Lieferungen, Kosten und CO₂ wie bei Pellets
-- Einzelne Werte aus Home Assistant lassen sich auch bei Geräten mit eigener Anbindung ergänzen, etwa bei einer Wärmepumpe mit HeishaMon
-- Behoben: Bei einer Wärmepumpe mit HeishaMon ohne eigenen Stromzähler zählte die abgegebene Wärme als Stromverbrauch. Jetzt gilt die Stromaufnahme, die HeishaMon meldet. Dafür die Verbindung der Wärmepumpe einmal öffnen und speichern
 
