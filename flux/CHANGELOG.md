@@ -1,3 +1,12 @@
+## 784
+
+- Mehrere Wärmepumpen und Speicher werden getrennt aufgezeichnet und ausgewertet. Auf den Seiten für Wärmepumpe und Warmwasser wählst du das Gerät, die Auswertung zählt auf Wunsch alle Wärmepumpen zusammen
+- Auswertungen rechnen mit der bestätigten Anlage: Sie bestimmt, welches Gerät Heizung oder Warmwasser versorgt und welchen Speicher es lädt. Pufferspeicher zählen nicht mehr als Warmwasser
+- Elektrische Direktheizungen und Durchlauferhitzer mit Stromzähler stehen in der Wärmebilanz
+- Kachel „Wärmepumpe“ je Gerät
+- Fahrplan, Steuerung und Regeln gelten weiter für eine Wärmepumpe mit HeishaMon. Bei mehreren steht dabei, für welche
+- Behoben: Bei zwei Wärmepumpen oder zwei Speichern liefen die Messwerte in einer Reihe zusammen
+
 ## 783
 
 - Räume bekommen in der Anlage ihre Thermostate und Fühler zugeordnet. Das Wärmeschema zeigt Temperatur, Sollwert und Ventilöffnung
@@ -77,17 +86,4 @@
   Leistung. Netz, PV und Speicher, die nur eine Leistung melden, bekommen einen eigenen Zählerstand.
 - Mehrere Bezugszähler, etwa für Hoch- und Niedertarif, ergeben zusammen einen Netzanschluss.
 - Behoben: Ohne Einspeisezähler schrieb FLUX keine Viertelstundenwerte und keine Tagesbilanz.
-
-## 774
-
-- FLUX zeigt nur noch, was zum Haus passt. Seiten für Wärmepumpe, Auto, PV, Speicher, Wasser, Energy Sharing und
-  Netzsteuerung stehen erst im Menü, wenn das passende Gerät eingerichtet ist. Steuerung und Fahrplan der Wärmepumpe
-  brauchen HeishaMon. Der Menü-Editor unter *Visualisierung* nennt den Grund und blendet auf Wunsch jede Seite ein.
-- Die Gesamtansicht zeichnet nur vorhandene Teile: ohne PV, Speicher, Warmwasserspeicher oder Abnehmer entfallen deren
-  Symbole und Pfeile.
-- *Stromverbrauch*, *Rückblick*, *Stromtarif*, *Anomalien* und der Regel-Editor lassen weg, was es im Haus nicht gibt,
-  etwa Autarkie ohne PV oder § 14a ohne steuerbares Gerät.
-- Wetterdaten speichert FLUX jetzt auch ohne eigene Wetterquelle, sobald der Standort eingetragen ist. Eintragen lässt
-  er sich auch auf der Seite *Wetter*.
-- Neue Installationen beginnen ohne die Beispiel-Senke „Speicher-Regelung“ und ohne Kachel für den Urlaubsmodus.
 
