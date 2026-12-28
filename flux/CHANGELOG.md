@@ -1,3 +1,11 @@
+## 786
+
+- Stromschema: Alle Speicher stehen in einer Spalte, egal ob sie an der PV-Anlage oder am Hausnetz hängen
+- Stromschema: Smart Meter Gateway, Steuerbox und FLUX stehen als eigene Zeile „Messen und Steuern“ darunter statt zwischen den Stromleitungen
+- Stromschema: Zwischenzähler sind kein eigenes Kästchen mehr. Die Geräte dahinter stehen zusammen in einem, mit dem Wert des Zählers
+- Anlage: Beim Zwischenzähler (bisher „Weiterer Stromzähler“) kreuzt du direkt an, welche Geräte er zählt
+- Lange Gerätenamen mit gleichem Anfang bleiben im Schema unterscheidbar
+
 ## 785
 
 - Anlage: Auch abgeschaltete Geräte werden vorgeschlagen, etwa DC-Speicher im Winter. „Übernehmen“ trägt Ladegerät, Einspeisung und die zugehörige PV-Anlage gleich mit ein
@@ -72,16 +80,4 @@
 - Gelesen und geschaltet wird nur, was dort ausgewählt ist. Schlösser, Alarmanlagen, Garagen und Tore stehen nicht zur
   Wahl, Thermostate zeigt FLUX nur an.
 - Der Urlaubsmodus überwacht jetzt auch Bewegungsmelder von Homematic und aus Home Assistant.
-
-## 776
-
-- Home Assistant: FLUX erkennt Wärmepumpen, Wallboxen und Elektroautos und ordnet ihre Werte selbst zu. Damit
-  funktionieren Auswertung, Tagesverlauf und Wärmebilanz auch für Wärmepumpen ohne HeishaMon und die Seite
-  *Elektroauto* auch ohne evcc oder Pleos. Gesteuert wird aus Home Assistant heraus nichts.
-- Ladevorgänge einer Wallbox aus Home Assistant leitet FLUX aus dem gemessenen Verbrauch ab, mit Sonnenanteil und
-  Kosten und auch für übernommene vergangene Werte.
-- Im Quellen-Editor haben Wärmepumpe, Wallbox und Auto feste Felder für die Werte aus Home Assistant.
-- Der Wärmezähler einer Wärmepumpe wird mit in die Vergangenheit übernommen. Fehlt eine laufende Wärmeleistung,
-  kommt die Arbeitszahl aus dem Wärmezähler.
-- Elektroautos ohne gemeldeten Standort zeigen keine leere Karte mehr.
 
