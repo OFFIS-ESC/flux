@@ -4,6 +4,7 @@
 // Heizlast je Raum: Ergebnisse zur Gebäudehülle. Eingegeben wird unter „Gebäude & Anlagen“, gerechnet auf dem Server.
 
 import { useEffect, useState } from "react";
+import { KLIMAKARTE } from "./AnlageHaus";
 import { grad, nf } from "./chartUtils";
 import { darf } from "./rechte";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Seite, Werteliste } from "./ui/Bausteine";
@@ -14,7 +15,7 @@ interface Flaechen { raeume: RaumFlaeche[]; vorlauf: number | null; bestimmt: st
 interface Vorlauf { vorlauf: number; spreizung: number; abweichung: number | null; durchfluss?: number | null; tage: number }
 interface Bilanz { tage: number; aussen: number; raum: number; verlust: number; heizung: number; strom: number | null; personen: number | null; sonne?: number | null; rest: number }
 interface KalteTage { tage: string[]; aussen: number | null; raeume: Array<{ id: string; name: string; soll: number; mittel: number; kaeltester: number; tage: number }>; ohne: string[]; spanne: number | null; mittel: number | null }
-interface Daten { sollThermostat?: boolean; flaechen?: Flaechen; vorlauf?: Vorlauf | null; heizgrenze?: number | null; aussen: { wert: number; quelle: "hand" | "wetter" | "annahme"; von?: number; bis?: number; hinweis?: string }; gemessen: number | null; anteile: Record<string, string>; heizlast: { raeume: RaumLast[]; wk: number; watt: number; m2: number; anteile: Record<string, number>; vollstaendig: boolean; offen: number; luftwechsel: number; n50: { wert: number; angenommen: boolean }; bruecken: number } | null }
+interface Daten { sollThermostat?: boolean; flaechen?: Flaechen; vorlauf?: Vorlauf | null; heizgrenze?: number | null; aussen: { wert: number; quelle: "hand" | "annahme" }; gemessen: number | null; anteile: Record<string, string>; heizlast: { raeume: RaumLast[]; wk: number; watt: number; m2: number; anteile: Record<string, number>; vollstaendig: boolean; offen: number; luftwechsel: number; n50: { wert: number; angenommen: boolean }; bruecken: number } | null }
 
 function Balken({ l, einheit = "W/K", nk = 1 }: { l: Array<[string, number]>; einheit?: string; nk?: number }) {
   const max = Math.max(...l.map(([, w]) => w), 1), summe = l.reduce((n, [, w]) => n + w, 0) || 1;
@@ -72,6 +73,7 @@ export function HeizlastPage() {
         <Kennzahl label="Verlust berechnet" wert={fertig.length ? nf(h.wk, 0) : "–"} einheit="W/K" />
         <Kennzahl label="Verlust gemessen" wert={d.gemessen != null ? nf(d.gemessen, 0) : "–"} einheit="W/K" neben={d.gemessen != null ? "aus der Heizwärme kalter Tage" : "keine Messwerte der Wärmepumpe"} />
       </Kennzahlen>
+      {d.aussen.quelle === "annahme" && <Hinweisbox>Die Normaußentemperatur fehlt, gerechnet wird mit angenommenen {grad(d.aussen.wert)}. Schlage sie einmal auf der <a href={KLIMAKARTE} target="_blank" rel="noopener noreferrer">Klimakarte des Bundesverbands Wärmepumpe</a> nach und trage sie unter <a href="#/anlage">Gebäude & Anlagen</a> beim Haus ein.</Hinweisbox>}
       {offen.length > 0 && <Karte titel="Noch unvollständig" zusatz={String(offen.length)}>{offen.map((r) => <div key={r.id} className="ui-posten"><div>{r.name}<div className="ui-neben">Es fehlt: {r.fehlt.join(", ")}</div></div></div>)}</Karte>}
       {abw != null && Math.abs(abw) > 0.25 && <Hinweisbox>Berechnet und gemessen liegen {nf(Math.abs(abw) * 100, 0)} % auseinander. {abw > 0 ? "Vielleicht dämmt das Haus besser als angenommen, oder einzelne Räume sind kühler." : "Vielleicht fehlt eine Außenfläche, oder das Haus ist undichter als angenommen."} FLUX korrigiert nichts von selbst, prüfe zuerst U-Werte und Flächen.</Hinweisbox>}
       {fertig.length > 0 && <Karte titel="Räume" zusatz={`bei ${grad(d.aussen.wert)} außen`} info={<p>Sortiert nach Heizlast je Quadratmeter. Räume weit oben brauchen die höchste Vorlauftemperatur, wenn ihre Heizfläche nicht entsprechend größer ist.</p>}>{fertig.map((r) => (
@@ -80,8 +82,8 @@ export function HeizlastPage() {
       {bilanz && <Mitheizer offen={ohneRichtung} b={bilanz} grenze={d.heizgrenze ?? null} />}
       {messung && <Gemessen m={messung} />}
       {fertig.length > 0 && <div className="ui-spalten"><Karte titel="Wohin geht die Wärme?"><Balken l={sortiert(h.anteile)} /></Karte>
-        <Karte titel="Womit gerechnet wird"><Werteliste zeilen={[["Außentemperatur", `${grad(d.aussen.wert)}, ${d.aussen.quelle === "hand" ? "von Hand" : d.aussen.quelle === "wetter" ? "aus Wetterdaten" : "angenommen"}`], d.sollThermostat && ["Raumtemperatur vom Thermostat", `${h.raeume.filter((r) => r.sollAus === "thermostat").length} von ${h.raeume.length} Räumen`], ["Wirksamer Luftwechsel", `${nf(h.luftwechsel, 2)} je Stunde`], ["Luftdichtheit n50", `${nf(h.n50.wert, 1)} je Stunde${h.n50.angenommen ? ", angenommen" : ""}`], ["Zuschlag für Wärmebrücken", `${nf(h.bruecken, 2)} W/(m²K)`]]} />
-          <p className="ui-neben ui-abstand">{d.aussen.quelle === "hand" ? <>Die Außentemperatur hast du unter <a href="#/anlage">Gebäude & Anlagen</a> beim Haus eingetragen. Dort zeigt FLUX auch den Wert aus den Wetterdaten.</> : d.aussen.quelle === "wetter" ? <>Die Außentemperatur ist das tiefste Zweitagesmittel, das an deinem Standort von {d.aussen.von} bis {d.aussen.bis} zehnmal erreicht wurde. Der Normwert aus DIN/TS 12831-1 kann davon abweichen, kennst du ihn, trage ihn unter <a href="#/anlage">Gebäude & Anlagen</a> beim Haus ein. Wetterdaten: <a style={{ color: "var(--c-aktiv)" }} href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a>, CC BY 4.0.</> : `Die Außentemperatur ist nur angenommen. ${d.aussen.hinweis ?? ""}`}</p></Karte></div>}
+        <Karte titel="Womit gerechnet wird"><Werteliste zeilen={[["Normaußentemperatur", `${grad(d.aussen.wert)}${d.aussen.quelle === "annahme" ? ", angenommen" : ""}`], d.sollThermostat && ["Raumtemperatur vom Thermostat", `${h.raeume.filter((r) => r.sollAus === "thermostat").length} von ${h.raeume.length} Räumen`], ["Wirksamer Luftwechsel", `${nf(h.luftwechsel, 2)} je Stunde`], ["Luftdichtheit n50", `${nf(h.n50.wert, 1)} je Stunde${h.n50.angenommen ? ", angenommen" : ""}`], ["Zuschlag für Wärmebrücken", `${nf(h.bruecken, 2)} W/(m²K)`]]} />
+          <p className="ui-neben ui-abstand">Die Normaußentemperatur steht unter <a href="#/anlage">Gebäude & Anlagen</a> beim Haus.</p></Karte></div>}
     </Seite>
   );
 }

@@ -447,7 +447,6 @@ Für Preise, Wetter und Prognosen ruft FLUX diese Dienste ab:
 | Energy-Charts (Fraunhofer ISE) | Börsenstrompreise | nichts über dein Haus |
 | Bright Sky (Deutscher Wetterdienst) | Wettervorhersage | Standort oder Wetterstation |
 | forecast.solar | PV-Ertragsprognose | Standort, Leistung, Neigung und Ausrichtung der Module |
-| Open-Meteo | Außentemperatur für die Heizlast, einmal je Standort | Standort, auf ein Zehntelgrad gerundet |
 | GitHub | Suche nach Updates, abschaltbar | nichts über dein Haus |
 | OpenStreetMap | Karten und Adresssuche, vom Browser aus | gezeigter Ausschnitt, gesuchte Adresse |
 | ntfy | Push-Nachrichten, wenn eingerichtet | Text der Nachricht |
@@ -601,7 +600,7 @@ Technik darin mit ihren Verbindungen, unabhängig davon, ob FLUX sie messen kann
   Wärmetauscher der Speicher hat und wie viele Heizkreise es gibt. Kommen später Quellen hinzu, fragt die Seite nach.
 - **Abfrage:** Haus, Räume, Grundriss, Geräte, Erzeuger, Speicher, Verteilung, Lüftung, Strom, Wasser, Prüfen. Jede Änderung ist sofort
   gespeichert. Mit „weiß ich nicht“ bleibt eine Frage auf der Liste der offenen Angaben.
-- **Haus:** Standort, Gebäudeart, Baujahr, Bauweise, Geschosse, Fläche, Drehung, Außentemperatur und die Aufbauten der Gebäudehülle. Der Standort gilt
+- **Haus:** Standort, Gebäudeart, Baujahr, Bauweise, Geschosse, Fläche, Drehung, Normaußentemperatur und die Aufbauten der Gebäudehülle. Der Standort gilt
   für Wetter, Sonnenstand, Ertragsprognose und Heizlast.
 - **Räume:** Geschoss, Nutzung, Fläche, Raumhöhe, Regelung, Außenflächen und Heizflächen. Unbeheizte Räume wie eine
   Garage lassen sich so kennzeichnen. Ein Raum kann mehrere haben, etwa
@@ -630,7 +629,8 @@ einen Wert, gilt er als deiner.
 Kennst du statt des U-Werts die **Schichten**, trage sie von innen nach außen ein, mit Material, Dicke und Wärmeleitfähigkeit. FLUX rechnet den
 U-Wert nach dem vereinfachten Verfahren der DIN EN ISO 6946. Liegen Balken oder Sparren in einer Schicht, gib ihren Anteil in Prozent an, sie zählen
 als Holz mit 0,13 W/(mK). Die vorgeschlagenen Wärmeleitfähigkeiten sind übliche Bemessungswerte, genauer steht es im Datenblatt. Ruhende
-Luftschichten bekommen einen Wärmedurchlasswiderstand statt einer Dicke. Befestigungen und Keilschichten rechnet FLUX nicht.
+Luftschichten bekommen einen Wärmedurchlasswiderstand statt einer Dicke. Ist das Bauteil außen
+hinterlüftet, kreuze das an, dann gilt außen derselbe Wärmeübergang wie innen. Befestigungen und Keilschichten rechnet FLUX nicht.
 
 **Außenflächen** trägst du bei jedem Raum ein. Tippe die Himmelsrichtungen der Außenwände an. Die Länge schätzt FLUX aus der
 Raumfläche und kennzeichnet sie, bis du sie änderst. Fenster und Türen gehören zu ihrer Wand und werden von ihr
@@ -666,10 +666,9 @@ Heizlast = (Summe aus f · U · A + ΔU · A + 0,34 · n · V) · (Raumtemperatu
 Mit **Raumtemperatur von den Thermostaten** beim Haus nimmt FLUX für jeden Raum mit zugeordnetem Thermostat dessen Sollwert. Damit Nachtabsenkung und offene Fenster
 nicht stören, zählt der höchste Sollwert eines Tages und davon der Median der letzten 14 Tage. Werte unter 14 und über 28 °C bleiben außen vor.
 
-Die **Außentemperatur** ist das tiefste Zweitagesmittel, das am Standort in 20 Jahren zehnmal erreicht wurde. FLUX fragt die
-Tagesmittel einmal bei Open-Meteo ab (CC BY 4.0, für nicht kommerzielle Nutzung) und überträgt dabei den auf ein Zehntelgrad
-gerundeten Standort. Kennst du den Normwert aus DIN/TS 12831-1, trage ihn ein, er geht vor. Beides
-steht unter *Gebäude & Anlagen → Haus → Außentemperatur für die Heizlast*. Dort siehst du auch, was die Wetterdaten ergeben, und kannst sie neu abrufen.
+Die **Normaußentemperatur** steht in der DIN/TS 12831-1 für jede Postleitzahl. Schlage sie einmal auf der
+[Klimakarte des Bundesverbands Wärmepumpe](https://www.waermepumpe.de/werkzeuge/klimakarte/) nach und trage sie unter *Gebäude & Anlagen → Haus* ein. Automatisch
+übernehmen darf FLUX die Werte nicht. Solange der Wert fehlt, rechnet FLUX mit −12 °C und zeigt auf der Seite Heizlast einen Hinweis.
 
 Meldet die Wärmepumpe Wärmemengen, steht daneben der gemessene Verlustwert des Hauses: die Steigung der täglichen Heizwärme über der
 Außentemperatur. Ab 15 Tagen unter 8 °C zählen nur diese, denn an milden Tagen verfälschen Sonne und Mindestleistung der Wärmepumpe das Ergebnis. Weichen beide stark

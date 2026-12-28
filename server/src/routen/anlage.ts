@@ -9,7 +9,7 @@ import { anlageLive } from "../anlage/live.js";
 import { anlagenBau } from "../anlage/wpBau.js";
 import { ANTEILE, heizlast } from "../anlage/heizlast.js";
 import { heizflaechen, type Kurve } from "../anlage/heizflaechen.js";
-import { aussenFuerHeizlast, wetterAussen } from "../anlage/normaussen.js";
+import { aussenFuerHeizlast } from "../anlage/normaussen.js";
 import { messeVorlauf, type VorlaufMessung } from "../vorlaufMessung.js";
 import { kalteTage, type KalteTage } from "../raumverlauf.js";
 import { raumGeraete, raumVorschlaege } from "../raeume.js";
@@ -52,15 +52,12 @@ function bilanz(a: Anlage, k: KalteTage): HausBilanz | null {
   return hausBilanz(h.wk, k.mittel ?? h.raeume.reduce((n, r) => n + r.soll, 0) / h.raeume.length, tage, typeof a.gebaeude.personen === "number" ? a.gebaeude.personen : null);
 }
 // Heizlast je Raum, dazu der Verlustwert, den die Wärmepumpe über die Tage zeigt.
-router.get("/api/anlage/heizlast", async (_req, res) => {
+router.get("/api/anlage/heizlast", (_req, res) => {
   const roh = ladeAnlage(); if (!roh?.teile.some((t) => t.art === "raum")) return void res.json({ ok: true, heizlast: null });
   const { a, quelle } = mitThermostaten(roh);
-  const aussen = await aussenFuerHeizlast(a); const gemessen = verlust();
+  const aussen = aussenFuerHeizlast(a); const gemessen = verlust();
   const h = heizlast(a, aussen.wert), m = vorlaufMessung(); res.json({ ok: true, aussen, sollThermostat: a.gebaeude.sollThermostat === true, gemessen: gemessen && Math.round(gemessen.wk), heizgrenze: gemessen?.grenze ?? null, anteile: ANTEILE, heizlast: { ...h, raeume: h.raeume.map((r) => ({ ...r, sollAus: quelle.get(r.id) })) }, flaechen: heizflaechen(a, h, aussen.wert, gemessen, heizkurve(), m), vorlauf: m && { vorlauf: m.vorlauf, spreizung: m.spreizung, abweichung: m.abweichung, durchfluss: m.durchfluss, tage: m.tage } });
 });
-// Außentemperatur für die Heizlast: was eingetragen ist und was die Wetterdaten am Standort ergeben. POST ruft sie neu ab.
-router.get("/api/anlage/aussentemperatur", async (_req, res) => { res.json({ ok: true, eingetragen: ladeAnlage()?.gebaeude.normaussen ?? null, ...(await wetterAussen()) }); });
-router.post("/api/anlage/aussentemperatur", async (_req, res) => { const w = await wetterAussen(true); if (!w.standort) return void res.status(400).json({ ok: false, error: "Es ist noch kein Standort eingetragen." }); if (w.fehler) return void res.status(502).json({ ok: false, error: `Die Wetterdaten sind nicht erreichbar: ${w.fehler}`, ...w }); res.json({ ok: true, ...w }); });
 // Gemessene Raumtemperaturen an den kältesten Tagen. Die Auswertung liest viele Werte, deshalb gilt sie eine Stunde.
 let kalt: { schluessel: string; ab: number; k: KalteTage } | null = null;
 router.get("/api/anlage/kalte-tage", (_req, res) => {

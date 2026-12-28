@@ -20,6 +20,7 @@ test("U-Wert aus Schichten: Wand mit Luftschicht, Decke, Boden", () => {
 test("U-Wert aus Schichten: Sparren zählen über oberen und unteren Grenzwert", () => {
   // Rechnung von Hand: oben 7,77 und unten 7,26 m²K/W
   const l = [s(2.5, 0.25), s(6, 0.035), s(24, 0.035, 12.5), s(2, 0.13), s(0.5, 0.17)], u = uWert("dach", l)!; nah(u, 0.133, 0.003); assert.ok(u > uWert("dach", l.map(({ holz: _h, ...x }) => x))!);
+  nah(uWert("dach", l, true), 0.132, 0.0005); // hinterlüftet: außen derselbe Übergang wie innen
   assert.equal(uWert("wand", []), null); assert.equal(uWert("wand", [s(10, 1), { id: "x", name: "offen" }]), null);
 });
 test("Aufbau mit Schichten: Der U-Wert folgt den Schichten, nicht einem mitgeschickten Wert", () => {

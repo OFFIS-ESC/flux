@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { heizlast, luftwechsel } from "../src/anlage/heizlast.js";
 import { bruttoM2, liesFlaechen, nettoM2, vorlage } from "../src/anlage/huelle.js";
 import { lesAnlage } from "../src/anlage/modell.js";
-import { ausTagesmitteln } from "../src/anlage/normaussen.js";
+import { aussenFuerHeizlast } from "../src/anlage/normaussen.js";
 
 const nah = (x: number | null | undefined, y: number, d = 0.1) => assert.ok(x != null && Math.abs(x - y) <= d, `${x} statt ${y}`);
 const haus = () => ({ version: 1, bestaetigt: 1, gebaeude: { baujahr: 2015, standard: "effizienz", n50: 1.4 }, verworfen: [],
@@ -50,9 +50,8 @@ test("Gebäudehülle: Öffnungen werden abgezogen, nie unter null", () => { cons
 test("Vorlagen: Standard geht vor Baujahr, ohne Angaben kein Vorschlag", () => {
   assert.equal(vorlage({}), null); assert.equal(vorlage({ baujahr: "?" }), null); assert.equal(vorlage({ baujahr: 1972 })!.werte.wand, 1.0); assert.equal(vorlage({ baujahr: 1972, bauweise: "holz" })!.werte.wand, 0.5); assert.equal(vorlage({ baujahr: 1972, standard: "saniert" })!.werte.wand, 0.24); assert.equal(vorlage({ standard: "effizienz" })!.werte.fenster, 0.9); assert.equal(vorlage({ baujahr: 2008 })!.l, "1995 bis 2008"); assert.equal(vorlage({ standard: "ab2009" })!.werte.boden, 0.35);
 });
-test("Außentemperatur: zehntkältestes Zweitagesmittel, Tage zählen nur einmal, Lücken nicht", () => {
-  const tage: Array<number | null> = Array(400).fill(5); for (let i = 0; i < 12; i++) { tage[i * 10] = -10 - i; tage[i * 10 + 1] = -10 - i; }
-  assert.equal(ausTagesmitteln(tage), -12); tage[110] = null; assert.equal(ausTagesmitteln(tage), -11); assert.equal(ausTagesmitteln([1, 2, 3]), null);
+test("Normaußentemperatur: nur der eingetragene Wert, sonst eine gekennzeichnete Annahme", () => {
+  assert.deepEqual(aussenFuerHeizlast(les({ version: 1, gebaeude: { normaussen: -8.8 }, teile: [] })), { wert: -8.8, quelle: "hand" }); assert.deepEqual(aussenFuerHeizlast(les({ version: 1, gebaeude: {}, teile: [] })), { wert: -12, quelle: "annahme" });
 });
 test("Luftwechsel: Die eingetragene Luftmenge zählt, bei fehlenden Räumen mit der Hausfläche", () => {
   const x = haus() as any; x.teile[0].werte.volumenstrom = 20; nah(luftwechsel(les(x), 1.4), (20 / 80) * 0.2 + 0.098, 0.0001); x.gebaeude.flaeche = 100; nah(luftwechsel(les(x), 1.4), (20 / 250) * 0.2 + 0.098, 0.0001);

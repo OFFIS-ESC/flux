@@ -718,8 +718,8 @@ a.ui-btn { text-decoration: none; }
 .er { display: contents; }
 .er p a { color: var(--c-aktiv); font-weight: 600; }
 .er .ui-formular { margin-top: 10px; }
-.er-schritte { display: flex; gap: 6px; list-style: none; margin: 0 0 var(--ui-gap); padding: 0; }
-.er-schritte li { flex: 1 1 auto; min-width: 0; }
+.er-schritte { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 var(--ui-gap); padding: 0; }
+.er-schritte li { flex: 1 1 auto; }
 .er-schritte button { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 7px; font: inherit; font-size: 0.93em; color: var(--c-text); background: var(--c-karte); border: 1px solid var(--c-rand); border-radius: var(--ui-r); padding: 6px; cursor: pointer; }
 .er-schritte button:disabled { opacity: 0.5; cursor: default; }
 .er-schritte .war b { color: var(--c-aktiv); }
@@ -731,7 +731,7 @@ a.ui-btn { text-decoration: none; }
 .er-arten button i { position: absolute; inset: auto 0 0; height: 4px; }
 .er-arten button[aria-pressed="true"] { border-color: var(--c-aktiv); box-shadow: 0 0 0 2px var(--c-aktiv); }
 .er-einheit { margin-top: 6px; }
-@media (max-width: 700px) { .er-schritte li:not(.jetzt) span { display: none; } .er-schritte li.jetzt { flex-grow: 3; } }
+@media (max-width: 700px) { .er-schritte { flex-wrap: nowrap; } .er-schritte li { min-width: 0; } .er-schritte li:not(.jetzt) span { display: none; } .er-schritte li.jetzt { flex-grow: 3; } }
 
 /* ---- Störungen ---- */
 .up-banner.schwer { border-left-color: #c62f26; }
@@ -847,4 +847,4 @@ button.an-karte { cursor: pointer; }
 .gr-liste { list-style: none; margin: 0; padding: 0; }
 .gr-liste li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
 
-.ui-seite p a:not(.ui-btn) { color: var(--c-link); }
+.ui-seite p a:not(.ui-btn) { color: var(--c-aktiv); text-decoration: underline; }

@@ -2,6 +2,14 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v803
+
+- Heizlast: Gerechnet wird mit der Normaußentemperatur. Sie wird einmal auf der Klimakarte des Bundesverbands Wärmepumpe nachgeschlagen und beim Haus eingetragen, fehlt sie, erscheint ein Hinweis
+- Die Schätzung aus Wetterdaten von Open-Meteo entfällt. Sie fiel zu mild aus und war kein Normwert
+- Schichtaufbau: Hinterlüftete Dächer und Fassaden lassen sich kennzeichnen
+- Grundriss: Außenwände an einspringenden Hausecken stimmen jetzt auch bei Innenmaßen
+- Grundriss: Namen stehen auch in verwinkelten Räumen innerhalb der Wände, die Schrittleiste bricht bei wenig Platz um
+
 ## v802
 
 - Gebäude & Anlagen: Neue Karte „Außentemperatur für die Heizlast“ beim Haus. Sie zeigt den eingetragenen Wert und den aus den Wetterdaten, der Abruf lässt sich dort starten

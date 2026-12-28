@@ -9,7 +9,7 @@ import type { AnlageStand } from "./anlageStand";
 import { aendere, neueId, type Anlage, type Teil } from "./anlage/modell";
 import { AUFBAUTEN, MATERIALIEN, VERSCHATTUNG, gWert, uWert, type Schicht, type Verschattung, FLAECHEN, GRENZEN, HOEHE, RICHTUNGEN, bruttoM2, nettoM2, oeffnungM2, vorlage, type Aufbau, type AufbauArt, type Flaeche, type FlaechenArt, type Grenze, type Oeffnung, type Richtung } from "./anlage/huelle";
 import { Hinweisbox, Karte, Klappzeile } from "./ui/Bausteine";
-import { Formular, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
+import { Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 
 const zahl = (v: number | ""): number | undefined => (v === "" ? undefined : v), qm = (x: number | null) => (x == null ? "Größe fehlt" : `${nf(x, 1)} m²`);
 const richtung = (r?: Richtung) => RICHTUNGEN.find(([k]) => k === r)?.[1];
@@ -20,16 +20,17 @@ const einziger = (a: Anlage, art: AufbauArt): { aufbau?: string } => { const l =
 // Aus welchen Schichten besteht das Bauteil? Der U-Wert folgt daraus.
 const LUFT = "Ruhende Luftschicht", EIGEN = "eigen";
 function Schichten({ x, setze }: { x: Aufbau; setze: (f: (x: Aufbau) => Aufbau) => void }) {
-  const l = x.schichten!, neu = (f: (l: Schicht[]) => Schicht[]) => setze((z) => { const schichten = f(z.schichten ?? []); return { ...z, schichten, u: uWert(z.art, schichten) ?? undefined }; }), um = (id: string, p: Partial<Schicht>) => neu((y) => y.map((s) => (s.id === id ? { ...s, ...p } : s)));
+  const l = x.schichten!, neu = (f: (l: Schicht[]) => Schicht[]) => setze((z) => { const schichten = f(z.schichten ?? []); return { ...z, schichten, u: uWert(z.art, schichten, z.hinterlueftet) ?? undefined }; }), um = (id: string, p: Partial<Schicht>) => neu((y) => y.map((s) => (s.id === id ? { ...s, ...p } : s)));
   const waehle = (id: string, v: string) => { const m = MATERIALIEN.find(([n]) => n === v); um(id, v === LUFT ? { name: LUFT, r: 0.16, lambda: undefined, dicke: undefined, holz: undefined } : { name: m ? m[0] : "", lambda: m?.[1], r: undefined }); };
   return <><h4 className="ui-zwischentitel">Schichten von innen nach außen</h4>
+    {(x.art === "dach" || x.art === "wand") && <Haken an={x.hinterlueftet === true} label="außen hinterlüftet, die Schichten danach zählen nicht mit" onChange={(an) => setze((z) => ({ ...z, hinterlueftet: an || undefined, u: uWert(z.art, z.schichten ?? [], an) ?? undefined }))} />}
     {l.map((s, i) => { const luft = s.r != null, bekannt = MATERIALIEN.some(([n]) => n === s.name); return <div key={s.id} className="an-oeffnung"><div className="ui-wahlzeile"><b>{i + 1}. {s.name || "Schicht"}</b><button type="button" className="ui-btn" aria-label={`Schicht ${i + 1} entfernen`} onClick={() => neu((y) => y.filter((z) => z.id !== s.id))}>Entfernen</button></div>
       <Formular><WahlFeld label="Material" wert={luft ? LUFT : bekannt ? s.name : EIGEN} optionen={[...MATERIALIEN.map(([n]) => [n, n] as [string, string]), [LUFT, LUFT], [EIGEN, "anderes Material"]]} onChange={(v) => waehle(s.id, v)} />
         {!luft && !bekannt && <TextFeld label="Bezeichnung" wert={s.name} onChange={(name) => um(s.id, { name })} />}
         {luft ? <ZahlFeld label="Wärmedurchlasswiderstand" einheit="m²K/W" min={0} max={20} wert={s.r ?? ""} onChange={(v) => um(s.id, { r: v === "" ? 0 : v })} /> : <><ZahlFeld label="Dicke" einheit="cm" min={0} max={500} wert={s.dicke ?? ""} onChange={(v) => um(s.id, { dicke: zahl(v) })} /><ZahlFeld label="Wärmeleitfähigkeit" einheit="W/(mK)" min={0} max={500} wert={s.lambda ?? ""} onChange={(v) => um(s.id, { lambda: zahl(v) })} />
           {(x.art === "dach" || x.art === "decke" || x.art === "wand" || x.art === "innenwand") && <ZahlFeld label="Holzanteil" einheit="%" min={0} max={100} hinweis="wenn Balken oder Sparren in der Schicht liegen" wert={s.holz ?? ""} onChange={(v) => um(s.id, { holz: zahl(v) })} />}</>}</Formular></div>; })}
     <div className="ui-reihe ui-abstand"><select className="ui-auswahl" aria-label="Schicht hinzufügen" value="" onChange={(e) => { const v = e.target.value, m = MATERIALIEN.find(([n]) => n === v); if (v) neu((y) => [...y, { id: neueId("sch"), ...(v === LUFT ? { name: LUFT, r: 0.16 } : { name: m ? m[0] : "", lambda: m?.[1] }) }]); }}><option value="">Schicht hinzufügen …</option>{MATERIALIEN.map(([n]) => <option key={n} value={n}>{n}</option>)}<option value={LUFT}>{LUFT}</option><option value={EIGEN}>anderes Material</option></select>
-      <button type="button" className="ui-btn" onClick={() => { if (!l.length || window.confirm("Die Schichten entfernen und nur den U-Wert behalten?")) setze(({ schichten: _s, ...z }) => z); }}>Nur U-Wert eintragen</button></div></>;
+      <button type="button" className="ui-btn" onClick={() => { if (!l.length || window.confirm("Die Schichten entfernen und nur den U-Wert behalten?")) setze(({ schichten: _s, hinterlueftet: _h, ...z }) => z); }}>Nur U-Wert eintragen</button></div></>;
 }
 export function AufbautenKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
   const l = a.aufbauten ?? [], v = vorlage(a.gebaeude), fehlt = v ? (Object.keys(AUFBAUTEN) as AufbauArt[]).filter((k) => !l.some((x) => x.art === k)) : [], neu = (f: (l: Aufbau[]) => Aufbau[]) => s.setze((x) => ({ ...x, aufbauten: f(x.aufbauten ?? []) }));

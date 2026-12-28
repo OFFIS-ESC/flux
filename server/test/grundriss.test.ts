@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { auswerten, flaecheVon, liesPlan, seite, setzeSeite, teileSeite, uebernehme, type Plan, type Punkt } from "../src/anlage/grundriss.js";
+import { auswerten, flaecheVon, liesPlan, schildPlatz, seite, setzeSeite, teileSeite, uebernehme, type Plan, type Punkt } from "../src/anlage/grundriss.js";
 import { lesAnlage } from "../src/anlage/modell.js";
 
 const q = (x: number, y: number, b: number, h: number): Punkt[] => [[x, y], [x + b, y], [x + b, y + h], [x, y + h]], nah = (x: number | undefined, y: number, d = 0.06) => assert.ok(x != null && Math.abs(x - y) <= d, `${x} statt ${y}`);
@@ -17,6 +17,10 @@ test("Grundriss: Innenmaße, Hausecken bekommen die Wanddicke dazu, Innenwände 
   const plan: Plan = { nord: 0, wand: 40, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "a", punkte: q(0.4, 0.4, 4.5, 7.2) }, { raum: "b", punkte: q(5.1, 0.4, 4.5, 7.2) }] }] }, e = auswerten(plan, haus(["a", "b"]));
   nah(wand(e, "a", 0), 4.9); nah(wand(e, "a", 270), 8); nah(wand(e, "a", 180), 4.9); assert.equal(wand(e, "a", 90), undefined); nah(wand(e, "b", 90), 8);
   assert.deepEqual(e[0].flaechen.filter((f) => f.art !== "wand"), [{ art: "boden", grenzt: "erdreich", m2: 32.4 }, { art: "dach", grenzt: "aussen", m2: 32.4 }]);
+});
+test("Grundriss: Einspringende Hausecke, Außenmaße stimmen", () => {
+  // Haus 10 x 10 m außen, eine Ecke von 4 x 4 m fehlt, 40 cm Außenwand
+  const e = auswerten({ nord: 0, wand: 40, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "a", punkte: [[0.4, 0.4], [9.6, 0.4], [9.6, 5.6], [5.6, 5.6], [5.6, 9.6], [0.4, 9.6]] }] }] }, haus(["a"])); nah(wand(e, "a", 0), 10); nah(wand(e, "a", 90), 10); nah(wand(e, "a", 180), 10); nah(wand(e, "a", 270), 10);
 });
 test("Grundriss: Nordpfeil dreht die Wände, Umlaufsinn ist egal", () => {
   const p = q(0, 0, 5, 4), e = (punkte: Punkt[], nord: number) => auswerten({ nord, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "a", punkte }] }] }, haus(["a"]))[0].flaechen.filter((f) => f.art === "wand").map((f) => [f.azimut, f.laenge]).sort((x, y) => x[0]! - y[0]!);
@@ -46,4 +50,7 @@ test("Grundriss: Übernehmen behält Fenster und Aufbau, sagt was wegfällt", ()
 test("Grundriss: Einlesen säubert und lässt nur bekannte Räume, einmal je Raum", () => {
   const p = liesPlan({ nord: -350, wand: "x", stockwerke: [{ geschoss: "eg", raeume: [{ raum: "a", punkte: q(0, 0, 1, 1) }, { raum: "a", punkte: q(0, 0, 1, 1) }, { raum: "fremd", punkte: q(0, 0, 1, 1) }, { raum: "b", punkte: [[0, 0], [1, 1]] }] }, { geschoss: "mond", raeume: [] }] }, new Set(["a", "b"])); assert.deepEqual(p, { nord: 10, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "a", punkte: q(0, 0, 1, 1) }] }] }); assert.equal(liesPlan(null, new Set()), undefined);
   const a = lesAnlage({ version: 1, gebaeude: {}, teile: [{ id: "a", art: "raum", name: "A", status: "betrieb", werte: {} }], plan: p })!; assert.deepEqual(a.plan, p); assert.deepEqual(lesAnlage(JSON.parse(JSON.stringify(a))), a); assert.equal(lesAnlage({ version: 1, gebaeude: {}, teile: [] })!.plan, undefined);
+});
+test("Grundriss: Beschriftung steht im Raum, bei Rechtecken in der Mitte", () => {
+  const r = schildPlatz(q(1, 1, 4, 3)); nah(r.x, 3, 0.1); nah(r.y, 2.5, 0.1); const l: Punkt[] = [[0, 0], [6, 0], [6, 2], [1, 2], [1, 6], [0, 6]], s = schildPlatz(l); nah(s.x, 3, 0.2); assert.ok(s.y > 0.5 && s.y < 1.5);
 });

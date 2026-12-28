@@ -5,7 +5,7 @@
 // web/src/anlage, test/heizlast.test.ts prüft das. Sie importiert nichts.
 
 export type AufbauArt = "wand" | "fenster" | "tuer" | "dach" | "decke" | "boden" | "innenwand";
-export interface Aufbau { id: string; art: AufbauArt; name: string; u?: number; vorlage?: boolean; g?: number; schichten?: Schicht[] } // g: Anteil der Sonnenenergie, der durchs Fenster kommt. Mit Schichten ergibt sich u daraus. u in W/(m²K), vorlage: Pauschalwert, nicht vom Nutzer
+export interface Aufbau { id: string; art: AufbauArt; name: string; u?: number; vorlage?: boolean; g?: number; schichten?: Schicht[]; hinterlueftet?: boolean } // g: Anteil der Sonnenenergie, der durchs Fenster kommt. Mit Schichten ergibt sich u daraus. u in W/(m²K), vorlage: Pauschalwert, nicht vom Nutzer
 export type FlaechenArt = "wand" | "dach" | "decke" | "boden" | "innenwand";
 export type Grenze = "aussen" | "erdreich" | "unbeheizt";
 export type Richtung = "n" | "no" | "o" | "so" | "s" | "sw" | "w" | "nw";
@@ -39,8 +39,9 @@ export const richtungVon = (azimut: number): Richtung => RICHTUNGEN[Math.round((
 export const MATERIALIEN: Array<[string, number]> = [["Gipsputz", 0.7], ["Kalkzementputz", 1.0], ["Gipskarton", 0.25], ["Beton", 2.0], ["Stahlbeton", 2.3], ["Zementestrich", 1.4], ["Kalksandstein", 0.99], ["Hochlochziegel", 0.5], ["Wärmedämmziegel", 0.1], ["Porenbeton", 0.1], ["Vollziegel", 0.81], ["Klinker", 0.96], ["Mineralwolle", 0.035], ["EPS (Styropor)", 0.035], ["XPS", 0.035], ["PUR oder PIR", 0.024], ["Holzfaser", 0.042], ["Zellulose", 0.04], ["Holz", 0.13], ["OSB", 0.13], ["Schaumglas", 0.045]];
 const HOLZ = 0.13, UEBERGANG: Record<AufbauArt, [number, number]> = { wand: [0.13, 0.04], fenster: [0.13, 0.04], tuer: [0.13, 0.04], dach: [0.1, 0.04], decke: [0.1, 0.04], boden: [0.17, 0.04], innenwand: [0.13, 0.13] }; // Übergang innen und außen
 // U-Wert nach dem vereinfachten Verfahren der DIN EN ISO 6946. Balken in der Dämmung zählen über den oberen und unteren Grenzwert.
-export function uWert(art: AufbauArt, l: Schicht[]): number | null {
-  const [innen, aussen] = UEBERGANG[art], r = (s: Schicht, holz = false): number | null => { if (s.r != null) return s.r; const x = holz ? HOLZ : s.lambda; return s.dicke && x ? s.dicke / 100 / x : null; };
+// Hinter einer belüfteten Luftschicht ist es windstill, dort gilt außen derselbe Übergang wie innen.
+export function uWert(art: AufbauArt, l: Schicht[], hinterlueftet = false): number | null {
+  const [innen, frei] = UEBERGANG[art], aussen = hinterlueftet ? innen : frei, r = (s: Schicht, holz = false): number | null => { if (s.r != null) return s.r; const x = holz ? HOLZ : s.lambda; return s.dicke && x ? s.dicke / 100 / x : null; };
   if (!l.length || l.some((s) => r(s) == null)) return null;
   const teil = (s: Schicht) => (s.r == null ? Math.min(100, s.holz ?? 0) / 100 : 0), wege = l.reduce<Array<{ anteil: number; r: number }>>((w, s) => w.flatMap((x) => { const p = teil(s); return [{ anteil: x.anteil * (1 - p), r: x.r + r(s)! }, ...(p ? [{ anteil: x.anteil * p, r: x.r + r(s, true)! }] : [])]; }), [{ anteil: 1, r: innen + aussen }]);
   const oben = 1 / wege.reduce((n, x) => n + x.anteil / x.r, 0), unten = innen + aussen + l.reduce((n, s) => { const p = teil(s); return n + (p ? 1 / ((1 - p) / r(s)! + p / r(s, true)!) : r(s)!); }, 0);
@@ -75,10 +76,11 @@ export function vorlage(g: Record<string, unknown>): { l: string; werte: Werte; 
 const ID = /^[\w-]{1,80}$/, zahl = (v: unknown, bis: number): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= bis ? v : undefined), hat = (o: object, k: unknown): boolean => typeof k === "string" && Object.hasOwn(o, k);
 const ohneLeer = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 const liste = (l: unknown, n: number): any[] => (Array.isArray(l) ? l.slice(0, n).filter((x, i, a) => x && ID.test(String(x.id)) && a.findIndex((y) => y?.id === x.id) === i) : []);
-function liesU(x: any): Pick<Aufbau, "u" | "schichten"> {
+function liesU(x: any): Pick<Aufbau, "u" | "schichten" | "hinterlueftet"> {
   if (!Array.isArray(x.schichten)) return { u: zahl(x.u, 10) };
   const schichten = liste(x.schichten, 20).map((s) => ohneLeer<Schicht>({ id: String(s.id), name: typeof s.name === "string" ? s.name.slice(0, 60) : "", dicke: zahl(s.dicke, 500), lambda: zahl(s.lambda, 500), r: zahl(s.r, 20), holz: zahl(s.holz, 100) }));
-  return { schichten, u: uWert(x.art, schichten) ?? undefined };
+  const hinterlueftet = (x.hinterlueftet === true && (x.art === "dach" || x.art === "wand")) || undefined;
+  return { schichten, u: uWert(x.art, schichten, hinterlueftet) ?? undefined, hinterlueftet };
 }
 export const liesAufbauten = (l: unknown): Aufbau[] => liste(l, 60).filter((x) => hat(AUFBAUTEN, x.art)).map((x) => ohneLeer({ id: String(x.id), art: x.art as AufbauArt, name: (typeof x.name === "string" && x.name.trim().slice(0, 80)) || AUFBAUTEN[x.art as AufbauArt], ...liesU(x), vorlage: x.vorlage === true && !Array.isArray(x.schichten) || undefined, g: x.art === "fenster" ? zahl(x.g, 1) : undefined }));
 export function liesFlaechen(l: unknown, aufbauten: Aufbau[]): Flaeche[] {
