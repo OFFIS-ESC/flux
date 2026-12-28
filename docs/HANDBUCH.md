@@ -630,6 +630,22 @@ gerundeten Standort. Kennst du den Normwert aus DIN/TS 12831-1, trage ihn beim H
 Meldet die Wärmepumpe Wärmemengen, steht daneben der gemessene Verlustwert des Hauses. Weichen beide stark
 voneinander ab, weist FLUX darauf hin und korrigiert nichts. Die Seite ersetzt keine Berechnung nach DIN EN 12831.
 
+**Reichen die Heizflächen?** Sind bei einem Raum Heizflächen eingetragen, rechnet FLUX aus, mit welcher Vorlauftemperatur sie die
+Heizlast decken. Der Raum mit dem höchsten Wert bestimmt den Vorlauf für alle.
+
+- **Fußbodenheizung:** Kennlinie nach dem Ansatz der EN 1264 aus belegter Fläche, Verlegeabstand und Bodenbelag, für Rohre um 14 bis
+  17 mm mit 45 mm Zementestrich darüber. Wärmewiderstand des Belags: Fliesen 0,02, Laminat oder Vinyl 0,07, Parkett oder Holz und ohne Angabe
+  0,10, Teppich 0,15 m²K/W. Was die belegte Fläche an das Erdreich verliert, zählt nicht zur Leistung in den Raum, aber zum Durchfluss.
+- **Heizkörper:** Normwärmeleistung bei 75/65/20 °C mit Exponent 1,3. Heizkörper ohne Leistung, Wand- und Deckenheizung und
+  Gebläsekonvektoren zählen nicht mit, die Seite nennt sie beim Raum.
+- **Durchfluss:** 5 K Spreizung im anspruchsvollsten Raum. Die übrigen bekommen beim gleichen Vorlauf so viel Wasser, wie sie brauchen, bei
+  höchstens 10 K Spreizung.
+- **Oberfläche:** FLUX meldet, wenn der Boden wärmer als 29 °C, im Bad wärmer als 33 °C werden müsste.
+
+Die Tabelle **Vorlauftemperatur** zeigt den Bedarf bei verschiedenen Außentemperaturen, einmal berechnet und einmal mit dem gemessenen
+Verlustwert. Regelt eine Wärmepumpe an HeishaMon nach Heizkurve, steht deren Wert samt Verschiebung daneben. FLUX verstellt
+hier nichts.
+
 ### Messwerte zuordnen
 
 FLUX trennt zwei Fragen. Unter **Gebäude & Anlagen** steht, welche Werte zu welchem Gerät gehören. Unter **Quellen** (Version 781 bis

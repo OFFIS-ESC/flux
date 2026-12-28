@@ -2,6 +2,12 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v797
+
+- Heizlast: FLUX zeigt für jeden Raum, welche Vorlauftemperatur seine Fußbodenheizung oder seine Heizkörper am kältesten Tag brauchen und welcher Raum den Vorlauf bestimmt
+- Durchfluss je Raum und je Rohrschleife als Anhaltspunkt für die Durchflussregler am Verteiler
+- Nötige Vorlauftemperatur bei verschiedenen Außentemperaturen, auch nach dem gemessenen Verlustwert, neben der eingestellten Heizkurve der Wärmepumpe
+
 ## v796
 
 - Gebäudehülle erfassen: Unter „Gebäude & Anlagen“ legst du beim Haus Aufbauten für Wand, Fenster, Dach und Boden mit U-Wert an. FLUX schlägt übliche Werte zum Baualter vor, übernommen werden sie erst auf Klick

@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { heizflaechen, kennwert, kurvenwert, uebertemperatur } from "../src/anlage/heizflaechen.js";
+import { heizlast } from "../src/anlage/heizlast.js";
+import { lesAnlage } from "../src/anlage/modell.js";
+
+const nah = (x: number | null | undefined, y: number, d: number) => assert.ok(x != null && Math.abs(x - y) <= d, `${x} statt ${y}`);
+const raum = (id: string, laenge: number, hf: unknown[], mehr = {}) => ({ id, art: "raum", name: id, status: "betrieb", werte: { nutzung: "wohnen", flaeche: 20, hoehe: 2.5, ...mehr }, flaechen: [{ id: `w${id}`, art: "wand", grenzt: "aussen", richtung: "s", laenge, aufbau: "w" }], heizflaechen: hf });
+const fbh = (w = {}) => ({ id: "h", art: "fussboden", werte: { flaeche: 18, abstand: 15, belag: "fliesen", schleifen: 2, ...w } });
+const haus = (...teile: unknown[]) => { const a = lesAnlage({ version: 1, bestaetigt: true, gebaeude: { baujahr: 2000 }, verworfen: [], aufbauten: [{ id: "w", art: "wand", name: "Wand", u: 0.5 }, { id: "b", art: "boden", name: "Boden", u: 0.4 }], teile }); assert.ok(a); return a; };
+const rechne = (a: ReturnType<typeof haus>, gemessen: number | null = null, k: Parameters<typeof heizflaechen>[4] = null) => heizflaechen(a, heizlast(a, -12), -12, gemessen, k);
+
+test("Fußbodenheizung: Kennlinie trifft eine Auslegung nach EN 1264 auf 4 %", () => {
+  // Abstand cm, Belag m²K/W, Raum °C, Spreizung K bei 35 °C Vorlauf, Leistung W/m²
+  for (const [t, r, i, s, q] of [[16.5, 0.1, 20, 7, 36.3], [16.5, 0.03, 20, 8.2, 46.2], [22, 0.1, 20, 5, 35.9], [22, 0.03, 20, 7, 43.1], [11, 0.03, 24, 6, 39.2], [16.5, 0.1, 20, 6.5, 37.4]]) nah((kennwert(t, r) * uebertemperatur(35, s, i)) / q, 1, 0.04);
+});
+test("Heizflächen: Der Raum mit der größten Last bestimmt den Vorlauf, die anderen brauchen weniger Wasser", () => {
+  const f = rechne(haus(raum("klein", 3, [fbh()]), raum("gross", 9, [fbh()])));
+  assert.equal(f.bestimmt, "gross"); assert.equal(f.raeume[0].vorlauf, f.vorlauf); nah(f.raeume[0].spreizung, 5, 0.01); assert.ok(f.raeume[1].spreizung! > 5 && f.raeume[1].literH! < f.raeume[0].literH!);
+  const r = f.raeume[0]; nah(kennwert(15, 0.02) * 18 * uebertemperatur(r.vorlauf!, 5, 20), r.watt, 0.5); nah(r.jeSchleife, r.literH! / 120, 0.001); nah(r.literH, (r.watt * 1.2) / (1.163 * 5), 0.5);
+});
+test("Heizflächen: Vorlauf sinkt mit milderem Wetter, der gemessene Verlustwert rechnet eigene Werte", () => {
+  const a = haus(raum("a", 9, [fbh()])), wk = heizlast(a, -12).wk, f = rechne(a, wk / 2, { kalt: [-10, 35], warm: [15, 25], versatz: 1 });
+  assert.deepEqual(f.punkte.map((p) => p.aussen), [-12, -7, 0, 7]); for (let i = 1; i < 4; i++) assert.ok(f.punkte[i].berechnet! < f.punkte[i - 1].berechnet!); assert.ok(f.punkte[0].gemessen! < f.punkte[0].berechnet!); assert.equal(f.punkte[0].kurve, 36); nah(f.punkte[2].kurve, 32, 0.001);
+  assert.equal(kurvenwert({ kalt: [-10, 35], warm: [15, 25], versatz: 0 }, 20), 25); assert.equal(rechne(a).punkte[0].gemessen, null);
+});
+test("Heizkörper: Normleistung bei 75/65/20, ohne Leistung zählt er nicht mit", () => {
+  const hk = (w: object) => ({ id: "k", art: "heizkoerper", werte: { bauart: "platten", ...w } }), a = haus(raum("a", 9, [hk({ leistung: 1000 })])), watt = heizlast(a, -12).raeume[0].watt!, f = rechne(a);
+  nah(1000 * (uebertemperatur(f.vorlauf!, 5, 20) / uebertemperatur(75, 10, 20)) ** 1.3, watt, 0.5); assert.equal(f.raeume[0].oberflaeche, null); assert.equal(f.raeume[0].jeSchleife, null);
+  const g = rechne(haus(raum("a", 9, [hk({})]), raum("b", 9, [fbh(), hk({})]))); assert.deepEqual(g.ohne, ["a"]); assert.match(g.raeume[0].hinweise[0], /ohne Normwärmeleistung/);
+});
+test("Heizflächen: zu kleine Fläche wird gemeldet, fehlende Angaben sind Annahmen", () => {
+  const f = rechne(haus(raum("a", 20, [fbh({ flaeche: 8 })]))); assert.equal(f.raeume[0].zuWarm, true); const z = rechne(haus(raum("a", 40, [fbh({ flaeche: 1 })]))); assert.equal(z.raeume[0].vorlauf, null); assert.equal(z.vorlauf, null); assert.equal(z.raeume[0].literH, null);
+  assert.equal(rechne(haus(raum("a", 3, [{ id: "h", art: "fussboden", werte: { flaeche: 18 } }]))).raeume[0].hinweise.length, 2); assert.equal(rechne(haus(raum("a", 3, []))).vorlauf, null);
+});
+test("Fußbodenheizung am Erdreich: Verlust nach unten zählt zum Durchfluss, nicht zur Leistung im Raum", () => {
+  const mit = raum("a", 9, [fbh({ flaeche: 20 })]); mit.flaechen.push({ id: "b", art: "boden", grenzt: "erdreich", m2: 20, aufbau: "b" } as never); const a = haus(mit), h = heizlast(a, -12), r = rechne(a).raeume[0];
+  nah(r.watt, h.raeume[0].watt! - 0.5 * 0.4 * 20 * 32, 0.5); const mitte = r.vorlauf! - 2.5; nah(r.literH, (r.watt + (mitte - 4) * 0.4 * 20) / (1.163 * 5), 0.5);
+});

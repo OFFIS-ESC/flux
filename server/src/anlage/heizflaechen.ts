@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Reichen die Heizflächen? Aus Heizlast und Heizflächen folgen je Raum die nötige Vorlauftemperatur und die Wassermenge.
+// Fußbodenheizung nach dem Kennlinienansatz der EN 1264 (Rohr im Zementestrich, 45 mm Überdeckung, Rohr um 14 bis 17 mm),
+// Heizkörper mit Normleistung bei 75/65/20 °C und Exponent 1,3. Reine Rechnung, ohne Datenbank und Netz.
+import { faktor, type Heizlast, type RaumLast } from "./heizlast.js";
+import { HEIZFLAECHEN, type Anlage, type Heizflaeche, type Teil } from "./modell.js";
+
+export const SPREIZUNG = 5, MAX_SPREIZUNG = 10; // K, üblich bei Wärmepumpen. Räume mit Reserve kommen mit weniger Wasser und mehr Spreizung aus
+const BELAG: Record<string, number> = { fliesen: 0.02, parkett: 0.1, laminat: 0.07, teppich: 0.15 }, OHNE_BELAG = 0.1, ABSTAND = 15; // Wärmewiderstand in m²K/W, Abstand in cm
+const zahl = (v: unknown): number | undefined => (typeof v === "number" && v > 0 ? v : undefined);
+
+// Mittlere Übertemperatur des Heizwassers, logarithmisch.
+export const uebertemperatur = (vorlauf: number, spreizung: number, raum: number): number => { const a = vorlauf - raum, b = a - spreizung; return b <= 0 ? 0 : spreizung / Math.log(a / b); };
+// W/(m²K) der Fußbodenheizung bezogen auf diese Übertemperatur.
+export function kennwert(abstandCm: number, belag: number): number {
+  const T = Math.min(0.375, Math.max(0.05, abstandCm / 100)), l: Array<[number, number]> = [[0, 1.23], [0.05, 1.188], [0.1, 1.156], [0.15, 1.134]], i = Math.min(2, Math.floor(belag / 0.05 + 1e-9)), at = l[i][1] + ((belag - l[i][0]) / 0.05) * (l[i + 1][1] - l[i][1]);
+  return 6.7 * ((1 / 10.8 + 0.045) / (1 / 10.8 + 0.045 / 1.2 + belag)) * at ** (1 - T / 0.075) * 0.96; // 0,96: Einfluss des Rohrdurchmessers
+}
+interface Koerper { boden: Array<{ m2: number; k: number }>; norm: number; schleifen: number; hinweise: string[] }
+function koerper(l: Heizflaeche[]): Koerper {
+  const o: Koerper = { boden: [], norm: 0, schleifen: 0, hinweise: [] }, hin = (s: string) => { if (!o.hinweise.includes(s)) o.hinweise.push(s); };
+  for (const h of l) { const w = h.werte, name = HEIZFLAECHEN[h.art].l;
+    if (h.art === "fussboden") {
+      const m2 = zahl(w.flaeche); if (!m2) { hin("Fußbodenheizung ohne belegte Fläche, nicht mitgerechnet"); continue; }
+      if (!zahl(w.abstand)) hin(`Verlegeabstand ${ABSTAND} cm angenommen`); if (!(String(w.belag) in BELAG)) hin("Bodenbelag nicht angegeben, mit einem dämmenden Belag gerechnet");
+      o.boden.push({ m2, k: kennwert(zahl(w.abstand) ?? ABSTAND, BELAG[String(w.belag)] ?? OHNE_BELAG) }); o.schleifen += zahl(w.schleifen) ?? 0;
+    } else if (h.art === "heizkoerper" && zahl(w.leistung)) o.norm += zahl(w.leistung)! * (zahl(w.anzahl) ?? 1);
+    else hin(h.art === "heizkoerper" ? "Heizkörper ohne Normwärmeleistung, nicht mitgerechnet" : `${name} nicht mitgerechnet`); }
+  return o;
+}
+const NORM = uebertemperatur(75, 10, 20);
+const abgabe = (k: Koerper, vorlauf: number, spreizung: number, raum: number): number => { const d = uebertemperatur(vorlauf, spreizung, raum); return k.boden.reduce((n, b) => n + b.m2 * b.k * d, 0) + k.norm * (d / NORM) ** 1.3; };
+function suche(f: (x: number) => number, ziel: number, a: number, b: number): number | null { if (f(b) < ziel) return null; for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (f(m) < ziel) a = m; else b = m; } return b; }
+
+export interface RaumFlaeche { id: string; name: string; watt: number; vorlauf: number | null; oberflaeche: number | null; zuWarm: boolean; spreizung: number | null; literH: number | null; schleifen: number; jeSchleife: number | null; hinweise: string[] }
+export interface Punkt { aussen: number; berechnet: number | null; gemessen: number | null; kurve: number | null }
+export interface Flaechen { raeume: RaumFlaeche[]; vorlauf: number | null; bestimmt: string | null; punkte: Punkt[]; literH: number; ohne: string[] }
+export interface Kurve { kalt: [number, number]; warm: [number, number]; versatz: number } // je [außen, Vorlauf]
+export function kurvenwert(k: Kurve, aussen: number): number { const [[x0, y0], [x1, y1]] = [k.kalt, k.warm]; return k.versatz + (aussen <= x0 || x1 <= x0 ? y0 : aussen >= x1 ? y1 : y0 + ((aussen - x0) / (x1 - x0)) * (y1 - y0)); }
+
+export function heizflaechen(a: Anlage, h: Heizlast, aussen: number, gemessen: number | null, kurve: Kurve | null): Flaechen {
+  const teile = new Map(a.teile.map((t) => [t.id, t])), auf = new Map((a.aufbauten ?? []).map((x) => [x.id, x])), ohne: string[] = [];
+  const l = h.raeume.filter((r) => r.wk != null).map((r) => ({ r, t: teile.get(r.id)!, k: koerper(teile.get(r.id)!.heizflaechen ?? []) })).filter((x) => { const da = x.k.boden.length > 0 || x.k.norm > 0; if (!da) ohne.push(x.r.name); return da; });
+  // Unter der Fußbodenheizung verliert der Raum selbst nichts nach unten, das deckt die Heizung zusätzlich.
+  const bedarf = (r: RaumLast, k: Koerper, wkFaktor = 1) => (r.wk! - (r.anteile.boden ?? 0) * Math.min(1, k.boden.reduce((n, b) => n + b.m2, 0) / (r.m2 || 1))) * wkFaktor;
+  const noetig = (x: (typeof l)[number], t: number, f = 1): number | null => { const w = bedarf(x.r, x.k, f) * (x.r.soll - t); return w <= 0 ? x.r.soll : suche((v) => abgabe(x.k, v, SPREIZUNG, x.r.soll), w, x.r.soll + SPREIZUNG, 90); };
+  const hoechste = (t: number, f = 1): number | null => { const v = l.map((x) => noetig(x, t, f)); return !v.length || v.some((x) => x == null) ? null : Math.max(...(v as number[])); };
+  const vorlauf = hoechste(aussen), nachUnten = (t: Teil, k: Koerper, mitte: number, soll: number, watt: number): number => {
+    const m2 = k.boden.reduce((n, b) => n + b.m2, 0), b = t.flaechen?.find((f) => f.art === "boden"), u = b?.aufbau ? auf.get(b.aufbau)?.u : undefined; if (!m2) return 0;
+    return b && u != null ? Math.max(0, mitte - (soll - faktor(b) * (soll - aussen))) * u * m2 : watt * 0.2; }; // sonst in den Raum darunter
+  const raeume = l.map((x): RaumFlaeche => {
+    const w = Math.max(0, bedarf(x.r, x.k) * (x.r.soll - aussen)), v = noetig(x, aussen), s = vorlauf == null ? null : suche((y) => -abgabe(x.k, vorlauf, y, x.r.soll), -w, SPREIZUNG, MAX_SPREIZUNG) ?? MAX_SPREIZUNG;
+    const boden = x.k.boden.length && v != null ? Math.max(...x.k.boden.map((b) => x.r.soll + ((b.k * uebertemperatur(v, SPREIZUNG, x.r.soll)) / 8.92) ** (1 / 1.1))) : null, grenze = x.t.werte.nutzung === "bad" ? 33 : 29;
+    const literH = s == null ? null : (w + nachUnten(x.t, x.k, vorlauf! - s / 2, x.r.soll, w)) / (1.163 * s);
+    return { id: x.r.id, name: x.r.name, watt: w, vorlauf: v, oberflaeche: boden, zuWarm: boden != null && boden > grenze, spreizung: s, literH, schleifen: x.k.schleifen, jeSchleife: literH != null && x.k.schleifen && !x.k.norm ? literH / 60 / x.k.schleifen : null, hinweise: x.k.hinweise };
+  }).sort((p, q) => (q.vorlauf ?? 999) - (p.vorlauf ?? 999));
+  const f = h.vollstaendig && gemessen && h.wk ? gemessen / h.wk : null;
+  return { raeume, vorlauf, bestimmt: raeume[0]?.name ?? null, ohne, literH: raeume.reduce((n, r) => n + (r.literH ?? 0), 0), punkte: [aussen, ...[-7, 0, 7].filter((t) => t > aussen + 1)].map((t) => ({ aussen: t, berechnet: hoechste(t), gemessen: f ? hoechste(t, f) : null, kurve: kurve ? kurvenwert(kurve, t) : null })) };
+}
