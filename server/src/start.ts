@@ -3,6 +3,7 @@
 
 // Alles, was nach dem Start des Servers regelmäßig läuft: Abrufe, Nachberechnungen und das Verbinden der Regeln.
 
+import { merkeSollwerte } from "./thermostatSoll.js";
 import { networkInterfaces } from "node:os";
 import { initAccessControl, setAccessAktionRunner, setAccessRegelTrigger } from "./accesscontrol.js";
 import { initAccessReader, pollExterneReader } from "./accessreader.js";
@@ -97,6 +98,8 @@ export function starteDienste(): void {
     const w = await holeWetterKonfiguriert(7, true, 14); if (!w.ok && !w.keineQuelle) throw new Error(w.error);
   }, { ab: 2 });
   setTimeout(wetter, 12000); setInterval(wetter, 60 * 60 * 1000);
+
+  setInterval(() => { try { merkeSollwerte(); } catch { /* beim nächsten Mal */ } }, 10 * 60 * 1000); // Solltemperaturen der Räume für die Heizlast
 
   ladePrognoseRohPersistiert();
   const prognose = ueberwacht("fahrplan:daten", "Die Daten für den Fahrplan werden nicht aktualisiert", "Der Fahrplan der Wärmepumpe rechnet mit dem letzten Stand.", aktualisierePrognoseRoh, { ab: 2 });

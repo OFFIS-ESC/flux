@@ -2,6 +2,14 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v802
+
+- Gebäude & Anlagen: Neue Karte „Außentemperatur für die Heizlast“ beim Haus. Sie zeigt den eingetragenen Wert und den aus den Wetterdaten, der Abruf lässt sich dort starten
+- Heizlast: Auf Wunsch kommt die Raumtemperatur von den Sollwerten der Thermostate
+- Aufbauten: Der U-Wert lässt sich aus den Schichten des Bauteils berechnen
+- Neuer Schritt „Grundriss“: Räume je Geschoss zeichnen, FLUX ermittelt daraus Außenwände, Böden, Decken und Dach
+- Drehung des Hauses, Verschattung und g-Wert der Fenster. „Was das Haus warm hält“ zeigt damit die Sonne für sich
+
 ## v801
 
 - Die Seite „Smart Meter Gateway“ verschwindet aus dem Menü, wenn ihre Quelle abgeschaltet ist

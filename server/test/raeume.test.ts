@@ -28,3 +28,8 @@ test("Übernommen: Raum hängt am einzigen Heizkreis, die Anzeige folgt der best
   assert.equal(R.hausRaeume().length, 2, "ohne Anlage alle mit Thermostat"); db.setSettingRaw("anlage", JSON.stringify(a)); assert.deepEqual(R.hausRaeume().map((r) => [r.name, r.ist]), [["Badezimmer", 23]]); db.setSettingRaw("anlage", "");
   const zwei = A.raumDazu({ ...A.leereAnlage(), teile: [t("h1", "heizkreis"), t("h2", "heizkreis")] }, "Flur"); assert.ok(zwei.teile.slice(0, 2).every((x) => !x.ziele.length), "bei mehreren Heizkreisen entscheidet der Nutzer");
 });
+test("Solltemperatur: Der höchste Wert des Tages wird je Raum gemerkt und gilt nur auf Wunsch", async () => {
+  const T = await import("../src/thermostatSoll.js"), raum: A.Teil = { id: "r1", art: "raum", name: "Raum 1", status: "betrieb", werte: {}, ziele: [], fuehler: ["hcu|a:1:climate"] }, a = { ...A.leereAnlage(), teile: [raum] };
+  db.setSettingRaw("anlage", JSON.stringify(a)); hub(d("a", "Bad", { temperature: 20, climate: 21.5 })); T.merkeSollwerte(); hub(d("a", "Bad", { temperature: 20, climate: 17 }));
+  assert.equal(T.thermostatSoll().get("r1"), 21.5); assert.equal(T.mitThermostaten(a).a.teile[0].werte.soll, undefined); assert.equal(T.mitThermostaten({ ...a, gebaeude: { sollThermostat: true } }).a.teile[0].werte.soll, 21.5); db.setSettingRaw("anlage", "");
+});

@@ -93,11 +93,13 @@ Hardware verifiziert werden.
 ## Gebäude und Heizlast
 
 - Gebäudehülle: Aufbauten mit U-Werten (Vorlagen nach Baualter oder eigene) und Außenflächen je Raum mit Fenstern und Türen
+- U-Wert aus dem Schichtaufbau nach DIN EN ISO 6946, mit Materialliste und Holzanteil
+- Grundriss je Geschoss zeichnen: Außenwände mit Himmelsrichtung, Böden, Decken und Dach ergeben sich daraus
 - Heizlast je Raum und für das ganze Haus, aufgeteilt nach Wänden, Fenstern, Dach, Boden, Wärmebrücken und Lüftung
-- Außentemperatur dafür aus 20 Jahren Wetterdaten am Standort (Open-Meteo) oder von Hand
+- Außentemperatur dafür aus 20 Jahren Wetterdaten am Standort (Open-Meteo) oder von Hand, Raumtemperatur auf Wunsch von den Thermostaten
 - Nötige Vorlauftemperatur und Mindestdurchfluss je Raum aus Fußbodenheizung und Heizkörpern, auch für das ganze Haus
 - Vergleich mit gemessenen Werten: Verlustwert des Hauses, Vorlauf und Durchfluss der Wärmepumpe, Raumtemperaturen der kältesten Tage
-- Wärmebilanz der kältesten Tage: Anteil von Heizung, Haushaltsstrom, Menschen und Sonne
+- Wärmebilanz der kältesten Tage: Anteil von Heizung, Haushaltsstrom, Menschen und Sonne, die Sonne nach Richtung, g-Wert und Verschattung der Fenster
 
 ## Brennstoffe und Wärmebilanz
 

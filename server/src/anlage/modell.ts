@@ -6,11 +6,12 @@
 // Eine Anlage besteht aus Bausteinen (`Teil`) und deren Zielen: „Der Kessel liefert an Heizkreis 1 und über den
 // unteren Wärmetauscher in den Speicher.“ Neue Technik kommt durch einen Eintrag in ARTEN dazu, nicht durch eine
 // neue Zeichnung. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/anlage.test.ts prüft
-// das. Sie importiert deshalb nur huelle.ts, für das dasselbe gilt.
+// das. Sie importiert deshalb nur huelle.ts und grundriss.ts, für die dasselbe gilt.
 //
 // Jede Angabe hat drei Zustände: beantwortet, "?" (weiß ich nicht) und nicht vorhanden (noch nicht gefragt). FLUX
 // setzt keinen stillen Standardwert ein. `offen()` listet, was fehlt.
 
+import { liesPlan, type Plan } from "./grundriss.js";
 import { liesAufbauten, liesFlaechen, type Aufbau, type Flaeche } from "./huelle.js";
 
 export type Art = "waermepumpe" | "wwwp" | "kessel" | "fernwaerme" | "solarthermie" | "ofen" | "heizstab" | "durchlauferhitzer" | "direktheizung" | "klima" | "bhkw" | "anderes"
@@ -34,7 +35,7 @@ export interface Teil {
   eingebautIn?: string; hinter?: string;                                 // im Innengerät von …, elektrisch hinter Zähler …
   abgeleitet?: boolean; quellen?: string[];                              // aus vorhandenen Quellen vorgeschlagen, noch nicht bestätigt
 }
-export interface Anlage { version: 1; bestaetigt: boolean; gebaeude: Record<string, Wert>; teile: Teil[]; verworfen: string[]; aufbauten?: Aufbau[] }
+export interface Anlage { version: 1; bestaetigt: boolean; gebaeude: Record<string, Wert>; teile: Teil[]; verworfen: string[]; aufbauten?: Aufbau[]; plan?: Plan }
 export const RAEUME = "raeume"; // Ziel „die Räume“, wenn einzelne Räume nicht erfasst sind
 export const leereAnlage = (): Anlage => ({ version: 1, bestaetigt: false, gebaeude: {}, teile: [], verworfen: [] });
 
@@ -129,7 +130,7 @@ export const GEBAEUDE: Feld[] = [
   zahl("vollgeschosse", "Vollgeschosse", ""), wahl("keller", "Keller", [["keiner", "keiner"], ["kalt", "unbeheizt"], ["warm", "beheizt"]]), wahl("dach", "Dachgeschoss", [["kalt", "unbeheizt"], ["warm", "ausgebaut und beheizt"], ["flach", "Flachdach"]]),
   wahl("standard", "Energetischer Standard", [["vor1979", "vor 1979"], ["bis1995", "1979 bis 1995"], ["bis2009", "1996 bis 2009"], ["ab2009", "ab 2009"], ["effizienz", "Effizienzhaus 55 oder besser"], ["saniert", "Altbau, energetisch saniert"]]),
   zahl("flaeche", "Beheizte Fläche", "m²"), zahl("personen", "Personen", ""), zahl("fenster_sued", "Fensterfläche nach Süden", "m²"), zahl("fenster_ostwest", "Fensterfläche nach Osten und Westen", "m²"),
-  zahl("n50", "Luftdichtheit (n50)", "1/h", { hinweis: "vom Blower-Door-Test, sonst leer lassen" }), zahl("soll", "Raumtemperatur für die Heizlast", "°C", { hinweis: "gilt für alle Räume, leer heißt nach Norm 20 °C und im Bad 24 °C" }), zahl("normaussen", "Außentemperatur für die Heizlast", "°C", { min: -40, hinweis: "leer lassen, dann schätzt FLUX sie aus Wetterdaten am Standort" })];
+  zahl("n50", "Luftdichtheit (n50)", "1/h", { hinweis: "vom Blower-Door-Test, sonst leer lassen" }), ja("sollThermostat", "Raumtemperatur von den Thermostaten", { hinweis: "für die Heizlast, Räume ohne Thermostat nehmen den Wert daneben" }), zahl("soll", "Raumtemperatur für die Heizlast", "°C", { hinweis: "gilt für alle Räume, leer heißt nach Norm 20 °C und im Bad 24 °C" }), zahl("drehung", "Drehung des Hauses", "°", { min: -180, hinweis: "im Uhrzeigersinn, wenn die Südwand nicht genau nach Süden zeigt" }), zahl("normaussen", "Außentemperatur für die Heizlast", "°C", { min: -40, hinweis: "leer lassen, dann schätzt FLUX sie aus Wetterdaten am Standort" })];
 export const HOEHEN: Record<string, string> = { unten: "unten", mitte: "Mitte", oben: "oben" };
 export const ANSCHLUSS: Record<Anschluss["typ"], string> = { wendel: "Wärmetauscher", direkt: "Direkter Anschluss", schicht: "Schichtlader", extern: "Externer Wärmetauscher" };
 
@@ -318,5 +319,6 @@ export function lesAnlage(roh: unknown): Anlage {
     for (const z of t.ziele as any[]) { const s = da.get(z?.zu); if (z?.zu === t.id || neu.some((y) => y.zu === z?.zu) || !(z?.zu === RAEUME ? darf.includes(RAEUME) : s && darf.includes(s.art))) continue; neu.push({ zu: z.zu, ...(s?.anschluesse?.some((x) => x.id === z.anschluss) ? { anschluss: z.anschluss } : {}), ...(Number.isInteger(z.rang) && z.rang > 0 && z.rang < 100 ? { rang: z.rang } : {}) }); }
     t.ziele = neu; if (t.eingebautIn && !da.has(t.eingebautIn)) delete t.eingebautIn; if (t.hinter && !["netz", "zaehler"].includes(da.get(t.hinter)?.art ?? "")) delete t.hinter;
   }
-  return { version: 1, bestaetigt: r.bestaetigt === true, gebaeude: lies(GEBAEUDE, r.gebaeude), teile, verworfen: Array.isArray(r.verworfen) ? r.verworfen.filter((x: unknown) => typeof x === "string").slice(0, 500) : [], ...(aufbauten.length ? { aufbauten } : {}) };
+  const plan = liesPlan(r.plan, new Set(teile.filter((t) => t.art === "raum").map((t) => t.id)));
+  return { version: 1, bestaetigt: r.bestaetigt === true, gebaeude: lies(GEBAEUDE, r.gebaeude), teile, verworfen: Array.isArray(r.verworfen) ? r.verworfen.filter((x: unknown) => typeof x === "string").slice(0, 500) : [], ...(aufbauten.length ? { aufbauten } : {}), ...(plan ? { plan } : {}) };
 }

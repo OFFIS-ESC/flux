@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Grundriss: Räume als Vielecke je Geschoss. Daraus folgen Außenwände mit Richtung, Böden, Decken und Dach. Diese Datei liegt
+// gleichlautend in server/src/anlage und web/src/anlage, test/grundriss.test.ts prüft das. Sie importiert nur huelle.ts.
+import { richtungVon, type Aufbau, type Flaeche, type FlaechenArt, type Grenze } from "./huelle.js";
+
+export type Punkt = [number, number]; // Meter, x nach rechts, y nach unten
+export interface PlanRaum { raum: string; punkte: Punkt[] }
+export interface Stock { geschoss: string; raeume: PlanRaum[] }
+// nord: Wohin Norden im Plan zeigt, im Uhrzeigersinn von oben. wand: Dicke der Außenwand in cm, wenn die Räume mit Innenmaßen gezeichnet sind.
+export interface Plan { nord: number; wand?: number; stockwerke: Stock[] }
+export interface PlanFlaeche { art: FlaechenArt; grenzt: Grenze; azimut?: number; laenge?: number; m2?: number }
+export interface PlanErgebnis { raum: string; m2: number; flaechen: PlanFlaeche[] }
+
+const FOLGE = ["keller", "eg", "og1", "og2", "og3", "dach"], ID = /^[\w-]{1,80}$/, rund = (x: number, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
+const NAH = 0.45, SCHRITT = 0.05, RASTER = 0.1, LUECKE = 0.3, KLEIN = 0.3; // m: so weit darf der Nachbarraum weg sein, Abtastung von Wänden und Flächen, Wände zwischen Räumen, kleinere Flächen zählen nicht (m²)
+export function liesPlan(p: any, raeume: Set<string>): Plan | undefined {
+  if (!p || typeof p !== "object" || !Array.isArray(p.stockwerke)) return undefined; const z = (v: unknown, a: number, b: number) => typeof v === "number" && Number.isFinite(v) && v >= a && v <= b, da = new Set<string>();
+  const stockwerke = p.stockwerke.filter((s: any) => FOLGE.includes(s?.geschoss)).slice(0, 6).map((s: any): Stock => ({ geschoss: s.geschoss, raeume: (Array.isArray(s.raeume) ? s.raeume : []).slice(0, 60).filter((r: any) => ID.test(String(r?.raum)) && raeume.has(r.raum) && !da.has(r.raum) && Array.isArray(r.punkte) && r.punkte.length >= 3 && r.punkte.length <= 40 && r.punkte.every((q: any) => Array.isArray(q) && z(q[0], -200, 200) && z(q[1], -200, 200)) && (da.add(r.raum), true)).map((r: any) => ({ raum: r.raum, punkte: r.punkte.map((q: any) => [rund(q[0]), rund(q[1])] as Punkt) })) })).filter((s: Stock, i: number, l: Stock[]) => l.findIndex((x) => x.geschoss === s.geschoss) === i);
+  return { nord: z(p.nord, -360, 360) ? ((p.nord % 360) + 360) % 360 : 0, ...(z(p.wand, 1, 100) ? { wand: p.wand } : {}), stockwerke };
+}
+
+// ---- Geometrie -------------------------------------------------------------------
+const mitVorzeichen = (p: Punkt[]) => p.reduce((n, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return n + x * v - u * y; }, 0) / 2;
+export const flaecheVon = (p: Punkt[]): number => Math.abs(mitVorzeichen(p));
+export function innen([x, y]: Punkt, p: Punkt[]): boolean { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [u, v] = p[j]; if (b > y !== v > y && x < ((u - a) * (y - b)) / (v - b) + a) d = !d; } return d; }
+function abstand([x, y]: Punkt, p: Punkt[]): number { let m = Infinity; for (let i = 0; i < p.length; i++) { const [a, b] = p[i], [u, v] = p[(i + 1) % p.length], l = (u - a) ** 2 + (v - b) ** 2, t = l ? Math.max(0, Math.min(1, ((x - a) * (u - a) + (y - b) * (v - b)) / l)) : 0; m = Math.min(m, Math.hypot(x - a - t * (u - a), y - b - t * (v - b))); } return m; }
+export function rahmen(l: Punkt[][]): { x: number; y: number; b: number; h: number } | null { const p = l.flat(); if (!p.length) return null; const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x = Math.min(...xs), y = Math.min(...ys); return { x, y, b: Math.max(...xs) - x, h: Math.max(...ys) - y }; }
+// Eine Ecke verschieben. Waagerechte und senkrechte Wände bleiben es, dafür rücken die Nachbarecken mit.
+export function rueckeEcke(p: Punkt[], i: number, zu: Punkt): Punkt[] {
+  const n = p.length, neu = p.map((q) => [...q] as Punkt), [x, y] = p[i]; neu[i] = zu;
+  for (const j of [(i + n - 1) % n, (i + 1) % n]) { if (Math.abs(p[j][0] - x) < 0.005) neu[j][0] = zu[0]; else if (Math.abs(p[j][1] - y) < 0.005) neu[j][1] = zu[1]; } return neu;
+}
+export const seite = (p: Punkt[], i: number): number => { const a = p[i], b = p[(i + 1) % p.length]; return rund(Math.hypot(b[0] - a[0], b[1] - a[1])); };
+export function setzeSeite(p: Punkt[], i: number, laenge: number): Punkt[] { const a = p[i], j = (i + 1) % p.length, b = p[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return l && laenge > 0 ? rueckeEcke(p, j, [rund(a[0] + ((b[0] - a[0]) / l) * laenge), rund(a[1] + ((b[1] - a[1]) / l) * laenge)]) : p; }
+// Eine Wand in der Mitte teilen und die zweite Hälfte nach innen versetzen. So entsteht aus einem Rechteck ein L.
+export function teileSeite(p: Punkt[], i: number, tiefe = 0.5): Punkt[] {
+  const a = p[i], j = (i + 1) % p.length, b = p[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.4) return p; const v = Math.sign(mitVorzeichen(p)) || 1, nx = (-(b[1] - a[1]) / l) * v, ny = ((b[0] - a[0]) / l) * v, m: Punkt = [rund((a[0] + b[0]) / 2), rund((a[1] + b[1]) / 2)];
+  const n = rueckeEcke(p, j, [rund(b[0] + nx * tiefe), rund(b[1] + ny * tiefe)]); n[i] = [...a]; return [...n.slice(0, i + 1), m, [rund(m[0] + nx * tiefe), rund(m[1] + ny * tiefe)], ...n.slice(i + 1)];
+}
+
+// ---- Flächen aus dem Plan --------------------------------------------------------
+export interface PlanHaus { keller?: unknown; dach?: unknown; raeume: Array<{ id: string; unbeheizt: boolean; geschoss?: unknown }> }
+export function auswerten(plan: Plan, haus: PlanHaus): PlanErgebnis[] {
+  const kalt = new Set(haus.raeume.filter((r) => r.unbeheizt).map((r) => r.id)), stock = [...plan.stockwerke].filter((s) => s.raeume.length).sort((a, b) => FOLGE.indexOf(a.geschoss) - FOLGE.indexOf(b.geschoss)), hoch = Math.max(-1, ...haus.raeume.map((r) => FOLGE.indexOf(String(r.geschoss)))), wand = (plan.wand ?? 0) / 100;
+  return stock.flatMap((s, si) => s.raeume.filter((r) => !kalt.has(r.raum)).map((r): PlanErgebnis => {
+    const p = r.punkte, n = p.length, v = Math.sign(mitVorzeichen(p)) || 1, andere = s.raeume.filter((x) => x !== r), waende = new Map<string, PlanFlaeche & { laenge: number }>();
+    // Was liegt hinter der Wand? Ein beheizter Raum, ein unbeheizter oder draußen.
+    const hinter = (x: number, y: number, nx: number, ny: number): "innen" | "kalt" | "aussen" => { for (let d = SCHRITT; d <= NAH + 1e-9; d += SCHRITT) { const z = andere.find((o) => innen([x + nx * d, y + ny * d], o.punkte)); if (z) return kalt.has(z.raum) ? "kalt" : "innen"; } return "aussen"; };
+    const kanten = p.map((a, i) => { const b = p[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ex = l ? (b[0] - a[0]) / l : 0, ey = l ? (b[1] - a[1]) / l : 0, nx = ey * v, ny = -ex * v, k = Math.max(1, Math.round(l / SCHRITT)); return { l, nx, ny, stuecke: Array.from({ length: k }, (_, j) => hinter(a[0] + ex * l * ((j + 0.5) / k), a[1] + ey * l * ((j + 0.5) / k), nx, ny)) }; });
+    kanten.forEach((k, i) => { if (!k.l) return; const winkel = (Math.atan2(k.nx, -k.ny) * 180) / Math.PI, azimut = rund((((winkel - plan.nord) % 360) + 360) % 360, 1) % 360;
+      for (const art of ["aussen", "kalt"] as const) { let laenge = (k.stuecke.filter((x) => x === art).length / k.stuecke.length) * k.l; if (laenge < 0.1) continue;
+        // Innenmaße: An jeder Hausecke kommt die Dicke der Außenwand dazu.
+        if (art === "aussen" && wand) for (const [ende, j, vor] of [[k.stuecke[0], (i + n - 1) % n, -1], [k.stuecke.at(-1), (i + 1) % n, 1]] as const) { const m = kanten[j], neben = vor < 0 ? m.stuecke.at(-1) : m.stuecke[0], aussenecke = (vor < 0 ? m.nx * k.ny - m.ny * k.nx : k.nx * m.ny - k.ny * m.nx) * v > 0.1; if (ende === "aussen" && neben === "aussen" && aussenecke) laenge += wand; }
+        const key = `${art}:${azimut}`, da = waende.get(key); if (da) da.laenge += laenge; else waende.set(key, art === "aussen" ? { art: "wand", grenzt: "aussen", azimut, laenge } : { art: "innenwand", grenzt: "unbeheizt", laenge }); } });
+    // Boden und Decke im Raster gegen das Geschoss darunter und darüber.
+    const gi = FOLGE.indexOf(s.geschoss), unter = stock[si - 1], ueber = stock[si + 1], treffer = (o: Stock | undefined, q: Punkt): "warm" | "kalt" | null => { if (!o) return null; const z = o.raeume.find((x) => innen(q, x.punkte)) ?? o.raeume.find((x) => abstand(q, x.punkte) <= LUECKE); return z ? (kalt.has(z.raum) ? "kalt" : "warm") : null; };
+    const zahl = new Map<string, number>(), plus = (k: string) => zahl.set(k, (zahl.get(k) ?? 0) + 1), f = rahmen([p])!; let zellen = 0;
+    const unten: string | null = gi === 0 ? "erdreich" : s.geschoss === "eg" ? (haus.keller === "kalt" ? "unbeheizt" : haus.keller === "warm" ? null : "erdreich") : null, oben = gi >= hoch;
+    for (let x = f.x + RASTER / 2; x < f.x + f.b; x += RASTER) for (let y = f.y + RASTER / 2; y < f.y + f.h; y += RASTER) { const q: Punkt = [x, y]; if (!innen(q, p)) continue; zellen++;
+      if (unter) { const t = treffer(unter, q); if (t !== "warm") plus(`boden:${t === "kalt" ? "unbeheizt" : gi <= 1 ? "erdreich" : "aussen"}`); } else if (unten) plus(`boden:${unten}`);
+      if (ueber) { const t = treffer(ueber, q); if (t !== "warm") plus(t === "kalt" ? "decke:unbeheizt" : "decke:aussen"); } else if (oben) plus(haus.dach === "kalt" && s.geschoss !== "dach" ? "decke:unbeheizt" : "dach:aussen"); }
+    const m2 = flaecheVon(p), platt = [...zahl].map(([k, c]): PlanFlaeche => { const [art, grenzt] = k.split(":") as [FlaechenArt, Grenze]; return { art, grenzt, m2: rund((c / Math.max(1, zellen)) * m2) }; }).filter((x) => x.m2! >= KLEIN);
+    return { raum: r.raum, m2: rund(m2), flaechen: [...[...waende.values()].map((w) => ({ ...w, laenge: rund(w.laenge) })), ...platt] };
+  }));
+}
+
+// Flächen eines Raums durch die aus dem Plan ersetzen. Aufbau, Höhe, Neigung und Fenster bleiben an der Fläche derselben Richtung.
+export function uebernehme(alt: Flaeche[], plan: PlanFlaeche[], aufbauten: Aufbau[], neueId: () => string): { flaechen: Flaeche[]; verloren: number } {
+  const rest = [...alt], einziger = (art: FlaechenArt) => { const l = aufbauten.filter((x) => x.art === art); return l.length === 1 ? l[0].id : undefined; };
+  const flaechen = [...plan].sort((a, b) => (b.laenge ?? b.m2 ?? 0) - (a.laenge ?? a.m2 ?? 0)).map((p): Flaeche => {
+    const richtung = p.azimut == null ? undefined : richtungVon(p.azimut), gleich = rest.filter((f) => f.art === p.art && (p.art === "wand" ? f.richtung === richtung && f.grenzt === "aussen" : f.grenzt === p.grenzt)); for (const f of gleich) rest.splice(rest.indexOf(f), 1); const da = gleich[0], oe = gleich.flatMap((f) => f.oeffnungen ?? []), aufbau = da?.aufbau ?? einziger(p.art);
+    return { id: da?.id ?? neueId(), art: p.art, grenzt: p.grenzt, ...(p.art === "wand" ? { richtung, azimut: p.azimut } : da?.richtung ? { richtung: da.richtung } : {}), ...(da?.neigung != null ? { neigung: da.neigung } : {}), ...(da?.hoehe != null ? { hoehe: da.hoehe } : {}), ...(p.laenge != null ? { laenge: p.laenge } : { m2: p.art === "dach" && da?.neigung && da.neigung < 80 ? rund(p.m2! / Math.cos((da.neigung * Math.PI) / 180)) : p.m2 }), ...(aufbau ? { aufbau } : {}), ...(oe.length || p.art === "wand" || p.art === "dach" ? { oeffnungen: oe } : {}) }; });
+  // Wände zum Erdreich kennt der Plan nicht, sie bleiben. Fenster ohne passende Wand gehen verloren, das muss der Nutzer wissen.
+  const bleibt = rest.filter((f) => f.art === "wand" && f.grenzt === "erdreich"); return { flaechen: [...flaechen, ...bleibt], verloren: rest.filter((f) => !bleibt.includes(f)).reduce((n, f) => n + (f.oeffnungen?.length ?? 0), 0) };
+}

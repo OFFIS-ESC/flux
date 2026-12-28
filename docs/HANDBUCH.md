@@ -599,9 +599,9 @@ Technik darin mit ihren Verbindungen, unabhängig davon, ob FLUX sie messen kann
 - **Bestehende Installation:** FLUX schlägt einen Entwurf vor, abgeleitet aus Rollen, Gerätetypen und Einstellungen der
   Quellen, nie aus Namen. Er gilt erst, wenn du ihn bestätigst. Nicht wissen kann FLUX zum Beispiel, welche
   Wärmetauscher der Speicher hat und wie viele Heizkreise es gibt. Kommen später Quellen hinzu, fragt die Seite nach.
-- **Abfrage:** Haus, Räume, Geräte, Erzeuger, Speicher, Verteilung, Lüftung, Strom, Wasser, Prüfen. Jede Änderung ist sofort
+- **Abfrage:** Haus, Räume, Grundriss, Geräte, Erzeuger, Speicher, Verteilung, Lüftung, Strom, Wasser, Prüfen. Jede Änderung ist sofort
   gespeichert. Mit „weiß ich nicht“ bleibt eine Frage auf der Liste der offenen Angaben.
-- **Haus:** Standort, Gebäudeart, Baujahr, Bauweise, Geschosse, Fläche und die Aufbauten der Gebäudehülle. Der Standort gilt
+- **Haus:** Standort, Gebäudeart, Baujahr, Bauweise, Geschosse, Fläche, Drehung, Außentemperatur und die Aufbauten der Gebäudehülle. Der Standort gilt
   für Wetter, Sonnenstand, Ertragsprognose und Heizlast.
 - **Räume:** Geschoss, Nutzung, Fläche, Raumhöhe, Regelung, Außenflächen und Heizflächen. Unbeheizte Räume wie eine
   Garage lassen sich so kennzeichnen. Ein Raum kann mehrere haben, etwa
@@ -627,10 +627,29 @@ unbeheizten Räumen, jeweils mit U-Wert. Zum Baualter bietet FLUX Vorlagen an. B
 Bekanntmachung der Regeln zur Datenaufnahme im Wohngebäudebestand, ab 2009 die Werte des Referenzgebäudes. Änderst du
 einen Wert, gilt er als deiner.
 
+Kennst du statt des U-Werts die **Schichten**, trage sie von innen nach außen ein, mit Material, Dicke und Wärmeleitfähigkeit. FLUX rechnet den
+U-Wert nach dem vereinfachten Verfahren der DIN EN ISO 6946. Liegen Balken oder Sparren in einer Schicht, gib ihren Anteil in Prozent an, sie zählen
+als Holz mit 0,13 W/(mK). Die vorgeschlagenen Wärmeleitfähigkeiten sind übliche Bemessungswerte, genauer steht es im Datenblatt. Ruhende
+Luftschichten bekommen einen Wärmedurchlasswiderstand statt einer Dicke. Befestigungen und Keilschichten rechnet FLUX nicht.
+
 **Außenflächen** trägst du bei jedem Raum ein. Tippe die Himmelsrichtungen der Außenwände an. Die Länge schätzt FLUX aus der
 Raumfläche und kennzeichnet sie, bis du sie änderst. Fenster und Türen gehören zu ihrer Wand und werden von ihr
 abgezogen. Boden, Dach, Decke und Wände zu unbeheizten Räumen fügst du über die Liste hinzu. Hat ein Raum keine Außenflächen, sagst du das
 ausdrücklich, sonst gilt er als unvollständig.
+
+**Grundriss:** Statt die Flächen einzeln einzutragen, kannst du die Räume zeichnen. Voraussetzung ist das Geschoss bei jedem Raum. Setze einen Raum in den
+Plan, tippe die Längen seiner Wände ein und ziehe ihn an seinen Platz. Wände rasten an den Nachbarn ein, mit Pfeiltasten geht es in Schritten von 5 cm. „Teilen“ knickt
+eine Wand, so entstehen L-Formen. *Norden im Plan* legt die Himmelsrichtung aller Wände fest. Bei Innenmaßen gibst du die Dicke der Außenwand an, sie
+kommt an jeder Hausecke dazu.
+
+FLUX tastet die Wände ab: Liegt innerhalb von 45 cm ein anderer Raum, ist es eine Innenwand. Böden, Decken und Dach ergeben sich daraus, was darüber
+und darunter gezeichnet ist, und aus den Angaben zu Keller und Dachgeschoss. Die Liste unter dem Plan zeigt das Ergebnis. Erst „Bei den Räumen übernehmen“
+ersetzt die Außenflächen. Fenster, Höhe und Aufbau bleiben an der Wand derselben Richtung. Wände zum Erdreich kennt der Plan nicht, trage sie beim
+Raum ein.
+
+**Himmelsrichtung und Sonne:** Ohne Grundriss gibt *Drehung des Hauses* an, um wie viel Grad die Wände im Uhrzeigersinn von der gewählten Richtung
+abweichen. Am Fenster lässt sich eine Verschattung wählen: teilweise (70 % der Sonne kommen an) oder stark (40 %). Der g-Wert steht beim Aufbau des
+Fensters, ohne Angabe nimmt FLUX je nach U-Wert 0,5 bis 0,7.
 
 Die Seite **Wärme → Heizlast** rechnet daraus je Raum:
 
@@ -642,11 +661,15 @@ Heizlast = (Summe aus f · U · A + ΔU · A + 0,34 · n · V) · (Raumtemperatu
 | ΔU | 0,05 W/(m²K) ab Baujahr 2009 und beim Effizienzhaus, sonst 0,10 |
 | n | mit Lüftungsanlage die eingetragene Luftmenge geteilt durch das Raumvolumen, ohne Angabe 0,4 je Stunde, abzüglich Wärmerückgewinnung (ohne Angabe 80 %) plus Fugen, sonst mindestens 0,5 je Stunde |
 | Fugen | 0,07 · n50, ohne Messwert nach Baualter |
-| Raumtemperatur | nach Norm 20 °C, im Bad 24 °C, für das ganze Haus und je Raum änderbar |
+| Raumtemperatur | der Wert am Raum, sonst auf Wunsch der Thermostat, sonst der Wert beim Haus, sonst nach Norm 20 °C und im Bad 24 °C |
+
+Mit **Raumtemperatur von den Thermostaten** beim Haus nimmt FLUX für jeden Raum mit zugeordnetem Thermostat dessen Sollwert. Damit Nachtabsenkung und offene Fenster
+nicht stören, zählt der höchste Sollwert eines Tages und davon der Median der letzten 14 Tage. Werte unter 14 und über 28 °C bleiben außen vor.
 
 Die **Außentemperatur** ist das tiefste Zweitagesmittel, das am Standort in 20 Jahren zehnmal erreicht wurde. FLUX fragt die
 Tagesmittel einmal bei Open-Meteo ab (CC BY 4.0, für nicht kommerzielle Nutzung) und überträgt dabei den auf ein Zehntelgrad
-gerundeten Standort. Kennst du den Normwert aus DIN/TS 12831-1, trage ihn beim Haus ein, dann entfällt der Abruf.
+gerundeten Standort. Kennst du den Normwert aus DIN/TS 12831-1, trage ihn ein, er geht vor. Beides
+steht unter *Gebäude & Anlagen → Haus → Außentemperatur für die Heizlast*. Dort siehst du auch, was die Wetterdaten ergeben, und kannst sie neu abrufen.
 
 Meldet die Wärmepumpe Wärmemengen, steht daneben der gemessene Verlustwert des Hauses: die Steigung der täglichen Heizwärme über der
 Außentemperatur. Ab 15 Tagen unter 8 °C zählen nur diese, denn an milden Tagen verfälschen Sonne und Mindestleistung der Wärmepumpe das Ergebnis. Weichen beide stark
@@ -679,7 +702,9 @@ Der Durchfluss je Raum ist die berechnete Mindestmenge, kein Messwert und keine 
 kommt die Wärmepumpe mit weniger Vorlauf aus.
 
 **Was das Haus warm hält:** Für die bis zu zehn kältesten Tage vergleicht FLUX den berechneten Verlust mit dem, was ihn gedeckt hat: gelieferte Heizwärme,
-Stromverbrauch ohne Wärmepumpe, Heizstab und Auto, 60 Watt je Mensch im Tagesmittel. Was fehlt, steht als „Sonne und Rest“. Darin stecken auch
+Stromverbrauch ohne Wärmepumpe, Heizstab und Auto, 60 Watt je Mensch im Tagesmittel und die Sonne durch die Fenster. Die Sonne
+rechnet FLUX stündlich aus Globalstrahlung, Sonnenstand, Richtung, g-Wert und Verschattung, mit 70 % Glasanteil und 10 % Abschlag für schrägen Einfall. Fehlen
+Fenster oder Wetterdaten, steht sie zusammen mit dem Rest. Im Rest stecken auch
 Klimageräte im Heizbetrieb, Öfen und die Ungenauigkeit der Rechnung.
 
 **An den kältesten Tagen gemessen:** FLUX sucht in den letzten 180 Tagen die bis zu zehn kältesten Tage mit weniger als 10 °C im Mittel und

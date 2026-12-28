@@ -6,6 +6,7 @@ import { Ankreuzen, Marke, TeilFormular } from "./AnlageTeile";
 import { AnlagenSchema } from "./AnlagenSchema";
 import { useAnlage, type AnlageStand } from "./anlageStand";
 import { HausSchritt, HausUebersicht } from "./AnlageHaus";
+import { GrundrissKarte } from "./AnlageGrundriss";
 import { PvOhneEintrag } from "./AnlagePv";
 import { FehlendeWerte, messText, Messwerte, useMessdaten } from "./AnlageMesswerte";
 import { RaeumeSchritt, RaumListe, useRaumVorschlaege } from "./AnlageRaeume";
@@ -16,12 +17,12 @@ import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from
 // Wie ist das Haus gebaut, was steht darin, und wie ist es verbunden? Alles, was fest ist: Gebäude, Räume, Technik.
 // Erst Haus und Räume, dann Geräte ankreuzen, dann Schritt für Schritt verbinden, am Ende bestätigen.
 // Das Schema daneben wächst mit. Jede Änderung ist sofort gespeichert, abbrechen geht jederzeit.
-type Schritt = "haus" | "raeume" | "da" | "erzeuger" | "speicher" | "verteilung" | "luft" | "strom" | "wasser" | "pruefen";
-const NAMEN: Record<Schritt, string> = { da: "Geräte", erzeuger: "Erzeuger", speicher: "Speicher", verteilung: "Verteilung", raeume: "Räume", luft: "Lüftung", strom: "Strom", wasser: "Wasser", haus: "Haus", pruefen: "Prüfen" };
+type Schritt = "haus" | "raeume" | "grundriss" | "da" | "erzeuger" | "speicher" | "verteilung" | "luft" | "strom" | "wasser" | "pruefen";
+const NAMEN: Record<Schritt, string> = { da: "Geräte", erzeuger: "Erzeuger", speicher: "Speicher", verteilung: "Verteilung", raeume: "Räume", grundriss: "Grundriss", luft: "Lüftung", strom: "Strom", wasser: "Wasser", haus: "Haus", pruefen: "Prüfen" };
 const IN: Partial<Record<Schritt, Art[]>> = { erzeuger: ERZEUGER, luft: ["lueftung"], speicher: ["speicher", "frischwasser"], verteilung: ["heizkreis", "zapfstellen"], strom: ["netz", "zaehler", "smgw", "steuerbox", "pv", "wechselrichter", "batterie", "wind", "wallbox", "fahrzeug"], wasser: ["wasser"] };
 // Wer zuerst liefert, wird dort gefragt, wo das Ziel steht: beim Speicher, sonst bei der Verteilung.
 const imSpeicher = (a: Anlage, id: string) => a.teile.some((t) => t.id === id && IN.speicher!.includes(t.art));
-const schritte = (a: Anlage): Schritt[] => (["haus", "raeume", "da", "erzeuger", "speicher", "verteilung", "luft", "strom", "wasser", "pruefen"] as Schritt[]).filter((s) => !IN[s] || a.teile.some((t) => IN[s]!.includes(t.art)) || (s === "verteilung" && konkurrenz(a).some((k) => !imSpeicher(a, k.zu))));
+const schritte = (a: Anlage): Schritt[] => (["haus", "raeume", "grundriss", "da", "erzeuger", "speicher", "verteilung", "luft", "strom", "wasser", "pruefen"] as Schritt[]).filter((s) => s !== "grundriss" || a.teile.some((t) => t.art === "raum")).filter((s) => !IN[s] || a.teile.some((t) => IN[s]!.includes(t.art)) || (s === "verteilung" && konkurrenz(a).some((k) => !imSpeicher(a, k.zu))));
 const GRUPPEN: Array<[string, Bereich[]]> = [["Heizen und Warmwasser", ["Heizen", "Warmwasser", "Verteilung"]], ["Kühlen und Lüften", ["Kühlen und Lüften"]], ["Strom und Laden", ["Strom", "Laden"]], ["Wasser und Umgebung", ["Wasser und Umgebung"]]];
 
 export function AnlagePage() {
@@ -78,6 +79,7 @@ function Uebersicht({ melde, s, a, gewaehlt, setGewaehlt, bestaetige, geh }: Tei
     {luecken.length > 0 && <Karte titel="Offene Angaben" zusatz={String(luecken.length)} info={<p>Diese Angaben braucht FLUX später für Auswertungen und Darstellung. Du kannst sie jederzeit nachtragen.</p>}>{luecken.map(({ teil: t, feld, unbekannt }) => <div key={t.id + feld.k} className="ui-posten an-befund"><div>{t.name}: {feld.l.replace(/\?$/, "")}{unbekannt && <span className="ui-neben">, bisher unbekannt</span>}</div><button type="button" className="ui-btn" onClick={() => waehle(t.id)}>Bearbeiten</button></div>)}</Karte>}
     <HausUebersicht s={s} a={a} melde={melde} />
     <RaumListe s={s} a={a} offenId={gewaehlt} onWeg={() => setGewaehlt(null)} />
+    {a.teile.some((t) => t.art === "raum") && <Karte titel="Grundriss"><div className="ui-wahlzeile"><div>{a.plan?.stockwerke.some((x) => x.raeume.length) ? "Räume im Plan verschieben, Maße ändern oder die Außenflächen neu übernehmen." : "Zeichne die Räume, dann ermittelt FLUX Außenwände, Böden und Dach."}</div><button type="button" className="ui-btn" onClick={() => geh("grundriss")}>Grundriss öffnen</button></div></Karte>}
     {GRUPPEN.map(([titel, b]) => { const l = a.teile.filter((t) => t.art !== "raum" && b.includes(ARTEN[t.art].bereich)); return l.length > 0 && <Karte key={titel} titel={titel} zusatz={String(l.length)}>{l.map((t) => (
       <div key={t.id} id={`teil-${t.id}`}><Klappzeile key={gewaehlt === t.id ? "auf" : "zu"} auf={gewaehlt === t.id} ruht={t.status === "stillgelegt"} name={t.name} neben={[t.name !== ARTEN[t.art].l && ARTEN[t.art].l, t.ziele.length > 0 && `${VERB[t.art] ?? "liefert an"} ${t.ziele.length > 3 ? `${t.ziele.length} Ziele` : t.ziele.map((z) => zielName(a, z.zu)).join(", ")}`, messText(t, d)].filter(Boolean).join(", ")} rechts={<Marken t={t} />}>
         <Messwerte a={a} t={t} d={d} s={s} />{((d.quellen && belegung(t, d.quellen).length > 0) ) && <h4 className="ui-zwischentitel">Angaben</h4>}
@@ -98,11 +100,12 @@ function Abfrage({ melde, s, a, schritt, geh, gewaehlt, setGewaehlt, bestaetige 
   return (<div className="er">
     <ol className="er-schritte" aria-label="Schritte">{l.map((x, n) => <li key={x} className={n === i ? "jetzt" : n < i ? "war" : ""}><button type="button" aria-current={n === i ? "step" : undefined} onClick={() => geh(x)}><b>{n + 1}</b><span>{NAMEN[x]}</span></button></li>)}</ol>
     {hier === "da" && <Karte titel="Was gibt es bei dir?" info={<p>Kreuze an, was im Haus steht, auch wenn FLUX es noch nicht messen kann. Mit Plus trägst du weitere Geräte derselben Art ein.</p>}><Ankreuzen a={a} setze={s.setze} /></Karte>}
-    {hier !== "da" && hier !== "haus" && hier !== "raeume" && <AnlagenSchema a={a} gewaehlt={gewaehlt} onWahl={waehle} />}
+    {hier !== "da" && hier !== "haus" && hier !== "raeume" && hier !== "grundriss" && <AnlagenSchema a={a} gewaehlt={gewaehlt} onWahl={waehle} />}
     {IN[hier] && <>{teile.map((t) => <div key={t.id} id={`teil-${t.id}`}><Karte titel={t.name} zusatz={t.name === ARTEN[t.art].l ? undefined : ARTEN[t.art].l} rechts={<Marken t={t} />} className={gewaehlt === t.id ? "an-gewaehlt" : ""}><TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} /></Karte></div>)}
       <Hinzufuegen s={s} arten={IN[hier]!} onNeu={(id) => { setGewaehlt(id); zeige(id); }} /><Befunde a={a} nurTeile={new Set(teile.map((t) => t.id))} /></>}
     {hier === "strom" && <PvOhneEintrag s={s} onNeu={waehle} />}
     {hier === "raeume" && <RaeumeSchritt s={s} a={a} />}
+    {hier === "grundriss" && <GrundrissKarte s={s} a={a} melde={melde} />}
     {hier === "haus" && <HausSchritt s={s} a={a} melde={melde} />}
     {(hier === "speicher" || hier === "verteilung") && konkurrenz(a).filter((k) => imSpeicher(a, k.zu) === (hier === "speicher")).map((k) => { const folge = k.von.map((t) => t.id), gesetzt = k.von.every((t) => t.ziele.find((z) => z.zu === k.zu)?.rang != null), tausche = (n: number, d: number) => { const f = [...folge]; [f[n], f[n + d]] = [f[n + d], f[n]]; s.setze((x) => setzeRang(x, k.zu, f)); }; return (
       <Karte key={k.zu} titel={`Wer versorgt „${zielName(a, k.zu)}“ zuerst?`} info={<p>Oben steht, was bevorzugt läuft. Was darunter steht, springt ein, wenn es nicht reicht.</p>}>{k.von.map((t, n) => <div key={t.id} className="ui-wahlzeile"><div><b>{n + 1}.</b> {t.name}</div><div className="ui-reihe"><button type="button" className="ui-btn ui-btn-quad" aria-label={`${t.name} nach oben`} disabled={!n} onClick={() => tausche(n, -1)}>↑</button><button type="button" className="ui-btn ui-btn-quad" aria-label={`${t.name} nach unten`} disabled={n === k.von.length - 1} onClick={() => tausche(n, 1)}>↓</button></div></div>)}

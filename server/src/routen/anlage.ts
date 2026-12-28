@@ -9,7 +9,7 @@ import { anlageLive } from "../anlage/live.js";
 import { anlagenBau } from "../anlage/wpBau.js";
 import { ANTEILE, heizlast } from "../anlage/heizlast.js";
 import { heizflaechen, type Kurve } from "../anlage/heizflaechen.js";
-import { aussenFuerHeizlast } from "../anlage/normaussen.js";
+import { aussenFuerHeizlast, wetterAussen } from "../anlage/normaussen.js";
 import { messeVorlauf, type VorlaufMessung } from "../vorlaufMessung.js";
 import { kalteTage, type KalteTage } from "../raumverlauf.js";
 import { raumGeraete, raumVorschlaege } from "../raeume.js";
@@ -20,6 +20,9 @@ import { heizwaermeTage } from "./prognosedaten.js";
 import { hausBilanz, verlustwert, type HausBilanz, type Verlustwert } from "../verlustwert.js";
 import { hat, rechteVon } from "../rechte.js";
 import { anlageStand, ladeAnlage, speichereAnlage, speichereMitPv } from "../anlage/speicher.js";
+import { sonnenFenster, sonnenTag } from "../anlage/sonne.js";
+import { getPvStandort } from "../pvanlagen.js";
+import { mitThermostaten } from "../thermostatSoll.js";
 import { pruefe, type Anlage } from "../anlage/modell.js";
 
 export const router = Router();
@@ -44,29 +47,34 @@ const verlust = (): Verlustwert | null => { try { return verlustwert(heizwaermeT
 function bilanz(a: Anlage, k: KalteTage): HausBilanz | null {
   const h = heizlast(a, 0); if (!h.vollstaendig || !k.tage.length) return null;
   const waerme = new Map(heizwaermeTage(180).map((t) => [t.tag, t])), ohne = new Set(getSources().filter((s) => s.role === "evcc" || (s.role === "consumer" && ["heatpump", "heater", "car"].includes(s.deviceType ?? ""))).map((s) => s.id));
-  const tage = k.tage.flatMap((tag) => { const w = waerme.get(tag); if (!w) return []; const { von, bis } = db.dayBounds(tag), s = db.getViertelstundenSummen(von, bis)?.verbrauch, ab = Object.entries(db.getConsumerDaySums(von, bis)).reduce((n, [id, kwh]) => n + (ohne.has(id) ? kwh : 0), 0); return [{ aussen: w.aussen, heizKwh: w.kwh, stromKwh: s ? Math.max(0, s - ab) : null }]; });
+  const ort = getPvStandort(), { fenster } = sonnenFenster(a), sonneW = (tag: string) => (ort && fenster.length ? sonnenTag(db.getWetterStunden(`${tag}T00:00`, `${tag}T23:59`).map((x) => ({ t: new Date(x.ts).getTime(), solar: x.solar })), fenster, ort.lat, ort.lon) : null);
+  const tage = k.tage.flatMap((tag) => { const w = waerme.get(tag); if (!w) return []; const { von, bis } = db.dayBounds(tag), s = db.getViertelstundenSummen(von, bis)?.verbrauch, ab = Object.entries(db.getConsumerDaySums(von, bis)).reduce((n, [id, kwh]) => n + (ohne.has(id) ? kwh : 0), 0); return [{ aussen: w.aussen, heizKwh: w.kwh, stromKwh: s ? Math.max(0, s - ab) : null, sonneW: sonneW(tag) }]; });
   return hausBilanz(h.wk, k.mittel ?? h.raeume.reduce((n, r) => n + r.soll, 0) / h.raeume.length, tage, typeof a.gebaeude.personen === "number" ? a.gebaeude.personen : null);
 }
 // Heizlast je Raum, dazu der Verlustwert, den die Wärmepumpe über die Tage zeigt.
 router.get("/api/anlage/heizlast", async (_req, res) => {
-  const a = ladeAnlage(); if (!a?.teile.some((t) => t.art === "raum")) return void res.json({ ok: true, heizlast: null });
+  const roh = ladeAnlage(); if (!roh?.teile.some((t) => t.art === "raum")) return void res.json({ ok: true, heizlast: null });
+  const { a, quelle } = mitThermostaten(roh);
   const aussen = await aussenFuerHeizlast(a); const gemessen = verlust();
-  const h = heizlast(a, aussen.wert), m = vorlaufMessung(); res.json({ ok: true, aussen, gemessen: gemessen && Math.round(gemessen.wk), heizgrenze: gemessen?.grenze ?? null, anteile: ANTEILE, heizlast: h, flaechen: heizflaechen(a, h, aussen.wert, gemessen, heizkurve(), m), vorlauf: m && { vorlauf: m.vorlauf, spreizung: m.spreizung, abweichung: m.abweichung, durchfluss: m.durchfluss, tage: m.tage } });
+  const h = heizlast(a, aussen.wert), m = vorlaufMessung(); res.json({ ok: true, aussen, sollThermostat: a.gebaeude.sollThermostat === true, gemessen: gemessen && Math.round(gemessen.wk), heizgrenze: gemessen?.grenze ?? null, anteile: ANTEILE, heizlast: { ...h, raeume: h.raeume.map((r) => ({ ...r, sollAus: quelle.get(r.id) })) }, flaechen: heizflaechen(a, h, aussen.wert, gemessen, heizkurve(), m), vorlauf: m && { vorlauf: m.vorlauf, spreizung: m.spreizung, abweichung: m.abweichung, durchfluss: m.durchfluss, tage: m.tage } });
 });
+// Außentemperatur für die Heizlast: was eingetragen ist und was die Wetterdaten am Standort ergeben. POST ruft sie neu ab.
+router.get("/api/anlage/aussentemperatur", async (_req, res) => { res.json({ ok: true, eingetragen: ladeAnlage()?.gebaeude.normaussen ?? null, ...(await wetterAussen()) }); });
+router.post("/api/anlage/aussentemperatur", async (_req, res) => { const w = await wetterAussen(true); if (!w.standort) return void res.status(400).json({ ok: false, error: "Es ist noch kein Standort eingetragen." }); if (w.fehler) return void res.status(502).json({ ok: false, error: `Die Wetterdaten sind nicht erreichbar: ${w.fehler}`, ...w }); res.json({ ok: true, ...w }); });
 // Gemessene Raumtemperaturen an den kältesten Tagen. Die Auswertung liest viele Werte, deshalb gilt sie eine Stunde.
 let kalt: { schluessel: string; ab: number; k: KalteTage } | null = null;
 router.get("/api/anlage/kalte-tage", (_req, res) => {
-  const a = ladeAnlage(); if (!a) return void res.json({ ok: true, messung: null });
+  const roh = ladeAnlage(); if (!roh) return void res.json({ ok: true, messung: null }); const { a } = mitThermostaten(roh);
   const schluessel = JSON.stringify([a.gebaeude.soll, a.teile.filter((t) => t.art === "raum").map((t) => [t.id, t.name, t.status, t.werte.soll, t.werte.nutzung, t.werte.unbeheizt, t.fuehler])]);
   if (kalt?.schluessel !== schluessel || Date.now() - kalt.ab > 3600_000) kalt = { schluessel, ab: Date.now(), k: kalteTage(a) };
   let b: HausBilanz | null = null; try { b = bilanz(a, kalt.k); } catch { /* ohne Bilanz */ }
-  res.json({ ok: true, messung: kalt.k, bilanz: b });
+  res.json({ ok: true, messung: kalt.k, bilanz: b, fensterOhneRichtung: sonnenFenster(a).ohneRichtung });
 });
 // Für die Schemata mit Livewerten. Auch wer nur ansehen darf, sieht sie, aber ohne Kennungen der Verbindungen.
 router.get("/api/anlage/live", (req, res) => {
   const a = ladeAnlage(); if (!a?.bestaetigt) return void res.json({ ok: true, anlage: null });
   const l = anlageLive(a); if (!hat(rechteVon(req), "standort")) for (const t of a.teile) if (t.art === "fahrzeug") delete l.teile[t.id]; // wie bei den übrigen Fahrzeugdaten
-  res.json({ ok: true, anlage: { ...a, verworfen: [], teile: a.teile.map(({ quellen: _q, ...t }) => t) }, ...l });
+  res.json({ ok: true, anlage: { ...a, plan: undefined, verworfen: [], teile: a.teile.map(({ quellen: _q, ...t }) => t) }, ...l });
 });
 router.post("/api/anlage", (req, res) => {
   const a = req.body?.anlage; if (!a || !Array.isArray(a.teile)) return void res.status(400).json({ ok: false, error: "Es fehlt das Anlagenmodell." });

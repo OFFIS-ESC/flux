@@ -823,3 +823,28 @@ button.an-karte { cursor: pointer; }
 .an-fluss.rueck { animation-direction: reverse; }
 @media (prefers-reduced-motion: reduce) { .an-fluss { animation: none; } }
 @media (max-width: 700px) { .an-schmal { display: block; } .an-breit { display: none; } }
+
+/* Grundriss */
+.gr-rahmen { position: relative; margin-top: 10px; border: 1px solid var(--c-linie); border-radius: 12px; overflow: hidden; }
+.gr-plan { display: block; width: 100%; height: auto; max-height: 70vh; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.gr-raster path { stroke: var(--c-linie); opacity: .6; }
+.gr-unten { fill: none; stroke: var(--c-neben); }
+.gr-raum { fill: var(--c-hauch); stroke: var(--c-text); cursor: pointer; }
+.gr-raum:focus { outline: none; }
+.gr-raum:focus-visible { stroke: var(--c-fokus); }
+.gr-raum.kalt { fill: transparent; }
+.gr-raum.an { fill: var(--c-gewaehlt); stroke: var(--c-aktiv); cursor: move; touch-action: none; }
+.gr-plan text, .gr-nord text { fill: var(--c-text); }
+.gr-plan .gr-klein { fill: var(--c-neben); font-size: .8em; }
+.gr-plan .gr-mass { stroke: var(--c-karte); paint-order: stroke; font-weight: 600; }
+.gr-ecke { cursor: grab; touch-action: none; }
+.gr-ecke .punkt { fill: var(--c-karte); stroke: var(--c-aktiv); }
+.gr-nord { position: absolute; top: 6px; right: 6px; width: 52px; height: 52px; pointer-events: none; }
+.gr-nord path { fill: var(--c-aktiv); }
+.gr-seiten { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.gr-seiten > div { display: flex; gap: 8px; align-items: flex-end; }
+.gr-seiten > div > :first-child { flex: 1; min-width: 0; }
+.gr-liste { list-style: none; margin: 0; padding: 0; }
+.gr-liste li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+
+.ui-seite p a:not(.ui-btn) { color: var(--c-link); }
