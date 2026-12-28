@@ -129,3 +129,14 @@ test("Räume vor den Geräten: Der erste Heizkreis übernimmt sie, die Liste fol
   const b = M.plus(a, M.KACHELN.find((k) => k.art === "waermepumpe")!); assert.deepEqual(b.teile.find((t) => t.art === "heizkreis")!.ziele.map((z) => z.zu), ids);
   assert.deepEqual(M.nachGeschoss(b.teile.filter((t) => t.art === "raum")).map((x) => [x.geschoss, x.raeume.length]), [["Keller", 1], ["Ohne Geschoss", 1]]);
 });
+test("PV-Anlagen: Modulstränge gelten für die Prognose, die Kennung bleibt, stillgelegt oder entfernt zählt nicht mit", async () => {
+  const V = await import("../src/pvanlagen.js"), strang = { id: "s1", nr: 1, moduleCount: 10, moduleWp: 400, azimuth: 0, tilt: 30 }, pv = () => V.loadPvAnlagen(), t = (l: M.Anlage) => l.teile.find((x) => x.id === "dach")!;
+  P.setSources([{ id: "wr", label: "Wechselrichter", role: "pv", enabled: true, url: "", intervalSec: 5, timeoutMs: 1000, fields: [] }] as any); V.savePvAnlagen([{ id: "alt1", name: "Dach", sourceIds: ["wr"], strings: [strang] }, { id: "alt2", name: "Garage", sourceIds: ["weg"], strings: [strang, { ...strang, id: "s2" }] }]);
+  S.speichereAnlage({ ...M.leereAnlage(), teile: [{ id: "dach", art: "pv", name: "Irgendwas", status: "betrieb", werte: {}, ziele: [], quellen: ["wr"] }] });
+  let s = S.anlageStand(); assert.deepEqual([t(s.anlage).straenge, t(s.anlage).werte.kwp], [[strang], 4], "über die Quelle gefunden, nicht über den Namen"); assert.deepEqual(s.pvOhne.map((x) => [x.id, x.kwp]), [["alt2", 8]]); assert.ok(!M.felder(t(s.anlage)).some((f) => f.k === "kwp"));
+  const mitZwei = M.aendere(s.anlage, "dach", M.setzeStraenge(t(s.anlage), [strang, { ...strang, id: "s3", azimuth: 90 }])); S.speichereMitPv(mitZwei);
+  assert.deepEqual(pv().map((x) => [x.id, x.name, x.strings.length, x.teil]), [["alt1", "Irgendwas", 2, "dach"], ["alt2", "Garage", 2, undefined]]); assert.ok(!("straenge" in t(S.ladeAnlage()!))); assert.equal(t(S.anlageStand().anlage).werte.kwp, 8);
+  const { straenge: _s, ...ohne } = t(S.anlageStand().anlage); S.speichereMitPv({ ...mitZwei, teile: [ohne] }); assert.equal(pv()[0].strings.length, 2, "ein alter Browser ohne Modulstränge löscht nichts");
+  S.speichereMitPv(M.aendere(S.anlageStand().anlage, "dach", { status: "stillgelegt" })); assert.deepEqual(V.aktivePvAnlagen().map((x) => x.id), ["alt2"]); S.speichereMitPv(M.aendere(S.anlageStand().anlage, "dach", { status: "betrieb" })); assert.equal(V.aktivePvAnlagen().length, 2);
+  S.speichereMitPv(M.ohne(S.anlageStand().anlage, "dach")); assert.deepEqual(pv().map((x) => x.id), ["alt2"], "nur die entfernte verschwindet"); V.savePvAnlagen([]); P.setSources([]);
+});

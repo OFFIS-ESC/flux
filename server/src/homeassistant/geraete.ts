@@ -91,7 +91,7 @@ function haus(): Geraet {
   if (pv) {
     const h = pvanlagen.loadStoredPrognose(tagIso()), m = pvanlagen.loadStoredPrognose(tagIso(1));
     w.push(watt("pv_leistung", "PV-Leistung", live.pvPower), heute("pv_heute", "PV-Ertrag heute", day.pvDay), { id: "autarkie_heute", name: "Autarkie heute", art: "sensor", einheit: "%", zustand: "measurement", stellen: 0, symbol: "home-battery", wert: zahl(day.energyAutarkie, 1) });
-    if (pvanlagen.loadPvAnlagen().length || h.vorhanden) w.push(heute("prognose_heute", "PV-Prognose heute", h.vorhanden ? h.kwhTotal : null), heute("prognose_rest", "PV-Prognose Rest heute", h.vorhanden ? h.remainingKwh : null), heute("prognose_morgen", "PV-Prognose morgen", m.vorhanden ? m.kwhTotal : null));
+    if (pvanlagen.aktivePvAnlagen().length || h.vorhanden) w.push(heute("prognose_heute", "PV-Prognose heute", h.vorhanden ? h.kwhTotal : null), heute("prognose_rest", "PV-Prognose Rest heute", h.vorhanden ? h.remainingKwh : null), heute("prognose_morgen", "PV-Prognose morgen", m.vorhanden ? m.kwhTotal : null));
   }
   const preis = (id: string, name: string, v: number | null, zusatz?: object): Wert => ({ id, name, art: "sensor", einheit: "EUR/kWh", zustand: "measurement", stellen: 4, symbol: "cash", wert: zahl(v, 5), zusatz });
   w.push(preis("strompreis", "Strompreis", aktuellerBezugspreis()), preis("verguetung", "Einspeisevergütung", einspeiseVerguetungVS(eff, spot)));

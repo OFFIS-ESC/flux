@@ -7,7 +7,7 @@ import type { MenuNode } from "./Menu";
 // auch dorthin verschobene Seiten. `seiten` hilft nur, wenn es die Gruppe nicht mehr gibt: Dann zählt die
 // Gruppe, in der die meisten dieser Seiten liegen, und ohne eine solche Gruppe zählen die Seiten selbst.
 export const BEREICHE = [
-  { id: "strom", gruppe: "strom", label: "Strom", symbol: "blitz", seiten: ["stromschema", "verbraucher", "stromverbrauch", "stromerzeugung", "boersenstrompreis", "marstek", "energysharing", "smgw", "energiekosten", "pvanlagen", "eebus", "rueckblick"] },
+  { id: "strom", gruppe: "strom", label: "Strom", symbol: "blitz", seiten: ["stromschema", "verbraucher", "stromverbrauch", "stromerzeugung", "boersenstrompreis", "marstek", "energysharing", "smgw", "energiekosten", "eebus", "rueckblick"] },
   { id: "waerme", gruppe: "waermepumpe", label: "Wärme", symbol: "waerme", seiten: ["waermeschema", "wp-energiefluss", "wp-monitoring", "wp-messwertverlauf", "wp-steuerung", "wp-fahrplan", "waermebilanz", "warmwasser", "brennstofftarif"] },
   { id: "wasser", gruppe: "wasser", label: "Wasser", symbol: "tropfen", seiten: ["wasserverbrauch", "wassertarif"] },
   { id: "mobilitaet", gruppe: "mobilitaet", label: "Mobilität", symbol: "auto", seiten: ["elektroauto", "spritpreise", "ladeplaner"] },

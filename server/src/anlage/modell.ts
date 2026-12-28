@@ -20,9 +20,12 @@ export interface Anschluss { id: string; typ: "wendel" | "direkt" | "schicht" | 
 // Was die Wärme im Raum abgibt. Ein Raum kann mehreres haben, etwa Fußbodenheizung und einen Badheizkörper.
 export type HeizflaechenArt = "fussboden" | "heizkoerper" | "wand" | "decke" | "konvektor";
 export interface Heizflaeche { id: string; art: HeizflaechenArt; werte: Record<string, Wert> }
+// Modulstrang einer PV-Anlage. Ausrichtung: 0 = Süden, -90 = Osten, 90 = Westen. Neigung: 0 = flach, 90 = senkrecht.
+export interface Strang { id: string; nr: number; moduleCount: number; moduleWp: number; azimuth: number; tilt: number }
 export interface Teil {
   id: string; art: Art; name: string; status: Status; seit?: string; bis?: string; raum?: string; haushalt?: string;
   werte: Record<string, Wert>; ziele: Ziel[]; anschluesse?: Anschluss[]; // anschluesse nur beim Speicher, fehlt = unbekannt
+  straenge?: Strang[];                                                   // nur bei der PV-Anlage. Gespeichert werden sie bei der Prognose, siehe pvStraenge.ts
   heizflaechen?: Heizflaeche[];                                          // nur beim Raum: Fußbodenheizung, Heizkörper …
   fuehler?: string[];                                                    // nur beim Raum: Thermostate und Fühler der Zentralen
   eingebautIn?: string; hinter?: string;                                 // im Innengerät von …, elektrisch hinter Zähler …
@@ -107,6 +110,9 @@ export const HEIZFLAECHEN: Record<HeizflaechenArt, { l: string; felder: Feld[] }
     zahl("glieder", "Glieder", "", { wenn: (w) => w.bauart === "glieder" }), zahl("breite", "Breite", "cm"), zahl("hoehe", "Höhe", "cm"), LEISTUNG, zahl("anzahl", "Gleiche im Raum", "", { hinweis: "leer heißt einer" })] },
   wand: { l: "Wandheizung", felder: ROHR }, decke: { l: "Deckenheizung", felder: ROHR }, konvektor: { l: "Gebläsekonvektor", felder: [LEISTUNG] },
 };
+export const strangKwp = (l: Strang[]): number => Math.round(l.reduce((n, s) => n + (s.moduleCount * s.moduleWp) / 1000, 0) * 1000) / 1000;
+// Stränge setzen. Die Leistung der Anlage ergibt sich daraus.
+export const setzeStraenge = (t: Teil, straenge: Strang[]): Teil => ({ ...t, straenge, ...(straenge.length ? { werte: { ...t.werte, kwp: strangKwp(straenge) } } : {}) });
 export const heizFelder = (h: Heizflaeche): Feld[] => HEIZFLAECHEN[h.art].felder.filter((f) => !f.wenn || f.wenn(h.werte));
 export const GESCHOSSE = ["keller", "eg", "og1", "og2", "og3", "dach"];
 // Räume nach Geschoss, von unten nach oben. Ohne Angabe stehen sie am Ende.
@@ -123,7 +129,7 @@ export const GEBAEUDE: Feld[] = [
 export const HOEHEN: Record<string, string> = { unten: "unten", mitte: "Mitte", oben: "oben" };
 export const ANSCHLUSS: Record<Anschluss["typ"], string> = { wendel: "Wärmetauscher", direkt: "Direkter Anschluss", schicht: "Schichtlader", extern: "Externer Wärmetauscher" };
 
-export const felder = (t: Pick<Teil, "art" | "werte">): Feld[] => ARTEN[t.art].felder.filter((f) => !f.wenn || f.wenn(t.werte));
+export const felder = (t: Pick<Teil, "art" | "werte" | "straenge">): Feld[] => ARTEN[t.art].felder.filter((f) => (!f.wenn || f.wenn(t.werte)) && !(t.straenge?.length && f.k === "kwp"));
 export const aktiv = (a: Anlage): Teil[] => a.teile.filter((t) => t.status !== "stillgelegt");
 export const teil = (a: Anlage, id: string | undefined): Teil | undefined => a.teile.find((t) => t.id === id);
 export const zielName = (a: Anlage, id: string): string => (id === RAEUME ? "Räume" : teil(a, id)?.name ?? "?");
@@ -291,13 +297,15 @@ export function nimmAuf(a: Anlage, v: Vorschlag, zu?: string): Anlage {
 // Alles, was von außen kommt, wird auf das Modell zurückgeführt. Unbekanntes fällt weg, tote Verweise auch.
 const ID = /^[\w-]{1,80}$/, TAG = /^\d{4}-\d{2}(-\d{2})?$/, txt = (v: unknown, n = 80) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const lies = (f: Feld[], w: unknown): Record<string, Wert> => { const o: Record<string, Wert> = {}, q = (w && typeof w === "object" ? w : {}) as Record<string, unknown>; for (const x of f) { const v = q[x.k]; if (v === "?") o[x.k] = "?"; else if (x.typ === "zahl" && typeof v === "number" && Number.isFinite(v) && v >= 0) o[x.k] = v; else if (x.typ === "ja" && typeof v === "boolean") o[x.k] = v; else if (x.typ === "wahl" && x.optionen!.some(([k]) => k === v)) o[x.k] = v as string; } return o; };
+const inGrenzen = (v: unknown, von: number, bis: number, sonst: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(von, Math.min(bis, v)) : sonst);
+const liesStraenge = (l: any[]): Strang[] => l.slice(0, 40).filter((x, i) => x && ID.test(String(x.id)) && l.findIndex((y) => y?.id === x.id) === i).map((x, i) => ({ id: String(x.id), nr: inGrenzen(x.nr, 1, 99, i + 1), moduleCount: inGrenzen(x.moduleCount, 0, 100000, 0), moduleWp: inGrenzen(x.moduleWp, 0, 1000000, 0), azimuth: inGrenzen(x.azimuth, -180, 180, 0), tilt: inGrenzen(x.tilt, 0, 90, 30) }));
 export function lesAnlage(roh: unknown): Anlage {
   const r = (roh && typeof roh === "object" ? roh : {}) as Record<string, any>, ids = new Set<string>(), teile: Teil[] = [];
   for (const t of Array.isArray(r.teile) ? r.teile.slice(0, 500) : []) {
     if (!t || typeof t !== "object" || !Object.hasOwn(ARTEN, String(t.art)) || !ID.test(String(t.id)) || t.id === RAEUME || ids.has(t.id)) continue; ids.add(t.id);
     const art = t.art as Art, an = art === "speicher" && Array.isArray(t.anschluesse) ? (t.anschluesse as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(ANSCHLUSS, String(x.typ)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, typ: x.typ, ...(Object.hasOwn(HOEHEN, String(x.hoehe)) ? { hoehe: x.hoehe } : {}) }) as Anschluss) : undefined;
     teile.push({ id: t.id, art, name: txt(t.name) || ARTEN[art].l, status: ["betrieb", "geplant", "stillgelegt"].includes(t.status) ? t.status : "betrieb", werte: lies(ARTEN[art].felder, t.werte), ziele: Array.isArray(t.ziele) ? t.ziele.slice(0, 60) : [],
-      ...(TAG.test(t.seit) ? { seit: t.seit } : {}), ...(TAG.test(t.bis) ? { bis: t.bis } : {}), ...(txt(t.raum) ? { raum: txt(t.raum) } : {}), ...(txt(t.haushalt) ? { haushalt: txt(t.haushalt) } : {}), ...(an ? { anschluesse: an } : {}), ...(art === "raum" && Array.isArray(t.heizflaechen) ? { heizflaechen: (t.heizflaechen as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(HEIZFLAECHEN, String(x.art)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, art: x.art, werte: lies(HEIZFLAECHEN[x.art as HeizflaechenArt].felder, x.werte) }) as Heizflaeche) } : {}), ...(art === "raum" && Array.isArray(t.fuehler) ? { fuehler: [...new Set((t.fuehler as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 300))].slice(0, 12) } : {}),
+      ...(TAG.test(t.seit) ? { seit: t.seit } : {}), ...(TAG.test(t.bis) ? { bis: t.bis } : {}), ...(txt(t.raum) ? { raum: txt(t.raum) } : {}), ...(txt(t.haushalt) ? { haushalt: txt(t.haushalt) } : {}), ...(an ? { anschluesse: an } : {}), ...(art === "pv" && Array.isArray(t.straenge) ? { straenge: liesStraenge(t.straenge) } : {}), ...(art === "raum" && Array.isArray(t.heizflaechen) ? { heizflaechen: (t.heizflaechen as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(HEIZFLAECHEN, String(x.art)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, art: x.art, werte: lies(HEIZFLAECHEN[x.art as HeizflaechenArt].felder, x.werte) }) as Heizflaeche) } : {}), ...(art === "raum" && Array.isArray(t.fuehler) ? { fuehler: [...new Set((t.fuehler as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 300))].slice(0, 12) } : {}),
       ...(typeof t.eingebautIn === "string" ? { eingebautIn: t.eingebautIn } : {}), ...(typeof t.hinter === "string" ? { hinter: t.hinter } : {}), ...(t.abgeleitet === true ? { abgeleitet: true } : {}), ...(Array.isArray(t.quellen) ? { quellen: t.quellen.filter((q: unknown) => typeof q === "string").slice(0, 50) } : {}) });
   }
   const da = new Map(teile.map((t) => [t.id, t]));

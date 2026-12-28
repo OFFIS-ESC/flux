@@ -128,11 +128,10 @@ Wärmepumpe zwischen beiden Erzeugern wechseln.
 Aus den Zählerständen werden viertelstundengenaue Verbräuche und Tagesbilanzen
 berechnet; die Wasserkosten (Frischwasser, Abwasser, Grundpreis) sind einstellbar.
 
-**PV-Ertragsprognose.** Auf der Seite **PV-Anlagendaten und Prognosen** (unter Strom)
-lassen sich Anlagen mit ihren technischen Daten hinterlegen – je
-Anlage beliebig viele Strings mit Modulzahl, Modulleistung, Ausrichtung und
-Neigung; Quellen mit der Rolle „PV-Erzeugung" werden per Drag&Drop zugeordnet.
-Daraus wird über den Dienst *forecast.solar* eine Ertragsprognose für heute und
+**PV-Ertragsprognose.** Unter **Gebäude & Anlagen** trägst du bei jeder PV-Anlage ihre
+Modulstränge ein, beliebig viele mit Modulzahl, Modulleistung, Ausrichtung und
+Neigung. Eine geplante oder stillgelegte Anlage behält ihre Daten, zählt aber
+nicht in der Prognose. Auf der Seite **Stromerzeugung** steht das Ergebnis: Daraus wird über den Dienst *forecast.solar* eine Ertragsprognose für heute und
 morgen abgerufen und als gestapeltes Balkendiagramm über alle Anlagen dargestellt,
 inklusive Tagesertrag heute/morgen und verbleibendem Ertrag des laufenden Tages.
 Jede inhaltlich veränderte Prognose wird als eigener Stand gespeichert; ein
@@ -1015,7 +1014,7 @@ zuordnen („Störung“). Den Ausfall einzelner Quellen meldet dort die Anomali
 Auf der Seite *Import / Export* sind **zwei getrennte Bereiche** klar voneinander
 abgesetzt:
 
-- **Einstellungen** (oben): Konfiguration wie Anlage, Quellen, PV-Anlagendaten, Senken,
+- **Einstellungen** (oben): Konfiguration wie Gebäude & Anlagen, Quellen, Senken,
   Kosten, Profile, Regeln und Regelgruppen – abschnittsweise aus-/einwählbar,
   Import wahlweise zusammenführend (*merge*) oder ersetzend (*replace*).
 - **Messdaten (Zeitspanne)** (unten, sichtbar abgetrennt): der gesammelte

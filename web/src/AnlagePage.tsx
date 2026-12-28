@@ -6,6 +6,7 @@ import { Ankreuzen, Marke, TeilFormular } from "./AnlageTeile";
 import { AnlagenSchema } from "./AnlagenSchema";
 import { useAnlage, type AnlageStand } from "./anlageStand";
 import { HausSchritt, HausUebersicht } from "./AnlageHaus";
+import { PvOhneEintrag } from "./AnlagePv";
 import { FehlendeWerte, messText, Messwerte, useMessdaten } from "./AnlageMesswerte";
 import { RaeumeSchritt, RaumListe, useRaumVorschlaege } from "./AnlageRaeume";
 import { belegung } from "./anlage/messstellen";
@@ -70,6 +71,7 @@ function Uebersicht({ melde, s, a, gewaehlt, setGewaehlt, bestaetige, geh }: Tei
     {!a.bestaetigt && <Hinweisbox>{!s.gespeichert ? "Diesen Entwurf hat FLUX aus Rollen, Gerätetypen und Einstellungen deiner Quellen abgeleitet. Verbindungen, Wärmetauscher und Heizkreise kennt FLUX nicht, ergänze sie bitte." : "Die Anlage ist noch nicht bestätigt."} {fehler ? "Bestätigen kannst du sie, sobald die Punkte mit „Passt nicht“ behoben sind." : <button type="button" className="ui-btn" onClick={bestaetige}>So bestätigen</button>}</Hinweisbox>}
     <AnlagenSchema a={a} gewaehlt={gewaehlt} onWahl={waehle} />
     <Neue s={s} a={a} />
+    <PvOhneEintrag s={s} onNeu={waehle} />
     <RaeumeHinweis a={a} geh={geh} />
     <Befunde a={a} onWahl={waehle} />
     <FehlendeWerte a={a} d={d} onWahl={waehle} />
@@ -99,6 +101,7 @@ function Abfrage({ melde, s, a, schritt, geh, gewaehlt, setGewaehlt, bestaetige 
     {hier !== "da" && hier !== "haus" && hier !== "raeume" && <AnlagenSchema a={a} gewaehlt={gewaehlt} onWahl={waehle} />}
     {IN[hier] && <>{teile.map((t) => <div key={t.id} id={`teil-${t.id}`}><Karte titel={t.name} zusatz={t.name === ARTEN[t.art].l ? undefined : ARTEN[t.art].l} rechts={<Marken t={t} />} className={gewaehlt === t.id ? "an-gewaehlt" : ""}><TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} /></Karte></div>)}
       <Hinzufuegen s={s} arten={IN[hier]!} onNeu={(id) => { setGewaehlt(id); zeige(id); }} /><Befunde a={a} nurTeile={new Set(teile.map((t) => t.id))} /></>}
+    {hier === "strom" && <PvOhneEintrag s={s} onNeu={waehle} />}
     {hier === "raeume" && <RaeumeSchritt s={s} a={a} />}
     {hier === "haus" && <HausSchritt s={s} a={a} melde={melde} />}
     {(hier === "speicher" || hier === "verteilung") && konkurrenz(a).filter((k) => imSpeicher(a, k.zu) === (hier === "speicher")).map((k) => { const folge = k.von.map((t) => t.id), gesetzt = k.von.every((t) => t.ziele.find((z) => z.zu === k.zu)?.rang != null), tausche = (n: number, d: number) => { const f = [...folge]; [f[n], f[n + d]] = [f[n + d], f[n]]; s.setze((x) => setzeRang(x, k.zu, f)); }; return (

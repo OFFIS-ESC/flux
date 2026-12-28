@@ -199,15 +199,15 @@ function Zaehler({ da, busy, anlegen }: { da: Quelle[]; busy: boolean; anlegen: 
 
 function Pv({ da, busy, melde, anlegen }: { da: Quelle[]; busy: boolean; melde: (m: Rueckmeldung) => void; anlegen: (p: Partial<Quelle> & { role: string; label: string }) => Promise<string | null> }) {
   const [kwp, setKwp] = useState<number | "">(""), [azimut, setAzimut] = useState(0), [neigung, setNeigung] = useState<number | "">(35);
-  if (da.length) return <><Vorhanden da={da} was="PV-Anlage" /><p className="ui-neben">Größe und Ausrichtung für die Prognose stehen unter <a href="#/pvanlagen">PV-Anlagendaten und Prognosen</a>.</p></>;
+  if (da.length) return <><Vorhanden da={da} was="PV-Anlage" /><p className="ui-neben">Größe und Ausrichtung für die Prognose stehen unter <a href="#/anlage">Gebäude & Anlagen</a>.</p></>;
   const speichern = async (url: string, fields: SourceField[], zusatz: Zusatz) => {
     const id = await anlegen({ role: "pv", label: "PV-Anlage", url, fields, pvTarget: "ac", ...zusatz }); if (!id || !kwp) return;
     const alle = await fetch("api/pvanlagen").then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const r = Array.isArray(alle) ? await sende("api/pvanlagen", { anlagen: [...alle, { id: `anlage_${id}`, name: "PV-Anlage", sourceIds: [id], strings: [{ id: `string_${id}`, nr: 1, moduleCount: 1, moduleWp: Math.round(kwp * 1000), azimuth: azimut, tilt: neigung === "" ? 35 : neigung }] }] }) : { ok: false };
-    if (!r.ok) melde({ ok: false, text: "Die Anlage ist angelegt, die Angaben für die Prognose aber nicht. Trage sie unter PV-Anlagendaten nach." });
+    if (!r.ok) melde({ ok: false, text: "Die Anlage ist angelegt, die Angaben für die Prognose aber nicht. Trage sie unter Gebäude & Anlagen nach." });
   };
   return (
-    <Karte titel="PV-Anlage" info={<p>Mehrere Dachflächen oder Wechselrichter ergänzt du später unter Quellen und PV-Anlagendaten.</p>}><p className="ui-neben">Ohne PV-Anlage gehst du einfach weiter.</p>
+    <Karte titel="PV-Anlage" info={<p>Mehrere Dachflächen oder Wechselrichter ergänzt du später unter Quellen und Gebäude & Anlagen.</p>}><p className="ui-neben">Ohne PV-Anlage gehst du einfach weiter.</p>
       <GeraetFinden geraete={WECHSELRICHTER} wuensche={PVWERTE} busy={busy} onSpeichern={(url, fields, z) => void speichern(url, fields, z)}>
         <h4 className="ui-zwischentitel">Für die Ertragsprognose</h4>
         <Formular><ZahlFeld label="Leistung der Module" einheit="kWp" min={0} max={1000} wert={kwp} onChange={setKwp} hinweis="ohne Angabe gibt es keine Prognose" /><WahlFeld label="Ausrichtung" wert={azimut} optionen={HIMMEL} onChange={setAzimut} /><ZahlFeld label="Neigung" einheit="°" min={0} max={90} wert={neigung} onChange={setNeigung} hinweis="0 ist flach, 90 ist senkrecht" /></Formular>

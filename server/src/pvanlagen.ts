@@ -44,6 +44,8 @@ export interface PvAnlage {
   lon?: number;          // Standort Längengrad
   sourceIds: string[];   // zugeordnete Quellen (Rolle "pv")
   strings: PvString[];
+  teil?: string;         // zugehörige PV-Anlage im Anlagenmodell
+  ruht?: boolean;        // geplant oder stillgelegt: keine Prognose
 }
 
 // kWp eines Strings = Modulzahl * Modulleistung(Wp) / 1000.
@@ -63,6 +65,9 @@ export function loadPvAnlagen(): PvAnlage[] {
     return [];
   }
 }
+
+// Anlagen, für die eine Prognose gerechnet wird.
+export const aktivePvAnlagen = (): PvAnlage[] => loadPvAnlagen().filter((a) => !a.ruht);
 
 export function savePvAnlagen(anlagen: PvAnlage[]): void {
   db.setSettingRaw("pvAnlagen", JSON.stringify(anlagen));
@@ -258,7 +263,7 @@ function slotProfileForDate(fc: AnlageForecast, dateStr: string): number[] {
 // Diagnose: rohe watts-Zeitstempel der ersten Anlage, wie forecast.solar sie
 // liefert, mit Server-Interpretation (welche lokale Stunde FLUX daraus macht).
 export async function getForecastRaw(): Promise<{ anlage?: string; standort?: { lat: number | null; lon: number | null }; watts: Array<{ ts: string; w: number; interpretiertLokal: string }> }> {
-  const anlagen = loadPvAnlagen();
+  const anlagen = aktivePvAnlagen();
   const standort = getPvStandort();
   if (anlagen.length === 0) return { watts: [] };
   const fc = await forecastAnlage(anlagen[0], standort);
@@ -270,7 +275,7 @@ export async function getForecastRaw(): Promise<{ anlage?: string; standort?: { 
 }
 
 export async function getForecast(): Promise<ForecastResult> {
-  const anlagen = loadPvAnlagen();
+  const anlagen = aktivePvAnlagen();
   const now = new Date();
   const today = isoDateLocal(now);
   const tomorrow = isoDateLocal(new Date(now.getTime() + 24 * 3600 * 1000));
@@ -331,7 +336,7 @@ export async function getForecast(): Promise<ForecastResult> {
 // gespeicherte Stände. Vergangene Tage bleiben, wie sie waren, damals lief sie ja.
 export function nurVorhandene<T extends { anlageId: string }>(date: string, rows: T[]): T[] {
   if (date < isoDateLocal(new Date())) return rows;
-  const da = new Set(loadPvAnlagen().map((a) => a.id)); return rows.filter((r) => da.has(r.anlageId));
+  const da = new Set(aktivePvAnlagen().map((a) => a.id)); return rows.filter((r) => da.has(r.anlageId));
 }
 
 // Gespeicherte Tagesprognose laden – je Anlage UND als Gesamtverlauf. Für "heute"
@@ -490,6 +495,9 @@ function currentPrognoseIntervalMs(): number {
   const safe = Number.isFinite(min) && min >= 15 ? min : 90; // Untergrenze 15 min
   return safe * 60 * 1000;
 }
+// Nach einer Änderung an den Anlagen neu abrufen, erst wenn eine Minute lang nichts mehr geändert wurde.
+let abrufen: (() => void) | null = null, bald: ReturnType<typeof setTimeout> | undefined;
+export function prognoseBald(): void { if (!abrufen) return; clearTimeout(bald); bald = setTimeout(abrufen, 60_000); bald.unref?.(); }
 export function startPrognoseScheduler(): void {
   const run = () => {
     // Bei Änderung des konfigurierten Intervalls den Timer neu aufsetzen.
@@ -500,16 +508,17 @@ export function startPrognoseScheduler(): void {
       prognoseTimer = setInterval(run, prognoseIntervalMs);
     }
     // Nur abrufen, wenn überhaupt Anlagen mit Standort konfiguriert sind.
-    if (loadPvAnlagen().length === 0) return;
+    if (aktivePvAnlagen().length === 0) return;
     void ueberwacht("prognose:abruf", "Die PV-Prognose bricht ab", "Prognose und Ladeplanung nutzen den letzten Stand.", async () => {
       for (const a of (await getForecast()).anlagen) {
         if (a.ok) { behoben(`prognose:${a.anlageId}`); continue; }
         const u = erklaere(a.error);
-        stoerung(`prognose:${a.anlageId}`, { stufe: "warnung", titel: `Für „${a.name}“ gibt es keine neue PV-Prognose`, folge: "Prognose, Ladeplanung und Fahrplan nutzen den letzten Stand.", tun: u.tun ?? "Prüfe Standort und Ausrichtung unter PV-Anlagendaten und Prognosen.", detail: u.text, seite: "pvanlagen" }, { ab: 3 });
+        stoerung(`prognose:${a.anlageId}`, { stufe: "warnung", titel: `Für „${a.name}“ gibt es keine neue PV-Prognose`, folge: "Prognose, Ladeplanung und Fahrplan nutzen den letzten Stand.", tun: u.tun ?? "Prüfe Standort und Ausrichtung unter Gebäude & Anlagen.", detail: u.text, seite: "anlage" }, { ab: 3 });
       }
     })();
   };
   if (prognoseTimer) return;
+  abrufen = run;
   prognoseIntervalMs = currentPrognoseIntervalMs();
   // Erststart 30 s nach Serverstart, danach im konfigurierten Intervall.
   setTimeout(run, 30_000);

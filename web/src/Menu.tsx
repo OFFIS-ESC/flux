@@ -40,7 +40,6 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
     { id: "smgw", label: "Smart Meter Gateway" },
     { id: "marstek", label: "Speicher" },
     { id: "energiekosten", label: "Stromtarif" },
-    { id: "pvanlagen", label: "PV-Anlagendaten" },
     { id: "eebus", label: "Netzsteuerung (EEBUS)" },
     { id: "rueckblick", label: "Rückblick" },
   ];

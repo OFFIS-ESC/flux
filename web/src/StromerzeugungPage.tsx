@@ -2,13 +2,15 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { PV_FARBEN, pvFarben } from "./ui/pvFarben";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { DateNav } from "./DateNav";
 import { MonthNav, monatText } from "./MonthNav";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { slotTimeRange } from "./ChartHoverLayer";
 import { nf } from "./chartUtils";
-import { Karte, Kennzahl, Kennzahlen, Legende, Punkt, Seite, Umschalter, Weblinks, useAusblenden } from "./ui/Bausteine";
+import { Karte, Kennzahl, Kennzahlen, Legende, Meldung, Punkt, Seite, Umschalter, Weblinks, useAusblenden, type Rueckmeldung } from "./ui/Bausteine";
+import { StandortFehlt } from "./AnlageHaus";
+import { PvPrognose } from "./PvPrognose";
 import { BalkenDiagramm } from "./ui/Diagramm";
 import { isoLokal } from "./ui/zeitraum";
 
@@ -30,7 +32,7 @@ export function StromerzeugungPage() {
   const [forecast, setForecast] = useState<{ slots: number[]; remaining: number; total: number } | null>(null);
   const [skalierung, setSkalierung] = useState<{ faktor: number; prozent: number; vorhanden: boolean; aktiv: boolean } | null>(null);
   const [einheit, setEinheit] = useState<"kW" | "kWh">("kW");
-  const [aus, toggle] = useAusblenden();
+  const [aus, toggle] = useAusblenden(), [m, setM] = useState<Rueckmeldung | null>(null), zu = useCallback(() => setM(null), []);
   const istHeute = date === heute;
   const pickDate = (d: string) => { setDate(d); setMonth(d.slice(0, 7)); };
 
@@ -111,6 +113,7 @@ export function StromerzeugungPage() {
       info={<>
         <p>Ertrag der einzelnen PV-Anlagen: oben der gewählte Tag in Viertelstunden, darunter die Tageserträge des Monats. Ein Klick auf einen Tag im Monat zeigt ihn oben.</p>
         <p>Die gestrichelte Linie ist die Ertragsprognose aller Anlagen zusammen. Über die Legende lassen sich einzelne Anlagen in beiden Diagrammen ausblenden.</p>
+        <p>Weiter unten steht die Ertragsprognose für heute und morgen je Anlage. Größe und Ausrichtung der Module trägst du unter <a href="#/anlage">Gebäude & Anlagen</a> ein.</p>
       </>}>
       <Kennzahlen>
         <Kennzahl label={istHeute ? "Ertrag bisher" : "Ertrag"} wert={tagLaedt ? "…" : nf(tagesSumme, 2)} einheit="kWh" />
@@ -181,7 +184,10 @@ export function StromerzeugungPage() {
           </div>
         </details>
       )}
+      <StandortFehlt wofuer="die Ertragsprognose" />
+      <PvPrognose melde={setM} />
       <Weblinks roles="pv" titel="Weboberflächen der Wechselrichter" />
+      <Meldung m={m} onZu={zu} />
     </Seite>
   );
 }

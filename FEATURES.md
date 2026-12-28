@@ -164,7 +164,7 @@ Hardware verifiziert werden.
   Grundgebühr)
 - §14a-Netzentgeltreduzierung (Modul 1 und Modul 3 mit Hoch-/Niedriglast-Zeitfenstern)
 - Einspeisevergütung und Tageskostenberechnung
-- PV-Ertragsprognose (forecast.solar), Rest-PV-Ertrag des Tages
+- PV-Ertragsprognose auf der Seite Stromerzeugung (forecast.solar), Modulstränge je PV-Anlage unter Gebäude & Anlagen, Rest-PV-Ertrag des Tages
 - Börsenpreis-Statistiken je Jahr, mit Kalender der negativen Stunden und Jahresvergleich
 
 ## Automatisierung & Benachrichtigung

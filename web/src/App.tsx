@@ -27,7 +27,6 @@ import { SettingsPage } from "./SettingsPage";
 import { QuellenPage } from "./QuellenPage";
 import { AnlagePage } from "./AnlagePage";
 import { SchemaPage } from "./SchemaPage";
-import { PvAnlagenPage } from "./PvAnlagenPage";
 import { SenkenPage } from "./SenkenPage";
 import { EebusPage } from "./EebusPage";
 import { HomeAssistantPage } from "./HomeAssistantPage";
@@ -140,7 +139,6 @@ function Oberflaeche() {
         {route === "stromschema" && <SchemaPage key="strom" art="strom" navigate={navigate} />}
         {route === "anlage" && <AnlagePage />}
         {route === "quellen" && <QuellenPage />}
-        {route === "pvanlagen" && <PvAnlagenPage />}
         {route === "senken" && <SenkenPage />}
         {route === "eebus" && <EebusPage />}
         {route === "homeassistant" && <HomeAssistantPage />}
@@ -155,7 +153,7 @@ function Oberflaeche() {
         {route === "automatisierung" && <AutomatisierungPage />}
         {route === "wasserverbrauch" && <WasserverbrauchPage />}
         {route === "stromverbrauch" && <StromverbrauchPage state={state} />}
-        {route === "stromerzeugung" && <StromerzeugungPage />}
+        {(route === "stromerzeugung" || route === "pvanlagen") && <StromerzeugungPage />}
         {route === "boersenstrompreis" && <BoersenstrompreisPage state={state} />}
         {route === "wetter" && <WetterPage />}
         {route === "urlaub" && <UrlaubPage />}

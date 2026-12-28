@@ -10,6 +10,7 @@ import { Karte, Kennzahl, Kennzahlen, Legende, Punkt, Umschalter, useAusblenden 
 import { BalkenDiagramm } from "./ui/Diagramm";
 import { Formular, Haken, ZahlFeld } from "./ui/Formular";
 import { isoLokal, kurz, plusTage } from "./ui/zeitraum";
+import { Nur } from "./rechte";
 import { sende } from "./wpSteuerung";
 
 // Ertragsprognose: Werte für heute und morgen, Verlauf über zwei Tage und die
@@ -59,9 +60,9 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
   const zwei: [Tag | null, Tag | null] = [alt ?? tage[0], tage[1]], anlagen = namen(zwei);
   return (
     <>
-      <Karte titel="Ertragsprognose" zusatz={h?.updatedAt || mo?.updatedAt ? `Stand ${uhr((h?.updatedAt ?? mo?.updatedAt)!)}` : undefined} rechts={<button type="button" className="ui-btn" disabled={busy} onClick={abrufen}>{busy ? "Wird abgerufen …" : "Jetzt abrufen"}</button>}
-        info={<p>Die Prognose stammt von forecast.solar und wird aus Standort, Größe, Ausrichtung und Neigung der Anlagen berechnet. Die Werte hier sind die unveränderten Vorhersagen, auch wenn die Anpassung an die echte Erzeugung eingeschaltet ist.</p>}>
-        {!h && !mo ? <div className="ui-leer">Es ist noch keine Prognose gespeichert. Lege Standort und Anlagen an, dann ruft FLUX sie automatisch ab.</div> : <>
+      <Karte titel="PV-Ertragsprognose" zusatz={h?.updatedAt || mo?.updatedAt ? `Stand ${uhr((h?.updatedAt ?? mo?.updatedAt)!)}` : undefined} rechts={<Nur ab="verwalten"><button type="button" className="ui-btn" disabled={busy} onClick={abrufen}>{busy ? "Wird abgerufen …" : "Jetzt abrufen"}</button></Nur>}
+        info={<p>Die Prognose stammt von forecast.solar und wird aus Standort, Größe, Ausrichtung und Neigung der Anlagen berechnet. Diese Daten stehen unter <a href="#/anlage">Gebäude & Anlagen</a>. Die Werte hier sind die unveränderten Vorhersagen, auch wenn die Anpassung an die echte Erzeugung eingeschaltet ist.</p>}>
+        {!h && !mo ? <div className="ui-leer">Es ist noch keine Prognose gespeichert. Trage unter <a href="#/anlage">Gebäude & Anlagen</a> den Standort und bei den PV-Anlagen die Modulstränge ein, dann ruft FLUX sie automatisch ab.</div> : <>
           <Kennzahlen><Kennzahl label="Heute" wert={nf(h?.kwhTotal ?? 0, 1)} einheit="kWh" /><Kennzahl label="Heute noch" wert={nf(h?.remainingKwh ?? 0, 1)} einheit="kWh" /><Kennzahl label="Morgen" wert={nf(mo?.kwhTotal ?? 0, 1)} einheit="kWh" /></Kennzahlen>
           <div className="ui-tabrahmen" style={{ marginTop: 8 }}><table className="ui-tab"><thead><tr><th scope="col">in kWh</th><th scope="col">heute</th><th scope="col">noch</th><th scope="col">morgen</th></tr></thead><tbody>{namen(kpi).map(([id, name]) => { const a = h?.anlagen.find((x) => x.anlageId === id); return <tr key={id}><th scope="row"><Punkt farbe={farbe(id)} />{name}</th><td>{nf(a?.kwhTotal ?? 0, 1)}</td><td>{nf((a?.slots ?? []).slice(slot).reduce((s, v) => s + v, 0), 1)}</td><td>{nf(mo?.anlagen.find((x) => x.anlageId === id)?.kwhTotal ?? 0, 1)}</td></tr>; })}</tbody></table></div></>}
       </Karte>
@@ -74,11 +75,11 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
           <Legende aus={aus} onToggle={toggle} eintraege={anlagen.map(([id, label]) => ({ id, label, farbe: farbe(id) }))} /></>}
         {staende.length > 1 && idx >= 0 && <label className="pv-stand"><span>Prognose vom {kurz(tag)}, Stand {uhr(staende[idx])} Uhr{idx === staende.length - 1 ? ", der neueste" : ""}</span><input type="range" min={0} max={staende.length - 1} value={idx} onChange={(e) => setIdx(Number(e.target.value))} /></label>}
       </Karte>
-      <Karte titel="Abruf und Anpassung">
-        {skal && <Haken an={skal.aktiv} label={<>Prognose an die echte Erzeugung anpassen{skal.vorhanden && ` (zurzeit ${skal.prozent >= 0 ? "+" : "−"}${Math.abs(skal.prozent)} %)`}<span className="ui-neben" style={{ display: "block" }}>FLUX vergleicht Vorhersage und Messung seit gestern und korrigiert damit den Rest des Tages, auf der Übersicht und auf der Seite Stromerzeugung.</span></>}
+      <Nur ab="verwalten"><Karte titel="Abruf und Anpassung">
+        {skal && <Haken an={skal.aktiv} label={<>Prognose an die echte Erzeugung anpassen{skal.vorhanden && ` (zurzeit ${skal.prozent >= 0 ? "+" : "−"}${Math.abs(skal.prozent)} %)`}<span className="ui-neben" style={{ display: "block" }}>FLUX vergleicht Vorhersage und Messung seit gestern und korrigiert damit den Rest des Tages, auf der Übersicht und oben auf dieser Seite.</span></>}
           onChange={async (aktiv) => { const r = await sende("api/pvanlagen/prognose/skalierung/einstellung", { aktiv }); if (r.ok) setSkal({ ...skal, aktiv }); melde(r.ok ? { ok: true, text: `Anpassung ${aktiv ? "eingeschaltet" : "ausgeschaltet"}.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); }} />}
         {minuten != null && <AbrufTakt minuten={minuten} onSetze={async (v) => { const r = await sende("api/energySettings", { prognoseIntervalMin: v }); if (r.ok) setMinuten(v); melde(r.ok ? { ok: true, text: `Die Prognose wird jetzt alle ${v} Minuten abgerufen.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); }} />}
-      </Karte>
+      </Karte></Nur>
     </>
   );
 }

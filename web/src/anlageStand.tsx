@@ -2,23 +2,26 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { leereAnlage, type Anlage, type Vorschlag } from "./anlage/modell";
+import { leereAnlage, type Anlage, type Strang, type Vorschlag } from "./anlage/modell";
 import { pruefe } from "./anlage/modell";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
 // Anlagenmodell laden und jede Änderung sofort speichern.
-export interface AnlageStand { a: Anlage | null; gespeichert: boolean; neu: Vorschlag[]; quellen: Array<{ id: string; label: string }>; fehler: boolean; status: "" | "speichert" | "gespeichert" | "fehler"; setze: (f: (a: Anlage) => Anlage) => void; bestaetige: () => Promise<{ ok: boolean; error?: string }>; lade: () => void }
+export interface PvOhne { id: string; name: string; kwp: number; quellen: string[]; straenge: Strang[] }
+export interface AnlageStand { pvOhne: PvOhne[]; a: Anlage | null; gespeichert: boolean; neu: Vorschlag[]; quellen: Array<{ id: string; label: string }>; fehler: boolean; status: "" | "speichert" | "gespeichert" | "fehler"; setze: (f: (a: Anlage) => Anlage) => void; bestaetige: () => Promise<{ ok: boolean; error?: string }>; lade: () => void }
 export function useAnlage(): AnlageStand {
-  const [a, setA] = useState<Anlage | null>(null), [rest, setRest] = useState<{ gespeichert: boolean; neu: Vorschlag[]; quellen: Array<{ id: string; label: string }> }>({ gespeichert: false, neu: [], quellen: [] }), [fehler, setFehler] = useState(false), [status, setStatus] = useState<AnlageStand["status"]>("");
+  const [a, setA] = useState<Anlage | null>(null), [rest, setRest] = useState<{ gespeichert: boolean; neu: Vorschlag[]; quellen: Array<{ id: string; label: string }>; pvOhne: PvOhne[] }>({ gespeichert: false, neu: [], quellen: [], pvOhne: [] }), [fehler, setFehler] = useState(false), [status, setStatus] = useState<AnlageStand["status"]>("");
   const jetzt = useRef<Anlage | null>(null), uhr = useRef<ReturnType<typeof setTimeout>>(undefined), kette = useRef<Promise<unknown>>(Promise.resolve());
   const lade = useCallback(async () => {
-    try { const r = await fetch("api/anlage"), j = await r.json(); if (!r.ok || !j.ok) throw 0; jetzt.current = j.anlage; setA(j.anlage); setRest({ gespeichert: j.gespeichert, neu: j.neu, quellen: j.quellen }); setFehler(false); } catch { setFehler(true); }
+    try { const r = await fetch("api/anlage"), j = await r.json(); if (!r.ok || !j.ok) throw 0; jetzt.current = j.anlage; setA(j.anlage); setRest({ gespeichert: j.gespeichert, neu: j.neu, quellen: j.quellen, pvOhne: j.pvOhne ?? [] }); setFehler(false); } catch { setFehler(true); }
   }, []);
   // Nacheinander senden, damit nie ein älterer Stand einen neueren überholt.
   const schicke = useCallback((n: Anlage) => {
     const p = kette.current.then(() => sende("api/anlage", { anlage: n })); kette.current = p.catch(() => {});
-    return p.then((r: any) => { if (jetzt.current === n) setStatus(r.ok ? "gespeichert" : "fehler"); if (r.ok) setRest({ gespeichert: true, neu: r.neu ?? [], quellen: r.quellen ?? [] }); return r as { ok: boolean; error?: string }; });
+    return p.then((r: any) => { if (jetzt.current === n) setStatus(r.ok ? "gespeichert" : "fehler"); if (r.ok) setRest({ gespeichert: true, neu: r.neu ?? [], quellen: r.quellen ?? [], pvOhne: r.pvOhne ?? [] });
+      // Hat eine PV-Anlage gerade ihre Quelle bekommen, kennt der Server ihre Modulstränge schon.
+      if (r.ok && jetzt.current === n && r.anlage) { const da = new Map((r.anlage as Anlage).teile.map((t) => [t.id, t])), m: Anlage = { ...n, teile: n.teile.map((t) => (t.art === "pv" && !t.straenge && da.get(t.id)?.straenge ? { ...t, straenge: da.get(t.id)!.straenge, werte: da.get(t.id)!.werte } : t)) }; if (JSON.stringify(m) !== JSON.stringify(n)) { jetzt.current = m; setA(m); } } return r as { ok: boolean; error?: string }; });
   }, []);
   const sofort = useCallback(() => { if (uhr.current == null) return; clearTimeout(uhr.current); uhr.current = undefined; if (jetzt.current) void schicke(jetzt.current); }, [schicke]);
   const setze = useCallback((f: (a: Anlage) => Anlage) => {

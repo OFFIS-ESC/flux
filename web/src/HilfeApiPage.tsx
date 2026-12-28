@@ -405,7 +405,7 @@ export function HilfeApiPage() {
       <WriteGroup
         title="PV-Anlagen & Prognose"
         eps={[
-          { method: "POST", path: "/api/pvanlagen", desc: "PV-Anlagenkonfiguration speichern." },
+          { method: "POST", path: "/api/pvanlagen", desc: "PV-Anlagen der Prognose speichern (als ganze Liste). Die Oberfläche ändert sie über /api/anlage." },
           { method: "POST", path: "/api/pvanlagen/standort", desc: "Gemeinsamen Standort speichern." },
           { method: "POST", path: "/api/pvanlagen/prognose/skalierung/einstellung", desc: "Prognose-Skalierung ein-/ausschalten." },
         ]}

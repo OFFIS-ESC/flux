@@ -21,7 +21,7 @@ type Ziel = [string, string];
 const ZIEL: Partial<Record<Art, Ziel[]>> = {
   waermepumpe: [LIVE, ["wp-monitoring", "Auswertung"], ["wp-messwertverlauf", "Tagesverlauf"], ["wp-steuerung", "Steuerung"], ["wp-fahrplan", "Fahrplan"], BILANZ], kessel: [LIVE, BILANZ, ["brennstofftarif", "Brennstofftarif"]], fernwaerme: [LIVE, BILANZ, ["brennstofftarif", "Brennstofftarif"]], bhkw: [LIVE, BILANZ], ofen: [LIVE, BILANZ], direktheizung: [LIVE, BILANZ], anderes: [BILANZ],
   speicher: [WW], heizstab: [WW, BILANZ], solarthermie: [WW, BILANZ], wwwp: [WW, BILANZ], durchlauferhitzer: [LIVE, WW, BILANZ], zapfstellen: [WW], wasser: [["wasserverbrauch", "Wasserverbrauch"], ["wassertarif", "Wassertarif"]],
-  netz: [["stromverbrauch", "Stromverbrauch"], ["rueckblick", "Rückblick"], ["energiekosten", "Stromtarif"]], pv: [["stromerzeugung", "Stromerzeugung"], ["pvanlagen", "PV-Anlagendaten"]], batterie: [["marstek", "Speicher"]], wallbox: AUTO, fahrzeug: AUTO, smgw: [["smgw", "Smart Meter Gateway"]], steuerbox: [["eebus", "Netzsteuerung"]], verbraucher: [["verbraucher", "Verbraucher"]], zaehler: [["verbraucher", "Verbraucher"]], klima: [LIVE, ["verbraucher", "Verbraucher"]], lueftung: [["verbraucher", "Verbraucher"]],
+  netz: [["stromverbrauch", "Stromverbrauch"], ["rueckblick", "Rückblick"], ["energiekosten", "Stromtarif"]], pv: [["stromerzeugung", "Stromerzeugung"]], batterie: [["marstek", "Speicher"]], wallbox: AUTO, fahrzeug: AUTO, smgw: [["smgw", "Smart Meter Gateway"]], steuerbox: [["eebus", "Netzsteuerung"]], verbraucher: [["verbraucher", "Verbraucher"]], zaehler: [["verbraucher", "Verbraucher"]], klima: [LIVE, ["verbraucher", "Verbraucher"]], lueftung: [["verbraucher", "Verbraucher"]],
 };
 const TITEL = { waerme: "Wärmeschema", strom: "Stromschema" };
 

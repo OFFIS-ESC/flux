@@ -25,7 +25,7 @@ export function HilfeKonzeptPage() {
         <li>Klappe dort den Netzanschluss auf und lege seine Quelle an. Er liefert Leistung, Bezug und Einspeisung.</li>
         <li>Mach es bei PV-Anlagen, Speicher und Verbrauchern genauso. Prüfe auf der Seite <a href="#/status">Status</a>, ob alle antworten.</li>
         <li>Trage unter <a href="#/energiekosten">Stromtarif</a> deine Preise ein.</li>
-        <li>Trage unter <a href="#/anlage">Gebäude & Anlagen</a> den Standort und unter <a href="#/pvanlagen">PV-Anlagen</a> die Ausrichtung für die Ertragsprognose.</li>
+        <li>Trage unter <a href="#/anlage">Gebäude & Anlagen</a> den Standort und bei jeder PV-Anlage die Modulstränge für die Ertragsprognose.</li>
         <li>Richte bei Bedarf <a href="#/automatisierung">Regeln</a> und <a href="#/benachrichtigungen">Benachrichtigungen</a> ein.</li>
         <li>Sichere die Einstellungen unter <a href="#/importexport">Import / Export</a>.</li>
       </ol></div></Karte>
@@ -118,8 +118,8 @@ export function HilfeKonfigurationPage() {
         <p>Für Home Assistant gibt es eine eigene Seite: <a href="#/homeassistant">Einstellungen, Home Assistant</a>. Dort meldet FLUX alle Geräte samt Zählerständen selbst an. Umgekehrt kannst du Sensoren und Schalter aus Home Assistant als Quellen nutzen. Einzelne Funktionen von FLUX lassen sich dort auch zum Bedienen freigeben.</p>
         <p>Eine Senke für ein externes HEMS sendet ausgewählte Werte per MQTT, sobald sie sich ändern. Als Ziel eignet sich auch der eingebaute Broker von FLUX. Home Assistant kann die Werte selbst erkennen, wenn du MQTT-Discovery einschaltest.</p>
       </Thema>
-      <Thema titel="Ertragsprognose" seite={["pvanlagen", "PV-Anlagen"]}>
-        <p>Die Vorhersage kommt stündlich vom kostenlosen Dienst <Extern href="https://forecast.solar">forecast.solar</Extern>. Nötig sind der Standort und je Modulfeld Leistung, Ausrichtung und Neigung.</p>
+      <Thema titel="Ertragsprognose" seite={["stromerzeugung", "Stromerzeugung"]}>
+        <p>Die Vorhersage kommt stündlich vom kostenlosen Dienst <Extern href="https://forecast.solar">forecast.solar</Extern>. Nötig sind der Standort und je Modulfeld Leistung, Ausrichtung und Neigung, einzutragen unter <a href="#/anlage">Gebäude & Anlagen</a>. Eine geplante oder stillgelegte Anlage zählt nicht mit.</p>
         <p>Auf Wunsch gleicht FLUX die Prognose laufend mit der gemessenen Erzeugung ab, höchstens um −70 % bis +300 %. Der angepasste Wert gilt für den Rest des Tages.</p>
       </Thema>
       <Thema titel="Regeln verstehen" seite={["automatisierung", "Automatisierung"]}>

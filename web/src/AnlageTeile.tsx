@@ -3,6 +3,7 @@
 
 import { useState, type ReactNode } from "react";
 import { ANSCHLUSS, ARTEN, HOEHEN, KACHELN, RAEUME, SPEICHERBILDER, aendere, aktiv, anschlussName, anschlussPasst, brauchtAnschluss, felder, freieAnschluesse, gehoertZu, neueId, ohne, plus, setzeBild, teil, type Anlage, type Anschluss, type Bereich, type Feld as F, type Kachel, type SpeicherBild, type Status, type Teil, type Wert } from "./anlage/modell";
+import { PvStraenge } from "./AnlagePv";
 import { Umschalter } from "./ui/Bausteine";
 import { DatumFeld, Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 
@@ -98,6 +99,7 @@ export function TeilFormular({ a, t, setze, quellen, onWeg, mitte }: { mitte?: R
     <Umschalter label="Zustand" optionen={[{ v: "betrieb", l: "In Betrieb" }, { v: "geplant", l: "Geplant" }, { v: "stillgelegt", l: "Stillgelegt" }]} wert={t.status} onChange={(status: Status) => set({ status })} />
     <Angaben liste={felder(t)} werte={t.werte} onChange={(werte) => set({ werte })} />
     {t.art === "speicher" && <SpeicherFormular a={a} t={t} setze={setze} />}
+    {t.art === "pv" && <PvStraenge t={t} setze={setze} />}
     {mitte}
     <Ziele a={a} t={t} setze={setze} />
     {t.art === "raum" && <Beheizt a={a} t={t} setze={setze} />}

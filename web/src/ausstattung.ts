@@ -40,6 +40,6 @@ export const SEITEN: Record<string, { da: (a: Ausstattung) => boolean; wann: str
   elektroauto: { da: (a) => a.wallbox || a.fahrzeug, wann: "mit einer Wallbox oder einem Elektroauto" }, spritpreise: { da: (a) => a.sprit, wann: "mit einer Quelle „Spritpreise“" }, ladeplaner: { da: (a) => a.fahrzeug, wann: "mit einer Wallbox oder einem Elektroauto" },
   warmwasser: { da: (a) => a.warmwasser, wann: "mit einem Warmwasserspeicher oder Warmwassererzeuger" }, wasserverbrauch: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" }, wassertarif: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" },
   kameras: { da: (a) => a.kameras, wann: "mit SecuritySpy" }, zugangskontrolle: { da: (a) => a.zutritt, wann: "mit einem Kartenleser" }, urlaub: { da: (a) => !a.leer, wann: "sobald eine Quelle eingerichtet ist" },
-  pvanlagen: { da: (a) => a.pv, wann: "mit einer PV-Anlage" }, senken: { da: (a) => a.senken, wann: "mit einem Speicher" }, eebus: { da: (a) => a.steuerbar || a.pv, wann: "mit PV-Anlage, Speicher, Wallbox oder Wärmepumpe" },
+  senken: { da: (a) => a.senken, wann: "mit einem Speicher" }, eebus: { da: (a) => a.steuerbar || a.pv, wann: "mit PV-Anlage, Speicher, Wallbox oder Wärmepumpe" },
   lastprofile: { da: (a) => a.simuliert, wann: "mit einem simulierten Netzanschluss" },
 };
