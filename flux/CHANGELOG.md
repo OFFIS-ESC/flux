@@ -1,3 +1,31 @@
+## 782
+
+- Neue Seiten „Wärmeschema“ und „Stromschema“: die ganze Anlage mit aktuellen Werten, Bewegung zeigt, wo gerade etwas fließt und in welche Richtung. Sie erscheinen, sobald die Anlage bestätigt ist
+- Was niemand misst, bleibt blass. Geschätzte Werte tragen ein „≈“
+- Am Handy stehen die Spalten der Schemata untereinander
+- Tippen auf ein Gerät zeigt Einzelheiten und führt zur passenden Auswertung
+
+## 781
+
+- Anlage: Jedes Gerät zeigt seine Messwerte mit aktuellem Stand und Herkunft, dazu was fehlt und wofür FLUX es braucht
+- Messwerte lassen sich direkt am Gerät zuordnen: aus vorhandenen Werten, einem eigenen Stromzähler oder einem Sensor aus Home Assistant
+- Neue Verbindungen entstehen aus dem Gerät heraus, Rolle und Gerätetyp sind dann schon eingetragen
+- „Quellen“ heißt jetzt „Verbindungen“ und ist nach den Geräten der Anlage gegliedert. Was keinem Gerät zugeordnet ist, steht getrennt
+
+## 780
+
+- Anlage: Smart Meter Gateway und Steuerbox (EEBUS oder Schaltkontakte) sind eigene Bausteine beim Strom, mit Angabe, welche Geräte der Netzbetreiber begrenzen darf und ob FLUX die Leistung verteilt
+- Schema Strom: Messdaten und Steuerbefehle gepunktet, begrenzte Geräte mit der Marke § 14a oder § 9
+- Lüftungsanlagen (KWL) mit eigenem Schritt in der Abfrage: Bauart, Wärme- und Feuchterückgewinnung, Luftmenge, Sommer-Bypass, Vor- und Nachheizung, Erdwärmetauscher, Abluft für eine Wärmepumpe
+
+## 779
+
+- Neue Seite „Einstellungen, Anlage“: erfasst, welche Technik im Haus ist und wie sie verbunden ist, mit Schritt-für-Schritt-Abfrage, Prüfung auf Widersprüche und je einem Schema für Wärme und Strom
+- Möglich sind auch Mischformen: mehrere Erzeuger an einem Puffer, Solarthermie mit Heizungsunterstützung, Kombispeicher, Frischwasserstation, Ofen mit Wassertasche, Durchlauferhitzer, Monoblock und Split-Bauarten
+- Bestehende Installationen: FLUX schlägt einen Entwurf aus den Quellen vor, der erst nach deiner Bestätigung gilt
+- Neue Installationen: Der Assistent fragt zuerst, was es im Haus gibt, und überspringt danach, was fehlt. Quellen lassen sich erst danach anlegen
+- Die Anlage ist Teil von Import und Export. Auswertungen und Regelung bleiben unverändert
+
 ## 778
 
 - Liveansicht für Gasheizungen: Flamme, Wärmetauscher, Kondensat, Vorlauf und Rücklauf, Speicher und Räume mit Ventilöffnung, dazu Brennwertnutzung und eine Vorführung. Neben einer Wärmepumpe mit HeishaMon per Umschalter
@@ -70,31 +98,4 @@
   Brennerzustand. Vorlauf, Rücklauf, Warmwasser und weitere Werte erscheinen in der Liveansicht.
 - Im Assistenten lassen sich auch Stromzähler, PV-Anlage und Wärmepumpe aus Home Assistant übernehmen.
 - Fällt der Brennstoffzähler einer Quelle aus, zählt nicht mehr versehentlich ein anderer Messwert an seiner Stelle.
-
-## 772
-
-- Vor einem Update sichert FLUX weiterhin die Datenbank, behält aber nur noch die letzte Sicherung. Ältere im Ordner
-  `sicherungen` entfernt es beim Start selbst.
-- Fünf Videos zu Einrichtung, Strom, Wärme, Energy Sharing und Wasser sind in der README verlinkt.
-- Handbuch: Die Zeile für automatische Updates mit Docker braucht `sudo crontab -e`.
-
-## 771
-
-- Push-Nachricht bei falscher PIN, unbekannter Karte oder gerade nicht gültiger Berechtigung. Den Kanal wählst du unter
-  *Benachrichtigungen* bei „Falsche PIN oder unbekannte Karte“.
-- *Benachrichtigungen* hat ein Protokoll mit den letzten 100 gesendeten Nachrichten. Es zeigt auch, welche nicht
-  ankamen und warum, etwa weil einer Push-Aktion kein Kanal zugeordnet ist. Bisher fielen solche Nachrichten still weg.
-
-## 770
-
-- Solarthermie ohne Wärmemengenzähler: FLUX schätzt die gewonnene Wärme daraus, wie sich der Speicher erwärmt, während die
-  Solarpumpe läuft. Sie erscheint in Warmwasser, Wärmebilanz und Rückblick, auch rückwirkend, und ist als geschätzt
-  gekennzeichnet.
-- Das Feld „Eigene Formel für die gespeicherte Wärme“ entfällt. FLUX rechnet mit Inhalt und Fühlerhöhen des Speichers.
-
-## 769
-
-- Der Einrichtungsassistent hat einen eigenen Schritt *Heizung*: Wärmepumpe, Gas, Fernwärme, Öl, Pellets oder Flüssiggas
-  wählen, Gerät prüfen oder von Hand ablesen, bei Gas und Fernwärme gleich den Preis eintragen.
-- *Verbindung testen* zeigt bei HeishaMon schon vor dem Speichern, ob wirklich eine Wärmepumpe antwortet.
 
