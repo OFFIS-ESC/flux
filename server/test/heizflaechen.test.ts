@@ -60,3 +60,9 @@ test("Spreizung: gerechnet wird mit der gemessenen, 5 K gelten nur ohne Messung"
 test("Nach Messung: Die Heizgrenze zieht Menschen, Geräte und Sonne ab", () => {
   const a = haus(raum("a", 9, [fbh()])), wk = heizlast(a, -12).wk, g = rechne(a, { wk, grenze: 14 }); assert.ok(g.punkte[0].gemessen! < g.punkte[0].haus!); nah(rechne(a, { wk, grenze: 20 }).punkte[0].gemessen, g.punkte[0].haus!, 0.01);
 });
+test("Rechenweg: Zwischenwerte führen vom Belag bis zur Wassermenge", () => {
+  const r = rechne(haus(raum("a", 9, [fbh({ belag: "laminat", abstand: 16.5 })])), null, { kalt: [-12, 30], warm: [15, 25], versatz: 0 }).raeume[0], w = r.weg, b = w.boden[0];
+  assert.deepEqual([b.belag, b.wert, b.abstand, b.abstandAngenommen, w.soll, w.untenPauschal, w.ohneBoden], ["Laminat oder Vinyl", 0.07, 16.5, false, 20, true, false]); nah(b.k, 3.64, 0.01);
+  nah(b.m2 * b.k * w.mittel!, r.watt, 0.5); nah(b.m2 * b.k * w.mittelIst!, r.moeglich!, 1e-6); nah((r.watt + w.unten!) / (1.163 * 5), r.literH!, 1e-6);
+  const o = rechne(haus(raum("a", 3, [{ id: "h", art: "fussboden", werte: { flaeche: 18 } }]))).raeume[0].weg.boden[0]; assert.deepEqual([o.belag, o.wert, o.abstand, o.abstandAngenommen], [null, 0.1, 15, true]);
+});

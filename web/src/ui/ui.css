@@ -850,3 +850,7 @@ button.an-karte { cursor: pointer; }
 .ui-seite p a:not(.ui-btn) { color: var(--c-aktiv); text-decoration: underline; }
 .ui-seite p.hl-antwort { margin-bottom: 8px; }
 .ui-seite .ui-tab.hl-vorlauf thead tr > th { white-space: normal; vertical-align: bottom; }
+.ui-seite p.hl-teil { margin: 12px 0 2px; font-size: var(--ui-fs-s); font-weight: 700; color: var(--c-text); }
+.ui-seite p.hl-teil:first-child { margin-top: 4px; }
+.hl-wie { display: block; font-size: var(--ui-fs-s); color: var(--c-neben); font-weight: 400; line-height: 1.35; }
+.ui-werte dt:has(.hl-wie) + dd { white-space: nowrap; }

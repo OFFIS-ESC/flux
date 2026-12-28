@@ -715,6 +715,16 @@ am kältesten Tag braucht, wie viel seine Heizfläche beim Vorlauf deiner Heizun
 
   Beispiel: Ein Raum mit 21 °C braucht 450 W, seine Fußbodenheizung gibt 45 W je Grad ab. Das Wasser muss im Mittel 10 K wärmer sein als
   der Raum, bei 3,9 K Spreizung also mit 33 °C kommen und mit 29 °C zurückgehen. Mit 20 % Verlust nach unten sind das 540 W, dafür fließen 119 Liter je Stunde oder 2 l/min.
+  Klappst du einen Raum auf, steht dort dieser Rechenweg mit seinen Zahlen, beginnend mit den eingetragenen Daten der Heizfläche.
+- **Einfluss von Belag und Verlegeabstand:** Wärmeabgabe in Watt je m² und je Grad, das das Wasser im Mittel wärmer ist als der Raum:
+
+  | Belag | 10 cm | 15 cm | 20 cm |
+  | --- | --- | --- | --- |
+  | Fliesen oder Stein | 5,5 | 4,9 | 4,3 |
+  | Laminat oder Vinyl | 4,2 | 3,8 | 3,4 |
+  | Parkett oder Holz | 3,7 | 3,3 | 3,0 |
+  | Teppich | 3,0 | 2,8 | 2,6 |
+
 - **Oberfläche:** FLUX meldet, wenn der Boden wärmer als 29 °C, im Bad wärmer als 33 °C werden müsste.
 
 Die Tabelle **Vorlauftemperatur** zeigt den Bedarf bei verschiedenen Außentemperaturen. *Jeder Raum* gilt, wenn jeder Raum seine Heizlast
