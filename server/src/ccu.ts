@@ -423,6 +423,7 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
         subDevices.push({
           id: `${devId}:${chIdx}:${st.datapoint}`, // Gerät+Kanal+Datenpunkt = eindeutig
           channelId: String(chIdx),
+          geraetId: `${devId}:${chIdx}`, // Kanalnummer und Name sind bei gleichen Geräten in verschiedenen Räumen gleich
           name: ch.label || devName,
           room,
           kind: stKind,

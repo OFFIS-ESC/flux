@@ -68,11 +68,11 @@ export function leiteAb(quellen: SourceConfig[], pvAnlagen: PvAnlage[] = [], rae
     if (zahl(s.bsWwAnteil) || (s.fields ?? []).some((f) => f.zweck === "wwBetrieb")) anTank(t);
     if (s.bsMessung === "fuellstand") { const i = { oel: "oel", fluessiggas: "fluessiggas", pellets: "pellets", scheitholz: "holz", hackschnitzel: "holz" }[art as string]; if (i) teil("lager", ARTEN.lager.l, { inhalt: i }, [`${s.id}_lager`], { ziele: t.art === "kessel" ? [{ zu: t.id }] : [] }); }
   }
-  // Thermostate, die ihre Ventilöffnung melden, sind eine Einzelraumregelung.
+  // Thermostate, die ihre Ventilöffnung melden, sind eine Einzelraumregelung. Räume mit Thermostat stehen in jedem Fall im Entwurf.
   const geregelt = raeume.filter((r) => r.ventil != null), kreise: Teil[] = [];
   if (heizt.length) for (let i = 0; i < Math.max(1, zonen); i++) kreise.push(teil("heizkreis", `Heizkreis ${i + 1}`, geregelt.length ? { raumregelung: "einzelraum" } : {}, [], { id: `q_heizkreis_${i + 1}` }));
   for (const t of heizt) for (const k of kreise) t.ziele.push({ zu: k.id });
-  if (kreise.length === 1) for (const [i, r] of geregelt.entries()) { const t = teil("raum", r.name, {}, [], { id: `q_raum_${i + 1}`, ...(r.geraete?.length ? { fuehler: r.geraete } : {}) }); kreise[0].ziele.push({ zu: t.id }); }
+  if (kreise.length === 1) for (const [i, r] of raeume.entries()) { const t = teil("raum", r.name, {}, [], { id: `q_raum_${i + 1}`, ...(r.geraete?.length ? { fuehler: r.geraete } : {}) }); kreise[0].ziele.push({ zu: t.id }); }
 
   // Kühlen, Laden, Wasser
   for (const s of rolle("mitsubishiAc")) teil("klima", s.label, {}, [s.id], { ziele: [{ zu: "raeume" }] });

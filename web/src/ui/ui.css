@@ -250,9 +250,6 @@ button.ui-legende-item:hover { background: var(--c-hauch); }
 .sidebar-link:hover, .sidebar-group-label:hover { background: var(--c-hauch); }
 .sidebar-link.active:hover { background: var(--c-aktiv); }
 .sidebar-group-label.active { color: var(--c-aktiv); }
-.sidebar-groesse { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--c-rand); font-size: 13px; line-height: 1.4; color: var(--c-neben); }
-.sidebar-groesse .ui-umschalter { margin-top: 6px; }
-.sidebar-groesse summary { cursor: pointer; }
 .sidebar-subgroup-label .caret { font-size: 12px; }
 .sidebar-subgroup-label .caret.up { transform: rotate(180deg); }
 /* Am Rechner dicht gesetzt, damit mehr auf den Bildschirm passt. Am Handy bleiben die Zeilen groß genug zum Tippen. */
@@ -265,11 +262,9 @@ button.ui-legende-item:hover { background: var(--c-hauch); }
   .sidebar-items .sidebar-link.sub, .sidebar-items .sidebar-link.sub.sub3 { padding-top: 3px; padding-bottom: 3px; font-size: 13.5px; }
   .sidebar-sub { gap: 0; margin: 0 0 3px; }
   .sidebar-sub3 { margin-left: 0; padding-left: 0; border-left: 0; }
-  .sidebar-groesse, .sidebar-footer { padding: 8px 12px; }
+  .sidebar-footer { padding: 8px 12px; }
   .sidebar-footer-logo svg, .sidebar-footer-logo img { height: 26px; }
 }
-.sidebar-groesse + .sidebar-groesse { margin-top: 0; padding-top: 0; border-top: 0; }
-.sidebar-groesse + .sidebar-footer { margin-top: 0; }
 .app .sidebar-update { display: block; padding: 0 16px 12px; font-size: 13px; font-weight: 600; color: var(--c-aktiv); }
 
 /* Zugriffsschutz und Anmeldung */

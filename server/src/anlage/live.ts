@@ -22,7 +22,7 @@ import { aktiv, type Anlage, type Teil } from "./modell.js";
 
 // an: läuft gerade. w: elektrische Leistung, beim Netz positiv für Bezug, bei der Batterie positiv für Laden.
 // ww: macht gerade Warmwasser (true) oder heizt (false). schaetzung: Wert ist berechnet, nicht gemessen.
-export interface TeilLive { an: boolean | null; w?: number; ww?: boolean | null; wert?: string; schaetzung?: true; neben?: string[] }
+export interface TeilLive { an: boolean | null; w?: number; ww?: boolean | null; wert?: string; schaetzung?: true; neben?: string[]; raum?: { ist: number | null; soll: number | null; ventil: number | null } }
 const nf = (v: number, n: number) => v.toLocaleString("de-DE", { minimumFractionDigits: n, maximumFractionDigits: n }), watt = (w: number) => (Math.abs(w) >= 1000 ? `${nf(Math.abs(w) / 1000, 1)} kW` : `${nf(Math.abs(Math.round(w)), 0)} W`), grad = (v: number) => `${nf(v, 1)} °C`;
 const AB = 10; // W, darunter gilt ein Gerät als aus
 
@@ -40,7 +40,7 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
     const r = lies(t, l, rolle); out[t.id] = !r.wert && r.an == null && l.length && !l.some(antwortet) && l.some((q) => sourceStatus[q.id]?.lastError || sourceStatus[q.id]?.lastSuccess) && t.art !== "smgw" ? { ...r, wert: "keine Antwort" } : r;
   }
   const geraete = a.teile.some((t) => t.art === "raum" && t.fuehler?.length) ? raumGeraete() : [];
-  for (const t of aktiv(a)) if (t.art === "raum" && t.status === "betrieb" && t.fuehler?.length) { const r = raumWerte(t.fuehler, geraete); out[t.id] = { an: r.ventil == null ? null : r.ventil > 0, ...(r.ist != null ? { wert: grad(r.ist) } : {}), neben: [r.soll != null ? `Soll ${grad(r.soll)}` : "", r.ventil != null ? `Ventil ${r.ventil} %` : ""].filter(Boolean) }; }
+  for (const t of aktiv(a)) if (t.art === "raum" && t.status === "betrieb" && t.fuehler?.length) { const r = raumWerte(t.fuehler, geraete); out[t.id] = { raum: r, an: r.ventil == null ? null : r.ventil > 0, ...(r.ist != null ? { wert: grad(r.ist) } : {}), neben: [r.soll != null ? `Soll ${grad(r.soll)}` : "", r.ventil != null ? `Ventil ${r.ventil} %` : ""].filter(Boolean) }; }
   function lies(t: Teil, l: SourceConfig[], rolle: (...r: string[]) => SourceConfig[]): TeilLive {
     switch (t.art) {
       case "netz": { const w = summe(l); return w == null ? { an: null } : { an: Math.abs(w) > AB, w, wert: Math.abs(w) <= AB ? "ausgeglichen" : `${w > 0 ? "Bezug" : "Einspeisung"} ${watt(w)}` }; }

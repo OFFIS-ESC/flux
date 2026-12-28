@@ -97,7 +97,7 @@ test("Entwurf aus Quellen: vollständig, ohne Fehler, jede Quelle höchstens ein
 test("Entwurf: Namen spielen keine Rolle, Zähler und Kessel sind ein Gerät", () => {
   const strip = (l: any[]) => leiteAb(l).teile.map((t) => [t.art, t.werte, t.ziele, t.quellen]); assert.deepEqual(strip(BESTAND), strip(BESTAND.map((s, i) => ({ ...s, label: ["Solarthermie", "Gasheizung", "Wärmepumpe"][i % 3] }))));
   const g = leiteAb([q("k", "consumer", { wwArt: "gas" }), q("z", "brennstoff", { bsArt: "gas", bsErzeuger: "k", bsLeistungKw: 20 })]); assert.deepEqual(g.teile.filter((t) => t.art === "kessel").map((t) => [t.quellen, t.werte.leistung]), [[["k", "z"], 20]]);
-  const r = leiteAb([q("z", "brennstoff", { bsArt: "gas" })], [], [{ name: "Bad", ventil: 10 }, { name: "Flur", ventil: null }]); assert.equal(r.teile.find((t) => t.art === "heizkreis")!.werte.raumregelung, "einzelraum"); assert.deepEqual(r.teile.filter((t) => t.art === "raum").map((t) => t.name), ["Bad"]);
+  const r = leiteAb([q("z", "brennstoff", { bsArt: "gas" })], [], [{ name: "Bad", ventil: 10 }, { name: "Flur", ventil: null }]); assert.equal(r.teile.find((t) => t.art === "heizkreis")!.werte.raumregelung, "einzelraum"); assert.deepEqual(r.teile.filter((t) => t.art === "raum").map((t) => t.name), ["Bad", "Flur"]);
   assert.deepEqual(leiteAb([]).teile, []);
 });
 test("Gespeichert gilt vor Entwurf, neue Quellen werden gemeldet, Verworfenes nicht", () => {

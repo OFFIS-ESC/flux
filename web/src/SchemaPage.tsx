@@ -2,16 +2,17 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { useEffect, useMemo, useState } from "react";
-import { ARTEN, teil, type Anlage, type Art } from "./anlage/modell";
+import { ARTEN, ERZEUGER, teil, type Anlage, type Art } from "./anlage/modell";
 import type { Live } from "./anlage/fluss";
 import { stromBild, waermeBild } from "./anlage/schema";
 import { Zeichnung } from "./AnlagenSchema";
 import { SEITEN } from "./ausstattung";
 import { useAusstattung } from "./haus";
 import { darf, darfSeite } from "./rechte";
+import { RaumKacheln } from "./RaumKacheln";
 import { merkeGeraet } from "./ui/geraetewahl";
 import { merkeHeizung } from "./WpEnergieflussPage";
-import { Hinweisbox, Karte, Seite, Werteliste } from "./ui/Bausteine";
+import { Hinweisbox, Karte, Seite } from "./ui/Bausteine";
 
 // Die ganze Wärme- oder Stromseite des Hauses mit aktuellen Werten, gezeichnet aus dem Anlagenmodell.
 // Zu jedem Gerät die Seiten, die es dafür gibt. Angeboten wird nur, was auch im Menü stehen könnte.
@@ -41,7 +42,7 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
     <Seite titel={TITEL[art]} info={<><p>Das Schema entsteht aus deiner Anlage. Bewegung zeigt, wo gerade etwas fließt. Blasse Leitungen ruhen, oder FLUX weiß es nicht, weil dort niemand misst.</p><p>„≈“ steht vor geschätzten Werten. Tippe auf ein Gerät für Einzelheiten und die Seiten dazu.</p></>} aktionen={darf("verwalten") ? <a className="ui-btn" href="#/anlage">Anlage bearbeiten</a> : undefined}>
       {fehler && <Hinweisbox art="fehler">Die Werte konnten nicht geladen werden.</Hinweisbox>}
       {!d ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : !a || !b ? <Karte><div className="ui-leer">{darf("verwalten") ? <>Das Schema erscheint, sobald deine Anlage bestätigt ist. <a href="#/anlage">Anlage ansehen</a></> : "Das Schema erscheint, sobald ein Verwalter die Anlage bestätigt hat."}</div></Karte> : <Karte><Zeichnung b={b} titel={TITEL[art]} live={fehler ? { teile: {}, aussen: null, raum: null } : d} a={a} art={art} gewaehlt={wahl} onWahl={(id) => { setWahl(id === wahl ? null : id); if (id !== wahl) setTimeout(() => document.getElementById("an-wahl")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60); }} /></Karte>}
-      {a && art === "waerme" && raeume.length > 0 && <Karte titel="Räume" zusatz={`${raeume.length}`}><Werteliste zeilen={raeume.map((r) => [r.name, [d!.teile[r.id].wert ?? "keine Temperatur", ...(d!.teile[r.id].neben ?? [])].join(", ")])} /></Karte>}
+      {a && art === "waerme" && raeume.length > 0 && <Karte titel="Räume" zusatz={`${raeume.length}`}><RaumKacheln raeume={raeume.map((r) => ({ id: r.id, name: r.name, ist: null, soll: null, ventil: null, ...d!.teile[r.id].raum }))} fliesst={raeume.some((r) => d!.teile[r.id].raum?.ventil) || a.teile.some((x) => ERZEUGER.includes(x.art) && d!.teile[x.id]?.an === true)} /></Karte>}
       {t && <div id="an-wahl"><Karte titel={t.name} zusatz={t.name === ARTEN[t.art].l ? undefined : ARTEN[t.art].l}>
         <p>{l?.wert ? `${l.schaetzung ? "geschätzt " : ""}${l.wert}` : t.status === "geplant" ? "Dieses Gerät ist erst geplant." : "Für dieses Gerät gibt es keine Messwerte."}{l?.neben?.length ? `, ${l.neben.join(", ")}` : ""}</p>
         {ziele.length > 0 && <div className="ui-reihe ui-abstand">{ziele.map(([r, l2], i) => <button key={r} type="button" className={`ui-btn${i ? "" : " haupt"}`} onClick={() => oeffne(r)}>{l2}</button>)}</div>}</Karte></div>}

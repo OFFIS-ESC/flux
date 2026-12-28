@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { darf, useIch } from "./rechte";
 import { useCallback, useEffect, useState } from "react";
 import { FONT_SIZE_DEFAULTS, FONT_TYPES, applyFontSizes, type FontSizeConfig } from "./fontSizes";
 import { applyMenuConfig, buildItems, type MenuNode } from "./Menu";
@@ -25,7 +26,12 @@ interface Entwurf { farben?: Record<Farbe, string>; schrift?: FontSizeConfig; me
 // Im Editor stehen alle Seiten, auch solche, für die gerade ein Gerät fehlt.
 const STANDARD = () => buildItems(null);
 
-export function VisualisierungPage({ state }: { state: FullState }) {
+const Geraet = () => (<>
+  <Karte titel="Helle oder dunkle Ansicht"><div style={{ maxWidth: 360 }}><DesignWahl /></div><p className="ui-neben ui-abstand">Automatisch folgt der Einstellung des Geräts. Gilt nur auf diesem Gerät und sofort.</p></Karte>
+  <Karte titel="Größe der Bedienelemente"><div style={{ maxWidth: 360 }}><GroessenWahl /></div><p className="ui-neben ui-abstand">Gilt nur auf diesem Gerät und sofort.</p></Karte></>);
+// Farben und Menü gelten für alle, das ändern nur Verwalter. Ansicht und Größe stellt jeder für sein Gerät ein.
+export function VisualisierungPage({ state }: { state: FullState }) { const n = useIch(); return darf("verwalten", undefined, n) ? <Alles state={state} /> : <Seite titel="Visualisierung"><Geraet /></Seite>; }
+function Alles({ state }: { state: FullState }) {
   const st = state.settings;
   const [entwurf, setEntwurf] = useState<Entwurf | null>(null);
   const [menue, setMenue] = useState<MenuNode[] | null>(null);
@@ -53,8 +59,7 @@ export function VisualisierungPage({ state }: { state: FullState }) {
     <div key={k} className="ui-wahlzeile"><div className="ui-schritt-text"><div>{l}</div><div className="ui-neben">Standard {s.desktop} und {s.mobile} px</div></div><Formular eng><ZahlFeld label="Rechner" einheit="px" min={8} max={48} wert={w.desktop} onChange={(v) => setzeSchrift(k, "desktop", v)} /><ZahlFeld label="Handy" einheit="px" min={8} max={48} wert={w.mobile} onChange={(v) => setzeSchrift(k, "mobile", v)} /></Formular></div>); });
   return (
     <Seite titel="Visualisierung">
-      <Karte titel="Helle oder dunkle Ansicht"><div style={{ maxWidth: 360 }}><DesignWahl /></div><p className="ui-neben ui-abstand">Automatisch folgt der Einstellung des Geräts. Gilt nur auf diesem Gerät und sofort.</p></Karte>
-      <Karte titel="Größe der Bedienelemente"><div style={{ maxWidth: 360 }}><GroessenWahl /></div><p className="ui-neben ui-abstand">Gilt nur auf diesem Gerät und sofort.</p></Karte>
+      <Geraet />
       <Karte titel="Farben in Diagrammen" rechts={<button type="button" className="ui-btn" onClick={() => setze({ farben: Object.fromEntries(KEYS.map((k) => [k, FARBEN[k][0]])) as Record<Farbe, string> })}>Standardfarben</button>}>
         <div className="ui-farben">{KEYS.map((k) => <label key={k} className="ui-farbwahl"><input type="color" value={farben[k]} onChange={(e) => setze({ farben: { ...farben, [k]: e.target.value } })} /><span>{FARBEN[k][1]}</span></label>)}</div>
       </Karte>

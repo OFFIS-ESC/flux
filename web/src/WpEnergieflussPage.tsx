@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { RaumKacheln } from "./RaumKacheln";
+import type { Raum } from "./gasheizungModell";
 import { useGeraetewahl } from "./ui/geraetewahl";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -40,7 +42,7 @@ interface Werte {
   heizstabW: number | null; heizstabAn: boolean;
   solarKollektorC: number | null; solarThermPumpeW: number | null; solarThermPumpeAn: boolean;
 }
-interface FlowResp { ok: boolean; hatQuelle: boolean; erreichbar?: boolean; serie?: string; werte?: Werte; warmwasser?: WwAnlage }
+interface FlowResp { ok: boolean; hatQuelle: boolean; erreichbar?: boolean; serie?: string; werte?: Werte; warmwasser?: WwAnlage; raeume?: Raum[] }
 interface Kessel { label: string; art: string; kw: number | null; heizung: boolean; warmwasser: boolean; brennerwert?: Messwert | null; werte?: Messwert[] }
 interface WwAnlage { kessel?: Kessel[]; speicher: boolean; liter: number | null; vollKwh: number; wpMacht: boolean; erzeuger: Array<{ art: string; label: string; w: number; an: boolean }> }
 
@@ -121,6 +123,7 @@ function demoWerte(tick: number): Werte {
   };
 }
 
+const DEMO_RAEUME: Raum[] = [["Wohnzimmer", 21.6, 21.5, 42], ["Küche", 21.2, 21, 25], ["Bad", 22.4, 23, 78], ["Schlafzimmer", 18.9, 18, 0]].map(([name, ist, soll, ventil]) => ({ id: String(name), name: String(name), ist: Number(ist), soll: Number(soll), ventil: Number(ventil) }));
 const MERKER = "fluxHeizungAnsicht";
 export const merkeHeizung = (v: "wp" | "gas"): void => { try { localStorage.setItem(MERKER, v); } catch { /* ohne Merker */ } };
 export function WpEnergieflussPage() {
@@ -190,6 +193,7 @@ export function WpEnergieflussPage() {
     return () => { if (demoTimer.current) { window.clearInterval(demoTimer.current); demoTimer.current = null; } };
   }, [demo]);
 
+  const raeume = demo ? DEMO_RAEUME : resp?.raeume ?? [];
   const ohneQuelle = resp?.ok === true && !resp.hatQuelle && !demo;
   const w: Werte | null = demo ? demoWerte(tick) : resp?.werte ? bereinigt(resp.werte) : null;
   // Gezeichnet wird nur, was es im Haus gibt. Die Vorführung zeigt alles.
@@ -538,6 +542,7 @@ export function WpEnergieflussPage() {
       <div ref={rahmen}>
         <Karte titel="Anlage" rechts={<><button type="button" className="ui-btn" onClick={() => setDemo((d) => !d)}>{demo ? "Vorführung beenden" : "Vorführung"}</button>{!schmal && <button type="button" className="chart-download-btn" title="Als Bild herunterladen" aria-label="Als Bild herunterladen" onClick={downloadGrafik}><Symbol name="laden" groesse={17} /></button>}</>}>
           {schmal ? <>{kompakt}<details className="ui-klapp"><summary>Ausführliches Schema</summary><p className="ui-neben">Seitlich wischen, um alles zu sehen.</p><div className="ui-tabrahmen"><div style={{ width: 1100 }}>{schema}</div></div></details></> : schema}
+          {raeume.length > 0 && <RaumKacheln raeume={raeume} farbe={kuehlen ? KALT : WARM} fliesst={hausAktiv} />}
         </Karte>
       </div>
       <div className="ui-spalten">

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { RaumKacheln, fuehrend } from "./RaumKacheln";
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { grad, kurz, nf } from "./chartUtils";
 import { zeilen, type Betrieb, type KesselWerte, type Raum, type Rechnung } from "./gasheizungModell";
@@ -130,7 +131,6 @@ function lage(d: SchemaDaten): Lage {
   return { v: ww || heizt ? tempo : 0, heizV: heizt ? tempo : 0, wwV: ww ? tempo : 0, vl: wasserFarbe(w.vorlauf, r.an ? WARM : AUS), rl: wasserFarbe(w.ruecklauf, r.an ? KALT : AUS), pumpt: heizt };
 }
 const beschreibung = (d: SchemaDaten) => `${d.label}: ${BETRIEB[d.r.betrieb]}${d.kw != null ? `, ${nf(d.kw, 1)} Kilowatt Gas` : ""}, Vorlauf ${grad(d.w.vorlauf)}, Rücklauf ${grad(d.w.ruecklauf)}`;
-const fuehrend = (l: Raum[]) => { const max = Math.max(0, ...l.map((r) => r.ventil ?? 0)), m = l.filter((r) => r.ventil === max); return max >= 5 && m.length === 1 ? m[0].id : null; };
 const SCHRIFT = "'Inter Variable', Helvetica, Arial, sans-serif", ZEILE = 142;
 
 function Breit({ d }: { d: SchemaDaten }) {
@@ -193,16 +193,8 @@ function Schmal({ d }: { d: SchemaDaten }) {
     {d.brennwert && <T x={174} y={466} g={13} neben>{r.kondensatLh ? `${nf(r.kondensatLh, 1)} l/h Kondensat` : ""}</T>}
     {d.mitWw && kasten(4, 180, ww, "Warmwasser", w.warmwasser != null ? grad(w.warmwasser) : ww ? "lädt" : "–", ww ? "wird geladen" : w.warmwasserSoll != null ? `Soll ${nf(w.warmwasserSoll, 0)} °C` : "")}
     {d.mitHeizung && kasten(196, 180, L.heizV > 0, "Heizung", d.raum != null ? grad(d.raum) : L.heizV ? "läuft" : "aus", d.raum != null ? "Räume im Mittel" : "")}
-  </svg>{d.raeume.length > 0 && <RaumKacheln d={d} fliesst={L.heizV > 0} />}</>;
+  </svg>{d.raeume.length > 0 && <RaumKacheln raeume={d.raeume} farbe={wasserFarbe(d.w.vorlauf, WARM)} fliesst={L.heizV > 0} />}</>;
 }
-function RaumKacheln({ d, fliesst }: { d: SchemaDaten; fliesst: boolean }) {
-  const spitze = fuehrend(d.raeume), farbe = wasserFarbe(d.w.vorlauf, WARM);
-  return <div style={{ display: "grid", gap: 8, marginTop: 14, gridTemplateColumns: "repeat(auto-fill, minmax(138px, 1fr))" }}>{d.raeume.map((r) => <div key={r.id} style={{ border: `${r.id === spitze ? 2 : 1}px solid ${r.id === spitze ? "var(--c-aktiv)" : "var(--c-bedienrand)"}`, borderRadius: 10, padding: "8px 10px", overflow: "hidden" }}>
-    <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</div><div style={{ fontSize: "1.35em", fontWeight: 700 }}>{grad(r.ist)}</div>
-    <div className="ui-neben" style={{ display: "flex", justifyContent: "space-between" }}><span>{r.soll != null ? `Soll ${nf(r.soll, 1)}` : ""}</span><span>{r.ventil != null ? `${nf(r.ventil, 0)} %` : ""}</span></div>
-    {r.ventil != null && <div style={{ height: 5, borderRadius: 3, background: "var(--c-keins)", marginTop: 5 }}><div style={{ height: 5, borderRadius: 3, width: `${r.ventil}%`, background: fliesst ? farbe : AUS, transition: "width .8s" }} /></div>}</div>)}</div>;
-}
-
 export function GasheizungSchema({ d }: { d: SchemaDaten }) {
   const { ref, b } = useMasse(); return <div ref={ref}>{b > 0 && (b >= 900 ? <Breit d={d} /> : <Schmal d={d} />)}</div>;
 }

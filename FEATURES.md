@@ -365,7 +365,8 @@ Hardware verifiziert werden.
 - Mehrere Wärmepumpen und Speicher, jedes Gerät für sich und alle Wärmepumpen zusammen
 - Vorschläge für Verbindungen ohne Gerät, auch für abgeschaltete, mit allen zugehörigen Verbindungen
 - Wasserzähler in der Abfrage und im Wärmeschema
-- Räume mit zugeordneten Thermostaten und Fühlern
+- Räume aus der Raumliste, Homematic, Hue und Home Assistant übernehmen, mit Thermostaten, Fühlern und Stellventilen
+- Temperatur, Sollwert und Ventilöffnung je Raum im Wärmeschema und in den Liveansichten von Wärmepumpe und Gasheizung
 - Einzelne Werte aus Home Assistant als Ergänzung zu Geräten mit eigener Anbindung (HeishaMon, HTTP, MQTT)
 - Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Verbindungen bringen Rolle und Gerätetyp mit
 

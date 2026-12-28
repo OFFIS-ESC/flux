@@ -76,6 +76,12 @@ function Ziele({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze }) {
 }
 
 const EINBAU: Teil["art"][] = ["heizstab", "speicher"], STROM: Teil["art"][] = ["waermepumpe", "wwwp", "heizstab", "durchlauferhitzer", "direktheizung", "klima", "lueftung", "pv", "batterie", "wallbox", "verbraucher", "zaehler", "wechselrichter", "bhkw", "wind"];
+// Wer heizt oder kühlt diesen Raum? Gespeichert wird das beim Heizkreis oder Gerät. Wer nur „die Räume“ versorgte, versorgt danach die genannten.
+function Beheizt({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze }) {
+  const l = aktiv(a).filter((x) => ARTEN[x.art].ziele.includes("raum")); if (!l.length) return null;
+  const um = (x: Teil, an: boolean) => setze((n) => aendere(n, x.id, { ziele: an ? [...(x.art === "lueftung" ? x.ziele : x.ziele.filter((z) => z.zu !== RAEUME)), { zu: t.id }] : x.ziele.filter((z) => z.zu !== t.id) }));
+  return (<><h4 className="ui-zwischentitel">Wer heizt, kühlt oder lüftet diesen Raum?</h4>{l.map((x) => <div key={x.id} className="an-ziel"><Haken an={x.ziele.some((z) => z.zu === t.id)} label={x.name} onChange={(an) => um(x, an)} /></div>)}</>);
+}
 // Ein Zwischenzähler misst Geräte, die am Hausnetz hängen. Gespeichert wird das beim Gerät, wie unter „Strom wird gezählt von“.
 function GezaehlteGeraete({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze }) {
   const l = aktiv(a).filter((x) => x.id !== t.id && STROM.includes(x.art) && x.id !== t.hinter); if (!l.length) return null;
@@ -93,6 +99,7 @@ export function TeilFormular({ a, t, setze, quellen, onWeg }: { a: Anlage; t: Te
     <Angaben liste={felder(t)} werte={t.werte} onChange={(werte) => set({ werte })} />
     {t.art === "speicher" && <SpeicherFormular a={a} t={t} setze={setze} />}
     <Ziele a={a} t={t} setze={setze} />
+    {t.art === "raum" && <Beheizt a={a} t={t} setze={setze} />}
     {t.art === "zaehler" && <GezaehlteGeraete a={a} t={t} setze={setze} />}
     <details className="qu-mehr"><summary>Weitere Angaben</summary><Formular>
       {EINBAU.includes(t.art) && wps.length > 0 && <WahlFeld label="Eingebaut in" wert={t.eingebautIn ?? ""} optionen={[["", "eigenständig"], ...wps.map((x) => [x.id, `Innengerät von ${x.name}`] as [string, string])]} onChange={(v) => verweis("eingebautIn", v)} />}

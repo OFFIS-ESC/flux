@@ -8,7 +8,7 @@
 import { RAEUME, teil, type Anlage, type Teil } from "./modell.js";
 import type { Bild, Kante, Knoten } from "./schema.js";
 
-export interface TeilLive { an: boolean | null; w?: number; ww?: boolean | null; wert?: string; schaetzung?: true; neben?: string[] }
+export interface TeilLive { an: boolean | null; w?: number; ww?: boolean | null; wert?: string; schaetzung?: true; neben?: string[]; raum?: { ist: number | null; soll: number | null; ventil: number | null } }
 export interface Live { teile: Record<string, TeilLive>; aussen: number | null; raum: number | null }
 export type Fluss = 1 | -1 | 0 | null; // vorwärts, rückwärts, ruht, unbekannt
 export interface KnotenLive { an: boolean | null; wert: string; neben: string[] }

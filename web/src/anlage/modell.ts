@@ -219,6 +219,12 @@ export function ohne(a: Anlage, id: string): Anlage {
 }
 export const aendere = (a: Anlage, id: string, p: Partial<Teil>): Anlage => ({ ...a, teile: a.teile.map((t) => (t.id === id ? { ...t, ...p } : t)) });
 
+// Einen Raum aufnehmen. Gibt es genau einen Heizkreis, hängt er daran, sonst fragt FLUX nach.
+export function raumDazu(a: Anlage, name: string, fuehler: string[] = []): Anlage {
+  const n = neuesTeil(a, "raum", name, {}, fuehler.length ? { fuehler } : {}), k = aktiv(a).filter((t) => t.art === "heizkreis"), m = mit(a, n);
+  return k.length === 1 ? aendere(m, k[0].id, { ziele: [...k[0].ziele, { zu: n.id }] }) : m;
+}
+
 // Bilder zur Speicherauswahl. Jedes steht für Anschlüsse, die sich danach einzeln ändern lassen.
 export interface SpeicherBild { v: string; l: string; werte: Record<string, Wert>; anschluesse: Array<Omit<Anschluss, "id">> }
 export const SPEICHERBILDER: SpeicherBild[] = [

@@ -2,6 +2,15 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v788
+
+- Anlage: Neuer Schritt „Räume“. Zur Wahl stehen deine Raumliste und die Räume aus Homematic, Hue und Home Assistant, Thermostate und Fühler kommen gleich mit
+- Liveansicht der Wärmepumpe zeigt jetzt auch die Räume mit Temperatur, Sollwert und Ventilöffnung, wie schon die Gasheizung. Im Wärmeschema stehen sie ebenso
+- Fühler von Hue-Bewegungsmeldern, Klimaanlagen und Luftsensoren im Haus lassen sich Räumen zuordnen
+- Stellventile am Verteiler einer Fußbodenheizung zählen zum Raum, dem sie in der Zentrale zugeordnet sind
+- Größe und helle oder dunkle Ansicht stehen nur noch unter „Visualisierung“, erreichbar für alle Nutzer
+- Behoben: Bei Homematic IP mit HCU wurden gleiche Thermostate aus verschiedenen Räumen zu einem Raum zusammengefasst, mit gemittelter Temperatur
+
 ## v787
 
 - Menü am Rechner kompakter: schmaler, engere Zeilen, die Auswahl für Größe und Ansicht ist eingeklappt

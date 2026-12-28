@@ -30,7 +30,7 @@ export const darf = (stufe: Stufe, extra?: Extra, wer = ich): boolean => RANG[we
 const V: [Stufe] = ["verwalten"];
 const SEITEN: Record<string, [Stufe, Extra?]> = {
   energysharing: V, "wp-steuerung": ["bedienen"], "waermepumpe-steuerung": ["bedienen"], kameras: ["ansehen", "kameras"], zugangskontrolle: V, smgw: V, energiekosten: V, wassertarif: V, brennstofftarif: V, einrichtung: V, anlage: V, quellen: V, pvanlagen: V, senken: V, eebus: V, homeassistant: V,
-  lastprofile: V, erzeugerprofile: V, visualisierung: V, importexport: V, datenverwaltung: V, benachrichtigungen: V, automatisierung: V, debug: V, "hilfe-api": V, "hilfe-konfiguration": V,
+  lastprofile: V, erzeugerprofile: V, importexport: V, datenverwaltung: V, benachrichtigungen: V, automatisierung: V, debug: V, "hilfe-api": V, "hilfe-konfiguration": V,
 };
 export const darfSeite = (id: string, wer = ich): boolean => { const s = SEITEN[id]; return !s || darf(s[0], s[1], wer); };
 

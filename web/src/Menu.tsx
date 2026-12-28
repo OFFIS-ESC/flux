@@ -6,7 +6,6 @@ import { OffisLogo } from "./OffisLogo";
 import { FluxLogo } from "./FluxLogo";
 import { useUpdate, useVersion } from "./useVersion";
 import { BottomNav } from "./BottomNav";
-import { DesignWahl, GroessenWahl } from "./ui/Bausteine";
 import markeUrl from "./flux-marke.png";
 import { darfSeite, useIch } from "./rechte";
 import { useAusstattung } from "./haus";
@@ -331,7 +330,6 @@ export function Menu({
           {ITEMS.map((it) => renderNode(it, 0))}
         </div>
 
-        <details className="sidebar-groesse"><summary>Darstellung auf diesem Gerät</summary><GroessenWahl /><DesignWahl /></details>
         {update?.verfuegbar && ich.stufe === "verwalten" && <a className="sidebar-update" href="#/hilfe-ueber" onClick={(e) => { e.preventDefault(); go("hilfe-ueber"); }}>Version {update.neueste} ist verfügbar</a>}
         {ich.name && <a className="sidebar-ich" href="#/zugriff" onClick={(e) => { e.preventDefault(); go("zugriff"); }}>Angemeldet als {ich.name}</a>}
         <div className="sidebar-footer">

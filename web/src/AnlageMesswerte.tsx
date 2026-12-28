@@ -60,12 +60,12 @@ function Zuordnen({ a, t, b, d, s, onZu }: { a: Anlage; t: Teil; b: Belegung; d:
 
 // Räume bekommen ihre Werte nicht aus einer eigenen Verbindung, sondern von Thermostaten und Fühlern der Zentralen.
 interface Fuehler { id: string; name: string; raum: string; ist: number | null; regelt: boolean }
-function RaumFuehler({ t, s }: { t: Teil; s: AnlageStand }) {
+export function RaumFuehler({ t, s }: { t: Teil; s: AnlageStand }) {
   const [l, setL] = useState<Fuehler[] | null>(null); useEffect(() => { fetch("api/anlage/fuehler").then((r) => r.json()).then((j) => setL(j.geraete ?? [])).catch(() => setL([])); }, []);
   const da = t.fuehler ?? [], setze = (fuehler: string[]) => s.setze((x) => aendere(x, t.id, { fuehler })), name = (f: Fuehler) => `${f.name}${f.raum && f.raum !== f.name ? `, ${f.raum}` : ""}${f.ist != null ? ` (${text(f.ist, "°C")})` : ""}`;
   return (<div className="an-messwerte"><h4 className="ui-zwischentitel">Thermostate und Fühler</h4>
     {da.map((id) => { const f = l?.find((x) => x.id === id); return <div key={id} className="ui-wahlzeile"><span>{f ? name(f) : l ? "Gerät nicht gefunden" : "…"}</span><button type="button" className="ui-btn" onClick={() => setze(da.filter((x) => x !== id))}>Entfernen</button></div>; })}
-    {l && !l.length ? <p className="ui-neben">Es gibt noch keine Zentrale mit Thermostaten oder Fühlern. Lege sie unter <a href="#/quellen">Verbindungen</a> mit der Rolle „Haustechnik“ an.</p> : <select className="ui-auswahl ui-abstand" aria-label={`Gerät für ${t.name}`} value="" onChange={(e) => e.target.value && setze([...da, e.target.value])}><option value="">Gerät zuordnen …</option>{(l ?? []).filter((f) => !da.includes(f.id)).map((f) => <option key={f.id} value={f.id}>{name(f)}</option>)}</select>}</div>);
+    {l && !l.length ? <p className="ui-neben">Es gibt noch keine Geräte, die eine Raumtemperatur melden. Lege zum Beispiel eine Zentrale unter <a href="#/quellen">Verbindungen</a> an.</p> : <select className="ui-auswahl ui-abstand" aria-label={`Gerät für ${t.name}`} value="" onChange={(e) => e.target.value && setze([...da, e.target.value])}><option value="">Gerät zuordnen …</option>{(l ?? []).filter((f) => !da.includes(f.id)).map((f) => <option key={f.id} value={f.id}>{name(f)}</option>)}</select>}</div>);
 }
 
 export function Messwerte(p: { a: Anlage; t: Teil; d: Messdaten; s: AnlageStand }) { return p.t.art === "raum" ? <RaumFuehler t={p.t} s={p.s} /> : <Geraetewerte {...p} />; }

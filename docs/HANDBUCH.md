@@ -621,7 +621,15 @@ Beispiel der Vorlauf bei einer Wärmepumpe mit HeishaMon. Der ergänzte Wert geh
 Geräts springt nicht ein. In der Verbindung steht er unter *Ergänzt aus Home Assistant*. Den Strom misst besser ein eigener
 Zähler, dafür legt FLUX eine zweite Verbindung an.
 
-**Räume:** Einem Raum ordnest du Thermostate und Fühler deiner Zentralen zu. Umbenennen in der Zentrale ändert daran nichts.
+**Räume:** Im Schritt *Räume* der Abfrage kreuzt du an, was geheizt oder gekühlt wird. Zur Wahl stehen deine Raumliste und
+die Räume, die Homematic, Hue oder Home Assistant melden. Thermostate und Fühler eines Raums kommen gleich mit, neue Räume
+landen auch in der Raumliste. Gibt es nur einen Heizkreis, hängt der Raum daran, sonst wählst du ihn beim Raum aus. Klappe
+einen Raum auf, um Geräte zu ändern, etwa den Fühler einer Klimaanlage dazuzunehmen. Umbenennen in der Zentrale ändert an
+der Zuordnung nichts.
+
+Temperatur, Sollwert und Ventilöffnung der Räume stehen im Wärmeschema und unter dem Bild der Liveansicht, bei der
+Wärmepumpe wie bei der Gasheizung. Ohne Stellventile fehlt nur die Ventilöffnung. Ein Wandthermostat geht dem Fühler am
+Heizkörper und in anderen Geräten vor.
 
 **Holz:** FLUX rechnet Scheitholz und Hackschnitzel in Kilogramm. Vorgegeben sind 4,2 kWh je Kilogramm für trockenes
 Scheitholz und 3,4 kWh für Hackschnitzel mit etwa 30 % Wasser. Beide Werte und der Nutzungsgrad sind Annahmen und lassen
@@ -658,7 +666,7 @@ sehen dort ein einfaches Bild der Erzeuger, bis die Anlage bestätigt ist.
 Eine Seite steht im Menü, sobald es im Haus etwas Passendes gibt. Dafür zählen eingeschaltete Verbindungen und
 abgeschaltete, deren Gerät laut bestätigter Anlage in Betrieb ist. Schaltest du einen Speicher im Winter ab, bleibt seine
 Seite also stehen. Dazu kommt, was der angemeldete Nutzer sehen darf. Unter *Visualisierung* blendest du Seiten aus oder
-zeigst sie trotzdem an.
+zeigst sie trotzdem an. Dort stellt auch jeder Nutzer helle oder dunkle Ansicht und Größe für sein Gerät ein.
 
 ### Mehrere Wärmepumpen und Speicher
 

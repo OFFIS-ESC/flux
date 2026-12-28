@@ -16,7 +16,7 @@ import { WP_BEDIENEN } from "../rechte.js";
 import { lastRead } from "../poller/messwerte.js";
 import { brennstoffLive, brennstoffZaehler, hauptwert, machtWarmwasser, wwFeld, wwZaehler } from "../brennstoff.js";
 import { waermebilanz } from "../waermebilanz.js";
-import { heizRaeume, raumTemperatur } from "../raeume.js";
+import { hausRaeume, raumTemperatur } from "../raeume.js";
 import { feldMit, mitZweck, zahlMit, type Anzeige } from "../zuordnung.js";
 import { pumpeLeistungW } from "../sources.js";
 import { aggregateWpKpi, backfillWpKpi, wpAuswahl, wpKpiJeTag } from "../wpkpi.js";
@@ -202,6 +202,7 @@ router.get("/api/waermepumpe/flow", (req, res) => {
     hatQuelle: true,
     erreichbar: getLastRead(wp.id) != null,
     serie: wp.heishaSerie ?? "J",
+    raeume: hausRaeume().map(({ geraete: _g, ...r }) => r),
     warmwasser: { kessel: kesselListe(), speicher: tank.da, liter: tank.liter, vollKwh: tank.vollKwh, wpMacht: geraete.some((g) => g.id === wp.id), erzeuger: andere },
     werte: {
       aussen,
@@ -633,7 +634,7 @@ router.get("/api/waerme/live", (_req, res) => {
   const wetter = (db.getWetterStunden(`${tag}T00:00`, `${tag}T${z(jetzt.getHours())}:59`) as any[]).filter((r) => r?.temperature != null).pop();
   let kwh: number | null = null; try { kwh = aktuelleSpeicherWaerme(t.id).kwh; } catch { /* ohne Speicher */ }
   const weitere = speicherListe(quellen).filter((s) => s.id !== t.id).map((s) => { const w = aktuelleSpeicherWaerme(s.id); return { id: s.id, label: s.label, warmwasser: s.warmwasser, oben: w.tankUp, unten: w.tankDown, kwh: w.kwh }; });
-  res.json({ ok: true, kessel, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { label: t.label, oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh } : null, weitereSpeicher: weitere, raeume: heizRaeume().map(({ geraete: _g, ...r }) => r) });
+  res.json({ ok: true, kessel, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { label: t.label, oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh } : null, weitereSpeicher: weitere, raeume: hausRaeume().map(({ geraete: _g, ...r }) => r) });
 });
 router.get("/api/warmwasser/kpi", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;

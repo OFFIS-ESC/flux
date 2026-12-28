@@ -6,16 +6,17 @@ import { Angaben, Ankreuzen, Marke, TeilFormular } from "./AnlageTeile";
 import { AnlagenSchema } from "./AnlagenSchema";
 import { useAnlage, type AnlageStand } from "./anlageStand";
 import { FehlendeWerte, messText, Messwerte, useMessdaten } from "./AnlageMesswerte";
+import { RaeumeSchritt, useRaumVorschlaege } from "./AnlageRaeume";
 import { belegung } from "./anlage/messstellen";
 import { ARTEN, ERZEUGER, GEBAEUDE, KACHELN, VERB, aktiv, konkurrenz, nimmAuf, offen, neuesTeil, plus, pruefe, setzeRang, zielName, type Anlage, type Art, type Bereich, type Teil, type Vorschlag } from "./anlage/modell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 
 // Was steht im Haus, und wie ist es verbunden? Erst ankreuzen, dann Schritt für Schritt verbinden, am Ende bestätigen.
 // Das Schema daneben wächst mit. Jede Änderung ist sofort gespeichert, abbrechen geht jederzeit.
-type Schritt = "da" | "erzeuger" | "speicher" | "verteilung" | "luft" | "strom" | "wasser" | "rang" | "haus" | "pruefen";
-const NAMEN: Record<Schritt, string> = { da: "Geräte", erzeuger: "Erzeuger", speicher: "Speicher", verteilung: "Verteilung", luft: "Lüftung", strom: "Strom", wasser: "Wasser", rang: "Rangfolge", haus: "Haus", pruefen: "Prüfen" };
-const IN: Partial<Record<Schritt, Art[]>> = { erzeuger: ERZEUGER, luft: ["lueftung"], speicher: ["speicher", "frischwasser"], verteilung: ["heizkreis", "zapfstellen", "raum"], strom: ["netz", "zaehler", "smgw", "steuerbox", "pv", "wechselrichter", "batterie", "wind", "wallbox", "fahrzeug"], wasser: ["wasser"] };
-const schritte = (a: Anlage): Schritt[] => (["da", "erzeuger", "speicher", "verteilung", "luft", "strom", "wasser", "rang", "haus", "pruefen"] as Schritt[]).filter((s) => (s === "rang" ? konkurrenz(a).length > 0 : !IN[s] || a.teile.some((t) => IN[s]!.includes(t.art))));
+type Schritt = "da" | "erzeuger" | "speicher" | "verteilung" | "raeume" | "luft" | "strom" | "wasser" | "rang" | "haus" | "pruefen";
+const NAMEN: Record<Schritt, string> = { da: "Geräte", erzeuger: "Erzeuger", speicher: "Speicher", verteilung: "Verteilung", raeume: "Räume", luft: "Lüftung", strom: "Strom", wasser: "Wasser", rang: "Rangfolge", haus: "Haus", pruefen: "Prüfen" };
+const IN: Partial<Record<Schritt, Art[]>> = { erzeuger: ERZEUGER, luft: ["lueftung"], speicher: ["speicher", "frischwasser"], verteilung: ["heizkreis", "zapfstellen"], strom: ["netz", "zaehler", "smgw", "steuerbox", "pv", "wechselrichter", "batterie", "wind", "wallbox", "fahrzeug"], wasser: ["wasser"] };
+const schritte = (a: Anlage): Schritt[] => (["da", "erzeuger", "speicher", "verteilung", "raeume", "luft", "strom", "wasser", "rang", "haus", "pruefen"] as Schritt[]).filter((s) => (s === "rang" ? konkurrenz(a).length > 0 : s === "raeume" ? a.teile.some((t) => t.art === "raum" || t.art === "heizkreis" || ERZEUGER.includes(t.art)) : !IN[s] || a.teile.some((t) => IN[s]!.includes(t.art))));
 const GRUPPEN: Array<[string, Bereich[]]> = [["Heizen und Warmwasser", ["Heizen", "Warmwasser", "Verteilung"]], ["Kühlen und Lüften", ["Kühlen und Lüften"]], ["Strom und Laden", ["Strom", "Laden"]], ["Wasser und Umgebung", ["Wasser und Umgebung"]]];
 
 export function AnlagePage() {
@@ -28,7 +29,7 @@ export function AnlagePage() {
     <Seite titel="Anlage" info={info} aktionen={a && <><span className="ui-neben an-status" role="status">{s.status === "speichert" ? "Wird gespeichert …" : s.status === "gespeichert" ? "Gespeichert" : ""}</span>{schritt ? !leer && <button type="button" className="ui-btn" onClick={() => geh(null)}>Zur Übersicht</button> : <button type="button" className={`ui-btn${a.bestaetigt ? "" : " haupt"}`} onClick={() => geh("da")}>{a.bestaetigt ? "Abfrage öffnen" : "Schritt für Schritt prüfen"}</button>}</>}>
       {s.fehler && <Hinweisbox art="fehler">Die Anlage konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={s.lade}>Erneut versuchen</button></Hinweisbox>}
       {s.status === "fehler" && <Hinweisbox art="fehler">Die letzte Änderung ist nicht gespeichert. <button type="button" className="ui-btn" onClick={() => s.setze((x) => ({ ...x }))}>Noch einmal speichern</button></Hinweisbox>}
-      {!a ? !s.fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : schritt ? <Abfrage s={s} a={a} schritt={schritt} geh={geh} gewaehlt={gewaehlt} setGewaehlt={setGewaehlt} bestaetige={bestaetige} /> : <Uebersicht s={s} a={a} gewaehlt={gewaehlt} setGewaehlt={setGewaehlt} bestaetige={bestaetige} />}
+      {!a ? !s.fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : schritt ? <Abfrage s={s} a={a} schritt={schritt} geh={geh} gewaehlt={gewaehlt} setGewaehlt={setGewaehlt} bestaetige={bestaetige} /> : <Uebersicht s={s} a={a} gewaehlt={gewaehlt} setGewaehlt={setGewaehlt} bestaetige={bestaetige} geh={geh} />}
       <Meldung m={m} onZu={zu} />
     </Seite>
   );
@@ -53,12 +54,19 @@ function Neue({ s, a }: { s: AnlageStand; a: Anlage }) {
 interface Teilen { s: AnlageStand; a: Anlage; gewaehlt: string | null; setGewaehlt: (id: string | null) => void; bestaetige: () => void }
 const zeige = (id: string) => setTimeout(() => document.getElementById(`teil-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
 
-function Uebersicht({ s, a, gewaehlt, setGewaehlt, bestaetige }: Teilen) {
+// Räume mit Messwerten, die noch nicht in der Anlage stehen.
+function RaeumeHinweis({ a, geh }: { a: Anlage; geh: (n: Schritt | null) => void }) {
+  const n = useRaumVorschlaege(a).offen.filter((r) => r.geraete.length).length; if (!n || !schritte(a).includes("raeume")) return null;
+  return <Karte titel="Räume"><div className="ui-wahlzeile"><div>{n === 1 ? "Für einen weiteren Raum" : `Für ${n}${a.teile.some((t) => t.art === "raum") ? " weitere" : ""} Räume`} kennt FLUX Temperaturen.<div className="ui-neben">Übernommen erscheinen sie im Wärmeschema und in der Liveansicht.</div></div><button type="button" className="ui-btn haupt" onClick={() => geh("raeume")}>Räume auswählen</button></div></Karte>;
+}
+
+function Uebersicht({ s, a, gewaehlt, setGewaehlt, bestaetige, geh }: Teilen & { geh: (n: Schritt | null) => void }) {
   const d = useMessdaten(), waehle = (id: string) => { setGewaehlt(id); zeige(id); }, befunde = pruefe(a), fehler = befunde.some((b) => b.art === "fehler"), luecken = offen(a);
   return (<>
     {!a.bestaetigt && <Hinweisbox>{!s.gespeichert ? "Diesen Entwurf hat FLUX aus Rollen, Gerätetypen und Einstellungen deiner Quellen abgeleitet. Verbindungen, Wärmetauscher und Heizkreise kennt FLUX nicht, ergänze sie bitte." : "Die Anlage ist noch nicht bestätigt."} {fehler ? "Bestätigen kannst du sie, sobald die Punkte mit „Passt nicht“ behoben sind." : <button type="button" className="ui-btn" onClick={bestaetige}>So bestätigen</button>}</Hinweisbox>}
     <AnlagenSchema a={a} gewaehlt={gewaehlt} onWahl={waehle} />
     <Neue s={s} a={a} />
+    <RaeumeHinweis a={a} geh={geh} />
     <Befunde a={a} onWahl={waehle} />
     <FehlendeWerte a={a} d={d} onWahl={waehle} />
     {luecken.length > 0 && <Karte titel="Offene Angaben" zusatz={String(luecken.length)} info={<p>Diese Angaben braucht FLUX später für Auswertungen und Darstellung. Du kannst sie jederzeit nachtragen.</p>}>{luecken.map(({ teil: t, feld, unbekannt }) => <div key={t.id + feld.k} className="ui-posten an-befund"><div>{t.name}: {feld.l.replace(/\?$/, "")}{unbekannt && <span className="ui-neben">, bisher unbekannt</span>}</div><button type="button" className="ui-btn" onClick={() => waehle(t.id)}>Bearbeiten</button></div>)}</Karte>}
@@ -78,13 +86,14 @@ function Hinzufuegen({ s, arten, onNeu }: { s: AnlageStand; arten: Art[]; onNeu?
 
 function Abfrage({ s, a, schritt, geh, gewaehlt, setGewaehlt, bestaetige }: Teilen & { schritt: Schritt; geh: (n: Schritt | null) => void }) {
   const l = schritte(a), i = Math.max(0, l.indexOf(schritt)), hier = l[i], teile = IN[hier] ? a.teile.filter((t) => IN[hier]!.includes(t.art) && t.status !== "stillgelegt") : [], fehler = pruefe(a).some((b) => b.art === "fehler");
-  const waehle = (id: string) => { const t = a.teile.find((x) => x.id === id), ziel = t && l.find((x) => IN[x]?.includes(t.art)); if (ziel && ziel !== hier) geh(ziel); setGewaehlt(id); zeige(id); };
+  const waehle = (id: string) => { const t = a.teile.find((x) => x.id === id), ziel = t && (t.art === "raum" ? "raeume" as Schritt : l.find((x) => IN[x]?.includes(t.art))); if (ziel && ziel !== hier) geh(ziel); setGewaehlt(id); zeige(id); };
   return (<div className="er">
     <ol className="er-schritte" aria-label="Schritte">{l.map((x, n) => <li key={x} className={n === i ? "jetzt" : n < i ? "war" : ""}><button type="button" aria-current={n === i ? "step" : undefined} onClick={() => geh(x)}><b>{n + 1}</b><span>{NAMEN[x]}</span></button></li>)}</ol>
     {hier === "da" && <Karte titel="Was gibt es bei dir?" info={<p>Kreuze an, was im Haus steht, auch wenn FLUX es noch nicht messen kann. Mit Plus trägst du weitere Geräte derselben Art ein.</p>}><Ankreuzen a={a} setze={s.setze} /></Karte>}
     {hier !== "da" && hier !== "haus" && <AnlagenSchema a={a} gewaehlt={gewaehlt} onWahl={waehle} />}
     {IN[hier] && <>{teile.map((t) => <div key={t.id} id={`teil-${t.id}`}><Karte titel={t.name} zusatz={t.name === ARTEN[t.art].l ? undefined : ARTEN[t.art].l} rechts={<Marken t={t} />} className={gewaehlt === t.id ? "an-gewaehlt" : ""}><TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} /></Karte></div>)}
       <Hinzufuegen s={s} arten={IN[hier]!} onNeu={(id) => { setGewaehlt(id); zeige(id); }} /><Befunde a={a} nurTeile={new Set(teile.map((t) => t.id))} /></>}
+    {hier === "raeume" && <RaeumeSchritt s={s} a={a} />}
     {hier === "rang" && konkurrenz(a).map((k) => { const folge = k.von.map((t) => t.id), gesetzt = k.von.every((t) => t.ziele.find((z) => z.zu === k.zu)?.rang != null), tausche = (n: number, d: number) => { const f = [...folge]; [f[n], f[n + d]] = [f[n + d], f[n]]; s.setze((x) => setzeRang(x, k.zu, f)); }; return (
       <Karte key={k.zu} titel={`Wer versorgt „${zielName(a, k.zu)}“ zuerst?`} info={<p>Oben steht, was bevorzugt läuft. Was darunter steht, springt ein, wenn es nicht reicht.</p>}>{k.von.map((t, n) => <div key={t.id} className="ui-wahlzeile"><div><b>{n + 1}.</b> {t.name}</div><div className="ui-reihe"><button type="button" className="ui-btn ui-btn-quad" aria-label={`${t.name} nach oben`} disabled={!n} onClick={() => tausche(n, -1)}>↑</button><button type="button" className="ui-btn ui-btn-quad" aria-label={`${t.name} nach unten`} disabled={n === k.von.length - 1} onClick={() => tausche(n, 1)}>↓</button></div></div>)}
         {!gesetzt && <button type="button" className="ui-btn haupt ui-abstand" onClick={() => s.setze((x) => setzeRang(x, k.zu, folge))}>Diese Reihenfolge stimmt</button>}</Karte>); })}

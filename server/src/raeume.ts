@@ -5,6 +5,11 @@
 // Home Assistant kommen, spielt hier keine Rolle mehr.
 import { getAllHubSubDevices, type HubSubDevice } from "./ccu.js";
 import { getAllAirStates } from "./airsensor.js";
+import { bestaetigt } from "./anlage/stand.js";
+import { aktiv as aktiveTeile } from "./anlage/modell.js";
+import * as db from "./db.js";
+import { getAllHueSubDevices } from "./hue.js";
+import { getAllAcStates } from "./mitsubishiac.js";
 import { getSources } from "./poller.js";
 
 export interface HeizRaum { id: string; name: string; ist: number | null; soll: number | null; ventil: number | null; geraete?: string[] }
@@ -12,7 +17,8 @@ const mittel = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.len
 
 // Ein Thermostat oder Fühler einer Zentrale. Mehrere Datenpunkte gehören zu einem Gerät. Gemerkt wird die Kennung eines
 // Datenpunkts, denn sie bleibt gleich, wenn jemand Gerät oder Raum umbenennt.
-export interface RaumGeraet { id: string; punkte: string[]; name: string; raum: string; ist: number[]; soll: number[]; ventil: number[]; regelt: boolean }
+export interface RaumGeraet { id: string; punkte: string[]; name: string; raum: string; ist: number[]; soll: number[]; ventil: number[]; regelt: boolean; nebenbei?: boolean; aussen?: boolean }
+// `nebenbei`: misst die Raumtemperatur nur mit, etwa ein Bewegungsmelder oder das Innengerät einer Klimaanlage.
 const kennung = (d: HubSubDevice & { sourceId: string }) => `${d.sourceId}|${d.geraetId ?? `${d.channelId}|${d.name}`}`;
 export function raumGeraete(): RaumGeraet[] {
   const aktiv = new Set(getSources().filter((s) => s.role === "ccuHub" && s.enabled !== false).map((s) => s.id));
@@ -25,18 +31,44 @@ export function raumGeraete(): RaumGeraet[] {
     if (typeof d.wert !== "number" || !Number.isFinite(d.wert)) continue;
     if (d.kind === "temperature") { if (d.wert > 0 && d.wert < 45) g.ist.push(d.wert); } else if (d.kind === "climate") g.soll.push(d.wert); else g.ventil.push(ventilProzent(d));
   }
-  return [...geraete.values()];
+  // Außen sind Fühler, die bei ihrer Zentrale so eingetragen sind.
+  const orte = new Map(getSources().filter((s) => s.role === "ccuHub").map((s) => [s.id, s.sensorOrt ?? {}])); for (const g of geraete.values()) if (g.punkte.some((p) => { const i = p.indexOf("|"); return orte.get(p.slice(0, i))?.[p.slice(i + 1)] === "aussen"; })) g.aussen = true;
+  return [...geraete.values(), ...weitereFuehler()];
 }
-// Ein Wandthermostat misst besser als der Fühler am Heizkörper, deshalb hat es Vorrang.
-const fasse = (l: RaumGeraet[]) => { const wand = l.filter((g) => !g.ventil.length && g.ist.length), alle = (f: "ist" | "soll" | "ventil", x = l) => x.flatMap((g) => g[f]); return { ist: rund(mittel(alle("ist", wand.length ? wand : l)), 1), soll: rund(mittel(alle("soll")), 1), ventil: rund(mittel(alle("ventil"))) }; };
+// Andere Geräte, die eine Raumtemperatur melden. Sie zählen nur, wo der Nutzer sie einem Raum zuordnet.
+function weitereFuehler(): RaumGeraet[] {
+  const an = new Map(getSources().filter((s) => s.enabled !== false).map((s) => [s.id, s])), gut = (x: unknown): number[] => (typeof x === "number" && x > 0 && x < 45 ? [x] : []), neu = (id: string, name: string, raum: string | undefined, ist: number[]): RaumGeraet => ({ id, punkte: [id], name, raum: raum?.trim() ?? "", ist, soll: [], ventil: [], regelt: false, nebenbei: true });
+  return [
+    ...getAllHueSubDevices().filter((d) => an.has(d.sourceId) && d.kind === "temperature").map((d) => neu(`${d.sourceId}|${d.serviceId}`, d.name, d.room, d.unreachable ? [] : gut(d.temperature))),
+    ...getAllAcStates().filter((s) => an.has(s.sourceId)).map((s) => neu(`${s.sourceId}|raum`, an.get(s.sourceId)!.label, an.get(s.sourceId)!.room, s.ok ? gut(s.roomTemp) : [])),
+    ...getAllAirStates().filter((s) => an.get(s.sourceId)?.luftOrt === "innen").map((s) => neu(`${s.sourceId}|raum`, an.get(s.sourceId)!.label, an.get(s.sourceId)!.room, gut(s.temperature))),
+  ];
+}
+// Ein Wandthermostat misst besser als der Fühler am Heizkörper oder in einem anderen Gerät, deshalb hat es Vorrang.
+const fasse = (l: RaumGeraet[]) => { const wand = l.filter((g) => !g.ventil.length && !g.nebenbei && g.ist.length), alle = (f: "ist" | "soll" | "ventil", x = l) => x.flatMap((g) => g[f]); return { ist: rund(mittel(alle("ist", wand.length ? wand : l)), 1), soll: rund(mittel(alle("soll")), 1), ventil: rund(mittel(alle("ventil"))) }; };
 export function heizRaeume(): HeizRaum[] {
   const raeume = new Map<string, RaumGeraet[]>();
-  for (const g of raumGeraete()) if (g.regelt) raeume.set(g.raum.toLowerCase(), [...(raeume.get(g.raum.toLowerCase()) ?? []), g]);
+  const alle = raumGeraete(); for (const g of alle) if (g.regelt) raeume.set(g.raum.toLowerCase(), [...(raeume.get(g.raum.toLowerCase()) ?? []), g]);
+  // Stellventile ohne eigenen Sollwert, etwa am Verteiler einer Fußbodenheizung, gehören zum Thermostat im selben Raum der Zentrale.
+  for (const g of alle) if (!g.regelt && g.ventil.length) raeume.get(g.raum.toLowerCase())?.push(g);
   return [...raeume].map(([id, l]) => ({ id, name: l[0].raum, ...fasse(l), geraete: l.map((g) => g.id) }))
     .sort((a, b) => a.name.localeCompare(b.name, "de"));
 }
 // Werte eines Raums aus den Geräten, die der Nutzer ihm im Anlagenmodell zugeordnet hat.
 export function raumWerte(ids: string[], alle = raumGeraete()): { ist: number | null; soll: number | null; ventil: number | null } { return fasse(alle.filter((g) => g.punkte.some((p) => ids.includes(p)))); }
+// Räume für die Anzeige: die aus der bestätigten Anlage, sonst die mit Thermostat.
+export function hausRaeume(): HeizRaum[] {
+  const l = aktiveTeile(bestaetigt() ?? { teile: [] } as any).filter((t) => t.art === "raum" && t.status === "betrieb"), alle = l.length ? raumGeraete() : []; if (!l.length) return heizRaeume();
+  return l.map((t) => ({ id: t.id, name: t.name, ...raumWerte(t.fuehler ?? [], alle) })).sort((a, b) => a.name.localeCompare(b.name, "de"));
+}
+// Was FLUX an Räumen kennt, als Auswahl für die Anlage: die eigene Raumliste und die Räume der Zentralen. Gleiche Namen
+// stehen zusammen, übernommen wird erst, was der Nutzer ankreuzt.
+export interface RaumVorschlag { name: string; geraete: string[]; ist: number | null; soll: number | null; ventil: number | null }
+export function raumVorschlaege(): RaumVorschlag[] {
+  const m = new Map<string, { name: string; g: RaumGeraet[] }>(); for (const n of db.loadRooms()) if (n.trim()) m.set(n.trim().toLowerCase(), { name: n.trim(), g: [] });
+  for (const g of raumGeraete()) { if (g.aussen || !g.raum || !(g.ist.length || g.regelt || g.ventil.length) || (g.raum === g.name && !g.regelt)) continue; const k = g.raum.toLowerCase(), x = m.get(k) ?? { name: g.raum, g: [] }; m.set(k, x); x.g.push(g); }
+  return [...m.values()].map(({ name, g }) => ({ name, geraete: g.map((x) => x.id), ...fasse(g) }));
+}
 // Die CCU3 meldet die Öffnung von 0 bis 1, alle anderen in Prozent.
 const ventilProzent = (d: HubSubDevice) => Math.min(100, Math.max(0, Number(d.wert) * (d.einheit === "%" ? 1 : 100)));
 
