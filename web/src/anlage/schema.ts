@@ -7,7 +7,7 @@
 import { ARTEN, ENERGIE, ERZEUGER, RAEUME, aktiv, anschlussName, brauchtAnschluss, energien, felder, freieAnschluesse, gesteuert, MESSEN, wertText, type Anlage, type Art, type Teil } from "./modell.js";
 
 export interface Port { id: string; l: string; art: "belegt" | "frei" | "fehlt" }
-export interface Knoten { id: string; teil?: string; titel: string; unter: string; spalte: number; ports?: Port[]; geplant: boolean; energie?: string; marke?: string; x: number; y: number; w: number; h: number }
+export interface Knoten { id: string; teil?: string; teile?: string[]; titel: string; unter: string; spalte: number; ports?: Port[]; geplant: boolean; energie?: string; marke?: string; x: number; y: number; w: number; h: number }
 export interface Kante { von: string; zu: string; farbe: string; port?: string; geplant: boolean; beide?: boolean; d: string }
 export interface Bild { w: number; h: number; knoten: Knoten[]; kanten: Kante[]; spalten: Array<{ x: number; l: string }> }
 
@@ -26,7 +26,7 @@ function gruppiere(l: Teil[]): Map<string, Teil[]> {
   const m = new Map<string, Teil[]>(); for (const t of l) { const k = `${t.art}|${t.status}|${t.hinter ?? ""}|${t.ziele.map((z) => z.zu).sort().join()}|${l.some((x) => x.ziele.some((z) => z.zu === t.id)) ? t.id : ""}`; m.set(k, [...(m.get(k) ?? []), t]); }
   const out = new Map<string, Teil[]>(); for (const g of m.values()) if (g.length >= (GRUPPIERT[g[0].art] ?? 99)) out.set(`g_${g[0].id}`, g); else for (const t of g) out.set(t.id, [t]); return out;
 }
-const knoten = (id: string, g: Teil[], stufe: number): K => ({ id, ...(g.length === 1 ? { teil: g[0].id } : {}), titel: g.length === 1 ? g[0].name : `${g.length} ${ARTEN[g[0].art].viele}`, unter: g.length === 1 ? unter(g[0]) : g[0].status === "geplant" ? "geplant" : "", stufe, geplant: g[0].status === "geplant" });
+const knoten = (id: string, g: Teil[], stufe: number): K => ({ id, ...(g.length === 1 ? { teil: g[0].id } : {}), teile: g.map((t) => t.id), titel: g.length === 1 ? g[0].name : `${g.length} ${ARTEN[g[0].art].viele}`, unter: g.length === 1 ? unter(g[0]) : g[0].status === "geplant" ? "geplant" : "", stufe, geplant: g[0].status === "geplant" });
 
 export function waermeBild(a: Anlage): Bild {
   const l = aktiv(a), k: K[] = [], e: L[] = [], SCHEMA: Art[] = [...ERZEUGER, "speicher", "frischwasser", "heizkreis", "lueftung", "zapfstellen", "raum"];

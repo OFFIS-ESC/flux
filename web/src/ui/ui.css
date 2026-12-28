@@ -757,7 +757,7 @@ a.ui-btn { text-decoration: none; }
 .an-bild svg { display: block; width: 100%; height: auto; margin: 0 auto; }
 .an-kasten { cursor: pointer; }
 .an-kasten:hover > rect:first-of-type { fill: var(--c-hauch); }
-.an-kasten:focus-visible { outline: none; }
+.an-kasten:focus { outline: none; }
 .an-kasten:focus-visible > rect:first-of-type { stroke: var(--c-fokus); stroke-width: 3; }
 .an-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 8px; }
 .an-kachel { display: flex; min-height: 48px; border: 1px solid var(--c-rand); border-radius: var(--ui-r); background: var(--c-karte); overflow: hidden; }
@@ -786,3 +786,20 @@ a.ui-btn { text-decoration: none; }
 .an-zuordnen { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 10px 0 8px; }
 .an-zuordnen > .ui-feld, .an-zuordnen > .ui-hinweis { flex: 1 1 100%; }
 .an-zuordnen > .ui-auswahl { max-width: 100%; }
+.an-schmal { display: none; }
+.an-karten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 4px 0 12px; }
+.an-karte { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 10px; border: 1.5px solid var(--c-rand); border-radius: 10px; background: var(--c-karte); color: var(--c-text); font: inherit; text-align: left; overflow-wrap: anywhere; hyphens: auto; }
+button.an-karte { cursor: pointer; }
+.an-karte.laeuft { border-color: var(--c-aktiv); }
+.an-karte.geplant { border-style: dashed; }
+.an-karte-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 6px; }
+.an-karte-wert { font-size: var(--ui-fs-h); font-weight: 700; font-variant-numeric: tabular-nums; }
+.an-hin { font-size: var(--ui-fs-s); color: var(--c-neben); }
+.an-hin i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; opacity: 0.4; }
+.an-hin.laeuft { color: var(--c-text); font-weight: 600; }
+.an-hin.laeuft i { opacity: 1; }
+@keyframes an-fluss { to { stroke-dashoffset: -28; } }
+.an-fluss { animation: an-fluss 1.4s linear infinite; }
+.an-fluss.rueck { animation-direction: reverse; }
+@media (prefers-reduced-motion: reduce) { .an-fluss { animation: none; } }
+@media (max-width: 700px) { .an-schmal { display: block; } .an-breit { display: none; } }

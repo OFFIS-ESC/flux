@@ -857,6 +857,7 @@ export interface FullState {
   initDone: boolean;
   // Aktuell gültiger Strompreis (€/kWh), inkl. zeitabhängiger §14a-Korrektur.
   effektiverStrompreis: number;
+  anlage: boolean; // bestätigtes Anlagenmodell vorhanden
 }
 
 // Konfiguration der §9-Umsetzung (LPP, Einspeisedrosselung).

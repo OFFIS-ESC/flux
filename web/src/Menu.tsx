@@ -32,6 +32,7 @@ export type MenuConfig = MenuConfigNode[];
 export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = new Set()): MenuNode[] {
   // Gruppe „Strom": alles rund um Strombezug, -erzeugung, Speicher und Zähler.
   const stromKinder: MenuNode[] = [
+    { id: "stromschema", label: "Stromschema" },
     { id: "verbraucher", label: "Verbraucher" },
     { id: "stromverbrauch", label: "Stromverbrauch" },
     { id: "stromerzeugung", label: "Stromerzeugung" },
@@ -69,7 +70,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
     { id: "rueckblick", label: "Rückblick" },
     { id: "strom", label: "Strom", children: stromKinder },
     { id: "waermepumpe", label: "Wärme", children: [
-      { id: "wp-energiefluss", label: "Liveansicht" },
+      { id: "waermeschema", label: "Wärmeschema" }, { id: "wp-energiefluss", label: "Liveansicht" },
       { id: "wp-monitoring", label: "Auswertung" }, { id: "wp-messwertverlauf", label: "Tagesverlauf" }, { id: "wp-steuerung", label: "Steuerung" }, { id: "wp-fahrplan", label: "Fahrplan" },
       { id: "waermebilanz", label: "Wärmebilanz" },
       { id: "brennstofftarif", label: "Brennstofftarif" },

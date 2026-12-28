@@ -4,11 +4,19 @@
 // Schnittstelle zum Anlagenmodell.
 
 import { Router } from "express";
-import { anlageStand, speichereAnlage } from "../anlage/speicher.js";
+import { anlageLive } from "../anlage/live.js";
+import { hat, rechteVon } from "../rechte.js";
+import { anlageStand, ladeAnlage, speichereAnlage } from "../anlage/speicher.js";
 import { pruefe } from "../anlage/modell.js";
 
 export const router = Router();
 router.get("/api/anlage", (_req, res) => res.json({ ok: true, ...anlageStand() }));
+// Für die Schemata mit Livewerten. Auch wer nur ansehen darf, sieht sie, aber ohne Kennungen der Verbindungen.
+router.get("/api/anlage/live", (req, res) => {
+  const a = ladeAnlage(); if (!a?.bestaetigt) return void res.json({ ok: true, anlage: null });
+  const l = anlageLive(a); if (!hat(rechteVon(req), "standort")) for (const t of a.teile) if (t.art === "fahrzeug") delete l.teile[t.id]; // wie bei den übrigen Fahrzeugdaten
+  res.json({ ok: true, anlage: { ...a, verworfen: [], teile: a.teile.map(({ quellen: _q, ...t }) => t) }, ...l });
+});
 router.post("/api/anlage", (req, res) => {
   const a = req.body?.anlage; if (!a || !Array.isArray(a.teile)) return void res.status(400).json({ ok: false, error: "Es fehlt das Anlagenmodell." });
   const n = speichereAnlage(a), fehler = pruefe(n).filter((b) => b.art === "fehler");

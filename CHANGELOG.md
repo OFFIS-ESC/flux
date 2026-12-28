@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v782
+
+- Neue Seiten „Wärmeschema“ und „Stromschema“: die ganze Anlage mit aktuellen Werten, Bewegung zeigt, wo gerade etwas fließt und in welche Richtung. Sie erscheinen, sobald die Anlage bestätigt ist
+- Was niemand misst, bleibt blass. Geschätzte Werte tragen ein „≈“
+- Am Handy stehen die Spalten der Schemata untereinander
+- Tippen auf ein Gerät zeigt Einzelheiten und führt zur passenden Auswertung
+
 ## v781
 
 - Anlage: Jedes Gerät zeigt seine Messwerte mit aktuellem Stand und Herkunft, dazu was fehlt und wofür FLUX es braucht

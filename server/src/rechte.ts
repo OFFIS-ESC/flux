@@ -26,7 +26,7 @@ export const rechteVon = (req: object): Rechte => vergeben.get(req) ?? VOLL;
 export const hat = (r: Rechte, e: Extra): boolean => r.stufe === "verwalten" || r.extras.includes(e);
 
 const muster = (l: string): RegExp => new RegExp(`^/api/(${l.trim().split(/\s+/).map((x) => x.replace(/:id/g, "[^/]+").replace(/\*$/, ".*")).join("|")})/?$`, "i");
-const LESEN = muster(`state stream version stoerungen switchable source-links overviewtiles tileorder tilefolders menu menu/expanded rules rules/running rooms
+const LESEN = muster(`anlage/live state stream version stoerungen switchable source-links overviewtiles tileorder tilefolders menu menu/expanded rules rules/running rooms
   hue/devices ccu/devices klima/devices vallox/devices prusa/devices air/devices air/verlauf evcc/devices evcc/sessions fuel/devices fuel/history vehicle/devices
   acspeicher/status acspeicher/modbus-list acspeicher/modbus/control-status dcspeicher/status marstek/status speicherverluste
   history/all viertelstunden spotpreise spotpreise/dates spotpreise/latest boerse/statistik co2/config co2/tag co2/bilanz abrechnung tarifvergleich

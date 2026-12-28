@@ -299,6 +299,7 @@ export interface SourceStatus {
 export interface Stoerung { id: string; stufe: "fehler" | "warnung"; titel: string; folge: string; tun?: string; detail?: string; seite?: string; ereignis?: boolean; seit: number; zuletzt: number; anzahl: number; stumm: boolean }
 export interface BrennstoffLive { id: string; label: string; art: string; einheit: string; kw: number | null; heuteMenge: number | null; heuteKwh: number | null; heuteKosten: number | null; vorrat: number | null; reichweiteTage: number | null }
 export interface FullState {
+  anlage?: boolean; // bestätigtes Anlagenmodell vorhanden
   stoerungen: Stoerung[];
   live: LiveData;
   day: DayData;

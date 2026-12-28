@@ -605,6 +605,17 @@ FLUX trennt zwei Fragen. Unter **Anlage** steht, welche Werte zu welchem Gerät 
 - Unter *Verbindungen* wählst du bei **Gehört zu** das Gerät. Was keinem Gerät zugeordnet ist, steht in einem eigenen
   Abschnitt. In die Bilanz geht es nach seiner Rolle trotzdem ein.
 
+### Wärmeschema und Stromschema
+
+Ist die Anlage bestätigt, stehen unter *Wärme* und *Strom* die Schemata mit aktuellen Werten. Bewegung zeigt, wo gerade
+etwas fließt. Beim Netz und bei Batterien zeigt sie auch die Richtung.
+
+- Blasse Leitungen ruhen, oder FLUX weiß es nicht. Heizt eine Wärmepumpe Räume und Warmwasser, braucht FLUX zum Beispiel
+  den Wert *Warmwasserbetrieb*, *3-Wege-Ventil* oder die *Betriebsart*, um zu wissen, wohin die Wärme geht.
+- Wie viel Warmwasser gezapft wird, misst niemand. Diese Leitung bleibt deshalb immer blass.
+- „≈“ steht vor geschätzten Werten, etwa beim Brennstoff aus der Laufzeit.
+- Beide Seiten sehen auch Nutzer, die nur ansehen dürfen.
+
 ### Bedeutung der Messwerte
 
 FLUX leitet aus Bezeichnungen nichts ab. Was ein Wert ist, wählst du ausdrücklich:

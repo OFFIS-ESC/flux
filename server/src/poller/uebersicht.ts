@@ -134,6 +134,7 @@ export function getState(): FullState {
     date,
     initDone: db.getInitDone(),
     effektiverStrompreis: aktuellerBezugspreis(),
+    anlage: db.getSettingRaw("anlage")?.includes('"bestaetigt":true') === true,
   };
 }
 

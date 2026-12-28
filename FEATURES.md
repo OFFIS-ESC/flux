@@ -358,7 +358,7 @@ Hardware verifiziert werden.
   Solarthermie, Öfen, BHKW, Heizstäbe, Durchlauferhitzer, Warmwasser-, Puffer- und Kombispeicher, Heizkreise,
   Klima, Lüftung (KWL), PV, Batterie, Wallbox, Smart Meter Gateway, Steuerbox (EEBUS oder Schaltkontakte)
 - Verbindungen, Anschlüsse am Speicher und Rangfolge der Erzeuger, mit Prüfung auf Widersprüche
-- Schema für Wärme und Strom, das aus den Angaben entsteht
+- Schema für Wärme und Strom, das aus den Angaben entsteht, als eigene Seiten mit Livewerten und Flussrichtung, am Handy untereinander
 - Bei bestehenden Installationen ein Entwurf aus den Quellen zum Bestätigen
 - Messwerte je Gerät: was gemessen, geschätzt oder offen ist, wofür FLUX den Wert braucht und woher er kommt
 - Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Verbindungen bringen Rolle und Gerätetyp mit

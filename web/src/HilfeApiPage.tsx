@@ -214,6 +214,7 @@ export function HilfeApiPage() {
         title="Konfiguration & Quellen"
         note="Konfigurierte Geräte, Regeln und Programmstruktur (nur lesend)."
         eps={[
+          { path: "/api/anlage/live", desc: "Bestätigte Anlage mit dem aktuellen Zustand jedes Geräts, für die Schemata. „an“ ist null, wenn FLUX es nicht weiß." },
           { path: "/api/anlage", desc: "Anlagenmodell: Geräte im Haus, ihre Verbindungen und offene Angaben. Ohne gespeichertes Modell der Entwurf aus den Quellen." },
           { path: "/api/sources", desc: "Alle konfigurierten Quellen (Zähler, Wechselrichter, Speicher, Verbraucher)." },
           { path: "/api/source-links", desc: "Verknüpfungen zwischen Quellen (z.B. Leistungsquelle einer Anlage)." },

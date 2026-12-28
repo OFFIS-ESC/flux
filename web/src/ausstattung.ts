@@ -8,16 +8,16 @@ import type { FullState } from "./types.js";
 export interface Ausstattung {
   leer: boolean; netz: boolean; pv: boolean; speicher: boolean; verbraucher: boolean; abnehmer: boolean; simuliert: boolean; dynamisch: boolean; senken: boolean;
   wp: boolean; heishamon: boolean; brennstoff: boolean; waerme: boolean; warmwasser: boolean; tank: boolean; wasser: boolean;
-  wallbox: boolean; fahrzeug: boolean; sprit: boolean; kameras: boolean; zutritt: boolean; smgw: boolean; luft: boolean; steuerbar: boolean;
+  wallbox: boolean; fahrzeug: boolean; sprit: boolean; kameras: boolean; zutritt: boolean; smgw: boolean; luft: boolean; steuerbar: boolean; anlage: boolean;
 }
-export function ausstattung(s: Pick<FullState, "sources" | "sinks"> & { settings?: { tarifMode?: string } }): Ausstattung {
+export function ausstattung(s: Pick<FullState, "sources" | "sinks" | "anlage"> & { settings?: { tarifMode?: string } }): Ausstattung {
   const l = (s.sources ?? []).filter((q) => q.enabled), rolle = (...r: string[]) => l.some((q) => r.includes(q.role)), typ = (t: string) => l.some((q) => q.deviceType === t);
   const arten = l.filter((q) => q.role !== "brennstoff").map((q) => wwArt({ id: q.key, label: q.label, deviceType: q.deviceType, wwArt: q.wwArt })).filter((a) => a !== "nein"), wp = typ("heatpump") || arten.includes("wp"), brennstoff = rolle("brennstoff");
   const pv = rolle("pv", "gridEmu") && l.some((q) => q.role === "pv" || q.mitPv), speicher = rolle("acBattery", "dcBattery", "batteryIn", "batteryOut"), wallbox = rolle("evcc"), fahrzeug = wallbox || rolle("pleosVehicle") || typ("car");
   return {
     leer: !l.length, netz: rolle("grid", "gridEmu"), pv, speicher, verbraucher: rolle("consumer", "evcc", "mitsubishiAc"), abnehmer: rolle("grid42c", "grid42cEmu"), simuliert: rolle("gridEmu", "grid42cEmu"), dynamisch: s.settings?.tarifMode === "dyn", senken: speicher || (s.sinks ?? []).length > 0,
     wp, heishamon: l.some((q) => q.heishamon), brennstoff, waerme: brennstoff || arten.length > 0 || wp, warmwasser: arten.length > 0 || rolle("waterTank") || l.some((q) => q.mitWarmwasser), tank: rolle("waterTank"), wasser: rolle("water"),
-    wallbox, fahrzeug, sprit: rolle("fuel"), kameras: rolle("securitySpy"), zutritt: rolle("accessReader"), smgw: rolle("smgw"), luft: rolle("airSensor"),
+    wallbox, fahrzeug, sprit: rolle("fuel"), kameras: rolle("securitySpy"), zutritt: rolle("accessReader"), smgw: rolle("smgw"), luft: rolle("airSensor"), anlage: s.anlage === true,
     steuerbar: wp || fahrzeug || speicher || typ("climate") || rolle("mitsubishiAc"), // Geräte, für die § 14a gelten kann
   };
 }
@@ -29,6 +29,7 @@ export const SEITEN: Record<string, { da: (a: Ausstattung) => boolean; wann: str
   stromerzeugung: { da: (a) => a.pv, wann: "mit einer PV-Anlage" }, boersenstrompreis: { da: (a) => a.netz && (a.dynamisch || a.pv), wann: "mit einem Börsenpreis-Tarif oder einer PV-Anlage" }, marstek: { da: (a) => a.speicher, wann: "mit einem Speicher" },
   energysharing: { da: (a) => a.abnehmer, wann: "mit einer Quelle „Abnehmer nach § 42c“" }, smgw: { da: (a) => a.smgw, wann: "mit einem Smart Meter Gateway" },
   "wp-energiefluss": { da: (a) => a.waerme, wann: "mit einer Heizung" }, "wp-monitoring": { da: (a) => a.wp, wann: "mit einer Wärmepumpe" }, "wp-messwertverlauf": { da: (a) => a.wp, wann: "mit einer Wärmepumpe" }, "wp-steuerung": { da: (a) => a.heishamon, wann: "mit einer Wärmepumpe an HeishaMon" }, "wp-fahrplan": { da: (a) => a.heishamon, wann: "mit einer Wärmepumpe an HeishaMon" },
+  waermeschema: { da: (a) => a.anlage && a.waerme, wann: "sobald deine Anlage bestätigt ist" }, stromschema: { da: (a) => a.anlage && a.netz, wann: "sobald deine Anlage bestätigt ist" },
   waermebilanz: { da: (a) => a.waerme, wann: "mit einer Heizung" }, brennstofftarif: { da: (a) => a.brennstoff, wann: "mit einem Brennstoffzähler" },
   elektroauto: { da: (a) => a.wallbox || a.fahrzeug, wann: "mit einer Wallbox oder einem Elektroauto" }, spritpreise: { da: (a) => a.sprit, wann: "mit einer Quelle „Spritpreise“" }, ladeplaner: { da: (a) => a.fahrzeug, wann: "mit einer Wallbox oder einem Elektroauto" },
   warmwasser: { da: (a) => a.warmwasser, wann: "mit einem Warmwasserspeicher oder Warmwassererzeuger" }, wasserverbrauch: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" }, wassertarif: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" },

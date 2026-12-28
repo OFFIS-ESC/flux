@@ -31,7 +31,7 @@ Es steht in `server/src/demoHaus.ts`.
 | `eebus.ts`, `lpcMonitor.ts`, `lppControl.ts` | Vorgaben des Netzbetreibers |
 | `stoerungen.ts`, `poller/pruefung.ts` | Störungen melden, regelmäßige Prüfung |
 | `zuordnung.ts` | Welcher Messwert was bedeutet (`zweck`). Auswertungen fragen immer danach und nie nach der Bezeichnung eines Felds, einer Quelle oder eines Raums |
-| `anlage/` | Anlagenmodell: Katalog und Prüfregeln (`modell.ts`), Entwurf aus Quellen (`ableiten.ts`), Speichern (`speicher.ts`). `modell.ts` liegt byte-gleich in `web/src/anlage`, ein Test prüft das. Sonderfälle kommen als Baustein oder Feld in den Katalog, nie als eigenes Schema |
+| `anlage/` | Anlagenmodell: Katalog und Prüfregeln (`modell.ts`), Entwurf aus Quellen (`ableiten.ts`), Speichern (`speicher.ts`), Zustand der Geräte (`live.ts`). Flussrichtungen rechnet `web/src/anlage/fluss.ts`, Unbekanntes bleibt dort `null`. `modell.ts` liegt byte-gleich in `web/src/anlage`, ein Test prüft das. Sonderfälle kommen als Baustein oder Feld in den Katalog, nie als eigenes Schema |
 | `web/src/anlage/messstellen.ts` | Welche Werte ein Gerät hat und aus welcher Verbindung sie kommen. Speichert nichts Eigenes, sondern schreibt Rolle, Größe und `zweck` an die Quelle |
 | `raeume.ts` | Räume, Raumtemperatur und Außenluft aus den Fühlern der Zentralen |
 | `homeassistant.ts`, `homeassistant/` | Werte an Home Assistant senden, Geräte von dort nutzen (`eingang.ts`), Befehle von dort (`bedienung.ts`), Betrieb als App (`app.ts`, Vorlage in `homeassistant-app/`) |
