@@ -1,3 +1,10 @@
+## 790
+
+- Liveansicht im gleichen Stil für alle Heizungen: Gas, Flüssiggas, Öl, Pellets, Scheitholz, Hackschnitzel, Fernwärme und BHKW, wie bei der Wärmepumpe mit dem ganzen Haus
+- Speicher, Kombitherme, Solarthermie, Heizstab, Puffer, Fußbodenheizung oder Heizkörper und Räume lassen sich mit jedem Wärmeerzeuger kombinieren. Gezeichnet wird, was unter „Anlage“ steht
+- Das Detailbild gibt es für jeden Kessel und Fernwärmeanschluss, dem Vorlauf, Rücklauf oder Modulation zugeordnet ist, bisher nur bei Gas
+- Vorführung mit Baukasten: Wärmeerzeuger und Haus frei zusammenstellen. Den ganzen Tag im Zeitraffer gibt es weiterhin für die Gasheizung
+
 ## 789
 
 - Liveansicht der Wärmepumpe richtet sich nach deiner Anlage: eigene Bilder für Monoblock, Monoblock innen, Split, Hydrosplit und Wärmepumpen mit Erdreich, Grundwasser oder kalter Nahwärme
@@ -72,10 +79,4 @@
 - Messwerte lassen sich direkt am Gerät zuordnen: aus vorhandenen Werten, einem eigenen Stromzähler oder einem Sensor aus Home Assistant
 - Neue Verbindungen entstehen aus dem Gerät heraus, Rolle und Gerätetyp sind dann schon eingetragen
 - „Quellen“ heißt jetzt „Verbindungen“ und ist nach den Geräten der Anlage gegliedert. Was keinem Gerät zugeordnet ist, steht getrennt
-
-## 780
-
-- Anlage: Smart Meter Gateway und Steuerbox (EEBUS oder Schaltkontakte) sind eigene Bausteine beim Strom, mit Angabe, welche Geräte der Netzbetreiber begrenzen darf und ob FLUX die Leistung verteilt
-- Schema Strom: Messdaten und Steuerbefehle gepunktet, begrenzte Geräte mit der Marke § 14a oder § 9
-- Lüftungsanlagen (KWL) mit eigenem Schritt in der Abfrage: Bauart, Wärme- und Feuchterückgewinnung, Luftmenge, Sommer-Bypass, Vor- und Nachheizung, Erdwärmetauscher, Abluft für eine Wärmepumpe
 
