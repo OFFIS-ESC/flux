@@ -621,7 +621,7 @@ Heizlast = (Summe aus f · U · A + ΔU · A + 0,34 · n · V) · (Raumtemperatu
 | ΔU | 0,05 W/(m²K) ab Baujahr 2009 und beim Effizienzhaus, sonst 0,10 |
 | n | mit Lüftungsanlage 0,4 je Stunde abzüglich Wärmerückgewinnung (ohne Angabe 80 %) plus Fugen, sonst mindestens 0,5 je Stunde |
 | Fugen | 0,07 · n50, ohne Messwert nach Baualter |
-| Raumtemperatur | 20 °C, im Bad 24 °C, je Raum änderbar |
+| Raumtemperatur | nach Norm 20 °C, im Bad 24 °C, für das ganze Haus und je Raum änderbar |
 
 Die **Außentemperatur** ist das tiefste Zweitagesmittel, das am Standort in 20 Jahren zehnmal erreicht wurde. FLUX fragt die
 Tagesmittel einmal bei Open-Meteo ab (CC BY 4.0, für nicht kommerzielle Nutzung) und überträgt dabei den auf ein Zehntelgrad
@@ -642,9 +642,14 @@ Heizlast decken. Der Raum mit dem höchsten Wert bestimmt den Vorlauf für alle.
   höchstens 10 K Spreizung.
 - **Oberfläche:** FLUX meldet, wenn der Boden wärmer als 29 °C, im Bad wärmer als 33 °C werden müsste.
 
-Die Tabelle **Vorlauftemperatur** zeigt den Bedarf bei verschiedenen Außentemperaturen, einmal berechnet und einmal mit dem gemessenen
-Verlustwert. Regelt eine Wärmepumpe an HeishaMon nach Heizkurve, steht deren Wert samt Verschiebung daneben. FLUX verstellt
+Die Tabelle **Vorlauftemperatur** zeigt den Bedarf bei verschiedenen Außentemperaturen. *Jeder Raum* gilt, wenn jeder Raum seine Heizlast
+allein decken muss. *Ganzes Haus* gilt, wenn sich die Wärme verteilt, etwa durch eine Lüftungsanlage und offene Türen: Dann decken alle
+Heizflächen zusammen die gesamte Heizlast. *Nach Messung* rechnet ebenso, aber mit dem gemessenen Verlustwert. Regelt eine Wärmepumpe an HeishaMon nach Heizkurve, steht deren Wert samt Verschiebung daneben. FLUX verstellt
 hier nichts.
+
+**An den kältesten Tagen gemessen:** FLUX sucht in den letzten 180 Tagen die bis zu zehn kältesten Tage mit weniger als 10 °C im Mittel und
+zeigt, wie warm die Räume dann waren. Dafür muss dem Raum ein Thermostat oder Fühler einer Zentrale zugeordnet und dessen Temperatur zum Aufzeichnen
+ausgewählt sein. Mehr als 0,7 K unter dem Ziel gilt als zu kühl, mehr als 1,5 K darüber als deutlich zu warm.
 
 ### Messwerte zuordnen
 

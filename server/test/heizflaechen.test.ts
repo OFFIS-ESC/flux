@@ -24,7 +24,7 @@ test("Heizflächen: Der Raum mit der größten Last bestimmt den Vorlauf, die an
 });
 test("Heizflächen: Vorlauf sinkt mit milderem Wetter, der gemessene Verlustwert rechnet eigene Werte", () => {
   const a = haus(raum("a", 9, [fbh()])), wk = heizlast(a, -12).wk, f = rechne(a, wk / 2, { kalt: [-10, 35], warm: [15, 25], versatz: 1 });
-  assert.deepEqual(f.punkte.map((p) => p.aussen), [-12, -7, 0, 7]); for (let i = 1; i < 4; i++) assert.ok(f.punkte[i].berechnet! < f.punkte[i - 1].berechnet!); assert.ok(f.punkte[0].gemessen! < f.punkte[0].berechnet!); assert.equal(f.punkte[0].kurve, 36); nah(f.punkte[2].kurve, 32, 0.001);
+  assert.deepEqual(f.punkte.map((p) => p.aussen), [-12, -7, 0, 7]); for (let i = 1; i < 4; i++) assert.ok(f.punkte[i].berechnet! < f.punkte[i - 1].berechnet!); assert.ok(f.punkte[0].gemessen! < f.punkte[0].haus!); nah(f.punkte[0].haus, f.punkte[0].berechnet!, 0.01); assert.equal(f.punkte[0].kurve, 36); nah(f.punkte[2].kurve, 32, 0.001);
   assert.equal(kurvenwert({ kalt: [-10, 35], warm: [15, 25], versatz: 0 }, 20), 25); assert.equal(rechne(a).punkte[0].gemessen, null);
 });
 test("Heizkörper: Normleistung bei 75/65/20, ohne Leistung zählt er nicht mit", () => {
@@ -39,4 +39,11 @@ test("Heizflächen: zu kleine Fläche wird gemeldet, fehlende Angaben sind Annah
 test("Fußbodenheizung am Erdreich: Verlust nach unten zählt zum Durchfluss, nicht zur Leistung im Raum", () => {
   const mit = raum("a", 9, [fbh({ flaeche: 20 })]); mit.flaechen.push({ id: "b", art: "boden", grenzt: "erdreich", m2: 20, aufbau: "b" } as never); const a = haus(mit), h = heizlast(a, -12), r = rechne(a).raeume[0];
   nah(r.watt, h.raeume[0].watt! - 0.5 * 0.4 * 20 * 32, 0.5); const mitte = r.vorlauf! - 2.5; nah(r.literH, (r.watt + (mitte - 4) * 0.4 * 20) / (1.163 * 5), 0.5);
+});
+test("Ganzes Haus: Die Summe der Heizflächen zählt, auch für Räume ohne eigene", () => {
+  const f = rechne(haus(raum("klein", 3, [fbh()]), raum("gross", 9, [fbh()]))); assert.ok(f.punkte[0].haus! < f.punkte[0].berechnet!);
+  const o = rechne(haus(raum("a", 9, [fbh()]), raum("b", 9, []))); assert.ok(o.punkte[0].haus! > o.punkte[0].berechnet!);
+});
+test("Raumtemperatur: Raum geht vor Haus, Haus vor Norm", () => {
+  const a = haus(raum("a", 3, [], { nutzung: "bad" }), raum("b", 3, [], { nutzung: "bad", soll: 22 })), soll = () => heizlast(a, -12).raeume.map((r) => r.soll); assert.deepEqual(soll(), [24, 22]); a.gebaeude.soll = 20; assert.deepEqual(soll(), [20, 22]);
 });

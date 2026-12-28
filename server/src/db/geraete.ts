@@ -35,6 +35,11 @@ export function getDeviceData(sourceId: string, vonTs: string, bisTs: string, la
     "SELECT ts, label, value FROM device_data WHERE source_id = ? AND ts >= ? AND ts <= ? ORDER BY ts"
   ).all(sourceId, vonTs, bisTs) as unknown as Array<{ ts: string; label: string; value: number }>;
 }
+// Stundenmittel eines Datenpunkts. Geschrieben wird bei Änderung und mindestens alle fünf Minuten, deshalb zählt jede Stunde gleich.
+export function getDeviceStunden(sourceId: string, label: string, vonTs: string, bisTs: string): Array<{ stunde: string; wert: number }> {
+  return db.prepare("SELECT substr(ts, 1, 13) AS stunde, AVG(value) AS wert FROM device_data WHERE source_id = ? AND label = ? AND ts >= ? AND ts <= ? AND value > -45 AND value < 55 GROUP BY 1 ORDER BY 1")
+    .all(sourceId, label, vonTs, bisTs) as unknown as Array<{ stunde: string; wert: number }>;
+}
 export function getDeviceDataLabels(sourceId: string): string[] {
   return (db.prepare("SELECT DISTINCT label FROM device_data WHERE source_id = ? ORDER BY label")
     .all(sourceId) as unknown as Array<{ label: string }>).map((r) => r.label);

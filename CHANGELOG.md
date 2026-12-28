@@ -2,6 +2,12 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v798
+
+- Heizlast: Gemessene Raumtemperaturen an den kältesten Tagen neben der Rechnung. FLUX nennt Räume, die zu kühl oder deutlich zu warm waren
+- Vorlauftemperatur auch für das ganze Haus: Verteilt sich die Wärme zwischen den Räumen, etwa durch eine Lüftungsanlage, zählt die Summe aller Heizflächen statt des anspruchsvollsten Raums
+- Raumtemperatur für die Heizlast lässt sich beim Haus für alle Räume festlegen, zum Beispiel 20 °C auch in den Bädern
+
 ## v797
 
 - Heizlast: FLUX zeigt für jeden Raum, welche Vorlauftemperatur seine Fußbodenheizung oder seine Heizkörper am kältesten Tag brauchen und welcher Raum den Vorlauf bestimmt

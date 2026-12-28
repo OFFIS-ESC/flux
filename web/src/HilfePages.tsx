@@ -207,6 +207,7 @@ export function HilfeAuswertungPage() {
         <p>Die Heizlast sagt, wie viel Wärme ein Raum am kältesten Tag braucht. FLUX rechnet sie aus Außenflächen, U-Werten und Lüftung. Lege dafür unter <a href="#/anlage">Gebäude & Anlagen</a> beim Haus die Aufbauten an und trage bei jedem Raum die Außenflächen ein.</p>
         <p>Kennst du die U-Werte nicht, übernimm die Vorlagen zum Baualter. Die Außentemperatur schätzt FLUX aus 20 Jahren Wetterdaten von <Extern href="https://open-meteo.com/">Open-Meteo</Extern>. Dafür wird der Standort auf ein Zehntelgrad gerundet übertragen. Trägst du selbst eine Außentemperatur ein, entfällt der Abruf.</p>
         <p>Sind bei den Räumen auch die Heizflächen eingetragen, zeigt die Seite die nötige Vorlauftemperatur und den Durchfluss. Bei der Fußbodenheizung zählen belegte Fläche, Verlegeabstand und Bodenbelag, bei Heizkörpern die Normwärmeleistung.</p>
+        <p>Ohne eigene Angabe gelten die Normwerte 20 °C und im Bad 24 °C. Willst du es überall gleich warm, trage die Raumtemperatur beim Haus ein. Mit zugeordneten Thermostaten zeigt FLUX außerdem, wie warm die Räume an den kältesten Tagen wirklich waren.</p>
         <p>Das Ergebnis ist eine Schätzung. Für die Auslegung einer Heizung oder einen Förderantrag brauchst du eine Berechnung nach DIN EN 12831.</p>
       </Thema>
       <Thema titel="Speicher" seite={["marstek", "Speicher"]}>

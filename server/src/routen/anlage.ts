@@ -9,6 +9,7 @@ import { anlagenBau } from "../anlage/wpBau.js";
 import { ANTEILE, heizlast } from "../anlage/heizlast.js";
 import { heizflaechen, type Kurve } from "../anlage/heizflaechen.js";
 import { aussenFuerHeizlast } from "../anlage/normaussen.js";
+import { kalteTage, type KalteTage } from "../raumverlauf.js";
 import { raumGeraete, raumVorschlaege } from "../raeume.js";
 import { getHeishaRawValue } from "../fetcher.js";
 import { getSources } from "../poller.js";
@@ -34,6 +35,14 @@ router.get("/api/anlage/heizlast", async (_req, res) => {
   const a = ladeAnlage(); if (!a?.teile.some((t) => t.art === "raum")) return void res.json({ ok: true, heizlast: null });
   const aussen = await aussenFuerHeizlast(a); let gemessen: number | null = null; try { const r = schaetzeWaermeRegression(); if (r && r.a < 0) gemessen = Math.round((-r.a / 24) * 1000); } catch { /* ohne Vergleich */ }
   const h = heizlast(a, aussen.wert); res.json({ ok: true, aussen, gemessen, anteile: ANTEILE, heizlast: h, flaechen: heizflaechen(a, h, aussen.wert, gemessen, heizkurve()) });
+});
+// Gemessene Raumtemperaturen an den kältesten Tagen. Die Auswertung liest viele Werte, deshalb gilt sie eine Stunde.
+let kalt: { schluessel: string; ab: number; k: KalteTage } | null = null;
+router.get("/api/anlage/kalte-tage", (_req, res) => {
+  const a = ladeAnlage(); if (!a) return void res.json({ ok: true, messung: null });
+  const schluessel = JSON.stringify([a.gebaeude.soll, a.teile.filter((t) => t.art === "raum").map((t) => [t.id, t.name, t.status, t.werte.soll, t.werte.nutzung, t.werte.unbeheizt, t.fuehler])]);
+  if (kalt?.schluessel !== schluessel || Date.now() - kalt.ab > 3600_000) kalt = { schluessel, ab: Date.now(), k: kalteTage(a) };
+  res.json({ ok: true, messung: kalt.k });
 });
 // Für die Schemata mit Livewerten. Auch wer nur ansehen darf, sieht sie, aber ohne Kennungen der Verbindungen.
 router.get("/api/anlage/live", (req, res) => {

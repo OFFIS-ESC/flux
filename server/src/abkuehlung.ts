@@ -62,6 +62,17 @@ function regress(xs: number[], ys: number[]): { m: number; r2: number } | null {
   return { m, r2 };
 }
 
+// Außentemperatur: in device_data unter der Bezeichnung des zugeordneten Felds aufgezeichnet.
+export function aussenQuellen(quellen: ReturnType<typeof db.loadSources>): Array<{ id: string; labels: Set<string> }> {
+  const l: Array<{ id: string; labels: Set<string> }> = [];
+  for (const s of quellen) {
+    if (s.deviceType === "heatpump") { const f = feldMit(s, "aussen"); if (f) l.push({ id: s.id, labels: new Set([f.label]) }); }
+    else if (s.role === "airSensor" && s.luftOrt === "aussen") l.push({ id: s.id, labels: new Set(["Temperatur"]) }); // den Namen vergibt FLUX selbst (fetcher.ts)
+    else if (s.role === "ccuHub") l.push({ id: s.id, labels: new Set(fuehler("aussen", "temperature", quellen).filter((d) => d.sourceId === s.id).map((d) => d.id)) });
+  }
+  return l;
+}
+
 function berechne(): AbkuehlErgebnis {
   // 1) Innentemperaturen: Fühler, die bei ihrer Zentrale als Raum eingetragen sind.
   const quellen = db.loadSources(), innenIds = new Map<string, Set<string>>(); // sourceId -> Datenpunkt-IDs
@@ -84,17 +95,11 @@ function berechne(): AbkuehlErgebnis {
   }
   if (innen.size === 0) return leer("keine persistierten Innentemperaturen im Zeitraum", TAGE);
 
-  // Außentemperatur: in device_data unter der Bezeichnung des zugeordneten Felds aufgezeichnet.
-  const aussenQuellen: Array<{ id: string; labels: Set<string> }> = [];
-  for (const s of quellen) {
-    if (s.deviceType === "heatpump") { const f = feldMit(s, "aussen"); if (f) aussenQuellen.push({ id: s.id, labels: new Set([f.label]) }); }
-    else if (s.role === "airSensor" && s.luftOrt === "aussen") aussenQuellen.push({ id: s.id, labels: new Set(["Temperatur"]) }); // den Namen vergibt FLUX selbst (fetcher.ts)
-    else if (s.role === "ccuHub") aussenQuellen.push({ id: s.id, labels: new Set(fuehler("aussen", "temperature", quellen).filter((d) => d.sourceId === s.id).map((d) => d.id)) });
-  }
+  const quellenAussen = aussenQuellen(quellen);
   const aussen = new Map<string, { s: number; n: number }>(); let aussenDa = false;
   // Wärmepumpe und Luftsensor gehen vor, Fühler einer Zentrale springen nur ein, wenn beide fehlen.
   const zentrale = new Set(quellen.filter((s) => s.role === "ccuHub").map((s) => s.id));
-  for (const nurZentrale of [false, true]) for (const q of aussenQuellen) {
+  for (const nurZentrale of [false, true]) for (const q of quellenAussen) {
     if (zentrale.has(q.id) !== nurZentrale || (nurZentrale && aussenDa)) continue;
     for (const r of db.getDeviceData(q.id, vonS, bisS)) {
       if (!q.labels.has(r.label)) continue;

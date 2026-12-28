@@ -84,7 +84,7 @@ export const ARTEN: Record<Art, Info> = {
   raum: { l: "Raum", viele: "Räume", bereich: "Verteilung", ziele: [], felder: [
     wahl("geschoss", "Geschoss", [["keller", "Keller"], ["eg", "Erdgeschoss"], ["og1", "1. Obergeschoss"], ["og2", "2. Obergeschoss"], ["og3", "3. Obergeschoss oder höher"], ["dach", "Dachgeschoss"]]),
     wahl("nutzung", "Nutzung", [["wohnen", "Wohnen und Essen"], ["schlafen", "Schlafen"], ["kind", "Kinderzimmer"], ["bad", "Bad oder WC"], ["kueche", "Küche"], ["arbeiten", "Arbeiten"], ["flur", "Flur oder Treppe"], ["technik", "Technik oder Hauswirtschaft"], ["sonstiges", "etwas anderes"]]),
-    zahl("flaeche", "Fläche", "m²"), zahl("hoehe", "Raumhöhe", "m"), ja("unbeheizt", "Unbeheizter Raum"), zahl("soll", "Temperatur für die Heizlast", "°C", { hinweis: "leer heißt 20 °C, im Bad 24 °C", wenn: (w) => w.unbeheizt !== true }),
+    zahl("flaeche", "Fläche", "m²"), zahl("hoehe", "Raumhöhe", "m"), ja("unbeheizt", "Unbeheizter Raum"), zahl("soll", "Temperatur für die Heizlast", "°C", { hinweis: "leer heißt wie beim Haus", wenn: (w) => w.unbeheizt !== true }),
     wahl("regelung", "Regelung im Raum", [["keine", "keine"], ["thermostat", "Thermostat ohne Daten"], ["einzelraum", "Einzelraumregelung (ERR) mit Daten"]])] },
   netz: { l: "Netzanschluss", viele: "Netzanschlüsse", bereich: "Strom", ziele: [], felder: [wahl("phasen", "Phasen", [["3", "drei"], ["1", "eine"]]), zahl("leistung", "Anschlussleistung", "kW")] },
   smgw: { l: "Smart Meter Gateway", viele: "Smart Meter Gateways", bereich: "Strom", ziele: ["netz", "zaehler", "steuerbox"], felder: [ja("han", "Kundenschnittstelle (HAN) nutzbar", { hinweis: "Zugangsdaten gibt es beim Messstellenbetreiber", ...W }), wahl("betreiber", "Messstellenbetreiber", [["grundzustaendig", "vom Netzbetreiber (grundzuständig)"], ["wettbewerblich", "selbst gewählt (wettbewerblich)"]])] },
@@ -129,7 +129,7 @@ export const GEBAEUDE: Feld[] = [
   zahl("vollgeschosse", "Vollgeschosse", ""), wahl("keller", "Keller", [["keiner", "keiner"], ["kalt", "unbeheizt"], ["warm", "beheizt"]]), wahl("dach", "Dachgeschoss", [["kalt", "unbeheizt"], ["warm", "ausgebaut und beheizt"], ["flach", "Flachdach"]]),
   wahl("standard", "Energetischer Standard", [["vor1979", "vor 1979"], ["bis1995", "1979 bis 1995"], ["bis2009", "1996 bis 2009"], ["ab2009", "ab 2009"], ["effizienz", "Effizienzhaus 55 oder besser"], ["saniert", "Altbau, energetisch saniert"]]),
   zahl("flaeche", "Beheizte Fläche", "m²"), zahl("personen", "Personen", ""), zahl("fenster_sued", "Fensterfläche nach Süden", "m²"), zahl("fenster_ostwest", "Fensterfläche nach Osten und Westen", "m²"),
-  zahl("n50", "Luftdichtheit (n50)", "1/h", { hinweis: "vom Blower-Door-Test, sonst leer lassen" }), zahl("normaussen", "Außentemperatur für die Heizlast", "°C", { min: -40, hinweis: "leer lassen, dann schätzt FLUX sie aus Wetterdaten am Standort" })];
+  zahl("n50", "Luftdichtheit (n50)", "1/h", { hinweis: "vom Blower-Door-Test, sonst leer lassen" }), zahl("soll", "Raumtemperatur für die Heizlast", "°C", { hinweis: "gilt für alle Räume, leer heißt nach Norm 20 °C und im Bad 24 °C" }), zahl("normaussen", "Außentemperatur für die Heizlast", "°C", { min: -40, hinweis: "leer lassen, dann schätzt FLUX sie aus Wetterdaten am Standort" })];
 export const HOEHEN: Record<string, string> = { unten: "unten", mitte: "Mitte", oben: "oben" };
 export const ANSCHLUSS: Record<Anschluss["typ"], string> = { wendel: "Wärmetauscher", direkt: "Direkter Anschluss", schicht: "Schichtlader", extern: "Externer Wärmetauscher" };
 
