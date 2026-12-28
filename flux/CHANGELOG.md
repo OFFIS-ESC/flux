@@ -1,3 +1,8 @@
+## 809
+
+- Heizlast: Jeder Raum zeigt unter „Reichen die Heizflächen?“ den ganzen Rechenweg mit seinen Zahlen: Fläche, Bodenbelag und Verlegeabstand, daraus die Wärmeabgabe, dann Vorlauf, Rücklauf und Wassermenge
+- Heizlast: Dazu steht, wie viel Wärme die Heizfläche beim tatsächlichen Vorlauf abgibt und welchen Teil des Bedarfs das deckt
+
 ## 808
 
 - Heizlast: Vorlauf, Rücklauf und Wassermenge eines Raums gehören jetzt zum selben Rechenfall. Bisher galt die Wassermenge für den Vorlauf des anspruchsvollsten Raums und deshalb mit anderer Spreizung
@@ -62,8 +67,4 @@
 - Durchflüsse sind als berechnete Mindestmenge gekennzeichnet, daneben steht der gemessene Durchfluss. Sind die Räume gleich warm, rät FLUX nicht mehr zum Abgleich
 - Die eingetragene Luftmenge der Lüftungsanlage geht in die Heizlast ein
 - Menü bearbeiten: Seiten, die nur auf deinen Wunsch im Menü stehen, sind gekennzeichnet
-
-## 799
-
-- Heizlast: Der Vorlaufbedarf wird mit dem verglichen, was die Wärmepumpe wirklich liefert. FLUX misst dafür Vorlauf, Spreizung und Abweichung vom Sollwert beim Heizen der letzten 14 Tage. Der Vergleich gelingt damit auch bei Wärmepumpen ohne auslesbare Heizkurve
 
