@@ -1,3 +1,10 @@
+## 805
+
+- Netzsteuerung: Steuerbare Geräte und zugesicherte Mindestleistung kommen aus Gebäude & Anlagen, dort sind sie bei der Steuerbox angekreuzt
+- Netzsteuerung: Name und Nennleistung der Wechselrichter stehen bei der PV-Anlage. Vorhandene Werte lassen sich mit einem Klick übernehmen
+- Netzsteuerung: Hinweis, wenn eine bei der Steuerbox angekreuzte PV-Anlage nicht gedrosselt werden kann
+- Erklärungen und ausgeklappte Bereiche nutzen auf allen Seiten die volle Breite
+
 ## 804
 
 - Liveansicht der Wärmepumpe: Sonne durch Fenster kommt aus den eingetragenen Fenstern statt aus angenommenen 5 m²
@@ -60,11 +67,4 @@
 - Räume haben jetzt Außenflächen: Himmelsrichtungen antippen, Fenster und Türen an ihre Wand setzen, Boden und Dach ergänzen. Eine Übersicht zeigt die Flächen je Himmelsrichtung
 - Neue Seite „Heizlast“ unter Wärme: Wärmebedarf jedes Raums am kältesten Tag, aufgeteilt nach Wänden, Fenstern, Boden, Dach und Lüftung, dazu der Vergleich mit dem gemessenen Verlustwert des Hauses
 - Die Außentemperatur dafür schätzt FLUX aus 20 Jahren Wetterdaten am Standort (Open-Meteo), ein eigener Wert geht vor
-
-## 795
-
-- Die technischen Daten der PV-Anlagen stehen jetzt unter „Gebäude & Anlagen“: Modulstränge mit Anzahl, Leistung, Ausrichtung und Neigung direkt bei der Anlage. Vorhandene Daten und gespeicherte Prognosen bleiben erhalten
-- Die PV-Ertragsprognose steht auf der Seite „Stromerzeugung“, der Menüpunkt „PV-Anlagendaten“ entfällt
-- Geplante und stillgelegte PV-Anlagen zählen nicht in der Prognose, ihre Daten bleiben gespeichert. So lässt sich eine Anlage im Winter ruhen lassen
-- Nach einer Änderung an den Modulsträngen ruft FLUX die Prognose von selbst neu ab
 
