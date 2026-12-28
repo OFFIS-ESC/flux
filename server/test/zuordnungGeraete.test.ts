@@ -38,7 +38,7 @@ test("Der Wasserzähler steht im Wärmeschema vor den Zapfstellen", () => {
   assert.ok(!waermeBild({ ...stand(), teile: stand().teile.filter((t) => t.art !== "zapfstellen") }).knoten.some((x) => x.teil === "q_uhr"));
 });
 test("Die Seite zum Smart Meter Gateway bleibt, auch wenn FLUX es gerade nicht abfragt", () => {
-  const da = (sources: any[], x = {}) => SEITEN.smgw.da(ausstattung({ sources, sinks: [], ...x } as any)); assert.ok(da([{ key: "g", role: "smgw", enabled: false }])); assert.ok(da([], { anlageArten: ["smgw"] })); assert.ok(!da([]));
+  const da = (sources: any[], x = {}) => SEITEN.smgw.da(ausstattung({ sources, sinks: [], ...x } as any)); assert.ok(da([{ key: "g", role: "smgw", enabled: true }])); assert.ok(!da([{ key: "g", role: "smgw", enabled: false, inAnlage: true }], { anlageArten: ["smgw"] }), "abgeschaltet verschwindet die Seite"); assert.ok(da([], { anlageArten: ["smgw"] })); assert.ok(!da([]));
 });
 test("Stromschema: alle Speicher in einer Spalte, Zwischenzähler ohne Kästchen, Messen und Steuern getrennt", () => {
   const t = (id: string, art: string, ziele: string[] = [], x: object = {}): any => ({ id, art, name: id, status: "betrieb", werte: {}, ziele: ziele.map((zu) => ({ zu })), ...x });

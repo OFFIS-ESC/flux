@@ -19,10 +19,11 @@ Live-Overlays sowie zahlreiche Auswertungsseiten.
 **Quellen und Senken – das flexible Grundprinzip.** Der Kern ist ein bewusst
 allgemein gehaltenes Konzept aus *Quellen* und *Senken*. Eine Quelle ist ein
 beliebiges Gerät, das Messwerte liefert (PV-Wechselrichter, Batteriespeicher,
-Verbraucher, Stromzähler u. v. m.). Pro Quelle wird hinterlegt, von welcher URL
-die Daten abgerufen werden und über welchen JSON-Pfad die einzelnen Messwerte
-gelesen werden. Dadurch lassen sich nahezu **beliebig viele Geräte
-unterschiedlichster Hersteller** einbinden, ohne feste Gerätevorlagen. Über die
+Verbraucher, Stromzähler u. v. m.). Viele Geräte kennt FLUX bereits, dort genügen
+Adresse und Zugang. Bei allen anderen wird hinterlegt, von welcher Adresse oder
+welchem MQTT-Topic die Daten kommen und über welchen JSON-Pfad die Messwerte gelesen
+werden. Auch Sensoren aus Home Assistant lassen sich verwenden. So sind nahezu
+**beliebig viele Geräte unterschiedlichster Hersteller** möglich. Über die
 Rolle einer Quelle (PV-Erzeugung, Batterie, Verbraucher, Netz, §42c-Netz …) wird
 festgelegt, wie ihre Werte in die Gesamtbilanz einfließen.
 
@@ -144,7 +145,7 @@ Durchblättern fest auf dem Tagesmaximum, damit sich der Maßstab nicht ständig
 ändert.
 
 **Sichern und Übertragen.** Über **Import/Export** lässt sich die gesamte
-Konfiguration (Quellen, PV-Anlagendaten, Tarif- und Anschlussdaten, §42c-Abnehmer,
+Konfiguration (Gebäude & Anlagen, Quellen, Tarif- und Anschlussdaten, §42c-Abnehmer,
 Farben, Senken, Profile, Regeln, Benachrichtigungen u. a.) als JSON-Datei sichern
 und wiederherstellen – die aufgelaufenen Messwerte bleiben dabei außen vor.
 
@@ -196,8 +197,10 @@ Die gesamte Einrichtung geschieht über die Oberfläche unter **Einstellungen**:
 - **Quellen** und **Senken** für die eigenen Geräte anlegen (IP-Adressen, URLs,
   JSON-Pfade). Mit der Testfunktion lässt sich pro Quelle prüfen, ob die Angaben
   zusammenpassen; die **Status**-Seite zeigt, welche Geräte erreichbar sind.
-- **Tarif**, **PV-Anlagenstammdaten**, **Standort** und die übrigen Parameter
-  hinterlegen.
+- **Stromtarif** und die übrigen Preise hinterlegen. Der Standort und die Module der PV-Anlagen
+  stehen unter **Gebäude & Anlagen**.
+
+Ein Einrichtungsassistent führt beim ersten Mal durch diese Schritte.
 
 Solange noch keine realen Geräte angebunden sind, lässt sich über
 Lastprofile ein Haushalt simulieren (siehe Gesamtkonzept), um das Tool bereits
@@ -434,6 +437,23 @@ braucht. Ohne geht es nur, wenn dein Benutzer Docker selbst bedienen darf:
 
 Dabei gibt es keine automatische Rückkehr zur alten Version. Sichere vorher unter *Import / Export*.
 
+## Welche Dienste FLUX im Internet abruft
+
+Messwerte verlassen das Haus nur, wenn du selbst einen Weg nach außen einrichtest, etwa Push-Nachrichten, Home Assistant oder eine Senke.
+Für Preise, Wetter und Prognosen ruft FLUX diese Dienste ab:
+
+| Dienst | Wofür | Was übertragen wird |
+| --- | --- | --- |
+| Energy-Charts (Fraunhofer ISE) | Börsenstrompreise | nichts über dein Haus |
+| Bright Sky (Deutscher Wetterdienst) | Wettervorhersage | Standort oder Wetterstation |
+| forecast.solar | PV-Ertragsprognose | Standort, Leistung, Neigung und Ausrichtung der Module |
+| Open-Meteo | Außentemperatur für die Heizlast, einmal je Standort | Standort, auf ein Zehntelgrad gerundet |
+| GitHub | Suche nach Updates, abschaltbar | nichts über dein Haus |
+| OpenStreetMap | Karten und Adresssuche, vom Browser aus | gezeigter Ausschnitt, gesuchte Adresse |
+| ntfy | Push-Nachrichten, wenn eingerichtet | Text der Nachricht |
+| Tankerkönig, ENTSO-E, Pleos | Spritpreise, CO₂, Fahrzeugdaten, wenn eingerichtet | dein Zugangsschlüssel |
+| Marstek | einmalige Anmeldung eines nachgebildeten CT002 oder CT003 | Zugang zu deinem Marstek-Konto |
+
 ## Umgebungsvariablen
 
 | Name | Bedeutung | Vorgabe |
@@ -581,9 +601,10 @@ Technik darin mit ihren Verbindungen, unabhängig davon, ob FLUX sie messen kann
   Wärmetauscher der Speicher hat und wie viele Heizkreise es gibt. Kommen später Quellen hinzu, fragt die Seite nach.
 - **Abfrage:** Haus, Räume, Geräte, Erzeuger, Speicher, Verteilung, Lüftung, Strom, Wasser, Prüfen. Jede Änderung ist sofort
   gespeichert. Mit „weiß ich nicht“ bleibt eine Frage auf der Liste der offenen Angaben.
-- **Haus:** Standort, Gebäudeart, Baujahr, Bauweise, Geschosse und Fläche. Der Standort gilt für Wetter, Sonnenstand und
-  Ertragsprognose.
-- **Räume:** Geschoss, Nutzung, Fläche, Raumhöhe, Regelung und Heizflächen. Ein Raum kann mehrere haben, etwa
+- **Haus:** Standort, Gebäudeart, Baujahr, Bauweise, Geschosse, Fläche und die Aufbauten der Gebäudehülle. Der Standort gilt
+  für Wetter, Sonnenstand, Ertragsprognose und Heizlast.
+- **Räume:** Geschoss, Nutzung, Fläche, Raumhöhe, Regelung, Außenflächen und Heizflächen. Unbeheizte Räume wie eine
+  Garage lassen sich so kennzeichnen. Ein Raum kann mehrere haben, etwa
   Fußbodenheizung und einen Badheizkörper. *Rohrschleifen* sind die Abgänge am Verteiler, die zu diesem Raum gehören. Mit
   *Heizkreis* meint FLUX immer den Kreis der Heizung selbst. Alle Angaben sind freiwillig.
 - **Verbindungen** legst du ausdrücklich fest: wohin ein Gerät liefert, über welchen Anschluss des Speichers, und wer bei
@@ -639,8 +660,8 @@ Heizlast decken. Der Raum mit dem höchsten Wert bestimmt den Vorlauf für alle.
   0,10, Teppich 0,15 m²K/W. Was die belegte Fläche an das Erdreich verliert, zählt nicht zur Leistung in den Raum, aber zum Durchfluss.
 - **Heizkörper:** Normwärmeleistung bei 75/65/20 °C mit Exponent 1,3. Heizkörper ohne Leistung, Wand- und Deckenheizung und
   Gebläsekonvektoren zählen nicht mit, die Seite nennt sie beim Raum.
-- **Durchfluss:** 5 K Spreizung im anspruchsvollsten Raum. Die übrigen bekommen beim gleichen Vorlauf so viel Wasser, wie sie brauchen, bei
-  höchstens 10 K Spreizung.
+- **Durchfluss:** 5 K Spreizung im anspruchsvollsten Raum. Für die übrigen gilt beim gleichen Vorlauf die Menge, die sie mindestens
+  brauchen, bei höchstens 10 K Spreizung.
 - **Oberfläche:** FLUX meldet, wenn der Boden wärmer als 29 °C, im Bad wärmer als 33 °C werden müsste.
 
 Die Tabelle **Vorlauftemperatur** zeigt den Bedarf bei verschiedenen Außentemperaturen. *Jeder Raum* gilt, wenn jeder Raum seine Heizlast
@@ -705,7 +726,7 @@ Heizkörper und in anderen Geräten vor.
 
 **Holz:** FLUX rechnet Scheitholz und Hackschnitzel in Kilogramm. Vorgegeben sind 4,2 kWh je Kilogramm für trockenes
 Scheitholz und 3,4 kWh für Hackschnitzel mit etwa 30 % Wasser. Beide Werte und der Nutzungsgrad sind Annahmen und lassen
-sich in der Verbindung ändern. Der CO₂-Wert von 27 g/kWh stammt aus dem Infoblatt CO2-Faktoren des BAFA und enthält nicht
+sich bei der Quelle ändern. Der CO₂-Wert von 27 g/kWh stammt aus dem Infoblatt CO2-Faktoren des BAFA und enthält nicht
 das CO₂, das beim Verbrennen des Holzes selbst entsteht.
 
 ### Wärmeschema und Stromschema
@@ -772,8 +793,8 @@ zeigt das Bild nur den Weg zum Heizwasser, nicht die Innengeräte für Luft.
 
 Eine Seite steht im Menü, sobald es im Haus etwas Passendes gibt. Dafür zählen eingeschaltete Quellen und
 abgeschaltete, deren Gerät laut bestätigter Anlage in Betrieb ist. Schaltest du einen Speicher im Winter ab, bleibt seine
-Seite also stehen. Dazu kommt, was der angemeldete Nutzer sehen darf. Unter *Visualisierung* blendest du Seiten aus oder
-zeigst sie trotzdem an. Dort stellt auch jeder Nutzer helle oder dunkle Ansicht und Größe für sein Gerät ein.
+Seite also stehen. Nur die Seite *Smart Meter Gateway* verschwindet mit ihrer Quelle, denn sie zeigt nichts anderes. Dazu kommt, was der angemeldete Nutzer sehen darf. Unter *Visualisierung* blendest du Seiten aus oder
+zeigst sie trotzdem an. Eine so eingeblendete Seite bleibt, bis du sie dort wieder ausschaltest. Dort stellt auch jeder Nutzer helle oder dunkle Ansicht und Größe für sein Gerät ein.
 
 ### Mehrere Wärmepumpen und Speicher
 
@@ -791,7 +812,7 @@ Aus der bestätigten Anlage liest FLUX:
   in der Wärmebilanz.
 - In welchen Speicher er heizt. Daran hängen die Schätzung der Solarwärme und der Anteil für Warmwasser beim Brennstoff.
 - Ob ein Speicher Warmwasser enthält. Ein Puffer mit Heizungswasser zählt nicht dazu.
-- Das Volumen des Speichers, wenn es bei der Verbindung fehlt.
+- Das Volumen des Speichers, wenn es bei der Quelle fehlt.
 - Elektrische Direktheizungen und Durchlauferhitzer mit eigenem Stromzähler. Bei ihnen ist die Wärme gleich dem Strom.
 
 Fehlen im Schema die Verbindungen zwischen den Geräten, gelten wie bisher die Einstellungen an der Quelle.
@@ -1111,8 +1132,8 @@ Alle Daten liegen in `server/hems.db` (SQLite via eingebautem `node:sqlite`).
 Wichtige Tabellen:
 
 - `settings` – alle Einstellungen (Preise, Tarif, §14a/§42c, Quellen- und
-  Senken-Konfiguration, PV-Anlagendaten unter dem Schlüssel `pvAnlagen`,
-  Zustandsflags).
+  Senken-Konfiguration, das Anlagenmodell mit Haus und Räumen, PV-Module unter dem
+  Schlüssel `pvAnlagen`, Zustandsflags).
 - `history` – abgeschlossene Tagesbilanzen (Verbrauch, Erzeugung, Netzbezug,
   Einspeisung inkl. §42c-Anteile, Autarkie).
 - `viertelstunden` – viertelstundengenaue Energiewerte je Tag.
@@ -1122,7 +1143,9 @@ Wichtige Tabellen:
 - `wasser_viertelstunden` – viertelstundengenauer Wasserverbrauch.
 - `warmwasser_data` – Warmwasser-Temperaturen (oben/unten).
 - `waerme_viertelstunden` – Wärme je Viertelstunde aus Wärmemengenzählern.
-- `wp_data` – hochaufgelöste Wärmepumpen-Messreihen.
+- `device_data`, `device_power` – aufgezeichnete Messwerte und Leistung einzelner Geräte, darunter
+  die Wärmepumpe und Raumtemperaturen (`wp_data` und `wp_power` enthalten nur noch alte Daten).
+- `wp_kpi_tag` – Tageskennzahlen der Wärmepumpe.
 - `spotpreise` – Börsenstrompreise je Tag (für dynamische Tarife/Vergütung).
 - `pv_prognose` – Ertragsprognose je Anlage und Tag (96-Slot-Profil + Tagessumme;
   stündlich vom Server aktualisiert, der letzte Abruf ersetzt den vorherigen

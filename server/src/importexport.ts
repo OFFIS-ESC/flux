@@ -39,8 +39,8 @@ export const EXPORT_VERSION = 4;
 // Alle exportierbaren Bereiche mit menschenlesbarem Namen.
 export const SECTIONS = [
   { key: "quellen", label: "Quellen (Geräte-Konfiguration)" },
-  { key: "anlage", label: "Anlage (Heizung, Speicher, Strom und ihre Verbindungen)" },
-  { key: "pvanlagen", label: "PV-Anlagendaten" },
+  { key: "anlage", label: "Gebäude & Anlagen (Haus, Räume, Technik)" },
+  { key: "pvanlagen", label: "PV-Module und Standort" },
   { key: "energiekosten", label: "Einspeisevergütung & EEG-Regelung" },
   { key: "kostenperioden", label: "Kostenperioden (Strom, §14a, Wasser, Gas, Fernwärme)" },
   { key: "visualisierung", label: "Visualisierung (Farben, Schriftgrößen)" },

@@ -10,7 +10,8 @@
 **FLUX zeigt, woher der Strom im Haus kommt, wohin er fließt und was das kostet, und
 steuert auf Wunsch Speicher, Wärmepumpe, Wallbox und Verbraucher.** Es läuft auf einem
 eigenen Rechner im Heimnetz und wird im Browser bedient, am Rechner wie am Handy.
-Deine Messdaten bleiben bei dir.
+Deine Messdaten bleiben bei dir. Welche Dienste FLUX für Preise, Wetter und Prognosen abruft, steht im
+[Handbuch](docs/HANDBUCH.md#welche-dienste-flux-im-internet-abruft).
 
 *English: FLUX is a self-hosted home energy management system. It records and visualises
 all energy flows of a household in 15-minute resolution, evaluates tariffs, feed-in and
@@ -50,6 +51,7 @@ Alle Videos mit Untertiteln und zum Herunterladen stehen auf der **[Videoseite](
 - **Auswerten:** Erzeugung, Verbrauch, Speicher, Bezug und Einspeisung live, je Tag, Monat und Jahr
 - **Rechnen:** feste und dynamische Stromtarife, EEG-Vergütung, § 14a EnWG, Energy Sharing nach § 42c EnWG
 - **Steuern:** Nulleinspeisung mit einem oder mehreren Speichern, Wärmepumpe, Wallbox über evcc, Regeln mit Bedingungen
+- **Haus verstehen:** Wärmebilanz, Heizlast je Raum, nötige Vorlauftemperatur und was Menschen, Geräte und Sonne beitragen
 - **Vorhersagen:** PV-Ertrag, Wetter, Börsenpreise und CO₂ im Strommix
 - **Aufpassen:** auffälliger Verbrauch, ausgefallene Geräte, Nachrichten aufs Handy
 - **Home Assistant:** meldet alle Geräte und Zählerstände dort selbst an, passend für das Energie-Dashboard, nutzt umgekehrt Sensoren und Schalter von dort und lässt sich auf Wunsch von dort bedienen

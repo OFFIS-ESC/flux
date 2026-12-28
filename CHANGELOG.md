@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v801
+
+- Die Seite „Smart Meter Gateway“ verschwindet aus dem Menü, wenn ihre Quelle abgeschaltet ist
+- Handbuch, Hilfe und Funktionsübersicht auf dem aktuellen Stand, mit einer Liste der Dienste, die FLUX im Internet abruft
+- API-Endpunkte vollständig beschrieben, auch Anmeldung und Updates
+- Störungsmeldungen verweisen auf die Seite „Quellen“ statt auf „Verbindungen“
+
 ## v800
 
 - Heizlast: Neue Karte „Was das Haus warm hält“. Sie zeigt für die kältesten Tage, wie viel Heizung, Haushaltsstrom, Menschen und Sonne zum berechneten Wärmeverlust beitragen

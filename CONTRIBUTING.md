@@ -32,6 +32,8 @@ Es steht in `server/src/demoHaus.ts`.
 | `stoerungen.ts`, `poller/pruefung.ts` | Störungen melden, regelmäßige Prüfung |
 | `zuordnung.ts` | Welcher Messwert was bedeutet (`zweck`). Auswertungen fragen immer danach und nie nach der Bezeichnung eines Felds, einer Quelle oder eines Raums |
 | `anlage/` | Anlagenmodell: Katalog und Prüfregeln (`modell.ts`), Entwurf aus Quellen (`ableiten.ts`), Speichern (`speicher.ts`), Zugriff für Auswertungen (`stand.ts`), Zustand der Geräte (`live.ts`). Flussrichtungen rechnet `web/src/anlage/fluss.ts`, Unbekanntes bleibt dort `null`. `modell.ts` liegt byte-gleich in `web/src/anlage`, ein Test prüft das. Sonderfälle kommen als Baustein oder Feld in den Katalog, nie als eigenes Schema |
+| `anlage/huelle.ts`, `anlage/heizlast.ts`, `anlage/heizflaechen.ts` | Gebäudehülle, Heizlast und nötiger Vorlauf, reine Rechnung. `huelle.ts` liegt ebenfalls byte-gleich in `web/src/anlage` |
+| `verlustwert.ts`, `vorlaufMessung.ts`, `raumverlauf.ts` | Auswertung gemessener Werte für den Vergleich mit der Heizlast |
 | `wpGeraet.ts` | Welche Wärmepumpe gemeint ist. Kennzahlen immer mit Quellen-ID abfragen, gesteuert wird nur `steuerWp()` |
 | `web/src/anlage/messstellen.ts` | Welche Werte ein Gerät hat und aus welcher Verbindung sie kommen. Speichert nichts Eigenes, sondern schreibt Rolle, Größe und `zweck` an die Quelle |
 | `raeume.ts` | Räume, Raumtemperatur und Außenluft aus den Fühlern der Zentralen |
@@ -70,7 +72,8 @@ cd web && npx tsc --noEmit -p . && npm run build
 ### Tests
 
 `npm test` prüft alles, `npm run test:abdeckung` zeigt dazu, welche Stellen dabei nicht durchlaufen werden. Neue Adressen
-unter `/api/` prüft `test/schnittstellen.test.ts` von selbst mit. Neue Tabellen und Spalten für Messwerte gehören in
+unter `/api/` prüft `test/schnittstellen.test.ts` von selbst mit. Jede braucht einen Eintrag in `web/src/HilfeApiPage.tsx`, das prüft
+`test/hilfe.test.ts`. Neue Tabellen und Spalten für Messwerte gehören in
 `server/src/dataexport.ts`, sonst schlägt `test/datensicherung.test.ts` an. Geräte werden in den Tests nachgestellt, nie
 echte angesprochen. Wer einen Fehler behebt, legt einen Test dazu, der ohne die Korrektur scheitert.
 

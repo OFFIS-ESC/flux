@@ -15,12 +15,13 @@ export interface Ausstattung {
 export function ausstattung(s: Pick<FullState, "sources" | "sinks" | "anlage"> & { anlageArten?: string[] } & { settings?: { tarifMode?: string } }): Ausstattung {
   const l = (s.sources ?? []).filter((q) => q.enabled || q.inAnlage), rolle = (...r: string[]) => l.some((q) => r.includes(q.role)), typ = (t: string) => l.some((q) => q.deviceType === t);
   const arten = l.filter((q) => q.role !== "brennstoff").map((q) => wwArt({ id: q.key, label: q.label, deviceType: q.deviceType, wwArt: q.wwArt })).filter((a) => a !== "nein"), wp = typ("heatpump") || arten.includes("wp"), brennstoff = rolle("brennstoff");
+  const gateways = (s.sources ?? []).filter((q) => q.role === "smgw"); // abgeschaltet gibt es nichts zu zeigen, auch wenn das Gateway zur Anlage gehört
   const hatArt = (...x: string[]) => (s.anlageArten ?? []).some((y) => x.includes(y));
   const pv = rolle("pv"), speicher = rolle("acBattery", "dcBattery", "batteryIn", "batteryOut"), wallbox = rolle("evcc"), fahrzeug = wallbox || rolle("pleosVehicle") || typ("car");
   return {
     leer: !l.length, netz: rolle("grid", "gridEmu"), pv, speicher, verbraucher: rolle("consumer", "evcc", "mitsubishiAc"), abnehmer: rolle("grid42c", "grid42cEmu"), simuliert: rolle("gridEmu", "grid42cEmu"), dynamisch: s.settings?.tarifMode === "dyn", senken: speicher || (s.sinks ?? []).length > 0,
     wp, wpWerte: typ("heatpump"), heishamon: l.some((q) => q.heishamon), wpBild: l.some((q) => q.mitWpBild || q.heishamon), kesselbild: l.some((q) => q.mitKesselbild), ohneZentrale: s.anlage === true && hatArt("direktheizung", "klima", "ofen") && !hatArt("waermepumpe", "kessel", "fernwaerme", "bhkw"), brennstoff, waerme: brennstoff || arten.length > 0 || wp, warmwasser: arten.length > 0 || rolle("waterTank") || l.some((q) => q.mitWarmwasser), tank: rolle("waterTank"), wasser: rolle("water"),
-    wallbox, fahrzeug, sprit: rolle("fuel"), kameras: rolle("securitySpy"), zutritt: rolle("accessReader"), smgw: (s.sources ?? []).some((q) => q.role === "smgw") || (s.anlageArten ?? []).includes("smgw"), luft: rolle("airSensor"), anlage: s.anlage === true,
+    wallbox, fahrzeug, sprit: rolle("fuel"), kameras: rolle("securitySpy"), zutritt: rolle("accessReader"), smgw: gateways.length ? gateways.some((q) => q.enabled) : hatArt("smgw"), luft: rolle("airSensor"), anlage: s.anlage === true,
     raeume: hatArt("raum"), steuerbar: wp || fahrzeug || speicher || typ("climate") || rolle("mitsubishiAc"), // Geräte, für die § 14a gelten kann
   };
 }

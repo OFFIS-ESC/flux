@@ -21,11 +21,11 @@ export function HilfeKonzeptPage() {
         <p><strong>Regeln</strong> verbinden Bedingungen mit Aktionen, zum Beispiel: Heizstab ein, wenn genug PV-Überschuss da ist.</p>
       </div></Karte>
       <Karte titel="Die ersten Schritte"><div className="hi-text"><ol>
-        <li>Kreuze unter <a href="#/anlage">Gebäude & Anlagen</a> an, was es in deinem Haus gibt.</li>
+        <li>Trage unter <a href="#/anlage">Gebäude & Anlagen</a> Haus, Standort und Räume ein und kreuze an, was es in deinem Haus gibt. Der <a href="#/einrichtung">Einrichtungsassistent</a> führt dich durch die ersten Schritte.</li>
         <li>Klappe dort den Netzanschluss auf und lege seine Quelle an. Er liefert Leistung, Bezug und Einspeisung.</li>
         <li>Mach es bei PV-Anlagen, Speicher und Verbrauchern genauso. Prüfe auf der Seite <a href="#/status">Status</a>, ob alle antworten.</li>
         <li>Trage unter <a href="#/energiekosten">Stromtarif</a> deine Preise ein.</li>
-        <li>Trage unter <a href="#/anlage">Gebäude & Anlagen</a> den Standort und bei jeder PV-Anlage die Modulstränge für die Ertragsprognose.</li>
+        <li>Ergänze bei jeder PV-Anlage unter <a href="#/anlage">Gebäude & Anlagen</a> die Modulstränge für die Ertragsprognose.</li>
         <li>Richte bei Bedarf <a href="#/automatisierung">Regeln</a> und <a href="#/benachrichtigungen">Benachrichtigungen</a> ein.</li>
         <li>Sichere die Einstellungen unter <a href="#/importexport">Import / Export</a>.</li>
       </ol></div></Karte>
@@ -60,7 +60,7 @@ export function HilfeKonfigurationPage() {
       <Thema titel="Anlage erfassen" seite={["anlage", "Gebäude & Anlagen"]}>
         <p>Hier beschreibst du, was im Haus steht und wie es verbunden ist, unabhängig davon, was gemessen wird. Du kreuzt zuerst an, was es gibt, und sagst dann, wohin jedes Gerät liefert. Das Schema daneben entsteht aus deinen Angaben.</p>
         <p>„Weiß ich nicht“ ist immer eine gültige Antwort. Was offen ist, sammelt FLUX in einer Liste. Mit dem Zustand „Geplant“ trägst du Geräte ein, die es noch nicht gibt.</p>
-        <p>Hast du schon Quellen, leitet FLUX daraus einen Entwurf ab. Prüfe und bestätige ihn. Die Auswertungen richten sich weiterhin nach den Quellen.</p>
+        <p>Hast du schon Quellen, leitet FLUX daraus einen Entwurf ab. Prüfe und bestätige ihn. Danach rechnen die Auswertungen mit dieser Anlage, zum Beispiel, welches Gerät Warmwasser erzeugt. Die Regelung arbeitet weiter mit den Quellen.</p>
       </Thema>
       <Thema titel="Messwerte einem Gerät zuordnen" seite={["anlage", "Gebäude & Anlagen"]}>
         <p>Klappe ein Gerät auf. Zu jedem Wert steht, woher er kommt und wofür FLUX ihn braucht. Mit „Zuordnen“ wählst du einen vorhandenen Wert, einen eigenen Stromzähler oder einen Sensor aus Home Assistant. FLUX nimmt nie von selbst an, was ein Wert bedeutet.</p>
@@ -147,12 +147,17 @@ export function HilfeKonfigurationPage() {
         <ul><li><strong>H25:</strong> Haushalt</li><li><strong>G25:</strong> Gewerbe</li><li><strong>L25:</strong> Landwirtschaft</li><li><strong>P25:</strong> Haushalt mit PV-Anlage</li><li><strong>S25:</strong> Haushalt mit PV-Anlage und Speicher</li></ul>
         <p>Es sind die <Extern href="https://www.bdew.de/energie/standardlastprofile-strom/">Standardlastprofile des BDEW</Extern> ab 2025, unterschieden nach Monat und Werktag, Samstag oder Sonn- und Feiertag.</p>
       </Thema>
+      <Thema titel="Urlaubsmodus" seite={["urlaub", "Urlaubsmodus"]}>
+        <p>Während einer Reise meldet FLUX Wasser, Licht und Bewegung sofort und Geräte, die länger als eingestellt Strom ziehen. Beginn und Ende können eine Uhrzeit haben. Während des Urlaubsmodus spielt FLUX keine Updates ein.</p>
+        <p>Soll im Urlaub etwas geschehen, zum Beispiel weniger Warmwasser, lege eine <a href="#/automatisierung">Regel</a> mit der Bedingung „Urlaubsmodus“ an.</p>
+      </Thema>
       <Thema titel="Ladeplaner" seite={["ladeplaner", "Ladeplaner"]}>
         <p>Der Planer sucht aus Bedarf, Tarifen, Abos, Aktionen und Guthaben die günstigste Kombination für öffentliches Laden.</p>
         <p><strong>Vorhandenes</strong> Guthaben setzt er nur ein, wenn Laden sonst teurer wäre als der Preis, den du dafür bezahlt hast. Bei Guthaben, das du <strong>noch kaufen</strong> müsstest, prüft er, ob sich der Kauf lohnt.</p>
       </Thema>
       <Thema titel="Menü und Gesamtansicht anpassen" seite={["visualisierung", "Visualisierung"]}>
         <p>Menü, Farben und Schriftgrößen gelten auf allen Geräten, die Größe der Bedienelemente nur auf dem jeweiligen Gerät. Ausgeblendete Seiten fehlen auch in der unteren Leiste am Handy.</p>
+        <p>Im Menü stehen nur Seiten, für die es im Haus etwas gibt. Schaltest du eine Seite trotzdem ein, bleibt sie stehen, bis du sie wieder ausschaltest.</p>
         <p>Kacheln auf der Gesamtansicht legst du dort über „Anpassen“ an. Eine Szene führt mehrere Aktionen auf einmal aus, in Ordnern fasst du Kacheln zusammen.</p>
       </Thema>
     </Seite>
@@ -206,8 +211,9 @@ export function HilfeAuswertungPage() {
       <Thema titel="Heizlast" seite={["heizlast", "Heizlast"]}>
         <p>Die Heizlast sagt, wie viel Wärme ein Raum am kältesten Tag braucht. FLUX rechnet sie aus Außenflächen, U-Werten und Lüftung. Lege dafür unter <a href="#/anlage">Gebäude & Anlagen</a> beim Haus die Aufbauten an und trage bei jedem Raum die Außenflächen ein.</p>
         <p>Kennst du die U-Werte nicht, übernimm die Vorlagen zum Baualter. Die Außentemperatur schätzt FLUX aus 20 Jahren Wetterdaten von <Extern href="https://open-meteo.com/">Open-Meteo</Extern>. Dafür wird der Standort auf ein Zehntelgrad gerundet übertragen. Trägst du selbst eine Außentemperatur ein, entfällt der Abruf.</p>
-        <p>Sind bei den Räumen auch die Heizflächen eingetragen, zeigt die Seite die nötige Vorlauftemperatur und den Durchfluss. Bei der Fußbodenheizung zählen belegte Fläche, Verlegeabstand und Bodenbelag, bei Heizkörpern die Normwärmeleistung.</p>
-        <p>Ohne eigene Angabe gelten die Normwerte 20 °C und im Bad 24 °C. Willst du es überall gleich warm, trage die Raumtemperatur beim Haus ein. Mit zugeordneten Thermostaten zeigt FLUX außerdem, wie warm die Räume an den kältesten Tagen wirklich waren.</p>
+        <p>Sind bei den Räumen auch die Heizflächen eingetragen, zeigt die Seite die nötige Vorlauftemperatur und den Durchfluss, den jeder Raum mindestens braucht. Beides ist berechnet, nicht gemessen. Bei der Fußbodenheizung zählen belegte Fläche, Verlegeabstand und Bodenbelag, bei Heizkörpern die Normwärmeleistung.</p>
+        <p>Ohne eigene Angabe gelten die Normwerte 20 °C und im Bad 24 °C. Willst du es überall gleich warm, trage die Raumtemperatur beim Haus ein. Mit zugeordneten Thermostaten zeigt FLUX außerdem, wie warm die Räume an den kältesten Tagen wirklich waren. Dafür muss ihre Temperatur bei der <a href="#/quellen">Quelle</a> zum Aufzeichnen ausgewählt sein.</p>
+        <p>Die Heizung liefert weniger, als das Haus verliert, denn Menschen, Geräte und Sonne heizen mit. Wie viel sie beitragen, steht unter „Was das Haus warm hält“.</p>
         <p>Das Ergebnis ist eine Schätzung. Für die Auslegung einer Heizung oder einen Förderantrag brauchst du eine Berechnung nach DIN EN 12831.</p>
       </Thema>
       <Thema titel="Speicher" seite={["marstek", "Speicher"]}>

@@ -161,7 +161,7 @@ export function starteDienste(): void {
   };
   const dienst = (id: string, ok: boolean, titel: string, folge: string, fehler: string | undefined, seite: string) => {
     if (ok) return behoben(id);
-    const u = erklaere(fehler); stoerung(id, { stufe: "warnung", titel, folge, tun: u.tun ?? "Prüfe die Zugangsdaten unter Verbindungen.", detail: u.text, seite }, { ab: 3 });
+    const u = erklaere(fehler); stoerung(id, { stufe: "warnung", titel, folge, tun: u.tun ?? "Prüfe die Zugangsdaten unter Einstellungen, Quellen.", detail: u.text, seite }, { ab: 3 });
   };
   const fuelTick = async () => {
     for (const src of getSources().filter((s) => s.role === "fuel" && s.enabled !== false)) {

@@ -102,7 +102,7 @@ export function HilfeApiPage() {
           { path: "/api/pvanlagen/prognose/verlauf", params: "date=YYYY-MM-DD", desc: "Prognostizierter Ertragsverlauf eines Tages (Slots)." },
           { path: "/api/pvanlagen/prognose/skalierung", desc: "Aktueller Skalierungsfaktor (Anpassung der Prognose an die reale Produktion)." },
           { path: "/api/pvanlagen/prognose/skalierung/einstellung", desc: "Ob die Skalierung aktiv ist (Ein-/Aus-Einstellung)." },
-          { path: "/api/pvanlagen/standort", desc: "Gemeinsamer Standort aller PV-Anlagen (Breiten-/Längengrad)." },
+          { path: "/api/pvanlagen/standort", desc: "Standort des Hauses (Breiten-/Längengrad), für Wetter, Prognose und Heizlast." },
         ]}
       />
 
@@ -161,7 +161,7 @@ export function HilfeApiPage() {
         title="Energy Sharing"
         note="Gemeinschaftliche Energienutzung nach §42c."
         eps={[
-          { path: "/api/sharing", desc: "Aktuelle Energy-Sharing-Daten." },
+          { path: "/api/sharing", desc: "Aktuelle Energy-Sharing-Daten: Überschuss und Verteilung auf die Abnehmer." },
           { path: "/api/sharing/analysis", params: "jahr=YYYY", sample: `/api/sharing/analysis?jahr=${j}`, desc: "Jahresauswertung des Energy Sharings." },
           { path: "/api/abnehmer", desc: "Konfigurierte §42c-Abnehmer." },
         ]}
@@ -176,7 +176,7 @@ export function HilfeApiPage() {
           { path: "/api/prusa/devices", desc: "Prusa-3D-Drucker mit Druckauftrag, Telemetrie und verlinktem Schalter." },
           { path: "/api/air/devices", desc: "Luftsensoren mit Messwerten (PM2.5, PM10, Temperatur, Luftdruck)." },
           { path: "/api/air/verlauf", params: "von&bis&sourceId", sample: "/api/air/verlauf?von=2026-09-01T00:00:00&bis=2026-09-02T00:00:00", desc: "Luftsensor-Tagesverlauf (persistierte Messwerte) für den Zeitbereich." },
-          { path: "/api/wetter", params: "tage=N", sample: "/api/wetter?tage=7", desc: "Wettervorhersage (DWD/Bright Sky) für den PV-Standort, stündlich + Tage." },
+          { path: "/api/wetter", params: "tage=N", sample: "/api/wetter?tage=7", desc: "Wettervorhersage (DWD/Bright Sky) für den Standort des Hauses, stündlich + Tage." },
           { path: "/api/securityspy/cameras", desc: "SecuritySpy-Kameraliste (Nummer, Name, Bewegungsstatus)." },
           { path: "/api/securityspy/recordings", params: "cam=N&tage=T", sample: "/api/securityspy/recordings?tage=14", desc: "Aufnahmenliste (optional nach Kamera/Alter gefiltert)." },
           { path: "/api/securityspy/image", params: "sourceId&cam=N", sample: "/api/securityspy/image?sourceId=cam1&cam=2", desc: "Aktuelles Standbild einer Kamera (Proxy)." },
@@ -185,6 +185,8 @@ export function HilfeApiPage() {
           { path: "/api/source/datapoints", params: "sourceId", sample: "/api/source/datapoints?sourceId=air1", desc: "Verfügbare Datenpunkte einer Quelle (für die Persistierungs-Auswahl)." },
           { path: "/api/mqtt/status", desc: "Status des eingebauten MQTT-Brokers (Port 1883)." },
           { path: "/api/mqtt/topics", desc: "Empfangene MQTT-Topics mit Nachrichtenzahl und Zeitpunkt." },
+          { path: "/api/auth/status", desc: "Ob eine Anmeldung nötig ist und wer angemeldet ist. Auch ohne Anmeldung erreichbar." },
+          { path: "/api/auth/uebersicht", desc: "Angemeldete Geräte, dazu für Verwalter Nutzer und Schlüssel. Passwörter und Schlüssel selbst sind nicht enthalten." },
           { path: "/api/auth/verlauf", desc: "Die letzten 100 Schaltvorgänge mit Namen. Nur für angemeldete Verwalter." },
           { path: "/api/mqtt/schutz", desc: "Anmeldung am MQTT-Broker: Stufe, Zugänge ohne Passwörter und gesehene Geräte. Nur mit Anmeldung, nicht mit einem Zugangsschlüssel." },
           { path: "/api/access/log", params: "limit=N", sample: "/api/access/log?limit=200", desc: "Zugangskontrolle: Protokoll empfangener Karten/PINs mit Ergebnis." },
@@ -223,7 +225,10 @@ export function HilfeApiPage() {
           { path: "/api/anlage/ansicht", desc: "Aufbau des Detailbilds der Liveansicht für die eingetragene Anlage, für den Einrichtungsassistenten." },
           { path: "/api/anlage", desc: "Anlagenmodell: Geräte im Haus, ihre Verbindungen und offene Angaben. Ohne gespeichertes Modell der Entwurf aus den Quellen." },
           { path: "/api/sources", desc: "Alle konfigurierten Quellen (Zähler, Wechselrichter, Speicher, Verbraucher)." },
+          { path: "/api/source/fuehler", params: "sourceId=<id>", desc: "Temperatur- und Feuchtefühler einer Zentrale mit dem Vorschlag, ob sie innen oder außen hängen." },
           { path: "/api/source-links", desc: "Verknüpfungen zwischen Quellen (z.B. Leistungsquelle einer Anlage)." },
+          { path: "/sink/:id/rpc/EM.GetStatus", desc: "Nachgebildeter Stromzähler einer Senke, wie ein Shelly Pro 3EM ihn beantwortet. Speicher fragen hier ab." },
+          { path: "/sink/:id/rpc", params: "method=EM.GetStatus", desc: "Dasselbe in der zweiten Schreibweise von Shelly." },
           { path: "/api/sinks", desc: "Konfigurierte Senken (emulierte Zähler nach außen)." },
           { path: "/api/exthems/groessen", desc: "Kuratierte Liste der an externe HEMS bereitstellbaren Größen + erlaubte Formel-Variablen." },
           { path: "/api/eebus/state", desc: "Aktueller Zustand der EEBUS-Anbindung (Verbindung, Limits §14a/§9, Failsafe, Heartbeat)." },
@@ -328,6 +333,7 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/history/rebuild", desc: "Tagesbilanz aus Viertelstundenwerten neu aufbauen (Body: date? YYYY-MM-DD; ohne date alle Tage). Für Korrekturen nach gestörtem Tageswechsel." },
           { method: "POST", path: "/api/anlage", desc: "Anlagenmodell speichern (als Ganzes)." },
           { method: "POST", path: "/api/sources", desc: "Quellenliste speichern (anlegen/ändern/löschen über die komplette Liste)." },
+          { method: "POST", path: "/api/sources/werte", desc: "Alle Zahlen einer Adresse lesen, die JSON liefert (url), um den passenden Messwert auszuwählen." },
           { method: "POST", path: "/api/sources/test", desc: "Eine Quelle testweise abfragen (Verbindungsprüfung)." },
           { method: "POST", path: "/api/switch/test", desc: "Einen schaltbaren Verbraucher testweise ein-/ausschalten." },
           { method: "POST", path: "/api/hue/switch", desc: "Eine Hue-Leuchte schalten (sourceId, serviceId, on, optional brightness)." },
@@ -465,6 +471,18 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/resetDrosselungen", desc: "Drosselungs-Tracking zurücksetzen." },
           { method: "POST", path: "/api/logs/level", desc: "Log-Level setzen." },
           { method: "DELETE", path: "/api/logs", desc: "Protokoll löschen." },
+          { method: "POST", path: "/api/auth/anmelden", desc: "Anmelden (passwort, ab dem zweiten Nutzer auch name)." },
+          { method: "POST", path: "/api/auth/abmelden", desc: "Dieses Gerät abmelden." },
+          { method: "POST", path: "/api/auth/passwort", desc: "Eigenes Passwort festlegen oder ändern." },
+          { method: "POST", path: "/api/auth/aus", desc: "Zugriffsschutz ausschalten. Nur für angemeldete Verwalter." },
+          { method: "DELETE", path: "/api/auth/sitzung/:id", desc: "Ein angemeldetes Gerät abmelden." },
+          { method: "POST", path: "/api/auth/schluessel", desc: "Schlüssel für einen Taster oder ein Programm anlegen. Die Antwort enthält ihn einmalig. Nur für angemeldete Verwalter." },
+          { method: "DELETE", path: "/api/auth/schluessel/:id", desc: "Schlüssel löschen." },
+          { method: "POST", path: "/api/update/suchen", desc: "Sofort nach einer neuen Version sehen." },
+          { method: "POST", path: "/api/update/installieren", desc: "Neueste Version laden, prüfen und einspielen." },
+          { method: "POST", path: "/api/update/paket", desc: "Eine ZIP-Datei von Hand einspielen." },
+          { method: "POST", path: "/api/update/einstellung", desc: "Suche nach Updates und nächtliches Einspielen einstellen." },
+          { method: "POST", path: "/api/update/gesehen", desc: "Hinweis auf eine neue Version oder das Ergebnis eines Updates ausblenden." },
           { method: "POST", path: "/api/auth/nutzer", desc: "Nutzer anlegen (name, stufe: ansehen, bedienen, verwalten, extras: kameras, zugang, standort, passwort). Nur für angemeldete Verwalter." },
           { method: "POST", path: "/api/auth/nutzer/:id", desc: "Nutzer ändern, nur die angegebenen Felder." },
           { method: "DELETE", path: "/api/auth/nutzer/:id", desc: "Nutzer löschen und abmelden." },

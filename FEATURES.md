@@ -75,7 +75,7 @@ Hardware verifiziert werden.
   (Vorlauf/Rücklauf, Durchfluss, Spreizung) per 3-Wege-Ventil ins Haus oder in
   den Warmwasserspeicher (mit innenliegendem Wärmetauscher, seitliche Anschlüsse);
   fließende Animation, COP, Leistungen in Watt. Die Raumtemperatur ist das Mittel
-  aller Homematic-IP-Innensensoren. Werte live aus HeishaMon (REST + MQTT),
+  aller Fühler, die als Raum eingetragen sind. Werte live aus HeishaMon (REST + MQTT),
   Aktualisierung alle 5 s
 
 ## Warmwasser
@@ -89,6 +89,15 @@ Hardware verifiziert werden.
 - Warmwasser-Betriebserkennung der Wärmepumpe
 - Gas-, Öl- und Pelletkessel ohne eigene Strommessung: Tage, Laufzeit, Wärme und Kosten aus dem Brennstoffzähler, sobald er Warmwasserbetrieb meldet
 - Mit Brennstoffzähler auch Kosten und Preis je kWh Wärme
+
+## Gebäude und Heizlast
+
+- Gebäudehülle: Aufbauten mit U-Werten (Vorlagen nach Baualter oder eigene) und Außenflächen je Raum mit Fenstern und Türen
+- Heizlast je Raum und für das ganze Haus, aufgeteilt nach Wänden, Fenstern, Dach, Boden, Wärmebrücken und Lüftung
+- Außentemperatur dafür aus 20 Jahren Wetterdaten am Standort (Open-Meteo) oder von Hand
+- Nötige Vorlauftemperatur und Mindestdurchfluss je Raum aus Fußbodenheizung und Heizkörpern, auch für das ganze Haus
+- Vergleich mit gemessenen Werten: Verlustwert des Hauses, Vorlauf und Durchfluss der Wärmepumpe, Raumtemperaturen der kältesten Tage
+- Wärmebilanz der kältesten Tage: Anteil von Heizung, Haushaltsstrom, Menschen und Sonne
 
 ## Brennstoffe und Wärmebilanz
 
@@ -144,10 +153,11 @@ Hardware verifiziert werden.
 
 ## Menüstruktur (frei anpassbar)
 
-- Gliederung nach Bereichen: Strom (Verbraucher, Stromverbrauch, Stromerzeugung,
-  Börsenstrompreis, Speicher, Energy Sharing, Smart Meter Gateway, Stromtarif), Wärme,
-  Mobilität (Elektroauto, Spritpreise, Ladeplaner), Wasser (Warmwasser, Wasserverbrauch,
-  Wassertarif) und Sicherheit (Kameras, Zugangskontrolle)
+- Gliederung nach Bereichen: Strom (Stromschema, Stromverbrauch, Verbraucher, Stromerzeugung, Börsenstrompreis,
+  Energy Sharing, Smart Meter Gateway, Speicher, Stromtarif, Netzsteuerung, Rückblick), Wärme (Wärmeschema, Liveansicht,
+  Wärmepumpe, Wärmebilanz, Heizlast, Warmwasser, Brennstofftarif), Mobilität (Elektroauto, Spritpreise, Ladeplaner), Wasser
+  (Wasserverbrauch, Wassertarif) und Sicherheit (Zugangskontrolle, Kameras, Urlaubsmodus)
+- Es erscheinen nur Seiten, für die es im Haus etwas gibt
 - Voll dynamischer Menü-Editor (unter Visualisierung): eigene Gruppen anlegen,
   umbenennen und löschen; Seiten und ganze Gruppen frei zwischen Gruppen und
   Ebenen verschieben, auch auf die oberste Ebene; beliebige
@@ -164,8 +174,6 @@ Hardware verifiziert werden.
   Grundgebühr)
 - §14a-Netzentgeltreduzierung (Modul 1 und Modul 3 mit Hoch-/Niedriglast-Zeitfenstern)
 - Einspeisevergütung und Tageskostenberechnung
-- Gebäudehülle mit Aufbauten (U-Werte, Vorlagen nach Baualter) und Außenflächen je Raum, daraus Heizlast je Raum mit Abgleich gegen den gemessenen Verlustwert, nötige Vorlauftemperatur und Durchfluss je Raum, Vergleich mit dem gemessenen Vorlauf der Wärmepumpe und mit gemessenen Raumtemperaturen der kältesten Tage
-- Wärmebilanz der kältesten Tage: Anteil von Heizung, Haushaltsstrom, Menschen und Sonne am Wärmeverlust
 - PV-Ertragsprognose auf der Seite Stromerzeugung (forecast.solar), Modulstränge je PV-Anlage unter Gebäude & Anlagen, Rest-PV-Ertrag des Tages
 - Börsenpreis-Statistiken je Jahr, mit Kalender der negativen Stunden und Jahresvergleich
 
@@ -274,7 +282,7 @@ Hardware verifiziert werden.
   (Temperaturen, Achsen, Flow, Speed), Ein/Aus über verlinkte Steckdose; als Kachel
 - Luftsensor: PM2.5, PM10, Temperatur, Luftdruck auf Statusseite und als Kachel;
   Tagesverlauf-Diagramm auf der Wetterseite; nutzbar in Regel-Bedingungen
-- Wetter-Dashboard: DWD-Vorhersage (über Bright Sky) für den PV-Standort,
+- Wetter-Dashboard: DWD-Vorhersage (über Bright Sky) für den Standort des Hauses,
   je Tag Symbol, Regen, Sonnenstunden und Temperatur, aufklappbar mit allen Stunden
 
 ## Elektroauto (evcc)
@@ -354,7 +362,7 @@ Hardware verifiziert werden.
 - COP-Scatterplot (COP über Außentemperatur, getrennt Heizen/Warmwasser, mit
   Regression, R² und RMSE) im Kennzahlen-Block
 
-## Anlage (Einstellungen)
+## Gebäude & Anlagen (Einstellungen)
 
 - Gebäudetechnik erfassen, bevor Quellen angelegt werden: Wärmepumpen (Monoblock und Split-Bauarten), Kessel, Fernwärme,
   Solarthermie, Öfen, BHKW, Heizstäbe, Durchlauferhitzer, Warmwasser-, Puffer- und Kombispeicher, Heizkreise,
@@ -365,7 +373,8 @@ Hardware verifiziert werden.
 - Messwerte je Gerät: was gemessen, geschätzt oder offen ist, wofür FLUX den Wert braucht und woher er kommt
 - Auswertungen rechnen mit der bestätigten Anlage: wer Heizung und Warmwasser versorgt, welcher Speicher geladen wird
 - Mehrere Wärmepumpen und Speicher, jedes Gerät für sich und alle Wärmepumpen zusammen
-- Haus und Räume mit Geschoss, Größe und Heizflächen (Fußbodenheizung, Heizkörper mit Typ und Maßen)
+- Haus und Räume mit Geschoss, Größe, Außenflächen und Heizflächen (Fußbodenheizung, Heizkörper mit Typ und Maßen)
+- PV-Anlagen mit Modulsträngen für die Ertragsprognose
 - Vorschläge für Quellen ohne Gerät, auch für abgeschaltete, mit allen zugehörigen Quellen
 - Wasserzähler in der Abfrage und im Wärmeschema
 - Räume aus der Raumliste, Homematic, Hue und Home Assistant übernehmen, mit Thermostaten, Fühlern und Stellventilen
@@ -376,13 +385,13 @@ Hardware verifiziert werden.
 - Einzelne Werte aus Home Assistant als Ergänzung zu Geräten mit eigener Anbindung (HeishaMon, HTTP, MQTT)
 - Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Quellen bringen Rolle und Gerätetyp mit
 
-## Quellen, Senken, PV-Anlagen (Einstellungen)
+## Quellen und Senken (Einstellungen)
 
 - Seite „Quellen“: nach den Geräten der Anlage gegliedert, mit Suche; je Rolle nur die nötigen Eingaben
 - Änderungen gelten erst nach „Speichern“, mit Rückfrage beim Verlassen der Seite
   und bei zwischenzeitlicher Änderung an anderer Stelle
 - Passwörter, Token und Schlüssel sind verdeckt und lassen sich einblenden
-- Zuordnungen (PV-Quellen zu Anlagen, Werte zu Topics) ohne Ziehen, auch am Handy
+- Zuordnungen ohne Ziehen, auch am Handy
 
 ## Externer Zugriff / Integrationen
 
@@ -494,7 +503,7 @@ Hardware verifiziert werden.
 
 ## Zugriff, Bereitstellung & Updates
 
-- Zugriffsschutz mit einem Passwort, Anmeldung je Gerät, Übersicht und Abmeldung einzelner Geräte
+- Zugriffsschutz mit Passwort je Nutzer, Anmeldung je Gerät, Übersicht und Abmeldung einzelner Geräte
 - Eigene Schlüssel für Taster und Programme mit drei Rechten: Regeln auslösen, Messwerte lesen, alles
 - Hinweis auf neue Versionen (abschaltbar), auf Wunsch als Nachricht aufs Handy
 - Auf Wunsch nachts von selbst, nur mit gültiger Signatur
@@ -504,7 +513,7 @@ Hardware verifiziert werden.
 
 ## Dokumentation & Hilfestellungen
 
-- Ausführliche README mit Installations- und Betriebsanleitung
+- README mit Installation, dazu ein ausführliches Handbuch
 - Kontextbezogene Hilfeseiten in der Oberfläche
 - Vollständige API-Dokumentation (alle Endpunkte)
 - Schritt-für-Schritt-Anleitung für EEBUS-Simulatortests
