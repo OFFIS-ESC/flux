@@ -43,3 +43,11 @@ test("Strom: Richtung am Netz und an der Batterie, ein Speicher am Hausnetz in b
 });
 test("Zusammengefasste Geräte zeigen die Summe", () => { const a = an(t("netz", "netz"), t("x", "verbraucher"), t("y", "verbraucher")), k = stromBild(a).knoten.find((n) => n.teile?.length === 2)!; assert.deepEqual(knotenLive(k, live({ x: { an: true, w: 1200 }, y: { an: true, w: 300 } })), { an: true, wert: "1,5 kW", neben: [] }); assert.equal(knotenLive(k, live({ x: { an: false, w: 0 } })).an, null); });
 test("Ansehen genügt für das Schema, nicht für die Bearbeitung", () => { const r = { stufe: "ansehen", extras: [], name: "", nutzer: "x" } as any; assert.ok(darfNutzer(r, "GET", "/api/anlage/live")); assert.ok(!darfNutzer(r, "GET", "/api/anlage")); assert.ok(!darfNutzer(r, "POST", "/api/anlage")); });
+test("Wasserzähler zeigt den Verbrauch von heute", async () => {
+  const d = new Date(), p = (n: number) => String(n).padStart(2, "0"), tag = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  db.setWasserViertelstunde(`${tag}T06:15`, 12); db.setWasserViertelstunde(`${tag}T07:00`, 20);
+  P.setSources([q("wz", "water")]); lies("wz", {}); assert.equal(anlageLive(an(t("w", "wasser", [], { quellen: ["wz"] }))).teile.w.wert, "heute 32 l");
+});
+test("Beim Kühlen geht die Wärme an die Außenluft", () => {
+  const h = an(t("wp", "waermepumpe", ["hk"], { werte: { quelle: "luft" } }), t("hk", "heizkreis")), fl = (kuehlt: boolean) => f(h, "waerme", live({ wp: { an: true, ww: false, ...(kuehlt ? { kuehlt: true } : {}) } })); assert.equal(fl(false)["e_luft>wp"], 1); assert.equal(fl(true)["e_luft>wp"], -1); assert.equal(fl(true)["e_strom>wp"], 1);
+});

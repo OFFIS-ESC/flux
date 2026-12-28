@@ -11,6 +11,7 @@ import { mitKern, type KesselDaten } from "./KesselBild";
 import { RaumKacheln } from "./RaumKacheln";
 import { Karte, Symbol } from "./ui/Bausteine";
 import { ROHR_FARBEN } from "./ui/farben";
+import { WaermeschemaLive } from "./WaermeschemaLive";
 import { WPF_CSS, WpSchema, betrieb, type Werte, type WwAnlage } from "./WpSchema";
 import { Kompakt } from "./WpKompakt";
 import { RAUM_MAX, type WpBau } from "./wpBau";
@@ -56,6 +57,7 @@ export function HausKarte({ w, bau, ww: alle, raeume, erreichbar = true, kessel,
     img.src = url;
   };
 
+  if (bau.unpassend?.length) return <div ref={rahmen}><Karte titel="Anlage" rechts={rechts}><WaermeschemaLive gruende={bau.unpassend} />{raeume.length > 0 && <RaumKacheln raeume={raeume} fliesst={b.hausAktiv} />}</Karte></div>;
   const schema = <WpSchema bild={svgRef} w={w} bau={bau} ww={ww} raeume={raeume} erreichbar={erreichbar} kessel={kessel} />;
   // Gas- und Ölkessel haben fürs Handy ein eigenes Bild vom Inneren, alle anderen die Kurzfassung.
   const innen = kessel && bau.kessel && mitKern(bau.kessel.art);

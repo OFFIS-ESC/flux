@@ -9,7 +9,7 @@ import { Karte, Umschalter } from "./ui/Bausteine";
 import { dfarbe, useDesign } from "./ui/design";
 
 // Zeichnet das Bild aus anlage/schema.ts. Ein Haus bekommt hier keine eigene Behandlung.
-const FARBEN: Record<string, string> = { strom: "#b98500", sonne: "#d99000", gas: "#8a6d00", fluessiggas: "#8a6d00", oel: "#7a4b2a", pellets: "#8b5a2b", holz: "#8b5a2b", kohle: "#555f66", wasserstoff: "#3b7f8c", fernwaerme: "#a8327d", brennstoff: "#8a6d00", waerme: "#d9601a", wasser: "#2f6fb5", luft: "#2a8a86", daten: "#6b7780" };
+const FARBEN: Record<string, string> = { strom: "#b98500", sonne: "#d99000", gas: "#8a6d00", fluessiggas: "#8a6d00", oel: "#7a4b2a", pellets: "#8b5a2b", holz: "#8b5a2b", kohle: "#555f66", wasserstoff: "#3b7f8c", fernwaerme: "#a8327d", brennstoff: "#8a6d00", waerme: "#d9601a", wasser: "#2f6fb5", luft: "#2a8a86", raumluft: "#2a8a86", abluft: "#2a8a86", erdwaerme: "#8a7355", grundwasser: "#2f6fb5", nahwaerme: "#a8327d", daten: "#6b7780" };
 const kurz = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 
 // Lange Namen mit gleichem Anfang („Speicher Marstek 2x“ und „… 4x“) unterscheiden sich erst am Ende, dann fällt die Mitte weg.

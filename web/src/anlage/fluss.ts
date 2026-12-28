@@ -6,9 +6,9 @@
 // bleiben beide Leitungen offen (null). Hier wird nur gerechnet, gezeichnet wird in AnlagenSchema.tsx.
 
 import { RAEUME, teil, type Anlage, type Teil } from "./modell.js";
-import type { Bild, Kante, Knoten } from "./schema.js";
+import { UMWELT, type Bild, type Kante, type Knoten } from "./schema.js";
 
-export interface TeilLive { an: boolean | null; w?: number; ww?: boolean | null; wert?: string; schaetzung?: true; neben?: string[]; raum?: { ist: number | null; soll: number | null; ventil: number | null } }
+export interface TeilLive { an: boolean | null; w?: number; ww?: boolean | null; kuehlt?: true; wert?: string; schaetzung?: true; neben?: string[]; raum?: { ist: number | null; soll: number | null; ventil: number | null } }
 export interface Live { teile: Record<string, TeilLive>; aussen: number | null; raum: number | null }
 export type Fluss = 1 | -1 | 0 | null; // vorwärts, rückwärts, ruht, unbekannt
 export interface KnotenLive { an: boolean | null; wert: string; neben: string[] }
@@ -31,7 +31,10 @@ export function fluesse(a: Anlage, b: Bild, l: Live, art: "waerme" | "strom"): M
   // Von links nach rechts, damit Verteiler auf dem aufbauen, was sie erreicht.
   const kanten = [...b.kanten].sort((x, y) => kn.get(x.von)!.spalte - kn.get(y.von)!.spalte), rein = (id: string) => kanten.filter((x) => x.zu === id && x.farbe !== "daten").map((x) => out.get(x) ?? null);
   if (art === "waerme") for (const e of kanten) {
-    const von = teile(e.von); if (e.geplant) { out.set(e, 0); continue; } if (e.von.startsWith("e_")) { out.set(e, an(e.zu)); continue; }
+    const von = teile(e.von); if (e.geplant) { out.set(e, 0); continue; } if (e.von.startsWith("e_")) {
+      // Wer kühlt, gibt Wärme an Luft oder Erdreich ab, statt sie zu holen.
+      const v = an(e.zu), z = teile(e.zu).filter((x) => l.teile[x.id]?.an); out.set(e, v === 1 && UMWELT[kn.get(e.von)!.energie ?? ""] && z.length > 0 && z.every((x) => l.teile[x.id]?.kuehlt) ? -1 : v); continue;
+    }
     const t = von[0]; if (!t || t.art === "speicher" || t.art === "frischwasser") { out.set(e, null); continue; } // gezapft oder entnommen wird ungemessen
     if (t.art === "heizkreis") { const zu = oder(rein(e.von)); out.set(e, zu === 1 && e.zu !== RAEUME && an(e.zu) === 0 ? 0 : zu); continue; } // Ventil zu, kein Durchfluss
     const v = an(e.von); if (v !== 1) { out.set(e, v); continue; }

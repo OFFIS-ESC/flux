@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { pvFarben } from "./ui/pvFarben";
 import { useCallback, useEffect, useState } from "react";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { DateNav } from "./DateNav";
@@ -14,7 +15,6 @@ import { sende } from "./wpSteuerung";
 // Ertragsprognose: Werte für heute und morgen, Verlauf über zwei Tage und die
 // Einstellungen zum Abruf.
 interface Tag { vorhanden: boolean; updatedAt: string | null; kwhTotal: number; remainingKwh: number; anlagen: Array<{ anlageId: string; anlageName: string; slots: number[]; kwhTotal: number }> }
-const FARBEN = ["#e0a100", "#3f6fb5", "#2f8f5b", "#c0503f", "#8a57b0", "#1794a5", "#d9763a", "#5c6bc0"];
 const hole = async (d: string, stand?: string): Promise<Tag | null> => { try { const j = await (await fetch(stand ? `api/pvanlagen/prognose/verlauf?date=${d}&stand=${encodeURIComponent(stand)}` : `api/pvanlagen/prognose?date=${d}`)).json(); return j.ok && (stand || j.vorhanden) ? j : null; } catch { return null; } };
 const uhr = (s: string) => new Date(s).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
@@ -46,14 +46,16 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
     fetch("api/state").then((r) => r.json()).then((j) => { const v = Number(j.settings?.prognoseIntervalMin); setMinuten(v > 0 ? v : 90); }).catch(() => {});
     fetch("api/pvanlagen/prognose/skalierung").then((r) => r.json()).then((j) => { if (j.ok) setSkal(j); }).catch(() => {});
   }, []);
+  const [pv, setPv] = useState<{ quellen: string[]; anlagen: Array<{ id: string; sourceIds?: string[] }> }>({ quellen: [], anlagen: [] });
+  useEffect(() => { let ab = false; const lies = (u: string) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null); void Promise.all([lies("api/pv/month"), lies("api/pvanlagen")]).then(([m, l]) => { if (!ab) setPv({ quellen: (m?.anlagen ?? []).map((x: { id: string }) => x.id), anlagen: Array.isArray(l) ? l : [] }); }); return () => { ab = true; }; }, [n]);
   const abrufen = async () => {
     setBusy(true); let j: any; try { j = await (await fetch("api/pvanlagen/forecast")).json(); } catch { j = { ok: false, error: "FLUX ist nicht erreichbar" }; }
     melde(j.ok ? { ok: true, text: "Prognose abgerufen." } : { ok: false, text: `Prognose nicht abgerufen: ${j.error}` }); setBusy(false); setN((x) => x + 1);
   };
   const [h, mo] = kpi, slot = Math.floor((new Date().getHours() * 60 + new Date().getMinutes()) / 15), faktor = einheit === "kw" ? 4 : 1;
   const namen = (l: Array<Tag | null>) => [...new Map(l.flatMap((t) => t?.anlagen ?? []).map((a) => [a.anlageId, a.anlageName])).entries()];
-  // Farben hängen an der Anlage, nicht an ihrer Position im gewählten Zeitraum.
-  const alle = namen([h, mo, ...tage]), farbe = (id: string) => FARBEN[Math.max(0, alle.findIndex(([x]) => x === id)) % FARBEN.length];
+  // Dieselben Farben wie auf der Seite Stromerzeugung.
+  const alle = namen([h, mo, ...tage]), farben = pvFarben(pv.quellen, [...pv.anlagen, ...alle.map(([id]) => ({ id }))]), farbe = (id: string) => farben.get(id)!;
   const zwei: [Tag | null, Tag | null] = [alt ?? tage[0], tage[1]], anlagen = namen(zwei);
   return (
     <>

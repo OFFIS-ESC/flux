@@ -35,7 +35,7 @@ export interface Werte {
   heizstabW: number | null; heizstabAn: boolean;
   solarKollektorC: number | null; solarThermPumpeW: number | null; solarThermPumpeAn: boolean;
 }
-export interface Kessel { extra?: boolean; label: string; art: string; kw: number | null; heizung: boolean; warmwasser: boolean; brennerwert?: Messwert | null; werte?: Messwert[] }
+export interface Kessel { extra?: boolean; wp?: boolean; label: string; art: string; kw: number | null; heizung: boolean; warmwasser: boolean; brennerwert?: Messwert | null; werte?: Messwert[] }
 export interface WwAnlage { kessel?: Kessel[]; speicher: boolean; liter: number | null; vollKwh: number; wpMacht: boolean; erzeuger: Array<{ art: string; label: string; w: number; an: boolean }> }
 
 
@@ -331,12 +331,13 @@ export function WpSchema({ w, bau, ww, raeume, erreichbar = true, bild, kessel: 
       {/* ============ Warmwasserspeicher ============ */}
       {tank && <>
         <rect x="1086" y="246" width="100" height="224" rx="14" className="wpf-tank" />
-        <text x="1136" y="240" className="wpf-sm">{bau.tankArt === "kombi" ? "Kombispeicher" : "WW-Speicher"}{ww?.liter ? ` ${ww.liter} l` : ""}</text>
+        <text x="1136" y="240" className="wpf-sm">{bau.wwwp ? "WW-Wärmepumpe" : bau.tankArt === "kombi" ? "Kombispeicher" : "WW-Speicher"}{ww?.liter ? ` ${ww.liter} l` : ""}</text>
+        {bau.wwwp && <><circle cx="1106" cy="260" r="10" className="wpf-fanring" style={{ fill: "#fff" }} /><g style={bau.wwwp.an ? dreht(1.1) : undefined}>{[0, 90, 180, 270].map((x) => <ellipse key={x} cx="1106" cy="260" rx="2.6" ry="8" transform={`rotate(${x} 1106 260)`} className="wpf-blade" />)}</g><text x="1120" y="264" className="wpf-xs wpf-l" fill={bau.wwwp.an ? STROM : undefined}>{bau.wwwp.an == null ? "–" : !bau.wwwp.an ? "aus" : bau.wwwp.w != null ? wt(bau.wwwp.w) : "an"}</text></>}
         {mitWp && <>
           <path d={`M717,232 H1070 V${wA} H1100`} className="wpf-pipe" stroke={wwAktiv ? WARM : INAKTIV} style={{ strokeWidth: 7 }} />
           {wwAktiv && <path d={`M717,232 H1070 V${wA} H1100`} className="wpf-flow" stroke="#ffd9b0" style={{ strokeWidth: 3.5, ...fluss }} markerEnd="url(#wpf-aw)" />}
           {wpT!.typ === "wendel" ? <path d={wendel(wA, wE, false)} className="wpf-wt" style={{ stroke: wwAktiv ? WARM : "#c6903f" }} /> : <path d={`M1100,${wA} h14 m-14,${wE - wA} h14`} className="wpf-wt" style={{ stroke: wwAktiv ? WARM : "#c6903f", strokeWidth: 5 }} />}
-          <text x="1140" y={wpT!.lage === "ganz" ? wE + 14 : wA - 10} className="wpf-xs2 wpf-tag-wp" style={kb ? { fontSize: 11.5 } : undefined}>{NAME_T[wpT!.typ]}{wo(wpT!)} · {wer}</text>
+          {!(bau.wwwp && wpT!.lage === "oben") && <text x="1140" y={wpT!.lage === "ganz" ? wE + 14 : wA - 10} className="wpf-xs2 wpf-tag-wp" style={kb ? { fontSize: 11.5 } : undefined}>{NAME_T[wpT!.typ]}{wo(wpT!)} · {wer}</text>}
         </>}
         {solT && <><path d={wendel(sA, sE, true)} className="wpf-wt" style={{ stroke: solarAktiv ? "#d9542e" : "#c6903f" }} /><text x="1136" y={sE + 13} style={{ fontSize: 11.5 }} className="wpf-xs2 wpf-tag-sol">WT{wo(solT)} · Solar</text></>}
         {kesT && kesT !== solT && <><path d={wendel(...WENDEL[kesT.lage], false)} className="wpf-wt" style={{ stroke: kesselAn ? WARM : "#c6903f" }} /><text x="1136" y={WENDEL[kesT.lage][1] + 14} className="wpf-xs2">WT{wo(kesT)} · {kb ? "2. Gerät" : "Kessel"}</text></>}
@@ -373,7 +374,7 @@ export function WpSchema({ w, bau, ww, raeume, erreichbar = true, bild, kessel: 
       {kessel && <g>
         {kessel.heizung && leitung(`M${tank ? 908 : 880},${590 + D} V${F + 12}`, kesselAn, WARM, "#ffd9b0", 7, 3.5, undefined, { animation: "wpf-flow 1.6s linear infinite" })}
         {kessel.warmwasser && tank && leitung(`M940,${624 + D} H1064 V460 H1086`, kesselAn, WARM, "#ffd9b0", 7, 3.5, undefined, { animation: "wpf-flow 1.6s linear infinite" })}
-        <g transform={`translate(0 ${D})`}><rect x="740" y="590" width="200" height="70" rx="10" className={`wpf-tank ${kesselAn ? "an" : ""}`} /><path d="M768,646 c-12,-8 -8,-22 2,-32 c2,8 8,8 8,14 c4,-4 4,-8 3,-12 c10,10 8,24 -2,30 Z" fill={kesselAn ? "#e8732c" : "#c3cdda"} />
+        <g transform={`translate(0 ${D})`}><rect x="740" y="590" width="200" height="70" rx="10" className={`wpf-tank ${kesselAn ? "an" : ""}`} />{kessel.wp ? <><circle cx="770" cy="625" r="18" className="wpf-fanring" />{[0, 72, 144, 216, 288].map((x) => <ellipse key={x} cx="770" cy="625" rx="4.5" ry="14" transform={`rotate(${x} 770 625)`} className="wpf-blade" />)}</> : <path d="M768,646 c-12,-8 -8,-22 2,-32 c2,8 8,8 8,14 c4,-4 4,-8 3,-12 c10,10 8,24 -2,30 Z" fill={kesselAn ? "#e8732c" : "#c3cdda"} />}
           <text x="796" y="620" className="wpf-lbl wpf-l">{kessel.label.length > 18 ? `${kessel.label.slice(0, 17)}…` : kessel.label}</text><text x="796" y="643" className="wpf-val wpf-l">{kessel.kw == null ? "–" : kesselAn ? `${nf(kessel.kw, 1)} kW` : "aus"}</text></g>
       </g>}
 

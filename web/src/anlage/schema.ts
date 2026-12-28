@@ -12,6 +12,14 @@ export interface Kante { von: string; zu: string; farbe: string; port?: string; 
 export interface Bild { w: number; h: number; knoten: Knoten[]; kanten: Kante[]; spalten: Array<{ x: number; l: string; y?: number }> } // mit `y` eine Überschrift über einer eigenen Zeile
 
 const B = 170, LUECKE = 56, HOCH = 48, ABSTAND = 18, PORT = 24, KOPF = 44, OBEN = 34, RAND = 4;
+// Woher holt ein Gerät Wärme aus der Umgebung? Nur, was in der Anlage steht. Fernwärme und Brennstoffe nennt energien().
+export const UMWELT: Record<string, string> = { luft: ENERGIE.luft, raumluft: "Raumluft", erdwaerme: "Erdwärme", grundwasser: "Grundwasser", abluft: "Abluft", nahwaerme: "Kalte Nahwärme" };
+const AUS_UMWELT: Record<string, string> = { luft: "luft", aussenluft: "luft", umluft: "raumluft", sole: "erdwaerme", wasser: "grundwasser", abluft: "abluft", nahwaerme: "nahwaerme" };
+export function umwelt(t: Teil, alle: Teil[]): string[] {
+  if (t.art === "klima") return ["luft"]; if (t.art !== "waermepumpe" && t.art !== "wwwp") return [];
+  const q = AUS_UMWELT[String(t.werte.quelle ?? "")]; if (!q) return [];
+  return q === "abluft" && alle.some((x) => x.art === "lueftung" && x.ziele.some((z) => z.zu === t.id)) ? [] : [q]; // die Abluft kommt schon von der Lüftungsanlage
+}
 type K = Omit<Knoten, "x" | "y" | "w" | "h" | "spalte"> & { stufe: number };
 type L = Omit<Kante, "d">;
 
@@ -22,8 +30,8 @@ const unter = (t: Teil): string => {
 };
 // Gleichartige Geräte mit gleichen Zielen teilen sich ein Kästchen, sonst wird das Bild unlesbar.
 const GRUPPIERT: Partial<Record<Art, number>> = { klima: 3, direktheizung: 3, durchlauferhitzer: 4, verbraucher: 2, pv: 4, fahrzeug: 4 };
-function gruppiere(l: Teil[]): Map<string, Teil[]> {
-  const m = new Map<string, Teil[]>(); for (const t of l) { const k = `${t.art}|${t.status}|${t.hinter ?? ""}|${t.ziele.map((z) => z.zu).sort().join()}|${l.some((x) => x.ziele.some((z) => z.zu === t.id)) ? t.id : ""}`; m.set(k, [...(m.get(k) ?? []), t]); }
+function gruppiere(l: Teil[], trennt: (t: Teil) => string = () => ""): Map<string, Teil[]> {
+  const m = new Map<string, Teil[]>(); for (const t of l) { const k = `${trennt(t)}|${t.art}|${t.status}|${t.hinter ?? ""}|${t.ziele.map((z) => z.zu).sort().join()}|${l.some((x) => x.ziele.some((z) => z.zu === t.id)) ? t.id : ""}`; m.set(k, [...(m.get(k) ?? []), t]); }
   const out = new Map<string, Teil[]>(); for (const g of m.values()) if (g.length >= (GRUPPIERT[g[0].art] ?? 99)) out.set(`g_${g[0].id}`, g); else for (const t of g) out.set(t.id, [t]); return out;
 }
 const knoten = (id: string, g: Teil[], stufe: number): K => ({ id, ...(g.length === 1 ? { teil: g[0].id } : {}), teile: g.map((t) => t.id), titel: g.length === 1 ? g[0].name : `${g.length} ${ARTEN[g[0].art].viele}`, unter: g.length === 1 ? unter(g[0]) : g[0].status === "geplant" ? "geplant" : "", stufe, geplant: g[0].status === "geplant" });
@@ -38,7 +46,7 @@ export function waermeBild(a: Anlage): Bild {
   const verbinde = (von: string, zu: string, farbe: string, geplant: boolean, port?: string) => { if (!e.some((x) => x.von === von && x.zu === zu && x.port === port)) e.push({ von, zu, farbe, geplant, ...(port ? { port } : {}) }); };
   for (const t of da) {
     const ich = wer.get(t.id)!, plan = t.status === "geplant"; if (t.art === "raum") continue;
-    if (k.find((x) => x.id === ich)!.stufe === 1 || t.art === "durchlauferhitzer") for (const x of energien(t)) { if (!k.some((y) => y.id === `e_${x}`)) k.push({ id: `e_${x}`, titel: ENERGIE[x], unter: "", stufe: 0, geplant: false, energie: x }); verbinde(`e_${x}`, ich, x, plan); }
+    if (k.find((x) => x.id === ich)!.stufe === 1 || t.art === "durchlauferhitzer") for (const x of [...energien(t), ...umwelt(t, da)]) { if (!k.some((y) => y.id === `e_${x}`)) k.push({ id: `e_${x}`, titel: ENERGIE[x] ?? UMWELT[x], unter: "", stufe: 0, geplant: false, energie: x }); verbinde(`e_${x}`, ich, x, plan); }
     for (const z of t.ziele) {
       const s = l.find((x) => x.id === z.zu), zu = z.zu === RAEUME ? RAEUME : wer.get(z.zu); if (!zu) continue;
       const farbe = t.art === "solarthermie" ? "sonne" : s?.art === "zapfstellen" || s?.art === "durchlauferhitzer" ? "wasser" : t.art === "klima" || t.art === "lueftung" ? "luft" : t.art === "heizstab" ? "strom" : "waerme";
@@ -67,17 +75,20 @@ export function waermeBild(a: Anlage): Bild {
 export function stromBild(a: Anlage): Bild {
   const l = aktiv(a), k: K[] = [], e: L[] = [], HAUS = "haus", wer = new Map<string, string>(), finde = (id?: string) => l.find((x) => x.id === id);
   const quelle: Art[] = ["netz", "pv", "wind", "bhkw"], laeuft = (t: Teil) => !quelle.includes(t.art) && energien(t).includes("strom"), messen = l.filter((t) => MESSEN.includes(t.art)), grenze = gesteuert(a);
+  // Nach welcher Regel darf der Netzbetreiber ein Gerät begrenzen? Erzeuger nach § 9 EEG, alles andere nach § 14a EnWG.
+  const regel = (t: Teil): string => { if (!grenze.has(t.id)) return ""; const erzeugt = t.art === "pv" || t.art === "wechselrichter"; return messen.some((s) => s.art === "steuerbox" && s.ziele.some((z) => z.zu === t.id) && s.werte.begrenzt !== (erzeugt ? "bezug" : "einspeisung")) ? (erzeugt ? "§ 9" : "§ 14a") : ""; };
   const eigen = (t: Teil) => t.art === "zaehler" && ["wohnung", "sonstiges"].includes(String(t.werte.zweck)) && !l.some((x) => x.hinter === t.id); // etwa eine Einliegerwohnung
   const da = l.filter((t) => quelle.includes(t.art) || laeuft(t) || ["batterie", "wechselrichter", "wallbox", "fahrzeug", "verbraucher"].includes(t.art) || eigen(t) || (t.art === "solarthermie" && t.werte.kollektor === "pvt"));
   if (!da.length && !messen.length) return ordne([], [], []);
-  const stufe = (t: Teil) => (quelle.includes(t.art) || t.art === "solarthermie" ? 0 : t.art === "wechselrichter" || t.art === "batterie" ? 1 : t.art === "fahrzeug" ? 5 : 4), marke = (g: Teil[]) => (g.every((t) => grenze.has(t.id)) ? { marke: g[0].art === "pv" || g[0].art === "wechselrichter" ? "§ 9" : "§ 14a" } : {});
+  const stufe = (t: Teil) => (quelle.includes(t.art) || t.art === "solarthermie" ? 0 : t.art === "wechselrichter" || t.art === "batterie" ? 1 : t.art === "fahrzeug" ? 5 : 4), marke = (g: Teil[]) => { const r = regel(g[0]); return r && g.every((t) => regel(t) === r) ? { marke: r } : {}; };
   const zaehlerVon = (t: Teil) => { const z = stufe(t) === 4 ? finde(t.hinter) : undefined; return z?.art === "zaehler" ? z : undefined; }, je = new Map<Teil, Teil[]>();
   for (const t of da) { const z = zaehlerVon(t); if (z) je.set(z, [...(je.get(z) ?? []), t]); }
   for (const [z, g] of je) {
     const id = g.length === 1 ? g[0].id : `z_${z.id}`, gleich = g.every((t) => t.art === g[0].art), b = knoten(id, g, 4); for (const t of g) wer.set(t.id, id);
     k.push({ ...b, ...(g.length > 1 ? { teil: z.id, titel: gleich ? b.titel : z.name, unter: "gemeinsam gemessen" } : {}), zaehler: z.id, geplant: g.every((t) => t.status === "geplant"), ...marke(g) });
   }
-  for (const [id, g] of gruppiere(da.filter((t) => !zaehlerVon(t)))) { for (const t of g) wer.set(t.id, id); k.push({ ...knoten(id, g, stufe(g[0])), ...marke(g) }); }
+  for (const [id, g] of gruppiere(da.filter((t) => !zaehlerVon(t)), regel)) { // begrenzte und unbegrenzte Geräte nie in einem Kästchen
+    for (const t of g) wer.set(t.id, id); k.push({ ...knoten(id, g, stufe(g[0])), ...marke(g) }); }
   if (da.length) k.push({ id: HAUS, titel: "Hausnetz", unter: "", stufe: 2, geplant: false });
   const verbinde = (von: string, zu: string, plan: boolean, beide = false) => { if (von !== zu && !e.some((x) => x.von === von && x.zu === zu)) e.push({ von, zu, farbe: "strom", geplant: plan, ...(beide ? { beide } : {}) }); };
   for (const t of da) {

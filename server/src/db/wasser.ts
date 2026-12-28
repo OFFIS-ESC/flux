@@ -32,7 +32,8 @@ export function getLetzterWasserStand(): { ts: string; stand: number } | null {
   const r = db.prepare("SELECT ts, stand FROM wasser_zaehler ORDER BY ts DESC LIMIT 1").get() as any;
   return r ?? null;
 }
-// Tagesverbräuche (Liter) eines Monats aus den Viertelstunden.
+// Tagesverbräuche (Liter) aus den Viertelstunden. Beide Grenzen sind Zeitpunkte (JJJJ-MM-TTThh:mm), ein bloßes Datum
+// träfe keine einzige Viertelstunde.
 export function getWasserTagesverbrauch(von: string, bis: string): Array<{ tag: string; liter: number }> {
   return db.prepare(
     "SELECT substr(ts,1,10) AS tag, SUM(liter) AS liter FROM wasser_viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY tag ORDER BY tag ASC"

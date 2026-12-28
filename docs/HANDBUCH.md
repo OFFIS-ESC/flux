@@ -650,6 +650,10 @@ etwas fließt. Beim Netz und bei Batterien zeigt sie auch die Richtung.
 - *Messen und Steuern* steht als eigene Zeile darunter, weil dort Daten und Befehle fließen und kein Strom: vom Smart Meter
   Gateway zur Steuerbox und weiter zu FLUX, wenn FLUX die erlaubte Leistung auf die Geräte verteilt.
 - Wie viel Warmwasser gezapft wird, misst niemand. Diese Leitung bleibt deshalb immer blass.
+- Links steht im Wärmeschema auch, woher Wärmepumpe und Klimaanlage ihre Wärme holen: Außenluft, Erdwärme, Grundwasser,
+  Abluft oder kalte Nahwärme. Das folgt der *Wärmequelle* in der Anlage. Meldet ein Gerät, dass es kühlt, läuft die
+  Bewegung zur Umgebung hin.
+- Die Marken § 9 und § 14a stehen an den Geräten, die bei der Steuerbox unter *Welche Geräte begrenzt sie?* angekreuzt sind.
 - Der Wasserzähler steht im Wärmeschema vor den Zapfstellen, mit dem Verbrauch von heute. Die Leitung bewegt sich, wenn er
   in den letzten drei Minuten weitergezählt hat.
 - „≈“ steht vor geschätzten Werten, etwa beim Brennstoff aus der Laufzeit.
@@ -681,6 +685,10 @@ sich beliebig kombinieren. Ohne bestätigte Anlage zeigt es bei Wärmepumpen ein
 Gibt es weder Wärmepumpe, Kessel, Fernwärme noch BHKW, zeigt das Bild ein Haus ohne Heizwasser mit elektrischen Heizungen,
 Klimaanlage oder Ofen. Ob eine Klimaanlage gerade heizt oder kühlt, steht nur dabei, wenn sie es selbst meldet. Ein Ofen mit
 Wassertasche gehört zur Zentralheizung und erscheint nicht als einzelnes Gerät.
+
+Fällt eine Anlage aus der Reihe, zum Beispiel mit mehreren Wärmepumpen, mehr als zwei Wärmeerzeugern, zwei
+Pufferspeichern, einer Frischwasserstation oder Solarthermie am Puffer, zeigt die Liveansicht statt des Detailbilds das
+Wärmeschema und nennt den Grund.
 
 Messwerte, die deine Wärmepumpe nicht meldet, fehlen im Bild. Bei einer Wärmepumpe mit Erdreich lassen sich zusätzlich
 *Sole vom Erdreich* und *Sole zum Erdreich* zuordnen. In der *Vorführung* stellst du dir

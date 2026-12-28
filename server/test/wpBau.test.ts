@@ -6,8 +6,9 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import * as A from "../src/anlage/modell.js";
-import { extras, kesselBau, ohneZentrale, wpBau } from "../src/anlage/wpBau.js";
+import { extras, kesselBau, ohneZentrale, unpassend, wpBau } from "../src/anlage/wpBau.js";
 import { mass, plaetze, raumRaster, stimmig, variante, VOLL, zapfDle, type Extra } from "../../web/src/wpBau.js";
+import { pvFarben } from "../../web/src/ui/pvFarben.js";
 const db = await import("../src/db.js"), P = await import("../src/poller.js"), { wertAusZuordnung } = await import("../src/routen/waermepumpe.js"), { mitBild } = await import("../src/wpGeraet.js");
 after(() => { P.setSources([]); db.schliesse(); setTimeout(() => process.exit(process.exitCode ?? 0), 300); });
 const t = (id: string, art: A.Art, werte: object = {}, ziele: any[] = [], x: object = {}): any => ({ id, art, name: id, status: "betrieb", werte, ziele: ziele.map((z) => (typeof z === "string" ? { zu: z } : z)), ...x });
@@ -56,6 +57,16 @@ test("Plätze im Haus: jedes Gerät genau einmal und ohne Überschneidung, bei j
     const x = stimmig({ ...VOLL, ...b, extras: alle }), l = plaetze(x, mass(x)), xs = l.map((p) => p.x).sort((p, q) => p - q); assert.equal(l.length + (zapfDle(x) ? 1 : 0) + (x.ohne ? 1 : 0), 4, JSON.stringify(b)); for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] >= 104, `${JSON.stringify(b)} ${xs}`);
   }
   assert.equal(mass(VOLL).traufe, 186); assert.equal(mass({ ...VOLL, extras: [e("klima")] }).traufe, 90, "der Monoblock macht oben Platz");
+});
+test("Ungewöhnliche Anlagen bekommen kein Detailbild, übliche schon", () => {
+  const hk = t("hk", "heizkreis"), ww = t("ww", "speicher", { inhalt: "trinkwasser" }), pu = t("pu", "speicher", { inhalt: "heizung" }), wp = t("wp", "waermepumpe", {}, ["ww", "hk"]), ke = t("ke", "kessel", {}, ["ww", "hk"]), so = t("so", "solarthermie", {}, ["ww"]);
+  assert.deepEqual(unpassend(null), []); assert.deepEqual(unpassend(an(wp, ww, hk, pu, so, t("k", "klima"), t("o", "ofen"), t("st", "heizstab", {}, ["ww"]))), []); assert.deepEqual(unpassend(an(wp, ke, ww, hk)), [], "Hybrid mit zwei Erzeugern passt");
+  assert.deepEqual(unpassend(an(wp, t("w2", "waermepumpe", {}, ["hk"]), hk)), ["2 Wärmepumpen"]); assert.deepEqual(unpassend(an(wp, t("w2", "waermepumpe", {}, ["hk"], { status: "geplant" }), hk)), []);
+  assert.deepEqual(unpassend(an(wp, ke, so, ww, hk)), ["mehr als zwei Geräte laden den Warmwasserspeicher"]); assert.equal(unpassend(an(wp, ke, t("f", "fernwaerme", {}, ["hk"]), hk))[0], "3 Wärmeerzeuger für das Heizwasser");
+  assert.deepEqual(unpassend(an(ke, pu, t("p2", "speicher", { inhalt: "heizung" }), t("fr", "frischwasser"), t("s2", "solarthermie", {}, ["pu"]))), ["2 Pufferspeicher", "Frischwasserstation", "Solarthermie am Pufferspeicher"]);
+});
+test("PV-Farben: Anlage und zugeordnete Verbindung gleich, sonst eigene Farbe", () => {
+  const f = pvFarben(["a", "b", "c"], [{ id: "B", sourceIds: ["b"] }, { id: "A", sourceIds: ["a"] }, { id: "neu" }, { id: "B" }]); assert.equal(f.get("B"), f.get("b")); assert.equal(f.get("A"), f.get("a")); assert.equal(new Set(["a", "b", "c", "neu"].map((x) => f.get(x))).size, 4);
 });
 test("Bauart folgt Quelle und Bauform", () => {
   const v = (quelle: string | null, bauform: string | null) => variante({ quelle, bauform });

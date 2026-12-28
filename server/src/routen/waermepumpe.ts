@@ -26,7 +26,7 @@ import { ARTEN, erzeuger, speicher, speicherListe, speicherVon, waermeerzeuger }
 import { istHeishamon, mitBild, steuerWp, wpListe, wpOder } from "../wpGeraet.js";
 import { anlageLive, wwBetrieb } from "../anlage/live.js";
 import { bestaetigt } from "../anlage/stand.js";
-import { alsExtra, extras, kesselBau, ohneZentrale, wpBau, type Extra } from "../anlage/wpBau.js";
+import { alsExtra, extras, kesselBau, ohneZentrale, unpassend, wpBau, type Extra, type WpBau } from "../anlage/wpBau.js";
 import { getAcState } from "../mitsubishiac.js";
 import { aktuelleSpeicherWaerme, computeWwKpi, warmwasserAktivitaet } from "../wwkpi.js";
 import { isoToday } from "./gemeinsam.js";
@@ -219,7 +219,7 @@ router.get("/api/waermepumpe/flow", (req, res) => {
     erreichbar: getLastRead(wp.id) != null,
     heishamon: heisha,
     serie: wp.heishaSerie ?? "J",
-    bau: { ...wpBau(bestaetigt(), wp.id, { solar: !!von("solar"), heizstab: !!von("heizstab"), tank: tank.da || !!von("heizstab") || !!von("solar") || v("DHW_Temp") != null, kesselWw: kesselListe().some((x) => x.warmwasser) }), extras: hausExtras() },
+    bau: { ...wpBau(bestaetigt(), wp.id, { solar: !!von("solar"), heizstab: !!von("heizstab"), tank: tank.da || !!von("heizstab") || !!von("solar") || v("DHW_Temp") != null, kesselWw: kesselListe().some((x) => x.warmwasser) }), ...hausZusatz() },
     raeume: hausRaeume().map(({ geraete: _g, ...r }) => r),
     warmwasser: { kessel: kesselListe(), speicher: tank.da, liter: tank.liter, vollKwh: tank.vollKwh, wpMacht: geraete.some((g) => g.id === wp.id), erzeuger: andere },
     werte: {
@@ -639,9 +639,9 @@ function kesselListe() {
   return brennstoffZaehler(getSources()).flatMap((z) => { const x = l.find((q) => q.id === z.id); if (!x) return []; const e = erz.find((q) => q.id === z.src.bsErzeuger); return [{ id: z.id, ...(alsExtra(bestaetigt(), z.id) ? { extra: true } : {}), erzeuger: z.src.bsErzeuger || null, label: getSources().find((s) => s.id === z.src.bsErzeuger)?.label ?? z.label, art: z.art, nullIstMin: z.src.bsNullIstMin === true, brennwert: z.src.bsBrennwert !== false, nennKw: Number(z.src.bsLeistungKw) > 0 ? Number(z.src.bsLeistungKw) : null, minKw: Number(z.src.bsMinKw) > 0 ? Number(z.src.bsMinKw) : null, kw: x.kw, heuteKosten: x.heuteKosten, heizung: !e || e.auchHeizung, warmwasser: !!e?.warmwasser || Number(z.src.bsWwAnteil) > 0 || !!wwFeld(z.src), machtWw: machtWarmwasser(lastRead[z.id]?.display ?? [], lastRead[z.src.bsErzeuger ?? ""]?.display), brennerwert: z.messung === "leistung" && lastRead[z.id] ? hauptwert(z.src, lastRead[z.id].display) : null, werte: (lastRead[z.id]?.display ?? []).filter((d) => d.label !== hauptwert(z.src, lastRead[z.id].display)?.label) }]; });
 }
 // Klimaanlagen, Öfen, Direktheizungen und Durchlauferhitzer mit ihrem Stand. Ob eine Klimaanlage heizt oder kühlt, muss sie selbst melden.
-function hausExtras(): Extra[] {
-  const a = bestaetigt(); if (!a) return []; const { teile } = anlageLive(a);
-  return extras(a, (t) => { const l = teile[t.id]; if (!l) return undefined; const s = (t.quellen ?? []).map((id) => getAcState(id)).find((x) => x?.ok), was = `${s?.action ?? ""} ${s?.mode ?? ""}`.toUpperCase(); const messung = getSources().filter((q) => t.quellen?.includes(q.id)).map((q) => q.powerSourceId || q.id).sort().join(); return { an: l.an, w: l.w, ...(messung ? { messung } : {}), modus: /HEAT/.test(was) ? "heizen" : /COOL|DRY/.test(was) ? "kuehlen" : null }; });
+function hausZusatz(): Pick<WpBau, "extras" | "unpassend" | "wwwp"> & { extras: Extra[] } {
+  const a = bestaetigt(); if (!a) return { extras: [] }; const { teile } = anlageLive(a), ww = a.teile.find((t) => t.art === "wwwp" && t.status === "betrieb");
+  return { unpassend: unpassend(a), wwwp: ww ? { an: teile[ww.id]?.an ?? null, w: teile[ww.id]?.w ?? null } : null, extras: extras(a, (t) => { const l = teile[t.id]; if (!l) return undefined; const s = (t.quellen ?? []).map((id) => getAcState(id)).find((x) => x?.ok), was = `${s?.action ?? ""} ${s?.mode ?? ""}`.toUpperCase(); const messung = getSources().filter((q) => t.quellen?.includes(q.id)).map((q) => q.powerSourceId || q.id).sort().join(); return { an: l.an, w: l.w, ...(messung ? { messung } : {}), modus: /HEAT/.test(was) ? "heizen" : /COOL|DRY/.test(was) ? "kuehlen" : null }; }) };
 }
 // Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon: alle Erzeuger, Speicher und Temperaturen.
 // Was die Wärmepumpe selbst meldet: abgegebene Leistung, Betriebsart und Temperaturen.
@@ -659,8 +659,8 @@ router.get("/api/waerme/live", (_req, res) => {
   let kwh: number | null = null; try { kwh = aktuelleSpeicherWaerme(t.id).kwh; } catch { /* ohne Speicher */ }
   const weitere = speicherListe(quellen).filter((s) => s.id !== t.id).map((s) => { const w = aktuelleSpeicherWaerme(s.id); return { id: s.id, label: s.label, warmwasser: s.warmwasser, oben: w.tankUp, unten: w.tankDown, kwh: w.kwh }; });
   const mit = (art: string) => geraete.some((g) => g.art === art), bauVon = (k: (typeof kessel)[number]) => kesselBau(bestaetigt(), k.id, { art: k.art, brennwert: k.brennwert }, { solar: mit("solar"), heizstab: mit("heizstab"), tank: t.da || k.warmwasser, kesselWw: mit("wp") });
-  const ex = hausExtras(), haus = ohneZentrale(bestaetigt(), { solar: mit("solar"), heizstab: mit("heizstab"), tank: t.da, kesselWw: false });
-  res.json({ ok: true, kessel: kessel.map((k) => ({ ...k, bau: { ...bauVon(k), extras: ex } })), haus: haus ? { ...haus, extras: ex } : null, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { label: t.label, oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh, liter: t.liter, vollKwh: t.vollKwh } : null, weitereSpeicher: weitere, raeume: hausRaeume().map(({ geraete: _g, ...r }) => r) });
+  const ex = hausZusatz(), haus = ohneZentrale(bestaetigt(), { solar: mit("solar"), heizstab: mit("heizstab"), tank: t.da, kesselWw: false });
+  res.json({ ok: true, kessel: kessel.map((k) => ({ ...k, bau: { ...bauVon(k), ...ex } })), haus: haus ? { ...haus, ...ex } : null, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { label: t.label, oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh, liter: t.liter, vollKwh: t.vollKwh } : null, weitereSpeicher: weitere, raeume: hausRaeume().map(({ geraete: _g, ...r }) => r) });
 });
 router.get("/api/warmwasser/kpi", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;

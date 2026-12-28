@@ -17,12 +17,14 @@ import { aussenLuft, raumGeraete, raumTemperatur, raumWerte } from "../raeume.js
 import type { SourceConfig } from "../sources.js";
 import { getValloxState } from "../vallox.js";
 import { waermeerzeuger } from "../warmwasser.js";
+import { istHeishamon } from "../wpGeraet.js";
 import { mitZweck, zahlMit } from "../zuordnung.js";
 import { aktiv, type Anlage, type Teil } from "./modell.js";
 
 // an: läuft gerade. w: elektrische Leistung, beim Netz positiv für Bezug, bei der Batterie positiv für Laden.
 // ww: macht gerade Warmwasser (true) oder heizt (false). schaetzung: Wert ist berechnet, nicht gemessen.
-export interface TeilLive { an: boolean | null; w?: number; ww?: boolean | null; wert?: string; schaetzung?: true; neben?: string[]; raum?: { ist: number | null; soll: number | null; ventil: number | null } }
+// kuehlt: gibt Wärme nach draußen ab, statt sie von dort zu holen.
+export interface TeilLive { an: boolean | null; w?: number; ww?: boolean | null; kuehlt?: true; wert?: string; schaetzung?: true; neben?: string[]; raum?: { ist: number | null; soll: number | null; ventil: number | null } }
 const nf = (v: number, n: number) => v.toLocaleString("de-DE", { minimumFractionDigits: n, maximumFractionDigits: n }), watt = (w: number) => (Math.abs(w) >= 1000 ? `${nf(Math.abs(w) / 1000, 1)} kW` : `${nf(Math.abs(Math.round(w)), 0)} W`), grad = (v: number) => `${nf(v, 1)} °C`;
 const AB = 10; // W, darunter gilt ein Gerät als aus
 
@@ -50,7 +52,7 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
       case "waermepumpe": case "wwwp": {
         const w = l.flatMap(werte), p = summe(l), heiz = zahlMit(w, "heizleistung"), warm = zahlMit(w, "wwLeistung"), hz = zahlMit(w, "kompressor"), an = hz != null ? hz > 0 : p == null ? null : p > 200;
         const v = zahlMit(w, "vorlauf"), r = zahlMit(w, "ruecklauf"), th = Math.max(heiz ?? 0, warm ?? 0);
-        return { an, ...(p != null ? { w: p } : {}), ww: t.art === "wwwp" ? true : wwBetrieb(w, heiz, warm), ...(an === false ? { wert: "aus" } : p != null ? { wert: watt(p) } : an ? { wert: "läuft" } : {}), neben: [an && th > 0 ? `${watt(th)} Wärme` : "", v != null ? `Vorlauf ${grad(v)}` : "", r != null ? `Rücklauf ${grad(r)}` : ""].filter(Boolean) };
+        return { an, ...(p != null ? { w: p } : {}), ww: t.art === "wwwp" ? true : wwBetrieb(w, heiz, warm), ...(kuehltGerade(w, l.some(istHeishamon)) ? { kuehlt: true as const } : {}), ...(an === false ? { wert: "aus" } : p != null ? { wert: watt(p) } : an ? { wert: "läuft" } : {}), neben: [an && th > 0 ? `${watt(th)} Wärme` : "", v != null ? `Vorlauf ${grad(v)}` : "", r != null ? `Rücklauf ${grad(r)}` : ""].filter(Boolean) };
       }
       case "kessel": case "fernwaerme": case "ofen": case "bhkw": case "solarthermie": case "heizstab": case "anderes": {
         const b = rolle("brennstoff")[0], z = b && brenn.find((x) => x.id === b.id), w = l.flatMap(werte), v = zahlMit(w, "vorlauf"), r = zahlMit(w, "ruecklauf"), neben = [v != null ? `Vorlauf ${grad(v)}` : "", r != null ? `Rücklauf ${grad(r)}` : ""].filter(Boolean), ww = machtWarmwasser(w);
@@ -58,12 +60,12 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
         const e = l.flatMap((q) => erz.filter((x) => x.id === q.id))[0], p = summe(l.filter((q) => q.role !== "brennstoff")); if (p == null) return { an: null, ww, neben };
         const an = p > (e?.abW ?? AB); return { an, w: p, ww, wert: !an ? "aus" : t.art === "heizstab" || t.art === "anderes" ? watt(p) : "läuft", neben };
       }
-      case "klima": { const s = rolle("mitsubishiAc").map((q) => getAcState(q.id)).find((x) => x?.ok), p = summe(l), g = gemessen(p, s?.roomTemp != null ? { neben: [`Raum ${grad(s.roomTemp)}`] } : {}); return s?.power == null ? g : { ...g, an: s.power, wert: !s.power ? "aus" : p != null && p > AB ? watt(p) : "an" }; }
+      case "klima": { const s = rolle("mitsubishiAc").map((q) => getAcState(q.id)).find((x) => x?.ok), p = summe(l), g = gemessen(p, s?.roomTemp != null ? { neben: [`Raum ${grad(s.roomTemp)}`] } : {}); return s?.power == null ? g : { ...g, an: s.power, ...(/COOL|DRY/i.test(s.action && !/idle/i.test(s.action) ? s.action : s.mode ?? "") ? { kuehlt: true as const } : {}), wert: !s.power ? "aus" : p != null && p > AB ? watt(p) : "an" }; }
       case "lueftung": { const s = rolle("vallox").map((q) => getValloxState(q.id)).find((x) => x?.ok), p = summe(l); if (s?.on == null) return gemessen(p); return { an: s.on, ...(p != null ? { w: p } : {}), wert: s.on ? (s.speed != null ? `Stufe ${s.speed}` : "an") : "aus", neben: [s.tempOutside != null ? `Außenluft ${grad(s.tempOutside)}` : "", s.tempIncoming != null ? `Zuluft ${grad(s.tempIncoming)}` : "", s.tempInside != null ? `Abluft ${grad(s.tempInside)}` : ""].filter(Boolean) }; }
       case "fahrzeug": { const w = l.flatMap(werte), soc = zahlMit(w, "ladestand") ?? rolle("pleosVehicle").map((q) => getPleosState(q.id)?.soc).find((x) => x != null) ?? null, laedt = mitZweck(w, "laedt")?.value; return { an: typeof laedt === "boolean" ? laedt : null, ...(soc != null ? { wert: `${nf(soc, 0)} %` } : {}) }; }
       case "wallbox": { const e = rolle("evcc").map((q) => getEvccState(q.id)).find((x) => x?.ok), g = gemessen(summe(l)); return e && !g.an ? { ...g, an: false, wert: e.connected ? "verbunden" : "frei" } : g; }
       case "steuerbox": { const e = getEebusState(); if (!e.enabled || !t.quellen?.includes("eebus")) return { an: null }; const g = [e.lpc.aktiv ? `Bezug höchstens ${watt(e.lpc.wert)}` : "", e.lpp.aktiv ? `Einspeisung höchstens ${watt(e.lpp.wert)}` : ""].filter(Boolean); return { an: g.length > 0, wert: g[0] ?? (e.verbunden ? "keine Begrenzung" : "nicht verbunden"), neben: g.slice(1) }; }
-      case "wasser": { const q = l.find((x) => x.role === "water"); if (!q || !antwortet(q)) return { an: null }; const d = new Date(), p = (n: number) => String(n).padStart(2, "0"), tag = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, liter = db.getWasserTagesverbrauch(tag, tag)[0]?.liter ?? 0; return { an: wasserLaeuft(), wert: `heute ${nf(liter, 0)} l` }; }
+      case "wasser": { const q = l.find((x) => x.role === "water"); if (!q || !antwortet(q)) return { an: null }; const d = new Date(), p = (n: number) => String(n).padStart(2, "0"), tag = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, liter = db.getWasserTagesverbrauch(`${tag}T00:00`, `${tag}T23:59`)[0]?.liter ?? 0; return { an: wasserLaeuft(), wert: `heute ${nf(liter, 0)} l` }; }
       case "aussen": case "lager": case "smgw": return { an: null };
       default: return gemessen(summe(l));
     }
@@ -79,6 +81,8 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
   }
   return { teile: out, aussen: aussenLuft().temp, raum: raumTemperatur().mittel };
 }
+// HeishaMon meldet die Betriebsart als Zahl (1, 5, 7 und 8 heißen Kühlen), andere Geräte als Text.
+function kuehltGerade(w: NonNullable<ReturnType<typeof getLastRead>>["display"], heisha: boolean): boolean { const m = mitZweck(w, "betriebsmodus")?.value; return m == null ? false : heisha ? [1, 5, 7, 8].includes(Number(m)) && wwBetrieb(w, null, null) !== true : /cool|k(ü|ue)hl/i.test(String(m)); }
 // Meldet das Gerät selbst, ob es Warmwasser macht? Erst der eigene Wert dafür, dann Ventil, abgegebene Leistung und Betriebsart.
 export function wwBetrieb(w: NonNullable<ReturnType<typeof getLastRead>>["display"], heiz: number | null, warm: number | null): boolean | null {
   const b = mitZweck(w, "wwBetrieb")?.value; if (typeof b === "boolean") return b;

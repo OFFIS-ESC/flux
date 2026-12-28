@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+import { PV_FARBEN, pvFarben } from "./ui/pvFarben";
 import { useEffect, useMemo, useState } from "react";
 import { DateNav } from "./DateNav";
 import { MonthNav, monatText } from "./MonthNav";
@@ -17,7 +18,6 @@ interface PvAnlage { id: string; label: string }
 
 // Solarstrom hat überall dieselbe Farbfamilie; die Anlagen unterscheiden sich in
 // der Helligkeit. Reihenfolge so, dass benachbarte Stufen gut trennbar sind.
-const PV_FARBEN = ["#f2b01e", "#c97f0a", "#f9d77e", "#4d3512", "#a35c00", "#fbe7b0", "#7a4a12", "#e08f2c"];
 
 const GEDULD = <div className="ui-leer">Daten werden geladen …</div>;
 
@@ -76,7 +76,7 @@ export function StromerzeugungPage() {
   const farben = useMemo(() => {
     const ids = (monat?.anlagen ?? []).map((a) => a.id);
     for (const s of series) if (!ids.includes(s.id)) ids.push(s.id);
-    return new Map(ids.map((id, i) => [id, PV_FARBEN[i % PV_FARBEN.length]]));
+    return pvFarben(ids);
   }, [monat, tag]);
   const anlagen: PvAnlage[] = useMemo(() => {
     const l = (monat?.anlagen ?? []).filter((a) => (summeMonat[a.id] ?? 0) > 0 || series.some((s) => s.id === a.id));

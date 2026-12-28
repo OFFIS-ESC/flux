@@ -16,6 +16,8 @@ export interface Extra { art: ExtraArt; typ: string | null; anzahl: number; w: n
 export type KesselArt = "gas" | "fluessiggas" | "oel" | "pellets" | "scheitholz" | "hackschnitzel" | "fernwaerme" | "bhkw";
 export interface KesselBau { art: KesselArt; brennwert: boolean; kombi: boolean; direkt: boolean } // kombi: Warmwasser ohne Speicher, direkt: Fernwärme ohne Wärmetauscher
 export interface WpBau {
+  unpassend?: string[]; // warum das Detailbild diese Anlage nicht richtig zeigen würde, leer oder fehlend = es passt
+  wwwp?: { an: boolean | null; w: number | null } | null; // Warmwasser-Wärmepumpe am Speicher
   ohne?: boolean; // keine Heizung mit Heizwasser
   extras?: Extra[];
   kessel?: KesselBau | null; // fehlt bei Wärmepumpen
@@ -48,6 +50,19 @@ export function extras(a: Anlage | null, live: (t: Teil) => ExtraLive | undefine
     const an = l.some((x) => x.l.an) ? true : !l.some((x) => x.l.an == null) ? false : zw != null ? zw > 10 : null, modi = [...new Set(l.filter((x) => x.l.an).map((x) => x.l.modus ?? null))];
     return { art, typ: wort(l[0].t.werte[art === "dle" ? "energie" : art === "ofen" ? "brennstoff" : art === "direkt" ? "bauart" : "bauform"]), anzahl: l.length, w: w.length ? Math.round(w.reduce((x, y) => x + y, 0)) : null, an, modus: modi.length === 1 ? modi[0] : null };
   });
+}
+// Die Zeichnung kennt einen Wärmeerzeuger mit einem zweiten daneben, einen Warmwasserspeicher und einen Puffer. Was darüber
+// hinausgeht, zeigt sie falsch oder gar nicht. Dann nennt FLUX die Gründe und zeigt das Wärmeschema.
+export function unpassend(a: Anlage | null): string[] {
+  const l = a?.teile.filter((t) => t.status === "betrieb") ?? [], art = (...x: string[]) => l.filter((t) => x.includes(t.art)), out: string[] = [];
+  const anWasser = (t: Teil) => t.ziele.some((z) => ["heizkreis", "speicher"].includes(l.find((y) => y.id === z.zu)?.art ?? "")), zentral = [...art(...ZENTRAL), ...art("ofen").filter((t) => t.werte.wasser === true)], wps = art("waermepumpe");
+  if (wps.length > 1) out.push(`${wps.length} Wärmepumpen`); else if (zentral.length > 2) out.push(`${zentral.length} Wärmeerzeuger für das Heizwasser`);
+  for (const t of art("anderes").filter(anWasser)) out.push(`„${t.name}“ als Wärmeerzeuger`);
+  const inhalt = (...x: string[]) => art("speicher").filter((t) => x.includes(String(t.werte.inhalt ?? "trinkwasser"))), ww = inhalt("trinkwasser", "kombi"), puffer = inhalt("heizung"), sole = art("solarthermie");
+  if (ww.length > 1) out.push(`${ww.length} Warmwasserspeicher`); if (puffer.length > 1) out.push(`${puffer.length} Pufferspeicher`); if (inhalt("eis").length) out.push("Eisspeicher"); if (art("frischwasser").length) out.push("Frischwasserstation");
+  if (sole.some((t) => t.ziele.length && t.ziele.every((z) => puffer.some((p) => p.id === z.zu)))) out.push("Solarthermie am Pufferspeicher");
+  if (ww.some((s) => [...zentral, ...sole].filter((t) => t.ziele.some((z) => z.zu === s.id)).length > 2)) out.push("mehr als zwei Geräte laden den Warmwasserspeicher");
+  return out;
 }
 // Haus ohne Heizwasser, zum Beispiel nur mit Infrarotheizungen, Klimaanlagen oder einem Ofen.
 export function ohneZentrale(a: Anlage | null, k: Bekannt): WpBau | null {

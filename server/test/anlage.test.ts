@@ -108,3 +108,13 @@ test("Gespeichert gilt vor Entwurf, neue Quellen werden gemeldet, Verworfenes ni
   const k = M.plus(M.leereAnlage(), M.KACHELN.find((x) => x.v === "batterie")!), n = M.nimmAuf(k, s.anlage.teile.find((t) => t.quellen?.includes("akku"))!, k.teile[0].id); assert.deepEqual([n.teile.length, n.teile[0].quellen, n.teile[0].werte.kopplung], [1, ["akku"], "ac"]);
   const ex = IE.collectSection("anlage"); assert.ok(ex.teile.length > 5); IE.applySection?.("anlage", M.leereAnlage(), "replace"); P.setSources([]);
 });
+test("Marken der Steuerbox: § 9 auch, wenn sie nur eine von vielen PV-Anlagen begrenzt", () => {
+  const t = (id: string, art: M.Art, werte = {}, ziele: string[] = []): M.Teil => ({ id, art, name: id, status: "betrieb", werte, ziele: ziele.map((zu) => ({ zu })) }), bild = (begrenzt: string) => stromBild({ ...M.leereAnlage(), teile: [t("n", "netz"), ...["p1", "p2", "p3", "p4", "p5"].map((x) => t(x, "pv")), t("wp", "waermepumpe"), t("s", "steuerbox", { begrenzt }, ["p1", "wp"])] });
+  const m = (b: ReturnType<typeof bild>) => b.knoten.filter((k) => k.marke).map((k) => [k.titel, k.marke]).sort(); assert.deepEqual(m(bild("beides")), [["p1", "§ 9"], ["wp", "§ 14a"]]); assert.ok(bild("beides").knoten.some((k) => k.titel === "4 PV-Anlagen" && !k.marke));
+  assert.deepEqual(m(bild("bezug")), [["wp", "§ 14a"]]); assert.deepEqual(m(bild("einspeisung")), [["p1", "§ 9"]]);
+});
+test("Wärmeschema nennt die Wärmequelle der Wärmepumpe, aber nur, wenn sie eingetragen ist", () => {
+  const t = (id: string, art: M.Art, werte = {}, ziele: string[] = []): M.Teil => ({ id, art, name: id, status: "betrieb", werte, ziele: ziele.map((zu) => ({ zu })) }), von = (...l: M.Teil[]) => waermeBild({ ...M.leereAnlage(), teile: [...l, t("hk", "heizkreis")] }).kanten.filter((k) => k.zu === "wp").map((k) => k.von).sort();
+  for (const [q, e] of [["luft", "e_luft"], ["sole", "e_erdwaerme"], ["wasser", "e_grundwasser"], ["nahwaerme", "e_nahwaerme"], ["abluft", "e_abluft"]]) assert.deepEqual(von(t("wp", "waermepumpe", { quelle: q }, ["hk"])), [e, "e_strom"].sort(), q);
+  assert.deepEqual(von(t("wp", "waermepumpe", { quelle: "?" }, ["hk"])), ["e_strom"]); assert.deepEqual(von(t("wp", "waermepumpe", { quelle: "abluft" }, ["hk"]), t("l", "lueftung", {}, ["wp"])), ["e_strom", "l"], "Abluft kommt schon von der Lüftung");
+});

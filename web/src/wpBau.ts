@@ -13,6 +13,8 @@ export interface Extra { art: ExtraArt; typ: string | null; anzahl: number; w: n
 export type KesselArt = "gas" | "fluessiggas" | "oel" | "pellets" | "scheitholz" | "hackschnitzel" | "fernwaerme" | "bhkw";
 export interface KesselBau { art: KesselArt; brennwert: boolean; kombi: boolean; direkt: boolean } // kombi: Warmwasser ohne Speicher, direkt: Fernwärme ohne Wärmetauscher
 export interface WpBau {
+  unpassend?: string[]; // warum das Detailbild diese Anlage nicht richtig zeigen würde, leer oder fehlend = es passt
+  wwwp?: { an: boolean | null; w: number | null } | null; // Warmwasser-Wärmepumpe am Speicher
   ohne?: boolean; // keine Heizung mit Heizwasser
   extras?: Extra[];
   kessel?: KesselBau | null; // fehlt bei Wärmepumpen
