@@ -1,3 +1,11 @@
+## 803
+
+- Heizlast: Gerechnet wird mit der Normaußentemperatur. Sie wird einmal auf der Klimakarte des Bundesverbands Wärmepumpe nachgeschlagen und beim Haus eingetragen, fehlt sie, erscheint ein Hinweis
+- Die Schätzung aus Wetterdaten von Open-Meteo entfällt. Sie fiel zu mild aus und war kein Normwert
+- Schichtaufbau: Hinterlüftete Dächer und Fassaden lassen sich kennzeichnen
+- Grundriss: Außenwände an einspringenden Hausecken stimmen jetzt auch bei Innenmaßen
+- Grundriss: Namen stehen auch in verwinkelten Räumen innerhalb der Wände, die Schrittleiste bricht bei wenig Platz um
+
 ## 802
 
 - Gebäude & Anlagen: Neue Karte „Außentemperatur für die Heizlast“ beim Haus. Sie zeigt den eingetragenen Wert und den aus den Wetterdaten, der Abruf lässt sich dort starten
@@ -63,13 +71,4 @@
 - „Verbindungen“ heißen wieder „Quellen“
 - „Über FLUX“ sucht beim Öffnen von selbst nach einer neuen Version
 - Entfernt: Erzeugerprofile samt Schnittstelle `/api/genprofiles`. Ein simulierter Netzanschluss folgt nur noch dem Lastprofil
-
-## 793
-
-- Einrichtungsassistent: Neuer Schritt „Liveansicht“ zeigt vorab, wie das Bild der eigenen Heizung aussehen wird. Andere Kombinationen lassen sich dort ausprobieren. Die Vorführung in der Liveansicht entfällt dafür
-- Liveansicht: Solarthermie mit Heizungsunterstützung über einen Kombispeicher
-- Liveansicht: Passen nicht alle Räume ins Bild, bleiben zuerst Räume ohne Temperatur weg. Kacheln gibt es darunter nur noch für Räume, die nicht im Bild stehen
-- Regeln: Neue Bedingung „Urlaubsmodus“. Eine Regel, die bisher nur als Merker für den Urlaub diente, lässt sich auf der Seite Urlaubsmodus ablösen, abhängige Regeln werden dabei umgestellt
-- Behoben: Der Rücklauf vom Warmwasserspeicher endete am Rand des Speichers statt am Wärmetauscher
-- Behoben: Gelöschte PV-Anlagen zählten für heute und morgen weiter in der Ertragsprognose, im Verlauf und in der Prognose für Fahrpläne
 
