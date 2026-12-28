@@ -6,9 +6,10 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { leiteAb } from "../src/anlage/ableiten.js";
-import { nimmAuf, vorschlaege, type Anlage } from "../src/anlage/modell.js";
+import { nimmAuf, pruefe, vorschlaege, type Anlage } from "../src/anlage/modell.js";
 import * as M from "../../web/src/anlage/messstellen.js";
-import { waermeBild } from "../../web/src/anlage/schema.js";
+import { fluesse, knotenLive } from "../../web/src/anlage/fluss.js";
+import { stromBild, waermeBild } from "../../web/src/anlage/schema.js";
 import { SEITEN, ausstattung } from "../../web/src/ausstattung.js";
 const q = (id: string, role: string, x: object = {}): any => ({ id, label: id, role, url: "", enabled: true, intervalSec: 5, timeoutMs: 500, fields: [], ...x }), P = [{ metric: "power", jsonPath: "p", label: "Leistung", unit: "W" }], aus = { enabled: false, fields: P };
 const L = [q("netz", "grid", { fields: P }), q("mppt", "pv", aus), q("dach", "pv", { fields: P }), q("dc24", "dcBattery", { enabled: false, dcLinkedPv: "mppt", dcLinkedBatteryOut: "wr24", dcLinkedCharger: "lader24" }), q("wr24", "batteryOut", aus), q("lader24", "batteryIn", aus),
@@ -38,4 +39,13 @@ test("Der Wasserzähler steht im Wärmeschema vor den Zapfstellen", () => {
 });
 test("Die Seite zum Smart Meter Gateway bleibt, auch wenn FLUX es gerade nicht abfragt", () => {
   const da = (sources: any[], x = {}) => SEITEN.smgw.da(ausstattung({ sources, sinks: [], ...x } as any)); assert.ok(da([{ key: "g", role: "smgw", enabled: false }])); assert.ok(da([], { anlageArten: ["smgw"] })); assert.ok(!da([]));
+});
+test("Stromschema: alle Speicher in einer Spalte, Zwischenzähler ohne Kästchen, Messen und Steuern getrennt", () => {
+  const t = (id: string, art: string, ziele: string[] = [], x: object = {}): any => ({ id, art, name: id, status: "betrieb", werte: {}, ziele: ziele.map((zu) => ({ zu })), ...x });
+  const a: Anlage = { ...stand(), teile: [t("netz", "netz"), t("mppt", "pv", ["dc24"]), t("dach", "pv"), t("dc24", "batterie"), t("dc12", "batterie"), t("marstek", "batterie"), t("kz", "zaehler"), t("k1", "klima", ["raeume"], { hinter: "kz" }), t("k2", "klima", ["raeume"], { hinter: "kz" }), t("gw", "smgw", ["netz", "sb"]), t("sb", "steuerbox", [], { werte: { an: "flux" } })] }, b = stromBild(a), k = (id: string) => b.knoten.find((x) => x.id === id)!;
+  const kopf = (id: string) => b.spalten[k(id).spalte].l; assert.deepEqual(["mppt", "dach", "netz", "dc24", "dc12", "marstek", "z_kz", "gw", "sb", "em_flux"].map(kopf), ["Netz und Erzeugung", "Netz und Erzeugung", "Netz und Erzeugung", "Speicher", "Speicher", "Speicher", "Verbrauch", "Messen und Steuern", "Messen und Steuern", "Messen und Steuern"]);
+  assert.deepEqual([k("z_kz").titel, k("z_kz").teil, k("kz")], ["2 Klimaanlagen", "kz", undefined]); assert.ok(Math.min(...["gw", "sb", "em_flux"].map((x) => k(x).y)) > Math.max(...b.knoten.filter((x) => b.spalten[x.spalte].y == null).map((x) => x.y + x.h)));
+  const l: any = { aussen: null, raum: null, teile: { kz: { an: true, w: 640, wert: "640 W" }, k1: { an: true, w: 100, wert: "an" }, k2: { an: false, w: 0, wert: "aus" }, marstek: { an: true, w: 300 }, dc12: { an: true, w: -200 } } }, f = fluesse(a, b, l, "strom"), von = (x: string, y: string) => f.get(b.kanten.find((e) => e.von === x && e.zu === y)!);
+  assert.equal(knotenLive(k("z_kz"), l).wert, "640 W", "der Zähler, nicht die Summe der Geräte"); assert.deepEqual([von("haus", "z_kz"), von("marstek", "haus"), von("dc12", "haus")], [1, -1, 1]);
+  assert.ok(!pruefe(a).some((x) => x.teil === "kz")); const ohne = { ...a, teile: a.teile.filter((x) => !x.hinter) }; assert.ok(pruefe(ohne).some((x) => x.teil === "kz")); assert.ok(!stromBild(ohne).knoten.some((x) => x.teil === "kz")); assert.ok(stromBild({ ...ohne, teile: ohne.teile.map((x) => (x.id === "kz" ? { ...x, werte: { zweck: "wohnung" } } : x)) }).knoten.some((x) => x.teil === "kz"));
 });

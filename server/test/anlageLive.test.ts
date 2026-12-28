@@ -36,9 +36,9 @@ test("Wärme fließt nur dorthin, wo sie nachweislich hingeht", () => {
   assert.deepEqual(nur(w(true)), [1, 1, 0, 0, null]); assert.deepEqual(nur(w(false)), [1, 0, 1, 1, null]); assert.deepEqual(nur(w(null)), [1, null, null, null, null]); assert.deepEqual(nur(w(null, false)), [0, 0, 0, 0, null]); assert.equal(w(true)["luft>raeume"], null);
   const zwei = { ...HAUS, teile: [t("wp", "waermepumpe", ["hk", "hk2"]), t("hk", "heizkreis"), t("hk2", "heizkreis")] }; assert.equal(f(zwei, "waerme", live({ wp: { an: true, ww: null } }))["wp>hk2"], 1, "nur Heizkreise, dann ist es Heizung");
 });
-test("Strom: Richtung am Netz und an der Batterie, Zähler aus dem, was dahinter hängt", () => {
+test("Strom: Richtung am Netz und an der Batterie, ein Speicher am Hausnetz in beide", () => {
   const a = an(t("netz", "netz"), t("pv", "pv"), t("akku", "batterie", [], { werte: { kopplung: "ac" } }), t("z", "zaehler", [], { hinter: "netz", quellen: [] }), t("wp", "waermepumpe", [], { hinter: "z" }), t("dc", "batterie"), t("pv2", "pv", ["dc"]));
-  const o = f(a, "strom", live({ netz: { an: true, w: -800 }, pv: { an: true, w: 3000 }, akku: { an: true, w: -200 }, wp: { an: true, w: 700 }, dc: { an: true, w: -100 } })); assert.deepEqual(["netz>haus", "pv>haus", "haus>akku", "haus>z", "z>wp", "dc>haus", "pv2>dc"].map((x) => o[x]), [-1, 1, -1, 1, 1, 1, null]);
+  const o = f(a, "strom", live({ netz: { an: true, w: -800 }, pv: { an: true, w: 3000 }, akku: { an: true, w: -200 }, wp: { an: true, w: 700 }, dc: { an: true, w: -100 } })); assert.deepEqual(["netz>haus", "pv>haus", "akku>haus", "haus>wp", "dc>haus", "pv2>dc"].map((x) => o[x]), [-1, 1, 1, 1, 1, null]);
   assert.equal(f(a, "strom", live({}))["netz>haus"], null);
 });
 test("Zusammengefasste Geräte zeigen die Summe", () => { const a = an(t("netz", "netz"), t("x", "verbraucher"), t("y", "verbraucher")), k = stromBild(a).knoten.find((n) => n.teile?.length === 2)!; assert.deepEqual(knotenLive(k, live({ x: { an: true, w: 1200 }, y: { an: true, w: 300 } })), { an: true, wert: "1,5 kW", neben: [] }); assert.equal(knotenLive(k, live({ x: { an: false, w: 0 } })).an, null); });

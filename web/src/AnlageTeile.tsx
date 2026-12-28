@@ -76,6 +76,14 @@ function Ziele({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze }) {
 }
 
 const EINBAU: Teil["art"][] = ["heizstab", "speicher"], STROM: Teil["art"][] = ["waermepumpe", "wwwp", "heizstab", "durchlauferhitzer", "direktheizung", "klima", "lueftung", "pv", "batterie", "wallbox", "verbraucher", "zaehler", "wechselrichter", "bhkw", "wind"];
+// Ein Zwischenzähler misst Geräte, die am Hausnetz hängen. Gespeichert wird das beim Gerät, wie unter „Strom wird gezählt von“.
+function GezaehlteGeraete({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze }) {
+  const l = aktiv(a).filter((x) => x.id !== t.id && STROM.includes(x.art) && x.id !== t.hinter); if (!l.length) return null;
+  const um = (id: string, an: boolean) => setze((x) => ({ ...x, teile: x.teile.map((y) => { if (y.id !== id) return y; const { hinter: _alt, ...r } = y; return an ? { ...r, hinter: t.id } : r; }) }));
+  const erst = l.filter((x) => x.art !== "verbraucher"), rest = l.filter((x) => x.art === "verbraucher"), zeile = (x: Teil) => <div key={x.id} className="an-ziel"><Haken an={x.hinter === t.id} label={x.name} onChange={(an) => um(x.id, an)} /></div>;
+  return (<><h4 className="ui-zwischentitel">Welche Geräte zählt er?</h4><p className="ui-neben">Im Stromschema stehen sie dann in einem gemeinsamen Kästchen mit dem Wert dieses Zählers.</p>{erst.map(zeile)}
+    {rest.length > 0 && <details className="qu-mehr" open={rest.some((x) => x.hinter === t.id)}><summary>Einzelne Verbraucher</summary>{rest.map(zeile)}</details>}</>);
+}
 export function TeilFormular({ a, t, setze, quellen, onWeg }: { a: Anlage; t: Teil; setze: Setze; quellen: Array<{ id: string; label: string }>; onWeg?: () => void }) {
   const set = (p: Partial<Teil>) => setze((x) => aendere(x, t.id, p)), wps = aktiv(a).filter((x) => x.id !== t.id && (x.art === "waermepumpe" || x.art === "wwwp")), zaehler = aktiv(a).filter((x) => x.id !== t.id && x.art === "zaehler"), daten = (t.quellen ?? []).flatMap((q) => quellen.filter((x) => x.id === q).map((x) => x.label));
   const verweis = (k: "eingebautIn" | "hinter", v: string) => setze((x) => ({ ...x, teile: x.teile.map((y) => { if (y.id !== t.id) return y; const { [k]: _alt, ...r } = y; return v ? { ...r, [k]: v } : r; }) }));
@@ -85,6 +93,7 @@ export function TeilFormular({ a, t, setze, quellen, onWeg }: { a: Anlage; t: Te
     <Angaben liste={felder(t)} werte={t.werte} onChange={(werte) => set({ werte })} />
     {t.art === "speicher" && <SpeicherFormular a={a} t={t} setze={setze} />}
     <Ziele a={a} t={t} setze={setze} />
+    {t.art === "zaehler" && <GezaehlteGeraete a={a} t={t} setze={setze} />}
     <details className="qu-mehr"><summary>Weitere Angaben</summary><Formular>
       {EINBAU.includes(t.art) && wps.length > 0 && <WahlFeld label="Eingebaut in" wert={t.eingebautIn ?? ""} optionen={[["", "eigenständig"], ...wps.map((x) => [x.id, `Innengerät von ${x.name}`] as [string, string])]} onChange={(v) => verweis("eingebautIn", v)} />}
       {STROM.includes(t.art) && zaehler.length > 0 && <WahlFeld label="Strom wird gezählt von" wert={t.hinter ?? ""} optionen={[["", "dem Hauszähler"], ...zaehler.map((x) => [x.id, x.name] as [string, string])]} onChange={(v) => verweis("hinter", v)} />}

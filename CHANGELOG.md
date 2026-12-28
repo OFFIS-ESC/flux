@@ -2,6 +2,14 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v786
+
+- Stromschema: Alle Speicher stehen in einer Spalte, egal ob sie an der PV-Anlage oder am Hausnetz hängen
+- Stromschema: Smart Meter Gateway, Steuerbox und FLUX stehen als eigene Zeile „Messen und Steuern“ darunter statt zwischen den Stromleitungen
+- Stromschema: Zwischenzähler sind kein eigenes Kästchen mehr. Die Geräte dahinter stehen zusammen in einem, mit dem Wert des Zählers
+- Anlage: Beim Zwischenzähler (bisher „Weiterer Stromzähler“) kreuzt du direkt an, welche Geräte er zählt
+- Lange Gerätenamen mit gleichem Anfang bleiben im Schema unterscheidbar
+
 ## v785
 
 - Anlage: Auch abgeschaltete Geräte werden vorgeschlagen, etwa DC-Speicher im Winter. „Übernehmen“ trägt Ladegerät, Einspeisung und die zugehörige PV-Anlage gleich mit ein

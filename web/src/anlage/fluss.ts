@@ -18,7 +18,9 @@ const oder = (l: Fluss[]): Fluss => (l.some((x) => x === 1) ? 1 : l.length && l.
 // Zustand eines Kästchens, auch wenn es mehrere gleiche Geräte zusammenfasst.
 export function knotenLive(k: Knoten, l: Live): KnotenLive {
   if (k.id === "e_luft") return { an: null, wert: l.aussen != null ? grad(l.aussen) : "", neben: [] }; if (k.id === RAEUME) return { an: null, wert: l.raum != null ? `im Mittel ${grad(l.raum)}` : "", neben: [] };
-  const t = (k.teile ?? []).flatMap((id) => (l.teile[id] ? [l.teile[id]] : [])); if (!t.length) return { an: null, wert: "", neben: [] };
+  const t = (k.teile ?? []).flatMap((id) => (l.teile[id] ? [l.teile[id]] : []));
+  // Ein gemeinsamer Zähler kennt die Summe besser als die Geräte dahinter. Bei einem einzelnen Gerät geht dessen eigener Wert vor.
+  const z = k.zaehler ? l.teile[k.zaehler] : undefined; if (z?.w != null && (k.teile!.length > 1 || t[0]?.w == null)) return { an: z.an, wert: z.wert ?? "", neben: [] }; if (!t.length) return { an: null, wert: "", neben: [] };
   if (k.teile!.length === 1) return { an: t[0].an, wert: `${t[0].schaetzung ? "≈ " : ""}${t[0].wert ?? ""}`, neben: t[0].neben ?? [] };
   const an = t.filter((x) => x.an).length, w = t.reduce((s, x) => s + (x.w ?? 0), 0); return { an: an > 0 ? true : t.length === k.teile!.length && t.every((x) => x.an === false) ? false : null, wert: an ? (t.some((x) => x.w != null) ? watt(Math.max(0, w)) : `${an} an`) : t.every((x) => x.an === false) ? "aus" : "", neben: [] };
 }
@@ -26,7 +28,7 @@ const WARM = ["zapfstellen", "durchlauferhitzer", "frischwasser"], istWarm = (a:
 
 export function fluesse(a: Anlage, b: Bild, l: Live, art: "waerme" | "strom"): Map<Kante, Fluss> {
   const out = new Map<Kante, Fluss>(), kn = new Map(b.knoten.map((k) => [k.id, k])), teile = (id: string): Teil[] => (kn.get(id)?.teile ?? []).flatMap((x) => { const t = teil(a, x); return t ? [t] : []; }), an = (id: string): Fluss => { const k = kn.get(id); const v = k ? knotenLive(k, l).an : null; return v == null ? null : v ? 1 : 0; };
-  // Von links nach rechts, damit Verteiler und Zähler auf dem aufbauen, was sie erreicht.
+  // Von links nach rechts, damit Verteiler auf dem aufbauen, was sie erreicht.
   const kanten = [...b.kanten].sort((x, y) => kn.get(x.von)!.spalte - kn.get(y.von)!.spalte), rein = (id: string) => kanten.filter((x) => x.zu === id && x.farbe !== "daten").map((x) => out.get(x) ?? null);
   if (art === "waerme") for (const e of kanten) {
     const von = teile(e.von); if (e.geplant) { out.set(e, 0); continue; } if (e.von.startsWith("e_")) { out.set(e, an(e.zu)); continue; }
@@ -37,11 +39,11 @@ export function fluesse(a: Anlage, b: Bild, l: Live, art: "waerme" | "strom"): M
     const ww = l.teile[t.id]?.ww, w = istWarm(a, ziel); out.set(e, w != null && ziele.every((z) => istWarm(a, z) === w) ? 1 : ww == null || w == null ? null : ww === w ? 1 : 0);
   }
   else {
-    // Erst alles, was ein Gerät selbst misst, dann Zähler und Wechselrichter aus dem, was an ihnen hängt.
+    // Erst alles, was ein Gerät selbst misst, dann Wechselrichter aus dem, was an ihnen hängt.
     const vorz = (id: string): Fluss => { const t = kn.get(id)?.teile?.map((x) => l.teile[x]?.w).filter((x): x is number => x != null) ?? []; if (!t.length) return an(id) === 0 ? 0 : null; const w = t.reduce((x, y) => x + y, 0); return Math.abs(w) <= 10 ? 0 : w > 0 ? 1 : -1; };
-    const direkt = (e: Kante): Fluss | undefined => { const v = teile(e.von)[0], z = teile(e.zu)[0]; if (e.geplant || e.farbe === "daten") return 0; if (v?.art === "netz") return vorz(e.von); if (z?.art === "batterie") return v?.art === "pv" ? null : vorz(e.zu); if (v?.art === "pv" || v?.art === "wind" || v?.art === "bhkw" || v?.art === "wallbox") return an(e.von); if (v?.art === "batterie") { const x = vorz(e.von); return x == null ? null : x === -1 ? 1 : 0; } if (z?.art === "zaehler" && l.teile[z.id]?.an != null) return an(e.zu); if (!z || z.art === "zaehler") return undefined; return an(e.zu); };
+    const direkt = (e: Kante): Fluss | undefined => { const v = teile(e.von)[0], z = teile(e.zu)[0]; if (e.geplant || e.farbe === "daten") return 0; if (v?.art === "netz") return vorz(e.von); if (z?.art === "batterie") return v?.art === "pv" ? null : vorz(e.zu); if (v?.art === "pv" || v?.art === "wind" || v?.art === "bhkw" || v?.art === "wallbox") return an(e.von); if (v?.art === "batterie") { const x = vorz(e.von); return x == null ? null : x === -1 ? 1 : x === 1 && e.beide ? -1 : 0; } if (!z) return undefined; return an(e.zu); };
     for (const e of kanten) { const x = direkt(e); if (x !== undefined) out.set(e, x); }
-    for (const e of [...kanten].reverse()) if (!out.has(e)) out.set(e, teile(e.zu)[0]?.art === "zaehler" ? oder(kanten.filter((x) => x.von === e.zu && x.farbe !== "daten").map((x) => (out.get(x) === -1 ? 1 : out.get(x) ?? null))) : teile(e.von)[0]?.art === "wechselrichter" ? oder(rein(e.von)) : null);
+    for (const e of [...kanten].reverse()) if (!out.has(e)) out.set(e, teile(e.von)[0]?.art === "wechselrichter" ? oder(rein(e.von)) : null);
   }
   return out;
 }

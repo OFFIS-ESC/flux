@@ -7,9 +7,9 @@
 import { ARTEN, ENERGIE, ERZEUGER, RAEUME, aktiv, anschlussName, brauchtAnschluss, energien, felder, freieAnschluesse, gesteuert, MESSEN, wertText, type Anlage, type Art, type Teil } from "./modell.js";
 
 export interface Port { id: string; l: string; art: "belegt" | "frei" | "fehlt" }
-export interface Knoten { id: string; teil?: string; teile?: string[]; titel: string; unter: string; spalte: number; ports?: Port[]; geplant: boolean; energie?: string; marke?: string; x: number; y: number; w: number; h: number }
+export interface Knoten { id: string; teil?: string; teile?: string[]; titel: string; unter: string; spalte: number; ports?: Port[]; geplant: boolean; energie?: string; marke?: string; zaehler?: string; x: number; y: number; w: number; h: number }
 export interface Kante { von: string; zu: string; farbe: string; port?: string; geplant: boolean; beide?: boolean; d: string }
-export interface Bild { w: number; h: number; knoten: Knoten[]; kanten: Kante[]; spalten: Array<{ x: number; l: string }> }
+export interface Bild { w: number; h: number; knoten: Knoten[]; kanten: Kante[]; spalten: Array<{ x: number; l: string; y?: number }> } // mit `y` eine Überschrift über einer eigenen Zeile
 
 const B = 170, LUECKE = 56, HOCH = 48, ABSTAND = 18, PORT = 24, KOPF = 44, OBEN = 34, RAND = 4;
 type K = Omit<Knoten, "x" | "y" | "w" | "h" | "spalte"> & { stufe: number };
@@ -61,36 +61,51 @@ export function waermeBild(a: Anlage): Bild {
   return ordne(k, e, [kalt.length ? "Energie und Wasser" : "Energie", "Erzeuger", "Speicher", "Verteilung", "Nutzung"]);
 }
 
+// Strom: links Netz und Erzeugung, dann alle Speicher, das Hausnetz und rechts die Verbraucher. Wie ein Speicher angeschlossen
+// ist, zeigen seine Leitungen, nicht seine Spalte. Zwischenzähler sind kein eigenes Kästchen: Was sie gemeinsam messen, steht
+// zusammen mit ihrem Wert. Messen und Steuern ist kein Stromfluss und steht deshalb als eigene Zeile darunter.
 export function stromBild(a: Anlage): Bild {
-  const l = aktiv(a), k: K[] = [], e: L[] = [], HAUS = "haus", wer = new Map<string, string>();
-  const quelle: Art[] = ["netz", "pv", "wind", "bhkw"], laeuft = (t: Teil) => !quelle.includes(t.art) && energien(t).includes("strom"), da = l.filter((t) => quelle.includes(t.art) || laeuft(t) || ["batterie", "wechselrichter", "wallbox", "fahrzeug", "verbraucher", "zaehler"].includes(t.art) || (t.art === "solarthermie" && t.werte.kollektor === "pvt")), messen = l.filter((t) => MESSEN.includes(t.art)), grenze = gesteuert(a);
-  const dc = (t: Teil) => t.art === "batterie" && da.some((x) => x.ziele.some((z) => z.zu === t.id));
-  const stufe = (t: Teil) => (quelle.includes(t.art) || t.art === "solarthermie" ? 0 : t.art === "wechselrichter" ? 1 : dc(t) ? 1 : t.art === "zaehler" ? 3 : t.art === "fahrzeug" ? 5 : 4);
-  for (const [id, g] of gruppiere(da)) { for (const t of g) wer.set(t.id, id); k.push({ ...knoten(id, g, stufe(g[0])), ...(g.every((t) => grenze.has(t.id)) ? { marke: g[0].art === "pv" || g[0].art === "wechselrichter" ? "§ 9" : "§ 14a" } : {}) }); }
+  const l = aktiv(a), k: K[] = [], e: L[] = [], HAUS = "haus", wer = new Map<string, string>(), finde = (id?: string) => l.find((x) => x.id === id);
+  const quelle: Art[] = ["netz", "pv", "wind", "bhkw"], laeuft = (t: Teil) => !quelle.includes(t.art) && energien(t).includes("strom"), messen = l.filter((t) => MESSEN.includes(t.art)), grenze = gesteuert(a);
+  const eigen = (t: Teil) => t.art === "zaehler" && ["wohnung", "sonstiges"].includes(String(t.werte.zweck)) && !l.some((x) => x.hinter === t.id); // etwa eine Einliegerwohnung
+  const da = l.filter((t) => quelle.includes(t.art) || laeuft(t) || ["batterie", "wechselrichter", "wallbox", "fahrzeug", "verbraucher"].includes(t.art) || eigen(t) || (t.art === "solarthermie" && t.werte.kollektor === "pvt"));
   if (!da.length && !messen.length) return ordne([], [], []);
-  k.push({ id: HAUS, titel: "Hausnetz", unter: "", stufe: 2, geplant: false });
+  const stufe = (t: Teil) => (quelle.includes(t.art) || t.art === "solarthermie" ? 0 : t.art === "wechselrichter" || t.art === "batterie" ? 1 : t.art === "fahrzeug" ? 5 : 4), marke = (g: Teil[]) => (g.every((t) => grenze.has(t.id)) ? { marke: g[0].art === "pv" || g[0].art === "wechselrichter" ? "§ 9" : "§ 14a" } : {});
+  const zaehlerVon = (t: Teil) => { const z = stufe(t) === 4 ? finde(t.hinter) : undefined; return z?.art === "zaehler" ? z : undefined; }, je = new Map<Teil, Teil[]>();
+  for (const t of da) { const z = zaehlerVon(t); if (z) je.set(z, [...(je.get(z) ?? []), t]); }
+  for (const [z, g] of je) {
+    const id = g.length === 1 ? g[0].id : `z_${z.id}`, gleich = g.every((t) => t.art === g[0].art), b = knoten(id, g, 4); for (const t of g) wer.set(t.id, id);
+    k.push({ ...b, ...(g.length > 1 ? { teil: z.id, titel: gleich ? b.titel : z.name, unter: "gemeinsam gemessen" } : {}), zaehler: z.id, geplant: g.every((t) => t.status === "geplant"), ...marke(g) });
+  }
+  for (const [id, g] of gruppiere(da.filter((t) => !zaehlerVon(t)))) { for (const t of g) wer.set(t.id, id); k.push({ ...knoten(id, g, stufe(g[0])), ...marke(g) }); }
+  if (da.length) k.push({ id: HAUS, titel: "Hausnetz", unter: "", stufe: 2, geplant: false });
   const verbinde = (von: string, zu: string, plan: boolean, beide = false) => { if (von !== zu && !e.some((x) => x.von === von && x.zu === zu)) e.push({ von, zu, farbe: "strom", geplant: plan, ...(beide ? { beide } : {}) }); };
   for (const t of da) {
-    const ich = wer.get(t.id)!, plan = t.status === "geplant", ziele = t.ziele.filter((z) => wer.has(z.zu) && ["batterie", "wechselrichter", "fahrzeug"].includes(l.find((x) => x.id === z.zu)!.art)), vor = t.hinter && l.find((x) => x.id === t.hinter)?.art === "zaehler" ? wer.get(t.hinter)! : HAUS;
-    for (const z of ziele) verbinde(ich, wer.get(z.zu)!, plan || l.find((x) => x.id === z.zu)!.status === "geplant", t.art === "wechselrichter" || (t.art === "wallbox" && t.werte.bidirektional === true));
-    const ueberWr = l.some((x) => x.art === "wechselrichter" && x.ziele.some((z) => z.zu === t.id));
-    if (quelle.includes(t.art) || t.art === "solarthermie") { if (!ziele.length) verbinde(ich, vor, plan, t.art === "netz"); }
-    else if (t.art === "wechselrichter") verbinde(ich, vor, plan);
-    else if (dc(t)) { if (!ueberWr) verbinde(ich, vor, plan); }
-    else if (t.art !== "fahrzeug") verbinde(vor, ich, plan, t.art === "batterie" || (t.art === "wallbox" && t.werte.bidirektional === true));
-    else if (!l.some((x) => x.ziele.some((z) => z.zu === t.id))) verbinde(HAUS, ich, plan);
+    const ich = wer.get(t.id)!, plan = t.status === "geplant", ziele = t.ziele.filter((z) => wer.has(z.zu) && ["batterie", "wechselrichter", "fahrzeug"].includes(finde(z.zu)!.art)), gespeist = (...art: Art[]) => l.some((x) => art.includes(x.art) && x.ziele.some((z) => z.zu === t.id));
+    for (const z of ziele) verbinde(ich, wer.get(z.zu)!, plan || finde(z.zu)!.status === "geplant", t.art === "wechselrichter" || (t.art === "wallbox" && t.werte.bidirektional === true));
+    if (quelle.includes(t.art) || t.art === "solarthermie") { if (!ziele.length) verbinde(ich, HAUS, plan, t.art === "netz"); }
+    else if (t.art === "wechselrichter") verbinde(ich, HAUS, plan);
+    // Ein Speicher am Hausnetz lädt und entlädt darüber. Hängt eine PV-Anlage daran, gibt er nur ab, was sie geladen hat.
+    else if (t.art === "batterie") { if (!gespeist("wechselrichter")) verbinde(ich, HAUS, plan, !gespeist("pv", "wind")); }
+    else if (t.art !== "fahrzeug") verbinde(HAUS, ich, plan, t.art === "wallbox" && t.werte.bidirektional === true);
+    else if (!gespeist("wallbox")) verbinde(HAUS, ich, plan);
   }
-  // Messen und Steuern: Daten laufen vom Zähler über das Gateway zur Steuerbox. Was sie begrenzt, trägt eine Marke.
-  // Linien zu jedem Gerät würden den Stromfluss verdecken.
-  const daten = (von: string, zu: string, plan: boolean) => e.push({ von, zu, farbe: "daten", geplant: plan });
-  for (const t of messen) k.push(knoten(t.id, [t], t.art === "smgw" ? 1 : 2));
+  const hat = (...x: Art[]) => da.some((t) => x.includes(t.art)), b = ordne(k, e, ["Netz und Erzeugung", hat("wechselrichter") ? "Umwandlung und Speicher" : "Speicher", "Haus", "", "Verbrauch", "Fahrzeug"]);
+  if (!messen.length) return b;
+  // Vom Gateway zur Steuerbox und weiter zu dem, der die Leistung verteilt. Was sie begrenzt, trägt eine Marke.
+  const mk: K[] = [], me: L[] = [], daten = (von: string, zu: string, plan: boolean) => me.push({ von, zu, farbe: "daten", geplant: plan });
+  for (const t of messen) mk.push(knoten(t.id, [t], t.art === "smgw" ? 0 : 1));
   for (const t of messen) {
     const plan = t.status === "geplant";
-    if (t.art === "smgw") for (const z of t.ziele) { const s = l.find((x) => x.id === z.zu); if (!s) continue; if (s.art === "netz") daten(wer.get(s.id)!, t.id, plan); else daten(t.id, wer.get(s.id) ?? s.id, plan || s.status === "geplant"); }
-    else if (t.werte.an === "flux" || t.werte.an === "energiemanager") { const id = `em_${t.werte.an}`; if (!k.some((x) => x.id === id)) k.push({ id, titel: t.werte.an === "flux" ? "FLUX" : "Energiemanager", unter: "verteilt die Leistung", stufe: 3, geplant: false }); daten(t.id, id, plan); }
+    if (t.art === "smgw") { for (const z of t.ziele) { const s = finde(z.zu); if (s && MESSEN.includes(s.art)) daten(t.id, s.id, plan || s.status === "geplant"); } }
+    else if (t.werte.an === "flux" || t.werte.an === "energiemanager") { const id = `em_${t.werte.an}`; if (!mk.some((x) => x.id === id)) mk.push({ id, titel: t.werte.an === "flux" ? "FLUX" : "Energiemanager", unter: "verteilt die Leistung", stufe: 2, geplant: false }); daten(t.id, id, plan); }
   }
-  const hat = (...x: Art[]) => l.some((t) => x.includes(t.art));
-  return ordne(k, e, ["Herkunft", hat("wechselrichter") || l.some(dc) || !hat("smgw") ? "Umwandlung" : "Messung", hat("steuerbox") ? "Haus und Steuerung" : "Haus", hat("zaehler") ? "Zähler" : "Energiemanager", "Verbrauch", "Fahrzeug"]);
+  return darunter(b, ordne(mk, me, []), "Messen und Steuern");
+}
+// Eine zweite Zeichnung unter die erste setzen, mit eigener Überschrift.
+function darunter(b: Bild, u: Bild, l: string): Bild {
+  const dy = b.h ? b.h + 22 : 0, sp = b.spalten.length, versetzt = (d: string) => d.replace(/([MHVQ])([^MHVQ]*)/g, (_m, c: string, z: string) => { const n = z.trim().split(/\s+/).map(Number); return c + (c === "H" ? n : c === "V" ? n.map((y) => y + dy) : n.map((y, i) => (i % 2 ? y + dy : y))).map((y) => Math.round(y * 10) / 10).join(" "); });
+  return { w: Math.max(b.w, u.w), h: u.h + dy, knoten: [...b.knoten, ...u.knoten.map((x) => ({ ...x, y: x.y + dy, spalte: sp }))], kanten: [...b.kanten, ...u.kanten.map((x) => ({ ...x, d: versetzt(x.d) }))], spalten: [...b.spalten, { x: RAND, l, y: dy + 16 }] };
 }
 
 // ---- Anordnung -------------------------------------------------------------------

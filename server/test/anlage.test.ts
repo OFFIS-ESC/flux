@@ -58,7 +58,7 @@ test("Haus 2 mit Solarthermie: Der fehlende Anschluss fällt auf, geplant ist da
 });
 test("Steuerbox: begrenzte Geräte tragen die Marke, ihre Leitungen bleiben Stromleitungen", () => {
   const h = HAEUSER["13 Smart Meter Gateway, Steuerbox über FLUX, KWL und PV mit DC-Batterie"], b = stromBild(h), m = (id: string) => b.knoten.find((k) => k.id === id)?.marke; assert.deepEqual([m("pv"), m("wp"), m("akku"), m("gw")], ["§ 9", "§ 14a", "§ 14a", undefined]);
-  assert.deepEqual(b.kanten.filter((k) => k.farbe === "daten").map((k) => `${k.von}>${k.zu}`), ["netz>gw", "gw>z2", "gw>sb", "sb>em_flux"]); assert.ok(b.kanten.some((k) => k.von === "pv" && k.zu === "akku" && k.farbe === "strom")); assert.deepEqual(M.pruefe(h), []);
+  assert.deepEqual(b.kanten.filter((k) => k.farbe === "daten").map((k) => `${k.von}>${k.zu}`), ["gw>sb", "sb>em_flux"]); assert.ok(b.kanten.some((k) => k.von === "pv" && k.zu === "akku" && k.farbe === "strom")); assert.deepEqual(M.pruefe(h), []);
   const ohne = M.pruefe(M.ohne(h, "gw")).map((x) => x.text).join(); assert.match(ohne, /keins eingetragen/); assert.match(M.pruefe(M.ohne(h, "kwl")).map((x) => x.text).join(), /nutzt Abluft/);
   const w = waermeBild(h); assert.ok(w.kanten.some((k) => k.von === "e_luft" && k.zu === "kwl") && w.kanten.some((k) => k.von === "kwl" && k.zu === "wp" && k.farbe === "luft"));
   const e = leiteAb([q("gw", "smgw")], [], [], true); assert.deepEqual(e.teile.map((t) => [t.art, t.ziele.length]), [["netz", 0], ["smgw", 2], ["steuerbox", 0]]); assert.deepEqual(leiteAb([q("gw", "smgw")]).teile.map((t) => t.art), ["netz", "smgw"]);

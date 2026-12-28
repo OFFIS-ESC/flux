@@ -614,8 +614,7 @@ abgeschaltet sind. *Übernehmen* trägt das Gerät mit allem ein, was dazugehör
 Ladegerät, Einspeisung und der PV-Anlage, aus der er lädt. Ruht ein Gerät, meldet FLUX keine fehlenden Werte.
 
 **Ein Zähler für mehrere Geräte**, etwa die gemeinsame Zuleitung zweier Klimaanlagen: Wähle bei der Verbindung unter
-*Gehört zu* als neues Gerät *Weiterer Stromzähler*. Bei den Klimaanlagen stellst du danach *Strom wird gezählt von* auf
-diesen Zähler.
+*Gehört zu* als neues Gerät *Zwischenzähler*. Unter *Anlage* kreuzt du beim Zähler danach an, welche Geräte er zählt.
 
 **Werte ergänzen:** Liefert ein Gerät mit eigener Anbindung einen Wert nicht, kann er aus Home Assistant kommen, zum
 Beispiel der Vorlauf bei einer Wärmepumpe mit HeishaMon. Der ergänzte Wert geht vor. Fällt er aus, bleibt er leer, der des
@@ -636,6 +635,12 @@ etwas fließt. Beim Netz und bei Batterien zeigt sie auch die Richtung.
 
 - Blasse Leitungen ruhen, oder FLUX weiß es nicht. Heizt eine Wärmepumpe Räume und Warmwasser, braucht FLUX zum Beispiel
   den Wert *Warmwasserbetrieb*, *3-Wege-Ventil* oder die *Betriebsart*, um zu wissen, wohin die Wärme geht.
+- Im Stromschema stehen links Netz und Erzeugung, dann alle Speicher, das Hausnetz und rechts die Verbraucher. Ein Speicher,
+  der seinen Strom direkt von einer PV-Anlage bekommt, hat eine Leitung von dort. Speicher am Hausnetz laden und entladen
+  über dieselbe Leitung, die Pfeilspitze zeigt die Richtung.
+- Zwischenzähler sind kein eigenes Kästchen. Die Geräte, die einer zählt, stehen zusammen in einem, mit seinem Messwert.
+- *Messen und Steuern* steht als eigene Zeile darunter, weil dort Daten und Befehle fließen und kein Strom: vom Smart Meter
+  Gateway zur Steuerbox und weiter zu FLUX, wenn FLUX die erlaubte Leistung auf die Geräte verteilt.
 - Wie viel Warmwasser gezapft wird, misst niemand. Diese Leitung bleibt deshalb immer blass.
 - Der Wasserzähler steht im Wärmeschema vor den Zapfstellen, mit dem Verbrauch von heute. Die Leitung bewegt sich, wenn er
   in den letzten drei Minuten weitergezählt hat.
