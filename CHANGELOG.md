@@ -2,6 +2,11 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v808
+
+- Heizlast: Vorlauf, Rücklauf und Wassermenge eines Raums gehören jetzt zum selben Rechenfall. Bisher galt die Wassermenge für den Vorlauf des anspruchsvollsten Raums und deshalb mit anderer Spreizung
+- Heizlast: Der Rechenweg steht in vier Schritten in der Erklärung, im Handbuch mit Zahlenbeispiel
+
 ## v807
 
 - Heizlast: „Reichen die Heizflächen?“ beginnt mit der Antwort in Worten und stellt je Raum den Wärmebedarf dem gegenüber, was die Heizfläche beim Vorlauf der Heizung abgibt

@@ -17,9 +17,9 @@ test("Fußbodenheizung: Kennlinie trifft eine Auslegung nach EN 1264 auf 4 %", (
   // Abstand cm, Belag m²K/W, Raum °C, Spreizung K bei 35 °C Vorlauf, Leistung W/m²
   for (const [t, r, i, s, q] of [[16.5, 0.1, 20, 7, 36.3], [16.5, 0.03, 20, 8.2, 46.2], [22, 0.1, 20, 5, 35.9], [22, 0.03, 20, 7, 43.1], [11, 0.03, 24, 6, 39.2], [16.5, 0.1, 20, 6.5, 37.4]]) nah((kennwert(t, r) * uebertemperatur(35, s, i)) / q, 1, 0.04);
 });
-test("Heizflächen: Der Raum mit der größten Last bestimmt den Vorlauf, die anderen brauchen weniger Wasser", () => {
+test("Heizflächen: Der Raum mit der größten Last bestimmt den Vorlauf, die Wassermenge folgt der Last", () => {
   const f = rechne(haus(raum("klein", 3, [fbh()]), raum("gross", 9, [fbh()])));
-  assert.equal(f.bestimmt, "gross"); assert.equal(f.raeume[0].vorlauf, f.vorlauf); nah(f.raeume[0].spreizung, 5, 0.01); assert.ok(f.raeume[1].spreizung! > 5 && f.raeume[1].literH! < f.raeume[0].literH!);
+  assert.equal(f.bestimmt, "gross"); assert.equal(f.raeume[0].vorlauf, f.vorlauf); for (const r of f.raeume) nah(r.literH, (r.watt * 1.2) / (1.163 * 5), 0.5); nah(f.literH, f.raeume[0].literH! + f.raeume[1].literH!, 1e-6);
   const r = f.raeume[0]; nah(kennwert(15, 0.02) * 18 * uebertemperatur(r.vorlauf!, 5, 20), r.watt, 0.5); nah(r.jeSchleife, r.literH! / 120, 0.001); nah(r.literH, (r.watt * 1.2) / (1.163 * 5), 0.5);
 });
 test("Heizflächen: Vorlauf sinkt mit milderem Wetter, der gemessene Verlustwert rechnet eigene Werte", () => {

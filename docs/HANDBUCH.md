@@ -709,8 +709,12 @@ am kältesten Tag braucht, wie viel seine Heizfläche beim Vorlauf deiner Heizun
   0,10, Teppich 0,15 m²K/W. Was die belegte Fläche an das Erdreich verliert, zählt nicht zur Leistung in den Raum, aber zum Durchfluss.
 - **Heizkörper:** Normwärmeleistung bei 75/65/20 °C mit Exponent 1,3. Heizkörper ohne Leistung, Wand- und Deckenheizung und
   Gebläsekonvektoren zählen nicht mit, die Seite nennt sie beim Raum.
-- **Durchfluss:** Im anspruchsvollsten Raum gilt die Spreizung von oben. Für die übrigen gilt beim gleichen Vorlauf die Menge, die sie mindestens
-  brauchen, bei höchstens 10 K Spreizung.
+- **Vorlauf:** So warm, dass die Heizfläche genau den Wärmebedarf abgibt. Maßgeblich ist, wie viel das Wasser im Mittel wärmer ist als der Raum.
+- **Wassermenge:** Wärme durch 1,163 mal Spreizung ergibt Liter je Stunde. Dazu zählt auch, was der Boden nach unten abgibt. Jeder Raum wird
+  mit seinem eigenen nötigen Vorlauf und derselben Spreizung gerechnet.
+
+  Beispiel: Ein Raum mit 21 °C braucht 450 W, seine Fußbodenheizung gibt 45 W je Grad ab. Das Wasser muss im Mittel 10 K wärmer sein als
+  der Raum, bei 3,9 K Spreizung also mit 33 °C kommen und mit 29 °C zurückgehen. Mit 20 % Verlust nach unten sind das 540 W, dafür fließen 119 Liter je Stunde oder 2 l/min.
 - **Oberfläche:** FLUX meldet, wenn der Boden wärmer als 29 °C, im Bad wärmer als 33 °C werden müsste.
 
 Die Tabelle **Vorlauftemperatur** zeigt den Bedarf bei verschiedenen Außentemperaturen. *Jeder Raum* gilt, wenn jeder Raum seine Heizlast
@@ -724,8 +728,8 @@ diese Abweichung, bei anderen der gemessene Vorlauf an ähnlich kalten Tagen. Al
 gelten für die gemessene Spreizung und lassen sich direkt mit der Vorlaufanzeige der Heizung vergleichen. Fehlen
 Messwerte, steht dort die Heizkurve selbst. FLUX verstellt hier nichts.
 
-Der Durchfluss je Raum ist die berechnete Mindestmenge, kein Messwert und keine Empfehlung zum Drosseln. Bei offenen Heizkreisen fließt mehr, dafür
-kommt die Wärmepumpe mit weniger Vorlauf aus.
+Die Wassermenge je Raum ist berechnet, kein Messwert und keine Empfehlung zum Drosseln. In Wirklichkeit bekommen alle Räume denselben Vorlauf. Fließt
+durch die Heizkreise mehr Wasser, kommt die Wärmepumpe mit weniger Vorlauf aus.
 
 **Was das Haus warm hält:** Für die bis zu zehn kältesten Tage vergleicht FLUX den berechneten Verlust mit dem, was ihn gedeckt hat: gelieferte Heizwärme,
 Stromverbrauch ohne elektrische Heizgeräte und Auto, 60 Watt je Mensch im Tagesmittel und die Sonne durch die Fenster. Die Sonne

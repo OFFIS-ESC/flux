@@ -7,7 +7,7 @@
 import { faktor, type Heizlast, type RaumLast } from "./heizlast.js";
 import { HEIZFLAECHEN, type Anlage, type Heizflaeche, type Teil } from "./modell.js";
 
-export const SPREIZUNG = 5, MAX_SPREIZUNG = 10; // K. 5 K gelten nur, solange keine Spreizung gemessen ist. Räume mit Reserve kommen mit weniger Wasser und mehr Spreizung aus
+export const SPREIZUNG = 5, MAX_SPREIZUNG = 10; // K. 5 K gelten nur, solange keine Spreizung gemessen ist, MAX begrenzt die gemessene
 const BELAG: Record<string, number> = { fliesen: 0.02, parkett: 0.1, laminat: 0.07, teppich: 0.15 }, OHNE_BELAG = 0.1, ABSTAND = 15; // Wärmewiderstand in m²K/W, Abstand in cm
 const zahl = (v: unknown): number | undefined => (typeof v === "number" && v > 0 ? v : undefined);
 
@@ -34,7 +34,7 @@ const NORM = uebertemperatur(75, 10, 20);
 const abgabe = (k: Koerper, vorlauf: number, spreizung: number, raum: number): number => { const d = uebertemperatur(vorlauf, spreizung, raum); return k.boden.reduce((n, b) => n + b.m2 * b.k * d, 0) + k.norm * (d / NORM) ** 1.3; };
 function suche(f: (x: number) => number, ziel: number, a: number, b: number): number | null { if (f(b) < ziel) return null; for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (f(m) < ziel) a = m; else b = m; } return b; }
 
-export interface RaumFlaeche { id: string; name: string; watt: number; vorlauf: number | null; oberflaeche: number | null; zuWarm: boolean; spreizung: number | null; literH: number | null; schleifen: number; jeSchleife: number | null; moeglich: number | null; hinweise: string[] } // moeglich: Watt beim gelieferten Vorlauf
+export interface RaumFlaeche { id: string; name: string; watt: number; vorlauf: number | null; oberflaeche: number | null; zuWarm: boolean; literH: number | null; schleifen: number; jeSchleife: number | null; moeglich: number | null; hinweise: string[] } // moeglich: Watt beim gelieferten Vorlauf
 export interface Punkt { aussen: number; berechnet: number | null; haus: number | null; gemessen: number | null; kurve: number | null; heizung: number | null }
 export interface Flaechen { raeume: RaumFlaeche[]; vorlauf: number | null; bestimmt: string | null; punkte: Punkt[]; literH: number; ohne: string[]; spreizung: number; spreizungGemessen: boolean; geliefert: number | null }
 export interface Kurve { kalt: [number, number]; warm: [number, number]; versatz: number } // je [außen, Vorlauf]
@@ -60,10 +60,10 @@ export function heizflaechen(a: Anlage, h: Heizlast, aussen: number, gemessen: {
     return b && u != null ? Math.max(0, mitte - (soll - faktor(b) * (soll - aussen))) * u * m2 : watt * 0.2; }; // sonst in den Raum darunter
   const heizung = (t: number): number | null => (messung ? gelieferterVorlauf(messung, kurve, t) : null), geliefert = heizung(aussen) ?? (kurve ? kurvenwert(kurve, aussen) : null);
   const raeume = l.map((x): RaumFlaeche => {
-    const w = Math.max(0, bedarf(x.r, x.k) * (x.r.soll - aussen)), v = noetig(x, aussen), s = vorlauf == null ? null : suche((y) => -abgabe(x.k, vorlauf, y, x.r.soll), -w, S, MAX_SPREIZUNG) ?? MAX_SPREIZUNG;
+    const w = Math.max(0, bedarf(x.r, x.k) * (x.r.soll - aussen)), v = noetig(x, aussen);
     const boden = x.k.boden.length && v != null ? Math.max(...x.k.boden.map((b) => x.r.soll + ((b.k * uebertemperatur(v, S, x.r.soll)) / 8.92) ** (1 / 1.1))) : null, grenze = x.t.werte.nutzung === "bad" ? 33 : 29;
-    const literH = s == null ? null : (w + nachUnten(x.t, x.k, vorlauf! - s / 2, x.r.soll, w)) / (1.163 * s);
-    return { id: x.r.id, name: x.r.name, watt: w, vorlauf: v, oberflaeche: boden, zuWarm: boden != null && boden > grenze, spreizung: s, literH, schleifen: x.k.schleifen, jeSchleife: literH != null && x.k.schleifen && !x.k.norm ? literH / 60 / x.k.schleifen : null, moeglich: geliefert == null ? null : abgabe(x.k, geliefert, S, x.r.soll), hinweise: x.k.hinweise };
+    const literH = v == null ? null : (w + nachUnten(x.t, x.k, v - S / 2, x.r.soll, w)) / (1.163 * S); // beim eigenen nötigen Vorlauf, damit alle Werte des Raums zusammengehören
+    return { id: x.r.id, name: x.r.name, watt: w, vorlauf: v, oberflaeche: boden, zuWarm: boden != null && boden > grenze, literH, schleifen: x.k.schleifen, jeSchleife: literH != null && x.k.schleifen && !x.k.norm ? literH / 60 / x.k.schleifen : null, moeglich: geliefert == null ? null : abgabe(x.k, geliefert, S, x.r.soll), hinweise: x.k.hinweise };
   }).sort((p, q) => (q.vorlauf ?? 999) - (p.vorlauf ?? 999));
   // Anteil der berechneten Heizlast, den die Heizung nach den gemessenen Tagen decken muss. Menschen, Geräte und Sonne sind darin schon abgezogen.
   const anteil = (t: number): number | null => { const w = h.raeume.reduce((n, r) => n + (r.wk ?? 0) * (r.soll - t), 0); return h.vollstaendig && gemessen && w > 0 ? Math.max(0, gemessen.wk * (gemessen.grenze - t)) / w : null; };
