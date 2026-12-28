@@ -4,10 +4,10 @@
 // Vom Anlagenmodell zum Bild: Spalten, Reihenfolge und Leitungswege nach festen Regeln, für jedes Haus dieselben.
 // Hier wird nur gerechnet, gezeichnet wird in AnlagenSchema.tsx.
 
-import { ARTEN, ENERGIE, ERZEUGER, RAEUME, aktiv, anschlussName, brauchtAnschluss, energien, felder, freieAnschluesse, wertText, type Anlage, type Art, type Teil } from "./modell.js";
+import { ARTEN, ENERGIE, ERZEUGER, RAEUME, aktiv, anschlussName, brauchtAnschluss, energien, felder, freieAnschluesse, gesteuert, MESSEN, wertText, type Anlage, type Art, type Teil } from "./modell.js";
 
 export interface Port { id: string; l: string; art: "belegt" | "frei" | "fehlt" }
-export interface Knoten { id: string; teil?: string; titel: string; unter: string; spalte: number; ports?: Port[]; geplant: boolean; energie?: string; x: number; y: number; w: number; h: number }
+export interface Knoten { id: string; teil?: string; titel: string; unter: string; spalte: number; ports?: Port[]; geplant: boolean; energie?: string; marke?: string; x: number; y: number; w: number; h: number }
 export interface Kante { von: string; zu: string; farbe: string; port?: string; geplant: boolean; beide?: boolean; d: string }
 export interface Bild { w: number; h: number; knoten: Knoten[]; kanten: Kante[]; spalten: Array<{ x: number; l: string }> }
 
@@ -17,7 +17,7 @@ type L = Omit<Kante, "d">;
 
 const unter = (t: Teil): string => {
   const f = (k: string) => { const x = felder(t).find((y) => y.k === k), v = t.werte[k]; return x && v != null && v !== "?" ? wertText(x, v) : ""; };
-  const l: Partial<Record<Art, string[]>> = { waermepumpe: [f("quelle"), f("leistung")], kessel: [t.werte.brennwert === true ? "Brennwert" : "", f("leistung")], speicher: [f("liter")], heizkreis: [f("uebergabe")], solarthermie: [f("flaeche")], pv: [f("kwp")], batterie: [f("kapazitaet")], wallbox: [f("leistung")], fahrzeug: [f("kapazitaet")], heizstab: [f("leistung")], durchlauferhitzer: [f("leistung")], klima: [t.werte.heizt === true ? "kühlt und heizt" : t.werte.heizt === false ? "kühlt" : ""] };
+  const l: Partial<Record<Art, string[]>> = { waermepumpe: [f("quelle"), f("leistung")], kessel: [t.werte.brennwert === true ? "Brennwert" : "", f("leistung")], speicher: [f("liter")], heizkreis: [f("uebergabe")], solarthermie: [f("flaeche")], pv: [f("kwp")], batterie: [f("kapazitaet")], wallbox: [f("leistung")], fahrzeug: [f("kapazitaet")], heizstab: [f("leistung")], durchlauferhitzer: [f("leistung")], lueftung: [t.werte.bauart === "abluft" ? "nur Abluft" : f("rueckgewinnung") && `${f("rueckgewinnung")} Rückgewinnung`], steuerbox: [t.werte.weg === "eebus" ? "EEBUS" : t.werte.weg === "relais" ? "Schaltkontakte" : ""], smgw: [t.werte.han === true ? "HAN nutzbar" : ""], klima: [t.werte.heizt === true ? "kühlt und heizt" : t.werte.heizt === false ? "kühlt" : ""] };
   return t.status === "geplant" ? "geplant" : (l[t.art] ?? []).filter(Boolean).join(", ");
 };
 // Gleichartige Geräte mit gleichen Zielen teilen sich ein Kästchen, sonst wird das Bild unlesbar.
@@ -60,11 +60,11 @@ export function waermeBild(a: Anlage): Bild {
 
 export function stromBild(a: Anlage): Bild {
   const l = aktiv(a), k: K[] = [], e: L[] = [], HAUS = "haus", wer = new Map<string, string>();
-  const quelle: Art[] = ["netz", "pv", "wind", "bhkw"], laeuft = (t: Teil) => !quelle.includes(t.art) && energien(t).includes("strom"), da = l.filter((t) => quelle.includes(t.art) || laeuft(t) || ["batterie", "wechselrichter", "wallbox", "fahrzeug", "verbraucher", "zaehler"].includes(t.art) || (t.art === "solarthermie" && t.werte.kollektor === "pvt"));
-  const dc = (t: Teil) => t.art === "batterie" && l.some((x) => x.ziele.some((z) => z.zu === t.id));
+  const quelle: Art[] = ["netz", "pv", "wind", "bhkw"], laeuft = (t: Teil) => !quelle.includes(t.art) && energien(t).includes("strom"), da = l.filter((t) => quelle.includes(t.art) || laeuft(t) || ["batterie", "wechselrichter", "wallbox", "fahrzeug", "verbraucher", "zaehler"].includes(t.art) || (t.art === "solarthermie" && t.werte.kollektor === "pvt")), messen = l.filter((t) => MESSEN.includes(t.art)), grenze = gesteuert(a);
+  const dc = (t: Teil) => t.art === "batterie" && da.some((x) => x.ziele.some((z) => z.zu === t.id));
   const stufe = (t: Teil) => (quelle.includes(t.art) || t.art === "solarthermie" ? 0 : t.art === "wechselrichter" ? 1 : dc(t) ? 1 : t.art === "zaehler" ? 3 : t.art === "fahrzeug" ? 5 : 4);
-  for (const [id, g] of gruppiere(da)) { for (const t of g) wer.set(t.id, id); k.push(knoten(id, g, stufe(g[0]))); }
-  if (!da.length) return ordne([], [], []);
+  for (const [id, g] of gruppiere(da)) { for (const t of g) wer.set(t.id, id); k.push({ ...knoten(id, g, stufe(g[0])), ...(g.every((t) => grenze.has(t.id)) ? { marke: g[0].art === "pv" || g[0].art === "wechselrichter" ? "§ 9" : "§ 14a" } : {}) }); }
+  if (!da.length && !messen.length) return ordne([], [], []);
   k.push({ id: HAUS, titel: "Hausnetz", unter: "", stufe: 2, geplant: false });
   const verbinde = (von: string, zu: string, plan: boolean, beide = false) => { if (von !== zu && !e.some((x) => x.von === von && x.zu === zu)) e.push({ von, zu, farbe: "strom", geplant: plan, ...(beide ? { beide } : {}) }); };
   for (const t of da) {
@@ -77,7 +77,17 @@ export function stromBild(a: Anlage): Bild {
     else if (t.art !== "fahrzeug") verbinde(vor, ich, plan, t.art === "batterie" || (t.art === "wallbox" && t.werte.bidirektional === true));
     else if (!l.some((x) => x.ziele.some((z) => z.zu === t.id))) verbinde(HAUS, ich, plan);
   }
-  return ordne(k, e, ["Herkunft", "Umwandlung", "Haus", "Zähler", "Verbrauch", "Fahrzeug"]);
+  // Messen und Steuern: Daten laufen vom Zähler über das Gateway zur Steuerbox. Was sie begrenzt, trägt eine Marke.
+  // Linien zu jedem Gerät würden den Stromfluss verdecken.
+  const daten = (von: string, zu: string, plan: boolean) => e.push({ von, zu, farbe: "daten", geplant: plan });
+  for (const t of messen) k.push(knoten(t.id, [t], t.art === "smgw" ? 1 : 2));
+  for (const t of messen) {
+    const plan = t.status === "geplant";
+    if (t.art === "smgw") for (const z of t.ziele) { const s = l.find((x) => x.id === z.zu); if (!s) continue; if (s.art === "netz") daten(wer.get(s.id)!, t.id, plan); else daten(t.id, wer.get(s.id) ?? s.id, plan || s.status === "geplant"); }
+    else if (t.werte.an === "flux" || t.werte.an === "energiemanager") { const id = `em_${t.werte.an}`; if (!k.some((x) => x.id === id)) k.push({ id, titel: t.werte.an === "flux" ? "FLUX" : "Energiemanager", unter: "verteilt die Leistung", stufe: 3, geplant: false }); daten(t.id, id, plan); }
+  }
+  const hat = (...x: Art[]) => l.some((t) => x.includes(t.art));
+  return ordne(k, e, ["Herkunft", hat("wechselrichter") || l.some(dc) || !hat("smgw") ? "Umwandlung" : "Messung", hat("steuerbox") ? "Haus und Steuerung" : "Haus", hat("zaehler") ? "Zähler" : "Energiemanager", "Verbrauch", "Fahrzeug"]);
 }
 
 // ---- Anordnung -------------------------------------------------------------------

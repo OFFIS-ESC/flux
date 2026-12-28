@@ -63,12 +63,12 @@ function SpeicherFormular({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze })
 }
 
 // --- Wohin liefert ein Gerät? ---
-const FRAGE: Partial<Record<Teil["art"], string>> = { speicher: "Wen versorgt der Speicher?", heizkreis: "Welche Räume versorgt er?", pv: "Hängt ein Gerät direkt an der PV-Anlage?", wechselrichter: "Welche Batterie hängt daran?", wallbox: "Welches Auto lädt hier?", lager: "Welchen Kessel versorgt es?", frischwasser: "Wohin geht das Warmwasser?" };
+const FRAGE: Partial<Record<Teil["art"], string>> = { speicher: "Wen versorgt der Speicher?", smgw: "Womit ist das Gateway verbunden?", steuerbox: "Welche Geräte begrenzt sie?", lueftung: "Wohin führt die Lüftung?", heizkreis: "Welche Räume versorgt er?", pv: "Hängt ein Gerät direkt an der PV-Anlage?", wechselrichter: "Welche Batterie hängt daran?", wallbox: "Welches Auto lädt hier?", lager: "Welchen Kessel versorgt es?", frischwasser: "Wohin geht das Warmwasser?" };
 function Ziele({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze }) {
   const arten = ARTEN[t.art].ziele, l = aktiv(a).filter((x) => x.id !== t.id && arten.includes(x.art)), wahl = [...l.map((x) => [x.id, x.name] as const), ...(arten.includes(RAEUME) ? [[RAEUME, l.some((x) => x.art === "raum") ? "Räume allgemein" : "Räume"] as const] : [])];
   if (!arten.length) return null;
   const hat = (id: string) => t.ziele.some((z) => z.zu === id), ziele = (z: Teil["ziele"]) => setze((x) => aendere(x, t.id, { ziele: z }));
-  if (!wahl.length) return ["heizkreis", "pv", "wechselrichter", "wallbox", "lager"].includes(t.art) ? null : <p className="ui-neben ui-abstand">Es gibt noch nichts, wohin {t.name} liefern kann. Trage zuerst {arten.includes("zapfstellen") && !arten.includes("heizkreis") ? "Zapfstellen" : "einen Heizkreis oder Speicher"} ein.</p>;
+  if (!wahl.length) return ["heizkreis", "pv", "wechselrichter", "wallbox", "lager", "smgw", "steuerbox"].includes(t.art) ? null : <p className="ui-neben ui-abstand">Es gibt noch nichts, wohin {t.name} liefern kann. Trage zuerst {arten.includes("zapfstellen") && !arten.includes("heizkreis") ? "Zapfstellen" : "einen Heizkreis oder Speicher"} ein.</p>;
   return (<><h4 className="ui-zwischentitel">{FRAGE[t.art] ?? "Wohin liefert das Gerät?"}</h4>
     {wahl.map(([id, name]) => { const s = teil(a, id), z = t.ziele.find((y) => y.zu === id), frei = s ? freieAnschluesse(a, t, s) : []; return (
       <div key={id} className="an-ziel"><Haken an={hat(id)} label={name} onChange={(an) => ziele(an ? [...t.ziele, { zu: id, ...(s && brauchtAnschluss(t, s) && frei.length === 1 ? { anschluss: frei[0].id } : {}) }] : t.ziele.filter((y) => y.zu !== id))} />

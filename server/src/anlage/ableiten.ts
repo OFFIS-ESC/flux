@@ -14,7 +14,7 @@ import { ARTEN, geruest, leereAnlage, type Anlage, type Art, type Teil, type Wer
 export interface RaumInfo { name: string; ventil: number | null }
 const sauber = (id: string) => id.replace(/[^\w-]/g, "_").slice(0, 70), zahl = (v: unknown): number | undefined => (Number(v) > 0 ? Number(v) : undefined);
 
-export function leiteAb(quellen: SourceConfig[], pvAnlagen: PvAnlage[] = [], raeume: RaumInfo[] = []): Anlage {
+export function leiteAb(quellen: SourceConfig[], pvAnlagen: PvAnlage[] = [], raeume: RaumInfo[] = [], steuerbox = false): Anlage {
   const l = quellen.filter((s) => s.enabled !== false), a = leereAnlage(), von = new Map<string, Teil>();
   // Zwei Quellen für ein Gerät: Die eine liefert nur die Leistung der anderen.
   const nebenbei = new Map<string, string>(); for (const s of l) { if (s.subordinateOf) nebenbei.set(s.id, s.subordinateOf); if (s.powerSourceId) nebenbei.set(s.powerSourceId, s.id); }
@@ -25,7 +25,9 @@ export function leiteAb(quellen: SourceConfig[], pvAnlagen: PvAnlage[] = [], rae
   const haupt = l.filter((s) => !nebenbei.has(s.id)), rolle = (...r: string[]) => haupt.filter((s) => r.includes(s.role));
 
   // Strom
-  const netz = rolle("grid", "gridEmu", "smgw"); if (netz.length) teil("netz", "Netzanschluss", {}, netz.map((s) => s.id));
+  const netz = rolle("grid", "gridEmu"), gateways = rolle("smgw"); const anschluss = netz.length || gateways.length ? teil("netz", "Netzanschluss", {}, netz.map((s) => s.id)) : null;
+  const gw = gateways.map((s) => teil("smgw", s.label, { han: true }, [s.id], { ziele: [{ zu: anschluss!.id }] }));
+  if (steuerbox) { const t = teil("steuerbox", ARTEN.steuerbox.l, { weg: "eebus", an: "flux" }, ["eebus"]); if (gw.length === 1) gw[0].ziele.push({ zu: t.id }); }
   const pv = rolle("pv"), vergeben = new Set<string>();
   for (const p of pvAnlagen) { const ids = pv.filter((s) => p.sourceIds?.includes(s.id)).map((s) => s.id); if (!ids.length && !p.strings?.length) continue; ids.forEach((i) => vergeben.add(i)); const kwp = Math.round((p.strings ?? []).reduce((n, s) => n + (s.moduleCount * s.moduleWp) / 1000, 0) * 100) / 100; teil("pv", p.name, { kwp: zahl(kwp) }, ids.length ? ids : [p.id]); }
   for (const s of pv) if (!vergeben.has(s.id)) teil("pv", s.label, {}, [s.id]);

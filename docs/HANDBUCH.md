@@ -578,10 +578,13 @@ sie messen kann. Daraus zeichnet FLUX je ein Schema für Wärme und Strom.
 - **Bestehende Installation:** FLUX schlägt einen Entwurf vor, abgeleitet aus Rollen, Gerätetypen und Einstellungen der
   Quellen, nie aus Namen. Er gilt erst, wenn du ihn bestätigst. Nicht wissen kann FLUX zum Beispiel, welche
   Wärmetauscher der Speicher hat und wie viele Heizkreise es gibt. Kommen später Quellen hinzu, fragt die Seite nach.
-- **Abfrage:** Geräte, Erzeuger, Speicher, Verteilung, Strom, Rangfolge, Haus, Prüfen. Jede Änderung ist sofort
+- **Abfrage:** Geräte, Erzeuger, Speicher, Verteilung, Lüftung, Strom, Rangfolge, Haus, Prüfen. Jede Änderung ist sofort
   gespeichert. Mit „weiß ich nicht“ bleibt eine Frage auf der Liste der offenen Angaben.
 - **Verbindungen** legst du ausdrücklich fest: wohin ein Gerät liefert, über welchen Anschluss des Speichers, und wer bei
   mehreren Erzeugern zuerst kommt.
+- **Smart Meter Gateway und Steuerbox** sind eigene Bausteine beim Strom. Du gibst an, welche Zähler das Gateway ausliest,
+  ob die Steuerbox über EEBUS oder Schaltkontakte arbeitet und welche Geräte sie begrenzt. Im Schema tragen diese die Marke
+  § 14a oder § 9. Die Verbindung zur Steuerbox selbst richtest du weiter unter *Netzsteuerung (EEBUS)* ein.
 - **Prüfung:** „Passt nicht“ verhindert das Bestätigen, etwa eine Solarthermie ohne freien Wärmetauscher. Alles andere
   sind Hinweise. Geräte lassen sich auch als „geplant“ oder „stillgelegt“ eintragen.
 - **Was nicht passt:** Dafür gibt es „Anderes Gerät“ mit frei wählbarer Energie und frei wählbaren Zielen.

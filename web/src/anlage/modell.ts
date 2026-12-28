@@ -12,7 +12,7 @@
 // setzt keinen stillen Standardwert ein. `offen()` listet, was fehlt.
 
 export type Art = "waermepumpe" | "wwwp" | "kessel" | "fernwaerme" | "solarthermie" | "ofen" | "heizstab" | "durchlauferhitzer" | "direktheizung" | "klima" | "bhkw" | "anderes"
-  | "speicher" | "heizkreis" | "frischwasser" | "lueftung" | "zapfstellen" | "raum" | "netz" | "zaehler" | "pv" | "wechselrichter" | "batterie" | "wallbox" | "fahrzeug" | "wind" | "verbraucher" | "wasser" | "lager" | "aussen";
+  | "speicher" | "heizkreis" | "frischwasser" | "lueftung" | "zapfstellen" | "raum" | "netz" | "zaehler" | "smgw" | "steuerbox" | "pv" | "wechselrichter" | "batterie" | "wallbox" | "fahrzeug" | "wind" | "verbraucher" | "wasser" | "lager" | "aussen";
 export type Status = "betrieb" | "geplant" | "stillgelegt";
 export type Wert = string | number | boolean;
 export interface Ziel { zu: string; anschluss?: string; rang?: number }                       // zu: ID eines Teils oder RAEUME
@@ -65,10 +65,17 @@ export const ARTEN: Record<Art, Info> = {
     wahl("raumregelung", "Regelung je Raum", [["keine", "keine"], ["thermostat", "Thermostatköpfe ohne Daten"], ["einzelraum", "Einzelraumregelung mit Daten"]], W), wahl("mischer", "Temperatur", [["direkt", "wie vom Erzeuger (direkt)"], ["gemischt", "abgesenkt (mit Mischer)"]]),
     wahl("fuehrung", "Vorlauf richtet sich nach", [["aussen", "der Außentemperatur"], ["raum", "der Raumtemperatur"], ["fest", "einem festen Wert"]]), ja("kuehlt", "Wird auch zum Kühlen benutzt")] },
   frischwasser: { l: "Frischwasserstation", viele: "Frischwasserstationen", bereich: "Warmwasser", ziele: ["zapfstellen", "durchlauferhitzer"], medium: "trinkwasser", felder: [zahl("leistung", "Leistung", "kW")] },
-  lueftung: { l: "Lüftungsanlage", viele: "Lüftungsanlagen", bereich: "Kühlen und Lüften", ziele: [RAEUME, "raum"], medium: "luft", felder: [wahl("bauart", "Bauart", [["zentral", "zentral mit Wärmerückgewinnung"], ["dezentral", "einzelne Geräte mit Wärmerückgewinnung"], ["abluft", "nur Abluft"]], W), zahl("rueckgewinnung", "Wärmerückgewinnung", "%", { wenn: (w) => w.bauart !== "abluft" }), ja("vorheizung", "Mit elektrischer Vorheizung", { wenn: (w) => w.bauart === "zentral" })] },
+  lueftung: { l: "Lüftungsanlage", viele: "Lüftungsanlagen", bereich: "Kühlen und Lüften", ziele: [RAEUME, "raum", "waermepumpe", "wwwp"], medium: "luft", felder: [
+    wahl("bauart", "Bauart", [["zentral", "zentral, Zu- und Abluft (KWL)"], ["dezentral", "einzelne Geräte in den Räumen"], ["abluft", "nur Abluft"]], W),
+    zahl("rueckgewinnung", "Wärmerückgewinnung", "%", { hinweis: "steht im Datenblatt", wenn: (w) => w.bauart !== "abluft", ...W }), ja("feuchte", "Gewinnt auch Feuchte zurück", { wenn: (w) => w.bauart !== "abluft" }), zahl("volumenstrom", "Luftmenge im Normalbetrieb", "m³/h"),
+    ja("bypass", "Mit Sommer-Bypass", { wenn: (w) => w.bauart === "zentral" }), ja("vorheizung", "Mit elektrischer Vorheizung", { wenn: (w) => w.bauart === "zentral" }), ja("erdwaerme", "Mit Erdwärmetauscher", { wenn: (w) => w.bauart === "zentral" }), ja("nachheizung", "Mit elektrischer Nachheizung", { wenn: (w) => w.bauart === "zentral" })] },
   zapfstellen: { l: "Zapfstellen", viele: "Zapfstellen", bereich: "Warmwasser", ziele: [], felder: [wahl("zirkulation", "Zirkulation", [["keine", "keine"], ["dauerhaft", "läuft dauerhaft"], ["zeit", "nach Zeitplan"], ["bedarf", "nach Bedarf"]])] },
   raum: { l: "Raum", viele: "Räume", bereich: "Verteilung", ziele: [], felder: [zahl("flaeche", "Fläche", "m²")] },
-  netz: { l: "Netzanschluss", viele: "Netzanschlüsse", bereich: "Strom", ziele: [], felder: [wahl("phasen", "Phasen", [["3", "drei"], ["1", "eine"]]), zahl("leistung", "Anschlussleistung", "kW"), ja("steuerbox", "Steuerbox vom Netzbetreiber (§ 14a)")] },
+  netz: { l: "Netzanschluss", viele: "Netzanschlüsse", bereich: "Strom", ziele: [], felder: [wahl("phasen", "Phasen", [["3", "drei"], ["1", "eine"]]), zahl("leistung", "Anschlussleistung", "kW")] },
+  smgw: { l: "Smart Meter Gateway", viele: "Smart Meter Gateways", bereich: "Strom", ziele: ["netz", "zaehler", "steuerbox"], felder: [ja("han", "Kundenschnittstelle (HAN) nutzbar", { hinweis: "Zugangsdaten gibt es beim Messstellenbetreiber", ...W }), wahl("betreiber", "Messstellenbetreiber", [["grundzustaendig", "vom Netzbetreiber (grundzuständig)"], ["wettbewerblich", "selbst gewählt (wettbewerblich)"]])] },
+  steuerbox: { l: "Steuerbox", viele: "Steuerboxen", bereich: "Strom", ziele: ["waermepumpe", "heizstab", "klima", "wallbox", "batterie", "pv", "wechselrichter"], felder: [
+    wahl("weg", "Befehle kommen über", [["eebus", "EEBUS"], ["relais", "Schaltkontakte (Relais)"]], W), wahl("an", "Wer setzt sie um?", [["flux", "FLUX verteilt die Leistung"], ["energiemanager", "ein anderer Energiemanager"], ["geraete", "jedes Gerät für sich"]], W),
+    wahl("begrenzt", "Begrenzt", [["bezug", "den Bezug (§ 14a EnWG)"], ["einspeisung", "die Einspeisung (§ 9 EEG)"], ["beides", "beides"]], W), zahl("mindest", "Zugesicherte Mindestleistung", "kW", { hinweis: "steht in der Vereinbarung mit dem Netzbetreiber", wenn: (w) => w.begrenzt !== "einspeisung" })] },
   zaehler: { l: "Weiterer Stromzähler", viele: "Weitere Stromzähler", bereich: "Strom", ziele: [], felder: [wahl("zweck", "Misst", [["waermepumpe", "Wärmepumpe"], ["wallbox", "Wallbox"], ["erzeugung", "Erzeugung"], ["wohnung", "eine Wohnung"], ["sonstiges", "etwas anderes"]]), ja("zweirichtung", "Misst beide Richtungen")] },
   pv: { l: "PV-Anlage", viele: "PV-Anlagen", bereich: "Strom", ziele: ["batterie", "wechselrichter"], medium: "strom", felder: [wahl("ort", "Montage", [["dach", "Dach"], ["fassade", "Fassade"], ["balkon", "Balkon"], ["boden", "Garten oder Freifläche"]]), zahl("kwp", "Leistung", "kWp", W)] },
   wechselrichter: { l: "Wechselrichter", viele: "Wechselrichter", bereich: "Strom", ziele: ["batterie"], medium: "strom", felder: [wahl("bauart", "Bauart", [["pv", "nur PV"], ["hybrid", "PV und Batterie (Hybrid)"], ["batterie", "nur Batterie"]]), zahl("leistung", "Leistung", "kW"), wahl("phasen", "Phasen", [["3", "drei"], ["1", "eine"]])] },
@@ -98,7 +105,8 @@ const HOLZ = ["scheitholz", "hackschnitzel", "holz"];
 export function energien(t: Teil): string[] {
   const b = String(t.werte.brennstoff ?? ""), stoff = !b || b === "?" ? "brennstoff" : HOLZ.includes(b) ? "holz" : b;
   switch (t.art) {
-    case "waermepumpe": case "wwwp": case "heizstab": case "direktheizung": case "klima": case "lueftung": return ["strom"];
+    case "waermepumpe": case "wwwp": case "heizstab": case "direktheizung": case "klima": return ["strom"];
+    case "lueftung": return ["luft", "strom"];
     case "durchlauferhitzer": return [t.werte.energie === "gas" ? "gas" : "strom"];
     case "kessel": case "ofen": case "bhkw": return [stoff];
     case "solarthermie": return ["sonne"]; case "fernwaerme": return ["fernwaerme"];
@@ -106,7 +114,11 @@ export function energien(t: Teil): string[] {
     default: return [];
   }
 }
-export const ENERGIE: Record<string, string> = { strom: "Strom", sonne: "Sonne", gas: "Erdgas", fluessiggas: "Flüssiggas", oel: "Öl", pellets: "Pellets", holz: "Holz", kohle: "Kohle", wasserstoff: "Wasserstoff", fernwaerme: "Fernwärme", brennstoff: "Brennstoff" };
+export const ENERGIE: Record<string, string> = { strom: "Strom", sonne: "Sonne", gas: "Erdgas", fluessiggas: "Flüssiggas", oel: "Öl", pellets: "Pellets", holz: "Holz", kohle: "Kohle", wasserstoff: "Wasserstoff", fernwaerme: "Fernwärme", brennstoff: "Brennstoff", luft: "Außenluft" };
+export const MESSEN: Art[] = ["smgw", "steuerbox"]; // ihre Ziele sind Daten und Befehle, kein Strom
+export const VERB: Partial<Record<Art, string>> = { smgw: "verbunden mit", steuerbox: "begrenzt", wallbox: "lädt", heizkreis: "versorgt", lueftung: "versorgt", speicher: "versorgt" };
+// Welche Geräte darf der Netzbetreiber über die Steuerbox begrenzen?
+export const gesteuert = (a: Anlage): Set<string> => new Set(aktiv(a).filter((t) => t.art === "steuerbox").flatMap((t) => t.ziele.map((z) => z.zu)));
 export const ERZEUGER: Art[] = ["waermepumpe", "wwwp", "kessel", "fernwaerme", "solarthermie", "ofen", "heizstab", "durchlauferhitzer", "direktheizung", "klima", "bhkw", "anderes"];
 
 // ---- Prüfen ----------------------------------------------------------------------
@@ -141,6 +153,11 @@ export function pruefe(a: Anlage): Befund[] {
     if ((t.art === "speicher" || t.art === "frischwasser") && !rein(t.id).length) melde(t, `${t.name}: ${t.art === "speicher" ? "Kein Gerät lädt ihn" : "Kein Speicher versorgt sie"}.`, false);
     if (t.art === "heizkreis" && !rein(t.id).length) melde(t, `${t.name}: Kein Gerät heizt ihn.`, false);
     if (t.art === "zapfstellen" && !rein(t.id).length) melde(t, `${t.name}: Es fehlt, woher das Warmwasser kommt.`, false);
+    if (t.art === "lueftung" && !ziele.length) melde(t, `${t.name}: Es fehlt, welche Räume sie versorgt.`, false);
+    if ((t.art === "waermepumpe" || t.art === "wwwp") && t.werte.quelle === "abluft" && !rein(t.id).some((x) => x.art === "lueftung")) melde(t, `${t.name}: Sie nutzt Abluft. Es fehlt, von welcher Lüftungsanlage.`, false);
+    if (t.art === "smgw" && !ziele.some((z) => teil(a, z.zu)!.art !== "steuerbox")) melde(t, `${t.name}: Es fehlt, welchen Zähler es ausliest.`, false);
+    if (t.art === "steuerbox" && !ziele.length) melde(t, `${t.name}: Es fehlt, welche Geräte sie begrenzt.`, false);
+    if (t.art === "steuerbox" && !rein(t.id).length) melde(t, `${t.name}: ${hat("smgw") ? "Es fehlt, an welchem Smart Meter Gateway sie hängt" : "Steuerbefehle kommen über ein Smart Meter Gateway, es ist aber keins eingetragen"}.`, false);
     if (t.ziele.length && imKreis(t.id, (id) => teil(a, id)?.ziele.map((z) => z.zu) ?? [])) melde(t, `${t.name}: Die Verbindungen führen im Kreis.`, true);
     if (t.eingebautIn && imKreis(t.id, (id) => { const x = teil(a, id)?.eingebautIn; return x ? [x] : []; })) melde(t, `${t.name}: ist in sich selbst eingebaut.`, true);
     if (t.hinter && imKreis(t.id, (id) => { const x = teil(a, id)?.hinter; return x ? [x] : []; })) melde(t, `${t.name}: Die Zähler liegen im Kreis.`, true);
@@ -174,8 +191,8 @@ const K = (bereich: Bereich, art: Art, l = ARTEN[art].l, werte?: Record<string, 
 export const KACHELN: Kachel[] = [
   K("Heizen", "waermepumpe"), K("Heizen", "kessel", "Gasheizung", { brennstoff: "gas" }), K("Heizen", "kessel", "Ölheizung", { brennstoff: "oel" }), K("Heizen", "kessel", "Pelletkessel", { brennstoff: "pellets" }), K("Heizen", "kessel", "Holzkessel", { brennstoff: "scheitholz" }), K("Heizen", "fernwaerme"), K("Heizen", "solarthermie"), K("Heizen", "ofen", "Kamin oder Ofen"), K("Heizen", "direktheizung"), K("Heizen", "bhkw"), K("Heizen", "anderes"),
   K("Warmwasser", "speicher", "Warmwasserspeicher", { inhalt: "trinkwasser" }), K("Warmwasser", "speicher", "Pufferspeicher", { inhalt: "heizung" }), K("Warmwasser", "speicher", "Kombispeicher", { inhalt: "kombi" }), K("Warmwasser", "frischwasser"), K("Warmwasser", "heizstab"), K("Warmwasser", "durchlauferhitzer"), K("Warmwasser", "wwwp"),
-  K("Kühlen und Lüften", "klima"), K("Kühlen und Lüften", "lueftung"),
-  K("Strom", "netz"), K("Strom", "pv"), K("Strom", "batterie"), K("Strom", "zaehler"), K("Strom", "wechselrichter"), K("Strom", "wind"),
+  K("Kühlen und Lüften", "klima"), K("Kühlen und Lüften", "lueftung", "Lüftungsanlage (KWL)"),
+  K("Strom", "netz"), K("Strom", "pv"), K("Strom", "batterie"), K("Strom", "zaehler"), K("Strom", "smgw"), K("Strom", "steuerbox"), K("Strom", "wechselrichter"), K("Strom", "wind"),
   K("Laden", "wallbox"), K("Laden", "fahrzeug"), K("Wasser und Umgebung", "wasser"), K("Wasser und Umgebung", "lager"),
 ];
 // Zu welcher Kachel gehört ein Teil? Der Brennstoff und der Inhalt unterscheiden, der Name nie.
@@ -193,7 +210,7 @@ export function geruest(a: Anlage): Anlage {
   if (!hat("zapfstellen") && (hat("durchlauferhitzer", "frischwasser", "wwwp") || l.some((t) => t.art === "speicher" && t.werte.inhalt !== "heizung" && t.werte.inhalt !== "eis"))) n = mit(n, neuesTeil(n, "zapfstellen"));
   return n;
 }
-export function plus(a: Anlage, k: Kachel): Anlage { return geruest(mit(a, neuesTeil(a, k.art, k.l === "Kamin oder Ofen" ? "Ofen" : k.l, k.werte))); }
+export function plus(a: Anlage, k: Kachel): Anlage { return geruest(mit(a, neuesTeil(a, k.art, k.werte ? k.l : ARTEN[k.art].l, k.werte))); }
 export function ohne(a: Anlage, id: string): Anlage {
   const weg = teil(a, id); if (!weg) return a;
   return { ...a, verworfen: weg.quellen?.length ? [...new Set([...a.verworfen, ...weg.quellen])] : a.verworfen, teile: a.teile.filter((t) => t.id !== id).map((t) => { const { eingebautIn, hinter, ...r } = t; return { ...r, ziele: t.ziele.filter((z) => z.zu !== id), ...(eingebautIn && eingebautIn !== id ? { eingebautIn } : {}), ...(hinter && hinter !== id ? { hinter } : {}) }; }) };

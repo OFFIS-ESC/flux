@@ -75,7 +75,9 @@ function musteranlage(): Anlage {
     demo_auto: { ziele: [{ zu: "auto" }] },
   };
   const teile = a.teile.map(({ abgeleitet: _a, ...t }) => ({ ...t, ...(mehr[t.quellen?.[0] ?? ""] ?? {}), ...(t.art === "heizkreis" ? { werte: { uebergabe: "fussboden", raumregelung: "keine" } } : {}) }));
-  return { ...a, bestaetigt: true, teile: [...teile, { id: "auto", art: "fahrzeug", name: "Elektroauto", status: "betrieb", werte: { antrieb: "bev" }, ziele: [] }] };
+  const steuerbar = teile.filter((t) => ["waermepumpe", "wallbox", "batterie"].includes(t.art)).map((t) => ({ zu: t.id })), neu = (id: string, art: Teil["art"], name: string, werte: Teil["werte"], ziele: Teil["ziele"]): Teil => ({ id, art, name, status: "betrieb", werte, ziele });
+  return { ...a, bestaetigt: true, teile: [...teile, neu("smgw", "smgw", "Smart Meter Gateway", { han: true }, [{ zu: teile.find((t) => t.art === "netz")!.id }, { zu: "steuerbox" }]),
+    neu("steuerbox", "steuerbox", "Steuerbox", { weg: "eebus", an: "flux", begrenzt: "bezug" }, steuerbar), neu("kwl", "lueftung", "Lüftungsanlage", { bauart: "zentral", rueckgewinnung: 88 }, [{ zu: "raeume" }]), { id: "auto", art: "fahrzeug", name: "Elektroauto", status: "betrieb", werte: { antrieb: "bev" }, ziele: [] }] };
 }
 function einstellungen(): void {
   db.saveSources(quellen());

@@ -2,6 +2,12 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v780
+
+- Anlage: Smart Meter Gateway und Steuerbox (EEBUS oder Schaltkontakte) sind eigene Bausteine beim Strom, mit Angabe, welche Geräte der Netzbetreiber begrenzen darf und ob FLUX die Leistung verteilt
+- Schema Strom: Messdaten und Steuerbefehle gepunktet, begrenzte Geräte mit der Marke § 14a oder § 9
+- Lüftungsanlagen (KWL) mit eigenem Schritt in der Abfrage: Bauart, Wärme- und Feuchterückgewinnung, Luftmenge, Sommer-Bypass, Vor- und Nachheizung, Erdwärmetauscher, Abluft für eine Wärmepumpe
+
 ## v779
 
 - Neue Seite „Einstellungen, Anlage“: erfasst, welche Technik im Haus ist und wie sie verbunden ist, mit Schritt-für-Schritt-Abfrage, Prüfung auf Widersprüche und je einem Schema für Wärme und Strom

@@ -5,15 +5,15 @@ import { useCallback, useEffect, useState } from "react";
 import { Angaben, Ankreuzen, Marke, TeilFormular } from "./AnlageTeile";
 import { AnlagenSchema } from "./AnlagenSchema";
 import { useAnlage, type AnlageStand } from "./anlageStand";
-import { ARTEN, ERZEUGER, GEBAEUDE, KACHELN, aktiv, konkurrenz, nimmAuf, offen, neuesTeil, plus, pruefe, setzeRang, zielName, type Anlage, type Art, type Bereich, type Teil } from "./anlage/modell";
+import { ARTEN, ERZEUGER, GEBAEUDE, KACHELN, VERB, aktiv, konkurrenz, nimmAuf, offen, neuesTeil, plus, pruefe, setzeRang, zielName, type Anlage, type Art, type Bereich, type Teil } from "./anlage/modell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 
 // Was steht im Haus, und wie ist es verbunden? Erst ankreuzen, dann Schritt für Schritt verbinden, am Ende bestätigen.
 // Das Schema daneben wächst mit. Jede Änderung ist sofort gespeichert, abbrechen geht jederzeit.
-type Schritt = "da" | "erzeuger" | "speicher" | "verteilung" | "strom" | "rang" | "haus" | "pruefen";
-const NAMEN: Record<Schritt, string> = { da: "Geräte", erzeuger: "Erzeuger", speicher: "Speicher", verteilung: "Verteilung", strom: "Strom", rang: "Rangfolge", haus: "Haus", pruefen: "Prüfen" };
-const IN: Partial<Record<Schritt, Art[]>> = { erzeuger: [...ERZEUGER, "lueftung"], speicher: ["speicher", "frischwasser"], verteilung: ["heizkreis", "zapfstellen", "raum"], strom: ["netz", "zaehler", "pv", "wechselrichter", "batterie", "wind", "wallbox", "fahrzeug"] };
-const schritte = (a: Anlage): Schritt[] => (["da", "erzeuger", "speicher", "verteilung", "strom", "rang", "haus", "pruefen"] as Schritt[]).filter((s) => (s === "rang" ? konkurrenz(a).length > 0 : !IN[s] || a.teile.some((t) => IN[s]!.includes(t.art))));
+type Schritt = "da" | "erzeuger" | "speicher" | "verteilung" | "luft" | "strom" | "rang" | "haus" | "pruefen";
+const NAMEN: Record<Schritt, string> = { da: "Geräte", erzeuger: "Erzeuger", speicher: "Speicher", verteilung: "Verteilung", luft: "Lüftung", strom: "Strom", rang: "Rangfolge", haus: "Haus", pruefen: "Prüfen" };
+const IN: Partial<Record<Schritt, Art[]>> = { erzeuger: ERZEUGER, luft: ["lueftung"], speicher: ["speicher", "frischwasser"], verteilung: ["heizkreis", "zapfstellen", "raum"], strom: ["netz", "zaehler", "smgw", "steuerbox", "pv", "wechselrichter", "batterie", "wind", "wallbox", "fahrzeug"] };
+const schritte = (a: Anlage): Schritt[] => (["da", "erzeuger", "speicher", "verteilung", "luft", "strom", "rang", "haus", "pruefen"] as Schritt[]).filter((s) => (s === "rang" ? konkurrenz(a).length > 0 : !IN[s] || a.teile.some((t) => IN[s]!.includes(t.art))));
 const GRUPPEN: Array<[string, Bereich[]]> = [["Heizen und Warmwasser", ["Heizen", "Warmwasser", "Verteilung"]], ["Kühlen und Lüften", ["Kühlen und Lüften"]], ["Strom und Laden", ["Strom", "Laden"]], ["Wasser und Umgebung", ["Wasser und Umgebung"]]];
 
 export function AnlagePage() {
@@ -60,7 +60,7 @@ function Uebersicht({ s, a, gewaehlt, setGewaehlt, bestaetige }: Teilen) {
     <Befunde a={a} onWahl={waehle} />
     {luecken.length > 0 && <Karte titel="Offene Angaben" zusatz={String(luecken.length)} info={<p>Diese Angaben braucht FLUX später für Auswertungen und Darstellung. Du kannst sie jederzeit nachtragen.</p>}>{luecken.map(({ teil: t, feld, unbekannt }) => <div key={t.id + feld.k} className="ui-posten an-befund"><div>{t.name}: {feld.l.replace(/\?$/, "")}{unbekannt && <span className="ui-neben">, bisher unbekannt</span>}</div><button type="button" className="ui-btn" onClick={() => waehle(t.id)}>Bearbeiten</button></div>)}</Karte>}
     {GRUPPEN.map(([titel, b]) => { const l = a.teile.filter((t) => b.includes(ARTEN[t.art].bereich)); return l.length > 0 && <Karte key={titel} titel={titel} zusatz={String(l.length)}>{l.map((t) => (
-      <div key={t.id} id={`teil-${t.id}`}><Klappzeile key={gewaehlt === t.id ? "auf" : "zu"} auf={gewaehlt === t.id} ruht={t.status === "stillgelegt"} name={t.name} neben={[t.name !== ARTEN[t.art].l && ARTEN[t.art].l, t.ziele.length > 0 && `liefert an ${t.ziele.length > 3 ? `${t.ziele.length} Ziele` : t.ziele.map((z) => zielName(a, z.zu)).join(", ")}`].filter(Boolean).join(", ")} rechts={<Marken t={t} />}>
+      <div key={t.id} id={`teil-${t.id}`}><Klappzeile key={gewaehlt === t.id ? "auf" : "zu"} auf={gewaehlt === t.id} ruht={t.status === "stillgelegt"} name={t.name} neben={[t.name !== ARTEN[t.art].l && ARTEN[t.art].l, t.ziele.length > 0 && `${VERB[t.art] ?? "liefert an"} ${t.ziele.length > 3 ? `${t.ziele.length} Ziele` : t.ziele.map((z) => zielName(a, z.zu)).join(", ")}`].filter(Boolean).join(", ")} rechts={<Marken t={t} />}>
         <TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} onWeg={() => setGewaehlt(null)} /></Klappzeile></div>))}</Karte>; })}
     <Karte titel="Etwas hinzufügen"><Hinzufuegen s={s} onNeu={waehle} arten={KACHELN.map((k) => k.art).concat(["heizkreis", "zapfstellen", "raum"])} /></Karte>
   </>);
