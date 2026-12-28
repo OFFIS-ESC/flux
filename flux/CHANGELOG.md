@@ -1,3 +1,11 @@
+## 804
+
+- Liveansicht der Wärmepumpe: Sonne durch Fenster kommt aus den eingetragenen Fenstern statt aus angenommenen 5 m²
+- Wärmeverlust, Heizgrenze und Raumtemperatur stammen in Liveansicht, Heizlast und Steuerempfehlung aus derselben Rechnung. Der Wärmeverlust folgt jetzt dem Unterschied zwischen innen und außen, was davon die Heizung deckt, steht daneben
+- Zeitkonstante ohne Messung aus Bauweise und Fläche des Hauses statt pauschal 48 Stunden
+- Steuerempfehlung: Fehlen Messwerte, kommt der Wärmebedarf aus der Gebäudehülle
+- Fensterflächen beim Haus zählen für die Sonne, solange bei den Räumen keine Außenflächen stehen
+
 ## 803
 
 - Heizlast: Gerechnet wird mit der Normaußentemperatur. Sie wird einmal auf der Klimakarte des Bundesverbands Wärmepumpe nachgeschlagen und beim Haus eingetragen, fehlt sie, erscheint ein Hinweis
@@ -59,16 +67,4 @@
 - Die PV-Ertragsprognose steht auf der Seite „Stromerzeugung“, der Menüpunkt „PV-Anlagendaten“ entfällt
 - Geplante und stillgelegte PV-Anlagen zählen nicht in der Prognose, ihre Daten bleiben gespeichert. So lässt sich eine Anlage im Winter ruhen lassen
 - Nach einer Änderung an den Modulsträngen ruft FLUX die Prognose von selbst neu ab
-
-## 794
-
-- Urlaubsmodus: Wasser, Licht und Bewegung werden sofort gemeldet, Wasser schon ab dem ersten gezählten Liter. Die eingestellte Wartezeit gilt nur noch für Geräte
-- Urlaubsmodus: Beginn und Ende auf Wunsch mit Uhrzeit
-- „Anlage“ heißt jetzt „Gebäude & Anlagen“ und beginnt mit Haus und Räumen. Dort steht auch der Standort, nicht mehr bei den PV-Anlagen
-- Räume: Geschoss, Nutzung, Größe, Raumhöhe, Regelung und Heizflächen, zum Beispiel Fußbodenheizung mit Rohrschleifen und Rohrlänge oder Heizkörper mit Typ und Maßen
-- Welches Gerät zuerst liefert, wird direkt beim Speicher und bei der Verteilung gefragt, der eigene Schritt „Rangfolge“ entfällt
-- Einrichtungsassistent mit den Schritten Haus und Räume
-- „Verbindungen“ heißen wieder „Quellen“
-- „Über FLUX“ sucht beim Öffnen von selbst nach einer neuen Version
-- Entfernt: Erzeugerprofile samt Schnittstelle `/api/genprofiles`. Ein simulierter Netzanschluss folgt nur noch dem Lastprofil
 
