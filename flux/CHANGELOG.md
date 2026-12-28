@@ -1,3 +1,15 @@
+## 794
+
+- Urlaubsmodus: Wasser, Licht und Bewegung werden sofort gemeldet, Wasser schon ab dem ersten gezählten Liter. Die eingestellte Wartezeit gilt nur noch für Geräte
+- Urlaubsmodus: Beginn und Ende auf Wunsch mit Uhrzeit
+- „Anlage“ heißt jetzt „Gebäude & Anlagen“ und beginnt mit Haus und Räumen. Dort steht auch der Standort, nicht mehr bei den PV-Anlagen
+- Räume: Geschoss, Nutzung, Größe, Raumhöhe, Regelung und Heizflächen, zum Beispiel Fußbodenheizung mit Rohrschleifen und Rohrlänge oder Heizkörper mit Typ und Maßen
+- Welches Gerät zuerst liefert, wird direkt beim Speicher und bei der Verteilung gefragt, der eigene Schritt „Rangfolge“ entfällt
+- Einrichtungsassistent mit den Schritten Haus und Räume
+- „Verbindungen“ heißen wieder „Quellen“
+- „Über FLUX“ sucht beim Öffnen von selbst nach einer neuen Version
+- Entfernt: Erzeugerprofile samt Schnittstelle `/api/genprofiles`. Ein simulierter Netzanschluss folgt nur noch dem Lastprofil
+
 ## 793
 
 - Einrichtungsassistent: Neuer Schritt „Liveansicht“ zeigt vorab, wie das Bild der eigenen Heizung aussehen wird. Andere Kombinationen lassen sich dort ausprobieren. Die Vorführung in der Liveansicht entfällt dafür
@@ -75,13 +87,4 @@
 - Der Wasserzähler hat einen eigenen Schritt in der Abfrage und steht im Wärmeschema vor den Zapfstellen, mit dem Verbrauch von heute
 - Die Seite „Smart Meter Gateway“ erscheint auch, wenn FLUX das Gateway gerade nicht abfragt
 - Neue Vorgabe für das Menü: Warmwasser steht bei der Wärme, Rückblick, PV-Anlagendaten und Netzsteuerung beim Strom, Anomalien in den Einstellungen. Ein selbst angeordnetes Menü bleibt, wie es ist
-
-## 784
-
-- Mehrere Wärmepumpen und Speicher werden getrennt aufgezeichnet und ausgewertet. Auf den Seiten für Wärmepumpe und Warmwasser wählst du das Gerät, die Auswertung zählt auf Wunsch alle Wärmepumpen zusammen
-- Auswertungen rechnen mit der bestätigten Anlage: Sie bestimmt, welches Gerät Heizung oder Warmwasser versorgt und welchen Speicher es lädt. Pufferspeicher zählen nicht mehr als Warmwasser
-- Elektrische Direktheizungen und Durchlauferhitzer mit Stromzähler stehen in der Wärmebilanz
-- Kachel „Wärmepumpe“ je Gerät
-- Fahrplan, Steuerung und Regeln gelten weiter für eine Wärmepumpe mit HeishaMon. Bei mehreren steht dabei, für welche
-- Behoben: Bei zwei Wärmepumpen oder zwei Speichern liefen die Messwerte in einer Reihe zusammen
 
