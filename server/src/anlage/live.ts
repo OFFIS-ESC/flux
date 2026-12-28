@@ -11,7 +11,7 @@ import { getAcState } from "../mitsubishiac.js";
 import { getPleosState } from "../pleos.js";
 import { getLastRead, getSources, isStale, powerOf } from "../poller.js";
 import { sourceStatus } from "../poller/messwerte.js";
-import { aussenLuft, raumTemperatur } from "../raeume.js";
+import { aussenLuft, raumGeraete, raumTemperatur, raumWerte } from "../raeume.js";
 import type { SourceConfig } from "../sources.js";
 import { getValloxState } from "../vallox.js";
 import { erzeuger } from "../warmwasser.js";
@@ -37,6 +37,8 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
     const l = (t.quellen ?? []).flatMap((id) => alle.filter((q) => q.id === id && q.enabled !== false)), rolle = (...r: string[]) => l.filter((q) => r.includes(q.role)); if (t.status !== "betrieb" || (!l.length && t.art !== "steuerbox")) continue;
     const r = lies(t, l, rolle); out[t.id] = !r.wert && r.an == null && l.length && !l.some(antwortet) && l.some((q) => sourceStatus[q.id]?.lastError || sourceStatus[q.id]?.lastSuccess) && t.art !== "smgw" ? { ...r, wert: "keine Antwort" } : r;
   }
+  const geraete = a.teile.some((t) => t.art === "raum" && t.fuehler?.length) ? raumGeraete() : [];
+  for (const t of aktiv(a)) if (t.art === "raum" && t.status === "betrieb" && t.fuehler?.length) { const r = raumWerte(t.fuehler, geraete); out[t.id] = { an: r.ventil == null ? null : r.ventil > 0, ...(r.ist != null ? { wert: grad(r.ist) } : {}), neben: [r.soll != null ? `Soll ${grad(r.soll)}` : "", r.ventil != null ? `Ventil ${r.ventil} %` : ""].filter(Boolean) }; }
   function lies(t: Teil, l: SourceConfig[], rolle: (...r: string[]) => SourceConfig[]): TeilLive {
     switch (t.art) {
       case "netz": { const w = summe(l); return w == null ? { an: null } : { an: Math.abs(w) > AB, w, wert: Math.abs(w) <= AB ? "ausgeglichen" : `${w > 0 ? "Bezug" : "Einspeisung"} ${watt(w)}` }; }

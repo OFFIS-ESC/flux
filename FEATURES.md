@@ -92,7 +92,7 @@ Hardware verifiziert werden.
 
 ## Brennstoffe und Wärmebilanz
 
-- Quellenrolle „Brennstoffzähler“ für Erdgas, Flüssiggas, Heizöl, Pellets und Fernwärme
+- Quellenrolle „Brennstoffzähler“ für Erdgas, Flüssiggas, Heizöl, Pellets, Scheitholz, Hackschnitzel und Fernwärme
 - Vier Messwege: Zähler, Füllstand, Laufzeit des Kessels, Ablesung von Hand (nach Außentemperatur auf Tage verteilt)
 - Gas- und Fernwärmeverträge je Zeitraum mit Brennwert, Zustandszahl, Grund- und Leistungspreis,
   Sofort- und Neukundenbonus
@@ -361,6 +361,8 @@ Hardware verifiziert werden.
 - Schema für Wärme und Strom, das aus den Angaben entsteht, als eigene Seiten mit Livewerten und Flussrichtung, am Handy untereinander
 - Bei bestehenden Installationen ein Entwurf aus den Quellen zum Bestätigen
 - Messwerte je Gerät: was gemessen, geschätzt oder offen ist, wofür FLUX den Wert braucht und woher er kommt
+- Räume mit zugeordneten Thermostaten und Fühlern
+- Einzelne Werte aus Home Assistant als Ergänzung zu Geräten mit eigener Anbindung (HeishaMon, HTTP, MQTT)
 - Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Verbindungen bringen Rolle und Gerätetyp mit
 
 ## Quellen, Senken, PV-Anlagen (Einstellungen)

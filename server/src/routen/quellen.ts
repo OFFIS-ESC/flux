@@ -207,7 +207,8 @@ router.get("/api/source-links", (req, res) => {
 // Einrichtungsassistent: alle Zahlen auflisten, die ein Gerät unter einer Adresse liefert.
 function heishaFelder(s: any): void {
   if (s?.deviceType !== "heatpump" || (s.wpAnbindung !== "heishamon" && s.wpAnbindung !== "heishamon-mqtt")) return;
-  s.fields = heishaFieldsFromNames([...new Set([...HEISHA_DEFAULT_NAMES, ...(Array.isArray(s.heishaNames) ? s.heishaNames : [])])]);
+  // Ohne eigenen Stromzähler nimmt FLUX die Stromaufnahme, die HeishaMon selbst angibt.
+  s.fields = heishaFieldsFromNames([...new Set([...HEISHA_DEFAULT_NAMES, ...(s.powerSourceId ? [] : ["Heat_Power_Consumption", "DHW_Power_Consumption", "Cool_Power_Consumption"]), ...(Array.isArray(s.heishaNames) ? s.heishaNames : [])])]);
 }
 router.post("/api/sources/werte", async (req, res) => {
   const url = String(req.body?.url ?? "").trim();

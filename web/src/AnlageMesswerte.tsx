@@ -2,8 +2,8 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import { useCallback, useEffect, useState } from "react";
-import type { Anlage, Teil } from "./anlage/modell";
-import { belegung, fehlendeWerte, freieFelder, freieVerbindungen, hauptQuelle, leistungsQuellen, ordneZu, quelleFuer, verknuepfe, zaehle, type Belegung, type Stelle, type Wahl } from "./anlage/messstellen";
+import { aendere, type Anlage, type Teil } from "./anlage/modell";
+import { belegung, fehlendeWerte, freieFelder, freieVerbindungen, hauptQuelle, kannErgaenzen, leistungsQuellen, loeseZusatz, ordneZu, quelleFuer, verknuepfe, zaehle, type Belegung, type Stelle, type Wahl } from "./anlage/messstellen";
 import type { AnlageStand } from "./anlageStand";
 import { EntitaetFeld, useHa, type Entitaet } from "./HaEntitaet";
 import { netzKonflikt, type Quelle } from "./quellenModell";
@@ -42,7 +42,7 @@ const gehe = (x: { id: string } | { neu: Quelle; teil: string }) => { window.ses
 
 function Zuordnen({ a, t, b, d, s, onZu }: { a: Anlage; t: Teil; b: Belegung; d: Messdaten; s: AnlageStand; onZu: () => void }) {
   const [ent, setEnt] = useState(""), [busy, setBusy] = useState(false), [fehler, setFehler] = useState(""), alle = d.quellen!, st = b.stelle, haupt = hauptQuelle(t, alle), sensor = useHa().d?.entitaeten.find((e) => e.id === ent.trim());
-  const felder = freieFelder(t, st, alle), strom = st.metric === "power" && haupt ? leistungsQuellen(a, t, alle) : [], mitHa = d.ha && (!haupt ? !!quelleFuer(t) : haupt.connection === "homeassistant" || st.metric === "power");
+  const felder = freieFelder(t, st, alle), strom = st.metric === "power" && haupt ? leistungsQuellen(a, t, alle) : [], mitHa = d.ha && (!haupt ? !!quelleFuer(t) : haupt.connection === "homeassistant" || st.metric === "power" || st.metric === "energyTotal" || kannErgaenzen(haupt, st)), ergaenzt = !!haupt && b.quelle?.id === haupt.id && haupt.connection !== "homeassistant" && !!b.feld && !!haupt.haZusatz?.includes(b.feld);
   const nimm = async (w: Wahl) => { setBusy(true); setFehler(""); const r = await d.aendere((l) => ordneZu(l, t, st, w)); setBusy(false); if (!r.ok) return setFehler(r.error ?? "Das hat nicht geklappt."); if (r.neu && !haupt) s.setze((x) => verknuepfe(x, t.id, r.neu!)); onZu(); };
   const passt = (e: Entitaet) => (st.typ === "bool" ? /^(on|off)$/.test(e.wert) : st.typ === "string" ? !e.einheit : (!st.einheit && !st.auch) || [st.einheit, ...(st.auch ?? []), ...(st.einheit === "W" ? ["kW"] : st.einheit === "kWh" ? ["Wh", "MWh"] : [])].includes(e.einheit));
   return (<div className="an-zuordnen">
@@ -52,12 +52,24 @@ function Zuordnen({ a, t, b, d, s, onZu }: { a: Anlage; t: Teil; b: Belegung; d:
       {felder.map((f) => <option key={`${f.quelle.id}${f.i}`} value={JSON.stringify(["feld", f.quelle.id, f.i])}>{f.feld.label || f.feld.jsonPath} ({f.quelle.label})</option>)}
       {strom.map((q) => <option key={q.id} value={JSON.stringify(["leistung", q.id])}>Stromzähler „{q.label}“</option>)}</select>}
     {mitHa && <><EntitaetFeld label="Sensor aus Home Assistant" breit wert={ent} passt={passt} hinweis="Tippe einen Namen ein und wähle aus der Liste." onChange={(id) => setEnt(id)} /><button type="button" className="ui-btn haupt" disabled={busy || !sensor} onClick={() => nimm({ art: "ha", id: sensor!.id, e: sensor })}>Übernehmen</button></>}
+    {ergaenzt && <button type="button" className="ui-btn" disabled={busy} onClick={async () => { setBusy(true); const r = await d.aendere((l) => loeseZusatz(l, haupt.id, st)); setBusy(false); if (r.ok) onZu(); else setFehler(r.error ?? "Das hat nicht geklappt."); }}>Nicht mehr aus Home Assistant</button>}
     {haupt && <button type="button" className="ui-btn" onClick={() => gehe({ id: haupt.id })}>In der Verbindung „{haupt.label}“ einstellen</button>}
     <button type="button" className="ui-btn" onClick={onZu}>Schließen</button>
   </div>);
 }
 
-export function Messwerte({ a, t, d, s }: { a: Anlage; t: Teil; d: Messdaten; s: AnlageStand }) {
+// Räume bekommen ihre Werte nicht aus einer eigenen Verbindung, sondern von Thermostaten und Fühlern der Zentralen.
+interface Fuehler { id: string; name: string; raum: string; ist: number | null; regelt: boolean }
+function RaumFuehler({ t, s }: { t: Teil; s: AnlageStand }) {
+  const [l, setL] = useState<Fuehler[] | null>(null); useEffect(() => { fetch("api/anlage/fuehler").then((r) => r.json()).then((j) => setL(j.geraete ?? [])).catch(() => setL([])); }, []);
+  const da = t.fuehler ?? [], setze = (fuehler: string[]) => s.setze((x) => aendere(x, t.id, { fuehler })), name = (f: Fuehler) => `${f.name}${f.raum && f.raum !== f.name ? `, ${f.raum}` : ""}${f.ist != null ? ` (${text(f.ist, "°C")})` : ""}`;
+  return (<div className="an-messwerte"><h4 className="ui-zwischentitel">Thermostate und Fühler</h4>
+    {da.map((id) => { const f = l?.find((x) => x.id === id); return <div key={id} className="ui-wahlzeile"><span>{f ? name(f) : l ? "Gerät nicht gefunden" : "…"}</span><button type="button" className="ui-btn" onClick={() => setze(da.filter((x) => x !== id))}>Entfernen</button></div>; })}
+    {l && !l.length ? <p className="ui-neben">Es gibt noch keine Zentrale mit Thermostaten oder Fühlern. Lege sie unter <a href="#/quellen">Verbindungen</a> mit der Rolle „Haustechnik“ an.</p> : <select className="ui-auswahl ui-abstand" aria-label={`Gerät für ${t.name}`} value="" onChange={(e) => e.target.value && setze([...da, e.target.value])}><option value="">Gerät zuordnen …</option>{(l ?? []).filter((f) => !da.includes(f.id)).map((f) => <option key={f.id} value={f.id}>{name(f)}</option>)}</select>}</div>);
+}
+
+export function Messwerte(p: { a: Anlage; t: Teil; d: Messdaten; s: AnlageStand }) { return p.t.art === "raum" ? <RaumFuehler t={p.t} s={p.s} /> : <Geraetewerte {...p} />; }
+function Geraetewerte({ a, t, d, s }: { a: Anlage; t: Teil; d: Messdaten; s: AnlageStand }) {
   const [auf, setAuf] = useState<string | null>(null); if (!d.quellen) return null;
   const l = belegung(t, d.quellen), haupt = hauptQuelle(t, d.quellen), frei = freieVerbindungen(a, t, d.quellen), vorlage = quelleFuer(t); if (!l.length) return null;
   return (<div className="an-messwerte">

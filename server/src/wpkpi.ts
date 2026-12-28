@@ -13,6 +13,7 @@
 
 import * as db from "./db.js";
 import { pumpeLeistungW } from "./sources.js";
+import { alleFelder } from "./zuordnung.js";
 
 // Findet die Wärmepumpen-Quelle (deviceType heatpump).
 function findWpSource() {
@@ -288,7 +289,7 @@ export function computeWpKpiForDay(
   }
 
   // Ohne laufend gemessene Wärmeleistung zählt der Wärmezähler, dann allerdings ohne Betriebsart.
-  if (waermeWh === 0 && (wp?.fields ?? []).some((f) => f.metric === "heatTotal")) { const g = db.dayBounds(tag); waermeWh = db.getWaermeViertelstunden(wp!.id, g.von, g.bis).reduce((n, x) => n + x.kwh, 0) * 1000; }
+  if (waermeWh === 0 && !!wp && alleFelder(wp).some((f) => f.metric === "heatTotal")) { const g = db.dayBounds(tag); waermeWh = db.getWaermeViertelstunden(wp!.id, g.von, g.bis).reduce((n, x) => n + x.kwh, 0) * 1000; }
 
   return {
     tag,

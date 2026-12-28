@@ -31,7 +31,7 @@ export function fluesse(a: Anlage, b: Bild, l: Live, art: "waerme" | "strom"): M
   if (art === "waerme") for (const e of kanten) {
     const von = teile(e.von); if (e.geplant) { out.set(e, 0); continue; } if (e.von.startsWith("e_")) { out.set(e, an(e.zu)); continue; }
     const t = von[0]; if (!t || t.art === "speicher" || t.art === "frischwasser") { out.set(e, null); continue; } // gezapft oder entnommen wird ungemessen
-    if (t.art === "heizkreis") { out.set(e, oder(rein(e.von))); continue; }
+    if (t.art === "heizkreis") { const zu = oder(rein(e.von)); out.set(e, zu === 1 && e.zu !== RAEUME && an(e.zu) === 0 ? 0 : zu); continue; } // Ventil zu, kein Durchfluss
     const v = an(e.von); if (v !== 1) { out.set(e, v); continue; }
     const ziele = [...new Set(von.flatMap((x) => x.ziele.map((z) => z.zu)))], ziel = e.zu === RAEUME ? RAEUME : teile(e.zu)[0]?.id ?? e.zu; if (ziele.length < 2) { out.set(e, 1); continue; }
     const ww = l.teile[t.id]?.ww, w = istWarm(a, ziel); out.set(e, w != null && ziele.every((z) => istWarm(a, z) === w) ? 1 : ww == null || w == null ? null : ww === w ? 1 : 0);

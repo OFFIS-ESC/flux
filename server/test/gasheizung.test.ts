@@ -44,7 +44,7 @@ test("Räume aus Homematic: Wandthermostat vor Heizkörper, Fühler ohne Regelun
   P.setSources(["hcu", "ccu"].map((id) => ({ id, label: id, role: "ccuHub", url: "", enabled: true, intervalSec: 60, timeoutMs: 500, fields: [] })) as any);
   C.setHubSnapshot("hcu", { ok: true, geraeteAnzahl: 4, subDevices: [...d("1", "Wand", "Bad", { temperature: 21, climate: 22 }), ...d("1", "Heizkörper links", "Bad", { temperature: 26, climate: 22, valve: 30 }), ...d("1", "Heizkörper rechts", "Bad", { temperature: 28, climate: 22, valve: 50 }), ...d("1", "Fühler Keller", "Keller", { temperature: 12 })] });
   C.setHubSnapshot("ccu", { ok: true, geraeteAnzahl: 1, subDevices: d("9", "Flur", undefined, { temperature: 18, climate: 19, valve: 0.35 }, "100%") });
-  assert.deepEqual(heizRaeume(), [{ id: "bad", name: "Bad", ist: 21, soll: 22, ventil: 40 }, { id: "flur", name: "Flur", ist: 18, soll: 19, ventil: 35 }]);
+  assert.deepEqual(heizRaeume().map(({ geraete: _g, ...r }) => r), [{ id: "bad", name: "Bad", ist: 21, soll: 22, ventil: 40 }, { id: "flur", name: "Flur", ist: 18, soll: 19, ventil: 35 }]);
 });
 test("CCU3: LEVEL ist beim Thermostat das Ventil, sonst ein Dimmer", () => {
   const p = (n: string, v: string) => `<datapoint name="HmIP-RF.0001:1.${n}" type="${n}" ise_id="${n}" value="${v}" valueunit="" operations="7"/>`, x = C.parseCcuStatelist(`<stateList><device name="A" ise_id="1"><channel name="Bad" ise_id="2">${p("LEVEL", "0.3")}${p("SET_POINT_TEMPERATURE", "21")}</channel></device><device name="B" ise_id="3"><channel name="Lampe" ise_id="4">${p("LEVEL", "0.5")}</channel></device></stateList>`);

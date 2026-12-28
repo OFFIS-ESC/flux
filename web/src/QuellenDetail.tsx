@@ -105,7 +105,7 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
     {(mess === "laufzeit" || (mess === "leistung" && feld?.unit !== "W")) && <ZahlFeld label={mess === "laufzeit" ? "Leistung des Brenners" : "Größte Leistung des Brenners"} einheit="kW" min={0.1} wert={z("bsLeistungKw")} hinweis={mess === "laufzeit" ? "Brennstoffleistung im üblichen Betrieb" : "gilt bei 100 %, steht auf dem Typenschild als Wärmebelastung"} onChange={o("bsLeistungKw")} />}
     {["gas", "fluessiggas"].includes(a.v) && !["laufzeit", "leistung"].includes(mess) && <ZahlFeld label="Größte Leistung des Brenners" einheit="kW" min={0.1} wert={z("bsLeistungKw")} platzhalter="20" hinweis="für die Flamme in der Liveansicht" onChange={o("bsLeistungKw")} />}
     {mitMin && <ZahlFeld label="Kleinste Leistung des Brenners" einheit="kW" min={0.1} wert={z("bsMinKw")} hinweis={mess === "leistung" ? "steht im Datenblatt. Weniger rechnet FLUX nie, solange der Brenner läuft" : "steht im Datenblatt, für die Flamme in der Liveansicht"} onChange={o("bsMinKw")} />}
-    {a.kwh != null && <ZahlFeld label={`Energie je ${a.e === "l" ? "Liter" : "Kilogramm"}`} einheit="kWh" min={0.1} wert={z("bsKwhJe")} platzhalter={String(a.kwh).replace(".", ",")} onChange={o("bsKwhJe")} />}
+    {a.kwh != null && <ZahlFeld label={`Energie je ${a.e === "l" ? "Liter" : "Kilogramm"}`} einheit="kWh" min={0.1} wert={z("bsKwhJe")} platzhalter={String(a.kwh).replace(".", ",")} hinweis={a.v === "scheitholz" ? "trockenes Holz. Rechne Raummeter in Kilogramm um, das Gewicht hängt stark von Holzart und Trocknung ab" : a.v === "hackschnitzel" ? "bei etwa 30 % Wasser, trockener ist es mehr" : undefined} onChange={o("bsKwhJe")} />}
     {a.v !== "fernwaerme" && <ZahlFeld label="Nutzungsgrad" einheit="%" min={1} max={110} wert={z("bsNutzungsgrad")} platzhalter={String(a.grad)} hinweis="Anteil, der als Wärme ankommt. Mit einem Wärmezähler am Kessel nicht nötig" onChange={o("bsNutzungsgrad")} />}
     {jaNein.length > 0 && <WahlFeld label="Warmwasserbetrieb meldet" wert={String(jaNein.find(({ f }) => f.zweck === "wwBetrieb")?.i ?? "")} optionen={[["", "kein Messwert"], ...jaNein.map(({ f, i }) => [String(i), f.label || f.jsonPath] as [string, string])]} hinweis="trennt Heizung und Warmwasser" onChange={(v) => set({ fields: v === "" ? l.map((f) => { const { zweck, ...rest } = f; return zweck === "wwBetrieb" ? rest : f; }) : setzeZweck(l, Number(v), "wwBetrieb") })} />}
     <ZahlFeld label="Anteil für Warmwasser" einheit="%" min={0} max={100} wert={z("bsWwAnteil")} hinweis="leer: FLUX ermittelt ihn, soweit möglich" onChange={o("bsWwAnteil")} />
@@ -198,6 +198,9 @@ export function QuellenDetail({ s, set, alle, raeume, profile, erzeugung, geaend
       {wp && <Waermepumpe s={s} set={set} />}
       {s.role === "ccuHub" && <FuehlerOrte s={s} set={set} />}
       {felder && <><Titel>{plaetze ? "Alle Messwerte" : "Messwerte"}</Titel><Felder s={s} set={set} test={test} /></>}
+
+      {s.connection !== "homeassistant" && (s.haZusatz?.length ?? 0) > 0 && <><Titel>Ergänzt aus Home Assistant</Titel><p className="ui-neben">Diese Werte liefert nicht das Gerät selbst. Zugeordnet werden sie unter <a href="#/anlage">Anlage</a>.</p>
+        {s.haZusatz!.map((x, i) => <div key={x.jsonPath + i} className="ui-wahlzeile"><div><b>{x.label}</b><div className="ui-neben">{x.jsonPath}</div></div><button type="button" className="ui-btn" onClick={() => set({ haZusatz: s.haZusatz!.filter((_, k) => k !== i) })}>Entfernen</button></div>)}</>}
 
       {(s.role === "consumer" || (s.fields ?? []).some((x) => x.metric === "heatTotal")) && s.deviceType !== "car" && !s.subordinateOf && <Warmwasser s={s} set={set} alle={alle} />}
 

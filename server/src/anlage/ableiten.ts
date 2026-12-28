@@ -11,7 +11,7 @@ import type { SourceConfig } from "../sources.js";
 import { wwArt } from "../warmwasser.js";
 import { ARTEN, geruest, leereAnlage, type Anlage, type Art, type Teil, type Wert, type Ziel } from "./modell.js";
 
-export interface RaumInfo { name: string; ventil: number | null }
+export interface RaumInfo { name: string; ventil: number | null; geraete?: string[] }
 const sauber = (id: string) => id.replace(/[^\w-]/g, "_").slice(0, 70), zahl = (v: unknown): number | undefined => (Number(v) > 0 ? Number(v) : undefined);
 
 export function leiteAb(quellen: SourceConfig[], pvAnlagen: PvAnlage[] = [], raeume: RaumInfo[] = [], steuerbox = false): Anlage {
@@ -62,13 +62,13 @@ export function leiteAb(quellen: SourceConfig[], pvAnlagen: PvAnlage[] = [], rae
     if (kessel) { t.quellen!.push(s.id); von.set(s.id, t); for (const [k, v] of Object.entries(w)) if (v !== undefined && t.werte[k] == null && ARTEN[t.art].felder.some((f) => f.k === k)) t.werte[k] = v; }
     if (!heizt.includes(t)) heizt.push(t);
     if (zahl(s.bsWwAnteil) || (s.fields ?? []).some((f) => f.zweck === "wwBetrieb")) anTank(t);
-    if (s.bsMessung === "fuellstand") { const i = { oel: "oel", fluessiggas: "fluessiggas", pellets: "pellets" }[art as string]; if (i) teil("lager", ARTEN.lager.l, { inhalt: i }, [`${s.id}_lager`], { ziele: t.art === "kessel" ? [{ zu: t.id }] : [] }); }
+    if (s.bsMessung === "fuellstand") { const i = { oel: "oel", fluessiggas: "fluessiggas", pellets: "pellets", scheitholz: "holz", hackschnitzel: "holz" }[art as string]; if (i) teil("lager", ARTEN.lager.l, { inhalt: i }, [`${s.id}_lager`], { ziele: t.art === "kessel" ? [{ zu: t.id }] : [] }); }
   }
   // Thermostate, die ihre Ventilöffnung melden, sind eine Einzelraumregelung.
   const geregelt = raeume.filter((r) => r.ventil != null), kreise: Teil[] = [];
   if (heizt.length) for (let i = 0; i < Math.max(1, zonen); i++) kreise.push(teil("heizkreis", `Heizkreis ${i + 1}`, geregelt.length ? { raumregelung: "einzelraum" } : {}, [], { id: `q_heizkreis_${i + 1}` }));
   for (const t of heizt) for (const k of kreise) t.ziele.push({ zu: k.id });
-  if (kreise.length === 1) for (const [i, r] of geregelt.entries()) { const t = teil("raum", r.name, {}, [], { id: `q_raum_${i + 1}` }); kreise[0].ziele.push({ zu: t.id }); }
+  if (kreise.length === 1) for (const [i, r] of geregelt.entries()) { const t = teil("raum", r.name, {}, [], { id: `q_raum_${i + 1}`, ...(r.geraete?.length ? { fuehler: r.geraete } : {}) }); kreise[0].ziele.push({ zu: t.id }); }
 
   // Kühlen, Laden, Wasser
   for (const s of rolle("mitsubishiAc")) teil("klima", s.label, {}, [s.id], { ziele: [{ zu: "raeume" }] });

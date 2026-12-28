@@ -625,7 +625,7 @@ router.get("/api/waerme/live", (_req, res) => {
   const geraete = erzeuger(quellen).filter((g) => g.aktiv && !belegt.has(g.id)).map((g) => { const w = Math.round(powerOf(g.id)); return { id: g.id, label: quellen.find((s) => s.id === g.id)?.label ?? ARTEN[g.art].label, art: g.art, w, an: w > g.abW, heizung: g.auchHeizung || g.art === "wp", warmwasser: true, ...(g.art === "wp" ? wpWerte(g.id) : {}) }; });
   const wetter = (db.getWetterStunden(`${tag}T00:00`, `${tag}T${z(jetzt.getHours())}:59`) as any[]).filter((r) => r?.temperature != null).pop();
   let kwh: number | null = null; try { kwh = aktuelleSpeicherWaerme().kwh; } catch { /* ohne Speicher */ }
-  res.json({ ok: true, kessel, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh } : null, raeume: heizRaeume() });
+  res.json({ ok: true, kessel, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh } : null, raeume: heizRaeume().map(({ geraete: _g, ...r }) => r) });
 });
 router.get("/api/warmwasser/kpi", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;

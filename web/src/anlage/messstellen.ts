@@ -50,8 +50,9 @@ function eine(s: Stelle, t: Teil, l: Quelle[], alle: Quelle[]): Belegung {
   // Bei getrennt gemessenem Strom zählt der Zähler, nicht das Gerät selbst.
   const strom = istLeistung(s) || s.metric === "energyTotal", folge = strom ? [...l].sort((x, y) => Number(!!y.subordinateOf) - Number(!!x.subordinateOf)) : l;
   for (const q of folge) {
+    const zusatz = q.connection !== "homeassistant" && (q.haZusatz ?? []).find((f) => (s.zweck ? f.zweck === s.zweck : f.metric === s.metric)); if (zusatz) return { stelle: s, art: "gemessen", quelle: q, feld: zusatz, text: "aus Home Assistant" };
     if (q.role === "batteryOut" && s.k === "geladen" || q.role === "batteryIn" && (s.k === "entladen")) continue;
-    const feld = (q.fields ?? []).find((f) => (s.zweck ? f.zweck === s.zweck : f.metric === s.metric || (q.role === "batteryOut" && s.k === "entladen" && f.metric === "energyTotal")) && f.jsonPath.trim());
+    const feld = (q.fields ?? []).find((f) => (s.zweck ? f.zweck === s.zweck : (f.metric === s.metric && !f.zweck) || (q.role === "batteryOut" && s.k === "entladen" && f.metric === "energyTotal")) && f.jsonPath.trim());
     if (feld && s.k === "verbrauch" && q.bsMessung === "leistung") return { stelle: s, art: "geschaetzt", quelle: q, feld, text: "geschätzt aus der Leistung des Brenners" };
     if (feld) return { stelle: s, art: "gemessen", quelle: q, feld };
     if (fest(q).includes(s.k)) return { stelle: s, art: "gemessen", quelle: q };
@@ -89,13 +90,13 @@ export const verknuepfe = (a: Anlage, teilId: string, quelle: string): Anlage =>
 export function quelleFuer(t: Teil): Quelle | null {
   const w = t.werte, feld = (s: Stelle): SourceField => ({ metric: s.metric, jsonPath: "", label: s.l, unit: s.einheit, valueType: s.typ ?? "number", ...(s.zweck ? { zweck: s.zweck } : {}) }), stellen = (STELLEN[t.art] ?? []).filter((s) => s.wichtig || ["energie", "bezug", "einspeisung", "unten"].includes(s.k)).map(feld);
   const basis: Quelle = { ...neueQuelle(), label: t.name, fields: stellen, zuordnung: 1 }, verbraucher = (deviceType: string, x: Partial<Quelle> = {}): Quelle => ({ ...basis, role: "consumer", deviceType, ...x });
-  const brenn = (bsArt: string): Quelle => ({ ...basis, role: "brennstoff", bsArt, intervalSec: 30, fields: [{ metric: "info", jsonPath: "", label: "Zählerstand", unit: ({ gas: "m³", fernwaerme: "kWh", oel: "l", fluessiggas: "l", pellets: "kg" } as Record<string, string>)[bsArt], zweck: "haupt" }] });
+  const brenn = (bsArt: string): Quelle => ({ ...basis, role: "brennstoff", bsArt, intervalSec: 30, fields: [{ metric: "info", jsonPath: "", label: "Zählerstand", unit: ({ gas: "m³", fernwaerme: "kWh", oel: "l", fluessiggas: "l", pellets: "kg", scheitholz: "kg", hackschnitzel: "kg" } as Record<string, string>)[bsArt], zweck: "haupt" }] });
   switch (t.art) {
     case "netz": return { ...basis, role: "grid" }; case "pv": case "wind": return { ...basis, role: "pv" }; case "batterie": return { ...basis, role: "acBattery", connection: "rest" };
     case "wallbox": return { ...basis, role: "evcc", deviceType: "car", fields: [], url: "" }; case "fahrzeug": return { ...basis, role: "pleosVehicle", fields: [], url: "", intervalSec: 300 };
     case "waermepumpe": return verbraucher("heatpump", { wpAnbindung: "rest" }); case "heizstab": return verbraucher("heater", { wwArt: "heizstab" }); case "solarthermie": return verbraucher("generic", { wwArt: "solar", fields: [feld({ ...LEISTUNG })] }); case "wwwp": return verbraucher("generic", { wwArt: "wp" });
     case "klima": return verbraucher("climate", { fields: STROM.map(feld) }); case "durchlauferhitzer": case "direktheizung": return verbraucher("generic", { fields: STROM.map(feld) }); case "verbraucher": return verbraucher("generic");
-    case "kessel": case "ofen": case "bhkw": { const b = String(w.brennstoff ?? ""); return ["gas", "oel", "fluessiggas", "pellets"].includes(b) ? brenn(b) : null; } case "fernwaerme": return brenn("fernwaerme");
+    case "kessel": case "ofen": case "bhkw": { const b = String(w.brennstoff ?? ""); if (b === "scheitholz" || b === "hackschnitzel") return { ...brenn(b), bsMessung: "hand", fields: [], url: "" }; return ["gas", "oel", "fluessiggas", "pellets"].includes(b) ? brenn(b) : null; } case "fernwaerme": return brenn("fernwaerme");
     case "speicher": return { ...basis, role: "waterTank", intervalSec: 30, ...(typeof w.liter === "number" ? { speicherLiter: w.liter } : {}) }; case "wasser": return { ...basis, role: "water", intervalSec: 30, fields: [{ metric: "info", jsonPath: "", label: "Zählerstand", unit: "m³", zweck: "haupt" }] };
     case "lueftung": return { ...basis, role: "vallox", fields: [], url: "", geraeteMqttTopic: "vallox" }; case "smgw": return { ...basis, role: "smgw", fields: [], url: "", intervalSec: 60 }; case "aussen": return { ...basis, role: "airSensor", fields: [], url: "", luftOrt: "aussen" };
     case "zaehler": return { ...basis, role: "helper" }; default: return null;
@@ -106,15 +107,22 @@ export function quelleFuer(t: Teil): Quelle | null {
 export type Wahl = { art: "feld"; quelle: string; feld: number } | { art: "leistung"; quelle: string } | { art: "ha"; id: string; e?: { einheit: string; wert: string } };
 // Welche Verbindung nimmt den Wert auf? Die, deren Rolle zum Gerät passt.
 export const hauptQuelle = (t: Teil, alle: Quelle[]): Quelle | undefined => { const l = (t.quellen ?? []).flatMap((id) => alle.filter((q) => q.id === id)); return l.find((q) => passtZu(t, q) && q.role === "brennstoff") ?? l.find((q) => passtZu(t, q)) ?? l[0]; };
+// Geräte, deren Auswertungen einzelne Werte nach ihrer Bedeutung lesen, dürfen sie auch von woanders bekommen.
+export const kannErgaenzen = (q: Quelle, s: Stelle): boolean => ["consumer", "waterTank"].includes(q.role) || (q.role === "brennstoff" && s.k !== "verbrauch");
+export const loeseZusatz = (alle: Quelle[], id: string, s: Stelle): { quellen: Quelle[] } => ({ quellen: alle.map((q) => (q.id === id ? { ...q, haZusatz: (q.haZusatz ?? []).filter((f) => (s.zweck ? f.zweck !== s.zweck : f.metric !== s.metric)) } : q)) });
 // Liefert die geänderten Verbindungen und, falls eine neue dabei ist, deren Kennung zum Verknüpfen.
 export function ordneZu(alle: Quelle[], t: Teil, s: Stelle, w: Wahl): { quellen: Quelle[]; neu?: string } | { fehler: string } {
   const haupt = hauptQuelle(t, alle), ersetze = (id: string, p: (q: Quelle) => Partial<Quelle>) => alle.map((q) => (q.id === id ? { ...q, ...p(q) } : q));
   if (w.art === "feld") return { quellen: ersetze(w.quelle, (q) => ({ fields: s.zweck ? setzeZweck(q.fields, w.feld, s.zweck) : q.fields.map((f, i) => (i === w.feld ? { ...f, metric: s.metric } : f.metric === s.metric ? { ...f, metric: "info" as Metric } : f)) })) };
   if (w.art === "leistung") return !haupt ? { fehler: `${t.name} hat noch keine eigene Verbindung.` } : haupt.id === w.quelle ? { fehler: "Das ist die Verbindung selbst." } : { quellen: ersetze(haupt.id, () => ({ powerSourceId: w.quelle })) };
   const platz = { l: s.l, z: s.zweck, metric: s.metric, unit: s.einheit, typ: s.typ, auch: s.auch };
-  if (!haupt) { const n = quelleFuer(t), kwh = n?.bsArt === "gas" && ["kWh", "MWh", "Wh"].includes(w.e?.einheit ?? ""); if (n && kwh) n.bsEinheit = "kwh"; return !n ? { fehler: "Dieses Gerät kann FLUX noch nicht auslesen." } : { quellen: [...alle, { ...n, connection: "homeassistant", url: "", fields: setzePlatz([], n.role === "brennstoff" && s.zweck === "haupt" ? { ...platz, unit: bsEinheit(n) } : platz, w.id, w.e) }], neu: n.id }; }
+  if (!haupt) { const n = quelleFuer(t), kwh = n?.bsArt === "gas" && ["kWh", "MWh", "Wh"].includes(w.e?.einheit ?? ""); if (n && kwh) n.bsEinheit = "kwh"; return !n ? { fehler: "Dieses Gerät kann FLUX noch nicht auslesen." } : { quellen: [...alle, { ...n, connection: "homeassistant", url: "", ...(n.bsMessung === "hand" && s.k === "verbrauch" ? { bsMessung: "zaehler" } : {}), fields: setzePlatz([], n.role === "brennstoff" && s.zweck === "haupt" ? { ...platz, unit: bsEinheit(n) } : platz, w.id, w.e) }], neu: n.id }; }
   if (haupt.connection === "homeassistant") return { quellen: ersetze(haupt.id, (q) => ({ fields: setzePlatz(q.fields ?? [], q.role === "brennstoff" && s.zweck === "haupt" ? { ...platz, unit: bsEinheit(q) } : platz, w.id, w.e) })) };
-  if (!istLeistung(s)) return { fehler: `„${haupt.label}“ ist nicht über Home Assistant angebunden und kann diesen Wert nicht aufnehmen.` };
+  if (s.metric === "energyTotal") {
+    // Zählerstände gehören zu dem Zähler, der auch die Leistung misst.
+    const z = alle.find((q) => q.id === haupt.powerSourceId); return z?.connection === "homeassistant" ? { quellen: ersetze(z.id, (q) => ({ fields: setzePlatz(q.fields ?? [], platz, w.id, w.e) })) } : { fehler: "Ordne zuerst die Leistung aus Home Assistant zu. Der Zählerstand kommt dann vom selben Stromzähler." };
+  }
+  if (!istLeistung(s)) return kannErgaenzen(haupt, s) ? { quellen: ersetze(haupt.id, (q) => ({ haZusatz: setzePlatz(q.haZusatz ?? [], platz, w.id, w.e) })) } : { fehler: `„${haupt.label}“ kann diesen Wert nicht aufnehmen.` };
   // Das Gerät hat schon eine eigene Anbindung, nur der Strom kommt von woanders: eigene Verbindung für den Zähler.
   const n: Quelle = { ...neueQuelle(), label: `Stromzähler ${t.name}`, role: "consumer", connection: "homeassistant", url: "", zuordnung: 1, fields: setzePlatz([], platz, w.id, w.e) };
   return { quellen: [...ersetze(haupt.id, () => ({ powerSourceId: n.id })), n] };

@@ -12,7 +12,9 @@ import type { SourceConfig, SourceField, Zweck } from "./sources.js";
 export interface Anzeige { label: string; value: number | boolean | string; unit: string; zweck?: Zweck; soc?: true } // soc: dieser Wert ist der Ladestand eines Speichers
 export const mitZweck = (l: Anzeige[] | undefined, z: Zweck): Anzeige | undefined => l?.find((x) => x.zweck === z);
 export const zahlMit = (l: Anzeige[] | undefined, z: Zweck): number | null => { const v = mitZweck(l, z)?.value; return v == null || v === "" || typeof v === "boolean" || !Number.isFinite(Number(v)) ? null : Number(v); };
-export const feldMit = (s: Pick<SourceConfig, "fields">, z: Zweck): SourceField | undefined => (s.fields ?? []).find((f) => f.zweck === z);
+// Alle Felder einer Quelle, auch die einzeln aus Home Assistant ergänzten. Ergänztes geht vor.
+export const alleFelder = (s: Pick<SourceConfig, "fields" | "haZusatz" | "connection">): SourceField[] => [...(s.connection === "homeassistant" ? [] : s.haZusatz ?? []), ...(s.fields ?? [])];
+export const feldMit = (s: Pick<SourceConfig, "fields" | "haZusatz" | "connection">, z: Zweck): SourceField | undefined => alleFelder(s).find((f) => f.zweck === z);
 
 // Zeitreihen der Wärmepumpe liegen in der Datenbank unter diesen festen Namen, gleich wie das Feld heißt.
 export const REIHE: Partial<Record<Zweck, string>> = { heizleistung: "Heizleistung (thermisch)", wwLeistung: "Warmwasserleistung (thermisch)", kuehlleistung: "Kühlleistung (thermisch)", kompressor: "Kompressorfrequenz", abtauung: "Abtauung", aussen: "Außentemperatur", vorlauf: "Vorlauftemperatur", ruecklauf: "Rücklauftemperatur", volumenstrom: "Volumenstrom", wwTemperatur: "Warmwassertemperatur" };

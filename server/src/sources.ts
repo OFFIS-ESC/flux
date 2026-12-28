@@ -307,6 +307,8 @@ export interface SourceConfig {
   sensorOrt?: Record<string, "innen" | "aussen">; // Fühler einer Zentrale. Ohne Eintrag zählt ein Fühler nirgends mit
   ortOffen?: boolean; // Zentrale aus der Zeit vor v778, Fühler werden einmal nach der alten Regel zugeordnet
   luftOrt?: "innen" | "aussen"; // Luftsensor
+  // Einzelne Werte, die das Gerät selbst nicht liefert und die deshalb aus Home Assistant dazukommen. Nur bei anderer Anbindung.
+  haZusatz?: SourceField[];
   haVentile?: Record<string, string>; // Thermostat (climate.…) -> Sensor mit der Ventilöffnung in %
   haGeraete?: string[]; // hubTyp "homeassistant": ausgewählte Entitäten, nur sie werden gelesen und geschaltet
   // Nur für hubTyp "hcu": Auth-Token (per Knopfdruck erzeugt) und SGTIN/Access-
@@ -488,7 +490,7 @@ export interface SourceConfig {
   dcLinkedCharger?: string;
 }
 
-export type BrennstoffArt = "gas" | "fernwaerme" | "oel" | "fluessiggas" | "pellets";
+export type BrennstoffArt = "gas" | "fernwaerme" | "oel" | "fluessiggas" | "pellets" | "scheitholz" | "hackschnitzel";
 
 // Zusätzlicher benannter Link einer Quelle (nur Anzeige, kein Abruf).
 export interface ExtraLink {

@@ -114,7 +114,7 @@ eingreifen und benachrichtigen:
   zählt von selbst dazu, wenn er Warmwasserbetrieb meldet. Tage, Laufzeit, Wärme und Kosten
   enthalten dann nur den Teil für Warmwasser.
 
-**Brennstoffe.** Gas, Flüssiggas, Heizöl, Pellets und Fernwärme erfasst eine Quelle mit der
+**Brennstoffe.** Gas, Flüssiggas, Heizöl, Pellets, Holz und Fernwärme erfasst eine Quelle mit der
 Rolle „Brennstoffzähler“. Den Verbrauch liefert ein Zähler, ein Füllstand, die Laufzeit des
 Kessels oder die Ablesung von Hand. Unter *Wärme, Brennstofftarif* stehen Verträge, Lieferungen
 und Ablesungen. Die *Wärmebilanz* vergleicht alle Erzeuger nach Wärme, Kosten und CO₂. Eigener
@@ -604,6 +604,18 @@ FLUX trennt zwei Fragen. Unter **Anlage** steht, welche Werte zu welchem Gerät 
 - **Neue Verbindung anlegen** trägt Rolle, Gerätetyp und Felder passend zum Gerät ein. Du ergänzt Adresse und Zugang.
 - Unter *Verbindungen* wählst du bei **Gehört zu** das Gerät. Was keinem Gerät zugeordnet ist, steht in einem eigenen
   Abschnitt. In die Bilanz geht es nach seiner Rolle trotzdem ein.
+
+**Werte ergänzen:** Liefert ein Gerät mit eigener Anbindung einen Wert nicht, kann er aus Home Assistant kommen, zum
+Beispiel der Vorlauf bei einer Wärmepumpe mit HeishaMon. Der ergänzte Wert geht vor. Fällt er aus, bleibt er leer, der des
+Geräts springt nicht ein. In der Verbindung steht er unter *Ergänzt aus Home Assistant*. Den Strom misst besser ein eigener
+Zähler, dafür legt FLUX eine zweite Verbindung an.
+
+**Räume:** Einem Raum ordnest du Thermostate und Fühler deiner Zentralen zu. Umbenennen in der Zentrale ändert daran nichts.
+
+**Holz:** FLUX rechnet Scheitholz und Hackschnitzel in Kilogramm. Vorgegeben sind 4,2 kWh je Kilogramm für trockenes
+Scheitholz und 3,4 kWh für Hackschnitzel mit etwa 30 % Wasser. Beide Werte und der Nutzungsgrad sind Annahmen und lassen
+sich in der Verbindung ändern. Der CO₂-Wert von 27 g/kWh stammt aus dem Infoblatt CO2-Faktoren des BAFA und enthält nicht
+das CO₂, das beim Verbrennen des Holzes selbst entsteht.
 
 ### Wärmeschema und Stromschema
 

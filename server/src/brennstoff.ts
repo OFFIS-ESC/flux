@@ -19,6 +19,10 @@ export const BRENNSTOFFE: Record<BrennstoffArt, { label: string; einheit: string
   oel: { label: "Heizöl", einheit: "l", kwhJe: 10, co2: 266, grad: 85, vertrag: false },
   fluessiggas: { label: "Flüssiggas", einheit: "l", kwhJe: 6.6, co2: 239, grad: 90, vertrag: false },
   pellets: { label: "Pellets", einheit: "kg", kwhJe: 4.8, co2: 36, grad: 85, vertrag: false },
+  // CO₂ wie bei den übrigen nach dem Infoblatt CO2-Faktoren des BAFA (Biomasse Holz, trocken: 0,027 t/MWh, 0,1126 t/t).
+  // Der Heizwert von Hackschnitzeln gilt für etwa 30 % Wasser und ist wie die Nutzungsgrade eine Annahme.
+  scheitholz: { label: "Scheitholz", einheit: "kg", kwhJe: 4.2, co2: 27, grad: 75, vertrag: false },
+  hackschnitzel: { label: "Hackschnitzel", einheit: "kg", kwhJe: 3.4, co2: 27, grad: 80, vertrag: false },
 };
 const zwei = (n: number) => String(n).padStart(2, "0");
 export const tagIso = (d: Date) => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
@@ -151,7 +155,7 @@ export function verbrauchJeTag(z: Zaehler, von: string, bis: string): Map<string
 export function machtWarmwasser(eigene: Anzeige[], kessel: Anzeige[] = []): boolean | null { const v = (mitZweck(eigene, "wwBetrieb") ?? mitZweck(kessel, "wwBetrieb"))?.value; return typeof v === "boolean" ? v : null; }
 export const wwFeld = (s: SourceConfig) => feldMit(s, "wwBetrieb");
 // Ein Brennstoffzähler, der Warmwasserbetrieb kennt, ist selbst ein Erzeuger. Hängt an ihm ein Kessel als eigenes Gerät, zählt der.
-const WW_ARTEN: Record<BrennstoffArt, WwArt> = { gas: "gas", fluessiggas: "gas", oel: "oel", pellets: "sonstig", fernwaerme: "fernwaerme" };
+const WW_ARTEN: Record<BrennstoffArt, WwArt> = { gas: "gas", fluessiggas: "gas", oel: "oel", pellets: "sonstig", scheitholz: "sonstig", hackschnitzel: "sonstig", fernwaerme: "fernwaerme" };
 export function wwZaehler(quellen: SourceConfig[] = db.loadSources()): Array<Zaehler & { wwArt: WwArt }> {
   const geraete = new Set(erzeuger(quellen).map((e) => e.id));
   return brennstoffZaehler(quellen).filter((z) => ["zaehler", "fuellstand", "leistung"].includes(z.messung) && !geraete.has(z.src.bsErzeuger ?? "") && wwFeld(z.src)).map((z) => ({ ...z, wwArt: WW_ARTEN[z.art] }));

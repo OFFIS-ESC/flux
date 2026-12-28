@@ -20,6 +20,7 @@ export interface Anschluss { id: string; typ: "wendel" | "direkt" | "schicht" | 
 export interface Teil {
   id: string; art: Art; name: string; status: Status; seit?: string; bis?: string; raum?: string; haushalt?: string;
   werte: Record<string, Wert>; ziele: Ziel[]; anschluesse?: Anschluss[]; // anschluesse nur beim Speicher, fehlt = unbekannt
+  fuehler?: string[];                                                    // nur beim Raum: Thermostate und Fühler der Zentralen
   eingebautIn?: string; hinter?: string;                                 // im Innengerät von …, elektrisch hinter Zähler …
   abgeleitet?: boolean; quellen?: string[];                              // aus vorhandenen Quellen vorgeschlagen, noch nicht bestätigt
 }
@@ -251,7 +252,7 @@ export function lesAnlage(roh: unknown): Anlage {
     if (!t || typeof t !== "object" || !Object.hasOwn(ARTEN, String(t.art)) || !ID.test(String(t.id)) || t.id === RAEUME || ids.has(t.id)) continue; ids.add(t.id);
     const art = t.art as Art, an = art === "speicher" && Array.isArray(t.anschluesse) ? (t.anschluesse as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(ANSCHLUSS, String(x.typ)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, typ: x.typ, ...(Object.hasOwn(HOEHEN, String(x.hoehe)) ? { hoehe: x.hoehe } : {}) }) as Anschluss) : undefined;
     teile.push({ id: t.id, art, name: txt(t.name) || ARTEN[art].l, status: ["betrieb", "geplant", "stillgelegt"].includes(t.status) ? t.status : "betrieb", werte: lies(ARTEN[art].felder, t.werte), ziele: Array.isArray(t.ziele) ? t.ziele.slice(0, 60) : [],
-      ...(TAG.test(t.seit) ? { seit: t.seit } : {}), ...(TAG.test(t.bis) ? { bis: t.bis } : {}), ...(txt(t.raum) ? { raum: txt(t.raum) } : {}), ...(txt(t.haushalt) ? { haushalt: txt(t.haushalt) } : {}), ...(an ? { anschluesse: an } : {}),
+      ...(TAG.test(t.seit) ? { seit: t.seit } : {}), ...(TAG.test(t.bis) ? { bis: t.bis } : {}), ...(txt(t.raum) ? { raum: txt(t.raum) } : {}), ...(txt(t.haushalt) ? { haushalt: txt(t.haushalt) } : {}), ...(an ? { anschluesse: an } : {}), ...(art === "raum" && Array.isArray(t.fuehler) ? { fuehler: [...new Set((t.fuehler as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 300))].slice(0, 12) } : {}),
       ...(typeof t.eingebautIn === "string" ? { eingebautIn: t.eingebautIn } : {}), ...(typeof t.hinter === "string" ? { hinter: t.hinter } : {}), ...(t.abgeleitet === true ? { abgeleitet: true } : {}), ...(Array.isArray(t.quellen) ? { quellen: t.quellen.filter((q: unknown) => typeof q === "string").slice(0, 50) } : {}) });
   }
   const da = new Map(teile.map((t) => [t.id, t]));

@@ -20,7 +20,7 @@ export interface Quelle extends MqttFelder {
   powerCorrections?: Array<{ sourceId: string; sign: "+" | "-" }>; powerSourceId?: string; subordinateOf?: string; pvTarget?: "ac" | "dc"; energySource?: "counter" | "integrated";
   emuProfile?: string; jahresverbrauch?: number; erzeugungsProfile?: string; kwp?: number;
   dcLinkedPv?: string; dcLinkedBatteryOut?: string; dcLinkedCharger?: string;
-  hubTyp?: "ccu3" | "hcu" | "homeassistant"; haGeraete?: string[]; sensorOrt?: Record<string, "innen" | "aussen">; haVentile?: Record<string, string>; bsBrennwert?: boolean; bsNullIstMin?: boolean; heishaMqttBase?: string; heishaMqttIntern?: boolean; heishaNames?: string[]; heishaControlEnabled?: boolean; heishaSerie?: string; heishaZonen?: number; heishaExternerUebergang?: boolean;
+  haZusatz?: SourceField[]; hubTyp?: "ccu3" | "hcu" | "homeassistant"; haGeraete?: string[]; sensorOrt?: Record<string, "innen" | "aussen">; haVentile?: Record<string, string>; bsBrennwert?: boolean; bsNullIstMin?: boolean; heishaMqttBase?: string; heishaMqttIntern?: boolean; heishaNames?: string[]; heishaControlEnabled?: boolean; heishaSerie?: string; heishaZonen?: number; heishaExternerUebergang?: boolean;
   wpAnbindung?: "rest" | "heishamon" | "heishamon-mqtt"; wpStandbyW?: number; wpPumpeKennlinie?: Array<{ lMin: number; watt: number }>;
   persistLabels?: string[]; persistPower?: boolean; geraeteMqttExtern?: boolean; geraeteMqttHost?: string; geraeteMqttPort?: number; geraeteMqttUser?: string; geraeteMqttPass?: string; geraeteMqttTopic?: string; readerTopicBase?: string;
   pleosPersistPos?: boolean; entsoeToken?: string; extraLinks?: Array<{ url: string; label: string }>; switchable?: boolean;
@@ -61,7 +61,7 @@ export const ROLLEN: Rolle[] = [
     felder: (s) => s.connection === "homeassistant" ? [] : [wahl("pleosBrand", "Marke", "hyundai", [["hyundai", "Hyundai"], ["kia", "Kia"], ["genesis", "Genesis"]]), text("pleosClientId", "Client-ID"), geheim("pleosClientSecret", "Client-Secret"), text("pleosVin", "Fahrgestellnummer", "wird sonst ermittelt"), { art: "datum", f: "pleosValidUntil", l: "Schlüssel gültig bis" }] },
   { v: "waterTank", l: "Warmwasserspeicher", gruppe: HAUS, info: "Lege ein oder zwei Temperaturfelder in °C an und wähle bei jedem unter „Bedeutung“, ob es oben oder unten misst." },
   { v: "water", l: "Wasserzähler", gruppe: HAUS },
-  { v: "brennstoff", l: "Brennstoffzähler (Gas, Öl, Pellets, Fernwärme)", gruppe: HAUS, info: "Misst, was an Gas, Öl, Pellets oder Fernwärme ins Haus kommt. Er zählt nicht in die Strombilanz. Preise trägst du auf der Seite „Brennstofftarif“ ein." },
+  { v: "brennstoff", l: "Brennstoffzähler (Gas, Öl, Pellets, Holz, Fernwärme)", gruppe: HAUS, info: "Misst, was an Gas, Öl, Pellets oder Fernwärme ins Haus kommt. Er zählt nicht in die Strombilanz. Preise trägst du auf der Seite „Brennstofftarif“ ein." },
   { v: "ccuHub", l: "Haustechnik (Homematic, Home Assistant)", gruppe: HAUS, geraet: true,
     info: "Liest alle Geräte der Zentrale ein. Eine CCU3 braucht das Zusatzprogramm XML-API. Bei der HCU erzeugst du Token und Geräte-ID per Knopfdruck an der Zentrale, die Schritte stehen in der Hilfe. Welche Geräte aus Home Assistant kommen, wählst du auf der Seite „Home Assistant“.",
     felder: (s) => [wahl("hubTyp", "Zentrale", "ccu3", [["ccu3", "CCU3"], ["hcu", "Home Control Unit (HCU)"], ["homeassistant", "Home Assistant"]]), ...(s.hubTyp === "homeassistant" ? [] : [text("ccuHost", "Adresse", "192.168.1.150"), zahl("ccuPort", "Port", 80)]), ...(s.hubTyp === "hcu" ? [geheim("hcuAuthToken", "Token"), text("hcuSgtin", "Geräte-ID (SGTIN)", "ohne Bindestriche"), geheim("hcuDoorLockPin", "PIN des Türschlosses", "nur falls vergeben")] : [])] },
@@ -86,7 +86,8 @@ export const wwArt = (s: { id: string; label: string; deviceType?: string; wwArt
 export interface BsArt { v: string; l: string; e: string; kwh: number | null; grad: number; co2: number; vertrag: boolean }
 export const BS_ARTEN: BsArt[] = [
   { v: "gas", l: "Erdgas", e: "m³", kwh: null, grad: 90, co2: 182, vertrag: true }, { v: "fernwaerme", l: "Fernwärme", e: "kWh", kwh: null, grad: 100, co2: 280, vertrag: true },
-  { v: "oel", l: "Heizöl", e: "l", kwh: 10, grad: 85, co2: 266, vertrag: false }, { v: "fluessiggas", l: "Flüssiggas", e: "l", kwh: 6.6, grad: 90, co2: 239, vertrag: false }, { v: "pellets", l: "Pellets", e: "kg", kwh: 4.8, grad: 85, co2: 36, vertrag: false }];
+  { v: "oel", l: "Heizöl", e: "l", kwh: 10, grad: 85, co2: 266, vertrag: false }, { v: "fluessiggas", l: "Flüssiggas", e: "l", kwh: 6.6, grad: 90, co2: 239, vertrag: false }, { v: "pellets", l: "Pellets", e: "kg", kwh: 4.8, grad: 85, co2: 36, vertrag: false },
+  { v: "scheitholz", l: "Scheitholz", e: "kg", kwh: 4.2, grad: 75, co2: 27, vertrag: false }, { v: "hackschnitzel", l: "Hackschnitzel", e: "kg", kwh: 3.4, grad: 80, co2: 27, vertrag: false }];
 export const bsArt = (s: { [k: string]: unknown }): BsArt => BS_ARTEN.find((a) => a.v === s.bsArt) ?? BS_ARTEN[0];
 export const bsEinheit = (s: { [k: string]: unknown }): string => (bsArt(s).v === "gas" && s.bsEinheit === "kwh" ? "kWh" : bsArt(s).e);
 // Broker-Adresse, hinter der FLUX die Mosquitto-App von Home Assistant verwendet (homeassistant/app.ts).

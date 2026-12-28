@@ -32,7 +32,7 @@ export function EntitaetFeld({ label, wert, onChange, breit, hinweis, schalter, 
 
 export function HaAuswahl({ vorhanden, onWahl, onZu }: { vorhanden: Quelle[]; onWahl: (q: Partial<Quelle>) => void; onZu: () => void }) {
   const { d, fehler } = useHa(), [suche, setSuche] = useState(""), [n, setN] = useState(30), q = suche.trim().toLowerCase();
-  const genutzt = new Set(vorhanden.filter((s) => s.connection === "homeassistant").flatMap((s) => [...(s.fields ?? []).flatMap((f) => f.jsonPath.match(/[a-z_]+\.[a-z0-9_]+/g) ?? []), s.haSchalter ?? ""]));
+  const genutzt = new Set(vorhanden.flatMap((s) => [...((s.connection === "homeassistant" ? s.fields : s.haZusatz) ?? []).flatMap((f) => f.jsonPath.match(/[a-z_]+\.[a-z0-9_]+/g) ?? []), (s.connection === "homeassistant" && s.haSchalter) || ""]));
   const schon = (g: Vorschlag) => [...(g.quelle.fields ?? []).flatMap((f) => f.jsonPath.match(/[a-z_]+\.[a-z0-9_]+/g) ?? []), ...(g.quelle.haSchalter ? [g.quelle.haSchalter] : [])].some((x) => genutzt.has(x));
   const l = (d?.geraete ?? []).filter((g) => !q || `${g.name} ${g.raum ?? ""} ${g.rolleText} ${(g.quelle.fields ?? []).map((f) => f.jsonPath).join(" ")}`.toLowerCase().includes(q));
   return (

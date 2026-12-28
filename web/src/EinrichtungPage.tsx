@@ -202,8 +202,8 @@ function Pv({ da, busy, melde, anlegen }: { da: Quelle[]; busy: boolean; melde: 
 }
 
 // --- Heizung: erst die Art, dann nur die Angaben, die dafür nötig sind ---
-type HzArt = "wp" | "gas" | "fernwaerme" | "oel" | "fluessiggas" | "pellets";
-const HEIZUNGEN: Array<[HzArt, string]> = [["wp", "Wärmepumpe"], ["gas", "Gas"], ["fernwaerme", "Fernwärme"], ["oel", "Öl"], ["pellets", "Pellets"], ["fluessiggas", "Flüssiggas"]];
+type HzArt = "wp" | "gas" | "fernwaerme" | "oel" | "fluessiggas" | "pellets" | "scheitholz" | "hackschnitzel";
+const HEIZUNGEN: Array<[HzArt, string]> = [["wp", "Wärmepumpe"], ["gas", "Gas"], ["fernwaerme", "Fernwärme"], ["oel", "Öl"], ["pellets", "Pellets"], ["scheitholz", "Scheitholz"], ["hackschnitzel", "Hackschnitzel"], ["fluessiggas", "Flüssiggas"]];
 const KAMERA: Geraet = { v: "aiedge", l: "Zählerkamera (AI-on-the-Edge)", pfad: "/json" };
 type HzAnlegen = (p: Partial<Quelle> & { role: string; label: string }) => Promise<string | null>;
 function Heizung({ da, busy, melde, anlegen }: { da: Quelle[]; busy: boolean; melde: (m: Rueckmeldung) => void; anlegen: HzAnlegen }) {
@@ -247,7 +247,7 @@ function BrennstoffHeizung({ art, name, busy, melde, anlegen, fertig }: { art: E
   const haZaehler: Wunsch[] = [{ metric: "info", zweck: "haupt", l: "Zählerstand", pflicht: true, einheit: a.e, einheiten: art === "gas" ? ["m³", "kWh"] : a.e === "l" ? ["m³"] : [a.e], muster: [], tipp: "am besten ein Zähler, der nicht jeden Tag neu beginnt" }, ...mehr, ...heizt];
   const haBrenner: Wunsch[] = [{ metric: "info", zweck: "haupt", l: "Brenner", pflicht: true, einheit: "", einheiten: ["%", "W"], muster: [], tipp: "Modulation in %, Leistung oder ein Zustand an und aus" }, ...mehr, ...heizt];
   const speichern = async (url: string, fields: SourceField[], zusatz: Zusatz = {}) => {
-    const id = await anlegen({ role: "brennstoff", label: art === "fernwaerme" ? "Fernwärme" : art === "pellets" ? "Pelletheizung" : `${name}heizung`, url, fields, bsArt: art, bsMessung: weg, intervalSec: 30, ...(weg === "leistung" && nenn !== "" ? { bsLeistungKw: nenn } : {}), ...zusatz }); if (!id) return;
+    const id = await anlegen({ role: "brennstoff", label: art === "fernwaerme" ? "Fernwärme" : art === "pellets" ? "Pelletheizung" : art === "scheitholz" ? "Holzheizung" : art === "hackschnitzel" ? "Hackschnitzelheizung" : `${name}heizung`, url, fields, bsArt: art, bsMessung: weg, intervalSec: 30, ...(weg === "leistung" && nenn !== "" ? { bsLeistungKw: nenn } : {}), ...zusatz }); if (!id) return;
     let ok = true;
     if (weg === "hand" && a.vertrag && stand !== "") ok = (await sende("api/brennstoff/ablesung", { source: id, tag: isoLokal(), stand })).ok;
     if (a.vertrag && (preis !== "" || grund !== "")) try {

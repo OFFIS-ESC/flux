@@ -77,8 +77,22 @@ export interface SourceReadResult {
 // Zähler und Speicher melden sich laufend. Andere Geräte senden womöglich nur bei Änderungen.
 const MQTT_REGELMAESSIG = new Set(["grid", "gridEmu", "pv", "acBattery", "batteryIn", "batteryOut", "evcc"]);
 
+const HEISHA_STROM = ["Heat_Power_Consumption", "DHW_Power_Consumption", "Cool_Power_Consumption"];
 // Fragt eine Quelle ab und extrahiert ihre Felder. Wirft bei HTTP/Timeout.
 export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
+  const r = await leseGeraet(src); return src.haZusatz?.length && src.connection !== "homeassistant" ? mitZusatz(src, r) : r;
+}
+// Fehlt ein ergänzter Wert, weil Home Assistant gerade nicht antwortet, bleibt nur er weg. Das Gerät selbst ist gelesen.
+export function mitZusatz(src: SourceConfig, r: SourceReadResult, lies: typeof leseHa = leseHa): SourceReadResult {
+  const values = { ...r.values }, dazu: Anzeige[] = [], ersetzt = new Set(src.haZusatz!.map((f) => f.zweck).filter(Boolean));
+  for (const f of src.haZusatz!) try {
+    const h = lies({ ...src, connection: "homeassistant", role: "helper", fields: [f] }), x = extractFields(h.src, h.doc); if (!x.display.length) continue; dazu.push(...x.display); // helper: ohne die Sonderregeln einzelner Rollen
+    if (f.metric !== "info" && f.metric !== "power") values[f.metric] = x.values[f.metric];
+  } catch { /* siehe oben */ }
+  // Auch wenn der ergänzte Wert gerade fehlt, springt der des Geräts nicht ein. Sonst wechselte die Quelle unbemerkt.
+  return { ...r, values, display: [...r.display.map((d) => { if (!d.zweck || !ersetzt.has(d.zweck)) return d; const { zweck: _z, ...rest } = d; return rest; }), ...dazu] };
+}
+async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
   let doc: any;
 
   if (src.role === "brennstoff" && (src.bsMessung === "hand" || src.bsMessung === "laufzeit")) return { values: {}, display: [] }; // kein Gerät
@@ -467,7 +481,10 @@ export function extractFields(src: SourceConfig, doc: any): SourceReadResult {
     const raw = getByPath(doc, f.jsonPath);
     // values bleibt immer numerisch (für Aggregation: bool->0/1).
     const num = toNum(raw) * (f.scale ?? 1);
-    values[f.metric] = num;
+    // HeishaMon nennt abgegebene Wärme und Stromaufnahme, beides in Watt. In die Strombilanz gehört nur die Aufnahme, und
+    // zwar die Summe aus Heizen, Warmwasser und Kühlen.
+    const hm = f.metric === "power" ? /^heatpump\[Name=(\w+)\]/.exec(f.jsonPath)?.[1] : undefined;
+    if (!hm) values[f.metric] = num; else if (HEISHA_STROM.includes(hm) && raw != null) values.power = (values.power ?? 0) + num;
     // display zeigt den typgerechten Wert. Existiert das Feld im Dokument gar
     // nicht (raw == null), wird es NICHT angezeigt – so verschwindet z. B. die
     // "0 W"-Zeile bei einem Shelly 1 ohne Leistungsmessung (der den Pfad nicht

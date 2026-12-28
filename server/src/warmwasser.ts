@@ -6,6 +6,7 @@
 import * as db from "./db.js";
 import { evalFormula } from "./formula.js";
 import type { SourceConfig, WwArt } from "./sources.js";
+import { alleFelder } from "./zuordnung.js";
 
 // ---- Erzeuger ------------------------------------------------------------------
 // Vorgabe der Leistung, ab der ein Gerät als laufend zählt. Sie liegt über der Bereitschaft und unter dem Betrieb.
@@ -26,7 +27,7 @@ export function erzeuger(quellen: SourceConfig[] = db.loadSources()): WwGeraet[]
   return quellen.flatMap((s) => {
     const art = wwArt(s); if (!art) return [];
     const abW = Number(s.wwAbW) > 0 ? Number(s.wwAbW) : ARTEN[art].abW;
-    return [{ id: s.id, art, abW, auchHeizung: s.wwAuchHeizung === true, ueberModus: art === "wp" && (heishamon(s) || !s.wwArt), mitWaerme: (s.fields ?? []).some((x) => x.metric === "heatTotal"), aktiv: s.enabled !== false }];
+    return [{ id: s.id, art, abW, auchHeizung: s.wwAuchHeizung === true, ueberModus: art === "wp" && (heishamon(s) || !s.wwArt), mitWaerme: alleFelder(s).some((x) => x.metric === "heatTotal"), aktiv: s.enabled !== false }];
   });
 }
 

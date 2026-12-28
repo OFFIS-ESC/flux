@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v783
+
+- Räume bekommen in der Anlage ihre Thermostate und Fühler zugeordnet. Das Wärmeschema zeigt Temperatur, Sollwert und Ventilöffnung
+- Scheitholz und Hackschnitzel als Brennstoff, mit Lieferungen, Kosten und CO₂ wie bei Pellets
+- Einzelne Werte aus Home Assistant lassen sich auch bei Geräten mit eigener Anbindung ergänzen, etwa bei einer Wärmepumpe mit HeishaMon
+- Behoben: Bei einer Wärmepumpe mit HeishaMon ohne eigenen Stromzähler zählte die abgegebene Wärme als Stromverbrauch. Jetzt gilt die Stromaufnahme, die HeishaMon meldet. Dafür die Verbindung der Wärmepumpe einmal öffnen und speichern
+
 ## v782
 
 - Neue Seiten „Wärmeschema“ und „Stromschema“: die ganze Anlage mit aktuellen Werten, Bewegung zeigt, wo gerade etwas fließt und in welche Richtung. Sie erscheinen, sobald die Anlage bestätigt ist
