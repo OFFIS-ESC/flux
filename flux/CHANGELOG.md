@@ -1,3 +1,11 @@
+## 802
+
+- Gebäude & Anlagen: Neue Karte „Außentemperatur für die Heizlast“ beim Haus. Sie zeigt den eingetragenen Wert und den aus den Wetterdaten, der Abruf lässt sich dort starten
+- Heizlast: Auf Wunsch kommt die Raumtemperatur von den Sollwerten der Thermostate
+- Aufbauten: Der U-Wert lässt sich aus den Schichten des Bauteils berechnen
+- Neuer Schritt „Grundriss“: Räume je Geschoss zeichnen, FLUX ermittelt daraus Außenwände, Böden, Decken und Dach
+- Drehung des Hauses, Verschattung und g-Wert der Fenster. „Was das Haus warm hält“ zeigt damit die Sonne für sich
+
 ## 801
 
 - Die Seite „Smart Meter Gateway“ verschwindet aus dem Menü, wenn ihre Quelle abgeschaltet ist
@@ -64,14 +72,4 @@
 - Regeln: Neue Bedingung „Urlaubsmodus“. Eine Regel, die bisher nur als Merker für den Urlaub diente, lässt sich auf der Seite Urlaubsmodus ablösen, abhängige Regeln werden dabei umgestellt
 - Behoben: Der Rücklauf vom Warmwasserspeicher endete am Rand des Speichers statt am Wärmetauscher
 - Behoben: Gelöschte PV-Anlagen zählten für heute und morgen weiter in der Ertragsprognose, im Verlauf und in der Prognose für Fahrpläne
-
-## 792
-
-- Liveansicht: Für Anlagen, zu denen es noch kein passendes Detailbild gibt, etwa mehrere Wärmepumpen oder zwei Pufferspeicher, erscheint das Wärmeschema mit einem Hinweis und dem Grund
-- Liveansicht: Eine Warmwasser-Wärmepumpe erscheint am Speicher, eine Wärmepumpe neben einem Kessel als zweiter Erzeuger
-- Wärmeschema: Außenluft, Erdwärme, Grundwasser, Abluft oder kalte Nahwärme führen zur Wärmepumpe, Außenluft auch zur Klimaanlage. Beim Kühlen läuft die Bewegung andersherum
-- Behoben: Der Wasserzähler im Wärmeschema zeigte immer „heute 0 l“
-- Behoben: Im Stromschema fehlte die Marke § 9, wenn die Steuerbox nur einen Teil der PV-Anlagen begrenzt. Diese stehen jetzt in einem eigenen Kästchen
-- § 9 und § 14a erscheinen nur, wenn die Steuerbox laut Anlage Einspeisung oder Bezug begrenzt
-- PV-Anlagen haben in Prognose und Stromerzeugung dieselben Farben
 
