@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v805
+
+- Netzsteuerung: Steuerbare Geräte und zugesicherte Mindestleistung kommen aus Gebäude & Anlagen, dort sind sie bei der Steuerbox angekreuzt
+- Netzsteuerung: Name und Nennleistung der Wechselrichter stehen bei der PV-Anlage. Vorhandene Werte lassen sich mit einem Klick übernehmen
+- Netzsteuerung: Hinweis, wenn eine bei der Steuerbox angekreuzte PV-Anlage nicht gedrosselt werden kann
+- Erklärungen und ausgeklappte Bereiche nutzen auf allen Seiten die volle Breite
+
 ## v804
 
 - Liveansicht der Wärmepumpe: Sonne durch Fenster kommt aus den eingetragenen Fenstern statt aus angenommenen 5 m²

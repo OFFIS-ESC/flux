@@ -25,6 +25,7 @@ import * as db from "./db.js";
 import type { SourceConfig } from "./sources.js";
 import { publishExtHemsMqtt } from "./mqttClient.js";
 import { log } from "./logger.js";
+import { wechselrichterAus } from "./anlage/netz.js";
 
 // Provider für die gemessene Ist-Leistung je Quelle (powerOf). Wird von außen
 // gesetzt (index.ts/poller), um eine Modul-Zirkularität zu vermeiden.
@@ -262,6 +263,8 @@ export async function regelLpp(gridPowerW: number | null): Promise<void> {
 // Leistung, unter Drosselung aus gelieferter Leistung und Limit, sobald sich der
 // Wechselrichter eingependelt hat. Die momentane Leistung allein taugt nicht: Bei einem
 // schon gedrosselten Gerät ergäbe sie ein zu hohes Prozentlimit.
+// Name und Nennleistung kommen aus Gebäude & Anlagen, wenn der Wechselrichter dort über seine Quelle eingetragen ist.
+export const mitAnlage = (inv: LppInverter): LppInverter => { const a = wechselrichterAus(inv.sourceId); return a ? { ...inv, name: a.name, nennleistungW: a.nennW ?? inv.nennleistungW } : inv; };
 const geschaetztW = new Map<string, number>(), letzteIstW = new Map<string, number>();
 function bezugsleistung(inv: LppInverter, ist: number): number {
   const vorher = letzteIstW.get(inv.id), p = proz(inv); letzteIstW.set(inv.id, ist);
@@ -272,7 +275,7 @@ function bezugsleistung(inv: LppInverter, ist: number): number {
 const proz = (inv: LppInverter) => sollProzent.get(inv.id) ?? 100;
 
 async function regelSchritt(gridPowerW: number | null): Promise<void> {
-  const wr = config.inverter.map((inv) => { const ist = istLeistung(inv.sourceId); return { inv, ist, nenn: bezugsleistung(inv, ist) }; });
+  const wr = config.inverter.map(mitAnlage).map((inv) => { const ist = istLeistung(inv.sourceId); return { inv, ist, nenn: bezugsleistung(inv, ist) }; });
   if (!limitAktiv) {
     // Kein Limit: sicherstellen, dass alle WR auf 100% stehen.
     await sendeGeaenderte("kein Limit – alle WR unbegrenzt");
@@ -331,7 +334,7 @@ async function regelSchritt(gridPowerW: number | null): Promise<void> {
 // Sendet nur die WR, deren Soll sich geändert hat (respektiert Dry-Run).
 async function sendeGeaenderte(grund: string): Promise<void> {
   const aenderungen: string[] = [];
-  for (const inv of config.inverter) {
+  for (const inv of config.inverter.map(mitAnlage)) {
     const soll = sollProzent.get(inv.id) ?? 100;
     if (letztGesendet.get(inv.id) === soll) continue;
     aenderungen.push(`${inv.name}=${soll}%`);
@@ -351,8 +354,9 @@ async function sendeGeaenderte(grund: string): Promise<void> {
 export async function testInverterWrite(invId: string, prozent: number): Promise<{ ok: boolean; text: string; fehler?: string }> {
   const inv = config.inverter.find((i) => i.id === invId);
   if (!inv) return { ok: false, text: "WR nicht gefunden" };
+  const name = mitAnlage(inv).name;
   const p = Math.max(0, Math.min(100, prozent));
-  const text = `Test ${inv.name} -> ${p}%`;
+  const text = `Test ${name} -> ${p}%`;
   if (!config.scharf) { addLog({ scharf: false, text: `[Dry-Run] ${text}` }); return { ok: true, text: `[Dry-Run] ${text}` }; }
   try { await setInverter(inv, p); addLog({ scharf: true, text }); return { ok: true, text }; }
   catch (e: any) { const fehler = e?.message ?? String(e); addLog({ scharf: true, text, fehler }); return { ok: false, text, fehler }; }

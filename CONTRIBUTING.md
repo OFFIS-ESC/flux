@@ -35,6 +35,7 @@ Es steht in `server/src/demoHaus.ts`.
 | `anlage/huelle.ts`, `anlage/heizlast.ts`, `anlage/heizflaechen.ts` | Gebäudehülle, Heizlast und nötiger Vorlauf, reine Rechnung. `huelle.ts` liegt ebenfalls byte-gleich in `web/src/anlage` |
 | `anlage/grundriss.ts`, `anlage/sonne.ts` | Außenflächen aus dem gezeichneten Grundriss (ebenfalls byte-gleich in `web/src/anlage`), Sonne durch die Fenster |
 | `hauswerte.ts` | Verlustwert, Heizgrenze, Zeitkonstante und Sonne für alle Seiten. Annahmen zum Haus gehören hierher, nicht in einzelne Routen |
+| `anlage/netz.ts` | Geräte, Mindestleistung und Nennleistungen für die Netzsteuerung aus dem Anlagenmodell |
 | `thermostatSoll.ts` | Sollwerte der Thermostate als Raumtemperatur für die Heizlast |
 | `verlustwert.ts`, `vorlaufMessung.ts`, `raumverlauf.ts` | Auswertung gemessener Werte für den Vergleich mit der Heizlast |
 | `wpGeraet.ts` | Welche Wärmepumpe gemeint ist. Kennzahlen immer mit Quellen-ID abfragen, gesteuert wird nur `steuerWp()` |

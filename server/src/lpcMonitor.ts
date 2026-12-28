@@ -12,6 +12,7 @@
 
 import type { LpcMonitorConfig, SteuVe } from "./types.js";
 import { log } from "./logger.js";
+import { netzvorgabe } from "./anlage/netz.js";
 
 const DEFAULTS: LpcMonitorConfig = {
   enabled: false,
@@ -102,6 +103,11 @@ export function loadLpcMonitorConfig(raw: string | null): void {
   } catch { /* ignore */ }
 }
 
+// Sind bei der Steuerbox unter Gebäude & Anlagen Geräte angekreuzt, gelten diese. Die eigene Liste gilt nur ohne diese Angabe.
+let teilLeistung: ((teil: string) => number | null) | null = null;
+export function setLpcTeilLeistungProvider(fn: (teil: string) => number | null): void { teilLeistung = fn; }
+const ausTeil = (id: string): number | null => { try { return teilLeistung?.(id) ?? null; } catch { return null; } };
+
 // Momentaner Überwachungsstatus (für die Anzeige). Bekommt das aktuelle
 // LPC-Limit übergeben (aktiv + Wattwert).
 export interface LpcMonitorStatus {
@@ -111,7 +117,9 @@ export interface LpcMonitorStatus {
   summeW: number;
   auslastungProzent: number; // Summe / Limit * 100 (0 wenn kein Limit)
   status: "kein-limit" | "ok" | "warnung" | "ueberschreitung";
-  einzel: Array<{ id: string; name: string; leistungW: number }>;
+  einzel: Array<{ id: string; name: string; leistungW: number; gemessen?: boolean }>;
+  ausAnlage: boolean;              // Geräte stammen aus Gebäude & Anlagen
+  mindestAusAnlage: boolean;       // Mindestleistung ist dort eingetragen
   anzahlSteuVe: number;            // Anzahl erfasster SteuVE
   berechnetesLimitW: number;       // erwartete §14a-Mindestleistung (W)
   berechnetGzf: number;            // verwendeter Gleichzeitigkeitsfaktor (0 = keiner)
@@ -120,7 +128,8 @@ export interface LpcMonitorStatus {
 }
 
 export function getLpcMonitorStatus(limitAktiv: boolean, limitW: number): LpcMonitorStatus {
-  const einzel = config.steuve.map((s) => ({ id: s.id, name: s.name, leistungW: Math.max(0, istLeistung(s.sourceId)) }));
+  const v = netzvorgabe(), ausAnlage = v.bezug.length > 0;
+  const einzel = ausAnlage ? v.bezug.map((t) => { const w = ausTeil(t.id); return { id: t.id, name: t.name, leistungW: Math.max(0, w ?? 0), gemessen: w != null }; }) : config.steuve.map((s) => ({ id: s.id, name: s.name, leistungW: Math.max(0, istLeistung(s.sourceId)) }));
   const summeW = einzel.reduce((a, e) => a + e.leistungW, 0);
   let status: LpcMonitorStatus["status"] = "kein-limit";
   let auslastung = 0;
@@ -132,14 +141,14 @@ export function getLpcMonitorStatus(limitAktiv: boolean, limitW: number): LpcMon
   }
   // Erwartete §14a-Mindestleistung aus Anzahl SteuVE + GZF (zum Abgleich mit dem
   // tatsächlich empfangenen Limit).
-  const berechnet = berechneteMindestleistungW(config.steuve.length);
+  const berechnet = berechneteMindestleistungW(einzel.length), mindestW = v.mindestW ?? berechnet.w;
   // Abweichung zwischen berechnetem und empfangenem Limit (nur wenn Limit aktiv).
-  const abweichungW = limitAktiv ? Math.round(limitW - berechnet.w) : null;
+  const abweichungW = limitAktiv ? Math.round(limitW - mindestW) : null;
   return {
     enabled: config.enabled, limitAktiv, limitW, summeW,
     auslastungProzent: Math.round(auslastung), status, einzel,
-    anzahlSteuVe: config.steuve.length,
-    berechnetesLimitW: berechnet.w,
+    anzahlSteuVe: einzel.length, ausAnlage, mindestAusAnlage: v.mindestW != null,
+    berechnetesLimitW: mindestW,
     berechnetGzf: berechnet.gzf,
     berechnetFormel: berechnet.formel,
     abweichungBerechnetW: abweichungW,

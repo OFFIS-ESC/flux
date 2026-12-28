@@ -140,6 +140,7 @@ export function HilfeKonfigurationPage() {
       <Thema titel="Netzsteuerung mit Steuerbox" seite={["eebus", "Netzsteuerung"]}>
         <p>Die Verbindung zur Steuerbox übernimmt ein eigener EEBUS-Dienst, der zusammen mit FLUX startet. Beim ersten Start erzeugt er die eigene SKI. Du meldest sie beim Netzbetreiber an und trägst die SKI der Steuerbox ein.</p>
         <p>Die Einspeisung kann FLUX über Growatt (Stick mit OpenInverterGateway) und Hoymiles (OpenDTU) begrenzen. Prüfe zuerst im Probelauf, was es senden würde. Den Bezug überwacht FLUX nur.</p>
+        <p>Welche Geräte die Steuerbox begrenzt, kreuzt du unter <a href="#/anlage">Gebäude & Anlagen</a> bei der Steuerbox an. Dort stehen auch die zugesicherte Mindestleistung und die Leistung der Wechselrichter. Nur die Reihenfolge der Drosselung legst du bei der Netzsteuerung fest.</p>
         <p>Fällt die Verbindung aus, meldet FLUX das. Die eingetragenen Ausfallgrenzen wendet es noch nicht selbst an.</p>
         <p>Wie du alles mit einer virtuellen Steuerbox testest, steht in <code>eebus-sidecar/TESTEN-MIT-SIMULATOR.md</code>.</p>
       </Thema>

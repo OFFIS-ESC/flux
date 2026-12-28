@@ -611,6 +611,13 @@ Technik darin mit ihren Verbindungen, unabhängig davon, ob FLUX sie messen kann
 - **Smart Meter Gateway und Steuerbox** sind eigene Bausteine beim Strom. Du gibst an, welche Zähler das Gateway ausliest,
   ob die Steuerbox über EEBUS oder Schaltkontakte arbeitet und welche Geräte sie begrenzt. Im Schema tragen diese die Marke
   § 14a oder § 9. Die Verbindung zur Steuerbox selbst richtest du weiter unter *Netzsteuerung (EEBUS)* ein.
+  Die Netzsteuerung übernimmt von hier, sobald die Anlage bestätigt ist:
+  - die steuerbaren Geräte nach § 14a, also alle bei der Steuerbox angekreuzten Verbraucher und Speicher, die in Betrieb sind
+  - die zugesicherte Mindestleistung. Fehlt sie, rechnet FLUX sie aus der Zahl der Geräte aus
+  - Namen und Nennleistung der Wechselrichter, die über ihre Quelle einer PV-Anlage zugeordnet sind. Die Nennleistung steht bei der PV-Anlage unter
+    *Leistung des Wechselrichters* oder beim eigenen Baustein Wechselrichter. Die Modulleistung in kWp zählt dafür nicht
+  - Welche Wechselrichter FLUX drosselt und in welcher Reihenfolge, legst du weiter bei der Netzsteuerung fest. Es dürfen auch andere sein als die
+    angekreuzten, denn begrenzt wird die Einspeisung am Hausanschluss. Fehlt dort eine angekreuzte Anlage, weist die Seite darauf hin
 - **Prüfung:** „Passt nicht“ verhindert das Bestätigen, etwa eine Solarthermie ohne freien Wärmetauscher. Alles andere
   sind Hinweise. Geräte lassen sich auch als „geplant“ oder „stillgelegt“ eintragen.
 - **Was nicht passt:** Dafür gibt es „Anderes Gerät“ mit frei wählbarer Energie und frei wählbaren Zielen.

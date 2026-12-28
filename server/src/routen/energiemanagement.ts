@@ -16,6 +16,8 @@ import {
 } from "../eebus.js";
 import { beschreibungFuerSenke, EXTHEMS_VARIABLE_NAMEN, HEMS_GROESSEN } from "../extHems.js";
 import { validateFormula } from "../formula.js";
+import { netzvorgabe, wechselrichterAus } from "../anlage/netz.js";
+import { bestaetigt, teilZu } from "../anlage/stand.js";
 import { getLpcMonitorConfig, getLpcMonitorLog, getLpcMonitorStatus, serializeLpcMonitorConfig, setLpcMonitorConfig } from "../lpcMonitor.js";
 import {
   erkenneInverterAusQuellen, getLppControlConfig, getLppControlLog, getLppRegelStatus, serializeLppControlConfig,
@@ -110,9 +112,14 @@ router.post("/api/eebus/sidecar/config", async (req, res) => {
   }
 });
 
+// Was Gebäude & Anlagen zu den Wechselrichtern sagt, und welche dort angekreuzten Anlagen in der Liste fehlen.
+function ausAnlage() {
+  const c = getLppControlConfig().inverter, wr = Object.fromEntries(c.flatMap((i) => { const x = wechselrichterAus(i.sourceId); return x ? [[i.id, x]] : []; })), da = new Set(Object.values(wr).map((x) => x.teil));
+  return { anlage: wr, begrenzt: netzvorgabe().einspeisung.map((t) => ({ id: t.id, name: t.name, inListe: da.has(t.id) || t.ziele.some((z) => da.has(z.zu)) })) };
+}
 // --- §9-Umsetzung (LPP-Einspeisedrosselung, Live-Regelung mehrerer WR) ---
 router.get("/api/lppcontrol/config", (_req, res) => {
-  res.json({ ok: true, config: getLppControlConfig(), log: getLppControlLog(100), regel: getLppRegelStatus() });
+  res.json({ ok: true, config: getLppControlConfig(), log: getLppControlLog(100), regel: getLppRegelStatus(), ...ausAnlage() });
 });
 router.post("/api/lppcontrol/config", (req, res) => {
   const b = req.body ?? {};
@@ -221,6 +228,9 @@ router.get("/api/lpcmonitor/config", (_req, res) => {
     config: getLpcMonitorConfig(),
     status: getLpcMonitorStatus(est.lpc.aktiv, est.lpc.wert),
     log: getLpcMonitorLog(100),
+    steuerbox: netzvorgabe().box,
+    // Früher hier eingetragene Geräte, die bei der Steuerbox nicht angekreuzt sind.
+    nurHier: ((v) => (v.bezug.length ? getLpcMonitorConfig().steuve.filter((s) => !v.bezug.some((t) => t.quellen?.includes(s.sourceId))).map((s) => ({ ...s, teil: ((a) => (a ? teilZu(a, s.sourceId)?.id : undefined))(bestaetigt()) })) : []))(netzvorgabe()),
   });
 });
 router.post("/api/lpcmonitor/config", (req, res) => {

@@ -104,7 +104,7 @@
 .content .ui-titel { margin: 0; font-size: var(--ui-fs-titel); font-weight: 700; letter-spacing: -0.015em; line-height: 1.2; }
 .ui-aktionen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-gap); }
 .ui-neben { color: var(--c-neben); font-size: var(--ui-fs-s); font-weight: 400; }
-.ui-info { padding: 10px 14px; border-radius: 10px; background: var(--c-info); font-size: var(--ui-fs); color: var(--c-infotext); max-width: 78ch; }
+.ui-info { padding: 10px 14px; border-radius: 10px; background: var(--c-info); font-size: var(--ui-fs); color: var(--c-infotext); }
 .ui-karte .ui-info { margin-bottom: 10px; }
 .ui-fehler { color: var(--c-warnung); }
 .ui-leer { padding: 18px 0; color: var(--c-neben); }
@@ -588,7 +588,7 @@ a.ui-btn { text-decoration: none; }
 .kz-wahl { margin-bottom: 14px; }
 
 /* --- Hilfe, Endpunkte, Meldungen, Über FLUX --- */
-.hi-text { max-width: 720px; line-height: 1.55; overflow-wrap: anywhere; }
+.hi-text { line-height: 1.55; overflow-wrap: anywhere; }
 .hi-text > :first-child { margin-top: 0; }
 .hi-text p { margin: 0 0 10px; }
 .hi-text :is(ul, ol) { margin: 0 0 10px; padding-left: 20px; }

@@ -10,6 +10,7 @@ const L = await import("../src/lppControl.js");
 const E = await import("../src/eebus.js");
 const M = await import("../src/lpcMonitor.js");
 const db = await import("../src/db.js");
+const N = await import("../src/anlage/netz.js");
 const START = new Date(2026, 5, 1, 12).getTime();
 
 interface WR { nenn: number; sonne: number; ist: number; prozent: number; messbar: boolean }
@@ -105,4 +106,20 @@ test("§ 14a: Überwachung meldet Warnung und Überschreitung, auch bei null Wat
   const st = (w: number, limit: number, aktiv = true) => { p = w; return M.getLpcMonitorStatus(aktiv, limit).status; };
   assert.deepEqual([st(3000, 4200), st(3800, 4200), st(4300, 4200), st(9000, 4200, false), st(100, 0), st(0, 0)], ["ok", "warnung", "ueberschreitung", "kein-limit", "ueberschreitung", "ok"]);
   assert.equal(M.getLpcMonitorStatus(true, 4200).abweichungBerechnetW, 0);
+});
+const anlage = (mehr: object = {}, box: object = {}, wr: object[] = []) => db.setSettingRaw("anlage", JSON.stringify({ version: 1, bestaetigt: true, gebaeude: {}, teile: [
+  { id: "wp", art: "waermepumpe", name: "Wärmepumpe", status: "betrieb", werte: {}, ziele: [], quellen: ["q_wp"] }, { id: "wb", art: "wallbox", name: "Wallbox", status: "betrieb", werte: {}, ziele: [], quellen: ["q_wb"] }, { id: "kl", art: "klima", name: "Klimaanlage", status: "geplant", werte: {}, ziele: [] },
+  { id: "pv", art: "pv", name: "Dach Süd", status: "betrieb", werte: { kwp: 10, ...mehr }, ziele: wr.length ? [{ zu: "w" }] : [], quellen: ["a"] }, ...wr,
+  { id: "sb", art: "steuerbox", name: "Steuerbox", status: "betrieb", werte: { begrenzt: "beides", ...box }, ziele: ["wp", "wb", "kl", "pv"].map((zu) => ({ zu })) }] }));
+test("Gebäude & Anlagen: Bei der Steuerbox angekreuzte Geräte ersetzen die eigene Liste", () => {
+  M.setLpcMonitorConfig({ enabled: true, warnschwelleProzent: 90, steuve: [{ id: "alt", name: "Alt", sourceId: "x" }] as any }); M.setLpcIstLeistungProvider(() => 111); M.setLpcTeilLeistungProvider((id) => (id === "wp" ? 3000 : id === "wb" ? 2000 : null));
+  db.setSettingRaw("anlage", ""); let s = M.getLpcMonitorStatus(true, 4200); assert.deepEqual([s.ausAnlage, s.summeW, s.berechnetesLimitW], [false, 111, 4200]);
+  anlage(); s = M.getLpcMonitorStatus(true, 4200); assert.deepEqual(s.einzel.map((x) => x.name), ["Wärmepumpe", "Wallbox"]); assert.deepEqual([s.ausAnlage, s.summeW, s.berechnetesLimitW, s.mindestAusAnlage, s.status], [true, 5000, 7560, false, "ueberschreitung"]);
+  anlage({}, { mindest: 8 }); s = M.getLpcMonitorStatus(true, 8000); assert.deepEqual([s.berechnetesLimitW, s.mindestAusAnlage, s.abweichungBerechnetW], [8000, true, 0]);
+  anlage({}, { begrenzt: "einspeisung", mindest: 8 }); s = M.getLpcMonitorStatus(true, 4200); assert.deepEqual([s.ausAnlage, s.berechnetesLimitW], [false, 4200]); assert.equal(N.netzvorgabe().einspeisung.length, 1);
+});
+test("Gebäude & Anlagen: Name und Nennleistung des Wechselrichters gehen vor, die Modulleistung zählt nicht", () => {
+  const inv = { id: "i", name: "Growatt", typ: "growatt", nennleistungW: 5000, sourceId: "a" } as any, w = { id: "w", art: "wechselrichter", name: "WR", status: "betrieb", werte: { leistung: 6 }, ziele: [] };
+  db.setSettingRaw("anlage", ""); assert.deepEqual(L.mitAnlage(inv), inv); anlage(); assert.deepEqual([L.mitAnlage(inv).name, L.mitAnlage(inv).nennleistungW], ["Dach Süd", 5000]); anlage({ wrleistung: 8 }); assert.equal(L.mitAnlage(inv).nennleistungW, 8000);
+  anlage({}, {}, [w]); assert.equal(L.mitAnlage(inv).nennleistungW, 6000); anlage({}, {}, [w, { id: "pv2", art: "pv", name: "Zwei", status: "betrieb", werte: {}, ziele: [{ zu: "w" }] }]); assert.equal(L.mitAnlage(inv).nennleistungW, 5000, "zwei Anlagen an einem Wechselrichter"); assert.equal(L.mitAnlage({ ...inv, sourceId: undefined }).name, "Growatt"); db.setSettingRaw("anlage", "");
 });

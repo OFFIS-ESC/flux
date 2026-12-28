@@ -3,6 +3,8 @@
 
 // Alles, was nach dem Start des Servers regelmäßig läuft: Abrufe, Nachberechnungen und das Verbinden der Regeln.
 
+import { anlageLive } from "./anlage/live.js";
+import { bestaetigt } from "./anlage/stand.js";
 import { merkeSollwerte } from "./thermostatSoll.js";
 import { networkInterfaces } from "node:os";
 import { initAccessControl, setAccessAktionRunner, setAccessRegelTrigger } from "./accesscontrol.js";
@@ -14,7 +16,7 @@ import * as db from "./db.js";
 import { getEebusState, loadEebusConfig, setLimitFlankeHandler, setLppUmsetzung, stelleLimitsWiederHer, tickEebus } from "./eebus.js";
 import { parseStationIds, readFuelPrices, readFuelStation, setFuelState } from "./fuel.js";
 import { sendHeishaCommands } from "./heishaControl.js";
-import { loadLpcMonitorConfig, setLpcIstLeistungProvider, tickLpcMonitor } from "./lpcMonitor.js";
+import { loadLpcMonitorConfig, setLpcIstLeistungProvider, setLpcTeilLeistungProvider, tickLpcMonitor } from "./lpcMonitor.js";
 import { loadLppControlConfig, setIstLeistungProvider, setLppLimit } from "./lppControl.js";
 import { starteHomeAssistant } from "./homeassistant.js";
 import { starteEingang } from "./homeassistant/eingang.js";
@@ -329,6 +331,7 @@ export function starteDienste(): void {
   // §14a-Überwachung: Konfiguration laden, Ist-Leistungs-Provider setzen.
   try { loadLpcMonitorConfig(db.getSettingRaw("lpcMonitorConfig") ?? null); } catch (e) { kaputt("lpcMonitorConfig", e); }
   setLpcIstLeistungProvider((sourceId) => powerOf(sourceId));
+  setLpcTeilLeistungProvider((id) => { const a = bestaetigt(); return a ? anlageLive(a).teile[id]?.w ?? null : null; });
   const netz = ueberwacht("netz:takt", "Vorgaben des Netzbetreibers werden nicht überwacht", "Abgelaufene Begrenzungen werden womöglich nicht aufgehoben.", tickEebus);
   const lpc = ueberwacht("netz:lpc", "Die Begrenzung des Bezugs wird nicht überwacht", "Überschreitungen nach § 14a fallen nicht auf.", () => { const est = getEebusState(); tickLpcMonitor(est.lpc.aktiv, est.lpc.wert); });
   setInterval(() => { void netz(); void lpc(); }, 10000);
