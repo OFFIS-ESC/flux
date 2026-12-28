@@ -1,3 +1,13 @@
+## 785
+
+- Anlage: Auch abgeschaltete Geräte werden vorgeschlagen, etwa DC-Speicher im Winter. „Übernehmen“ trägt Ladegerät, Einspeisung und die zugehörige PV-Anlage gleich mit ein
+- Verbindungen: Ein Gerät mit eigenem Stromzähler steht nur noch einmal in der Liste, der Zähler darunter. Ebenso DC-Speicher mit Ladegerät und Einspeisung
+- Verbindungen: Unter „Gehört zu“ lässt sich ein neues Gerät direkt eintragen. Was bewusst nicht zur Anlage gehört, steht in einem eigenen Abschnitt
+- Steckdosen, die nur schalten, brauchen kein Gerät mehr und stehen bei der Haustechnik
+- Der Wasserzähler hat einen eigenen Schritt in der Abfrage und steht im Wärmeschema vor den Zapfstellen, mit dem Verbrauch von heute
+- Die Seite „Smart Meter Gateway“ erscheint auch, wenn FLUX das Gateway gerade nicht abfragt
+- Neue Vorgabe für das Menü: Warmwasser steht bei der Wärme, Rückblick, PV-Anlagendaten und Netzsteuerung beim Strom, Anomalien in den Einstellungen. Ein selbst angeordnetes Menü bleibt, wie es ist
+
 ## 784
 
 - Mehrere Wärmepumpen und Speicher werden getrennt aufgezeichnet und ausgewertet. Auf den Seiten für Wärmepumpe und Warmwasser wählst du das Gerät, die Auswertung zählt auf Wunsch alle Wärmepumpen zusammen
@@ -74,16 +84,4 @@
 - Der Wärmezähler einer Wärmepumpe wird mit in die Vergangenheit übernommen. Fehlt eine laufende Wärmeleistung,
   kommt die Arbeitszahl aus dem Wärmezähler.
 - Elektroautos ohne gemeldeten Standort zeigen keine leere Karte mehr.
-
-## 775
-
-- Home Assistant: FLUX übernimmt auf Wunsch die Zuordnung aus dem Energie-Dashboard und legt Netz, PV, Speicher, Gas,
-  Fernwärme, Wasser und Geräte auf einmal als Quellen an. Zu finden im Einrichtungsassistenten beim Stromzähler und
-  unter *Einstellungen, Home Assistant*. Geräte, die schon in einem anderen stecken, sind nicht vorgewählt.
-- Home Assistant: Vergangene Werte lassen sich übernehmen, so weit die Langzeitstatistik dort zurückreicht. Gefüllt
-  wird nur die Zeit vor der eigenen Aufzeichnung. Das Übernommene lässt sich wieder entfernen.
-- Geräte aus Home Assistant, die nur einen Zählerstand melden, erscheinen jetzt mit Verbrauch und gemittelter
-  Leistung. Netz, PV und Speicher, die nur eine Leistung melden, bekommen einen eigenen Zählerstand.
-- Mehrere Bezugszähler, etwa für Hoch- und Niedertarif, ergeben zusammen einen Netzanschluss.
-- Behoben: Ohne Einspeisezähler schrieb FLUX keine Viertelstundenwerte und keine Tagesbilanz.
 
