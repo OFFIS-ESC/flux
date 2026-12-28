@@ -1,3 +1,10 @@
+## 795
+
+- Die technischen Daten der PV-Anlagen stehen jetzt unter „Gebäude & Anlagen“: Modulstränge mit Anzahl, Leistung, Ausrichtung und Neigung direkt bei der Anlage. Vorhandene Daten und gespeicherte Prognosen bleiben erhalten
+- Die PV-Ertragsprognose steht auf der Seite „Stromerzeugung“, der Menüpunkt „PV-Anlagendaten“ entfällt
+- Geplante und stillgelegte PV-Anlagen zählen nicht in der Prognose, ihre Daten bleiben gespeichert. So lässt sich eine Anlage im Winter ruhen lassen
+- Nach einer Änderung an den Modulsträngen ruft FLUX die Prognose von selbst neu ab
+
 ## 794
 
 - Urlaubsmodus: Wasser, Licht und Bewegung werden sofort gemeldet, Wasser schon ab dem ersten gezählten Liter. Die eingestellte Wartezeit gilt nur noch für Geräte
@@ -77,14 +84,4 @@
 - Stromschema: Zwischenzähler sind kein eigenes Kästchen mehr. Die Geräte dahinter stehen zusammen in einem, mit dem Wert des Zählers
 - Anlage: Beim Zwischenzähler (bisher „Weiterer Stromzähler“) kreuzt du direkt an, welche Geräte er zählt
 - Lange Gerätenamen mit gleichem Anfang bleiben im Schema unterscheidbar
-
-## 785
-
-- Anlage: Auch abgeschaltete Geräte werden vorgeschlagen, etwa DC-Speicher im Winter. „Übernehmen“ trägt Ladegerät, Einspeisung und die zugehörige PV-Anlage gleich mit ein
-- Verbindungen: Ein Gerät mit eigenem Stromzähler steht nur noch einmal in der Liste, der Zähler darunter. Ebenso DC-Speicher mit Ladegerät und Einspeisung
-- Verbindungen: Unter „Gehört zu“ lässt sich ein neues Gerät direkt eintragen. Was bewusst nicht zur Anlage gehört, steht in einem eigenen Abschnitt
-- Steckdosen, die nur schalten, brauchen kein Gerät mehr und stehen bei der Haustechnik
-- Der Wasserzähler hat einen eigenen Schritt in der Abfrage und steht im Wärmeschema vor den Zapfstellen, mit dem Verbrauch von heute
-- Die Seite „Smart Meter Gateway“ erscheint auch, wenn FLUX das Gateway gerade nicht abfragt
-- Neue Vorgabe für das Menü: Warmwasser steht bei der Wärme, Rückblick, PV-Anlagendaten und Netzsteuerung beim Strom, Anomalien in den Einstellungen. Ein selbst angeordnetes Menü bleibt, wie es ist
 
