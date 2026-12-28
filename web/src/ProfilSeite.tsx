@@ -56,7 +56,7 @@ export function ProfilSeite({ art, state }: { art: keyof typeof ARTEN; state: Fu
   };
   const w = tag?.values ?? [], negativ = w.some((v) => v < 0), farbe = state.settings[A.farbe];
   return (
-    <Seite titel={A.titel} info={<><p>Mit einem Profil simuliert FLUX ein Gerät, das noch nicht vorhanden oder nicht angebunden ist. Du wählst es unter Quellen bei einem simulierten Netzanschluss aus.</p>
+    <Seite titel={A.titel} info={<><p>Mit einem Profil simuliert FLUX ein Gerät, das noch nicht vorhanden oder nicht angebunden ist. Du wählst es unter Verbindungen bei einem simulierten Netzanschluss aus.</p>
       <p>{art === "last" ? "Die eingebauten Profile sind die Standardlastprofile des BDEW. Sie werden auf den Jahresverbrauch umgerechnet." : "Die Profile gelten für 1 kWp und werden auf die Größe der Anlage umgerechnet. Eingebaute Profile gibt es nicht."}</p></>}>
       {fehler && <Hinweisbox art="fehler">Die Profile konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
       {!!liste?.length && <Karte titel="Vorschau" rechts={<><DateNav value={datum} onChange={setDatum} max={`${new Date().getFullYear() + 1}-12-31`} /><ChartDownloadButton dateiname={art === "last" ? "lastprofil" : "erzeugerprofil"} /></>}>

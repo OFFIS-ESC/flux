@@ -24,7 +24,7 @@ export function BrennstofftarifPage() {
   const lade = useCallback(() => fetch("api/brennstoff").then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then((j) => { setD(j); setFehler(false); }).catch(() => setFehler(true)), []);
   useEffect(() => { void lade(); }, [lade]);
   if (!d) return <Seite titel="Brennstofftarif">{fehler ? <Hinweisbox art="fehler">Die Daten konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={() => void lade()}>Erneut versuchen</button></Hinweisbox> : <Karte><div className="ui-leer">Wird geladen …</div></Karte>}</Seite>;
-  if (!d.zaehler.length) return <Seite titel="Brennstofftarif"><Karte><div className="ui-leer">Es ist kein Brennstoffzähler eingerichtet. Lege unter <a href="#/quellen">Quellen</a> eine Quelle mit dieser Rolle an.</div></Karte></Seite>;
+  if (!d.zaehler.length) return <Seite titel="Brennstofftarif"><Karte><div className="ui-leer">Es ist kein Brennstoffzähler eingerichtet. Lege unter <a href="#/quellen">Verbindungen</a> eine Quelle mit dieser Rolle an.</div></Karte></Seite>;
   const bloecke = (["gas", "fernwaerme"] as const).filter((a) => d.zaehler.some((z) => z.art === a));
   return <Inhalt key={bloecke.join()} d={d} lade={() => void lade()} bloecke={bloecke} />;
 }

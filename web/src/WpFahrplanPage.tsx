@@ -166,7 +166,7 @@ export function WpFahrplanPage() {
         <>
           <Karte titel="Wochenfahrplan" rechts={<Umschalter label="Fahrplan" optionen={[{ v: 0, l: "Aus" }, { v: 1, l: "Ein" }]} wert={aktiv ? 1 : 0} disabled={busy || !frei || !darf("bedienen")} onChange={(v) => { if ((v === 1) !== aktiv) schalte(v === 1); }} />}
             info={<p>Heutige Schaltpunkte sind markiert. Beim Einschalten deaktiviert FLUX das Zeitprogramm in der Wärmepumpe, damit sich beide nicht stören. Der senkrechte Strich im Wochenbild zeigt die aktuelle Zeit.</p>}>
-            {!frei && <Hinweisbox>Einschalten lässt sich der Fahrplan erst, wenn die Steuerung unter Einstellungen, Quellen bei der Wärmepumpe freigeschaltet ist. Bearbeiten geht schon jetzt.</Hinweisbox>}
+            {!frei && <Hinweisbox>Einschalten lässt sich der Fahrplan erst, wenn die Steuerung unter Einstellungen, Verbindungen bei der Wärmepumpe freigeschaltet ist. Bearbeiten geht schon jetzt.</Hinweisbox>}
             {plan.length === 0 ? <div className="ui-leer">{gespeichert ? "Noch keine Schaltpunkte. Lege den ersten an oder übernimm unten einen Vorschlag." : "Wird geladen …"}</div> : <Woche plan={plan} />}
             <Sperre ab="verwalten"><div style={{ marginTop: 6 }}>
               {sortiert.map(({ e, i }) => {

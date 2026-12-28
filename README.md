@@ -74,7 +74,7 @@ Ohne Docker startest du sie im entpackten Ordner mit `bash demo.sh`. Die Oberfl�
 
 FLUX startet leer. Melde dich beim ersten Mal mit dem Passwort **`flux`** an und lege gleich ein eigenes fest, vorher
 geht es nicht weiter. Danach f체hrt dich ein Assistent durch deine Anlage (was es im Haus gibt),
-Standort, Stromz채hler, PV-Anlage, Heizung und Tarif. Weitere Ger채te tr채gst du unter *Einstellungen, Quellen* ein. Der Rechner muss im selben Netz sein wie die Ger채te.
+Standort, Stromz채hler, PV-Anlage, Heizung und Tarif. Weitere Ger채te tr채gst du unter *Einstellungen, Verbindungen* ein. Der Rechner muss im selben Netz sein wie die Ger채te.
 
 ### Mit Docker (Raspberry Pi, Linux-Server, NAS)
 

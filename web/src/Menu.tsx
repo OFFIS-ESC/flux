@@ -80,7 +80,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
     {
       id: "einstellungen", label: "Einstellungen", children: [
         { id: "anlage", label: "Anlage" },
-        { id: "quellen", label: "Quellen" },
+        { id: "quellen", label: "Verbindungen" },
         { id: "pvanlagen", label: "PV-Anlagendaten und Prognosen" },
         { id: "senken", label: "Senken" },
         { id: "eebus", label: "Netzsteuerung (EEBUS)" },

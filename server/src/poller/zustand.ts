@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Gemeinsamer Zustand: aktuelle Werte, Tageswerte, Einstellungen, Quellen und Ausgabewerte.
+// Gemeinsamer Zustand: aktuelle Werte, Tageswerte, Einstellungen, Verbindungen und Ausgabewerte.
 
 import { MIN_INTERVAL_SEC } from "../config.js";
 import * as db from "../db.js";

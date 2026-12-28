@@ -52,7 +52,7 @@ Jede Antwort trägt ein **neues** `tkn`, das im nächsten POST mitgeschickt wird
 
 ## Konfiguration in FLUX
 
-Unter **Einstellungen → Quellen** eine neue Quelle mit der Rolle
+Unter **Einstellungen → Verbindungen** eine neue Quelle mit der Rolle
 **„Smart Meter Gateway (HAN-Schnittstelle)"** anlegen und eintragen:
 
 - **Geräteprofil** (ppc / theben / generic)

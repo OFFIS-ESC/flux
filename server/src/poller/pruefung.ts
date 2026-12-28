@@ -66,7 +66,7 @@ function pruefeQuellen(): void {
   behoben("quellen"); nurNoch("quelle:", ids);
   for (const { s, seit } of alle) {
     const fehler = sourceStatus[s.id]?.lastError, u = fehler ? erklaere(fehler) : { text: "Das Gerät hat bisher keine Werte gesendet", tun: undefined }, nie = sourceStatus[s.id]?.lastSuccess == null;
-    stoerung(`quelle:${s.id}`, { stufe: s.role === "grid" ? "fehler" : "warnung", titel: `„${s.label}“ liefert keine Werte`, folge: (s.hubTyp === "homeassistant" ? "Raumtemperaturen und Ventile sind veraltet." : FOLGE[s.role]) ?? (s.deviceType === "heatpump" ? "Messwerte und Steuerung der Wärmepumpe fallen aus." : "Die Werte sind veraltet."), tun: u.tun ?? "Prüfe die Quelle unter Einstellungen, Quellen.", detail: `${nie ? "Seit dem Start von FLUX kein Wert" : `Letzter Wert vor ${min(Date.now() - seit)}`}. ${u.text}`, seite: "status" }, s.role === "pv" ? { nachMin: 60 } : { seit }); // morgens Zeit zum Aufwachen lassen
+    stoerung(`quelle:${s.id}`, { stufe: s.role === "grid" ? "fehler" : "warnung", titel: `„${s.label}“ liefert keine Werte`, folge: (s.hubTyp === "homeassistant" ? "Raumtemperaturen und Ventile sind veraltet." : FOLGE[s.role]) ?? (s.deviceType === "heatpump" ? "Messwerte und Steuerung der Wärmepumpe fallen aus." : "Die Werte sind veraltet."), tun: u.tun ?? "Prüfe die Quelle unter Einstellungen, Verbindungen.", detail: `${nie ? "Seit dem Start von FLUX kein Wert" : `Letzter Wert vor ${min(Date.now() - seit)}`}. ${u.text}`, seite: "status" }, s.role === "pv" ? { nachMin: 60 } : { seit }); // morgens Zeit zum Aufwachen lassen
   }
 }
 

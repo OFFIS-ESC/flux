@@ -360,10 +360,12 @@ Hardware verifiziert werden.
 - Verbindungen, Anschlüsse am Speicher und Rangfolge der Erzeuger, mit Prüfung auf Widersprüche
 - Schema für Wärme und Strom, das aus den Angaben entsteht
 - Bei bestehenden Installationen ein Entwurf aus den Quellen zum Bestätigen
+- Messwerte je Gerät: was gemessen, geschätzt oder offen ist, wofür FLUX den Wert braucht und woher er kommt
+- Zuordnen vom Gerät aus, auch direkt aus Home Assistant. Neue Verbindungen bringen Rolle und Gerätetyp mit
 
 ## Quellen, Senken, PV-Anlagen (Einstellungen)
 
-- Quellen nach Bereichen gruppiert, mit Suche; je Rolle nur die nötigen Eingaben
+- Seite „Verbindungen“: Quellen nach den Geräten der Anlage gegliedert, mit Suche; je Rolle nur die nötigen Eingaben
 - Änderungen gelten erst nach „Speichern“, mit Rückfrage beim Verlassen der Seite
   und bei zwischenzeitlicher Änderung an anderer Stelle
 - Passwörter, Token und Schlüssel sind verdeckt und lassen sich einblenden

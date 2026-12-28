@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Angaben, Ankreuzen, Marke, TeilFormular } from "./AnlageTeile";
 import { AnlagenSchema } from "./AnlagenSchema";
 import { useAnlage, type AnlageStand } from "./anlageStand";
+import { FehlendeWerte, messText, Messwerte, useMessdaten } from "./AnlageMesswerte";
+import { belegung } from "./anlage/messstellen";
 import { ARTEN, ERZEUGER, GEBAEUDE, KACHELN, VERB, aktiv, konkurrenz, nimmAuf, offen, neuesTeil, plus, pruefe, setzeRang, zielName, type Anlage, type Art, type Bereich, type Teil } from "./anlage/modell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 
@@ -21,7 +23,7 @@ export function AnlagePage() {
   const leer = !!a && !a.teile.length; useEffect(() => { if (leer) setSchritt((x) => x ?? "da"); }, [leer]);
   const geh = (n: Schritt | null) => { setSchritt(n); setGewaehlt(null); window.scrollTo(0, 0); };
   const bestaetige = async () => { const r = await s.bestaetige(); setM(r.ok ? { ok: true, text: "Deine Anlage ist bestätigt." } : { ok: false, text: r.error ?? "Das hat nicht geklappt." }); if (r.ok) geh(null); };
-  const info = <><p>Hier steht, welche Technik es im Haus gibt und wie sie verbunden ist, unabhängig davon, was gemessen wird. Geplantes kannst du auch schon eintragen.</p><p>Woher die Messwerte kommen, legst du unter <a href="#/quellen">Quellen</a> fest. Deine Auswertungen ändern sich durch Angaben auf dieser Seite noch nicht.</p></>;
+  const info = <><p>Hier steht, welche Technik es im Haus gibt und wie sie verbunden ist, unabhängig davon, was gemessen wird. Geplantes kannst du auch schon eintragen.</p><p>Klappe ein Gerät auf, um zu sehen, welche Werte FLUX davon kennt, und um fehlende zuzuordnen. Adressen und Zugänge stehen unter <a href="#/quellen">Verbindungen</a>. Deine Auswertungen ändern sich durch Angaben auf dieser Seite noch nicht.</p></>;
   return (
     <Seite titel="Anlage" info={info} aktionen={a && <><span className="ui-neben an-status" role="status">{s.status === "speichert" ? "Wird gespeichert …" : s.status === "gespeichert" ? "Gespeichert" : ""}</span>{schritt ? !leer && <button type="button" className="ui-btn" onClick={() => geh(null)}>Zur Übersicht</button> : <button type="button" className={`ui-btn${a.bestaetigt ? "" : " haupt"}`} onClick={() => geh("da")}>{a.bestaetigt ? "Abfrage öffnen" : "Schritt für Schritt prüfen"}</button>}</>}>
       {s.fehler && <Hinweisbox art="fehler">Die Anlage konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={s.lade}>Erneut versuchen</button></Hinweisbox>}
@@ -43,7 +45,7 @@ function Befunde({ a, onWahl, nurTeile }: { a: Anlage; onWahl?: (id: string) => 
 function Neue({ s, a }: { s: AnlageStand; a: Anlage }) {
   const [wahl, setWahl] = useState<Record<string, string>>({}); if (!s.neu.length) return null;
   const passend = (n: Teil) => aktiv(a).filter((t) => t.art === n.art && !t.quellen?.length), jetzt = (n: Teil) => wahl[n.id] ?? (passend(n).length === 1 ? passend(n)[0].id : "");
-  return <Karte titel="Neu in den Quellen" info={<p>Diese Geräte liefern Messwerte, stehen aber noch nicht in deiner Anlage.</p>}>{s.neu.map((n) => <div key={n.id} className="ui-wahlzeile"><div><b>{n.name}</b><div className="ui-neben">{ARTEN[n.art].l}</div></div><div className="ui-reihe">
+  return <Karte titel="Neue Verbindungen" info={<p>Diese Geräte liefern Messwerte, stehen aber noch nicht in deiner Anlage.</p>}>{s.neu.map((n) => <div key={n.id} className="ui-wahlzeile"><div><b>{n.name}</b><div className="ui-neben">{ARTEN[n.art].l}</div></div><div className="ui-reihe">
     <select className="ui-auswahl" aria-label={`Was ist ${n.name}?`} value={jetzt(n)} onChange={(e) => setWahl({ ...wahl, [n.id]: e.target.value })}><option value="">ein weiteres Gerät</option>{passend(n).map((t) => <option key={t.id} value={t.id}>das eingetragene Gerät „{t.name}“</option>)}</select>
     <button type="button" className="ui-btn haupt" onClick={() => s.setze((x) => nimmAuf(x, n, jetzt(n) || undefined))}>Übernehmen</button><button type="button" className="ui-btn" onClick={() => s.setze((x) => ({ ...x, verworfen: [...x.verworfen, ...(n.quellen ?? [])] }))}>Gehört nicht dazu</button></div></div>)}</Karte>;
 }
@@ -52,15 +54,17 @@ interface Teilen { s: AnlageStand; a: Anlage; gewaehlt: string | null; setGewaeh
 const zeige = (id: string) => setTimeout(() => document.getElementById(`teil-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
 
 function Uebersicht({ s, a, gewaehlt, setGewaehlt, bestaetige }: Teilen) {
-  const waehle = (id: string) => { setGewaehlt(id); zeige(id); }, befunde = pruefe(a), fehler = befunde.some((b) => b.art === "fehler"), luecken = offen(a);
+  const d = useMessdaten(), waehle = (id: string) => { setGewaehlt(id); zeige(id); }, befunde = pruefe(a), fehler = befunde.some((b) => b.art === "fehler"), luecken = offen(a);
   return (<>
     {!a.bestaetigt && <Hinweisbox>{!s.gespeichert ? "Diesen Entwurf hat FLUX aus Rollen, Gerätetypen und Einstellungen deiner Quellen abgeleitet. Verbindungen, Wärmetauscher und Heizkreise kennt FLUX nicht, ergänze sie bitte." : "Die Anlage ist noch nicht bestätigt."} {fehler ? "Bestätigen kannst du sie, sobald die Punkte mit „Passt nicht“ behoben sind." : <button type="button" className="ui-btn" onClick={bestaetige}>So bestätigen</button>}</Hinweisbox>}
     <AnlagenSchema a={a} gewaehlt={gewaehlt} onWahl={waehle} />
     <Neue s={s} a={a} />
     <Befunde a={a} onWahl={waehle} />
+    <FehlendeWerte a={a} d={d} onWahl={waehle} />
     {luecken.length > 0 && <Karte titel="Offene Angaben" zusatz={String(luecken.length)} info={<p>Diese Angaben braucht FLUX später für Auswertungen und Darstellung. Du kannst sie jederzeit nachtragen.</p>}>{luecken.map(({ teil: t, feld, unbekannt }) => <div key={t.id + feld.k} className="ui-posten an-befund"><div>{t.name}: {feld.l.replace(/\?$/, "")}{unbekannt && <span className="ui-neben">, bisher unbekannt</span>}</div><button type="button" className="ui-btn" onClick={() => waehle(t.id)}>Bearbeiten</button></div>)}</Karte>}
     {GRUPPEN.map(([titel, b]) => { const l = a.teile.filter((t) => b.includes(ARTEN[t.art].bereich)); return l.length > 0 && <Karte key={titel} titel={titel} zusatz={String(l.length)}>{l.map((t) => (
-      <div key={t.id} id={`teil-${t.id}`}><Klappzeile key={gewaehlt === t.id ? "auf" : "zu"} auf={gewaehlt === t.id} ruht={t.status === "stillgelegt"} name={t.name} neben={[t.name !== ARTEN[t.art].l && ARTEN[t.art].l, t.ziele.length > 0 && `${VERB[t.art] ?? "liefert an"} ${t.ziele.length > 3 ? `${t.ziele.length} Ziele` : t.ziele.map((z) => zielName(a, z.zu)).join(", ")}`].filter(Boolean).join(", ")} rechts={<Marken t={t} />}>
+      <div key={t.id} id={`teil-${t.id}`}><Klappzeile key={gewaehlt === t.id ? "auf" : "zu"} auf={gewaehlt === t.id} ruht={t.status === "stillgelegt"} name={t.name} neben={[t.name !== ARTEN[t.art].l && ARTEN[t.art].l, t.ziele.length > 0 && `${VERB[t.art] ?? "liefert an"} ${t.ziele.length > 3 ? `${t.ziele.length} Ziele` : t.ziele.map((z) => zielName(a, z.zu)).join(", ")}`, messText(t, d)].filter(Boolean).join(", ")} rechts={<Marken t={t} />}>
+        <Messwerte a={a} t={t} d={d} s={s} />{d.quellen && belegung(t, d.quellen).length > 0 && <h4 className="ui-zwischentitel">Angaben</h4>}
         <TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} onWeg={() => setGewaehlt(null)} /></Klappzeile></div>))}</Karte>; })}
     <Karte titel="Etwas hinzufügen"><Hinzufuegen s={s} onNeu={waehle} arten={KACHELN.map((k) => k.art).concat(["heizkreis", "zapfstellen", "raum"])} /></Karte>
   </>);

@@ -195,7 +195,7 @@ Wiese".
 Die gesamte Einrichtung geschieht über die Oberfläche unter **Einstellungen**:
 
 - **Anlage** erfassen: ankreuzen, was es im Haus gibt. Das kommt vor der ersten Quelle.
-- **Quellen** und **Senken** für die eigenen Geräte anlegen (IP-Adressen, URLs,
+- **Verbindungen** und **Senken** für die eigenen Geräte anlegen (IP-Adressen, URLs,
   JSON-Pfade). Mit der Testfunktion lässt sich pro Quelle prüfen, ob die Angaben
   zusammenpassen; die **Status**-Seite zeigt, welche Geräte erreichbar sind.
 - **Tarif**, **PV-Anlagenstammdaten**, **Standort** und die übrigen Parameter
@@ -589,8 +589,21 @@ sie messen kann. Daraus zeichnet FLUX je ein Schema für Wärme und Strom.
   sind Hinweise. Geräte lassen sich auch als „geplant“ oder „stillgelegt“ eintragen.
 - **Was nicht passt:** Dafür gibt es „Anderes Gerät“ mit frei wählbarer Energie und frei wählbaren Zielen.
 
-Auswertungen und Regelung nutzen das Modell noch nicht, sie rechnen wie bisher mit den Quellen. Mehrere Wohnungen in einem
+Auswertungen und Regelung nutzen das Modell noch nicht, sie rechnen wie bisher mit den Verbindungen. Mehrere Wohnungen in einem
 Haus lassen sich noch nicht getrennt erfassen.
+
+### Messwerte zuordnen
+
+FLUX trennt zwei Fragen. Unter **Anlage** steht, welche Werte zu welchem Gerät gehören. Unter **Verbindungen** (bis Version
+780 *Quellen*) steht die Technik dahinter: Adressen, Zugänge und Abfrageintervalle.
+
+- Klappst du unter *Anlage* ein Gerät auf, siehst du seine Messwerte, den aktuellen Stand, die Verbindung, aus der sie
+  kommen, und was ohne sie fehlt. In der Liste steht zum Beispiel „5 von 11 Werten“.
+- **Zuordnen** bietet an, was zur Größe passt: einen gelesenen Wert ohne Aufgabe, einen eigenen Stromzähler oder einen
+  Sensor aus Home Assistant. Ausgewählt wird immer von dir.
+- **Neue Verbindung anlegen** trägt Rolle, Gerätetyp und Felder passend zum Gerät ein. Du ergänzt Adresse und Zugang.
+- Unter *Verbindungen* wählst du bei **Gehört zu** das Gerät. Was keinem Gerät zugeordnet ist, steht in einem eigenen
+  Abschnitt. In die Bilanz geht es nach seiner Rolle trotzdem ein.
 
 ### Bedeutung der Messwerte
 

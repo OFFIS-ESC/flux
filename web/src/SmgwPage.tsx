@@ -66,9 +66,9 @@ export function SmgwPage() {
   return (
     <Seite titel="Smart Meter Gateway" info={<>
       <p>FLUX liest das Gateway über die lokale Kundenschnittstelle (HAN) nach BSI TR-03109-1. Zu sehen ist alles, was es dort bereitstellt.</p>
-      <p>Adresse und Zugangsdaten erhältst du vom Messstellenbetreiber. Eingetragen werden sie unter Einstellungen, Quellen.</p>
+      <p>Adresse und Zugangsdaten erhältst du vom Messstellenbetreiber. Eingetragen werden sie unter Einstellungen, Verbindungen.</p>
     </>}>
-      {!d ? <Karte><div className="ui-leer">{fehler ? "Die Werte konnten nicht geladen werden." : "Wird geladen …"}</div></Karte> : d.quellen.length === 0 ? <Karte><div className="ui-leer">Es ist kein Smart Meter Gateway eingerichtet. Lege unter Einstellungen, Quellen eine Quelle mit der Rolle „Smart Meter Gateway“ an.</div></Karte>
+      {!d ? <Karte><div className="ui-leer">{fehler ? "Die Werte konnten nicht geladen werden." : "Wird geladen …"}</div></Karte> : d.quellen.length === 0 ? <Karte><div className="ui-leer">Es ist kein Smart Meter Gateway eingerichtet. Lege unter Einstellungen, Verbindungen eine Quelle mit der Rolle „Smart Meter Gateway“ an.</div></Karte>
         : d.quellen.map((q) => <QuelleKarte key={q.sourceId} q={q} laden={laden} melde={setM} />)}
       {d && d.tafs.length > 0 && <details className="ui-karte ui-klapp"><summary>Tarifanwendungsfälle (TAF)</summary>
         <p className="ui-neben">Sie legen fest, welche Werte das Gateway wie oft erfasst und an wen es sie übermittelt. Eingestellt werden sie vom Messstellenbetreiber. Für FLUX sind TAF7 mit Viertelstundenwerten und TAF14 mit minütlichen Werten wichtig.{erkannt.size > 0 && " Grün hinterlegte Fälle sind bei dir aktiv."}</p>

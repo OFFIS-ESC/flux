@@ -776,3 +776,13 @@ a.ui-btn { text-decoration: none; }
 .an-gewaehlt { border-color: var(--c-aktiv); }
 @media (max-width: 800px) { .an-anzahl button { width: 44px; } }
 .an-status:empty { display: none; }
+.an-messwerte { margin-bottom: 14px; }
+.an-stelle { border-top: 1px solid var(--c-linie); padding: 6px 0; }
+.an-stelle-kopf { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.an-stelle-kopf > div:first-child { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.an-stelle-kopf > .ui-reihe { flex-wrap: nowrap; }
+.an-wert { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.an-link { font: inherit; padding: 0; border: 0; background: none; color: var(--c-link, var(--c-aktiv)); text-decoration: underline; cursor: pointer; text-align: left; }
+.an-zuordnen { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 10px 0 8px; }
+.an-zuordnen > .ui-feld, .an-zuordnen > .ui-hinweis { flex: 1 1 100%; }
+.an-zuordnen > .ui-auswahl { max-width: 100%; }

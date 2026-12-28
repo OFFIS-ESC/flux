@@ -21,8 +21,9 @@ export function HilfeKonzeptPage() {
         <p><strong>Regeln</strong> verbinden Bedingungen mit Aktionen, zum Beispiel: Heizstab ein, wenn genug PV-Überschuss da ist.</p>
       </div></Karte>
       <Karte titel="Die ersten Schritte"><div className="hi-text"><ol>
-        <li>Lege unter <a href="#/quellen">Quellen</a> den Netzzähler an. Er liefert Leistung, Bezug und Einspeisung.</li>
-        <li>Ergänze PV-Anlagen, Speicher und Verbraucher. Prüfe auf der Seite <a href="#/status">Status</a>, ob alle antworten.</li>
+        <li>Kreuze unter <a href="#/anlage">Anlage</a> an, was es in deinem Haus gibt.</li>
+        <li>Klappe dort den Netzanschluss auf und lege seine Verbindung an. Er liefert Leistung, Bezug und Einspeisung.</li>
+        <li>Mach es bei PV-Anlagen, Speicher und Verbrauchern genauso. Prüfe auf der Seite <a href="#/status">Status</a>, ob alle antworten.</li>
         <li>Trage unter <a href="#/energiekosten">Stromtarif</a> deine Preise ein.</li>
         <li>Hinterlege unter <a href="#/pvanlagen">PV-Anlagen</a> Standort und Ausrichtung für die Ertragsprognose.</li>
         <li>Richte bei Bedarf <a href="#/automatisierung">Regeln</a> und <a href="#/benachrichtigungen">Benachrichtigungen</a> ein.</li>
@@ -59,33 +60,37 @@ export function HilfeKonfigurationPage() {
       <Thema titel="Anlage erfassen" seite={["anlage", "Anlage"]}>
         <p>Hier beschreibst du, was im Haus steht und wie es verbunden ist, unabhängig davon, was gemessen wird. Du kreuzt zuerst an, was es gibt, und sagst dann, wohin jedes Gerät liefert. Das Schema daneben entsteht aus deinen Angaben.</p>
         <p>„Weiß ich nicht“ ist immer eine gültige Antwort. Was offen ist, sammelt FLUX in einer Liste. Mit dem Zustand „Geplant“ trägst du Geräte ein, die es noch nicht gibt.</p>
-        <p>Hast du schon Quellen, leitet FLUX daraus einen Entwurf ab. Prüfe und bestätige ihn. Die Auswertungen richten sich weiterhin nach den Quellen.</p>
+        <p>Hast du schon Quellen, leitet FLUX daraus einen Entwurf ab. Prüfe und bestätige ihn. Die Auswertungen richten sich weiterhin nach den Verbindungen.</p>
       </Thema>
-      <Thema titel="Quellen anlegen" seite={["quellen", "Quellen"]}>
+      <Thema titel="Messwerte einem Gerät zuordnen" seite={["anlage", "Anlage"]}>
+        <p>Klappe ein Gerät auf. Zu jedem Wert steht, woher er kommt und wofür FLUX ihn braucht. Mit „Zuordnen“ wählst du einen vorhandenen Wert, einen eigenen Stromzähler oder einen Sensor aus Home Assistant. FLUX nimmt nie von selbst an, was ein Wert bedeutet.</p>
+        <p>Hat ein Gerät noch keine Verbindung, legst du sie dort an. Rolle und Gerätetyp sind dann schon richtig eingetragen, du ergänzt nur Adresse und Zugang.</p>
+      </Thema>
+      <Thema titel="Verbindungen anlegen" seite={["quellen", "Verbindungen"]}>
         <p>Du legst fest, wie FLUX die Daten holt (Anbindung), wofür die Werte zählen (Rolle) und welche Messwerte gelesen werden.</p>
         <p>Bei <strong>REST</strong> gibst du eine Adresse an, die JSON liefert, bei <strong>MQTT</strong> Broker und Topic. Je Messwert nennst du den Pfad im JSON. Liefert ein Topic nur eine Zahl, heißt der Pfad <code>value</code>. Mit dem Test siehst du sofort, was ankommt.</p>
         <p>Viele Geräte kennt FLUX bereits. Bei ihnen reichen die Zugangsdaten.</p>
       </Thema>
-      <Thema titel="Netzzähler auf mehrere Geräte verteilen" seite={["quellen", "Quellen"]}>
+      <Thema titel="Netzzähler auf mehrere Geräte verteilen" seite={["quellen", "Verbindungen"]}>
         <p>FLUX braucht vom Netzanschluss Leistung, Bezug und Einspeisung. Sie dürfen aus verschiedenen Quellen kommen, etwa Zählerstände vom Stromzähler und die Leistung von einem schnelleren Messgerät. Jeder dieser Werte darf nur aus einer Quelle kommen.</p>
       </Thema>
-      <Thema titel="Zwei Quellen für ein Gerät" seite={["quellen", "Quellen"]}>
+      <Thema titel="Zwei Quellen für ein Gerät" seite={["quellen", "Verbindungen"]}>
         <p>Kommen die Betriebsdaten einer Wärmepumpe über HeishaMon und ihre Leistung von einem Shelly, legst du beide als Quelle an. Bei der Wärmepumpe wählst du den Shelly als separate Leistungsquelle. FLUX zählt den Strom dann nur einmal.</p>
       </Thema>
-      <Thema titel="Zugang zu Philips Hue und Homematic" seite={["quellen", "Quellen"]}>
+      <Thema titel="Zugang zu Philips Hue und Homematic" seite={["quellen", "Verbindungen"]}>
         <p><strong>Hue:</strong> Drücke den Knopf auf der Bridge und führe innerhalb von 30 Sekunden diesen Befehl aus. Der Wert <code>username</code> in der Antwort ist der Schlüssel für FLUX.</p>
         <pre>{`curl -k -X POST https://BRIDGE-IP/api -H "Content-Type: application/json" -d '{"devicetype":"flux#mac"}'`}</pre>
         <p><strong>Homematic CCU3:</strong> Installiere auf der Zentrale das kostenlose <Extern href="https://github.com/jens-maus/XML-API">XML-API-Addon</Extern> unter „Systemsteuerung, Zusatzsoftware“.</p>
         <p><strong>Homematic HCU:</strong> Du brauchst IP, SGTIN und ein Auth-Token. Drücke den Knopf auf der HCU und erzeuge das Token innerhalb von 5 Minuten, zum Beispiel mit <code>hmip_generate_auth_token</code>.</p>
       </Thema>
-      <Thema titel="Zugang zu Spritpreisen und CO₂-Daten" seite={["quellen", "Quellen"]}>
+      <Thema titel="Zugang zu Spritpreisen und CO₂-Daten" seite={["quellen", "Verbindungen"]}>
         <p><strong>Spritpreise:</strong> Der kostenlose Schlüssel kommt von <Extern href="https://creativecommons.tankerkoenig.de">Tankerkönig</Extern>. Dazu trägst du die Kennungen deiner Tankstellen ein, eine je Zeile. Die Daten stammen von der Markttransparenzstelle für Kraftstoffe (CC BY 4.0).</p>
         <p><strong>CO₂:</strong> Für den Strommix brauchst du ein kostenloses Token der <Extern href="https://transparency.entsoe.eu">ENTSO-E Transparency Platform</Extern>.</p>
       </Thema>
-      <Thema titel="Shelly und Tasmota schalten" seite={["quellen", "Quellen"]}>
+      <Thema titel="Shelly und Tasmota schalten" seite={["quellen", "Verbindungen"]}>
         <p>Markiere die Quelle als schaltbar, dann steht sie auf der Statusseite, in Regeln und als Kachel bereit. FLUX leitet die Schaltadresse aus der Abfrageadresse ab und erkennt Tasmota an <code>/cm?cmnd=</code>. Alles andere behandelt es als Shelly, ältere Geräte eingeschlossen.</p>
       </Thema>
-      <Thema titel="Speicher anbinden und steuern" seite={["quellen", "Quellen"]}>
+      <Thema titel="Speicher anbinden und steuern" seite={["quellen", "Verbindungen"]}>
         <ul>
           <li><strong>UDP:</strong> Marstek Venus C, D und E. Alle Werte und die Betriebsart.</li>
           <li><strong>Modbus TCP:</strong> Marstek Venus A, D und E sowie Anker Solix. Laden und Entladen mit Leistung und Ladeziel, dazu die Notstromfunktion.</li>
@@ -184,11 +189,11 @@ export function HilfeAuswertungPage() {
         <p>In den Streudiagrammen sagt <strong>R²</strong>, wie stark ein Wert von der Temperatur abhängt. Die <strong>mittlere Abweichung</strong> sagt, wie dicht die Punkte an der Linie liegen.</p>
       </Thema>
       <Thema titel="Energie im Warmwasserspeicher" seite={["warmwasser", "Warmwasser"]}>
-        <p>FLUX schätzt die Energie, ohne andere Angabe gegenüber 20 °C, aus den Temperaturen oben und unten und nimmt dazwischen einen gleichmäßigen Verlauf an. Dafür braucht es den Inhalt des Speichers, einzutragen unter Quellen beim Warmwasserspeicher. Mit den Einbauhöhen der Fühler wird es genauer, mit nur einem Fühler gilt dessen Temperatur für den ganzen Speicher.</p>
+        <p>FLUX schätzt die Energie, ohne andere Angabe gegenüber 20 °C, aus den Temperaturen oben und unten und nimmt dazwischen einen gleichmäßigen Verlauf an. Dafür braucht es den Inhalt des Speichers, einzutragen unter Verbindungen beim Warmwasserspeicher. Mit den Einbauhöhen der Fühler wird es genauer, mit nur einem Fühler gilt dessen Temperatur für den ganzen Speicher.</p>
         <p>Welche Geräte Warmwasser erzeugen, wählst du bei der jeweiligen Quelle im Abschnitt „Warmwasser“.</p>
         <p>Bei der Solarthermie schätzt FLUX die gewonnene Wärme, wenn es keinen Wärmemengenzähler gibt. Läuft die Solarpumpe, stammt der Zuwachs der gespeicherten Wärme von der Sonne, dazu kommt der Wärmeverlust des Speichers. Wird gleichzeitig gezapft oder heizt ein anderes Gerät mit, gilt der Mittelwert der Viertelstunden davor und danach. Je genauer Inhalt und Fühlerhöhen eingetragen sind, desto besser passt die Schätzung.</p>
       </Thema>
-      <Thema titel="Gas, Öl, Pellets und Fernwärme" seite={["quellen", "Quellen"]}>
+      <Thema titel="Gas, Öl, Pellets und Fernwärme" seite={["quellen", "Verbindungen"]}>
         <p>Lege eine Quelle mit der Rolle „Brennstoffzähler“ an und wähle Art und Messung: einen Zähler, einen Füllstand, die Laufzeit des Kessels oder Ablesungen von Hand. Preise, Lieferungen und Ablesungen stehen auf der Seite <a href="#/brennstofftarif">Brennstofftarif</a>.</p>
         <p>Bei Gas rechnen Brennwert und Zustandszahl der Rechnung Kubikmeter in Kilowattstunden um. Sofort- und Neukundenbonus zählen wie beim Strom anteilig im ersten Jahr. Bei Öl, Pellets und Flüssiggas gilt der Durchschnittspreis dessen, was im Lager ist.</p>
         <p>Ohne Wärmezähler am Kessel schätzt FLUX die Wärme aus dem Nutzungsgrad. Die Vorgabe ist ein üblicher Wert, trage möglichst den deines Kessels ein.</p>

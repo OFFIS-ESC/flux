@@ -175,7 +175,7 @@ export function AcSpeicherPage() {
         <p>Die Reihenfolge bestimmt die Kürzel AC1, AC2 und so weiter, auch auf der Gesamtansicht.</p>
       </>}>
       {!list ? <Karte><div className="ui-leer">Daten werden geladen …</div></Karte>
-        : list.length + dc.length === 0 && <Karte><div className="ui-leer">Es ist kein Speicher aktiv. Lege unter Einstellungen, Quellen eine Quelle mit der Rolle „AC-Speicher“ oder „DC-Speicher“ an.</div></Karte>}
+        : list.length + dc.length === 0 && <Karte><div className="ui-leer">Es ist kein Speicher aktiv. Lege unter Einstellungen, Verbindungen eine Quelle mit der Rolle „AC-Speicher“ oder „DC-Speicher“ an.</div></Karte>}
 
       {(list ?? []).map((sp, i) => {
         const felder = sp.connection === "udp"
