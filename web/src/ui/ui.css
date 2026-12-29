@@ -859,6 +859,16 @@ button.an-karte { cursor: pointer; }
 .gr-plan text, .gr-nord text { fill: var(--c-text); }
 .gr-plan .gr-klein { fill: var(--c-neben); font-size: .8em; }
 .gr-plan .gr-mass { stroke: var(--c-karte); paint-order: stroke; font-weight: 600; }
+.gr-waende path { fill: none; stroke-linecap: square; }
+.gr-waende .aussen { stroke: #1f78c1; }
+.gr-waende .innen { stroke: #7b8a91; }
+.gr-waende .kalt { stroke: #d9731a; }
+.gr-flucht path { stroke: #c2185b; }
+.gr-legende { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 0 0; padding: 0; list-style: none; font-size: var(--ui-fs-s); color: var(--c-neben); }
+.gr-legende li { display: flex; align-items: center; gap: 7px; }
+.gr-legende i { width: 20px; border-top: 4px solid #1f78c1; }
+.gr-legende i.innen { border-top: 2px solid #7b8a91; }
+.gr-legende i.kalt { border-top-color: #d9731a; }
 .gr-ecke { cursor: grab; touch-action: none; }
 .gr-dreh { cursor: grab; touch-action: none; }
 .gr-dreh .punkt { fill: var(--c-karte); stroke: var(--c-aktiv); }

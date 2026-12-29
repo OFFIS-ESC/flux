@@ -2,6 +2,11 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v817
+
+- Grundriss: Die Wände sind farbig, schon während des Ziehens. Außenwände sind blau, Wände zwischen beheizten Räumen grau, Wände zu unbeheizten Räumen orange. So fallen Lücken sofort auf
+- Grundriss: Rastet ein Raum an einem anderen ein, zeigt eine gestrichelte Linie, woran
+
 ## v816
 
 - Grundriss: Räume lassen sich frei drehen, zum Beispiel eine schräg stehende Garage, am runden Pfeil im Plan oder mit einer Gradzahl. Bisher ging es nur in 90-Grad-Schritten. Wandlängen, Ecken und „Teilen“ folgen der schrägen Lage, die Himmelsrichtung der Außenwände stimmt

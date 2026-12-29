@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ausrichtung, auswerten, deckung, drehe, winkelVon, flaecheVon, liesPlan, schildPlatz, seite, setzeSeite, teileSeite, uebernehme, type Plan, type Punkt } from "../src/anlage/grundriss.js";
+import { wandTeile, ausrichtung, auswerten, deckung, drehe, winkelVon, flaecheVon, liesPlan, schildPlatz, seite, setzeSeite, teileSeite, uebernehme, type Plan, type Punkt } from "../src/anlage/grundriss.js";
 import { lesAnlage } from "../src/anlage/modell.js";
 
 const q = (x: number, y: number, b: number, h: number): Punkt[] => [[x, y], [x + b, y], [x + b, y + h], [x, y + h]], nah = (x: number | undefined, y: number, d = 0.06) => assert.ok(x != null && Math.abs(x - y) <= d, `${x} statt ${y}`);
@@ -66,4 +66,10 @@ test("Schräge Garage: drehen, Maß ändern und teilen, rechte Winkel bleiben", 
   for (let i = 0; i < 30; i++) p = setzeSeite(p, i % 4, 3 + (i % 5)); rechts(p); assert.ok(Math.abs(winkelVon(p) - 23) < 0.5, String(winkelVon(p)));
   const l = teileSeite(g, 0); assert.equal(l.length, 6); rechts(l); nah(flaecheVon(l), 16.5, 0.05); assert.equal(winkelVon(q(0, 0, 3, 6)), 0); assert.equal(winkelVon(drehe(q(0, 0, 6, 3), -30)), -30);
   const f = auswerten({ nord: 0, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "a", punkte: g }] }] }, haus(["a"]))[0].flaechen.filter((x) => x.art === "wand"); assert.deepEqual(f.map((x) => x.azimut).sort((x, y) => x! - y!), [23, 113, 203, 293]); nah(f.find((x) => x.azimut === 23)!.laenge, 6);
+});
+test("Farbige Wände: innen, außen, zu unbeheizt, und dieselben Längen wie in der Auswertung", () => {
+  const raeume = [{ raum: "a", punkte: q(0, 0, 5, 4) }, { raum: "b", punkte: q(5.12, 0, 3, 2) }, { raum: "kalt", punkte: q(0, 4.12, 5, 3) }], t = wandTeile(raeume, new Set(["kalt"])), l = (raum: string, art: string) => t.filter((x) => x.raum === raum && x.art === art).reduce((n, x) => n + Math.hypot(x.bis[0] - x.von[0], x.bis[1] - x.von[1]), 0);
+  nah(l("a", "innen"), 2, 0.11); nah(l("a", "kalt"), 5, 0.01); nah(l("a", "aussen"), 11, 0.11); nah(l("b", "innen"), 2, 0.01); nah(l("kalt", "kalt"), 5, 0.01); assert.equal(l("kalt", "aussen"), 0);
+  const e = auswerten({ nord: 0, stockwerke: [{ geschoss: "eg", raeume }] }, haus(["a", "b", "kalt"])).find((r) => r.raum === "a")!; nah(e.flaechen.filter((f) => f.art === "wand").reduce((n, f) => n + f.laenge!, 0), l("a", "aussen"), 0.15);
+  assert.ok(wandTeile([raeume[0], { raum: "b", punkte: q(5.6, 0, 3, 2) }], new Set()).every((x) => x.art === "aussen")); // 60 cm Abstand: keine Nachbarn mehr
 });

@@ -67,15 +67,29 @@ export function teileSeite(p: Punkt[], i: number, tiefe = 0.5): Punkt[] {
   const n = rueckeEcke(p, j, [rund(b[0] + nx * tiefe), rund(b[1] + ny * tiefe)]); n[i] = [...a]; return [...n.slice(0, i + 1), m, [rund(m[0] + nx * tiefe), rund(m[1] + ny * tiefe)], ...n.slice(i + 1)];
 }
 
+// Was liegt hinter einer Wand? Ein beheizter Raum, ein unbeheizter oder draußen.
+export type Dahinter = "innen" | "kalt" | "aussen";
+function dahinter(x: number, y: number, nx: number, ny: number, andere: PlanRaum[], kalt: Set<string>): Dahinter { for (let d = SCHRITT; d <= NAH + 1e-9; d += SCHRITT) { const z = andere.find((o) => innen([x + nx * d, y + ny * d], o.punkte)); if (z) return kalt.has(z.raum) ? "kalt" : "innen"; } return "aussen"; }
+// Für die Zeichnung: jede Wand in Stücke zerlegt, je nachdem, was dahinter liegt. Unbeheizte Räume zeigen nur, wo sie an beheizte grenzen.
+export interface WandTeil { raum: string; art: Dahinter; von: Punkt; bis: Punkt }
+export function wandTeile(raeume: PlanRaum[], kalt: Set<string>): WandTeil[] {
+  const f = new Map(raeume.map((r) => [r, rahmen([r.punkte])!])), S = 0.1;
+  return raeume.flatMap((r) => { const p = r.punkte, v = Math.sign(mitVorzeichen(p)) || 1, selbst = kalt.has(r.raum);
+    return p.flatMap((a, i): WandTeil[] => { const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.01) return []; const ex = (b[0] - a[0]) / l, ey = (b[1] - a[1]) / l, nx = ey * v, ny = -ex * v, k = Math.max(1, Math.round(l / S)), an = (t: number): Punkt => [rund(a[0] + ex * t, 3), rund(a[1] + ey * t, 3)];
+      const nah = raeume.filter((o) => { const g = f.get(o)!; return o !== r && Math.min(a[0], b[0]) - 0.5 < g.x + g.b && Math.max(a[0], b[0]) + 0.5 > g.x && Math.min(a[1], b[1]) - 0.5 < g.y + g.h && Math.max(a[1], b[1]) + 0.5 > g.y; });
+      const laeufe: Array<{ art: Dahinter; n: number }> = []; for (let j = 0; j < k; j++) { const [x, y] = an((l * (j + 0.5)) / k), art = nah.length ? dahinter(x, y, nx, ny, nah, kalt) : "aussen", z = laeufe.at(-1); if (z?.art === art) z.n++; else laeufe.push({ art, n: 1 }); }
+      // Kurze Stücke sind die Enden von Innenwänden, sie zählen zum Nachbarstück. So rechnet auch die Auswertung.
+      for (let j = 0; laeufe.length > 1 && j < laeufe.length; ) { if ((laeufe[j].n * l) / k >= 0.2) { j++; continue; } const z = j ? j - 1 : 1; laeufe[z].n += laeufe[j].n; laeufe.splice(j, 1); const m = laeufe.findIndex((x, q) => q > 0 && x.art === laeufe[q - 1].art); if (m > 0) { laeufe[m - 1].n += laeufe[m].n; laeufe.splice(m, 1); } j = 0; }
+      let t = 0; return laeufe.flatMap((x) => { const von = an((l * t) / k); t += x.n; const bis = an((l * t) / k); return selbst ? (x.art === "innen" ? [{ raum: r.raum, art: "kalt" as const, von, bis }] : []) : [{ raum: r.raum, art: x.art, von, bis }]; }); }); });
+}
+
 // ---- Flächen aus dem Plan --------------------------------------------------------
 export interface PlanHaus { keller?: unknown; dach?: unknown; raeume: Array<{ id: string; unbeheizt: boolean; geschoss?: unknown }> }
 export function auswerten(plan: Plan, haus: PlanHaus): PlanErgebnis[] {
   const kalt = new Set(haus.raeume.filter((r) => r.unbeheizt).map((r) => r.id)), stock = [...plan.stockwerke].filter((s) => s.raeume.length).sort((a, b) => FOLGE.indexOf(a.geschoss) - FOLGE.indexOf(b.geschoss)), hoch = Math.max(-1, ...haus.raeume.map((r) => FOLGE.indexOf(String(r.geschoss)))), wand = (plan.wand ?? 0) / 100;
   return stock.flatMap((s, si) => s.raeume.filter((r) => !kalt.has(r.raum)).map((r): PlanErgebnis => {
     const p = r.punkte, n = p.length, v = Math.sign(mitVorzeichen(p)) || 1, andere = s.raeume.filter((x) => x !== r), waende = new Map<string, PlanFlaeche & { laenge: number }>();
-    // Was liegt hinter der Wand? Ein beheizter Raum, ein unbeheizter oder draußen.
-    const hinter = (x: number, y: number, nx: number, ny: number): "innen" | "kalt" | "aussen" => { for (let d = SCHRITT; d <= NAH + 1e-9; d += SCHRITT) { const z = andere.find((o) => innen([x + nx * d, y + ny * d], o.punkte)); if (z) return kalt.has(z.raum) ? "kalt" : "innen"; } return "aussen"; };
-    const kanten = p.map((a, i) => { const b = p[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ex = l ? (b[0] - a[0]) / l : 0, ey = l ? (b[1] - a[1]) / l : 0, nx = ey * v, ny = -ex * v, k = Math.max(1, Math.round(l / SCHRITT)); return { l, nx, ny, stuecke: Array.from({ length: k }, (_, j) => hinter(a[0] + ex * l * ((j + 0.5) / k), a[1] + ey * l * ((j + 0.5) / k), nx, ny)) }; });
+    const kanten = p.map((a, i) => { const b = p[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ex = l ? (b[0] - a[0]) / l : 0, ey = l ? (b[1] - a[1]) / l : 0, nx = ey * v, ny = -ex * v, k = Math.max(1, Math.round(l / SCHRITT)); return { l, nx, ny, stuecke: Array.from({ length: k }, (_, j) => dahinter(a[0] + ex * l * ((j + 0.5) / k), a[1] + ey * l * ((j + 0.5) / k), nx, ny, andere, kalt)) }; });
     kanten.forEach((k, i) => { if (!k.l) return; const winkel = (Math.atan2(k.nx, -k.ny) * 180) / Math.PI, azimut = rund((((winkel - plan.nord) % 360) + 360) % 360, 0) % 360;
       for (const art of ["aussen", "kalt"] as const) { let laenge = (k.stuecke.filter((x) => x === art).length / k.stuecke.length) * k.l; if (laenge < 0.2) continue; // Stücke an den Enden der Innenwände
         // Innenmaße: An jeder Hausecke kommt die Dicke der Außenwand dazu, an einspringenden Ecken geht sie ab.

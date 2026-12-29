@@ -681,6 +681,9 @@ nicht übereinander, weist FLUX darauf hin. „Geschoss ausrichten“ verschiebt
 die Lage mit der größten Überdeckung und den meisten Wänden in einer Flucht. Prüfe danach, ob Treppe und Außenwände passen. Den Namen eines Raums änderst du im Plan,
 sobald er angetippt ist.
 
+Die **Farben der Wände** zeigen schon beim Zeichnen, wie FLUX den Plan liest: Außenwände sind blau, Wände zwischen beheizten Räumen dünn und grau, Wände zu
+unbeheizten Räumen orange. Ist eine Innenwand blau, liegen die Räume zu weit auseinander. Beim Ziehen zeigt eine gestrichelte Linie, woran der Raum einrastet.
+
 FLUX tastet die Wände ab: Liegt innerhalb von 45 cm ein anderer Raum, ist es eine Innenwand. Böden, Decken und Dach ergeben sich daraus, was darüber
 und darunter gezeichnet ist, und aus den Angaben zu Keller und Dachgeschoss. Die Liste unter dem Plan zeigt das Ergebnis. Erst „Bei den Räumen übernehmen“
 ersetzt die Außenflächen. Fenster, Höhe und Aufbau bleiben an der Wand derselben Richtung. Wände zum Erdreich kennt der Plan nicht, trage sie beim
