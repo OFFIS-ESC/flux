@@ -609,6 +609,12 @@ Technik darin mit ihren Verbindungen, unabhängig davon, ob FLUX sie messen kann
   Garage lassen sich so kennzeichnen. Ein Raum kann mehrere haben, etwa
   Fußbodenheizung und einen Badheizkörper. *Rohrschleifen* sind die Abgänge am Verteiler, die zu diesem Raum gehören. Mit
   *Heizkreis* meint FLUX immer den Kreis der Heizung selbst. Alle Angaben sind freiwillig.
+- **Räume aus anderen Systemen:** Home Assistant, Homematic und Hue haben eigene Raumlisten, oft mit anderen Namen. Unter *Räume* legst du fest, welcher Raum
+  dort welchem in FLUX entspricht. Mehrere dürfen zum selben gehören. Gleiche Namen schlägt FLUX vor, zugeordnet wird erst mit „Übernehmen“. Thermostate und
+  Fühler kommen dabei mit, aus Home Assistant auch die Etage. Geräte, die du danach aus Home Assistant hinzufügst, bekommen den Raumnamen aus FLUX.
+- **Heizkörper nach Maß:** Fehlt das Datenblatt, wähle Bauart und Typ und trage die Maße ein. FLUX schlägt dann die Normwärmeleistung vor. Grundlage sind
+  übliche Werte nach EN 442 für Plattenheizkörper, eine Näherung für Gliederheizkörper nach DIN 4703 (Abweichung bis 10 %) und rund 870 W je m² Ansichtsfläche
+  bei Badheizkörpern. Einzelne Marken weichen davon ab.
 - **Verbindungen** legst du ausdrücklich fest: wohin ein Gerät liefert, über welchen Anschluss des Speichers, und wer bei
   mehreren Erzeugern zuerst kommt.
 - **Smart Meter Gateway und Steuerbox** sind eigene Bausteine beim Strom. Du gibst an, welche Zähler das Gateway ausliest,
@@ -642,13 +648,25 @@ als Holz mit 0,13 W/(mK). Die vorgeschlagenen Wärmeleitfähigkeiten sind üblic
 Luftschichten bekommen einen Wärmedurchlasswiderstand statt einer Dicke. Ist das Bauteil außen
 hinterlüftet, kreuze das an, dann gilt außen derselbe Wärmeübergang wie innen. Befestigungen und Keilschichten rechnet FLUX nicht.
 
+**Energieausweis:** Beim Haus tippst du die Werte in der Reihenfolge des Dokuments ab. Baujahr, Luftdichtheit und U-Werte gehen in die Heizlast ein, die U-Werte
+stehen dabei im Wärmeschutznachweis, nicht im Ausweis. Aus der Gebäudenutzfläche schlägt FLUX eine Wohnfläche vor (geteilt durch 1,2, bei Ein- und
+Zweifamilienhäusern mit beheiztem Keller durch 1,35). Den Transmissionswärmeverlust H′T vergleicht FLUX mit der eigenen Rechnung und weist auf Abweichungen
+über 25 % hin. Die Endenergie ergibt nur die Effizienzklasse.
+
 **Außenflächen** trägst du bei jedem Raum ein. Tippe die Himmelsrichtungen der Außenwände an. Die Länge schätzt FLUX aus der
 Raumfläche und kennzeichnet sie, bis du sie änderst. Fenster und Türen gehören zu ihrer Wand und werden von ihr
 abgezogen. Boden, Dach, Decke und Wände zu unbeheizten Räumen fügst du über die Liste hinzu. Hat ein Raum keine Außenflächen, sagst du das
 ausdrücklich, sonst gilt er als unvollständig.
 
-**Grundriss:** Statt die Flächen einzeln einzutragen, kannst du die Räume zeichnen. Voraussetzung ist das Geschoss bei jedem Raum. Setze einen Raum in den
-Plan, tippe die Längen seiner Wände ein und ziehe ihn an seinen Platz. Wände rasten an den Nachbarn ein, mit Pfeiltasten geht es in Schritten von 5 cm. „Teilen“ knickt
+**Grundriss:** Statt die Flächen einzeln einzutragen, kannst du die Räume zeichnen.
+
+Am schnellsten geht es mit einem **Bauplan als Hintergrund**. Lade ihn je Geschoss als Foto, Scan oder PDF. Setze dann den Maßstab: Tippe zwei Punkte an, deren
+Abstand du kennst, am besten die längste Maßkette, und trage die Länge ein. Danach gibst du einem Raum seinen Namen, tippst auf „Einzeichnen“ und ziehst ihn von
+Ecke zu Ecke auf. Mit Plus und Minus vergrößerst du den Plan. Fotografiere möglichst gerade von oben, verzerrte Fotos kann FLUX nicht begradigen. Das Bild wird
+im Browser verkleinert und liegt nur in deiner FLUX-Datenbank.
+
+Ohne Bauplan setzt du einen Raum in den
+Plan, tippst die Längen seiner Wände ein und ziehst ihn an seinen Platz. Wände rasten an den Nachbarn ein, mit Pfeiltasten geht es in Schritten von 5 cm. „Teilen“ knickt
 eine Wand, so entstehen L-Formen. *Norden im Plan* legt die Himmelsrichtung aller Wände fest. Bei Innenmaßen gibst du die Dicke der Außenwand an, sie
 kommt an jeder Hausecke dazu.
 

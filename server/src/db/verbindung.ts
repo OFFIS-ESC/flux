@@ -323,6 +323,11 @@ db.exec(`
     -- zeitliche Verlauf der Prognosen je Tag rekonstruieren (Slider im Frontend).
     PRIMARY KEY (date, anlage_id, updated_at)
   );
+  CREATE TABLE IF NOT EXISTS bauplan (
+    geschoss TEXT PRIMARY KEY,  -- keller, eg, og1 ...
+    typ      TEXT NOT NULL,     -- image/jpeg, image/png oder image/webp
+    daten    BLOB NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS logs (
     id     INTEGER PRIMARY KEY AUTOINCREMENT,
     ts     TEXT NOT NULL,    -- ISO-Zeitstempel (UTC)

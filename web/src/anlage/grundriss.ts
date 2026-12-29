@@ -9,7 +9,9 @@ export type Punkt = [number, number]; // Meter, x nach rechts, y nach unten
 export interface PlanRaum { raum: string; punkte: Punkt[] }
 export interface Stock { geschoss: string; raeume: PlanRaum[] }
 // nord: Wohin Norden im Plan zeigt, im Uhrzeigersinn von oben. wand: Dicke der Außenwand in cm, wenn die Räume mit Innenmaßen gezeichnet sind.
-export interface Plan { nord: number; wand?: number; stockwerke: Stock[] }
+// bilder: Bauplan je Geschoss als Hintergrund. x, y: Mitte in Metern, b: Breite in Metern, v: Höhe durch Breite, dreh in Grad, am: Zeitpunkt des Hochladens.
+export interface PlanBild { x: number; y: number; b: number; v: number; dreh: number; am: number }
+export interface Plan { nord: number; wand?: number; stockwerke: Stock[]; bilder?: Record<string, PlanBild> }
 export interface PlanFlaeche { art: FlaechenArt; grenzt: Grenze; azimut?: number; laenge?: number; m2?: number }
 export interface PlanErgebnis { raum: string; m2: number; flaechen: PlanFlaeche[] }
 
@@ -18,7 +20,8 @@ const NAH = 0.45, SCHRITT = 0.05, RASTER = 0.1, LUECKE = 0.3, KLEIN = 0.3; // m:
 export function liesPlan(p: any, raeume: Set<string>): Plan | undefined {
   if (!p || typeof p !== "object" || !Array.isArray(p.stockwerke)) return undefined; const z = (v: unknown, a: number, b: number) => typeof v === "number" && Number.isFinite(v) && v >= a && v <= b, da = new Set<string>();
   const stockwerke = p.stockwerke.filter((s: any) => FOLGE.includes(s?.geschoss)).slice(0, 6).map((s: any): Stock => ({ geschoss: s.geschoss, raeume: (Array.isArray(s.raeume) ? s.raeume : []).slice(0, 60).filter((r: any) => ID.test(String(r?.raum)) && raeume.has(r.raum) && !da.has(r.raum) && Array.isArray(r.punkte) && r.punkte.length >= 3 && r.punkte.length <= 40 && r.punkte.every((q: any) => Array.isArray(q) && z(q[0], -200, 200) && z(q[1], -200, 200)) && (da.add(r.raum), true)).map((r: any) => ({ raum: r.raum, punkte: r.punkte.map((q: any) => [rund(q[0]), rund(q[1])] as Punkt) })) })).filter((s: Stock, i: number, l: Stock[]) => l.findIndex((x) => x.geschoss === s.geschoss) === i);
-  return { nord: z(p.nord, -360, 360) ? ((p.nord % 360) + 360) % 360 : 0, ...(z(p.wand, 1, 100) ? { wand: p.wand } : {}), stockwerke };
+  const bilder = Object.fromEntries(FOLGE.flatMap((g) => { const x = p.bilder?.[g]; return x && z(x.x, -500, 500) && z(x.y, -500, 500) && z(x.b, 0.5, 500) && z(x.v, 0.05, 20) ? [[g, { x: rund(x.x, 3), y: rund(x.y, 3), b: rund(x.b, 3), v: rund(x.v, 4), dreh: z(x.dreh, -360, 360) ? x.dreh : 0, am: z(x.am, 0, 1e14) ? x.am : 0 }]] : []; }));
+  return { nord: z(p.nord, -360, 360) ? ((p.nord % 360) + 360) % 360 : 0, ...(z(p.wand, 1, 100) ? { wand: p.wand } : {}), stockwerke, ...(Object.keys(bilder).length ? { bilder } : {}) };
 }
 
 // ---- Geometrie -------------------------------------------------------------------
@@ -33,6 +36,9 @@ export function schildPlatz(p: Punkt[]): { x: number; y: number; b: number } {
   return best;
 }
 export function rahmen(l: Punkt[][]): { x: number; y: number; b: number; h: number } | null { const p = l.flat(); if (!p.length) return null; const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x = Math.min(...xs), y = Math.min(...ys); return { x, y, b: Math.max(...xs) - x, h: Math.max(...ys) - y }; }
+// Maßstab setzen: Aus zwei Punkten und ihrer wahren Entfernung folgt die neue Größe des Bildes. Der erste Punkt bleibt, wo er ist.
+export function skaliere(bild: PlanBild, p: Punkt, q: Punkt, meter: number): PlanBild { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 0.01 || !(meter > 0)) return bild; const f = meter / l; return { ...bild, x: rund(p[0] + (bild.x - p[0]) * f, 3), y: rund(p[1] + (bild.y - p[1]) * f, 3), b: rund(bild.b * f, 3) }; }
+export function bildRahmen(b: PlanBild): Punkt[] { const h = b.b * b.v, w = (b.dreh * Math.PI) / 180, c = Math.abs(Math.cos(w)), s = Math.abs(Math.sin(w)), dx = (b.b * c + h * s) / 2, dy = (b.b * s + h * c) / 2; return [[b.x - dx, b.y - dy], [b.x + dx, b.y + dy]]; }
 // Eine Ecke verschieben. Waagerechte und senkrechte Wände bleiben es, dafür rücken die Nachbarecken mit.
 export function rueckeEcke(p: Punkt[], i: number, zu: Punkt): Punkt[] {
   const n = p.length, neu = p.map((q) => [...q] as Punkt), [x, y] = p[i]; neu[i] = zu;

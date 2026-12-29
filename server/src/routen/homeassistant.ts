@@ -3,6 +3,8 @@
 
 // Schnittstellen zur Anbindung an Home Assistant. Das Passwort wird nie zurückgegeben.
 
+import { fluxRaum } from "../anlage/modell.js";
+import { ladeAnlage } from "../anlage/stand.js";
 import { Router } from "express";
 import { einKonfig, eingangStand, haEntitaeten, pruefeEingang, schlageVor, speichereEingang, starteEingang, type EinKonfig } from "../homeassistant/eingang.js";
 import { ortVorschlag } from "../zuordnung.js";
@@ -40,7 +42,7 @@ const einEingabe = (b: any): Partial<EinKonfig> => ({ ...(typeof b?.an === "bool
 router.get("/api/homeassistant/eingang", (_req, res) => res.json({ ok: true, ...eingangStand() }));
 router.post("/api/homeassistant/eingang", async (req, res) => { const r = speichereEingang(einEingabe(req.body)); if (!r.ok) return void res.status(400).json(r); await starteEingang(); res.json({ ok: true, ...eingangStand() }); });
 router.post("/api/homeassistant/eingang/pruefen", async (req, res) => res.json(await pruefeEingang({ ...einKonfig(), ...einEingabe(req.body) })));
-router.get("/api/homeassistant/entitaeten", async (_req, res) => { const e = await haEntitaeten(); res.json({ ok: true, verbunden: eingangStand().verbunden, entitaeten: e, geraete: schlageVor(e) }); });
+router.get("/api/homeassistant/entitaeten", async (_req, res) => { const e = await haEntitaeten(), a = ladeAnlage(); res.json({ ok: true, verbunden: eingangStand().verbunden, entitaeten: e, geraete: schlageVor(e).map((x) => (x.quelle.room ? { ...x, quelle: { ...x.quelle, room: fluxRaum(a, "ha", x.quelle.room) } } : x)) }); });
 
 // ---- Energie-Dashboard und Vergangenheit übernehmen ----
 router.get("/api/homeassistant/energie", async (_req, res) => { const v = await vorschau(); res.status(v.ok ? 200 : 502).json({ ...v, posten: v.posten.map(({ quelle: _q, ...p }) => p) }); });

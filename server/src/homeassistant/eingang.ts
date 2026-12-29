@@ -35,7 +35,7 @@ export function wsUrl(adresse: string): string {
 // ---- Verbindung --------------------------------------------------------------
 class Verbindung {
   bereit = false; version = ""; fehler: string | null = null; abgelehnt = false;
-  zustaende = new Map<string, Zustand>(); register = new Map<string, Eintrag>(); geraete = new Map<string, any>(); bereiche = new Map<string, string>(); registerAm = 0;
+  zustaende = new Map<string, Zustand>(); register = new Map<string, Eintrag>(); geraete = new Map<string, any>(); bereiche = new Map<string, string>(); ebene = new Map<string, number>(); registerAm = 0;
   private ws: WebSocket | null = null; private nr = 0; private offen = new Map<number, { ok: (v: any) => void; nein: (e: Error) => void; t: NodeJS.Timeout }>(); private lebt: NodeJS.Timeout | null = null;
   constructor(private url: string, private token: string, private zu: () => void) {}
   verbinde(): Promise<void> {
@@ -75,7 +75,9 @@ class Verbindung {
   }
   async ladeRegister() {
     const [e, g, b] = await Promise.all(["entity", "device", "area"].map((x) => this.rufe({ type: `config/${x}_registry/list` }).catch(() => null)));
-    if (e) this.register = new Map(e.map((x: Eintrag) => [x.entity_id, x])); if (g) this.geraete = new Map(g.map((x: any) => [x.id, x])); if (b) this.bereiche = new Map(b.map((x: any) => [x.area_id, x.name]));
+    if (e) this.register = new Map(e.map((x: Eintrag) => [x.entity_id, x])); if (g) this.geraete = new Map(g.map((x: any) => [x.id, x])); if (b) { this.bereiche = new Map(b.map((x: any) => [x.area_id, x.name]));
+      // Etagen gibt es in Home Assistant erst seit 2024, und nicht jeder trägt sie ein.
+      const f = b.some((x: any) => x.floor_id) ? await this.rufe({ type: "config/floor_registry/list" }).catch(() => null) : null, hoch = new Map((f ?? []).map((x: any) => [x.floor_id, x.level])); this.ebene = new Map(b.flatMap((x: any) => (typeof hoch.get(x.floor_id) === "number" ? [[x.name, hoch.get(x.floor_id)]] : [])) as Array<[string, number]>); }
     this.registerAm = Date.now();
   }
   // Eine stehende, aber tote Verbindung erkennen.
@@ -191,6 +193,10 @@ export async function haEntitaeten(): Promise<HaEntitaet[]> {
       wert: w ? String(Number(w.wert.toFixed(3))) : z.state, einheit: w?.einheit ?? "", klasse: z.attributes.device_class ?? null, zaehler: /^total/.test(z.attributes.state_class ?? ""), schaltbar: haSchaltbar(z.entity_id), nebensache: !!e?.entity_category, plattform: e?.platform };
   }).sort((a, b) => a.name.localeCompare(b.name, "de"));
 }
+
+// Die Bereiche von Home Assistant mit ihrer Etage, um sie Räumen in FLUX zuzuordnen.
+const ETAGE: Record<number, string> = { [-1]: "keller", 0: "eg", 1: "og1", 2: "og2", 3: "og3" };
+export const haBereiche = (): Array<{ name: string; geschoss?: string }> => (eingangBereit() ? [...v!.bereiche.values()].map((name) => { const g = ETAGE[v!.ebene.get(name) ?? NaN]; return { name, ...(g ? { geschoss: g } : {}) }; }) : []);
 
 const WORT: Record<string, string> = { on: "an", off: "aus", unavailable: "nicht verfügbar", unknown: "unbekannt", not_home: "unterwegs", home: "zuhause" };
 export interface Vorschlag { schluessel: string; name: string; raum: string | null; rolle: string; rolleText: string; quelle: Partial<SourceConfig>; werte: string[]; hinweis?: string }

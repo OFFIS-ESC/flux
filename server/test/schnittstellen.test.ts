@@ -24,7 +24,7 @@ test("lange Auswertungen halten die Regelung nicht auf", async () => {
   for (const p of ["/api/history/all", "/api/sharing/analysis"]) { const t = performance.now(), r = await ruf(p), ms = performance.now() - t; assert.equal(r.s, 200); assert.ok(r.j.length > 300, `${r.j.length} Tage`); assert.ok(ms < 2500, `${p}: ${Math.round(ms)} ms bei ${r.j.length} Tagen`); }
 });
 // Bilder und Dauerverbindungen, und was Geräte braucht, die es im Beispielhaus nicht gibt
-const OHNE = /stream|^\/sink\/|securityspy\/|marstek\/status/;
+const OHNE = /stream|^\/sink\/|securityspy\/|marstek\/status|bauplan\//;
 test("alle Abfragen antworten verständlich, mit und ohne Zeitraum", async () => {
   assert.ok(adressen.length > 250, `${adressen.length} Adressen`);
   const verbraucher = db.loadSources().find((s) => s.role === "consumer")!.id, z = `?date=${tag()}&day=${tag()}&tag=${tag()}&von=${tag(-20)}&bis=${tag()}&month=${tag().slice(0, 7)}&monat=${tag().slice(0, 7)}&year=${tag().slice(0, 4)}&jahr=${tag().slice(0, 4)}&from=${tag(-20)}&to=${tag()}&id=${verbraucher}&sourceId=${verbraucher}`;
@@ -65,4 +65,9 @@ test("Datenbankkonsole: Eingriffe nur nach Bestätigung", async () => {
   assert.equal((await ruf("/api/data/sql", { sql: "SELECT COUNT(*) AS n FROM viertelstunden" })).j.rows.length, 1);
   assert.equal((await ruf("/api/data/sql", { sql: "DELETE FROM spotpreise" })).s, 409); assert.equal((await ruf("/api/data/sql", { sql: "Unsinn", bestaetigt: true })).s, 400);
   assert.ok((await ruf("/api/data/sql", { sql: "SELECT COUNT(*) AS n FROM spotpreise" })).t.match(/[1-9]/));
+});
+test("Bauplan: nur Bilder, je Geschoss eines, entfernen geht", async () => {
+  const p = "/api/anlage/bauplan/eg", png = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.alloc(200)]).toString("base64");
+  assert.equal((await ruf(p)).s, 404); assert.equal((await ruf(p, { daten: Buffer.from("<svg onload=alert(1)>".repeat(20)).toString("base64") })).s, 400); assert.equal((await ruf("/api/anlage/bauplan/boden", { daten: png })).s, 400);
+  assert.equal((await ruf(p, { daten: png })).s, 200); assert.equal((await ruf(p)).s, 200); assert.equal((await ruf(`${p}/entfernen`, {})).s, 200); assert.equal((await ruf(p)).s, 404);
 });

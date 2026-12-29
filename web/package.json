@@ -1,6 +1,6 @@
 {
   "name": "flux-web",
-  "version": "812.0.0",
+  "version": "813.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
     "@fontsource-variable/inter": "^6.0.0",
     "@types/leaflet": "^1.9.22",
     "leaflet": "^1.9.4",
+    "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

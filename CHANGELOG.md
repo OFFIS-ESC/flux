@@ -2,6 +2,15 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v813
+
+- Grundriss: Bauplan als Hintergrund. Foto, Scan oder PDF laden, eine bekannte Strecke antippen und die Räume darüber aufziehen. Neue Räume lassen sich direkt im Plan anlegen, der Plan lässt sich vergrößern
+- Räume: Die Raumlisten aus Home Assistant, Homematic und Hue ordnest du den Räumen in FLUX zu, auch wenn sie dort anders heißen. Thermostate kommen mit, aus Home Assistant auch die Etage
+- Heizkörper: Ohne Datenblatt schlägt FLUX die Leistung aus Bauart, Typ und Maßen vor
+- Energieausweis: Werte aus Ausweis, Wärmeschutznachweis und Blower-Door-Test der Reihe nach abtippen. Die Heizlast vergleicht den Wert H′T mit der eigenen Rechnung
+- Aufbauten: 60 statt 21 Materialien, nach Gruppen sortiert und mit Wärmeleitfähigkeit in der Auswahl
+- Gebäude & Anlagen: In den Schritten stehen die Eingaben oben, das Schema darunter. Am Handy erscheint es erst auf Wunsch, „Zurück“ und „Weiter“ bleiben immer sichtbar. Geräte und die Abschnitte eines Raums sind zugeklappt und zeigen, was eingetragen ist
+
 ## v812
 
 - Heizlast: Mit gezeichnetem Grundriss zählt jetzt auch die Wärme zwischen unterschiedlich warmen Räumen. Ein warmes Bad braucht dadurch mehr Wärme und einen höheren Vorlauf, seine Nachbarn etwas weniger. Aufgeklappt zeigt jeder Raum, wie viel er abgibt oder bekommt. Die Heizlast des Hauses bleibt gleich, ohne Grundriss ändert sich nichts

@@ -94,6 +94,9 @@ Hardware verifiziert werden.
 
 - Gebäudehülle: Aufbauten mit U-Werten (Vorlagen nach Baualter oder eigene) und Außenflächen je Raum mit Fenstern und Türen
 - U-Wert aus dem Schichtaufbau nach DIN EN ISO 6946, mit Materialliste und Holzanteil
+- Bauplan als Foto, Scan oder PDF hinterlegen und die Räume darüber nachzeichnen
+- Räume aus Home Assistant, Homematic und Hue den eigenen Räumen zuordnen, auch bei anderen Namen
+- Heizkörperleistung aus Bauart, Typ und Maßen schätzen, Energieausweis Schritt für Schritt abtippen
 - Grundriss je Geschoss zeichnen: Außenwände mit Himmelsrichtung, Böden, Decken und Dach ergeben sich daraus
 - Heizlast je Raum und für das ganze Haus, aufgeteilt nach Wänden, Fenstern, Dach, Boden, Wärmebrücken und Lüftung
 - Normaußentemperatur mit Verweis auf die Klimakarte des Bundesverbands Wärmepumpe, Raumtemperatur auf Wunsch von den Thermostaten

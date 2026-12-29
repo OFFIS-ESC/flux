@@ -38,6 +38,7 @@ zieht keine zusätzliche Drittanbieter-Abhängigkeit nach.
 | react-dom | MIT | https://github.com/facebook/react |
 | @fontsource-variable/inter (Schrift Inter) | OFL-1.1 | https://github.com/rsms/inter |
 | leaflet | BSD-2-Clause | https://github.com/Leaflet/Leaflet |
+| pdfjs-dist | Apache-2.0 | https://github.com/mozilla/pdf.js |
 | vite | MIT | https://github.com/vitejs/vite |
 | @vitejs/plugin-react | MIT | https://github.com/vitejs/vite-plugin-react |
 | typescript | Apache-2.0 | https://github.com/microsoft/TypeScript |
@@ -63,4 +64,5 @@ beiliegenden LICENSE-Dateien im Modul-Cache einsehen.
 - **MIT**: siehe die Datei `LICENSE` dieses Projekts (identischer Lizenztyp) bzw.
   die LICENSE-Datei im jeweiligen Paket.
 - **BSD-2-Clause** (Leaflet): https://github.com/Leaflet/Leaflet/blob/main/LICENSE
+- **Apache-2.0** (PDF.js): https://github.com/mozilla/pdf.js/blob/master/LICENSE
 - **Apache-2.0** (TypeScript): https://github.com/microsoft/TypeScript/blob/main/LICENSE.txt

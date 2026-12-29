@@ -12,7 +12,8 @@ import { heizflaechen, type Kurve } from "../anlage/heizflaechen.js";
 import { aussenFuerHeizlast } from "../anlage/normaussen.js";
 import { messeVorlauf, type VorlaufMessung } from "../vorlaufMessung.js";
 import { kalteTage, type KalteTage } from "../raumverlauf.js";
-import { raumGeraete, raumVorschlaege } from "../raeume.js";
+import { externeRaeume, raumGeraete, raumVorschlaege } from "../raeume.js";
+import { haBereiche } from "../homeassistant/eingang.js";
 import { getHeishaRawValue } from "../fetcher.js";
 import { getSources } from "../poller.js";
 import { steuerWp } from "../wpGeraet.js";
@@ -29,7 +30,17 @@ import { pruefe, type Anlage } from "../anlage/modell.js";
 export const router = Router();
 router.get("/api/anlage", (_req, res) => res.json({ ok: true, ...anlageStand() }));
 // Thermostate und Fühler zum Zuordnen zu Räumen.
-router.get("/api/anlage/fuehler", (_req, res) => { const m = (l: number[]) => (l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10 : null); res.json({ ok: true, geraete: raumGeraete().filter((g) => g.regelt || g.ist.length || g.ventil.length).map((g) => ({ id: g.id, name: g.name, raum: g.raum, ist: m(g.ist), regelt: g.regelt })), raeume: raumVorschlaege() }); });
+router.get("/api/anlage/fuehler", (_req, res) => { const m = (l: number[]) => (l.length ? Math.round((l.reduce((a, b) => a + b, 0) / l.length) * 10) / 10 : null); res.json({ ok: true, geraete: raumGeraete().filter((g) => g.regelt || g.ist.length || g.ventil.length).map((g) => ({ id: g.id, name: g.name, raum: g.raum, ist: m(g.ist), regelt: g.regelt })), raeume: raumVorschlaege(), extern: externeRaeume(haBereiche()) }); });
+// Bauplan als Hintergrund für den Grundriss. Das Bild kommt verkleinert aus dem Browser und bleibt in dieser Datenbank.
+const GESCHOSS = /^(keller|eg|og[123]|dach)$/, BILDART: Array<[string, (d: Buffer) => boolean]> = [["image/jpeg", (d) => d[0] === 0xff && d[1] === 0xd8], ["image/png", (d) => d.subarray(1, 4).toString("latin1") === "PNG"], ["image/webp", (d) => d.subarray(8, 12).toString("latin1") === "WEBP"]];
+router.get("/api/anlage/bauplan/:geschoss", (req, res) => { const b = GESCHOSS.test(req.params.geschoss) ? db.loadBauplan(req.params.geschoss) : null; if (!b) return void res.status(404).json({ ok: false, error: "Für dieses Geschoss gibt es keinen Bauplan." }); res.setHeader("Content-Type", b.typ); res.setHeader("X-Content-Type-Options", "nosniff"); res.setHeader("Cache-Control", "private, max-age=31536000"); res.end(Buffer.from(b.daten)); });
+router.post("/api/anlage/bauplan/:geschoss", (req, res) => {
+  const d = Buffer.from(typeof req.body?.daten === "string" ? req.body.daten : "", "base64"), typ = BILDART.find(([, passt]) => d.length > 100 && passt(d))?.[0];
+  if (!GESCHOSS.test(req.params.geschoss) || !typ) return void res.status(400).json({ ok: false, error: "Das ist kein Bild, das FLUX anzeigen kann." });
+  if (d.length > 12_000_000) return void res.status(413).json({ ok: false, error: "Das Bild ist zu groß." });
+  db.saveBauplan(req.params.geschoss, typ, d); res.json({ ok: true });
+});
+router.post("/api/anlage/bauplan/:geschoss/entfernen", (req, res) => { if (GESCHOSS.test(req.params.geschoss)) db.deleteBauplan(req.params.geschoss); res.json({ ok: true }); });
 // Wie das Detailbild der Liveansicht für die eingetragene Anlage aussehen wird, für den Einrichtungsassistenten.
 router.get("/api/anlage/ansicht", (_req, res) => { const a = anlageStand().anlage; res.json({ ok: true, bau: a ? anlagenBau(a) : null }); });
 // Heizkurve der Wärmepumpe, wenn sie danach regelt. Der kalte Punkt gehört zum hohen Vorlauf.
@@ -57,7 +68,7 @@ router.get("/api/anlage/heizlast", (_req, res) => {
   const roh = ladeAnlage(); if (!roh?.teile.some((t) => t.art === "raum")) return void res.json({ ok: true, heizlast: null });
   const { a, quelle } = mitThermostaten(roh);
   const aussen = aussenFuerHeizlast(a); const gemessen = gemessenerVerlust();
-  const h = heizlast(a, aussen.wert), m = vorlaufMessung(); res.json({ ok: true, aussen, sollThermostat: a.gebaeude.sollThermostat === true, gemessen: gemessen && Math.round(gemessen.wk), waerme: ((w) => ({ quellen: w.quellen, ohne: w.ohne, mitWarmwasser: w.mitWarmwasser, abgelesen: !!w.ablesungen, tage: w.tage.filter((t) => t.kwh > 0).length }))(hausWaerme()), heizgrenze: gemessen?.grenze ?? null, anteile: ANTEILE, heizlast: { ...h, raeume: h.raeume.map((r) => ({ ...r, sollAus: quelle.get(r.id) })) }, flaechen: heizflaechen(a, h, aussen.wert, gemessen?.grenze != null ? { wk: gemessen.wk, grenze: gemessen.grenze } : null, heizkurve(), m), vorlauf: m && { vorlauf: m.vorlauf, spreizung: m.spreizung, abweichung: m.abweichung, durchfluss: m.durchfluss, tage: m.tage } });
+  const h = heizlast(a, aussen.wert), m = vorlaufMessung(); res.json({ ok: true, aussen, htAusweis: typeof a.gebaeude.ht === "number" && a.gebaeude.ht > 0 ? a.gebaeude.ht : null, sollThermostat: a.gebaeude.sollThermostat === true, gemessen: gemessen && Math.round(gemessen.wk), waerme: ((w) => ({ quellen: w.quellen, ohne: w.ohne, mitWarmwasser: w.mitWarmwasser, abgelesen: !!w.ablesungen, tage: w.tage.filter((t) => t.kwh > 0).length }))(hausWaerme()), heizgrenze: gemessen?.grenze ?? null, anteile: ANTEILE, heizlast: { ...h, raeume: h.raeume.map((r) => ({ ...r, sollAus: quelle.get(r.id) })) }, flaechen: heizflaechen(a, h, aussen.wert, gemessen?.grenze != null ? { wk: gemessen.wk, grenze: gemessen.grenze } : null, heizkurve(), m), vorlauf: m && { vorlauf: m.vorlauf, spreizung: m.spreizung, abweichung: m.abweichung, durchfluss: m.durchfluss, tage: m.tage } });
 });
 // Gemessene Raumtemperaturen an den kältesten Tagen. Die Auswertung liest viele Werte, deshalb gilt sie eine Stunde.
 let kalt: { schluessel: string; ab: number; k: KalteTage } | null = null;
@@ -72,7 +83,7 @@ router.get("/api/anlage/kalte-tage", (_req, res) => {
 router.get("/api/anlage/live", (req, res) => {
   const a = ladeAnlage(); if (!a?.bestaetigt) return void res.json({ ok: true, anlage: null });
   const l = anlageLive(a); if (!hat(rechteVon(req), "standort")) for (const t of a.teile) if (t.art === "fahrzeug") delete l.teile[t.id]; // wie bei den übrigen Fahrzeugdaten
-  res.json({ ok: true, anlage: { ...a, plan: undefined, verworfen: [], teile: a.teile.map(({ quellen: _q, ...t }) => t) }, ...l });
+  res.json({ ok: true, anlage: { ...a, plan: undefined, verworfen: [], teile: a.teile.map(({ quellen: _q, extern: _e, ...t }) => t) }, ...l });
 });
 router.post("/api/anlage", (req, res) => {
   const a = req.body?.anlage; if (!a || !Array.isArray(a.teile)) return void res.status(400).json({ ok: false, error: "Es fehlt das Anlagenmodell." });

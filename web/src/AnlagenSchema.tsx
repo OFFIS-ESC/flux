@@ -60,6 +60,11 @@ export function Zeichnung({ b, titel, live, a, art, gewaehlt, onWahl }: { b: Bil
   );
 }
 
+// Unter den Eingaben. Am Handy füllt das Schema den ganzen Bildschirm, dort erscheint es erst auf Wunsch.
+export function SchemaKlapp(p: { a: Anlage; gewaehlt?: string | null; onWahl?: (id: string) => void }) {
+  const [zeig, setZeig] = useState(() => !window.matchMedia("(max-width: 700px)").matches);
+  return zeig ? <AnlagenSchema {...p} /> : <button type="button" className="ui-btn an-schemaknopf" onClick={() => setZeig(true)}>Schema ansehen</button>;
+}
 export function AnlagenSchema({ a, gewaehlt, onWahl }: { a: Anlage; gewaehlt?: string | null; onWahl?: (id: string) => void }) {
   const [v, setV] = useState<"waerme" | "strom">("waerme"), w = useMemo(() => waermeBild(a), [a]), s = useMemo(() => stromBild(a), [a]);
   const art = v === "waerme" && !w.knoten.length && s.knoten.length ? "strom" : v === "strom" && !s.knoten.length && w.knoten.length ? "waerme" : v, b = art === "waerme" ? w : s;

@@ -29,6 +29,7 @@ export {
   persistAnomalie, loadAnomalieHistorie, persistAnomalieFeedback, loadAnomalieFeedback, updateAnomalieFeedback,
 } from "./db/anomalien.js";
 export { loadSinks, saveSinks } from "./db/senken.js";
+export { loadBauplan, saveBauplan, deleteBauplan } from "./db/bauplan.js";
 export {
   getReset, setReset, getDayReset, setDayReset, getLastDailyTrigger, setLastDailyTrigger, getNamedMarker,
   setNamedMarker, getRuleActiveState, setRuleActiveState, getInitDone, setInitDone,

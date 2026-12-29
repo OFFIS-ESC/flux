@@ -8,6 +8,8 @@ import { Umschalter } from "./ui/Bausteine";
 import { DatumFeld, Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 
 // Eingaben zum Anlagenmodell: Ankreuzen, Bilder für den Speicher und das Formular eines Bausteins.
+// Ein Teil des Formulars zum Aufklappen. Zugeklappt sagt die Zeile, was schon eingetragen ist.
+export const Abschnitt = ({ titel, zusatz, children }: { titel: string; zusatz?: ReactNode; children: ReactNode }) => <details className="qu-mehr an-abschnitt"><summary><span>{titel}</span>{zusatz && <span className="ui-neben">{zusatz}</span>}</summary>{children}</details>;
 export type Setze = (f: (a: Anlage) => Anlage) => void;
 
 // „Weiß ich nicht“ ist eine Antwort, leer heißt noch nicht beantwortet.
@@ -81,7 +83,7 @@ const EINBAU: Teil["art"][] = ["heizstab", "speicher"], STROM: Teil["art"][] = [
 function Beheizt({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze }) {
   const l = aktiv(a).filter((x) => ARTEN[x.art].ziele.includes("raum")); if (!l.length) return null;
   const um = (x: Teil, an: boolean) => setze((n) => aendere(n, x.id, { ziele: an ? [...(x.art === "lueftung" ? x.ziele : x.ziele.filter((z) => z.zu !== RAEUME)), { zu: t.id }] : x.ziele.filter((z) => z.zu !== t.id) }));
-  return (<><h4 className="ui-zwischentitel">Wer heizt, kühlt oder lüftet diesen Raum?</h4>{l.map((x) => <div key={x.id} className="an-ziel"><Haken an={x.ziele.some((z) => z.zu === t.id)} label={x.name} onChange={(an) => um(x, an)} /></div>)}</>);
+  return (<Abschnitt titel="Wer heizt, kühlt oder lüftet diesen Raum?" zusatz={l.filter((x) => x.ziele.some((z) => z.zu === t.id)).map((x) => x.name).join(", ") || "noch niemand"}>{l.map((x) => <div key={x.id} className="an-ziel"><Haken an={x.ziele.some((z) => z.zu === t.id)} label={x.name} onChange={(an) => um(x, an)} /></div>)}</Abschnitt>);
 }
 // Ein Zwischenzähler misst Geräte, die am Hausnetz hängen. Gespeichert wird das beim Gerät, wie unter „Strom wird gezählt von“.
 function GezaehlteGeraete({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze }) {

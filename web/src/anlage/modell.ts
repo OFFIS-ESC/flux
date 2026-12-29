@@ -31,6 +31,7 @@ export interface Teil {
   straenge?: Strang[];                                                   // nur bei der PV-Anlage. Gespeichert werden sie bei der Prognose, siehe pvStraenge.ts
   flaechen?: Flaeche[];                                                  // nur beim Raum: Wände, Dach, Boden nach außen. Fehlt = nicht erfasst, leer = keine
   heizflaechen?: Heizflaeche[];                                          // nur beim Raum: Fußbodenheizung, Heizkörper …
+  extern?: string[];                                                     // nur beim Raum: So heißt er in anderen Systemen, als „System|Name“. Vom Nutzer zugeordnet
   fuehler?: string[];                                                    // nur beim Raum: Thermostate und Fühler der Zentralen
   eingebautIn?: string; hinter?: string;                                 // im Innengerät von …, elektrisch hinter Zähler …
   abgeleitet?: boolean; quellen?: string[];                              // aus vorhandenen Quellen vorgeschlagen, noch nicht bestätigt
@@ -111,7 +112,7 @@ export const HEIZFLAECHEN: Record<HeizflaechenArt, { l: string; felder: Feld[] }
   fussboden: { l: "Fußbodenheizung", felder: [...ROHR, wahl("belag", "Bodenbelag", [["fliesen", "Fliesen oder Stein"], ["parkett", "Parkett oder Holz"], ["laminat", "Laminat oder Vinyl"], ["teppich", "Teppich"]])] },
   heizkoerper: { l: "Heizkörper", felder: [wahl("bauart", "Bauart", [["platten", "Plattenheizkörper"], ["glieder", "Gliederheizkörper"], ["bad", "Badheizkörper"], ["konvektor", "Konvektor"]]),
     wahl("typ", "Typ", [["10", "Typ 10"], ["11", "Typ 11"], ["20", "Typ 20"], ["21", "Typ 21"], ["22", "Typ 22"], ["33", "Typ 33"]], { hinweis: "erste Ziffer: Zahl der Platten, zweite: Zahl der Lamellenbleche", wenn: (w) => w.bauart === "platten" }),
-    zahl("glieder", "Glieder", "", { wenn: (w) => w.bauart === "glieder" }), zahl("breite", "Breite", "cm"), zahl("hoehe", "Höhe", "cm"), LEISTUNG, zahl("anzahl", "Gleiche im Raum", "", { hinweis: "leer heißt einer" })] },
+    zahl("glieder", "Glieder", "", { wenn: (w) => w.bauart === "glieder" }), zahl("hoehe", "Höhe", "cm"), zahl("breite", "Länge", "cm", { hinweis: "Breite an der Wand" }), zahl("tiefe", "Tiefe", "cm", { hinweis: "von vorn nach hinten, üblich sind 11, 16 oder 22", wenn: (w) => w.bauart === "glieder" }), LEISTUNG, zahl("anzahl", "Gleiche im Raum", "", { hinweis: "leer heißt einer" })] },
   wand: { l: "Wandheizung", felder: ROHR }, decke: { l: "Deckenheizung", felder: ROHR }, konvektor: { l: "Gebläsekonvektor", felder: [LEISTUNG] },
 };
 export const strangKwp = (l: Strang[]): number => Math.round(l.reduce((n, s) => n + (s.moduleCount * s.moduleWp) / 1000, 0) * 1000) / 1000;
@@ -130,7 +131,10 @@ export const GEBAEUDE: Feld[] = [
   zahl("vollgeschosse", "Vollgeschosse", ""), wahl("keller", "Keller", [["keiner", "keiner"], ["kalt", "unbeheizt"], ["warm", "beheizt"]]), wahl("dach", "Dachgeschoss", [["kalt", "unbeheizt"], ["warm", "ausgebaut und beheizt"], ["flach", "Flachdach"]]),
   wahl("standard", "Energetischer Standard", [["vor1979", "vor 1979"], ["bis1995", "1979 bis 1995"], ["bis2009", "1996 bis 2009"], ["ab2009", "ab 2009"], ["effizienz", "Effizienzhaus 55 oder besser"], ["saniert", "Altbau, energetisch saniert"]]),
   zahl("flaeche", "Beheizte Fläche", "m²"), zahl("personen", "Personen", ""), zahl("fenster_sued", "Fensterfläche nach Süden", "m²"), zahl("fenster_ostwest", "Fensterfläche nach Osten und Westen", "m²"),
-  zahl("n50", "Luftdichtheit (n50)", "1/h", { hinweis: "vom Blower-Door-Test, sonst leer lassen" }), ja("sollThermostat", "Raumtemperatur von den Thermostaten", { hinweis: "für die Heizlast, Räume ohne Thermostat nehmen den Wert daneben" }), zahl("soll", "Raumtemperatur für die Heizlast", "°C", { hinweis: "gilt für alle Räume, leer heißt nach Norm 20 °C und im Bad 24 °C" }), zahl("drehung", "Drehung des Hauses", "°", { min: -180, hinweis: "im Uhrzeigersinn, wenn die Südwand nicht genau nach Süden zeigt" }), zahl("normaussen", "Normaußentemperatur", "°C", { min: -40 })];
+  zahl("n50", "Luftdichtheit (n50)", "1/h", { hinweis: "vom Blower-Door-Test, sonst leer lassen" }), ja("sollThermostat", "Raumtemperatur von den Thermostaten", { hinweis: "für die Heizlast, Räume ohne Thermostat nehmen den Wert daneben" }), zahl("soll", "Raumtemperatur für die Heizlast", "°C", { hinweis: "gilt für alle Räume, leer heißt nach Norm 20 °C und im Bad 24 °C" }), zahl("drehung", "Drehung des Hauses", "°", { min: -180, hinweis: "im Uhrzeigersinn, wenn die Südwand nicht genau nach Süden zeigt" }), zahl("normaussen", "Normaußentemperatur", "°C", { min: -40 }),
+  // Aus dem Energieausweis. Abgefragt werden sie zusammen in einer eigenen Karte.
+  wahl("ausweis", "Art des Energieausweises", [["bedarf", "Bedarfsausweis"], ["verbrauch", "Verbrauchsausweis"]]), zahl("nutzflaeche", "Gebäudenutzfläche", "m²"), zahl("endenergie", "Endenergie", "kWh/(m²a)"), zahl("ht", "Transmissionswärmeverlust H′T", "W/(m²K)")];
+export const AUSWEIS = ["ausweis", "nutzflaeche", "endenergie", "ht"];
 export const HOEHEN: Record<string, string> = { unten: "unten", mitte: "Mitte", oben: "oben" };
 export const ANSCHLUSS: Record<Anschluss["typ"], string> = { wendel: "Wärmetauscher", direkt: "Direkter Anschluss", schicht: "Schichtlader", extern: "Externer Wärmetauscher" };
 
@@ -266,6 +270,23 @@ export function raumDazu(a: Anlage, name: string, fuehler: string[] = []): Anlag
   return k.length === 1 ? aendere(m, k[0].id, { ziele: [...k[0].ziele, { zu: n.id }] }) : m;
 }
 
+// Ein Raum aus einem anderen System, etwa Home Assistant oder Homematic. Dort darf er anders heißen als in FLUX.
+export interface ExternerRaum { system: string; systemName: string; name: string; geschoss?: string; geraete: string[]; ist: number | null; soll: number | null; ventil: number | null }
+export const externKey = (r: Pick<ExternerRaum, "system" | "name">): string => `${r.system}|${r.name}`;
+export const gehoertExtern = (a: Anlage, r: ExternerRaum): Teil | undefined => { const l = a.teile.filter((t) => t.art === "raum"); return l.find((t) => t.extern?.includes(externKey(r))) ?? l.find((t) => r.geraete.some((g) => t.fuehler?.includes(g))); };
+const raumWeg = (r: ExternerRaum) => `raum:${externKey(r)}`;
+export const externVerworfen = (a: Anlage, r: ExternerRaum): boolean => a.verworfen.includes(raumWeg(r));
+// Zuordnung des Nutzers eintragen. ziel: Raum in FLUX, "neu" oder "weg". Gleichnamige neue Räume aus zwei Systemen werden einer.
+export function ordneRaumZu(a: Anlage, r: ExternerRaum, ziel: string): Anlage {
+  if (ziel === "weg") return { ...a, verworfen: [...new Set([...a.verworfen, raumWeg(r)])] };
+  let n: Anlage = { ...a, verworfen: a.verworfen.filter((x) => x !== raumWeg(r)) }; const gleich = n.teile.find((t) => t.art === "raum" && t.name.toLowerCase() === r.name.toLowerCase());
+  if (ziel === "neu" && !gleich) n = raumDazu(n, r.name); const id = ziel === "neu" ? (gleich ?? n.teile.at(-1)!).id : ziel, t = n.teile.find((x) => x.id === id && x.art === "raum"); if (!t) return a;
+  return aendere(n, id, { extern: [...new Set([...(t.extern ?? []), externKey(r)])], fuehler: [...new Set([...(t.fuehler ?? []), ...r.geraete])].slice(0, 12), ...(t.werte.geschoss == null && r.geschoss ? { werte: { ...t.werte, geschoss: r.geschoss } } : {}) });
+}
+export function loeseRaum(a: Anlage, r: ExternerRaum): Anlage { const t = gehoertExtern(a, r); return t ? aendere(a, t.id, { extern: (t.extern ?? []).filter((x) => x !== externKey(r)), fuehler: (t.fuehler ?? []).filter((g) => !r.geraete.includes(g)) }) : a; }
+// Wie heißt der Raum eines anderen Systems in FLUX? Ohne Zuordnung bleibt sein Name.
+export const fluxRaum = (a: Anlage | null, system: string, name: string): string => a?.teile.find((t) => t.art === "raum" && t.extern?.includes(`${system}|${name}`))?.name ?? name;
+
 // Bilder zur Speicherauswahl. Jedes steht für Anschlüsse, die sich danach einzeln ändern lassen.
 export interface SpeicherBild { v: string; l: string; werte: Record<string, Wert>; anschluesse: Array<Omit<Anschluss, "id">> }
 export const SPEICHERBILDER: SpeicherBild[] = [
@@ -310,7 +331,7 @@ export function lesAnlage(roh: unknown): Anlage {
     if (!t || typeof t !== "object" || !Object.hasOwn(ARTEN, String(t.art)) || !ID.test(String(t.id)) || t.id === RAEUME || ids.has(t.id)) continue; ids.add(t.id);
     const art = t.art as Art, an = art === "speicher" && Array.isArray(t.anschluesse) ? (t.anschluesse as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(ANSCHLUSS, String(x.typ)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, typ: x.typ, ...(Object.hasOwn(HOEHEN, String(x.hoehe)) ? { hoehe: x.hoehe } : {}) }) as Anschluss) : undefined;
     teile.push({ id: t.id, art, name: txt(t.name) || ARTEN[art].l, status: ["betrieb", "geplant", "stillgelegt"].includes(t.status) ? t.status : "betrieb", werte: lies(ARTEN[art].felder, t.werte), ziele: Array.isArray(t.ziele) ? t.ziele.slice(0, 60) : [],
-      ...(TAG.test(t.seit) ? { seit: t.seit } : {}), ...(TAG.test(t.bis) ? { bis: t.bis } : {}), ...(txt(t.raum) ? { raum: txt(t.raum) } : {}), ...(txt(t.haushalt) ? { haushalt: txt(t.haushalt) } : {}), ...(an ? { anschluesse: an } : {}), ...(art === "pv" && Array.isArray(t.straenge) ? { straenge: liesStraenge(t.straenge) } : {}), ...(art === "raum" && Array.isArray(t.flaechen) ? { flaechen: liesFlaechen(t.flaechen, aufbauten) } : {}), ...(art === "raum" && Array.isArray(t.heizflaechen) ? { heizflaechen: (t.heizflaechen as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(HEIZFLAECHEN, String(x.art)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, art: x.art, werte: lies(HEIZFLAECHEN[x.art as HeizflaechenArt].felder, x.werte) }) as Heizflaeche) } : {}), ...(art === "raum" && Array.isArray(t.fuehler) ? { fuehler: [...new Set((t.fuehler as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 300))].slice(0, 12) } : {}),
+      ...(TAG.test(t.seit) ? { seit: t.seit } : {}), ...(TAG.test(t.bis) ? { bis: t.bis } : {}), ...(txt(t.raum) ? { raum: txt(t.raum) } : {}), ...(txt(t.haushalt) ? { haushalt: txt(t.haushalt) } : {}), ...(an ? { anschluesse: an } : {}), ...(art === "pv" && Array.isArray(t.straenge) ? { straenge: liesStraenge(t.straenge) } : {}), ...(art === "raum" && Array.isArray(t.flaechen) ? { flaechen: liesFlaechen(t.flaechen, aufbauten) } : {}), ...(art === "raum" && Array.isArray(t.heizflaechen) ? { heizflaechen: (t.heizflaechen as any[]).slice(0, 12).filter((x, i, l) => x && ID.test(String(x.id)) && Object.hasOwn(HEIZFLAECHEN, String(x.art)) && l.findIndex((y) => y?.id === x.id) === i).map((x) => ({ id: x.id, art: x.art, werte: lies(HEIZFLAECHEN[x.art as HeizflaechenArt].felder, x.werte) }) as Heizflaeche) } : {}), ...(art === "raum" && Array.isArray(t.extern) && t.extern.length ? { extern: [...new Set((t.extern as unknown[]).filter((x): x is string => typeof x === "string" && x.includes("|") && x.length <= 200))].slice(0, 20) } : {}), ...(art === "raum" && Array.isArray(t.fuehler) ? { fuehler: [...new Set((t.fuehler as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 300))].slice(0, 12) } : {}),
       ...(typeof t.eingebautIn === "string" ? { eingebautIn: t.eingebautIn } : {}), ...(typeof t.hinter === "string" ? { hinter: t.hinter } : {}), ...(t.abgeleitet === true ? { abgeleitet: true } : {}), ...(Array.isArray(t.quellen) ? { quellen: t.quellen.filter((q: unknown) => typeof q === "string").slice(0, 50) } : {}) });
   }
   const da = new Map(teile.map((t) => [t.id, t]));

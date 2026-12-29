@@ -218,7 +218,8 @@ export function HilfeApiPage() {
         title="Konfiguration & Quellen"
         note="Konfigurierte Geräte, Regeln und Programmstruktur (nur lesend)."
         eps={[
-          { path: "/api/anlage/fuehler", desc: "Thermostate und Fühler, die sich Räumen zuordnen lassen. „raeume“ enthält Vorschläge aus Raumliste und Zentralen mit aktuellen Werten." },
+          { path: "/api/anlage/fuehler", desc: "Thermostate und Fühler, die sich Räumen zuordnen lassen. „raeume“ enthält Vorschläge aus Raumliste und Zentralen mit aktuellen Werten, „extern“ die Räume anderer Systeme unter ihrem dortigen Namen." },
+          { path: "/api/anlage/bauplan/:geschoss", desc: "Bauplan eines Geschosses als Bild (keller, eg, og1 bis og3, dach)." },
           { path: "/api/anlage/live", desc: "Bestätigte Anlage mit dem aktuellen Zustand jedes Geräts, für die Schemata. „an“ ist null, wenn FLUX es nicht weiß." },
           { path: "/api/anlage/heizlast", desc: "Heizlast je Raum aus der Gebäudehülle: Verlustwert, Leistung am kältesten Tag, fehlende Angaben, nötige Vorlauftemperatur und Durchfluss je Raum („flaechen“), gemessener Vorlauf der Wärmepumpe („vorlauf“), dazu die verwendete Außentemperatur und der gemessene Verlustwert aus der Heizwärme aller Erzeuger („waerme“ nennt sie). „sollAus“ sagt, woher die Raumtemperatur kommt: raum, thermostat, haus oder norm." },
           { path: "/api/anlage/kalte-tage", desc: "Gemessene Raumtemperaturen an den kältesten Tagen der letzten 180 Tage, dazu die Wärmebilanz dieser Tage („bilanz“) mit dem Beitrag der Sonne." },
@@ -331,6 +332,8 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/waermepumpe/kpi/backfill", desc: "Fehlende WP-KPI-Tagessätze vorberechnen (Beschleunigung langer Auswertungen)." },
           { method: "POST", path: "/api/heishamon/safe", desc: "Not-Aus: WP auf sicheren Normalzustand setzen, Fahrplan deaktivieren." },
           { method: "POST", path: "/api/history/rebuild", desc: "Tagesbilanz aus Viertelstundenwerten neu aufbauen (Body: date? YYYY-MM-DD; ohne date alle Tage). Für Korrekturen nach gestörtem Tageswechsel." },
+          { method: "POST", path: "/api/anlage/bauplan/:geschoss", desc: "Bauplan speichern: „daten“ mit einem JPEG-, PNG- oder WebP-Bild in Base64, höchstens 12 MB." },
+          { method: "POST", path: "/api/anlage/bauplan/:geschoss/entfernen", desc: "Bauplan eines Geschosses entfernen." },
           { method: "POST", path: "/api/anlage", desc: "Anlagenmodell speichern (als Ganzes)." },
           { method: "POST", path: "/api/sources", desc: "Quellenliste speichern (anlegen/ändern/löschen über die komplette Liste)." },
           { method: "POST", path: "/api/sources/werte", desc: "Alle Zahlen einer Adresse lesen, die JSON liefert (url), um den passenden Messwert auszuwählen." },

@@ -6,7 +6,7 @@
 import { getAllHubSubDevices, type HubSubDevice } from "./ccu.js";
 import { getAllAirStates } from "./airsensor.js";
 import { bestaetigt } from "./anlage/stand.js";
-import { aktiv as aktiveTeile } from "./anlage/modell.js";
+import { aktiv as aktiveTeile, type ExternerRaum } from "./anlage/modell.js";
 import * as db from "./db.js";
 import { getAllHueSubDevices } from "./hue.js";
 import { getAllAcStates } from "./mitsubishiac.js";
@@ -68,6 +68,15 @@ export function raumVorschlaege(): RaumVorschlag[] {
   const m = new Map<string, { name: string; g: RaumGeraet[] }>(); for (const n of db.loadRooms()) if (n.trim()) m.set(n.trim().toLowerCase(), { name: n.trim(), g: [] });
   for (const g of raumGeraete()) { if (g.aussen || !g.raum || !(g.ist.length || g.regelt || g.ventil.length) || (g.raum === g.name && !g.regelt)) continue; const k = g.raum.toLowerCase(), x = m.get(k) ?? { name: g.raum, g: [] }; m.set(k, x); x.g.push(g); }
   return [...m.values()].map(({ name, g }) => ({ name, geraete: g.map((x) => x.id), ...fasse(g) }));
+}
+// Räume aller anderen Systeme, jeder unter dem Namen, den er dort hat. Der Nutzer ordnet sie den Räumen in FLUX zu.
+// Alles aus Home Assistant zählt als ein System, denn dort gibt es nur eine Liste von Bereichen.
+export function externeRaeume(bereiche: Array<{ name: string; geschoss?: string }> = [], quellen = getSources(), geraete = raumGeraete()): ExternerRaum[] {
+  const von = new Map(quellen.map((s) => [s.id, s])), m = new Map<string, { system: string; systemName: string; name: string; geschoss?: string; g: RaumGeraet[] }>();
+  for (const b of bereiche) if (b.name.trim()) m.set(`ha|${b.name.trim()}`, { system: "ha", systemName: "Home Assistant", ...b, name: b.name.trim(), g: [] });
+  for (const g of geraete) { if (g.aussen || !g.raum || !(g.ist.length || g.regelt || g.ventil.length) || (g.raum === g.name && !g.regelt)) continue; const id = g.id.slice(0, g.id.indexOf("|")), s = von.get(id); if (!s || (g.nebenbei && s.role !== "hueBridge" && s.connection !== "homeassistant")) continue;
+    const ha = s.connection === "homeassistant", system = ha ? "ha" : id, k = `${system}|${g.raum}`, x = m.get(k) ?? { system, systemName: ha ? "Home Assistant" : s.label, name: g.raum, g: [] }; m.set(k, x); x.g.push(g); }
+  return [...m.values()].map(({ g, ...x }) => ({ ...x, geraete: g.map((y) => y.id), ...fasse(g) })).sort((a, b) => a.systemName.localeCompare(b.systemName, "de") || a.name.localeCompare(b.name, "de"));
 }
 // Die CCU3 meldet die Öffnung von 0 bis 1, alle anderen in Prozent.
 const ventilProzent = (d: HubSubDevice) => Math.min(100, Math.max(0, Number(d.wert) * (d.einheit === "%" ? 1 : 100)));
