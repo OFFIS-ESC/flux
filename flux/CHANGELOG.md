@@ -1,3 +1,7 @@
+## 810
+
+- Nach einem Update lädt sich eine offene Seite auf jedem Gerät selbst neu, auch auf dem Handy nach dem Ruhezustand und ohne Verwalterrechte. Bisher konnte die alte Oberfläche stehen bleiben. Angefangene Eingaben gehen dabei nicht verloren
+
 ## 809
 
 - Heizlast: Jeder Raum zeigt unter „Reichen die Heizflächen?“ den ganzen Rechenweg mit seinen Zahlen: Fläche, Bodenbelag und Verlegeabstand, daraus die Wärmeabgabe, dann Vorlauf, Rücklauf und Wassermenge
@@ -58,13 +62,4 @@
 - Handbuch, Hilfe und Funktionsübersicht auf dem aktuellen Stand, mit einer Liste der Dienste, die FLUX im Internet abruft
 - API-Endpunkte vollständig beschrieben, auch Anmeldung und Updates
 - Störungsmeldungen verweisen auf die Seite „Quellen“ statt auf „Verbindungen“
-
-## 800
-
-- Heizlast: Neue Karte „Was das Haus warm hält“. Sie zeigt für die kältesten Tage, wie viel Heizung, Haushaltsstrom, Menschen und Sonne zum berechneten Wärmeverlust beitragen
-- Der gemessene Verlustwert des Hauses stützt sich auf Tage unter 8 °C. Milde Tage haben ihn bisher zu klein gemacht
-- Der Vorlaufbedarf „nach Messung“ berücksichtigt, dass Menschen, Geräte und Sonne mitheizen
-- Durchflüsse sind als berechnete Mindestmenge gekennzeichnet, daneben steht der gemessene Durchfluss. Sind die Räume gleich warm, rät FLUX nicht mehr zum Abgleich
-- Die eingetragene Luftmenge der Lüftungsanlage geht in die Heizlast ein
-- Menü bearbeiten: Seiten, die nur auf deinen Wunsch im Menü stehen, sind gekennzeichnet
 
