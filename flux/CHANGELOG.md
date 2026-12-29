@@ -1,3 +1,7 @@
+## 816
+
+- Grundriss: Räume lassen sich frei drehen, zum Beispiel eine schräg stehende Garage, am runden Pfeil im Plan oder mit einer Gradzahl. Bisher ging es nur in 90-Grad-Schritten. Wandlängen, Ecken und „Teilen“ folgen der schrägen Lage, die Himmelsrichtung der Außenwände stimmt
+
 ## 815
 
 - Grundriss: „Geschoss ausrichten“ verschiebt alle Räume eines Geschosses samt Bauplan, auf Wunsch automatisch. Im untersten Geschoss siehst du das darüber gestrichelt
@@ -50,11 +54,4 @@
 - Heizlast: „Reichen die Heizflächen?“ beginnt mit der Antwort in Worten und stellt je Raum den Wärmebedarf dem gegenüber, was die Heizfläche beim Vorlauf der Heizung abgibt
 - Heizlast: Gerechnet wird mit der gemessenen Spreizung der Wärmepumpe statt mit festen 5 K. Diese gelten nur noch, solange Messwerte fehlen
 - Heizlast: „Deine Heizung“ zeigt den tatsächlichen Vorlauf ohne Umrechnung
-
-## 806
-
-- Heizlast: Der gemessene Verlustwert und die Heizgrenze kommen jetzt von jeder Heizung mit Messwerten, auch Gas, Öl, Pellets, Holz, Fernwärme und elektrischer Direktheizung. Mehrere Heizungen werden addiert
-- Heizlast: Bei Ablesungen von Hand zählen die Zeiträume dazwischen
-- Heizlast: „Womit gerechnet wird“ nennt die Herkunft der Heizwärme und Geräte, die ohne Messwerte mitheizen
-- Kälteste Tage und Wärmebilanz funktionieren auch ohne eigenen Außenfühler, dann mit den Wetterdaten
 
