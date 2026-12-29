@@ -19,7 +19,7 @@ const FOLGE = ["keller", "eg", "og1", "og2", "og3", "dach"], ID = /^[\w-]{1,80}$
 const NAH = 0.45, SCHRITT = 0.05, RASTER = 0.1, LUECKE = 0.3, KLEIN = 0.3; // m: so weit darf der Nachbarraum weg sein, Abtastung von Wänden und Flächen, Wände zwischen Räumen, kleinere Flächen zählen nicht (m²)
 export function liesPlan(p: any, raeume: Set<string>): Plan | undefined {
   if (!p || typeof p !== "object" || !Array.isArray(p.stockwerke)) return undefined; const z = (v: unknown, a: number, b: number) => typeof v === "number" && Number.isFinite(v) && v >= a && v <= b, da = new Set<string>();
-  const stockwerke = p.stockwerke.filter((s: any) => FOLGE.includes(s?.geschoss)).slice(0, 6).map((s: any): Stock => ({ geschoss: s.geschoss, raeume: (Array.isArray(s.raeume) ? s.raeume : []).slice(0, 60).filter((r: any) => ID.test(String(r?.raum)) && raeume.has(r.raum) && !da.has(r.raum) && Array.isArray(r.punkte) && r.punkte.length >= 3 && r.punkte.length <= 40 && r.punkte.every((q: any) => Array.isArray(q) && z(q[0], -200, 200) && z(q[1], -200, 200)) && (da.add(r.raum), true)).map((r: any) => ({ raum: r.raum, punkte: r.punkte.map((q: any) => [rund(q[0]), rund(q[1])] as Punkt) })) })).filter((s: Stock, i: number, l: Stock[]) => l.findIndex((x) => x.geschoss === s.geschoss) === i);
+  const stockwerke = p.stockwerke.filter((s: any) => FOLGE.includes(s?.geschoss)).slice(0, 6).map((s: any): Stock => ({ geschoss: s.geschoss, raeume: (Array.isArray(s.raeume) ? s.raeume : []).slice(0, 60).filter((r: any) => ID.test(String(r?.raum)) && raeume.has(r.raum) && !da.has(r.raum) && Array.isArray(r.punkte) && r.punkte.length >= 3 && r.punkte.length <= 40 && r.punkte.every((q: any) => Array.isArray(q) && z(q[0], -200, 200) && z(q[1], -200, 200)) && (da.add(r.raum), true)).map((r: any) => ({ raum: r.raum, punkte: r.punkte.map((q: any) => [rund(q[0], 3), rund(q[1], 3)] as Punkt) })) })).filter((s: Stock, i: number, l: Stock[]) => l.findIndex((x) => x.geschoss === s.geschoss) === i);
   const bilder = Object.fromEntries(FOLGE.flatMap((g) => { const x = p.bilder?.[g]; return x && z(x.x, -500, 500) && z(x.y, -500, 500) && z(x.b, 0.5, 500) && z(x.v, 0.05, 20) ? [[g, { x: rund(x.x, 3), y: rund(x.y, 3), b: rund(x.b, 3), v: rund(x.v, 4), dreh: z(x.dreh, -360, 360) ? x.dreh : 0, am: z(x.am, 0, 1e14) ? x.am : 0 }]] : []; }));
   return { nord: z(p.nord, -360, 360) ? ((p.nord % 360) + 360) % 360 : 0, ...(z(p.wand, 1, 100) ? { wand: p.wand } : {}), stockwerke, ...(Object.keys(bilder).length ? { bilder } : {}) };
 }
@@ -39,15 +39,30 @@ export function rahmen(l: Punkt[][]): { x: number; y: number; b: number; h: numb
 // Maßstab setzen: Aus zwei Punkten und ihrer wahren Entfernung folgt die neue Größe des Bildes. Der erste Punkt bleibt, wo er ist.
 export function skaliere(bild: PlanBild, p: Punkt, q: Punkt, meter: number): PlanBild { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 0.01 || !(meter > 0)) return bild; const f = meter / l; return { ...bild, x: rund(p[0] + (bild.x - p[0]) * f, 3), y: rund(p[1] + (bild.y - p[1]) * f, 3), b: rund(bild.b * f, 3) }; }
 export function bildRahmen(b: PlanBild): Punkt[] { const h = b.b * b.v, w = (b.dreh * Math.PI) / 180, c = Math.abs(Math.cos(w)), s = Math.abs(Math.sin(w)), dx = (b.b * c + h * s) / 2, dy = (b.b * s + h * c) / 2; return [[b.x - dx, b.y - dy], [b.x + dx, b.y + dy]]; }
-// Eine Ecke verschieben. Waagerechte und senkrechte Wände bleiben es, dafür rücken die Nachbarecken mit.
+// Schräg stehende Räume: um einen Punkt drehen, Winkel im Uhrzeigersinn.
+export function drehe(p: Punkt[], grad: number, um: Punkt = mitteVon(p)): Punkt[] { const w = (grad * Math.PI) / 180, c = Math.cos(w), s = Math.sin(w); return p.map(([x, y]) => [rund(um[0] + (x - um[0]) * c - (y - um[1]) * s, 3), rund(um[1] + (x - um[0]) * s + (y - um[1]) * c, 3)]); }
+export function mitteVon(p: Punkt[]): Punkt { const r = rahmen([p])!; return [r.x + r.b / 2, r.y + r.h / 2]; }
+const auf90 = (w: number) => { const x = ((w % 90) + 90) % 90; return x > 45 ? x - 90 : x; };
+// Wie schräg steht der Raum im Plan? Es zählt die längste Wand, von -45 bis 45 Grad.
+export function winkelVon(p: Punkt[]): number { let l = 0, w = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length], n = Math.hypot(b[0] - a[0], b[1] - a[1]); if (n > l + 0.01) { l = n; w = Math.atan2(b[1] - a[1], b[0] - a[0]) * (180 / Math.PI); } }); const x = rund(auf90(w), 1); return x === 0 ? 0 : x; }
+// Hat ein schräger Raum lauter rechte Winkel, wird er zum Bearbeiten gerade gestellt und danach zurückgedreht.
+function gerade(p: Punkt[], f: (q: Punkt[], hin: (z: Punkt) => Punkt) => Punkt[]): Punkt[] | null {
+  let l = 0, w = 0; const wi = p.map((a, i) => { const b = p[(i + 1) % p.length], n = Math.hypot(b[0] - a[0], b[1] - a[1]), x = Math.atan2(b[1] - a[1], b[0] - a[0]) * (180 / Math.PI); if (n > l) { l = n; w = auf90(x); } return [x, n]; });
+  if (Math.abs(w) < 0.05 || wi.some(([x, n]) => Math.abs(auf90(x - w)) * n > 3)) return null; const um: Punkt = [0, 0], r = (w * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r), hin = ([x, y]: Punkt): Punkt => [x * c + y * s, y * c - x * s], q = p.map(hin);
+  for (const k of [0, 1] as const) for (let i = 0; i < q.length; i++) for (let j = 0; j < i; j++) if (Math.abs(q[i][k] - q[j][k]) < 0.02) { q[i][k] = q[j][k]; break; } // Rundung ausgleichen
+  return drehe(f(q, hin), w, um);
+}
+// Eine Ecke verschieben. Waagerechte und senkrechte Wände bleiben es, dafür rücken die Nachbarecken mit. Bei schrägen Räumen gilt das entlang ihrer Wände.
 export function rueckeEcke(p: Punkt[], i: number, zu: Punkt): Punkt[] {
+  const schraeg = gerade(p, (q, hin) => rueckeEcke(q, i, hin(zu))); if (schraeg) return schraeg;
   const n = p.length, neu = p.map((q) => [...q] as Punkt), [x, y] = p[i]; neu[i] = zu;
   for (const j of [(i + n - 1) % n, (i + 1) % n]) { if (Math.abs(p[j][0] - x) < 0.005) neu[j][0] = zu[0]; else if (Math.abs(p[j][1] - y) < 0.005) neu[j][1] = zu[1]; } return neu;
 }
 export const seite = (p: Punkt[], i: number): number => { const a = p[i], b = p[(i + 1) % p.length]; return rund(Math.hypot(b[0] - a[0], b[1] - a[1])); };
-export function setzeSeite(p: Punkt[], i: number, laenge: number): Punkt[] { const a = p[i], j = (i + 1) % p.length, b = p[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return l && laenge > 0 ? rueckeEcke(p, j, [rund(a[0] + ((b[0] - a[0]) / l) * laenge), rund(a[1] + ((b[1] - a[1]) / l) * laenge)]) : p; }
+export function setzeSeite(p: Punkt[], i: number, laenge: number): Punkt[] { const a = p[i], j = (i + 1) % p.length, b = p[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return l && laenge > 0 ? rueckeEcke(p, j, [rund(a[0] + ((b[0] - a[0]) / l) * laenge, 3), rund(a[1] + ((b[1] - a[1]) / l) * laenge, 3)]) : p; }
 // Eine Wand in der Mitte teilen und die zweite Hälfte nach innen versetzen. So entsteht aus einem Rechteck ein L.
 export function teileSeite(p: Punkt[], i: number, tiefe = 0.5): Punkt[] {
+  const schraeg = gerade(p, (q) => teileSeite(q, i, tiefe)); if (schraeg) return schraeg;
   const a = p[i], j = (i + 1) % p.length, b = p[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.4) return p; const v = Math.sign(mitVorzeichen(p)) || 1, nx = (-(b[1] - a[1]) / l) * v, ny = ((b[0] - a[0]) / l) * v, m: Punkt = [rund((a[0] + b[0]) / 2), rund((a[1] + b[1]) / 2)];
   const n = rueckeEcke(p, j, [rund(b[0] + nx * tiefe), rund(b[1] + ny * tiefe)]); n[i] = [...a]; return [...n.slice(0, i + 1), m, [rund(m[0] + nx * tiefe), rund(m[1] + ny * tiefe)], ...n.slice(i + 1)];
 }
@@ -61,7 +76,7 @@ export function auswerten(plan: Plan, haus: PlanHaus): PlanErgebnis[] {
     // Was liegt hinter der Wand? Ein beheizter Raum, ein unbeheizter oder draußen.
     const hinter = (x: number, y: number, nx: number, ny: number): "innen" | "kalt" | "aussen" => { for (let d = SCHRITT; d <= NAH + 1e-9; d += SCHRITT) { const z = andere.find((o) => innen([x + nx * d, y + ny * d], o.punkte)); if (z) return kalt.has(z.raum) ? "kalt" : "innen"; } return "aussen"; };
     const kanten = p.map((a, i) => { const b = p[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ex = l ? (b[0] - a[0]) / l : 0, ey = l ? (b[1] - a[1]) / l : 0, nx = ey * v, ny = -ex * v, k = Math.max(1, Math.round(l / SCHRITT)); return { l, nx, ny, stuecke: Array.from({ length: k }, (_, j) => hinter(a[0] + ex * l * ((j + 0.5) / k), a[1] + ey * l * ((j + 0.5) / k), nx, ny)) }; });
-    kanten.forEach((k, i) => { if (!k.l) return; const winkel = (Math.atan2(k.nx, -k.ny) * 180) / Math.PI, azimut = rund((((winkel - plan.nord) % 360) + 360) % 360, 1) % 360;
+    kanten.forEach((k, i) => { if (!k.l) return; const winkel = (Math.atan2(k.nx, -k.ny) * 180) / Math.PI, azimut = rund((((winkel - plan.nord) % 360) + 360) % 360, 0) % 360;
       for (const art of ["aussen", "kalt"] as const) { let laenge = (k.stuecke.filter((x) => x === art).length / k.stuecke.length) * k.l; if (laenge < 0.2) continue; // Stücke an den Enden der Innenwände
         // Innenmaße: An jeder Hausecke kommt die Dicke der Außenwand dazu, an einspringenden Ecken geht sie ab.
         if (art === "aussen" && wand) for (const [ende, j, vor] of [[k.stuecke[0], (i + n - 1) % n, -1], [k.stuecke.at(-1), (i + 1) % n, 1]] as const) { const m = kanten[j], neben = vor < 0 ? m.stuecke.at(-1) : m.stuecke[0], ecke = (vor < 0 ? m.nx * k.ny - m.ny * k.nx : k.nx * m.ny - k.ny * m.nx) * v; if (ende === "aussen" && neben === "aussen" && Math.abs(ecke) > 0.1) laenge = Math.max(0, laenge + Math.sign(ecke) * wand); }

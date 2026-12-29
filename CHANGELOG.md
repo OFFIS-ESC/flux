@@ -2,6 +2,10 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v816
+
+- Grundriss: Räume lassen sich frei drehen, zum Beispiel eine schräg stehende Garage, am runden Pfeil im Plan oder mit einer Gradzahl. Bisher ging es nur in 90-Grad-Schritten. Wandlängen, Ecken und „Teilen“ folgen der schrägen Lage, die Himmelsrichtung der Außenwände stimmt
+
 ## v815
 
 - Grundriss: „Geschoss ausrichten“ verschiebt alle Räume eines Geschosses samt Bauplan, auf Wunsch automatisch. Im untersten Geschoss siehst du das darüber gestrichelt

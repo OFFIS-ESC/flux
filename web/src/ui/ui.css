@@ -860,6 +860,9 @@ button.an-karte { cursor: pointer; }
 .gr-plan .gr-klein { fill: var(--c-neben); font-size: .8em; }
 .gr-plan .gr-mass { stroke: var(--c-karte); paint-order: stroke; font-weight: 600; }
 .gr-ecke { cursor: grab; touch-action: none; }
+.gr-dreh { cursor: grab; touch-action: none; }
+.gr-dreh .punkt { fill: var(--c-karte); stroke: var(--c-aktiv); }
+.gr-dreh path { stroke: var(--c-aktiv); stroke-linecap: round; stroke-linejoin: round; }
 .gr-ecke .punkt { fill: var(--c-karte); stroke: var(--c-aktiv); }
 .gr-nord { position: absolute; top: 6px; right: 6px; width: 52px; height: 52px; pointer-events: none; }
 .gr-nord path { fill: var(--c-aktiv); }

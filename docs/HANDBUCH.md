@@ -672,7 +672,8 @@ im Browser verkleinert und liegt nur in deiner FLUX-Datenbank.
 
 Ohne Bauplan setzt du einen Raum in den
 Plan, tippst die Längen seiner Wände ein und ziehst ihn an seinen Platz. Wände rasten an den Nachbarn ein, mit Pfeiltasten geht es in Schritten von 5 cm. „Teilen“ knickt
-eine Wand, so entstehen L-Formen. *Norden im Plan* legt die Himmelsrichtung aller Wände fest. Bei Innenmaßen gibst du die Dicke der Außenwand an, sie
+eine Wand, so entstehen L-Formen. Schräg stehende Gebäudeteile wie eine Garage drehst du am runden Pfeil neben dem Raum oder über *Winkel im Plan*. Wandlängen, Ecken und
+„Teilen“ folgen dann der schrägen Lage. *Norden im Plan* legt die Himmelsrichtung aller Wände fest. Bei Innenmaßen gibst du die Dicke der Außenwand an, sie
 kommt an jeder Hausecke dazu.
 
 **Geschosse ausrichten:** Die Geschosse müssen im Plan übereinander liegen, sonst findet FLUX unter dem Erdgeschoss keinen Keller und nimmt Erdreich an. Liegen sie

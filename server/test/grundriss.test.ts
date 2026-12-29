@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ausrichtung, auswerten, deckung, flaecheVon, liesPlan, schildPlatz, seite, setzeSeite, teileSeite, uebernehme, type Plan, type Punkt } from "../src/anlage/grundriss.js";
+import { ausrichtung, auswerten, deckung, drehe, winkelVon, flaecheVon, liesPlan, schildPlatz, seite, setzeSeite, teileSeite, uebernehme, type Plan, type Punkt } from "../src/anlage/grundriss.js";
 import { lesAnlage } from "../src/anlage/modell.js";
 
 const q = (x: number, y: number, b: number, h: number): Punkt[] => [[x, y], [x + b, y], [x + b, y + h], [x, y + h]], nah = (x: number | undefined, y: number, d = 0.06) => assert.ok(x != null && Math.abs(x - y) <= d, `${x} statt ${y}`);
@@ -60,3 +60,10 @@ test("Geschosse ausrichten: Ein versetzter Keller findet unter das Erdgeschoss",
   assert.equal(boden(weg), "erdreich"); assert.equal(boden(weg.map((p) => p.map(([x, y]) => [x + d[0], y + d[1]] as Punkt))), "unbeheizt"); assert.equal(ausrichtung([], eg), null);
 });
 test("Geschosse ausrichten: Kleineres Obergeschoss nimmt die Lage mit fluchtenden Wänden", () => { const eg = [q(0, 0, 6, 4), q(6, 0, 4, 4), q(0, 4, 10, 5)], og = [q(20, 20, 6, 4), q(20, 24, 6, 5)], d = ausrichtung(og, eg)!; nah(d[0], -20); nah(d[1], -20); });
+test("Schräge Garage: drehen, Maß ändern und teilen, rechte Winkel bleiben", () => {
+  const g = drehe(q(0, 0, 6, 3), 23), rechts = (p: Punkt[]) => p.forEach((b, i) => { const a = p.at(i - 1)!, c = p[(i + 1) % p.length], s = (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]); assert.ok(Math.abs(s) < 0.05, `Ecke ${i}: ${s}`); });
+  assert.equal(winkelVon(g), 23); nah(flaecheVon(g), 18, 0.02); let p = setzeSeite(g, 0, 7); nah(seite(p, 0), 7, 0.011); nah(seite(p, 2), 7, 0.011); nah(seite(p, 1), 3, 0.011); rechts(p); assert.equal(winkelVon(p), 23);
+  for (let i = 0; i < 30; i++) p = setzeSeite(p, i % 4, 3 + (i % 5)); rechts(p); assert.ok(Math.abs(winkelVon(p) - 23) < 0.5, String(winkelVon(p)));
+  const l = teileSeite(g, 0); assert.equal(l.length, 6); rechts(l); nah(flaecheVon(l), 16.5, 0.05); assert.equal(winkelVon(q(0, 0, 3, 6)), 0); assert.equal(winkelVon(drehe(q(0, 0, 6, 3), -30)), -30);
+  const f = auswerten({ nord: 0, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "a", punkte: g }] }] }, haus(["a"]))[0].flaechen.filter((x) => x.art === "wand"); assert.deepEqual(f.map((x) => x.azimut).sort((x, y) => x! - y!), [23, 113, 203, 293]); nah(f.find((x) => x.azimut === 23)!.laenge, 6);
+});
