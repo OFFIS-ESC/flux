@@ -1,3 +1,10 @@
+## 811
+
+- Gesamtansicht: Ohne Energy Sharing schließen die Pfeile rechts so eng an das Kreuz an wie links, Haus, Strommast und Speicher sitzen mittig dazu. Mit Energy Sharing erscheinen die orangen Pfeile wie bisher
+- Gesamtansicht: Die Rest-Prognose steht jetzt beim Tagesertrag der PV. Ohne Warmwasserspeicher rückt die Uhrzeit an den rechten Rand
+- Wärmepumpe Auswertung: Kompressorfrequenz im Betrieb mit kleinstem, größtem und mittlerem Wert für den gewählten Zeitraum. Vergangene Tage trägt FLUX aus den aufgezeichneten Messwerten nach
+- Wärmepumpe Auswertung: Außentemperatur im Mittel und im Betrieb stehen in einer Zeile
+
 ## 810
 
 - Nach einem Update lädt sich eine offene Seite auf jedem Gerät selbst neu, auch auf dem Handy nach dem Ruhezustand und ohne Verwalterrechte. Bisher konnte die alte Oberfläche stehen bleiben. Angefangene Eingaben gehen dabei nicht verloren
@@ -55,11 +62,4 @@
 - Aufbauten: Der U-Wert lässt sich aus den Schichten des Bauteils berechnen
 - Neuer Schritt „Grundriss“: Räume je Geschoss zeichnen, FLUX ermittelt daraus Außenwände, Böden, Decken und Dach
 - Drehung des Hauses, Verschattung und g-Wert der Fenster. „Was das Haus warm hält“ zeigt damit die Sonne für sich
-
-## 801
-
-- Die Seite „Smart Meter Gateway“ verschwindet aus dem Menü, wenn ihre Quelle abgeschaltet ist
-- Handbuch, Hilfe und Funktionsübersicht auf dem aktuellen Stand, mit einer Liste der Dienste, die FLUX im Internet abruft
-- API-Endpunkte vollständig beschrieben, auch Anmeldung und Updates
-- Störungsmeldungen verweisen auf die Seite „Quellen“ statt auf „Verbindungen“
 
