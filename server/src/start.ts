@@ -47,7 +47,7 @@ import { starteUpdateSuche } from "./updates.js";
 import { behoben, erklaere, stoerung, ueberwacht } from "./stoerungen.js";
 import { pruefeUrlaub } from "./urlaub.js";
 import { APP_VERSION } from "./version.js";
-import { backfillAussenTempModus, backfillPumpeEnergie, backfillWpKpi } from "./wpkpi.js";
+import { backfillAussenTempModus, backfillKompressorHz, backfillPumpeEnergie, backfillWpKpi } from "./wpkpi.js";
 import { startWpScheduler } from "./wpScheduler.js";
 import { startWwBoost } from "./wwBoost.js";
 import { steuerWp } from "./wpGeraet.js";
@@ -262,6 +262,7 @@ export function starteDienste(): void {
       .then(() => backfillAussenTempModus()).then((r) => { if (r.aktualisiert > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `Außentemperatur-Backfill: ${r.aktualisiert} Tage ergänzt`); })
       // Danach den Heizkreispumpenverbrauch (energiePumpeKwh) für Alt-Tage nachtragen.
       .then(() => backfillPumpeEnergie()).then((r) => { if (r.aktualisiert > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `Heizkreispumpen-Backfill: ${r.aktualisiert} Tage ergänzt`); })
+      .then(() => backfillKompressorHz()).then((r) => { if (r.aktualisiert > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `Kompressorfrequenz für ${r.aktualisiert} Tage nachgetragen`); })
       .catch((e: any) => db.addLog(db.LOG_LEVELS.error, "wpkpi", `Nachberechnung der Kennzahlen abgebrochen: ${e?.message ?? e}`));
   }, 30000);
   // Verrechnung alle 5 min: die gerade abgeschlossene(n) Viertelstunde(n) aus den

@@ -205,8 +205,8 @@ export function getLatestWarmwasser(id: string | null = tankSourceId()):
 
 // --- Wärmepumpen-KPI (Tagesaggregate) ---
 const wpKpiUpsertStmt = db.prepare(
-  `INSERT INTO wp_kpi_tag (tag, kompressorH, heizH, wwH, energieKwh, energieStandbyKwh, energieHeizKwh, energieWwKwh, energieKuehlKwh, waermeKwh, waermeHeizKwh, waermeWwKwh, kaelteKwh, energiePumpeKwh, takte, abtauungen, pvKwh, pvSpeicherKwh, aussenTempTag, aussenTempBetrieb, aussenTempHeiz, aussenTempWw, endKompLief, endAbtau)
-   VALUES (@tag, @kompressorH, @heizH, @wwH, @energieKwh, @energieStandbyKwh, @energieHeizKwh, @energieWwKwh, @energieKuehlKwh, @waermeKwh, @waermeHeizKwh, @waermeWwKwh, @kaelteKwh, @energiePumpeKwh, @takte, @abtauungen, @pvKwh, @pvSpeicherKwh, @aussenTempTag, @aussenTempBetrieb, @aussenTempHeiz, @aussenTempWw, @endKompLief, @endAbtau)
+  `INSERT INTO wp_kpi_tag (tag, kompressorH, heizH, wwH, energieKwh, energieStandbyKwh, energieHeizKwh, energieWwKwh, energieKuehlKwh, waermeKwh, waermeHeizKwh, waermeWwKwh, kaelteKwh, energiePumpeKwh, takte, abtauungen, pvKwh, pvSpeicherKwh, aussenTempTag, aussenTempBetrieb, aussenTempHeiz, aussenTempWw, endKompLief, endAbtau, kompHzMin, kompHzMax, kompHzMittel)
+   VALUES (@tag, @kompressorH, @heizH, @wwH, @energieKwh, @energieStandbyKwh, @energieHeizKwh, @energieWwKwh, @energieKuehlKwh, @waermeKwh, @waermeHeizKwh, @waermeWwKwh, @kaelteKwh, @energiePumpeKwh, @takte, @abtauungen, @pvKwh, @pvSpeicherKwh, @aussenTempTag, @aussenTempBetrieb, @aussenTempHeiz, @aussenTempWw, @endKompLief, @endAbtau, @kompHzMin, @kompHzMax, @kompHzMittel)
    ON CONFLICT(tag) DO UPDATE SET
      kompressorH=excluded.kompressorH, heizH=excluded.heizH, wwH=excluded.wwH,
      energieKwh=excluded.energieKwh, energieStandbyKwh=excluded.energieStandbyKwh,
@@ -214,19 +214,28 @@ const wpKpiUpsertStmt = db.prepare(
      waermeKwh=excluded.waermeKwh, waermeHeizKwh=excluded.waermeHeizKwh, waermeWwKwh=excluded.waermeWwKwh, kaelteKwh=excluded.kaelteKwh,
      energiePumpeKwh=excluded.energiePumpeKwh,
      takte=excluded.takte, abtauungen=excluded.abtauungen,
-     pvKwh=excluded.pvKwh, pvSpeicherKwh=excluded.pvSpeicherKwh, aussenTempTag=excluded.aussenTempTag, aussenTempBetrieb=excluded.aussenTempBetrieb, aussenTempHeiz=excluded.aussenTempHeiz, aussenTempWw=excluded.aussenTempWw, endKompLief=excluded.endKompLief, endAbtau=excluded.endAbtau`
+     pvKwh=excluded.pvKwh, pvSpeicherKwh=excluded.pvSpeicherKwh, aussenTempTag=excluded.aussenTempTag, aussenTempBetrieb=excluded.aussenTempBetrieb, aussenTempHeiz=excluded.aussenTempHeiz, aussenTempWw=excluded.aussenTempWw, endKompLief=excluded.endKompLief, endAbtau=excluded.endAbtau,
+     kompHzMin=excluded.kompHzMin, kompHzMax=excluded.kompHzMax, kompHzMittel=excluded.kompHzMittel`
 );
-const KPI_SPALTEN = ["kompressorH", "heizH", "wwH", "energieKwh", "energieStandbyKwh", "energieHeizKwh", "energieWwKwh", "energieKuehlKwh", "waermeKwh", "waermeHeizKwh", "waermeWwKwh", "kaelteKwh", "energiePumpeKwh", "takte", "abtauungen", "pvKwh", "pvSpeicherKwh", "aussenTempTag", "aussenTempBetrieb", "aussenTempHeiz", "aussenTempWw", "endKompLief", "endAbtau"];
+const KPI_SPALTEN = ["kompressorH", "heizH", "wwH", "energieKwh", "energieStandbyKwh", "energieHeizKwh", "energieWwKwh", "energieKuehlKwh", "waermeKwh", "waermeHeizKwh", "waermeWwKwh", "kaelteKwh", "energiePumpeKwh", "takte", "abtauungen", "pvKwh", "pvSpeicherKwh", "aussenTempTag", "aussenTempBetrieb", "aussenTempHeiz", "aussenTempWw", "endKompLief", "endAbtau", "kompHzMin", "kompHzMax", "kompHzMittel"];
 const istHauptWp = (id: string | null | undefined) => !id || id === wpSourceId();
 export function saveWpKpiTag(k: {
   tag: string; kompressorH: number; heizH: number; wwH: number; energieKwh: number;
   energieStandbyKwh: number; energieHeizKwh: number; energieWwKwh: number; energieKuehlKwh: number;
   waermeKwh: number; waermeHeizKwh: number; waermeWwKwh: number; kaelteKwh: number; energiePumpeKwh: number;
   takte: number; abtauungen: number;
-  pvKwh: number; pvSpeicherKwh: number; aussenTempTag: number | null; aussenTempBetrieb: number | null; aussenTempHeiz: number | null; aussenTempWw: number | null; endKompLief: number; endAbtau: number;
+  pvKwh: number; pvSpeicherKwh: number; aussenTempTag: number | null; aussenTempBetrieb: number | null; aussenTempHeiz: number | null; aussenTempWw: number | null; endKompLief: number; endAbtau: number; kompHzMin?: number | null; kompHzMax?: number | null; kompHzMittel?: number | null;
 }, id: string | null = wpSourceId()): void {
-  if (istHauptWp(id)) wpKpiUpsertStmt.run(k as any);
+  if (istHauptWp(id)) wpKpiUpsertStmt.run({ kompHzMin: null, kompHzMax: null, kompHzMittel: null, ...k } as any);
   else db.prepare(`INSERT OR REPLACE INTO wp_kpi_weitere (source, tag, ${KPI_SPALTEN.join(", ")}) VALUES (?, ?, ${KPI_SPALTEN.map(() => "?").join(", ")})`).run(id, k.tag, ...KPI_SPALTEN.map((s) => ((k as any)[s] ?? null) as number | null));
+}
+// Tage mit Laufzeit, für die die Kompressorfrequenz noch nie bestimmt wurde, und das Nachtragen allein dieser drei Werte.
+export const wpTageOhneHz = (): Array<{ id: string | null; tag: string }> => [
+  ...(db.prepare("SELECT tag FROM wp_kpi_tag WHERE kompHzMittel IS NULL AND kompressorH > 0 ORDER BY tag DESC").all() as Array<{ tag: string }>).map((r) => ({ id: wpSourceId(), tag: r.tag })),
+  ...(db.prepare("SELECT source, tag FROM wp_kpi_weitere WHERE kompHzMittel IS NULL AND kompressorH > 0 ORDER BY tag DESC").all() as Array<{ source: string; tag: string }>).map((r) => ({ id: r.source, tag: r.tag }))];
+export function updateWpKpiHz(tag: string, id: string | null, h: { kompHzMin: number; kompHzMax: number; kompHzMittel: number }): void {
+  if (istHauptWp(id)) db.prepare("UPDATE wp_kpi_tag SET kompHzMin = ?, kompHzMax = ?, kompHzMittel = ? WHERE tag = ?").run(h.kompHzMin, h.kompHzMax, h.kompHzMittel, tag);
+  else db.prepare("UPDATE wp_kpi_weitere SET kompHzMin = ?, kompHzMax = ?, kompHzMittel = ? WHERE source = ? AND tag = ?").run(h.kompHzMin, h.kompHzMax, h.kompHzMittel, id, tag);
 }
 // Aktualisiert NUR den Heizkreispumpenverbrauch eines Tages (für den einmaligen Backfill).
 export function updateWpKpiPumpe(tag: string, energiePumpeKwh: number): void { // nur alte Tagessätze des Hauptgeräts

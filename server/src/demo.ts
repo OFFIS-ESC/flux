@@ -113,7 +113,7 @@ function schreibeVerlauf(jetzt: number): Haus {
       const a = h.t; h.rechne(a + VS / 3);
       const el = h.w.wp / 12000, an = h.wpArt, taut = h.abtauen > 0 && an ? 1 : 0, th = h.wpTh / 12;
       k.n++; k.temp += h.temp; k.strom += el;
-      if (an) { k.an += 1 / 12; k.nAn++; k.tempAn += h.temp; if (an === 1) { k.heizH += 1 / 12; k.elH += el; k.thH += th; k.tempH += h.temp; k.nH++; } else { k.wwH += 1 / 12; k.elW += el; k.thW += th; k.tempW += h.temp; k.nW++; } k.pumpe += 0.055 / 12; } else k.ruhe += el;
+      if (an) { const hz = Number(h.wp().Compressor_Freq); k.hzMin = Math.min(k.hzMin, hz); k.hzMax = Math.max(k.hzMax, hz); k.hz += hz; k.an += 1 / 12; k.nAn++; k.tempAn += h.temp; if (an === 1) { k.heizH += 1 / 12; k.elH += el; k.thH += th; k.tempH += h.temp; k.nH++; } else { k.wwH += 1 / 12; k.elW += el; k.thW += th; k.tempW += h.temp; k.nW++; } k.pumpe += 0.055 / 12; } else k.ruhe += el;
       if (an && !lief) k.takte++; if (taut && !taute) k.taut++; lief = an ? 1 : 0; taute = taut;
       if (a >= rohAb) { const w = h.wp(), t = sek(h.t); for (const [n, l] of felder) roh("demo_wp", t, l, w[n]); roh("demo_wp", t, "_ModusCode", an === 2 ? 2 : 1); leistung("demo_wp", t, Math.round(h.w.wp)); }
       if (a >= jetzt - 120 * 86400_000 && i === 1) { const x = h.tank(); tank(sek(h.t), x.oben, x.unten); }
@@ -143,10 +143,10 @@ function schreibeVerlauf(jetzt: number): Haus {
 }
 
 // Tageswerte der Wärmepumpe, wie sie sonst die Auswertung aus den Messwerten bildet.
-const leererTag = () => ({ n: 0, temp: 0, nAn: 0, tempAn: 0, nH: 0, tempH: 0, nW: 0, tempW: 0, an: 0, heizH: 0, wwH: 0, strom: 0, ruhe: 0, elH: 0, elW: 0, thH: 0, thW: 0, pumpe: 0, takte: 0, taut: 0, eigen: 0, sonne: 0 });
+const leererTag = () => ({ n: 0, temp: 0, nAn: 0, tempAn: 0, nH: 0, tempH: 0, nW: 0, tempW: 0, an: 0, heizH: 0, wwH: 0, strom: 0, ruhe: 0, elH: 0, elW: 0, thH: 0, thW: 0, pumpe: 0, takte: 0, taut: 0, eigen: 0, sonne: 0, hz: 0, hzMin: Infinity, hzMax: 0 });
 function tageswerte(tag: string, k: ReturnType<typeof leererTag>, lief: number, taute: number): Record<string, number | string | null> {
   const m = (s: number, n: number) => (n ? s / n : null);
-  return { tag, kompressorH: k.an, heizH: k.heizH, wwH: k.wwH, energieKwh: k.strom, energieStandbyKwh: k.ruhe, energieHeizKwh: k.elH, energieWwKwh: k.elW, energieKuehlKwh: 0, waermeKwh: k.thH + k.thW, waermeHeizKwh: k.thH, waermeWwKwh: k.thW, kaelteKwh: 0, energiePumpeKwh: k.pumpe, takte: k.takte, abtauungen: k.taut, pvKwh: k.sonne, pvSpeicherKwh: k.eigen, aussenTempTag: m(k.temp, k.n), aussenTempBetrieb: m(k.tempAn, k.nAn), aussenTempHeiz: m(k.tempH, k.nH), aussenTempWw: m(k.tempW, k.nW), endKompLief: lief, endAbtau: taute };
+  return { tag, kompressorH: k.an, heizH: k.heizH, wwH: k.wwH, energieKwh: k.strom, energieStandbyKwh: k.ruhe, energieHeizKwh: k.elH, energieWwKwh: k.elW, energieKuehlKwh: 0, waermeKwh: k.thH + k.thW, waermeHeizKwh: k.thH, waermeWwKwh: k.thW, kaelteKwh: 0, energiePumpeKwh: k.pumpe, takte: k.takte, abtauungen: k.taut, pvKwh: k.sonne, pvSpeicherKwh: k.eigen, aussenTempTag: m(k.temp, k.n), aussenTempBetrieb: m(k.tempAn, k.nAn), aussenTempHeiz: m(k.tempH, k.nH), aussenTempWw: m(k.tempW, k.nW), endKompLief: lief, endAbtau: taute, kompHzMin: k.nAn ? k.hzMin : 0, kompHzMax: k.hzMax, kompHzMittel: m(k.hz, k.nAn) ?? 0 };
 }
 
 // --- Die Geräte des Beispielhauses -----------------------------------------------

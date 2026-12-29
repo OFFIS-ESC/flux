@@ -287,6 +287,9 @@ db.exec(`
     aussenTempBetrieb REAL,  -- durchschnittliche Außentemperatur während Kompressorbetrieb
     aussenTempHeiz   REAL,   -- Ø Außentemperatur während Heizbetrieb
     aussenTempWw     REAL,   -- Ø Außentemperatur während Warmwasserbetrieb
+    kompHzMin        REAL,   -- Kompressorfrequenz im Betrieb: kleinster, größter und zeitgewichteter mittlerer Wert (0 = nicht gemeldet)
+    kompHzMax        REAL,
+    kompHzMittel     REAL,
     -- Übergangszustand am Tagesende (für robuste Zählung über Mitternacht):
     endKompLief      INTEGER,-- lief der Kompressor am Tagesende? (0/1)
     endAbtau         INTEGER  -- war am Tagesende eine Abtauung aktiv? (0/1)
@@ -295,7 +298,7 @@ db.exec(`
   -- immer hat (wp_kpi_tag, warmwasser_data), damit alte Aufzeichnungen unverändert gelten.
   CREATE TABLE IF NOT EXISTS wp_kpi_weitere (
     source TEXT NOT NULL, tag TEXT NOT NULL,
-    kompressorH REAL, heizH REAL, wwH REAL, energieKwh REAL, energieStandbyKwh REAL, energieHeizKwh REAL, energieWwKwh REAL, energieKuehlKwh REAL, waermeKwh REAL, waermeHeizKwh REAL, waermeWwKwh REAL, kaelteKwh REAL, energiePumpeKwh REAL, takte REAL, abtauungen REAL, pvKwh REAL, pvSpeicherKwh REAL, aussenTempTag REAL, aussenTempBetrieb REAL, aussenTempHeiz REAL, aussenTempWw REAL, endKompLief REAL, endAbtau REAL,
+    kompressorH REAL, heizH REAL, wwH REAL, energieKwh REAL, energieStandbyKwh REAL, energieHeizKwh REAL, energieWwKwh REAL, energieKuehlKwh REAL, waermeKwh REAL, waermeHeizKwh REAL, waermeWwKwh REAL, kaelteKwh REAL, energiePumpeKwh REAL, takte REAL, abtauungen REAL, pvKwh REAL, pvSpeicherKwh REAL, aussenTempTag REAL, aussenTempBetrieb REAL, aussenTempHeiz REAL, aussenTempWw REAL, endKompLief REAL, endAbtau REAL, kompHzMin REAL, kompHzMax REAL, kompHzMittel REAL,
     PRIMARY KEY (source, tag)
   );
   CREATE TABLE IF NOT EXISTS warmwasser_weitere (
@@ -382,6 +385,8 @@ db.exec(`
     add("aussenTempHeiz", "REAL");
     add("aussenTempWw", "REAL");
     add("energiePumpeKwh", "REAL");
+    const weitere = new Set((db.prepare("PRAGMA table_info(wp_kpi_weitere)").all() as Array<{ name: string }>).map((r) => r.name));
+    for (const n of ["kompHzMin", "kompHzMax", "kompHzMittel"]) { add(n, "REAL"); if (!weitere.has(n)) db.exec(`ALTER TABLE wp_kpi_weitere ADD COLUMN ${n} REAL`); }
   } catch { /* Tabelle existiert noch nicht – wird per CREATE angelegt */ }
 })();
 

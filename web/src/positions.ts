@@ -30,6 +30,7 @@ export const POS: Record<string, CSSProperties> = {
   pvConsume: { top: 326, left: 200 }, //muss weiss
   pvConsumedDay: { top: 175, left: 366 },  // ok
   pvGeneratedDay: { top: 80, right: 495 }, // ok
+  pvRest: { top: 110, right: 495 },
   pvFeedin: { bottom: 410, left: 395 },
   pvFeedinDay: { top: 175, left: 395 },
   pvEarnedDay: { top: 530, left: 480 },

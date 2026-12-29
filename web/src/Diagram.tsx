@@ -11,11 +11,23 @@ import type { FullState } from "./types";
 const DIAGRAM_WIDTH = 800; // intrinsische Breite des Diagramms
 const DIAGRAM_HOEHE = (DIAGRAM_WIDTH * 2629.636) / 2240.001;
 
+// Ohne Energy Sharing fehlt der orange Pfeil. Seine Spur ist mit Fuge 82 Einheiten breit, um so viel rücken der hellgrüne und der rechte
+// graue Pfeil nach innen. Beide sind danach das Spiegelbild der Pfeile links und liegen an derselben Stelle wie sonst der orange.
+const orange = (a: Ausstattung) => a.abnehmer && (a.pv || a.speicher);
+const ENG: Record<string, string> = {
+  "flow-green": "M 1759.146,925.334 1710.146,964.834 H 1448.81 c -151,0 -273,-122 -273,-272 v -305 l 39.5,47 39.5,-47 v 305 c 0,106 87,193 194,193 H 1710.146 Z",
+  "flow-grey-right": "M 1757.518,1090.334 1708.518,1050.834 H 1448.81 c -151,0 -273,122 -273,272 v 306 l 39.5,-47 39.5,47 v -306 c 0,-107 86,-193 193,-193 H 1708.518 Z",
+};
 // Zeichnung ohne das, was es im Haus nicht gibt. Fällt oben oder unten etwas weg, rückt der Rest zusammen.
 function zeichnung(a: Ausstattung): string {
-  const sp = a.speicher, weg = [!a.pv && ["flow-yellow", "flow-lightgrey"], !(a.pv && sp) && ["flow-green"], !sp && ["flow-grey-right", "flow-darkgreen"], !a.abnehmer && ["flow-grey-bottom"], !(a.abnehmer && (a.pv || sp)) && ["flow-orange-main"]].flatMap((x) => x || []);
+  const sp = a.speicher, weg = [!a.pv && ["flow-yellow", "flow-lightgrey"], !(a.pv && sp) && ["flow-green"], !sp && ["flow-grey-right", "flow-darkgreen"], !a.abnehmer && ["flow-grey-bottom"], !orange(a) && ["flow-orange-main"]].flatMap((x) => x || []);
   let s = diagramSvg; for (const id of weg) s = s.replace(new RegExp(`<use xlink:href="#${id}"[^>]*></use>`, "g"), "");
   for (const [id, da] of [["node-pv", a.pv], ["node-tank", a.tank], ["node-battery", sp], ["node-households", a.abnehmer]] as const) if (!da) s = s.replace(new RegExp(`<g id="${id}">[\\s\\S]*?</g>`), "");
+  if (!orange(a)) {
+    for (const [id, d] of Object.entries(ENG)) s = s.replace(new RegExp(`(<g id="${id}">\\s*<path d=")[^"]*`), `$1${d}`);
+    // Das Kreuz ist jetzt schmaler: Haus, Strommast und Speicher auf seine Mitte setzen.
+    s = s.replaceAll("1174.712", "1133.31").replaceAll("1176.787", "1133.31").replaceAll("1030.636", "1007.834");
+  }
   // Der orange Pfeil hat zwei Zuflüsse, einen von der PV und einen vom Speicher.
   if (!a.pv) s = s.replace("m 1175.81,387.834 39.5,47 39.5,-47 V 2201", "m 1175.81,1499 h 79 V 2201");
   if (!sp) s = s.replace(/<path d="M 1754\.93,1050\.834[^>]*><\/path>/, "");
@@ -32,8 +44,8 @@ const i0 = (n: number | null | undefined) =>
 
 export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
   const bild = useMemo(() => zeichnung(a), [a.pv, a.speicher, a.tank, a.abnehmer]);
-  const oben = a.pv || a.tank ? 0 : 240, unten = a.abnehmer ? DIAGRAM_HOEHE : a.pv ? 785 : 760;
-  const { live: l, day: d, time } = state;
+  const oben = a.pv || a.tank ? 0 : 240, unten = a.abnehmer ? DIAGRAM_HOEHE : 760;
+  const { live: l, day: d, time } = state, eng = !orange(a);
 
   // Responsive Skalierung: Diagramm bleibt intern 800px (Overlays sitzen
   // pixelgenau), wird aber per transform:scale auf die Containerbreite
@@ -59,7 +71,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
   }, []);
 
   // Prognostizierter Rest-PV-Ertrag des heutigen Tages (aus gespeicherter
-  // Prognose). Wird für die Anzeige unter dem Strompreis genutzt, alle 5 min
+  // Prognose). Wird für die Anzeige unter dem Tagesertrag genutzt, alle 5 min
   // aktualisiert.
   const [restPvKwh, setRestPvKwh] = useState<number | null>(null);
   useEffect(() => {
@@ -175,7 +187,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
       {d.pvDcDay >= 0.01 && (
         <div
           style={{
-            ...pos("batteryChargedDay"),
+            ...pos("batteryChargedDay"), ...(eng ? { left: 423 } : {}),
             color: "#fff",
             fontSize: "var(--fs-diagram-value)",
             fontWeight: 600,
@@ -218,7 +230,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
       {l.batteryInPower > 1 && (
         <div
           style={{
-            ...pos("batteryInPower"),
+            ...pos("batteryInPower"), ...(eng ? { top: 384 } : {}),
             color: "#fff",
             fontSize: "var(--fs-diagram-value)",
             fontWeight: 600,
@@ -231,7 +243,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
       {d.batteryInDay >= 0.01 && (
         <div
           style={{
-            ...pos("batteryInDay"),
+            ...pos("batteryInDay"), ...(eng ? { left: 423 } : {}),
             color: "#fff",
             fontSize: "var(--fs-diagram-value)",
             fontWeight: 600,
@@ -262,6 +274,11 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
       )}
       {pvGenDay > 0 && (
         <div style={pos("pvGeneratedDay")}>{f2(pvGenDay)} kWh</div>
+      )}
+      {a.pv && restPvKwh != null && restPvKwh >= 0.05 && (
+        <div style={{ ...pos("pvRest"), textAlign: "right", whiteSpace: "nowrap" }}>
+          <span className="sun-icon">☀️</span> Rest-Prognose: {f2(restPvKwh)} kWh
+        </div>
       )}
       {pvConsumePower > 0 && (
         <div style={{
@@ -358,11 +375,6 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
       <div style={{ ...pos("gridCostsPerkWh"), textAlign: "right", whiteSpace: "nowrap" }}>
         Strompreis: {f2(state.effektiverStrompreis * 100)} ct/kWh
       </div>
-      {restPvKwh != null && restPvKwh >= 0.05 && (
-        <div style={{ ...pos("gridCostsPerkWh"), top: 752, textAlign: "right", whiteSpace: "nowrap" }}>
-          <span className="sun-icon">☀️</span> Rest-Prognose: {f2(restPvKwh)} kWh
-        </div>
-      )}
 
       {/* Kostenaufstellung rechts neben dem Netzsymbol: Bezugskosten,
           Einspeisevergütung und §42c-Vergütung (beide senken die Kosten, daher
@@ -503,7 +515,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
           &#x1F321; {f2(l.tankDownTemp)} &#8451;
         </div>
       )}
-      <div style={{ ...pos("time"), ...(oben ? { top: oben + 10 } : {}) }}>{time}</div>
+      <div style={{ ...pos("time"), ...(oben ? { top: oben + 10 } : {}), ...(a.tank ? {} : { right: 20 }) }}>{time}</div>
       </div>
     </div>
   );

@@ -31,6 +31,15 @@ test("Wärmepumpe: ein Lauf über Mitternacht zählt nur einmal", () => {
   for (const [ts, f] of [["2026-02-20T23:50:00", 30], ["2026-02-20T23:55:00", 30], ["2026-02-21T00:00:00", 30], ["2026-02-21T00:05:00", 0]] as const) wert.run("wp", ts, "Kompressorfrequenz", f);
   const a = W.persistWpKpiForDay("2026-02-20"), b = W.persistWpKpiForDay("2026-02-21"); assert.deepEqual([a.takte, a.endKompLief, b.takte], [1, 1, 0]);
 });
+test("Wärmepumpe: Kompressorfrequenz im Betrieb, nach Laufzeit gewichtet und für alte Tage nachgetragen", async () => {
+  const tag = (t: string, l: number[]) => l.forEach((f, i) => wert.run("wp", `${t}T08:${p2(i * 5)}:00`, "Kompressorfrequenz", f));
+  tag("2026-03-10", [0, 20, 40, 60, 0]); tag("2026-03-11", [0, 30, 30, 30, 30, 30, 0]); // 10 min mit im Mittel 40 Hz, 20 min mit 30 Hz
+  const a = W.persistWpKpiForDay("2026-03-10"); assert.deepEqual([a.kompHzMin, a.kompHzMax, a.kompHzMittel], [20, 60, 40]); W.persistWpKpiForDay("2026-03-11");
+  const z = W.aggregateWpKpi("2026-03-10", "2026-03-11"); assert.deepEqual([z.kompHzMin, z.kompHzMax], [20, 60]); nahe(z.kompHzMittel, (40 * 10 + 30 * 20) / 30, "Mittel");
+  d.exec("UPDATE wp_kpi_tag SET kompHzMin = NULL, kompHzMax = NULL, kompHzMittel = NULL, waermeKwh = 77 WHERE tag = '2026-03-10'");
+  assert.ok((await W.backfillKompressorHz()).aktualisiert >= 1); const n = db.getWpKpiTag("2026-03-10"); assert.deepEqual([n.kompHzMin, n.kompHzMax, n.kompHzMittel, n.waermeKwh], [20, 60, 40, 77]); assert.equal((await W.backfillKompressorHz()).aktualisiert, 0);
+  const o = W.aggregateWpKpi("2026-03-20", "2026-03-21"); assert.deepEqual([o.kompHzMin, o.kompHzMittel], [null, null]);
+});
 test("Warmwasser: Tage und Anteile je Erzeuger, Bereitschaft der Solarpumpe zählt nicht", async () => {
   for (let i = 1; i <= 4; i++) db.saveConsumerViertelstunde(`2026-02-0${i}T12:00`, "stab", i <= 2 ? 0.5 : 0.001);
   for (let h = 0; h < 24; h++) db.saveConsumerViertelstunde(`2026-02-03T${p2(h)}:15`, "solarthermie", 0.00125); // 5 W

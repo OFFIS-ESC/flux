@@ -28,6 +28,7 @@ interface Kpi {
   heizAnteil: number; wwAnteil: number; pvAnteil: number; pvSpeicherAnteil: number;
   cop: number | null; copHeiz: number | null; copWw: number | null; copKuehl: number | null;
   aussenTempTag: number | null; aussenTempBetrieb: number | null;
+  kompHzMin: number | null; kompHzMax: number | null; kompHzMittel: number | null; kompHzEinheit: string;
 }
 interface MonatTag {
   tag: string; label: string; energieKwh: number; waermeKwh: number;
@@ -154,8 +155,8 @@ export function WpAuswertungPage() {
                 kpi.kuehlH > 0 && ["davon Kühlen", `${nf(kpi.kuehlH, 1)} h`],
                 ["Starts", `${nf(kpi.takte, 0)}, davon ${nf(Math.max(0, kpi.takte - durchAbtauung), 0)} Kaltstarts`],
                 ["Abtauungen (je zwei Starts)", nf(kpi.abtauungen, 0)],
-                ["Außentemperatur im Mittel", grad(kpi.aussenTempTag)],
-                ["Außentemperatur im Betrieb", grad(kpi.aussenTempBetrieb)],
+                kpi.kompHzMittel != null && ["Kompressorfrequenz min / max / Mittel", `${nf(kpi.kompHzMin!, 0)} / ${nf(kpi.kompHzMax!, 0)} / ${nf(kpi.kompHzMittel, 0)} ${kpi.kompHzEinheit}`],
+                ["Außentemperatur im Mittel / im Betrieb", `${grad(kpi.aussenTempTag)} / ${grad(kpi.aussenTempBetrieb)}`],
               ]} />
             </Karte>
           </div>

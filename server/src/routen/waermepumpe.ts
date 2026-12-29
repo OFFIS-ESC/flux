@@ -582,7 +582,7 @@ router.get("/api/waermepumpe/kpi", (req, res) => {
     energieHeizKwh, energieWwKwh, energieKuehlKwh,
     energieHeizAnteil, energieWwAnteil, energieKuehlAnteil, energieStandbyAnteil,
     energiePumpeAnteil,
-    cop, copHeiz, copWw, copKuehl,
+    cop, copHeiz, copWw, copKuehl, kompHzEinheit: getSources().filter((q) => q.deviceType === "heatpump" && (!req.query.geraet || q.id === req.query.geraet)).map((q) => feldMit(q, "kompressor")?.unit).find(Boolean) || "Hz",
   });
 });
 

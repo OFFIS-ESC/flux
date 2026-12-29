@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v811
+
+- Gesamtansicht: Ohne Energy Sharing schließen die Pfeile rechts so eng an das Kreuz an wie links, Haus, Strommast und Speicher sitzen mittig dazu. Mit Energy Sharing erscheinen die orangen Pfeile wie bisher
+- Gesamtansicht: Die Rest-Prognose steht jetzt beim Tagesertrag der PV. Ohne Warmwasserspeicher rückt die Uhrzeit an den rechten Rand
+- Wärmepumpe Auswertung: Kompressorfrequenz im Betrieb mit kleinstem, größtem und mittlerem Wert für den gewählten Zeitraum. Vergangene Tage trägt FLUX aus den aufgezeichneten Messwerten nach
+- Wärmepumpe Auswertung: Außentemperatur im Mittel und im Betrieb stehen in einer Zeile
+
 ## v810
 
 - Nach einem Update lädt sich eine offene Seite auf jedem Gerät selbst neu, auch auf dem Handy nach dem Ruhezustand und ohne Verwalterrechte. Bisher konnte die alte Oberfläche stehen bleiben. Angefangene Eingaben gehen dabei nicht verloren

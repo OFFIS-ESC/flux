@@ -57,7 +57,7 @@ export {
 export {
   saveDeviceDataSmart, wpSourceId, tankSourceId, wpIds, getWpPower, getWpLatest, getWpPowerLatest, getWpData,
   getWpLabels, getWpPrefs, saveWpPrefs, saveWarmwasser, getWarmwasser, getLatestWarmwasser, saveWpKpiTag,
-  updateWpKpiPumpe, getWpKpiTag, updateWpKpiAussenTemp, getWpKpiRange,
+  updateWpKpiPumpe, updateWpKpiHz, wpTageOhneHz, getWpKpiTag, updateWpKpiAussenTemp, getWpKpiRange,
 } from "./db/waermepumpe.js";
 export {
   saveDeviceData, getDeviceData, getDeviceDataLabels, getDeviceStunden, addAccessLog, getAccessLog, addPushLog, getPushLog, type PushEintrag, addHeishaLog, getHeishaLog,
