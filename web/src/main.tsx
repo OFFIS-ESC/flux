@@ -5,12 +5,14 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/wght.css";
 import App from "./App";
+import { achteAufNeueFassung } from "./neueFassung";
 import { wendeDesignAn } from "./ui/design";
 import { verhindereEingabeZoom, wendeGroesseAn } from "./ui/groesse";
 
 wendeGroesseAn();
 wendeDesignAn();
 verhindereEingabeZoom();
+achteAufNeueFassung();
 
 // Meldet der Server „nicht angemeldet“, erscheint die Anmeldung, egal welche Seite gefragt hat.
 const holen = window.fetch.bind(window);

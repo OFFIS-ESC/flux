@@ -277,6 +277,9 @@ unter *Hilfe, Über FLUX*. Eingespielt werden nur signierte Versionen, während 
 keine. Eine Version, die nicht gestartet ist, versucht FLUX nicht noch einmal von selbst. Während des
 Umschaltens laufen etwa eine Minute lang keine Regeln.
 
+Offene Seiten laden sich nach einem Update auf jedem Gerät selbst neu, spätestens nach einer Minute oder sobald du sie wieder in den
+Vordergrund holst. Hast du gerade etwas eingetippt, wartet FLUX damit bis zum nächsten Seitenwechsel.
+
 Unter *Hilfe, Über FLUX* lässt sich auch eine ZIP-Datei von Hand einspielen. Ist das
 Paket nicht signiert, etwa weil du es selbst gebaut hast, fragt FLUX vorher nach. Bestätige das nur,
 wenn du weißt, woher die Datei stammt. Ein Paket mit falscher Signatur wird immer abgelehnt. Einspielen geht nur mit gesetztem Passwort und nicht mit einem

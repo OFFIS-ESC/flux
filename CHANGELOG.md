@@ -2,6 +2,10 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v810
+
+- Nach einem Update lädt sich eine offene Seite auf jedem Gerät selbst neu, auch auf dem Handy nach dem Ruhezustand und ohne Verwalterrechte. Bisher konnte die alte Oberfläche stehen bleiben. Angefangene Eingaben gehen dabei nicht verloren
+
 ## v809
 
 - Heizlast: Jeder Raum zeigt unter „Reichen die Heizflächen?“ den ganzen Rechenweg mit seinen Zahlen: Fläche, Bodenbelag und Verlegeabstand, daraus die Wärmeabgabe, dann Vorlauf, Rücklauf und Wassermenge

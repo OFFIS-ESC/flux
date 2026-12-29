@@ -76,7 +76,8 @@ app.use(schnittstellenFehler);
 
 // --- Statisches Frontend (gebautes Vite-Bundle) ---
 const webDist = path.join(__dirname, "..", "..", "web", "dist");
-app.use(express.static(webDist));
+// Die Startseite nennt die Dateien der aktuellen Fassung, der Browser fragt deshalb jedes Mal nach.
+app.use(express.static(webDist, { setHeaders: (res, datei) => { if (datei.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache"); } }));
 app.use("/api", (_req, res) => { res.status(404).json({ ok: false, error: "Diesen Endpunkt gibt es nicht." }); });
 // Die Oberfläche hat nur eine Adresse, denn ihre Pfade sind relativ. In der Seitenleiste von
 // Home Assistant liegt sie unter einem wechselnden Pfad.
