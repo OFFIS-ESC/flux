@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { heizflaechen } from "../src/anlage/heizflaechen.js";
 import { heizlast, luftwechsel } from "../src/anlage/heizlast.js";
 import { bruttoM2, liesFlaechen, nettoM2, vorlage } from "../src/anlage/huelle.js";
 import { lesAnlage } from "../src/anlage/modell.js";
@@ -55,4 +56,18 @@ test("Normaußentemperatur: nur der eingetragene Wert, sonst eine gekennzeichnet
 });
 test("Luftwechsel: Die eingetragene Luftmenge zählt, bei fehlenden Räumen mit der Hausfläche", () => {
   const x = haus() as any; x.teile[0].werte.volumenstrom = 20; nah(luftwechsel(les(x), 1.4), (20 / 80) * 0.2 + 0.098, 0.0001); x.gebaeude.flaeche = 100; nah(luftwechsel(les(x), 1.4), (20 / 250) * 0.2 + 0.098, 0.0001);
+});
+const paar = (plan?: object, y = {}) => ({ version: 1, bestaetigt: 1, gebaeude: { baujahr: 2015, ...y }, verworfen: [], aufbauten: [], plan, teile: [["bad", "Bad", 24, "eg"], ["flur", "Flur", 20, "eg"], ["oben", "Kammer", 20, "og1"]].map(([id, name, soll, geschoss]) => ({ id, art: "raum", name, status: "betrieb", werte: { flaeche: 12, hoehe: 2.5, soll, geschoss }, flaechen: [] })) });
+const eck = (x: number, b: number) => [[x, 0], [x + b, 0], [x + b, 3], [x, 3]];
+test("Heizlast: Wärme zwischen beheizten Räumen nur mit Grundriss, fürs Haus gleicht sie sich aus", () => {
+  const plan = { nord: 0, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "bad", punkte: eck(0, 4) }, { raum: "flur", punkte: eck(4.1, 4) }] }, { geschoss: "og1", raeume: [{ raum: "oben", punkte: eck(0, 4) }] }] };
+  const ohne = heizlast(les(paar()), -10), mit = heizlast(les(paar(plan)), -10), [bad, flur, oben] = mit.raeume;
+  assert.deepEqual(ohne.raeume.map((r) => r.innen), [0, 0, 0]); assert.equal(ohne.grundriss, 0); assert.equal(mit.grundriss, 3);
+  nah(flur.innen, -60, 1); nah(oben.innen, -38.4, 0.5); nah(bad.innen, 98.4, 1.5); // 3 m x 2,5 m x 2 W/(m²K) x 4 K und 12 m² x 0,8 x 4 K
+  nah(bad.watt! - ohne.raeume[0].watt!, bad.innen); nah(mit.watt, ohne.watt, 0.01); assert.equal(mit.wk, ohne.wk); assert.deepEqual(bad.austausch.map((x) => x.name).sort(), ["Flur", "Kammer"]);
+  nah(heizlast(les(paar(plan, { bauweise: "holz" })), -10).raeume[1].innen, -15, 0.5);
+});
+test("Heizflächen: Das Bad braucht mit Grundriss mehr Vorlauf", () => {
+  const x = (p?: object) => { const a = paar(p) as any; a.teile[0].heizflaechen = [{ id: "h", art: "heizkoerper", werte: { bauart: "platten", leistung: 900 } }]; const y = les(a); return heizflaechen(y, heizlast(y, -10), -10, null, null).raeume[0]; };
+  const plan = { nord: 0, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "bad", punkte: eck(0, 4) }, { raum: "flur", punkte: eck(4.1, 4) }] }] }; assert.ok(x(plan).vorlauf! > x().vorlauf! + 1); nah(x(plan).weg.innen, 60, 1);
 });

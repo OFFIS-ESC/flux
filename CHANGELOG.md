@@ -2,6 +2,11 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v812
+
+- Heizlast: Mit gezeichnetem Grundriss zählt jetzt auch die Wärme zwischen unterschiedlich warmen Räumen. Ein warmes Bad braucht dadurch mehr Wärme und einen höheren Vorlauf, seine Nachbarn etwas weniger. Aufgeklappt zeigt jeder Raum, wie viel er abgibt oder bekommt. Die Heizlast des Hauses bleibt gleich, ohne Grundriss ändert sich nichts
+- Heizlast: Die Erklärung trennt klar zwischen Heizlast und Rohrnetz. Leitungsquerschnitte und Druckverluste bildet FLUX nicht ab
+
 ## v811
 
 - Gesamtansicht: Ohne Energy Sharing schließen die Pfeile rechts so eng an das Kreuz an wie links, Haus, Strommast und Speicher sitzen mittig dazu. Mit Energy Sharing erscheinen die orangen Pfeile wie bisher

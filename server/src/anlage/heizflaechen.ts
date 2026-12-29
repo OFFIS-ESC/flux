@@ -38,7 +38,7 @@ const abgabe = (k: Koerper, vorlauf: number, spreizung: number, raum: number): n
 function suche(f: (x: number) => number, ziel: number, a: number, b: number): number | null { if (f(b) < ziel) return null; for (let i = 0; i < 50; i++) { const m = (a + b) / 2; if (f(m) < ziel) a = m; else b = m; } return b; }
 
 // Zwischenwerte für den gezeigten Rechenweg. mittel: Übertemperatur beim nötigen Vorlauf, mittelIst: beim gelieferten, unten: Watt nach unten.
-export interface Rechenweg { soll: number; boden: BodenHeizung[]; norm: number; mittel: number | null; mittelIst: number | null; unten: number | null; untenPauschal: boolean; ohneBoden: boolean }
+export interface Rechenweg { soll: number; boden: BodenHeizung[]; norm: number; mittel: number | null; mittelIst: number | null; unten: number | null; untenPauschal: boolean; ohneBoden: boolean; innen: number }
 export interface RaumFlaeche { id: string; name: string; watt: number; vorlauf: number | null; oberflaeche: number | null; zuWarm: boolean; literH: number | null; schleifen: number; jeSchleife: number | null; moeglich: number | null; weg: Rechenweg; hinweise: string[] } // moeglich: Watt beim gelieferten Vorlauf
 export interface Punkt { aussen: number; berechnet: number | null; haus: number | null; gemessen: number | null; kurve: number | null; heizung: number | null }
 export interface Flaechen { raeume: RaumFlaeche[]; vorlauf: number | null; bestimmt: string | null; punkte: Punkt[]; literH: number; ohne: string[]; spreizung: number; spreizungGemessen: boolean; geliefert: number | null }
@@ -56,7 +56,7 @@ export function heizflaechen(a: Anlage, h: Heizlast, aussen: number, gemessen: {
   const l = h.raeume.filter((r) => r.wk != null).map((r) => ({ r, t: teile.get(r.id)!, k: koerper(teile.get(r.id)!.heizflaechen ?? []) })).filter((x) => { const da = x.k.boden.length > 0 || x.k.norm > 0; if (!da) ohne.push(x.r.name); return da; });
   // Unter der Fußbodenheizung verliert der Raum selbst nichts nach unten, das deckt die Heizung zusätzlich.
   const bedarf = (r: RaumLast, k: Koerper, wkFaktor = 1) => (r.wk! - (r.anteile.boden ?? 0) * Math.min(1, k.boden.reduce((n, b) => n + b.m2, 0) / (r.m2 || 1))) * wkFaktor;
-  const noetig = (x: (typeof l)[number], t: number, f = 1): number | null => { const w = bedarf(x.r, x.k, f) * (x.r.soll - t); return w <= 0 ? x.r.soll : suche((v) => abgabe(x.k, v, S, x.r.soll), w, x.r.soll + S, 90); };
+  const noetig = (x: (typeof l)[number], t: number, f = 1): number | null => { const w = bedarf(x.r, x.k, f) * (x.r.soll - t) + x.r.innen; return w <= 0 ? x.r.soll : suche((v) => abgabe(x.k, v, S, x.r.soll), w, x.r.soll + S, 90); };
   const hoechste = (t: number, f = 1): number | null => { const v = l.map((x) => noetig(x, t, f)); return !v.length || v.some((x) => x == null) ? null : Math.max(...(v as number[])); };
   // Verteilt sich die Wärme im Haus, etwa durch Lüftungsanlage und offene Türen, zählt nur die Summe aller Heizflächen.
   const haus = (t: number, f = 1): number | null => { if (!l.length || !h.vollstaendig) return null; const w = h.raeume.reduce((n, r) => n + Math.max(0, bedarf(r, l.find((x) => x.r === r)?.k ?? koerper([]), f) * (r.soll - t)), 0), s = Math.min(...l.map((x) => x.r.soll)); return suche((v) => l.reduce((n, x) => n + abgabe(x.k, v, S, x.r.soll), 0), w, s + S, 90); };
@@ -65,11 +65,11 @@ export function heizflaechen(a: Anlage, h: Heizlast, aussen: number, gemessen: {
     return b && u != null ? Math.max(0, mitte - (soll - faktor(b) * (soll - aussen))) * u * m2 : watt * 0.2; }; // sonst in den Raum darunter
   const heizung = (t: number): number | null => (messung ? gelieferterVorlauf(messung, kurve, t) : null), geliefert = heizung(aussen) ?? (kurve ? kurvenwert(kurve, aussen) : null);
   const raeume = l.map((x): RaumFlaeche => {
-    const w = Math.max(0, bedarf(x.r, x.k) * (x.r.soll - aussen)), v = noetig(x, aussen);
+    const w = Math.max(0, bedarf(x.r, x.k) * (x.r.soll - aussen) + x.r.innen), v = noetig(x, aussen);
     const boden = x.k.boden.length && v != null ? Math.max(...x.k.boden.map((b) => x.r.soll + ((b.k * uebertemperatur(v, S, x.r.soll)) / 8.92) ** (1 / 1.1))) : null, grenze = x.t.werte.nutzung === "bad" ? 33 : 29;
     const unten = v == null ? null : nachUnten(x.t, x.k, v - S / 2, x.r.soll, w), literH = unten == null ? null : (w + unten) / (1.163 * S); // beim eigenen nötigen Vorlauf, damit alle Werte des Raums zusammengehören
     const sohle = x.t.flaechen?.find((f) => f.art === "boden");
-    const weg: Rechenweg = { soll: x.r.soll, boden: x.k.boden, norm: x.k.norm, mittel: v == null ? null : uebertemperatur(v, S, x.r.soll), mittelIst: geliefert == null ? null : uebertemperatur(geliefert, S, x.r.soll), unten, untenPauschal: !(sohle?.aufbau && auf.get(sohle.aufbau)?.u != null), ohneBoden: x.k.boden.length > 0 && (x.r.anteile.boden ?? 0) > 0 };
+    const weg: Rechenweg = { soll: x.r.soll, boden: x.k.boden, norm: x.k.norm, mittel: v == null ? null : uebertemperatur(v, S, x.r.soll), mittelIst: geliefert == null ? null : uebertemperatur(geliefert, S, x.r.soll), unten, untenPauschal: !(sohle?.aufbau && auf.get(sohle.aufbau)?.u != null), ohneBoden: x.k.boden.length > 0 && (x.r.anteile.boden ?? 0) > 0, innen: x.r.innen };
     return { id: x.r.id, name: x.r.name, watt: w, vorlauf: v, oberflaeche: boden, zuWarm: boden != null && boden > grenze, literH, schleifen: x.k.schleifen, jeSchleife: literH != null && x.k.schleifen && !x.k.norm ? literH / 60 / x.k.schleifen : null, moeglich: geliefert == null ? null : abgabe(x.k, geliefert, S, x.r.soll), weg, hinweise: x.k.hinweise };
   }).sort((p, q) => (q.vorlauf ?? 999) - (p.vorlauf ?? 999));
   // Anteil der berechneten Heizlast, den die Heizung nach den gemessenen Tagen decken muss. Menschen, Geräte und Sonne sind darin schon abgezogen.

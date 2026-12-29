@@ -673,6 +673,14 @@ Heizlast = (Summe aus f · U · A + ΔU · A + 0,34 · n · V) · (Raumtemperatu
 | Fugen | 0,07 · n50, ohne Messwert nach Baualter |
 | Raumtemperatur | der Wert am Raum, sonst auf Wunsch der Thermostat, sonst der Wert beim Haus, sonst nach Norm 20 °C und im Bad 24 °C |
 
+**Wärme zwischen beheizten Räumen:** Ist der Grundriss gezeichnet, zählt auch, was ein warmer Raum an kühlere Nachbarn abgibt: U · A · Temperaturunterschied. Das Bad
+braucht dadurch mehr Wärme, die Räume daneben weniger. Für das ganze Haus gleicht sich das aus, Heizlast und Verlustwert des Hauses ändern sich nicht. FLUX nimmt übliche
+Werte samt Türen an: Innenwände 2,0 W/(m²K), beim Holzhaus 0,5, Geschossdecken 0,8. Ohne Grundriss fehlt dieser Anteil, bei Räumen außerhalb des Plans ebenso.
+
+**Was die Norm genauer rechnet:** DIN EN 12831 kennt eigene Rechengänge für Erdreich und unbeheizte Räume, Vorgaben zur Lüftung je Raum, eine Höhenkorrektur der
+Außentemperatur und auf Wunsch einen Zuschlag für das Aufheizen nach einer Absenkung. Ob das Rohrnetz die Wärme liefern kann, gehört nicht zur Heizlast, sondern zur
+Auslegung danach. Leitungsquerschnitte und Druckverluste bildet FLUX nicht ab.
+
 Mit **Raumtemperatur von den Thermostaten** beim Haus nimmt FLUX für jeden Raum mit zugeordnetem Thermostat dessen Sollwert. Damit Nachtabsenkung und offene Fenster
 nicht stören, zählt der höchste Sollwert eines Tages und davon der Median der letzten 14 Tage. Werte unter 14 und über 28 °C bleiben außen vor.
 

@@ -2,7 +2,9 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 // Heizlast je Raum aus der Gebäudehülle. Eine Schätzung für Betrieb und Verständnis, kein Nachweis nach DIN EN 12831:
-// Wärme zwischen beheizten Räumen, Aufheizzuschläge und Sonne bleiben außen vor. Reine Rechnung, ohne Datenbank und Netz.
+// Wärme zwischen beheizten Räumen zählt nur mit, wenn der Grundriss gezeichnet ist. Aufheizzuschläge und Sonne bleiben
+// außen vor. Reine Rechnung, ohne Datenbank und Netz.
+import { nachbarn } from "./grundriss.js";
 import { AUFBAUTEN, FLAECHEN, HOEHE, bruttoM2, nettoM2, oeffnungM2, vorlage, type Flaeche } from "./huelle.js";
 import { aktiv, type Anlage, type Teil } from "./modell.js";
 
@@ -12,9 +14,11 @@ export const faktor = (f: Pick<Flaeche, "art" | "grenzt">): number => (f.grenzt 
 export type Anteil = "wand" | "fenster" | "dach" | "boden" | "innen" | "bruecken" | "luft";
 export const ANTEILE: Record<Anteil, string> = { wand: "Außenwände", fenster: "Fenster und Türen", dach: "Dach und oberste Decke", boden: "Boden", innen: "Wände zu unbeheizten Räumen", bruecken: "Wärmebrücken", luft: "Lüftung und Fugen" };
 const WOHIN: Record<Flaeche["art"], Anteil> = { wand: "wand", dach: "dach", decke: "dach", boden: "boden", innenwand: "innen" };
-export interface RaumLast { id: string; name: string; m2: number | null; soll: number; wk: number | null; watt: number | null; wJeM2: number | null; anteile: Partial<Record<Anteil, number>>; fehlt: string[]; annahmen: string[] }
-export interface Heizlast { raeume: RaumLast[]; wk: number; watt: number; m2: number; anteile: Partial<Record<Anteil, number>>; vollstaendig: boolean; offen: number; luftwechsel: number; n50: { wert: number; angenommen: boolean }; bruecken: number }
+export interface RaumLast { id: string; name: string; m2: number | null; soll: number; wk: number | null; watt: number | null; wJeM2: number | null; anteile: Partial<Record<Anteil, number>>; fehlt: string[]; annahmen: string[]; innen: number; austausch: Array<{ name: string; watt: number }> } // innen: Watt an kühlere Nachbarräume, negativ von wärmeren. In watt enthalten, in wk nicht
+export interface Heizlast { raeume: RaumLast[]; wk: number; watt: number; m2: number; anteile: Partial<Record<Anteil, number>>; vollstaendig: boolean; offen: number; luftwechsel: number; n50: { wert: number; angenommen: boolean }; bruecken: number; grundriss: number } // grundriss: Räume, für die der Plan die Nachbarn kennt
 
+// Übliche Werte für Bauteile im Haus in W/(m²K), samt Türen. Eingetragen werden sie nirgends.
+export const U_INNEN = { massiv: 2, holz: 0.5, decke: 0.8 };
 // Der Raum geht vor, dann das Haus, sonst die Normwerte.
 export const sollVon = (t: Teil, haus: Anlage["gebaeude"] = {}): number => (typeof t.werte.soll === "number" ? t.werte.soll : typeof haus.soll === "number" ? haus.soll : t.werte.nutzung === "bad" ? 24 : 20);
 const zahl = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined), raeumeIn = (a: Anlage): Teil[] => a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true);
@@ -40,8 +44,14 @@ export function heizlast(a: Anlage, aussen: number): Heizlast {
     }
     if (m2 != null) plus("luft", LUFT * n * m2 * h);
     const voll = !fehlt.size, wk = voll ? Object.values(anteile).reduce((s, x) => s + x, 0) : null, watt = wk == null ? null : wk * Math.max(0, soll - aussen);
-    return { id: t.id, name: t.name, m2, soll, wk, watt, wJeM2: watt != null && m2 ? watt / m2 : null, anteile, fehlt: [...fehlt], annahmen: [...annahmen] };
+    return { id: t.id, name: t.name, m2, soll, wk, watt, wJeM2: watt != null && m2 ? watt / m2 : null, anteile, fehlt: [...fehlt], annahmen: [...annahmen], innen: 0, austausch: [] };
   });
+  // Wärme von Raum zu Raum hängt nicht von der Außentemperatur ab. Was der eine verliert, bekommt der andere, fürs Haus ist die Summe null.
+  const je = new Map(raeume.map((r) => [r.id, r])), teil = new Map(raeumeIn(a).map((t) => [t.id, t])), uWand = a.gebaeude.bauweise === "holz" ? U_INNEN.holz : U_INNEN.massiv, hoehe = (id: string) => zahl(teil.get(id)!.werte.hoehe) ?? HOEHE;
+  for (const n of a.plan ? nachbarn(a.plan, new Set(je.keys())) : []) { const x = je.get(n.a)!, y = je.get(n.b)!, watt = (n.art === "wand" ? uWand * n.mass * Math.min(hoehe(n.a), hoehe(n.b)) : U_INNEN.decke * n.mass) * (x.soll - y.soll); if (!watt) continue;
+    for (const [r, o, w] of [[x, y, watt], [y, x, -watt]] as const) { r.innen += w; const da = r.austausch.find((q) => q.name === o.name); if (da) da.watt += w; else r.austausch.push({ name: o.name, watt: w }); } }
+  for (const r of raeume) if (r.watt != null && r.innen) { r.watt = Math.max(0, r.watt + r.innen); r.wJeM2 = r.m2 ? r.watt / r.m2 : null; }
+  const imPlan = new Set((a.plan?.stockwerke ?? []).flatMap((s) => s.raeume.map((r) => r.raum)));
   const fertig = raeume.filter((r) => r.wk != null), sum = (f: (r: RaumLast) => number) => fertig.reduce((s, r) => s + f(r), 0), anteile: Heizlast["anteile"] = {}; for (const r of fertig) for (const [k, x] of Object.entries(r.anteile) as Array<[Anteil, number]>) anteile[k] = (anteile[k] ?? 0) + x;
-  return { raeume, wk: sum((r) => r.wk!), watt: sum((r) => r.watt!), m2: sum((r) => r.m2 ?? 0), anteile, vollstaendig: raeume.length > 0 && fertig.length === raeume.length, offen: raeume.length - fertig.length, luftwechsel: n, n50, bruecken: du };
+  return { raeume, wk: sum((r) => r.wk!), watt: sum((r) => r.wk! * Math.max(0, r.soll - aussen)), m2: sum((r) => r.m2 ?? 0), anteile, vollstaendig: raeume.length > 0 && fertig.length === raeume.length, offen: raeume.length - fertig.length, luftwechsel: n, n50, bruecken: du, grundriss: raeume.filter((r) => imPlan.has(r.id)).length };
 }

@@ -72,6 +72,21 @@ export function auswerten(plan: Plan, haus: PlanHaus): PlanErgebnis[] {
   }));
 }
 
+// Was trennt beheizte Räume voneinander? Je Paar die gemeinsame Wandlänge oder die gemeinsame Deckenfläche.
+export interface Nachbar { a: string; b: string; art: "wand" | "decke"; mass: number } // Meter oder m²
+export function nachbarn(plan: Plan, beheizt: Set<string>): Nachbar[] {
+  const summe = new Map<string, Nachbar>(), plus = (x: string, y: string, art: Nachbar["art"], mass: number) => { const [a, b] = x < y ? [x, y] : [y, x], k = `${art}:${a}:${b}`, da = summe.get(k); if (da) da.mass += mass; else summe.set(k, { a, b, art, mass }); };
+  const stock = plan.stockwerke.filter((s) => s.raeume.length).sort((a, b) => FOLGE.indexOf(a.geschoss) - FOLGE.indexOf(b.geschoss));
+  stock.forEach((s, si) => { for (const r of s.raeume.filter((x) => beheizt.has(x.raum))) {
+    const p = r.punkte, v = Math.sign(mitVorzeichen(p)) || 1, andere = s.raeume.filter((x) => x !== r);
+    p.forEach((a, i) => { const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!l) return; const ex = (b[0] - a[0]) / l, ey = (b[1] - a[1]) / l, nx = ey * v, ny = -ex * v, k = Math.max(1, Math.round(l / SCHRITT));
+      for (let j = 0; j < k; j++) { const x = a[0] + ex * l * ((j + 0.5) / k), y = a[1] + ey * l * ((j + 0.5) / k); let z: PlanRaum | undefined; for (let d = SCHRITT; d <= NAH + 1e-9 && !z; d += SCHRITT) z = andere.find((o) => innen([x + nx * d, y + ny * d], o.punkte)); if (z && beheizt.has(z.raum)) plus(r.raum, z.raum, "wand", l / k / 2); } }); // jede Wand hat zwei Seiten, gezählt wird ihr Mittel
+    const u = stock[si - 1]; if (!u || FOLGE.indexOf(s.geschoss) - FOLGE.indexOf(u.geschoss) !== 1) continue; const f = rahmen([p])!;
+    for (let x = f.x + RASTER / 2; x < f.x + f.b; x += RASTER) for (let y = f.y + RASTER / 2; y < f.y + f.h; y += RASTER) { const q: Punkt = [x, y]; if (!innen(q, p)) continue; const z = u.raeume.find((o) => innen(q, o.punkte)); if (z && beheizt.has(z.raum)) plus(r.raum, z.raum, "decke", RASTER * RASTER); }
+  } });
+  return [...summe.values()].map((x) => ({ ...x, mass: rund(x.mass) })).filter((x) => x.mass >= (x.art === "wand" ? 0.2 : KLEIN));
+}
+
 // Flächen eines Raums durch die aus dem Plan ersetzen. Aufbau, Höhe, Neigung und Fenster bleiben an der Fläche derselben Richtung.
 export function uebernehme(alt: Flaeche[], plan: PlanFlaeche[], aufbauten: Aufbau[], neueId: () => string): { flaechen: Flaeche[]; verloren: number } {
   const rest = [...alt], einziger = (art: FlaechenArt) => { const l = aufbauten.filter((x) => x.art === art); return l.length === 1 ? l[0].id : undefined; };
