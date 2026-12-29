@@ -200,7 +200,12 @@ Die gesamte Einrichtung geschieht über die Oberfläche unter **Einstellungen**:
 - **Stromtarif** und die übrigen Preise hinterlegen. Der Standort und die Module der PV-Anlagen
   stehen unter **Gebäude & Anlagen**.
 
-Ein Einrichtungsassistent führt beim ersten Mal durch diese Schritte.
+Dafür gibt es zwei Wege, die in dieselben Daten schreiben. Doppelt einzutragen ist nichts:
+
+- **Erste Schritte** bringt FLUX zum Laufen, in sieben kurzen Schritten: Passwort, Haus (Standort, Art, Baujahr, Fläche), Geräte ankreuzen, Stromzähler,
+  PV-Anlage, Heizung, Stromtarif. Was es im Haus nicht gibt, wird übersprungen.
+- **Gebäude & Anlagen** beschreibt das Haus genau: Räume, Grundriss, Dämmung und wie die Technik verbunden ist. „Haus genauer beschreiben“ am Ende der Ersten Schritte
+  führt dorthin, wo noch etwas fehlt. Schritte, in denen alles beantwortet ist, tragen einen Haken.
 
 Solange noch keine realen Geräte angebunden sind, lässt sich über
 Lastprofile ein Haushalt simulieren (siehe Gesamtkonzept), um das Tool bereits
@@ -890,8 +895,8 @@ Wärmeschema und nennt den Grund.
 
 Messwerte, die deine Wärmepumpe nicht meldet, fehlen im Bild. Bei einer Wärmepumpe mit Erdreich lassen sich zusätzlich
 *Sole vom Erdreich* und *Sole zum Erdreich* zuordnen. Heizt die Solarthermie über einen
-Kombispeicher mit, führt im Bild der Rücklauf der Heizung durch den Speicher. Im Einrichtungsassistenten stellst du dir im
-Schritt *Liveansicht* jede Heizung mit Beispielwerten selbst zusammen. Bei Multi-Split
+Kombispeicher mit, führt im Bild der Rücklauf der Heizung durch den Speicher. In den Ersten Schritten stellst du dir bei
+*Heizung* in der Vorschau jede Heizung mit Beispielwerten selbst zusammen. Bei Multi-Split
 zeigt das Bild nur den Weg zum Heizwasser, nicht die Innengeräte für Luft.
 
 ### Welche Seiten erscheinen
@@ -1167,7 +1172,7 @@ Bewegungsmelder, Thermostate und Raumfühler aus. Sie stehen danach unter *Statu
 - Bei Rollläden bedeutet 100 % in FLUX geschlossen, in Home Assistant offen. FLUX rechnet das um.
 - Wird eine Entität in Home Assistant umbenannt, wähle sie hier neu aus und prüfe Regeln und Kacheln.
 
-**Gas-, Öl- und Pelletheizung:** Am einfachsten geht es im Einrichtungsassistenten, Schritt *Heizung*, oder über
+**Gas-, Öl- und Pelletheizung:** Am einfachsten geht es in den *Ersten Schritten* bei *Heizung*, oder über
 *Geräte hinzufügen*. Der Messwert mit der Bedeutung *Verbrauch* ist der Zähler in m³, Litern, kg oder bei Gas auch kWh. Am genauesten ist einer,
 der nicht jeden Tag neu beginnt. Kennt Home Assistant nur den Brenner, wähle *Leistung des Brenners* und trage die
 größte und kleinste Leistung des Kessels ein. FLUX schätzt den Verbrauch dann aus der Modulation in % oder aus an und aus.
@@ -1182,8 +1187,8 @@ die *Liveansicht* den Kessel mit Flamme, Wärmetauscher und Kondensat und dazu d
 was ist, wählst du bei der Quelle: aus Home Assistant unter *Werte aus Home Assistant*, sonst beim Feld unter *Bedeutung*. Fehlt ein Wert, bleibt dieser Teil leer. Die Räume stammen von
 den Thermostaten deiner Zentralen. Die Prozentzahl beim Raum ist die gemeldete Öffnung des Ventils. Auf die Wassermenge
 schließt FLUX daraus nicht, denn Ventile öffnen nicht linear. Wirkungsgrad, Kondensat und die gesamte Wassermenge sind
-geschätzt. Ob es ein Brennwertgerät ist und wie viel es leistet, steht beim Brennstoffzähler. Im Einrichtungsassistenten zeigt im
-Schritt *Liveansicht* der Knopf *Ganzer Tag* einen erfundenen Wintertag im Zeitraffer. Heizt daneben eine Wärmepumpe mit HeishaMon, wechselst du oben auf der Seite zwischen
+geschätzt. Ob es ein Brennwertgerät ist und wie viel es leistet, steht beim Brennstoffzähler. In den Ersten Schritten zeigt bei
+*Heizung* in der Vorschau der Knopf *Ganzer Tag* einen erfundenen Wintertag im Zeitraffer. Heizt daneben eine Wärmepumpe mit HeishaMon, wechselst du oben auf der Seite zwischen
 beiden.
 
 Ein Gerät, das FLUX direkt erreicht, bindest du besser direkt an. Dann läuft es auch ohne Home Assistant. Für die

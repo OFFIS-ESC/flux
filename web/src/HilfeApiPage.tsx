@@ -223,7 +223,7 @@ export function HilfeApiPage() {
           { path: "/api/anlage/live", desc: "Bestätigte Anlage mit dem aktuellen Zustand jedes Geräts, für die Schemata. „an“ ist null, wenn FLUX es nicht weiß." },
           { path: "/api/anlage/heizlast", desc: "Heizlast je Raum aus der Gebäudehülle: Verlustwert, Leistung am kältesten Tag, fehlende Angaben, nötige Vorlauftemperatur und Durchfluss je Raum („flaechen“), gemessener Vorlauf der Wärmepumpe („vorlauf“), dazu die verwendete Außentemperatur und der gemessene Verlustwert aus der Heizwärme aller Erzeuger („waerme“ nennt sie). „sollAus“ sagt, woher die Raumtemperatur kommt: raum, thermostat, haus oder norm." },
           { path: "/api/anlage/kalte-tage", desc: "Gemessene Raumtemperaturen an den kältesten Tagen der letzten 180 Tage, dazu die Wärmebilanz dieser Tage („bilanz“) mit dem Beitrag der Sonne." },
-          { path: "/api/anlage/ansicht", desc: "Aufbau des Detailbilds der Liveansicht für die eingetragene Anlage, für den Einrichtungsassistenten." },
+          { path: "/api/anlage/ansicht", desc: "Aufbau des Detailbilds der Liveansicht für die eingetragene Anlage, für die Vorschau in den Ersten Schritten." },
           { path: "/api/anlage", desc: "Anlagenmodell: Geräte im Haus, ihre Verbindungen und offene Angaben. Ohne gespeichertes Modell der Entwurf aus den Quellen." },
           { path: "/api/sources", desc: "Alle konfigurierten Quellen (Zähler, Wechselrichter, Speicher, Verbraucher)." },
           { path: "/api/source/fuehler", params: "sourceId=<id>", desc: "Temperatur- und Feuchtefühler einer Zentrale mit dem Vorschlag, ob sie innen oder außen hängen." },

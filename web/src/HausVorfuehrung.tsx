@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Vorschau der Liveansicht im Einrichtungsassistenten, mit Beispielwerten. Jede Heizung lässt sich frei zusammenstellen. Gespeichert wird nichts.
+// Vorschau der Liveansicht in den Ersten Schritten, mit Beispielwerten. Jede Heizung lässt sich frei zusammenstellen. Gespeichert wird nichts.
 
 import { useEffect, useState } from "react";
 import { nf } from "./chartUtils";

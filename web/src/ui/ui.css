@@ -724,6 +724,9 @@ a.ui-btn { text-decoration: none; }
 .er-schritte button:disabled { opacity: 0.5; cursor: default; }
 .er-schritte .war b { color: var(--c-aktiv); }
 .er-schritte .jetzt button { border-color: var(--c-aktiv); box-shadow: inset 0 -3px 0 var(--c-aktiv); font-weight: 600; }
+.er-schritte .fertig button { position: relative; }
+.er-schritte .fertig button::after { content: "✓"; position: absolute; top: -7px; right: -3px; width: 16px; height: 16px; border-radius: 50%; background: var(--c-aktiv); color: var(--c-aktiv-schrift); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
+.er-fehlt { margin: 0; }
 .er-nav { justify-content: flex-end; }
 @media (min-width: 701px) { .er-schritte:has(> :nth-child(10)) { gap: 4px; } .er-schritte:has(> :nth-child(10)) button { gap: 5px; padding-inline: 6px; font-size: 0.88em; } }
 .er-werte { margin-top: 14px; }

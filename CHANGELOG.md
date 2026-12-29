@@ -2,6 +2,12 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v814
+
+- Einrichtung heißt jetzt „Erste Schritte“ und fragt nur noch das Nötigste ab, in sieben statt neun Schritten. Räume, Dämmung und Grundriss stehen allein unter „Gebäude & Anlagen“
+- Erste Schritte: Am Ende wählst du zwischen Gesamtansicht und „Haus genauer beschreiben“. Der zweite Weg führt direkt zum ersten Schritt, in dem noch etwas fehlt. Die Vorschau der Liveansicht steht beim Schritt Heizung
+- Gebäude & Anlagen: Vollständige Schritte tragen einen Haken. Bei Haus, Räumen und Grundriss steht oben, was noch offen ist
+
 ## v813
 
 - Grundriss: Bauplan als Hintergrund. Foto, Scan oder PDF laden, eine bekannte Strecke antippen und die Räume darüber aufziehen. Neue Räume lassen sich direkt im Plan anlegen, der Plan lässt sich vergrößern

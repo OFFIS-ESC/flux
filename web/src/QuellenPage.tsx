@@ -116,7 +116,7 @@ export function QuellenPage() {
           <select className="ui-auswahl" style={{ flex: "1 1 170px" }} aria-label="Bereich" value={gruppe} onChange={(e) => setGruppe(e.target.value)}><option value="">Alle Bereiche</option>{ABSCHNITTE.filter((g) => l.some((s) => ort(s) === g)).map((g) => <option key={g} value={g}>{g}</option>)}</select></div></Karte>
         {ABSCHNITTE.map((g) => { const z = l.filter((s) => !kind.has(s.id) && ort(s) === g && zeigt(s)); return z.length > 0 && (
           <Karte key={g} titel={g} zusatz={`${z.length}`} info={INFO[g] && <p>{INFO[g]}</p>}>{z.map(zeile)}</Karte>); })}
-        {!l.some(passt) && !zuerst && <Karte><div className="ui-leer">{l.length ? "Keine Quelle passt zur Suche." : <>Es ist noch keine Quelle angelegt. <a href="#/einrichtung">Mit dem Assistenten beginnen</a></>}</div></Karte>}
+        {!l.some(passt) && !zuerst && <Karte><div className="ui-leer">{l.length ? "Keine Quelle passt zur Suche." : <>Es ist noch keine Quelle angelegt. <a href="#/einrichtung">Mit den Ersten Schritten beginnen</a></>}</div></Karte>}
       </>}
       <SpeicherLeiste offen={offen} busy={busy} onSpeichern={speichern} onVerwerfen={() => { setEntwurf(null); setZuord({}); setNeu(""); }} />
       <Meldung m={m} onZu={zu} />

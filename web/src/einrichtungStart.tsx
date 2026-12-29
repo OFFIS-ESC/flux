@@ -3,7 +3,10 @@
 
 import { darfSeite } from "./rechte";
 
-// Von anderen Seiten direkt zum Schritt „Liveansicht“ der Einrichtung.
-let ansicht = false;
+// Von anderen Seiten direkt zur Vorschau der Liveansicht in den Ersten Schritten.
+let ansicht = false, weiter = false;
 export const nimmAnsicht = (): boolean => { const x = ansicht; ansicht = false; return x; };
-export const AnsichtLink = () => (darfSeite("einrichtung") ? <p>Wie das Bild mit anderen Heizungen aussieht, probierst du in der <a href="#/einrichtung" onClick={() => { ansicht = true; }}>Einrichtung</a> im Schritt „Liveansicht“ aus.</p> : null);
+export const AnsichtLink = () => (darfSeite("einrichtung") ? <p>Wie das Bild mit anderen Heizungen aussieht, probierst du in den <a href="#/einrichtung" onClick={() => { ansicht = true; }}>Ersten Schritten</a> bei „Heizung“ aus.</p> : null);
+// Nach den Ersten Schritten geht es unter „Gebäude & Anlagen“ dort weiter, wo noch etwas fehlt.
+export const merkeWeiter = (): void => { weiter = true; };
+export const nimmWeiter = (): boolean => { const x = weiter; weiter = false; return x; };

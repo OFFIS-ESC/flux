@@ -3,7 +3,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Ankreuzen, Marke, TeilFormular } from "./AnlageTeile";
-import { AnlagenSchema, SchemaKlapp } from "./AnlagenSchema";
+import { fehltIm } from "./anlage/schrittstand";
+import { nimmWeiter } from "./einrichtungStart";
+import { SchemaKlapp } from "./AnlagenSchema";
 import { useAnlage, type AnlageStand } from "./anlageStand";
 import { HausSchritt, HausUebersicht } from "./AnlageHaus";
 import { GrundrissKarte } from "./AnlageGrundriss";
@@ -23,16 +25,25 @@ const IN: Partial<Record<Schritt, Art[]>> = { erzeuger: ERZEUGER, luft: ["lueftu
 // Wer zuerst liefert, wird dort gefragt, wo das Ziel steht: beim Speicher, sonst bei der Verteilung.
 const imSpeicher = (a: Anlage, id: string) => a.teile.some((t) => t.id === id && IN.speicher!.includes(t.art));
 const schritte = (a: Anlage): Schritt[] => (["haus", "raeume", "grundriss", "da", "erzeuger", "speicher", "verteilung", "luft", "strom", "wasser", "pruefen"] as Schritt[]).filter((s) => !IN[s] || a.teile.some((t) => IN[s]!.includes(t.art)) || (s === "verteilung" && konkurrenz(a).some((k) => !imSpeicher(a, k.zu))));
+// Ist in diesem Schritt alles beantwortet? Danach richtet sich der Haken und wo es nach den Ersten Schritten weitergeht.
+function fertig(a: Anlage, s: Schritt): boolean {
+  if (s === "haus" || s === "raeume" || s === "grundriss") return !fehltIm(a, s).length;
+  if (s === "da") return a.teile.some((t) => t.art !== "raum"); if (s === "pruefen") return a.bestaetigt;
+  const ids = new Set(a.teile.filter((t) => IN[s]!.includes(t.art) && t.status !== "stillgelegt").map((t) => t.id)), rang = (s === "speicher" || s === "verteilung") && konkurrenz(a).some((k) => imSpeicher(a, k.zu) === (s === "speicher") && !k.von.every((t) => t.ziele.find((z) => z.zu === k.zu)?.rang != null));
+  return !rang && !offen(a).some((x) => ids.has(x.teil.id) && !x.unbekannt) && !pruefe(a).some((b) => b.teil && ids.has(b.teil));
+}
+const erster = (a: Anlage): Schritt => schritte(a).find((s) => !fertig(a, s)) ?? "haus";
 const GRUPPEN: Array<[string, Bereich[]]> = [["Heizen und Warmwasser", ["Heizen", "Warmwasser", "Verteilung"]], ["Kühlen und Lüften", ["Kühlen und Lüften"]], ["Strom und Laden", ["Strom", "Laden"]], ["Wasser und Umgebung", ["Wasser und Umgebung"]]];
 
 export function AnlagePage() {
   const s = useAnlage(), { a } = s, [schritt, setSchritt] = useState<Schritt | null>(null), [gewaehlt, setGewaehlt] = useState<string | null>(null), [m, setM] = useState<Rueckmeldung | null>(null), zu = useCallback(() => setM(null), []);
   const leer = !!a && !a.teile.length && !Object.keys(a.gebaeude).length; useEffect(() => { if (leer) setSchritt((x) => x ?? "haus"); }, [leer]);
+  const [weiter] = useState(nimmWeiter), los = !!a && weiter; useEffect(() => { if (los) setSchritt((x) => x ?? erster(a!)); }, [los]);
   const geh = (n: Schritt | null) => { setSchritt(n); setGewaehlt(null); window.scrollTo(0, 0); };
   const bestaetige = async () => { const r = await s.bestaetige(); setM(r.ok ? { ok: true, text: "Deine Anlage ist bestätigt." } : { ok: false, text: r.error ?? "Das hat nicht geklappt." }); if (r.ok) geh(null); };
   const info = <><p>Hier steht alles, was fest gebaut ist: das Haus mit seinen Räumen und die Technik darin, unabhängig davon, was gemessen wird. Geplantes kannst du auch schon eintragen.</p><p>Klappe ein Gerät auf, um zu sehen, welche Werte FLUX davon kennt, und um fehlende zuzuordnen. Adressen und Zugänge stehen unter <a href="#/quellen">Quellen</a>. Ist die Anlage bestätigt, rechnen die Auswertungen damit: welches Gerät Heizung und Warmwasser versorgt und welchen Speicher es lädt.</p></>;
   return (
-    <Seite titel="Gebäude & Anlagen" info={info} aktionen={a && <><span className="ui-neben an-status" role="status">{s.status === "speichert" ? "Wird gespeichert …" : s.status === "gespeichert" ? "Gespeichert" : ""}</span>{schritt ? !leer && <button type="button" className="ui-btn" onClick={() => geh(null)}>Zur Übersicht</button> : <button type="button" className={`ui-btn${a.bestaetigt ? "" : " haupt"}`} onClick={() => geh("haus")}>{a.bestaetigt ? "Abfrage öffnen" : "Schritt für Schritt prüfen"}</button>}</>}>
+    <Seite titel="Gebäude & Anlagen" info={info} aktionen={a && <><span className="ui-neben an-status" role="status">{s.status === "speichert" ? "Wird gespeichert …" : s.status === "gespeichert" ? "Gespeichert" : ""}</span>{schritt ? !leer && <button type="button" className="ui-btn" onClick={() => geh(null)}>Zur Übersicht</button> : <button type="button" className={`ui-btn${a.bestaetigt ? "" : " haupt"}`} onClick={() => geh(erster(a))}>{a.bestaetigt ? "Abfrage öffnen" : "Schritt für Schritt prüfen"}</button>}</>}>
       {s.fehler && <Hinweisbox art="fehler">Die Anlage konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={s.lade}>Erneut versuchen</button></Hinweisbox>}
       {s.status === "fehler" && <Hinweisbox art="fehler">Die letzte Änderung ist nicht gespeichert. <button type="button" className="ui-btn" onClick={() => s.setze((x) => ({ ...x }))}>Noch einmal speichern</button></Hinweisbox>}
       {!a ? !s.fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : schritt ? <Abfrage melde={setM} s={s} a={a} schritt={schritt} geh={geh} gewaehlt={gewaehlt} setGewaehlt={setGewaehlt} bestaetige={bestaetige} /> : <Uebersicht melde={setM} s={s} a={a} gewaehlt={gewaehlt} setGewaehlt={setGewaehlt} bestaetige={bestaetige} geh={geh} />}
@@ -98,7 +109,8 @@ function Abfrage({ melde, s, a, schritt, geh, gewaehlt, setGewaehlt, bestaetige 
   const l = schritte(a), i = Math.max(0, l.indexOf(schritt)), hier = l[i], teile = IN[hier] ? a.teile.filter((t) => IN[hier]!.includes(t.art) && t.status !== "stillgelegt") : [], fehler = pruefe(a).some((b) => b.art === "fehler");
   const technik = a.teile.some((t) => t.art !== "raum"), waehle = (id: string) => { const t = a.teile.find((x) => x.id === id), ziel = t && (t.art === "raum" ? "raeume" as Schritt : l.find((x) => IN[x]?.includes(t.art))); if (ziel && ziel !== hier) geh(ziel); setGewaehlt(id); zeige(id); };
   return (<div className="er">
-    <ol className="er-schritte" aria-label="Schritte">{l.map((x, n) => <li key={x} className={n === i ? "jetzt" : n < i ? "war" : ""}><button type="button" aria-current={n === i ? "step" : undefined} onClick={() => geh(x)}><b>{n + 1}</b><span>{NAMEN[x]}</span></button></li>)}</ol>
+    <ol className="er-schritte" aria-label="Schritte">{l.map((x, n) => <li key={x} className={`${n === i ? "jetzt" : ""}${fertig(a, x) ? " fertig" : ""}`}><button type="button" aria-label={`${n + 1} ${NAMEN[x]}${fertig(a, x) ? ", vollständig" : ""}`} aria-current={n === i ? "step" : undefined} onClick={() => geh(x)}><b>{n + 1}</b><span>{NAMEN[x]}</span></button></li>)}</ol>
+    {(hier === "haus" || hier === "raeume" || hier === "grundriss") && fehltIm(a, hier).length > 0 && <p className="ui-neben er-fehlt">{hier === "grundriss" ? "Noch nicht im Plan" : "Noch offen"}: {fehltIm(a, hier).join(", ")}.</p>}
     {hier === "da" && <Karte titel="Was gibt es bei dir?" info={<p>Kreuze an, was im Haus steht, auch wenn FLUX es noch nicht messen kann. Mit Plus trägst du weitere Geräte derselben Art ein.</p>}><Ankreuzen a={a} setze={s.setze} /></Karte>}
     {IN[hier] && <><Karte titel={NAMEN[hier]} zusatz={teile.length ? String(teile.length) : undefined}>{teile.map((t) => { const auf = gewaehlt === t.id || teile.length === 1, n = offen(a).filter((x) => x.teil.id === t.id && !x.unbekannt).length; return <div key={t.id} id={`teil-${t.id}`}><Klappzeile key={auf ? "auf" : "zu"} auf={auf} name={t.name} neben={[t.name !== ARTEN[t.art].l && ARTEN[t.art].l, t.ziele.length > 0 && `${VERB[t.art] ?? "liefert an"} ${t.ziele.length > 3 ? `${t.ziele.length} Ziele` : t.ziele.map((z) => zielName(a, z.zu)).join(", ")}`, n > 0 && `${n} ${n === 1 ? "Angabe" : "Angaben"} offen`].filter(Boolean).join(", ") || "vollständig"} rechts={<Marken t={t} />}><TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} onWeg={() => setGewaehlt(null)} /></Klappzeile></div>; })}
       <div className="ui-abstand"><Hinzufuegen s={s} arten={IN[hier]!} onNeu={(id) => { setGewaehlt(id); zeige(id); }} /></div></Karte><Befunde a={a} nurTeile={new Set(teile.map((t) => t.id))} /></>}

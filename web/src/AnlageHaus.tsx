@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Das Gebäude selbst: Standort, Bauart und Größe. Steht in der Abfrage, auf der Übersicht und im Einrichtungsassistenten.
+// Das Gebäude selbst: Standort, Bauart und Größe. Steht in der Abfrage, auf der Übersicht und in Kurzform in den Ersten Schritten.
 
 import { useEffect, useState } from "react";
 import { AufbautenKarte, AusweisKarte } from "./AnlageHuelle";
@@ -27,6 +27,9 @@ function NormKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
     <Formular><ZahlFeld label="Normaußentemperatur" einheit="°C" min={-40} max={5} wert={wert ?? ""} onChange={setze} /></Formular>
     <p className="ui-neben ui-abstand">Nachschlagen: <a href={KLIMAKARTE} target="_blank" rel="noopener noreferrer">Klimakarte des Bundesverbands Wärmepumpe</a>, dort die Postleitzahl eingeben.</p></Karte>;
 }
+// Für die Ersten Schritte genügt, was Wetter, Prognose und Vorlagen brauchen.
+const KURZ = ["typ", "baujahr", "flaeche"];
+export const HausKurz = ({ s, a, melde }: { s: AnlageStand; a: Anlage; melde: (m: Rueckmeldung) => void }) => <><StandortBlock melde={melde} /><Karte titel="Dein Haus" info={<p>Alles hier ist freiwillig. Räume, Dämmung und Grundriss kommen später unter „Gebäude & Anlagen“.</p>}><Angaben liste={GEBAEUDE.filter((f) => KURZ.includes(f.k))} werte={a.gebaeude} onChange={(gebaeude) => s.setze((x) => ({ ...x, gebaeude }))} /></Karte></>;
 export const HausSchritt = ({ s, a, melde }: { s: AnlageStand; a: Anlage; melde: (m: Rueckmeldung) => void }) => <><StandortBlock melde={melde} /><Karte titel="Dein Haus" info={INFO}><Felder s={s} a={a} /></Karte><AusweisKarte s={s} a={a} /><NormKarte s={s} a={a} /><AufbautenKarte s={s} a={a} /></>;
 export function HausUebersicht({ s, a, melde }: { s: AnlageStand; a: Anlage; melde: (m: Rueckmeldung) => void }) {
   const alle = liste(a), da = alle.filter((f) => a.gebaeude[f.k] != null && a.gebaeude[f.k] !== "?"), kurz = da.slice(0, 4).map((f) => (f.typ === "wahl" ? wertText(f, a.gebaeude[f.k]) : `${f.l} ${wertText(f, a.gebaeude[f.k])}`)).join(", ");

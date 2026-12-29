@@ -3,8 +3,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { nf } from "./chartUtils";
-import { HausSchritt } from "./AnlageHaus";
-import { RaeumeSchritt } from "./AnlageRaeume";
+import { HausKurz } from "./AnlageHaus";
 import { EntitaetFeld, haNeuLaden, type Entitaet } from "./HaEntitaet";
 import { EnergieDashboard } from "./HaUebernahme";
 import { type Zweck, bsArt, type Metric, type Quelle, type SourceField } from "./quellenModell";
@@ -17,12 +16,13 @@ import { giltAm } from "./KostenZeitraum";
 import { useDemo } from "./useVersion";
 import { Ankreuzen } from "./AnlageTeile";
 import { useAnlage } from "./anlageStand";
-import { nimmAnsicht } from "./einrichtungStart";
+import { merkeWeiter, nimmAnsicht } from "./einrichtungStart";
 import { HausVorfuehrung } from "./HausVorfuehrung";
 import type { WpBau } from "./wpBau";
 import { sende } from "./wpSteuerung";
 
-// Führt eine neue Installation durch die Angaben, ohne die FLUX nichts anzeigen kann.
+// Erste Schritte: nur die Angaben, ohne die FLUX nichts anzeigen kann. Wie das Haus genau gebaut ist und wie alles
+// zusammenhängt, fragt „Gebäude & Anlagen“.
 // Alles wird sofort gespeichert und lässt sich später auf den eigenen Seiten ändern.
 
 // Hinweis auf der Gesamtansicht: Demo-Modus oder noch leere Installation.
@@ -32,8 +32,8 @@ export function Einstieg({ leer, navigate }: { leer: boolean; navigate: (r: stri
   if (!leer) return null;
   return (
     <section className="up-banner" aria-label="Einrichtung">
-      <p><b>Willkommen bei FLUX.</b> Es ist noch kein Gerät angelegt. Der Assistent führt dich in neun Schritten durch die wichtigsten Angaben.</p>
-      <div className="ui-reihe"><button type="button" className="ui-btn haupt" onClick={() => navigate("einrichtung")}>Einrichtung starten</button><button type="button" className="ui-btn" onClick={() => navigate("importexport")}>Einstellungen importieren</button></div>
+      <p><b>Willkommen bei FLUX.</b> Es ist noch kein Gerät angelegt. Mit den Ersten Schritten bringst du FLUX in sieben kurzen Schritten zum Laufen.</p>
+      <div className="ui-reihe"><button type="button" className="ui-btn haupt" onClick={() => navigate("einrichtung")}>Erste Schritte beginnen</button><button type="button" className="ui-btn" onClick={() => navigate("importexport")}>Einstellungen importieren</button></div>
     </section>
   );
 }
@@ -109,17 +109,17 @@ function GeraetFinden({ geraete, wuensche, haWuensche, busy, onSpeichern, childr
   </>);
 }
 
-const SCHRITTE = ["Passwort", "Haus", "Räume", "Geräte", "Stromzähler", "PV-Anlage", "Heizung", "Liveansicht", "Stromtarif"] as const;
-const [HAUS, RAEUME, GERAETE, ZAEHLER_S, PV_S, HEIZUNG, ANSICHT, TARIF] = [1, 2, 3, 4, 5, 6, 7, 8], WAERME = ["waermepumpe", "kessel", "fernwaerme", "bhkw", "ofen", "direktheizung", "klima"];
+const SCHRITTE = ["Passwort", "Haus", "Geräte", "Stromzähler", "PV-Anlage", "Heizung", "Stromtarif"] as const;
+const [HAUS, GERAETE, ZAEHLER_S, PV_S, HEIZUNG, TARIF] = [1, 2, 3, 4, 5, 6], ANBINDBAR = ["waermepumpe", "kessel", "fernwaerme"], WAERME = ["waermepumpe", "kessel", "fernwaerme", "bhkw", "ofen", "direktheizung", "klima"];
 const HIMMEL: Array<[number, string]> = [[-90, "Osten"], [-45, "Südosten"], [0, "Süden"], [45, "Südwesten"], [90, "Westen"], [135, "Nordwesten"], [180, "Norden"], [-135, "Nordosten"]];
 
 export function EinrichtungPage({ navigate }: { navigate: (r: string) => void }) {
   const [start] = useState(nimmAnsicht);
-  const [schritt, setSchritt] = useState(() => (start ? ANSICHT : 0)), [m, setM] = useState<Rueckmeldung | null>(null), [busy, setBusy] = useState(false);
+  const [schritt, setSchritt] = useState(() => (start ? HEIZUNG : 0)), [m, setM] = useState<Rueckmeldung | null>(null), [busy, setBusy] = useState(false);
   const [quellen, setQuellen] = useState<Quelle[] | null>(null), [schutz, setSchutz] = useState(false), [fehler, setFehler] = useState(false);
   const anlage = useAnlage(), teile = (anlage.a?.teile ?? []).filter((t) => t.art !== "raum"), erfasst = !anlage.a || teile.length > 0 || !!quellen?.length;
   // Was es im Haus nicht gibt, wird übersprungen. Ohne Angaben erscheint alles.
-  const entfaellt = (n: number) => teile.length > 0 && ((n === PV_S && !teile.some((t) => t.art === "pv")) || (n === HEIZUNG && !teile.some((t) => ["waermepumpe", "kessel", "fernwaerme"].includes(t.art))) || (n === ANSICHT && !teile.some((t) => WAERME.includes(t.art)))), naechster = (n: number, d: 1 | -1) => { let x = n + d; while (entfaellt(x)) x += d; return x; };
+  const entfaellt = (n: number) => teile.length > 0 && ((n === PV_S && !teile.some((t) => t.art === "pv")) || (n === HEIZUNG && !teile.some((t) => WAERME.includes(t.art)))), naechster = (n: number, d: 1 | -1) => { let x = n + d; while (entfaellt(x)) x += d; return x; };
   const zu = useCallback(() => setM(null), []);
   const lade = useCallback(async () => {
     try { const [q, a] = await Promise.all(["api/sources", "api/auth/status"].map((u) => fetch(u).then((r) => { if (!r.ok) throw 0; return r.json(); }))); if (!Array.isArray(q)) throw 0; setQuellen(q); setSchutz(a.aktiv === true && !a.start); setFehler(false); } catch { setFehler(true); }
@@ -137,25 +137,25 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
   const weiter = <div className="ui-reihe er-nav">{schritt > 0 && <button type="button" className="ui-btn" onClick={() => geh(naechster(schritt, -1))}>Zurück</button>}<button type="button" className="ui-btn" disabled={schritt >= GERAETE && !erfasst} onClick={() => geh(naechster(schritt, 1))}>{schritt === SCHRITTE.length - 1 ? "Zum Abschluss" : "Weiter"}</button></div>;
 
   return (
-    <Seite titel="Einrichtung" info={<><p>Nur die Geräte müssen angekreuzt sein, alles andere lässt sich überspringen und später nachholen. Was du übernimmst, ist sofort gespeichert.</p><p>Speicher, Wallbox und weitere Geräte legst du danach unter Einstellungen, Quellen an.</p></>}>
+    <Seite titel="Erste Schritte" info={<><p>Hier bringst du FLUX zum Laufen. Wie das Haus genau gebaut ist und wie alles verbunden ist, kommt danach unter „Gebäude & Anlagen“.</p><p>Nur die Geräte müssen angekreuzt sein, alles andere lässt sich überspringen und später nachholen. Was du übernimmst, ist sofort gespeichert.</p><p>Speicher, Wallbox und weitere Geräte legst du danach unter Einstellungen, Quellen an.</p></>}>
       <div className="er"><ol className="er-schritte" aria-label="Schritte">{SCHRITTE.map((s, i) => <li key={s} className={i === schritt ? "jetzt" : i < schritt ? "war" : ""}><button type="button" aria-current={i === schritt ? "step" : undefined} disabled={(i > GERAETE && !erfasst) || (i !== schritt && entfaellt(i))} onClick={() => geh(i)}><b>{i + 1}</b><span>{s}</span></button></li>)}</ol>
       {fehler && <Hinweisbox art="fehler">Der Stand konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
       {!quellen ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : <>
         {schritt === 0 && <Passwort gesetzt={schutz} melde={setM} fertig={lade} />}
-        {(schritt === HAUS || schritt === RAEUME) && (anlage.fehler ? <Hinweisbox art="fehler">Die Angaben konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={anlage.lade}>Erneut versuchen</button></Hinweisbox> : !anlage.a ? <Karte><div className="ui-leer">Wird geladen …</div></Karte> : schritt === HAUS ? <><p className="ui-neben">Adresssuche und Karte kommen von OpenStreetMap, die Prognosen später von forecast.solar und Bright Sky.</p><HausSchritt s={anlage} a={anlage.a} melde={setM} /></> : <RaeumeSchritt s={anlage} a={anlage.a} />)}
+        {schritt === HAUS && (anlage.fehler ? <Hinweisbox art="fehler">Die Angaben konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={anlage.lade}>Erneut versuchen</button></Hinweisbox> : !anlage.a ? <Karte><div className="ui-leer">Wird geladen …</div></Karte> : <><p className="ui-neben">Adresssuche und Karte kommen von OpenStreetMap, die Prognosen später von forecast.solar und Bright Sky.</p><HausKurz s={anlage} a={anlage.a} melde={setM} /></>)}
         {schritt === GERAETE && <Karte titel="Was gibt es bei dir?" info={<p>Kreuze an, was im Haus steht, auch wenn FLUX es noch nicht messen kann. Wie alles verbunden ist, fragt danach die Seite „Gebäude & Anlagen“.</p>}>{anlage.fehler ? <Hinweisbox art="fehler">Die Anlage konnte nicht geladen werden. <button type="button" className="ui-btn" onClick={anlage.lade}>Erneut versuchen</button></Hinweisbox> : anlage.a ? <Ankreuzen a={anlage.a} setze={anlage.setze} /> : <div className="ui-leer">Wird geladen …</div>}</Karte>}
         {schritt === ZAEHLER_S && <EnergieDashboard melde={setM} fertig={lade} imAssistent />}
         {schritt === ZAEHLER_S && <Zaehler da={vorhanden(["grid", "gridEmu"])} busy={busy} anlegen={(p) => ergaenze(quelle(p))} />}
         {schritt === PV_S && <Pv da={vorhanden(["pv"])} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
-        {schritt === HEIZUNG && <Heizung da={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
-        {schritt === ANSICHT && <Ansicht />}
+        {schritt === HEIZUNG && (!teile.length || teile.some((t) => ANBINDBAR.includes(t.art))) && <Heizung da={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
+        {schritt === HEIZUNG && <Ansicht auf={start} />}
         {schritt === TARIF && <Tarif melde={setM} />}
         {schritt >= SCHRITTE.length && <Karte titel="Fertig">
           {vorhanden(["grid", "gridEmu"]).length ? <p>FLUX zeichnet ab jetzt auf. Die ersten Viertelstundenwerte erscheinen nach etwa einer halben Stunde.</p> : <Hinweisbox>Es fehlt noch ein Stromzähler. Ohne ihn kann FLUX keine Bilanz bilden. <button type="button" className="ui-btn" onClick={() => geh(ZAEHLER_S)}>Stromzähler anlegen</button></Hinweisbox>}
           <p>Im Menü steht nur, was zu deinem Haus passt. Neue Seiten erscheinen, sobald du das passende Gerät anlegst. Alle zeigt der <a href="#/visualisierung">Menü-Editor</a>.</p>
-          <p>Unter <a href="#/anlage">Gebäude & Anlagen</a> ergänzt du, wie deine Geräte verbunden sind und wie das Haus gebaut ist.</p>
-          <p>So geht es weiter: <a href="#/quellen">weitere Geräte anlegen</a>, <a href="#/automatisierung">Regeln erstellen</a> oder <a href="#/benachrichtigungen">Nachrichten aufs Handy</a> einrichten.</p>
-          <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn haupt" onClick={() => navigate("")}>Zur Gesamtansicht</button><button type="button" className="ui-btn" onClick={() => geh(SCHRITTE.length - 1)}>Zurück</button></div></Karte>}
+          <p>Später kannst du <a href="#/quellen">weitere Geräte anlegen</a>, <a href="#/automatisierung">Regeln erstellen</a> oder <a href="#/benachrichtigungen">Nachrichten aufs Handy</a> einrichten.</p>
+          <h4 className="ui-zwischentitel">Wie möchtest du weitermachen?</h4><p>Beschreibst du dein Haus genauer, zeichnet FLUX, wie alles zusammenhängt, und berechnet, wie viel Wärme jeder Raum braucht. Das geht auch später, unter <a href="#/anlage">Gebäude & Anlagen</a>.</p>
+          <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn haupt" onClick={() => navigate("")}>Fertig, zur Gesamtansicht</button><button type="button" className="ui-btn" onClick={() => { merkeWeiter(); navigate("anlage"); }}>Haus genauer beschreiben</button><button type="button" className="ui-btn" onClick={() => geh(SCHRITTE.length - 1)}>Zurück</button></div></Karte>}
         {schritt < SCHRITTE.length && weiter}
       </>}</div>
       <Meldung m={m} onZu={zu} />
@@ -164,7 +164,10 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
 }
 
 // Vorschau der Liveansicht. Ausgangspunkt ist, was im Schritt „Geräte“ angekreuzt wurde.
-function Ansicht() {
+function Ansicht({ auf }: { auf: boolean }) {
+  const [zeig, setZeig] = useState(auf); return zeig ? <AnsichtBild /> : <Karte titel="Vorschau"><div className="ui-wahlzeile"><div>So sieht deine Heizung später in der Liveansicht aus.</div><button type="button" className="ui-btn" onClick={() => setZeig(true)}>Vorschau ansehen</button></div></Karte>;
+}
+function AnsichtBild() {
   const [bau, setBau] = useState<WpBau | null | undefined>(undefined);
   useEffect(() => { fetch("api/anlage/ansicht").then((r) => r.json()).then((j) => setBau(j.bau ?? null)).catch(() => setBau(null)); }, []);
   return bau === undefined ? <Karte><div className="ui-leer">Wird geladen …</div></Karte> : <HausVorfuehrung start={bau} />;

@@ -21,7 +21,7 @@ export function HilfeKonzeptPage() {
         <p><strong>Regeln</strong> verbinden Bedingungen mit Aktionen, zum Beispiel: Heizstab ein, wenn genug PV-Überschuss da ist.</p>
       </div></Karte>
       <Karte titel="Die ersten Schritte"><div className="hi-text"><ol>
-        <li>Trage unter <a href="#/anlage">Gebäude & Anlagen</a> Haus, Standort und Räume ein und kreuze an, was es in deinem Haus gibt. Der <a href="#/einrichtung">Einrichtungsassistent</a> führt dich durch die ersten Schritte.</li>
+        <li>Trage unter <a href="#/anlage">Gebäude & Anlagen</a> Haus, Standort und Räume ein und kreuze an, was es in deinem Haus gibt. Am Anfang bringen dich die <a href="#/einrichtung">Ersten Schritte</a> in wenigen Minuten ans Ziel.</li>
         <li>Klappe dort den Netzanschluss auf und lege seine Quelle an. Er liefert Leistung, Bezug und Einspeisung.</li>
         <li>Mach es bei PV-Anlagen, Speicher und Verbrauchern genauso. Prüfe auf der Seite <a href="#/status">Status</a>, ob alle antworten.</li>
         <li>Trage unter <a href="#/energiekosten">Stromtarif</a> deine Preise ein.</li>
