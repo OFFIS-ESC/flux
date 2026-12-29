@@ -1,3 +1,8 @@
+## 812
+
+- Heizlast: Mit gezeichnetem Grundriss zählt jetzt auch die Wärme zwischen unterschiedlich warmen Räumen. Ein warmes Bad braucht dadurch mehr Wärme und einen höheren Vorlauf, seine Nachbarn etwas weniger. Aufgeklappt zeigt jeder Raum, wie viel er abgibt oder bekommt. Die Heizlast des Hauses bleibt gleich, ohne Grundriss ändert sich nichts
+- Heizlast: Die Erklärung trennt klar zwischen Heizlast und Rohrnetz. Leitungsquerschnitte und Druckverluste bildet FLUX nicht ab
+
 ## 811
 
 - Gesamtansicht: Ohne Energy Sharing schließen die Pfeile rechts so eng an das Kreuz an wie links, Haus, Strommast und Speicher sitzen mittig dazu. Mit Energy Sharing erscheinen die orangen Pfeile wie bisher
@@ -54,12 +59,4 @@
 - Schichtaufbau: Hinterlüftete Dächer und Fassaden lassen sich kennzeichnen
 - Grundriss: Außenwände an einspringenden Hausecken stimmen jetzt auch bei Innenmaßen
 - Grundriss: Namen stehen auch in verwinkelten Räumen innerhalb der Wände, die Schrittleiste bricht bei wenig Platz um
-
-## 802
-
-- Gebäude & Anlagen: Neue Karte „Außentemperatur für die Heizlast“ beim Haus. Sie zeigt den eingetragenen Wert und den aus den Wetterdaten, der Abruf lässt sich dort starten
-- Heizlast: Auf Wunsch kommt die Raumtemperatur von den Sollwerten der Thermostate
-- Aufbauten: Der U-Wert lässt sich aus den Schichten des Bauteils berechnen
-- Neuer Schritt „Grundriss“: Räume je Geschoss zeichnen, FLUX ermittelt daraus Außenwände, Böden, Decken und Dach
-- Drehung des Hauses, Verschattung und g-Wert der Fenster. „Was das Haus warm hält“ zeigt damit die Sonne für sich
 
