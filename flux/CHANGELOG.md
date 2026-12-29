@@ -1,3 +1,9 @@
+## 814
+
+- Einrichtung heißt jetzt „Erste Schritte“ und fragt nur noch das Nötigste ab, in sieben statt neun Schritten. Räume, Dämmung und Grundriss stehen allein unter „Gebäude & Anlagen“
+- Erste Schritte: Am Ende wählst du zwischen Gesamtansicht und „Haus genauer beschreiben“. Der zweite Weg führt direkt zum ersten Schritt, in dem noch etwas fehlt. Die Vorschau der Liveansicht steht beim Schritt Heizung
+- Gebäude & Anlagen: Vollständige Schritte tragen einen Haken. Bei Haus, Räumen und Grundriss steht oben, was noch offen ist
+
 ## 813
 
 - Grundriss: Bauplan als Hintergrund. Foto, Scan oder PDF laden, eine bekannte Strecke antippen und die Räume darüber aufziehen. Neue Räume lassen sich direkt im Plan anlegen, der Plan lässt sich vergrößern
@@ -52,12 +58,4 @@
 - Netzsteuerung: Name und Nennleistung der Wechselrichter stehen bei der PV-Anlage. Vorhandene Werte lassen sich mit einem Klick übernehmen
 - Netzsteuerung: Hinweis, wenn eine bei der Steuerbox angekreuzte PV-Anlage nicht gedrosselt werden kann
 - Erklärungen und ausgeklappte Bereiche nutzen auf allen Seiten die volle Breite
-
-## 804
-
-- Liveansicht der Wärmepumpe: Sonne durch Fenster kommt aus den eingetragenen Fenstern statt aus angenommenen 5 m²
-- Wärmeverlust, Heizgrenze und Raumtemperatur stammen in Liveansicht, Heizlast und Steuerempfehlung aus derselben Rechnung. Der Wärmeverlust folgt jetzt dem Unterschied zwischen innen und außen, was davon die Heizung deckt, steht daneben
-- Zeitkonstante ohne Messung aus Bauweise und Fläche des Hauses statt pauschal 48 Stunden
-- Steuerempfehlung: Fehlen Messwerte, kommt der Wärmebedarf aus der Gebäudehülle
-- Fensterflächen beim Haus zählen für die Sonne, solange bei den Räumen keine Außenflächen stehen
 
