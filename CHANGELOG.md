@@ -2,6 +2,12 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v815
+
+- Grundriss: „Geschoss ausrichten“ verschiebt alle Räume eines Geschosses samt Bauplan, auf Wunsch automatisch. Im untersten Geschoss siehst du das darüber gestrichelt
+- Grundriss: Liegen zwei Geschosse nicht übereinander, weist FLUX darauf hin. Bisher stand dann ohne Erklärung „Boden (Erdreich)“ statt Keller
+- Grundriss: Räume lassen sich direkt im Plan umbenennen
+
 ## v814
 
 - Einrichtung heißt jetzt „Erste Schritte“ und fragt nur noch das Nötigste ab, in sieben statt neun Schritten. Räume, Dämmung und Grundriss stehen allein unter „Gebäude & Anlagen“

@@ -28,6 +28,8 @@ export function useRaumVorschlaege(a: Anlage | null): { offen: RaumVorschlag[]; 
 // Neue Räume kommen auch in die Raumliste, aus der alle Geräte ihren Raum wählen.
 export async function merke(namen: string[]): Promise<void> { try { const l: string[] = await (await fetch("api/rooms")).json(), k = new Set(l.map((x) => x.trim().toLowerCase())), neu = namen.filter((n) => !k.has(n.toLowerCase())); if (Array.isArray(l) && neu.length) await sende("api/rooms", { rooms: [...l, ...neu] }); } catch { /* Die Anlage ist trotzdem gespeichert */ } }
 
+// Umbenannt: In der Raumliste ersetzt der neue Name den alten, außer ein Gerät steht noch unter dem alten.
+export async function benenneInListe(alt: string, neu: string): Promise<void> { try { const [l, q] = await Promise.all(["api/rooms", "api/sources"].map((u) => fetch(u).then((r) => r.json()))) as [string[], Array<{ room?: string }>]; if (!Array.isArray(l) || !Array.isArray(q)) return; const gleich = (x: string | undefined, y: string) => x?.trim().toLowerCase() === y.toLowerCase(), rest = q.some((s) => gleich(s.room, alt)) ? l : l.filter((x) => !gleich(x, alt)); await sende("api/rooms", { rooms: rest.some((x) => gleich(x, neu)) ? rest : [...rest, neu] }); } catch { /* Die Anlage ist trotzdem gespeichert */ } }
 // Womit wird der Raum geheizt? Mehreres nebeneinander ist möglich.
 function Heizflaechen({ t, setze }: { t: Teil; setze: Setze }) {
   const l = t.heizflaechen ?? [], neu = (f: (l: Heizflaeche[]) => Heizflaeche[]) => setze((a) => aendere(a, t.id, { heizflaechen: f(a.teile.find((x) => x.id === t.id)?.heizflaechen ?? []) }));

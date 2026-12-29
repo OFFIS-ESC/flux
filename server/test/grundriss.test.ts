@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { auswerten, flaecheVon, liesPlan, schildPlatz, seite, setzeSeite, teileSeite, uebernehme, type Plan, type Punkt } from "../src/anlage/grundriss.js";
+import { ausrichtung, auswerten, deckung, flaecheVon, liesPlan, schildPlatz, seite, setzeSeite, teileSeite, uebernehme, type Plan, type Punkt } from "../src/anlage/grundriss.js";
 import { lesAnlage } from "../src/anlage/modell.js";
 
 const q = (x: number, y: number, b: number, h: number): Punkt[] => [[x, y], [x + b, y], [x + b, y + h], [x, y + h]], nah = (x: number | undefined, y: number, d = 0.06) => assert.ok(x != null && Math.abs(x - y) <= d, `${x} statt ${y}`);
@@ -54,3 +54,9 @@ test("Grundriss: Einlesen säubert und lässt nur bekannte Räume, einmal je Rau
 test("Grundriss: Beschriftung steht im Raum, bei Rechtecken in der Mitte", () => {
   const r = schildPlatz(q(1, 1, 4, 3)); nah(r.x, 3, 0.1); nah(r.y, 2.5, 0.1); const l: Punkt[] = [[0, 0], [6, 0], [6, 2], [1, 2], [1, 6], [0, 6]], s = schildPlatz(l); nah(s.x, 3, 0.2); assert.ok(s.y > 0.5 && s.y < 1.5);
 });
+test("Geschosse ausrichten: Ein versetzter Keller findet unter das Erdgeschoss", () => {
+  const eg = [q(0, 0, 5, 4), q(5, 0, 5, 4), q(0, 4, 10, 4)], keller = [q(0, 0, 5, 4), q(5, 0, 5, 4), q(0, 4, 5, 4)], weg = keller.map((p) => p.map(([x, y]) => [x + 13.3, y - 2.15] as Punkt)), d = ausrichtung(weg, eg)!; nah(d[0], -13.3); nah(d[1], 2.15); assert.equal(deckung(weg, eg), 0); assert.ok(deckung(keller, eg) > 0.99);
+  const boden = (k: Punkt[][]) => auswerten({ nord: 0, stockwerke: [{ geschoss: "keller", raeume: k.map((punkte, i) => ({ raum: `k${i}`, punkte })) }, { geschoss: "eg", raeume: eg.map((punkte, i) => ({ raum: `e${i}`, punkte })) }] }, { keller: "kalt", raeume: [...k.map((_, i) => ({ id: `k${i}`, unbeheizt: true, geschoss: "keller" })), ...eg.map((_, i) => ({ id: `e${i}`, unbeheizt: false, geschoss: "eg" }))] }).find((r) => r.raum === "e0")!.flaechen.find((f) => f.art === "boden")!.grenzt;
+  assert.equal(boden(weg), "erdreich"); assert.equal(boden(weg.map((p) => p.map(([x, y]) => [x + d[0], y + d[1]] as Punkt))), "unbeheizt"); assert.equal(ausrichtung([], eg), null);
+});
+test("Geschosse ausrichten: Kleineres Obergeschoss nimmt die Lage mit fluchtenden Wänden", () => { const eg = [q(0, 0, 6, 4), q(6, 0, 4, 4), q(0, 4, 10, 5)], og = [q(20, 20, 6, 4), q(20, 24, 6, 5)], d = ausrichtung(og, eg)!; nah(d[0], -20); nah(d[1], -20); });

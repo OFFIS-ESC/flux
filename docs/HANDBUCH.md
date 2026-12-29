@@ -675,6 +675,11 @@ Plan, tippst die Längen seiner Wände ein und ziehst ihn an seinen Platz. Wänd
 eine Wand, so entstehen L-Formen. *Norden im Plan* legt die Himmelsrichtung aller Wände fest. Bei Innenmaßen gibst du die Dicke der Außenwand an, sie
 kommt an jeder Hausecke dazu.
 
+**Geschosse ausrichten:** Die Geschosse müssen im Plan übereinander liegen, sonst findet FLUX unter dem Erdgeschoss keinen Keller und nimmt Erdreich an. Liegen sie
+nicht übereinander, weist FLUX darauf hin. „Geschoss ausrichten“ verschiebt alle Räume eines Geschosses samt Bauplan, von Hand oder automatisch. Automatisch sucht FLUX
+die Lage mit der größten Überdeckung und den meisten Wänden in einer Flucht. Prüfe danach, ob Treppe und Außenwände passen. Den Namen eines Raums änderst du im Plan,
+sobald er angetippt ist.
+
 FLUX tastet die Wände ab: Liegt innerhalb von 45 cm ein anderer Raum, ist es eine Innenwand. Böden, Decken und Dach ergeben sich daraus, was darüber
 und darunter gezeichnet ist, und aus den Angaben zu Keller und Dachgeschoss. Die Liste unter dem Plan zeigt das Ergebnis. Erst „Bei den Räumen übernehmen“
 ersetzt die Außenflächen. Fenster, Höhe und Aufbau bleiben an der Wand derselben Richtung. Wände zum Erdreich kennt der Plan nicht, trage sie beim

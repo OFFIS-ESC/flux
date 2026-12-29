@@ -78,6 +78,22 @@ export function auswerten(plan: Plan, haus: PlanHaus): PlanErgebnis[] {
   }));
 }
 
+// ---- Geschosse übereinander legen --------------------------------------------------
+const zellen = (l: Punkt[][], s: number): Punkt[] => { const f = rahmen(l), o: Punkt[] = []; if (!f) return o; for (let x = f.x + s / 2; x < f.x + f.b; x += s) for (let y = f.y + s / 2; y < f.y + f.h; y += s) if (l.some((p) => innen([x, y], p))) o.push([x, y]); return o; };
+const treffer = (z: Punkt[], auf: Punkt[][], dx: number, dy: number): number => z.reduce((n, [x, y]) => n + (auf.some((p) => innen([x + dx, y + dy], p)) ? 1 : 0), 0);
+// Wie viel vom kleineren der beiden Geschosse liegt über oder unter dem anderen? 0 bis 1.
+export function deckung(a: Punkt[][], b: Punkt[][]): number { const fl = (l: Punkt[][]) => l.reduce((n, p) => n + flaecheVon(p), 0), [k, g] = fl(a) <= fl(b) ? [a, b] : [b, a], z = zellen(k, 0.2); return z.length ? treffer(z, g, 0, 0) / z.length : 0; }
+// Vorschlag, wie weit ein Geschoss rücken muss: möglichst viel Fläche übereinander, darunter die Lage mit den meisten Wänden in einer Flucht.
+export function ausrichtung(geschoss: Punkt[][], bezug: Punkt[][]): Punkt | null {
+  const fg = rahmen(geschoss), fb = rahmen(bezug); if (!fg || !fb) return null;
+  const wege = (k: 0 | 1): number[] => { // Verschiebungen, bei denen Wände fluchten, die besten zuerst. Lange Wände zählen mehr.
+    const kanten = (l: Punkt[][]) => l.flatMap((p) => p.map((q, i): [number, number] => { const r = p[(i + 1) % p.length]; return [q[k], Math.abs(q[k] - r[k]) < 0.02 ? Math.abs(q[1 - k] - r[1 - k]) : 0]; })).filter(([, l]) => l > 0.5), A = kanten(geschoss), B = kanten(bezug), m = new Map<number, number>();
+    for (const [x, l] of A) for (const [y, n] of B) { const d = Math.round((y - x) / SCHRITT); m.set(d, (m.get(d) ?? 0) + Math.min(l, n)); }
+    const rand = k ? [fb.y - fg.y, fb.y + fb.h - fg.y - fg.h] : [fb.x - fg.x, fb.x + fb.b - fg.x - fg.b]; return [...new Set([...[...m].sort((p, q) => q[1] - p[1]).slice(0, 14).map(([d]) => d * SCHRITT), ...rand, (rand[0] + rand[1]) / 2, 0])]; };
+  const [xs, ys] = [wege(0), wege(1)], z = zellen(geschoss, 0.4), l = xs.flatMap((dx, i) => ys.map((dy, j) => ({ dx, dy, rang: i + j, n: treffer(z, bezug, dx, dy) }))), top = Math.max(...l.map((x) => x.n)); if (!top) return null;
+  const b = l.filter((x) => x.n >= top * 0.97).sort((p, q) => p.rang - q.rang || Math.hypot(p.dx, p.dy) - Math.hypot(q.dx, q.dy))[0]; return [rund(b.dx), rund(b.dy)];
+}
+
 // Was trennt beheizte Räume voneinander? Je Paar die gemeinsame Wandlänge oder die gemeinsame Deckenfläche.
 export interface Nachbar { a: string; b: string; art: "wand" | "decke"; mass: number } // Meter oder m²
 export function nachbarn(plan: Plan, beheizt: Set<string>): Nachbar[] {

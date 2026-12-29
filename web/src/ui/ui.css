@@ -849,6 +849,8 @@ button.an-karte { cursor: pointer; }
 @media (max-width: 700px) { .ui-seite:has(.er) :is(input, select, summary) { scroll-margin-bottom: 140px; } }
 .gr-raster path { stroke: var(--c-linie); opacity: .6; }
 .gr-unten { fill: none; stroke: var(--c-neben); }
+.gr-unten.stark { stroke: #c2185b; pointer-events: none; }
+.gr-name { max-width: 300px; margin-bottom: 10px; }
 .gr-raum { fill: var(--c-hauch); stroke: var(--c-text); cursor: pointer; }
 .gr-raum:focus { outline: none; }
 .gr-raum:focus-visible { stroke: var(--c-fokus); }
