@@ -11,6 +11,7 @@ import { aufFlaeche, sonnenFenster } from "./anlage/sonne.js";
 import { ladeAnlage } from "./anlage/stand.js";
 import { getPvStandort } from "./pvanlagen.js";
 import { hausWaerme, verlustAus, type HausVerlust } from "./hauswaerme.js";
+import { raumTemperatur } from "./raeume.js";
 
 // Aus der Heizwärme aller Erzeuger, nicht nur der Wärmepumpe.
 export function gemessenerVerlust(): HausVerlust | null { try { return verlustAus(hausWaerme()); } catch { return null; } }
@@ -42,4 +43,20 @@ export interface Hauswerte { wk: number | null; wkAus: "gemessen" | "berechnet" 
 export function hauswerte(a = ladeAnlage(), v: Pick<HausVerlust, "wk" | "grenze"> | null = gemessenerVerlust(), tau = getAbkuehlung().tauH): Hauswerte {
   const ber = berechneterVerlust(a), wk = v?.wk ?? ber, c = tau != null && wk != null ? wk * tau : speicherfaehigkeit(a), tauH = tau ?? (c != null && wk ? c / wk : null);
   return { wk, wkAus: v ? "gemessen" : ber != null ? "berechnet" : null, wkBerechnet: ber, grenze: v?.grenze ?? null, tauH, tauAus: tau != null ? "gemessen" : tauH != null ? "bauweise" : null, speicherWhK: c };
+}
+
+// Was im Haus gerade gilt, für alle Liveansichten gleich und unabhängig vom Wärmeerzeuger. `aussen` in °C, Leistungen in W, gespeicherte
+// Wärme in kWh. Der Verlust folgt aus dem Unterschied zwischen innen und außen. Was die Heizung davon decken muss, beginnt erst unter der
+// Heizgrenze, den Rest liefern Menschen, Geräte und Sonne. Abkühlphasen erkennt FLUX an den Pausen einer Wärmepumpe. Ohne sie zählte jede
+// Stunde als Pause, deshalb gilt dann die Bauweise.
+export function gebaeudeJetzt(aussen: number | null, jetzt = new Date()) {
+  const a = ladeAnlage(), { mittel: raum, anzahl: raumAnzahl, aus: raumAus } = raumTemperatur(), mitWp = db.wpIds().length > 0, ab = mitWp ? getAbkuehlung() : null, haus = hauswerte(a, undefined, ab?.tauH ?? null), sonne = sonneJetzt(a, jetzt);
+  const innenErsatz = raum != null ? null : typeof a?.gebaeude.soll === "number" ? a.gebaeude.soll : 20, dT = aussen != null ? (raum ?? innenErsatz!) - aussen : null, rund = (x: number | null) => (x == null ? null : Math.round(x)), rund1 = (x: number | null) => (x == null ? null : Math.round(x * 10) / 10);
+  const verlustW = haus.wk != null && dT != null ? Math.round(haus.wk * Math.max(0, dT)) : null, bedarfW = haus.wk != null && haus.grenze != null && aussen != null ? Math.min(verlustW ?? Infinity, Math.round(haus.wk * Math.max(0, haus.grenze - aussen))) : null;
+  return {
+    raum, raumAnzahl, raumAus, innenErsatz, verlustW, bedarfW, uaWperK: rund(haus.wk), uaAus: haus.wkAus, uaBerechnet: rund(haus.wkBerechnet), heizgrenze: rund1(haus.grenze),
+    speicherKwh: haus.speicherWhK != null && dT != null ? Math.round((haus.speicherWhK * Math.max(0, dT)) / 100) / 10 : null, speicherCwhK: rund(haus.speicherWhK), zeitkonstanteH: rund1(haus.tauH), tauQuelle: haus.tauAus,
+    abkuehlSegmente: ab?.segmente ?? null, abkuehlStunden: ab?.stundenGesamt ?? null, abkuehlR2: ab?.r2 ?? null, abkuehlSpanne: ab?.spanne ?? null, abkuehlHinweis: ab ? ab.hinweis ?? null : "FLUX erkennt sie nur an einer Wärmepumpe",
+    solarW: sonne.watt, solarWm2: sonne.global, solarFenster: sonne.fenster, solarOhneRichtung: sonne.ohneRichtung,
+  };
 }

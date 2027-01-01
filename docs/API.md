@@ -76,7 +76,7 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `GET /api/warmwasser/speicher` | Alle Speicher mit Temperaturfühlern, mit ID und Name. „warmwasser“ ist bei einem Puffer für die Heizung falsch. |
 | `GET /api/waermepumpe/prefs` | Einstellungen/Präferenzen der Wärmepumpen-Auswertung. |
 | `GET /api/warmwasser/waermeformel` | Formel für die gespeicherte Wärme, berechnet aus Inhalt und Fühlerhöhen des Speichers. Mit speicher=ID ein bestimmter Speicher. |
-| `GET /api/waerme/live` | Wärmeerzeuger, Speicher und Temperaturen gerade jetzt, auch ohne Wärmepumpe. Dazu die Räume mit Thermostat. Je Kessel steht unter bau die Bauart aus der bestätigten Anlage, unter haus die eines Hauses ohne Heizwasser. extras nennt darin Klimaanlage, Ofen, Direktheizung und Durchlauferhitzer mit ihrem Stand. |
+| `GET /api/waerme/live` | Wärmeerzeuger, Speicher und Temperaturen gerade jetzt, auch ohne Wärmepumpe. Dazu die Räume mit Thermostat. Je Kessel steht unter bau die Bauart aus der bestätigten Anlage, unter haus die eines Hauses ohne Heizwasser. extras nennt darin Klimaanlage, Ofen, Direktheizung und Durchlauferhitzer mit ihrem Stand. gebaeude enthält Wärmeverlust, Heizbedarf, gespeicherte Wärme, Zeitkonstante und Sonne durch die Fenster. |
 | `GET /api/brennstoff` | Brennstoffzähler mit Preisen, Vorrat, Lieferungen und Ablesungen. |
 | `GET /api/wasser/stand` | Aktueller Zählerstand des Wasserzählers. |
 

@@ -2,6 +2,11 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v829
+
+- Liveansicht der Heizung: Auch mit Gas, Öl, Fernwärme, BHKW oder ganz ohne zentrale Heizung zeigt das Haus jetzt solare Gewinne, Wärmeverluste und gespeicherte Wärme. Bisher standen sie nur bei der Wärmepumpe
+- Darunter steht die Karte „Gebäude“ mit Wärmeverlust, Heizbedarf, Sonne durch Fenster und Zeitkonstante, samt Erklärung. Ohne Wärmepumpe kommt die Zeitkonstante aus der Bauweise
+
 ## v828
 
 - Mein Profil (neu): Nachrichten, Kacheln, Darstellung, Passwort und angemeldete Geräte stehen für jeden Nutzer auf einer Seite. Sie öffnet sich unten im Menü über den eigenen Namen. Verwalter bearbeiten dort auch die Profile der anderen, samt Rechten

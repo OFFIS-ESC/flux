@@ -34,7 +34,7 @@ switchable loads. The user interface and documentation are in German.*
 
 <table>
   <tr>
-    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#ueberblick"><img src="docs/bilder/video-1.jpg" alt="Video: FLUX in drei Minuten"></a><br><b>1. FLUX in drei Minuten</b><br>Der schnelle Überblick, 1:52 min</td>
+    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#ueberblick"><img src="docs/bilder/video-1.jpg" alt="Video: FLUX in zwei Minuten"></a><br><b>1. FLUX in zwei Minuten</b><br>Der schnelle Überblick, 1:52 min</td>
     <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#installation"><img src="docs/bilder/video-2.jpg" alt="Video: Installation"></a><br><b>2. Installation</b><br>Home Assistant, Docker oder Mac, 3:49 min</td>
     <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#ersteinrichtung"><img src="docs/bilder/video-3.jpg" alt="Video: Ersteinrichtung"></a><br><b>3. Ersteinrichtung</b><br>Schritt für Schritt am Bungalow, 5:16 min</td>
   </tr>

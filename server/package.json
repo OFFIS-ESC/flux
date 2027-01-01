@@ -1,6 +1,6 @@
 {
   "name": "flux-server",
-  "version": "828.0.0",
+  "version": "829.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx watch --disable-warning=ExperimentalWarning --max-old-space-size=2048 src/index.ts",
@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
-    "@types/node": "^22.15.0",
+    "@types/node": "^22.20.8",
     "tsx": "^4.23.17",
     "typescript": "^5.5.4"
   },
