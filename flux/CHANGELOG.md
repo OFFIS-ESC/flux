@@ -1,3 +1,17 @@
+## 828
+
+- Mein Profil (neu): Nachrichten, Kacheln, Darstellung, Passwort und angemeldete Geräte stehen für jeden Nutzer auf einer Seite. Sie öffnet sich unten im Menü über den eigenen Namen. Verwalter bearbeiten dort auch die Profile der anderen, samt Rechten
+- Abmelden steht jetzt unten im Menü neben dem Namen. Beim Anmelden lässt sich wählen, ob das Gerät angemeldet bleibt
+- Benachrichtigungen: Jeder Nutzer wählt selbst, worüber er informiert wird, ganze Kanäle oder einzelne Meldungen, und richtet sein Handy selbst ein. Kanäle sind jetzt Themen wie „Netzsteuerung“, keine Empfänger mehr. Verwalter können sie umbenennen, eigene anlegen und Meldungen verschieben
+- Benachrichtigungen: Deine bisherigen Kanäle stehen unter „Weitere Empfänger“ und bekommen ihre Nachrichten wie bisher. Gehört einer zu einer Person, ordnest du ihn ihr mit einem Tipp zu. Am Handy ändert sich dadurch nichts
+- Meldungen zu Zutritt, Türschloss und Alarmanlage bekommt nur, wer dafür freigegeben ist. Ein Eintrag ohne Namen zeigt nicht mehr die PIN
+- Nutzer: Ein vom Verwalter vergebenes Passwort muss die Person auf Wunsch beim ersten Anmelden durch ein eigenes ersetzen. Die Seite „Zugriffsschutz“ heißt jetzt „Nutzer & Zugriff“
+- Gesamtansicht: Lädt ein Speicher am Hausnetz mit Sonnenstrom, zeigt das der hellgrüne Pfeil. Bisher sah es nach Strom aus dem Netz aus
+- Quellen: „Werte vom Gerät laden“ zeigt alle Zahlen, die ein Gerät per HTTP liefert, zur Auswahl. JSON-Pfade musst du nicht mehr eintippen
+- Meldungen zu ungewöhnlichem Verbrauch stehen mit Komma, deutschem Datum und in einfachen Worten da. Nachrichten von Regeln tragen den Titel „FLUX: Automatisierung“
+- Stromschema: Die Marke „§ 14a“ verdeckt den Gerätenamen nicht mehr. Kleinere Korrekturen bei „Offene Angaben“ und in der Kurzfassung von Regeln
+- Technik: Express 5, Aedes 2, jsmodbus 5, der Container läuft mit Node.js 26. Der MQTT-Broker schließt damit bekannte Schwachstellen und beendet FLUX bei einem internen Fehler nicht mehr
+
 ## 827
 
 - 3D-Modell: Krüppelwalmdach als neue Dachform, mit einstellbarer Höhe des kleinen Walms am Giebel
@@ -72,10 +86,4 @@
 - Zähler (neu unter Einstellungen): Strom-, Gas- und Wasserzähler mit Nummer, Messstellenbetreiber, Einbau und Ausbau. Nach einem Zählerwechsel trägst du Stichtag, Endstand und Anfangsstand ein, FLUX zählt ohne Lücke weiter. Springt der Stand am Netzanschluss ohne Eintrag, zählt das nicht als Verbrauch und FLUX meldet es
 - Elektroauto: Alle Ladevorgänge stehen in einer Tabelle mit gemeinsamer Summe. Zu Hause und unterwegs lassen sich einzeln abwählen und haben eigene Summen
 - Erste Schritte: Die Gerätefrage entfällt, vom Haus fragt FLUX dort nur noch das Nötigste. Geräte kreuzt du unter „Gebäude & Anlagen“ an
-
-## 818
-
-- Dokumentation für Entwickler: Architektur und Datenfluss, Anleitungen zum Erweitern, Verzeichnis aller Quelldateien, Datenbank und Schnittstellen. Die drei Verzeichnisse entstehen aus dem Code, ein Test hält sie aktuell
-- Quellcode: Jede Datei und jede öffentliche Funktion ist beschrieben, mit Einheit, Vorzeichen und Sonderfällen
-- Datenverwaltung: Der Tag der Umstellung auf Winterzeit galt immer als unvollständig, obwohl nichts fehlte
 
