@@ -1,3 +1,9 @@
+## 818
+
+- Dokumentation für Entwickler: Architektur und Datenfluss, Anleitungen zum Erweitern, Verzeichnis aller Quelldateien, Datenbank und Schnittstellen. Die drei Verzeichnisse entstehen aus dem Code, ein Test hält sie aktuell
+- Quellcode: Jede Datei und jede öffentliche Funktion ist beschrieben, mit Einheit, Vorzeichen und Sonderfällen
+- Datenverwaltung: Der Tag der Umstellung auf Winterzeit galt immer als unvollständig, obwohl nichts fehlte
+
 ## 817
 
 - Grundriss: Die Wände sind farbig, schon während des Ziehens. Außenwände sind blau, Wände zwischen beheizten Räumen grau, Wände zu unbeheizten Räumen orange. So fallen Lücken sofort auf
@@ -48,9 +54,4 @@
 
 - Heizlast: Jeder Raum zeigt unter „Reichen die Heizflächen?“ den ganzen Rechenweg mit seinen Zahlen: Fläche, Bodenbelag und Verlegeabstand, daraus die Wärmeabgabe, dann Vorlauf, Rücklauf und Wassermenge
 - Heizlast: Dazu steht, wie viel Wärme die Heizfläche beim tatsächlichen Vorlauf abgibt und welchen Teil des Bedarfs das deckt
-
-## 808
-
-- Heizlast: Vorlauf, Rücklauf und Wassermenge eines Raums gehören jetzt zum selben Rechenfall. Bisher galt die Wassermenge für den Vorlauf des anspruchsvollsten Raums und deshalb mit anderer Spreizung
-- Heizlast: Der Rechenweg steht in vier Schritten in der Erklärung, im Handbuch mit Zahlenbeispiel
 
