@@ -111,7 +111,7 @@ export function TeilFormular({ a, t, setze, quellen, onWeg, mitte }: { mitte?: R
     {t.art === "pv" && <PvStraenge t={t} setze={setze} />}
     {mitte}
     <Ziele a={a} t={t} setze={setze} />
-    {["netz", "zaehler", "wasser"].includes(t.art) && <p className="ui-neben">Zählernummer, Einbau und Zählerwechsel stehen unter <a href="#/zaehler">Zähler</a>.</p>}
+    {["netz", "zaehler", "wasser"].includes(t.art) && <p className="ui-neben">Zählernummer, Einbau und Tausch stehen unter {t.art === "wasser" ? <a href="#/wassertarif">Wassertarif & Zähler</a> : <a href="#/energiekosten">Stromtarif & Zähler</a>}.</p>}
     {t.art === "heizstab" && <HeizstabHoehe a={a} t={t} setze={setze} />}
     {t.art === "raum" && <Beheizt a={a} t={t} setze={setze} />}
     {t.art === "zaehler" && <GezaehlteGeraete a={a} t={t} setze={setze} />}

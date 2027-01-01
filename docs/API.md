@@ -21,7 +21,7 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `GET /api/homeassistant/haus` | Licht, Rollläden, Kontakte und Raumklima in Home Assistant, mit der Auswahl für FLUX. |
 | `GET /api/homeassistant/historie` | Stand der Übernahme vergangener Werte aus Home Assistant. |
 | `GET /api/homeassistant/entitaeten` | Entitäten aus Home Assistant und die daraus vorgeschlagenen Quellen. |
-| `GET /api/zaehler` | Messstellen mit ihren Zählern: Nummer, Messstellenbetreiber, Ein- und Ausbau, Stände beim Wechsel. |
+| `GET /api/zaehler` | Strom-, Gas- und Wasserzähler mit Nummer, Messstellenbetreiber, Ein- und Ausbau, Ständen beim Tausch und den Quellen, die sie ablesen. |
 | `GET /api/stoerungen` | Was gerade nicht klappt: Titel, Folge, Rat, technische Meldung und Beginn. Leere Liste heißt, es ist nichts bekannt. |
 | `GET /api/logs` | Protokolleinträge (Meldungen, Warnungen, Fehler) des Systems. |
 | `GET /api/stream` | Fortlaufender Ereignisstrom (Server-Sent Events). Liefert keine einmalige Antwort, sondern kontinuierliche Aktualisierungen, im Browser als Dauerverbindung sichtbar. |
@@ -291,11 +291,11 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `POST /api/perioden/wasser` | Wassertarif-Perioden speichern. |
 | `POST /api/perioden/gas` | Gasvertrag je Zeitraum speichern. |
 | `POST /api/perioden/fernwaerme` | Fernwärmevertrag je Zeitraum speichern. |
-| `POST /api/zaehler` | Zähler anlegen oder ändern: zaehler mit stelle, nummer, betreiber, einbau, ausbau, anfang, ende, notiz. |
-| `POST /api/zaehler/wechsel` | Zählerwechsel eintragen: stelle, tag, ende und anfang je Zählwerk, dazu nummer und betreiber des neuen Zählers. |
+| `POST /api/zaehler` | Zähler anlegen oder ändern: zaehler mit stelle, nummer, betreiber, einbau, ausbau, anfang, ende, notiz, quellen (Kennungen der Quellen, die ihn ablesen). |
+| `POST /api/zaehler/wechsel` | Zählerwechsel eintragen: stelle, tag, ende und anfang je Zählwerk, dazu nummer und betreiber des neuen Zählers, quellen wie oben. |
 | `POST /api/zaehler/loeschen` | Zähler aus der Liste löschen: id. |
-| `POST /api/zaehler/stelle` | Messstelle ohne Messwerte anlegen: name, art (strom, wasser, gas, waerme, sonstiges). |
-| `POST /api/zaehler/stelle/loeschen` | Selbst angelegte Messstelle samt ihren Zählern löschen: id. |
+| `POST /api/zaehler/stelle` | Weiteren Zähler anlegen: name, art (strom, wasser, gas, waerme, sonstiges). |
+| `POST /api/zaehler/stelle/loeschen` | Weiteren Zähler samt Einträgen löschen: id. |
 | `POST /api/brennstoff/ablesung` | Ablesung eintragen: source, tag, stand. |
 | `POST /api/brennstoff/ablesung/loeschen` | Ablesung löschen: source, tag. |
 | `POST /api/brennstoff/lieferung` | Lieferung eintragen: art, tag, menge, betrag. |

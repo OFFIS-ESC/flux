@@ -3,6 +3,7 @@
 
 // Seite „Elektroauto“: Ladezustand und Laden über evcc, Fahrzeug und Ladevorgänge zu Hause und unterwegs.
 
+import { ladestand, type FahrzeugKurz } from "./ladestand";
 import { useEffect, useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { ChartDownloadButton } from "./ChartDownloadButton";
@@ -309,7 +310,6 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
   );
 }
 
-interface FahrzeugKurz { soc?: number | null; rangeKm?: number | null; ok: boolean }
 
 export function ElektroautoPage() {
   const [devs, setDevs] = useState<EvccDev[]>([]);
@@ -359,10 +359,7 @@ export function ElektroautoPage() {
       {fehler && <div className="ui-info ui-fehler" role="alert">{fehler}</div>}
 
       {devs.map((d) => {
-        const fz = devs.length === 1 && fahrzeuge.length === 1 && fahrzeuge[0].ok ? fahrzeuge[0] : null;
-        const vomAuto = !(d.vehicleSoc != null && d.vehicleSoc > 0) && fz?.soc != null;
-        const soc = vomAuto ? fz!.soc! : d.vehicleSoc;
-        const reichweite = vomAuto ? fz!.rangeKm : d.vehicleRange;
+        const { soc, reichweite, vomAuto } = ladestand(d, devs.length, fahrzeuge);
         // Phasenzahl für die kW-Angabe: eingestellt (1/3), sonst aktiv, sonst 3.
         // Kann die Wallbox nicht selbst umschalten, kennt evcc nur die gemeldete Stellung des Schalters.
         const gemeldet = d.phasesConfigured || d.phasesEnabled;

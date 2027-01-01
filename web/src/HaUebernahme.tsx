@@ -68,7 +68,7 @@ function Vergangenheit({ melde, nurWennAktiv }: { melde: Melde; nurWennAktiv?: b
         {s.fehler && <Hinweisbox art="fehler">{s.fehler}</Hinweisbox>}
         {[...new Set(s.ergebnis.map((e) => e.von))].sort().map((von) => <p key={von}>Ab {datum(von)}: {s.ergebnis.filter((e) => e.von === von).map((e) => e.label).join(", ")}</p>)}
         {s.hinweise.map((h) => <p key={h} className="ui-neben">{h}</p>)}
-        {s.uebernommen && <p>Für die Kosten zählt der Tarif, der damals galt. Frühere Tarife trägst du unter <a className="ha-link" href="#/energiekosten">Stromtarif</a> ein.</p>}
+        {s.uebernommen && <p>Für die Kosten zählt der Tarif, der damals galt. Frühere Tarife trägst du unter <a className="ha-link" href="#/energiekosten">Stromtarif & Zähler</a> ein.</p>}
         {!s.uebernommen && !s.ergebnis.length && <p className="ui-neben">Für alle Quellen aus Home Assistant mit einem Zähler, so weit die Aufzeichnung dort zurückreicht.</p>}
         <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn" disabled={busy} onClick={() => tue(`${P}/historie`)}>{s.uebernommen ? "Erneut übernehmen" : "Vergangene Werte übernehmen"}</button>{s.uebernommen && <button type="button" className="ui-btn gefahr" disabled={busy} onClick={entferne}>Entfernen</button>}</div>
       </>}

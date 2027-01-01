@@ -86,7 +86,7 @@ function Warmwasser({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
     {a && !ueberModus && !nurWaerme && <ZahlFeld label="Läuft ab" einheit="W" min={1} wert={(s.wwAbW ?? "") as number | ""} platzhalter={String(a[2])} hinweis="im Mittel einer Viertelstunde, über dem Verbrauch im Stillstand" onChange={(v) => set({ wwAbW: v === "" ? undefined : v })} />}
   </Formular>
     {a && ["gas", "oel", "fernwaerme", "sonstig"].includes(art) && <Haken an={s.wwAuchHeizung === true} label="Heizt auch das Haus" onChange={(wwAuchHeizung) => set({ wwAuchHeizung })} />}
-    {["gas", "oel", "fernwaerme"].includes(art) && <p className="ui-neben">{zaehler.length ? <>Verbrauch und Kosten kommen von: {zaehler.map((q) => q.label).join(", ")}. Preise stehen im <a href="#/brennstofftarif">Brennstofftarif</a>.</> : "Für Verbrauch und Kosten lege eine Quelle mit der Rolle „Brennstoffzähler“ an und wähle dort dieses Gerät als Kessel."}</p>}
+    {["gas", "oel", "fernwaerme"].includes(art) && <p className="ui-neben">{zaehler.length ? <>Verbrauch und Kosten kommen von: {zaehler.map((q) => q.label).join(", ")}. Preise stehen im <a href="#/brennstofftarif">Brennstofftarif & Zähler</a>.</> : "Für Verbrauch und Kosten lege eine Quelle mit der Rolle „Brennstoffzähler“ an und wähle dort dieses Gerät als Kessel."}</p>}
     {ueberModus && <p className="ui-neben">Wann die Wärmepumpe Warmwasser macht, erkennt FLUX an ihrer Betriebsart.</p>}
     {a && !ueberModus && <p className="ui-neben">Misst ein Zähler die gelieferte Wärme, lege dafür unter „Messwerte“ ein Feld „Wärmezähler“ in kWh an.</p>}
   </details>);
@@ -120,7 +120,7 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
     {["gas", "fluessiggas"].includes(a.v) && <div><Haken an={s.bsBrennwert !== false} onChange={(v) => set({ bsBrennwert: v ? undefined : false })} label="Brennwertgerät, das Abgas kondensiert (für die Liveansicht)" /></div>}
     {mitMin && Number(s.bsMinKw) > 0 && Number(s.bsMinKw) >= (Number(s.bsLeistungKw) || 20) && <Hinweisbox>Die kleinste Leistung muss unter der größten liegen.</Hinweisbox>}
     {mess === "laufzeit" && !k && <Hinweisbox>Wähle den Kessel. FLUX rechnet mit den Zeiten, in denen er Strom für Brenner und Pumpe braucht.</Hinweisbox>}
-    {mess === "hand" && <p className="ui-neben">Die abgelesenen Stände trägst du auf der Seite <a href="#/brennstofftarif">Brennstofftarif</a> ein.</p>}
+    {mess === "hand" && <p className="ui-neben">Die abgelesenen Stände trägst du auf der Seite <a href="#/brennstofftarif">Brennstofftarif & Zähler</a> ein.</p>}
     {["zaehler", "fuellstand"].includes(mess) && feld && <p className="ui-neben">Der Messwert mit der Bedeutung „Verbrauch“ muss in {e} ankommen. Liefert das Gerät etwas anderes, etwa Impulse, Prozent oder MWh, rechnet der Faktor des Feldes um.{" "}Welche Werte Vorlauf, Rücklauf oder Warmwasser sind, wählst du {ausHa ? "oben" : "beim Feld unter „Bedeutung“"}. Daraus zeichnet FLUX die Liveansicht.</p>}
     {mess === "leistung" && <><p className="ui-neben">Der Messwert mit der Bedeutung „Verbrauch“ ist hier die Leistung in W, die Modulation in % oder ein Zustand an und aus. FLUX schätzt daraus den Verbrauch. Ordne auch Vorlauf und Rücklauf zu, dann zeichnet FLUX die Liveansicht.</p>{feld?.unit !== "W" && !(Number(s.bsLeistungKw) > 0) && <Hinweisbox>Ohne die Leistung des Brenners kann FLUX keinen Verbrauch berechnen.</Hinweisbox>}</>}
   </>);

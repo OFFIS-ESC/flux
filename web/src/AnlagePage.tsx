@@ -5,7 +5,7 @@
 // Drei Bereiche, jeder mit eigener Übersicht und wenigen Schritten: das Gebäude, alles mit Wärme und Wasser, alles mit Strom.
 // Wärme- und Stromschema stehen bei ihrem Bereich und wachsen mit. Jede Änderung ist sofort gespeichert, abbrechen geht jederzeit.
 
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Ankreuzen, Marke, TeilFormular } from "./AnlageTeile";
 import { fehltIm } from "./anlage/schrittstand";
 import { nimmWeiter } from "./einrichtungStart";
@@ -13,7 +13,7 @@ import { speicherName } from "./anlage/schema";
 import { SchemaKlapp } from "./AnlagenSchema";
 import { useAnlage, type AnlageStand } from "./anlageStand";
 import { HausSchritt, HausUebersicht } from "./AnlageHaus";
-import { GrundrissKarte } from "./AnlageGrundriss";
+import { HausAnsichten, HausVorschau } from "./HausAnsichten";
 import { PvOhneEintrag } from "./AnlagePv";
 import { FehlendeWerte, messText, Messwerte, useMessdaten } from "./AnlageMesswerte";
 import { RaeumeSchritt, RaumListe, useRaumVorschlaege } from "./AnlageRaeume";
@@ -21,7 +21,6 @@ import { belegung } from "./anlage/messstellen";
 import { ARTEN, ERZEUGER, KACHELN, VERB, aktiv, konkurrenz, nimmAuf, offen, neuesTeil, plus, pruefe, setzeRang, zielName, type Anlage, type Art, type Bereich, type Teil, type Vorschlag } from "./anlage/modell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 
-const Haus3DKarte = lazy(() => import("./AnlageHaus3D").then((x) => ({ default: x.Haus3DKarte }))); // erst laden, wenn jemand die Seite öffnet
 type Schritt = "haus" | "raeume" | "grundriss" | "waermeDa" | "erzeuger" | "speicher" | "verteilung" | "luft" | "wasser" | "stromDa" | "netz" | "erzeugung" | "batterie" | "mobil" | "pruefen";
 type Teilbereich = "gebaeude" | "waerme" | "strom";
 // Die Bereiche der Seite mit ihren Schritten und den Gerätegruppen, die dort angekreuzt und aufgelistet werden.
@@ -110,9 +109,8 @@ function Uebersicht({ bereich, melde, s, a, gewaehlt, setGewaehlt, bestaetige, g
     <FehlendeWerte a={a} d={d} onWahl={waehle} wenn={hier} />
     {luecken.length > 0 && <Karte titel="Offene Angaben" zusatz={String(luecken.length)} info={<p>Diese Angaben braucht FLUX später für Auswertungen und Darstellung. Du kannst sie jederzeit nachtragen.</p>}>{luecken.map(({ teil: t, feld, unbekannt }) => <div key={t.id + feld.k} className="ui-posten an-befund"><div>{t.name}: {feld.l.replace(/\?$/, "")}{unbekannt && <span className="ui-neben">, bisher unbekannt</span>}</div><button type="button" className="ui-btn" onClick={() => waehle(t.id)}>Bearbeiten</button></div>)}</Karte>}
     {haus && <HausUebersicht s={s} a={a} melde={melde} />}
+    {haus && <HausVorschau s={s} a={a} geh={geh} />}
     {haus && <RaumListe s={s} a={a} offenId={gewaehlt} onWeg={() => setGewaehlt(null)} />}
-    {haus && <Suspense fallback={null}><Haus3DKarte s={s} a={a} geh={geh} /></Suspense>}
-    {haus && <Karte titel="Grundriss"><div className="ui-wahlzeile"><div>{a.plan?.stockwerke.some((x) => x.raeume.length) ? "Räume im Plan verschieben, Maße ändern oder die Außenflächen neu übernehmen." : "Lade den Bauplan und zeichne die Räume nach. FLUX ermittelt daraus Außenwände, Böden und Dach."}</div><button type="button" className="ui-btn" onClick={() => geh("grundriss")}>Grundriss öffnen</button></div></Karte>}
     {BEREICHE3[bereich].gruppen.map(([titel, b]) => { const l = a.teile.filter((t) => t.art !== "raum" && b.includes(ARTEN[t.art].bereich)); return l.length > 0 && <Karte key={titel} titel={titel} zusatz={String(l.length)}>{l.map((t) => (
       <div key={t.id} id={`teil-${t.id}`}><Klappzeile key={gewaehlt === t.id ? "auf" : "zu"} auf={gewaehlt === t.id} ruht={t.status === "stillgelegt"} name={t.name} neben={[t.name !== ARTEN[t.art].l && ARTEN[t.art].l, t.ziele.length > 0 && `${VERB[t.art] ?? "liefert an"} ${t.ziele.length > 3 ? `${t.ziele.length} Ziele` : t.ziele.map((z) => zielName(a, z.zu)).join(", ")}`, messText(t, d)].filter(Boolean).join(", ")} rechts={<Marken t={t} />}>
         <Messwerte a={a} t={t} d={d} s={s} />{((d.quellen && belegung(t, d.quellen).length > 0) ) && <h4 className="ui-zwischentitel">Angaben</h4>}
@@ -141,7 +139,7 @@ function Abfrage({ bereich, melde, s, a, schritt, geh, gewaehlt, setGewaehlt, be
       <div className="ui-abstand"><Hinzufuegen s={s} arten={IN[hier]!} onNeu={(id) => { setGewaehlt(id); zeige(id); }} /></div></Karte><Befunde a={a} nurTeile={new Set(teile.map((t) => t.id))} /></>}
     {hier === "erzeugung" && <PvOhneEintrag s={s} onNeu={waehle} />}
     {hier === "raeume" && <RaeumeSchritt s={s} a={a} />}
-    {hier === "grundriss" && <><GrundrissKarte s={s} a={a} melde={melde} /><Suspense fallback={null}><Haus3DKarte s={s} a={a} geh={geh} /></Suspense></>}
+    {hier === "grundriss" && <HausAnsichten s={s} a={a} melde={melde} geh={geh} />}
     {hier === "haus" && <HausSchritt s={s} a={a} melde={melde} />}
     {(hier === "speicher" || hier === "verteilung") && konkurrenz(a).filter((k) => imSpeicher(a, k.zu) === (hier === "speicher")).map((k) => { const folge = k.von.map((t) => t.id), gesetzt = k.von.every((t) => t.ziele.find((z) => z.zu === k.zu)?.rang != null), tausche = (n: number, d: number) => { const f = [...folge]; [f[n], f[n + d]] = [f[n + d], f[n]]; s.setze((x) => setzeRang(x, k.zu, f)); }; return (
       <Karte key={k.zu} titel={`Wer versorgt „${zielName(a, k.zu)}“ zuerst?`} info={<p>Oben steht, was bevorzugt läuft. Was darunter steht, springt ein, wenn es nicht reicht.</p>}>{k.von.map((t, n) => <div key={t.id} className="ui-wahlzeile"><div><b>{n + 1}.</b> {t.name}</div><div className="ui-reihe"><button type="button" className="ui-btn ui-btn-quad" aria-label={`${t.name} nach oben`} disabled={!n} onClick={() => tausche(n, -1)}>↑</button><button type="button" className="ui-btn ui-btn-quad" aria-label={`${t.name} nach unten`} disabled={n === k.von.length - 1} onClick={() => tausche(n, 1)}>↓</button></div></div>)}

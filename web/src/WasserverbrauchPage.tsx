@@ -51,7 +51,7 @@ export function WasserverbrauchPage() {
 
   return (
     <Seite titel="Wasserverbrauch" aktionen={<DateNav value={date} onChange={pickDate} />}
-      info={<p>Der Verbrauch wird aus den Zählerständen des Hauswasserzählers berechnet. Die Kosten ergeben sich aus den Preisen unter <a href="#/wassertarif">Wassertarif</a> und dem auf die Tage verteilten Grundpreis. Ein Klick auf einen Tag im Monat zeigt ihn oben.</p>}>
+      info={<p>Der Verbrauch wird aus den Zählerständen des Hauswasserzählers berechnet. Die Kosten ergeben sich aus den Preisen unter <a href="#/wassertarif">Wassertarif & Zähler</a> und dem auf die Tage verteilten Grundpreis. Ein Klick auf einen Tag im Monat zeigt ihn oben.</p>}>
       <Kennzahlen>
         <Kennzahl label={date === heute ? "Heute bisher" : "Tagesverbrauch"} wert={tagDa ? nf(tagDa.summe, 0) : "…"} einheit="Liter" />
         <Kennzahl label={monatText(month)} wert={monatDa ? nf(liter / 1000, 2) : "…"} einheit="m³" neben={rows.length ? `im Mittel ${nf(liter / rows.length, 0)} Liter am Tag` : undefined} />

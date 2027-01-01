@@ -317,7 +317,7 @@ function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
         <WahlFeld label="PV-Anlage in Betrieb seit" wert={w.eeg} optionen={[["vor2502", "vor dem 25.2.2025"], ["ab2502", "ab dem 25.2.2025"]]} onChange={(eeg) => set({ eeg })} />
         <WahlFeld label="Netzentgelt nach § 14a EnWG" wert={w.p14a} optionen={[["nein", "keine Ermäßigung"], ["m1", "Modul 1, fester Betrag"], ["m13", "Modul 1 und 3, je nach Uhrzeit"]]} hinweis="für steuerbare Geräte wie Wallbox oder Wärmepumpe" onChange={(p14a) => set({ p14a })} />
       </Formular></div>
-      <p className="ui-neben ui-abstand">Beträge und Zeitfenster zu § 14a, Umlagen und Boni stehen auf der Seite <a href="#/energiekosten">Stromtarif</a>.</p>
+      <p className="ui-neben ui-abstand">Beträge und Zeitfenster zu § 14a, Umlagen und Boni stehen auf der Seite <a href="#/energiekosten">Stromtarif & Zähler</a>.</p>
       <button type="button" className="ui-btn haupt ui-abstand" disabled={busy} onClick={speichern}>Tarif speichern</button>
     </Karte>
   );

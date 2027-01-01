@@ -46,7 +46,6 @@ import { BrennstofftarifPage } from "./BrennstofftarifPage";
 import { WaermeKnoten } from "./WaermeKnoten";
 import { WaermebilanzPage } from "./WaermebilanzPage";
 import { WassertarifPage } from "./WassertarifPage";
-import { ZaehlerPage } from "./ZaehlerPage";
 import { WasserverbrauchPage } from "./WasserverbrauchPage";
 import { StromverbrauchPage } from "./StromverbrauchPage";
 import { StromerzeugungPage } from "./StromerzeugungPage";
@@ -88,6 +87,9 @@ function Oberflaeche() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route]);
+
+  // Die Zähler standen bis v822 auf einer eigenen Seite. Alte Lesezeichen und Kacheln führen zum Stromtarif.
+  useEffect(() => { if (route === "zaehler") navigate("energiekosten"); }, [route, navigate]);
 
   // Konfigurierte Schriftgrößen als CSS-Variablen anwenden, sobald die Settings
   // vorliegen oder sich ändern (Desktop auf :root, Mobil via Media-Query).
@@ -138,7 +140,6 @@ function Oberflaeche() {
         {route === "status" && <StatusPage state={state} />}
         {route === "waermebilanz" && <WaermebilanzPage />}
         {route === "brennstofftarif" && <BrennstofftarifPage />}
-        {route === "zaehler" && <ZaehlerPage />}
         {route === "wassertarif" && <WassertarifPage />}
         {route === "energiekosten" && <SettingsPage state={state} />}
         {route === "einrichtung" && <EinrichtungPage navigate={navigate} />}

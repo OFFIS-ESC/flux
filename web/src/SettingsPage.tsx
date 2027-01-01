@@ -3,6 +3,7 @@
 
 // Stromtarif, Einspeisung und Netzentgelte nach § 14a.
 
+import { ZaehlerKarten } from "./ZaehlerKarten";
 import { useAusstattung } from "./haus";
 import { nf } from "./chartUtils";
 import { datum, endeVon, giltAm } from "./KostenZeitraum";
@@ -23,7 +24,7 @@ const pruefeModule = (z: Zeiten) => { const m = ohneModul1(z); return m ? `Modul
 
 export function SettingsPage({ state }: { state: FullState }) {
   const a = useAusstattung();
-  const tarif = useTarif<Einspeisung>("Stromtarif", BLOECKE, pruefeModule);
+  const tarif = useTarif<Einspeisung>("Stromtarif & Zähler", BLOECKE, pruefeModule);
   if (!tarif.bereit) return tarif.laden;
   const { zeiten, heute, akt, setze, zeitraum, zahl } = tarif, st = state.settings;
   const eeg = tarif.zusatz ?? { einspeiseverguetung: st.einspeiseverguetung, eegRegelung: st.eegRegelung };
@@ -39,13 +40,14 @@ export function SettingsPage({ state }: { state: FullState }) {
   // Einspeisung und § 14a nur, wenn es passende Geräte gibt oder etwas davon schon eingetragen ist.
   const einspeisung = a.pv || a.speicher, m1Da = a.steuerbar || zeiten.modul1.some((z) => z.werte.paragraf14aModul1Aktiv), m3Da = a.steuerbar || zeiten.modul3.some((z) => z.werte.paragraf14aAktiv);
   return (
-    <Seite titel="Stromtarif" info={<>
+    <Seite titel="Stromtarif & Zähler" info={<>
       <p>Aus diesen Angaben berechnet FLUX Bezugskosten, Vergütung und Wirtschaftlichkeit.</p>
       <p>Tarif und Netzentgelte gelten je Zeitraum. Einen neuen Tarif kannst du schon vorher eintragen, FLUX rechnet ab dem Stichtag damit.</p></>}>
       <Kennzahlen>
         <Kennzahl label="Strompreis jetzt" wert={nf(state.effektiverStrompreis * 100, 2)} einheit="ct/kWh" neben={jetztTarif.anbieterName || undefined} />
         {einspeisung && <Kennzahl label="Einspeisevergütung" wert={nf(st.einspeiseverguetung * 100, 2)} einheit="ct/kWh" />}
       </Kennzahlen>
+      <ZaehlerKarten arten={["strom", ...(a.wasser ? [] : ["wasser"]), ...(a.brennstoff ? [] : ["gas", "waerme"]), "sonstiges"]} />
       <Karte titel="Stromtarif">
         {zeitraum("stromtarif")}
         <Umschalter label="Tarifmodell" optionen={[{ v: "fix", l: "Fester Preis" }, { v: "dyn", l: "Börsenpreis" }]} wert={tw.tarifMode} onChange={(tarifMode) => setze("stromtarif", { tarifMode })} />

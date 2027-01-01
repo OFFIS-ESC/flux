@@ -26,7 +26,7 @@ export function HilfeKonzeptPage() {
         <li>Trage unter <a href="#/anlage">Gebäude & Anlagen</a> Haus, Standort und Räume ein und kreuze in den Bereichen „Wärme & Wasser“ und „Strom & E-Mobilität“ an, was es in deinem Haus gibt. Am Anfang bringen dich die <a href="#/einrichtung">Ersten Schritte</a> in wenigen Minuten ans Ziel.</li>
         <li>Klappe dort den Netzanschluss auf und lege seine Quelle an. Er liefert Leistung, Bezug und Einspeisung.</li>
         <li>Mach es bei PV-Anlagen, Speicher und Verbrauchern genauso. Prüfe auf der Seite <a href="#/status">Status</a>, ob alle antworten.</li>
-        <li>Trage unter <a href="#/energiekosten">Stromtarif</a> deine Preise ein.</li>
+        <li>Trage unter <a href="#/energiekosten">Stromtarif & Zähler</a> deine Preise ein.</li>
         <li>Ergänze bei jeder PV-Anlage unter <a href="#/anlage">Gebäude & Anlagen</a> die Modulstränge für die Ertragsprognose.</li>
         <li>Richte bei Bedarf <a href="#/automatisierung">Regeln</a> und <a href="#/benachrichtigungen">Benachrichtigungen</a> ein.</li>
         <li>Sichere die Einstellungen unter <a href="#/importexport">Import / Export</a>.</li>
@@ -37,10 +37,10 @@ export function HilfeKonzeptPage() {
         <p>Die <strong>Einsparung</strong> sind die vermiedenen Bezugskosten abzüglich der Einspeisevergütung, die dir dafür entgangen ist.</p>
         <p>Bereits gespeicherte Tage ändern sich nicht, wenn du später einen Preis änderst.</p>
       </Thema>
-      <Thema titel="Einspeisevergütung nach EEG" seite={["energiekosten", "Stromtarif"]}>
+      <Thema titel="Einspeisevergütung nach EEG" seite={["energiekosten", "Stromtarif & Zähler"]}>
         <p>Für Anlagen, die vor dem 25. Februar 2025 in Betrieb gingen, rechnet FLUX mit einer festen Vergütung. Für neuere Anlagen über 2 kWp entfällt sie, solange der Börsenpreis negativ ist.</p>
       </Thema>
-      <Thema titel="Steuerbare Geräte nach § 14a EnWG" seite={["energiekosten", "Stromtarif"]}>
+      <Thema titel="Steuerbare Geräte nach § 14a EnWG" seite={["energiekosten", "Stromtarif & Zähler"]}>
         <p>Der Netzbetreiber darf Wärmepumpe, Wallbox oder Speicher bei einem Engpass drosseln. Dafür sinkt dein Netzentgelt.</p>
         <p><strong>Modul 1</strong> ist ein fester Betrag im Jahr. <strong>Modul 3</strong> kommt auf Wunsch hinzu und macht das Netzentgelt zeitabhängig: nachts meist niedrig, am frühen Abend hoch.</p>
         <p>Zeitfenster und Preise legt jeder Netzbetreiber fest. Voreingestellt sind die Werte der EWE NETZ GmbH für 2026 (<Extern href="https://www.ewe-netz.de/-/media/ewe-netz/downloads/2026_02_24_ewe_netz_nne_strom_2026.pdf">Preisblatt</Extern>). Trage in einem anderen Netzgebiet die dortigen Werte ein.</p>
@@ -212,7 +212,7 @@ export function HilfeAuswertungPage() {
         <p>Bei der Solarthermie schätzt FLUX die gewonnene Wärme, wenn es keinen Wärmemengenzähler gibt. Läuft die Solarpumpe, stammt der Zuwachs der gespeicherten Wärme von der Sonne, dazu kommt der Wärmeverlust des Speichers. Wird gleichzeitig gezapft oder heizt ein anderes Gerät mit, gilt der Mittelwert der Viertelstunden davor und danach. Je genauer Inhalt und Fühlerhöhen eingetragen sind, desto besser passt die Schätzung.</p>
       </Thema>
       <Thema titel="Gas, Öl, Pellets und Fernwärme" seite={["quellen", "Quellen"]}>
-        <p>Lege eine Quelle mit der Rolle „Brennstoffzähler“ an und wähle Art und Messung: einen Zähler, einen Füllstand, die Laufzeit des Kessels oder Ablesungen von Hand. Preise, Lieferungen und Ablesungen stehen auf der Seite <a href="#/brennstofftarif">Brennstofftarif</a>.</p>
+        <p>Lege eine Quelle mit der Rolle „Brennstoffzähler“ an und wähle Art und Messung: einen Zähler, einen Füllstand, die Laufzeit des Kessels oder Ablesungen von Hand. Preise, Lieferungen und Ablesungen stehen auf der Seite <a href="#/brennstofftarif">Brennstofftarif & Zähler</a>.</p>
         <p>Bei Gas rechnen Brennwert und Zustandszahl der Rechnung Kubikmeter in Kilowattstunden um. Sofort- und Neukundenbonus zählen wie beim Strom anteilig im ersten Jahr. Bei Öl, Pellets und Flüssiggas gilt der Durchschnittspreis dessen, was im Lager ist.</p>
         <p>Ohne Wärmezähler am Kessel schätzt FLUX die Wärme aus dem Nutzungsgrad. Die Vorgabe ist ein üblicher Wert, trage möglichst den deines Kessels ein.</p>
       </Thema>
@@ -223,7 +223,7 @@ export function HilfeAuswertungPage() {
       </Thema>
       <Thema titel="Heizlast" seite={["heizlast", "Heizlast"]}>
         <p>Die Heizlast sagt, wie viel Wärme ein Raum am kältesten Tag braucht. FLUX rechnet sie aus Außenflächen, U-Werten und Lüftung. Lege dafür unter <a href="#/anlage">Gebäude & Anlagen</a> beim Haus die Aufbauten an und trage bei jedem Raum die Außenflächen ein. Schneller geht es mit dem Grundriss: Lade deinen Bauplan als Foto oder PDF, setze den Maßstab und ziehe die Räume darüber auf. Daraus ermittelt FLUX Wände mit Himmelsrichtung, Böden, Decken und Dach.</p>
-        <p>Ist der Grundriss gezeichnet, zeigt FLUX das Haus dort auch als <strong>3D-Modell</strong> zum Drehen, mit Nordpfeil und Schnitt durch jedes Geschoss. Fehlt etwas, steht es unter dem Bild, zum Beispiel Dachform oder Raumhöhe. Auf die Heizlast hat das Modell keinen Einfluss.</p>
+        <p>Ist der Grundriss gezeichnet, zeigt FLUX das Haus dort auch als <strong>3D-Modell</strong> zum Drehen, als ganzes Haus oder Geschoss für Geschoss. Gewechselt wird oben im Grundriss. Fehlt etwas, steht es unter dem Bild, zum Beispiel Dachform oder Raumhöhe. Auf die Heizlast hat das Modell keinen Einfluss.</p>
         <p>Mit Energieausweis oder Wärmeschutznachweis tippst du die Werte beim Haus der Reihe nach ab. Kennst du die U-Werte nicht, übernimm die Vorlagen zum Baualter oder trage die Schichten des Bauteils ein. Die Normaußentemperatur schlägst du einmal auf der <Extern href="https://www.waermepumpe.de/werkzeuge/klimakarte/">Klimakarte des Bundesverbands Wärmepumpe</Extern> nach und trägst sie beim Haus ein. Fehlt sie, rechnet FLUX mit −12 °C und weist darauf hin.</p>
         <p>Sind bei den Räumen auch die Heizflächen eingetragen, zeigt die Seite die nötige Vorlauftemperatur und die Wassermenge dabei. Beides ist berechnet, nicht gemessen. Klappst du einen Raum auf, steht dort der Rechenweg mit seinen Zahlen. Bei der Fußbodenheizung zählen belegte Fläche, Verlegeabstand und Bodenbelag, bei Heizkörpern die Normwärmeleistung. Fehlt das Datenblatt, schlägt FLUX sie aus Bauart, Typ und Maßen vor.</p>
         <p>Ohne eigene Angabe gelten die Normwerte 20 °C und im Bad 24 °C. Willst du es überall gleich warm, trage die Raumtemperatur beim Haus ein. Oder wähle dort „Raumtemperatur von den Thermostaten“, dann zählen deren Sollwerte der letzten 14 Tage. Mit zugeordneten Thermostaten zeigt FLUX außerdem, wie warm die Räume an den kältesten Tagen wirklich waren. Dafür muss ihre Temperatur bei der <a href="#/quellen">Quelle</a> zum Aufzeichnen ausgewählt sein.</p>
@@ -237,10 +237,10 @@ export function HilfeAuswertungPage() {
       <Thema titel="Energy Sharing" seite={["energysharing", "Energy Sharing"]}>
         <p>Bei der Verteilung <strong>nach Verbrauch</strong> bekommt jeder Abnehmer so viel, wie sein Verbrauch in der Viertelstunde ausmacht. Bei <strong>festen Anteilen</strong> bleibt der Schlüssel immer gleich.</p>
       </Thema>
-      <Thema titel="Zähler gewechselt" seite={["zaehler", "Zähler"]}>
-        <p>Strom-, Gas- und Wasserzähler werden alle paar Jahre getauscht, der neue beginnt meist bei 0. Trage den Wechsel mit Stichtag, Endstand des alten und Anfangsstand des neuen Zählers ein. FLUX zählt dann ohne Lücke weiter.</p>
-        <p>Am besten geschieht das am Tag des Wechsels. Springt der Stand am Netzanschluss ohne Eintrag, wertet FLUX das nicht als Verbrauch und meldet eine Störung. Was zwischen der letzten Messung und dem Wechsel verbraucht wurde, fehlt dann.</p>
-        <p>Auf derselben Seite stehen Zählernummer, Messstellenbetreiber, Einbau und Ausbau, auch von früheren Zählern.</p>
+      <Thema titel="Zähler getauscht" seite={["energiekosten", "Stromtarif & Zähler"]}>
+        <p>Strom-, Gas- und Wasserzähler werden alle paar Jahre getauscht, der neue beginnt meist bei 0. Trage den Tausch auf der Tarifseite ein: Stromzähler unter „Stromtarif & Zähler“, Wasser- und Gaszähler auf ihren Tarifseiten. Du brauchst Stichtag, Endstand des alten und Anfangsstand des neuen Zählers.</p>
+        <p>Kreuze dabei an, welche Quellen den Zähler ablesen, zum Beispiel ein Hichi-Lesekopf. Nur bei ihnen springt der Stand, FLUX rechnet das heraus. Ein Shelly Pro 3EM misst selbst, für ihn ändert sich nichts.</p>
+        <p>Am besten geschieht das am Tag des Tauschs. Springt der Stand ohne Eintrag, wertet FLUX das nicht als Verbrauch und meldet eine Störung. Was zwischen der letzten Messung und dem Tausch verbraucht wurde, fehlt dann.</p>
       </Thema>
       <Thema titel="Wasser" seite={["wasserverbrauch", "Wasserverbrauch"]}>
         <p>Der Verbrauch ist die Differenz der Zählerstände. Unplausible Sprünge, etwa nach einem Zählerwechsel, lässt FLUX weg. In den Kosten ist der Grundpreis anteilig enthalten.</p>

@@ -21,7 +21,8 @@ import { heishaFieldsFromNames, HEISHA_DEFAULT_NAMES } from "./heishamon.js";
 import { DEMO_RAEUME, SaugerCloud } from "./demoSauger.js";
 import type { SourceConfig, SourceField } from "./sources.js";
 import { vomSelbenRechner } from "./auth.js";
-import { flaecheVon } from "./anlage/grundriss.js";
+import { auswerten, flaecheVon, uebernehme, type Plan } from "./anlage/grundriss.js";
+import type { Flaeche } from "./anlage/huelle.js";
 import { ersetzeConfig, type Auftrag, type Termin } from "./sauger/auftraege.js";
 import { leiteAb } from "./anlage/ableiten.js";
 import type { Anlage, Teil } from "./anlage/modell.js";
@@ -82,8 +83,12 @@ function musteranlage(): Anlage {
   };
   const teile = a.teile.map(({ abgeleitet: _a, ...t }) => ({ ...t, ...(mehr[t.quellen?.[0] ?? ""] ?? {}), ...(t.art === "heizkreis" ? { werte: { uebergabe: "fussboden", raumregelung: "keine" } } : {}) }));
   const steuerbar = teile.filter((t) => ["waermepumpe", "wallbox", "batterie"].includes(t.art)).map((t) => ({ zu: t.id })), neu = (id: string, art: Teil["art"], name: string, werte: Teil["werte"], ziele: Teil["ziele"]): Teil => ({ id, art, name, status: "betrieb", werte, ziele });
-  return { ...a, bestaetigt: true, plan: { nord: 0, wand: 36, stockwerke: ["eg", "og1"].map((g) => ({ geschoss: g, raeume: DEMO_RAEUME.filter((r) => r.geschoss === g).map((r) => ({ raum: r.id, punkte: r.punkte })) })) }, teile: [...teile, neu("smgw", "smgw", "Smart Meter Gateway", { han: true }, [{ zu: teile.find((t) => t.art === "netz")!.id }, { zu: "steuerbox" }]),
-    neu("steuerbox", "steuerbox", "Steuerbox", { weg: "eebus", an: "flux", begrenzt: "bezug" }, steuerbar), neu("kwl", "lueftung", "Lüftungsanlage", { bauart: "zentral", rueckgewinnung: 88 }, [{ zu: "raeume" }]), ...DEMO_RAEUME.map((r): Teil => ({ id: r.id, art: "raum", name: r.name, status: "betrieb", werte: { geschoss: r.geschoss }, ziele: [] })), { id: "auto", art: "fahrzeug", name: "Elektroauto", status: "betrieb", werte: { antrieb: "bev" }, ziele: [] }] };
+  // Räume mit Außenwänden aus dem Grundriss. Jede Außenwand ab zwei Metern bekommt ein Fenster, der Flur die Haustür.
+  const plan: Plan = { nord: 0, wand: 36, stockwerke: ["eg", "og1"].map((g) => ({ geschoss: g, raeume: DEMO_RAEUME.filter((r) => r.geschoss === g).map((r) => ({ raum: r.id, punkte: r.punkte })) })) }, gebaeude = { ...a.gebaeude, dachform: "sattel", dachneigung: 38, dachrichtung: "s", dachueberstand: 50 };
+  const huelle = new Map(auswerten(plan, { raeume: DEMO_RAEUME.map((r) => ({ id: r.id, unbeheizt: false, geschoss: r.geschoss })) }).map((e) => { let n = 0; return [e.raum, uebernehme([], e.flaechen, [], () => `${e.raum}_${++n}`).flaechen.map((f): Flaeche => (f.art !== "wand" || (f.laenge ?? 0) < 1.5 ? f : { ...f, oeffnungen: [e.raum === "r_flur_eg" && f.richtung === "s" ? { id: "o1", art: "tuer", breite: 1.1, hoehe: 2.1, anzahl: 1 } : e.raum === "r_wohnen" ? { id: "o1", art: "fenster", breite: 1.8, hoehe: 2.15, anzahl: 1 } : { id: "o1", art: "fenster", breite: f.laenge! < 2.5 ? 0.8 : 1.2, hoehe: 1.2, anzahl: f.laenge! > 4.5 ? 2 : 1 }] }))]; }));
+  const raeume = DEMO_RAEUME.map((r): Teil => ({ id: r.id, art: "raum", name: r.name, status: "betrieb", werte: { geschoss: r.geschoss, hoehe: 2.5, flaeche: Math.round(flaecheVon(r.punkte) * 10) / 10 }, ziele: [], flaechen: huelle.get(r.id) ?? [] }));
+  return { ...a, bestaetigt: true, gebaeude, plan, teile: [...teile, neu("smgw", "smgw", "Smart Meter Gateway", { han: true }, [{ zu: teile.find((t) => t.art === "netz")!.id }, { zu: "steuerbox" }]),
+    neu("steuerbox", "steuerbox", "Steuerbox", { weg: "eebus", an: "flux", begrenzt: "bezug" }, steuerbar), neu("kwl", "lueftung", "Lüftungsanlage", { bauart: "zentral", rueckgewinnung: 88 }, [{ zu: "raeume" }]), ...raeume, { id: "auto", art: "fahrzeug", name: "Elektroauto", status: "betrieb", werte: { antrieb: "bev" }, ziele: [] }] };
 }
 function einstellungen(): void {
   db.saveSources(quellen());

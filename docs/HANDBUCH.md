@@ -603,9 +603,9 @@ Die eigentliche Gerätekonfiguration ist **datengetrieben** und erfolgt vollstä
   gleich auf und springt zu ihr. Bei Senken wird zuerst die **Rolle** gewählt
   (Zähleremulation oder Datenbereitstellung für externes HEMS); die weitere
   Konfiguration richtet sich danach.
-- **Strom → Stromtarif:** Einspeisevergütung, EEG-Regelung,
+- **Strom → Stromtarif & Zähler:** Stromzähler, Einspeisevergütung, EEG-Regelung,
   Stromtarif (inkl. monatlicher Grundgebühr), §14a-Optionen. Die Wasserpreise stehen unter
-  **Wasser → Wassertarif**. Die
+  **Wasser → Wassertarif & Zähler**. Die
   zeitabhängigen Blöcke lassen sich in Perioden mit Gültigkeitsdatum pflegen.
   (Früher „Kosten"; die §42c-Abnehmer und der Verteilungsschlüssel sind auf die
   Energy-Sharing-Seite umgezogen.)
@@ -654,7 +654,7 @@ Technik darin mit ihren Verbindungen, unabhängig davon, ob FLUX sie messen kann
   übliche Werte nach EN 442 für Plattenheizkörper, eine Näherung für Gliederheizkörper nach DIN 4703 (Abweichung bis 10 %) und rund 870 W je m² Ansichtsfläche
   bei Badheizkörpern. Einzelne Marken weichen davon ab.
 - **3D-Modell:** Aus Grundriss, Raumhöhen, Fenstern und den Angaben zum Dach entsteht ein Modell des Hauses, das du frei drehen und zoomen kannst. Ein Pfeil zeigt
-  nach Norden. Wählst du ein Geschoss, ist das Haus darüber abgeschnitten und du siehst in die Räume. Dachform, Neigung und Richtung trägst du direkt unter dem Bild
+  nach Norden. Oben im Grundriss wechselst du zwischen Plan und 3D-Ansicht. Wählst du ein Geschoss, siehst du nur dieses, in voller Höhe und ohne Decke. Dachform, Neigung und Richtung trägst du direkt unter dem Bild
   ein. Stehen bei den Räumen schon Dachflächen mit Neigung, leitet FLUX sie daraus ab. Was fehlt oder angenommen ist, steht unter dem Bild mit dem Weg zur
   passenden Eingabe. Die Lage der Fenster in der Wand kennt FLUX nicht, sie stehen gleichmäßig verteilt. Gauben und eigene Dächer von Anbauten fehlen.
   Auf die Heizlast hat das Modell keinen Einfluss.
@@ -890,15 +890,17 @@ Scheitholz und 3,4 kWh für Hackschnitzel mit etwa 30 % Wasser. Beide Werte und 
 sich bei der Quelle ändern. Der CO₂-Wert von 27 g/kWh stammt aus dem Infoblatt CO2-Faktoren des BAFA und enthält nicht
 das CO₂, das beim Verbrennen des Holzes selbst entsteht.
 
-### Zähler verwalten und wechseln
+### Zähler verwalten und tauschen
 
-Unter **Einstellungen → Zähler** stehen alle Strom-, Gas- und Wasserzähler, die FLUX liest, mit Zählernummer, Messstellenbetreiber, Einbau und Ausbau. Weitere
-Zähler ohne Messwerte kannst du zur Übersicht anlegen.
+Strom-, Gas-, Fernwärme- und Wasserzähler stehen auf der jeweiligen Tarifseite: „Stromtarif & Zähler“, „Wassertarif & Zähler“ und „Brennstofftarif & Zähler“.
+Gemeint ist der Zähler am Hausanschluss selbst, mit Zählernummer, Messstellenbetreiber, Einbau und Ausbau. Je Art gibt es ihn einmal, egal wie viele
+Quellen den Verbrauch messen. Weitere Zähler, etwa für die Wärmepumpe oder die Gartenbewässerung, kannst du hinzufügen.
 
-Wird ein Zähler getauscht, trägst du unter „Zähler gewechselt“ den Stichtag, den Endstand des alten und den Anfangsstand des neuen ein. FLUX zählt dann ohne Lücke
-weiter, auch wenn der neue bei 0 beginnt.
+Wird der Zähler getauscht, trägst du unter „Zähler wurde getauscht“ den Stichtag, den Endstand des alten und den Anfangsstand des neuen ein und kreuzt an, welche
+Quellen ihn ablesen. Ein Lesekopf wie Hichi liest den Zähler ab, sein Stand springt beim Tausch. FLUX rechnet das heraus und zählt ohne Lücke weiter. Ein
+Shelly Pro 3EM misst selbst und bleibt unberührt.
 
-- Trage den Wechsel möglichst am selben Tag ein. Dann zählt auch der Verbrauch zwischen der letzten Messung und dem Ausbau mit.
+- Trage den Tausch möglichst am selben Tag ein. Dann zählt auch der Verbrauch zwischen der letzten Messung und dem Ausbau mit.
 - Springt der Stand am Netzanschluss ohne Eintrag, hält FLUX den Wert zwei Minuten zurück, übernimmt ihn dann ohne Verbrauch und meldet es als Störung.
 - Ein nachträglicher Eintrag ändert bereits gespeicherte Messwerte nicht. Bei Ablesungen von Hand gilt er rückwirkend.
 

@@ -6,6 +6,7 @@
 // das Ziel nennt die Regel, Quelle oder Seite.
 
 import { ARTFARBE, ARTNAME, aktiv, type Stand as SaugerStand } from "./sauger/daten";
+import { ladestand, type FahrzeugKurz } from "./ladestand";
 import { befehl } from "./wpSteuerung";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { SortableGrid, applyOrder, useTileOrder, type SortableItem } from "./SortableGrid";
@@ -96,6 +97,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   const [prusaDevs, setPrusaDevs] = useState<any[]>([]);
   const [airDevs, setAirDevs] = useState<any[]>([]);
   const [evccDevs, setEvccDevs] = useState<any[]>([]);
+  const [fahrzeuge, setFahrzeuge] = useState<FahrzeugKurz[]>([]);
   const [fuelDevs, setFuelDevs] = useState<any[]>([]);
   const [sauger, setSauger] = useState<SaugerStand | null>(null);
   const [brennstoff, setBrennstoff] = useState<BrennstoffLive[]>([]);
@@ -139,7 +141,8 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
       fetch("api/wp/live").then((r) => r.json()).catch(() => null),
       fetch("api/urlaub").then((r) => r.json()).catch(() => null),
       fetch("api/sauger").then((r) => r.json()).catch(() => null),
-    ]).then(([all, running, sw, state, hue, ccu, klima, vallox, prusa, air, evcc, fuel, wp, url, sr]: any[]) => {
+      fetch("api/vehicle/devices").then((r) => r.json()).catch(() => null),
+    ]).then(([all, running, sw, state, hue, ccu, klima, vallox, prusa, air, evcc, fuel, wp, url, sr, auto]: any[]) => {
       const runById = new Map((running ?? []).map((r: any) => [r.id, r]));
       const rm = new Map<string, RunningRule>();
       for (const r of all ?? []) {
@@ -168,6 +171,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
       if (wp?.ok) setWpLive(wp);
       if (url?.ok) setUrlaub(url);
       if (sr?.ok) setSauger(sr);
+      if (auto?.ok) setFahrzeuge(auto.devices ?? []);
     }).catch(() => {});
   }, []);
 
@@ -472,16 +476,17 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
     if (t.typ === "evcc" && t.sourceId) {
       const d = evccDevs.find((x) => x.sourceId === t.sourceId);
       const laedt = d?.charging === true;
-      // Ohne angestecktes Auto meldet evcc 0 %: Das ist kein Messwert.
-      const soc = d?.vehicleSoc != null && (d.connected || d.vehicleSoc > 0) ? Math.round(d.vehicleSoc) : null;
-      const limit = d?.limitSoc != null && d.limitSoc > 0 && d.limitSoc < 100 ? d.limitSoc : null;
+      const stand = ladestand(d, evccDevs.length, fahrzeuge), soc = stand.soc != null ? Math.round(stand.soc) : null, limit = stand.ziel;
       const kw = d?.chargePower != null && d.chargePower > 0 ? `${nf(d.chargePower / 1000, 1)} kW` : null;
-      const rest = d?.chargeRemainingDuration > 0 ? `noch ${dauer(Math.round(d.chargeRemainingDuration / 60))}` : null;
+      const sek = laedt && d.chargeRemainingDuration > 0 ? d.chargeRemainingDuration : null, zeilen: Array<[string, string]> = [];
+      if (limit != null) zeilen.push(["Ziel", `${nf(limit, 0)} %`]);
+      if (sek != null) { const ende = new Date(Date.now() + sek * 1000), morgen = ende.getDate() !== new Date().getDate(); zeilen.push(["Fertig in", dauer(Math.max(1, Math.round(sek / 60)))], ["Fertig um", `${morgen ? `${ende.toLocaleDateString("de-DE", { weekday: "short" })} ` : ""}${ende.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`]); }
+      else if (stand.reichweite != null && stand.reichweite > 0) zeilen.push(["Reichweite", `${nf(stand.reichweite, 0)} km`]);
       return bau({
         symbol: "auto", farbe: "#2b8a3e", an: laedt, name: t.name || d?.label || "Elektroauto",
-        neben: !d?.connected ? "nicht angesteckt" : laedt ? [kw, rest].filter(Boolean).join(", ") || "lädt" : "angesteckt, lädt nicht",
+        neben: !d?.connected ? "nicht angesteckt" : laedt ? ["lädt", kw && `mit ${kw}`].filter(Boolean).join(" ") : "angesteckt, lädt nicht",
         rechts: soc != null ? <KachelWert wert={soc} einheit="%" /> : undefined,
-        inhalt: soc != null && <KachelBalken wert={soc} marke={limit} label={`Ladestand ${soc} %${limit != null ? `, Ziel ${limit} %` : ""}`} />,
+        inhalt: (soc != null || zeilen.length > 0) && <>{soc != null && <KachelBalken wert={soc} marke={limit != null && limit < 100 ? limit : null} label={`Ladestand ${soc} %${limit != null ? `, Ziel ${limit} %` : ""}`} />}{zeilen.length > 0 && <KachelWerte zeilen={zeilen} />}</>,
       });
     }
     if (t.typ === "fuel" && t.sourceId) {

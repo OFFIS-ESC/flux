@@ -228,7 +228,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [verbrauch.ts](../server/src/routen/verbrauch.ts) | Schnittstellen für den Verbrauch einzelner Geräte und Räume. |
 | [waerme.ts](../server/src/routen/waerme.ts) | Schnittstellen für Brennstoffe und Wärmebilanz. |
 | [waermepumpe.ts](../server/src/routen/waermepumpe.ts) | Schnittstellen für Wärmepumpe und Warmwasser. |
-| [zaehler.ts](../server/src/routen/zaehler.ts) | Schnittstellen zum Verwalten der Zähler und zum Eintragen eines Zählerwechsels. |
+| [zaehler.ts](../server/src/routen/zaehler.ts) | Schnittstellen zum Verwalten der Strom-, Gas- und Wasserzähler und zum Eintragen eines Zählerwechsels. |
 
 ## server/src/sauger
 
@@ -245,7 +245,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche
 
-`web/src`, 162 Dateien
+`web/src`, 164 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -292,6 +292,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [HaHaus.tsx](../web/src/HaHaus.tsx) | Licht, Rollläden, Kontakte und Raumklima aus Home Assistant auswählen. Daraus wird eine einzige Quelle. |
 | [HaUebernahme.tsx](../web/src/HaUebernahme.tsx) | Übernahme aus Home Assistant: die Zuordnung des Energie-Dashboards und die vergangenen Werte. |
 | [Haus3D.tsx](../web/src/Haus3D.tsx) | Zeichnet das Modell aus anlage/modell3d.ts mit three.js. Wird erst geladen, wenn jemand das 3D-Modell öffnet. Ziehen dreht das Haus, zwei Finger oder die Knöpfe zoomen, Pfeiltasten gehen auch. |
+| [HausAnsichten.tsx](../web/src/HausAnsichten.tsx) | Grundriss und 3D-Modell an einer Stelle, oben umschaltbar. Im Schritt „Grundriss“ lässt sich der Plan bearbeiten, in der Übersicht des Gebäudes wird er nur gezeigt. |
 | [HausExtras.tsx](../web/src/HausExtras.tsx) | Geräte, die unabhängig vom Heizwasser arbeiten: Klimaanlage, Ofen, elektrische Direktheizung und Durchlauferhitzer. Jedes steht als eigener Baustein im Haus und passt zu jedem Wärmeerzeuger. Wo, sagt plaetze() in wpBau.ts. |
 | [HausKarte.tsx](../web/src/HausKarte.tsx) | Karte „Anlage“ der Liveansichten: das Detailbild, auf schmalen Anzeigen die Kurzfassung und die Räume darunter. |
 | [HausVorfuehrung.tsx](../web/src/HausVorfuehrung.tsx) | Vorschau der Liveansicht in den Ersten Schritten, mit Beispielwerten. Jede Heizung lässt sich frei zusammenstellen. Gespeichert wird nichts. |
@@ -373,7 +374,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [WpSchema.tsx](../web/src/WpSchema.tsx) | Detailbild der Heizung: links die Wärmepumpe mit Wärmequelle und Kältekreis oder ein anderer Erzeuger (KesselBild.tsx), rechts Wasserkreis und Haus, für alle gleich. |
 | [WpSteuerungPage.tsx](../web/src/WpSteuerungPage.tsx) | Seite „Steuerung“: alle Einstellungen der Wärmepumpe über HeishaMon. |
 | [WpTagesverlaufPage.tsx](../web/src/WpTagesverlaufPage.tsx) | Seite „Tagesverlauf“ der Wärmepumpe: Messwerte eines Tages als Diagramme. |
-| [ZaehlerPage.tsx](../web/src/ZaehlerPage.tsx) | Seite „Zähler“: welcher Strom-, Gas- oder Wasserzähler wann eingebaut war, und der Wechsel zu einem Stichtag. |
+| [ZaehlerKarten.tsx](../web/src/ZaehlerKarten.tsx) | Zähler auf den Tarifseiten: welcher Strom-, Gas- oder Wasserzähler eingebaut ist, wer ihn betreibt, und der Austausch durch Netzbetreiber oder Versorger. Gemeint ist der Zähler selbst, nicht das Gerät, mit dem FLUX ihn abliest. |
 | [ZugangskontrollePage.tsx](../web/src/ZugangskontrollePage.tsx) | Seite „Zugangskontrolle“: Codes und Karten, und was sie auslösen. |
 | [ZugriffPage.tsx](../web/src/ZugriffPage.tsx) | Seite „Zugriffsschutz“: Anmeldung, Nutzer, angemeldete Geräte, Schlüssel und MQTT-Zugang. |
 | [anlageStand.tsx](../web/src/anlageStand.tsx) | Anlagenmodell laden und jede Änderung sofort speichern. |
@@ -391,6 +392,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [haus.tsx](../web/src/haus.tsx) | Macht die Ausstattung des Hauses (ausstattung.ts) auf allen Seiten verfügbar. |
 | [iconDefaults.ts](../web/src/iconDefaults.ts) | Zentrale Bestimmung des anzuzeigenden Icons einer Quelle/eines Verbrauchers. Ein explizit gesetztes Icon hat immer Vorrang. Ist keines gesetzt, wird ein sinnvoller Default abgeleitet – zuerst nach Gerätetyp (deviceType), dann nach Rolle. |
 | [ladeplanerDaten.ts](../web/src/ladeplanerDaten.ts) | Datenmodell des Ladeplaners: Beispiel, Umstellung älterer Stände und kleine Rechenhilfen. Die Optimierung selbst läuft im Server (HiGHS). |
+| [ladestand.ts](../web/src/ladestand.ts) | Ladestand des Elektroautos, gleich auf der Seite „Elektroauto“ und in der Kachel. |
 | [leiste.ts](../web/src/leiste.ts) | Bereiche der unteren Leiste am Handy. |
 | [main.tsx](../web/src/main.tsx) | Einstiegspunkt der Oberfläche. |
 | [neueFassung.ts](../web/src/neueFassung.ts) | Nach einem Update zeigt eine offene Seite sonst weiter die alte Oberfläche, vor allem auf dem Handy, das die Seite im Ruhezustand behält. Verglichen wird die Fassung, mit der diese Oberfläche gebaut wurde, mit der des Servers. |

@@ -3,9 +3,9 @@
 
 // Zähler verwalten und Zählerwechsel überstehen.
 //
-// Je Messstelle (meist eine Quelle) steht hier, welcher Zähler wann eingebaut war. Beginnt ein neuer Zähler bei 0 oder
-// bei einem beliebigen anderen Stand, zählt FLUX ohne Lücke weiter: fortlaufend() gibt statt des abgelesenen Stands
-// einen Stand weiter, der nie springt. Alle Auswertungen rechnen mit Differenzen, sie merken vom Wechsel nichts.
+// Gemeint ist der Zähler selbst: Stromzähler am Hausanschluss, Gaszähler, Wasserzähler. Er gehört zu einer Messstelle, nicht zu
+// einer Quelle. Welche Quellen ihn ablesen (ein Lesekopf ja, ein eigenes Messgerät wie ein Shelly nicht), sagt der Nutzer.
+// Nur für diese rechnet fortlaufend() einen Wechsel heraus und gibt einen Stand weiter, der nie springt.
 import * as db from "./db.js";
 import type { SourceConfig } from "./sources.js";
 import { behoben, stoerung } from "./stoerungen.js";
@@ -15,35 +15,69 @@ export type Werk = "bezug" | "einspeisung" | "stand";
 export const WERKE: Werk[] = ["bezug", "einspeisung", "stand"];
 type Staende = Partial<Record<Werk, number>>;
 export interface Zaehlgeraet { id: string; stelle: string; nummer: string; betreiber: string; einbau: string | null; ausbau: string | null; anfang: Staende; ende: Staende; notiz: string }
-export interface Stelle { id: string; name: string; art: "strom" | "wasser" | "gas" | "waerme" | "sonstiges"; einheit: string; werke: Werk[]; quelle: boolean }
+export type ZaehlerArt = "strom" | "wasser" | "gas" | "waerme" | "sonstiges";
+// haupt: der Zähler am Hausanschluss. quellen: Quellen, die diesen Zähler ablesen, vom Nutzer bestätigt.
+export interface Stelle { id: string; name: string; art: ZaehlerArt; einheit: string; werke: Werk[]; quellen: string[]; haupt: boolean }
 export interface Wechsel { id: string; tag: string; ende: number; anfang: number }
 
-const K = "zaehlerListe", STELLEN = "zaehlerStellen", ERLEDIGT = "zaehlerErledigt", ID = /^[\w-]{1,80}$/, TAG = /^\d{4}-\d{2}-\d{2}$/;
-const lies = <T>(k: string): T[] => { try { const l = JSON.parse(db.getSettingRaw(k) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } };
-const schreib = (k: string, v: unknown) => db.setSettingRaw(k, JSON.stringify(v));
+const SCHLUESSEL = "messstellen", ID = /^[\w-]{1,80}$/, TAG = /^\d{4}-\d{2}-\d{2}$/, ARTEN: ZaehlerArt[] = ["strom", "wasser", "gas", "waerme", "sonstiges"];
+interface Bestand { version: 2; stellen: Stelle[]; liste: Zaehlgeraet[]; erledigt: string[] } // erledigt: Zähler|Zählwerk|Quelle, deren Wechsel schon verrechnet ist
+const NAME: Record<Exclude<ZaehlerArt, "sonstiges">, string> = { strom: "Stromzähler", wasser: "Wasserzähler", gas: "Gaszähler", waerme: "Fernwärmezähler" }, hausId = (a: ZaehlerArt) => `haus_${a}`;
+let cache: { key: string; b: Bestand } | null = null;
+// Gespeicherte Messstellen. Bis v822 hingen Zähler an Quellen: Diese Einträge ordnet `ausAlt` um, das Alte bleibt unverändert liegen.
+function bestand(): Bestand {
+  const neu = db.getSettingRaw(SCHLUESSEL) || "", alt = neu ? [] : ["zaehlerListe", "zaehlerStellen", "zaehlerErledigt"].map((k) => db.getSettingRaw(k) || "[]"), key = neu || alt.join(); if (cache?.key === key) return cache.b;
+  let b: Bestand; try { b = neu ? JSON.parse(neu) : ausAlt({ liste: JSON.parse(alt[0]), stellen: JSON.parse(alt[1]), erledigt: JSON.parse(alt[2]) }); } catch { b = { version: 2, stellen: [], liste: [], erledigt: [] }; }
+  cache = { key, b }; return b;
+}
+const schreib = (p: Partial<Bestand>) => db.setSettingRaw(SCHLUESSEL, JSON.stringify({ ...bestand(), ...p }));
 const heute = () => { const d = new Date(), p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const txt = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 
 // ---- Messstellen und Zähler -----------------------------------------------------
-// Welche Quellen stehen für einen Zähler, und was zählt er? null bei Quellen ohne Zähler.
-export function stelleVon(s: SourceConfig): Stelle | null {
-  const x = (art: Stelle["art"], einheit: string, werke: Werk[]): Stelle => ({ id: s.id, name: s.label || s.id, art, einheit, werke, quelle: true }), hat = (m: string) => (s.fields ?? []).some((f) => f.metric === m);
-  if (s.role === "grid" || s.role === "grid42c") return x("strom", "kWh", hat("gridOutTotal") || !hat("gridInTotal") ? ["bezug", "einspeisung"] : ["bezug"]);
-  if (s.role === "water") return x("wasser", "m³", ["stand"]);
-  if (s.role === "brennstoff" && s.bsMessung !== "fuellstand" && s.bsMessung !== "leistung" && s.bsMessung !== "laufzeit") { const art = s.bsArt ?? "gas"; return art === "gas" ? x("gas", s.bsEinheit === "kwh" ? "kWh" : "m³", ["stand"]) : art === "fernwaerme" ? x("waerme", "kWh", ["stand"]) : null; }
+const hat = (s: SourceConfig, m: string) => (s.fields ?? []).some((f) => f.metric === m);
+// Welche Art von Zähler kann diese Quelle ablesen? null, wenn keinen.
+export function zaehlerArt(s: SourceConfig): ZaehlerArt | null {
+  if (s.role === "grid" || s.role === "grid42c") return "strom"; if (s.role === "water") return "wasser";
+  if (s.role === "brennstoff" && !["fuellstand", "leistung", "laufzeit"].includes(s.bsMessung ?? "")) return (s.bsArt ?? "gas") === "gas" ? "gas" : s.bsArt === "fernwaerme" ? "waerme" : null;
   return null;
 }
-// Alle Messstellen: Zähler aus den Quellen und von Hand angelegte, zu denen FLUX keine Messwerte hat.
-export const stellen = (quellen: SourceConfig[]): Stelle[] => [...quellen.flatMap((s) => stelleVon(s) ?? []), ...lies<Stelle>(STELLEN)];
-// Alle eingetragenen Zähler einer Messstelle, der älteste zuerst. Ohne Angabe die aller Messstellen.
-export const geraete = (stelle?: string): Zaehlgeraet[] => lies<Zaehlgeraet>(K).filter((g) => !stelle || g.stelle === stelle).sort((a, b) => (a.ausbau ?? "9999").localeCompare(b.ausbau ?? "9999") || (a.einbau ?? "").localeCompare(b.einbau ?? ""));
-// Von Hand angelegte Messstelle ergänzen, etwa für einen Zähler, den FLUX nicht liest.
-export function neueStelle(name: unknown, art: unknown): Stelle {
-  const n = txt(name, 60), a = (["strom", "wasser", "gas", "waerme", "sonstiges"] as const).find((x) => x === art); if (!n || !a) throw new Error("Gib einen Namen und die Art des Zählers an.");
-  const s: Stelle = { id: `mess_${Date.now().toString(36)}`, name: n, art: a, einheit: a === "wasser" || a === "gas" ? "m³" : a === "sonstiges" ? "" : "kWh", werke: ["stand"], quelle: false }; schreib(STELLEN, [...lies<Stelle>(STELLEN), s]); return s;
+function hauptStelle(art: Exclude<ZaehlerArt, "sonstiges">, quellen: SourceConfig[], b: Bestand): Stelle {
+  const q = quellen.filter((s) => s.role !== "grid42c" && zaehlerArt(s) === art), id = hausId(art), netz = art === "strom" && (q.some((s) => hat(s, "gridOutTotal") || !hat(s, "gridInTotal")) || quellen.some((s) => s.role === "pv") || b.liste.some((g) => g.stelle === id && (g.anfang.einspeisung != null || g.ende.einspeisung != null)));
+  return { id, name: NAME[art], art, einheit: art === "wasser" || (art === "gas" && !q.some((s) => s.bsEinheit === "kwh")) ? "m³" : "kWh", werke: art === "strom" ? (netz ? ["bezug", "einspeisung"] : ["bezug"]) : ["stand"], quellen: b.stellen.find((s) => s.id === id)?.quellen ?? [], haupt: true };
 }
-// Von Hand angelegte Messstelle samt ihren Zählern löschen. Messstellen aus Quellen lassen sich nicht löschen.
-export function loescheStelle(id: string): boolean { const l = lies<Stelle>(STELLEN), n = l.filter((s) => s.id !== id); if (n.length === l.length) return false; schreib(STELLEN, n); schreib(K, lies<Zaehlgeraet>(K).filter((g) => g.stelle !== id)); return true; }
+// Alle Messstellen: je Art der Zähler am Hausanschluss, sobald es eine passende Quelle oder einen Eintrag gibt, dann die weiteren.
+export function stellen(quellen: SourceConfig[]): Stelle[] {
+  const b = bestand(), da = new Set(quellen.map((s) => s.id)), nur = (s: Stelle): Stelle => ({ ...s, quellen: s.quellen.filter((x) => da.has(x)) });
+  return [...(["strom", "gas", "waerme", "wasser"] as const).filter((a) => quellen.some((s) => s.role !== "grid42c" && zaehlerArt(s) === a) || b.liste.some((g) => g.stelle === hausId(a))).map((a) => hauptStelle(a, quellen, b)), ...b.stellen.filter((s) => !s.haupt)].map(nur);
+}
+// Quellen, die diesen Zähler ablesen könnten. `vorschlag`: Der Zähler wird wohl abgelesen und nicht von einem eigenen Gerät nachgemessen.
+export const kandidaten = (s: Stelle, quellen: SourceConfig[]): Array<{ id: string; label: string; vorschlag: boolean }> => quellen.filter((q) => zaehlerArt(q) === s.art && (q.role !== "grid42c" || !s.haupt)).map((q) => ({ id: q.id, label: q.label || q.id, vorschlag: s.haupt && (q.role !== "grid" || (hat(q, "gridInTotal") && !(q.fields ?? []).some((f) => /^(em|emdata|em1|em1data|switch|pm1|emeters?)\b/.test(f.jsonPath ?? "")))) }));
+// Alle eingetragenen Zähler einer Messstelle, der älteste zuerst. Ohne Angabe die aller Messstellen.
+export const geraete = (stelle?: string): Zaehlgeraet[] => bestand().liste.filter((g) => !stelle || g.stelle === stelle).sort((a, b) => (a.ausbau ?? "9999").localeCompare(b.ausbau ?? "9999") || (a.einbau ?? "").localeCompare(b.einbau ?? ""));
+// Weitere Messstelle anlegen, etwa für einen Gartenwasserzähler.
+export function neueStelle(name: unknown, art: unknown): Stelle {
+  const n = txt(name, 60), a = ARTEN.find((x) => x === art); if (!n || !a) throw new Error("Gib einen Namen und die Art des Zählers an.");
+  const s: Stelle = { id: `mess_${Date.now().toString(36)}`, name: n, art: a, einheit: a === "wasser" || a === "gas" ? "m³" : a === "sonstiges" ? "" : "kWh", werke: a === "strom" ? ["bezug"] : ["stand"], quellen: [], haupt: false }; schreib({ stellen: [...bestand().stellen, s] }); return s;
+}
+// Weitere Messstelle samt ihren Zählern löschen. Den Zähler am Hausanschluss gibt es immer.
+export function loescheStelle(id: string): boolean { const b = bestand(), da = b.stellen.find((s) => s.id === id); if (!da || da.haupt) return false; schreib({ stellen: b.stellen.filter((s) => s !== da), liste: b.liste.filter((g) => g.stelle !== id) }); return true; }
+// Festlegen, welche Quellen den Zähler ablesen. Jede Quelle liest höchstens einen. Wechsel, die ihr Stand schon enthält, gelten als verrechnet.
+export function setzeQuellen(s: Stelle, ids: unknown): void {
+  if (!Array.isArray(ids)) return; const q = [...new Set(ids.filter((x): x is string => typeof x === "string" && ID.test(x)))], b = bestand(), vorher = b.stellen.find((x) => x.id === s.id)?.quellen ?? [], rest = b.stellen.filter((x) => x.id !== s.id).map((x) => ({ ...x, quellen: x.quellen.filter((y) => !q.includes(y)) }));
+  schreib({ stellen: [...rest, { ...s, quellen: q }] }); for (const id of q) if (!vorher.includes(id)) for (const w of s.werke) { const z = zustand(id, w); if (z) schonVerrechnet(id, w, z.roh); }
+}
+const schonVerrechnet = (quelle: string, w: Werk, roh: number) => { for (const x of wechselVon(quelle, w)) if (gehoertZumNeuen(roh, x.ende, x.anfang)) erledige(x.id, w, quelle); };
+
+// Einträge bis v822: `stelle` war die Quelle. Die mit den meisten Einträgen je Art wird zum Zähler am Hausanschluss, andere bleiben eigene Zähler.
+function ausAlt(d: { liste?: any; stellen?: any; erledigt?: any }): Bestand {
+  const l: Zaehlgeraet[] = Array.isArray(d.liste) ? d.liste : [], hand: Stelle[] = (Array.isArray(d.stellen) ? d.stellen : []).map((s: any) => ({ id: s.id, name: s.name, art: s.art, einheit: s.einheit ?? "", werke: Array.isArray(s.werke) ? s.werke : ["stand"], quellen: [], haupt: false })), quellen = db.loadSources() as SourceConfig[], stellen = [...hand], neu = new Map<string, string>();
+  const zahl = (id: string) => l.filter((g) => g.stelle === id).length, ids = [...new Set(l.map((g) => g.stelle))].filter((id) => !hand.some((s) => s.id === id)).sort((a, b) => zahl(b) - zahl(a));
+  for (const id of ids) { const q = quellen.find((s) => s.id === id), art = q ? zaehlerArt(q) : null, werke = WERKE.filter((w) => l.some((g) => g.stelle === id && (g.anfang?.[w] != null || g.ende?.[w] != null)));
+    if (q && art && art !== "sonstiges" && q.role !== "grid42c" && !stellen.some((s) => s.id === hausId(art))) { neu.set(id, hausId(art)); stellen.push({ id: hausId(art), name: NAME[art], art, einheit: "", werke, quellen: [id], haupt: true }); }
+    else stellen.push({ id, name: q?.label || "Früherer Zähler", art: art ?? "sonstiges", einheit: art === "wasser" || art === "gas" ? "m³" : art ? "kWh" : "", werke: werke.length ? werke : art === "strom" ? ["bezug"] : ["stand"], quellen: q ? [id] : [], haupt: false }); }
+  return { version: 2, stellen, liste: l.map((g) => ({ ...g, stelle: neu.get(g.stelle) ?? g.stelle })), erledigt: (Array.isArray(d.erledigt) ? d.erledigt : []).flatMap((x: unknown) => { const [id, w] = String(x).split("|"), g = l.find((y) => y.id === id); return g ? [`${id}|${w}|${g.stelle}`] : []; }) };
+}
 
 function pruefe(x: any, s: Stelle): Zaehlgeraet {
   const tag = (v: unknown, was: string): string | null => { if (v == null || v === "") return null; const t = String(v); if (!TAG.test(t) || Number.isNaN(Date.parse(`${t}T12:00:00Z`)) || new Date(`${t}T12:00:00Z`).toISOString().slice(0, 10) !== t) throw new Error(`Das ${was} ist ungültig.`); return t; };
@@ -54,25 +88,25 @@ function pruefe(x: any, s: Stelle): Zaehlgeraet {
   return g;
 }
 // Zähler anlegen oder ändern. Wirft mit verständlicher Meldung bei unbrauchbaren Angaben.
-export function speichereGeraet(x: any, s: Stelle): Zaehlgeraet { const g = pruefe(x, s), l = lies<Zaehlgeraet>(K); if (!g.ausbau && l.some((y) => y.stelle === s.id && y.id !== g.id && !y.ausbau)) throw new Error("Hier ist schon ein Zähler eingebaut. Trage zuerst dessen Ausbau ein oder nutze „Zähler gewechselt“."); schreib(K, [...l.filter((y) => y.id !== g.id), g]); return g; }
+export function speichereGeraet(x: any, s: Stelle): Zaehlgeraet { const g = pruefe(x, s), l = bestand().liste; if (!g.ausbau && l.some((y) => y.stelle === s.id && y.id !== g.id && !y.ausbau)) throw new Error("Hier ist schon ein Zähler eingebaut. Trage zuerst dessen Ausbau ein oder nutze „Zähler gewechselt“."); schreib({ liste: [...l.filter((y) => y.id !== g.id), g] }); setzeQuellen(s, x?.quellen); return g; }
 // Zähler aus der Liste löschen.
-export function loescheGeraet(id: string): boolean { const l = lies<Zaehlgeraet>(K), n = l.filter((g) => g.id !== id); if (n.length === l.length) return false; schreib(K, n); return true; }
+export function loescheGeraet(id: string): boolean { const l = bestand().liste, n = l.filter((g) => g.id !== id); if (n.length === l.length) return false; schreib({ liste: n }); return true; }
 
 // Zählerwechsel an einem Stichtag: Der alte Zähler bekommt Ausbau und Endstand, der neue beginnt am selben Tag. War der alte
 // noch nicht eingetragen, wird er angelegt. Hat FLUX den neuen Zähler schon gelesen, ist der Sprung bereits verarbeitet.
 export function wechsle(s: Stelle, x: any): { alt: Zaehlgeraet; neu: Zaehlgeraet } {
-  const tag = String(x?.tag ?? ""), l = lies<Zaehlgeraet>(K), da = l.find((g) => g.stelle === s.id && !g.ausbau); if (!TAG.test(tag)) throw new Error("Gib den Tag des Wechsels an.");
+  const tag = String(x?.tag ?? ""), l = bestand().liste, da = l.find((g) => g.stelle === s.id && !g.ausbau); if (!TAG.test(tag)) throw new Error("Gib den Tag des Wechsels an.");
   if (tag > heute()) throw new Error("Der Wechsel liegt in der Zukunft. Trage ihn ein, sobald der neue Zähler eingebaut ist.");
   const alt = pruefe({ ...(da ?? {}), ausbau: tag, ende: x?.ende }, s), neu = pruefe({ nummer: x?.nummer, betreiber: x?.betreiber ?? da?.betreiber, einbau: tag, anfang: x?.anfang, notiz: x?.notiz }, s);
   const fehlt = s.werke.filter((w) => alt.ende[w] == null || neu.anfang[w] == null); if (fehlt.length === s.werke.length) throw new Error("Gib den Endstand des alten und den Anfangsstand des neuen Zählers an.");
   if (l.some((g) => g.stelle === s.id && g.id !== alt.id && g.ausbau && g.ausbau > tag)) throw new Error("Zu dieser Messstelle ist schon ein späterer Wechsel eingetragen.");
-  schreib(K, [...l.filter((g) => g.id !== alt.id), alt, neu]);
-  for (const w of s.werke) { const z = zustand(s.id, w), e = alt.ende[w], a = neu.anfang[w]; if (e != null && a != null && z && gehoertZumNeuen(z.roh, e, a)) erledige(neu.id, w); }
-  behoben(`zaehlersprung:${s.id}`); return { alt, neu };
+  schreib({ liste: [...l.filter((g) => g.id !== alt.id), alt, neu] }); setzeQuellen(s, x?.quellen);
+  for (const id of bestand().stellen.find((y) => y.id === s.id)?.quellen ?? []) { for (const w of s.werke) { const z = zustand(id, w); if (z) schonVerrechnet(id, w, z.roh); } behoben(`zaehlersprung:${id}`); }
+  return { alt, neu };
 }
-// Alle Wechsel eines Zählwerks, ältester zuerst. Es zählen nur solche, zu denen beide Stände bekannt sind.
-export function wechselVon(stelle: string, werk: Werk): Wechsel[] {
-  const l = geraete(stelle); return l.slice(1).flatMap((neu, i) => { const e = l[i].ende[werk], a = neu.anfang[werk], tag = l[i].ausbau; return tag && e != null && a != null ? [{ id: neu.id, tag, ende: e, anfang: a }] : []; });
+// Alle Wechsel des Zählers, den diese Quelle abliest, ältester zuerst. Es zählen nur solche, zu denen beide Stände bekannt sind.
+export function wechselVon(quelle: string, werk: Werk): Wechsel[] {
+  const s = bestand().stellen.find((x) => x.quellen.includes(quelle)); if (!s) return []; const l = geraete(s.id); return l.slice(1).flatMap((neu, i) => { const e = l[i].ende[werk], a = neu.anfang[werk], tag = l[i].ausbau; return tag && e != null && a != null ? [{ id: neu.id, tag, ende: e, anfang: a }] : []; });
 }
 
 // ---- Fortlaufender Stand ----------------------------------------------------------
@@ -84,11 +118,13 @@ function zustand(id: string, w: Werk): Lauf | null {
   const z: Lauf = { roh, ts: db.getReset(key(id, w, "ts"), 0), versatz: db.getReset(key(id, w, "versatz"), 0), gesichert: 0 }; laeufe.set(k, z); return z;
 }
 const gehoertZumNeuen = (roh: number, ende: number, anfang: number): boolean => Math.abs(roh - anfang) < Math.abs(roh - ende);
-const erledige = (id: string, w: Werk) => schreib(ERLEDIGT, [...new Set([...lies<string>(ERLEDIGT), `${id}|${w}`])].slice(-400));
+const erledige = (id: string, w: Werk, quelle: string) => { const l = bestand().erledigt, k = `${id}|${w}|${quelle}`; if (!l.includes(k)) schreib({ erledigt: [...l, k].slice(-400) }); };
 // Gespeicherten Zustand vergessen, damit er neu aus der Datenbank gelesen wird. Nur für Tests und nach dem Einspielen einer Sicherung.
 export const vergissLaeufe = (): void => laeufe.clear();
 
-const springt = (src: Pick<SourceConfig, "id" | "label">, von: number, auf: number) => stoerung(`zaehlersprung:${src.id}`, { stufe: "warnung", ereignis: true, titel: `Der Zählerstand von „${src.label}“ ist gesprungen`, folge: "FLUX zählt ohne Lücke weiter. Was der Zähler während des Sprungs gezählt hat, kann fehlen.", tun: "Wurde der Zähler gewechselt? Dann trage den Wechsel unter Zähler ein. Hat nur ein Messgerät neu begonnen, ist nichts zu tun.", detail: `von ${von.toFixed(1)} auf ${auf.toFixed(1)}`, seite: "zaehler" });
+const SEITE: Record<ZaehlerArt, string> = { strom: "energiekosten", sonstiges: "energiekosten", wasser: "wassertarif", gas: "brennstofftarif", waerme: "brennstofftarif" }, TITEL: Record<string, string> = { energiekosten: "Stromtarif & Zähler", wassertarif: "Wassertarif & Zähler", brennstofftarif: "Brennstofftarif & Zähler" };
+const seiteVon = (id: string): string => { const q = (db.loadSources() as SourceConfig[]).find((s) => s.id === id); return SEITE[(q && zaehlerArt(q)) ?? "strom"]; };
+const springt = (src: Pick<SourceConfig, "id" | "label">, von: number, auf: number) => stoerung(`zaehlersprung:${src.id}`, { stufe: "warnung", ereignis: true, titel: `Der Zählerstand von „${src.label}“ ist gesprungen`, folge: "FLUX zählt ohne Lücke weiter. Was der Zähler während des Sprungs gezählt hat, kann fehlen.", tun: `Hat der Netzbetreiber oder Versorger den Zähler gewechselt? Dann trage das unter „${TITEL[seiteVon(src.id)]}“ ein. Hat nur dein Messgerät neu begonnen, ist nichts zu tun.`, detail: `von ${von.toFixed(1)} auf ${auf.toFixed(1)}`, seite: seiteVon(src.id) });
 
 // Abgelesenen Stand in einen Stand umrechnen, der über Zählerwechsel hinweg weiterzählt. `wache`: Ein Sprung ohne
 // eingetragenen Wechsel wird zwei Minuten lang zurückgehalten und dann ohne Verbrauch übernommen, dazu erscheint ein Hinweis.
@@ -96,13 +132,13 @@ const springt = (src: Pick<SourceConfig, "id" | "label">, von: number, auf: numb
 export function fortlaufend(src: Pick<SourceConfig, "id" | "label">, w: Werk, roh: number, wache: boolean, jetzt = Date.now()): number {
   if (!Number.isFinite(roh) || roh < 0) return roh; const k = `${src.id}|${w}`; let z = zustand(src.id, w);
   const sichere = (sofort: boolean) => { if (!sofort && jetzt - z!.gesichert < 60_000) return; z!.gesichert = jetzt; db.setReset(key(src.id, w, "roh"), z!.roh); db.setReset(key(src.id, w, "ts"), z!.ts); db.setReset(key(src.id, w, "versatz"), z!.versatz); };
-  if (!z) { if (roh === 0) return roh; z = { roh, ts: jetzt, versatz: 0, gesichert: 0 }; laeufe.set(k, z); sichere(true); return roh; }
+  if (!z) { if (roh === 0) return roh; z = { roh, ts: jetzt, versatz: 0, gesichert: 0 }; laeufe.set(k, z); sichere(true); schonVerrechnet(src.id, w, roh); return roh; }
   const weiter = (sofort = false) => { z!.roh = roh; z!.ts = jetzt; delete z!.verdacht; sichere(sofort); return roh + z!.versatz; }, halt = () => z!.roh + z!.versatz;
   if (roh === z.roh) return weiter();
   const plausibel = roh >= z.roh - 0.01 && roh - z.roh <= 5 + (Math.max(0, jetzt - z.ts) / 3_600_000) * KWH_JE_H;
-  const offen = plausibel && roh - z.roh < 1 ? undefined : wechselVon(src.id, w).find((x) => x.tag <= heute() && !lies<string>(ERLEDIGT).includes(`${x.id}|${w}`) && gehoertZumNeuen(roh, x.ende, x.anfang));
+  const offen = plausibel && roh - z.roh < 1 ? undefined : wechselVon(src.id, w).find((x) => x.tag <= heute() && !bestand().erledigt.includes(`${x.id}|${w}|${src.id}`) && gehoertZumNeuen(roh, x.ende, x.anfang));
   if (offen) { // Der neue Zähler meldet sich zum ersten Mal: Rest des alten und Beginn des neuen zählen mit.
-    erledige(offen.id, w); z.versatz = Math.max(z.versatz + offen.ende - offen.anfang, halt() - roh); behoben(`zaehlersprung:${src.id}`);
+    erledige(offen.id, w, src.id); z.versatz = Math.max(z.versatz + offen.ende - offen.anfang, halt() - roh); behoben(`zaehlersprung:${src.id}`);
     db.addLog(db.LOG_LEVELS.info, "zaehler", `„${src.label}“: neuer Zähler erkannt, gezählt wird ohne Lücke weiter.`); return weiter(true);
   }
   if (!wache) { // Kameras lesen sich auch mal falsch ab. Erst wenn der Stand lange unten bleibt, war es wohl ein Wechsel.
@@ -121,8 +157,8 @@ export const letzterStand = (id: string, w: Werk): { stand: number; ts: number }
 
 // Ablesungen von Hand über Wechsel hinweg in eine fortlaufende Reihe bringen. Am Tag des Wechsels kommt ein Punkt dazu, damit
 // sich der Verbrauch davor und danach richtig verteilt.
-export function ueberWechsel(stelle: string, l: Array<{ tag: string; stand: number }>): Array<{ tag: string; stand: number }> {
-  const w = wechselVon(stelle, "stand"); if (!w.length) return l;
+export function ueberWechsel(quelle: string, l: Array<{ tag: string; stand: number }>): Array<{ tag: string; stand: number }> {
+  const w = wechselVon(quelle, "stand"); if (!w.length) return l;
   const neu = (x: { tag: string; stand: number }, y: Wechsel) => x.tag > y.tag || (x.tag === y.tag && gehoertZumNeuen(x.stand, y.ende, y.anfang));
   const out = l.map((x) => ({ tag: x.tag, stand: x.stand + w.reduce((n, y) => n + (neu(x, y) ? y.ende - y.anfang : 0), 0) }));
   w.forEach((y, i) => { if (!out.some((x) => x.tag === y.tag) && out.some((x) => x.tag < y.tag) && out.some((x) => x.tag > y.tag)) out.push({ tag: y.tag, stand: y.ende + w.slice(0, i).reduce((n, v) => n + v.ende - v.anfang, 0) }); });
@@ -131,11 +167,11 @@ export function ueberWechsel(stelle: string, l: Array<{ tag: string; stand: numb
 
 // ---- Sicherung ---------------------------------------------------------------------
 // Alles Eingetragene für die Datei unter „Import / Export“.
-export const sichern = () => ({ liste: lies<Zaehlgeraet>(K), stellen: lies<Stelle>(STELLEN), erledigt: lies<string>(ERLEDIGT) });
-// Gesicherte Zähler einlesen. Unbrauchbare Einträge fallen weg.
+export const sichern = (): Bestand => bestand();
+// Gesicherte Zähler einlesen, auch aus Dateien bis v822. Unbrauchbare Einträge fallen weg.
 export function einlesen(d: any): void {
   if (!d || !Array.isArray(d.liste)) return;
-  const st = (Array.isArray(d.stellen) ? d.stellen : []).filter((s: any) => ID.test(String(s?.id)) && txt(s?.name, 60)).slice(0, 100).map((s: any): Stelle => ({ id: s.id, name: txt(s.name, 60), art: ["strom", "wasser", "gas", "waerme"].includes(s.art) ? s.art : "sonstiges", einheit: txt(s.einheit, 10), werke: ["stand"], quelle: false }));
-  const l = d.liste.slice(0, 500).flatMap((g: any): Zaehlgeraet[] => { if (!ID.test(String(g?.stelle))) return []; try { return [pruefe(g, { id: g.stelle, name: "", art: "sonstiges", einheit: "", werke: WERKE, quelle: true })]; } catch { return []; } });
-  schreib(STELLEN, st); schreib(K, l); schreib(ERLEDIGT, Array.isArray(d.erledigt) ? d.erledigt.filter((x: unknown) => typeof x === "string").slice(-400) : []); vergissLaeufe();
+  const liste = d.liste.slice(0, 500).flatMap((g: any): Zaehlgeraet[] => { if (!ID.test(String(g?.stelle))) return []; try { return [pruefe(g, { id: g.stelle, name: "", art: "sonstiges", einheit: "", werke: WERKE, quellen: [], haupt: false })]; } catch { return []; } });
+  const stellen = (Array.isArray(d.stellen) ? d.stellen : []).filter((s: any) => ID.test(String(s?.id)) && txt(s?.name, 60)).slice(0, 100).map((s: any): Stelle => ({ id: s.id, name: txt(s.name, 60), art: ARTEN.includes(s.art) ? s.art : "sonstiges", einheit: txt(s.einheit, 10), werke: ((w) => (w.length ? w : ["stand" as Werk]))(WERKE.filter((w) => Array.isArray(s.werke) && s.werke.includes(w))), quellen: (Array.isArray(s.quellen) ? s.quellen : []).filter((x: unknown) => ID.test(String(x))), haupt: s.haupt === true })), erledigt = (Array.isArray(d.erledigt) ? d.erledigt : []).filter((x: unknown) => typeof x === "string").slice(-400);
+  db.setSettingRaw(SCHLUESSEL, JSON.stringify(d.version === 2 ? { version: 2, stellen, liste, erledigt } : ausAlt({ liste, stellen, erledigt }))); vergissLaeufe();
 }

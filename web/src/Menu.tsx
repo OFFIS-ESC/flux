@@ -41,7 +41,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
     { id: "energysharing", label: "Energy Sharing" },
     { id: "smgw", label: "Smart Meter Gateway" },
     { id: "marstek", label: "Speicher" },
-    { id: "energiekosten", label: "Stromtarif" },
+    { id: "energiekosten", label: "Stromtarif & Zähler" },
     { id: "eebus", label: "Netzsteuerung (EEBUS)" },
     { id: "rueckblick", label: "Rückblick" },
   ];
@@ -54,7 +54,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
   // Gruppe „Wasser": Wasserverbrauch und Wassertarif. Warmwasser steht bei der Wärme.
   const wasserKinder: MenuNode[] = [
     { id: "wasserverbrauch", label: "Wasserverbrauch" },
-    { id: "wassertarif", label: "Wassertarif" },
+    { id: "wassertarif", label: "Wassertarif & Zähler" },
   ];
   // Gruppe „Mobilität": Elektroauto, Spritpreise, Ladeplaner.
   const mobilitaetKinder: MenuNode[] = [
@@ -77,7 +77,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
       ] },
       { id: "waermebilanz", label: "Wärmebilanz" }, { id: "heizlast", label: "Heizlast" },
       { id: "warmwasser", label: "Warmwasser" },
-      { id: "brennstofftarif", label: "Brennstofftarif" },
+      { id: "brennstofftarif", label: "Brennstofftarif & Zähler" },
     ] },
     { id: "mobilitaet", label: "Mobilität", children: mobilitaetKinder },
     { id: "wasser", label: "Wasser", children: wasserKinder },
@@ -87,7 +87,6 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
       id: "einstellungen", label: "Einstellungen", children: [
         { id: "anlage", label: "Gebäude & Anlagen" },
         { id: "quellen", label: "Quellen" },
-        { id: "zaehler", label: "Zähler" },
         { id: "automatisierung", label: "Automatisierungsregeln" },
         { id: "senken", label: "Senken" },
         { id: "lastprofile", label: "Lastprofile" },
