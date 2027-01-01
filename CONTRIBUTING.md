@@ -67,7 +67,6 @@ cd web && npx tsc --noEmit -p . && npm run build
   Zeile). GitHub prüft das. Überlange Zeilen und Funktionen zählt `test/lesbarkeit.test.ts`, es dürfen nur weniger werden.
 - Lange Funktionen in benannte Schritte teilen, mit einem Satz darüber, was der Schritt tut. Mehr als zwei ineinander
   liegende `? :` als `if`, `switch` oder Tabelle schreiben. SQL und lange Listen über mehrere Zeilen verteilen.
-- `git config blame.ignoreRevsFile .git-blame-ignore-revs` blendet die reine Umformung in `git blame` aus.
 - Die Oberfläche nutzt die Bausteine aus `web/src/ui` und Farben nur über CSS-Variablen,
   damit die helle und die dunkle Ansicht funktionieren.
 - Fehler nicht verschlucken: Hintergrundaufgaben mit `ueberwacht()` einpacken, Fehlschläge mit `stoerung()`
