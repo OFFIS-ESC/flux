@@ -201,14 +201,18 @@ const FEST: Record<string, string[]> = {
   airSensor: ["temperatur"],
 };
 
-const fest = (q: Quelle): string[] =>
-  istSystem(q.connection)
-    ? []
-    : q.role === "acBattery" &&
-        (["udp", "modbus"].includes(q.connection ?? "") ||
-          (!q.connection && (q.acModel ?? "marstek-venus") === "marstek-venus"))
-      ? ["leistung", "soc", "geladen", "entladen"]
-      : (FEST[q.role] ?? []);
+const fest = (q: Quelle): string[] => {
+  if (istSystem(q.connection)) return [];
+  if (
+    q.role === "acBattery" &&
+    (["udp", "modbus"].includes(q.connection ?? "") ||
+      (!q.connection && (q.acModel ?? "marstek-venus") === "marstek-venus"))
+  ) {
+    return ["leistung", "soc", "geladen", "entladen"];
+  }
+
+  return FEST[q.role] ?? [];
+};
 
 const istLeistung = (s: Stelle) => s.metric === "power";
 
@@ -626,23 +630,19 @@ export function ordneZu(
       quellen: ersetze(w.quelle, (q) => ({
         fields: s.zweck
           ? setzeZweck(q.fields, w.feld, s.zweck)
-          : q.fields.map((f, i) =>
-              i === w.feld
-                ? { ...f, metric: s.metric }
-                : f.metric === s.metric
-                  ? { ...f, metric: "info" as Metric }
-                  : f,
-            ),
+          : q.fields.map((f, i) => {
+              if (i === w.feld) return { ...f, metric: s.metric };
+              if (f.metric === s.metric) return { ...f, metric: "info" as Metric };
+              return f;
+            }),
       })),
     };
   }
 
   if (w.art === "leistung") {
-    return !haupt
-      ? { fehler: `${t.name} hat noch keine eigene Quelle.` }
-      : haupt.id === w.quelle
-        ? { fehler: "Das ist die Quelle selbst." }
-        : { quellen: ersetze(haupt.id, () => ({ powerSourceId: w.quelle })) };
+    if (!haupt) return { fehler: `${t.name} hat noch keine eigene Quelle.` };
+    if (haupt.id === w.quelle) return { fehler: "Das ist die Quelle selbst." };
+    return { quellen: ersetze(haupt.id, () => ({ powerSourceId: w.quelle })) };
   }
 
   const platz = { l: s.l, z: s.zweck, metric: s.metric, unit: s.einheit, typ: s.typ, auch: s.auch };

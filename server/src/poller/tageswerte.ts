@@ -303,10 +303,13 @@ function aggregate(): void {
   let gridPower = 0,
     gridIn = 0,
     gridOut = 0;
-  let pvPower = 0,
-    pvDcPower = 0,
-    batteryOutPower = 0,
-    batteryInPower = 0;
+  let pvPower = 0;
+
+  let pvDcPower = 0;
+
+  let batteryOutPower = 0;
+
+  let batteryInPower = 0;
   let gridDayBezug = 0;
   let gridDayEing = 0;
   let pvDay = 0;

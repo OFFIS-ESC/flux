@@ -98,12 +98,11 @@ const zeit = (s: string) => {
       });
 };
 
-const dauer = (s: number) =>
-  s < 3600
-    ? `${Math.max(1, Math.round(s / 60))} min`
-    : s < 172800
-      ? `${Math.floor(s / 3600)} h`
-      : `${Math.floor(s / 86400)} Tagen`;
+const dauer = (s: number) => {
+  if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min`;
+  if (s < 172800) return `${Math.floor(s / 3600)} h`;
+  return `${Math.floor(s / 86400)} Tagen`;
+};
 
 // Ältere Einträge führten auszulösende Regeln getrennt. Sie erscheinen hier als
 // Aktion „Regel ausführen" und werden beim nächsten Speichern so übernommen.

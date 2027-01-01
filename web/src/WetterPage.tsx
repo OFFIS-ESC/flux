@@ -105,16 +105,15 @@ export function WetterPage() {
   const w = proTag.has(heute) ? tagesWerte(proTag.get(heute)!) : null;
   const jetzt = proTag.get(heute)?.find((s) => std(s) === h);
   const lage = jetzt ? lageVon(jetzt) : null;
-  const name = (iso: string) =>
-    iso === heute
-      ? "Heute"
-      : iso === plusTage(heute, 1)
-        ? "Morgen"
-        : new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE", {
-            weekday: "short",
-            day: "numeric",
-            month: "numeric",
-          });
+  const name = (iso: string) => {
+    if (iso === heute) return "Heute";
+    if (iso === plusTage(heute, 1)) return "Morgen";
+    return new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE", {
+      weekday: "short",
+      day: "numeric",
+      month: "numeric",
+    });
+  };
 
   return (
     <Seite

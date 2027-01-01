@@ -54,11 +54,9 @@ export function klasseVon(einheit: string, text: string): string | null {
   if (e === "bar") return "pressure";
   if (e === "m³") return /gas/i.test(text) ? "gas" : /wasser|water/i.test(text) ? "water" : null;
   if (e === "%") {
-    return /humid|feucht/i.test(text)
-      ? "humidity"
-      : /\bsoc\b|ladestand|state.?of.?charge|batter|akku/i.test(text)
-        ? "battery"
-        : null;
+    if (/humid|feucht/i.test(text)) return "humidity";
+    if (/\bsoc\b|ladestand|state.?of.?charge|batter|akku/i.test(text)) return "battery";
+    return null;
   }
 
   return null;

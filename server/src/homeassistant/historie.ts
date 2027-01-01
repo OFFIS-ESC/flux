@@ -331,13 +331,10 @@ async function uebernimm(p: Plan): Promise<void> {
   const einheit = (id: string) => {
     const m = meta.get(id);
     const u = m?.statistics_unit_of_measurement ?? "";
-    return m?.unit_class === "volume" || /m³|ft³|^L$|gal|CCF|MCF/.test(u)
-      ? "m³"
-      : mittelIds.has(id)
-        ? "W"
-        : /Wh$|J$|cal$/.test(u) || m?.unit_class === "energy"
-          ? "kWh"
-          : u;
+    if (m?.unit_class === "volume" || /m³|ft³|^L$|gal|CCF|MCF/.test(u)) return "m³";
+    if (mittelIds.has(id)) return "W";
+    if (/Wh$|J$|cal$/.test(u) || m?.unit_class === "energy") return "kWh";
+    return u;
   };
 
   const ohne = statistik.filter((id) => !meta.has(id));

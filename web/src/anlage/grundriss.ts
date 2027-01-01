@@ -55,13 +55,17 @@ const FOLGE = ["keller", "eg", "og1", "og2", "og3", "dach"];
 const ID = /^[\w-]{1,80}$/;
 const rund = (x: number, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
 
-const NAH = 0.45,
-  SCHRITT = 0.05,
-  RASTER = 0.1,
-  LUECKE = 0.3,
-  // m: so weit darf der Nachbarraum weg sein, Abtastung von Wänden und Flächen, Wände zwischen Räumen, kleinere Flächen
-  // zählen nicht (m²)
-  KLEIN = 0.3;
+const NAH = 0.45;
+
+const SCHRITT = 0.05;
+
+const RASTER = 0.1;
+
+const LUECKE = 0.3;
+
+// m: so weit darf der Nachbarraum weg sein, Abtastung von Wänden und Flächen, Wände zwischen Räumen, kleinere Flächen
+// zählen nicht (m²)
+const KLEIN = 0.3;
 
 // Gespeicherten oder hochgeladenen Plan prüfen. Unbekannte Räume, doppelte Räume und unmögliche Maße fallen weg.
 export function liesPlan(p: any, raeume: Set<string>): Plan | undefined {

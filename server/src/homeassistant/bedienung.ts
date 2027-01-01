@@ -291,14 +291,14 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
           ist: st?.roomTemp ?? null,
           luefter: st?.fan ? nenne(LUEFTER, st.fan.toUpperCase()) : null,
         },
-        tue: (v, teil) =>
-          teil === "modus"
-            ? auswahl(KLIMA, (w) => (w === "OFF" ? acSetPower(cfg, false) : acSetMode(cfg, w)))(v)
-            : teil === "temp"
-              ? zahl(AC_TEMP_MIN, AC_TEMP_MAX, (n) => acSetTemp(cfg, n))(v)
-              : teil === "luefter"
-                ? auswahl(LUEFTER, (w) => acSetFan(cfg, w))(v)
-                : { ok: false, error: "Unbekannte Funktion" },
+        tue: (v, teil) => {
+          if (teil === "modus") {
+            return auswahl(KLIMA, (w) => (w === "OFF" ? acSetPower(cfg, false) : acSetMode(cfg, w)))(v);
+          }
+          if (teil === "temp") return zahl(AC_TEMP_MIN, AC_TEMP_MAX, (n) => acSetTemp(cfg, n))(v);
+          if (teil === "luefter") return auswahl(LUEFTER, (w) => acSetFan(cfg, w))(v);
+          return { ok: false, error: "Unbekannte Funktion" };
+        },
       });
     }
 

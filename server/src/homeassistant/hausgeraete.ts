@@ -26,11 +26,9 @@ export function hausArt(e: Pick<HaEntitaet, "id" | "name" | "klasse" | "einheit"
   if (d === "cover") return ["garage", "gate", "door"].includes(k) || HEIKEL.test(wortlaut(e)) ? null : "rollladen";
   if (d === "switch" || d === "input_boolean") return HEIKEL.test(wortlaut(e)) ? null : "schalter";
   if (d === "binary_sensor") {
-    return ["door", "window", "opening", "garage_door"].includes(k)
-      ? "kontakt"
-      : ["motion", "occupancy", "presence"].includes(k)
-        ? "bewegung"
-        : null;
+    if (["door", "window", "opening", "garage_door"].includes(k)) return "kontakt";
+    if (["motion", "occupancy", "presence"].includes(k)) return "bewegung";
+    return null;
   }
 
   if (d === "climate") return "heizung";

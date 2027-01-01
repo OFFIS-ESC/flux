@@ -129,12 +129,11 @@ router.get("/api/waermepumpe/flow", (req, res) => {
   if (!wp) return res.json({ ok: true, hatQuelle: false });
   const heisha = istHeishamon(wp);
   const anzeige = getLastRead(wp.id)?.display;
-  const v = (name: string) =>
-    heisha
-      ? getHeishaRawValue(wp.id, name)
-      : NAME_ZWECK.has(name)
-        ? wertAusZuordnung(anzeige, NAME_ZWECK.get(name)!)
-        : null;
+  const v = (name: string) => {
+    if (heisha) return getHeishaRawValue(wp.id, name);
+    if (NAME_ZWECK.has(name)) return wertAusZuordnung(anzeige, NAME_ZWECK.get(name)!);
+    return null;
+  };
 
   const vorlauf = v("Main_Outlet_Temp");
   const ruecklauf = v("Main_Inlet_Temp");
@@ -153,8 +152,9 @@ router.get("/api/waermepumpe/flow", (req, res) => {
   // (200-W-Raster). Ist der Quelle ein externes Messgerät zugeordnet
   // (powerSourceId, z. B. Shelly), gilt dessen Messwert für die Gesamtaufnahme.
   // Fehlt er oder ist er veraltet, bleibt der HeishaMon-Schätzwert als Rückfall.
-  let elektrischW: number | null = null,
-    elektrischQuelle: string | null = null;
+  let elektrischW: number | null = null;
+
+  let elektrischQuelle: string | null = null;
   if (wp.powerSourceId && !isStale(wp.powerSourceId)) {
     const p = getLastRead(wp.powerSourceId)?.values.power;
     if (typeof p === "number" && Number.isFinite(p)) {

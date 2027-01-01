@@ -35,14 +35,12 @@ const tag = (s: string) =>
   `${new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })}${s.length > 10 ? `, ${s.slice(11)} Uhr` : ""}`;
 
 // Zustand des Urlaubsmodus in wenigen Worten.
-export const urlaubText = (u: Urlaub): string =>
-  u.zustand === "aus"
-    ? "Aus"
-    : u.zustand === "geplant"
-      ? `ab ${tag(u.start!)}${u.ende ? ` bis ${tag(u.ende)}` : ""}`
-      : u.ende
-        ? `bis ${tag(u.ende)}`
-        : "läuft, ohne Ende";
+export const urlaubText = (u: Urlaub): string => {
+  if (u.zustand === "aus") return "Aus";
+  if (u.zustand === "geplant") return `ab ${tag(u.start!)}${u.ende ? ` bis ${tag(u.ende)}` : ""}`;
+  if (u.ende) return `bis ${tag(u.ende)}`;
+  return "läuft, ohne Ende";
+};
 
 // Darf der angemeldete Nutzer den Urlaubsmodus bedienen?
 export const darfUrlaub = () => darf("bedienen", "zugang");

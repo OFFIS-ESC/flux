@@ -36,11 +36,13 @@ interface Reihe {
   hand: string[] | null;
 }
 
-const HAND_ANTEIL = 0.25,
-  SOMMER = 18,
-  // so viel Wärme darf von Hand abgelesen sein, ohne dass nur Ablesezeiträume zählen. Ab SOMMER °C im Mittel ist alles
-  // Warmwasser
-  SOMMERTAGE = 10;
+const HAND_ANTEIL = 0.25;
+
+const SOMMER = 18;
+
+// so viel Wärme darf von Hand abgelesen sein, ohne dass nur Ablesezeiträume zählen. Ab SOMMER °C im Mittel ist alles
+// Warmwasser
+const SOMMERTAGE = 10;
 
 const median = (l: number[]) => {
   const s = [...l].sort((a, b) => a - b);

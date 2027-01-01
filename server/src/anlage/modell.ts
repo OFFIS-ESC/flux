@@ -1049,18 +1049,13 @@ export const teil = (a: Anlage, id: string | undefined): Teil | undefined => a.t
 export const zielName = (a: Anlage, id: string): string => (id === RAEUME ? "Räume" : (teil(a, id)?.name ?? "?"));
 
 // Antwort eines Feldes als Text, mit Einheit und deutschem Komma.
-export const wertText = (f: Feld, v: Wert | undefined): string =>
-  v == null
-    ? ""
-    : v === "?"
-      ? "unbekannt"
-      : f.typ === "ja"
-        ? v
-          ? "ja"
-          : "nein"
-        : f.typ === "wahl"
-          ? (f.optionen!.find(([k]) => k === v)?.[1] ?? "")
-          : `${String(v).replace(".", ",")} ${f.einheit ?? ""}`.trim();
+export const wertText = (f: Feld, v: Wert | undefined): string => {
+  if (v == null) return "";
+  if (v === "?") return "unbekannt";
+  if (f.typ === "ja") return v ? "ja" : "nein";
+  if (f.typ === "wahl") return f.optionen!.find(([k]) => k === v)?.[1] ?? "";
+  return `${String(v).replace(".", ",")} ${f.einheit ?? ""}`.trim();
+};
 
 // Name eines Speicheranschlusses. Gibt es mehrere gleiche, bekommen sie Nummern.
 export const anschlussName = (s: Teil, id: string | undefined): string => {

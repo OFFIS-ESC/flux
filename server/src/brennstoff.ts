@@ -275,13 +275,9 @@ export function hauptwert(
   const d = mitZweck(display, "haupt");
   if (!d) return null;
   const v = typeof d.value === "string" ? (d.value.trim() === "" ? NaN : Number(d.value)) : d.value;
-  return typeof v === "boolean"
-    ? src.bsMessung === "leistung"
-      ? { ...d, value: v }
-      : null
-    : Number.isFinite(v)
-      ? { ...d, value: v }
-      : null;
+  if (typeof v === "boolean") return src.bsMessung === "leistung" ? { ...d, value: v } : null;
+  if (Number.isFinite(v)) return { ...d, value: v };
+  return null;
 }
 
 // Merkstand einer Quelle verwerfen, etwa nach dem Löschen.

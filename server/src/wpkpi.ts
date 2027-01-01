@@ -171,24 +171,34 @@ export function computeWpKpiForDay(
   let abtauAktiv = prevEndAbtau === 1;
   // Elektrische Energie (Wh), direkt aus der feinen Leistungsreihe _ElektrischW
   // integriert und nach dem gleichzeitig aktiven Betriebsmodus getrennt.
-  let elGesamtWh = 0,
-    elHeizWh = 0,
-    elWwWh = 0,
-    elKuehlWh = 0,
-    elStandbyWh = 0;
+  let elGesamtWh = 0;
+
+  let elHeizWh = 0;
+
+  let elWwWh = 0;
+
+  let elKuehlWh = 0;
+
+  let elStandbyWh = 0;
 
   let hatElektrisch = false;
   // Durchschnittliche Außentemperatur: über alle Samples des Tages sowie nur
   // während Kompressorbetrieb (Heizen/Warmwasser/Kühlen). Mittelung über die
   // Sample-Anzahl (gleichmäßiges Raster vorausgesetzt).
-  let aussenSum = 0,
-    aussenN = 0,
-    aussenBetriebSum = 0,
-    aussenBetriebN = 0;
-  let aussenHeizSum = 0,
-    aussenHeizN = 0,
-    aussenWwSum = 0,
-    aussenWwN = 0;
+  let aussenSum = 0;
+
+  let aussenN = 0;
+
+  let aussenBetriebSum = 0;
+
+  let aussenBetriebN = 0;
+  let aussenHeizSum = 0;
+
+  let aussenHeizN = 0;
+
+  let aussenWwSum = 0;
+
+  let aussenWwN = 0;
 
   const hz = frequenz(times.map((t) => ({ t: Date.parse(t), hz: pick(byTs.get(t)!, L_HZ_CANDS) ?? 0 })));
 
@@ -351,10 +361,13 @@ export function computeWpKpiForDay(
   // (modusgenau). Fehlt sie (Altdaten ohne diese Reihe), wird als Rückfall die
   // grobe 15-Minuten-Bilanz herangezogen (dann ohne Modustrennung).
   const wp = findWpSource(id);
-  let energieKwh = 0,
-    energieStandbyKwh = 0,
-    pvKwh = 0,
-    pvSpeicherKwh = 0;
+  let energieKwh = 0;
+
+  let energieStandbyKwh = 0;
+
+  let pvKwh = 0;
+
+  let pvSpeicherKwh = 0;
   let energieHeizKwh = 0,
     energieWwKwh = 0,
     energieKuehlKwh = 0;

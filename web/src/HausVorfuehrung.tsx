@@ -38,14 +38,12 @@ const WP: Record<string, [string, Partial<WpBau>]> = {
   abluft: ["Abluft", { quelle: "abluft", bauform: "mono_innen" }],
 };
 
-const wahlVon = (b: WpBau): string =>
-  b.ohne
-    ? "ohne"
-    : b.kessel
-      ? b.kessel.art
-      : variante(b) === "erde" || b.quelle === "abluft"
-        ? (b.quelle ?? "sole")
-        : variante(b);
+const wahlVon = (b: WpBau): string => {
+  if (b.ohne) return "ohne";
+  if (b.kessel) return b.kessel.art;
+  if (variante(b) === "erde" || b.quelle === "abluft") return b.quelle ?? "sole";
+  return variante(b);
+};
 
 // Beispielwerte eines Kessels: heizt, macht Warmwasser, Pause.
 const NENN: Record<KesselArt, [number, number]> = {
@@ -96,13 +94,22 @@ export function demoKessel(kb: KesselBau, bau: WpBau, tick: number): KesselDaten
 const demoExtra = (art: ExtraArt, kuehlt: boolean, tick: number): Extra => {
   const s = Math.sin(tick / 3);
   const zapft = tick % 8 > 3;
-  return art === "klima"
-    ? { art, typ: "single", anzahl: 1, w: Math.round(620 + 60 * s), an: true, modus: kuehlt ? "kuehlen" : "heizen" }
-    : art === "dle"
-      ? { art, typ: "elektronisch", anzahl: 1, w: zapft ? Math.round(14200 + 500 * s) : 0, an: zapft, modus: null }
-      : art === "ofen"
-        ? { art, typ: "scheitholz", anzahl: 1, w: null, an: !kuehlt, modus: null }
-        : { art, typ: "infrarot", anzahl: 1, w: kuehlt ? 0 : Math.round(1150 + 80 * s), an: !kuehlt, modus: null };
+  if (art === "klima") {
+    return {
+      art,
+      typ: "single",
+      anzahl: 1,
+      w: Math.round(620 + 60 * s),
+      an: true,
+      modus: kuehlt ? "kuehlen" : "heizen",
+    };
+  }
+
+  if (art === "dle") {
+    return { art, typ: "elektronisch", anzahl: 1, w: zapft ? Math.round(14200 + 500 * s) : 0, an: zapft, modus: null };
+  }
+  if (art === "ofen") return { art, typ: "scheitholz", anzahl: 1, w: null, an: !kuehlt, modus: null };
+  return { art, typ: "infrarot", anzahl: 1, w: kuehlt ? 0 : Math.round(1150 + 80 * s), an: !kuehlt, modus: null };
 };
 
 const BAUSTEINE: Array<[ExtraArt, string]> = [

@@ -163,17 +163,18 @@ function Zuordnen({
     onZu();
   };
 
-  const passt = (e: Entitaet) =>
-    st.typ === "bool"
-      ? /^(on|off)$/.test(e.wert)
-      : st.typ === "string"
-        ? !e.einheit
-        : (!st.einheit && !st.auch) ||
-          [
-            st.einheit,
-            ...(st.auch ?? []),
-            ...(st.einheit === "W" ? ["kW"] : st.einheit === "kWh" ? ["Wh", "MWh"] : []),
-          ].includes(e.einheit);
+  const passt = (e: Entitaet) => {
+    if (st.typ === "bool") return /^(on|off)$/.test(e.wert);
+    if (st.typ === "string") return !e.einheit;
+    return (
+      (!st.einheit && !st.auch) ||
+      [
+        st.einheit,
+        ...(st.auch ?? []),
+        ...(st.einheit === "W" ? ["kW"] : st.einheit === "kWh" ? ["Wh", "MWh"] : []),
+      ].includes(e.einheit)
+    );
+  };
 
   return (
     <div className="an-zuordnen">

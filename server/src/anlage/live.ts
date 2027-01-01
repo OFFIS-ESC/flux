@@ -289,11 +289,9 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
   function batterie(l: SourceConfig[]): TeilLive {
     const entladen = (q: SourceConfig | undefined): number | null => {
       const p = q && strom(q);
-      return p == null
-        ? null
-        : (q!.fields ?? []).some((f) => f.metric === "energyReturnTotal")
-          ? Math.max(0, -p)
-          : Math.max(0, p);
+      if (p == null) return null;
+      if ((q!.fields ?? []).some((f) => f.metric === "energyReturnTotal")) return Math.max(0, -p);
+      return Math.max(0, p);
     };
 
     const finde = (id?: string) => alle.find((q) => q.id === id && q.enabled !== false);
@@ -351,11 +349,9 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
 // HeishaMon meldet die Betriebsart als Zahl (1, 5, 7 und 8 heißen Kühlen), andere Geräte als Text.
 function kuehltGerade(w: NonNullable<ReturnType<typeof getLastRead>>["display"], heisha: boolean): boolean {
   const m = mitZweck(w, "betriebsmodus")?.value;
-  return m == null
-    ? false
-    : heisha
-      ? [1, 5, 7, 8].includes(Number(m)) && wwBetrieb(w, null, null) !== true
-      : /cool|k(ü|ue)hl/i.test(String(m));
+  if (m == null) return false;
+  if (heisha) return [1, 5, 7, 8].includes(Number(m)) && wwBetrieb(w, null, null) !== true;
+  return /cool|k(ü|ue)hl/i.test(String(m));
 }
 
 // Meldet das Gerät selbst, ob es Warmwasser macht? Erst der eigene Wert dafür, dann Ventil, abgegebene Leistung und

@@ -201,14 +201,12 @@ function HaFinden({
     }
   };
 
-  const passt = (x: Wunsch) => (e: Entitaet) =>
-    x.an
-      ? /^(on|off)$/.test(e.wert)
-      : x.einheiten
-        ? x.einheiten.includes(e.einheit) || (x.einheit === "" && /^(on|off)$/.test(e.wert))
-        : x.energie
-          ? e.einheit === "kWh"
-          : e.einheit === (x.einheit ?? "W");
+  const passt = (x: Wunsch) => (e: Entitaet) => {
+    if (x.an) return /^(on|off)$/.test(e.wert);
+    if (x.einheiten) return x.einheiten.includes(e.einheit) || (x.einheit === "" && /^(on|off)$/.test(e.wert));
+    if (x.energie) return e.einheit === "kWh";
+    return e.einheit === (x.einheit ?? "W");
+  };
 
   const speichern = () => {
     const da = wuensche.flatMap((x, i) => (wahl[i]?.id.trim() ? [{ x, ...wahl[i] }] : []));

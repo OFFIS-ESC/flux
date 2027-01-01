@@ -131,6 +131,7 @@ function texte(o: ts.ObjectLiteralExpression): Record<string, string> {
       werte[p.name.getText()] = p.initializer.text;
     }
   }
+
   return werte;
 }
 
@@ -153,6 +154,7 @@ function apiGruppen(n: ts.Node): Array<{ titel: string; l: Endpunkt[] }> {
       return [{ titel: titel.initializer.text, l: endpunkte(n) }];
     }
   }
+
   const gefunden: Array<{ titel: string; l: Endpunkt[] }> = [];
   ts.forEachChild(n, (k) => void gefunden.push(...apiGruppen(k)));
   return gefunden;

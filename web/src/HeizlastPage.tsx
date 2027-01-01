@@ -200,12 +200,11 @@ function antwort(f: Flaechen): string {
   return `Rechnerisch nicht überall. ${kommt} Zu wenig ist das für ${wer}.`;
 }
 
-const nachbar = (w = 0) =>
-  Math.abs(w) < 5
-    ? ""
-    : w > 0
-      ? `, davon ${w10(w)} an kühlere Nachbarräume`
-      : `, ${w10(-w)} aus wärmeren Nachbarräumen sind abgezogen`;
+const nachbar = (w = 0) => {
+  if (Math.abs(w) < 5) return "";
+  if (w > 0) return `, davon ${w10(w)} an kühlere Nachbarräume`;
+  return `, ${w10(-w)} aus wärmeren Nachbarräumen sind abgezogen`;
+};
 
 // Der Rechenweg eines Raums mit seinen Zahlen: erst die eingetragenen Daten, dann Schritt für Schritt bis zur
 // Wassermenge.

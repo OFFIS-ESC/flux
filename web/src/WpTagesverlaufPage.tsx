@@ -187,17 +187,12 @@ export function WpTagesverlaufPage() {
     }
   };
 
-  const [von, bis] = useMemo<[number, number]>(
-    () =>
-      aus === "frei"
-        ? frei
-        : aus === "tag"
-          ? [0, 1440]
-          : aus === "betrieb"
-            ? betrieb(da ?? [], heute)
-            : [Number(aus) * 60, Number(aus) * 60 + 360],
-    [aus, frei, da, heute],
-  );
+  const [von, bis] = useMemo<[number, number]>(() => {
+    if (aus === "frei") return frei;
+    if (aus === "tag") return [0, 1440];
+    if (aus === "betrieb") return betrieb(da ?? [], heute);
+    return [Number(aus) * 60, Number(aus) * 60 + 360];
+  }, [aus, frei, da, heute]);
 
   const null0 = new Date(`${date}T00:00:00`).getTime();
   const tVon = null0 + von * 60000;

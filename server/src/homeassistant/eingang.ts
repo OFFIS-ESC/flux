@@ -580,7 +580,7 @@ export function schlageVor(alle: HaEntitaet[], system: SystemArt = "homeassistan
             /burner|brenner|flame|flamme|dhw|warmwasser|hot.?water|tapwater|pump/i.test(text(x)),
         )
         .slice(0, 4)) {
-        (felder.push({
+        felder.push({
           ...f(
             "info",
             e.id,
@@ -590,8 +590,9 @@ export function schlageVor(alle: HaEntitaet[], system: SystemArt = "homeassistan
             "",
           ),
           valueType: "bool",
-        }),
-          (felder[felder.length - 1] = mitVorschlag(felder[felder.length - 1], text(e))));
+        });
+
+        felder[felder.length - 1] = mitVorschlag(felder[felder.length - 1], text(e));
       }
 
       const doppelt = new Map<string, number>();

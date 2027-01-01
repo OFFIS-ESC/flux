@@ -97,13 +97,10 @@ const GRUPPEN: Array<{ rollen: string[]; titel: string }> = [
 const vor = (ms: number | null | undefined) => {
   if (!ms) return "noch nie";
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-  return s < 60
-    ? `vor ${s} s`
-    : s < 5400
-      ? `vor ${Math.round(s / 60)} min`
-      : s < 172800
-        ? `vor ${Math.round(s / 3600)} h`
-        : `vor ${Math.round(s / 86400)} Tagen`;
+  if (s < 60) return `vor ${s} s`;
+  if (s < 5400) return `vor ${Math.round(s / 60)} min`;
+  if (s < 172800) return `vor ${Math.round(s / 3600)} h`;
+  return `vor ${Math.round(s / 86400)} Tagen`;
 };
 
 const fmt = (v: number | boolean | string, e = "") =>

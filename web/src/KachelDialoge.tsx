@@ -379,23 +379,19 @@ export function SzenenEditor({
     setZiel("");
   }
 
-  const wer = (a: SceneAction) =>
-    a.art === "shelly"
-      ? (switchables.find((x) => x.id === a.sourceId)?.label ?? a.sourceId)
-      : a.art === "hue"
-        ? (hueLampen.find((x) => x.serviceId === a.serviceId)?.name ?? "Leuchte")
-        : a.art === "hmGroup"
-          ? (hmSchaltbar.find((x) => x.id === a.iseId)?.name ?? "Homematic")
-          : "Alarmanlage";
+  const wer = (a: SceneAction) => {
+    if (a.art === "shelly") return switchables.find((x) => x.id === a.sourceId)?.label ?? a.sourceId;
+    if (a.art === "hue") return hueLampen.find((x) => x.serviceId === a.serviceId)?.name ?? "Leuchte";
+    if (a.art === "hmGroup") return hmSchaltbar.find((x) => x.id === a.iseId)?.name ?? "Homematic";
+    return "Alarmanlage";
+  };
 
-  const was = (a: SceneAction) =>
-    a.art === "alarm"
-      ? a.alarmModus
-      : a.shutter
-        ? { up: "hoch", down: "runter", stop: "stopp" }[a.shutter]
-        : a.on
-          ? "ein"
-          : "aus";
+  const was = (a: SceneAction) => {
+    if (a.art === "alarm") return a.alarmModus;
+    if (a.shutter) return { up: "hoch", down: "runter", stop: "stopp" }[a.shutter];
+    if (a.on) return "ein";
+    return "aus";
+  };
 
   return (
     <Dialog

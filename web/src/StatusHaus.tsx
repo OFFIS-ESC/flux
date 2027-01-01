@@ -567,28 +567,14 @@ function Licht({ melde }: { melde: Melde }) {
     nachladen();
   };
 
-  const wert = (d: Hue) =>
-    d.enabled === false
-      ? "ausgeschaltet"
-      : d.kind === "motion"
-        ? d.motion == null
-          ? "–"
-          : d.motion
-            ? "Bewegung"
-            : "ruhig"
-        : d.kind === "temperature"
-          ? d.temperature != null
-            ? `${nf(d.temperature, 1)} °C`
-            : "–"
-          : d.kind === "light_level"
-            ? d.lightLevel != null
-              ? nf(d.lightLevel, 0)
-              : "–"
-            : d.kind === "device_power"
-              ? d.batteryLevel != null
-                ? `${d.batteryLevel} %`
-                : "–"
-              : "–";
+  const wert = (d: Hue) => {
+    if (d.enabled === false) return "ausgeschaltet";
+    if (d.kind === "motion") return d.motion == null ? "–" : d.motion ? "Bewegung" : "ruhig";
+    if (d.kind === "temperature") return d.temperature != null ? `${nf(d.temperature, 1)} °C` : "–";
+    if (d.kind === "light_level") return d.lightLevel != null ? nf(d.lightLevel, 0) : "–";
+    if (d.kind === "device_power") return d.batteryLevel != null ? `${d.batteryLevel} %` : "–";
+    return "–";
+  };
 
   const ART: Record<string, string> = {
     motion: "Bewegung",

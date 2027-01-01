@@ -176,11 +176,9 @@ const tagName = (iso: string) => {
   const n = new Date();
   n.setHours(12, 0, 0, 0);
   const t = Math.round((d.getTime() - n.getTime()) / 86400000);
-  return t === 0
-    ? "heute"
-    : t === 1
-      ? "morgen"
-      : d.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
+  if (t === 0) return "heute";
+  if (t === 1) return "morgen";
+  return d.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
 };
 
 const gross = (s: string) => s[0].toUpperCase() + s.slice(1);

@@ -18,12 +18,17 @@ interface Punkte {
   tWarm: number;
 }
 
-const X0 = -20,
-  X1 = 20,
-  Y0 = 20,
-  YMAX = 60,
-  ROT = "#d9534f",
-  BLAU = "#1f77b4";
+const X0 = -20;
+
+const X1 = 20;
+
+const Y0 = 20;
+
+const YMAX = 60;
+
+const ROT = "#d9534f";
+
+const BLAU = "#1f77b4";
 
 export function HeizkurvenEditor({
   kurve: k,

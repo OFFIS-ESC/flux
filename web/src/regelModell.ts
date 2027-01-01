@@ -246,14 +246,12 @@ const TAGE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 export const tageText = (t?: number[]) => {
   if (!t?.length || t.length === 7) return "";
   const s = [...t].sort().join();
-  return s === "1,2,3,4,5"
-    ? "Mo bis Fr"
-    : s === "0,6"
-      ? "am Wochenende"
-      : [1, 2, 3, 4, 5, 6, 0]
-          .filter((x) => t.includes(x))
-          .map((x) => TAGE[x])
-          .join(", ");
+  if (s === "1,2,3,4,5") return "Mo bis Fr";
+  if (s === "0,6") return "am Wochenende";
+  return [1, 2, 3, 4, 5, 6, 0]
+    .filter((x) => t.includes(x))
+    .map((x) => TAGE[x])
+    .join(", ");
 };
 
 const GROESSEN: Array<[string, string, string]> = [
@@ -741,13 +739,10 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
     satz: (c) => {
       const m = c.evccMetric ?? "soc";
       const n = c.evccExpect === "false";
-      return m === "connected"
-        ? `Auto ${n ? "nicht " : ""}verbunden`
-        : m === "charging"
-          ? `Auto lädt${n ? " nicht" : ""}`
-          : m === "mode"
-            ? `Lademodus ist ${evccName(c.evccExpect)}`
-            : `Ladestand Auto ${gl(c.evccCompare)} ${z(c.evccThreshold)} %`;
+      if (m === "connected") return `Auto ${n ? "nicht " : ""}verbunden`;
+      if (m === "charging") return `Auto lädt${n ? " nicht" : ""}`;
+      if (m === "mode") return `Lademodus ist ${evccName(c.evccExpect)}`;
+      return `Ladestand Auto ${gl(c.evccCompare)} ${z(c.evccThreshold)} %`;
     },
   },
   vehicleState: {
@@ -1149,11 +1144,9 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
     },
     satz: (a) => {
       const w = WP[a.wpSet];
-      return a.wpSet === "SetHeatpump"
-        ? `Wärmepumpe ${a.wpValue ? "einschalten" : "ausschalten"}`
-        : w
-          ? `Wärmepumpe: ${w.l} ${w.o ? name(w.o, a.wpValue ?? 0) : `${z(a.wpValue)} °C`}`
-          : "Wärmepumpe: ?";
+      if (a.wpSet === "SetHeatpump") return `Wärmepumpe ${a.wpValue ? "einschalten" : "ausschalten"}`;
+      if (w) return `Wärmepumpe: ${w.l} ${w.o ? name(w.o, a.wpValue ?? 0) : `${z(a.wpValue)} °C`}`;
+      return "Wärmepumpe: ?";
     },
   },
   wwboost: {

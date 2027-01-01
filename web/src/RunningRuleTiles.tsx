@@ -613,13 +613,10 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   const artSymbol = (t: OverviewTile): SymbolName => {
     if (t.typ === "hmGroup") {
       const d = ccuDevs.find((x) => x.id === t.iseId);
-      return d?.kind === "shutter"
-        ? "rollladen"
-        : d?.kind === "lock"
-          ? "schloss"
-          : ["temperature", "humidity", "climate", "valve"].includes(d?.kind ?? "")
-            ? "waerme"
-            : "stecker";
+      if (d?.kind === "shutter") return "rollladen";
+      if (d?.kind === "lock") return "schloss";
+      if (["temperature", "humidity", "climate", "valve"].includes(d?.kind ?? "")) return "waerme";
+      return "stecker";
     }
 
     if (t.typ === "link") return t.linkUrl ? "verweis" : "seite";

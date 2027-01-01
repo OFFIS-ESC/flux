@@ -34,17 +34,12 @@ const datei = (a: Aufnahme) =>
 
 const bewegung = (k: Kamera) => {
   const s = k.secondsSinceMotion;
-  return !k.mdEnabled
-    ? "Bewegungserkennung aus"
-    : s == null
-      ? "keine Bewegung bekannt"
-      : s < 60
-        ? "Bewegung gerade eben"
-        : s < 3600
-          ? `Bewegung vor ${Math.round(s / 60)} min`
-          : s < 172800
-            ? `Bewegung vor ${Math.round(s / 3600)} h`
-            : `Bewegung vor ${Math.round(s / 86400)} Tagen`;
+  if (!k.mdEnabled) return "Bewegungserkennung aus";
+  if (s == null) return "keine Bewegung bekannt";
+  if (s < 60) return "Bewegung gerade eben";
+  if (s < 3600) return `Bewegung vor ${Math.round(s / 60)} min`;
+  if (s < 172800) return `Bewegung vor ${Math.round(s / 3600)} h`;
+  return `Bewegung vor ${Math.round(s / 86400)} Tagen`;
 };
 
 // Einzelbilder nacheinander laden: Das nächste wird erst geholt, wenn das vorige

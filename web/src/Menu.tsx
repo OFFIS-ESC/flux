@@ -75,13 +75,11 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
   ];
 
   const passt = (l: MenuNode[]): MenuNode[] =>
-    l.flatMap((n) =>
-      n.children
-        ? [{ ...n, children: passt(n.children) }]
-        : !a || !SEITEN[n.id] || immer.has(n.id) || SEITEN[n.id].da(a)
-          ? [n]
-          : [],
-    );
+    l.flatMap((n) => {
+      if (n.children) return [{ ...n, children: passt(n.children) }];
+      if (!a || !SEITEN[n.id] || immer.has(n.id) || SEITEN[n.id].da(a)) return [n];
+      return [];
+    });
 
   return passt([
     { id: "", label: "Gesamtansicht" },
@@ -365,13 +363,11 @@ export function Menu({
   const defaults = buildItems(a, immer);
   const ich = useIch();
   const erlaubt = (l: MenuNode[]): MenuNode[] =>
-    l.flatMap((n) =>
-      n.children
-        ? ((k) => (k.length ? [{ ...n, children: k }] : []))(erlaubt(n.children))
-        : darfSeite(n.id, ich)
-          ? [n]
-          : [],
-    );
+    l.flatMap((n) => {
+      if (n.children) return ((k) => (k.length ? [{ ...n, children: k }] : []))(erlaubt(n.children));
+      if (darfSeite(n.id, ich)) return [n];
+      return [];
+    });
 
   const ITEMS = erlaubt(applyMenuConfig(defaults, menuConfig));
 

@@ -72,14 +72,12 @@ export interface Heizlast {
 export const U_INNEN = { massiv: 2, holz: 0.5, decke: 0.8 };
 
 // Der Raum geht vor, dann das Haus, sonst die Normwerte.
-export const sollVon = (t: Teil, haus: Anlage["gebaeude"] = {}): number =>
-  typeof t.werte.soll === "number"
-    ? t.werte.soll
-    : typeof haus.soll === "number"
-      ? haus.soll
-      : t.werte.nutzung === "bad"
-        ? 24
-        : 20;
+export const sollVon = (t: Teil, haus: Anlage["gebaeude"] = {}): number => {
+  if (typeof t.werte.soll === "number") return t.werte.soll;
+  if (typeof haus.soll === "number") return haus.soll;
+  if (t.werte.nutzung === "bad") return 24;
+  return 20;
+};
 
 const zahl = (v: unknown): number | undefined => (typeof v === "number" ? v : undefined);
 

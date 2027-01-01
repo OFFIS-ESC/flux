@@ -198,12 +198,11 @@ function wasserLProMin(u: Uhr): number {
   return 0;
 }
 
-const autoDa = (u: Uhr) =>
-  u.wt === 0
-    ? !(wurf(u.nr, 23) > 0.5 && u.h > 14 && u.h < 17.2)
-    : u.wt === 6
-      ? !(u.h > 10 && u.h < 12.8)
-      : daheim(u.wt) || u.h < 7.3 || u.h > 17.2;
+const autoDa = (u: Uhr) => {
+  if (u.wt === 0) return !(wurf(u.nr, 23) > 0.5 && u.h > 14 && u.h < 17.2);
+  if (u.wt === 6) return !(u.h > 10 && u.h < 12.8);
+  return daheim(u.wt) || u.h < 7.3 || u.h > 17.2;
+};
 
 export interface Ladung {
   created: string;

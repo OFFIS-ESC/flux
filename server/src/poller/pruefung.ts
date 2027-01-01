@@ -40,12 +40,11 @@ const FOLGE: Record<string, string> = {
   securitySpy: "Kameras und Bewegungsmeldungen fehlen.",
 };
 
-const min = (ms: number) =>
-  ms < 5400_000
-    ? `${Math.round(ms / 60_000)} min`
-    : ms < 172800_000
-      ? `${Math.round(ms / 3600_000)} h`
-      : `${Math.round(ms / 86400_000)} Tagen`;
+const min = (ms: number) => {
+  if (ms < 5400_000) return `${Math.round(ms / 60_000)} min`;
+  if (ms < 172800_000) return `${Math.round(ms / 3600_000)} h`;
+  return `${Math.round(ms / 86400_000)} Tagen`;
+};
 
 // Quellen, die liefern sollten, es aber nicht tun.
 export function stummeQuellen(jetzt = Date.now()): Array<{ s: SourceConfig; seit: number }> {

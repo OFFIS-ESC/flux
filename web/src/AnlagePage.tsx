@@ -84,12 +84,11 @@ const BEREICHE3: Record<Teilbereich, { l: string; schritte: Schritt[]; gruppen: 
 
 const ALLE = Object.keys(BEREICHE3) as Teilbereich[];
 
-const bereichVon = (t: Teil): Teilbereich =>
-  t.art === "raum"
-    ? "gebaeude"
-    : BEREICHE3.strom.gruppen.some(([, b]) => b.includes(ARTEN[t.art].bereich))
-      ? "strom"
-      : "waerme";
+const bereichVon = (t: Teil): Teilbereich => {
+  if (t.art === "raum") return "gebaeude";
+  if (BEREICHE3.strom.gruppen.some(([, b]) => b.includes(ARTEN[t.art].bereich))) return "strom";
+  return "waerme";
+};
 
 const bereichDes = (s: Schritt): Teilbereich => ALLE.find((b) => BEREICHE3[b].schritte.includes(s))!;
 const technikIn = (a: Anlage, b: Teilbereich) => a.teile.filter((t) => t.art !== "raum" && bereichVon(t) === b);

@@ -142,13 +142,13 @@ export function SaugerStatistik({ s, tue, melde }: { s: Stand; tue: Tue; melde: 
               xTicks={
                 jahr
                   ? MONATE_KURZ.map((x, i) => ({ i, l: x }))
-                  : tage.flatMap((t, i) =>
-                      n <= 7
-                        ? [{ i, l: new Date(`${t}T12:00`).toLocaleDateString("de-DE", { weekday: "short" }) }]
-                        : i % 5 === 0
-                          ? [{ i, l: `${Number(t.slice(8))}.` }]
-                          : [],
-                    )
+                  : tage.flatMap((t, i) => {
+                      if (n <= 7) {
+                        return [{ i, l: new Date(`${t}T12:00`).toLocaleDateString("de-DE", { weekday: "short" }) }];
+                      }
+                      if (i % 5 === 0) return [{ i, l: `${Number(t.slice(8))}.` }];
+                      return [];
+                    })
               }
               balken={[
                 { id: "s", label: "gesaugt", farbe: ARTFARBE.saugen, werte: reihe(SAUGT) },

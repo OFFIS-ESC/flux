@@ -323,13 +323,11 @@ function LadehistorieBlock() {
         einheit="kWh"
         nk={1}
         summe
-        titel={(i) =>
-          ebene === "monat"
-            ? `${i + 1}. ${monatText(ym)}`
-            : ebene === "jahr"
-              ? `${balken[i]?.label} ${jahr}`
-              : (balken[i]?.label ?? "")
-        }
+        titel={(i) => {
+          if (ebene === "monat") return `${i + 1}. ${monatText(ym)}`;
+          if (ebene === "jahr") return `${balken[i]?.label} ${jahr}`;
+          return balken[i]?.label ?? "";
+        }}
         balken={reihen.filter((r) => !aus.has(r.id))}
       />
       <Legende

@@ -339,11 +339,15 @@ function bewerte(
 ): OptErgebnis {
   const dtH = p.slotDauerH > 0 ? p.slotDauerH : 1;
   const kwh = p.leistungKw * dtH; // Energie je Slot (Viertelstunde o. Stunde)
-  let kostenEur = 0,
-    kostenBezugEur = 0,
-    co2Kg = 0,
-    copSum = 0,
-    copN = 0;
+  let kostenEur = 0;
+
+  let kostenBezugEur = 0;
+
+  let co2Kg = 0;
+
+  let copSum = 0;
+
+  let copN = 0;
 
   for (const h of aktive) {
     const s = slots[h];

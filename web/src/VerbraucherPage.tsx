@@ -239,13 +239,11 @@ function GeraetDetail({ g, tag, farbe }: { g: Geraet; tag: string; farbe: string
                     .map((l, i) => ({ i, l: gran === "monat" ? `${l}.` : l }))
                     .filter((_, i) => (gran === "monat" ? i % 7 === 0 : i % 2 === 0))
             }
-            titel={(i) =>
-              tags
-                ? `${slotTimeRange(i)} Uhr`
-                : gran === "monat"
-                  ? `${da.namen[i]}. ${monatText(ym)}`
-                  : `${da.namen[i]} ${jahr}`
-            }
+            titel={(i) => {
+              if (tags) return `${slotTimeRange(i)} Uhr`;
+              if (gran === "monat") return `${da.namen[i]}. ${monatText(ym)}`;
+              return `${da.namen[i]} ${jahr}`;
+            }}
             onWahl={
               tags
                 ? undefined

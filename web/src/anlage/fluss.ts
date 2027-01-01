@@ -73,17 +73,12 @@ const WARM = ["zapfstellen", "durchlauferhitzer", "frischwasser"];
 
 const istWarm = (a: Anlage, zu: string): boolean | null => {
   const s = teil(a, zu);
-  return !s
-    ? false
-    : WARM.includes(s.art)
-      ? true
-      : s.art !== "speicher"
-        ? false
-        : s.werte.inhalt === "trinkwasser"
-          ? true
-          : s.werte.inhalt === "heizung"
-            ? false
-            : null;
+  if (!s) return false;
+  if (WARM.includes(s.art)) return true;
+  if (s.art !== "speicher") return false;
+  if (s.werte.inhalt === "trinkwasser") return true;
+  if (s.werte.inhalt === "heizung") return false;
+  return null;
 };
 
 // Welche Leitungen im Schema fließen gerade, und wie stark?

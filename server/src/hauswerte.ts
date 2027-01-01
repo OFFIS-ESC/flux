@@ -37,11 +37,9 @@ const SPEICHERT: Record<string, number> = { massiv: 130, gemischt: 90, holz: 50 
 export function beheizteFlaeche(a: Anlage): number | null {
   const r = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true);
   const alle = r.length > 0 && r.every((t) => typeof t.werte.flaeche === "number");
-  return alle
-    ? r.reduce((n, t) => n + (t.werte.flaeche as number), 0)
-    : typeof a.gebaeude.flaeche === "number"
-      ? a.gebaeude.flaeche
-      : null;
+  if (alle) return r.reduce((n, t) => n + (t.werte.flaeche as number), 0);
+  if (typeof a.gebaeude.flaeche === "number") return a.gebaeude.flaeche;
+  return null;
 }
 
 // Wärme, die das Haus je Kelvin speichert, geschätzt aus Bauweise und Fläche.

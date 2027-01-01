@@ -150,15 +150,16 @@ function notizen(t: string) {
     .filter((b) => b.t)
     .map((b, i) => {
       const x = b.t.replace(/[`*]/g, "");
-      return b.art === "titel" ? (
-        <h5 key={i}>{x}</h5>
-      ) : b.art === "punkt" ? (
-        <p key={i} className="up-punkt">
-          {x}
-        </p>
-      ) : (
-        <p key={i}>{x}</p>
-      );
+      if (b.art === "titel") return <h5 key={i}>{x}</h5>;
+      if (b.art === "punkt") {
+        return (
+          <p key={i} className="up-punkt">
+            {x}
+          </p>
+        );
+      }
+
+      return <p key={i}>{x}</p>;
     });
 }
 

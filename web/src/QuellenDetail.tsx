@@ -685,16 +685,17 @@ function HaPlaetze({ s, set, plaetze }: { s: Quelle; set: Setzen; plaetze: Platz
             hinweis={p.tipp}
             wert={s.fields?.[platzIndex(s.fields, p)]?.jsonPath ?? ""}
             onChange={(id, e) => set({ fields: setzePlatz(s.fields ?? [], p, id, e) })}
-            passt={(e) =>
-              p.z === "standort"
-                ? e.domaene === "device_tracker"
-                : p.unit
-                  ? [p.unit, ...(p.auch ?? [])].includes(e.einheit) ||
-                    (p.unit === "Hz" && e.domaene === "binary_sensor")
-                  : p.typ === "bool"
-                    ? /^(on|off)$/.test(e.wert)
-                    : !e.einheit && e.domaene !== "device_tracker"
-            }
+            passt={(e) => {
+              if (p.z === "standort") return e.domaene === "device_tracker";
+              if (p.unit) {
+                return (
+                  [p.unit, ...(p.auch ?? [])].includes(e.einheit) || (p.unit === "Hz" && e.domaene === "binary_sensor")
+                );
+              }
+
+              if (p.typ === "bool") return /^(on|off)$/.test(e.wert);
+              return !e.einheit && e.domaene !== "device_tracker";
+            }}
           />
         ))}
       </Formular>

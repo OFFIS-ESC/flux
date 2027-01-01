@@ -122,20 +122,14 @@ export const PLAETZE: Record<"wp" | "kessel" | "wallbox" | "auto", Platz[]> = {
 // Welche Liste von Plätzen gilt für diese Quelle? null, wenn sie keine festen Plätze hat.
 export const platzArt = (
   s: Pick<Quelle, "connection" | "role" | "deviceType"> & { bsMessung?: unknown },
-): keyof typeof PLAETZE | null =>
-  !istSystem(s.connection)
-    ? null
-    : s.role === "brennstoff"
-      ? ["hand", "laufzeit"].includes(String(s.bsMessung))
-        ? null
-        : "kessel"
-      : s.role === "evcc"
-        ? "wallbox"
-        : s.role === "pleosVehicle"
-          ? "auto"
-          : s.role === "consumer" && s.deviceType === "heatpump"
-            ? "wp"
-            : null;
+): keyof typeof PLAETZE | null => {
+  if (!istSystem(s.connection)) return null;
+  if (s.role === "brennstoff") return ["hand", "laufzeit"].includes(String(s.bsMessung)) ? null : "kessel";
+  if (s.role === "evcc") return "wallbox";
+  if (s.role === "pleosVehicle") return "auto";
+  if (s.role === "consumer" && s.deviceType === "heatpump") return "wp";
+  return null;
+};
 
 const DURCHFLUSS: Record<string, number> = { "m³/h": 1000 / 60, "L/h": 1 / 60, "l/h": 1 / 60 };
 

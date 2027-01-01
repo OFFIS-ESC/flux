@@ -16,13 +16,9 @@ export interface WahlKanal {
 const wieViele = (k: WahlKanal): string => {
   const n = k.meldungen.filter((m) => m.an).length;
   const g = k.meldungen.length;
-  return !n
-    ? "keine Nachrichten"
-    : n === g
-      ? g === 1
-        ? k.meldungen[0].label
-        : `alle ${g} Meldungen`
-      : `${n} von ${g} Meldungen`;
+  if (!n) return "keine Nachrichten";
+  if (n === g) return g === 1 ? k.meldungen[0].label : `alle ${g} Meldungen`;
+  return `${n} von ${g} Meldungen`;
 };
 
 // Zeigt je Kanal einen Schalter. `neue` nennt, dass spätere Meldungen eines gewählten Kanals von selbst dazukommen.

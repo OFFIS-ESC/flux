@@ -348,11 +348,9 @@ const KSOLL = /soll|ziel|target|setpoint|set.?temp/i;
 // Vermutete Bedeutung eines Kesselwerts nach seinem Namen. Nur als Vorschlag verwenden.
 export function kesselZweck(t: string, unit: string, bool: boolean): Zweck | undefined {
   if (bool) {
-    return KWW.test(t) && !/pump/i.test(t)
-      ? "wwBetrieb"
-      : /brenner|flamme|burner|flame/i.test(t)
-        ? "brenner"
-        : undefined;
+    if (KWW.test(t) && !/pump/i.test(t)) return "wwBetrieb";
+    if (/brenner|flamme|burner|flame/i.test(t)) return "brenner";
+    return undefined;
   }
 
   if (unit === "%") {
@@ -472,11 +470,9 @@ export function wallboxZustand(r: SourceReadResult): EvccState {
 export function autoZustand(r: SourceReadResult, ort: { lat: number; lon: number } | null): PleosData {
   const ja = (l: Zweck) => {
     const v = suche(r, l);
-    return v == null
-      ? null
-      : typeof v === "boolean"
-        ? v
-        : /^(on|true|1|ja|charging|connected|plugged.*)$/i.test(String(v));
+    if (v == null) return null;
+    if (typeof v === "boolean") return v;
+    return /^(on|true|1|ja|charging|connected|plugged.*)$/i.test(String(v));
   };
 
   const n = (l: Zweck) => zahl(suche(r, l)) ?? null;

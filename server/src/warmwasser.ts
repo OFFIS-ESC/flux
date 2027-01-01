@@ -64,16 +64,18 @@ const ART_AUS: Partial<Record<Art, WwArt>> = {
   direktheizung: "direkt",
 };
 
-const artAus = (t: Teil): WwArt | null =>
-  t.art === "kessel"
-    ? ["gas", "fluessiggas"].includes(String(t.werte.brennstoff))
+const artAus = (t: Teil): WwArt | null => {
+  if (t.art === "kessel") {
+    return ["gas", "fluessiggas"].includes(String(t.werte.brennstoff))
       ? "gas"
       : t.werte.brennstoff === "oel"
         ? "oel"
-        : "sonstig"
-    : t.art === "durchlauferhitzer" && t.werte.energie === "gas"
-      ? null
-      : (ART_AUS[t.art] ?? null);
+        : "sonstig";
+  }
+
+  if (t.art === "durchlauferhitzer" && t.werte.energie === "gas") return null;
+  return ART_AUS[t.art] ?? null;
+};
 
 // Alle Quellen, die Wärme erzeugen, mit dem, was sie versorgen.
 export function waermeerzeuger(quellen: SourceConfig[] = db.loadSources()): WwGeraet[] {

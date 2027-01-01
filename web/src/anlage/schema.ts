@@ -203,16 +203,13 @@ export function waermeBild(a: Anlage): Bild {
   const raeume = da.filter((t) => t.art === "raum");
   const einzeln = raeume.length > 0 && raeume.length <= 5;
   const wer = new Map<string, string>();
-  const stufe = (t: Teil) =>
-    t.art === "speicher"
-      ? 2
-      : t.art === "frischwasser" || t.art === "heizkreis"
-        ? 3
-        : t.art === "durchlauferhitzer" && gespeist(t.id)
-          ? 3
-          : t.art === "zapfstellen" || t.art === "raum"
-            ? 4
-            : 1;
+  const stufe = (t: Teil) => {
+    if (t.art === "speicher") return 2;
+    if (t.art === "frischwasser" || t.art === "heizkreis") return 3;
+    if (t.art === "durchlauferhitzer" && gespeist(t.id)) return 3;
+    if (t.art === "zapfstellen" || t.art === "raum") return 4;
+    return 1;
+  };
 
   for (const [id, g] of gruppiere(da.filter((t) => t.art !== "raum" || einzeln))) {
     for (const t of g) wer.set(t.id, id);
@@ -373,14 +370,12 @@ export function stromBild(a: Anlage): Bild {
   );
 
   if (!da.length && !messen.length) return ordne([], [], []);
-  const stufe = (t: Teil) =>
-    quelle.includes(t.art) || t.art === "solarthermie"
-      ? 0
-      : t.art === "wechselrichter" || t.art === "batterie"
-        ? 1
-        : t.art === "fahrzeug"
-          ? 5
-          : 4;
+  const stufe = (t: Teil) => {
+    if (quelle.includes(t.art) || t.art === "solarthermie") return 0;
+    if (t.art === "wechselrichter" || t.art === "batterie") return 1;
+    if (t.art === "fahrzeug") return 5;
+    return 4;
+  };
 
   const marke = (g: Teil[]) => {
     const r = regel(g[0]);

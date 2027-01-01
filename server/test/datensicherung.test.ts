@@ -26,15 +26,11 @@ const info = (t: string) =>
 function fuelle(tag: string, zusatz = ""): void {
   for (const t of TAB) {
     const sp = info(t.table).filter((c) => !(c.name === "id" && c.pk));
-    const w = sp.map((c, i) =>
-      c.name === t.timeCol
-        ? t.kind === "date"
-          ? tag
-          : `${tag}T12:00${t.kind === "vs" ? "" : ":00"}`
-        : /REAL|INT/.test(c.type)
-          ? i + 0.5
-          : `${c.name}${zusatz}`,
-    );
+    const w = sp.map((c, i) => {
+      if (c.name === t.timeCol) return t.kind === "date" ? tag : `${tag}T12:00${t.kind === "vs" ? "" : ":00"}`;
+      if (/REAL|INT/.test(c.type)) return i + 0.5;
+      return `${c.name}${zusatz}`;
+    });
 
     d.prepare(`INSERT INTO ${t.table} (${sp.map((c) => c.name)}) VALUES (${sp.map(() => "?")})`).run(...w);
   }

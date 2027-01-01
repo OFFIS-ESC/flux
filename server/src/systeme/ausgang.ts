@@ -107,11 +107,9 @@ export function flach(g: Geraet, frei: Befehl[]): Flach[] {
 export const befehlswert = (v: unknown, knopf = false): string | null => {
   const s = String(v);
   if (knopf) return v === true || /^(true|on|1)$/i.test(s) ? "1" : null;
-  return v === true || /^(true|on)$/i.test(s)
-    ? "True"
-    : v === false || /^(false|off)$/i.test(s)
-      ? "False"
-      : s.replace(/^(-?\d+(?:\.\d+)?) (°C|W|%)$/, "$1");
+  if (v === true || /^(true|on)$/i.test(s)) return "True";
+  if (v === false || /^(false|off)$/i.test(s)) return "False";
+  return s.replace(/^(-?\d+(?:\.\d+)?) (°C|W|%)$/, "$1");
 };
 
 const ROLLE: Record<string, string> = {
@@ -164,11 +162,9 @@ class Ausgang {
     }
   }
   private pfad(g: string, w?: string): string {
-    return this.art === "iobroker"
-      ? [IOB_BASIS, g, w].filter(Boolean).join(".")
-      : g
-        ? `${OH_VORSATZ}${[g, w].filter(Boolean).join("_")}`
-        : "FLUX";
+    if (this.art === "iobroker") return [IOB_BASIS, g, w].filter(Boolean).join(".");
+    if (g) return `${OH_VORSATZ}${[g, w].filter(Boolean).join("_")}`;
+    return "FLUX";
   }
 
   starte(): void {

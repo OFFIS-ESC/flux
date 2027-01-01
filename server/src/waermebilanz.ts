@@ -254,9 +254,11 @@ export function waermebilanz(von: string, bis: string, quellen: SourceConfig[] =
     const tage: TagWerte[] = [];
     for (const [tag, x] of strom.get(e.id)!) {
       const k = kpi?.get(tag);
-      let anteil = 1,
-        waerme: number | null = null,
-        ww: number | null = null;
+      let anteil = 1;
+
+      let waerme: number | null = null;
+
+      let ww: number | null = null;
 
       if (kpi) {
         // Strom fürs Kühlen gehört nicht zur Wärme

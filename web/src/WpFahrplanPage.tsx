@@ -49,18 +49,14 @@ const wochentag = () => (new Date().getDay() + 6) % 7;
 
 const tageText = (t: number[]) => {
   const s = [...t].sort((a, b) => a - b).join("");
-  return s === "0123456"
-    ? "täglich"
-    : s === "01234"
-      ? "Mo bis Fr"
-      : s === "56"
-        ? "Sa und So"
-        : t.length === 0
-          ? "kein Tag"
-          : [...t]
-              .sort((a, b) => a - b)
-              .map((x) => TAGE[x])
-              .join(", ");
+  if (s === "0123456") return "täglich";
+  if (s === "01234") return "Mo bis Fr";
+  if (s === "56") return "Sa und So";
+  if (t.length === 0) return "kein Tag";
+  return [...t]
+    .sort((a, b) => a - b)
+    .map((x) => TAGE[x])
+    .join(", ");
 };
 
 const START: Record<string, number> = {
