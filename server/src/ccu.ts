@@ -619,6 +619,8 @@ export async function schalteHub(cfg: HubConfig, id: string, wert: number | bool
 }
 
 // --- Alarm-/Sicherheitsfunktionen (nur HCU) ---
+// Neuere Zentralen kennen statt der Zonen INTERNAL und EXTERNAL die Arten PRESENCE und ABSENCE. Die alten Namen lehnen sie mit UNKNOWN_GROUP ab.
+const neueZonen = (state: any): boolean => { const sec = state?.home?.functionalHomes?.SECURITY_AND_ALARM; return sec?.securityZoneActivationMode === "ACTIVATION_REQUEST_BASED" || "PRESENCE" in (sec?.securityZones ?? {}); };
 // Modi: unscharf (beide Zonen aus), anwesenheit (nur Außenhaut), vollschutz (beide).
 export async function setAlarmModus(cfg: HubConfig, modus: "unscharf" | "anwesenheit" | "vollschutz"): Promise<{ ok: boolean; error?: string }> {
   if (cfg.hubTyp !== "hcu") return { ok: false, error: "Alarm nur für HCU verfügbar" };
@@ -626,8 +628,18 @@ export async function setAlarmModus(cfg: HubConfig, modus: "unscharf" | "anwesen
   const internal = modus === "vollschutz";
   const external = modus === "vollschutz" || modus === "anwesenheit";
   try {
-    await hcuRequest(hcfg, "/hmip/home/security/setZonesActivation", { zonesActivation: { EXTERNAL: external, INTERNAL: internal } });
-    return { ok: true };
+    const state = await hcuRequest(hcfg, "/hmip/home/getCurrentState", { clientCharacteristics: CLIENT_CHARACTERISTICS });
+    if (!neueZonen(state)) {
+      await hcuRequest(hcfg, "/hmip/home/security/setZonesActivation", { zonesActivation: { EXTERNAL: external, INTERNAL: internal } });
+      return { ok: true };
+    }
+    // Hier schließen sich Hüllschutz (PRESENCE) und Vollschutz (ABSENCE) gegenseitig aus. Steht etwas offen, antwortet die
+    // Zentrale trotzdem mit 200 und nennt die Hindernisse. Dann ist nichts scharf, das muss der Nutzer erfahren. Übergangen wird es nie.
+    const r = await hcuRequest(hcfg, "/hmip/home/security/setExtendedZonesActivation", { zonesActivation: { PRESENCE: external && !internal, ABSENCE: internal }, ignoreLowBat: true });
+    const kanaele = Object.keys(r?.channelActivationProblems ?? {}), allgemein = r?.activationProblems, hindert = kanaele.length > 0 || (Array.isArray(allgemein) ? allgemein.length > 0 : !!allgemein && Object.keys(allgemein).length > 0);
+    if (!hindert || modus === "unscharf") return { ok: true };
+    const namen = [...new Set(kanaele.map((k) => String(state?.devices?.[k.split(":")[0]]?.label ?? "ein unbekanntes Gerät")))];
+    return { ok: false, error: namen.length ? `Nicht scharf geschaltet, es melden sich noch: ${namen.join(", ")}. Schließe Fenster und Türen und prüfe die Geräte.` : "Nicht scharf geschaltet, die Zentrale meldet ein Hindernis. Prüfe in der Homematic-App, ob etwas offen steht oder nicht erreichbar ist." };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Alarm-Schaltfehler" };
   }

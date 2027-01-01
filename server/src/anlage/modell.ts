@@ -138,8 +138,13 @@ export const GEBAEUDE: Feld[] = [
   zahl("flaeche", "Beheizte Fläche", "m²"), zahl("personen", "Personen", ""), zahl("fenster_sued", "Fensterfläche nach Süden", "m²"), zahl("fenster_ostwest", "Fensterfläche nach Osten und Westen", "m²"),
   zahl("n50", "Luftdichtheit (n50)", "1/h", { hinweis: "vom Blower-Door-Test, sonst leer lassen" }), ja("sollThermostat", "Raumtemperatur von den Thermostaten", { hinweis: "für die Heizlast, Räume ohne Thermostat nehmen den Wert daneben" }), zahl("soll", "Raumtemperatur für die Heizlast", "°C", { hinweis: "gilt für alle Räume, leer heißt nach Norm 20 °C und im Bad 24 °C" }), zahl("drehung", "Drehung des Hauses", "°", { min: -180, hinweis: "im Uhrzeigersinn, wenn die Südwand nicht genau nach Süden zeigt" }), zahl("normaussen", "Normaußentemperatur", "°C", { min: -40 }),
   // Aus dem Energieausweis. Abgefragt werden sie zusammen in einer eigenen Karte.
-  wahl("ausweis", "Art des Energieausweises", [["bedarf", "Bedarfsausweis"], ["verbrauch", "Verbrauchsausweis"]]), zahl("nutzflaeche", "Gebäudenutzfläche", "m²"), zahl("endenergie", "Endenergie", "kWh/(m²a)"), zahl("ht", "Transmissionswärmeverlust H′T", "W/(m²K)")];
+  wahl("ausweis", "Art des Energieausweises", [["bedarf", "Bedarfsausweis"], ["verbrauch", "Verbrauchsausweis"]]), zahl("nutzflaeche", "Gebäudenutzfläche", "m²"), zahl("endenergie", "Endenergie", "kWh/(m²a)"), zahl("ht", "Transmissionswärmeverlust H′T", "W/(m²K)"),
+  // Form des Daches für das 3D-Modell. Abgefragt wird sie dort.
+  wahl("dachform", "Dachform", [["flach", "Flachdach"], ["pult", "Pultdach (eine schräge Fläche)"], ["sattel", "Satteldach (zwei Flächen)"], ["walm", "Walm- oder Zeltdach (vier Flächen)"]]), zahl("dachneigung", "Dachneigung", "°", { hinweis: "steht im Bauplan, üblich sind 25 bis 45, beim Pultdach 5 bis 15" }),
+  wahl("dachrichtung", "Das Dach fällt ab nach", [["n", "Norden"], ["no", "Nordosten"], ["o", "Osten"], ["so", "Südosten"], ["s", "Süden"], ["sw", "Südwesten"], ["w", "Westen"], ["nw", "Nordwesten"]], { hinweis: "beim Satteldach genügt eine der beiden Seiten" }),
+  zahl("kniestock", "Kniestock", "cm", { hinweis: "Höhe der Außenwand im Dachgeschoss bis zur Schräge" }), zahl("dachueberstand", "Dachüberstand", "cm")];
 export const AUSWEIS = ["ausweis", "nutzflaeche", "endenergie", "ht"];
+export const DACH = ["dachform", "dachneigung", "dachrichtung", "kniestock", "dachueberstand"];
 export const HOEHEN: Record<string, string> = { unten: "unten", mitte: "Mitte", oben: "oben" };
 export const ANSCHLUSS: Record<Anschluss["typ"], string> = { wendel: "Wärmetauscher", direkt: "Direkter Anschluss", schicht: "Schichtlader", extern: "Externer Wärmetauscher" };
 

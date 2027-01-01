@@ -229,13 +229,14 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche
 
-`web/src`, 156 Dateien
+`web/src`, 159 Dateien
 
 | Datei | Aufgabe |
 |---|---|
 | [AcSpeicherPage.tsx](../web/src/AcSpeicherPage.tsx) | Seite „Speicher“: Livewerte und Steuerung der AC-Speicher, DC-Speicher am Wechselrichter, Wirkungsgrad und Verluste. |
 | [AnlageGrundriss.tsx](../web/src/AnlageGrundriss.tsx) | Grundriss zeichnen: je Geschoss die Räume als Rechtecke oder Vielecke, auf Wunsch über dem Bauplan als Hintergrund. Daraus entstehen auf Wunsch die Außenflächen der Räume. |
 | [AnlageHaus.tsx](../web/src/AnlageHaus.tsx) | Das Gebäude selbst: Standort, Bauart und Größe. Steht in der Abfrage, auf der Übersicht und in Kurzform in den Ersten Schritten. |
+| [AnlageHaus3D.tsx](../web/src/AnlageHaus3D.tsx) | Karte mit dem 3D-Modell des Hauses. Daneben steht, was dafür noch fehlt oder angenommen ist, mit dem Weg dorthin. Die Angaben zum Dach werden nur für dieses Bild gebraucht und deshalb hier abgefragt. |
 | [AnlageHuelle.tsx](../web/src/AnlageHuelle.tsx) | Gebäudehülle erfassen: Aufbauten für das ganze Haus und Außenflächen je Raum. Gerechnet wird damit auf der Seite „Heizlast“. |
 | [AnlageMesswerte.tsx](../web/src/AnlageMesswerte.tsx) | Quellen und aktuelle Werte für die Seite „Anlage“. |
 | [AnlagePage.tsx](../web/src/AnlagePage.tsx) | Wie ist das Haus gebaut, was steht darin, und wie ist es verbunden? Alles, was fest ist: Gebäude, Räume, Technik. Drei Bereiche, jeder mit eigener Übersicht und wenigen Schritten: das Gebäude, alles mit Wärme und Wasser, alles mit Strom. |
@@ -274,6 +275,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [HaEntitaet.tsx](../web/src/HaEntitaet.tsx) | Auswahl von Entitäten und Geräten aus Home Assistant für den Quellen-Editor. |
 | [HaHaus.tsx](../web/src/HaHaus.tsx) | Licht, Rollläden, Kontakte und Raumklima aus Home Assistant auswählen. Daraus wird eine einzige Quelle. |
 | [HaUebernahme.tsx](../web/src/HaUebernahme.tsx) | Übernahme aus Home Assistant: die Zuordnung des Energie-Dashboards und die vergangenen Werte. |
+| [Haus3D.tsx](../web/src/Haus3D.tsx) | Zeichnet das Modell aus anlage/modell3d.ts mit three.js. Wird erst geladen, wenn jemand das 3D-Modell öffnet. Ziehen dreht das Haus, zwei Finger oder die Knöpfe zoomen, Pfeiltasten gehen auch. |
 | [HausExtras.tsx](../web/src/HausExtras.tsx) | Geräte, die unabhängig vom Heizwasser arbeiten: Klimaanlage, Ofen, elektrische Direktheizung und Durchlauferhitzer. Jedes steht als eigener Baustein im Haus und passt zu jedem Wärmeerzeuger. Wo, sagt plaetze() in wpBau.ts. |
 | [HausKarte.tsx](../web/src/HausKarte.tsx) | Karte „Anlage“ der Liveansichten: das Detailbild, auf schmalen Anzeigen die Kurzfassung und die Räume darunter. |
 | [HausVorfuehrung.tsx](../web/src/HausVorfuehrung.tsx) | Vorschau der Liveansicht in den Ersten Schritten, mit Beispielwerten. Jede Heizung lässt sich frei zusammenstellen. Gespeichert wird nichts. |
@@ -361,6 +363,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [bauplan.ts](../web/src/bauplan.ts) | Bauplan für den Grundriss einlesen: Foto, Scan oder PDF. Verkleinert wird im Browser, das Bild liegt danach nur auf dem eigenen Server. |
 | [chartDownload.ts](../web/src/chartDownload.ts) | Macht aus einem Chart ein JPG (als data-URL). Übergeben wird das umschließende Element (Karte/Container), das SVG und ggf. HTML-Legende enthält. Das Element wird als Bild gerendert und als JPG gespeichert – so, wie es auf dem Bildschirm aussieht. |
 | [chartUtils.ts](../web/src/chartUtils.ts) | Gemeinsame Chart-Hilfen: „schöne" Achsenskalen mit Zwischenlinien sowie Umrechnung von Energie (kWh je Viertelstunde) auf mittlere Leistung (W). |
+| [clipper-lib.d.ts](../web/src/clipper-lib.d.ts) | Typen für clipper-lib, soweit das 3D-Modell sie braucht. Das Paket bringt selbst keine mit. |
 | [dateien.d.ts](../web/src/dateien.d.ts) | Typ für Dateien, deren Adresse per „?url“ eingebunden wird. |
 | [einrichtungStart.tsx](../web/src/einrichtungStart.tsx) | Übergabe zwischen den Ersten Schritten und anderen Seiten: welche Ansicht beim Öffnen erscheint. |
 | [fontSizes.ts](../web/src/fontSizes.ts) | Wendet die konfigurierten Schriftgrößen als CSS-Variablen an. |
@@ -392,7 +395,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Gebäude und Anlagen
 
-`web/src/anlage`, 8 Dateien
+`web/src/anlage`, 9 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -402,6 +405,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [huelle.ts](../web/src/anlage/huelle.ts) | Gebäudehülle: Aufbauten des Hauses und Außenflächen je Raum. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/heizlast.test.ts prüft das. Sie importiert nichts. |
 | [messstellen.ts](../web/src/anlage/messstellen.ts) | Messstellen: Welche Werte gehören zu einem Gerät der Anlage, wofür braucht FLUX sie, und woher kommen sie? |
 | [modell.ts](../web/src/anlage/modell.ts) | Anlagenmodell: Was steht im Haus, und wie ist es verbunden? Unabhängig davon, was gemessen wird. |
+| [modell3d.ts](../web/src/anlage/modell3d.ts) | Aus Grundriss, Raumhöhen, Fenstern und Dachangaben wird ein räumliches Modell des Hauses. Hier entsteht nur die Geometrie, gezeichnet wird sie in Haus3D.tsx. Was fehlt oder angenommen ist, steht in `hinweise`, damit niemand eine Annahme für eine Messung hält. |
 | [schema.ts](../web/src/anlage/schema.ts) | Vom Anlagenmodell zum Bild: Spalten, Reihenfolge und Leitungswege nach festen Regeln, für jedes Haus dieselben. Hier wird nur gerechnet, gezeichnet wird in AnlagenSchema.tsx. |
 | [schrittstand.ts](../web/src/anlage/schrittstand.ts) | Was fehlt in den Schritten Haus, Räume und Grundriss noch? „Weiß ich nicht“ gilt als beantwortet. |
 

@@ -2,6 +2,15 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v820
+
+- Gebäude & Anlagen: Neues 3D-Modell des Hauses, frei drehbar, mit Nordpfeil und Schnitt durch jedes Geschoss. Es entsteht aus Grundriss, Raumhöhen, Fenstern und Dach. Fehlende oder angenommene Angaben stehen unter dem Bild, mit dem Weg zur passenden Eingabe
+- Gebäude & Anlagen: Dachform, Neigung, Richtung, Kniestock und Dachüberstand lassen sich eintragen. Stehen Dachflächen bei den Räumen, leitet FLUX Form und Neigung daraus ab
+- Homematic IP: Die Alarmanlage lässt sich wieder scharf schalten. Neuere Zentralen kennen andere Zonen und lehnten den Befehl mit „UNKNOWN_GROUP“ ab
+- Homematic IP: Verhindert ein offenes Fenster oder ein gestörtes Gerät das Scharfschalten, nennt FLUX es beim Namen. Bisher hätte es ausgesehen, als sei die Anlage scharf
+- Import / Export: Die Messreihen der Geräte lassen sich nach Quelle und Messwert aufschlüsseln, mit Datensätzen je Tag
+- Wärmepumpe: Sind zusätzliche Messwerte zum Aufzeichnen ausgewählt, speicherte FLUX alle Werte bei jeder Abfrage. Jetzt geschieht das wieder nur, wenn sich etwas ändert, sonst alle fünf Minuten
+
 ## v819
 
 - Gebäude & Anlagen: Die Seite ist in drei Bereiche geteilt: „Gebäude“, „Wärme & Wasser“ mit dem Wärmeschema und „Strom & E-Mobilität“ mit dem Stromschema. Jeder hat eine eigene Übersicht und höchstens sechs Schritte. Aus dem Schritt „Strom“ sind Netz und Zähler, Stromerzeugung, Batteriespeicher und E-Mobilität geworden

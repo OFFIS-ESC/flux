@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { AufbautenKarte, AusweisKarte } from "./AnlageHuelle";
 import { Angaben } from "./AnlageTeile";
 import type { AnlageStand } from "./anlageStand";
-import { AUSWEIS, GEBAEUDE, wertText, type Anlage } from "./anlage/modell";
+import { AUSWEIS, DACH, GEBAEUDE, wertText, type Anlage } from "./anlage/modell";
 import { grad } from "./chartUtils";
 import { StandortBlock } from "./StandortBlock";
 import { Hinweisbox, Karte, Klappzeile, type Rueckmeldung } from "./ui/Bausteine";
@@ -15,7 +15,7 @@ import { Formular, ZahlFeld } from "./ui/Formular";
 
 const INFO = <p>Alles hier ist freiwillig. FLUX schätzt damit, wie viel Wärme das Haus und jeder Raum braucht, zu sehen auf der Seite Heizlast.</p>;
 // Sind Außenflächen erfasst, ergeben sich die Fensterflächen aus den Räumen.
-const liste = (a: Anlage) => GEBAEUDE.filter((f) => f.k !== "normaussen" && !AUSWEIS.includes(f.k) && !(f.k.startsWith("fenster_") && a.teile.some((t) => t.flaechen?.length)));
+const liste = (a: Anlage) => GEBAEUDE.filter((f) => f.k !== "normaussen" && !AUSWEIS.includes(f.k) && !DACH.includes(f.k) && !(f.k.startsWith("fenster_") && a.teile.some((t) => t.flaechen?.length)));
 const Felder = ({ s, a }: { s: AnlageStand; a: Anlage }) => <Angaben liste={liste(a)} werte={a.gebaeude} onChange={(gebaeude) => s.setze((x) => ({ ...x, gebaeude }))} />;
 
 // Normaußentemperatur: Die Tabelle der Norm darf FLUX nicht mitliefern, deshalb der Weg zur Klimakarte.

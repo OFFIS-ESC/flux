@@ -626,6 +626,11 @@ Technik darin mit ihren Verbindungen, unabhängig davon, ob FLUX sie messen kann
 - **Heizkörper nach Maß:** Fehlt das Datenblatt, wähle Bauart und Typ und trage die Maße ein. FLUX schlägt dann die Normwärmeleistung vor. Grundlage sind
   übliche Werte nach EN 442 für Plattenheizkörper, eine Näherung für Gliederheizkörper nach DIN 4703 (Abweichung bis 10 %) und rund 870 W je m² Ansichtsfläche
   bei Badheizkörpern. Einzelne Marken weichen davon ab.
+- **3D-Modell:** Aus Grundriss, Raumhöhen, Fenstern und den Angaben zum Dach entsteht ein Modell des Hauses, das du frei drehen und zoomen kannst. Ein Pfeil zeigt
+  nach Norden. Wählst du ein Geschoss, ist das Haus darüber abgeschnitten und du siehst in die Räume. Dachform, Neigung und Richtung trägst du direkt unter dem Bild
+  ein. Stehen bei den Räumen schon Dachflächen mit Neigung, leitet FLUX sie daraus ab. Was fehlt oder angenommen ist, steht unter dem Bild mit dem Weg zur
+  passenden Eingabe. Die Lage der Fenster in der Wand kennt FLUX nicht, sie stehen gleichmäßig verteilt. Gauben und eigene Dächer von Anbauten fehlen.
+  Auf die Heizlast hat das Modell keinen Einfluss.
 - **Maße des Speichers:** Volumen, Höhe der beiden Fühler und Einbauhöhe des Heizstabs. Ist die Höhe des Speichers eingetragen, gibst du alles in cm ein, sonst in
   Prozent (0 ist der Boden, 100 der Deckel). Daraus berechnet FLUX die Wärme im Speicher. Ein Heizstab erwärmt nur das Wasser über sich, in der Mitte eingebaut
   also etwa die Hälfte. Er sitzt in einer eigenen Öffnung, unter *Anschlüsse* trägst du für ihn nichts ein. Volumen und Fühlerhöhen sind dieselben Angaben wie bei

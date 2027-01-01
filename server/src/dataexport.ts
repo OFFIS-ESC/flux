@@ -106,8 +106,8 @@ export const DATA_TABLE_LABELS: Record<string, string> = {
   brennstoff_ablesung: "Abgelesene Brennstoffzähler",
   brennstoff_lieferung: "Brennstofflieferungen",
   wp_data: "Wärmepumpen-Daten",
-  device_data: "Geräte-Datenreihen (Luftsensor, Lüftung, 3D-Drucker)",
-  device_power: "Geräte-Energiemessung (hochaufgelöst)",
+  device_data: "Messreihen der Geräte",
+  device_power: "Leistung der Geräte (hochaufgelöst)",
   wp_kpi_tag: "Wärmepumpen-Kennzahlen (Tageswerte)",
   warmwasser_data: "Warmwasser-Temperaturen",
   warmwasser_weitere: "Temperaturen weiterer Speicher",
@@ -123,6 +123,8 @@ export const DATA_TABLE_LABELS: Record<string, string> = {
   wp_power: "Wärmepumpen-Leistung",
   anomalie_log: "Anomalie-Historie",
   anomalie_feedback: "Anomalie-Feedback",
+  wetter_stunde: "Wetter (Stundenwerte)",
+  access_log: "Protokoll der Zugangskontrolle",
   logs: "Log-Meldungen",
   rule_log: "Regel-Protokoll",
   push_log: "Push-Nachrichten",
@@ -161,6 +163,15 @@ export function countDataExport(vonDate: string, bisDate: string): {
     total += r.c;
   }
   return { von: vonDate, bis: bisDate, counts, total };
+}
+
+export interface ReihenUmfang { quelle: string; n: number; reihen: Array<{ tabelle: "device_data" | "device_power"; label: string; n: number }> }
+// Woher kommen die Messreihen der Geräte? Datensätze je Quelle und Messwert, die größten zuerst.
+export function reihenUmfang(vonDate: string, bisDate: string): ReihenUmfang[] {
+  const [lo, hi] = rangeBounds("ts", vonDate, bisDate), m = new Map<string, ReihenUmfang>(), plus = (quelle: string, r: ReihenUmfang["reihen"][number]) => { const x = m.get(quelle) ?? { quelle, n: 0, reihen: [] }; x.n += r.n; x.reihen.push(r); m.set(quelle, x); };
+  for (const r of db.prepare("SELECT source_id q, label l, COUNT(*) n FROM device_data WHERE ts >= ? AND ts <= ? GROUP BY source_id, label").all(lo, hi) as unknown as Array<{ q: string; l: string; n: number }>) plus(r.q, { tabelle: "device_data", label: r.l, n: r.n });
+  for (const r of db.prepare("SELECT source_id q, COUNT(*) n FROM device_power WHERE ts >= ? AND ts <= ? GROUP BY source_id").all(lo, hi) as unknown as Array<{ q: string; n: number }>) plus(r.q, { tabelle: "device_power", label: "Leistung", n: r.n });
+  return [...m.values()].map((x) => ({ ...x, reihen: x.reihen.sort((a, b) => b.n - a.n) })).sort((a, b) => b.n - a.n);
 }
 
 // Exportiert alle Datentabellen im Tagesbereich [vonDate, bisDate] (inklusive).

@@ -272,6 +272,7 @@ export function HilfeApiPage() {
           { path: "/api/data/calendar", desc: "Kalenderübersicht der Tage mit gespeicherten Daten." },
           { path: "/api/data/day", params: "date=YYYY-MM-DD", desc: "Alle gespeicherten Rohdaten eines einzelnen Tages." },
           { path: "/api/data/export", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", desc: "Datenexport der Anlage über einen Zeitraum (alle Zeitreihen-Tabellen inkl. Wärmepumpen-Kennzahlen)." },
+          { path: "/api/data/export/reihen", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", desc: "Woher die Messreihen der Geräte kommen: Anzahl der Datensätze je Quelle und Messwert im Zeitraum." },
           { path: "/api/data/export/preview", params: "von=YYYY-MM-DD&bis=YYYY-MM-DD", desc: "Vorschau des Datenexports: Anzahl der Datensätze je Tabelle im Zeitraum, ohne die Daten selbst zu übertragen." },
           { path: "/api/data/sql/schema", desc: "Schema der internen Datenbank (Tabellen/Spalten)." },
         ]}

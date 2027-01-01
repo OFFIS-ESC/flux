@@ -6,8 +6,9 @@
 import { Router } from "express";
 import {
   applyDataImport, buildDataExport, countDataExport, DATA_TABLE_LABELS, dataCalendar, dayDetail, deleteDataRange,
-  inspectDataImport, runSql, sqlSchema, sqlSchreibt,
+  inspectDataImport, runSql, sqlSchema, sqlSchreibt, reihenUmfang
 } from "../dataexport.js";
+import { getAllHubSubDevices } from "../ccu.js";
 import * as db from "../db.js";
 import { loadEebusConfig } from "../eebus.js";
 import { applyImport, buildExport, countSection, type ImportMode, inspectImport, SECTIONS } from "../importexport.js";
@@ -110,6 +111,14 @@ router.get("/api/data/export/preview", (req, res) => {
   }
   if (von > bis) return res.status(400).json({ ok: false, error: "Startdatum liegt nach Enddatum" });
   res.json({ ok: true, ...countDataExport(von, bis), labels: DATA_TABLE_LABELS });
+});
+
+// Umfang der Gerätereihen je Quelle und Messwert. Eigener Aufruf, weil das Zählen bei Millionen Werten dauert.
+router.get("/api/data/export/reihen", (req, res) => {
+  const von = String(req.query?.von ?? "").trim(), bis = String(req.query?.bis ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(von) || !/^\d{4}-\d{2}-\d{2}$/.test(bis) || von > bis) return res.status(400).json({ ok: false, error: "von/bis als YYYY-MM-DD erwartet" });
+  const quellen = new Map(getSources().map((s) => [s.id, s.label])), punkte = new Map(getAllHubSubDevices().map((d) => [`${d.sourceId}|${d.id}`, d.room && !d.name.includes(d.room) ? `${d.room}, ${d.name}` : d.name])), intern: Record<string, string> = { _ModusCode: "Betriebsart", _Laeuft: "Kompressor läuft" };
+  res.json({ ok: true, quellen: reihenUmfang(von, bis).map((x) => ({ n: x.n, name: quellen.get(x.quelle) ?? "Gelöschte Quelle", geloescht: !quellen.has(x.quelle), reihen: x.reihen.map((r) => ({ n: r.n, fein: r.tabelle === "device_power", label: punkte.get(`${x.quelle}|${r.label}`) ?? intern[r.label] ?? r.label })) })) });
 });
 
 router.post("/api/data/import/inspect", (req, res) => {

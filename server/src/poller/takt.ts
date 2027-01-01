@@ -114,22 +114,18 @@ async function pollSource(id: string): Promise<void> {
         // die verzerrende anteilige Aufteilung nach Laufzeit.
         const pEl = powerOf(src.id);
         if (typeof pEl === "number" && !Number.isNaN(pEl)) series["_ElektrischW"] = pEl;
-        db.saveDeviceDataSmart(src.id, nowSecondsIso(), series);
       }
-      // ZUSÄTZLICH: in persistLabels frei ausgewählte Datenpunkte flexibel in
-      // device_data speichern (über die festen KPI-Pflichtfelder hinaus). So kann
-      // der Nutzer weitere Messwerte dauerhaft aufzeichnen und im Chart dazuschalten,
-      // ohne die feste, KPI-relevante wp_data-Persistierung anzutasten.
+      // Dazu die in persistLabels frei ausgewählten Datenpunkte. Alles geht in einem Aufruf an die Datenbank, denn die
+      // Änderungserkennung vergleicht mit dem letzten Aufruf. Zwei Aufrufe je Abfrage galten immer als Änderung.
       const gewaehltWp = new Set(src.persistLabels ?? []);
       if (gewaehltWp.size > 0) {
-        const extra: Record<string, number> = {};
         for (const d of result.display) {
           if (!gewaehltWp.has(d.label)) continue;
-          if (typeof d.value === "number") extra[d.label] = d.value;
-          else if (typeof d.value === "boolean") extra[d.label] = d.value ? 1 : 0;
+          if (typeof d.value === "number") series[d.label] = d.value;
+          else if (typeof d.value === "boolean") series[d.label] = d.value ? 1 : 0;
         }
-        if (Object.keys(extra).length > 0) db.saveDeviceDataSmart(src.id, nowSecondsIso(), extra);
       }
+      if (Object.keys(series).length > 0) db.saveDeviceDataSmart(src.id, nowSecondsIso(), series);
     }
     // Generische Geräte-Persistierung (Luftsensor, 3D-Drucker, Lüftung): die in
     // persistLabels ausgewählten Datenpunkte speichern (mit Änderungserkennung +
