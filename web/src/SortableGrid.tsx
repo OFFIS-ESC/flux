@@ -89,6 +89,8 @@ export function useTileOrder(bereich: string): {
   }, [bereich]);
 
   const save = useCallback((ids: string[]) => {
+    // Teilen sich zwei Raster einen Bereich (Gesamtansicht links und rechts), bleibt die Reihenfolge der anderen Kacheln erhalten.
+    ids = [...ids, ...(orderCache?.[bereich] ?? []).filter((x) => !ids.includes(x))];
     setOrder(ids);
     orderCache = { ...(orderCache ?? {}), [bereich]: ids };
     merkeOrder();

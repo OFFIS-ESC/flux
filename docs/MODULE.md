@@ -229,7 +229,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche
 
-`web/src`, 159 Dateien
+`web/src`, 161 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -329,6 +329,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [SpotChart.tsx](../web/src/SpotChart.tsx) | Börsenpreise laden und als Diagramm zeigen. |
 | [SpritpreisePage.tsx](../web/src/SpritpreisePage.tsx) | Seite „Spritpreise“: aktuelle Preise der beobachteten Tankstellen und ihr Verlauf. |
 | [StandortBlock.tsx](../web/src/StandortBlock.tsx) | Standort des Hauses, wählbar per Karte oder Adresssuche (OpenStreetMap). Grundlage der Ertragsprognose und Ersatz für die Wetterquelle. |
+| [Startseite.tsx](../web/src/Startseite.tsx) | Aufteilung der Gesamtansicht. Am Handy drei Seiten zum Wischen, in der Mitte die Stromflüsse. Am Rechner stehen die Kacheln links und rechts daneben, in schmalen Fenstern darunter. Das entscheidet allein die Breite, siehe ui.css (.st). |
 | [StatusHaus.tsx](../web/src/StatusHaus.tsx) | Bedienung der Haustechnik: Homematic (Alarm, Schloss, Rollläden, Raumklima), Hue-Leuchten, Klimageräte und Lüftung. |
 | [StatusPage.tsx](../web/src/StatusPage.tsx) | Seite „Status“: Dienste, Quellen ohne Werte, Senken und MQTT-Topics. |
 | [Stoerungen.tsx](../web/src/Stoerungen.tsx) | Anzeige von Störungen: kurze Meldung auf der Gesamtansicht, Einzelheiten auf der Statusseite. |
@@ -382,6 +383,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [quellenModell.ts](../web/src/quellenModell.ts) | Datenmodell der Quellen (Spiegel von SourceConfig im Server) und Beschreibung der Rollen. Welche Eingaben eine Rolle braucht, steht hier als Daten; gezeichnet werden sie in QuellenDetail. |
 | [rechte.tsx](../web/src/rechte.tsx) | Was darf der angemeldete Nutzer? Die Oberfläche blendet danach nur aus oder sperrt. Verbindlich prüft der Server jede Anfrage (server/src/rechte.ts). |
 | [regelModell.ts](../web/src/regelModell.ts) | Regeln der Automatisierung (Spiegel des Servermodells) und Beschreibung aller Bedingungen und Aktionen: welche Eingaben sie brauchen und wie sie als Satz lauten. |
+| [startseiten.ts](../web/src/startseiten.ts) | Auf welcher Seite der Gesamtansicht steht eine Kachel oder ein Ordner, links oder rechts neben den Stromflüssen? Gespeichert ist das bei der Kachel und beim obersten Ordner. Was in einem Ordner liegt, gehört zu dessen Seite. |
 | [svg.d.ts](../web/src/svg.d.ts) | Typen für eingebundene Bilder. |
 | [tarif.ts](../web/src/tarif.ts) | Welcher Lasttarif und welches Netzentgelt gelten zu einer Uhrzeit (§ 14a EnWG, Modul 3)? |
 | [tarifBearbeiten.tsx](../web/src/tarifBearbeiten.tsx) | Gemeinsame Bearbeitung von Tarifen, die je Zeitraum gelten (Strom, Wasser, Gas, Fernwärme). Jede Seite lädt und speichert nur ihre eigenen Blöcke. |

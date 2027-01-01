@@ -917,3 +917,32 @@ button.an-karte { cursor: pointer; }
 .h3-hinweise { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--c-hinweis-rand); border-radius: 10px; background: var(--c-hinweis); color: var(--c-hinweis-text); }
 .h3-hinweise ul { list-style: none; margin: 4px 0 0; padding: 0; } .h3-hinweise ul + b { display: block; margin-top: 12px; }
 .h3-hinweise li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; } .h3-hinweise .ui-btn { flex: none; }
+
+/* --- Gesamtansicht: Stromflüsse in der Mitte, Kacheln daneben, darunter oder auf eigenen Seiten (Startseite.tsx) --- */
+.st-rahmen { container: start / inline-size; }
+.st-punkte { display: none; }
+.st { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 var(--ui-gap); max-width: 800px; margin: 0 auto; grid-template-areas: "mitte mitte" "links rechts"; }
+.st-seite { min-width: 0; } .st-seite.links { grid-area: links; } .st-seite.mitte { grid-area: mitte; } .st-seite.rechts { grid-area: rechts; }
+.st:not(:has(> .links)) { grid-template-areas: "mitte mitte" "rechts rechts"; } .st:not(:has(> .rechts)) { grid-template-areas: "mitte mitte" "links links"; }
+.st .kt-bereich { max-width: none; margin: 8px 0 24px; border-radius: 14px; }
+.st .kt-bereich.ziel { outline: 2px dashed var(--c-fokus); outline-offset: 4px; }
+.kt-leer { border: 1px dashed var(--c-bedienrand); border-radius: 12px; }
+@media (min-width: 801px) { .st .kt-leiste:has(.kt-anpassen.links) .kt-anpassen { display: none; } .st:not(:has(> .rechts)) .kt-anpassen { display: inline-flex !important; } }
+@container start (min-width: 1060px) {
+  .st { grid-template-columns: minmax(196px, 1fr) minmax(600px, 800px) minmax(196px, 1fr); grid-template-areas: "links mitte rechts"; max-width: 2000px; padding: 0 14px; gap: 0 18px; align-items: start; }
+  .st:not(:has(> .links)), .st:not(:has(> .rechts)) { grid-template-areas: "links mitte rechts"; }
+  .st .kt-bereich { margin-top: 0; }
+}
+@media (max-width: 800px) {
+  .app.start .content { padding: 0; }
+  .st-rahmen { display: flex; flex-direction: column; height: calc(100dvh - var(--st-oben, 57px) - var(--ui-leiste-h) - env(safe-area-inset-bottom, 0px)); }
+  .st { flex: 1; min-height: 0; display: flex; gap: 0; max-width: none; width: 100%; margin: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .st::-webkit-scrollbar { display: none; }
+  .st-seite { flex: 0 0 100%; box-sizing: border-box; overflow-y: auto; overflow-x: hidden; scroll-snap-align: start; scroll-snap-stop: always; padding-top: 8px; }
+  .st .kt-bereich { margin: 0 0 16px; }
+  .st .kt input[type="range"] { touch-action: pan-y; }
+  .st-punkte { display: flex; justify-content: center; flex: none; height: 28px; }
+  .content .st-punkte button { width: 36px; height: 28px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .st-punkte i { width: 8px; height: 8px; border-radius: 50%; background: var(--c-bedienrand); transition: transform 0.15s, background 0.15s; } .st-punkte [aria-current] i { background: var(--c-aktiv); transform: scale(1.35); }
+}
+.st .kt-leiste { min-height: var(--ui-h); }

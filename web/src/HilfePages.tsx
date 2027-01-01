@@ -163,6 +163,7 @@ export function HilfeKonfigurationPage() {
         <p>Menü, Farben und Schriftgrößen gelten auf allen Geräten, die Größe der Bedienelemente nur auf dem jeweiligen Gerät. Ausgeblendete Seiten fehlen auch in der unteren Leiste am Handy.</p>
         <p>Im Menü stehen nur Seiten, für die es im Haus etwas gibt. Schaltest du eine Seite trotzdem ein, bleibt sie stehen, bis du sie wieder ausschaltest.</p>
         <p>Kacheln auf der Gesamtansicht legst du dort über „Anpassen“ an. Eine Szene führt mehrere Aktionen auf einmal aus, in Ordnern fasst du Kacheln zusammen.</p>
+        <p>Jede Kachel und jeder Ordner steht links oder rechts von den Stromflüssen. Am Handy wischst du zur linken oder rechten Seite, ein Tipp auf „Übersicht“ führt zurück in die Mitte. Am Rechner stehen die Kacheln neben der Grafik, in schmalen Fenstern darunter. Unter „Anpassen“ bringt der Pfeil eine Kachel auf die andere Seite.</p>
       </Thema>
     </Seite>
   );

@@ -1094,6 +1094,15 @@ Gen3) durch zu viele gleichzeitige Verbindungen ihre Netzwerkverbindung verliere
 Erwartbare Ausfälle – etwa ein Wechselrichter, der nachts nicht erreichbar ist –
 werden dabei nur einmal je Offline-Phase vermerkt und fluten das Protokoll nicht.
 
+### Kacheln der Gesamtansicht
+
+Jede Kachel und jeder Ordner gehört auf die linke oder rechte Seite der Stromflüsse. Was in einem Ordner liegt, steht auf dessen Seite.
+
+- **Handy:** Zuerst erscheint die Grafik. Ein Wisch führt zur linken oder rechten Seite, ein Tipp auf „Übersicht“ zurück in die Mitte.
+- **Rechner:** Die Kacheln stehen links und rechts neben der Grafik, sobald das Fenster dafür breit genug ist (etwa 1360 Pixel), sonst darunter.
+- **Zuordnen:** Unter „Anpassen“ bringt der Pfeil auf der Kachel sie auf die andere Seite. Am Rechner lässt sie sich auch hinüberziehen. Solange nichts
+  zugeordnet ist, steht die erste Hälfte links und die zweite rechts.
+
 ## Home Assistant
 
 FLUX sendet seine Werte auf Wunsch an Home Assistant und meldet die Geräte dort selbst an.

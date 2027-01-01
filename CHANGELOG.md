@@ -2,6 +2,12 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v821
+
+- Gesamtansicht am Handy: Zuerst erscheinen nur die Stromflüsse. Die Kacheln stehen auf einer linken und einer rechten Seite, zu denen du wischst. Punkte unten zeigen, wo du bist, „Übersicht“ führt zurück in die Mitte
+- Gesamtansicht am Rechner: Ist genug Platz, stehen die Kacheln links und rechts neben der Grafik, sonst wie bisher darunter
+- Kacheln und Ordner lassen sich unter „Anpassen“ der linken oder rechten Seite zuordnen, mit dem Pfeil oder durch Ziehen. Anfangs steht die erste Hälfte links und die zweite rechts
+
 ## v820
 
 - Gebäude & Anlagen: Neues 3D-Modell des Hauses, frei drehbar, mit Nordpfeil und Schnitt durch jedes Geschoss. Es entsteht aus Grundriss, Raumhöhen, Fenstern und Dach. Fehlende oder angenommene Angaben stehen unter dem Bild, mit dem Weg zur passenden Eingabe

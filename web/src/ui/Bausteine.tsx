@@ -25,6 +25,8 @@ const PFADE = {
   menue: "M4 7h16M4 12h16M4 17h16",
   tropfen: "M12 3.5c3.5 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2-6 5.5-10z",
   hoch: "M12 19V6M6 11l6-6 6 6",
+  nachlinks: "M19 12H6M11 6l-6 6 6 6",
+  nachrechts: "M5 12h13M13 6l6 6-6 6",
   schliessen: "M6 6l12 12M18 6L6 18",
   runter: "M12 5v13M6 13l6 6 6-6",
   stopp: "M7 7h10v10H7z",

@@ -5,6 +5,7 @@
 // nur eine, geht es direkt dorthin. Welche Seiten das sind, folgt dem Menü des
 // Nutzers (siehe leiste.ts): Verschobenes, Ausgeblendetes und Reihenfolge gelten auch hier.
 
+import { ZUR_MITTE } from "./Startseite";
 import { useEffect, useState } from "react";
 import { Symbol, type SymbolName } from "./ui/Bausteine";
 import { leistenBereiche } from "./leiste";
@@ -49,7 +50,7 @@ export function BottomNav({ items, route, navigate, menuOffen, setMenuOffen }: {
         </div>
       )}
       <nav className="ui-leiste" aria-label="Hauptbereiche">
-        {tab("start", "Übersicht", "haus", route === "" && !offen, () => { setOffen(null); setMenuOffen(false); navigate(""); })}
+        {tab("start", "Übersicht", "haus", route === "" && !offen, () => { setOffen(null); setMenuOffen(false); if (route === "") window.dispatchEvent(new Event(ZUR_MITTE)); navigate(""); })}
         {bereiche.map((b) => tab(b.id, b.label, b.symbol, offen ? offen === b.id : b.blaetter.some((n) => n.id === ziel), () => {
           setMenuOffen(false);
           if (b.blaetter.length === 1) { setOffen(null); navigate(b.blaetter[0].id); } else setOffen(offen === b.id ? null : b.id);

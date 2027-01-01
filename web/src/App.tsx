@@ -124,7 +124,7 @@ function Oberflaeche() {
       <main className="content">
         <Verbindung connected={connected} stand={state.time} />
         {!darfSeite(route, ich) ? <Seite titel="Kein Zugriff"><p>Für diese Seite fehlt dir die Berechtigung. Ein Verwalter kann sie dir unter „Zugriffsschutz“ geben.</p></Seite> : <Fehlergrenze key={route}>
-        {route === "" && <><StoerungsBanner alle={state.stoerungen ?? []} />{verwalter && <UpdateBanner navigate={navigate} />}{verwalter && <Einstieg leer={!(state.sources ?? []).length} navigate={navigate} />}{!a.leer && <Diagram state={state} a={a} />}<WaermeKnoten l={state.brennstoff ?? []} /><RunningRuleTiles /></>}
+        {route === "" && <RunningRuleTiles mitte={<><StoerungsBanner alle={state.stoerungen ?? []} />{verwalter && <UpdateBanner navigate={navigate} />}{verwalter && <Einstieg leer={!(state.sources ?? []).length} navigate={navigate} />}{!a.leer && <Diagram state={state} a={a} />}<WaermeKnoten l={state.brennstoff ?? []} /></>} />}
         {route === "verbraucher" && <VerbraucherPage state={state} />}
         {route === "wp-energiefluss" && <WpEnergieflussPage />}
         {(route === "wp-monitoring" || route === "waermepumpe") && <WpAuswertungPage />}

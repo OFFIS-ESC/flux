@@ -95,6 +95,9 @@ router.delete("/api/tileorder", (req, res) => {
   res.json({ ok: true, order });
 });
 
+// Links oder rechts neben den Stromflüssen der Gesamtansicht.
+const seite = (x: any) => (x.seite === "links" || x.seite === "rechts" ? { seite: x.seite } : {});
+
 // --- Kachel-Ordner (je Bereich). Getrennt von tileOrder gespeichert, damit die
 // bestehende flache Sortierung unberührt und rückwärtskompatibel bleibt.
 // Struktur: { bereich: [ { id, name, tiles: string[] }, ... ] }
@@ -112,7 +115,7 @@ router.post("/api/tilefolders", (req, res) => {
   // übergeordneten Ordners) für verschachtelte Ordner wird mitgespeichert.
   const clean = folders
     .filter((f: any) => f && typeof f.id === "string" && typeof f.name === "string" && Array.isArray(f.tiles))
-    .map((f: any) => ({ id: f.id, name: String(f.name).slice(0, 60), tiles: f.tiles.filter((t: any) => typeof t === "string"), parent: typeof f.parent === "string" ? f.parent : null }));
+    .map((f: any) => ({ id: f.id, name: String(f.name).slice(0, 60), tiles: f.tiles.filter((t: any) => typeof t === "string"), parent: typeof f.parent === "string" ? f.parent : null, ...seite(f) }));
   const raw = db.getSettingRaw("tileFolders");
   let all: Record<string, unknown> = {};
   if (raw) { try { const p = JSON.parse(raw); if (p && typeof p === "object") all = p; } catch { all = {}; } }
@@ -171,7 +174,7 @@ router.post("/api/overviewtiles", (req, res) => {
       // Spritpreis-Kachel: gewählte Spritsorte erhalten.
       if (t.typ === "fuel" && (t.fuelSorte === "e5" || t.fuelSorte === "e10" || t.fuelSorte === "diesel")) base.fuelSorte = t.fuelSorte;
       if (typeof t.name === "string") base.name = t.name.slice(0, 60);
-      return base;
+      return { ...base, ...seite(t) };
     });
   db.setSettingRaw("overviewTiles", JSON.stringify(clean));
   res.json({ ok: true, tiles: clean });
