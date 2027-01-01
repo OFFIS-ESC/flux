@@ -926,6 +926,10 @@ button.an-karte { cursor: pointer; }
 .st:not(:has(> .links)) { grid-template-areas: "mitte mitte" "rechts rechts"; } .st:not(:has(> .rechts)) { grid-template-areas: "mitte mitte" "links links"; }
 .st .kt-bereich { max-width: none; margin: 8px 0 24px; border-radius: 14px; }
 .st .kt-bereich.ziel { outline: 2px dashed var(--c-fokus); outline-offset: 4px; }
+.content.kt-personen, .kt-personen .ui-neben { font-family: var(--ui-schrift); }
+.content.kt-personen { margin: 0; padding: 12px 16px 4px; max-width: none; min-height: 0; background: none; text-align: left; }
+.kt-personen .ui-formular { grid-template-columns: repeat(auto-fill, minmax(230px, 280px)); margin-bottom: 8px; }
+.kt-personen .ui-karte { margin: 0; }
 .kt-leer { border: 1px dashed var(--c-bedienrand); border-radius: 12px; }
 @media (min-width: 801px) { .st .kt-leiste:has(.kt-anpassen.links) .kt-anpassen { display: none; } .st:not(:has(> .rechts)) .kt-anpassen { display: inline-flex !important; } }
 @container start (min-width: 1060px) {

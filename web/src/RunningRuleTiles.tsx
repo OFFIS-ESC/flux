@@ -9,7 +9,8 @@ import { ARTFARBE, ARTNAME, aktiv, type Stand as SaugerStand } from "./sauger/da
 import { ladestand, type FahrzeugKurz } from "./ladestand";
 import { befehl } from "./wpSteuerung";
 import { useEffect, useState, useCallback, useRef } from "react";
-import { SortableGrid, applyOrder, useTileOrder, type SortableItem } from "./SortableGrid";
+import { SortableGrid, applyOrder, fuerAdresse, fuerInhalt, kachelFuer, setzeKachelFuer, useTileOrder, vergissOrder, type SortableItem } from "./SortableGrid";
+import { KachelPersonen, type KachelStand } from "./KachelPersonen";
 import { Startseite } from "./Startseite";
 import { SEITEN, andere, seitenVon, type Seitenname } from "./startseiten";
 import { nf } from "./chartUtils";
@@ -104,7 +105,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   const [urlaub, setUrlaub] = useState<Urlaub | null>(null), [urlaubDialog, setUrlaubDialog] = useState(false);
   const urlaubZu = useCallback(() => setUrlaubDialog(false), []);
   const [wpLive, setWpLive] = useState<any | null>(null);
-  const [sortMode, setSortMode] = useState(false);
+  const [sortMode, setSortMode] = useState(() => kachelFuer() !== ""), [stand, setStand] = useState<KachelStand>({ eigene: false, persoenlich: false, personen: [] }); // wessen Kacheln, siehe KachelPersonen.tsx
   const [folders, setFolders] = useState<TileFolder[]>([]);
   const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState<{ ordner: string | null; seite: Seitenname } | null>(null);
@@ -115,12 +116,19 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
 
   // Kacheln laden.
   const loadTiles = useCallback(() => {
-    fetch("api/overviewtiles").then((r) => r.json())
-      .then((d) => { if (d?.ok && Array.isArray(d.tiles)) setTiles(d.tiles); setFertigGeladen(true); }).catch(() => {});
+    const wer = kachelFuer();
+    Promise.all([fetch(`api/overviewtiles${fuerAdresse()}`), fetch(`api/tilefolders${fuerAdresse()}`)]).then((l) => Promise.all(l.map((r) => r.json())))
+      .then(([d, f]) => { if (wer !== kachelFuer()) return; if (!d?.ok && wer) { setzeKachelFuer(""); return loadTiles(); } if (d?.ok && Array.isArray(d.tiles)) { setTiles(d.tiles); setStand({ eigene: d.eigene === true, persoenlich: d.persoenlich === true, personen: d.personen ?? [] }); } if (f?.ok) setFolders(Array.isArray(f.folders?.[BEREICH]) ? f.folders[BEREICH] : []); setFertigGeladen(true); }).catch(() => {});
   }, []);
+  // Nach der ersten eigenen Änderung gelten eigene Kacheln.
+  const nunEigene = () => setStand((s) => (kachelFuer() === "vorlage" || (!kachelFuer() && !s.persoenlich) ? s : { ...s, eigene: true, personen: s.personen.map((p) => (p.id === kachelFuer() ? { ...p, eigene: true } : p)) }));
+  const wechsle = (f: string) => { setzeKachelFuer(f); setOpenFolder(null); loadTiles(); };
+  const fertig = () => { setSortMode(false); if (kachelFuer()) wechsle(""); };
+  useEffect(() => () => { if (kachelFuer()) setzeKachelFuer(""); }, []); // beim Verlassen der Seite wieder die eigenen
   const saveTiles = useCallback((next: OverviewTile[]) => {
     setTiles(next);
-    void befehl("api/overviewtiles", { tiles: next }, "Kacheln nicht gespeichert");
+    nunEigene();
+    void befehl("api/overviewtiles", { tiles: next, ...fuerInhalt() }, "Kacheln nicht gespeichert");
   }, []);
 
   // Regel-Status + schaltbare Quellen + deren Zustände laden.
@@ -175,10 +183,6 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
     }).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    fetch("api/tilefolders").then((r) => r.json())
-      .then((d) => { if (d?.ok && Array.isArray(d.folders?.[BEREICH])) setFolders(d.folders[BEREICH]); }).catch(() => {});
-  }, []);
   useEffect(() => { loadTiles(); }, [loadTiles]);
   useEffect(() => { loadData(); const t = setInterval(loadData, 5000); return () => clearInterval(t); }, [loadData]);
   useEffect(() => {
@@ -189,7 +193,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
 
   const saveFolders = useCallback((next: TileFolder[]) => {
     setFolders(next);
-    void befehl("api/tilefolders", { bereich: BEREICH, folders: next }, "Ordner nicht gespeichert");
+    void befehl("api/tilefolders", { bereich: BEREICH, folders: next, ...fuerInhalt() }, "Ordner nicht gespeichert");
   }, []);
 
   const schicke = (pfad: string, body: unknown, was: string, ms = 800) => void befehl(pfad, body, `${was} nicht ausgeführt`).then(() => setTimeout(loadData, ms));
@@ -614,7 +618,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   const klima = mehrOffen ? tiles.find((x) => x.id === mehrOffen) : undefined;
   const szene = sceneEdit ? tiles.find((x) => x.id === sceneEdit) : undefined;
 
-  const verwalter = darf("verwalten");
+  const darfAnpassen = stand.persoenlich || darf("verwalten");
   // Kacheln einer Seite. Ein geöffneter Ordner ersetzt nur dort den Inhalt, wo er steht.
   const bereich = (s: Seitenname) => {
     const ordner = openFolder != null && ordnerSeite(openFolder) === s ? folders.find((x) => x.id === openFolder) ?? null : null;
@@ -623,7 +627,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
     for (let cur = ordner, seen = new Set<string>(); cur && !seen.has(cur.id); cur = folders.find((x) => x.id === cur!.parent) ?? null) { pfad.unshift(cur); seen.add(cur.id); }
     const kacheln: SortableItem[] = (ordner ? ordner.tiles.map((id) => tileById.get(id)).filter((t): t is OverviewTile => !!t) : tiles.filter((t) => seiten.get(t.id) === s)).map((t) => ({ id: t.id, node: tileNode(t) }));
     const ordnerHier = folders.filter((f) => (ordner ? f.parent === ordner.id : f.parent == null && seiten.get(`F:${f.id}`) === s)).map((f) => ordnerTileNode(f, ordner != null, ordner?.parent ?? null)), inhalt = [...ordnerHier, ...kacheln];
-    if (!inhalt.length && !verwalter) return null;
+    if (!inhalt.length && !darfAnpassen) return null;
     const gezogen = (e: React.DragEvent) => { const id = dragTileRef.current; return sortMode && !ordner && !!id && seiten.has(id) && seiten.get(id) !== s ? (e.preventDefault(), id) : null; };
     return (
       <section className={`kt-bereich${zielSeite === s ? " ziel" : ""}`} aria-label={s === "links" ? "Linke Kacheln" : "Rechte Kacheln"} onDragStartCapture={(e) => { try { const id = (e as any).dataTransfer?.getData?.("text/plain"); if (id) dragTileRef.current = id; } catch { /* ignore */ } }} onDragStart={(e) => { try { dragTileRef.current = e.dataTransfer.getData("text/plain") || dragTileRef.current; } catch { /* ignore */ } }}
@@ -642,7 +646,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
             {ordner && <button type="button" className="ui-btn" onClick={() => ordnerUmbenennen(ordner.id)}>Umbenennen</button>}
             {ordner && <button type="button" className="ui-btn gefahr" onClick={() => ordnerLoeschen(ordner.id)}>Löschen</button>}
           </>}
-          {verwalter && <button type="button" className={`ui-btn kt-anpassen ${s}${sortMode ? " haupt" : " kt-still"}`} aria-label={sortMode ? "Anpassen beenden" : "Kacheln anpassen"} onClick={() => setSortMode((v) => !v)}><Symbol name={sortMode ? "haken" : "einstellen"} groesse={16} /><span>{sortMode ? "Fertig" : "Anpassen"}</span></button>}
+          {darfAnpassen && <button type="button" className={`ui-btn kt-anpassen ${s}${sortMode ? " haupt" : " kt-still"}`} aria-label={sortMode ? "Anpassen beenden" : "Kacheln anpassen"} onClick={() => (sortMode ? fertig() : setSortMode(true))}><Symbol name={sortMode ? "haken" : "einstellen"} groesse={16} /><span>{sortMode ? "Fertig" : "Anpassen"}</span></button>}
         </div>
         {sortMode && <p className="ui-neben kt-hinweis">{ordner ? "Kacheln zum Anordnen ziehen." : "Kacheln zum Anordnen ziehen. Der Pfeil bringt sie auf die andere Seite. Auf dem Symbol eines Ordners abgelegt, wandern sie in diesen Ordner."}</p>}
         {inhalt.length === 0 && fertigGeladen && (ordner || sortMode || tiles.length > 0) && <p className="ui-leer kt-leer">{ordner ? "Dieser Ordner ist leer." : "Auf dieser Seite steht noch nichts."}{sortMode ? "" : " Über „Anpassen“ lassen sich Kacheln hinzufügen."}</p>}
@@ -654,6 +658,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
 
   return (
     <>
+      {sortMode && <KachelPersonen k={stand} fuer={kachelFuer()} onFuer={wechsle} onNeu={() => { vergissOrder(); loadTiles(); }} />}
       <Startseite links={links} mitte={mitte} rechts={rechts} />
       {addOpen && <KachelHinzufuegen rules={[...rules.values()]} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen} klimaDevs={klimaDevs} valloxDevs={valloxDevs} prusaDevs={prusaDevs} airDevs={airDevs} evccDevs={evccDevs} fuelDevs={fuelDevs} brennstoff={brennstoff} auftraege={sauger?.auftraege ?? []} wps={wpLive?.vorhanden ? [wpLive, ...(wpLive.weitere ?? [])] : []} onAdd={(t) => (addOpen.ordner ? kachelHinzufuegenInOrdner(t, addOpen.ordner) : kachelHinzufuegen(t, addOpen.seite))} onClose={() => setAddOpen(null)} />}
       {urlaubDialog && urlaub && <UrlaubDialog u={urlaub} onZu={urlaubZu} onFertig={setUrlaub} />}

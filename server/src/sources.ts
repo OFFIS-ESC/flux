@@ -75,7 +75,7 @@ export type SourceRole =
 //             Anzeige+Bedienung auf der Statusseite.
   | "prusa" // Prusa 3D-Drucker über PrusaLink (lokale HTTP-API): Druckauftrag,
 //             Telemetrie und Status. Energiemessung als verlinkte Quelle möglich.
-  | "sauger" // Saugroboter von Dreame oder Mova über die Cloud des Herstellers
+  | "sauger" // Saugroboter: Dreame und Mova über die Cloud des Herstellers, andere über Valetudo
 //             (sauger/sauger.ts). Eigene Seite mit Hauskarte, Aufträgen, Wochenplan.
   | "airSensor" // Luftmess-Sensor (Feinstaub PM2.5/PM10, Temperatur, Luftdruck)
 //             über lokale HTTP-API (/api/data, /api/status). Anzeige, Kachel,
@@ -332,11 +332,14 @@ export interface SourceConfig {
   prusaUser?: string;                           // bei digest: Benutzer (oft "maker")
   prusaPass?: string;                           // bei digest: Passwort
   // Nur für Rolle "sauger": Konto beim Hersteller und der gewählte Roboter.
-  saugerMarke?: "mova" | "dreame";
+  saugerMarke?: "mova" | "dreame" | "valetudo";
   saugerRegion?: string;
   saugerNutzer?: string;
   saugerPasswort?: string;
   saugerDid?: string;                           // Gerätekennung in der Cloud
+  valetudoHost?: string;                        // Adresse eines Roboters mit Valetudo, dazu der Zugang, falls eingeschaltet
+  valetudoNutzer?: string;
+  valetudoPasswort?: string;
   // Nur für Rolle "airSensor": Host/IP des Luftsensors.
   airHost?: string;
   // Nur für Rolle "accessReader": MQTT-Topics des Wiegand-Readers. Broker wird

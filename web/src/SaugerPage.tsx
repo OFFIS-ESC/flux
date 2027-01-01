@@ -6,7 +6,7 @@
 import { useCallback, useState } from "react";
 import { darf } from "./rechte";
 import { AuftragDialog, AuftragListe } from "./sauger/Auftraege";
-import { ARTEN, ARTNAME, aktiv, auftragText, geschossName, geschosse, useKarte, useSauger, vorTagen, type Auftrag, type Auswahl, type Robo, type Stand, type Tue } from "./sauger/daten";
+import { ARTNAME, aktiv, auftragText, ausserhalb, geschossName, geschosse, kannHaus, useKarte, useSauger, vorTagen, type Auftrag, type Auswahl, type Robo, type Stand, type Tue } from "./sauger/daten";
 import { GeschossPlan, PlanLegende, type Ebene } from "./sauger/GeschossPlan";
 import { KartePflege } from "./sauger/KartePflege";
 import { SaugerStatistik } from "./sauger/Statistik";
@@ -37,7 +37,7 @@ function RoboZeile({ r, tue, melde }: { r: Robo; tue: Tue; melde: (m: Rueckmeldu
 // Räume antippen, Art wählen, starten.
 function Reinigen({ s, tue, melde, onAuftrag, onKarte }: { s: Stand; tue: Tue; melde: (m: Rueckmeldung) => void; onAuftrag: (a: Auswahl) => void; onKarte: () => void }) {
   const g = geschosse(s.raeume.filter((r) => r.punkte || s.sauger.some((x) => x.erreicht.includes(r.id)))), [wunsch, setG] = useState<string | null>(null), geschoss = wunsch && g.includes(wunsch) ? wunsch : g.find((x) => s.sauger.some((r) => r.geschoss === x)) ?? g[0] ?? "";
-  const [wahl, setWahl] = useState<Set<string>>(new Set()), [was, setWas] = useState(gemerkt), [busy, setBusy] = useState(false), [mehr, setMehr] = useState(false), hier = s.raeume.filter((r) => r.geschoss === geschoss), robo = s.sauger.find((r) => r.geschoss === geschoss) ?? null, [karte] = useKarte(robo?.id ?? null);
+  const [wahl, setWahl] = useState<Set<string>>(new Set()), koennen = kannHaus(s.sauger), [gewuenscht, setWas] = useState(gemerkt), was = { ...gewuenscht, art: koennen.arten.some((x) => x.v === (gewuenscht.art === "nacheinander" ? "beides" : gewuenscht.art)) ? gewuenscht.art : ("saugen" as const), mal: Math.min(gewuenscht.mal, koennen.mal) }, [busy, setBusy] = useState(false), [mehr, setMehr] = useState(false), hier = s.raeume.filter((r) => r.geschoss === geschoss), robo = s.sauger.find((r) => r.geschoss === geschoss) ?? null, [karte] = useKarte(robo?.id ?? null);
   const erreicht = new Set(s.sauger.flatMap((r) => r.erreicht)), setze = (p: Partial<typeof was>) => { const n = { ...was, ...p }; setWas(n); try { localStorage.setItem("fluxSauger", JSON.stringify(n)); } catch { /* ohne Merken */ } };
   const tippe = (id: string) => { if (!erreicht.has(id)) return melde({ ok: false, text: `„${s.raeume.find((r) => r.id === id)?.name}“ ist noch keinem Roboter zugeordnet. Das geht unter „Karte“.` }); const mit = s.sauger.flatMap((r) => r.gruppen).find((l) => l.includes(id)) ?? [id], n = new Set(wahl), an = !wahl.has(id); mit.forEach((x) => (an ? n.add(x) : n.delete(x))); setWahl(n); };
   const starte = async (body: unknown, fertig?: () => void) => { setBusy(true); const r = await tue("reinigen", body); setBusy(false); melde({ ok: r.ok && !r.teilweise, text: r.ok ? r.text : r.error }); if (r.ok) fertig?.(); };
@@ -55,17 +55,17 @@ function Reinigen({ s, tue, melde, onAuftrag, onKarte }: { s: Stand; tue: Tue; m
     </Karte>
     {kann && <div className="sr-leiste">
       <div className="sr-leiste-oben"><span>{wahl.size ? `${wahl.size} ${wahl.size === 1 ? "Raum" : "Räume"}${anderswo ? `, davon ${anderswo} in einem anderen Geschoss` : ""}` : "Tippe Räume an"}</span>{alle.length > 1 && <button type="button" className="sr-link" onClick={() => { const n = new Set(wahl); alle.forEach((x) => (alleAn ? n.delete(x) : n.add(x))); setWahl(n); }}>{alleAn ? "Keine" : `Alle im ${geschossName(geschoss, true)}`}</button>}<button type="button" className="sr-link" aria-expanded={mehr} onClick={() => setMehr(!mehr)}>{mehr ? "Weniger" : "Stärke"}</button></div>
-      {mehr && <div className="sr-mehr"><Stufen a={was} set={setze} />{darf("verwalten") && <div className="ui-reihe"><button type="button" className="ui-btn" disabled={!wahl.size} onClick={() => onAuftrag({ ...was, raeume: [...wahl] })}>Als Auftrag merken</button></div>}</div>}
-      <Umschalter breit label="Art der Reinigung" optionen={ARTEN} wert={was.art === "nacheinander" ? "beides" : was.art} onChange={(art) => setze({ art })} />
+      {mehr && <div className="sr-mehr"><Stufen kann={koennen} a={was} set={setze} />{darf("verwalten") && <div className="ui-reihe"><button type="button" className="ui-btn" disabled={!wahl.size} onClick={() => onAuftrag({ ...was, raeume: [...wahl] })}>Als Auftrag merken</button></div>}</div>}
+      {koennen.wischt && <Umschalter breit label="Art der Reinigung" optionen={koennen.arten} wert={was.art === "nacheinander" ? "beides" : was.art} onChange={(art) => setze({ art })} />}
       <button type="button" className="ui-btn haupt sr-los" disabled={busy || !wahl.size} onClick={() => void starte({ ...was, raeume: [...wahl] }, () => setWahl(new Set()))}>{busy ? "Startet …" : wahl.size ? `${was.art === "beides" || was.art === "nacheinander" ? "Saugen und wischen" : ARTNAME[was.art]} starten` : "Starten"}</button>
     </div>}
   </>;
 }
 export function SaugerPage() {
   const { s, fehler, lade, tue } = useSauger(), [ansicht, setAnsicht] = useState<Ansicht>("reinigen"), [m, setM] = useState<Rueckmeldung | null>(null), [dialog, setDialog] = useState<Partial<Auftrag> | null>(null), zu = useCallback(() => setM(null), []), voll = darf("verwalten");
-  const info = <><p>Tippe die Räume an, wähle die Art und starte. Liegen sie in zwei Geschossen, verteilt FLUX sie auf die Roboter.</p><p>Räume und Namen stammen aus dem Grundriss unter „Gebäude & Anlagen“. Die Roboter fahren weiter mit ihrer eigenen Karte, FLUX übersetzt dazwischen.</p><p>Den Wochenplan führt FLUX selbst. Schalte Zeitpläne in der App des Herstellers aus, sonst fährt der Roboter doppelt.</p></>;
+  const info = <><p>Tippe die Räume an, wähle die Art und starte. Sind mehrere Roboter zuständig, verteilt FLUX die Räume, auch wenn die Geräte von verschiedenen Herstellern sind.</p><p>Räume und Namen stammen aus dem Grundriss unter „Gebäude & Anlagen“. Die Roboter fahren weiter mit ihrer eigenen Karte, FLUX übersetzt dazwischen.</p><p>Den Wochenplan führt FLUX selbst. Schalte Zeitpläne {ausserhalb(s?.sauger ?? [])} aus, sonst fährt der Roboter doppelt.</p></>;
   if (!s) return <Seite titel="Saugroboter">{fehler ? <Hinweisbox art="fehler">Die Saugroboter konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox> : <Karte><div className="ui-leer">Wird geladen …</div></Karte>}</Seite>;
-  if (!s.sauger.length) return <Seite titel="Saugroboter" info={info}><Karte><div className="ui-leer">Es ist noch kein Saugroboter eingerichtet.{voll && <> Lege unter <a href="#/quellen">Quellen</a> je Roboter eine Quelle „Dreame/Mova“ an.</>}</div></Karte></Seite>;
+  if (!s.sauger.length) return <Seite titel="Saugroboter" info={info}><Karte><div className="ui-leer">Es ist noch kein Saugroboter eingerichtet.{voll && <> Lege unter <a href="#/quellen">Quellen</a> je Roboter eine Quelle „Saugroboter“ an. Mova und Dreame bindet FLUX über das Konto beim Hersteller an, viele andere über die freie Software Valetudo.</>}</div></Karte></Seite>;
   const ansichten: Array<{ v: Ansicht; l: string }> = [{ v: "reinigen", l: "Reinigen" }, { v: "plan", l: "Wochenplan" }, { v: "auftraege", l: "Aufträge" }, { v: "statistik", l: "Statistik" }, ...(voll ? [{ v: "karte" as const, l: "Karte" }] : [])];
   const speichere = async (p: Partial<Pick<Stand, "auftraege" | "plan" | "imUrlaub">>, text: string) => { const r = await tue("plan", p); setM(r.ok ? { ok: true, text } : { ok: false, text: `Nicht gespeichert: ${r.error}` }); return !!r.ok; };
   return <Seite titel="Saugroboter" info={info} aktionen={<Umschalter label="Ansicht" optionen={ansichten} wert={ansicht} onChange={setAnsicht} />}>

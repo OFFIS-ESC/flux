@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import { buildItems } from "./Menu";
+import { darfSeite } from "./rechte";
 import { Dialog } from "./KachelTeile";
 import type { OverviewTile, RunningRule, SceneAction, SwitchableSrc } from "./RunningRuleTiles";
 import { Umschalter, Symbol } from "./ui/Bausteine";
@@ -20,7 +21,7 @@ function menuSeitenListe(): Array<{ route: string; label: string }> {
   const walk = (nodes: Array<{ id: string; label: string; children?: any[] }>, pfad: string) => {
     for (const n of nodes) {
       if (n.children && n.children.length) walk(n.children, pfad ? `${pfad}: ${n.label}` : n.label);
-      else if (n.id) out.push({ route: n.id, label: pfad ? `${pfad}: ${n.label}` : n.label });
+      else if (n.id && darfSeite(n.id)) out.push({ route: n.id, label: pfad ? `${pfad}: ${n.label}` : n.label });
     }
   };
   walk(buildItems(null), "");

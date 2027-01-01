@@ -27,7 +27,7 @@ const liesTermin = (x: any): Termin | null => (ID.test(String(x?.id)) && ID.test
 // Zuordnung einer Karte prüfen.
 export function liesZuordnung(x: any): Zuordnung | null {
   const p = x?.passung; if (!p || !["dreh", "x", "y", "mass"].every((k) => typeof p[k] === "number" && Number.isFinite(p[k]))) return null;
-  const raeume = Object.fromEntries(Object.entries(x.raeume ?? {}).filter(([k]) => /^\d{1,2}$/.test(k)).map(([k, l]) => [k, [...new Set((Array.isArray(l) ? l : []).filter((r) => typeof r === "string" && ID.test(r)))] as string[]]).filter(([, l]) => l.length));
+  const raeume = Object.fromEntries(Object.entries(x.raeume ?? {}).filter(([k]) => /^\d{1,3}$/.test(k)).map(([k, l]) => [k, [...new Set((Array.isArray(l) ? l : []).filter((r) => typeof r === "string" && ID.test(r)))] as string[]]).filter(([, l]) => l.length));
   return { geschoss: String(x.geschoss ?? "").slice(0, 20), passung: { dreh: p.dreh, x: zahl(p.x, -500, 500, 0), y: zahl(p.y, -500, 500, 0), mass: zahl(p.mass, 0.5, 2, 1) }, raeume };
 }
 const da = <T>(x: T | null): x is T => x != null;

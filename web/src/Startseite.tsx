@@ -19,8 +19,8 @@ export function Startseite({ links, mitte, rechts }: { links: ReactNode | null; 
   useLayoutEffect(() => { zeige(jetzt.current); }, [key, zeige]);
   useEffect(() => {
     const r = rahmen.current!, miss = () => { r.style.setProperty("--st-oben", `${Math.max(0, Math.round(r.getBoundingClientRect().top + window.scrollY))}px`); zeige(jetzt.current); }, ro = new ResizeObserver(miss);
-    ro.observe(r); for (const x of r.parentElement?.children ?? []) if (x !== r) ro.observe(x); miss(); const heim = () => { jetzt.current = "mitte"; zeige("mitte", true); }; window.addEventListener(ZUR_MITTE, heim);
-    return () => { ro.disconnect(); window.removeEventListener(ZUR_MITTE, heim); };
+    ro.observe(r); const nachbarn = () => { for (const x of r.parentElement?.children ?? []) if (x !== r) ro.observe(x); miss(); }, mo = new MutationObserver(nachbarn); mo.observe(r.parentElement!, { childList: true }); nachbarn(); const heim = () => { jetzt.current = "mitte"; zeige("mitte", true); }; window.addEventListener(ZUR_MITTE, heim);
+    return () => { ro.disconnect(); mo.disconnect(); window.removeEventListener(ZUR_MITTE, heim); };
   }, [zeige]);
   const gescrollt = () => { const b = bahn.current!; if (b.scrollWidth <= b.clientWidth + 2) return; const i = Math.round(b.scrollLeft / b.clientWidth), p = plaetze[i]; if (p && Math.abs(b.scrollLeft / b.clientWidth - i) < 0.3 && p !== jetzt.current) { jetzt.current = p; setAktiv(p); } };
   return (

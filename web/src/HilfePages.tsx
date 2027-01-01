@@ -153,9 +153,11 @@ export function HilfeKonfigurationPage() {
         <p>Es sind die <Extern href="https://www.bdew.de/energie/standardlastprofile-strom/">Standardlastprofile des BDEW</Extern> ab 2025, unterschieden nach Monat und Werktag, Samstag oder Sonn- und Feiertag.</p>
       </Thema>
       <Thema titel="Saugroboter einrichten" seite={["saugroboter", "Saugroboter"]}>
-        <p>Lege unter „Quellen“ je Roboter eine Quelle mit der Rolle „Saugroboter (Dreame/Mova)“ an. Trage E-Mail und Passwort der App ein, drücke „Roboter suchen“ und wähle ihn aus. Wer sich in der App mit Apple oder Google anmeldet, legt dort zuerst ein Passwort fest.</p>
+        <p>Lege unter „Quellen“ je Roboter eine Quelle mit der Rolle „Saugroboter“ an. Die Roboter dürfen von verschiedenen Herstellern sein, sie erscheinen alle auf einer Seite mit einem Wochenplan.</p>
+        <p><strong>Mova und Dreame:</strong> Trage E-Mail und Passwort der App ein, drücke „Roboter suchen“ und wähle ihn aus. Wer sich in der App mit Apple oder Google anmeldet, legt dort zuerst ein Passwort fest.</p>
+        <p><strong>Valetudo:</strong> Läuft auf dem Roboter die freie Software <Extern href="https://valetudo.cloud">Valetudo</Extern>, wählst du sie als Anbindung und trägst die Adresse des Roboters ein. FLUX spricht dann im Heimnetz direkt mit ihm, ohne Cloud. Was ein Modell nicht kann, etwa wischen, bietet FLUX nicht an. Teile die Karte vorher in Valetudo in Räume auf.</p>
         <p>Danach legst du auf der Seite „Saugroboter“ unter „Karte“ die Karte des Roboters auf deinen Grundriss. FLUX schlägt Lage und Räume vor, mit „Speichern“ gelten sie. Der Roboter behält seine eigene Karte, FLUX übersetzt nur.</p>
-        <p>Führt FLUX den Wochenplan, lösche die Zeitpläne in der App des Herstellers. CleanGenius und die Einstellungen je Raum schaltet FLUX beim Start einer Reinigung aus, weil sie die gewählte Art überstimmen.</p>
+        <p>Führt FLUX den Wochenplan, lösche die Zeitpläne in der App des Herstellers oder in Valetudo. Bei Mova und Dreame schaltet FLUX CleanGenius und die Einstellungen je Raum beim Start einer Reinigung aus, weil sie die gewählte Art überstimmen.</p>
         <p>Für einen Taster: Lege einen Auftrag an, dann eine Regel mit dem Taster als Bedingung und „Saugroboter, Auftrag starten“ als Aktion.</p>
       </Thema>
       <Thema titel="Urlaubsmodus" seite={["urlaub", "Urlaubsmodus"]}>
@@ -170,6 +172,7 @@ export function HilfeKonfigurationPage() {
         <p>Menü, Farben und Schriftgrößen gelten auf allen Geräten, die Größe der Bedienelemente nur auf dem jeweiligen Gerät. Ausgeblendete Seiten fehlen auch in der unteren Leiste am Handy.</p>
         <p>Im Menü stehen nur Seiten, für die es im Haus etwas gibt. Schaltest du eine Seite trotzdem ein, bleibt sie stehen, bis du sie wieder ausschaltest.</p>
         <p>Kacheln auf der Gesamtansicht legst du dort über „Anpassen“ an. Eine Szene führt mehrere Aktionen auf einmal aus, in Ordnern fasst du Kacheln zusammen.</p>
+        <p>Jeder Nutzer hat eigene Kacheln. Wer noch nichts geändert hat, sieht die Vorlage für alle. Mit der ersten Änderung entsteht eine eigene Kopie, „Zurück zur Vorlage“ verwirft sie wieder. Verwalter können beim Anpassen oben umschalten und die Vorlage oder die Kacheln anderer bearbeiten.</p>
         <p>Jede Kachel und jeder Ordner steht links oder rechts von den Stromflüssen. Am Handy wischst du zur linken oder rechten Seite, ein Tipp auf „Übersicht“ führt zurück in die Mitte. Am Rechner stehen die Kacheln neben der Grafik, in schmalen Fenstern darunter. Unter „Anpassen“ bringt der Pfeil eine Kachel auf die andere Seite.</p>
       </Thema>
     </Seite>

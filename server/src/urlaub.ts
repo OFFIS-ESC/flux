@@ -7,6 +7,7 @@
 // ausgewählt hat, die mitläuft, behält sie.
 import { getAnomalieConfig, getAnomalieStatus, saveAnomalieConfig } from "./anomaly.js";
 import * as db from "./db.js";
+import { aendereUeberall } from "./kacheln.js";
 import { sendNtfy } from "./notify.js";
 import { manualTrigger } from "./rules.js";
 import { urlaubMelder, urlaubsPhase, urlaubsZeit, zeitraumPasst } from "./urlaubMelder.js";
@@ -48,8 +49,7 @@ export async function loeseMerkerAb(): Promise<string | null> {
   if (einstellung().urlaubRegel === m.id) aendere({ urlaubRegel: null });
   db.saveRules(db.loadRules().filter((r) => r.id !== m.id).map((r) => ({ ...r, onWhen: ersetze(r.onWhen, m.id), offWhen: ersetze(r.offWhen, m.id) })));
   // Ihre Kachel auf der Übersicht wird zur Kachel des Urlaubsmodus.
-  let k: any = null; try { k = JSON.parse(db.getSettingRaw("overviewTiles") || "null"); } catch { /* ohne Kacheln */ }
-  if (Array.isArray(k)) { let da = k.some((x) => x.typ === "urlaub"); db.setSettingRaw("overviewTiles", JSON.stringify(k.flatMap((x) => { if (x.typ !== "rule" || x.ruleId !== m.id) return [x]; if (da) return []; da = true; const { ruleId: _r, ...rest } = x; return [{ ...rest, typ: "urlaub" }]; }))); }
+  aendereUeberall((k) => { let da = k.some((x) => x.typ === "urlaub"); return k.flatMap((x) => { if (x.typ !== "rule" || x.ruleId !== m.id) return [x]; if (da) return []; da = true; const { ruleId: _r, ...rest } = x; return [{ ...rest, typ: "urlaub" }]; }); });
   await pruefeUrlaub(true);
   db.addLog(db.LOG_LEVELS.info, "urlaub", `Die Regel „${m.name}“ ist durch die Bedingung „Urlaubsmodus“ ersetzt${m.nutzer.length ? ` in ${m.nutzer.map((n) => `„${n}“`).join(", ")}` : ""}.`); return null;
 }

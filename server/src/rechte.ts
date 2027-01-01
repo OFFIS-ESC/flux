@@ -45,13 +45,15 @@ const KAMERAS = muster("securityspy/cameras securityspy/image securityspy/stream
 const ZUGANG_LESEN = muster("access/log access/status"), ZUGANG_BEDIENEN = muster("ccu/alarm ccu/sirene urlaub/schalten");
 // Eigenes Konto. Welche Angaben und Sitzungen das sind, prüft auth.ts selbst.
 const KONTO = muster("auth/uebersicht auth/passwort auth/abmelden auth/sitzung/:id");
+// Die eigenen Kacheln. Fremde und die Vorlage schützt routen/oberflaeche.ts. Schlüssel gehören keiner Person, für sie gilt das nicht.
+const KACHELN = muster("overviewtiles tilefolders tileorder kacheln/zuruecksetzen");
 
 // Darf ein angemeldeter Nutzer diese Anfrage stellen? Was nicht ausdrücklich erlaubt ist, bleibt Verwaltern vorbehalten.
 export function darfNutzer(r: Rechte, methode: string, pfad: string): boolean {
   if (r.stufe === "verwalten" || KONTO.test(pfad)) return true;
   if (methode === "GET" || methode === "HEAD") return LESEN.test(pfad) || (KAMERAS.test(pfad) && hat(r, "kameras")) || (STANDORT.test(pfad) && hat(r, "standort")) || (ZUGANG_LESEN.test(pfad) && hat(r, "zugang"));
   if (methode !== "POST") return false;
-  if (HARMLOS.test(pfad)) return true;
+  if (HARMLOS.test(pfad) || (r.nutzer != null && KACHELN.test(pfad))) return true;
   return r.stufe === "bedienen" && (BEDIENEN.test(pfad) || (ZUGANG_BEDIENEN.test(pfad) && hat(r, "zugang")));
 }
 // Bedient diese Anfrage ein Gerät, statt etwas einzustellen?

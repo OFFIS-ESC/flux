@@ -28,6 +28,7 @@
 
 import { starteSysteme } from "./systeme/ausgang.js";
 import { ersetzeConfig, ladeConfig } from "./sauger/auftraege.js";
+import { exportiere as exportiereKacheln, importiere as importiereKacheln } from "./kacheln.js";
 import * as zaehler from "./zaehler.js";
 import { uebernimmAlt } from "./zuordnung.js";
 import * as db from "./db.js";
@@ -55,7 +56,7 @@ export const SECTIONS = [
   { key: "regelgruppen", label: "Regelgruppen" },
   { key: "benachrichtigungen", label: "Benachrichtigungen (ntfy)" },
   { key: "eebus", label: "EEBUS (§14a/§9: Anbindung, WR-Regelung, SteuVE)" },
-  { key: "schnellstart", label: "Schnellstart-Kacheln (Kacheln & Ordner)" },
+  { key: "schnellstart", label: "Kacheln der Gesamtansicht (Vorlage und eigene)" },
   { key: "anomalie", label: "Anomalie-Erkennung (Einstellungen)" },
   { key: "zugangskontrolle", label: "Zugangskontrolle (gültige Tags/PINs)" },
   { key: "zaehler", label: "Zähler (Nummern, Ein- und Ausbau)" },
@@ -208,6 +209,7 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
         overviewTiles: parse(db.getSettingRaw("overviewTiles")),
         tileFolders: parse(db.getSettingRaw("tileFolders")),
         tileOrder: parse(db.getSettingRaw("tileOrder")),
+        personen: exportiereKacheln(), // eigene Kacheln, nach Name des Nutzers
       };
     }
     case "anomalie": {
@@ -404,6 +406,7 @@ function applySection(
         if (data.overviewTiles != null) db.setSettingRaw("overviewTiles", JSON.stringify(data.overviewTiles));
         if (data.tileFolders != null) db.setSettingRaw("tileFolders", JSON.stringify(data.tileFolders));
         if (data.tileOrder != null) db.setSettingRaw("tileOrder", JSON.stringify(data.tileOrder));
+        importiereKacheln(data.personen);
       }
       break;
     }

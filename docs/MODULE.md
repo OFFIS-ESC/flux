@@ -6,7 +6,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Server
 
-`server/src`, 105 Dateien
+`server/src`, 107 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -30,6 +30,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [demo.ts](../server/src/demo.ts) | Demo-Modus (FLUX_DEMO=1): FLUX läuft mit einem erfundenen Beispielhaus, siehe demoHaus.ts. Drei Regeln gelten dabei: 1. Die Datenbank liegt in einem eigenen Wegwerfordner. Vorhandene Daten werden weder gelesen noch verändert. 2. Nichts verlässt den Rechner. |
 | [demoHaus.ts](../server/src/demoHaus.ts) | Beispielhaus für den Demo-Modus: Wetter, Sonne, Verbraucher, Wärmepumpe, Speicher und Elektroauto, vollständig erfunden. Alles hängt nur von der Uhrzeit ab, deshalb passen Verlauf, Livewerte und Vorhersagen zusammen. Keine Datenbank, kein Netzwerk. |
 | [demoSauger.ts](../server/src/demoSauger.ts) | Zwei nachgestellte Saugroboter für den Demo-Modus und die Tests: eine Cloud im Kleinen, die Anmeldung, Geräteliste, Werte, Befehle und Karten so beantwortet wie die des Herstellers. Dazu die Räume des Beispielhauses. |
+| [demoValetudo.ts](../server/src/demoValetudo.ts) | Nachgestellter Saugroboter mit Valetudo für den Demo-Modus und die Tests. Er beantwortet die Anfragen der Schnittstelle /api/v2/robot und reinigt die Räume eines Geschosses im Beispielhaus. |
 | [eebus.ts](../server/src/eebus.ts) | EEBUS-Anbindung (Empfang von Steuerbefehlen einer Steuerbox). |
 | [einspielen.ts](../server/src/einspielen.ts) | Bereitet eine neue Version vor, während die bisherige weiterläuft: laden, prüfen, entpacken, notfalls bauen. Umgeschaltet wird danach vom Starter (starter/starter.mjs), der auch die Daten sichert und bei Problemen zur bisherigen Version zurückkehrt. |
 | [emu.ts](../server/src/emu.ts) | Simulator für die repräsentativen BDEW-Standardlastprofile (gültig ab 2025): H25 = Haushalt, G25 = Gewerbe allgemein, L25 = Landwirtschaft, P25, S25 – jeweils aus der BDEW-Tabelle "Repräsentative Profile", normiert auf 1 Mio kWh Jahresverbrauch. |
@@ -52,6 +53,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [hue.ts](../server/src/hue.ts) | Philips Hue – lokale CLIP-v2-API-Anbindung. |
 | [importexport.ts](../server/src/importexport.ts) | Import/Export der Einstellungsdaten als JSON. |
 | [index.ts](../server/src/index.ts) | Einstiegspunkt des Servers: Zugriffsschutz, API-Routen, Oberfläche und der Start der Dienste. |
+| [kacheln.ts](../server/src/kacheln.ts) | Kacheln der Gesamtansicht, je Person. Es gibt eine gemeinsame Vorlage. Wer nichts geändert hat, sieht sie. Mit der ersten Änderung entsteht eine eigene Kopie, ab dann wirken Änderungen an der Vorlage für diese Person nicht mehr. |
 | [ladeplaner.ts](../server/src/ladeplaner.ts) | Ladeplaner-Backend: loest den Ladeplaner-MILP mit dem bereits in FLUX eingesetzten HiGHS-Solver und haelt die Benutzereinstellungen (Szenarien) in der settings-Tabelle vor. |
 | [ladeplanerCore.ts](../server/src/ladeplanerCore.ts) | Optimierungskern des Ladeplaners (MILP). |
 | [ladevorgaenge.ts](../server/src/ladevorgaenge.ts) | Ladevorgänge zu Hause. evcc führt selbst Buch. Bei einer Wallbox aus Home Assistant leitet FLUX sie aus den Viertelstundenwerten ab, auch für übernommene vergangene Werte. |
@@ -233,16 +235,19 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## server/src/sauger
 
-`server/src/sauger`, 6 Dateien
+`server/src/sauger`, 9 Dateien
 
 | Datei | Aufgabe |
 |---|---|
+| [antrieb.ts](../server/src/sauger/antrieb.ts) | Was jeder Saugroboter können muss, gleich von welchem Hersteller. Seite, Wochenplan, Karte und Statistik arbeiten nur mit dieser Form. Ein weiterer Hersteller braucht eine Klasse wie in dreame.ts oder valetudo.ts und eine Zeile in sauger.ts. |
 | [auftraege.ts](../server/src/sauger/auftraege.ts) | Reinigungsaufträge und Wochenplan der Saugroboter. Aufträge nennen Räume des Hauses. Welcher Roboter fährt, ergibt sich aus der bestätigten Zuordnung seiner Karte, ein Auftrag über zwei Geschosse geht deshalb an zwei Roboter. |
 | [cloud.ts](../server/src/sauger/cloud.ts) | Zugang zur Cloud von Dreame und Mova: Anmeldung, Geräteliste, Messwerte, Befehle, Reinigungsverlauf und Kartendateien. Der Roboter hat keine offene Schnittstelle im Heimnetz, deshalb führt der Weg über den Hersteller. |
+| [dreame.ts](../server/src/sauger/dreame.ts) | Saugroboter von Dreame und Mova über die Cloud des Herstellers. Nummern und Bedeutung der Werte stehen in protokoll.ts. |
 | [karte.ts](../server/src/sauger/karte.ts) | Gespeicherte und laufende Karte eines Saugroboters lesen. Der Roboter zählt in Millimetern, x nach rechts und y nach oben. Aufbau der Dateien nach github.com/Tasshack/dreame-vacuum (MIT, Copyright (c) 2022 Tasshack). |
 | [lage.ts](../server/src/sauger/lage.ts) | Karte des Roboters auf den Grundriss legen. Der Grundriss gilt, die Karte wird gedreht, verschoben und wenn nötig leicht gestreckt. Diese Datei liegt gleichlautend in server/src/sauger und web/src/sauger, test/sauger.test.ts prüft das. |
 | [protokoll.ts](../server/src/sauger/protokoll.ts) | Saugroboter von Dreame und Mova: Nummern der Messwerte und Befehle (MIOT, „siid.piid“) und ihre Bedeutung auf Deutsch. |
 | [sauger.ts](../server/src/sauger/sauger.ts) | Saugroboter abfragen und steuern: Zustand, Karte, Start einer Reinigung, Warteschlange, Wochenplan und Aufzeichnung der Fahrten. |
+| [valetudo.ts](../server/src/sauger/valetudo.ts) | Saugroboter mit Valetudo, der freien Software, die die Cloud des Herstellers ersetzt (valetudo.cloud). FLUX spricht im Heimnetz direkt mit dem Roboter, gleich welcher Marke er ist. Was er kann, nennt er selbst („Capabilities“), danach richtet sich FLUX. |
 
 ## Server: andere Systeme
 
@@ -260,7 +265,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche
 
-`web/src`, 163 Dateien
+`web/src`, 164 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -321,6 +326,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [IconPicker.tsx](../web/src/IconPicker.tsx) | Auswahl eines Symbols für Geräte und Kacheln. |
 | [ImportExportPage.tsx](../web/src/ImportExportPage.tsx) | Einstellungen und Messdaten als Datei sichern und wieder einspielen. |
 | [KachelDialoge.tsx](../web/src/KachelDialoge.tsx) | Dialoge der Übersicht: Kachel hinzufügen und Szenen bearbeiten. |
+| [KachelPersonen.tsx](../web/src/KachelPersonen.tsx) | Leiste beim Anpassen der Kacheln: wessen Kacheln gerade zu sehen sind, zurück zur Vorlage und Übernehmen von anderen. |
 | [KachelTeile.tsx](../web/src/KachelTeile.tsx) | Aufbau aller Kacheln der Übersicht: oben Symbol und Bedienelement, darunter Name und Zustand, zuletzt weitere Werte oder Regler. Ist etwas eingeschaltet, füllt sich das Symbol mit der Farbe der Kachel. |
 | [KameraPage.tsx](../web/src/KameraPage.tsx) | Seite „Kameras“: Livebilder der Kameras. |
 | [KesselBild.tsx](../web/src/KesselBild.tsx) | Linke Hälfte des Detailbilds, wenn keine Wärmepumpe heizt: Gas- oder Ölkessel, Holzkessel, Fernwärmestation oder BHKW. Alle übergeben an denselben Stellen an das Haus: Vorlauf rechts bei y = 232, Rücklauf bei y = 372 (siehe ROHRWEG). |
@@ -453,7 +459,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [Auftraege.tsx](../web/src/sauger/Auftraege.tsx) | Reinigungsaufträge: feste Kombination aus Räumen und Art, zum Starten per Kachel, Regel oder Wochenplan. |
 | [GeschossPlan.tsx](../web/src/sauger/GeschossPlan.tsx) | Ein Geschoss des Hauses mit allem, was die Roboter darin kennen: Sperrzonen, Teppiche, Station, Ort und Weg. Räume und Namen kommen aus dem Grundriss, die Angaben der Roboter werden darauf umgerechnet. |
 | [KartePflege.tsx](../web/src/sauger/KartePflege.tsx) | Karte eines Roboters auf den Grundriss legen, seine Abschnitte den Räumen zuordnen, Sperrzonen und Teppiche bearbeiten. |
-| [RoboterSuche.tsx](../web/src/sauger/RoboterSuche.tsx) | Quelle „Dreame/Mova“: mit den Zugangsdaten nach Robotern suchen und einen davon der Quelle zuweisen. |
+| [RoboterSuche.tsx](../web/src/sauger/RoboterSuche.tsx) | Quelle „Saugroboter“ über die Cloud von Dreame oder Mova: mit den Zugangsdaten nach Robotern suchen und einen davon der Quelle zuweisen. |
 | [Statistik.tsx](../web/src/sauger/Statistik.tsx) | Statistik der Saugroboter: Fläche je Art, Fahrten, Räume, Gesamtwerte und Verschleiß. |
 | [Stufen.tsx](../web/src/sauger/Stufen.tsx) | Ablauf, Saugkraft, Wasser und Durchgänge einer Reinigung. |
 | [Wochenplan.tsx](../web/src/sauger/Wochenplan.tsx) | Wochenplan der Saugroboter. Am Rechner ein Raster, in dem sich Termine ziehen lassen, am Handy eine Liste je Tag. |

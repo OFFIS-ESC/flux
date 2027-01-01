@@ -144,14 +144,14 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `GET /api/anomalie/status` | Anomalie-Erkennung: aktive und quittierte Auffälligkeiten, Detektor-Konfiguration und Verlauf (beendete). |
 | `GET /api/settings/sections` | Verfügbare Einstellungsbereiche. |
 | `GET /api/menu` | Gespeicherte Menüstruktur (frei verschachtelte Gruppen, Reihenfolge, eigene Gruppennamen, Sichtbarkeit). |
-| `GET /api/menu/expanded` | Auf-/Zuklapp-Zustand der Menügruppen (geräteübergreifend). |
+| `GET /api/menu/expanded` | Auf-/Zuklapp-Zustand der Menügruppen, je Nutzer und auf allen Geräten gleich. |
 | `GET /api/ladeplaner/config` | Ladeplaner (Mobilität): gespeicherte Szenarien (Tarife, Abos, Aktionen, Guthaben, Ladebedarfe). |
 | `GET /api/ladeplaner/unterwegs` | Ladevorgänge unterwegs mit Menge und Kosten: aus dem Ladeplaner und von Hand eingetragen. |
 | `GET /api/notify/channels` | Benachrichtigungs-Kanäle (mehrere ntfy-Topics). |
 | `GET /api/notify/triggers` | Katalog aller Benachrichtigungs-Auslöser (Regeln, Anomalien, Übergänge). |
 | `GET /api/notify/routing` | Zuordnung Auslöser → Kanäle. |
 | `GET /api/notify/log` | Die letzten 100 gesendeten und 100 nicht gesendeten Push-Nachrichten mit Kanal und Grund. |
-| `GET /api/tileorder` | Gespeicherte Reihenfolge der sortierbaren Kachel-Bereiche (Drag&Drop). |
+| `GET /api/tileorder` | Reihenfolge der Kacheln des angemeldeten Nutzers. Verwalter lesen mit ?fuer=Kennung oder ?fuer=vorlage andere. |
 | `GET /api/rules` | Automatisierungsregeln. |
 | `GET /api/rule-groups` | Gruppen von Automatisierungsregeln. |
 | `GET /api/rules/running` | Aktuell laufende bzw. scharfe Regeln. |
@@ -192,8 +192,8 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 
 | Adresse | Zweck |
 |---|---|
-| `GET /api/overviewtiles` | Kacheln der Gesamtansicht. |
-| `GET /api/tilefolders` | Ordner der Gesamtansicht. |
+| `GET /api/overviewtiles` | Kacheln der Gesamtansicht des angemeldeten Nutzers, ohne eigene die der Vorlage. Verwalter lesen mit ?fuer=Kennung oder ?fuer=vorlage andere. |
+| `GET /api/tilefolders` | Ordner der Gesamtansicht des angemeldeten Nutzers. |
 | `GET /api/notify` | Ältere Grundeinstellungen der Benachrichtigungen. |
 | `GET /api/trigger/token` | Token, mit dem Regeln von außen gestartet werden. |
 
@@ -332,7 +332,9 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `POST /api/rules/trigger-daily-test` | Täglichen Auslöser testweise anstoßen. |
 | `POST /api/notify` | Benachrichtigungseinstellungen speichern (inkl. thematischer Schalter). |
 | `POST /api/notify/test` | Test-Benachrichtigung senden. |
-| `POST /api/overviewtiles` | Schnellstart-Kacheln der Übersicht speichern (Typ + Ziel je Kachel). |
+| `POST /api/overviewtiles` | Eigene Kacheln speichern (Typ und Ziel je Kachel). Verwalter geben mit fuer einen Nutzer oder die Vorlage an. |
+| `POST /api/kacheln/zuruecksetzen` | Eigene Kacheln verwerfen, danach gilt wieder die Vorlage. |
+| `POST /api/kacheln/uebernehmen` | Kacheln von einem Nutzer (von) für einen anderen oder die Vorlage (fuer) übernehmen, nur für Verwalter. |
 | `POST /api/tilefolders` | Kachel-Ordner der Übersicht speichern (Bündelung/Reihenfolge). |
 
 ## Profile & Wärmepumpe

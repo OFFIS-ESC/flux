@@ -6,6 +6,7 @@
 // github.com/didiervanuffelen/Homey.Mova (MIT, Copyright (c) 2026 Didier) und github.com/Tasshack/dreame-vacuum (MIT, Copyright (c) 2022 Tasshack).
 import { createHash } from "node:crypto";
 import { APP_VERSION } from "../version.js";
+import { NichtErreichbar } from "./antrieb.js";
 
 export type Marke = "mova" | "dreame";
 export interface Konto { marke: Marke; region: string; nutzer: string; passwort: string }
@@ -17,8 +18,6 @@ const CLIENT = "Basic ZHJlYW1lX2FwcHYxOkFQXmR2QHpAU1FZVnhOODg=", SALZ = "RAylYC%
 
 // Fehler bei der Anmeldung. Danach ruht der Zugang eine Weile, damit der Hersteller das Konto nicht sperrt.
 export class Anmeldefehler extends Error {}
-// Der Roboter selbst antwortet nicht, obwohl die Cloud erreichbar ist.
-export class NichtErreichbar extends Error {}
 
 export class Cloud {
   private token = ""; private erneuern = ""; private bis = 0; private uid = ""; private nr = Math.floor(Date.now() / 1000) % 100000; private gesperrtBis = 0; private grund = ""; private laufend: Promise<void> | null = null;

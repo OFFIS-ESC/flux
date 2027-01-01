@@ -219,7 +219,7 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
   }
 
   if (src.role === "sauger") {
-    // Saugroboter über die Cloud von Dreame oder Mova.
+    // Saugroboter, gleich welcher Anbindung.
     const st = await pollSauger(src), display: SourceReadResult["display"] = [{ label: "Zustand", value: st.text, unit: "" }];
     if (st.akku != null) display.push({ label: "Akku", value: st.akku, unit: "%" });
     if (st.m2 != null) display.push({ label: "Fläche", value: st.m2, unit: "m²" });

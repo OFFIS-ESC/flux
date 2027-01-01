@@ -12,6 +12,7 @@ import express, { type NextFunction, type Request, type Response, type Router } 
 import { ALS_APP, DEMO } from "./config.js";
 import * as db from "./db.js";
 import { ausSeitenleiste } from "./homeassistant/app.js";
+import { aendereAblage, ablage, hatEigene, vergissPerson } from "./kacheln.js";
 import { passwortHash, passwortStimmt, STARTPASSWORT } from "./passwort.js";
 import { darfNutzer, EXTRAS, istBedienung, rechteVon, setzeRechte, VOLL, type Extra, type Rechte, type Stufe } from "./rechte.js";
 
@@ -212,7 +213,7 @@ export function authVerwaltung(): Router {
     const dieses = sitzungVon(req)?.id, n = ich(req), voll = rechteVon(req).stufe === "verwalten", namen = new Map(nutzer().map((x) => [x.id, x.name]));
     res.json({ ok: true, aktiv: schutzAktiv(), start: startpasswortGilt(), ich: n ? { id: n.id, name: n.name, stufe: n.stufe } : null,
       sitzungen: sitzungen().filter((s) => voll || s.nutzer === n?.id).map(({ hash: _h, nutzer: x, ...s }) => ({ ...s, wer: namen.get(x ?? "") ?? "", dieses: s.id === dieses })),
-      ...(voll ? { nutzer: schutzAktiv() ? nutzer().map(({ hash: _h, ...x }) => x) : [], schluessel: lies<Schluessel>(K.schluessel).map(({ hash: _h, ...s }) => s) } : { nutzer: [], schluessel: [] }) });
+      ...(voll ? { nutzer: schutzAktiv() ? nutzer().map(({ hash: _h, ...x }) => { const s = sitzungen().filter((y) => y.nutzer === x.id); return { ...x, geraete: s.length, zuletzt: s.map((y) => y.zuletzt).sort().pop() ?? null, kacheln: hatEigene(x.id) }; }) : [], schluessel: lies<Schluessel>(K.schluessel).map(({ hash: _h, ...s }) => s) } : { nutzer: [], schluessel: [] }) });
   });
   // Eigenes Passwort. Ist der Schutz noch aus, schaltet das erste Passwort ihn ein.
   r.post("/api/auth/passwort", async (req, res) => {
@@ -244,7 +245,8 @@ export function authVerwaltung(): Router {
     const a = angaben(req.body), l = nutzer(), nein = (t: string) => void res.status(400).json({ ok: false, error: t });
     if (!schutzAktiv() || startpasswortGilt()) return nein("Lege zuerst ein eigenes Passwort fest."); if (!a.name) return nein("Gib einen Namen ein."); if (!a.stufe) return nein("Wähle eine Stufe.");
     if (l.some((n) => gleich(n.name, a.name!))) return nein("Diesen Namen gibt es schon."); if (zuKurz(req.body?.passwort)) return nein(KURZ);
-    schreibNutzer([...l, { id: neueId(), name: a.name, hash: await passwortHash(req.body.passwort), stufe: a.stufe, extras: a.extras ?? [], erstellt: new Date().toISOString() }]);
+    const id = neueId(), wie = String(req.body?.kachelnWie ?? ""); schreibNutzer([...l, { id, name: a.name, hash: await passwortHash(req.body.passwort), stufe: a.stufe, extras: a.extras ?? [], erstellt: new Date().toISOString() }]);
+    if (l.some((n) => n.id === wie)) aendereAblage(id, structuredClone(ablage(wie))); // sonst gilt die Vorlage
     db.addLog(db.LOG_LEVELS.info, "zugriff", `Nutzer angelegt: ${a.name} (${a.stufe}), von ${rechteVon(req).name}`); res.json({ ok: true });
   });
   r.post("/api/auth/nutzer/:id", nurVerwalter, async (req, res) => {
@@ -261,7 +263,7 @@ export function authVerwaltung(): Router {
     const l = nutzer(), n = l.find((x) => x.id === req.params.id); if (!n) { res.status(404).json({ ok: false, error: "Diesen Nutzer gibt es nicht mehr." }); return; }
     if (n.id === ich(req)?.id) { res.status(400).json({ ok: false, error: "Dich selbst kannst du nicht löschen." }); return; }
     const rest = l.filter((x) => x !== n); if (!rest.some((x) => x.stufe === "verwalten")) { res.status(400).json({ ok: false, error: "Es muss mindestens einen Verwalter geben." }); return; }
-    trenne(sitzungenVon(n.id)); schreibNutzer(rest); db.addLog(db.LOG_LEVELS.info, "zugriff", `Nutzer gelöscht: ${n.name}, von ${rechteVon(req).name}`); res.json({ ok: true });
+    trenne(sitzungenVon(n.id)); schreibNutzer(rest); vergissPerson(n.id); db.addLog(db.LOG_LEVELS.info, "zugriff", `Nutzer gelöscht: ${n.name}, von ${rechteVon(req).name}`); res.json({ ok: true });
   });
   // Wer hat was bedient? Aus dem Protokoll, die neuesten zuerst.
   r.get("/api/auth/verlauf", nurVerwalter, (_req, res) => res.json({ ok: true, eintraege: db.getLogs(0, 5000).filter((l) => l.source === "bedienung").slice(0, 100).map((l) => ({ ts: l.ts, text: l.msg })) }));

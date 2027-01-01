@@ -250,14 +250,14 @@ export function HilfeApiPage() {
           { path: "/api/anomalie/status", desc: "Anomalie-Erkennung: aktive und quittierte Auffälligkeiten, Detektor-Konfiguration und Verlauf (beendete)." },
           { path: "/api/settings/sections", desc: "Verfügbare Einstellungsbereiche." },
           { path: "/api/menu", desc: "Gespeicherte Menüstruktur (frei verschachtelte Gruppen, Reihenfolge, eigene Gruppennamen, Sichtbarkeit)." },
-          { path: "/api/menu/expanded", desc: "Auf-/Zuklapp-Zustand der Menügruppen (geräteübergreifend)." },
+          { path: "/api/menu/expanded", desc: "Auf-/Zuklapp-Zustand der Menügruppen, je Nutzer und auf allen Geräten gleich." },
           { path: "/api/ladeplaner/config", desc: "Ladeplaner (Mobilität): gespeicherte Szenarien (Tarife, Abos, Aktionen, Guthaben, Ladebedarfe)." },
           { path: "/api/ladeplaner/unterwegs", desc: "Ladevorgänge unterwegs mit Menge und Kosten: aus dem Ladeplaner und von Hand eingetragen." },
           { path: "/api/notify/channels", desc: "Benachrichtigungs-Kanäle (mehrere ntfy-Topics)." },
           { path: "/api/notify/triggers", desc: "Katalog aller Benachrichtigungs-Auslöser (Regeln, Anomalien, Übergänge)." },
           { path: "/api/notify/routing", desc: "Zuordnung Auslöser → Kanäle." },
           { path: "/api/notify/log", desc: "Die letzten 100 gesendeten und 100 nicht gesendeten Push-Nachrichten mit Kanal und Grund." },
-          { path: "/api/tileorder", desc: "Gespeicherte Reihenfolge der sortierbaren Kachel-Bereiche (Drag&Drop)." },
+          { path: "/api/tileorder", desc: "Reihenfolge der Kacheln des angemeldeten Nutzers. Verwalter lesen mit ?fuer=Kennung oder ?fuer=vorlage andere." },
           { path: "/api/rules", desc: "Automatisierungsregeln." },
           { path: "/api/rule-groups", desc: "Gruppen von Automatisierungsregeln." },
           { path: "/api/rules/running", desc: "Aktuell laufende bzw. scharfe Regeln." },
@@ -313,8 +313,8 @@ export function HilfeApiPage() {
         eps={[
           { path: "/api/wetter/tag", params: "tag=YYYY-MM-DD", sample: `/api/wetter/tag?tag=${d}`, desc: "Gespeicherte Wetterdaten eines Tages je Stunde." },
           { path: "/api/co2/tag", params: "date=YYYY-MM-DD", sample: `/api/co2/tag?date=${d}`, desc: "CO₂-Werte eines Tages." },
-          { path: "/api/overviewtiles", desc: "Kacheln der Gesamtansicht." },
-          { path: "/api/tilefolders", desc: "Ordner der Gesamtansicht." },
+          { path: "/api/overviewtiles", desc: "Kacheln der Gesamtansicht des angemeldeten Nutzers, ohne eigene die der Vorlage. Verwalter lesen mit ?fuer=Kennung oder ?fuer=vorlage andere." },
+          { path: "/api/tilefolders", desc: "Ordner der Gesamtansicht des angemeldeten Nutzers." },
           { path: "/api/notify", desc: "Ältere Grundeinstellungen der Benachrichtigungen." },
           { path: "/api/trigger/token", desc: "Token, mit dem Regeln von außen gestartet werden." },
         ]}
@@ -463,7 +463,9 @@ export function HilfeApiPage() {
           { method: "POST", path: "/api/rules/trigger-daily-test", desc: "Täglichen Auslöser testweise anstoßen." },
           { method: "POST", path: "/api/notify", desc: "Benachrichtigungseinstellungen speichern (inkl. thematischer Schalter)." },
           { method: "POST", path: "/api/notify/test", desc: "Test-Benachrichtigung senden." },
-          { method: "POST", path: "/api/overviewtiles", desc: "Schnellstart-Kacheln der Übersicht speichern (Typ + Ziel je Kachel)." },
+          { method: "POST", path: "/api/overviewtiles", desc: "Eigene Kacheln speichern (Typ und Ziel je Kachel). Verwalter geben mit fuer einen Nutzer oder die Vorlage an." },
+          { method: "POST", path: "/api/kacheln/zuruecksetzen", desc: "Eigene Kacheln verwerfen, danach gilt wieder die Vorlage." },
+          { method: "POST", path: "/api/kacheln/uebernehmen", desc: "Kacheln von einem Nutzer (von) für einen anderen oder die Vorlage (fuer) übernehmen, nur für Verwalter." },
           { method: "POST", path: "/api/tilefolders", desc: "Kachel-Ordner der Übersicht speichern (Bündelung/Reihenfolge)." },
         ]}
       />

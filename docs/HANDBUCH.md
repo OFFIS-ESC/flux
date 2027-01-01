@@ -459,7 +459,7 @@ Für Preise, Wetter und Prognosen ruft FLUX diese Dienste ab:
 | OpenStreetMap | Karten und Adresssuche, vom Browser aus | gezeigter Ausschnitt, gesuchte Adresse |
 | ntfy | Push-Nachrichten, wenn eingerichtet | Text der Nachricht |
 | Tankerkönig, ENTSO-E, Pleos | Spritpreise, CO₂, Fahrzeugdaten, wenn eingerichtet | dein Zugangsschlüssel |
-| Dreame oder Mova | Saugroboter, wenn eingerichtet | Zugang zu deinem Konto, Befehle an den Roboter |
+| Dreame oder Mova | Saugroboter dieser Marken, wenn eingerichtet. Mit Valetudo bleibt alles im Heimnetz | Zugang zu deinem Konto, Befehle an den Roboter |
 | Marstek | einmalige Anmeldung eines nachgebildeten CT002 oder CT003 | Zugang zu deinem Marstek-Konto |
 
 ## Umgebungsvariablen
@@ -502,14 +502,24 @@ sie sich schalten.
 *Wer hat was geschaltet?* zeigt die letzten Schaltvorgänge. Hat jemand sein Passwort vergessen, setzt ein Verwalter ein
 neues. Nutzer sind in den exportierten Einstellungen nicht enthalten.
 
-### Saugroboter (Dreame, Mova)
+Jeder Nutzer stellt sich seine Übersicht selbst zusammen, siehe [Kacheln der Gesamtansicht](#kacheln-der-gesamtansicht). In der
+Liste der Nutzer steht, wer eigene Kacheln hat und wann jemand zuletzt angemeldet war. *Kacheln* öffnet die Übersicht so, dass
+du sie für diese Person einrichtest. Beim Anlegen kannst du die Kacheln eines anderen Nutzers als Anfang wählen.
 
-Die Seite „Saugroboter“ erscheint mit der ersten Quelle „Saugroboter (Dreame/Mova)“. Je Roboter gibt es eine
-Quelle, mehrere dürfen dasselbe Konto nutzen.
+### Saugroboter
 
-- **Anbindung:** über die Cloud des Herstellers, im Heimnetz bieten die Geräte keine Schnittstelle. E-Mail und
+Die Seite „Saugroboter“ erscheint mit der ersten Quelle „Saugroboter“. Je Roboter gibt es eine
+Quelle. Roboter verschiedener Hersteller teilen sich Seite, Karten, Aufträge, Wochenplan und Statistik.
+
+- **Mova und Dreame:** Anbindung über die Cloud des Herstellers, im Heimnetz bieten die Geräte keine Schnittstelle. E-Mail und
   Passwort sind die der App MOVAhome oder Dreamehome. Lehnt der Hersteller die Anmeldung ab, wartet FLUX
   30 Minuten, damit das Konto nicht gesperrt wird. Nach geänderten Zugangsdaten versucht FLUX es sofort.
+- **Valetudo:** für Roboter mit der freien Software [Valetudo](https://valetudo.cloud), gleich welcher Marke. Es genügt die
+  Adresse, unter der Valetudo im Browser erscheint, dazu Benutzer und Passwort, falls dort eingerichtet. Teile die Karte vorher
+  in Valetudo in Räume auf. Teppiche von Hand gibt es dort nicht, frühere Fahrten ebenso wenig. Ob eine Fahrt vollständig war,
+  meldet Valetudo nicht.
+- **Unterschiede:** FLUX fragt jeden Roboter, was er kann. Was keiner kann, steht nicht zur Auswahl. Kann in einem Raum nur einer
+  von mehreren wischen, bekommt er ihn. Kann der zuständige Roboter nicht wischen, saugt er bei „Beides“ nur, und FLUX sagt es dazu.
 - **Räume:** Namen und Umrisse kommen aus dem Grundriss. Unter „Karte“ liegt die Karte des Roboters darüber. FLUX
   sucht Geschoss, Drehung und Lage und schlägt die Räume vor. Ohne gespeicherte Zuordnung fährt kein Roboter in
   einen Raum. Umfasst ein Abschnitt der Karte mehrere Räume, reinigt der Roboter sie immer zusammen.
@@ -520,12 +530,12 @@ Quelle, mehrere dürfen dasselbe Konto nutzen.
 - **Wochenplan:** FLUX führt ihn selbst und startet die Roboter zur Uhrzeit. War FLUX gerade aus, holt es einen
   Termin bis zu 15 Minuten später nach. Ist der Roboter beschäftigt, fährt er danach, höchstens drei Stunden später.
   Einzelne Tage lassen sich aussetzen, im Urlaubsmodus ruht der Plan auf Wunsch. Zeitpläne in der App des
-  Herstellers sollten aus sein.
+  Herstellers oder in Valetudo sollten aus sein.
 - **Sperrzonen und Teppiche:** FLUX zeigt sie im Grundriss und überträgt Änderungen in die Karte des Roboters.
 - **Statistik:** Fläche gesaugt und gewischt, Fahrten, Räume, Verschleiß. Fahrten vor FLUX stammen aus dem Verlauf
   des Herstellers, dort fehlt die Art.
 
-FLUX fragt ruhende Roboter einmal je Minute ab, fahrende alle 15 Sekunden. Ort und Weg holt es nur, solange die
+FLUX fragt ruhende Roboter in der Cloud einmal je Minute ab, alle anderen alle 15 Sekunden. Ort und Weg holt es nur, solange die
 Seite offen ist.
 
 ### Urlaubsmodus
@@ -1126,6 +1136,14 @@ werden dabei nur einmal je Offline-Phase vermerkt und fluten das Protokoll nicht
 ### Kacheln der Gesamtansicht
 
 Jede Kachel und jeder Ordner gehört auf die linke oder rechte Seite der Stromflüsse. Was in einem Ordner liegt, steht auf dessen Seite.
+
+- **Eigene Kacheln:** Jeder Nutzer hat seine eigenen, auch wer nur ansehen darf. Wer noch nichts geändert hat, sieht die Vorlage für
+  alle. Mit der ersten Änderung entsteht daraus eine eigene Kopie, *Zurück zur Vorlage* verwirft sie.
+- **Für andere einrichten:** Verwalter wählen beim Anpassen oben, wessen Kacheln sie bearbeiten: die eigenen, die Vorlage oder die eines
+  anderen Nutzers. Dort lassen sich auch die Kacheln von jemandem übernehmen.
+- **Rechte:** Eine Kachel gibt niemandem mehr Rechte. Schalten kann nur, wer das Gerät auch sonst bedienen darf.
+- **Ein Nutzer, keine Anmeldung, Seitenleiste von Home Assistant:** Hier gilt immer die Vorlage.
+- **Sicherung:** Der Export enthält Vorlage und eigene Kacheln. Beim Import ordnet FLUX sie Nutzern mit demselben Namen zu.
 
 - **Handy:** Zuerst erscheint die Grafik. Ein Wisch führt zur linken oder rechten Seite, ein Tipp auf „Übersicht“ zurück in die Mitte.
 - **Rechner:** Die Kacheln stehen links und rechts neben der Grafik, sobald das Fenster dafür breit genug ist (etwa 1360 Pixel), sonst darunter.

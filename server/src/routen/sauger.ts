@@ -7,7 +7,8 @@ import { Router } from "express";
 import * as db from "../db.js";
 import { aendereConfig, hausRaeume, ladeConfig, liesAuswahl, liesZuordnung, naechster } from "../sauger/auftraege.js";
 import { proben, suche, vorschlag } from "../sauger/lage.js";
-import { alleSauger, befehl, karteVon, listeGeraete, pollSauger, reinige, rohKarte, speichereZonen, speichereZuordnung } from "../sauger/sauger.js";
+import { alleSauger, befehl, karteVon, pollSauger, reinige, rohKarte, speichereZonen, speichereZuordnung } from "../sauger/sauger.js";
+import { listeGeraete } from "../sauger/dreame.js";
 import { getSources } from "../poller.js";
 import type { SourceConfig } from "../sources.js";
 

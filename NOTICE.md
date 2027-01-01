@@ -128,4 +128,6 @@ Beide stehen unter der MIT-Lizenz / Both are released under the MIT License:
 > CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 > IN THE SOFTWARE.
 
-FLUX ist mit Dreame und Mova nicht verbunden. / FLUX is not affiliated with Dreame or Mova.
+Die Anbindung von Valetudo nutzt dessen offene Schnittstelle, ohne übernommenen Quelltext. / The Valetudo integration uses its open API, no source code was copied.
+
+FLUX ist mit Dreame, Mova und Valetudo nicht verbunden. / FLUX is not affiliated with Dreame, Mova or Valetudo.

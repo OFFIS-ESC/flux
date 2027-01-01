@@ -19,7 +19,7 @@ export interface Termin { id: string; tag: number; zeit: string; auftrag: string
 export interface Raum { id: string; name: string; geschoss: string; punkte: Punkt[] | null; kalt: boolean }
 export interface Robo {
   id: string; label: string; modell: string; lage: "reinigt" | "pausiert" | "rueckweg" | "station" | "bereit" | "fehler" | "offline" | "unbekannt"; text: string; fehler: string | null; hinweis: string | null; akku: number | null; laedt: boolean; art: Art | null; m2: number | null; minuten: number | null;
-  auftrag: string | null; raeume: string[]; wartet: string[]; genial: boolean; gesamt: { m2: number | null; minuten: number | null; fahrten: number | null }; verschleiss: Record<string, number>;
+  auftrag: string | null; raeume: string[]; wartet: string[]; genial: boolean; gesamt: { m2: number | null; minuten: number | null; fahrten: number | null }; verschleiss: Record<string, number>; kann: { arten: Art[]; mal: number; zonen: boolean; teppiche: boolean; app: string };
   karte: null | { id: number; passt: boolean; bereit: boolean }; karteFehler: string | null; geschoss: string | null; erreicht: string[]; gruppen: string[][];
 }
 export interface Stand { sauger: Robo[]; raeume: Raum[]; letzte: Record<string, string>; auftraege: Auftrag[]; plan: Termin[]; imUrlaub: boolean; naechster: { am: number; auftrag: string } | null }
@@ -36,6 +36,10 @@ export const geschossName = (g: string, kurz = false): string => (GESCHOSS[g] ??
 export const aktiv = (r: Robo): boolean => r.lage === "reinigt" || r.lage === "pausiert";
 // Vor wie vielen Tagen war das? Kurz, für Karte und Listen.
 export function vorTagen(t: string | undefined): string { if (!t) return ""; const d = new Date(t), n = Math.round((new Date().setHours(12, 0, 0, 0) - new Date(d).setHours(12, 0, 0, 0)) / 86400_000); return n <= 0 ? "heute" : n === 1 ? "gestern" : n < 100 ? `vor ${n} Tagen` : ""; }
+// Was die Roboter im Haus zusammen können. Danach richtet sich, was zur Auswahl steht.
+export function kannHaus(l: Robo[]) { const wischt = l.some((r) => r.kann.arten.some((a) => a !== "saugen")), arten = ARTEN.filter(({ v }) => v === "saugen" || (wischt && (v === "beides" || l.some((r) => r.kann.arten.includes("wischen"))))), je = (a: Art) => l.some((r) => r.kann.arten.includes(a)); return { arten, wischt, mal: Math.max(1, ...l.map((r) => r.kann.mal)), ablauf: je("beides") && je("nacheinander") }; }
+// Wo man außerhalb von FLUX etwas an den Robotern einstellt, ohne Doppeltes: „in der App des Herstellers“, „in Valetudo“.
+export const ausserhalb = (l: Robo[]): string => [...new Set(l.map((r) => r.kann.app))].join(" und ") || "in der App des Herstellers";
 // Was ein Auftrag tut, in einer Zeile.
 export const auftragText = (a: Auswahl, raeume: Raum[]): string => { const n = a.raeume.map((id) => raeume.find((r) => r.id === id)?.name ?? "gelöschter Raum"); return `${ARTNAME[a.art]}, ${n.length > 3 ? `${n.length} Räume` : n.join(", ")}`; };
 // Kennung für neue Aufträge und Termine.

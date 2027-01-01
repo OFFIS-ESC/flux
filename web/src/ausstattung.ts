@@ -42,7 +42,7 @@ export const SEITEN: Record<string, { da: (a: Ausstattung) => boolean; wann: str
   waermebilanz: { da: (a) => a.waerme, wann: "mit einer Heizung" }, heizlast: { da: (a) => a.raeume, wann: "sobald unter „Gebäude & Anlagen“ Räume eingetragen sind" }, brennstofftarif: { da: (a) => a.brennstoff, wann: "mit einem Brennstoffzähler" },
   elektroauto: { da: (a) => a.wallbox || a.fahrzeug, wann: "mit einer Wallbox oder einem Elektroauto" }, spritpreise: { da: (a) => a.sprit, wann: "mit einer Quelle „Spritpreise“" }, ladeplaner: { da: (a) => a.fahrzeug, wann: "mit einer Wallbox oder einem Elektroauto" },
   warmwasser: { da: (a) => a.warmwasser, wann: "mit einem Warmwasserspeicher oder Warmwassererzeuger" }, wasserverbrauch: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" }, wassertarif: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" },
-  saugroboter: { da: (a) => a.sauger, wann: "mit einer Quelle „Dreame/Mova“" },
+  saugroboter: { da: (a) => a.sauger, wann: "mit einer Quelle „Saugroboter“" },
   kameras: { da: (a) => a.kameras, wann: "mit SecuritySpy" }, zugangskontrolle: { da: (a) => a.zutritt, wann: "mit einem Kartenleser" }, urlaub: { da: (a) => !a.leer, wann: "sobald eine Quelle eingerichtet ist" },
   eebus: { da: (a) => a.steuerbar || a.pv, wann: "mit PV-Anlage, Speicher, Wallbox oder Wärmepumpe" },
   lastprofile: { da: (a) => a.simuliert, wann: "mit einem simulierten Netzanschluss" },

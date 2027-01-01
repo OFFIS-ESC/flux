@@ -2,7 +2,7 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 // Wiederverwendbare Drag&Drop-Sortierung für Kachel-Raster.
 //
-// - Die Reihenfolge wird serverseitig je "bereich" gespeichert (/api/tileorder).
+// - Die Reihenfolge wird serverseitig je Person und "bereich" gespeichert (/api/tileorder).
 // - Die Position ist an das bestehende CSS-Grid gebunden (kein freies Platzieren);
 //   nur die Reihenfolge der Elemente ändert sich. Eine Zeile muss nicht voll sein.
 // - Neue, noch unbekannte Kachel-IDs werden robust ans Ende gehängt; entfallene
@@ -15,7 +15,6 @@
 import { befehl } from "./wpSteuerung";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { darf } from "./rechte";
 
 export interface SortableItem {
   id: string;
@@ -48,7 +47,22 @@ let orderCache: OrderMap | null = (() => {
 })();
 let orderPromise: Promise<OrderMap | null> | null = null;
 let orderGeladenAm = 0;
+// Wessen Kacheln gerade bearbeitet werden. Leer heißt: die eigenen.
+let fuer = "";
+const NEU = "fluxTileOrderNeu";
+// Nutzer oder Vorlage, deren Kacheln gerade zu sehen sind.
+export const kachelFuer = (): string => fuer;
+// Kacheln einer anderen Person oder der Vorlage bearbeiten, nur für Verwalter. Mit "" zurück zu den eigenen.
+export function setzeKachelFuer(f: string): void { fuer = f; vergissOrder(); }
+// Reihenfolge neu vom Server holen, zum Beispiel nach einem Wechsel des Nutzers.
+export function vergissOrder(): void { orderCache = null; orderPromise = null; window.dispatchEvent(new Event(NEU)); }
+// Angabe für Anfragen an den Server, als Teil der Adresse.
+export const fuerAdresse = (): string => (fuer ? `?fuer=${encodeURIComponent(fuer)}` : "");
+// Dieselbe Angabe für den Inhalt einer Anfrage.
+export const fuerInhalt = (): { fuer?: string } => (fuer ? { fuer } : {});
+window.addEventListener("fluxabgemeldet", () => setzeKachelFuer(""));
 function merkeOrder(): void {
+  if (fuer) return; // im Browser liegen nur die eigenen
   try { localStorage.setItem(LS_KEY, JSON.stringify(orderCache ?? {})); } catch { /* ignore */ }
 }
 function ladeOrder(): Promise<OrderMap | null> {
@@ -56,10 +70,11 @@ function ladeOrder(): Promise<OrderMap | null> {
   // denselben Abruf.
   if (!orderPromise || Date.now() - orderGeladenAm > 30000) {
     orderGeladenAm = Date.now();
-    orderPromise = fetch("api/tileorder")
+    const wer = fuer;
+    orderPromise = fetch(`api/tileorder${fuerAdresse()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.order && typeof d.order === "object") { orderCache = d.order as OrderMap; merkeOrder(); }
+        if (wer === fuer && d?.order && typeof d.order === "object") { orderCache = d.order as OrderMap; merkeOrder(); }
         return orderCache;
       })
       .catch(() => orderCache);
@@ -72,7 +87,6 @@ function ladeOrder(): Promise<OrderMap | null> {
 export function useTileOrder(bereich: string): {
   order: string[] | undefined;
   save: (ids: string[]) => void;
-  reset: () => void;
 } {
   const ausCache = (): string[] | undefined => {
     const o = orderCache?.[bereich];
@@ -83,8 +97,9 @@ export function useTileOrder(bereich: string): {
   useEffect(() => {
     let ok = true;
     setOrder(ausCache());
-    ladeOrder().then(() => { if (ok) setOrder(ausCache()); });
-    return () => { ok = false; };
+    const lade = () => void ladeOrder().then(() => { if (ok) setOrder(ausCache()); });
+    lade(); window.addEventListener(NEU, lade);
+    return () => { ok = false; window.removeEventListener(NEU, lade); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bereich]);
 
@@ -94,16 +109,10 @@ export function useTileOrder(bereich: string): {
     setOrder(ids);
     orderCache = { ...(orderCache ?? {}), [bereich]: ids };
     merkeOrder();
-    void befehl("api/tileorder", { bereich, ids }, "Reihenfolge nicht gespeichert");
+    void befehl("api/tileorder", { bereich, ids, ...fuerInhalt() }, "Reihenfolge nicht gespeichert");
   }, [bereich]);
 
-  const reset = useCallback(() => {
-    setOrder(undefined);
-    if (orderCache) { const { [bereich]: _weg, ...rest } = orderCache; orderCache = rest; merkeOrder(); }
-    void befehl(`api/tileorder?bereich=${encodeURIComponent(bereich)}`, undefined, "Reihenfolge nicht zurückgesetzt", "DELETE");
-  }, [bereich]);
-
-  return { order, save, reset };
+  return { order, save };
 }
 
 export function SortableGrid({
@@ -116,7 +125,7 @@ export function SortableGrid({
   sortMode?: boolean;
 }) {
   const { order, save } = useTileOrder(bereich);
-  const aktiv = !!sortMode && !disabled && darf("verwalten");
+  const aktiv = !!sortMode && !disabled;
   // Lokale Reihenfolge der IDs (für flüssiges Ziehen ohne Server-Roundtrip).
   // Startwert direkt aus der (ggf. schon bekannten) Reihenfolge, damit der erste
   // Bildaufbau nicht erst in Standard-Reihenfolge erscheint.

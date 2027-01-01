@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+
+// Nachgestellter Saugroboter mit Valetudo für den Demo-Modus und die Tests. Er beantwortet die Anfragen der Schnittstelle
+// /api/v2/robot und reinigt die Räume eines Geschosses im Beispielhaus.
+import { flaecheVon, innen, rahmen, type Punkt } from "./anlage/grundriss.js";
+import { DEMO_RAEUME } from "./demoSauger.js";
+import { zumRoboter, type Passung } from "./sauger/lage.js";
+
+const TEMPO = 1.1, MITTE = 2560, PX = 5; // m² je Minute, Mitte der Karte und Raster in cm
+// Ein Roboter im Speicher. `antworte` nimmt Anfragen wie die des Geräts entgegen.
+export class ValetudoRobo {
+  befehle: Array<{ pfad: string; body: any }> = []; status = "docked"; flag = "none"; dock = "idle"; akku = 100; laedt = false; fehler: string | null = null; weg = 0; ziel = 0; seit = 0; pause = 0; wahl: number[] = []; aus = false; zugang: string | null = null;
+  stufen: Record<string, string> = { fan_speed: "medium", water_grade: "medium", operation_mode: "vacuum_and_mop" }; zonen: { virtualWalls: any[]; restrictedZones: any[] } = { virtualWalls: [], restrictedZones: [] }; verbrauch: Record<string, number> = { "brush/main": 7200, "brush/side_right": 3000, "filter/main": 6300, "cleaning/sensor": 300 };
+  raeume: typeof DEMO_RAEUME; private ebene: any[] | null = null;
+  constructor(readonly host: string, geschoss: "eg" | "og1", readonly lage: Passung, readonly kann = { wischt: true, mal: 2 }) { this.raeume = DEMO_RAEUME.filter((r) => r.geschoss === geschoss); const z = (x0: number, y0: number, x1: number, y1: number, type: string) => { const [pA, pB, pC, pD] = ([[x0, y0], [x1, y0], [x1, y1], [x0, y1]] as Punkt[]).map((q) => { const [x, y] = this.cm(q); return { x, y }; }); return { type, points: { pA, pB, pC, pD } }; }; if (geschoss === "og1") this.zonen.restrictedZones = [z(0.2, 3.4, 1.2, 4.2, "regular"), ...(kann.wischt ? [z(6.2, 6, 8.6, 7.6, "mop")] : [])]; }
+  // Punkt im Plan in die Zentimeter des Roboters, y zeigt dort nach unten.
+  cm(q: Punkt): [number, number] { const [x, y] = zumRoboter(this.lage, q); return [Math.round(x / 10 + MITTE), Math.round(MITTE - y / 10)]; }
+  private rechne(): void { if (this.status !== "cleaning") return; this.weg = Math.min(this.ziel, ((Date.now() - this.seit) / 60_000) * TEMPO); this.akku = Math.max(20, Math.round(100 - this.weg * 0.6)); if (this.weg >= this.ziel) { this.status = "docked"; this.laedt = true; } }
+  private attribute(): any[] {
+    return [{ __class: "StatusStateAttribute", metaData: {}, value: this.status, flag: this.flag, error: this.fehler ? { __class: "ValetudoRobotError", message: this.fehler, subsystem: "motor" } : undefined }, { __class: "BatteryStateAttribute", metaData: {}, level: this.akku, flag: this.laedt ? "charging" : this.akku === 100 ? "charged" : "none" }, { __class: "DockStatusStateAttribute", metaData: {}, value: this.dock }, { __class: "AttachmentStateAttribute", metaData: {}, type: "mop", attached: this.kann.wischt },
+      ...Object.entries(this.stufen).filter(([t]) => this.kann.wischt || t === "fan_speed").map(([type, value]) => ({ __class: "PresetSelectionStateAttribute", metaData: {}, type, value }))];
+  }
+  private bahn(): Punkt[] { const l: Punkt[] = []; for (const n of this.wahl) { const f = rahmen([this.raeume[n - 1].punkte])!; let hin = true; for (let y = f.y + 0.2; y < f.y + f.h; y += 0.25) { const z = [f.x + 0.2, f.x + f.b - 0.2].map((x): Punkt => [x, y]); l.push(...(hin ? z : z.reverse())); hin = !hin; } } return l; }
+  private karte(): any {
+    this.ebene ??= this.raeume.map((r, i) => {
+      const um = r.punkte.map((q): Punkt => this.cm(q)), f = rahmen([um])!, p: number[] = [];
+      for (let y = Math.floor(f.y / PX); y <= (f.y + f.h) / PX; y++) { let ab = -1; for (let x = Math.floor(f.x / PX); x <= (f.x + f.b) / PX + 1; x++) { const da = innen([(x + 0.5) * PX, (y + 0.5) * PX], um); if (da && ab < 0) ab = x; if (!da && ab >= 0) { p.push(ab, y, x - ab); ab = -1; } } }
+      return { __class: "MapLayer", type: "segment", metaData: { segmentId: String(i + 1), active: false, source: "regular", name: i ? undefined : "Living Room", area: Math.round(flaecheVon(r.punkte) * 1e4) }, pixels: [], compressedPixels: p };
+    });
+    const punkt = (type: string, q: Punkt, angle = 0) => ({ __class: "PointMapEntity", metaData: { angle }, points: this.cm(q), type }), start: Punkt = [this.raeume[0].punkte[0][0] + 0.4, this.raeume[0].punkte[0][1] + 0.4], alle = this.bahn(), weg = this.status === "cleaning" || this.status === "paused" ? alle.slice(0, Math.max(2, Math.round((alle.length * this.weg) / (this.ziel || 1)))) : [];
+    return { __class: "ValetudoMap", metaData: { version: 2 }, size: { x: MITTE * 2, y: MITTE * 2 }, pixelSize: PX, layers: [{ __class: "MapLayer", type: "wall", metaData: {}, pixels: [], compressedPixels: [500, 500, 1] }, ...this.ebene], entities: [punkt("charger_location", start), punkt("robot_position", weg[weg.length - 1] ?? start), ...(weg.length ? [{ __class: "PathMapEntity", metaData: {}, type: "path", points: weg.flatMap((q) => this.cm(q)) }] : []),
+      ...this.zonen.virtualWalls.map((w) => ({ __class: "LineMapEntity", metaData: {}, type: "virtual_wall", points: [w.points.pA.x, w.points.pA.y, w.points.pB.x, w.points.pB.y] })), ...this.zonen.restrictedZones.map((z) => ({ __class: "PolygonMapEntity", metaData: {}, type: z.type === "mop" ? "no_mop_area" : "no_go_area", points: ["pA", "pB", "pC", "pD"].flatMap((k) => [z.points[k].x, z.points[k].y]) }))] };
+  }
+  private tue(art: string, b: any): string | null {
+    const geht = ["BasicControlCapability", "MapSegmentationCapability", "FanSpeedControlCapability", "LocateCapability", "AutoEmptyDockManualTriggerCapability", "ConsumableMonitoringCapability", "CombinedVirtualRestrictionsCapability", ...(this.kann.wischt ? ["WaterUsageControlCapability", "OperationModeControlCapability", "MopDockCleanManualTriggerCapability"] : [])], [name, ...rest] = art.split("/"); if (!geht.includes(name)) return "unbekannt"; this.rechne();
+    if (rest[0] === "preset") this.stufen[{ FanSpeedControlCapability: "fan_speed", WaterUsageControlCapability: "water_grade", OperationModeControlCapability: "operation_mode" }[name]!] = b.name;
+    else if (name === "MapSegmentationCapability") { if (b.action !== "start_segment_action" || !b.segment_ids.every((x: unknown) => typeof x === "string")) return "Ungültig"; this.wahl = b.segment_ids.map(Number); this.ziel = this.wahl.reduce((n, i) => n + flaecheVon(this.raeume[i - 1].punkte) * (b.iterations ?? 1), 0); this.weg = 0; this.seit = Date.now(); this.status = "cleaning"; this.flag = "segment"; this.laedt = false; }
+    else if (name === "BasicControlCapability") { if (b.action === "pause" && this.status === "cleaning") { this.status = "paused"; this.pause = Date.now(); } else if (b.action === "start" && this.status === "paused") { this.status = "cleaning"; this.seit += Date.now() - this.pause; } else if (b.action === "stop") { this.status = "idle"; this.flag = "none"; } else if (b.action === "home") { this.status = "docked"; this.flag = "none"; } }
+    else if (name === "CombinedVirtualRestrictionsCapability") this.zonen = b; else if (name === "ConsumableMonitoringCapability") this.verbrauch[rest.join("/")] = 18000; return null;
+  }
+  // Anfrage an das Gerät beantworten. `null`, wenn die Adresse nicht dazugehört.
+  antworte(url: string, opt?: { method?: string; body?: unknown; headers?: any }): Response | null {
+    const u = new URL(url); if (u.host !== this.host) return null; if (this.aus) throw Object.assign(new TypeError("fetch failed"), { cause: new Error("connect ECONNREFUSED") }); const j = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status }), p = u.pathname.replace(/^\/api\/v2\/robot\/?/, "");
+    if (this.zugang && opt?.headers?.Authorization !== `Basic ${Buffer.from(this.zugang).toString("base64")}`) return new Response("Unauthorized.", { status: 401 }); this.rechne();
+    if (opt?.method === "PUT") { const b = JSON.parse(String(opt.body)); this.befehle.push({ pfad: p, body: b }); const f = this.tue(p.replace("capabilities/", ""), b); return f ? j(f, 500) : new Response("OK"); }
+    const max: Record<string, number> = { "brush/main": 18000, "brush/side_right": 12000, "filter/main": 9000, "cleaning/sensor": 1800 }, teil = (k: string) => ({ type: k.split("/")[0], subType: k.split("/")[1] });
+    switch (p) {
+      case "": return j({ manufacturer: "Roborock", modelName: this.kann.wischt ? "S7" : "S5", implementation: "Nachbau" }); case "state/attributes": return j(this.attribute()); case "state/map": return j(this.karte());
+      case "capabilities": return j(["BasicControlCapability", "MapSegmentationCapability", "FanSpeedControlCapability", "LocateCapability", "CurrentStatisticsCapability", "TotalStatisticsCapability", "ConsumableMonitoringCapability", "CombinedVirtualRestrictionsCapability", ...(this.kann.wischt ? ["WaterUsageControlCapability", "OperationModeControlCapability"] : [])]);
+      case "capabilities/MapSegmentationCapability/properties": return j({ iterationCount: { min: 1, max: this.kann.mal }, customOrderSupport: false }); case "capabilities/FanSpeedControlCapability/presets": return j(["low", "medium", "high", "max"]); case "capabilities/WaterUsageControlCapability/presets": return j(["low", "medium", "high"]); case "capabilities/OperationModeControlCapability/presets": return j(["vacuum", "mop", "vacuum_and_mop"]);
+      case "capabilities/CurrentStatisticsCapability": return j([{ type: "time", value: Math.round((this.weg / TEMPO) * 60) }, { type: "area", value: Math.round(this.weg * 1e4) }]); case "capabilities/TotalStatisticsCapability": return j([{ type: "time", value: 421_000 }, { type: "area", value: 81_200_000 }, { type: "count", value: 206 }]);
+      case "capabilities/ConsumableMonitoringCapability/properties": return j({ availableConsumables: Object.keys(max).map((k) => ({ ...teil(k), unit: "minutes", maxValue: max[k] })) }); case "capabilities/ConsumableMonitoringCapability": return j(Object.entries(this.verbrauch).map(([k, value]) => ({ ...teil(k), remaining: { value, unit: "minutes" } })));
+    }
+    return j("Not found", 404);
+  }
+}

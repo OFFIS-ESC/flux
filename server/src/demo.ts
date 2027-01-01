@@ -19,6 +19,7 @@ import * as db from "./db.js";
 import { emuBezug } from "./emu.js";
 import { heishaFieldsFromNames, HEISHA_DEFAULT_NAMES } from "./heishamon.js";
 import { DEMO_RAEUME, SaugerCloud } from "./demoSauger.js";
+import { ValetudoRobo } from "./demoValetudo.js";
 import type { SourceConfig, SourceField } from "./sources.js";
 import { vomSelbenRechner } from "./auth.js";
 import { auswerten, flaecheVon, uebernehme, type Plan } from "./anlage/grundriss.js";
@@ -31,7 +32,8 @@ import { DACH, Haus, ORT, STECKDOSEN, boersentag, co2Intensitaet, datum, dienst,
 const TAGE = 400, ROHTAGE = 21, VS = 900_000;
 const NACHBARN = [{ id: "demo_nachbar_a", name: "Haushalt Birkenweg", kwh: 2900 }, { id: "demo_nachbar_b", name: "Haushalt Lindenhof", kwh: 4100 }];
 
-const SAUGER = new SaugerCloud(), SAUGER_QUELLEN = [["demo_sauger_eg", "Mova Erdgeschoss", "demo-eg"], ["demo_sauger_og", "Mova Obergeschoss", "demo-og"]];
+// Unten einer über die Cloud des Herstellers, oben einer mit Valetudo.
+const SAUGER = new SaugerCloud(), VALETUDO = new ValetudoRobo("robo-oben.demo", "og1", SAUGER.geraete[1].lage), SAUGER_ALLE = [{ id: "demo_sauger_eg", karte: SAUGER.geraete[0].karte, r: SAUGER.geraete[0] }, { id: "demo_sauger_og", karte: 1, r: VALETUDO }];
 
 // --- Netzwerksperre ----------------------------------------------------------
 function sperreNetz(): void {
@@ -45,7 +47,7 @@ function sperreNetz(): void {
   // Strompreise und PV-Prognose kommen aus dem Beispielhaus statt aus dem Internet.
   const holen = globalThis.fetch;
   globalThis.fetch = async (ziel: any, opt?: any) => {
-    const url = String(ziel?.url ?? ziel), robo = /^https:/.test(url) ? SAUGER.antworte(url, opt) : null, j = !robo && /^https:/.test(url) ? dienst(url) : null; if (robo) return robo;
+    const url = String(ziel?.url ?? ziel), robo = VALETUDO.antworte(url, opt) ?? (/^https:/.test(url) ? SAUGER.antworte(url, opt) : null), j = !robo && /^https:/.test(url) ? dienst(url) : null; if (robo) return robo;
     return j ? new Response(JSON.stringify(j), { headers: { "Content-Type": "application/json" } }) : holen(ziel, opt);
   };
 }
@@ -68,7 +70,7 @@ function quellen(): SourceConfig[] {
     q("demo_wasser", "Wasserzähler", "water", "wasser", [{ ...f("info", "main.value", "Zählerstand", "m³"), zweck: "haupt" }], { intervalSec: 30 }),
     q("demo_ofen", "Pelletofen", "brennstoff", "", [], { bsArt: "pellets", bsMessung: "hand", bsWwAnteil: 0, bsWartungJahr: 90 }),
     ...NACHBARN.map((n) => q(n.id, n.name, "grid42cEmu", "", [], { emuProfile: "H25", jahresverbrauch: n.kwh, intervalSec: 30 })),
-    ...SAUGER_QUELLEN.map(([id, label, did]) => q(id, label, "sauger", "", [], { intervalSec: 15, saugerMarke: "mova", saugerRegion: "eu", saugerNutzer: "haus@example.org", saugerPasswort: "demo", saugerDid: did })),
+    q(SAUGER_ALLE[0].id, "Mova Erdgeschoss", "sauger", "", [], { intervalSec: 15, saugerMarke: "mova", saugerRegion: "eu", saugerNutzer: "haus@example.org", saugerPasswort: "demo", saugerDid: "demo-eg" }), q(SAUGER_ALLE[1].id, "Roborock Obergeschoss", "sauger", "", [], { intervalSec: 15, saugerMarke: "valetudo", valetudoHost: VALETUDO.host }),
     q("demo_wetter", "Wetter", "weather", "", [], { wetterLat: ORT.lat, wetterLon: ORT.lon }),
     q("demo_co2", "CO₂ im Netzstrom", "entsoe", "", [], { entsoeToken: "demo" }),
   ];
@@ -111,8 +113,8 @@ function einstellungen(): void {
 function saugroboter(): void {
   const auftraege: Auftrag[] = [{ id: "demo_r_kueche", name: "Küche nach dem Essen", raeume: ["r_kueche"], art: "beides", saug: 2, wasser: 2, mal: 1 }, { id: "demo_r_unten", name: "Unten saugen", raeume: ["r_wohnen", "r_kueche", "r_flur_eg", "r_arbeiten"], art: "saugen", saug: 1, wasser: 2, mal: 1 }, { id: "demo_r_oben", name: "Oben saugen", raeume: ["r_schlafen", "r_kind1", "r_kind2", "r_flur_og"], art: "saugen", saug: 1, wasser: 2, mal: 1 }, { id: "demo_r_bad", name: "Bäder wischen", raeume: ["r_bad", "r_wc"], art: "wischen", saug: 1, wasser: 3, mal: 2 }];
   const plan: Termin[] = [[1, "09:30", 1], [3, "09:30", 1], [5, "09:30", 1], [2, "10:00", 2], [5, "11:00", 2], [3, "13:00", 3], [6, "10:30", 3], ...[1, 2, 3, 4, 5].map((t) => [t, "19:15", 0] as [number, string, number])].map(([tag, zeit, n], i) => ({ id: `demo_t${i}`, tag: tag as number, zeit: zeit as string, auftrag: auftraege[n as number].id, an: true }));
-  ersetzeConfig({ auftraege, plan, imUrlaub: false, karten: Object.fromEntries(SAUGER_QUELLEN.map(([id], i) => { const g = SAUGER.geraete[i]; return [id, { [g.karte]: { geschoss: g.raeume[0].geschoss, passung: g.lage, raeume: Object.fromEntries(g.raeume.map((r, n) => [n + 1, [r.id]])) } }]; })) });
-  for (let n = 400; n > 0; n--) { const d = new Date(); d.setDate(d.getDate() - n); for (const t of plan) { if (t.tag !== d.getDay() || (n * 7 + t.zeit.charCodeAt(1)) % 11 === 0) continue; const a = auftraege.find((x) => x.id === t.auftrag)!; SAUGER.geraete.forEach((g, i) => { const r = g.raeume.filter((x) => a.raeume.includes(x.id)); if (!r.length) return; const m2 = Math.round(r.reduce((s, x) => s + flaecheVon(x.punkte), 0) * a.mal * (0.86 + ((n * 13) % 9) / 100)), fertig = n % 29 !== 0; db.saveReinigung({ quelle: SAUGER_QUELLEN[i][0], start: `${datum(d)}T${t.zeit}:0${i}`, minuten: Math.round(m2 / 1.1), m2: fertig ? m2 : Math.round(m2 / 3), art: a.art, raeume: r.map((x) => x.id), auftrag: a.name, fertig }); }); } }
+  ersetzeConfig({ auftraege, plan, imUrlaub: false, karten: Object.fromEntries(SAUGER_ALLE.map(({ id, karte, r: g }) => [id, { [karte]: { geschoss: g.raeume[0].geschoss, passung: g.lage, raeume: Object.fromEntries(g.raeume.map((r, n) => [n + 1, [r.id]])) } }])) });
+  for (let n = 400; n > 0; n--) { const d = new Date(); d.setDate(d.getDate() - n); for (const t of plan) { if (t.tag !== d.getDay() || (n * 7 + t.zeit.charCodeAt(1)) % 11 === 0) continue; const a = auftraege.find((x) => x.id === t.auftrag)!; SAUGER_ALLE.forEach(({ id, r: g }, i) => { const r = g.raeume.filter((x) => a.raeume.includes(x.id)); if (!r.length) return; const m2 = Math.round(r.reduce((s, x) => s + flaecheVon(x.punkte), 0) * a.mal * (0.86 + ((n * 13) % 9) / 100)), fertig = n % 29 !== 0; db.saveReinigung({ quelle: id, start: `${datum(d)}T${t.zeit}:0${i}`, minuten: Math.round(m2 / 1.1), m2: fertig ? m2 : Math.round(m2 / 3), art: a.art, raeume: r.map((x) => x.id), auftrag: a.name, fertig }); }); } }
 }
 
 // --- Verlauf -------------------------------------------------------------------
