@@ -7,9 +7,10 @@
   <a href="https://doi.org/10.5281/zenodo.25649813"><img src="https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25649813-1a7fb5" alt="DOI 10.5281/zenodo.25649813"></a>
 </p>
 
-**FLUX zeigt, woher der Strom im Haus kommt, wohin er fließt und was das kostet, und
-steuert auf Wunsch Speicher, Wärmepumpe, Wallbox und Verbraucher.** Es läuft auf einem
-eigenen Rechner im Heimnetz und wird im Browser bedient, am Rechner wie am Handy.
+**FLUX bringt Gebäude, Heizung, Strom und Elektroauto in einem System zusammen.** Es berechnet, wie viel Wärme dein Haus
+braucht, und vergleicht das mit der Wirklichkeit. Es zeigt live, was Wärmepumpe oder Kessel, Solaranlage, Speicher und
+Wallbox tun und was das kostet. Auf Wunsch steuert es sie nach Sonne, Strompreis und CO₂ und teilt Strom mit den Nachbarn.
+FLUX läuft auf einem eigenen Rechner im Heimnetz und wird im Browser bedient, am Rechner wie am Handy.
 Deine Messdaten bleiben bei dir. Welche Dienste FLUX für Preise, Wetter und Prognosen abruft, steht im
 [Handbuch](docs/HANDBUCH.md#welche-dienste-flux-im-internet-abruft).
 
@@ -146,7 +147,7 @@ im [Änderungsprotokoll](CHANGELOG.md).
 ## Sicherheit
 
 FLUX gehört ins Heimnetz und nicht offen ins Internet. Nutze für unterwegs ein VPN. Neue Installationen sind von
-Anfang an durch ein Passwort geschützt, bei älteren legst du es unter *Einstellungen, Zugriffsschutz* fest. Mehr dazu in
+Anfang an durch ein Passwort geschützt, bei älteren legst du es unter *Einstellungen, Nutzer & Zugriff* fest. Mehr dazu in
 [SECURITY.md](SECURITY.md).
 
 ## Mehr

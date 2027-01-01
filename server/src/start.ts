@@ -60,7 +60,7 @@ export function starteDienste(): void {
   console.log(`FLUX läuft auf http://localhost:${PORT}`);
   db.addLog(db.LOG_LEVELS.info, "server", `FLUX ${APP_VERSION} gestartet auf Port ${PORT}`);
   if (startpasswortGilt() && !ALS_APP) console.log("Startpasswort: flux. FLUX fragt nach der ersten Anmeldung nach einem eigenen.");
-  if (!schutzAktiv()) console.log("Hinweis: FLUX ist ohne Anmeldung erreichbar. Ein Passwort setzt du unter Einstellungen, Zugriffsschutz.");
+  if (!schutzAktiv()) console.log("Hinweis: FLUX ist ohne Anmeldung erreichbar. Ein Passwort setzt du unter Einstellungen, Nutzer & Zugriff.");
   if (!DEMO) starteUpdateSuche(APP_VERSION);
   void starteEingang(); starteSysteme();
   setTimeout(() => { void starteHomeAssistant(); }, 15000); // erst, wenn die Quellen gelesen sind

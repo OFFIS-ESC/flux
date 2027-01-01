@@ -10,6 +10,7 @@ import { useUpdate, useVersion } from "./useVersion";
 import { BottomNav } from "./BottomNav";
 import markeUrl from "./flux-marke.png";
 import { darfSeite, useIch } from "./rechte";
+import { meldeAb, oeffneProfil } from "./ProfilPage";
 import { useAusstattung } from "./haus";
 import { SEITEN, type Ausstattung } from "./ausstattung";
 
@@ -94,7 +95,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
         { id: "importexport", label: "Import / Export" },
         { id: "datenverwaltung", label: "Daten verwalten" },
         { id: "visualisierung", label: "Visualisierung" },
-        { id: "zugriff", label: "Zugriffsschutz" },
+        { id: "zugriff", label: "Nutzer & Zugriff" },
         { id: "anomalie", label: "Anomalien" },
       ],
     },
@@ -332,7 +333,10 @@ export function Menu({
         </div>
 
         {update?.verfuegbar && ich.stufe === "verwalten" && <a className="sidebar-update" href="#/hilfe-ueber" onClick={(e) => { e.preventDefault(); go("hilfe-ueber"); }}>Version {update.neueste} ist verfügbar</a>}
-        {ich.name && <a className="sidebar-ich" href="#/zugriff" onClick={(e) => { e.preventDefault(); go("zugriff"); }}>Angemeldet als {ich.name}</a>}
+        <div className="sidebar-ich">
+          <a href="#/profil" className={route === "profil" ? "aktiv" : ""} onClick={(e) => { e.preventDefault(); oeffneProfil(""); setOpen(false); }}><span className="pr-bild" aria-hidden="true">{ich.name ? ich.name.trim().charAt(0).toUpperCase() : "–"}</span><span><b>{ich.name || "Ohne Anmeldung"}</b><span>{ich.name ? "Mein Profil" : "Darstellung und Nutzer"}</span></span></a>
+          {ich.name && <button type="button" onClick={() => { setOpen(false); void meldeAb(); }}>Abmelden</button>}
+        </div>
         <div className="sidebar-footer">
           <a href="http://www.offis.de" target="_blank" rel="noopener noreferrer" className="sidebar-footer-logo" title="OFFIS – www.offis.de">
             <OffisLogo />

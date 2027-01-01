@@ -18,7 +18,7 @@ Assistant. Für den Netzzähler gilt das besonders.
 In der Seitenleiste sehen nur Administratoren von Home Assistant FLUX, ein eigenes Passwort ist dort nicht nötig.
 
 FLUX ist außerdem im Heimnetz direkt erreichbar, zum Beispiel unter `http://homeassistant.local:3000`. Dieser Weg
-ist gesperrt, bis du FLUX in der Seitenleiste öffnest und unter *Einstellungen, Zugriffsschutz* ein Passwort festlegst.
+ist gesperrt, bis du FLUX in der Seitenleiste öffnest und unter *Einstellungen, Nutzer & Zugriff* ein Passwort festlegst.
 
 ## Konfiguration
 

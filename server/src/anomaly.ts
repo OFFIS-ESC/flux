@@ -335,6 +335,9 @@ function detektorGridTrotzSpeicher(ctx: AnomalieKontext, cfg: AnomalieDetektorCo
 }
 
 // Detektor 4: Verbrauchs-Baseline (nur beim Tageswechsel).
+// Zahl mit zwei Nachkommastellen in deutscher Schreibweise für Meldungstexte.
+const zahl = (n: number) => n.toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 function detektorVerbrauchBaseline(ctx: AnomalieKontext, cfg: AnomalieDetektorConfig): Befund[] {
   const tag = ctx.abgeschlossenerTag;
   if (!tag) return []; // nur beim Tageswechsel auswerten
@@ -343,6 +346,7 @@ function detektorVerbrauchBaseline(ctx: AnomalieKontext, cfg: AnomalieDetektorCo
 
   const tageFenster = Math.max(3, cfg.params.tageFenster ?? 14);
   const sigmaFaktor = cfg.params.sigmaFaktor ?? 3;
+  const tagText = new Date(`${tag}T12:00:00`).toLocaleDateString("de-DE", { day: "numeric", month: "numeric", year: "numeric" });
   const maxVarK = (cfg.params.maxVariationsKoeff ?? 40) / 100;
   const minTage = Math.max(3, cfg.params.minTageDaten ?? 5);
   const ausfallAnteil = (cfg.params.ausfallProzent ?? 10) / 100;
@@ -392,15 +396,15 @@ function detektorVerbrauchBaseline(ctx: AnomalieKontext, cfg: AnomalieDetektorCo
     if (heuteKwh < mittel * ausfallAnteil) {
       out.push({
         objektId: v.id, objektName: v.label, auffaellig: true,
-        detail: `Nur ${heuteKwh.toFixed(2)} kWh am ${tag} – üblich ~${mittel.toFixed(2)} kWh. Läuft das Gerät noch?`,
+        detail: `Nur ${zahl(heuteKwh)} kWh am ${tagText}, üblich sind ${zahl(mittel)} kWh. Läuft das Gerät noch?`,
         messwerte: { heuteKwh: round2(heuteKwh), mittelKwh: round2(mittel), sigmaKwh: round2(sigma) },
         begruendung: {
-          titel: "Warum wurde das gemeldet? (läuft nicht mehr)",
+          titel: "Das Gerät hat fast nichts mehr verbraucht.",
           felder: [
-            { label: `Verbrauch am ${tag}`, wert: `${heuteKwh.toFixed(2)} kWh`, hervor: true },
-            { label: "Üblich", wert: `${mittel.toFixed(2)} ± ${sigma.toFixed(2)} kWh/Tag` },
-            { label: "Untergrenze (laeuft nicht mehr)", wert: `${(mittel * ausfallAnteil).toFixed(2)} kWh` },
-            { label: "Baseline aus", wert: `${basis.length} Tagen` },
+            { label: `Verbrauch am ${tagText}`, wert: `${zahl(heuteKwh)} kWh`, hervor: true },
+            { label: "Üblich", wert: `${zahl(mittel)} ± ${zahl(sigma)} kWh/Tag` },
+            { label: "Untergrenze", wert: `${zahl(mittel * ausfallAnteil)} kWh` },
+            { label: "Gelernt aus", wert: `${basis.length} Tagen` },
           ],
           verlauf: { einheit: "kWh/Tag", tage: verlaufTage, heuteWert: round2(heuteKwh) },
         },
@@ -412,16 +416,16 @@ function detektorVerbrauchBaseline(ctx: AnomalieKontext, cfg: AnomalieDetektorCo
     if (heuteKwh > schwelle && heuteKwh > mittel * 1.2) {
       out.push({
         objektId: v.id, objektName: v.label, auffaellig: true,
-        detail: `${heuteKwh.toFixed(2)} kWh am ${tag} – üblich ~${mittel.toFixed(2)} ± ${sigma.toFixed(2)} kWh (auffällig hoch).`,
+        detail: `${zahl(heuteKwh)} kWh am ${tagText}, üblich sind ${zahl(mittel)} ± ${zahl(sigma)} kWh (auffällig hoch).`,
         messwerte: { heuteKwh: round2(heuteKwh), mittelKwh: round2(mittel), sigmaKwh: round2(sigma), schwelleKwh: round2(schwelle) },
         begruendung: {
-          titel: "Warum wurde das gemeldet? (auffällig hoch)",
+          titel: "Das Gerät hat deutlich mehr verbraucht als üblich.",
           felder: [
-            { label: `Verbrauch am ${tag}`, wert: `${heuteKwh.toFixed(2)} kWh`, hervor: true },
-            { label: "Üblich", wert: `${mittel.toFixed(2)} ± ${sigma.toFixed(2)} kWh/Tag` },
-            { label: "Alarmschwelle", wert: `${schwelle.toFixed(2)} kWh (Mittel + ${sigmaFaktor}× Streuung)` },
-            { label: "Überschritten um", wert: `${(heuteKwh - schwelle).toFixed(2)} kWh` },
-            { label: "Baseline aus", wert: `${basis.length} Tagen` },
+            { label: `Verbrauch am ${tagText}`, wert: `${zahl(heuteKwh)} kWh`, hervor: true },
+            { label: "Üblich", wert: `${zahl(mittel)} ± ${zahl(sigma)} kWh/Tag` },
+            { label: "Meldung ab", wert: `${zahl(schwelle)} kWh (Mittel + ${sigmaFaktor} × Streuung)` },
+            { label: "Überschritten um", wert: `${zahl(heuteKwh - schwelle)} kWh` },
+            { label: "Gelernt aus", wert: `${basis.length} Tagen` },
           ],
           verlauf: { einheit: "kWh/Tag", schwelleOben: round2(schwelle), tage: verlaufTage, heuteWert: round2(heuteKwh) },
         },

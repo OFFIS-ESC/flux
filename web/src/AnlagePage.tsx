@@ -107,7 +107,7 @@ function Uebersicht({ bereich, melde, s, a, gewaehlt, setGewaehlt, bestaetige, g
     {haus && <RaeumeHinweis a={a} geh={geh} />}
     <Befunde a={a} onWahl={waehle} wenn={hier} />
     <FehlendeWerte a={a} d={d} onWahl={waehle} wenn={hier} />
-    {luecken.length > 0 && <Karte titel="Offene Angaben" zusatz={String(luecken.length)} info={<p>Diese Angaben braucht FLUX später für Auswertungen und Darstellung. Du kannst sie jederzeit nachtragen.</p>}>{luecken.map(({ teil: t, feld, unbekannt }) => <div key={t.id + feld.k} className="ui-posten an-befund"><div>{t.name}: {feld.l.replace(/\?$/, "")}{unbekannt && <span className="ui-neben">, bisher unbekannt</span>}</div><button type="button" className="ui-btn" onClick={() => waehle(t.id)}>Bearbeiten</button></div>)}</Karte>}
+    {luecken.length > 0 && <Karte titel="Offene Angaben" zusatz={String(luecken.length)} info={<p>Diese Angaben braucht FLUX später für Auswertungen und Darstellung. Du kannst sie jederzeit nachtragen.</p>}>{luecken.map(({ teil: t, feld, unbekannt }) => <div key={t.id + feld.k} className="ui-posten an-befund"><div>{t.name}: {feld.l.replace(/\?$/, "")}{unbekannt && <span className="ui-neben">bisher unbekannt</span>}</div><button type="button" className="ui-btn" onClick={() => waehle(t.id)}>Bearbeiten</button></div>)}</Karte>}
     {haus && <HausUebersicht s={s} a={a} melde={melde} />}
     {haus && <HausVorschau s={s} a={a} geh={geh} />}
     {haus && <RaumListe s={s} a={a} offenId={gewaehlt} onWeg={() => setGewaehlt(null)} />}

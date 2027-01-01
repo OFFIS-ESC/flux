@@ -196,10 +196,9 @@ Hardware verifiziert werden.
   Verbindung, Ladeaktivität, Lademodus)
 - Geräte als Schaltaktion: Shelly/Tasmota, Hue, Homematic, Klima, Lüftung,
   Alarm-Modus, Elektroauto (Lademodus/Ladelimit setzen)
-- Push-Benachrichtigungen über mehrere frei konfigurierbare ntfy-Kanäle;
-  jeder Auslöser (einzelne Regel, Anomalie-Typ, Netzbegrenzung) wird durch
-  Antippen den gewünschten Kanälen zugeordnet
-- Push-Benachrichtigungen (ntfy) für konfigurierbare Ereignisse
+- Push-Nachrichten (ntfy) je Nutzer: Jeder wählt im eigenen Profil ganze Kanäle oder einzelne Meldungen.
+  Kanäle lassen sich umbenennen, selbst anlegen und für Verwalter vorbehalten
+- Weitere Empfänger ohne Nutzer, zum Beispiel ein Tablet im Flur
 - Push-Nachricht bei falscher PIN, unbekannter oder gerade nicht gültiger Karte
 - Protokoll der letzten 100 gesendeten Push-Nachrichten, dazu nicht zugestellte mit Grund
   (`GET /api/notify/log`)
@@ -509,6 +508,7 @@ Hardware verifiziert werden.
 ## Zugriff, Bereitstellung & Updates
 
 - Zugriffsschutz mit Passwort je Nutzer, Anmeldung je Gerät, Übersicht und Abmeldung einzelner Geräte
+- Profil je Nutzer mit Nachrichten, Kacheln, Darstellung, Passwort und Geräten, Verwalter bearbeiten auch die der anderen
 - Eigene Schlüssel für Taster und Programme mit drei Rechten: Regeln auslösen, Messwerte lesen, alles
 - Hinweis auf neue Versionen (abschaltbar), auf Wunsch als Nachricht aufs Handy
 - Auf Wunsch nachts von selbst, nur mit gültiger Signatur

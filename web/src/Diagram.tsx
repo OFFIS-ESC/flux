@@ -123,6 +123,8 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
   const pvConsumePower = Math.max(0, pvAc - pvEinspeisung - Math.max(0, l.batteryInPower));
 
 
+  // Lädt ein Speicher über das Hausnetz, kommt der Strom je nach Lage aus der Sonne oder aus dem Netz.
+  const ladeSonne = l.pvDcPower + (l.batteryInPvPower ?? 0), ladeNetz = l.batteryInPower - (l.batteryInPvPower ?? 0), ladeSonneTag = d.pvDcDay + (d.batteryInPvDay ?? 0), ladeNetzTag = d.batteryInDay - (d.batteryInPvDay ?? 0);
   const pvGenNow = l.pvPower;
   const pvGenDay = d.pvDay;
   // Direkt im Haus verbrauchter PV-Tagesertrag: AC-Erzeugung (ohne DC-Ladung)
@@ -170,11 +172,11 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
         </div>
       )}
 
-      {/* PV->Batterie (DC-Ladung, z.B. EPEver): hellgrüner Pfeil PV -> Batterie.
+      {/* PV->Batterie, direkt am Laderegler oder über das Hausnetz: hellgrüner Pfeil PV -> Batterie.
           Ladeleistung waagerecht im Pfeil nahe der Spitze (Batterie),
           Tagesenergie hochkant im vertikalen Pfeilstück am oberen Ende.
           Weiße Schrift, damit sie auf dem grünen Pfeil lesbar ist. */}
-      {l.pvDcPower > 1 && (
+      {ladeSonne > 1 && (
         <div
           style={{
             ...pos("batteryCharging"),
@@ -184,10 +186,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
             whiteSpace: "nowrap",
           }}
         >
-          {i0(l.pvDcPower)} W
+          {i0(ladeSonne)} W
         </div>
       )}
-      {d.pvDcDay >= 0.01 && (
+      {ladeSonneTag >= 0.01 && (
         <div
           style={{
             ...pos("batteryChargedDay"), ...(eng ? { left: 423 } : {}),
@@ -198,7 +200,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
             writingMode: "vertical-rl",
           }}
         >
-          {f2(d.pvDcDay)} kWh
+          {f2(ladeSonneTag)} kWh
         </div>
       )}
       {l.batteryOutPower > 1 && (
@@ -230,7 +232,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
           Momentanleistung waagerecht im Pfeil nahe der Spitze (Batterie),
           Tagesenergie hochkant im vertikalen Pfeilstück am anderen Ende.
           Weiße Schrift, damit sie auf dem grauen Pfeil lesbar ist. */}
-      {l.batteryInPower > 1 && (
+      {ladeNetz > 1 && (
         <div
           style={{
             ...pos("batteryInPower"), ...(eng ? { top: 384 } : {}),
@@ -240,10 +242,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
             whiteSpace: "nowrap",
           }}
         >
-          {i0(l.batteryInPower)} W
+          {i0(ladeNetz)} W
         </div>
       )}
-      {d.batteryInDay >= 0.01 && (
+      {ladeNetzTag >= 0.01 && (
         <div
           style={{
             ...pos("batteryInDay"), ...(eng ? { left: 423 } : {}),
@@ -254,7 +256,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
             writingMode: "vertical-rl",
           }}
         >
-          {f2(d.batteryInDay)} kWh
+          {f2(ladeNetzTag)} kWh
         </div>
       )}
 

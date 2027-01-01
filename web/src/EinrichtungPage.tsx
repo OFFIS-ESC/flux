@@ -174,7 +174,7 @@ function AnsichtBild() {
 
 function Passwort({ gesetzt, melde, fertig }: { gesetzt: boolean; melde: (m: Rueckmeldung) => void; fertig: () => void }) {
   const [neu, setNeu] = useState(""), [nochmal, setNochmal] = useState(""), [busy, setBusy] = useState(false);
-  if (gesetzt) return <Karte titel="Passwort"><p>Ein Passwort ist festgelegt. Ändern kannst du es unter <a href="#/zugriff">Zugriffsschutz</a>.</p></Karte>;
+  if (gesetzt) return <Karte titel="Passwort"><p>Ein Passwort ist festgelegt. Ändern kannst du es in <a href="#/profil">deinem Profil</a>. Weitere Personen legst du unter <a href="#/zugriff">Nutzer & Zugriff</a> an.</p></Karte>;
   const speichern = async (e: FormEvent) => { e.preventDefault(); setBusy(true); const r = await sende("api/auth/passwort", { neu }); setBusy(false); melde(r.ok ? { ok: true, text: "Das Passwort ist festgelegt." } : { ok: false, text: r.error ?? "Das hat nicht geklappt." }); if (r.ok) fertig(); };
   const feld = (label: string, w: string, s: (v: string) => void) => <Feld label={label}><input className="ui-eingabe" type="password" autoComplete="new-password" value={w} onChange={(e) => s(e.target.value)} /></Feld>;
   return (

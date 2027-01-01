@@ -87,7 +87,7 @@ test("Stumme Quellen fallen auf, viele zugleich nur einmal, Ausgeschaltetes nie"
 });
 test("Ein Fehler in einer Schnittstelle beendet FLUX nicht und wird beantwortet", async () => {
   const router = express.Router(); router.get("/a", async () => { throw new Error("async"); }); router.get("/b", () => { throw new Error("sync"); }); router.get("/c", async (_q, r) => void r.json({ ok: true }));
-  const app = express(); app.use(F.fangeAsync(router)); app.use(F.schnittstellenFehler); const s = app.listen(0); const u = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+  const app = express(); app.use(router); app.use(F.schnittstellenFehler); const s = app.listen(0); const u = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
   for (const [p, m] of [["/a", "async"], ["/b", "sync"]]) { const r = await fetch(u + p); assert.equal(r.status, 500); assert.match((await r.json()).error, new RegExp(m)); }
   assert.equal((await fetch(`${u}/c`)).status, 200); s.closeAllConnections(); s.close(); assert.ok(db.getLogs().some((l) => l.source === "server" && /GET \/a: Error: async/.test(l.msg)));
 });

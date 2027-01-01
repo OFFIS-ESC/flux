@@ -14,6 +14,7 @@ import type { ConsumerEntry, HistoryEntry } from "../types.js";
 import { persistWpKpiForDay } from "../wpkpi.js";
 import { speicher } from "../warmwasser.js";
 import { batteryOutHasReturn, batteryOutMeter, energyMetricOf, lastRead, powerOf, sourceStatus } from "./messwerte.js";
+import { ladungAusSonne, sonnenanteilLadung } from "./ladung.js";
 import { evaluateAutomationRules } from "./regelwerk.js";
 import { computeSinks } from "./senken.js";
 import {
@@ -724,6 +725,7 @@ function aggregate(): void {
   live.pvDcPower = pvDcPower;
   live.batteryOutPower = batteryOutPower;
   live.batteryInPower = batteryInPower;
+  live.batteryInPvPower = ladungAusSonne(batteryInPower, live.gridPower, pvPower - pvDcPower);
   // §42c: Gesamtbezug aller Abnehmer (nur positiver Netzbezug; speist ein
   // Abnehmer mit eigener PV selbst ein, zählt das nicht als Versorgung).
   let sharing42cGesamt = 0;
@@ -987,6 +989,7 @@ function aggregate(): void {
   day.pvDcDay = pvDcDay + Math.max(0, pvIntegratedDcDayAccum);
   day.batteryOutDay = batteryOutDay;
   day.batteryInDay = batteryInDay;
+  day.batteryInPvDay = batteryInDay * sonnenanteilLadung(live.batteryInPower, live.batteryInPvPower, now().date);
 
   // Im Haus verbrauchter Anteil = im Haus genutzte PV (direkt) + im Haus genutzte
   // Batterie-Entladung.

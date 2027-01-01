@@ -106,7 +106,7 @@ function umgestellt(ip: string): void { const l = [...aktiv.values()].filter((x)
 function melde(ip: string, grund: "ohne" | "falsch" | "leser") {
   stoerung(`mqttab:${ip}`, { stufe: grund === "leser" ? "fehler" : "warnung", ereignis: true, titel: grund === "leser" ? "Ein RFID-Leser sendet ohne gültigen Zugang" : "Ein Gerät wurde vom MQTT-Broker abgewiesen",
     folge: grund === "leser" ? "Karten und PINs von diesem Leser werden nicht beachtet. Ist es dein Leser, öffnet er gerade nicht." : "Seine Werte kommen nicht bei FLUX an.",
-    tun: grund === "falsch" ? "Prüfe Benutzer und Passwort im Gerät." : "Ist es dein Gerät, lege unter Zugriffsschutz einen Zugang an und trage ihn im Gerät ein.", detail: `${ip}: ${grund === "falsch" ? "Benutzer oder Passwort falsch" : "keine Anmeldung"}`, seite: "zugriff" });
+    tun: grund === "falsch" ? "Prüfe Benutzer und Passwort im Gerät." : "Ist es dein Gerät, lege unter „Nutzer & Zugriff“ einen Zugang an und trage ihn im Gerät ein.", detail: `${ip}: ${grund === "falsch" ? "Benutzer oder Passwort falsch" : "keine Anmeldung"}`, seite: "zugriff" });
 }
 
 // ---- Verwaltung ----------------------------------------------------------------

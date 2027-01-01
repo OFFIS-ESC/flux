@@ -63,6 +63,7 @@ import { SpritpreisePage } from "./SpritpreisePage";
 import { LadeplanerPage } from "./LadeplanerPage";
 import { Anmeldung } from "./Anmeldung";
 import { ZugriffPage } from "./ZugriffPage";
+import { ProfilPage } from "./ProfilPage";
 import "./app.css";
 import "./ui/ui.css";
 import { darf, darfSeite, useIch } from "./rechte";
@@ -127,7 +128,7 @@ function Oberflaeche() {
 
       <main className="content">
         <Verbindung connected={connected} stand={state.time} />
-        {!darfSeite(route, ich) ? <Seite titel="Kein Zugriff"><p>Für diese Seite fehlt dir die Berechtigung. Ein Verwalter kann sie dir unter „Zugriffsschutz“ geben.</p></Seite> : <Fehlergrenze key={route}>
+        {!darfSeite(route, ich) ? <Seite titel="Kein Zugriff"><p>Für diese Seite fehlt dir die Berechtigung. Ein Verwalter kann sie dir in deinem Profil geben.</p></Seite> : <Fehlergrenze key={route}>
         {route === "" && <RunningRuleTiles mitte={<><StoerungsBanner alle={state.stoerungen ?? []} />{verwalter && <UpdateBanner navigate={navigate} />}{verwalter && <Einstieg leer={!(state.sources ?? []).length} navigate={navigate} />}{!a.leer && <Diagram state={state} a={a} />}<WaermeKnoten l={state.brennstoff ?? []} /></>} />}
         {route === "verbraucher" && <VerbraucherPage state={state} />}
         {route === "wp-energiefluss" && <WpEnergieflussPage />}
@@ -155,6 +156,7 @@ function Oberflaeche() {
         {route === "debug" && <DebugPage />}
         {route === "visualisierung" && <VisualisierungPage state={state} />}
         {route === "zugriff" && <ZugriffPage />}
+        {route === "profil" && <ProfilPage navigate={navigate} />}
         {route === "importexport" && <ImportExportPage />}
         {route === "datenverwaltung" && <DatenverwaltungPage />}
         {route === "benachrichtigungen" && <BenachrichtigungenPage />}

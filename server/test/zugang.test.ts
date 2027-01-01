@@ -81,7 +81,7 @@ test("Push bei abgewiesenen Eingaben: ohne PIN im Text, gebündelt und im Protok
     um(7); await lese("pin", "4711"); assert.match(texte()[0], /^PIN „Person 0“ .* gilt gerade nicht/); um(12); await lese("pin", "4711"); assert.deepEqual(texte(), [], "gültiger Zutritt meldet nicht als falsch");
     const l = db.getPushLog(); assert.ok(l.every((x) => x.gesendet === 1 && x.kanal === "Handy") && l.length >= 6); assert.ok(!/739\d|4711/.test(JSON.stringify(l.map((x) => x.text))), "keine PIN im Protokoll");
     kaputt = true; assert.equal(await N.sendNtfy("a", { triggerId: C.FEHLVERSUCH }), false); assert.deepEqual([db.getPushLog()[0].gesendet, db.getPushLog()[0].kanal], [0, "Handy"]); assert.ok(db.getPushLog()[0].grund); kaputt = false;
-    await N.sendNtfy("b", { triggerId: "access:e0", gewollt: true }); assert.match(db.getPushLog()[0].grund!, /kein Kanal/); db.saveNotifyRouting({ x: ["aus", "k"] }); assert.equal(await N.sendNtfy("c", { triggerId: "x" }), true); assert.deepEqual(db.getPushLog().slice(0, 2).map((x) => x.gesendet), [1, 0]);
+    await N.sendNtfy("b", { triggerId: "access:e0", gewollt: true }); assert.match(db.getPushLog()[0].grund!, /niemand abonniert/); db.saveNotifyRouting({ x: ["aus", "k"] }); assert.equal(await N.sendNtfy("c", { triggerId: "x" }), true); assert.deepEqual(db.getPushLog().slice(0, 2).map((x) => x.gesendet), [1, 0]);
     for (let i = 0; i < 130; i++) db.addPushLog({ titel: "", text: `${i}`, kanal: "", gesendet: false, grund: "g" }); const g = db.getPushLog(); assert.equal(g.filter((x) => !x.gesendet).length, 100); assert.ok(g.some((x) => x.text === "c"), "Fehlversuche verdrängen keine gesendeten");
   } finally { globalThis.fetch = echt; db.saveNtfyChannels([]); db.saveNotifyRouting({}); }
 });

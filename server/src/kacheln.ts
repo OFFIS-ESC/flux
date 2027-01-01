@@ -41,7 +41,10 @@ export function aendereAblage(wer: string | null, teil: Partial<Ablage>): Ablage
 // Eigene Kacheln verwerfen, es gilt wieder die Vorlage.
 export function zurVorlage(wer: string): void { const p = personen(); if (p[wer]?.ablage) { delete p[wer].ablage; sichere(p); } }
 // Alles vergessen, was zu einer Person gehört. Beim Löschen eines Nutzers.
-export function vergissPerson(wer: string): void { const p = personen(); if (p[wer]) { delete p[wer]; sichere(p); } }
+export function vergissPerson(wer: string): void {
+  const p = personen(); if (p[wer]) { delete p[wer]; sichere(p); }
+  const n = json<Record<string, unknown>>("nachrichtenPersonen", istObjekt, {}); if (n[wer]) { delete n[wer]; db.setSettingRaw("nachrichtenPersonen", JSON.stringify(n)); } // Empfangsadresse, siehe nachrichten.ts
+}
 // Kachelliste in der Vorlage und bei allen Personen umschreiben, zum Beispiel wenn eine Regel durch etwas anderes ersetzt wird.
 export function aendereUeberall(f: (tiles: any[]) => any[]): void {
   aendereAblage(null, { tiles: f(vorlage().tiles) }); const p = personen(); for (const x of Object.values(p)) if (x.ablage) x.ablage.tiles = f(x.ablage.tiles); sichere(p);

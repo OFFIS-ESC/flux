@@ -5,6 +5,7 @@
 
 import { demoGeraete } from "./demo.js"; // zuerst: legt im Demo-Modus die Datenbank an
 import express from "express";
+import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { authOeffentlich, authVerwaltung, haltBedienungFest, setzeStartpasswort, vomSelbenRechner, zugriffsschutz } from "./auth.js";
@@ -38,7 +39,7 @@ import { router as verbrauch } from "./routen/verbrauch.js";
 import { router as waerme } from "./routen/waerme.js";
 import { router as zaehler } from "./routen/zaehler.js";
 import { router as waermepumpe } from "./routen/waermepumpe.js";
-import { fangeAsync, fangeProgrammfehler, schnittstellenFehler } from "./fehler.js";
+import { fangeProgrammfehler, schnittstellenFehler } from "./fehler.js";
 import { feinpruefung } from "./rechte.js";
 import { startSpotScheduler } from "./spotprices.js";
 import { starteDienste } from "./start.js";
@@ -58,6 +59,7 @@ app.use(demoGeraete());
 app.use(authOeffentlich());
 app.use(zugriffsschutz);
 app.use(express.json({ limit: "200mb" }));
+app.use((req, _res, next) => { req.body ??= {}; next(); }); // ohne Inhalt liefert Express 5 sonst undefined
 app.use(authVerwaltung());
 app.use(feinpruefung({
   istSchloss: (id) => getAllHubSubDevices().some((d) => d.kind === "lock" && (d.id === id || d.channelId === id || d.gruppenId === id)),
@@ -75,7 +77,7 @@ app.use((e: any, _req: express.Request, res: express.Response, next: express.Nex
 for (const router of [
   auswertung, daten, energiemanagement, fahrplan, geraete, systeme, oberflaeche, photovoltaik, preise, profile,
   anlage, quellen, regeln, sauger, senken, sicherheit, speicher, system, verbrauch, waerme, waermepumpe, zaehler,
-]) app.use(fangeAsync(router));
+]) app.use(router);
 app.use(schnittstellenFehler);
 
 // --- Statisches Frontend (gebautes Vite-Bundle) ---
@@ -85,7 +87,7 @@ app.use(express.static(webDist, { setHeaders: (res, datei) => { if (datei.endsWi
 app.use("/api", (_req, res) => { res.status(404).json({ ok: false, error: "Diesen Endpunkt gibt es nicht." }); });
 // Die Oberfläche hat nur eine Adresse, denn ihre Pfade sind relativ. In der Seitenleiste von
 // Home Assistant liegt sie unter einem wechselnden Pfad.
-app.get("*", (req, res) => res.redirect(`${String(req.headers["x-ingress-path"] ?? "").replace(/[^\w/-]/g, "").replace(/^\/*/, "/").replace(/\/$/, "")}/`));
+app.get(/.*/, (req, res) => res.redirect(`${String(req.headers["x-ingress-path"] ?? "").replace(/[^\w/-]/g, "").replace(/^\/*/, "/").replace(/\/$/, "")}/`));
 
 startPoller();
 startSpotScheduler();
@@ -113,7 +115,8 @@ for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, () => { void stopp
 // "0.0.0.0" bindet an alle Netzwerk-Interfaces, damit das Backend auch
 // von anderen Geräten im LAN erreichbar ist (nicht nur localhost).
 void starteSeitenleiste(app);
-app.listen(PORT, "0.0.0.0", starteDienste).on("error", (e: any) => {
+// Nicht app.listen: Express 5 riefe starteDienste auch dann auf, wenn der Port belegt ist.
+createServer(app).listen(PORT, "0.0.0.0", () => starteDienste()).on("error", (e: any) => {
   console.error(e?.code === "EADDRINUSE" ? `Port ${PORT} ist schon belegt. Läuft FLUX bereits?` : `FLUX kann nicht starten: ${e?.message ?? e}`);
   process.exit(1);
 });

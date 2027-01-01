@@ -3,11 +3,11 @@
 
 // Schnittstellen für Regeln, Benachrichtigungen und externe Auslöser.
 
-import { Router } from "express";
-import { DETEKTOR_NAMEN } from "../anomaly.js";
-import { FEHLVERSUCH } from "../accesscontrol.js";
+import { Router, type Request, type Response } from "express";
 import { loeseAus, tokenGesetzt } from "../ausloeser.js";
+import { nutzer, schutzAktiv, type Nutzer } from "../auth.js";
 import * as db from "../db.js";
+import { auswahl, empfaengerVon, kanaele, kanalAngaben, neuesTopic, ordneZu, person, speichereKanaele, speicherePerson, waehle } from "../nachrichten.js";
 import { rechteVon } from "../rechte.js";
 import { sendNtfyTest, sendNtfyTestChannel } from "../notify.js";
 import { getActionStatus, getConditionStatus, getRuleActive, getRuleActiveSince, manualTrigger, PUSH_VARIABLES } from "../rules.js";
@@ -89,7 +89,7 @@ router.post("/api/rule-groups", (req, res) => {
   db.saveRuleGroups(groups);
   res.json({ ok: true });
 });
-// --- Benachrichtigungs-Kanäle (mehrere ntfy-Topics) + Auslöser-Routing ---
+// --- Empfänger ohne Nutzer, zum Beispiel ein Tablet im Flur ---
 router.get("/api/notify/channels", (_req, res) => {
   res.json({ ok: true, channels: db.loadNtfyChannels() });
 });
@@ -115,40 +115,41 @@ router.post("/api/notify/routing", (req, res) => {
 });
 // Die letzten 100 gesendeten und nicht gesendeten Push-Nachrichten, neueste zuerst.
 router.get("/api/notify/log", (_req, res) => { res.json({ ok: true, eintraege: db.getPushLog() }); });
-// Katalog aller Benachrichtigungs-Auslöser (zum Zuordnen auf Kanäle).
-router.get("/api/notify/triggers", (_req, res) => {
-  const gruppen: Array<{ kategorie: string; triggers: Array<{ id: string; label: string }> }> = [];
-  // Automatisierungsregeln mit notify-Aktion.
-  const regelTriggers = db.loadRules()
-    .filter((r) => {
-      const alle = [...(r.onActions ?? []), ...((r as any).offActions ?? [])];
-      return alle.some((a: any) => a.type === "notify");
-    })
-    .map((r) => ({ id: `rule:${r.id}`, label: r.name || r.id }));
-  if (regelTriggers.length) gruppen.push({ kategorie: "Automatisierungsregeln", triggers: regelTriggers });
-  // Anomalie-Detektoren.
-  const anomTriggers = Object.entries(DETEKTOR_NAMEN).map(([id, label]) => ({ id: `anomalie:${id}`, label: label as string }));
-  gruppen.push({ kategorie: "Anomalien", triggers: anomTriggers });
-  // Zustandsübergänge (fest).
-  gruppen.push({ kategorie: "Netzsteuerung", triggers: [
-    { id: "transition:eebus_lpc", label: "Bezug wird begrenzt (§ 14a)" },
-    { id: "transition:eebus_lpp", label: "Einspeisung wird begrenzt (§ 9)" },
-  ] });
-  if (db.loadSources().some((s: any) => s.role === "sauger")) gruppen.push({ kategorie: "Saugroboter", triggers: [{ id: "sauger:fehler", label: "Geplante Reinigung startet nicht" }] });
-  // Wärmepumpe.
-  gruppen.push({ kategorie: "Wärmepumpe", triggers: [
-    { id: "wp:fahrplan_morgen", label: "Automatischer Fahrplan für morgen übernommen" },
-  ] });
-  gruppen.push({ kategorie: "FLUX", triggers: [{ id: "system:stoerung", label: "Störung, zum Beispiel konnte eine Regel nicht schalten" }, { id: "system:update", label: "Neue Version verfügbar oder eingespielt" }] });
-  // Zugangskontrolle: je Tag/PIN mit Push-Aktion ein Auslöser, damit sich die
-  // Push-Nachrichten einzelnen Kanälen zuordnen lassen.
-  const zugangTriggers = (db.loadAccessEntries() as any[])
-    .filter((e) => Array.isArray(e.aktionen) && e.aktionen.some((a: any) => a?.type === "notify"))
-    .map((e) => ({ id: `access:${e.id}`, label: e.name || (e.wert ? `${e.art === "pin" ? "PIN" : "Tag"} ${e.wert}` : e.id) }));
-  // Abgewiesene Eingaben, sobald es einen Leser gibt.
-  if (zugangTriggers.length || db.loadSources().some((s: any) => s.role === "accessReader")) zugangTriggers.unshift({ id: FEHLVERSUCH, label: "Falsche PIN oder unbekannte Karte" });
-  if (zugangTriggers.length) gruppen.push({ kategorie: "Zugangskontrolle", triggers: zugangTriggers });
-  res.json({ ok: true, gruppen });
+// Kanäle mit ihren Meldungen, dazu wer sie bekommt. Nur für Verwalter.
+router.get("/api/notify/kanaele", (req, res) => {
+  const leute = schutzAktiv() ? nutzer() : [], wahl = leute.map((n) => ({ n, an: new Set(auswahl(n).flatMap((k) => k.meldungen.filter((m) => m.an).map((m) => m.id))) }));
+  res.json({ ok: true, angaben: kanalAngaben(), kanaele: kanaele(true).map((k) => ({ ...k, meldungen: k.meldungen.map((m) => ({ ...m, wer: wahl.filter((w) => w.an.has(m.id)).map((w) => w.n.name) })) })),
+    personen: wahl.map(({ n, an }) => { const e = person(n.id).empfang; return { id: n.id, name: n.name, ich: n.id === (rechteVon(req).nutzer ?? leute.find((x) => x.stufe === "verwalten")?.id), eingerichtet: !!e.topic, an: e.an, meldungen: an.size }; }) });
+});
+router.post("/api/notify/kanaele", (req, res) => { speichereKanaele(req.body); res.json({ ok: true, angaben: kanalAngaben() }); });
+// Einen bisherigen Empfänger samt Auswahl einem Nutzer übergeben.
+router.post("/api/notify/zuordnen", (req, res) => {
+  const n = nutzer().find((x) => x.id === req.body?.nutzer); if (!n) return void res.status(404).json({ ok: false, error: "Wähle einen Nutzer." });
+  const r = ordneZu(String(req.body?.kanal ?? ""), n, req.body?.trotzdem === true); res.status(r.ok ? 200 : 409).json(r);
+});
+
+// --- Nachrichten im eigenen Profil -------------------------------------------------
+// Jeder ändert nur die eigenen Angaben. Verwalter können mit `fuer` auch die der anderen bearbeiten.
+function wessen(req: Request, res: Response): Nutzer | undefined {
+  const r = rechteVon(req), f = req.method === "GET" ? req.query.fuer : req.body?.fuer, nein = (s: number, error: string) => void res.status(s).json({ ok: false, error });
+  if (!schutzAktiv()) return nein(400, "Ohne Anmeldung gibt es keine Nutzer. Schalte zuerst den Zugriffsschutz ein.");
+  const ich = r.nutzer ? nutzer().find((n) => n.id === r.nutzer) : nutzer().find((n) => n.stufe === "verwalten"); if (f == null || f === "" || f === ich?.id) return ich ?? nein(404, "Diesen Nutzer gibt es nicht mehr.");
+  if (r.stufe !== "verwalten") return nein(403, "Die Einstellungen anderer Nutzer dürfen nur Verwalter ändern."); return nutzer().find((n) => n.id === f) ?? nein(404, "Diesen Nutzer gibt es nicht mehr.");
+}
+router.get("/api/profil/nachrichten", (req, res) => {
+  if (!schutzAktiv()) return void res.json({ ok: true, ohneAnmeldung: true, kanaele: [] });
+  const n = wessen(req, res); if (!n) return; const e = person(n.id).empfang, c = empfaengerVon(n);
+  res.json({ ok: true, empfang: { an: e.an, topic: e.topic, priority: e.priority, ...(rechteVon(req).stufe === "verwalten" ? { server: e.server } : {}) }, server: c.server, vorschlag: neuesTopic(), kanaele: auswahl(n) });
+});
+router.post("/api/profil/nachrichten", (req, res) => {
+  const n = wessen(req, res); if (!n) return; const b = req.body ?? {}, alt = person(n.id).empfang;
+  // FLUX ruft die Adresse des Servers selbst auf. Ändern darf sie deshalb nur ein Verwalter.
+  if (b.empfang && typeof b.empfang === "object") speicherePerson(n.id, { empfang: { ...alt, ...b.empfang, server: rechteVon(req).stufe === "verwalten" && b.empfang.server !== undefined ? b.empfang.server : alt.server } });
+  if (b.kanaele !== undefined || b.ausnahmen !== undefined) waehle(n, b.kanaele, b.ausnahmen); res.json({ ok: true });
+});
+router.post("/api/profil/nachrichten/test", async (req, res) => {
+  const n = wessen(req, res); if (!n) return; const c = empfaengerVon(n); if (!c.topic) return void res.status(400).json({ ok: false, error: "Es ist noch kein Topic eingetragen." });
+  const r = await sendNtfyTestChannel(c); res.status(r.ok ? 200 : 400).json(r);
 });
 router.get("/api/rules/log", (req, res) => {
   const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));

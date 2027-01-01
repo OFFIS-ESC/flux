@@ -22,10 +22,9 @@ export interface NtfyOptions {
   // Schlüssel zur Entprellung: gleiche Meldung wird frühestens nach
   // minIntervalMin erneut gesendet. Ohne key keine Entprellung.
   dedupeKey?: string;
-  // Auslöser-ID für das Kanal-Routing (z. B. "rule:<id>", "anomalie:<detektor>",
-  // "transition:securityspy"). Bestimmt, an welche Kanäle gesendet wird.
+  // Art der Meldung, zum Beispiel "rule:<id>" oder "anomalie:<detektor>". Danach richtet sich, wer sie bekommt.
   triggerId?: string;
-  // Jemand hat genau diese Nachricht eingerichtet. Fehlt der Kanal, steht das im Protokoll.
+  // Jemand hat genau diese Nachricht eingerichtet. Bekommt sie niemand, steht das im Protokoll.
   gewollt?: boolean;
 }
 
@@ -33,8 +32,8 @@ export interface NtfyOptions {
 // Erfolg, false wenn deaktiviert/entprellt/fehlgeschlagen.
 // Versand an EINEN konkreten Kanal (Server+Topic+Priorität).
 async function sendToChannel(ch: db.NtfyChannel, message: string, opts: NtfyOptions): Promise<{ ok: boolean; grund?: string }> {
-  if (!ch.enabled) return { ok: false, grund: "Der Kanal ist ausgeschaltet." };
-  if (!ch.topic.trim()) return { ok: false, grund: "Beim Kanal fehlt das Topic." };
+  if (!ch.enabled) return { ok: false, grund: "Der Empfänger ist ausgeschaltet." };
+  if (!ch.topic.trim()) return { ok: false, grund: "Es ist noch kein Topic eingetragen." };
   const base = (ch.server || "").trim().replace(/\/+$/, "") || "https://ntfy.sh";
   const url = `${base}/${encodeURIComponent(ch.topic.trim())}`;
   const headers: Record<string, string> = { "Content-Type": "text/plain; charset=utf-8" };
@@ -66,8 +65,7 @@ function protokolliere(message: string, opts: NtfyOptions, kanal: string, grund?
   catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "push", `Protokoll der Push-Nachrichten: ${e?.message ?? e}`); }
 }
 
-// Sendet eine Nachricht. Mit opts.triggerId geht sie an alle diesem Auslöser
-// zugeordneten Kanäle (Routing). Ohne triggerId (Legacy) an den ersten Kanal.
+// Sendet eine Nachricht an alle, die diese Art Meldung (opts.triggerId) gewählt haben.
 export async function sendNtfy(message: string, opts: NtfyOptions = {}): Promise<boolean> {
   // Entprellung je Ereignis (global, kanalübergreifend).
   const cfg = db.loadNotifySettings();
@@ -77,20 +75,11 @@ export async function sendNtfy(message: string, opts: NtfyOptions = {}): Promise
     if (now - last < (cfg.minIntervalMin || 5) * 60_000) return false;
   }
 
-  const channels = db.loadNtfyChannels();
-  if (channels.length === 0) { if (opts.gewollt) protokolliere(message, opts, "", "Es ist noch kein Kanal angelegt."); return false; }
-
-  // Zielkanäle bestimmen.
-  let ziele: db.NtfyChannel[];
-  if (opts.triggerId) {
-    const routing = db.loadNotifyRouting();
-    const ids = new Set(routing[opts.triggerId] ?? []);
-    ziele = channels.filter((c) => ids.has(c.id));
-    // Auslöser keinem Kanal zugeordnet -> nichts senden
-    if (ziele.length === 0) { if (opts.gewollt) protokolliere(message, opts, "", "Dieser Meldung ist kein Kanal zugeordnet."); return false; }
-  } else {
-    ziele = channels.slice(0, 1); // Legacy/Test: erster Kanal
-  }
+  // Wer diese Meldung gewählt hat, steht in nachrichten.ts. Ohne Auslöser geht sie an den ersten Empfänger.
+  // Erst hier geladen: notify.ts wird schon beim Start gebraucht, bevor Regeln und Quellen bereitstehen.
+  const { empfaenger } = await import("./nachrichten.js");
+  const ziele = opts.triggerId ? empfaenger(opts.triggerId) : db.loadNtfyChannels().slice(0, 1);
+  if (!ziele.length) { if (opts.gewollt) protokolliere(message, opts, "", "Diese Meldung hat niemand abonniert."); return false; }
 
   const an: string[] = [];
   for (const ch of ziele) {
@@ -120,10 +109,10 @@ function encodeHeaderUtf8(s: string): string {
 
 // Testnachricht an einen konkreten Kanal (ignoriert enabled, für den Test-Button).
 export async function sendNtfyTestChannel(ch: db.NtfyChannel): Promise<{ ok: boolean; error?: string }> {
-  const text = "FLUX-Testnachricht – dieser Kanal funktioniert.", opts: NtfyOptions = { title: `Test: ${ch.name}`, priority: 3, tags: ["bell"] };
+  const text = "Testnachricht von FLUX. Der Empfang funktioniert.", opts: NtfyOptions = { title: "FLUX: Test", priority: 3, tags: ["bell"] };
   const { ok, grund } = await sendToChannel({ ...ch, enabled: true }, text, opts);
   protokolliere(text, opts, ch.name || "ohne Namen", ok ? undefined : grund ?? "unbekannter Fehler");
-  return ok ? { ok: true } : { ok: false, error: "Versand fehlgeschlagen (Server/Topic prüfen)" };
+  return ok ? { ok: true } : { ok: false, error: grund ?? "Der Versand ist fehlgeschlagen." };
 }
 
 // Testnachricht (ignoriert enabled-Flag, damit man beim Einrichten testen kann).
@@ -137,8 +126,8 @@ export async function sendNtfyTest(): Promise<{ ok: boolean; error?: string }> {
     const timer = setTimeout(() => controller.abort(), 5000);
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "text/plain", Title: "HEMS Test", Tags: "white_check_mark" },
-      body: "Testbenachrichtigung von deinem HEMS – die Einrichtung funktioniert.",
+      headers: { "Content-Type": "text/plain", Title: "FLUX Test", Tags: "white_check_mark" },
+      body: "Testnachricht von FLUX. Der Empfang funktioniert.",
       signal: controller.signal,
     });
     clearTimeout(timer);

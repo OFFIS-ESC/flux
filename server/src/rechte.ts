@@ -47,10 +47,12 @@ const ZUGANG_LESEN = muster("access/log access/status"), ZUGANG_BEDIENEN = muste
 const KONTO = muster("auth/uebersicht auth/passwort auth/abmelden auth/sitzung/:id");
 // Die eigenen Kacheln. Fremde und die Vorlage schützt routen/oberflaeche.ts. Schlüssel gehören keiner Person, für sie gilt das nicht.
 const KACHELN = muster("overviewtiles tilefolders tileorder kacheln/zuruecksetzen");
+// Nachrichten im eigenen Profil. Wessen Angaben das sind, prüft routen/regeln.ts.
+const PROFIL = muster("profil/nachrichten profil/nachrichten/test");
 
 // Darf ein angemeldeter Nutzer diese Anfrage stellen? Was nicht ausdrücklich erlaubt ist, bleibt Verwaltern vorbehalten.
 export function darfNutzer(r: Rechte, methode: string, pfad: string): boolean {
-  if (r.stufe === "verwalten" || KONTO.test(pfad)) return true;
+  if (r.stufe === "verwalten" || KONTO.test(pfad) || (r.nutzer != null && (methode === "GET" || methode === "POST") && PROFIL.test(pfad))) return true;
   if (methode === "GET" || methode === "HEAD") return LESEN.test(pfad) || (KAMERAS.test(pfad) && hat(r, "kameras")) || (STANDORT.test(pfad) && hat(r, "standort")) || (ZUGANG_LESEN.test(pfad) && hat(r, "zugang"));
   if (methode !== "POST") return false;
   if (HARMLOS.test(pfad) || (r.nutzer != null && KACHELN.test(pfad))) return true;

@@ -17,13 +17,14 @@ import { passwortHash, passwortStimmt, STARTPASSWORT } from "./passwort.js";
 import { darfNutzer, EXTRAS, istBedienung, rechteVon, setzeRechte, VOLL, type Extra, type Rechte, type Stufe } from "./rechte.js";
 
 export type Recht = "lesen" | "regeln" | "bedienen" | "alles";
-interface Sitzung { id: string; hash: string; nutzer?: string; geraet: string; erstellt: string; zuletzt: string }
+interface Sitzung { id: string; hash: string; kurz?: boolean; nutzer?: string; geraet: string; erstellt: string; zuletzt: string }
 interface Schluessel { id: string; hash: string; name: string; recht: Recht; erstellt: string; zuletzt: string | null }
 
 const K = { passwort: "zugriffPasswort", sitzungen: "zugriffSitzungen", weitere: "zugriffSitzungenNutzer", nutzer: "zugriffNutzer", start: "zugriffStart", schluessel: "zugriffSchluessel" };
 const COOKIE = "flux_sitzung";
 const TAG = 86400_000;
 export const SITZUNG_TAGE = 180; // so lange ohne Nutzung gültig
+export const KURZ_STUNDEN = 12; // ohne „angemeldet bleiben“
 export const MIN_LAENGE = 8;
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -51,13 +52,15 @@ export async function setzeStartpasswort(): Promise<void> {
 // Dessen Passwort und Sitzungen bleiben an ihrem alten Platz, alle weiteren Sitzungen liegen
 // getrennt. Kehrt FLUX nach einem Update zur alten Version zurück, ist es dadurch weiter
 // geschützt, und niemand hat dort mehr Rechte als vorher.
-export interface Nutzer { id: string; name: string; hash: string; stufe: Stufe; extras: Extra[]; erstellt: string; zuletzt?: string | null }
+export interface Nutzer { id: string; name: string; hash: string; stufe: Stufe; extras: Extra[]; erstellt: string; zuletzt?: string | null; wechsel?: boolean } // wechsel: muss beim nächsten Anmelden ein eigenes Passwort festlegen
 // Alle Nutzer. Solange niemand angelegt ist, gibt es nur den ersten Verwalter.
 export function nutzer(): Nutzer[] {
   const l = lies<Nutzer>(K.nutzer), p = db.getSettingRaw(K.passwort), i = l.findIndex((n) => n.stufe === "verwalten");
   if (i < 0) return p ? [{ id: "verwalter", name: "Verwalter", hash: p, stufe: "verwalten", extras: [], erstellt: "" }, ...l] : l;
   return p ? l.map((n, j) => (j === i ? { ...n, hash: p } : n)) : l; // hier gilt das Passwort am alten Platz, siehe passwortReset.ts
 }
+const abgelaufen = (s: Sitzung) => Date.now() - Date.parse(s.zuletzt) > (s.kurz ? KURZ_STUNDEN * 3600_000 : SITZUNG_TAGE * TAG);
+const mussWechseln = (n: Nutzer) => istStart(n.hash) || n.wechsel === true;
 const erster = () => nutzer().find((n) => n.stufe === "verwalten");
 const rechteAus = (n: Nutzer): Rechte => ({ stufe: n.stufe, extras: n.extras, name: n.name, nutzer: n.id });
 function sitzungen(): Sitzung[] { const e = erster()?.id; return [...lies<Sitzung>(K.sitzungen).map((s) => ({ ...s, nutzer: e })), ...lies<Sitzung>(K.weitere)]; }
@@ -106,20 +109,20 @@ function geraetName(ua: string): string {
 function sitzungVon(req: Request): Sitzung | null {
   const c = cookie(req); if (!c) return null;
   const l = sitzungen(), h = sha(c), s = l.find((x) => x.hash === h);
-  if (!s || Date.now() - Date.parse(s.zuletzt) > SITZUNG_TAGE * TAG) return null;
+  if (!s || abgelaufen(s)) return null;
   if (Date.now() - Date.parse(s.zuletzt) > 3600_000) { s.zuletzt = new Date().toISOString(); schreibSitzungen(l); }
   return s;
 }
 const https = (req: Request) => req.secure || req.headers["x-forwarded-proto"] === "https";
-function setzeCookie(req: Request, res: Response, wert: string, sek: number): void {
+function setzeCookie(req: Request, res: Response, wert: string, sek: number | null): void {
   if (ausSeitenleiste(req)) return; // dort nicht nötig, und der Cookie gälte für ganz Home Assistant
-  res.setHeader("Set-Cookie", `${COOKIE}=${wert}; Path=/; Max-Age=${sek}; HttpOnly; SameSite=Lax${https(req) ? "; Secure" : ""}`);
+  res.setHeader("Set-Cookie", `${COOKIE}=${wert}; Path=/;${sek == null ? "" : ` Max-Age=${sek};`} HttpOnly; SameSite=Lax${https(req) ? "; Secure" : ""}`);
 }
-function neueSitzung(req: Request, res: Response, wer: string): void {
+function neueSitzung(req: Request, res: Response, wer: string, kurz = false): void {
   const wert = randomBytes(32).toString("base64url"), jetzt = new Date().toISOString();
-  const l = sitzungen().filter((s) => Date.now() - Date.parse(s.zuletzt) < SITZUNG_TAGE * TAG);
-  l.push({ id: neueId(), hash: sha(wert), nutzer: wer, geraet: geraetName(req.headers["user-agent"] ?? ""), erstellt: jetzt, zuletzt: jetzt });
-  schreibSitzungen(l.slice(-100)); setzeCookie(req, res, wert, 400 * 86400);
+  const l = sitzungen().filter((s) => !abgelaufen(s));
+  l.push({ id: neueId(), hash: sha(wert), nutzer: wer, geraet: geraetName(req.headers["user-agent"] ?? ""), erstellt: jetzt, zuletzt: jetzt, ...(kurz ? { kurz } : {}) });
+  schreibSitzungen(l.slice(-100)); setzeCookie(req, res, wert, kurz ? null : 400 * 86400); // ohne Dauer endet der Cookie mit dem Browser
 }
 // Laufende Antworten beenden, außer der auf die Anfrage, die das gerade auslöst.
 const trenne = (ids: string[], ausser?: Response) => { for (const id of ids) { for (const r of offen.get(id) ?? []) if (r !== ausser) r.destroy(); offen.delete(id); } };
@@ -155,7 +158,7 @@ export function zugriffsschutz(req: Request, res: Response, next: NextFunction):
   const s = sitzungVon(req), wer = s && nutzer().find((n) => n.id === s.nutzer);
   if (s && wer) {
     setzeRechte(req, rechteAus(wer));
-    if (istStart(wer.hash) && !/^\/api\/auth\/(passwort|abmelden)\/?$/i.test(req.path)) { res.status(403).json({ ok: false, passwortAendern: true, error: "Lege zuerst ein eigenes Passwort fest." }); return; }
+    if (mussWechseln(wer) && !/^\/api\/auth\/(passwort|abmelden)\/?$/i.test(req.path)) { res.status(403).json({ ok: false, passwortAendern: true, error: "Lege zuerst ein eigenes Passwort fest." }); return; }
     if (!darfNutzer(rechteAus(wer), req.method, req.path)) { res.status(403).json({ ok: false, error: KEIN_RECHT }); return; }
     const m = offen.get(s.id) ?? new Set<Response>(); offen.set(s.id, m); m.add(res);
     res.on("close", () => { m.delete(res); if (!m.size && offen.get(s.id) === m) offen.delete(s.id); });
@@ -173,13 +176,13 @@ export function authOeffentlich(): Router {
   const r = express.Router();
   r.get("/api/auth/status", (req, res) => {
     const aktiv = schutzAktiv(), leiste = ausSeitenleiste(req), s = aktiv && !leiste ? sitzungVon(req) : null, n = s && nutzer().find((x) => x.id === s.nutzer), frei = !aktiv || leiste;
-    res.json({ ok: true, aktiv, angemeldet: frei || !!n, seitenleiste: leiste, mitName: aktiv && nutzer().length > 1, start: startpasswortGilt() ? (ALS_APP ? "seitenleiste" : "flux") : null, passwortAendern: !!n && istStart(n.hash), ich: frei ? { name: "", stufe: "verwalten", extras: EXTRAS } : n ? { name: n.name, stufe: n.stufe, extras: n.stufe === "verwalten" ? EXTRAS : n.extras } : null });
+    res.json({ ok: true, aktiv, angemeldet: frei || !!n, seitenleiste: leiste, mitName: aktiv && nutzer().length > 1, start: startpasswortGilt() ? (ALS_APP ? "seitenleiste" : "flux") : null, passwortAendern: !!n && mussWechseln(n), vonVerwalter: !!n && !istStart(n.hash) && n.wechsel === true, ich: frei ? { name: "", stufe: "verwalten", extras: EXTRAS } : n ? { name: n.name, stufe: n.stufe, extras: n.stufe === "verwalten" ? EXTRAS : n.extras } : null });
   });
   r.post("/api/auth/anmelden", express.json({ limit: "4kb" }), async (req, res) => {
     const ip = req.socket.remoteAddress ?? "", warte = gesperrtSek(ip);
     if (!schutzAktiv()) { res.json({ ok: true }); return; }
     if (warte) { res.status(429).json({ ok: false, error: `Zu viele Versuche. Bitte ${warte} Sekunden warten.` }); return; }
-    if (ALS_APP && startpasswortGilt() && nutzer().length === 1) { res.status(403).json({ ok: false, error: "Öffne FLUX zuerst in der Seitenleiste von Home Assistant und lege dort unter Zugriffsschutz ein Passwort fest." }); return; }
+    if (ALS_APP && startpasswortGilt() && nutzer().length === 1) { res.status(403).json({ ok: false, error: "Öffne FLUX zuerst in der Seitenleiste von Home Assistant und lege dort unter „Nutzer & Zugriff“ ein Passwort fest." }); return; }
     const p = typeof req.body?.passwort === "string" ? req.body.passwort.slice(0, 500) : "", name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 60) : "";
     const alle = nutzer(), n = name ? alle.find((x) => gleich(x.name, name)) : alle.length === 1 ? alle[0] : undefined;
     if (!name && alle.length > 1) { res.status(400).json({ ok: false, mitName: true, error: "Bitte gib auch deinen Namen ein." }); return; }
@@ -187,7 +190,7 @@ export function authOeffentlich(): Router {
     // Auch bei unbekanntem Namen prüfen, damit die Dauer nicht verrät, ob es ihn gibt.
     const stimmt = await passwortStimmt(p, (n ?? alle[0]).hash);
     if (!n || !stimmt) { db.addLog(db.LOG_LEVELS.warn, "zugriff", `Fehlgeschlagene Anmeldung von ${ip}`); res.status(401).json({ ok: false, error: alle.length > 1 ? "Name oder Passwort stimmt nicht." : "Das Passwort stimmt nicht." }); return; }
-    versuche.delete(ip); neueSitzung(req, res, n.id); db.addLog(db.LOG_LEVELS.info, "zugriff", `Neue Anmeldung: ${n.name} von ${ip}`); res.json({ ok: true });
+    versuche.delete(ip); neueSitzung(req, res, n.id, req.body?.bleiben === false); db.addLog(db.LOG_LEVELS.info, "zugriff", `Neue Anmeldung: ${n.name} von ${ip}`); res.json({ ok: true });
   });
   return r;
 }
@@ -219,9 +222,10 @@ export function authVerwaltung(): Router {
   r.post("/api/auth/passwort", async (req, res) => {
     const neu = req.body?.neu, war = schutzAktiv(), n = ich(req);
     if (zuKurz(neu)) { res.status(400).json({ ok: false, error: KURZ }); return; }
-    if (war && !istStart(n?.hash) && !(await altStimmt(req, res, n?.hash))) return; // das Startpasswort kennt ohnehin jeder
+    if (n?.wechsel && (await passwortStimmt(neu, n.hash))) { res.status(400).json({ ok: false, error: "Wähle ein anderes Passwort als das, das du bekommen hast." }); return; }
+    if (war && !(n && mussWechseln(n)) && !(await altStimmt(req, res, n?.hash))) return; // ein vorläufiges Passwort wurde gerade erst eingegeben
     const hash = await passwortHash(neu), l = nutzer(), id = n?.id ?? "verwalter";
-    if (war || l.some((x) => x.id === id)) schreibNutzer(l.map((x) => (x.id === id ? { ...x, hash } : x)));
+    if (war || l.some((x) => x.id === id)) schreibNutzer(l.map((x) => (x.id === id ? { ...x, hash, wechsel: undefined } : x)));
     else schreibNutzer([{ id, name: String(req.body?.name ?? "").trim().slice(0, 60) || "Verwalter", hash, stufe: "verwalten", extras: [], erstellt: new Date().toISOString() }, ...l]);
     beende(war ? sitzungenVon(id) : sitzungen().map((s) => s.id), res); neueSitzung(req, res, id);
     db.addLog(db.LOG_LEVELS.info, "zugriff", war ? `Passwort geändert: ${n?.name}` : "Zugriffsschutz eingeschaltet"); res.json({ ok: true });
@@ -245,7 +249,7 @@ export function authVerwaltung(): Router {
     const a = angaben(req.body), l = nutzer(), nein = (t: string) => void res.status(400).json({ ok: false, error: t });
     if (!schutzAktiv() || startpasswortGilt()) return nein("Lege zuerst ein eigenes Passwort fest."); if (!a.name) return nein("Gib einen Namen ein."); if (!a.stufe) return nein("Wähle eine Stufe.");
     if (l.some((n) => gleich(n.name, a.name!))) return nein("Diesen Namen gibt es schon."); if (zuKurz(req.body?.passwort)) return nein(KURZ);
-    const id = neueId(), wie = String(req.body?.kachelnWie ?? ""); schreibNutzer([...l, { id, name: a.name, hash: await passwortHash(req.body.passwort), stufe: a.stufe, extras: a.extras ?? [], erstellt: new Date().toISOString() }]);
+    const id = neueId(), wie = String(req.body?.kachelnWie ?? ""); schreibNutzer([...l, { id, name: a.name, hash: await passwortHash(req.body.passwort), stufe: a.stufe, extras: a.extras ?? [], erstellt: new Date().toISOString(), ...(req.body?.wechsel === true ? { wechsel: true } : {}) }]);
     if (l.some((n) => n.id === wie)) aendereAblage(id, structuredClone(ablage(wie))); // sonst gilt die Vorlage
     db.addLog(db.LOG_LEVELS.info, "zugriff", `Nutzer angelegt: ${a.name} (${a.stufe}), von ${rechteVon(req).name}`); res.json({ ok: true });
   });
@@ -254,7 +258,7 @@ export function authVerwaltung(): Router {
     if (a.name === "") return nein("Gib einen Namen ein."); if (p !== undefined && p !== "" && zuKurz(p)) return nein(KURZ);
     const hash = p ? await passwortHash(p) : undefined, l = nutzer(), n = l.find((x) => x.id === req.params.id); if (!n) { res.status(404).json({ ok: false, error: "Diesen Nutzer gibt es nicht mehr." }); return; }
     if (a.name && l.some((x) => x !== n && gleich(x.name, a.name!))) return nein("Diesen Namen gibt es schon.");
-    const neu = l.map((x) => (x === n ? { ...x, name: a.name ?? x.name, stufe: a.stufe ?? x.stufe, extras: a.extras ?? x.extras, hash: hash ?? x.hash } : x));
+    const neu = l.map((x) => (x === n ? { ...x, name: a.name ?? x.name, stufe: a.stufe ?? x.stufe, extras: a.extras ?? x.extras, hash: hash ?? x.hash, wechsel: hash ? (req.body?.wechsel === true && x.id !== ich(req)?.id) || undefined : x.wechsel } : x));
     if (!neu.some((x) => x.stufe === "verwalten")) return nein("Es muss mindestens einen Verwalter geben.");
     const s = sitzungenVon(n.id); schreibNutzer(neu); if (hash) beende(s.filter((x) => x !== sitzungVon(req)?.id)); else trenne(s.filter((x) => x !== sitzungVon(req)?.id)); // neue Rechte gelten auch für laufende Verbindungen
     db.addLog(db.LOG_LEVELS.info, "zugriff", `Nutzer geändert: ${a.name ?? n.name}, von ${rechteVon(req).name}`); res.json({ ok: true });

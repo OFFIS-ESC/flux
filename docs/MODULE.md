@@ -6,7 +6,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Server
 
-`server/src`, 107 Dateien
+`server/src`, 108 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -70,6 +70,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [mqttIntern.ts](../server/src/mqttIntern.ts) | FLUX hängt für manche Senken als Gerät am eigenen MQTT-Broker. Dieser Zugang gilt nur für den laufenden Betrieb und steht nirgends. |
 | [mqttZugang.ts](../server/src/mqttZugang.ts) | Anmeldung am eingebauten MQTT-Broker. |
 | [mqttbroker.ts](../server/src/mqttbroker.ts) | Eingebauter MQTT-Broker (Aedes), der im FLUX-Serverprozess läuft. |
+| [nachrichten.ts](../server/src/nachrichten.ts) | Wer bekommt welche Push-Nachricht? Jede Meldung gehört zu einem Kanal, zum Beispiel „Netzsteuerung“. Jeder Nutzer wählt Kanäle aus und kann darin einzelne Meldungen ausnehmen oder dazunehmen. Kommt eine neue Meldung in einen gewählten Kanal, erhält er sie mit. |
 | [notify.ts](../server/src/notify.ts) | Push-Benachrichtigungen via ntfy (https://ntfy.sh). |
 | [passwort.ts](../server/src/passwort.ts) | Prüfwerte für Passwörter. Bewusst ohne Datenbank, damit auch passwortReset.ts sie nutzen kann. |
 | [passwortReset.ts](../server/src/passwortReset.ts) | Notfall: Passwort vergessen. Aufruf auf dem Rechner, auf dem FLUX läuft: npm run passwort-zuruecksetzen Danach gilt für den ersten Verwalter wieder das Startpasswort, bis er ein eigenes festlegt. |
@@ -187,10 +188,11 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Server: Abfrage und Bilanz
 
-`server/src/poller`, 11 Dateien
+`server/src/poller`, 12 Dateien
 
 | Datei | Aufgabe |
 |---|---|
+| [ladung.ts](../server/src/poller/ladung.ts) | Lädt ein Speicher über das Hausnetz, kommt der Strom aus der Sonne oder aus dem öffentlichen Netz. Der Zähler am Speicher unterscheidet das nicht. Für die Pfeile der Gesamtansicht teilt FLUX die Ladung hier auf. |
 | [messwerte.ts](../server/src/poller/messwerte.ts) | Zuletzt gelesene Messwerte je Quelle und ob sie noch frisch sind. |
 | [preise.ts](../server/src/poller/preise.ts) | Aktueller Strompreis. |
 | [pruefung.ts](../server/src/poller/pruefung.ts) | Alle 30 Sekunden nachsehen, ob Quellen liefern und die Umgebung von FLUX in Ordnung ist. Auffälligkeiten gehen in die Störungsliste und verschwinden dort von selbst. |
@@ -266,7 +268,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche
 
-`web/src`, 164 Dateien
+`web/src`, 166 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -288,7 +290,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [AutarkieStrahlung.tsx](../web/src/AutarkieStrahlung.tsx) | Diagramm: Autarkie je Tag über der Sonneneinstrahlung. |
 | [AutomatisierungPage.tsx](../web/src/AutomatisierungPage.tsx) | Seite „Automatisierung“: Regeln anlegen, ordnen, ein- und ausschalten und bearbeiten. |
 | [BalancerLog.tsx](../web/src/BalancerLog.tsx) | Diagnose-Log des Balancers: zeichnet ab Knopfdruck jeden Regelzyklus je AC-Speicher auf. Der CSV-Export dient der Analyse des Regelverhaltens. |
-| [BenachrichtigungenPage.tsx](../web/src/BenachrichtigungenPage.tsx) | Seite „Benachrichtigungen“: Empfänger (ntfy), Testnachricht und die zuletzt verschickten Nachrichten. |
+| [BenachrichtigungenPage.tsx](../web/src/BenachrichtigungenPage.tsx) | Seite „Benachrichtigungen“ für Verwalter: wer was bekommt, die Kanäle, Empfänger ohne Nutzer und die zuletzt verschickten Nachrichten. |
 | [BoersenstrompreisPage.tsx](../web/src/BoersenstrompreisPage.tsx) | Seite „Börsenstrompreis“: Preise eines Tages und negative Stunden je Tag und Monat. |
 | [BottomNav.tsx](../web/src/BottomNav.tsx) | Untere Leiste am Handy. Jeder Bereich öffnet die Liste seiner Seiten; gibt es nur eine, geht es direkt dorthin. Welche Seiten das sind, folgt dem Menü des Nutzers (siehe leiste.ts): Verschobenes, Ausgeblendetes und Reihenfolge gelten auch hier. |
 | [BrennstofftarifPage.tsx](../web/src/BrennstofftarifPage.tsx) | Preise für Brennstoffe: Verträge für Gas und Fernwärme, Lieferungen für alles, was im Keller lagert. |
@@ -337,15 +339,17 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [LadeplanerPlan.tsx](../web/src/LadeplanerPlan.tsx) | Ergebnis der Optimierung: was zu zahlen ist, wo an welchem Tag geladen wird und was mit Guthaben und Aktionen passiert. |
 | [LppWechselrichter.tsx](../web/src/LppWechselrichter.tsx) | Wechselrichter für die Drosselung nach § 9, in der Reihenfolge, in der gedrosselt wird. |
 | [LuftsensorChart.tsx](../web/src/LuftsensorChart.tsx) | Diagramm: Verlauf der Werte des Luftsensors. |
+| [MeldungsWahl.tsx](../web/src/MeldungsWahl.tsx) | Auswahl, über was jemand benachrichtigt wird: ganze Kanäle mit einem Schalter, einzelne Meldungen zum Aufklappen. |
 | [Menu.tsx](../web/src/Menu.tsx) | Seitliches Menü: Aufbau der Einträge, Anpassung durch den Nutzer und Anzeige. |
 | [MenuEditor.tsx](../web/src/MenuEditor.tsx) | Editor für die Menüstruktur. Gruppen lassen sich anlegen, umbenennen und auflösen, Seiten und Gruppen frei verschieben und ausblenden. Namen der Seiten gibt das Programm vor, gespeichert werden nur eigene Gruppennamen. |
 | [MessDiagramme.tsx](../web/src/MessDiagramme.tsx) | Mehrere Messreihen, je Einheit ein Diagramm, mit gemeinsamer Zeitmarke. Das Hinweisfeld nennt immer die Werte aller Diagramme. |
 | [MonthNav.tsx](../web/src/MonthNav.tsx) | Monatsauswahl mit Schnell-Navigation (Vor-/Folgemonat), analog zu DateNav. Wert ist ein "YYYY-MM"-String. Optional lassen sich Ober-/Untergrenze setzen. |
-| [MqttSchutz.tsx](../web/src/MqttSchutz.tsx) | Anmeldung der Geräte am eingebauten MQTT-Broker, Teil der Seite „Zugriffsschutz“. |
+| [MqttSchutz.tsx](../web/src/MqttSchutz.tsx) | Anmeldung der Geräte am eingebauten MQTT-Broker, Teil der Seite „Nutzer & Zugriff“. |
 | [MqttZugang.tsx](../web/src/MqttZugang.tsx) | Adresse und Anmeldung an einem externen MQTT-Broker (Quellen und externes HEMS). Wird innerhalb eines &lt;Formular> verwendet. |
 | [NetzentgeltChart.tsx](../web/src/NetzentgeltChart.tsx) | Netzentgelt über den Tag. Unterscheiden sich die Quartale, lässt sich wählen. |
-| [NutzerKarte.tsx](../web/src/NutzerKarte.tsx) | Nutzer anlegen und ändern, Teil der Seite „Zugriffsschutz“. |
+| [NutzerKarte.tsx](../web/src/NutzerKarte.tsx) | Nutzer auflisten und anlegen, Teil der Seite „Nutzer & Zugriff“. Geändert wird ein Nutzer in seinem Profil (ProfilPage.tsx). |
 | [OffisLogo.tsx](../web/src/OffisLogo.tsx) | OFFIS-Logo (Institut für Informatik, Oldenburg). Quelle: Wikimedia Commons, als PD-Textlogo geführt. Eingebettet als data-URI, damit kein separates Asset gebundlet werden muss. Höhe wird per CSS-Klasse gesteuert. |
+| [ProfilPage.tsx](../web/src/ProfilPage.tsx) | Seite „Mein Profil“: alles, was zu einer Person gehört. Nachrichten, Kacheln, Darstellung, Passwort und angemeldete Geräte. Verwalter bearbeiten hier auch die Profile der anderen, samt Rechten. |
 | [ProfilSeite.tsx](../web/src/ProfilSeite.tsx) | Lastprofile für simulierte Haushalte. |
 | [PvPrognose.tsx](../web/src/PvPrognose.tsx) | Ertragsprognose: Werte für heute und morgen, Verlauf über zwei Tage und die Einstellungen zum Abruf. |
 | [QuellenDetail.tsx](../web/src/QuellenDetail.tsx) | Eine einzelne Quelle bearbeiten. Welche Eingaben erscheinen, beschreibt quellenModell.ts. |
@@ -397,7 +401,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [WpTagesverlaufPage.tsx](../web/src/WpTagesverlaufPage.tsx) | Seite „Tagesverlauf“ der Wärmepumpe: Messwerte eines Tages als Diagramme. |
 | [ZaehlerKarten.tsx](../web/src/ZaehlerKarten.tsx) | Zähler auf den Tarifseiten: welcher Strom-, Gas- oder Wasserzähler eingebaut ist, wer ihn betreibt, und der Austausch durch Netzbetreiber oder Versorger. Gemeint ist der Zähler selbst, nicht das Gerät, mit dem FLUX ihn abliest. |
 | [ZugangskontrollePage.tsx](../web/src/ZugangskontrollePage.tsx) | Seite „Zugangskontrolle“: Codes und Karten, und was sie auslösen. |
-| [ZugriffPage.tsx](../web/src/ZugriffPage.tsx) | Seite „Zugriffsschutz“: Anmeldung, Nutzer, angemeldete Geräte, Schlüssel und MQTT-Zugang. |
+| [ZugriffPage.tsx](../web/src/ZugriffPage.tsx) | Seite „Nutzer & Zugriff“: Anmeldung ein oder aus, Nutzer, angemeldete Geräte, Schlüssel und MQTT-Zugang. Nur für Verwalter. |
 | [anlageStand.tsx](../web/src/anlageStand.tsx) | Anlagenmodell laden und jede Änderung sofort speichern. |
 | [ausstattung.ts](../web/src/ausstattung.ts) | Was gibt es in diesem Haus? Menü und Seiten zeigen nur, was dazu passt. Es zählen eingeschaltete Quellen und abgeschaltete, deren Gerät laut bestätigter Anlage in Betrieb ist: Ein Speicher, der im Winter ruht, behält seine Seiten. |
 | [bauplan.ts](../web/src/bauplan.ts) | Bauplan für den Grundriss einlesen: Foto, Scan oder PDF. Verkleinert wird im Browser, das Bild liegt danach nur auf dem eigenen Server. |

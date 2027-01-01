@@ -288,7 +288,7 @@ Vordergrund holst. Hast du gerade etwas eingetippt, wartet FLUX damit bis zum n�
 Unter *Hilfe, Über FLUX* lässt sich auch eine ZIP-Datei von Hand einspielen. Ist das
 Paket nicht signiert, etwa weil du es selbst gebaut hast, fragt FLUX vorher nach. Bestätige das nur,
 wenn du weißt, woher die Datei stammt. Ein Paket mit falscher Signatur wird immer abgelehnt. Einspielen geht nur mit gesetztem Passwort und nicht mit einem
-Zugangsschlüssel. Eine Nachricht aufs Handy stellst du unter *Benachrichtigungen* ein.
+Zugangsschlüssel. Eine Nachricht aufs Handy stellst du in deinem Profil ein.
 
 ## Von Hand mit den Skripten (macOS/Linux)
 
@@ -471,21 +471,48 @@ Für Preise, Wetter und Prognosen ruft FLUX diese Dienste ab:
 | `FLUX_DATEN` | Ordner für die Datenbank | `server` |
 | `FLUX_DEMO` | `1` startet die Demo mit einem Beispielhaus, Vorgabe für den Port ist dann 3100 | aus |
 
-## Zugriffsschutz
+## Nutzer und Zugriff
 
 Neue Installationen beginnen mit dem Startpasswort `flux`. Damit kommst du nur bis zu der Seite, auf der du ein eigenes
 festlegst, alles andere bleibt bis dahin gesperrt. Mache das gleich nach der Installation, denn bis dahin könnte es auch
 jemand anderes im Heimnetz tun. Installationen ohne Passwort aus älteren Versionen bleiben offen, bis du unter
-*Einstellungen, Zugriffsschutz* eines festlegst. Dort lässt sich der Schutz auch ausschalten. Jedes Gerät meldet sich
-einmal an und bleibt 180 Tage nach der letzten Nutzung angemeldet. Taster und Programme
+*Einstellungen, Nutzer & Zugriff* eines festlegst. Dort lässt sich der Schutz auch ausschalten. Jedes Gerät meldet sich
+einmal an und bleibt 180 Tage nach der letzten Nutzung angemeldet. Ohne den Haken „Auf diesem Gerät angemeldet bleiben“
+endet die Anmeldung mit dem Schließen des Browsers, spätestens nach 12 Stunden ohne Nutzung. Taster und Programme
 erhalten eigene Schlüssel, entweder als `?schluessel=…` in der Adresse oder als Kopfzeile
 `Authorization: Bearer …`. Passwort vergessen: im Ordner `server` den Befehl
 `npm run passwort-zuruecksetzen` aufrufen. Dann gilt für den ersten Verwalter wieder `flux`, bis er ein neues festlegt.
 
+### An- und abmelden
+
+Unten im Menü steht, wer angemeldet ist. Ein Tipp auf den Namen öffnet *Mein Profil*, daneben liegt *Abmelden*. Die Anmeldung
+erscheint immer dann, wenn ein Gerät nicht angemeldet ist: auf einem neuen Gerät oder nach dem Abmelden.
+
+### Mein Profil
+
+Hier steht alles, was zu einer Person gehört: Nachrichten aufs Handy, Kacheln, helle oder dunkle Ansicht, Passwort und
+angemeldete Geräte. Verwalter öffnen über *Profil bearbeiten* auch die Profile der anderen, samt Name, Rechten und Passwort.
+
+### Nachrichten aufs Handy
+
+FLUX sendet über den kostenlosen Dienst [ntfy](https://ntfy.sh). Im Profil unter *Nachrichten aufs Handy* auf *Einrichten*
+tippen, das Topic in der App „ntfy“ abonnieren und speichern. Wer das Topic kennt, kann mitlesen. Nimm deshalb den Vorschlag.
+
+Jede Meldung gehört zu einem Kanal, zum Beispiel *Automatisierungsregeln* oder *Netzsteuerung*. Jeder schaltet im eigenen Profil
+ganze Kanäle oder einzelne Meldungen ein. Kommt in einen eingeschalteten Kanal eine Meldung dazu, erhält er sie ebenfalls.
+Meldungen zu Zutritt, Türschloss und Alarmanlage sieht nur, wer dafür freigegeben ist.
+
+Verwalter benennen Kanäle unter *Benachrichtigungen* um, legen eigene an und verschieben Meldungen. Ein Kanal kann Verwaltern
+vorbehalten sein. Für Geräte ohne Person, etwa ein Tablet im Flur, gibt es *Weitere Empfänger*.
+
+Bis v827 waren „Kanäle“ die Empfänger selbst. Sie stehen jetzt unter *Weitere Empfänger* und bekommen ihre Nachrichten wie
+bisher. Gehört einer zu einer Person, ordne ihn ihr dort zu. Topic und Auswahl ziehen in ihr Profil um, am Handy ändert sich nichts.
+
 ### Nutzer und Berechtigungen
 
 Unter *Nutzer* legt ein Verwalter weitere Personen an. Ab dem zweiten Nutzer fragt FLUX beim Anmelden auch nach dem
-Namen. Der erste heißt „Verwalter“, das lässt sich ändern.
+Namen. Der erste heißt „Verwalter“, das lässt sich im Profil ändern. Vergibt ein Verwalter ein Passwort, muss die Person es auf
+Wunsch beim nächsten Anmelden durch ein eigenes ersetzen.
 
 | Stufe | Darf |
 | --- | --- |
@@ -503,7 +530,7 @@ sie sich schalten.
 neues. Nutzer sind in den exportierten Einstellungen nicht enthalten.
 
 Jeder Nutzer stellt sich seine Übersicht selbst zusammen, siehe [Kacheln der Gesamtansicht](#kacheln-der-gesamtansicht). In der
-Liste der Nutzer steht, wer eigene Kacheln hat und wann jemand zuletzt angemeldet war. *Kacheln* öffnet die Übersicht so, dass
+Liste der Nutzer steht, wann jemand zuletzt angemeldet war. Im Profil einer anderen Person öffnet *Kacheln* die Übersicht so, dass
 du sie für diese Person einrichtest. Beim Anlegen kannst du die Kacheln eines anderen Nutzers als Anfang wählen.
 
 ### Saugroboter
@@ -554,8 +581,8 @@ Nach fünf falschen Eingaben in Folge nimmt das Tastenfeld fünf Minuten lang ke
 Fehlversuch doppelt so lange, höchstens eine Stunde. Karten öffnen weiter. Eine gültige Karte oder PIN setzt den Zähler
 zurück, Verwalter heben die Sperre unter *Zugangskontrolle* auf.
 
-Auf Wunsch meldet FLUX jede abgewiesene Karte oder PIN aufs Handy. Wähle dazu unter *Benachrichtigungen* bei „Falsche PIN
-oder unbekannte Karte“ einen Kanal. Die eingegebene PIN steht nicht in der Nachricht. Während der Sperre kommen keine
+Auf Wunsch meldet FLUX jede abgewiesene Karte oder PIN aufs Handy. Wähle dazu in deinem Profil im Kanal
+*Zugangskontrolle* die Meldung „Falsche PIN oder unbekannte Karte“. Die eingegebene PIN steht nicht in der Nachricht. Während der Sperre kommen keine
 weiteren Nachrichten.
 
 ### Geräte am MQTT-Broker
@@ -563,7 +590,7 @@ weiteren Nachrichten.
 Geräte, die per MQTT an FLUX senden, melden sich nicht mit dem Passwort von FLUX an, sondern mit eigenen Zugängen. Ab
 Werk ist der Broker offen. So stellst du um, ohne dass etwas ausfällt:
 
-1. Unter *Zugriffsschutz, Geräte am MQTT-Broker* einen Zugang anlegen, für den Leser mit der Art „RFID-Leser“.
+1. Unter *Nutzer & Zugriff, Geräte am MQTT-Broker* einen Zugang anlegen, für den Leser mit der Art „RFID-Leser“.
 2. Benutzer und Passwort im Gerät eintragen. FLUX zeigt das Passwort nur einmal.
 3. Unter *Gesehene Geräte* prüfen, ob dort „angemeldet“ steht.
 4. Die Stufe wählen. *Nur RFID-Leser* schützt Karten und PINs sofort, alle anderen Geräte laufen weiter. *Alle Geräte*
@@ -1218,7 +1245,7 @@ Adresse `https://github.com/OFFIS-ESC/flux#home-assistant` ein und installiere �
 
 - FLUX erscheint in der Seitenleiste, sichtbar nur für Administratoren. Ein Passwort ist dort nicht nötig. Direkt im
   Heimnetz ist FLUX zusätzlich unter Port 3000 erreichbar, aber erst, nachdem du in der Seitenleiste unter
-  *Zugriffsschutz* ein Passwort festgelegt hast. Ein Startpasswort gibt es hier nicht.
+  *Nutzer & Zugriff* ein Passwort festgelegt hast. Ein Startpasswort gibt es hier nicht.
 - Adresse, Token und Broker-Zugang entfallen, überall genügt *Prüfen und verbinden*.
 - Der eingebaute MQTT-Broker von FLUX ist aus. Geräte wie Klimaanlage, Lüftung oder HeishaMon verwenden besser den
   „Mosquitto broker“: Wähle bei der Quelle *Mosquitto von Home Assistant* und trage im Gerät die Adresse von Home
@@ -1333,8 +1360,8 @@ sind. Werte, die FLUX selbst an Home Assistant sendet, bietet es nicht zur Auswa
 Was nicht klappt, zeigt FLUX auf der Gesamtansicht und unter *Status*, mit der Folge und einem Rat.
 Andauernde Störungen verschwinden nach der Behebung von selbst. Einmalige Vorfälle, etwa eine Regel, die
 ein Gerät nicht schalten konnte, bleiben stehen, bis sie beim nächsten Mal gelingen, abgehakt werden
-oder eine Woche alt sind. Eine Push-Nachricht dazu lässt sich unter *Benachrichtigungen* einem Kanal
-zuordnen („Störung“). Den Ausfall einzelner Quellen meldet dort die Anomalie-Erkennung.
+oder eine Woche alt sind. Eine Push-Nachricht dazu schaltest du in deinem Profil ein, im Kanal
+*FLUX* („Störung“). Den Ausfall einzelner Quellen meldet dort die Anomalie-Erkennung.
 
 ## Import / Export
 

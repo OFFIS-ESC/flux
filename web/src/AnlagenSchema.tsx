@@ -26,7 +26,7 @@ function Kasten({ k, titel, an, live, onWahl }: { k: Knoten; titel: string; an: 
       <rect x={k.x} y={k.y} width={k.w} height={k.h} rx={10} fill={an ? "var(--c-gewaehlt)" : "var(--c-karte)"} stroke={an || laeuft ? "var(--c-aktiv)" : farbe} strokeWidth={an || laeuft ? 2.2 : k.energie ? 2 : 1.4} strokeDasharray={k.geplant ? "6 4" : undefined} />
       <text x={mitte} y={y + (unter ? 21 : 29)} textAnchor="middle" fontSize={14} fontWeight={650} fill="var(--c-text)">{titel}</text>
       {unter && <text x={mitte} y={y + 37} textAnchor="middle" fontSize={live?.wert ? 13 : 12} fontWeight={live?.wert ? 650 : 400} fill={live?.wert ? "var(--c-text)" : "var(--c-neben)"}>{kurz(unter, 24)}</text>}
-      {k.marke && <g><rect x={k.x + k.w - 50} y={k.y - 9} width={44} height={18} rx={9} fill="var(--c-karte)" stroke={dfarbe(FARBEN.daten)} strokeWidth={1.2} /><text x={k.x + k.w - 28} y={k.y + 4} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--c-text)">{k.marke}</text></g>}
+      {k.marke && <g><rect x={k.x + k.w - 50} y={k.y - 13} width={44} height={17} rx={8.5} fill="var(--c-karte)" stroke={dfarbe(FARBEN.daten)} strokeWidth={1.2} /><text x={k.x + k.w - 28} y={k.y - 0.5} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--c-text)">{k.marke}</text></g>}
       {k.ports?.map((p, i) => <g key={p.id}>
         {p.art === "fehlt" && <rect x={k.x + 5} y={k.y + 45 + i * 24} width={k.w - 10} height={22} rx={6} fill="var(--c-hinweis)" stroke="var(--c-hinweis-rand)" />}
         <circle cx={k.x} cy={k.y + 56 + i * 24} r={3.5} fill={p.art === "belegt" ? "var(--c-text)" : "var(--c-karte)"} stroke="var(--c-text)" strokeWidth={1.2} />

@@ -147,10 +147,11 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `GET /api/menu/expanded` | Auf-/Zuklapp-Zustand der Menügruppen, je Nutzer und auf allen Geräten gleich. |
 | `GET /api/ladeplaner/config` | Ladeplaner (Mobilität): gespeicherte Szenarien (Tarife, Abos, Aktionen, Guthaben, Ladebedarfe). |
 | `GET /api/ladeplaner/unterwegs` | Ladevorgänge unterwegs mit Menge und Kosten: aus dem Ladeplaner und von Hand eingetragen. |
-| `GET /api/notify/channels` | Benachrichtigungs-Kanäle (mehrere ntfy-Topics). |
-| `GET /api/notify/triggers` | Katalog aller Benachrichtigungs-Auslöser (Regeln, Anomalien, Übergänge). |
-| `GET /api/notify/routing` | Zuordnung Auslöser → Kanäle. |
-| `GET /api/notify/log` | Die letzten 100 gesendeten und 100 nicht gesendeten Push-Nachrichten mit Kanal und Grund. |
+| `GET /api/notify/kanaele` | Kanäle mit ihren Meldungen und den Nutzern, die sie gewählt haben. Nur für Verwalter. |
+| `GET /api/profil/nachrichten` | Empfang und gewählte Meldungen des angemeldeten Nutzers. Verwalter sehen mit fuer=ID auch die der anderen. |
+| `GET /api/notify/channels` | Empfänger ohne Nutzer, zum Beispiel ein Tablet im Flur. |
+| `GET /api/notify/routing` | Welche Meldung an welchen Empfänger ohne Nutzer geht. |
+| `GET /api/notify/log` | Die letzten 100 gesendeten und 100 nicht gesendeten Push-Nachrichten mit Empfänger und Grund. |
 | `GET /api/tileorder` | Reihenfolge der Kacheln des angemeldeten Nutzers. Verwalter lesen mit ?fuer=Kennung oder ?fuer=vorlage andere. |
 | `GET /api/rules` | Automatisierungsregeln. |
 | `GET /api/rule-groups` | Gruppen von Automatisierungsregeln. |
@@ -277,8 +278,12 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `POST /api/ladeplaner/unterwegs` | Ladevorgang unterwegs eintragen oder mit id ändern (datum, anbieter, kwh, kosten). |
 | `DELETE /api/ladeplaner/unterwegs/:id` | Von Hand eingetragenen Ladevorgang löschen. |
 | `POST /api/ladeplaner/solve` | Ladeplaner: Optimalplan für eine Szenario-Konfiguration berechnen (MILP via HiGHS). |
-| `POST /api/notify/channels` | Benachrichtigungs-Kanäle speichern. |
-| `POST /api/notify/routing` | Auslöser-zu-Kanal-Zuordnung speichern. |
+| `POST /api/notify/kanaele` | Kanäle umbenennen, eigene anlegen und Meldungen verschieben (eigene, namen, nurVerwalter, wohin). |
+| `POST /api/notify/zuordnen` | Einen Empfänger samt Auswahl einem Nutzer übergeben (kanal, nutzer, trotzdem). |
+| `POST /api/profil/nachrichten` | Eigenen Empfang und gewählte Meldungen speichern (empfang, kanaele, ausnahmen). Verwalter mit fuer auch für andere. |
+| `POST /api/profil/nachrichten/test` | Testnachricht an die eigene Empfangsadresse. |
+| `POST /api/notify/channels` | Empfänger ohne Nutzer speichern. |
+| `POST /api/notify/routing` | Meldungen der Empfänger ohne Nutzer speichern. |
 | `DELETE /api/menu` | Menüstruktur auf Standard zurücksetzen. |
 | `POST /api/tileorder` | Reihenfolge eines Kachel-Bereichs speichern (bereich + ids). |
 | `DELETE /api/tileorder` | Kachel-Reihenfolge zurücksetzen (optional ?bereich=…, sonst alle). |
@@ -365,7 +370,7 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `POST /api/resetDrosselungen` | Drosselungs-Tracking zurücksetzen. |
 | `POST /api/logs/level` | Log-Level setzen. |
 | `DELETE /api/logs` | Protokoll löschen. |
-| `POST /api/auth/anmelden` | Anmelden (passwort, ab dem zweiten Nutzer auch name). |
+| `POST /api/auth/anmelden` | Anmelden (passwort, ab dem zweiten Nutzer auch name). Mit bleiben: false endet die Anmeldung mit dem Browser, spätestens nach 12 Stunden ohne Nutzung. |
 | `POST /api/auth/abmelden` | Dieses Gerät abmelden. |
 | `POST /api/auth/passwort` | Eigenes Passwort festlegen oder ändern. |
 | `POST /api/auth/aus` | Zugriffsschutz ausschalten. Nur für angemeldete Verwalter. |
@@ -377,7 +382,7 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `POST /api/update/paket` | Eine ZIP-Datei von Hand einspielen. |
 | `POST /api/update/einstellung` | Suche nach Updates und nächtliches Einspielen einstellen. |
 | `POST /api/update/gesehen` | Hinweis auf eine neue Version oder das Ergebnis eines Updates ausblenden. |
-| `POST /api/auth/nutzer` | Nutzer anlegen (name, stufe: ansehen, bedienen, verwalten, extras: kameras, zugang, standort, passwort). Nur für angemeldete Verwalter. |
+| `POST /api/auth/nutzer` | Nutzer anlegen (name, stufe: ansehen, bedienen, verwalten, extras: kameras, zugang, standort, passwort). Mit wechsel: true muss er beim ersten Anmelden ein eigenes Passwort festlegen. Nur für angemeldete Verwalter. |
 | `POST /api/auth/nutzer/:id` | Nutzer ändern, nur die angegebenen Felder. |
 | `DELETE /api/auth/nutzer/:id` | Nutzer löschen und abmelden. |
 | `POST /api/mqtt/schutz` | Stufe einstellen (stufe: aus, zugang, alle). |

@@ -747,7 +747,18 @@ a.ui-btn { text-decoration: none; }
 /* Gesperrte Bedienelemente, siehe rechte.tsx */
 .ui-sperre { border: 0; margin: 0; padding: 0; min-width: 0; }
 .ui-sperre:disabled { opacity: .55; }
-.sidebar-ich { display: block; padding: 8px 12px; font-size: 13px; color: var(--g-neben); }
+.sidebar-ich { display: flex; align-items: center; gap: 8px; margin: auto 8px 0; padding: 8px 4px; border-top: 1px solid var(--c-linie); }
+.sidebar-ich a { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; padding: 4px 6px; border-radius: 10px; color: var(--c-text); text-decoration: none; }
+.sidebar-ich a:hover, .sidebar-ich a.aktiv { background: var(--c-hauch); }
+.sidebar-ich a > span:last-child { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; font-size: 12.5px; color: var(--c-neben); }
+.sidebar-ich b { font-size: 14px; color: var(--c-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-ich button { flex: none; min-height: 34px; padding: 0 10px; border: 1px solid var(--c-bedienrand); border-radius: 8px; background: none; color: var(--c-text); font: 600 12.5px var(--ui-schrift); cursor: pointer; }
+.sidebar-ich + .sidebar-footer { margin-top: 0; }
+.pr-bild { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--c-aktiv); color: #fff; font-weight: 700; font-size: 15px; }
+.pr-kopf { display: flex; align-items: center; gap: 14px; }
+.pr-kopf .pr-bild { width: 46px; height: 46px; font-size: 20px; }
+.pr-name { flex: 1 1 auto; min-width: 0; }
+.pr-wahl { display: grid; gap: 12px; max-width: 360px; }
 .ha-schritte { margin: 0 0 12px; padding-left: 22px; }
 .ha-schritte li { margin: 4px 0; }
 .ha-haken { width: 20px; height: 20px; flex: none; accent-color: var(--c-aktiv); }

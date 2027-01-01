@@ -3,7 +3,7 @@
 
 // Unerwartete Programmfehler auffangen, festhalten und zeigen.
 
-import type { NextFunction, Request, Response, Router } from "express";
+import type { Request, Response, NextFunction } from "express";
 import * as db from "./db.js";
 import { stoerung } from "./stoerungen.js";
 
@@ -30,14 +30,6 @@ export function fangeProgrammfehler(): void {
   } catch { /* unlesbarer Merker */ }
 }
 
-// Express 4 fängt Fehler in asynchronen Schnittstellen nicht. Hier landen sie beim
-// zentralen Fehlerbehandler, und der Aufrufer bekommt eine Antwort.
-export function fangeAsync(router: Router): Router {
-  for (const ebene of (router as any).stack) for (const s of ebene.route?.stack ?? []) {
-    const h = s.handle; s.handle = (q: Request, r: Response, next: NextFunction) => { const p = h(q, r, next); if (typeof p?.catch === "function") p.catch(next); };
-  }
-  return router;
-}
 // Letzte Station für Fehler in Routen: ins Protokoll schreiben und verständlich antworten.
 export function schnittstellenFehler(e: any, req: Request, res: Response, _next: NextFunction): void {
   db.addLog(db.LOG_LEVELS.error, "server", `${req.method} ${req.path}: ${kurz(e)}`);

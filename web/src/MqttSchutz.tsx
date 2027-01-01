@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Anmeldung der Geräte am eingebauten MQTT-Broker, Teil der Seite „Zugriffsschutz“.
+// Anmeldung der Geräte am eingebauten MQTT-Broker, Teil der Seite „Nutzer & Zugriff“.
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Hinweisbox, Karte, type Rueckmeldung } from "./ui/Bausteine";

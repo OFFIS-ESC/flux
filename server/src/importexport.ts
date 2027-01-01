@@ -28,6 +28,7 @@
 
 import { starteSysteme } from "./systeme/ausgang.js";
 import { ersetzeConfig, ladeConfig } from "./sauger/auftraege.js";
+import { exportiere as exportiereNachrichten, importiere as importiereNachrichten } from "./nachrichten.js";
 import { exportiere as exportiereKacheln, importiere as importiereKacheln } from "./kacheln.js";
 import * as zaehler from "./zaehler.js";
 import { uebernimmAlt } from "./zuordnung.js";
@@ -192,7 +193,7 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
     case "regelgruppen":
       return db.loadRuleGroups();
     case "benachrichtigungen":
-      return { ...db.loadNotifySettings(), kanaele: db.loadNtfyChannels(), zuordnung: db.loadNotifyRouting() };
+      return { ...db.loadNotifySettings(), kanaele: db.loadNtfyChannels(), zuordnung: db.loadNotifyRouting(), ...exportiereNachrichten() };
     case "eebus": {
       // Die drei EEBUS-Konfigurationen als Roh-JSON-Strings bündeln.
       const parse = (raw: string | undefined) => { if (!raw) return null; try { return JSON.parse(raw); } catch { return null; } };
@@ -383,7 +384,7 @@ function applySection(
     case "benachrichtigungen": {
       // ntfy-Einstellungen sind ein einzelnes Objekt -> immer Merge auf Feldebene.
       if (data && typeof data === "object") {
-        const { kanaele, zuordnung, ...rest } = data; db.saveNotifySettings(rest);
+        const { kanaele, zuordnung, themen, personen, ...rest } = data; importiereNachrichten({ themen, personen }); db.saveNotifySettings(rest);
         if (Array.isArray(kanaele)) db.saveNtfyChannels(mode === "replace" ? kanaele : [...new Map([...db.loadNtfyChannels(), ...kanaele].map((k) => [k.id, k])).values()]);
         if (zuordnung && typeof zuordnung === "object") db.saveNotifyRouting(mode === "replace" ? zuordnung : { ...db.loadNotifyRouting(), ...zuordnung });
       }

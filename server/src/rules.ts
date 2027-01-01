@@ -286,7 +286,7 @@ async function activateRule(rule: AutomationRule, sources: SourceConfig[], m: Ru
   persistActiveState();
   if (rule.notifyOnActivate) {
     sendRuleNtfy(`Regel „${rule.name}" wurde aktiviert.`, {
-      title: "HEMS-Automatisierung", priority: 3, tags: ["gear"],
+      title: "FLUX: Automatisierung", priority: 3, tags: ["gear"],
     }, rule.id);
   }
 }
@@ -996,7 +996,7 @@ export async function evaluateRules(
         persistActiveState();
         if (rule.notifyOnActivate) {
           sendRuleNtfy(`Regel „${rule.name}" gilt als laufend: der Zielzustand ist vollständig erreicht.`, {
-            title: "HEMS-Automatisierung", priority: 3, tags: ["gear"],
+            title: "FLUX: Automatisierung", priority: 3, tags: ["gear"],
           }, rule.id);
         }
       } else if (rt.active && atTarget === false) {
@@ -1036,7 +1036,7 @@ export async function evaluateRules(
           db.addRuleLog(rule.id, rule.name, "on", "Einschaltbedingung erfüllt (ohne Ausschaltbedingung – einmalige Auslösung)");
           if (rule.notifyOnActivate) {
             sendRuleNtfy(`Regel „${rule.name}" wurde ausgelöst.`, {
-              title: "HEMS-Automatisierung", priority: 3, tags: ["gear"],
+              title: "FLUX: Automatisierung", priority: 3, tags: ["gear"],
             }, rule.id);
           }
         }
@@ -1057,7 +1057,7 @@ export async function evaluateRules(
       persistActiveState(); nichtGleichWieder();
       if (rule.notifyOnActivate) {
         sendRuleNtfy(`Regel „${rule.name}" wurde beendet, weil ihr Ausgang extern zurückgeschaltet wurde.`, {
-          title: "HEMS-Automatisierung", priority: 3, tags: ["gear"],
+          title: "FLUX: Automatisierung", priority: 3, tags: ["gear"],
         }, rule.id);
       }
     } else if (rt.active && offOk) {
@@ -1160,7 +1160,7 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
       void sendNtfy(text, { title: "FLUX-Zugangskontrolle", priority: 4, tags: ["warning"], triggerId: triggerIdOverride, gewollt: true });
     } else {
       sendRuleNtfy(text, {
-        title: "HEMS-Automatisierung",
+        title: "FLUX: Automatisierung",
         priority: 4,
         tags: ["warning"],
         gewollt: true,

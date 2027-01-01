@@ -103,6 +103,8 @@ export async function startMqttBroker(port = 1883): Promise<void> {
     broker.on("clientDisconnect", (c: any) => { verbindungWeg(c); if (c?.id && (broker as any)?.clients?.[c.id] !== undefined && (broker as any).clients[c.id] !== c) return; if (c?.id) getrennt.set(c.id, Date.now()); if (c?.id && clients.delete(c.id)) log(db.LOG_LEVELS.info, `Client getrennt: ${c.id} (${clients.size} aktiv)`); });
     broker.on("keepaliveTimeout", (c: any) => { if (c?.id) { clients.delete(c.id); log(db.LOG_LEVELS.warn, `Client Keepalive-Timeout (tote Verbindung bereinigt): ${c.id}`); } });
     broker.on("clientError", (c: any, e: any) => { if (c?.id) { clients.delete(c.id); log(db.LOG_LEVELS.warn, `Client-Fehler ${c.id}: ${e?.message ?? e}`); } });
+    // Ohne Empfänger würde Node bei diesem Ereignis das ganze Programm beenden.
+    (broker as any).on("error", (e: any) => { log(db.LOG_LEVELS.warn, `Fehler im Broker: ${e?.message ?? e}`); });
     broker.on("connectionError", (_c: any, e: any) => { log(db.LOG_LEVELS.warn, `Verbindungsfehler: ${e?.message ?? e}`); });
 
     // Nach dem erfolgreichen Start auftretende Server-Fehler nicht verschlucken,

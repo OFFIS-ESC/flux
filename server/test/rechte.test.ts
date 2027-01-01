@@ -13,7 +13,7 @@ const { darfNutzer, feinpruefung, filtereState, rechteVon } = await import("../s
 const db = await import("../src/db.js");
 
 const app = express(); app.use(authOeffentlich(), zugriffsschutz, express.json(), authVerwaltung(), feinpruefung({ istSchloss: (id) => id === "schloss", regelGesperrt: (id) => id === "tuer" }), haltBedienungFest((id) => `Gerät ${id}`));
-app.get("/api/stream", (_q, r) => { r.writeHead(200, { "Content-Type": "text/event-stream" }); r.write(": da\n\n"); }); app.all("/api/*", (q, r) => { r.json({ ok: true, wer: rechteVon(q).name }); });
+app.get("/api/stream", (_q, r) => { r.writeHead(200, { "Content-Type": "text/event-stream" }); r.write(": da\n\n"); }); app.all("/api/*pfad", (q, r) => { r.json({ ok: true, wer: rechteVon(q).name }); });
 let basis = "", server: ReturnType<typeof app.listen>;
 before(() => new Promise<void>((ok) => { server = app.listen(0, "127.0.0.1", () => { basis = `http://127.0.0.1:${(server.address() as AddressInfo).port}`; ok(); }); }));
 after(() => { server.closeAllConnections(); server.close(); db.schliesse(); });
@@ -34,7 +34,7 @@ test("Vertrauliches und Einstellungen sind für alle außer Verwaltern zu", () =
 test("Ein Schlüssel gehört keiner Person und ändert deshalb keine Kacheln", () => { for (const p of ["overviewtiles", "tilefolders", "tileorder", "kacheln/zuruecksetzen"]) for (const k of ["lesen", "regeln", "bedienen"] as const) assert.ok(!darf(k, "POST", `/api/${p}`), `${k} ${p}`); });
 test("Ansehen schaltet nichts, Bedienen nur Freigegebenes, Extras gelten einzeln", () => {
   const schalten = pfade.filter(([m, p]) => m === "POST" && darfNutzer(r("bedienen"), m, p)).map(([, p]) => p), nur = pfade.filter(([m, p]) => m === "POST" && darfNutzer(r("ansehen", "zugang"), m, p)).map(([, p]) => p);
-  assert.deepEqual(nur.sort(), ["/api/kacheln/zuruecksetzen", "/api/ladeplaner/solve", "/api/logs/oberflaeche", "/api/menu/expanded", "/api/overviewtiles", "/api/tilefolders", "/api/tileorder", "/api/wp/fahrplanopt"]); assert.equal(schalten.length, 38, schalten.join("\n"));
+  assert.deepEqual(nur.sort(), ["/api/kacheln/zuruecksetzen", "/api/ladeplaner/solve", "/api/logs/oberflaeche", "/api/menu/expanded", "/api/overviewtiles", "/api/profil/nachrichten", "/api/profil/nachrichten/test", "/api/tilefolders", "/api/tileorder", "/api/wp/fahrplanopt"]); assert.equal(schalten.length, 40, schalten.join("\n"));
   assert.ok(!darfNutzer(r("bedienen"), "POST", "/api/ccu/alarm") && darfNutzer(r("bedienen", "zugang"), "POST", "/api/ccu/alarm"));
   for (const [p, e] of [["securityspy/image", "kameras"], ["vehicle/track", "standort"], ["access/log", "zugang"]]) { assert.ok(!darfNutzer(r("ansehen"), "GET", `/api/${p}`)); assert.ok(darfNutzer(r("ansehen", e), "GET", `/api/${p}`)); }
   for (const p of ["/api/state/../sources", "/api/state/x", "/api/switch/test/x", "/API/SOURCES", "/api//state", "/api/state%2f..%2fsources"]) assert.ok(!darfNutzer(r("bedienen"), "GET", p), p);

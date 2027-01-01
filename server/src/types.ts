@@ -42,6 +42,7 @@ export interface LiveData {
   batteryOutPower: number; // W
   // Batterie-Netzladung (batteryIn): AC-Speicher, der aus dem Netz lädt
   batteryInPower: number; // W
+  batteryInPvPower: number; // W, davon Sonnenstrom (Speicher am Hausnetz)
 
   // §42c Energy Sharing: aktuelle Summe der Abnehmer-Leistung (W), die gerade
   // über das Netz an externe §42c-Abnehmer geliefert wird (nur positiver Bezug).
@@ -362,7 +363,8 @@ export interface DayData {
   pvDay: number; // kWh PV-Erzeugung heute (alle pv-Quellen, AC + DC)
   pvDcDay: number; // kWh PV->Batterie (nur DC-Lader)
   batteryOutDay: number; // kWh Batterie-Einspeisung heute
-  batteryInDay: number; // kWh Batterie-Netzladung heute
+  batteryInDay: number; // kWh über das Hausnetz geladen heute
+  batteryInPvDay: number; // kWh, davon Sonnenstrom
   speicherHausDay: number; // kWh im Haus genutzte Batterie-Entladung heute (neustart-robust, inkl. Seed)
   energyDayConsumed: number; // selbst verbrauchter Anteil
   // Kumulierter Tages-Hausverbrauch (= gridDayBezug + energyDayConsumed), aber

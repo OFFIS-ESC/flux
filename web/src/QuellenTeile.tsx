@@ -96,14 +96,20 @@ function brennstoffFeld(s: Quelle, i: number, e?: Entitaet): { quelle: Partial<Q
   if (s.role !== "brennstoff" || s.fields?.[i]?.zweck !== "haupt" || !e || s.bsMessung === "leistung") return { quelle: {} };
   const a = bsArt(s); if (a.v !== "gas") return { quelle: {}, einheit: a.e }; const kwh = e.einheit === "kWh"; return { quelle: { bsEinheit: kwh ? "kwh" : undefined }, einheit: kwh ? "kWh" : "m³" };
 }
+interface Fund { pfad: string; wert: number }
 // Messwerte einer Quelle mit Pfad, Einheit und Bedeutung.
 export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) => void; test?: Testergebnis }) {
-  const [neu, setNeu] = useState(-1);
+  const [neu, setNeu] = useState(-1), [gefunden, setGefunden] = useState<Fund[] | null>(null), [suche, setSuche] = useState("");
+  const ladbar = /^https?:\/\//i.test(s.url ?? "") && (s.connection ?? "rest") === "rest" && s.wpAnbindung !== "heishamon" && s.authType !== "bearer";
+  useEffect(() => { setGefunden(null); setSuche(""); }, [s.url, s.connection]);
+  const lade = async () => { setSuche("laeuft"); const r = await sende("api/sources/werte", { url: s.url }) as any; setGefunden(r.ok ? r.werte : null); setSuche(r.ok ? (r.werte.length ? "" : "Das Gerät antwortet, liefert aber keine Zahlen.") : [r.error, r.tun].filter(Boolean).join(" ")); };
   const zwecke = zweckeFuer(s), fehlt = zuordnungFehlt(s);
   const l = s.fields ?? [], ed = (i: number, p: Partial<SourceField>) => set({ fields: l.map((f, k) => (k === i ? { ...f, ...p } : f)) });
   return (
     <>
       {fehlt && <Hinweisbox>{fehlt}</Hinweisbox>}
+      {ladbar && <div className="ui-reihe"><button type="button" className="ui-btn" disabled={suche === "laeuft"} onClick={lade}>{suche === "laeuft" ? "Wird abgefragt …" : gefunden ? "Werte neu laden" : "Werte vom Gerät laden"}</button><span className="ui-neben">{gefunden ? `${gefunden.length} Werte gefunden, wähle sie in den Feldern aus` : "dann musst du keine Pfade eintippen"}</span></div>}
+      {suche && suche !== "laeuft" && <Hinweisbox art="fehler">{suche}</Hinweisbox>}
       {l.length === 0 && <div className="ui-neben">Noch keine Felder angelegt.</div>}
       {l.map((f, i) => { const t = test?.ok ? test.display?.find((d) => d.label === f.label) : undefined, name = GROESSEN.find(([v]) => v === f.metric)?.[1] ?? f.metric; return (
         <Klappzeile key={`${l.length}-${i}`} auf={i === neu} name={f.label || name} neben={<>{[zwecke.find(([z]) => z === f.zweck)?.[1] ?? (f.label && f.label !== name ? name : "")].filter((x) => x && x !== f.label).map((x) => `${x}, `)}<code>{f.jsonPath || (istSystem(s.connection) ? `${WERTNAME[s.connection]} fehlt` : "Pfad fehlt")}</code></>} wert={test?.ok && test.fehlend?.includes(f.label || f.jsonPath) ? "nicht gefunden" : t ? `${typeof t.value === "number" ? nf(t.value, 2) : String(t.value)} ${t.unit ?? ""}` : f.unit || undefined}>
@@ -111,7 +117,7 @@ export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) 
             <WahlFeld label="Messgröße" wert={f.metric} optionen={GROESSEN} onChange={(metric) => ed(i, { metric })} />
             <TextFeld label="Bezeichnung" wert={f.label} hinweis="frei wählbar" onChange={(label) => set({ fields: l.map((x, k) => (k === i ? { ...x, label } : x)), ...(s.persistLabels?.includes(f.label) ? { persistLabels: s.persistLabels.map((x) => (x === f.label ? label : x)) } : {}) })} />
             {zwecke.length > 0 && !["power", "energyTotal", "energyReturnTotal", "heatTotal"].includes(f.metric) && <WahlFeld label="Bedeutung" wert={zwecke.some(([z]) => z === f.zweck) ? f.zweck! : ""} optionen={[["", "keine, nur Anzeige"], ...zwecke]} hinweis="danach richtet sich die Auswertung" onChange={(z) => set({ fields: setzeZweck(l, i, z as Zweck | "") })} />}
-            {istSystem(s.connection) ? <EntitaetFeld system={s.connection} label={WERTNAME[s.connection]} breit wert={f.jsonPath} hinweis={`auch als Rechnung: ${rechnung(s.connection, ...RECHNUNG[s.connection])}`} onChange={(jsonPath, e) => { const h = brennstoffFeld(s, i, e); set({ ...h.quelle, fields: l.map((x, k) => (k === i ? { ...x, jsonPath, ...(e ? { unit: h.einheit ?? e.einheit, label: x.label || e.name, ...(/^(on|off)$/.test(e.wert) ? { valueType: "bool" as const } : x.valueType === "bool" ? { valueType: "number" as const } : {}) } : {}) } : x)) }); }} /> : <TextFeld label="JSON-Pfad" breit wert={f.jsonPath} platzhalter="total.Power.v" onChange={(jsonPath) => ed(i, { jsonPath })} />}
+            {istSystem(s.connection) ? <EntitaetFeld system={s.connection} label={WERTNAME[s.connection]} breit wert={f.jsonPath} hinweis={`auch als Rechnung: ${rechnung(s.connection, ...RECHNUNG[s.connection])}`} onChange={(jsonPath, e) => { const h = brennstoffFeld(s, i, e); set({ ...h.quelle, fields: l.map((x, k) => (k === i ? { ...x, jsonPath, ...(e ? { unit: h.einheit ?? e.einheit, label: x.label || e.name, ...(/^(on|off)$/.test(e.wert) ? { valueType: "bool" as const } : x.valueType === "bool" ? { valueType: "number" as const } : {}) } : {}) } : x)) }); }} /> : <>{!!gefunden?.length && <WahlFeld label="Wert vom Gerät" breit wert={gefunden.some((w) => w.pfad === f.jsonPath) ? f.jsonPath : ""} optionen={[["", "bitte auswählen"], ...gefunden.map((w): [string, string] => [w.pfad, `${w.pfad}: ${nf(w.wert, 1)}`])]} onChange={(jsonPath) => { if (jsonPath) ed(i, { jsonPath }); }} />}<TextFeld label="JSON-Pfad" breit wert={f.jsonPath} platzhalter="total.Power.v" onChange={(jsonPath) => ed(i, { jsonPath })} /></>}
             <TextFeld label="Einheit" wert={f.unit} onChange={(unit) => ed(i, { unit })} />
             <ZahlFeld label="Faktor" wert={f.scale} platzhalter="1" onChange={(v) => ed(i, { scale: v === "" ? undefined : v })} />
             <WahlFeld label="Art" wert={f.valueType ?? "number"} optionen={[["number", "Zahl"], ["bool", "Ja oder Nein"], ["string", "Text"]]} onChange={(valueType) => ed(i, { valueType })} />
