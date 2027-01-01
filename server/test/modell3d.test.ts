@@ -42,3 +42,41 @@ test("Einzelnes Geschoss: volle Höhe, dieselben Fenster wie am ganzen Haus, auc
   const sollEg = aussen(ganz, 0, 2.8), sollOg = aussen(ganz, 2.8, 9); assert.equal(sollEg.length, 4); assert.equal(sollOg.length, 1); const istEg = aussen(eg, 0, 2.8), istOg = aussen(og, 2.8, 9); assert.ok(sollEg.every((x: string) => istEg.includes(x))); assert.ok(sollOg.every((x: string) => istOg.includes(x))); assert.equal(istEg.length, 8, "jedes Fenster auch auf der Innenseite");
   nah(hoch(eg, "wand"), 2.8); assert.equal(Math.min(...og.flaechen.flatMap((x) => x.punkte.map((p) => p[1]))), 2.8, "das Erdgeschoss fehlt"); assert.ok(hoch(og, "wand") > 4.5, "der Giebel bleibt stehen"); assert.ok(![...eg.flaechen, ...og.flaechen].some((x) => x.art === "dach"));
 });
+test("Krüppelwalm: Giebel mit kleinem Walm, der First ist kürzer, ohne Angabe angenommen", { skip }, () => {
+  const a = haus({ dachform: "kruppelwalm", dachneigung: 45, dachrichtung: "s", kniestock: 0, krueppelhoehe: 200, dachueberstand: 0 }, { nord: 0, wand: 40, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "a", punkte: q(0, 0, 10, 8) }] }] }, [raum("a", "eg", 2.5)]), m = M!.baueModell(a);
+  assert.equal(m.dach?.form, "kruppelwalm"); assert.ok(!m.hinweise.some((h: any) => /Krüppel/.test(h.text)));
+  // Vier schräge Dachflächen: zwei Längsflächen bis zum First, zwei kleine Walmflächen an den Giebeln ab 4,98 m (Wandhöhe 4,8 m).
+  const schraeg = m.flaechen.filter((f: any) => f.art === "dach" && f.punkte.length <= 6 && Math.max(...f.punkte.map((p: number[]) => p[1])) - Math.min(...f.punkte.map((p: number[]) => p[1])) > 0.5);
+  assert.equal(schraeg.length, 4);
+  nah(Math.max(...schraeg.flatMap((f: any) => f.punkte.map((p: number[]) => p[1]))), 7.38); // Traufe 2,8 + 4,4 + 0,18 Dicke
+  assert.equal(schraeg.filter((f: any) => Math.abs(Math.min(...f.punkte.map((p: number[]) => p[1])) - 4.98) < 0.02).length, 2, "zwei Walmflächen an den Giebeln");
+  const first = schraeg.flatMap((f: any) => f.punkte.filter((p: number[]) => Math.abs(p[1] - 7.38) < 0.02).map((p: number[]) => p[0]));
+  nah(Math.max(...first) - Math.min(...first), 6, 0.05); // First um je 2 m gekürzt
+  nah(hoch(m, "wand"), 4.8); // die Giebelwand endet unter dem Walm, nicht am First
+  const ohne = M!.baueModell({ ...a, gebaeude: { ...a.gebaeude, krueppelhoehe: undefined } });
+  assert.ok(ohne.hinweise.some((h: any) => h.art === "angenommen" && /Krüppelwalm/.test(h.text)));
+  const ohneRichtung = M!.baueModell({ ...a, gebaeude: { ...a.gebaeude, dachrichtung: undefined } });
+  assert.ok(ohneRichtung.hinweise.some((h: any) => h.art === "angenommen" && /Dachflächen zeigen/.test(h.text)));
+});
+test("Das Dach reicht in die Geschosse darunter und schneidet Wände und Decken ab", { skip }, () => {
+  const a = haus({ dachform: "sattel", dachneigung: 45, dachrichtung: "s", kniestock: -100, dachueberstand: 0 }, { nord: 0, wand: 40, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "a", punkte: q(0, 0, 10, 8) }] }, { geschoss: "dach", raeume: [{ raum: "d", punkte: q(2, 2, 6, 4) }] }] }, [raum("a", "eg", 2.5), raum("d", "dach", 2.2)]), m = M!.baueModell(a);
+  // Das Dach folgt dem Umriss des Erdgeschosses, nicht nur den Dachzimmern: First bei 1,8 + 4,4 = 6,2 m.
+  nah(hoch(m, "wand"), 6.2);
+  // Traufe 1 m unter der EG-Decke (2,8): an der Traufseite enden die EG-Wände bei 1,8 m, am Giebel bei 2,8 m.
+  const eg = m.flaechen.filter((f: any) => f.art === "wand" && Math.min(...f.punkte.map((p: number[]) => p[1])) < 0.01), oben = eg.map((f: any) => Math.max(...f.punkte.map((p: number[]) => p[1])));
+  assert.ok(oben.some((h: number) => Math.abs(h - 1.8) < 0.02) && oben.some((h: number) => Math.abs(h - 2.8) < 0.02));
+  // Die Decke über dem EG gibt es nur dort, wo das Dach höher als die Decke ist.
+  const decke = m.flaechen.filter((f: any) => f.art === "flachdach"), ys = decke.flatMap((f: any) => f.punkte.map((p: number[]) => p[2]));
+  assert.ok(ys.length > 0); nah(Math.min(...ys), 0.6); nah(Math.max(...ys), 7.4);
+  nah(hoch(M!.baueModell(a, "eg"), "wand"), 2.8); // Einzelansicht ohne Dach: volle Höhe
+});
+test("Ohne Dachgeschoss lässt ein Kniestock die Wände stehen und schneidet keinen Anbau ab", { skip }, () => {
+  const a = haus({ dachform: "sattel", dachneigung: 45, dachrichtung: "s", kniestock: 50, dachueberstand: 0 }, { nord: 0, wand: 40, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "a", punkte: q(0, 0, 10, 8) }] }] }, [raum("a", "eg", 2.5)]), m = M!.baueModell(a);
+  const oben = m.flaechen.filter((f: any) => f.art === "wand").map((f: any) => Math.max(...f.punkte.map((p: number[]) => p[1])));
+  assert.ok(oben.length > 0 && Math.min(...oben) > 3.2, `Wandhöhen ${oben.map((h: number) => h.toFixed(1))}`); // Traufe 2,8 + 0,5 m, nicht bei 0,5 m
+  const b = haus({ dachform: "sattel", dachneigung: 45, dachrichtung: "s", kniestock: -300, dachueberstand: 0 }, { nord: 0, wand: 40, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "a", punkte: q(0, 0, 10, 8) }, { raum: "b", punkte: q(0, 8, 10, 4) }] }, { geschoss: "og1", raeume: [{ raum: "c", punkte: q(0, 0, 10, 8) }] }] }, [raum("a", "eg", 2.5), raum("b", "eg", 2.5), raum("c", "og1", 2.5)]), n = M!.baueModell(b);
+  const anbau = n.flaechen.filter((f: any) => f.art === "wand" && f.punkte.every((p: number[]) => p[2] > 11.5));
+  assert.ok(anbau.length > 0, "Wand des Anbaus vorhanden"); nah(Math.max(...anbau.flatMap((f: any) => f.punkte.map((p: number[]) => p[1]))), 2.8);
+  assert.ok(!n.flaechen.some((f: any) => f.art === "wand" && f.punkte.every((p: number[]) => p[2] > 11.5) && f.punkte.some((p: number[]) => p[1] > 2.81)));
+  assert.ok(n.flaechen.some((f: any) => f.art === "flachdach" && f.punkte.some((p: number[]) => p[2] > 11.5 && Math.abs(p[1] - 2.8) < 0.02)), "Decke über dem Anbau bleibt");
+});

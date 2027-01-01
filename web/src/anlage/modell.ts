@@ -140,11 +140,11 @@ export const GEBAEUDE: Feld[] = [
   // Aus dem Energieausweis. Abgefragt werden sie zusammen in einer eigenen Karte.
   wahl("ausweis", "Art des Energieausweises", [["bedarf", "Bedarfsausweis"], ["verbrauch", "Verbrauchsausweis"]]), zahl("nutzflaeche", "Gebäudenutzfläche", "m²"), zahl("endenergie", "Endenergie", "kWh/(m²a)"), zahl("ht", "Transmissionswärmeverlust H′T", "W/(m²K)"),
   // Form des Daches für das 3D-Modell. Abgefragt wird sie dort.
-  wahl("dachform", "Dachform", [["flach", "Flachdach"], ["pult", "Pultdach (eine schräge Fläche)"], ["sattel", "Satteldach (zwei Flächen)"], ["walm", "Walm- oder Zeltdach (vier Flächen)"]]), zahl("dachneigung", "Dachneigung", "°", { hinweis: "steht im Bauplan, üblich sind 25 bis 45, beim Pultdach 5 bis 15" }),
+  wahl("dachform", "Dachform", [["flach", "Flachdach"], ["pult", "Pultdach (eine schräge Fläche)"], ["sattel", "Satteldach (zwei Flächen)"], ["walm", "Walm- oder Zeltdach (vier Flächen)"], ["kruppelwalm", "Krüppelwalmdach (Satteldach mit kleinem Walm am Giebel)"]]), zahl("dachneigung", "Dachneigung", "°", { hinweis: "steht im Bauplan, üblich sind 25 bis 45, beim Pultdach 5 bis 15" }),
   wahl("dachrichtung", "Das Dach fällt ab nach", [["n", "Norden"], ["no", "Nordosten"], ["o", "Osten"], ["so", "Südosten"], ["s", "Süden"], ["sw", "Südwesten"], ["w", "Westen"], ["nw", "Nordwesten"]], { hinweis: "beim Satteldach genügt eine der beiden Seiten" }),
-  zahl("kniestock", "Kniestock", "cm", { hinweis: "Höhe der Außenwand im Dachgeschoss bis zur Schräge" }), zahl("dachueberstand", "Dachüberstand", "cm")];
+  zahl("kniestock", "Kniestock", "cm", { min: -200, hinweis: "Höhe der Außenwand bis zur Traufe; negativ, wenn die Traufe unter der Decke des Geschosses darunter liegt" }), zahl("krueppelhoehe", "Höhe des Krüppelwalms", "cm", { hinweis: "am Giebel von der Traufe bis zum kleinen Walm" }), zahl("dachueberstand", "Dachüberstand", "cm")];
 export const AUSWEIS = ["ausweis", "nutzflaeche", "endenergie", "ht"];
-export const DACH = ["dachform", "dachneigung", "dachrichtung", "kniestock", "dachueberstand"];
+export const DACH = ["dachform", "dachneigung", "dachrichtung", "kniestock", "krueppelhoehe", "dachueberstand"];
 export const HOEHEN: Record<string, string> = { unten: "unten", mitte: "Mitte", oben: "oben" };
 export const ANSCHLUSS: Record<Anschluss["typ"], string> = { wendel: "Wärmetauscher", direkt: "Direkter Anschluss", schicht: "Schichtlader", extern: "Externer Wärmetauscher" };
 
