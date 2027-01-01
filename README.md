@@ -33,7 +33,7 @@ switchable loads. The user interface and documentation are in German.*
 
 <table>
   <tr>
-    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#ueberblick"><img src="docs/bilder/video-1.jpg" alt="Video: FLUX in drei Minuten"></a><br><b>1. FLUX in drei Minuten</b><br>Der schnelle Überblick, <i>coming soon</i></td>
+    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#ueberblick"><img src="docs/bilder/video-1.jpg" alt="Video: FLUX in drei Minuten"></a><br><b>1. FLUX in drei Minuten</b><br>Der schnelle Überblick, 1:52 min</td>
     <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#installation"><img src="docs/bilder/video-2.jpg" alt="Video: Installation"></a><br><b>2. Installation</b><br>Home Assistant, Docker oder Mac, 3:49 min</td>
     <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#ersteinrichtung"><img src="docs/bilder/video-3.jpg" alt="Video: Ersteinrichtung"></a><br><b>3. Ersteinrichtung</b><br>Schritt für Schritt am Bungalow, 5:16 min</td>
   </tr>
@@ -44,12 +44,12 @@ switchable loads. The user interface and documentation are in German.*
   </tr>
   <tr>
     <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#messung"><img src="docs/bilder/video-7.jpg" alt="Video: Rechnung trifft Wirklichkeit"></a><br><b>7. Rechnung trifft Wirklichkeit</b><br>Stimmt die berechnete Heizlast? 3:18 min</td>
-    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#strom"><img src="docs/bilder/video-8.jpg" alt="Video: Strom verstehen und nutzen"></a><br><b>8. Strom verstehen und nutzen</b><br>Herkunft, Kosten, Zeitpunkt, <i>coming soon</i></td>
-    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#waerme"><img src="docs/bilder/video-9.jpg" alt="Video: Heizung und Warmwasser im Betrieb"></a><br><b>9. Heizung und Warmwasser im Betrieb</b><br>Sehen, was die Heizung tut, <i>coming soon</i></td>
+    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#strom"><img src="docs/bilder/video-8.jpg" alt="Video: Strom verstehen und nutzen"></a><br><b>8. Strom verstehen und nutzen</b><br>Herkunft, Kosten, Zeitpunkt, 3:33 min</td>
+    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#waerme"><img src="docs/bilder/video-9.jpg" alt="Video: Heizung und Warmwasser im Betrieb"></a><br><b>9. Heizung und Warmwasser im Betrieb</b><br>Sehen, was die Heizung tut, 3:01 min</td>
   </tr>
   <tr>
     <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#automatisierungen"><img src="docs/bilder/video-10.jpg" alt="Video: Automatisierungen"></a><br><b>10. Automatisierungen</b><br>Melden, schalten, erkennen, 4:30 min</td>
-    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#energy-sharing"><img src="docs/bilder/video-11.jpg" alt="Video: Strom mit den Nachbarn teilen"></a><br><b>11. Strom mit den Nachbarn teilen</b><br>Energy Sharing mit Speicher, <i>coming soon</i></td>
+    <td width="33%" valign="top"><a href="https://offis-esc.github.io/flux-videos/#energy-sharing"><img src="docs/bilder/video-11.jpg" alt="Video: Strom mit den Nachbarn teilen"></a><br><b>11. Strom mit den Nachbarn teilen</b><br>Energy Sharing mit Speicher, 3:07 min</td>
     <td valign="top"></td>
   </tr>
 </table>
