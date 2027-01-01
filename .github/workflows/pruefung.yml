@@ -34,7 +34,7 @@ jobs:
       - name: Oberfläche bauen
         run: cd web && npm ci && npx tsc --noEmit -p . && npm run build
       - name: Server prüfen und bauen
-        run: cd server && npm ci && npx tsc --noEmit -p . && npm test && npm run build
+        run: cd server && npm ci && npm run format:pruefen && npx tsc --noEmit -p . && npm test && npm run build
       - name: App für Home Assistant zusammenstellen
         run: bash homeassistant-app/ablegen.sh v1 /tmp/app && python3 -c "import yaml; c = yaml.safe_load(open('/tmp/app/flux/config.yaml')); assert c['version'] == '1' and set(c['options']) == set(c['schema']), c"
       - name: Skripte prüfen

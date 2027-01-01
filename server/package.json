@@ -9,6 +9,8 @@
     "test": "tsx --test test/*.test.ts",
     "test:abdeckung": "tsx --test --experimental-test-coverage --test-coverage-include=src/**/*.ts test/*.test.ts",
     "doku": "tsx doku/erzeuge.ts",
+    "format": "prettier --write \"../{server,web}/{src,test,doku}/**/*.{ts,tsx,css}\" \"../{starter/,}*.mjs\" --config ../.prettierrc.json --ignore-path ../.prettierignore",
+    "format:pruefen": "prettier --check \"../{server,web}/{src,test,doku}/**/*.{ts,tsx,css}\" \"../{starter/,}*.mjs\" --config ../.prettierrc.json --ignore-path ../.prettierignore",
     "passwort-zuruecksetzen": "node --disable-warning=ExperimentalWarning dist/passwortReset.js"
   },
   "dependencies": {
@@ -21,6 +23,7 @@
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.8",
+    "prettier": "3.10.3",
     "tsx": "^4.23.17",
     "typescript": "^5.5.4"
   },
