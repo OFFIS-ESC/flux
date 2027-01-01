@@ -120,11 +120,12 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Server: Gebäude und Anlagen
 
-`server/src/anlage`, 15 Dateien
+`server/src/anlage`, 16 Dateien
 
 | Datei | Aufgabe |
 |---|---|
 | [ableiten.ts](../server/src/anlage/ableiten.ts) | Entwurf des Anlagenmodells aus vorhandenen Quellen. |
+| [dach.ts](../server/src/anlage/dach.ts) | Dachgeometrie aus den Angaben zum Haus: Form, Neigung, Höhe und wie hoch das Dach an einem Punkt ist. Wände und Decken werden daran abgeschnitten. Diese Datei liegt gleichlautend in web/src/anlage und server/src/anlage, test/heizlast.test.ts prüft das. |
 | [grundriss.ts](../server/src/anlage/grundriss.ts) | Grundriss: Räume als Vielecke je Geschoss. Daraus folgen Außenwände mit Richtung, Böden, Decken und Dach. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/grundriss.test.ts prüft das. Sie importiert nur huelle.ts. |
 | [heizflaechen.ts](../server/src/anlage/heizflaechen.ts) | Reichen die Heizflächen? Aus Heizlast und Heizflächen folgen je Raum die nötige Vorlauftemperatur und die Wassermenge. |
 | [heizlast.ts](../server/src/anlage/heizlast.ts) | Heizlast je Raum aus der Gebäudehülle. Eine Schätzung für Betrieb und Verständnis, kein Nachweis nach DIN EN 12831: Wärme zwischen beheizten Räumen zählt nur mit, wenn der Grundriss gezeichnet ist. Aufheizzuschläge und Sonne bleiben außen vor. |
@@ -436,10 +437,11 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Gebäude und Anlagen
 
-`web/src/anlage`, 9 Dateien
+`web/src/anlage`, 10 Dateien
 
 | Datei | Aufgabe |
 |---|---|
+| [dach.ts](../web/src/anlage/dach.ts) | Dachgeometrie aus den Angaben zum Haus: Form, Neigung, Höhe und wie hoch das Dach an einem Punkt ist. Wände und Decken werden daran abgeschnitten. Diese Datei liegt gleichlautend in web/src/anlage und server/src/anlage, test/heizlast.test.ts prüft das. |
 | [fluss.ts](../web/src/anlage/fluss.ts) | Vom Zustand der Geräte zu den Leitungen: Wo fließt gerade etwas, und in welche Richtung? Eine Leitung gilt nur dann als aktiv, wenn das aus Messwerten folgt. |
 | [grundriss.ts](../web/src/anlage/grundriss.ts) | Grundriss: Räume als Vielecke je Geschoss. Daraus folgen Außenwände mit Richtung, Böden, Decken und Dach. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/grundriss.test.ts prüft das. Sie importiert nur huelle.ts. |
 | [heizkoerper.ts](../web/src/anlage/heizkoerper.ts) | Normwärmeleistung eines Heizkörpers aus seinen Maßen, bei 75/65/20 °C. Ein Richtwert für alle, die kein Datenblatt haben. Diese Datei importiert nichts, test/heizkoerper.test.ts prüft sie. |

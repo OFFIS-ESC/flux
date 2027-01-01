@@ -105,6 +105,7 @@ export function dachVon(a: Pick<Anlage, "gebaeude" | "plan" | "teile">, stoecke:
 export interface WandStueck { art: "aussen" | "kalt"; azimut: number; von: Punkt; bis: Punkt; l: number; z: number }
 export interface WandModell { dach: Dach; stuecke: Map<string, WandStueck[]>; drehung: number }
 
+// Wandstücke je Raum aus dem Plan, mit Himmelsrichtung und Lage. null, wenn Plan oder Dachangaben fehlen oder angenommen sind.
 export function wandModell(a: Pick<Anlage, "gebaeude" | "plan" | "teile">): WandModell | null {
   const plan = a.plan; if (!plan) return null;
   const teile = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb"), von = new Map(teile.map((t) => [t.id, t]));
