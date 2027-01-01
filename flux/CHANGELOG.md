@@ -1,3 +1,9 @@
+## 827
+
+- 3D-Modell: Krüppelwalmdach als neue Dachform, mit einstellbarer Höhe des kleinen Walms am Giebel
+- 3D-Modell: Den Kniestock gibst du jetzt auch ohne gezeichnetes Dachgeschoss an. Ein negativer Wert lässt das Dach bis in das Geschoss darunter reichen. Wände und Decken enden dann an der Dachfläche, Anbauten daneben behalten ihre Höhe
+- Heizlast: Wo das Dach Außenwände abschneidet, zählt nur die Wandfläche unter der Schräge. 3D-Modell, Gebäudehülle und Heizlast verwenden dieselben Flächen. Fehlen Angaben zum Dach, kürzt FLUX keine Wand
+
 ## 826
 
 - Erste Schritte, Vorschau der Heizung: Sie startet mit der Heizung, die du gerade angelegt hast. Bisher erschien eine Wärmepumpe, solange unter „Gebäude & Anlagen“ noch keine Heizung stand
@@ -72,9 +78,4 @@
 - Dokumentation für Entwickler: Architektur und Datenfluss, Anleitungen zum Erweitern, Verzeichnis aller Quelldateien, Datenbank und Schnittstellen. Die drei Verzeichnisse entstehen aus dem Code, ein Test hält sie aktuell
 - Quellcode: Jede Datei und jede öffentliche Funktion ist beschrieben, mit Einheit, Vorzeichen und Sonderfällen
 - Datenverwaltung: Der Tag der Umstellung auf Winterzeit galt immer als unvollständig, obwohl nichts fehlte
-
-## 817
-
-- Grundriss: Die Wände sind farbig, schon während des Ziehens. Außenwände sind blau, Wände zwischen beheizten Räumen grau, Wände zu unbeheizten Räumen orange. So fallen Lücken sofort auf
-- Grundriss: Rastet ein Raum an einem anderen ein, zeigt eine gestrichelte Linie, woran
 
