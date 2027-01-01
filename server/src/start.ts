@@ -45,6 +45,7 @@ import {
 import { startShellyDiscovery } from "./shellyudp.js";
 import { starteUpdateSuche } from "./updates.js";
 import { behoben, erklaere, stoerung, ueberwacht } from "./stoerungen.js";
+import { pruefePlan, setSaugerQuellen } from "./sauger/sauger.js";
 import { pruefeUrlaub } from "./urlaub.js";
 import { APP_VERSION } from "./version.js";
 import { backfillAussenTempModus, backfillKompressorHz, backfillPumpeEnergie, backfillWpKpi } from "./wpkpi.js";
@@ -340,6 +341,10 @@ export function starteDienste(): void {
   // Urlaubsmodus: geplanten Beginn und letzten Tag bemerken.
   const urlaub = ueberwacht("urlaub", "Der Urlaubsmodus lässt sich nicht prüfen", "Er beginnt oder endet womöglich nicht zur geplanten Zeit.", () => pruefeUrlaub());
   setTimeout(urlaub, 10_000); setInterval(urlaub, 30_000);
+  // Saugroboter: Wochenplan. Die Abfrage selbst läuft im Takt der Quellen.
+  setSaugerQuellen(getSources);
+  const sauger = ueberwacht("sauger:plan", "Der Wochenplan der Saugroboter lässt sich nicht prüfen", "Geplante Reinigungen starten womöglich nicht.", () => pruefePlan());
+  setTimeout(sauger, 15_000); setInterval(sauger, 20_000);
   // Regel-Aktion "ctfade" mit der Poller-Funktion verbinden.
   setCtFadeoutProvider((on) => setCtFadeout(on));
   // Regel-Bedingung "ctFadeState" mit dem Lese-Zustand verbinden.

@@ -70,6 +70,8 @@ export const ROLLEN: Rolle[] = [
   { v: "airSensor", l: "Luftsensor", gruppe: HAUS, geraet: true, aufzeichnen: true, test: true, info: "Liest Feinstaub, Temperatur und Luftdruck über die lokale Schnittstelle des Sensors.", felder: () => [text("airHost", "Adresse", "192.168.1.190"), wahl("luftOrt", "Hängt", "", [["", "keine Angabe"], ["aussen", "draußen"], ["innen", "drinnen"]])] },
   { v: "securitySpy", l: "Kameras (SecuritySpy)", gruppe: HAUS, geraet: true, info: "Schalte in SecuritySpy unter Einstellungen, Web den HTTP-Server ein. Danach erscheint im Menü die Seite „Kameras“.", felder: () => [text("ssHost", "Adresse", "192.168.1.185"), zahl("ssPort", "Port", 8000), text("ssUser", "Benutzername"), geheim("ssPass", "Passwort")] },
   { v: "accessReader", l: "Zugangskontrolle (RFID, PIN)", gruppe: HAUS, geraet: true, mqtt: true, info: "Empfängt Karten und PINs über <Topic>/card, /pin und /status und antwortet über /cmd. Berechtigungen verwaltest du auf der Seite „Zugangskontrolle“.", felder: () => [text("readerTopicBase", "Basis-Topic", "zutritt/reader")] },
+  { v: "sauger", l: "Saugroboter (Dreame/Mova)", gruppe: HAUS, geraet: true, aufzeichnen: true, test: true, info: "Anbindung über die Cloud des Herstellers, im Heimnetz bieten die Geräte keine Schnittstelle. Nimm dieselbe E-Mail und dasselbe Passwort wie in der App MOVAhome oder Dreamehome. Meldest du dich dort mit Apple oder Google an, lege in der App zuerst ein Passwort fest. Je Roboter legst du eine Quelle an.",
+    felder: () => [wahl("saugerMarke", "Hersteller", "mova", [["mova", "Mova"], ["dreame", "Dreame"]]), wahl("saugerRegion", "Region des Kontos", "eu", [["eu", "Europa"], ["us", "Amerika"], ["sg", "Asien (Singapur)"], ["cn", "China"], ["kr", "Korea"], ["ru", "Russland"]]), text("saugerNutzer", "E-Mail"), geheim("saugerPasswort", "Passwort")] },
   { v: "prusa", l: "3D-Drucker Prusa", gruppe: HAUS, geraet: true, aufzeichnen: true, test: true, info: "Liest Druckauftrag und Zustand über PrusaLink. Passwort oder API-Key stehen in den PrusaLink-Einstellungen des Druckers.",
     felder: (s) => [text("prusaHost", "Adresse", "192.168.1.180"), wahl("prusaAuth", "Anmeldung", "digest", [["digest", "Benutzer und Passwort"], ["apikey", "API-Key"]]), ...(s.prusaAuth === "apikey" ? [geheim("prusaApiKey", "API-Key")] : [{ ...text("prusaUser", "Benutzername", "maker"), std: "maker" }, geheim("prusaPass", "Passwort")])] },
   { v: "weather", l: "Wetter (DWD)", gruppe: DIENSTE, geraet: true, info: "Stündliche Vorhersage des Deutschen Wetterdienstes über Bright Sky. Trage Koordinaten oder eine Stationskennung ein, die Kennung hat Vorrang. Ohne diese Quelle gilt der Standort der PV-Anlagen.", felder: () => [zahl("wetterLat", "Breitengrad", undefined, { p: "53,1435", min: -90, max: 90 }), zahl("wetterLon", "Längengrad", undefined, { p: "8,2146", min: -180, max: 180 }), text("wetterStationId", "Stationskennung", "01526")] },
@@ -113,7 +115,7 @@ export const freieFelder = (s: Quelle) => freieAnbindung(s) && !(s.deviceType ==
 // Lässt sich einstellen, wie oft abgefragt wird?
 export const hatIntervall = (s: Quelle) => !ohneGeraet(s) && !["dcBattery", "entsoe", "weather"].includes(s.role);
 // Kann ein anderes Gerät die Leistung dieser Quelle messen?
-export const darfVerknuepfen = (s: Quelle) => !!s.powerSourceId || !!s.subordinateOf || (!istEmu(s.role) && !["brennstoff", "entsoe", "weather", "fuel", "pleosVehicle", "smgw", "ccuHub", "hueBridge", "securitySpy"].includes(s.role));
+export const darfVerknuepfen = (s: Quelle) => !!s.powerSourceId || !!s.subordinateOf || (!istEmu(s.role) && !["brennstoff", "entsoe", "weather", "fuel", "pleosVehicle", "smgw", "ccuHub", "hueBridge", "securitySpy", "sauger"].includes(s.role));
 
 export const GROESSEN: Array<[Metric, string]> = [["power", "Leistung"], ["energyTotal", "Energie gesamt"], ["energyReturnTotal", "Energie Rückspeisung"], ["gridInTotal", "Zähler Netzbezug"], ["gridOutTotal", "Zähler Einspeisung"], ["soc", "Ladestand"], ["voltage", "Spannung"], ["temperature", "Temperatur"], ["rate", "Durchfluss oder Rate"], ["heatTotal", "Wärmezähler"], ["connected", "Verbunden"], ["info", "nur Anzeige"]];
 // Neuer, leerer Messwert.
@@ -124,6 +126,7 @@ export const neueQuelle = (): Quelle => ({ id: "quelle_" + Math.random().toStrin
 export function rolleWechseln(s: Quelle, role: string): Partial<Quelle> {
   const p: Partial<Quelle> = { role };
   if ((role === "fuel" || role === "pleosVehicle") && (s.intervalSec ?? 5) < 60) p.intervalSec = 300;
+  if (role === "sauger" && (s.intervalSec ?? 5) < 15) p.intervalSec = 15;
   if (role === "brennstoff") { p.fields = [{ metric: "info", jsonPath: s.fields?.[0]?.jsonPath ?? "", label: "Zählerstand", unit: bsArt(s).e, zweck: "haupt" }]; if ((s.intervalSec ?? 5) < 30) p.intervalSec = 30; p.switchable = false; }
   else if (role === "waterTank") p.fields = (["oben", "unten"] as const).map((x) => ({ metric: "temperature" as Metric, jsonPath: "", label: `Temperatur ${x}`, unit: "°C", zweck: x }));
   else if (role === "water") p.fields = [{ metric: "info", jsonPath: s.fields?.[0]?.jsonPath ?? "", label: "Zählerstand", unit: "m³", zweck: "haupt" }];

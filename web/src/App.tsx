@@ -58,6 +58,7 @@ import { BoersenstrompreisPage } from "./BoersenstrompreisPage";
 import { WetterPage } from "./WetterPage";
 import { ZugangskontrollePage } from "./ZugangskontrollePage";
 import { ElektroautoPage } from "./ElektroautoPage";
+import { SaugerPage } from "./SaugerPage";
 import { SmgwPage } from "./SmgwPage";
 import { RueckblickPage } from "./RueckblickPage";
 import { SpritpreisePage } from "./SpritpreisePage";
@@ -166,6 +167,7 @@ function Oberflaeche() {
         {route === "urlaub" && <UrlaubPage />}
         {route === "zugangskontrolle" && <ZugangskontrollePage />}
         {route === "elektroauto" && <ElektroautoPage />}
+        {route === "saugroboter" && <SaugerPage />}
         {route === "smgw" && <SmgwPage />}
         {route === "rueckblick" && <RueckblickPage />}
         {route === "spritpreise" && <SpritpreisePage />}

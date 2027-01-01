@@ -163,6 +163,7 @@ router.post("/api/overviewtiles", (req, res) => {
       if (t.typ === "shelly" && t.channel != null) base.channel = Number(t.channel);
       if (t.typ === "hue" && typeof t.serviceId === "string") base.serviceId = t.serviceId;
       if (t.typ === "hmGroup" && typeof t.iseId === "string") base.iseId = t.iseId;
+      if (t.typ === "sauger" && typeof t.auftrag === "string") base.auftrag = t.auftrag;
       if (t.typ === "scene") { base.actions = Array.isArray(t.actions) ? t.actions : []; }
       // Link-Kachel: interne Route ODER externe URL, plus Beschriftung/Icon.
       if (t.typ === "link") {

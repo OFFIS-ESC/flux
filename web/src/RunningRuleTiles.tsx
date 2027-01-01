@@ -5,6 +5,7 @@
 // Der Typ (rule, shelly, hue, klima, wp, scene, link, …) bestimmt Aussehen und Bedienung,
 // das Ziel nennt die Regel, Quelle oder Seite.
 
+import { ARTFARBE, ARTNAME, aktiv, type Stand as SaugerStand } from "./sauger/daten";
 import { befehl } from "./wpSteuerung";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { SortableGrid, applyOrder, useTileOrder, type SortableItem } from "./SortableGrid";
@@ -22,7 +23,8 @@ import { darfUrlaub, UrlaubDialog, urlaubText, type Urlaub } from "./UrlaubPage"
 
 export interface OverviewTile {
   id: string;
-  typ: "rule" | "shelly" | "hue" | "hmGroup" | "alarm" | "scene" | "klima" | "vallox" | "prusa" | "airSensor" | "link" | "evcc" | "fuel" | "wp" | "urlaub" | "brennstoff";
+  typ: "rule" | "shelly" | "hue" | "hmGroup" | "alarm" | "scene" | "klima" | "vallox" | "prusa" | "airSensor" | "link" | "evcc" | "fuel" | "wp" | "urlaub" | "brennstoff" | "sauger";
+  auftrag?: string; // sauger: Kennung des Reinigungsauftrags
   fuelSorte?: "e5" | "e10" | "diesel";
   ruleId?: string;
   sourceId?: string;
@@ -95,6 +97,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   const [airDevs, setAirDevs] = useState<any[]>([]);
   const [evccDevs, setEvccDevs] = useState<any[]>([]);
   const [fuelDevs, setFuelDevs] = useState<any[]>([]);
+  const [sauger, setSauger] = useState<SaugerStand | null>(null);
   const [brennstoff, setBrennstoff] = useState<BrennstoffLive[]>([]);
   const [urlaub, setUrlaub] = useState<Urlaub | null>(null), [urlaubDialog, setUrlaubDialog] = useState(false);
   const urlaubZu = useCallback(() => setUrlaubDialog(false), []);
@@ -135,7 +138,8 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
       fetch("api/fuel/devices").then((r) => r.json()).catch(() => null),
       fetch("api/wp/live").then((r) => r.json()).catch(() => null),
       fetch("api/urlaub").then((r) => r.json()).catch(() => null),
-    ]).then(([all, running, sw, state, hue, ccu, klima, vallox, prusa, air, evcc, fuel, wp, url]: any[]) => {
+      fetch("api/sauger").then((r) => r.json()).catch(() => null),
+    ]).then(([all, running, sw, state, hue, ccu, klima, vallox, prusa, air, evcc, fuel, wp, url, sr]: any[]) => {
       const runById = new Map((running ?? []).map((r: any) => [r.id, r]));
       const rm = new Map<string, RunningRule>();
       for (const r of all ?? []) {
@@ -163,6 +167,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
       if (Array.isArray(state?.brennstoff)) setBrennstoff(state.brennstoff);
       if (wp?.ok) setWpLive(wp);
       if (url?.ok) setUrlaub(url);
+      if (sr?.ok) setSauger(sr);
     }).catch(() => {});
   }, []);
 
@@ -288,15 +293,19 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
     if (t.typ === "klima") return klimaDevs.find((x) => x.sourceId === t.sourceId)?.power === true;
     if (t.typ === "vallox") return valloxDevs.find((x) => x.sourceId === t.sourceId)?.on === true;
     if (t.typ === "evcc") return evccDevs.find((x) => x.sourceId === t.sourceId)?.charging === true;
+    if (t.typ === "sauger") return saugerLage(t).laeuft.length > 0;
     if (t.typ === "prusa") return prusaDevs.find((x) => x.sourceId === t.sourceId)?.jobAktiv === true;
     return false;
   };
+
+  // Auftrag einer Saugroboter-Kachel und die Roboter, die ihn gerade ausführen.
+  function saugerLage(t: OverviewTile) { const a = sauger?.auftraege.find((x) => x.id === t.auftrag), robos = a ? sauger!.sauger.filter((r) => r.erreicht.some((x) => a.raeume.includes(x))) : []; return { a, robos, laeuft: robos.filter((r) => aktiv(r) && r.auftrag === a!.name), wartet: robos.some((r) => r.wartet.includes(a!.name)) }; }
 
   // Symbol für die Art einer Kachel, als kleine Vorschau auf den Ordnern.
   const artSymbol = (t: OverviewTile): SymbolName => {
     if (t.typ === "hmGroup") { const d = ccuDevs.find((x) => x.id === t.iseId); return d?.kind === "shutter" ? "rollladen" : d?.kind === "lock" ? "schloss" : ["temperature", "humidity", "climate", "valve"].includes(d?.kind ?? "") ? "waerme" : "stecker"; }
     if (t.typ === "link") return t.linkUrl ? "verweis" : "seite";
-    return ({ rule: "regel", shelly: "stecker", hue: "lampe", alarm: "schild", scene: "szene", klima: "flocke", vallox: "luefter", prusa: "drucker", airSensor: "luft", evcc: "auto", fuel: "zapfsaeule", wp: "waerme", brennstoff: "waerme", urlaub: "koffer" } as const)[t.typ];
+    return ({ rule: "regel", shelly: "stecker", hue: "lampe", alarm: "schild", scene: "szene", klima: "flocke", vallox: "luefter", prusa: "drucker", sauger: "sauger", airSensor: "luft", evcc: "auto", fuel: "zapfsaeule", wp: "waerme", brennstoff: "waerme", urlaub: "koffer" } as const)[t.typ];
   };
 
   // Beim Anpassen ersetzen diese Knöpfe die Bedienelemente der Kachel. So lässt
@@ -497,6 +506,17 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
         inhalt: zeilen.length > 0 && <KachelWerte zeilen={zeilen} />,
       });
     }
+    if (t.typ === "sauger") {
+      // Reinigungsauftrag: ein Tipp startet ihn, während der Fahrt lassen sich die beteiligten Roboter anhalten oder zurückschicken.
+      const { a, laeuft, wartet, robos } = saugerLage(t); if (!a) return fehler("Kein Reinigungsauftrag");
+      const alle = (befehlName: string) => laeuft.forEach((x) => schicke("api/sauger/befehl", { id: x.id, befehl: befehlName }, x.label)), pausiert = laeuft.length > 0 && laeuft.every((x) => x.lage === "pausiert"), stoerung = robos.find((x) => x.fehler), m2 = laeuft.reduce((n, x) => n + (x.m2 ?? 0), 0);
+      return bau({
+        symbol: "sauger", farbe: ARTFARBE[a.art], an: laeuft.length > 0, name: t.name || a.name,
+        neben: laeuft.length ? `${pausiert ? "Pausiert" : laeuft[0].text}${m2 ? `, ${nf(m2, 0)} m²` : ""}` : wartet ? "startet danach" : stoerung ? stoerung.fehler! : ARTNAME[a.art],
+        rechts: !darf("bedienen") ? undefined : laeuft.length ? <span className="kt-paar"><KachelKnopf symbol={pausiert ? "spielen" : "pause"} label={pausiert ? "Weiter" : "Pause"} onClick={() => alle(pausiert ? "start" : "pause")} /><KachelKnopf symbol="haus" label="Abbrechen und zur Station" onClick={() => alle("basis")} /></span>
+          : <KachelKnopf symbol="spielen" label={`${a.name} starten`} onClick={() => schicke("api/sauger/reinigen", { auftrag: a.id, warten: true }, `„${a.name}“`, 3000)} />,
+      });
+    }
     if (t.typ === "prusa" && t.sourceId) {
       const d = prusaDevs.find((x) => x.sourceId === t.sourceId);
       const druckt = d?.jobAktiv === true, prozent = d?.jobFortschritt != null ? Math.round(d.jobFortschritt) : null;
@@ -630,7 +650,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   return (
     <>
       <Startseite links={links} mitte={mitte} rechts={rechts} />
-      {addOpen && <KachelHinzufuegen rules={[...rules.values()]} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen} klimaDevs={klimaDevs} valloxDevs={valloxDevs} prusaDevs={prusaDevs} airDevs={airDevs} evccDevs={evccDevs} fuelDevs={fuelDevs} brennstoff={brennstoff} wps={wpLive?.vorhanden ? [wpLive, ...(wpLive.weitere ?? [])] : []} onAdd={(t) => (addOpen.ordner ? kachelHinzufuegenInOrdner(t, addOpen.ordner) : kachelHinzufuegen(t, addOpen.seite))} onClose={() => setAddOpen(null)} />}
+      {addOpen && <KachelHinzufuegen rules={[...rules.values()]} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen} klimaDevs={klimaDevs} valloxDevs={valloxDevs} prusaDevs={prusaDevs} airDevs={airDevs} evccDevs={evccDevs} fuelDevs={fuelDevs} brennstoff={brennstoff} auftraege={sauger?.auftraege ?? []} wps={wpLive?.vorhanden ? [wpLive, ...(wpLive.weitere ?? [])] : []} onAdd={(t) => (addOpen.ordner ? kachelHinzufuegenInOrdner(t, addOpen.ordner) : kachelHinzufuegen(t, addOpen.seite))} onClose={() => setAddOpen(null)} />}
       {urlaubDialog && urlaub && <UrlaubDialog u={urlaub} onZu={urlaubZu} onFertig={setUrlaub} />}
       {klima?.sourceId && <KlimaDialog geraet={klimaDevs.find((x) => x.sourceId === klima.sourceId)} name={klima.name} onSetzen={(f, v) => setzeKlima(klima.sourceId!, f, v)} onZu={() => setMehrOffen(null)} />}
       {szene && <SzenenEditor key={szene.id} tile={szene} switchables={switchables} hueDevs={hueDevs} ccuDevs={ccuDevs} alarmQuellen={alarmQuellen}

@@ -81,6 +81,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
     ] },
     { id: "mobilitaet", label: "Mobilität", children: mobilitaetKinder },
     { id: "wasser", label: "Wasser", children: wasserKinder },
+    { id: "saugroboter", label: "Saugroboter" },
     { id: "sicherheit", label: "Sicherheit", children: sicherheitKinder },
     {
       id: "einstellungen", label: "Einstellungen", children: [

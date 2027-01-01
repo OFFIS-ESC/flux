@@ -324,6 +324,17 @@ db.exec(`
     -- zeitliche Verlauf der Prognosen je Tag rekonstruieren (Slider im Frontend).
     PRIMARY KEY (date, anlage_id, updated_at)
   );
+  CREATE TABLE IF NOT EXISTS sauger_reinigungen (
+    quelle  TEXT NOT NULL,     -- Quelle des Saugroboters
+    start   TEXT NOT NULL,     -- Beginn in Ortszeit
+    minuten REAL NOT NULL,
+    m2      REAL NOT NULL,
+    art     TEXT,              -- saugen, wischen, beides, nacheinander; leer = unbekannt
+    raeume  TEXT NOT NULL,     -- JSON mit Raumkennungen aus dem Anlagenmodell
+    auftrag TEXT,              -- Name des Reinigungsauftrags
+    fertig  INTEGER,           -- 1 abgeschlossen, 0 abgebrochen, leer = unbekannt
+    PRIMARY KEY (quelle, start)
+  );
   CREATE TABLE IF NOT EXISTS bauplan (
     geschoss TEXT PRIMARY KEY,  -- keller, eg, og1 ...
     typ      TEXT NOT NULL,     -- image/jpeg, image/png oder image/webp

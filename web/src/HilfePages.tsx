@@ -151,6 +151,12 @@ export function HilfeKonfigurationPage() {
         <ul><li><strong>H25:</strong> Haushalt</li><li><strong>G25:</strong> Gewerbe</li><li><strong>L25:</strong> Landwirtschaft</li><li><strong>P25:</strong> Haushalt mit PV-Anlage</li><li><strong>S25:</strong> Haushalt mit PV-Anlage und Speicher</li></ul>
         <p>Es sind die <Extern href="https://www.bdew.de/energie/standardlastprofile-strom/">Standardlastprofile des BDEW</Extern> ab 2025, unterschieden nach Monat und Werktag, Samstag oder Sonn- und Feiertag.</p>
       </Thema>
+      <Thema titel="Saugroboter einrichten" seite={["saugroboter", "Saugroboter"]}>
+        <p>Lege unter „Quellen“ je Roboter eine Quelle mit der Rolle „Saugroboter (Dreame/Mova)“ an. Trage E-Mail und Passwort der App ein, drücke „Roboter suchen“ und wähle ihn aus. Wer sich in der App mit Apple oder Google anmeldet, legt dort zuerst ein Passwort fest.</p>
+        <p>Danach legst du auf der Seite „Saugroboter“ unter „Karte“ die Karte des Roboters auf deinen Grundriss. FLUX schlägt Lage und Räume vor, mit „Speichern“ gelten sie. Der Roboter behält seine eigene Karte, FLUX übersetzt nur.</p>
+        <p>Führt FLUX den Wochenplan, lösche die Zeitpläne in der App des Herstellers. CleanGenius und die Einstellungen je Raum schaltet FLUX beim Start einer Reinigung aus, weil sie die gewählte Art überstimmen.</p>
+        <p>Für einen Taster: Lege einen Auftrag an, dann eine Regel mit dem Taster als Bedingung und „Saugroboter, Auftrag starten“ als Aktion.</p>
+      </Thema>
       <Thema titel="Urlaubsmodus" seite={["urlaub", "Urlaubsmodus"]}>
         <p>Während einer Reise meldet FLUX Wasser, Licht und Bewegung sofort und Geräte, die länger als eingestellt Strom ziehen. Beginn und Ende können eine Uhrzeit haben. Während des Urlaubsmodus spielt FLUX keine Updates ein.</p>
         <p>Soll im Urlaub etwas geschehen, zum Beispiel weniger Warmwasser, lege eine <a href="#/automatisierung">Regel</a> mit der Bedingung „Urlaubsmodus“ an.</p>

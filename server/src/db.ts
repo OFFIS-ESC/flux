@@ -70,4 +70,5 @@ export {
   type WetterStundeRow, saveWetterStunden, getWetterStunden, getWetterTagKennzahlen, type PvPrognoseAnlage,
   savePvPrognoseAnlage, loadPvPrognoseTag, listPvPrognoseZeitpunkte, loadPvPrognoseTagStand, listPvPrognosen,
 } from "./db/prognose.js";
+export { saveReinigung, getReinigungen, letzteReinigung, type Reinigung } from "./db/sauger.js";
 export { saveCo2, getCo2Uebersicht, getCo2Tag, getCo2Summe } from "./db/co2.js";

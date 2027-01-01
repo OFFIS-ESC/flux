@@ -67,7 +67,7 @@ const TABELLEN: Array<[string, Record<string, string>]> = [
   ["Einstellungen und Merker", {
     settings: "Alle Einstellungen, meist als JSON unter einem Schlüssel: Quellen (`sourcesConfig`), Senken (`sinks`), Regeln (`automationRules`), Anlagenmodell (`anlage`), Tarife je Zeitraum (`stromtarifPerioden` …). Enthält Zugangsdaten.",
     resets: "Zahlen, die einen Neustart überstehen müssen, vor allem Zählerstände zu Beginn des Tages und der Viertelstunde.",
-    bauplan: "Hintergrundbilder für den Grundriss.", wp_profile: "Gespeicherte Einstellungen der Wärmepumpe.", wp_schedule: "Wochenplan der Wärmepumpe.",
+    sauger_reinigungen: "Jede Fahrt eines Saugroboters mit Fläche, Dauer, Art und Räumen.", bauplan: "Hintergrundbilder für den Grundriss.", wp_profile: "Gespeicherte Einstellungen der Wärmepumpe.", wp_schedule: "Wochenplan der Wärmepumpe.",
   }],
   ["Strombilanz", {
     viertelstunden: "Energie des Hauses je Viertelstunde. Grundlage fast aller Auswertungen.", history: "Abgeschlossene Tage. Lässt sich aus `viertelstunden` neu berechnen.",

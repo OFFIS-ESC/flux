@@ -16,6 +16,7 @@ import { pollCcuHub, setHubSnapshot, pollHub } from "./ccu.js";
 import { pollSecuritySpy, setSsSnapshot, starteEventStream } from "./securityspy.js";
 import { readAcState, setAcState } from "./mitsubishiac.js";
 import { readValloxState, setValloxState } from "./vallox.js";
+import { pollSauger } from "./sauger/sauger.js";
 import { pollPrusa, setPrusaState } from "./prusa.js";
 import { pollAir, setAirState } from "./airsensor.js";
 import { readEvccState, setEvccState } from "./evcc.js";
@@ -213,6 +214,17 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     if (st.pressure != null) display.push({ label: "Luftdruck", value: st.pressure, unit: "hPa" });
     if (st.sdsWarmup) display.push({ label: "Feinstaubsensor", value: "Aufwärmphase", unit: "" });
     if (st.systemOk === false) display.push({ label: "System", value: "Fehler", unit: "" });
+    return { values: {}, display };
+  }
+
+  if (src.role === "sauger") {
+    // Saugroboter über die Cloud von Dreame oder Mova.
+    const st = await pollSauger(src), display: SourceReadResult["display"] = [{ label: "Zustand", value: st.text, unit: "" }];
+    if (st.akku != null) display.push({ label: "Akku", value: st.akku, unit: "%" });
+    if (st.m2 != null) display.push({ label: "Fläche", value: st.m2, unit: "m²" });
+    if (st.minuten != null) display.push({ label: "Dauer", value: st.minuten, unit: "min" });
+    if (st.gesamt.m2 != null) display.push({ label: "Fläche insgesamt", value: st.gesamt.m2, unit: "m²" });
+    if (st.gesamt.fahrten != null) display.push({ label: "Reinigungen", value: st.gesamt.fahrten, unit: "" });
     return { values: {}, display };
   }
 

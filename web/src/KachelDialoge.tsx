@@ -34,8 +34,8 @@ const quellen = (l: any[]): Wahl => l.map((d) => [d.sourceId, d.label]);
 
 // Dialog zum Hinzufügen einer Kachel. Typen erscheinen nur, wenn passende Ziele
 // existieren (z. B. Hue nur bei vorhandenen Hue-Leuchten).
-export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQuellen, klimaDevs, valloxDevs, prusaDevs, airDevs, evccDevs, fuelDevs, brennstoff, wps, onAdd, onClose }: Geraete & {
-  rules: RunningRule[]; klimaDevs: any[]; valloxDevs: any[]; prusaDevs: any[]; airDevs: any[]; evccDevs: any[]; fuelDevs: any[]; brennstoff: Array<{ id: string; label: string }>; wps: Array<{ id: string; label: string }>;
+export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQuellen, klimaDevs, valloxDevs, prusaDevs, airDevs, evccDevs, fuelDevs, brennstoff, auftraege, wps, onAdd, onClose }: Geraete & {
+  rules: RunningRule[]; klimaDevs: any[]; valloxDevs: any[]; prusaDevs: any[]; airDevs: any[]; evccDevs: any[]; fuelDevs: any[]; brennstoff: Array<{ id: string; label: string }>; auftraege: Array<{ id: string; name: string }>; wps: Array<{ id: string; label: string }>;
   onAdd: (t: OverviewTile) => void; onClose: () => void;
 }) {
   const hueLampen = hueDevs.filter((d) => d.kind === "light");
@@ -62,6 +62,7 @@ export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQ
     klima: { l: "Klimaanlage", feld: "Klimaanlage", wahl: quellen(klimaDevs) },
     vallox: { l: "Lüftungsanlage", feld: "Lüftungsanlage", wahl: quellen(valloxDevs) },
     prusa: { l: "3D-Drucker (Prusa)", feld: "3D-Drucker", wahl: quellen(prusaDevs) },
+    sauger: { l: "Saugroboter (Reinigungsauftrag)", feld: "Auftrag", wahl: auftraege.map((a): [string, string] => [a.id, a.name]) },
     evcc: { l: "Elektroauto", feld: "Elektroauto", wahl: quellen(evccDevs) },
     fuel: { l: "Spritpreis (Tankstelle)", feld: "Tankstelle", wahl: quellen(fuelDevs) },
     brennstoff: { l: "Brennstoff (Gas, Öl, Pellets, Fernwärme)", feld: "Zähler", wahl: brennstoff.map((b): [string, string] => [b.id, b.label]) },
@@ -94,6 +95,7 @@ export function KachelHinzufuegen({ rules, switchables, hueDevs, ccuDevs, alarmQ
     else if (typ === "rule") onAdd({ id, typ, ruleId: ziel });
     else if (typ === "hue") onAdd({ id, typ, sourceId: hueLampen.find((x) => x.serviceId === ziel)?.sourceId, serviceId: ziel });
     else if (typ === "hmGroup") onAdd({ id, typ, sourceId: (hmSchaltbar.find((x) => x.id === ziel) || hmSensoren.find((x) => x.id === ziel))?.sourceId, iseId: ziel });
+    else if (typ === "sauger") onAdd({ id, typ, auftrag: ziel });
     else if (typ === "fuel") onAdd({ id, typ, sourceId: ziel, fuelSorte });
     else onAdd({ id, typ: typ as OverviewTile["typ"], sourceId: ziel });
   }

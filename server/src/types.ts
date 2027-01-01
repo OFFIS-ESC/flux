@@ -209,7 +209,7 @@ export interface RuleConditionGroup {
   groups?: RuleConditionGroup[];
 }
 
-export type RuleActionType = "switch" | "notify" | "acspeicher" | "timer" | "ctfade" | "ctnoac" | "ctnoacdis" | "hue" | "ccu" | "alarm" | "klima" | "vallox" | "evcc" | "delay" | "wp" | "wwboost" | "rule";
+export type RuleActionType = "switch" | "notify" | "acspeicher" | "timer" | "ctfade" | "ctnoac" | "ctnoacdis" | "hue" | "ccu" | "alarm" | "klima" | "vallox" | "evcc" | "delay" | "wp" | "wwboost" | "rule" | "sauger";
 
 // Eine Zugangs-Berechtigung: ein gültiger Tag oder eine PIN mit Gültigkeit und
 // den auszulösenden Aktionen. Die Aktionen nutzen dieselbe Struktur wie
@@ -317,6 +317,9 @@ export interface RuleAction {
   evccAktion?: "mode" | "limitsoc";
   evccMode?: string;        // "off"/"pv"/"minpv"/"now"
   evccLimitSoc?: number;    // Ziel-SoC in %
+  // type "sauger": Reinigungsauftrag starten oder alle Roboter zur Station schicken.
+  saugerAktion?: "start" | "basis";
+  saugerAuftrag?: string;   // Kennung des Auftrags (sauger/auftraege.ts)
 }
 
 export interface AutomationRule {

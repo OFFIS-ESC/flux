@@ -84,6 +84,8 @@ export const DATA_TABLES: DataTable[] = [
     columns: ["source_id", "ts", "lat", "lon", "soc"], conflict: ["source_id", "ts"] },
   { table: "wasser_zaehler", timeCol: "ts", kind: "ts",
     columns: ["ts", "stand"], conflict: ["ts"] },
+  { table: "sauger_reinigungen", timeCol: "start", kind: "ts",
+    columns: ["quelle", "start", "minuten", "m2", "art", "raeume", "auftrag", "fertig"], conflict: ["quelle", "start"] },
   { table: "wp_power", timeCol: "ts", kind: "ts",
     columns: ["ts", "value"], conflict: ["ts"] },
   // Anomalie-Historie + Feedback: AUTOINCREMENT-id (beim Import weglassen, s.u.);
@@ -105,6 +107,7 @@ export const DATA_TABLE_LABELS: Record<string, string> = {
   brennstoff_viertelstunden: "Brennstoff-Viertelstundenwerte",
   brennstoff_ablesung: "Abgelesene Brennstoffzähler",
   brennstoff_lieferung: "Brennstofflieferungen",
+  sauger_reinigungen: "Reinigungen der Saugroboter",
   wp_data: "Wärmepumpen-Daten",
   device_data: "Messreihen der Geräte",
   device_power: "Leistung der Geräte (hochaufgelöst)",

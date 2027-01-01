@@ -2,6 +2,16 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v822
+
+- Saugroboter von Dreame und Mova (neu): Quelle „Saugroboter (Dreame/Mova)“ je Gerät, mehrere Roboter an einem Konto. Im Menü erscheint dann die Seite „Saugroboter“
+- Saugroboter: Räume im Grundriss antippen, Saugen, Wischen oder beides wählen, starten. Liegen die Räume in zwei Geschossen, teilt FLUX sie auf die Roboter auf
+- Saugroboter: FLUX legt die Karte jedes Roboters auf den Grundriss und schlägt vor, welcher Abschnitt welcher Raum ist. Sperrzonen, Wischverbote, virtuelle Wände und Teppiche stehen im Grundriss und lassen sich dort ändern
+- Saugroboter: Wochenplan, den FLUX selbst führt. Termine am Rechner ziehen, am Handy antippen, einzelne Tage aussetzen
+- Saugroboter: Reinigungsaufträge als Kachel auf der Gesamtansicht und als Aktion in Automatisierungsregeln, zum Beispiel für einen Taster
+- Saugroboter: Statistik mit gesaugter und gewischter Fläche, Fahrten, Räumen und Verschleiß
+- Demo: Das Beispielhaus hat jetzt Räume, einen Grundriss und zwei Saugroboter
+
 ## v821
 
 - Gesamtansicht am Handy: Zuerst erscheinen nur die Stromflüsse. Die Kacheln stehen auf einer linken und einer rechten Seite, zu denen du wischst. Punkte unten zeigen, wo du bist, „Übersicht“ führt zurück in die Mitte

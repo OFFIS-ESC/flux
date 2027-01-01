@@ -73,6 +73,8 @@ export type SourceRole =
 //             Anzeige+Bedienung auf der Statusseite.
   | "prusa" // Prusa 3D-Drucker über PrusaLink (lokale HTTP-API): Druckauftrag,
 //             Telemetrie und Status. Energiemessung als verlinkte Quelle möglich.
+  | "sauger" // Saugroboter von Dreame oder Mova über die Cloud des Herstellers
+//             (sauger/sauger.ts). Eigene Seite mit Hauskarte, Aufträgen, Wochenplan.
   | "airSensor" // Luftmess-Sensor (Feinstaub PM2.5/PM10, Temperatur, Luftdruck)
 //             über lokale HTTP-API (/api/data, /api/status). Anzeige, Kachel,
 //             Nutzung in Regel-Bedingungen.
@@ -326,6 +328,12 @@ export interface SourceConfig {
   prusaApiKey?: string;                         // bei apikey: X-Api-Key
   prusaUser?: string;                           // bei digest: Benutzer (oft "maker")
   prusaPass?: string;                           // bei digest: Passwort
+  // Nur für Rolle "sauger": Konto beim Hersteller und der gewählte Roboter.
+  saugerMarke?: "mova" | "dreame";
+  saugerRegion?: string;
+  saugerNutzer?: string;
+  saugerPasswort?: string;
+  saugerDid?: string;                           // Gerätekennung in der Cloud
   // Nur für Rolle "airSensor": Host/IP des Luftsensors.
   airHost?: string;
   // Nur für Rolle "accessReader": MQTT-Topics des Wiegand-Readers. Broker wird

@@ -5,6 +5,7 @@
 
 import { Router } from "express";
 import { pollAir } from "../airsensor.js";
+import { pollSauger } from "../sauger/sauger.js";
 import * as db from "../db.js";
 import { extractFields, readSource as testSource, zahlenAus } from "../fetcher.js";
 import { getAllHubSubDevices } from "../ccu.js";
@@ -251,6 +252,10 @@ router.post("/api/sources/test", async (req, res) => {
       const st = await pollAir({ host: src.airHost ?? "" });
       if (st.ok) return void res.json({ ok: true, values: { pm25: st.pm25, pm10: st.pm10, temperatur: st.temperature, luftdruck: st.pressure } });
       return void res.json({ ok: false, error: st.error ?? "Sensor nicht erreichbar" });
+    }
+    if (src.role === "sauger") {
+      const st = await pollSauger(src, true);
+      return void res.json({ ok: true, values: { zustand: st.text, akku: st.akku, karte: st.karte ? "vorhanden" : st.karteFehler ?? "fehlt" } });
     }
     if (src.role === "prusa") {
       const st = await pollPrusaTest({ host: src.prusaHost ?? "", auth: src.prusaAuth ?? "digest", apiKey: src.prusaApiKey, user: src.prusaUser, pass: src.prusaPass });

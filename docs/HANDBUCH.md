@@ -459,6 +459,7 @@ Für Preise, Wetter und Prognosen ruft FLUX diese Dienste ab:
 | OpenStreetMap | Karten und Adresssuche, vom Browser aus | gezeigter Ausschnitt, gesuchte Adresse |
 | ntfy | Push-Nachrichten, wenn eingerichtet | Text der Nachricht |
 | Tankerkönig, ENTSO-E, Pleos | Spritpreise, CO₂, Fahrzeugdaten, wenn eingerichtet | dein Zugangsschlüssel |
+| Dreame oder Mova | Saugroboter, wenn eingerichtet | Zugang zu deinem Konto, Befehle an den Roboter |
 | Marstek | einmalige Anmeldung eines nachgebildeten CT002 oder CT003 | Zugang zu deinem Marstek-Konto |
 
 ## Umgebungsvariablen
@@ -500,6 +501,32 @@ sie sich schalten.
 
 *Wer hat was geschaltet?* zeigt die letzten Schaltvorgänge. Hat jemand sein Passwort vergessen, setzt ein Verwalter ein
 neues. Nutzer sind in den exportierten Einstellungen nicht enthalten.
+
+### Saugroboter (Dreame, Mova)
+
+Die Seite „Saugroboter“ erscheint mit der ersten Quelle „Saugroboter (Dreame/Mova)“. Je Roboter gibt es eine
+Quelle, mehrere dürfen dasselbe Konto nutzen.
+
+- **Anbindung:** über die Cloud des Herstellers, im Heimnetz bieten die Geräte keine Schnittstelle. E-Mail und
+  Passwort sind die der App MOVAhome oder Dreamehome. Lehnt der Hersteller die Anmeldung ab, wartet FLUX
+  30 Minuten, damit das Konto nicht gesperrt wird. Nach geänderten Zugangsdaten versucht FLUX es sofort.
+- **Räume:** Namen und Umrisse kommen aus dem Grundriss. Unter „Karte“ liegt die Karte des Roboters darüber. FLUX
+  sucht Geschoss, Drehung und Lage und schlägt die Räume vor. Ohne gespeicherte Zuordnung fährt kein Roboter in
+  einen Raum. Umfasst ein Abschnitt der Karte mehrere Räume, reinigt der Roboter sie immer zusammen.
+- **Reinigen:** Räume antippen, „Saugen“, „Wischen“ oder „Beides“ wählen, starten. Räume aus zwei Geschossen gehen
+  an die jeweils zuständigen Roboter.
+- **Aufträge:** feste Auswahl von Räumen und Art. Sie lassen sich auf der Seite, als Kachel der Gesamtansicht, im
+  Wochenplan und als Aktion einer Regel starten, zum Beispiel über einen Taster von Hue, Homematic oder Shelly.
+- **Wochenplan:** FLUX führt ihn selbst und startet die Roboter zur Uhrzeit. War FLUX gerade aus, holt es einen
+  Termin bis zu 15 Minuten später nach. Ist der Roboter beschäftigt, fährt er danach, höchstens drei Stunden später.
+  Einzelne Tage lassen sich aussetzen, im Urlaubsmodus ruht der Plan auf Wunsch. Zeitpläne in der App des
+  Herstellers sollten aus sein.
+- **Sperrzonen und Teppiche:** FLUX zeigt sie im Grundriss und überträgt Änderungen in die Karte des Roboters.
+- **Statistik:** Fläche gesaugt und gewischt, Fahrten, Räume, Verschleiß. Fahrten vor FLUX stammen aus dem Verlauf
+  des Herstellers, dort fehlt die Art.
+
+FLUX fragt ruhende Roboter einmal je Minute ab, fahrende alle 15 Sekunden. Ort und Weg holt es nur, solange die
+Seite offen ist.
 
 ### Urlaubsmodus
 

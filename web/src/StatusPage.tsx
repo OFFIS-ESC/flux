@@ -32,7 +32,7 @@ const HAUS = ["hueBridge", "ccuHub", "mitsubishiAc", "vallox"];
 const GRUPPEN: Array<{ rollen: string[]; titel: string }> = [
   { rollen: ["grid"], titel: "Netz" }, { rollen: ["grid42c", "grid42cEmu"], titel: "Energy Sharing" }, { rollen: ["pv"], titel: "PV-Erzeugung" },
   { rollen: ["batteryOut", "batteryIn", "acBattery", "dcBattery"], titel: "Speicher" }, { rollen: ["consumer"], titel: "Verbraucher" }, { rollen: ["evcc"], titel: "Wallbox" },
-  { rollen: ["brennstoff"], titel: "Heizung" }, { rollen: ["waterTank", "water"], titel: "Wasser" }, { rollen: ["info", "airSensor", "helper"], titel: "Sensoren und Hilfswerte" }, { rollen: HAUS, titel: "Haustechnik" }, { rollen: ["prusa", "securitySpy"], titel: "Weitere Geräte" },
+  { rollen: ["brennstoff"], titel: "Heizung" }, { rollen: ["waterTank", "water"], titel: "Wasser" }, { rollen: ["info", "airSensor", "helper"], titel: "Sensoren und Hilfswerte" }, { rollen: HAUS, titel: "Haustechnik" }, { rollen: ["sauger", "prusa", "securitySpy"], titel: "Weitere Geräte" },
 ];
 
 const vor = (ms: number | null | undefined) => {

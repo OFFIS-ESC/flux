@@ -6,7 +6,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Server
 
-`server/src`, 103 Dateien
+`server/src`, 104 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -29,6 +29,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [db.ts](../server/src/db.ts) | Zugang zur Datenbank. Die Teile liegen im Ordner db/. Die Reihenfolge hier ist wichtig: Zuerst müssen die Tabellen da sein, dann läuft die Übernahme aus einer älteren Datenbank. |
 | [demo.ts](../server/src/demo.ts) | Demo-Modus (FLUX_DEMO=1): FLUX läuft mit einem erfundenen Beispielhaus, siehe demoHaus.ts. Drei Regeln gelten dabei: 1. Die Datenbank liegt in einem eigenen Wegwerfordner. Vorhandene Daten werden weder gelesen noch verändert. 2. Nichts verlässt den Rechner. |
 | [demoHaus.ts](../server/src/demoHaus.ts) | Beispielhaus für den Demo-Modus: Wetter, Sonne, Verbraucher, Wärmepumpe, Speicher und Elektroauto, vollständig erfunden. Alles hängt nur von der Uhrzeit ab, deshalb passen Verlauf, Livewerte und Vorhersagen zusammen. Keine Datenbank, kein Netzwerk. |
+| [demoSauger.ts](../server/src/demoSauger.ts) | Zwei nachgestellte Saugroboter für den Demo-Modus und die Tests: eine Cloud im Kleinen, die Anmeldung, Geräteliste, Werte, Befehle und Karten so beantwortet wie die des Herstellers. Dazu die Räume des Beispielhauses. |
 | [eebus.ts](../server/src/eebus.ts) | EEBUS-Anbindung (Empfang von Steuerbefehlen einer Steuerbox). |
 | [einspielen.ts](../server/src/einspielen.ts) | Bereitet eine neue Version vor, während die bisherige weiterläuft: laden, prüfen, entpacken, notfalls bauen. Umgeschaltet wird danach vom Starter (starter/starter.mjs), der auch die Daten sichert und bei Problemen zur bisherigen Version zurückkehrt. |
 | [emu.ts](../server/src/emu.ts) | Simulator für die repräsentativen BDEW-Standardlastprofile (gültig ab 2025): H25 = Haushalt, G25 = Gewerbe allgemein, L25 = Landwirtschaft, P25, S25 – jeweils aus der BDEW-Tabelle "Repräsentative Profile", normiert auf 1 Mio kWh Jahresverbrauch. |
@@ -138,7 +139,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Server: Datenbank
 
-`server/src/db`, 20 Dateien
+`server/src/db`, 21 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -154,6 +155,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [protokoll.ts](../server/src/db/protokoll.ts) | Protokoll von FLUX und der Steuerbox. |
 | [quellen.ts](../server/src/db/quellen.ts) | Messquellen, Räume, Abnehmer und eigene Profile. |
 | [regeln.ts](../server/src/db/regeln.ts) | Automatisierungsregeln und ihr Protokoll. |
+| [sauger.ts](../server/src/db/sauger.ts) | Reinigungen der Saugroboter: eine Zeile je Fahrt, Grundlage der Statistik. |
 | [senken.ts](../server/src/db/senken.ts) | Ausgabewerte für andere Geräte. |
 | [spotpreise.ts](../server/src/db/spotpreise.ts) | Börsenpreise. |
 | [tageswerte.ts](../server/src/db/tageswerte.ts) | Tageswerte und Drosselungen. |
@@ -199,7 +201,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Server: Schnittstellen
 
-`server/src/routen`, 23 Dateien
+`server/src/routen`, 24 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -218,6 +220,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [prognosedaten.ts](../server/src/routen/prognosedaten.ts) | Wetter-, PV- und CO₂-Prognose für den Fahrplan bereithalten und daraus lernen. |
 | [quellen.ts](../server/src/routen/quellen.ts) | Schnittstellen für Messquellen, Räume und Schalter. |
 | [regeln.ts](../server/src/routen/regeln.ts) | Schnittstellen für Regeln, Benachrichtigungen und externe Auslöser. |
+| [sauger.ts](../server/src/routen/sauger.ts) | Schnittstellen der Saugroboter: Zustand, Karte, Reinigung, Aufträge, Wochenplan, Statistik. |
 | [senken.ts](../server/src/routen/senken.ts) | Schnittstellen für Ausgabewerte, die andere Geräte abholen (zum Beispiel als nachgebildeter Shelly). |
 | [sicherheit.ts](../server/src/routen/sicherheit.ts) | Schnittstellen für Zugang, Homematic-Geräte und Kameras. |
 | [speicher.ts](../server/src/routen/speicher.ts) | Schnittstellen für Batteriespeicher. |
@@ -227,9 +230,22 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [waermepumpe.ts](../server/src/routen/waermepumpe.ts) | Schnittstellen für Wärmepumpe und Warmwasser. |
 | [zaehler.ts](../server/src/routen/zaehler.ts) | Schnittstellen zum Verwalten der Zähler und zum Eintragen eines Zählerwechsels. |
 
+## server/src/sauger
+
+`server/src/sauger`, 6 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [auftraege.ts](../server/src/sauger/auftraege.ts) | Reinigungsaufträge und Wochenplan der Saugroboter. Aufträge nennen Räume des Hauses. Welcher Roboter fährt, ergibt sich aus der bestätigten Zuordnung seiner Karte, ein Auftrag über zwei Geschosse geht deshalb an zwei Roboter. |
+| [cloud.ts](../server/src/sauger/cloud.ts) | Zugang zur Cloud von Dreame und Mova: Anmeldung, Geräteliste, Messwerte, Befehle, Reinigungsverlauf und Kartendateien. Der Roboter hat keine offene Schnittstelle im Heimnetz, deshalb führt der Weg über den Hersteller. |
+| [karte.ts](../server/src/sauger/karte.ts) | Gespeicherte und laufende Karte eines Saugroboters lesen. Der Roboter zählt in Millimetern, x nach rechts und y nach oben. Aufbau der Dateien nach github.com/Tasshack/dreame-vacuum (MIT, Copyright (c) 2022 Tasshack). |
+| [lage.ts](../server/src/sauger/lage.ts) | Karte des Roboters auf den Grundriss legen. Der Grundriss gilt, die Karte wird gedreht, verschoben und wenn nötig leicht gestreckt. Diese Datei liegt gleichlautend in server/src/sauger und web/src/sauger, test/sauger.test.ts prüft das. |
+| [protokoll.ts](../server/src/sauger/protokoll.ts) | Saugroboter von Dreame und Mova: Nummern der Messwerte und Befehle (MIOT, „siid.piid“) und ihre Bedeutung auf Deutsch. |
+| [sauger.ts](../server/src/sauger/sauger.ts) | Saugroboter abfragen und steuern: Zustand, Karte, Start einer Reinigung, Warteschlange, Wochenplan und Aufzeichnung der Fahrten. |
+
 ## Oberfläche
 
-`web/src`, 161 Dateien
+`web/src`, 162 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -318,6 +334,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [RueckblickPage.tsx](../web/src/RueckblickPage.tsx) | Seite „Rückblick“: Energiebilanz und besondere Werte eines Monats oder Jahres. |
 | [RueckblickWaerme.tsx](../web/src/RueckblickWaerme.tsx) | Rückblick mit Brennstoffen: Woher kam die Wärme, und was hat Energie insgesamt gekostet? Die Herkunft der Wärme erscheint bei mehreren Erzeugern, die Gesamtkosten nur mit Brennstoffzähler. Sonst stünden dort die Stromkosten. |
 | [RunningRuleTiles.tsx](../web/src/RunningRuleTiles.tsx) | Generisches Kachel-System der Übersicht. Eine Kachel hat einen Typ und ein Ziel. Der Typ (rule, shelly, hue, klima, wp, scene, link, …) bestimmt Aussehen und Bedienung, das Ziel nennt die Regel, Quelle oder Seite. |
+| [SaugerPage.tsx](../web/src/SaugerPage.tsx) | Seite „Saugroboter“: Räume antippen und reinigen, dazu Wochenplan, Aufträge, Statistik und die Karten der Roboter. |
 | [SchemaPage.tsx](../web/src/SchemaPage.tsx) | Die ganze Wärme- oder Stromseite des Hauses mit aktuellen Werten, gezeichnet aus dem Anlagenmodell. Zu jedem Gerät die Seiten, die es dafür gibt. Angeboten wird nur, was auch im Menü stehen könnte. |
 | [SenkenPage.tsx](../web/src/SenkenPage.tsx) | Seite „Senken“: Geräte und Dienste, die Werte oder Befehle von FLUX bekommen. |
 | [SenkenVerbund.tsx](../web/src/SenkenVerbund.tsx) | Mehrere Speicher am selben nachgebildeten Marstek-Zähler: Livewerte der Aufteilung sowie Gewichte und Dämpfung (Teil der Senke, erst nach Speichern aktiv). |
@@ -410,6 +427,22 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [modell3d.ts](../web/src/anlage/modell3d.ts) | Aus Grundriss, Raumhöhen, Fenstern und Dachangaben wird ein räumliches Modell des Hauses. Hier entsteht nur die Geometrie, gezeichnet wird sie in Haus3D.tsx. Was fehlt oder angenommen ist, steht in `hinweise`, damit niemand eine Annahme für eine Messung hält. |
 | [schema.ts](../web/src/anlage/schema.ts) | Vom Anlagenmodell zum Bild: Spalten, Reihenfolge und Leitungswege nach festen Regeln, für jedes Haus dieselben. Hier wird nur gerechnet, gezeichnet wird in AnlagenSchema.tsx. |
 | [schrittstand.ts](../web/src/anlage/schrittstand.ts) | Was fehlt in den Schritten Haus, Räume und Grundriss noch? „Weiß ich nicht“ gilt als beantwortet. |
+
+## web/src/sauger
+
+`web/src/sauger`, 9 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [Auftraege.tsx](../web/src/sauger/Auftraege.tsx) | Reinigungsaufträge: feste Kombination aus Räumen und Art, zum Starten per Kachel, Regel oder Wochenplan. |
+| [GeschossPlan.tsx](../web/src/sauger/GeschossPlan.tsx) | Ein Geschoss des Hauses mit allem, was die Roboter darin kennen: Sperrzonen, Teppiche, Station, Ort und Weg. Räume und Namen kommen aus dem Grundriss, die Angaben der Roboter werden darauf umgerechnet. |
+| [KartePflege.tsx](../web/src/sauger/KartePflege.tsx) | Karte eines Roboters auf den Grundriss legen, seine Abschnitte den Räumen zuordnen, Sperrzonen und Teppiche bearbeiten. |
+| [RoboterSuche.tsx](../web/src/sauger/RoboterSuche.tsx) | Quelle „Dreame/Mova“: mit den Zugangsdaten nach Robotern suchen und einen davon der Quelle zuweisen. |
+| [Statistik.tsx](../web/src/sauger/Statistik.tsx) | Statistik der Saugroboter: Fläche je Art, Fahrten, Räume, Gesamtwerte und Verschleiß. |
+| [Stufen.tsx](../web/src/sauger/Stufen.tsx) | Ablauf, Saugkraft, Wasser und Durchgänge einer Reinigung. |
+| [Wochenplan.tsx](../web/src/sauger/Wochenplan.tsx) | Wochenplan der Saugroboter. Am Rechner ein Raster, in dem sich Termine ziehen lassen, am Handy eine Liste je Tag. |
+| [daten.ts](../web/src/sauger/daten.ts) | Saugroboter: Daten vom Server und gemeinsame Texte. |
+| [lage.ts](../web/src/sauger/lage.ts) | Karte des Roboters auf den Grundriss legen. Der Grundriss gilt, die Karte wird gedreht, verschoben und wenn nötig leicht gestreckt. Diese Datei liegt gleichlautend in server/src/sauger und web/src/sauger, test/sauger.test.ts prüft das. |
 
 ## Oberfläche: gemeinsame Bausteine
 

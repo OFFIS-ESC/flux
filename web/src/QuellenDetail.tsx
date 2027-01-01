@@ -14,6 +14,7 @@ import { DatumFeld, Feld, Formular, GeheimFeld, Haken, LangFeld, TextFeld, WahlF
 import { Aufzeichnung, Dienststatus, Felder, FuehlerOrte, HeishaWerte, Pumpenkennlinie, RaumFeld, type Testergebnis } from "./QuellenTeile";
 import { GRUPPEN, ROLLEN, anbindung, darfVerknuepfen, freieAnbindung, freieFelder, BS_ARTEN, HA_BROKER, WW_ARTEN, bsArt, bsEinheit, hatIntervall, istEmu, rolle, rolleWechseln, setzeZweck, wwArt, type Eingabe, type Quelle, type SourceField } from "./quellenModell";
 import { EntitaetFeld } from "./HaEntitaet";
+import { RoboterSuche } from "./sauger/RoboterSuche";
 import { sende } from "./wpSteuerung";
 
 type Setzen = (p: Partial<Quelle>) => void;
@@ -184,6 +185,7 @@ export function QuellenDetail({ s, set, alle, raeume, profile, geaendert, onWeg 
       {frei && <Anbindung s={s} set={set} />}
       {["evcc", "pleosVehicle"].includes(s.role) && <Formular><WahlFeld label="Anbindung" wert={s.connection === "homeassistant" ? "homeassistant" : ""} optionen={[["", s.role === "evcc" ? "evcc" : "Pleos (Hyundai, Kia, Genesis)"], ["homeassistant", "Home Assistant"]]} onChange={(v) => { set({ connection: v ? "homeassistant" : undefined, fields: [], ...(v && s.role === "pleosVehicle" ? { intervalSec: 60 } : {}) }); setTest(undefined); }} /></Formular>}
       {r.felder && <Formular>{r.felder(s).map((e) => <Eingabefeld key={e.f} e={e} s={s} set={set} />)}</Formular>}
+      {s.role === "sauger" && <RoboterSuche s={s} set={set} alle={alle} />}
       {plaetze && <HaPlaetze s={s} set={set} plaetze={PLAETZE[plaetze]} />}
       {r.mqtt && <GeraeteBroker s={s} set={set} />}
       {(felder || r.test) && <div className="ui-reihe" style={{ marginTop: 10 }}><button type="button" className="ui-btn" disabled={test?.laeuft} onClick={pruefen}>{test?.laeuft ? "Wird geprüft …" : "Verbindung testen"}</button>{test?.ok && <span className="ui-gut">Gerät antwortet{felder && test.display ? `, ${test.display.length} Werte gelesen` : ""}</span>}</div>}

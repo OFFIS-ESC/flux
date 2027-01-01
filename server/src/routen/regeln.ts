@@ -134,6 +134,7 @@ router.get("/api/notify/triggers", (_req, res) => {
     { id: "transition:eebus_lpc", label: "Bezug wird begrenzt (§ 14a)" },
     { id: "transition:eebus_lpp", label: "Einspeisung wird begrenzt (§ 9)" },
   ] });
+  if (db.loadSources().some((s: any) => s.role === "sauger")) gruppen.push({ kategorie: "Saugroboter", triggers: [{ id: "sauger:fehler", label: "Geplante Reinigung startet nicht" }] });
   // Wärmepumpe.
   gruppen.push({ kategorie: "Wärmepumpe", triggers: [
     { id: "wp:fahrplan_morgen", label: "Automatischer Fahrplan für morgen übernommen" },

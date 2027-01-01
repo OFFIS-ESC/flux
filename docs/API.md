@@ -91,6 +91,8 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 |---|---|
 | `GET /api/klima/devices` | Mitsubishi-Klimaanlagen mit Zustand (power/mode/temp/room/fan/vane). |
 | `GET /api/vallox/devices` | Vallox-Lüftungsanlagen mit Zustand (an/aus, Stufe, Temperaturen). |
+| `GET /api/sauger` | Saugroboter mit Zustand, dazu Räume des Hauses, Aufträge, Wochenplan und wann jeder Raum zuletzt gereinigt wurde. |
+| `GET /api/sauger/:id/karte` | Karte eines Roboters in Millimetern: Abschnitte, Sperrzonen, Teppiche, Station, Ort und Weg. |
 | `GET /api/prusa/devices` | Prusa-3D-Drucker mit Druckauftrag, Telemetrie und verlinktem Schalter. |
 | `GET /api/air/devices` | Luftsensoren mit Messwerten (PM2.5, PM10, Temperatur, Luftdruck). |
 | `GET /api/securityspy/cameras` | SecuritySpy-Kameraliste (Nummer, Name, Bewegungsstatus). |
@@ -244,6 +246,14 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `POST /api/lppcontrol/config` | §9-Umsetzung konfigurieren (Wechselrichter-Liste in Drosselreihenfolge, Dry-Run/Scharf, Limit-Typ). |
 | `POST /api/lppcontrol/test` | Test-Schreibvorgang für einen Wechselrichter (invId + prozent, respektiert Dry-Run). |
 | `POST /api/lpcmonitor/config` | §14a-Überwachung konfigurieren (SteuVE-Liste, Warnschwelle, aktiv). |
+| `POST /api/sauger/reinigen` | Reinigung starten: „auftrag“ mit einer Kennung oder „raeume“ und „art“ (saugen, wischen, beides, nacheinander), freiwillig saug 0 bis 3, wasser 1 bis 3, mal 1 bis 3. Mit „warten“ fährt ein beschäftigter Roboter danach. |
+| `POST /api/sauger/befehl` | Einen Roboter steuern (id, befehl): pause, start, stopp, basis, orten, absaugen, waschen, quittieren oder einen Verschleißzähler zurücksetzen. |
+| `POST /api/sauger/plan` | Aufträge, Wochenplan und die Einstellung für den Urlaub speichern (auftraege, plan, imUrlaub). |
+| `POST /api/sauger/:id/zuordnung` | Lage der Karte und Räume je Abschnitt speichern. |
+| `POST /api/sauger/:id/vorschlag` | Räume zu einer von Hand eingestellten Lage vorschlagen. |
+| `POST /api/sauger/:id/zonen` | Sperrzonen, Wischverbote, virtuelle Wände und Teppiche an den Roboter übertragen. |
+| `POST /api/sauger/suchen` | Roboter in einem Konto von Dreame oder Mova suchen. |
+| `POST /api/sauger/aktualisieren` | Alle Roboter sofort abfragen. |
 | `POST /api/urlaub/schalten` | Urlaubsmodus schalten (an, freiwillig start und ende als JJJJ-MM-TT, beide einschließlich, oder als JJJJ-MM-TTThh:mm). |
 | `POST /api/urlaub/regel-abloesen` | Löscht die Regel, die nur als Merker für den Urlaub diente, und stellt abhängige Regeln auf die Bedingung „Urlaubsmodus“ um. |
 | `POST /api/urlaub` | Einstellungen des Urlaubsmodus (verbraucher, hue, wasser, schwelleWatt, bestaetigungMin, regel). |

@@ -11,6 +11,8 @@
 // Ausschalten aus den Werten zu Beginn/Ende gebildet wird.
 
 import { behoben, stoerung } from "./stoerungen.js";
+import { ladeConfig } from "./sauger/auftraege.js";
+import { alleSauger, befehl, reinige } from "./sauger/sauger.js";
 import * as db from "./db.js";
 import type {
   AutomationRule,
@@ -1270,6 +1272,12 @@ async function runSingleAction(rule: AutomationRule, action: RuleAction, on: boo
       melde(rule, `vallox:${src.id}`, r.ok, src.label, r.error);
     } else melde(rule, `vallox:${action.valloxSourceId}`, false, "Die Lüftung", FEHLT);
 
+  } else if (action.type === "sauger") {
+    // Reinigungsauftrag. Ein Roboter, der gerade fährt, übernimmt ihn danach.
+    const a = ladeConfig().auftraege.find((x) => x.id === action.saugerAuftrag), heim = action.saugerAktion === "basis";
+    const l = heim ? await Promise.all(alleSauger().filter((s) => s.lage === "reinigt" || s.lage === "pausiert").map((s) => befehl(s.id, "basis"))) : a ? await reinige(a, a.name, true) : [{ ok: false, text: "Den Reinigungsauftrag gibt es nicht mehr." }];
+    const f = l.filter((x) => !x.ok), was = heim ? "Saugroboter zur Station" : `Reinigung „${a?.name ?? "?"}“`, grund = f.map((x) => `${x.roboter ? `${x.roboter}: ` : ""}${x.text}`).join(" ");
+    db.addRuleLog(rule.id, rule.name, "on", f.length ? `${was} fehlgeschlagen: ${grund}` : was); melde(rule, `sauger:${heim ? "basis" : action.saugerAuftrag}`, !f.length, was, grund);
   } else if (action.type === "evcc" && action.evccSourceId) {
     // Elektroauto-Ladung steuern (Lademodus oder Ladelimit) über evcc.
     const src = sources.find((s) => s.id === action.evccSourceId && s.role === "evcc");

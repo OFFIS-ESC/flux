@@ -33,7 +33,7 @@ test("Vertrauliches und Einstellungen sind für alle außer Verwaltern zu", () =
 });
 test("Ansehen schaltet nichts, Bedienen nur Freigegebenes, Extras gelten einzeln", () => {
   const schalten = pfade.filter(([m, p]) => m === "POST" && darfNutzer(r("bedienen"), m, p)).map(([, p]) => p), nur = pfade.filter(([m, p]) => m === "POST" && darfNutzer(r("ansehen", "zugang"), m, p)).map(([, p]) => p);
-  assert.deepEqual(nur.sort(), ["/api/ladeplaner/solve", "/api/logs/oberflaeche", "/api/menu/expanded", "/api/wp/fahrplanopt"]); assert.equal(schalten.length, 31, schalten.join("\n"));
+  assert.deepEqual(nur.sort(), ["/api/ladeplaner/solve", "/api/logs/oberflaeche", "/api/menu/expanded", "/api/wp/fahrplanopt"]); assert.equal(schalten.length, 34, schalten.join("\n"));
   assert.ok(!darfNutzer(r("bedienen"), "POST", "/api/ccu/alarm") && darfNutzer(r("bedienen", "zugang"), "POST", "/api/ccu/alarm"));
   for (const [p, e] of [["securityspy/image", "kameras"], ["vehicle/track", "standort"], ["access/log", "zugang"]]) { assert.ok(!darfNutzer(r("ansehen"), "GET", `/api/${p}`)); assert.ok(darfNutzer(r("ansehen", e), "GET", `/api/${p}`)); }
   for (const p of ["/api/state/../sources", "/api/state/x", "/api/switch/test/x", "/API/SOURCES", "/api//state", "/api/state%2f..%2fsources"]) assert.ok(!darfNutzer(r("bedienen"), "GET", p), p);

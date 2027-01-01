@@ -34,6 +34,22 @@ key   TEXT PRIMARY KEY,
 value REAL NOT NULL
 ```
 
+### sauger_reinigungen
+
+Jede Fahrt eines Saugroboters mit Fläche, Dauer, Art und Räumen.
+
+```sql
+quelle  TEXT NOT NULL,     -- Quelle des Saugroboters
+start   TEXT NOT NULL,     -- Beginn in Ortszeit
+minuten REAL NOT NULL,
+m2      REAL NOT NULL,
+art     TEXT,              -- saugen, wischen, beides, nacheinander; leer = unbekannt
+raeume  TEXT NOT NULL,     -- JSON mit Raumkennungen aus dem Anlagenmodell
+auftrag TEXT,              -- Name des Reinigungsauftrags
+fertig  INTEGER,           -- 1 abgeschlossen, 0 abgebrochen, leer = unbekannt
+PRIMARY KEY (quelle, start)
+```
+
 ### bauplan
 
 Hintergrundbilder für den Grundriss.

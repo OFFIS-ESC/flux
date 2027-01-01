@@ -26,6 +26,7 @@
 //   "sections": { "<bereich>": <daten>, ... }
 // }
 
+import { ersetzeConfig, ladeConfig } from "./sauger/auftraege.js";
 import * as zaehler from "./zaehler.js";
 import { uebernimmAlt } from "./zuordnung.js";
 import * as db from "./db.js";
@@ -58,6 +59,7 @@ export const SECTIONS = [
   { key: "zugangskontrolle", label: "Zugangskontrolle (gültige Tags/PINs)" },
   { key: "zaehler", label: "Zähler (Nummern, Ein- und Ausbau)" },
   { key: "ladeplaner", label: "Ladeplaner (Szenarien, Tarife & Aktionen)" },
+  { key: "sauger", label: "Saugroboter (Aufträge, Wochenplan, Karten)" },
   { key: "homeassistant", label: "Home Assistant (Verbindung)" },
   { key: "standort", label: "Standort (PV-Prognose und Wetter)" },
   { key: "waermepumpe", label: "Wärmepumpe (Fahrplan, Profile, Formeln)" },
@@ -124,6 +126,7 @@ export function countSection(key: SectionKey): number {
     for (const v of Object.values(data)) if (v != null) n += 1;
     return n;
   }
+  if (key === "sauger") return data.auftraege.length + data.plan.length + Object.keys(data.karten).length;
   if (key === "zaehler") return data.liste?.length ?? 0;
   if (key === "ladeplaner") {
     // Anzahl der gespeicherten Szenarien.
@@ -150,6 +153,8 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
       return db.loadSources();
     case "anlage":
       return ladeAnlage();
+    case "sauger":
+      return ladeConfig();
     case "pvanlagen":
       return pvanlagen.loadPvAnlagen();
     case "energiekosten":
@@ -414,6 +419,7 @@ function applySection(
       break;
     }
     case "zaehler": zaehler.einlesen(data); break;
+    case "sauger": if (data && typeof data === "object") ersetzeConfig(data); break;
     case "ladeplaner": {
       // Ganze Ladeplaner-Konfiguration (Szenarien) ersetzen.
       if (data && typeof data === "object" && data.ladeplanerConfig != null) {

@@ -101,3 +101,31 @@ grid or metering operator requirements, or data loss.
 - Only enable real control actions (e.g. §9 inverter curtailment) after
   verifying the behaviour in dry-run mode and via the provided test functions.
 - This software is not a substitute for legal, electrical or tax advice.
+
+---
+
+## Übernommene Bestandteile / Third-party material
+
+Die Anbindung der Saugroboter (`server/src/sauger/`) beruht auf dem Protokollwissen dieser Projekte /
+The robot vacuum integration is based on protocol knowledge from these projects:
+
+- [Tasshack/dreame-vacuum](https://github.com/Tasshack/dreame-vacuum), Copyright (c) 2022 Tasshack
+- [didiervanuffelen/Homey.Mova](https://github.com/didiervanuffelen/Homey.Mova), Copyright (c) 2026 Didier
+
+Beide stehen unter der MIT-Lizenz / Both are released under the MIT License:
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+> documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+> the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+> to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+> the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+> THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+> CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+> IN THE SOFTWARE.
+
+FLUX ist mit Dreame und Mova nicht verbunden. / FLUX is not affiliated with Dreame or Mova.

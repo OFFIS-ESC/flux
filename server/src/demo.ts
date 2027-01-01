@@ -18,14 +18,19 @@ import { DATEN, DB_PFAD, DEMO, PORT } from "./config.js";
 import * as db from "./db.js";
 import { emuBezug } from "./emu.js";
 import { heishaFieldsFromNames, HEISHA_DEFAULT_NAMES } from "./heishamon.js";
+import { DEMO_RAEUME, SaugerCloud } from "./demoSauger.js";
 import type { SourceConfig, SourceField } from "./sources.js";
 import { vomSelbenRechner } from "./auth.js";
+import { flaecheVon } from "./anlage/grundriss.js";
+import { ersetzeConfig, type Auftrag, type Termin } from "./sauger/auftraege.js";
 import { leiteAb } from "./anlage/ableiten.js";
 import type { Anlage, Teil } from "./anlage/modell.js";
 import { DACH, Haus, ORT, STECKDOSEN, boersentag, co2Intensitaet, datum, dienst, strahlung, vorhersagefehler, wetter, zeit } from "./demoHaus.js";
 
 const TAGE = 400, ROHTAGE = 21, VS = 900_000;
 const NACHBARN = [{ id: "demo_nachbar_a", name: "Haushalt Birkenweg", kwh: 2900 }, { id: "demo_nachbar_b", name: "Haushalt Lindenhof", kwh: 4100 }];
+
+const SAUGER = new SaugerCloud(), SAUGER_QUELLEN = [["demo_sauger_eg", "Mova Erdgeschoss", "demo-eg"], ["demo_sauger_og", "Mova Obergeschoss", "demo-og"]];
 
 // --- Netzwerksperre ----------------------------------------------------------
 function sperreNetz(): void {
@@ -39,7 +44,7 @@ function sperreNetz(): void {
   // Strompreise und PV-Prognose kommen aus dem Beispielhaus statt aus dem Internet.
   const holen = globalThis.fetch;
   globalThis.fetch = async (ziel: any, opt?: any) => {
-    const url = String(ziel?.url ?? ziel), j = /^https:/.test(url) ? dienst(url) : null;
+    const url = String(ziel?.url ?? ziel), robo = /^https:/.test(url) ? SAUGER.antworte(url, opt) : null, j = !robo && /^https:/.test(url) ? dienst(url) : null; if (robo) return robo;
     return j ? new Response(JSON.stringify(j), { headers: { "Content-Type": "application/json" } }) : holen(ziel, opt);
   };
 }
@@ -62,6 +67,7 @@ function quellen(): SourceConfig[] {
     q("demo_wasser", "Wasserzähler", "water", "wasser", [{ ...f("info", "main.value", "Zählerstand", "m³"), zweck: "haupt" }], { intervalSec: 30 }),
     q("demo_ofen", "Pelletofen", "brennstoff", "", [], { bsArt: "pellets", bsMessung: "hand", bsWwAnteil: 0, bsWartungJahr: 90 }),
     ...NACHBARN.map((n) => q(n.id, n.name, "grid42cEmu", "", [], { emuProfile: "H25", jahresverbrauch: n.kwh, intervalSec: 30 })),
+    ...SAUGER_QUELLEN.map(([id, label, did]) => q(id, label, "sauger", "", [], { intervalSec: 15, saugerMarke: "mova", saugerRegion: "eu", saugerNutzer: "haus@example.org", saugerPasswort: "demo", saugerDid: did })),
     q("demo_wetter", "Wetter", "weather", "", [], { wetterLat: ORT.lat, wetterLon: ORT.lon }),
     q("demo_co2", "CO₂ im Netzstrom", "entsoe", "", [], { entsoeToken: "demo" }),
   ];
@@ -76,8 +82,8 @@ function musteranlage(): Anlage {
   };
   const teile = a.teile.map(({ abgeleitet: _a, ...t }) => ({ ...t, ...(mehr[t.quellen?.[0] ?? ""] ?? {}), ...(t.art === "heizkreis" ? { werte: { uebergabe: "fussboden", raumregelung: "keine" } } : {}) }));
   const steuerbar = teile.filter((t) => ["waermepumpe", "wallbox", "batterie"].includes(t.art)).map((t) => ({ zu: t.id })), neu = (id: string, art: Teil["art"], name: string, werte: Teil["werte"], ziele: Teil["ziele"]): Teil => ({ id, art, name, status: "betrieb", werte, ziele });
-  return { ...a, bestaetigt: true, teile: [...teile, neu("smgw", "smgw", "Smart Meter Gateway", { han: true }, [{ zu: teile.find((t) => t.art === "netz")!.id }, { zu: "steuerbox" }]),
-    neu("steuerbox", "steuerbox", "Steuerbox", { weg: "eebus", an: "flux", begrenzt: "bezug" }, steuerbar), neu("kwl", "lueftung", "Lüftungsanlage", { bauart: "zentral", rueckgewinnung: 88 }, [{ zu: "raeume" }]), { id: "auto", art: "fahrzeug", name: "Elektroauto", status: "betrieb", werte: { antrieb: "bev" }, ziele: [] }] };
+  return { ...a, bestaetigt: true, plan: { nord: 0, wand: 36, stockwerke: ["eg", "og1"].map((g) => ({ geschoss: g, raeume: DEMO_RAEUME.filter((r) => r.geschoss === g).map((r) => ({ raum: r.id, punkte: r.punkte })) })) }, teile: [...teile, neu("smgw", "smgw", "Smart Meter Gateway", { han: true }, [{ zu: teile.find((t) => t.art === "netz")!.id }, { zu: "steuerbox" }]),
+    neu("steuerbox", "steuerbox", "Steuerbox", { weg: "eebus", an: "flux", begrenzt: "bezug" }, steuerbar), neu("kwl", "lueftung", "Lüftungsanlage", { bauart: "zentral", rueckgewinnung: 88 }, [{ zu: "raeume" }]), ...DEMO_RAEUME.map((r): Teil => ({ id: r.id, art: "raum", name: r.name, status: "betrieb", werte: { geschoss: r.geschoss }, ziele: [] })), { id: "auto", art: "fahrzeug", name: "Elektroauto", status: "betrieb", werte: { antrieb: "bev" }, ziele: [] }] };
 }
 function einstellungen(): void {
   db.saveSources(quellen());
@@ -92,7 +98,16 @@ function einstellungen(): void {
   db.setSettingRaw("anlage", JSON.stringify(musteranlage()));
   const bed = (id: string, metric: any, op: any, value: number, forMinutes?: number) => ({ id, kind: "metric" as const, metric, op, value, ...(forMinutes ? { forMinutes } : {}) });
   db.saveRules([{ id: "demo_regel_waesche", name: "Waschmaschine bei Sonne freigeben", enabled: true, onWhen: { logic: "and", conditions: [bed("a", "ueberschuss", ">", 2000, 5)] }, offWhen: { logic: "and", conditions: [bed("b", "ueberschuss", "<", 100, 30)] }, onActions: [{ type: "switch", targetSourceId: "demo_waschmaschine", channel: 0, switchTo: "on" }], offActions: [], notifyOnActivate: false, showOnOverview: false }, ...db.loadRules()]);
-  db.setSettingRaw("overviewTiles", JSON.stringify([{ id: "demo_k1", typ: "shelly", sourceId: "demo_medien", channel: 4 }, { id: "demo_k2", typ: "rule", ruleId: "demo_regel_waesche" }, { id: "demo_k3", typ: "urlaub" }]));
+  db.setSettingRaw("overviewTiles", JSON.stringify([{ id: "demo_k1", typ: "shelly", sourceId: "demo_medien", channel: 4 }, { id: "demo_k2", typ: "rule", ruleId: "demo_regel_waesche" }, { id: "demo_k3", typ: "urlaub" }, { id: "demo_k4", typ: "sauger", auftrag: "demo_r_kueche" }, { id: "demo_k5", typ: "sauger", auftrag: "demo_r_oben" }]));
+  saugroboter();
+}
+
+// Zwei Saugroboter mit zugeordneten Karten, Aufträgen, Wochenplan und den Fahrten der letzten Monate.
+function saugroboter(): void {
+  const auftraege: Auftrag[] = [{ id: "demo_r_kueche", name: "Küche nach dem Essen", raeume: ["r_kueche"], art: "beides", saug: 2, wasser: 2, mal: 1 }, { id: "demo_r_unten", name: "Unten saugen", raeume: ["r_wohnen", "r_kueche", "r_flur_eg", "r_arbeiten"], art: "saugen", saug: 1, wasser: 2, mal: 1 }, { id: "demo_r_oben", name: "Oben saugen", raeume: ["r_schlafen", "r_kind1", "r_kind2", "r_flur_og"], art: "saugen", saug: 1, wasser: 2, mal: 1 }, { id: "demo_r_bad", name: "Bäder wischen", raeume: ["r_bad", "r_wc"], art: "wischen", saug: 1, wasser: 3, mal: 2 }];
+  const plan: Termin[] = [[1, "09:30", 1], [3, "09:30", 1], [5, "09:30", 1], [2, "10:00", 2], [5, "11:00", 2], [3, "13:00", 3], [6, "10:30", 3], ...[1, 2, 3, 4, 5].map((t) => [t, "19:15", 0] as [number, string, number])].map(([tag, zeit, n], i) => ({ id: `demo_t${i}`, tag: tag as number, zeit: zeit as string, auftrag: auftraege[n as number].id, an: true }));
+  ersetzeConfig({ auftraege, plan, imUrlaub: false, karten: Object.fromEntries(SAUGER_QUELLEN.map(([id], i) => { const g = SAUGER.geraete[i]; return [id, { [g.karte]: { geschoss: g.raeume[0].geschoss, passung: g.lage, raeume: Object.fromEntries(g.raeume.map((r, n) => [n + 1, [r.id]])) } }]; })) });
+  for (let n = 400; n > 0; n--) { const d = new Date(); d.setDate(d.getDate() - n); for (const t of plan) { if (t.tag !== d.getDay() || (n * 7 + t.zeit.charCodeAt(1)) % 11 === 0) continue; const a = auftraege.find((x) => x.id === t.auftrag)!; SAUGER.geraete.forEach((g, i) => { const r = g.raeume.filter((x) => a.raeume.includes(x.id)); if (!r.length) return; const m2 = Math.round(r.reduce((s, x) => s + flaecheVon(x.punkte), 0) * a.mal * (0.86 + ((n * 13) % 9) / 100)), fertig = n % 29 !== 0; db.saveReinigung({ quelle: SAUGER_QUELLEN[i][0], start: `${datum(d)}T${t.zeit}:0${i}`, minuten: Math.round(m2 / 1.1), m2: fertig ? m2 : Math.round(m2 / 3), art: a.art, raeume: r.map((x) => x.id), auftrag: a.name, fertig }); }); } }
 }
 
 // --- Verlauf -------------------------------------------------------------------
