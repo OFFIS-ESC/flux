@@ -298,6 +298,268 @@ export function loadStartDaySums(force = false): void {
   }
 }
 
+// Energy Sharing nach § 42c: Was die Abnehmer gerade beziehen und welcher Teil davon aus PV oder Speicher kommt.
+function rechneSharing(gridPower: number, batteryOutPower: number) {
+  let sharing42cGesamt = 0;
+  for (const src of sources) {
+    if (!is42cRole(src.role)) continue;
+    if (!sourceEnabled(src)) continue;
+    const p = powerOf(src.id);
+    if (p > 0) sharing42cGesamt += p;
+  }
+
+  // Aufteilung: Der Teil, den ich selbst liefere, ist durch meine aktuelle
+  // Netzeinspeisung (PV-Direkteinspeisung + Batterieeinspeisung) begrenzt.
+  // Der Rest wird vom Reststromlieferanten aus dem Netz gedeckt.
+  const meineEinspeisung = gridPower < 0 ? -gridPower : 0;
+  const sharing42cEigen = Math.min(sharing42cGesamt, meineEinspeisung);
+  live.sharing42cPowerNow = sharing42cEigen;
+  live.sharing42cPowerNowOther = sharing42cGesamt - sharing42cEigen;
+  // Aufteilung des Eigenanteils nach Herkunft. Die Batterie speist nur ein,
+  // wenn der PV-Überschuss den §42c-Bedarf nicht deckt – daher zählt die
+  // Batterie-Einspeisung (batteryOutPower) zuerst zum Sharing, der Rest des
+  // Eigenanteils stammt aus der PV-Direkteinspeisung. batteryOutPower wird auf
+  // den Eigenanteil gedeckelt (falls die Batterie mehr einspeist als die
+  // Abnehmer gerade beziehen, geht der Überschuss regulär ins Netz).
+  const batteryTo42cPower = Math.min(sharing42cEigen, Math.max(0, batteryOutPower));
+  const pvTo42cPower = sharing42cEigen - batteryTo42cPower;
+  live.batteryTo42cPower = batteryTo42cPower;
+  live.pvTo42cPower = pvTo42cPower;
+  // §42c-Tagesenergie: zeitlich integrierter Eigenanteil (kWh), den ich heute
+  // über meine Einspeisung zum Bedarf der Abnehmer beigetragen habe. Es gibt
+  // keinen Zählerstand dafür, daher integrieren wir die Momentanleistung über
+  // die reale Zeit zwischen zwei Aggregationen. Persistiert in der resets-
+  // Tabelle (übersteht Neustart), zurückgesetzt bei echtem Tageswechsel.
+  const nowMs = Date.now();
+  if (lastShareTick > 0) {
+    const dtH = (nowMs - lastShareTick) / 3_600_000; // ms -> h
+    // Plausibilitätsgrenze gegen Ausreißer (z.B. nach langer Pause/Suspend).
+    if (dtH > 0 && dtH < 0.5) {
+      const addKwh = (sharing42cEigen / 1000) * dtH;
+      if (addKwh > 0) {
+        const prev = db.getReset(SHARE42C_ENERGY_KEY, 0);
+        db.setReset(SHARE42C_ENERGY_KEY, prev + addKwh);
+      }
+      // Getrennte Aufaggregation nach Herkunft (PV / Batterie).
+      const addPv = (pvTo42cPower / 1000) * dtH;
+      if (addPv > 0) {
+        const prev = db.getReset(SHARE42C_PV_ENERGY_KEY, 0);
+        db.setReset(SHARE42C_PV_ENERGY_KEY, prev + addPv);
+      }
+      const addBatt = (batteryTo42cPower / 1000) * dtH;
+      if (addBatt > 0) {
+        const prev = db.getReset(SHARE42C_BATT_ENERGY_KEY, 0);
+        db.setReset(SHARE42C_BATT_ENERGY_KEY, prev + addBatt);
+      }
+    }
+  }
+
+  lastShareTick = nowMs;
+  live.sharing42cEnergyDay = db.getReset(SHARE42C_ENERGY_KEY, 0);
+  day.pvTo42cEnergy = db.getReset(SHARE42C_PV_ENERGY_KEY, 0);
+  day.batteryTo42cEnergy = db.getReset(SHARE42C_BATT_ENERGY_KEY, 0);
+}
+
+// Ladestand und Leistung jedes Speichers für die Gesamtansicht, Entladen negativ.
+function sammleLadestaende() {
+  const batterySocs: Array<{ label: string; soc: number | null; power: number | null }> = [];
+  const socValue = (id: string | undefined): number | null => {
+    if (!id) return null;
+    const v = lastRead[id]?.values.soc;
+    return v != null && Number.isFinite(v) ? v : null;
+  };
+
+  // Rohe (vorzeichenbehaftete) Leistung einer Quelle; null wenn kein Messwert.
+  const rawPower = (id: string | undefined): number | null => {
+    if (!id) return null;
+    const v = powerOf(id);
+    return Number.isFinite(v) ? v : null;
+  };
+
+  const linkedPowerIds = new Set(
+    sources.map((s) => s.powerSourceId).filter((id): id is string => typeof id === "string" && !!id),
+  );
+  let acCount = 0;
+  for (const s of sources) {
+    if (s.role !== "acBattery" || !sourceEnabled(s) || linkedPowerIds.has(s.id)) continue;
+    acCount++;
+    const soc = socValue(s.id) ?? socValue(s.powerSourceId);
+    // AC-Speicher: powerOf liefert >0 = Ladung, <0 = Entladung (Fetcher-Konvention).
+    const power = rawPower(s.id) ?? rawPower(s.powerSourceId);
+    batterySocs.push({ label: `AC${acCount}`, soc, power });
+  }
+
+  let dcCount = 0;
+  for (const s of sources) {
+    if (s.role !== "dcBattery" || !sourceEnabled(s)) continue;
+    dcCount++;
+    const soc = socValue(s.dcLinkedBatteryOut) ?? socValue(s.dcLinkedPv);
+    // DC-Speicher: Netto-Leistung in der Konvention >0 laden, <0 entladen.
+    //   Laden  = PV-Zufluss (dcLinkedPv) + AC-Ladung (dcLinkedCharger)
+    //   Entladen = batteryOut (dcLinkedBatteryOut)
+    // Für die Entladung sind ZWEI batteryOut-Vorzeichenkonventionen möglich (vgl.
+    // die Behandlung im batteryOut-Poller):
+    //   (1) rein einspeisender Shelly: power IMMER positiv = Entladung
+    //   (2) bidirektionaler Shelly (z. B. Shelly 1PM Mini): power<0 = Entladung,
+    //       power>0 = Standby-Eigenverbrauch (kein Entladen)
+    // Bei (1) muss die positive Entladeleistung abgezogen werden (− outW), bei (2)
+    // ist die Entladung bereits negativ kodiert und darf NICHT noch einmal
+    // invertiert werden – sonst kehrt sich das Vorzeichen fälschlich um.
+    const pvW = rawPower(s.dcLinkedPv);
+    const chW = rawPower(s.dcLinkedCharger);
+    const outW = rawPower(s.dcLinkedBatteryOut);
+    // Erkennung der bidirektionalen Variante über das energyReturnTotal-Feld der
+    // verknüpften batteryOut-Quelle (identisches Kriterium wie im Poller).
+    const outSrc = s.dcLinkedBatteryOut ? sources.find((x) => x.id === s.dcLinkedBatteryOut) : undefined;
+    const outBidirektional = !!outSrc && (outSrc.fields ?? []).some((f) => f.metric === "energyReturnTotal");
+    let power: number | null = null;
+    if (pvW != null || chW != null || outW != null) {
+      // Entlade-Beitrag als NEGATIVER Wert (Konvention <0 = entladen):
+      //  bidirektional: outW ist bereits vorzeichenbehaftet (Entladung negativ) und
+      //    enthält bei power>0 nur Standby-Eigenverbrauch → nur negativen Anteil
+      //    (die Entladung) übernehmen, Standby ignorieren.
+      //  rein einspeisend: outW ist positiv = Entladung → als −outW einrechnen.
+      const entladeBeitrag = outBidirektional
+        ? Math.min(0, outW ?? 0) // nur echte Entladung (negativ), Standby (>0) ignorieren
+        : -(outW ?? 0); // positive Entladung invertieren
+      power = (pvW ?? 0) + (chW ?? 0) + entladeBeitrag;
+    }
+
+    batterySocs.push({ label: `DC${dcCount}`, soc, power });
+  }
+
+  live.batterySocs = batterySocs;
+}
+
+// PV-Ertrag aus der Leistung aufsummieren, für Anlagen ohne verlässlichen Tageszähler.
+function zaehlePvErtrag(pvErzeuger: Array<{ id: string; power: number }>) {
+  {
+    const heutePvI = now().date;
+    if (heutePvI !== pvIntegratedDay) {
+      pvIntegratedDay = heutePvI;
+      pvIntegratedDayAccum = 0;
+      pvIntegratedDcDayAccum = 0;
+      lastPvIntegratedTick = 0;
+    }
+
+    if (!pvIntegratedStartSeeded) {
+      pvIntegratedStartSeeded = true;
+      try {
+        const { von, bis } = db.dayBounds(heutePvI);
+        const pvArr = db.getPvTagesSummen(von, bis); // {source, kwh} – enthält integrated-Anlagen
+        const perSrc: Record<string, number> = {};
+        for (const r of pvArr) perSrc[r.source] = (perSrc[r.source] ?? 0) + (r.kwh ?? 0);
+        for (const s of sources) {
+          if (!sourceEnabled(s) || s.role !== "pv" || s.energySource !== "integrated") continue;
+          const seed = Math.max(0, perSrc[s.id] ?? 0);
+          pvIntegratedDayAccum += seed;
+          if (s.pvTarget === "dc") pvIntegratedDcDayAccum += seed;
+        }
+      } catch {
+        /* Seed best effort */
+      }
+    }
+
+    const nowMsPvI = Date.now();
+    if (lastPvIntegratedTick > 0) {
+      const dtH = (nowMsPvI - lastPvIntegratedTick) / 3_600_000;
+      if (dtH > 0 && dtH < 0.5) {
+        for (const s of sources) {
+          if (!sourceEnabled(s) || s.role !== "pv" || s.energySource !== "integrated") continue;
+          const p = pvErzeuger.find((x) => x.id === s.id)?.power ?? 0;
+          if (p > 0) {
+            const inc = (p / 1000) * dtH;
+            pvIntegratedDayAccum += inc;
+            if (s.pvTarget === "dc") pvIntegratedDcDayAccum += inc;
+          }
+        }
+      }
+    }
+
+    lastPvIntegratedTick = nowMsPvI;
+  }
+}
+
+// Direkt im Haus verbrauchten Sonnenstrom über den Tag aufsummieren.
+function zaehleEigenverbrauch() {
+  {
+    const heutePv = now().date;
+    if (heutePv !== pvEigenDay) {
+      // Mitternachts-Reset des PV-Eigenverbrauch-Akkus. Zuvor den AUSLAUFENDEN
+      // Tageswert sichern, damit newDay() die history des abgeschlossenen Tages
+      // noch mit dem korrekten Eigenverbrauch schreiben kann – sonst würde der
+      // gerade genullte Akku (0) in die Tagesbilanz des Vortags geschrieben
+      // ("verbrauch aus pv" = 0 nach einem Neustart am Vorabend).
+      if (pvEigenDay) {
+        prevDayConsumedSaved = day.energyDayConsumed;
+        prevDaySpeicherSaved = day.speicherHausDay;
+        prevDayConsumedFor = pvEigenDay;
+      }
+
+      pvEigenDay = heutePv;
+      pvEigenDayAccum = 0;
+      lastPvEigenTick = 0;
+    }
+
+    // Einmalig BEIM PROGRAMMSTART (nicht bei jedem Tageswechsel!) den heute bereits
+    // aufgelaufenen PV-Eigenverbrauch aus den persistierten Viertelstundenwerten
+    // (verbrauchPv) vorbelegen. Ohne diese Vorbelegung würde der Zähler nach einem
+    // Neustart / einer Datenübernahme aus hems_old.db bei 0 beginnen, obwohl heute
+    // schon Eigenverbrauch stattfand. WICHTIG: nur einmal pro Prozess – sonst würde
+    // beim Tageswechsel um Mitternacht der (noch aus dem Vortag stammende) Slotwert
+    // fälschlich als Startwert des neuen Tages übernommen und der Zähler würde nicht
+    // sauber auf 0 zurückgesetzt.
+    if (!pvEigenStartSeeded) {
+      pvEigenStartSeeded = true;
+      try {
+        const { von, bis } = db.dayBounds(heutePv);
+        const s = db.getViertelstundenSummen(von, bis);
+        const seed = Math.max(0, s?.verbrauchPv ?? 0);
+        if (seed > pvEigenDayAccum) pvEigenDayAccum = seed;
+      } catch {
+        /* Seed best effort */
+      }
+    }
+
+    const nowMs2 = Date.now();
+    if (lastPvEigenTick > 0) {
+      const dtH = (nowMs2 - lastPvEigenTick) / 3_600_000;
+      if (dtH > 0 && dtH < 0.5) {
+        // Momentan im Haus genutzte PV = PV-AC-Leistung, die weder ins Netz
+        // eingespeist noch in die (AC-)Batterie geladen wird. Die AC-Batterie-
+        // Ladung (batteryInPower) muss abgezogen werden, da diese PV in den
+        // Speicher fließt und nicht direkt im Haus verbraucht wird – sie kommt
+        // später über batteryOut zurück. Ohne diesen Abzug würde die aus PV-
+        // Überschuss geladene Batterieenergie fälschlich als Hausnutzung zählen.
+        //
+        // §42c-Sharing: Die am Netzzähler gemessene Einspeisung enthält auch die
+        // Batterieleistung, die für externe Abnehmer ins Netz gespeist wird
+        // (batteryTo42cPower). Diese stammt nicht aus der PV und darf den
+        // PV-Eigenverbrauch nicht mindern – sonst sinkt der PV-Direktverbrauch
+        // scheinbar auf 0, sobald der Speicher fürs Sharing einspeist.
+        const pvAcLeistung = Math.max(0, live.pvPower - live.pvDcPower);
+        const battTo42c = Math.max(0, live.batteryTo42cPower);
+        const einspeisung = Math.max(0, (live.gridPower < 0 ? -live.gridPower : 0) - battTo42c);
+        const batterieLadung = Math.max(0, live.batteryInPower);
+        const pvEigenLeistung = Math.max(0, pvAcLeistung - einspeisung - batterieLadung);
+        pvEigenDayAccum += (pvEigenLeistung / 1000) * dtH;
+      }
+    }
+
+    lastPvEigenTick = nowMs2;
+  }
+}
+
+// Bezugskosten und Vergütungen von heute, aus den gespeicherten Viertelstunden.
+function rechneTageskosten() {
+  const heute = now().date;
+  const tk = computeTagesKosten(heute, settings);
+  day.tagesBezugskosten = tk.bezugskosten;
+  day.tagesEinspeiseverguetung = tk.einspeiseverguetung;
+  day.tagesSharingVerguetung = tk.sharingVerguetung;
+  day.costsAdded = tk.saldo;
+}
+
 // --- Aggregation über alle Quellen ---
 function aggregate(): void {
   let gridPower = 0,
@@ -797,64 +1059,7 @@ function aggregate(): void {
   live.batteryInPvPower = ladungAusSonne(batteryInPower, live.gridPower, pvPower - pvDcPower);
   // §42c: Gesamtbezug aller Abnehmer (nur positiver Netzbezug; speist ein
   // Abnehmer mit eigener PV selbst ein, zählt das nicht als Versorgung).
-  let sharing42cGesamt = 0;
-  for (const src of sources) {
-    if (!is42cRole(src.role)) continue;
-    if (!sourceEnabled(src)) continue;
-    const p = powerOf(src.id);
-    if (p > 0) sharing42cGesamt += p;
-  }
-
-  // Aufteilung: Der Teil, den ich selbst liefere, ist durch meine aktuelle
-  // Netzeinspeisung (PV-Direkteinspeisung + Batterieeinspeisung) begrenzt.
-  // Der Rest wird vom Reststromlieferanten aus dem Netz gedeckt.
-  const meineEinspeisung = gridPower < 0 ? -gridPower : 0;
-  const sharing42cEigen = Math.min(sharing42cGesamt, meineEinspeisung);
-  live.sharing42cPowerNow = sharing42cEigen;
-  live.sharing42cPowerNowOther = sharing42cGesamt - sharing42cEigen;
-  // Aufteilung des Eigenanteils nach Herkunft. Die Batterie speist nur ein,
-  // wenn der PV-Überschuss den §42c-Bedarf nicht deckt – daher zählt die
-  // Batterie-Einspeisung (batteryOutPower) zuerst zum Sharing, der Rest des
-  // Eigenanteils stammt aus der PV-Direkteinspeisung. batteryOutPower wird auf
-  // den Eigenanteil gedeckelt (falls die Batterie mehr einspeist als die
-  // Abnehmer gerade beziehen, geht der Überschuss regulär ins Netz).
-  const batteryTo42cPower = Math.min(sharing42cEigen, Math.max(0, batteryOutPower));
-  const pvTo42cPower = sharing42cEigen - batteryTo42cPower;
-  live.batteryTo42cPower = batteryTo42cPower;
-  live.pvTo42cPower = pvTo42cPower;
-  // §42c-Tagesenergie: zeitlich integrierter Eigenanteil (kWh), den ich heute
-  // über meine Einspeisung zum Bedarf der Abnehmer beigetragen habe. Es gibt
-  // keinen Zählerstand dafür, daher integrieren wir die Momentanleistung über
-  // die reale Zeit zwischen zwei Aggregationen. Persistiert in der resets-
-  // Tabelle (übersteht Neustart), zurückgesetzt bei echtem Tageswechsel.
-  const nowMs = Date.now();
-  if (lastShareTick > 0) {
-    const dtH = (nowMs - lastShareTick) / 3_600_000; // ms -> h
-    // Plausibilitätsgrenze gegen Ausreißer (z.B. nach langer Pause/Suspend).
-    if (dtH > 0 && dtH < 0.5) {
-      const addKwh = (sharing42cEigen / 1000) * dtH;
-      if (addKwh > 0) {
-        const prev = db.getReset(SHARE42C_ENERGY_KEY, 0);
-        db.setReset(SHARE42C_ENERGY_KEY, prev + addKwh);
-      }
-      // Getrennte Aufaggregation nach Herkunft (PV / Batterie).
-      const addPv = (pvTo42cPower / 1000) * dtH;
-      if (addPv > 0) {
-        const prev = db.getReset(SHARE42C_PV_ENERGY_KEY, 0);
-        db.setReset(SHARE42C_PV_ENERGY_KEY, prev + addPv);
-      }
-      const addBatt = (batteryTo42cPower / 1000) * dtH;
-      if (addBatt > 0) {
-        const prev = db.getReset(SHARE42C_BATT_ENERGY_KEY, 0);
-        db.setReset(SHARE42C_BATT_ENERGY_KEY, prev + addBatt);
-      }
-    }
-  }
-
-  lastShareTick = nowMs;
-  live.sharing42cEnergyDay = db.getReset(SHARE42C_ENERGY_KEY, 0);
-  day.pvTo42cEnergy = db.getReset(SHARE42C_PV_ENERGY_KEY, 0);
-  day.batteryTo42cEnergy = db.getReset(SHARE42C_BATT_ENERGY_KEY, 0);
+  rechneSharing(gridPower, batteryOutPower);
   live.batterySoC = batterySoC;
   live.batteryVoltage = batteryVoltage;
   // Prognostizierter Rest-PV-Ertrag des heutigen Tages (unskalierte Basis-
@@ -880,73 +1085,7 @@ function aggregate(): void {
   // jeweils in Konfigurationsreihenfolge. Nummeriert AC1/AC2/… bzw. DC1/DC2/…
   // Je Speicher: SoC (null = n. v.) und vorzeichenbehaftete Leistung mit der
   // Konvention „>0 = Ladung, <0 = Entladung" (power = null, wenn nicht bestimmbar).
-  const batterySocs: Array<{ label: string; soc: number | null; power: number | null }> = [];
-  const socValue = (id: string | undefined): number | null => {
-    if (!id) return null;
-    const v = lastRead[id]?.values.soc;
-    return v != null && Number.isFinite(v) ? v : null;
-  };
-
-  // Rohe (vorzeichenbehaftete) Leistung einer Quelle; null wenn kein Messwert.
-  const rawPower = (id: string | undefined): number | null => {
-    if (!id) return null;
-    const v = powerOf(id);
-    return Number.isFinite(v) ? v : null;
-  };
-
-  const linkedPowerIds = new Set(
-    sources.map((s) => s.powerSourceId).filter((id): id is string => typeof id === "string" && !!id),
-  );
-  let acCount = 0;
-  for (const s of sources) {
-    if (s.role !== "acBattery" || !sourceEnabled(s) || linkedPowerIds.has(s.id)) continue;
-    acCount++;
-    const soc = socValue(s.id) ?? socValue(s.powerSourceId);
-    // AC-Speicher: powerOf liefert >0 = Ladung, <0 = Entladung (Fetcher-Konvention).
-    const power = rawPower(s.id) ?? rawPower(s.powerSourceId);
-    batterySocs.push({ label: `AC${acCount}`, soc, power });
-  }
-
-  let dcCount = 0;
-  for (const s of sources) {
-    if (s.role !== "dcBattery" || !sourceEnabled(s)) continue;
-    dcCount++;
-    const soc = socValue(s.dcLinkedBatteryOut) ?? socValue(s.dcLinkedPv);
-    // DC-Speicher: Netto-Leistung in der Konvention >0 laden, <0 entladen.
-    //   Laden  = PV-Zufluss (dcLinkedPv) + AC-Ladung (dcLinkedCharger)
-    //   Entladen = batteryOut (dcLinkedBatteryOut)
-    // Für die Entladung sind ZWEI batteryOut-Vorzeichenkonventionen möglich (vgl.
-    // die Behandlung im batteryOut-Poller):
-    //   (1) rein einspeisender Shelly: power IMMER positiv = Entladung
-    //   (2) bidirektionaler Shelly (z. B. Shelly 1PM Mini): power<0 = Entladung,
-    //       power>0 = Standby-Eigenverbrauch (kein Entladen)
-    // Bei (1) muss die positive Entladeleistung abgezogen werden (− outW), bei (2)
-    // ist die Entladung bereits negativ kodiert und darf NICHT noch einmal
-    // invertiert werden – sonst kehrt sich das Vorzeichen fälschlich um.
-    const pvW = rawPower(s.dcLinkedPv);
-    const chW = rawPower(s.dcLinkedCharger);
-    const outW = rawPower(s.dcLinkedBatteryOut);
-    // Erkennung der bidirektionalen Variante über das energyReturnTotal-Feld der
-    // verknüpften batteryOut-Quelle (identisches Kriterium wie im Poller).
-    const outSrc = s.dcLinkedBatteryOut ? sources.find((x) => x.id === s.dcLinkedBatteryOut) : undefined;
-    const outBidirektional = !!outSrc && (outSrc.fields ?? []).some((f) => f.metric === "energyReturnTotal");
-    let power: number | null = null;
-    if (pvW != null || chW != null || outW != null) {
-      // Entlade-Beitrag als NEGATIVER Wert (Konvention <0 = entladen):
-      //  bidirektional: outW ist bereits vorzeichenbehaftet (Entladung negativ) und
-      //    enthält bei power>0 nur Standby-Eigenverbrauch → nur negativen Anteil
-      //    (die Entladung) übernehmen, Standby ignorieren.
-      //  rein einspeisend: outW ist positiv = Entladung → als −outW einrechnen.
-      const entladeBeitrag = outBidirektional
-        ? Math.min(0, outW ?? 0) // nur echte Entladung (negativ), Standby (>0) ignorieren
-        : -(outW ?? 0); // positive Entladung invertieren
-      power = (pvW ?? 0) + (chW ?? 0) + entladeBeitrag;
-    }
-
-    batterySocs.push({ label: `DC${dcCount}`, soc, power });
-  }
-
-  live.batterySocs = batterySocs;
+  sammleLadestaende();
   live.tankUpTemp = tankUp;
   live.tankDownTemp = tankDown;
   live.consumers = consumers;
@@ -958,120 +1097,11 @@ function aggregate(): void {
   // Reset beim Tageswechsel, Seed beim Programmstart aus den persistierten
   // pv_viertelstunden. So entspricht pvDay auf der Übersicht dem tatsächlichen
   // Ertrag (wie die Stromerzeugungsseite), auch direkt nach einer Datenübernahme.
-  {
-    const heutePvI = now().date;
-    if (heutePvI !== pvIntegratedDay) {
-      pvIntegratedDay = heutePvI;
-      pvIntegratedDayAccum = 0;
-      pvIntegratedDcDayAccum = 0;
-      lastPvIntegratedTick = 0;
-    }
-
-    if (!pvIntegratedStartSeeded) {
-      pvIntegratedStartSeeded = true;
-      try {
-        const { von, bis } = db.dayBounds(heutePvI);
-        const pvArr = db.getPvTagesSummen(von, bis); // {source, kwh} – enthält integrated-Anlagen
-        const perSrc: Record<string, number> = {};
-        for (const r of pvArr) perSrc[r.source] = (perSrc[r.source] ?? 0) + (r.kwh ?? 0);
-        for (const s of sources) {
-          if (!sourceEnabled(s) || s.role !== "pv" || s.energySource !== "integrated") continue;
-          const seed = Math.max(0, perSrc[s.id] ?? 0);
-          pvIntegratedDayAccum += seed;
-          if (s.pvTarget === "dc") pvIntegratedDcDayAccum += seed;
-        }
-      } catch {
-        /* Seed best effort */
-      }
-    }
-
-    const nowMsPvI = Date.now();
-    if (lastPvIntegratedTick > 0) {
-      const dtH = (nowMsPvI - lastPvIntegratedTick) / 3_600_000;
-      if (dtH > 0 && dtH < 0.5) {
-        for (const s of sources) {
-          if (!sourceEnabled(s) || s.role !== "pv" || s.energySource !== "integrated") continue;
-          const p = pvErzeuger.find((x) => x.id === s.id)?.power ?? 0;
-          if (p > 0) {
-            const inc = (p / 1000) * dtH;
-            pvIntegratedDayAccum += inc;
-            if (s.pvTarget === "dc") pvIntegratedDcDayAccum += inc;
-          }
-        }
-      }
-    }
-
-    lastPvIntegratedTick = nowMsPvI;
-  }
+  zaehlePvErtrag(pvErzeuger);
 
   // PV-Eigenverbrauch als zeitintegrierte Momentanleistung fortschreiben: die
   // PV-AC-Leistung, die nicht ins Netz eingespeist wird. Beim Tageswechsel auf 0.
-  {
-    const heutePv = now().date;
-    if (heutePv !== pvEigenDay) {
-      // Mitternachts-Reset des PV-Eigenverbrauch-Akkus. Zuvor den AUSLAUFENDEN
-      // Tageswert sichern, damit newDay() die history des abgeschlossenen Tages
-      // noch mit dem korrekten Eigenverbrauch schreiben kann – sonst würde der
-      // gerade genullte Akku (0) in die Tagesbilanz des Vortags geschrieben
-      // ("verbrauch aus pv" = 0 nach einem Neustart am Vorabend).
-      if (pvEigenDay) {
-        prevDayConsumedSaved = day.energyDayConsumed;
-        prevDaySpeicherSaved = day.speicherHausDay;
-        prevDayConsumedFor = pvEigenDay;
-      }
-
-      pvEigenDay = heutePv;
-      pvEigenDayAccum = 0;
-      lastPvEigenTick = 0;
-    }
-
-    // Einmalig BEIM PROGRAMMSTART (nicht bei jedem Tageswechsel!) den heute bereits
-    // aufgelaufenen PV-Eigenverbrauch aus den persistierten Viertelstundenwerten
-    // (verbrauchPv) vorbelegen. Ohne diese Vorbelegung würde der Zähler nach einem
-    // Neustart / einer Datenübernahme aus hems_old.db bei 0 beginnen, obwohl heute
-    // schon Eigenverbrauch stattfand. WICHTIG: nur einmal pro Prozess – sonst würde
-    // beim Tageswechsel um Mitternacht der (noch aus dem Vortag stammende) Slotwert
-    // fälschlich als Startwert des neuen Tages übernommen und der Zähler würde nicht
-    // sauber auf 0 zurückgesetzt.
-    if (!pvEigenStartSeeded) {
-      pvEigenStartSeeded = true;
-      try {
-        const { von, bis } = db.dayBounds(heutePv);
-        const s = db.getViertelstundenSummen(von, bis);
-        const seed = Math.max(0, s?.verbrauchPv ?? 0);
-        if (seed > pvEigenDayAccum) pvEigenDayAccum = seed;
-      } catch {
-        /* Seed best effort */
-      }
-    }
-
-    const nowMs2 = Date.now();
-    if (lastPvEigenTick > 0) {
-      const dtH = (nowMs2 - lastPvEigenTick) / 3_600_000;
-      if (dtH > 0 && dtH < 0.5) {
-        // Momentan im Haus genutzte PV = PV-AC-Leistung, die weder ins Netz
-        // eingespeist noch in die (AC-)Batterie geladen wird. Die AC-Batterie-
-        // Ladung (batteryInPower) muss abgezogen werden, da diese PV in den
-        // Speicher fließt und nicht direkt im Haus verbraucht wird – sie kommt
-        // später über batteryOut zurück. Ohne diesen Abzug würde die aus PV-
-        // Überschuss geladene Batterieenergie fälschlich als Hausnutzung zählen.
-        //
-        // §42c-Sharing: Die am Netzzähler gemessene Einspeisung enthält auch die
-        // Batterieleistung, die für externe Abnehmer ins Netz gespeist wird
-        // (batteryTo42cPower). Diese stammt nicht aus der PV und darf den
-        // PV-Eigenverbrauch nicht mindern – sonst sinkt der PV-Direktverbrauch
-        // scheinbar auf 0, sobald der Speicher fürs Sharing einspeist.
-        const pvAcLeistung = Math.max(0, live.pvPower - live.pvDcPower);
-        const battTo42c = Math.max(0, live.batteryTo42cPower);
-        const einspeisung = Math.max(0, (live.gridPower < 0 ? -live.gridPower : 0) - battTo42c);
-        const batterieLadung = Math.max(0, live.batteryInPower);
-        const pvEigenLeistung = Math.max(0, pvAcLeistung - einspeisung - batterieLadung);
-        pvEigenDayAccum += (pvEigenLeistung / 1000) * dtH;
-      }
-    }
-
-    lastPvEigenTick = nowMs2;
-  }
+  zaehleEigenverbrauch();
 
   // --- Automatisierungsregeln auswerten (inkl. aller Push-Auslöser) ---
   void evaluateAutomationRules(socBekannt ? batterySoC : null);
@@ -1144,12 +1174,7 @@ function aggregate(): void {
   // Tageskosten und Einspeisevergütung viertelstundengenau aus den
   // gespeicherten VS-Werten und Spotpreisen berechnen (on-the-fly, nicht
   // persistiert). Bis zum aktuellen Zeitpunkt des Tages aufsummiert.
-  const heute = now().date;
-  const tk = computeTagesKosten(heute, settings);
-  day.tagesBezugskosten = tk.bezugskosten;
-  day.tagesEinspeiseverguetung = tk.einspeiseverguetung;
-  day.tagesSharingVerguetung = tk.sharingVerguetung;
-  day.costsAdded = tk.saldo;
+  rechneTageskosten();
 
   // Viertelstunden-Energiewerte fortschreiben (sobald die Zähler bereit sind).
   if (db.getInitDone()) {

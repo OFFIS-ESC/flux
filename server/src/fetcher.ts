@@ -6,6 +6,7 @@
 
 import { leseHaus } from "./homeassistant/hausgeraete.js";
 import { wallboxZustand } from "./homeassistant/geraetearten.js";
+import type { SystemArt } from "./systeme/ausdruck.js";
 import { istSystem } from "./systeme/ausdruck.js";
 import { entitaeten, leseSystem } from "./systeme/zugriff.js";
 import type { SourceConfig, Metric } from "./sources.js";
@@ -378,7 +379,7 @@ async function leseKameras(src: SourceConfig) {
 // Geräte im Haus aus Home Assistant, ioBroker oder openHAB.
 async function leseHausSystem(src: SourceConfig) {
   try {
-    const { hub, licht } = leseHaus(src, await entitaeten(src.hubTyp!));
+    const { hub, licht } = leseHaus(src, await entitaeten(src.hubTyp as SystemArt));
     setHubSnapshot(src.id, hub);
     setHueSnapshot(src.id, licht);
     const an = licht.subDevices.filter((x) => x.on).length;
@@ -442,6 +443,65 @@ async function leseZentrale(src: SourceConfig) {
   }
 
   return { values: {}, display };
+}
+
+// Marstek-Speicher über seine eigene Schnittstelle (UDP).
+async function leseMarstekUdp(src: SourceConfig) {
+  const target = parseMarstekTarget(src.url, src.acUdpPort ?? 30000);
+  if (!target) throw new Error("ungültige Marstek-Adresse (IP[:Port] erwartet)");
+  const reading = await readMarstek(target.host, target.port, src.timeoutMs);
+  if (!reading.es && !reading.bat && !reading.device) {
+    throw new Error("keine Antwort vom Marstek-Speicher (UDP)");
+  }
+  const values: Partial<Record<Metric, number>> = {};
+  const display: Array<{ label: string; value: number | boolean | string; unit: string }> = [];
+  // Leistung in HEMS-Konvention: >0 Ladung, <0 Entladung.
+  const p = marstekBatteryPowerW(reading);
+  if (p != null) values.power = p;
+  const bat = reading.bat ?? {};
+  const es = reading.es ?? {};
+  const soc = numOr(bat.soc ?? es.bat_soc ?? es.soc);
+  if (soc != null) values.soc = soc;
+  const temp = numOr(bat.temp ?? bat.temperature);
+  if (temp != null) values.temperature = temp;
+  const volt = numOr(bat.vol ?? bat.voltage);
+  if (volt != null) values.voltage = volt;
+  // Alle verfügbaren Felder für die Statusseite aufbereiten.
+  for (const row of marstekDisplayFields(reading)) {
+    display.push({ label: row.label, value: row.value, unit: "" });
+  }
+  return { values, display };
+}
+
+// Speicher über Modbus TCP: Marstek und Anker.
+async function leseModbusSpeicher(src: SourceConfig) {
+  const model = src.modbusModel ?? "venus-v3";
+  if (!isMarstekModbusModel(model)) {
+    throw new Error(`unbekanntes Modbus-Speichermodell: ${model}`);
+  }
+  // Host aus url extrahieren (nackte IP/Host, ggf. mit http:// oder :Port).
+  const host = (src.url || "")
+    .replace(/^\w+:\/\//, "")
+    .replace(/[/:].*$/, "")
+    .trim();
+  if (!host) throw new Error("keine Geräteadresse (IP/Host) angegeben");
+  const reading = await readMarstekModbus(host, src.modbusPort ?? 502, src.modbusUnitId ?? 1, model, src.timeoutMs);
+  const values: Partial<Record<Metric, number>> = {};
+  // Nur die bekannten Bilanz-Metriken übernehmen; Rest nur zur Anzeige.
+  for (const [k, v] of Object.entries(reading.values)) {
+    if (k === "power" || k === "soc" || k === "voltage" || k === "temperature" || k === "current") {
+      values[k as Metric] = v;
+    }
+  }
+
+  const display = reading.display.map((d) => ({
+    label: d.label,
+    value: d.value,
+    unit: d.unit,
+    ...(d.metric === "soc" ? { soc: true as const } : {}),
+  }));
+
+  return { values, display, modules: reading.modules };
 }
 
 async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
@@ -543,59 +603,10 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     (src.connection == null && src.role === "acBattery" && (src.acModel ?? "marstek-venus") === "marstek-venus")
   ) {
     // AC-Speicher mit lokaler Marstek-API (UDP JSON-RPC).
-    const target = parseMarstekTarget(src.url, src.acUdpPort ?? 30000);
-    if (!target) throw new Error("ungültige Marstek-Adresse (IP[:Port] erwartet)");
-    const reading = await readMarstek(target.host, target.port, src.timeoutMs);
-    if (!reading.es && !reading.bat && !reading.device) {
-      throw new Error("keine Antwort vom Marstek-Speicher (UDP)");
-    }
-    const values: Partial<Record<Metric, number>> = {};
-    const display: Array<{ label: string; value: number | boolean | string; unit: string }> = [];
-    // Leistung in HEMS-Konvention: >0 Ladung, <0 Entladung.
-    const p = marstekBatteryPowerW(reading);
-    if (p != null) values.power = p;
-    const bat = reading.bat ?? {};
-    const es = reading.es ?? {};
-    const soc = numOr(bat.soc ?? es.bat_soc ?? es.soc);
-    if (soc != null) values.soc = soc;
-    const temp = numOr(bat.temp ?? bat.temperature);
-    if (temp != null) values.temperature = temp;
-    const volt = numOr(bat.vol ?? bat.voltage);
-    if (volt != null) values.voltage = volt;
-    // Alle verfügbaren Felder für die Statusseite aufbereiten.
-    for (const row of marstekDisplayFields(reading)) {
-      display.push({ label: row.label, value: row.value, unit: "" });
-    }
-    return { values, display };
+    return leseMarstekUdp(src);
   } else if (src.connection === "modbus") {
     // AC-Speicher per Modbus TCP (aktuell Marstek Venus-Familie).
-    const model = src.modbusModel ?? "venus-v3";
-    if (!isMarstekModbusModel(model)) {
-      throw new Error(`unbekanntes Modbus-Speichermodell: ${model}`);
-    }
-    // Host aus url extrahieren (nackte IP/Host, ggf. mit http:// oder :Port).
-    const host = (src.url || "")
-      .replace(/^\w+:\/\//, "")
-      .replace(/[/:].*$/, "")
-      .trim();
-    if (!host) throw new Error("keine Geräteadresse (IP/Host) angegeben");
-    const reading = await readMarstekModbus(host, src.modbusPort ?? 502, src.modbusUnitId ?? 1, model, src.timeoutMs);
-    const values: Partial<Record<Metric, number>> = {};
-    // Nur die bekannten Bilanz-Metriken übernehmen; Rest nur zur Anzeige.
-    for (const [k, v] of Object.entries(reading.values)) {
-      if (k === "power" || k === "soc" || k === "voltage" || k === "temperature" || k === "current") {
-        values[k as Metric] = v;
-      }
-    }
-
-    const display = reading.display.map((d) => ({
-      label: d.label,
-      value: d.value,
-      unit: d.unit,
-      ...(d.metric === "soc" ? { soc: true as const } : {}),
-    }));
-
-    return { values, display, modules: reading.modules };
+    return leseModbusSpeicher(src);
   } else if ((src.connection ?? "rest") === "mqtt") {
     // MQTT-Quelle: die zuletzt empfangene Payload aus dem Cache lesen. Der
     // MQTT-Client abonniert das Topic separat (siehe mqttClient.ts); hier wird

@@ -9,7 +9,7 @@ import { getAllHubSubDevices } from "../ccu.js";
 import { MIN_INTERVAL_SEC } from "../config.js";
 import * as db from "../db.js";
 import { setCustomProfiles } from "../emu.js";
-import { readSource } from "../fetcher.js";
+import { readSource, type SourceReadResult } from "../fetcher.js";
 import { getAllHueSubDevices } from "../hue.js";
 import { log } from "../logger.js";
 import { getLppControlConfig, regelLpp } from "../lppControl.js";
@@ -53,6 +53,136 @@ import { viertelstundenEnde } from "./viertelstunden.js";
 import { letzteEntnahme } from "./wasser.js";
 import { live, now, nowSecondsIso, sourceById, sourceEnabled, sources } from "./zustand.js";
 
+// Messreihen der Wärmepumpe speichern, daraus entstehen Tagesverlauf und Kennzahlen.
+function speichereWaermepumpe(result: SourceReadResult, src: SourceConfig) {
+  const series: Record<string, number> = {};
+  // Betriebsmodus-Rohwert und 3-Wege-Ventil separat erfassen, um daraus den
+  // internen _ModusCode abzuleiten (Reihenfolge der display-Einträge ist
+  // beliebig, daher erst sammeln, dann auswerten).
+  let modusRoh: number | string | undefined;
+  let wwBetrieb: boolean | undefined; // meldet die Wärmepumpe Warmwasser als eigenen Zustand
+  let dreiWegeDhw: boolean | undefined; // true = Ventil auf Warmwasser
+  for (const d of result.display) {
+    // Leistung und Zählerstände stehen schon in eigenen Reihen.
+    if (
+      istSystem(src.connection) &&
+      (src.fields ?? []).some((f) => f.label === d.label && ["power", "energyTotal", "heatTotal"].includes(f.metric))
+    ) {
+      continue;
+    }
+
+    const reihe = reihenName(d);
+    if (typeof d.value === "number") {
+      series[reihe] = d.value;
+    } else if (typeof d.value === "boolean") {
+      series[reihe] = d.value ? 1 : 0;
+    }
+
+    if (d.zweck === "betriebsmodus") modusRoh = d.value as any;
+    if (d.zweck === "dreiwege") {
+      dreiWegeDhw =
+        typeof d.value === "number"
+          ? d.value >= 0.5
+          : typeof d.value === "boolean"
+            ? d.value
+            : /dhw|wasser|tank|1/i.test(String(d.value));
+    }
+
+    if (d.zweck === "wwBetrieb") wwBetrieb = d.value === true || d.value === 1;
+  }
+
+  if (modusRoh !== undefined) {
+    // _ModusCode: 1=Heizen, 2=Warmwasser(DHW), 3=Kühlen, 0=Aus/sonstiges.
+    let code = 0;
+    if (typeof modusRoh === "number" || /^\d+$/.test(String(modusRoh).trim())) {
+      // Numerischer HeishaMon-Wert Operating_Mode_State (TOP4):
+      // 0=Heat, 1=Cool, 2=Auto(Heat), 3=DHW, 4=Heat+DHW, 5=Cool+DHW,
+      // 6=Auto+DHW, 7=Auto(Cool), 8=Auto(Cool)+DHW.
+      const n = Number(modusRoh);
+      const kombiDhw = n === 4 || n === 6 || n === 8; // Heiz/Kühl + DHW gemischt
+      if (n === 3) {
+        code = 2; // reines Warmwasser
+      } else if (kombiDhw) {
+        code = dreiWegeDhw ? 2 : n === 8 ? 3 : 1; // Ventil entscheidet; Default Heizen (bzw. Kühlen bei 8)
+      } else if (n === 1 || n === 7) {
+        code = 3; // Kühlen
+      } else {
+        code = 1; // 0,2 = Heizen
+      }
+    } else {
+      // Textueller Betriebsmodus (REST-Quellen).
+      const t = String(modusRoh).toLowerCase();
+      if (/dhw|warmwasser|wasser/.test(t)) {
+        code = 2;
+      } else if (/cool|kühl|kuehl/.test(t)) {
+        code = 3;
+      } else if (/heat|heiz/.test(t)) {
+        code = 1;
+      }
+    }
+
+    series["_ModusCode"] = code;
+  }
+
+  if (wwBetrieb === true) {
+    series["_ModusCode"] = 2;
+  } else if (wwBetrieb === false && modusRoh === undefined) {
+    series["_ModusCode"] = 1;
+  }
+
+  // Ohne Sensor am Kompressor zeigt die Leistungsaufnahme, ob er läuft. Pumpe und Elektronik bleiben unter 200 W.
+  if (istSystem(src.connection) && series["Kompressorfrequenz"] == null) {
+    const p = powerOf(src.id);
+    if (Number.isFinite(p)) series["_Laeuft"] = p > 200 ? 1 : 0;
+  }
+  if (Object.keys(series).length > 0) {
+    // Elektrische Leistungsaufnahme der WP (vom verlinkten Mess-Shelly bzw.
+    // eigenem power-Wert) synchron mitspeichern. So kann die KPI-Auswertung
+    // den Energiebedarf direkt aus dieser feinen Zeitreihe je Betriebsmodus
+    // integrieren – ohne Umweg über die groben 15-Minuten-Bilanzen und ohne
+    // die verzerrende anteilige Aufteilung nach Laufzeit.
+    const pEl = powerOf(src.id);
+    if (typeof pEl === "number" && !Number.isNaN(pEl)) series["_ElektrischW"] = pEl;
+  }
+
+  // Dazu die in persistLabels frei ausgewählten Datenpunkte. Alles geht in einem Aufruf an die Datenbank, denn die
+  // Änderungserkennung vergleicht mit dem letzten Aufruf. Zwei Aufrufe je Abfrage galten immer als Änderung.
+  const gewaehltWp = new Set(src.persistLabels ?? []);
+  if (gewaehltWp.size > 0) {
+    for (const d of result.display) {
+      if (!gewaehltWp.has(d.label)) continue;
+      if (typeof d.value === "number") {
+        series[d.label] = d.value;
+      } else if (typeof d.value === "boolean") {
+        series[d.label] = d.value ? 1 : 0;
+      }
+    }
+  }
+
+  if (Object.keys(series).length > 0) db.saveDeviceDataSmart(src.id, nowSecondsIso(), series);
+}
+
+// Gewählte Messwerte von Geräten wie Luftsensor, Lüftung oder Klimaanlage speichern.
+function speichereGeraet(src: SourceConfig, result: SourceReadResult) {
+  const gewaehlt = new Set(src.persistLabels ?? []);
+  const series: Record<string, number> = {};
+  for (const d of result.display) {
+    if (!gewaehlt.has(d.label)) continue;
+    if (typeof d.value === "number") {
+      series[d.label] = d.value;
+    } else if (typeof d.value === "boolean") {
+      series[d.label] = d.value ? 1 : 0;
+    }
+  }
+
+  // Hochaufgelöste Energiemessung: elektrische Leistung entkoppelt mitspeichern.
+  if (src.persistPower) {
+    const pEl = powerOf(src.id);
+    if (typeof pEl === "number" && !Number.isNaN(pEl)) series["_ElektrischW"] = pEl;
+  }
+  if (Object.keys(series).length > 0) db.saveDeviceDataSmart(src.id, nowSecondsIso(), series);
+}
+
 // --- Eine Quelle abfragen ---
 async function pollSource(id: string): Promise<void> {
   const src = sourceById(id);
@@ -86,113 +216,7 @@ async function pollSource(id: string): Promise<void> {
     // damit sie später als Tagesverlauf visualisiert werden können. Bool wird
     // als 0/1 gespeichert, reine Text-Felder (z.B. Betriebsmodus) übersprungen.
     if (src.deviceType === "heatpump") {
-      const series: Record<string, number> = {};
-      // Betriebsmodus-Rohwert und 3-Wege-Ventil separat erfassen, um daraus den
-      // internen _ModusCode abzuleiten (Reihenfolge der display-Einträge ist
-      // beliebig, daher erst sammeln, dann auswerten).
-      let modusRoh: number | string | undefined;
-      let wwBetrieb: boolean | undefined; // meldet die Wärmepumpe Warmwasser als eigenen Zustand
-      let dreiWegeDhw: boolean | undefined; // true = Ventil auf Warmwasser
-      for (const d of result.display) {
-        // Leistung und Zählerstände stehen schon in eigenen Reihen.
-        if (
-          istSystem(src.connection) &&
-          (src.fields ?? []).some(
-            (f) => f.label === d.label && ["power", "energyTotal", "heatTotal"].includes(f.metric),
-          )
-        ) {
-          continue;
-        }
-
-        const reihe = reihenName(d);
-        if (typeof d.value === "number") {
-          series[reihe] = d.value;
-        } else if (typeof d.value === "boolean") {
-          series[reihe] = d.value ? 1 : 0;
-        }
-
-        if (d.zweck === "betriebsmodus") modusRoh = d.value as any;
-        if (d.zweck === "dreiwege") {
-          dreiWegeDhw =
-            typeof d.value === "number"
-              ? d.value >= 0.5
-              : typeof d.value === "boolean"
-                ? d.value
-                : /dhw|wasser|tank|1/i.test(String(d.value));
-        }
-
-        if (d.zweck === "wwBetrieb") wwBetrieb = d.value === true || d.value === 1;
-      }
-
-      if (modusRoh !== undefined) {
-        // _ModusCode: 1=Heizen, 2=Warmwasser(DHW), 3=Kühlen, 0=Aus/sonstiges.
-        let code = 0;
-        if (typeof modusRoh === "number" || /^\d+$/.test(String(modusRoh).trim())) {
-          // Numerischer HeishaMon-Wert Operating_Mode_State (TOP4):
-          // 0=Heat, 1=Cool, 2=Auto(Heat), 3=DHW, 4=Heat+DHW, 5=Cool+DHW,
-          // 6=Auto+DHW, 7=Auto(Cool), 8=Auto(Cool)+DHW.
-          const n = Number(modusRoh);
-          const kombiDhw = n === 4 || n === 6 || n === 8; // Heiz/Kühl + DHW gemischt
-          if (n === 3) {
-            code = 2; // reines Warmwasser
-          } else if (kombiDhw) {
-            code = dreiWegeDhw ? 2 : n === 8 ? 3 : 1; // Ventil entscheidet; Default Heizen (bzw. Kühlen bei 8)
-          } else if (n === 1 || n === 7) {
-            code = 3; // Kühlen
-          } else {
-            code = 1; // 0,2 = Heizen
-          }
-        } else {
-          // Textueller Betriebsmodus (REST-Quellen).
-          const t = String(modusRoh).toLowerCase();
-          if (/dhw|warmwasser|wasser/.test(t)) {
-            code = 2;
-          } else if (/cool|kühl|kuehl/.test(t)) {
-            code = 3;
-          } else if (/heat|heiz/.test(t)) {
-            code = 1;
-          }
-        }
-
-        series["_ModusCode"] = code;
-      }
-
-      if (wwBetrieb === true) {
-        series["_ModusCode"] = 2;
-      } else if (wwBetrieb === false && modusRoh === undefined) {
-        series["_ModusCode"] = 1;
-      }
-
-      // Ohne Sensor am Kompressor zeigt die Leistungsaufnahme, ob er läuft. Pumpe und Elektronik bleiben unter 200 W.
-      if (istSystem(src.connection) && series["Kompressorfrequenz"] == null) {
-        const p = powerOf(src.id);
-        if (Number.isFinite(p)) series["_Laeuft"] = p > 200 ? 1 : 0;
-      }
-      if (Object.keys(series).length > 0) {
-        // Elektrische Leistungsaufnahme der WP (vom verlinkten Mess-Shelly bzw.
-        // eigenem power-Wert) synchron mitspeichern. So kann die KPI-Auswertung
-        // den Energiebedarf direkt aus dieser feinen Zeitreihe je Betriebsmodus
-        // integrieren – ohne Umweg über die groben 15-Minuten-Bilanzen und ohne
-        // die verzerrende anteilige Aufteilung nach Laufzeit.
-        const pEl = powerOf(src.id);
-        if (typeof pEl === "number" && !Number.isNaN(pEl)) series["_ElektrischW"] = pEl;
-      }
-
-      // Dazu die in persistLabels frei ausgewählten Datenpunkte. Alles geht in einem Aufruf an die Datenbank, denn die
-      // Änderungserkennung vergleicht mit dem letzten Aufruf. Zwei Aufrufe je Abfrage galten immer als Änderung.
-      const gewaehltWp = new Set(src.persistLabels ?? []);
-      if (gewaehltWp.size > 0) {
-        for (const d of result.display) {
-          if (!gewaehltWp.has(d.label)) continue;
-          if (typeof d.value === "number") {
-            series[d.label] = d.value;
-          } else if (typeof d.value === "boolean") {
-            series[d.label] = d.value ? 1 : 0;
-          }
-        }
-      }
-
-      if (Object.keys(series).length > 0) db.saveDeviceDataSmart(src.id, nowSecondsIso(), series);
+      speichereWaermepumpe(result, src);
     }
 
     // Generische Geräte-Persistierung (Luftsensor, 3D-Drucker, Lüftung): die in
@@ -208,23 +232,7 @@ async function pollSource(id: string): Promise<void> {
       src.role === "hueBridge" ||
       src.role === "evcc"
     ) {
-      const gewaehlt = new Set(src.persistLabels ?? []);
-      const series: Record<string, number> = {};
-      for (const d of result.display) {
-        if (!gewaehlt.has(d.label)) continue;
-        if (typeof d.value === "number") {
-          series[d.label] = d.value;
-        } else if (typeof d.value === "boolean") {
-          series[d.label] = d.value ? 1 : 0;
-        }
-      }
-
-      // Hochaufgelöste Energiemessung: elektrische Leistung entkoppelt mitspeichern.
-      if (src.persistPower) {
-        const pEl = powerOf(src.id);
-        if (typeof pEl === "number" && !Number.isNaN(pEl)) series["_ElektrischW"] = pEl;
-      }
-      if (Object.keys(series).length > 0) db.saveDeviceDataSmart(src.id, nowSecondsIso(), series);
+      speichereGeraet(src, result);
     }
 
     // HCU/CCU: gezielte Persistierung einzelner Sensor-Datenpunkte (Temperaturen,

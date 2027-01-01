@@ -411,6 +411,112 @@ export function clearVsAnchor(anchorKey: string): void {
   vsReanchored.delete(anchorKey);
 }
 
+// Erster Start: Zählerstände als Anfang der laufenden Viertelstunde merken.
+function verankereErstmals(
+  nowSlot: number,
+  cur: {
+    gridIn: number;
+    gridOut: number;
+    pvTotal: number;
+    batteryOutTotal: number;
+    pvDcTotal: number;
+  },
+) {
+  db.setReset(VS_ANCHOR.slot, nowSlot);
+  // Vorhandene Zähler gleich verankern (fehlende werden später nachgezogen).
+  vsDiff(VS_ANCHOR.gridIn, cur.gridIn);
+  vsDiff(VS_ANCHOR.gridOut, cur.gridOut);
+  // PV/Batterie pro Quelle verankern (je eigener Anker), damit ein einzeln
+  // später hinzukommender Wechselrichter keinen Summensprung erzeugt.
+  sumPerSourceVsDiff((s) => s.role === "pv", vsPvKey);
+  sumPerSourceVsDiff((s) => s.role === "pv" && s.pvTarget === "dc", vsPvDcKey);
+  sumPerSourceVsDiff((s) => s.role === "batteryOut", vsBattKey);
+  // AC-Speicher-Entladung (ret_aenergy) ebenfalls je Quelle verankern.
+  for (const s of sources) {
+    if (sourceEnabled(s) && s.role === "acBattery") {
+      vsDiff(vsBattOutAcKey(s.id), energyMetricOf(s.id, "energyReturnTotal"));
+    }
+  }
+
+  // AC-Netzladung je Quelle verankern (batteryIn + acBattery-Ladeanteil).
+  for (const s of sources) {
+    if (!sourceEnabled(s)) continue;
+    if (s.role === "batteryIn") {
+      vsDiff(vsBattInKey(s.id), energyMetricOf(s.id, "energyTotal"));
+    } else if (s.role === "acBattery") {
+      const tot = energyMetricOf(s.id, "energyTotal");
+      const ret = energyMetricOf(s.id, "energyReturnTotal");
+      vsDiff(vsBattInKey(s.id), tot == null ? undefined : tot - (ret ?? 0));
+    }
+  }
+
+  for (const s of sources) {
+    if (!is42cRole(s.role)) continue;
+    vsDiff(`vs.42c.${s.id}`, lastRead[s.id]?.values.gridInTotal);
+    vsDiff(`vs.42cOut.${s.id}`, lastRead[s.id]?.values.gridOutTotal);
+  }
+
+  // PV-Leistungsintegral synchron zur Verankerung starten: alles, was vor dem
+  // Setzen der Zähler-Anker (ab dem ersten aggregate-Tick) bereits in pvVsAccum
+  // gelaufen ist, gehört noch NICHT zur ersten verankerten VS – sonst bekäme
+  // diese einen PV-Vorlauf ohne Gegenstück in den Zählerdifferenzen und liefe
+  // zu hoch. Daher hier zurücksetzen; die Integration beginnt exakt jetzt.
+  for (const id of Object.keys(pvVsAccum)) delete pvVsAccum[id];
+  lastPvTick = 0;
+  captureSlotSnapshot(nowSlot, cur);
+  return;
+}
+
+// Dieselbe Viertelstunde läuft noch: fehlende Anfangsstände nachtragen, zum Beispiel nach einem Neustart.
+function ergaenzeAnker(
+  cur: {
+    gridIn: number;
+    gridOut: number;
+    pvTotal: number;
+    batteryOutTotal: number;
+    pvDcTotal: number;
+  },
+  nowSlot: number,
+) {
+  initVsAnchorIfMissing(VS_ANCHOR.gridIn, cur.gridIn);
+  initVsAnchorIfMissing(VS_ANCHOR.gridOut, cur.gridOut);
+  for (const s of sources) {
+    if (sourceEnabled(s) && s.role === "pv") {
+      initVsAnchorIfMissing(vsPvKey(s.id), lastRead[s.id]?.values.energyTotal);
+      if (s.pvTarget === "dc") initVsAnchorIfMissing(vsPvDcKey(s.id), lastRead[s.id]?.values.energyTotal);
+    }
+    if (sourceEnabled(s) && s.role === "batteryOut") {
+      initVsAnchorIfMissing(vsBattKey(s.id), lastRead[s.id]?.values.energyTotal);
+    }
+    if (sourceEnabled(s) && s.role === "acBattery") {
+      initVsAnchorIfMissing(vsBattOutAcKey(s.id), energyMetricOf(s.id, "energyReturnTotal"));
+    }
+    // AC-Netzladung (batteryIn + acBattery-Ladeanteil): fehlte hier bisher,
+    // wodurch der battIn-Anker nach einem Neustart INNERHALB einer VS auf -1
+    // stehen blieb. Folge: Die in der laufenden VS geladene Energie wurde nicht
+    // abgezogen, und beim ersten VS-Wechsel setzte vsDiff den Anker auf den
+    // dann aktuellen (bereits erhöhten) Stand -> die Ladung der Vorgänger-VS
+    // wanderte fälschlich in die neue VS (battInDelta zu hoch, Verbrauch auf 0
+    // gedeckelt). Analog zu den übrigen Ankern hier nachziehen.
+    if (sourceEnabled(s) && s.role === "batteryIn") {
+      initVsAnchorIfMissing(vsBattInKey(s.id), energyMetricOf(s.id, "energyTotal"));
+    }
+    if (sourceEnabled(s) && s.role === "acBattery") {
+      const tot = energyMetricOf(s.id, "energyTotal");
+      const ret = energyMetricOf(s.id, "energyReturnTotal");
+      initVsAnchorIfMissing(vsBattInKey(s.id), tot == null ? undefined : tot - (ret ?? 0));
+    }
+
+    if (is42cRole(s.role)) {
+      initVsAnchorIfMissing(`vs.42c.${s.id}`, lastRead[s.id]?.values.gridInTotal);
+      initVsAnchorIfMissing(`vs.42cOut.${s.id}`, lastRead[s.id]?.values.gridOutTotal);
+    }
+  }
+
+  captureSlotSnapshot(nowSlot, cur);
+  return;
+}
+
 // Bei jedem Durchlauf aufrufen: Ist eine Viertelstunde zu Ende, wird sie aus den Zählerständen (kWh) abgeschlossen.
 export function checkViertelstunde(cur: {
   gridIn: number;
@@ -430,49 +536,7 @@ export function checkViertelstunde(cur: {
   // Erfassung (insb. nicht die §42c-Sharing-Werte), kann aber später auch
   // keinen historischen Gesamtstand als Viertelstundenwert einschleusen.
   if (anchoredSlot < 0) {
-    db.setReset(VS_ANCHOR.slot, nowSlot);
-    // Vorhandene Zähler gleich verankern (fehlende werden später nachgezogen).
-    vsDiff(VS_ANCHOR.gridIn, cur.gridIn);
-    vsDiff(VS_ANCHOR.gridOut, cur.gridOut);
-    // PV/Batterie pro Quelle verankern (je eigener Anker), damit ein einzeln
-    // später hinzukommender Wechselrichter keinen Summensprung erzeugt.
-    sumPerSourceVsDiff((s) => s.role === "pv", vsPvKey);
-    sumPerSourceVsDiff((s) => s.role === "pv" && s.pvTarget === "dc", vsPvDcKey);
-    sumPerSourceVsDiff((s) => s.role === "batteryOut", vsBattKey);
-    // AC-Speicher-Entladung (ret_aenergy) ebenfalls je Quelle verankern.
-    for (const s of sources) {
-      if (sourceEnabled(s) && s.role === "acBattery") {
-        vsDiff(vsBattOutAcKey(s.id), energyMetricOf(s.id, "energyReturnTotal"));
-      }
-    }
-
-    // AC-Netzladung je Quelle verankern (batteryIn + acBattery-Ladeanteil).
-    for (const s of sources) {
-      if (!sourceEnabled(s)) continue;
-      if (s.role === "batteryIn") {
-        vsDiff(vsBattInKey(s.id), energyMetricOf(s.id, "energyTotal"));
-      } else if (s.role === "acBattery") {
-        const tot = energyMetricOf(s.id, "energyTotal");
-        const ret = energyMetricOf(s.id, "energyReturnTotal");
-        vsDiff(vsBattInKey(s.id), tot == null ? undefined : tot - (ret ?? 0));
-      }
-    }
-
-    for (const s of sources) {
-      if (!is42cRole(s.role)) continue;
-      vsDiff(`vs.42c.${s.id}`, lastRead[s.id]?.values.gridInTotal);
-      vsDiff(`vs.42cOut.${s.id}`, lastRead[s.id]?.values.gridOutTotal);
-    }
-
-    // PV-Leistungsintegral synchron zur Verankerung starten: alles, was vor dem
-    // Setzen der Zähler-Anker (ab dem ersten aggregate-Tick) bereits in pvVsAccum
-    // gelaufen ist, gehört noch NICHT zur ersten verankerten VS – sonst bekäme
-    // diese einen PV-Vorlauf ohne Gegenstück in den Zählerdifferenzen und liefe
-    // zu hoch. Daher hier zurücksetzen; die Integration beginnt exakt jetzt.
-    for (const id of Object.keys(pvVsAccum)) delete pvVsAccum[id];
-    lastPvTick = 0;
-    captureSlotSnapshot(nowSlot, cur);
-    return;
+    return verankereErstmals(nowSlot, cur);
   }
 
   // Noch in derselben Viertelstunde: aktuellen Stand als Slot-Snapshot festhalten
@@ -486,43 +550,7 @@ export function checkViertelstunde(cur: {
     // den aktuellen Stand initialisieren (Zuwachs ab jetzt). WICHTIG: nur wenn
     // der Anker fehlt, damit im Normalbetrieb der Anker NICHT vorwärtsgeschoben
     // wird (das würde die abgeschlossene VS beim nächsten Wechsel verfälschen).
-    initVsAnchorIfMissing(VS_ANCHOR.gridIn, cur.gridIn);
-    initVsAnchorIfMissing(VS_ANCHOR.gridOut, cur.gridOut);
-    for (const s of sources) {
-      if (sourceEnabled(s) && s.role === "pv") {
-        initVsAnchorIfMissing(vsPvKey(s.id), lastRead[s.id]?.values.energyTotal);
-        if (s.pvTarget === "dc") initVsAnchorIfMissing(vsPvDcKey(s.id), lastRead[s.id]?.values.energyTotal);
-      }
-      if (sourceEnabled(s) && s.role === "batteryOut") {
-        initVsAnchorIfMissing(vsBattKey(s.id), lastRead[s.id]?.values.energyTotal);
-      }
-      if (sourceEnabled(s) && s.role === "acBattery") {
-        initVsAnchorIfMissing(vsBattOutAcKey(s.id), energyMetricOf(s.id, "energyReturnTotal"));
-      }
-      // AC-Netzladung (batteryIn + acBattery-Ladeanteil): fehlte hier bisher,
-      // wodurch der battIn-Anker nach einem Neustart INNERHALB einer VS auf -1
-      // stehen blieb. Folge: Die in der laufenden VS geladene Energie wurde nicht
-      // abgezogen, und beim ersten VS-Wechsel setzte vsDiff den Anker auf den
-      // dann aktuellen (bereits erhöhten) Stand -> die Ladung der Vorgänger-VS
-      // wanderte fälschlich in die neue VS (battInDelta zu hoch, Verbrauch auf 0
-      // gedeckelt). Analog zu den übrigen Ankern hier nachziehen.
-      if (sourceEnabled(s) && s.role === "batteryIn") {
-        initVsAnchorIfMissing(vsBattInKey(s.id), energyMetricOf(s.id, "energyTotal"));
-      }
-      if (sourceEnabled(s) && s.role === "acBattery") {
-        const tot = energyMetricOf(s.id, "energyTotal");
-        const ret = energyMetricOf(s.id, "energyReturnTotal");
-        initVsAnchorIfMissing(vsBattInKey(s.id), tot == null ? undefined : tot - (ret ?? 0));
-      }
-
-      if (is42cRole(s.role)) {
-        initVsAnchorIfMissing(`vs.42c.${s.id}`, lastRead[s.id]?.values.gridInTotal);
-        initVsAnchorIfMissing(`vs.42cOut.${s.id}`, lastRead[s.id]?.values.gridOutTotal);
-      }
-    }
-
-    captureSlotSnapshot(nowSlot, cur);
-    return;
+    return ergaenzeAnker(cur, nowSlot);
   }
 
   // Viertelstundenwechsel. Für die abgeschlossene VS die Endstände des ALTEN
