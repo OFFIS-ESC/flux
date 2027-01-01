@@ -63,15 +63,15 @@ export function Zeichnung({ b, titel, live, a, art, gewaehlt, onWahl }: { b: Bil
 }
 
 // Unter den Eingaben. Am Handy füllt das Schema den ganzen Bildschirm, dort erscheint es erst auf Wunsch.
-export function SchemaKlapp(p: { a: Anlage; gewaehlt?: string | null; onWahl?: (id: string) => void }) {
+export function SchemaKlapp(p: { art?: "waerme" | "strom"; a: Anlage; gewaehlt?: string | null; onWahl?: (id: string) => void }) {
   const [zeig, setZeig] = useState(() => !window.matchMedia("(max-width: 700px)").matches);
   return zeig ? <AnlagenSchema {...p} /> : <button type="button" className="ui-btn an-schemaknopf" onClick={() => setZeig(true)}>Schema ansehen</button>;
 }
-export function AnlagenSchema({ a, gewaehlt, onWahl }: { a: Anlage; gewaehlt?: string | null; onWahl?: (id: string) => void }) {
+export function AnlagenSchema({ art: nur, a, gewaehlt, onWahl }: { art?: "waerme" | "strom"; a: Anlage; gewaehlt?: string | null; onWahl?: (id: string) => void }) {
   const [v, setV] = useState<"waerme" | "strom">("waerme"), w = useMemo(() => waermeBild(a), [a]), s = useMemo(() => stromBild(a), [a]);
-  const art = v === "waerme" && !w.knoten.length && s.knoten.length ? "strom" : v === "strom" && !s.knoten.length && w.knoten.length ? "waerme" : v, b = art === "waerme" ? w : s;
+  const art = nur ?? (v === "waerme" && !w.knoten.length && s.knoten.length ? "strom" : v === "strom" && !s.knoten.length && w.knoten.length ? "waerme" : v), b = art === "waerme" ? w : s;
   return (
-    <Karte titel="Schema" info={<p>Das Bild entsteht aus deinen Angaben. Gestrichelt ist, was erst geplant ist. In der Ansicht Strom stehen Messdaten und Steuerbefehle in einer eigenen Zeile. Geräte mit der Marke § 14a oder § 9 darf der Netzbetreiber über die Steuerbox begrenzen. {onWahl ? "Tippe auf ein Gerät, um es zu bearbeiten." : ""}</p>} rechts={<Umschalter label="Ansicht" optionen={[{ v: "waerme" as const, l: "Wärme" }, { v: "strom" as const, l: "Strom" }]} wert={art} onChange={setV} />}>
+    <Karte titel={nur ? (nur === "waerme" ? "Wärmeschema" : "Stromschema") : "Schema"} info={<p>Das Bild entsteht aus deinen Angaben. Gestrichelt ist, was erst geplant ist. {nur !== "waerme" && "Im Stromschema stehen Messdaten und Steuerbefehle in einer eigenen Zeile. Geräte mit der Marke § 14a oder § 9 darf der Netzbetreiber über die Steuerbox begrenzen. "}{onWahl ? "Tippe auf ein Gerät, um es zu bearbeiten." : ""}</p>} rechts={!nur && <Umschalter label="Ansicht" optionen={[{ v: "waerme" as const, l: "Wärme" }, { v: "strom" as const, l: "Strom" }]} wert={art} onChange={setV} />}>
       <Zeichnung b={b} titel={art === "waerme" ? "Schema der Wärmeseite" : "Schema der Stromseite"} gewaehlt={gewaehlt} onWahl={onWahl} /></Karte>
   );
 }

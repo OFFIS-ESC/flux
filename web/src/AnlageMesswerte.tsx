@@ -94,7 +94,7 @@ function Geraetewerte({ a, t, d, s }: { a: Anlage; t: Teil; d: Messdaten; s: Anl
 export const messText = (t: Teil, d: Messdaten): string => (d.quellen && t.status === "betrieb" ? ruht(t, d.quellen) ? "Quelle nicht aktiv" : (hauptQuelle(t, d.quellen) ? zaehle(belegung(t, d.quellen)) : belegung(t, d.quellen).length ? "ohne Messwerte" : "") : "");
 
 // Messwerte, die im ganzen Haus noch fehlen.
-export function FehlendeWerte({ a, d, onWahl }: { a: Anlage; d: Messdaten; onWahl: (id: string) => void }) {
-  if (!d.quellen?.length) return null; const l = fehlendeWerte(a, d.quellen), je = new Map<string, { t: Teil; s: Stelle[] }>(); for (const x of l) je.set(x.teil.id, { t: x.teil, s: [...(je.get(x.teil.id)?.s ?? []), x.stelle] }); if (!l.length) return null;
+export function FehlendeWerte({ a, d, onWahl, wenn }: { a: Anlage; d: Messdaten; onWahl: (id: string) => void; wenn?: (teil?: string) => boolean }) {
+  if (!d.quellen?.length) return null; const l = fehlendeWerte(a, d.quellen).filter((x) => !wenn || wenn(x.teil.id)), je = new Map<string, { t: Teil; s: Stelle[] }>(); for (const x of l) je.set(x.teil.id, { t: x.teil, s: [...(je.get(x.teil.id)?.s ?? []), x.stelle] }); if (!l.length) return null;
   return <Karte titel="Fehlende Messwerte" zusatz={String(l.length)} info={<p>Ohne diese Werte bleiben Auswertungen lückenhaft. Geräte, die du nicht messen kannst, stören nicht.</p>}>{[...je.values()].map(({ t, s }) => <div key={t.id} className="an-befund"><div><b>{t.name}:</b> {s.map((x) => x.l).join(", ")}</div><button type="button" className="ui-btn" onClick={() => onWahl(t.id)}>Zuordnen</button></div>)}</Karte>;
 }

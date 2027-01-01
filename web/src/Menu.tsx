@@ -86,6 +86,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
       id: "einstellungen", label: "Einstellungen", children: [
         { id: "anlage", label: "Gebäude & Anlagen" },
         { id: "quellen", label: "Quellen" },
+        { id: "zaehler", label: "Zähler" },
         { id: "automatisierung", label: "Automatisierungsregeln" },
         { id: "senken", label: "Senken" },
         { id: "lastprofile", label: "Lastprofile" },

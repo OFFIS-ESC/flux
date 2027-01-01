@@ -74,7 +74,7 @@ function Tank({ s, set }: { s: Quelle; set: Setzen }) {
     <ZahlFeld label="Inhalt" einheit="Liter" min={1} max={10000} wert={z("speicherLiter")} hinweis="steht auf dem Typenschild" onChange={o("speicherLiter")} />
     <ZahlFeld label="Wärme zählt ab" einheit="°C" min={0} max={60} wert={(s.speicherBezugC ?? 20) as number} onChange={o("speicherBezugC")} />
     {(s.fields?.length ?? 0) > 1 && <><ZahlFeld label="Höhe des oberen Fühlers" einheit="%" min={0} max={100} wert={oben} hinweis="0 ist der Boden, 100 der Deckel. Leer: beide Fühler zählen gleich" onChange={o("fuehlerObenPct")} /><ZahlFeld label="Höhe des unteren Fühlers" einheit="%" min={0} max={100} wert={unten} onChange={o("fuehlerUntenPct")} /></>}
-  </Formular>{oben !== "" && unten !== "" && oben <= unten && <Hinweisbox>Der obere Fühler muss höher sitzen als der untere. So zählen beide gleich.</Hinweisbox>}</>);
+  </Formular>{oben !== "" && unten !== "" && oben <= unten && <Hinweisbox>Der obere Fühler muss höher sitzen als der untere. So zählen beide gleich.</Hinweisbox>}<p className="ui-neben">Dieselben Angaben stehen mit einer Zeichnung unter <a href="#/anlage">Gebäude & Anlagen</a> beim Speicher, dort auch die Einbauhöhe des Heizstabs.</p></>);
 }
 // Erzeugt dieses Gerät Warmwasser?
 function Warmwasser({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }) {

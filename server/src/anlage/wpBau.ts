@@ -23,7 +23,7 @@ export interface WpBau {
   kessel?: KesselBau | null; // fehlt bei Wärmepumpen
   quelle: string | null; bauform: string | null;
   solarHeizt?: boolean; // Solarthermie am Kombispeicher, durch den auch der Rücklauf der Heizung läuft
-  solar: boolean; heizstab: boolean; tank: boolean; tankArt: string | null; tauscher: Tauscher[];
+  solar: boolean; heizstab: boolean; stabHoehe?: number; tank: boolean; tankArt: string | null; tauscher: Tauscher[]; // stabHoehe: 0 = Boden, 100 = Deckel
   puffer: { einbindung: "parallel" | "vorlauf" | "ruecklauf"; liter: number | null } | null;
   uebergabe: string | null; raumregelung: "keine" | "thermostat" | "einzelraum";
 }
@@ -101,7 +101,7 @@ export function wpBau(a: Anlage | null, wpId: string, k: Bekannt): WpBau {
   const weg = erreicht(a, t), alle = a.teile.filter((x) => x.status === "betrieb"), kreise = weg.filter((x) => x.art === "heizkreis");
   const tank = weg.find((x) => x.art === "speicher" && WASSER.includes(String(x.werte.inhalt ?? "trinkwasser"))) ?? alle.find((x) => x.art === "speicher" && WASSER.includes(String(x.werte.inhalt ?? "trinkwasser")));
   const laedt = (...arten: string[]) => (tank ? alle.find((x) => x.id !== t.id && arten.includes(x.art) && x.ziele.some((z) => z.zu === tank.id)) : undefined);
-  const solar = !!laedt("solarthermie") || (k.solar && !!tank), heizstab = !!laedt("heizstab") || (k.heizstab && !!tank);
+  const solar = !!laedt("solarthermie") || (k.solar && !!tank), heizstab = !!laedt("heizstab") || (k.heizstab && !!tank), stabHoehe = laedt("heizstab")?.werte.einbau;
 
   let tauscher: Tauscher[] = [];
   if (tank) {
@@ -124,7 +124,7 @@ export function wpBau(a: Anlage | null, wpId: string, k: Bekannt): WpBau {
   const raeume = weg.filter((x) => x.art === "raum"), amKreis = kreise.map((x) => wort(x.werte.uebergabe)).filter((x): x is string => !!x && x !== "?"), ueber = [...new Set(amKreis.length ? amKreis : raeume.flatMap((x) => (x.heizflaechen ?? []).map((h) => h.art as string)))], regel = [...kreise, ...raeume].map((x) => x.werte.raumregelung ?? x.werte.regelung);
   return {
     ...(solar && kreise.length && tank?.werte.inhalt === "kombi" ? { solarHeizt: true } : {}),
-    quelle: wort(t.werte.quelle), bauform: wort(t.werte.bauform), solar, heizstab, tank: !!tank || k.tank, tankArt: tank ? wort(tank.werte.inhalt) ?? "trinkwasser" : null,
+    quelle: wort(t.werte.quelle), bauform: wort(t.werte.bauform), solar, heizstab, ...(typeof stabHoehe === "number" ? { stabHoehe } : {}), tank: !!tank || k.tank, tankArt: tank ? wort(tank.werte.inhalt) ?? "trinkwasser" : null,
     tauscher: tank ? tauscher : k.tank ? ueblich(k.solar, k.kesselWw) : [],
     puffer: p ? { einbindung: (wort(p.werte.einbindung) ?? "parallel") as "parallel", liter: typeof p.werte.liter === "number" ? p.werte.liter : null } : null,
     uebergabe: ueber.length > 1 ? (ueber.includes("fussboden") && ueber.includes("heizkoerper") ? "gemischt" : ueber[0]) : ueber[0] ?? null,

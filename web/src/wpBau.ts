@@ -20,7 +20,7 @@ export interface WpBau {
   kessel?: KesselBau | null; // fehlt bei Wärmepumpen
   quelle: string | null; bauform: string | null;
   solarHeizt?: boolean; // Solarthermie am Kombispeicher, durch den auch der Rücklauf der Heizung läuft
-  solar: boolean; heizstab: boolean; tank: boolean; tankArt: string | null; tauscher: Tauscher[];
+  solar: boolean; heizstab: boolean; stabHoehe?: number; tank: boolean; tankArt: string | null; tauscher: Tauscher[]; // stabHoehe: 0 = Boden, 100 = Deckel
   puffer: { einbindung: "parallel" | "vorlauf" | "ruecklauf"; liter: number | null } | null;
   uebergabe: string | null; raumregelung: "keine" | "thermostat" | "einzelraum";
 }
@@ -106,4 +106,6 @@ export function raumAuswahl<T extends { ist: number | null }>(l: T[], platz: num
   return { drin: l.filter((x) => drin.has(x)), rest: l.filter((x) => !drin.has(x)) };
 }
 // Höhe der Anschlüsse eines Wärmetauschers im Speicher: Eintritt und Austritt.
+// Einbauhöhe in Prozent als Höhe in der Zeichnung des Speichers.
+export const stabVon = (pct: number): number => 456 - (Math.max(0, Math.min(100, pct)) / 100) * 196;
 export const WENDEL: Record<Lage, [number, number]> = { oben: [276, 340], mitte: [330, 394], unten: [384, 448], ganz: [276, 448] };

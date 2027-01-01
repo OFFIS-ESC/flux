@@ -13,6 +13,7 @@ import { getAllHueSubDevices } from "../hue.js";
 import { log } from "../logger.js";
 import { getLppControlConfig, regelLpp } from "../lppControl.js";
 import { ergaenze } from "../homeassistant/ergaenzung.js";
+import { fortlaufend } from "../zaehler.js";
 import { reconcileMqtt } from "../mqttClient.js";
 import { sendNtfy } from "../notify.js";
 import * as pvanlagen from "../pvanlagen.js";
@@ -41,6 +42,11 @@ async function pollSource(id: string): Promise<void> {
   try {
     const result = await readSource(src);
     if (src.connection === "homeassistant") ergaenze(src, sources, result.values);
+    // Nach einem Zählerwechsel läuft der Stand für alle Auswertungen ohne Sprung weiter.
+    if (src.role === "grid" || src.role === "grid42c") {
+      if (result.values.gridInTotal != null) result.values.gridInTotal = fortlaufend(src, "bezug", result.values.gridInTotal, true);
+      if (result.values.gridOutTotal != null) result.values.gridOutTotal = fortlaufend(src, "einspeisung", result.values.gridOutTotal, true);
+    }
     lastRead[id] = { values: result.values, display: result.display, modules: result.modules };
     recordSuccess(id);
     // Schaltbare Quellen: aktuellen Schaltzustand ermitteln und cachen. Die Poll-
@@ -175,7 +181,7 @@ async function pollSource(id: string): Promise<void> {
       // Meldet der Zähler oder der Kessel einen Zustand „Warmwasser“, gehört der Verbrauch dorthin.
       const ww = machtWarmwasser(result.display, lastRead[src.bsErzeuger ?? ""]?.display);
       if (z?.messung === "leistung") { if (wert) verarbeiteBrenner(z, wert.value, wert.unit, ww, Date.now(), brennerZustand(result.display)); }
-      else if (z && wert) verarbeiteBrennstoff(z, Number(wert.value), ww);
+      else if (z && wert) verarbeiteBrennstoff(z, z.messung === "zaehler" ? fortlaufend(src, "stand", Number(wert.value), false) : Number(wert.value), ww);
     }
     if (src.role === "waterTank") {
       const up = zahlMit(result.display, "oben");

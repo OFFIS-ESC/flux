@@ -33,7 +33,7 @@ export const darf = (stufe: Stufe, extra?: Extra, wer = ich): boolean => RANG[we
 // Seiten, die mehr als „Ansehen“ brauchen.
 const V: [Stufe] = ["verwalten"];
 const SEITEN: Record<string, [Stufe, Extra?]> = {
-  energysharing: V, "wp-steuerung": ["bedienen"], "waermepumpe-steuerung": ["bedienen"], kameras: ["ansehen", "kameras"], zugangskontrolle: V, smgw: V, energiekosten: V, wassertarif: V, brennstofftarif: V, einrichtung: V, anlage: V, quellen: V, senken: V, eebus: V, homeassistant: V,
+  energysharing: V, "wp-steuerung": ["bedienen"], "waermepumpe-steuerung": ["bedienen"], kameras: ["ansehen", "kameras"], zugangskontrolle: V, smgw: V, energiekosten: V, wassertarif: V, brennstofftarif: V, einrichtung: V, anlage: V, zaehler: V, quellen: V, senken: V, eebus: V, homeassistant: V,
   lastprofile: V, importexport: V, datenverwaltung: V, benachrichtigungen: V, automatisierung: V, debug: V, "hilfe-api": V, "hilfe-konfiguration": V,
 };
 // Darf der Nutzer diese Seite sehen?

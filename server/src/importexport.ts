@@ -26,6 +26,7 @@
 //   "sections": { "<bereich>": <daten>, ... }
 // }
 
+import * as zaehler from "./zaehler.js";
 import { uebernimmAlt } from "./zuordnung.js";
 import * as db from "./db.js";
 import { starteEingang } from "./homeassistant/eingang.js";
@@ -55,6 +56,7 @@ export const SECTIONS = [
   { key: "schnellstart", label: "Schnellstart-Kacheln (Kacheln & Ordner)" },
   { key: "anomalie", label: "Anomalie-Erkennung (Einstellungen)" },
   { key: "zugangskontrolle", label: "Zugangskontrolle (gültige Tags/PINs)" },
+  { key: "zaehler", label: "Zähler (Nummern, Ein- und Ausbau)" },
   { key: "ladeplaner", label: "Ladeplaner (Szenarien, Tarife & Aktionen)" },
   { key: "homeassistant", label: "Home Assistant (Verbindung)" },
   { key: "standort", label: "Standort (PV-Prognose und Wetter)" },
@@ -122,6 +124,7 @@ export function countSection(key: SectionKey): number {
     for (const v of Object.values(data)) if (v != null) n += 1;
     return n;
   }
+  if (key === "zaehler") return data.liste?.length ?? 0;
   if (key === "ladeplaner") {
     // Anzahl der gespeicherten Szenarien.
     const book = (data as any)?.ladeplanerConfig;
@@ -208,6 +211,7 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
     case "zugangskontrolle": {
       return { accessEntries: db.loadAccessEntries() };
     }
+    case "zaehler": return zaehler.sichern();
     case "ladeplaner": {
       const parse = (raw: string | undefined) => { if (!raw) return null; try { return JSON.parse(raw); } catch { return null; } };
       return { ladeplanerConfig: parse(db.getSettingRaw("ladeplanerConfig")), ladungUnterwegs: parse(db.getSettingRaw("ladungUnterwegs")) };
@@ -409,6 +413,7 @@ function applySection(
       }
       break;
     }
+    case "zaehler": zaehler.einlesen(data); break;
     case "ladeplaner": {
       // Ganze Ladeplaner-Konfiguration (Szenarien) ersetzen.
       if (data && typeof data === "object" && data.ladeplanerConfig != null) {

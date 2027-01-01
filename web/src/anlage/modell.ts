@@ -41,7 +41,7 @@ export const RAEUME = "raeume"; // Ziel „die Räume“, wenn einzelne Räume n
 // Ausgangspunkt für ein neues Haus.
 export const leereAnlage = (): Anlage => ({ version: 1, bestaetigt: false, gebaeude: {}, teile: [], verworfen: [] });
 
-export interface Feld { k: string; l: string; typ: "wahl" | "zahl" | "ja"; optionen?: Array<[string, string]>; einheit?: string; hinweis?: string; wichtig?: boolean; min?: number; wenn?: (w: Record<string, Wert>) => boolean }
+export interface Feld { k: string; l: string; typ: "wahl" | "zahl" | "ja"; optionen?: Array<[string, string]>; einheit?: string; hinweis?: string; wichtig?: boolean; geometrie?: boolean; min?: number; wenn?: (w: Record<string, Wert>) => boolean }
 export type Bereich = "Heizen" | "Warmwasser" | "Verteilung" | "Kühlen und Lüften" | "Strom" | "Laden" | "Wasser und Umgebung";
 interface Info { l: string; viele: string; bereich: Bereich; ziele: Array<Art | typeof RAEUME>; medium?: Medium; felder: Feld[] }
 export type Medium = "heizwasser" | "solar" | "trinkwasser" | "strom" | "luft";
@@ -49,7 +49,8 @@ export type Medium = "heizwasser" | "solar" | "trinkwasser" | "strom" | "luft";
 const wahl = (k: string, l: string, optionen: Array<[string, string]>, x: Partial<Feld> = {}): Feld => ({ k, l, typ: "wahl", optionen, ...x });
 const zahl = (k: string, l: string, einheit: string, x: Partial<Feld> = {}): Feld => ({ k, l, typ: "zahl", einheit, ...x });
 const ja = (k: string, l: string, x: Partial<Feld> = {}): Feld => ({ k, l, typ: "ja", ...x });
-const W = { wichtig: true }, HEIZT: Array<Art | typeof RAEUME> = ["speicher", "heizkreis"];
+// G: Maße des Speichers, alle Höhen in Prozent (0 = Boden, 100 = Deckel). Sie werden zusammen in einer Zeichnung abgefragt.
+const W = { wichtig: true }, G = { geometrie: true }, HEIZT: Array<Art | typeof RAEUME> = ["speicher", "heizkreis"];
 
 export const ARTEN: Record<Art, Info> = {
   waermepumpe: { l: "Wärmepumpe", viele: "Wärmepumpen", bereich: "Heizen", ziele: HEIZT, medium: "heizwasser", felder: [
@@ -63,7 +64,7 @@ export const ARTEN: Record<Art, Info> = {
   fernwaerme: { l: "Fernwärme", viele: "Fernwärmeanschlüsse", bereich: "Heizen", ziele: ["speicher", "heizkreis", "zapfstellen"], medium: "heizwasser", felder: [wahl("anschluss", "Anschluss", [["indirekt", "mit Wärmetauscher"], ["direkt", "direkt"]]), zahl("leistung", "Anschlussleistung", "kW")] },
   solarthermie: { l: "Solarthermie", viele: "Solarthermieanlagen", bereich: "Heizen", ziele: ["speicher"], medium: "solar", felder: [wahl("kollektor", "Kollektor", [["flach", "Flachkollektor"], ["roehre", "Röhrenkollektor"], ["pvt", "PVT, Strom und Wärme"]]), zahl("flaeche", "Kollektorfläche", "m²"), zahl("neigung", "Neigung", "°"), wahl("ausrichtung", "Ausrichtung", [["ost", "Osten"], ["suedost", "Südosten"], ["sued", "Süden"], ["suedwest", "Südwesten"], ["west", "Westen"], ["nord", "Norden"]])] },
   ofen: { l: "Ofen", viele: "Öfen", bereich: "Heizen", ziele: [RAEUME, "raum", "speicher"], medium: "heizwasser", felder: [wahl("brennstoff", "Brennstoff", [["scheitholz", "Scheitholz"], ["pellets", "Pellets"], ["kohle", "Kohle"], ["gas", "Gas"]]), ja("wasser", "Erwärmt auch Heizungswasser (Wassertasche)", W), zahl("leistung", "Leistung", "kW")] },
-  heizstab: { l: "Heizstab", viele: "Heizstäbe", bereich: "Warmwasser", ziele: HEIZT, medium: "strom", felder: [wahl("regelung", "Regelung", [["an_aus", "an und aus"], ["stufen", "in Stufen"], ["stufenlos", "stufenlos"]]), zahl("leistung", "Leistung", "kW"), ja("ueberschuss", "Nutzt PV-Überschuss")] },
+  heizstab: { l: "Heizstab", viele: "Heizstäbe", bereich: "Warmwasser", ziele: HEIZT, medium: "strom", felder: [wahl("regelung", "Regelung", [["an_aus", "an und aus"], ["stufen", "in Stufen"], ["stufenlos", "stufenlos"]]), zahl("leistung", "Leistung", "kW"), ja("ueberschuss", "Nutzt PV-Überschuss"), zahl("einbau", "Einbauhöhe im Speicher", "%", G)] },
   durchlauferhitzer: { l: "Durchlauferhitzer", viele: "Durchlauferhitzer", bereich: "Warmwasser", ziele: ["zapfstellen"], medium: "trinkwasser", felder: [wahl("energie", "Betrieben mit", [["elektronisch", "Strom, elektronisch geregelt"], ["hydraulisch", "Strom, hydraulisch geregelt"], ["gas", "Gas"]], W), zahl("leistung", "Leistung", "kW"), ja("vorgewaermt", "Für vorgewärmtes Wasser geeignet", { hinweis: "wichtig, wenn er hinter einem Speicher sitzt" })] },
   direktheizung: { l: "Elektrische Direktheizung", viele: "Elektrische Direktheizungen", bereich: "Heizen", ziele: [RAEUME, "raum"], medium: "luft", felder: [wahl("bauart", "Bauart", [["infrarot", "Infrarot"], ["konvektor", "Konvektor oder Heizlüfter"], ["nachtspeicher", "Nachtspeicher"], ["fussboden", "Elektrische Fußbodenheizung"]], W), zahl("leistung", "Leistung", "kW")] },
   klima: { l: "Klimaanlage", viele: "Klimaanlagen", bereich: "Kühlen und Lüften", ziele: [RAEUME, "raum"], medium: "luft", felder: [wahl("bauform", "Bauform", [["single", "Ein Innengerät (Single-Split)"], ["multi", "Mehrere Innengeräte (Multi-Split)"], ["mono", "Ohne Außengerät (Monoblock)"]]), zahl("innengeraete", "Innengeräte", "", { wenn: (w) => w.bauform === "multi" }), ja("heizt", "Wird auch zum Heizen benutzt", W), zahl("leistung", "Kälteleistung", "kW")] },
@@ -73,7 +74,7 @@ export const ARTEN: Record<Art, Info> = {
     wahl("inhalt", "Inhalt", [["trinkwasser", "Trinkwasser"], ["heizung", "Heizungswasser (Puffer)"], ["kombi", "beides (Kombispeicher)"], ["eis", "Eisspeicher"]], W),
     wahl("bereitung", "Warmwasser entsteht", [["tank", "in einem Tank im Speicher"], ["wellrohr", "in einem Edelstahlrohr im Speicher"]], { wenn: (w) => w.inhalt === "kombi" }),
     wahl("einbindung", "Einbindung in die Heizung", [["parallel", "trennt Erzeuger und Heizkreise (parallel, Weiche)"], ["vorlauf", "in Reihe im Vorlauf"], ["ruecklauf", "in Reihe im Rücklauf"]], { wenn: (w) => w.inhalt === "heizung" || w.inhalt === "kombi" }),
-    zahl("liter", "Volumen", "l", W), zahl("trinkwasserliter", "davon Trinkwasser", "l", { wenn: (w) => w.inhalt === "kombi" && w.bereitung === "tank" })] },
+    zahl("liter", "Volumen", "l", { ...W, ...G }), zahl("hoehe", "Höhe des Speichers", "cm", G), zahl("fuehlerOben", "Höhe des oberen Fühlers", "%", G), zahl("fuehlerUnten", "Höhe des unteren Fühlers", "%", G), zahl("bezug", "Wärme zählt ab", "°C", G), zahl("trinkwasserliter", "davon Trinkwasser", "l", { wenn: (w) => w.inhalt === "kombi" && w.bereitung === "tank" })] },
   heizkreis: { l: "Heizkreis", viele: "Heizkreise", bereich: "Verteilung", ziele: ["raum"], felder: [
     wahl("uebergabe", "Wärme kommt in den Raum über", [["fussboden", "Fußbodenheizung"], ["heizkoerper", "Heizkörper"], ["wand", "Wandheizung"], ["decke", "Deckenheizung"], ["konvektor", "Gebläsekonvektoren"], ["bauteil", "Betonkern"], ["gemischt", "Fußboden und Heizkörper"]], W),
     wahl("raumregelung", "Regelung je Raum", [["keine", "keine"], ["thermostat", "Thermostatköpfe ohne Daten"], ["einzelraum", "Einzelraumregelung mit Daten"]], W), wahl("mischer", "Temperatur", [["direkt", "wie vom Erzeuger (direkt)"], ["gemischt", "abgesenkt (mit Mischer)"]]),

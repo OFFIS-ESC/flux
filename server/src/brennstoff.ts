@@ -4,6 +4,7 @@
 // Brennstoffe und Fernwärme: Was wird verbraucht, was kostet es, wie viel ist noch da?
 // Gespeichert wird die gemessene Menge (m³, l, kg, kWh). In Energie und Euro rechnet FLUX erst beim Auswerten um, damit
 // ein nachgetragener Brennwert oder Preis auch rückwirkend stimmt. Die Strombilanz bleibt davon unberührt.
+import { ueberWechsel } from "./zaehler.js";
 import * as db from "./db.js";
 import { pickPeriode } from "./periods.js";
 import type { BrennstoffArt, SourceConfig, WwArt } from "./sources.js";
@@ -143,7 +144,7 @@ function ausLaufzeit(z: Zaehler, vonTs: string, bisTs: string, je: number): Arra
 // Warmwasser. Ohne Wetterdaten zählt jeder Tag gleich.
 const HEIZGRENZE = 15, SOCKEL_K = 1.5;
 function ausAblesungen(z: Zaehler, von: string, bis: string): Map<string, number> {
-  const a = db.getAblesungen(z.id), out = new Map<string, number>();
+  const a = BRENNSTOFFE[z.art].vertrag ? ueberWechsel(z.id, db.getAblesungen(z.id)) : db.getAblesungen(z.id), out = new Map<string, number>();
   for (let i = 1; i < a.length; i++) {
     const x = a[i - 1], y = a[i], tage = alleTage(x.tag, plusTage(y.tag, -1)), menge = z.src.bsArt && !BRENNSTOFFE[z.art].vertrag ? null : y.stand - x.stand;
     if (y.tag <= von || x.tag > bis || !tage.length) continue;

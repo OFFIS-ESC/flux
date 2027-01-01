@@ -6,6 +6,7 @@
 import { useState, type ReactNode } from "react";
 import { ANSCHLUSS, ARTEN, HOEHEN, KACHELN, RAEUME, SPEICHERBILDER, aendere, aktiv, anschlussName, anschlussPasst, brauchtAnschluss, felder, freieAnschluesse, gehoertZu, neueId, ohne, plus, setzeBild, teil, type Anlage, type Anschluss, type Bereich, type Feld as F, type Kachel, type SpeicherBild, type Status, type Teil, type Wert } from "./anlage/modell";
 import { PvStraenge } from "./AnlagePv";
+import { HeizstabHoehe, SpeicherGeometrie, stabLage } from "./AnlageSpeicher";
 import { Umschalter } from "./ui/Bausteine";
 import { DatumFeld, Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 
@@ -27,10 +28,10 @@ export function Angaben({ liste, werte, onChange }: { liste: F[]; werte: Record<
 // --- Was gibt es bei dir? ---
 const BEREICHE: Bereich[] = ["Heizen", "Warmwasser", "Kühlen und Lüften", "Strom", "Laden", "Wasser und Umgebung"];
 // Kacheln, um vorhandene Geräte anzukreuzen.
-export function Ankreuzen({ a, setze }: { a: Anlage; setze: Setze }) {
+export function Ankreuzen({ a, setze, bereiche = BEREICHE }: { a: Anlage; setze: Setze; bereiche?: Bereich[] }) {
   const l = aktiv(a), zahl = (k: Kachel) => l.filter((t) => gehoertZu(t, k));
   const weg = (k: Kachel) => { const t = zahl(k).at(-1); if (t && (!Object.keys(t.werte).some((f) => f !== Object.keys(k.werte ?? {})[0]) && !t.ziele.length && !t.quellen?.length || window.confirm(`„${t.name}“ mit allen Angaben entfernen?`))) setze((x) => ohne(x, t.id)); };
-  return (<>{BEREICHE.map((b) => <div key={b}><h4 className="ui-zwischentitel">{b}</h4><div className="an-kacheln" role="group" aria-label={b}>{KACHELN.filter((k) => k.bereich === b).map((k) => { const n = zahl(k).length; return (
+  return (<>{bereiche.map((b) => <div key={b}><h4 className="ui-zwischentitel">{b}</h4><div className="an-kacheln" role="group" aria-label={b}>{KACHELN.filter((k) => k.bereich === b).map((k) => { const n = zahl(k).length; return (
     <div key={k.v} className={`an-kachel${n ? " an" : ""}`}><button type="button" aria-pressed={n > 0} onClick={() => (n ? weg(k) : setze((x) => plus(x, k)))}>{k.l}</button>
       {n > 0 && <span className="an-anzahl"><button type="button" aria-label={`${k.l}: eins weniger`} onClick={() => weg(k)}>−</button><b>{n}</b><button type="button" aria-label={`${k.l}: eins mehr`} onClick={() => setze((x) => plus(x, k))}>+</button></span>}</div>); })}</div></div>)}</>);
 }
@@ -61,7 +62,8 @@ function SpeicherFormular({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze })
     <p className="ui-neben ui-abstand">Heizschlangen sind die Wärmetauscher im Speicher. Ihre Zahl steht auf dem Typenschild oder im Datenblatt (ein Wärmetauscher heißt monovalent, zwei heißen bivalent). Weißt du es nicht, lass die Frage offen.</p></>);
   return (<>
     <h4 className="ui-zwischentitel">Anschlüsse</h4>
-    {!l.length && <p className="ui-neben">Kein Anschluss eingetragen. Ein Heizstab braucht keinen.</p>}
+    {!l.length && <p className="ui-neben">Kein Anschluss eingetragen.</p>}
+    {aktiv(a).filter((x) => x.art === "heizstab" && x.ziele.some((z) => z.zu === t.id)).map((x) => <div key={x.id} className="ui-wahlzeile"><div>{x.name}<div className="ui-neben">eingebaut, {stabLage(x)}. Er sitzt in einer eigenen Öffnung und braucht hier keinen Anschluss.</div></div></div>)}
     {l.map((x) => <div key={x.id} className="ui-wahlzeile"><div className="ui-reihe"><select className="ui-auswahl" aria-label="Art des Anschlusses" value={x.typ} onChange={(e) => neu(l.map((y) => (y.id === x.id ? { ...y, typ: e.target.value as Anschluss["typ"] } : y)))}>{Object.entries(ANSCHLUSS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
       <select className="ui-auswahl" aria-label="Höhe im Speicher" value={x.hoehe ?? ""} onChange={(e) => neu(l.map((y) => { if (y.id !== x.id) return y; const { hoehe: _h, ...r } = y; return e.target.value ? { ...r, hoehe: e.target.value as Anschluss["hoehe"] } : r; }))}><option value="">Höhe unbekannt</option>{Object.entries(HOEHEN).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
       <div className="ui-reihe"><span className="ui-neben">{a.teile.filter((y) => y.ziele.some((z) => z.zu === t.id && z.anschluss === x.id)).map((y) => y.name).join(", ") || "frei"}</span><button type="button" className="ui-btn" onClick={() => neu(l.filter((y) => y.id !== x.id))}>Entfernen</button></div></div>)}
@@ -104,11 +106,13 @@ export function TeilFormular({ a, t, setze, quellen, onWeg, mitte }: { mitte?: R
   return (<div className="an-formular">
     <Formular><TextFeld label="Name" wert={t.name} hinweis="frei wählbar" onChange={(name) => set({ name })} /></Formular>
     <Umschalter label="Zustand" optionen={[{ v: "betrieb", l: "In Betrieb" }, { v: "geplant", l: "Geplant" }, { v: "stillgelegt", l: "Stillgelegt" }]} wert={t.status} onChange={(status: Status) => set({ status })} />
-    <Angaben liste={felder(t)} werte={t.werte} onChange={(werte) => set({ werte })} />
-    {t.art === "speicher" && <SpeicherFormular a={a} t={t} setze={setze} />}
+    <Angaben liste={felder(t).filter((f) => !f.geometrie)} werte={t.werte} onChange={(werte) => set({ werte })} />
+    {t.art === "speicher" && <><SpeicherGeometrie a={a} t={t} setze={setze} /><SpeicherFormular a={a} t={t} setze={setze} /></>}
     {t.art === "pv" && <PvStraenge t={t} setze={setze} />}
     {mitte}
     <Ziele a={a} t={t} setze={setze} />
+    {["netz", "zaehler", "wasser"].includes(t.art) && <p className="ui-neben">Zählernummer, Einbau und Zählerwechsel stehen unter <a href="#/zaehler">Zähler</a>.</p>}
+    {t.art === "heizstab" && <HeizstabHoehe a={a} t={t} setze={setze} />}
     {t.art === "raum" && <Beheizt a={a} t={t} setze={setze} />}
     {t.art === "zaehler" && <GezaehlteGeraete a={a} t={t} setze={setze} />}
     <details className="qu-mehr"><summary>Weitere Angaben</summary><Formular>

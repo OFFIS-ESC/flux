@@ -6,7 +6,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Server
 
-`server/src`, 102 Dateien
+`server/src`, 103 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -110,12 +110,13 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [wpkpi.ts](../server/src/wpkpi.ts) | Wärmepumpen-Kennzahlen (KPI). |
 | [wwBoost.ts](../server/src/wwBoost.ts) | Einmaliger Warmwasser-Boost: startet on-demand einen zusätzlichen Warmwasser-Zyklus mit wählbarer Zieltemperatur und schaltet die Wärmepumpe danach automatisch in den zuvor aktiven Betriebsmodus zurück. |
 | [wwkpi.ts](../server/src/wwkpi.ts) | Kennzahlen der Warmwassererzeugung: an wie vielen Tagen lief welcher Erzeuger, wie viel Strom brauchte er und wie viel Wärme lieferte er. Welche Erzeuger es gibt, steht in warmwasser.ts. |
+| [zaehler.ts](../server/src/zaehler.ts) | Zähler verwalten und Zählerwechsel überstehen. |
 | [zendure.ts](../server/src/zendure.ts) | Steuerung von Zendure-SolarFlow-Speichern über die lokale MQTT-Properties-API. |
 | [zuordnung.ts](../server/src/zuordnung.ts) | Zuordnung: Welcher Messwert ist was? |
 
 ## Server: Gebäude und Anlagen
 
-`server/src/anlage`, 14 Dateien
+`server/src/anlage`, 15 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -131,6 +132,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [pvStraenge.ts](../server/src/anlage/pvStraenge.ts) | PV-Anlagen stehen im Anlagenmodell. Ihre Modulstränge braucht die Ertragsprognose, deshalb liegen sie weiter dort (pvanlagen.ts), mit derselben Kennung wie bisher, damit gespeicherte Prognosen dazugehören. |
 | [sonne.ts](../server/src/anlage/sonne.ts) | Wie viel Wärme bringt die Sonne durch die Fenster? Aus der Globalstrahlung der Wetterstunden, dem Sonnenstand und der Richtung jedes Fensters. Reine Rechnung, ohne Datenbank und Netz. |
 | [speicher.ts](../server/src/anlage/speicher.ts) | Gespeichertes Anlagenmodell. Solange der Nutzer nichts bestätigt hat, gilt der Entwurf aus seinen Quellen. Was Auswertungen aus dem bestätigten Modell lesen, steht in stand.ts. |
+| [speicherGeometrie.ts](../server/src/anlage/speicherGeometrie.ts) | Maße des Speichers: Volumen und Höhe der Fühler. Abgefragt werden sie unter „Gebäude & Anlagen“, gerechnet wird mit ihnen bei der Quelle des Speichers (warmwasser.ts). Hat ein Speicher eine solche Quelle, gilt überall deren Stand. |
 | [stand.ts](../server/src/anlage/stand.ts) | Das gespeicherte Anlagenmodell und was Auswertungen daraus brauchen. Diese Datei hängt nur an der Datenbank, damit auch die Rechenteile sie lesen können. Gefragt wird das Modell erst, wenn der Nutzer es bestätigt hat. |
 | [wpBau.ts](../server/src/anlage/wpBau.ts) | Bauart rund um eine Wärmepumpe, einen Kessel, eine Fernwärmestation oder ein BHKW für das Detailbild, aus der bestätigten Anlage. Was dort nicht steht, bleibt `null`, die Oberfläche zeichnet dann den üblichen Fall. Gegenstück: web/src/wpBau.ts. |
 
@@ -197,7 +199,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Server: Schnittstellen
 
-`server/src/routen`, 22 Dateien
+`server/src/routen`, 23 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -223,10 +225,11 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [verbrauch.ts](../server/src/routen/verbrauch.ts) | Schnittstellen für den Verbrauch einzelner Geräte und Räume. |
 | [waerme.ts](../server/src/routen/waerme.ts) | Schnittstellen für Brennstoffe und Wärmebilanz. |
 | [waermepumpe.ts](../server/src/routen/waermepumpe.ts) | Schnittstellen für Wärmepumpe und Warmwasser. |
+| [zaehler.ts](../server/src/routen/zaehler.ts) | Schnittstellen zum Verwalten der Zähler und zum Eintragen eines Zählerwechsels. |
 
 ## Oberfläche
 
-`web/src`, 154 Dateien
+`web/src`, 156 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -235,9 +238,10 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [AnlageHaus.tsx](../web/src/AnlageHaus.tsx) | Das Gebäude selbst: Standort, Bauart und Größe. Steht in der Abfrage, auf der Übersicht und in Kurzform in den Ersten Schritten. |
 | [AnlageHuelle.tsx](../web/src/AnlageHuelle.tsx) | Gebäudehülle erfassen: Aufbauten für das ganze Haus und Außenflächen je Raum. Gerechnet wird damit auf der Seite „Heizlast“. |
 | [AnlageMesswerte.tsx](../web/src/AnlageMesswerte.tsx) | Quellen und aktuelle Werte für die Seite „Anlage“. |
-| [AnlagePage.tsx](../web/src/AnlagePage.tsx) | Wie ist das Haus gebaut, was steht darin, und wie ist es verbunden? Alles, was fest ist: Gebäude, Räume, Technik. Erst Haus und Räume, dann Geräte ankreuzen, dann Schritt für Schritt verbinden, am Ende bestätigen. Das Schema daneben wächst mit. |
+| [AnlagePage.tsx](../web/src/AnlagePage.tsx) | Wie ist das Haus gebaut, was steht darin, und wie ist es verbunden? Alles, was fest ist: Gebäude, Räume, Technik. Drei Bereiche, jeder mit eigener Übersicht und wenigen Schritten: das Gebäude, alles mit Wärme und Wasser, alles mit Strom. |
 | [AnlagePv.tsx](../web/src/AnlagePv.tsx) | Technische Daten der PV-Anlagen: Modulstränge mit Größe, Ausrichtung und Neigung. Daraus entsteht die Ertragsprognose. |
 | [AnlageRaeume.tsx](../web/src/AnlageRaeume.tsx) | Welche Räume werden beheizt oder gekühlt? Zur Wahl steht, was FLUX schon kennt: die eigene Raumliste und die Räume der Zentralen mit ihren Thermostaten und Fühlern. |
+| [AnlageSpeicher.tsx](../web/src/AnlageSpeicher.tsx) | Maße des Wärmespeichers: Volumen, Höhe der Fühler und Einbauhöhe des Heizstabs. Daraus folgt, wie viel Wärme im Speicher steckt und welchen Teil des Wassers der Heizstab erwärmt. |
 | [AnlageTeile.tsx](../web/src/AnlageTeile.tsx) | Eingaben zum Anlagenmodell: Ankreuzen, Bilder für den Speicher und das Formular eines Bausteins. |
 | [AnlagenSchema.tsx](../web/src/AnlagenSchema.tsx) | Zeichnet das Bild aus anlage/schema.ts. Ein Haus bekommt hier keine eigene Behandlung. |
 | [Anmeldung.tsx](../web/src/Anmeldung.tsx) | Zeigt die Oberfläche erst, wenn dieses Gerät angemeldet ist. Ist kein Passwort gesetzt, erscheint sie wie gewohnt sofort. Mit dem Startpasswort geht es erst weiter, wenn ein eigenes festgelegt ist. |
@@ -349,6 +353,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [WpSchema.tsx](../web/src/WpSchema.tsx) | Detailbild der Heizung: links die Wärmepumpe mit Wärmequelle und Kältekreis oder ein anderer Erzeuger (KesselBild.tsx), rechts Wasserkreis und Haus, für alle gleich. |
 | [WpSteuerungPage.tsx](../web/src/WpSteuerungPage.tsx) | Seite „Steuerung“: alle Einstellungen der Wärmepumpe über HeishaMon. |
 | [WpTagesverlaufPage.tsx](../web/src/WpTagesverlaufPage.tsx) | Seite „Tagesverlauf“ der Wärmepumpe: Messwerte eines Tages als Diagramme. |
+| [ZaehlerPage.tsx](../web/src/ZaehlerPage.tsx) | Seite „Zähler“: welcher Strom-, Gas- oder Wasserzähler wann eingebaut war, und der Wechsel zu einem Stichtag. |
 | [ZugangskontrollePage.tsx](../web/src/ZugangskontrollePage.tsx) | Seite „Zugangskontrolle“: Codes und Karten, und was sie auslösen. |
 | [ZugriffPage.tsx](../web/src/ZugriffPage.tsx) | Seite „Zugriffsschutz“: Anmeldung, Nutzer, angemeldete Geräte, Schlüssel und MQTT-Zugang. |
 | [anlageStand.tsx](../web/src/anlageStand.tsx) | Anlagenmodell laden und jede Änderung sofort speichern. |

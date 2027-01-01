@@ -23,7 +23,7 @@ export function HilfeKonzeptPage() {
         <p><strong>Regeln</strong> verbinden Bedingungen mit Aktionen, zum Beispiel: Heizstab ein, wenn genug PV-Überschuss da ist.</p>
       </div></Karte>
       <Karte titel="Die ersten Schritte"><div className="hi-text"><ol>
-        <li>Trage unter <a href="#/anlage">Gebäude & Anlagen</a> Haus, Standort und Räume ein und kreuze an, was es in deinem Haus gibt. Am Anfang bringen dich die <a href="#/einrichtung">Ersten Schritte</a> in wenigen Minuten ans Ziel.</li>
+        <li>Trage unter <a href="#/anlage">Gebäude & Anlagen</a> Haus, Standort und Räume ein und kreuze in den Bereichen „Wärme & Wasser“ und „Strom & E-Mobilität“ an, was es in deinem Haus gibt. Am Anfang bringen dich die <a href="#/einrichtung">Ersten Schritte</a> in wenigen Minuten ans Ziel.</li>
         <li>Klappe dort den Netzanschluss auf und lege seine Quelle an. Er liefert Leistung, Bezug und Einspeisung.</li>
         <li>Mach es bei PV-Anlagen, Speicher und Verbrauchern genauso. Prüfe auf der Seite <a href="#/status">Status</a>, ob alle antworten.</li>
         <li>Trage unter <a href="#/energiekosten">Stromtarif</a> deine Preise ein.</li>
@@ -199,7 +199,8 @@ export function HilfeAuswertungPage() {
         <p>In den Streudiagrammen sagt <strong>R²</strong>, wie stark ein Wert von der Temperatur abhängt. Die <strong>mittlere Abweichung</strong> sagt, wie dicht die Punkte an der Linie liegen.</p>
       </Thema>
       <Thema titel="Energie im Warmwasserspeicher" seite={["warmwasser", "Warmwasser"]}>
-        <p>FLUX schätzt die Energie, ohne andere Angabe gegenüber 20 °C, aus den Temperaturen oben und unten und nimmt dazwischen einen gleichmäßigen Verlauf an. Dafür braucht es den Inhalt des Speichers, einzutragen unter Quellen beim Warmwasserspeicher. Mit den Einbauhöhen der Fühler wird es genauer, mit nur einem Fühler gilt dessen Temperatur für den ganzen Speicher.</p>
+        <p>FLUX schätzt die Energie, ohne andere Angabe gegenüber 20 °C, aus den Temperaturen oben und unten und nimmt dazwischen einen gleichmäßigen Verlauf an. Dafür braucht es den Inhalt des Speichers, einzutragen unter <a href="#/anlage">Gebäude & Anlagen</a> beim Speicher. Mit den Einbauhöhen der Fühler wird es genauer, mit nur einem Fühler gilt dessen Temperatur für den ganzen Speicher.</p>
+        <p>Dort steht auch, wie hoch der Heizstab eingebaut ist. Er erwärmt nur das Wasser über sich, in der Mitte eingebaut also etwa die Hälfte. Einen eigenen Anschluss am Speicher braucht er nicht.</p>
         <p>Welche Geräte Warmwasser erzeugen, wählst du bei der jeweiligen Quelle im Abschnitt „Warmwasser“.</p>
         <p>Bei der Solarthermie schätzt FLUX die gewonnene Wärme, wenn es keinen Wärmemengenzähler gibt. Läuft die Solarpumpe, stammt der Zuwachs der gespeicherten Wärme von der Sonne, dazu kommt der Wärmeverlust des Speichers. Wird gleichzeitig gezapft oder heizt ein anderes Gerät mit, gilt der Mittelwert der Viertelstunden davor und danach. Je genauer Inhalt und Fühlerhöhen eingetragen sind, desto besser passt die Schätzung.</p>
       </Thema>
@@ -227,6 +228,11 @@ export function HilfeAuswertungPage() {
       </Thema>
       <Thema titel="Energy Sharing" seite={["energysharing", "Energy Sharing"]}>
         <p>Bei der Verteilung <strong>nach Verbrauch</strong> bekommt jeder Abnehmer so viel, wie sein Verbrauch in der Viertelstunde ausmacht. Bei <strong>festen Anteilen</strong> bleibt der Schlüssel immer gleich.</p>
+      </Thema>
+      <Thema titel="Zähler gewechselt" seite={["zaehler", "Zähler"]}>
+        <p>Strom-, Gas- und Wasserzähler werden alle paar Jahre getauscht, der neue beginnt meist bei 0. Trage den Wechsel mit Stichtag, Endstand des alten und Anfangsstand des neuen Zählers ein. FLUX zählt dann ohne Lücke weiter.</p>
+        <p>Am besten geschieht das am Tag des Wechsels. Springt der Stand am Netzanschluss ohne Eintrag, wertet FLUX das nicht als Verbrauch und meldet eine Störung. Was zwischen der letzten Messung und dem Wechsel verbraucht wurde, fehlt dann.</p>
+        <p>Auf derselben Seite stehen Zählernummer, Messstellenbetreiber, Einbau und Ausbau, auch von früheren Zählern.</p>
       </Thema>
       <Thema titel="Wasser" seite={["wasserverbrauch", "Wasserverbrauch"]}>
         <p>Der Verbrauch ist die Differenz der Zählerstände. Unplausible Sprünge, etwa nach einem Zählerwechsel, lässt FLUX weg. In den Kosten ist der Grundpreis anteilig enthalten.</p>

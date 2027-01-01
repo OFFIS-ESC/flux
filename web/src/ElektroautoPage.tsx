@@ -118,26 +118,14 @@ function LadehistorieBlock() {
     return [...proJahr.keys()].sort().map((y) => ({ label: String(y), sonne: proJahr.get(y)!.sonne, netz: proJahr.get(y)!.netz, extern: proJahr.get(y)!.extern }));
   }, [sessions, extern, ebene, jahr, monat]);
 
-  // Einzelsitzungen des gewählten Monats (evcc + extern, für die Tabelle).
-  const monatsSessions = useMemo(() => {
-    return sessions.filter((s) => { const d = new Date(s.created); return d.getFullYear() === jahr && d.getMonth() === monat; })
-      .sort((a, b) => a.created.localeCompare(b.created));
-  }, [sessions, jahr, monat]);
-  const monatsExtern = useMemo(() => {
-    return extern.filter((e) => { const d = new Date(`${e.datum}T12:00`); return d.getFullYear() === jahr && d.getMonth() === monat; })
-      .sort((a, b) => a.datum.localeCompare(b.datum));
-  }, [extern, jahr, monat]);
-
-  // Summen der beiden Tabellen. Unterwegs gibt es weder Dauer noch Sonnenanteil.
-  const summe = useMemo(() => {
-    let kwh = 0, sonne = 0, kosten = 0, dauer = 0;
-    for (const s of monatsSessions) { kwh += s.chargedEnergy; sonne += sonneKwh(s); kosten += s.price ?? 0; dauer += s.chargeDurationS ?? 0; }
-    return { kwh, kosten, dauer, sonneAnteil: kwh > 0 ? (sonne / kwh) * 100 : 0 };
-  }, [monatsSessions]);
-  const summeUnterwegs = { kwh: monatsExtern.reduce((s, e) => s + e.kwh, 0), kosten: monatsExtern.reduce((s, e) => s + (e.kosten ?? 0), 0) };
-
-  const fmtDauer = (s?: number) => { if (!s || s <= 0) return "–"; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h > 0 ? `${h}:${String(m).padStart(2, "0")} h` : `${m} min`; };
-  const fmtZeit = (iso: string) => { try { return new Date(iso).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch { return iso; } };
+  // Alle Ladevorgänge des Zeitraums in einer Liste, nach Zeit. Unterwegs ist nur der Tag bekannt, sie stehen am Ende des Tages.
+  const liste = useMemo((): Ladung[] => {
+    const passt = (iso: string) => { const d = new Date(iso); return ebene === "gesamt" || (d.getFullYear() === jahr && (ebene === "jahr" || d.getMonth() === monat)); };
+    return [
+      ...sessions.filter((s) => passt(s.created)).map((s): Ladung => ({ ort: "zuhause", zeit: s.created, sort: new Date(s.created).getTime(), kwh: s.chargedEnergy, sonne: s.solarPercentage, kosten: s.price, dauer: s.chargeDurationS, leistungW: s.avgPowerW })),
+      ...extern.filter((e) => passt(`${e.datum}T12:00`)).map((e): Ladung => ({ ort: "unterwegs", zeit: e.datum, sort: new Date(`${e.datum}T23:59:59`).getTime(), kwh: e.kwh, kosten: e.kosten ?? undefined, eintrag: e })),
+    ].sort((x, y) => x.sort - y.sort);
+  }, [sessions, extern, ebene, jahr, monat]);
 
   if (laden) return <Karte titel="Ladevorgänge"><div className="ui-leer">Daten werden geladen …</div></Karte>;
 
@@ -170,50 +158,43 @@ function LadehistorieBlock() {
 
       {fehler && <Hinweisbox>Die Ladevorgänge zu Hause fehlen gerade: {fehler}</Hinweisbox>}
 
-      {/* Monat: alle einzelnen Ladevorgänge */}
-      {ebene === "monat" && <>
-        {monatsSessions.length === 0 ? !fehler && <p className="ui-neben">Zu Hause gab es in diesem Monat keine Ladevorgänge.</p> : <>
-          <h4 className="ui-zwischentitel">Zu Hause</h4>
-          <div className="ui-tabrahmen">
-            <table className="ui-tab">
-              <thead><tr><th scope="col">Beginn</th><th scope="col">Geladen</th><th scope="col">Sonne</th><th scope="col">Kosten</th><th scope="col">Dauer</th><th scope="col">Leistung im Mittel</th></tr></thead>
-              <tbody>
-                {monatsSessions.map((s, i) => (
-                  <tr key={i}>
-                    <th scope="row">{fmtZeit(s.created)}</th><td>{nf(s.chargedEnergy, 1)} kWh</td><td>{s.solarPercentage != null ? `${Math.round(s.solarPercentage)} %` : "–"}</td>
-                    <td>{s.price != null ? `${nf(s.price, 2)} €` : "–"}</td><td>{fmtDauer(s.chargeDurationS)}</td><td>{s.avgPowerW != null ? `${nf(s.avgPowerW / 1000, 1)} kW` : "–"}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot><tr><th scope="row">{anzahlText(monatsSessions.length)}</th><td>{nf(summe.kwh, 1)} kWh</td><td>{Math.round(summe.sonneAnteil)} %</td><td>{summe.kosten > 0 ? `${nf(summe.kosten, 2)} €` : "–"}</td><td>{fmtDauer(summe.dauer)}</td><td></td></tr></tfoot>
-            </table>
-          </div>
-        </>}
-        <h4 className="ui-zwischentitel">Unterwegs</h4>
-        {monatsExtern.length === 0 ? <p className="ui-neben">In diesem Monat ist nichts eingetragen.</p> : (
-          <div className="ui-tabrahmen">
-            <table className="ui-tab">
-              <thead><tr><th scope="col">Tag</th><th scope="col">Geladen</th><th scope="col">Kosten</th></tr></thead>
-              <tbody>
-                {monatsExtern.map((e, i) => (
-                  <tr key={e.id ?? `p${i}`}>
-                    <th scope="row" style={{ whiteSpace: "normal" }}><span className="ui-punkt" style={{ background: LADE_FARBEN.unterwegs }} />{new Date(`${e.datum}T12:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" })}, {e.id && darf("verwalten") ? <button type="button" className="ui-link" aria-label={`${e.anbieter} bearbeiten`} onClick={() => setForm(e)}>{e.anbieter}</button> : e.anbieter}</th>
-                    <td>{nf(e.kwh, 1)} kWh</td><td>{e.kosten != null ? `${nf(e.kosten, 2)} €` : "–"}{(e.guthaben ?? 0) > 0.005 && <div className="ui-neben">+ {nf(e.guthaben!, 2)} €<br />Guthaben</div>}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot><tr><th scope="row">{anzahlText(monatsExtern.length)}</th><td>{nf(summeUnterwegs.kwh, 1)} kWh</td><td>{nf(summeUnterwegs.kosten, 2)} €</td></tr></tfoot>
-            </table>
-          </div>
-        )}
-        <p className="ui-neben zg-link">Was du im <a href="#/ladeplaner">Ladeplaner</a> als geladen einträgst, erscheint hier von selbst. Dort änderst du es auch.</p>
-        <Nur ab="verwalten"><button type="button" className="ui-btn" onClick={() => setForm({ datum: ym === isoLokal().slice(0, 7) ? isoLokal() : `${ym}-01`, anbieter: "", kwh: 0, kosten: null })}>Ladevorgang eintragen</button></Nur>
-      </>}
+      <LadungenTabelle key={ebene} liste={liste} offen={ebene === "monat"} zeitraum={zeitraumText} bearbeite={setForm} />
+      <p className="ui-neben zg-link">Was du im <a href="#/ladeplaner">Ladeplaner</a> als geladen einträgst, erscheint hier von selbst. Dort änderst du es auch.</p>
+      <Nur ab="verwalten"><button type="button" className="ui-btn" onClick={() => setForm({ datum: ebene !== "monat" || ym === isoLokal().slice(0, 7) ? isoLokal() : `${ym}-01`, anbieter: "", kwh: 0, kosten: null })}>Ladevorgang eintragen</button></Nur>
       {form && createPortal(<UnterwegsDialog start={form} zu={() => setForm(null)} fertig={(datum) => { setForm(null); if (datum) setYm(datum.slice(0, 7)); void ladeExtern(); }} />, document.querySelector(".content") ?? document.body)}
     </Karte>
   );
 }
 const anzahlText = (n: number) => (n === 1 ? "1 Ladevorgang" : `${n} Ladevorgänge`);
+const fmtDauer = (s?: number) => { if (!s || s <= 0) return "–"; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h > 0 ? `${h}:${String(m).padStart(2, "0")} h` : `${m} min`; };
+const fmtZeit = (iso: string) => { try { return new Date(iso).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch { return iso; } };
+// Ein Ladevorgang, gleich wo. Was unterwegs nicht bekannt ist (Sonne, Dauer, Leistung), bleibt leer.
+type Ort = "zuhause" | "unterwegs";
+interface Ladung { ort: Ort; zeit: string; sort: number; kwh: number; sonne?: number; kosten?: number; dauer?: number; leistungW?: number; eintrag?: Unterwegs }
+const ORTE: Array<[Ort, string, string]> = [["zuhause", "Zu Hause", LADE_FARBEN.netz], ["unterwegs", "Unterwegs", LADE_FARBEN.unterwegs]];
+
+// Alle Ladevorgänge in einer Tabelle. Beide Orte lassen sich ausblenden, die Gesamtsumme folgt dem, was zu sehen ist.
+function LadungenTabelle({ liste, offen, zeitraum, bearbeite }: { liste: Ladung[]; offen: boolean; zeitraum: string; bearbeite: (e: Unterwegs) => void }) {
+  const [aus, toggle] = useAusblenden(), [einzeln, setEinzeln] = useState(offen);
+  if (!liste.length) return <p className="ui-neben ui-abstand">Keine Ladevorgänge, {zeitraum}.</p>;
+  const summe = (l: Ladung[]) => { const mitSonne = l.filter((x) => x.sonne != null), k = mitSonne.reduce((s, x) => s + x.kwh, 0); return { n: l.length, kwh: l.reduce((s, x) => s + x.kwh, 0), sonne: k > 0 ? mitSonne.reduce((s, x) => s + x.kwh * x.sonne!, 0) / k : null, kosten: l.some((x) => x.kosten != null) ? l.reduce((s, x) => s + (x.kosten ?? 0), 0) : null, dauer: l.reduce((s, x) => s + (x.dauer ?? 0), 0) }; };
+  const da = ORTE.filter(([o]) => liste.some((x) => x.ort === o)), sichtbar = liste.filter((x) => !aus.has(x.ort)), zeigt = da.filter(([o]) => !aus.has(o)), euro = (v: number | null | undefined) => (v != null ? `${nf(v, 2)} €` : "–"), mitHaus = zeigt.some(([o]) => o === "zuhause");
+  const fuss = (titel: string, l: Ladung[], farbe?: string, nurOrt?: boolean) => { const s = summe(l); return <tr key={titel}><th scope="row">{farbe && <span className="ui-punkt" style={{ background: dfarbe(farbe) }} />}{titel}</th><td className="ea-ort">{anzahlText(s.n)}</td><td>{nf(s.kwh, 1)} kWh</td>{mitHaus && <td>{nurOrt && s.sonne != null ? `${Math.round(s.sonne)} %` : ""}</td>}<td>{euro(s.kosten)}</td>{mitHaus && <><td>{nurOrt && s.dauer > 0 ? fmtDauer(s.dauer) : ""}</td><td></td></>}</tr>; };
+  return (<div className="ui-abstand">
+    <h4 className="ui-zwischentitel">Alle Ladevorgänge, {zeitraum}</h4>
+    {da.length > 1 && <Legende aus={aus} onToggle={(o) => toggle(o)} eintraege={da.map(([o, l, farbe]) => { const s = summe(liste.filter((x) => x.ort === o)); return { id: o, label: l, farbe, wert: `${nf(s.kwh, 1)} kWh` }; })} />}
+    {!sichtbar.length ? <p className="ui-neben">Beide Ladeorte sind ausgeblendet.</p> : <div className="ui-tabrahmen"><table className="ui-tab ui-tab-umbruch">
+      <thead><tr><th scope="col">Beginn</th><th scope="col" className="ea-ort">Ort</th><th scope="col">Geladen</th>{mitHaus && <th scope="col">Sonne</th>}<th scope="col">Kosten</th>{mitHaus && <><th scope="col">Dauer</th><th scope="col">Leistung im Mittel</th></>}</tr></thead>
+      {einzeln && <tbody>{sichtbar.map((x, i) => { const e = x.eintrag; return (
+        <tr key={e?.id ?? `${x.ort}${i}`}><th scope="row">{e ? new Date(`${x.zeit}T12:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" }) : fmtZeit(x.zeit)}</th>
+          <td className="ea-ort"><span className="ui-punkt" style={{ background: dfarbe(ORTE.find(([o]) => o === x.ort)![2]) }} />{!e ? "Zu Hause" : e.id && darf("verwalten") ? <button type="button" className="ui-link" aria-label={`${e.anbieter} bearbeiten`} onClick={() => bearbeite(e)}>{e.anbieter}</button> : e.anbieter}</td>
+          <td>{nf(x.kwh, 1)} kWh</td>{mitHaus && <td>{x.sonne != null ? `${Math.round(x.sonne)} %` : "–"}</td>}<td>{euro(x.kosten)}{(e?.guthaben ?? 0) > 0.005 && <div className="ui-neben">+ {nf(e!.guthaben!, 2)} €<br />Guthaben</div>}</td>
+          {mitHaus && <><td>{fmtDauer(x.dauer)}</td><td>{x.leistungW != null ? `${nf(x.leistungW / 1000, 1)} kW` : "–"}</td></>}</tr>); })}</tbody>}
+      <tfoot>{zeigt.length > 1 && zeigt.map(([o, l, farbe]) => fuss(l, liste.filter((x) => x.ort === o), farbe, true))}{fuss(zeigt.length > 1 ? "Gesamt" : zeigt[0][1], sichtbar, zeigt.length > 1 ? undefined : zeigt[0][2], zeigt.length === 1)}</tfoot>
+    </table></div>}
+    {!offen && sichtbar.length > 0 && <button type="button" className="ui-btn ui-abstand" onClick={() => setEinzeln(!einzeln)}>{einzeln ? "Nur Summen zeigen" : "Einzelne Ladevorgänge zeigen"}</button>}
+  </div>);
+}
 
 // Ladevorgang unterwegs von Hand eintragen, ändern oder löschen.
 function UnterwegsDialog({ start, zu, fertig }: { start: Unterwegs; zu: () => void; fertig: (datum?: string) => void }) {

@@ -21,6 +21,10 @@ export function umwelt(t: Teil, alle: Teil[]): string[] {
   const q = AUS_UMWELT[String(t.werte.quelle ?? "")]; if (!q) return [];
   return q === "abluft" && alle.some((x) => x.art === "lueftung" && x.ziele.some((z) => z.zu === t.id)) ? [] : [q]; // die Abluft kommt schon von der Lüftungsanlage
 }
+// Einbauhöhe in Prozent als Wort.
+export const lageVon = (pct: number): string => (pct < 34 ? "unten" : pct <= 66 ? "Mitte" : "oben");
+// Solange es nur Trinkwasser gibt, ist vom Warmwasserspeicher die Rede, mit Puffer oder Kombispeicher vom Wärmespeicher.
+export const speicherName = (a: Anlage): string => { const l = aktiv(a).filter((t) => t.art === "speicher" || t.art === "frischwasser"); return l.length && l.every((t) => t.art === "speicher" && t.werte.inhalt === "trinkwasser") ? "Warmwasserspeicher" : "Wärmespeicher"; };
 type K = Omit<Knoten, "x" | "y" | "w" | "h" | "spalte"> & { stufe: number };
 type L = Omit<Kante, "d">;
 
@@ -56,7 +60,7 @@ export function waermeBild(a: Anlage): Bild {
       if (s?.art === "speicher") {
         const p = (k.find((x) => x.id === zu)!.ports ??= []);
         const x = brauchtAnschluss(t, s) && s.anschluesse?.find((y) => y.id === z.anschluss);
-        port = x ? x.id : `p_${ich}`; if (!p.some((y) => y.id === port)) p.push({ id: port, l: x ? anschlussName(s, x.id) : !brauchtAnschluss(t, s) ? t.art === "heizstab" ? "Heizstab" : "eingebaut" : !s.anschluesse ? "Anschluss offen" : freieAnschluesse(a, t, s).length ? "Anschluss wählen" : "Anschluss fehlt", art: x || !brauchtAnschluss(t, s) ? "belegt" : s.anschluesse && !freieAnschluesse(a, t, s).length ? "fehlt" : "frei" });
+        port = x ? x.id : `p_${ich}`; if (!p.some((y) => y.id === port)) p.push({ id: port, l: x ? anschlussName(s, x.id) : !brauchtAnschluss(t, s) ? t.art === "heizstab" ? `Heizstab${typeof t.werte.einbau === "number" ? `, ${lageVon(t.werte.einbau)}` : ""}` : "eingebaut" : !s.anschluesse ? "Anschluss offen" : freieAnschluesse(a, t, s).length ? "Anschluss wählen" : "Anschluss fehlt", art: x || !brauchtAnschluss(t, s) ? "belegt" : s.anschluesse && !freieAnschluesse(a, t, s).length ? "fehlt" : "frei" });
       }
       verbinde(ich, zu, farbe, plan || s?.status === "geplant", port);
     }
@@ -68,7 +72,7 @@ export function waermeBild(a: Anlage): Bild {
   const zapf = da.filter((t) => t.art === "zapfstellen"), kalt = zapf.length ? l.filter((t) => t.art === "wasser") : [];
   for (const t of kalt) { k.push(knoten(t.id, [t], 0)); for (const z of zapf) verbinde(t.id, wer.get(z.id)!, "wasser", t.status === "geplant" || z.status === "geplant"); }
   if (e.some((x) => x.zu === RAEUME)) k.push({ id: RAEUME, titel: raeume.length && !einzeln ? `${raeume.length} Räume` : "Räume", unter: da.some((t) => t.werte.raumregelung === "einzelraum") ? "einzeln geregelt" : "", stufe: 4, geplant: false });
-  return ordne(k, e, [kalt.length ? "Energie und Wasser" : "Energie", "Erzeuger", "Speicher", "Verteilung", "Nutzung"]);
+  return ordne(k, e, [kalt.length ? "Energie und Wasser" : "Energie", "Wärmeerzeuger", speicherName(a), "Verteilung", "Nutzung"]);
 }
 
 // Strom: links Netz und Erzeugung, dann alle Speicher, das Hausnetz und rechts die Verbraucher. Wie ein Speicher angeschlossen
@@ -103,7 +107,7 @@ export function stromBild(a: Anlage): Bild {
     else if (t.art !== "fahrzeug") verbinde(HAUS, ich, plan, t.art === "wallbox" && t.werte.bidirektional === true);
     else if (!gespeist("wallbox")) verbinde(HAUS, ich, plan);
   }
-  const hat = (...x: Art[]) => da.some((t) => x.includes(t.art)), b = ordne(k, e, ["Netz und Erzeugung", hat("wechselrichter") ? "Umwandlung und Speicher" : "Speicher", "Haus", "", "Verbrauch", "Fahrzeug"]);
+  const hat = (...x: Art[]) => da.some((t) => x.includes(t.art)), b = ordne(k, e, ["Netz und Erzeugung", hat("wechselrichter") ? "Wechselrichter und Batterie" : "Batteriespeicher", "Haus", "", "Verbrauch", "Fahrzeug"]);
   if (!messen.length) return b;
   // Vom Gateway zur Steuerbox und weiter zu dem, der die Leistung verteilt. Was sie begrenzt, trägt eine Marke.
   const mk: K[] = [], me: L[] = [], daten = (von: string, zu: string, plan: boolean) => me.push({ von, zu, farbe: "daten", geplant: plan });

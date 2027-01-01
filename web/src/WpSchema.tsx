@@ -11,7 +11,7 @@ import type { Messwert, Raum } from "./gasheizungModell";
 import { DirektReihe, HausExtras } from "./HausExtras";
 import { KesselBild, ROHRWEG, type KesselDaten } from "./KesselBild";
 import { ROHR_FARBEN } from "./ui/farben";
-import { NAME, QUELLE, STOFF, UEBERGABE, WENDEL, mass, plaetze, raumAuswahl, raumRaster, zapfDle, type Tauscher, type WpBau } from "./wpBau";
+import { NAME, QUELLE, STOFF, UEBERGABE, WENDEL, mass, plaetze, raumAuswahl, raumRaster, stabVon, zapfDle, type Tauscher, type WpBau } from "./wpBau";
 
 export interface Werte {
   aussen: number | null; vorlauf: number | null; ruecklauf: number | null; vorlaufZiel: number | null;
@@ -183,7 +183,7 @@ export function WpSchema({ w, bau, ww, raeume, erreichbar = true, bild, kessel: 
   const wpT = bau.tauscher.find((x) => x.von === "wp"), solT = bau.solar ? bau.tauscher.find((x) => x.von === "solar" && !(x.lage === "ganz" && bau.heizstab)) ?? { lage: "unten" as const, typ: "wendel" as const, von: "solar" as const } : null, kesT = bau.tauscher.find((x) => x.von === "kessel");
   const mitWp = tank && !!wpT, [wA, wE] = WENDEL[wpT?.lage ?? "oben"], [sA, sE] = WENDEL[solT?.lage ?? "unten"], wendel = (von: number, bis: number, rechts: boolean) => { const n = bis - von > 100 ? 8 : 4, s = (bis - von) / n; return `M${rechts ? 1178 : 1100},${von} ` + Array.from({ length: n }, (_, i) => `L${(i % 2 === 0) !== rechts ? 1178 : 1100},${von + s * (i + 1)}`).join(" "); };
   const wo = (x: Tauscher) => (x.lage === "ganz" ? "" : ` ${x.lage === "mitte" ? "Mitte" : x.lage}`), NAME_T = { wendel: "WT", direkt: "Anschluss", schicht: "Schichtlader", extern: "Ext. WT" };
-  const stabY = !solT && bau.tauscher.some((x) => x.lage === "ganz" || x.lage === "mitte") ? 258 : 362;
+  const stabY = bau.stabHoehe != null ? Math.round(stabVon(bau.stabHoehe)) : !solT && bau.tauscher.some((x) => x.lage === "ganz" || x.lage === "mitte") ? 258 : 362;
   // Puffer: im Rücklauf liegend, im Vorlauf oder als Trennung stehend
   const puf = bau.puffer, liegt = puf?.einbindung === "ruecklauf", steht = puf && !liegt, trennt = puf?.einbindung === "parallel";
   const strom = drin ? 528 : 548, fx = trennt ? 744 : 716, fb = (tank ? 916 : kombi || zapf ? 1040 : 1180) - fx, hk = Math.floor(fb / 62), kreisName = UEBERGABE[bau.uebergabe ?? "fussboden"];

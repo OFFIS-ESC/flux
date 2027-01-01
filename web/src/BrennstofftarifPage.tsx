@@ -14,7 +14,7 @@ import { sende } from "./wpSteuerung";
 
 export interface BrennstoffStand {
   arten: Record<string, { label: string; einheit: string; vertrag: boolean }>;
-  zaehler: Array<{ id: string; label: string; art: string; einheit: string; messung: string; geschaetzt: boolean; stand: { stand: number; ts: number } | null; ablesungen: Array<{ tag: string; stand: number }>; kwhJe: number }>;
+  zaehler: Array<{ id: string; label: string; art: string; einheit: string; messung: string; geschaetzt: boolean; stand: { stand: number; ts: number } | null; ablesungen: Array<{ tag: string; stand: number; laufend: number }>; kwhJe: number }>;
   lieferungen: Array<{ id: number; art: string; tag: string; menge: number; betrag: number }>;
   vorrat: Array<{ art: string; label: string; einheit: string; menge: number; geschaetzt: boolean; jeTag: number | null; reichweiteTage: number | null; euroJe: number | null; verlauf: Array<{ tag: string; menge: number; geliefert: number }> }>;
 }
@@ -74,9 +74,10 @@ function Ablesungen({ z, zaehlt, schicke }: { z: BrennstoffStand["zaehler"][numb
     <Karte titel={`Ablesungen ${z.label}`} info={<p>Zwischen zwei Ablesungen verteilt FLUX den Verbrauch nach der Außentemperatur auf die Tage. Diese Werte sind geschätzt. Nach der letzten Ablesung erscheint noch kein Verbrauch.{!zaehlt && " Kommt am selben Tag eine Lieferung, gilt der Füllstand davor."}</p>}>
       <Formular><DatumFeld label="Datum" wert={tag} onChange={setTag} /><ZahlFeld label={zaehlt ? "Zählerstand" : "Füllstand"} einheit={z.einheit} min={0} wert={stand} onChange={setStand} /></Formular>
       <div className="ui-reihe" style={{ marginTop: 10 }}><button type="button" className="ui-btn haupt" disabled={!tag || stand === ""} onClick={async () => { if (await schicke("api/brennstoff/ablesung", { source: z.id, tag, stand }, "Ablesung eingetragen.")) setStand(""); }}>Ablesung eintragen</button></div>
+      <p className="ui-neben" style={{ marginTop: 8 }}>Neuer Zähler? Trage erst den <a href="#/zaehler">Zählerwechsel</a> ein, dann die Ablesung.</p>
       {l.length === 1 && <p className="ui-neben" style={{ marginTop: 8 }}>Mit der nächsten Ablesung kann FLUX den Verbrauch berechnen.</p>}
       {l.length > 0 && <div className="ui-tabrahmen" style={{ marginTop: 12 }}><table className="ui-tab"><thead><tr><th scope="col">Datum</th><th scope="col">Stand</th>{zaehlt && <th scope="col">Verbrauch seit davor</th>}<th scope="col" style={{ position: "relative" }}><span className="ui-versteckt">Löschen</span></th></tr></thead>
-        <tbody>{l.map((x, i) => <tr key={x.tag}><th scope="row">{datum(x.tag)}</th><td>{nf(x.stand, zaehlt ? 2 : 0)} {z.einheit}</td>{zaehlt && <td>{l[i + 1] ? `${nf(x.stand - l[i + 1].stand, 1)} ${z.einheit}` : "–"}</td>}<td><button type="button" className="ui-btn gefahr nur-symbol" aria-label={`Ablesung vom ${datum(x.tag)} löschen`} onClick={() => { if (window.confirm(`Ablesung vom ${datum(x.tag)} löschen?`)) void schicke("api/brennstoff/ablesung/loeschen", { source: z.id, tag: x.tag }, "Ablesung gelöscht."); }}><Symbol name="schliessen" groesse={16} /></button></td></tr>)}</tbody></table></div>}
+        <tbody>{l.map((x, i) => <tr key={x.tag}><th scope="row">{datum(x.tag)}</th><td>{nf(x.stand, zaehlt ? 2 : 0)} {z.einheit}</td>{zaehlt && <td>{l[i + 1] ? `${nf(x.laufend - l[i + 1].laufend, 1)} ${z.einheit}` : "–"}</td>}<td><button type="button" className="ui-btn gefahr nur-symbol" aria-label={`Ablesung vom ${datum(x.tag)} löschen`} onClick={() => { if (window.confirm(`Ablesung vom ${datum(x.tag)} löschen?`)) void schicke("api/brennstoff/ablesung/loeschen", { source: z.id, tag: x.tag }, "Ablesung gelöscht."); }}><Symbol name="schliessen" groesse={16} /></button></td></tr>)}</tbody></table></div>}
     </Karte>
   );
 }

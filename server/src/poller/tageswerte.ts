@@ -21,6 +21,7 @@ import {
   vsBattOutAcKey, vsPvDcKey, vsPvKey, vsReanchored,
 } from "./viertelstunden.js";
 import { verarbeiteWasserstand } from "./wasser.js";
+import { fortlaufend } from "../zaehler.js";
 import { day, live, now, settings, sourceEnabled, sources } from "./zustand.js";
 
 // Anker-Key für die Tagesdifferenz einer Quelle (energyTotal-Metrik).
@@ -699,7 +700,7 @@ function aggregate(): void {
         // buchen. Feldwert kann "512.3020" (AI-on-the-Edge main.value) sein.
         const standM3 = zahlMit(read.display, "haupt") ?? NaN;
         if (isFinite(standM3) && standM3 > 0) {
-          verarbeiteWasserstand(standM3);
+          verarbeiteWasserstand(standM3, fortlaufend(src, "stand", standM3, false));
         }
         break;
       }

@@ -46,6 +46,7 @@ import { BrennstofftarifPage } from "./BrennstofftarifPage";
 import { WaermeKnoten } from "./WaermeKnoten";
 import { WaermebilanzPage } from "./WaermebilanzPage";
 import { WassertarifPage } from "./WassertarifPage";
+import { ZaehlerPage } from "./ZaehlerPage";
 import { WasserverbrauchPage } from "./WasserverbrauchPage";
 import { StromverbrauchPage } from "./StromverbrauchPage";
 import { StromerzeugungPage } from "./StromerzeugungPage";
@@ -136,6 +137,7 @@ function Oberflaeche() {
         {route === "status" && <StatusPage state={state} />}
         {route === "waermebilanz" && <WaermebilanzPage />}
         {route === "brennstofftarif" && <BrennstofftarifPage />}
+        {route === "zaehler" && <ZaehlerPage />}
         {route === "wassertarif" && <WassertarifPage />}
         {route === "energiekosten" && <SettingsPage state={state} />}
         {route === "einrichtung" && <EinrichtungPage navigate={navigate} />}

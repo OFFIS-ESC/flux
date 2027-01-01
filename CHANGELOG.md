@@ -2,6 +2,16 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v819
+
+- Gebäude & Anlagen: Die Seite ist in drei Bereiche geteilt: „Gebäude“, „Wärme & Wasser“ mit dem Wärmeschema und „Strom & E-Mobilität“ mit dem Stromschema. Jeder hat eine eigene Übersicht und höchstens sechs Schritte. Aus dem Schritt „Strom“ sind Netz und Zähler, Stromerzeugung, Batteriespeicher und E-Mobilität geworden
+- Gebäude & Anlagen: „Erzeuger“ heißt „Wärmeerzeuger“. „Speicher“ heißt „Warmwasserspeicher“, mit Puffer oder Kombispeicher „Wärmespeicher“, und auf der Stromseite „Batteriespeicher“
+- Warmwasserspeicher: Volumen, Höhe der Fühler und Einbauhöhe des Heizstabs stehen mit einer Zeichnung beim Speicher, in cm oder Prozent. FLUX zeigt, wie viel Wasser der Heizstab erwärmt. Bisher standen die Maße nur bei der Quelle, beide Stellen zeigen jetzt denselben Stand
+- Heizstab: Schema und Liveansicht zeigen ihn auf seiner Einbauhöhe. Einen eigenen Anschluss am Speicher braucht er nicht
+- Zähler (neu unter Einstellungen): Strom-, Gas- und Wasserzähler mit Nummer, Messstellenbetreiber, Einbau und Ausbau. Nach einem Zählerwechsel trägst du Stichtag, Endstand und Anfangsstand ein, FLUX zählt ohne Lücke weiter. Springt der Stand am Netzanschluss ohne Eintrag, zählt das nicht als Verbrauch und FLUX meldet es
+- Elektroauto: Alle Ladevorgänge stehen in einer Tabelle mit gemeinsamer Summe. Zu Hause und unterwegs lassen sich einzeln abwählen und haben eigene Summen
+- Erste Schritte: Die Gerätefrage entfällt, vom Haus fragt FLUX dort nur noch das Nötigste. Geräte kreuzt du unter „Gebäude & Anlagen“ an
+
 ## v818
 
 - Dokumentation für Entwickler: Architektur und Datenfluss, Anleitungen zum Erweitern, Verzeichnis aller Quelldateien, Datenbank und Schnittstellen. Die drei Verzeichnisse entstehen aus dem Code, ein Test hält sie aktuell

@@ -105,7 +105,7 @@ eingreifen und benachrichtigen:
   sichtbar.
 - **Warmwasserspeicher** – eine eigene Rolle erfasst die Speichertemperaturen
   (ein oder zwei Fühler) und zeigt sie auf der Übersicht. Aus dem Inhalt in Litern
-  berechnet FLUX die gespeicherte Wärme.
+  berechnet FLUX die gespeicherte Wärme, mit den Einbauhöhen der Fühler genauer.
 - **Warmwassererzeuger** – bei jedem Verbraucher legst du im Abschnitt „Warmwasser“ fest,
   ob er Warmwasser erzeugt und ab welcher Leistung er läuft: Wärmepumpe, Heizstab,
   Solarthermie, Gas, Öl, Fernwärme oder etwas anderes. Die gelieferte Wärme kennt FLUX
@@ -202,8 +202,8 @@ Die gesamte Einrichtung geschieht über die Oberfläche unter **Einstellungen**:
 
 Dafür gibt es zwei Wege, die in dieselben Daten schreiben. Doppelt einzutragen ist nichts:
 
-- **Erste Schritte** bringt FLUX zum Laufen, in sieben kurzen Schritten: Passwort, Haus (Standort, Art, Baujahr, Fläche), Geräte ankreuzen, Stromzähler,
-  PV-Anlage, Heizung, Stromtarif. Was es im Haus nicht gibt, wird übersprungen.
+- **Erste Schritte** bringt FLUX zum Laufen, in sechs kurzen Schritten: Passwort, Haus (Standort, Art, Baujahr, Fläche), Stromzähler,
+  PV-Anlage, Heizung, Stromtarif. Jeder Schritt lässt sich überspringen. Aus „Gebäude & Anlagen“ kommt hier nur das Nötigste zum Gebäude vor.
 - **Gebäude & Anlagen** beschreibt das Haus genau: Räume, Grundriss, Dämmung und wie die Technik verbunden ist. „Haus genauer beschreiben“ am Ende der Ersten Schritte
   führt dorthin, wo noch etwas fehlt. Schritte, in denen alles beantwortet ist, tragen einen Haken.
 
@@ -599,14 +599,20 @@ sondern in die Quellen-Konfiguration.
 ### Anlage erfassen
 
 Unter **Einstellungen → Gebäude & Anlagen** steht alles, was fest gebaut oder geplant ist: das Haus, seine Räume und die
-Technik darin mit ihren Verbindungen, unabhängig davon, ob FLUX sie messen kann. Daraus zeichnet FLUX je ein Schema für Wärme und Strom.
+Technik darin mit ihren Verbindungen, unabhängig davon, ob FLUX sie messen kann. Die Seite hat drei Bereiche, bestätigt wird alles zusammen:
+
+| Bereich | Schritte | Schema |
+| --- | --- | --- |
+| Gebäude | Haus, Räume, Grundriss | |
+| Wärme & Wasser | Geräte, Wärmeerzeuger, Warmwasserspeicher, Verteilung, Lüftung, Wasser | Wärmeschema |
+| Strom & E-Mobilität | Geräte, Netz und Zähler, Stromerzeugung, Batteriespeicher, E-Mobilität, Prüfen | Stromschema |
 
 - **Neue Installation:** Zuerst kreuzt du an, was es gibt. Bis dahin sind neue Quellen und die Übernahme aus Home
   Assistant gesperrt. Das Ankreuzen genügt, alles Weitere kannst du später ergänzen.
 - **Bestehende Installation:** FLUX schlägt einen Entwurf vor, abgeleitet aus Rollen, Gerätetypen und Einstellungen der
   Quellen, nie aus Namen. Er gilt erst, wenn du ihn bestätigst. Nicht wissen kann FLUX zum Beispiel, welche
   Wärmetauscher der Speicher hat und wie viele Heizkreise es gibt. Kommen später Quellen hinzu, fragt die Seite nach.
-- **Abfrage:** Haus, Räume, Grundriss, Geräte, Erzeuger, Speicher, Verteilung, Lüftung, Strom, Wasser, Prüfen. Jede Änderung ist sofort
+- **Abfrage:** Jeder Bereich hat eine Übersicht und eine Abfrage Schritt für Schritt. Schritte ohne passendes Gerät entfallen. Jede Änderung ist sofort
   gespeichert. Mit „weiß ich nicht“ bleibt eine Frage auf der Liste der offenen Angaben.
 - **Haus:** Standort, Gebäudeart, Baujahr, Bauweise, Geschosse, Fläche, Drehung, Normaußentemperatur und die Aufbauten der Gebäudehülle. Der Standort gilt
   für Wetter, Sonnenstand, Ertragsprognose und Heizlast.
@@ -620,6 +626,10 @@ Technik darin mit ihren Verbindungen, unabhängig davon, ob FLUX sie messen kann
 - **Heizkörper nach Maß:** Fehlt das Datenblatt, wähle Bauart und Typ und trage die Maße ein. FLUX schlägt dann die Normwärmeleistung vor. Grundlage sind
   übliche Werte nach EN 442 für Plattenheizkörper, eine Näherung für Gliederheizkörper nach DIN 4703 (Abweichung bis 10 %) und rund 870 W je m² Ansichtsfläche
   bei Badheizkörpern. Einzelne Marken weichen davon ab.
+- **Maße des Speichers:** Volumen, Höhe der beiden Fühler und Einbauhöhe des Heizstabs. Ist die Höhe des Speichers eingetragen, gibst du alles in cm ein, sonst in
+  Prozent (0 ist der Boden, 100 der Deckel). Daraus berechnet FLUX die Wärme im Speicher. Ein Heizstab erwärmt nur das Wasser über sich, in der Mitte eingebaut
+  also etwa die Hälfte. Er sitzt in einer eigenen Öffnung, unter *Anschlüsse* trägst du für ihn nichts ein. Volumen und Fühlerhöhen sind dieselben Angaben wie bei
+  der Quelle des Speichers.
 - **Verbindungen** legst du ausdrücklich fest: wohin ein Gerät liefert, über welchen Anschluss des Speichers, und wer bei
   mehreren Erzeugern zuerst kommt.
 - **Smart Meter Gateway und Steuerbox** sind eigene Bausteine beim Strom. Du gibst an, welche Zähler das Gateway ausliest,
@@ -847,6 +857,18 @@ Heizkörper und in anderen Geräten vor.
 Scheitholz und 3,4 kWh für Hackschnitzel mit etwa 30 % Wasser. Beide Werte und der Nutzungsgrad sind Annahmen und lassen
 sich bei der Quelle ändern. Der CO₂-Wert von 27 g/kWh stammt aus dem Infoblatt CO2-Faktoren des BAFA und enthält nicht
 das CO₂, das beim Verbrennen des Holzes selbst entsteht.
+
+### Zähler verwalten und wechseln
+
+Unter **Einstellungen → Zähler** stehen alle Strom-, Gas- und Wasserzähler, die FLUX liest, mit Zählernummer, Messstellenbetreiber, Einbau und Ausbau. Weitere
+Zähler ohne Messwerte kannst du zur Übersicht anlegen.
+
+Wird ein Zähler getauscht, trägst du unter „Zähler gewechselt“ den Stichtag, den Endstand des alten und den Anfangsstand des neuen ein. FLUX zählt dann ohne Lücke
+weiter, auch wenn der neue bei 0 beginnt.
+
+- Trage den Wechsel möglichst am selben Tag ein. Dann zählt auch der Verbrauch zwischen der letzten Messung und dem Ausbau mit.
+- Springt der Stand am Netzanschluss ohne Eintrag, hält FLUX den Wert zwei Minuten zurück, übernimmt ihn dann ohne Verbrauch und meldet es als Störung.
+- Ein nachträglicher Eintrag ändert bereits gespeicherte Messwerte nicht. Bei Ablesungen von Hand gilt er rückwirkend.
 
 ### Wärmeschema und Stromschema
 

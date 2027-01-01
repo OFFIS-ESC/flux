@@ -6,6 +6,7 @@ import { Router } from "express";
 import { BRENNSTOFFE, bestandVerlauf, brennstoffZaehler, kwhJe, neuRechnen, plusTage, preisVerlauf, tagIso, tageZwischen, vertragAm, vorraete } from "../brennstoff.js";
 import * as db from "../db.js";
 import type { BrennstoffArt } from "../sources.js";
+import { ueberWechsel } from "../zaehler.js";
 import { energiekosten, vergleichNeu, verlauf, waermebilanz } from "../waermebilanz.js";
 
 export const router = Router();
@@ -34,7 +35,7 @@ router.get("/api/brennstoff/tag", (req, res) => {
 router.get("/api/brennstoff", (_req, res) => {
   const z = brennstoffZaehler(), v = vorraete(z), heute = tagIso(new Date());
   res.json({ ok: true, arten: BRENNSTOFFE,
-    zaehler: z.map((x) => ({ id: x.id, label: x.label, art: x.art, einheit: x.einheit, messung: x.messung, geschaetzt: x.geschaetzt, stand: db.getBrennstoffStand(x.id), ablesungen: x.messung === "hand" ? db.getAblesungen(x.id) : [], kwhJe: kwhJe(x, vertragAm(x.art, heute)) })),
+    zaehler: z.map((x) => ({ id: x.id, label: x.label, art: x.art, einheit: x.einheit, messung: x.messung, geschaetzt: x.geschaetzt, stand: db.getBrennstoffStand(x.id), ablesungen: x.messung === "hand" ? ((l) => { const f = BRENNSTOFFE[x.art].vertrag ? new Map(ueberWechsel(x.id, l).map((y) => [y.tag, y.stand])) : null; return l.map((y) => ({ ...y, laufend: f?.get(y.tag) ?? y.stand })); })(db.getAblesungen(x.id)) : [], kwhJe: kwhJe(x, vertragAm(x.art, heute)) })),
     lieferungen: db.getLieferungen(), vorrat: v.map((x) => ({ ...x, verlauf: bestandVerlauf(x, plusTage(heute, -364), z), preise: preisVerlauf(x.art, z) })) });
 });
 router.post("/api/brennstoff/ablesung", (req, res) => {
@@ -42,7 +43,7 @@ router.post("/api/brennstoff/ablesung", (req, res) => {
   if (!z) return res.status(400).json({ ok: false, error: "Diesen Zähler gibt es nicht, oder er wird nicht von Hand abgelesen." });
   if (!istTag(tag) || tag > tagIso(new Date())) return res.status(400).json({ ok: false, error: "Gib ein Datum an, das nicht in der Zukunft liegt." });
   if (stand == null || stand < 0) return res.status(400).json({ ok: false, error: "Gib den Stand als Zahl an." });
-  if (BRENNSTOFFE[z.art].vertrag) { const a = db.getAblesungen(z.id).filter((x) => x.tag !== tag), vor = a.filter((x) => x.tag < tag).pop(), nach = a.find((x) => x.tag > tag); if ((vor && vor.stand > stand) || (nach && nach.stand < stand)) return res.status(400).json({ ok: false, error: "Der Stand passt nicht zu den Ablesungen davor und danach. Ein Zähler läuft nur vorwärts." }); }
+  if (BRENNSTOFFE[z.art].vertrag) { const a = ueberWechsel(z.id, [...db.getAblesungen(z.id).filter((x) => x.tag !== tag), { tag, stand }]), i = a.findIndex((x) => x.tag === tag); if ((i > 0 && a[i - 1].stand > a[i].stand) || (a[i + 1] && a[i + 1].stand < a[i].stand)) return res.status(400).json({ ok: false, error: "Der Stand passt nicht zu den Ablesungen davor und danach. Ein Zähler läuft nur vorwärts. Wurde er gewechselt, trage das zuerst unter Zähler ein." }); }
   db.saveAblesung(z.id, tag, stand); geaendert(); res.json({ ok: true });
 });
 router.post("/api/brennstoff/ablesung/loeschen", (req, res) => { const ok = db.deleteAblesung(String(req.body?.source ?? ""), String(req.body?.tag ?? "")); geaendert(); res.status(ok ? 200 : 404).json(ok ? { ok } : { ok, error: "Diese Ablesung gibt es nicht." }); });

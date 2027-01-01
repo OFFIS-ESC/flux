@@ -20,8 +20,9 @@ let lastGespeicherterWasserStand: number | null = (() => {
 })();
 
 // Verarbeitet einen neuen Zählerstand: Differenz zum letzten Stand als Liter in
-// die aktuelle Viertelstunde buchen und den Stand protokollieren.
-export function verarbeiteWasserstand(standM3: number): void {
+// die aktuelle Viertelstunde buchen und den Stand protokollieren. `laufend` ist derselbe Stand,
+// über Zählerwechsel hinweg weitergezählt (zaehler.ts).
+export function verarbeiteWasserstand(standM3: number, laufend = standM3): void {
   // Zählerstand nur speichern, wenn er sich gegenüber dem zuletzt gespeicherten
   // Wert geändert hat. Der Wasserzähler bewegt sich nur bei tatsächlichem
   // Verbrauch; ein unveränderter Stand muss nicht bei jedem Poll erneut in die
@@ -32,11 +33,11 @@ export function verarbeiteWasserstand(standM3: number): void {
     lastGespeicherterWasserStand = standM3;
   }
   if (lastWasserStand == null) {
-    lastWasserStand = standM3;
+    lastWasserStand = laufend;
     return;
   }
-  const deltaM3 = standM3 - lastWasserStand;
-  lastWasserStand = standM3;
+  const deltaM3 = laufend - lastWasserStand;
+  lastWasserStand = laufend;
   // Nur plausible positive Differenzen buchen (Zählerrücksprung/Fehler ignorieren).
   if (deltaM3 <= 0 || deltaM3 > 5) return; // >5 m³ in einem Intervall = unplausibel
   const liter = deltaM3 * 1000;
