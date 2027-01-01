@@ -113,6 +113,8 @@ export function wandModell(a: Pick<Anlage, "gebaeude" | "plan" | "teile">): Wand
   if (!alle.length) return null;
   const { stoecke } = dachHoehen(alle, von), dach = dachVon(a, stoecke);
   if (!dach.sicherForm || !dach.schraeg || dach.hinweise.some((h) => h.art === "angenommen")) return null; // ohne bekannte Dachangaben wird nichts abgeschnitten
+  // Ohne Dachgeschoss ist die Traufe nur bekannt, wenn Kniestock oder Wandhöhen eingetragen sind. Eine angenommene Traufe kürzt keine Wand.
+  if (!dach.dg && dach.top.traufe == null && zahl(a.gebaeude.kniestock, -200, 400) == null) return null;
   const kalt = new Set(teile.filter((t) => t.werte.unbeheizt === true).map((t) => t.id)), stuecke = new Map<string, WandStueck[]>();
   for (const st of stoecke) for (const w of wandTeile(st.raeume, kalt)) {
     if (w.art === "innen") continue;
@@ -123,12 +125,12 @@ export function wandModell(a: Pick<Anlage, "gebaeude" | "plan" | "teile">): Wand
   return { dach, stuecke, drehung: zahl(a.gebaeude.drehung, -360, 360) ?? 0 };
 }
 
-// Bruttofläche einer Außenwand aus dem Modell; null, wenn keine passende Wand im Plan steht.
+// Bruttofläche einer Außenwand, die das Dach abschneidet. null, wenn keine passende Wand im Plan steht oder das Dach sie nicht berührt. Dann gilt Länge mal Höhe.
 export function wandM2(modell: WandModell | null, t: Teil, f: Pick<Flaeche, "art" | "grenzt" | "laenge" | "m2" | "hoehe" | "richtung" | "azimut">, h: number): number | null {
   if (!modell || f.art !== "wand" || f.grenzt !== "aussen" || f.laenge == null || f.m2 != null || f.hoehe != null) return null;
   const stuecke = modell.stuecke.get(t.id); if (!stuecke?.length) return null;
   const kandidaten: number[] = []; if (typeof f.azimut === "number") kandidaten.push(f.azimut); if (f.richtung) { const i = RICHTUNGEN.findIndex(([r]) => r === f.richtung); if (i >= 0) { kandidaten.push(i * 45, i * 45 + modell.drehung); } }
   const passend = kandidaten.map((az) => stuecke.filter((s) => s.art === "aussen" && winkelAb(s.azimut, az) <= 30)).find((l) => l.length); if (!passend) return null;
   const oben = h, l = passend.reduce((q, s) => q + s.l, 0), flaeche = passend.reduce((q, s) => q + modell.dach.wandFlaeche(s.von, s.bis, s.z, s.z + oben), 0);
-  return f.laenge * Math.min(oben, l ? flaeche / l : 0);
+  return l && flaeche < l * oben - 0.005 ? Math.round(((f.laenge * flaeche) / l) * 100) / 100 : null;
 }

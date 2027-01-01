@@ -2,6 +2,12 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v827
+
+- 3D-Modell: Krüppelwalmdach als neue Dachform, mit einstellbarer Höhe des kleinen Walms am Giebel
+- 3D-Modell: Den Kniestock gibst du jetzt auch ohne gezeichnetes Dachgeschoss an. Ein negativer Wert lässt das Dach bis in das Geschoss darunter reichen. Wände und Decken enden dann an der Dachfläche, Anbauten daneben behalten ihre Höhe
+- Heizlast: Wo das Dach Außenwände abschneidet, zählt nur die Wandfläche unter der Schräge. 3D-Modell, Gebäudehülle und Heizlast verwenden dieselben Flächen. Fehlen Angaben zum Dach, kürzt FLUX keine Wand
+
 ## v826
 
 - Erste Schritte, Vorschau der Heizung: Sie startet mit der Heizung, die du gerade angelegt hast. Bisher erschien eine Wärmepumpe, solange unter „Gebäude & Anlagen“ noch keine Heizung stand
@@ -11,8 +17,6 @@ Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
 ## v825
 
-- 3D-Modell: Krüppelwalmdach als Dachform. Der Kniestock gilt auch ohne gezeichnetes Dachgeschoss und darf negativ sein, sodass das Dach bis in die Geschosse darunter reicht; Wände und Decken werden daran abgeschnitten, Anbauten daneben bleiben unberührt
-- Heizlast: Außenwände werden anhand des Dachmodells auf die tatsächliche Höhe unter der Schräge gekürzt und gehen so in Transmission, Wärmebrücken und Hüllfläche ein. 3D-Modell und Gebäudehülle zeigen dieselben Flächen
 - Saugroboter mit Valetudo (neu): FLUX bindet Roboter mit der freien Software Valetudo direkt im Heimnetz an, gleich welcher Marke. In der Quelle „Saugroboter“ wählst du dafür „Valetudo“ und trägst die Adresse ein
 - Saugroboter: Geräte verschiedener Hersteller teilen sich eine Seite mit Karten, Aufträgen, Wochenplan, Kacheln und Statistik. Ein Auftrag kann Räume mehrerer Roboter enthalten, jeder bekommt seinen Teil. FLUX bietet nur an, was die Roboter können
 - Eigene Kacheln je Nutzer: Jeder stellt sich die Gesamtansicht über „Anpassen“ selbst zusammen, auch wer nur ansehen darf. Die bisherigen Kacheln bleiben als Vorlage für alle, die nichts ändern

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { heizflaechen } from "../src/anlage/heizflaechen.js";
 import { heizlast, luftwechsel } from "../src/anlage/heizlast.js";
+import { wandModell } from "../src/anlage/dach.js";
 import { bruttoM2, liesFlaechen, nettoM2, vorlage } from "../src/anlage/huelle.js";
 import { lesAnlage } from "../src/anlage/modell.js";
 import { aussenFuerHeizlast } from "../src/anlage/normaussen.js";
@@ -89,4 +90,12 @@ test("Heizlast: Das Dach schneidet die Außenwände aus dem Grundriss ab", () =>
   nah(wand(mitHoehe), 0.2 * 18, 0.05); // eingetragene Höhe geht vor
   const mitM2 = bau(); mitM2.teile[0].flaechen = [{ id: "w0", art: "wand", grenzt: "aussen", richtung: "n", laenge: 10, m2: 7, aufbau: "w" }];
   nah(wand(mitM2), 0.2 * 7, 0.05); // eingetragene Fläche geht vor
+});
+test("Heizlast: Berührt das Dach keine Wand oder ist die Traufe nur angenommen, bleibt es bei Länge mal Höhe", () => {
+  const q = (b: number, h: number) => [[0, 0], [b, 0], [b, h], [0, h]], bau = (kniestock?: number) => les({
+    version: 1, bestaetigt: 1, gebaeude: { baujahr: 2015, standard: "effizienz", n50: 1.4, dachform: "sattel", dachneigung: 25, dachrichtung: "s", ...(kniestock != null ? { kniestock } : {}) }, verworfen: [], aufbauten: [{ id: "w", art: "wand", name: "Wand", u: 0.2 }],
+    plan: { nord: 0, wand: 40, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "r", punkte: q(3.78, 3.76) }] }] },
+    teile: [{ id: "r", art: "raum", name: "Zimmer", status: "betrieb", werte: { nutzung: "wohnen", flaeche: 14.2, hoehe: 2.5, geschoss: "eg" }, flaechen: [["s", 3.78], ["o", 3.77]].map(([richtung, laenge], i) => ({ id: `w${i}`, art: "wand", grenzt: "aussen", richtung, laenge, aufbau: "w" })) }] });
+  assert.equal(wandModell(bau()), null); assert.ok(wandModell(bau(0)));
+  assert.equal(heizlast(bau(0), -10).watt, heizlast(bau(), -10).watt); assert.ok(heizlast(bau(-150), -10).watt! < heizlast(bau(), -10).watt!);
 });

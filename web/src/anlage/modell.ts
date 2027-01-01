@@ -142,7 +142,7 @@ export const GEBAEUDE: Feld[] = [
   // Form des Daches für das 3D-Modell. Abgefragt wird sie dort.
   wahl("dachform", "Dachform", [["flach", "Flachdach"], ["pult", "Pultdach (eine schräge Fläche)"], ["sattel", "Satteldach (zwei Flächen)"], ["walm", "Walm- oder Zeltdach (vier Flächen)"], ["kruppelwalm", "Krüppelwalmdach (Satteldach mit kleinem Walm am Giebel)"]]), zahl("dachneigung", "Dachneigung", "°", { hinweis: "steht im Bauplan, üblich sind 25 bis 45, beim Pultdach 5 bis 15" }),
   wahl("dachrichtung", "Das Dach fällt ab nach", [["n", "Norden"], ["no", "Nordosten"], ["o", "Osten"], ["so", "Südosten"], ["s", "Süden"], ["sw", "Südwesten"], ["w", "Westen"], ["nw", "Nordwesten"]], { hinweis: "beim Satteldach genügt eine der beiden Seiten" }),
-  zahl("kniestock", "Kniestock", "cm", { min: -200, hinweis: "Höhe der Außenwand bis zur Traufe; negativ, wenn die Traufe unter der Decke des Geschosses darunter liegt" }), zahl("krueppelhoehe", "Höhe des Krüppelwalms", "cm", { hinweis: "am Giebel von der Traufe bis zum kleinen Walm" }), zahl("dachueberstand", "Dachüberstand", "cm")];
+  zahl("kniestock", "Kniestock", "cm", { min: -200, hinweis: "Höhe der Außenwand bis zur Traufe. Negativ, wenn das Dach in das Geschoss darunter reicht" }), zahl("krueppelhoehe", "Höhe des Krüppelwalms", "cm", { hinweis: "am Giebel von der Traufe bis zum kleinen Walm" }), zahl("dachueberstand", "Dachüberstand", "cm")];
 export const AUSWEIS = ["ausweis", "nutzflaeche", "endenergie", "ht"];
 export const DACH = ["dachform", "dachneigung", "dachrichtung", "kniestock", "krueppelhoehe", "dachueberstand"];
 export const HOEHEN: Record<string, string> = { unten: "unten", mitte: "Mitte", oben: "oben" };
