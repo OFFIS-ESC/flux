@@ -6,7 +6,7 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import * as A from "../src/anlage/modell.js";
-import { anlagenBau, extras, kesselBau, ohneZentrale, unpassend, wpBau } from "../src/anlage/wpBau.js";
+import { anlagenBau, extras, kesselBau, ohneZentrale, quellenBau, unpassend, wpBau } from "../src/anlage/wpBau.js";
 import { mass, plaetze, raumAuswahl, raumRaster, stimmig, variante, VOLL, zapfDle, type Extra } from "../../web/src/wpBau.js";
 import { pvFarben } from "../../web/src/ui/pvFarben.js";
 const db = await import("../src/db.js"), P = await import("../src/poller.js"), { wertAusZuordnung } = await import("../src/routen/waermepumpe.js"), { mitBild } = await import("../src/wpGeraet.js");
@@ -90,6 +90,12 @@ test("Vorschau im Assistenten: aus Angekreuztem ohne Verbindungen", () => {
   const b = anlagenBau(an(t("k", "kessel", { brennstoff: "pellets" }), t("ww", "speicher", { inhalt: "trinkwasser" }), t("so", "solarthermie"), t("hk", "heizkreis", { uebergabe: "heizkoerper" }), t("kl", "klima")))!;
   assert.deepEqual([b.kessel!.art, b.tank, b.solar, b.uebergabe, b.extras!.map((e) => e.art)], ["pellets", true, true, "heizkoerper", ["klima"]]); assert.deepEqual(b.tauscher.map((x) => [x.lage, x.von]), [["oben", "wp"], ["unten", "solar"]]);
   assert.equal(anlagenBau(an(t("kl", "klima")))!.ohne, true); assert.equal(anlagenBau(an(t("pv", "pv"))), null); assert.deepEqual(anlagenBau(an(t("a", "waermepumpe"), t("b", "waermepumpe")))!.unpassend, ["2 Wärmepumpen"]);
+});
+test("Vorschau im Assistenten: ohne eingetragene Heizung zählt die angelegte Quelle", () => {
+  const q = (x: object): any => ({ role: "brennstoff", enabled: true, ...x }), wp = { role: "consumer", enabled: true, deviceType: "heatpump" } as any;
+  const b = quellenBau([q({ bsArt: "gas" })])!; assert.deepEqual([b.kessel!.art, b.kessel!.brennwert, b.tank, b.solar, b.heizstab], ["gas", true, true, false, false]);
+  assert.equal(quellenBau([q({ bsArt: "oel", bsBrennwert: false })])!.kessel!.brennwert, false); assert.ok(!quellenBau([wp])!.kessel);
+  assert.equal(quellenBau([q({ bsArt: "gas", enabled: false })]), null); assert.equal(quellenBau([]), null);
 });
 test("Zu viele Räume: ohne Temperatur bleiben zuerst weg", () => {
   const l = [["a", null], ["b", 20], ["c", null], ["d", 21], ["e", 22]].map(([id, ist]) => ({ id, ist: ist as number | null })), n = (x: typeof l) => x.map((y) => y.id).join("");

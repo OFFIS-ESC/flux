@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v826
+
+- Erste Schritte, Vorschau der Heizung: Sie startet mit der Heizung, die du gerade angelegt hast. Bisher erschien eine Wärmepumpe, solange unter „Gebäude & Anlagen“ noch keine Heizung stand
+- Die Auswahlfelder der Vorschau überlappen bei mittlerer Fensterbreite nicht mehr
+- Gebäude & Anlagen: Auf der Gerätekachel „Warmwasserspeicher“ liegt das Minuszeichen nicht mehr über dem Text
+- Quelle „Zentrale“: Bei der Home Control Unit zeigt das Feld „Port“ den Wert, den FLUX tatsächlich verwendet, also 6969 statt 80
+
 ## v825
 
 - Saugroboter mit Valetudo (neu): FLUX bindet Roboter mit der freien Software Valetudo direkt im Heimnetz an, gleich welcher Marke. In der Quelle „Saugroboter“ wählst du dafür „Valetudo“ und trägst die Adresse ein

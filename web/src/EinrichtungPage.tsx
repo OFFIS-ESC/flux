@@ -147,7 +147,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
         {schritt === ZAEHLER_S && <Zaehler da={vorhanden(["grid", "gridEmu"])} busy={busy} anlegen={(p) => ergaenze(quelle(p))} />}
         {schritt === PV_S && <Pv da={vorhanden(["pv"])} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
         {schritt === HEIZUNG && (!teile.length || teile.some((t) => ANBINDBAR.includes(t.art))) && <Heizung da={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))} busy={busy} melde={setM} anlegen={async (p) => { const s = quelle(p); return (await ergaenze(s)) ? s.id : null; }} />}
-        {schritt === HEIZUNG && <Ansicht auf={start} />}
+        {schritt === HEIZUNG && <Ansicht auf={start} stand={quellen.length} />}
         {schritt === TARIF && <Tarif melde={setM} />}
         {schritt >= SCHRITTE.length && <Karte titel="Fertig">
           {vorhanden(["grid", "gridEmu"]).length ? <p>FLUX zeichnet ab jetzt auf. Die ersten Viertelstundenwerte erscheinen nach etwa einer halben Stunde.</p> : <Hinweisbox>Es fehlt noch ein Stromzähler. Ohne ihn kann FLUX keine Bilanz bilden. <button type="button" className="ui-btn" onClick={() => geh(ZAEHLER_S)}>Stromzähler anlegen</button></Hinweisbox>}
@@ -162,9 +162,9 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
   );
 }
 
-// Vorschau der Liveansicht. Ausgangspunkt ist, was schon unter „Gebäude & Anlagen“ steht.
-function Ansicht({ auf }: { auf: boolean }) {
-  const [zeig, setZeig] = useState(auf); return zeig ? <AnsichtBild /> : <Karte titel="Vorschau"><div className="ui-wahlzeile"><div>So sieht deine Heizung später in der Liveansicht aus.</div><button type="button" className="ui-btn" onClick={() => setZeig(true)}>Vorschau ansehen</button></div></Karte>;
+// Vorschau der Liveansicht. Ausgangspunkt ist, was schon unter „Gebäude & Anlagen“ steht, sonst die angelegte Heizung.
+function Ansicht({ auf, stand }: { auf: boolean; stand: number }) {
+  const [zeig, setZeig] = useState(auf); return zeig ? <AnsichtBild key={stand} /> : <Karte titel="Vorschau"><div className="ui-wahlzeile"><div>So sieht deine Heizung später in der Liveansicht aus.</div><button type="button" className="ui-btn" onClick={() => setZeig(true)}>Vorschau ansehen</button></div></Karte>;
 }
 function AnsichtBild() {
   const [bau, setBau] = useState<WpBau | null | undefined>(undefined);

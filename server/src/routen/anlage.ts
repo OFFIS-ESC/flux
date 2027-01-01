@@ -6,7 +6,7 @@
 import { Router } from "express";
 import * as db from "../db.js";
 import { anlageLive } from "../anlage/live.js";
-import { anlagenBau } from "../anlage/wpBau.js";
+import { anlagenBau, quellenBau } from "../anlage/wpBau.js";
 import { ANTEILE, heizlast } from "../anlage/heizlast.js";
 import { heizflaechen, type Kurve } from "../anlage/heizflaechen.js";
 import { aussenFuerHeizlast } from "../anlage/normaussen.js";
@@ -42,7 +42,11 @@ router.post("/api/anlage/bauplan/:geschoss", (req, res) => {
 });
 router.post("/api/anlage/bauplan/:geschoss/entfernen", (req, res) => { if (GESCHOSS.test(req.params.geschoss)) db.deleteBauplan(req.params.geschoss); res.json({ ok: true }); });
 // Wie das Detailbild der Liveansicht für die eingetragene Anlage aussehen wird, für den Einrichtungsassistenten.
-router.get("/api/anlage/ansicht", (_req, res) => { const a = anlageStand().anlage; res.json({ ok: true, bau: a ? anlagenBau(a) : null }); });
+router.get("/api/anlage/ansicht", (_req, res) => {
+  const { anlage, gespeichert } = anlageStand(), b = anlagenBau(anlage), q = quellenBau(getSources());
+  // Ein Entwurf aus den Quellen weiß meist nichts über den Speicher. Dann gilt das Übliche.
+  res.json({ ok: true, bau: b && (gespeichert || b.tank || !q) ? b : q && { ...q, ...(b ? { extras: b.extras, unpassend: b.unpassend } : {}) } });
+});
 // Heizkurve der Wärmepumpe, wenn sie danach regelt. Der kalte Punkt gehört zum hohen Vorlauf.
 function heizkurve(): Kurve | null {
   const wp = steuerWp(getSources()), v = (n: string) => (wp ? getHeishaRawValue(wp.id, n) : null), l = ["Outside_Low", "Target_High", "Outside_High", "Target_Low"].map((n) => v(`Z1_Heat_Curve_${n}_Temp`)); if (l.some((x) => x == null) || v("Heating_Mode") !== 0) return null;

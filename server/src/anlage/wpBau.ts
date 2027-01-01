@@ -5,6 +5,7 @@
 // die Oberfläche zeichnet dann den üblichen Fall. Gegenstück: web/src/wpBau.ts.
 
 import { teil, type Anlage, type Teil } from "./modell.js";
+import type { SourceConfig } from "../sources.js";
 import { teilZu } from "./stand.js";
 
 export type Lage = "oben" | "mitte" | "unten" | "ganz";
@@ -84,6 +85,13 @@ export function anlagenBau(a: Anlage): WpBau | null {
   const verbunden = z.ziele.length ? z.ziele : [...(tank ? [{ zu: tank.id }] : []), ...l.filter((t) => t.art === "heizkreis").map((t) => ({ zu: t.id }))], n = { ...a, teile: a.teile.map((t) => (t.id === z.id ? { ...t, ziele: verbunden, quellen: [...(t.quellen ?? []), id] } : t)) };
   const b = z.art === "waermepumpe" ? wpBau(n, id, k) : kesselBau(n, id, { art: z.art === "fernwaerme" ? "fernwaerme" : z.art === "bhkw" ? "bhkw" : (["gas", "fluessiggas", "oel", "pellets", "scheitholz", "hackschnitzel"].find((x) => x === z.werte.brennstoff) ?? "gas"), brennwert: z.werte.brennwert !== false }, k);
   return { ...b, ...dazu };
+}
+
+// Steht unter „Gebäude & Anlagen“ noch keine Heizung, zählt die Art der Heizung, die als Quelle angelegt ist.
+export function quellenBau(quellen: Array<Pick<SourceConfig, "role" | "enabled" | "deviceType" | "bsArt" | "bsBrennwert" | "bsWwAnteil">>): WpBau | null {
+  const l = quellen.filter((s) => s.enabled), br = l.find((s) => s.role === "brennstoff"), k: Bekannt = { solar: false, heizstab: false, tank: true, kesselWw: false };
+  if (l.some((s) => s.role === "consumer" && s.deviceType === "heatpump")) return wpBau(null, "", { ...k, kesselWw: !!br });
+  return br ? kesselBau(null, "", { art: br.bsArt ?? "gas", brennwert: br.bsBrennwert !== false }, { ...k, tank: br.bsWwAnteil !== 0 }) : null;
 }
 
 // `von: "wp"` meint in `tauscher` immer das Gerät selbst, auch wenn es ein Kessel ist, „kessel“ einen zweiten Erzeuger.

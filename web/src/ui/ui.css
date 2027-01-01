@@ -730,6 +730,8 @@ a.ui-btn { text-decoration: none; }
 .er-nav { justify-content: flex-end; }
 @media (min-width: 701px) { .er-schritte:has(> :nth-child(10)) { gap: 4px; } .er-schritte:has(> :nth-child(10)) button { gap: 5px; padding-inline: 6px; font-size: 0.88em; } }
 .er-werte { margin-top: 14px; }
+.er-wahl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.er-wahl > .ui-auswahl { width: 100%; text-overflow: ellipsis; }
 .er-arten { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 12px; }
 .er-arten button { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px 12px; font: inherit; font-weight: 600; color: var(--c-text); background: var(--c-karte); border: 1px solid var(--c-rand); border-radius: var(--ui-r); cursor: pointer; }
 .er-arten button i { position: absolute; inset: auto 0 0; height: 4px; }
@@ -778,7 +780,7 @@ a.ui-btn { text-decoration: none; }
 .an-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 8px; }
 .an-kachel { display: flex; min-height: 48px; border: 1px solid var(--c-rand); border-radius: var(--ui-r); background: var(--c-karte); overflow: hidden; }
 .an-kachel button { font: inherit; color: var(--c-text); background: none; border: 0; cursor: pointer; }
-.an-kachel > button { flex: 1; min-width: 0; padding: 8px 12px; text-align: left; font-weight: 600; }
+.an-kachel > button { flex: 1; min-width: 0; padding: 8px 4px 8px 12px; text-align: left; font-weight: 600; hyphens: auto; overflow-wrap: anywhere; }
 .an-kachel button:focus-visible { outline: 3px solid var(--c-fokus); outline-offset: -3px; }
 .an-kachel.an { border-color: var(--c-aktiv); background: var(--c-gewaehlt); }
 .an-anzahl { display: flex; align-items: center; }
