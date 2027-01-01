@@ -45,3 +45,10 @@ test("Keine neuen Funktionen über 200 Zeilen", () => {
   const lang = alle.flatMap(langeFunktionen);
   assert.ok(lang.length <= LANGE_FUNKTIONEN, `${lang.length} statt höchstens ${LANGE_FUNKTIONEN}:\n${lang.join("\n")}`);
 });
+
+test("Gemeinsame Dateien sind in Server und Oberfläche gleich", () => {
+  const anlage = ["modell", "huelle", "grundriss", "dach"].map((n) => `anlage/${n}`);
+  for (const f of [...anlage, "systeme/ausdruck", "sauger/lage"]) {
+    assert.ok(lies(`server/src/${f}.ts`) === lies(`web/src/${f}.ts`), `${f}.ts unterscheidet sich, bitte angleichen`);
+  }
+});

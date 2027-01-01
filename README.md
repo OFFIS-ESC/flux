@@ -156,7 +156,7 @@ Anfang an durch ein Passwort geschützt, bei älteren legst du es unter *Einstel
 - [Smart Meter Gateway anbinden](docs/SMGW_INTERFACE.md)
 - [EEBUS-Dienst](eebus-sidecar/README.md)
 - Für Entwickler: [Architektur](docs/ARCHITEKTUR.md), [Erweitern](docs/ERWEITERN.md), [Quelldateien](docs/MODULE.md), [Datenbank](docs/DATENBANK.md), [Schnittstellen](docs/API.md)
-- [Mitmachen](CONTRIBUTING.md), [Fehler melden](https://github.com/OFFIS-ESC/flux/issues)
+- [Mitmachen](CONTRIBUTING.md), [Fahrplan](docs/FAHRPLAN.md), [Glossar](docs/GLOSSAR.md), [Verhaltenskodex](CODE_OF_CONDUCT.md), [Fehler melden](https://github.com/OFFIS-ESC/flux/issues)
 
 ## Förderhinweis / Danksagung
 

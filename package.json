@@ -1,0 +1,17 @@
+{
+  "name": "flux",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Befehle zum Entwickeln. Server und Oberfläche sind eigene Projekte in server und web.",
+  "scripts": {
+    "dev": "node werkzeuge/entwickeln.mjs",
+    "test:kurz": "node werkzeuge/kurztest.mjs",
+    "test": "npm test --prefix server",
+    "format": "npm run format --prefix server",
+    "doku": "npm run doku --prefix server"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

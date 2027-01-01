@@ -8,6 +8,7 @@ Für alle, die FLUX verstehen, prüfen oder erweitern wollen. Wie man es benutzt
 | [MODULE.md](MODULE.md) | jede Quelldatei mit ihrer Aufgabe |
 | [DATENBANK.md](DATENBANK.md) | alle Tabellen und Spalten |
 | [API.md](API.md) | alle Schnittstellen |
+| [GLOSSAR.md](GLOSSAR.md) | Begriffe und Abkürzungen |
 | [ERWEITERN.md](ERWEITERN.md) | Anleitungen: Gerät, Seite, Regel, Schnittstelle, Tabelle ergänzen |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | entwickeln, testen, veröffentlichen |
 
@@ -42,7 +43,7 @@ flowchart LR
 | Starter | `starter` | startet den Server, spielt Updates ein und kehrt bei Problemen zur alten Version zurück |
 | App für Home Assistant | `homeassistant-app` | Vorlage für den Betrieb als App |
 
-Server und Oberfläche sind getrennte Projekte ohne gemeinsames Paket. Drei Dateien brauchen beide: `modell.ts`, `huelle.ts` und `grundriss.ts` liegen byte-gleich in `server/src/anlage` und `web/src/anlage`. Tests prüfen das.
+Server und Oberfläche sind getrennte Projekte ohne gemeinsames Paket. Sechs Dateien brauchen beide, sie liegen byte-gleich in `server/src` und `web/src`: `modell.ts`, `huelle.ts`, `grundriss.ts` und `dach.ts` im Ordner `anlage`, dazu `systeme/ausdruck.ts` und `sauger/lage.ts`. Wer eine ändert, ändert beide. Ein Test prüft das.
 
 ## Der Weg eines Messwerts
 

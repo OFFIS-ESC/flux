@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 // Fassung dieser Oberfläche, wie der Server sie nennt: aus 810.0.0 wird v810.
 const fassung = `v${String(JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version).split(".")[0]}`;
 
+// „npm run dev“ im Hauptordner nennt den Port, wenn 3000 schon belegt ist.
+const SERVER = `http://localhost:${process.env.FLUX_PORT || 3000}`;
+
 export default defineConfig({
   // Relative Pfade, denn in Home Assistant liegt FLUX unter einem wechselnden Unterpfad.
   base: "./",
@@ -15,17 +18,15 @@ export default defineConfig({
     // damit der Dev-Server auch von anderen Geräten im LAN erreichbar ist
     // (sonst nur localhost / 127.0.0.1).
     host: true,
-    // Im Dev-Modus Anfragen ans Backend (Port 3000) durchreichen.
-    // localhost ist hier korrekt: der Vite-Server (auf dem Mac) leitet
-    // intern an das ebenfalls auf dem Mac laufende Backend weiter.
+    // Im Dev-Modus Anfragen an den Server auf demselben Rechner durchreichen.
     proxy: {
       "/api": {
-        target: "http://localhost:3000",
+        target: SERVER,
         changeOrigin: true,
       },
       // Emulierte Shelly-Schnittstelle (Senken) ebenfalls ans Backend.
       "/sink": {
-        target: "http://localhost:3000",
+        target: SERVER,
         changeOrigin: true,
       },
     },

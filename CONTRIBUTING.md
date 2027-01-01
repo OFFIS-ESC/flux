@@ -2,28 +2,41 @@
 
 Fehlermeldungen, Ideen und Code sind willkommen. *Contributions in English are welcome, too.*
 
+Zum Anfangen eignen sich die Issues mit [good first issue](https://github.com/OFFIS-ESC/flux/labels/good%20first%20issue).
+Schreib kurz dazu, wenn du eines übernimmst. Wohin das Projekt will, steht im [Fahrplan](docs/FAHRPLAN.md). Für alle gilt
+der [Verhaltenskodex](CODE_OF_CONDUCT.md).
+
 ## Entwickeln
 
-Voraussetzung ist Node.js ab 22.13.
+Voraussetzung ist Node.js ab 22.13. Mehr brauchst du nicht:
 
 ```bash
-cd server && npm install && npm run dev   # Server auf Port 3000
-cd web && npm install && npm run dev      # Oberfläche auf Port 5173
+git clone https://github.com/OFFIS-ESC/flux.git && cd flux
+npm run dev
 ```
 
-Mit `FLUX_DATEN=/pfad/zu/ordner` nutzt der Server eine eigene Datenbank. So bleibt eine
-laufende Anlage unberührt. Vorsicht: Regeln und Speicherregelung schalten echte Geräte,
-sobald sie eingetragen sind.
+Das installiert beim ersten Mal alle Pakete und startet Server und Oberfläche mit einem erfundenen Beispielhaus. Öffne
+die Adresse, die bei „Local“ steht, meist `http://localhost:5173`. Änderungen am Code erscheinen von selbst. Echte Geräte
+werden nicht geschaltet. Das Beispielhaus steht in `server/src/demoHaus.ts`. Ist Port 3000 belegt, nimmt der Server den
+nächsten freien, eine laufende Installation stört also nicht.
 
-Gefahrlos ausprobieren lässt sich alles mit dem Beispielhaus: `cd server && FLUX_DEMO=1 FLUX_PORT=3000 npm run dev`.
-Es steht in `server/src/demoHaus.ts`.
+| Befehl im Hauptordner | Wozu |
+|---|---|
+| `npm run dev` | Entwickeln mit dem Beispielhaus |
+| `npm run dev -- --daten ORDNER` | Entwickeln mit eigener Datenbank. Vorsicht: Regeln und Speicherregelung schalten echte Geräte, sobald sie eingetragen sind |
+| `npm run test:kurz` | Form, Typen und die Tests, die deinen Änderungen am nächsten stehen, meist unter einer Minute |
+| `npm run test:kurz -- DATEI` | dasselbe für bestimmte Dateien |
+| `npm test` | alle Tests, rund drei Minuten |
+| `npm run format` | den Code in die gemeinsame Form bringen |
+| `npm run doku` | die erzeugten Dokumente erneuern |
 
 ## Dokumentation
 
 - [Architektur](docs/ARCHITEKTUR.md): Aufbau, Weg der Daten, Grundregeln. Der beste Einstieg.
+- [Glossar](docs/GLOSSAR.md): Was Senke, Zweck, Steuerbox oder Anker bedeuten.
 - [Erweitern](docs/ERWEITERN.md): Gerät, Seite, Regel, Schnittstelle oder Tabelle ergänzen, Schritt für Schritt.
 - [Quelldateien](docs/MODULE.md), [Datenbank](docs/DATENBANK.md) und [Schnittstellen](docs/API.md): entstehen mit
-  `cd server && npm run doku` aus dem Code. Nach Änderungen an Dateiköpfen, Tabellen oder Schnittstellen neu erzeugen.
+  `npm run doku` aus dem Code. Nach Änderungen an Dateiköpfen, Tabellen oder Schnittstellen neu erzeugen.
 
 ## Aufbau des Servers
 
@@ -57,13 +70,16 @@ Andere Dateien binden nur `db.ts` und `poller.ts` ein, nicht die Teile in den Or
 ## Vor einem Pull Request
 
 ```bash
-cd server && npm run format && npx tsc --noEmit -p . && npm test
-cd web && npx tsc --noEmit -p . && npm run build
+npm run format
+npm run test:kurz
 ```
+
+Den Rest prüft GitHub: alle Tests mit drei Node-Versionen, beide Teile gebaut und den Container. Wer sichergehen will,
+lässt vorher `npm test` laufen.
 
 - Jede Quelldatei beginnt mit den zwei Zeilen zu Lizenz und Copyright. Danach steht, wofür sie da ist.
 - Jede exportierte Funktion hat eine Zeile Erklärung: Einheit, Vorzeichen, Sonderfälle. `test/doku.test.ts` prüft beides.
-- `npm run format` im Ordner `server` bringt den ganzen Code in die gemeinsame Form (Prettier, höchstens 120 Zeichen je
+- `npm run format` bringt den ganzen Code in die gemeinsame Form (Prettier, höchstens 120 Zeichen je
   Zeile). GitHub prüft das. Überlange Zeilen und Funktionen zählt `test/lesbarkeit.test.ts`, es dürfen nur weniger werden.
 - Lange Funktionen in benannte Schritte teilen, mit einem Satz darüber, was der Schritt tut. Mehr als zwei ineinander
   liegende `? :` als `if`, `switch` oder Tabelle schreiben. SQL und lange Listen über mehrere Zeilen verteilen.

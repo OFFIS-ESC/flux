@@ -16,7 +16,8 @@ Die Tests finden vieles, was man leicht vergisst: fehlende Beschreibungen, nicht
 - Jede Datei sagt direkt nach den Lizenzzeilen, wofür sie da ist.
 - Jede exportierte Funktion hat eine Zeile Erklärung. Sie nennt, was der Name nicht sagt: Einheit, Vorzeichen, Zeitraum, wann `null` herauskommt, was sie nebenbei verändert.
 - Kommentare begründen, warum etwas so ist. Was der Code tut, steht im Code.
-- Namen und Kommentare sind deutsch.
+- Namen und Kommentare sind deutsch. Begriffe erklärt das [Glossar](GLOSSAR.md).
+- Namen sagen, was gemeint ist: `bezugszaehler` statt `zu`. Ein einzelner Buchstabe genügt nur in Ausdrücken, die auf einen Blick zu sehen sind, etwa `quellen.filter((q) => q.enabled)`.
 
 ## Ein Gerät ohne neuen Code anbinden
 

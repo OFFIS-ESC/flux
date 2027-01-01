@@ -38,7 +38,7 @@ jobs:
       - name: App für Home Assistant zusammenstellen
         run: bash homeassistant-app/ablegen.sh v1 /tmp/app && python3 -c "import yaml; c = yaml.safe_load(open('/tmp/app/flux/config.yaml')); assert c['version'] == '1' and set(c['options']) == set(c['schema']), c"
       - name: Skripte prüfen
-        run: for f in *.sh homeassistant-app/*.sh; do bash -n "$f"; done; for f in starter/*.mjs; do node --check "$f"; done
+        run: for f in *.sh homeassistant-app/*.sh; do bash -n "$f"; done; for f in starter/*.mjs werkzeuge/*.mjs; do node --check "$f"; done
   container:
     name: Container
     runs-on: ubuntu-latest
