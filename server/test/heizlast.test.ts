@@ -20,6 +20,7 @@ const haus = () => ({ version: 1, bestaetigt: 1, gebaeude: { baujahr: 2015, stan
 const les = (x: unknown) => { const a = lesAnlage(x); assert.ok(a); return a; };
 
 test("Server und Oberfläche haben dieselbe Gebäudehülle", () => assert.equal(readFileSync("src/anlage/huelle.ts", "utf8"), readFileSync("../web/src/anlage/huelle.ts", "utf8")));
+test("Server und Oberfläche haben dieselbe Dachgeometrie", () => assert.equal(readFileSync("src/anlage/dach.ts", "utf8"), readFileSync("../web/src/anlage/dach.ts", "utf8")));
 test("Heizlast: Rechenbeispiel", () => {
   const h = heizlast(les(haus()), -12), r = h.raeume[0];
   nah(h.luftwechsel, 0.178, 0.001); nah(r.anteile.wand, 3.6); nah(r.anteile.fenster, 5.4); nah(r.anteile.boden, 4); nah(r.anteile.bruecken, 2.8); nah(r.anteile.luft, 4.84); nah(r.wk, 20.64); nah(r.watt, 660.5, 1); nah(r.wJeM2, 20.6);
@@ -70,4 +71,22 @@ test("Heizlast: Wärme zwischen beheizten Räumen nur mit Grundriss, fürs Haus 
 test("Heizflächen: Das Bad braucht mit Grundriss mehr Vorlauf", () => {
   const x = (p?: object) => { const a = paar(p) as any; a.teile[0].heizflaechen = [{ id: "h", art: "heizkoerper", werte: { bauart: "platten", leistung: 900 } }]; const y = les(a); return heizflaechen(y, heizlast(y, -10), -10, null, null).raeume[0]; };
   const plan = { nord: 0, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "bad", punkte: eck(0, 4) }, { raum: "flur", punkte: eck(4.1, 4) }] }] }; assert.ok(x(plan).vorlauf! > x().vorlauf! + 1); nah(x(plan).weg.innen, 60, 1);
+});
+test("Heizlast: Das Dach schneidet die Außenwände aus dem Grundriss ab", () => {
+  const q = (x: number, y: number, b: number, h: number) => [[x, y], [x + b, y], [x + b, y + h], [x, y + h]];
+  const bau = (dach: object = { dachform: "sattel", dachneigung: 45, dachrichtung: "s", kniestock: -180, dachueberstand: 0 }) => ({
+    version: 1, bestaetigt: 1, gebaeude: { baujahr: 2015, standard: "effizienz", n50: 1.4, ...dach }, verworfen: [],
+    aufbauten: [{ id: "w", art: "wand", name: "Wand", u: 0.2 }],
+    plan: { nord: 0, wand: 40, stockwerke: [{ geschoss: "eg", raeume: [{ raum: "r", punkte: q(0, 0, 10, 8) }] }] },
+    teile: [{ id: "r", art: "raum", name: "Wohnzimmer", status: "betrieb", werte: { nutzung: "wohnen", flaeche: 80, hoehe: 2.5, geschoss: "eg" }, flaechen: [["n", 10], ["s", 10], ["o", 10], ["w", 10]].map(([richtung, laenge], i) => ({ id: `w${i}`, art: "wand", grenzt: "aussen", richtung, laenge, aufbau: "w" })) }] });
+  const wand = (x: any) => heizlast(les(x), -10).raeume[0].anteile.wand!;
+  nah(wand(bau()), 0.2 * 74.975, 0.05); // Traufe 1 m: Firstseiten bei 1,4 m, Giebelseiten im Mittel 2,349 m
+  nah(wand(bau({ dachform: "kruppelwalm", krueppelhoehe: 50, dachneigung: 45, dachrichtung: "s", kniestock: -180, dachueberstand: 0 })), 0.2 * 65.375, 0.05);
+  nah(wand(bau({})), 20, 0.05); // ohne Dachangabe wird nichts abgeschnitten
+  nah(wand(bau({ dachform: "sattel", dachrichtung: "s", kniestock: -180, dachueberstand: 0 })), 20, 0.05); // angenommene Neigung: lieber nicht schneiden
+  nah(wand(bau({ dachform: "sattel", dachneigung: 45, dachrichtung: "s", kniestock: 50, dachueberstand: 0 })), 20, 0.05); // Kniestock liegt über dem obersten Geschoss
+  const mitHoehe = bau(); mitHoehe.teile[0].flaechen = [{ id: "w0", art: "wand", grenzt: "aussen", richtung: "n", laenge: 10, hoehe: 1.8, aufbau: "w" }];
+  nah(wand(mitHoehe), 0.2 * 18, 0.05); // eingetragene Höhe geht vor
+  const mitM2 = bau(); mitM2.teile[0].flaechen = [{ id: "w0", art: "wand", grenzt: "aussen", richtung: "n", laenge: 10, m2: 7, aufbau: "w" }];
+  nah(wand(mitM2), 0.2 * 7, 0.05); // eingetragene Fläche geht vor
 });

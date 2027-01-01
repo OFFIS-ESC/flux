@@ -11,6 +11,8 @@ Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
 ## v825
 
+- 3D-Modell: Krüppelwalmdach als Dachform. Der Kniestock gilt auch ohne gezeichnetes Dachgeschoss und darf negativ sein, sodass das Dach bis in die Geschosse darunter reicht; Wände und Decken werden daran abgeschnitten, Anbauten daneben bleiben unberührt
+- Heizlast: Außenwände werden anhand des Dachmodells auf die tatsächliche Höhe unter der Schräge gekürzt und gehen so in Transmission, Wärmebrücken und Hüllfläche ein. 3D-Modell und Gebäudehülle zeigen dieselben Flächen
 - Saugroboter mit Valetudo (neu): FLUX bindet Roboter mit der freien Software Valetudo direkt im Heimnetz an, gleich welcher Marke. In der Quelle „Saugroboter“ wählst du dafür „Valetudo“ und trägst die Adresse ein
 - Saugroboter: Geräte verschiedener Hersteller teilen sich eine Seite mit Karten, Aufträgen, Wochenplan, Kacheln und Statistik. Ein Auftrag kann Räume mehrerer Roboter enthalten, jeder bekommt seinen Teil. FLUX bietet nur an, was die Roboter können
 - Eigene Kacheln je Nutzer: Jeder stellt sich die Gesamtansicht über „Anpassen“ selbst zusammen, auch wer nur ansehen darf. Die bisherigen Kacheln bleiben als Vorlage für alle, die nichts ändern
