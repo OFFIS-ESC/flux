@@ -1,3 +1,9 @@
+## 821
+
+- Gesamtansicht am Handy: Zuerst erscheinen nur die Stromflüsse. Die Kacheln stehen auf einer linken und einer rechten Seite, zu denen du wischst. Punkte unten zeigen, wo du bist, „Übersicht“ führt zurück in die Mitte
+- Gesamtansicht am Rechner: Ist genug Platz, stehen die Kacheln links und rechts neben der Grafik, sonst wie bisher darunter
+- Kacheln und Ordner lassen sich unter „Anpassen“ der linken oder rechten Seite zuordnen, mit dem Pfeil oder durch Ziehen. Anfangs steht die erste Hälfte links und die zweite rechts
+
 ## 820
 
 - Gebäude & Anlagen: Neues 3D-Modell des Hauses, frei drehbar, mit Nordpfeil und Schnitt durch jedes Geschoss. Es entsteht aus Grundriss, Raumhöhen, Fenstern und Dach. Fehlende oder angenommene Angaben stehen unter dem Bild, mit dem Weg zur passenden Eingabe
@@ -57,11 +63,4 @@
 
 - Heizlast: Mit gezeichnetem Grundriss zählt jetzt auch die Wärme zwischen unterschiedlich warmen Räumen. Ein warmes Bad braucht dadurch mehr Wärme und einen höheren Vorlauf, seine Nachbarn etwas weniger. Aufgeklappt zeigt jeder Raum, wie viel er abgibt oder bekommt. Die Heizlast des Hauses bleibt gleich, ohne Grundriss ändert sich nichts
 - Heizlast: Die Erklärung trennt klar zwischen Heizlast und Rohrnetz. Leitungsquerschnitte und Druckverluste bildet FLUX nicht ab
-
-## 811
-
-- Gesamtansicht: Ohne Energy Sharing schließen die Pfeile rechts so eng an das Kreuz an wie links, Haus, Strommast und Speicher sitzen mittig dazu. Mit Energy Sharing erscheinen die orangen Pfeile wie bisher
-- Gesamtansicht: Die Rest-Prognose steht jetzt beim Tagesertrag der PV. Ohne Warmwasserspeicher rückt die Uhrzeit an den rechten Rand
-- Wärmepumpe Auswertung: Kompressorfrequenz im Betrieb mit kleinstem, größtem und mittlerem Wert für den gewählten Zeitraum. Vergangene Tage trägt FLUX aus den aufgezeichneten Messwerten nach
-- Wärmepumpe Auswertung: Außentemperatur im Mittel und im Betrieb stehen in einer Zeile
 
