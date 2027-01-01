@@ -1,3 +1,8 @@
+## 829
+
+- Liveansicht der Heizung: Auch mit Gas, Öl, Fernwärme, BHKW oder ganz ohne zentrale Heizung zeigt das Haus jetzt solare Gewinne, Wärmeverluste und gespeicherte Wärme. Bisher standen sie nur bei der Wärmepumpe
+- Darunter steht die Karte „Gebäude“ mit Wärmeverlust, Heizbedarf, Sonne durch Fenster und Zeitkonstante, samt Erklärung. Ohne Wärmepumpe kommt die Zeitkonstante aus der Bauweise
+
 ## 828
 
 - Mein Profil (neu): Nachrichten, Kacheln, Darstellung, Passwort und angemeldete Geräte stehen für jeden Nutzer auf einer Seite. Sie öffnet sich unten im Menü über den eigenen Namen. Verwalter bearbeiten dort auch die Profile der anderen, samt Rechten
@@ -76,14 +81,4 @@
 - Homematic IP: Verhindert ein offenes Fenster oder ein gestörtes Gerät das Scharfschalten, nennt FLUX es beim Namen. Bisher hätte es ausgesehen, als sei die Anlage scharf
 - Import / Export: Die Messreihen der Geräte lassen sich nach Quelle und Messwert aufschlüsseln, mit Datensätzen je Tag
 - Wärmepumpe: Sind zusätzliche Messwerte zum Aufzeichnen ausgewählt, speicherte FLUX alle Werte bei jeder Abfrage. Jetzt geschieht das wieder nur, wenn sich etwas ändert, sonst alle fünf Minuten
-
-## 819
-
-- Gebäude & Anlagen: Die Seite ist in drei Bereiche geteilt: „Gebäude“, „Wärme & Wasser“ mit dem Wärmeschema und „Strom & E-Mobilität“ mit dem Stromschema. Jeder hat eine eigene Übersicht und höchstens sechs Schritte. Aus dem Schritt „Strom“ sind Netz und Zähler, Stromerzeugung, Batteriespeicher und E-Mobilität geworden
-- Gebäude & Anlagen: „Erzeuger“ heißt „Wärmeerzeuger“. „Speicher“ heißt „Warmwasserspeicher“, mit Puffer oder Kombispeicher „Wärmespeicher“, und auf der Stromseite „Batteriespeicher“
-- Warmwasserspeicher: Volumen, Höhe der Fühler und Einbauhöhe des Heizstabs stehen mit einer Zeichnung beim Speicher, in cm oder Prozent. FLUX zeigt, wie viel Wasser der Heizstab erwärmt. Bisher standen die Maße nur bei der Quelle, beide Stellen zeigen jetzt denselben Stand
-- Heizstab: Schema und Liveansicht zeigen ihn auf seiner Einbauhöhe. Einen eigenen Anschluss am Speicher braucht er nicht
-- Zähler (neu unter Einstellungen): Strom-, Gas- und Wasserzähler mit Nummer, Messstellenbetreiber, Einbau und Ausbau. Nach einem Zählerwechsel trägst du Stichtag, Endstand und Anfangsstand ein, FLUX zählt ohne Lücke weiter. Springt der Stand am Netzanschluss ohne Eintrag, zählt das nicht als Verbrauch und FLUX meldet es
-- Elektroauto: Alle Ladevorgänge stehen in einer Tabelle mit gemeinsamer Summe. Zu Hause und unterwegs lassen sich einzeln abwählen und haben eigene Summen
-- Erste Schritte: Die Gerätefrage entfällt, vom Haus fragt FLUX dort nur noch das Nötigste. Geräte kreuzt du unter „Gebäude & Anlagen“ an
 
