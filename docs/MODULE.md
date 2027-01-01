@@ -266,7 +266,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche
 
-`web/src`, 164 Dateien
+`web/src`, 165 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -309,6 +309,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [GasheizungKarten.tsx](../web/src/GasheizungKarten.tsx) | Liveansicht von Gas- und Ölkesseln: Zeichnung und die Karten zu Brennwertnutzung und Verbleib des Brennstoffs. |
 | [GasheizungSchema.tsx](../web/src/GasheizungSchema.tsx) | Gas- und Ölkessel von innen: Brennstoff und Luft brennen nach unten, das Heizwasser fließt dem Abgas entgegen nach oben. Je kälter der Rücklauf, desto mehr Wasserdampf kondensiert unten im Wärmetauscher. |
 | [GasheizungVorfuehrung.tsx](../web/src/GasheizungVorfuehrung.tsx) | Ein erfundener Wintertag mit Gasheizung im Zeitraffer. Gespeichert wird dabei nichts. |
+| [GebaeudeKarte.tsx](../web/src/GebaeudeKarte.tsx) | Gebäudewerte der Liveansichten: Verlust, Bedarf, Sonne und gespeicherte Wärme. Sie hängen am Haus und gelten für jeden Wärmeerzeuger. |
 | [HaEntitaet.tsx](../web/src/HaEntitaet.tsx) | Auswahl von Werten und Geräten aus Home Assistant, ioBroker oder openHAB für den Quellen-Editor. |
 | [HaHaus.tsx](../web/src/HaHaus.tsx) | Licht, Rollläden, Kontakte und Raumklima aus Home Assistant auswählen. Daraus wird eine einzige Quelle. |
 | [HaUebernahme.tsx](../web/src/HaUebernahme.tsx) | Übernahme aus Home Assistant: die Zuordnung des Energie-Dashboards und die vergangenen Werte. |

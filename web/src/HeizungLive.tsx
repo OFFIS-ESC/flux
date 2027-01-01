@@ -9,7 +9,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { grad, kurz, nf } from "./chartUtils";
 import { Gasheizung } from "./GasheizungKarten";
 import { HausKarte } from "./HausKarte";
-import { leereWerte } from "./WpSchema";
+import { GebaeudeErklaerung, GebaeudeKarte } from "./GebaeudeKarte";
+import { leereWerte, type Werte } from "./WpSchema";
 import { AnsichtLink } from "./einrichtungStart";
 import { type WpBau } from "./wpBau";
 import { alleWerte, bildKessel, type Messwert, type Raum } from "./gasheizungModell";
@@ -18,16 +19,16 @@ import { dfarbe, useDesign } from "./ui/design";
 import { ROHR_FARBEN, WAERME_FARBEN } from "./ui/farben";
 
 interface Erz { machtWw?: boolean | null; id: string; label: string; art: string; wert: string; neben: string; an: boolean; heizung: boolean; warmwasser: boolean }
-interface Live { haus?: WpBau | null; kessel: Array<{ extra?: boolean; bau?: WpBau; machtWw?: boolean | null; id: string; label: string; art: string; brennwert?: boolean; nullIstMin?: boolean; nennKw?: number | null; minKw?: number | null; kw: number | null; heuteKosten: number | null; heizung: boolean; warmwasser: boolean; brennerwert?: Messwert | null; werte?: Messwert[] }>; geraete: Array<{ id: string; label: string; art: string; w: number; an: boolean; heizung: boolean; warmwasser: boolean; waermeW?: number | null; machtWw?: boolean | null; werte?: Messwert[] }>; aussen: number | null; raum: number | null; speicher: { oben: number | null; unten: number | null; kwh: number | null; liter?: number | null; vollKwh?: number } | null; weitereSpeicher?: Array<{ id: string; label: string; oben: number | null; unten: number | null; kwh: number | null }>; raeume?: Raum[] }
-// Was das Haus zeigt und nicht vom Kessel kommt: Speicher, Heizstab und Pumpe der Solarthermie.
-const hausDaten = (d: Live) => { const von = (a: string) => d.geraete.filter((g) => g.art === a), stab = von("heizstab"), sol = von("solar"), w = (l: typeof stab) => (l.length ? l.reduce((n, g) => n + g.w, 0) : null); return { wwUntenC: d.speicher?.unten ?? null, wwSpeicherKwh: d.speicher?.kwh ?? null, heizstabW: w(stab), heizstabAn: stab.some((g) => g.an), solarThermPumpeW: w(sol), solarThermPumpeAn: sol.some((g) => g.an) }; };
+interface Live { haus?: WpBau | null; kessel: Array<{ extra?: boolean; bau?: WpBau; machtWw?: boolean | null; id: string; label: string; art: string; brennwert?: boolean; nullIstMin?: boolean; nennKw?: number | null; minKw?: number | null; kw: number | null; heuteKosten: number | null; heizung: boolean; warmwasser: boolean; brennerwert?: Messwert | null; werte?: Messwert[] }>; geraete: Array<{ id: string; label: string; art: string; w: number; an: boolean; heizung: boolean; warmwasser: boolean; waermeW?: number | null; machtWw?: boolean | null; werte?: Messwert[] }>; aussen: number | null; raum: number | null; gebaeude?: Partial<Werte>; speicher: { oben: number | null; unten: number | null; kwh: number | null; liter?: number | null; vollKwh?: number } | null; weitereSpeicher?: Array<{ id: string; label: string; oben: number | null; unten: number | null; kwh: number | null }>; raeume?: Raum[] }
+// Was das Haus zeigt und nicht vom Kessel kommt: Gebäudewerte, Speicher, Heizstab und Pumpe der Solarthermie.
+const hausDaten = (d: Live) => { const von = (a: string) => d.geraete.filter((g) => g.art === a), stab = von("heizstab"), sol = von("solar"), w = (l: typeof stab) => (l.length ? l.reduce((n, g) => n + g.w, 0) : null); const { raum: _r, ...geb } = d.gebaeude ?? {}; return { ...geb, wwUntenC: d.speicher?.unten ?? null, wwSpeicherKwh: d.speicher?.kwh ?? null, heizstabW: w(stab), heizstabAn: stab.some((g) => g.an), solarThermPumpeW: w(sol), solarThermPumpeAn: sol.some((g) => g.an) }; };
 const watt = (w: number) => (w >= 1000 ? `${nf(w / 1000, 1)} kW` : `${nf(w, 0)} W`);
 
 export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
   const [d, setD] = useState<Live | null>(null), [fehler, setFehler] = useState(false);
   useEffect(() => { let ab = false; const lade = () => fetch("api/waerme/live").then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then((j) => { if (!ab) { setD(j); setFehler(false); } }).catch(() => { if (!ab) setFehler(true); }); void lade(); const t = setInterval(lade, 5000); return () => { ab = true; clearInterval(t); }; }, []);
   const l: Erz[] = d ? [...d.kessel.map((k) => ({ ...k, an: (k.kw ?? 0) > 0, wert: k.kw == null ? "–" : k.kw > 0 ? `${nf(k.kw, 1)} kW` : "aus", neben: k.heuteKosten != null ? `heute ${nf(k.heuteKosten, 2)} €` : k.kw == null ? "ohne laufende Messung" : "" })), ...d.geraete.map((g) => ({ ...g, wert: g.an ? (g.waermeW ? watt(g.waermeW) : g.art === "heizstab" ? watt(g.w) : "läuft") : "aus", neben: g.an && g.art !== "heizstab" ? `${g.art === "solar" ? "Pumpe" : "Strom"} ${watt(g.w)}` : "" }))] : [];
-  const gas = bildKessel(d?.kessel ?? []), haus = gas ? null : d?.haus ?? null;
+  const gas = bildKessel(d?.kessel ?? []), haus = gas ? null : d?.haus ?? null, geb: Werte = { ...leereWerte(), ...d?.gebaeude };
   return (
     <Seite titel="Heizung live" aktionen={aktionen} info={<><p>Links stehen alle Wärmeerzeuger, rechts Heizung und Warmwasser. Farbige Leitungen zeigen, was gerade läuft. Was ein Kessel versorgt, stellst du bei seiner Quelle ein.</p><p>Bei Gas, Öl und Fernwärme steht die Leistung des Brennstoffs, bei der Wärmepumpe die abgegebene Wärme, falls sie gemeldet wird, bei der Solarthermie der Strom der Pumpe.</p><AnsichtLink /></>}>
       {fehler && <Hinweisbox art="fehler">Die Werte konnten nicht geladen werden.</Hinweisbox>}
@@ -36,7 +37,9 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
         {haus && <HausKarte bau={haus} raeume={d.raeume ?? []} ww={{ speicher: !!d.speicher, liter: d.speicher?.liter ?? null, vollKwh: d.speicher?.vollKwh ?? 12, wpMacht: false, erzeuger: [], kessel: [] }} w={{ ...leereWerte(), ...hausDaten(d), aussen: d.aussen, raum: d.raum, wwObenC: d.speicher?.oben ?? null }} info={<p>Hier gibt es keine Heizung mit Heizwasser. Gezeichnet wird, was unter <a href="#/anlage">Gebäude & Anlagen</a> steht.</p>} />}
         {l.length > 0 && (!(gas || haus) || l.length > 1) && <Karte titel={gas || haus ? "Alle Wärmeerzeuger" : "Anlage"}><Schema l={l} d={d} /></Karte>}
         <Karte titel="Temperaturen"><Werteliste zeilen={[d.aussen != null && ["Außen", grad(d.aussen)], d.raum != null && ["Räume im Mittel", grad(d.raum)], d.speicher?.oben != null && [d.speicher.unten != null ? "Speicher oben" : "Speicher", grad(d.speicher.oben)], d.speicher?.unten != null && ["Speicher unten", grad(d.speicher.unten)], d.speicher?.kwh != null && ["Im Speicher", `${nf(d.speicher.kwh, 1)} kWh`], ...(d.weitereSpeicher ?? []).filter((s) => s.oben != null || s.unten != null).map((s): [string, string] => [s.label, [s.oben, s.unten].filter((x): x is number => x != null).map(grad).join(" / ")])]} /><p className="ui-neben hi-text">Verbrauch, Kosten und Vergleich stehen in der <a href="#/waermebilanz">Wärmebilanz</a>.</p></Karte>
-        {[...d.kessel, ...d.geraete].filter((k) => k.werte?.length).map((k) => <Karte key={k.id} titel={k.label} zusatz="Werte des Geräts"><Werteliste zeilen={k.werte!.map((w) => [w.label, typeof w.value === "boolean" ? (w.value ? "an" : "aus") : typeof w.value === "number" ? `${nf(w.value, w.unit === "%" ? 0 : 1)} ${w.unit}`.trim() : `${w.value} ${w.unit}`.trim()])} /></Karte>)}</>}
+        <GebaeudeKarte w={geb} />
+        {[...d.kessel, ...d.geraete].filter((k) => k.werte?.length).map((k) => <Karte key={k.id} titel={k.label} zusatz="Werte des Geräts"><Werteliste zeilen={k.werte!.map((w) => [w.label, typeof w.value === "boolean" ? (w.value ? "an" : "aus") : typeof w.value === "number" ? `${nf(w.value, w.unit === "%" ? 0 : 1)} ${w.unit}`.trim() : `${w.value} ${w.unit}`.trim()])} /></Karte>)}
+        <GebaeudeErklaerung w={geb} /></>}
     </Seite>
   );
 }

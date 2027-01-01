@@ -17,7 +17,7 @@ import { WP_BEDIENEN } from "../rechte.js";
 import { lastRead } from "../poller/messwerte.js";
 import { brennstoffLive, brennstoffZaehler, hauptwert, machtWarmwasser, wwFeld, wwZaehler } from "../brennstoff.js";
 import { waermebilanz } from "../waermebilanz.js";
-import { hausRaeume, raumTemperatur } from "../raeume.js";
+import { hausRaeume } from "../raeume.js";
 import { HEISHA_ZWECK, feldMit, mitZweck, zahlMit, type Anzeige } from "../zuordnung.js";
 import { pumpeLeistungW, type Zweck } from "../sources.js";
 import { aggregateWpKpi, backfillWpKpi, wpAuswahl, wpKpiJeTag } from "../wpkpi.js";
@@ -26,12 +26,12 @@ import { getBoostState, istBoostAktiv, startWwBoost, stopWwBoost } from "../wwBo
 import { ARTEN, erzeuger, speicher, speicherListe, speicherVon, waermeerzeuger } from "../warmwasser.js";
 import { istHeishamon, mitBild, steuerWp, wpListe, wpOder } from "../wpGeraet.js";
 import { anlageLive, wwBetrieb } from "../anlage/live.js";
-import { bestaetigt, ladeAnlage } from "../anlage/stand.js";
+import { bestaetigt } from "../anlage/stand.js";
 import { alsExtra, extras, kesselBau, ohneZentrale, unpassend, wpBau, type Extra, type WpBau } from "../anlage/wpBau.js";
 import { getAcState } from "../mitsubishiac.js";
 import { aktuelleSpeicherWaerme, computeWwKpi, warmwasserAktivitaet } from "../wwkpi.js";
 import { isoToday } from "./gemeinsam.js";
-import { hauswerte, sonneJetzt } from "../hauswerte.js";
+import { gebaeudeJetzt } from "../hauswerte.js";
 
 export const router = Router();
 // `geraet` in der Adresse meint eine Wärmepumpe, ohne Angabe zählen alle zusammen. `speicher` entsprechend den Hauptspeicher.
@@ -126,8 +126,6 @@ router.get("/api/waermepumpe/flow", (req, res) => {
   }
   if (!heisha && elektrischW == null) { const p = getLastRead(wp.id)?.values.power; if (typeof p === "number" && Number.isFinite(p)) { elektrischW = Math.max(0, Math.round(p)); elektrischQuelle = wp.label; } }
 
-  const { mittel: raumMittel, anzahl: raumAnzahl, aus: raumAus } = raumTemperatur();
-
   const aussen = v("Outside_Temp");
 
   // Heizkreispumpen-Leistung aus dem Volumenstrom und der in der Quellenkonfig
@@ -139,12 +137,6 @@ router.get("/api/waermepumpe/flow", (req, res) => {
   // Kühlbetrieb aus Operating_Mode_State (1=Cool, 5=Cool+DHW, 7=Auto(Cool), 8=Auto(Cool)+DHW).
   const modusRaw = v("Operating_Mode_State"), hz = v("Compressor_Freq");
   const kuehlen = heisha ? modusRaw != null && [1, 5, 7, 8].includes(Math.round(modusRaw)) : /cool|k(ü|ue)hl/i.test(String(mitZweck(anzeige, "betriebsmodus")?.value ?? ""));
-
-  // Gebäudewerte: dieselben wie auf der Seite Heizlast, siehe hauswerte.ts. Der Verlust folgt aus dem Unterschied zwischen innen
-  // und außen. Was die Heizung davon decken muss, beginnt erst unter der Heizgrenze, den Rest liefern Menschen, Geräte und Sonne.
-  const haus = hauswerte(), anlage = ladeAnlage(), innenErsatz = raumMittel != null ? null : typeof anlage?.gebaeude.soll === "number" ? anlage.gebaeude.soll : 20, dT = aussen != null ? (raumMittel ?? innenErsatz!) - aussen : null, ab = getAbkuehlung(), sonne = sonneJetzt(anlage);
-  const verlustW = haus.wk != null && dT != null ? Math.round(haus.wk * Math.max(0, dT)) : null, bedarfW = haus.wk != null && haus.grenze != null && aussen != null ? Math.min(verlustW ?? Infinity, Math.round(haus.wk * Math.max(0, haus.grenze - aussen))) : null;
-  const speicherKwh = haus.speicherWhK != null && dT != null ? Math.round((haus.speicherWhK * Math.max(0, dT)) / 100) / 10 : null, rund1 = (x: number | null) => (x == null ? null : Math.round(x * 10) / 10);
 
   // WW-Speicher-Details, die HeishaMon NICHT liefert, aber über Shelly erfasst
   // werden – dieselben Quellen wie auf der Warmwasser-Seite:
@@ -205,7 +197,6 @@ router.get("/api/waermepumpe/flow", (req, res) => {
       niederdruck: v("Low_Pressure"),
       heizThermW, heizElektrW, wwThermW, wwElektrW, elektrischW, elektrischQuelle,
       wwIst: v("DHW_Temp"), wwZiel: v("DHW_Target_Temp"),
-      raum: raumMittel, raumAnzahl, raumAus, innenErsatz,
       pumpeDuty: v("Pump_Duty"),
       wasserdruck: v("Water_Pressure"),
       dreiWege: heisha ? v("ThreeWay_Valve_State") : macht == null ? null : Number(macht),           // 0=Heizen/Raum, >0=Warmwasser
@@ -215,10 +206,7 @@ router.get("/api/waermepumpe/flow", (req, res) => {
       modus: v("Operating_Mode_State"),
       kuehlen,
       pumpeW,
-      verlustW, bedarfW, uaWperK: haus.wk == null ? null : Math.round(haus.wk), uaAus: haus.wkAus, uaBerechnet: haus.wkBerechnet == null ? null : Math.round(haus.wkBerechnet), heizgrenze: rund1(haus.grenze),
-      speicherKwh, speicherCwhK: haus.speicherWhK == null ? null : Math.round(haus.speicherWhK), zeitkonstanteH: rund1(haus.tauH), tauQuelle: haus.tauAus,
-      abkuehlSegmente: ab.segmente, abkuehlStunden: ab.stundenGesamt, abkuehlR2: ab.r2, abkuehlSpanne: ab.spanne, abkuehlHinweis: ab.hinweis ?? null,
-      solarW: sonne.watt, solarWm2: sonne.global, solarFenster: sonne.fenster, solarOhneRichtung: sonne.ohneRichtung,
+      ...gebaeudeJetzt(aussen), // dieselben Werte wie auf der Seite Heizlast
       // WW-Speicher (oben/unten-Fühler, Heizstab, Solarthermie) – Shelly, s.o.
       wwObenC, wwUntenC, wwSpeicherKwh, heizstabW, heizstabAn, solarKollektorC, solarThermPumpeW, solarThermPumpeAn,
     },
@@ -616,7 +604,10 @@ router.get("/api/waerme/live", (_req, res) => {
   const weitere = speicherListe(quellen).filter((s) => s.id !== t.id).map((s) => { const w = aktuelleSpeicherWaerme(s.id); return { id: s.id, label: s.label, warmwasser: s.warmwasser, oben: w.tankUp, unten: w.tankDown, kwh: w.kwh }; });
   const mit = (art: string) => geraete.some((g) => g.art === art), bauVon = (k: (typeof kessel)[number]) => kesselBau(bestaetigt(), k.id, { art: k.art, brennwert: k.brennwert }, { solar: mit("solar"), heizstab: mit("heizstab"), tank: t.da || k.warmwasser, kesselWw: mit("wp") });
   const ex = hausZusatz(), haus = ohneZentrale(bestaetigt(), { solar: mit("solar"), heizstab: mit("heizstab"), tank: t.da, kesselWw: false });
-  res.json({ ok: true, kessel: kessel.map((k) => ({ ...k, bau: { ...bauVon(k), ...ex } })), haus: haus ? { ...haus, ...ex } : null, geraete, aussen: geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null, raum: raumTemperatur().mittel, speicher: t.da ? { label: t.label, oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh, liter: t.liter, vollKwh: t.vollKwh } : null, weitereSpeicher: weitere, raeume: hausRaeume().map(({ geraete: _g, ...r }) => r) });
+  const aussen = geraete.map((g) => ("aussen" in g ? g.aussen : null)).find((x) => x != null) ?? wetter?.temperature ?? null;
+  // Im Bild steht der Außenfühler des Kessels, wenn er einen hat. Der Verlust rechnet mit demselben Wert.
+  const gebaeude = gebaeudeJetzt(kessel.map((k) => zahlMit(k.werte, "aussen")).find((x) => x != null) ?? aussen, jetzt);
+  res.json({ ok: true, kessel: kessel.map((k) => ({ ...k, bau: { ...bauVon(k), ...ex } })), haus: haus ? { ...haus, ...ex } : null, geraete, aussen, raum: gebaeude.raum, gebaeude, speicher: t.da ? { label: t.label, oben: ww?.tankUp ?? null, unten: ww?.tankDown ?? null, kwh, liter: t.liter, vollKwh: t.vollKwh } : null, weitereSpeicher: weitere, raeume: hausRaeume().map(({ geraete: _g, ...r }) => r) });
 });
 router.get("/api/warmwasser/kpi", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;

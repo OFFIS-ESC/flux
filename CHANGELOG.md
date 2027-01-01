@@ -2,6 +2,11 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v828
+
+- Liveansicht der Heizung: Auch mit Gas, Öl, Fernwärme, BHKW oder ganz ohne zentrale Heizung zeigt das Haus jetzt solare Gewinne, Wärmeverluste und gespeicherte Wärme. Bisher standen sie nur bei der Wärmepumpe
+- Darunter steht die Karte „Gebäude“ mit Wärmeverlust, Heizbedarf, Sonne durch Fenster und Zeitkonstante, samt Erklärung. Ohne Wärmepumpe kommt die Zeitkonstante aus der Bauweise
+
 ## v827
 
 - 3D-Modell: Krüppelwalmdach als neue Dachform, mit einstellbarer Höhe des kleinen Walms am Giebel
