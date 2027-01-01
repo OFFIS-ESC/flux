@@ -32,6 +32,10 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 
 | Adresse | Zweck |
 |---|---|
+| `GET /api/consumers/day` | Tagesverbräuche aller Verbraucher und Speicher (inkl. deaktivierter). Ohne date der heutige Tag. Parameter: `date=YYYY-MM-DD` |
+| `GET /api/consumer/<id>/day` | Viertelstunden-Tagesverlauf eines einzelnen Verbrauchers (id einsetzen). Parameter: `date=YYYY-MM-DD` |
+| `GET /api/consumer/<id>/range` | Aggregierter Verbrauch eines Geräts über Monat (Tagesbalken) oder Jahr (Monatsbalken), inkl. Summe; bei Speichern getrennt Bezug/Einspeisung. Parameter: `gran=monat\|jahr&date=YYYY-MM-DD` |
+| `GET /api/room/day` | Tagesverlauf aller Geräte eines Raums. Parameter: `room=&lt;name>&date=YYYY-MM-DD` |
 | `GET /api/rooms` | Liste aller konfigurierten Räume. |
 | `GET /api/switchable` | Schaltbare Verbraucher (für Automatisierung/Steuerung). |
 | `GET /api/hue/devices` | Alle Untergeräte aller Hue-Bridges (Leuchten/Sensoren mit Zustand). |
@@ -41,11 +45,14 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 
 | Adresse | Zweck |
 |---|---|
+| `GET /api/pv/day` | PV-Ertrag im Viertelstunden-Tagesverlauf, je Anlage aufgeschlüsselt. Parameter: `date=YYYY-MM-DD` |
+| `GET /api/pv/month` | PV-Ertrag je Tag über den Monat (Tagesbilanz im Monatsverlauf). Parameter: `month=YYYY-MM` |
 | `GET /api/pvanlagen` | Konfigurierte PV-Anlagen mit Strings (Leistung, Ausrichtung, Neigung). |
 | `GET /api/pvanlagen/forecast/raw` | Diagnose: rohe watts-Zeitstempel von forecast.solar + Server-Zeitinterpretation (Zeitzonen-Prüfung). |
 | `GET /api/pvanlagen/forecast` | Rohprognose direkt von forecast.solar (je Anlage/String). |
 | `GET /api/pvanlagen/prognose` | Aufbereitete Ertragsprognose: heute, morgen und Rest des heutigen Tages. |
 | `GET /api/pvanlagen/prognose/historie` | Gespeicherte, zurückliegende Prognosen. |
+| `GET /api/pvanlagen/prognose/verlauf` | Prognostizierter Ertragsverlauf eines Tages (Slots). Parameter: `date=YYYY-MM-DD` |
 | `GET /api/pvanlagen/prognose/skalierung` | Aktueller Skalierungsfaktor (Anpassung der Prognose an die reale Produktion). |
 | `GET /api/pvanlagen/prognose/skalierung/einstellung` | Ob die Skalierung aktiv ist (Ein-/Aus-Einstellung). |
 | `GET /api/pvanlagen/standort` | Standort des Hauses (Breiten-/Längengrad), für Wetter, Prognose und Heizlast. |
@@ -59,25 +66,41 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `GET /api/marstek/status` | Marstek-spezifischer Detailstatus. |
 | `GET /api/acspeicher/modbus-list` | Liste der per Modbus angebundenen AC-Speicher. |
 | `GET /api/acspeicher/modbus/control-status` | Steuerungsstatus (Lade-/Entlademodus) der Modbus-Speicher. |
+| `GET /api/speicherverluste` | Wirkungsgrad und Speicherverluste je Speicher über einen Zeitraum (erst AC-, dann DC-Speicher). Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD&granularitaet=monat\|tag` |
 
 ## Netz, Kosten & Börse
 
 | Adresse | Zweck |
 |---|---|
 | `GET /api/history/all` | Komplette Tages-History inkl. laufendem Tag: Verbrauch, Eigenverbrauch, Netzbezug, Einspeisung, Autarkie und Kosten. |
+| `GET /api/abrechnung` | Stromabrechnung (Bezugskosten, Vergütung, Fixkostenanteile) für einen Zeitraum. Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD` |
+| `GET /api/tarifvergleich` | Vergleich Fixtarif gegen dynamischen Tarif über den Zeitraum. Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD` |
+| `GET /api/spotpreise` | Day-Ahead-Spotpreise eines Tages (Viertelstunden). Parameter: `date=YYYY-MM-DD` |
 | `GET /api/spotpreise/latest` | Der zuletzt bekannte Spotpreis-Tag. |
 | `GET /api/spotpreise/dates` | Alle Tage, für die Spotpreise vorliegen. |
+| `GET /api/boerse/statistik` | Börsenpreis-Statistik: Durchschnitt (netto/brutto), Spread, negative Preise, Verteilungen. Parameter: `jahr=YYYY` |
 
 ## Wärmepumpe & Wasser
 
 | Adresse | Zweck |
 |---|---|
+| `GET /api/waermepumpe/day` | Tagesverlauf der Wärmepumpen-Messreihen. Mit geraet=ID eine bestimmte Wärmepumpe, sonst das Hauptgerät. Parameter: `date=YYYY-MM-DD` |
+| `GET /api/waermepumpe/kpi` | Kennzahlen der Wärmepumpe über den Zeitraum: Kompressor-Laufzeit, Kompressorfrequenz im Betrieb (kleinster, größter und mittlerer Wert), Heiz-/WW-/Kühl-Anteile, Energiebedarf (gesamt/Standby/je Betriebsart), Wärme (gesamt/Heizen/Warmwasser) und Kälte, COP, Takte, Abtauungen, PV-Abdeckung. Mit geraet=ID nur eine Wärmepumpe, sonst alle zusammen. Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD` |
+| `GET /api/waermepumpe/kpi/scatter` | Scatter-Daten je Tag: COP vs. mittlere Außentemperatur, getrennt für Heizen und Warmwasser (für den COP-Scatterplot mit Regression). Mit geraet=ID nur eine Wärmepumpe, sonst alle zusammen. Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD` |
+| `GET /api/waermepumpe/kpi/monat` | Wärmepumpen-Kennzahlen je Tag über einen Monat (Energie/Wärme je Betriebsart, Takte, Abtauungen, Kompressor-Laufzeit, PV-Deckung), für die Monats-Diagramme der Kennzahlen-Auswertung. Mit geraet=ID nur eine Wärmepumpe, sonst alle zusammen. Parameter: `month=YYYY-MM` |
 | `GET /api/waermepumpe/geraete` | Alle Wärmepumpen mit ID und Name, das Hauptgerät zuerst. „steuerbar“ ist die, für die Fahrplan und Steuerung gelten. |
 | `GET /api/warmwasser/speicher` | Alle Speicher mit Temperaturfühlern, mit ID und Name. „warmwasser“ ist bei einem Puffer für die Heizung falsch. |
 | `GET /api/waermepumpe/prefs` | Einstellungen/Präferenzen der Wärmepumpen-Auswertung. |
+| `GET /api/warmwasser/kpi` | Warmwasser-Kennzahlen über den Zeitraum: je vorhandenem Erzeuger Tage, Anteil, Laufzeit, Strom und, falls gemessen, Wärme (erzeuger), dazu die aktuell gespeicherte thermische Energie (speicherWaerme). Mit speicher=ID ein bestimmter Speicher. Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD` |
 | `GET /api/warmwasser/waermeformel` | Formel für die gespeicherte Wärme, berechnet aus Inhalt und Fühlerhöhen des Speichers. Mit speicher=ID ein bestimmter Speicher. |
+| `GET /api/warmwasser/verlauf` | Temperaturverlauf des Warmwasserspeichers (oben/unten) samt Aktivitätsintervallen der vorhandenen Erzeuger für die farbigen Overlays. Mit speicher=ID ein bestimmter Speicher. Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD` |
+| `GET /api/waerme/bilanz` | Wärmebilanz: je Erzeuger Einsatz, Wärme, Kosten, Preis je kWh Wärme und CO₂, dazu der Verlauf je Tag oder Monat. Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD&raster=tag\|monat` |
 | `GET /api/waerme/live` | Wärmeerzeuger, Speicher und Temperaturen gerade jetzt, auch ohne Wärmepumpe. Dazu die Räume mit Thermostat. Je Kessel steht unter bau die Bauart aus der bestätigten Anlage, unter haus die eines Hauses ohne Heizwasser. extras nennt darin Klimaanlage, Ofen, Direktheizung und Durchlauferhitzer mit ihrem Stand. gebaeude enthält Wärmeverlust, Heizbedarf, gespeicherte Wärme, Zeitkonstante und Sonne durch die Fenster. |
+| `GET /api/waerme/energiekosten` | Kosten für Strom und Brennstoffe über den Zeitraum, dazu das verursachte CO₂. Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD` |
 | `GET /api/brennstoff` | Brennstoffzähler mit Preisen, Vorrat, Lieferungen und Ablesungen. |
+| `GET /api/brennstoff/tag` | Verbrauch eines Brennstoffzählers im Tagesverlauf. Parameter: `source=&lt;Quelle>&date=YYYY-MM-DD` |
+| `GET /api/wasser/tag` | Wasserverbrauch im Tagesverlauf. Parameter: `date=YYYY-MM-DD` |
+| `GET /api/wasser/monat` | Wasserverbrauch je Tag über den Monat. Parameter: `month=YYYY-MM` |
 | `GET /api/wasser/stand` | Aktueller Zählerstand des Wasserzählers. |
 
 ## Energy Sharing
@@ -85,6 +108,7 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | Adresse | Zweck |
 |---|---|
 | `GET /api/sharing` | Aktuelle Energy-Sharing-Daten: Überschuss und Verteilung auf die Abnehmer. |
+| `GET /api/sharing/analysis` | Jahresauswertung des Energy Sharings. Parameter: `jahr=YYYY` |
 | `GET /api/abnehmer` | Konfigurierte §42c-Abnehmer. |
 
 ## Geräte-Integrationen
@@ -95,29 +119,46 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `GET /api/vallox/devices` | Vallox-Lüftungsanlagen mit Zustand (an/aus, Stufe, Temperaturen). |
 | `GET /api/sauger` | Saugroboter mit Zustand, dazu Räume des Hauses, Aufträge, Wochenplan und wann jeder Raum zuletzt gereinigt wurde. |
 | `GET /api/sauger/:id/karte` | Karte eines Roboters in Millimetern: Abschnitte, Sperrzonen, Teppiche, Station, Ort und Weg. |
+| `GET /api/sauger/:id/lage` | Sucht, wie die Karte auf den Grundriss passt, und schlägt Räume vor. Gespeichert wird nichts. Parameter: `geschoss=eg` |
+| `GET /api/sauger/verlauf` | Einzelne Fahrten mit Fläche, Dauer, Art und Räumen. Parameter: `von=JJJJ-MM-TT&bis=JJJJ-MM-TT` |
 | `GET /api/prusa/devices` | Prusa-3D-Drucker mit Druckauftrag, Telemetrie und verlinktem Schalter. |
 | `GET /api/air/devices` | Luftsensoren mit Messwerten (PM2.5, PM10, Temperatur, Luftdruck). |
+| `GET /api/air/verlauf` | Luftsensor-Tagesverlauf (persistierte Messwerte) für den Zeitbereich. Parameter: `von&bis&sourceId` |
+| `GET /api/wetter` | Wettervorhersage (DWD/Bright Sky) für den Standort des Hauses, stündlich + Tage. Parameter: `tage=N` |
 | `GET /api/securityspy/cameras` | SecuritySpy-Kameraliste (Nummer, Name, Bewegungsstatus). |
+| `GET /api/securityspy/recordings` | Aufnahmenliste (optional nach Kamera/Alter gefiltert). Parameter: `cam=N&tage=T` |
+| `GET /api/securityspy/image` | Aktuelles Standbild einer Kamera (Proxy). Parameter: `sourceId&cam=N` |
+| `GET /api/securityspy/stream` | Live-MJPEG-Stream einer Kamera (Proxy). Parameter: `sourceId&cam=N` |
+| `GET /api/securityspy/recording` | Eine Aufnahme abspielen/herunterladen (Proxy mit Spulen). Parameter: `sourceId&href` |
+| `GET /api/source/datapoints` | Verfügbare Datenpunkte einer Quelle (für die Persistierungs-Auswahl). Parameter: `sourceId` |
 | `GET /api/mqtt/status` | Status des eingebauten MQTT-Brokers (Port 1883). |
 | `GET /api/mqtt/topics` | Empfangene MQTT-Topics mit Nachrichtenzahl und Zeitpunkt. |
 | `GET /api/auth/status` | Ob eine Anmeldung nötig ist und wer angemeldet ist. Auch ohne Anmeldung erreichbar. |
 | `GET /api/auth/uebersicht` | Angemeldete Geräte, dazu für Verwalter Nutzer und Schlüssel. Passwörter und Schlüssel selbst sind nicht enthalten. |
 | `GET /api/auth/verlauf` | Die letzten 100 Schaltvorgänge mit Namen. Nur für angemeldete Verwalter. |
 | `GET /api/mqtt/schutz` | Anmeldung am MQTT-Broker: Stufe, Zugänge ohne Passwörter und gesehene Geräte. Nur mit Anmeldung, nicht mit einem Zugangsschlüssel. |
+| `GET /api/access/log` | Zugangskontrolle: Protokoll empfangener Karten/PINs mit Ergebnis. Parameter: `limit=N` |
 | `GET /api/access/status` | Zugangskontrolle: Online-Status der Reader und letztes Ereignis. |
 | `GET /api/access/entries` | Zugangskontrolle: konfigurierte gültige Tags/PINs (Whitelist). |
 | `GET /api/evcc/devices` | Elektroauto (evcc): Live-Status je Ladepunkt (Modus, Ladestand, Verbindung, Leistung, Limit). |
+| `GET /api/evcc/sessions` | Elektroauto: alle Ladevorgänge (Beginn, kWh, Sonnenanteil, Kosten, Dauer). Parameter: `sourceId` |
 | `GET /api/smgw` | Smart Meter Gateway (HAN-Schnittstelle): zuletzt gelesener Zustand aller SMGW-Quellen (Zähler, OBIS-Messwerte, Gateway-Infos, erkannte TAFs) und der TAF-Referenzkatalog. |
+| `GET /api/rueckblick` | Energie-Rückblick: aggregierte Kennzahlen und Highlights je Jahr/Monat. Parameter: `ebene&jahr&monat` |
 | `GET /api/vehicle/devices` | Fahrzeugdaten Hyundai/Kia/Genesis (Pleos): Standort, SoC, Reichweite, km-Stand, Status. |
+| `GET /api/vehicle/track` | Fahrzeug-Positionsverlauf eines Tages (bei aktivierter Persistierung). Parameter: `sourceId&tag` |
 | `GET /api/heishamon/wwboost` | Stand des einmaligen Aufheizens von Warmwasser. |
 | `GET /api/wp/steuerempfehlung` | Steuerungsempfehlung: optimale WP-Laufzeitfenster (temperatur-, PV- und strompreis-optimal) für heute/morgen aus Prognosedaten, mit nötiger Laufzeit aus der Regression. |
+| `GET /api/wp/fahrplanopt` | Multikriterielle Fahrplanoptimierung (MILP/HiGHS): gewichtete Kombination aus Kosten, CO2 und Effizienz; liefert je Tag den optimierten Plan + Kennzahlen. Parameter: `wKosten,wCo2,wEff,norm,tarif,maxBloecke` |
 | `GET /api/wp/steuerempfehlung/params` | Berechnungsparameter der Steuerungsempfehlung lesen (GET) bzw. setzen (POST): Regressionsgerade, Warmwasser-Sockel, Leistungsgrenze, Überlapp. |
 | `GET /api/heishamon/schedule` | Wochen-Fahrplan der WP: lesen (GET), speichern (POST), aktiv schalten (POST .../active). FLUX fährt ihn selbst ab. |
 | `GET /api/heishamon/profiles` | WP-Einstellungsprofile: Liste (GET), sichern (POST), wiederherstellen (POST .../restore), löschen (DELETE). |
 | `GET /api/heishamon/control` | HeishaMon-Schreibsteuerung: Befehlskatalog + ob freigeschaltet. |
+| `GET /api/heishamon/control/log` | Schreibprotokoll der gesendeten SET-Befehle. Parameter: `limit` |
 | `GET /api/heishamon/catalog` | Katalog aller HeishaMon-Datenpunkte (Name, Label, Einheit, Beschreibung) + Defaults. |
 | `GET /api/fuel/devices` | Spritpreise: aktuelle Preise (E5/E10/Diesel) aller Tankstellen-Quellen. |
+| `GET /api/fuel/history` | Spritpreis-Verlauf einer Quelle (nur bei aktivierter Persistierung). Parameter: `sourceId&tage` |
 | `GET /api/co2/config` | CO₂: ob ENTSO-E-Token gesetzt ist und aktuelle Netzintensität (g/kWh). |
+| `GET /api/co2/bilanz` | CO₂-Bilanz (aufgezeichnete Netzintensität × Netzbezug) für den Zeitraum. Parameter: `ebene&jahr&monat` |
 
 ## Konfiguration & Quellen
 
@@ -131,11 +172,14 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `GET /api/anlage/ansicht` | Aufbau des Detailbilds der Liveansicht für die eingetragene Anlage, für die Vorschau in den Ersten Schritten. |
 | `GET /api/anlage` | Anlagenmodell: Geräte im Haus, ihre Verbindungen und offene Angaben. Ohne gespeichertes Modell der Entwurf aus den Quellen. |
 | `GET /api/sources` | Alle konfigurierten Quellen (Zähler, Wechselrichter, Speicher, Verbraucher). |
+| `GET /api/source/fuehler` | Temperatur- und Feuchtefühler einer Zentrale mit dem Vorschlag, ob sie innen oder außen hängen. Parameter: `sourceId=&lt;id>` |
 | `GET /api/source-links` | Verknüpfungen zwischen Quellen (z.B. Leistungsquelle einer Anlage). |
 | `GET /sink/:id/rpc/EM.GetStatus` | Nachgebildeter Stromzähler einer Senke, wie ein Shelly Pro 3EM ihn beantwortet. Speicher fragen hier ab. |
+| `GET /sink/:id/rpc` | Dasselbe in der zweiten Schreibweise von Shelly. Parameter: `method=EM.GetStatus` |
 | `GET /api/sinks` | Konfigurierte Senken (emulierte Zähler nach außen). |
 | `GET /api/exthems/groessen` | Kuratierte Liste der an externe HEMS bereitstellbaren Größen + erlaubte Formel-Variablen. |
 | `GET /api/eebus/state` | Aktueller Zustand der EEBUS-Anbindung (Verbindung, Limits §14a/§9, Failsafe, Heartbeat). |
+| `GET /api/eebus/log` | Ereignis-Protokoll der empfangenen EEBUS-Steuerbefehle. Parameter: `limit` |
 | `GET /api/eebus/sidecar/status` | Status des EEBUS-Sidecars (eigener SKI, Verbindung zur Steuerbox). |
 | `GET /api/lppcontrol/config` | Konfiguration, Regelstatus und Protokoll der §9-Einspeisedrosselung (Live-Regelung mehrerer Wechselrichter). „anlage“ enthält Name und Nennleistung aus Gebäude & Anlagen, „begrenzt“ die bei der Steuerbox angekreuzten PV-Anlagen. |
 | `GET /api/lppcontrol/erkennen` | Steuerbare Wechselrichter automatisch aus den Quellen erkennen (Growatt/Hoymiles). |
@@ -164,9 +208,15 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | Adresse | Zweck |
 |---|---|
 | `GET /api/profiles` | Verfügbare Lastprofile. |
+| `GET /api/profiles/<name>/day` | Tagesverlauf eines Lastprofils, skaliert auf einen Jahresverbrauch. Parameter: `date=YYYY-MM-DD&jv=&lt;Jahresverbrauch>` |
 | `GET /api/profiles/<name>/download` | Ein Lastprofil als CSV-Datei herunterladen. |
 | `GET /api/profiles-template` | CSV-Vorlage für ein eigenes Lastprofil herunterladen. |
+| `GET /api/viertelstunden` | Rohe Viertelstundenwerte (Bezug, Einspeisung, Eigenverbrauch) eines Tages. Parameter: `date=YYYY-MM-DD` |
 | `GET /api/data/calendar` | Kalenderübersicht der Tage mit gespeicherten Daten. |
+| `GET /api/data/day` | Alle gespeicherten Rohdaten eines einzelnen Tages. Parameter: `date=YYYY-MM-DD` |
+| `GET /api/data/export` | Datenexport der Anlage über einen Zeitraum (alle Zeitreihen-Tabellen inkl. Wärmepumpen-Kennzahlen). Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD` |
+| `GET /api/data/export/reihen` | Woher die Messreihen der Geräte kommen: Anzahl der Datensätze je Quelle und Messwert im Zeitraum. Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD` |
+| `GET /api/data/export/preview` | Vorschau des Datenexports: Anzahl der Datensätze je Tabelle im Zeitraum, ohne die Daten selbst zu übertragen. Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD` |
 | `GET /api/data/sql/schema` | Schema der internen Datenbank (Tabellen/Spalten). |
 
 ## Perioden & Tarife
@@ -188,11 +238,15 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `GET /api/waermepumpe/flow` | Momentaufnahme aller Werte für das Bild der Liveansicht, dazu unter bau die Bauart aus der bestätigten Anlage. Mit geraet=ID eine bestimmte Wärmepumpe, sonst das Hauptgerät. |
 | `GET /api/wp/autofahrplan` | Einstellung für den täglich übernommenen Fahrplan. |
 | `GET /api/wp/optgewichte` | Gewichte für Kosten, CO₂ und Effizienz in der Empfehlung. |
+| `GET /api/waermepumpe/abkuehlung` | Auswertung, wie schnell das Haus auskühlt. Mit force=1 wird neu berechnet. Parameter: `force=1` |
+| `GET /api/waermepumpe/autarkie-strahlung` | Stundenwerte für Autarkie und Sonneneinstrahlung. Parameter: `von=YYYY-MM-DD&bis=YYYY-MM-DD` |
 
 ## Wetter, CO₂ & Gesamtansicht
 
 | Adresse | Zweck |
 |---|---|
+| `GET /api/wetter/tag` | Gespeicherte Wetterdaten eines Tages je Stunde. Parameter: `tag=YYYY-MM-DD` |
+| `GET /api/co2/tag` | CO₂-Werte eines Tages. Parameter: `date=YYYY-MM-DD` |
 | `GET /api/overviewtiles` | Kacheln der Gesamtansicht des angemeldeten Nutzers, ohne eigene die der Vorlage. Verwalter lesen mit ?fuer=Kennung oder ?fuer=vorlage andere. |
 | `GET /api/tilefolders` | Ordner der Gesamtansicht des angemeldeten Nutzers. |
 | `GET /api/notify` | Ältere Grundeinstellungen der Benachrichtigungen. |
@@ -203,7 +257,10 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | Adresse | Zweck |
 |---|---|
 | `GET /api/viertelstunden/debug` | Zwischenwerte der laufenden Viertelstunde und warum sie noch fehlt. |
+| `GET /api/waermepumpe/kpi/diag` | Rohdaten hinter den Wärmepumpen-Kennzahlen eines Tages. Mit geraet=ID eine bestimmte Wärmepumpe, sonst das Hauptgerät. Parameter: `tag=YYYY-MM-DD` |
+| `GET /api/ccu/raw` | Rohdaten eines Homematic-Geräts. Parameter: `geraet=&lt;Namensteil>` |
 | `GET /api/evcc/raw` | Rohdaten des Ladepunkts aus evcc. |
+| `GET /api/vehicle/raw` | Zuletzt abgerufene Rohdaten des Fahrzeugs. Parameter: `sourceId=&lt;id>` |
 | `GET /api/balancer/log` | Stand der Aufzeichnung für die Speicherregelung. |
 | `GET /api/balancer/log/csv` | Aufzeichnung der Speicherregelung als CSV-Datei. |
 

@@ -6,5 +6,6 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
 process.env.FLUX_DATEN = mkdtempSync(path.join(tmpdir(), "flux-test-"));
 process.env.TZ = "Europe/Berlin";
