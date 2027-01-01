@@ -105,6 +105,10 @@ export interface SwitchableSrc {
   channels: number;
 }
 
+type Teile = Omit<Parameters<typeof Kachel>[0], "children"> & { inhalt?: React.ReactNode };
+type Bau = (teile: Teile) => React.JSX.Element; // zeichnet eine Kachel, beim Sortieren mit Werkzeug
+type Fehler = (text: string) => React.JSX.Element; // Kachel, deren Gerät es nicht mehr gibt
+
 const BEREICH = "rules";
 
 // RGB(hex) -> CIE xy für Hue-Farbwahl (vereinfacht).
@@ -671,595 +675,672 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
     </>
   );
 
+  // Kachel mit Link auf eine Seite von FLUX oder eine fremde Adresse.
+  function kachelLink(t: OverviewTile, bau: Bau) {
+    const extern = !!t.linkUrl;
+    const name = t.linkLabel || t.name || (extern ? "Link" : "Seite");
+    const host = (() => {
+      try {
+        return new URL(t.linkUrl ?? "").hostname.replace(/^www\./, "");
+      } catch {
+        return "Externer Link";
+      }
+    })();
+
+    return bau({
+      symbol: extern ? "verweis" : "seite",
+      zeichen: t.linkIcon,
+      farbe: "#5a7fa5",
+      name,
+      neben: extern ? host : "Seite öffnen",
+      rechts: (
+        <span className="kt-pfeil">
+          <Symbol name="rechts" groesse={18} />
+        </span>
+      ),
+      ziel: { href: extern ? t.linkUrl : `#/${t.linkRoute ?? ""}`, extern, label: `${name} öffnen` },
+    });
+  }
+
+  // Kachel zum Starten und Beenden einer Regel.
+  function kachelRegel(t: OverviewTile, fehler: Fehler, bau: Bau) {
+    const r = rules.get(t.ruleId!);
+    if (!r) return fehler("Regel entfernt");
+    const laeuft = r.startedAt != null;
+    return bau({
+      symbol: "regel",
+      farbe: "#4b7d12",
+      an: laeuft,
+      name: t.name || r.name,
+      neben: laeuft ? `läuft seit ${fmtTime(r.startedAt)} Uhr` : r.enabled ? "bereit" : "startet nur von Hand",
+      rechts: (
+        <KachelKnopf
+          symbol={laeuft ? "stopp" : "spielen"}
+          label={`${t.name || r.name} ${laeuft ? "stoppen" : "starten"}`}
+          aktiv={laeuft}
+          onClick={() => triggerRule(r.id, !laeuft)}
+        />
+      ),
+    });
+  }
+
+  // Kachel für ein schaltbares Gerät.
+  function kachelSchalter(t: OverviewTile, bau: Bau) {
+    const zustand = switchStates.get(t.sourceId!) ?? null;
+    const name = t.name || switchables.find((s) => s.id === t.sourceId)?.label || "Schalter";
+    return bau({
+      symbol: "stecker",
+      farbe: "#b27400",
+      an: zustand === true,
+      name,
+      neben: zustand == null ? "Zustand unbekannt" : zustand ? "Ein" : "Aus",
+      rechts: <Schalter an={zustand} label={name} onChange={(v) => schalteShelly(t.sourceId!, v, t.channel)} />,
+    });
+  }
+
+  // Kachel für eine Leuchte, mit Helligkeit und Farbe.
+  function kachelLeuchte(t: OverviewTile, bau: Bau) {
+    const d = hueDevs.find((x) => x.serviceId === t.serviceId);
+    const an = d?.on === true;
+    const name = t.name || d?.name || "Leuchte";
+    const hell = Math.round(d?.brightness ?? 100);
+    return bau({
+      symbol: "lampe",
+      farbe: "#c98a00",
+      an,
+      name,
+      neben: d ? (an ? "Ein" : "Aus") : "Zustand unbekannt",
+      rechts: <Schalter an={d ? an : null} label={name} onChange={(v) => schalteHue(t.sourceId!, t.serviceId!, v)} />,
+      inhalt: an && (d?.hatDimmen || d?.hatFarbe) && (
+        <div className="kt-licht">
+          {d?.hatDimmen && (
+            <Regler label="Helligkeit" wert={hell} min={1} onSenden={(v) => dimmeHue(t.sourceId!, t.serviceId!, v)} />
+          )}
+          {d?.hatFarbe && (
+            <input
+              type="color"
+              className="kt-farbe"
+              title="Lichtfarbe"
+              aria-label={`Lichtfarbe ${name}`}
+              value={d?.colorX != null && d?.colorY != null ? xyToHex(d.colorX, d.colorY) : "#ffffff"}
+              onChange={(e) => {
+                const { x, y } = hexToXy(e.target.value);
+                faerbeHue(t.sourceId!, t.serviceId!, x, y);
+              }}
+            />
+          )}
+        </div>
+      ),
+    });
+  }
+
+  // Kachel für ein Gerät der Zentrale: Schloss, Messwert, Rollladen oder Schalter.
+  function kachelZentrale(t: OverviewTile, bau: Bau) {
+    const d = ccuDevs.find((x) => x.id === t.iseId);
+    const senden = (w: boolean | number | string) => schalteHm(t.sourceId!, t.iseId!, w);
+    // Türschloss: Zustand und Verriegeln/Entriegeln/Öffnen statt Ein/Aus.
+    if (d?.kind === "lock" || d?.datapoint === "lockState") {
+      const st = typeof d?.wert === "string" ? d.wert.toUpperCase() : "NONE";
+      const texte: Record<string, string> = {
+        LOCKED: "verriegelt",
+        UNLOCKED: "entriegelt",
+        OPEN: "offen",
+        JAMMED: "klemmt",
+      };
+
+      const wenn = (ziel: string) => () => {
+        if (st !== ziel) senden(ziel);
+      };
+
+      return bau({
+        symbol: st === "LOCKED" ? "schloss" : st === "OPEN" ? "tuer" : "schlossauf",
+        farbe: st === "JAMMED" ? "#b3261e" : "#1a7fb5",
+        an: st !== "LOCKED" && st !== "NONE",
+        name: t.name || d?.name || "Türschloss",
+        neben:
+          st === "JAMMED" ? (
+            <span className="ui-schlecht">klemmt, bitte prüfen</span>
+          ) : (
+            (texte[st] ?? "Zustand unbekannt")
+          ),
+        inhalt: (
+          <KachelWahl
+            label="Türschloss"
+            knoepfe={[
+              { symbol: "schloss", label: "Verriegeln", aktiv: st === "LOCKED", onClick: wenn("LOCKED") },
+              { symbol: "schlossauf", label: "Entriegeln", aktiv: st === "UNLOCKED", onClick: wenn("UNLOCKED") },
+              {
+                symbol: "tuer",
+                label: "Öffnen",
+                aktiv: st === "OPEN",
+                onClick: () => {
+                  if (
+                    window.confirm(
+                      "Türschloss wirklich ÖFFNEN? Der Riegel wird vollständig zurückgezogen und die Tür entriegelt sich – nicht nur entriegeln.",
+                    )
+                  ) {
+                    senden("OPEN");
+                  }
+                },
+              },
+            ]}
+          />
+        ),
+      });
+    }
+
+    const istRollladen = d?.kind === "shutter";
+    // Sensor-Gerät (Temperatur/Feuchte)? Dann Messwerte statt Schalter zeigen.
+    if (
+      d &&
+      !istRollladen &&
+      (["temperature", "humidity"].includes(d.kind) ||
+        ["actualTemperature", "humidity", "setPointTemperature", "valvePosition"].includes(d.datapoint))
+    ) {
+      // Alle Datenpunkte desselben Geräts sammeln (gleiche deviceId = id vor ":").
+      const devId = String(t.iseId).split(":")[0];
+      const val = (dp: string) => ccuDevs.find((p) => String(p.id).split(":")[0] === devId && p.datapoint === dp)?.wert;
+      const temp = val("actualTemperature");
+      const feuchte = val("humidity");
+      return bau({
+        symbol: "waerme",
+        farbe: "#d9622b",
+        name: d.room || t.name || "Sensor",
+        neben: feuchte != null ? `${feuchte} % Luftfeuchte` : "Temperatur",
+        rechts:
+          temp != null ? <KachelWert wert={typeof temp === "number" ? nf(temp, 1) : temp} einheit="°C" /> : undefined,
+      });
+    }
+
+    const name = t.name || d?.name || "Homematic";
+    if (istRollladen) {
+      const pos = typeof d?.wert === "number" ? d.wert : null; // 0 = offen, 100 = geschlossen
+      return bau({
+        symbol: "rollladen",
+        farbe: "#5a7fa5",
+        name,
+        neben:
+          pos == null
+            ? "Stellung unbekannt"
+            : pos <= 0
+              ? "offen"
+              : pos >= 100
+                ? "geschlossen"
+                : "teilweise geschlossen",
+        rechts: pos != null && pos > 0 && pos < 100 ? <KachelWert wert={pos} einheit="%" /> : undefined,
+        inhalt: (
+          <KachelWahl
+            label={name}
+            knoepfe={[
+              { symbol: "hoch", label: "Hochfahren", onClick: () => senden(0) },
+              { symbol: "stopp", label: "Anhalten", onClick: () => senden("stop") },
+              { symbol: "runter", label: "Herunterfahren", onClick: () => senden(100) },
+            ]}
+          />
+        ),
+      });
+    }
+
+    const an = d?.wert === true;
+    return bau({
+      symbol: "stecker",
+      farbe: "#b27400",
+      an,
+      name,
+      neben: d ? (an ? "Ein" : "Aus") : "Zustand unbekannt",
+      rechts: <Schalter an={d ? an : null} label={name} onChange={(v) => senden(v)} />,
+    });
+  }
+
+  // Kachel der Alarmanlage.
+  function kachelAlarmanlage(t: OverviewTile, bau: Bau) {
+    const modus = alarmQuellen.find((x) => x.id === t.sourceId)?.modus ?? "?";
+    const texte: Record<string, string> = {
+      vollschutz: "Vollschutz",
+      anwesenheit: "Anwesenheit",
+      unscharf: "unscharf",
+    };
+
+    return bau({
+      symbol: "schild",
+      farbe: "#b3261e",
+      an: modus === "vollschutz" || modus === "anwesenheit",
+      name: t.name || "Alarmanlage",
+      neben: texte[modus] ?? "Zustand unbekannt",
+      inhalt: (
+        <KachelWahl
+          label="Alarmanlage"
+          knoepfe={[
+            {
+              symbol: "schlossauf",
+              label: "Unscharf",
+              aktiv: modus === "unscharf",
+              onClick: () => setzeAlarm(t.sourceId!, "unscharf"),
+            },
+            {
+              symbol: "haus",
+              label: "Anwesenheit",
+              aktiv: modus === "anwesenheit",
+              onClick: () => setzeAlarm(t.sourceId!, "anwesenheit"),
+            },
+            {
+              symbol: "schild",
+              label: "Vollschutz",
+              aktiv: modus === "vollschutz",
+              onClick: () => setzeAlarm(t.sourceId!, "vollschutz"),
+            },
+          ]}
+        />
+      ),
+    });
+  }
+
+  // Kachel für den Urlaubsmodus.
+  function kachelUrlaub(bau: Bau, t: OverviewTile) {
+    const an = urlaub != null && urlaub.zustand !== "aus";
+    const n = urlaub?.meldungen.length ?? 0;
+    return bau({
+      symbol: "koffer",
+      farbe: "#17806c",
+      an: urlaub?.zustand === "laeuft",
+      name: t.name || "Urlaubsmodus",
+      neben: urlaub ? urlaubText(urlaub) : "Zustand unbekannt",
+      rechts: (
+        <>
+          {an && darfUrlaub() && (
+            <KachelKnopf symbol="einstellen" label="Zeitraum ändern" onClick={() => setUrlaubDialog(true)} />
+          )}
+          <Schalter
+            an={urlaub ? an : null}
+            disabled={!urlaub || !darfUrlaub()}
+            label="Urlaubsmodus"
+            onChange={(v) =>
+              v ? setUrlaubDialog(true) : schicke("api/urlaub/schalten", { an: false }, "Urlaubsmodus", 0)
+            }
+          />
+        </>
+      ),
+      inhalt: n > 0 && (
+        <a className="ui-schlecht" href="#/urlaub">
+          {n === 1 ? urlaub!.meldungen[0].name : `${n} Meldungen`}
+        </a>
+      ),
+    });
+  }
+
+  // Kachel für eine Szene, die mehrere Geräte schaltet.
+  function kachelSzene(t: OverviewTile, bau: Bau) {
+    const n = t.actions?.length ?? 0;
+    return bau({
+      symbol: "szene",
+      farbe: "#7a5cc4",
+      name: t.name || "Szene",
+      neben: n === 0 ? "noch ohne Aktionen" : `${n} ${n === 1 ? "Aktion" : "Aktionen"}`,
+      rechts: (
+        <KachelKnopf
+          symbol="spielen"
+          label={`${t.name || "Szene"} ausführen`}
+          onClick={() => fuehreSzeneAus(t.actions ?? [])}
+        />
+      ),
+    });
+  }
+
+  // Kachel einer Klimaanlage.
+  function kachelKlima(t: OverviewTile, bau: Bau) {
+    const d = klimaDevs.find((x) => x.sourceId === t.sourceId);
+    const an = d?.power === true;
+    const name = t.name || d?.label || "Klimaanlage";
+    const modus = String(d?.mode ?? "").toUpperCase();
+    const raum = d?.roomTemp != null ? `Raum ${nf(d.roomTemp, 1)} °C` : null;
+    return bau({
+      symbol: modus === "HEAT" ? "flamme" : "flocke",
+      farbe: modus === "HEAT" ? "#d9622b" : "#1a8fc4",
+      an,
+      name,
+      neben: [an ? (KLIMA_MODUS.find(([v]) => v === modus)?.[1] ?? "Ein") : d ? "Aus" : "Zustand unbekannt", raum]
+        .filter(Boolean)
+        .join(", "),
+      rechts: (
+        <>
+          {an && <KachelKnopf symbol="einstellen" label="Weitere Einstellungen" onClick={() => setMehrOffen(t.id)} />}
+          <Schalter an={d ? an : null} label={name} onChange={(v) => setzeKlima(t.sourceId!, "power", v)} />
+        </>
+      ),
+      inhalt: an && d?.temp != null && (
+        <Schrittwahl
+          label="Ziel"
+          wert={Math.round(d.temp)}
+          einheit="°C"
+          min={16}
+          max={31}
+          onSenden={(v) => setzeKlima(t.sourceId!, "temp", v)}
+        />
+      ),
+    });
+  }
+
+  // Kachel der Lüftungsanlage.
+  function kachelLueftung(t: OverviewTile, bau: Bau) {
+    const d = valloxDevs.find((x) => x.sourceId === t.sourceId);
+    const an = d?.on === true;
+    const name = t.name || d?.label || "Lüftung";
+    return bau({
+      symbol: "luefter",
+      farbe: "#17806c",
+      an,
+      name,
+      neben: d ? (an ? "Ein" : "Aus") : "Zustand unbekannt",
+      rechts: <Schalter an={d ? an : null} label={name} onChange={(v) => setzeVallox(t.sourceId!, "power", v)} />,
+      inhalt: an && d?.speed != null && (
+        <Schrittwahl
+          label="Stufe"
+          wert={d.speed}
+          einheit=""
+          min={1}
+          max={8}
+          onSenden={(v) => setzeVallox(t.sourceId!, "speed", v)}
+        />
+      ),
+    });
+  }
+
+  // Kachel der Wallbox.
+  function kachelWallbox(t: OverviewTile, bau: Bau) {
+    const d = evccDevs.find((x) => x.sourceId === t.sourceId);
+    const laedt = d?.charging === true;
+    const stand = ladestand(d, evccDevs.length, fahrzeuge);
+    const soc = stand.soc != null ? Math.round(stand.soc) : null;
+    const limit = stand.ziel;
+    const kw = d?.chargePower != null && d.chargePower > 0 ? `${nf(d.chargePower / 1000, 1)} kW` : null;
+    const sek = laedt && d.chargeRemainingDuration > 0 ? d.chargeRemainingDuration : null;
+    const zeilen: Array<[string, string]> = [];
+    if (limit != null) zeilen.push(["Ziel", `${nf(limit, 0)} %`]);
+    if (sek != null) {
+      const ende = new Date(Date.now() + sek * 1000);
+      const morgen = ende.getDate() !== new Date().getDate();
+      zeilen.push(
+        ["Fertig in", dauer(Math.max(1, Math.round(sek / 60)))],
+        [
+          "Fertig um",
+          `${morgen ? `${ende.toLocaleDateString("de-DE", { weekday: "short" })} ` : ""}${ende.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`,
+        ],
+      );
+    } else if (stand.reichweite != null && stand.reichweite > 0) {
+      zeilen.push(["Reichweite", `${nf(stand.reichweite, 0)} km`]);
+    }
+
+    return bau({
+      symbol: "auto",
+      farbe: "#2b8a3e",
+      an: laedt,
+      name: t.name || d?.label || "Elektroauto",
+      neben: !d?.connected
+        ? "nicht angesteckt"
+        : laedt
+          ? ["lädt", kw && `mit ${kw}`].filter(Boolean).join(" ")
+          : "angesteckt, lädt nicht",
+      rechts: soc != null ? <KachelWert wert={soc} einheit="%" /> : undefined,
+      inhalt: (soc != null || zeilen.length > 0) && (
+        <>
+          {soc != null && (
+            <KachelBalken
+              wert={soc}
+              marke={limit != null && limit < 100 ? limit : null}
+              label={`Ladestand ${soc} %${limit != null ? `, Ziel ${limit} %` : ""}`}
+            />
+          )}
+          {zeilen.length > 0 && <KachelWerte zeilen={zeilen} />}
+        </>
+      ),
+    });
+  }
+
+  // Kachel mit Spritpreisen.
+  function kachelSprit(t: OverviewTile, bau: Bau) {
+    const d = fuelDevs.find((x) => x.sourceId === t.sourceId);
+    const sorte = t.fuelSorte ?? "e10";
+    const preis = d?.[sorte];
+    const cent = preis != null ? nf(preis, 3) : null;
+    return bau({
+      symbol: "zapfsaeule",
+      farbe: "#8e6fb0",
+      name: t.name || d?.label || "Tankstelle",
+      neben: `${{ e5: "Super E5", e10: "Super E10", diesel: "Diesel" }[sorte]}${d?.status === "closed" ? ", geschlossen" : ""}`,
+      rechts: (
+        <KachelWert
+          wert={
+            cent ? (
+              <>
+                {cent.slice(0, -1)}
+                <sup>{cent.slice(-1)}</sup>
+              </>
+            ) : (
+              "–"
+            )
+          }
+          einheit="€"
+        />
+      ),
+    });
+  }
+
+  // Kachel eines Brennstoffzählers.
+  function kachelBrennstoff(t: OverviewTile, fehler: Fehler, bau: Bau) {
+    const d = brennstoff.find((x) => x.id === t.sourceId);
+    if (!d) return fehler("Kein Brennstoffzähler");
+    const zeilen: Array<[string, string]> = [];
+    if (d.heuteKosten != null) zeilen.push(["Kosten heute", `${nf(d.heuteKosten, 2)} €`]);
+    if (d.vorrat != null) zeilen.push(["Vorrat", `${nf(d.vorrat, 0)} ${d.einheit}`]);
+    if (d.reichweiteTage != null) {
+      zeilen.push(["reicht noch", `${d.reichweiteTage} ${d.reichweiteTage === 1 ? "Tag" : "Tage"}`]);
+    }
+
+    return bau({
+      symbol: "flamme",
+      farbe: WAERME_FARBEN[d.art] ?? WAERME_FARBEN.sonstig,
+      an: (d.kw ?? 0) > 0,
+      name: t.name || d.label,
+      neben:
+        d.kw != null ? (d.kw > 0 ? `läuft mit ${nf(d.kw, 1)} kW` : "aus") : d.heuteMenge != null ? "heute" : undefined,
+      rechts: d.heuteMenge != null ? <KachelWert wert={nf(d.heuteMenge, 1)} einheit={d.einheit} /> : undefined,
+      inhalt: zeilen.length > 0 && <KachelWerte zeilen={zeilen} />,
+    });
+  }
+
+  // Kachel für einen Reinigungsauftrag.
+  function kachelSauger(t: OverviewTile, fehler: Fehler, bau: Bau) {
+    const { a, laeuft, wartet, robos } = saugerLage(t);
+    if (!a) return fehler("Kein Reinigungsauftrag");
+    const alle = (befehlName: string) =>
+      laeuft.forEach((x) => schicke("api/sauger/befehl", { id: x.id, befehl: befehlName }, x.label));
+    const pausiert = laeuft.length > 0 && laeuft.every((x) => x.lage === "pausiert");
+    const stoerung = robos.find((x) => x.fehler);
+    const m2 = laeuft.reduce((n, x) => n + (x.m2 ?? 0), 0);
+    return bau({
+      symbol: "sauger",
+      farbe: ARTFARBE[a.art],
+      an: laeuft.length > 0,
+      name: t.name || a.name,
+      neben: laeuft.length
+        ? `${pausiert ? "Pausiert" : laeuft[0].text}${m2 ? `, ${nf(m2, 0)} m²` : ""}`
+        : wartet
+          ? "startet danach"
+          : stoerung
+            ? stoerung.fehler!
+            : ARTNAME[a.art],
+      rechts: !darf("bedienen") ? undefined : laeuft.length ? (
+        <span className="kt-paar">
+          <KachelKnopf
+            symbol={pausiert ? "spielen" : "pause"}
+            label={pausiert ? "Weiter" : "Pause"}
+            onClick={() => alle(pausiert ? "start" : "pause")}
+          />
+          <KachelKnopf symbol="haus" label="Abbrechen und zur Station" onClick={() => alle("basis")} />
+        </span>
+      ) : (
+        <KachelKnopf
+          symbol="spielen"
+          label={`${a.name} starten`}
+          onClick={() => schicke("api/sauger/reinigen", { auftrag: a.id, warten: true }, `„${a.name}“`, 3000)}
+        />
+      ),
+    });
+  }
+
+  // Kachel des 3D-Druckers.
+  function kachelDrucker(t: OverviewTile, bau: Bau) {
+    const d = prusaDevs.find((x) => x.sourceId === t.sourceId);
+    const druckt = d?.jobAktiv === true;
+    const prozent = d?.jobFortschritt != null ? Math.round(d.jobFortschritt) : null;
+    const rest = d?.jobRestzeitSek != null ? `noch ${dauer(Math.round(d.jobRestzeitSek / 60))}` : null;
+    const name = t.name || d?.label || "3D-Drucker";
+    return bau({
+      symbol: "drucker",
+      farbe: "#c2600a",
+      an: druckt,
+      name,
+      neben: druckt
+        ? [prozent != null ? `${prozent} %` : null, rest].filter(Boolean).join(", ") || "druckt"
+        : d?.state || (d?.switchState === true ? "Ein" : "Aus"),
+      rechts: d?.switchSourceId ? (
+        <Schalter
+          an={d.switchState ?? null}
+          label={`Steckdose ${name}`}
+          onChange={(v) => schalteShelly(d.switchSourceId, v)}
+        />
+      ) : undefined,
+      inhalt: druckt && prozent != null && <KachelBalken wert={prozent} label={`Fortschritt ${prozent} %`} />,
+    });
+  }
+
+  // Kachel des Luftsensors.
+  function kachelLuft(t: OverviewTile, bau: Bau) {
+    const d = airDevs.find((x) => x.sourceId === t.sourceId);
+    const zeilen: Array<[string, string]> = [];
+    if (d?.pm25 != null) zeilen.push(["PM2,5", `${nf(d.pm25, 1)} µg/m³`]);
+    if (d?.pm10 != null) zeilen.push(["PM10", `${nf(d.pm10, 1)} µg/m³`]);
+    return bau({
+      symbol: "luft",
+      farbe: "#4a7f9c",
+      name: t.name || d?.label || "Luftsensor",
+      neben: zeilen.length ? "Feinstaub" : d ? undefined : "keine Daten",
+      rechts: d?.temperature != null ? <KachelWert wert={nf(d.temperature, 1)} einheit="°C" /> : undefined,
+      inhalt: zeilen.length > 0 && <KachelWerte zeilen={zeilen} />,
+    });
+  }
+
+  // Kachel der Wärmepumpe.
+  function kachelWaermepumpe(t: OverviewTile, fehler: Fehler, bau: Bau) {
+    const w = t.sourceId ? [wpLive, ...(wpLive?.weitere ?? [])].find((x) => x?.id === t.sourceId) : wpLive;
+    if (!w || !w.vorhanden) return fehler("Keine Wärmepumpe");
+    const arten: Record<string, { symbol: SymbolName; l: string; farbe: string }> = {
+      heizen: { symbol: "flamme", l: "Heizbetrieb", farbe: WP_FARBEN.heizen },
+      warmwasser: { symbol: "tropfen", l: "Warmwasser", farbe: WP_FARBEN.warmwasserText },
+      enteisung: { symbol: "flocke", l: "Enteisung", farbe: "#4aa0c8" },
+      kuehlen: { symbol: "flocke", l: "Kühlen", farbe: "#1a8fc4" },
+      aus: { symbol: "pause", l: "Bereitschaft", farbe: "#5c6f78" },
+    };
+
+    const a = arten[w.modus] ?? arten.aus;
+    const grad = (v: number | null) => (v != null ? nf(v, 1) : "–");
+    return bau({
+      symbol: a.symbol,
+      farbe: a.farbe,
+      an: w.laeuft === true,
+      name: t.name || w.label || "Wärmepumpe",
+      neben: w.aktuell === false ? "keine aktuellen Daten" : a.l,
+      rechts:
+        w.aktuell !== false && w.waermeW != null ? (
+          <KachelWert wert={nf(w.waermeW / 1000, 1)} einheit="kW" />
+        ) : undefined,
+      inhalt: w.aktuell !== false && (
+        <KachelWerte
+          zeilen={[
+            ["Strom", w.elektrischW != null ? `${nf(Math.round(w.elektrischW))} W` : "–"],
+            ["Vorlauf", `${grad(w.vorlaufC)} °C`],
+            ["Rücklauf", `${grad(w.ruecklaufC)} °C`],
+          ]}
+        />
+      ),
+    });
+  }
+
   // Eine Kachel als Node bauen (je nach Typ).
   const tileNode = (t: OverviewTile) => {
-    type Teile = Omit<Parameters<typeof Kachel>[0], "children"> & { inhalt?: React.ReactNode };
     const bau = ({ inhalt, ...k }: Teile) =>
       sortMode ? <Kachel {...k} ziel={undefined} rechts={werkzeug(t)} /> : <Kachel {...k}>{inhalt}</Kachel>;
     const fehler = (text: string) =>
       bau({ symbol: "fragezeichen", farbe: "#5c6f78", name: text, neben: "Über „Anpassen“ entfernen", fehlt: true });
 
     if (t.typ === "link") {
-      const extern = !!t.linkUrl;
-      const name = t.linkLabel || t.name || (extern ? "Link" : "Seite");
-      const host = (() => {
-        try {
-          return new URL(t.linkUrl ?? "").hostname.replace(/^www\./, "");
-        } catch {
-          return "Externer Link";
-        }
-      })();
-
-      return bau({
-        symbol: extern ? "verweis" : "seite",
-        zeichen: t.linkIcon,
-        farbe: "#5a7fa5",
-        name,
-        neben: extern ? host : "Seite öffnen",
-        rechts: (
-          <span className="kt-pfeil">
-            <Symbol name="rechts" groesse={18} />
-          </span>
-        ),
-        ziel: { href: extern ? t.linkUrl : `#/${t.linkRoute ?? ""}`, extern, label: `${name} öffnen` },
-      });
+      return kachelLink(t, bau);
     }
 
     if (t.typ === "rule" && t.ruleId) {
-      const r = rules.get(t.ruleId);
-      if (!r) return fehler("Regel entfernt");
-      const laeuft = r.startedAt != null;
-      return bau({
-        symbol: "regel",
-        farbe: "#4b7d12",
-        an: laeuft,
-        name: t.name || r.name,
-        neben: laeuft ? `läuft seit ${fmtTime(r.startedAt)} Uhr` : r.enabled ? "bereit" : "startet nur von Hand",
-        rechts: (
-          <KachelKnopf
-            symbol={laeuft ? "stopp" : "spielen"}
-            label={`${t.name || r.name} ${laeuft ? "stoppen" : "starten"}`}
-            aktiv={laeuft}
-            onClick={() => triggerRule(r.id, !laeuft)}
-          />
-        ),
-      });
+      return kachelRegel(t, fehler, bau);
     }
 
     if (t.typ === "shelly" && t.sourceId) {
-      const zustand = switchStates.get(t.sourceId) ?? null;
-      const name = t.name || switchables.find((s) => s.id === t.sourceId)?.label || "Schalter";
-      return bau({
-        symbol: "stecker",
-        farbe: "#b27400",
-        an: zustand === true,
-        name,
-        neben: zustand == null ? "Zustand unbekannt" : zustand ? "Ein" : "Aus",
-        rechts: <Schalter an={zustand} label={name} onChange={(v) => schalteShelly(t.sourceId!, v, t.channel)} />,
-      });
+      return kachelSchalter(t, bau);
     }
 
     if (t.typ === "hue" && t.sourceId && t.serviceId) {
-      const d = hueDevs.find((x) => x.serviceId === t.serviceId);
-      const an = d?.on === true;
-      const name = t.name || d?.name || "Leuchte";
-      const hell = Math.round(d?.brightness ?? 100);
-      return bau({
-        symbol: "lampe",
-        farbe: "#c98a00",
-        an,
-        name,
-        neben: d ? (an ? "Ein" : "Aus") : "Zustand unbekannt",
-        rechts: <Schalter an={d ? an : null} label={name} onChange={(v) => schalteHue(t.sourceId!, t.serviceId!, v)} />,
-        inhalt: an && (d?.hatDimmen || d?.hatFarbe) && (
-          <div className="kt-licht">
-            {d?.hatDimmen && (
-              <Regler label="Helligkeit" wert={hell} min={1} onSenden={(v) => dimmeHue(t.sourceId!, t.serviceId!, v)} />
-            )}
-            {d?.hatFarbe && (
-              <input
-                type="color"
-                className="kt-farbe"
-                title="Lichtfarbe"
-                aria-label={`Lichtfarbe ${name}`}
-                value={d?.colorX != null && d?.colorY != null ? xyToHex(d.colorX, d.colorY) : "#ffffff"}
-                onChange={(e) => {
-                  const { x, y } = hexToXy(e.target.value);
-                  faerbeHue(t.sourceId!, t.serviceId!, x, y);
-                }}
-              />
-            )}
-          </div>
-        ),
-      });
+      return kachelLeuchte(t, bau);
     }
 
     if (t.typ === "hmGroup" && t.sourceId && t.iseId) {
-      const d = ccuDevs.find((x) => x.id === t.iseId);
-      const senden = (w: boolean | number | string) => schalteHm(t.sourceId!, t.iseId!, w);
-      // Türschloss: Zustand und Verriegeln/Entriegeln/Öffnen statt Ein/Aus.
-      if (d?.kind === "lock" || d?.datapoint === "lockState") {
-        const st = typeof d?.wert === "string" ? d.wert.toUpperCase() : "NONE";
-        const texte: Record<string, string> = {
-          LOCKED: "verriegelt",
-          UNLOCKED: "entriegelt",
-          OPEN: "offen",
-          JAMMED: "klemmt",
-        };
-
-        const wenn = (ziel: string) => () => {
-          if (st !== ziel) senden(ziel);
-        };
-
-        return bau({
-          symbol: st === "LOCKED" ? "schloss" : st === "OPEN" ? "tuer" : "schlossauf",
-          farbe: st === "JAMMED" ? "#b3261e" : "#1a7fb5",
-          an: st !== "LOCKED" && st !== "NONE",
-          name: t.name || d?.name || "Türschloss",
-          neben:
-            st === "JAMMED" ? (
-              <span className="ui-schlecht">klemmt, bitte prüfen</span>
-            ) : (
-              (texte[st] ?? "Zustand unbekannt")
-            ),
-          inhalt: (
-            <KachelWahl
-              label="Türschloss"
-              knoepfe={[
-                { symbol: "schloss", label: "Verriegeln", aktiv: st === "LOCKED", onClick: wenn("LOCKED") },
-                { symbol: "schlossauf", label: "Entriegeln", aktiv: st === "UNLOCKED", onClick: wenn("UNLOCKED") },
-                {
-                  symbol: "tuer",
-                  label: "Öffnen",
-                  aktiv: st === "OPEN",
-                  onClick: () => {
-                    if (
-                      window.confirm(
-                        "Türschloss wirklich ÖFFNEN? Der Riegel wird vollständig zurückgezogen und die Tür entriegelt sich – nicht nur entriegeln.",
-                      )
-                    ) {
-                      senden("OPEN");
-                    }
-                  },
-                },
-              ]}
-            />
-          ),
-        });
-      }
-
-      const istRollladen = d?.kind === "shutter";
-      // Sensor-Gerät (Temperatur/Feuchte)? Dann Messwerte statt Schalter zeigen.
-      if (
-        d &&
-        !istRollladen &&
-        (["temperature", "humidity"].includes(d.kind) ||
-          ["actualTemperature", "humidity", "setPointTemperature", "valvePosition"].includes(d.datapoint))
-      ) {
-        // Alle Datenpunkte desselben Geräts sammeln (gleiche deviceId = id vor ":").
-        const devId = String(t.iseId).split(":")[0];
-        const val = (dp: string) =>
-          ccuDevs.find((p) => String(p.id).split(":")[0] === devId && p.datapoint === dp)?.wert;
-        const temp = val("actualTemperature");
-        const feuchte = val("humidity");
-        return bau({
-          symbol: "waerme",
-          farbe: "#d9622b",
-          name: d.room || t.name || "Sensor",
-          neben: feuchte != null ? `${feuchte} % Luftfeuchte` : "Temperatur",
-          rechts:
-            temp != null ? <KachelWert wert={typeof temp === "number" ? nf(temp, 1) : temp} einheit="°C" /> : undefined,
-        });
-      }
-
-      const name = t.name || d?.name || "Homematic";
-      if (istRollladen) {
-        const pos = typeof d?.wert === "number" ? d.wert : null; // 0 = offen, 100 = geschlossen
-        return bau({
-          symbol: "rollladen",
-          farbe: "#5a7fa5",
-          name,
-          neben:
-            pos == null
-              ? "Stellung unbekannt"
-              : pos <= 0
-                ? "offen"
-                : pos >= 100
-                  ? "geschlossen"
-                  : "teilweise geschlossen",
-          rechts: pos != null && pos > 0 && pos < 100 ? <KachelWert wert={pos} einheit="%" /> : undefined,
-          inhalt: (
-            <KachelWahl
-              label={name}
-              knoepfe={[
-                { symbol: "hoch", label: "Hochfahren", onClick: () => senden(0) },
-                { symbol: "stopp", label: "Anhalten", onClick: () => senden("stop") },
-                { symbol: "runter", label: "Herunterfahren", onClick: () => senden(100) },
-              ]}
-            />
-          ),
-        });
-      }
-
-      const an = d?.wert === true;
-      return bau({
-        symbol: "stecker",
-        farbe: "#b27400",
-        an,
-        name,
-        neben: d ? (an ? "Ein" : "Aus") : "Zustand unbekannt",
-        rechts: <Schalter an={d ? an : null} label={name} onChange={(v) => senden(v)} />,
-      });
+      return kachelZentrale(t, bau);
     }
 
     if (t.typ === "alarm" && t.sourceId) {
-      const modus = alarmQuellen.find((x) => x.id === t.sourceId)?.modus ?? "?";
-      const texte: Record<string, string> = {
-        vollschutz: "Vollschutz",
-        anwesenheit: "Anwesenheit",
-        unscharf: "unscharf",
-      };
-
-      return bau({
-        symbol: "schild",
-        farbe: "#b3261e",
-        an: modus === "vollschutz" || modus === "anwesenheit",
-        name: t.name || "Alarmanlage",
-        neben: texte[modus] ?? "Zustand unbekannt",
-        inhalt: (
-          <KachelWahl
-            label="Alarmanlage"
-            knoepfe={[
-              {
-                symbol: "schlossauf",
-                label: "Unscharf",
-                aktiv: modus === "unscharf",
-                onClick: () => setzeAlarm(t.sourceId!, "unscharf"),
-              },
-              {
-                symbol: "haus",
-                label: "Anwesenheit",
-                aktiv: modus === "anwesenheit",
-                onClick: () => setzeAlarm(t.sourceId!, "anwesenheit"),
-              },
-              {
-                symbol: "schild",
-                label: "Vollschutz",
-                aktiv: modus === "vollschutz",
-                onClick: () => setzeAlarm(t.sourceId!, "vollschutz"),
-              },
-            ]}
-          />
-        ),
-      });
+      return kachelAlarmanlage(t, bau);
     }
 
     if (t.typ === "urlaub") {
-      const an = urlaub != null && urlaub.zustand !== "aus";
-      const n = urlaub?.meldungen.length ?? 0;
-      return bau({
-        symbol: "koffer",
-        farbe: "#17806c",
-        an: urlaub?.zustand === "laeuft",
-        name: t.name || "Urlaubsmodus",
-        neben: urlaub ? urlaubText(urlaub) : "Zustand unbekannt",
-        rechts: (
-          <>
-            {an && darfUrlaub() && (
-              <KachelKnopf symbol="einstellen" label="Zeitraum ändern" onClick={() => setUrlaubDialog(true)} />
-            )}
-            <Schalter
-              an={urlaub ? an : null}
-              disabled={!urlaub || !darfUrlaub()}
-              label="Urlaubsmodus"
-              onChange={(v) =>
-                v ? setUrlaubDialog(true) : schicke("api/urlaub/schalten", { an: false }, "Urlaubsmodus", 0)
-              }
-            />
-          </>
-        ),
-        inhalt: n > 0 && (
-          <a className="ui-schlecht" href="#/urlaub">
-            {n === 1 ? urlaub!.meldungen[0].name : `${n} Meldungen`}
-          </a>
-        ),
-      });
+      return kachelUrlaub(bau, t);
     }
 
     if (t.typ === "scene") {
-      const n = t.actions?.length ?? 0;
-      return bau({
-        symbol: "szene",
-        farbe: "#7a5cc4",
-        name: t.name || "Szene",
-        neben: n === 0 ? "noch ohne Aktionen" : `${n} ${n === 1 ? "Aktion" : "Aktionen"}`,
-        rechts: (
-          <KachelKnopf
-            symbol="spielen"
-            label={`${t.name || "Szene"} ausführen`}
-            onClick={() => fuehreSzeneAus(t.actions ?? [])}
-          />
-        ),
-      });
+      return kachelSzene(t, bau);
     }
 
     if (t.typ === "klima" && t.sourceId) {
-      const d = klimaDevs.find((x) => x.sourceId === t.sourceId);
-      const an = d?.power === true;
-      const name = t.name || d?.label || "Klimaanlage";
-      const modus = String(d?.mode ?? "").toUpperCase();
-      const raum = d?.roomTemp != null ? `Raum ${nf(d.roomTemp, 1)} °C` : null;
-      return bau({
-        symbol: modus === "HEAT" ? "flamme" : "flocke",
-        farbe: modus === "HEAT" ? "#d9622b" : "#1a8fc4",
-        an,
-        name,
-        neben: [an ? (KLIMA_MODUS.find(([v]) => v === modus)?.[1] ?? "Ein") : d ? "Aus" : "Zustand unbekannt", raum]
-          .filter(Boolean)
-          .join(", "),
-        rechts: (
-          <>
-            {an && <KachelKnopf symbol="einstellen" label="Weitere Einstellungen" onClick={() => setMehrOffen(t.id)} />}
-            <Schalter an={d ? an : null} label={name} onChange={(v) => setzeKlima(t.sourceId!, "power", v)} />
-          </>
-        ),
-        inhalt: an && d?.temp != null && (
-          <Schrittwahl
-            label="Ziel"
-            wert={Math.round(d.temp)}
-            einheit="°C"
-            min={16}
-            max={31}
-            onSenden={(v) => setzeKlima(t.sourceId!, "temp", v)}
-          />
-        ),
-      });
+      return kachelKlima(t, bau);
     }
 
     if (t.typ === "vallox" && t.sourceId) {
-      const d = valloxDevs.find((x) => x.sourceId === t.sourceId);
-      const an = d?.on === true;
-      const name = t.name || d?.label || "Lüftung";
-      return bau({
-        symbol: "luefter",
-        farbe: "#17806c",
-        an,
-        name,
-        neben: d ? (an ? "Ein" : "Aus") : "Zustand unbekannt",
-        rechts: <Schalter an={d ? an : null} label={name} onChange={(v) => setzeVallox(t.sourceId!, "power", v)} />,
-        inhalt: an && d?.speed != null && (
-          <Schrittwahl
-            label="Stufe"
-            wert={d.speed}
-            einheit=""
-            min={1}
-            max={8}
-            onSenden={(v) => setzeVallox(t.sourceId!, "speed", v)}
-          />
-        ),
-      });
+      return kachelLueftung(t, bau);
     }
 
     if (t.typ === "evcc" && t.sourceId) {
-      const d = evccDevs.find((x) => x.sourceId === t.sourceId);
-      const laedt = d?.charging === true;
-      const stand = ladestand(d, evccDevs.length, fahrzeuge);
-      const soc = stand.soc != null ? Math.round(stand.soc) : null;
-      const limit = stand.ziel;
-      const kw = d?.chargePower != null && d.chargePower > 0 ? `${nf(d.chargePower / 1000, 1)} kW` : null;
-      const sek = laedt && d.chargeRemainingDuration > 0 ? d.chargeRemainingDuration : null;
-      const zeilen: Array<[string, string]> = [];
-      if (limit != null) zeilen.push(["Ziel", `${nf(limit, 0)} %`]);
-      if (sek != null) {
-        const ende = new Date(Date.now() + sek * 1000);
-        const morgen = ende.getDate() !== new Date().getDate();
-        zeilen.push(
-          ["Fertig in", dauer(Math.max(1, Math.round(sek / 60)))],
-          [
-            "Fertig um",
-            `${morgen ? `${ende.toLocaleDateString("de-DE", { weekday: "short" })} ` : ""}${ende.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`,
-          ],
-        );
-      } else if (stand.reichweite != null && stand.reichweite > 0) {
-        zeilen.push(["Reichweite", `${nf(stand.reichweite, 0)} km`]);
-      }
-
-      return bau({
-        symbol: "auto",
-        farbe: "#2b8a3e",
-        an: laedt,
-        name: t.name || d?.label || "Elektroauto",
-        neben: !d?.connected
-          ? "nicht angesteckt"
-          : laedt
-            ? ["lädt", kw && `mit ${kw}`].filter(Boolean).join(" ")
-            : "angesteckt, lädt nicht",
-        rechts: soc != null ? <KachelWert wert={soc} einheit="%" /> : undefined,
-        inhalt: (soc != null || zeilen.length > 0) && (
-          <>
-            {soc != null && (
-              <KachelBalken
-                wert={soc}
-                marke={limit != null && limit < 100 ? limit : null}
-                label={`Ladestand ${soc} %${limit != null ? `, Ziel ${limit} %` : ""}`}
-              />
-            )}
-            {zeilen.length > 0 && <KachelWerte zeilen={zeilen} />}
-          </>
-        ),
-      });
+      return kachelWallbox(t, bau);
     }
 
     if (t.typ === "fuel" && t.sourceId) {
-      const d = fuelDevs.find((x) => x.sourceId === t.sourceId);
-      const sorte = t.fuelSorte ?? "e10";
-      const preis = d?.[sorte];
-      const cent = preis != null ? nf(preis, 3) : null;
-      return bau({
-        symbol: "zapfsaeule",
-        farbe: "#8e6fb0",
-        name: t.name || d?.label || "Tankstelle",
-        neben: `${{ e5: "Super E5", e10: "Super E10", diesel: "Diesel" }[sorte]}${d?.status === "closed" ? ", geschlossen" : ""}`,
-        rechts: (
-          <KachelWert
-            wert={
-              cent ? (
-                <>
-                  {cent.slice(0, -1)}
-                  <sup>{cent.slice(-1)}</sup>
-                </>
-              ) : (
-                "–"
-              )
-            }
-            einheit="€"
-          />
-        ),
-      });
+      return kachelSprit(t, bau);
     }
 
     if (t.typ === "brennstoff" && t.sourceId) {
-      const d = brennstoff.find((x) => x.id === t.sourceId);
-      if (!d) return fehler("Kein Brennstoffzähler");
-      const zeilen: Array<[string, string]> = [];
-      if (d.heuteKosten != null) zeilen.push(["Kosten heute", `${nf(d.heuteKosten, 2)} €`]);
-      if (d.vorrat != null) zeilen.push(["Vorrat", `${nf(d.vorrat, 0)} ${d.einheit}`]);
-      if (d.reichweiteTage != null) {
-        zeilen.push(["reicht noch", `${d.reichweiteTage} ${d.reichweiteTage === 1 ? "Tag" : "Tage"}`]);
-      }
-
-      return bau({
-        symbol: "flamme",
-        farbe: WAERME_FARBEN[d.art] ?? WAERME_FARBEN.sonstig,
-        an: (d.kw ?? 0) > 0,
-        name: t.name || d.label,
-        neben:
-          d.kw != null
-            ? d.kw > 0
-              ? `läuft mit ${nf(d.kw, 1)} kW`
-              : "aus"
-            : d.heuteMenge != null
-              ? "heute"
-              : undefined,
-        rechts: d.heuteMenge != null ? <KachelWert wert={nf(d.heuteMenge, 1)} einheit={d.einheit} /> : undefined,
-        inhalt: zeilen.length > 0 && <KachelWerte zeilen={zeilen} />,
-      });
+      return kachelBrennstoff(t, fehler, bau);
     }
 
     if (t.typ === "sauger") {
       // Reinigungsauftrag: ein Tipp startet ihn, während der Fahrt lassen sich die beteiligten Roboter anhalten oder
       // zurückschicken.
-      const { a, laeuft, wartet, robos } = saugerLage(t);
-      if (!a) return fehler("Kein Reinigungsauftrag");
-      const alle = (befehlName: string) =>
-        laeuft.forEach((x) => schicke("api/sauger/befehl", { id: x.id, befehl: befehlName }, x.label));
-      const pausiert = laeuft.length > 0 && laeuft.every((x) => x.lage === "pausiert");
-      const stoerung = robos.find((x) => x.fehler);
-      const m2 = laeuft.reduce((n, x) => n + (x.m2 ?? 0), 0);
-      return bau({
-        symbol: "sauger",
-        farbe: ARTFARBE[a.art],
-        an: laeuft.length > 0,
-        name: t.name || a.name,
-        neben: laeuft.length
-          ? `${pausiert ? "Pausiert" : laeuft[0].text}${m2 ? `, ${nf(m2, 0)} m²` : ""}`
-          : wartet
-            ? "startet danach"
-            : stoerung
-              ? stoerung.fehler!
-              : ARTNAME[a.art],
-        rechts: !darf("bedienen") ? undefined : laeuft.length ? (
-          <span className="kt-paar">
-            <KachelKnopf
-              symbol={pausiert ? "spielen" : "pause"}
-              label={pausiert ? "Weiter" : "Pause"}
-              onClick={() => alle(pausiert ? "start" : "pause")}
-            />
-            <KachelKnopf symbol="haus" label="Abbrechen und zur Station" onClick={() => alle("basis")} />
-          </span>
-        ) : (
-          <KachelKnopf
-            symbol="spielen"
-            label={`${a.name} starten`}
-            onClick={() => schicke("api/sauger/reinigen", { auftrag: a.id, warten: true }, `„${a.name}“`, 3000)}
-          />
-        ),
-      });
+      return kachelSauger(t, fehler, bau);
     }
 
     if (t.typ === "prusa" && t.sourceId) {
-      const d = prusaDevs.find((x) => x.sourceId === t.sourceId);
-      const druckt = d?.jobAktiv === true;
-      const prozent = d?.jobFortschritt != null ? Math.round(d.jobFortschritt) : null;
-      const rest = d?.jobRestzeitSek != null ? `noch ${dauer(Math.round(d.jobRestzeitSek / 60))}` : null;
-      const name = t.name || d?.label || "3D-Drucker";
-      return bau({
-        symbol: "drucker",
-        farbe: "#c2600a",
-        an: druckt,
-        name,
-        neben: druckt
-          ? [prozent != null ? `${prozent} %` : null, rest].filter(Boolean).join(", ") || "druckt"
-          : d?.state || (d?.switchState === true ? "Ein" : "Aus"),
-        rechts: d?.switchSourceId ? (
-          <Schalter
-            an={d.switchState ?? null}
-            label={`Steckdose ${name}`}
-            onChange={(v) => schalteShelly(d.switchSourceId, v)}
-          />
-        ) : undefined,
-        inhalt: druckt && prozent != null && <KachelBalken wert={prozent} label={`Fortschritt ${prozent} %`} />,
-      });
+      return kachelDrucker(t, bau);
     }
 
     if (t.typ === "airSensor" && t.sourceId) {
-      const d = airDevs.find((x) => x.sourceId === t.sourceId);
-      const zeilen: Array<[string, string]> = [];
-      if (d?.pm25 != null) zeilen.push(["PM2,5", `${nf(d.pm25, 1)} µg/m³`]);
-      if (d?.pm10 != null) zeilen.push(["PM10", `${nf(d.pm10, 1)} µg/m³`]);
-      return bau({
-        symbol: "luft",
-        farbe: "#4a7f9c",
-        name: t.name || d?.label || "Luftsensor",
-        neben: zeilen.length ? "Feinstaub" : d ? undefined : "keine Daten",
-        rechts: d?.temperature != null ? <KachelWert wert={nf(d.temperature, 1)} einheit="°C" /> : undefined,
-        inhalt: zeilen.length > 0 && <KachelWerte zeilen={zeilen} />,
-      });
+      return kachelLuft(t, bau);
     }
 
     if (t.typ === "wp") {
-      const w = t.sourceId ? [wpLive, ...(wpLive?.weitere ?? [])].find((x) => x?.id === t.sourceId) : wpLive;
-      if (!w || !w.vorhanden) return fehler("Keine Wärmepumpe");
-      const arten: Record<string, { symbol: SymbolName; l: string; farbe: string }> = {
-        heizen: { symbol: "flamme", l: "Heizbetrieb", farbe: WP_FARBEN.heizen },
-        warmwasser: { symbol: "tropfen", l: "Warmwasser", farbe: WP_FARBEN.warmwasserText },
-        enteisung: { symbol: "flocke", l: "Enteisung", farbe: "#4aa0c8" },
-        kuehlen: { symbol: "flocke", l: "Kühlen", farbe: "#1a8fc4" },
-        aus: { symbol: "pause", l: "Bereitschaft", farbe: "#5c6f78" },
-      };
-
-      const a = arten[w.modus] ?? arten.aus;
-      const grad = (v: number | null) => (v != null ? nf(v, 1) : "–");
-      return bau({
-        symbol: a.symbol,
-        farbe: a.farbe,
-        an: w.laeuft === true,
-        name: t.name || w.label || "Wärmepumpe",
-        neben: w.aktuell === false ? "keine aktuellen Daten" : a.l,
-        rechts:
-          w.aktuell !== false && w.waermeW != null ? (
-            <KachelWert wert={nf(w.waermeW / 1000, 1)} einheit="kW" />
-          ) : undefined,
-        inhalt: w.aktuell !== false && (
-          <KachelWerte
-            zeilen={[
-              ["Strom", w.elektrischW != null ? `${nf(Math.round(w.elektrischW))} W` : "–"],
-              ["Vorlauf", `${grad(w.vorlaufC)} °C`],
-              ["Rücklauf", `${grad(w.ruecklaufC)} °C`],
-            ]}
-          />
-        ),
-      });
+      return kachelWaermepumpe(t, fehler, bau);
     }
 
     return fehler("Unbekannte Kachel");

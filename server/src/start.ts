@@ -82,28 +82,8 @@ import { startWpScheduler } from "./wpScheduler.js";
 import { startWwBoost } from "./wwBoost.js";
 import { steuerWp } from "./wpGeraet.js";
 
-// Alles, was nach dem Start dauerhaft läuft. Eine Übersicht steht in docs/ARCHITEKTUR.md.
-export function starteDienste(): void {
-  console.log(`FLUX läuft auf http://localhost:${PORT}`);
-  db.addLog(db.LOG_LEVELS.info, "server", `FLUX ${APP_VERSION} gestartet auf Port ${PORT}`);
-  if (startpasswortGilt() && !ALS_APP) {
-    console.log("Startpasswort: flux. FLUX fragt nach der ersten Anmeldung nach einem eigenen.");
-  }
-  if (!schutzAktiv()) {
-    console.log(
-      "Hinweis: FLUX ist ohne Anmeldung erreichbar. Ein Passwort setzt du unter Einstellungen, Nutzer & Zugriff.",
-    );
-  }
-
-  if (!DEMO) starteUpdateSuche(APP_VERSION);
-  void starteEingang();
-  starteSysteme();
-  setTimeout(() => {
-    void starteHomeAssistant();
-  }, 15000); // erst, wenn die Quellen gelesen sind
-  // Eingebauten MQTT-Broker (Aedes) starten. Geräte publizieren
-  // dort ihren Zustand; die Topics sind auf der Statusseite einsehbar.
-  starteAusloeser();
+// Eingebauten MQTT-Broker starten. Gehört der Port in Home Assistant schon dem Mosquitto broker, bleibt er aus.
+function starteBroker() {
   if (BROKER_UMGEZOGEN) {
     stoerung("mqtt_port", {
       stufe: "warnung",
@@ -132,8 +112,10 @@ export function starteDienste(): void {
       }
     })
     .catch((e: any) => db.addLog(db.LOG_LEVELS.warn, "mqtt", `MQTT-Broker-Start fehlgeschlagen: ${e?.message ?? e}`));
+}
 
-  // Zugangskontrolle: MQTT-Reader-Empfang initialisieren (nach dem Broker-Start).
+// Leser für Karten und PINs anbinden. Kommt nach dem Broker, denn darüber melden sie sich.
+function starteZugangskontrolle() {
   try {
     initAccessReader(() => getSources());
   } catch (e: any) {
@@ -162,9 +144,10 @@ export function starteDienste(): void {
     ),
     2000,
   );
+}
 
-  // CO₂-Intensität (ENTSO-E) stündlich abrufen und je Viertelstunde mit dem
-  // aktuellen Netzbezug verrechnen. Nur wenn ein Token konfiguriert ist.
+// CO₂-Intensität des Stromnetzes jede Stunde holen, sofern ein Token eingetragen ist.
+function starteCo2Abruf() {
   const co2Abruf = ueberwacht(
     "co2",
     "Die CO₂-Werte des Stromnetzes fehlen",
@@ -180,13 +163,11 @@ export function starteDienste(): void {
   );
 
   co2Abruf();
-  setInterval(co2Abruf, 60 * 60 * 1000); // stündlich
+  setInterval(co2Abruf, 60 * 60 * 1000);
+}
 
-  // Prognose-Rohdaten (Wetter/PV/CO₂) für die Fahrplanseite vorhalten: beim Start aus
-  // der Persistenz laden (sofort verfügbar), dann im Hintergrund frisch berechnen und
-  // regelmäßig (alle 15 min) aktualisieren. So lädt die Seite ohne Wartezeit.
-  // Wetter regelmäßig abrufen und persistieren (neue Prognose überschreibt alte).
-  // Bright Sky aktualisiert die DWD-Vorhersage ~4x täglich; stündlich reicht.
+// Wetter, Raumsolltemperaturen und die Daten für den Fahrplan der Wärmepumpe regelmäßig auffrischen.
+function startePrognosen() {
   const wetter = ueberwacht(
     "wetter",
     "Die Wettervorhersage kommt nicht an",
@@ -222,11 +203,11 @@ export function starteDienste(): void {
   );
 
   setTimeout(prognose, 8000);
-  setInterval(prognose, 15 * 60 * 1000); // kurz nach Start, dann alle 15 min
+  setInterval(prognose, 15 * 60 * 1000);
+}
 
-  // Automatische Fahrplanübernahme für den FOLGETAG: Sobald alle nötigen Prognosedaten
-  // für morgen vorliegen (abends), wird der Fahrplan nach der gewählten Option berechnet
-  // und für den morgigen Wochentag übernommen – der heutige Tag bleibt unangetastet.
+// Jeden Abend den Fahrplan der Wärmepumpe für morgen übernehmen, wenn es eingeschaltet ist.
+function starteAutoFahrplan() {
   const fehltFahrplan = (detail: string) =>
     stoerung("fahrplan:auto", {
       stufe: "warnung",
@@ -288,12 +269,11 @@ export function starteDienste(): void {
   };
 
   setTimeout(autoFahrplanTick, 20000);
-  setInterval(autoFahrplanTick, 20 * 60 * 1000); // alle 20 min prüfen
+  setInterval(autoFahrplanTick, 20 * 60 * 1000);
+}
 
-  // Spritpreise + Fahrzeugdaten: je Quelle konfigurierbares Intervall (intervalSec,
-  // Default 300 s). Persistierung je Quelle nur, wenn aktiviert.
-  // Je-Quelle-Intervall-Steuerung: ein 30-s-Basistakt prüft, ob das individuell
-  // konfigurierte Intervall einer Quelle (intervalSec, Default 300 s) fällig ist.
+// Spritpreise und Fahrzeugdaten abrufen. Jede Quelle hat ihren eigenen Abstand.
+function starteSpritUndFahrzeug() {
   const letzterAbruf = new Map<string, number>();
   const faellig = (src: any, defaultSec: number): boolean => {
     const sec = Math.max(60, src.intervalSec || defaultSec);
@@ -463,11 +443,10 @@ export function starteDienste(): void {
     fuelTick();
     pleosTick();
   }, 30 * 1000);
+}
 
-  // Wochen-Fahrplan-Scheduler der Wärmepumpe starten (minütlicher Takt + Catch-up).
-  startWpScheduler();
-
-  // Fälschlich persistierte leere KPI-Tagessätze entfernen (z.B. frühere Zukunftstage).
+// Kennzahlen der Wärmepumpe für frühere Tage nachrechnen und leere Tage entfernen.
+function bereinigeWpKennzahlen() {
   try {
     const weg = db.cleanupLeereWpKpiTage();
     if (weg > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `${weg} leere KPI-Tagessätze bereinigt`);
@@ -507,14 +486,10 @@ export function starteDienste(): void {
         db.addLog(db.LOG_LEVELS.error, "wpkpi", `Nachberechnung der Kennzahlen abgebrochen: ${e?.message ?? e}`),
       );
   }, 30000);
+}
 
-  // Verrechnung alle 5 min: die gerade abgeschlossene(n) Viertelstunde(n) aus den
-  // gespeicherten Viertelstundenwerten (echte Zählerdifferenzen) mit der bekannten
-  // Netzintensität verrechnen und in co2_log ablegen. Das ist robust gegen den
-  // früheren Fehler, bei dem nur der MOMENTANE Netzbezug zum Tick-Zeitpunkt zählte –
-  // dadurch waren die meisten Viertelstunden fälschlich 0. Jetzt wird der tatsäch-
-  // liche Bezug/Einspeisung/Eigenverbrauch der Viertelstunde verwendet, unabhängig
-  // davon, ob zum Abfragezeitpunkt gerade Netzbezug herrscht.
+// Alle fünf Minuten den Netzbezug mit der CO₂-Intensität verrechnen.
+function starteCo2Bilanz() {
   const co2Verrechnung = ueberwacht(
     "co2:bilanz",
     "Die CO₂-Bilanz wird nicht fortgeschrieben",
@@ -545,6 +520,10 @@ export function starteDienste(): void {
 
   co2Verrechnung();
   setInterval(co2Verrechnung, 5 * 60 * 1000);
+}
+
+// Vorgaben des Netzbetreibers nach § 14a und § 9: Einstellungen laden, überwachen und melden.
+function starteNetzsteuerung() {
   const kaputt = (k: string, e: any) =>
     stoerung(`einstellung:${k}`, {
       stufe: "fehler",
@@ -647,7 +626,10 @@ export function starteDienste(): void {
     void netz();
     void lpc();
   }, 10000);
-  // Urlaubsmodus: geplanten Beginn und letzten Tag bemerken.
+}
+
+// Urlaubsmodus und Wochenplan der Saugroboter regelmäßig prüfen.
+function starteUrlaubUndSauger() {
   const urlaub = ueberwacht(
     "urlaub",
     "Der Urlaubsmodus lässt sich nicht prüfen",
@@ -668,7 +650,10 @@ export function starteDienste(): void {
 
   setTimeout(sauger, 15_000);
   setInterval(sauger, 20_000);
-  // Regel-Aktion "ctfade" mit der Poller-Funktion verbinden.
+}
+
+// Regeln schalten Speicher, Wärmepumpe und Warmwasser über diese Anschlüsse.
+function verbindeRegeln() {
   setCtFadeoutProvider((on) => setCtFadeout(on));
   // Regel-Bedingung "ctFadeState" mit dem Lese-Zustand verbinden.
   setCtFadeStateProvider(() => getCtFadeout());
@@ -690,7 +675,10 @@ export function starteDienste(): void {
     const r = await startWwBoost(temp);
     return r.ok;
   });
-  // Erreichbare LAN-Adressen ausgeben
+}
+
+// Adressen im Heimnetz ausgeben, unter denen FLUX erreichbar ist.
+function zeigeAdressen() {
   const nets = networkInterfaces();
   for (const ifaces of Object.values(nets)) {
     for (const net of ifaces ?? []) {
@@ -699,9 +687,10 @@ export function starteDienste(): void {
       }
     }
   }
+}
 
-  // UDP-Discovery-Responder für den emulierten Shelly Pro 3EM starten, damit
-  // Marstek-Speicher die Senke automatisch im LAN finden können.
+// Nachgebildete Stromzähler für Speicher anbieten (Shelly über UDP und Marstek CT).
+function starteZaehlernachbau() {
   if (!DEMO) {
     try {
       startShellyDiscovery(
@@ -725,4 +714,80 @@ export function starteDienste(): void {
       db.addLog(db.LOG_LEVELS.warn, "marstek-ct", `Start fehlgeschlagen: ${e?.message ?? e}`);
     }
   }
+}
+
+// Alles, was nach dem Start dauerhaft läuft. Eine Übersicht steht in docs/ARCHITEKTUR.md.
+export function starteDienste(): void {
+  console.log(`FLUX läuft auf http://localhost:${PORT}`);
+  db.addLog(db.LOG_LEVELS.info, "server", `FLUX ${APP_VERSION} gestartet auf Port ${PORT}`);
+  if (startpasswortGilt() && !ALS_APP) {
+    console.log("Startpasswort: flux. FLUX fragt nach der ersten Anmeldung nach einem eigenen.");
+  }
+  if (!schutzAktiv()) {
+    console.log(
+      "Hinweis: FLUX ist ohne Anmeldung erreichbar. Ein Passwort setzt du unter Einstellungen, Nutzer & Zugriff.",
+    );
+  }
+
+  if (!DEMO) starteUpdateSuche(APP_VERSION);
+  void starteEingang();
+  starteSysteme();
+  setTimeout(() => {
+    void starteHomeAssistant();
+  }, 15000); // erst, wenn die Quellen gelesen sind
+  // Eingebauten MQTT-Broker (Aedes) starten. Geräte publizieren
+  // dort ihren Zustand; die Topics sind auf der Statusseite einsehbar.
+  starteAusloeser();
+  starteBroker();
+
+  // Zugangskontrolle: MQTT-Reader-Empfang initialisieren (nach dem Broker-Start).
+  starteZugangskontrolle();
+
+  // CO₂-Intensität (ENTSO-E) stündlich abrufen und je Viertelstunde mit dem
+  // aktuellen Netzbezug verrechnen. Nur wenn ein Token konfiguriert ist.
+  starteCo2Abruf(); // stündlich
+
+  // Prognose-Rohdaten (Wetter/PV/CO₂) für die Fahrplanseite vorhalten: beim Start aus
+  // der Persistenz laden (sofort verfügbar), dann im Hintergrund frisch berechnen und
+  // regelmäßig (alle 15 min) aktualisieren. So lädt die Seite ohne Wartezeit.
+  // Wetter regelmäßig abrufen und persistieren (neue Prognose überschreibt alte).
+  // Bright Sky aktualisiert die DWD-Vorhersage ~4x täglich; stündlich reicht.
+  startePrognosen(); // kurz nach Start, dann alle 15 min
+
+  // Automatische Fahrplanübernahme für den FOLGETAG: Sobald alle nötigen Prognosedaten
+  // für morgen vorliegen (abends), wird der Fahrplan nach der gewählten Option berechnet
+  // und für den morgigen Wochentag übernommen – der heutige Tag bleibt unangetastet.
+  starteAutoFahrplan(); // alle 20 min prüfen
+
+  // Spritpreise + Fahrzeugdaten: je Quelle konfigurierbares Intervall (intervalSec,
+  // Default 300 s). Persistierung je Quelle nur, wenn aktiviert.
+  // Je-Quelle-Intervall-Steuerung: ein 30-s-Basistakt prüft, ob das individuell
+  // konfigurierte Intervall einer Quelle (intervalSec, Default 300 s) fällig ist.
+  starteSpritUndFahrzeug();
+
+  // Wochen-Fahrplan-Scheduler der Wärmepumpe starten (minütlicher Takt + Catch-up).
+  startWpScheduler();
+
+  // Fälschlich persistierte leere KPI-Tagessätze entfernen (z.B. frühere Zukunftstage).
+  bereinigeWpKennzahlen();
+
+  // Verrechnung alle 5 min: die gerade abgeschlossene(n) Viertelstunde(n) aus den
+  // gespeicherten Viertelstundenwerten (echte Zählerdifferenzen) mit der bekannten
+  // Netzintensität verrechnen und in co2_log ablegen. Das ist robust gegen den
+  // früheren Fehler, bei dem nur der MOMENTANE Netzbezug zum Tick-Zeitpunkt zählte –
+  // dadurch waren die meisten Viertelstunden fälschlich 0. Jetzt wird der tatsäch-
+  // liche Bezug/Einspeisung/Eigenverbrauch der Viertelstunde verwendet, unabhängig
+  // davon, ob zum Abfragezeitpunkt gerade Netzbezug herrscht.
+  starteCo2Bilanz();
+  starteNetzsteuerung();
+  // Urlaubsmodus: geplanten Beginn und letzten Tag bemerken.
+  starteUrlaubUndSauger();
+  // Regel-Aktion "ctfade" mit der Poller-Funktion verbinden.
+  verbindeRegeln();
+  // Erreichbare LAN-Adressen ausgeben
+  zeigeAdressen();
+
+  // UDP-Discovery-Responder für den emulierten Shelly Pro 3EM starten, damit
+  // Marstek-Speicher die Senke automatisch im LAN finden können.
+  starteZaehlernachbau();
 }

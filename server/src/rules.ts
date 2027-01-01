@@ -673,97 +673,220 @@ export async function manualTrigger(ruleId: string, start: boolean): Promise<boo
   return true;
 }
 
+// Bedingung einer Regel: Ladestand oder Standort des Autos.
+function pruefeFahrzeug(c: RuleCondition, m: RuleMetrics) {
+  if (!c.vehicleSourceId) return false;
+  const fd = m.fahrzeugDaten?.[c.vehicleSourceId];
+  if (!fd) return false;
+  if (c.vehicleMetric === "geofence") {
+    if (fd.lat == null || fd.lon == null || c.vehicleLat == null || c.vehicleLon == null) return false;
+    // Haversine-Distanz in Metern.
+    const R = 6371000;
+    const rad = Math.PI / 180;
+    const dLat = (fd.lat - c.vehicleLat) * rad;
+    const dLon = (fd.lon - c.vehicleLon) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(c.vehicleLat * rad) * Math.cos(fd.lat * rad) * Math.sin(dLon / 2) ** 2;
+    const dist = 2 * R * Math.asin(Math.sqrt(a));
+    const drin = dist <= (c.vehicleRadiusM ?? 100);
+    return c.vehicleInside !== false ? drin : !drin;
+  }
+
+  // Standard: Ladestand (soc) vergleichen.
+  if (fd.soc == null || c.value == null) return false;
+  switch (c.op ?? "<") {
+    case ">":
+      return fd.soc > c.value;
+    case ">=":
+      return fd.soc >= c.value;
+    case "<":
+      return fd.soc < c.value;
+    case "<=":
+      return fd.soc <= c.value;
+    case "==":
+      return fd.soc === c.value;
+    case "!=":
+      return fd.soc !== c.value;
+  }
+
+  return false;
+}
+
+// Bedingung einer Regel: Spritpreis mit einem Grenzwert vergleichen.
+function pruefeSpritpreis(c: RuleCondition, m: RuleMetrics) {
+  if (!c.fuelSourceId || !c.fuelSorte || c.value == null) return false;
+  const preise = m.fuelPreise?.[c.fuelSourceId];
+  const preis = preise?.[c.fuelSorte];
+  if (preis == null) return false; // kein Preis / Sorte nicht geführt
+  switch (c.op ?? "<") {
+    case ">":
+      return preis > c.value;
+    case ">=":
+      return preis >= c.value;
+    case "<":
+      return preis < c.value;
+    case "<=":
+      return preis <= c.value;
+    case "==":
+      return preis === c.value;
+    case "!=":
+      return preis !== c.value;
+  }
+
+  return false;
+}
+
+// Bedingung einer Regel: Leuchte ein oder aus, Bewegung erkannt.
+function pruefeHue(c: RuleCondition) {
+  if (!c.hueSourceId || !c.hueServiceId) return false;
+  const snap = getHueSnapshot(c.hueSourceId);
+  if (!snap || !snap.ok) return false;
+  const dev = snap.subDevices.find((s) => s.serviceId === c.hueServiceId);
+  if (!dev) return false;
+  if (c.hueExpectOn != null) return !!dev.on === c.hueExpectOn;
+  if (c.hueExpectMotion != null) return dev.motion === c.hueExpectMotion;
+  return false;
+}
+
+// Bedingung einer Regel: Kontakt, Schloss oder Messwert eines Geräts an der Zentrale.
+function pruefeZentrale(c: RuleCondition) {
+  if (!c.ccuSourceId || !c.ccuIseId) return false;
+  const snap = getHubSnapshot(c.ccuSourceId);
+  if (!snap || !snap.ok) return false;
+  const dev = snap.subDevices.find((s) => s.id === c.ccuIseId);
+  if (!dev) return false;
+  if (c.ccuExpectBool != null) return dev.wert === c.ccuExpectBool;
+  // String-Vergleich (z.B. Türschloss-Status LOCKED/UNLOCKED/OPEN).
+  if (c.ccuExpectString != null && typeof dev.wert === "string") {
+    return dev.wert.toUpperCase() === String(c.ccuExpectString).toUpperCase();
+  }
+  if (c.ccuThreshold != null && typeof dev.wert === "number") {
+    return c.ccuCompare === "lt" ? dev.wert < c.ccuThreshold : dev.wert > c.ccuThreshold;
+  }
+  return false;
+}
+
+// Bedingung einer Regel: Klimaanlage ein, aus oder Raumtemperatur.
+function pruefeKlima(c: RuleCondition) {
+  if (!c.klimaSourceId) return false;
+  const st = getAcState(c.klimaSourceId);
+  if (!st || !st.ok) return false;
+  if (c.klimaExpectPower != null) return !!st.power === c.klimaExpectPower;
+  if (c.klimaThreshold != null && st.roomTemp != null) {
+    return c.klimaCompare === "lt" ? st.roomTemp < c.klimaThreshold : st.roomTemp > c.klimaThreshold;
+  }
+  return false;
+}
+
+// Bedingung einer Regel: Lüftung ein, aus oder Stufe.
+function pruefeLueftung(c: RuleCondition) {
+  if (!c.valloxSourceId) return false;
+  const st = getValloxState(c.valloxSourceId);
+  if (!st || !st.ok) return false;
+  if (c.valloxExpectPower != null) return !!st.on === c.valloxExpectPower;
+  if (c.valloxThreshold != null && st.speed != null) {
+    return c.valloxCompare === "lt" ? st.speed < c.valloxThreshold : st.speed > c.valloxThreshold;
+  }
+  return false;
+}
+
+// Bedingung einer Regel: Messwert des Luftsensors.
+function pruefeLuft(c: RuleCondition) {
+  const metric = c.airMetric ?? "pm25";
+  if (!c.airSourceId || c.airThreshold == null) return false;
+  const st = getAirState(c.airSourceId);
+  if (!st || !st.ok) return false;
+  const wert = st[metric];
+  if (wert == null) return false;
+  return c.airCompare === "lt" ? wert < c.airThreshold : wert > c.airThreshold;
+}
+
+// Bedingung einer Regel: 3D-Drucker: druckt, Fortschritt oder Restzeit.
+function pruefeDrucker(c: RuleCondition) {
+  if (!c.prusaSourceId) return false;
+  const st = getPrusaState(c.prusaSourceId);
+  if (!st || !st.ok) return false;
+  const metric = c.prusaMetric ?? "progress";
+  if (metric === "printing") {
+    return (st.state ?? "").toUpperCase() === "PRINTING";
+  }
+  const wert =
+    metric === "progress"
+      ? st.jobFortschritt
+      : metric === "remainingMin"
+        ? st.jobRestzeitSek != null
+          ? st.jobRestzeitSek / 60
+          : undefined
+        : undefined;
+
+  if (wert == null || c.prusaThreshold == null) return false;
+  return c.prusaCompare === "lt" ? wert < c.prusaThreshold : wert > c.prusaThreshold;
+}
+
+// Bedingung einer Regel: Wallbox: verbunden, lädt, Lademodus oder Ladestand.
+function pruefeWallbox(c: RuleCondition) {
+  if (!c.evccSourceId) return false;
+  const st = getEvccState(c.evccSourceId);
+  if (!st || !st.ok) return false;
+  const metric = c.evccMetric ?? "soc";
+  if (metric === "connected") return !!st.connected === (c.evccExpect !== "false");
+  if (metric === "charging") return !!st.charging === (c.evccExpect !== "false");
+  if (metric === "mode") return (st.mode ?? "") === (c.evccExpect ?? "");
+  // soc
+  if (st.vehicleSoc == null || c.evccThreshold == null) return false;
+  return c.evccCompare === "lt" ? st.vehicleSoc < c.evccThreshold : st.vehicleSoc > c.evccThreshold;
+}
+
+// Bedingung einer Regel: Liegt die Uhrzeit im Zeitfenster? Es darf über Mitternacht gehen.
+function pruefeUhrzeit(now: Date, c: RuleCondition) {
+  const hm = now.getHours() * 60 + now.getMinutes();
+  const parse = (s?: string) => {
+    if (!s) return null;
+    const [h, mi] = s.split(":").map(Number);
+    return h * 60 + (mi || 0);
+  };
+
+  const from = parse(c.fromHM);
+  const to = parse(c.toHM);
+  // Über Mitternacht (z. B. 22:00 bis 06:00): Der gewählte Wochentag ist der
+  // Tag, an dem das Fenster beginnt.
+  const ueberNacht = from != null && to != null && from > to;
+  const wd = ueberNacht && hm <= to! ? (now.getDay() + 6) % 7 : now.getDay();
+  if (c.weekdays && c.weekdays.length && !c.weekdays.includes(wd)) return false;
+  if (ueberNacht) return hm >= from! || hm <= to!;
+  if (from != null && hm < from) return false;
+  if (to != null && hm > to) return false;
+  return true;
+}
+
+// Bedingung einer Regel: Einmal am Tag zur angegebenen Uhrzeit.
+function pruefeTageszeit(c: RuleCondition, now: Date) {
+  const at = c.atHM ?? "23:59";
+  const [ah, am] = at.split(":").map(Number);
+  const target = (ah || 0) * 60 + (am || 0);
+  const hm = now.getHours() * 60 + now.getMinutes();
+  const today = todayStr(now);
+  if (db.getNamedMarker(`dailyAt:${c.id}`) === today) return false; // heute schon
+  return hm >= target;
+}
+
 // Wertet eine einzelne Bedingung aus (ohne forMinutes-Zeitlogik – die kommt
 // eine Ebene höher).
 function evalConditionInstant(c: RuleCondition, m: RuleMetrics, now: Date): boolean {
   switch (c.kind) {
     case "vehicleState": {
-      if (!c.vehicleSourceId) return false;
-      const fd = m.fahrzeugDaten?.[c.vehicleSourceId];
-      if (!fd) return false;
-      if (c.vehicleMetric === "geofence") {
-        if (fd.lat == null || fd.lon == null || c.vehicleLat == null || c.vehicleLon == null) return false;
-        // Haversine-Distanz in Metern.
-        const R = 6371000;
-        const rad = Math.PI / 180;
-        const dLat = (fd.lat - c.vehicleLat) * rad;
-        const dLon = (fd.lon - c.vehicleLon) * rad;
-        const a =
-          Math.sin(dLat / 2) ** 2 + Math.cos(c.vehicleLat * rad) * Math.cos(fd.lat * rad) * Math.sin(dLon / 2) ** 2;
-        const dist = 2 * R * Math.asin(Math.sqrt(a));
-        const drin = dist <= (c.vehicleRadiusM ?? 100);
-        return c.vehicleInside !== false ? drin : !drin;
-      }
-
-      // Standard: Ladestand (soc) vergleichen.
-      if (fd.soc == null || c.value == null) return false;
-      switch (c.op ?? "<") {
-        case ">":
-          return fd.soc > c.value;
-        case ">=":
-          return fd.soc >= c.value;
-        case "<":
-          return fd.soc < c.value;
-        case "<=":
-          return fd.soc <= c.value;
-        case "==":
-          return fd.soc === c.value;
-        case "!=":
-          return fd.soc !== c.value;
-      }
-
-      return false;
+      return pruefeFahrzeug(c, m);
     }
     case "fuelPrice": {
       // Spritpreis einer Tankstelle gegen einen Schwellwert (€/Liter) vergleichen.
-      if (!c.fuelSourceId || !c.fuelSorte || c.value == null) return false;
-      const preise = m.fuelPreise?.[c.fuelSourceId];
-      const preis = preise?.[c.fuelSorte];
-      if (preis == null) return false; // kein Preis / Sorte nicht geführt
-      switch (c.op ?? "<") {
-        case ">":
-          return preis > c.value;
-        case ">=":
-          return preis >= c.value;
-        case "<":
-          return preis < c.value;
-        case "<=":
-          return preis <= c.value;
-        case "==":
-          return preis === c.value;
-        case "!=":
-          return preis !== c.value;
-      }
-
-      return false;
+      return pruefeSpritpreis(c, m);
     }
     case "hueState": {
       // Zustand eines Hue-Untergeräts prüfen (Leuchte an/aus oder Bewegung).
-      if (!c.hueSourceId || !c.hueServiceId) return false;
-      const snap = getHueSnapshot(c.hueSourceId);
-      if (!snap || !snap.ok) return false;
-      const dev = snap.subDevices.find((s) => s.serviceId === c.hueServiceId);
-      if (!dev) return false;
-      if (c.hueExpectOn != null) return !!dev.on === c.hueExpectOn;
-      if (c.hueExpectMotion != null) return dev.motion === c.hueExpectMotion;
-      return false;
+      return pruefeHue(c);
     }
     case "ccuState": {
       // Zustand eines CCU-Datenpunkts prüfen (Bool oder Zahlenvergleich).
-      if (!c.ccuSourceId || !c.ccuIseId) return false;
-      const snap = getHubSnapshot(c.ccuSourceId);
-      if (!snap || !snap.ok) return false;
-      const dev = snap.subDevices.find((s) => s.id === c.ccuIseId);
-      if (!dev) return false;
-      if (c.ccuExpectBool != null) return dev.wert === c.ccuExpectBool;
-      // String-Vergleich (z.B. Türschloss-Status LOCKED/UNLOCKED/OPEN).
-      if (c.ccuExpectString != null && typeof dev.wert === "string") {
-        return dev.wert.toUpperCase() === String(c.ccuExpectString).toUpperCase();
-      }
-      if (c.ccuThreshold != null && typeof dev.wert === "number") {
-        return c.ccuCompare === "lt" ? dev.wert < c.ccuThreshold : dev.wert > c.ccuThreshold;
-      }
-      return false;
+      return pruefeZentrale(c);
     }
     case "alarmMode": {
       // Alarm-Modus einer CCU/HCU-Quelle prüfen.
@@ -780,91 +903,28 @@ function evalConditionInstant(c: RuleCondition, m: RuleMetrics, now: Date): bool
     }
     case "klimaState": {
       // Zustand einer Klimaanlage prüfen (an/aus oder Raumtemperatur-Vergleich).
-      if (!c.klimaSourceId) return false;
-      const st = getAcState(c.klimaSourceId);
-      if (!st || !st.ok) return false;
-      if (c.klimaExpectPower != null) return !!st.power === c.klimaExpectPower;
-      if (c.klimaThreshold != null && st.roomTemp != null) {
-        return c.klimaCompare === "lt" ? st.roomTemp < c.klimaThreshold : st.roomTemp > c.klimaThreshold;
-      }
-      return false;
+      return pruefeKlima(c);
     }
     case "valloxState": {
       // Zustand der Lüftung prüfen (an/aus oder Lüfterstufe-Vergleich).
-      if (!c.valloxSourceId) return false;
-      const st = getValloxState(c.valloxSourceId);
-      if (!st || !st.ok) return false;
-      if (c.valloxExpectPower != null) return !!st.on === c.valloxExpectPower;
-      if (c.valloxThreshold != null && st.speed != null) {
-        return c.valloxCompare === "lt" ? st.speed < c.valloxThreshold : st.speed > c.valloxThreshold;
-      }
-      return false;
+      return pruefeLueftung(c);
     }
     case "airState": {
       // Luftsensor-Messwert vergleichen (Feinstaub/Temperatur/Druck). Fehlt die
       // Metrik (Altbestand: Dropdown zeigte den Default an, ohne ihn zu speichern),
       // gilt "pm25" als Default – sonst würde die Bedingung fälschlich nie greifen.
-      const metric = c.airMetric ?? "pm25";
-      if (!c.airSourceId || c.airThreshold == null) return false;
-      const st = getAirState(c.airSourceId);
-      if (!st || !st.ok) return false;
-      const wert = st[metric];
-      if (wert == null) return false;
-      return c.airCompare === "lt" ? wert < c.airThreshold : wert > c.airThreshold;
+      return pruefeLuft(c);
     }
     case "prusaState": {
       // 3D-Drucker: Fortschritt/Druckstatus/Restzeit prüfen.
-      if (!c.prusaSourceId) return false;
-      const st = getPrusaState(c.prusaSourceId);
-      if (!st || !st.ok) return false;
-      const metric = c.prusaMetric ?? "progress";
-      if (metric === "printing") {
-        return (st.state ?? "").toUpperCase() === "PRINTING";
-      }
-      const wert =
-        metric === "progress"
-          ? st.jobFortschritt
-          : metric === "remainingMin"
-            ? st.jobRestzeitSek != null
-              ? st.jobRestzeitSek / 60
-              : undefined
-            : undefined;
-
-      if (wert == null || c.prusaThreshold == null) return false;
-      return c.prusaCompare === "lt" ? wert < c.prusaThreshold : wert > c.prusaThreshold;
+      return pruefeDrucker(c);
     }
     case "evccState": {
       // Elektroauto: Ladestand, Verbindung, Ladeaktivität, Lademodus prüfen.
-      if (!c.evccSourceId) return false;
-      const st = getEvccState(c.evccSourceId);
-      if (!st || !st.ok) return false;
-      const metric = c.evccMetric ?? "soc";
-      if (metric === "connected") return !!st.connected === (c.evccExpect !== "false");
-      if (metric === "charging") return !!st.charging === (c.evccExpect !== "false");
-      if (metric === "mode") return (st.mode ?? "") === (c.evccExpect ?? "");
-      // soc
-      if (st.vehicleSoc == null || c.evccThreshold == null) return false;
-      return c.evccCompare === "lt" ? st.vehicleSoc < c.evccThreshold : st.vehicleSoc > c.evccThreshold;
+      return pruefeWallbox(c);
     }
     case "time": {
-      const hm = now.getHours() * 60 + now.getMinutes();
-      const parse = (s?: string) => {
-        if (!s) return null;
-        const [h, mi] = s.split(":").map(Number);
-        return h * 60 + (mi || 0);
-      };
-
-      const from = parse(c.fromHM);
-      const to = parse(c.toHM);
-      // Über Mitternacht (z. B. 22:00 bis 06:00): Der gewählte Wochentag ist der
-      // Tag, an dem das Fenster beginnt.
-      const ueberNacht = from != null && to != null && from > to;
-      const wd = ueberNacht && hm <= to! ? (now.getDay() + 6) % 7 : now.getDay();
-      if (c.weekdays && c.weekdays.length && !c.weekdays.includes(wd)) return false;
-      if (ueberNacht) return hm >= from! || hm <= to!;
-      if (from != null && hm < from) return false;
-      if (to != null && hm > to) return false;
-      return true;
+      return pruefeUhrzeit(now, c);
     }
     case "sourceActive":
     case "sourceInactive": {
@@ -898,13 +958,7 @@ function evalConditionInstant(c: RuleCondition, m: RuleMetrics, now: Date): bool
       // über den heutigen (abgeschlossenen) Tag". Der Merker wird NICHT hier,
       // sondern erst beim tatsächlichen Feuern gesetzt (siehe checkRules), damit
       // reine Status-Auswertungen ihn nicht verbrauchen.
-      const at = c.atHM ?? "23:59";
-      const [ah, am] = at.split(":").map(Number);
-      const target = (ah || 0) * 60 + (am || 0);
-      const hm = now.getHours() * 60 + now.getMinutes();
-      const today = todayStr(now);
-      if (db.getNamedMarker(`dailyAt:${c.id}`) === today) return false; // heute schon
-      return hm >= target;
+      return pruefeTageszeit(c, now);
     }
     case "tarifMode": {
       // Erfüllt, wenn das aktuell geltende Tarifmodell dem gewählten entspricht.
@@ -1381,6 +1435,465 @@ function melde(rule: AutomationRule, art: string, ok: boolean, was: string, grun
 
 const FEHLT = "Das Gerät ist nicht mehr als Quelle eingerichtet";
 
+// Aktion einer Regel: Push-Nachricht senden.
+function aktionNachricht(
+  action: RuleAction,
+  rule: AutomationRule,
+  m: RuleMetrics | undefined,
+  triggerIdOverride: string | undefined,
+) {
+  const text = interpolateMessage(action.message ?? `Regel „${rule.name}" ausgelöst.`, m);
+  if (triggerIdOverride) {
+    // Push aus einem anderen Kontext (z. B. Zugangskontrolle): eigenes
+    // Kanal-Routing per triggerId, unabhängig vom Regel-Benachrichtigungs-
+    // Schalter. Gesendet wird nur, wenn der Auslöser einem Kanal zugeordnet ist.
+    void sendNtfy(text, {
+      title: "FLUX-Zugangskontrolle",
+      priority: 4,
+      tags: ["warning"],
+      triggerId: triggerIdOverride,
+      gewollt: true,
+    });
+  } else {
+    sendRuleNtfy(
+      text,
+      {
+        title: "FLUX: Automatisierung",
+        priority: 4,
+        tags: ["warning"],
+        gewollt: true,
+      },
+      rule.id,
+    );
+  }
+}
+
+// Aktion einer Regel: Leuchte schalten, auf Wunsch mit Helligkeit.
+async function aktionLeuchte(sources: SourceConfig[], action: RuleAction, on: boolean, rule: AutomationRule) {
+  const src = sources.find((s) => s.id === action.hueSourceId && hatLeuchten(s));
+  if (src) {
+    const toOn = action.hueSwitchTo ? action.hueSwitchTo === "on" : on;
+    const r = await schalteLeuchte(src, action.hueServiceId!, toOn, action.hueBrightness);
+    db.addRuleLog(
+      rule.id,
+      rule.name,
+      toOn ? "on" : "off",
+      r.ok ? `Leuchte ${toOn ? "ein" : "aus"}geschaltet` : `Schalten der Leuchte fehlgeschlagen: ${r.error ?? "?"}`,
+    );
+
+    melde(rule, `hue:${action.hueServiceId}`, r.ok, "Eine Leuchte", r.error);
+  } else {
+    melde(rule, `hue:${action.hueServiceId}`, false, "Eine Leuchte", FEHLT);
+  }
+}
+
+// Aktion einer Regel: Gerät an der Zentrale schalten: Schalter, Rollladen oder Türschloss.
+async function aktionZentrale(sources: SourceConfig[], action: RuleAction, on: boolean, rule: AutomationRule) {
+  const src = sources.find((s) => s.id === action.ccuSourceId && s.role === "ccuHub");
+  if (src) {
+    const cfg = hubKonfig(src);
+    let wert: number | boolean | string;
+    let logText: string;
+    if (action.ccuAktion === "shutter") {
+      // Rollladen: up=0%(auf), down=100%(zu), stop, position=Wert
+      if (action.ccuShutter === "up") {
+        wert = 0;
+        logText = "Rollladen hoch";
+      } else if (action.ccuShutter === "down") {
+        wert = 100;
+        logText = "Rollladen runter";
+      } else if (action.ccuShutter === "stop") {
+        wert = "stop";
+        logText = "Rollladen gestoppt";
+      } else {
+        wert = Math.max(0, Math.min(100, action.ccuPosition ?? 0));
+        logText = `Rollladen auf ${wert}%`;
+      }
+    } else if (action.ccuAktion === "lock") {
+      // Türschloss: verriegeln/entriegeln/öffnen.
+      const ziel = action.ccuLock === "lock" ? "LOCKED" : action.ccuLock === "open" ? "OPEN" : "UNLOCKED";
+      wert = ziel;
+      logText = `Türschloss: ${ziel === "LOCKED" ? "verriegelt" : ziel === "OPEN" ? "geöffnet" : "entriegelt"}`;
+    } else {
+      // Schalten (an/aus). Richtung explizit oder nach Regel-Phase.
+      const toOn = action.ccuSwitchTo ? action.ccuSwitchTo === "on" : on;
+      wert = toOn;
+      logText = `Gerät ${toOn ? "ein" : "aus"}geschaltet`;
+    }
+
+    const r = await schalteHub(cfg, action.ccuIseId!, wert);
+    db.addRuleLog(
+      rule.id,
+      rule.name,
+      wert === true || (typeof wert === "number" && wert > 0) ? "on" : "off",
+      r.ok ? logText : `Schalten fehlgeschlagen: ${r.error ?? "?"}`,
+    );
+
+    melde(
+      rule,
+      `ccu:${action.ccuIseId}`,
+      r.ok,
+      action.ccuAktion === "shutter"
+        ? "Ein Rollladen"
+        : action.ccuAktion === "lock"
+          ? "Das Türschloss"
+          : "Ein Gerät im Haus",
+      r.error,
+    );
+  } else {
+    melde(rule, `ccu:${action.ccuIseId}`, false, "Ein Gerät im Haus", FEHLT);
+  }
+}
+
+// Aktion einer Regel: Alarmanlage scharf oder unscharf schalten.
+async function aktionAlarmanlage(sources: SourceConfig[], action: RuleAction, rule: AutomationRule) {
+  const src = sources.find((s) => s.id === action.alarmSourceId && s.role === "ccuHub");
+  if (src) {
+    const r = await setAlarmModus(
+      {
+        hubTyp: src.hubTyp,
+        host: src.ccuHost ?? "",
+        port: src.ccuPort,
+        hcuAuthToken: src.hcuAuthToken,
+        hcuSgtin: src.hcuSgtin,
+      },
+      action.alarmModus!,
+    );
+
+    db.addRuleLog(
+      rule.id,
+      rule.name,
+      action.alarmModus === "unscharf" ? "off" : "on",
+      r.ok ? `Alarm-Modus: ${action.alarmModus}` : `Alarm-Schalten fehlgeschlagen: ${r.error ?? "?"}`,
+    );
+
+    melde(rule, "alarm", r.ok, "Die Alarmanlage", r.error);
+  } else {
+    melde(rule, "alarm", false, "Die Alarmanlage", FEHLT);
+  }
+}
+
+// Aktion einer Regel: Klimaanlage schalten oder Temperatur und Betriebsart setzen.
+function aktionKlima(sources: SourceConfig[], action: RuleAction, on: boolean, rule: AutomationRule) {
+  const src = sources.find((s) => s.id === action.klimaSourceId && s.role === "mitsubishiAc");
+  if (src) {
+    const cfg = {
+      extern: src.geraeteMqttExtern,
+      host: src.geraeteMqttHost,
+      port: src.geraeteMqttPort,
+      topic: src.geraeteMqttTopic ?? "mitsubishi2mqtt",
+    };
+
+    let r: { ok: boolean; error?: string };
+    let logText: string;
+    if (action.klimaAktion === "temp" && action.klimaTemp != null) {
+      r = acSetTemp(cfg, action.klimaTemp);
+      logText = `Klima Zieltemperatur ${action.klimaTemp}°C`;
+    } else if (action.klimaAktion === "mode" && action.klimaMode) {
+      r = acSetMode(cfg, action.klimaMode);
+      logText = `Klima Modus ${action.klimaMode}`;
+    } else {
+      const toOn = action.klimaPower != null ? action.klimaPower : on;
+      const cur = getAcState(src.id);
+      r = acSetPower(cfg, toOn, cur?.mode);
+      logText = `Klima ${toOn ? "ein" : "aus"}geschaltet`;
+    }
+
+    db.addRuleLog(
+      rule.id,
+      rule.name,
+      logText.includes("aus") ? "off" : "on",
+      r.ok ? logText : `Klima-Schalten fehlgeschlagen: ${r.error ?? "?"}`,
+    );
+
+    melde(rule, `klima:${src.id}`, r.ok, src.label, r.error);
+  } else {
+    melde(rule, `klima:${action.klimaSourceId}`, false, "Die Klimaanlage", FEHLT);
+  }
+}
+
+// Aktion einer Regel: Lüftung schalten oder Stufe setzen.
+function aktionLueftung(sources: SourceConfig[], action: RuleAction, on: boolean, rule: AutomationRule) {
+  const src = sources.find((s) => s.id === action.valloxSourceId && s.role === "vallox");
+  if (src) {
+    const cfg = {
+      extern: src.geraeteMqttExtern,
+      host: src.geraeteMqttHost,
+      port: src.geraeteMqttPort,
+      topic: src.geraeteMqttTopic ?? "vallox",
+    };
+
+    let r: { ok: boolean; error?: string };
+    let logText: string;
+    if (action.valloxAktion === "speed" && action.valloxSpeed != null) {
+      r = valloxSetSpeed(cfg, action.valloxSpeed);
+      logText = `Lüftung Stufe ${action.valloxSpeed}`;
+    } else {
+      const toOn = action.valloxPower != null ? action.valloxPower : on;
+      r = valloxSetPower(cfg, toOn);
+      logText = `Lüftung ${toOn ? "ein" : "aus"}geschaltet`;
+    }
+
+    db.addRuleLog(
+      rule.id,
+      rule.name,
+      logText.includes("aus") ? "off" : "on",
+      r.ok ? logText : `Lüftung-Schalten fehlgeschlagen: ${r.error ?? "?"}`,
+    );
+
+    melde(rule, `vallox:${src.id}`, r.ok, src.label, r.error);
+  } else {
+    melde(rule, `vallox:${action.valloxSourceId}`, false, "Die Lüftung", FEHLT);
+  }
+}
+
+// Aktion einer Regel: Reinigung starten oder Saugroboter zur Station schicken.
+async function aktionSauger(action: RuleAction, rule: AutomationRule) {
+  const a = ladeConfig().auftraege.find((x) => x.id === action.saugerAuftrag);
+  const heim = action.saugerAktion === "basis";
+  const l = heim
+    ? await Promise.all(
+        alleSauger()
+          .filter((s) => s.lage === "reinigt" || s.lage === "pausiert")
+          .map((s) => befehl(s.id, "basis")),
+      )
+    : a
+      ? await reinige(a, a.name, true)
+      : [{ ok: false, text: "Den Reinigungsauftrag gibt es nicht mehr." }];
+
+  const f = l.filter((x) => !x.ok);
+  const was = heim ? "Saugroboter zur Station" : `Reinigung „${a?.name ?? "?"}“`;
+  const grund = f.map((x) => `${x.roboter ? `${x.roboter}: ` : ""}${x.text}`).join(" ");
+  db.addRuleLog(rule.id, rule.name, "on", f.length ? `${was} fehlgeschlagen: ${grund}` : was);
+  melde(rule, `sauger:${heim ? "basis" : action.saugerAuftrag}`, !f.length, was, grund);
+}
+
+// Aktion einer Regel: Lademodus oder Ladelimit der Wallbox setzen.
+async function aktionWallbox(sources: SourceConfig[], action: RuleAction, rule: AutomationRule) {
+  const src = sources.find((s) => s.id === action.evccSourceId && s.role === "evcc");
+  if (src) {
+    const cfg = { host: src.evccHost ?? "", loadpoint: src.evccLoadpoint };
+    let r: { ok: boolean; error?: string };
+    let logText: string;
+    if (action.evccAktion === "limitsoc" && action.evccLimitSoc != null) {
+      r = await evccSetLimitSoc(cfg, action.evccLimitSoc);
+      logText = `E-Auto Ladelimit ${action.evccLimitSoc}%`;
+    } else {
+      const mode = action.evccMode ?? "pv";
+      r = await evccSetMode(cfg, mode);
+      logText = `E-Auto Lademodus ${mode}`;
+    }
+
+    db.addRuleLog(rule.id, rule.name, "on", r.ok ? logText : `E-Auto-Steuern fehlgeschlagen: ${r.error ?? "?"}`);
+    melde(rule, `evcc:${src.id}`, r.ok, src.label, r.error);
+  } else {
+    melde(rule, `evcc:${action.evccSourceId}`, false, "Die Wallbox", FEHLT);
+  }
+}
+
+// Aktion einer Regel: Befehl an die Wärmepumpe senden.
+async function aktionWaermepumpe(action: RuleAction, rule: AutomationRule) {
+  const ok = await wpControlProvider(action.wpSet!, action.wpValue ?? 0);
+  melde(
+    rule,
+    `wp:${action.wpSet}`,
+    ok,
+    "Die Wärmepumpe",
+    "Befehl nicht angenommen. HeishaMon erreichbar und Steuerung freigeschaltet?",
+  );
+
+  db.addRuleLog(
+    rule.id,
+    rule.name,
+    "wp",
+    ok
+      ? `WP ${action.wpSet}=${action.wpValue} gesendet`
+      : `WP ${action.wpSet}: Senden nicht moeglich (Steuerung freigeschaltet?)`,
+  );
+}
+
+// Aktion einer Regel: Warmwasser einmal aufheizen.
+async function aktionWarmwasser(on: boolean, action: RuleAction, rule: AutomationRule) {
+  if (on) {
+    const temp = action.wwBoostTemp ?? 44;
+    const r = await wwBoostProvider(temp);
+    melde(
+      rule,
+      "wwboost",
+      r,
+      "Die Warmwasserbereitung",
+      "Befehl nicht angenommen. HeishaMon erreichbar und Steuerung freigeschaltet?",
+    );
+
+    db.addRuleLog(
+      rule.id,
+      rule.name,
+      "wwboost",
+      r
+        ? `Warmwasser-Boost auf ${temp}°C gestartet (zurück in vorherigen Modus nach Erreichen)`
+        : "Warmwasser-Boost nicht moeglich (Steuerung freigeschaltet?)",
+    );
+  }
+}
+
+// Aktion einer Regel: AC-Speicher über Modbus laden, entladen oder in seine Betriebsart zurückgeben.
+async function aktionAcSpeicher(sources: SourceConfig[], action: RuleAction, rule: AutomationRule, on: boolean) {
+  const src = sources.find((s) => s.id === action.targetSourceId) as any;
+  if (!src || src.role !== "acBattery" || src.connection !== "modbus") {
+    db.addLog(
+      db.LOG_LEVELS.warn,
+      "rules",
+      `AC-Speicher-Aktion: Quelle ${action.targetSourceId} ist kein Modbus-AC-Speicher`,
+    );
+
+    melde(
+      rule,
+      `ac:${action.targetSourceId}`,
+      false,
+      src?.label ?? "Der Speicher",
+      src ? "Diese Aktion geht nur mit einer Modbus-Anbindung" : FEHLT,
+    );
+
+    return;
+  }
+
+  const host = (src.url || "")
+    .replace(/^\w+:\/\//, "")
+    .replace(/[/:].*$/, "")
+    .trim();
+  const port = src.modbusPort ?? 502;
+  const unit = src.modbusUnitId ?? 1;
+  const timeout = src.timeoutMs ?? 4000;
+  try {
+    if (on) {
+      // Einschalten: gewünschten Force-Modus (laden/entladen/stop) setzen.
+      const mode: "charge" | "discharge" | "none" = action.acMode ?? "none";
+      const opts: { powerW?: number; toSoc?: number } = {};
+      if (mode !== "none") {
+        if (typeof action.acPowerW === "number") opts.powerW = action.acPowerW;
+        if (typeof action.acToSoc === "number") opts.toSoc = action.acToSoc;
+      }
+      await setMarstekModbusForce(host, port, unit, timeout, mode, opts);
+      const lbl =
+        mode === "charge"
+          ? `Laden${opts.powerW != null ? ` ${opts.powerW} W` : ""}`
+          : mode === "discharge"
+            ? `Entladen${opts.powerW != null ? ` ${opts.powerW} W` : ""}`
+            : "Stop";
+
+      db.addLog(db.LOG_LEVELS.info, "rules", `Regel „${rule.name}": AC-Speicher ${src.label} → ${lbl}`);
+    } else {
+      // Ausschalten: Speicher in den gewählten Betriebsmodus versetzen
+      // (Default Manuell), damit er nicht ungewollt in den Eigenverbrauch
+      // zurückfällt.
+      const after = isMarstekWorkMode(action.acAfterMode) ? action.acAfterMode : "manual";
+      await setMarstekModbusWorkMode(host, port, unit, timeout, after);
+      const lbl = after === "manual" ? "Manuell" : after === "selfconsumption" ? "Eigenverbrauch" : "Trade";
+      db.addLog(db.LOG_LEVELS.info, "rules", `Regel „${rule.name}": AC-Speicher ${src.label} → Betriebsmodus ${lbl}`);
+    }
+
+    melde(rule, `ac:${src.id}`, true, src.label);
+  } catch (e: any) {
+    db.addLog(
+      db.LOG_LEVELS.error,
+      "rules",
+      `Regel „${rule.name}": AC-Speicher-Ansteuerung fehlgeschlagen: ${e?.message ?? e}`,
+    );
+
+    melde(rule, `ac:${src.id}`, false, src.label, e?.message ?? String(e));
+  }
+}
+
+// Aktion einer Regel: eine andere Regel starten oder beenden.
+async function aktionRegel(action: RuleAction, rule: AutomationRule) {
+  const rid = action.ruleId;
+  if (rid && rid !== rule.id) {
+    await manualTrigger(rid, true);
+  }
+  return;
+}
+
+// Aktion einer Regel: Gerät ein- oder ausschalten.
+async function aktionSchalten(
+  sources: SourceConfig[],
+  action: RuleAction,
+  m: RuleMetrics | undefined,
+  on: boolean,
+  rule: AutomationRule,
+) {
+  const src = sources.find((s) => s.id === action.targetSourceId);
+  if (src) {
+    // Kanal automatisch aus dem JSON-Pfad der Zielquelle ableiten.
+    const channel = resolveSwitchChannel(src);
+    let toOn: boolean;
+    if (action.switchTo === "toggle") {
+      // Umschalten: aktuellen Zustand ermitteln und umkehren. Ist der Zustand
+      // nicht direkt lesbar, über die Momentanleistung schätzen (an, wenn > 5 W).
+      const state = await getSwitchState(src, channel);
+      const current = state != null ? state : Math.abs(m?.sourcePower?.[src.id] ?? 0) > 5;
+      toOn = !current;
+    } else {
+      // Explizit über switchTo, sonst nach Regel-Phase.
+      toOn = action.switchTo ? action.switchTo === "on" : on;
+    }
+
+    melde(rule, `switch:${src.id}`, await switchSource(src, channel, toOn), src.label);
+  } else {
+    melde(rule, `switch:${action.targetSourceId}`, false, "Der Ausgang", FEHLT);
+  }
+}
+
+// Aktion einer Regel: Speicher auf 0 W fahren oder wieder freigeben.
+function aktionSpeicherNull(action: RuleAction, rule: AutomationRule) {
+  const fadeOn = action.ctFadeOn === true;
+  const ok = ctFadeoutProvider(fadeOn);
+  melde(rule, "ctfade", ok, "Die Speicherregelung", "keine aktive Senke mit nachgebildetem Stromzähler gefunden");
+  db.addRuleLog(
+    rule.id,
+    rule.name,
+    fadeOn ? "on" : "off",
+    ok
+      ? fadeOn
+        ? "CT-Ausfaden aktiviert (AC-Speicher fahren auf 0)"
+        : "CT-Ausfaden beendet (Normalbetrieb)"
+      : "CT-Ausfaden nicht möglich – keine aktive CT-Senke gefunden",
+  );
+}
+
+// Aktion einer Regel: Laden der Speicher sperren oder freigeben.
+function aktionLadesperre(action: RuleAction, rule: AutomationRule) {
+  const noAcOn = action.ctNoAcChargeOn === true;
+  const ok = ctNoAcChargeProvider(noAcOn);
+  melde(rule, "ctnoac", ok, "Die Speicherregelung", "keine aktive Senke mit nachgebildetem Stromzähler gefunden");
+  db.addRuleLog(
+    rule.id,
+    rule.name,
+    noAcOn ? "on" : "off",
+    ok
+      ? noAcOn
+        ? "CT 'kein AC-Laden' aktiviert (CT-Wert auf >= 0 begrenzt)"
+        : "CT 'kein AC-Laden' beendet (Normalbetrieb)"
+      : "CT 'kein AC-Laden' nicht moeglich - keine aktive CT-Senke gefunden",
+  );
+}
+
+// Aktion einer Regel: Entladen der Speicher sperren oder freigeben.
+function aktionEntladesperre(action: RuleAction, rule: AutomationRule) {
+  const noAcDisOn = action.ctNoAcDischargeOn === true;
+  const ok = ctNoAcDischargeProvider(noAcDisOn);
+  melde(rule, "ctnoacdis", ok, "Die Speicherregelung", "keine aktive Senke mit nachgebildetem Stromzähler gefunden");
+  db.addRuleLog(
+    rule.id,
+    rule.name,
+    noAcDisOn ? "on" : "off",
+    ok
+      ? noAcDisOn
+        ? "CT 'kein AC-Entladen' aktiviert (CT-Wert auf <= 0 begrenzt)"
+        : "CT 'kein AC-Entladen' beendet (Normalbetrieb)"
+      : "CT 'kein AC-Entladen' nicht moeglich - keine aktive CT-Senke gefunden",
+  );
+}
+
 async function runSingleAction(
   rule: AutomationRule,
   action: RuleAction,
@@ -1393,270 +1906,36 @@ async function runSingleAction(
   if (action.type === "rule") {
     // Andere Regel ausführen (wie ein manueller Trigger). Selbstauslösung wird
     // verhindert, um unmittelbare Endlosschleifen zu vermeiden.
-    const rid = action.ruleId;
-    if (rid && rid !== rule.id) {
-      await manualTrigger(rid, true);
-    }
-    return;
+    return aktionRegel(action, rule);
   }
 
   if (action.type === "notify") {
-    const text = interpolateMessage(action.message ?? `Regel „${rule.name}" ausgelöst.`, m);
-    if (triggerIdOverride) {
-      // Push aus einem anderen Kontext (z. B. Zugangskontrolle): eigenes
-      // Kanal-Routing per triggerId, unabhängig vom Regel-Benachrichtigungs-
-      // Schalter. Gesendet wird nur, wenn der Auslöser einem Kanal zugeordnet ist.
-      void sendNtfy(text, {
-        title: "FLUX-Zugangskontrolle",
-        priority: 4,
-        tags: ["warning"],
-        triggerId: triggerIdOverride,
-        gewollt: true,
-      });
-    } else {
-      sendRuleNtfy(
-        text,
-        {
-          title: "FLUX: Automatisierung",
-          priority: 4,
-          tags: ["warning"],
-          gewollt: true,
-        },
-        rule.id,
-      );
-    }
+    return aktionNachricht(action, rule, m, triggerIdOverride);
   } else if (action.type === "switch" && action.targetSourceId) {
-    const src = sources.find((s) => s.id === action.targetSourceId);
-    if (src) {
-      // Kanal automatisch aus dem JSON-Pfad der Zielquelle ableiten.
-      const channel = resolveSwitchChannel(src);
-      let toOn: boolean;
-      if (action.switchTo === "toggle") {
-        // Umschalten: aktuellen Zustand ermitteln und umkehren. Ist der Zustand
-        // nicht direkt lesbar, über die Momentanleistung schätzen (an, wenn > 5 W).
-        const state = await getSwitchState(src, channel);
-        const current = state != null ? state : Math.abs(m?.sourcePower?.[src.id] ?? 0) > 5;
-        toOn = !current;
-      } else {
-        // Explizit über switchTo, sonst nach Regel-Phase.
-        toOn = action.switchTo ? action.switchTo === "on" : on;
-      }
-
-      melde(rule, `switch:${src.id}`, await switchSource(src, channel, toOn), src.label);
-    } else {
-      melde(rule, `switch:${action.targetSourceId}`, false, "Der Ausgang", FEHLT);
-    }
+    return aktionSchalten(sources, action, m, on, rule);
   } else if (action.type === "hue" && action.hueSourceId && action.hueServiceId) {
     // Hue-Leuchte über die Bridge schalten. Richtung explizit über hueSwitchTo,
     // sonst nach Regel-Phase (on = Einschalt-Aktion).
-    const src = sources.find((s) => s.id === action.hueSourceId && hatLeuchten(s));
-    if (src) {
-      const toOn = action.hueSwitchTo ? action.hueSwitchTo === "on" : on;
-      const r = await schalteLeuchte(src, action.hueServiceId, toOn, action.hueBrightness);
-      db.addRuleLog(
-        rule.id,
-        rule.name,
-        toOn ? "on" : "off",
-        r.ok ? `Leuchte ${toOn ? "ein" : "aus"}geschaltet` : `Schalten der Leuchte fehlgeschlagen: ${r.error ?? "?"}`,
-      );
-
-      melde(rule, `hue:${action.hueServiceId}`, r.ok, "Eine Leuchte", r.error);
-    } else {
-      melde(rule, `hue:${action.hueServiceId}`, false, "Eine Leuchte", FEHLT);
-    }
+    return aktionLeuchte(sources, action, on, rule);
   } else if (action.type === "ccu" && action.ccuSourceId && action.ccuIseId) {
     // CCU/HCU-Aktion: Schalten oder Rollladen (Position/Hoch/Runter/Stopp),
     // auch für Gruppen (ccuIseId = "group:<id>").
-    const src = sources.find((s) => s.id === action.ccuSourceId && s.role === "ccuHub");
-    if (src) {
-      const cfg = hubKonfig(src);
-      let wert: number | boolean | string;
-      let logText: string;
-      if (action.ccuAktion === "shutter") {
-        // Rollladen: up=0%(auf), down=100%(zu), stop, position=Wert
-        if (action.ccuShutter === "up") {
-          wert = 0;
-          logText = "Rollladen hoch";
-        } else if (action.ccuShutter === "down") {
-          wert = 100;
-          logText = "Rollladen runter";
-        } else if (action.ccuShutter === "stop") {
-          wert = "stop";
-          logText = "Rollladen gestoppt";
-        } else {
-          wert = Math.max(0, Math.min(100, action.ccuPosition ?? 0));
-          logText = `Rollladen auf ${wert}%`;
-        }
-      } else if (action.ccuAktion === "lock") {
-        // Türschloss: verriegeln/entriegeln/öffnen.
-        const ziel = action.ccuLock === "lock" ? "LOCKED" : action.ccuLock === "open" ? "OPEN" : "UNLOCKED";
-        wert = ziel;
-        logText = `Türschloss: ${ziel === "LOCKED" ? "verriegelt" : ziel === "OPEN" ? "geöffnet" : "entriegelt"}`;
-      } else {
-        // Schalten (an/aus). Richtung explizit oder nach Regel-Phase.
-        const toOn = action.ccuSwitchTo ? action.ccuSwitchTo === "on" : on;
-        wert = toOn;
-        logText = `Gerät ${toOn ? "ein" : "aus"}geschaltet`;
-      }
-
-      const r = await schalteHub(cfg, action.ccuIseId, wert);
-      db.addRuleLog(
-        rule.id,
-        rule.name,
-        wert === true || (typeof wert === "number" && wert > 0) ? "on" : "off",
-        r.ok ? logText : `Schalten fehlgeschlagen: ${r.error ?? "?"}`,
-      );
-
-      melde(
-        rule,
-        `ccu:${action.ccuIseId}`,
-        r.ok,
-        action.ccuAktion === "shutter"
-          ? "Ein Rollladen"
-          : action.ccuAktion === "lock"
-            ? "Das Türschloss"
-            : "Ein Gerät im Haus",
-        r.error,
-      );
-    } else {
-      melde(rule, `ccu:${action.ccuIseId}`, false, "Ein Gerät im Haus", FEHLT);
-    }
+    return aktionZentrale(sources, action, on, rule);
   } else if (action.type === "alarm" && action.alarmSourceId && action.alarmModus) {
     // Alarm-Modus setzen (nur HCU). Bewusst ohne Sirene-Auslösung in Regeln.
-    const src = sources.find((s) => s.id === action.alarmSourceId && s.role === "ccuHub");
-    if (src) {
-      const r = await setAlarmModus(
-        {
-          hubTyp: src.hubTyp,
-          host: src.ccuHost ?? "",
-          port: src.ccuPort,
-          hcuAuthToken: src.hcuAuthToken,
-          hcuSgtin: src.hcuSgtin,
-        },
-        action.alarmModus,
-      );
-
-      db.addRuleLog(
-        rule.id,
-        rule.name,
-        action.alarmModus === "unscharf" ? "off" : "on",
-        r.ok ? `Alarm-Modus: ${action.alarmModus}` : `Alarm-Schalten fehlgeschlagen: ${r.error ?? "?"}`,
-      );
-
-      melde(rule, "alarm", r.ok, "Die Alarmanlage", r.error);
-    } else {
-      melde(rule, "alarm", false, "Die Alarmanlage", FEHLT);
-    }
+    return aktionAlarmanlage(sources, action, rule);
   } else if (action.type === "klima" && action.klimaSourceId) {
     // Klimaanlage steuern (an/aus, Temperatur, Modus) über MQTT.
-    const src = sources.find((s) => s.id === action.klimaSourceId && s.role === "mitsubishiAc");
-    if (src) {
-      const cfg = {
-        extern: src.geraeteMqttExtern,
-        host: src.geraeteMqttHost,
-        port: src.geraeteMqttPort,
-        topic: src.geraeteMqttTopic ?? "mitsubishi2mqtt",
-      };
-
-      let r: { ok: boolean; error?: string };
-      let logText: string;
-      if (action.klimaAktion === "temp" && action.klimaTemp != null) {
-        r = acSetTemp(cfg, action.klimaTemp);
-        logText = `Klima Zieltemperatur ${action.klimaTemp}°C`;
-      } else if (action.klimaAktion === "mode" && action.klimaMode) {
-        r = acSetMode(cfg, action.klimaMode);
-        logText = `Klima Modus ${action.klimaMode}`;
-      } else {
-        const toOn = action.klimaPower != null ? action.klimaPower : on;
-        const cur = getAcState(src.id);
-        r = acSetPower(cfg, toOn, cur?.mode);
-        logText = `Klima ${toOn ? "ein" : "aus"}geschaltet`;
-      }
-
-      db.addRuleLog(
-        rule.id,
-        rule.name,
-        logText.includes("aus") ? "off" : "on",
-        r.ok ? logText : `Klima-Schalten fehlgeschlagen: ${r.error ?? "?"}`,
-      );
-
-      melde(rule, `klima:${src.id}`, r.ok, src.label, r.error);
-    } else {
-      melde(rule, `klima:${action.klimaSourceId}`, false, "Die Klimaanlage", FEHLT);
-    }
+    return aktionKlima(sources, action, on, rule);
   } else if (action.type === "vallox" && action.valloxSourceId) {
     // Lüftung steuern (an/aus, Stufe) über MQTT.
-    const src = sources.find((s) => s.id === action.valloxSourceId && s.role === "vallox");
-    if (src) {
-      const cfg = {
-        extern: src.geraeteMqttExtern,
-        host: src.geraeteMqttHost,
-        port: src.geraeteMqttPort,
-        topic: src.geraeteMqttTopic ?? "vallox",
-      };
-
-      let r: { ok: boolean; error?: string };
-      let logText: string;
-      if (action.valloxAktion === "speed" && action.valloxSpeed != null) {
-        r = valloxSetSpeed(cfg, action.valloxSpeed);
-        logText = `Lüftung Stufe ${action.valloxSpeed}`;
-      } else {
-        const toOn = action.valloxPower != null ? action.valloxPower : on;
-        r = valloxSetPower(cfg, toOn);
-        logText = `Lüftung ${toOn ? "ein" : "aus"}geschaltet`;
-      }
-
-      db.addRuleLog(
-        rule.id,
-        rule.name,
-        logText.includes("aus") ? "off" : "on",
-        r.ok ? logText : `Lüftung-Schalten fehlgeschlagen: ${r.error ?? "?"}`,
-      );
-
-      melde(rule, `vallox:${src.id}`, r.ok, src.label, r.error);
-    } else {
-      melde(rule, `vallox:${action.valloxSourceId}`, false, "Die Lüftung", FEHLT);
-    }
+    return aktionLueftung(sources, action, on, rule);
   } else if (action.type === "sauger") {
     // Reinigungsauftrag. Ein Roboter, der gerade fährt, übernimmt ihn danach.
-    const a = ladeConfig().auftraege.find((x) => x.id === action.saugerAuftrag);
-    const heim = action.saugerAktion === "basis";
-    const l = heim
-      ? await Promise.all(
-          alleSauger()
-            .filter((s) => s.lage === "reinigt" || s.lage === "pausiert")
-            .map((s) => befehl(s.id, "basis")),
-        )
-      : a
-        ? await reinige(a, a.name, true)
-        : [{ ok: false, text: "Den Reinigungsauftrag gibt es nicht mehr." }];
-
-    const f = l.filter((x) => !x.ok);
-    const was = heim ? "Saugroboter zur Station" : `Reinigung „${a?.name ?? "?"}“`;
-    const grund = f.map((x) => `${x.roboter ? `${x.roboter}: ` : ""}${x.text}`).join(" ");
-    db.addRuleLog(rule.id, rule.name, "on", f.length ? `${was} fehlgeschlagen: ${grund}` : was);
-    melde(rule, `sauger:${heim ? "basis" : action.saugerAuftrag}`, !f.length, was, grund);
+    return aktionSauger(action, rule);
   } else if (action.type === "evcc" && action.evccSourceId) {
     // Elektroauto-Ladung steuern (Lademodus oder Ladelimit) über evcc.
-    const src = sources.find((s) => s.id === action.evccSourceId && s.role === "evcc");
-    if (src) {
-      const cfg = { host: src.evccHost ?? "", loadpoint: src.evccLoadpoint };
-      let r: { ok: boolean; error?: string };
-      let logText: string;
-      if (action.evccAktion === "limitsoc" && action.evccLimitSoc != null) {
-        r = await evccSetLimitSoc(cfg, action.evccLimitSoc);
-        logText = `E-Auto Ladelimit ${action.evccLimitSoc}%`;
-      } else {
-        const mode = action.evccMode ?? "pv";
-        r = await evccSetMode(cfg, mode);
-        logText = `E-Auto Lademodus ${mode}`;
-      }
-
-      db.addRuleLog(rule.id, rule.name, "on", r.ok ? logText : `E-Auto-Steuern fehlgeschlagen: ${r.error ?? "?"}`);
-      melde(rule, `evcc:${src.id}`, r.ok, src.label, r.error);
-    } else {
-      melde(rule, `evcc:${action.evccSourceId}`, false, "Die Wallbox", FEHLT);
-    }
+    return aktionWallbox(sources, action, rule);
   } else if (action.type === "timer") {
     // Der Timer startet implizit mit dem Einschalten der Regel (Zeitpunkt in
     // rt.onSnapshot). Die eigentliche Auswertung erfolgt über die Ausschalt-
@@ -1671,158 +1950,24 @@ async function runSingleAction(
   } else if (action.type === "ctfade") {
     // Ausfade-Modus der CT-Senke schalten: AC-Speicher sanft auf 0 fahren
     // (ctFadeOn true) bzw. in den Normalbetrieb zurück (false).
-    const fadeOn = action.ctFadeOn === true;
-    const ok = ctFadeoutProvider(fadeOn);
-    melde(rule, "ctfade", ok, "Die Speicherregelung", "keine aktive Senke mit nachgebildetem Stromzähler gefunden");
-    db.addRuleLog(
-      rule.id,
-      rule.name,
-      fadeOn ? "on" : "off",
-      ok
-        ? fadeOn
-          ? "CT-Ausfaden aktiviert (AC-Speicher fahren auf 0)"
-          : "CT-Ausfaden beendet (Normalbetrieb)"
-        : "CT-Ausfaden nicht möglich – keine aktive CT-Senke gefunden",
-    );
+    return aktionSpeicherNull(action, rule);
   } else if (action.type === "ctnoac") {
     // Modus "kein AC-Laden" der CT-Senke schalten: CT-Wert auf >= 0 begrenzen
     // (ctNoAcChargeOn true) bzw. Normalbetrieb (false).
-    const noAcOn = action.ctNoAcChargeOn === true;
-    const ok = ctNoAcChargeProvider(noAcOn);
-    melde(rule, "ctnoac", ok, "Die Speicherregelung", "keine aktive Senke mit nachgebildetem Stromzähler gefunden");
-    db.addRuleLog(
-      rule.id,
-      rule.name,
-      noAcOn ? "on" : "off",
-      ok
-        ? noAcOn
-          ? "CT 'kein AC-Laden' aktiviert (CT-Wert auf >= 0 begrenzt)"
-          : "CT 'kein AC-Laden' beendet (Normalbetrieb)"
-        : "CT 'kein AC-Laden' nicht moeglich - keine aktive CT-Senke gefunden",
-    );
+    return aktionLadesperre(action, rule);
   } else if (action.type === "ctnoacdis") {
     // Modus "kein AC-Entladen" der CT-Senke schalten: CT-Wert auf <= 0 begrenzen
     // (ctNoAcDischargeOn true) bzw. Normalbetrieb (false).
-    const noAcDisOn = action.ctNoAcDischargeOn === true;
-    const ok = ctNoAcDischargeProvider(noAcDisOn);
-    melde(rule, "ctnoacdis", ok, "Die Speicherregelung", "keine aktive Senke mit nachgebildetem Stromzähler gefunden");
-    db.addRuleLog(
-      rule.id,
-      rule.name,
-      noAcDisOn ? "on" : "off",
-      ok
-        ? noAcDisOn
-          ? "CT 'kein AC-Entladen' aktiviert (CT-Wert auf <= 0 begrenzt)"
-          : "CT 'kein AC-Entladen' beendet (Normalbetrieb)"
-        : "CT 'kein AC-Entladen' nicht moeglich - keine aktive CT-Senke gefunden",
-    );
+    return aktionEntladesperre(action, rule);
   } else if (action.type === "wp" && action.wpSet) {
     // Grundfunktion der HeishaMon-Wärmepumpe steuern (an/aus, Modus, Leise …).
-    const ok = await wpControlProvider(action.wpSet, action.wpValue ?? 0);
-    melde(
-      rule,
-      `wp:${action.wpSet}`,
-      ok,
-      "Die Wärmepumpe",
-      "Befehl nicht angenommen. HeishaMon erreichbar und Steuerung freigeschaltet?",
-    );
-
-    db.addRuleLog(
-      rule.id,
-      rule.name,
-      "wp",
-      ok
-        ? `WP ${action.wpSet}=${action.wpValue} gesendet`
-        : `WP ${action.wpSet}: Senden nicht moeglich (Steuerung freigeschaltet?)`,
-    );
+    return aktionWaermepumpe(action, rule);
   } else if (action.type === "wwboost") {
     // Einmaliger Warmwasser-Boost: startet beim Aktivieren der Regel (on). Das
     // Zurückschalten in den vorherigen Modus übernimmt die Boost-Überwachung selbst.
-    if (on) {
-      const temp = action.wwBoostTemp ?? 44;
-      const r = await wwBoostProvider(temp);
-      melde(
-        rule,
-        "wwboost",
-        r,
-        "Die Warmwasserbereitung",
-        "Befehl nicht angenommen. HeishaMon erreichbar und Steuerung freigeschaltet?",
-      );
-
-      db.addRuleLog(
-        rule.id,
-        rule.name,
-        "wwboost",
-        r
-          ? `Warmwasser-Boost auf ${temp}°C gestartet (zurück in vorherigen Modus nach Erreichen)`
-          : "Warmwasser-Boost nicht moeglich (Steuerung freigeschaltet?)",
-      );
-    }
+    return aktionWarmwasser(on, action, rule);
   } else if (action.type === "acspeicher" && action.targetSourceId) {
-    const src = sources.find((s) => s.id === action.targetSourceId) as any;
-    if (!src || src.role !== "acBattery" || src.connection !== "modbus") {
-      db.addLog(
-        db.LOG_LEVELS.warn,
-        "rules",
-        `AC-Speicher-Aktion: Quelle ${action.targetSourceId} ist kein Modbus-AC-Speicher`,
-      );
-
-      melde(
-        rule,
-        `ac:${action.targetSourceId}`,
-        false,
-        src?.label ?? "Der Speicher",
-        src ? "Diese Aktion geht nur mit einer Modbus-Anbindung" : FEHLT,
-      );
-
-      return;
-    }
-
-    const host = (src.url || "")
-      .replace(/^\w+:\/\//, "")
-      .replace(/[/:].*$/, "")
-      .trim();
-    const port = src.modbusPort ?? 502;
-    const unit = src.modbusUnitId ?? 1;
-    const timeout = src.timeoutMs ?? 4000;
-    try {
-      if (on) {
-        // Einschalten: gewünschten Force-Modus (laden/entladen/stop) setzen.
-        const mode: "charge" | "discharge" | "none" = action.acMode ?? "none";
-        const opts: { powerW?: number; toSoc?: number } = {};
-        if (mode !== "none") {
-          if (typeof action.acPowerW === "number") opts.powerW = action.acPowerW;
-          if (typeof action.acToSoc === "number") opts.toSoc = action.acToSoc;
-        }
-        await setMarstekModbusForce(host, port, unit, timeout, mode, opts);
-        const lbl =
-          mode === "charge"
-            ? `Laden${opts.powerW != null ? ` ${opts.powerW} W` : ""}`
-            : mode === "discharge"
-              ? `Entladen${opts.powerW != null ? ` ${opts.powerW} W` : ""}`
-              : "Stop";
-
-        db.addLog(db.LOG_LEVELS.info, "rules", `Regel „${rule.name}": AC-Speicher ${src.label} → ${lbl}`);
-      } else {
-        // Ausschalten: Speicher in den gewählten Betriebsmodus versetzen
-        // (Default Manuell), damit er nicht ungewollt in den Eigenverbrauch
-        // zurückfällt.
-        const after = isMarstekWorkMode(action.acAfterMode) ? action.acAfterMode : "manual";
-        await setMarstekModbusWorkMode(host, port, unit, timeout, after);
-        const lbl = after === "manual" ? "Manuell" : after === "selfconsumption" ? "Eigenverbrauch" : "Trade";
-        db.addLog(db.LOG_LEVELS.info, "rules", `Regel „${rule.name}": AC-Speicher ${src.label} → Betriebsmodus ${lbl}`);
-      }
-
-      melde(rule, `ac:${src.id}`, true, src.label);
-    } catch (e: any) {
-      db.addLog(
-        db.LOG_LEVELS.error,
-        "rules",
-        `Regel „${rule.name}": AC-Speicher-Ansteuerung fehlgeschlagen: ${e?.message ?? e}`,
-      );
-
-      melde(rule, `ac:${src.id}`, false, src.label, e?.message ?? String(e));
-    }
+    return aktionAcSpeicher(sources, action, rule, on);
   }
 }
 
