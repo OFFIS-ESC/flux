@@ -19,7 +19,7 @@
 // umgerechnet) und result.watts (zeitlicher Leistungsverlauf in W) sowie
 // result.watt_hours_period.
 
-import { behoben, erklaere, stoerung, ueberwacht } from "./stoerungen.js";
+import { behoben, erklaere, stoerung, ueberwacht, mitTechnik } from "./stoerungen.js";
 import * as db from "./db.js";
 
 const FORECAST_BASE = "https://api.forecast.solar/estimate";
@@ -523,7 +523,7 @@ export function startPrognoseScheduler(): void {
       for (const a of (await getForecast()).anlagen) {
         if (a.ok) { behoben(`prognose:${a.anlageId}`); continue; }
         const u = erklaere(a.error);
-        stoerung(`prognose:${a.anlageId}`, { stufe: "warnung", titel: `Für „${a.name}“ gibt es keine neue PV-Prognose`, folge: "Prognose, Ladeplanung und Fahrplan nutzen den letzten Stand.", tun: u.tun ?? "Prüfe Standort und Ausrichtung unter Gebäude & Anlagen.", detail: u.text, seite: "anlage" }, { ab: 3 });
+        stoerung(`prognose:${a.anlageId}`, { stufe: "warnung", titel: `Für „${a.name}“ gibt es keine neue PV-Prognose`, folge: "Prognose, Ladeplanung und Fahrplan nutzen den letzten Stand.", tun: u.tun ?? "Prüfe Standort und Ausrichtung unter Gebäude & Anlagen.", detail: mitTechnik(u), seite: "anlage" }, { ab: 3 });
       }
     })();
   };

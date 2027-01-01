@@ -31,7 +31,6 @@ import { AnlagePage } from "./AnlagePage";
 import { SchemaPage } from "./SchemaPage";
 import { SenkenPage } from "./SenkenPage";
 import { EebusPage } from "./EebusPage";
-import { HomeAssistantPage } from "./HomeAssistantPage";
 import { AnomaliePage } from "./AnomaliePage";
 import { UrlaubPage } from "./UrlaubPage";
 import { HeizlastPage } from "./HeizlastPage";
@@ -90,6 +89,8 @@ function Oberflaeche() {
 
   // Die Zähler standen bis v822 auf einer eigenen Seite. Alte Lesezeichen und Kacheln führen zum Stromtarif.
   useEffect(() => { if (route === "zaehler") navigate("energiekosten"); }, [route, navigate]);
+  // Home Assistant hatte bis v823 eine eigene Seite. Jetzt ist es eine Quelle und eine Senke wie andere Systeme auch.
+  useEffect(() => { if (route === "homeassistant") { window.sessionStorage.setItem("fluxSystem", "homeassistant"); navigate("quellen"); } }, [route, navigate]);
 
   // Konfigurierte Schriftgrößen als CSS-Variablen anwenden, sobald die Settings
   // vorliegen oder sich ändern (Desktop auf :root, Mobil via Media-Query).
@@ -149,7 +150,6 @@ function Oberflaeche() {
         {route === "quellen" && <QuellenPage />}
         {route === "senken" && <SenkenPage />}
         {route === "eebus" && <EebusPage />}
-        {route === "homeassistant" && <HomeAssistantPage />}
         {route === "anomalie" && <AnomaliePage />}
         {route === "lastprofile" && <ProfilSeite state={state} />}
         {route === "debug" && <DebugPage />}

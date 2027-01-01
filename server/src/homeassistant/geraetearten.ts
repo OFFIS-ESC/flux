@@ -13,11 +13,11 @@ import type { PleosData } from "../pleos.js";
 import type { SourceReadResult } from "../fetcher.js";
 import type { Metric, SourceConfig, SourceField, Zweck } from "../sources.js";
 import { mitZweck } from "../zuordnung.js";
-import type { HaEntitaet } from "./eingang.js";
+import { domaene, type HaEntitaet } from "../systeme/zugriff.js";
 
 export type Art = "wp" | "wallbox" | "auto";
 interface Platz { l: string; z?: Zweck; metric: Metric; unit: string; typ?: "bool" | "string"; ist: (e: HaEntitaet, t: string) => boolean }
-const einheit = (e: HaEntitaet, ...u: string[]) => u.includes(e.einheit), bin = (e: HaEntitaet) => e.id.startsWith("binary_sensor."), text = (e: HaEntitaet) => !e.einheit && /^(sensor|select|climate|water_heater)\./.test(e.id);
+const einheit = (e: HaEntitaet, ...u: string[]) => u.includes(e.einheit), bin = (e: HaEntitaet) => domaene(e) === "binary_sensor", text = (e: HaEntitaet) => !e.einheit && /^(sensor|select|climate|water_heater)$/.test(domaene(e));
 const WW = /dhw|warm.?wasser|hot.?water|tap.?water|brauchwasser|speicher|(?<!sola)tank|bt6|bt7/i, SOLL = /target|set.?point|soll|request|desired|limit|min|max|curve|kurve/i, THERM = /\btherm(al|isch)|produc|produz|heat.?output|w(ä|ae)rme.?(leistung|menge|energie)|yield|erzeug|abgabe|deliver|generated|heating.?capacity/i, HEUTE = /today|heute|daily|tag\b|day|week|woche|month|monat|year|jahr|yesterday|gestern|last/i;
 const grad = (rx: RegExp, nicht = SOLL) => (e: HaEntitaet, t: string) => e.einheit === "°C" && rx.test(t) && !nicht.test(t);
 
@@ -28,7 +28,7 @@ export const PLAETZE: Record<Art, Platz[]> = {
     { l: "Wärmezähler", metric: "heatTotal", unit: "kWh", ist: (e, t) => e.einheit === "kWh" && e.zaehler && THERM.test(t) && !HEUTE.test(t) },
     { l: "Heizleistung (thermisch)", z: "heizleistung", metric: "info", unit: "W", ist: (e, t) => e.einheit === "W" && THERM.test(t) && !WW.test(t) && !/cool|k(ü|ue)hl/i.test(t) },
     { l: "Warmwasserleistung (thermisch)", z: "wwLeistung", metric: "info", unit: "W", ist: (e, t) => e.einheit === "W" && THERM.test(t) && WW.test(t) },
-    { l: "Betriebsmodus", z: "betriebsmodus", metric: "info", unit: "", typ: "string", ist: (e, t) => text(e) && !e.id.startsWith("select.") && /operat.*(mode|state)|betriebs.?(art|modus|zustand)|hvac.?(mode|action)|(system|heat.?pump|w(ä|ae)rmepumpen?).?(state|status|mode)|(?<!quiet.?)\bmode$/i.test(t) },
+    { l: "Betriebsmodus", z: "betriebsmodus", metric: "info", unit: "", typ: "string", ist: (e, t) => text(e) && domaene(e) !== "select" && /operat.*(mode|state)|betriebs.?(art|modus|zustand)|hvac.?(mode|action)|(system|heat.?pump|w(ä|ae)rmepumpen?).?(state|status|mode)|(?<!quiet.?)\bmode$/i.test(t) },
     { l: "Warmwasserbetrieb", z: "wwBetrieb", metric: "info", unit: "", typ: "bool", ist: (e, t) => bin(e) && WW.test(t) && !/pump|error|fehler|st(ö|oe)rung|legion/i.test(t) },
     { l: "Kompressorfrequenz", z: "kompressor", metric: "info", unit: "Hz", ist: (e, t) => (einheit(e, "Hz", "rpm", "%") || bin(e)) && /compressor|kompressor|verdichter|inverter.?freq/i.test(t) && !SOLL.test(t) },
     { l: "Abtauung", z: "abtauung", metric: "info", unit: "", typ: "bool", ist: (e, t) => bin(e) && /defrost|abtau|enteis/i.test(t) },
@@ -54,7 +54,7 @@ export const PLAETZE: Record<Art, Platz[]> = {
     { l: "Lädt", z: "laedt", metric: "info", unit: "", typ: "bool", ist: (e, t) => bin(e) && /charging|l(ä|ae)dt|laden/i.test(t) && !/plug|cable|kabel|port|scheduled|geplant/i.test(t) },
     { l: "Angesteckt", z: "angesteckt", metric: "info", unit: "", typ: "bool", ist: (e, t) => bin(e) && /plug|cable|kabel|connected|verbunden|angesteckt|stecker/i.test(t) && !/online|cloud/i.test(t) },
     { l: "Ladeziel", z: "ladeziel", metric: "info", unit: "%", ist: (e, t) => e.einheit === "%" && /charge.?limit|target|ladeziel|ladelimit|ziel/i.test(t) },
-    { l: "Standort", z: "standort", metric: "info", unit: "", typ: "string", ist: (e) => e.id.startsWith("device_tracker.") },
+    { l: "Standort", z: "standort", metric: "info", unit: "", typ: "string", ist: (e) => domaene(e) === "device_tracker" },
   ],
 };
 
@@ -70,7 +70,7 @@ export function erkenne(name: string, l: HaEntitaet[]): Art | null {
   const soc = l.some((e) => PLAETZE.auto[0].ist(e, sinn(e, name))), km = l.some((e) => e.einheit === "km");
   return soc && km && (AUTO.test(alles) || l.some((e) => /odometer|kilometerstand|mileage/i.test(e.id))) ? "auto" : null;
 }
-const sinn = (e: HaEntitaet, name: string) => `${e.id.split(".")[1].replace(/_/g, " ")} ${e.name}`.split(name).join(" ").trim();
+const sinn = (e: HaEntitaet, name: string) => `${e.id.split(".").slice(e.domaene && !e.id.startsWith(`${e.domaene}.`) ? -2 : 1).join(" ").replace(/_/g, " ")} ${e.name}`.split(name).join(" ").trim();
 export const STROM: Record<string, number> = { "m³/h": 1000 / 60, "L/h": 1 / 60, "l/h": 1 / 60 };
 // Felder für ein erkanntes Gerät vorschlagen. Der Nutzer sieht und bestätigt sie vor dem Speichern.
 export function felderFuer(art: Art, name: string, l: HaEntitaet[]): SourceField[] {
@@ -81,7 +81,7 @@ export function felderFuer(art: Art, name: string, l: HaEntitaet[]): SourceField
     out.push({ metric: p.metric, jsonPath: e.id, label: p.l, unit: p.unit, ...(p.z ? { zweck: p.z } : {}), valueType: bin(e) ? "bool" : p.typ ?? "number", ...(faktor ? { scale: faktor } : {}) });
   }
   // Ohne eigenen Sensor verrät die Klima-Entität, ob gerade geheizt oder gekühlt wird.
-  const k = art === "wp" ? l.find((e) => e.id.startsWith("climate.")) : undefined; if (k && !out.some((f) => f.zweck === "betriebsmodus")) out.push({ metric: "info", jsonPath: `${k.id}#hvac_action`, label: "Betriebsmodus", zweck: "betriebsmodus", unit: "", valueType: "string" });
+  const k = art === "wp" ? l.find((e) => e.id.startsWith("climate.") && domaene(e) === "climate") : undefined; if (k && !out.some((f) => f.zweck === "betriebsmodus")) out.push({ metric: "info", jsonPath: `${k.id}#hvac_action`, label: "Betriebsmodus", zweck: "betriebsmodus", unit: "", valueType: "string" });
   return out;
 }
 // Heizkessel: Vorschlag nach Einheit und Stichwort, etwa für ViCare oder EMS-ESP.

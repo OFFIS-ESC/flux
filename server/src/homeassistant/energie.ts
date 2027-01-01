@@ -8,7 +8,9 @@
 import * as db from "../db.js";
 import type { SourceConfig } from "../sources.js";
 import { erkenne, felderFuer, ROLLE, STROM } from "./geraetearten.js";
-import { eingangBereit, frageHa, haEntitaeten, schlageVor, zerlege, type HaEntitaet } from "./eingang.js";
+import { zerlege } from "../systeme/ausdruck.js";
+import type { HaEntitaet } from "../systeme/zugriff.js";
+import { eingangBereit, frageHa, haEntitaeten, schlageVor } from "./eingang.js";
 
 export interface Posten { schluessel: string; name: string; raum: string | null; rolleText: string; werte: Wert[]; hinweis?: string; gewaehlt: boolean; sperre?: string; quelle?: Partial<SourceConfig> }
 // Eine Zeile der Vorschau: welche Entität wofür verwendet wird. `platz` ist die feste Kennung für Änderungen.

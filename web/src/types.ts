@@ -287,6 +287,7 @@ export interface SourceStatus {
   icon?: string; // optionales benutzerdefiniertes Icon (Emoji)
   lastSuccess: number | null; // Unix-ms des letzten erfolgreichen Lesens
   lastError: string | null; // letzte Fehlermeldung (falls vorhanden)
+  fehler?: { text: string; tun?: string; technisch?: string }; // dieselbe Meldung, erklärt
   ausgeschaltet?: boolean; // über verlinkten Schalter aus (kein Fehler)
   intervalSec: number; // konfiguriertes Poll-Intervall (für Schwellwert)
   switchable?: boolean; // schaltbarer Ausgang?

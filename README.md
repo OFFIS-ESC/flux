@@ -54,7 +54,7 @@ Alle Videos mit Untertiteln und zum Herunterladen stehen auf der **[Videoseite](
 - **Haus verstehen:** Wärmebilanz, Heizlast je Raum, nötige Vorlauftemperatur und was Menschen, Geräte und Sonne beitragen
 - **Vorhersagen:** PV-Ertrag, Wetter, Börsenpreise und CO₂ im Strommix
 - **Aufpassen:** auffälliger Verbrauch, ausgefallene Geräte, Nachrichten aufs Handy
-- **Home Assistant:** meldet alle Geräte und Zählerstände dort selbst an, passend für das Energie-Dashboard, nutzt umgekehrt Sensoren und Schalter von dort und lässt sich auf Wunsch von dort bedienen
+- **Home Assistant, ioBroker und openHAB:** FLUX nutzt Messwerte und Schalter von dort als Quellen, legt umgekehrt alle Geräte und Zählerstände dort selbst an und lässt sich auf Wunsch von dort bedienen
 - **Anbinden:** Shelly, Tasmota, Growatt, OpenDTU, Marstek, HeishaMon, Homematic IP, Philips Hue, MQTT und viele weitere über frei einstellbare Adressen
 
 Die vollständige Liste steht in der [Funktionsübersicht](FEATURES.md).

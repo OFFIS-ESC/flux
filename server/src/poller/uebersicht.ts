@@ -3,6 +3,8 @@
 
 // Zustand für Oberfläche und Diagnose zusammenstellen.
 
+import { istSystem } from "../systeme/ausdruck.js";
+import { erklaere } from "../fehlertexte.js";
 import * as db from "../db.js";
 import { getStoerungen } from "../stoerungen.js";
 import type { SourceConfig } from "../sources.js";
@@ -61,7 +63,7 @@ export function getState(): FullState {
     role: src.role,
     deviceType: src.deviceType,
     wwArt: src.wwArt,
-    ...(src.deviceType === "heatpump" && src.connection !== "homeassistant" && String(src.wpAnbindung ?? "").startsWith("heishamon") ? { heishamon: true } : {}),
+    ...(src.deviceType === "heatpump" && !istSystem(src.connection) && String(src.wpAnbindung ?? "").startsWith("heishamon") ? { heishamon: true } : {}),
     ...(mitBild(src) ? { mitWpBild: true } : {}),
     ...(src.role === "brennstoff" && wwFeld(src) ? { mitWarmwasser: true } : {}),
     ...(src.role === "brennstoff" && alleFelder(src).some((f) => ["vorlauf", "ruecklauf", "modulation"].includes(f.zweck ?? "")) ? { mitKesselbild: true } : {}),
@@ -75,6 +77,7 @@ export function getState(): FullState {
           .reduce<number | null>((acc, v) => (v == null ? acc : Math.max(acc ?? 0, v)), null)
       : sourceStatus[src.id]?.lastSuccess ?? null,
     lastError: sourceStatus[src.id]?.lastError ?? null,
+    ...(sourceStatus[src.id]?.lastError ? { fehler: erklaere(sourceStatus[src.id].lastError, src) } : {}),
     ausgeschaltet: sourceStatus[src.id]?.ausgeschaltet ?? false,
     intervalSec: src.intervalSec,
     // Schaltbar: entweder die Quelle selbst, ODER eine verlinkte Leistungsquelle

@@ -12,12 +12,15 @@ import { UEBERGABE } from "./AnlageMesswerte";
 import { anbindung, freieAnbindung, netzKonflikt, neueQuelle, rolle, type Quelle } from "./quellenModell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { SpeicherLeiste } from "./ui/entwurf";
-import { HaAuswahl } from "./HaEntitaet";
+import { SYSTEMNAME } from "./systeme/ausdruck";
+import { SystemQuellen } from "./systeme/SystemQuellen";
+import type { SourceStatus } from "./types";
+import type { Erklaerung } from "./ui/Fehlerhinweis";
 import { Haken } from "./ui/Formular";
 import { AnlageHinweis, AnlageZuerst } from "./anlageStand";
 import { sende } from "./wpSteuerung";
 
-const WEGE: Record<string, string> = { mqtt: "MQTT", udp: "UDP", modbus: "Modbus", heishamon: "HeishaMon", "heishamon-mqtt": "HeishaMon über MQTT", homeassistant: "Home Assistant" };
+const WEGE: Record<string, string> = { mqtt: "MQTT", udp: "UDP", modbus: "Modbus", heishamon: "HeishaMon", "heishamon-mqtt": "HeishaMon über MQTT", ...SYSTEMNAME };
 const INFO: Partial<Record<(typeof ABSCHNITTE)[number], string>> = {
   "Keinem Gerät zugeordnet": "Diese Quellen stehen noch bei keinem Gerät deiner Anlage. In die Bilanz gehen sie nach ihrer Rolle trotzdem ein. Klappe eine auf und wähle unter „Gehört zu“ das Gerät, oder trage dort ein neues ein.",
   "Gehört nicht zur Anlage": "Bei diesen Quellen hast du festgelegt, dass sie zu keinem Gerät der Anlage gehören. Ändern lässt sich das unter „Gehört zu“.",
@@ -36,8 +39,9 @@ export function QuellenPage() {
   const [busy, setBusy] = useState(false);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
-  const [haDa, setHaDa] = useState(false), [haAuf, setHaAuf] = useState(false);
-  useEffect(() => { fetch("api/homeassistant/eingang").then((r) => r.json()).then((j) => { setHaDa(!!j.an); if (j.an && window.sessionStorage.getItem("fluxHaAuswahl")) { window.sessionStorage.removeItem("fluxHaAuswahl"); setHaAuf(true); } }).catch(() => {}); }, []);
+  // Was mit einer Quelle gerade nicht stimmt, steht gleich bei ihr und nicht nur unter Status.
+  const [stoer, setStoer] = useState<Record<string, Erklaerung>>({});
+  useEffect(() => { const w = () => fetch("api/state").then((r) => r.json()).then((j) => setStoer(Object.fromEntries((j.sources ?? []).filter((x: SourceStatus) => x.fehler && x.enabled && !x.ausgeschaltet && (x.lastSuccess == null || Date.now() - x.lastSuccess > x.intervalSec * 4000)).map((x: SourceStatus) => [x.key, x.fehler])))).catch(() => {}); w(); const t = setInterval(w, 10_000); return () => clearInterval(t); }, []);
 
   // Schlägt das Laden fehl, bleibt die Seite gesperrt: Sonst würde Speichern alle
   // Quellen durch eine leere Liste ersetzen.
@@ -99,20 +103,20 @@ export function QuellenPage() {
   const enthaelt = (s: Quelle, id: string): boolean => !!id && (kinder.get(s.id) ?? []).some((x) => x.id === id || enthaelt(x, id)), zeigt = (s: Quelle): boolean => passt(s) || (kinder.get(s.id) ?? []).some(zeigt);
   const raumliste = [...new Set([...(raeume ?? []), ...l.map((s) => s.room?.trim()).filter((r): r is string => !!r)])];
   const zeile = (s: Quelle): ReactNode => (
-    <Klappzeile key={s.id === neu ? `${s.id}!` : s.id} auf={s.id === neu ? "hin" : enthaelt(s, neu)} ruht={!s.enabled} icon={effectiveIcon({ icon: s.icon, deviceType: s.deviceType, role: s.role })} name={s.label || "ohne Namen"}
-              neben={[geraet(s) && geraet(s)!.name !== s.label && `für ${geraet(s)!.name}`, ((r) => r !== geraet(s)?.name && r)(s.deviceType === "heatpump" ? "Wärmepumpe" : nurSchalter(s) ? "schaltet nur, misst nichts" : rolle(s.role).l), s.room, freieAnbindung(s) && WEGE[anbindung(s)], (kinder.get(s.id) ?? []).length > 0 && `dazu ${kinder.get(s.id)!.map((x) => x.label).join(", ")}`, !s.enabled && "nicht aktiv"].filter(Boolean).join(", ")}>
+    <Klappzeile key={s.id === neu ? `${s.id}!` : s.id} auf={s.id === neu ? "hin" : enthaelt(s, neu)} ruht={!s.enabled} punkt={s.enabled && stoer[s.id] ? "#c62f26" : undefined} icon={effectiveIcon({ icon: s.icon, deviceType: s.deviceType, role: s.role })} name={s.label || "ohne Namen"}
+              neben={[geraet(s) && geraet(s)!.name !== s.label && `für ${geraet(s)!.name}`, ((r) => r !== geraet(s)?.name && r)(s.deviceType === "heatpump" ? "Wärmepumpe" : nurSchalter(s) ? "schaltet nur, misst nichts" : rolle(s.role).l), s.room, freieAnbindung(s) && WEGE[anbindung(s)], (kinder.get(s.id) ?? []).length > 0 && `dazu ${kinder.get(s.id)!.map((x) => x.label).join(", ")}`, !s.enabled && "nicht aktiv", s.enabled && stoer[s.id] && "liefert keine Werte"].filter(Boolean).join(", ")}>
               {a && brauchtGeraet(s) && !kind.has(s.id) && <div className="ui-reihe"><label htmlFor={`gz-${s.id}`}>Gehört zu</label><select id={`gz-${s.id}`} className="ui-auswahl" value={a.teile.find((t) => t.quellen?.includes(s.id))?.id ?? ""} onChange={(e) => { setNeu(s.id); setZuord({ ...zuord, [s.id]: e.target.value }); }}><option value="">keinem Gerät</option>{a.teile.filter((t) => passtZu(t, s) || t.quellen?.includes(s.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}{!geraet(s) && <optgroup label="Neues Gerät eintragen">{neueArten(s).map((art) => <option key={art} value={`neu:${art}:${s.label || ARTEN[art].l}`}>{ARTEN[art].l}</option>)}</optgroup>}</select><a className="ui-btn" href="#/anlage">Zur Anlage</a></div>}
               <Haken an={s.enabled} label="Quelle ist aktiv" onChange={(enabled) => setze(s.id, { enabled })} />
-              <QuellenDetail s={s} set={(p) => { if (p.role) setNeu(s.id); setze(s.id, p); }} alle={l} raeume={raumliste} profile={profile} geaendert={!!entwurf} onWeg={() => loeschen(s)} />
+              <QuellenDetail fehler={s.enabled && !entwurf ? stoer[s.id] : undefined} s={s} set={(p) => { if (p.role) setNeu(s.id); setze(s.id, p); }} alle={l} raeume={raumliste} profile={profile} geaendert={!!entwurf} onWeg={() => loeschen(s)} />
       {kinder.has(s.id) && <><h4 className="ui-zwischentitel">Weitere Quellen dieses Geräts</h4>{kinder.get(s.id)!.map(zeile)}</>}
             </Klappzeile>);
   return (
-    <Seite titel="Quellen" aktionen={<><button type="button" className="ui-btn haupt" disabled={!stand || zuerst} onClick={anlegen}>Neue Quelle</button>{haDa && <button type="button" className="ui-btn" disabled={!stand || zuerst} aria-expanded={haAuf} onClick={() => setHaAuf(!haAuf)}>Aus Home Assistant</button>}</>}
+    <Seite titel="Quellen" aktionen={<><button type="button" className="ui-btn haupt" disabled={!stand || zuerst} onClick={anlegen}>Neue Quelle</button></>}
       info={<><p>Hier steht die Technik hinter den Messwerten: Adressen, Zugänge und Abfrageintervalle. Welche Werte zu welchem Gerät gehören, siehst du unter <a href="#/anlage">Gebäude & Anlagen</a>. Dort legst du neue Quellen am einfachsten an.</p><p>Tippe auf eine Quelle, um sie zu bearbeiten. Mit „Quelle testen“ prüfst du Adresse und Felder schon vor dem Speichern.</p></>}>
       {fehler && <Hinweisbox art="fehler">Die Quellen konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
       {zuerst ? <AnlageZuerst>{null}</AnlageZuerst> : !offen && <AnlageHinweis />}
       {konflikt && <Hinweisbox art="fehler">{konflikt}</Hinweisbox>}
-      {haAuf && stand && <HaAuswahl vorhanden={l} onZu={() => setHaAuf(false)} onWahl={(q) => { const s = { ...neueQuelle(), ...q } as Quelle; setSuche(""); setGruppe(""); setNeu(s.id); setEntwurf([...l, s]); }} />}
+      {stand && <SystemQuellen zuerst={zuerst} vorhanden={l} offen={offen} melde={setM} onNeu={lade} onWahl={(q) => { const s = { ...neueQuelle(), ...q } as Quelle; setSuche(""); setGruppe(""); setNeu(s.id); setEntwurf([...l, s]); }} />}
       {!stand ? !fehler && <Karte><div className="ui-leer">Quellen werden geladen …</div></Karte> : <>
         <Karte><div className="ui-reihe"><input type="search" className="ui-eingabe" style={{ flex: "2 1 200px" }} aria-label="Quelle suchen" placeholder={`${l.length} Quellen durchsuchen`} value={suche} onChange={(e) => setSuche(e.target.value)} />
           <select className="ui-auswahl" style={{ flex: "1 1 170px" }} aria-label="Bereich" value={gruppe} onChange={(e) => setGruppe(e.target.value)}><option value="">Alle Bereiche</option>{ABSCHNITTE.filter((g) => l.some((s) => ort(s) === g)).map((g) => <option key={g} value={g}>{g}</option>)}</select></div></Karte>

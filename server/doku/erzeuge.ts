@@ -45,7 +45,7 @@ function kurz(t: string): string {
 }
 
 const ORDNER: Record<string, string> = {
-  "server/src": "Server", "server/src/anlage": "Server: Gebäude und Anlagen", "server/src/db": "Server: Datenbank", "server/src/homeassistant": "Server: Home Assistant", "server/src/poller": "Server: Abfrage und Bilanz", "server/src/routen": "Server: Schnittstellen",
+  "server/src": "Server", "server/src/anlage": "Server: Gebäude und Anlagen", "server/src/db": "Server: Datenbank", "server/src/homeassistant": "Server: Home Assistant", "server/src/systeme": "Server: andere Systeme", "server/src/poller": "Server: Abfrage und Bilanz", "server/src/routen": "Server: Schnittstellen",
   "web/src": "Oberfläche", "web/src/anlage": "Oberfläche: Gebäude und Anlagen", "web/src/ui": "Oberfläche: gemeinsame Bausteine",
 };
 export function module(): string {

@@ -4,6 +4,7 @@
 // Teile des Quellen-Editors: Auswahl der aufzuzeichnenden Messwerte, Felder mit
 // JSON-Pfad, Pumpenkennlinie und der Abrufstatus einzelner Dienste.
 
+import { istSystem, rechnung, WERTNAME, type SystemArt } from "./systeme/ausdruck";
 import { useEffect, useMemo, useState } from "react";
 import { nf } from "./chartUtils";
 import { Hinweisbox, Klappzeile, Werteliste } from "./ui/Bausteine";
@@ -64,11 +65,11 @@ export function Aufzeichnung({ s, set, leistung }: { s: Quelle; set: (p: Partial
 interface Fuehler { id: string; name: string; raum: string | null; art: string; wert: unknown; vorschlag: "innen" | "aussen" }
 // Fühler einer Zentrale als innen oder außen einteilen.
 export function FuehlerOrte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) => void }) {
-  const [l, setL] = useState<Fuehler[] | null>(null);
-  useEffect(() => { let ab = false; fetch(`api/source/fuehler?sourceId=${encodeURIComponent(s.id)}`).then((r) => r.json()).then((j) => { if (!ab) setL(Array.isArray(j.fuehler) ? j.fuehler : []); }).catch(() => { if (!ab) setL([]); }); return () => { ab = true; }; }, [s.id]);
+  const [l, setL] = useState<Fuehler[] | null>(null), [regler, setRegler] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => { let ab = false; fetch(`api/source/fuehler?sourceId=${encodeURIComponent(s.id)}`).then((r) => r.json()).then((j) => { if (!ab) { setL(Array.isArray(j.fuehler) ? j.fuehler : []); setRegler(j.regler ?? []); } }).catch(() => { if (!ab) setL([]); }); return () => { ab = true; }; }, [s.id]);
   const orte = s.sensorOrt ?? {}, zeilen = new Map<string, Fuehler[]>(); for (const f of l ?? []) { const k = `${f.raum ?? ""}|${f.name}`; zeilen.set(k, [...(zeilen.get(k) ?? []), f]); }
   const setze = (x: Array<[string, string]>) => { const n = { ...orte }; for (const [id, o] of x) if (o === "innen" || o === "aussen") n[id] = o; else delete n[id]; set({ sensorOrt: n }); };
-  const offen = (l ?? []).filter((f) => !orte[f.id]), klimas = s.hubTyp === "homeassistant" ? (s.haGeraete ?? []).filter((x) => x.startsWith("climate.")) : [];
+  const offen = (l ?? []).filter((f) => !orte[f.id]), klimas = istSystem(s.hubTyp) ? regler : [];
   return (<><details className="qu-mehr" open={offen.length > 0 || undefined}><summary>Fühler innen und außen{l?.length ? offen.length ? ` (${offen.length} offen)` : ` (${l.length})` : ""}</summary>
     <p className="ui-neben">Aus den Räumen bildet FLUX die mittlere Raumtemperatur und erkennt, wie schnell das Haus auskühlt. Ein Fühler ohne Angabe zählt nirgends mit.</p>
     {!l ? <p className="ui-neben">Fühler werden geladen …</p> : !l.length ? <p className="ui-neben">Die Fühler erscheinen hier, sobald die Quelle gespeichert ist und Werte liefert.</p> : <>
@@ -77,7 +78,7 @@ export function FuehlerOrte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) =
         <select className="ui-auswahl" value={wert} onChange={(e) => setze(x.map((f) => [f.id, e.target.value]))}><option value="">keine Angabe</option><option value="innen">Raum</option><option value="aussen">außen</option></select></label>; })}</>}
   </details>
     {klimas.length > 0 && <details className="qu-mehr"><summary>Ventile der Heizkörper</summary><p className="ui-neben">Meldet dein Thermostat, wie weit das Ventil offen ist, wähle den Sensor dazu. Die Öffnung erscheint in der Liveansicht der Gasheizung und unter Status.</p>
-      <Formular>{klimas.map((k) => <EntitaetFeld key={k} breit label={k} wert={s.haVentile?.[k] ?? ""} hinweis="Sensor in %, leer lassen, wenn es keinen gibt" passt={(e) => e.einheit === "%"} onChange={(id) => { const n = { ...(s.haVentile ?? {}) }; if (id.trim()) n[k] = id.trim(); else delete n[k]; set({ haVentile: n }); }} />)}</Formular></details>}</>);
+      <Formular>{klimas.map(({ id: k, name }) => <EntitaetFeld key={k} system={s.hubTyp as SystemArt} breit label={name} wert={s.haVentile?.[k] ?? ""} hinweis="Sensor in %, leer lassen, wenn es keinen gibt" passt={(e) => e.einheit === "%"} onChange={(id) => { const n = { ...(s.haVentile ?? {}) }; if (id.trim()) n[k] = id.trim(); else delete n[k]; set({ haVentile: n }); }} />)}</Formular></details>}</>);
 }
 // Zusätzliche Datenpunkte von HeishaMon auswählen.
 export function HeishaWerte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) => void }) {
@@ -87,7 +88,9 @@ export function HeishaWerte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) =
 }
 
 // ---- Felder mit JSON-Pfad --------------------------------------------------
-export interface Testergebnis { ok: boolean; error?: string; display?: Array<{ label: string; value: unknown; unit?: string }>; laeuft?: boolean }
+// Beispiel für eine Rechnung im Hinweistext.
+const RECHNUNG: Record<SystemArt, [string, "+" | "-", string]> = { homeassistant: ["sensor.a", "-", "sensor.b"], iobroker: ["geraet.0.a", "-", "geraet.0.b"], openhab: ["Item_A", "-", "Item_B"] };
+export interface Testergebnis { ok: boolean; error?: string; tun?: string; technisch?: string; fehlend?: string[]; display?: Array<{ label: string; value: unknown; unit?: string }>; laeuft?: boolean }
 // Der Zähler eines Brennstoffs behält seine Einheit, FLUX rechnet Liter und m³ selbst um. Gas gibt es auch in kWh.
 function brennstoffFeld(s: Quelle, i: number, e?: Entitaet): { quelle: Partial<Quelle>; einheit?: string } {
   if (s.role !== "brennstoff" || s.fields?.[i]?.zweck !== "haupt" || !e || s.bsMessung === "leistung") return { quelle: {} };
@@ -103,12 +106,12 @@ export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) 
       {fehlt && <Hinweisbox>{fehlt}</Hinweisbox>}
       {l.length === 0 && <div className="ui-neben">Noch keine Felder angelegt.</div>}
       {l.map((f, i) => { const t = test?.ok ? test.display?.find((d) => d.label === f.label) : undefined, name = GROESSEN.find(([v]) => v === f.metric)?.[1] ?? f.metric; return (
-        <Klappzeile key={`${l.length}-${i}`} auf={i === neu} name={f.label || name} neben={<>{[zwecke.find(([z]) => z === f.zweck)?.[1] ?? (f.label && f.label !== name ? name : "")].filter((x) => x && x !== f.label).map((x) => `${x}, `)}<code>{f.jsonPath || (s.connection === "homeassistant" ? "Entität fehlt" : "Pfad fehlt")}</code></>} wert={t ? `${typeof t.value === "number" ? nf(t.value, 2) : String(t.value)} ${t.unit ?? ""}` : f.unit || undefined}>
+        <Klappzeile key={`${l.length}-${i}`} auf={i === neu} name={f.label || name} neben={<>{[zwecke.find(([z]) => z === f.zweck)?.[1] ?? (f.label && f.label !== name ? name : "")].filter((x) => x && x !== f.label).map((x) => `${x}, `)}<code>{f.jsonPath || (istSystem(s.connection) ? `${WERTNAME[s.connection]} fehlt` : "Pfad fehlt")}</code></>} wert={test?.ok && test.fehlend?.includes(f.label || f.jsonPath) ? "nicht gefunden" : t ? `${typeof t.value === "number" ? nf(t.value, 2) : String(t.value)} ${t.unit ?? ""}` : f.unit || undefined}>
           <Formular>
             <WahlFeld label="Messgröße" wert={f.metric} optionen={GROESSEN} onChange={(metric) => ed(i, { metric })} />
             <TextFeld label="Bezeichnung" wert={f.label} hinweis="frei wählbar" onChange={(label) => set({ fields: l.map((x, k) => (k === i ? { ...x, label } : x)), ...(s.persistLabels?.includes(f.label) ? { persistLabels: s.persistLabels.map((x) => (x === f.label ? label : x)) } : {}) })} />
             {zwecke.length > 0 && !["power", "energyTotal", "energyReturnTotal", "heatTotal"].includes(f.metric) && <WahlFeld label="Bedeutung" wert={zwecke.some(([z]) => z === f.zweck) ? f.zweck! : ""} optionen={[["", "keine, nur Anzeige"], ...zwecke]} hinweis="danach richtet sich die Auswertung" onChange={(z) => set({ fields: setzeZweck(l, i, z as Zweck | "") })} />}
-            {s.connection === "homeassistant" ? <EntitaetFeld label="Entität" breit wert={f.jsonPath} hinweis="auch als Rechnung: sensor.a - sensor.b" onChange={(jsonPath, e) => { const h = brennstoffFeld(s, i, e); set({ ...h.quelle, fields: l.map((x, k) => (k === i ? { ...x, jsonPath, ...(e ? { unit: h.einheit ?? e.einheit, label: x.label || e.name, ...(/^(on|off)$/.test(e.wert) ? { valueType: "bool" as const } : x.valueType === "bool" ? { valueType: "number" as const } : {}) } : {}) } : x)) }); }} /> : <TextFeld label="JSON-Pfad" breit wert={f.jsonPath} platzhalter="total.Power.v" onChange={(jsonPath) => ed(i, { jsonPath })} />}
+            {istSystem(s.connection) ? <EntitaetFeld system={s.connection} label={WERTNAME[s.connection]} breit wert={f.jsonPath} hinweis={`auch als Rechnung: ${rechnung(s.connection, ...RECHNUNG[s.connection])}`} onChange={(jsonPath, e) => { const h = brennstoffFeld(s, i, e); set({ ...h.quelle, fields: l.map((x, k) => (k === i ? { ...x, jsonPath, ...(e ? { unit: h.einheit ?? e.einheit, label: x.label || e.name, ...(/^(on|off)$/.test(e.wert) ? { valueType: "bool" as const } : x.valueType === "bool" ? { valueType: "number" as const } : {}) } : {}) } : x)) }); }} /> : <TextFeld label="JSON-Pfad" breit wert={f.jsonPath} platzhalter="total.Power.v" onChange={(jsonPath) => ed(i, { jsonPath })} />}
             <TextFeld label="Einheit" wert={f.unit} onChange={(unit) => ed(i, { unit })} />
             <ZahlFeld label="Faktor" wert={f.scale} platzhalter="1" onChange={(v) => ed(i, { scale: v === "" ? undefined : v })} />
             <WahlFeld label="Art" wert={f.valueType ?? "number"} optionen={[["number", "Zahl"], ["bool", "Ja oder Nein"], ["string", "Text"]]} onChange={(valueType) => ed(i, { valueType })} />

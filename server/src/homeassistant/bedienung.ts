@@ -7,6 +7,7 @@
 // Alarmanlage stehen nicht zur Wahl, auch nicht über eine Regel, die sie schaltet.
 // Alle Befehle laufen über dieselben Wege wie in der Oberfläche, mit deren Grenzen.
 
+import { istSystem, SYSTEMNAME, type SystemArt } from "../systeme/ausdruck.js";
 import * as db from "../db.js";
 import { evccSetLimitSoc, evccSetMode, getEvccState } from "../evcc.js";
 import { getHeishaRawValue } from "../fetcher.js";
@@ -62,7 +63,7 @@ const aufheizziel = () => { const n = Number(db.getSettingRaw("haAufheizziel"));
 
 // Alle Funktionen, die sich freigeben lassen. Die Liste folgt den Einstellungen, nicht dem
 // Zustand der Geräte, damit bei einem Ausfall nichts in Home Assistant verschwindet.
-export function baueBefehle(geraete: Set<string>): Befehl[] {
+export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassistant"): Befehl[] {
   const l: Befehl[] = [], ein = sources.filter((s) => s.enabled);
   if (getSinks().some((s) => s.enabled && istCtSenke(s))) {
     const x = (id: string, name: string, symbol: string, wert: boolean, setze: (an: boolean) => boolean, hinweis: string) => l.push({ id, geraet: "haus", gruppe: "Speicherregelung", name, art: "switch", symbol, hinweis, wert, tue: schalter((a) => erfolg(setze(a), "Keine aktive Senke für die Speicherregelung")) });
@@ -89,7 +90,9 @@ export function baueBefehle(geraete: Set<string>): Befehl[] {
     }
     if (s.deviceType === "heatpump" && (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt") && s.heishaControlEnabled === true) l.push(...waermepumpe(s, dran, takt));
     // Schalter, die FLUX selbst aus Home Assistant hat, gibt es dort schon.
-    if (s.switchable && !s.haSchalter && s.connection !== "homeassistant") {
+    // Was über das Zielsystem selbst geschaltet wird, braucht dort keinen zweiten Schalter.
+    const ueber = istSystem(s.connection) ? s.connection : s.haSchalter ? "homeassistant" : null;
+    if (s.switchable && ueber !== ziel && (!istSystem(s.connection) || s.haSchalter)) {
       const haupt = ein.find((x) => x.powerSourceId === s.id || x.id === s.subordinateOf), ziel = geraete.has(g) ? g : haupt && geraete.has(kennung(haupt.id)) ? kennung(haupt.id) : "haus";
       l.push({ geraet: ziel, gruppe: s.label || s.id, id: `${g}_schalter`, name: ziel === g ? "Schalter" : s.label || s.id, art: "switch", wert: switchStateCache[s.id] ?? null, haltbarS: takt, tue: schalter(async (a) => { const ok = await switchSource(s, resolveSwitchChannel(s), a); if (ok) switchStateCache[s.id] = a; return erfolg(ok, "Das Gerät hat den Befehl nicht angenommen"); }) });
     }
@@ -126,10 +129,10 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
 // Je Funktion läuft immer nur ein Befehl. Kommen inzwischen weitere, zählt der letzte, damit
 // ein Schieberegler in Home Assistant die Geräte nicht mit Zwischenwerten eindeckt.
 const laeuft = new Set<string>(), naechster = new Map<string, string>(), soll = new Map<string, { wert: unknown; bis: number }>();
-export let letzter: { zeit: number; name: string; wert: string; ok: boolean; error?: string } | null = null;
+export const letzter: Partial<Record<SystemArt, { zeit: number; name: string; wert: string; ok: boolean; error?: string }>> = {};
 
-// Befehl aus Home Assistant ausführen. `suche` prüft vor jedem Schritt, ob er noch freigegeben ist.
-export async function fuehreAus(id: string, teil: string | undefined, wert: string, suche: () => Befehl | undefined, danach: () => void): Promise<void> {
+// Befehl aus einer anderen Hauszentrale ausführen. `suche` prüft vor jedem Schritt, ob er noch freigegeben ist.
+export async function fuehreAus(id: string, teil: string | undefined, wert: string, suche: () => Befehl | undefined, danach: () => void, von: SystemArt = "homeassistant"): Promise<void> {
   const k = `${id}/${teil ?? ""}`; if (laeuft.has(k)) return void naechster.set(k, wert);
   laeuft.add(k);
   try {
@@ -137,10 +140,10 @@ export async function fuehreAus(id: string, teil: string | undefined, wert: stri
       naechster.delete(k); const b = suche(); if (!b) return; // Freigabe inzwischen entzogen
       let r: Antwort; try { r = await b.tue(w, teil); } catch (e: any) { r = { ok: false, error: e?.message ?? String(e) }; }
       const text = b.art === "button" ? "ausgelöst" : w === "True" ? "an" : w === "False" ? "aus" : w.slice(0, 60), name = [b.gruppe !== b.name && b.gruppe !== "Regeln" ? b.gruppe : "", b.name].filter(Boolean).join(", ");
-      letzter = { zeit: Date.now(), name, wert: text, ok: r.ok, error: r.error };
-      db.addLog(r.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn, "homeassistant", `Befehl: ${name} → ${text}${r.ok ? "" : `, fehlgeschlagen: ${r.error}`}`);
+      letzter[von] = { zeit: Date.now(), name, wert: text, ok: r.ok, error: r.error };
+      db.addLog(r.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn, von, `Befehl aus ${SYSTEMNAME[von]}: ${name} → ${text}${r.ok ? "" : `, fehlgeschlagen: ${r.error}`}`);
       if (r.ok) { behoben(`habefehl:${id}`); if (b.haltbarS) soll.set(k, { wert: b.art === "switch" ? w === "True" : b.art === "number" || teil === "temp" ? Number(w) : w, bis: Date.now() + b.haltbarS * 1000 }); }
-      else { soll.delete(k); stoerung(`habefehl:${id}`, { stufe: "warnung", ereignis: true, titel: "Ein Befehl aus Home Assistant wurde nicht ausgeführt", folge: `${name} wurde nicht auf „${text}“ gestellt.`, tun: "Prüfe, ob das Gerät erreichbar ist, und versuche es noch einmal.", detail: r.error, seite: "homeassistant" }); }
+      else { soll.delete(k); stoerung(`habefehl:${id}`, { stufe: "warnung", ereignis: true, titel: `Ein Befehl aus ${SYSTEMNAME[von]} wurde nicht ausgeführt`, folge: `${name} wurde nicht auf „${text}“ gestellt.`, tun: "Prüfe, ob das Gerät erreichbar ist, und versuche es noch einmal.", detail: r.error, seite: "homeassistant" }); }
       danach();
     }
   } finally { laeuft.delete(k); naechster.delete(k); }

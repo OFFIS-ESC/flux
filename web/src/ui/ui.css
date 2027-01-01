@@ -992,3 +992,9 @@ button.an-karte { cursor: pointer; }
 .sr-woche-liste { display: none; } .sr-woche-liste h4 { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 2px; } .sr-woche-liste p { margin: 2px 0; } .content .sr-woche-liste .sr-termin { display: grid; grid-template-columns: 3.4em 1fr; gap: 0 8px; width: 100%; min-height: 44px; margin: 4px 0; padding: 8px 10px; align-items: center; } .sr-woche-liste .sr-termin :is(.ui-neben, em) { grid-column: 2; }
 @media (max-width: 800px) { .sr-woche-raster { display: none; } .sr-woche-liste { display: block; } }
 .ha-reiter { margin: 2px 0 10px; } .ha-editor:not([hidden]) { display: contents; }
+
+/* Andere Systeme und erklärte Fehler */
+.sy-rechts { margin-left: auto; color: var(--c-neben); font-weight: 400; font-size: var(--ui-fs-klein, 14px); }
+.fe-text { margin: 0 0 6px; } .fe-text:last-child { margin-bottom: 0; }
+.fe-technik > summary { cursor: pointer; color: var(--c-neben); font-size: var(--ui-fs-klein, 14px); line-height: 28px; }
+.fe-technik code { overflow-wrap: anywhere; }

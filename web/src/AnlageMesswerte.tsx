@@ -3,6 +3,7 @@
 
 // Quellen und aktuelle Werte für die Seite „Anlage“.
 
+import { istSystem, SYSTEMNAME, type SystemArt } from "./systeme/ausdruck";
 import { Abschnitt } from "./AnlageTeile";
 import { useCallback, useEffect, useState } from "react";
 import { aendere, type Anlage, type Teil } from "./anlage/modell";
@@ -14,14 +15,14 @@ import type { SourceStatus } from "./types";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
-export interface Messdaten { quellen: Quelle[] | null; ha: boolean; wert: (b: Belegung) => string; aendere: (f: (l: Quelle[]) => { quellen: Quelle[]; neu?: string } | { fehler: string }) => Promise<{ ok: boolean; neu?: string; error?: string }> }
+export interface Messdaten { quellen: Quelle[] | null; ha: SystemArt[]; wert: (b: Belegung) => string; aendere: (f: (l: Quelle[]) => { quellen: Quelle[]; neu?: string } | { fehler: string }) => Promise<{ ok: boolean; neu?: string; error?: string }> }
 const text = (v: number | boolean | string, e = "") => `${typeof v === "boolean" ? (v ? "ja" : "nein") : typeof v === "string" ? v || "–" : !Number.isFinite(v) ? "–" : v.toLocaleString("de-DE", { maximumFractionDigits: e === "W" ? 0 : 1 })}${e ? ` ${e}` : ""}`;
 // Quellen und ihre aktuellen Werte laden und aktuell halten.
 export function useMessdaten(): Messdaten {
-  const [quellen, setQuellen] = useState<Quelle[] | null>(null), [stand, setStand] = useState<SourceStatus[]>([]), [ha, setHa] = useState(false);
+  const [quellen, setQuellen] = useState<Quelle[] | null>(null), [stand, setStand] = useState<SourceStatus[]>([]), [ha, setHa] = useState<SystemArt[]>([]);
   const lade = useCallback(async () => { try { const r = await fetch("api/sources"), l = await r.json(); if (r.ok && Array.isArray(l)) setQuellen(l); } catch { /* die Seite bleibt ohne Messwerte nutzbar */ } }, []);
   useEffect(() => {
-    void lade(); fetch("api/homeassistant/eingang").then((r) => r.json()).then((j) => setHa(!!j.an)).catch(() => {});
+    void lade(); fetch("api/systeme").then((r) => r.json()).then((j) => setHa((j.systeme ?? []).filter((x: any) => x.lesen.an).map((x: any) => x.art))).catch(() => {});
     const werte = () => fetch("api/state").then((r) => r.json()).then((j) => { if (Array.isArray(j.sources)) setStand(j.sources); }).catch(() => {}); werte(); const t = setInterval(werte, 10_000); return () => clearInterval(t);
   }, [lade]);
   const wert = (b: Belegung) => {
@@ -44,8 +45,8 @@ export const UEBERGABE = "fluxVerbindung";
 const gehe = (x: { id: string } | { neu: Quelle; teil: string }) => { window.sessionStorage.setItem(UEBERGABE, JSON.stringify(x)); window.location.hash = "#/quellen"; };
 
 function Zuordnen({ a, t, b, d, s, onZu }: { a: Anlage; t: Teil; b: Belegung; d: Messdaten; s: AnlageStand; onZu: () => void }) {
-  const [ent, setEnt] = useState(""), [busy, setBusy] = useState(false), [fehler, setFehler] = useState(""), alle = d.quellen!, st = b.stelle, haupt = hauptQuelle(t, alle), sensor = useHa().d?.entitaeten.find((e) => e.id === ent.trim());
-  const felder = freieFelder(t, st, alle), strom = st.metric === "power" && haupt ? leistungsQuellen(a, t, alle) : [], mitHa = d.ha && (!haupt ? !!quelleFuer(t) : haupt.connection === "homeassistant" || st.metric === "power" || st.metric === "energyTotal" || kannErgaenzen(haupt, st)), ergaenzt = !!haupt && b.quelle?.id === haupt.id && haupt.connection !== "homeassistant" && !!b.feld && !!haupt.haZusatz?.includes(b.feld);
+  const [ent, setEnt] = useState(""), [busy, setBusy] = useState(false), [fehler, setFehler] = useState(""), alle = d.quellen!, st = b.stelle, haupt = hauptQuelle(t, alle), [gewaehlt, setSystem] = useState<SystemArt | null>(null), fest = haupt && istSystem(haupt.connection) ? haupt.connection : null, system = fest ?? gewaehlt ?? d.ha[0] ?? "homeassistant", sensor = useHa(system).d?.entitaeten.find((e) => e.id === ent.trim());
+  const felder = freieFelder(t, st, alle), strom = st.metric === "power" && haupt ? leistungsQuellen(a, t, alle) : [], mitHa = (fest ? d.ha.includes(fest) : d.ha.length > 0) && (!haupt ? !!quelleFuer(t) : !!fest || st.metric === "power" || st.metric === "energyTotal" || kannErgaenzen(haupt, st)), ergaenzt = !!haupt && b.quelle?.id === haupt.id && !fest && !!b.feld && !!haupt.haZusatz?.includes(b.feld);
   const nimm = async (w: Wahl) => { setBusy(true); setFehler(""); const r = await d.aendere((l) => ordneZu(l, t, st, w)); setBusy(false); if (!r.ok) return setFehler(r.error ?? "Das hat nicht geklappt."); if (r.neu && !haupt) s.setze((x) => verknuepfe(x, t.id, r.neu!)); onZu(); };
   const passt = (e: Entitaet) => (st.typ === "bool" ? /^(on|off)$/.test(e.wert) : st.typ === "string" ? !e.einheit : (!st.einheit && !st.auch) || [st.einheit, ...(st.auch ?? []), ...(st.einheit === "W" ? ["kW"] : st.einheit === "kWh" ? ["Wh", "MWh"] : [])].includes(e.einheit));
   return (<div className="an-zuordnen">
@@ -54,8 +55,8 @@ function Zuordnen({ a, t, b, d, s, onZu }: { a: Anlage; t: Teil; b: Belegung; d:
       <option value="">Vorhandenen Wert wählen …</option>
       {felder.map((f) => <option key={`${f.quelle.id}${f.i}`} value={JSON.stringify(["feld", f.quelle.id, f.i])}>{f.feld.label || f.feld.jsonPath} ({f.quelle.label})</option>)}
       {strom.map((q) => <option key={q.id} value={JSON.stringify(["leistung", q.id])}>Stromzähler „{q.label}“</option>)}</select>}
-    {mitHa && <><EntitaetFeld label="Sensor aus Home Assistant" breit wert={ent} passt={passt} hinweis="Tippe einen Namen ein und wähle aus der Liste." onChange={(id) => setEnt(id)} /><button type="button" className="ui-btn haupt" disabled={busy || !sensor} onClick={() => nimm({ art: "ha", id: sensor!.id, e: sensor })}>Übernehmen</button></>}
-    {ergaenzt && <button type="button" className="ui-btn" disabled={busy} onClick={async () => { setBusy(true); const r = await d.aendere((l) => loeseZusatz(l, haupt.id, st)); setBusy(false); if (r.ok) onZu(); else setFehler(r.error ?? "Das hat nicht geklappt."); }}>Nicht mehr aus Home Assistant</button>}
+    {mitHa && <>{!fest && d.ha.length > 1 && <select className="ui-auswahl" aria-label="Aus welchem System?" value={system} onChange={(e) => { setSystem(e.target.value as SystemArt); setEnt(""); }}>{d.ha.map((x) => <option key={x} value={x}>{SYSTEMNAME[x]}</option>)}</select>}<EntitaetFeld system={system} label={`Wert aus ${SYSTEMNAME[system]}`} breit wert={ent} passt={passt} hinweis="Tippe einen Namen ein und wähle aus der Liste." onChange={(id) => setEnt(id)} /><button type="button" className="ui-btn haupt" disabled={busy || !sensor} onClick={() => nimm({ art: "ha", system, id: sensor!.id, e: sensor })}>Übernehmen</button></>}
+    {ergaenzt && <button type="button" className="ui-btn" disabled={busy} onClick={async () => { setBusy(true); const r = await d.aendere((l) => loeseZusatz(l, haupt.id, st)); setBusy(false); if (r.ok) onZu(); else setFehler(r.error ?? "Das hat nicht geklappt."); }}>Nicht mehr aus {SYSTEMNAME[b.feld!.system ?? "homeassistant"]}</button>}
     {haupt && <button type="button" className="ui-btn" onClick={() => gehe({ id: haupt.id })}>In der Quelle „{haupt.label}“ einstellen</button>}
     <button type="button" className="ui-btn" onClick={onZu}>Schließen</button>
   </div>);
@@ -83,7 +84,7 @@ function Geraetewerte({ a, t, d, s }: { a: Anlage; t: Teil; d: Messdaten; s: Anl
       {frei.length > 0 && <select className="ui-auswahl" aria-label="Vorhandene Quelle wählen" value="" onChange={(e) => { const id = e.target.value; if (id) s.setze((x) => verknuepfe(x, t.id, id)); }}><option value="">Vorhandene Quelle wählen …</option>{frei.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}</select>}
       {vorlage && <button type="button" className="ui-btn haupt" onClick={() => gehe({ neu: vorlage, teil: t.id })}>Neue Quelle anlegen</button>}
       {!vorlage && !frei.length && <span className="ui-neben">Dieses Gerät kann FLUX noch nicht auslesen.</span>}</div></>}
-    {(haupt || (d.ha && vorlage)) && l.map((b) => <div key={b.stelle.k} className="an-stelle"><div className="an-stelle-kopf">
+    {(haupt || (d.ha.length > 0 && vorlage)) && l.map((b) => <div key={b.stelle.k} className="an-stelle"><div className="an-stelle-kopf">
       <div><b>{b.stelle.l}</b><div className="ui-neben">{b.art === "offen" ? (b.stelle.wichtig && b.stelle.ohne) || (b.stelle.fuer ? `für ${b.stelle.fuer}` : "").replace(/^für nur/, "nur") : <>{b.text ? `${b.text}, ` : ""}<button type="button" className="an-link" onClick={() => gehe({ id: b.quelle!.id })}>{b.quelle!.label}</button></>}</div></div>
       <div className="ui-reihe"><span className={b.art === "offen" ? (b.stelle.wichtig ? "ui-schlecht" : "ui-neben") : "an-wert"}>{b.art === "offen" ? (b.stelle.wichtig ? "fehlt" : "offen") : d.wert(b) || (b.art === "geschaetzt" ? "geschätzt" : "vorhanden")}</span>
         <button type="button" className="ui-btn" aria-expanded={auf === b.stelle.k} aria-label={`${b.stelle.l} ${b.art === "offen" ? "zuordnen" : "ändern"}`} onClick={() => setAuf(auf === b.stelle.k ? null : b.stelle.k)}>{b.art === "offen" ? "Zuordnen" : "Ändern"}</button></div></div>

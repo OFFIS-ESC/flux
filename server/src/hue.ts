@@ -14,6 +14,7 @@
 // lokale Verbindung wird die Zertifikatsprüfung bewusst übersprungen
 // (rejectUnauthorized: false) – das ist bei lokalen Hue-Integrationen üblich.
 
+import { istSystem } from "./systeme/ausdruck.js";
 import { schalteLicht } from "./homeassistant/hausgeraete.js";
 import type { SourceConfig } from "./sources.js";
 import https from "node:https";
@@ -239,9 +240,9 @@ export async function pollHueBridge(host: string, appKey: string): Promise<HueBr
 }
 
 // Leuchten kommen von der Hue Bridge oder aus Home Assistant.
-export const hatLeuchten = (s: SourceConfig): boolean => s.role === "hueBridge" || (s.role === "ccuHub" && s.hubTyp === "homeassistant");
+export const hatLeuchten = (s: SourceConfig): boolean => s.role === "hueBridge" || (s.role === "ccuHub" && istSystem(s.hubTyp));
 // Leuchte schalten, je nach Quelle an der Hue Bridge oder in Home Assistant.
-export const schalteLeuchte = (s: SourceConfig, id: string, on: boolean, hell?: number, x?: number, y?: number) => (s.role === "hueBridge" ? schalteHueLicht(s.hueBridgeHost ?? "", s.hueAppKey ?? "", id, on, hell, x, y) : schalteLicht(s.haGeraete ?? [], id, on, hell, x, y));
+export const schalteLeuchte = (s: SourceConfig, id: string, on: boolean, hell?: number, x?: number, y?: number) => (s.role === "hueBridge" ? schalteHueLicht(s.hueBridgeHost ?? "", s.hueAppKey ?? "", id, on, hell, x, y) : schalteLicht(s.haGeraete ?? [], id, on, hell, x, y, istSystem(s.hubTyp) ? s.hubTyp : undefined));
 
 // --- Snapshot-Speicher je Bridge-Quelle (für Statusseite, Detektoren, Regeln) ---
 const snapshots = new Map<string, HueBridgeSnapshot>();

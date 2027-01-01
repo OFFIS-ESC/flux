@@ -4,22 +4,23 @@
 // der Rollen. Welche Eingaben eine Rolle braucht, steht hier als Daten; gezeichnet
 // werden sie in QuellenDetail.
 
+import { istSystem, SYSTEME, SYSTEMNAME, type SystemArt } from "./systeme/ausdruck";
 import type { MqttFelder } from "./MqttZugang";
 
 export type Metric = "power" | "energyTotal" | "energyReturnTotal" | "gridInTotal" | "gridOutTotal" | "soc" | "voltage" | "temperature" | "rate" | "heatTotal" | "connected" | "info";
 // Wofür FLUX einen Wert auswertet, wie im Server (sources.ts). Bezeichnungen sind frei.
 export type Zweck = "haupt" | "oben" | "unten" | "heizleistung" | "wwLeistung" | "kuehlleistung" | "betriebsmodus" | "wwBetrieb" | "dreiwege" | "kompressor" | "abtauung" | "aussen" | "vorlauf" | "vorlaufSoll" | "ruecklauf"
   | "wwTemperatur" | "wwSoll" | "volumenstrom" | "brenner" | "modulation" | "pumpe" | "abgas" | "druck" | "status" | "sitzung" | "ladestand" | "reichweite" | "kilometerstand" | "laedt" | "angesteckt" | "ladeziel" | "standort" | "soleEin" | "soleAus";
-export interface SourceField { metric: Metric; jsonPath: string; label: string; unit: string; scale?: number; valueType?: "number" | "bool" | "string"; zweck?: Zweck }
+export interface SourceField { metric: Metric; jsonPath: string; label: string; unit: string; scale?: number; valueType?: "number" | "bool" | "string"; zweck?: Zweck; system?: SystemArt }
 export interface Quelle extends MqttFelder {
   id: string; label: string; role: string; url: string; enabled: boolean; intervalSec: number; timeoutMs: number; fields: SourceField[];
-  deviceType?: string; icon?: string; room?: string; connection?: "rest" | "mqtt" | "udp" | "modbus" | "homeassistant"; haSchalter?: string; authType?: "none" | "bearer"; bearerToken?: string; mqttTopic?: string;
+  deviceType?: string; icon?: string; room?: string; connection?: "rest" | "mqtt" | "udp" | "modbus" | SystemArt; haSchalter?: string; authType?: "none" | "bearer"; bearerToken?: string; mqttTopic?: string;
   modbusPort?: number; modbusUnitId?: number; modbusModel?: string; acModel?: string; acUdpPort?: number;
   zendureAppKey?: string; zendureSerial?: string; zendureMaxChargeW?: number; zendureMaxDischargeW?: number;
   powerCorrections?: Array<{ sourceId: string; sign: "+" | "-" }>; powerSourceId?: string; subordinateOf?: string; pvTarget?: "ac" | "dc"; energySource?: "counter" | "integrated";
   emuProfile?: string; jahresverbrauch?: number;
   dcLinkedPv?: string; dcLinkedBatteryOut?: string; dcLinkedCharger?: string;
-  haZusatz?: SourceField[]; hubTyp?: "ccu3" | "hcu" | "homeassistant"; haGeraete?: string[]; sensorOrt?: Record<string, "innen" | "aussen">; haVentile?: Record<string, string>; bsBrennwert?: boolean; bsNullIstMin?: boolean; heishaMqttBase?: string; heishaMqttIntern?: boolean; heishaNames?: string[]; heishaControlEnabled?: boolean; heishaSerie?: string; heishaZonen?: number; heishaExternerUebergang?: boolean;
+  haZusatz?: SourceField[]; hubTyp?: "ccu3" | "hcu" | SystemArt; haGeraete?: string[]; sensorOrt?: Record<string, "innen" | "aussen">; haVentile?: Record<string, string>; bsBrennwert?: boolean; bsNullIstMin?: boolean; heishaMqttBase?: string; heishaMqttIntern?: boolean; heishaNames?: string[]; heishaControlEnabled?: boolean; heishaSerie?: string; heishaZonen?: number; heishaExternerUebergang?: boolean;
   wpAnbindung?: "rest" | "heishamon" | "heishamon-mqtt"; wpStandbyW?: number; wpPumpeKennlinie?: Array<{ lMin: number; watt: number }>;
   persistLabels?: string[]; persistPower?: boolean; geraeteMqttExtern?: boolean; geraeteMqttHost?: string; geraeteMqttPort?: number; geraeteMqttUser?: string; geraeteMqttPass?: string; geraeteMqttTopic?: string; readerTopicBase?: string;
   pleosPersistPos?: boolean; entsoeToken?: string; extraLinks?: Array<{ url: string; label: string }>; switchable?: boolean;
@@ -55,15 +56,15 @@ export const ROLLEN: Rolle[] = [
   { v: "batteryOut", l: "Batterie-Einspeisung", gruppe: SPEICHER, raum: true, info: "Misst, was eine Batterie ins Haus einspeist. Ein Zähler, der nur einspeisen kann, braucht die Felder Leistung und Energie gesamt. Misst er in beide Richtungen, füge Energie Rückspeisung hinzu, dann zählt nur die Rückrichtung als Einspeisung und der Rest als Hausverbrauch." },
   { v: "batteryIn", l: "Batterie-Netzladung", gruppe: SPEICHER, raum: true },
   { v: "consumer", l: "Verbraucher", gruppe: VERBRAUCHER, raum: true },
-  { v: "evcc", l: "Wallbox", gruppe: HAUS, geraet: true, aufzeichnen: true, leistungImmer: true, info: "Zeigt und steuert auf der Seite „Elektroauto“ Lademodus, Ladestand und Limit über evcc. Eine Wallbox aus Home Assistant wird nur angezeigt und ausgewertet.", felder: (s) => s.connection === "homeassistant" ? [] : [text("evccHost", "Adresse und Port", "192.168.1.130:7070"), zahl("evccLoadpoint", "Ladepunkt", 1, { min: 1 })] },
+  { v: "evcc", l: "Wallbox", gruppe: HAUS, geraet: true, aufzeichnen: true, leistungImmer: true, info: "Zeigt und steuert auf der Seite „Elektroauto“ Lademodus, Ladestand und Limit über evcc. Eine Wallbox aus Home Assistant wird nur angezeigt und ausgewertet.", felder: (s) => istSystem(s.connection) ? [] : [text("evccHost", "Adresse und Port", "192.168.1.130:7070"), zahl("evccLoadpoint", "Ladepunkt", 1, { min: 1 })] },
   { v: "pleosVehicle", l: "Elektroauto", gruppe: HAUS, geraet: true, info: "Zeigt Ladestand, Reichweite und Standort. Autos von Hyundai, Kia und Genesis liest FLUX direkt über Pleos, andere über Home Assistant. Für Pleos erzeuge auf pleos.ai einen API-Schlüssel vom Typ „My Vehicle“. Er läuft ab: Mit dem Ablaufdatum erinnert dich FLUX rechtzeitig.",
-    felder: (s) => s.connection === "homeassistant" ? [] : [wahl("pleosBrand", "Marke", "hyundai", [["hyundai", "Hyundai"], ["kia", "Kia"], ["genesis", "Genesis"]]), text("pleosClientId", "Client-ID"), geheim("pleosClientSecret", "Client-Secret"), text("pleosVin", "Fahrgestellnummer", "wird sonst ermittelt"), { art: "datum", f: "pleosValidUntil", l: "Schlüssel gültig bis" }] },
+    felder: (s) => istSystem(s.connection) ? [] : [wahl("pleosBrand", "Marke", "hyundai", [["hyundai", "Hyundai"], ["kia", "Kia"], ["genesis", "Genesis"]]), text("pleosClientId", "Client-ID"), geheim("pleosClientSecret", "Client-Secret"), text("pleosVin", "Fahrgestellnummer", "wird sonst ermittelt"), { art: "datum", f: "pleosValidUntil", l: "Schlüssel gültig bis" }] },
   { v: "waterTank", l: "Warmwasserspeicher", gruppe: HAUS, info: "Lege ein oder zwei Temperaturfelder in °C an und wähle bei jedem unter „Bedeutung“, ob es oben oder unten misst." },
   { v: "water", l: "Wasserzähler", gruppe: HAUS },
   { v: "brennstoff", l: "Brennstoffzähler (Gas, Öl, Pellets, Holz, Fernwärme)", gruppe: HAUS, info: "Misst, was an Gas, Öl, Pellets oder Fernwärme ins Haus kommt. Er zählt nicht in die Strombilanz. Preise trägst du auf der Seite „Brennstofftarif“ ein." },
   { v: "ccuHub", l: "Haustechnik (Homematic, Home Assistant)", gruppe: HAUS, geraet: true,
     info: "Liest alle Geräte der Zentrale ein. Eine CCU3 braucht das Zusatzprogramm XML-API. Bei der HCU erzeugst du Token und Geräte-ID per Knopfdruck an der Zentrale, die Schritte stehen in der Hilfe. Welche Geräte aus Home Assistant kommen, wählst du auf der Seite „Home Assistant“.",
-    felder: (s) => [wahl("hubTyp", "Zentrale", "ccu3", [["ccu3", "CCU3"], ["hcu", "Home Control Unit (HCU)"], ["homeassistant", "Home Assistant"]]), ...(s.hubTyp === "homeassistant" ? [] : [text("ccuHost", "Adresse", "192.168.1.150"), zahl("ccuPort", "Port", 80)]), ...(s.hubTyp === "hcu" ? [geheim("hcuAuthToken", "Token"), text("hcuSgtin", "Geräte-ID (SGTIN)", "ohne Bindestriche"), geheim("hcuDoorLockPin", "PIN des Türschlosses", "nur falls vergeben")] : [])] },
+    felder: (s) => [wahl("hubTyp", "Zentrale", "ccu3", [["ccu3", "CCU3"], ["hcu", "Home Control Unit (HCU)"], ...SYSTEME.map((x) => [x, SYSTEMNAME[x]] as [string, string])]), ...(istSystem(s.hubTyp) ? [] : [text("ccuHost", "Adresse", "192.168.1.150"), zahl("ccuPort", "Port", 80)]), ...(s.hubTyp === "hcu" ? [geheim("hcuAuthToken", "Token"), text("hcuSgtin", "Geräte-ID (SGTIN)", "ohne Bindestriche"), geheim("hcuDoorLockPin", "PIN des Türschlosses", "nur falls vergeben")] : [])] },
   { v: "hueBridge", l: "Philips Hue Bridge", gruppe: HAUS, geraet: true, aufzeichnen: true, info: "Liest alle Leuchten und Sensoren der Bridge ein, verwaltet werden sie weiter in der Hue-App. Den Schlüssel erzeugst du einmalig per Knopfdruck an der Bridge, die Schritte stehen in der Hilfe.", felder: () => [text("hueBridgeHost", "Adresse", "192.168.1.140"), geheim("hueAppKey", "Schlüssel (Application-Key)")] },
   { v: "mitsubishiAc", l: "Klimaanlage Mitsubishi", gruppe: HAUS, geraet: true, mqtt: true, aufzeichnen: true, info: "Anbindung über mitsubishi2MQTT. FLUX liest <Topic>/settings und <Topic>/state und steuert über <Topic>/…/set.", felder: () => [text("geraeteMqttTopic", "Basis-Topic", "mitsubishi2mqtt")] },
   { v: "vallox", l: "Lüftungsanlage Vallox", gruppe: HAUS, geraet: true, mqtt: true, aufzeichnen: true, info: "Anbindung über valloxesp. FLUX liest <Topic>/state und <Topic>/temp und steuert über <Topic>/set.", felder: () => [text("geraeteMqttTopic", "Basis-Topic", "vallox")] },
@@ -102,7 +103,7 @@ export const istEmu = (v: string) => v === "grid42cEmu" || v === "gridEmu";
 
 // Tatsächliche Anbindung. Ältere Marstek-Speicher ohne Angabe gelten als UDP.
 export function anbindung(s: Quelle): string {
-  if (s.connection === "homeassistant") return "homeassistant";
+  if (istSystem(s.connection)) return s.connection;
   if (s.deviceType === "heatpump") return s.wpAnbindung ?? "rest";
   return s.connection ?? (s.role === "acBattery" && (s.acModel ?? "marstek-venus") === "marstek-venus" ? "udp" : "rest");
 }
@@ -111,7 +112,7 @@ export const ohneGeraet = (s: Quelle) => s.role === "brennstoff" && (s.bsMessung
 // Kann der Nutzer hier wählen, wie die Werte ankommen (REST, MQTT, Home Assistant)?
 export const freieAnbindung = (s: Quelle) => !ohneGeraet(s) && !istEmu(s.role) && s.role !== "dcBattery" && !rolle(s.role).geraet;
 // Legt der Nutzer die Messwerte selbst fest, oder bringt die Anbindung sie mit?
-export const freieFelder = (s: Quelle) => freieAnbindung(s) && !(s.deviceType === "heatpump" ? !["rest", "homeassistant"].includes(anbindung(s)) : s.role === "acBattery" && ["udp", "modbus"].includes(anbindung(s)));
+export const freieFelder = (s: Quelle) => freieAnbindung(s) && !(s.deviceType === "heatpump" ? !["rest", ...SYSTEME].includes(anbindung(s)) : s.role === "acBattery" && ["udp", "modbus"].includes(anbindung(s)));
 // Lässt sich einstellen, wie oft abgefragt wird?
 export const hatIntervall = (s: Quelle) => !ohneGeraet(s) && !["dcBattery", "entsoe", "weather"].includes(s.role);
 // Kann ein anderes Gerät die Leistung dieser Quelle messen?

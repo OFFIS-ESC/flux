@@ -66,7 +66,7 @@ export function HilfeKonfigurationPage() {
         <p>Hast du schon Quellen, leitet FLUX daraus einen Entwurf ab. Prüfe und bestätige ihn. Danach rechnen die Auswertungen mit dieser Anlage, zum Beispiel, welches Gerät Warmwasser erzeugt. Die Regelung arbeitet weiter mit den Quellen.</p>
       </Thema>
       <Thema titel="Messwerte einem Gerät zuordnen" seite={["anlage", "Gebäude & Anlagen"]}>
-        <p>Klappe ein Gerät auf. Zu jedem Wert steht, woher er kommt und wofür FLUX ihn braucht. Mit „Zuordnen“ wählst du einen vorhandenen Wert, einen eigenen Stromzähler oder einen Sensor aus Home Assistant. FLUX nimmt nie von selbst an, was ein Wert bedeutet.</p>
+        <p>Klappe ein Gerät auf. Zu jedem Wert steht, woher er kommt und wofür FLUX ihn braucht. Mit „Zuordnen“ wählst du einen vorhandenen Wert, einen eigenen Stromzähler oder einen Wert aus Home Assistant, ioBroker oder openHAB. FLUX nimmt nie von selbst an, was ein Wert bedeutet.</p>
         <p>Hat ein Gerät noch keine Quelle, legst du sie dort an. Rolle und Gerätetyp sind dann schon richtig eingetragen, du ergänzt nur Adresse und Zugang.</p>
       </Thema>
       <Thema titel="Quellen anlegen" seite={["quellen", "Quellen"]}>
@@ -118,7 +118,8 @@ export function HilfeKonfigurationPage() {
         <pre>max(0, hichi + speicher1_leistung - speicher1_max)</pre>
       </Thema>
       <Thema titel="Werte an ein anderes System geben" seite={["senken", "Senken"]}>
-        <p>Für Home Assistant gibt es eine eigene Seite: <a href="#/homeassistant">Einstellungen, Home Assistant</a>. Dort meldet FLUX alle Geräte samt Zählerständen selbst an. Umgekehrt kannst du Sensoren und Schalter aus Home Assistant als Quellen nutzen. Einzelne Funktionen von FLUX lassen sich dort auch zum Bedienen freigeben.</p>
+        <p>Unter <a href="#/senken">Senken</a> steht „Andere Systeme“ mit Home Assistant, ioBroker und openHAB. Dort legt FLUX alle Geräte samt Zählerständen selbst an. Einzelne Funktionen von FLUX lassen sich dort auch zum Bedienen freigeben.</p>
+        <p>Umgekehrt holt FLUX Messwerte und Schalter von dort. Das richtest du unter <a href="#/quellen">Quellen</a> ein, ebenfalls bei „Andere Systeme“.</p>
         <p>Eine Senke für ein externes HEMS sendet ausgewählte Werte per MQTT, sobald sie sich ändern. Als Ziel eignet sich auch der eingebaute Broker von FLUX. Home Assistant kann die Werte selbst erkennen, wenn du MQTT-Discovery einschaltest.</p>
       </Thema>
       <Thema titel="Ertragsprognose" seite={["stromerzeugung", "Stromerzeugung"]}>

@@ -7,6 +7,7 @@
 // und bei Geräten in ihrer Rolle. Fehlt die Angabe, wertet FLUX den Wert nicht aus und zeigt ihn nur an.
 // Namen dürfen einen VORSCHLAG begründen, den der Nutzer sieht und bestätigt (homeassistant/geraetearten.ts).
 
+import { istSystem } from "./systeme/ausdruck.js";
 import type { SourceConfig, SourceField, Zweck } from "./sources.js";
 
 export interface Anzeige { label: string; value: number | boolean | string; unit: string; zweck?: Zweck; soc?: true } // soc: dieser Wert ist der Ladestand eines Speichers
@@ -15,7 +16,7 @@ export const mitZweck = (l: Anzeige[] | undefined, z: Zweck): Anzeige | undefine
 // Wie mitZweck, aber nur als Zahl. Zustände und Leeres ergeben null.
 export const zahlMit = (l: Anzeige[] | undefined, z: Zweck): number | null => { const v = mitZweck(l, z)?.value; return v == null || v === "" || typeof v === "boolean" || !Number.isFinite(Number(v)) ? null : Number(v); };
 // Alle Felder einer Quelle, auch die einzeln aus Home Assistant ergänzten. Ergänztes geht vor.
-export const alleFelder = (s: Pick<SourceConfig, "fields" | "haZusatz" | "connection">): SourceField[] => [...(s.connection === "homeassistant" ? [] : s.haZusatz ?? []), ...(s.fields ?? [])];
+export const alleFelder = (s: Pick<SourceConfig, "fields" | "haZusatz" | "connection">): SourceField[] => [...(istSystem(s.connection) ? [] : s.haZusatz ?? []), ...(s.fields ?? [])];
 // Feld einer Quelle mit dieser Bedeutung.
 export const feldMit = (s: Pick<SourceConfig, "fields" | "haZusatz" | "connection">, z: Zweck): SourceField | undefined => alleFelder(s).find((f) => f.zweck === z);
 
@@ -44,7 +45,7 @@ export function uebernimmAlt(alle: SourceConfig[]): { quellen: SourceConfig[]; g
   const quellen = alle.map((roh) => {
     if (roh.zuordnung) return roh;
     const s: Alt = { ...roh, zuordnung: 1, fields: (roh.fields ?? []).map((f) => ({ ...f })) }, f = s.fields, vorher = JSON.stringify([f, s.wwArt]), gib = (x: SourceField | undefined, z: Zweck) => { if (x && !x.zweck && !f.some((y) => y.zweck === z)) x.zweck = z; };
-    if (s.deviceType === "heatpump" && s.connection !== "homeassistant" && String(s.wpAnbindung ?? "").startsWith("heishamon")) for (const x of f) gib(x, HEISHA_ZWECK[heishaName(x)]);
+    if (s.deviceType === "heatpump" && !istSystem(s.connection) && String(s.wpAnbindung ?? "").startsWith("heishamon")) for (const x of f) gib(x, HEISHA_ZWECK[heishaName(x)]);
     else if (s.deviceType === "heatpump") for (const [z, rx] of WP_ALT) gib(f.find((x) => !x.zweck && rx.test(x.label)), z);
     else if ((s.role === "evcc" || s.role === "pleosVehicle") && s.connection === "homeassistant") for (const x of f) if (HA_ALT[x.label]) gib(x, HA_ALT[x.label]);
     if (s.role === "brennstoff") { gib(s.bsMessung === "leistung" ? f[0] : f.find((x) => (x.valueType ?? "number") === "number" && !["°C", "%"].includes(x.unit)) ?? f[0], "haupt"); gib(f.find((x) => x.valueType === "bool" && !!s.bsWwFeld && x.jsonPath === s.bsWwFeld) ?? f.find((x) => x.valueType === "bool" && WW.test(x.label)), "wwBetrieb"); }

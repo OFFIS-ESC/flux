@@ -11,6 +11,7 @@
 //
 // Neue Hintergrundaufgaben bitte mit ueberwacht() einpacken, statt Fehler zu verschlucken.
 
+import { erklaere, mitTechnik } from "./fehlertexte.js";
 import * as db from "./db.js";
 import { sendNtfy } from "./notify.js";
 
@@ -72,25 +73,13 @@ export function hakeAb(id: string): boolean { const s = offen.get(id); if (!s?.e
 // Zu dieser Störung keine Nachricht mehr senden. Angezeigt wird sie weiter.
 export function schalteStumm(id: string, an: boolean): void { if (an) stumm.add(id); else stumm.delete(id); db.setSettingRaw("stoerungenStumm", JSON.stringify([...stumm])); }
 
-// Technische Meldung in einen verständlichen Satz mit einem Rat übersetzen.
-export function erklaere(e: unknown): { text: string; tun?: string } {
-  const m = e instanceof Error ? e.message : String(e ?? ""), hat = (r: RegExp) => r.test(m) || r.test(String((e as any)?.cause?.code ?? ""));
-  if (hat(/ENOTFOUND|EAI_AGAIN/)) return { text: `Der Name ist im Netzwerk nicht bekannt (${m})`, tun: "Prüfe die Adresse und ob der Router läuft." };
-  if (hat(/EHOSTUNREACH|EHOSTDOWN|ENETUNREACH|ENETDOWN/)) return { text: `Das Gerät ist im Netzwerk nicht zu finden (${m})`, tun: "Prüfe Strom, WLAN und ob sich die IP-Adresse geändert hat." };
-  if (hat(/ECONNREFUSED/)) return { text: `Das Gerät lehnt die Verbindung ab (${m})`, tun: "Prüfe Adresse und Port und ob der Dienst dort läuft." };
-  if (hat(/timeout|timed out|ETIMEDOUT|aborted|Zeitüberschreitung/i)) return { text: `Keine Antwort in der erwarteten Zeit (${m})`, tun: "Prüfe Strom und WLAN-Empfang des Geräts." };
-  if (hat(/HTTP (401|403)|unauthorized|forbidden/i)) return { text: `Der Zugang wird abgelehnt (${m})`, tun: "Prüfe Passwort, Schlüssel oder Token." };
-  if (hat(/HTTP 404/)) return { text: `Die Adresse gibt es dort nicht (${m})`, tun: "Prüfe den Pfad in der Adresse. Nach einem Update des Geräts kann er sich geändert haben." };
-  if (hat(/HTTP 429/)) return { text: `Der Dienst begrenzt die Zahl der Abfragen (${m})`, tun: "FLUX versucht es später erneut." };
-  if (hat(/HTTP 5\d\d/)) return { text: `Die Gegenstelle meldet einen eigenen Fehler (${m})`, tun: "Meist hilft Warten oder ein Neustart des Geräts." };
-  return { text: m || "unbekannter Fehler" };
-}
+export { erklaere, mitTechnik };
 
 // Hintergrundaufgabe, deren Scheitern gemeldet wird. fn darf auch asynchron sein.
 export function ueberwacht(id: string, titel: string, folge: string, fn: () => unknown, geduld: Geduld = {}): () => Promise<void> {
   return async () => {
     try { await fn(); behoben(id); }
-    catch (e) { const u = erklaere(e); stoerung(id, { stufe: "warnung", titel, folge, tun: u.tun, detail: u.text }, geduld); }
+    catch (e) { const u = erklaere(e); stoerung(id, { stufe: "warnung", titel, folge, tun: u.tun, detail: mitTechnik(u) }, geduld); }
   };
 }
 

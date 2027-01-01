@@ -8,6 +8,7 @@
 // Kennzeichnung. Daten von Nachbarn (§ 42c), Kameras, Zugang und Alarmanlage werden nie
 // gesendet, ebenso Hue und Homematic, die Home Assistant selbst anbinden kann.
 
+import type { SystemArt } from "../systeme/ausdruck.js";
 import { getLetzteCo2Intensitaet } from "../co2.js";
 import { einspeiseVerguetungVS } from "../costs.js";
 import { brennstoffLive } from "../brennstoff.js";
@@ -113,15 +114,15 @@ function haus(): Geraet {
 const ROLLEN = new Set(["pv", "acBattery", "dcBattery", "batteryIn", "batteryOut", "consumer", "evcc", "waterTank", "airSensor", "vallox", "mitsubishiAc", "prusa", "helper", "info"]);
 const MODELL: Record<string, string> = { pv: "PV-Anlage", acBattery: "Batteriespeicher", dcBattery: "Batteriespeicher", batteryIn: "Ladegerät", batteryOut: "Batteriespeicher", evcc: "Wallbox", waterTank: "Warmwasserspeicher", airSensor: "Luftsensor", vallox: "Lüftung", mitsubishiAc: "Klimaanlage", prusa: "3D-Drucker", helper: "Sensor", info: "Sensor" };
 
-// Alle Geräte und Werte, die FLUX an Home Assistant meldet.
-export function baueGeraete(): Geraet[] {
+// Alle Geräte und Werte, die FLUX an eine andere Hauszentrale meldet. Was von ihr selbst kommt, fehlt.
+export function baueGeraete(ziel: SystemArt = "homeassistant"): Geraet[] {
   const stumm = new Set(stummeQuellen().map((x) => x.s.id)), verbraucher = new Map<string, ConsumerEntry>(live.consumers.map((c) => [c.id, c]));
   // Messgeräte, die nur einer anderen Quelle zuarbeiten, erscheinen dort.
   const teil = new Set(sources.filter((s) => s.enabled).flatMap((s) => [s.powerSourceId, ...(s.role === "dcBattery" ? [s.dcLinkedBatteryOut, s.dcLinkedCharger] : [])]).filter(Boolean) as string[]);
   const ac = sources.filter((s) => s.role === "acBattery" && s.enabled && !sources.some((x) => x.powerSourceId === s.id)), dc = sources.filter((s) => s.role === "dcBattery" && s.enabled);
   const out = [haus()];
   for (const s of sources) {
-    if (s.connection === "homeassistant") continue; // kommt von dort und ist dort schon vorhanden
+    if (s.connection === ziel) continue; // kommt von dort und ist dort schon vorhanden
     if (!s.enabled || s.subordinateOf || teil.has(s.id) || !ROLLEN.has(s.role)) continue;
     const id = kennung(s.id), w: Wert[] = [], c = verbraucher.get(s.id), summe = (...t: Array<number | undefined | null>) => (t.some((x) => x == null) ? null : t.reduce<number>((a, b) => a + b!, 0));
     const lade = (v: number | null | undefined) => zaehler("geladen", "Geladen", v, `${id}.ein`), entlade = (v: number | null | undefined) => zaehler("entladen", "Entladen", v, `${id}.aus`);

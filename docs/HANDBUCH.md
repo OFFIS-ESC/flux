@@ -22,7 +22,7 @@ beliebiges Gerät, das Messwerte liefert (PV-Wechselrichter, Batteriespeicher,
 Verbraucher, Stromzähler u. v. m.). Viele Geräte kennt FLUX bereits, dort genügen
 Adresse und Zugang. Bei allen anderen wird hinterlegt, von welcher Adresse oder
 welchem MQTT-Topic die Daten kommen und über welchen JSON-Pfad die Messwerte gelesen
-werden. Auch Sensoren aus Home Assistant lassen sich verwenden. So sind nahezu
+werden. Auch Werte aus Home Assistant, ioBroker und openHAB lassen sich verwenden. So sind nahezu
 **beliebig viele Geräte unterschiedlichster Hersteller** möglich. Über die
 Rolle einer Quelle (PV-Erzeugung, Batterie, Verbraucher, Netz, §42c-Netz …) wird
 festgelegt, wie ihre Werte in die Gesamtbilanz einfließen.
@@ -447,7 +447,7 @@ Dabei gibt es keine automatische Rückkehr zur alten Version. Sichere vorher unt
 
 ## Welche Dienste FLUX im Internet abruft
 
-Messwerte verlassen das Haus nur, wenn du selbst einen Weg nach außen einrichtest, etwa Push-Nachrichten, Home Assistant oder eine Senke.
+Messwerte verlassen das Haus nur, wenn du selbst einen Weg nach außen einrichtest, etwa Push-Nachrichten oder eine Senke.
 Für Preise, Wetter und Prognosen ruft FLUX diese Dienste ab:
 
 | Dienst | Wofür | Was übertragen wird |
@@ -855,7 +855,7 @@ FLUX trennt zwei Fragen. Unter **Gebäude & Anlagen** steht, welche Werte zu wel
 - Klappst du dort ein Gerät auf, siehst du seine Messwerte, den aktuellen Stand, die Quelle, aus der sie
   kommen, und was ohne sie fehlt. In der Liste steht zum Beispiel „5 von 11 Werten“.
 - **Zuordnen** bietet an, was zur Größe passt: einen gelesenen Wert ohne Aufgabe, einen eigenen Stromzähler oder einen
-  Sensor aus Home Assistant. Ausgewählt wird immer von dir.
+  Wert aus Home Assistant, ioBroker oder openHAB. Ausgewählt wird immer von dir.
 - **Neue Quelle anlegen** trägt Rolle, Gerätetyp und Felder passend zum Gerät ein. Du ergänzt Adresse und Zugang.
 - Unter *Quellen* wählst du bei **Gehört zu** das Gerät oder trägst dort ein neues ein. Was keinem Gerät zugeordnet
   ist, steht in einem eigenen Abschnitt. In die Bilanz geht es nach seiner Rolle trotzdem ein.
@@ -870,9 +870,9 @@ Ladegerät, Einspeisung und der PV-Anlage, aus der er lädt. Ruht ein Gerät, me
 **Ein Zähler für mehrere Geräte**, etwa die gemeinsame Zuleitung zweier Klimaanlagen: Wähle bei der Quelle unter
 *Gehört zu* als neues Gerät *Zwischenzähler*. Unter *Gebäude & Anlagen* kreuzt du beim Zähler danach an, welche Geräte er zählt.
 
-**Werte ergänzen:** Liefert ein Gerät mit eigener Anbindung einen Wert nicht, kann er aus Home Assistant kommen, zum
+**Werte ergänzen:** Liefert ein Gerät mit eigener Anbindung einen Wert nicht, kann er aus Home Assistant, ioBroker oder openHAB kommen, zum
 Beispiel der Vorlauf bei einer Wärmepumpe mit HeishaMon. Der ergänzte Wert geht vor. Fällt er aus, bleibt er leer, der des
-Geräts springt nicht ein. In der Quelle steht er unter *Ergänzt aus Home Assistant*. Den Strom misst besser ein eigener
+Geräts springt nicht ein. In der Quelle steht er unter *Ergänzt aus anderen Systemen*. Den Strom misst besser ein eigener
 Zähler, dafür legt FLUX eine zweite Quelle an.
 
 **Räume:** Im Schritt *Räume* der Abfrage kreuzt du an, was geheizt oder gekühlt wird. Zur Wahl stehen deine Raumliste und
@@ -999,7 +999,7 @@ FLUX leitet aus Bezeichnungen nichts ab. Was ein Wert ist, wählst du ausdrückl
 - Beim Feld einer Quelle unter *Messgröße* und, wo es sie gibt, unter *Bedeutung*, etwa *Vorlauftemperatur*, *oben im
   Speicher* oder *Verbrauch*. Ein Wert ohne Bedeutung wird nur angezeigt.
 - Bei HeishaMon steht die Bedeutung durch die festen Kennungen der Messwerte fest.
-- Bei einer Zentrale (CCU3, HCU, Home Assistant) unter *Fühler innen und außen*. Ohne Angabe zählt ein Fühler weder zur
+- Bei einer Zentrale (CCU3, HCU, Home Assistant, ioBroker, openHAB) unter *Fühler innen und außen*. Ohne Angabe zählt ein Fühler weder zur
   Raumtemperatur noch als Außenfühler. Beim Luftsensor wählst du, ob er draußen hängt.
 - Ob ein Gerät Warmwasser erzeugt, etwa eine Solarthermie, unter *Warmwasser*.
 
@@ -1132,7 +1132,45 @@ Jede Kachel und jeder Ordner gehört auf die linke oder rechte Seite der Stromfl
 - **Zuordnen:** Unter „Anpassen“ bringt der Pfeil auf der Kachel sie auf die andere Seite. Am Rechner lässt sie sich auch hinüberziehen. Solange nichts
   zugeordnet ist, steht die erste Hälfte links und die zweite rechts.
 
-## Home Assistant
+## Andere Systeme: Home Assistant, ioBroker und openHAB
+
+Andere Hauszentralen sind in FLUX Quellen und Senken wie alles andere auch. Auf beiden Seiten gibt es dafür die Karte
+*Andere Systeme*:
+
+- **Einstellungen, Quellen:** Messwerte und Schalter von dort in FLUX nutzen.
+- **Einstellungen, Senken:** Werte von FLUX dorthin senden und einzelne Funktionen zum Bedienen freigeben.
+
+Beides ist unabhängig voneinander. Jedes übernommene Gerät wird eine eigene Quelle. FLUX schlägt vor, was ein Gerät ist und
+was seine Werte bedeuten. Du siehst das vor dem Speichern und kannst alles ändern, danach gilt nur noch deine Auswahl.
+Geräte, die FLUX auch direkt erreicht, bindest du besser direkt an.
+
+| | Home Assistant | ioBroker | openHAB |
+|---|---|---|---|
+| Lesen und schalten | Zugriffstoken | Adapter *REST-API* | eingebaut, meist ohne Token |
+| Werte hinschicken | *Mosquitto broker* | Adapter *REST-API* | API-Token eines Administrators |
+| Dort zu finden | Gerät „FLUX“ | `0_userdata.0.flux` | Gruppe „FLUX“, Items `FLUX_…` |
+| Energie-Dashboard, vergangene Werte | ja | nein | nein |
+
+**ioBroker:** Installiere unter *Adapter* den Adapter „REST-API“. Trage in FLUX die Adresse ein, den Port 8093 ergänzt FLUX.
+Benutzer und Passwort brauchst du nur, wenn im Adapter die Anmeldung eingeschaltet ist. Geräte und Kanäle erkennt FLUX an
+den Objekten, Räume an den Aufzählungen. In Rechnungen stehen Datenpunkte in eckigen Klammern, zum Beispiel
+`[shelly.0.a.Power] - [shelly.0.b.Power]`. Zum Bedienen schreibst du einen freigegebenen Datenpunkt ohne Bestätigung (ack).
+
+**openHAB:** Die Adresse genügt, den Port 8080 ergänzt FLUX. Ist in openHAB unter *API Security* die *Implicit User Role*
+ausgeschaltet, brauchst du auch zum Lesen ein Token. Geräte und Räume erkennt FLUX am semantischen Modell. Ohne Modell
+erscheint jedes Item einzeln.
+
+**Gemeinsam gilt:** Was FLUX selbst dorthin geschickt hat, liest es nie wieder ein. Was von dort kommt, schickt es nicht
+dorthin zurück. Nach Schloss, Tor oder Alarm Klingendes lässt sich nicht schalten. Fällt die Verbindung aus, zeigt FLUX
+keinen Wert statt eines alten. Farben von Lampen ändert FLUX über ioBroker und openHAB nicht, nur die Helligkeit.
+
+### Wenn eine Quelle nichts liefert
+
+Unter *Quellen* ist sie rot markiert. Klappe sie auf: Dort steht, was los ist und was hilft. Unter *Meldung im Original* findest
+du den technischen Text. *Verbindung testen* prüft auch ungespeicherte Änderungen und nennt Messwerte, zu denen das Gerät
+nichts geliefert hat.
+
+### Werte an Home Assistant senden
 
 FLUX sendet seine Werte auf Wunsch an Home Assistant und meldet die Geräte dort selbst an.
 
@@ -1140,7 +1178,7 @@ FLUX sendet seine Werte auf Wunsch an Home Assistant und meldet die Geräte dort
    eignet sich nicht, weil Home Assistant MQTT 5 verlangt.
 2. In Home Assistant einen Benutzer für FLUX anlegen.
 3. Unter *Einstellungen, Geräte & Dienste* die Integration *MQTT* hinzufügen.
-4. In FLUX unter *Einstellungen, Home Assistant* Adresse, Benutzer und Passwort eintragen und
+4. In FLUX unter *Einstellungen, Senken, Andere Systeme, Home Assistant* Adresse, Benutzer und Passwort eintragen und
    *Prüfen und verbinden* wählen.
 
 Für das Energie-Dashboard eignen sich *Netzbezug*, *Einspeisung*, *Ertrag* je PV-Anlage, *Geladen* und
@@ -1199,7 +1237,7 @@ MQTT-Broker nötig.
 
 1. In Home Assistant am besten einen eigenen Benutzer für FLUX anlegen, Administrator muss er nicht sein. Mit
    ihm anmelden und unter *Profil, Sicherheit* ein langlebiges Zugriffstoken erzeugen.
-2. In FLUX unter *Einstellungen, Home Assistant* Adresse und Token eintragen, dann *Prüfen und verbinden*.
+2. In FLUX unter *Einstellungen, Quellen, Andere Systeme, Home Assistant* Adresse und Token eintragen, dann *Prüfen und verbinden*.
 3. *Aus dem Energie-Dashboard übernehmen*: FLUX zeigt, was in Home Assistant unter *Einstellungen, Dashboards,
    Energie* ausgewählt ist, und legt die eingeschalteten Einträge als Quellen an.
 4. Alles Weitere über *Einzelne Geräte hinzufügen*. FLUX schlägt Rolle und Werte vor. Vorzeichen prüfen und speichern: Bezug und

@@ -94,7 +94,6 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
         { id: "importexport", label: "Import / Export" },
         { id: "datenverwaltung", label: "Daten verwalten" },
         { id: "visualisierung", label: "Visualisierung" },
-        { id: "homeassistant", label: "Home Assistant" },
         { id: "zugriff", label: "Zugriffsschutz" },
         { id: "anomalie", label: "Anomalien" },
       ],

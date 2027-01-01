@@ -3,6 +3,7 @@
 
 // Beheizte Räume aus den Thermostaten der Zentralen (Quellen mit der Rolle "ccuHub"). Ob sie von Homematic oder aus
 // Home Assistant kommen, spielt hier keine Rolle mehr.
+import { istSystem, SYSTEMNAME } from "./systeme/ausdruck.js";
 import { getAllHubSubDevices, type HubSubDevice } from "./ccu.js";
 import { getAllAirStates } from "./airsensor.js";
 import { bestaetigt } from "./anlage/stand.js";
@@ -77,8 +78,8 @@ export function raumVorschlaege(): RaumVorschlag[] {
 export function externeRaeume(bereiche: Array<{ name: string; geschoss?: string }> = [], quellen = getSources(), geraete = raumGeraete()): ExternerRaum[] {
   const von = new Map(quellen.map((s) => [s.id, s])), m = new Map<string, { system: string; systemName: string; name: string; geschoss?: string; g: RaumGeraet[] }>();
   for (const b of bereiche) if (b.name.trim()) m.set(`ha|${b.name.trim()}`, { system: "ha", systemName: "Home Assistant", ...b, name: b.name.trim(), g: [] });
-  for (const g of geraete) { if (g.aussen || !g.raum || !(g.ist.length || g.regelt || g.ventil.length) || (g.raum === g.name && !g.regelt)) continue; const id = g.id.slice(0, g.id.indexOf("|")), s = von.get(id); if (!s || (g.nebenbei && s.role !== "hueBridge" && s.connection !== "homeassistant")) continue;
-    const ha = s.connection === "homeassistant", system = ha ? "ha" : id, k = `${system}|${g.raum}`, x = m.get(k) ?? { system, systemName: ha ? "Home Assistant" : s.label, name: g.raum, g: [] }; m.set(k, x); x.g.push(g); }
+  for (const g of geraete) { if (g.aussen || !g.raum || !(g.ist.length || g.regelt || g.ventil.length) || (g.raum === g.name && !g.regelt)) continue; const id = g.id.slice(0, g.id.indexOf("|")), s = von.get(id); if (!s || (g.nebenbei && s.role !== "hueBridge" && !istSystem(s.connection))) continue;
+    const ha = istSystem(s.connection) ? s.connection : null, system = ha ? (ha === "homeassistant" ? "ha" : ha) : id, k = `${system}|${g.raum}`, x = m.get(k) ?? { system, systemName: ha ? SYSTEMNAME[ha] : s.label, name: g.raum, g: [] }; m.set(k, x); x.g.push(g); }
   return [...m.values()].map(({ g, ...x }) => ({ ...x, geraete: g.map((y) => y.id), ...fasse(g) })).sort((a, b) => a.systemName.localeCompare(b.systemName, "de") || a.name.localeCompare(b.name, "de"));
 }
 // Die CCU3 meldet die Öffnung von 0 bis 1, alle anderen in Prozent.

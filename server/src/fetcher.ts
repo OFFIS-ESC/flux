@@ -6,7 +6,8 @@
 
 import { leseHaus } from "./homeassistant/hausgeraete.js";
 import { wallboxZustand } from "./homeassistant/geraetearten.js";
-import { haEntitaeten, leseHa } from "./homeassistant/eingang.js";
+import { istSystem } from "./systeme/ausdruck.js";
+import { entitaeten, leseSystem } from "./systeme/zugriff.js";
 import type { SourceConfig, Metric } from "./sources.js";
 import type { Anzeige } from "./zuordnung.js";
 import { emuPowerNow, emuMeterReading, emuMeterReadingOut } from "./emu.js";
@@ -84,13 +85,13 @@ const MQTT_REGELMAESSIG = new Set(["grid", "gridEmu", "pv", "acBattery", "batter
 const HEISHA_STROM = ["Heat_Power_Consumption", "DHW_Power_Consumption", "Cool_Power_Consumption"];
 // Fragt eine Quelle ab und extrahiert ihre Felder. Wirft bei HTTP/Timeout.
 export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
-  const r = await leseGeraet(src); return src.haZusatz?.length && src.connection !== "homeassistant" ? mitZusatz(src, r) : r;
+  const r = await leseGeraet(src); return src.haZusatz?.length && !istSystem(src.connection) ? mitZusatz(src, r) : r;
 }
 // Fehlt ein ergänzter Wert, weil Home Assistant gerade nicht antwortet, bleibt nur er weg. Das Gerät selbst ist gelesen.
-export function mitZusatz(src: SourceConfig, r: SourceReadResult, lies: typeof leseHa = leseHa): SourceReadResult {
+export function mitZusatz(src: SourceConfig, r: SourceReadResult, lies: typeof leseSystem = leseSystem): SourceReadResult {
   const values = { ...r.values }, dazu: Anzeige[] = [], ersetzt = new Set(src.haZusatz!.map((f) => f.zweck).filter(Boolean));
   for (const f of src.haZusatz!) try {
-    const h = lies({ ...src, connection: "homeassistant", role: "helper", fields: [f] }), x = extractFields(h.src, h.doc); if (!x.display.length) continue; dazu.push(...x.display); // helper: ohne die Sonderregeln einzelner Rollen
+    const h = lies({ ...src, connection: f.system ?? "homeassistant", role: "helper", fields: [f] }), x = extractFields(h.src, h.doc); if (!x.display.length) continue; dazu.push(...x.display); // helper: ohne die Sonderregeln einzelner Rollen
     if (f.metric !== "info" && f.metric !== "power") values[f.metric] = x.values[f.metric];
   } catch { /* siehe oben */ }
   // Auch wenn der ergänzte Wert gerade fehlt, springt der des Geräts nicht ein. Sonst wechselte die Quelle unbemerkt.
@@ -100,9 +101,9 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
   let doc: any;
 
   if (src.role === "brennstoff" && (src.bsMessung === "hand" || src.bsMessung === "laufzeit")) return { values: {}, display: [] }; // kein Gerät
-  if (src.connection === "homeassistant" && src.role !== "dcBattery") {
+  if (istSystem(src.connection) && src.role !== "dcBattery") {
     try {
-      const h = leseHa(src), r = extractFields(h.src, h.doc);
+      const h = leseSystem(src), r = extractFields(h.src, h.doc);
       if (src.role === "evcc") setEvccState(src.id, { ...wallboxZustand(r), title: src.label });
       return r;
     } catch (e: any) { if (src.role === "evcc") setEvccState(src.id, { ok: false, nurLesen: true, error: e?.message ?? String(e) }); throw e; }
@@ -287,9 +288,9 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     return { values: {}, display };
   }
 
-  if (src.role === "ccuHub" && src.hubTyp === "homeassistant") {
+  if (src.role === "ccuHub" && istSystem(src.hubTyp)) {
     try {
-      const { hub, licht } = leseHaus(src, await haEntitaeten()); setHubSnapshot(src.id, hub); setHueSnapshot(src.id, licht);
+      const { hub, licht } = leseHaus(src, await entitaeten(src.hubTyp)); setHubSnapshot(src.id, hub); setHueSnapshot(src.id, licht);
       const an = licht.subDevices.filter((x) => x.on).length, offen = hub.subDevices.filter((x) => x.kind === "contact" && x.wert === true).length, n = (k: string) => hub.subDevices.filter((x) => x.kind === k).length;
       return { values: {}, display: [{ label: "Geräte", value: hub.geraeteAnzahl, unit: "" }, ...(licht.subDevices.length ? [{ label: "Leuchten an", value: `${an} / ${licht.subDevices.length}`, unit: "" }] : []), ...(n("contact") ? [{ label: "Kontakte offen", value: `${offen} / ${n("contact")}`, unit: "" }] : [])] };
     } catch (e: any) { const error = e?.message ?? String(e); setHubSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] }); setHueSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] }); throw e; }

@@ -8,6 +8,8 @@
 // Antwort und ordnet ihn einer "Messgröße" (metric) zu. Die Aggregation
 // summiert dann über alle Quellen je Rolle/Metrik – egal wie viele.
 
+import type { SystemArt } from "./systeme/ausdruck.js";
+
 // === Achse 1: Rolle (rein bilanziell) ===
 // Bestimmt NUR, wie eine Quelle in die Energiebilanz einfließt.
 export type SourceRole =
@@ -140,6 +142,7 @@ export interface SourceField {
   unit: string; // "W", "kWh", "%", "V", "°C", ""
   scale?: number; // optionaler Umrechnungsfaktor (z.B. 1/1000/60), Default 1
   valueType?: ValueType; // Default "number"
+  system?: SystemArt; // nur bei haZusatz: woher der ergänzte Wert kommt, ohne Angabe Home Assistant
   zweck?: Zweck; // wofür FLUX den Wert auswertet. Die Bezeichnung spielt dafür keine Rolle (zuordnung.ts)
 }
 export type Zweck = "haupt" | "oben" | "unten" | "heizleistung" | "wwLeistung" | "kuehlleistung" | "betriebsmodus" | "wwBetrieb" | "dreiwege" | "kompressor" | "abtauung" | "aussen" | "vorlauf" | "vorlaufSoll" | "ruecklauf"
@@ -217,7 +220,7 @@ export interface SourceConfig {
   //           für die Abfrage nicht verwendet.
   // "udp"   = Marstek lokale API (UDP JSON-RPC), Speichermodell über acModel.
   // "modbus"= Modbus TCP (Port 502), Speichermodell über modbusModel.
-  connection?: "rest" | "mqtt" | "udp" | "modbus" | "homeassistant";
+  connection?: "rest" | "mqtt" | "udp" | "modbus" | SystemArt;
 
   // --- Modbus TCP (nur bei connection "modbus") ------------------------------
   // Zieladresse wird aus url (Host/IP) und modbusPort (Default 502) gebildet.
@@ -299,7 +302,7 @@ export interface SourceConfig {
   // (Default 80). hubTyp erlaubt später weitere Hubs (Default "ccu3").
   ccuHost?: string;
   ccuPort?: number;
-  hubTyp?: "ccu3" | "hcu" | "homeassistant";
+  hubTyp?: "ccu3" | "hcu" | SystemArt;
   zuordnung?: number; // 1: Zuordnungen stehen ausdrücklich in der Quelle, siehe zuordnung.ts
   sensorOrt?: Record<string, "innen" | "aussen">; // Fühler einer Zentrale. Ohne Eintrag zählt ein Fühler nirgends mit
   ortOffen?: boolean; // Zentrale aus der Zeit vor v778, Fühler werden einmal nach der alten Regel zugeordnet
@@ -307,7 +310,7 @@ export interface SourceConfig {
   // Einzelne Werte, die das Gerät selbst nicht liefert und die deshalb aus Home Assistant dazukommen. Nur bei anderer Anbindung.
   haZusatz?: SourceField[];
   haVentile?: Record<string, string>; // Thermostat (climate.…) -> Sensor mit der Ventilöffnung in %
-  haGeraete?: string[]; // hubTyp "homeassistant": ausgewählte Entitäten, nur sie werden gelesen und geschaltet
+  haGeraete?: string[]; // Hauszentrale wie Home Assistant: ausgewählte Werte, nur sie werden gelesen und geschaltet
   // Nur für hubTyp "hcu": Auth-Token (per Knopfdruck erzeugt) und SGTIN/Access-
   // Point-ID der HCU. Werden als Header für die lokale Homematic-IP-API genutzt.
   hcuAuthToken?: string;

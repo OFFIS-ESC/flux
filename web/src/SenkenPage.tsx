@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { nf } from "./chartUtils";
 import { ExtHemsConfig, type ExtHemsSink } from "./ExtHemsConfig";
+import { SystemSenken } from "./systeme/SystemSenken";
 import { SenkenVerbund } from "./SenkenVerbund";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Meldung, Schalter, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { SpeicherLeiste } from "./ui/entwurf";
@@ -139,6 +140,7 @@ export function SenkenPage() {
           <button type="button" className="ui-btn gefahr" style={{ marginTop: 14 }} onClick={() => { if (window.confirm(`Senke „${s.name}“ löschen?`)) setEntwurf(l.filter((x) => x.id !== s.id)); }}>Senke löschen</button>
         </Klappzeile>); })}</Karte>
       {d?.ctBalancer?.active && verbund && <SenkenVerbund v={d.ctBalancer} s={verbund} set={(p) => setze(verbund.id, p)} />}
+      <SystemSenken melde={setM} />
       <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => { setEntwurf(null); setNeu(""); }} />
       <Meldung m={m} onZu={zu} />
     </Seite>

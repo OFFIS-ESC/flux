@@ -7,6 +7,7 @@
 // und der Baustein merkt sich in `quellen`, welche Quellen zu ihm gehören. So rechnen alle Auswertungen weiter mit
 // denselben Angaben, und es kann keine zweite, abweichende Zuordnung geben. Namen spielen nirgends eine Rolle.
 
+import { istSystem, SYSTEMNAME, type SystemArt } from "../systeme/ausdruck";
 import { setzePlatz } from "../haPlaetze.js";
 import { bsEinheit, neueQuelle, rolle, setzeZweck, wwArt, type Metric, type Quelle, type SourceField, type Zweck } from "../quellenModell.js";
 import { aktiv, aendere, geruest, neuesTeil, teil, type Anlage, type Art, type Teil } from "./modell.js";
@@ -38,7 +39,7 @@ export const STELLEN: Partial<Record<Art, Stelle[]>> = {
 };
 // Was Geräte mit eigener Anbindung ohne einzelne Felder liefern.
 const FEST: Record<string, string[]> = { evcc: ["leistung", "energie", "status", "sitzung"], pleosVehicle: AUTO.map((s) => s.k), vallox: ["betrieb", "lufttemperaturen"], smgw: ["zaehlerstaende"], gridEmu: ["leistung", "bezug", "einspeisung"], airSensor: ["temperatur"] };
-const fest = (q: Quelle): string[] => (q.connection === "homeassistant" ? [] : q.role === "acBattery" && (["udp", "modbus"].includes(q.connection ?? "") || (!q.connection && (q.acModel ?? "marstek-venus") === "marstek-venus")) ? ["leistung", "soc", "geladen", "entladen"] : FEST[q.role] ?? []);
+const fest = (q: Quelle): string[] => (istSystem(q.connection) ? [] : q.role === "acBattery" && (["udp", "modbus"].includes(q.connection ?? "") || (!q.connection && (q.acModel ?? "marstek-venus") === "marstek-venus")) ? ["leistung", "soc", "geladen", "entladen"] : FEST[q.role] ?? []);
 
 const istLeistung = (s: Stelle) => s.metric === "power";
 // Quellen eines Geräts: seine eigenen und die, die nur die Leistung dazu liefern.
@@ -50,7 +51,7 @@ function eine(s: Stelle, t: Teil, l: Quelle[], alle: Quelle[]): Belegung {
   // Bei getrennt gemessenem Strom zählt der Zähler, nicht das Gerät selbst.
   const strom = istLeistung(s) || s.metric === "energyTotal", folge = strom ? [...l].sort((x, y) => Number(!!y.subordinateOf) - Number(!!x.subordinateOf)) : l;
   for (const q of folge) {
-    const zusatz = q.connection !== "homeassistant" && (q.haZusatz ?? []).find((f) => (s.zweck ? f.zweck === s.zweck : f.metric === s.metric)); if (zusatz) return { stelle: s, art: "gemessen", quelle: q, feld: zusatz, text: "aus Home Assistant" };
+    const zusatz = !istSystem(q.connection) && (q.haZusatz ?? []).find((f) => (s.zweck ? f.zweck === s.zweck : f.metric === s.metric)); if (zusatz) return { stelle: s, art: "gemessen", quelle: q, feld: zusatz, text: `aus ${SYSTEMNAME[zusatz.system ?? "homeassistant"]}` };
     if (q.role === "batteryOut" && s.k === "geladen" || q.role === "batteryIn" && (s.k === "entladen")) continue;
     const feld = (q.fields ?? []).find((f) => (s.zweck ? f.zweck === s.zweck : (f.metric === s.metric && !f.zweck) || (q.role === "batteryOut" && s.k === "entladen" && f.metric === "energyTotal")) && f.jsonPath.trim());
     if (feld && s.k === "verbrauch" && q.bsMessung === "leistung") return { stelle: s, art: "geschaetzt", quelle: q, feld, text: "geschätzt aus der Leistung des Brenners" };
@@ -125,7 +126,7 @@ export function quelleFuer(t: Teil): Quelle | null {
 }
 
 // ---- Zuordnen von der Messstelle aus ----------------------------------------------
-export type Wahl = { art: "feld"; quelle: string; feld: number } | { art: "leistung"; quelle: string } | { art: "ha"; id: string; e?: { einheit: string; wert: string } };
+export type Wahl = { art: "feld"; quelle: string; feld: number } | { art: "leistung"; quelle: string } | { art: "ha"; system: SystemArt; id: string; e?: { einheit: string; wert: string } };
 // Welche Quelle nimmt den Wert auf? Die, deren Rolle zum Gerät passt.
 export const hauptQuelle = (t: Teil, alle: Quelle[]): Quelle | undefined => { const l = (t.quellen ?? []).flatMap((id) => alle.filter((q) => q.id === id)); return l.find((q) => passtZu(t, q) && q.role === "brennstoff") ?? l.find((q) => passtZu(t, q)) ?? l[0]; };
 // Geräte, deren Auswertungen einzelne Werte nach ihrer Bedeutung lesen, dürfen sie auch von woanders bekommen.
@@ -138,20 +139,20 @@ export function ordneZu(alle: Quelle[], t: Teil, s: Stelle, w: Wahl): { quellen:
   if (w.art === "feld") return { quellen: ersetze(w.quelle, (q) => ({ fields: s.zweck ? setzeZweck(q.fields, w.feld, s.zweck) : q.fields.map((f, i) => (i === w.feld ? { ...f, metric: s.metric } : f.metric === s.metric ? { ...f, metric: "info" as Metric } : f)) })) };
   if (w.art === "leistung") return !haupt ? { fehler: `${t.name} hat noch keine eigene Quelle.` } : haupt.id === w.quelle ? { fehler: "Das ist die Quelle selbst." } : { quellen: ersetze(haupt.id, () => ({ powerSourceId: w.quelle })) };
   const platz = { l: s.l, z: s.zweck, metric: s.metric, unit: s.einheit, typ: s.typ, auch: s.auch };
-  if (!haupt) { const n = quelleFuer(t), kwh = n?.bsArt === "gas" && ["kWh", "MWh", "Wh"].includes(w.e?.einheit ?? ""); if (n && kwh) n.bsEinheit = "kwh"; return !n ? { fehler: "Dieses Gerät kann FLUX noch nicht auslesen." } : { quellen: [...alle, { ...n, connection: "homeassistant", url: "", ...(n.bsMessung === "hand" && s.k === "verbrauch" ? { bsMessung: "zaehler" } : {}), fields: setzePlatz([], n.role === "brennstoff" && s.zweck === "haupt" ? { ...platz, unit: bsEinheit(n) } : platz, w.id, w.e) }], neu: n.id }; }
-  if (haupt.connection === "homeassistant") return { quellen: ersetze(haupt.id, (q) => ({ fields: setzePlatz(q.fields ?? [], q.role === "brennstoff" && s.zweck === "haupt" ? { ...platz, unit: bsEinheit(q) } : platz, w.id, w.e) })) };
+  if (!haupt) { const n = quelleFuer(t), kwh = n?.bsArt === "gas" && ["kWh", "MWh", "Wh"].includes(w.e?.einheit ?? ""); if (n && kwh) n.bsEinheit = "kwh"; return !n ? { fehler: "Dieses Gerät kann FLUX noch nicht auslesen." } : { quellen: [...alle, { ...n, connection: w.system, url: "", ...(n.bsMessung === "hand" && s.k === "verbrauch" ? { bsMessung: "zaehler" } : {}), fields: setzePlatz([], n.role === "brennstoff" && s.zweck === "haupt" ? { ...platz, unit: bsEinheit(n) } : platz, w.id, w.e) }], neu: n.id }; }
+  if (haupt.connection === w.system) return { quellen: ersetze(haupt.id, (q) => ({ fields: setzePlatz(q.fields ?? [], q.role === "brennstoff" && s.zweck === "haupt" ? { ...platz, unit: bsEinheit(q) } : platz, w.id, w.e) })) };
   if (s.metric === "energyTotal") {
     // Zählerstände gehören zu dem Zähler, der auch die Leistung misst.
-    const z = alle.find((q) => q.id === haupt.powerSourceId); return z?.connection === "homeassistant" ? { quellen: ersetze(z.id, (q) => ({ fields: setzePlatz(q.fields ?? [], platz, w.id, w.e) })) } : { fehler: "Ordne zuerst die Leistung aus Home Assistant zu. Der Zählerstand kommt dann vom selben Stromzähler." };
+    const z = alle.find((q) => q.id === haupt.powerSourceId); return z?.connection === w.system ? { quellen: ersetze(z.id, (q) => ({ fields: setzePlatz(q.fields ?? [], platz, w.id, w.e) })) } : { fehler: "Ordne zuerst die Leistung aus demselben System zu. Der Zählerstand kommt dann vom selben Stromzähler." };
   }
-  if (!istLeistung(s)) return kannErgaenzen(haupt, s) ? { quellen: ersetze(haupt.id, (q) => ({ haZusatz: setzePlatz(q.haZusatz ?? [], platz, w.id, w.e) })) } : { fehler: `„${haupt.label}“ kann diesen Wert nicht aufnehmen.` };
+  if (!istLeistung(s)) return kannErgaenzen(haupt, s) ? { quellen: ersetze(haupt.id, (q) => ({ haZusatz: setzePlatz(q.haZusatz ?? [], platz, w.id, w.e).map((f) => (f.jsonPath === w.id && w.system !== "homeassistant" ? { ...f, system: w.system } : f)) })) } : { fehler: `„${haupt.label}“ kann diesen Wert nicht aufnehmen.` };
   // Das Gerät hat schon eine eigene Anbindung, nur der Strom kommt von woanders: eigene Quelle für den Zähler.
-  const n: Quelle = { ...neueQuelle(), label: `Stromzähler ${t.name}`, role: "consumer", connection: "homeassistant", url: "", zuordnung: 1, fields: setzePlatz([], platz, w.id, w.e) };
+  const n: Quelle = { ...neueQuelle(), label: `Stromzähler ${t.name}`, role: "consumer", connection: w.system, url: "", zuordnung: 1, fields: setzePlatz([], platz, w.id, w.e) };
   return { quellen: [...ersetze(haupt.id, () => ({ powerSourceId: n.id })), n] };
 }
 // Felder, die für eine Messstelle in Frage kommen: aus den eigenen Quellen, gleiche Einheit und noch ohne Aufgabe.
 // Bei HeishaMon stehen die Felder fest, dort wählt man die Werte in der Quelle aus.
-export const freieFelder = (t: Teil, s: Stelle, alle: Quelle[]): Array<{ quelle: Quelle; feld: SourceField; i: number }> => (t.quellen ?? []).flatMap((id) => alle.filter((q) => q.id === id)).filter((q) => !String(q.wpAnbindung ?? "").startsWith("heishamon") || q.connection === "homeassistant").flatMap((q) => (q.fields ?? []).map((feld, i) => ({ quelle: q, feld, i }))).filter(({ feld: f }) => !!f.jsonPath.trim() && !f.zweck && (s.typ === "bool" ? f.valueType === "bool" : s.typ === "string" ? f.valueType === "string" : (f.valueType ?? "number") === "number" && ((!s.einheit && !s.auch) || f.unit === s.einheit || !!s.auch?.includes(f.unit))) && (s.zweck ? f.metric === "info" || f.metric === s.metric : f.metric === "info"));
+export const freieFelder = (t: Teil, s: Stelle, alle: Quelle[]): Array<{ quelle: Quelle; feld: SourceField; i: number }> => (t.quellen ?? []).flatMap((id) => alle.filter((q) => q.id === id)).filter((q) => !String(q.wpAnbindung ?? "").startsWith("heishamon") || istSystem(q.connection)).flatMap((q) => (q.fields ?? []).map((feld, i) => ({ quelle: q, feld, i }))).filter(({ feld: f }) => !!f.jsonPath.trim() && !f.zweck && (s.typ === "bool" ? f.valueType === "bool" : s.typ === "string" ? f.valueType === "string" : (f.valueType ?? "number") === "number" && ((!s.einheit && !s.auch) || f.unit === s.einheit || !!s.auch?.includes(f.unit))) && (s.zweck ? f.metric === "info" || f.metric === s.metric : f.metric === "info"));
 // Quellen, die allein die Leistung für ein anderes Gerät liefern dürfen.
 export const leistungsQuellen = (a: Anlage, t: Teil, alle: Quelle[]): Quelle[] => alle.filter((q) => ["consumer", "helper", "info"].includes(q.role) && !q.powerSourceId && !q.subordinateOf && !t.quellen?.includes(q.id) && (q.fields ?? []).some((f) => f.metric === "power" && f.jsonPath.trim()) && (() => { const b = teilVon(a, q, alle); return !b || b.art === "verbraucher" || b.art === "zaehler"; })());
 // Passende Quellen, die noch keinem Gerät gehören.

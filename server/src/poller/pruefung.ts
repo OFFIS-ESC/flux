@@ -12,10 +12,12 @@ import { istPvZeit } from "../anomaly.js";
 import { getCtFehler } from "../marstekCt.js";
 import { getMqttStatus } from "../mqttbroker.js";
 import { heishaNutztInternenBroker } from "../mqttClient.js";
-import { eingangBereit } from "../homeassistant/eingang.js";
+import type { Erklaerung } from "../fehlertexte.js";
+import { istSystem } from "../systeme/ausdruck.js";
+import { systemBereit, systemVon } from "../systeme/zugriff.js";
 import * as pvanlagen from "../pvanlagen.js";
 import type { SourceConfig } from "../sources.js";
-import { behoben, erklaere, getStoerungen, nurNoch, stoerung } from "../stoerungen.js";
+import { behoben, erklaere, getStoerungen, nurNoch, stoerung, mitTechnik } from "../stoerungen.js";
 import { FLUX_START_MS, isFreshForControl, powerOf, sourceStatus } from "./messwerte.js";
 import { getCtSinkInfo, getSinkStatus } from "./senken.js";
 import { leserAusfall } from "../accessreader.js";
@@ -54,8 +56,8 @@ function pruefeLeser(): void {
 }
 
 function pruefeQuellen(): void {
-  // Fehlt die Verbindung zu Home Assistant, meldet sich diese selbst, nicht jede Quelle einzeln.
-  const alle = stummeQuellen().filter(({ s }) => (s.connection !== "homeassistant" && s.hubTyp !== "homeassistant") || eingangBereit()), ids = new Set(alle.map(({ s }) => `quelle:${s.id}`));
+  // Fehlt die Verbindung zu einer anderen Hauszentrale, meldet sich diese selbst, nicht jede Quelle einzeln.
+  const alle = stummeQuellen().filter(({ s }) => { const x = systemVon(s); return !x || systemBereit(x); }), ids = new Set(alle.map(({ s }) => `quelle:${s.id}`));
   // Fällt vieles gleichzeitig aus, liegt es selten an den einzelnen Geräten.
   const laut = alle.filter(({ s }) => !getStoerungen().some((x) => x.stumm && x.id === `quelle:${s.id}`));
   if (laut.length >= 5) {
@@ -65,8 +67,8 @@ function pruefeQuellen(): void {
   }
   behoben("quellen"); nurNoch("quelle:", ids);
   for (const { s, seit } of alle) {
-    const fehler = sourceStatus[s.id]?.lastError, u = fehler ? erklaere(fehler) : { text: "Das Gerät hat bisher keine Werte gesendet", tun: undefined }, nie = sourceStatus[s.id]?.lastSuccess == null;
-    stoerung(`quelle:${s.id}`, { stufe: s.role === "grid" ? "fehler" : "warnung", titel: `„${s.label}“ liefert keine Werte`, folge: (s.hubTyp === "homeassistant" ? "Raumtemperaturen und Ventile sind veraltet." : FOLGE[s.role]) ?? (s.deviceType === "heatpump" ? "Messwerte und Steuerung der Wärmepumpe fallen aus." : "Die Werte sind veraltet."), tun: u.tun ?? "Prüfe die Quelle unter Einstellungen, Quellen.", detail: `${nie ? "Seit dem Start von FLUX kein Wert" : `Letzter Wert vor ${min(Date.now() - seit)}`}. ${u.text}`, seite: "status" }, s.role === "pv" ? { nachMin: 60 } : { seit }); // morgens Zeit zum Aufwachen lassen
+    const fehler = sourceStatus[s.id]?.lastError, u: Erklaerung = fehler ? erklaere(fehler, s) : { text: "Das Gerät hat bisher keine Werte gesendet." }, nie = sourceStatus[s.id]?.lastSuccess == null;
+    stoerung(`quelle:${s.id}`, { stufe: s.role === "grid" ? "fehler" : "warnung", titel: `„${s.label}“ liefert keine Werte`, folge: (istSystem(s.hubTyp) ? "Raumtemperaturen und Ventile sind veraltet." : FOLGE[s.role]) ?? (s.deviceType === "heatpump" ? "Messwerte und Steuerung der Wärmepumpe fallen aus." : "Die Werte sind veraltet."), tun: u.tun ?? "Prüfe die Quelle unter Einstellungen, Quellen.", detail: `${nie ? "Seit dem Start von FLUX kein Wert" : `Letzter Wert vor ${min(Date.now() - seit)}`}. ${mitTechnik(u)}`, seite: "status" }, s.role === "pv" ? { nachMin: 60 } : { seit }); // morgens Zeit zum Aufwachen lassen
   }
 }
 

@@ -18,6 +18,7 @@
 //   /addons/xmlapi/statelist.cgi   – alle Geräte/Kanäle/Zustände (ein Abruf)
 //   /addons/xmlapi/statechange.cgi?ise_id=<id>&new_value=<v> – Wert setzen
 
+import { istSystem, type SystemArt } from "./systeme/ausdruck.js";
 import { schalteHaus } from "./homeassistant/hausgeraete.js";
 import type { SourceConfig } from "./sources.js";
 import http from "node:http";
@@ -596,7 +597,7 @@ async function schalteHcuDatenpunkt(cfg: HcuConfig, id: string, wert: number | b
 // Bekommt die volle relevante Config, damit hub-spezifische Felder (HCU-Token)
 // durchgereicht werden können.
 export interface HubConfig {
-  hubTyp?: "ccu3" | "hcu" | "homeassistant";
+  hubTyp?: "ccu3" | "hcu" | SystemArt;
   haGeraete?: string[];
   host: string; port?: number;
   hcuAuthToken?: string; hcuSgtin?: string; hcuDoorLockPin?: string;
@@ -610,7 +611,7 @@ export async function pollHub(cfg: HubConfig): Promise<HubSnapshot> {
 export const hubKonfig = (s: SourceConfig): HubConfig => ({ hubTyp: s.hubTyp, host: s.ccuHost ?? "", port: s.ccuPort, hcuAuthToken: s.hcuAuthToken, hcuSgtin: s.hcuSgtin, hcuDoorLockPin: s.hcuDoorLockPin, haGeraete: s.haGeraete });
 // Einen Datenpunkt der Zentrale setzen. Was erlaubt ist, hängt von der Art der Zentrale ab.
 export async function schalteHub(cfg: HubConfig, id: string, wert: number | boolean | string): Promise<{ ok: boolean; error?: string }> {
-  if (cfg.hubTyp === "homeassistant") return schalteHaus(cfg.haGeraete ?? [], id, wert);
+  if (istSystem(cfg.hubTyp)) return schalteHaus(cfg.haGeraete ?? [], id, wert, cfg.hubTyp);
   if (cfg.hubTyp === "hcu") return schalteHcuDatenpunkt({ host: cfg.host, port: cfg.port, authToken: cfg.hcuAuthToken, sgtin: cfg.hcuSgtin, doorLockPin: cfg.hcuDoorLockPin }, id, wert);
   // CCU3 kennt bislang nur bool/Zahl; "stop" und String-Befehle (z.B. Lock-Status)
   // werden dort nicht unterstützt (das DLD läuft nur über die HCU-JSON-API).

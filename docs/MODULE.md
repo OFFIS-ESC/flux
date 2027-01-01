@@ -6,7 +6,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Server
 
-`server/src`, 104 Dateien
+`server/src`, 105 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -38,6 +38,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [extHems.ts](../server/src/extHems.ts) | Datenbereitstellung für externe HEMS (sinkRole "extHems"). |
 | [fahrplanOpt.ts](../server/src/fahrplanOpt.ts) | Multikriterielle Fahrplanoptimierung für die Wärmepumpe (Stufe 1). |
 | [fehler.ts](../server/src/fehler.ts) | Unerwartete Programmfehler auffangen, festhalten und zeigen. |
+| [fehlertexte.ts](../server/src/fehlertexte.ts) | Technische Fehlermeldungen verständlich erklären: was los ist, was hilft, und getrennt davon die Meldung im Original für alle, die genauer nachsehen wollen. |
 | [fetcher.ts](../server/src/fetcher.ts) | Liest die Werte einer Quelle, gleich welcher Art: REST, MQTT, Modbus, Home Assistant und die Anbindungen mit eigenem Protokoll. Jede Art liefert dieselben Felder (readSource). |
 | [formula.ts](../server/src/formula.ts) | Kleiner, sicherer Ausdrucks-Evaluator für benutzerdefinierte Senken-Formeln. |
 | [fuel.ts](../server/src/fuel.ts) | Spritpreise (Super E5, Super E10, Diesel) einer bestimmten Tankstelle über die Tankerkönig-API, die die amtlichen MTS-K-Daten (Markttransparenzstelle für Kraftstoffe) unter CC BY 4.0 bereitstellt. |
@@ -212,7 +213,6 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [fahrplan.ts](../server/src/routen/fahrplan.ts) | Schnittstellen und Berechnung für den Fahrplan der Wärmepumpe. |
 | [gemeinsam.ts](../server/src/routen/gemeinsam.ts) | Kleine Helfer, die mehrere Schnittstellen brauchen. |
 | [geraete.ts](../server/src/routen/geraete.ts) | Schnittstellen für Geräte: Wallbox, Fahrzeug, Lüftung, Klima, MQTT, Smart Meter Gateway und weitere. |
-| [homeassistant.ts](../server/src/routen/homeassistant.ts) | Schnittstellen zur Anbindung an Home Assistant. Das Passwort wird nie zurückgegeben. |
 | [oberflaeche.ts](../server/src/routen/oberflaeche.ts) | Schnittstellen für Menü und Kacheln. |
 | [photovoltaik.ts](../server/src/routen/photovoltaik.ts) | Schnittstellen für PV-Anlagen, Prognose, Wetter und Ladeplaner. |
 | [preise.ts](../server/src/routen/preise.ts) | Schnittstellen für Kosten, Tarife, Börsenpreise und Energy Sharing. |
@@ -225,6 +225,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [sicherheit.ts](../server/src/routen/sicherheit.ts) | Schnittstellen für Zugang, Homematic-Geräte und Kameras. |
 | [speicher.ts](../server/src/routen/speicher.ts) | Schnittstellen für Batteriespeicher. |
 | [system.ts](../server/src/routen/system.ts) | Schnittstellen für Zustand, Version, Updates und Protokoll. |
+| [systeme.ts](../server/src/routen/systeme.ts) | Schnittstellen zu anderen Hauszentralen: Home Assistant, ioBroker und openHAB. Passwörter und Token werden nie zurückgegeben. |
 | [verbrauch.ts](../server/src/routen/verbrauch.ts) | Schnittstellen für den Verbrauch einzelner Geräte und Räume. |
 | [waerme.ts](../server/src/routen/waerme.ts) | Schnittstellen für Brennstoffe und Wärmebilanz. |
 | [waermepumpe.ts](../server/src/routen/waermepumpe.ts) | Schnittstellen für Wärmepumpe und Warmwasser. |
@@ -243,9 +244,23 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [protokoll.ts](../server/src/sauger/protokoll.ts) | Saugroboter von Dreame und Mova: Nummern der Messwerte und Befehle (MIOT, „siid.piid“) und ihre Bedeutung auf Deutsch. |
 | [sauger.ts](../server/src/sauger/sauger.ts) | Saugroboter abfragen und steuern: Zustand, Karte, Start einer Reinigung, Warteschlange, Wochenplan und Aufzeichnung der Fahrten. |
 
+## Server: andere Systeme
+
+`server/src/systeme`, 7 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [abfrage.ts](../server/src/systeme/abfrage.ts) | Hält die Werte von ioBroker oder openHAB aktuell: einmal alles lesen, danach alle paar Sekunden nachfragen. Was die beiden unterscheidet, steht in iobroker.ts und openhab.ts. |
+| [ausdruck.ts](../server/src/systeme/ausdruck.ts) | Andere Hauszentralen (Home Assistant, ioBroker, openHAB): Namen und die Schreibweise ihrer Werte. |
+| [ausgang.ts](../server/src/systeme/ausgang.ts) | Werte von FLUX an ioBroker und openHAB senden und freigegebene Befehle von dort annehmen. |
+| [iobroker.ts](../server/src/systeme/iobroker.ts) | Werte aus ioBroker lesen und dort schalten, über den Adapter „REST-API“ (iobroker.rest-api, Port 8093). |
+| [openhab.ts](../server/src/systeme/openhab.ts) | Items aus openHAB lesen und dort schalten, über die eingebaute REST-Schnittstelle (Port 8080). |
+| [zugang.ts](../server/src/systeme/zugang.ts) | Zugangsdaten zu ioBroker und openHAB und ein kleiner HTTP-Zugriff dafür. |
+| [zugriff.ts](../server/src/systeme/zugriff.ts) | Gemeinsamer Zugriff auf Werte anderer Hauszentralen, gleich ob Home Assistant, ioBroker oder openHAB. |
+
 ## Oberfläche
 
-`web/src`, 164 Dateien
+`web/src`, 163 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -288,7 +303,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [GasheizungKarten.tsx](../web/src/GasheizungKarten.tsx) | Liveansicht von Gas- und Ölkesseln: Zeichnung und die Karten zu Brennwertnutzung und Verbleib des Brennstoffs. |
 | [GasheizungSchema.tsx](../web/src/GasheizungSchema.tsx) | Gas- und Ölkessel von innen: Brennstoff und Luft brennen nach unten, das Heizwasser fließt dem Abgas entgegen nach oben. Je kälter der Rücklauf, desto mehr Wasserdampf kondensiert unten im Wärmetauscher. |
 | [GasheizungVorfuehrung.tsx](../web/src/GasheizungVorfuehrung.tsx) | Ein erfundener Wintertag mit Gasheizung im Zeitraffer. Gespeichert wird dabei nichts. |
-| [HaEntitaet.tsx](../web/src/HaEntitaet.tsx) | Auswahl von Entitäten und Geräten aus Home Assistant für den Quellen-Editor. |
+| [HaEntitaet.tsx](../web/src/HaEntitaet.tsx) | Auswahl von Werten und Geräten aus Home Assistant, ioBroker oder openHAB für den Quellen-Editor. |
 | [HaHaus.tsx](../web/src/HaHaus.tsx) | Licht, Rollläden, Kontakte und Raumklima aus Home Assistant auswählen. Daraus wird eine einzige Quelle. |
 | [HaUebernahme.tsx](../web/src/HaUebernahme.tsx) | Übernahme aus Home Assistant: die Zuordnung des Energie-Dashboards und die vergangenen Werte. |
 | [Haus3D.tsx](../web/src/Haus3D.tsx) | Zeichnet das Modell aus anlage/modell3d.ts mit three.js. Wird erst geladen, wenn jemand das 3D-Modell öffnet. Ziehen dreht das Haus, zwei Finger oder die Knöpfe zoomen, Pfeiltasten gehen auch. |
@@ -303,7 +318,6 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [HilfePages.tsx](../web/src/HilfePages.tsx) | Hilfe: nur, was nicht schon auf den Seiten selbst steht. Jedes Thema lässt sich aufklappen und führt mit einem Verweis zur passenden Seite. |
 | [HilfeUeberPage.tsx](../web/src/HilfeUeberPage.tsx) | "Über FLUX" – Autoren, Lizenz, Förderhinweise/Danksagung und Zitierung. Die Förderlogos liegen als Assets unter web/public/foerderung/ und werden unter /foerderung/&lt;datei>.png ausgeliefert. |
 | [HistorischesWetter.tsx](../web/src/HistorischesWetter.tsx) | Aufgezeichnetes Wetter eines Tages. |
-| [HomeAssistantPage.tsx](../web/src/HomeAssistantPage.tsx) | Einstellungen, Home Assistant: Verbindung zum MQTT-Broker und Auswahl der Geräte. |
 | [IconPicker.tsx](../web/src/IconPicker.tsx) | Auswahl eines Symbols für Geräte und Kacheln. |
 | [ImportExportPage.tsx](../web/src/ImportExportPage.tsx) | Einstellungen und Messdaten als Datei sichern und wieder einspielen. |
 | [KachelDialoge.tsx](../web/src/KachelDialoge.tsx) | Dialoge der Übersicht: Kachel hinzufügen und Szenen bearbeiten. |
@@ -446,15 +460,28 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [daten.ts](../web/src/sauger/daten.ts) | Saugroboter: Daten vom Server und gemeinsame Texte. |
 | [lage.ts](../web/src/sauger/lage.ts) | Karte des Roboters auf den Grundriss legen. Der Grundriss gilt, die Karte wird gedreht, verschoben und wenn nötig leicht gestreckt. Diese Datei liegt gleichlautend in server/src/sauger und web/src/sauger, test/sauger.test.ts prüft das. |
 
+## web/src/systeme
+
+`web/src/systeme`, 5 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [RestZugang.tsx](../web/src/systeme/RestZugang.tsx) | Zugang zu ioBroker oder openHAB. Derselbe für beide Richtungen, auf „Quellen“ und „Senken“. |
+| [SystemQuellen.tsx](../web/src/systeme/SystemQuellen.tsx) | Karte „Andere Systeme“ auf der Seite „Quellen“: Home Assistant, ioBroker und openHAB verbinden und Geräte von dort übernehmen. |
+| [SystemSenken.tsx](../web/src/systeme/SystemSenken.tsx) | Karte „Andere Systeme“ auf der Seite „Senken“: Werte von FLUX an Home Assistant, ioBroker und openHAB senden und festlegen, was sich von dort bedienen lässt. |
+| [ausdruck.ts](../web/src/systeme/ausdruck.ts) | Andere Hauszentralen (Home Assistant, ioBroker, openHAB): Namen und die Schreibweise ihrer Werte. |
+| [gemeinsam.tsx](../web/src/systeme/gemeinsam.tsx) | Andere Hauszentralen: gemeinsame Bausteine für „Quellen“ und „Senken“ und der Stand aller drei. |
+
 ## Oberfläche: gemeinsame Bausteine
 
-`web/src/ui`, 11 Dateien
+`web/src/ui`, 12 Dateien
 
 | Datei | Aufgabe |
 |---|---|
 | [Bausteine.tsx](../web/src/ui/Bausteine.tsx) | Gemeinsame Bausteine der Oberfläche. Neue und umgestellte Seiten setzen sich ausschließlich hieraus zusammen; Farben und Maße stehen in ui.css. |
 | [Diagramm.tsx](../web/src/ui/Diagramm.tsx) | Diagramm-Grundgerüst. Anders als die älteren Diagramme mit fester Zeichenfläche (die am Handy samt Beschriftung verkleinert werden) misst es die verfügbare Breite und zeichnet genau dafür: Schrift bleibt immer gleich gut lesbar. |
 | [Fehlergrenze.tsx](../web/src/ui/Fehlergrenze.tsx) | Fängt Fehler beim Zeichnen einer Seite ab. Ohne sie würde ein Fehler auf einer Seite die gesamte Oberfläche samt Menü leeren. |
+| [Fehlerhinweis.tsx](../web/src/ui/Fehlerhinweis.tsx) | Fehler verständlich zeigen: was los ist, was hilft, und die technische Meldung nur auf Wunsch. |
 | [Formular.tsx](../web/src/ui/Formular.tsx) | Eingabefelder mit Beschriftung darüber, für alle Formulare. Sie ordnen sich in &lt;Formular> selbst in Spalten an und brechen am Handy um. |
 | [design.ts](../web/src/ui/design.ts) | Helle oder dunkle Ansicht. Wie die Größe je Gerät im Browser gespeichert. |
 | [entwurf.tsx](../web/src/ui/entwurf.tsx) | Einstellungsseiten arbeiten mit einem Entwurf: Änderungen gelten erst nach „Speichern". Solange einer offen ist, fragt FLUX vor dem Verlassen nach. |

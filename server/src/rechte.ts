@@ -81,5 +81,5 @@ export function filtereState(s: FullState, r: Rechte): FullState {
   if (r.stufe === "verwalten") return s;
   // Adressen von Verbrauchern sind anklickbare Links, ohne Zugangsdaten und Parameter.
   return { ...s, live: { ...s.live, consumers: s.live.consumers.map((c) => ({ ...c, url: (c.url ?? "").replace(/\/\/[^/@]*@/, "//").replace(/[?#].*$/, "") })) }, stoerungen: s.stoerungen.map(({ detail: _d, ...x }) => x),
-    sources: s.sources.map((q) => ({ ...q, url: "", lastError: q.lastError ? "nicht erreichbar" : null, values: VERTRAULICH[q.role] && !hat(r, VERTRAULICH[q.role]) ? [] : q.values })) };
+    sources: s.sources.map((q) => ({ ...q, url: "", lastError: q.lastError ? "nicht erreichbar" : null, fehler: undefined, values: VERTRAULICH[q.role] && !hat(r, VERTRAULICH[q.role]) ? [] : q.values })) };
 }

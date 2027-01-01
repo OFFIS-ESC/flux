@@ -19,7 +19,7 @@
 // Sollwerte nur protokolliert, nicht gesendet. Erst nach Scharfschalten werden
 // echte Schreibbefehle an die Wechselrichter geschickt.
 
-import { behoben, erklaere, stoerung } from "./stoerungen.js";
+import { behoben, erklaere, stoerung, mitTechnik } from "./stoerungen.js";
 import type { LppControlConfig, LppInverter } from "./types.js";
 import * as db from "./db.js";
 import type { SourceConfig } from "./sources.js";
@@ -348,7 +348,7 @@ async function sendeGeaenderte(grund: string): Promise<void> {
     aenderungen.push(`${inv.name}=${soll}%`);
     if (config.scharf) {
       try { await setInverter(inv, soll); letztGesendet.set(inv.id, soll); behoben(`lpp:${inv.id}`); }
-      catch (e: any) { const u = erklaere(e); stoerung(`lpp:${inv.id}`, { stufe: "fehler", titel: `Wechselrichter „${inv.name}“ nimmt die Begrenzung nicht an`, folge: "Die Vorgabe des Netzbetreibers zur Einspeisung wird womöglich nicht eingehalten.", tun: u.tun, detail: u.text, seite: "eebus" }); addLog({ scharf: true, text: `${inv.name} auf ${soll}% (${grund})`, fehler: e?.message ?? String(e) }); continue; }
+      catch (e: any) { const u = erklaere(e); stoerung(`lpp:${inv.id}`, { stufe: "fehler", titel: `Wechselrichter „${inv.name}“ nimmt die Begrenzung nicht an`, folge: "Die Vorgabe des Netzbetreibers zur Einspeisung wird womöglich nicht eingehalten.", tun: u.tun, detail: mitTechnik(u), seite: "eebus" }); addLog({ scharf: true, text: `${inv.name} auf ${soll}% (${grund})`, fehler: e?.message ?? String(e) }); continue; }
     } else {
       letztGesendet.set(inv.id, soll);
     }

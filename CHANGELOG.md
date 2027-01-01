@@ -2,6 +2,15 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v824
+
+- Home Assistant hat keine eigene Seite mehr. Die Verbindung steht jetzt bei „Quellen“ und „Senken“ unter „Andere Systeme“: unter Quellen holst du Werte von dort, unter Senken schickst du Werte hin. Alle Einstellungen und Quellen bleiben erhalten
+- Neu: ioBroker und openHAB, mit denselben Schritten wie Home Assistant. FLUX schlägt Geräte und die Bedeutung ihrer Werte vor, übernimmt Licht, Rollläden, Kontakte und Raumklima, schaltet, was du auswählst, und sendet seine eigenen Werte dorthin. Einzelne Funktionen lassen sich von dort bedienen, wenn du sie freigibst
+- Gebäude & Anlagen: Fehlende Messwerte lassen sich auch aus ioBroker und openHAB ergänzen
+- Fehler in verständlichen Sätzen: was los ist und was hilft. Die technische Meldung steht getrennt darunter zum Aufklappen. Das gilt für Quellen, Statusseite, Störungen und die Ersten Schritte
+- Quellen: Liefert eine Quelle nichts, ist sie in der Liste rot markiert, und der Grund steht beim Aufklappen gleich oben
+- „Verbindung testen“ nennt Messwerte, zu denen das Gerät nichts geliefert hat, etwa bei einem Tippfehler im JSON-Pfad
+
 ## v823
 
 - 3D-Ansicht: Ein einzelnes Geschoss erscheint in voller Höhe statt auf 1,2 m abgeschnitten, ohne die Geschosse darunter. Alle Fenster und Türen stehen dort wie am ganzen Haus, auch auf der Innenseite der Wände. Bisher fehlten höher sitzende Fenster, zum Beispiel in der Küche

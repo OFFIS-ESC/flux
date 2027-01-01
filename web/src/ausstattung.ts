@@ -9,7 +9,7 @@ import { wwArt } from "./quellenModell.js";
 import type { FullState } from "./types.js";
 
 export interface Ausstattung {
-  leer: boolean; netz: boolean; pv: boolean; speicher: boolean; verbraucher: boolean; abnehmer: boolean; simuliert: boolean; dynamisch: boolean; senken: boolean;
+  leer: boolean; netz: boolean; pv: boolean; speicher: boolean; verbraucher: boolean; abnehmer: boolean; simuliert: boolean; dynamisch: boolean;
   wp: boolean; wpWerte: boolean; heishamon: boolean; wpBild: boolean; kesselbild: boolean; ohneZentrale: boolean; brennstoff: boolean; waerme: boolean; warmwasser: boolean; tank: boolean; wasser: boolean;
   wallbox: boolean; fahrzeug: boolean; sprit: boolean; kameras: boolean; zutritt: boolean; smgw: boolean; luft: boolean; sauger: boolean; steuerbar: boolean; anlage: boolean; raeume: boolean;
 }
@@ -21,7 +21,7 @@ export function ausstattung(s: Pick<FullState, "sources" | "sinks" | "anlage"> &
   const hatArt = (...x: string[]) => (s.anlageArten ?? []).some((y) => x.includes(y));
   const pv = rolle("pv"), speicher = rolle("acBattery", "dcBattery", "batteryIn", "batteryOut"), wallbox = rolle("evcc"), fahrzeug = wallbox || rolle("pleosVehicle") || typ("car");
   return {
-    leer: !l.length, netz: rolle("grid", "gridEmu"), pv, speicher, verbraucher: rolle("consumer", "evcc", "mitsubishiAc"), abnehmer: rolle("grid42c", "grid42cEmu"), simuliert: rolle("gridEmu", "grid42cEmu"), dynamisch: s.settings?.tarifMode === "dyn", senken: speicher || (s.sinks ?? []).length > 0,
+    leer: !l.length, netz: rolle("grid", "gridEmu"), pv, speicher, verbraucher: rolle("consumer", "evcc", "mitsubishiAc"), abnehmer: rolle("grid42c", "grid42cEmu"), simuliert: rolle("gridEmu", "grid42cEmu"), dynamisch: s.settings?.tarifMode === "dyn",
     wp, wpWerte: typ("heatpump"), heishamon: l.some((q) => q.heishamon), wpBild: l.some((q) => q.mitWpBild || q.heishamon), kesselbild: l.some((q) => q.mitKesselbild), ohneZentrale: s.anlage === true && hatArt("direktheizung", "klima", "ofen") && !hatArt("waermepumpe", "kessel", "fernwaerme", "bhkw"), brennstoff, waerme: brennstoff || arten.length > 0 || wp, warmwasser: arten.length > 0 || rolle("waterTank") || l.some((q) => q.mitWarmwasser), tank: rolle("waterTank"), wasser: rolle("water"),
     wallbox, fahrzeug, sprit: rolle("fuel"), kameras: rolle("securitySpy"), zutritt: rolle("accessReader"), smgw: gateways.length ? gateways.some((q) => q.enabled) : hatArt("smgw"), luft: rolle("airSensor"), sauger: rolle("sauger"), anlage: s.anlage === true,
     raeume: hatArt("raum"), steuerbar: wp || fahrzeug || speicher || typ("climate") || rolle("mitsubishiAc"), // Geräte, für die § 14a gelten kann
@@ -44,6 +44,6 @@ export const SEITEN: Record<string, { da: (a: Ausstattung) => boolean; wann: str
   warmwasser: { da: (a) => a.warmwasser, wann: "mit einem Warmwasserspeicher oder Warmwassererzeuger" }, wasserverbrauch: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" }, wassertarif: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" },
   saugroboter: { da: (a) => a.sauger, wann: "mit einer Quelle „Dreame/Mova“" },
   kameras: { da: (a) => a.kameras, wann: "mit SecuritySpy" }, zugangskontrolle: { da: (a) => a.zutritt, wann: "mit einem Kartenleser" }, urlaub: { da: (a) => !a.leer, wann: "sobald eine Quelle eingerichtet ist" },
-  senken: { da: (a) => a.senken, wann: "mit einem Speicher" }, eebus: { da: (a) => a.steuerbar || a.pv, wann: "mit PV-Anlage, Speicher, Wallbox oder Wärmepumpe" },
+  eebus: { da: (a) => a.steuerbar || a.pv, wann: "mit PV-Anlage, Speicher, Wallbox oder Wärmepumpe" },
   lastprofile: { da: (a) => a.simuliert, wann: "mit einem simulierten Netzanschluss" },
 };

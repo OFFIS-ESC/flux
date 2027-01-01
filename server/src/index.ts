@@ -22,7 +22,7 @@ import { router as daten } from "./routen/daten.js";
 import { router as energiemanagement } from "./routen/energiemanagement.js";
 import { router as fahrplan } from "./routen/fahrplan.js";
 import { router as geraete } from "./routen/geraete.js";
-import { router as homeassistant } from "./routen/homeassistant.js";
+import { router as systeme } from "./routen/systeme.js";
 import { router as oberflaeche } from "./routen/oberflaeche.js";
 import { router as photovoltaik } from "./routen/photovoltaik.js";
 import { router as preise } from "./routen/preise.js";
@@ -73,7 +73,7 @@ app.use((e: any, _req: express.Request, res: express.Response, next: express.Nex
 
 // --- Schnittstellen, nach Themen aufgeteilt ---
 for (const router of [
-  auswertung, daten, energiemanagement, fahrplan, geraete, homeassistant, oberflaeche, photovoltaik, preise, profile,
+  auswertung, daten, energiemanagement, fahrplan, geraete, systeme, oberflaeche, photovoltaik, preise, profile,
   anlage, quellen, regeln, sauger, senken, sicherheit, speicher, system, verbrauch, waerme, waermepumpe, zaehler,
 ]) app.use(fangeAsync(router));
 app.use(schnittstellenFehler);

@@ -3,6 +3,8 @@
 
 // Schnittstellen für Messquellen, Räume und Schalter.
 
+import { erklaere } from "../fehlertexte.js";
+import { istSystem, SYSTEMNAME } from "../systeme/ausdruck.js";
 import { Router } from "express";
 import { pollAir } from "../airsensor.js";
 import { pollSauger } from "../sauger/sauger.js";
@@ -134,7 +136,7 @@ router.post("/api/switch/test", async (req, res) => {
   const ok = await switchSource(src, ch || 0, !!on);
   // Bei Fehlschlag: Schalt-Basis-URL zur Diagnose mitgeben (hilft, eine falsche
   // Abfrage-/Schalt-URL zu erkennen).
-  if (!ok && (src.haSchalter || src.connection === "homeassistant")) return res.json({ ok: false, error: src.haSchalter ? `Home Assistant hat ${src.haSchalter} nicht geschaltet. Den Grund findest du unter Logs.` : "Wähle bei der Quelle zuerst einen Schalter aus." });
+  if (!ok && (src.haSchalter || istSystem(src.connection))) return res.json({ ok: false, error: src.haSchalter ? `${SYSTEMNAME[istSystem(src.connection) ? src.connection : "homeassistant"]} hat ${src.haSchalter} nicht geschaltet. Den Grund findest du unter Logs.` : "Wähle bei der Quelle zuerst einen Schalter aus." });
   if (!ok) {
     const basis = (src.switchUrl && src.switchUrl.trim()) || src.url || "(keine)";
     return res.json({ ok: false, error: `Schalten fehlgeschlagen. Schalt-Basis aus: ${basis}. Prüfe die Schalt-URL der Quelle.` });
@@ -180,7 +182,8 @@ router.get("/api/source/datapoints", (req, res) => {
 });
 
 // Fühler einer Zentrale mit Vorschlag, ob sie innen oder außen hängen. Festlegen muss es der Nutzer.
-router.get("/api/source/fuehler", (req, res) => res.json({ ok: true, fuehler: getAllHubSubDevices().filter((d) => d.sourceId === req.query.sourceId && ["temperature", "humidity"].includes(d.kind)).map((d) => ({ id: d.id, name: d.name, raum: d.room ?? null, art: d.kind, wert: d.wert, vorschlag: ortVorschlag(d) })) }));
+router.get("/api/source/fuehler", (req, res) => res.json({ ok: true, fuehler: getAllHubSubDevices().filter((d) => d.sourceId === req.query.sourceId && ["temperature", "humidity"].includes(d.kind)).map((d) => ({ id: d.id, name: d.name, raum: d.room ?? null, art: d.kind, wert: d.wert, vorschlag: ortVorschlag(d) })),
+  regler: [...new Map(getAllHubSubDevices().filter((d) => d.sourceId === req.query.sourceId && d.kind === "climate").map((d) => [d.channelId, { id: d.channelId, name: d.name }])).values()] }));
 
 // Liefert die in der Quellendefinition hinterlegten Links (extraLinks) aller
 // Quellen mit einer der angefragten Rollen. Wird genutzt, um die Geräte-Links
@@ -215,13 +218,15 @@ router.post("/api/sources/werte", async (req, res) => {
   const url = String(req.body?.url ?? "").trim();
   if (!/^https?:\/\/[^/\s]+/i.test(url)) return void res.status(400).json({ ok: false, error: "Die Adresse ist nicht vollständig." });
   try { res.json({ ok: true, werte: zahlenAus(await httpGetJson(url, { timeoutMs: 6000, noCache: true })) }); }
-  catch (e: any) { const m = String(e?.message ?? e); res.json({ ok: false, error: e instanceof SyntaxError ? "Unter dieser Adresse antwortet etwas, aber nicht im Format JSON." : /timeout|EHOST|ENET|ECONN|ENOTFOUND|EAI/i.test(m) ? "Unter dieser Adresse antwortet kein Gerät." : m }); }
+  catch (e) { const u = erklaere(e, { url }); res.json({ ok: false, error: u.text, tun: u.tun, technisch: u.technisch }); }
 });
 // Testabfrage einer (noch nicht gespeicherten) Quelle: liefert die per
 // JSON-Pfad gelesenen Werte zurück, damit man die Konfiguration prüfen kann.
 router.post("/api/sources/test", async (req, res) => {
+  const src = req.body?.source, nein = (e: unknown) => { const u = erklaere(e, src ?? {}); return { ok: false, error: u.text, tun: u.tun, technisch: u.technisch }; };
+  // Felder, zu denen das Gerät nichts geliefert hat. Sonst fiele ein Tippfehler im Pfad erst später auf.
+  const fehlend = (r: { display: Array<{ label: string }> }) => (src.fields ?? []).filter((f: any) => !r.display.some((d) => d.label === f.label)).map((f: any) => f.label || f.jsonPath);
   try {
-    const src = req.body?.source;
     if (!src) {
       res.status(400).json({ ok: false, error: "source erwartet" });
       return;
@@ -231,7 +236,7 @@ router.post("/api/sources/test", async (req, res) => {
       // MQTT: kurz verbinden und auf eine Nachricht warten, dann die Felder aus
       // der Payload extrahieren (analog zur laufenden Auswertung).
       if (!src.mqttUrl || !src.mqttTopic) {
-        res.status(400).json({ ok: false, error: "mqttUrl und mqttTopic erwartet" });
+        res.json(nein("mqttUrl und mqttTopic erwartet"));
         return;
       }
       const { raw } = await testMqttSource(src, Math.max(2000, src.timeoutMs ?? 8000));
@@ -244,14 +249,14 @@ router.post("/api/sources/test", async (req, res) => {
         doc = { value: Number.isFinite(n) ? n : raw };
       }
       const result = extractFields(src, doc);
-      res.json({ ok: true, ...result, raw });
+      res.json({ ok: true, ...result, raw, fehlend: fehlend(result) });
       return;
     }
     // Geräte-spezifische Rollen: passendes Poll aufrufen und Erreichbarkeit melden.
     if (src.role === "airSensor") {
       const st = await pollAir({ host: src.airHost ?? "" });
       if (st.ok) return void res.json({ ok: true, values: { pm25: st.pm25, pm10: st.pm10, temperatur: st.temperature, luftdruck: st.pressure } });
-      return void res.json({ ok: false, error: st.error ?? "Sensor nicht erreichbar" });
+      return void res.json(nein(st.error ?? "Sensor nicht erreichbar"));
     }
     if (src.role === "sauger") {
       const st = await pollSauger(src, true);
@@ -260,16 +265,16 @@ router.post("/api/sources/test", async (req, res) => {
     if (src.role === "prusa") {
       const st = await pollPrusaTest({ host: src.prusaHost ?? "", auth: src.prusaAuth ?? "digest", apiKey: src.prusaApiKey, user: src.prusaUser, pass: src.prusaPass });
       if (st.ok) return void res.json({ ok: true, values: { status: st.state, druck: st.jobDatei, fortschritt: st.jobFortschritt } });
-      return void res.json({ ok: false, error: st.error ?? "Drucker nicht erreichbar" });
+      return void res.json(nein(st.error ?? "Drucker nicht erreichbar"));
     }
 
-    if (!src.url && src.connection !== "homeassistant") {
-      res.status(400).json({ ok: false, error: "source mit url erwartet" });
+    if (!src.url && !istSystem(src.connection)) {
+      res.json(nein("source mit url erwartet"));
       return;
     }
     const result = await testSource(src);
-    res.json({ ok: true, ...result });
+    res.json({ ok: true, ...result, fehlend: String(src.wpAnbindung ?? "").startsWith("heishamon") ? [] : fehlend(result) });
   } catch (e: any) {
-    res.json({ ok: false, error: e?.message ?? String(e) });
+    res.json(nein(e));
   }
 });

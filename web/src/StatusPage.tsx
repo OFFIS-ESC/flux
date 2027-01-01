@@ -3,6 +3,7 @@
 
 // Seite „Status“: Dienste, Quellen ohne Werte, Senken und MQTT-Topics.
 
+import { Fehlerhinweis } from "./ui/Fehlerhinweis";
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { effectiveIcon } from "./iconDefaults";
@@ -59,7 +60,7 @@ function Quellzeile({ s, melde }: { s: SourceStatus; melde: (m: Rueckmeldung) =>
       neben={!s.enabled ? "deaktiviert" : s.ausgeschaltet ? "ausgeschaltet" : schlecht ? (s.lastSuccess ? `zuletzt gelesen ${vor(s.lastSuccess)}` : "noch nie gelesen") : undefined}
       wert={s.enabled && !schlecht && !s.ausgeschaltet && haupt && !HAUS.includes(s.role) ? fmt(haupt.value, haupt.unit) : undefined}
       rechts={s.switchable ? <Schalter an={wartet ?? st} label={`${s.label} schalten`} onChange={schalte} /> : undefined}>
-      {s.lastError && s.enabled && <Hinweisbox art="fehler">{s.lastError}</Hinweisbox>}
+      {s.lastError && s.enabled && <Fehlerhinweis f={s.fehler ?? { text: s.lastError }} />}
       <Werteliste zeilen={[...(HAUS.includes(s.role) ? [["Einzelwerte", "siehe Haus"] as [string, string]] : s.values.map((v): [string, string] => [v.label, fmt(v.value, v.unit)])), ["Zuletzt gelesen", vor(s.lastSuccess)], ["Abfrage", `alle ${s.intervalSec} s`]]} />
       {/^https?:/.test(s.url) && <div className="ui-weblinks"><a href={s.url} target="_blank" rel="noreferrer">Adresse der Abfrage öffnen</a></div>}
     </Klappzeile>

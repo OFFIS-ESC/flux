@@ -27,7 +27,9 @@ import { reconcileMqtt } from "./mqttClient.js";
 import { sperreBroker, startMqttBroker } from "./mqttbroker.js";
 import { notifyTransition } from "./notify.js";
 import { autoZustand } from "./homeassistant/geraetearten.js";
-import { haStandort } from "./homeassistant/eingang.js";
+import { istSystem } from "./systeme/ausdruck.js";
+import { starteSysteme } from "./systeme/ausgang.js";
+import { systemStandort } from "./systeme/zugriff.js";
 import { readSource } from "./fetcher.js";
 import { readPleosData, setPleosState } from "./pleos.js";
 import {
@@ -44,7 +46,7 @@ import {
 } from "./rules.js";
 import { startShellyDiscovery } from "./shellyudp.js";
 import { starteUpdateSuche } from "./updates.js";
-import { behoben, erklaere, stoerung, ueberwacht } from "./stoerungen.js";
+import { behoben, erklaere, stoerung, ueberwacht, mitTechnik } from "./stoerungen.js";
 import { pruefePlan, setSaugerQuellen } from "./sauger/sauger.js";
 import { pruefeUrlaub } from "./urlaub.js";
 import { APP_VERSION } from "./version.js";
@@ -60,7 +62,7 @@ export function starteDienste(): void {
   if (startpasswortGilt() && !ALS_APP) console.log("Startpasswort: flux. FLUX fragt nach der ersten Anmeldung nach einem eigenen.");
   if (!schutzAktiv()) console.log("Hinweis: FLUX ist ohne Anmeldung erreichbar. Ein Passwort setzt du unter Einstellungen, Zugriffsschutz.");
   if (!DEMO) starteUpdateSuche(APP_VERSION);
-  void starteEingang();
+  void starteEingang(); starteSysteme();
   setTimeout(() => { void starteHomeAssistant(); }, 15000); // erst, wenn die Quellen gelesen sind
   // Eingebauten MQTT-Broker (Aedes) starten. Geräte publizieren
   // dort ihren Zustand; die Topics sind auf der Statusseite einsehbar.
@@ -168,7 +170,7 @@ export function starteDienste(): void {
   };
   const dienst = (id: string, ok: boolean, titel: string, folge: string, fehler: string | undefined, seite: string) => {
     if (ok) return behoben(id);
-    const u = erklaere(fehler); stoerung(id, { stufe: "warnung", titel, folge, tun: u.tun ?? "Prüfe die Zugangsdaten unter Einstellungen, Quellen.", detail: u.text, seite }, { ab: 3 });
+    const u = erklaere(fehler); stoerung(id, { stufe: "warnung", titel, folge, tun: u.tun ?? "Prüfe die Zugangsdaten unter Einstellungen, Quellen.", detail: mitTechnik(u), seite }, { ab: 3 });
   };
   const fuelTick = async () => {
     for (const src of getSources().filter((s) => s.role === "fuel" && s.enabled !== false)) {
@@ -203,7 +205,7 @@ export function starteDienste(): void {
     for (const src of getSources().filter((s) => s.role === "pleosVehicle" && s.enabled !== false)) {
       if (!faellig(src, 300)) continue;
       try {
-        const d = src.connection === "homeassistant" ? await readSource(src).then((r) => autoZustand(r, haStandort(src))) : await readPleosData({ brand: src.pleosBrand ?? "hyundai", clientId: src.pleosClientId ?? "", clientSecret: src.pleosClientSecret ?? "", vin: src.pleosVin ?? "" });
+        const d = istSystem(src.connection) ? await readSource(src).then((r) => autoZustand(r, systemStandort(src))) : await readPleosData({ brand: src.pleosBrand ?? "hyundai", clientId: src.pleosClientId ?? "", clientSecret: src.pleosClientSecret ?? "", vin: src.pleosVin ?? "" });
         setPleosState(src.id, d);
         dienst(`fahrzeug:${src.id}`, d.ok, `Fahrzeugdaten von „${src.label}“ kommen nicht an`, "Ladestand und Reichweite sind veraltet, Regeln dazu lösen nicht aus.", d.error, "elektroauto");
         if (d.ok && src.pleosPersistPos && d.lat != null && d.lon != null) {

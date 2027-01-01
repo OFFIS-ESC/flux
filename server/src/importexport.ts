@@ -26,6 +26,7 @@
 //   "sections": { "<bereich>": <daten>, ... }
 // }
 
+import { starteSysteme } from "./systeme/ausgang.js";
 import { ersetzeConfig, ladeConfig } from "./sauger/auftraege.js";
 import * as zaehler from "./zaehler.js";
 import { uebernimmAlt } from "./zuordnung.js";
@@ -60,7 +61,7 @@ export const SECTIONS = [
   { key: "zaehler", label: "Zähler (Nummern, Ein- und Ausbau)" },
   { key: "ladeplaner", label: "Ladeplaner (Szenarien, Tarife & Aktionen)" },
   { key: "sauger", label: "Saugroboter (Aufträge, Wochenplan, Karten)" },
-  { key: "homeassistant", label: "Home Assistant (Verbindung)" },
+  { key: "homeassistant", label: "Andere Systeme (Home Assistant, ioBroker, openHAB)" },
   { key: "standort", label: "Standort (PV-Prognose und Wetter)" },
   { key: "waermepumpe", label: "Wärmepumpe (Fahrplan, Profile, Formeln)" },
   { key: "menu", label: "Menüstruktur (eigene Gruppen & Anordnung)" },
@@ -223,7 +224,7 @@ export function collectSection(key: SectionKey): any {  const s = db.loadSetting
     }
     case "homeassistant": {
       const l = (k: string) => { try { return JSON.parse(db.getSettingRaw(k) || "null"); } catch { return null; } };
-      return { haKonfig: l("haKonfig"), haEingang: l("haEingang") };
+      return { haKonfig: l("haKonfig"), haEingang: l("haEingang"), systeme: l("systeme") };
     }
     case "standort":
       return { ...pvanlagen.getPvStandort() };
@@ -443,6 +444,7 @@ function applySection(
     case "homeassistant": {
       if (data?.haKonfig && typeof data.haKonfig === "object") { db.setSettingRaw("haKonfig", JSON.stringify(data.haKonfig)); void starteHomeAssistant(); }
       if (data?.haEingang && typeof data.haEingang === "object") { db.setSettingRaw("haEingang", JSON.stringify(data.haEingang)); void starteEingang(); }
+      if (data?.systeme && typeof data.systeme === "object") { db.setSettingRaw("systeme", JSON.stringify(data.systeme)); starteSysteme(); }
       break;
     }
     case "menu": {

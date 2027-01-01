@@ -141,7 +141,8 @@ Die Heizlast ist eine Schätzung zum Verstehen, kein Nachweis nach DIN EN 12831.
 - Anmeldung, Sitzungen und Schlüssel regelt `server/src/auth.ts`, die Rechte der Stufen „Ansehen“, „Bedienen“ und „Verwalten“ `server/src/rechte.ts`. Die Liste ist positiv: Was nicht darin steht, dürfen nur Verwalter. `web/src/rechte.tsx` blendet nur aus, entschieden wird im Server.
 - Zugangsdaten verlassen den Server nur an Verwalter. Alle Daten bleiben auf dem eigenen Rechner. Welche Dienste FLUX im Internet abruft, steht im Handbuch.
 - Updates werden nur eingespielt, wenn ihre Unterschrift stimmt (`server/src/signatur.ts`). Scheitert der Start der neuen Version, stellt der Starter die alte samt Daten wieder her.
-- Über Home Assistant schaltet FLUX nur, was der Nutzer ausgewählt hat. Schlösser, Alarmanlagen und Tore bietet es dort nicht an.
+- Home Assistant, ioBroker und openHAB liefern ihre Werte über `server/src/systeme/zugriff.ts` in einer gemeinsamen Form. Vorschläge, Hausgeräte und Schalten bauen darauf auf und kennen das System nicht. Eine weitere Zentrale braucht nur eine Klasse wie `server/src/systeme/openhab.ts`.
+- Über Home Assistant, ioBroker und openHAB schaltet FLUX nur, was der Nutzer ausgewählt hat. Schlösser, Alarmanlagen und Tore bietet es dort nicht an.
 
 ## Demo und Tests
 

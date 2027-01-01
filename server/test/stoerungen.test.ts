@@ -49,7 +49,7 @@ test("Fehlermeldungen werden übersetzt, auch die verpackten von fetch", async (
 });
 test("Eine überwachte Aufgabe meldet Fehler und Erholung", async () => {
   let kaputt = true; const t = S.ueberwacht("job", "Aufgabe", "Folge", async () => { if (kaputt) throw new Error("bumm"); });
-  await t(); assert.equal(S.getStoerungen()[0].detail, "bumm"); kaputt = false; await t(); assert.deepEqual(ids(), []);
+  await t(); assert.equal(S.getStoerungen()[0].detail, "bumm."); kaputt = false; await t(); assert.deepEqual(ids(), []);
 });
 
 test("RFID-Leser: wird nicht abgefragt, meldet aber Ausfall, Stille und Rückkehr", async () => {

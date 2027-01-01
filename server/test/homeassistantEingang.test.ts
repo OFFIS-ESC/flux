@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, test } from "node:test";
 const E = await import("../src/homeassistant/eingang.js");
-const H = await import("../src/homeassistant.js");
+const H = await import("../src/homeassistant.js"), S = await import("../src/systeme/zugriff.js");
 const G = await import("../src/homeassistant/geraete.js");
 const P = await import("../src/poller.js");
 const { isFreshForControl, lastRead, recordSuccess } = await import("../src/poller/messwerte.js");
@@ -38,10 +38,10 @@ before(async () => {
 const melde = (id: string, state: string, einheit?: string) => kunde.send(JSON.stringify({ type: "event", event: { data: { entity_id: id, new_state: z(id, state, einheit) } } }));
 after(async () => { P.setSources([]); E.stoppeEingang(); server.clients.forEach((c: any) => c.terminate()); server.close(); await new Promise((r) => setTimeout(r, 1200)); db.schliesse(); });
 const q = (jsonPath: string, metric = "power", x = {}) => ({ id: "q", label: "q", role: "consumer", url: "", connection: "homeassistant", enabled: true, intervalSec: 60, timeoutMs: 500, fields: [{ metric, jsonPath, label: "x", unit: "W" }], ...x }) as any;
-const lies = (p: string, m?: string) => Object.values(E.leseHa(q(p, m)).doc)[0];
+const lies = (p: string, m?: string) => Object.values(S.leseSystem(q(p, m)).doc)[0];
 
 test("Adresse", () => { for (const [a, b] of [["192.168.1.5", "ws://192.168.1.5:8123/api/websocket"], ["https://ha.example.org/", "wss://ha.example.org/api/websocket"], ["http://ha:80/x/", "ws://ha/x/api/websocket"], ["mqtt://ha", ""], ["", ""], ["zwei worte", ""]]) assert.equal(E.wsUrl(a), b, a); });
-test("Einheiten, Rechnung und Attribute", () => { assert.equal(lies("sensor.netz"), 1500); assert.equal(lies("sensor.zaehler", "energyTotal"), 1234); assert.equal(lies("sensor.aus - sensor.ein"), -250); assert.equal(lies("-sensor.netz + sensor.ein"), -1250); assert.equal(lies("climate.bad#current_temperature", "temperature"), 21.5); assert.equal(Math.round(E.normiert(68, "°F").wert), 20); });
+test("Einheiten, Rechnung und Attribute", () => { assert.equal(lies("sensor.netz"), 1500); assert.equal(lies("sensor.zaehler", "energyTotal"), 1234); assert.equal(lies("sensor.aus - sensor.ein"), -250); assert.equal(lies("-sensor.netz + sensor.ein"), -1250); assert.equal(lies("climate.bad#current_temperature", "temperature"), 21.5); assert.equal(Math.round(S.normiert(68, "°F").wert), 20); });
 test("fehlende Werte sind ein Fehler und nie 0", () => { for (const p of ["sensor.weg", "sensor.gibtsnicht", "sensor.netz - sensor.weg", "sensor.text", "", "sensor.netz; x", "sensor.netz * 2"]) assert.throws(() => lies(p), undefined, p); assert.equal(lies("sensor.weg", "info"), undefined); });
 test("eigene Werte werden nicht wieder eingelesen", async () => { assert.throws(() => lies("sensor.eigen"), /doppelt/); assert.ok(!(await E.haEntitaeten()).some((e) => e.id === "sensor.eigen" || e.id.startsWith("lock."))); });
 test("Quellen aus Home Assistant gehen nicht dorthin zurück", () => { P.setSources([q("sensor.netz", "power", { role: "pv" })]); assert.ok(!G.baueGeraete().some((g) => g.id === "q")); });
@@ -70,8 +70,8 @@ test("Abbruch: keine alten Werte, danach von selbst wieder verbunden", async () 
 });
 test("Heizkessel: Öl bleibt in Litern, ohne Zähler gilt die Quelle als nicht gelesen", () => {
   const k = (jsonPath: string, unit: string, x = {}) => q(jsonPath, "info", { role: "brennstoff", bsArt: "oel", fields: [{ metric: "info", jsonPath, label: "Stand", unit, ...x }, { metric: "info", jsonPath: "sensor.vorlauf", label: "Vorlauf", unit: "°C" }] });
-  assert.deepEqual(E.leseHa(k("sensor.oel", "l")).doc, { w0: 1500, w1: 55 }); assert.equal(E.leseHa(k("sensor.oel", "l", { scale: 1000 })).doc.w0, 1.5, "eigener Faktor bleibt maßgeblich"); assert.equal(E.leseHa(k("binary_sensor.brenner", "")).doc.w0, true);
-  assert.throws(() => E.leseHa(k("sensor.weg", "l")), /nicht verfügbar/);
+  assert.deepEqual(S.leseSystem(k("sensor.oel", "l")).doc, { w0: 1500, w1: 55 }); assert.equal(S.leseSystem(k("sensor.oel", "l", { scale: 1000 })).doc.w0, 1.5, "eigener Faktor bleibt maßgeblich"); assert.equal(S.leseSystem(k("binary_sensor.brenner", "")).doc.w0, true);
+  assert.throws(() => S.leseSystem(k("sensor.weg", "l")), /nicht verfügbar/);
 });
 test("falsches Token: klare Meldung, kein Dauerversuch, und das Token bleibt geheim", async () => {
   E.speichereEingang({ token: "falsch" }); const vor = anmeldungen; await E.starteEingang(); assert.match(E.eingangStand().fehler!.text, /Token/); await new Promise((r) => setTimeout(r, 6000)); assert.equal(anmeldungen, vor + 1); assert.ok(!JSON.stringify(E.eingangStand()).includes("falsch"));

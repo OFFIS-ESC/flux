@@ -3,6 +3,9 @@
 
 // Eine einzelne Quelle bearbeiten. Welche Eingaben erscheinen, beschreibt quellenModell.ts.
 
+import { istSystem, SYSTEME, SYSTEMNAME, type SystemArt } from "./systeme/ausdruck";
+import { SystemLink } from "./systeme/gemeinsam";
+import { alsFehler, Fehlerhinweis, type Erklaerung } from "./ui/Fehlerhinweis";
 import { PLAETZE, platzArt, platzIndex, setzePlatz, type Platz } from "./haPlaetze";
 import { useState } from "react";
 import { IconPicker } from "./IconPicker";
@@ -96,7 +99,7 @@ function Warmwasser({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
 function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }) {
   const a = bsArt(s), mess = (s.bsMessung as string) ?? "zaehler", z = (f: string) => (s[f] ?? "") as number | "", o = (f: string) => (v: number | "") => set({ [f]: v === "" ? undefined : v });
   const kessel = alle.filter((q) => q.role === "consumer" && !q.subordinateOf && ["gas", "oel", "fernwaerme", "sonstig"].includes(wwArt(q)) || q.id === s.bsErzeuger), k = alle.find((q) => q.id === s.bsErzeuger);
-  const l = s.fields ?? [], hi = l.findIndex((f) => f.zweck === "haupt"), feld = l[hi] as SourceField | undefined, e = bsEinheit(s), ausHa = s.connection === "homeassistant";
+  const l = s.fields ?? [], hi = l.findIndex((f) => f.zweck === "haupt"), feld = l[hi] as SourceField | undefined, e = bsEinheit(s), ausHa = istSystem(s.connection);
   const haupt = (p: Partial<SourceField>): SourceField[] => (hi < 0 ? l : l.map((f, i) => (i === hi ? { ...f, ...p } : f))), einheit = (v: string) => haupt({ unit: bsArt({ bsArt: v }).e });
   const mitMin = mess === "leistung" ? feld?.unit !== "W" : ["gas", "fluessiggas"].includes(a.v) && mess !== "laufzeit";
   const jaNein = l.flatMap((f, i) => (f.valueType === "bool" && f.jsonPath && i !== hi ? [{ f, i }] : []));
@@ -126,19 +129,21 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
   </>);
 }
 
-// Feste Plätze für Werte aus Home Assistant. Jeder Platz legt die Bedeutung seines Werts fest.
+// Feste Plätze für Werte aus einem anderen System. Jeder Platz legt die Bedeutung seines Werts fest.
 function HaPlaetze({ s, set, plaetze }: { s: Quelle; set: Setzen; plaetze: Platz[] }) {
-  return (<><Titel>Werte aus Home Assistant</Titel><p className="ui-neben">Fülle aus, was dein Gerät liefert. Tippe einen Namen ein und wähle aus der Liste.</p>
-    <Formular>{plaetze.map((p) => <EntitaetFeld key={p.l} breit label={p.l} hinweis={p.tipp} wert={s.fields?.[platzIndex(s.fields, p)]?.jsonPath ?? ""} onChange={(id, e) => set({ fields: setzePlatz(s.fields ?? [], p, id, e) })}
-      passt={(e) => (p.z === "standort" ? e.id.startsWith("device_tracker.") : p.unit ? [p.unit, ...(p.auch ?? [])].includes(e.einheit) || (p.unit === "Hz" && e.id.startsWith("binary_sensor.")) : p.typ === "bool" ? /^(on|off)$/.test(e.wert) : !e.einheit && !e.id.startsWith("device_tracker."))} />)}</Formular></>);
+  const art = s.connection as SystemArt;
+  return (<><Titel>{`Werte aus ${SYSTEMNAME[art]}`}</Titel><p className="ui-neben">Fülle aus, was dein Gerät liefert. Tippe einen Namen ein und wähle aus der Liste.</p>
+    <Formular>{plaetze.map((p) => <EntitaetFeld key={p.l} system={art} breit label={p.l} hinweis={p.tipp} wert={s.fields?.[platzIndex(s.fields, p)]?.jsonPath ?? ""} onChange={(id, e) => set({ fields: setzePlatz(s.fields ?? [], p, id, e) })}
+      passt={(e) => (p.z === "standort" ? e.domaene === "device_tracker" : p.unit ? [p.unit, ...(p.auch ?? [])].includes(e.einheit) || (p.unit === "Hz" && e.domaene === "binary_sensor") : p.typ === "bool" ? /^(on|off)$/.test(e.wert) : !e.einheit && e.domaene !== "device_tracker")} />)}</Formular></>);
 }
 
+const ANDERE = SYSTEME.map((x) => [x, SYSTEMNAME[x]] as [string, string]);
 function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
   const wp = s.deviceType === "heatpump", art = anbindung(s), ac = s.role === "acBattery";
-  const optionen: Array<[string, string]> = wp ? [["rest", "HTTP, eigene Felder"], ["heishamon", "HeishaMon über HTTP"], ["heishamon-mqtt", "HeishaMon über MQTT"], ["homeassistant", "Home Assistant"]] : [["rest", "HTTP (JSON)"], ["mqtt", "MQTT"], ["homeassistant", "Home Assistant"], ["udp", "Marstek über UDP"], ["modbus", "Modbus TCP"]];
+  const optionen: Array<[string, string]> = wp ? [["rest", "HTTP, eigene Felder"], ["heishamon", "HeishaMon über HTTP"], ["heishamon-mqtt", "HeishaMon über MQTT"], ...ANDERE] : [["rest", "HTTP (JSON)"], ["mqtt", "MQTT"], ...ANDERE, ["udp", "Marstek über UDP"], ["modbus", "Modbus TCP"]];
   return (
     <Formular>
-      <WahlFeld label="Anbindung" wert={art} optionen={optionen} onChange={(v) => set(v === "homeassistant" ? { connection: "homeassistant", ...(wp ? { wpAnbindung: "rest" as const } : {}) } : wp ? { wpAnbindung: v as Quelle["wpAnbindung"], connection: v === "heishamon-mqtt" ? "mqtt" : "rest" } : { connection: v as Quelle["connection"] })} />
+      <WahlFeld label="Anbindung" wert={art} optionen={optionen} onChange={(v) => set(istSystem(v) ? { connection: v, haSchalter: undefined, ...(wp ? { wpAnbindung: "rest" as const } : {}) } : wp ? { wpAnbindung: v as Quelle["wpAnbindung"], connection: v === "heishamon-mqtt" ? "mqtt" : "rest" } : { connection: v as Quelle["connection"] })} />
       {(art === "udp" || art === "modbus") && <>
         {art === "modbus" && <WahlFeld label="Gerät" wert={s.modbusModel ?? "venus-v3"} optionen={[["venus-v3", "Marstek Venus A, D, E (Gen 3)"], ["venus-e-v12", "Marstek Venus E (Gen 1, 2)"], ["anker-m1", "Anker Solix"]]} onChange={(modbusModel) => set({ modbusModel })} />}
         <TextFeld label="Adresse" wert={s.url} platzhalter="192.168.1.150" onChange={(url) => set({ url })} />
@@ -149,7 +154,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
         <WahlFeld label="Anmeldung" wert={s.authType ?? "none"} optionen={[["none", "keine"], ["bearer", "Bearer-Token"]]} onChange={(authType) => set({ authType })} />
         {s.authType === "bearer" && <GeheimFeld label="Token" wert={s.bearerToken ?? ""} onChange={(bearerToken) => set({ bearerToken })} />}
       </>}
-      {art === "homeassistant" && <p className="ui-neben" style={{ gridColumn: "1 / -1", margin: 0 }}>FLUX liest die unten gewählten Entitäten. Die Verbindung richtest du unter <a href="#/homeassistant">Home Assistant</a> ein.{s.role === "grid" && " Für die Regelung von Speichern muss der Zähler mindestens alle 30 Sekunden einen neuen Wert melden. Sicherer ist es, ihn direkt an FLUX anzubinden."}</p>}
+      {istSystem(art) && <p className="ui-neben" style={{ gridColumn: "1 / -1", margin: 0 }}>FLUX liest die unten gewählten Werte. Die Verbindung steht oben unter „Andere Systeme“, <SystemLink art={art} />.{s.role === "grid" && " Für die Regelung von Speichern muss der Zähler mindestens alle 30 Sekunden einen neuen Wert melden. Sicherer ist es, ihn direkt an FLUX anzubinden."}</p>}
       {art === "mqtt" && <>
         <TextFeld label="Topic" wert={s.mqttTopic ?? ""} platzhalter="tele/geraet/SENSOR" hinweis="Enthält die Nachricht nur eine Zahl, lautet der Pfad „value“." onChange={(mqttTopic) => set({ mqttTopic })} />
         <MqttZugang s={s} set={(p) => set({ ...p })} />
@@ -161,7 +166,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
   );
 }
 
-export function QuellenDetail({ s, set, alle, raeume, profile, geaendert, onWeg }: { s: Quelle; set: Setzen; alle: Quelle[]; raeume: string[]; profile: string[]; geaendert: boolean; onWeg: () => void }) {
+export function QuellenDetail({ s, set, alle, raeume, profile, geaendert, onWeg, fehler }: { fehler?: Erklaerung; s: Quelle; set: Setzen; alle: Quelle[]; raeume: string[]; profile: string[]; geaendert: boolean; onWeg: () => void }) {
   const [test, setTest] = useState<Testergebnis>();
   const r = rolle(s.role), wp = s.deviceType === "heatpump", frei = freieAnbindung(s), felder = freieFelder(s), dienst = ["entsoe", "fuel", "pleosVehicle", "smgw"].includes(s.role);
   const plaetze = platzArt(s);
@@ -170,6 +175,7 @@ export function QuellenDetail({ s, set, alle, raeume, profile, geaendert, onWeg 
   const links = s.extraLinks ?? [], korr = s.powerCorrections ?? [];
   return (
     <>
+      {!test && fehler && <Fehlerhinweis f={fehler} />}
       <Formular>
         <TextFeld label="Bezeichnung" breit wert={s.label} onChange={(label) => set({ label })} />
         <Feld label="Rolle"><select className="ui-eingabe" value={s.role} onChange={(e) => { set(rolleWechseln(s, e.target.value)); setTest(undefined); }}>{GRUPPEN.map((g) => <optgroup key={g} label={g}>{ROLLEN.filter((x) => x.gruppe === g).map((x) => <option key={x.v} value={x.v}>{x.l}</option>)}</optgroup>)}{!ROLLEN.some((x) => x.v === s.role) && <option value={s.role}>{s.role}</option>}</select></Feld>
@@ -183,13 +189,14 @@ export function QuellenDetail({ s, set, alle, raeume, profile, geaendert, onWeg 
 
       {(frei || r.felder || r.mqtt) && <Titel>Verbindung</Titel>}
       {frei && <Anbindung s={s} set={set} />}
-      {["evcc", "pleosVehicle"].includes(s.role) && <Formular><WahlFeld label="Anbindung" wert={s.connection === "homeassistant" ? "homeassistant" : ""} optionen={[["", s.role === "evcc" ? "evcc" : "Pleos (Hyundai, Kia, Genesis)"], ["homeassistant", "Home Assistant"]]} onChange={(v) => { set({ connection: v ? "homeassistant" : undefined, fields: [], ...(v && s.role === "pleosVehicle" ? { intervalSec: 60 } : {}) }); setTest(undefined); }} /></Formular>}
+      {["evcc", "pleosVehicle"].includes(s.role) && <Formular><WahlFeld label="Anbindung" wert={istSystem(s.connection) ? s.connection : ""} optionen={[["", s.role === "evcc" ? "evcc" : "Pleos (Hyundai, Kia, Genesis)"], ...ANDERE]} onChange={(v) => { set({ connection: istSystem(v) ? v : undefined, fields: [], ...(v && s.role === "pleosVehicle" ? { intervalSec: 60 } : {}) }); setTest(undefined); }} /></Formular>}
       {r.felder && <Formular>{r.felder(s).map((e) => <Eingabefeld key={e.f} e={e} s={s} set={set} />)}</Formular>}
       {s.role === "sauger" && <RoboterSuche s={s} set={set} alle={alle} />}
       {plaetze && <HaPlaetze s={s} set={set} plaetze={PLAETZE[plaetze]} />}
       {r.mqtt && <GeraeteBroker s={s} set={set} />}
       {(felder || r.test) && <div className="ui-reihe" style={{ marginTop: 10 }}><button type="button" className="ui-btn" disabled={test?.laeuft} onClick={pruefen}>{test?.laeuft ? "Wird geprüft …" : "Verbindung testen"}</button>{test?.ok && <span className="ui-gut">Gerät antwortet{felder && test.display ? `, ${test.display.length} Werte gelesen` : ""}</span>}</div>}
-      {test && !test.ok && !test.laeuft && <Hinweisbox art="fehler">{test.error ?? "Keine Antwort"}</Hinweisbox>}
+      {test && !test.ok && !test.laeuft && <Fehlerhinweis f={alsFehler(test)} />}
+      {test?.ok && (test.fehlend?.length ?? 0) > 0 && <Hinweisbox art="fehler">Das Gerät antwortet, aber zu {test.fehlend!.length === 1 ? "diesem Messwert" : "diesen Messwerten"} war nichts dabei: <b>{test.fehlend!.join(", ")}</b>. {istSystem(s.connection) ? "Wähle den Wert neu aus." : "Prüfe unten den JSON-Pfad, auch Groß- und Kleinschreibung."}</Hinweisbox>}
       {dienst && <Dienststatus s={s} geaendert={geaendert} />}
 
       {s.role === "dcBattery" && <><Titel>Verknüpfte Quellen</Titel><Formular>
@@ -202,8 +209,8 @@ export function QuellenDetail({ s, set, alle, raeume, profile, geaendert, onWeg 
       {s.role === "ccuHub" && <FuehlerOrte s={s} set={set} />}
       {felder && <><Titel>{plaetze ? "Alle Messwerte" : "Messwerte"}</Titel><Felder s={s} set={set} test={test} /></>}
 
-      {s.connection !== "homeassistant" && (s.haZusatz?.length ?? 0) > 0 && <><Titel>Ergänzt aus Home Assistant</Titel><p className="ui-neben">Diese Werte liefert nicht das Gerät selbst. Zugeordnet werden sie unter <a href="#/anlage">Gebäude & Anlagen</a>.</p>
-        {s.haZusatz!.map((x, i) => <div key={x.jsonPath + i} className="ui-wahlzeile"><div><b>{x.label}</b><div className="ui-neben">{x.jsonPath}</div></div><button type="button" className="ui-btn" onClick={() => set({ haZusatz: s.haZusatz!.filter((_, k) => k !== i) })}>Entfernen</button></div>)}</>}
+      {!istSystem(s.connection) && (s.haZusatz?.length ?? 0) > 0 && <><Titel>Ergänzt aus anderen Systemen</Titel><p className="ui-neben">Diese Werte liefert nicht das Gerät selbst. Zugeordnet werden sie unter <a href="#/anlage">Gebäude & Anlagen</a>.</p>
+        {s.haZusatz!.map((x, i) => <div key={x.jsonPath + i} className="ui-wahlzeile"><div><b>{x.label}</b><div className="ui-neben">{SYSTEMNAME[x.system ?? "homeassistant"]}, {x.jsonPath}</div></div><button type="button" className="ui-btn" onClick={() => set({ haZusatz: s.haZusatz!.filter((_, k) => k !== i) })}>Entfernen</button></div>)}</>}
 
       {(s.role === "consumer" || (s.fields ?? []).some((x) => x.metric === "heatTotal")) && s.deviceType !== "car" && !s.subordinateOf && <Warmwasser s={s} set={set} alle={alle} />}
 
@@ -217,7 +224,7 @@ export function QuellenDetail({ s, set, alle, raeume, profile, geaendert, onWeg 
           <button type="button" className="ui-btn" onClick={() => set({ powerCorrections: [...korr, { sourceId: "", sign: "-" }] })}>Quelle hinzufügen</button></>}
       </details>}
 
-      {!r.geraet && !istEmu(s.role) && s.connection === "homeassistant" ? <Formular><EntitaetFeld label="Schalter" breit wert={s.haSchalter ?? ""} schalter hinweis="leer lassen, wenn FLUX nicht schalten soll" onChange={(haSchalter) => set({ haSchalter: haSchalter || undefined, switchable: !!haSchalter })} /></Formular> : !r.geraet && !istEmu(s.role) && <Haken an={!!s.switchable} label={<>Gerät ist schaltbar<span className="ui-neben" style={{ display: "block" }}>Für Shelly mit Schaltausgang, auch ältere Modelle. Reine Messgeräte wie Shelly PM Mini können nicht schalten.</span></>} onChange={(switchable) => set({ switchable })} />}
+      {!r.geraet && !istEmu(s.role) && istSystem(s.connection) ? <Formular><EntitaetFeld system={s.connection} label="Schalter" breit wert={s.haSchalter ?? ""} schalter hinweis="leer lassen, wenn FLUX nicht schalten soll" onChange={(haSchalter) => set({ haSchalter: haSchalter || undefined, switchable: !!haSchalter })} /></Formular> : !r.geraet && !istEmu(s.role) && <Haken an={!!s.switchable} label={<>Gerät ist schaltbar<span className="ui-neben" style={{ display: "block" }}>Für Shelly mit Schaltausgang, auch ältere Modelle. Reine Messgeräte wie Shelly PM Mini können nicht schalten.</span></>} onChange={(switchable) => set({ switchable })} />}
 
       <details className="qu-mehr"><summary>Darstellung, Abfrage und Links</summary>
         <div className="ui-zwischen">Symbol</div><IconPicker value={s.icon ?? ""} onChange={(icon) => set({ icon })} defaultIcon={effectiveIcon({ role: s.role, deviceType: s.deviceType })} />

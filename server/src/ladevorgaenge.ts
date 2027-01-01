@@ -4,6 +4,7 @@
 // Ladevorgänge zu Hause. evcc führt selbst Buch. Bei einer Wallbox aus Home Assistant leitet FLUX
 // sie aus den Viertelstundenwerten ab, auch für übernommene vergangene Werte.
 
+import { istSystem } from "./systeme/ausdruck.js";
 import * as db from "./db.js";
 import { bezugspreisVS, einspeiseWertEur, preisAm } from "./costs.js";
 import { readEvccSessions, type EvccSession } from "./evcc.js";
@@ -13,7 +14,7 @@ import type { Settings } from "./types.js";
 type Ergebnis = { ok: boolean; error?: string; sessions: EvccSession[] };
 // Ladevorgänge zu Hause, von evcc oder aus dem Verlauf einer Wallbox in Home Assistant.
 export async function ladevorgaenge(src: SourceConfig): Promise<Ergebnis> {
-  return src.connection === "homeassistant" ? { ok: true, sessions: ausVerlauf(src) } : readEvccSessions({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint });
+  return istSystem(src.connection) ? { ok: true, sessions: ausVerlauf(src) } : readEvccSessions({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint });
 }
 
 const AB_KWH = 0.05, PAUSE = 5, KLEINSTE = 0.3, SLOT = 900_000; // je Viertelstunde, erlaubte Lücke, kleinster Vorgang

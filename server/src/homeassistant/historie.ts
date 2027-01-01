@@ -13,7 +13,8 @@ import { log } from "../logger.js";
 import { BRENNSTOFFE } from "../brennstoff.js";
 import { slotEndIso } from "../poller/viertelstunden.js";
 import type { SourceConfig } from "../sources.js";
-import { frageHa, zerlege } from "./eingang.js";
+import { zerlege } from "../systeme/ausdruck.js";
+import { frageHa } from "./eingang.js";
 
 const STUNDE = 3_600_000, SLOT = 900_000, GRENZE_H = { kWh: 100, "m³": 20 } as Record<string, number>; // je Stunde, darüber ist es ein Zählerfehler
 type Teile = Array<{ id: string; vz: number }>;

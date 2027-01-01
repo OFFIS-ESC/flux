@@ -18,9 +18,11 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `GET /api/homeassistant` | Verbindung zu Home Assistant und die Geräte, die gesendet werden. Das Passwort ist nicht enthalten. |
 | `GET /api/homeassistant/eingang` | Verbindung, über die FLUX Geräte aus Home Assistant liest. Das Token ist nicht enthalten. |
 | `GET /api/homeassistant/energie` | Was sich aus dem Energie-Dashboard von Home Assistant übernehmen lässt, mit Hinweis oder Hinderungsgrund je Eintrag. |
-| `GET /api/homeassistant/haus` | Licht, Rollläden, Kontakte und Raumklima in Home Assistant, mit der Auswahl für FLUX. |
 | `GET /api/homeassistant/historie` | Stand der Übernahme vergangener Werte aus Home Assistant. |
-| `GET /api/homeassistant/entitaeten` | Entitäten aus Home Assistant und die daraus vorgeschlagenen Quellen. |
+| `GET /api/systeme` | Stand aller anderen Systeme: Home Assistant, ioBroker und openHAB, je Richtung mit erklärtem Fehler. |
+| `GET /api/systeme/:art` | Zugang, gelesene Werte und gesendete Geräte von iobroker oder openhab. Passwort und Token sind nicht enthalten. |
+| `GET /api/systeme/:art/entitaeten` | Werte aus homeassistant, iobroker oder openhab und die daraus vorgeschlagenen Quellen. |
+| `GET /api/systeme/:art/haus` | Licht, Rollläden, Kontakte und Raumklima dort, mit der Auswahl für FLUX. |
 | `GET /api/zaehler` | Strom-, Gas- und Wasserzähler mit Nummer, Messstellenbetreiber, Ein- und Ausbau, Ständen beim Tausch und den Quellen, die sie ablesen. |
 | `GET /api/stoerungen` | Was gerade nicht klappt: Titel, Folge, Rat, technische Meldung und Beginn. Leere Liste heißt, es ist nichts bekannt. |
 | `GET /api/logs` | Protokolleinträge (Meldungen, Warnungen, Fehler) des Systems. |
@@ -385,7 +387,10 @@ Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabe
 | `POST /api/homeassistant/entfernen` | Alle Geräte von FLUX aus Home Assistant entfernen und die Verbindung beenden. |
 | `POST /api/homeassistant/eingang` | Verbindung für Geräte aus Home Assistant einstellen (an, adresse, token). |
 | `POST /api/homeassistant/energie/uebernehmen` | Einträge aus dem Energie-Dashboard als Quellen anlegen (schluessel als Liste, vergangenheit). |
-| `POST /api/homeassistant/haus` | Auswahl speichern (geraete als Liste von Entitäten). Nur diese liest und schaltet FLUX. |
+| `POST /api/systeme/:art` | iobroker oder openhab einstellen (adresse, benutzer, passwort, token, lesen, senden, ohne, bedienung). |
+| `POST /api/systeme/:art/pruefen` | Zugang testen, ohne ihn zu speichern. Mit richtung: senden auch, ob FLUX dort etwas anlegen darf. |
+| `POST /api/systeme/:art/entfernen` | Alles löschen, was FLUX in iobroker oder openhab angelegt hat, und nicht mehr senden. |
+| `POST /api/systeme/:art/haus` | Auswahl speichern (geraete als Liste von Kennungen). Nur diese liest und schaltet FLUX. |
 | `POST /api/homeassistant/historie` | Vergangene Werte aus Home Assistant übernehmen. Füllt nur die Zeit vor der eigenen Aufzeichnung. |
 | `POST /api/homeassistant/historie/entfernen` | Aus Home Assistant übernommene vergangene Werte wieder entfernen. |
 | `POST /api/homeassistant/eingang/pruefen` | Adresse und Token testen, ohne zu speichern. |

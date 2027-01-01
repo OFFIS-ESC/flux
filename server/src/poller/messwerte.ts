@@ -6,7 +6,8 @@
 import type { Anzeige } from "../zuordnung.js";
 import { mqttAlter } from "../mqttClient.js";
 import * as db from "../db.js";
-import { haAlter } from "../homeassistant/eingang.js";
+import { istSystem } from "../systeme/ausdruck.js";
+import { systemAlter } from "../systeme/zugriff.js";
 import type { SourceConfig } from "../sources.js";
 import { getSources, sources } from "./zustand.js";
 
@@ -121,7 +122,7 @@ export function isFreshForControl(id: string): boolean {
   if (ls == null) return false; // noch nie erfolgreich gelesen -> nicht regeltauglich
   const cfg = sources.find((s) => s.id === id);
   // Aus Home Assistant kommt der letzte Wert auch dann, wenn der Zähler längst schweigt.
-  if (cfg?.connection === "homeassistant" && (haAlter(cfg) ?? Infinity) > 30_000) return false;
+  if (cfg && istSystem(cfg.connection) && (systemAlter(cfg) ?? Infinity) > 30_000) return false;
   // Dasselbe gilt für MQTT. Zähler, die von Haus aus seltener senden, bekommen entsprechend mehr Zeit.
   if (cfg?.connection === "mqtt") { const a = mqttAlter(cfg); if (a.ms > Math.max(30_000, Math.min(300_000, a.ueblich * 2.5))) return false; }
   const pollMs = Math.max(2, cfg?.intervalSec ?? 5) * 1000;

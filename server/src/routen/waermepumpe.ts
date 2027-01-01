@@ -3,6 +3,7 @@
 
 // Schnittstellen für Wärmepumpe und Warmwasser.
 
+import { istSystem } from "../systeme/ausdruck.js";
 import { ladevorgaenge } from "../ladevorgaenge.js";
 import { Router } from "express";
 import { getAbkuehlung } from "../abkuehlung.js";
@@ -514,7 +515,7 @@ router.get("/api/waermepumpe/autarkie-strahlung", async (req, res) => {
   const punkte = db.getAutarkieStrahlung(`${a}T00:00`, `${b}T23:59`, evccIds);
   // Zum Vergleich, was evcc selbst für den Zeitraum gezählt hat. Fehlt evcc, geht es ohne.
   const evcc = getSources().find((x) => x.role === "evcc" && x.enabled !== false);
-  const s = !evcc || evcc.connection === "homeassistant" ? null : await Promise.race([ladevorgaenge(evcc), new Promise<null>((ok) => setTimeout(() => ok(null), 1500).unref())]);
+  const s = !evcc || istSystem(evcc.connection) ? null : await Promise.race([ladevorgaenge(evcc), new Promise<null>((ok) => setTimeout(() => ok(null), 1500).unref())]);
   const tag = (t: string) => { const d = new Date(t); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("sv-SE"); };
   const evccKwh = s?.ok ? s.sessions.filter((x) => tag(x.created) >= a && tag(x.created) <= b).reduce((n, x) => n + x.chargedEnergy, 0) : null;
   res.json({ ok: true, punkte, laden: evccIds.length ? { ...db.getLadestunden(`${a}T00:00`, `${b}T23:59`, evccIds), evccKwh } : null });

@@ -3,6 +3,7 @@
 
 // Quellen im Takt abfragen und alles Weitere anstoßen.
 
+import { istSystem } from "../systeme/ausdruck.js";
 import * as anomalyModule from "../anomaly.js";
 import { getAllHubSubDevices } from "../ccu.js";
 import { MIN_INTERVAL_SEC } from "../config.js";
@@ -41,7 +42,7 @@ async function pollSource(id: string): Promise<void> {
   if (!src || !sourceEnabled(src)) return;
   try {
     const result = await readSource(src);
-    if (src.connection === "homeassistant") ergaenze(src, sources, result.values);
+    if (istSystem(src.connection)) ergaenze(src, sources, result.values);
     // Nach einem Zählerwechsel läuft der Stand für alle Auswertungen ohne Sprung weiter.
     if (src.role === "grid" || src.role === "grid42c") {
       if (result.values.gridInTotal != null) result.values.gridInTotal = fortlaufend(src, "bezug", result.values.gridInTotal, true);
@@ -68,7 +69,7 @@ async function pollSource(id: string): Promise<void> {
       let dreiWegeDhw: boolean | undefined; // true = Ventil auf Warmwasser
       for (const d of result.display) {
         // Leistung und Zählerstände stehen schon in eigenen Reihen.
-        if (src.connection === "homeassistant" && (src.fields ?? []).some((f) => f.label === d.label && ["power", "energyTotal", "heatTotal"].includes(f.metric))) continue;
+        if (istSystem(src.connection) && (src.fields ?? []).some((f) => f.label === d.label && ["power", "energyTotal", "heatTotal"].includes(f.metric))) continue;
         const reihe = reihenName(d);
         if (typeof d.value === "number") series[reihe] = d.value;
         else if (typeof d.value === "boolean") series[reihe] = d.value ? 1 : 0;
@@ -105,7 +106,7 @@ async function pollSource(id: string): Promise<void> {
       if (wwBetrieb === true) series["_ModusCode"] = 2;
       else if (wwBetrieb === false && modusRoh === undefined) series["_ModusCode"] = 1;
       // Ohne Sensor am Kompressor zeigt die Leistungsaufnahme, ob er läuft. Pumpe und Elektronik bleiben unter 200 W.
-      if (src.connection === "homeassistant" && series["Kompressorfrequenz"] == null) { const p = powerOf(src.id); if (Number.isFinite(p)) series["_Laeuft"] = p > 200 ? 1 : 0; }
+      if (istSystem(src.connection) && series["Kompressorfrequenz"] == null) { const p = powerOf(src.id); if (Number.isFinite(p)) series["_Laeuft"] = p > 200 ? 1 : 0; }
       if (Object.keys(series).length > 0) {
         // Elektrische Leistungsaufnahme der WP (vom verlinkten Mess-Shelly bzw.
         // eigenem power-Wert) synchron mitspeichern. So kann die KPI-Auswertung

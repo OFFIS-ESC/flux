@@ -11,7 +11,7 @@ import { BS_ARTEN } from "../../web/src/quellenModell.js";
 const db = await import("../src/db.js"), P = await import("../src/poller.js"), F = await import("../src/fetcher.js"), Z = await import("../src/zuordnung.js"), C = await import("../src/ccu.js"), R = await import("../src/raeume.js"), B = await import("../src/brennstoff.js"), { leiteAb } = await import("../src/anlage/ableiten.js"), { anlageLive } = await import("../src/anlage/live.js"), { fluesse } = await import("../../web/src/anlage/fluss.js"), { waermeBild } = await import("../../web/src/anlage/schema.js");
 after(() => { P.setSources([]); db.schliesse(); setTimeout(() => process.exit(process.exitCode ?? 0), 300); });
 const q = (id: string, role: string, x: object = {}) => ({ id, label: id, role, url: "", enabled: true, intervalSec: 5, timeoutMs: 500, fields: [], zuordnung: 1, ...x }) as any, t = (art: A.Art, x: Partial<A.Teil> = {}): A.Teil => ({ id: art, art, name: art, status: "betrieb", werte: {}, ziele: [], ...x });
-const S = (art: A.Art, k: string) => M.STELLEN[art]!.find((s) => s.k === k)!, ha = (id: string, einheit: string, wert = "35") => ({ art: "ha" as const, id, e: { einheit, wert } });
+const S = (art: A.Art, k: string) => M.STELLEN[art]!.find((s) => s.k === k)!, ha = (id: string, einheit: string, wert = "35") => ({ art: "ha" as const, system: "homeassistant" as const, id, e: { einheit, wert } });
 
 test("Ein ergänzter Wert ersetzt den des Geräts, fällt er aus, springt nichts unbemerkt ein", () => {
   const s = q("wp", "consumer", { deviceType: "heatpump", wpAnbindung: "heishamon", haZusatz: [{ metric: "info", jsonPath: "sensor.v", label: "Vorlauf", unit: "°C", zweck: "vorlauf" }, { metric: "heatTotal", jsonPath: "sensor.w", label: "Wärme", unit: "kWh" }] });

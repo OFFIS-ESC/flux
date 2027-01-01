@@ -11,7 +11,7 @@ import { darf, darfSeite } from "./rechte";
 
 const zeit = (ms: number) => { const d = new Date(ms), heute = d.toDateString() === new Date().toDateString(); return heute ? `${d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr` : `${d.toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr`; };
 const FARBE = { fehler: "#c62f26", warnung: "#c77f14" };
-const SEITE: Record<string, string> = { automatisierung: "Zu den Regeln", eebus: "Zur Netzsteuerung", senken: "Zu den Senken", homeassistant: "Zu Home Assistant", "wp-steuerung": "Zur Steuerung der Wärmepumpe", "wp-fahrplan": "Zum Fahrplan", benachrichtigungen: "Zu den Benachrichtigungen", boersenstrompreis: "Zum Börsenstrompreis", anlage: "Zu Gebäude & Anlagen", datenverwaltung: "Zur Datenverwaltung", spritpreise: "Zu den Spritpreisen", elektroauto: "Zum Elektroauto", zugangskontrolle: "Zur Zugangskontrolle" };
+const SEITE: Record<string, string> = { automatisierung: "Zu den Regeln", eebus: "Zur Netzsteuerung", senken: "Zu den Senken", quellen: "Zu den Quellen", "wp-steuerung": "Zur Steuerung der Wärmepumpe", "wp-fahrplan": "Zum Fahrplan", benachrichtigungen: "Zu den Benachrichtigungen", boersenstrompreis: "Zum Börsenstrompreis", anlage: "Zu Gebäude & Anlagen", datenverwaltung: "Zur Datenverwaltung", spritpreise: "Zu den Spritpreisen", elektroauto: "Zum Elektroauto", zugangskontrolle: "Zur Zugangskontrolle" };
 
 // Gesamtansicht: das Wichtigste in einem Satz, Einzelheiten stehen unter Status.
 export function StoerungsBanner({ alle }: { alle: Stoerung[] }) {
