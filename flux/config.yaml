@@ -1,6 +1,6 @@
 # FLUX als App für Home Assistant. Die Version setzt ablegen.sh beim Veröffentlichen ein.
 name: FLUX
-version: "818"
+version: "819"
 slug: flux
 description: Energiemanagement für PV, Speicher, Wärmepumpe, Wallbox und dynamische Tarife
 url: https://github.com/OFFIS-ESC/flux

@@ -1,3 +1,13 @@
+## 819
+
+- Gebäude & Anlagen: Die Seite ist in drei Bereiche geteilt: „Gebäude“, „Wärme & Wasser“ mit dem Wärmeschema und „Strom & E-Mobilität“ mit dem Stromschema. Jeder hat eine eigene Übersicht und höchstens sechs Schritte. Aus dem Schritt „Strom“ sind Netz und Zähler, Stromerzeugung, Batteriespeicher und E-Mobilität geworden
+- Gebäude & Anlagen: „Erzeuger“ heißt „Wärmeerzeuger“. „Speicher“ heißt „Warmwasserspeicher“, mit Puffer oder Kombispeicher „Wärmespeicher“, und auf der Stromseite „Batteriespeicher“
+- Warmwasserspeicher: Volumen, Höhe der Fühler und Einbauhöhe des Heizstabs stehen mit einer Zeichnung beim Speicher, in cm oder Prozent. FLUX zeigt, wie viel Wasser der Heizstab erwärmt. Bisher standen die Maße nur bei der Quelle, beide Stellen zeigen jetzt denselben Stand
+- Heizstab: Schema und Liveansicht zeigen ihn auf seiner Einbauhöhe. Einen eigenen Anschluss am Speicher braucht er nicht
+- Zähler (neu unter Einstellungen): Strom-, Gas- und Wasserzähler mit Nummer, Messstellenbetreiber, Einbau und Ausbau. Nach einem Zählerwechsel trägst du Stichtag, Endstand und Anfangsstand ein, FLUX zählt ohne Lücke weiter. Springt der Stand am Netzanschluss ohne Eintrag, zählt das nicht als Verbrauch und FLUX meldet es
+- Elektroauto: Alle Ladevorgänge stehen in einer Tabelle mit gemeinsamer Summe. Zu Hause und unterwegs lassen sich einzeln abwählen und haben eigene Summen
+- Erste Schritte: Die Gerätefrage entfällt, vom Haus fragt FLUX dort nur noch das Nötigste. Geräte kreuzt du unter „Gebäude & Anlagen“ an
+
 ## 818
 
 - Dokumentation für Entwickler: Architektur und Datenfluss, Anleitungen zum Erweitern, Verzeichnis aller Quelldateien, Datenbank und Schnittstellen. Die drei Verzeichnisse entstehen aus dem Code, ein Test hält sie aktuell
@@ -49,9 +59,4 @@
 ## 810
 
 - Nach einem Update lädt sich eine offene Seite auf jedem Gerät selbst neu, auch auf dem Handy nach dem Ruhezustand und ohne Verwalterrechte. Bisher konnte die alte Oberfläche stehen bleiben. Angefangene Eingaben gehen dabei nicht verloren
-
-## 809
-
-- Heizlast: Jeder Raum zeigt unter „Reichen die Heizflächen?“ den ganzen Rechenweg mit seinen Zahlen: Fläche, Bodenbelag und Verlegeabstand, daraus die Wärmeabgabe, dann Vorlauf, Rücklauf und Wassermenge
-- Heizlast: Dazu steht, wie viel Wärme die Heizfläche beim tatsächlichen Vorlauf abgibt und welchen Teil des Bedarfs das deckt
 
