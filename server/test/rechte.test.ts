@@ -92,9 +92,13 @@ test("Vertrauliches und Einstellungen sind für alle außer Verwaltern zu", () =
     assert.ok(darfNutzer(r("verwalten"), m, p));
     if (m === "DELETE" || m === "PUT") assert.ok(!darfNutzer(voll, m, p), `${m} ${p}`);
   }
-  for (const p of "sources sinks settings/sections data/export data/sql/schema logs diag notify/channels notify/routing trigger trigger/token access/entries homeassistant homeassistant/entitaeten mqtt/topics mqtt/schutz eebus/state lppcontrol/config pvanlagen pvanlagen/standort vehicle/raw ccu/raw evcc/raw smgw abnehmer profiles update push-variables auth/verlauf gibtsnicht".split(
-    " ",
-  )) {
+  const gesperrt = `
+    sources sinks settings/sections data/export data/sql/schema logs diag notify/channels notify/routing trigger
+    trigger/token access/entries homeassistant homeassistant/entitaeten mqtt/topics mqtt/schutz eebus/state
+    lppcontrol/config pvanlagen pvanlagen/standort vehicle/raw ccu/raw evcc/raw smgw abnehmer profiles update
+    push-variables auth/verlauf gibtsnicht
+  `;
+  for (const p of gesperrt.trim().split(/\s+/)) {
     for (const m of ["GET", "POST", "HEAD"]) assert.ok(!darfNutzer(voll, m, `/api/${p}`), `${m} ${p}`);
   }
 

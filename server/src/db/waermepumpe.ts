@@ -297,16 +297,27 @@ export function getLatestWarmwasser(
 
 // --- Wärmepumpen-KPI (Tagesaggregate) ---
 const wpKpiUpsertStmt = db.prepare(
-  `INSERT INTO wp_kpi_tag (tag, kompressorH, heizH, wwH, energieKwh, energieStandbyKwh, energieHeizKwh, energieWwKwh, energieKuehlKwh, waermeKwh, waermeHeizKwh, waermeWwKwh, kaelteKwh, energiePumpeKwh, takte, abtauungen, pvKwh, pvSpeicherKwh, aussenTempTag, aussenTempBetrieb, aussenTempHeiz, aussenTempWw, endKompLief, endAbtau, kompHzMin, kompHzMax, kompHzMittel)
-   VALUES (@tag, @kompressorH, @heizH, @wwH, @energieKwh, @energieStandbyKwh, @energieHeizKwh, @energieWwKwh, @energieKuehlKwh, @waermeKwh, @waermeHeizKwh, @waermeWwKwh, @kaelteKwh, @energiePumpeKwh, @takte, @abtauungen, @pvKwh, @pvSpeicherKwh, @aussenTempTag, @aussenTempBetrieb, @aussenTempHeiz, @aussenTempWw, @endKompLief, @endAbtau, @kompHzMin, @kompHzMax, @kompHzMittel)
+  `INSERT INTO wp_kpi_tag (
+     tag, kompressorH, heizH, wwH, energieKwh, energieStandbyKwh, energieHeizKwh, energieWwKwh, energieKuehlKwh,
+     waermeKwh, waermeHeizKwh, waermeWwKwh, kaelteKwh, energiePumpeKwh, takte, abtauungen, pvKwh, pvSpeicherKwh,
+     aussenTempTag, aussenTempBetrieb, aussenTempHeiz, aussenTempWw, endKompLief, endAbtau, kompHzMin,
+     kompHzMax, kompHzMittel
+   )
+   VALUES (
+     @tag, @kompressorH, @heizH, @wwH, @energieKwh, @energieStandbyKwh, @energieHeizKwh, @energieWwKwh,
+     @energieKuehlKwh, @waermeKwh, @waermeHeizKwh, @waermeWwKwh, @kaelteKwh, @energiePumpeKwh, @takte,
+     @abtauungen, @pvKwh, @pvSpeicherKwh, @aussenTempTag, @aussenTempBetrieb, @aussenTempHeiz, @aussenTempWw,
+     @endKompLief, @endAbtau, @kompHzMin, @kompHzMax, @kompHzMittel
+   )
    ON CONFLICT(tag) DO UPDATE SET
-     kompressorH=excluded.kompressorH, heizH=excluded.heizH, wwH=excluded.wwH,
-     energieKwh=excluded.energieKwh, energieStandbyKwh=excluded.energieStandbyKwh,
-     energieHeizKwh=excluded.energieHeizKwh, energieWwKwh=excluded.energieWwKwh, energieKuehlKwh=excluded.energieKuehlKwh,
-     waermeKwh=excluded.waermeKwh, waermeHeizKwh=excluded.waermeHeizKwh, waermeWwKwh=excluded.waermeWwKwh, kaelteKwh=excluded.kaelteKwh,
-     energiePumpeKwh=excluded.energiePumpeKwh,
-     takte=excluded.takte, abtauungen=excluded.abtauungen,
-     pvKwh=excluded.pvKwh, pvSpeicherKwh=excluded.pvSpeicherKwh, aussenTempTag=excluded.aussenTempTag, aussenTempBetrieb=excluded.aussenTempBetrieb, aussenTempHeiz=excluded.aussenTempHeiz, aussenTempWw=excluded.aussenTempWw, endKompLief=excluded.endKompLief, endAbtau=excluded.endAbtau,
+     kompressorH=excluded.kompressorH, heizH=excluded.heizH, wwH=excluded.wwH, energieKwh=excluded.energieKwh,
+     energieStandbyKwh=excluded.energieStandbyKwh, energieHeizKwh=excluded.energieHeizKwh,
+     energieWwKwh=excluded.energieWwKwh, energieKuehlKwh=excluded.energieKuehlKwh, waermeKwh=excluded.waermeKwh,
+     waermeHeizKwh=excluded.waermeHeizKwh, waermeWwKwh=excluded.waermeWwKwh, kaelteKwh=excluded.kaelteKwh,
+     energiePumpeKwh=excluded.energiePumpeKwh, takte=excluded.takte, abtauungen=excluded.abtauungen,
+     pvKwh=excluded.pvKwh, pvSpeicherKwh=excluded.pvSpeicherKwh, aussenTempTag=excluded.aussenTempTag,
+     aussenTempBetrieb=excluded.aussenTempBetrieb, aussenTempHeiz=excluded.aussenTempHeiz,
+     aussenTempWw=excluded.aussenTempWw, endKompLief=excluded.endKompLief, endAbtau=excluded.endAbtau,
      kompHzMin=excluded.kompHzMin, kompHzMax=excluded.kompHzMax, kompHzMittel=excluded.kompHzMittel`,
 );
 

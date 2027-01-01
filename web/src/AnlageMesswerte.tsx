@@ -5,6 +5,7 @@
 
 import { istSystem, SYSTEMNAME, type SystemArt } from "./systeme/ausdruck";
 import { Abschnitt } from "./AnlageTeile";
+import { messwertText } from "./chartUtils";
 import { useCallback, useEffect, useState } from "react";
 import { aendere, type Anlage, type Teil } from "./anlage/modell";
 import {
@@ -41,8 +42,7 @@ export interface Messdaten {
   ) => Promise<{ ok: boolean; neu?: string; error?: string }>;
 }
 
-const text = (v: number | boolean | string, e = "") =>
-  `${typeof v === "boolean" ? (v ? "ja" : "nein") : typeof v === "string" ? v || "–" : !Number.isFinite(v) ? "–" : v.toLocaleString("de-DE", { maximumFractionDigits: e === "W" ? 0 : 1 })}${e ? ` ${e}` : ""}`;
+const text = (v: number | boolean | string, e = "") => messwertText(v, e, e === "W" ? 0 : 1);
 
 // Quellen und ihre aktuellen Werte laden und aktuell halten.
 export function useMessdaten(): Messdaten {

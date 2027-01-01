@@ -52,7 +52,9 @@ export function saveViertelstunde(e: ViertelstundeEntry, zugabe = false): void {
 
 // Viertelstundenwerte in einem Zeitbereich [vonTs, bisTs] (lokale ISO-Strings).
 const viertelstundenRangeStmt = db.prepare(
-  "SELECT ts, eingespeist, bezogen, verbrauch, eingespeistPv, eingespeistBatt, verbrauchPv, verbrauchSpeicher, eingespeist42cPv, eingespeist42cBatt FROM viertelstunden WHERE ts >= ? AND ts <= ? ORDER BY ts ASC",
+  `SELECT ts, eingespeist, bezogen, verbrauch, eingespeistPv, eingespeistBatt, verbrauchPv, verbrauchSpeicher,
+     eingespeist42cPv, eingespeist42cBatt
+   FROM viertelstunden WHERE ts >= ? AND ts <= ? ORDER BY ts ASC`,
 );
 
 // Tagessummen der wichtigsten VS-Energiefelder in einem Zeitfenster. Wird für

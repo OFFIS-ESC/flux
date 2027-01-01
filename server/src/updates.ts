@@ -182,10 +182,15 @@ export function starteUpdateSuche(aktuell: string): void {
     if (!s.verfuegbar || db.getSettingRaw("updateGemeldet") === s.neueste) return;
     db.setSettingRaw("updateGemeldet", s.neueste!);
     db.addLog(db.LOG_LEVELS.info, "update", `Neue Version ${s.neueste} verfügbar`);
-    void sendNtfy(
-      `FLUX ${s.neueste} ist da. Installiert ist ${aktuell}. ${nachts() && einspielStand().moeglich ? `FLUX spielt es nachts nach ${nachtsUhr()} Uhr ein.` : "Einspielen kannst du es in FLUX auf der Übersicht."}`,
-      { title: "FLUX: Neue Version", tags: ["package"], triggerId: "system:update" },
-    ).catch(() => {});
+    const wieWeiter =
+      nachts() && einspielStand().moeglich
+        ? `FLUX spielt es nachts nach ${nachtsUhr()} Uhr ein.`
+        : "Einspielen kannst du es in FLUX auf der Übersicht.";
+    void sendNtfy(`FLUX ${s.neueste} ist da. Installiert ist ${aktuell}. ${wieWeiter}`, {
+      title: "FLUX: Neue Version",
+      tags: ["package"],
+      triggerId: "system:update",
+    }).catch(() => {});
   };
 
   setTimeout(lauf, 60_000).unref();

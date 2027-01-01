@@ -75,8 +75,14 @@ const rausch = (t: number, i: number) =>
   0.5 + 0.22 * Math.sin(t * 9.1 + i * 2.4) + 0.17 * Math.sin(t * 15.7 + i * 4.1) + 0.11 * Math.sin(t * 23.3 + i * 1.3);
 
 const zunge = (x: number, b: number, h: number, s: number) => {
-  const z = (n: number) => n.toFixed(1);
-  return `M${z(x - b / 2)},0C${z(x - b / 2)},${z(h * 0.5)} ${z(x - b * 0.22 + s * 0.4)},${z(h * 0.72)} ${z(x + s)},${z(h)}C${z(x + b * 0.22 + s * 0.4)},${z(h * 0.72)} ${z(x + b / 2)},${z(h * 0.5)} ${z(x + b / 2)},0Z`;
+  const punkt = (px: number, py: number) => `${px.toFixed(1)},${py.toFixed(1)}`;
+  const links = x - b / 2;
+  const rechts = x + b / 2;
+  const spitze = punkt(x + s, h);
+  // Links hinauf zur Spitze, rechts wieder hinunter.
+  const hinauf = [punkt(links, h * 0.5), punkt(x - b * 0.22 + s * 0.4, h * 0.72), spitze].join(" ");
+  const hinunter = [punkt(x + b * 0.22 + s * 0.4, h * 0.72), punkt(rechts, h * 0.5)].join(" ");
+  return `M${links.toFixed(1)},0C${hinauf}C${hinunter} ${rechts.toFixed(1)},0Z`;
 };
 
 interface Teile {

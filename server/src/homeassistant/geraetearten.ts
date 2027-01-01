@@ -267,16 +267,30 @@ export const PLAETZE: Record<Art, Platz[]> = {
   ],
 };
 
+// Lange Suchmuster stehen in mehreren Teilen untereinander. Es genügt, wenn einer davon passt, groß oder klein
+// geschrieben.
+const einesVon = (...teile: RegExp[]) => new RegExp(teile.map((t) => t.source).join("|"), "i");
+
 const EVCC = /\bevcc\b|evcc[._]/i;
 
-const AUTO =
-  /vehicle|fahrzeug|\bauto\b|\bcar\b|tesla(?!.*wall)|\bvw\b|volkswagen|skoda|cupra|audi|bmw|mini\b|mercedes|smart\b|hyundai|kia|ioniq|\bev[369]\b|renault|zoe|peugeot|opel|fiat|polestar|volvo|\bid\.?[3457]|enyaq|leaf|nissan|ford|mustang|porsche|byd|\bmg[45]\b|dacia/i;
+const AUTO = einesVon(
+  /vehicle|fahrzeug|\bauto\b|\bcar\b|tesla(?!.*wall)|\bvw\b|volkswagen|skoda|cupra|audi|bmw|mini\b/,
+  /mercedes|smart\b|hyundai|kia|ioniq|\bev[369]\b|renault|zoe|peugeot|opel|fiat|polestar|volvo/,
+  /\bid\.?[3457]|enyaq|leaf|nissan|ford|mustang|porsche|byd|\bmg[45]\b|dacia/,
+);
 
-const BOX =
-  /wall.?box|wall.?connector|go.?e.?(charger|cp)|\bgoe\b|easee|zaptec|evse|openwb|keba|charge.?point|ocpp|juicebox|heidelberg.*(energy|control)|charger.*(ev|car)|ladestation|ladepunkt|warp.?\d?.?charger|alfen|elli\b|webasto|mennekes|amtron|abl\b.*emh/i;
+const BOX = einesVon(
+  /wall.?box|wall.?connector|go.?e.?(charger|cp)|\bgoe\b|easee|zaptec|evse|openwb|keba/,
+  /charge.?point|ocpp|juicebox|heidelberg.*(energy|control)|charger.*(ev|car)|ladestation|ladepunkt/,
+  /warp.?\d?.?charger|alfen|elli\b|webasto|mennekes|amtron|abl\b.*emh/,
+);
 
-const WP =
-  /heat.?pump|w(ä|ae)rmepumpe|aquarea|heisha|altherma|daikin.*(altherma|unit)|nibe|vitocal|arotherm|ecodan|ochsner|stiebel|wpl\b|lambda.*(eureka|heat|wp)|luxtronik|alpha.?innotec|novelan|idm\b|bosch.*compress|compress.?\d{4}|cs[56789]00|ems.?esp.*compress|therma.?v|samsung.*ehs|waterkotte|thermia|mypyllant/i;
+const WP = einesVon(
+  /heat.?pump|w(ä|ae)rmepumpe|aquarea|heisha|altherma|daikin.*(altherma|unit)|nibe|vitocal|arotherm/,
+  /ecodan|ochsner|stiebel|wpl\b|lambda.*(eureka|heat|wp)|luxtronik|alpha.?innotec|novelan|idm\b/,
+  /bosch.*compress|compress.?\d{4}|cs[56789]00|ems.?esp.*compress|therma.?v|samsung.*ehs|waterkotte/,
+  /thermia|mypyllant/,
+);
 
 // Welches der drei Geräte ist es? Der Name allein genügt nicht, es müssen passende Werte da sein.
 export function erkenne(name: string, l: HaEntitaet[]): Art | null {

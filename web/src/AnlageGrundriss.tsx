@@ -595,11 +595,14 @@ export function GrundrissKarte({
     }));
 
     const weg = neu.reduce((n, x) => n + x.verloren, 0);
-    if (
-      !window.confirm(
-        `Außenflächen von ${neu.length} ${neu.length === 1 ? "Raum" : "Räumen"} durch die aus dem Grundriss ersetzen? Fenster und Aufbauten bleiben an der Wand derselben Richtung.${weg ? ` ${weg} ${weg === 1 ? "Eintrag mit Fenstern oder Türen fällt" : "Einträge mit Fenstern oder Türen fallen"} weg, weil es die Wand im Plan nicht gibt.` : ""}`,
-      )
-    ) {
+    const raeume = `${neu.length} ${neu.length === 1 ? "Raum" : "Räumen"}`;
+    const eintraege = weg === 1 ? "Eintrag mit Fenstern oder Türen fällt" : "Einträge mit Fenstern oder Türen fallen";
+    const frage = [
+      `Außenflächen von ${raeume} durch die aus dem Grundriss ersetzen?`,
+      "Fenster und Aufbauten bleiben an der Wand derselben Richtung.",
+      ...(weg ? [`${weg} ${eintraege} weg, weil es die Wand im Plan nicht gibt.`] : []),
+    ].join(" ");
+    if (!window.confirm(frage)) {
       return;
     }
 

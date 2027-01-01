@@ -416,6 +416,16 @@ export interface Betrieb {
   stabAktiv: boolean;
 }
 
+// Die Betriebsart in einem Wort.
+function modusName(w: Werte | null, kompressorAn: boolean, warmwasser: boolean) {
+  const waerme = (v: number | null | undefined) => (v ?? 0) > 50;
+  if (w?.abtauen) return "Abtauen";
+  if (w?.kuehlen) return "Kühlen";
+  if (warmwasser && (kompressorAn || waerme(w?.wwThermW))) return "Warmwasser";
+  if (waerme(w?.heizThermW) || (kompressorAn && !warmwasser)) return "Heizen";
+  return kompressorAn ? "Betrieb" : "Standby";
+}
+
 // Was macht die Wärmepumpe gerade? Daraus folgen Farben und Bewegung.
 export function betrieb(w: Werte | null, erreichbar: boolean): Betrieb {
   const heizT = w?.heizThermW ?? null;
@@ -425,17 +435,7 @@ export function betrieb(w: Werte | null, erreichbar: boolean): Betrieb {
   const abtauen = (w?.abtauen ?? false) && erreichbar;
   const kuehlen = (w?.kuehlen ?? false) && erreichbar;
   const umkehr = abtauen || kuehlen; // Kältekreis umgekehrt: Wasser kalt, Quelle warm
-  const modus = w?.abtauen
-    ? "Abtauen"
-    : w?.kuehlen
-      ? "Kühlen"
-      : wwModus && (komp || (wwT ?? 0) > 50)
-        ? "Warmwasser"
-        : (heizT ?? 0) > 50 || (komp && !wwModus)
-          ? "Heizen"
-          : komp
-            ? "Betrieb"
-            : "Standby";
+  const modus = modusName(w, komp, wwModus);
 
   const thermW = wwModus ? wwT : heizT;
   const elektrW = w?.elektrischW ?? (wwModus ? w?.wwElektrW : w?.heizElektrW) ?? null;

@@ -95,7 +95,9 @@ export function SharingAnalysisBlock() {
           mit Energy Sharing, wobei der gelieferte Teil zum vereinbarten Preis zählt. Der Unterschied ist dein
           Mehrerlös.
           {wg != null &&
-            ` Bei Lieferungen aus dem Speicher sind dessen Verluste abgezogen, gerechnet mit ${letzte?.speicherWirkungsgradGemessen ? "dem gemessenen" : "einem angenommenen"} Wirkungsgrad von ${nf(wg * 100, 0)} %.`}
+            " Bei Lieferungen aus dem Speicher sind dessen Verluste abgezogen, gerechnet mit " +
+              (letzte?.speicherWirkungsgradGemessen ? "dem gemessenen" : "einem angenommenen") +
+              ` Wirkungsgrad von ${nf(wg * 100, 0)} %.`}
         </p>
       }
     >

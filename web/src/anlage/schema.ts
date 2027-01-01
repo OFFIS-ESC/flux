@@ -192,6 +192,14 @@ const knoten = (id: string, g: Teil[], stufe: number): K => ({
   geplant: g[0].status === "geplant",
 });
 
+// Was durch die Leitung fließt, bestimmt ihre Farbe.
+function leitungsfarbe(von: Teil, nach: Teil | undefined) {
+  if (von.art === "solarthermie") return "sonne";
+  if (nach?.art === "zapfstellen" || nach?.art === "durchlauferhitzer") return "wasser";
+  if (von.art === "klima" || von.art === "lueftung") return "luft";
+  return von.art === "heizstab" ? "strom" : "waerme";
+}
+
 // Lage aller Kästen und Leitungen der Wärmeseite, berechnet aus dem Modell.
 export function waermeBild(a: Anlage): Bild {
   const l = aktiv(a);
@@ -239,16 +247,7 @@ export function waermeBild(a: Anlage): Bild {
       const s = l.find((x) => x.id === z.zu);
       const zu = z.zu === RAEUME ? RAEUME : wer.get(z.zu);
       if (!zu) continue;
-      const farbe =
-        t.art === "solarthermie"
-          ? "sonne"
-          : s?.art === "zapfstellen" || s?.art === "durchlauferhitzer"
-            ? "wasser"
-            : t.art === "klima" || t.art === "lueftung"
-              ? "luft"
-              : t.art === "heizstab"
-                ? "strom"
-                : "waerme";
+      const farbe = leitungsfarbe(t, s);
 
       let port: string | undefined;
       if (s?.art === "speicher") {

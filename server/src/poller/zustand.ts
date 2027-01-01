@@ -207,10 +207,16 @@ export function setSources(next: SourceConfig[]): void {
     if (skalGeaendert || profilGeaendert) {
       clearVsAnchor(`vs.42c.${ns.id}`);
       clearVsAnchor(`vs.42cOut.${ns.id}`);
+      const aenderungen: string[] = [];
+      if (skalGeaendert) {
+        aenderungen.push(`Jahresverbrauch ${prev.jahresverbrauch ?? 0}->${ns.jahresverbrauch ?? 0} kWh`);
+      }
+      if (profilGeaendert) aenderungen.push(`Profil ${prev.emuProfile ?? "-"}->${ns.emuProfile ?? "-"}`);
+
       db.addLog(
         db.LOG_LEVELS.info,
         "sharing",
-        `§42c-Quelle '${ns.label}': ${skalGeaendert ? `Jahresverbrauch ${prev.jahresverbrauch ?? 0}->${ns.jahresverbrauch ?? 0} kWh` : ""}${skalGeaendert && profilGeaendert ? ", " : ""}${profilGeaendert ? `Profil ${prev.emuProfile ?? "-"}->${ns.emuProfile ?? "-"}` : ""} geändert – Lastgang-Anker neu gesetzt.`,
+        `§42c-Quelle '${ns.label}': ${aenderungen.join(", ")} geändert – Lastgang-Anker neu gesetzt.`,
       );
     }
   }

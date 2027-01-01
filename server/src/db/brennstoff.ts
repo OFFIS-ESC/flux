@@ -15,7 +15,13 @@ export interface Lieferung {
 const TAG = "substr(datetime(ts, '-1 minute'), 1, 10)"; // der Zeitstempel ist das Ende der Viertelstunde
 
 const insVs = db.prepare(
-  "INSERT INTO brennstoff_viertelstunden (ts, source, menge, ww) VALUES (?, ?, ?, ?) ON CONFLICT(ts, source) DO UPDATE SET menge = menge + excluded.menge, ww = CASE WHEN ww IS NULL AND excluded.ww IS NULL THEN NULL ELSE COALESCE(ww, 0) + COALESCE(excluded.ww, 0) END",
+  `INSERT INTO brennstoff_viertelstunden (ts, source, menge, ww) VALUES (?, ?, ?, ?)
+   ON CONFLICT(ts, source) DO UPDATE SET
+     menge = menge + excluded.menge,
+     ww = CASE
+       WHEN ww IS NULL AND excluded.ww IS NULL THEN NULL
+       ELSE COALESCE(ww, 0) + COALESCE(excluded.ww, 0)
+     END`,
 );
 
 // Menge zu einer Viertelstunde addieren. `ww`: Anteil für Warmwasser, null heißt unbekannt.
@@ -53,7 +59,11 @@ export function getErsterBrennstoffTag(source: string): string | null {
     (
       db
         .prepare(
-          `SELECT MIN(tag) AS tag FROM (SELECT ${TAG.replace("ts", "MIN(ts)")} AS tag FROM brennstoff_viertelstunden WHERE source = ? UNION ALL SELECT MIN(tag) FROM brennstoff_ablesung WHERE source = ?)`,
+          `SELECT MIN(tag) AS tag FROM (
+             SELECT ${TAG.replace("ts", "MIN(ts)")} AS tag FROM brennstoff_viertelstunden WHERE source = ?
+             UNION ALL
+             SELECT MIN(tag) FROM brennstoff_ablesung WHERE source = ?
+           )`,
         )
         .get(source, source) as any
     )?.tag ?? null

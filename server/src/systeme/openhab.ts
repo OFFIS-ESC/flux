@@ -189,26 +189,30 @@ class OpenHab extends Abfrage {
     this.setze(i.name, wert, einheit ? { unit_of_measurement: einheit } : {}, ts);
   }
   protected async sendeBefehl(s: Stamm, service: string, w: Record<string, any>): Promise<void> {
-    const stufen = s.roh.type !== "Switch";
-    const text =
-      service === "turn_on"
-        ? stufen && w.brightness_pct != null
-          ? String(Math.round(w.brightness_pct))
-          : "ON"
-        : service === "turn_off"
-          ? "OFF"
-          : service === "open_cover"
-            ? "UP"
-            : service === "close_cover"
-              ? "DOWN"
-              : service === "stop_cover"
-                ? "STOP"
-                : service === "set_cover_position"
-                  ? String(Math.round(100 - w.position))
-                  : null;
+    const text = befehlstext(service, w, s.roh.type !== "Switch");
 
     if (text == null) throw new Error("unbekannter Befehl");
     await frage("openhab", this.z, `/rest/items/${encodeURIComponent(s.id)}`, { method: "POST", text });
+  }
+}
+
+// Der Befehl, den openHAB für einen Dienst erwartet. null heißt: kennt openHAB nicht.
+function befehlstext(service: string, w: Record<string, any>, stufen: boolean): string | null {
+  switch (service) {
+    case "turn_on":
+      return stufen && w.brightness_pct != null ? String(Math.round(w.brightness_pct)) : "ON";
+    case "turn_off":
+      return "OFF";
+    case "open_cover":
+      return "UP";
+    case "close_cover":
+      return "DOWN";
+    case "stop_cover":
+      return "STOP";
+    case "set_cover_position":
+      return String(Math.round(100 - w.position));
+    default:
+      return null;
   }
 }
 

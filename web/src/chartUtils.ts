@@ -87,3 +87,13 @@ export function nf(wert: number, dezimal?: number): string {
 export const grad = (v: number | null | undefined, dezimal = 1): string => (v == null ? "–" : `${nf(v, dezimal)} °C`);
 // Text auf n Zeichen kürzen.
 export const kurz = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+// Ein Messwert als Text: Schaltzustand als ja und nein, Text unverändert, Zahl gerundet mit Einheit.
+export function messwertText(wert: number | boolean | string, einheit: string, dezimal: number): string {
+  let text: string;
+  if (typeof wert === "boolean") text = wert ? "ja" : "nein";
+  else if (typeof wert === "string") text = wert || "–";
+  else if (!Number.isFinite(wert)) text = "–";
+  else text = wert.toLocaleString("de-DE", { maximumFractionDigits: dezimal });
+  return einheit ? `${text} ${einheit}` : text;
+}

@@ -29,7 +29,10 @@ export function wetterlage(icon?: string, wolken?: number, nacht = false): Wette
     if (icon.includes("clear")) return icon.includes("night") || nacht ? "mond" : "sonne";
   }
 
-  return wolken == null ? null : wolken > 80 ? "wolke" : wolken > 40 ? "teils" : nacht ? "mond" : "sonne";
+  if (wolken == null) return null;
+  if (wolken > 80) return "wolke";
+  if (wolken > 40) return "teils";
+  return nacht ? "mond" : "sonne";
 }
 
 const WOLKE = "M7.5 18.5h9.8a3.9 3.9 0 0 0 .5-7.77A5.6 5.6 0 0 0 7 9.6a4.5 4.5 0 0 0 .5 8.9z";

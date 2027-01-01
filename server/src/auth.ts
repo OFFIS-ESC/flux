@@ -229,32 +229,28 @@ function cookie(req: Request): string | null {
   return null;
 }
 
+// Kennungen im User-Agent. Die Reihenfolge zählt: iPhone und iPad nennen auch „Mac“, Edge und Chrome auch „Safari“.
+const GERAETE: [RegExp, string][] = [
+  [/iPhone/, "iPhone"],
+  [/iPad/, "iPad"],
+  [/Android/, "Android"],
+  [/Macintosh/, "Mac"],
+  [/Windows/, "Windows"],
+  [/Linux/, "Linux"],
+];
+
+const BROWSER: [RegExp, string][] = [
+  [/Edg\//, "Edge"],
+  [/Firefox|FxiOS/, "Firefox"],
+  [/Chrome|CriOS/, "Chrome"],
+  [/Safari/, "Safari"],
+];
+
 function geraetName(ua: string): string {
-  const g = /iPhone/.test(ua)
-    ? "iPhone"
-    : /iPad/.test(ua)
-      ? "iPad"
-      : /Android/.test(ua)
-        ? "Android"
-        : /Macintosh/.test(ua)
-          ? "Mac"
-          : /Windows/.test(ua)
-            ? "Windows"
-            : /Linux/.test(ua)
-              ? "Linux"
-              : "Unbekanntes Gerät";
-
-  const b = /Edg\//.test(ua)
-    ? "Edge"
-    : /Firefox|FxiOS/.test(ua)
-      ? "Firefox"
-      : /Chrome|CriOS/.test(ua)
-        ? "Chrome"
-        : /Safari/.test(ua)
-          ? "Safari"
-          : "";
-
-  return b ? `${g}, ${b}` : g;
+  const erster = (l: [RegExp, string][]) => l.find(([muster]) => muster.test(ua))?.[1];
+  const geraet = erster(GERAETE) ?? "Unbekanntes Gerät";
+  const browser = erster(BROWSER);
+  return browser ? `${geraet}, ${browser}` : geraet;
 }
 
 function sitzungVon(req: Request): Sitzung | null {

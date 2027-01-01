@@ -27,9 +27,12 @@ type Entwurf = { name: string; stufe: Stufe; extras: Extra[]; passwort: string; 
 // Wann und auf wie vielen Geräten jemand angemeldet ist.
 function unterwegs(n: Nutzer): string {
   if (!n.geraete) return "auf keinem Gerät angemeldet";
-  const t = n.zuletzt ? new Date(n.zuletzt) : null;
-  const heute = t?.toDateString() === new Date().toDateString();
-  return `${n.geraete} ${n.geraete === 1 ? "Gerät" : "Geräte"}${t ? `, zuletzt ${heute ? "heute" : `am ${t.toLocaleDateString("de-DE", { day: "numeric", month: "numeric", year: "numeric" })}`}` : ""}`;
+  const geraete = `${n.geraete} ${n.geraete === 1 ? "Gerät" : "Geräte"}`;
+  if (!n.zuletzt) return geraete;
+  const t = new Date(n.zuletzt);
+  const heute = t.toDateString() === new Date().toDateString();
+  const datum = t.toLocaleDateString("de-DE", { day: "numeric", month: "numeric", year: "numeric" });
+  return `${geraete}, zuletzt ${heute ? "heute" : `am ${datum}`}`;
 }
 
 const wahl = (Object.keys(STUFEN) as Stufe[]).map((s): [string, string] => [s, STUFEN[s][0]]);

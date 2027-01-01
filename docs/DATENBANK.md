@@ -300,7 +300,11 @@ Dieselben Kennzahlen für weitere Wärmepumpen.
 
 ```sql
 source TEXT NOT NULL, tag TEXT NOT NULL,
-kompressorH REAL, heizH REAL, wwH REAL, energieKwh REAL, energieStandbyKwh REAL, energieHeizKwh REAL, energieWwKwh REAL, energieKuehlKwh REAL, waermeKwh REAL, waermeHeizKwh REAL, waermeWwKwh REAL, kaelteKwh REAL, energiePumpeKwh REAL, takte REAL, abtauungen REAL, pvKwh REAL, pvSpeicherKwh REAL, aussenTempTag REAL, aussenTempBetrieb REAL, aussenTempHeiz REAL, aussenTempWw REAL, endKompLief REAL, endAbtau REAL, kompHzMin REAL, kompHzMax REAL, kompHzMittel REAL,
+kompressorH REAL, heizH REAL, wwH REAL, energieKwh REAL, energieStandbyKwh REAL, energieHeizKwh REAL,
+energieWwKwh REAL, energieKuehlKwh REAL, waermeKwh REAL, waermeHeizKwh REAL, waermeWwKwh REAL,
+kaelteKwh REAL, energiePumpeKwh REAL, takte REAL, abtauungen REAL, pvKwh REAL, pvSpeicherKwh REAL,
+aussenTempTag REAL, aussenTempBetrieb REAL, aussenTempHeiz REAL, aussenTempWw REAL, endKompLief REAL,
+endAbtau REAL, kompHzMin REAL, kompHzMax REAL, kompHzMittel REAL,
 PRIMARY KEY (source, tag)
 ```
 

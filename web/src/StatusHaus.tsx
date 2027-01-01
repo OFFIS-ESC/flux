@@ -676,12 +676,9 @@ const AC_AKTION: Record<string, string> = {
   fan: "lüftet",
 };
 
-const stufen = (l: string[]) =>
-  l.map((v) => ({
-    v,
-    l:
-      v === "AUTO" ? "Auto" : v === "QUIET" ? "Leise" : v === "SWING" ? "Schwenken" : /^\d$/.test(v) ? `Stufe ${v}` : v,
-  }));
+const STUFEN: Record<string, string> = { AUTO: "Auto", QUIET: "Leise", SWING: "Schwenken" };
+
+const stufen = (l: string[]) => l.map((v) => ({ v, l: STUFEN[v] ?? (/^\d$/.test(v) ? `Stufe ${v}` : v) }));
 
 const BREIT = [
   { v: "<<", l: "ganz links" },

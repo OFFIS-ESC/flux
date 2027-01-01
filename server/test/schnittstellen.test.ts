@@ -86,7 +86,24 @@ const OHNE = /stream|^\/sink\/|securityspy\/|marstek\/status|bauplan\//;
 test("alle Abfragen antworten verständlich, mit und ohne Zeitraum", async () => {
   assert.ok(adressen.length > 250, `${adressen.length} Adressen`);
   const verbraucher = db.loadSources().find((s) => s.role === "consumer")!.id;
-  const z = `?date=${tag()}&day=${tag()}&tag=${tag()}&von=${tag(-20)}&bis=${tag()}&month=${tag().slice(0, 7)}&monat=${tag().slice(0, 7)}&year=${tag().slice(0, 4)}&jahr=${tag().slice(0, 4)}&from=${tag(-20)}&to=${tag()}&id=${verbraucher}&sourceId=${verbraucher}`;
+  const monat = tag().slice(0, 7);
+  const jahr = tag().slice(0, 4);
+  const angaben = {
+    date: tag(),
+    day: tag(),
+    tag: tag(),
+    von: tag(-20),
+    bis: tag(),
+    month: monat,
+    monat,
+    year: jahr,
+    jahr,
+    from: tag(-20),
+    to: tag(),
+    id: verbraucher,
+    sourceId: verbraucher,
+  };
+  const z = `?${new URLSearchParams(angaben)}`;
   for (const { p } of adressen.filter((a) => a.m === "GET" && !OHNE.test(a.p))) {
     for (const zusatz of ["", z]) {
       const r = await ruf(

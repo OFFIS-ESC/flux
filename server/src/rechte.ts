@@ -49,23 +49,40 @@ const muster = (l: string): RegExp =>
     "i",
   );
 
-const LESEN =
-  muster(`anlage/live anlage/heizlast anlage/kalte-tage state stream version stoerungen switchable source-links overviewtiles tileorder tilefolders menu menu/expanded rules rules/running rooms
-  hue/devices ccu/devices klima/devices vallox/devices prusa/devices air/devices air/verlauf evcc/devices evcc/sessions fuel/devices fuel/history vehicle/devices
-  acspeicher/status acspeicher/modbus-list acspeicher/modbus/control-status dcspeicher/status marstek/status speicherverluste
-  history/all viertelstunden spotpreise spotpreise/dates spotpreise/latest boerse/statistik co2/config co2/tag co2/bilanz abrechnung tarifvergleich
-  pv/day pv/month pvanlagen/prognose pvanlagen/prognose/historie pvanlagen/prognose/verlauf pvanlagen/prognose/skalierung pvanlagen/forecast consumer/:id/day consumer/:id/range consumers/day room/day
-  wp/live wp/steuerempfehlung wp/steuerempfehlung/params wp/fahrplanopt wp/optgewichte wp/autofahrplan waermepumpe/day waermepumpe/flow waermepumpe/geraete waermepumpe/kpi waermepumpe/kpi/monat waermepumpe/kpi/scatter waermepumpe/abkuehlung waermepumpe/autarkie-strahlung waermepumpe/prefs
-  heishamon/catalog heishamon/control heishamon/control/log heishamon/profiles heishamon/schedule heishamon/wwboost warmwasser/kpi warmwasser/verlauf warmwasser/speicher warmwasser/waermeformel
-  wasser/tag wasser/monat wasser/stand wetter wetter/tag rueckblick perioden/stromtarif perioden/modul1 perioden/modul3 perioden/wasser perioden/gas perioden/fernwaerme waerme/bilanz waerme/live waerme/energiekosten brennstoff brennstoff/tag anomalie/status urlaub ladeplaner/config ladeplaner/unterwegs sauger sauger/verlauf sauger/:id/karte`);
+const LESEN = muster(`
+  anlage/live anlage/heizlast anlage/kalte-tage state stream version stoerungen switchable source-links
+  overviewtiles tileorder tilefolders menu menu/expanded rules rules/running rooms
+  hue/devices ccu/devices klima/devices vallox/devices prusa/devices air/devices air/verlauf evcc/devices
+  evcc/sessions fuel/devices fuel/history vehicle/devices
+  acspeicher/status acspeicher/modbus-list acspeicher/modbus/control-status dcspeicher/status marstek/status
+  speicherverluste
+  history/all viertelstunden spotpreise spotpreise/dates spotpreise/latest boerse/statistik co2/config co2/tag
+  co2/bilanz abrechnung tarifvergleich
+  pv/day pv/month pvanlagen/prognose pvanlagen/prognose/historie pvanlagen/prognose/verlauf
+  pvanlagen/prognose/skalierung pvanlagen/forecast consumer/:id/day consumer/:id/range consumers/day room/day
+  wp/live wp/steuerempfehlung wp/steuerempfehlung/params wp/fahrplanopt wp/optgewichte wp/autofahrplan
+  waermepumpe/day waermepumpe/flow waermepumpe/geraete waermepumpe/kpi waermepumpe/kpi/monat
+  waermepumpe/kpi/scatter waermepumpe/abkuehlung waermepumpe/autarkie-strahlung waermepumpe/prefs
+  heishamon/catalog heishamon/control heishamon/control/log heishamon/profiles heishamon/schedule
+  heishamon/wwboost warmwasser/kpi warmwasser/verlauf warmwasser/speicher warmwasser/waermeformel
+  wasser/tag wasser/monat wasser/stand wetter wetter/tag rueckblick perioden/stromtarif perioden/modul1
+  perioden/modul3 perioden/wasser perioden/gas perioden/fernwaerme waerme/bilanz waerme/live
+  waerme/energiekosten brennstoff brennstoff/tag anomalie/status urlaub ladeplaner/config ladeplaner/unterwegs
+  sauger sauger/verlauf sauger/:id/karte
+`);
 
 // Nur Rechnungen und die Anzeige auf dem eigenen Gerät, ändert nichts an der Anlage.
 const HARMLOS = muster("ladeplaner/solve wp/fahrplanopt menu/expanded logs/oberflaeche");
 
-const BEDIENEN =
-  muster(`switch/test hue/switch klima/set vallox/set ccu/switch evcc/mode evcc/limitsoc evcc/mincurrent evcc/maxcurrent evcc/phases evcc/alwayscharge
-  acspeicher/modbus/force acspeicher/modbus/backup acspeicher/zendure/mode marstek/mode sinks/ctfade sinks/ctnoac sinks/ctnoacdischarge
-  heishamon/control heishamon/wwboost heishamon/wwboost/stop heishamon/safe heishamon/schedule/active rules/:id/trigger stoerungen/erledigt sauger/befehl sauger/reinigen sauger/aktualisieren anomalie/quittieren spotpreise/reload`);
+const BEDIENEN = muster(`
+  switch/test hue/switch klima/set vallox/set ccu/switch evcc/mode evcc/limitsoc evcc/mincurrent evcc/maxcurrent
+  evcc/phases evcc/alwayscharge
+  acspeicher/modbus/force acspeicher/modbus/backup acspeicher/zendure/mode marstek/mode sinks/ctfade
+  sinks/ctnoac sinks/ctnoacdischarge
+  heishamon/control heishamon/wwboost heishamon/wwboost/stop heishamon/safe heishamon/schedule/active
+  rules/:id/trigger stoerungen/erledigt sauger/befehl sauger/reinigen sauger/aktualisieren anomalie/quittieren
+  spotpreise/reload
+`);
 
 const KAMERAS = muster(
   "securityspy/cameras securityspy/image securityspy/stream securityspy/recordings securityspy/recording",

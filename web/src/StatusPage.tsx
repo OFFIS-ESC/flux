@@ -5,7 +5,7 @@
 
 import { Fehlerhinweis } from "./ui/Fehlerhinweis";
 import { useCallback, useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { messwertText, nf } from "./chartUtils";
 import { effectiveIcon } from "./iconDefaults";
 import { StoerungsKarte } from "./Stoerungen";
 import { StatusHaus } from "./StatusHaus";
@@ -39,15 +39,10 @@ function Datensenke({ s }: { s: SinkStatus }) {
   const fehlt = werte.some((w) => w.wert == null);
   const text = (w: { wert: number | null; einheit: string }) =>
     w.wert == null ? "kein Wert" : `${nf(w.wert, w.einheit === "W" ? 0 : 1)} ${w.einheit}`;
-  const stoerung = !d
-    ? undefined
-    : werte.length === 0
-      ? "kein Wert ausgewählt"
-      : fehlt
-        ? "Messwert fehlt"
-        : !d.verbunden
-          ? "MQTT-Broker nicht verbunden"
-          : undefined;
+  let stoerung: string | undefined;
+  if (d && werte.length === 0) stoerung = "kein Wert ausgewählt";
+  else if (d && fehlt) stoerung = "Messwert fehlt";
+  else if (d && !d.verbunden) stoerung = "MQTT-Broker nicht verbunden";
 
   return (
     <Klappzeile
@@ -104,7 +99,7 @@ const vor = (ms: number | null | undefined) => {
 };
 
 const fmt = (v: number | boolean | string, e = "") =>
-  `${typeof v === "boolean" ? (v ? "ja" : "nein") : typeof v === "string" ? v || "–" : !Number.isFinite(v) ? "–" : v.toLocaleString("de-DE", { maximumFractionDigits: Math.abs(v) >= 100 || e === "W" ? 1 : 2 })}${e ? ` ${e}` : ""}`;
+  messwertText(v, e, (typeof v === "number" && Math.abs(v) >= 100) || e === "W" ? 1 : 2);
 
 // Als gestört gilt eine Quelle, die seit dem Vierfachen ihres Abfrageintervalls
 // nicht gelesen wurde. Über einen Schalter stromlose Geräte sind kein Fehler.

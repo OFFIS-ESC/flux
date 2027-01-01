@@ -1259,6 +1259,14 @@ function WpHeizung({ busy, anlegen, fertig }: { busy: boolean; anlegen: HzAnlege
   );
 }
 
+// Brennstoffe, deren Heizung nicht einfach „<Brennstoff>heizung“ heißt.
+const HEIZUNGSNAME: Record<string, string> = {
+  fernwaerme: "Fernwärme",
+  pellets: "Pelletheizung",
+  scheitholz: "Holzheizung",
+  hackschnitzel: "Hackschnitzelheizung",
+};
+
 function BrennstoffHeizung({
   art,
   name,
@@ -1351,16 +1359,7 @@ function BrennstoffHeizung({
   const speichern = async (url: string, fields: SourceField[], zusatz: Zusatz = {}) => {
     const id = await anlegen({
       role: "brennstoff",
-      label:
-        art === "fernwaerme"
-          ? "Fernwärme"
-          : art === "pellets"
-            ? "Pelletheizung"
-            : art === "scheitholz"
-              ? "Holzheizung"
-              : art === "hackschnitzel"
-                ? "Hackschnitzelheizung"
-                : `${name}heizung`,
+      label: HEIZUNGSNAME[art] ?? `${name}heizung`,
       url,
       fields,
       bsArt: art,

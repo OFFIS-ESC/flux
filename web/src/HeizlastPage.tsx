@@ -281,7 +281,14 @@ function Rechnung({ r, f, aussen }: { r: RaumFlaeche; f: Flaechen; aussen: numbe
           r.literH != null &&
             z(
               "Wassermenge dabei",
-              `(${W(r.watt)}${w.unten! >= 1 ? ` + ${W(w.unten!)} nach unten${w.untenPauschal ? ", pauschal 20 %" : ""}` : ""}) ÷ (1,163 × ${K(S)}) = ${nf(r.literH, 0)} l/h${r.jeSchleife != null && r.schleifen > 1 ? `, verteilt auf ${r.schleifen} Schleifen` : ""}`,
+              [
+                `(${W(r.watt)}`,
+                w.unten! >= 1 && ` + ${W(w.unten!)} nach unten${w.untenPauschal ? ", pauschal 20 %" : ""}`,
+                `) ÷ (1,163 × ${K(S)}) = ${nf(r.literH, 0)} l/h`,
+                r.jeSchleife != null && r.schleifen > 1 && `, verteilt auf ${r.schleifen} Schleifen`,
+              ]
+                .filter(Boolean)
+                .join(""),
               r.jeSchleife != null
                 ? `${nf(r.jeSchleife, 1)} l/min${r.schleifen > 1 ? " je Schleife" : ""}`
                 : `${nf(r.literH / 60, 1)} l/min`,
@@ -798,7 +805,14 @@ export function HeizlastPage() {
             <Klappzeile
               key={r.id}
               name={r.name}
-              neben={`${nf(r.m2!, 0)} m², ${nf(r.soll, r.soll % 1 ? 1 : 0)} °C${r.sollAus === "thermostat" ? " vom Thermostat" : ""}, ${nf(r.wJeM2!, 0)} W/m²${r.annahmen.length ? ", teils geschätzt" : ""}`}
+              neben={[
+                `${nf(r.m2!, 0)} m²`,
+                `${nf(r.soll, r.soll % 1 ? 1 : 0)} °C${r.sollAus === "thermostat" ? " vom Thermostat" : ""}`,
+                `${nf(r.wJeM2!, 0)} W/m²`,
+                r.annahmen.length > 0 && "teils geschätzt",
+              ]
+                .filter(Boolean)
+                .join(", ")}
               wert={`${nf(Math.round(r.watt! / 10) * 10, 0)} W`}
             >
               <Balken l={sortiert(r.anteile)} />

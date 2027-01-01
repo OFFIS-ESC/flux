@@ -218,13 +218,17 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                 const p = st.providers.find((y: any) => y.id === g.provider);
                 const tarif = p && d.date ? priceOn(p, d.date) : 0;
                 const eg = (fn: (x: any) => void) => ed((x) => fn(x.done[k]));
+                const preis = g.price !== "" && g.price != null ? +g.price : tarif;
+                const guthaben = zahlung.find(([v]) => v === (g.credit || ""))?.[1] ?? "unbekanntes Guthaben";
+                const betrag = g.amt !== "" && g.amt != null ? ` (${eur(+g.amt)})` : "";
+                const rabatt = rabatte.find(([v]) => v === g.action)?.[1] ?? "";
                 return (
                   <Klappzeile
                     key={k}
                     punkt={farbe(g.provider)}
                     name={p?.name ?? "unbekannt"}
                     wert={kw(+g.kwh || 0)}
-                    neben={`${ct(g.price !== "" && g.price != null ? +g.price : tarif)}, ${zahlung.find(([v]) => v === (g.credit || ""))?.[1] ?? "unbekanntes Guthaben"}${g.amt !== "" && g.amt != null ? ` (${eur(+g.amt)})` : ""}${g.action ? `, ${rabatte.find(([v]) => v === g.action)?.[1] ?? ""}` : ""}`}
+                    neben={[ct(preis), guthaben + betrag, ...(g.action ? [rabatt] : [])].join(", ")}
                   >
                     <Formular>
                       <WahlFeld

@@ -11,6 +11,14 @@ import { BalkenDiagramm, MONATE_KURZ } from "../ui/Diagramm";
 import { plusTage, useZeitraum } from "../ui/zeitraum";
 import { ARTFARBE, ARTNAME, kannHaus, vorTagen, type Art, type Stand, type Tue } from "./daten";
 
+const ZEITPUNKT: Intl.DateTimeFormatOptions = {
+  weekday: "short",
+  day: "numeric",
+  month: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+};
+
 interface Fahrt {
   quelle: string;
   start: string;
@@ -235,7 +243,13 @@ export function SaugerStatistik({ s, tue, melde }: { s: Stand; tue: Tue; melde: 
             <Klappzeile
               key={f.quelle + f.start}
               name={f.auftrag ?? (f.art ? ARTNAME[f.art] : "Reinigung")}
-              neben={`${new Date(f.start).toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr, ${s.sauger.find((r) => r.id === f.quelle)?.label}${f.fertig === false ? ", abgebrochen" : ""}`}
+              neben={[
+                `${new Date(f.start).toLocaleString("de-DE", ZEITPUNKT)} Uhr`,
+                `${s.sauger.find((r) => r.id === f.quelle)?.label}`,
+                f.fertig === false && "abgebrochen",
+              ]
+                .filter(Boolean)
+                .join(", ")}
               wert={`${nf(f.m2, 0)} m², ${dauer(f.minuten)}`}
             />
           ))}

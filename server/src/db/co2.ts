@@ -7,7 +7,17 @@ import { db } from "./verbindung.js";
 
 // --- CO₂-Bilanz ---
 const upsertCo2Stmt = db.prepare(
-  "INSERT INTO co2_log (ts, intensitaet, netzbezugKwh, emissionenG, eingespeistKwh, vermiedenEinspeisungG, eigenverbrauchKwh, vermiedenEigenG) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(ts) DO UPDATE SET intensitaet=excluded.intensitaet, netzbezugKwh=excluded.netzbezugKwh, emissionenG=excluded.emissionenG, eingespeistKwh=excluded.eingespeistKwh, vermiedenEinspeisungG=excluded.vermiedenEinspeisungG, eigenverbrauchKwh=excluded.eigenverbrauchKwh, vermiedenEigenG=excluded.vermiedenEigenG",
+  `INSERT INTO co2_log (ts, intensitaet, netzbezugKwh, emissionenG, eingespeistKwh, vermiedenEinspeisungG,
+     eigenverbrauchKwh, vermiedenEigenG)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+   ON CONFLICT(ts) DO UPDATE SET
+     intensitaet=excluded.intensitaet,
+     netzbezugKwh=excluded.netzbezugKwh,
+     emissionenG=excluded.emissionenG,
+     eingespeistKwh=excluded.eingespeistKwh,
+     vermiedenEinspeisungG=excluded.vermiedenEinspeisungG,
+     eigenverbrauchKwh=excluded.eigenverbrauchKwh,
+     vermiedenEigenG=excluded.vermiedenEigenG`,
 );
 
 // CO₂ einer Viertelstunde buchen. Intensität in g/kWh, gespeichert werden Gramm.
@@ -62,7 +72,15 @@ export function getCo2Summe(prefix: string): {
 } {
   const r = db
     .prepare(
-      "SELECT COALESCE(SUM(emissionenG),0) e, COALESCE(SUM(netzbezugKwh),0) n, COUNT(*) c, COALESCE(SUM(eingespeistKwh),0) ein, COALESCE(SUM(vermiedenEinspeisungG),0) vein, COALESCE(SUM(eigenverbrauchKwh),0) eig, COALESCE(SUM(vermiedenEigenG),0) veig FROM co2_log WHERE ts >= ? AND ts < ? || '~'",
+      `SELECT
+         COALESCE(SUM(emissionenG),0) e,
+         COALESCE(SUM(netzbezugKwh),0) n,
+         COUNT(*) c,
+         COALESCE(SUM(eingespeistKwh),0) ein,
+         COALESCE(SUM(vermiedenEinspeisungG),0) vein,
+         COALESCE(SUM(eigenverbrauchKwh),0) eig,
+         COALESCE(SUM(vermiedenEigenG),0) veig
+       FROM co2_log WHERE ts >= ? AND ts < ? || '~'`,
     )
     .get(`${prefix}%`) as any;
 

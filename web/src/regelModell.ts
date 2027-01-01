@@ -556,7 +556,10 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
     satz: (c, d) => {
       const g = hubDev(d, c.ccuIseId);
       const [ja, nein] = HUBJA[g?.kind ?? ""] ?? ["ja", "nein"];
-      return `${hubName(d, c.ccuIseId)} ${c.ccuExpectBool != null ? (c.ccuExpectBool ? ja : nein) : c.ccuExpectString != null ? name(SCHLOSS, c.ccuExpectString) : `${gl(c.ccuCompare)} ${z(c.ccuThreshold)} ${g?.einheit ?? ""}`}`.trim();
+      let zustand = `${gl(c.ccuCompare)} ${z(c.ccuThreshold)} ${g?.einheit ?? ""}`;
+      if (c.ccuExpectBool != null) zustand = c.ccuExpectBool ? ja : nein;
+      else if (c.ccuExpectString != null) zustand = name(SCHLOSS, c.ccuExpectString);
+      return `${hubName(d, c.ccuIseId)} ${zustand}`.trim();
     },
   },
   alarmMode: {
@@ -780,8 +783,12 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
             ]),
       ];
     },
-    satz: (c, d) =>
-      `${name(d.auto, c.vehicleSourceId)} ${(c.vehicleMetric ?? "soc") === "soc" ? `Ladestand ${op(c.op ?? "<")} ${z(c.value)} %` : `${c.vehicleInside === false ? "außerhalb von" : "im Umkreis von"} ${z(c.vehicleRadiusM ?? 100)} m`}`,
+    satz: (c, d) => {
+      const auto = name(d.auto, c.vehicleSourceId);
+      if ((c.vehicleMetric ?? "soc") === "soc") return `${auto} Ladestand ${op(c.op ?? "<")} ${z(c.value)} %`;
+      const lage = c.vehicleInside === false ? "außerhalb von" : "im Umkreis von";
+      return `${auto} ${lage} ${z(c.vehicleRadiusM ?? 100)} m`;
+    },
   },
 };
 
@@ -996,8 +1003,14 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
               : [wahl("Schalten", a.ccuSwitchTo ?? p, EIN, (v) => ({ ccuSwitchTo: v }))]),
       ];
     },
-    satz: (a, d, p) =>
-      `${hubName(d, a.ccuIseId)} ${a.ccuAktion === "shutter" ? (a.ccuShutter === "position" ? `auf ${z(a.ccuPosition ?? 0)} %` : name(FAHREN, a.ccuShutter)) : a.ccuAktion === "lock" ? name(RIEGEL, a.ccuLock ?? "unlock") : (a.ccuSwitchTo ?? p) === "on" ? "einschalten" : "ausschalten"}`,
+    satz: (a, d, p) => {
+      const geraet = hubName(d, a.ccuIseId);
+      if (a.ccuAktion === "shutter") {
+        return `${geraet} ${a.ccuShutter === "position" ? `auf ${z(a.ccuPosition ?? 0)} %` : name(FAHREN, a.ccuShutter)}`;
+      }
+      if (a.ccuAktion === "lock") return `${geraet} ${name(RIEGEL, a.ccuLock ?? "unlock")}`;
+      return `${geraet} ${(a.ccuSwitchTo ?? p) === "on" ? "einschalten" : "ausschalten"}`;
+    },
   },
   alarm: {
     l: "Alarmanlage",
@@ -1038,8 +1051,12 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
           ? wahl("Betriebsart", a.klimaMode, KLIMA, (v) => ({ klimaMode: v }))
           : einAus("klimaPower", a.klimaPower, p),
     ],
-    satz: (a, d, p) =>
-      `${name(d.klima, a.klimaSourceId)} ${a.klimaAktion === "temp" ? `auf ${z(a.klimaTemp)} °C` : a.klimaAktion === "mode" ? `auf ${name(KLIMA, a.klimaMode)}` : (a.klimaPower ?? p === "on") ? "einschalten" : "ausschalten"}`,
+    satz: (a, d, p) => {
+      const geraet = name(d.klima, a.klimaSourceId);
+      if (a.klimaAktion === "temp") return `${geraet} auf ${z(a.klimaTemp)} °C`;
+      if (a.klimaAktion === "mode") return `${geraet} auf ${name(KLIMA, a.klimaMode)}`;
+      return `${geraet} ${(a.klimaPower ?? p === "on") ? "einschalten" : "ausschalten"}`;
+    },
   },
   vallox: {
     l: "Lüftung",
@@ -1197,8 +1214,13 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
               : []),
           ]),
     ],
-    satz: (a, d, p) =>
-      `${d.speicher.length ? name(d.speicher, a.targetSourceId) : "Speicher"} ${p === "off" ? `auf ${name(NACH, a.acAfterMode ?? "manual")}` : a.acMode === "charge" ? `mit ${z(a.acPowerW)} W laden` : a.acMode === "discharge" ? `mit ${z(a.acPowerW)} W entladen` : "anhalten"}`,
+    satz: (a, d, p) => {
+      const speicher = d.speicher.length ? name(d.speicher, a.targetSourceId) : "Speicher";
+      if (p === "off") return `${speicher} auf ${name(NACH, a.acAfterMode ?? "manual")}`;
+      if (a.acMode === "charge") return `${speicher} mit ${z(a.acPowerW)} W laden`;
+      if (a.acMode === "discharge") return `${speicher} mit ${z(a.acPowerW)} W entladen`;
+      return `${speicher} anhalten`;
+    },
   },
   ctfade: ct(
     "Speicher auf 0 W fahren",
