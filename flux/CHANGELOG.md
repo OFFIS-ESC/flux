@@ -1,3 +1,11 @@
+## 823
+
+- 3D-Ansicht: Ein einzelnes Geschoss erscheint in voller Höhe statt auf 1,2 m abgeschnitten, ohne die Geschosse darunter. Alle Fenster und Türen stehen dort wie am ganzen Haus, auch auf der Innenseite der Wände. Bisher fehlten höher sitzende Fenster, zum Beispiel in der Küche
+- Gebäude & Anlagen: Grundriss und 3D-Ansicht teilen sich einen Platz und lassen sich oben umschalten. Der eigene Abschnitt am Ende der Seite entfällt
+- Zähler stehen jetzt auf den Tarifseiten: „Stromtarif & Zähler“, „Wassertarif & Zähler“ und „Brennstofftarif & Zähler“. Die Seite „Zähler“ entfällt
+- Zähler: Verwaltet wird der Zähler am Hausanschluss selbst, einmal je Art, statt ein Eintrag je Quelle. Beim Eintragen kreuzt du an, welche Quellen ihn ablesen. Nur bei ihnen rechnet FLUX den Tausch heraus, ein Gerät mit eigener Messung bleibt unberührt. Frühere Einträge ziehen mit um
+- Elektroauto-Kachel: Kennt evcc den Ladestand nicht, zeigt sie wie die Seite „Elektroauto“ den Wert des Fahrzeugs statt 0 %. Dazu kommen Ladeziel, „Fertig in“ und „Fertig um“, ohne Ladung die Reichweite
+
 ## 822
 
 - Saugroboter von Dreame und Mova (neu): Quelle „Saugroboter (Dreame/Mova)“ je Gerät, mehrere Roboter an einem Konto. Im Menü erscheint dann die Seite „Saugroboter“
@@ -59,13 +67,4 @@
 - Einrichtung heißt jetzt „Erste Schritte“ und fragt nur noch das Nötigste ab, in sieben statt neun Schritten. Räume, Dämmung und Grundriss stehen allein unter „Gebäude & Anlagen“
 - Erste Schritte: Am Ende wählst du zwischen Gesamtansicht und „Haus genauer beschreiben“. Der zweite Weg führt direkt zum ersten Schritt, in dem noch etwas fehlt. Die Vorschau der Liveansicht steht beim Schritt Heizung
 - Gebäude & Anlagen: Vollständige Schritte tragen einen Haken. Bei Haus, Räumen und Grundriss steht oben, was noch offen ist
-
-## 813
-
-- Grundriss: Bauplan als Hintergrund. Foto, Scan oder PDF laden, eine bekannte Strecke antippen und die Räume darüber aufziehen. Neue Räume lassen sich direkt im Plan anlegen, der Plan lässt sich vergrößern
-- Räume: Die Raumlisten aus Home Assistant, Homematic und Hue ordnest du den Räumen in FLUX zu, auch wenn sie dort anders heißen. Thermostate kommen mit, aus Home Assistant auch die Etage
-- Heizkörper: Ohne Datenblatt schlägt FLUX die Leistung aus Bauart, Typ und Maßen vor
-- Energieausweis: Werte aus Ausweis, Wärmeschutznachweis und Blower-Door-Test der Reihe nach abtippen. Die Heizlast vergleicht den Wert H′T mit der eigenen Rechnung
-- Aufbauten: 60 statt 21 Materialien, nach Gruppen sortiert und mit Wärmeleitfähigkeit in der Auswahl
-- Gebäude & Anlagen: In den Schritten stehen die Eingaben oben, das Schema darunter. Am Handy erscheint es erst auf Wunsch, „Zurück“ und „Weiter“ bleiben immer sichtbar. Geräte und die Abschnitte eines Raums sind zugeklappt und zeigen, was eingetragen ist
 
