@@ -37,13 +37,13 @@ export function currentBezugspreisBruttoCt(): number | null {
 // EEG-Regelung (bei negativem Börsenpreis ab 25.02.2025 = 0). Nur bei dyn.
 // Tarif definiert, sonst null (Regel greift dann nicht).
 export function currentDrosselVorteilCt(): number | null {
-  const d = new Date();
-  const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const datum = new Date();
+  const dateStr = `${datum.getFullYear()}-${String(datum.getMonth() + 1).padStart(2, "0")}-${String(datum.getDate()).padStart(2, "0")}`;
   const eff = db.effectiveSettings(dateStr);
   if (eff.tarifMode !== "dyn") return null;
   const spot = db.getSpotpreise(dateStr)?.prices ?? null;
-  const spotCt = preisAm(spot, d);
-  const bezugCt = bezugspreisVS(eff, d, spotCt) * 100; // ct/kWh
+  const spotCt = preisAm(spot, datum);
+  const bezugCt = bezugspreisVS(eff, datum, spotCt) * 100; // ct/kWh
   const vergCt = einspeiseVerguetungVS(eff, spotCt) * 100; // ct/kWh (0 falls EEG aussetzt)
   return -(bezugCt + vergCt);
 }

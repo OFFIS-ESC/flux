@@ -46,34 +46,42 @@ export const urlaubText = (u: Urlaub): string => {
 export const darfUrlaub = () => darf("bedienen", "zugang");
 
 // Zeitraum festlegen und einschalten, von der Kachel und der Seite aus.
-export function UrlaubDialog({ u, onZu, onFertig }: { u: Urlaub; onZu: () => void; onFertig: (u: Urlaub) => void }) {
+export function UrlaubDialog({
+  urlaub,
+  onZu,
+  onFertig,
+}: {
+  urlaub: Urlaub;
+  onZu: () => void;
+  onFertig: (u: Urlaub) => void;
+}) {
   const heute = isoLokal();
   const teile = (t: string | null, tag: string) => [t?.slice(0, 10) ?? tag, t?.slice(11) ?? ""];
-  const [[start, ab], setStart] = useState(() => teile(u.start, heute));
-  const [[ende, um], setEnde] = useState(() => teile(u.ende, ""));
+  const [[start, ab], setStart] = useState(() => teile(urlaub.start, heute));
+  const [[ende, endzeit], setEnde] = useState(() => teile(urlaub.ende, ""));
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const falsch =
-    ende && new Date(`${ende}T${um || "23:59"}`) < new Date()
+    ende && new Date(`${ende}T${endzeit || "23:59"}`) < new Date()
       ? "Das Ende liegt in der Vergangenheit."
-      : ende && start && `${ende}T${um || "23:59"}` <= `${start}T${ab || "00:00"}`
+      : ende && start && `${ende}T${endzeit || "23:59"}` <= `${start}T${ab || "00:00"}`
         ? "Das Ende liegt vor dem Beginn."
         : null;
 
   const los = async () => {
     setBusy(true);
-    const r: any = await sende("api/urlaub/schalten", {
+    const ergebnis: any = await sende("api/urlaub/schalten", {
       an: true,
       start: start && new Date(`${start}T${ab || "00:00"}`) > new Date() ? `${start}${ab ? `T${ab}` : ""}` : null,
-      ende: ende ? `${ende}${um ? `T${um}` : ""}` : null,
+      ende: ende ? `${ende}${endzeit ? `T${endzeit}` : ""}` : null,
     });
 
     setBusy(false);
-    if (r.ok) {
-      onFertig(r);
+    if (ergebnis.ok) {
+      onFertig(ergebnis);
       onZu();
     } else {
-      setFehler(r.error ?? "Das hat nicht geklappt.");
+      setFehler(ergebnis.error ?? "Das hat nicht geklappt.");
     }
   };
 
@@ -87,7 +95,7 @@ export function UrlaubDialog({ u, onZu, onFertig }: { u: Urlaub; onZu: () => voi
             Abbrechen
           </button>
           <button type="button" className="ui-btn haupt" disabled={busy || !!falsch} onClick={los}>
-            {u.zustand === "aus" ? "Einschalten" : "Übernehmen"}
+            {urlaub.zustand === "aus" ? "Einschalten" : "Übernehmen"}
           </button>
         </>
       }
@@ -103,14 +111,20 @@ export function UrlaubDialog({ u, onZu, onFertig }: { u: Urlaub; onZu: () => voi
         />
       </Formular>
       <Formular eng>
-        <DatumFeld label="Ende" wert={ende} onChange={(v) => setEnde([v, um])} />
-        <DatumFeld label="Uhrzeit Ende" art="time" wert={um} disabled={!ende} onChange={(v) => setEnde([ende, v])} />
+        <DatumFeld label="Ende" wert={ende} onChange={(v) => setEnde([v, endzeit])} />
+        <DatumFeld
+          label="Uhrzeit Ende"
+          art="time"
+          wert={endzeit}
+          disabled={!ende}
+          onChange={(v) => setEnde([ende, v])}
+        />
       </Formular>
       <p className="ui-neben">
         {!ende
           ? "Ohne Ende läuft er, bis du ihn ausschaltest."
-          : um
-            ? `Um ${um} Uhr schaltet er sich selbst aus.`
+          : endzeit
+            ? `Um ${endzeit} Uhr schaltet er sich selbst aus.`
             : "Der Tag zählt ganz mit, um Mitternacht schaltet er sich selbst aus. Mit Uhrzeit endet er schon vor deiner Rückkehr."}
       </p>
       {(falsch ?? fehler) && (
@@ -123,22 +137,22 @@ export function UrlaubDialog({ u, onZu, onFertig }: { u: Urlaub; onZu: () => voi
 }
 
 export function UrlaubPage() {
-  const [u, setU] = useState<Urlaub | null>(null);
+  const [urlaub, setUrlaub] = useState<Urlaub | null>(null);
   const [ladefehler, setLadefehler] = useState(false);
   const [entwurf, setEntwurf] = useState<Einstellungen | null>(null);
   const [hue, setHue] = useState<Punktwahl[]>([]);
   const [regeln, setRegeln] = useState<Array<[string, string]>>([]);
   const [dialog, setDialog] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const dialogZu = useCallback(() => setDialog(false), []);
   const lade = useCallback(async () => {
     try {
       const r = await fetch("api/urlaub");
       const j = await r.json();
       if (!r.ok) throw 0;
-      setU(j);
+      setUrlaub(j);
       setLadefehler(false);
     } catch {
       setLadefehler(true);
@@ -159,9 +173,9 @@ export function UrlaubPage() {
         .then((j) => j.devices ?? [])
         .catch(() => []);
 
-    void Promise.all([hole("api/hue/devices"), hole("api/ccu/devices")]).then(([h, c]) =>
+    void Promise.all([hole("api/hue/devices"), hole("api/ccu/devices")]).then(([hueDaten, ccuDaten]) =>
       setHue(
-        [...h, ...c.filter((x: any) => x.kind === "motion").map((x: any) => ({ ...x, serviceId: x.id }))]
+        [...hueDaten, ...ccuDaten.filter((x: any) => x.kind === "motion").map((x: any) => ({ ...x, serviceId: x.id }))]
           .filter((x: any) => x.kind === "light" || x.kind === "motion")
           .map((x: any) => ({
             id: x.serviceId,
@@ -178,7 +192,7 @@ export function UrlaubPage() {
       .catch(() => {});
   }, []);
 
-  if (!u) {
+  if (!urlaub) {
     return (
       <Seite titel="Urlaubsmodus">
         {ladefehler ? (
@@ -197,58 +211,60 @@ export function UrlaubPage() {
     );
   }
 
-  const e: Einstellungen = entwurf ?? {
-    schwelleWatt: u.schwelleWatt,
-    bestaetigungMin: u.bestaetigungMin,
-    verbraucher: u.verbraucher,
-    hue: u.hue,
-    wasser: u.wasser,
-    regel: u.regel,
+  const einstellungen: Einstellungen = entwurf ?? {
+    schwelleWatt: urlaub.schwelleWatt,
+    bestaetigungMin: urlaub.bestaetigungMin,
+    verbraucher: urlaub.verbraucher,
+    hue: urlaub.hue,
+    wasser: urlaub.wasser,
+    regel: urlaub.regel,
   };
 
-  const setze = (p: Partial<Einstellungen>) => setEntwurf({ ...e, ...p });
-  const an = u.zustand !== "aus";
-  const gewaehlt = [...e.verbraucher, ...e.hue];
-  const hueIds = new Set([...hue.map((h) => h.id), ...e.hue]);
+  const setze = (p: Partial<Einstellungen>) => setEntwurf({ ...einstellungen, ...p });
+  const an = urlaub.zustand !== "aus";
+  const gewaehlt = [...einstellungen.verbraucher, ...einstellungen.hue];
+  const hueIds = new Set([...hue.map((h) => h.id), ...einstellungen.hue]);
   const aus = async () => {
     setBusy(true);
-    const r: any = await sende("api/urlaub/schalten", { an: false });
+    const ergebnis: any = await sende("api/urlaub/schalten", { an: false });
     setBusy(false);
-    if (r.ok) setU(r);
-    setM(
-      r.ok
+    if (ergebnis.ok) setUrlaub(ergebnis);
+    setMeldung(
+      ergebnis.ok
         ? { ok: true, text: "Urlaubsmodus ausgeschaltet." }
-        : { ok: false, text: r.error ?? "Das hat nicht geklappt." },
+        : { ok: false, text: ergebnis.error ?? "Das hat nicht geklappt." },
     );
   };
 
   const loeseAb = async () => {
     setBusy(true);
-    const r: any = await sende("api/urlaub/regel-abloesen", {});
+    const ergebnis: any = await sende("api/urlaub/regel-abloesen", {});
     setBusy(false);
-    if (r.ok) {
-      setU(r);
+    if (ergebnis.ok) {
+      setUrlaub(ergebnis);
       setEntwurf(null);
-      setRegeln((l) => l.filter(([id]) => id !== u.merker?.id));
+      setRegeln((l) => l.filter(([id]) => id !== urlaub.merker?.id));
     }
 
-    setM(
-      r.ok
+    setMeldung(
+      ergebnis.ok
         ? { ok: true, text: "Die Regel ist gelöscht, der Schalter übernimmt." }
-        : { ok: false, text: r.error ?? "Das hat nicht geklappt." },
+        : { ok: false, text: ergebnis.error ?? "Das hat nicht geklappt." },
     );
   };
 
   const speichern = async () => {
     setBusy(true);
-    const r: any = await sende("api/urlaub", entwurf);
+    const ergebnis: any = await sende("api/urlaub", entwurf);
     setBusy(false);
-    if (r.ok) {
-      setU(r);
+    if (ergebnis.ok) {
+      setUrlaub(ergebnis);
       setEntwurf(null);
     }
-    setM(
-      r.ok ? { ok: true, text: "Einstellungen gespeichert." } : { ok: false, text: `Nicht gespeichert: ${r.error}` },
+    setMeldung(
+      ergebnis.ok
+        ? { ok: true, text: "Einstellungen gespeichert." }
+        : { ok: false, text: `Nicht gespeichert: ${ergebnis.error}` },
     );
   };
 
@@ -267,8 +283,8 @@ export function UrlaubPage() {
       }
     >
       <Karte
-        titel={u.zustand === "laeuft" ? "Läuft" : u.zustand === "geplant" ? "Geplant" : "Ausgeschaltet"}
-        zusatz={an ? urlaubText(u) : undefined}
+        titel={urlaub.zustand === "laeuft" ? "Läuft" : urlaub.zustand === "geplant" ? "Geplant" : "Ausgeschaltet"}
+        zusatz={an ? urlaubText(urlaub) : undefined}
         rechts={
           <Schalter
             an={an}
@@ -278,20 +294,20 @@ export function UrlaubPage() {
           />
         }
       >
-        {u.zustand === "laeuft" && !u.meldungen.length && (
+        {urlaub.zustand === "laeuft" && !urlaub.meldungen.length && (
           <div className="ui-neben">Bisher ist nichts Auffälliges passiert.</div>
         )}
-        {u.zustand === "aus" && (
+        {urlaub.zustand === "aus" && (
           <div className="ui-neben">Beim Einschalten legst du fest, wie lange er läuft, auf Wunsch mit Uhrzeit.</div>
         )}
-        {u.meldungen.map((x) => (
+        {urlaub.meldungen.map((meldungsart) => (
           <Klappzeile
-            key={x.id}
+            key={meldungsart.id}
             punkt="#c62f26"
-            name={x.name}
-            neben={`seit ${new Date(x.seit).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" })} Uhr`}
+            name={meldungsart.name}
+            neben={`seit ${new Date(meldungsart.seit).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" })} Uhr`}
           >
-            <p>{x.detail}</p>
+            <p>{meldungsart.detail}</p>
             <a href="#/anomalie">Bewerten oder ausblenden</a>
           </Klappzeile>
         ))}
@@ -300,7 +316,7 @@ export function UrlaubPage() {
             Zeitraum ändern
           </button>
         )}
-        {!gewaehlt.length && !(e.wasser && u.auswahl.wasserzaehler) && (
+        {!gewaehlt.length && !(einstellungen.wasser && urlaub.auswahl.wasserzaehler) && (
           <Hinweisbox>Es ist noch nichts ausgewählt, das FLUX überwachen soll.</Hinweisbox>
         )}
       </Karte>
@@ -317,14 +333,18 @@ export function UrlaubPage() {
             </>
           }
         >
-          {u.auswahl.wasserzaehler && (
-            <Haken an={e.wasser} label="Sofort melden, wenn Wasser fließt" onChange={(wasser) => setze({ wasser })} />
+          {urlaub.auswahl.wasserzaehler && (
+            <Haken
+              an={einstellungen.wasser}
+              label="Sofort melden, wenn Wasser fließt"
+              onChange={(wasser) => setze({ wasser })}
+            />
           )}
           <details className="qu-mehr">
             <summary>Geräte ({gewaehlt.length} gewählt)</summary>
             <MesswertAuswahl
               liste={[
-                ...u.auswahl.verbraucher.map((v) => ({
+                ...urlaub.auswahl.verbraucher.map((v) => ({
                   id: v.id,
                   l: v.label,
                   gruppe: "Verbraucher, melden bei Stromverbrauch",
@@ -343,7 +363,7 @@ export function UrlaubPage() {
               label="Gerät läuft ab"
               einheit="W"
               min={1}
-              wert={e.schwelleWatt}
+              wert={einstellungen.schwelleWatt}
               onChange={(v) => {
                 if (v !== "") setze({ schwelleWatt: v });
               }}
@@ -352,16 +372,16 @@ export function UrlaubPage() {
               label="Meldet Geräte erst nach"
               einheit="min"
               min={0}
-              wert={e.bestaetigungMin}
+              wert={einstellungen.bestaetigungMin}
               onChange={(v) => {
                 if (v !== "") setze({ bestaetigungMin: v });
               }}
             />
           </Formular>
         </Karte>
-        {u.merker ? (
+        {urlaub.merker ? (
           <Karte
-            titel={`Regel „${u.merker.name}“ ist doppelt`}
+            titel={`Regel „${urlaub.merker.name}“ ist doppelt`}
             info={
               <p>
                 Startest du die Regel von außen, zum Beispiel über einen Taster oder einen Kurzbefehl, dann stelle das
@@ -371,10 +391,11 @@ export function UrlaubPage() {
           >
             <p>
               Sie schaltet selbst nichts und merkt sich nur, dass Urlaub ist. Das übernimmt der Schalter oben.{" "}
-              {u.merker.nutzer.length > 0 && (
+              {urlaub.merker.nutzer.length > 0 && (
                 <>
-                  {u.merker.nutzer.map((n) => `„${n}“`).join(", ")} {u.merker.nutzer.length === 1 ? "fragt" : "fragen"}{" "}
-                  sie noch ab und {u.merker.nutzer.length === 1 ? "richtet" : "richten"} sich danach nach dem Schalter.
+                  {urlaub.merker.nutzer.map((n) => `„${n}“`).join(", ")}{" "}
+                  {urlaub.merker.nutzer.length === 1 ? "fragt" : "fragen"} sie noch ab und{" "}
+                  {urlaub.merker.nutzer.length === 1 ? "richtet" : "richten"} sich danach nach dem Schalter.
                 </>
               )}
             </p>
@@ -385,17 +406,17 @@ export function UrlaubPage() {
               onClick={() => {
                 if (
                   window.confirm(
-                    `Regel „${u.merker!.name}“ löschen${u.merker!.nutzer.length ? " und die anderen Regeln umstellen" : ""}?`,
+                    `Regel „${urlaub.merker!.name}“ löschen${urlaub.merker!.nutzer.length ? " und die anderen Regeln umstellen" : ""}?`,
                   )
                 ) {
                   void loeseAb();
                 }
               }}
             >
-              {u.merker.nutzer.length ? "Umstellen und Regel löschen" : "Regel löschen"}
+              {urlaub.merker.nutzer.length ? "Umstellen und Regel löschen" : "Regel löschen"}
             </button>
           </Karte>
-        ) : e.regel ? (
+        ) : einstellungen.regel ? (
           <Karte
             titel="Regel, die mitläuft"
             info={
@@ -409,13 +430,13 @@ export function UrlaubPage() {
               <WahlFeld
                 label="Regel"
                 breit
-                wert={e.regel}
+                wert={einstellungen.regel}
                 onChange={(v) => setze({ regel: v || null })}
                 optionen={[
                   ["", "keine"],
                   ...regeln,
-                  ...(regeln.length && !regeln.some(([id]) => id === e.regel)
-                    ? [[e.regel, "gelöschte Regel"] as [string, string]]
+                  ...(regeln.length && !regeln.some(([id]) => id === einstellungen.regel)
+                    ? [[einstellungen.regel, "gelöschte Regel"] as [string, string]]
                     : []),
                 ]}
               />
@@ -432,16 +453,16 @@ export function UrlaubPage() {
       </Nur>
       {dialog && (
         <UrlaubDialog
-          u={u}
+          urlaub={urlaub}
           onZu={dialogZu}
           onFertig={(n) => {
-            setU(n);
-            setM({ ok: true, text: n.zustand === "geplant" ? "Urlaub ist geplant." : "Urlaubsmodus läuft." });
+            setUrlaub(n);
+            setMeldung({ ok: true, text: n.zustand === "geplant" ? "Urlaub ist geplant." : "Urlaubsmodus läuft." });
           }}
         />
       )}
       <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => setEntwurf(null)} />
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

@@ -43,13 +43,13 @@ const zahl = (v: unknown): number | null => {
 };
 
 router.get("/api/waerme/bilanz", (req, res) => {
-  const z = zeitraum(req.query);
-  if (!z) return res.status(400).json({ ok: false, error: "Zeitraum fehlt oder ist zu lang." });
-  const b = waermebilanz(z.von, z.bis);
+  const zeitspanne = zeitraum(req.query);
+  if (!zeitspanne) return res.status(400).json({ ok: false, error: "Zeitraum fehlt oder ist zu lang." });
+  const zeilen = waermebilanz(zeitspanne.von, zeitspanne.bis);
   const raster = req.query.raster === "monat" ? "monat" : "tag";
-  const temp = db.getTagesmittelTemperatur(z.von, z.bis);
+  const temp = db.getTagesmittelTemperatur(zeitspanne.von, zeitspanne.bis);
   // Tagesverbrauch über der Außentemperatur. Aus Ablesungen verteilte Tage wären hier ein Zirkelschluss.
-  const streu = b
+  const streu = zeilen
     .filter((x) => x.brennstoff)
     .map((x) => ({
       id: x.id,
@@ -63,10 +63,10 @@ router.get("/api/waerme/bilanz", (req, res) => {
 
   res.json({
     ok: true,
-    ...z,
+    ...zeitspanne,
     raster,
-    zeilen: b.map(({ tage: _t, ...x }) => x),
-    verlauf: verlauf(b, raster, z.von, z.bis),
+    zeilen: zeilen.map(({ tage: _t, ...x }) => x),
+    verlauf: verlauf(zeilen, raster, zeitspanne.von, zeitspanne.bis),
     streu,
   });
 });
@@ -78,12 +78,12 @@ router.get("/api/waerme/energiekosten", (req, res) => {
 });
 
 router.get("/api/brennstoff/tag", (req, res) => {
-  const z = brennstoffZaehler().find((x) => x.id === req.query.source);
-  if (!z || !istTag(req.query.date)) return res.status(400).json({ ok: false, error: "Zähler oder Tag fehlt." });
+  const zaehler = brennstoffZaehler().find((x) => x.id === req.query.source);
+  if (!zaehler || !istTag(req.query.date)) return res.status(400).json({ ok: false, error: "Zähler oder Tag fehlt." });
   const { von, bis } = db.dayBounds(req.query.date);
   const values = new Array(96).fill(0);
-  if (["zaehler", "fuellstand", "leistung"].includes(z.messung)) {
-    for (const r of db.getBrennstoffVs(z.id, von, bis)) {
+  if (["zaehler", "fuellstand", "leistung"].includes(zaehler.messung)) {
+    for (const r of db.getBrennstoffVs(zaehler.id, von, bis)) {
       const [h, m] = r.ts.slice(11).split(":").map(Number);
       values[(Math.round((h * 60 + m) / 15) + 95) % 96] += r.menge;
     }
@@ -91,42 +91,44 @@ router.get("/api/brennstoff/tag", (req, res) => {
 
   res.json({
     ok: true,
-    einheit: z.einheit,
+    einheit: zaehler.einheit,
     values,
     summe: values.reduce((a: number, x: number) => a + x, 0),
-    kwhJe: kwhJe(z, vertragAm(z.art, req.query.date)),
+    kwhJe: kwhJe(zaehler, vertragAm(zaehler.art, req.query.date)),
   });
 });
 
 router.get("/api/brennstoff", (_req, res) => {
-  const z = brennstoffZaehler();
-  const v = vorraete(z);
+  const zaehlerliste = brennstoffZaehler();
+  const alleVorraete = vorraete(zaehlerliste);
   const heute = tagIso(new Date());
   res.json({
     ok: true,
     arten: BRENNSTOFFE,
-    zaehler: z.map((x) => ({
-      id: x.id,
-      label: x.label,
-      art: x.art,
-      einheit: x.einheit,
-      messung: x.messung,
-      geschaetzt: x.geschaetzt,
-      stand: db.getBrennstoffStand(x.id),
+    zaehler: zaehlerliste.map((zaehler) => ({
+      id: zaehler.id,
+      label: zaehler.label,
+      art: zaehler.art,
+      einheit: zaehler.einheit,
+      messung: zaehler.messung,
+      geschaetzt: zaehler.geschaetzt,
+      stand: db.getBrennstoffStand(zaehler.id),
       ablesungen:
-        x.messung === "hand"
+        zaehler.messung === "hand"
           ? ((l) => {
-              const f = BRENNSTOFFE[x.art].vertrag ? new Map(ueberWechsel(x.id, l).map((y) => [y.tag, y.stand])) : null;
+              const f = BRENNSTOFFE[zaehler.art].vertrag
+                ? new Map(ueberWechsel(zaehler.id, l).map((y) => [y.tag, y.stand]))
+                : null;
               return l.map((y) => ({ ...y, laufend: f?.get(y.tag) ?? y.stand }));
-            })(db.getAblesungen(x.id))
+            })(db.getAblesungen(zaehler.id))
           : [],
-      kwhJe: kwhJe(x, vertragAm(x.art, heute)),
+      kwhJe: kwhJe(zaehler, vertragAm(zaehler.art, heute)),
     })),
     lieferungen: db.getLieferungen(),
-    vorrat: v.map((x) => ({
+    vorrat: alleVorraete.map((x) => ({
       ...x,
-      verlauf: bestandVerlauf(x, plusTage(heute, -364), z),
-      preise: preisVerlauf(x.art, z),
+      verlauf: bestandVerlauf(x, plusTage(heute, -364), zaehlerliste),
+      preise: preisVerlauf(x.art, zaehlerliste),
     })),
   });
 });
@@ -134,8 +136,8 @@ router.get("/api/brennstoff", (_req, res) => {
 router.post("/api/brennstoff/ablesung", (req, res) => {
   const { source, tag } = req.body ?? {};
   const stand = zahl(req.body?.stand);
-  const z = brennstoffZaehler().find((x) => x.id === source && x.messung === "hand");
-  if (!z) {
+  const zaehler = brennstoffZaehler().find((x) => x.id === source && x.messung === "hand");
+  if (!zaehler) {
     return res
       .status(400)
       .json({ ok: false, error: "Diesen Zähler gibt es nicht, oder er wird nicht von Hand abgelesen." });
@@ -145,10 +147,16 @@ router.post("/api/brennstoff/ablesung", (req, res) => {
     return res.status(400).json({ ok: false, error: "Gib ein Datum an, das nicht in der Zukunft liegt." });
   }
   if (stand == null || stand < 0) return res.status(400).json({ ok: false, error: "Gib den Stand als Zahl an." });
-  if (BRENNSTOFFE[z.art].vertrag) {
-    const a = ueberWechsel(z.id, [...db.getAblesungen(z.id).filter((x) => x.tag !== tag), { tag, stand }]);
-    const i = a.findIndex((x) => x.tag === tag);
-    if ((i > 0 && a[i - 1].stand > a[i].stand) || (a[i + 1] && a[i + 1].stand < a[i].stand)) {
+  if (BRENNSTOFFE[zaehler.art].vertrag) {
+    const ablesungen = ueberWechsel(zaehler.id, [
+      ...db.getAblesungen(zaehler.id).filter((x) => x.tag !== tag),
+      { tag, stand },
+    ]);
+    const i = ablesungen.findIndex((x) => x.tag === tag);
+    if (
+      (i > 0 && ablesungen[i - 1].stand > ablesungen[i].stand) ||
+      (ablesungen[i + 1] && ablesungen[i + 1].stand < ablesungen[i].stand)
+    ) {
       return res.status(400).json({
         ok: false,
         error:
@@ -157,7 +165,7 @@ router.post("/api/brennstoff/ablesung", (req, res) => {
     }
   }
 
-  db.saveAblesung(z.id, tag, stand);
+  db.saveAblesung(zaehler.id, tag, stand);
   geaendert();
   res.json({ ok: true });
 });
@@ -193,16 +201,16 @@ router.post("/api/brennstoff/lieferung/loeschen", (req, res) => {
 for (const art of ["gas", "fernwaerme"] as const) {
   router.get(`/api/perioden/${art}`, (_req, res) => res.json(db.loadBrennstoffPerioden(art)));
   router.post(`/api/perioden/${art}`, (req, res) => {
-    const p = req.body?.perioden;
+    const perioden = req.body?.perioden;
     if (
-      !Array.isArray(p) ||
-      !p.length ||
-      p.some((x: any) => !istTag(x?.gueltigAb) || !x?.werte || typeof x.werte !== "object")
+      !Array.isArray(perioden) ||
+      !perioden.length ||
+      perioden.some((x: any) => !istTag(x?.gueltigAb) || !x?.werte || typeof x.werte !== "object")
     ) {
       return res.status(400).json({ ok: false, error: "perioden-Array erwartet" });
     }
 
-    db.saveBrennstoffPerioden(art, p);
+    db.saveBrennstoffPerioden(art, perioden);
     geaendert();
     res.json({ ok: true });
   });

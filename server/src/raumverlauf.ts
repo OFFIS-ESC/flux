@@ -55,9 +55,9 @@ const tag = (vorher: number) => {
 function aussenTage(von: string, bis: string): Map<string, number> {
   const quellen = getSources();
   const zentrale = new Set(quellen.filter((s) => s.role === "ccuHub").map((s) => s.id));
-  const l = aussenQuellen(quellen);
+  const aussenfuehler = aussenQuellen(quellen);
   for (const nurZentrale of [false, true]) {
-    for (const q of l) {
+    for (const q of aussenfuehler) {
       if (zentrale.has(q.id) !== nurZentrale) continue;
       for (const label of q.labels) {
         const m = tagesmittel(db.getDeviceStunden(q.id, label, von, bis));
@@ -70,16 +70,16 @@ function aussenTage(von: string, bis: string): Map<string, number> {
 }
 
 // Waren die Räume an den kältesten Tagen warm genug?
-export function kalteTage(a: Anlage): KalteTage {
+export function kalteTage(anlage: Anlage): KalteTage {
   const von = `${tag(TAGE)}T00:00:00`;
   const bis = `${tag(1)}T23:59:59`;
-  const raeume = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true);
+  const raeume = anlage.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true);
   const aussen = [...aussenTage(von, bis)]
     .filter(([, t]) => t < HEIZTAG)
     .sort((x, y) => x[1] - y[1])
     .slice(0, KALTE);
   const ohne: string[] = [];
-  const l: RaumMessung[] = [];
+  const messungen: RaumMessung[] = [];
   // Je Raum die Temperaturpunkte seiner Geräte. Ein Wandthermostat geht vor, Bewegungsmelder und Klimageräte messen nur
   // nebenbei.
   const temperatur = new Set(
@@ -89,43 +89,46 @@ export function kalteTage(a: Anlage): KalteTage {
   );
 
   const geraete = raumGeraete();
-  for (const t of raeume) {
-    const g = geraete.filter((x) => x.punkte.some((p) => t.fuehler?.includes(p)));
-    const wand = g.filter((x) => x.regelt && !x.ventil.length);
-    const punkte = (wand.length ? wand : g).flatMap((x) => x.punkte).filter((p) => temperatur.has(p));
-    const w = aussen.flatMap(([d]) => {
-      const v = punkte.flatMap((p) => {
+  for (const teil of raeume) {
+    const raumgeraete = geraete.filter((x) => x.punkte.some((p) => teil.fuehler?.includes(p)));
+    const wand = raumgeraete.filter((x) => x.regelt && !x.ventil.length);
+    const punkte = (wand.length ? wand : raumgeraete).flatMap((x) => x.punkte).filter((p) => temperatur.has(p));
+    const verhaeltnisse = aussen.flatMap(([fuehler]) => {
+      const temperaturen = punkte.flatMap((p) => {
         const i = p.indexOf("|");
-        const x = tagesmittel(db.getDeviceStunden(p.slice(0, i), p.slice(i + 1), `${d}T00:00:00`, `${d}T23:59:59`)).get(
-          d,
-        );
+        const x = tagesmittel(
+          db.getDeviceStunden(p.slice(0, i), p.slice(i + 1), `${fuehler}T00:00:00`, `${fuehler}T23:59:59`),
+        ).get(fuehler);
         return x == null ? [] : [x];
       });
 
-      return v.length ? [mittel(v)] : [];
+      return temperaturen.length ? [mittel(temperaturen)] : [];
     });
 
-    if (w.length < Math.min(3, aussen.length) || !w.length) {
-      ohne.push(t.name);
+    if (verhaeltnisse.length < Math.min(3, aussen.length) || !verhaeltnisse.length) {
+      ohne.push(teil.name);
       continue;
     }
-    l.push({
-      id: t.id,
-      name: t.name,
-      soll: sollVon(t, a.gebaeude),
-      mittel: mittel(w),
-      kaeltester: Math.min(...w),
-      tage: w.length,
+    messungen.push({
+      id: teil.id,
+      name: teil.name,
+      soll: sollVon(teil, anlage.gebaeude),
+      mittel: mittel(verhaeltnisse),
+      kaeltester: Math.min(...verhaeltnisse),
+      tage: verhaeltnisse.length,
     });
   }
 
-  l.sort((x, y) => x.mittel - x.soll - (y.mittel - y.soll));
+  messungen.sort((x, y) => x.mittel - x.soll - (y.mittel - y.soll));
   return {
     tage: aussen.map(([d]) => d).sort(),
     aussen: aussen.length ? mittel(aussen.map(([, t]) => t)) : null,
-    raeume: l,
+    raeume: messungen,
     ohne,
-    spanne: l.length > 1 ? Math.max(...l.map((x) => x.mittel)) - Math.min(...l.map((x) => x.mittel)) : null,
-    mittel: l.length ? mittel(l.map((x) => x.mittel)) : null,
+    spanne:
+      messungen.length > 1
+        ? Math.max(...messungen.map((x) => x.mittel)) - Math.min(...messungen.map((x) => x.mittel))
+        : null,
+    mittel: messungen.length ? mittel(messungen.map((x) => x.mittel)) : null,
   };
 }

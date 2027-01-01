@@ -9,7 +9,7 @@ import type { LoadWindow } from "./types";
 import { Umschalter } from "./ui/Bausteine";
 import { BalkenDiagramm } from "./ui/Diagramm";
 
-const N = 96;
+const VIERTELSTUNDEN = 96;
 const uhr = (i: number) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`;
 
 export function NetzentgeltChart({
@@ -23,11 +23,12 @@ export function NetzentgeltChart({
   niedrig: number;
   fenster: LoadWindow[];
 }) {
-  const [q, setQ] = useState(Math.floor(new Date().getMonth() / 3) + 1);
-  const arten = (quartal: number) => Array.from({ length: N }, (_, i) => tarifAt(i * 15, quartal, fenster));
+  const [gewaehlt, setGewaehlt] = useState(Math.floor(new Date().getMonth() / 3) + 1);
+  const arten = (quartal: number) =>
+    Array.from({ length: VIERTELSTUNDEN }, (_, i) => tarifAt(i * 15, quartal, fenster));
   const alle = [1, 2, 3, 4].map(arten);
   const gleich = alle.every((a) => a.join() === alle[0].join());
-  const art = alle[q - 1];
+  const art = alle[gewaehlt - 1];
   const reihe = (id: string, label: string, farbe: string, wert: number) => ({
     id,
     label,
@@ -42,14 +43,14 @@ export function NetzentgeltChart({
           <Umschalter
             label="Quartal"
             optionen={[1, 2, 3, 4].map((v) => ({ v, l: `Quartal ${v}` }))}
-            wert={q}
-            onChange={setQ}
+            wert={gewaehlt}
+            onChange={setGewaehlt}
           />
         </div>
       )}
       <BalkenDiagramm
         faktor={0.65}
-        anzahl={N}
+        anzahl={VIERTELSTUNDEN}
         einheit="ct/kWh"
         beschreibung="Netzentgelt über den Tag"
         titel={(i) => `${uhr(i)} bis ${uhr(i + 1)} Uhr`}

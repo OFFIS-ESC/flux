@@ -61,11 +61,14 @@ const WERT: Record<string, string> = {
   unknown: "unbekannt",
 };
 
-const JA: Record<string, [string, string]> = { kontakt: ["offen", "geschlossen"], bewegung: ["Bewegung", "ruhig"] };
+const JA_NEIN: Record<string, [string, string]> = {
+  kontakt: ["offen", "geschlossen"],
+  bewegung: ["Bewegung", "ruhig"],
+};
 
 const zeige = (g: Geraet) =>
-  JA[g.art] && /^(on|off)$/.test(g.wert)
-    ? JA[g.art][g.wert === "on" ? 0 : 1]
+  JA_NEIN[g.art] && /^(on|off)$/.test(g.wert)
+    ? JA_NEIN[g.art][g.wert === "on" ? 0 : 1]
     : (WERT[g.wert] ?? g.wert.replace(".", ","));
 
 export function HaHaus({
@@ -77,83 +80,84 @@ export function HaHaus({
   melde: (m: Rueckmeldung) => void;
   fertig?: () => void;
 }) {
-  const P = `api/systeme/${system}/haus`;
+  const PFAD = `api/systeme/${system}/haus`;
   const name = SYSTEMNAME[system];
-  const [d, setD] = useState<Stand | null>(null);
+  const [stand, setStand] = useState<Stand | null>(null);
   const [wahl, setWahl] = useState<Set<string>>(new Set());
   const [suche, setSuche] = useState("");
   const [busy, setBusy] = useState(false);
   const [orte, setOrte] = useState<Record<string, Ort | "">>({});
   // Neue Fühler bekommen einen Vorschlag nach Name und Raum. Er steht sichtbar daneben und gilt erst mit dem Speichern.
-  const nimm = useCallback((j: any) => {
-    if (!Array.isArray(j?.geraete)) return;
-    setD(j);
+  const nimm = useCallback((daten: any) => {
+    if (!Array.isArray(daten?.geraete)) return;
+    setStand(daten);
     setOrte(
       Object.fromEntries(
-        j.geraete
+        daten.geraete
           .filter((g: Geraet) => g.ortVorschlag)
-          .map((g: Geraet) => [g.id, g.ort ?? (g.gewaehlt && j.eingerichtet ? "" : g.ortVorschlag)]),
+          .map((g: Geraet) => [g.id, g.ort ?? (g.gewaehlt && daten.eingerichtet ? "" : g.ortVorschlag)]),
       ),
     );
 
-    setWahl(new Set(j.geraete.filter((g: Geraet) => g.gewaehlt).map((g: Geraet) => g.id)));
+    setWahl(new Set(daten.geraete.filter((g: Geraet) => g.gewaehlt).map((g: Geraet) => g.id)));
   }, []);
 
   useEffect(() => {
-    fetch(P)
+    fetch(PFAD)
       .then((r) => r.json())
       .then(nimm)
       .catch(() => {
         /* die Seite zeigt den Ausfall schon an */
       });
-  }, [nimm, P]);
+  }, [nimm, PFAD]);
 
-  if (!d?.verbunden) return null;
+  if (!stand?.verbunden) return null;
   const setze = (ids: string[], an: boolean) =>
-    setWahl((w) => {
-      const x = new Set(w);
+    setWahl((bisherige) => {
+      const neu = new Set(bisherige);
       for (const i of ids) {
         if (an) {
-          x.add(i);
+          neu.add(i);
         } else {
-          x.delete(i);
+          neu.delete(i);
         }
       }
 
-      return x;
+      return neu;
     });
 
-  const q = suche.trim().toLowerCase();
-  const passt = (g: Geraet) => !q || `${g.name} ${g.geraet ?? ""} ${g.raum ?? ""} ${g.id}`.toLowerCase().includes(q);
-  const vorher = new Set(d.geraete.filter((g) => g.gewaehlt).map((g) => g.id));
+  const suchtext = suche.trim().toLowerCase();
+  const passt = (g: Geraet) =>
+    !suchtext || `${g.name} ${g.geraet ?? ""} ${g.raum ?? ""} ${g.id}`.toLowerCase().includes(suchtext);
+  const vorher = new Set(stand.geraete.filter((g) => g.gewaehlt).map((g) => g.id));
   const anders =
-    !d.eingerichtet ||
+    !stand.eingerichtet ||
     wahl.size !== vorher.size ||
     [...wahl].some((i) => !vorher.has(i)) ||
-    d.geraete.some((g) => wahl.has(g.id) && g.ortVorschlag && (orte[g.id] ?? "") !== (g.ort ?? ""));
+    stand.geraete.some((g) => wahl.has(g.id) && g.ortVorschlag && (orte[g.id] ?? "") !== (g.ort ?? ""));
 
   const speichern = async () => {
     setBusy(true);
-    const r = await sende(P, {
+    const ergebnis = await sende(PFAD, {
       geraete: [...wahl],
       orte: Object.fromEntries(Object.entries(orte).filter(([i]) => wahl.has(i))),
     });
     setBusy(false);
-    if (r.ok) {
-      nimm(r);
+    if (ergebnis.ok) {
+      nimm(ergebnis);
       fertig?.();
     }
     melde(
-      r.ok
+      ergebnis.ok
         ? { ok: true, text: "Gespeichert. Die Geräte erscheinen auf der Statusseite, in Regeln und bei den Kacheln." }
-        : { ok: false, text: r.error ?? "Das hat nicht geklappt." },
+        : { ok: false, text: ergebnis.error ?? "Das hat nicht geklappt." },
     );
   };
 
   return (
     <Block
       titel="Licht, Rollläden und Räume"
-      rechts={d.eingerichtet ? `${vorher.size} in FLUX` : "nicht eingerichtet"}
+      rechts={stand.eingerichtet ? `${vorher.size} in FLUX` : "nicht eingerichtet"}
       info={
         <>
           <p>
@@ -167,11 +171,11 @@ export function HaHaus({
         </>
       }
     >
-      {!d.geraete.length ? (
+      {!stand.geraete.length ? (
         <p className="ui-neben">{name} kennt keine passenden Geräte.</p>
       ) : (
         <>
-          {!d.eingerichtet && (
+          {!stand.eingerichtet && (
             <p className="ui-neben">
               FLUX hat eine Auswahl vorbereitet. Was FLUX schon direkt anbindet, ist nicht vorgewählt.
             </p>
@@ -181,22 +185,22 @@ export function HaHaus({
             className="ui-eingabe"
             style={{ width: "100%" }}
             aria-label="Gerät suchen"
-            placeholder={`${d.geraete.length} Geräte durchsuchen`}
+            placeholder={`${stand.geraete.length} Geräte durchsuchen`}
             value={suche}
             onChange={(e) => setSuche(e.target.value)}
           />
           {ARTEN.map(([art, titel, tipp]) => {
-            const alle = d.geraete.filter((g) => g.art === art);
-            const l = alle
+            const alle = stand.geraete.filter((g) => g.art === art);
+            const geraete = alle
               .filter(passt)
               .sort((a, b) => (a.raum ?? "~").localeCompare(b.raum ?? "~", "de") || a.name.localeCompare(b.name, "de"));
-            const n = alle.filter((g) => wahl.has(g.id)).length;
-            if (!l.length) return null;
-            const ganz = l.every((g) => wahl.has(g.id));
+            const anzahl = alle.filter((g) => wahl.has(g.id)).length;
+            if (!geraete.length) return null;
+            const ganz = geraete.every((g) => wahl.has(g.id));
             return (
-              <details key={art} className="qu-mehr" open={!!q || undefined}>
+              <details key={art} className="qu-mehr" open={!!suchtext || undefined}>
                 <summary>
-                  {titel} ({n} von {alle.length})
+                  {titel} ({anzahl} von {alle.length})
                 </summary>
                 {tipp && <p className="ui-neben">{tipp}</p>}
                 <button
@@ -205,27 +209,27 @@ export function HaHaus({
                   disabled={busy}
                   onClick={() =>
                     setze(
-                      l.map((g) => g.id),
+                      geraete.map((g) => g.id),
                       !ganz,
                     )
                   }
                 >
                   {ganz ? "Keine" : "Alle"}
                 </button>
-                {l.map((g) => (
-                  <div key={g.id} className="ui-wahlzeile ha-zeile">
+                {geraete.map((geraet) => (
+                  <div key={geraet.id} className="ui-wahlzeile ha-zeile">
                     <div>
-                      <b>{g.name}</b>
-                      <div className="ui-neben">{[g.raum, zeige(g)].filter(Boolean).join(", ")}</div>
+                      <b>{geraet.name}</b>
+                      <div className="ui-neben">{[geraet.raum, zeige(geraet)].filter(Boolean).join(", ")}</div>
                     </div>
                     <div className="ui-reihe" style={{ flexWrap: "nowrap" }}>
-                      {g.ortVorschlag && wahl.has(g.id) && (
+                      {geraet.ortVorschlag && wahl.has(geraet.id) && (
                         <select
                           className="ui-auswahl"
-                          aria-label={`Wo misst ${g.name}?`}
-                          value={orte[g.id] ?? ""}
+                          aria-label={`Wo misst ${geraet.name}?`}
+                          value={orte[geraet.id] ?? ""}
                           disabled={busy}
-                          onChange={(e) => setOrte({ ...orte, [g.id]: e.target.value as Ort | "" })}
+                          onChange={(e) => setOrte({ ...orte, [geraet.id]: e.target.value as Ort | "" })}
                         >
                           <option value="">keine Angabe</option>
                           <option value="innen">Raum</option>
@@ -235,10 +239,10 @@ export function HaHaus({
                       <input
                         type="checkbox"
                         className="ha-haken"
-                        aria-label={`${g.name} übernehmen`}
-                        checked={wahl.has(g.id)}
+                        aria-label={`${geraet.name} übernehmen`}
+                        checked={wahl.has(geraet.id)}
                         disabled={busy}
-                        onChange={(e) => setze([g.id], e.target.checked)}
+                        onChange={(e) => setze([geraet.id], e.target.checked)}
                       />
                     </div>
                   </div>
@@ -246,7 +250,7 @@ export function HaHaus({
               </details>
             );
           })}
-          {d.eingerichtet && wahl.size === 0 && (
+          {stand.eingerichtet && wahl.size === 0 && (
             <Hinweisbox>
               Ohne Auswahl verschwinden diese Geräte aus FLUX. Regeln und Kacheln damit funktionieren dann nicht mehr.
             </Hinweisbox>
@@ -254,12 +258,12 @@ export function HaHaus({
           <button
             type="button"
             className="ui-btn haupt ui-abstand"
-            disabled={busy || !anders || (!d.eingerichtet && !wahl.size)}
+            disabled={busy || !anders || (!stand.eingerichtet && !wahl.size)}
             onClick={speichern}
           >
             {busy
               ? "Einen Moment …"
-              : d.eingerichtet
+              : stand.eingerichtet
                 ? "Auswahl speichern"
                 : wahl.size === 1
                   ? "Ein Gerät übernehmen"

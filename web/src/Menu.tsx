@@ -39,7 +39,7 @@ export type MenuConfig = MenuConfigNode[];
 // Baut die Standard-Menüstruktur. Ohne Angabe zur Ausstattung (Menü-Editor) stehen
 // alle Seiten darin, sonst nur die, die zum Haus passen (siehe ausstattung.tsx),
 // und solche, die der Nutzer trotzdem sehen will. Neue Standard-Seiten/-Gruppen hier eintragen.
-export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = new Set()): MenuNode[] {
+export function buildItems(ausstattung: Ausstattung | null, immer: ReadonlySet<string> = new Set()): MenuNode[] {
   // Gruppe „Strom": alles rund um Strombezug, -erzeugung, Speicher und Zähler.
   const stromKinder: MenuNode[] = [
     { id: "stromschema", label: "Stromschema" },
@@ -77,7 +77,7 @@ export function buildItems(a: Ausstattung | null, immer: ReadonlySet<string> = n
   const passt = (l: MenuNode[]): MenuNode[] =>
     l.flatMap((n) => {
       if (n.children) return [{ ...n, children: passt(n.children) }];
-      if (!a || !SEITEN[n.id] || immer.has(n.id) || SEITEN[n.id].da(a)) return [n];
+      if (!ausstattung || !SEITEN[n.id] || immer.has(n.id) || SEITEN[n.id].da(ausstattung)) return [n];
       return [];
     });
 
@@ -207,15 +207,16 @@ function konfigGruppe(nodes: MenuConfigNode[], id: string): MenuConfigNode | nul
 // nach dem nächsten Speichern im Menü-Editor gilt allein die Anordnung des Nutzers.
 function ordneTarifeEin(config: MenuConfig): MenuConfig {
   if (gruppeMit([{ id: "", children: config }], ["wassertarif"])) return config;
-  const c = structuredClone(config);
-  const einst = konfigGruppe(c, "einstellungen");
-  const strom = konfigGruppe(c, "strom") ?? gruppeMit(c, ["stromverbrauch", "stromerzeugung", "boersenstrompreis"]);
+  const menue = structuredClone(config);
+  const einst = konfigGruppe(menue, "einstellungen");
+  const strom =
+    konfigGruppe(menue, "strom") ?? gruppeMit(menue, ["stromverbrauch", "stromerzeugung", "boersenstrompreis"]);
   const i = einst?.children?.findIndex((n) => n.id === "energiekosten") ?? -1;
   if (einst?.children && strom?.children && strom !== einst && i >= 0) {
     strom.children.push(...einst.children.splice(i, 1));
   }
-  (konfigGruppe(c, "wasser") ?? gruppeMit(c, ["wasserverbrauch"]))?.children?.push({ id: "wassertarif" });
-  return c;
+  (konfigGruppe(menue, "wasser") ?? gruppeMit(menue, ["wasserverbrauch"]))?.children?.push({ id: "wassertarif" });
+  return menue;
 }
 
 function findGroup(nodes: MenuNode[], id: string): MenuNode | null {
@@ -248,22 +249,23 @@ export function applyMenuConfig(defaults: MenuNode[], gespeichert: MenuConfig | 
 
   const applyNodes = (cfgNodes: MenuConfigNode[]): MenuNode[] => {
     const out: MenuNode[] = [];
-    for (const c of cfgNodes) {
-      const hidden = c.hidden === true;
-      const isLeaf = leaves.has(c.id);
-      const isGroup = groups.has(c.id) || Array.isArray(c.children);
-      if (isLeaf && !Array.isArray(c.children)) {
+    for (const menuepunkt of cfgNodes) {
+      const hidden = menuepunkt.hidden === true;
+      const isLeaf = leaves.has(menuepunkt.id);
+      const isGroup = groups.has(menuepunkt.id) || Array.isArray(menuepunkt.children);
+      if (isLeaf && !Array.isArray(menuepunkt.children)) {
         if (!imEditor && hidden) continue;
         out.push({
-          id: c.id,
-          label: labels.get(c.id) ?? c.id,
-          ...(imEditor ? { hidden, ...(c.immer ? { immer: true } : {}) } : {}),
+          id: menuepunkt.id,
+          label: labels.get(menuepunkt.id) ?? menuepunkt.id,
+          ...(imEditor ? { hidden, ...(menuepunkt.immer ? { immer: true } : {}) } : {}),
         });
       } else if (isGroup) {
-        const label = c.label ?? labels.get(c.id) ?? (c.id === "details" ? "Details" : "Gruppe");
-        const kids = applyNodes(c.children ?? []);
+        const label =
+          menuepunkt.label ?? labels.get(menuepunkt.id) ?? (menuepunkt.id === "details" ? "Details" : "Gruppe");
+        const kids = applyNodes(menuepunkt.children ?? []);
         if (!imEditor && hidden) continue;
-        out.push({ id: c.id, label, children: kids, ...(imEditor ? { hidden } : {}) });
+        out.push({ id: menuepunkt.id, label, children: kids, ...(imEditor ? { hidden } : {}) });
       }
       // Unbekannte Blatt-IDs ohne children werden verworfen (veraltet).
     }
@@ -351,7 +353,7 @@ export function Menu({
     return () => window.removeEventListener("menuconfigchanged", load);
   }, []);
 
-  const a = useAusstattung();
+  const ausstattung = useAusstattung();
   const immer = new Set<string>();
   (function f(l: MenuConfigNode[]) {
     for (const n of l) {
@@ -360,7 +362,7 @@ export function Menu({
     }
   })(menuConfig ?? []);
 
-  const defaults = buildItems(a, immer);
+  const defaults = buildItems(ausstattung, immer);
   const ich = useIch();
   const erlaubt = (l: MenuNode[]): MenuNode[] =>
     l.flatMap((n) => {
@@ -405,23 +407,23 @@ export function Menu({
 
   const toggleGroup = (id: string) =>
     setExpanded((prev) => {
-      const s = new Set(prev);
-      if (s.has(id)) {
-        s.delete(id);
+      const neu = new Set(prev);
+      if (neu.has(id)) {
+        neu.delete(id);
       } else {
-        s.add(id);
+        neu.add(id);
       }
 
       fetch("api/menu/expanded", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expanded: [...s] }),
+        body: JSON.stringify({ expanded: [...neu] }),
       }).catch(() => {});
 
-      return s;
+      return neu;
     });
 
-  const go = (id: string) => {
+  const oeffne = (id: string) => {
     navigate(id);
     setOpen(false);
   };
@@ -438,7 +440,7 @@ export function Menu({
           style={{ paddingLeft: padBase }}
           onClick={(e) => {
             e.preventDefault();
-            go(node.id);
+            oeffne(node.id);
           }}
         >
           {node.label || "Gesamtansicht"}
@@ -520,7 +522,7 @@ export function Menu({
             href="#/hilfe-ueber"
             onClick={(e) => {
               e.preventDefault();
-              go("hilfe-ueber");
+              oeffne("hilfe-ueber");
             }}
           >
             Version {update.neueste} ist verfügbar

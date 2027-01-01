@@ -20,18 +20,18 @@ export const alsFehler = (r: any): Erklaerung => ({
   technisch: r?.technisch,
 });
 
-export function Fehlerhinweis({ f, children }: { f: Erklaerung; children?: ReactNode }) {
+export function Fehlerhinweis({ erklaerung, children }: { erklaerung: Erklaerung; children?: ReactNode }) {
   return (
     <Hinweisbox art="fehler">
       <p className="fe-text">
-        <b>{f.text}</b>
+        <b>{erklaerung.text}</b>
       </p>
-      {f.tun && <p className="fe-text">{f.tun}</p>}
+      {erklaerung.tun && <p className="fe-text">{erklaerung.tun}</p>}
       {children && <p className="fe-text">{children}</p>}
-      {f.technisch && f.technisch !== f.text && (
+      {erklaerung.technisch && erklaerung.technisch !== erklaerung.text && (
         <details className="fe-technik">
           <summary>Meldung im Original</summary>
-          <code>{f.technisch}</code>
+          <code>{erklaerung.technisch}</code>
         </details>
       )}
     </Hinweisbox>

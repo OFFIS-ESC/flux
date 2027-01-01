@@ -5,7 +5,7 @@
 
 import { ZaehlerKarten } from "./ZaehlerKarten";
 import { useAusstattung } from "./haus";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { datum, endeVon, giltAm } from "./KostenZeitraum";
 import { NetzentgeltChart } from "./NetzentgeltChart";
 import { rund, useTarif, type Block, type Zeiten } from "./tarifBearbeiten";
@@ -36,13 +36,13 @@ const zuMin = (s: string) => {
 };
 
 // Zeitraum, in dem Modul 3 ohne das nötige Modul 1 eingeschaltet wäre.
-const ohneModul1 = (z: Zeiten) =>
-  z.modul3.find(
+const ohneModul1 = (zeiten: Zeiten) =>
+  zeiten.modul3.find(
     (m) =>
       m.werte.paragraf14aAktiv &&
-      z.modul1.some((e) => {
-        const e1 = endeVon(z.modul1, e);
-        const e3 = endeVon(z.modul3, m);
+      zeiten.modul1.some((e) => {
+        const e1 = endeVon(zeiten.modul1, e);
+        const e3 = endeVon(zeiten.modul3, m);
         return (
           !e.werte.paragraf14aModul1Aktiv && (e3 == null || e.gueltigAb <= e3) && (e1 == null || e1 >= m.gueltigAb)
         );
@@ -55,37 +55,40 @@ const pruefeModule = (z: Zeiten) => {
 };
 
 export function SettingsPage({ state }: { state: FullState }) {
-  const a = useAusstattung();
+  const ausstattung = useAusstattung();
   const tarif = useTarif<Einspeisung>("Stromtarif & Zähler", BLOECKE, pruefeModule);
   if (!tarif.bereit) return tarif.laden;
   const { zeiten, heute, akt, setze, zeitraum, zahl } = tarif;
-  const st = state.settings;
-  const eeg = tarif.zusatz ?? { einspeiseverguetung: st.einspeiseverguetung, eegRegelung: st.eegRegelung };
+  const einstellungen = state.settings;
+  const eeg = tarif.zusatz ?? {
+    einspeiseverguetung: einstellungen.einspeiseverguetung,
+    eegRegelung: einstellungen.eegRegelung,
+  };
   const setzeEeg = (p: Partial<Einspeisung>) => tarif.setzeZusatz({ ...eeg, ...p });
 
-  const t = akt("stromtarif");
-  const tw = t.werte;
-  const dyn = tw.tarifMode === "dyn";
-  const m1 = akt("modul1").werte;
-  const n = akt("modul3");
-  const nw = n.werte;
+  const stromtarif = akt("stromtarif");
+  const tarifwerte = stromtarif.werte;
+  const dyn = tarifwerte.tarifMode === "dyn";
+  const modul1Werte = akt("modul1").werte;
+  const netzentgelt = akt("modul3");
+  const netzwerte = netzentgelt.werte;
   // Netzentgelt und Umsatzsteuer stehen in einem anderen Bereich mit eigenen Zeiträumen.
-  const tEnde = endeVon(zeiten.stromtarif, t);
-  const tTag = t.gueltigAb > heute ? t.gueltigAb : tEnde && tEnde < heute ? tEnde : heute;
+  const tEnde = endeVon(zeiten.stromtarif, stromtarif);
+  const tTag = stromtarif.gueltigAb > heute ? stromtarif.gueltigAb : tEnde && tEnde < heute ? tEnde : heute;
   const netz = giltAm(zeiten.modul3, tTag)!.werte.netzentgeltStandard ?? 0;
   const ust = giltAm(zeiten.stromtarif, heute)!.werte.umsatzsteuer ?? 19;
   const summe =
-    ((tw.beschaffung ?? 0) + BESTANDTEILE.reduce((s, [f]) => s + (tw[f] ?? 0), 0) + netz) *
-    (1 + (tw.umsatzsteuer ?? 0) / 100);
+    ((tarifwerte.beschaffung ?? 0) + BESTANDTEILE.reduce((s, [f]) => s + (tarifwerte[f] ?? 0), 0) + netz) *
+    (1 + (tarifwerte.umsatzsteuer ?? 0) / 100);
   const jetztTarif = giltAm(zeiten.stromtarif, heute)!.werte;
-  const fenster: LoadWindow[] = nw.lastWindows ?? [];
+  const fenster: LoadWindow[] = netzwerte.lastWindows ?? [];
   const fehlt1 = ohneModul1(zeiten);
   const setzeF = (i: number, p: Partial<LoadWindow>) =>
     setze("modul3", { lastWindows: fenster.map((w, k) => (k === i ? { ...w, ...p } : w)) });
   // Einspeisung und § 14a nur, wenn es passende Geräte gibt oder etwas davon schon eingetragen ist.
-  const einspeisung = a.pv || a.speicher;
-  const m1Da = a.steuerbar || zeiten.modul1.some((z) => z.werte.paragraf14aModul1Aktiv);
-  const m3Da = a.steuerbar || zeiten.modul3.some((z) => z.werte.paragraf14aAktiv);
+  const einspeisung = ausstattung.pv || ausstattung.speicher;
+  const m1Da = ausstattung.steuerbar || zeiten.modul1.some((z) => z.werte.paragraf14aModul1Aktiv);
+  const m3Da = ausstattung.steuerbar || zeiten.modul3.some((z) => z.werte.paragraf14aAktiv);
   return (
     <Seite
       titel="Stromtarif & Zähler"
@@ -102,16 +105,25 @@ export function SettingsPage({ state }: { state: FullState }) {
       <Kennzahlen>
         <Kennzahl
           label="Strompreis jetzt"
-          wert={nf(state.effektiverStrompreis * 100, 2)}
+          wert={zahlText(state.effektiverStrompreis * 100, 2)}
           einheit="ct/kWh"
           neben={jetztTarif.anbieterName || undefined}
         />
         {einspeisung && (
-          <Kennzahl label="Einspeisevergütung" wert={nf(st.einspeiseverguetung * 100, 2)} einheit="ct/kWh" />
+          <Kennzahl
+            label="Einspeisevergütung"
+            wert={zahlText(einstellungen.einspeiseverguetung * 100, 2)}
+            einheit="ct/kWh"
+          />
         )}
       </Kennzahlen>
       <ZaehlerKarten
-        arten={["strom", ...(a.wasser ? [] : ["wasser"]), ...(a.brennstoff ? [] : ["gas", "waerme"]), "sonstiges"]}
+        arten={[
+          "strom",
+          ...(ausstattung.wasser ? [] : ["wasser"]),
+          ...(ausstattung.brennstoff ? [] : ["gas", "waerme"]),
+          "sonstiges",
+        ]}
       />
       <Karte titel="Stromtarif">
         {zeitraum("stromtarif")}
@@ -121,14 +133,14 @@ export function SettingsPage({ state }: { state: FullState }) {
             { v: "fix", l: "Fester Preis" },
             { v: "dyn", l: "Börsenpreis" },
           ]}
-          wert={tw.tarifMode}
+          wert={tarifwerte.tarifMode}
           onChange={(tarifMode) => setze("stromtarif", { tarifMode })}
         />
         <div style={{ marginTop: 10 }}>
           <Formular>
             <TextFeld
               label="Anbieter"
-              wert={tw.anbieterName ?? ""}
+              wert={tarifwerte.anbieterName ?? ""}
               platzhalter="Stadtwerke"
               onChange={(anbieterName) => setze("stromtarif", { anbieterName })}
             />
@@ -161,8 +173,8 @@ export function SettingsPage({ state }: { state: FullState }) {
           <p className="ui-neben ui-abstand">
             {dyn ? (
               <>
-                Zusammen mit dem Aufschlag und {nf(netz, 2)} ct Netzentgelt kommen{" "}
-                <strong>{nf(summe, 2)} ct/kWh</strong> brutto auf den Börsenpreis.
+                Zusammen mit dem Aufschlag und {zahlText(netz, 2)} ct Netzentgelt kommen{" "}
+                <strong>{zahlText(summe, 2)} ct/kWh</strong> brutto auf den Börsenpreis.
               </>
             ) : (
               "Beim festen Preis sind sie im Arbeitspreis enthalten. FLUX nutzt sie nur für den Vergleich mit dem Börsenpreis."
@@ -207,7 +219,7 @@ export function SettingsPage({ state }: { state: FullState }) {
           info={<p>Modul 1 senkt das Netzentgelt um einen festen Betrag im Jahr.</p>}
           rechts={
             <Schalter
-              an={m1.paragraf14aModul1Aktiv === true}
+              an={modul1Werte.paragraf14aModul1Aktiv === true}
               label="Modul 1"
               onChange={(v) => setze("modul1", { paragraf14aModul1Aktiv: v })}
             />
@@ -216,7 +228,7 @@ export function SettingsPage({ state }: { state: FullState }) {
           {zeitraum("modul1")}
           <Formular>
             {zahl("modul1", "modul1PauschaleNetto", "Ermäßigung", "€ im Jahr", {
-              hinweis: `netto, entspricht ${nf((m1.modul1PauschaleNetto ?? 0) * (1 + ust / 100), 2)} € brutto`,
+              hinweis: `netto, entspricht ${zahlText((modul1Werte.modul1PauschaleNetto ?? 0) * (1 + ust / 100), 2)} € brutto`,
             })}
           </Formular>
         </Karte>
@@ -226,7 +238,7 @@ export function SettingsPage({ state }: { state: FullState }) {
         rechts={
           m3Da && (
             <Schalter
-              an={nw.paragraf14aAktiv === true}
+              an={netzwerte.paragraf14aAktiv === true}
               label="Modul 3"
               onChange={(v) => setze("modul3", { paragraf14aAktiv: v })}
             />
@@ -263,27 +275,27 @@ export function SettingsPage({ state }: { state: FullState }) {
         {m3Da && (
           <>
             <h4 className="ui-zwischentitel">Zeitfenster</h4>
-            {fenster.map((w, i) => (
+            {fenster.map((zeitfenster, i) => (
               <Klappzeile
                 key={i}
-                punkt={w.kind === "hoch" ? "#c0503f" : "#3d9142"}
-                name={`${w.kind === "hoch" ? "Hochlast" : "Niedriglast"} ${zuZeit(w.startMin)} bis ${zuZeit(w.endMin)} Uhr`}
+                punkt={zeitfenster.kind === "hoch" ? "#c0503f" : "#3d9142"}
+                name={`${zeitfenster.kind === "hoch" ? "Hochlast" : "Niedriglast"} ${zuZeit(zeitfenster.startMin)} bis ${zuZeit(zeitfenster.endMin)} Uhr`}
                 neben={
-                  w.startMin === w.endMin ? (
+                  zeitfenster.startMin === zeitfenster.endMin ? (
                     <span className="rg-fehlt">Beginn und Ende sind gleich, das Fenster wirkt nicht</span>
-                  ) : !w.quarters.length ? (
+                  ) : !zeitfenster.quarters.length ? (
                     <span className="rg-fehlt">kein Quartal gewählt, das Fenster wirkt nicht</span>
-                  ) : w.quarters.length === 4 ? (
+                  ) : zeitfenster.quarters.length === 4 ? (
                     "ganzjährig"
                   ) : (
-                    `Quartal ${w.quarters.join(", ")}`
+                    `Quartal ${zeitfenster.quarters.join(", ")}`
                   )
                 }
               >
                 <Formular eng>
                   <WahlFeld
                     label="Art"
-                    wert={w.kind}
+                    wert={zeitfenster.kind}
                     optionen={[
                       ["hoch", "Hochlast"],
                       ["niedrig", "Niedriglast"],
@@ -293,7 +305,7 @@ export function SettingsPage({ state }: { state: FullState }) {
                   <DatumFeld
                     art="time"
                     label="von"
-                    wert={zuZeit(w.startMin)}
+                    wert={zuZeit(zeitfenster.startMin)}
                     onChange={(v) => {
                       if (v) setzeF(i, { startMin: zuMin(v) });
                     }}
@@ -301,7 +313,7 @@ export function SettingsPage({ state }: { state: FullState }) {
                   <DatumFeld
                     art="time"
                     label="bis"
-                    wert={zuZeit(w.endMin)}
+                    wert={zuZeit(zeitfenster.endMin)}
                     onChange={(v) => {
                       if (v) setzeF(i, { endMin: zuMin(v) });
                     }}
@@ -311,12 +323,12 @@ export function SettingsPage({ state }: { state: FullState }) {
                   <Mehrfach
                     label="Quartale"
                     optionen={[1, 2, 3, 4].map((q) => ({ v: q, l: `Q${q}` }))}
-                    an={(q) => w.quarters.includes(q)}
+                    an={(q) => zeitfenster.quarters.includes(q)}
                     onToggle={(q) =>
                       setzeF(i, {
-                        quarters: w.quarters.includes(q)
-                          ? w.quarters.filter((x) => x !== q)
-                          : [...w.quarters, q].sort(),
+                        quarters: zeitfenster.quarters.includes(q)
+                          ? zeitfenster.quarters.filter((x) => x !== q)
+                          : [...zeitfenster.quarters, q].sort(),
                       })
                     }
                   />
@@ -347,9 +359,9 @@ export function SettingsPage({ state }: { state: FullState }) {
               ))}
             </div>
             <NetzentgeltChart
-              standard={nw.netzentgeltStandard ?? 0}
-              hoch={nw.netzentgeltHoch ?? 0}
-              niedrig={nw.netzentgeltNiedrig ?? 0}
+              standard={netzwerte.netzentgeltStandard ?? 0}
+              hoch={netzwerte.netzentgeltHoch ?? 0}
+              niedrig={netzwerte.netzentgeltNiedrig ?? 0}
               fenster={fenster}
             />
           </>

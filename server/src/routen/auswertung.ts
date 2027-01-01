@@ -49,30 +49,30 @@ router.post("/api/history/rebuild", (req, res) => {
 });
 
 router.get("/api/history/all", (_req, res) => {
-  const s = db.loadSettings();
-  const rows = db.getAllHistory().map((h) => {
+  const einstellungen = db.loadSettings();
+  const rows = db.getAllHistory().map((eintrag) => {
     // Kosten werden viertelstundengenau on-the-fly berechnet (nicht persistiert).
     // Für Tage ohne Viertelstundenwerte ergeben sich entsprechend 0-Beträge.
-    const tk = computeTagesKosten(h.date, s);
+    const kosten = computeTagesKosten(eintrag.date, einstellungen);
     // CO₂-Emissionen des Tages (g) aus der aufgezeichneten CO₂-Bilanz.
-    const co2G = db.getCo2Summe(h.date).emissionenG;
+    const co2G = db.getCo2Summe(eintrag.date).emissionenG;
     return {
-      ...h,
+      ...eintrag,
       co2G,
-      kosten: tk.saldo,
-      bezugskosten: tk.bezugskosten,
-      einspeiseverguetung: tk.einspeiseverguetung,
-      sharingVerguetung: tk.sharingVerguetung,
-      einsparung: tk.einsparung,
+      kosten: kosten.saldo,
+      bezugskosten: kosten.bezugskosten,
+      einspeiseverguetung: kosten.einspeiseverguetung,
+      sharingVerguetung: kosten.sharingVerguetung,
+      einsparung: kosten.einsparung,
       kostenAufschluesselung: {
-        arbeitskosten: tk.arbeitskosten,
-        einspeiseverguetung: tk.einspeiseverguetung,
-        sharingVerguetung: tk.sharingVerguetung,
-        grundgebuehrAnteil: tk.grundgebuehrAnteil,
-        sofortbonusAnteil: tk.sofortbonusAnteil,
-        neukundenbonusAnteil: tk.neukundenbonusAnteil,
-        messstelleAnteil: tk.messstelleAnteil,
-        modul1Anteil: tk.modul1Anteil,
+        arbeitskosten: kosten.arbeitskosten,
+        einspeiseverguetung: kosten.einspeiseverguetung,
+        sharingVerguetung: kosten.sharingVerguetung,
+        grundgebuehrAnteil: kosten.grundgebuehrAnteil,
+        sofortbonusAnteil: kosten.sofortbonusAnteil,
+        neukundenbonusAnteil: kosten.neukundenbonusAnteil,
+        messstelleAnteil: kosten.messstelleAnteil,
+        modul1Anteil: kosten.modul1Anteil,
       },
     };
   });
@@ -83,25 +83,25 @@ router.get("/api/history/all", (_req, res) => {
   // wird der vorhandene Eintrag durch die aktuelleren Live-Werte ersetzt.
   const today = currentDayHistory();
   if (today) {
-    const tk = computeTagesKosten(today.date, s);
+    const kosten = computeTagesKosten(today.date, einstellungen);
     const co2G = db.getCo2Summe(today.date).emissionenG;
     const liveRow = {
       ...today,
       co2G,
-      kosten: tk.saldo,
-      bezugskosten: tk.bezugskosten,
-      einspeiseverguetung: tk.einspeiseverguetung,
-      sharingVerguetung: tk.sharingVerguetung,
-      einsparung: tk.einsparung,
+      kosten: kosten.saldo,
+      bezugskosten: kosten.bezugskosten,
+      einspeiseverguetung: kosten.einspeiseverguetung,
+      sharingVerguetung: kosten.sharingVerguetung,
+      einsparung: kosten.einsparung,
       kostenAufschluesselung: {
-        arbeitskosten: tk.arbeitskosten,
-        einspeiseverguetung: tk.einspeiseverguetung,
-        sharingVerguetung: tk.sharingVerguetung,
-        grundgebuehrAnteil: tk.grundgebuehrAnteil,
-        sofortbonusAnteil: tk.sofortbonusAnteil,
-        neukundenbonusAnteil: tk.neukundenbonusAnteil,
-        messstelleAnteil: tk.messstelleAnteil,
-        modul1Anteil: tk.modul1Anteil,
+        arbeitskosten: kosten.arbeitskosten,
+        einspeiseverguetung: kosten.einspeiseverguetung,
+        sharingVerguetung: kosten.sharingVerguetung,
+        grundgebuehrAnteil: kosten.grundgebuehrAnteil,
+        sofortbonusAnteil: kosten.sofortbonusAnteil,
+        neukundenbonusAnteil: kosten.neukundenbonusAnteil,
+        messstelleAnteil: kosten.messstelleAnteil,
+        modul1Anteil: kosten.modul1Anteil,
       },
     };
 
@@ -191,9 +191,9 @@ router.post("/api/co2/backfill", async (req, res) => {
 
     if (werte.size === 0) return res.json({ ok: false, error: "Keine Intensitätsdaten von ENTSO-E erhalten" });
     // Historischen Netzbezug je Viertelstunde holen und verrechnen.
-    const p = (n: number) => String(n).padStart(2, "0");
+    const zweistellig = (n: number) => String(n).padStart(2, "0");
     const isoTs = (d: Date) =>
-      `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+      `${d.getFullYear()}-${zweistellig(d.getMonth() + 1)}-${zweistellig(d.getDate())}T${zweistellig(d.getHours())}:${zweistellig(d.getMinutes())}`;
     const vs = db.getViertelstunden(isoTs(von), isoTs(bis));
     let geschrieben = 0;
     for (const v of vs) {
@@ -246,9 +246,9 @@ router.get("/api/rueckblick", async (req, res) => {
     .sort((a, b) => b - a);
   // Laufenden Tag (bis jetzt) aus den Live-Tagessummen zusammensetzen, damit der
   // Rückblick den aktuellen Tag mit einschließt (wie die anderen Seiten).
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  const heuteDatum = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  const datum = new Date();
+  const zweistellig = (n: number) => String(n).padStart(2, "0");
+  const heuteDatum = `${datum.getFullYear()}-${zweistellig(datum.getMonth() + 1)}-${zweistellig(datum.getDate())}`;
   const pvGesamtHeute = pollerDay.pvDay ?? 0;
   const eingespeistHeute = pollerDay.gridDayEingespeist ?? 0;
   const pvEigenHeute = Math.max(0, pvGesamtHeute - eingespeistHeute); // grob: Erzeugung minus Einspeisung
@@ -392,16 +392,16 @@ router.get("/api/wasser/monat", (req, res) => {
   const bis = `${month}-31T23:59`;
   const tage = db.getWasserTagesverbrauch(von, bis);
   // Zeitversionierte Wasserkosten: die zum Monatsersten gültige Periode.
-  const s = db.effectiveSettings(`${month}-01`);
-  const preisProM3 = (s.wasserFrischEuroM3 ?? 0) + (s.wasserAbwasserEuroM3 ?? 0);
+  const einstellungen = db.effectiveSettings(`${month}-01`);
+  const preisProM3 = (einstellungen.wasserFrischEuroM3 ?? 0) + (einstellungen.wasserAbwasserEuroM3 ?? 0);
   const daysInMonth = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
-  const grundpreisProTag = (s.wasserGrundpreisMonat ?? 0) / daysInMonth;
-  const rows = tage.map((t) => {
-    const m3 = t.liter / 1000;
-    const verbrauchskosten = m3 * preisProM3;
+  const grundpreisProTag = (einstellungen.wasserGrundpreisMonat ?? 0) / daysInMonth;
+  const rows = tage.map((tag) => {
+    const kubikmeter = tag.liter / 1000;
+    const verbrauchskosten = kubikmeter * preisProM3;
     return {
-      tag: t.tag,
-      liter: t.liter,
+      tag: tag.tag,
+      liter: tag.liter,
       kosten: verbrauchskosten + grundpreisProTag,
       verbrauchskosten,
       grundpreis: grundpreisProTag,
@@ -411,9 +411,9 @@ router.get("/api/wasser/monat", (req, res) => {
   res.json({
     month,
     rows,
-    preisFrisch: s.wasserFrischEuroM3,
-    preisAbwasser: s.wasserAbwasserEuroM3,
-    grundpreisMonat: s.wasserGrundpreisMonat,
+    preisFrisch: einstellungen.wasserFrischEuroM3,
+    preisAbwasser: einstellungen.wasserAbwasserEuroM3,
+    grundpreisMonat: einstellungen.wasserGrundpreisMonat,
   });
 });
 

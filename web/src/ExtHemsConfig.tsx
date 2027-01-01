@@ -62,7 +62,7 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
     ...katalog,
     ...formeln.map((f) => ({ id: f.id, name: f.name, einheit: f.einheit, beschreibung: `Formel: ${f.formel}` })),
   ];
-  const g = (id: string) => alle.find((x) => x.id === id);
+  const groesseVon = (id: string) => alle.find((x) => x.id === id);
   const topic = (i: number, p: Partial<ExtHemsPublishTopic>) =>
     onChange({ extHemsTopics: topics.map((t, k) => (k === i ? { ...t, ...p } : t)) });
   const formel = (i: number, p: Partial<ExtHemsFormelGroesse>) =>
@@ -81,7 +81,7 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
         onChange={(mqttIntern) => onChange({ mqttIntern })}
       />
       <Formular>
-        {!sink.mqttIntern && <MqttZugang s={sink} set={onChange} caImmer />}
+        {!sink.mqttIntern && <MqttZugang mqttFelder={sink} set={onChange} caImmer />}
         <ZahlFeld
           label="Senden ab Änderung um"
           min={0}
@@ -119,9 +119,9 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
 
       <h4 className="ui-zwischentitel">Topics</h4>
       {topics.length === 0 && <div className="ui-neben">Noch kein Topic angelegt.</div>}
-      {topics.map((t, i) => {
+      {topics.map((eintrag, i) => {
         const tausch = (k: number) => {
-          const n = [...t.groessen];
+          const n = [...eintrag.groessen];
           [n[k - 1], n[k]] = [n[k], n[k - 1]];
           topic(i, { groessen: n });
         };
@@ -130,41 +130,41 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
           <Klappzeile
             key={`${topics.length}-${i}`}
             auf={i === neu}
-            name={t.topic || "Topic ohne Namen"}
-            neben={t.groessen.map((x) => g(x)?.name ?? x).join(", ") || "noch keine Werte"}
+            name={eintrag.topic || "Topic ohne Namen"}
+            neben={eintrag.groessen.map((x) => groesseVon(x)?.name ?? x).join(", ") || "noch keine Werte"}
           >
             <Formular>
               <TextFeld
                 label="Topic"
                 breit
-                wert={t.topic}
+                wert={eintrag.topic}
                 platzhalter="flux/hems/verfuegbar"
                 onChange={(v) => topic(i, { topic: v })}
               />
             </Formular>
             <div className="ui-zwischen">Werte in dieser Reihenfolge</div>
-            {t.groessen.map((id, k) => (
+            {eintrag.groessen.map((id, groessenId) => (
               <Klappzeile
                 key={id}
-                name={g(id)?.name ?? id}
-                neben={g(id)?.beschreibung}
-                wert={g(id)?.einheit}
+                name={groesseVon(id)?.name ?? id}
+                neben={groesseVon(id)?.beschreibung}
+                wert={groesseVon(id)?.einheit}
                 rechts={
                   <span className="ui-reihe" style={{ flexWrap: "nowrap" }}>
                     <button
                       type="button"
                       className="ui-btn ui-btn-quad"
-                      aria-label={`${g(id)?.name ?? id} nach oben`}
-                      disabled={k === 0}
-                      onClick={() => tausch(k)}
+                      aria-label={`${groesseVon(id)?.name ?? id} nach oben`}
+                      disabled={groessenId === 0}
+                      onClick={() => tausch(groessenId)}
                     >
                       <Symbol name="hoch" groesse={16} />
                     </button>
                     <button
                       type="button"
                       className="ui-btn ui-btn-quad"
-                      aria-label={`${g(id)?.name ?? id} entfernen`}
-                      onClick={() => topic(i, { groessen: t.groessen.filter((x) => x !== id) })}
+                      aria-label={`${groesseVon(id)?.name ?? id} entfernen`}
+                      onClick={() => topic(i, { groessen: eintrag.groessen.filter((x) => x !== id) })}
                     >
                       <Symbol name="schliessen" groesse={15} />
                     </button>
@@ -178,12 +178,12 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
               aria-label="Wert hinzufügen"
               value=""
               onChange={(e) => {
-                if (e.target.value) topic(i, { groessen: [...t.groessen, e.target.value] });
+                if (e.target.value) topic(i, { groessen: [...eintrag.groessen, e.target.value] });
               }}
             >
               <option value="">Wert hinzufügen …</option>
               {alle
-                .filter((x) => !t.groessen.includes(x.id))
+                .filter((x) => !eintrag.groessen.includes(x.id))
                 .map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
@@ -193,7 +193,7 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
             </select>
             <div>
               <Haken
-                an={t.retain !== false}
+                an={eintrag.retain !== false}
                 label="Letzten Wert im Broker behalten (retain)"
                 onChange={(retain) => topic(i, { retain })}
               />
@@ -229,36 +229,36 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
           Formeln verwenden die Kennungen der Werte, zum Beispiel <code>verfuegbarerUeberschuss - hausverbrauch</code>.
           Verfügbar sind: {katalog.map((x) => x.id).join(", ")}.
         </p>
-        {formeln.map((f, i) => {
-          const c = check[f.id];
+        {formeln.map((groesse, i) => {
+          const antwort = check[groesse.id];
           return (
-            <div key={f.id} className="lp-teil">
+            <div key={groesse.id} className="lp-teil">
               <Formular>
-                <TextFeld label="Name" wert={f.name} onChange={(name) => formel(i, { name })} />
-                <TextFeld label="Einheit" wert={f.einheit} onChange={(einheit) => formel(i, { einheit })} />
+                <TextFeld label="Name" wert={groesse.name} onChange={(name) => formel(i, { name })} />
+                <TextFeld label="Einheit" wert={groesse.einheit} onChange={(einheit) => formel(i, { einheit })} />
                 <TextFeld
                   label="Formel"
                   breit
-                  wert={f.formel}
+                  wert={groesse.formel}
                   onChange={(v) => {
                     formel(i, { formel: v });
-                    setCheck(({ [f.id]: _, ...r }) => r);
+                    setCheck(({ [groesse.id]: _, ...r }) => r);
                   }}
                 />
               </Formular>
-              {c &&
-                (c.ok ? (
+              {antwort &&
+                (antwort.ok ? (
                   <div className="ui-gut">Formel ist gültig</div>
                 ) : (
-                  <Hinweisbox art="fehler">{c.error ?? "Die Formel ist ungültig"}</Hinweisbox>
+                  <Hinweisbox art="fehler">{antwort.error ?? "Die Formel ist ungültig"}</Hinweisbox>
                 ))}
               <div className="ui-reihe" style={{ marginTop: 8 }}>
                 <button
                   type="button"
                   className="ui-btn"
                   onClick={async () => {
-                    const r = await sende("api/exthems/formel/check", { formel: f.formel });
-                    setCheck((x) => ({ ...x, [f.id]: r }));
+                    const r = await sende("api/exthems/formel/check", { formel: groesse.formel });
+                    setCheck((x) => ({ ...x, [groesse.id]: r }));
                   }}
                 >
                   Formel prüfen
@@ -269,7 +269,10 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
                   onClick={() =>
                     onChange({
                       extHemsFormeln: formeln.filter((_, k) => k !== i),
-                      extHemsTopics: topics.map((t) => ({ ...t, groessen: t.groessen.filter((x) => x !== f.id) })),
+                      extHemsTopics: topics.map((t) => ({
+                        ...t,
+                        groessen: t.groessen.filter((x) => x !== groesse.id),
+                      })),
                     })
                   }
                 >

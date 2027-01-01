@@ -6,7 +6,7 @@
 // nach Bauart, Wärmequelle, Speicher mit Wärmetauschern, Heizstab, Solarthermie, Puffer, Heizflächen und Räumen.
 
 import type { CSSProperties, Ref } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import type { Messwert, Raum } from "./gasheizungModell";
 import { DirektReihe, HausExtras } from "./HausExtras";
 import { KesselBild, ROHRWEG, type KesselDaten } from "./KesselBild";
@@ -131,31 +131,31 @@ const SOLG = "#eab308"; // Solar
 const VERL = "#b05a5a"; // Verluste
 
 // Zahl mit `d` Nachkommastellen, „–“ ohne Wert.
-export function f(v: number | null | undefined, d = 1): string {
-  return v == null || !isFinite(v) ? "–" : nf(v, d);
+export function mitNachkomma(v: number | null | undefined, d = 1): string {
+  return v == null || !isFinite(v) ? "–" : zahlText(v, d);
 }
 
 // Fehlt ein Fühler, meldet HeishaMon Platzhalter wie -31, -128 oder Druck 0. Sie
 // sollen nicht als Messwert erscheinen.
-export function bereinigt(w: Werte): Werte {
-  const t = (v: number | null) => (v != null && v <= -30 ? null : v);
-  const p = (v: number | null) => (v != null && v <= 0 ? null : v);
+export function bereinigt(werte: Werte): Werte {
+  const temperatur = (v: number | null) => (v != null && v <= -30 ? null : v);
+  const positiv = (v: number | null) => (v != null && v <= 0 ? null : v);
   return {
-    ...w,
-    bypass: t(w.bypass),
-    economizer: t(w.economizer),
-    innenrohr: t(w.innenrohr),
-    ipm: t(w.ipm),
-    defrostTemp: t(w.defrostTemp),
-    heissgas: t(w.heissgas),
-    hochdruck: p(w.hochdruck),
-    niederdruck: p(w.niederdruck),
-    wasserdruck: p(w.wasserdruck),
+    ...werte,
+    bypass: temperatur(werte.bypass),
+    economizer: temperatur(werte.economizer),
+    innenrohr: temperatur(werte.innenrohr),
+    ipm: temperatur(werte.ipm),
+    defrostTemp: temperatur(werte.defrostTemp),
+    heissgas: temperatur(werte.heissgas),
+    hochdruck: positiv(werte.hochdruck),
+    niederdruck: positiv(werte.niederdruck),
+    wasserdruck: positiv(werte.wasserdruck),
   };
 }
 
 // Leistung in Watt, „–“ ohne Wert.
-export function wt(v: number | null | undefined): string {
+export function watttext(v: number | null | undefined): string {
   return v == null || !isFinite(v) ? "–" : `${Math.round(v).toLocaleString("de-DE")} W`;
 }
 
@@ -175,11 +175,11 @@ export function demoWerte(tick: number, abtauen = true): Werte {
 }
 
 function demoPhase(tick: number, abtauen: boolean): Werte {
-  const s = Math.sin(tick / 3);
+  const welle = Math.sin(tick / 3);
   // 0 Heizen, 1 Warmwasser, 2 Abtauen, 3 Kühlen
   const phase = [0, 1, ...(abtauen ? [2] : []), 3][Math.floor(tick / 8) % (abtauen ? 4 : 3)];
   const gemeinsam = {
-    luefterRpm: Math.round(720 + s * 60),
+    luefterRpm: Math.round(720 + welle * 60),
     luefter2Rpm: 0,
     verdampferAus: 3.6,
     hexAustritt: 29.1,
@@ -189,7 +189,7 @@ function demoPhase(tick: number, abtauen: boolean): Werte {
     economizer: null,
     defrostTemp: 2,
     ipm: 48,
-    kompressorStrom: Math.round((2.1 + s * 0.2) * 10) / 10,
+    kompressorStrom: Math.round((2.1 + welle * 0.2) * 10) / 10,
     raumAnzahl: 6,
     pumpeDuty: 70,
     wasserdruck: 1.8,
@@ -214,12 +214,12 @@ function demoPhase(tick: number, abtauen: boolean): Werte {
     abkuehlHinweis: null,
     solarW: 650,
     solarWm2: 130,
-    wwObenC: 52 + s * 0.4,
-    wwUntenC: 44 + s * 0.3,
+    wwObenC: 52 + welle * 0.4,
+    wwUntenC: 44 + welle * 0.3,
     // WW-Speicherwärme analog zur WW-Seite: 0.2295·T_u + 0.1068·T_o − 6.724
-    wwSpeicherKwh: Math.round((0.2295 * (44 + s * 0.3) + 0.1068 * (52 + s * 0.4) - 6.724) * 10) / 10,
+    wwSpeicherKwh: Math.round((0.2295 * (44 + welle * 0.3) + 0.1068 * (52 + welle * 0.4) - 6.724) * 10) / 10,
     solarKollektorC: null,
-    solarThermPumpeW: Math.round(45 + s * 6),
+    solarThermPumpeW: Math.round(45 + welle * 6),
     solarThermPumpeAn: true,
   };
 
@@ -229,21 +229,21 @@ function demoPhase(tick: number, abtauen: boolean): Werte {
       ...gemeinsam,
       aussen: 5.0,
       raum: 21.5,
-      durchfluss: Math.round((14 + s) * 10) / 10,
+      durchfluss: Math.round((14 + welle) * 10) / 10,
       pumpeW: 42,
-      vorlauf: 48 + s * 0.6,
-      ruecklauf: 42 + s * 0.4,
+      vorlauf: 48 + welle * 0.6,
+      ruecklauf: 42 + welle * 0.4,
       vorlaufZiel: 50,
-      spreizung: Math.round((6 + s * 0.3) * 10) / 10,
-      kompressorHz: Math.round(48 + s * 4),
-      heissgas: Math.round(62 + s * 2),
+      spreizung: Math.round((6 + welle * 0.3) * 10) / 10,
+      kompressorHz: Math.round(48 + welle * 4),
+      heissgas: Math.round(62 + welle * 2),
       hochdruck: 24.5,
       niederdruck: 7.4,
       heizThermW: 0,
       heizElektrW: 0,
-      wwThermW: Math.round(2800 + s * 200),
-      wwElektrW: Math.round(720 + s * 60),
-      wwIst: Math.round((47 + s) * 10) / 10,
+      wwThermW: Math.round(2800 + welle * 200),
+      wwElektrW: Math.round(720 + welle * 60),
+      wwIst: Math.round((47 + welle) * 10) / 10,
       wwZiel: 50,
       dreiWege: 1,
       modus: 3,
@@ -258,19 +258,19 @@ function demoPhase(tick: number, abtauen: boolean): Werte {
       ...gemeinsam,
       aussen: 1.0,
       raum: 21.0,
-      durchfluss: Math.round((20 + s) * 10) / 10,
+      durchfluss: Math.round((20 + welle) * 10) / 10,
       pumpeW: 87,
       luefterRpm: 0,
-      vorlauf: 14 + s * 0.6,
-      ruecklauf: 20 + s * 0.4,
+      vorlauf: 14 + welle * 0.6,
+      ruecklauf: 20 + welle * 0.4,
       vorlaufZiel: 36,
-      spreizung: Math.round((-6 + s * 0.3) * 10) / 10,
-      kompressorHz: Math.round(62 + s * 3),
-      heissgas: Math.round(40 + s * 2),
+      spreizung: Math.round((-6 + welle * 0.3) * 10) / 10,
+      kompressorHz: Math.round(62 + welle * 3),
+      heissgas: Math.round(40 + welle * 2),
       hochdruck: 20.0,
       niederdruck: 9.5,
-      heizThermW: Math.round(2200 + s * 150),
-      heizElektrW: Math.round(1150 + s * 60),
+      heizThermW: Math.round(2200 + welle * 150),
+      heizElektrW: Math.round(1150 + welle * 60),
       wwThermW: 0,
       wwElektrW: 0,
       wwIst: 47,
@@ -291,18 +291,18 @@ function demoPhase(tick: number, abtauen: boolean): Werte {
       ...gemeinsam,
       aussen: 29.0,
       raum: 24.3,
-      durchfluss: Math.round((14 + s) * 10) / 10,
+      durchfluss: Math.round((14 + welle) * 10) / 10,
       pumpeW: 40,
-      vorlauf: 18 + s * 0.5,
-      ruecklauf: 23 + s * 0.4,
+      vorlauf: 18 + welle * 0.5,
+      ruecklauf: 23 + welle * 0.4,
       vorlaufZiel: 18,
-      spreizung: Math.round((-5 + s * 0.3) * 10) / 10,
-      kompressorHz: Math.round(40 + s * 4),
-      heissgas: Math.round(70 + s * 2),
+      spreizung: Math.round((-5 + welle * 0.3) * 10) / 10,
+      kompressorHz: Math.round(40 + welle * 4),
+      heissgas: Math.round(70 + welle * 2),
       hochdruck: 26.0,
       niederdruck: 10.5,
-      heizThermW: Math.round(1800 + s * 150),
-      heizElektrW: Math.round(520 + s * 50),
+      heizThermW: Math.round(1800 + welle * 150),
+      heizElektrW: Math.round(520 + welle * 50),
       wwThermW: 0,
       wwElektrW: 0,
       wwIst: 47,
@@ -322,18 +322,18 @@ function demoPhase(tick: number, abtauen: boolean): Werte {
     ...gemeinsam,
     aussen: 5.0,
     raum: 21.5,
-    durchfluss: Math.round((14 + s) * 10) / 10,
+    durchfluss: Math.round((14 + welle) * 10) / 10,
     pumpeW: 40,
-    vorlauf: 35 + s * 0.6,
-    ruecklauf: 30 + s * 0.4,
+    vorlauf: 35 + welle * 0.6,
+    ruecklauf: 30 + welle * 0.4,
     vorlaufZiel: 36,
-    spreizung: Math.round((5 + s * 0.3) * 10) / 10,
-    kompressorHz: Math.round(35 + s * 4),
-    heissgas: Math.round(49 + s * 2),
+    spreizung: Math.round((5 + welle * 0.3) * 10) / 10,
+    kompressorHz: Math.round(35 + welle * 4),
+    heissgas: Math.round(49 + welle * 2),
     hochdruck: 21.2,
     niederdruck: 7.0,
-    heizThermW: Math.round(3000 + s * 300),
-    heizElektrW: Math.round(600 + s * 60),
+    heizThermW: Math.round(3000 + welle * 300),
+    heizElektrW: Math.round(600 + welle * 60),
     wwThermW: 0,
     wwElektrW: 0,
     wwIst: 48,
@@ -371,28 +371,29 @@ export const leereWerte = (): Werte => ({
 });
 
 // Werte eines Kessels oder einer Fernwärmestation in der Form, die das Haus braucht. Was niemand misst, bleibt leer.
-export function hausWerte(k: KesselDaten, x: Partial<Werte>): Werte {
-  const { r, w } = k;
-  const ww = r.betrieb === "warmwasser";
-  const laeuft = ww || (r.betrieb === "heizen" ? w.pumpe == null || w.pumpe > 1 : r.betrieb === "pumpe");
-  const th = r.nutzKw != null ? r.nutzKw * 1000 : null;
+export function hausWerte(daten: KesselDaten, angaben: Partial<Werte>): Werte {
+  const { r: rechnung, w: werte } = daten;
+  const ww = rechnung.betrieb === "warmwasser";
+  const laeuft =
+    ww || (rechnung.betrieb === "heizen" ? werte.pumpe == null || werte.pumpe > 1 : rechnung.betrieb === "pumpe");
+  const waermeleistung = rechnung.nutzKw != null ? rechnung.nutzKw * 1000 : null;
   return {
     ...leereWerte(),
     kompressorAn: laeuft,
     wpAn: laeuft,
-    aussen: w.aussen,
-    vorlauf: w.vorlauf,
-    ruecklauf: w.ruecklauf,
-    vorlaufZiel: w.vorlaufSoll,
-    spreizung: laeuft ? r.spreizung : null,
-    durchfluss: r.literMin,
+    aussen: werte.aussen,
+    vorlauf: werte.vorlauf,
+    ruecklauf: werte.ruecklauf,
+    vorlaufZiel: werte.vorlaufSoll,
+    spreizung: laeuft ? rechnung.spreizung : null,
+    durchfluss: rechnung.literMin,
     dreiWege: ww ? 1 : 0,
-    heizThermW: ww ? 0 : th,
-    wwThermW: ww ? th : 0,
-    wwIst: w.warmwasser,
-    wwZiel: w.warmwasserSoll,
-    wasserdruck: w.druck,
-    ...x,
+    heizThermW: ww ? 0 : waermeleistung,
+    wwThermW: ww ? waermeleistung : 0,
+    wwIst: werte.warmwasser,
+    wwZiel: werte.warmwasserSoll,
+    wasserdruck: werte.druck,
+    ...angaben,
   };
 }
 
@@ -427,23 +428,23 @@ function modusName(w: Werte | null, kompressorAn: boolean, warmwasser: boolean) 
 }
 
 // Was macht die Wärmepumpe gerade? Daraus folgen Farben und Bewegung.
-export function betrieb(w: Werte | null, erreichbar: boolean): Betrieb {
-  const heizT = w?.heizThermW ?? null;
-  const wwT = w?.wwThermW ?? null;
-  const komp = w?.kompressorAn ?? false;
-  const wwModus = w?.dreiWege != null ? w.dreiWege > 0 : (wwT ?? 0) > 50 && (wwT ?? 0) >= (heizT ?? 0);
-  const abtauen = (w?.abtauen ?? false) && erreichbar;
-  const kuehlen = (w?.kuehlen ?? false) && erreichbar;
+export function betrieb(werte: Werte | null, erreichbar: boolean): Betrieb {
+  const heizT = werte?.heizThermW ?? null;
+  const wwT = werte?.wwThermW ?? null;
+  const komp = werte?.kompressorAn ?? false;
+  const wwModus = werte?.dreiWege != null ? werte.dreiWege > 0 : (wwT ?? 0) > 50 && (wwT ?? 0) >= (heizT ?? 0);
+  const abtauen = (werte?.abtauen ?? false) && erreichbar;
+  const kuehlen = (werte?.kuehlen ?? false) && erreichbar;
   const umkehr = abtauen || kuehlen; // Kältekreis umgekehrt: Wasser kalt, Quelle warm
-  const modus = modusName(w, komp, wwModus);
+  const modus = modusName(werte, komp, wwModus);
 
   const thermW = wwModus ? wwT : heizT;
-  const elektrW = w?.elektrischW ?? (wwModus ? w?.wwElektrW : w?.heizElektrW) ?? null;
+  const elektrW = werte?.elektrischW ?? (wwModus ? werte?.wwElektrW : werte?.heizElektrW) ?? null;
   // Heizen: Die Wärme kommt aus der Quelle (Wärme minus Strom). Kühlen und Abtauen: Sie geht dorthin (Wärme plus
   // Strom).
   const quelleW = thermW == null || elektrW == null ? null : umkehr ? thermW + elektrW : thermW - elektrW;
-  const fl = w?.durchfluss;
-  const fliesst = (komp || (fl ?? 0) > 0.2) && erreichbar;
+  const durchfluss = werte?.durchfluss;
+  const fliesst = (komp || (durchfluss ?? 0) > 0.2) && erreichbar;
   return {
     modus,
     wwModus,
@@ -455,12 +456,13 @@ export function betrieb(w: Werte | null, erreichbar: boolean): Betrieb {
     quelleW,
     cop: elektrW != null && elektrW > 50 && thermW != null && thermW > 0 ? thermW / elektrW : null,
     fliesst,
-    dauer: (fl ?? 0) > 0.2 ? Math.max(0.6, Math.min(3, 18 / fl!)) : fl == null && fliesst ? 1.4 : 0,
+    dauer:
+      (durchfluss ?? 0) > 0.2 ? Math.max(0.6, Math.min(3, 18 / durchfluss!)) : durchfluss == null && fliesst ? 1.4 : 0,
     kompAn: komp && erreichbar,
     hausAktiv: fliesst && !wwModus,
     wwAktiv: fliesst && wwModus,
-    solarAktiv: w?.solarThermPumpeAn ?? false,
-    stabAktiv: w?.heizstabAn ?? false,
+    solarAktiv: werte?.solarThermPumpeAn ?? false,
+    stabAktiv: werte?.heizstabAn ?? false,
   };
 }
 
@@ -481,60 +483,60 @@ const SOLE = "#3f9d8f";
 
 // Wärmepumpe und Haus als Zeichnung.
 export function WpSchema({
-  w,
+  werte,
   bau,
   ww,
   raeume,
   erreichbar = true,
   bild,
-  kessel: kd,
+  kessel: daten,
 }: {
   kessel?: KesselDaten;
-  w: Werte | null;
+  werte: Werte | null;
   bau: WpBau;
   ww: WwAnlage | null;
   raeume: Raum[];
   erreichbar?: boolean;
   bild?: Ref<SVGSVGElement>;
 }) {
-  const b = betrieb(w, erreichbar);
-  const m = mass(bau);
-  const { umkehr, abtauen, kuehlen, fliesst, dauer, kompAn, hausAktiv, wwAktiv, solarAktiv, wwModus } = b;
-  const c = wasserFarben(umkehr);
-  const raster = raumRaster(raeume.length, m);
-  const D = raeume.length ? raster.mehr : 0;
-  const F = 466 + D;
-  const R = 514 + D;
-  const BODEN = 536 + D; // Fußboden, Rücklauf, Unterkante des Hauses
-  const kb = kd ? (bau.kessel ?? null) : null;
-  const erde = m.v === "erde";
-  const grund = erde || !!kb;
-  const ohne = m.v === "ohne";
-  const drin = m.aussen == null;
+  const zustand = betrieb(werte, erreichbar);
+  const masse = mass(bau);
+  const { umkehr, abtauen, kuehlen, fliesst, dauer, kompAn, hausAktiv, wwAktiv, solarAktiv, wwModus } = zustand;
+  const farben = wasserFarben(umkehr);
+  const raster = raumRaster(raeume.length, masse);
+  const versatz = raeume.length ? raster.mehr : 0;
+  const bodenOben = 466 + versatz;
+  const raumUnten = 514 + versatz;
+  const BODEN = 536 + versatz; // Fußboden, Rücklauf, Unterkante des Hauses
+  const kesselbau = daten ? (bau.kessel ?? null) : null;
+  const erde = masse.v === "erde";
+  const grund = erde || !!kesselbau;
+  const ohne = masse.v === "ohne";
+  const drin = masse.aussen == null;
   const luft = !grund;
   const abluft = bau.quelle === "abluft";
   const kessel = ww?.kessel?.[0] ?? null;
   const kesselAn = (kessel?.kw ?? 0) > 0;
-  const oben = m.traufe - 186;
-  const unten = Math.max(kessel ? 680 + D : 580 + D, erde ? 672 + D : kb ? BODEN + 60 : 0);
+  const oben = masse.traufe - 186;
+  const unten = Math.max(kessel ? 680 + versatz : 580 + versatz, erde ? 672 + versatz : kesselbau ? BODEN + 60 : 0);
   const extras = bau.extras ?? [];
   const direkt = ohne ? extras.find((x) => x.art === "direkt") : undefined;
-  const oberhalb = plaetze(bau, m).length > 0;
+  const oberhalb = plaetze(bau, masse).length > 0;
   const rand = extras.some((x) => x.art === "klima") ? 1346 : 1300;
   const warmAn = ohne ? extras.some((x) => x.an && x.art !== "dle" && x.modus !== "kuehlen") : hausAktiv;
   const zapf = !!zapfDle(bau);
-  const kombi = !!kb?.kombi && !bau.tank;
+  const kombi = !!kesselbau?.kombi && !bau.tank;
   const imHaus = kombi ? hausAktiv : fliesst;
-  const wer = kb ? STOFF[kb.art].kreis : "WP";
-  const weg = kb ? ROHRWEG(kb.art) : null; // Kombitherme: Warmwasser geht nicht durch den Heizkreis
+  const wer = kesselbau ? STOFF[kesselbau.art].kreis : "WP";
+  const weg = kesselbau ? ROHRWEG(kesselbau.art) : null; // Kombitherme: Warmwasser geht nicht durch den Heizkreis
 
-  const rohr = Math.max(8, Math.min(16, 8 + ((b.thermW ?? 0) / 1000) * 2));
+  const rohr = Math.max(8, Math.min(16, 8 + ((zustand.thermW ?? 0) / 1000) * 2));
   const eng = Math.max(2, rohr - 4);
   const rohrR = Math.max(6, rohr - 2);
   const engR = Math.max(2, rohr - 6);
-  const refDauer = Math.max(0.5, Math.min(1.8, 2000 / Math.max(600, (w?.kompressorHz ?? 35) * 16)));
-  const fanAn = luft && !w?.abtauen && (kompAn || (w?.luefterRpm ?? 0) > 0) && erreichbar;
-  const fanDauer = w?.luefterRpm ? Math.max(0.35, Math.min(2.5, 1200 / w.luefterRpm)) : 1.1;
+  const refDauer = Math.max(0.5, Math.min(1.8, 2000 / Math.max(600, (werte?.kompressorHz ?? 35) * 16)));
+  const fanAn = luft && !werte?.abtauen && (kompAn || (werte?.luefterRpm ?? 0) > 0) && erreichbar;
+  const fanDauer = werte?.luefterRpm ? Math.max(0.35, Math.min(2.5, 1200 / werte.luefterRpm)) : 1.1;
   const dreht = (d: number, rev = false): CSSProperties => ({
     animation: `wpf-spin ${d}s linear infinite${rev ? " reverse" : ""}`,
     transformBox: "fill-box",
@@ -551,24 +553,32 @@ export function WpSchema({
   const refKalt = umkehr ? WARM : KALT;
   const refWarmOv = umkehr ? "#a9c8ea" : "#f6c79a";
   const refKaltOv = umkehr ? "#f6c79a" : "#a9c8ea";
-  const vlPfad = (bis: number) => (weg ? `${weg.vl} H${bis}` : `M${sx},372 V232 H${bis}`);
-  const rlPfad = (vor: number) => (weg ? `M${m.rueck},372 ${weg.rl}` : `M${m.rueck},372 H${sx + vor}`);
+  const vlPfad = (bis: number) => (weg ? `${weg.vl} H${bis}` : `M${speicherX},372 V232 H${bis}`);
+  const rlPfad = (vor: number) => (weg ? `M${masse.rueck},372 ${weg.rl}` : `M${masse.rueck},372 H${speicherX + vor}`);
   const spitzeW = umkehr ? "url(#wpf-ak)" : "url(#wpf-aw)";
   const spitzeR = umkehr ? "url(#wpf-aw)" : "url(#wpf-ak)";
   // Rohr mit laufendem Muster: grau, solange nichts fließt.
   const leitung = (
-    d: string,
+    pfad: string,
     an: boolean,
     farbe: string,
-    ov: string,
+    ueberdeckt: string,
     breite = 7,
     innen = breite / 2,
     spitze?: string,
     stil = fluss,
   ) => (
     <>
-      <path d={d} className="wpf-pipe" stroke={an ? farbe : INAKTIV} style={{ strokeWidth: breite }} />
-      {an && <path d={d} className="wpf-flow" stroke={ov} style={{ strokeWidth: innen, ...stil }} markerEnd={spitze} />}
+      <path d={pfad} className="wpf-pipe" stroke={an ? farbe : INAKTIV} style={{ strokeWidth: breite }} />
+      {an && (
+        <path
+          d={pfad}
+          className="wpf-flow"
+          stroke={ueberdeckt}
+          style={{ strokeWidth: innen, ...stil }}
+          markerEnd={spitze}
+        />
+      )}
     </>
   );
 
@@ -585,20 +595,26 @@ export function WpSchema({
     `M${x - 12 * g},${y - 10 * g} L${x},${y} L${x - 12 * g},${y + 10 * g} Z M${x + 12 * g},${y - 10 * g} L${x},${y} L${x + 12 * g},${y + 10 * g} Z`;
 
   // Dach
-  const H1 = 1244;
-  const first = (m.wand + H1) / 2;
-  const steil = 120 / (first - m.wand);
-  const dach = (x: number) => m.traufe - 120 + Math.abs(x - first) * steil;
-  const dy = m.traufe - 186;
-  const holzkamin = ["pellets", "scheitholz", "hackschnitzel"].includes(kb?.art ?? "");
-  const vx = first - 72 / steil + (holzkamin ? 110 : 0);
-  const sonne = (w?.solarW ?? 0) > 20;
-  const flach = m.v === "mono" ? 0 : m.v === "split" || m.v === "hydro" || ohne ? 3 : 15;
-  const hx = m.hx;
-  const sx = weg?.x ?? hx + 48; // Wärmetauscher zum Heizwasser und die Steigleitung daneben
-  const [l, r] = m.raum;
+  const hausRechts = 1244;
+  const first = (masse.wand + hausRechts) / 2;
+  const steil = 120 / (first - masse.wand);
+  const dach = (x: number) => masse.traufe - 120 + Math.abs(x - first) * steil;
+  const dy = masse.traufe - 186;
+  const holzkamin = ["pellets", "scheitholz", "hackschnitzel"].includes(kesselbau?.art ?? "");
+  const ventilX = first - 72 / steil + (holzkamin ? 110 : 0);
+  const sonne = (werte?.solarW ?? 0) > 20;
+  const flach = masse.v === "mono" ? 0 : masse.v === "split" || masse.v === "hydro" || ohne ? 3 : 15;
+  const hydroboxX = masse.hx;
+  const speicherX = weg?.x ?? hydroboxX + 48; // Wärmetauscher zum Heizwasser und die Steigleitung daneben
+  const [raumLinks, raumRechts] = masse.raum;
   const mitte =
-    raeume.length || bau.tank || kombi || zapf || ohne ? (raeume.length ? (l + r) / 2 : ohne ? 660 : 828) : 960;
+    raeume.length || bau.tank || kombi || zapf || ohne
+      ? raeume.length
+        ? (raumLinks + raumRechts) / 2
+        : ohne
+          ? 660
+          : 828
+      : 960;
   const tank = bau.tank;
   // Tauscher im Speicher
   const wpT = bau.tauscher.find((x) => x.von === "wp");
@@ -612,8 +628,8 @@ export function WpSchema({
 
   const kesT = bau.tauscher.find((x) => x.von === "kessel");
   const mitWp = tank && !!wpT;
-  const [wA, wE] = WENDEL[wpT?.lage ?? "oben"];
-  const [sA, sE] = WENDEL[solT?.lage ?? "unten"];
+  const [wendelAnfang, wendelEnde] = WENDEL[wpT?.lage ?? "oben"];
+  const [solarAnfang, solarEnde] = WENDEL[solT?.lage ?? "unten"];
   const wendel = (von: number, bis: number, rechts: boolean) => {
     const n = bis - von > 100 ? 8 : 4;
     const s = (bis - von) / n;
@@ -623,7 +639,7 @@ export function WpSchema({
     );
   };
 
-  const wo = (x: Tauscher) => (x.lage === "ganz" ? "" : ` ${x.lage === "mitte" ? "Mitte" : x.lage}`);
+  const ortstext = (x: Tauscher) => (x.lage === "ganz" ? "" : ` ${x.lage === "mitte" ? "Mitte" : x.lage}`);
   const NAME_T = { wendel: "WT", direkt: "Anschluss", schicht: "Schichtlader", extern: "Ext. WT" };
   const stabY =
     bau.stabHoehe != null
@@ -638,12 +654,12 @@ export function WpSchema({
   const steht = puf && !liegt;
   const trennt = puf?.einbindung === "parallel";
   const strom = drin ? 528 : 548;
-  const fx = trennt ? 744 : 716;
-  const fb = (tank ? 916 : kombi || zapf ? 1040 : 1180) - fx;
-  const hk = Math.floor(fb / 62);
+  const feldX = trennt ? 744 : 716;
+  const feldbreite = (tank ? 916 : kombi || zapf ? 1040 : 1180) - feldX;
+  const heizkoerperzahl = Math.floor(feldbreite / 62);
   const kreisName = UEBERGABE[bau.uebergabe ?? "fussboden"];
-  const titelKessel = kb ? (kd!.label.length > 40 ? `${kd!.label.slice(0, 39)}…` : kd!.label) : "";
-  const titelLinks = m.v === "mono" ? "Außeneinheit (Monoblock)" : "Außeneinheit";
+  const titelKessel = kesselbau ? (daten!.label.length > 40 ? `${daten!.label.slice(0, 39)}…` : daten!.label) : "";
+  const titelLinks = masse.v === "mono" ? "Außeneinheit (Monoblock)" : "Außeneinheit";
   const titelInnen = erde
     ? `Wärmepumpe (${bau.quelle === "wasser" ? "Wasser/Wasser" : bau.quelle === "nahwaerme" ? "Kalte Nahwärme" : "Sole/Wasser"})`
     : drin
@@ -655,16 +671,16 @@ export function WpSchema({
   return (
     <svg
       ref={bild}
-      viewBox={`${m.links} ${oben} ${rand - m.links} ${unten - oben}`}
+      viewBox={`${masse.links} ${oben} ${rand - masse.links} ${unten - oben}`}
       className="wpf-svg"
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={
         ohne
           ? "Live-Schema, Haus ohne Zentralheizung"
-          : kb
-            ? `Live-Schema, ${STOFF[kb.art].geraet}`
-            : `Live-Schema der Wärmepumpe, ${NAME[m.v]}`
+          : kesselbau
+            ? `Live-Schema, ${STOFF[kesselbau.art].geraet}`
+            : `Live-Schema der Wärmepumpe, ${NAME[masse.v]}`
       }
     >
       <defs>
@@ -673,7 +689,7 @@ export function WpSchema({
             ["aw", WARM],
             ["ak", KALT],
           ] as const
-        ).map(([id, f1]) => (
+        ).map(([id, farbe]) => (
           <marker
             key={id}
             id={`wpf-${id}`}
@@ -684,7 +700,7 @@ export function WpSchema({
             refY="5.5"
             orient="auto"
           >
-            <path d="M0,0 L11,5.5 L0,11 Z" fill={f1} />
+            <path d="M0,0 L11,5.5 L0,11 Z" fill={farbe} />
           </marker>
         ))}
         {(
@@ -694,7 +710,7 @@ export function WpSchema({
             ["as", SOLG],
             ["av", VERL],
           ] as const
-        ).map(([id, f1]) => (
+        ).map(([id, farbe]) => (
           <marker
             key={id}
             id={`wpf-${id}`}
@@ -705,7 +721,7 @@ export function WpSchema({
             refY="8"
             orient="auto"
           >
-            <path d="M0,0 L16,8 L0,16 Z" fill={f1} />
+            <path d="M0,0 L16,8 L0,16 Z" fill={farbe} />
           </marker>
         ))}
       </defs>
@@ -717,66 +733,90 @@ export function WpSchema({
           <path d={`M0,${BODEN} H${kessel ? 700 : rand}`} className="wpf-boden" />
         </>
       )}
-      <path d={`M${m.wand},${m.traufe} L${first},${m.traufe - 120} L${H1},${m.traufe}`} className="wpf-roof" />
-      <rect x={m.wand} y={m.traufe} width={H1 - m.wand} height={BODEN - m.traufe} rx="10" className="wpf-house" />
-      <text x={m.v === "mono" ? 912 : 880} y={m.traufe + 30} className="wpf-cap">
+      <path
+        d={`M${masse.wand},${masse.traufe} L${first},${masse.traufe - 120} L${hausRechts},${masse.traufe}`}
+        className="wpf-roof"
+      />
+      <rect
+        x={masse.wand}
+        y={masse.traufe}
+        width={hausRechts - masse.wand}
+        height={BODEN - masse.traufe}
+        rx="10"
+        className="wpf-house"
+      />
+      <text x={masse.v === "mono" ? 912 : 880} y={masse.traufe + 30} className="wpf-cap">
         Haus
       </text>
 
       {/* ============ Geräte ============ */}
-      {m.aussen && (
+      {masse.aussen && (
         <>
-          <rect x={m.aussen[0]} y="98" width={m.aussen[1] - m.aussen[0]} height="362" rx="14" className="wpf-box" />
-          <text x={m.v === "mono" ? 310 : (m.aussen[0] + m.aussen[1]) / 2} y="120" className="wpf-cap">
+          <rect
+            x={masse.aussen[0]}
+            y="98"
+            width={masse.aussen[1] - masse.aussen[0]}
+            height="362"
+            rx="14"
+            className="wpf-box"
+          />
+          <text x={masse.v === "mono" ? 310 : (masse.aussen[0] + masse.aussen[1]) / 2} y="120" className="wpf-cap">
             {titelLinks}
           </text>
         </>
       )}
-      {m.innen && (
+      {masse.innen && (
         <>
-          <rect x={m.innen[0]} y="98" width={m.innen[1] - m.innen[0]} height="362" rx="14" className="wpf-box innen" />
-          <text x={(m.innen[0] + m.innen[1]) / 2} y="119" className="wpf-cap">
-            {kb ? titelKessel : titelInnen}
+          <rect
+            x={masse.innen[0]}
+            y="98"
+            width={masse.innen[1] - masse.innen[0]}
+            height="362"
+            rx="14"
+            className="wpf-box innen"
+          />
+          <text x={(masse.innen[0] + masse.innen[1]) / 2} y="119" className="wpf-cap">
+            {kesselbau ? titelKessel : titelInnen}
           </text>
         </>
       )}
-      <text x={drin ? m.links + 8 : 46} y="82" className="wpf-aussen">
+      <text x={drin ? masse.links + 8 : 46} y="82" className="wpf-aussen">
         {drin ? (
           <>
-            <tspan x={m.links + 8} y={oben + 28}>
+            <tspan x={masse.links + 8} y={oben + 28}>
               Außentemperatur
             </tspan>
-            <tspan x={m.links + 8} y={oben + 48}>
-              {f(w?.aussen)} °C
+            <tspan x={masse.links + 8} y={oben + 48}>
+              {mitNachkomma(werte?.aussen)} °C
             </tspan>
           </>
         ) : (
-          `Außentemperatur ${f(w?.aussen)} °C`
+          `Außentemperatur ${mitNachkomma(werte?.aussen)} °C`
         )}
       </text>
 
-      {kb && kd && <KesselBild bau={kb} d={kd} boden={BODEN} first={dach} />}
-      <HausExtras bau={bau} m={m} dach={dach} />
-      {!kb && !ohne && (
+      {kesselbau && daten && <KesselBild bau={kesselbau} daten={daten} boden={BODEN} first={dach} />}
+      <HausExtras bau={bau} mass={masse} dach={dach} />
+      {!kesselbau && !ohne && (
         <>
           {/* ============ Wärmequelle ============ */}
           {luft && (
             <>
-              {(w?.luefterRpm != null || w == null) && (
+              {(werte?.luefterRpm != null || werte == null) && (
                 <text x="126" y="234" className="wpf-val">
-                  Lüfter {f(w?.luefterRpm, 0)}
+                  Lüfter {mitNachkomma(werte?.luefterRpm, 0)}
                   {drin ? "" : " U/min"}
                 </text>
               )}
               <g style={fanAn ? dreht(fanDauer) : undefined}>
-                {[0, 72, 144, 216, 288].map((a) => (
+                {[0, 72, 144, 216, 288].map((winkel) => (
                   <ellipse
-                    key={a}
+                    key={winkel}
                     cx="126"
                     cy="290"
                     rx="10"
                     ry="34"
-                    transform={`rotate(${a} 126 290)`}
+                    transform={`rotate(${winkel} 126 290)`}
                     className="wpf-blade"
                   />
                 ))}
@@ -789,9 +829,9 @@ export function WpSchema({
                   <text x="-62" y="258" className="wpf-lbl wpf-l" fill={LUFT}>
                     Außenluft
                   </text>
-                  {(b.quelleW ?? 0) > 0 && (
+                  {(zustand.quelleW ?? 0) > 0 && (
                     <text x="-62" y="274" className="wpf-val wpf-l" fill={LUFT}>
-                      {wt(b.quelleW)}
+                      {watttext(zustand.quelleW)}
                     </text>
                   )}
                 </>
@@ -801,9 +841,9 @@ export function WpSchema({
                   <text x="142" y={strom - 40} className="wpf-lbl wpf-l" fill={LUFT}>
                     {abluft ? "Abluft" : "Außenluft"}
                   </text>
-                  {(b.quelleW ?? 0) > 0 && (
+                  {(zustand.quelleW ?? 0) > 0 && (
                     <text x="142" y={strom - 24} className="wpf-val wpf-l" fill={LUFT}>
-                      {wt(b.quelleW)}
+                      {watttext(zustand.quelleW)}
                     </text>
                   )}
                 </>
@@ -818,7 +858,7 @@ export function WpSchema({
               const netz = bau.quelle === "nahwaerme";
               const x1 = 34;
               const x2 = 84;
-              const nx = 112;
+              const naechstesX = 112;
               return (
                 <>
                   {!netz && (
@@ -874,18 +914,18 @@ export function WpSchema({
                   )}
                   {pumpe(164, 330, 13, an, dreht(0.9))}
                   <text x="146" y="222" className="wpf-sm2 wpf-l">
-                    {w?.soleEin != null ? `${f(w.soleEin)} °C` : ""}
+                    {werte?.soleEin != null ? `${mitNachkomma(werte.soleEin)} °C` : ""}
                   </text>
                   <text x="146" y="358" className="wpf-sm2 wpf-l">
-                    {w?.soleAus != null ? `${f(w.soleAus)} °C` : ""}
+                    {werte?.soleAus != null ? `${mitNachkomma(werte.soleAus)} °C` : ""}
                   </text>
-                  <text x={nx + 4} y={BODEN + 34} className="wpf-lbl wpf-l" fill={ERDFARBE}>
+                  <text x={naechstesX + 4} y={BODEN + 34} className="wpf-lbl wpf-l" fill={ERDFARBE}>
                     {QUELLE[bau.quelle ?? "sole"]}
                   </text>
-                  <text x={nx + 4} y={BODEN + 54} className="wpf-val wpf-l" fill={ERDFARBE}>
-                    {(b.quelleW ?? 0) > 0 ? `${wt(b.quelleW)}${umkehr ? " ins Erdreich" : ""}` : ""}
+                  <text x={naechstesX + 4} y={BODEN + 54} className="wpf-val wpf-l" fill={ERDFARBE}>
+                    {(zustand.quelleW ?? 0) > 0 ? `${watttext(zustand.quelleW)}${umkehr ? " ins Erdreich" : ""}` : ""}
                   </text>
-                  <text x={nx + 4} y={BODEN + 74} className="wpf-xs wpf-l" fill={ERDFARBE}>
+                  <text x={naechstesX + 4} y={BODEN + 74} className="wpf-xs wpf-l" fill={ERDFARBE}>
                     {brunnen
                       ? "Saug- und Schluckbrunnen"
                       : netz
@@ -916,83 +956,83 @@ export function WpSchema({
           <text x="210" y="152" className="wpf-sm">
             Verdampfer
           </text>
-          {w?.verdampferAus != null && (
+          {werte?.verdampferAus != null && (
             <text x="210" y="418" className="wpf-sm">
-              Verd.-Austritt {f(w.verdampferAus)} °C
+              Verd.-Austritt {mitNachkomma(werte.verdampferAus)} °C
             </text>
           )}
-          {w?.aussenrohr != null && luft && (
+          {werte?.aussenrohr != null && luft && (
             <text x="210" y="434" className="wpf-xs">
-              Außenrohr {f(w.aussenrohr)} °C
+              Außenrohr {mitNachkomma(werte.aussenrohr)} °C
             </text>
           )}
 
           {/* Wärmetauscher zum Heizwasser */}
-          <rect x={hx} y="160" width="28" height="240" rx="7" className="wpf-coilcol" />
+          <rect x={hydroboxX} y="160" width="28" height="240" rx="7" className="wpf-coilcol" />
           <path
-            d={[184, 208, 232, 256, 280, 304, 328, 352, 376].map((y) => `M${hx + 6},${y} h16`).join(" ")}
+            d={[184, 208, 232, 256, 280, 304, 328, 352, 376].map((y) => `M${hydroboxX + 6},${y} h16`).join(" ")}
             className="wpf-coil-w"
             style={{ stroke: umkehr ? "#7aa6cf" : "#e0a86a" }}
           />
-          {m.v === "split" || m.v === "hydro" ? (
+          {masse.v === "split" || masse.v === "hydro" ? (
             <>
-              <text x={hx + 14} y="152" className="wpf-sm">
+              <text x={hydroboxX + 14} y="152" className="wpf-sm">
                 Wärmetauscher
               </text>
-              {w?.hexAustritt != null && (
-                <text x={hx + 14} y="418" className="wpf-sm">
-                  {f(w.hexAustritt)} °C
+              {werte?.hexAustritt != null && (
+                <text x={hydroboxX + 14} y="418" className="wpf-sm">
+                  {mitNachkomma(werte.hexAustritt)} °C
                 </text>
               )}
             </>
           ) : (
-            <text x={hx + 14} y="152" className="wpf-sm">
-              Wärmetauscher{w?.hexAustritt != null ? ` ${f(w.hexAustritt)} °C` : ""}
+            <text x={hydroboxX + 14} y="152" className="wpf-sm">
+              Wärmetauscher{werte?.hexAustritt != null ? ` ${mitNachkomma(werte.hexAustritt)} °C` : ""}
             </text>
           )}
-          {w?.innenrohr != null && (
-            <text x={hx + 14} y="434" className="wpf-xs">
-              Innenrohr {f(w.innenrohr)} °C
+          {werte?.innenrohr != null && (
+            <text x={hydroboxX + 14} y="434" className="wpf-xs">
+              Innenrohr {mitNachkomma(werte.innenrohr)} °C
             </text>
           )}
 
           {/* Kältekreis. Bei Kühlen und Abtauen kehren sich die Farben um. */}
-          <path d={`M346,398 H${hx} V160 H316`} className="wpf-ref" stroke={refWarm} />
-          <path d={`M346,398 H${hx} V160 H316`} className="wpf-refflow" stroke={refWarmOv} style={kreis} />
+          <path d={`M346,398 H${hydroboxX} V160 H316`} className="wpf-ref" stroke={refWarm} />
+          <path d={`M346,398 H${hydroboxX} V160 H316`} className="wpf-refflow" stroke={refWarmOv} style={kreis} />
           <path d="M316,160 H224 V398 H286" className="wpf-ref" stroke={refKalt} />
           <path d="M316,160 H224 V398 H286" className="wpf-refflow" stroke={refKaltOv} style={kreis} />
           <path d={ventil(316, 160)} className="wpf-xv" />
           <text x="316" y="142" className="wpf-sm">
             Expansionsventil
           </text>
-          {w?.niederdruck != null && (
+          {werte?.niederdruck != null && (
             <>
               <text x="272" y="184" className="wpf-xs" fill={KALT}>
                 Niederdruck
               </text>
               <text x="272" y="199" className="wpf-sm2" fill={KALT}>
-                {f(w.niederdruck, 1)} kgf
+                {mitNachkomma(werte.niederdruck, 1)} kgf
               </text>
             </>
           )}
-          {w?.hochdruck != null && (
+          {werte?.hochdruck != null && (
             <>
               <text x="362" y="184" className="wpf-xs" fill={WARM}>
                 Hochdruck
               </text>
               <text x="362" y="199" className="wpf-sm2" fill={WARM}>
-                {f(w.hochdruck, 1)} kgf
+                {mitNachkomma(werte.hochdruck, 1)} kgf
               </text>
             </>
           )}
           {/* Bypass: Abzweig vor dem Expansionsventil zur Saugseite. Gestrichelt und ohne Bewegung, weil HeishaMon keine Ventilstellung liefert. */}
-          {w?.bypass != null && (
+          {werte?.bypass != null && (
             <>
-              <path d={`M${Math.min(406, hx - 14)},160 V216 H224`} className="wpf-bypass" />
+              <path d={`M${Math.min(406, hydroboxX - 14)},160 V216 H224`} className="wpf-bypass" />
               <path d="M364,209 L373,216 L364,223 Z M382,209 L373,216 L382,223 Z" className="wpf-xv" />
               <circle cx="242" cy="216" r="4" className="wpf-fuehler" />
               <text x="316" y="236" className="wpf-xs">
-                Bypass-Austritt {f(w.bypass)} °C
+                Bypass-Austritt {mitNachkomma(werte.bypass)} °C
               </text>
             </>
           )}
@@ -1004,17 +1044,17 @@ export function WpSchema({
             Verdichter
           </text>
           <text x="316" y="353" className="wpf-val">
-            {w?.kompressorHz != null
-              ? `${f(w.kompressorHz, 0)} ${w.kompressorEinheit ?? "Hz"}`
-              : w
+            {werte?.kompressorHz != null
+              ? `${mitNachkomma(werte.kompressorHz, 0)} ${werte.kompressorEinheit ?? "Hz"}`
+              : werte
                 ? kompAn
                   ? "läuft"
                   : "aus"
                 : "–"}
           </text>
-          {w?.heissgas != null && (
+          {werte?.heissgas != null && (
             <text x="328" y="448" className="wpf-xs wpf-l">
-              Heißgas {f(w.heissgas, 0)} °C
+              Heißgas {mitNachkomma(werte.heissgas, 0)} °C
             </text>
           )}
 
@@ -1024,11 +1064,11 @@ export function WpSchema({
             Stromaufnahme
           </text>
           <text x="330" y={strom - 24} className="wpf-val wpf-l" fill={STROM}>
-            {wt(b.elektrW)}
+            {watttext(zustand.elektrW)}
           </text>
-          {w?.kompressorStrom != null && (
+          {werte?.kompressorStrom != null && (
             <text x="330" y={strom - 8} className="wpf-xs wpf-l">
-              {f(w.kompressorStrom)} A
+              {mitNachkomma(werte.kompressorStrom)} A
             </text>
           )}
           <rect x="266" y="250" width="100" height="52" rx="8" className="wpf-copbox" />
@@ -1036,16 +1076,16 @@ export function WpSchema({
             COP
           </text>
           <text x="316" y="294" className="wpf-copval">
-            {b.cop != null ? nf(b.cop, 1) : "–"}
+            {zustand.cop != null ? zahlText(zustand.cop, 1) : "–"}
           </text>
 
           {/* Wärme zwischen Kältemittel und Wasser */}
           {[262, 290, 318].map((y) => (
             <line
               key={y}
-              x1={hx + (umkehr ? 46 : 28)}
+              x1={hydroboxX + (umkehr ? 46 : 28)}
               y1={y}
-              x2={hx + (umkehr ? 28 : 46)}
+              x2={hydroboxX + (umkehr ? 28 : 46)}
               y2={y}
               stroke={umkehr ? KALT : WARM}
               strokeWidth="4"
@@ -1059,82 +1099,107 @@ export function WpSchema({
       {!ohne && (
         <>
           {/* ============ Wasserkreis ============ */}
-          {(!kb || b.thermW != null) && (
+          {(!kesselbau || zustand.thermW != null) && (
             <>
-              <text x={sx + (m.v === "hydro" ? 14 : 24)} y="296" className="wpf-sm wpf-l" fill={umkehr ? KALT : WARM}>
+              <text
+                x={speicherX + (masse.v === "hydro" ? 14 : 24)}
+                y="296"
+                className="wpf-sm wpf-l"
+                fill={umkehr ? KALT : WARM}
+              >
                 {abtauen ? "aus Heizkreis" : kuehlen ? "Kühlung" : "Wärme"}
               </text>
-              <text x={sx + (m.v === "hydro" ? 14 : 24)} y="311" className="wpf-sm wpf-l" fill={umkehr ? KALT : WARM}>
-                {wt(b.thermW)}
+              <text
+                x={speicherX + (masse.v === "hydro" ? 14 : 24)}
+                y="311"
+                className="wpf-sm wpf-l"
+                fill={umkehr ? KALT : WARM}
+              >
+                {watttext(zustand.thermW)}
               </text>
             </>
           )}
-          <path d={vlPfad(702)} className="wpf-pipe" stroke={imHaus ? c.vl : INAKTIV} style={{ strokeWidth: rohr }} />
+          <path
+            d={vlPfad(702)}
+            className="wpf-pipe"
+            stroke={imHaus ? farben.vl : INAKTIV}
+            style={{ strokeWidth: rohr }}
+          />
           {imHaus && (
             <path
               d={vlPfad(mitWp ? 688 : 702)}
               className="wpf-flow"
-              stroke={c.vlOv}
+              stroke={farben.vlOv}
               style={{ strokeWidth: eng, ...fluss }}
               markerEnd={mitWp ? spitzeW : undefined}
             />
           )}
-          <text x={m.v === "mono" ? 618 : m.v === "hydro" ? 690 : 646} y="216" className="wpf-lbl wpf-r" fill={c.vl}>
-            Vorlauf {f(w?.vorlauf)} °C
+          <text
+            x={masse.v === "mono" ? 618 : masse.v === "hydro" ? 690 : 646}
+            y="216"
+            className="wpf-lbl wpf-r"
+            fill={farben.vl}
+          >
+            Vorlauf {mitNachkomma(werte?.vorlauf)} °C
           </text>
-          {w?.spreizung != null && (
+          {werte?.spreizung != null && (
             <text
-              x={m.v === "mono" || drin ? 584 : m.v === "hydro" ? 626 : 612}
-              y={m.v === "hydro" ? 296 : 334}
+              x={masse.v === "mono" || drin ? 584 : masse.v === "hydro" ? 626 : 612}
+              y={masse.v === "hydro" ? 296 : 334}
               className="wpf-sm2"
             >
-              ΔT = {f(w.spreizung)} K
+              ΔT = {mitNachkomma(werte.spreizung)} K
             </text>
           )}
-          <path d={rlPfad(0)} className="wpf-pipe" stroke={imHaus ? c.rl : INAKTIV} style={{ strokeWidth: rohrR }} />
+          <path
+            d={rlPfad(0)}
+            className="wpf-pipe"
+            stroke={imHaus ? farben.rl : INAKTIV}
+            style={{ strokeWidth: rohrR }}
+          />
           {imHaus && (
             <path
               d={rlPfad(8)}
               className="wpf-flow"
-              stroke={c.rlOv}
+              stroke={farben.rlOv}
               style={{ strokeWidth: engR, ...fluss }}
               markerEnd={spitzeR}
             />
           )}
-          {m.v === "mono" || drin ? (
-            <text x="620" y="356" className="wpf-lbl wpf-r" fill={c.rl}>
-              Rücklauf {f(w?.ruecklauf)} °C
+          {masse.v === "mono" || drin ? (
+            <text x="620" y="356" className="wpf-lbl wpf-r" fill={farben.rl}>
+              Rücklauf {mitNachkomma(werte?.ruecklauf)} °C
             </text>
           ) : (
-            <text x={m.rueck - 10} y="486" className="wpf-lbl wpf-r" fill={c.rl}>
-              Rücklauf {f(w?.ruecklauf)} °C
+            <text x={masse.rueck - 10} y="486" className="wpf-lbl wpf-r" fill={farben.rl}>
+              Rücklauf {mitNachkomma(werte?.ruecklauf)} °C
             </text>
           )}
-          {pumpe(m.pumpe, 372, 14, imHaus && dauer > 0, dreht(Math.max(0.5, dauer / 2), true))}
-          {m.v === "mono" || drin ? (
+          {pumpe(masse.pumpe, 372, 14, imHaus && dauer > 0, dreht(Math.max(0.5, dauer / 2), true))}
+          {masse.v === "mono" || drin ? (
             <>
-              <text x={m.pumpe} y="400" className="wpf-sm">
-                Pumpe{w?.durchfluss != null ? ` ${f(w.durchfluss)} l/min` : ""}
+              <text x={masse.pumpe} y="400" className="wpf-sm">
+                Pumpe{werte?.durchfluss != null ? ` ${mitNachkomma(werte.durchfluss)} l/min` : ""}
               </text>
-              {w?.pumpeW != null && (
-                <text x={m.pumpe} y="415" className="wpf-xs">
-                  {wt(w.pumpeW)}
+              {werte?.pumpeW != null && (
+                <text x={masse.pumpe} y="415" className="wpf-xs">
+                  {watttext(werte.pumpeW)}
                 </text>
               )}
             </>
           ) : (
             <>
-              <text x={m.pumpe} y="402" className="wpf-sm">
+              <text x={masse.pumpe} y="402" className="wpf-sm">
                 Pumpe
               </text>
-              {w?.durchfluss != null && (
-                <text x={m.pumpe} y="418" className="wpf-sm">
-                  {f(w.durchfluss)} l/min
+              {werte?.durchfluss != null && (
+                <text x={masse.pumpe} y="418" className="wpf-sm">
+                  {mitNachkomma(werte.durchfluss)} l/min
                 </text>
               )}
-              {w?.pumpeW != null && (
-                <text x={m.pumpe} y="434" className="wpf-xs">
-                  {wt(w.pumpeW)}
+              {werte?.pumpeW != null && (
+                <text x={masse.pumpe} y="434" className="wpf-xs">
+                  {watttext(werte.pumpeW)}
                 </text>
               )}
             </>
@@ -1146,15 +1211,15 @@ export function WpSchema({
       {(sonne || (bau.solar && solarAktiv)) && (
         <g transform={`translate(0 ${dy})`}>
           <circle cx="1012" cy="52" r="14" className="wpf-sun" />
-          {SPRITZ.map((a) => {
-            const t = (a * Math.PI) / 180;
+          {SPRITZ.map((winkel) => {
+            const bogen = (winkel * Math.PI) / 180;
             return (
               <line
-                key={a}
-                x1={1012 + 18 * Math.cos(t)}
-                y1={52 + 18 * Math.sin(t)}
-                x2={1012 + 25 * Math.cos(t)}
-                y2={52 + 25 * Math.sin(t)}
+                key={winkel}
+                x1={1012 + 18 * Math.cos(bogen)}
+                y1={52 + 18 * Math.sin(bogen)}
+                x2={1012 + 25 * Math.cos(bogen)}
+                y2={52 + 25 * Math.sin(bogen)}
                 className="wpf-sunray"
               />
             );
@@ -1165,10 +1230,10 @@ export function WpSchema({
           <path d="M998,64 L828,198" className="wpf-solar" markerEnd="url(#wpf-as)" />
         </g>
       )}
-      {w?.solarW != null && (
+      {werte?.solarW != null && (
         <>
           <text x="980" y={150 + dy + flach} className="wpf-sm" fill="#9a7b00">
-            Solare Gewinne {wt(w.solarW)}
+            Solare Gewinne {watttext(werte.solarW)}
           </text>
           <text x="980" y={166 + dy + flach} className="wpf-xs" fill="#b9a24a">
             Fenster · geschätzt
@@ -1178,22 +1243,22 @@ export function WpSchema({
 
       {/* Der Speicher liegt unter allen Leitungen, damit sie bis an die Wärmetauscher reichen. */}
       {tank && <rect x="1086" y="246" width="100" height="224" rx="14" className="wpf-tank" />}
-      {direkt && <DirektReihe e={direkt} l={l} r={r} y={F} />}
+      {direkt && <DirektReihe extra={direkt} links={raumLinks} rechts={raumRechts} y={bodenOben} />}
       {!ohne && (
         <>
           {/* ============ Heizkreis ============ */}
-          {leitung(`M702,${mitWp ? 247 : 232} V${F} H${fx}`, hausAktiv, c.vl, c.vlOv)}
+          {leitung(`M702,${mitWp ? 247 : 232} V${bodenOben} H${feldX}`, hausAktiv, farben.vl, farben.vlOv)}
           {mitWp && (
             <>
               <circle cx="702" cy="232" r="15" className={`wpf-valve ${fliesst ? "an" : ""}`} />
               <path d={wwModus ? "M687,232 H719" : "M687,232 H702 V249"} className="wpf-valve-core" />
-              <text x="702" y={m.v === "hydro" ? 196 : 210} className="wpf-xs2">
+              <text x="702" y={masse.v === "hydro" ? 196 : 210} className="wpf-xs2">
                 3-Wege-Ventil
               </text>
               <text
-                x={m.v === "hydro" ? 690 : 724}
+                x={masse.v === "hydro" ? 690 : 724}
                 y="268"
-                className={`wpf-sm ${m.v === "hydro" ? "wpf-r" : "wpf-l"}`}
+                className={`wpf-sm ${masse.v === "hydro" ? "wpf-r" : "wpf-l"}`}
                 fill={wwModus ? KALT : WARM}
               >
                 {wwModus ? "→ Warmwasser" : kuehlen ? "→ Kühlen" : "→ Heizen"}
@@ -1206,26 +1271,29 @@ export function WpSchema({
                 x="684"
                 y={trennt ? 340 : 350}
                 width="36"
-                height={trennt ? R - 352 : 84}
+                height={trennt ? raumUnten - 352 : 84}
                 rx="9"
                 className="wpf-tank"
               />
-              <text transform={`translate(706 ${trennt ? (340 + R - 12) / 2 : 392}) rotate(-90)`} className="wpf-xs2">
+              <text
+                transform={`translate(706 ${trennt ? (340 + raumUnten - 12) / 2 : 392}) rotate(-90)`}
+                className="wpf-xs2"
+              >
                 Puffer{puf.liter ? ` ${puf.liter} l` : ""}
               </text>
               {trennt && (
                 <path
-                  d={`M702,${R - 12} V${R}`}
+                  d={`M702,${raumUnten - 12} V${raumUnten}`}
                   className="wpf-pipe"
-                  stroke={fliesst ? c.rl : INAKTIV}
+                  stroke={fliesst ? farben.rl : INAKTIV}
                   style={{ strokeWidth: 6 }}
                 />
               )}
               {trennt && (
                 <path
-                  d={`M720,${F} H${fx}`}
+                  d={`M720,${bodenOben} H${feldX}`}
                   className="wpf-pipe"
-                  stroke={hausAktiv ? c.vl : INAKTIV}
+                  stroke={hausAktiv ? farben.vl : INAKTIV}
                   style={{ strokeWidth: 7 }}
                 />
               )}
@@ -1234,56 +1302,58 @@ export function WpSchema({
           {/* Übergabe an die Räume */}
           {["heizkoerper", "konvektor"].includes(bau.uebergabe ?? "") ? (
             <g>
-              {Array.from({ length: hk }, (_, i) => (
-                <g key={i} transform={`translate(${fx + 4 + i * (fb / hk)} ${F - 16})`}>
+              {Array.from({ length: heizkoerperzahl }, (_, i) => (
+                <g key={i} transform={`translate(${feldX + 4 + i * (feldbreite / heizkoerperzahl)} ${bodenOben - 16})`}>
                   <path
-                    d={`M-4,16 H${fb / hk - 4}`}
+                    d={`M-4,16 H${feldbreite / heizkoerperzahl - 4}`}
                     className="wpf-pipe"
-                    stroke={hausAktiv ? c.vl : INAKTIV}
+                    stroke={hausAktiv ? farben.vl : INAKTIV}
                     style={{ strokeWidth: 5 }}
                   />
-                  <rect width={fb / hk - 12} height="30" rx="4" className="wpf-floor" />
-                  {Array.from({ length: Math.floor((fb / hk - 14) / 9) }, (_, k) => 8 + k * 9).map((x) => (
-                    <line key={x} x1={x} y1="4" x2={x} y2="26" className="wpf-floor-fin" />
-                  ))}
+                  <rect width={feldbreite / heizkoerperzahl - 12} height="30" rx="4" className="wpf-floor" />
+                  {Array.from({ length: Math.floor((feldbreite / heizkoerperzahl - 14) / 9) }, (_, k) => 8 + k * 9).map(
+                    (x) => (
+                      <line key={x} x1={x} y1="4" x2={x} y2="26" className="wpf-floor-fin" />
+                    ),
+                  )}
                 </g>
               ))}
             </g>
           ) : (
             <>
-              <rect x={fx} y={F - 10} width={fb} height="22" rx="5" className="wpf-floor" />
-              {Array.from({ length: Math.floor((fb - 20) / 18) }, (_, i) => fx + 16 + i * 18).map((x) => (
-                <line key={x} x1={x} y1={F - 6} x2={x} y2={F + 8} className="wpf-floor-fin" />
+              <rect x={feldX} y={bodenOben - 10} width={feldbreite} height="22" rx="5" className="wpf-floor" />
+              {Array.from({ length: Math.floor((feldbreite - 20) / 18) }, (_, i) => feldX + 16 + i * 18).map((x) => (
+                <line key={x} x1={x} y1={bodenOben - 6} x2={x} y2={bodenOben + 8} className="wpf-floor-fin" />
               ))}
             </>
           )}
-          <text x={fx + fb / 2} y={liegt ? F - 21 : F + 30} className="wpf-sm">
+          <text x={feldX + feldbreite / 2} y={liegt ? bodenOben - 21 : bodenOben + 30} className="wpf-sm">
             {kreisName}
-            {w?.heizThermW != null || !kb ? ` · ${wt(w?.heizThermW)}` : ""}
+            {werte?.heizThermW != null || !kesselbau ? ` · ${watttext(werte?.heizThermW)}` : ""}
           </text>
 
           {/* ============ Rücklauf ============ */}
           {(() => {
-            const fe = fx + fb;
-            const k = tank ? 948 : fe + 24;
+            const feldEnde = feldX + feldbreite;
+            const kachelX = tank ? 948 : feldEnde + 24;
             const stuetzt = bau.solar && !!bau.solarHeizt && tank;
             // Solarthermie mit Heizungsunterstützung: Der Rücklauf läuft unten durch den Kombispeicher und kommt wärmer
             // wieder heraus.
-            const durch = [`M${fe},${F} H1033 V462 H1088`, `M1094,434 H1048 V${R}`];
-            const hebt = (w?.wwUntenC ?? -99) > (w?.ruecklauf ?? 99) + 1;
+            const durch = [`M${feldEnde},${bodenOben} H1033 V462 H1088`, `M1094,434 H1048 V${raumUnten}`];
+            const hebt = (werte?.wwUntenC ?? -99) > (werte?.ruecklauf ?? 99) + 1;
             return (
               <>
                 {!stuetzt && (
                   <path
-                    d={`M${fe},${F} H${k} V${R}`}
+                    d={`M${feldEnde},${bodenOben} H${kachelX} V${raumUnten}`}
                     className="wpf-pipe"
-                    stroke={hausAktiv ? c.rl : INAKTIV}
+                    stroke={hausAktiv ? farben.rl : INAKTIV}
                     style={{ strokeWidth: hausAktiv ? rohrR : 6 }}
                   />
                 )}
                 {mitWp && (
                   <path
-                    d={`M1100,${wE} H1018 V${R} H948`}
+                    d={`M1100,${wendelEnde} H1018 V${raumUnten} H948`}
                     className="wpf-pipe"
                     stroke={wwAktiv ? KALT : INAKTIV}
                     style={{ strokeWidth: wwAktiv ? rohrR : 6 }}
@@ -1291,27 +1361,31 @@ export function WpSchema({
                 )}
                 {stuetzt && (
                   <>
-                    {leitung(durch[0], hausAktiv, c.rl, c.rlOv, 7)}
-                    {leitung(durch[1], hausAktiv, hebt ? WARM : c.rl, hebt ? "#ffd9b0" : c.rlOv, 7)}
+                    {leitung(durch[0], hausAktiv, farben.rl, farben.rlOv, 7)}
+                    {leitung(durch[1], hausAktiv, hebt ? WARM : farben.rl, hebt ? "#ffd9b0" : farben.rlOv, 7)}
                   </>
                 )}
                 <path
-                  d={`M${stuetzt ? 1048 : k},${R} H${m.rueck} V372`}
+                  d={`M${stuetzt ? 1048 : kachelX},${raumUnten} H${masse.rueck} V372`}
                   className="wpf-pipe"
-                  stroke={imHaus ? c.rl : INAKTIV}
+                  stroke={imHaus ? farben.rl : INAKTIV}
                   style={{ strokeWidth: rohrR }}
                 />
                 {hausAktiv && (
                   <path
-                    d={stuetzt ? `M1048,${R} H${m.rueck} V372` : `M${fe},${F} H${k} V${R} H${m.rueck} V372`}
+                    d={
+                      stuetzt
+                        ? `M1048,${raumUnten} H${masse.rueck} V372`
+                        : `M${feldEnde},${bodenOben} H${kachelX} V${raumUnten} H${masse.rueck} V372`
+                    }
                     className="wpf-flow"
-                    stroke={c.rlOv}
+                    stroke={farben.rlOv}
                     style={{ strokeWidth: engR, ...fluss }}
                   />
                 )}
                 {wwAktiv && mitWp && (
                   <path
-                    d={`M1100,${wE} H1018 V${R} H${m.rueck} V372`}
+                    d={`M1100,${wendelEnde} H1018 V${raumUnten} H${masse.rueck} V372`}
                     className="wpf-flow"
                     stroke="#bcd6f2"
                     style={{ strokeWidth: engR, ...fluss }}
@@ -1319,8 +1393,8 @@ export function WpSchema({
                 )}
                 {liegt && (
                   <>
-                    <rect x="718" y={R - 19} width="106" height="38" rx="13" className="wpf-tank" />
-                    <text x="771" y={R + 5} className="wpf-xs2">
+                    <rect x="718" y={raumUnten - 19} width="106" height="38" rx="13" className="wpf-tank" />
+                    <text x="771" y={raumUnten + 5} className="wpf-xs2">
                       Puffer{puf.liter ? ` ${puf.liter} l` : ""}
                     </text>
                   </>
@@ -1355,21 +1429,21 @@ export function WpSchema({
                 ))}
               </g>
               <text x="1120" y="264" className="wpf-xs wpf-l" fill={bau.wwwp.an ? STROM : undefined}>
-                {bau.wwwp.an == null ? "–" : !bau.wwwp.an ? "aus" : bau.wwwp.w != null ? wt(bau.wwwp.w) : "an"}
+                {bau.wwwp.an == null ? "–" : !bau.wwwp.an ? "aus" : bau.wwwp.w != null ? watttext(bau.wwwp.w) : "an"}
               </text>
             </>
           )}
           {mitWp && (
             <>
               <path
-                d={`M717,232 H1070 V${wA} H1100`}
+                d={`M717,232 H1070 V${wendelAnfang} H1100`}
                 className="wpf-pipe"
                 stroke={wwAktiv ? WARM : INAKTIV}
                 style={{ strokeWidth: 7 }}
               />
               {wwAktiv && (
                 <path
-                  d={`M717,232 H1070 V${wA} H1100`}
+                  d={`M717,232 H1070 V${wendelAnfang} H1100`}
                   className="wpf-flow"
                   stroke="#ffd9b0"
                   style={{ strokeWidth: 3.5, ...fluss }}
@@ -1377,10 +1451,14 @@ export function WpSchema({
                 />
               )}
               {wpT!.typ === "wendel" ? (
-                <path d={wendel(wA, wE, false)} className="wpf-wt" style={{ stroke: wwAktiv ? WARM : "#c6903f" }} />
+                <path
+                  d={wendel(wendelAnfang, wendelEnde, false)}
+                  className="wpf-wt"
+                  style={{ stroke: wwAktiv ? WARM : "#c6903f" }}
+                />
               ) : (
                 <path
-                  d={`M1100,${wA} h14 m-14,${wE - wA} h14`}
+                  d={`M1100,${wendelAnfang} h14 m-14,${wendelEnde - wendelAnfang} h14`}
                   className="wpf-wt"
                   style={{ stroke: wwAktiv ? WARM : "#c6903f", strokeWidth: 5 }}
                 />
@@ -1388,12 +1466,12 @@ export function WpSchema({
               {!(bau.wwwp && wpT!.lage === "oben") && (
                 <text
                   x="1140"
-                  y={wpT!.lage === "ganz" ? wE + 14 : wA - 10}
+                  y={wpT!.lage === "ganz" ? wendelEnde + 14 : wendelAnfang - 10}
                   className="wpf-xs2 wpf-tag-wp"
-                  style={kb ? { fontSize: 11.5 } : undefined}
+                  style={kesselbau ? { fontSize: 11.5 } : undefined}
                 >
                   {NAME_T[wpT!.typ]}
-                  {wo(wpT!)} · {wer}
+                  {ortstext(wpT!)} · {wer}
                 </text>
               )}
             </>
@@ -1401,12 +1479,12 @@ export function WpSchema({
           {solT && (
             <>
               <path
-                d={wendel(sA, sE, true)}
+                d={wendel(solarAnfang, solarEnde, true)}
                 className="wpf-wt"
                 style={{ stroke: solarAktiv ? "#d9542e" : "#c6903f" }}
               />
-              <text x="1136" y={sE + 13} style={{ fontSize: 11.5 }} className="wpf-xs2 wpf-tag-sol">
-                WT{wo(solT)} · Solar
+              <text x="1136" y={solarEnde + 13} style={{ fontSize: 11.5 }} className="wpf-xs2 wpf-tag-sol">
+                WT{ortstext(solT)} · Solar
               </text>
             </>
           )}
@@ -1418,7 +1496,7 @@ export function WpSchema({
                 style={{ stroke: kesselAn ? WARM : "#c6903f" }}
               />
               <text x="1136" y={WENDEL[kesT.lage][1] + 14} className="wpf-xs2">
-                WT{wo(kesT)} · {kb ? "2. Gerät" : "Kessel"}
+                WT{ortstext(kesT)} · {kesselbau ? "2. Gerät" : "Kessel"}
               </text>
             </>
           )}
@@ -1430,11 +1508,11 @@ export function WpSchema({
                 width="8"
                 height="14"
                 rx="1"
-                className={`wpf-heizstab-fl ${b.stabAktiv ? "an" : ""}`}
+                className={`wpf-heizstab-fl ${zustand.stabAktiv ? "an" : ""}`}
               />
               <path
                 d={`M1181,${stabY} H${stabY < 300 ? 1160 : 1136}`}
-                className={`wpf-heizstab ${b.stabAktiv ? "an" : ""}`}
+                className={`wpf-heizstab ${zustand.stabAktiv ? "an" : ""}`}
               />
               {stabY < 300 ? (
                 <text x="1192" y={stabY + 4} className="wpf-xs wpf-l" style={{ fontSize: 11.5 }}>
@@ -1445,14 +1523,14 @@ export function WpSchema({
                   Heizstab
                 </text>
               )}
-              {b.stabAktiv && (
+              {zustand.stabAktiv && (
                 <text
                   x={stabY < 300 ? 1192 : 1150}
                   y={stabY + (stabY < 300 ? 19 : 15)}
                   className={`wpf-xs ${stabY < 300 ? "wpf-l" : ""}`}
                   fill={STROM}
                 >
-                  {wt(w?.heizstabW)}
+                  {watttext(werte?.heizstabW)}
                 </text>
               )}
             </>
@@ -1464,24 +1542,24 @@ export function WpSchema({
             ] as const
           ).map(
             ([k, y]) =>
-              w?.[k] != null && (
+              werte?.[k] != null && (
                 <g key={k}>
                   <circle cx="1092" cy={y} r="4" className="wpf-fuehler" />
                   <text x="1078" y={y + 4} className="wpf-xs wpf-r">
-                    {f(w[k])} °C
+                    {mitNachkomma(werte[k])} °C
                   </text>
                 </g>
               ),
           )}
-          {w?.wwObenC == null && w?.wwIst != null && (
+          {werte?.wwObenC == null && werte?.wwIst != null && (
             <>
               <circle cx="1092" cy="305" r="4" className="wpf-fuehler" />
               <text x="1078" y="309" className="wpf-xs wpf-r">
-                {f(w.wwIst)} °C
+                {mitNachkomma(werte.wwIst)} °C
               </text>
             </>
           )}
-          {w?.wwSpeicherKwh != null && (
+          {werte?.wwSpeicherKwh != null && (
             <>
               <text x="1136" y="490" className="wpf-xs2">
                 Therm. Speicher
@@ -1490,13 +1568,13 @@ export function WpSchema({
               <rect
                 x="1094"
                 y="501"
-                width={Math.max(0, Math.min(84, (w.wwSpeicherKwh / (ww?.vollKwh ?? 12)) * 84))}
+                width={Math.max(0, Math.min(84, (werte.wwSpeicherKwh / (ww?.vollKwh ?? 12)) * 84))}
                 height="16"
                 rx="4"
                 className="wpf-store-fill"
               />
               <text x="1136" y="513" className="wpf-store-val">
-                {f(w.wwSpeicherKwh, 1)} kWh
+                {mitNachkomma(werte.wwSpeicherKwh, 1)} kWh
               </text>
             </>
           )}
@@ -1529,7 +1607,7 @@ export function WpSchema({
             <path d="M1150,288 V340" className="wpf-flow" stroke={WARM} style={{ strokeWidth: 5, ...fluss }} />
           )}
           <text x="1150" y="376" className="wpf-sm">
-            {wwAktiv ? "wird gezapft" : w?.wwIst != null ? `${f(w.wwIst)} °C` : "bereit"}
+            {wwAktiv ? "wird gezapft" : werte?.wwIst != null ? `${mitNachkomma(werte.wwIst)} °C` : "bereit"}
           </text>
         </>
       )}
@@ -1538,22 +1616,22 @@ export function WpSchema({
       {bau.solar &&
         tank &&
         (() => {
-          const a = dach(1092);
-          const e = dach(1172);
+          const dachLinks = dach(1092);
+          const dachRechts = dach(1172);
           const an = solarAktiv;
           return (
             <>
               <path
-                d={`M1096,${a - 10} L1176,${e - 10} L1172,${e} L1092,${a} Z`}
+                d={`M1096,${dachLinks - 10} L1176,${dachRechts - 10} L1172,${dachRechts} L1092,${dachLinks} Z`}
                 className={`wpf-kollektor ${an ? "an" : ""}`}
               />
               {[0.14, 0.31, 0.48, 0.65, 0.82].map((t) => (
                 <line
                   key={t}
                   x1={1096 + 80 * t}
-                  y1={a - 10 + (e - a) * t}
+                  y1={dachLinks - 10 + (dachRechts - dachLinks) * t}
                   x2={1092 + 80 * t}
-                  y2={a + (e - a) * t}
+                  y2={dachLinks + (dachRechts - dachLinks) * t}
                   className="wpf-koll-line"
                 />
               ))}
@@ -1561,7 +1639,7 @@ export function WpSchema({
                 Solarthermie
               </text>
               {leitung(
-                `M1168,${e} V${m.traufe - 6} H1206 V${sA} H1178`,
+                `M1168,${dachRechts} V${masse.traufe - 6} H1206 V${solarAnfang} H1178`,
                 an,
                 WARM,
                 "#ffd0b0",
@@ -1570,13 +1648,22 @@ export function WpSchema({
                 "url(#wpf-aw)",
                 langsam,
               )}
-              {leitung(`M1178,${sE} H1226 V${dach(1226) - 24} H1176`, an, KALT, "#bcd6f2", 6, 3, undefined, langsam)}
+              {leitung(
+                `M1178,${solarEnde} H1226 V${dach(1226) - 24} H1176`,
+                an,
+                KALT,
+                "#bcd6f2",
+                6,
+                3,
+                undefined,
+                langsam,
+              )}
               {pumpe(1226, 360, 12, an, dreht(1.1))}
               <text x="1244" y="352" className="wpf-xs wpf-l">
                 Pumpe
               </text>
               <text x="1244" y="366" className="wpf-xs wpf-l" fill={an ? STROM : undefined}>
-                {an ? wt(w?.solarThermPumpeW) : "aus"}
+                {an ? watttext(werte?.solarThermPumpeW) : "aus"}
               </text>
             </>
           );
@@ -1586,13 +1673,22 @@ export function WpSchema({
       {kessel && (
         <g>
           {kessel.heizung &&
-            leitung(`M${tank ? 908 : 880},${590 + D} V${F + 12}`, kesselAn, WARM, "#ffd9b0", 7, 3.5, undefined, {
-              animation: "wpf-flow 1.6s linear infinite",
-            })}
+            leitung(
+              `M${tank ? 908 : 880},${590 + versatz} V${bodenOben + 12}`,
+              kesselAn,
+              WARM,
+              "#ffd9b0",
+              7,
+              3.5,
+              undefined,
+              {
+                animation: "wpf-flow 1.6s linear infinite",
+              },
+            )}
           {kessel.warmwasser &&
             tank &&
             leitung(
-              `M940,${624 + D} ${kesT ? `H1064 V${WENDEL[kesT.lage][1]} H1100` : "H1064 V460 H1090"}`,
+              `M940,${624 + versatz} ${kesT ? `H1064 V${WENDEL[kesT.lage][1]} H1100` : "H1064 V460 H1090"}`,
               kesselAn,
               WARM,
               "#ffd9b0",
@@ -1601,7 +1697,7 @@ export function WpSchema({
               undefined,
               { animation: "wpf-flow 1.6s linear infinite" },
             )}
-          <g transform={`translate(0 ${D})`}>
+          <g transform={`translate(0 ${versatz})`}>
             <rect x="740" y="590" width="200" height="70" rx="10" className={`wpf-tank ${kesselAn ? "an" : ""}`} />
             {kessel.wp ? (
               <>
@@ -1628,7 +1724,7 @@ export function WpSchema({
               {kessel.label.length > 18 ? `${kessel.label.slice(0, 17)}…` : kessel.label}
             </text>
             <text x="796" y="643" className="wpf-val wpf-l">
-              {kessel.kw == null ? "–" : kesselAn ? `${nf(kessel.kw, 1)} kW` : "aus"}
+              {kessel.kw == null ? "–" : kesselAn ? `${zahlText(kessel.kw, 1)} kW` : "aus"}
             </text>
           </g>
         </g>
@@ -1637,63 +1733,63 @@ export function WpSchema({
       {/* ============ Räume ============ */}
       {raeume.length ? (
         <>
-          <text x={l + 2} y="294" className="wpf-xs2 wpf-l">
+          <text x={raumLinks + 2} y="294" className="wpf-xs2 wpf-l">
             Räume im Mittel
           </text>
-          <text x={l + 2} y="320" className="wpf-mittel">
-            {f(w?.raum)} °C
+          <text x={raumLinks + 2} y="320" className="wpf-mittel">
+            {mitNachkomma(werte?.raum)} °C
           </text>
-          {w?.speicherKwh != null && <Gebaeude x={r - 146} y={287} kwh={w.speicherKwh} />}
-          {raumAuswahl(raeume, raster.gezeigt).drin.map((x, i) => {
-            const bx = l + (i % raster.spalten) * (raster.breite + 5);
-            const by = 332 + Math.floor(i / raster.spalten) * 47;
-            const regel = bau.raumregelung !== "keine" || x.ventil != null;
-            const offen = (x.ventil ?? 0) > 0;
+          {werte?.speicherKwh != null && <Gebaeude x={raumRechts - 146} y={287} kwh={werte.speicherKwh} />}
+          {raumAuswahl(raeume, raster.gezeigt).drin.map((raum, i) => {
+            const kastenX = raumLinks + (i % raster.spalten) * (raster.breite + 5);
+            const kastenY = 332 + Math.floor(i / raster.spalten) * 47;
+            const regel = bau.raumregelung !== "keine" || raum.ventil != null;
+            const offen = (raum.ventil ?? 0) > 0;
             const voll = raster.breite;
             const platz = Math.floor((voll - 8) / 6);
-            const warm = warmAn && (x.ventil == null || offen);
-            const vx1 = bx + voll - (x.ventil == null ? 11 : x.ventil >= 99.5 ? 43 : 38);
-            const vy = by + 29;
+            const warm = warmAn && (raum.ventil == null || offen);
+            const vx1 = kastenX + voll - (raum.ventil == null ? 11 : raum.ventil >= 99.5 ? 43 : 38);
+            const ventilY = kastenY + 29;
             return (
-              <g key={x.id}>
+              <g key={raum.id}>
                 <title>
                   {[
-                    x.name,
-                    x.ist != null ? `${f(x.ist)} °C` : "",
-                    x.soll != null ? `Soll ${f(x.soll)} °C` : "",
-                    x.ventil != null ? `Ventil ${f(x.ventil, 0)} %` : "",
+                    raum.name,
+                    raum.ist != null ? `${mitNachkomma(raum.ist)} °C` : "",
+                    raum.soll != null ? `Soll ${mitNachkomma(raum.soll)} °C` : "",
+                    raum.ventil != null ? `Ventil ${mitNachkomma(raum.ventil, 0)} %` : "",
                   ]
                     .filter(Boolean)
                     .join(" · ")}
                 </title>
                 <rect
-                  x={bx}
-                  y={by}
+                  x={kastenX}
+                  y={kastenY}
                   width={voll}
                   height="42"
                   rx="6"
                   className={`wpf-zimmer ${warm ? (umkehr ? "kalt" : "warm") : ""}`}
                 />
-                <text x={bx + 6} y={by + 14} className="wpf-zname">
-                  {x.name.length > platz ? `${x.name.slice(0, platz - 1)}…` : x.name}
+                <text x={kastenX + 6} y={kastenY + 14} className="wpf-zname">
+                  {raum.name.length > platz ? `${raum.name.slice(0, platz - 1)}…` : raum.name}
                 </text>
-                <text x={bx + 6} y={by + 33} className="wpf-zwert">
-                  {f(x.ist)}°
+                <text x={kastenX + 6} y={kastenY + 33} className="wpf-zwert">
+                  {mitNachkomma(raum.ist)}°
                 </text>
                 {regel ? (
                   <>
-                    <path d={ventil(vx1, vy, 0.5)} className={`wpf-stell ${offen ? "auf" : ""}`} />
-                    <path d={`M${vx1},${vy} v-7 m-4,0 h8`} className="wpf-stell-kopf" />
-                    {x.ventil != null && (
-                      <text x={bx + voll - 4} y={by + 33} className="wpf-zklein wpf-r">
-                        {f(x.ventil, 0)} %
+                    <path d={ventil(vx1, ventilY, 0.5)} className={`wpf-stell ${offen ? "auf" : ""}`} />
+                    <path d={`M${vx1},${ventilY} v-7 m-4,0 h8`} className="wpf-stell-kopf" />
+                    {raum.ventil != null && (
+                      <text x={kastenX + voll - 4} y={kastenY + 33} className="wpf-zklein wpf-r">
+                        {mitNachkomma(raum.ventil, 0)} %
                       </text>
                     )}
                   </>
                 ) : (
-                  x.soll != null && (
-                    <text x={bx + voll - 4} y={by + 33} className="wpf-zklein wpf-r">
-                      Soll {f(x.soll, x.soll % 1 ? 1 : 0)}
+                  raum.soll != null && (
+                    <text x={kastenX + voll - 4} y={kastenY + 33} className="wpf-zklein wpf-r">
+                      Soll {mitNachkomma(raum.soll, raum.soll % 1 ? 1 : 0)}
                     </text>
                   )
                 )}
@@ -1701,48 +1797,48 @@ export function WpSchema({
             );
           })}
           {raeume.length > raster.gezeigt && (
-            <text x={mitte} y={F - (liegt ? 36 : 20)} className="wpf-xs">
+            <text x={mitte} y={bodenOben - (liegt ? 36 : 20)} className="wpf-xs">
               und {raeume.length - raster.gezeigt} weitere
             </text>
           )}
         </>
-      ) : w?.raum == null ? null : (
+      ) : werte?.raum == null ? null : (
         <>
           <text x={mitte} y="300" className="wpf-room-lbl">
-            {w.raumAus === "raeume" ? "Mittel der Räume" : "Raum (Mittel der Sensoren)"}
+            {werte.raumAus === "raeume" ? "Mittel der Räume" : "Raum (Mittel der Sensoren)"}
           </text>
           <text x={mitte} y="338" className="wpf-room">
-            {f(w.raum)} °C
+            {mitNachkomma(werte.raum)} °C
           </text>
-          {w.raumAnzahl ? (
+          {werte.raumAnzahl ? (
             <text x={mitte} y="356" className="wpf-xs">
-              Mittel aus {w.raumAnzahl}{" "}
-              {w.raumAus === "raeume"
-                ? w.raumAnzahl === 1
+              Mittel aus {werte.raumAnzahl}{" "}
+              {werte.raumAus === "raeume"
+                ? werte.raumAnzahl === 1
                   ? "Raum"
                   : "Räumen"
-                : w.raumAnzahl === 1
+                : werte.raumAnzahl === 1
                   ? "Sensor"
                   : "Sensoren"}
             </text>
           ) : null}
-          {w.speicherKwh != null && <Gebaeude x={mitte - 75} y={377} kwh={w.speicherKwh} />}
+          {werte.speicherKwh != null && <Gebaeude x={mitte - 75} y={377} kwh={werte.speicherKwh} />}
         </>
       )}
 
       {/* ============ Wärmeverluste über das Dach ============ */}
-      {w?.verlustW != null && (
-        <g transform={`translate(${vx - 748} ${dy - (holzkamin ? 110 * steil : 0)})`}>
+      {werte?.verlustW != null && (
+        <g transform={`translate(${ventilX - 748} ${dy - (holzkamin ? 110 * steil : 0)})`}>
           <path d="M748,140 L720,100" className="wpf-verlust" markerEnd="url(#wpf-av)" />
           <text x="676" y="100" className="wpf-sm" fill={VERL}>
             Verluste
           </text>
           <text x="676" y="116" className="wpf-val" fill={VERL}>
-            {wt(w.verlustW)}
+            {watttext(werte.verlustW)}
           </text>
-          {w.uaWperK != null && (
+          {werte.uaWperK != null && (
             <text x="676" y="131" className="wpf-xs">
-              UA {w.uaWperK} W/K
+              UA {werte.uaWperK} W/K
             </text>
           )}
         </g>
@@ -1767,7 +1863,7 @@ const Gebaeude = ({ x, y, kwh }: { x: number; y: number; kwh: number }) => (
       className="wpf-store-fill"
     />
     <text x={x + 73} y={y + 30} className="wpf-store-val">
-      {f(kwh, 0)} kWh · geschätzt
+      {mitNachkomma(kwh, 0)} kWh · geschätzt
     </text>
   </g>
 );

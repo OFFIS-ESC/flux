@@ -211,33 +211,33 @@ const REGELN: Regel[] = [
 ];
 
 // Technische Meldung in einen verständlichen Satz mit einem Rat übersetzen.
-export function erklaere(e: unknown, h: Herkunft = {}): Erklaerung {
-  const c = (e as any)?.cause;
-  const grund = c?.errors?.[0]?.message || c?.message || c?.code;
-  const kurz = e instanceof Error ? e.message : String(e ?? "");
-  const m = grund && !kurz.includes(grund) ? `${kurz} (${grund})` : kurz;
-  if (!m.trim()) return { text: "Ein unbekannter Fehler ist aufgetreten." };
+export function erklaere(ursprung: unknown, herkunft: Herkunft = {}): Erklaerung {
+  const ursache = (ursprung as any)?.cause;
+  const grund = ursache?.errors?.[0]?.message || ursache?.message || ursache?.code;
+  const kurz = ursprung instanceof Error ? ursprung.message : String(ursprung ?? "");
+  const meldung = grund && !kurz.includes(grund) ? `${kurz} (${grund})` : kurz;
+  if (!meldung.trim()) return { text: "Ein unbekannter Fehler ist aufgetreten." };
   const ort =
-    wirt(h.url) ||
-    /\b(\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?)\b/.exec(m)?.[1] ||
-    /(?:ENOTFOUND|EAI_AGAIN) ([\w.-]+)/.exec(m)?.[1] ||
+    wirt(herkunft.url) ||
+    /\b(\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?)\b/.exec(meldung)?.[1] ||
+    /(?:ENOTFOUND|EAI_AGAIN) ([\w.-]+)/.exec(meldung)?.[1] ||
     "";
 
-  for (const [rx, text, tun] of REGELN) {
-    const t = rx.exec(m);
-    if (!t) continue;
+  for (const [muster, text, tun] of REGELN) {
+    const treffer = muster.exec(meldung);
+    if (!treffer) continue;
     const setze = (s: string) =>
       s
-        .replace(/\$(\d)/g, (_, n) => t[Number(n)] ?? "")
+        .replace(/\$(\d)/g, (_, n) => treffer[Number(n)] ?? "")
         .replace("$Ort", ort ? `Unter ${ort}` : "Vom Gerät")
         .replace("$wirt", ort ? `„${ort}“` : "in der Adresse")
         .replace("Vom Gerät läuft ein Gerät", "Das Gerät ist da")
         .replace("Vom Gerät antwortet niemand, das Gerät", "Das Gerät");
 
-    return { text: setze(text), ...(tun ? { tun: setze(tun) } : {}), technisch: m };
+    return { text: setze(text), ...(tun ? { tun: setze(tun) } : {}), technisch: meldung };
   }
 
-  return { text: /[.!?]$/.test(m) ? m : `${m}.` };
+  return { text: /[.!?]$/.test(meldung) ? meldung : `${meldung}.` };
 }
 
 // Erklärung samt Originalmeldung in einer Zeile, für Protokoll und Störungen.

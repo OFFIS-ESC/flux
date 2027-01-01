@@ -4,7 +4,7 @@
 // Diagramm: Arbeitszahl (COP) je Tag über der Außentemperatur.
 
 import { useEffect, useMemo, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { Karte, Legende, useAusblenden } from "./ui/Bausteine";
 import { Gleichung, StreuDiagramm, regression } from "./ui/Diagramm";
@@ -53,7 +53,7 @@ export function CopScatter({ frage = "" }: { frage?: string }) {
     [heiz, ww],
   );
 
-  const da = reihen.filter((r) => !aus.has(r.id) && r.daten.length > 0);
+  const sichtbare = reihen.filter((r) => !aus.has(r.id) && r.daten.length > 0);
 
   return (
     <Karte
@@ -79,20 +79,20 @@ export function CopScatter({ frage = "" }: { frage?: string }) {
           beschreibung="COP über der Außentemperatur, ein Punkt je Tag"
           xName="Außentemperatur"
           xEinheit="°C"
-          reihen={da.map((r) => ({
-            id: r.id,
-            label: r.label,
-            farbe: r.farbe,
-            gerade: r.reg,
-            punkte: r.daten.map((p) => ({
-              x: p.temp,
-              y: p.cop,
-              titel: datum(p.datum),
+          reihen={sichtbare.map((reihe) => ({
+            id: reihe.id,
+            label: reihe.label,
+            farbe: reihe.farbe,
+            gerade: reihe.reg,
+            punkte: reihe.daten.map((punkt) => ({
+              x: punkt.temp,
+              y: punkt.cop,
+              titel: datum(punkt.datum),
               zeilen: [
-                { label: r.label, wert: `COP ${nf(p.cop, 2)}` },
-                { label: "Außen", wert: `${nf(p.temp, 1)} °C` },
-                { label: "Strom", wert: `${nf(p.strom, 2)} kWh` },
-                { label: "Wärme", wert: `${nf(p.waerme, 2)} kWh` },
+                { label: reihe.label, wert: `COP ${zahlText(punkt.cop, 2)}` },
+                { label: "Außen", wert: `${zahlText(punkt.temp, 1)} °C` },
+                { label: "Strom", wert: `${zahlText(punkt.strom, 2)} kWh` },
+                { label: "Wärme", wert: `${zahlText(punkt.waerme, 2)} kWh` },
               ],
             })),
           }))}
@@ -103,7 +103,7 @@ export function CopScatter({ frage = "" }: { frage?: string }) {
         onToggle={toggle}
         eintraege={reihen.map((r) => ({ id: r.id, label: r.label, farbe: r.farbe, wert: `${r.daten.length} Tage` }))}
       />
-      {da.map((r) => (
+      {sichtbare.map((r) => (
         <Gleichung key={r.id} name={r.label} farbe={r.farbe} reg={r.reg} />
       ))}
     </Karte>

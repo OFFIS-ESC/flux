@@ -279,17 +279,17 @@ export function publishExtHems(sink: Sink, inp: ExtHemsInputs, onLog?: (msg: str
   const formeln = sink.extHemsFormeln ?? [];
   const threshold = sink.extHemsChangeThreshold ?? 1;
 
-  for (const t of sink.extHemsTopics) {
-    if (!t.topic || !t.groessen || t.groessen.length === 0) continue;
+  for (const topic of sink.extHemsTopics) {
+    if (!topic.topic || !topic.groessen || topic.groessen.length === 0) continue;
     // JSON-Objekt aus den zugeordneten Größen bauen (immer Objekt, auch bei einer).
     const payloadObj: Record<string, number> = {};
-    for (const gid of t.groessen) {
+    for (const gid of topic.groessen) {
       const v = groesseWert(gid, inp, formeln);
       if (v != null) payloadObj[gid] = Math.round(v * 1000) / 1000;
     }
     if (Object.keys(payloadObj).length === 0) continue;
 
-    const key = `${sink.id}::${t.topic}`;
+    const key = `${sink.id}::${topic.topic}`;
 
     // Home-Assistant-Discovery: je Größe einmalig (bzw. bei Config-Änderung) ein
     // Discovery-Config-Topic publizieren, retained. HA legt daraus Sensoren an, die
@@ -299,10 +299,10 @@ export function publishExtHems(sink: Sink, inp: ExtHemsInputs, onLog?: (msg: str
       const nodeId = `flux_${sink.id}`.replace(/[^a-zA-Z0-9_]/g, "_");
       const discKey = `${key}::hadisc`;
       // Nur neu senden, wenn sich die Größen-Menge/Topic geändert hat.
-      const discSig = JSON.stringify({ topic: t.topic, groessen: t.groessen, prefix });
+      const discSig = JSON.stringify({ topic: topic.topic, groessen: topic.groessen, prefix });
       if (haDiscoverySig.get(discKey) !== discSig) {
         haDiscoverySig.set(discKey, discSig);
-        for (const gid of t.groessen) {
+        for (const gid of topic.groessen) {
           const meta = groesseMeta(gid, formeln);
           if (!meta) continue;
           const objectId = gid.replace(/[^a-zA-Z0-9_]/g, "_");
@@ -310,14 +310,14 @@ export function publishExtHems(sink: Sink, inp: ExtHemsInputs, onLog?: (msg: str
           const config: Record<string, unknown> = {
             name: meta.name,
             unique_id: `${nodeId}_${objectId}`,
-            state_topic: t.topic,
+            state_topic: topic.topic,
             value_template: `{{ value_json.${gid} }}`,
             device: { identifiers: [nodeId], name: sink.name || "FLUX", manufacturer: "FLUX", model: "HEMS" },
           };
 
           if (meta.einheit) config.unit_of_measurement = meta.einheit;
-          const dc = haDeviceClass(meta.einheit);
-          if (dc) config.device_class = dc;
+          const geraeteklasse = haDeviceClass(meta.einheit);
+          if (geraeteklasse) config.device_class = geraeteklasse;
           config.state_class = "measurement";
           publishExtHemsMqtt(brokerCfg, configTopic, JSON.stringify(config), true, onLog);
         }
@@ -330,7 +330,7 @@ export function publishExtHems(sink: Sink, inp: ExtHemsInputs, onLog?: (msg: str
 
     // Zeitstempel ergänzen (hilft dem Empfänger, Aktualität zu prüfen).
     const payload = JSON.stringify({ ...payloadObj, ts: new Date().toISOString() });
-    publishExtHemsMqtt(brokerCfg, t.topic, payload, t.retain !== false, onLog);
+    publishExtHemsMqtt(brokerCfg, topic.topic, payload, topic.retain !== false, onLog);
   }
 }
 
@@ -359,11 +359,11 @@ export function beschreibungFuerSenke(sink: Sink): string {
   zeilen.push("Es wird nur bei Wertänderung gesendet; jedes JSON enthält zusätzlich das");
   zeilen.push('Feld "ts" (ISO-8601-Zeitstempel des Sendezeitpunkts).');
   zeilen.push("");
-  for (const t of sink.extHemsTopics ?? []) {
-    if (!t.topic || !t.groessen?.length) continue;
-    zeilen.push(`Topic: ${t.topic}`);
+  for (const topic of sink.extHemsTopics ?? []) {
+    if (!topic.topic || !topic.groessen?.length) continue;
+    zeilen.push(`Topic: ${topic.topic}`);
     zeilen.push("  JSON-Felder:");
-    for (const gid of t.groessen) {
+    for (const gid of topic.groessen) {
       const m = groesseMeta(gid, formeln);
       if (!m) continue;
       zeilen.push(`   - "${gid}" (${m.einheit}): ${m.name}. ${m.beschreibung}`);

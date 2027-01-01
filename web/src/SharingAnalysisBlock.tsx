@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { MonthNav, monatText } from "./MonthNav";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Karte, Kennzahl, Kennzahlen, Legende, Umschalter } from "./ui/Bausteine";
 import { BalkenDiagramm, MONATE_KURZ } from "./ui/Diagramm";
 import { isoLokal } from "./ui/zeitraum";
@@ -29,13 +29,13 @@ type Gran = "tag" | "monat" | "jahr";
 const MIT = "#4d9a68",
   OHNE = "#8d9994";
 
-const eur = (v: number) => `${nf(v, 2)} €`;
+const eur = (v: number) => `${zahlText(v, 2)} €`;
 
 export function SharingAnalysisBlock() {
   const [rows, setRows] = useState<AnalyseTag[] | null>(null);
   const [gran, setGran] = useState<Gran>("monat");
   const heute = isoLokal();
-  const [ym, setYm] = useState(heute.slice(0, 7));
+  const [monat, setMonat] = useState(heute.slice(0, 7));
   useEffect(() => {
     fetch("api/sharing/analysis")
       .then((r) => (r.ok ? r.json() : []))
@@ -44,21 +44,25 @@ export function SharingAnalysisBlock() {
   }, []);
 
   const gruppen = useMemo(() => {
-    const m = new Map<string, { key: string; geteilt: number; kwh: number; ohne: number; mit: number; plus: number }>();
-    for (const r of rows ?? []) {
-      if (gran === "tag" && r.date.slice(0, 7) !== ym) continue;
-      const key = gran === "tag" ? r.date : gran === "monat" ? r.date.slice(0, 7) : r.date.slice(0, 4);
-      const g = m.get(key) ?? { key, geteilt: 0, kwh: 0, ohne: 0, mit: 0, plus: 0 };
-      g.geteilt += r.geteiltKwh;
-      g.kwh += r.ueberschussKwh;
-      g.ohne += r.erloesOhneSharing;
-      g.mit += r.erloesMitSharing;
-      g.plus += r.vorteil;
-      m.set(key, g);
+    const gruppen = new Map<
+      string,
+      { key: string; geteilt: number; kwh: number; ohne: number; mit: number; plus: number }
+    >();
+    for (const analyseTag of rows ?? []) {
+      if (gran === "tag" && analyseTag.date.slice(0, 7) !== monat) continue;
+      const key =
+        gran === "tag" ? analyseTag.date : gran === "monat" ? analyseTag.date.slice(0, 7) : analyseTag.date.slice(0, 4);
+      const gruppe = gruppen.get(key) ?? { key, geteilt: 0, kwh: 0, ohne: 0, mit: 0, plus: 0 };
+      gruppe.geteilt += analyseTag.geteiltKwh;
+      gruppe.kwh += analyseTag.ueberschussKwh;
+      gruppe.ohne += analyseTag.erloesOhneSharing;
+      gruppe.mit += analyseTag.erloesMitSharing;
+      gruppe.plus += analyseTag.vorteil;
+      gruppen.set(key, gruppe);
     }
 
-    return [...m.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
-  }, [rows, gran, ym]);
+    return [...gruppen.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
+  }, [rows, gran, monat]);
 
   const plus = (pre: string) => (rows ?? []).filter((r) => r.date.startsWith(pre)).reduce((a, r) => a + r.vorteil, 0);
   const ohne = (rows ?? []).reduce((a, r) => a + r.erloesOhneSharing, 0);
@@ -68,7 +72,7 @@ export function SharingAnalysisBlock() {
   const kurz = (k: string) =>
     k.length === 10 ? `${Number(k.slice(8))}.` : k.length === 7 ? MONATE_KURZ[Number(k.slice(5)) - 1] : k;
   const letzte = rows?.[rows.length - 1];
-  const wg = letzte?.speicherWirkungsgrad;
+  const wirkungsgrad = letzte?.speicherWirkungsgrad;
   const jede = Math.max(1, Math.ceil(gruppen.length / 6));
 
   return (
@@ -86,7 +90,7 @@ export function SharingAnalysisBlock() {
             wert={gran}
             onChange={setGran}
           />
-          {gran === "tag" && <MonthNav value={ym} onChange={setYm} />}
+          {gran === "tag" && <MonthNav value={monat} onChange={setMonat} />}
         </span>
       }
       info={
@@ -94,10 +98,10 @@ export function SharingAnalysisBlock() {
           Verglichen wird deine gesamte Netzeinspeisung: einmal komplett mit der normalen Einspeisevergütung und einmal
           mit Energy Sharing, wobei der gelieferte Teil zum vereinbarten Preis zählt. Der Unterschied ist dein
           Mehrerlös.
-          {wg != null &&
+          {wirkungsgrad != null &&
             " Bei Lieferungen aus dem Speicher sind dessen Verluste abgezogen, gerechnet mit " +
               (letzte?.speicherWirkungsgradGemessen ? "dem gemessenen" : "einem angenommenen") +
-              ` Wirkungsgrad von ${nf(wg * 100, 0)} %.`}
+              ` Wirkungsgrad von ${zahlText(wirkungsgrad * 100, 0)} %.`}
         </p>
       }
     >
@@ -108,22 +112,22 @@ export function SharingAnalysisBlock() {
       ) : (
         <>
           <Kennzahlen>
-            <Kennzahl label="Mehrerlös heute" wert={nf(plus(heute), 2)} einheit="€" />
-            <Kennzahl label="Dieser Monat" wert={nf(plus(heute.slice(0, 7)), 2)} einheit="€" />
-            <Kennzahl label="Dieses Jahr" wert={nf(plus(heute.slice(0, 4)), 2)} einheit="€" />
+            <Kennzahl label="Mehrerlös heute" wert={zahlText(plus(heute), 2)} einheit="€" />
+            <Kennzahl label="Dieser Monat" wert={zahlText(plus(heute.slice(0, 7)), 2)} einheit="€" />
+            <Kennzahl label="Dieses Jahr" wert={zahlText(plus(heute.slice(0, 4)), 2)} einheit="€" />
             <Kennzahl
               label="Insgesamt"
-              wert={nf(mit - ohne, 2)}
+              wert={zahlText(mit - ohne, 2)}
               einheit="€"
               neben={
                 ohne > 0
-                  ? `${mit >= ohne ? "+" : ""}${nf(((mit - ohne) / ohne) * 100, 1)} %, ${eur(mit)} statt ${eur(ohne)}`
+                  ? `${mit >= ohne ? "+" : ""}${zahlText(((mit - ohne) / ohne) * 100, 1)} %, ${eur(mit)} statt ${eur(ohne)}`
                   : undefined
               }
             />
           </Kennzahlen>
           {gruppen.length === 0 ? (
-            <div className="ui-leer">Für {monatText(ym)} liegen keine Daten vor.</div>
+            <div className="ui-leer">Für {monatText(monat)} liegen keine Daten vor.</div>
           ) : (
             <>
               <div style={{ marginTop: 10 }}>
@@ -134,7 +138,7 @@ export function SharingAnalysisBlock() {
                   anzahl={gruppen.length}
                   xMitte
                   einheit="€"
-                  nk={2}
+                  nachkommastellen={2}
                   titel={(i) => name(gruppen[i].key)}
                   xTicks={gruppen.map((g, i) => ({ i, l: kurz(g.key) })).filter((_, i) => i % jede === 0)}
                   extra={(i) => [{ label: "Mehrerlös", wert: eur(gruppen[i].plus) }]}
@@ -166,16 +170,16 @@ export function SharingAnalysisBlock() {
                     </tr>
                   </thead>
                   <tbody>
-                    {gruppen.map((g) => (
-                      <tr key={g.key}>
-                        <th scope="row">{name(g.key)}</th>
-                        <td className={g.plus > 0.004 ? "ui-gut" : g.plus < -0.004 ? "ui-schlecht" : ""}>
-                          {eur(g.plus)}
+                    {gruppen.map((gruppe) => (
+                      <tr key={gruppe.key}>
+                        <th scope="row">{name(gruppe.key)}</th>
+                        <td className={gruppe.plus > 0.004 ? "ui-gut" : gruppe.plus < -0.004 ? "ui-schlecht" : ""}>
+                          {eur(gruppe.plus)}
                         </td>
-                        <td>{eur(g.mit)}</td>
-                        <td>{eur(g.ohne)}</td>
-                        <td>{nf(g.geteilt, 1)} kWh</td>
-                        <td>{nf(g.kwh, 1)} kWh</td>
+                        <td>{eur(gruppe.mit)}</td>
+                        <td>{eur(gruppe.ohne)}</td>
+                        <td>{zahlText(gruppe.geteilt, 1)} kWh</td>
+                        <td>{zahlText(gruppe.kwh, 1)} kWh</td>
                       </tr>
                     ))}
                   </tbody>

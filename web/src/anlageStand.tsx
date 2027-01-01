@@ -32,7 +32,7 @@ export interface AnlageStand {
 
 // Modell laden, ändern und speichern. Jede Änderung wird sofort geschickt.
 export function useAnlage(): AnlageStand {
-  const [a, setA] = useState<Anlage | null>(null);
+  const [anlage, setAnlage] = useState<Anlage | null>(null);
   const [rest, setRest] = useState<{
     gespeichert: boolean;
     neu: Vorschlag[];
@@ -51,7 +51,7 @@ export function useAnlage(): AnlageStand {
       const j = await r.json();
       if (!r.ok || !j.ok) throw 0;
       jetzt.current = j.anlage;
-      setA(j.anlage);
+      setAnlage(j.anlage);
       setRest({ gespeichert: j.gespeichert, neu: j.neu, quellen: j.quellen, pvOhne: j.pvOhne ?? [] });
       setFehler(false);
     } catch {
@@ -60,31 +60,37 @@ export function useAnlage(): AnlageStand {
   }, []);
 
   // Nacheinander senden, damit nie ein älterer Stand einen neueren überholt.
-  const schicke = useCallback((n: Anlage) => {
-    const p = kette.current.then(() => sende("api/anlage", { anlage: n }));
-    kette.current = p.catch(() => {});
-    return p.then((r: any) => {
-      if (jetzt.current === n) setStatus(r.ok ? "gespeichert" : "fehler");
-      if (r.ok) setRest({ gespeichert: true, neu: r.neu ?? [], quellen: r.quellen ?? [], pvOhne: r.pvOhne ?? [] });
+  const schicke = useCallback((neueAnlage: Anlage) => {
+    const speicherung = kette.current.then(() => sende("api/anlage", { anlage: neueAnlage }));
+    kette.current = speicherung.catch(() => {});
+    return speicherung.then((ergebnis: any) => {
+      if (jetzt.current === neueAnlage) setStatus(ergebnis.ok ? "gespeichert" : "fehler");
+      if (ergebnis.ok)
+        setRest({
+          gespeichert: true,
+          neu: ergebnis.neu ?? [],
+          quellen: ergebnis.quellen ?? [],
+          pvOhne: ergebnis.pvOhne ?? [],
+        });
       // Hat eine PV-Anlage gerade ihre Quelle bekommen, kennt der Server ihre Modulstränge schon.
-      if (r.ok && jetzt.current === n && r.anlage) {
-        const da = new Map((r.anlage as Anlage).teile.map((t) => [t.id, t]));
-        const m: Anlage = {
-          ...n,
-          teile: n.teile.map((t) =>
-            t.art === "pv" && !t.straenge && da.get(t.id)?.straenge
-              ? { ...t, straenge: da.get(t.id)!.straenge, werte: da.get(t.id)!.werte }
+      if (ergebnis.ok && jetzt.current === neueAnlage && ergebnis.anlage) {
+        const vorhanden = new Map((ergebnis.anlage as Anlage).teile.map((t) => [t.id, t]));
+        const bereinigt: Anlage = {
+          ...neueAnlage,
+          teile: neueAnlage.teile.map((t) =>
+            t.art === "pv" && !t.straenge && vorhanden.get(t.id)?.straenge
+              ? { ...t, straenge: vorhanden.get(t.id)!.straenge, werte: vorhanden.get(t.id)!.werte }
               : t,
           ),
         };
 
-        if (JSON.stringify(m) !== JSON.stringify(n)) {
-          jetzt.current = m;
-          setA(m);
+        if (JSON.stringify(bereinigt) !== JSON.stringify(neueAnlage)) {
+          jetzt.current = bereinigt;
+          setAnlage(bereinigt);
         }
       }
 
-      return r as { ok: boolean; error?: string };
+      return ergebnis as { ok: boolean; error?: string };
     });
   }, []);
 
@@ -100,7 +106,7 @@ export function useAnlage(): AnlageStand {
       const n0 = f(jetzt.current ?? leereAnlage());
       const n = n0.bestaetigt && pruefe(n0).some((b) => b.art === "fehler") ? { ...n0, bestaetigt: false } : n0;
       jetzt.current = n;
-      setA(n);
+      setAnlage(n);
       setStatus("speichert");
       clearTimeout(uhr.current);
       uhr.current = setTimeout(sofort, 600);
@@ -109,7 +115,7 @@ export function useAnlage(): AnlageStand {
   );
 
   const bestaetige = useCallback(async () => {
-    const n: Anlage = {
+    const bestaetigte: Anlage = {
       ...jetzt.current!,
       bestaetigt: true,
       teile: jetzt.current!.teile.map(({ abgeleitet: _a, ...t }) => t),
@@ -117,14 +123,14 @@ export function useAnlage(): AnlageStand {
 
     clearTimeout(uhr.current);
     uhr.current = undefined;
-    const r = await schicke(n);
-    if (r.ok) {
-      jetzt.current = n;
-      setA(n);
+    const antwort = await schicke(bestaetigte);
+    if (antwort.ok) {
+      jetzt.current = bestaetigte;
+      setAnlage(bestaetigte);
       setStatus("gespeichert");
     }
 
-    return r;
+    return antwort;
   }, [schicke]);
 
   useEffect(() => {
@@ -136,7 +142,7 @@ export function useAnlage(): AnlageStand {
     };
   }, [lade, sofort]);
 
-  return { a, ...rest, fehler, status, setze, bestaetige, lade };
+  return { a: anlage, ...rest, fehler, status, setze, bestaetige, lade };
 }
 
 // Neue Installationen erfassen erst die Anlage, dann die Quellen. Wer schon Quellen hat, wird nicht aufgehalten.
@@ -170,16 +176,16 @@ export function AnlageHinweis() {
   useEffect(() => {
     fetch("api/anlage")
       .then((r) => r.json())
-      .then((j) => {
-        if (!j.ok || !j.quellen.length) return;
-        if (!j.gespeichert) {
+      .then((daten) => {
+        if (!daten.ok || !daten.quellen.length) return;
+        if (!daten.gespeichert) {
           setText(
             "FLUX hat aus deinen Quellen abgeleitet, was in deinem Haus steht. Bitte prüfe den Entwurf und ergänze, was fehlt.",
           );
-        } else if (!j.anlage.bestaetigt) {
+        } else if (!daten.anlage.bestaetigt) {
           setText("Deine Anlage ist noch nicht bestätigt.");
         } else {
-          const n = j.neu.filter((x: Vorschlag) => !x.inaktiv).length;
+          const n = daten.neu.filter((x: Vorschlag) => !x.inaktiv).length;
           if (n) {
             setText(`${n === 1 ? "Eine Quelle ist" : `${n} Quellen sind`} noch keinem Gerät deiner Anlage zugeordnet.`);
           }

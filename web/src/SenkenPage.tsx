@@ -4,7 +4,7 @@
 // Seite „Senken“: Geräte und Dienste, die Werte oder Befehle von FLUX bekommen.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { ExtHemsConfig, type ExtHemsSink } from "./ExtHemsConfig";
 import { SystemSenken } from "./systeme/SystemSenken";
 import { SenkenVerbund } from "./SenkenVerbund";
@@ -91,34 +91,37 @@ const ZAEHLER: Array<[Zaehler, string]> = [
 ];
 
 const istCt = (s: Senke) => s.emulatedMeter === "ct002" || s.emulatedMeter === "ct003";
-const w = (v: number) => `${nf(v, 0)} W`;
+const watt = (v: number) => `${zahlText(v, 0)} W`;
 // Diese drei Zustände schalten Regeln und Schalter sofort im Server. Beim
 // Speichern gilt deshalb immer der aktuelle Stand, nicht der des Entwurfs.
 const SOFORT = ["ctFadeout", "ctNoAcCharge", "ctNoAcDischarge"] as const;
 
-function Anmeldung({ s, onMac }: { s: Senke; onMac: (mac?: string) => void }) {
+function Anmeldung({ senke, onMac }: { senke: Senke; onMac: (mac?: string) => void }) {
   const [mail, setMail] = useState("");
-  const [pw, setPw] = useState("");
+  const [passwort, setPasswort] = useState("");
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rueckmeldung, setRueckmeldung] = useState<{ ok: boolean; text: string } | null>(null);
   const los = async () => {
     setBusy(true);
-    setM(null);
-    const r = (await sende("api/sinks/register-ct", {
+    setRueckmeldung(null);
+    const ergebnis = (await sende("api/sinks/register-ct", {
       mailbox: mail.trim(),
-      password: pw,
-      deviceType: s.emulatedMeter,
-      sinkId: s.id,
+      password: passwort,
+      deviceType: senke.emulatedMeter,
+      sinkId: senke.id,
     })) as any;
 
-    setM({
-      ok: !!r.ok,
-      text: r.message || r.error || (r.ok ? "Der Zähler ist angemeldet." : "Die Anmeldung ist fehlgeschlagen."),
+    setRueckmeldung({
+      ok: !!ergebnis.ok,
+      text:
+        ergebnis.message ||
+        ergebnis.error ||
+        (ergebnis.ok ? "Der Zähler ist angemeldet." : "Die Anmeldung ist fehlgeschlagen."),
     });
-    if (r.ok) {
+    if (ergebnis.ok) {
       setMail("");
-      setPw("");
-      onMac(r.ctMac);
+      setPasswort("");
+      onMac(ergebnis.ctMac);
     }
 
     setBusy(false);
@@ -134,44 +137,45 @@ function Anmeldung({ s, onMac }: { s: Senke; onMac: (mac?: string) => void }) {
       </p>
       <Formular>
         <TextFeld label="E-Mail bei Marstek" wert={mail} onChange={setMail} />
-        <GeheimFeld label="Passwort bei Marstek" wert={pw} onChange={setPw} />
+        <GeheimFeld label="Passwort bei Marstek" wert={passwort} onChange={setPasswort} />
       </Formular>
       <button
         type="button"
         className="ui-btn"
         style={{ marginTop: 8 }}
-        disabled={busy || !mail.trim() || !pw}
+        disabled={busy || !mail.trim() || !passwort}
         onClick={los}
       >
         {busy ? "Wird angemeldet …" : "Anmelden"}
       </button>
-      {m && <Hinweisbox art={m.ok ? "hinweis" : "fehler"}>{m.text}</Hinweisbox>}
+      {rueckmeldung && <Hinweisbox art={rueckmeldung.ok ? "hinweis" : "fehler"}>{rueckmeldung.text}</Hinweisbox>}
     </details>
   );
 }
 
 function Formel({
-  s,
+  senke,
   set,
   variablen,
 }: {
-  s: Senke;
+  senke: Senke;
   set: (p: Partial<Senke>) => void;
   variablen: Daten["formulaVariables"];
 }) {
-  const [c, setC] = useState<any>(null);
-  const f = s.formula?.trim() ?? "";
+  const [pruefung, setPruefung] = useState<any>(null);
+  const formel = senke.formula?.trim() ?? "";
   useEffect(() => {
-    setC(null);
-    if (!f) return;
-    const pruefe = () => sende("api/sinks/formula/check", { formula: f, baseSourceId: s.baseSourceId }).then(setC);
-    const a = setTimeout(pruefe, 500);
-    const t = setInterval(pruefe, 3000);
+    setPruefung(null);
+    if (!formel) return;
+    const pruefe = () =>
+      sende("api/sinks/formula/check", { formula: formel, baseSourceId: senke.baseSourceId }).then(setPruefung);
+    const erstePruefung = setTimeout(pruefe, 500);
+    const wecker = setInterval(pruefe, 3000);
     return () => {
-      clearTimeout(a);
-      clearInterval(t);
+      clearTimeout(erstePruefung);
+      clearInterval(wecker);
     };
-  }, [f, s.baseSourceId]);
+  }, [formel, senke.baseSourceId]);
 
   return (
     <>
@@ -184,22 +188,22 @@ function Formel({
       <LangFeld
         label="Formel für die Leistung in W"
         zeilen={2}
-        wert={s.formula ?? ""}
+        wert={senke.formula ?? ""}
         platzhalter="max(0, haus * 0.5)"
         onChange={(formula) => set({ formula })}
       />
-      {f &&
-        c &&
-        (c.ok ? (
+      {formel &&
+        pruefung &&
+        (pruefung.ok ? (
           <div className="ui-neben">
-            <span className="ui-gut">Gültig</span>, ergibt gerade {w(c.value)}
-            {Object.keys(c.usedVars ?? {}).length > 0 &&
-              ` (${Object.entries(c.usedVars)
+            <span className="ui-gut">Gültig</span>, ergibt gerade {watt(pruefung.value)}
+            {Object.keys(pruefung.usedVars ?? {}).length > 0 &&
+              ` (${Object.entries(pruefung.usedVars)
                 .map(([k, v]) => `${k} = ${v}`)
                 .join(", ")})`}
           </div>
         ) : (
-          <Hinweisbox art="fehler">{c.error}</Hinweisbox>
+          <Hinweisbox art="fehler">{pruefung.error}</Hinweisbox>
         ))}
       <details className="qu-mehr">
         <summary>Rechenzeichen und Variablen</summary>
@@ -217,20 +221,20 @@ function Formel({
 }
 
 export function SenkenPage() {
-  const [d, setD] = useState<Daten | null>(null);
+  const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState(false);
   const [entwurf, setEntwurf] = useState<Senke[] | null>(null);
   const [neu, setNeu] = useState("");
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const basis = useRef<Senke[] | null>(null);
   const lade = useCallback(async () => {
     try {
       const r = await fetch("api/sinks");
       const j = await r.json();
       if (!r.ok || !Array.isArray(j.sinks)) throw new Error();
-      setD(j);
+      setDaten(j);
       basis.current = j.sinks;
       setFehler(false);
     } catch {
@@ -244,7 +248,7 @@ export function SenkenPage() {
     return () => clearInterval(t);
   }, [lade]);
 
-  const l = entwurf ?? d?.sinks ?? [];
+  const senken = entwurf ?? daten?.sinks ?? [];
   const setze = (id: string, p: Partial<Senke>) =>
     setEntwurf((e) => (e ?? basis.current ?? []).map((s) => (s.id === id ? { ...s, ...p } : s)));
 
@@ -252,33 +256,37 @@ export function SenkenPage() {
     if (!entwurf) return;
     setBusy(true);
     const live = basis.current ?? [];
-    const r = (await sende("api/sinks", {
+    const ergebnis = (await sende("api/sinks", {
       sinks: entwurf.map((s) => {
         const x = live.find((y) => y.id === s.id);
         return x ? { ...s, ...Object.fromEntries(SOFORT.map((k) => [k, x[k]])) } : s;
       }),
     })) as any;
 
-    if (r.ok) {
-      if (Array.isArray(r.sinks)) {
-        basis.current = r.sinks;
-        setD((x) => x && { ...x, sinks: r.sinks });
+    if (ergebnis.ok) {
+      if (Array.isArray(ergebnis.sinks)) {
+        basis.current = ergebnis.sinks;
+        setDaten((x) => x && { ...x, sinks: ergebnis.sinks });
       }
       setEntwurf(null);
       setNeu("");
     }
 
-    setM(r.ok ? { ok: true, text: "Senken gespeichert." } : { ok: false, text: `Nicht gespeichert: ${r.error}` });
+    setMeldung(
+      ergebnis.ok
+        ? { ok: true, text: "Senken gespeichert." }
+        : { ok: false, text: `Nicht gespeichert: ${ergebnis.error}` },
+    );
     setBusy(false);
   };
 
   const sofort = async (pfad: string, on: boolean, text: string) => {
     setBusy(true);
-    const r = await sende(`api/sinks/${pfad}`, { on });
-    setM(
-      r.ok
+    const ergebnis = await sende(`api/sinks/${pfad}`, { on });
+    setMeldung(
+      ergebnis.ok
         ? { ok: true, text: `${text} ${on ? "eingeschaltet" : "ausgeschaltet"}.` }
-        : { ok: false, text: `Nicht geschaltet: ${r.error ?? "keine aktive Senke für Marstek-Speicher"}` },
+        : { ok: false, text: `Nicht geschaltet: ${ergebnis.error ?? "keine aktive Senke für Marstek-Speicher"}` },
     );
 
     await lade();
@@ -287,14 +295,14 @@ export function SenkenPage() {
 
   const anlegen = () => {
     const id = `sink_${Date.now()}`;
-    const q = d?.netzQuellen ?? [];
+    const netzquellen = daten?.netzQuellen ?? [];
     setNeu(id);
     setEntwurf([
-      ...l,
+      ...senken,
       {
         id,
         name: "Neue Senke",
-        baseSourceId: (q.find((x) => x.enabled) ?? q[0])?.id ?? "",
+        baseSourceId: (netzquellen.find((x) => x.enabled) ?? netzquellen[0])?.id ?? "",
         baseFactor: 1,
         offsets: [],
         include42c: true,
@@ -311,12 +319,12 @@ export function SenkenPage() {
     ...(q.some((x) => x.id === akt) ? [] : [[akt, akt ? "gelöschte Quelle" : "keine Quelle"] as [string, string]]),
     ...q.map((x) => [x.id, x.enabled ? x.label : `${x.label} (nicht aktiv)`] as [string, string]),
   ];
-  const verbund = l.find((s) => s.enabled && istCt(s) && (s.sinkRole ?? "meter") === "meter");
+  const verbund = senken.find((s) => s.enabled && istCt(s) && (s.sinkRole ?? "meter") === "meter");
 
-  const zaehler = (s: Senke) => {
-    const set = (p: Partial<Senke>) => setze(s.id, p);
-    const live = d?.status.find((x) => x.id === s.id);
-    const sv = d?.sinks.find((x) => x.id === s.id);
+  const zaehler = (senke: Senke) => {
+    const set = (p: Partial<Senke>) => setze(senke.id, p);
+    const live = daten?.status.find((x) => x.id === senke.id);
+    const gespeicherte = daten?.sinks.find((x) => x.id === senke.id);
     const zahl = (f: "maxPowerW" | "maxPower42cW" | "targetOffsetW" | "ctFadeStepW") => (v: number | "") => {
       if (v !== "") set({ [f]: v });
     };
@@ -325,22 +333,22 @@ export function SenkenPage() {
       <>
         {live && (
           <Kennzahlen>
-            <Kennzahl label="Vorgabe an den Speicher" wert={w(live.outputPowerW)} />
-            <Kennzahl label="davon Haus" wert={w(live.eigenBezugW)} />
-            <Kennzahl label="davon Abnehmer und weitere" wert={w(live.abnehmerBezugW)} />
+            <Kennzahl label="Vorgabe an den Speicher" wert={watt(live.outputPowerW)} />
+            <Kennzahl label="davon Haus" wert={watt(live.eigenBezugW)} />
+            <Kennzahl label="davon Abnehmer und weitere" wert={watt(live.abnehmerBezugW)} />
           </Kennzahlen>
         )}
         <h4 className="ui-zwischentitel">Vorgabe</h4>
         <Formular>
           <WahlFeld
             label="Hauszähler"
-            wert={s.baseSourceId}
-            optionen={optionen(d?.netzQuellen ?? [], s.baseSourceId)}
+            wert={senke.baseSourceId}
+            optionen={optionen(daten?.netzQuellen ?? [], senke.baseSourceId)}
             onChange={(baseSourceId) => set({ baseSourceId })}
           />
           <ZahlFeld
             label="Anteil am Hausverbrauch"
-            wert={s.baseFactor}
+            wert={senke.baseFactor}
             hinweis="1 = ganz, 0,5 = halb"
             onChange={(v) => {
               if (v !== "") set({ baseFactor: v });
@@ -350,59 +358,59 @@ export function SenkenPage() {
             label="Höchste Leistung"
             einheit="W"
             min={0}
-            wert={s.maxPowerW}
+            wert={senke.maxPowerW}
             hinweis="0 = keine Grenze"
             onChange={zahl("maxPowerW")}
           />
-          {s.include42c && (
+          {senke.include42c && (
             <ZahlFeld
               label="Höchstens für Abnehmer"
               einheit="W"
               min={0}
-              wert={s.maxPower42cW ?? 0}
+              wert={senke.maxPower42cW ?? 0}
               hinweis="über den Hausverbrauch hinaus, 0 = keine Grenze"
               onChange={zahl("maxPower42cW")}
             />
           )}
         </Formular>
         <Haken
-          an={s.include42c}
+          an={senke.include42c}
           label="Bedarf der Abnehmer im Energy Sharing (§ 42c) mitversorgen"
           onChange={(include42c) => set({ include42c })}
         />
-        <details className="qu-mehr" open={s.offsets?.length > 0 || !!s.formula?.trim() || undefined}>
+        <details className="qu-mehr" open={senke.offsets?.length > 0 || !!senke.formula?.trim() || undefined}>
           <summary>Weitere Quellen und Formel</summary>
-          {(s.offsets ?? []).map((o, i) => {
-            const ed = (p: Partial<typeof o>) =>
-              set({ offsets: s.offsets.map((x, k) => (k === i ? { ...x, ...p } : x)) });
+          {(senke.offsets ?? []).map((versatz, i) => {
+            const bearbeite = (p: Partial<typeof versatz>) =>
+              set({ offsets: senke.offsets.map((x, k) => (k === i ? { ...x, ...p } : x)) });
 
             return (
               <div key={i} className="lp-teil">
                 <Formular>
                   <WahlFeld
                     label="Quelle"
-                    wert={o.sourceId}
-                    optionen={optionen(d?.alleQuellen ?? [], o.sourceId)}
-                    onChange={(sourceId) => ed({ sourceId })}
+                    wert={versatz.sourceId}
+                    optionen={optionen(daten?.alleQuellen ?? [], versatz.sourceId)}
+                    onChange={(sourceId) => bearbeite({ sourceId })}
                   />
                   <ZahlFeld
                     label="Faktor"
-                    wert={o.factor}
+                    wert={versatz.factor}
                     onChange={(v) => {
-                      if (v !== "") ed({ factor: v });
+                      if (v !== "") bearbeite({ factor: v });
                     }}
                   />
                 </Formular>
                 <div className="ui-reihe">
                   <Haken
-                    an={o.onlyPositive}
+                    an={versatz.onlyPositive}
                     label="nur Bezug zählen"
-                    onChange={(onlyPositive) => ed({ onlyPositive })}
+                    onChange={(onlyPositive) => bearbeite({ onlyPositive })}
                   />
                   <button
                     type="button"
                     className="ui-btn"
-                    onClick={() => set({ offsets: s.offsets.filter((_, k) => k !== i) })}
+                    onClick={() => set({ offsets: senke.offsets.filter((_, k) => k !== i) })}
                   >
                     Entfernen
                   </button>
@@ -417,45 +425,45 @@ export function SenkenPage() {
             onClick={() =>
               set({
                 offsets: [
-                  ...(s.offsets ?? []),
-                  { sourceId: d?.alleQuellen[0]?.id ?? "", factor: 1, onlyPositive: true },
+                  ...(senke.offsets ?? []),
+                  { sourceId: daten?.alleQuellen[0]?.id ?? "", factor: 1, onlyPositive: true },
                 ],
               })
             }
           >
             Quelle hinzufügen
           </button>
-          <Formel s={s} set={set} variablen={d?.formulaVariables ?? []} />
+          <Formel senke={senke} set={set} variablen={daten?.formulaVariables ?? []} />
         </details>
         <h4 className="ui-zwischentitel">Nachgebildeter Zähler</h4>
         <Formular>
           <WahlFeld
             label="Gerät"
-            wert={s.emulatedMeter ?? "pro3em"}
+            wert={senke.emulatedMeter ?? "pro3em"}
             optionen={ZAEHLER}
             onChange={(emulatedMeter) => set({ emulatedMeter })}
           />
-          {istCt(s) && (
+          {istCt(senke) && (
             <>
               <ZahlFeld
                 label="Zielwert am Netz"
                 einheit="W"
-                wert={s.targetOffsetW ?? 0}
+                wert={senke.targetOffsetW ?? 0}
                 hinweis="negativ = leicht einspeisen"
                 onChange={zahl("targetOffsetW")}
               />
               <TextFeld
                 label="MAC-Adresse des Zählers"
-                wert={s.ctMac ?? ""}
+                wert={senke.ctMac ?? ""}
                 platzhalter="020000000001"
                 onChange={(ctMac) => set({ ctMac })}
               />
             </>
           )}
         </Formular>
-        {!istCt(s) ? (
+        {!istCt(senke) ? (
           <Haken
-            an={s.useDiscovery}
+            an={senke.useDiscovery}
             label={
               <>
                 Vom Speicher im Netz finden lassen
@@ -470,7 +478,7 @@ export function SenkenPage() {
         ) : (
           <>
             <Haken
-              an={s.ctAlternierendeEntladung === true}
+              an={senke.ctAlternierendeEntladung === true}
               label={
                 <>
                   Speicher nacheinander entladen
@@ -483,13 +491,13 @@ export function SenkenPage() {
               onChange={(ctAlternierendeEntladung) => set({ ctAlternierendeEntladung })}
             />
             <Anmeldung
-              s={s}
+              senke={senke}
               onMac={(mac) => {
                 if (mac && entwurf) set({ ctMac: mac });
                 lade();
               }}
             />
-            {sv?.enabled && (
+            {gespeicherte?.enabled && (
               <>
                 <h4 className="ui-zwischentitel">Sofort schalten</h4>
                 {(
@@ -503,17 +511,17 @@ export function SenkenPage() {
                     ["ctNoAcCharge", "ctnoac", "Laden sperren", "Entladen bleibt möglich."],
                     ["ctNoAcDischarge", "ctnoacdischarge", "Entladen sperren", "Laden bleibt möglich."],
                   ] as const
-                ).map(([f, pfad, l1, l2]) => (
+                ).map(([feldname, pfad, titel, erklaerung]) => (
                   <Klappzeile
-                    key={f}
-                    name={l1}
-                    neben={l2}
+                    key={feldname}
+                    name={titel}
+                    neben={erklaerung}
                     rechts={
                       <Schalter
-                        an={sv[f] === true}
-                        label={l1}
+                        an={gespeicherte[feldname] === true}
+                        label={titel}
                         disabled={busy}
-                        onChange={(on) => sofort(pfad, on, l1)}
+                        onChange={(on) => sofort(pfad, on, titel)}
                       />
                     }
                   />
@@ -523,7 +531,7 @@ export function SenkenPage() {
                     label="Schritt beim Herunterfahren"
                     einheit="W"
                     min={0}
-                    wert={s.ctFadeStepW ?? 0}
+                    wert={senke.ctFadeStepW ?? 0}
                     hinweis="je Abfrage, 0 = 150 W"
                     onChange={zahl("ctFadeStepW")}
                   />
@@ -540,7 +548,7 @@ export function SenkenPage() {
     <Seite
       titel="Senken"
       aktionen={
-        <button type="button" className="ui-btn haupt" disabled={!d} onClick={anlegen}>
+        <button type="button" className="ui-btn haupt" disabled={!daten} onClick={anlegen}>
           Neue Senke
         </button>
       }
@@ -559,45 +567,55 @@ export function SenkenPage() {
     >
       {fehler && <Hinweisbox art="fehler">FLUX antwortet gerade nicht. Die Seite versucht es weiter.</Hinweisbox>}
       <Karte>
-        {!d ? (
+        {!daten ? (
           <div className="ui-leer">Senken werden geladen …</div>
-        ) : l.length === 0 ? (
+        ) : senken.length === 0 ? (
           <div className="ui-leer">Es ist noch keine Senke angelegt.</div>
         ) : (
-          l.map((s) => {
-            const ext = s.sinkRole === "extHems";
-            const live = d.status.find((x) => x.id === s.id);
+          senken.map((senke) => {
+            const ext = senke.sinkRole === "extHems";
+            const live = daten.status.find((x) => x.id === senke.id);
             return (
               <Klappzeile
-                key={s.id}
-                auf={s.id === neu ? "hin" : l.length === 1}
-                ruht={!s.enabled}
-                name={s.name || "ohne Namen"}
-                neben={`${ext ? "Daten per MQTT" : ZAEHLER.find(([v]) => v === (s.emulatedMeter ?? "pro3em"))?.[1]}${s.enabled ? "" : ", nicht aktiv"}`}
-                wert={!ext && live && s.enabled ? w(live.outputPowerW) : undefined}
+                key={senke.id}
+                auf={senke.id === neu ? "hin" : senken.length === 1}
+                ruht={!senke.enabled}
+                name={senke.name || "ohne Namen"}
+                neben={`${ext ? "Daten per MQTT" : ZAEHLER.find(([v]) => v === (senke.emulatedMeter ?? "pro3em"))?.[1]}${senke.enabled ? "" : ", nicht aktiv"}`}
+                wert={!ext && live && senke.enabled ? watt(live.outputPowerW) : undefined}
                 rechts={
-                  <Schalter an={s.enabled} label={`${s.name} aktiv`} onChange={(enabled) => setze(s.id, { enabled })} />
+                  <Schalter
+                    an={senke.enabled}
+                    label={`${senke.name} aktiv`}
+                    onChange={(enabled) => setze(senke.id, { enabled })}
+                  />
                 }
               >
                 <Formular>
-                  <TextFeld label="Bezeichnung" breit wert={s.name} onChange={(name) => setze(s.id, { name })} />
+                  <TextFeld
+                    label="Bezeichnung"
+                    breit
+                    wert={senke.name}
+                    onChange={(name) => setze(senke.id, { name })}
+                  />
                   <WahlFeld
                     label="Aufgabe"
-                    wert={s.sinkRole ?? "meter"}
+                    wert={senke.sinkRole ?? "meter"}
                     optionen={[
                       ["meter", "Stromzähler nachbilden"],
                       ["extHems", "Daten per MQTT bereitstellen"],
                     ]}
-                    onChange={(sinkRole) => setze(s.id, { sinkRole })}
+                    onChange={(sinkRole) => setze(senke.id, { sinkRole })}
                   />
                 </Formular>
-                {ext ? <ExtHemsConfig sink={s} onChange={(p) => setze(s.id, p)} /> : zaehler(s)}
+                {ext ? <ExtHemsConfig sink={senke} onChange={(p) => setze(senke.id, p)} /> : zaehler(senke)}
                 <button
                   type="button"
                   className="ui-btn gefahr"
                   style={{ marginTop: 14 }}
                   onClick={() => {
-                    if (window.confirm(`Senke „${s.name}“ löschen?`)) setEntwurf(l.filter((x) => x.id !== s.id));
+                    if (window.confirm(`Senke „${senke.name}“ löschen?`))
+                      setEntwurf(senken.filter((x) => x.id !== senke.id));
                   }}
                 >
                   Senke löschen
@@ -607,10 +625,10 @@ export function SenkenPage() {
           })
         )}
       </Karte>
-      {d?.ctBalancer?.active && verbund && (
-        <SenkenVerbund v={d.ctBalancer} s={verbund} set={(p) => setze(verbund.id, p)} />
+      {daten?.ctBalancer?.active && verbund && (
+        <SenkenVerbund verbund={daten.ctBalancer} senke={verbund} set={(p) => setze(verbund.id, p)} />
       )}
-      <SystemSenken melde={setM} />
+      <SystemSenken melde={setMeldung} />
       <SpeicherLeiste
         offen={!!entwurf}
         busy={busy}
@@ -620,7 +638,7 @@ export function SenkenPage() {
           setNeu("");
         }}
       />
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

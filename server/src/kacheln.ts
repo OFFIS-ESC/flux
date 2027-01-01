@@ -23,7 +23,7 @@ interface Person {
   menue?: string[];
 }
 
-const K = {
+const SCHLUESSEL = {
   tiles: "overviewTiles",
   folders: "tileFolders",
   order: "tileOrder",
@@ -41,10 +41,10 @@ const json = <T>(k: string, gut: (x: any) => boolean, leer: T): T => {
 };
 
 const istObjekt = (x: any) => !!x && typeof x === "object" && !Array.isArray(x);
-const personen = (): Record<string, Person> => json(K.personen, istObjekt, {});
+const personen = (): Record<string, Person> => json(SCHLUESSEL.personen, istObjekt, {});
 
 const sichere = (p: Record<string, Person>) =>
-  db.setSettingRaw(K.personen, JSON.stringify(Object.fromEntries(Object.entries(p).slice(-200))));
+  db.setSettingRaw(SCHLUESSEL.personen, JSON.stringify(Object.fromEntries(Object.entries(p).slice(-200))));
 
 // Wer fragt? Gibt es nur einen Nutzer, sind seine Kacheln zugleich die Vorlage. Ohne Anmeldung, in der Seitenleiste von
 // Home Assistant und für Schlüssel gilt ebenfalls die Vorlage.
@@ -55,16 +55,16 @@ export function person(req: object): string | null {
 
 // Beim allerersten Mal werden Regeln, die auf der Übersicht stehen sollten, zu Kacheln.
 function vorlage(): Ablage {
-  let tiles = json<any[] | null>(K.tiles, Array.isArray, null);
+  let tiles = json<any[] | null>(SCHLUESSEL.tiles, Array.isArray, null);
   if (!tiles) {
     tiles = db
       .loadRules()
       .filter((r: any) => r.showOnOverview === true)
       .map((r) => ({ id: `tile_rule_${r.id}`, typ: "rule", ruleId: r.id }));
-    db.setSettingRaw(K.tiles, JSON.stringify(tiles));
+    db.setSettingRaw(SCHLUESSEL.tiles, JSON.stringify(tiles));
   }
 
-  return { tiles, folders: json(K.folders, istObjekt, {}), order: json(K.order, istObjekt, {}) };
+  return { tiles, folders: json(SCHLUESSEL.folders, istObjekt, {}), order: json(SCHLUESSEL.order, istObjekt, {}) };
 }
 
 // Hat diese Person eigene Kacheln?
@@ -83,7 +83,7 @@ export function aendereAblage(wer: string | null, teil: Partial<Ablage>): Ablage
     sichere(p);
   } else {
     for (const k of ["tiles", "folders", "order"] as const) {
-      if (teil[k]) db.setSettingRaw(K[k], JSON.stringify(teil[k]));
+      if (teil[k]) db.setSettingRaw(SCHLUESSEL[k], JSON.stringify(teil[k]));
     }
   }
 
@@ -101,15 +101,15 @@ export function zurVorlage(wer: string): void {
 
 // Alles vergessen, was zu einer Person gehört. Beim Löschen eines Nutzers.
 export function vergissPerson(wer: string): void {
-  const p = personen();
-  if (p[wer]) {
-    delete p[wer];
-    sichere(p);
+  const personenliste = personen();
+  if (personenliste[wer]) {
+    delete personenliste[wer];
+    sichere(personenliste);
   }
-  const n = json<Record<string, unknown>>("nachrichtenPersonen", istObjekt, {});
-  if (n[wer]) {
-    delete n[wer];
-    db.setSettingRaw("nachrichtenPersonen", JSON.stringify(n));
+  const nachrichten = json<Record<string, unknown>>("nachrichtenPersonen", istObjekt, {});
+  if (nachrichten[wer]) {
+    delete nachrichten[wer];
+    db.setSettingRaw("nachrichtenPersonen", JSON.stringify(nachrichten));
   } // Empfangsadresse, siehe nachrichten.ts
 }
 
@@ -124,12 +124,12 @@ export function aendereUeberall(f: (tiles: any[]) => any[]): void {
 
 // Welche Menügruppen offen sind, merkt sich FLUX ebenfalls je Person.
 export function menueOffen(wer: string | null): string[] | null {
-  return (wer ? personen()[wer]?.menue : undefined) ?? json<string[] | null>(K.menue, Array.isArray, null);
+  return (wer ? personen()[wer]?.menue : undefined) ?? json<string[] | null>(SCHLUESSEL.menue, Array.isArray, null);
 }
 
 // Offene Menügruppen speichern.
 export function merkeMenue(wer: string | null, ids: string[]): void {
-  if (!wer) return void db.setSettingRaw(K.menue, JSON.stringify(ids));
+  if (!wer) return void db.setSettingRaw(SCHLUESSEL.menue, JSON.stringify(ids));
   const p = personen();
   p[wer] = { ...p[wer], menue: ids };
   sichere(p);
@@ -143,10 +143,10 @@ export function exportiere(): Record<string, Ablage> {
 }
 
 // Und zurück. Kacheln von Personen, die es hier nicht gibt, entfallen.
-export function importiere(d: unknown): void {
-  if (!istObjekt(d)) return;
+export function importiere(daten: unknown): void {
+  if (!istObjekt(daten)) return;
   const gleich = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-  for (const [name, a] of Object.entries(d as Record<string, any>)) {
+  for (const [name, a] of Object.entries(daten as Record<string, any>)) {
     const n = nutzer().find((x) => gleich(x.name, name));
     if (n && Array.isArray(a?.tiles)) {
       aendereAblage(n.id, {
@@ -170,35 +170,36 @@ export function saeubere(tiles: any[]): any[] {
   return tiles
     .filter((t) => t && typeof t.id === "string" && typeof t.typ === "string")
     .slice(0, 300)
-    .map((t) => {
-      const b: any = { id: t.id.slice(0, 120), typ: t.typ.slice(0, 40) };
+    .map((kachel) => {
+      const basis: any = { id: kachel.id.slice(0, 120), typ: kachel.typ.slice(0, 40) };
       const nimm = (...f: string[]) => {
-        for (const k of f) if (typeof t[k] === "string") b[k] = t[k].slice(0, 300);
+        for (const k of f) if (typeof kachel[k] === "string") basis[k] = kachel[k].slice(0, 300);
       };
       nimm("sourceId");
-      if (t.typ === "rule") nimm("ruleId");
-      if (t.typ === "shelly" && t.channel != null) b.channel = Number(t.channel);
-      if (t.typ === "hue") nimm("serviceId");
-      if (t.typ === "hmGroup") nimm("iseId");
-      if (t.typ === "sauger") nimm("auftrag");
-      if (t.typ === "scene") b.actions = Array.isArray(t.actions) ? t.actions.slice(0, 100) : [];
+      if (kachel.typ === "rule") nimm("ruleId");
+      if (kachel.typ === "shelly" && kachel.channel != null) basis.channel = Number(kachel.channel);
+      if (kachel.typ === "hue") nimm("serviceId");
+      if (kachel.typ === "hmGroup") nimm("iseId");
+      if (kachel.typ === "sauger") nimm("auftrag");
+      if (kachel.typ === "scene") basis.actions = Array.isArray(kachel.actions) ? kachel.actions.slice(0, 100) : [];
       // Interne Seite oder fremde Adresse, dazu Beschriftung und Zeichen.
-      if (t.typ === "link") {
+      if (kachel.typ === "link") {
         nimm("linkRoute");
-        if (typeof t.linkUrl === "string" && harmlos(t.linkUrl)) b.linkUrl = t.linkUrl.slice(0, 500);
-        if (typeof t.linkLabel === "string") b.linkLabel = t.linkLabel.slice(0, 80);
-        if (typeof t.linkIcon === "string") b.linkIcon = t.linkIcon.slice(0, 8);
+        if (typeof kachel.linkUrl === "string" && harmlos(kachel.linkUrl)) basis.linkUrl = kachel.linkUrl.slice(0, 500);
+        if (typeof kachel.linkLabel === "string") basis.linkLabel = kachel.linkLabel.slice(0, 80);
+        if (typeof kachel.linkIcon === "string") basis.linkIcon = kachel.linkIcon.slice(0, 8);
       }
 
-      if (t.typ === "fuel" && ["e5", "e10", "diesel"].includes(t.fuelSorte)) b.fuelSorte = t.fuelSorte;
-      if (typeof t.name === "string") b.name = t.name.slice(0, 60);
-      return { ...b, ...seite(t) };
+      if (kachel.typ === "fuel" && ["e5", "e10", "diesel"].includes(kachel.fuelSorte))
+        basis.fuelSorte = kachel.fuelSorte;
+      if (typeof kachel.name === "string") basis.name = kachel.name.slice(0, 60);
+      return { ...basis, ...seite(kachel) };
     });
 }
 
 // Ordner: Name, enthaltene Kacheln und der Ordner darüber.
-export const saeubereOrdner = (l: any[]): any[] =>
-  l
+export const saeubereOrdner = (ordnerliste: any[]): any[] =>
+  ordnerliste
     .filter((f) => f && typeof f.id === "string" && typeof f.name === "string" && Array.isArray(f.tiles))
     .slice(0, 200)
     .map((f) => ({

@@ -302,18 +302,24 @@ export function heishaFieldsFromNames(
     zweck?: string;
   }> = [];
 
-  for (const n of names) {
-    const p = HEISHA_CATALOG.find((x) => x.name === n);
-    if (!p) continue;
+  for (const name of names) {
+    const messpunkt = HEISHA_CATALOG.find((x) => x.name === name);
+    if (!messpunkt) continue;
     const metric =
-      p.valueType === "string" ? "info" : p.unit === "°C" ? "temperature" : p.unit === "W" ? "power" : "info";
+      messpunkt.valueType === "string"
+        ? "info"
+        : messpunkt.unit === "°C"
+          ? "temperature"
+          : messpunkt.unit === "W"
+            ? "power"
+            : "info";
     out.push({
       metric,
-      jsonPath: `heatpump[Name=${n}].Value`,
-      label: p.label,
-      unit: p.unit,
-      valueType: p.valueType,
-      ...(HEISHA_ZWECK[n] ? { zweck: HEISHA_ZWECK[n] } : {}),
+      jsonPath: `heatpump[Name=${name}].Value`,
+      label: messpunkt.label,
+      unit: messpunkt.unit,
+      valueType: messpunkt.valueType,
+      ...(HEISHA_ZWECK[name] ? { zweck: HEISHA_ZWECK[name] } : {}),
     });
   }
 

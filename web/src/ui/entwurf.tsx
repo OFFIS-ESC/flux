@@ -27,14 +27,14 @@ export function SpeicherLeiste({
   useEffect(() => {
     if (!zeigen) return;
     offen++;
-    const f = (e: BeforeUnloadEvent) => {
+    const warne = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
     };
-    window.addEventListener("beforeunload", f);
+    window.addEventListener("beforeunload", warne);
     return () => {
       offen--;
-      window.removeEventListener("beforeunload", f);
+      window.removeEventListener("beforeunload", warne);
     };
   }, [zeigen]);
 

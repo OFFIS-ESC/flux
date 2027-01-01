@@ -10,7 +10,7 @@ import { zumRoboter, type Passung } from "./sauger/lage.js";
 
 const TEMPO = 1.1,
   MITTE = 2560,
-  PX = 5; // m² je Minute, Mitte der Karte und Raster in cm
+  RASTERWEITE = 5; // m² je Minute, Mitte der Karte und Raster in cm
 
 // Ein Roboter im Speicher. `antworte` nimmt Anfragen wie die des Geräts entgegen.
 export class ValetudoRobo {
@@ -45,8 +45,8 @@ export class ValetudoRobo {
     readonly kann = { wischt: true, mal: 2 },
   ) {
     this.raeume = DEMO_RAEUME.filter((r) => r.geschoss === geschoss);
-    const z = (x0: number, y0: number, x1: number, y1: number, type: string) => {
-      const [pA, pB, pC, pD] = (
+    const zone = (x0: number, y0: number, x1: number, y1: number, type: string) => {
+      const [punktA, punktB, punktC, punktD] = (
         [
           [x0, y0],
           [x1, y0],
@@ -58,13 +58,13 @@ export class ValetudoRobo {
         return { x, y };
       });
 
-      return { type, points: { pA, pB, pC, pD } };
+      return { type, points: { pA: punktA, pB: punktB, pC: punktC, pD: punktD } };
     };
 
     if (geschoss === "og1") {
       this.zonen.restrictedZones = [
-        z(0.2, 3.4, 1.2, 4.2, "regular"),
-        ...(kann.wischt ? [z(6.2, 6, 8.6, 7.6, "mop")] : []),
+        zone(0.2, 3.4, 1.2, 4.2, "regular"),
+        ...(kann.wischt ? [zone(6.2, 6, 8.6, 7.6, "mop")] : []),
       ];
     }
   }
@@ -105,31 +105,31 @@ export class ValetudoRobo {
     ];
   }
   private bahn(): Punkt[] {
-    const l: Punkt[] = [];
+    const punkte: Punkt[] = [];
     for (const n of this.wahl) {
       const f = rahmen([this.raeume[n - 1].punkte])!;
       let hin = true;
       for (let y = f.y + 0.2; y < f.y + f.h; y += 0.25) {
         const z = [f.x + 0.2, f.x + f.b - 0.2].map((x): Punkt => [x, y]);
-        l.push(...(hin ? z : z.reverse()));
+        punkte.push(...(hin ? z : z.reverse()));
         hin = !hin;
       }
     }
 
-    return l;
+    return punkte;
   }
   private karte(): any {
-    this.ebene ??= this.raeume.map((r, i) => {
-      const um = r.punkte.map((q): Punkt => this.cm(q));
-      const f = rahmen([um])!;
-      const p: number[] = [];
-      for (let y = Math.floor(f.y / PX); y <= (f.y + f.h) / PX; y++) {
+    this.ebene ??= this.raeume.map((raum, i) => {
+      const punkte = raum.punkte.map((q): Punkt => this.cm(q));
+      const umriss = rahmen([punkte])!;
+      const pixel: number[] = [];
+      for (let y = Math.floor(umriss.y / RASTERWEITE); y <= (umriss.y + umriss.h) / RASTERWEITE; y++) {
         let ab = -1;
-        for (let x = Math.floor(f.x / PX); x <= (f.x + f.b) / PX + 1; x++) {
-          const da = innen([(x + 0.5) * PX, (y + 0.5) * PX], um);
+        for (let x = Math.floor(umriss.x / RASTERWEITE); x <= (umriss.x + umriss.b) / RASTERWEITE + 1; x++) {
+          const da = innen([(x + 0.5) * RASTERWEITE, (y + 0.5) * RASTERWEITE], punkte);
           if (da && ab < 0) ab = x;
           if (!da && ab >= 0) {
-            p.push(ab, y, x - ab);
+            pixel.push(ab, y, x - ab);
             ab = -1;
           }
         }
@@ -143,10 +143,10 @@ export class ValetudoRobo {
           active: false,
           source: "regular",
           name: i ? undefined : "Living Room",
-          area: Math.round(flaecheVon(r.punkte) * 1e4),
+          area: Math.round(flaecheVon(raum.punkte) * 1e4),
         },
         pixels: [],
-        compressedPixels: p,
+        compressedPixels: pixel,
       };
     });
 
@@ -168,7 +168,7 @@ export class ValetudoRobo {
       __class: "ValetudoMap",
       metaData: { version: 2 },
       size: { x: MITTE * 2, y: MITTE * 2 },
-      pixelSize: PX,
+      pixelSize: RASTERWEITE,
       layers: [
         { __class: "MapLayer", type: "wall", metaData: {}, pixels: [], compressedPixels: [500, 500, 1] },
         ...this.ebene,
@@ -194,7 +194,7 @@ export class ValetudoRobo {
       ],
     };
   }
-  private tue(art: string, b: any): string | null {
+  private tue(art: string, eingabe: any): string | null {
     const geht = [
       "BasicControlCapability",
       "MapSegmentationCapability",
@@ -218,34 +218,37 @@ export class ValetudoRobo {
           WaterUsageControlCapability: "water_grade",
           OperationModeControlCapability: "operation_mode",
         }[name]!
-      ] = b.name;
+      ] = eingabe.name;
     } else if (name === "MapSegmentationCapability") {
-      if (b.action !== "start_segment_action" || !b.segment_ids.every((x: unknown) => typeof x === "string")) {
+      if (
+        eingabe.action !== "start_segment_action" ||
+        !eingabe.segment_ids.every((x: unknown) => typeof x === "string")
+      ) {
         return "Ungültig";
       }
-      this.wahl = b.segment_ids.map(Number);
-      this.ziel = this.wahl.reduce((n, i) => n + flaecheVon(this.raeume[i - 1].punkte) * (b.iterations ?? 1), 0);
+      this.wahl = eingabe.segment_ids.map(Number);
+      this.ziel = this.wahl.reduce((n, i) => n + flaecheVon(this.raeume[i - 1].punkte) * (eingabe.iterations ?? 1), 0);
       this.weg = 0;
       this.seit = Date.now();
       this.status = "cleaning";
       this.flag = "segment";
       this.laedt = false;
     } else if (name === "BasicControlCapability") {
-      if (b.action === "pause" && this.status === "cleaning") {
+      if (eingabe.action === "pause" && this.status === "cleaning") {
         this.status = "paused";
         this.pause = Date.now();
-      } else if (b.action === "start" && this.status === "paused") {
+      } else if (eingabe.action === "start" && this.status === "paused") {
         this.status = "cleaning";
         this.seit += Date.now() - this.pause;
-      } else if (b.action === "stop") {
+      } else if (eingabe.action === "stop") {
         this.status = "idle";
         this.flag = "none";
-      } else if (b.action === "home") {
+      } else if (eingabe.action === "home") {
         this.status = "docked";
         this.flag = "none";
       }
     } else if (name === "CombinedVirtualRestrictionsCapability") {
-      this.zonen = b;
+      this.zonen = eingabe;
     } else if (name === "ConsumableMonitoringCapability") {
       this.verbrauch[rest.join("/")] = 18000;
     }
@@ -254,20 +257,20 @@ export class ValetudoRobo {
   }
   // Anfrage an das Gerät beantworten. `null`, wenn die Adresse nicht dazugehört.
   antworte(url: string, opt?: { method?: string; body?: unknown; headers?: any }): Response | null {
-    const u = new URL(url);
-    if (u.host !== this.host) return null;
+    const adresse = new URL(url);
+    if (adresse.host !== this.host) return null;
     if (this.aus) throw Object.assign(new TypeError("fetch failed"), { cause: new Error("connect ECONNREFUSED") });
-    const j = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status });
-    const p = u.pathname.replace(/^\/api\/v2\/robot\/?/, "");
+    const antworte = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status });
+    const pfad = adresse.pathname.replace(/^\/api\/v2\/robot\/?/, "");
     if (this.zugang && opt?.headers?.Authorization !== `Basic ${Buffer.from(this.zugang).toString("base64")}`) {
       return new Response("Unauthorized.", { status: 401 });
     }
     this.rechne();
     if (opt?.method === "PUT") {
       const b = JSON.parse(String(opt.body));
-      this.befehle.push({ pfad: p, body: b });
-      const f = this.tue(p.replace("capabilities/", ""), b);
-      return f ? j(f, 500) : new Response("OK");
+      this.befehle.push({ pfad: pfad, body: b });
+      const f = this.tue(pfad.replace("capabilities/", ""), b);
+      return f ? antworte(f, 500) : new Response("OK");
     }
 
     const max: Record<string, number> = {
@@ -278,15 +281,19 @@ export class ValetudoRobo {
     };
 
     const teil = (k: string) => ({ type: k.split("/")[0], subType: k.split("/")[1] });
-    switch (p) {
+    switch (pfad) {
       case "":
-        return j({ manufacturer: "Roborock", modelName: this.kann.wischt ? "S7" : "S5", implementation: "Nachbau" });
+        return antworte({
+          manufacturer: "Roborock",
+          modelName: this.kann.wischt ? "S7" : "S5",
+          implementation: "Nachbau",
+        });
       case "state/attributes":
-        return j(this.attribute());
+        return antworte(this.attribute());
       case "state/map":
-        return j(this.karte());
+        return antworte(this.karte());
       case "capabilities":
-        return j([
+        return antworte([
           "BasicControlCapability",
           "MapSegmentationCapability",
           "FanSpeedControlCapability",
@@ -298,34 +305,34 @@ export class ValetudoRobo {
           ...(this.kann.wischt ? ["WaterUsageControlCapability", "OperationModeControlCapability"] : []),
         ]);
       case "capabilities/MapSegmentationCapability/properties":
-        return j({ iterationCount: { min: 1, max: this.kann.mal }, customOrderSupport: false });
+        return antworte({ iterationCount: { min: 1, max: this.kann.mal }, customOrderSupport: false });
       case "capabilities/FanSpeedControlCapability/presets":
-        return j(["low", "medium", "high", "max"]);
+        return antworte(["low", "medium", "high", "max"]);
       case "capabilities/WaterUsageControlCapability/presets":
-        return j(["low", "medium", "high"]);
+        return antworte(["low", "medium", "high"]);
       case "capabilities/OperationModeControlCapability/presets":
-        return j(["vacuum", "mop", "vacuum_and_mop"]);
+        return antworte(["vacuum", "mop", "vacuum_and_mop"]);
       case "capabilities/CurrentStatisticsCapability":
-        return j([
+        return antworte([
           { type: "time", value: Math.round((this.weg / TEMPO) * 60) },
           { type: "area", value: Math.round(this.weg * 1e4) },
         ]);
       case "capabilities/TotalStatisticsCapability":
-        return j([
+        return antworte([
           { type: "time", value: 421_000 },
           { type: "area", value: 81_200_000 },
           { type: "count", value: 206 },
         ]);
       case "capabilities/ConsumableMonitoringCapability/properties":
-        return j({
+        return antworte({
           availableConsumables: Object.keys(max).map((k) => ({ ...teil(k), unit: "minutes", maxValue: max[k] })),
         });
       case "capabilities/ConsumableMonitoringCapability":
-        return j(
+        return antworte(
           Object.entries(this.verbrauch).map(([k, value]) => ({ ...teil(k), remaining: { value, unit: "minutes" } })),
         );
     }
 
-    return j("Not found", 404);
+    return antworte("Not found", 404);
   }
 }

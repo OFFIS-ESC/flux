@@ -8,7 +8,7 @@ import { pvFarben } from "./ui/pvFarben";
 import { useCallback, useEffect, useState } from "react";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { DateNav } from "./DateNav";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Karte, Kennzahl, Kennzahlen, Legende, Punkt, Umschalter, useAusblenden } from "./ui/Bausteine";
 import { BalkenDiagramm } from "./ui/Diagramm";
 import { Formular, Haken, ZahlFeld } from "./ui/Formular";
@@ -24,17 +24,17 @@ interface Tag {
   anlagen: Array<{ anlageId: string; anlageName: string; slots: number[]; kwhTotal: number }>;
 }
 
-const hole = async (d: string, stand?: string): Promise<Tag | null> => {
+const hole = async (datum: string, stand?: string): Promise<Tag | null> => {
   try {
-    const j = await (
+    const daten = await (
       await fetch(
         stand
-          ? `api/pvanlagen/prognose/verlauf?date=${d}&stand=${encodeURIComponent(stand)}`
-          : `api/pvanlagen/prognose?date=${d}`,
+          ? `api/pvanlagen/prognose/verlauf?date=${datum}&stand=${encodeURIComponent(stand)}`
+          : `api/pvanlagen/prognose?date=${datum}`,
       )
     ).json();
 
-    return j.ok && (stand || j.vorhanden) ? j : null;
+    return daten.ok && (stand || daten.vorhanden) ? daten : null;
   } catch {
     return null;
   }
@@ -53,14 +53,14 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
   const [alt, setAlt] = useState<Tag | null>(null);
   const [hoechst, setHoechst] = useState(0);
   const [einheit, setEinheit] = useState<"kw" | "kwh">("kw");
-  const [n, setN] = useState(0);
+  const [auffrischung, setAuffrischung] = useState(0);
   const [busy, setBusy] = useState(false);
   const [minuten, setMinuten] = useState<number | null>(null);
   const [skal, setSkal] = useState<{ aktiv: boolean; prozent: number; vorhanden: boolean } | null>(null);
   const [aus, toggle] = useAusblenden();
   useEffect(() => {
     Promise.all([hole(heute), hole(morgen)]).then(setKpi);
-  }, [n, heute, morgen]);
+  }, [auffrischung, heute, morgen]);
 
   useEffect(() => {
     let ab = false;
@@ -85,7 +85,7 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
     return () => {
       ab = true;
     };
-  }, [tag, n]);
+  }, [tag, auffrischung]);
 
   // Früheren Prognosestand laden; der neueste ist die normale Anzeige.
   useEffect(() => {
@@ -139,32 +139,34 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
     return () => {
       ab = true;
     };
-  }, [n]);
+  }, [auffrischung]);
 
   const abrufen = async () => {
     setBusy(true);
-    let j: any;
+    let daten: any;
     try {
-      j = await (await fetch("api/pvanlagen/forecast")).json();
+      daten = await (await fetch("api/pvanlagen/forecast")).json();
     } catch {
-      j = { ok: false, error: "FLUX ist nicht erreichbar" };
+      daten = { ok: false, error: "FLUX ist nicht erreichbar" };
     }
 
     melde(
-      j.ok ? { ok: true, text: "Prognose abgerufen." } : { ok: false, text: `Prognose nicht abgerufen: ${j.error}` },
+      daten.ok
+        ? { ok: true, text: "Prognose abgerufen." }
+        : { ok: false, text: `Prognose nicht abgerufen: ${daten.error}` },
     );
     setBusy(false);
-    setN((x) => x + 1);
+    setAuffrischung((x) => x + 1);
   };
 
-  const [h, mo] = kpi;
+  const [prognoseHeute, prognoseMorgen] = kpi;
   const slot = Math.floor((new Date().getHours() * 60 + new Date().getMinutes()) / 15);
   const faktor = einheit === "kw" ? 4 : 1;
   const namen = (l: Array<Tag | null>) => [
     ...new Map(l.flatMap((t) => t?.anlagen ?? []).map((a) => [a.anlageId, a.anlageName])).entries(),
   ];
   // Dieselben Farben wie auf der Seite Stromerzeugung.
-  const alle = namen([h, mo, ...tage]);
+  const alle = namen([prognoseHeute, prognoseMorgen, ...tage]);
   const farben = pvFarben(pv.quellen, [...pv.anlagen, ...alle.map(([id]) => ({ id }))]);
   const farbe = (id: string) => farben.get(id)!;
   const zwei: [Tag | null, Tag | null] = [alt ?? tage[0], tage[1]];
@@ -173,7 +175,11 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
     <>
       <Karte
         titel="PV-Ertragsprognose"
-        zusatz={h?.updatedAt || mo?.updatedAt ? `Stand ${uhr((h?.updatedAt ?? mo?.updatedAt)!)}` : undefined}
+        zusatz={
+          prognoseHeute?.updatedAt || prognoseMorgen?.updatedAt
+            ? `Stand ${uhr((prognoseHeute?.updatedAt ?? prognoseMorgen?.updatedAt)!)}`
+            : undefined
+        }
         rechts={
           <Nur ab="verwalten">
             <button type="button" className="ui-btn" disabled={busy} onClick={abrufen}>
@@ -189,7 +195,7 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
           </p>
         }
       >
-        {!h && !mo ? (
+        {!prognoseHeute && !prognoseMorgen ? (
           <div className="ui-leer">
             Es ist noch keine Prognose gespeichert. Trage unter <a href="#/anlage">Gebäude & Anlagen</a> den Standort
             und bei den PV-Anlagen die Modulstränge ein, dann ruft FLUX sie automatisch ab.
@@ -197,9 +203,9 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
         ) : (
           <>
             <Kennzahlen>
-              <Kennzahl label="Heute" wert={nf(h?.kwhTotal ?? 0, 1)} einheit="kWh" />
-              <Kennzahl label="Heute noch" wert={nf(h?.remainingKwh ?? 0, 1)} einheit="kWh" />
-              <Kennzahl label="Morgen" wert={nf(mo?.kwhTotal ?? 0, 1)} einheit="kWh" />
+              <Kennzahl label="Heute" wert={zahlText(prognoseHeute?.kwhTotal ?? 0, 1)} einheit="kWh" />
+              <Kennzahl label="Heute noch" wert={zahlText(prognoseHeute?.remainingKwh ?? 0, 1)} einheit="kWh" />
+              <Kennzahl label="Morgen" wert={zahlText(prognoseMorgen?.kwhTotal ?? 0, 1)} einheit="kWh" />
             </Kennzahlen>
             <div className="ui-tabrahmen" style={{ marginTop: 8 }}>
               <table className="ui-tab">
@@ -213,21 +219,21 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
                 </thead>
                 <tbody>
                   {namen(kpi).map(([id, name]) => {
-                    const a = h?.anlagen.find((x) => x.anlageId === id);
+                    const anlage = prognoseHeute?.anlagen.find((x) => x.anlageId === id);
                     return (
                       <tr key={id}>
                         <th scope="row">
                           <Punkt farbe={farbe(id)} />
                           {name}
                         </th>
-                        <td>{nf(a?.kwhTotal ?? 0, 1)}</td>
+                        <td>{zahlText(anlage?.kwhTotal ?? 0, 1)}</td>
                         <td>
-                          {nf(
-                            (a?.slots ?? []).slice(slot).reduce((s, v) => s + v, 0),
+                          {zahlText(
+                            (anlage?.slots ?? []).slice(slot).reduce((s, v) => s + v, 0),
                             1,
                           )}
                         </td>
-                        <td>{nf(mo?.anlagen.find((x) => x.anlageId === id)?.kwhTotal ?? 0, 1)}</td>
+                        <td>{zahlText(prognoseMorgen?.anlagen.find((x) => x.anlageId === id)?.kwhTotal ?? 0, 1)}</td>
                       </tr>
                     );
                   })}
@@ -261,7 +267,7 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
             <BalkenDiagramm
               anzahl={192}
               einheit={einheit === "kw" ? "kW" : "kWh"}
-              nk={einheit === "kw" ? 2 : 3}
+              nachkommastellen={einheit === "kw" ? 2 : 3}
               summe
               max={
                 hoechst > 0 && !aus.size
@@ -366,11 +372,11 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
 }
 
 function AbrufTakt({ minuten, onSetze }: { minuten: number; onSetze: (v: number) => void }) {
-  const [v, setV] = useState<number>(minuten);
+  const [eingabe, setEingabe] = useState<number>(minuten);
   const setze = useCallback((n: number | "") => {
-    if (n !== "") setV(n);
+    if (n !== "") setEingabe(n);
   }, []);
-  useEffect(() => setV(minuten), [minuten]);
+  useEffect(() => setEingabe(minuten), [minuten]);
   return (
     <div className="ui-reihe" style={{ alignItems: "end", marginTop: 8 }}>
       <div style={{ flex: "0 1 240px" }}>
@@ -381,13 +387,13 @@ function AbrufTakt({ minuten, onSetze }: { minuten: number; onSetze: (v: number)
             einheit="Minuten"
             min={15}
             max={1440}
-            wert={v}
+            wert={eingabe}
             onChange={setze}
           />
         </Formular>
       </div>
-      {v !== minuten && (
-        <button type="button" className="ui-btn haupt" onClick={() => onSetze(v)}>
+      {eingabe !== minuten && (
+        <button type="button" className="ui-btn haupt" onClick={() => onSetze(eingabe)}>
           Übernehmen
         </button>
       )}

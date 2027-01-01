@@ -32,13 +32,14 @@ export function Startseite({
   ];
 
   const key = plaetze.join();
-  const zeige = useCallback((p: Platz, weich = false) => {
-    const b = bahn.current;
-    const z =
-      b?.querySelector<HTMLElement>(`[data-platz="${p}"]`) ?? b?.querySelector<HTMLElement>('[data-platz="mitte"]');
-    if (b && z) {
-      b.scrollTo({
-        left: z.offsetLeft - b.offsetLeft,
+  const zeige = useCallback((platz: Platz, weich = false) => {
+    const behaelter = bahn.current;
+    const zielelement =
+      behaelter?.querySelector<HTMLElement>(`[data-platz="${platz}"]`) ??
+      behaelter?.querySelector<HTMLElement>('[data-platz="mitte"]');
+    if (behaelter && zielelement) {
+      behaelter.scrollTo({
+        left: zielelement.offsetLeft - behaelter.offsetLeft,
         behavior: weich && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant",
       });
     }
@@ -51,19 +52,22 @@ export function Startseite({
   }, [key, zeige]);
 
   useEffect(() => {
-    const r = rahmen.current!;
+    const element = rahmen.current!;
     const miss = () => {
-      r.style.setProperty("--st-oben", `${Math.max(0, Math.round(r.getBoundingClientRect().top + window.scrollY))}px`);
+      element.style.setProperty(
+        "--st-oben",
+        `${Math.max(0, Math.round(element.getBoundingClientRect().top + window.scrollY))}px`,
+      );
       zeige(jetzt.current);
     };
     const ro = new ResizeObserver(miss);
-    ro.observe(r);
+    ro.observe(element);
     const nachbarn = () => {
-      for (const x of r.parentElement?.children ?? []) if (x !== r) ro.observe(x);
+      for (const x of element.parentElement?.children ?? []) if (x !== element) ro.observe(x);
       miss();
     };
-    const mo = new MutationObserver(nachbarn);
-    mo.observe(r.parentElement!, { childList: true });
+    const beobachter = new MutationObserver(nachbarn);
+    beobachter.observe(element.parentElement!, { childList: true });
     nachbarn();
     const heim = () => {
       jetzt.current = "mitte";
@@ -72,7 +76,7 @@ export function Startseite({
     window.addEventListener(ZUR_MITTE, heim);
     return () => {
       ro.disconnect();
-      mo.disconnect();
+      beobachter.disconnect();
       window.removeEventListener(ZUR_MITTE, heim);
     };
   }, [zeige]);
@@ -99,13 +103,13 @@ export function Startseite({
       </div>
       {plaetze.length > 1 && (
         <nav className="st-punkte" aria-label="Seiten der Gesamtansicht">
-          {plaetze.map((p) => (
+          {plaetze.map((platz) => (
             <button
-              key={p}
+              key={platz}
               type="button"
-              aria-label={NAME[p]}
-              aria-current={p === aktiv ? "true" : undefined}
-              onClick={() => zeige(p, true)}
+              aria-label={NAME[platz]}
+              aria-current={platz === aktiv ? "true" : undefined}
+              onClick={() => zeige(platz, true)}
             >
               <i />
             </button>

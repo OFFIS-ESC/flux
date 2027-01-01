@@ -106,10 +106,10 @@ const stand = () => (haupt.n === quellenStand.n ? haupt : (haupt = { n: quellenS
 
 // Hauptgerät unter den Wärmepumpen. Nur dessen Auswertung liegt in der Tabelle wp_kpi_tag.
 export function wpSourceId(): string | null {
-  const h = stand();
-  return h.wp !== undefined
-    ? h.wp
-    : (h.wp = hauptgeraet(
+  const heutigerStand = stand();
+  return heutigerStand.wp !== undefined
+    ? heutigerStand.wp
+    : (heutigerStand.wp = hauptgeraet(
         "wpHauptgeraet",
         loadSources()
           .filter((s) => s.deviceType === "heatpump")
@@ -120,10 +120,10 @@ export function wpSourceId(): string | null {
 
 // Hauptspeicher für Warmwasser.
 export function tankSourceId(): string | null {
-  const h = stand();
-  return h.tank !== undefined
-    ? h.tank
-    : (h.tank = hauptgeraet(
+  const heutigerStand = stand();
+  return heutigerStand.tank !== undefined
+    ? heutigerStand.tank
+    : (heutigerStand.tank = hauptgeraet(
         "tankHauptgeraet",
         loadSources()
           .filter((s) => s.role === "waterTank")
@@ -245,16 +245,16 @@ export function saveWarmwasser(
   id: string | null = tankSourceId(),
 ): void {
   const jetztMs = Date.now();
-  const k = id ?? "";
-  const l = lastWw.get(k);
-  if (l && l.up === tankUp && l.down === tankDown && jetztMs - l.ms < WP_HEARTBEAT_MS) return;
+  const schluessel = id ?? "";
+  const letzter = lastWw.get(schluessel);
+  if (letzter && letzter.up === tankUp && letzter.down === tankDown && jetztMs - letzter.ms < WP_HEARTBEAT_MS) return;
   if (istHauptTank(id)) {
     insertWarmwasserStmt.run(ts, tankUp, tankDown);
   } else {
     insertWarmwasserWeitereStmt.run(id, ts, tankUp, tankDown);
   }
 
-  lastWw.set(k, { up: tankUp, down: tankDown, ms: jetztMs });
+  lastWw.set(schluessel, { up: tankUp, down: tankDown, ms: jetztMs });
 }
 
 const warmwasserRangeStmt = db.prepare(
@@ -354,7 +354,7 @@ const istHauptWp = (id: string | null | undefined) => !id || id === wpSourceId()
 
 // Kennzahlen eines Tages speichern. Weitere Wärmepumpen stehen in wp_kpi_weitere.
 export function saveWpKpiTag(
-  k: {
+  kennzahlen: {
     tag: string;
     kompressorH: number;
     heizH: number;
@@ -386,11 +386,11 @@ export function saveWpKpiTag(
   id: string | null = wpSourceId(),
 ): void {
   if (istHauptWp(id)) {
-    wpKpiUpsertStmt.run({ kompHzMin: null, kompHzMax: null, kompHzMittel: null, ...k } as any);
+    wpKpiUpsertStmt.run({ kompHzMin: null, kompHzMax: null, kompHzMittel: null, ...kennzahlen } as any);
   } else {
     db.prepare(
       `INSERT OR REPLACE INTO wp_kpi_weitere (source, tag, ${KPI_SPALTEN.join(", ")}) VALUES (?, ?, ${KPI_SPALTEN.map(() => "?").join(", ")})`,
-    ).run(id, k.tag, ...KPI_SPALTEN.map((s) => ((k as any)[s] ?? null) as number | null));
+    ).run(id, kennzahlen.tag, ...KPI_SPALTEN.map((s) => ((kennzahlen as any)[s] ?? null) as number | null));
   }
 }
 
@@ -415,19 +415,19 @@ export const wpTageOhneHz = (): Array<{ id: string | null; tag: string }> => [
 export function updateWpKpiHz(
   tag: string,
   id: string | null,
-  h: { kompHzMin: number; kompHzMax: number; kompHzMittel: number },
+  frequenz: { kompHzMin: number; kompHzMax: number; kompHzMittel: number },
 ): void {
   if (istHauptWp(id)) {
     db.prepare("UPDATE wp_kpi_tag SET kompHzMin = ?, kompHzMax = ?, kompHzMittel = ? WHERE tag = ?").run(
-      h.kompHzMin,
-      h.kompHzMax,
-      h.kompHzMittel,
+      frequenz.kompHzMin,
+      frequenz.kompHzMax,
+      frequenz.kompHzMittel,
       tag,
     );
   } else {
     db.prepare(
       "UPDATE wp_kpi_weitere SET kompHzMin = ?, kompHzMax = ?, kompHzMittel = ? WHERE source = ? AND tag = ?",
-    ).run(h.kompHzMin, h.kompHzMax, h.kompHzMittel, id, tag);
+    ).run(frequenz.kompHzMin, frequenz.kompHzMax, frequenz.kompHzMittel, id, tag);
   }
 }
 

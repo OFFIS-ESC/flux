@@ -24,14 +24,14 @@ import { Stufen } from "./Stufen";
 
 // Liste der Aufträge mit Start, Ändern und Löschen.
 export function AuftragListe({
-  s,
+  stand,
   darfAendern,
   speichere,
   tue,
   melde,
   onDialog,
 }: {
-  s: Stand;
+  stand: Stand;
   darfAendern: boolean;
   speichere: (p: Partial<Pick<Stand, "auftraege" | "plan">>, text: string) => Promise<boolean>;
   tue: Tue;
@@ -46,19 +46,22 @@ export function AuftragListe({
     melde({ ok: r.ok && !r.teilweise, text: r.ok ? r.text : r.error });
   };
 
-  const weg = (a: Auftrag) => {
-    const n = s.plan.filter((t) => t.auftrag === a.id).length;
+  const weg = (auftrag: Auftrag) => {
+    const termine = stand.plan.filter((t) => t.auftrag === auftrag.id).length;
     if (
       window.confirm(
-        `Auftrag „${a.name}“ löschen${n ? `? ${n === 1 ? "Ein Termin" : `${n} Termine`} im Wochenplan ${n === 1 ? "entfällt" : "entfallen"}` : ""}?`.replace(
+        `Auftrag „${auftrag.name}“ löschen${termine ? `? ${termine === 1 ? "Ein Termin" : `${termine} Termine`} im Wochenplan ${termine === 1 ? "entfällt" : "entfallen"}` : ""}?`.replace(
           "??",
           "?",
         ),
       )
     ) {
       void speichere(
-        { auftraege: s.auftraege.filter((x) => x.id !== a.id), plan: s.plan.filter((t) => t.auftrag !== a.id) },
-        `„${a.name}“ ist gelöscht.`,
+        {
+          auftraege: stand.auftraege.filter((x) => x.id !== auftrag.id),
+          plan: stand.plan.filter((t) => t.auftrag !== auftrag.id),
+        },
+        `„${auftrag.name}“ ist gelöscht.`,
       );
     }
   };
@@ -86,30 +89,30 @@ export function AuftragListe({
         ) : undefined
       }
     >
-      {!s.auftraege.length && (
+      {!stand.auftraege.length && (
         <div className="ui-leer">Noch kein Auftrag. Ein Beispiel: „Küche nach dem Essen“, saugen und wischen.</div>
       )}
-      {s.auftraege.map((a) => (
-        <div key={a.id} className="sr-auftrag">
+      {stand.auftraege.map((auftrag) => (
+        <div key={auftrag.id} className="sr-auftrag">
           <span>
-            <b>{a.name}</b>
+            <b>{auftrag.name}</b>
             <span className="ui-neben">
-              {auftragText(a, s.raeume)}
-              {a.mal > 1 ? `, ${a.mal} Durchgänge` : ""}
+              {auftragText(auftrag, stand.raeume)}
+              {auftrag.mal > 1 ? `, ${auftrag.mal} Durchgänge` : ""}
             </span>
           </span>
           <span className="ui-reihe">
             {darf("bedienen") && (
-              <button type="button" className="ui-btn haupt" disabled={busy} onClick={() => void starte(a)}>
+              <button type="button" className="ui-btn haupt" disabled={busy} onClick={() => void starte(auftrag)}>
                 Starten
               </button>
             )}
             {darfAendern && (
               <>
-                <button type="button" className="ui-btn" onClick={() => onDialog(a)}>
+                <button type="button" className="ui-btn" onClick={() => onDialog(auftrag)}>
                   Ändern
                 </button>
-                <button type="button" className="ui-btn" onClick={() => weg(a)}>
+                <button type="button" className="ui-btn" onClick={() => weg(auftrag)}>
                   Löschen
                 </button>
               </>
@@ -124,16 +127,16 @@ export function AuftragListe({
 // Auftrag anlegen oder ändern.
 export function AuftragDialog({
   start,
-  s,
+  stand,
   onZu,
   onFertig,
 }: {
   start: Partial<Auftrag>;
-  s: Stand;
+  stand: Stand;
   onZu: () => void;
   onFertig: (a: Auftrag) => void;
 }) {
-  const [a, setA] = useState<Auftrag>(() => ({
+  const [auftrag, setAuftrag] = useState<Auftrag>(() => ({
     id: neueKennung(),
     name: "",
     raeume: [],
@@ -144,22 +147,26 @@ export function AuftragDialog({
     ...start,
   }));
 
-  const set = (p: Partial<Auftrag>) => setA((x) => ({ ...x, ...p }));
-  const erreicht = new Set(s.sauger.flatMap((r) => r.erreicht));
-  const g = geschosse(s.raeume);
+  const set = (p: Partial<Auftrag>) => setAuftrag((x) => ({ ...x, ...p }));
+  const erreicht = new Set(stand.sauger.flatMap((r) => r.erreicht));
+  const geschossliste = geschosse(stand.raeume);
   const [geschoss, setG] = useState(
-    () => s.raeume.find((r) => a.raeume.includes(r.id))?.geschoss ?? (g.includes("eg") ? "eg" : (g[0] ?? "")),
+    () =>
+      stand.raeume.find((r) => auftrag.raeume.includes(r.id))?.geschoss ??
+      (geschossliste.includes("eg") ? "eg" : (geschossliste[0] ?? "")),
   );
-  const gruppe = (id: string) => s.sauger.flatMap((r) => r.gruppen).find((l) => l.includes(id)) ?? [id];
+  const gruppe = (id: string) => stand.sauger.flatMap((r) => r.gruppen).find((l) => l.includes(id)) ?? [id];
   const tippe = (id: string) => {
     const l = gruppe(id);
-    set({ raeume: a.raeume.includes(id) ? a.raeume.filter((x) => !l.includes(x)) : [...a.raeume, ...l] });
+    set({
+      raeume: auftrag.raeume.includes(id) ? auftrag.raeume.filter((x) => !l.includes(x)) : [...auftrag.raeume, ...l],
+    });
   };
-  const hier = s.raeume.filter((r) => r.geschoss === geschoss);
+  const hier = stand.raeume.filter((r) => r.geschoss === geschoss);
   const ohne = hier.filter((r) => !r.punkte);
-  const namen = a.raeume.map((id) => s.raeume.find((r) => r.id === id)?.name).filter(Boolean);
-  const fremd = a.raeume.filter((x) => !erreicht.has(x));
-  const kann = kannHaus(s.sauger);
+  const namen = auftrag.raeume.map((id) => stand.raeume.find((r) => r.id === id)?.name).filter(Boolean);
+  const fremd = auftrag.raeume.filter((x) => !erreicht.has(x));
+  const kann = kannHaus(stand.sauger);
   return (
     <Dialog
       titel={start.id ? "Auftrag ändern" : "Neuer Auftrag"}
@@ -172,8 +179,10 @@ export function AuftragDialog({
           <button
             type="button"
             className="ui-btn haupt"
-            disabled={!a.raeume.length}
-            onClick={() => onFertig({ ...a, name: a.name.trim() || namen.slice(0, 3).join(", ").slice(0, 60) })}
+            disabled={!auftrag.raeume.length}
+            onClick={() =>
+              onFertig({ ...auftrag, name: auftrag.name.trim() || namen.slice(0, 3).join(", ").slice(0, 60) })
+            }
           >
             Speichern
           </button>
@@ -183,7 +192,7 @@ export function AuftragDialog({
       <TextFeld
         label="Name"
         breit
-        wert={a.name}
+        wert={auftrag.name}
         platzhalter={namen.slice(0, 3).join(", ") || "zum Beispiel Küche nach dem Essen"}
         onChange={(name) => set({ name })}
       />
@@ -193,22 +202,22 @@ export function AuftragDialog({
             breit
             label="Art der Reinigung"
             optionen={kann.arten}
-            wert={a.art === "nacheinander" ? "beides" : a.art}
+            wert={auftrag.art === "nacheinander" ? "beides" : auftrag.art}
             onChange={(art: Art) => set({ art })}
           />
         </div>
       )}
-      {g.length > 1 && (
+      {geschossliste.length > 1 && (
         <Umschalter
           label="Geschoss"
           wert={geschoss}
           onChange={setG}
-          optionen={g.map((x) => ({ v: x, l: geschossName(x, true) }))}
+          optionen={geschossliste.map((x) => ({ v: x, l: geschossName(x, true) }))}
         />
       )}
       <GeschossPlan
         raeume={hier}
-        gewaehlt={new Set(a.raeume)}
+        gewaehlt={new Set(auftrag.raeume)}
         onRaum={tippe}
         fremd={(id) => !erreicht.has(id)}
         zonen={false}
@@ -217,7 +226,7 @@ export function AuftragDialog({
       {ohne.length > 0 && (
         <div className="ui-mehrfach" role="group" aria-label="Räume ohne Umriss im Grundriss">
           {ohne.map((r) => (
-            <button key={r.id} type="button" aria-pressed={a.raeume.includes(r.id)} onClick={() => tippe(r.id)}>
+            <button key={r.id} type="button" aria-pressed={auftrag.raeume.includes(r.id)} onClick={() => tippe(r.id)}>
               {r.name}
             </button>
           ))}
@@ -227,7 +236,7 @@ export function AuftragDialog({
         {namen.length ? namen.join(", ") : "Tippe die Räume an."}
         {fremd.length > 0 && " Mindestens einen davon erreicht bisher kein Roboter."}
       </p>
-      <Stufen kann={kann} a={a} set={set} />
+      <Stufen kann={kann} auswahl={auftrag} set={set} />
     </Dialog>
   );
 }

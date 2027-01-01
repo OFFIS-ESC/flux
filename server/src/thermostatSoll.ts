@@ -39,32 +39,32 @@ export function median(l: number[]): number | null {
 }
 
 // Heutige Sollwerte eintragen: je Raum zählt der höchste des Tages.
-export function trageEin(m: SollMerker, werte: Array<[string, number | null]>, tag: string): SollMerker {
-  const n: SollMerker = {};
+export function trageEin(bisher: SollMerker, werte: Array<[string, number | null]>, tag: string): SollMerker {
+  const neu: SollMerker = {};
   for (const [id, soll] of werte) {
-    const t = { ...m[id] };
+    const t = { ...bisher[id] };
     if (soll != null && soll >= MIN && soll <= MAX) t[tag] = Math.max(t[tag] ?? 0, soll);
     const l = Object.entries(t)
       .sort((a, b) => (a[0] < b[0] ? 1 : -1))
       .slice(0, TAGE);
-    if (l.length) n[id] = Object.fromEntries(l);
+    if (l.length) neu[id] = Object.fromEntries(l);
   }
 
-  return n;
+  return neu;
 }
 
 const raeume = (a: Anlage) => a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.fuehler?.length);
 
 // Aktuelle Sollwerte aller Räume festhalten. Läuft alle zehn Minuten.
 export function merkeSollwerte(): void {
-  const a = ladeAnlage();
-  const l = a ? raeume(a) : [];
-  if (!l.length) return;
+  const anlage = ladeAnlage();
+  const teile = anlage ? raeume(anlage) : [];
+  if (!teile.length) return;
   const alle = raumGeraete();
   const alt = lies();
   const neu = trageEin(
     alt,
-    l.map((t) => [t.id, raumWerte(t.fuehler!, alle).soll]),
+    teile.map((t) => [t.id, raumWerte(t.fuehler!, alle).soll]),
     heute(),
   );
 
@@ -87,18 +87,21 @@ export type SollQuelle = "raum" | "thermostat" | "haus" | "norm";
 // Anlage mit den Raumtemperaturen, mit denen gerechnet wird. Ein eigener Wert am Raum geht vor. Ohne den Schalter beim
 // Haus bleibt alles, wie es ist.
 export function mitThermostaten(
-  a: Anlage,
+  anlage: Anlage,
   soll: () => Map<string, number> = thermostatSoll,
 ): { a: Anlage; quelle: Map<string, SollQuelle> } {
-  const m = a.gebaeude.sollThermostat === true ? soll() : new Map<string, number>();
+  const sollwerte = anlage.gebaeude.sollThermostat === true ? soll() : new Map<string, number>();
   const quelle = new Map<string, SollQuelle>();
-  const teile = a.teile.map((t) => {
+  const teile = anlage.teile.map((t) => {
     if (t.art !== "raum") return t;
-    const w = m.get(t.id);
+    const w = sollwerte.get(t.id);
     const eigen = typeof t.werte.soll === "number";
-    quelle.set(t.id, eigen ? "raum" : w != null ? "thermostat" : typeof a.gebaeude.soll === "number" ? "haus" : "norm");
+    quelle.set(
+      t.id,
+      eigen ? "raum" : w != null ? "thermostat" : typeof anlage.gebaeude.soll === "number" ? "haus" : "norm",
+    );
     return eigen || w == null ? t : { ...t, werte: { ...t.werte, soll: w } };
   });
 
-  return { a: { ...a, teile }, quelle };
+  return { a: { ...anlage, teile }, quelle };
 }

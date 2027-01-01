@@ -53,7 +53,7 @@ export interface KanalAngaben {
 }
 
 export const NTFY = "https://ntfy.sh";
-const K = { kanaele: "nachrichtenKanaele", personen: "nachrichtenPersonen" };
+const SCHLUESSEL = { kanaele: "nachrichtenKanaele", personen: "nachrichtenPersonen" };
 const istObjekt = (x: unknown): x is Record<string, any> => !!x && typeof x === "object" && !Array.isArray(x);
 
 const lies = (k: string): Record<string, any> => {
@@ -144,12 +144,12 @@ function vorgabe(): Array<{ id: string; name: string; meldungen: Meldungsart[] }
 
 // Was vom vorgegebenen Aufbau der Kanäle abweicht.
 export function kanalAngaben(): KanalAngaben {
-  return saeubereKanaele(lies(K.kanaele));
+  return saeubereKanaele(lies(SCHLUESSEL.kanaele));
 }
 
 // Nur bekannte Angaben übernehmen.
-export function saeubereKanaele(d: unknown): KanalAngaben {
-  const x = istObjekt(d) ? d : {};
+export function saeubereKanaele(daten: unknown): KanalAngaben {
+  const eingabe = istObjekt(daten) ? daten : {};
   const paare = (o: unknown, n: number) =>
     istObjekt(o)
       ? Object.fromEntries(
@@ -161,7 +161,7 @@ export function saeubereKanaele(d: unknown): KanalAngaben {
       : {};
 
   return {
-    eigene: (Array.isArray(x.eigene) ? x.eigene : [])
+    eigene: (Array.isArray(eingabe.eigene) ? eingabe.eigene : [])
       .filter((k: any) => typeof k?.id === "string" && /^eigen_\w{1,40}$/.test(k.id))
       .slice(0, 50)
       .map((k: any) => ({
@@ -171,40 +171,40 @@ export function saeubereKanaele(d: unknown): KanalAngaben {
             .trim()
             .slice(0, 60) || "Kanal",
       })),
-    namen: paare(x.namen, 60),
-    nurVerwalter: texte(x.nurVerwalter, 100),
-    wohin: paare(x.wohin, 60),
+    namen: paare(eingabe.namen, 60),
+    nurVerwalter: texte(eingabe.nurVerwalter, 100),
+    wohin: paare(eingabe.wohin, 60),
   };
 }
 
 // Angaben zu den Kanälen speichern.
 export function speichereKanaele(d: unknown): void {
-  db.setSettingRaw(K.kanaele, JSON.stringify(saeubereKanaele(d)));
+  db.setSettingRaw(SCHLUESSEL.kanaele, JSON.stringify(saeubereKanaele(d)));
 }
 
 // Alle Kanäle mit ihren Meldungen. Ein vorgegebener Kanal ohne Meldung erscheint nur, wenn `auchLeere` gesetzt ist.
 export function kanaele(auchLeere = false): Kanal[] {
-  const a = kanalAngaben();
-  const v = vorgabe();
+  const angaben = kanalAngaben();
+  const vorlage = vorgabe();
   const alle: Kanal[] = [
-    ...v.map((k) => ({
+    ...vorlage.map((k) => ({
       id: k.id,
-      name: a.namen[k.id] ?? k.name,
+      name: angaben.namen[k.id] ?? k.name,
       eigen: false,
-      nurVerwalter: a.nurVerwalter.includes(k.id),
+      nurVerwalter: angaben.nurVerwalter.includes(k.id),
       meldungen: [] as Meldungsart[],
     })),
-    ...a.eigene.map((k) => ({
+    ...angaben.eigene.map((k) => ({
       ...k,
       eigen: true,
-      nurVerwalter: a.nurVerwalter.includes(k.id),
+      nurVerwalter: angaben.nurVerwalter.includes(k.id),
       meldungen: [] as Meldungsart[],
     })),
   ];
 
-  for (const k of v) {
+  for (const k of vorlage) {
     for (const m of k.meldungen) {
-      (alle.find((x) => x.id === a.wohin[m.id]) ?? alle.find((x) => x.id === k.id)!).meldungen.push({
+      (alle.find((x) => x.id === angaben.wohin[m.id]) ?? alle.find((x) => x.id === k.id)!).meldungen.push({
         ...m,
         heimat: k.id,
       });
@@ -222,23 +222,25 @@ const erlaubt = (k: Kanal, m: Meldungsart, r: Wer): boolean =>
 
 const LEER: Person = { empfang: { an: true, server: "", topic: "", priority: 3 }, kanaele: [], ausnahmen: {} };
 
-function sauberePerson(d: unknown): Person {
-  const x = istObjekt(d) ? d : {};
-  const e = istObjekt(x.empfang) ? x.empfang : {};
-  const p = Math.round(Number(e.priority));
+function sauberePerson(daten: unknown): Person {
+  const eingabe = istObjekt(daten) ? daten : {};
+  const empfang = istObjekt(eingabe.empfang) ? eingabe.empfang : {};
+  const prioritaet = Math.round(Number(empfang.priority));
   return {
     empfang: {
-      an: e.an !== false,
-      server: /^https?:\/\/[^\s]+$/i.test(String(e.server ?? "").trim()) ? String(e.server).trim().slice(0, 200) : "",
-      topic: String(e.topic ?? "")
+      an: empfang.an !== false,
+      server: /^https?:\/\/[^\s]+$/i.test(String(empfang.server ?? "").trim())
+        ? String(empfang.server).trim().slice(0, 200)
+        : "",
+      topic: String(empfang.topic ?? "")
         .trim()
         .slice(0, 120),
-      priority: p >= 1 && p <= 5 ? p : 3,
+      priority: prioritaet >= 1 && prioritaet <= 5 ? prioritaet : 3,
     },
-    kanaele: texte(x.kanaele, 100),
-    ausnahmen: istObjekt(x.ausnahmen)
+    kanaele: texte(eingabe.kanaele, 100),
+    ausnahmen: istObjekt(eingabe.ausnahmen)
       ? Object.fromEntries(
-          Object.entries(x.ausnahmen)
+          Object.entries(eingabe.ausnahmen)
             .filter(([, v]) => typeof v === "boolean")
             .slice(0, 1000)
             .map(([k, v]) => [k.slice(0, 120), v as boolean]),
@@ -249,16 +251,16 @@ function sauberePerson(d: unknown): Person {
 
 // Was ein Nutzer eingestellt hat.
 export const person = (id: string): Person => {
-  const p = lies(K.personen)[id];
+  const p = lies(SCHLUESSEL.personen)[id];
   return p ? sauberePerson(p) : structuredClone(LEER);
 };
 
 // Einstellungen eines Nutzers speichern.
 export function speicherePerson(id: string, p: Partial<Person>): Person {
-  const alle = lies(K.personen);
+  const alle = lies(SCHLUESSEL.personen);
   const neu = sauberePerson({ ...person(id), ...p });
   alle[id] = neu;
-  db.setSettingRaw(K.personen, JSON.stringify(alle));
+  db.setSettingRaw(SCHLUESSEL.personen, JSON.stringify(alle));
   return neu;
 }
 
@@ -268,34 +270,36 @@ export const neuesTopic = (): string => `flux-${randomBytes(9).toString("hex")}`
 
 // Die Auswahl eines Nutzers, nur mit Meldungen, die er sehen darf.
 export function auswahl(
-  n: Nutzer,
+  nutzer: Nutzer,
 ): Array<{ id: string; name: string; an: boolean; meldungen: Array<{ id: string; label: string; an: boolean }> }> {
-  const p = person(n.id);
+  const einstellung = person(nutzer.id);
   return kanaele()
     .map((k) => ({
       id: k.id,
       name: k.name,
-      an: p.kanaele.includes(k.id),
+      an: einstellung.kanaele.includes(k.id),
       meldungen: k.meldungen
-        .filter((m) => erlaubt(k, m, n))
-        .map((m) => ({ id: m.id, label: m.label, an: will(p, k, m) })),
+        .filter((m) => erlaubt(k, m, nutzer))
+        .map((m) => ({ id: m.id, label: m.label, an: will(einstellung, k, m) })),
     }))
     .filter((k) => k.meldungen.length);
 }
 
 // Kanäle und Ausnahmen übernehmen. Ausnahmen, die nichts mehr ändern, entfallen.
-export function waehle(n: Nutzer, gewaehlt: unknown, ausnahmen: unknown): void {
-  const ks = kanaele();
-  const da = new Set(ks.filter((k) => k.meldungen.some((m) => erlaubt(k, m, n))).map((k) => k.id));
-  const an = texte(gewaehlt, 100).filter((k) => da.has(k));
-  const a = istObjekt(ausnahmen) ? ausnahmen : {};
-  speicherePerson(n.id, {
+export function waehle(nutzer: Nutzer, gewaehlt: unknown, ausnahmen: unknown): void {
+  const alleKanaele = kanaele();
+  const sichtbar = new Set(alleKanaele.filter((k) => k.meldungen.some((m) => erlaubt(k, m, nutzer))).map((k) => k.id));
+  const an = texte(gewaehlt, 100).filter((k) => sichtbar.has(k));
+  const eingabe = istObjekt(ausnahmen) ? ausnahmen : {};
+  speicherePerson(nutzer.id, {
     kanaele: an,
     ausnahmen: Object.fromEntries(
-      ks.flatMap((k) =>
+      alleKanaele.flatMap((k) =>
         k.meldungen
-          .filter((m) => erlaubt(k, m, n) && typeof a[m.id] === "boolean" && a[m.id] !== an.includes(k.id))
-          .map((m) => [m.id, a[m.id] as boolean]),
+          .filter(
+            (m) => erlaubt(k, m, nutzer) && typeof eingabe[m.id] === "boolean" && eingabe[m.id] !== an.includes(k.id),
+          )
+          .map((m) => [m.id, eingabe[m.id] as boolean]),
       ),
     ),
   });
@@ -318,12 +322,12 @@ const adresse = (c: db.NtfyChannel) => `${(c.server || NTFY).replace(/\/+$/, "")
 // An wen geht diese Meldung? Nutzer, die sie gewählt haben und sehen dürfen, dazu Empfänger ohne Nutzer. Jede Adresse
 // nur einmal.
 export function empfaenger(meldung: string): db.NtfyChannel[] {
-  const k = kanaele().find((x) => x.meldungen.some((m) => m.id === meldung));
-  const m = k?.meldungen.find((x) => x.id === meldung);
+  const kanal = kanaele().find((x) => x.meldungen.some((m) => m.id === meldung));
+  const meldungsart = kanal?.meldungen.find((x) => x.id === meldung);
   const leute =
-    k && m
+    kanal && meldungsart
       ? nutzer()
-          .filter((n) => erlaubt(k, m, n) && will(person(n.id), k, m))
+          .filter((n) => erlaubt(kanal, meldungsart, n) && will(person(n.id), kanal, meldungsart))
           .map((n) => alsKanal(n, person(n.id).empfang))
           .filter((c) => c.enabled)
       : [];
@@ -345,38 +349,40 @@ export function empfaenger(meldung: string): db.NtfyChannel[] {
 // werden erst genannt und nur nach Bestätigung weggelassen.
 export function ordneZu(
   kanalId: string,
-  n: Nutzer,
+  nutzer: Nutzer,
   trotzdem = false,
 ): { ok: true } | { ok: false; error: string; fehlen?: string[] } {
-  const c = db.loadNtfyChannels().find((x) => x.id === kanalId);
-  if (!c) return { ok: false, error: "Diesen Empfänger gibt es nicht mehr." };
-  const p = person(n.id);
+  const empfaenger = db.loadNtfyChannels().find((x) => x.id === kanalId);
+  if (!empfaenger) return { ok: false, error: "Diesen Empfänger gibt es nicht mehr." };
+  const einstellung = person(nutzer.id);
   const wege = db.loadNotifyRouting();
   const hin = (m: string) => (wege[m] ?? []).includes(kanalId);
-  const gleich = p.empfang.topic && adresse(c) === adresse(alsKanal(n, p.empfang));
-  if (p.empfang.topic && !gleich) {
+  const gleich = einstellung.empfang.topic && adresse(empfaenger) === adresse(alsKanal(nutzer, einstellung.empfang));
+  if (einstellung.empfang.topic && !gleich) {
     return {
       ok: false,
-      error: `„${n.name}“ hat schon eine andere Empfangsadresse. Trage sie im Profil aus oder lass „${c.name}“ als weiteren Empfänger stehen.`,
+      error: `„${nutzer.name}“ hat schon eine andere Empfangsadresse. Trage sie im Profil aus oder lass „${empfaenger.name}“ als weiteren Empfänger stehen.`,
     };
   }
 
-  const ks = kanaele();
-  const fehlen = ks.flatMap((k) => k.meldungen.filter((m) => hin(m.id) && !erlaubt(k, m, n)).map((m) => m.label));
+  const alleKanaele = kanaele();
+  const fehlen = alleKanaele.flatMap((k) =>
+    k.meldungen.filter((m) => hin(m.id) && !erlaubt(k, m, nutzer)).map((m) => m.label),
+  );
   if (fehlen.length && !trotzdem) {
-    return { ok: false, error: `„${n.name}“ darf diese Meldungen nicht sehen: ${fehlen.join(", ")}.`, fehlen };
+    return { ok: false, error: `„${nutzer.name}“ darf diese Meldungen nicht sehen: ${fehlen.join(", ")}.`, fehlen };
   }
-  const ganz = new Set(p.kanaele);
-  const aus = { ...p.ausnahmen };
-  for (const k of ks) {
-    const l = k.meldungen.filter((m) => erlaubt(k, m, n));
-    if (l.length > 1 && l.every((m) => hin(m.id))) {
-      ganz.add(k.id);
-      for (const m of l) delete aus[m.id];
+  const ganz = new Set(einstellung.kanaele);
+  const aus = { ...einstellung.ausnahmen };
+  for (const kanal of alleKanaele) {
+    const meldungen = kanal.meldungen.filter((m) => erlaubt(kanal, m, nutzer));
+    if (meldungen.length > 1 && meldungen.every((m) => hin(m.id))) {
+      ganz.add(kanal.id);
+      for (const m of meldungen) delete aus[m.id];
     } else {
-      for (const m of l) {
+      for (const m of meldungen) {
         if (hin(m.id)) {
-          if (ganz.has(k.id)) {
+          if (ganz.has(kanal.id)) {
             delete aus[m.id];
           } else {
             aus[m.id] = true;
@@ -386,10 +392,15 @@ export function ordneZu(
     }
   }
 
-  speicherePerson(n.id, {
+  speicherePerson(nutzer.id, {
     empfang: gleich
-      ? p.empfang
-      : { an: c.enabled, server: c.server === NTFY ? "" : c.server, topic: c.topic, priority: c.priority ?? 3 },
+      ? einstellung.empfang
+      : {
+          an: empfaenger.enabled,
+          server: empfaenger.server === NTFY ? "" : empfaenger.server,
+          topic: empfaenger.topic,
+          priority: empfaenger.priority ?? 3,
+        },
     kanaele: [...ganz],
     ausnahmen: aus,
   });
@@ -410,7 +421,9 @@ export function ordneZu(
 // Nach Namen statt Kennung, auf einer anderen Installation haben Nutzer andere Kennungen.
 export const exportiere = () => ({
   themen: kanalAngaben(),
-  personen: Object.fromEntries(nutzer().flatMap((n) => (lies(K.personen)[n.id] ? [[n.name, person(n.id)]] : []))),
+  personen: Object.fromEntries(
+    nutzer().flatMap((n) => (lies(SCHLUESSEL.personen)[n.id] ? [[n.name, person(n.id)]] : [])),
+  ),
 });
 
 // Aus einer Sicherung einlesen. Angaben zu Personen, die es hier nicht gibt, entfallen.

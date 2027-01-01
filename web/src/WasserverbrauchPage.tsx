@@ -8,7 +8,7 @@ import { DateNav } from "./DateNav";
 import { MonthNav, monatText } from "./MonthNav";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { slotTimeRange } from "./ChartHoverLayer";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Karte, Kennzahl, Kennzahlen, Seite } from "./ui/Bausteine";
 import { BalkenDiagramm } from "./ui/Diagramm";
 import { WASSER_FARBE } from "./ui/farben";
@@ -29,7 +29,7 @@ interface Monat {
   grundpreisMonat: number;
 }
 
-const eur = (n: number) => `${nf(n, 2)} €`;
+const eur = (n: number) => `${zahlText(n, 2)} €`;
 
 export function WasserverbrauchPage() {
   const heute = isoLokal();
@@ -89,8 +89,8 @@ export function WasserverbrauchPage() {
   const summe = (f: (r: MonatRow) => number) => rows.reduce((a, r) => a + f(r), 0);
   const liter = summe((r) => r.liter);
   const kosten = summe((r) => r.kosten);
-  const [mj, mm] = month.split("-").map(Number);
-  const tage = new Date(mj, mm, 0).getDate();
+  const [monatsjahr, monatszahl] = month.split("-").map(Number);
+  const tage = new Date(monatsjahr, monatszahl, 0).getDate();
   const zeile = (i: number) => rows.find((r) => Number(r.tag.slice(8, 10)) === i + 1);
   const laedt = <div className="ui-leer">Daten werden geladen …</div>;
 
@@ -109,24 +109,24 @@ export function WasserverbrauchPage() {
       <Kennzahlen>
         <Kennzahl
           label={date === heute ? "Heute bisher" : "Tagesverbrauch"}
-          wert={tagDa ? nf(tagDa.summe, 0) : "…"}
+          wert={tagDa ? zahlText(tagDa.summe, 0) : "…"}
           einheit="Liter"
         />
         <Kennzahl
           label={monatText(month)}
-          wert={monatDa ? nf(liter / 1000, 2) : "…"}
+          wert={monatDa ? zahlText(liter / 1000, 2) : "…"}
           einheit="m³"
-          neben={rows.length ? `im Mittel ${nf(liter / rows.length, 0)} Liter am Tag` : undefined}
+          neben={rows.length ? `im Mittel ${zahlText(liter / rows.length, 0)} Liter am Tag` : undefined}
         />
         <Kennzahl
           label={`Kosten ${monatText(month)}`}
-          wert={monatDa ? nf(kosten, 2) : "…"}
+          wert={monatDa ? zahlText(kosten, 2) : "…"}
           einheit="€"
           neben="mit Grundpreis"
         />
         <Kennzahl
           label="Zählerstand"
-          wert={stand?.stand != null ? nf(stand.stand, 3) : "–"}
+          wert={stand?.stand != null ? zahlText(stand.stand, 3) : "–"}
           einheit="m³"
           neben={
             stand?.ts
@@ -151,10 +151,10 @@ export function WasserverbrauchPage() {
           <div className="ui-leer">Für diesen Tag sind keine Wasserdaten vorhanden.</div>
         ) : (
           <BalkenDiagramm
-            beschreibung={`Wasserverbrauch am ${date}, zusammen ${nf(tagDa.summe, 0)} Liter`}
+            beschreibung={`Wasserverbrauch am ${date}, zusammen ${zahlText(tagDa.summe, 0)} Liter`}
             anzahl={96}
             einheit="Liter"
-            nk={0}
+            nachkommastellen={0}
             xTicks={[0, 4, 8, 12, 16, 20].map((s) => ({ i: s * 4, l: `${s}:00` }))}
             titel={(i) => `${slotTimeRange(i)} Uhr`}
             balken={[{ id: "w", label: "Verbrauch", farbe: WASSER_FARBE, werte: tagDa.values }]}
@@ -181,7 +181,7 @@ export function WasserverbrauchPage() {
             anzahl={tage}
             xMitte
             einheit="Liter"
-            nk={0}
+            nachkommastellen={0}
             xTicks={[1, 8, 15, 22, 29].filter((t) => t <= tage).map((t) => ({ i: t - 1, l: `${t}.` }))}
             titel={(i) => `${i + 1}. ${monatText(month)}`}
             gewaehlt={date.slice(0, 7) === month ? Number(date.slice(8, 10)) - 1 : null}
@@ -222,7 +222,7 @@ export function WasserverbrauchPage() {
                 {rows.map((r) => (
                   <tr key={r.tag} className={`wahl${r.tag === date ? " aktiv" : ""}`} onClick={() => pickDate(r.tag)}>
                     <th scope="row">{Number(r.tag.slice(8, 10))}.</th>
-                    <td>{nf(r.liter, 0)}</td>
+                    <td>{zahlText(r.liter, 0)}</td>
                     <td>{eur(r.verbrauchskosten)}</td>
                     <td>{eur(r.grundpreis)}</td>
                     <td>{eur(r.kosten)}</td>
@@ -232,7 +232,7 @@ export function WasserverbrauchPage() {
               <tfoot>
                 <tr>
                   <th scope="row">Summe</th>
-                  <td>{nf(liter, 0)}</td>
+                  <td>{zahlText(liter, 0)}</td>
                   <td>{eur(summe((r) => r.verbrauchskosten))}</td>
                   <td>{eur(summe((r) => r.grundpreis))}</td>
                   <td>{eur(kosten)}</td>

@@ -70,9 +70,9 @@ export class Cloud {
     return `https://${this.konto.region}.${HAUS[this.konto.marke].domain}:13267`;
   }
   private async hole(pfad: string, art: string, inhalt: string, token?: string): Promise<any> {
-    let r: Response;
+    let antwort: Response;
     try {
-      r = await fetch(this.basis + pfad, {
+      antwort = await fetch(this.basis + pfad, {
         method: "POST",
         signal: AbortSignal.timeout(ZEIT_MS),
         body: inhalt,
@@ -93,43 +93,43 @@ export class Cloud {
       );
     }
 
-    const t = await r.text();
-    let j: any = null;
+    const text = await antwort.text();
+    let daten: any = null;
     try {
-      j = t ? JSON.parse(t) : null;
+      daten = text ? JSON.parse(text) : null;
     } catch {
       /* keine JSON-Antwort */
     }
 
-    if (!r.ok) {
+    if (!antwort.ok) {
       throw Object.assign(
         new Error(
-          `Die Cloud des Herstellers meldet Fehler ${r.status}${j?.msg || j?.error_description ? `: ${String(j.error_description ?? j.msg).slice(0, 120)}` : ""}`,
+          `Die Cloud des Herstellers meldet Fehler ${antwort.status}${daten?.msg || daten?.error_description ? `: ${String(daten.error_description ?? daten.msg).slice(0, 120)}` : ""}`,
         ),
-        { status: r.status },
+        { status: antwort.status },
       );
     }
 
-    return j;
+    return daten;
   }
   private async melde(was: Record<string, string>): Promise<void> {
-    const j = await this.hole(
+    const antwort = await this.hole(
       "/dreame-auth/oauth/token",
       "application/x-www-form-urlencoded",
       new URLSearchParams({ platform: "IOS", scope: "all", ...was }).toString(),
     );
 
-    const d = j?.access_token ? j : (j?.data ?? {});
-    if (!d.access_token) {
-      throw Object.assign(new Error(String(j?.error_description ?? j?.msg ?? "keine Freigabe erhalten")), {
+    const daten = antwort?.access_token ? antwort : (antwort?.data ?? {});
+    if (!daten.access_token) {
+      throw Object.assign(new Error(String(antwort?.error_description ?? antwort?.msg ?? "keine Freigabe erhalten")), {
         status: 401,
       });
     }
 
-    this.token = d.access_token;
-    this.erneuern = d.refresh_token ?? "";
-    this.uid = String(d.uid ?? this.uid);
-    this.bis = Date.now() + (Number(d.expires_in) || 3600) * 1000;
+    this.token = daten.access_token;
+    this.erneuern = daten.refresh_token ?? "";
+    this.uid = String(daten.uid ?? this.uid);
+    this.bis = Date.now() + (Number(daten.expires_in) || 3600) * 1000;
   }
   // Anmelden oder die Anmeldung verlängern. Gleichzeitige Aufrufe teilen sich einen Versuch.
   private anmelden(): Promise<void> {
@@ -180,9 +180,13 @@ export class Cloud {
   }
   // Alle Saugroboter des Kontos.
   async geraete(): Promise<CloudGeraet[]> {
-    const j = await this.frage("/dreame-user-iot/iotuserbind/device/listV2", { page: 1, pageSize: 100 });
-    const l = j?.data?.page?.records ?? j?.data?.records ?? j?.data?.list ?? (Array.isArray(j?.data) ? j.data : []);
-    return (l as any[])
+    const antwort = await this.frage("/dreame-user-iot/iotuserbind/device/listV2", { page: 1, pageSize: 100 });
+    const eintraege =
+      antwort?.data?.page?.records ??
+      antwort?.data?.records ??
+      antwort?.data?.list ??
+      (Array.isArray(antwort?.data) ? antwort.data : []);
+    return (eintraege as any[])
       .filter((g) => g?.did && /\.vacuum\./.test(String(g.model)))
       .map((g) => ({
         did: String(g.did),
@@ -193,22 +197,25 @@ export class Cloud {
         online: g.online !== false,
       }));
   }
-  private async sende(g: CloudGeraet, method: string, params: unknown): Promise<any> {
+  private async sende(geraet: CloudGeraet, method: string, params: unknown): Promise<any> {
     const id = ++this.nr;
-    const j = await this.frage(`/dreame-iot-com-${(g.domain || this.konto.region).split(".")[0]}/device/sendCommand`, {
-      did: g.did,
-      id,
-      data: { did: g.did, id, method, params },
-    });
+    const antwort = await this.frage(
+      `/dreame-iot-com-${(geraet.domain || this.konto.region).split(".")[0]}/device/sendCommand`,
+      {
+        did: geraet.did,
+        id,
+        data: { did: geraet.did, id, method, params },
+      },
+    );
 
-    if (j?.code === 80001) throw new NichtErreichbar("Der Roboter ist offline");
-    if (j?.code) {
+    if (antwort?.code === 80001) throw new NichtErreichbar("Der Roboter ist offline");
+    if (antwort?.code) {
       throw new Error(
-        `Der Roboter hat den Befehl abgelehnt (${j.code}${j.msg ? `, ${String(j.msg).slice(0, 80)}` : ""})`,
+        `Der Roboter hat den Befehl abgelehnt (${antwort.code}${antwort.msg ? `, ${String(antwort.msg).slice(0, 80)}` : ""})`,
       );
     }
 
-    return j?.data ?? j;
+    return antwort?.data ?? antwort;
   }
   // Messwerte lesen. Was das Gerät nicht kennt, fehlt in der Antwort.
   async lies(g: CloudGeraet, l: ReadonlyArray<readonly [number, number]>): Promise<Ergebnis[]> {
@@ -222,16 +229,17 @@ export class Cloud {
     return (r as Ergebnis[]).filter((x) => x && !x.code && x.value != null);
   }
   // Einstellungen schreiben.
-  async setze(g: CloudGeraet, l: Array<{ siid: number; piid: number; value: unknown }>): Promise<void> {
-    const d = await this.sende(
-      g,
+  async setze(geraet: CloudGeraet, werte: Array<{ siid: number; piid: number; value: unknown }>): Promise<void> {
+    const daten = await this.sende(
+      geraet,
       "set_properties",
-      l.map((x) => ({ did: g.did, ...x })),
+      werte.map((x) => ({ did: geraet.did, ...x })),
     );
 
-    const r = Array.isArray(d) ? d : (d?.result ?? []);
-    const f = (r as Ergebnis[]).find((x) => x?.code);
-    if (f) throw new Error(`Der Roboter hat die Einstellung ${f.siid}.${f.piid} abgelehnt (${f.code})`);
+    const ergebnisse = Array.isArray(daten) ? daten : (daten?.result ?? []);
+    const ergebnis = (ergebnisse as Ergebnis[]).find((x) => x?.code);
+    if (ergebnis)
+      throw new Error(`Der Roboter hat die Einstellung ${ergebnis.siid}.${ergebnis.piid} abgelehnt (${ergebnis.code})`);
   }
   // Befehl auslösen, auf Wunsch mit Angaben.
   async tue(
@@ -245,10 +253,10 @@ export class Cloud {
     return r?.out ?? [];
   }
   // Abgeschlossene Reinigungen ab einem Zeitpunkt (Unix-Sekunden), neueste zuerst.
-  async verlauf(g: CloudGeraet, ab: number, anzahl = 50): Promise<any[]> {
-    const j = await this.frage("/dreame-user-iot/iotstatus/history", {
-      uid: g.uid || this.uid,
-      did: g.did,
+  async verlauf(geraet: CloudGeraet, ab: number, anzahl = 50): Promise<any[]> {
+    const antwort = await this.frage("/dreame-user-iot/iotstatus/history", {
+      uid: geraet.uid || this.uid,
+      did: geraet.did,
       from: ab || 1687019188,
       limit: anzahl,
       siid: "4",
@@ -257,26 +265,27 @@ export class Cloud {
       type: 3,
     });
 
-    return Array.isArray(j?.data?.list) ? j.data.list : [];
+    return Array.isArray(antwort?.data?.list) ? antwort.data.list : [];
   }
   // Datei aus dem Speicher des Herstellers, etwa eine Karte.
-  async datei(g: CloudGeraet, name: string): Promise<Buffer> {
+  async datei(geraet: CloudGeraet, name: string): Promise<Buffer> {
     let grund = "keine Adresse erhalten";
-    for (const p of ["getDownloadUrl", "getOss1dDownloadUrl"]) {
+    for (const pfad of ["getDownloadUrl", "getOss1dDownloadUrl"]) {
       try {
-        const j = await this.frage(`/dreame-user-iot/iotfile/${p}`, {
-          did: g.did,
-          uid: g.uid || this.uid,
-          model: g.modell,
+        const antwort = await this.frage(`/dreame-user-iot/iotfile/${pfad}`, {
+          did: geraet.did,
+          uid: geraet.uid || this.uid,
+          model: geraet.modell,
           filename: name,
           region: this.konto.region,
         });
 
-        const u = typeof j?.data === "string" ? j.data : (j?.data?.url ?? j?.data?.downloadUrl);
-        if (typeof u !== "string" || !/^https:\/\//.test(u)) continue;
-        const r = await fetch(u, { signal: AbortSignal.timeout(ZEIT_MS) });
-        if (r.ok) return Buffer.from(await r.arrayBuffer());
-        grund = `Fehler ${r.status}`;
+        const adresse =
+          typeof antwort?.data === "string" ? antwort.data : (antwort?.data?.url ?? antwort?.data?.downloadUrl);
+        if (typeof adresse !== "string" || !/^https:\/\//.test(adresse)) continue;
+        const abruf = await fetch(adresse, { signal: AbortSignal.timeout(ZEIT_MS) });
+        if (abruf.ok) return Buffer.from(await abruf.arrayBuffer());
+        grund = `Fehler ${abruf.status}`;
       } catch (e: any) {
         if (e instanceof Anmeldefehler) throw e;
         grund = e?.message ?? String(e);

@@ -85,10 +85,10 @@ function Oberflaeche() {
   const ich = useIch();
   const verwalter = darf("verwalten", undefined, ich);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   useEffect(() => {
-    const h = (e: Event) => setM({ ok: false, text: String((e as CustomEvent).detail) });
+    const h = (e: Event) => setMeldung({ ok: false, text: String((e as CustomEvent).detail) });
     window.addEventListener("fluxmeldung", h);
     return () => window.removeEventListener("fluxmeldung", h);
   }, []);
@@ -135,9 +135,9 @@ function Oberflaeche() {
     return <div className="loading">Verbinde mit FLUX…</div>;
   }
 
-  const a = ausstattung(state);
+  const vorhanden = ausstattung(state);
   return (
-    <AusstattungGeber a={a}>
+    <AusstattungGeber a={vorhanden}>
       <div className={`app${route === "" ? " start" : " neu"}`}>
         <Menu
           route={route}
@@ -163,8 +163,8 @@ function Oberflaeche() {
                       <StoerungsBanner alle={state.stoerungen ?? []} />
                       {verwalter && <UpdateBanner navigate={navigate} />}
                       {verwalter && <Einstieg leer={!(state.sources ?? []).length} navigate={navigate} />}
-                      {!a.leer && <Diagram state={state} a={a} />}
-                      <WaermeKnoten l={state.brennstoff ?? []} />
+                      {!vorhanden.leer && <Diagram state={state} ausstattung={vorhanden} />}
+                      <WaermeKnoten brennstoffe={state.brennstoff ?? []} />
                     </>
                   }
                 />
@@ -222,7 +222,7 @@ function Oberflaeche() {
               {route === "hilfe-ueber" && <HilfeUeberPage />}
             </Fehlergrenze>
           )}
-          <Meldung m={m} onZu={zu} />
+          <Meldung meldung={meldung} onZu={zu} />
         </main>
       </div>
     </AusstattungGeber>

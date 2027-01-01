@@ -49,7 +49,7 @@ const strahlen = (x: number, y: number, r: number) =>
 // Zeichnung zur Wetterlage.
 export function WetterSymbol({ lage, groesse = 28 }: { lage: Wetterlage | null; groesse?: number }) {
   if (!lage) return <span style={{ width: groesse, height: groesse, display: "block" }} />;
-  const g = "#8c9ba3";
+  const grau = "#8c9ba3";
   const hoch =
     lage === "regen" || lage === "schnee" || lage === "gewitter" || lage === "nebel"
       ? "translate(0 -4)"
@@ -99,9 +99,9 @@ export function WetterSymbol({ lage, groesse = 28 }: { lage: Wetterlage | null; 
           [16, 18.5],
         ].map(([x, y]) => <circle key={x} cx={x} cy={y} r="1.5" fill="#6aa7dc" />)}
       {lage === "gewitter" && <path d="M12.8 14.5l-3 4h3.4l-1.8 4.2" stroke="#e0a000" strokeWidth="2" />}
-      {lage === "nebel" && <path d="M5 18h14M7 21.5h10" stroke={g} strokeWidth="2" />}
+      {lage === "nebel" && <path d="M5 18h14M7 21.5h10" stroke={grau} strokeWidth="2" />}
       {lage === "wind" && (
-        <path d="M3 9h11a2.6 2.6 0 1 0-2.6-2.6M3 13h15.5a2.6 2.6 0 1 1-2.6 2.6M3 17h7" stroke={g} strokeWidth="2" />
+        <path d="M3 9h11a2.6 2.6 0 1 0-2.6-2.6M3 13h15.5a2.6 2.6 0 1 1-2.6 2.6M3 17h7" stroke={grau} strokeWidth="2" />
       )}
     </svg>
   );

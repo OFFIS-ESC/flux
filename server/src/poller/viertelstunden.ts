@@ -81,19 +81,20 @@ export const ausZaehler = new Set<string>();
 
 // Verteilt einen Zuwachs des Zählers gleichmäßig auf die Zeit, in der er entstanden ist.
 export function bucheEnergie(art: "verbrauch" | "pv", id: string, kwh: number, von: number, bis: number): void {
-  const S = 900_000;
-  const offen = db.getReset(VS_ANCHOR.slot, Math.floor(bis / S));
+  const VIERTELSTUNDE = 900_000;
+  const offen = db.getReset(VS_ANCHOR.slot, Math.floor(bis / VIERTELSTUNDE));
   const accum = art === "pv" ? pvVsAccum : consumerVsAccum;
   const dauer = Math.max(1, bis - von);
-  for (let s = Math.floor(von / S); s <= Math.floor((bis - 1) / S); s++) {
-    const teil = (kwh * Math.max(0, Math.min(bis, (s + 1) * S) - Math.max(von, s * S))) / dauer;
+  for (let slot = Math.floor(von / VIERTELSTUNDE); slot <= Math.floor((bis - 1) / VIERTELSTUNDE); slot++) {
+    const teil =
+      (kwh * Math.max(0, Math.min(bis, (slot + 1) * VIERTELSTUNDE) - Math.max(von, slot * VIERTELSTUNDE))) / dauer;
     if (!(teil > 0)) continue;
-    if (s >= offen) {
+    if (slot >= offen) {
       accum[id] = (accum[id] ?? 0) + teil;
     } else if (art === "pv") {
-      db.savePvViertelstunde(slotEndIso(s), id, teil, true);
+      db.savePvViertelstunde(slotEndIso(slot), id, teil, true);
     } else {
-      db.saveConsumerViertelstunde(slotEndIso(s), id, teil, true);
+      db.saveConsumerViertelstunde(slotEndIso(slot), id, teil, true);
     }
   }
 }
@@ -109,17 +110,17 @@ export function accumulateConsumers(consumers: ConsumerEntry[]): void {
   if (lastConsumerTick > 0) {
     const dtH = (nowMs - lastConsumerTick) / 3_600_000;
     if (dtH > 0 && dtH < 0.5) {
-      for (const c of consumers) {
-        if (ausZaehler.has(c.id) && !c.bidirectional) continue;
-        if (c.bidirectional) {
-          if (c.power > 0) {
-            consumerVsAccum[c.id] = (consumerVsAccum[c.id] ?? 0) + (c.power / 1000) * dtH;
-          } else if (c.power < 0) {
-            const fid = `${c.id}::feedin`;
-            consumerVsAccum[fid] = (consumerVsAccum[fid] ?? 0) + (-c.power / 1000) * dtH;
+      for (const verbraucher of consumers) {
+        if (ausZaehler.has(verbraucher.id) && !verbraucher.bidirectional) continue;
+        if (verbraucher.bidirectional) {
+          if (verbraucher.power > 0) {
+            consumerVsAccum[verbraucher.id] = (consumerVsAccum[verbraucher.id] ?? 0) + (verbraucher.power / 1000) * dtH;
+          } else if (verbraucher.power < 0) {
+            const fid = `${verbraucher.id}::feedin`;
+            consumerVsAccum[fid] = (consumerVsAccum[fid] ?? 0) + (-verbraucher.power / 1000) * dtH;
           }
-        } else if (c.power > 0) {
-          consumerVsAccum[c.id] = (consumerVsAccum[c.id] ?? 0) + (c.power / 1000) * dtH;
+        } else if (verbraucher.power > 0) {
+          consumerVsAccum[verbraucher.id] = (consumerVsAccum[verbraucher.id] ?? 0) + (verbraucher.power / 1000) * dtH;
         }
       }
     }
@@ -344,28 +345,28 @@ function captureSlotSnapshot(
   const battInCharge: Record<string, number | undefined> = {};
   const s42cIn: Record<string, number | undefined> = {};
   const s42cOut: Record<string, number | undefined> = {};
-  for (const s of sources) {
-    if (s.role === "pv") {
-      pv[s.id] = lastRead[s.id]?.values.energyTotal;
-      if (s.pvTarget === "dc") pvDc[s.id] = lastRead[s.id]?.values.energyTotal;
+  for (const quelle of sources) {
+    if (quelle.role === "pv") {
+      pv[quelle.id] = lastRead[quelle.id]?.values.energyTotal;
+      if (quelle.pvTarget === "dc") pvDc[quelle.id] = lastRead[quelle.id]?.values.energyTotal;
     }
-    if (s.role === "batteryOut") batt[s.id] = batteryOutMeter(s);
+    if (quelle.role === "batteryOut") batt[quelle.id] = batteryOutMeter(quelle);
     // AC-Speicher-Entladung über ret_aenergy (ggf. von der verknüpften Shelly).
-    if (s.role === "acBattery") acDischarge[s.id] = energyMetricOf(s.id, "energyReturnTotal");
+    if (quelle.role === "acBattery") acDischarge[quelle.id] = energyMetricOf(quelle.id, "energyReturnTotal");
     // AC-Netzladung: reine batteryIn liefert die Ladeenergie direkt über
     // energyTotal; ein acBattery-Zähler zählt beide Richtungen in energyTotal
     // (aenergy), sodass der reine Ladeanteil = energyTotal - energyReturnTotal.
-    if (s.role === "batteryIn") {
-      battInCharge[s.id] = energyMetricOf(s.id, "energyTotal");
-    } else if (s.role === "acBattery") {
-      const tot = energyMetricOf(s.id, "energyTotal");
-      const ret = energyMetricOf(s.id, "energyReturnTotal");
-      battInCharge[s.id] = tot == null ? undefined : tot - (ret ?? 0);
+    if (quelle.role === "batteryIn") {
+      battInCharge[quelle.id] = energyMetricOf(quelle.id, "energyTotal");
+    } else if (quelle.role === "acBattery") {
+      const tot = energyMetricOf(quelle.id, "energyTotal");
+      const ret = energyMetricOf(quelle.id, "energyReturnTotal");
+      battInCharge[quelle.id] = tot == null ? undefined : tot - (ret ?? 0);
     }
 
-    if (is42cRole(s.role)) {
-      s42cIn[s.id] = lastRead[s.id]?.values.gridInTotal;
-      s42cOut[s.id] = lastRead[s.id]?.values.gridOutTotal;
+    if (is42cRole(quelle.role)) {
+      s42cIn[quelle.id] = lastRead[quelle.id]?.values.gridInTotal;
+      s42cOut[quelle.id] = lastRead[quelle.id]?.values.gridOutTotal;
     }
   }
 
@@ -480,16 +481,17 @@ function ergaenzeAnker(
 ) {
   initVsAnchorIfMissing(VS_ANCHOR.gridIn, cur.gridIn);
   initVsAnchorIfMissing(VS_ANCHOR.gridOut, cur.gridOut);
-  for (const s of sources) {
-    if (sourceEnabled(s) && s.role === "pv") {
-      initVsAnchorIfMissing(vsPvKey(s.id), lastRead[s.id]?.values.energyTotal);
-      if (s.pvTarget === "dc") initVsAnchorIfMissing(vsPvDcKey(s.id), lastRead[s.id]?.values.energyTotal);
+  for (const quelle of sources) {
+    if (sourceEnabled(quelle) && quelle.role === "pv") {
+      initVsAnchorIfMissing(vsPvKey(quelle.id), lastRead[quelle.id]?.values.energyTotal);
+      if (quelle.pvTarget === "dc")
+        initVsAnchorIfMissing(vsPvDcKey(quelle.id), lastRead[quelle.id]?.values.energyTotal);
     }
-    if (sourceEnabled(s) && s.role === "batteryOut") {
-      initVsAnchorIfMissing(vsBattKey(s.id), lastRead[s.id]?.values.energyTotal);
+    if (sourceEnabled(quelle) && quelle.role === "batteryOut") {
+      initVsAnchorIfMissing(vsBattKey(quelle.id), lastRead[quelle.id]?.values.energyTotal);
     }
-    if (sourceEnabled(s) && s.role === "acBattery") {
-      initVsAnchorIfMissing(vsBattOutAcKey(s.id), energyMetricOf(s.id, "energyReturnTotal"));
+    if (sourceEnabled(quelle) && quelle.role === "acBattery") {
+      initVsAnchorIfMissing(vsBattOutAcKey(quelle.id), energyMetricOf(quelle.id, "energyReturnTotal"));
     }
     // AC-Netzladung (batteryIn + acBattery-Ladeanteil): fehlte hier bisher,
     // wodurch der battIn-Anker nach einem Neustart INNERHALB einer VS auf -1
@@ -498,18 +500,18 @@ function ergaenzeAnker(
     // dann aktuellen (bereits erhöhten) Stand -> die Ladung der Vorgänger-VS
     // wanderte fälschlich in die neue VS (battInDelta zu hoch, Verbrauch auf 0
     // gedeckelt). Analog zu den übrigen Ankern hier nachziehen.
-    if (sourceEnabled(s) && s.role === "batteryIn") {
-      initVsAnchorIfMissing(vsBattInKey(s.id), energyMetricOf(s.id, "energyTotal"));
+    if (sourceEnabled(quelle) && quelle.role === "batteryIn") {
+      initVsAnchorIfMissing(vsBattInKey(quelle.id), energyMetricOf(quelle.id, "energyTotal"));
     }
-    if (sourceEnabled(s) && s.role === "acBattery") {
-      const tot = energyMetricOf(s.id, "energyTotal");
-      const ret = energyMetricOf(s.id, "energyReturnTotal");
-      initVsAnchorIfMissing(vsBattInKey(s.id), tot == null ? undefined : tot - (ret ?? 0));
+    if (sourceEnabled(quelle) && quelle.role === "acBattery") {
+      const tot = energyMetricOf(quelle.id, "energyTotal");
+      const ret = energyMetricOf(quelle.id, "energyReturnTotal");
+      initVsAnchorIfMissing(vsBattInKey(quelle.id), tot == null ? undefined : tot - (ret ?? 0));
     }
 
-    if (is42cRole(s.role)) {
-      initVsAnchorIfMissing(`vs.42c.${s.id}`, lastRead[s.id]?.values.gridInTotal);
-      initVsAnchorIfMissing(`vs.42cOut.${s.id}`, lastRead[s.id]?.values.gridOutTotal);
+    if (is42cRole(quelle.role)) {
+      initVsAnchorIfMissing(`vs.42c.${quelle.id}`, lastRead[quelle.id]?.values.gridInTotal);
+      initVsAnchorIfMissing(`vs.42cOut.${quelle.id}`, lastRead[quelle.id]?.values.gridOutTotal);
     }
   }
 
@@ -631,27 +633,27 @@ export function checkViertelstunde(cur: {
   // Einspeisung), geht aber in die Batterie und NICHT ins Haus – daher unten von
   // verbrauch abgezogen. Kommt sonst als Hausverbrauch doppelt zum Tragen.
   let battInDelta = 0;
-  for (const s of sources) {
-    if (!sourceEnabled(s)) continue;
+  for (const quelle of sources) {
+    if (!sourceEnabled(quelle)) continue;
     // Untergeordnete Mess-Shellys (subordinateOf) NICHT eigenständig zählen: die
     // übergeordnete acBattery greift ihren Zähler bereits über powerSourceId ab.
     // Sonst würde die Ladung des Speichers doppelt abgezogen (Verbrauch zu tief,
     // bis auf 0 gedeckelt).
-    if (s.subordinateOf) continue;
-    if (s.role === "batteryIn") {
-      const end = snap?.battInCharge ? snap.battInCharge[s.id] : energyMetricOf(s.id, "energyTotal");
-      battInDelta += vsDiff(vsBattInKey(s.id), end);
-    } else if (s.role === "acBattery") {
+    if (quelle.subordinateOf) continue;
+    if (quelle.role === "batteryIn") {
+      const end = snap?.battInCharge ? snap.battInCharge[quelle.id] : energyMetricOf(quelle.id, "energyTotal");
+      battInDelta += vsDiff(vsBattInKey(quelle.id), end);
+    } else if (quelle.role === "acBattery") {
       let end: number | undefined;
       if (snap?.battInCharge) {
-        end = snap.battInCharge[s.id];
+        end = snap.battInCharge[quelle.id];
       } else {
-        const tot = energyMetricOf(s.id, "energyTotal");
-        const ret = energyMetricOf(s.id, "energyReturnTotal");
+        const tot = energyMetricOf(quelle.id, "energyTotal");
+        const ret = energyMetricOf(quelle.id, "energyReturnTotal");
         end = tot == null ? undefined : tot - (ret ?? 0);
       }
 
-      battInDelta += vsDiff(vsBattInKey(s.id), end);
+      battInDelta += vsDiff(vsBattInKey(quelle.id), end);
     }
   }
 
@@ -691,19 +693,19 @@ export function checkViertelstunde(cur: {
   // Der gespeicherte Bezug wird auf >= 0 geklemmt: speist der Abnehmer netto
   // ein, ist sein zu deckender Bedarf 0. Läuft unabhängig von der PV-Auslesung.
   let sharing42cGesamt = 0;
-  for (const s of sources) {
-    if (!is42cRole(s.role)) continue;
-    const meterIn = snap ? snap.s42cIn[s.id] : lastRead[s.id]?.values.gridInTotal;
+  for (const quelle of sources) {
+    if (!is42cRole(quelle.role)) continue;
+    const meterIn = snap ? snap.s42cIn[quelle.id] : lastRead[quelle.id]?.values.gridInTotal;
     if (meterIn == null) continue;
-    let bezug = vsDiff(`vs.42c.${s.id}`, meterIn);
+    let bezug = vsDiff(`vs.42c.${quelle.id}`, meterIn);
 
     // Optionale Einspeisung des Abnehmers gegenrechnen.
-    const meterOut = snap ? snap.s42cOut[s.id] : lastRead[s.id]?.values.gridOutTotal;
+    const meterOut = snap ? snap.s42cOut[quelle.id] : lastRead[quelle.id]?.values.gridOutTotal;
     if (meterOut != null) {
-      const eing = vsDiff(`vs.42cOut.${s.id}`, meterOut);
+      const eing = vsDiff(`vs.42cOut.${quelle.id}`, meterOut);
       bezug = Math.max(0, bezug - eing);
     }
-    db.saveSharingViertelstunde(tsEnd, s.id, bezug, doppelt);
+    db.saveSharingViertelstunde(tsEnd, quelle.id, bezug, doppelt);
     sharing42cGesamt += bezug;
   }
 
@@ -859,33 +861,33 @@ export function computeCurrentViertelstunde(): {
   const battInDetail: Record<string, { cur: number | null; anker: number; diff: number; role: string; sub?: boolean }> =
     {};
 
-  for (const s of sources) {
-    if (!sourceEnabled(s)) continue;
+  for (const quelle of sources) {
+    if (!sourceEnabled(quelle)) continue;
     // Untergeordnete Mess-Shelly: im Debug sichtbar lassen, aber NICHT zur Summe
     // addieren (die übergeordnete acBattery erfasst den Zähler via powerSourceId).
-    const isSub = !!s.subordinateOf;
-    if (s.role === "batteryIn") {
-      const cur2 = energyMetricOf(s.id, "energyTotal");
-      const diff = vsDiffPeek(vsBattInKey(s.id), cur2);
+    const isSub = !!quelle.subordinateOf;
+    if (quelle.role === "batteryIn") {
+      const cur2 = energyMetricOf(quelle.id, "energyTotal");
+      const diff = vsDiffPeek(vsBattInKey(quelle.id), cur2);
       if (!isSub) battInDelta += diff;
-      battInDetail[s.id] = {
+      battInDetail[quelle.id] = {
         cur: cur2 ?? null,
-        anker: db.getReset(vsBattInKey(s.id), -1),
+        anker: db.getReset(vsBattInKey(quelle.id), -1),
         diff,
-        role: s.role,
+        role: quelle.role,
         sub: isSub,
       };
-    } else if (s.role === "acBattery") {
-      const tot = energyMetricOf(s.id, "energyTotal");
-      const ret = energyMetricOf(s.id, "energyReturnTotal");
+    } else if (quelle.role === "acBattery") {
+      const tot = energyMetricOf(quelle.id, "energyTotal");
+      const ret = energyMetricOf(quelle.id, "energyReturnTotal");
       const end = tot == null ? undefined : tot - (ret ?? 0);
-      const diff = vsDiffPeek(vsBattInKey(s.id), end);
+      const diff = vsDiffPeek(vsBattInKey(quelle.id), end);
       if (!isSub) battInDelta += diff;
-      battInDetail[s.id] = {
+      battInDetail[quelle.id] = {
         cur: end ?? null,
-        anker: db.getReset(vsBattInKey(s.id), -1),
+        anker: db.getReset(vsBattInKey(quelle.id), -1),
         diff,
-        role: s.role,
+        role: quelle.role,
         sub: isSub,
       };
     }
@@ -904,8 +906,8 @@ export function computeCurrentViertelstunde(): {
     Record<string, { linked: string; cur: number | null; anker: number; diff: number }>
   > = {};
 
-  for (const s of sources) {
-    if (s.role !== "dcBattery" || !sourceEnabled(s)) continue;
+  for (const quelle of sources) {
+    if (quelle.role !== "dcBattery" || !sourceEnabled(quelle)) continue;
     const comp: Record<string, { linked: string; cur: number | null; anker: number; diff: number }> = {};
     const add = (rolle: string, linkedId: string | undefined, key: (id: string) => string, cur: number | undefined) => {
       if (!linkedId) return;
@@ -918,21 +920,26 @@ export function computeCurrentViertelstunde(): {
     };
 
     // PV (dc): Zähler energyTotal der verlinkten PV-Quelle, Anker vsPvDcKey.
-    add("pv", s.dcLinkedPv, vsPvDcKey, s.dcLinkedPv ? lastRead[s.dcLinkedPv]?.values.energyTotal : undefined);
+    add(
+      "pv",
+      quelle.dcLinkedPv,
+      vsPvDcKey,
+      quelle.dcLinkedPv ? lastRead[quelle.dcLinkedPv]?.values.energyTotal : undefined,
+    );
     // Entladung: batteryOut-Zähler (ggf. bidirektional), Anker vsBattKey.
-    if (s.dcLinkedBatteryOut) {
-      const outSrc = sources.find((x) => x.id === s.dcLinkedBatteryOut);
-      add("batteryOut", s.dcLinkedBatteryOut, vsBattKey, outSrc ? batteryOutMeter(outSrc) : undefined);
+    if (quelle.dcLinkedBatteryOut) {
+      const outSrc = sources.find((x) => x.id === quelle.dcLinkedBatteryOut);
+      add("batteryOut", quelle.dcLinkedBatteryOut, vsBattKey, outSrc ? batteryOutMeter(outSrc) : undefined);
     }
     // AC-Ladung: energyTotal des verlinkten Ladegeräts, Anker vsBattInKey.
     add(
       "charger",
-      s.dcLinkedCharger,
+      quelle.dcLinkedCharger,
       vsBattInKey,
-      s.dcLinkedCharger ? energyMetricOf(s.dcLinkedCharger, "energyTotal") : undefined,
+      quelle.dcLinkedCharger ? energyMetricOf(quelle.dcLinkedCharger, "energyTotal") : undefined,
     );
 
-    dcDetail[s.id] = comp;
+    dcDetail[quelle.id] = comp;
   }
 
   dbg.dcDetail = dcDetail;

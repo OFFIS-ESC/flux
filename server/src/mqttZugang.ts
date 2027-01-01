@@ -42,8 +42,8 @@ const lies = (): { stufe: Stufe; zugaenge: Zugang[] } => {
 };
 
 let stand: ReturnType<typeof lies> | null = null;
-const S = () => (stand ??= lies());
-const speichere = () => db.setSettingRaw("mqttZugang", JSON.stringify(S()));
+const schutz = () => (stand ??= lies());
+const speichere = () => db.setSettingRaw("mqttZugang", JSON.stringify(schutz()));
 
 // Themen der RFID-Leser am eingebauten Broker: Karten, PINs und die Antworten darauf.
 export const leserBasis = (s: SourceConfig): string => (s.readerTopicBase ?? "zutritt/reader").replace(/\/+$/, "");
@@ -92,29 +92,29 @@ const ipVon = (c: Client | null): string => {
   return String(x).replace(/^::ffff:/, "") || "unbekannt";
 };
 
-const nameVon = (id: string | null | undefined) => S().zugaenge.find((z) => z.id === id)?.name ?? null;
+const nameVon = (id: string | null | undefined) => schutz().zugaenge.find((z) => z.id === id)?.name ?? null;
 
-function merke(c: Client, x: Partial<Gesehen>): Gesehen {
-  const ip = ipVon(c);
-  const name = x.name ?? nameVon(aktiv.get(c)?.zugang);
-  const k = platz(ip, name);
-  const g: Gesehen = {
+function merke(client: Client, angaben: Partial<Gesehen>): Gesehen {
+  const ip = ipVon(client);
+  const name = angaben.name ?? nameVon(aktiv.get(client)?.zugang);
+  const schluessel = platz(ip, name);
+  const eintrag: Gesehen = {
     grund: name ? "ok" : "ohne",
     abgelehnt: false,
     themen: [],
     leser: false,
-    ...gesehen.get(k),
-    ...x,
+    ...gesehen.get(schluessel),
+    ...angaben,
     ip,
     name,
-    id: c.id ?? "",
+    id: client.id ?? "",
     zuletzt: Date.now(),
   };
 
-  gesehen.delete(k);
-  gesehen.set(k, g);
+  gesehen.delete(schluessel);
+  gesehen.set(schluessel, eintrag);
   if (gesehen.size > 200) gesehen.delete(gesehen.keys().next().value!);
-  return g;
+  return eintrag;
 }
 
 // Gelungene Prüfungen kurz merken: Geräte verbinden sich oft neu, und die Prüfung ist absichtlich langsam.
@@ -123,23 +123,23 @@ const schluessel = (z: Zugang, p: string) => createHash("sha256").update(`${z.ha
 const versuche = new Map<string, { n: number; ab: number }>();
 
 async function pruefe(benutzer: string, passwort: string, ip: string): Promise<Zugang | null> {
-  const z = S().zugaenge.find((x) => x.benutzer === benutzer);
-  if (!z || passwort.length > 200) return null;
-  if (gemerkt.get(z.id) === schluessel(z, passwort)) return z;
+  const zugang = schutz().zugaenge.find((x) => x.benutzer === benutzer);
+  if (!zugang || passwort.length > 200) return null;
+  if (gemerkt.get(zugang.id) === schluessel(zugang, passwort)) return zugang;
   // Bremse gegen Durchprobieren: höchstens zehn langsame Prüfungen je Adresse und Minute.
-  const v = versuche.get(ip);
-  if (v && Date.now() - v.ab < 60_000) {
-    if (v.n >= 10) return null;
-    v.n++;
+  const versuch = versuche.get(ip);
+  if (versuch && Date.now() - versuch.ab < 60_000) {
+    if (versuch.n >= 10) return null;
+    versuch.n++;
   } else {
     if (versuche.size > 2000) versuche.clear();
     versuche.set(ip, { n: 1, ab: Date.now() });
   }
 
-  if (!(await passwortStimmt(passwort, z.hash))) return null;
-  gemerkt.set(z.id, schluessel(z, passwort));
+  if (!(await passwortStimmt(passwort, zugang.hash))) return null;
+  gemerkt.set(zugang.id, schluessel(zugang, passwort));
   versuche.delete(ip);
-  return z;
+  return zugang;
 }
 
 const nein = (code: number) =>
@@ -147,53 +147,53 @@ const nein = (code: number) =>
 
 export const brokerRechte = {
   authenticate(
-    c: Client,
+    client: Client,
     benutzer: Readonly<string | undefined>,
     passwort: Readonly<Buffer | undefined>,
     fertig: (e: any, ok: boolean | null) => void,
   ): void {
     void (async () => {
-      const ip = ipVon(c);
-      const b = benutzer ?? "";
-      const p = passwort?.toString("utf8") ?? "";
-      if (b === INTERN.benutzer && p === INTERN.passwort) {
-        aktiv.set(c, { zugang: null, intern: true, leser: true, ip, client: c });
+      const ip = ipVon(client);
+      const nutzername = benutzer ?? "";
+      const kennwort = passwort?.toString("utf8") ?? "";
+      if (nutzername === INTERN.benutzer && kennwort === INTERN.passwort) {
+        aktiv.set(client, { zugang: null, intern: true, leser: true, ip, client: client });
         return fertig(null, true);
       }
-      const z = b ? await pruefe(b, p, ip) : null;
-      const grund = z ? "ok" : b ? "falsch" : "ohne";
-      if (!z) {
+      const zugang = nutzername ? await pruefe(nutzername, kennwort, ip) : null;
+      const grund = zugang ? "ok" : nutzername ? "falsch" : "ohne";
+      if (!zugang) {
         // Ein Gerät ohne Anmeldung darf ein angemeldetes nicht verdrängen, indem es dessen Kennung benutzt.
-        const belegt = [...aktiv.values()].some((x) => x.zugang && x.client.id === c.id);
-        if (S().stufe === "alle" || (S().stufe !== "aus" && belegt)) {
-          merke(c, { grund, abgelehnt: true });
-          melde(ip, b ? "falsch" : "ohne");
+        const belegt = [...aktiv.values()].some((x) => x.zugang && x.client.id === client.id);
+        if (schutz().stufe === "alle" || (schutz().stufe !== "aus" && belegt)) {
+          merke(client, { grund, abgelehnt: true });
+          melde(ip, nutzername ? "falsch" : "ohne");
           return fertig(nein(grund === "falsch" ? 4 : 5), false);
         }
       }
 
-      aktiv.set(c, { zugang: z?.id ?? null, intern: false, leser: !!z?.leser, ip, client: c });
-      merke(c, { name: z?.name ?? null, grund, abgelehnt: false });
-      if (z) {
+      aktiv.set(client, { zugang: zugang?.id ?? null, intern: false, leser: !!zugang?.leser, ip, client: client });
+      merke(client, { name: zugang?.name ?? null, grund, abgelehnt: false });
+      if (zugang) {
         behoben(`mqttab:${ip}`);
         umgestellt(ip);
       }
       fertig(null, true);
     })().catch(() => fertig(nein(5), false));
   },
-  authorizePublish(c: Client | null, packet: PublishPacket, fertig: (e?: Error | null) => void): void {
+  authorizePublish(client: Client | null, packet: PublishPacket, fertig: (e?: Error | null) => void): void {
     if (packet.topic.startsWith("$SYS/")) return fertig(new Error("$SYS/ ist reserviert"));
-    if (!c) return fertig(null);
-    const v = aktiv.get(c) ?? beendet.get(c);
+    if (!client) return fertig(null);
+    const verbindung = aktiv.get(client) ?? beendet.get(client);
     const leser = istLeserThema(packet.topic);
-    if (v?.intern) return fertig(null);
-    const g: Partial<Gesehen> & { themen: string[] } = aktiv.has(c) ? merke(c, {}) : { themen: [] };
+    if (verbindung?.intern) return fertig(null);
+    const geraet: Partial<Gesehen> & { themen: string[] } = aktiv.has(client) ? merke(client, {}) : { themen: [] };
     const kurz = packet.topic.split("/").slice(0, 2).join("/");
-    if (!g.themen.includes(kurz) && g.themen.length < 6) g.themen.push(kurz);
-    if (leser) g.leser = true;
-    if (leser && gesperrt(v)) {
-      g.abgelehnt = true;
-      melde(ipVon(c), "leser");
+    if (!geraet.themen.includes(kurz) && geraet.themen.length < 6) geraet.themen.push(kurz);
+    if (leser) geraet.leser = true;
+    if (leser && gesperrt(verbindung)) {
+      geraet.abgelehnt = true;
+      melde(ipVon(client), "leser");
       return fertig(new Error(`${packet.topic} nur mit Zugang für RFID-Leser`));
     }
 
@@ -212,7 +212,7 @@ export const brokerRechte = {
   },
 };
 
-const gesperrt = (v: Verbindung | undefined) => S().stufe !== "aus" && !v?.leser;
+const gesperrt = (v: Verbindung | undefined) => schutz().stufe !== "aus" && !v?.leser;
 // Mit eigenem Zugang angemeldet, also nicht bloß geduldet?
 export const istAngemeldet = (c: Client): boolean => !!aktiv.get(c)?.zugang;
 
@@ -270,9 +270,9 @@ export function mqttSchutz() {
   const tag = Date.now() - 86400_000;
   return {
     ok: true,
-    stufe: S().stufe,
+    stufe: schutz().stufe,
     leserDa: eigeneLeser().length > 0,
-    zugaenge: S().zugaenge.map(({ hash: _h, ...z }) => ({
+    zugaenge: schutz().zugaenge.map(({ hash: _h, ...z }) => ({
       ...z,
       verbunden: [...aktiv.values()].filter((v) => v.zugang === z.id).length,
     })),
@@ -288,10 +288,10 @@ export async function legeAn(
   name: string,
   leser: boolean,
 ): Promise<{ ok: boolean; error?: string; benutzer?: string; passwort?: string }> {
-  const n = name.trim().slice(0, 60);
-  if (!n) return { ok: false, error: "Gib dem Zugang einen Namen, zum Beispiel den des Geräts." };
+  const bezeichnung = name.trim().slice(0, 60);
+  if (!bezeichnung) return { ok: false, error: "Gib dem Zugang einen Namen, zum Beispiel den des Geräts." };
   const basis =
-    n
+    bezeichnung
       .toLowerCase()
       .replace(/ä/g, "ae")
       .replace(/ö/g, "oe")
@@ -304,10 +304,10 @@ export async function legeAn(
   const passwort = neuesPasswort();
   const hash = await passwortHash(passwort);
   let benutzer = basis;
-  for (let i = 2; S().zugaenge.some((z) => z.benutzer === benutzer); i++) benutzer = `${basis}-${i}`;
-  S().zugaenge.push({
+  for (let i = 2; schutz().zugaenge.some((z) => z.benutzer === benutzer); i++) benutzer = `${basis}-${i}`;
+  schutz().zugaenge.push({
     id: randomBytes(6).toString("hex"),
-    name: n,
+    name: bezeichnung,
     benutzer,
     hash,
     leser,
@@ -315,7 +315,7 @@ export async function legeAn(
   });
 
   speichere();
-  db.addLog(db.LOG_LEVELS.info, "zugriff", `MQTT-Zugang angelegt: ${n}`);
+  db.addLog(db.LOG_LEVELS.info, "zugriff", `MQTT-Zugang angelegt: ${bezeichnung}`);
   return { ok: true, benutzer, passwort };
 }
 
@@ -323,7 +323,7 @@ export async function legeAn(
 export async function erneuere(
   id: string,
 ): Promise<{ ok: boolean; error?: string; benutzer?: string; passwort?: string }> {
-  const z = S().zugaenge.find((x) => x.id === id);
+  const z = schutz().zugaenge.find((x) => x.id === id);
   if (!z) return { ok: false, error: "Diesen Zugang gibt es nicht mehr." };
   const passwort = neuesPasswort();
   z.hash = await passwortHash(passwort);
@@ -335,7 +335,7 @@ export async function erneuere(
 
 // Zugang löschen und seine Verbindungen trennen.
 export function entferne(id: string): boolean {
-  const s = S();
+  const s = schutz();
   const n = s.zugaenge.length;
   s.zugaenge = s.zugaenge.filter((z) => z.id !== id);
   gemerkt.delete(id);
@@ -347,7 +347,7 @@ export function entferne(id: string): boolean {
 
 // Wer muss sich am Broker anmelden: niemand, nur Zugänge mit Passwort oder alle?
 export function setzeStufe(stufe: Stufe): void {
-  S().stufe = stufe;
+  schutz().stufe = stufe;
   speichere();
   db.addLog(
     db.LOG_LEVELS.info,

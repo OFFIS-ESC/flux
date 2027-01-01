@@ -44,7 +44,7 @@ import {
 
 const TAGE = 400,
   ROHTAGE = 21,
-  VS = 900_000;
+  VIERTELSTUNDE = 900_000;
 
 const NACHBARN = [
   { id: "demo_nachbar_a", name: "Haushalt Birkenweg", kwh: 2900 },
@@ -64,17 +64,20 @@ const SAUGER_ALLE = [
 function sperreNetz(): void {
   const lokal = /^(127\.0\.0\.1|::1|localhost)$/;
   const connect = net.Socket.prototype.connect;
-  net.Socket.prototype.connect = function (this: net.Socket, ...a: any[]) {
-    const o = Array.isArray(a[0]) ? a[0][0] : a[0];
-    const z = typeof o === "object" && o ? o : { port: a[0], host: typeof a[1] === "string" ? a[1] : undefined };
-    if (z.path || !lokal.test(String(z.host ?? "localhost")) || Number(z.port) !== PORT) {
+  net.Socket.prototype.connect = function (this: net.Socket, ...argumente: any[]) {
+    const erstes = Array.isArray(argumente[0]) ? argumente[0][0] : argumente[0];
+    const ziel =
+      typeof erstes === "object" && erstes
+        ? erstes
+        : { port: argumente[0], host: typeof argumente[1] === "string" ? argumente[1] : undefined };
+    if (ziel.path || !lokal.test(String(ziel.host ?? "localhost")) || Number(ziel.port) !== PORT) {
       process.nextTick(() =>
         this.destroy(Object.assign(new Error("Im Demo-Modus gibt es keine Verbindung nach außen."), { code: "EDEMO" })),
       );
       return this;
     }
 
-    return connect.apply(this, a as any);
+    return connect.apply(this, argumente as any);
   } as any;
 
   dgram.Socket.prototype.send = function (this: dgram.Socket, ...a: any[]) {
@@ -95,7 +98,7 @@ function sperreNetz(): void {
 // --- Quellen und Einstellungen -------------------------------------------------
 function quellen(): SourceConfig[] {
   const basis = `http://127.0.0.1:${PORT}/demo-haus`;
-  const f = (
+  const feld = (
     metric: SourceField["metric"],
     jsonPath: string,
     label: string,
@@ -103,7 +106,7 @@ function quellen(): SourceConfig[] {
     scale?: number,
   ): SourceField => ({ metric, jsonPath, label, unit, ...(scale ? { scale } : {}) });
 
-  const q = (
+  const quelle = (
     id: string,
     label: string,
     role: SourceConfig["role"],
@@ -123,46 +126,46 @@ function quellen(): SourceConfig[] {
   });
 
   const dose = (k: number): SourceField[] => [
-    f("power", `switch:${k}.apower`, "Leistung", "W"),
-    f("energyTotal", `switch:${k}.aenergy.total`, "Energie gesamt", "kWh", 0.001),
+    feld("power", `switch:${k}.apower`, "Leistung", "W"),
+    feld("energyTotal", `switch:${k}.aenergy.total`, "Energie gesamt", "kWh", 0.001),
   ];
 
   return [
-    q("demo_netz", "Hauszähler", "grid", "zaehler", [
-      f("power", "em:0.total_act_power", "Leistung", "W"),
-      f("gridInTotal", "emdata:0.total_act", "Bezug gesamt", "kWh", 0.001),
-      f("gridOutTotal", "emdata:0.total_act_ret", "Einspeisung gesamt", "kWh", 0.001),
+    quelle("demo_netz", "Hauszähler", "grid", "zaehler", [
+      feld("power", "em:0.total_act_power", "Leistung", "W"),
+      feld("gridInTotal", "emdata:0.total_act", "Bezug gesamt", "kWh", 0.001),
+      feld("gridOutTotal", "emdata:0.total_act_ret", "Einspeisung gesamt", "kWh", 0.001),
     ]),
     // Unterschiedliche Adressen, sonst hielte die Anomalie-Erkennung beide Dächer für Stränge desselben Geräts.
-    ...DACH.map((d, i) =>
-      q(
-        d.id,
-        d.name,
+    ...DACH.map((dach, i) =>
+      quelle(
+        dach.id,
+        dach.name,
         "pv",
         "wechselrichter",
         [
-          f("power", `${d.feld}.Power.v`, "Leistung", "W"),
-          f("energyTotal", `${d.feld}.YieldTotal.v`, "Ertrag gesamt", "kWh"),
+          feld("power", `${dach.feld}.Power.v`, "Leistung", "W"),
+          feld("energyTotal", `${dach.feld}.YieldTotal.v`, "Ertrag gesamt", "kWh"),
         ],
         { url: `http://${i ? "localhost" : "127.0.0.1"}:${PORT}/demo-haus/wechselrichter`, pvTarget: "ac" },
       ),
     ),
-    q(
+    quelle(
       "demo_speicher",
       "Hausspeicher",
       "acBattery",
       "speicher",
       [
-        f("power", "power", "Leistung", "W"),
-        f("soc", "soc", "Ladestand", "%"),
-        f("energyTotal", "energy_total", "Energie gesamt", "kWh"),
-        f("energyReturnTotal", "energy_discharged", "Energie entladen", "kWh"),
-        f("voltage", "voltage", "Spannung", "V"),
-        f("temperature", "temperature", "Temperatur", "°C"),
+        feld("power", "power", "Leistung", "W"),
+        feld("soc", "soc", "Ladestand", "%"),
+        feld("energyTotal", "energy_total", "Energie gesamt", "kWh"),
+        feld("energyReturnTotal", "energy_discharged", "Energie entladen", "kWh"),
+        feld("voltage", "voltage", "Spannung", "V"),
+        feld("temperature", "temperature", "Temperatur", "°C"),
       ],
       { acModel: "generic", connection: "rest", room: "Technikraum" },
     ),
-    q(
+    quelle(
       "demo_wp",
       "Wärmepumpe",
       "consumer",
@@ -184,45 +187,47 @@ function quellen(): SourceConfig[] {
         room: "Technikraum",
       },
     ),
-    q("demo_wp_zaehler", "Stromzähler der Wärmepumpe", "consumer", "wp-zaehler", dose(0), { subordinateOf: "demo_wp" }),
-    q("demo_auto", "Wallbox", "evcc", "", [], {
+    quelle("demo_wp_zaehler", "Stromzähler der Wärmepumpe", "consumer", "wp-zaehler", dose(0), {
+      subordinateOf: "demo_wp",
+    }),
+    quelle("demo_auto", "Wallbox", "evcc", "", [], {
       evccHost: `127.0.0.1:${PORT}/demo-haus/evcc`,
       evccLoadpoint: 1,
       deviceType: "car",
       room: "Garage",
     }),
     ...STECKDOSEN.map((s, i) =>
-      q(s.id, s.name, "consumer", "steckdosen", dose(i), { switchable: true, icon: s.icon, room: s.raum }),
+      quelle(s.id, s.name, "consumer", "steckdosen", dose(i), { switchable: true, icon: s.icon, room: s.raum }),
     ),
-    q(
+    quelle(
       "demo_tank",
       "Warmwasserspeicher",
       "waterTank",
       "tank",
       [
-        { ...f("temperature", "oben", "Temperatur oben", "°C"), zweck: "oben" },
-        { ...f("temperature", "unten", "Temperatur unten", "°C"), zweck: "unten" },
+        { ...feld("temperature", "oben", "Temperatur oben", "°C"), zweck: "oben" },
+        { ...feld("temperature", "unten", "Temperatur unten", "°C"), zweck: "unten" },
       ],
       { intervalSec: 30, speicherLiter: 300, fuehlerObenPct: 85, fuehlerUntenPct: 30 },
     ),
-    q(
+    quelle(
       "demo_wasser",
       "Wasserzähler",
       "water",
       "wasser",
-      [{ ...f("info", "main.value", "Zählerstand", "m³"), zweck: "haupt" }],
+      [{ ...feld("info", "main.value", "Zählerstand", "m³"), zweck: "haupt" }],
       { intervalSec: 30 },
     ),
-    q("demo_ofen", "Pelletofen", "brennstoff", "", [], {
+    quelle("demo_ofen", "Pelletofen", "brennstoff", "", [], {
       bsArt: "pellets",
       bsMessung: "hand",
       bsWwAnteil: 0,
       bsWartungJahr: 90,
     }),
     ...NACHBARN.map((n) =>
-      q(n.id, n.name, "grid42cEmu", "", [], { emuProfile: "H25", jahresverbrauch: n.kwh, intervalSec: 30 }),
+      quelle(n.id, n.name, "grid42cEmu", "", [], { emuProfile: "H25", jahresverbrauch: n.kwh, intervalSec: 30 }),
     ),
-    q(SAUGER_ALLE[0].id, "Mova Erdgeschoss", "sauger", "", [], {
+    quelle(SAUGER_ALLE[0].id, "Mova Erdgeschoss", "sauger", "", [], {
       intervalSec: 15,
       saugerMarke: "mova",
       saugerRegion: "eu",
@@ -230,19 +235,19 @@ function quellen(): SourceConfig[] {
       saugerPasswort: "demo",
       saugerDid: "demo-eg",
     }),
-    q(SAUGER_ALLE[1].id, "Roborock Obergeschoss", "sauger", "", [], {
+    quelle(SAUGER_ALLE[1].id, "Roborock Obergeschoss", "sauger", "", [], {
       intervalSec: 15,
       saugerMarke: "valetudo",
       valetudoHost: VALETUDO.host,
     }),
-    q("demo_wetter", "Wetter", "weather", "", [], { wetterLat: ORT.lat, wetterLon: ORT.lon }),
-    q("demo_co2", "CO₂ im Netzstrom", "entsoe", "", [], { entsoeToken: "demo" }),
+    quelle("demo_wetter", "Wetter", "weather", "", [], { wetterLat: ORT.lat, wetterLon: ORT.lon }),
+    quelle("demo_co2", "CO₂ im Netzstrom", "entsoe", "", [], { entsoeToken: "demo" }),
   ];
 }
 
 // Die Anlage des Musterhauses: der Entwurf aus den Quellen, ergänzt um das, was ein Bewohner von Hand einträgt.
 function musteranlage(): Anlage {
-  const a = leiteAb(db.loadSources(), JSON.parse(db.getSettingRaw("pvAnlagen") ?? "[]"));
+  const anlage = leiteAb(db.loadSources(), JSON.parse(db.getSettingRaw("pvAnlagen") ?? "[]"));
   const mehr: Record<string, Partial<Teil>> = {
     demo_wp: {
       werte: { quelle: "luft", bauform: "mono_aussen" },
@@ -253,7 +258,7 @@ function musteranlage(): Anlage {
     demo_auto: { ziele: [{ zu: "auto" }] },
   };
 
-  const teile = a.teile.map(({ abgeleitet: _a, ...t }) => ({
+  const teile = anlage.teile.map(({ abgeleitet: _a, ...t }) => ({
     ...t,
     ...(mehr[t.quellen?.[0] ?? ""] ?? {}),
     ...(t.art === "heizkreis" ? { werte: { uebergabe: "fussboden", raumregelung: "keine" } } : {}),
@@ -281,32 +286,33 @@ function musteranlage(): Anlage {
     })),
   };
 
-  const gebaeude = { ...a.gebaeude, dachform: "sattel", dachneigung: 38, dachrichtung: "s", dachueberstand: 50 };
+  const gebaeude = { ...anlage.gebaeude, dachform: "sattel", dachneigung: 38, dachrichtung: "s", dachueberstand: 50 };
   const huelle = new Map(
     auswerten(plan, { raeume: DEMO_RAEUME.map((r) => ({ id: r.id, unbeheizt: false, geschoss: r.geschoss })) }).map(
-      (e) => {
-        let n = 0;
+      (ergebnis) => {
+        let nummer = 0;
         return [
-          e.raum,
-          uebernehme([], e.flaechen, [], () => `${e.raum}_${++n}`).flaechen.map((f): Flaeche =>
-            f.art !== "wand" || (f.laenge ?? 0) < 1.5
-              ? f
-              : {
-                  ...f,
-                  oeffnungen: [
-                    e.raum === "r_flur_eg" && f.richtung === "s"
-                      ? { id: "o1", art: "tuer", breite: 1.1, hoehe: 2.1, anzahl: 1 }
-                      : e.raum === "r_wohnen"
-                        ? { id: "o1", art: "fenster", breite: 1.8, hoehe: 2.15, anzahl: 1 }
-                        : {
-                            id: "o1",
-                            art: "fenster",
-                            breite: f.laenge! < 2.5 ? 0.8 : 1.2,
-                            hoehe: 1.2,
-                            anzahl: f.laenge! > 4.5 ? 2 : 1,
-                          },
-                  ],
-                },
+          ergebnis.raum,
+          uebernehme([], ergebnis.flaechen, [], () => `${ergebnis.raum}_${++nummer}`).flaechen.map(
+            (flaeche): Flaeche =>
+              flaeche.art !== "wand" || (flaeche.laenge ?? 0) < 1.5
+                ? flaeche
+                : {
+                    ...flaeche,
+                    oeffnungen: [
+                      ergebnis.raum === "r_flur_eg" && flaeche.richtung === "s"
+                        ? { id: "o1", art: "tuer", breite: 1.1, hoehe: 2.1, anzahl: 1 }
+                        : ergebnis.raum === "r_wohnen"
+                          ? { id: "o1", art: "fenster", breite: 1.8, hoehe: 2.15, anzahl: 1 }
+                          : {
+                              id: "o1",
+                              art: "fenster",
+                              breite: flaeche.laenge! < 2.5 ? 0.8 : 1.2,
+                              hoehe: 1.2,
+                              anzahl: flaeche.laenge! > 4.5 ? 2 : 1,
+                            },
+                    ],
+                  },
           ),
         ];
       },
@@ -324,7 +330,7 @@ function musteranlage(): Anlage {
   }));
 
   return {
-    ...a,
+    ...anlage,
     bestaetigt: true,
     gebaeude,
     plan,
@@ -507,25 +513,27 @@ function saugroboter(): void {
     ),
   });
 
-  for (let n = 400; n > 0; n--) {
-    const d = new Date();
-    d.setDate(d.getDate() - n);
-    for (const t of plan) {
-      if (t.tag !== d.getDay() || (n * 7 + t.zeit.charCodeAt(1)) % 11 === 0) continue;
-      const a = auftraege.find((x) => x.id === t.auftrag)!;
-      SAUGER_ALLE.forEach(({ id, r: g }, i) => {
-        const r = g.raeume.filter((x) => a.raeume.includes(x.id));
-        if (!r.length) return;
-        const m2 = Math.round(r.reduce((s, x) => s + flaecheVon(x.punkte), 0) * a.mal * (0.86 + ((n * 13) % 9) / 100));
-        const fertig = n % 29 !== 0;
+  for (let nummer = 400; nummer > 0; nummer--) {
+    const heute = new Date();
+    heute.setDate(heute.getDate() - nummer);
+    for (const termin of plan) {
+      if (termin.tag !== heute.getDay() || (nummer * 7 + termin.zeit.charCodeAt(1)) % 11 === 0) continue;
+      const auftrag = auftraege.find((x) => x.id === termin.auftrag)!;
+      SAUGER_ALLE.forEach(({ id, r: geraet }, i) => {
+        const raeume = geraet.raeume.filter((x) => auftrag.raeume.includes(x.id));
+        if (!raeume.length) return;
+        const quadratmeter = Math.round(
+          raeume.reduce((s, x) => s + flaecheVon(x.punkte), 0) * auftrag.mal * (0.86 + ((nummer * 13) % 9) / 100),
+        );
+        const fertig = nummer % 29 !== 0;
         db.saveReinigung({
           quelle: id,
-          start: `${datum(d)}T${t.zeit}:0${i}`,
-          minuten: Math.round(m2 / 1.1),
-          m2: fertig ? m2 : Math.round(m2 / 3),
-          art: a.art,
-          raeume: r.map((x) => x.id),
-          auftrag: a.name,
+          start: `${datum(heute)}T${termin.zeit}:0${i}`,
+          minuten: Math.round(quadratmeter / 1.1),
+          m2: fertig ? quadratmeter : Math.round(quadratmeter / 3),
+          art: auftrag.art,
+          raeume: raeume.map((x) => x.id),
+          auftrag: auftrag.name,
           fertig,
         });
       });
@@ -539,18 +547,18 @@ function kopie(h: Haus) {
 }
 
 function schreibeVerlauf(jetzt: number): Haus {
-  const d = new DatabaseSync(DB_PFAD);
+  const datenbank = new DatabaseSync(DB_PFAD);
   const start = new Date(jetzt);
   start.setHours(0, 0, 0, 0);
   start.setDate(start.getDate() - TAGE);
   const ein = (tabelle: string, n: number) => {
-    const s = d.prepare(`INSERT OR REPLACE INTO ${tabelle} VALUES (${Array(n).fill("?").join(",")})`);
+    const s = datenbank.prepare(`INSERT OR REPLACE INTO ${tabelle} VALUES (${Array(n).fill("?").join(",")})`);
     return (...w: any[]) => {
       s.run(...w);
     };
   };
 
-  const vs = d.prepare(
+  const vs = datenbank.prepare(
     "INSERT OR REPLACE INTO viertelstunden (ts, eingespeist, bezogen, verbrauch, eingespeistPv, verbrauchPv, verbrauchSpeicher, eingespeist42cPv) VALUES (?,?,?,?,?,?,?,?)",
   );
   const pv = ein("pv_viertelstunden", 3);
@@ -564,96 +572,96 @@ function schreibeVerlauf(jetzt: number): Haus {
   const felder = heishaFieldsFromNames([...HEISHA_DEFAULT_NAMES, "Outside_Temp", "Main_Target_Temp", "Heatpump_State"])
     .filter((x) => x.valueType !== "string")
     .map((x) => [/Name=([^\]]+)/.exec(x.jsonPath)![1], x.label]);
-  const h = new Haus(start.getTime());
+  const beispielhaus = new Haus(start.getTime());
   const rohAb = jetzt - ROHTAGE * 86400_000;
   const iso = (t: number) => zeit(new Date(t));
   const sek = (t: number) => `${iso(t)}:00`;
-  let vor = kopie(h);
+  let vor = kopie(beispielhaus);
   let tag = datum(start);
-  let k = leererTag();
+  let kennzahlen = leererTag();
   let lief = 0;
   let taute = 0;
-  d.exec("PRAGMA synchronous = OFF; BEGIN");
-  for (let ende = start.getTime() + VS; ende <= jetzt; ende += VS) {
-    const slot = ende - VS;
+  datenbank.exec("PRAGMA synchronous = OFF; BEGIN");
+  for (let ende = start.getTime() + VIERTELSTUNDE; ende <= jetzt; ende += VIERTELSTUNDE) {
+    const slot = ende - VIERTELSTUNDE;
     const heute = datum(new Date(slot));
     const ts = iso(ende);
     if (heute !== tag) {
       {
-        const t = tageswerte(tag, k, lief, taute);
+        const t = tageswerte(tag, kennzahlen, lief, taute);
         const s = Object.keys(t);
-        d.prepare(`INSERT OR REPLACE INTO wp_kpi_tag (${s.join(",")}) VALUES (${s.map(() => "?").join(",")})`).run(
-          ...Object.values(t),
-        );
+        datenbank
+          .prepare(`INSERT OR REPLACE INTO wp_kpi_tag (${s.join(",")}) VALUES (${s.map(() => "?").join(",")})`)
+          .run(...Object.values(t));
       }
 
-      k = leererTag();
+      kennzahlen = leererTag();
       tag = heute;
     }
 
     for (let i = 0; i < 3; i++) {
       // fünf Minuten
-      const a = h.t;
-      h.rechne(a + VS / 3);
-      const el = h.w.wp / 12000;
-      const an = h.wpArt;
-      const taut = h.abtauen > 0 && an ? 1 : 0;
-      const th = h.wpTh / 12;
-      k.n++;
-      k.temp += h.temp;
-      k.strom += el;
+      const anfang = beispielhaus.t;
+      beispielhaus.rechne(anfang + VIERTELSTUNDE / 3);
+      const strom = beispielhaus.w.wp / 12000;
+      const an = beispielhaus.wpArt;
+      const taut = beispielhaus.abtauen > 0 && an ? 1 : 0;
+      const waerme = beispielhaus.wpTh / 12;
+      kennzahlen.n++;
+      kennzahlen.temp += beispielhaus.temp;
+      kennzahlen.strom += strom;
       if (an) {
-        const hz = Number(h.wp().Compressor_Freq);
-        k.hzMin = Math.min(k.hzMin, hz);
-        k.hzMax = Math.max(k.hzMax, hz);
-        k.hz += hz;
-        k.an += 1 / 12;
-        k.nAn++;
-        k.tempAn += h.temp;
+        const frequenz = Number(beispielhaus.wp().Compressor_Freq);
+        kennzahlen.hzMin = Math.min(kennzahlen.hzMin, frequenz);
+        kennzahlen.hzMax = Math.max(kennzahlen.hzMax, frequenz);
+        kennzahlen.hz += frequenz;
+        kennzahlen.an += 1 / 12;
+        kennzahlen.nAn++;
+        kennzahlen.tempAn += beispielhaus.temp;
         if (an === 1) {
-          k.heizH += 1 / 12;
-          k.elH += el;
-          k.thH += th;
-          k.tempH += h.temp;
-          k.nH++;
+          kennzahlen.heizH += 1 / 12;
+          kennzahlen.elH += strom;
+          kennzahlen.thH += waerme;
+          kennzahlen.tempH += beispielhaus.temp;
+          kennzahlen.nH++;
         } else {
-          k.wwH += 1 / 12;
-          k.elW += el;
-          k.thW += th;
-          k.tempW += h.temp;
-          k.nW++;
+          kennzahlen.wwH += 1 / 12;
+          kennzahlen.elW += strom;
+          kennzahlen.thW += waerme;
+          kennzahlen.tempW += beispielhaus.temp;
+          kennzahlen.nW++;
         }
 
-        k.pumpe += 0.055 / 12;
+        kennzahlen.pumpe += 0.055 / 12;
       } else {
-        k.ruhe += el;
+        kennzahlen.ruhe += strom;
       }
 
-      if (an && !lief) k.takte++;
-      if (taut && !taute) k.taut++;
+      if (an && !lief) kennzahlen.takte++;
+      if (taut && !taute) kennzahlen.taut++;
       lief = an ? 1 : 0;
       taute = taut;
-      if (a >= rohAb) {
-        const w = h.wp();
-        const t = sek(h.t);
+      if (anfang >= rohAb) {
+        const w = beispielhaus.wp();
+        const t = sek(beispielhaus.t);
         for (const [n, l] of felder) roh("demo_wp", t, l, w[n]);
         roh("demo_wp", t, "_ModusCode", an === 2 ? 2 : 1);
-        leistung("demo_wp", t, Math.round(h.w.wp));
+        leistung("demo_wp", t, Math.round(beispielhaus.w.wp));
       }
 
-      if (a >= jetzt - 120 * 86400_000 && i === 1) {
-        const x = h.tank();
-        tank(sek(h.t), x.oben, x.unten);
+      if (anfang >= jetzt - 120 * 86400_000 && i === 1) {
+        const x = beispielhaus.tank();
+        tank(sek(beispielhaus.t), x.oben, x.unten);
       }
     }
 
-    const z = kopie(h);
+    const vorher = kopie(beispielhaus);
     const dif = (x: number, y: number) => Math.max(0, x - y);
-    const bezug = dif(z.bezug, vor.bezug);
-    const ein42 = dif(z.einspeisung, vor.einspeisung);
-    const haus = dif(z.haus, vor.haus);
-    const ent = dif(z.akkuEnt, vor.akkuEnt);
-    const lad = dif(z.akku, vor.akku) - ent;
+    const bezug = dif(vorher.bezug, vor.bezug);
+    const ein42 = dif(vorher.einspeisung, vor.einspeisung);
+    const haus = dif(vorher.haus, vor.haus);
+    const ent = dif(vorher.akkuEnt, vor.akkuEnt);
+    const lad = dif(vorher.akku, vor.akku) - ent;
     const ausAkku = Math.min(haus, ent);
     const bedarf = NACHBARN.map((n) => {
       const x = new Date(slot);
@@ -671,25 +679,25 @@ function schreibeVerlauf(jetzt: number): Haus {
       Math.min(ein42, bedarf[0] + bedarf[1]),
     );
 
-    z.pv.forEach((x, i) => {
+    vorher.pv.forEach((x, i) => {
       if (x > vor.pv[i]) pv(ts, DACH[i].id, x - vor.pv[i]);
     });
-    z.dosen.forEach((x, i) => {
+    vorher.dosen.forEach((x, i) => {
       if (x > vor.dosen[i]) geraet(ts, STECKDOSEN[i].id, x - vor.dosen[i]);
     });
-    const wpK = dif(z.wp, vor.wp);
+    const wpK = dif(vorher.wp, vor.wp);
     geraet(ts, "demo_wp", wpK);
-    if (z.auto > vor.auto) geraet(ts, "demo_auto", z.auto - vor.auto);
+    if (vorher.auto > vor.auto) geraet(ts, "demo_auto", vorher.auto - vor.auto);
     if (lad > 0) geraet(ts, "demo_speicher", lad);
     if (ent > 0) geraet(ts, "demo_speicher::feedin", ent);
     const wpEigen = Math.max(0, wpK - bezug);
-    k.eigen += wpEigen;
-    k.sonne += Math.min(wpEigen, Math.max(0, haus - ausAkku - bezug));
-    if (z.wasser > vor.wasser) wasser(ts, (z.wasser - vor.wasser) * 1000);
-    const g = co2Intensitaet(slot);
+    kennzahlen.eigen += wpEigen;
+    kennzahlen.sonne += Math.min(wpEigen, Math.max(0, haus - ausAkku - bezug));
+    if (vorher.wasser > vor.wasser) wasser(ts, (vorher.wasser - vor.wasser) * 1000);
+    const intensitaet = co2Intensitaet(slot);
     const eigen = Math.max(0, haus - bezug);
-    co2(`${ts}:00`, g, bezug, bezug * g, ein42, ein42 * g, eigen, eigen * g);
-    vor = z;
+    co2(`${ts}:00`, intensitaet, bezug, bezug * intensitaet, ein42, ein42 * intensitaet, eigen, eigen * intensitaet);
+    vor = vorher;
   }
 
   // Wetter, Strompreise und PV-Prognosen
@@ -697,47 +705,55 @@ function schreibeVerlauf(jetzt: number): Haus {
   const preis = ein("spotpreise", 3);
   const prognose = ein("pv_prognose", 6);
   const stand = new Date(jetzt).toISOString();
-  for (let t = start.getTime(); t < jetzt; t += 3600_000) {
-    const w = wetter(t - 1800_000);
-    const s = strahlung(t - 1800_000, 0, 0, w);
+  for (let zeit = start.getTime(); zeit < jetzt; zeit += 3600_000) {
+    const himmel = wetter(zeit - 1800_000);
+    const globalstrahlung = strahlung(zeit - 1800_000, 0, 0, himmel);
     wetterEin(
-      iso(t),
-      Math.round(w.temperatur * 10) / 10,
-      Math.round(w.bewoelkung * 100),
-      Math.round(w.feuchte),
-      s > 0 ? Math.round(60 * Math.max(0, Math.min(1, 1.1 - w.bewoelkung * 1.2))) : 0,
-      Math.round(s),
+      iso(zeit),
+      Math.round(himmel.temperatur * 10) / 10,
+      Math.round(himmel.bewoelkung * 100),
+      Math.round(himmel.feuchte),
+      globalstrahlung > 0 ? Math.round(60 * Math.max(0, Math.min(1, 1.1 - himmel.bewoelkung * 1.2))) : 0,
+      Math.round(globalstrahlung),
       stand,
     );
   }
 
-  for (const x = new Date(start); x.getTime() <= jetzt + 86400_000; x.setDate(x.getDate() + 1)) {
-    const t0 = x.getTime();
-    const dt = datum(x);
-    if (t0 <= jetzt) preis(dt, JSON.stringify(boersentag(dt)), stand);
-    for (const a of DACH) {
+  for (
+    const tagesbeginn = new Date(start);
+    tagesbeginn.getTime() <= jetzt + 86400_000;
+    tagesbeginn.setDate(tagesbeginn.getDate() + 1)
+  ) {
+    const beginn = tagesbeginn.getTime();
+    const tag = datum(tagesbeginn);
+    if (beginn <= jetzt) preis(tag, JSON.stringify(boersentag(tag)), stand);
+    for (const dach of DACH) {
       const slots = Array.from(
         { length: 96 },
         (_, i) =>
-          (strahlung(t0 + (i + 0.5) * VS, a.azimut, a.neigung) * a.module * a.wp * 0.79 * vorhersagefehler(t0 + VS)) /
+          (strahlung(beginn + (i + 0.5) * VIERTELSTUNDE, dach.azimut, dach.neigung) *
+            dach.module *
+            dach.wp *
+            0.79 *
+            vorhersagefehler(beginn + VIERTELSTUNDE)) /
           1e6 /
           4,
       );
 
       prognose(
-        dt,
-        `anlage_${a.feld}`,
-        a.name,
+        tag,
+        `anlage_${dach.feld}`,
+        dach.name,
         JSON.stringify(slots.map((s) => Math.round(s * 1e4) / 1e4)),
         slots.reduce((p, c) => p + c, 0),
-        new Date(Math.min(jetzt, t0 + 5 * 3600_000)).toISOString(),
+        new Date(Math.min(jetzt, beginn + 5 * 3600_000)).toISOString(),
       );
     }
   }
 
-  d.exec("COMMIT");
-  d.close();
-  return h;
+  datenbank.exec("COMMIT");
+  datenbank.close();
+  return beispielhaus;
 }
 
 // Tageswerte der Wärmepumpe, wie sie sonst die Auswertung aus den Messwerten bildet.
@@ -771,39 +787,39 @@ const leererTag = () => ({
 
 function tageswerte(
   tag: string,
-  k: ReturnType<typeof leererTag>,
+  kennzahlen: ReturnType<typeof leererTag>,
   lief: number,
   taute: number,
 ): Record<string, number | string | null> {
-  const m = (s: number, n: number) => (n ? s / n : null);
+  const mittel = (s: number, n: number) => (n ? s / n : null);
   return {
     tag,
-    kompressorH: k.an,
-    heizH: k.heizH,
-    wwH: k.wwH,
-    energieKwh: k.strom,
-    energieStandbyKwh: k.ruhe,
-    energieHeizKwh: k.elH,
-    energieWwKwh: k.elW,
+    kompressorH: kennzahlen.an,
+    heizH: kennzahlen.heizH,
+    wwH: kennzahlen.wwH,
+    energieKwh: kennzahlen.strom,
+    energieStandbyKwh: kennzahlen.ruhe,
+    energieHeizKwh: kennzahlen.elH,
+    energieWwKwh: kennzahlen.elW,
     energieKuehlKwh: 0,
-    waermeKwh: k.thH + k.thW,
-    waermeHeizKwh: k.thH,
-    waermeWwKwh: k.thW,
+    waermeKwh: kennzahlen.thH + kennzahlen.thW,
+    waermeHeizKwh: kennzahlen.thH,
+    waermeWwKwh: kennzahlen.thW,
     kaelteKwh: 0,
-    energiePumpeKwh: k.pumpe,
-    takte: k.takte,
-    abtauungen: k.taut,
-    pvKwh: k.sonne,
-    pvSpeicherKwh: k.eigen,
-    aussenTempTag: m(k.temp, k.n),
-    aussenTempBetrieb: m(k.tempAn, k.nAn),
-    aussenTempHeiz: m(k.tempH, k.nH),
-    aussenTempWw: m(k.tempW, k.nW),
+    energiePumpeKwh: kennzahlen.pumpe,
+    takte: kennzahlen.takte,
+    abtauungen: kennzahlen.taut,
+    pvKwh: kennzahlen.sonne,
+    pvSpeicherKwh: kennzahlen.eigen,
+    aussenTempTag: mittel(kennzahlen.temp, kennzahlen.n),
+    aussenTempBetrieb: mittel(kennzahlen.tempAn, kennzahlen.nAn),
+    aussenTempHeiz: mittel(kennzahlen.tempH, kennzahlen.nH),
+    aussenTempWw: mittel(kennzahlen.tempW, kennzahlen.nW),
     endKompLief: lief,
     endAbtau: taute,
-    kompHzMin: k.nAn ? k.hzMin : 0,
-    kompHzMax: k.hzMax,
-    kompHzMittel: m(k.hz, k.nAn) ?? 0,
+    kompHzMin: kennzahlen.nAn ? kennzahlen.hzMin : 0,
+    kompHzMax: kennzahlen.hzMax,
+    kompHzMittel: mittel(kennzahlen.hz, kennzahlen.nAn) ?? 0,
   };
 }
 
@@ -817,10 +833,10 @@ const jetzt = () => {
 
 // Nachgestellte Geräte des Beispielhauses. Erreichbar nur im Demo-Modus und vom selben Rechner.
 export function demoGeraete(): Router {
-  const r = express.Router();
-  const p = "/demo-haus";
-  if (!DEMO) return r;
-  r.use([p, "/rpc/Switch.Set"], (req, res, next) => {
+  const router = express.Router();
+  const demoPfad = "/demo-haus";
+  if (!DEMO) return router;
+  router.use([demoPfad, "/rpc/Switch.Set"], (req, res, next) => {
     if (vomSelbenRechner(req)) {
       next();
     } else {
@@ -839,46 +855,46 @@ export function demoGeraete(): Router {
     ["evcc/api/state", "evcc"],
     ["evcc/api/sessions", "evccLadungen"],
   ] as const) {
-    r.get(`${p}/${pfad}`, (_q, res) => {
+    router.get(`${demoPfad}/${pfad}`, (_q, res) => {
       res.json(jetzt()[was]());
     });
   }
 
-  r.get(`${p}/json`, (_q, res) => {
+  router.get(`${demoPfad}/json`, (_q, res) => {
     res.json({ heatpump: Object.entries(jetzt().wp()).map(([Name, v]) => ({ Name, Value: String(v) })) });
   });
-  r.get(`${p}/command`, (req, res) => {
+  router.get(`${demoPfad}/command`, (req, res) => {
     const h = jetzt();
     for (const [k, v] of Object.entries(req.query)) h.wpBefehl(k, String(v));
     res.send("ok");
   });
 
-  r.post(`${p}/evcc/api/loadpoints/:lp/:was/:wert`, (req, res) => {
+  router.post(`${demoPfad}/evcc/api/loadpoints/:lp/:was/:wert`, (req, res) => {
     jetzt().evccBefehl(req.params.was, req.params.wert);
     res.json({ result: req.params.wert });
   });
 
-  r.get("/rpc/Switch.Set", (req, res) => {
-    const h = jetzt();
-    const n = Number(req.query.id);
-    const war = !h.aus.has(n);
+  router.get("/rpc/Switch.Set", (req, res) => {
+    const haus = jetzt();
+    const nummer = Number(req.query.id);
+    const war = !haus.aus.has(nummer);
     if (req.query.on === "true") {
-      h.aus.delete(n);
+      haus.aus.delete(nummer);
     } else {
-      h.aus.add(n);
+      haus.aus.add(nummer);
     }
 
     res.json({ was_on: war });
   });
 
-  return r;
+  return router;
 }
 
 if (DEMO) {
-  const t = Date.now();
+  const jetzt = Date.now();
   sperreNetz();
   einstellungen();
-  haus = schreibeVerlauf(t);
+  haus = schreibeVerlauf(jetzt);
   process.on("exit", () => {
     try {
       rmSync(DATEN, { recursive: true, force: true });
@@ -888,6 +904,6 @@ if (DEMO) {
   });
 
   console.log(
-    `Demo-Modus: Beispielhaus mit ${TAGE} Tagen erfundenem Verlauf angelegt (${((Date.now() - t) / 1000).toFixed(1)} s). Es werden keine echten Geräte abgefragt oder geschaltet.`,
+    `Demo-Modus: Beispielhaus mit ${TAGE} Tagen erfundenem Verlauf angelegt (${((Date.now() - jetzt) / 1000).toFixed(1)} s). Es werden keine echten Geräte abgefragt oder geschaltet.`,
   );
 }

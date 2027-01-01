@@ -24,7 +24,7 @@ const an = (l: Messwert[], n: Zweck) => l.find((x) => x.zweck === n)?.value === 
 
 export function GasheizungVorfuehrung({ onEnde, bau }: { onEnde?: () => void; bau?: WpBau }) {
   const tag = useMemo(demoTag, []);
-  const N = tag.length - 1;
+  const LETZTER = tag.length - 1;
   const start = useMemo(() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
@@ -43,59 +43,59 @@ export function GasheizungVorfuehrung({ onEnde, bau }: { onEnde?: () => void; ba
       ["Nacht", ab(2, () => true)],
       ["Aufheizen", ab(6.5, (i) => an(tag[i].werte, "brenner") && !an(tag[i].werte, "wwBetrieb"))],
       ["Mittag", ab(11.5, (i) => an(tag[i].werte, "brenner"))],
-      ["Warmwasser", Math.min(N, ab((ww * DEMO_SCHRITT) / 60, () => true) + 5)],
+      ["Warmwasser", Math.min(LETZTER, ab((ww * DEMO_SCHRITT) / 60, () => true) + 5)],
     ] as Array<[string, number]>;
-  }, [tag, N]);
+  }, [tag, LETZTER]);
 
-  const [p, setP] = useState(stellen[1][1]);
+  const [stelle, setStelle] = useState(stellen[1][1]);
   const [laeuft, setLaeuft] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [tempo, setTempo] = useState(2);
-  const t = useRef(tempo);
-  t.current = tempo;
+  const bezug = useRef(tempo);
+  bezug.current = tempo;
   useEffect(() => {
     if (!laeuft) return;
     let vor = performance.now();
     const id = setInterval(() => {
       const j = performance.now();
-      const d = ((j - vor) / 1000) * (t.current / DEMO_SCHRITT);
+      const d = ((j - vor) / 1000) * (bezug.current / DEMO_SCHRITT);
       vor = j;
-      setP((x) => (x + d >= N ? 0 : x + d));
+      setStelle((x) => (x + d >= LETZTER ? 0 : x + d));
     }, 200);
 
     return () => clearInterval(id);
-  }, [laeuft, N]);
+  }, [laeuft, LETZTER]);
 
   const gehe = (i: number) => {
     setLaeuft(false);
-    setP(Math.max(0, Math.min(N, i)));
+    setStelle(Math.max(0, Math.min(LETZTER, i)));
   };
-  const jetzt = start + p * DEMO_SCHRITT * MIN;
+  const jetzt = start + stelle * DEMO_SCHRITT * MIN;
   // Zwischen zwei Schritten liegt eine Gerade, Schaltzustände gelten bis zum nächsten.
-  const i = Math.floor(p);
-  const a = tag[i];
-  const b = tag[Math.min(N, i + 1)];
-  const m = (x: number, y: number) => x + (y - x) * (p - i);
-  const d: GasDaten = {
+  const i = Math.floor(stelle);
+  const vorher = tag[i];
+  const nachher = tag[Math.min(LETZTER, i + 1)];
+  const mische = (x: number, y: number) => x + (y - x) * (stelle - i);
+  const daten: GasDaten = {
     label: "Gas-Brennwertheizung",
     art: "gas",
     nullIstMin: true,
-    kw: m(a.kw, b.kw),
+    kw: mische(vorher.kw, nachher.kw),
     heuteKosten: null,
     heizung: true,
     warmwasser: true,
-    aussen: m(a.aussen, b.aussen),
+    aussen: mische(vorher.aussen, nachher.aussen),
     raum: null,
     speicher: null,
     bau,
-    raeume: a.raeume.map((r, k) => ({ ...r, ist: m(r.ist!, b.raeume[k].ist!) })),
-    werte: a.werte.map((x) => {
-      const y = zahl(b.werte, x.zweck!);
-      return typeof x.value === "number" && y != null && x.unit === "°C" ? { ...x, value: m(x.value, y) } : x;
+    raeume: vorher.raeume.map((r, k) => ({ ...r, ist: mische(r.ist!, nachher.raeume[k].ist!) })),
+    werte: vorher.werte.map((x) => {
+      const y = zahl(nachher.werte, x.zweck!);
+      return typeof x.value === "number" && y != null && x.unit === "°C" ? { ...x, value: mische(x.value, y) } : x;
     }),
   };
 
   const linien = useMemo(() => {
-    const l = (id: string, label: string, farbe: string, f: (x: (typeof tag)[number]) => number | null) => ({
+    const linie = (id: string, label: string, farbe: string, f: (x: (typeof tag)[number]) => number | null) => ({
       id,
       label,
       farbe,
@@ -106,10 +106,10 @@ export function GasheizungVorfuehrung({ onEnde, bau }: { onEnde?: () => void; ba
     });
 
     return [
-      l("vl", "Vorlauf", ROHR_FARBEN.warm, (x) => zahl(x.werte, "vorlauf")),
-      l("rl", "Rücklauf", ROHR_FARBEN.kalt, (x) => zahl(x.werte, "ruecklauf")),
-      l("ww", "Warmwasser", WP_FARBEN.warmwasserText, (x) => zahl(x.werte, "wwTemperatur")),
-      l("au", "Außen", WAERME_FARBEN.sonstig, (x) => x.aussen),
+      linie("vl", "Vorlauf", ROHR_FARBEN.warm, (x) => zahl(x.werte, "vorlauf")),
+      linie("rl", "Rücklauf", ROHR_FARBEN.kalt, (x) => zahl(x.werte, "ruecklauf")),
+      linie("ww", "Warmwasser", WP_FARBEN.warmwasserText, (x) => zahl(x.werte, "wwTemperatur")),
+      linie("au", "Außen", WAERME_FARBEN.sonstig, (x) => x.aussen),
     ];
   }, [tag, start]);
 
@@ -144,9 +144,9 @@ export function GasheizungVorfuehrung({ onEnde, bau }: { onEnde?: () => void; ba
           <input
             type="range"
             min={0}
-            max={N}
+            max={LETZTER}
             step={0.1}
-            value={p}
+            value={stelle}
             style={{ width: "100%", margin: 0, accentColor: "var(--c-aktiv)" }}
             aria-label="Uhrzeit"
             aria-valuetext={new Date(jetzt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}
@@ -154,7 +154,7 @@ export function GasheizungVorfuehrung({ onEnde, bau }: { onEnde?: () => void; ba
           />
         </div>
       </Karte>
-      <Gasheizung d={d} onVorfuehrung={onEnde} />
+      <Gasheizung daten={daten} onVorfuehrung={onEnde} />
       <Karte titel="Der ganze Tag" zusatz="Tippen springt zur Uhrzeit">
         <ZeitDiagramm
           linien={linien}

@@ -45,11 +45,11 @@ function httpsGetJson(url: string, timeoutMs = 10000): Promise<any> {
   if (DEMO) return Promise.resolve(dienst(url));
   return new Promise((resolve, reject) => {
     const req = https.get(url, { timeout: timeoutMs, headers: { "User-Agent": "FLUX-HEMS" } }, (res) => {
-      let b = "";
-      res.on("data", (c) => (b += c));
+      let text = "";
+      res.on("data", (c) => (text += c));
       res.on("end", () => {
         try {
-          resolve(JSON.parse(b));
+          resolve(JSON.parse(text));
         } catch (e) {
           reject(new Error("Ungültige Antwort"));
         }
@@ -78,8 +78,8 @@ export async function holeWetter(
   stationId?: string,
   rueckblickTage = 1,
 ): Promise<WetterVorhersage> {
-  const rb = Math.max(1, Math.min(60, rueckblickTage));
-  const key = `${stationId ? `st:${stationId}` : `${lat.toFixed(4)},${lon.toFixed(4)}`},${tage},${rb}`;
+  const rueckblick = Math.max(1, Math.min(60, rueckblickTage));
+  const key = `${stationId ? `st:${stationId}` : `${lat.toFixed(4)},${lon.toFixed(4)}`},${tage},${rueckblick}`;
   if (cache && cacheKey === key && Date.now() - cacheMs < CACHE_TTL_MS) {
     return cache;
   }
@@ -89,7 +89,7 @@ export async function holeWetter(
     // Ab rueckblickTage zurück anfragen (für den Aufbau der Mess-/Strahlungshistorie),
     // bis heute+tage. Bright Sky liefert für die Vergangenheit DWD-Messwerte.
     const von = new Date(jetzt);
-    von.setDate(von.getDate() - rb);
+    von.setDate(von.getDate() - rueckblick);
     const bis = new Date(jetzt);
     bis.setDate(bis.getDate() + Math.max(1, Math.min(10, tage)));
     // Lokales Datum (nicht UTC), damit die Tagesgrenzen zur lokalen Zeit passen.
@@ -98,28 +98,30 @@ export async function holeWetter(
     // Bevorzugt DWD-Station-ID (präzise Station), sonst Koordinaten (nächste Station).
     const ort = stationId ? `dwd_station_id=${encodeURIComponent(stationId)}` : `lat=${lat}&lon=${lon}`;
     const url = `https://api.brightsky.dev/weather?${ort}&date=${isoDate(von)}&last_date=${isoDate(bis)}`;
-    const j = await httpsGetJson(url);
-    const rows: any[] = Array.isArray(j?.weather) ? j.weather : [];
-    const stunden: WetterStunde[] = rows.map((r) => ({
-      ts: String(r.timestamp),
-      temperature: num(r.temperature),
-      cloudCover: num(r.cloud_cover),
-      humidity: num(r.relative_humidity),
+    const antwort = await httpsGetJson(url);
+    const rows: any[] = Array.isArray(antwort?.weather) ? antwort.weather : [];
+    const stunden: WetterStunde[] = rows.map((zeile) => ({
+      ts: String(zeile.timestamp),
+      temperature: num(zeile.temperature),
+      cloudCover: num(zeile.cloud_cover),
+      humidity: num(zeile.relative_humidity),
       // Bright Sky liefert "solar" als Energie kWh/m² je Stunde → ×1000 = mittlere W/m².
       solar: (() => {
-        const s = num(r.solar);
+        const s = num(zeile.solar);
         return s != null ? s * 1000 : undefined;
       })(),
-      precipitation: num(r.precipitation),
-      precipProb: num(r.precipitation_probability),
-      sunshine: num(r.sunshine),
-      condition: r.condition != null ? String(r.condition) : undefined,
-      icon: r.icon != null ? String(r.icon) : undefined,
-      windSpeed: num(r.wind_speed),
+      precipitation: num(zeile.precipitation),
+      precipProb: num(zeile.precipitation_probability),
+      sunshine: num(zeile.sunshine),
+      condition: zeile.condition != null ? String(zeile.condition) : undefined,
+      icon: zeile.icon != null ? String(zeile.icon) : undefined,
+      windSpeed: num(zeile.wind_speed),
     }));
 
     const quelle =
-      Array.isArray(j?.sources) && j.sources[0]?.station_name ? String(j.sources[0].station_name) : undefined;
+      Array.isArray(antwort?.sources) && antwort.sources[0]?.station_name
+        ? String(antwort.sources[0].station_name)
+        : undefined;
     const erg: WetterVorhersage = { ok: true, lat, lon, quelle, abgerufen: Date.now(), stunden };
     cache = erg;
     cacheKey = key;

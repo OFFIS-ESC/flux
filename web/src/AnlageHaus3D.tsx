@@ -9,7 +9,7 @@ import { Angaben } from "./AnlageTeile";
 import type { AnlageStand } from "./anlageStand";
 import { baueModell, zeichenbar, type Hinweis3D } from "./anlage/modell3d";
 import { ARTEN, DACH, GEBAEUDE, wertText, type Anlage } from "./anlage/modell";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Karte, Klappzeile, Umschalter } from "./ui/Bausteine";
 
 const Haus3D = lazy(() => import("./Haus3D"));
@@ -32,38 +32,38 @@ const FORM: Record<string, string> = {
 // 3D-Modell des ganzen Hauses oder eines Geschosses. `reiter` steht oben und wechselt zum Grundriss. `geh` führt zu dem
 // Schritt, in dem eine Angabe fehlt.
 export function Haus3DKarte({
-  s,
-  a,
+  stand,
+  anlage,
   geh,
   reiter,
 }: {
-  s: AnlageStand;
-  a: Anlage;
+  stand: AnlageStand;
+  anlage: Anlage;
   reiter?: ReactNode;
   geh: (schritt: "haus" | "raeume" | "grundriss") => void;
 }) {
   const [bis, setBis] = useState("");
   const [dachAuf, setDachAuf] = useState(false);
   const dach = useRef<HTMLDivElement>(null);
-  const da = zeichenbar(a);
+  const vorhanden = zeichenbar(anlage);
   // Beim Tippen ändert sich die Anlage oft. Neu gebaut wird nur, wenn sich etwas ändert, das man im Bild sieht.
   const key = JSON.stringify([
-    a.gebaeude,
-    a.plan && { ...a.plan, bilder: undefined },
-    a.teile.filter((t) => t.art === "raum"),
+    anlage.gebaeude,
+    anlage.plan && { ...anlage.plan, bilder: undefined },
+    anlage.teile.filter((t) => t.art === "raum"),
   ]);
 
-  const m = useMemo(() => {
+  const modell = useMemo(() => {
     try {
-      return baueModell(a, bis || undefined);
+      return baueModell(anlage, bis || undefined);
     } catch {
       return null;
     }
   }, [key, bis]);
 
   useEffect(() => {
-    if (bis && m && !m.geschosse.includes(bis)) setBis("");
-  }, [bis, m]);
+    if (bis && modell && !modell.geschosse.includes(bis)) setBis("");
+  }, [bis, modell]);
   const springe = (z: Hinweis3D["ziel"]) => {
     if (z !== "dach") return geh(z);
     setDachAuf(true);
@@ -74,16 +74,16 @@ export function Haus3DKarte({
     (f) =>
       DACH.includes(f.k) &&
       (f.k === "dachform" ||
-        (a.gebaeude.dachform !== "flach" &&
-          !(f.k === "dachrichtung" && a.gebaeude.dachform === "walm") &&
-          !(f.k === "krueppelhoehe" && a.gebaeude.dachform !== "kruppelwalm"))),
+        (anlage.gebaeude.dachform !== "flach" &&
+          !(f.k === "dachrichtung" && anlage.gebaeude.dachform === "walm") &&
+          !(f.k === "krueppelhoehe" && anlage.gebaeude.dachform !== "kruppelwalm"))),
   );
 
-  const text = m?.dach
-    ? `${FORM[m.dach.form]}${m.dach.neigung ? ` mit ${nf(m.dach.neigung, m.dach.neigung % 1 ? 1 : 0)}° Neigung` : ""}${m.dach.abgeleitet ? ", abgeleitet aus den Dachflächen der Räume" : ""}.`
+  const text = modell?.dach
+    ? `${FORM[modell.dach.form]}${modell.dach.neigung ? ` mit ${zahlText(modell.dach.neigung, modell.dach.neigung % 1 ? 1 : 0)}° Neigung` : ""}${modell.dach.abgeleitet ? ", abgeleitet aus den Dachflächen der Räume" : ""}.`
     : "";
-  const fehlt = m?.hinweise.filter((h) => h.art === "fehlt") ?? [];
-  const angenommen = m?.hinweise.filter((h) => h.art === "angenommen") ?? [];
+  const fehlt = modell?.hinweise.filter((h) => h.art === "fehlt") ?? [];
+  const angenommen = modell?.hinweise.filter((h) => h.art === "angenommen") ?? [];
   const zeile = (h: Hinweis3D) => (
     <li key={h.text}>
       <span>{h.text}</span>
@@ -96,7 +96,7 @@ export function Haus3DKarte({
   return (
     <Karte
       titel="Grundriss"
-      zusatz={m?.dach ? text.replace(/\.$/, "").replace(/, abgeleitet.*/, "") : undefined}
+      zusatz={modell?.dach ? text.replace(/\.$/, "").replace(/, abgeleitet.*/, "") : undefined}
       info={
         <>
           <p>
@@ -116,30 +116,30 @@ export function Haus3DKarte({
       }
     >
       {reiter}
-      {da && m ? (
+      {vorhanden && modell ? (
         <>
-          {m.geschosse.length > 0 && (
+          {modell.geschosse.length > 0 && (
             <Umschalter
               label="Ansicht"
               wert={bis}
               onChange={setBis}
               optionen={[
                 { v: "", l: "Ganzes Haus" },
-                ...m.geschosse.map((g) => ({ v: g, l: wertText(ARTEN.raum.felder[0], g) })),
+                ...modell.geschosse.map((g) => ({ v: g, l: wertText(ARTEN.raum.felder[0], g) })),
               ]}
             />
           )}
           <div className="h3-platz">
             <Suspense fallback={<div className="ui-leer">Das Modell wird geladen …</div>}>
-              <Haus3D m={m} text={text} />
+              <Haus3D modell={modell} text={text} />
             </Suspense>
           </div>
         </>
       ) : (
         <div className="h3-leer">
-          <b>{da ? "Aus diesem Grundriss lässt sich kein Modell bauen." : "Hier erscheint dein Haus in 3D."}</b>
+          <b>{vorhanden ? "Aus diesem Grundriss lässt sich kein Modell bauen." : "Hier erscheint dein Haus in 3D."}</b>
           <span>
-            {da
+            {vorhanden
               ? "Prüfe, ob sich Wände eines Raums überschneiden."
               : "Dafür braucht FLUX mindestens einen gezeichneten Raum im Grundriss."}
           </span>
@@ -149,11 +149,11 @@ export function Haus3DKarte({
         <div className="h3-hinweise" role="status">
           {fehlt.length > 0 && (
             <>
-              <b>{da ? "Im Modell fehlt noch etwas" : "Das fehlt noch"}</b>
+              <b>{vorhanden ? "Im Modell fehlt noch etwas" : "Das fehlt noch"}</b>
               <ul>{fehlt.map(zeile)}</ul>
             </>
           )}
-          {da && angenommen.length > 0 && (
+          {vorhanden && angenommen.length > 0 && (
             <>
               <b>Angenommen, weil nichts eingetragen ist</b>
               <ul>{angenommen.map(zeile)}</ul>
@@ -163,7 +163,11 @@ export function Haus3DKarte({
       )}
       <div ref={dach}>
         <Klappzeile key={dachAuf ? "auf" : "zu"} auf={dachAuf} name="Dach" neben={text || "noch keine Angaben"}>
-          <Angaben liste={felder} werte={a.gebaeude} onChange={(gebaeude) => s.setze((x) => ({ ...x, gebaeude }))} />
+          <Angaben
+            liste={felder}
+            werte={anlage.gebaeude}
+            onChange={(gebaeude) => stand.setze((x) => ({ ...x, gebaeude }))}
+          />
         </Klappzeile>
       </div>
     </Karte>

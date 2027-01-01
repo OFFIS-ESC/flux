@@ -6,43 +6,66 @@
 // Außentemperatur.
 
 import type { CSSProperties } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import type { KesselDaten } from "./KesselBild";
-import { INAKTIV, LUFT, STROM, WARM, f, wasserFarben, wt, type Betrieb, type Kessel, type Werte } from "./WpSchema";
+import {
+  INAKTIV,
+  LUFT,
+  STROM,
+  WARM,
+  mitNachkomma,
+  wasserFarben,
+  watttext,
+  type Betrieb,
+  type Kessel,
+  type Werte,
+} from "./WpSchema";
 import { QUELLE, STOFF, UEBERGABE, variante, type WpBau } from "./wpBau";
 
 // Die Kurzfassung selbst.
 export function Kompakt({
   kessel,
-  w,
-  b,
+  werte,
+  betrieb,
   bau,
   brenn,
 }: {
   brenn?: KesselDaten;
   kessel: Kessel | null;
-  w: Werte | null;
-  b: Betrieb;
+  werte: Werte | null;
+  betrieb: Betrieb;
   bau: WpBau;
 }) {
-  const { modus, cop, thermW, elektrW, quelleW, umkehr, hausAktiv: heizAktiv, wwAktiv, kompAn, dauer, fliesst } = b;
-  const c = wasserFarben(umkehr);
+  const {
+    modus,
+    cop,
+    thermW,
+    elektrW,
+    quelleW,
+    umkehr,
+    hausAktiv: heizAktiv,
+    wwAktiv,
+    kompAn,
+    dauer,
+    fliesst,
+  } = betrieb;
+  const farben = wasserFarben(umkehr);
   const fluss: CSSProperties = fliesst && dauer > 0 ? { animation: `wpf-flow ${dauer}s linear infinite` } : {};
-  const solarAktiv = bau.solar && b.solarAktiv;
-  const heizstabAktiv = bau.heizstab && b.stabAktiv;
+  const solarAktiv = bau.solar && betrieb.solarAktiv;
+  const heizstabAktiv = bau.heizstab && betrieb.stabAktiv;
   const luftW = quelleW ?? 0;
   const erde = variante(bau) === "erde";
-  const kb = bau.kessel;
-  const kd = brenn;
-  const bAn = kd?.r.an ?? false;
-  const fanAn = erde ? kompAn : !w?.abtauen && (kompAn || (w?.luefterRpm ?? 0) > 0);
-  const tank = bau.tank || !!kb?.kombi;
-  const hb = tank ? 172 : 356;
-  const hm = tank ? 88 : 180;
+  const kesselbau = bau.kessel;
+  const daten = brenn;
+  const bAn = daten?.r.an ?? false;
+  const fanAn = erde ? kompAn : !werte?.abtauen && (kompAn || (werte?.luefterRpm ?? 0) > 0);
+  const tank = bau.tank || !!kesselbau?.kombi;
+  const hausbreite = tank ? 172 : 356;
+  const hausmitte = tank ? 88 : 180;
   const kAn = (kessel?.kw ?? 0) > 0;
   const an = heizAktiv || wwAktiv;
-  const T = "var(--c-text)";
-  const N = "var(--c-neben)";
+  const TEXTFARBE = "var(--c-text)";
+  const NEBENFARBE = "var(--c-neben)";
   const rohr = (d: string, farbe: string, ov: string | null) => (
     <>
       <path d={d} className="wpf-pipe" stroke={farbe} strokeWidth={9} />
@@ -68,14 +91,14 @@ export function Kompakt({
   const text = (
     x: number,
     y: number,
-    s: string,
+    groesse: string,
     gross = 14,
     fett = false,
-    farbe = T,
+    farbe = TEXTFARBE,
     anker: "middle" | "start" | "end" = "middle",
   ) => (
     <text x={x} y={y} fontSize={gross} fontWeight={fett ? 700 : 400} fill={farbe} textAnchor={anker}>
-      {s}
+      {groesse}
     </text>
   );
 
@@ -88,42 +111,56 @@ export function Kompakt({
       viewBox={`0 0 360 ${kessel ? 496 : 412}`}
       className="wpf-kompakt"
       role="img"
-      aria-label={`${kd?.label ?? "Wärmepumpe"}: ${modus}, Wärme ${wt(thermW)}${kd ? "" : `, Strom ${wt(elektrW)}`}`}
+      aria-label={`${daten?.label ?? "Wärmepumpe"}: ${modus}, Wärme ${watttext(thermW)}${daten ? "" : `, Strom ${watttext(elektrW)}`}`}
       fontFamily="'Inter Variable', Helvetica, Arial, sans-serif"
     >
-      {kb && kd ? (
+      {kesselbau && daten ? (
         <>
           {kasten(2, 2, 172, 66, bAn ? WARM : "var(--c-bedienrand)")}
-          {text(88, 21, STOFF[kb.art].l, 13, false, N)}
-          {text(88, 41, kd.kw == null ? (bAn ? "an" : "–") : bAn ? `${nf(kd.kw, 1)} kW` : "aus", 17, true)}
-          {text(88, 59, kd.heuteKosten != null ? `heute ${nf(kd.heuteKosten, 2)} €` : " ", 13, false, N)}
+          {text(88, 21, STOFF[kesselbau.art].l, 13, false, NEBENFARBE)}
+          {text(88, 41, daten.kw == null ? (bAn ? "an" : "–") : bAn ? `${zahlText(daten.kw, 1)} kW` : "aus", 17, true)}
+          {text(
+            88,
+            59,
+            daten.heuteKosten != null ? `heute ${zahlText(daten.heuteKosten, 2)} €` : " ",
+            13,
+            false,
+            NEBENFARBE,
+          )}
           {kasten(186, 2, 172, 66, "var(--c-bedienrand)")}
-          {text(272, 21, "Außen", 13, false, N)}
-          {text(272, 47, `${f(w?.aussen)} °C`, 17, true)}
+          {text(272, 21, "Außen", 13, false, NEBENFARBE)}
+          {text(272, 47, `${mitNachkomma(werte?.aussen)} °C`, 17, true)}
           {pfeil(88, WARM, bAn)}
         </>
       ) : (
         <>
           {kasten(2, 2, 172, 66, fanAn ? LUFT : "var(--c-bedienrand)")}
-          {text(88, 21, QUELLE[bau.quelle ?? "luft"], 13, false, N)}
+          {text(88, 21, QUELLE[bau.quelle ?? "luft"], 13, false, NEBENFARBE)}
           {text(
             88,
             41,
-            erde && w?.soleEin != null
-              ? `${f(w.soleEin)} °C`
+            erde && werte?.soleEin != null
+              ? `${mitNachkomma(werte.soleEin)} °C`
               : erde
                 ? kompAn
                   ? "läuft"
                   : "aus"
-                : `${f(w?.aussen)} °C`,
+                : `${mitNachkomma(werte?.aussen)} °C`,
             17,
             true,
           )}
-          {text(88, 59, fanAn && luftW > 0 ? wt(luftW) : " ", 13, false, N)}
+          {text(88, 59, fanAn && luftW > 0 ? watttext(luftW) : " ", 13, false, NEBENFARBE)}
           {kasten(186, 2, 172, 66, kompAn ? STROM : "var(--c-bedienrand)")}
-          {text(272, 21, "Strom", 13, false, N)}
-          {text(272, 41, wt(elektrW), 17, true)}
-          {text(272, 59, w?.kompressorStrom ? `${f(w.kompressorStrom)} A` : " ", 13, false, N)}
+          {text(272, 21, "Strom", 13, false, NEBENFARBE)}
+          {text(272, 41, watttext(elektrW), 17, true)}
+          {text(
+            272,
+            59,
+            werte?.kompressorStrom ? `${mitNachkomma(werte.kompressorStrom)} A` : " ",
+            13,
+            false,
+            NEBENFARBE,
+          )}
           {pfeil(88, LUFT, fanAn && luftW > 0, umkehr)}
           {pfeil(272, STROM, kompAn)}
         </>
@@ -132,87 +169,96 @@ export function Kompakt({
       {rohr(rlHeiz, INAKTIV, null)}
       {tank && rohr(vlWw, INAKTIV, null)}
       {rohr(rlWw, INAKTIV, null)}
-      {an && rohr(wwAktiv ? rlWw : rlHeiz, c.rl, c.rlOv)}
-      {an && rohr(wwAktiv ? vlWw : vlHeiz, c.vl, c.vlOv)}
+      {an && rohr(wwAktiv ? rlWw : rlHeiz, farben.rl, farben.rlOv)}
+      {an && rohr(wwAktiv ? vlWw : vlHeiz, farben.vl, farben.vlOv)}
       {kasten(24, 100, 312, 88, kompAn ? "var(--c-aktiv)" : "var(--c-bedienrand)")}
       {text(
         40,
         124,
-        kd ? (kd.label.length > 34 ? `${kd.label.slice(0, 33)}…` : kd.label) : "Wärmepumpe",
+        daten ? (daten.label.length > 34 ? `${daten.label.slice(0, 33)}…` : daten.label) : "Wärmepumpe",
         13,
         false,
-        N,
+        NEBENFARBE,
         "start",
       )}
-      {text(40, 149, modus, 21, true, T, "start")}
+      {text(40, 149, modus, 21, true, TEXTFARBE, "start")}
       {text(
         40,
         173,
-        kd
-          ? (!bAn ? "Brenner aus" : kd.w.modulation != null ? `Modulation ${nf(kd.w.modulation, 0)} %` : " ").replace(
-              "Brenner aus",
-              kb!.art === "fernwaerme" ? " " : "Brenner aus",
-            )
+        daten
+          ? (!bAn
+              ? "Brenner aus"
+              : daten.w.modulation != null
+                ? `Modulation ${zahlText(daten.w.modulation, 0)} %`
+                : " "
+            ).replace("Brenner aus", kesselbau!.art === "fernwaerme" ? " " : "Brenner aus")
           : kompAn
-            ? w?.kompressorHz != null
-              ? `Verdichter ${f(w.kompressorHz, 0)} ${w.kompressorEinheit ?? "Hz"}`
+            ? werte?.kompressorHz != null
+              ? `Verdichter ${mitNachkomma(werte.kompressorHz, 0)} ${werte.kompressorEinheit ?? "Hz"}`
               : "Verdichter läuft"
             : "Verdichter aus",
         13,
         false,
-        N,
+        NEBENFARBE,
         "start",
       )}
-      {!kd && text(320, 124, "COP", 13, false, N, "end")}
-      {!kd && text(320, 153, cop != null ? nf(cop, 1) : "–", 27, true, "var(--c-gut)", "end")}
-      {text(121, 211, "Vorlauf", 13, false, N, "start")}
-      {text(121, 229, `${f(w?.vorlauf)} °C`, 15, true, T, "start")}
-      {text(239, 211, "Rücklauf", 13, false, N, "end")}
-      {text(239, 229, `${f(w?.ruecklauf)} °C`, 15, true, T, "end")}
-      {w?.durchfluss != null && text(180, 258, `${f(w.durchfluss)} l/min`, 13, false, N)}
-      {kasten(2, 300, hb, 108, heizAktiv ? c.vl : "var(--c-bedienrand)")}
-      {text(hm, 321, tank ? "Heizung" : (UEBERGABE[bau.uebergabe ?? ""] ?? "Heizung"), 13, false, N)}
-      {text(hm, 345, heizAktiv ? (thermW == null ? "läuft" : wt(thermW)) : "aus", 19, true)}
-      {text(hm, 370, `Raum ${f(w?.raum)} °C`, 14)}
-      {text(hm, 392, w?.vorlaufZiel != null ? `Vorlaufziel ${f(w.vorlaufZiel, 0)} °C` : " ", 13, false, N)}
+      {!daten && text(320, 124, "COP", 13, false, NEBENFARBE, "end")}
+      {!daten && text(320, 153, cop != null ? zahlText(cop, 1) : "–", 27, true, "var(--c-gut)", "end")}
+      {text(121, 211, "Vorlauf", 13, false, NEBENFARBE, "start")}
+      {text(121, 229, `${mitNachkomma(werte?.vorlauf)} °C`, 15, true, TEXTFARBE, "start")}
+      {text(239, 211, "Rücklauf", 13, false, NEBENFARBE, "end")}
+      {text(239, 229, `${mitNachkomma(werte?.ruecklauf)} °C`, 15, true, TEXTFARBE, "end")}
+      {werte?.durchfluss != null && text(180, 258, `${mitNachkomma(werte.durchfluss)} l/min`, 13, false, NEBENFARBE)}
+      {kasten(2, 300, hausbreite, 108, heizAktiv ? farben.vl : "var(--c-bedienrand)")}
+      {text(hausmitte, 321, tank ? "Heizung" : (UEBERGABE[bau.uebergabe ?? ""] ?? "Heizung"), 13, false, NEBENFARBE)}
+      {text(hausmitte, 345, heizAktiv ? (thermW == null ? "läuft" : watttext(thermW)) : "aus", 19, true)}
+      {text(hausmitte, 370, `Raum ${mitNachkomma(werte?.raum)} °C`, 14)}
+      {text(
+        hausmitte,
+        392,
+        werte?.vorlaufZiel != null ? `Vorlaufziel ${mitNachkomma(werte.vorlaufZiel, 0)} °C` : " ",
+        13,
+        false,
+        NEBENFARBE,
+      )}
       {tank && (
         <>
-          {kasten(186, 300, 172, 108, wwAktiv ? c.vl : "var(--c-bedienrand)")}
-          {text(272, 321, "Warmwasser", 13, false, N)}
+          {kasten(186, 300, 172, 108, wwAktiv ? farben.vl : "var(--c-bedienrand)")}
+          {text(272, 321, "Warmwasser", 13, false, NEBENFARBE)}
           {text(
             272,
             345,
             wwAktiv
               ? thermW == null
                 ? "wird warm"
-                : wt(thermW)
-              : (w?.wwObenC ?? w?.wwIst) == null
-                ? kb?.kombi
+                : watttext(thermW)
+              : (werte?.wwObenC ?? werte?.wwIst) == null
+                ? kesselbau?.kombi
                   ? "bereit"
                   : "–"
-                : `${f(w?.wwObenC ?? w?.wwIst)} °C`,
+                : `${mitNachkomma(werte?.wwObenC ?? werte?.wwIst)} °C`,
             19,
             true,
           )}
           {text(
             272,
             370,
-            wwAktiv && (w?.wwObenC ?? w?.wwIst) == null
+            wwAktiv && (werte?.wwObenC ?? werte?.wwIst) == null
               ? " "
               : wwAktiv
-                ? `${w?.wwUntenC != null ? "oben " : ""}${f(w?.wwObenC ?? w?.wwIst)} °C`
-                : w?.wwUntenC != null
-                  ? `unten ${f(w.wwUntenC)} °C`
+                ? `${werte?.wwUntenC != null ? "oben " : ""}${mitNachkomma(werte?.wwObenC ?? werte?.wwIst)} °C`
+                : werte?.wwUntenC != null
+                  ? `unten ${mitNachkomma(werte.wwUntenC)} °C`
                   : " ",
             14,
           )}
           {text(
             272,
             392,
-            heizstabAktiv ? `Heizstab ${wt(w?.heizstabW)}` : solarAktiv ? "Solarthermie läuft" : " ",
+            heizstabAktiv ? `Heizstab ${watttext(werte?.heizstabW)}` : solarAktiv ? "Solarthermie läuft" : " ",
             13,
             false,
-            heizstabAktiv ? "var(--c-warnung)" : N,
+            heizstabAktiv ? "var(--c-warnung)" : NEBENFARBE,
           )}
         </>
       )}
@@ -221,17 +267,25 @@ export function Kompakt({
           {kessel.heizung && rohr("M88,432 V412", kAn ? WARM : INAKTIV, kAn ? "#ffd9b0" : null)}
           {kessel.warmwasser && rohr("M272,432 V412", kAn ? WARM : INAKTIV, kAn ? "#ffd9b0" : null)}
           {kasten(2, 434, 356, 60, kAn ? WARM : "var(--c-bedienrand)")}
-          {text(18, 459, kessel.label, 14, false, N, "start")}
+          {text(18, 459, kessel.label, 14, false, NEBENFARBE, "start")}
           {text(
             18,
             481,
             [kessel.heizung && "Heizung", kessel.warmwasser && "Warmwasser"].filter(Boolean).join(" und "),
             13,
             false,
-            N,
+            NEBENFARBE,
             "start",
           )}
-          {text(342, 471, kessel.kw == null ? "–" : kAn ? `${nf(kessel.kw, 1)} kW` : "aus", 19, true, T, "end")}
+          {text(
+            342,
+            471,
+            kessel.kw == null ? "–" : kAn ? `${zahlText(kessel.kw, 1)} kW` : "aus",
+            19,
+            true,
+            TEXTFARBE,
+            "end",
+          )}
         </>
       )}
     </svg>

@@ -39,13 +39,13 @@ const wahl = (Object.keys(STUFEN) as Stufe[]).map((s): [string, string] => [s, S
 
 // Eingaben für Name, Stufe, zusätzliche Freigaben und Passwort.
 export function RechteFelder({
-  e,
+  entwurf,
   setze,
   neu,
   ohnePasswort,
   andere = [],
 }: {
-  e: Entwurf;
+  entwurf: Entwurf;
   setze: (p: Partial<Entwurf>) => void;
   neu?: boolean;
   ohnePasswort?: boolean;
@@ -54,12 +54,12 @@ export function RechteFelder({
   return (
     <>
       <Formular>
-        <TextFeld label="Name" wert={e.name} platzhalter="z. B. Anna" onChange={(name) => setze({ name })} />
+        <TextFeld label="Name" wert={entwurf.name} platzhalter="z. B. Anna" onChange={(name) => setze({ name })} />
         <WahlFeld
           label="Darf"
-          wert={e.stufe}
+          wert={entwurf.stufe}
           optionen={wahl}
-          hinweis={STUFEN[e.stufe][1]}
+          hinweis={STUFEN[entwurf.stufe][1]}
           onChange={(v) => setze({ stufe: v as Stufe })}
         />
         {!ohnePasswort && (
@@ -70,7 +70,7 @@ export function RechteFelder({
               type="password"
               autoComplete="new-password"
               placeholder={neu ? "mindestens 8 Zeichen" : "leer lassen, um es zu behalten"}
-              value={e.passwort}
+              value={entwurf.passwort}
               onChange={(x) => setze({ passwort: x.target.value })}
             />
           </label>
@@ -78,7 +78,7 @@ export function RechteFelder({
         {neu && andere.length > 1 && (
           <WahlFeld
             label="Kacheln am Anfang"
-            wert={e.kachelnWie ?? ""}
+            wert={entwurf.kachelnWie ?? ""}
             optionen={[
               ["", "Vorlage für alle"],
               ...andere.filter((n) => n.kacheln).map((n): [string, string] => [n.id, `wie ${n.name}`]),
@@ -88,15 +88,17 @@ export function RechteFelder({
           />
         )}
       </Formular>
-      {e.stufe !== "verwalten" && (
+      {entwurf.stufe !== "verwalten" && (
         <div className="ui-abstand">
           <div className="ui-neben">Zusätzlich erlauben</div>
           {(Object.keys(EXTRAS) as Extra[]).map((x) => (
             <div key={x}>
               <Haken
-                an={e.extras.includes(x)}
+                an={entwurf.extras.includes(x)}
                 label={`${EXTRAS[x][0]}, ${EXTRAS[x][1]}`}
-                onChange={(an) => setze({ extras: an ? [...e.extras, x] : e.extras.filter((y) => y !== x) })}
+                onChange={(an) =>
+                  setze({ extras: an ? [...entwurf.extras, x] : entwurf.extras.filter((y) => y !== x) })
+                }
               />
             </div>
           ))}
@@ -146,24 +148,27 @@ export function NutzerKarte({
         </>
       }
     >
-      {nutzer.map((n) => (
-        <div key={n.id} className="ui-wahlzeile">
+      {nutzer.map((nutzer) => (
+        <div key={nutzer.id} className="ui-wahlzeile">
           <div>
-            <b>{n.name}</b>
-            {n.id === ich && " (du)"}
+            <b>{nutzer.name}</b>
+            {nutzer.id === ich && " (du)"}
             <div className="ui-neben">
-              {[STUFEN[n.stufe][0], ...(n.stufe === "verwalten" ? [] : n.extras.map((x) => EXTRAS[x][0]))].join(", ")}
+              {[
+                STUFEN[nutzer.stufe][0],
+                ...(nutzer.stufe === "verwalten" ? [] : nutzer.extras.map((x) => EXTRAS[x][0])),
+              ].join(", ")}
             </div>
-            <div className="ui-neben">{n.wechsel ? "hat noch kein eigenes Passwort" : unterwegs(n)}</div>
+            <div className="ui-neben">{nutzer.wechsel ? "hat noch kein eigenes Passwort" : unterwegs(nutzer)}</div>
           </div>
-          <button type="button" className="ui-btn" onClick={() => oeffneProfil(n.id === ich ? "" : n.id)}>
+          <button type="button" className="ui-btn" onClick={() => oeffneProfil(nutzer.id === ich ? "" : nutzer.id)}>
             Profil
           </button>
         </div>
       ))}
       {neu ? (
         <form className="zg-formular ui-abstand" onSubmit={anlegen}>
-          <RechteFelder neu andere={nutzer} e={neu} setze={(p) => setNeu({ ...neu, ...p })} />
+          <RechteFelder neu andere={nutzer} entwurf={neu} setze={(p) => setNeu({ ...neu, ...p })} />
           <div className="ui-abstand">
             <Haken
               an={neu.wechsel}
@@ -208,12 +213,12 @@ export function NutzerKarte({
 
 // Anmeldungen und Änderungen am Zugriffsschutz.
 export function VerlaufKarte() {
-  const [l, setL] = useState<Array<{ ts: string; text: string }> | null>(null);
+  const [eintraege, setEintraege] = useState<Array<{ ts: string; text: string }> | null>(null);
   const lade = () => {
     fetch("api/auth/verlauf")
       .then((r) => r.json())
-      .then((j) => setL(j.eintraege ?? []))
-      .catch(() => setL([]));
+      .then((j) => setEintraege(j.eintraege ?? []))
+      .catch(() => setEintraege([]));
   };
 
   return (
@@ -227,16 +232,16 @@ export function VerlaufKarte() {
       <p className="ui-neben">
         Die letzten 100 Schaltvorgänge in FLUX. Was Regeln von selbst schalten, steht unter Automatisierungsregeln.
       </p>
-      {l == null ? (
+      {eintraege == null ? (
         <div className="ui-leer">Wird geladen …</div>
-      ) : !l.length ? (
+      ) : !eintraege.length ? (
         <div className="ui-leer">Bisher wurde nichts geschaltet.</div>
       ) : (
-        l.map((x, i) => (
+        eintraege.map((eintrag, i) => (
           <div key={i} className="ui-wahlzeile">
-            <span>{x.text}</span>
+            <span>{eintrag.text}</span>
             <span className="ui-neben">
-              {new Date(x.ts).toLocaleString("de-DE", {
+              {new Date(eintrag.ts).toLocaleString("de-DE", {
                 day: "numeric",
                 month: "numeric",
                 hour: "2-digit",

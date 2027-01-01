@@ -5,7 +5,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { KLIMAKARTE } from "./AnlageHaus";
-import { grad, nf } from "./chartUtils";
+import { grad, zahlText } from "./chartUtils";
 import { darf } from "./rechte";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Seite, Werteliste } from "./ui/Bausteine";
 
@@ -118,7 +118,7 @@ interface Waerme {
 const herkunft = (q: Waerme["quellen"][number]) =>
   q.art === "gemessen"
     ? `${q.name}, Wärme gemessen`
-    : `${q.name}, ${q.art === "geschaetzt" ? "geschätzter Verbrauch" : "Verbrauch"}${q.grad ? ` mal ${nf(q.grad * 100, 0)} % Nutzungsgrad` : ""}`;
+    : `${q.name}, ${q.art === "geschaetzt" ? "geschätzter Verbrauch" : "Verbrauch"}${q.grad ? ` mal ${zahlText(q.grad * 100, 0)} % Nutzungsgrad` : ""}`;
 
 interface Daten {
   htAusweis?: number | null;
@@ -146,21 +146,29 @@ interface Daten {
   } | null;
 }
 
-function Balken({ l, einheit = "W/K", nk = 1 }: { l: Array<[string, number]>; einheit?: string; nk?: number }) {
-  const max = Math.max(...l.map(([, w]) => w), 1);
-  const summe = l.reduce((n, [, w]) => n + w, 0) || 1;
+function Balken({
+  anteile,
+  einheit = "W/K",
+  nachkommastellen = 1,
+}: {
+  anteile: Array<[string, number]>;
+  einheit?: string;
+  nachkommastellen?: number;
+}) {
+  const max = Math.max(...anteile.map(([, w]) => w), 1);
+  const summe = anteile.reduce((n, [, w]) => n + w, 0) || 1;
   return (
     <div className="hl-balken">
-      {l.map(([n, w]) => (
-        <div key={n}>
+      {anteile.map(([anteilname, anteilwert]) => (
+        <div key={anteilname}>
           <div className="hl-zeile">
-            <span>{n}</span>
+            <span>{anteilname}</span>
             <span>
-              {nf(w, nk)} {einheit}, {nf((100 * w) / summe, 0)} %
+              {zahlText(anteilwert, nachkommastellen)} {einheit}, {zahlText((100 * anteilwert) / summe, 0)} %
             </span>
           </div>
           <div className="hl-bahn">
-            <span style={{ width: `${(100 * w) / max}%` }} />
+            <span style={{ width: `${(100 * anteilwert) / max}%` }} />
           </div>
         </div>
       ))}
@@ -168,33 +176,34 @@ function Balken({ l, einheit = "W/K", nk = 1 }: { l: Array<[string, number]>; ei
   );
 }
 
-const g0 = (v: number | null) => (v == null ? "–" : `${nf(v, 0)} °C`);
-const w10 = (v: number) => `${nf(Math.round(v / 10) * 10, 0)} W`;
+const ganzeGrad = (v: number | null) => (v == null ? "–" : `${zahlText(v, 0)} °C`);
+const w10 = (v: number) => `${zahlText(Math.round(v / 10) * 10, 0)} W`;
 
 // Die Antwort auf „Reichen die Heizflächen?“ in ein, zwei Sätzen.
-function antwort(f: Flaechen): string {
-  const g = f.geliefert;
-  const eng = f.raeume[0];
-  const k = f.punkte[0];
-  if (g == null) {
-    return f.vorlauf == null
+function antwort(flaechen: Flaechen): string {
+  const geliefert = flaechen.geliefert;
+  const eng = flaechen.raeume[0];
+  const kaeltester = flaechen.punkte[0];
+  if (geliefert == null) {
+    return flaechen.vorlauf == null
       ? `Nein. ${eng.name} wird allein über die eingetragene Heizfläche nicht warm.`
-      : `Ja, wenn das Heizwasser am kältesten Tag mit ${g0(f.vorlauf)} aus der Heizung kommt.${f.raeume.length > 1 ? ` Am meisten braucht ${eng.name}.` : ""}`;
+      : `Ja, wenn das Heizwasser am kältesten Tag mit ${ganzeGrad(flaechen.vorlauf)} aus der Heizung kommt.${flaechen.raeume.length > 1 ? ` Am meisten braucht ${eng.name}.` : ""}`;
   }
 
-  const knapp = f.raeume.filter((r) => r.vorlauf == null || r.vorlauf > g + 0.5);
-  const kommt = `Am kältesten Tag kommt das Heizwasser mit rund ${g0(g)} aus der Heizung.`;
-  if (!knapp.length && k.gemessen != null && k.gemessen > g + 2) {
+  const knapp = flaechen.raeume.filter((r) => r.vorlauf == null || r.vorlauf > geliefert + 0.5);
+  const kommt = `Am kältesten Tag kommt das Heizwasser mit rund ${ganzeGrad(geliefert)} aus der Heizung.`;
+  if (!knapp.length && kaeltester.gemessen != null && kaeltester.gemessen > geliefert + 2) {
     return `Rechnerisch ja, nach den Messungen nicht sicher. ${kommt} Das Haus brauchte an kalten Tagen aber mehr Wärme als berechnet.`;
   }
   if (!knapp.length) {
-    return `Ja. ${kommt} Das reicht für jeden Raum${f.raeume.length > 1 ? `, am meisten braucht ${eng.name} mit ${g0(eng.vorlauf)}` : ""}.`;
+    return `Ja. ${kommt} Das reicht für jeden Raum${flaechen.raeume.length > 1 ? `, am meisten braucht ${eng.name} mit ${ganzeGrad(eng.vorlauf)}` : ""}.`;
   }
-  const wer = knapp.length > 3 ? `${knapp.length} von ${f.raeume.length} Räumen` : knapp.map((r) => r.name).join(", ");
-  if (k.gemessen != null && k.gemessen <= g + 0.5) {
+  const wer =
+    knapp.length > 3 ? `${knapp.length} von ${flaechen.raeume.length} Räumen` : knapp.map((r) => r.name).join(", ");
+  if (kaeltester.gemessen != null && kaeltester.gemessen <= geliefert + 0.5) {
     return `Ja, nach den Messungen. ${kommt} Rein rechnerisch ist das zu wenig für ${wer}. Menschen, Geräte und Sonne heizen aber mit, und die Wärme verteilt sich im Haus.`;
   }
-  if (k.haus != null && k.haus <= g + 0.5) {
+  if (kaeltester.haus != null && kaeltester.haus <= geliefert + 0.5) {
     return `Zusammen ja, einzeln nicht überall. ${kommt} Das ist zu wenig für ${wer}, wenn sich die Wärme nicht im Haus verteilt.`;
   }
   return `Rechnerisch nicht überall. ${kommt} Zu wenig ist das für ${wer}.`;
@@ -208,15 +217,15 @@ const nachbar = (w = 0) => {
 
 // Der Rechenweg eines Raums mit seinen Zahlen: erst die eingetragenen Daten, dann Schritt für Schritt bis zur
 // Wassermenge.
-function Rechnung({ r, f, aussen }: { r: RaumFlaeche; f: Flaechen; aussen: number }) {
-  const w = r.weg;
-  const W = (x: number) => `${nf(x, 0)} W`;
-  const K = (x: number) => `${nf(x, 1)} K`;
-  const wk = w.boden.reduce((n, b) => n + b.m2 * b.k, 0);
-  const S = f.spreizung;
-  const nurBoden = !w.norm;
-  const nurKoerper = !w.boden.length;
-  const z = (titel: string, wie: ReactNode, wert: string): [ReactNode, ReactNode] => [
+function Rechnung({ raumFlaeche, flaechen, aussen }: { raumFlaeche: RaumFlaeche; flaechen: Flaechen; aussen: number }) {
+  const rechenweg = raumFlaeche.weg;
+  const watt = (x: number) => `${zahlText(x, 0)} W`;
+  const kelvin = (x: number) => `${zahlText(x, 1)} K`;
+  const wattJeKelvin = rechenweg.boden.reduce((n, b) => n + b.m2 * b.k, 0);
+  const spreizung = flaechen.spreizung;
+  const nurBoden = !rechenweg.norm;
+  const nurKoerper = !rechenweg.boden.length;
+  const rechenzeile = (titel: string, wie: ReactNode, wert: string): [ReactNode, ReactNode] => [
     <>
       {titel}
       <span className="hl-wie">{wie}</span>
@@ -229,90 +238,102 @@ function Rechnung({ r, f, aussen }: { r: RaumFlaeche; f: Flaechen; aussen: numbe
       <p className="hl-teil">Eingetragene Heizfläche</p>
       <Werteliste
         zeilen={[
-          ...w.boden.flatMap((b, i): Array<[ReactNode, ReactNode]> => [
-            z(
-              w.boden.length > 1 ? `Fußbodenheizung ${i + 1}` : "Fußbodenheizung",
-              `${b.belag ?? "Belag nicht angegeben, gerechnet wie Holz"}, Rohre alle ${nf(b.abstand, b.abstand % 1 ? 1 : 0)} cm${b.abstandAngenommen ? " (angenommen)" : ""}`,
-              `${nf(b.m2, 1)} m²`,
+          ...rechenweg.boden.flatMap((bodenflaeche, i): Array<[ReactNode, ReactNode]> => [
+            rechenzeile(
+              rechenweg.boden.length > 1 ? `Fußbodenheizung ${i + 1}` : "Fußbodenheizung",
+              `${bodenflaeche.belag ?? "Belag nicht angegeben, gerechnet wie Holz"}, Rohre alle ${zahlText(bodenflaeche.abstand, bodenflaeche.abstand % 1 ? 1 : 0)} cm${bodenflaeche.abstandAngenommen ? " (angenommen)" : ""}`,
+              `${zahlText(bodenflaeche.m2, 1)} m²`,
             ),
-            z(
+            rechenzeile(
               "Wärmeabgabe je m² und Grad",
-              `aus Verlegeabstand und Wärmewiderstand des Belags, hier ${nf(b.wert, 2)} m²K/W`,
-              `${nf(b.k, 2)} W`,
+              `aus Verlegeabstand und Wärmewiderstand des Belags, hier ${zahlText(bodenflaeche.wert, 2)} m²K/W`,
+              `${zahlText(bodenflaeche.k, 2)} W`,
             ),
           ]),
-          w.norm > 0 && z("Heizkörper", "Normwärmeleistung bei 75/65/20 °C", W(w.norm)),
+          rechenweg.norm > 0 && rechenzeile("Heizkörper", "Normwärmeleistung bei 75/65/20 °C", watt(rechenweg.norm)),
         ]}
       />
       <p className="hl-teil">Rechenweg</p>
       <Werteliste
         zeilen={[
-          z(
+          rechenzeile(
             "Wärmebedarf am kältesten Tag",
-            `bei ${grad(w.soll)} innen und ${grad(aussen)} außen${w.ohneBoden ? ", ohne den Verlust durch den beheizten Boden" : ""}${nachbar(w.innen)}`,
-            W(r.watt),
+            `bei ${grad(rechenweg.soll)} innen und ${grad(aussen)} außen${rechenweg.ohneBoden ? ", ohne den Verlust durch den beheizten Boden" : ""}${nachbar(rechenweg.innen)}`,
+            watt(raumFlaeche.watt),
           ),
           nurBoden &&
-            z(
+            rechenzeile(
               "Heizfläche gibt je Grad ab",
-              `${w.boden.map((b) => `${nf(b.m2, 1)} m² × ${nf(b.k, 2)} W`).join(" + ")}. Gemeint ist jedes Grad, das das Wasser wärmer ist als der Raum`,
-              W(wk),
+              `${rechenweg.boden.map((b) => `${zahlText(b.m2, 1)} m² × ${zahlText(b.k, 2)} W`).join(" + ")}. Gemeint ist jedes Grad, das das Wasser wärmer ist als der Raum`,
+              watt(wattJeKelvin),
             ),
-          w.mittel != null &&
-            r.watt > 0 &&
-            z(
+          rechenweg.mittel != null &&
+            raumFlaeche.watt > 0 &&
+            rechenzeile(
               "Wasser im Mittel wärmer als der Raum",
               nurBoden
-                ? `${W(r.watt)} ÷ ${W(wk)}`
+                ? `${watt(raumFlaeche.watt)} ÷ ${watt(wattJeKelvin)}`
                 : nurKoerper
-                  ? `für ${nf((100 * r.watt) / w.norm, 0)} % der Normwärmeleistung, die volle gilt bei 50 K`
+                  ? `für ${zahlText((100 * raumFlaeche.watt) / rechenweg.norm, 0)} % der Normwärmeleistung, die volle gilt bei 50 K`
                   : "so viel, dass Boden und Heizkörper zusammen den Bedarf decken",
-              K(w.mittel),
+              kelvin(rechenweg.mittel),
             ),
-          r.vorlauf != null &&
-            w.mittel != null &&
-            z("Nötiger Vorlauf", `${grad(w.soll)} + ${K(w.mittel)} + gut die halbe Spreizung`, grad(r.vorlauf)),
-          r.vorlauf != null &&
-            z(
+          raumFlaeche.vorlauf != null &&
+            rechenweg.mittel != null &&
+            rechenzeile(
+              "Nötiger Vorlauf",
+              `${grad(rechenweg.soll)} + ${kelvin(rechenweg.mittel)} + gut die halbe Spreizung`,
+              grad(raumFlaeche.vorlauf),
+            ),
+          raumFlaeche.vorlauf != null &&
+            rechenzeile(
               "Rücklauf dabei",
-              `Vorlauf − ${K(S)} Spreizung, ${f.spreizungGemessen ? "gemessen" : "angenommen"}`,
-              grad(r.vorlauf - S),
+              `Vorlauf − ${kelvin(spreizung)} Spreizung, ${flaechen.spreizungGemessen ? "gemessen" : "angenommen"}`,
+              grad(raumFlaeche.vorlauf - spreizung),
             ),
-          r.literH != null &&
-            z(
+          raumFlaeche.literH != null &&
+            rechenzeile(
               "Wassermenge dabei",
               [
-                `(${W(r.watt)}`,
-                w.unten! >= 1 && ` + ${W(w.unten!)} nach unten${w.untenPauschal ? ", pauschal 20 %" : ""}`,
-                `) ÷ (1,163 × ${K(S)}) = ${nf(r.literH, 0)} l/h`,
-                r.jeSchleife != null && r.schleifen > 1 && `, verteilt auf ${r.schleifen} Schleifen`,
+                `(${watt(raumFlaeche.watt)}`,
+                rechenweg.unten! >= 1 &&
+                  ` + ${watt(rechenweg.unten!)} nach unten${rechenweg.untenPauschal ? ", pauschal 20 %" : ""}`,
+                `) ÷ (1,163 × ${kelvin(spreizung)}) = ${zahlText(raumFlaeche.literH, 0)} l/h`,
+                raumFlaeche.jeSchleife != null &&
+                  raumFlaeche.schleifen > 1 &&
+                  `, verteilt auf ${raumFlaeche.schleifen} Schleifen`,
               ]
                 .filter(Boolean)
                 .join(""),
-              r.jeSchleife != null
-                ? `${nf(r.jeSchleife, 1)} l/min${r.schleifen > 1 ? " je Schleife" : ""}`
-                : `${nf(r.literH / 60, 1)} l/min`,
+              raumFlaeche.jeSchleife != null
+                ? `${zahlText(raumFlaeche.jeSchleife, 1)} l/min${raumFlaeche.schleifen > 1 ? " je Schleife" : ""}`
+                : `${zahlText(raumFlaeche.literH / 60, 1)} l/min`,
             ),
-          r.oberflaeche != null && z("Oberfläche des Bodens dabei", "im Mittel", g0(r.oberflaeche)),
+          raumFlaeche.oberflaeche != null &&
+            rechenzeile("Oberfläche des Bodens dabei", "im Mittel", ganzeGrad(raumFlaeche.oberflaeche)),
         ]}
       />
-      {r.moeglich != null && w.mittelIst != null && (
+      {raumFlaeche.moeglich != null && rechenweg.mittelIst != null && (
         <>
-          <p className="hl-teil">Bei deinem Vorlauf von {grad(f.geliefert!)}</p>
+          <p className="hl-teil">Bei deinem Vorlauf von {grad(flaechen.geliefert!)}</p>
           <Werteliste
             zeilen={[
-              z("Wasser im Mittel wärmer als der Raum", `bei ${K(S)} Spreizung`, K(w.mittelIst)),
-              z(
-                "Heizfläche gibt ab",
-                nurBoden ? `${K(w.mittelIst)} × ${W(wk)}` : "nach denselben Kennwerten",
-                w10(r.moeglich),
+              rechenzeile(
+                "Wasser im Mittel wärmer als der Raum",
+                `bei ${kelvin(spreizung)} Spreizung`,
+                kelvin(rechenweg.mittelIst),
               ),
-              z(
+              rechenzeile(
+                "Heizfläche gibt ab",
+                nurBoden ? `${kelvin(rechenweg.mittelIst)} × ${watt(wattJeKelvin)}` : "nach denselben Kennwerten",
+                w10(raumFlaeche.moeglich),
+              ),
+              rechenzeile(
                 "Anteil am Wärmebedarf",
-                r.moeglich < r.watt
+                raumFlaeche.moeglich < raumFlaeche.watt
                   ? "den Rest müssten Menschen, Geräte, Sonne und Nachbarräume decken"
                   : "die Heizfläche allein reicht",
-                r.watt > 0 ? `${nf((100 * r.moeglich) / r.watt, 0)} %` : "–",
+                raumFlaeche.watt > 0 ? `${zahlText((100 * raumFlaeche.moeglich) / raumFlaeche.watt, 0)} %` : "–",
               ),
             ]}
           />
@@ -322,8 +343,18 @@ function Rechnung({ r, f, aussen }: { r: RaumFlaeche; f: Flaechen; aussen: numbe
   );
 }
 
-function Heizflaechen({ f, aussen, alle, v }: { f: Flaechen; aussen: number; alle: boolean; v?: Vorlauf | null }) {
-  if (!f.raeume.length) {
+function Heizflaechen({
+  flaechen,
+  aussen,
+  alle,
+  vorlauf,
+}: {
+  flaechen: Flaechen;
+  aussen: number;
+  alle: boolean;
+  vorlauf?: Vorlauf | null;
+}) {
+  if (!flaechen.raeume.length) {
     return (
       <Karte titel="Reichen die Heizflächen?">
         <div className="ui-leer">
@@ -333,12 +364,12 @@ function Heizflaechen({ f, aussen, alle, v }: { f: Flaechen; aussen: number; all
     );
   }
 
-  const mitHaus = f.punkte.some((p) => p.haus != null);
-  const mitMessung = f.punkte.some((p) => p.gemessen != null);
-  const echt = f.punkte.some((p) => p.heizung != null);
+  const mitHaus = flaechen.punkte.some((p) => p.haus != null);
+  const mitMessung = flaechen.punkte.some((p) => p.gemessen != null);
+  const echt = flaechen.punkte.some((p) => p.heizung != null);
   const ist = (p: Flaechen["punkte"][number]) => (echt ? p.heizung : p.kurve);
-  const mitKurve = f.punkte.some((p) => ist(p) != null);
-  const kalt = f.punkte[0];
+  const mitKurve = flaechen.punkte.some((p) => ist(p) != null);
+  const kalt = flaechen.punkte[0];
   const hat = ist(kalt);
   const was = echt ? "deine Heizung" : "deine Heizkurve";
   return (
@@ -355,9 +386,9 @@ function Heizflaechen({ f, aussen, alle, v }: { f: Flaechen; aussen: number; all
             <p>
               Auf dem Weg durch den Boden kühlt das Wasser ab. Dieser Unterschied zwischen Vorlauf und Rücklauf heißt
               Spreizung.{" "}
-              {f.spreizungGemessen
-                ? `Gerechnet wird mit ${nf(f.spreizung, 1)} K, so viel misst FLUX bei deiner Heizung.`
-                : `Gerechnet wird mit angenommenen ${nf(f.spreizung, 0)} K, bis FLUX genug Heizbetrieb einer Wärmepumpe aufgezeichnet hat.`}
+              {flaechen.spreizungGemessen
+                ? `Gerechnet wird mit ${zahlText(flaechen.spreizung, 1)} K, so viel misst FLUX bei deiner Heizung.`
+                : `Gerechnet wird mit angenommenen ${zahlText(flaechen.spreizung, 0)} K, bis FLUX genug Heizbetrieb einer Wärmepumpe aufgezeichnet hat.`}
             </p>
             <p>So wird jeder Raum für sich gerechnet. Klappe einen Raum auf, um die Zahlen zu sehen:</p>
             <ol>
@@ -387,31 +418,37 @@ function Heizflaechen({ f, aussen, alle, v }: { f: Flaechen; aussen: number; all
           </>
         }
       >
-        <p className="hl-antwort">{antwort(f)}</p>
-        {f.raeume.map((r) => (
+        <p className="hl-antwort">{antwort(flaechen)}</p>
+        {flaechen.raeume.map((raumFlaeche) => (
           <Klappzeile
-            key={r.id}
-            name={r.name}
+            key={raumFlaeche.id}
+            name={raumFlaeche.name}
             neben={[
-              `braucht ${w10(r.watt)}`,
-              r.moeglich != null && `bekommt bei ${g0(f.geliefert)} bis zu ${w10(r.moeglich)}`,
-              r.zuWarm && "Boden würde zu warm",
+              `braucht ${w10(raumFlaeche.watt)}`,
+              raumFlaeche.moeglich != null &&
+                `bekommt bei ${ganzeGrad(flaechen.geliefert)} bis zu ${w10(raumFlaeche.moeglich)}`,
+              raumFlaeche.zuWarm && "Boden würde zu warm",
             ]
               .filter(Boolean)
               .join(", ")}
-            wert={r.vorlauf == null ? "reicht nicht" : `ab ${g0(r.vorlauf)}`}
+            wert={raumFlaeche.vorlauf == null ? "reicht nicht" : `ab ${ganzeGrad(raumFlaeche.vorlauf)}`}
           >
-            <Rechnung r={r} f={f} aussen={aussen} />
-            {r.zuWarm && (
+            <Rechnung raumFlaeche={raumFlaeche} flaechen={flaechen} aussen={aussen} />
+            {raumFlaeche.zuWarm && (
               <p className="ui-neben ui-abstand">
-                Der Boden müsste wärmer werden als {r.oberflaeche! > 33 ? "zulässig" : "in Wohnräumen üblich (29 °C)"}.
-                Die Fläche allein reicht am kältesten Tag nicht.
+                Der Boden müsste wärmer werden als{" "}
+                {raumFlaeche.oberflaeche! > 33 ? "zulässig" : "in Wohnräumen üblich (29 °C)"}. Die Fläche allein reicht
+                am kältesten Tag nicht.
               </p>
             )}
-            {r.hinweise.length > 0 && <p className="ui-neben ui-abstand">{r.hinweise.join(". ")}.</p>}
+            {raumFlaeche.hinweise.length > 0 && (
+              <p className="ui-neben ui-abstand">{raumFlaeche.hinweise.join(". ")}.</p>
+            )}
           </Klappzeile>
         ))}
-        {f.ohne.length > 0 && <p className="ui-neben ui-abstand">Ohne auswertbare Heizfläche: {f.ohne.join(", ")}.</p>}
+        {flaechen.ohne.length > 0 && (
+          <p className="ui-neben ui-abstand">Ohne auswertbare Heizfläche: {flaechen.ohne.join(", ")}.</p>
+        )}
       </Karte>
       <Karte
         titel="Vorlauftemperatur"
@@ -435,8 +472,8 @@ function Heizflaechen({ f, aussen, alle, v }: { f: Flaechen; aussen: number; all
               </p>
             )}
             <p>
-              Alle Spalten gelten für {nf(f.spreizung, 1)} K Spreizung,{" "}
-              {f.spreizungGemessen ? "gemessen bei deiner Heizung" : "angenommen"}.
+              Alle Spalten gelten für {zahlText(flaechen.spreizung, 1)} K Spreizung,{" "}
+              {flaechen.spreizungGemessen ? "gemessen bei deiner Heizung" : "angenommen"}.
             </p>
           </>
         }
@@ -453,13 +490,13 @@ function Heizflaechen({ f, aussen, alle, v }: { f: Flaechen; aussen: number; all
               </tr>
             </thead>
             <tbody>
-              {f.punkte.map((p) => (
+              {flaechen.punkte.map((p) => (
                 <tr key={p.aussen}>
                   <th scope="row">{grad(p.aussen)}</th>
-                  <td>{g0(p.berechnet)}</td>
-                  {mitHaus && <td>{g0(p.haus)}</td>}
-                  {mitMessung && <td>{g0(p.gemessen)}</td>}
-                  {mitKurve && <td>{g0(ist(p))}</td>}
+                  <td>{ganzeGrad(p.berechnet)}</td>
+                  {mitHaus && <td>{ganzeGrad(p.haus)}</td>}
+                  {mitMessung && <td>{ganzeGrad(p.gemessen)}</td>}
+                  {mitKurve && <td>{ganzeGrad(ist(p))}</td>}
                 </tr>
               ))}
             </tbody>
@@ -468,30 +505,31 @@ function Heizflaechen({ f, aussen, alle, v }: { f: Flaechen; aussen: number; all
         {!alle && (
           <p className="ui-neben ui-abstand">Es fehlen noch Räume oder Heizflächen. Der Bedarf kann höher liegen.</p>
         )}
-        {echt && v && (
+        {echt && vorlauf && (
           <p className="ui-neben ui-abstand">
-            Gemessen beim Heizen an {v.tage} {v.tage === 1 ? "Tag" : "Tagen"}: Vorlauf im Mittel {grad(v.vorlauf)} bei{" "}
-            {nf(v.spreizung, 1)} K Spreizung
-            {v.abweichung != null &&
-              (Math.abs(v.abweichung) < 0.3
+            Gemessen beim Heizen an {vorlauf.tage} {vorlauf.tage === 1 ? "Tag" : "Tagen"}: Vorlauf im Mittel{" "}
+            {grad(vorlauf.vorlauf)} bei {zahlText(vorlauf.spreizung, 1)} K Spreizung
+            {vorlauf.abweichung != null &&
+              (Math.abs(vorlauf.abweichung) < 0.3
                 ? ", nah am Sollwert"
-                : `, ${nf(Math.abs(v.abweichung), 1)} K ${v.abweichung > 0 ? "über" : "unter"} dem Sollwert`)}
+                : `, ${zahlText(Math.abs(vorlauf.abweichung), 1)} K ${vorlauf.abweichung > 0 ? "über" : "unter"} dem Sollwert`)}
             .
           </p>
         )}
         {alle && hat != null && kalt.berechnet != null && (
           <p className="ui-neben ui-abstand">
             {hat > kalt.berechnet + 2
-              ? `Am kältesten Tag liegt ${was} ${nf(hat - kalt.berechnet, 0)} K über dem berechneten Bedarf. Senke die Heizkurve nur in kleinen Schritten und beobachte die Räume.`
+              ? `Am kältesten Tag liegt ${was} ${zahlText(hat - kalt.berechnet, 0)} K über dem berechneten Bedarf. Senke die Heizkurve nur in kleinen Schritten und beobachte die Räume.`
               : hat < (kalt.gemessen ?? kalt.haus ?? kalt.berechnet) - 1
                 ? `Am kältesten Tag liegt ${was} unter dem Bedarf. Bleiben alle Räume warm, helfen Sonne, Geräte oder andere Heizungen mit, oder das Haus braucht weniger als berechnet.`
                 : `Am kältesten Tag passt ${was} zum Bedarf.`}
           </p>
         )}
         <p className="ui-neben ui-abstand">
-          Berechnete Wassermenge aller Räume am kältesten Tag: {nf(f.literH / 60, 0)} l/min.
-          {v?.durchfluss != null && ` Gemessen fließen beim Heizen im Mittel ${nf(v.durchfluss, 0)} l/min.`} Die
-          Rechnung ist kein hydraulischer Abgleich nach Verfahren B.
+          Berechnete Wassermenge aller Räume am kältesten Tag: {zahlText(flaechen.literH / 60, 0)} l/min.
+          {vorlauf?.durchfluss != null &&
+            ` Gemessen fließen beim Heizen im Mittel ${zahlText(vorlauf.durchfluss, 0)} l/min.`}{" "}
+          Die Rechnung ist kein hydraulischer Abgleich nach Verfahren B.
         </p>
       </Karte>
     </div>
@@ -500,12 +538,12 @@ function Heizflaechen({ f, aussen, alle, v }: { f: Flaechen; aussen: number; all
 
 const tagKurz = (t: string) => `${Number(t.slice(8, 10))}.${Number(t.slice(5, 7))}.`;
 
-function Gemessen({ m }: { m: KalteTage }) {
-  if (!m.tage.length || !m.raeume.length) {
+function Gemessen({ kalteTage }: { kalteTage: KalteTage }) {
+  if (!kalteTage.tage.length || !kalteTage.raeume.length) {
     return (
       <Karte titel="An den kältesten Tagen gemessen">
         <p className="ui-neben">
-          {!m.tage.length ? (
+          {!kalteTage.tage.length ? (
             "Es sind noch keine Heiztage mit Außentemperatur aufgezeichnet."
           ) : (
             <>
@@ -518,20 +556,20 @@ function Gemessen({ m }: { m: KalteTage }) {
     );
   }
 
-  const kuehl = m.raeume.filter((r) => r.mittel < r.soll - 0.7);
-  const warm = m.raeume.filter((r) => r.mittel > r.soll + 1.5);
+  const kuehl = kalteTage.raeume.filter((r) => r.mittel < r.soll - 0.7);
+  const warm = kalteTage.raeume.filter((r) => r.mittel > r.soll + 1.5);
   const namen = (l: typeof kuehl) => l.map((r) => r.name).join(", ");
-  const diff = (x: number) => `${x > 0 ? "+" : ""}${nf(x, 1)} K`;
-  const gleich = m.spanne != null && m.spanne <= 1.5;
+  const diff = (x: number) => `${x > 0 ? "+" : ""}${zahlText(x, 1)} K`;
+  const gleich = kalteTage.spanne != null && kalteTage.spanne <= 1.5;
   return (
     <Karte
       titel="An den kältesten Tagen gemessen"
-      zusatz={`im Mittel ${grad(m.aussen!)} außen`}
+      zusatz={`im Mittel ${grad(kalteTage.aussen!)} außen`}
       info={
         <>
           <p>
-            Mittlere Raumtemperatur an den {m.tage.length} kältesten Tagen der letzten 180 Tage:{" "}
-            {m.tage.map(tagKurz).join(", ")}
+            Mittlere Raumtemperatur an den {kalteTage.tage.length} kältesten Tagen der letzten 180 Tage:{" "}
+            {kalteTage.tage.map(tagKurz).join(", ")}
           </p>
           <p>
             „Kältester Tag“ ist das niedrigste Tagesmittel des Raums in dieser Zeit. Verglichen wird mit der
@@ -551,7 +589,7 @@ function Gemessen({ m }: { m: KalteTage }) {
             </tr>
           </thead>
           <tbody>
-            {m.raeume.map((r) => (
+            {kalteTage.raeume.map((r) => (
               <tr key={r.id}>
                 <th scope="row">{r.name}</th>
                 <td>{grad(r.mittel)}</td>
@@ -569,41 +607,43 @@ function Gemessen({ m }: { m: KalteTage }) {
         {warm.length > 0 &&
           ` Deutlich wärmer als das Ziel: ${namen(warm)}.${gleich ? " Der Vorlauf kann niedriger sein." : " Hier kann der Durchfluss kleiner sein."}`}
       </p>
-      {m.spanne != null && (
+      {kalteTage.spanne != null && (
         <p className="ui-neben ui-abstand">
           {gleich
-            ? `Zwischen dem wärmsten und dem kühlsten Raum liegen nur ${nf(m.spanne, 1)} K. Die Wärme verteilt sich im Haus, für den Vorlauf zählt deshalb die Spalte „ganzes Haus“. Einen Abgleich der Heizkreise braucht es dafür nicht.`
-            : `Zwischen dem wärmsten und dem kühlsten Raum liegen ${nf(m.spanne, 1)} K.`}
+            ? `Zwischen dem wärmsten und dem kühlsten Raum liegen nur ${zahlText(kalteTage.spanne, 1)} K. Die Wärme verteilt sich im Haus, für den Vorlauf zählt deshalb die Spalte „ganzes Haus“. Einen Abgleich der Heizkreise braucht es dafür nicht.`
+            : `Zwischen dem wärmsten und dem kühlsten Raum liegen ${zahlText(kalteTage.spanne, 1)} K.`}
         </p>
       )}
-      {m.ohne.length > 0 && <p className="ui-neben ui-abstand">Ohne aufgezeichnete Temperatur: {m.ohne.join(", ")}.</p>}
+      {kalteTage.ohne.length > 0 && (
+        <p className="ui-neben ui-abstand">Ohne aufgezeichnete Temperatur: {kalteTage.ohne.join(", ")}.</p>
+      )}
     </Karte>
   );
 }
 
 // Warum liefert die Heizung weniger, als das Haus verliert? Weil Menschen, Geräte und Sonne mitheizen.
-function Mitheizer({ b, grenze, offen }: { b: Bilanz; grenze: number | null; offen: number }) {
-  const l: Array<[string, number]> = [["Heizung", b.heizung]];
-  if (b.strom != null) l.push(["Strom im Haushalt", b.strom]);
-  if (b.personen != null) l.push(["Menschen", b.personen]);
-  if (b.sonne != null) l.push(["Sonne durch die Fenster", b.sonne]);
-  const rest = b.sonne != null ? "Rest" : "Sonne und Rest";
-  if (b.rest > 0) l.push([rest, b.rest]);
+function Mitheizer({ bilanz, grenze, offen }: { bilanz: Bilanz; grenze: number | null; offen: number }) {
+  const anteile: Array<[string, number]> = [["Heizung", bilanz.heizung]];
+  if (bilanz.strom != null) anteile.push(["Strom im Haushalt", bilanz.strom]);
+  if (bilanz.personen != null) anteile.push(["Menschen", bilanz.personen]);
+  if (bilanz.sonne != null) anteile.push(["Sonne durch die Fenster", bilanz.sonne]);
+  const rest = bilanz.sonne != null ? "Rest" : "Sonne und Rest";
+  if (bilanz.rest > 0) anteile.push([rest, bilanz.rest]);
   return (
     <Karte
       titel="Was das Haus warm hält"
-      zusatz={`im Mittel ${grad(b.aussen)} außen`}
+      zusatz={`im Mittel ${grad(bilanz.aussen)} außen`}
       info={
         <>
           <p>
-            Mittlere Leistung an den {b.tage} kältesten Tagen. Der Verlust ist berechnet: Verlustwert mal
-            Temperaturunterschied zwischen innen ({grad(b.raum)}) und außen.
+            Mittlere Leistung an den {bilanz.tage} kältesten Tagen. Der Verlust ist berechnet: Verlustwert mal
+            Temperaturunterschied zwischen innen ({grad(bilanz.raum)}) und außen.
           </p>
           <p>
             Der Strom ist der gemessene Verbrauch ohne elektrische Heizgeräte und Auto. Er wird im Haus fast vollständig
             zu Wärme. Für jeden Menschen zählen 60 Watt im Tagesmittel.
           </p>
-          {b.sonne != null && (
+          {bilanz.sonne != null && (
             <p>
               Die Sonne rechnet FLUX aus der Einstrahlung der Wetterdaten, dem Sonnenstand und den Fenstern mit
               Richtung, g-Wert und Verschattung.
@@ -616,13 +656,13 @@ function Mitheizer({ b, grenze, offen }: { b: Bilanz; grenze: number | null; off
       }
     >
       <p>
-        Berechneter Verlust: <b>{nf(b.verlust / 1000, 1)} kW</b>. Gedeckt wurde er so:
+        Berechneter Verlust: <b>{zahlText(bilanz.verlust / 1000, 1)} kW</b>. Gedeckt wurde er so:
       </p>
-      <Balken l={l} einheit="W" nk={0} />
-      {b.rest < 0 && (
+      <Balken anteile={anteile} einheit="W" nachkommastellen={0} />
+      {bilanz.rest < 0 && (
         <p className="ui-neben ui-abstand">
-          Zusammen sind das {nf(-b.rest, 0)} W mehr als der berechnete Verlust. Das Haus verliert also mehr als
-          angenommen, oder ein Teil der Wärme wurde gespeichert.
+          Zusammen sind das {zahlText(-bilanz.rest, 0)} W mehr als der berechnete Verlust. Das Haus verliert also mehr
+          als angenommen, oder ein Teil der Wärme wurde gespeichert.
         </p>
       )}
       {offen > 0 && (
@@ -630,10 +670,10 @@ function Mitheizer({ b, grenze, offen }: { b: Bilanz; grenze: number | null; off
           Bei {offen} {offen === 1 ? "Fenster" : "Fenstern"} fehlt die Himmelsrichtung, die Sonne zählt dort nicht mit.
         </p>
       )}
-      {grenze != null && grenze < b.raum && (
+      {grenze != null && grenze < bilanz.raum && (
         <p className="ui-neben ui-abstand">
-          Deshalb braucht das Haus erst unter etwa {nf(grenze, 0)} °C außen eine Heizung, nicht schon unter{" "}
-          {nf(b.raum, 0)} °C.
+          Deshalb braucht das Haus erst unter etwa {zahlText(grenze, 0)} °C außen eine Heizung, nicht schon unter{" "}
+          {zahlText(bilanz.raum, 0)} °C.
         </p>
       )}
     </Karte>
@@ -641,7 +681,7 @@ function Mitheizer({ b, grenze, offen }: { b: Bilanz; grenze: number | null; off
 }
 
 export function HeizlastPage() {
-  const [d, setD] = useState<Daten | null>(null);
+  const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState(false);
   const lade = () => {
     setFehler(false);
@@ -650,7 +690,7 @@ export function HeizlastPage() {
         if (!r.ok) throw 0;
         return r.json();
       })
-      .then(setD)
+      .then(setDaten)
       .catch(() => setFehler(true));
   };
 
@@ -690,7 +730,7 @@ export function HeizlastPage() {
     </>
   );
 
-  const h = d?.heizlast;
+  const heizlast = daten?.heizlast;
   const bearbeiten = darf("verwalten") ? (
     <a className="ui-btn" href="#/anlage">
       Angaben bearbeiten
@@ -699,10 +739,10 @@ export function HeizlastPage() {
 
   const sortiert = (x: Record<string, number>): Array<[string, number]> =>
     Object.entries(x)
-      .map(([k, w]): [string, number] => [d!.anteile[k], w])
+      .map(([k, w]): [string, number] => [daten!.anteile[k], w])
       .sort((a, b) => b[1] - a[1]);
 
-  if (!d || !h) {
+  if (!daten || !heizlast) {
     return (
       <Seite titel="Heizlast" info={info} aktionen={bearbeiten}>
         {fehler ? (
@@ -714,48 +754,52 @@ export function HeizlastPage() {
           </Hinweisbox>
         ) : (
           <Karte>
-            <div className="ui-leer">{!d ? "Wird berechnet …" : "Es sind noch keine Räume eingetragen."}</div>
+            <div className="ui-leer">{!daten ? "Wird berechnet …" : "Es sind noch keine Räume eingetragen."}</div>
           </Karte>
         )}
       </Seite>
     );
   }
 
-  const fertig = h.raeume.filter((r) => r.watt != null).sort((a, b) => b.wJeM2! - a.wJeM2!);
-  const offen = h.raeume.filter((r) => r.watt == null);
-  const abw = d.gemessen && h.vollstaendig ? h.wk / d.gemessen - 1 : null;
+  const fertig = heizlast.raeume.filter((r) => r.watt != null).sort((a, b) => b.wJeM2! - a.wJeM2!);
+  const offen = heizlast.raeume.filter((r) => r.watt == null);
+  const abw = daten.gemessen && heizlast.vollstaendig ? heizlast.wk / daten.gemessen - 1 : null;
   return (
     <Seite titel="Heizlast" info={info} aktionen={bearbeiten}>
       <Kennzahlen>
         <Kennzahl
-          label={h.vollstaendig ? "Heizlast des Hauses" : "Heizlast, Zwischenstand"}
-          wert={fertig.length ? nf(h.watt / 1000, 1) : "–"}
+          label={heizlast.vollstaendig ? "Heizlast des Hauses" : "Heizlast, Zwischenstand"}
+          wert={fertig.length ? zahlText(heizlast.watt / 1000, 1) : "–"}
           einheit="kW"
-          neben={h.vollstaendig ? undefined : `${fertig.length} von ${h.raeume.length} Räumen`}
+          neben={heizlast.vollstaendig ? undefined : `${fertig.length} von ${heizlast.raeume.length} Räumen`}
         />
-        <Kennzahl label="je Quadratmeter" wert={h.m2 ? nf(h.watt / h.m2, 0) : "–"} einheit="W/m²" />
-        <Kennzahl label="Verlust berechnet" wert={fertig.length ? nf(h.wk, 0) : "–"} einheit="W/K" />
+        <Kennzahl
+          label="je Quadratmeter"
+          wert={heizlast.m2 ? zahlText(heizlast.watt / heizlast.m2, 0) : "–"}
+          einheit="W/m²"
+        />
+        <Kennzahl label="Verlust berechnet" wert={fertig.length ? zahlText(heizlast.wk, 0) : "–"} einheit="W/K" />
         <Kennzahl
           label="Verlust gemessen"
-          wert={d.gemessen != null ? nf(d.gemessen, 0) : "–"}
+          wert={daten.gemessen != null ? zahlText(daten.gemessen, 0) : "–"}
           einheit="W/K"
           neben={
-            d.gemessen != null
-              ? d.waerme?.abgelesen
+            daten.gemessen != null
+              ? daten.waerme?.abgelesen
                 ? "aus Heizwärme zwischen den Ablesungen"
-                : `aus der Heizwärme kalter Tage${d.waerme?.quellen.some((q) => q.art === "geschaetzt") ? ", teils geschätzt" : ""}`
-              : d.waerme?.quellen.length
-                ? d.waerme.abgelesen
+                : `aus der Heizwärme kalter Tage${daten.waerme?.quellen.some((q) => q.art === "geschaetzt") ? ", teils geschätzt" : ""}`
+              : daten.waerme?.quellen.length
+                ? daten.waerme.abgelesen
                   ? "noch zu wenige Ablesungen"
                   : "noch zu wenige Heiztage"
                 : "Heizung ohne Messwerte"
           }
         />
       </Kennzahlen>
-      {d.aussen.quelle === "annahme" && (
+      {daten.aussen.quelle === "annahme" && (
         <Hinweisbox>
-          Die Normaußentemperatur fehlt, gerechnet wird mit angenommenen {grad(d.aussen.wert)}. Schlage sie einmal auf
-          der{" "}
+          Die Normaußentemperatur fehlt, gerechnet wird mit angenommenen {grad(daten.aussen.wert)}. Schlage sie einmal
+          auf der{" "}
           <a href={KLIMAKARTE} target="_blank" rel="noopener noreferrer">
             Klimakarte des Bundesverbands Wärmepumpe
           </a>{" "}
@@ -776,24 +820,27 @@ export function HeizlastPage() {
       )}
       {abw != null && Math.abs(abw) > 0.25 && (
         <Hinweisbox>
-          Berechnet und gemessen liegen {nf(Math.abs(abw) * 100, 0)} % auseinander.{" "}
+          Berechnet und gemessen liegen {zahlText(Math.abs(abw) * 100, 0)} % auseinander.{" "}
           {abw > 0
             ? "Vielleicht dämmt das Haus besser als angenommen, oder einzelne Räume sind kühler."
             : "Vielleicht fehlt eine Außenfläche, oder das Haus ist undichter als angenommen."}{" "}
           FLUX korrigiert nichts von selbst, prüfe zuerst U-Werte und Flächen.
         </Hinweisbox>
       )}
-      {h.vollstaendig && h.ht != null && !!d.htAusweis && Math.abs(h.ht / d.htAusweis - 1) > 0.25 && (
-        <Hinweisbox>
-          Die Hülle dämmt nach deinen Angaben {h.ht > d.htAusweis ? "schlechter" : "besser"} als im Energieausweis:{" "}
-          {nf(h.ht, 2)} statt {nf(d.htAusweis, 2)} W/(m²K). Prüfe die U-Werte der Aufbauten und ob eine Außenfläche
-          fehlt.
-        </Hinweisbox>
-      )}
+      {heizlast.vollstaendig &&
+        heizlast.ht != null &&
+        !!daten.htAusweis &&
+        Math.abs(heizlast.ht / daten.htAusweis - 1) > 0.25 && (
+          <Hinweisbox>
+            Die Hülle dämmt nach deinen Angaben {heizlast.ht > daten.htAusweis ? "schlechter" : "besser"} als im
+            Energieausweis: {zahlText(heizlast.ht, 2)} statt {zahlText(daten.htAusweis, 2)} W/(m²K). Prüfe die U-Werte
+            der Aufbauten und ob eine Außenfläche fehlt.
+          </Hinweisbox>
+        )}
       {fertig.length > 0 && (
         <Karte
           titel="Räume"
-          zusatz={`bei ${grad(d.aussen.wert)} außen`}
+          zusatz={`bei ${grad(daten.aussen.wert)} außen`}
           info={
             <p>
               Sortiert nach Heizlast je Quadratmeter. Räume weit oben brauchen die höchste Vorlauftemperatur, wenn ihre
@@ -801,26 +848,26 @@ export function HeizlastPage() {
             </p>
           }
         >
-          {fertig.map((r) => (
+          {fertig.map((raum) => (
             <Klappzeile
-              key={r.id}
-              name={r.name}
+              key={raum.id}
+              name={raum.name}
               neben={[
-                `${nf(r.m2!, 0)} m²`,
-                `${nf(r.soll, r.soll % 1 ? 1 : 0)} °C${r.sollAus === "thermostat" ? " vom Thermostat" : ""}`,
-                `${nf(r.wJeM2!, 0)} W/m²`,
-                r.annahmen.length > 0 && "teils geschätzt",
+                `${zahlText(raum.m2!, 0)} m²`,
+                `${zahlText(raum.soll, raum.soll % 1 ? 1 : 0)} °C${raum.sollAus === "thermostat" ? " vom Thermostat" : ""}`,
+                `${zahlText(raum.wJeM2!, 0)} W/m²`,
+                raum.annahmen.length > 0 && "teils geschätzt",
               ]
                 .filter(Boolean)
                 .join(", ")}
-              wert={`${nf(Math.round(r.watt! / 10) * 10, 0)} W`}
+              wert={`${zahlText(Math.round(raum.watt! / 10) * 10, 0)} W`}
             >
-              <Balken l={sortiert(r.anteile)} />
-              {r.austausch?.some((x) => Math.abs(x.watt) >= 5) && (
+              <Balken anteile={sortiert(raum.anteile)} />
+              {raum.austausch?.some((x) => Math.abs(x.watt) >= 5) && (
                 <>
                   <p className="hl-teil">Wärme zwischen den Räumen</p>
                   <Werteliste
-                    zeilen={[...r.austausch]
+                    zeilen={[...raum.austausch]
                       .filter((x) => Math.abs(x.watt) >= 5)
                       .sort((x, y) => Math.abs(y.watt) - Math.abs(x.watt))
                       .map((x): [ReactNode, ReactNode] => [
@@ -830,68 +877,76 @@ export function HeizlastPage() {
                   />
                 </>
               )}
-              {r.annahmen.length > 0 && <p className="ui-neben ui-abstand">Angenommen: {r.annahmen.join(", ")}.</p>}
+              {raum.annahmen.length > 0 && (
+                <p className="ui-neben ui-abstand">Angenommen: {raum.annahmen.join(", ")}.</p>
+              )}
             </Klappzeile>
           ))}
         </Karte>
       )}
-      {fertig.length > 0 && d.flaechen && (
+      {fertig.length > 0 && daten.flaechen && (
         <Heizflaechen
-          f={d.flaechen}
-          aussen={d.aussen.wert}
-          alle={h.vollstaendig && !d.flaechen.ohne.length}
-          v={d.vorlauf}
+          flaechen={daten.flaechen}
+          aussen={daten.aussen.wert}
+          alle={heizlast.vollstaendig && !daten.flaechen.ohne.length}
+          vorlauf={daten.vorlauf}
         />
       )}
-      {bilanz && <Mitheizer offen={ohneRichtung} b={bilanz} grenze={d.heizgrenze ?? null} />}
-      {messung && <Gemessen m={messung} />}
+      {bilanz && <Mitheizer offen={ohneRichtung} bilanz={bilanz} grenze={daten.heizgrenze ?? null} />}
+      {messung && <Gemessen kalteTage={messung} />}
       {fertig.length > 0 && (
         <div className="ui-spalten">
           <Karte titel="Wohin geht die Wärme?">
-            <Balken l={sortiert(h.anteile)} />
+            <Balken anteile={sortiert(heizlast.anteile)} />
           </Karte>
           <Karte titel="Womit gerechnet wird">
             <Werteliste
               zeilen={[
-                ["Normaußentemperatur", `${grad(d.aussen.wert)}${d.aussen.quelle === "annahme" ? ", angenommen" : ""}`],
-                d.flaechen &&
-                  d.flaechen.raeume.length > 0 && [
+                [
+                  "Normaußentemperatur",
+                  `${grad(daten.aussen.wert)}${daten.aussen.quelle === "annahme" ? ", angenommen" : ""}`,
+                ],
+                daten.flaechen &&
+                  daten.flaechen.raeume.length > 0 && [
                     "Spreizung",
-                    `${nf(d.flaechen.spreizung, 1)} K, ${d.flaechen.spreizungGemessen ? "gemessen" : "angenommen"}`,
+                    `${zahlText(daten.flaechen.spreizung, 1)} K, ${daten.flaechen.spreizungGemessen ? "gemessen" : "angenommen"}`,
                   ],
-                d.waerme &&
-                  d.waerme.quellen.length > 0 && [
+                daten.waerme &&
+                  daten.waerme.quellen.length > 0 && [
                     "Heizwärme aus",
                     <>
-                      {d.waerme.quellen.map((q, i) => (
+                      {daten.waerme.quellen.map((q, i) => (
                         <div key={i}>{herkunft(q)}</div>
                       ))}
                     </>,
                   ],
-                d.waerme &&
-                  d.waerme.quellen.length > 0 &&
-                  d.waerme.ohne.length > 0 && ["heizt mit, ohne Messwerte", d.waerme.ohne.join(", ")],
-                d.waerme?.mitWarmwasser && d.gemessen != null && ["Warmwasser", "nicht getrennt messbar"],
-                d.sollThermostat && [
+                daten.waerme &&
+                  daten.waerme.quellen.length > 0 &&
+                  daten.waerme.ohne.length > 0 && ["heizt mit, ohne Messwerte", daten.waerme.ohne.join(", ")],
+                daten.waerme?.mitWarmwasser && daten.gemessen != null && ["Warmwasser", "nicht getrennt messbar"],
+                daten.sollThermostat && [
                   "Raumtemperatur vom Thermostat",
-                  `${h.raeume.filter((r) => r.sollAus === "thermostat").length} von ${h.raeume.length} Räumen`,
+                  `${heizlast.raeume.filter((r) => r.sollAus === "thermostat").length} von ${heizlast.raeume.length} Räumen`,
                 ],
-                ["Wirksamer Luftwechsel", `${nf(h.luftwechsel, 2)} je Stunde`],
-                ["Luftdichtheit n50", `${nf(h.n50.wert, 1)} je Stunde${h.n50.angenommen ? ", angenommen" : ""}`],
+                ["Wirksamer Luftwechsel", `${zahlText(heizlast.luftwechsel, 2)} je Stunde`],
+                [
+                  "Luftdichtheit n50",
+                  `${zahlText(heizlast.n50.wert, 1)} je Stunde${heizlast.n50.angenommen ? ", angenommen" : ""}`,
+                ],
                 [
                   "Wärme zwischen beheizten Räumen",
-                  h.grundriss
-                    ? h.grundriss < h.raeume.length
-                      ? `aus dem Grundriss, ${h.grundriss} von ${h.raeume.length} Räumen`
+                  heizlast.grundriss
+                    ? heizlast.grundriss < heizlast.raeume.length
+                      ? `aus dem Grundriss, ${heizlast.grundriss} von ${heizlast.raeume.length} Räumen`
                       : "aus dem Grundriss"
                     : "ohne Grundriss nicht berücksichtigt",
                 ],
-                !!h.grundriss && ["U-Werte dafür", "angenommen, übliche Innenwand und Geschossdecke"],
-                h.ht != null && [
+                !!heizlast.grundriss && ["U-Werte dafür", "angenommen, übliche Innenwand und Geschossdecke"],
+                heizlast.ht != null && [
                   "Dämmung der Hülle (H′T)",
-                  `${nf(h.ht, 2)} W/(m²K)${d.htAusweis ? `, laut Energieausweis ${nf(d.htAusweis, 2)}` : ""}`,
+                  `${zahlText(heizlast.ht, 2)} W/(m²K)${daten.htAusweis ? `, laut Energieausweis ${zahlText(daten.htAusweis, 2)}` : ""}`,
                 ],
-                ["Zuschlag für Wärmebrücken", `${nf(h.bruecken, 2)} W/(m²K)`],
+                ["Zuschlag für Wärmebrücken", `${zahlText(heizlast.bruecken, 2)} W/(m²K)`],
               ]}
             />
             <p className="ui-neben ui-abstand">

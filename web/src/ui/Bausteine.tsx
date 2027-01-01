@@ -237,15 +237,15 @@ export function Umschalter<T extends string | number>({
 
   return (
     <div ref={ref} className={`ui-umschalter${breit ? " breit" : ""}`} role="group" aria-label={label}>
-      {optionen.map((o) => (
+      {optionen.map((option) => (
         <button
-          key={String(o.v)}
+          key={String(option.v)}
           type="button"
-          aria-pressed={o.v === wert}
+          aria-pressed={option.v === wert}
           disabled={disabled}
-          onClick={() => onChange(o.v)}
+          onClick={() => onChange(option.v)}
         >
-          {o.l}
+          {option.l}
         </button>
       ))}
     </div>
@@ -370,13 +370,13 @@ export function Schrittwahl({
     [],
   );
 
-  const v = lokal ?? wert;
-  const setze = (n: number) => {
-    const neu = Math.max(min, Math.min(max, n));
-    if (neu === v) return;
+  const aktuell = lokal ?? wert;
+  const setze = (neuerWert: number) => {
+    const neu = Math.max(min, Math.min(max, neuerWert));
+    if (neu === aktuell) return;
     setLokal(neu);
     if (offen.current) clearTimeout(offen.current.t);
-    const t = setTimeout(() => {
+    const wecker = setTimeout(() => {
       offen.current = null;
       senden.current(neu);
       // Bleibt eine Bestätigung aus, nach einer Weile den echten Stand zeigen.
@@ -385,33 +385,33 @@ export function Schrittwahl({
       }, 12000);
     }, 800);
 
-    offen.current = { t, v: neu };
+    offen.current = { t: wecker, v: neu };
   };
 
   return (
     <div className="ui-schritt">
       <div className="ui-schritt-text">
         <div>{label}</div>
-        {neben && <div className="ui-neben">{neben(v)}</div>}
+        {neben && <div className="ui-neben">{neben(aktuell)}</div>}
       </div>
       <button
         type="button"
         className="ui-btn ui-btn-quad"
         aria-label={`${label} verringern`}
-        disabled={v <= min}
-        onClick={() => setze(v - schritt)}
+        disabled={aktuell <= min}
+        onClick={() => setze(aktuell - schritt)}
       >
         <Symbol name="minus" />
       </button>
       <output className="ui-schritt-wert" aria-live="polite">
-        {v} {einheit}
+        {aktuell} {einheit}
       </output>
       <button
         type="button"
         className="ui-btn ui-btn-quad"
         aria-label={`${label} erhöhen`}
-        disabled={v >= max}
-        onClick={() => setze(v + schritt)}
+        disabled={aktuell >= max}
+        onClick={() => setze(aktuell + schritt)}
       >
         <Symbol name="plus" />
       </button>
@@ -506,7 +506,7 @@ export function Zahlwahl({
 export function Wahlzeile<T extends string | number>({
   label,
   neben,
-  ...u
+  ...ueberschreibung
 }: {
   label: string;
   neben?: ReactNode;
@@ -521,21 +521,21 @@ export function Wahlzeile<T extends string | number>({
         <div>{label}</div>
         {neben && <div className="ui-neben">{neben}</div>}
       </div>
-      {u.optionen.length <= 5 ? (
-        <Umschalter label={label} {...u} />
+      {ueberschreibung.optionen.length <= 5 ? (
+        <Umschalter label={label} {...ueberschreibung} />
       ) : (
         <select
           className="ui-auswahl"
           aria-label={label}
-          disabled={u.disabled}
-          value={u.wert == null ? "" : String(u.wert)}
+          disabled={ueberschreibung.disabled}
+          value={ueberschreibung.wert == null ? "" : String(ueberschreibung.wert)}
           onChange={(e) => {
-            const o = u.optionen.find((x) => String(x.v) === e.target.value);
-            if (o) u.onChange(o.v);
+            const o = ueberschreibung.optionen.find((x) => String(x.v) === e.target.value);
+            if (o) ueberschreibung.onChange(o.v);
           }}
         >
-          {u.wert == null && <option value="">unbekannt</option>}
-          {u.optionen.map((o) => (
+          {ueberschreibung.wert == null && <option value="">unbekannt</option>}
+          {ueberschreibung.optionen.map((o) => (
             <option key={String(o.v)} value={String(o.v)}>
               {o.l}
             </option>
@@ -561,21 +561,21 @@ export interface Rueckmeldung {
 }
 
 // Rückmeldung am unteren Rand. Erfolge verschwinden von selbst, Fehler bleiben.
-export function Meldung({ m, onZu }: { m: Rueckmeldung | null; onZu: () => void }) {
+export function Meldung({ meldung, onZu }: { meldung: Rueckmeldung | null; onZu: () => void }) {
   const zu = useRef(onZu);
   zu.current = onZu;
   // Erfolge verschwinden von selbst, Fehler bleiben bis zum Schließen stehen.
   useEffect(() => {
-    if (!m?.ok) return;
+    if (!meldung?.ok) return;
     const t = setTimeout(() => zu.current(), 7000);
     return () => clearTimeout(t);
-  }, [m]);
+  }, [meldung]);
 
   return (
     <div className="ui-meldung-platz" role="status" aria-live="polite">
-      {m && (
-        <div className={`ui-meldung${m.ok ? "" : " fehler"}`}>
-          <span>{m.text}</span>
+      {meldung && (
+        <div className={`ui-meldung${meldung.ok ? "" : " fehler"}`}>
+          <span>{meldung.text}</span>
           <button type="button" className="ui-iconbtn ui-iconbtn-klein" aria-label="Schließen" onClick={onZu}>
             <Symbol name="schliessen" groesse={16} />
           </button>
@@ -643,13 +643,20 @@ export function Regler({
     return () => el.removeEventListener("change", f);
   }, []);
 
-  const v = lokal ?? wert;
+  const aktuell = lokal ?? wert;
   return (
     <label className="ui-regler">
       <span>{label}</span>
-      <input ref={ref} type="range" min={min} max={max} value={v} onChange={(e) => setLokal(Number(e.target.value))} />
+      <input
+        ref={ref}
+        type="range"
+        min={min}
+        max={max}
+        value={aktuell}
+        onChange={(e) => setLokal(Number(e.target.value))}
+      />
       <output>
-        {v} {einheit}
+        {aktuell} {einheit}
       </output>
     </label>
   );
@@ -745,41 +752,44 @@ export function Legende({
 }) {
   return (
     <div className="ui-legende">
-      {eintraege.map((e) => {
-        const weg = aus?.has(e.id) ?? false;
+      {eintraege.map((legendenEintrag) => {
+        const weg = aus?.has(legendenEintrag.id) ?? false;
         const punkt = (
           <span
-            className={`ui-punkt${e.linie != null ? " linie" : ""}`}
+            className={`ui-punkt${legendenEintrag.linie != null ? " linie" : ""}`}
             style={
-              e.linie != null
-                ? { borderTopColor: dfarbe(e.farbe), borderTopStyle: e.linie ? "dashed" : "solid" }
-                : { background: dfarbe(e.farbe) }
+              legendenEintrag.linie != null
+                ? {
+                    borderTopColor: dfarbe(legendenEintrag.farbe),
+                    borderTopStyle: legendenEintrag.linie ? "dashed" : "solid",
+                  }
+                : { background: dfarbe(legendenEintrag.farbe) }
             }
-            data-farbe={e.farbe}
+            data-farbe={legendenEintrag.farbe}
           />
         );
 
         const inhalt = (
           <>
             {punkt}
-            <span className="ui-legende-text">{e.label}</span>
-            {e.wert && <span className="ui-legende-wert">{e.wert}</span>}
+            <span className="ui-legende-text">{legendenEintrag.label}</span>
+            {legendenEintrag.wert && <span className="ui-legende-wert">{legendenEintrag.wert}</span>}
           </>
         );
 
         return onToggle ? (
           <button
-            key={e.id}
+            key={legendenEintrag.id}
             type="button"
             className={`ui-legende-item${weg ? " aus" : ""}`}
             aria-pressed={!weg}
             title={weg ? "Einblenden" : "Ausblenden"}
-            onClick={() => onToggle(e.id)}
+            onClick={() => onToggle(legendenEintrag.id)}
           >
             {inhalt}
           </button>
         ) : (
-          <span key={e.id} className="ui-legende-item">
+          <span key={legendenEintrag.id} className="ui-legende-item">
             {inhalt}
           </span>
         );
@@ -888,16 +898,18 @@ export function Weblinks({
   titel?: string;
   weitere?: Weblink[];
 }) {
-  const [q, setQ] = useState<Array<{ id: string; label: string; links: Array<{ url: string; label: string }> }>>([]);
+  const [vorlagen, setVorlagen] = useState<
+    Array<{ id: string; label: string; links: Array<{ url: string; label: string }> }>
+  >([]);
   useEffect(() => {
     fetch(`api/source-links?roles=${encodeURIComponent(roles)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setQ(d?.sources ?? []))
-      .catch(() => setQ([]));
+      .then((d) => setVorlagen(d?.sources ?? []))
+      .catch(() => setVorlagen([]));
   }, [roles]);
 
   const gesehen = new Set<string>();
-  const links = [...q.flatMap((s) => s.links.map((l) => ({ ...l, geraet: s.label }))), ...weitere].filter(
+  const links = [...vorlagen.flatMap((s) => s.links.map((l) => ({ ...l, geraet: s.label }))), ...weitere].filter(
     (l) => !gesehen.has(l.url) && !!gesehen.add(l.url),
   );
   if (links.length === 0) return null;

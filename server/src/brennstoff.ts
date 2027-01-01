@@ -108,9 +108,9 @@ export function kwhJe(z: Zaehler, v: BrennstoffWerte | null): number {
 // Boni gelten wie beim Strom als Gutschrift über die ersten 365 Tage ab Beginn des Zeitraums.
 export function bonusJeTag(art: BrennstoffArt): (tag: string) => number {
   if (!BRENNSTOFFE[art].vertrag) return () => 0;
-  const l = db.loadBrennstoffPerioden(art as "gas" | "fernwaerme");
+  const perioden = db.loadBrennstoffPerioden(art as "gas" | "fernwaerme");
   return (tag) => {
-    const p = pickPeriode(l, tag);
+    const p = pickPeriode(perioden, tag);
     const n = p ? tageZwischen(p.gueltigAb, tag) : -1;
     return p && n >= 0 && n < 365
       ? ((Number(p.werte.sofortbonus) || 0) + (Number(p.werte.neukundenbonus) || 0)) / 365
@@ -147,7 +147,7 @@ function buche(id: string, menge: number, von: number, bis: number, ww: boolean 
 
 // Neuen Zähler- oder Füllstand buchen. `warmwasser`: null heißt, der Zweck ist unbekannt.
 export function verarbeiteBrennstoff(
-  z: Zaehler,
+  zaehler: Zaehler,
   stand: number,
   warmwasser: boolean | null = null,
   jetzt = Date.now(),
@@ -155,39 +155,39 @@ export function verarbeiteBrennstoff(
   if (
     !Number.isFinite(stand) ||
     stand < 0 ||
-    (z.messung !== "zaehler" && z.messung !== "fuellstand") ||
-    (z.messung === "zaehler" && stand === 0)
+    (zaehler.messung !== "zaehler" && zaehler.messung !== "fuellstand") ||
+    (zaehler.messung === "zaehler" && stand === 0)
   ) {
     return;
   }
 
-  const vor = gelesen(z.id);
+  const vor = gelesen(zaehler.id);
   const merke = (s: number, dauerhaft: boolean) => {
-    letzter.set(z.id, { stand: s, ts: jetzt });
-    if (dauerhaft) db.setBrennstoffStand(z.id, s, jetzt);
+    letzter.set(zaehler.id, { stand: s, ts: jetzt });
+    if (dauerhaft) db.setBrennstoffStand(zaehler.id, s, jetzt);
   };
   if (!vor) return merke(stand, true);
   const neuerSlot = slotEnde(vor.ts) !== slotEnde(jetzt);
-  const je = kwhJe(z, vertragAm(z.art, heuteTag())) || 1;
-  const h = Math.max(0.25, (jetzt - vor.ts) / 3600_000);
-  const moeglich = (m: number) => m * je <= MAX_KW * h;
-  if (z.messung === "zaehler") {
-    const m = stand - vor.stand;
-    if (m === 0) return merke(stand, neuerSlot);
-    if (m > 0 && moeglich(m)) {
-      buche(z.id, m, vor.ts, jetzt, warmwasser);
+  const kwhJeEinheit = kwhJe(zaehler, vertragAm(zaehler.art, heuteTag())) || 1;
+  const stunden = Math.max(0.25, (jetzt - vor.ts) / 3600_000);
+  const moeglich = (m: number) => m * kwhJeEinheit <= MAX_KW * stunden;
+  if (zaehler.messung === "zaehler") {
+    const menge = stand - vor.stand;
+    if (menge === 0) return merke(stand, neuerSlot);
+    if (menge > 0 && moeglich(menge)) {
+      buche(zaehler.id, menge, vor.ts, jetzt, warmwasser);
       // Leistung über die Sprünge der letzten Minute, weil Zähler oft nur alle paar Sekunden um 0,01 m³ weiterspringen.
-      const alt = spruenge.get(z.id) ?? [];
-      const l = alt.length && jetzt - alt[alt.length - 1].ts < 3600_000 ? alt : [];
-      const davor = l.length ? l[l.length - 1].ts : vor.ts;
-      l.push({ ts: jetzt, kwh: m * je });
-      while (l.length > 2 && l[1].ts <= jetzt - 60_000) l.shift();
-      spruenge.set(z.id, l);
-      leistung.set(z.id, {
+      const alt = spruenge.get(zaehler.id) ?? [];
+      const verlauf = alt.length && jetzt - alt[alt.length - 1].ts < 3600_000 ? alt : [];
+      const davor = verlauf.length ? verlauf[verlauf.length - 1].ts : vor.ts;
+      verlauf.push({ ts: jetzt, kwh: menge * kwhJeEinheit });
+      while (verlauf.length > 2 && verlauf[1].ts <= jetzt - 60_000) verlauf.shift();
+      spruenge.set(zaehler.id, verlauf);
+      leistung.set(zaehler.id, {
         kw:
-          l.length < 2
-            ? (m * je) / Math.max(1 / 60, (jetzt - vor.ts) / 3600_000)
-            : l.slice(1).reduce((n, x) => n + x.kwh, 0) / Math.max(1 / 3600, (jetzt - l[0].ts) / 3600_000),
+          verlauf.length < 2
+            ? (menge * kwhJeEinheit) / Math.max(1 / 60, (jetzt - vor.ts) / 3600_000)
+            : verlauf.slice(1).reduce((n, x) => n + x.kwh, 0) / Math.max(1 / 3600, (jetzt - verlauf[0].ts) / 3600_000),
         ts: jetzt,
         takt: jetzt - davor,
       });
@@ -199,20 +199,20 @@ export function verarbeiteBrennstoff(
   // Füllstand: Das Rauschen des Sensors darf nicht als Verbrauch zählen. Gebucht wird deshalb nur, was unter den bisher
   // tiefsten Stand fällt. Ein deutlicher Anstieg ist eine Lieferung, wenn er dreimal hintereinander gemessen wurde.
   if (stand < vor.stand) {
-    hoeher.delete(z.id);
-    if (moeglich(vor.stand - stand)) buche(z.id, vor.stand - stand, vor.ts, jetzt, warmwasser);
+    hoeher.delete(zaehler.id);
+    if (moeglich(vor.stand - stand)) buche(zaehler.id, vor.stand - stand, vor.ts, jetzt, warmwasser);
     return merke(stand, true);
   }
 
   if (stand > vor.stand + Math.max(20, vor.stand * 0.05)) {
-    const n = (hoeher.get(z.id) ?? 0) + 1;
-    hoeher.set(z.id, n);
+    const n = (hoeher.get(zaehler.id) ?? 0) + 1;
+    hoeher.set(zaehler.id, n);
     if (n >= 3) {
-      hoeher.delete(z.id);
+      hoeher.delete(zaehler.id);
       return merke(stand, true);
     }
   } else {
-    hoeher.delete(z.id);
+    hoeher.delete(zaehler.id);
   }
 
   merke(vor.stand, neuerSlot);
@@ -221,17 +221,22 @@ export function verarbeiteBrennstoff(
 // Kein Brenner geht beliebig weit herunter: Läuft er, zählt mindestens die kleinste Leistung. Die Modulation reicht je
 // nach Kessel von null oder von der kleinsten Stufe (bsNullIstMin) bis zur größten. Ob der Brenner bei 0 % läuft, sagt
 // erst ein eigener Zustand. Ist der nicht bekannt, gilt 0 % als aus.
-export function brennerKw(z: Zaehler, wert: number | boolean, einheit: string, brennt: boolean | null = null): number {
-  const n = Number(wert);
-  const nenn = positiv(z.src.bsLeistungKw) ?? 0;
+export function brennerKw(
+  zaehler: Zaehler,
+  wert: number | boolean,
+  einheit: string,
+  brennt: boolean | null = null,
+): number {
+  const zahl = Number(wert);
+  const nenn = positiv(zaehler.src.bsLeistungKw) ?? 0;
   if (brennt === false) return 0;
-  if (einheit === "W") return n / 1000;
-  if (einheit === "kW") return n;
-  if (einheit !== "%" && n <= 1) return n * nenn;
-  const min = Math.min(nenn, positiv(z.src.bsMinKw) ?? 0);
-  const teil = Math.min(100, n) / 100;
-  if (!(n > 0) && !brennt) return 0;
-  return z.src.bsNullIstMin ? min + (nenn - min) * teil : Math.max(min, nenn * teil);
+  if (einheit === "W") return zahl / 1000;
+  if (einheit === "kW") return zahl;
+  if (einheit !== "%" && zahl <= 1) return zahl * nenn;
+  const min = Math.min(nenn, positiv(zaehler.src.bsMinKw) ?? 0);
+  const teil = Math.min(100, zahl) / 100;
+  if (!(zahl > 0) && !brennt) return 0;
+  return zaehler.src.bsNullIstMin ? min + (nenn - min) * teil : Math.max(min, nenn * teil);
 }
 
 // Läuft der Brenner? null, wenn kein eigener Zustand zugeordnet ist.
@@ -246,24 +251,24 @@ const zuletztBrenner = new Map<string, number>();
 
 // Verbrauch aus der Brennerleistung seit dem letzten Aufruf buchen.
 export function verarbeiteBrenner(
-  z: Zaehler,
+  zaehler: Zaehler,
   wert: number | boolean,
   einheit: string,
   warmwasser: boolean | null = null,
   jetzt = Date.now(),
   brennt: boolean | null = null,
 ): void {
-  const n = Number(wert);
-  if (!Number.isFinite(n) || n < 0) return;
-  const kw = brennerKw(z, wert, einheit, brennt);
+  const zahl = Number(wert);
+  if (!Number.isFinite(zahl) || zahl < 0) return;
+  const kw = brennerKw(zaehler, wert, einheit, brennt);
   if (kw > MAX_KW) return;
-  const vor = zuletztBrenner.get(z.id);
-  const je = kwhJe(z, vertragAm(z.art, heuteTag()));
-  zuletztBrenner.set(z.id, jetzt);
-  leistung.set(z.id, { kw, ts: jetzt, takt: 0 });
-  if (vor == null || kw === 0 || !(je > 0)) return;
+  const vor = zuletztBrenner.get(zaehler.id);
+  const kwhJeEinheit = kwhJe(zaehler, vertragAm(zaehler.art, heuteTag()));
+  zuletztBrenner.set(zaehler.id, jetzt);
+  leistung.set(zaehler.id, { kw, ts: jetzt, takt: 0 });
+  if (vor == null || kw === 0 || !(kwhJeEinheit > 0)) return;
   const ab = Math.max(vor, jetzt - 300_000);
-  if (jetzt > ab) buche(z.id, (kw * (jetzt - ab)) / 3600_000 / je, ab, jetzt, warmwasser);
+  if (jetzt > ab) buche(zaehler.id, (kw * (jetzt - ab)) / 3600_000 / kwhJeEinheit, ab, jetzt, warmwasser);
 }
 
 // Welcher Messwert ist der Zähler? Der erste, der nach Menge aussieht. Temperaturen und Zustände stehen nur daneben.
@@ -312,32 +317,34 @@ function ausLaufzeit(z: Zaehler, vonTs: string, bisTs: string, je: number): Arra
 const HEIZGRENZE = 15,
   SOCKEL_K = 1.5;
 
-function ausAblesungen(z: Zaehler, von: string, bis: string): Map<string, number> {
-  const a = BRENNSTOFFE[z.art].vertrag ? ueberWechsel(z.id, db.getAblesungen(z.id)) : db.getAblesungen(z.id);
+function ausAblesungen(zaehler: Zaehler, von: string, bis: string): Map<string, number> {
+  const ablesungen = BRENNSTOFFE[zaehler.art].vertrag
+    ? ueberWechsel(zaehler.id, db.getAblesungen(zaehler.id))
+    : db.getAblesungen(zaehler.id);
   const out = new Map<string, number>();
-  for (let i = 1; i < a.length; i++) {
-    const x = a[i - 1];
-    const y = a[i];
-    const tage = alleTage(x.tag, plusTage(y.tag, -1));
-    const menge = z.src.bsArt && !BRENNSTOFFE[z.art].vertrag ? null : y.stand - x.stand;
-    if (y.tag <= von || x.tag > bis || !tage.length) continue;
+  for (let i = 1; i < ablesungen.length; i++) {
+    const vorige = ablesungen[i - 1];
+    const naechste = ablesungen[i];
+    const tage = alleTage(vorige.tag, plusTage(naechste.tag, -1));
+    const menge = zaehler.src.bsArt && !BRENNSTOFFE[zaehler.art].vertrag ? null : naechste.stand - vorige.stand;
+    if (naechste.tag <= von || vorige.tag > bis || !tage.length) continue;
     // Ein Vorrat nimmt ab, ein Zähler zu. Lieferungen dazwischen gehören zum Verbrauch dazu.
-    const m =
+    const verbrauchteMenge =
       menge ??
-      x.stand -
-        y.stand +
+      vorige.stand -
+        naechste.stand +
         db
-          .getLieferungen(z.art)
-          .filter((l) => l.tag >= x.tag && l.tag < y.tag)
+          .getLieferungen(zaehler.art)
+          .filter((l) => l.tag >= vorige.tag && l.tag < naechste.tag)
           .reduce((s, l) => s + l.menge, 0);
 
-    if (!(m > 0)) continue;
-    const t = db.getTagesmittelTemperatur(x.tag, y.tag);
-    const mitTemp = tage.every((d) => t.has(d));
-    const g = tage.map((d) => (mitTemp ? Math.max(0, HEIZGRENZE - t.get(d)!) + SOCKEL_K : 1));
-    const summe = g.reduce((s, v) => s + v, 0);
+    if (!(verbrauchteMenge > 0)) continue;
+    const temperaturen = db.getTagesmittelTemperatur(vorige.tag, naechste.tag);
+    const mitTemp = tage.every((d) => temperaturen.has(d));
+    const gewichte = tage.map((d) => (mitTemp ? Math.max(0, HEIZGRENZE - temperaturen.get(d)!) + SOCKEL_K : 1));
+    const summe = gewichte.reduce((s, v) => s + v, 0);
     tage.forEach((d, k) => {
-      if (d >= von && d <= bis) out.set(d, (out.get(d) ?? 0) + (m * g[k]) / summe);
+      if (d >= von && d <= bis) out.set(d, (out.get(d) ?? 0) + (verbrauchteMenge * gewichte[k]) / summe);
     });
   }
 
@@ -345,15 +352,15 @@ function ausAblesungen(z: Zaehler, von: string, bis: string): Map<string, number
 }
 
 // Menge je Tag in der Einheit des Zählers, gleich wie gemessen wird. ww ist der Anteil für Warmwasser.
-export function verbrauchJeTag(z: Zaehler, von: string, bis: string): Map<string, TagVerbrauch> {
+export function verbrauchJeTag(zaehler: Zaehler, von: string, bis: string): Map<string, TagVerbrauch> {
   const out = new Map<string, TagVerbrauch>();
-  const a = db.dayBounds(von).von;
-  const b = db.dayBounds(bis).bis;
-  if (z.messung === "hand") {
-    for (const [t, menge] of ausAblesungen(z, von, bis)) out.set(t, { menge, ww: null });
-  } else if (z.messung === "laufzeit") {
-    const v = vertraege(z.art);
-    for (const r of ausLaufzeit(z, a, b, kwhJe(z, v(bis)))) {
+  const anfang = db.dayBounds(von).von;
+  const ende = db.dayBounds(bis).bis;
+  if (zaehler.messung === "hand") {
+    for (const [t, menge] of ausAblesungen(zaehler, von, bis)) out.set(t, { menge, ww: null });
+  } else if (zaehler.messung === "laufzeit") {
+    const vertragFuer = vertraege(zaehler.art);
+    for (const r of ausLaufzeit(zaehler, anfang, ende, kwhJe(zaehler, vertragFuer(bis)))) {
       const t = tagIso(new Date(Date.parse(r.ts) - 60_000));
       const x = out.get(t);
       if (x) {
@@ -363,10 +370,10 @@ export function verbrauchJeTag(z: Zaehler, von: string, bis: string): Map<string
       }
     }
   } else {
-    for (const r of db.getBrennstoffTage(z.id, a, b)) out.set(r.tag, { menge: r.menge, ww: r.ww });
+    for (const r of db.getBrennstoffTage(zaehler.id, anfang, ende)) out.set(r.tag, { menge: r.menge, ww: r.ww });
   }
 
-  teileAuf(z, out, von, bis);
+  teileAuf(zaehler, out, von, bis);
   return out;
 }
 
@@ -407,39 +414,45 @@ export function wwZaehler(quellen: SourceConfig[] = db.loadSources()): Array<Zae
 
 // Viertelstunden, in denen Brennstoff für Warmwasser gebucht wurde, mit der gelieferten Wärme. `null`: Der Brennwert
 // fehlt noch.
-export function wwViertelstunden(z: Zaehler, von: string, bis: string): Array<{ ts: string; kwh: number | null }> {
-  const v = vertraege(z.art);
-  const grad = nutzungsgrad(z);
+export function wwViertelstunden(
+  zaehler: Zaehler,
+  von: string,
+  bis: string,
+): Array<{ ts: string; kwh: number | null }> {
+  const vertragFuer = vertraege(zaehler.art);
+  const grad = nutzungsgrad(zaehler);
   return db
-    .getBrennstoffVs(z.id, von, bis)
+    .getBrennstoffVs(zaehler.id, von, bis)
     .filter((r) => (r.ww ?? 0) > 0)
     .map((r) => {
-      const je = kwhJe(z, v(tagIso(new Date(Date.parse(r.ts) - 60_000))));
+      const je = kwhJe(zaehler, vertragFuer(tagIso(new Date(Date.parse(r.ts) - 60_000))));
       return { ts: r.ts, kwh: je > 0 ? r.ww! * je * grad : null };
     });
 }
 
 // Genommen wird die beste vorhandene Angabe: Kessel nur für Warmwasser, gemeldete Betriebsart (schon beim Messen
 // gebucht), Anstieg der Speichertemperatur, während der Kessel läuft, und zuletzt der eingetragene Anteil.
-function teileAuf(z: Zaehler, tage: Map<string, TagVerbrauch>, von: string, bis: string): void {
+function teileAuf(zaehler: Zaehler, tage: Map<string, TagVerbrauch>, von: string, bis: string): void {
   if (![...tage.values()].some((x) => x.ww == null)) return;
-  const g = z.src.bsErzeuger ? waermeerzeuger().find((x) => x.id === z.src.bsErzeuger) : null;
+  const geraet = zaehler.src.bsErzeuger ? waermeerzeuger().find((x) => x.id === zaehler.src.bsErzeuger) : null;
   const fest =
-    z.src.bsWwAnteil != null && Number(z.src.bsWwAnteil) >= 0 ? Math.min(100, Number(z.src.bsWwAnteil)) / 100 : null;
+    zaehler.src.bsWwAnteil != null && Number(zaehler.src.bsWwAnteil) >= 0
+      ? Math.min(100, Number(zaehler.src.bsWwAnteil)) / 100
+      : null;
   // Laut Modell nur für die Heizung da: nichts davon ist Warmwasser.
-  const a = bestaetigt();
-  const t = a && (teilZu(a, z.id) ?? teilZu(a, z.src.bsErzeuger ?? ""));
-  const v = a && t ? versorgt(a, t) : null;
-  if (v && !v.warmwasser && fest == null) {
+  const anlage = bestaetigt();
+  const teil = anlage && (teilZu(anlage, zaehler.id) ?? teilZu(anlage, zaehler.src.bsErzeuger ?? ""));
+  const versorgung = anlage && teil ? versorgt(anlage, teil) : null;
+  if (versorgung && !versorgung.warmwasser && fest == null) {
     for (const x of tage.values()) x.ww ??= 0;
     return;
   }
-  if (v ? !v.heizung : g && !g.auchHeizung) {
+  if (versorgung ? !versorgung.heizung : geraet && !geraet.auchHeizung) {
     for (const x of tage.values()) x.ww ??= x.menge;
     return;
   }
-  if (g && fest == null && !z.geschaetzt) {
-    const sp = ausSpeicher(z, von, bis);
+  if (geraet && fest == null && !zaehler.geschaetzt) {
+    const sp = ausSpeicher(zaehler, von, bis);
     if (sp) {
       for (const [t, x] of tage) x.ww ??= Math.min(x.menge, sp.get(t) ?? 0);
       return;
@@ -449,27 +462,28 @@ function teileAuf(z: Zaehler, tage: Map<string, TagVerbrauch>, von: string, bis:
   if (fest != null) for (const x of tage.values()) x.ww ??= x.menge * fest;
 }
 
-function ausSpeicher(z: Zaehler, von: string, bis: string): Map<string, number> | null {
-  const a = db.dayBounds(von).von;
-  const b = db.dayBounds(bis).bis;
-  const sp = speicherVon(z.src.bsErzeuger ?? z.id);
-  const temp = db.getWarmwasser(a, b, sp.id);
+function ausSpeicher(zaehler: Zaehler, von: string, bis: string): Map<string, number> | null {
+  const anfang = db.dayBounds(von).von;
+  const ende = db.dayBounds(bis).bis;
+  const speicher = speicherVon(zaehler.src.bsErzeuger ?? zaehler.id);
+  const temp = db.getWarmwasser(anfang, ende, speicher.id);
   if (temp.length < 2) return null;
-  const je = kwhJe(z, vertragAm(z.art, bis)) * nutzungsgrad(z);
-  if (!(je > 0)) return null;
+  const waermeJeEinheit = kwhJe(zaehler, vertragAm(zaehler.art, bis)) * nutzungsgrad(zaehler);
+  if (!(waermeJeEinheit > 0)) return null;
   // Läuft gleichzeitig ein anderer Erzeuger, ist der Anstieg nicht dem Kessel zuzuordnen.
   const andere = new Set<string>();
   for (const e of erzeuger()) {
-    if (e.id !== z.src.bsErzeuger && e.aktiv && speicherVon(e.id).id === sp.id) {
-      for (const q of db.getConsumerViertelstunden(e.id, a, b)) if (q.verbrauch * 4000 > e.abW) andere.add(q.ts);
+    if (e.id !== zaehler.src.bsErzeuger && e.aktiv && speicherVon(e.id).id === speicher.id) {
+      for (const q of db.getConsumerViertelstunden(e.id, anfang, ende))
+        if (q.verbrauch * 4000 > e.abW) andere.add(q.ts);
     }
   }
 
-  const verbrauch = new Map(db.getBrennstoffVs(z.id, a, b).map((r) => [r.ts, r.menge]));
+  const verbrauch = new Map(db.getBrennstoffVs(zaehler.id, anfang, ende).map((r) => [r.ts, r.menge]));
   const anstieg = new Map<string, number>();
   let vor: number | null = null;
   for (const t of temp) {
-    const k = speicherKwh(t.tankUp, t.tankDown, sp);
+    const k = speicherKwh(t.tankUp, t.tankDown, speicher);
     if (k != null && vor != null && k > vor) {
       const s = slotEnde(Date.parse(t.ts.replace(" ", "T")));
       anstieg.set(s, (anstieg.get(s) ?? 0) + k - vor);
@@ -482,7 +496,7 @@ function ausSpeicher(z: Zaehler, von: string, bis: string): Map<string, number> 
     const m = verbrauch.get(ts);
     if (!m || andere.has(ts)) continue;
     const t = tagIso(new Date(Date.parse(ts) - 60_000));
-    out.set(t, (out.get(t) ?? 0) + Math.min(m, k / je));
+    out.set(t, (out.get(t) ?? 0) + Math.min(m, k / waermeJeEinheit));
   }
 
   return out;
@@ -498,20 +512,24 @@ export interface Abschnitt {
 
 // Durchschnittspreis des Lagerinhalts nach jeder Lieferung, in Euro je Einheit.
 export function preisVerlauf(art: BrennstoffArt, zaehler = brennstoffZaehler()): Abschnitt[] {
-  const l = db.getLieferungen(art);
-  const z = zaehler.filter((x) => x.art === art);
+  const lieferungen = db.getLieferungen(art);
+  const zaehlerliste = zaehler.filter((x) => x.art === art);
   const out: Abschnitt[] = [];
-  for (const d of l) {
+  for (const lieferung of lieferungen) {
     const vor = out[out.length - 1];
     let rest = 0;
     if (vor) {
-      const bis = plusTage(d.tag, -1);
-      rest = Math.max(0, vor.bestand - (bis >= vor.ab ? z.reduce((s, x) => s + summeMenge(x, vor.ab, bis), 0) : 0));
+      const bis = plusTage(lieferung.tag, -1);
+      rest = Math.max(
+        0,
+        vor.bestand - (bis >= vor.ab ? zaehlerliste.reduce((s, x) => s + summeMenge(x, vor.ab, bis), 0) : 0),
+      );
     }
     out.push({
-      ab: d.tag,
-      bestand: rest + d.menge,
-      euroJe: rest + d.menge > 0 ? (rest * (vor?.euroJe ?? 0) + d.betrag) / (rest + d.menge) : 0,
+      ab: lieferung.tag,
+      bestand: rest + lieferung.menge,
+      euroJe:
+        rest + lieferung.menge > 0 ? (rest * (vor?.euroJe ?? 0) + lieferung.betrag) / (rest + lieferung.menge) : 0,
     });
   }
 
@@ -540,18 +558,18 @@ export interface Vorrat {
 export function vorraete(zaehler = brennstoffZaehler()): Vorrat[] {
   const heute = heuteTag();
   return [...new Set(zaehler.filter((z) => !BRENNSTOFFE[z.art].vertrag).map((z) => z.art))].flatMap((art): Vorrat[] => {
-    const z = zaehler.filter((x) => x.art === art);
-    const pegel = z
+    const zaehlerliste = zaehler.filter((x) => x.art === art);
+    const pegel = zaehlerliste
       .filter((x) => x.messung === "fuellstand")
       .map((x) => gelesen(x.id)?.stand)
       .filter((x): x is number => x != null);
-    const p = preisVerlauf(art, zaehler);
-    const l = p[p.length - 1];
+    const abschnitte = preisVerlauf(art, zaehler);
+    const abschnitt = abschnitte[abschnitte.length - 1];
     let menge: number;
     if (pegel.length) {
       menge = pegel.reduce((s, x) => s + x, 0);
     } else {
-      const hand = z.filter((x) => x.messung === "hand").flatMap((x) => db.getAblesungen(x.id).slice(-1));
+      const hand = zaehlerliste.filter((x) => x.messung === "hand").flatMap((x) => db.getAblesungen(x.id).slice(-1));
       if (hand.length) {
         menge =
           hand.reduce((s, x) => s + x.stand, 0) +
@@ -559,8 +577,11 @@ export function vorraete(zaehler = brennstoffZaehler()): Vorrat[] {
             .getLieferungen(art)
             .filter((d) => d.tag >= hand[0].tag)
             .reduce((s, d) => s + d.menge, 0);
-      } else if (l) {
-        menge = Math.max(0, l.bestand - z.reduce((s, x) => s + summeMenge(x, l.ab, heute), 0));
+      } else if (abschnitt) {
+        menge = Math.max(
+          0,
+          abschnitt.bestand - zaehlerliste.reduce((s, x) => s + summeMenge(x, abschnitt.ab, heute), 0),
+        );
       } else {
         return [];
       }
@@ -568,13 +589,13 @@ export function vorraete(zaehler = brennstoffZaehler()): Vorrat[] {
 
     // Reichweite wie in den letzten 30 vollen Tagen, gezählt ab dem ersten Messwert.
     const ende = plusTage(heute, -1);
-    const erster = z
+    const erster = zaehlerliste
       .map((x) => db.getErsterBrennstoffTag(x.id))
       .filter((x): x is string => !!x)
       .sort()[0];
     const von = erster && erster > plusTage(ende, -29) ? erster : plusTage(ende, -29);
-    const n = tageZwischen(von, ende) + 1;
-    const jeTag = erster && n >= 3 ? z.reduce((s, x) => s + summeMenge(x, von, ende), 0) / n : null;
+    const tage = tageZwischen(von, ende) + 1;
+    const jeTag = erster && tage >= 3 ? zaehlerliste.reduce((s, x) => s + summeMenge(x, von, ende), 0) / tage : null;
     return [
       {
         art,
@@ -584,7 +605,7 @@ export function vorraete(zaehler = brennstoffZaehler()): Vorrat[] {
         geschaetzt: !pegel.length,
         jeTag,
         reichweiteTage: jeTag && jeTag > 0 ? Math.floor(menge / jeTag) : null,
-        euroJe: preisAmTag(p, heute),
+        euroJe: preisAmTag(abschnitte, heute),
       },
     ];
   });
@@ -592,20 +613,20 @@ export function vorraete(zaehler = brennstoffZaehler()): Vorrat[] {
 
 // Bestand der letzten Tage, rückwärts gerechnet aus dem heutigen.
 export function bestandVerlauf(
-  v: Vorrat,
+  vorrat: Vorrat,
   von: string,
   zaehler = brennstoffZaehler(),
 ): Array<{ tag: string; menge: number; geliefert: number }> {
   const heute = heuteTag();
-  const z = zaehler.filter((x) => x.art === v.art);
-  const je = z.map((x) => verbrauchJeTag(x, von, heute));
-  const lief = db.getLieferungen(v.art);
-  let m = v.menge;
+  const zaehlerliste = zaehler.filter((x) => x.art === vorrat.art);
+  const jeZaehler = zaehlerliste.map((x) => verbrauchJeTag(x, von, heute));
+  const lief = db.getLieferungen(vorrat.art);
+  let menge = vorrat.menge;
   const out: Array<{ tag: string; menge: number; geliefert: number }> = [];
   for (const tag of alleTage(von, heute).reverse()) {
     const g = lief.filter((l) => l.tag === tag).reduce((s, l) => s + l.menge, 0);
-    out.push({ tag, menge: Math.max(0, m), geliefert: g });
-    m += je.reduce((s, x) => s + (x.get(tag)?.menge ?? 0), 0) - g;
+    out.push({ tag, menge: Math.max(0, menge), geliefert: g });
+    menge += jeZaehler.reduce((s, x) => s + (x.get(tag)?.menge ?? 0), 0) - g;
   }
 
   return out.reverse();
@@ -629,39 +650,45 @@ export interface TagBrennstoff {
 }
 
 // `erster`: Den Grundpreis trägt je Vertrag nur ein Zähler.
-export function tageskosten(z: Zaehler, von: string, bis: string, zaehler = brennstoffZaehler()): TagBrennstoff[] {
-  const v = vertraege(z.art);
-  const bonus = bonusJeTag(z.art);
-  const p = BRENNSTOFFE[z.art].vertrag ? [] : preisVerlauf(z.art, zaehler);
-  const m = verbrauchJeTag(z, von, bis);
-  const traegt = zaehler.find((x) => x.art === z.art)?.id === z.id;
-  const ab = db.getErsterBrennstoffTag(z.id) ?? (m.size ? [...m.keys()].sort()[0] : null);
+export function tageskosten(
+  brennstoffzaehler: Zaehler,
+  von: string,
+  bis: string,
+  zaehler = brennstoffZaehler(),
+): TagBrennstoff[] {
+  const vertragFuer = vertraege(brennstoffzaehler.art);
+  const bonus = bonusJeTag(brennstoffzaehler.art);
+  const abschnitte = BRENNSTOFFE[brennstoffzaehler.art].vertrag ? [] : preisVerlauf(brennstoffzaehler.art, zaehler);
+  const mengen = verbrauchJeTag(brennstoffzaehler, von, bis);
+  const traegt = zaehler.find((x) => x.art === brennstoffzaehler.art)?.id === brennstoffzaehler.id;
+  const ab = db.getErsterBrennstoffTag(brennstoffzaehler.id) ?? (mengen.size ? [...mengen.keys()].sort()[0] : null);
   const heute = heuteTag();
-  const co2 = co2JeKwh(z);
+  const co2 = co2JeKwh(brennstoffzaehler);
   if (!ab) return [];
   return alleTage(von > ab ? von : ab, bis < heute ? bis : heute).map((tag) => {
-    const w = v(tag);
-    const je = kwhJe(z, w);
-    const x = m.get(tag) ?? { menge: 0, ww: null };
-    const kwh = x.menge * je;
-    const stueck = w
-      ? w.arbeitspreisCt > 0
-        ? w.arbeitspreisCt / 100
+    const brennstoffWerte = vertragFuer(tag);
+    const kwhJeEinheit = kwhJe(brennstoffzaehler, brennstoffWerte);
+    const tagVerbrauch = mengen.get(tag) ?? { menge: 0, ww: null };
+    const kwh = tagVerbrauch.menge * kwhJeEinheit;
+    const stueck = brennstoffWerte
+      ? brennstoffWerte.arbeitspreisCt > 0
+        ? brennstoffWerte.arbeitspreisCt / 100
         : null
       : (() => {
-          const e = preisAmTag(p, tag);
-          return e != null && je > 0 ? e / je : null;
+          const e = preisAmTag(abschnitte, tag);
+          return e != null && kwhJeEinheit > 0 ? e / kwhJeEinheit : null;
         })();
 
     return {
       tag,
-      menge: x.menge,
+      menge: tagVerbrauch.menge,
       kwh,
-      wwKwh: x.ww == null ? null : x.ww * je,
+      wwKwh: tagVerbrauch.ww == null ? null : tagVerbrauch.ww * kwhJeEinheit,
       kosten: stueck == null ? null : kwh * stueck,
       grund:
-        w && traegt
-          ? (w.grundpreisMonat || 0) / tageImMonat(tag) + ((w.leistungspreisJahr || 0) * (w.anschlussKw || 0)) / 365
+        brennstoffWerte && traegt
+          ? (brennstoffWerte.grundpreisMonat || 0) / tageImMonat(tag) +
+            ((brennstoffWerte.leistungspreisJahr || 0) * (brennstoffWerte.anschlussKw || 0)) / 365
           : 0,
       bonus: traegt ? bonus(tag) : 0,
       co2Kg: (kwh * co2) / 1000,
@@ -705,46 +732,46 @@ export function brennstoffLive(leistungW: (id: string) => number = () => 0, jetz
     return [];
   }
   const heute = tagIso(new Date(jetzt));
-  const v = vorraete(alle);
-  const w = alle.map((z): BrennstoffLive => {
-    const l = leistung.get(z.id);
-    const t = z.messung === "hand" ? null : (tageskosten(z, heute, heute, alle)[0] ?? null);
-    const vr = v.find((x) => x.art === z.art);
-    const g = z.src.bsErzeuger ? waermeerzeuger().find((x) => x.id === z.src.bsErzeuger) : null;
+  const alleVorraete = vorraete(alle);
+  const brennstoffe = alle.map((zaehler): BrennstoffLive => {
+    const leistungswert = leistung.get(zaehler.id);
+    const tageswerte = zaehler.messung === "hand" ? null : (tageskosten(zaehler, heute, heute, alle)[0] ?? null);
+    const vorrat = alleVorraete.find((x) => x.art === zaehler.art);
+    const geraet = zaehler.src.bsErzeuger ? waermeerzeuger().find((x) => x.id === zaehler.src.bsErzeuger) : null;
     // Bleibt der Zähler länger stehen als zwischen den letzten Schritten, ist der Brenner aus.
     const kw =
-      z.messung === "laufzeit"
-        ? z.src.bsErzeuger && leistungW(z.src.bsErzeuger) > (g?.abW ?? 25)
-          ? positiv(z.src.bsLeistungKw)
+      zaehler.messung === "laufzeit"
+        ? zaehler.src.bsErzeuger && leistungW(zaehler.src.bsErzeuger) > (geraet?.abW ?? 25)
+          ? positiv(zaehler.src.bsLeistungKw)
           : 0
-        : z.messung === "zaehler"
-          ? l && jetzt - l.ts < Math.max(180_000, 2 * l.takt)
-            ? l.kw
-            : gelesen(z.id)
+        : zaehler.messung === "zaehler"
+          ? leistungswert && jetzt - leistungswert.ts < Math.max(180_000, 2 * leistungswert.takt)
+            ? leistungswert.kw
+            : gelesen(zaehler.id)
               ? 0
               : null
-          : z.messung === "leistung"
-            ? l && jetzt - l.ts < 300_000
-              ? l.kw
+          : zaehler.messung === "leistung"
+            ? leistungswert && jetzt - leistungswert.ts < 300_000
+              ? leistungswert.kw
               : null
             : null;
 
     return {
-      id: z.id,
-      label: z.label,
-      art: z.art,
-      einheit: z.einheit,
+      id: zaehler.id,
+      label: zaehler.label,
+      art: zaehler.art,
+      einheit: zaehler.einheit,
       kw,
-      heuteMenge: t?.menge ?? null,
-      heuteKwh: t?.kwh ?? null,
-      heuteKosten: t?.kosten ?? null,
-      vorrat: vr?.menge ?? null,
-      reichweiteTage: vr?.reichweiteTage ?? null,
+      heuteMenge: tageswerte?.menge ?? null,
+      heuteKwh: tageswerte?.kwh ?? null,
+      heuteKosten: tageswerte?.kosten ?? null,
+      vorrat: vorrat?.menge ?? null,
+      reichweiteTage: vorrat?.reichweiteTage ?? null,
     };
   });
 
-  liveCache = { ts: jetzt, w };
-  return w;
+  liveCache = { ts: jetzt, w: brennstoffe };
+  return brennstoffe;
 }
 
 // Zwischenstand verwerfen, damit geänderte Einstellungen sofort zu sehen sind.

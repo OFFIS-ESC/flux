@@ -11,14 +11,14 @@ export function pvFarben(
   anlagen: Array<{ id: string; sourceIds?: string[] }> = [],
 ): Map<string, string> {
   const ids = [...new Set(quellen)];
-  const m = new Map(ids.map((id, i) => [id, PV_FARBEN[i % PV_FARBEN.length]]));
+  const farben = new Map(ids.map((id, i) => [id, PV_FARBEN[i % PV_FARBEN.length]]));
   const vergeben = new Set<string>();
-  let n = ids.length;
+  let anzahl = ids.length;
   for (const a of anlagen) {
-    const q = a.sourceIds?.find((s) => m.has(s) && !vergeben.has(s));
+    const q = a.sourceIds?.find((s) => farben.has(s) && !vergeben.has(s));
     if (q) vergeben.add(q);
-    if (!m.has(a.id)) m.set(a.id, q ? m.get(q)! : PV_FARBEN[n++ % PV_FARBEN.length]);
+    if (!farben.has(a.id)) farben.set(a.id, q ? farben.get(q)! : PV_FARBEN[anzahl++ % PV_FARBEN.length]);
   }
 
-  return m;
+  return farben;
 }

@@ -32,17 +32,17 @@ export interface NtfyOptions {
 // Erfolg, false wenn deaktiviert/entprellt/fehlgeschlagen.
 // Versand an EINEN konkreten Kanal (Server+Topic+Priorität).
 async function sendToChannel(
-  ch: db.NtfyChannel,
+  kanal: db.NtfyChannel,
   message: string,
   opts: NtfyOptions,
 ): Promise<{ ok: boolean; grund?: string }> {
-  if (!ch.enabled) return { ok: false, grund: "Der Empfänger ist ausgeschaltet." };
-  if (!ch.topic.trim()) return { ok: false, grund: "Es ist noch kein Topic eingetragen." };
-  const base = (ch.server || "").trim().replace(/\/+$/, "") || "https://ntfy.sh";
-  const url = `${base}/${encodeURIComponent(ch.topic.trim())}`;
+  if (!kanal.enabled) return { ok: false, grund: "Der Empfänger ist ausgeschaltet." };
+  if (!kanal.topic.trim()) return { ok: false, grund: "Es ist noch kein Topic eingetragen." };
+  const base = (kanal.server || "").trim().replace(/\/+$/, "") || "https://ntfy.sh";
+  const url = `${base}/${encodeURIComponent(kanal.topic.trim())}`;
   const headers: Record<string, string> = { "Content-Type": "text/plain; charset=utf-8" };
   if (opts.title) headers["Title"] = encodeHeaderUtf8(opts.title);
-  const prio = opts.priority ?? ch.priority;
+  const prio = opts.priority ?? kanal.priority;
   if (prio) headers["Priority"] = String(prio);
   if (opts.tags?.length) headers["Tags"] = opts.tags.join(",");
   try {
@@ -56,27 +56,27 @@ async function sendToChannel(
     });
 
     clearTimeout(timer);
-    if (!res.ok) return { ok: false, grund: nichtZugestellt(ch, new Error(`HTTP ${res.status}`)) };
-    behoben(`push:${ch.id}`);
+    if (!res.ok) return { ok: false, grund: nichtZugestellt(kanal, new Error(`HTTP ${res.status}`)) };
+    behoben(`push:${kanal.id}`);
     return { ok: true };
   } catch (e: any) {
-    return { ok: false, grund: nichtZugestellt(ch, e) };
+    return { ok: false, grund: nichtZugestellt(kanal, e) };
   }
 }
 
-function nichtZugestellt(ch: db.NtfyChannel, e: unknown): string {
-  const u = erklaere(e);
-  stoerung(`push:${ch.id}`, {
+function nichtZugestellt(kanal: db.NtfyChannel, fehler: unknown): string {
+  const erklaerung = erklaere(fehler);
+  stoerung(`push:${kanal.id}`, {
     stufe: "warnung",
     ereignis: true,
-    titel: `Push-Nachricht über „${ch.name}“ nicht zugestellt`,
+    titel: `Push-Nachricht über „${kanal.name}“ nicht zugestellt`,
     folge: "Die Nachricht ist verloren, FLUX sendet sie nicht noch einmal.",
     tun: "Prüfe die Internetverbindung und schicke unter Benachrichtigungen eine Testnachricht.",
-    detail: u.text,
+    detail: erklaerung.text,
     seite: "benachrichtigungen",
   });
 
-  return u.text;
+  return erklaerung.text;
 }
 
 // Ein Fehler beim Protokollieren darf keine Nachricht aufhalten.

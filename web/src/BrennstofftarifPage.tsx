@@ -5,7 +5,7 @@
 
 import { ZaehlerKarten } from "./ZaehlerKarten";
 import { useCallback, useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { datum, giltAm } from "./KostenZeitraum";
 import { useTarif, type Block } from "./tarifBearbeiten";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Meldung, Seite, Symbol, type Rueckmeldung } from "./ui/Bausteine";
@@ -40,10 +40,10 @@ export interface BrennstoffStand {
   }>;
 }
 
-const eur = (n: number, nk = 2) => `${nf(n, nk)} €`;
+const eur = (n: number, nk = 2) => `${zahlText(n, nk)} €`;
 
 export function BrennstofftarifPage() {
-  const [d, setD] = useState<BrennstoffStand | null>(null);
+  const [tarifdaten, setTarifdaten] = useState<BrennstoffStand | null>(null);
   const [fehler, setFehler] = useState(false);
   const lade = useCallback(
     () =>
@@ -53,7 +53,7 @@ export function BrennstofftarifPage() {
           return r.json();
         })
         .then((j) => {
-          setD(j);
+          setTarifdaten(j);
           setFehler(false);
         })
         .catch(() => setFehler(true)),
@@ -64,7 +64,7 @@ export function BrennstofftarifPage() {
     void lade();
   }, [lade]);
 
-  if (!d) {
+  if (!tarifdaten) {
     return (
       <Seite titel="Brennstofftarif & Zähler">
         {fehler ? (
@@ -83,7 +83,7 @@ export function BrennstofftarifPage() {
     );
   }
 
-  if (!d.zaehler.length) {
+  if (!tarifdaten.zaehler.length) {
     return (
       <Seite titel="Brennstofftarif & Zähler">
         <Karte>
@@ -96,23 +96,23 @@ export function BrennstofftarifPage() {
     );
   }
 
-  const bloecke = (["gas", "fernwaerme"] as const).filter((a) => d.zaehler.some((z) => z.art === a));
-  return <Inhalt key={bloecke.join()} d={d} lade={() => void lade()} bloecke={bloecke} />;
+  const bloecke = (["gas", "fernwaerme"] as const).filter((a) => tarifdaten.zaehler.some((z) => z.art === a));
+  return <Inhalt key={bloecke.join()} stand={tarifdaten} lade={() => void lade()} bloecke={bloecke} />;
 }
 
-function Inhalt({ d, lade, bloecke }: { d: BrennstoffStand; lade: () => void; bloecke: readonly Block[] }) {
+function Inhalt({ stand, lade, bloecke }: { stand: BrennstoffStand; lade: () => void; bloecke: readonly Block[] }) {
   const tarif = useTarif("Brennstofftarif & Zähler", bloecke);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   if (!tarif.bereit) return tarif.laden;
   const { zeiten, heute, zeitraum, zahl, akt, setze } = tarif;
   const jetzt = (b: Block) => giltAm(zeiten[b], heute)!.werte;
   const gas = bloecke.includes("gas") ? jetzt("gas") : null;
-  const fw = bloecke.includes("fernwaerme") ? jetzt("fernwaerme") : null;
+  const fernwaerme = bloecke.includes("fernwaerme") ? jetzt("fernwaerme") : null;
   // dann braucht es keinen Brennwert
-  const inKwh = d.zaehler.filter((z) => z.art === "gas").every((z) => z.einheit === "kWh");
-  const hand = d.zaehler.filter((z) => z.messung === "hand");
-  const lager = [...new Set(d.zaehler.filter((z) => !d.arten[z.art].vertrag).map((z) => z.art))];
+  const inKwh = stand.zaehler.filter((z) => z.art === "gas").every((z) => z.einheit === "kWh");
+  const hand = stand.zaehler.filter((z) => z.messung === "hand");
+  const lager = [...new Set(stand.zaehler.filter((z) => !stand.arten[z.art].vertrag).map((z) => z.art))];
   const anbieter = (b: Block) => (
     <TextFeld
       label="Anbieter"
@@ -138,7 +138,7 @@ function Inhalt({ d, lade, bloecke }: { d: BrennstoffStand; lade: () => void; bl
 
   const schicke = async (pfad: string, body: object, ok: string) => {
     const r = await sende(pfad, body);
-    setM(r.ok ? { ok: true, text: ok } : { ok: false, text: r.error ?? "Das hat nicht funktioniert." });
+    setMeldung(r.ok ? { ok: true, text: ok } : { ok: false, text: r.error ?? "Das hat nicht funktioniert." });
     if (r.ok) lade();
     return !!r.ok;
   };
@@ -164,26 +164,26 @@ function Inhalt({ d, lade, bloecke }: { d: BrennstoffStand; lade: () => void; bl
         {gas && (
           <Kennzahl
             label="Gaspreis jetzt"
-            wert={gas.arbeitspreisCt ? nf(gas.arbeitspreisCt, 2) : "fehlt"}
+            wert={gas.arbeitspreisCt ? zahlText(gas.arbeitspreisCt, 2) : "fehlt"}
             einheit={gas.arbeitspreisCt ? "ct/kWh" : undefined}
-            neben={inKwh ? undefined : `1 m³ sind ${nf((gas.brennwert ?? 0) * (gas.zustandszahl ?? 0), 2)} kWh`}
+            neben={inKwh ? undefined : `1 m³ sind ${zahlText((gas.brennwert ?? 0) * (gas.zustandszahl ?? 0), 2)} kWh`}
           />
         )}
-        {fw && (
+        {fernwaerme && (
           <Kennzahl
             label="Fernwärmepreis jetzt"
-            wert={fw.arbeitspreisCt ? nf(fw.arbeitspreisCt, 2) : "fehlt"}
-            einheit={fw.arbeitspreisCt ? "ct/kWh" : undefined}
+            wert={fernwaerme.arbeitspreisCt ? zahlText(fernwaerme.arbeitspreisCt, 2) : "fehlt"}
+            einheit={fernwaerme.arbeitspreisCt ? "ct/kWh" : undefined}
           />
         )}
-        {d.vorrat.map((v) => (
+        {stand.vorrat.map((vorrat) => (
           <Kennzahl
-            key={v.art}
-            label={`Vorrat ${v.label}`}
-            wert={nf(v.menge, 0)}
-            einheit={v.einheit}
+            key={vorrat.art}
+            label={`Vorrat ${vorrat.label}`}
+            wert={zahlText(vorrat.menge, 0)}
+            einheit={vorrat.einheit}
             neben={
-              [v.geschaetzt && "geschätzt", v.euroJe != null && `${eur(v.euroJe)} je ${v.einheit}`]
+              [vorrat.geschaetzt && "geschätzt", vorrat.euroJe != null && `${eur(vorrat.euroJe)} je ${vorrat.einheit}`]
                 .filter(Boolean)
                 .join(", ") || undefined
             }
@@ -191,7 +191,7 @@ function Inhalt({ d, lade, bloecke }: { d: BrennstoffStand; lade: () => void; bl
         ))}
       </Kennzahlen>
       {gas && <ZaehlerKarten arten={["gas"]} />}
-      {fw && <ZaehlerKarten arten={["waerme"]} />}
+      {fernwaerme && <ZaehlerKarten arten={["waerme"]} />}
       {gas && (
         <Karte titel="Gasvertrag">
           {zeitraum("gas")}
@@ -210,7 +210,7 @@ function Inhalt({ d, lade, bloecke }: { d: BrennstoffStand; lade: () => void; bl
           {boniText}
         </Karte>
       )}
-      {fw && (
+      {fernwaerme && (
         <Karte titel="Fernwärmevertrag">
           {zeitraum("fernwaerme")}
           <Formular>
@@ -227,28 +227,28 @@ function Inhalt({ d, lade, bloecke }: { d: BrennstoffStand; lade: () => void; bl
         </Karte>
       )}
       {lager.map((art) => (
-        <Lieferungen key={art} art={art} d={d} schicke={schicke} />
+        <Lieferungen key={art} art={art} stand={stand} schicke={schicke} />
       ))}
       {hand.map((z) => (
-        <Ablesungen key={z.id} z={z} zaehlt={d.arten[z.art].vertrag} schicke={schicke} />
+        <Ablesungen key={z.id} zaehler={z} zaehlt={stand.arten[z.art].vertrag} schicke={schicke} />
       ))}
       {tarif.leiste}
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }
 
 type Schicke = (pfad: string, body: object, ok: string) => Promise<boolean>;
 
-function Lieferungen({ art, d, schicke }: { art: string; d: BrennstoffStand; schicke: Schicke }) {
-  const a = d.arten[art];
-  const l = d.lieferungen.filter((x) => x.art === art).reverse();
+function Lieferungen({ art, stand, schicke }: { art: string; stand: BrennstoffStand; schicke: Schicke }) {
+  const artangaben = stand.arten[art];
+  const lieferungen = stand.lieferungen.filter((x) => x.art === art).reverse();
   const [tag, setTag] = useState(isoLokal());
   const [menge, setMenge] = useState<number | "">("");
   const [betrag, setBetrag] = useState<number | "">("");
   return (
     <Karte
-      titel={`Lieferungen ${a.label}`}
+      titel={`Lieferungen ${artangaben.label}`}
       info={
         <p>
           Trage zu Beginn den vorhandenen Bestand wie eine Lieferung ein, mit dem Preis, den du dafür bezahlt hast. Ohne
@@ -258,7 +258,7 @@ function Lieferungen({ art, d, schicke }: { art: string; d: BrennstoffStand; sch
     >
       <Formular>
         <DatumFeld label="Datum" wert={tag} onChange={setTag} />
-        <ZahlFeld label="Menge" einheit={a.einheit} min={0} wert={menge} onChange={setMenge} />
+        <ZahlFeld label="Menge" einheit={artangaben.einheit} min={0} wert={menge} onChange={setMenge} />
         <ZahlFeld label="Rechnungsbetrag" einheit="€" min={0} wert={betrag} onChange={setBetrag} />
       </Formular>
       <div className="ui-reihe" style={{ marginTop: 10 }}>
@@ -276,7 +276,7 @@ function Lieferungen({ art, d, schicke }: { art: string; d: BrennstoffStand; sch
           Lieferung eintragen
         </button>
       </div>
-      {l.length > 0 && (
+      {lieferungen.length > 0 && (
         <div className="ui-tabrahmen" style={{ marginTop: 12 }}>
           <table className="ui-tab">
             <thead>
@@ -291,24 +291,28 @@ function Lieferungen({ art, d, schicke }: { art: string; d: BrennstoffStand; sch
               </tr>
             </thead>
             <tbody>
-              {l.map((x) => (
-                <tr key={x.id}>
-                  <th scope="row">{datum(x.tag)}</th>
+              {lieferungen.map((lieferung) => (
+                <tr key={lieferung.id}>
+                  <th scope="row">{datum(lieferung.tag)}</th>
                   <td>
-                    {nf(x.menge, 0)} {a.einheit}
+                    {zahlText(lieferung.menge, 0)} {artangaben.einheit}
                   </td>
-                  <td>{eur(x.betrag)}</td>
+                  <td>{eur(lieferung.betrag)}</td>
                   <td>
-                    {nf(x.betrag / x.menge, 3)} € je {a.einheit}
+                    {zahlText(lieferung.betrag / lieferung.menge, 3)} € je {artangaben.einheit}
                   </td>
                   <td>
                     <button
                       type="button"
                       className="ui-btn gefahr nur-symbol"
-                      aria-label={`Lieferung vom ${datum(x.tag)} löschen`}
+                      aria-label={`Lieferung vom ${datum(lieferung.tag)} löschen`}
                       onClick={() => {
-                        if (window.confirm(`Lieferung vom ${datum(x.tag)} löschen?`)) {
-                          void schicke("api/brennstoff/lieferung/loeschen", { id: x.id }, "Lieferung gelöscht.");
+                        if (window.confirm(`Lieferung vom ${datum(lieferung.tag)} löschen?`)) {
+                          void schicke(
+                            "api/brennstoff/lieferung/loeschen",
+                            { id: lieferung.id },
+                            "Lieferung gelöscht.",
+                          );
                         }
                       }}
                     >
@@ -326,20 +330,20 @@ function Lieferungen({ art, d, schicke }: { art: string; d: BrennstoffStand; sch
 }
 
 function Ablesungen({
-  z,
+  zaehler,
   zaehlt,
   schicke,
 }: {
-  z: BrennstoffStand["zaehler"][number];
+  zaehler: BrennstoffStand["zaehler"][number];
   zaehlt: boolean;
   schicke: Schicke;
 }) {
   const [tag, setTag] = useState(isoLokal());
   const [stand, setStand] = useState<number | "">("");
-  const l = [...z.ablesungen].reverse();
+  const ablesungen = [...zaehler.ablesungen].reverse();
   return (
     <Karte
-      titel={`Ablesungen ${z.label}`}
+      titel={`Ablesungen ${zaehler.label}`}
       info={
         <p>
           Zwischen zwei Ablesungen verteilt FLUX den Verbrauch nach der Außentemperatur auf die Tage. Diese Werte sind
@@ -352,7 +356,7 @@ function Ablesungen({
         <DatumFeld label="Datum" wert={tag} onChange={setTag} />
         <ZahlFeld
           label={zaehlt ? "Zählerstand" : "Füllstand"}
-          einheit={z.einheit}
+          einheit={zaehler.einheit}
           min={0}
           wert={stand}
           onChange={setStand}
@@ -364,7 +368,7 @@ function Ablesungen({
           className="ui-btn haupt"
           disabled={!tag || stand === ""}
           onClick={async () => {
-            if (await schicke("api/brennstoff/ablesung", { source: z.id, tag, stand }, "Ablesung eingetragen.")) {
+            if (await schicke("api/brennstoff/ablesung", { source: zaehler.id, tag, stand }, "Ablesung eingetragen.")) {
               setStand("");
             }
           }}
@@ -375,12 +379,12 @@ function Ablesungen({
       <p className="ui-neben" style={{ marginTop: 8 }}>
         Wurde der Zähler getauscht? Trage das zuerst oben beim Zähler ein, dann die Ablesung.
       </p>
-      {l.length === 1 && (
+      {ablesungen.length === 1 && (
         <p className="ui-neben" style={{ marginTop: 8 }}>
           Mit der nächsten Ablesung kann FLUX den Verbrauch berechnen.
         </p>
       )}
-      {l.length > 0 && (
+      {ablesungen.length > 0 && (
         <div className="ui-tabrahmen" style={{ marginTop: 12 }}>
           <table className="ui-tab">
             <thead>
@@ -394,23 +398,29 @@ function Ablesungen({
               </tr>
             </thead>
             <tbody>
-              {l.map((x, i) => (
-                <tr key={x.tag}>
-                  <th scope="row">{datum(x.tag)}</th>
+              {ablesungen.map((ablesung, i) => (
+                <tr key={ablesung.tag}>
+                  <th scope="row">{datum(ablesung.tag)}</th>
                   <td>
-                    {nf(x.stand, zaehlt ? 2 : 0)} {z.einheit}
+                    {zahlText(ablesung.stand, zaehlt ? 2 : 0)} {zaehler.einheit}
                   </td>
-                  {zaehlt && <td>{l[i + 1] ? `${nf(x.laufend - l[i + 1].laufend, 1)} ${z.einheit}` : "–"}</td>}
+                  {zaehlt && (
+                    <td>
+                      {ablesungen[i + 1]
+                        ? `${zahlText(ablesung.laufend - ablesungen[i + 1].laufend, 1)} ${zaehler.einheit}`
+                        : "–"}
+                    </td>
+                  )}
                   <td>
                     <button
                       type="button"
                       className="ui-btn gefahr nur-symbol"
-                      aria-label={`Ablesung vom ${datum(x.tag)} löschen`}
+                      aria-label={`Ablesung vom ${datum(ablesung.tag)} löschen`}
                       onClick={() => {
-                        if (window.confirm(`Ablesung vom ${datum(x.tag)} löschen?`)) {
+                        if (window.confirm(`Ablesung vom ${datum(ablesung.tag)} löschen?`)) {
                           void schicke(
                             "api/brennstoff/ablesung/loeschen",
-                            { source: z.id, tag: x.tag },
+                            { source: zaehler.id, tag: ablesung.tag },
                             "Ablesung gelöscht.",
                           );
                         }

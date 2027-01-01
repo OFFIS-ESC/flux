@@ -75,21 +75,21 @@ interface EinStand {
   fehler: Erklaerung | null;
 }
 
-function HomeAssistant(p: Uebernahme) {
-  const [d, setD] = useState<EinStand | null>(null);
-  const [e, setE] = useState<{ adresse: string; token: string } | null>(null);
+function HomeAssistant(uebernahme: Uebernahme) {
+  const [stand, setStand] = useState<EinStand | null>(null);
+  const [eingabe, setEingabe] = useState<{ adresse: string; token: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<Erklaerung | null>(null);
-  const E = "api/homeassistant/eingang";
+  const PFAD = "api/homeassistant/eingang";
   const nimm = (j: any, neu = false) => {
     if (typeof j?.tokenGesetzt !== "boolean") return;
-    setD(j);
-    setE((x) => (x && !neu ? x : { adresse: j.adresse, token: "" }));
+    setStand(j);
+    setEingabe((x) => (x && !neu ? x : { adresse: j.adresse, token: "" }));
   };
 
   useEffect(() => {
     const lade = () =>
-      fetch(E)
+      fetch(PFAD)
         .then((r) => r.json())
         .then((j) => nimm(j))
         .catch(() => {
@@ -97,48 +97,48 @@ function HomeAssistant(p: Uebernahme) {
         });
 
     lade();
-    const t = setInterval(lade, 5000);
-    return () => clearInterval(t);
+    const wecker = setInterval(lade, 5000);
+    return () => clearInterval(wecker);
   }, []);
 
-  if (!d || !e) return <div className="ui-leer">Wird geladen …</div>;
+  if (!stand || !eingabe) return <div className="ui-leer">Wird geladen …</div>;
   const setze = async (body: object, gut: string) => {
     setBusy(true);
-    const r = await sende(E, body);
+    const r = await sende(PFAD, body);
     setBusy(false);
     haNeuLaden();
     if (!r.ok) return setFehler(alsFehler(r));
     nimm(r, true);
-    p.melde({ ok: true, text: gut });
+    uebernahme.melde({ ok: true, text: gut });
   };
 
   const verbinde = async () => {
     setFehler(null);
     setBusy(true);
-    const r = await sende(`${E}/pruefen`, e);
+    const r = await sende(`${PFAD}/pruefen`, eingabe);
     setBusy(false);
     if (!r.ok) return setFehler(alsFehler(r));
-    await setze({ ...e, an: true }, "Verbunden. Jetzt kannst du Geräte aus Home Assistant hinzufügen.");
+    await setze({ ...eingabe, an: true }, "Verbunden. Jetzt kannst du Geräte aus Home Assistant hinzufügen.");
   };
 
-  const geaendert = e.adresse !== d.adresse || !!e.token;
-  const selbst = d.app && !e.adresse.trim();
+  const geaendert = eingabe.adresse !== stand.adresse || !!eingabe.token;
+  const selbst = stand.app && !eingabe.adresse.trim();
   // Als App ist FLUX schon angemeldet, Adresse und Token braucht es dann nicht.
   const felder = (
     <Formular>
       <TextFeld
         label="Adresse von Home Assistant"
-        wert={e.adresse}
+        wert={eingabe.adresse}
         platzhalter="192.168.1.5"
         hinweis="ohne Angabe mit Port 8123"
-        onChange={(adresse) => setE({ ...e, adresse })}
+        onChange={(adresse) => setEingabe({ ...eingabe, adresse })}
       />
       <GeheimFeld
         label="Zugriffstoken"
         breit
-        wert={e.token}
-        platzhalter={d.tokenGesetzt ? "gespeichert" : ""}
-        onChange={(token) => setE({ ...e, token })}
+        wert={eingabe.token}
+        platzhalter={stand.tokenGesetzt ? "gespeichert" : ""}
+        onChange={(token) => setEingabe({ ...eingabe, token })}
       />
     </Formular>
   );
@@ -146,11 +146,13 @@ function HomeAssistant(p: Uebernahme) {
   return (
     <>
       {fehler ? (
-        <Fehlerhinweis f={fehler} />
+        <Fehlerhinweis erklaerung={fehler} />
       ) : (
-        d.an && !d.verbunden && d.fehler && <Fehlerhinweis f={d.fehler}>FLUX versucht es weiter.</Fehlerhinweis>
+        stand.an &&
+        !stand.verbunden &&
+        stand.fehler && <Fehlerhinweis erklaerung={stand.fehler}>FLUX versucht es weiter.</Fehlerhinweis>
       )}
-      {!d.app && !d.tokenGesetzt && (
+      {!stand.app && !stand.tokenGesetzt && (
         <ol className="ha-schritte">
           <li>Lege in Home Assistant am besten einen eigenen Benutzer für FLUX an und melde dich damit an.</li>
           <li>
@@ -159,9 +161,9 @@ function HomeAssistant(p: Uebernahme) {
           <li>Trage es hier zusammen mit der Adresse von Home Assistant ein.</li>
         </ol>
       )}
-      {d.app ? (
+      {stand.app ? (
         <>
-          {!d.verbunden && !d.an && <p>FLUX läuft als App in Home Assistant und meldet sich dort selbst an.</p>}
+          {!stand.verbunden && !stand.an && <p>FLUX läuft als App in Home Assistant und meldet sich dort selbst an.</p>}
           <details className="qu-mehr">
             <summary>Anderes Home Assistant verwenden</summary>
             {felder}
@@ -171,17 +173,17 @@ function HomeAssistant(p: Uebernahme) {
         felder
       )}
       <div className="ui-reihe ui-abstand">
-        {(!d.an || geaendert) && (
+        {(!stand.an || geaendert) && (
           <button
             type="button"
             className="ui-btn haupt"
-            disabled={busy || !(selbst || (e.adresse.trim() && (e.token.trim() || d.tokenGesetzt)))}
+            disabled={busy || !(selbst || (eingabe.adresse.trim() && (eingabe.token.trim() || stand.tokenGesetzt)))}
             onClick={verbinde}
           >
-            {busy ? "Einen Moment …" : d.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}
+            {busy ? "Einen Moment …" : stand.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}
           </button>
         )}
-        {d.an && (
+        {stand.an && (
           <button
             type="button"
             className="ui-btn"
@@ -194,25 +196,25 @@ function HomeAssistant(p: Uebernahme) {
           </button>
         )}
       </div>
-      {d.verbunden && (
+      {stand.verbunden && (
         <>
           <p className="ui-neben">
-            Home Assistant {d.version}, {d.entitaeten} Entitäten.
+            Home Assistant {stand.version}, {stand.entitaeten} Entitäten.
           </p>
-          <Uebernehmen art="homeassistant" {...p} />
+          <Uebernehmen art="homeassistant" {...uebernahme} />
         </>
       )}
     </>
   );
 }
 
-function Rest({ art, ...p }: Uebernahme & { art: RestSystem }) {
-  const { d, busy, rufe } = useRest(art);
-  if (!d) return <div className="ui-leer">Wird geladen …</div>;
+function Rest({ art, ...angaben }: Uebernahme & { art: RestSystem }) {
+  const { d: stand, busy, rufe } = useRest(art);
+  if (!stand) return <div className="ui-leer">Wird geladen …</div>;
   return (
     <>
       <RestZugang
-        d={d}
+        stand={stand}
         richtung="lesen"
         busy={busy}
         rufe={async (w, b) => {
@@ -220,17 +222,17 @@ function Rest({ art, ...p }: Uebernahme & { art: RestSystem }) {
           haNeuLaden();
           return r;
         }}
-        melde={p.melde}
+        melde={angaben.melde}
       />
-      {d.lesen.verbunden && (
+      {stand.lesen.verbunden && (
         <>
           <p className="ui-neben">
             {art === "iobroker"
-              ? `Adapter REST-API ${d.lesen.version ?? ""}, ${d.lesen.entitaeten} Datenpunkte`
-              : `openHAB ${d.lesen.version ?? ""}, ${d.lesen.entitaeten} Items`}
+              ? `Adapter REST-API ${stand.lesen.version ?? ""}, ${stand.lesen.entitaeten} Datenpunkte`
+              : `openHAB ${stand.lesen.version ?? ""}, ${stand.lesen.entitaeten} Items`}
             .
           </p>
-          <Uebernehmen art={art} {...p} />
+          <Uebernehmen art={art} {...angaben} />
         </>
       )}
     </>
@@ -244,19 +246,19 @@ const neben = (k: Kurz) =>
       : "nicht eingerichtet"
     : `${k.lesen.verbunden ? "verbunden" : "nicht verbunden"}${k.quellen ? `, ${k.quellen === 1 ? "eine Quelle" : `${k.quellen} Quellen`}` : ", noch keine Quelle übernommen"}`;
 
-export function SystemQuellen(p: Uebernahme) {
-  const { l, lade } = useSysteme();
+export function SystemQuellen(angaben: Uebernahme) {
+  const { l: kurzformen, lade } = useSysteme();
   const ruf = useAufgerufen();
-  if (!l) return null;
-  const q: Uebernahme = {
-    ...p,
+  if (!kurzformen) return null;
+  const weiter: Uebernahme = {
+    ...angaben,
     melde: (m) => {
       lade();
-      p.melde(m);
+      angaben.melde(m);
     },
     onNeu: () => {
       lade();
-      p.onNeu();
+      angaben.onNeu();
     },
   };
 
@@ -276,16 +278,16 @@ export function SystemQuellen(p: Uebernahme) {
         </>
       }
     >
-      {l.map((k) => (
+      {kurzformen.map((kurzform) => (
         <Klappzeile
-          key={`${k.art}${ruf.art === k.art ? ruf.n : ""}`}
-          auf={ruf.art === k.art ? "hin" : false}
-          punkt={farbe(k.lesen)}
-          name={SYSTEMNAME[k.art]}
-          neben={neben(k)}
-          ruht={!k.lesen.an}
+          key={`${kurzform.art}${ruf.art === kurzform.art ? ruf.n : ""}`}
+          auf={ruf.art === kurzform.art ? "hin" : false}
+          punkt={farbe(kurzform.lesen)}
+          name={SYSTEMNAME[kurzform.art]}
+          neben={neben(kurzform)}
+          ruht={!kurzform.lesen.an}
         >
-          {k.art === "homeassistant" ? <HomeAssistant {...q} /> : <Rest art={k.art} {...q} />}
+          {kurzform.art === "homeassistant" ? <HomeAssistant {...weiter} /> : <Rest art={kurzform.art} {...weiter} />}
         </Klappzeile>
       ))}
     </Karte>

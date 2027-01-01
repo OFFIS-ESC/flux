@@ -62,15 +62,15 @@ export function setzeDesign(d: Design): void {
 // Ansicht lesen und bei einem Wechsel neu zeichnen. Nötig überall, wo dfarbe benutzt wird.
 export function useDesign(): { design: Design; dunkel: boolean } {
   const lies = () => ({ design: gewaehlt, dunkel: istDunkel() });
-  const [d, setD] = useState(lies);
+  const [einstellung, setEinstellung] = useState(lies);
   useEffect(() => {
-    const h = () => setD(lies());
+    const h = () => setEinstellung(lies());
     h();
     window.addEventListener(EVT, h);
     return () => window.removeEventListener(EVT, h);
   }, []);
 
-  return d;
+  return einstellung;
 }
 
 // Datenfarben sind für hellen Grund gewählt. Zu dunkle werden in der dunklen

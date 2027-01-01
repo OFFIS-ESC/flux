@@ -5,7 +5,7 @@
 // Hue-Leuchten, Klimageräte und Lüftung.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import type { SourceStatus } from "./types";
 import {
   Hinweisbox,
@@ -151,12 +151,12 @@ function Homematic({ melde }: { melde: Melde }) {
 
   const alarmSetzen = async (sourceId: string, modus: string) => {
     setModusZiel({ v: modus, t: Date.now() });
-    const r = await sende("api/ccu/alarm", { sourceId, modus });
-    if (!r.ok) setModusZiel(null);
+    const ergebnis = await sende("api/ccu/alarm", { sourceId, modus });
+    if (!ergebnis.ok) setModusZiel(null);
     melde(
-      r.ok
+      ergebnis.ok
         ? { ok: true, text: `Alarmanlage: ${MODI.find((x) => x.v === modus)?.l} gesendet.` }
-        : { ok: false, text: `Alarmanlage nicht umgeschaltet: ${r.error}` },
+        : { ok: false, text: `Alarmanlage nicht umgeschaltet: ${ergebnis.error}` },
     );
 
     setTimeout(laden, 1500);
@@ -176,28 +176,28 @@ function Homematic({ melde }: { melde: Melde }) {
   const art = (k: string, f: (d: Ccu) => boolean = () => true) =>
     liste.filter((d) => d.kind === k && f(d)).sort(raumSort);
 
-  const rollladen = (d: Ccu) => {
-    const pos = typeof d.wert === "number" ? Math.round(d.wert) : null;
-    const n = d.istGruppe
-      ? d.name
-      : `${d.room ? `${d.room}, ` : ""}${d.name.replace(/^Rollladenaktor\s*/i, "") || "Rollladen"}`;
+  const rollladen = (zentrale: Ccu) => {
+    const pos = typeof zentrale.wert === "number" ? Math.round(zentrale.wert) : null;
+    const geraetename = zentrale.istGruppe
+      ? zentrale.name
+      : `${zentrale.room ? `${zentrale.room}, ` : ""}${zentrale.name.replace(/^Rollladenaktor\s*/i, "") || "Rollladen"}`;
 
-    const knopf = (s: "hoch" | "stopp" | "runter", l: string, w: number | "stop") => (
+    const knopf = (symbol: "hoch" | "stopp" | "runter", beschriftung: string, wert: number | "stop") => (
       <button
         type="button"
         className="ui-btn ui-btn-quad"
-        aria-label={`${n} ${l}`}
-        title={l}
-        onClick={() => schalte(d, w)}
+        aria-label={`${geraetename} ${beschriftung}`}
+        title={beschriftung}
+        onClick={() => schalte(zentrale, wert)}
       >
-        <Symbol name={s} groesse={16} />
+        <Symbol name={symbol} groesse={16} />
       </button>
     );
 
     return (
       <Klappzeile
-        key={d.id}
-        name={n}
+        key={zentrale.id}
+        name={geraetename}
         wert={pos == null ? "–" : pos === 0 ? "offen" : pos === 100 ? "zu" : `${pos} %`}
         rechts={
           <span style={{ display: "flex", gap: 4 }}>
@@ -207,7 +207,7 @@ function Homematic({ melde }: { melde: Melde }) {
           </span>
         }
       >
-        <Regler label="Geschlossen" wert={pos ?? 0} onSenden={(v) => schalte(d, v)} />
+        <Regler label="Geschlossen" wert={pos ?? 0} onSenden={(v) => schalte(zentrale, v)} />
       </Klappzeile>
     );
   };
@@ -221,21 +221,21 @@ function Homematic({ melde }: { melde: Melde }) {
   const offen = kontakte.filter((d) => d.wert === true);
   // Raumklima: Temperatur, Sollwert und Feuchte eines Sensors in eine Zeile.
   const klima = new Map<string, { raum: string; t?: number; soll?: number; f?: number; v?: number }>();
-  for (const d of liste) {
-    if (["temperature", "climate", "humidity", "valve"].includes(d.kind) && typeof d.wert === "number") {
-      const k = `${d.room ?? ""}|${d.name}`;
-      const x = klima.get(k) ?? { raum: d.room || d.name };
-      if (d.kind === "temperature") {
-        x.t = d.wert;
-      } else if (d.kind === "climate") {
-        x.soll = d.wert;
-      } else if (d.kind === "valve") {
-        x.v = d.einheit === "%" ? d.wert : d.wert * 100;
+  for (const zentrale of liste) {
+    if (["temperature", "climate", "humidity", "valve"].includes(zentrale.kind) && typeof zentrale.wert === "number") {
+      const schluessel = `${zentrale.room ?? ""}|${zentrale.name}`;
+      const raumklima = klima.get(schluessel) ?? { raum: zentrale.room || zentrale.name };
+      if (zentrale.kind === "temperature") {
+        raumklima.t = zentrale.wert;
+      } else if (zentrale.kind === "climate") {
+        raumklima.soll = zentrale.wert;
+      } else if (zentrale.kind === "valve") {
+        raumklima.v = zentrale.einheit === "%" ? zentrale.wert : zentrale.wert * 100;
       } else {
-        x.f = d.wert;
+        raumklima.f = zentrale.wert;
       }
 
-      klima.set(k, x);
+      klima.set(schluessel, raumklima);
     }
   }
 
@@ -255,22 +255,28 @@ function Homematic({ melde }: { melde: Melde }) {
 
   return (
     <>
-      {Object.entries((extra?.alarm ?? {}) as Record<string, Alarm>).map(([sid, a]) => {
-        const z = modusZiel && Date.now() - modusZiel.t < 6000 ? modusZiel.v : a.modus;
+      {Object.entries((extra?.alarm ?? {}) as Record<string, Alarm>).map(([sid, alarm]) => {
+        const aktuellerModus = modusZiel && Date.now() - modusZiel.t < 6000 ? modusZiel.v : alarm.modus;
         return (
           <Karte
             key={sid}
             titel="Alarmanlage"
-            zusatz={a.ausgeloest ? undefined : a.modus === "unscharf" ? "nicht scharf" : "scharf"}
+            zusatz={alarm.ausgeloest ? undefined : alarm.modus === "unscharf" ? "nicht scharf" : "scharf"}
           >
-            {a.ausgeloest && (
+            {alarm.ausgeloest && (
               <Hinweisbox art="fehler">
                 <b>Alarm ausgelöst</b>
               </Hinweisbox>
             )}
-            <Umschalter breit label="Alarmanlage" optionen={MODI} wert={z} onChange={(m) => alarmSetzen(sid, m)} />
+            <Umschalter
+              breit
+              label="Alarmanlage"
+              optionen={MODI}
+              wert={aktuellerModus}
+              onChange={(m) => alarmSetzen(sid, m)}
+            />
             <div className="ui-reihe" style={{ marginTop: 10 }}>
-              {a.ausgeloest ? (
+              {alarm.ausgeloest ? (
                 <button type="button" className="ui-btn haupt" onClick={() => sirene(sid, false)}>
                   Sirene stoppen
                 </button>
@@ -285,34 +291,34 @@ function Homematic({ melde }: { melde: Melde }) {
       })}
       {(schloesser.length > 0 || kontakte.length > 0) && (
         <Karte titel="Türen und Fenster">
-          {schloesser.map((d) => {
-            const st = String(d.wert ?? "").toUpperCase();
+          {schloesser.map((zentrale) => {
+            const zustandstext = String(zentrale.wert ?? "").toUpperCase();
             return (
-              <div key={d.id} className="ui-wahlzeile" style={{ borderTop: 0 }}>
+              <div key={zentrale.id} className="ui-wahlzeile" style={{ borderTop: 0 }}>
                 <div className="ui-schritt-text">
                   <div>
-                    {d.name}
-                    {d.room ? `, ${d.room}` : ""}
+                    {zentrale.name}
+                    {zentrale.room ? `, ${zentrale.room}` : ""}
                   </div>
-                  <div className={st === "JAMMED" || st === "OPEN" ? "ui-fehler" : "ui-neben"}>
-                    {SCHLOSS[st] ?? "Zustand unbekannt"}
+                  <div className={zustandstext === "JAMMED" || zustandstext === "OPEN" ? "ui-fehler" : "ui-neben"}>
+                    {SCHLOSS[zustandstext] ?? "Zustand unbekannt"}
                   </div>
                 </div>
                 <div className="ui-reihe">
                   <button
                     type="button"
                     className="ui-btn"
-                    disabled={st === "LOCKED"}
-                    onClick={() => schalte(d, "LOCKED")}
+                    disabled={zustandstext === "LOCKED"}
+                    onClick={() => schalte(zentrale, "LOCKED")}
                   >
                     Verriegeln
                   </button>
                   <button
                     type="button"
                     className="ui-btn"
-                    disabled={st === "UNLOCKED"}
+                    disabled={zustandstext === "UNLOCKED"}
                     onClick={() => {
-                      if (confirm(`${d.name} entriegeln?`)) schalte(d, "UNLOCKED");
+                      if (confirm(`${zentrale.name} entriegeln?`)) schalte(zentrale, "UNLOCKED");
                     }}
                   >
                     Entriegeln
@@ -322,7 +328,7 @@ function Homematic({ melde }: { melde: Melde }) {
                     className="ui-btn gefahr"
                     onClick={() => {
                       if (confirm("Tür wirklich öffnen? Der Riegel wird ganz zurückgezogen, die Tür springt auf.")) {
-                        schalte(d, "OPEN");
+                        schalte(zentrale, "OPEN");
                       }
                     }}
                   >
@@ -393,10 +399,10 @@ function Homematic({ melde }: { melde: Melde }) {
                 {raeume.map((r, i) => (
                   <tr key={i}>
                     <th scope="row">{r.raum}</th>
-                    <td>{r.t != null ? `${nf(r.t, 1)} °C` : "–"}</td>
-                    <td>{r.soll != null ? `${nf(r.soll, 1)} °C` : "–"}</td>
-                    <td>{r.f != null ? `${nf(r.f, 0)} %` : "–"}</td>
-                    {raeume.some((x) => x.v != null) && <td>{r.v != null ? `${nf(r.v, 0)} %` : "–"}</td>}
+                    <td>{r.t != null ? `${zahlText(r.t, 1)} °C` : "–"}</td>
+                    <td>{r.soll != null ? `${zahlText(r.soll, 1)} °C` : "–"}</td>
+                    <td>{r.f != null ? `${zahlText(r.f, 0)} %` : "–"}</td>
+                    {raeume.some((x) => x.v != null) && <td>{r.v != null ? `${zahlText(r.v, 0)} %` : "–"}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -406,16 +412,16 @@ function Homematic({ melde }: { melde: Melde }) {
       )}
       {(schalter.length > 0 || dimmer.length > 0 || rest.length > 0 || autos.length > 0) && (
         <Karte titel="Weitere Geräte">
-          {schalter.map((d) => (
+          {schalter.map((zentrale) => (
             <Klappzeile
-              key={d.id}
-              name={d.name}
-              neben={d.room}
+              key={zentrale.id}
+              name={zentrale.name}
+              neben={zentrale.room}
               rechts={
                 <Schalter
-                  an={typeof d.wert === "boolean" ? d.wert : null}
-                  label={d.name}
-                  onChange={(v) => schalte(d, v)}
+                  an={typeof zentrale.wert === "boolean" ? zentrale.wert : null}
+                  label={zentrale.name}
+                  onChange={(v) => schalte(zentrale, v)}
                 />
               }
             />
@@ -425,40 +431,40 @@ function Homematic({ melde }: { melde: Melde }) {
               key={d.id}
               name={d.name}
               neben={d.room}
-              wert={typeof d.wert === "number" ? `${nf(d.wert, 0)} %` : "–"}
+              wert={typeof d.wert === "number" ? `${zahlText(d.wert, 0)} %` : "–"}
             />
           ))}
-          {rest.map((d) => (
+          {rest.map((zentrale) => (
             <Klappzeile
-              key={d.id}
-              name={d.name}
-              neben={d.room}
+              key={zentrale.id}
+              name={zentrale.name}
+              neben={zentrale.room}
               wert={
-                d.kind === "motion"
-                  ? d.wert
+                zentrale.kind === "motion"
+                  ? zentrale.wert
                     ? "Bewegung"
                     : "ruhig"
-                  : typeof d.wert === "boolean"
-                    ? d.wert
+                  : typeof zentrale.wert === "boolean"
+                    ? zentrale.wert
                       ? "ja"
                       : "nein"
-                    : d.wert == null
+                    : zentrale.wert == null
                       ? "–"
-                      : `${d.wert}${d.einheit ? ` ${d.einheit}` : ""}`
+                      : `${zentrale.wert}${zentrale.einheit ? ` ${zentrale.einheit}` : ""}`
               }
             />
           ))}
           {autos.length > 0 && (
             <Klapp titel={`Automatisierungen (${autos.length})`}>
-              {autos.map((a) => (
+              {autos.map((fahrzeug) => (
                 <Klappzeile
-                  key={a.id}
-                  punkt={a.aktiv ? "#3d9142" : "#a9b6ae"}
-                  name={a.name}
-                  ruht={!a.aktiv}
+                  key={fahrzeug.id}
+                  punkt={fahrzeug.aktiv ? "#3d9142" : "#a9b6ae"}
+                  name={fahrzeug.name}
+                  ruht={!fahrzeug.aktiv}
                   neben={
-                    a.zuletzt
-                      ? `zuletzt ${new Date(a.zuletzt).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}`
+                    fahrzeug.zuletzt
+                      ? `zuletzt ${new Date(fahrzeug.zuletzt).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}`
                       : undefined
                   }
                 />
@@ -498,17 +504,17 @@ function xyToHex(x: number, y: number): string {
   const z = 1 - x - y;
   const X = x / y;
   const Z = z / y;
-  const g = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const gammawert = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
   const rgb = [
     X * 1.656492 - 0.354851 - Z * 0.255038,
     -X * 0.707196 + 1.655397 + Z * 0.036152,
     X * 0.051713 - 0.121364 + Z * 1.01153,
-  ].map(g);
+  ].map(gammawert);
 
-  const m = Math.max(...rgb, 1);
+  const groesster = Math.max(...rgb, 1);
   return `#${rgb
     .map((c) =>
-      Math.max(0, Math.min(255, Math.round((c / m) * 255)))
+      Math.max(0, Math.min(255, Math.round((c / groesster) * 255)))
         .toString(16)
         .padStart(2, "0"),
     )
@@ -529,12 +535,12 @@ function hexToXy(hex: string): { colorX: number; colorY: number } {
 // Gesendet wird erst, wenn die Farbauswahl geschlossen ist.
 function Farbwahl({ wert, onSenden }: { wert: string; onSenden: (v: string) => void }) {
   const ref = useRef<HTMLInputElement>(null);
-  const s = useRef(onSenden);
-  s.current = onSenden;
+  const bezug = useRef(onSenden);
+  bezug.current = onSenden;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const f = () => s.current(el.value);
+    const f = () => bezug.current(el.value);
     el.addEventListener("change", f);
     return () => el.removeEventListener("change", f);
   }, []);
@@ -570,8 +576,8 @@ function Licht({ melde }: { melde: Melde }) {
   const wert = (d: Hue) => {
     if (d.enabled === false) return "ausgeschaltet";
     if (d.kind === "motion") return d.motion == null ? "–" : d.motion ? "Bewegung" : "ruhig";
-    if (d.kind === "temperature") return d.temperature != null ? `${nf(d.temperature, 1)} °C` : "–";
-    if (d.kind === "light_level") return d.lightLevel != null ? nf(d.lightLevel, 0) : "–";
+    if (d.kind === "temperature") return d.temperature != null ? `${zahlText(d.temperature, 1)} °C` : "–";
+    if (d.kind === "light_level") return d.lightLevel != null ? zahlText(d.lightLevel, 0) : "–";
     if (d.kind === "device_power") return d.batteryLevel != null ? `${d.batteryLevel} %` : "–";
     return "–";
   };
@@ -594,35 +600,43 @@ function Licht({ melde }: { melde: Melde }) {
         </p>
       }
     >
-      {gruppiere(lampen).map(([raum, l]) => {
-        const n = l.filter((d) => d.on).length;
+      {gruppiere(lampen).map(([raum, leuchten]) => {
+        const eingeschaltet = leuchten.filter((d) => d.on).length;
         return (
-          <Klapp key={raum} titel={`${raum}${n ? `, ${n} an` : ""}`} offen={n > 0}>
-            {l.sort(raumSort).map((d) => (
+          <Klapp key={raum} titel={`${raum}${eingeschaltet ? `, ${eingeschaltet} an` : ""}`} offen={eingeschaltet > 0}>
+            {leuchten.sort(raumSort).map((leuchte) => (
               <Klappzeile
-                key={d.serviceId}
-                name={d.name}
-                ruht={d.unreachable}
-                neben={d.unreachable ? "nicht erreichbar" : undefined}
-                wert={d.on && d.hatDimmen ? `${nf(d.brightness ?? 100, 0)} %` : undefined}
+                key={leuchte.serviceId}
+                name={leuchte.name}
+                ruht={leuchte.unreachable}
+                neben={leuchte.unreachable ? "nicht erreichbar" : undefined}
+                wert={leuchte.on && leuchte.hatDimmen ? `${zahlText(leuchte.brightness ?? 100, 0)} %` : undefined}
                 rechts={
-                  <Schalter an={d.on === true} label={`${d.name}, ${raum}`} onChange={(on) => schalte(d, { on })} />
+                  <Schalter
+                    an={leuchte.on === true}
+                    label={`${leuchte.name}, ${raum}`}
+                    onChange={(on) => schalte(leuchte, { on })}
+                  />
                 }
               >
-                {d.on && (d.hatDimmen || d.hatFarbe) ? (
+                {leuchte.on && (leuchte.hatDimmen || leuchte.hatFarbe) ? (
                   <>
-                    {d.hatDimmen && (
+                    {leuchte.hatDimmen && (
                       <Regler
                         label="Helligkeit"
                         min={1}
-                        wert={Math.round(d.brightness ?? 100)}
-                        onSenden={(brightness) => schalte(d, { brightness })}
+                        wert={Math.round(leuchte.brightness ?? 100)}
+                        onSenden={(brightness) => schalte(leuchte, { brightness })}
                       />
                     )}
-                    {d.hatFarbe && (
+                    {leuchte.hatFarbe && (
                       <Farbwahl
-                        wert={d.colorX != null && d.colorY != null ? xyToHex(d.colorX, d.colorY) : "#ffffff"}
-                        onSenden={(h) => schalte(d, hexToXy(h))}
+                        wert={
+                          leuchte.colorX != null && leuchte.colorY != null
+                            ? xyToHex(leuchte.colorX, leuchte.colorY)
+                            : "#ffffff"
+                        }
+                        onSenden={(h) => schalte(leuchte, hexToXy(h))}
                       />
                     )}
                   </>
@@ -705,42 +719,50 @@ function Klima({ quellen, melde }: { quellen: string[]; melde: Melde }) {
     <>
       {(liste ?? [])
         .filter((d) => quellen.includes(d.sourceId))
-        .map((d) => {
-          const an = d.power === true;
+        .map((klimaanlage) => {
+          const an = klimaanlage.power === true;
           const gross = (v?: string) => (v ?? "").toUpperCase();
           return (
             <Karte
-              key={d.sourceId}
-              titel={d.label ?? "Klimagerät"}
+              key={klimaanlage.sourceId}
+              titel={klimaanlage.label ?? "Klimagerät"}
               rechts={
-                d.ok ? (
+                klimaanlage.ok ? (
                   <Schalter
-                    an={d.power ?? null}
-                    label={`${d.label} ein oder aus`}
-                    onChange={(v) => setze(d, "power", v)}
+                    an={klimaanlage.power ?? null}
+                    label={`${klimaanlage.label} ein oder aus`}
+                    onChange={(v) => setze(klimaanlage, "power", v)}
                   />
                 ) : undefined
               }
             >
-              {!d.ok ? (
+              {!klimaanlage.ok ? (
                 <div className="ui-leer">Das Gerät ist nicht erreichbar.</div>
               ) : (
                 <div className="ui-reihen">
                   <Werteliste
                     zeilen={[
-                      d.roomTemp != null && ["Raumtemperatur", `${nf(d.roomTemp, 1)} °C`],
-                      an && !!d.action && ["Tätigkeit", AC_AKTION[d.action.toLowerCase()] ?? d.action],
-                      an && !!d.compressorFrequency && ["Verdichter", `${nf(d.compressorFrequency, 0)} Hz`],
+                      klimaanlage.roomTemp != null && ["Raumtemperatur", `${zahlText(klimaanlage.roomTemp, 1)} °C`],
+                      an &&
+                        !!klimaanlage.action && [
+                          "Tätigkeit",
+                          AC_AKTION[klimaanlage.action.toLowerCase()] ?? klimaanlage.action,
+                        ],
+                      an &&
+                        !!klimaanlage.compressorFrequency && [
+                          "Verdichter",
+                          `${zahlText(klimaanlage.compressorFrequency, 0)} Hz`,
+                        ],
                     ]}
                   />
-                  {an && d.temp != null && (
+                  {an && klimaanlage.temp != null && (
                     <Schrittwahl
                       label="Zieltemperatur"
                       einheit="°C"
                       min={16}
                       max={31}
-                      wert={Math.round(d.temp)}
-                      onSenden={(v) => setze(d, "temp", v)}
+                      wert={Math.round(klimaanlage.temp)}
+                      onSenden={(v) => setze(klimaanlage, "temp", v)}
                     />
                   )}
                   {an && (
@@ -748,26 +770,26 @@ function Klima({ quellen, melde }: { quellen: string[]; melde: Melde }) {
                       <Wahlzeile
                         label="Betriebsart"
                         optionen={AC_MODUS}
-                        wert={gross(d.mode)}
-                        onChange={(v) => setze(d, "mode", v)}
+                        wert={gross(klimaanlage.mode)}
+                        onChange={(v) => setze(klimaanlage, "mode", v)}
                       />
                       <Wahlzeile
                         label="Lüfter"
                         optionen={stufen(["AUTO", "QUIET", "1", "2", "3", "4"])}
-                        wert={gross(d.fan)}
-                        onChange={(v) => setze(d, "fan", v)}
+                        wert={gross(klimaanlage.fan)}
+                        onChange={(v) => setze(klimaanlage, "fan", v)}
                       />
                       <Wahlzeile
                         label="Lamelle, Höhe"
                         optionen={stufen(["AUTO", "SWING", "1", "2", "3", "4", "5"])}
-                        wert={gross(d.vane)}
-                        onChange={(v) => setze(d, "vane", v)}
+                        wert={gross(klimaanlage.vane)}
+                        onChange={(v) => setze(klimaanlage, "vane", v)}
                       />
                       <Wahlzeile
                         label="Lamelle, Seite"
                         optionen={BREIT}
-                        wert={gross(d.wideVane) || "|"}
-                        onChange={(v) => setze(d, "wideVane", v)}
+                        wert={gross(klimaanlage.wideVane) || "|"}
+                        onChange={(v) => setze(klimaanlage, "wideVane", v)}
                       />
                     </Klapp>
                   )}
@@ -808,44 +830,48 @@ function Lueftung({ quellen, melde }: { quellen: string[]; melde: Melde }) {
     nachladen();
   };
 
-  const t = (l: string, v?: number): [string, string] | false => v != null && [l, `${nf(v, 1)} °C`];
+  const tarifzeile = (l: string, v?: number): [string, string] | false => v != null && [l, `${zahlText(v, 1)} °C`];
   return (
     <>
       {(liste ?? [])
         .filter((d) => quellen.includes(d.sourceId))
-        .map((d) => (
+        .map((vallox) => (
           <Karte
-            key={d.sourceId}
-            titel={d.label ?? "Lüftung"}
+            key={vallox.sourceId}
+            titel={vallox.label ?? "Lüftung"}
             rechts={
-              d.ok ? (
-                <Schalter an={d.on ?? null} label="Lüftung ein oder aus" onChange={(v) => setze(d, "power", v)} />
+              vallox.ok ? (
+                <Schalter
+                  an={vallox.on ?? null}
+                  label="Lüftung ein oder aus"
+                  onChange={(v) => setze(vallox, "power", v)}
+                />
               ) : undefined
             }
           >
-            {!d.ok ? (
+            {!vallox.ok ? (
               <div className="ui-leer">Die Lüftung ist nicht erreichbar.</div>
             ) : (
               <div className="ui-reihen">
-                {d.fault && <Hinweisbox art="fehler">Die Lüftung meldet eine Störung.</Hinweisbox>}
-                {d.serviceNeeded && <Hinweisbox>Eine Wartung ist fällig.</Hinweisbox>}
-                {d.on && d.speed != null && (
+                {vallox.fault && <Hinweisbox art="fehler">Die Lüftung meldet eine Störung.</Hinweisbox>}
+                {vallox.serviceNeeded && <Hinweisbox>Eine Wartung ist fällig.</Hinweisbox>}
+                {vallox.on && vallox.speed != null && (
                   <Schrittwahl
                     label="Lüfterstufe"
                     einheit=""
                     min={1}
                     max={8}
-                    wert={d.speed}
-                    onSenden={(v) => setze(d, "speed", v)}
+                    wert={vallox.speed}
+                    onSenden={(v) => setze(vallox, "speed", v)}
                   />
                 )}
                 <Werteliste
                   zeilen={[
-                    t("Raumluft", d.tempInside),
-                    t("Außenluft", d.tempOutside),
-                    t("Zuluft", d.tempIncoming),
-                    t("Fortluft", d.tempExhaust),
-                    d.heating && ["Nachheizung", "läuft"],
+                    tarifzeile("Raumluft", vallox.tempInside),
+                    tarifzeile("Außenluft", vallox.tempOutside),
+                    tarifzeile("Zuluft", vallox.tempIncoming),
+                    tarifzeile("Fortluft", vallox.tempExhaust),
+                    vallox.heating && ["Nachheizung", "läuft"],
                   ]}
                 />
               </div>

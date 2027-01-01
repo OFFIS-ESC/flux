@@ -29,7 +29,7 @@ interface Platz {
 const einheit = (e: HaEntitaet, ...u: string[]) => u.includes(e.einheit);
 const bin = (e: HaEntitaet) => domaene(e) === "binary_sensor";
 const text = (e: HaEntitaet) => !e.einheit && /^(sensor|select|climate|water_heater)$/.test(domaene(e));
-const WW = /dhw|warm.?wasser|hot.?water|tap.?water|brauchwasser|speicher|(?<!sola)tank|bt6|bt7/i;
+const WARMWASSER = /dhw|warm.?wasser|hot.?water|tap.?water|brauchwasser|speicher|(?<!sola)tank|bt6|bt7/i;
 const SOLL = /target|set.?point|soll|request|desired|limit|min|max|curve|kurve/i;
 
 const THERM =
@@ -62,14 +62,14 @@ export const PLAETZE: Record<Art, Platz[]> = {
       z: "heizleistung",
       metric: "info",
       unit: "W",
-      ist: (e, t) => e.einheit === "W" && THERM.test(t) && !WW.test(t) && !/cool|k(ü|ue)hl/i.test(t),
+      ist: (e, t) => e.einheit === "W" && THERM.test(t) && !WARMWASSER.test(t) && !/cool|k(ü|ue)hl/i.test(t),
     },
     {
       l: "Warmwasserleistung (thermisch)",
       z: "wwLeistung",
       metric: "info",
       unit: "W",
-      ist: (e, t) => e.einheit === "W" && THERM.test(t) && WW.test(t),
+      ist: (e, t) => e.einheit === "W" && THERM.test(t) && WARMWASSER.test(t),
     },
     {
       l: "Betriebsmodus",
@@ -90,7 +90,7 @@ export const PLAETZE: Record<Art, Platz[]> = {
       metric: "info",
       unit: "",
       typ: "bool",
-      ist: (e, t) => bin(e) && WW.test(t) && !/pump|error|fehler|st(ö|oe)rung|legion/i.test(t),
+      ist: (e, t) => bin(e) && WARMWASSER.test(t) && !/pump|error|fehler|st(ö|oe)rung|legion/i.test(t),
     },
     {
       l: "Kompressorfrequenz",
@@ -137,7 +137,7 @@ export const PLAETZE: Record<Art, Platz[]> = {
         /target|set.?point|soll|request|desired|limit|min|max|curve|kurve|brine|\bsole/i,
       ),
     },
-    { l: "Warmwassertemperatur", z: "wwTemperatur", metric: "info", unit: "°C", ist: grad(WW) },
+    { l: "Warmwassertemperatur", z: "wwTemperatur", metric: "info", unit: "°C", ist: grad(WARMWASSER) },
     {
       l: "Volumenstrom",
       z: "volumenstrom",
@@ -285,7 +285,7 @@ const BOX = einesVon(
   /warp.?\d?.?charger|alfen|elli\b|webasto|mennekes|amtron|abl\b.*emh/,
 );
 
-const WP = einesVon(
+const WAERMEPUMPE = einesVon(
   /heat.?pump|w(ä|ae)rmepumpe|aquarea|heisha|altherma|daikin.*(altherma|unit)|nibe|vitocal|arotherm/,
   /ecodan|ochsner|stiebel|wpl\b|lambda.*(eureka|heat|wp)|luxtronik|alpha.?innotec|novelan|idm\b/,
   /bosch.*compress|compress.?\d{4}|cs[56789]00|ems.?esp.*compress|therma.?v|samsung.*ehs|waterkotte/,
@@ -293,14 +293,17 @@ const WP = einesVon(
 );
 
 // Welches der drei Geräte ist es? Der Name allein genügt nicht, es müssen passende Werte da sein.
-export function erkenne(name: string, l: HaEntitaet[]): Art | null {
-  const alles = `${name} ${l.map((e) => e.id).join(" ")}`;
-  const u = (...x: string[]) => l.some((e) => x.includes(e.einheit));
-  if (BOX.test(alles) && u("W", "kWh", "A")) return "wallbox";
-  if (WP.test(alles) && !/tumble|dryer|trockner/i.test(alles) && u("W", "kWh", "°C", "Hz")) return "wp";
-  const soc = l.some((e) => PLAETZE.auto[0].ist(e, sinn(e, name)));
-  const km = l.some((e) => e.einheit === "km");
-  return soc && km && (AUTO.test(alles) || l.some((e) => /odometer|kilometerstand|mileage/i.test(e.id)))
+export function erkenne(name: string, entitaeten: HaEntitaet[]): Art | null {
+  const alles = `${name} ${entitaeten.map((e) => e.id).join(" ")}`;
+  const hatEinheit = (...x: string[]) => entitaeten.some((e) => x.includes(e.einheit));
+  if (BOX.test(alles) && hatEinheit("W", "kWh", "A")) return "wallbox";
+  if (WAERMEPUMPE.test(alles) && !/tumble|dryer|trockner/i.test(alles) && hatEinheit("W", "kWh", "°C", "Hz"))
+    return "wp";
+  const soc = entitaeten.some((e) => PLAETZE.auto[0].ist(e, sinn(e, name)));
+  const hatKilometer = entitaeten.some((e) => e.einheit === "km");
+  return soc &&
+    hatKilometer &&
+    (AUTO.test(alles) || entitaeten.some((e) => /odometer|kilometerstand|mileage/i.test(e.id)))
     ? "auto"
     : null;
 }
@@ -318,33 +321,34 @@ const sinn = (e: HaEntitaet, name: string) =>
 export const STROM: Record<string, number> = { "m³/h": 1000 / 60, "L/h": 1 / 60, "l/h": 1 / 60 };
 
 // Felder für ein erkanntes Gerät vorschlagen. Der Nutzer sieht und bestätigt sie vor dem Speichern.
-export function felderFuer(art: Art, name: string, l: HaEntitaet[]): SourceField[] {
+export function felderFuer(art: Art, name: string, entitaeten: HaEntitaet[]): SourceField[] {
   const genommen = new Set<string>();
   const out: SourceField[] = [];
-  for (const p of PLAETZE[art]) {
-    const e = l
-      .filter((x) => !genommen.has(x.id) && p.ist(x, sinn(x, name)))
+  for (const platz of PLAETZE[art]) {
+    const entitaet = entitaeten
+      .filter((x) => !genommen.has(x.id) && platz.ist(x, sinn(x, name)))
       .sort((a, b) => Number(a.nebensache) - Number(b.nebensache) || sinn(a, name).length - sinn(b, name).length)[0];
-    if (!e) continue;
-    genommen.add(e.id);
-    const faktor = p.unit === "l/min" ? STROM[e.einheit] : undefined;
+    if (!entitaet) continue;
+    genommen.add(entitaet.id);
+    const faktor = platz.unit === "l/min" ? STROM[entitaet.einheit] : undefined;
     out.push({
-      metric: p.metric,
-      jsonPath: e.id,
-      label: p.l,
-      unit: p.unit,
-      ...(p.z ? { zweck: p.z } : {}),
-      valueType: bin(e) ? "bool" : (p.typ ?? "number"),
+      metric: platz.metric,
+      jsonPath: entitaet.id,
+      label: platz.l,
+      unit: platz.unit,
+      ...(platz.z ? { zweck: platz.z } : {}),
+      valueType: bin(entitaet) ? "bool" : (platz.typ ?? "number"),
       ...(faktor ? { scale: faktor } : {}),
     });
   }
 
   // Ohne eigenen Sensor verrät die Klima-Entität, ob gerade geheizt oder gekühlt wird.
-  const k = art === "wp" ? l.find((e) => e.id.startsWith("climate.") && domaene(e) === "climate") : undefined;
-  if (k && !out.some((f) => f.zweck === "betriebsmodus")) {
+  const klimaEntitaet =
+    art === "wp" ? entitaeten.find((e) => e.id.startsWith("climate.") && domaene(e) === "climate") : undefined;
+  if (klimaEntitaet && !out.some((f) => f.zweck === "betriebsmodus")) {
     out.push({
       metric: "info",
-      jsonPath: `${k.id}#hvac_action`,
+      jsonPath: `${klimaEntitaet.id}#hvac_action`,
       label: "Betriebsmodus",
       zweck: "betriebsmodus",
       unit: "",
@@ -360,23 +364,31 @@ const KWW = /warmwasser|trinkwasser|brauchwasser|speicher|boilertemp|dhw|hot.?wa
 const KSOLL = /soll|ziel|target|setpoint|set.?temp/i;
 
 // Vermutete Bedeutung eines Kesselwerts nach seinem Namen. Nur als Vorschlag verwenden.
-export function kesselZweck(t: string, unit: string, bool: boolean): Zweck | undefined {
+export function kesselZweck(geraet: string, unit: string, bool: boolean): Zweck | undefined {
   if (bool) {
-    if (KWW.test(t) && !/pump/i.test(t)) return "wwBetrieb";
-    if (/brenner|flamme|burner|flame/i.test(t)) return "brenner";
+    if (KWW.test(geraet) && !/pump/i.test(geraet)) return "wwBetrieb";
+    if (/brenner|flamme|burner|flame/i.test(geraet)) return "brenner";
     return undefined;
   }
 
   if (unit === "%") {
-    return /pump/i.test(t) ? "pumpe" : /modul|leistung|brenner|burner|power/i.test(t) ? "modulation" : undefined;
+    return /pump/i.test(geraet)
+      ? "pumpe"
+      : /modul|leistung|brenner|burner|power/i.test(geraet)
+        ? "modulation"
+        : undefined;
   }
   if (unit === "bar") return "druck";
   if (unit !== "°C") return undefined;
-  if (/r(ü|ue|u)cklauf|return/i.test(t)) return KSOLL.test(t) ? undefined : "ruecklauf";
-  if (/abgas|flue|exhaust/i.test(t)) return "abgas";
-  if (/au(ß|ss)en|outdoor|outside/i.test(t)) return "aussen";
-  if (KWW.test(t)) return KSOLL.test(t) ? "wwSoll" : "wwTemperatur";
-  return /vorlauf|kessel|flow|supply|boiler/i.test(t) ? (KSOLL.test(t) ? "vorlaufSoll" : "vorlauf") : undefined;
+  if (/r(ü|ue|u)cklauf|return/i.test(geraet)) return KSOLL.test(geraet) ? undefined : "ruecklauf";
+  if (/abgas|flue|exhaust/i.test(geraet)) return "abgas";
+  if (/au(ß|ss)en|outdoor|outside/i.test(geraet)) return "aussen";
+  if (KWW.test(geraet)) return KSOLL.test(geraet) ? "wwSoll" : "wwTemperatur";
+  return /vorlauf|kessel|flow|supply|boiler/i.test(geraet)
+    ? KSOLL.test(geraet)
+      ? "vorlaufSoll"
+      : "vorlauf"
+    : undefined;
 }
 
 export const ROLLE: Record<Art, { text: string; quelle: Partial<SourceConfig> }> = {
@@ -389,9 +401,14 @@ export const ROLLE: Record<Art, { text: string; quelle: Partial<SourceConfig> }>
 };
 
 // Was sollte der Nutzer an diesem Vorschlag prüfen?
-export function hinweisFuer(art: Art, name: string, l: HaEntitaet[], f: SourceField[]): string | undefined {
-  const alles = `${name} ${l.map((e) => e.id).join(" ")}`;
-  const hat = (x: Zweck | Metric) => f.some((y) => y.zweck === x || y.metric === x);
+export function hinweisFuer(
+  art: Art,
+  name: string,
+  entitaeten: HaEntitaet[],
+  felder: SourceField[],
+): string | undefined {
+  const alles = `${name} ${entitaeten.map((e) => e.id).join(" ")}`;
+  const hat = (x: Zweck | Metric) => felder.some((y) => y.zweck === x || y.metric === x);
   if (art === "wp" && /heisha|panasonic_heat_pump/i.test(alles)) {
     return "Bindest du HeishaMon direkt an FLUX an, kann FLUX die Wärmepumpe auch steuern.";
   }
@@ -429,28 +446,28 @@ const zahl = (v: unknown): number | undefined =>
   v == null || v === "" || typeof v === "boolean" || !Number.isFinite(Number(v)) ? undefined : Number(v);
 
 // Ladezustand nach IEC 61851 (A bis F) oder als Wort. null: nicht zu erkennen.
-export function ladeZustand(v: unknown): { verbunden: boolean; laedt: boolean } | null {
-  if (typeof v === "boolean") return { verbunden: v, laedt: false };
-  const s = String(v ?? "")
+export function ladeZustand(wert: unknown): { verbunden: boolean; laedt: boolean } | null {
+  if (typeof wert === "boolean") return { verbunden: wert, laedt: false };
+  const text = String(wert ?? "")
     .trim()
     .toLowerCase()
     .replace(/_/g, " ");
-  if (!s) return null;
-  if (/^[a-f][12]?$/.test(s)) return { verbunden: /^[bcd]/.test(s), laedt: /^[cd]/.test(s) };
-  if (/wait(ing)?( for)? (a )?(car|vehicle|ev)\b/.test(s)) return { verbunden: false, laedt: false };
+  if (!text) return null;
+  if (/^[a-f][12]?$/.test(text)) return { verbunden: /^[bcd]/.test(text), laedt: /^[cd]/.test(text) };
+  if (/wait(ing)?( for)? (a )?(car|vehicle|ev)\b/.test(text)) return { verbunden: false, laedt: false };
   if (
     /disconnect|not connected|unplug|no (car|vehicle)|available|getrennt|nicht (verbunden|angesteckt)|kein (auto|fahrzeug)|frei|idle|standby|bereit$/.test(
-      s,
+      text,
     ) &&
-    !/await|suspend|wait/.test(s)
+    !/await|suspend|wait/.test(text)
   ) {
     return { verbunden: false, laedt: false };
   }
 
-  if (/^(charging|charge|l(ä|ae)dt|laden|charging.*)$/.test(s)) return { verbunden: true, laedt: true };
+  if (/^(charging|charge|l(ä|ae)dt|laden|charging.*)$/.test(text)) return { verbunden: true, laedt: true };
   if (
     /connect|verbunden|angesteckt|plug|await|wait|ready|paus|suspend|complete|finish|fertig|beendet|preparing|stopped|gestoppt|wartet|not charging/.test(
-      s,
+      text,
     )
   ) {
     return { verbunden: true, laedt: false };
@@ -460,46 +477,46 @@ export function ladeZustand(v: unknown): { verbunden: boolean; laedt: boolean } 
 }
 
 // Werte einer Wallbox aus Home Assistant in dieselbe Form bringen wie die von evcc.
-export function wallboxZustand(r: SourceReadResult): EvccState {
-  const p = Math.max(0, r.values.power ?? 0);
-  const z = ladeZustand(suche(r, "status"));
-  const laedt = p > 200 || (z?.laedt === true && r.values.power == null);
-  const kwh = zahl(suche(r, "sitzung"));
-  const soc = zahl(suche(r, "ladestand"));
+export function wallboxZustand(ergebnis: SourceReadResult): EvccState {
+  const leistung = Math.max(0, ergebnis.values.power ?? 0);
+  const laden = ladeZustand(suche(ergebnis, "status"));
+  const laedt = leistung > 200 || (laden?.laedt === true && ergebnis.values.power == null);
+  const kwh = zahl(suche(ergebnis, "sitzung"));
+  const soc = zahl(suche(ergebnis, "ladestand"));
   return {
     ok: true,
     nurLesen: true,
-    connected: laedt || (z?.verbunden ?? false),
-    statusBekannt: z != null,
+    connected: laedt || (laden?.verbunden ?? false),
+    statusBekannt: laden != null,
     charging: laedt,
-    chargePower: p,
+    chargePower: leistung,
     ...(kwh != null ? { chargedEnergy: kwh * 1000, sessionEnergy: kwh * 1000 } : {}),
     ...(soc != null ? { vehicleSoc: soc } : {}),
-    ...(zahl(suche(r, "reichweite")) != null ? { vehicleRange: zahl(suche(r, "reichweite")) } : {}),
-    ...(zahl(suche(r, "ladeziel")) ? { limitSoc: zahl(suche(r, "ladeziel")) } : {}),
+    ...(zahl(suche(ergebnis, "reichweite")) != null ? { vehicleRange: zahl(suche(ergebnis, "reichweite")) } : {}),
+    ...(zahl(suche(ergebnis, "ladeziel")) ? { limitSoc: zahl(suche(ergebnis, "ladeziel")) } : {}),
   };
 }
 
 // Werte eines Autos aus Home Assistant in dieselbe Form bringen wie die der Hersteller.
-export function autoZustand(r: SourceReadResult, ort: { lat: number; lon: number } | null): PleosData {
-  const ja = (l: Zweck) => {
-    const v = suche(r, l);
+export function autoZustand(ergebnis: SourceReadResult, ort: { lat: number; lon: number } | null): PleosData {
+  const istAn = (l: Zweck) => {
+    const v = suche(ergebnis, l);
     if (v == null) return null;
     if (typeof v === "boolean") return v;
     return /^(on|true|1|ja|charging|connected|plugged.*)$/i.test(String(v));
   };
 
-  const n = (l: Zweck) => zahl(suche(r, l)) ?? null;
-  const laedt = ja("laedt");
+  const zahlVon = (l: Zweck) => zahl(suche(ergebnis, l)) ?? null;
+  const laedt = istAn("laedt");
   return {
     ok: true,
     lat: ort?.lat ?? null,
     lon: ort?.lon ?? null,
-    soc: n("ladestand"),
-    rangeKm: n("reichweite"),
-    odometerKm: n("kilometerstand"),
+    soc: zahlVon("ladestand"),
+    rangeKm: zahlVon("reichweite"),
+    odometerKm: zahlVon("kilometerstand"),
     charging: laedt,
-    pluggedIn: ja("angesteckt") ?? laedt,
-    limitSoc: n("ladeziel"),
+    pluggedIn: istAn("angesteckt") ?? laedt,
+    limitSoc: zahlVon("ladeziel"),
   };
 }

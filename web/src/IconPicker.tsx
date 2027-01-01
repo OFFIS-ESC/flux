@@ -39,9 +39,9 @@ export function IconPicker({
   }, [open]);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return ALL.slice(0, 240); // ohne Suche: erste 240 zeigen
-    const terms = q.split(/\s+/);
+    const suchtext = query.trim().toLowerCase();
+    if (!suchtext) return ALL.slice(0, 240); // ohne Suche: erste 240 zeigen
+    const terms = suchtext.split(/\s+/);
     const hits: EmojiItem[] = [];
     for (const it of ALL) {
       if (terms.every((t) => it.n.includes(t))) {
@@ -65,15 +65,15 @@ export function IconPicker({
         >
           {defaultIcon ? <span className="icon-default-preview">{defaultIcon}</span> : "—"}
         </button>
-        {QUICK.map((ic) => (
+        {QUICK.map((symbol) => (
           <button
-            key={ic}
+            key={symbol}
             type="button"
-            className={`src-icon-opt ${value === ic ? "sel" : ""}`}
-            title={ic}
-            onClick={() => onChange(ic)}
+            className={`src-icon-opt ${value === symbol ? "sel" : ""}`}
+            title={symbol}
+            onClick={() => onChange(symbol)}
           >
-            {ic}
+            {symbol}
           </button>
         ))}
         <button type="button" className="icon-more" onClick={() => setOpen((o) => !o)}>
@@ -92,18 +92,18 @@ export function IconPicker({
             className="icon-search"
           />
           <div className="icon-grid">
-            {results.map((it) => (
+            {results.map((emoji) => (
               <button
-                key={it.e}
+                key={emoji.e}
                 type="button"
-                className={`src-icon-opt ${value === it.e ? "sel" : ""}`}
-                title={it.n}
+                className={`src-icon-opt ${value === emoji.e ? "sel" : ""}`}
+                title={emoji.n}
                 onClick={() => {
-                  onChange(it.e);
+                  onChange(emoji.e);
                   setOpen(false);
                 }}
               >
-                {it.e}
+                {emoji.e}
               </button>
             ))}
             {results.length === 0 && <div className="icon-empty">Keine Treffer für „{query}“.</div>}

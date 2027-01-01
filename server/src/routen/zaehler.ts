@@ -30,23 +30,23 @@ const tue = (f: (b: any) => object | void) => (req: { body?: any }, res: any) =>
 };
 
 router.get("/api/zaehler", (_req, res) => {
-  const l = z.geraete();
+  const geraete = z.geraete();
   const quellen = getSources();
   res.json({
     ok: true,
-    stellen: z.stellen(quellen).map((s) => ({
-      ...s,
-      kandidaten: z.kandidaten(s, quellen),
+    stellen: z.stellen(quellen).map((stelle) => ({
+      ...stelle,
+      kandidaten: z.kandidaten(stelle, quellen),
       stand: Object.fromEntries(
-        s.werke.map((w) => [
+        stelle.werke.map((w) => [
           w,
-          s.quellen
+          stelle.quellen
             .map((q) => z.letzterStand(q, w))
             .filter((x) => x != null)
             .sort((a, b) => b.ts - a.ts)[0] ?? null,
         ]),
       ),
-      zaehler: l.filter((g) => g.stelle === s.id),
+      zaehler: geraete.filter((g) => g.stelle === stelle.id),
     })),
   });
 });

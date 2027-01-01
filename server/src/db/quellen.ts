@@ -31,15 +31,15 @@ export function loadSources(): SourceConfig[] {
 
 // Einmal beim Start und nach jedem Import alter Einstellungen, siehe zuordnung.ts. Der Stand davor bleibt erhalten.
 export function schreibeZuordnungFest(): void {
-  const l = loadSources();
-  if (!l.some((s) => !s.zuordnung)) return;
-  const r = uebernimmAlt(l);
+  const quellen = loadSources();
+  if (!quellen.some((s) => !s.zuordnung)) return;
+  const ergebnis = uebernimmAlt(quellen);
   if (getSetting("sourcesConfigVorV778") === undefined) {
     setSetting("sourcesConfigVorV778", getSetting("sourcesConfig") ?? "[]");
   }
-  saveSources(r.quellen);
-  if (r.geaendert.length) {
-    addLog(LOG_LEVELS.info, "quellen", `Zuordnung der Messwerte festgeschrieben: ${r.geaendert.join(", ")}`);
+  saveSources(ergebnis.quellen);
+  if (ergebnis.geaendert.length) {
+    addLog(LOG_LEVELS.info, "quellen", `Zuordnung der Messwerte festgeschrieben: ${ergebnis.geaendert.join(", ")}`);
   }
 }
 
@@ -52,16 +52,16 @@ const EMU_FIELDS = [
   { metric: "gridOutTotal", jsonPath: "meterOut", label: "Einspeisung gesamt", unit: "kWh" },
 ] as const;
 
-function normalizeEmuSource(s: SourceConfig): SourceConfig {
-  if (s.role === "grid42cEmu" || s.role === "gridEmu") {
-    return { ...s, mock: "emu", url: "", fields: EMU_FIELDS.map((f) => ({ ...f })) };
+function normalizeEmuSource(quelle: SourceConfig): SourceConfig {
+  if (quelle.role === "grid42cEmu" || quelle.role === "gridEmu") {
+    return { ...quelle, mock: "emu", url: "", fields: EMU_FIELDS.map((f) => ({ ...f })) };
   }
   // Rolle ist keine Emu-Rolle mehr: eventuell gesetzten mock entfernen.
-  if (s.mock) {
-    const { mock, ...rest } = s;
+  if (quelle.mock) {
+    const { mock, ...rest } = quelle;
     return rest as SourceConfig;
   }
-  return s;
+  return quelle;
 }
 
 export const quellenStand = { n: 0 }; // zählt jede Änderung, damit abgeleitete Werte wissen, wann sie veraltet sind
@@ -173,21 +173,21 @@ export function saveAbnehmer(list: Abnehmer[]): void {
       .map((s) => s.id),
   );
 
-  const m: Record<string, AbnehmerAttr> = { ...loadAbnehmerAttrs() };
-  for (const a of list) {
-    if (!a.sourceId) continue;
-    let q = Math.min(100, Math.max(0, Math.round(a.quote) || 0));
-    if (aktiv.has(a.sourceId)) {
-      if (q > rest) q = rest;
-      rest -= q;
+  const attribute: Record<string, AbnehmerAttr> = { ...loadAbnehmerAttrs() };
+  for (const abnehmer of list) {
+    if (!abnehmer.sourceId) continue;
+    let quote = Math.min(100, Math.max(0, Math.round(abnehmer.quote) || 0));
+    if (aktiv.has(abnehmer.sourceId)) {
+      if (quote > rest) quote = rest;
+      rest -= quote;
     }
-    m[a.sourceId] = {
-      verguetung: Number.isFinite(a.verguetung) ? a.verguetung : 0.1,
-      quote: q,
+    attribute[abnehmer.sourceId] = {
+      verguetung: Number.isFinite(abnehmer.verguetung) ? abnehmer.verguetung : 0.1,
+      quote: quote,
     };
   }
 
-  setSetting("abnehmerAttrs", JSON.stringify(m));
+  setSetting("abnehmerAttrs", JSON.stringify(attribute));
 }
 
 // --- Benutzerdefinierte Lastprofile (für den Emulations-Simulator) ---

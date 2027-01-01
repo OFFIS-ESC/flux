@@ -38,12 +38,12 @@ export interface MqttSchutzStand {
 
 // Zustand des Brokers laden und aktuell halten. Die zweite Angabe lädt sofort neu.
 export function useMqttSchutz(alleMs = 5000): [MqttSchutzStand | null, () => void] {
-  const [d, setD] = useState<MqttSchutzStand | null>(null);
+  const [mqttSchutzStand, setMqttSchutzStand] = useState<MqttSchutzStand | null>(null);
   const lade = useCallback(() => {
     fetch("api/mqtt/schutz")
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (j?.stufe) setD(j);
+        if (j?.stufe) setMqttSchutzStand(j);
       })
       .catch(() => {
         /* der Ausfall wird schon angezeigt */
@@ -56,7 +56,7 @@ export function useMqttSchutz(alleMs = 5000): [MqttSchutzStand | null, () => voi
     return () => clearInterval(t);
   }, [lade, alleMs]);
 
-  return [d, lade];
+  return [mqttSchutzStand, lade];
 }
 
 const STUFEN: Record<Stufe, [string, string]> = {
@@ -71,12 +71,12 @@ const STUFEN: Record<Stufe, [string, string]> = {
 const wer = (g: Geraet) => g.name ?? (g.id || "unbekanntes Gerät");
 
 export function MqttSchutz({ melde, passwort }: { melde: (m: Rueckmeldung) => void; passwort: boolean }) {
-  const [d, lade] = useMqttSchutz();
+  const [mqttSchutzStand, lade] = useMqttSchutz();
   const [name, setName] = useState("");
   const [art, setArt] = useState<"geraet" | "leser">("geraet");
   const [busy, setBusy] = useState(false);
   const [frisch, setFrisch] = useState<{ name: string; benutzer: string; passwort: string } | null>(null);
-  if (!d) return null;
+  if (!mqttSchutzStand) return null;
   const tue = async (pfad: string, body: unknown, gut: string, method = "POST") => {
     setBusy(true);
     const r = await sende(`api/mqtt/schutz${pfad}`, body, method);
@@ -96,17 +96,17 @@ export function MqttSchutz({ melde, passwort }: { melde: (m: Rueckmeldung) => vo
     }
   };
 
-  const fehlen = d.geraete.filter((g) => g.verbunden && g.grund !== "ok");
+  const fehlen = mqttSchutzStand.geraete.filter((g) => g.verbunden && g.grund !== "ok");
   const leserOhne = fehlen.filter((g) => g.leser);
-  const keinLeser = d.leserDa && !d.zugaenge.some((z) => z.leser && z.verbunden);
-  const waehle = (s: Stufe) => {
-    const betroffen = s === "alle" ? fehlen : s === "zugang" ? leserOhne : [];
+  const keinLeser = mqttSchutzStand.leserDa && !mqttSchutzStand.zugaenge.some((z) => z.leser && z.verbunden);
+  const waehle = (stufe: Stufe) => {
+    const betroffen = stufe === "alle" ? fehlen : stufe === "zugang" ? leserOhne : [];
     const text =
-      s === "aus"
+      stufe === "aus"
         ? "Danach kann wieder jedes Gerät im Heimnetz senden und mitlesen, auch Karten und PINs. Schutz ausschalten?"
         : [
             betroffen.length
-              ? `Noch ohne gültigen Zugang: ${betroffen.map(wer).join(", ")}. ${s === "alle" ? "Diese Geräte werden getrennt." : "Dieser Leser öffnet dann nicht mehr."}`
+              ? `Noch ohne gültigen Zugang: ${betroffen.map(wer).join(", ")}. ${stufe === "alle" ? "Diese Geräte werden getrennt." : "Dieser Leser öffnet dann nicht mehr."}`
               : keinLeser
                 ? "Es ist kein RFID-Leser mit Zugang verbunden. Ohne ihn öffnet er nicht mehr."
                 : "",
@@ -116,7 +116,7 @@ export function MqttSchutz({ melde, passwort }: { melde: (m: Rueckmeldung) => vo
             .join(" ");
 
     if (!text || window.confirm(text)) {
-      void tue("", { stufe: s }, s === "aus" ? "Schutz ausgeschaltet." : "Schutz eingeschaltet.");
+      void tue("", { stufe: stufe }, stufe === "aus" ? "Schutz ausgeschaltet." : "Schutz eingeschaltet.");
     }
   };
 
@@ -124,8 +124,8 @@ export function MqttSchutz({ melde, passwort }: { melde: (m: Rueckmeldung) => vo
     <Karte
       titel="Geräte am MQTT-Broker"
       rechts={
-        <span className={`ui-marke${d.stufe === "aus" ? "" : " an"}`}>
-          {d.stufe === "aus" ? "Schutz aus" : STUFEN[d.stufe][0]}
+        <span className={`ui-marke${mqttSchutzStand.stufe === "aus" ? "" : " an"}`}>
+          {mqttSchutzStand.stufe === "aus" ? "Schutz aus" : STUFEN[mqttSchutzStand.stufe][0]}
         </span>
       }
       info={
@@ -141,7 +141,7 @@ export function MqttSchutz({ melde, passwort }: { melde: (m: Rueckmeldung) => vo
         </>
       }
     >
-      {d.stufe === "aus" && d.leserDa && (
+      {mqttSchutzStand.stufe === "aus" && mqttSchutzStand.leserDa && (
         <Hinweisbox art="fehler">
           Der RFID-Leser ist nicht geschützt. Wer im Heimnetz ist, kann Karten und PINs mitlesen und damit womöglich die
           Tür öffnen.
@@ -153,14 +153,24 @@ export function MqttSchutz({ melde, passwort }: { melde: (m: Rueckmeldung) => vo
         </Hinweisbox>
       )}
       {(Object.keys(STUFEN) as Stufe[])
-        .filter((s) => s !== "zugang" || d.leserDa || d.stufe === s)
-        .map((s) => (
-          <label key={s} className="ui-wahlzeile ha-zeile" style={{ justifyContent: "flex-start", cursor: "pointer" }}>
-            <input type="radio" name="mqttstufe" checked={d.stufe === s} disabled={busy} onChange={() => waehle(s)} />
+        .filter((s) => s !== "zugang" || mqttSchutzStand.leserDa || mqttSchutzStand.stufe === s)
+        .map((stufe) => (
+          <label
+            key={stufe}
+            className="ui-wahlzeile ha-zeile"
+            style={{ justifyContent: "flex-start", cursor: "pointer" }}
+          >
+            <input
+              type="radio"
+              name="mqttstufe"
+              checked={mqttSchutzStand.stufe === stufe}
+              disabled={busy}
+              onChange={() => waehle(stufe)}
+            />
             <span>
-              <b>{STUFEN[s][0]}</b>
+              <b>{STUFEN[stufe][0]}</b>
               <span className="ui-neben" style={{ display: "block" }}>
-                {STUFEN[s][1]}
+                {STUFEN[stufe][1]}
               </span>
             </span>
           </label>
@@ -179,13 +189,13 @@ export function MqttSchutz({ melde, passwort }: { melde: (m: Rueckmeldung) => vo
           </button>
         </Hinweisbox>
       )}
-      {d.zugaenge.map((z) => (
-        <div key={z.id} className="ui-wahlzeile">
+      {mqttSchutzStand.zugaenge.map((zugang) => (
+        <div key={zugang.id} className="ui-wahlzeile">
           <div>
-            <b>{z.name}</b>
+            <b>{zugang.name}</b>
             <div className="ui-neben">
-              {z.benutzer}
-              {z.leser && ", RFID-Leser"}, {z.verbunden ? "verbunden" : "nicht verbunden"}
+              {zugang.benutzer}
+              {zugang.leser && ", RFID-Leser"}, {zugang.verbunden ? "verbunden" : "nicht verbunden"}
             </div>
           </div>
           <div className="ui-reihe">
@@ -194,9 +204,9 @@ export function MqttSchutz({ melde, passwort }: { melde: (m: Rueckmeldung) => vo
               className="ui-btn"
               disabled={busy}
               onClick={async () => {
-                if (!window.confirm(`Neues Passwort für „${z.name}“? Das bisherige gilt dann nicht mehr.`)) return;
-                const r = await tue(`/zugang/${z.id}/passwort`, {}, "Neues Passwort erzeugt.");
-                if (r.ok) setFrisch({ name: z.name, benutzer: r.benutzer, passwort: r.passwort });
+                if (!window.confirm(`Neues Passwort für „${zugang.name}“? Das bisherige gilt dann nicht mehr.`)) return;
+                const r = await tue(`/zugang/${zugang.id}/passwort`, {}, "Neues Passwort erzeugt.");
+                if (r.ok) setFrisch({ name: zugang.name, benutzer: r.benutzer, passwort: r.passwort });
               }}
             >
               Neues Passwort
@@ -206,8 +216,8 @@ export function MqttSchutz({ melde, passwort }: { melde: (m: Rueckmeldung) => vo
               className="ui-btn gefahr"
               disabled={busy}
               onClick={() => {
-                if (window.confirm(`Zugang „${z.name}“ löschen?`)) {
-                  void tue(`/zugang/${z.id}`, undefined, "Zugang gelöscht.", "DELETE");
+                if (window.confirm(`Zugang „${zugang.name}“ löschen?`)) {
+                  void tue(`/zugang/${zugang.id}`, undefined, "Zugang gelöscht.", "DELETE");
                 }
               }}
             >
@@ -236,26 +246,30 @@ export function MqttSchutz({ melde, passwort }: { melde: (m: Rueckmeldung) => vo
         </div>
       </form>
       <h4 className="ui-zwischentitel">Gesehene Geräte</h4>
-      {d.geraete.map((g) => (
-        <div key={`${g.ip}|${g.name}`} className="ui-wahlzeile">
+      {mqttSchutzStand.geraete.map((geraet) => (
+        <div key={`${geraet.ip}|${geraet.name}`} className="ui-wahlzeile">
           <div>
-            <b>{wer(g)}</b>
+            <b>{wer(geraet)}</b>
             <div className="ui-neben">
-              {[g.ip, g.themen.join(", "), g.verbunden ? "" : "nicht verbunden"].filter(Boolean).join(" · ")}
+              {[geraet.ip, geraet.themen.join(", "), geraet.verbunden ? "" : "nicht verbunden"]
+                .filter(Boolean)
+                .join(" · ")}
             </div>
           </div>
-          <span className={`ui-marke${g.grund === "ok" ? " an" : ""}`}>
-            {g.abgelehnt
+          <span className={`ui-marke${geraet.grund === "ok" ? " an" : ""}`}>
+            {geraet.abgelehnt
               ? "abgewiesen"
-              : g.grund === "ok"
+              : geraet.grund === "ok"
                 ? "angemeldet"
-                : g.grund === "falsch"
+                : geraet.grund === "falsch"
                   ? "falsches Passwort"
                   : "ohne Anmeldung"}
           </span>
         </div>
       ))}
-      {!d.geraete.length && <div className="ui-leer">Seit dem Start von FLUX hat sich kein Gerät verbunden.</div>}
+      {!mqttSchutzStand.geraete.length && (
+        <div className="ui-leer">Seit dem Start von FLUX hat sich kein Gerät verbunden.</div>
+      )}
     </Karte>
   );
 }

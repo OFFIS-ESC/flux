@@ -52,13 +52,13 @@ export interface Co2Config {
 function httpsGetText(url: string, timeoutMs = 15000): Promise<string> {
   return new Promise((resolve, reject) => {
     const req = https.get(url, { timeout: timeoutMs }, (res) => {
-      let b = "";
-      res.on("data", (c) => (b += c));
+      let text = "";
+      res.on("data", (c) => (text += c));
       res.on("end", () => {
         if ((res.statusCode ?? 500) < 400) {
-          resolve(b);
+          resolve(text);
         } else {
-          reject(new Error(`ENTSO-E HTTP ${res.statusCode}: ${b.slice(0, 160)}`));
+          reject(new Error(`ENTSO-E HTTP ${res.statusCode}: ${text.slice(0, 160)}`));
         }
       });
     });
@@ -83,16 +83,16 @@ function berechneIntensitaet(xml: string): number | null {
   // Jede <TimeSeries> hat einen psrType und <Point><quantity>-Werte.
   const serien = xml.split("<TimeSeries>").slice(1);
   const mengeProTyp: Record<string, number> = {};
-  for (const s of serien) {
-    const typMatch = s.match(/<psrType>(B\d{2})<\/psrType>/);
+  for (const serie of serien) {
+    const typMatch = serie.match(/<psrType>(B\d{2})<\/psrType>/);
     if (!typMatch) continue;
     const typ = typMatch[1];
     // "outBiddingZone_Domain" = Verbrauch/Pumpen -> ignorieren, nur Erzeugung zählen.
-    if (/outBiddingZone_Domain/.test(s)) continue;
+    if (/outBiddingZone_Domain/.test(serie)) continue;
     // Letzten quantity-Wert der Serie nehmen (aktuellster Punkt).
-    const q = [...s.matchAll(/<quantity>([\d.]+)<\/quantity>/g)];
-    if (q.length === 0) continue;
-    const letzte = Number(q[q.length - 1][1]);
+    const mengen = [...serie.matchAll(/<quantity>([\d.]+)<\/quantity>/g)];
+    if (mengen.length === 0) continue;
+    const letzte = Number(mengen[mengen.length - 1][1]);
     if (Number.isFinite(letzte)) mengeProTyp[typ] = (mengeProTyp[typ] ?? 0) + letzte;
   }
 
@@ -137,23 +137,23 @@ export async function holeCo2Historie(
     const xml = await httpsGetText(url, 30000);
     const serien = xml.split("<TimeSeries>").slice(1);
     const proStunde = new Map<string, Record<string, number>>();
-    for (const s of serien) {
-      const typMatch = s.match(/<psrType>(B\d{2})<\/psrType>/);
+    for (const serie of serien) {
+      const typMatch = serie.match(/<psrType>(B\d{2})<\/psrType>/);
       if (!typMatch) continue;
-      if (/outBiddingZone_Domain/.test(s)) continue;
+      if (/outBiddingZone_Domain/.test(serie)) continue;
       const typ = typMatch[1];
-      const startMatch = s.match(/<start>([^<]+)<\/start>/);
+      const startMatch = serie.match(/<start>([^<]+)<\/start>/);
       if (!startMatch) continue;
       const start = new Date(startMatch[1]);
-      const resolMatch = s.match(/<resolution>PT(\d+)M<\/resolution>/);
+      const resolMatch = serie.match(/<resolution>PT(\d+)M<\/resolution>/);
       const minuten = resolMatch ? Number(resolMatch[1]) : 60;
-      for (const pt of s.matchAll(/<Point>\s*<position>(\d+)<\/position>\s*<quantity>([\d.]+)<\/quantity>/g)) {
-        const pos = Number(pt[1]);
-        const menge = Number(pt[2]);
+      for (const treffer of serie.matchAll(/<Point>\s*<position>(\d+)<\/position>\s*<quantity>([\d.]+)<\/quantity>/g)) {
+        const pos = Number(treffer[1]);
+        const menge = Number(treffer[2]);
         if (!Number.isFinite(pos) || !Number.isFinite(menge)) continue;
         const zeit = new Date(start.getTime() + (pos - 1) * minuten * 60000);
-        const p = (n: number) => String(n).padStart(2, "0");
-        const key = `${zeit.getFullYear()}-${p(zeit.getMonth() + 1)}-${p(zeit.getDate())}T${p(zeit.getHours())}`;
+        const zweistellig = (n: number) => String(n).padStart(2, "0");
+        const key = `${zeit.getFullYear()}-${zweistellig(zeit.getMonth() + 1)}-${zweistellig(zeit.getDate())}T${zweistellig(zeit.getHours())}`;
         if (!proStunde.has(key)) proStunde.set(key, {});
         const rec = proStunde.get(key)!;
         rec[typ] = (rec[typ] ?? 0) + menge;
@@ -181,23 +181,23 @@ export async function holeCo2Historie(
 function parseTimeSeriesProStunde(xml: string, nurTyp?: Set<string>): Map<string, number> {
   const serien = xml.split("<TimeSeries>").slice(1);
   const proStunde = new Map<string, number>();
-  for (const s of serien) {
-    if (/outBiddingZone_Domain/.test(s)) continue;
-    const typMatch = s.match(/<psrType>(B\d{2})<\/psrType>/);
+  for (const serie of serien) {
+    if (/outBiddingZone_Domain/.test(serie)) continue;
+    const typMatch = serie.match(/<psrType>(B\d{2})<\/psrType>/);
     const typ = typMatch?.[1];
     if (nurTyp && (!typ || !nurTyp.has(typ))) continue;
-    const startMatch = s.match(/<start>([^<]+)<\/start>/);
+    const startMatch = serie.match(/<start>([^<]+)<\/start>/);
     if (!startMatch) continue;
     const start = new Date(startMatch[1]);
-    const resolMatch = s.match(/<resolution>PT(\d+)M<\/resolution>/);
+    const resolMatch = serie.match(/<resolution>PT(\d+)M<\/resolution>/);
     const minuten = resolMatch ? Number(resolMatch[1]) : 60;
-    for (const pt of s.matchAll(/<Point>\s*<position>(\d+)<\/position>\s*<quantity>([\d.]+)<\/quantity>/g)) {
-      const pos = Number(pt[1]);
-      const menge = Number(pt[2]);
+    for (const treffer of serie.matchAll(/<Point>\s*<position>(\d+)<\/position>\s*<quantity>([\d.]+)<\/quantity>/g)) {
+      const pos = Number(treffer[1]);
+      const menge = Number(treffer[2]);
       if (!Number.isFinite(pos) || !Number.isFinite(menge)) continue;
       const zeit = new Date(start.getTime() + (pos - 1) * minuten * 60000);
-      const p = (n: number) => String(n).padStart(2, "0");
-      const key = `${zeit.getFullYear()}-${p(zeit.getMonth() + 1)}-${p(zeit.getDate())}T${p(zeit.getHours())}`;
+      const zweistellig = (n: number) => String(n).padStart(2, "0");
+      const key = `${zeit.getFullYear()}-${zweistellig(zeit.getMonth() + 1)}-${zweistellig(zeit.getDate())}T${zweistellig(zeit.getHours())}`;
       // Bei feinerer Auflösung als 1h mitteln wir implizit über den letzten Wert der
       // Stunde hinweg – für MW-Leistungen ist die Summe je Stunde die Energie; hier
       // genügt der Stundenwert, daher nehmen wir den Durchschnitt über die Punkte.
@@ -227,12 +227,12 @@ export async function holeCo2Prognose(
   if (!cfg.token) return { ok: false, error: "Kein ENTSO-E-Token konfiguriert" };
   if (DEMO) return { ok: true, werte: demoWerte(von, bis) };
   try {
-    const q = (dt: string, pt: string, extra = "") =>
+    const abfrage = (dt: string, pt: string, extra = "") =>
       `${API}?documentType=${dt}&processType=${pt}&in_Domain=${EIC_DE}${extra}&periodStart=${fmtEntsoe(von)}&periodEnd=${fmtEntsoe(bis)}&securityToken=${encodeURIComponent(cfg.token)}`;
     // Parallel abrufen: Wind+Solar-Prognose (A69) und Gesamterzeugungs-Prognose (A71).
     const [xmlWS, xmlGes] = await Promise.all([
-      httpsGetText(q("A69", "A01"), 30000),
-      httpsGetText(q("A71", "A01"), 30000),
+      httpsGetText(abfrage("A69", "A01"), 30000),
+      httpsGetText(abfrage("A71", "A01"), 30000),
     ]);
     const solar = parseTimeSeriesProStunde(xmlWS, SOLAR_TYP);
     const wind = parseTimeSeriesProStunde(xmlWS, WIND_TYP);
@@ -250,13 +250,13 @@ export async function holeCo2Prognose(
       let emRest = 0,
         mengeRest = 0;
 
-      for (const s of serien) {
-        if (/outBiddingZone_Domain/.test(s)) continue;
-        const typMatch = s.match(/<psrType>(B\d{2})<\/psrType>/);
+      for (const serie of serien) {
+        if (/outBiddingZone_Domain/.test(serie)) continue;
+        const typMatch = serie.match(/<psrType>(B\d{2})<\/psrType>/);
         if (!typMatch) continue;
         const typ = typMatch[1];
         if (SOLAR_TYP.has(typ) || WIND_TYP.has(typ)) continue; // Rest = ohne Wind/Solar
-        for (const pt of s.matchAll(/<quantity>([\d.]+)<\/quantity>/g)) {
+        for (const pt of serie.matchAll(/<quantity>([\d.]+)<\/quantity>/g)) {
           const m = Number(pt[1]);
           if (Number.isFinite(m)) {
             emRest += m * (FAKTOR[typ] ?? 400);

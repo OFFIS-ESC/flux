@@ -82,13 +82,13 @@ export function quellenFrisch(): { an: number; frisch: number } {
 
 // Quelle hat geantwortet.
 export function recordSuccess(id: string) {
-  const s = ensureStatus(id);
-  const warOffline = s.offlineLogged;
-  s.lastSuccess = Date.now();
-  s.lastError = null;
-  s.offlineLogged = false;
-  s.unreachableSince = null;
-  s.ausgeschaltet = false;
+  const status = ensureStatus(id);
+  const warOffline = status.offlineLogged;
+  status.lastSuccess = Date.now();
+  status.lastError = null;
+  status.offlineLogged = false;
+  status.unreachableSince = null;
+  status.ausgeschaltet = false;
   // Wiedererreichbar nach gemeldetem Ausfall: einmalige Entwarnung (debug).
   if (warOffline) {
     db.addLog(db.LOG_LEVELS.debug, "poll", `${id}: wieder erreichbar.`);
@@ -132,8 +132,8 @@ export function isStale(id: string): boolean {
 // erfolgreiche Messwert nicht aelter als das Doppelte ihres Poll-Intervalls
 // (mind. 10 s, max. 30 s) ist.
 export function isFreshForControl(id: string): boolean {
-  const ls = sourceStatus[id]?.lastSuccess;
-  if (ls == null) return false; // noch nie erfolgreich gelesen -> nicht regeltauglich
+  const letzterErfolg = sourceStatus[id]?.lastSuccess;
+  if (letzterErfolg == null) return false; // noch nie erfolgreich gelesen -> nicht regeltauglich
   const cfg = sources.find((s) => s.id === id);
   // Aus Home Assistant kommt der letzte Wert auch dann, wenn der Zähler längst schweigt.
   if (cfg && istSystem(cfg.connection) && (systemAlter(cfg) ?? Infinity) > 30_000) return false;
@@ -144,7 +144,7 @@ export function isFreshForControl(id: string): boolean {
   }
   const pollMs = Math.max(2, cfg?.intervalSec ?? 5) * 1000;
   const maxAgeMs = Math.min(30_000, Math.max(10_000, pollMs * 2));
-  return Date.now() - ls <= maxAgeMs;
+  return Date.now() - letzterErfolg <= maxAgeMs;
 }
 
 // Momentanleistung einer Quelle, aber 0 wenn das letzte erfolgreiche Lesen

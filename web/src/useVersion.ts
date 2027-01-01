@@ -124,16 +124,16 @@ async function ladeUpdate(): Promise<void> {
 export function useUpdate(): [UpdateStand | null, (s: UpdateStand) => void] {
   const [, neu] = useState(0);
   useEffect(() => {
-    const h = () => neu((n) => n + 1);
-    hoerer.add(h);
+    const zeichneNeu = () => neu((n) => n + 1);
+    hoerer.add(zeichneNeu);
     if (hoerer.size === 1) {
       void ladeUpdate();
     } else {
-      h();
+      zeichneNeu();
     }
 
     return () => {
-      hoerer.delete(h);
+      hoerer.delete(zeichneNeu);
       if (!hoerer.size) window.clearTimeout(uhr);
     };
   }, []);

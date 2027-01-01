@@ -80,23 +80,23 @@ export async function startWwBoost(zielTemp: number): Promise<{ ok: boolean; err
   const vorWwTemp = boost?.aktiv ? boost.vorWwTemp : istWert("DHW_Target_Temp");
   setzeBoost({ aktiv: true, zielTemp, vorModus, vorWwTemp, startMs: Date.now() });
   // Auf Heizen+Warmwasser schalten, Zieltemperatur setzen, DHW erzwingen.
-  const r = await sendHeishaCommands(wp.url ?? "", true, [
+  const antwort = await sendHeishaCommands(wp.url ?? "", true, [
     { set: "SetOperationMode", value: 4 }, // Heizen + Warmwasser
     { set: "SetDHWTemp", value: zielTemp },
     { set: "SetForceDHW", value: 1 },
   ]);
 
-  for (const erg of r.results) {
+  for (const erg of antwort.results) {
     db.addHeishaLog(wp.id, `[WW-Boost Start] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
   }
-  return r.ok ? { ok: true } : { ok: false, error: r.error };
+  return antwort.ok ? { ok: true } : { ok: false, error: antwort.error };
 }
 
 // Boost beenden: gesicherte Werte zurücksetzen, DHW-Force aus.
 export async function stopWwBoost(grund: string): Promise<void> {
   if (!boost) return;
   const wp = wpQuelle();
-  const b = boost;
+  const neuerBoost = boost;
   setzeBoost(null);
   if (!wp) return;
   // Bei externer Takt-Vermeidung übernimmt eine HeishaMon-interne Rule den
@@ -105,16 +105,16 @@ export async function stopWwBoost(grund: string): Promise<void> {
   // selbst Modus/WW-Soll zurück – sonst würde es der Rule gegensteuern.
   const befehle: Array<{ set: string; value: number }> = [{ set: "SetForceDHW", value: 0 }];
   if (wp.heishaExternerUebergang !== true) {
-    if (b.vorModus != null) befehle.push({ set: "SetOperationMode", value: b.vorModus });
-    if (b.vorWwTemp != null) befehle.push({ set: "SetDHWTemp", value: b.vorWwTemp });
+    if (neuerBoost.vorModus != null) befehle.push({ set: "SetOperationMode", value: neuerBoost.vorModus });
+    if (neuerBoost.vorWwTemp != null) befehle.push({ set: "SetDHWTemp", value: neuerBoost.vorWwTemp });
   }
-  const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, befehle);
+  const antwort = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, befehle);
   const suffix = wp.heishaExternerUebergang === true ? " (Übergang via HeishaMon-Rule)" : "";
-  for (const erg of r.results) {
+  for (const erg of antwort.results) {
     db.addHeishaLog(wp.id, `[WW-Boost Ende/${grund}${suffix}] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
   }
 
-  if (r.ok) {
+  if (antwort.ok) {
     behoben("wp:boostende");
   } else {
     stoerung("wp:boostende", {
@@ -123,7 +123,7 @@ export async function stopWwBoost(grund: string): Promise<void> {
       titel: "Der Warmwasser-Boost ließ sich nicht beenden",
       folge: "Die Wärmepumpe bereitet womöglich dauerhaft Warmwasser und heizt nicht.",
       tun: "Schalte „Warmwasser erzwingen“ unter Wärme, Steuerung von Hand aus und prüfe die Betriebsart.",
-      detail: r.error ?? "Befehl nicht angenommen",
+      detail: antwort.error ?? "Befehl nicht angenommen",
       seite: "wp-steuerung",
     });
   }

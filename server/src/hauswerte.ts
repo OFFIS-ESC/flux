@@ -52,11 +52,12 @@ export const speicherfaehigkeit = (a: Anlage | null): number | null => {
 // Sonne durch die Fenster in diesem Augenblick. Die Wetterstunde nennt den Mittelwert der Stunde davor, also gilt für
 // jetzt die nächste volle Stunde.
 export function sonneJetzt(
-  a: Anlage | null,
+  anlage: Anlage | null,
   jetzt = new Date(),
 ): { watt: number | null; global: number | null; fenster: number; ohneRichtung: number } {
-  const p = (n: number) => String(n).padStart(2, "0");
-  const iso = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}`;
+  const zweistellig = (n: number) => String(n).padStart(2, "0");
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${zweistellig(d.getMonth() + 1)}-${zweistellig(d.getDate())}T${zweistellig(d.getHours())}`;
   const ab = new Date(jetzt.getTime() - 2 * 3600_000);
   const bis = new Date(jetzt.getTime() + 3600_000);
   const global =
@@ -65,7 +66,7 @@ export function sonneJetzt(
       .filter((x) => x.solar != null)
       .at(-1)?.solar ?? null;
 
-  const { fenster, ohneRichtung } = a ? sonnenFenster(a) : { fenster: [], ohneRichtung: 0 };
+  const { fenster, ohneRichtung } = anlage ? sonnenFenster(anlage) : { fenster: [], ohneRichtung: 0 };
   const ort = getPvStandort();
   return {
     global,
@@ -97,22 +98,22 @@ export interface Hauswerte {
 
 // Gerechnete und gemessene Kennwerte des Hauses an einer Stelle, damit alle Seiten dieselben zeigen.
 export function hauswerte(
-  a = ladeAnlage(),
-  v: Pick<HausVerlust, "wk" | "grenze"> | null = gemessenerVerlust(),
+  anlage = ladeAnlage(),
+  verlust: Pick<HausVerlust, "wk" | "grenze"> | null = gemessenerVerlust(),
   tau = getAbkuehlung().tauH,
 ): Hauswerte {
-  const ber = berechneterVerlust(a);
-  const wk = v?.wk ?? ber;
-  const c = tau != null && wk != null ? wk * tau : speicherfaehigkeit(a);
-  const tauH = tau ?? (c != null && wk ? c / wk : null);
+  const ber = berechneterVerlust(anlage);
+  const wattJeKelvin = verlust?.wk ?? ber;
+  const kapazitaet = tau != null && wattJeKelvin != null ? wattJeKelvin * tau : speicherfaehigkeit(anlage);
+  const tauH = tau ?? (kapazitaet != null && wattJeKelvin ? kapazitaet / wattJeKelvin : null);
   return {
-    wk,
-    wkAus: v ? "gemessen" : ber != null ? "berechnet" : null,
+    wk: wattJeKelvin,
+    wkAus: verlust ? "gemessen" : ber != null ? "berechnet" : null,
     wkBerechnet: ber,
-    grenze: v?.grenze ?? null,
+    grenze: verlust?.grenze ?? null,
     tauH,
     tauAus: tau != null ? "gemessen" : tauH != null ? "bauweise" : null,
-    speicherWhK: c,
+    speicherWhK: kapazitaet,
   };
 }
 
@@ -121,17 +122,18 @@ export function hauswerte(
 // davon decken muss, beginnt erst unter der Heizgrenze, den Rest liefern Menschen, Geräte und Sonne. Abkühlphasen
 // erkennt FLUX an den Pausen einer Wärmepumpe. Ohne sie zählte jede Stunde als Pause, deshalb gilt dann die Bauweise.
 export function gebaeudeJetzt(aussen: number | null, jetzt = new Date()) {
-  const a = ladeAnlage();
+  const anlage = ladeAnlage();
   const { mittel: raum, anzahl: raumAnzahl, aus: raumAus } = raumTemperatur();
   const mitWp = db.wpIds().length > 0;
   const ab = mitWp ? getAbkuehlung() : null;
-  const haus = hauswerte(a, undefined, ab?.tauH ?? null);
-  const sonne = sonneJetzt(a, jetzt);
-  const innenErsatz = raum != null ? null : typeof a?.gebaeude.soll === "number" ? a.gebaeude.soll : 20;
-  const dT = aussen != null ? (raum ?? innenErsatz!) - aussen : null;
+  const haus = hauswerte(anlage, undefined, ab?.tauH ?? null);
+  const sonne = sonneJetzt(anlage, jetzt);
+  const innenErsatz = raum != null ? null : typeof anlage?.gebaeude.soll === "number" ? anlage.gebaeude.soll : 20;
+  const temperaturdifferenz = aussen != null ? (raum ?? innenErsatz!) - aussen : null;
   const rund = (x: number | null) => (x == null ? null : Math.round(x));
   const rund1 = (x: number | null) => (x == null ? null : Math.round(x * 10) / 10);
-  const verlustW = haus.wk != null && dT != null ? Math.round(haus.wk * Math.max(0, dT)) : null;
+  const verlustW =
+    haus.wk != null && temperaturdifferenz != null ? Math.round(haus.wk * Math.max(0, temperaturdifferenz)) : null;
   const bedarfW =
     haus.wk != null && haus.grenze != null && aussen != null
       ? Math.min(verlustW ?? Infinity, Math.round(haus.wk * Math.max(0, haus.grenze - aussen)))
@@ -149,7 +151,9 @@ export function gebaeudeJetzt(aussen: number | null, jetzt = new Date()) {
     uaBerechnet: rund(haus.wkBerechnet),
     heizgrenze: rund1(haus.grenze),
     speicherKwh:
-      haus.speicherWhK != null && dT != null ? Math.round((haus.speicherWhK * Math.max(0, dT)) / 100) / 10 : null,
+      haus.speicherWhK != null && temperaturdifferenz != null
+        ? Math.round((haus.speicherWhK * Math.max(0, temperaturdifferenz)) / 100) / 10
+        : null,
     speicherCwhK: rund(haus.speicherWhK),
     zeitkonstanteH: rund1(haus.tauH),
     tauQuelle: haus.tauAus,

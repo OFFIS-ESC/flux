@@ -74,8 +74,8 @@ export function useMessdaten(): Messdaten {
         .catch(() => {});
 
     werte();
-    const t = setInterval(werte, 10_000);
-    return () => clearInterval(t);
+    const wecker = setInterval(werte, 10_000);
+    return () => clearInterval(wecker);
   }, [lade]);
 
   const wert = (b: Belegung) => {
@@ -90,19 +90,19 @@ export function useMessdaten(): Messdaten {
   };
 
   // Immer auf dem gespeicherten Stand arbeiten, nie auf einer alten Kopie dieser Seite.
-  const aendere: Messdaten["aendere"] = async (f) => {
+  const aendere: Messdaten["aendere"] = async (umbau) => {
     try {
-      const r = await fetch("api/sources");
-      const l = await r.json();
-      if (!r.ok || !Array.isArray(l)) throw 0;
-      const n = f(l);
-      if ("fehler" in n) return { ok: false, error: n.fehler };
-      const k = netzKonflikt(n.quellen);
-      if (k) return { ok: false, error: k };
-      const e = await sende("api/sources", { sources: n.quellen });
-      if (!e.ok) return { ok: false, error: e.error };
+      const antwort = await fetch("api/sources");
+      const aktuelle = await antwort.json();
+      if (!antwort.ok || !Array.isArray(aktuelle)) throw 0;
+      const neu = umbau(aktuelle);
+      if ("fehler" in neu) return { ok: false, error: neu.fehler };
+      const konflikt = netzKonflikt(neu.quellen);
+      if (konflikt) return { ok: false, error: konflikt };
+      const ergebnis = await sende("api/sources", { sources: neu.quellen });
+      if (!ergebnis.ok) return { ok: false, error: ergebnis.error };
       await lade();
-      return { ok: true, neu: n.neu };
+      return { ok: true, neu: neu.neu };
     } catch {
       return { ok: false, error: "FLUX ist nicht erreichbar." };
     }
@@ -120,59 +120,64 @@ const gehe = (x: { id: string } | { neu: Quelle; teil: string }) => {
 };
 
 function Zuordnen({
-  a,
-  t,
-  b,
-  d,
-  s,
+  anlage,
+  teil,
+  belegung,
+  daten,
+  stand,
   onZu,
 }: {
-  a: Anlage;
-  t: Teil;
-  b: Belegung;
-  d: Messdaten;
-  s: AnlageStand;
+  anlage: Anlage;
+  teil: Teil;
+  belegung: Belegung;
+  daten: Messdaten;
+  stand: AnlageStand;
   onZu: () => void;
 }) {
   const [ent, setEnt] = useState("");
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState("");
-  const alle = d.quellen!;
-  const st = b.stelle;
-  const haupt = hauptQuelle(t, alle);
+  const alle = daten.quellen!;
+  const stelle = belegung.stelle;
+  const haupt = hauptQuelle(teil, alle);
   const [gewaehlt, setSystem] = useState<SystemArt | null>(null);
   const fest = haupt && istSystem(haupt.connection) ? haupt.connection : null;
-  const system = fest ?? gewaehlt ?? d.ha[0] ?? "homeassistant";
+  const system = fest ?? gewaehlt ?? daten.ha[0] ?? "homeassistant";
   const sensor = useHa(system).d?.entitaeten.find((e) => e.id === ent.trim());
-  const felder = freieFelder(t, st, alle);
-  const strom = st.metric === "power" && haupt ? leistungsQuellen(a, t, alle) : [];
+  const felder = freieFelder(teil, stelle, alle);
+  const strom = stelle.metric === "power" && haupt ? leistungsQuellen(anlage, teil, alle) : [];
   const mitHa =
-    (fest ? d.ha.includes(fest) : d.ha.length > 0) &&
+    (fest ? daten.ha.includes(fest) : daten.ha.length > 0) &&
     (!haupt
-      ? !!quelleFuer(t)
-      : !!fest || st.metric === "power" || st.metric === "energyTotal" || kannErgaenzen(haupt, st));
+      ? !!quelleFuer(teil)
+      : !!fest || stelle.metric === "power" || stelle.metric === "energyTotal" || kannErgaenzen(haupt, stelle));
 
-  const ergaenzt = !!haupt && b.quelle?.id === haupt.id && !fest && !!b.feld && !!haupt.haZusatz?.includes(b.feld);
+  const ergaenzt =
+    !!haupt &&
+    belegung.quelle?.id === haupt.id &&
+    !fest &&
+    !!belegung.feld &&
+    !!haupt.haZusatz?.includes(belegung.feld);
   const nimm = async (w: Wahl) => {
     setBusy(true);
     setFehler("");
-    const r = await d.aendere((l) => ordneZu(l, t, st, w));
+    const r = await daten.aendere((l) => ordneZu(l, teil, stelle, w));
     setBusy(false);
     if (!r.ok) return setFehler(r.error ?? "Das hat nicht geklappt.");
-    if (r.neu && !haupt) s.setze((x) => verknuepfe(x, t.id, r.neu!));
+    if (r.neu && !haupt) stand.setze((x) => verknuepfe(x, teil.id, r.neu!));
     onZu();
   };
 
-  const passt = (e: Entitaet) => {
-    if (st.typ === "bool") return /^(on|off)$/.test(e.wert);
-    if (st.typ === "string") return !e.einheit;
+  const passt = (entitaet: Entitaet) => {
+    if (stelle.typ === "bool") return /^(on|off)$/.test(entitaet.wert);
+    if (stelle.typ === "string") return !entitaet.einheit;
     return (
-      (!st.einheit && !st.auch) ||
+      (!stelle.einheit && !stelle.auch) ||
       [
-        st.einheit,
-        ...(st.auch ?? []),
-        ...(st.einheit === "W" ? ["kW"] : st.einheit === "kWh" ? ["Wh", "MWh"] : []),
-      ].includes(e.einheit)
+        stelle.einheit,
+        ...(stelle.auch ?? []),
+        ...(stelle.einheit === "W" ? ["kW"] : stelle.einheit === "kWh" ? ["Wh", "MWh"] : []),
+      ].includes(entitaet.einheit)
     );
   };
 
@@ -182,7 +187,7 @@ function Zuordnen({
       {(felder.length > 0 || strom.length > 0) && (
         <select
           className="ui-auswahl"
-          aria-label={`${st.l} kommt von`}
+          aria-label={`${stelle.l} kommt von`}
           value=""
           disabled={busy}
           onChange={(e) => {
@@ -205,7 +210,7 @@ function Zuordnen({
       )}
       {mitHa && (
         <>
-          {!fest && d.ha.length > 1 && (
+          {!fest && daten.ha.length > 1 && (
             <select
               className="ui-auswahl"
               aria-label="Aus welchem System?"
@@ -215,7 +220,7 @@ function Zuordnen({
                 setEnt("");
               }}
             >
-              {d.ha.map((x) => (
+              {daten.ha.map((x) => (
                 <option key={x} value={x}>
                   {SYSTEMNAME[x]}
                 </option>
@@ -248,7 +253,7 @@ function Zuordnen({
           disabled={busy}
           onClick={async () => {
             setBusy(true);
-            const r = await d.aendere((l) => loeseZusatz(l, haupt.id, st));
+            const r = await daten.aendere((l) => loeseZusatz(l, haupt.id, stelle));
             setBusy(false);
             if (r.ok) {
               onZu();
@@ -257,7 +262,7 @@ function Zuordnen({
             }
           }}
         >
-          Nicht mehr aus {SYSTEMNAME[b.feld!.system ?? "homeassistant"]}
+          Nicht mehr aus {SYSTEMNAME[belegung.feld!.system ?? "homeassistant"]}
         </button>
       )}
       {haupt && (
@@ -282,34 +287,34 @@ interface Fuehler {
 }
 
 // Thermostate und Fühler einem Raum zuordnen.
-export function RaumFuehler({ t, s }: { t: Teil; s: AnlageStand }) {
-  const [l, setL] = useState<Fuehler[] | null>(null);
+export function RaumFuehler({ teil, stand }: { teil: Teil; stand: AnlageStand }) {
+  const [verfuegbare, setVerfuegbare] = useState<Fuehler[] | null>(null);
   useEffect(() => {
     fetch("api/anlage/fuehler")
       .then((r) => r.json())
-      .then((j) => setL(j.geraete ?? []))
-      .catch(() => setL([]));
+      .then((j) => setVerfuegbare(j.geraete ?? []))
+      .catch(() => setVerfuegbare([]));
   }, []);
 
-  const da = t.fuehler ?? [];
-  const setze = (fuehler: string[]) => s.setze((x) => aendere(x, t.id, { fuehler }));
+  const fuehlerliste = teil.fuehler ?? [];
+  const setze = (fuehler: string[]) => stand.setze((x) => aendere(x, teil.id, { fuehler }));
   const name = (f: Fuehler) =>
     `${f.name}${f.raum && f.raum !== f.name ? `, ${f.raum}` : ""}${f.ist != null ? ` (${text(f.ist, "°C")})` : ""}`;
 
   return (
-    <Abschnitt titel="Thermostate und Fühler" zusatz={da.length ? String(da.length) : "keine"}>
-      {da.map((id) => {
-        const f = l?.find((x) => x.id === id);
+    <Abschnitt titel="Thermostate und Fühler" zusatz={fuehlerliste.length ? String(fuehlerliste.length) : "keine"}>
+      {fuehlerliste.map((id) => {
+        const fuehler = verfuegbare?.find((x) => x.id === id);
         return (
           <div key={id} className="ui-wahlzeile">
-            <span>{f ? name(f) : l ? "Gerät nicht gefunden" : "…"}</span>
-            <button type="button" className="ui-btn" onClick={() => setze(da.filter((x) => x !== id))}>
+            <span>{fuehler ? name(fuehler) : verfuegbare ? "Gerät nicht gefunden" : "…"}</span>
+            <button type="button" className="ui-btn" onClick={() => setze(fuehlerliste.filter((x) => x !== id))}>
               Entfernen
             </button>
           </div>
         );
       })}
-      {l && !l.length ? (
+      {verfuegbare && !verfuegbare.length ? (
         <p className="ui-neben">
           Es gibt noch keine Geräte, die eine Raumtemperatur melden. Lege zum Beispiel eine Zentrale unter{" "}
           <a href="#/quellen">Quellen</a> an.
@@ -317,13 +322,13 @@ export function RaumFuehler({ t, s }: { t: Teil; s: AnlageStand }) {
       ) : (
         <select
           className="ui-auswahl ui-abstand"
-          aria-label={`Gerät für ${t.name}`}
+          aria-label={`Gerät für ${teil.name}`}
           value=""
-          onChange={(e) => e.target.value && setze([...da, e.target.value])}
+          onChange={(e) => e.target.value && setze([...fuehlerliste, e.target.value])}
         >
           <option value="">Gerät zuordnen …</option>
-          {(l ?? [])
-            .filter((f) => !da.includes(f.id))
+          {(verfuegbare ?? [])
+            .filter((f) => !fuehlerliste.includes(f.id))
             .map((f) => (
               <option key={f.id} value={f.id}>
                 {name(f)}
@@ -336,25 +341,36 @@ export function RaumFuehler({ t, s }: { t: Teil; s: AnlageStand }) {
 }
 
 // Welche Messwerte hat dieser Baustein, und woher kommen sie?
-export function Messwerte(p: { a: Anlage; t: Teil; d: Messdaten; s: AnlageStand }) {
-  return p.t.art === "raum" ? <RaumFuehler t={p.t} s={p.s} /> : <Geraetewerte {...p} />;
+export function Messwerte(angaben: { anlage: Anlage; teil: Teil; daten: Messdaten; stand: AnlageStand }) {
+  const { teil, stand } = angaben;
+  return teil.art === "raum" ? <RaumFuehler teil={teil} stand={stand} /> : <Geraetewerte {...angaben} />;
 }
 
-function Geraetewerte({ a, t, d, s }: { a: Anlage; t: Teil; d: Messdaten; s: AnlageStand }) {
+function Geraetewerte({
+  anlage,
+  teil,
+  daten,
+  stand,
+}: {
+  anlage: Anlage;
+  teil: Teil;
+  daten: Messdaten;
+  stand: AnlageStand;
+}) {
   const [auf, setAuf] = useState<string | null>(null);
-  if (!d.quellen) return null;
-  const l = belegung(t, d.quellen);
-  const haupt = hauptQuelle(t, d.quellen);
-  const frei = freieVerbindungen(a, t, d.quellen);
-  const vorlage = quelleFuer(t);
-  if (!l.length) return null;
+  if (!daten.quellen) return null;
+  const belegungen = belegung(teil, daten.quellen);
+  const haupt = hauptQuelle(teil, daten.quellen);
+  const frei = freieVerbindungen(anlage, teil, daten.quellen);
+  const vorlage = quelleFuer(teil);
+  if (!belegungen.length) return null;
   return (
     <div className="an-messwerte">
       <h4 className="ui-zwischentitel">Messwerte</h4>
       {!haupt && (
         <>
           <p className="ui-neben">
-            {t.status === "geplant"
+            {teil.status === "geplant"
               ? "Geplante Geräte brauchen noch keine Messwerte."
               : "Dieses Gerät hat noch keine Quelle."}
           </p>
@@ -366,7 +382,7 @@ function Geraetewerte({ a, t, d, s }: { a: Anlage; t: Teil; d: Messdaten; s: Anl
                 value=""
                 onChange={(e) => {
                   const id = e.target.value;
-                  if (id) s.setze((x) => verknuepfe(x, t.id, id));
+                  if (id) stand.setze((x) => verknuepfe(x, teil.id, id));
                 }}
               >
                 <option value="">Vorhandene Quelle wählen …</option>
@@ -378,7 +394,7 @@ function Geraetewerte({ a, t, d, s }: { a: Anlage; t: Teil; d: Messdaten; s: Anl
               </select>
             )}
             {vorlage && (
-              <button type="button" className="ui-btn haupt" onClick={() => gehe({ neu: vorlage, teil: t.id })}>
+              <button type="button" className="ui-btn haupt" onClick={() => gehe({ neu: vorlage, teil: teil.id })}>
                 Neue Quelle anlegen
               </button>
             )}
@@ -386,46 +402,59 @@ function Geraetewerte({ a, t, d, s }: { a: Anlage; t: Teil; d: Messdaten; s: Anl
           </div>
         </>
       )}
-      {(haupt || (d.ha.length > 0 && vorlage)) &&
-        l.map((b) => (
-          <div key={b.stelle.k} className="an-stelle">
+      {(haupt || (daten.ha.length > 0 && vorlage)) &&
+        belegungen.map((belegung) => (
+          <div key={belegung.stelle.k} className="an-stelle">
             <div className="an-stelle-kopf">
               <div>
-                <b>{b.stelle.l}</b>
+                <b>{belegung.stelle.l}</b>
                 <div className="ui-neben">
-                  {b.art === "offen" ? (
-                    (b.stelle.wichtig && b.stelle.ohne) ||
-                    (b.stelle.fuer ? `für ${b.stelle.fuer}` : "").replace(/^für nur/, "nur")
+                  {belegung.art === "offen" ? (
+                    (belegung.stelle.wichtig && belegung.stelle.ohne) ||
+                    (belegung.stelle.fuer ? `für ${belegung.stelle.fuer}` : "").replace(/^für nur/, "nur")
                   ) : (
                     <>
-                      {b.text ? `${b.text}, ` : ""}
-                      <button type="button" className="an-link" onClick={() => gehe({ id: b.quelle!.id })}>
-                        {b.quelle!.label}
+                      {belegung.text ? `${belegung.text}, ` : ""}
+                      <button type="button" className="an-link" onClick={() => gehe({ id: belegung.quelle!.id })}>
+                        {belegung.quelle!.label}
                       </button>
                     </>
                   )}
                 </div>
               </div>
               <div className="ui-reihe">
-                <span className={b.art === "offen" ? (b.stelle.wichtig ? "ui-schlecht" : "ui-neben") : "an-wert"}>
-                  {b.art === "offen"
-                    ? b.stelle.wichtig
+                <span
+                  className={
+                    belegung.art === "offen" ? (belegung.stelle.wichtig ? "ui-schlecht" : "ui-neben") : "an-wert"
+                  }
+                >
+                  {belegung.art === "offen"
+                    ? belegung.stelle.wichtig
                       ? "fehlt"
                       : "offen"
-                    : d.wert(b) || (b.art === "geschaetzt" ? "geschätzt" : "vorhanden")}
+                    : daten.wert(belegung) || (belegung.art === "geschaetzt" ? "geschätzt" : "vorhanden")}
                 </span>
                 <button
                   type="button"
                   className="ui-btn"
-                  aria-expanded={auf === b.stelle.k}
-                  aria-label={`${b.stelle.l} ${b.art === "offen" ? "zuordnen" : "ändern"}`}
-                  onClick={() => setAuf(auf === b.stelle.k ? null : b.stelle.k)}
+                  aria-expanded={auf === belegung.stelle.k}
+                  aria-label={`${belegung.stelle.l} ${belegung.art === "offen" ? "zuordnen" : "ändern"}`}
+                  onClick={() => setAuf(auf === belegung.stelle.k ? null : belegung.stelle.k)}
                 >
-                  {b.art === "offen" ? "Zuordnen" : "Ändern"}
+                  {belegung.art === "offen" ? "Zuordnen" : "Ändern"}
                 </button>
               </div>
             </div>
-            {auf === b.stelle.k && <Zuordnen a={a} t={t} b={b} d={d} s={s} onZu={() => setAuf(null)} />}
+            {auf === belegung.stelle.k && (
+              <Zuordnen
+                anlage={anlage}
+                teil={teil}
+                belegung={belegung}
+                daten={daten}
+                stand={stand}
+                onZu={() => setAuf(null)}
+              />
+            )}
           </div>
         ))}
     </div>
@@ -446,28 +475,28 @@ export const messText = (t: Teil, d: Messdaten): string =>
 
 // Messwerte, die im ganzen Haus noch fehlen.
 export function FehlendeWerte({
-  a,
-  d,
+  anlage,
+  daten,
   onWahl,
   wenn,
 }: {
-  a: Anlage;
-  d: Messdaten;
+  anlage: Anlage;
+  daten: Messdaten;
   onWahl: (id: string) => void;
   wenn?: (teil?: string) => boolean;
 }) {
-  if (!d.quellen?.length) return null;
-  const l = fehlendeWerte(a, d.quellen).filter((x) => !wenn || wenn(x.teil.id));
-  const je = new Map<string, { t: Teil; s: Stelle[] }>();
-  for (const x of l) je.set(x.teil.id, { t: x.teil, s: [...(je.get(x.teil.id)?.s ?? []), x.stelle] });
-  if (!l.length) return null;
+  if (!daten.quellen?.length) return null;
+  const luecken = fehlendeWerte(anlage, daten.quellen).filter((x) => !wenn || wenn(x.teil.id));
+  const jeTeil = new Map<string, { t: Teil; s: Stelle[] }>();
+  for (const x of luecken) jeTeil.set(x.teil.id, { t: x.teil, s: [...(jeTeil.get(x.teil.id)?.s ?? []), x.stelle] });
+  if (!luecken.length) return null;
   return (
     <Karte
       titel="Fehlende Messwerte"
-      zusatz={String(l.length)}
+      zusatz={String(luecken.length)}
       info={<p>Ohne diese Werte bleiben Auswertungen lückenhaft. Geräte, die du nicht messen kannst, stören nicht.</p>}
     >
-      {[...je.values()].map(({ t, s }) => (
+      {[...jeTeil.values()].map(({ t, s }) => (
         <div key={t.id} className="an-befund">
           <div>
             <b>{t.name}:</b> {s.map((x) => x.l).join(", ")}

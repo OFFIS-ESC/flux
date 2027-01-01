@@ -5,7 +5,7 @@
 
 import { Fehlerhinweis } from "./ui/Fehlerhinweis";
 import { useCallback, useEffect, useState } from "react";
-import { messwertText, nf } from "./chartUtils";
+import { messwertText, zahlText } from "./chartUtils";
 import { effectiveIcon } from "./iconDefaults";
 import { StoerungsKarte } from "./Stoerungen";
 import { StatusHaus } from "./StatusHaus";
@@ -33,37 +33,37 @@ const GUT = "#3d9142",
   NEUTRAL = "#a9b6ae";
 
 // Senke, die Messwerte per MQTT sendet, etwa für ein Display
-function Datensenke({ s }: { s: SinkStatus }) {
-  const d = s.daten;
-  const werte = d?.topics.flatMap((t) => t.werte) ?? [];
+function Datensenke({ senke }: { senke: SinkStatus }) {
+  const daten = senke.daten;
+  const werte = daten?.topics.flatMap((t) => t.werte) ?? [];
   const fehlt = werte.some((w) => w.wert == null);
   const text = (w: { wert: number | null; einheit: string }) =>
-    w.wert == null ? "kein Wert" : `${nf(w.wert, w.einheit === "W" ? 0 : 1)} ${w.einheit}`;
+    w.wert == null ? "kein Wert" : `${zahlText(w.wert, w.einheit === "W" ? 0 : 1)} ${w.einheit}`;
   let stoerung: string | undefined;
-  if (d && werte.length === 0) stoerung = "kein Wert ausgewählt";
-  else if (d && fehlt) stoerung = "Messwert fehlt";
-  else if (d && !d.verbunden) stoerung = "MQTT-Broker nicht verbunden";
+  if (daten && werte.length === 0) stoerung = "kein Wert ausgewählt";
+  else if (daten && fehlt) stoerung = "Messwert fehlt";
+  else if (daten && !daten.verbunden) stoerung = "MQTT-Broker nicht verbunden";
 
   return (
     <Klappzeile
-      punkt={!s.enabled || !d ? NEUTRAL : stoerung ? FEHLER : GUT}
-      name={s.name}
-      ruht={!s.enabled}
-      neben={s.enabled ? (stoerung ?? "Daten per MQTT") : "inaktiv"}
-      wert={!s.enabled || !werte.length ? undefined : werte.length === 1 ? text(werte[0]) : `${werte.length} Werte`}
+      punkt={!senke.enabled || !daten ? NEUTRAL : stoerung ? FEHLER : GUT}
+      name={senke.name}
+      ruht={!senke.enabled}
+      neben={senke.enabled ? (stoerung ?? "Daten per MQTT") : "inaktiv"}
+      wert={!senke.enabled || !werte.length ? undefined : werte.length === 1 ? text(werte[0]) : `${werte.length} Werte`}
     >
-      {d?.topics.map((t) => (
+      {daten?.topics.map((topic) => (
         <Werteliste
-          key={t.topic}
+          key={topic.topic}
           zeilen={[
-            ...t.werte.map((w): [string, string] => [w.name, text(w)]),
-            ["Topic", t.topic],
+            ...topic.werte.map((w): [string, string] => [w.name, text(w)]),
+            ["Topic", topic.topic],
             [
               "Zuletzt gesendet",
-              !d.verbunden && t.gesendet
+              !daten.verbunden && topic.gesendet
                 ? "wartet auf Verbindung"
-                : t.gesendet
-                  ? `${new Date(t.gesendet).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`
+                : topic.gesendet
+                  ? `${new Date(topic.gesendet).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`
                   : "seit dem Start noch nicht",
             ],
           ]}
@@ -106,61 +106,63 @@ const fmt = (v: number | boolean | string, e = "") =>
 const gestoert = (s: SourceStatus) =>
   s.enabled && s.ausgeschaltet !== true && (s.lastSuccess == null || Date.now() - s.lastSuccess > s.intervalSec * 4000);
 
-function Quellzeile({ s, melde }: { s: SourceStatus; melde: (m: Rueckmeldung) => void }) {
+function Quellzeile({ quelle, melde }: { quelle: SourceStatus; melde: (m: Rueckmeldung) => void }) {
   const [ziel, setZiel] = useState<{ on: boolean; t: number } | null>(null); // geschaltet, noch nicht zurückgemeldet
-  const st = s.switchState ?? null;
-  const wartet = ziel && Date.now() - ziel.t < 8000 && st !== ziel.on ? ziel.on : null;
-  const schlecht = gestoert(s);
-  const icon = effectiveIcon({ icon: s.icon, deviceType: s.deviceType, role: s.role });
-  const haupt = s.values[0];
+  const schaltzustand = quelle.switchState ?? null;
+  const wartet = ziel && Date.now() - ziel.t < 8000 && schaltzustand !== ziel.on ? ziel.on : null;
+  const schlecht = gestoert(quelle);
+  const icon = effectiveIcon({ icon: quelle.icon, deviceType: quelle.deviceType, role: quelle.role });
+  const haupt = quelle.values[0];
   const schalte = async (on: boolean) => {
     setZiel({ on, t: Date.now() });
-    const r = await sende("api/switch/test", { sourceId: s.switchVia ?? s.key, on });
+    const r = await sende("api/switch/test", { sourceId: quelle.switchVia ?? quelle.key, on });
     if (!r.ok) {
       setZiel(null);
-      melde({ ok: false, text: `${s.label} wurde nicht geschaltet: ${r.error}` });
+      melde({ ok: false, text: `${quelle.label} wurde nicht geschaltet: ${r.error}` });
     }
   };
 
   return (
     <Klappzeile
-      punkt={!s.enabled || s.ausgeschaltet ? NEUTRAL : schlecht ? FEHLER : GUT}
+      punkt={!quelle.enabled || quelle.ausgeschaltet ? NEUTRAL : schlecht ? FEHLER : GUT}
       icon={icon || undefined}
-      name={s.label}
-      ruht={!s.enabled}
+      name={quelle.label}
+      ruht={!quelle.enabled}
       neben={
-        !s.enabled
+        !quelle.enabled
           ? "deaktiviert"
-          : s.ausgeschaltet
+          : quelle.ausgeschaltet
             ? "ausgeschaltet"
             : schlecht
-              ? s.lastSuccess
-                ? `zuletzt gelesen ${vor(s.lastSuccess)}`
+              ? quelle.lastSuccess
+                ? `zuletzt gelesen ${vor(quelle.lastSuccess)}`
                 : "noch nie gelesen"
               : undefined
       }
       wert={
-        s.enabled && !schlecht && !s.ausgeschaltet && haupt && !HAUS.includes(s.role)
+        quelle.enabled && !schlecht && !quelle.ausgeschaltet && haupt && !HAUS.includes(quelle.role)
           ? fmt(haupt.value, haupt.unit)
           : undefined
       }
       rechts={
-        s.switchable ? <Schalter an={wartet ?? st} label={`${s.label} schalten`} onChange={schalte} /> : undefined
+        quelle.switchable ? (
+          <Schalter an={wartet ?? schaltzustand} label={`${quelle.label} schalten`} onChange={schalte} />
+        ) : undefined
       }
     >
-      {s.lastError && s.enabled && <Fehlerhinweis f={s.fehler ?? { text: s.lastError }} />}
+      {quelle.lastError && quelle.enabled && <Fehlerhinweis erklaerung={quelle.fehler ?? { text: quelle.lastError }} />}
       <Werteliste
         zeilen={[
-          ...(HAUS.includes(s.role)
+          ...(HAUS.includes(quelle.role)
             ? [["Einzelwerte", "siehe Haus"] as [string, string]]
-            : s.values.map((v): [string, string] => [v.label, fmt(v.value, v.unit)])),
-          ["Zuletzt gelesen", vor(s.lastSuccess)],
-          ["Abfrage", `alle ${s.intervalSec} s`],
+            : quelle.values.map((v): [string, string] => [v.label, fmt(v.value, v.unit)])),
+          ["Zuletzt gelesen", vor(quelle.lastSuccess)],
+          ["Abfrage", `alle ${quelle.intervalSec} s`],
         ]}
       />
-      {/^https?:/.test(s.url) && (
+      {/^https?:/.test(quelle.url) && (
         <div className="ui-weblinks">
-          <a href={s.url} target="_blank" rel="noreferrer">
+          <a href={quelle.url} target="_blank" rel="noreferrer">
             Adresse der Abfrage öffnen
           </a>
         </div>
@@ -190,58 +192,59 @@ function Dienste() {
     };
 
     lade();
-    const t = setInterval(lade, 30000);
-    return () => clearInterval(t);
+    const wecker = setInterval(lade, 30000);
+    return () => clearInterval(wecker);
   }, []);
 
   if (!auto.length && !sprit.length && !co2?.tokenGesetzt) return null;
   const min = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`);
   return (
     <Karte titel="Dienste">
-      {auto.map((d) => (
+      {auto.map((fahrzeug) => (
         <Klappzeile
-          key={d.sourceId}
-          punkt={d.ok ? GUT : FEHLER}
-          name={d.label}
+          key={fahrzeug.sourceId}
+          punkt={fahrzeug.ok ? GUT : FEHLER}
+          name={fahrzeug.label}
           neben={
-            d.ok
-              ? d.charging
+            fahrzeug.ok
+              ? fahrzeug.charging
                 ? "lädt"
-                : d.pluggedIn
+                : fahrzeug.pluggedIn
                   ? "verbunden"
                   : "nicht verbunden"
-              : (d.error ?? "nicht erreichbar")
+              : (fahrzeug.error ?? "nicht erreichbar")
           }
-          wert={d.ok && d.soc != null ? `${nf(d.soc, 0)} %` : undefined}
+          wert={fahrzeug.ok && fahrzeug.soc != null ? `${zahlText(fahrzeug.soc, 0)} %` : undefined}
         >
-          {d.ok ? (
+          {fahrzeug.ok ? (
             <Werteliste
               zeilen={[
-                d.rangeKm != null && ["Reichweite", `${nf(d.rangeKm, 0)} km`],
-                d.charging && d.timeToFullMin != null && ["Voll in", min(d.timeToFullMin)],
-                d.odometerKm != null && ["Kilometerstand", `${nf(d.odometerKm, 0)} km`],
-                d.innenTemp != null && ["Innentemperatur", `${nf(d.innenTemp, 1)} °C`],
-                d.doorsLocked != null && ["Türen", d.doorsLocked ? "verriegelt" : "nicht verriegelt"],
-                d.lat != null && d.lon != null && ["Position", `${nf(d.lat, 4)}, ${nf(d.lon, 4)}`],
+                fahrzeug.rangeKm != null && ["Reichweite", `${zahlText(fahrzeug.rangeKm, 0)} km`],
+                fahrzeug.charging && fahrzeug.timeToFullMin != null && ["Voll in", min(fahrzeug.timeToFullMin)],
+                fahrzeug.odometerKm != null && ["Kilometerstand", `${zahlText(fahrzeug.odometerKm, 0)} km`],
+                fahrzeug.innenTemp != null && ["Innentemperatur", `${zahlText(fahrzeug.innenTemp, 1)} °C`],
+                fahrzeug.doorsLocked != null && ["Türen", fahrzeug.doorsLocked ? "verriegelt" : "nicht verriegelt"],
+                fahrzeug.lat != null &&
+                  fahrzeug.lon != null && ["Position", `${zahlText(fahrzeug.lat, 4)}, ${zahlText(fahrzeug.lon, 4)}`],
               ]}
             />
           ) : undefined}
         </Klappzeile>
       ))}
-      {sprit.map((d) => (
+      {sprit.map((tankstelle) => (
         <Klappzeile
-          key={d.sourceId}
-          punkt={d.ok ? GUT : FEHLER}
-          name={d.stationName || d.label}
-          neben={d.ok ? undefined : (d.error ?? "nicht erreichbar")}
-          wert={d.ok && d.e10 != null ? `E10 ${nf(d.e10, 3)} €` : undefined}
+          key={tankstelle.sourceId}
+          punkt={tankstelle.ok ? GUT : FEHLER}
+          name={tankstelle.stationName || tankstelle.label}
+          neben={tankstelle.ok ? undefined : (tankstelle.error ?? "nicht erreichbar")}
+          wert={tankstelle.ok && tankstelle.e10 != null ? `E10 ${zahlText(tankstelle.e10, 3)} €` : undefined}
         >
-          {d.ok ? (
+          {tankstelle.ok ? (
             <Werteliste
               zeilen={[
-                d.e5 != null && ["Super E5", `${nf(d.e5, 3)} €`],
-                d.e10 != null && ["Super E10", `${nf(d.e10, 3)} €`],
-                d.diesel != null && ["Diesel", `${nf(d.diesel, 3)} €`],
+                tankstelle.e5 != null && ["Super E5", `${zahlText(tankstelle.e5, 3)} €`],
+                tankstelle.e10 != null && ["Super E10", `${zahlText(tankstelle.e10, 3)} €`],
+                tankstelle.diesel != null && ["Diesel", `${zahlText(tankstelle.diesel, 3)} €`],
               ]}
             />
           ) : undefined}
@@ -252,7 +255,7 @@ function Dienste() {
           punkt={co2.aktuelleIntensitaet != null ? GUT : FEHLER}
           name="CO₂ im Netzstrom"
           neben={co2.aktuelleIntensitaet != null ? undefined : "gerade kein aktueller Wert"}
-          wert={co2.aktuelleIntensitaet != null ? `${nf(co2.aktuelleIntensitaet, 0)} g/kWh` : undefined}
+          wert={co2.aktuelleIntensitaet != null ? `${zahlText(co2.aktuelleIntensitaet, 0)} g/kWh` : undefined}
         >
           <Werteliste
             zeilen={[
@@ -295,7 +298,7 @@ function Quellen({ state, melde }: { state: FullState; melde: (m: Rueckmeldung) 
       {schlecht.length > 0 && (
         <Karte titel="Quellen ohne Werte">
           {schlecht.map((s) => (
-            <Quellzeile key={s.key} s={s} melde={melde} />
+            <Quellzeile key={s.key} quelle={s} melde={melde} />
           ))}
         </Karte>
       )}
@@ -305,7 +308,7 @@ function Quellen({ state, melde }: { state: FullState; melde: (m: Rueckmeldung) 
           return l.length === 0 ? null : (
             <Karte key={g.titel} titel={g.titel}>
               {l.map((s) => (
-                <Quellzeile key={s.key} s={s} melde={melde} />
+                <Quellzeile key={s.key} quelle={s} melde={melde} />
               ))}
             </Karte>
           );
@@ -321,23 +324,23 @@ function Quellen({ state, melde }: { state: FullState; melde: (m: Rueckmeldung) 
               </p>
             }
           >
-            {state.sinks.map((s) =>
-              s.sinkRole === "extHems" ? (
-                <Datensenke key={s.id} s={s} />
+            {state.sinks.map((senke) =>
+              senke.sinkRole === "extHems" ? (
+                <Datensenke key={senke.id} senke={senke} />
               ) : (
                 <Klappzeile
-                  key={s.id}
-                  punkt={s.enabled ? GUT : NEUTRAL}
-                  name={s.name}
-                  ruht={!s.enabled}
-                  neben={s.enabled ? undefined : "inaktiv"}
-                  wert={s.enabled ? `${nf(s.outputPowerW, 0)} W` : undefined}
+                  key={senke.id}
+                  punkt={senke.enabled ? GUT : NEUTRAL}
+                  name={senke.name}
+                  ruht={!senke.enabled}
+                  neben={senke.enabled ? undefined : "inaktiv"}
+                  wert={senke.enabled ? `${zahlText(senke.outputPowerW, 0)} W` : undefined}
                 >
                   <Werteliste
                     zeilen={[
-                      ["Grundlage", s.baseSourceLabel],
-                      ["Eigener Netzbezug", `${nf(s.eigenBezugW, 0)} W`],
-                      ["Bezug der Abnehmer", `${nf(s.abnehmerBezugW, 0)} W`],
+                      ["Grundlage", senke.baseSourceLabel],
+                      ["Eigener Netzbezug", `${zahlText(senke.eigenBezugW, 0)} W`],
+                      ["Bezug der Abnehmer", `${zahlText(senke.abnehmerBezugW, 0)} W`],
                     ]}
                   />
                 </Klappzeile>
@@ -371,7 +374,7 @@ const huebsch = (p: string) => {
 };
 
 function Mqtt() {
-  const [st, setSt] = useState<{
+  const [brokerstand, setBrokerstand] = useState<{
     laeuft: boolean;
     an?: boolean;
     app?: boolean;
@@ -387,7 +390,7 @@ function Mqtt() {
       fetch("api/mqtt/status")
         .then((r) => r.json())
         .then((j) => {
-          if (j.ok) setSt(j);
+          if (j.ok) setBrokerstand(j);
         })
         .catch(() => {});
 
@@ -400,11 +403,11 @@ function Mqtt() {
     };
 
     lade();
-    const t = setInterval(lade, 5000);
-    return () => clearInterval(t);
+    const wecker = setInterval(lade, 5000);
+    return () => clearInterval(wecker);
   }, []);
 
-  if (!st) {
+  if (!brokerstand) {
     return (
       <Karte>
         <div className="ui-leer">Wird geladen …</div>
@@ -412,28 +415,30 @@ function Mqtt() {
     );
   }
 
-  const q = suche.trim().toLowerCase();
-  const l = q ? topics.filter((t) => t.topic.toLowerCase().includes(q)) : topics;
+  const suchtext = suche.trim().toLowerCase();
+  const treffer = suchtext ? topics.filter((t) => t.topic.toLowerCase().includes(suchtext)) : topics;
   return (
     <>
-      {st.an === false && (
+      {brokerstand.an === false && (
         <Hinweisbox>
           Der MQTT-Broker von FLUX ist ausgeschaltet.{" "}
-          {st.app
+          {brokerstand.app
             ? "Geräte können den „Mosquitto broker“ von Home Assistant verwenden, das wählst du bei der Quelle."
             : "Zum Einschalten FLUX_MQTT_PORT entfernen oder einen Port angeben."}
         </Hinweisbox>
       )}
-      {!st.laeuft && st.an !== false && (
-        <Hinweisbox art="fehler">Der MQTT-Broker läuft nicht{st.fehler ? `: ${st.fehler}` : "."}</Hinweisbox>
+      {!brokerstand.laeuft && brokerstand.an !== false && (
+        <Hinweisbox art="fehler">
+          Der MQTT-Broker läuft nicht{brokerstand.fehler ? `: ${brokerstand.fehler}` : "."}
+        </Hinweisbox>
       )}
       <Kennzahlen>
         <Kennzahl
           label="Broker"
-          wert={st.laeuft ? "läuft" : "aus"}
-          neben={st.an === false ? undefined : `Port ${st.port}`}
+          wert={brokerstand.laeuft ? "läuft" : "aus"}
+          neben={brokerstand.an === false ? undefined : `Port ${brokerstand.port}`}
         />
-        <Kennzahl label="Verbundene Geräte" wert={st.clients != null ? String(st.clients) : "–"} />
+        <Kennzahl label="Verbundene Geräte" wert={brokerstand.clients != null ? String(brokerstand.clients) : "–"} />
         <Kennzahl label="Topics" wert={String(topics.length)} />
         <Kennzahl label="Letzte Nachricht" wert={topics.length ? vor(Math.max(...topics.map((t) => t.lastTs))) : "–"} />
       </Kennzahlen>
@@ -455,16 +460,16 @@ function Mqtt() {
           value={suche}
           onChange={(e) => setSuche(e.target.value)}
         />
-        {l.length === 0 ? (
+        {treffer.length === 0 ? (
           <div className="ui-leer">
             {topics.length ? "Kein Topic passt zur Suche." : "Es wurden noch keine Nachrichten empfangen."}
           </div>
         ) : (
-          l.map((t) => (
+          treffer.map((t) => (
             <Klappzeile
               key={t.topic}
               name={<span style={{ overflowWrap: "anywhere" }}>{t.topic}</span>}
-              neben={`${nf(t.count, 0)} ${t.count === 1 ? "Nachricht" : "Nachrichten"}, zuletzt ${vor(t.lastTs)}`}
+              neben={`${zahlText(t.count, 0)} ${t.count === 1 ? "Nachricht" : "Nachrichten"}, zuletzt ${vor(t.lastTs)}`}
             >
               <pre className="ui-code">{huebsch(t.lastPayload)}</pre>
             </Klappzeile>
@@ -478,7 +483,7 @@ function Mqtt() {
 const MERKER = "fluxStatusAnsicht";
 
 export function StatusPage({ state }: { state: FullState }) {
-  const [a, setA] = useState<Ansicht>(() => {
+  const [ansicht, setAnsicht] = useState<Ansicht>(() => {
     try {
       const v = localStorage.getItem(MERKER);
       if (v === "haus" || v === "mqtt") return v;
@@ -489,8 +494,8 @@ export function StatusPage({ state }: { state: FullState }) {
     return "quellen";
   });
 
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   // Zeitangaben und Ampeln altern lassen, auch wenn keine neuen Daten kommen.
   const [, tick] = useState(0);
   useEffect(() => {
@@ -498,7 +503,7 @@ export function StatusPage({ state }: { state: FullState }) {
     return () => clearInterval(t);
   }, []);
   const haus = state.sources.some((s) => s.enabled && HAUS.includes(s.role));
-  const zeige = (a === "haus" && !haus) || (a === "mqtt" && !darf("verwalten")) ? "quellen" : a;
+  const zeige = (ansicht === "haus" && !haus) || (ansicht === "mqtt" && !darf("verwalten")) ? "quellen" : ansicht;
   return (
     <Seite
       titel="Status"
@@ -515,7 +520,7 @@ export function StatusPage({ state }: { state: FullState }) {
           }
           wert={zeige}
           onChange={(v) => {
-            setA(v);
+            setAnsicht(v);
             try {
               localStorage.setItem(MERKER, v);
             } catch {
@@ -541,15 +546,15 @@ export function StatusPage({ state }: { state: FullState }) {
       }
     >
       <NurAnsehen />
-      <StoerungsKarte alle={state.stoerungen ?? []} melde={setM} />
+      <StoerungsKarte alle={state.stoerungen ?? []} melde={setMeldung} />
       {zeige === "quellen" ? (
-        <Quellen state={state} melde={setM} />
+        <Quellen state={state} melde={setMeldung} />
       ) : zeige === "haus" ? (
-        <StatusHaus sources={state.sources} melde={setM} />
+        <StatusHaus sources={state.sources} melde={setMeldung} />
       ) : (
         <Mqtt />
       )}
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

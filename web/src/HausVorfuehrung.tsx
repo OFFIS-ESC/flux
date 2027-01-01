@@ -5,13 +5,13 @@
 // Gespeichert wird nichts.
 
 import { useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { GasheizungVorfuehrung } from "./GasheizungVorfuehrung";
 import { LEER, rechneFuer, type KesselWerte } from "./gasheizungModell";
 import { HausKarte } from "./HausKarte";
 import type { KesselDaten } from "./KesselBild";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen } from "./ui/Bausteine";
-import { DEMO_RAEUME, betrieb, demoWerte, f, hausWerte, leereWerte, type Werte } from "./WpSchema";
+import { DEMO_RAEUME, betrieb, demoWerte, mitNachkomma, hausWerte, leereWerte, type Werte } from "./WpSchema";
 import {
   ERKLAERUNG,
   NAME,
@@ -27,7 +27,7 @@ import {
   type WpBau,
 } from "./wpBau";
 
-const WP: Record<string, [string, Partial<WpBau>]> = {
+const WAERMEPUMPEN: Record<string, [string, Partial<WpBau>]> = {
   mono: [NAME.mono, { quelle: "luft", bauform: "mono_aussen" }],
   innen: [NAME.innen, { quelle: "luft", bauform: "mono_innen" }],
   split: [NAME.split, { quelle: "luft", bauform: "split" }],
@@ -58,58 +58,69 @@ const NENN: Record<KesselArt, [number, number]> = {
 };
 
 // Erfundene Werte eines Kessels für die Vorschau.
-export function demoKessel(kb: KesselBau, bau: WpBau, tick: number): KesselDaten {
-  const ww = bau.tank || kb.kombi;
-  const p = [0, ...(ww ? [1] : []), 2][Math.floor(tick / 8) % (ww ? 3 : 2)];
-  const s = Math.sin(tick / 3);
+export function demoKessel(kesselbau: KesselBau, bau: WpBau, tick: number): KesselDaten {
+  const ww = bau.tank || kesselbau.kombi;
+  const phase = [0, ...(ww ? [1] : []), 2][Math.floor(tick / 8) % (ww ? 3 : 2)];
+  const welle = Math.sin(tick / 3);
   const warm = bau.uebergabe === "heizkoerper" || bau.uebergabe === "gemischt";
-  const an = p < 2;
-  const kw = p === 2 ? 0 : NENN[kb.art][p] + 0.3 * s;
-  const [vl, rl] = p === 1 ? [63, 49] : warm ? [51, 40] : [35, 29];
-  const w: KesselWerte = {
+  const an = phase < 2;
+  const kw = phase === 2 ? 0 : NENN[kesselbau.art][phase] + 0.3 * welle;
+  const [vorlauf, ruecklauf] = phase === 1 ? [63, 49] : warm ? [51, 40] : [35, 29];
+  const werte: KesselWerte = {
     ...LEER,
-    vorlauf: vl + 0.5 * s - (an ? 0 : 6),
-    ruecklauf: rl + 0.4 * s,
-    vorlaufSoll: vl,
+    vorlauf: vorlauf + 0.5 * welle - (an ? 0 : 6),
+    ruecklauf: ruecklauf + 0.4 * welle,
+    vorlaufSoll: vorlauf,
     modulation:
-      kb.art === "scheitholz" || kb.art === "fernwaerme" || kb.art === "bhkw" ? null : an ? Math.round(kw * 4.6) : 0,
+      kesselbau.art === "scheitholz" || kesselbau.art === "fernwaerme" || kesselbau.art === "bhkw"
+        ? null
+        : an
+          ? Math.round(kw * 4.6)
+          : 0,
     pumpe: an ? 55 : 0,
     aussen: 3.2,
-    warmwasser: bau.tank ? 52 + 0.4 * s : null,
+    warmwasser: bau.tank ? 52 + 0.4 * welle : null,
     brenner: an,
-    machtWw: p === 1,
+    machtWw: phase === 1,
   };
 
   return {
-    label: STOFF[kb.art].geraet,
+    label: STOFF[kesselbau.art].geraet,
     kw,
     heuteKosten: null,
-    stromW: kb.art === "bhkw" && an ? 2600 : null,
-    w,
-    r: rechneFuer(kb.art, w, kw),
+    stromW: kesselbau.art === "bhkw" && an ? 2600 : null,
+    w: werte,
+    r: rechneFuer(kesselbau.art, werte, kw),
   };
 }
 
 // Beispielwerte der Bausteine. Im Sommer, also wenn die Wärmepumpe kühlt, kühlt auch die Klimaanlage und der Rest ruht.
 const demoExtra = (art: ExtraArt, kuehlt: boolean, tick: number): Extra => {
-  const s = Math.sin(tick / 3);
+  const welle = Math.sin(tick / 3);
   const zapft = tick % 8 > 3;
   if (art === "klima") {
     return {
       art,
       typ: "single",
       anzahl: 1,
-      w: Math.round(620 + 60 * s),
+      w: Math.round(620 + 60 * welle),
       an: true,
       modus: kuehlt ? "kuehlen" : "heizen",
     };
   }
 
   if (art === "dle") {
-    return { art, typ: "elektronisch", anzahl: 1, w: zapft ? Math.round(14200 + 500 * s) : 0, an: zapft, modus: null };
+    return {
+      art,
+      typ: "elektronisch",
+      anzahl: 1,
+      w: zapft ? Math.round(14200 + 500 * welle) : 0,
+      an: zapft,
+      modus: null,
+    };
   }
   if (art === "ofen") return { art, typ: "scheitholz", anzahl: 1, w: null, an: !kuehlt, modus: null };
-  return { art, typ: "infrarot", anzahl: 1, w: kuehlt ? 0 : Math.round(1150 + 80 * s), an: !kuehlt, modus: null };
+  return { art, typ: "infrarot", anzahl: 1, w: kuehlt ? 0 : Math.round(1150 + 80 * welle), an: !kuehlt, modus: null };
 };
 
 const BAUSTEINE: Array<[ExtraArt, string]> = [
@@ -136,13 +147,13 @@ export function HausVorfuehrung({ start: eigen }: { start?: WpBau | null }) {
     setBau((b) => stimmig({ ...b, ...x }));
     setTick(0);
   };
-  const kb = roh.kessel ?? null;
-  const v = variante(roh);
-  const hatKombi = !!kb && ["gas", "fluessiggas", "oel"].includes(kb.art);
-  const warm = demoWerte(tick, v !== "erde");
-  const bau: WpBau = { ...roh, extras: wahl.map((a) => demoExtra(a, !kb && !roh.ohne && warm.kuehlen, tick)) };
+  const kesselbau = roh.kessel ?? null;
+  const bauvariante = variante(roh);
+  const hatKombi = !!kesselbau && ["gas", "fluessiggas", "oel"].includes(kesselbau.art);
+  const warm = demoWerte(tick, bauvariante !== "erde");
+  const bau: WpBau = { ...roh, extras: wahl.map((a) => demoExtra(a, !kesselbau && !roh.ohne && warm.kuehlen, tick)) };
   const raeume = DEMO_RAEUME.map((r) => (bau.raumregelung === "keine" ? { ...r, ventil: null } : r));
-  const d = kb ? demoKessel(kb, bau, tick) : null;
+  const daten = kesselbau ? demoKessel(kesselbau, bau, tick) : null;
   const voll = warm;
   const haus: Partial<Werte> = {
     raum: 21.5,
@@ -155,10 +166,10 @@ export function HausVorfuehrung({ start: eigen }: { start?: WpBau | null }) {
     solarThermPumpeAn: voll.solarThermPumpeAn,
   };
 
-  const w: Werte = bau.ohne
+  const werte: Werte = bau.ohne
     ? { ...leereWerte(), aussen: 3.2, ...haus, heizstabW: 1800, heizstabAn: tick % 16 > 9 }
-    : d
-      ? hausWerte(d, haus)
+    : daten
+      ? hausWerte(daten, haus)
       : bau.tank
         ? voll
         : {
@@ -173,13 +184,13 @@ export function HausVorfuehrung({ start: eigen }: { start?: WpBau | null }) {
             wwSpeicherKwh: null,
           };
 
-  const b = betrieb(w, true);
+  const zustand = betrieb(werte, true);
   const waehle = (x: string) =>
     x === "ohne"
       ? (aendere({ ohne: true, kessel: null }), setWahl((l) => (l.some((a) => a !== "dle") ? l : [...l, "direkt"])))
       : aendere(
-          WP[x]
-            ? { ...WP[x][1], kessel: null, ohne: false }
+          WAERMEPUMPEN[x]
+            ? { ...WAERMEPUMPEN[x][1], kessel: null, ohne: false }
             : { ohne: false, kessel: { art: x as KesselArt, brennwert: true, kombi: false, direkt: false } },
         );
 
@@ -228,7 +239,7 @@ export function HausVorfuehrung({ start: eigen }: { start?: WpBau | null }) {
       <Karte
         titel="Zusammenstellen"
         rechts={
-          kb?.art === "gas" && (
+          kesselbau?.art === "gas" && (
             <button type="button" className="ui-btn" onClick={() => setTag(true)}>
               Ganzer Tag
             </button>
@@ -245,7 +256,7 @@ export function HausVorfuehrung({ start: eigen }: { start?: WpBau | null }) {
               onChange={(e) => waehle(e.target.value)}
             >
               <optgroup label="Wärmepumpe">
-                {Object.entries(WP).map(([k, [l]]) => (
+                {Object.entries(WAERMEPUMPEN).map(([k, [l]]) => (
                   <option key={k} value={k}>
                     {l}
                   </option>
@@ -263,13 +274,14 @@ export function HausVorfuehrung({ start: eigen }: { start?: WpBau | null }) {
           </label>
           {feld(
             "Warmwasser",
-            bau.tank ? "tank" : kb?.kombi ? "kombi" : "ohne",
+            bau.tank ? "tank" : kesselbau?.kombi ? "kombi" : "ohne",
             [
               ["tank", "Speicher"],
               ...(hatKombi ? [["kombi", "Kombitherme, ohne Speicher"] as [string, string]] : []),
               ["ohne", "ohne Speicher"],
             ],
-            (x) => aendere({ tank: x === "tank", ...(kb ? { kessel: { ...kb, kombi: x === "kombi" } } : {}) }),
+            (x) =>
+              aendere({ tank: x === "tank", ...(kesselbau ? { kessel: { ...kesselbau, kombi: x === "kombi" } } : {}) }),
           )}
           {!bau.ohne &&
             feld("Wärmeabgabe", bau.uebergabe ?? "fussboden", Object.entries(UEBERGABE), (x) =>
@@ -313,30 +325,34 @@ export function HausVorfuehrung({ start: eigen }: { start?: WpBau | null }) {
             haken("Einzelraumregelung", bau.raumregelung !== "keine", (x) =>
               aendere({ raumregelung: x ? "einzelraum" : "keine" }),
             )}
-          {hatKombi && kb && haken("Brennwertgerät", kb.brennwert, (x) => aendere({ kessel: { ...kb, brennwert: x } }))}
-          {kb?.art === "fernwaerme" &&
-            haken("mit Wärmetauscher", !kb.direkt, (x) => aendere({ kessel: { ...kb, direkt: !x } }))}
+          {hatKombi &&
+            kesselbau &&
+            haken("Brennwertgerät", kesselbau.brennwert, (x) => aendere({ kessel: { ...kesselbau, brennwert: x } }))}
+          {kesselbau?.art === "fernwaerme" &&
+            haken("mit Wärmetauscher", !kesselbau.direkt, (x) => aendere({ kessel: { ...kesselbau, direkt: !x } }))}
         </div>
       </Karte>
       {!bau.ohne && (
         <Kennzahlen>
-          <Kennzahl label="Betrieb" wert={b.modus === "Standby" ? "Pause" : b.modus} />
-          {d ? (
-            <Kennzahl label={STOFF[kb!.art].kurz} wert={nf(d.kw ?? 0, 1)} einheit="kW" />
+          <Kennzahl label="Betrieb" wert={zustand.modus === "Standby" ? "Pause" : zustand.modus} />
+          {daten ? (
+            <Kennzahl label={STOFF[kesselbau!.art].kurz} wert={zahlText(daten.kw ?? 0, 1)} einheit="kW" />
           ) : (
-            <Kennzahl label="COP jetzt" wert={b.cop != null ? nf(b.cop, 1) : "–"} />
+            <Kennzahl label="COP jetzt" wert={zustand.cop != null ? zahlText(zustand.cop, 1) : "–"} />
           )}
-          {b.thermW != null && <Kennzahl label={b.kuehlen ? "Kälte" : "Wärme"} wert={f(b.thermW, 0)} einheit="W" />}
-          {!d && <Kennzahl label="Strom" wert={f(b.elektrW, 0)} einheit="W" />}
+          {zustand.thermW != null && (
+            <Kennzahl label={zustand.kuehlen ? "Kälte" : "Wärme"} wert={mitNachkomma(zustand.thermW, 0)} einheit="W" />
+          )}
+          {!daten && <Kennzahl label="Strom" wert={mitNachkomma(zustand.elektrW, 0)} einheit="W" />}
         </Kennzahlen>
       )}
       <HausKarte
         bau={bau}
-        w={w}
+        werte={werte}
         ww={null}
         raeume={raeume}
-        kessel={d ?? undefined}
-        info={ERKLAERUNG[v] ? <p>{ERKLAERUNG[v]}</p> : undefined}
+        kessel={daten ?? undefined}
+        info={ERKLAERUNG[bauvariante] ? <p>{ERKLAERUNG[bauvariante]}</p> : undefined}
       />
     </>
   );

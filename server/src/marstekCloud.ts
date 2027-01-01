@@ -148,15 +148,15 @@ async function fetchTokenAndDevices(
     if (d && typeof d === "object" && d.devid) byDevid.set(String(d.devid), d);
   }
   const merged: CloudDevice[] = [];
-  for (const d of solarDevices) {
-    if (!d || typeof d !== "object") continue;
-    const did = String(d.devid ?? "");
-    const e = byDevid.get(did) ?? {};
+  for (const solargeraet of solarDevices) {
+    if (!solargeraet || typeof solargeraet !== "object") continue;
+    const did = String(solargeraet.devid ?? "");
+    const bisheriges = byDevid.get(did) ?? {};
     merged.push({
       devid: did,
-      name: (d.name as string) ?? (e.name as string),
-      mac: (d.mac as string) ?? (e.mac as string),
-      type: (d.type as string) ?? (e.type as string),
+      name: (solargeraet.name as string) ?? (bisheriges.name as string),
+      mac: (solargeraet.mac as string) ?? (bisheriges.mac as string),
+      type: (solargeraet.type as string) ?? (bisheriges.type as string),
     });
   }
 

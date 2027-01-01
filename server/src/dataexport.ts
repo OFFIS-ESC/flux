@@ -370,46 +370,48 @@ export interface ReihenUmfang {
 
 // Woher kommen die Messreihen der Geräte? Datensätze je Quelle und Messwert, die größten zuerst.
 export function reihenUmfang(vonDate: string, bisDate: string): ReihenUmfang[] {
-  const [lo, hi] = rangeBounds("ts", vonDate, bisDate);
-  const m = new Map<string, ReihenUmfang>();
+  const [untergrenze, obergrenze] = rangeBounds("ts", vonDate, bisDate);
+  const umfang = new Map<string, ReihenUmfang>();
   const plus = (quelle: string, r: ReihenUmfang["reihen"][number]) => {
-    const x = m.get(quelle) ?? { quelle, n: 0, reihen: [] };
+    const x = umfang.get(quelle) ?? { quelle, n: 0, reihen: [] };
     x.n += r.n;
     x.reihen.push(r);
-    m.set(quelle, x);
+    umfang.set(quelle, x);
   };
 
   for (const r of db
     .prepare(
       "SELECT source_id q, label l, COUNT(*) n FROM device_data WHERE ts >= ? AND ts <= ? GROUP BY source_id, label",
     )
-    .all(lo, hi) as unknown as Array<{ q: string; l: string; n: number }>) {
+    .all(untergrenze, obergrenze) as unknown as Array<{ q: string; l: string; n: number }>) {
     plus(r.q, { tabelle: "device_data", label: r.l, n: r.n });
   }
 
   for (const r of db
     .prepare("SELECT source_id q, COUNT(*) n FROM device_power WHERE ts >= ? AND ts <= ? GROUP BY source_id")
-    .all(lo, hi) as unknown as Array<{ q: string; n: number }>) {
+    .all(untergrenze, obergrenze) as unknown as Array<{ q: string; n: number }>) {
     plus(r.q, { tabelle: "device_power", label: "Leistung", n: r.n });
   }
 
-  return [...m.values()].map((x) => ({ ...x, reihen: x.reihen.sort((a, b) => b.n - a.n) })).sort((a, b) => b.n - a.n);
+  return [...umfang.values()]
+    .map((x) => ({ ...x, reihen: x.reihen.sort((a, b) => b.n - a.n) }))
+    .sort((a, b) => b.n - a.n);
 }
 
 // Exportiert alle Datentabellen im Tagesbereich [vonDate, bisDate] (inklusive).
 export function buildDataExport(vonDate: string, bisDate: string): DataExportResult {
   const tables: Record<string, any[]> = {};
   const counts: Record<string, number> = {};
-  for (const dt of DATA_TABLES) {
-    const [lo, hi] = rangeBounds(dt.kind, vonDate, bisDate);
+  for (const tabelle of DATA_TABLES) {
+    const [untergrenze, obergrenze] = rangeBounds(tabelle.kind, vonDate, bisDate);
     const rows = db
       .prepare(
-        `SELECT ${dt.columns.join(", ")} FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ? ORDER BY ${dt.timeCol} ASC`,
+        `SELECT ${tabelle.columns.join(", ")} FROM ${tabelle.table} WHERE ${tabelle.timeCol} >= ? AND ${tabelle.timeCol} <= ? ORDER BY ${tabelle.timeCol} ASC`,
       )
-      .all(lo, hi) as any[];
+      .all(untergrenze, obergrenze) as any[];
 
-    tables[dt.table] = rows;
-    counts[dt.table] = rows.length;
+    tables[tabelle.table] = rows;
+    counts[tabelle.table] = rows.length;
   }
 
   return {
@@ -443,19 +445,19 @@ export function inspectDataImport(obj: any): {
   const existing: Record<string, number> = {};
   let totalIncoming = 0;
   let totalExisting = 0;
-  for (const dt of DATA_TABLES) {
-    const rows = Array.isArray(obj.tables?.[dt.table]) ? obj.tables[dt.table] : [];
-    counts[dt.table] = rows.length;
+  for (const tabelle of DATA_TABLES) {
+    const rows = Array.isArray(obj.tables?.[tabelle.table]) ? obj.tables[tabelle.table] : [];
+    counts[tabelle.table] = rows.length;
     totalIncoming += rows.length;
     if (rows.length > 0 && von && bis) {
-      const [lo, hi] = rangeBounds(dt.kind, von, bis);
+      const [lo, hi] = rangeBounds(tabelle.kind, von, bis);
       const ex = db
-        .prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`)
+        .prepare(`SELECT COUNT(*) c FROM ${tabelle.table} WHERE ${tabelle.timeCol} >= ? AND ${tabelle.timeCol} <= ?`)
         .get(lo, hi) as { c: number };
-      existing[dt.table] = ex.c;
+      existing[tabelle.table] = ex.c;
       totalExisting += ex.c;
     } else {
-      existing[dt.table] = 0;
+      existing[tabelle.table] = 0;
     }
   }
 
@@ -477,42 +479,45 @@ export function applyDataImport(obj: any, mode: "overwrite" | "skip"): Record<st
   const runAll = db.prepare("BEGIN");
   runAll.run();
   try {
-    for (const dt of DATA_TABLES) {
-      const rows: any[] = Array.isArray(obj.tables?.[dt.table]) ? obj.tables[dt.table] : [];
+    for (const tabelle of DATA_TABLES) {
+      const rows: any[] = Array.isArray(obj.tables?.[tabelle.table]) ? obj.tables[tabelle.table] : [];
       if (rows.length === 0) {
-        written[dt.table] = 0;
+        written[tabelle.table] = 0;
         continue;
       }
       if (mode === "overwrite" && von && bis) {
-        const [lo, hi] = rangeBounds(dt.kind, von, bis);
-        db.prepare(`DELETE FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`).run(lo, hi);
+        const [lo, hi] = rangeBounds(tabelle.kind, von, bis);
+        db.prepare(`DELETE FROM ${tabelle.table} WHERE ${tabelle.timeCol} >= ? AND ${tabelle.timeCol} <= ?`).run(
+          lo,
+          hi,
+        );
       }
       // Tabellen mit fortlaufender Nummer: Die Nummer wird neu vergeben, sonst träfe sie auf
       // fremde Datensätze. Ob es den Datensatz schon gibt, entscheidet dann sein Inhalt.
-      const nummeriert = dt.columns.includes("id");
-      const cols = dt.columns.filter((c) => c !== "id");
-      const ph = cols.map(() => "?").join(", ");
+      const nummeriert = tabelle.columns.includes("id");
+      const cols = tabelle.columns.filter((c) => c !== "id");
+      const platzhalter = cols.map(() => "?").join(", ");
       const skip = mode === "skip";
       const pruefe = nummeriert && skip;
       const stmt = db.prepare(
-        `INSERT ${!skip && !nummeriert ? "OR REPLACE " : ""}INTO ${dt.table} (${cols.join(", ")}) ${
+        `INSERT ${!skip && !nummeriert ? "OR REPLACE " : ""}INTO ${tabelle.table} (${cols.join(", ")}) ${
           pruefe
-            ? `SELECT ${ph} WHERE NOT EXISTS (SELECT 1 FROM ${dt.table} WHERE ${dt.conflict.map((c) => `${c} IS ?`).join(" AND ")})`
-            : `VALUES (${ph})${skip ? ` ON CONFLICT(${dt.conflict.join(", ")}) DO NOTHING` : ""}`
+            ? `SELECT ${platzhalter} WHERE NOT EXISTS (SELECT 1 FROM ${tabelle.table} WHERE ${tabelle.conflict.map((c) => `${c} IS ?`).join(" AND ")})`
+            : `VALUES (${platzhalter})${skip ? ` ON CONFLICT(${tabelle.conflict.join(", ")}) DO NOTHING` : ""}`
         }`,
       );
 
-      let n = 0;
+      let eingefuegt = 0;
       for (const row of rows) {
         const wert = (c: string) => row[c] ?? null;
         try {
-          n += Number(stmt.run(...cols.map(wert), ...(pruefe ? dt.conflict.map(wert) : [])).changes ?? 0);
+          eingefuegt += Number(stmt.run(...cols.map(wert), ...(pruefe ? tabelle.conflict.map(wert) : [])).changes ?? 0);
         } catch {
           /* einzelne Zeile überspringen */
         }
       }
 
-      written[dt.table] = n;
+      written[tabelle.table] = eingefuegt;
     }
 
     db.prepare("COMMIT").run();
@@ -539,7 +544,7 @@ export function applyDataImport(obj: any, mode: "overwrite" | "skip"): Record<st
 //   - Frühjahrsumstellung (letzter So im März): 92 (Stunde 02–03 fehlt)
 //   - Herbstumstellung: auch 96. Die doppelte Stunde wird auf dieselben vier Zeitstempel addiert (db/viertelstunden.ts)
 export function expectedSlotsForDay(dateStr: string): number {
-  const [y, m, d] = dateStr.split("-").map(Number);
+  const [y, monat, tag] = dateStr.split("-").map(Number);
   // letzter Sonntag im Monat bestimmen
   const lastSunday = (year: number, month1: number): number => {
     const last = new Date(Date.UTC(year, month1, 0)).getUTCDate(); // letzter Tag
@@ -547,7 +552,7 @@ export function expectedSlotsForDay(dateStr: string): number {
     return last - dow; // Tag des letzten Sonntags
   };
 
-  if (m === 3 && d === lastSunday(y, 3)) return 92;
+  if (monat === 3 && tag === lastSunday(y, 3)) return 92;
   return 96;
 }
 
@@ -572,7 +577,7 @@ export function dataCalendar(year: number): DayInfo[] {
 
   // Tage, an denen IRGENDEINE der übrigen ts-Datentabellen Werte hat
   const otherDays = new Set<string>();
-  for (const t of [
+  for (const tabelle of [
     "consumer_viertelstunden",
     "pv_viertelstunden",
     "sharing_viertelstunden",
@@ -580,10 +585,10 @@ export function dataCalendar(year: number): DayInfo[] {
     "wp_data",
     "warmwasser_data",
   ]) {
-    const vs = t.endsWith("_viertelstunden");
+    const vs = tabelle.endsWith("_viertelstunden");
     const rows = db
       .prepare(
-        `SELECT DISTINCT ${vs ? "date(ts, '-15 minutes')" : "substr(ts,1,10)"} d FROM ${t} WHERE ts >= ? AND ts <= ?`,
+        `SELECT DISTINCT ${vs ? "date(ts, '-15 minutes')" : "substr(ts,1,10)"} d FROM ${tabelle} WHERE ts >= ? AND ts <= ?`,
       )
       .all(...rangeBounds(vs ? "vs" : "ts", von, bis)) as Array<{ d: string }>;
 
@@ -600,15 +605,15 @@ export function dataCalendar(year: number): DayInfo[] {
 
   const allDays = new Set<string>([...vsMap.keys(), ...otherDays]);
   const out: DayInfo[] = [];
-  for (const d of allDays) {
-    const slots = vsMap.get(d) ?? 0;
-    const expected = expectedSlotsForDay(d);
+  for (const tag of allDays) {
+    const slots = vsMap.get(tag) ?? 0;
+    const expected = expectedSlotsForDay(tag);
     out.push({
-      date: d,
+      date: tag,
       vsSlots: slots,
       vsExpected: expected,
       vsPercent: expected > 0 ? Math.round((slots / expected) * 1000) / 10 : 0,
-      hasOther: otherDays.has(d),
+      hasOther: otherDays.has(tag),
     });
   }
 
@@ -626,17 +631,19 @@ export function dayDetail(dateStr: string): {
 } {
   const expected = expectedSlotsForDay(dateStr);
   const parts: Array<{ table: string; label: string; count: number; percent: number | null }> = [];
-  for (const dt of DATA_TABLES) {
+  for (const tabelle of DATA_TABLES) {
     let count = 0;
-    if (dt.kind !== "date") {
+    if (tabelle.kind !== "date") {
       const r = db
-        .prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`)
-        .get(...rangeBounds(dt.kind, dateStr, dateStr)) as { c: number };
+        .prepare(`SELECT COUNT(*) c FROM ${tabelle.table} WHERE ${tabelle.timeCol} >= ? AND ${tabelle.timeCol} <= ?`)
+        .get(...rangeBounds(tabelle.kind, dateStr, dateStr)) as { c: number };
       count = r.c;
     } else {
       // Tages-basierte Tabellen: die Zeitspalte (z.B. "date" oder "tag") enthält
       // YYYY-MM-DD. Der Spaltenname variiert je Tabelle -> dt.timeCol nutzen.
-      const r = db.prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} = ?`).get(dateStr) as { c: number };
+      const r = db.prepare(`SELECT COUNT(*) c FROM ${tabelle.table} WHERE ${tabelle.timeCol} = ?`).get(dateStr) as {
+        c: number;
+      };
       count = r.c;
     }
 
@@ -644,10 +651,10 @@ export function dayDetail(dateStr: string): {
     // (viertelstunden, wasser_viertelstunden). Bei Tabellen mit mehreren Reihen je
     // Slot (consumer/pv/sharing je Quelle, wp_data je Label) ist ein Prozentsatz
     // nicht eindeutig -> null.
-    const slotBased = dt.table === "viertelstunden" || dt.table === "wasser_viertelstunden";
+    const slotBased = tabelle.table === "viertelstunden" || tabelle.table === "wasser_viertelstunden";
     parts.push({
-      table: dt.table,
-      label: DATA_TABLE_LABELS[dt.table] ?? dt.table,
+      table: tabelle.table,
+      label: DATA_TABLE_LABELS[tabelle.table] ?? tabelle.table,
       count,
       percent: slotBased && expected > 0 ? Math.round((count / expected) * 1000) / 10 : null,
     });
@@ -684,17 +691,20 @@ export function deleteDataRange(vonDate: string, bisDate: string): Record<string
   const hiTs = bisDate + "T23:59:59.999";
   db.prepare("BEGIN").run();
   try {
-    for (const dt of DATA_TABLES) {
-      if (DELETE_PROTECTED.has(dt.table)) continue; // z. B. spotpreise erhalten
-      const [lo, hi] = rangeBounds(dt.kind, vonDate, bisDate);
+    for (const tabelle of DATA_TABLES) {
+      if (DELETE_PROTECTED.has(tabelle.table)) continue; // z. B. spotpreise erhalten
+      const [untergrenze, obergrenze] = rangeBounds(tabelle.kind, vonDate, bisDate);
       const before = (
         db
-          .prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`)
-          .get(lo, hi) as { c: number }
+          .prepare(`SELECT COUNT(*) c FROM ${tabelle.table} WHERE ${tabelle.timeCol} >= ? AND ${tabelle.timeCol} <= ?`)
+          .get(untergrenze, obergrenze) as { c: number }
       ).c;
 
-      db.prepare(`DELETE FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`).run(lo, hi);
-      deleted[dt.table] = before;
+      db.prepare(`DELETE FROM ${tabelle.table} WHERE ${tabelle.timeCol} >= ? AND ${tabelle.timeCol} <= ?`).run(
+        untergrenze,
+        obergrenze,
+      );
+      deleted[tabelle.table] = before;
     }
 
     // Protokoll-Tabellen im selben Zeitraum (ts als ISO-Zeitstempel).
@@ -741,18 +751,18 @@ const SQL_ROW_LIMIT = 5000; // Schutz gegen riesige Ergebnismengen in der UI
 // Verändert die Anweisung die Datenbank? Texte und Kommentare zählen nicht mit.
 // Im Zweifel "ja": dann fragt die Oberfläche nach, bevor etwas ausgeführt wird.
 export function sqlSchreibt(sql: string): boolean {
-  const s = (sql ?? "")
+  const abfrage = (sql ?? "")
     .replace(/'(?:[^']|'')*'/g, "''")
     .replace(/"(?:[^"]|"")*"/g, '""')
     .replace(/--[^\n]*/g, " ")
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .trim();
 
-  if (/^(select|explain|values)\b/i.test(s)) return false;
-  if (/^with\b/i.test(s)) return /\b(insert|update|delete|replace)\b/i.test(s);
-  if (/^pragma\b/i.test(s)) {
+  if (/^(select|explain|values)\b/i.test(abfrage)) return false;
+  if (/^with\b/i.test(abfrage)) return /\b(insert|update|delete|replace)\b/i.test(abfrage);
+  if (/^pragma\b/i.test(abfrage)) {
     return !/^pragma\s+(\w+\.)?(table_x?info|table_list|index_x?info|index_list|foreign_key_list|database_list|integrity_check|quick_check|compile_options)\b[^=]*$/i.test(
-      s,
+      abfrage,
     );
   }
 

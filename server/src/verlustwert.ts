@@ -54,21 +54,21 @@ export interface HausBilanz {
 
 // Woraus deckt das Haus seinen Wärmeverlust: Heizung, Sonne, Strom im Haus und Personen.
 export function hausBilanz(
-  wk: number,
+  wattJeKelvin: number,
   raum: number,
   tage: Array<{ aussen: number; heizKwh: number; stromKwh: number | null; sonneW?: number | null }>,
   personen: number | null,
 ): HausBilanz | null {
   if (tage.length < 3) return null;
-  const m = (f: (t: (typeof tage)[number]) => number) => tage.reduce((n, t) => n + f(t), 0) / tage.length;
-  const aussen = m((t) => t.aussen);
-  const heizung = (m((t) => t.heizKwh) / 24) * 1000;
-  const strom = tage.every((t) => t.stromKwh != null) ? (m((t) => t.stromKwh!) / 24) * 1000 : null;
-  const p = personen ? personen * JE_PERSON : null;
+  const mittel = (f: (t: (typeof tage)[number]) => number) => tage.reduce((n, t) => n + f(t), 0) / tage.length;
+  const aussen = mittel((t) => t.aussen);
+  const heizung = (mittel((t) => t.heizKwh) / 24) * 1000;
+  const strom = tage.every((t) => t.stromKwh != null) ? (mittel((t) => t.stromKwh!) / 24) * 1000 : null;
+  const personenwaerme = personen ? personen * JE_PERSON : null;
   const sonnig = tage.flatMap((t) => (t.sonneW == null ? [] : [t.sonneW]));
   const sonne =
     sonnig.length * 2 >= tage.length && sonnig.length >= 3 ? sonnig.reduce((x, y) => x + y, 0) / sonnig.length : null;
-  const verlust = wk * (raum - aussen);
+  const verlust = wattJeKelvin * (raum - aussen);
   return {
     tage: tage.length,
     aussen,
@@ -76,8 +76,8 @@ export function hausBilanz(
     verlust,
     heizung,
     strom,
-    personen: p,
+    personen: personenwaerme,
     sonne,
-    rest: verlust - heizung - (strom ?? 0) - (p ?? 0) - (sonne ?? 0),
+    rest: verlust - heizung - (strom ?? 0) - (personenwaerme ?? 0) - (sonne ?? 0),
   };
 }

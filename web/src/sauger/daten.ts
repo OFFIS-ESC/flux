@@ -194,14 +194,14 @@ export const neueKennung = (): string => `s${Date.now().toString(36)}${Math.rand
 
 // Stand aller Roboter, alle fünf Sekunden frisch. `tue` schickt etwas und übernimmt den Stand aus der Antwort.
 export function useSauger(takt = 5000) {
-  const [s, setS] = useState<Stand | null>(null);
+  const [stand, setStand] = useState<Stand | null>(null);
   const [fehler, setFehler] = useState(false);
   const lade = useCallback(async () => {
     try {
       const r = await fetch("api/sauger");
       const j = await r.json();
       if (!r.ok) throw 0;
-      setS(j);
+      setStand(j);
       setFehler(false);
     } catch {
       setFehler(true);
@@ -220,7 +220,7 @@ export function useSauger(takt = 5000) {
     async (pfad: string, body: unknown): Promise<any> => {
       const r = await sende(`api/sauger/${pfad}`, body);
       if (r.sauger) {
-        setS(r);
+        setStand(r);
       } else {
         void lade();
       }
@@ -230,19 +230,19 @@ export function useSauger(takt = 5000) {
     [lade],
   );
 
-  return { s, fehler, lade, tue };
+  return { s: stand, fehler, lade, tue };
 }
 
 export type Tue = ReturnType<typeof useSauger>["tue"];
 
 // Karte eines Roboters. Solange sie offen ist, holt der Server auch Ort und Weg.
 export function useKarte(id: string | null, takt = 10_000): [RoboKarte | null, () => Promise<void>] {
-  const [k, setK] = useState<{ id: string; karte: RoboKarte } | null>(null);
+  const [geladen, setGeladen] = useState<{ id: string; karte: RoboKarte } | null>(null);
   const lade = useCallback(async () => {
     if (!id) return;
     try {
       const j = await (await fetch(`api/sauger/${encodeURIComponent(id)}/karte`)).json();
-      setK(j.ok ? { id, karte: j.karte } : null);
+      setGeladen(j.ok ? { id, karte: j.karte } : null);
     } catch {
       /* nächster Versuch */
     }
@@ -256,5 +256,5 @@ export function useKarte(id: string | null, takt = 10_000): [RoboKarte | null, (
     return () => clearInterval(t);
   }, [lade, takt]);
 
-  return [k && k.id === id ? k.karte : null, lade];
+  return [geladen && geladen.id === id ? geladen.karte : null, lade];
 }

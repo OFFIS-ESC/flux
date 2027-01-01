@@ -114,7 +114,7 @@ const NAMEN: Record<Schritt, string> = {
 
 const nameVon = (a: Anlage, s: Schritt) => (s === "speicher" ? speicherName(a) : NAMEN[s]);
 
-const IN: Partial<Record<Schritt, Art[]>> = {
+const ARTEN_JE_SCHRITT: Partial<Record<Schritt, Art[]>> = {
   erzeuger: ERZEUGER,
   luft: ["lueftung"],
   speicher: ["speicher", "frischwasser"],
@@ -127,35 +127,40 @@ const IN: Partial<Record<Schritt, Art[]>> = {
 };
 
 // Wer zuerst liefert, wird dort gefragt, wo das Ziel steht: beim Speicher, sonst bei der Verteilung.
-const imSpeicher = (a: Anlage, id: string) => a.teile.some((t) => t.id === id && IN.speicher!.includes(t.art));
+const imSpeicher = (a: Anlage, id: string) =>
+  a.teile.some((t) => t.id === id && ARTEN_JE_SCHRITT.speicher!.includes(t.art));
 
 const schritte = (a: Anlage, b: Teilbereich): Schritt[] =>
   BEREICHE3[b].schritte.filter(
     (s) =>
-      !IN[s] ||
-      a.teile.some((t) => IN[s]!.includes(t.art)) ||
+      !ARTEN_JE_SCHRITT[s] ||
+      a.teile.some((t) => ARTEN_JE_SCHRITT[s]!.includes(t.art)) ||
       (s === "verteilung" && konkurrenz(a).some((k) => !imSpeicher(a, k.zu))),
   );
 
 // Ist in diesem Schritt alles beantwortet? Danach richtet sich der Haken und wo es nach den Ersten Schritten
 // weitergeht.
-function fertig(a: Anlage, s: Schritt): boolean {
-  if (s === "haus" || s === "raeume" || s === "grundriss") return !fehltIm(a, s).length;
-  if (s === "waermeDa" || s === "stromDa") return technikIn(a, bereichDes(s)).length > 0;
-  if (s === "pruefen") return a.bestaetigt;
-  const ids = new Set(a.teile.filter((t) => IN[s]!.includes(t.art) && t.status !== "stillgelegt").map((t) => t.id));
+function fertig(anlage: Anlage, schritt: Schritt): boolean {
+  if (schritt === "haus" || schritt === "raeume" || schritt === "grundriss") return !fehltIm(anlage, schritt).length;
+  if (schritt === "waermeDa" || schritt === "stromDa") return technikIn(anlage, bereichDes(schritt)).length > 0;
+  if (schritt === "pruefen") return anlage.bestaetigt;
+  const ids = new Set(
+    anlage.teile
+      .filter((t) => ARTEN_JE_SCHRITT[schritt]!.includes(t.art) && t.status !== "stillgelegt")
+      .map((t) => t.id),
+  );
   const rang =
-    (s === "speicher" || s === "verteilung") &&
-    konkurrenz(a).some(
+    (schritt === "speicher" || schritt === "verteilung") &&
+    konkurrenz(anlage).some(
       (k) =>
-        imSpeicher(a, k.zu) === (s === "speicher") &&
+        imSpeicher(anlage, k.zu) === (schritt === "speicher") &&
         !k.von.every((t) => t.ziele.find((z) => z.zu === k.zu)?.rang != null),
     );
 
   return (
     !rang &&
-    !offen(a).some((x) => ids.has(x.teil.id) && !x.unbekannt) &&
-    !pruefe(a).some((b) => b.teil && ids.has(b.teil))
+    !offen(anlage).some((x) => ids.has(x.teil.id) && !x.unbekannt) &&
+    !pruefe(anlage).some((b) => b.teil && ids.has(b.teil))
   );
 }
 
@@ -169,21 +174,21 @@ const ersterImGanzen = (a: Anlage): Schritt => {
 };
 
 export function AnlagePage() {
-  const s = useAnlage();
-  const { a } = s;
+  const stand = useAnlage();
+  const { a: anlage } = stand;
   const [schritt, setSchritt] = useState<Schritt | null>(null);
   const [bereich, setBereich] = useState<Teilbereich>(zuletzt);
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
-  const leer = !!a && !a.teile.length && !Object.keys(a.gebaeude).length;
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
+  const leer = !!anlage && !anlage.teile.length && !Object.keys(anlage.gebaeude).length;
   useEffect(() => {
     if (leer) geh("haus");
   }, [leer]);
   const [weiter] = useState(nimmWeiter);
-  const los = !!a && weiter;
+  const los = !!anlage && weiter;
   useEffect(() => {
-    if (los) geh(ersterImGanzen(a!));
+    if (los) geh(ersterImGanzen(anlage!));
   }, [los]);
   const nimm = (b: Teilbereich) => {
     zuletzt = b;
@@ -200,22 +205,23 @@ export function AnlagePage() {
   const wechsle = (b: Teilbereich) => {
     nimm(b);
     setGewaehlt(null);
-    setSchritt(schritt ? erster(a!, b) : null);
+    setSchritt(schritt ? erster(anlage!, b) : null);
   };
 
   // Ein Gerät öffnen, auch wenn es in einem anderen Bereich steht.
   const waehle = (id: string | null) => {
-    const t = id && a?.teile.find((x) => x.id === id);
+    const t = id && anlage?.teile.find((x) => x.id === id);
     if (t && bereichVon(t) !== bereich) {
       nimm(bereichVon(t));
-      if (schritt) setSchritt(schritte(a!, bereichVon(t)).find((x) => IN[x]?.includes(t.art)) ?? null);
+      if (schritt)
+        setSchritt(schritte(anlage!, bereichVon(t)).find((x) => ARTEN_JE_SCHRITT[x]?.includes(t.art)) ?? null);
     }
     setGewaehlt(id);
   };
 
   const bestaetige = async () => {
-    const r = await s.bestaetige();
-    setM(
+    const r = await stand.bestaetige();
+    setMeldung(
       r.ok
         ? { ok: true, text: "Deine Anlage ist bestätigt." }
         : { ok: false, text: r.error ?? "Das hat nicht geklappt." },
@@ -247,10 +253,14 @@ export function AnlagePage() {
       titel="Gebäude & Anlagen"
       info={info}
       aktionen={
-        a && (
+        anlage && (
           <>
             <span className="ui-neben an-status" role="status">
-              {s.status === "speichert" ? "Wird gespeichert …" : s.status === "gespeichert" ? "Gespeichert" : ""}
+              {stand.status === "speichert"
+                ? "Wird gespeichert …"
+                : stand.status === "gespeichert"
+                  ? "Gespeichert"
+                  : ""}
             </span>
             {schritt ? (
               !leer && (
@@ -261,64 +271,66 @@ export function AnlagePage() {
             ) : (
               <button
                 type="button"
-                className={`ui-btn${a.bestaetigt ? "" : " haupt"}`}
-                onClick={() => geh(erster(a, bereich))}
+                className={`ui-btn${anlage.bestaetigt ? "" : " haupt"}`}
+                onClick={() => geh(erster(anlage, bereich))}
               >
-                {a.bestaetigt ? "Abfrage öffnen" : "Schritt für Schritt prüfen"}
+                {anlage.bestaetigt ? "Abfrage öffnen" : "Schritt für Schritt prüfen"}
               </button>
             )}
           </>
         )
       }
     >
-      {s.fehler && (
+      {stand.fehler && (
         <Hinweisbox art="fehler">
           Die Anlage konnte nicht geladen werden.{" "}
-          <button type="button" className="ui-btn" onClick={s.lade}>
+          <button type="button" className="ui-btn" onClick={stand.lade}>
             Erneut versuchen
           </button>
         </Hinweisbox>
       )}
-      {s.status === "fehler" && (
+      {stand.status === "fehler" && (
         <Hinweisbox art="fehler">
           Die letzte Änderung ist nicht gespeichert.{" "}
-          <button type="button" className="ui-btn" onClick={() => s.setze((x) => ({ ...x }))}>
+          <button type="button" className="ui-btn" onClick={() => stand.setze((x) => ({ ...x }))}>
             Noch einmal speichern
           </button>
         </Hinweisbox>
       )}
-      {a && (
+      {anlage && (
         <nav className="an-bereiche" aria-label="Bereich">
-          {ALLE.map((b) => {
-            const l = schritte(a, b).filter((x) => x !== "pruefen");
-            const da = l.filter((x) => fertig(a, x)).length;
+          {ALLE.map((teilbereich) => {
+            const schrittliste = schritte(anlage, teilbereich).filter((x) => x !== "pruefen");
+            const fertige = schrittliste.filter((x) => fertig(anlage, x)).length;
             return (
               <button
-                key={b}
+                key={teilbereich}
                 type="button"
-                aria-current={b === bereich ? "page" : undefined}
-                onClick={() => wechsle(b)}
+                aria-current={teilbereich === bereich ? "page" : undefined}
+                onClick={() => wechsle(teilbereich)}
               >
-                <b>{BEREICHE3[b].l}</b>
+                <b>{BEREICHE3[teilbereich].l}</b>
                 <span className="ui-neben">
-                  {da === l.length ? "vollständig" : `${da} von ${l.length} vollständig`}
+                  {fertige === schrittliste.length
+                    ? "vollständig"
+                    : `${fertige} von ${schrittliste.length} vollständig`}
                 </span>
               </button>
             );
           })}
         </nav>
       )}
-      {!a ? (
-        !s.fehler && (
+      {!anlage ? (
+        !stand.fehler && (
           <Karte>
             <div className="ui-leer">Wird geladen …</div>
           </Karte>
         )
       ) : schritt ? (
         <Abfrage
-          melde={setM}
-          s={s}
-          a={a}
+          melde={setMeldung}
+          s={stand}
+          a={anlage}
           bereich={bereich}
           schritt={schritt}
           geh={geh}
@@ -328,9 +340,9 @@ export function AnlagePage() {
         />
       ) : (
         <Uebersicht
-          melde={setM}
-          s={s}
-          a={a}
+          melde={setMeldung}
+          s={stand}
+          a={anlage}
           bereich={bereich}
           gewaehlt={gewaehlt}
           setGewaehlt={waehle}
@@ -338,7 +350,7 @@ export function AnlagePage() {
           geh={geh}
         />
       )}
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }
@@ -352,31 +364,33 @@ const Marken = ({ t }: { t: Teil }) => (
 );
 
 function Befunde({
-  a,
+  anlage,
   onWahl,
   nurTeile,
   wenn,
 }: {
-  a: Anlage;
+  anlage: Anlage;
   onWahl?: (id: string) => void;
   nurTeile?: Set<string>;
   wenn?: (teil?: string) => boolean;
 }) {
-  const l = pruefe(a).filter((b) => (!nurTeile || (b.teil && nurTeile.has(b.teil))) && (!wenn || wenn(b.teil)));
-  if (!l.length) return null;
+  const befunde = pruefe(anlage).filter(
+    (b) => (!nurTeile || (b.teil && nurTeile.has(b.teil))) && (!wenn || wenn(b.teil)),
+  );
+  if (!befunde.length) return null;
   return (
     <Karte titel={nurTeile ? "Noch offen" : "Was noch fehlt"}>
-      {l.map((b) => (
-        <div key={`${b.teil}${b.text}`} className="an-befund">
+      {befunde.map((befund) => (
+        <div key={`${befund.teil}${befund.text}`} className="an-befund">
           <div>
-            <b className={b.art === "fehler" ? "ui-schlecht" : undefined}>
-              {b.art === "fehler" ? "Passt nicht: " : ""}
+            <b className={befund.art === "fehler" ? "ui-schlecht" : undefined}>
+              {befund.art === "fehler" ? "Passt nicht: " : ""}
             </b>
-            {b.text}
-            {b.auswege && <div className="ui-neben">Möglich sind: {b.auswege.join(", ")}.</div>}
+            {befund.text}
+            {befund.auswege && <div className="ui-neben">Möglich sind: {befund.auswege.join(", ")}.</div>}
           </div>
-          {b.teil && onWahl && a.teile.some((t) => t.id === b.teil) && (
-            <button type="button" className="ui-btn" onClick={() => onWahl(b.teil!)}>
+          {befund.teil && onWahl && anlage.teile.some((t) => t.id === befund.teil) && (
+            <button type="button" className="ui-btn" onClick={() => onWahl(befund.teil!)}>
               Bearbeiten
             </button>
           )}
@@ -388,10 +402,10 @@ function Befunde({
 
 // Geräte, die nach dem Erfassen als Quelle dazugekommen sind. Ein passender Baustein ist vorgeschlagen, der Nutzer
 // entscheidet.
-function Neue({ s, a }: { s: AnlageStand; a: Anlage }) {
+function Neue({ stand, anlage }: { stand: AnlageStand; anlage: Anlage }) {
   const [wahl, setWahl] = useState<Record<string, string>>({});
-  if (!s.neu.length) return null;
-  const passend = (n: Vorschlag) => aktiv(a).filter((t) => t.art === n.art && !t.quellen?.length);
+  if (!stand.neu.length) return null;
+  const passend = (n: Vorschlag) => aktiv(anlage).filter((t) => t.art === n.art && !t.quellen?.length);
   const jetzt = (n: Vorschlag) => wahl[n.id] ?? (passend(n).length === 1 ? passend(n)[0].id : "");
   return (
     <Karte
@@ -403,17 +417,18 @@ function Neue({ s, a }: { s: AnlageStand; a: Anlage }) {
         </p>
       }
     >
-      {s.neu.map((n) => (
-        <div key={n.id} className="ui-wahlzeile">
+      {stand.neu.map((vorschlag) => (
+        <div key={vorschlag.id} className="ui-wahlzeile">
           <div>
-            <b>{n.name}</b>
+            <b>{vorschlag.name}</b>
             <div className="ui-neben">
               {[
-                ARTEN[n.art].l,
-                n.quellen!.length > 1 &&
-                  `${n.quellen!.length} Quellen: ${n.quellen!.map((q) => s.quellen.find((x) => x.id === q)?.label ?? q).join(", ")}`,
-                n.von?.length && `lädt aus ${n.von.map((v) => a.teile.find((t) => t.id === v)?.name).join(", ")}`,
-                n.inaktiv && "gerade nicht aktiv",
+                ARTEN[vorschlag.art].l,
+                vorschlag.quellen!.length > 1 &&
+                  `${vorschlag.quellen!.length} Quellen: ${vorschlag.quellen!.map((q) => stand.quellen.find((x) => x.id === q)?.label ?? q).join(", ")}`,
+                vorschlag.von?.length &&
+                  `lädt aus ${vorschlag.von.map((v) => anlage.teile.find((t) => t.id === v)?.name).join(", ")}`,
+                vorschlag.inaktiv && "gerade nicht aktiv",
               ]
                 .filter(Boolean)
                 .join(", ")}
@@ -422,12 +437,12 @@ function Neue({ s, a }: { s: AnlageStand; a: Anlage }) {
           <div className="ui-reihe">
             <select
               className="ui-auswahl"
-              aria-label={`Was ist ${n.name}?`}
-              value={jetzt(n)}
-              onChange={(e) => setWahl({ ...wahl, [n.id]: e.target.value })}
+              aria-label={`Was ist ${vorschlag.name}?`}
+              value={jetzt(vorschlag)}
+              onChange={(e) => setWahl({ ...wahl, [vorschlag.id]: e.target.value })}
             >
               <option value="">ein weiteres Gerät</option>
-              {passend(n).map((t) => (
+              {passend(vorschlag).map((t) => (
                 <option key={t.id} value={t.id}>
                   das eingetragene Gerät „{t.name}“
                 </option>
@@ -436,14 +451,14 @@ function Neue({ s, a }: { s: AnlageStand; a: Anlage }) {
             <button
               type="button"
               className="ui-btn haupt"
-              onClick={() => s.setze((x) => nimmAuf(x, n, jetzt(n) || undefined))}
+              onClick={() => stand.setze((x) => nimmAuf(x, vorschlag, jetzt(vorschlag) || undefined))}
             >
               Übernehmen
             </button>
             <button
               type="button"
               className="ui-btn"
-              onClick={() => s.setze((x) => ({ ...x, verworfen: [...x.verworfen, ...(n.quellen ?? [])] }))}
+              onClick={() => stand.setze((x) => ({ ...x, verworfen: [...x.verworfen, ...(vorschlag.quellen ?? [])] }))}
             >
               Gehört nicht dazu
             </button>
@@ -468,16 +483,16 @@ const zeige = (id: string) =>
   setTimeout(() => document.getElementById(`teil-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
 
 // Räume mit Messwerten, die noch nicht in der Anlage stehen.
-function RaeumeHinweis({ a, geh }: { a: Anlage; geh: (n: Schritt | null) => void }) {
-  const n = useRaumVorschlaege(a).offen.filter((r) => r.geraete.length).length;
-  if (!n) return null;
+function RaeumeHinweis({ anlage, geh }: { anlage: Anlage; geh: (n: Schritt | null) => void }) {
+  const offene = useRaumVorschlaege(anlage).offen.filter((r) => r.geraete.length).length;
+  if (!offene) return null;
   return (
     <Karte titel="Räume">
       <div className="ui-wahlzeile">
         <div>
-          {n === 1
+          {offene === 1
             ? "Für einen weiteren Raum"
-            : `Für ${n}${a.teile.some((t) => t.art === "raum") ? " weitere" : ""} Räume`}{" "}
+            : `Für ${offene}${anlage.teile.some((t) => t.art === "raum") ? " weitere" : ""} Räume`}{" "}
           kennt FLUX Temperaturen.
           <div className="ui-neben">Übernommen erscheinen sie im Wärmeschema und in der Liveansicht.</div>
         </div>
@@ -493,30 +508,30 @@ function RaeumeHinweis({ a, geh }: { a: Anlage; geh: (n: Schritt | null) => void
 function Uebersicht({
   bereich,
   melde,
-  s,
-  a,
+  s: stand,
+  a: anlage,
   gewaehlt,
   setGewaehlt,
   bestaetige,
   geh,
 }: Teilen & { geh: (n: Schritt | null) => void }) {
-  const d = useMessdaten();
+  const daten = useMessdaten();
   const waehle = (id: string) => {
     setGewaehlt(id);
     zeige(id);
   };
   const hier = (id?: string) => {
-    const t = a.teile.find((x) => x.id === id);
+    const t = anlage.teile.find((x) => x.id === id);
     return t ? bereichVon(t) === bereich : bereich === "gebaeude";
   };
-  const fehler = pruefe(a).some((b) => b.art === "fehler");
-  const luecken = offen(a).filter((x) => hier(x.teil.id));
+  const fehler = pruefe(anlage).some((b) => b.art === "fehler");
+  const luecken = offen(anlage).filter((x) => hier(x.teil.id));
   const haus = bereich === "gebaeude";
   return (
     <>
-      {!a.bestaetigt && (
+      {!anlage.bestaetigt && (
         <Hinweisbox>
-          {!s.gespeichert
+          {!stand.gespeichert
             ? "Diesen Entwurf hat FLUX aus Rollen, Gerätetypen und Einstellungen deiner Quellen abgeleitet. Verbindungen, Wärmetauscher und Heizkreise kennt FLUX nicht, ergänze sie bitte."
             : "Die Anlage ist noch nicht bestätigt."}{" "}
           {fehler ? (
@@ -528,12 +543,12 @@ function Uebersicht({
           )}
         </Hinweisbox>
       )}
-      {!haus && <SchemaKlapp art={bereich} a={a} gewaehlt={gewaehlt} onWahl={waehle} />}
-      <Neue s={s} a={a} />
-      {bereich === "strom" && <PvOhneEintrag s={s} onNeu={waehle} />}
-      {haus && <RaeumeHinweis a={a} geh={geh} />}
-      <Befunde a={a} onWahl={waehle} wenn={hier} />
-      <FehlendeWerte a={a} d={d} onWahl={waehle} wenn={hier} />
+      {!haus && <SchemaKlapp art={bereich} anlage={anlage} gewaehlt={gewaehlt} onWahl={waehle} />}
+      <Neue stand={stand} anlage={anlage} />
+      {bereich === "strom" && <PvOhneEintrag stand={stand} onNeu={waehle} />}
+      {haus && <RaeumeHinweis anlage={anlage} geh={geh} />}
+      <Befunde anlage={anlage} onWahl={waehle} wenn={hier} />
+      <FehlendeWerte anlage={anlage} daten={daten} onWahl={waehle} wenn={hier} />
       {luecken.length > 0 && (
         <Karte
           titel="Offene Angaben"
@@ -544,47 +559,55 @@ function Uebersicht({
             </p>
           }
         >
-          {luecken.map(({ teil: t, feld, unbekannt }) => (
-            <div key={t.id + feld.k} className="ui-posten an-befund">
+          {luecken.map(({ teil: teil, feld, unbekannt }) => (
+            <div key={teil.id + feld.k} className="ui-posten an-befund">
               <div>
-                {t.name}: {feld.l.replace(/\?$/, "")}
+                {teil.name}: {feld.l.replace(/\?$/, "")}
                 {unbekannt && <span className="ui-neben">bisher unbekannt</span>}
               </div>
-              <button type="button" className="ui-btn" onClick={() => waehle(t.id)}>
+              <button type="button" className="ui-btn" onClick={() => waehle(teil.id)}>
                 Bearbeiten
               </button>
             </div>
           ))}
         </Karte>
       )}
-      {haus && <HausUebersicht s={s} a={a} melde={melde} />}
-      {haus && <HausVorschau s={s} a={a} geh={geh} />}
-      {haus && <RaumListe s={s} a={a} offenId={gewaehlt} onWeg={() => setGewaehlt(null)} />}
-      {BEREICHE3[bereich].gruppen.map(([titel, b]) => {
-        const l = a.teile.filter((t) => t.art !== "raum" && b.includes(ARTEN[t.art].bereich));
+      {haus && <HausUebersicht stand={stand} anlage={anlage} melde={melde} />}
+      {haus && <HausVorschau stand={stand} anlage={anlage} geh={geh} />}
+      {haus && <RaumListe stand={stand} anlage={anlage} offenId={gewaehlt} onWeg={() => setGewaehlt(null)} />}
+      {BEREICHE3[bereich].gruppen.map(([titel, karte]) => {
+        const teile = anlage.teile.filter((t) => t.art !== "raum" && karte.includes(ARTEN[t.art].bereich));
         return (
-          l.length > 0 && (
-            <Karte key={titel} titel={titel} zusatz={String(l.length)}>
-              {l.map((t) => (
-                <div key={t.id} id={`teil-${t.id}`}>
+          teile.length > 0 && (
+            <Karte key={titel} titel={titel} zusatz={String(teile.length)}>
+              {teile.map((teil) => (
+                <div key={teil.id} id={`teil-${teil.id}`}>
                   <Klappzeile
-                    key={gewaehlt === t.id ? "auf" : "zu"}
-                    auf={gewaehlt === t.id}
-                    ruht={t.status === "stillgelegt"}
-                    name={t.name}
+                    key={gewaehlt === teil.id ? "auf" : "zu"}
+                    auf={gewaehlt === teil.id}
+                    ruht={teil.status === "stillgelegt"}
+                    name={teil.name}
                     neben={[
-                      t.name !== ARTEN[t.art].l && ARTEN[t.art].l,
-                      t.ziele.length > 0 &&
-                        `${VERB[t.art] ?? "liefert an"} ${t.ziele.length > 3 ? `${t.ziele.length} Ziele` : t.ziele.map((z) => zielName(a, z.zu)).join(", ")}`,
-                      messText(t, d),
+                      teil.name !== ARTEN[teil.art].l && ARTEN[teil.art].l,
+                      teil.ziele.length > 0 &&
+                        `${VERB[teil.art] ?? "liefert an"} ${teil.ziele.length > 3 ? `${teil.ziele.length} Ziele` : teil.ziele.map((z) => zielName(anlage, z.zu)).join(", ")}`,
+                      messText(teil, daten),
                     ]
                       .filter(Boolean)
                       .join(", ")}
-                    rechts={<Marken t={t} />}
+                    rechts={<Marken t={teil} />}
                   >
-                    <Messwerte a={a} t={t} d={d} s={s} />
-                    {d.quellen && belegung(t, d.quellen).length > 0 && <h4 className="ui-zwischentitel">Angaben</h4>}
-                    <TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} onWeg={() => setGewaehlt(null)} />
+                    <Messwerte anlage={anlage} teil={teil} daten={daten} stand={stand} />
+                    {daten.quellen && belegung(teil, daten.quellen).length > 0 && (
+                      <h4 className="ui-zwischentitel">Angaben</h4>
+                    )}
+                    <TeilFormular
+                      anlage={anlage}
+                      teil={teil}
+                      setze={stand.setze}
+                      quellen={stand.quellen}
+                      onWeg={() => setGewaehlt(null)}
+                    />
                   </Klappzeile>
                 </div>
               ))}
@@ -592,11 +615,11 @@ function Uebersicht({
           )
         );
       })}
-      {!haus && !technikIn(a, bereich).length && (
+      {!haus && !technikIn(anlage, bereich).length && (
         <Karte>
           <div className="ui-leer">
             Hier ist noch nichts eingetragen.{" "}
-            <button type="button" className="ui-btn haupt" onClick={() => geh(erster(a, bereich))}>
+            <button type="button" className="ui-btn haupt" onClick={() => geh(erster(anlage, bereich))}>
               Geräte ankreuzen
             </button>
           </div>
@@ -604,7 +627,7 @@ function Uebersicht({
       )}
       {!haus && (
         <Karte titel="Etwas hinzufügen">
-          <Hinzufuegen s={s} onNeu={waehle} arten={artenIn(bereich)} />
+          <Hinzufuegen stand={stand} onNeu={waehle} arten={artenIn(bereich)} />
         </Karte>
       )}
     </>
@@ -616,7 +639,7 @@ const artenIn = (b: Teilbereich): Art[] =>
     (x, i, l) => l.indexOf(x) === i && BEREICHE3[b].gruppen.some(([, g]) => g.includes(ARTEN[x as Art].bereich)),
   ) as Art[];
 
-function Hinzufuegen({ s, arten, onNeu }: { s: AnlageStand; arten: Art[]; onNeu?: (id: string) => void }) {
+function Hinzufuegen({ stand, arten, onNeu }: { stand: AnlageStand; arten: Art[]; onNeu?: (id: string) => void }) {
   const optionen: Array<[string, string, (x: Anlage) => Anlage]> = [
     ...KACHELN.filter((k) => arten.includes(k.art)).map(
       (k) => [k.v, k.l, (x: Anlage) => plus(x, k)] as [string, string, (x: Anlage) => Anlage],
@@ -639,13 +662,13 @@ function Hinzufuegen({ s, arten, onNeu }: { s: AnlageStand; arten: Art[]; onNeu?
       className="ui-auswahl"
       aria-label="Gerät hinzufügen"
       value=""
-      onChange={(e) => {
-        const o = optionen.find(([v]) => v === e.target.value);
-        if (!o) return;
+      onChange={(ereignis) => {
+        const gewaehlte = optionen.find(([v]) => v === ereignis.target.value);
+        if (!gewaehlte) return;
         let id = "";
-        s.setze((x) => {
+        stand.setze((x) => {
           const da = new Set(x.teile.map((t) => t.id));
-          const n = o[2](x);
+          const n = gewaehlte[2](x);
           id = n.teile.find((t) => !da.has(t.id))?.id ?? "";
           return n;
         });
@@ -666,24 +689,29 @@ function Hinzufuegen({ s, arten, onNeu }: { s: AnlageStand; arten: Art[]; onNeu?
 function Abfrage({
   bereich,
   melde,
-  s,
-  a,
+  s: stand,
+  a: anlage,
   schritt,
   geh,
   gewaehlt,
   setGewaehlt,
   bestaetige,
 }: Teilen & { schritt: Schritt; geh: (n: Schritt | null) => void }) {
-  const l = schritte(a, bereich);
-  const i = Math.max(0, l.indexOf(schritt));
-  const hier = l[i];
-  const teile = IN[hier] ? a.teile.filter((t) => IN[hier]!.includes(t.art) && t.status !== "stillgelegt") : [];
-  const fehler = pruefe(a).some((b) => b.art === "fehler");
+  const schrittliste = schritte(anlage, bereich);
+  const i = Math.max(0, schrittliste.indexOf(schritt));
+  const hier = schrittliste[i];
+  const teile = ARTEN_JE_SCHRITT[hier]
+    ? anlage.teile.filter((t) => ARTEN_JE_SCHRITT[hier]!.includes(t.art) && t.status !== "stillgelegt")
+    : [];
+  const fehler = pruefe(anlage).some((b) => b.art === "fehler");
   const danach = ALLE[ALLE.indexOf(bereich) + 1];
   const waehle = (id: string) => {
-    const t = a.teile.find((x) => x.id === id);
+    const t = anlage.teile.find((x) => x.id === id);
     const ziel =
-      t && (t.art === "raum" ? ("raeume" as Schritt) : schritte(a, bereichVon(t)).find((x) => IN[x]?.includes(t.art)));
+      t &&
+      (t.art === "raum"
+        ? ("raeume" as Schritt)
+        : schritte(anlage, bereichVon(t)).find((x) => ARTEN_JE_SCHRITT[x]?.includes(t.art)));
     if (ziel && ziel !== hier) geh(ziel);
     setGewaehlt(id);
     zeige(id);
@@ -692,23 +720,23 @@ function Abfrage({
   return (
     <div className="er">
       <ol className="er-schritte" aria-label="Schritte">
-        {l.map((x, n) => (
-          <li key={x} className={`${n === i ? "jetzt" : ""}${fertig(a, x) ? " fertig" : ""}`}>
+        {schrittliste.map((schritt, nummer) => (
+          <li key={schritt} className={`${nummer === i ? "jetzt" : ""}${fertig(anlage, schritt) ? " fertig" : ""}`}>
             <button
               type="button"
-              aria-label={`${n + 1} ${nameVon(a, x)}${fertig(a, x) ? ", vollständig" : ""}`}
-              aria-current={n === i ? "step" : undefined}
-              onClick={() => geh(x)}
+              aria-label={`${nummer + 1} ${nameVon(anlage, schritt)}${fertig(anlage, schritt) ? ", vollständig" : ""}`}
+              aria-current={nummer === i ? "step" : undefined}
+              onClick={() => geh(schritt)}
             >
-              <b>{n + 1}</b>
-              <span>{nameVon(a, x)}</span>
+              <b>{nummer + 1}</b>
+              <span>{nameVon(anlage, schritt)}</span>
             </button>
           </li>
         ))}
       </ol>
-      {(hier === "haus" || hier === "raeume" || hier === "grundriss") && fehltIm(a, hier).length > 0 && (
+      {(hier === "haus" || hier === "raeume" || hier === "grundriss") && fehltIm(anlage, hier).length > 0 && (
         <p className="ui-neben er-fehlt">
-          {hier === "grundriss" ? "Noch nicht im Plan" : "Noch offen"}: {fehltIm(a, hier).join(", ")}.
+          {hier === "grundriss" ? "Noch nicht im Plan" : "Noch offen"}: {fehltIm(anlage, hier).join(", ")}.
         </p>
       )}
       {(hier === "waermeDa" || hier === "stromDa") && (
@@ -721,42 +749,48 @@ function Abfrage({
             </p>
           }
         >
-          <Ankreuzen a={a} setze={s.setze} bereiche={BEREICHE3[bereich].gruppen.flatMap(([, b]) => b)} />
+          <Ankreuzen anlage={anlage} setze={stand.setze} bereiche={BEREICHE3[bereich].gruppen.flatMap(([, b]) => b)} />
         </Karte>
       )}
-      {IN[hier] && (
+      {ARTEN_JE_SCHRITT[hier] && (
         <>
-          <Karte titel={nameVon(a, hier)} zusatz={teile.length ? String(teile.length) : undefined}>
-            {teile.map((t) => {
-              const auf = gewaehlt === t.id || teile.length === 1;
-              const n = offen(a).filter((x) => x.teil.id === t.id && !x.unbekannt).length;
+          <Karte titel={nameVon(anlage, hier)} zusatz={teile.length ? String(teile.length) : undefined}>
+            {teile.map((teil) => {
+              const auf = gewaehlt === teil.id || teile.length === 1;
+              const offeneStellen = offen(anlage).filter((x) => x.teil.id === teil.id && !x.unbekannt).length;
               return (
-                <div key={t.id} id={`teil-${t.id}`}>
+                <div key={teil.id} id={`teil-${teil.id}`}>
                   <Klappzeile
                     key={auf ? "auf" : "zu"}
                     auf={auf}
-                    name={t.name}
+                    name={teil.name}
                     neben={
                       [
-                        t.name !== ARTEN[t.art].l && ARTEN[t.art].l,
-                        t.ziele.length > 0 &&
-                          `${VERB[t.art] ?? "liefert an"} ${t.ziele.length > 3 ? `${t.ziele.length} Ziele` : t.ziele.map((z) => zielName(a, z.zu)).join(", ")}`,
-                        n > 0 && `${n} ${n === 1 ? "Angabe" : "Angaben"} offen`,
+                        teil.name !== ARTEN[teil.art].l && ARTEN[teil.art].l,
+                        teil.ziele.length > 0 &&
+                          `${VERB[teil.art] ?? "liefert an"} ${teil.ziele.length > 3 ? `${teil.ziele.length} Ziele` : teil.ziele.map((z) => zielName(anlage, z.zu)).join(", ")}`,
+                        offeneStellen > 0 && `${offeneStellen} ${offeneStellen === 1 ? "Angabe" : "Angaben"} offen`,
                       ]
                         .filter(Boolean)
                         .join(", ") || "vollständig"
                     }
-                    rechts={<Marken t={t} />}
+                    rechts={<Marken t={teil} />}
                   >
-                    <TeilFormular a={a} t={t} setze={s.setze} quellen={s.quellen} onWeg={() => setGewaehlt(null)} />
+                    <TeilFormular
+                      anlage={anlage}
+                      teil={teil}
+                      setze={stand.setze}
+                      quellen={stand.quellen}
+                      onWeg={() => setGewaehlt(null)}
+                    />
                   </Klappzeile>
                 </div>
               );
             })}
             <div className="ui-abstand">
               <Hinzufuegen
-                s={s}
-                arten={IN[hier]!}
+                stand={stand}
+                arten={ARTEN_JE_SCHRITT[hier]!}
                 onNeu={(id) => {
                   setGewaehlt(id);
                   zeige(id);
@@ -764,52 +798,52 @@ function Abfrage({
               />
             </div>
           </Karte>
-          <Befunde a={a} nurTeile={new Set(teile.map((t) => t.id))} />
+          <Befunde anlage={anlage} nurTeile={new Set(teile.map((t) => t.id))} />
         </>
       )}
-      {hier === "erzeugung" && <PvOhneEintrag s={s} onNeu={waehle} />}
-      {hier === "raeume" && <RaeumeSchritt s={s} a={a} />}
-      {hier === "grundriss" && <HausAnsichten s={s} a={a} melde={melde} geh={geh} />}
-      {hier === "haus" && <HausSchritt s={s} a={a} melde={melde} />}
+      {hier === "erzeugung" && <PvOhneEintrag stand={stand} onNeu={waehle} />}
+      {hier === "raeume" && <RaeumeSchritt stand={stand} anlage={anlage} />}
+      {hier === "grundriss" && <HausAnsichten stand={stand} anlage={anlage} melde={melde} geh={geh} />}
+      {hier === "haus" && <HausSchritt stand={stand} anlage={anlage} melde={melde} />}
       {(hier === "speicher" || hier === "verteilung") &&
-        konkurrenz(a)
-          .filter((k) => imSpeicher(a, k.zu) === (hier === "speicher"))
-          .map((k) => {
-            const folge = k.von.map((t) => t.id);
-            const gesetzt = k.von.every((t) => t.ziele.find((z) => z.zu === k.zu)?.rang != null);
+        konkurrenz(anlage)
+          .filter((k) => imSpeicher(anlage, k.zu) === (hier === "speicher"))
+          .map((konflikt) => {
+            const folge = konflikt.von.map((t) => t.id);
+            const gesetzt = konflikt.von.every((t) => t.ziele.find((z) => z.zu === konflikt.zu)?.rang != null);
             const tausche = (n: number, d: number) => {
               const f = [...folge];
               [f[n], f[n + d]] = [f[n + d], f[n]];
-              s.setze((x) => setzeRang(x, k.zu, f));
+              stand.setze((x) => setzeRang(x, konflikt.zu, f));
             };
 
             return (
               <Karte
-                key={k.zu}
-                titel={`Wer versorgt „${zielName(a, k.zu)}“ zuerst?`}
+                key={konflikt.zu}
+                titel={`Wer versorgt „${zielName(anlage, konflikt.zu)}“ zuerst?`}
                 info={<p>Oben steht, was bevorzugt läuft. Was darunter steht, springt ein, wenn es nicht reicht.</p>}
               >
-                {k.von.map((t, n) => (
-                  <div key={t.id} className="ui-wahlzeile">
+                {konflikt.von.map((teil, nummer) => (
+                  <div key={teil.id} className="ui-wahlzeile">
                     <div>
-                      <b>{n + 1}.</b> {t.name}
+                      <b>{nummer + 1}.</b> {teil.name}
                     </div>
                     <div className="ui-reihe">
                       <button
                         type="button"
                         className="ui-btn ui-btn-quad"
-                        aria-label={`${t.name} nach oben`}
-                        disabled={!n}
-                        onClick={() => tausche(n, -1)}
+                        aria-label={`${teil.name} nach oben`}
+                        disabled={!nummer}
+                        onClick={() => tausche(nummer, -1)}
                       >
                         ↑
                       </button>
                       <button
                         type="button"
                         className="ui-btn ui-btn-quad"
-                        aria-label={`${t.name} nach unten`}
-                        disabled={n === k.von.length - 1}
-                        onClick={() => tausche(n, 1)}
+                        aria-label={`${teil.name} nach unten`}
+                        disabled={nummer === konflikt.von.length - 1}
+                        onClick={() => tausche(nummer, 1)}
                       >
                         ↓
                       </button>
@@ -820,7 +854,7 @@ function Abfrage({
                   <button
                     type="button"
                     className="ui-btn haupt ui-abstand"
-                    onClick={() => s.setze((x) => setzeRang(x, k.zu, folge))}
+                    onClick={() => stand.setze((x) => setzeRang(x, konflikt.zu, folge))}
                   >
                     Diese Reihenfolge stimmt
                   </button>
@@ -830,8 +864,8 @@ function Abfrage({
           })}
       {hier === "pruefen" && (
         <>
-          <Befunde a={a} onWahl={waehle} />
-          <SchemaKlapp a={a} gewaehlt={gewaehlt} onWahl={waehle} />
+          <Befunde anlage={anlage} onWahl={waehle} />
+          <SchemaKlapp anlage={anlage} gewaehlt={gewaehlt} onWahl={waehle} />
           <Karte titel={fehler ? "Noch nicht ganz fertig" : "Stimmt das so?"}>
             <p>
               {fehler
@@ -841,7 +875,7 @@ function Abfrage({
             <button
               type="button"
               className="ui-btn haupt ui-abstand"
-              disabled={fehler || !a.teile.length}
+              disabled={fehler || !anlage.teile.length}
               onClick={bestaetige}
             >
               Anlage bestätigen
@@ -850,16 +884,16 @@ function Abfrage({
         </>
       )}
       {bereich !== "gebaeude" && hier !== "pruefen" && (
-        <SchemaKlapp art={bereich} a={a} gewaehlt={gewaehlt} onWahl={waehle} />
+        <SchemaKlapp art={bereich} anlage={anlage} gewaehlt={gewaehlt} onWahl={waehle} />
       )}
       <div className="ui-reihe er-nav">
         {i > 0 && (
-          <button type="button" className="ui-btn" onClick={() => geh(l[i - 1])}>
+          <button type="button" className="ui-btn" onClick={() => geh(schrittliste[i - 1])}>
             Zurück
           </button>
         )}
-        {i < l.length - 1 ? (
-          <button type="button" className="ui-btn haupt" onClick={() => geh(l[i + 1])}>
+        {i < schrittliste.length - 1 ? (
+          <button type="button" className="ui-btn haupt" onClick={() => geh(schrittliste[i + 1])}>
             Weiter
           </button>
         ) : (

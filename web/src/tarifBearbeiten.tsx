@@ -29,7 +29,7 @@ export const rund = (v: number) => Math.round(v * 1e6) / 1e6;
 const nackt = (l: Zeitraum[]) => sortiert(l).map(({ gueltigAb, werte }) => ({ gueltigAb, werte }));
 
 async function ladeZeiten(bloecke: readonly Block[]): Promise<Zeiten> {
-  const l = await Promise.all(
+  const geladene = await Promise.all(
     bloecke.map(async (b) => {
       const r = await fetch(`api/perioden/${b}`);
       const j = await r.json();
@@ -38,15 +38,15 @@ async function ladeZeiten(bloecke: readonly Block[]): Promise<Zeiten> {
     }),
   );
 
-  return Object.fromEntries(l) as Zeiten;
+  return Object.fromEntries(geladene) as Zeiten;
 }
 
-function pruefe(bloecke: readonly Block[], z: Zeiten): string | null {
+function pruefe(bloecke: readonly Block[], zeiten: Zeiten): string | null {
   for (const b of bloecke) {
-    if (z[b].some((x) => !/^20\d\d-/.test(x.gueltigAb))) {
+    if (zeiten[b].some((x) => !/^20\d\d-/.test(x.gueltigAb))) {
       return `${NAME[b]}: Bei einem Zeitraum fehlt ein gültiges Datum.`;
     }
-    if (new Set(z[b].map((x) => x.gueltigAb)).size < z[b].length) {
+    if (new Set(zeiten[b].map((x) => x.gueltigAb)).size < zeiten[b].length) {
       return `${NAME[b]}: Zwei Zeiträume beginnen am selben Tag.`;
     }
   }
@@ -65,8 +65,8 @@ export function useTarif<Z extends object = never>(
   const [wahl, setWahl] = useState<Partial<Record<Block, string>>>({});
   const [fehler, setFehler] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const lade = async () => {
     setFehler(false);
     try {
@@ -127,30 +127,30 @@ export function useTarif<Z extends object = never>(
   );
 
   const zahl = (
-    b: Block,
-    f: string,
+    block: Block,
+    feldname: string,
     label: string,
     einheit: string,
     extra: { hinweis?: string; faktor?: number } = {},
   ): ReactNode => {
-    const k = extra.faktor ?? 1;
+    const faktor = extra.faktor ?? 1;
     return (
       <ZahlFeld
-        key={f}
+        key={feldname}
         label={label}
         einheit={einheit}
         min={0}
         hinweis={extra.hinweis}
-        wert={rund((akt(b).werte[f] ?? 0) * k)}
-        onChange={(v) => setze(b, { [f]: rund((v === "" ? 0 : v) / k) })}
+        wert={rund((akt(block).werte[feldname] ?? 0) * faktor)}
+        onChange={(v) => setze(block, { [feldname]: rund((v === "" ? 0 : v) / faktor) })}
       />
     );
   };
 
   const speichern = async () => {
     if (!entwurf) return;
-    const f = pruefe(bloecke, entwurf.zeiten) ?? pruefeMehr?.(entwurf.zeiten);
-    if (f) return setM({ ok: false, text: f });
+    const meldungstext = pruefe(bloecke, entwurf.zeiten) ?? pruefeMehr?.(entwurf.zeiten);
+    if (meldungstext) return setMeldung({ ok: false, text: meldungstext });
     setBusy(true);
     let fehltext: string | undefined;
     try {
@@ -182,7 +182,7 @@ export function useTarif<Z extends object = never>(
       setStand(entwurf.zeiten);
       setEntwurf(null);
     }
-    setM(
+    setMeldung(
       fehltext ? { ok: false, text: `Nicht vollständig gespeichert: ${fehltext}` } : { ok: true, text: "Gespeichert." },
     );
     setBusy(false);
@@ -199,7 +199,7 @@ export function useTarif<Z extends object = never>(
           setWahl({});
         }}
       />
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </>
   );
 

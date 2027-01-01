@@ -4,7 +4,7 @@
 // Technische Daten der PV-Anlagen: Modulstränge mit Größe, Ausrichtung und Neigung. Daraus entsteht die
 // Ertragsprognose.
 
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import type { AnlageStand } from "./anlageStand";
 import type { Setze } from "./AnlageTeile";
 import { neuesTeil, neueId, setzeStraenge, strangKwp, type Strang, type Teil } from "./anlage/modell";
@@ -18,35 +18,37 @@ const richtung = (az: number) =>
   ];
 
 // Modulfelder einer PV-Anlage: Module, Ausrichtung und Neigung.
-export function PvStraenge({ t, setze }: { t: Teil; setze: Setze }) {
-  const l = t.straenge ?? [];
+export function PvStraenge({ teil, setze }: { teil: Teil; setze: Setze }) {
+  const straenge = teil.straenge ?? [];
   const neu = (f: (l: Strang[]) => Strang[]) =>
-    setze((a) => ({ ...a, teile: a.teile.map((x) => (x.id === t.id ? setzeStraenge(x, f(x.straenge ?? [])) : x)) }));
-  const um = (id: string, p: Partial<Strang>) => neu((x) => x.map((s) => (s.id === id ? { ...s, ...p } : s)));
+    setze((a) => ({ ...a, teile: a.teile.map((x) => (x.id === teil.id ? setzeStraenge(x, f(x.straenge ?? [])) : x)) }));
+  const passeAn = (id: string, p: Partial<Strang>) => neu((x) => x.map((s) => (s.id === id ? { ...s, ...p } : s)));
   return (
     <>
-      <h4 className="ui-zwischentitel">Modulstränge{l.length > 0 && `, zusammen ${nf(strangKwp(l), 2)} kWp`}</h4>
-      {!l.length && (
+      <h4 className="ui-zwischentitel">
+        Modulstränge{straenge.length > 0 && `, zusammen ${zahlText(strangKwp(straenge), 2)} kWp`}
+      </h4>
+      {!straenge.length && (
         <p className="ui-neben">
           Ohne Modulstränge gibt es für diese Anlage keine Ertragsprognose. Ein Strang steht für Module mit gleicher
           Ausrichtung und Neigung.
         </p>
       )}
-      {l.map((s) => (
-        <div key={s.id} className="an-heizflaeche">
+      {straenge.map((strang) => (
+        <div key={strang.id} className="an-heizflaeche">
           <div className="ui-wahlzeile">
             <div>
-              <b>Strang {s.nr}</b>
+              <b>Strang {strang.nr}</b>
               <div className="ui-neben">
-                {nf(strangKwp([s]), 2)} kWp, {richtung(s.azimuth)}, {s.tilt}° geneigt
+                {zahlText(strangKwp([strang]), 2)} kWp, {richtung(strang.azimuth)}, {strang.tilt}° geneigt
               </div>
             </div>
             <button
               type="button"
               className="ui-btn"
-              aria-label={`Strang ${s.nr} entfernen`}
+              aria-label={`Strang ${strang.nr} entfernen`}
               onClick={() => {
-                if (window.confirm(`Strang ${s.nr} entfernen?`)) neu((x) => x.filter((y) => y.id !== s.id));
+                if (window.confirm(`Strang ${strang.nr} entfernen?`)) neu((x) => x.filter((y) => y.id !== strang.id));
               }}
             >
               Entfernen
@@ -56,18 +58,18 @@ export function PvStraenge({ t, setze }: { t: Teil; setze: Setze }) {
             <ZahlFeld
               label="Module"
               min={0}
-              wert={s.moduleCount}
+              wert={strang.moduleCount}
               onChange={(v) => {
-                if (v !== "") um(s.id, { moduleCount: v });
+                if (v !== "") passeAn(strang.id, { moduleCount: v });
               }}
             />
             <ZahlFeld
               label="Leistung je Modul"
               einheit="Wp"
               min={0}
-              wert={s.moduleWp}
+              wert={strang.moduleWp}
               onChange={(v) => {
-                if (v !== "") um(s.id, { moduleWp: v });
+                if (v !== "") passeAn(strang.id, { moduleWp: v });
               }}
             />
             <ZahlFeld
@@ -75,10 +77,10 @@ export function PvStraenge({ t, setze }: { t: Teil; setze: Setze }) {
               einheit="°"
               min={-180}
               max={180}
-              wert={s.azimuth}
+              wert={strang.azimuth}
               hinweis="0 Süd, −90 Ost, 90 West"
               onChange={(v) => {
-                if (v !== "") um(s.id, { azimuth: v });
+                if (v !== "") passeAn(strang.id, { azimuth: v });
               }}
             />
             <ZahlFeld
@@ -86,10 +88,10 @@ export function PvStraenge({ t, setze }: { t: Teil; setze: Setze }) {
               einheit="°"
               min={0}
               max={90}
-              wert={s.tilt}
+              wert={strang.tilt}
               hinweis="0 flach, 90 senkrecht"
               onChange={(v) => {
-                if (v !== "") um(s.id, { tilt: v });
+                if (v !== "") passeAn(strang.id, { tilt: v });
               }}
             />
           </Formular>
@@ -99,11 +101,11 @@ export function PvStraenge({ t, setze }: { t: Teil; setze: Setze }) {
         type="button"
         className="ui-btn ui-abstand"
         onClick={() =>
-          neu((x) => [
-            ...x,
+          neu((bisherige) => [
+            ...bisherige,
             {
               id: neueId("strang"),
-              nr: x.reduce((n, s) => Math.max(n, s.nr), 0) + 1,
+              nr: bisherige.reduce((n, s) => Math.max(n, s.nr), 0) + 1,
               moduleCount: 10,
               moduleWp: 400,
               azimuth: 0,
@@ -119,15 +121,15 @@ export function PvStraenge({ t, setze }: { t: Teil; setze: Setze }) {
 }
 
 // Anlagen aus der früheren Seite „PV-Anlagendaten“, die im Modell noch fehlen.
-export function PvOhneEintrag({ s, onNeu }: { s: AnlageStand; onNeu?: (id: string) => void }) {
-  if (!s.pvOhne.length) return null;
+export function PvOhneEintrag({ stand, onNeu }: { stand: AnlageStand; onNeu?: (id: string) => void }) {
+  if (!stand.pvOhne.length) return null;
   const weg = async (id: string, name: string) => {
     if (!window.confirm(`„${name}“ aus der Ertragsprognose löschen?`)) return;
     const l = await fetch("api/pvanlagen")
       .then((r) => r.json())
       .catch(() => null);
     if (Array.isArray(l)) await sende("api/pvanlagen", { anlagen: l.filter((x) => x.id !== id) });
-    s.lade();
+    stand.lade();
   };
 
   return (
@@ -135,11 +137,11 @@ export function PvOhneEintrag({ s, onNeu }: { s: AnlageStand; onNeu?: (id: strin
       titel="PV-Anlagen nur in der Prognose"
       info={<p>Diese Anlagen haben Modulstränge für die Ertragsprognose, stehen aber noch nicht in deiner Anlage.</p>}
     >
-      {s.pvOhne.map((p) => (
-        <div key={p.id} className="ui-wahlzeile">
+      {stand.pvOhne.map((pvOhne) => (
+        <div key={pvOhne.id} className="ui-wahlzeile">
           <div>
-            <b>{p.name}</b>
-            <div className="ui-neben">{nf(p.kwp, 2)} kWp</div>
+            <b>{pvOhne.name}</b>
+            <div className="ui-neben">{zahlText(pvOhne.kwp, 2)} kWp</div>
           </div>
           <div className="ui-reihe">
             <button
@@ -147,8 +149,11 @@ export function PvOhneEintrag({ s, onNeu }: { s: AnlageStand; onNeu?: (id: strin
               className="ui-btn haupt"
               onClick={() => {
                 let id = "";
-                s.setze((a) => {
-                  const n = setzeStraenge(neuesTeil(a, "pv", p.name, {}, { quellen: p.quellen }), p.straenge);
+                stand.setze((a) => {
+                  const n = setzeStraenge(
+                    neuesTeil(a, "pv", pvOhne.name, {}, { quellen: pvOhne.quellen }),
+                    pvOhne.straenge,
+                  );
                   id = n.id;
                   return { ...a, teile: [...a.teile, n] };
                 });
@@ -158,7 +163,7 @@ export function PvOhneEintrag({ s, onNeu }: { s: AnlageStand; onNeu?: (id: strin
             >
               Eintragen
             </button>
-            <button type="button" className="ui-btn" onClick={() => void weg(p.id, p.name)}>
+            <button type="button" className="ui-btn" onClick={() => void weg(pvOhne.id, pvOhne.name)}>
               Löschen
             </button>
           </div>

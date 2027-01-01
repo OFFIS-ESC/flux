@@ -50,11 +50,11 @@ export const zugang = (art: RestSystem): Zugang => ({ ...LEER, ...alle()[art] })
 
 // Adresse, wie ein Mensch sie eingibt, in die der Schnittstelle übersetzen. Leer, wenn sie ungültig ist.
 export function basis(art: RestSystem, adresse: string): string {
-  const a = adresse.trim().replace(/\/+$/, "");
-  if (!a) return "";
+  const bereinigt = adresse.trim().replace(/\/+$/, "");
+  if (!bereinigt) return "";
   try {
-    const ganz = /^\w+:\/\//.test(a);
-    const u = new URL(ganz ? a : `http://${a}`);
+    const ganz = /^\w+:\/\//.test(bereinigt);
+    const u = new URL(ganz ? bereinigt : `http://${bereinigt}`);
     if (!/^https?:$/.test(u.protocol) || !u.hostname) return "";
     const port = u.port || (u.protocol === "http:" && !ganz ? PORT[art] : "");
     return `${u.protocol}//${u.hostname}${port ? `:${port}` : ""}${u.pathname.replace(/\/(rest|v1)?\/?$/, "")}`;
@@ -82,32 +82,32 @@ export interface Anfrage {
 }
 
 // Anfrage an ioBroker oder openHAB. Wirft bei jedem Fehler, mit dem Grund, den die Gegenstelle nennt.
-export async function frage(art: RestSystem, z: Zugang, pfad: string, a: Anfrage = {}): Promise<any> {
-  const url = basis(art, z.adresse);
+export async function frage(art: RestSystem, zugang: Zugang, pfad: string, anfrage: Anfrage = {}): Promise<any> {
+  const url = basis(art, zugang.adresse);
   if (!url) throw new Error("Die Adresse ist ungültig");
   const headers: Record<string, string> = {
     Accept: "application/json",
-    ...(a.json !== undefined
+    ...(anfrage.json !== undefined
       ? { "Content-Type": "application/json" }
-      : a.text !== undefined
+      : anfrage.text !== undefined
         ? { "Content-Type": "text/plain" }
         : {}),
   };
 
-  if (art === "openhab" && z.token) {
-    headers.Authorization = `Bearer ${z.token}`;
-  } else if (z.benutzer) {
-    headers.Authorization = `Basic ${Buffer.from(`${z.benutzer}:${z.passwort}`).toString("base64")}`;
+  if (art === "openhab" && zugang.token) {
+    headers.Authorization = `Bearer ${zugang.token}`;
+  } else if (zugang.benutzer) {
+    headers.Authorization = `Basic ${Buffer.from(`${zugang.benutzer}:${zugang.passwort}`).toString("base64")}`;
   }
 
-  let r: Response;
+  let antwort: Response;
   try {
-    r = await fetch(`${url}${pfad}`, {
-      method: a.method ?? "GET",
+    antwort = await fetch(`${url}${pfad}`, {
+      method: anfrage.method ?? "GET",
       headers,
-      body: a.json !== undefined ? JSON.stringify(a.json) : a.text,
+      body: anfrage.json !== undefined ? JSON.stringify(anfrage.json) : anfrage.text,
       redirect: "error",
-      signal: AbortSignal.timeout(a.frist ?? 8000),
+      signal: AbortSignal.timeout(anfrage.frist ?? 8000),
     });
   } catch (e: any) {
     const c = e?.cause;
@@ -116,20 +116,20 @@ export async function frage(art: RestSystem, z: Zugang, pfad: string, a: Anfrage
     );
   }
 
-  const roh = await r.text();
-  let j: any = null;
+  const roh = await antwort.text();
+  let daten: any = null;
   try {
-    j = roh ? JSON.parse(roh) : null;
+    daten = roh ? JSON.parse(roh) : null;
   } catch {
     /* kein JSON */
   }
 
-  if (!r.ok) {
-    const grund = j?.error?.message ?? j?.error;
-    throw new Error(`HTTP ${r.status}${typeof grund === "string" ? `: ${grund.slice(0, 200)}` : ""}`);
+  if (!antwort.ok) {
+    const grund = daten?.error?.message ?? daten?.error;
+    throw new Error(`HTTP ${antwort.status}${typeof grund === "string" ? `: ${grund.slice(0, 200)}` : ""}`);
   }
-  if (roh && j === null && !/^\s*null\s*$/.test(roh) && (a.method ?? "GET") === "GET") {
+  if (roh && daten === null && !/^\s*null\s*$/.test(roh) && (anfrage.method ?? "GET") === "GET") {
     throw new Error("Die Antwort ist kein JSON");
   }
-  return j;
+  return daten;
 }

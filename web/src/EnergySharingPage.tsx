@@ -10,7 +10,7 @@ import { DateNav } from "./DateNav";
 import type { FullState, Abnehmer } from "./types";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { slotTimeRange } from "./ChartHoverLayer";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Karte, Kennzahl, Kennzahlen, Legende, Seite, Umschalter, useAusblenden } from "./ui/Bausteine";
 import { BalkenDiagramm, type BalkenReihe } from "./ui/Diagramm";
 import { isoLokal } from "./ui/zeitraum";
@@ -60,11 +60,11 @@ export function EnergySharingPage({ state }: { state: FullState }) {
     };
   }, [date]);
 
-  const da = data?.date === date ? data : null;
-  const slots = da?.slots ?? [];
-  const c = state.settings;
+  const daten = data?.date === date ? data : null;
+  const slots = daten?.slots ?? [];
+  const einstellungen = state.settings;
   const mal = einheit === "kW" ? 4 : 1;
-  const nk = einheit === "kW" ? 2 : 3;
+  const nachkommastellen = einheit === "kW" ? 2 : 3;
   const reihe = (f: (s: Slot) => number) => {
     const w = new Array(96).fill(0);
     for (const s of slots) w[slot(s.ts)] = Math.max(0, f(s)) * mal;
@@ -76,68 +76,73 @@ export function EnergySharingPage({ state }: { state: FullState }) {
     Object.values(s.haushalte).reduce((a, h) => a + h[k], 0);
 
   // Aktive Abnehmer immer, inaktive nur an Tagen mit aufgezeichnetem Bezug.
-  const aktiv = (a: Abnehmer) => !!da?.quellen.some((q) => q.id === a.sourceId && q.enabled);
-  const abnehmer = (da?.abnehmer ?? []).filter(
+  const aktiv = (a: Abnehmer) => !!daten?.quellen.some((q) => q.id === a.sourceId && q.enabled);
+  const abnehmer = (daten?.abnehmer ?? []).filter(
     (a) => aktiv(a) || slots.some((s) => (s.haushalte[a.id]?.bezug ?? 0) > 0),
   );
 
   // Vom PV-Überschuss genutzt werden kann höchstens der PV-Überschuss selbst.
   const genutzt = (s: Slot) => Math.min(s.einspeisungPv, alle(s, "geteiltPv"));
   const pv = summe((s) => alle(s, "geteiltPv"));
-  const sp = summe((s) => alle(s, "geteiltBatt"));
+  const ausSpeicher = summe((s) => alle(s, "geteiltBatt"));
   const dritt = summe((s) => alle(s, "dritt"));
   const bezug = summe((s) => alle(s, "bezug"));
   const rest = summe((s) => s.einspeisungPv - genutzt(s));
 
   const uebersch: BalkenReihe[] = [
     { id: "genutzt", label: "von Abnehmern genutzt", farbe: "#4d9a68", werte: reihe(genutzt) },
-    { id: "rest", label: "übrig", farbe: c.vizColorVerbrauchPv, werte: reihe((s) => s.einspeisungPv - genutzt(s)) },
+    {
+      id: "rest",
+      label: "übrig",
+      farbe: einstellungen.vizColorVerbrauchPv,
+      werte: reihe((s) => s.einspeisungPv - genutzt(s)),
+    },
   ];
 
   const teile = (id: string): BalkenReihe[] => [
     {
       id: "pv",
       label: "aus deiner PV",
-      farbe: c.vizColorVerbrauchPv,
+      farbe: einstellungen.vizColorVerbrauchPv,
       werte: reihe((s) => s.haushalte[id]?.geteiltPv ?? 0),
     },
     {
       id: "sp",
       label: "aus deinem Speicher",
-      farbe: c.vizColorVerbrauchSpeicher,
+      farbe: einstellungen.vizColorVerbrauchSpeicher,
       werte: reihe((s) => s.haushalte[id]?.geteiltBatt ?? 0),
     },
     {
       id: "dritt",
       label: "vom Reststromlieferanten",
-      farbe: c.vizColorNetzbezug,
+      farbe: einstellungen.vizColorNetzbezug,
       werte: reihe((s) => s.haushalte[id]?.dritt ?? 0),
     },
   ];
 
-  const legende = (r: BalkenReihe[]) => (
+  const legende = (reihen: BalkenReihe[]) => (
     <Legende
       aus={aus}
       onToggle={toggle}
-      eintraege={r.map((x) => ({
+      eintraege={reihen.map((x) => ({
         id: x.id,
         label: x.label,
         farbe: x.farbe,
-        wert: `${nf(x.werte.reduce((a, v) => a + v, 0) / mal, 2)} kWh`,
+        wert: `${zahlText(x.werte.reduce((a, v) => a + v, 0) / mal, 2)} kWh`,
       }))}
     />
   );
 
-  const bild = (r: BalkenReihe[], text: string) => (
+  const bild = (reihen: BalkenReihe[], text: string) => (
     <BalkenDiagramm
       beschreibung={text}
       anzahl={96}
       xTicks={STUNDEN}
       titel={(i) => `${slotTimeRange(i)} Uhr`}
       einheit={einheit}
-      nk={nk}
+      nachkommastellen={nachkommastellen}
       summe
-      balken={r.filter((x) => !aus.has(x.id))}
+      balken={reihen.filter((x) => !aus.has(x.id))}
     />
   );
 
@@ -159,20 +164,20 @@ export function EnergySharingPage({ state }: { state: FullState }) {
       <Kennzahlen>
         <Kennzahl
           label="An Abnehmer geliefert"
-          wert={da ? nf(pv + sp, 2) : "…"}
+          wert={daten ? zahlText(pv + ausSpeicher, 2) : "…"}
           einheit="kWh"
-          neben={`PV ${nf(pv, 1)} und Speicher ${nf(sp, 1)} kWh`}
+          neben={`PV ${zahlText(pv, 1)} und Speicher ${zahlText(ausSpeicher, 1)} kWh`}
         />
         <Kennzahl
           label="Verbrauch gedeckt"
-          wert={da && bezug > 0 ? nf((100 * (pv + sp)) / bezug, 0) : "–"}
+          wert={daten && bezug > 0 ? zahlText((100 * (pv + ausSpeicher)) / bezug, 0) : "–"}
           einheit="%"
-          neben={bezug > 0 ? `von ${nf(bezug, 1)} kWh` : undefined}
+          neben={bezug > 0 ? `von ${zahlText(bezug, 1)} kWh` : undefined}
         />
-        <Kennzahl label="Reststrom der Abnehmer" wert={da ? nf(dritt, 2) : "…"} einheit="kWh" />
+        <Kennzahl label="Reststrom der Abnehmer" wert={daten ? zahlText(dritt, 2) : "…"} einheit="kWh" />
         <Kennzahl
           label="Überschuss übrig"
-          wert={da ? nf(rest, 2) : "…"}
+          wert={daten ? zahlText(rest, 2) : "…"}
           einheit="kWh"
           neben="aus PV, normal eingespeist"
         />
@@ -200,7 +205,7 @@ export function EnergySharingPage({ state }: { state: FullState }) {
           </p>
         }
       >
-        {!da ? (
+        {!daten ? (
           <div className="ui-leer">Daten werden geladen …</div>
         ) : pv + rest <= 0 ? (
           <div className="ui-leer">An diesem Tag gab es keinen PV-Überschuss.</div>
@@ -211,7 +216,7 @@ export function EnergySharingPage({ state }: { state: FullState }) {
           </>
         )}
       </Karte>
-      {da && abnehmer.length === 0 && (
+      {daten && abnehmer.length === 0 && (
         <Karte titel="Abnehmer">
           <div className="ui-leer">
             Es ist kein Abnehmer aktiv. Abnehmer entstehen aus Quellen mit der Rolle „Abnehmer nach § 42c“.
@@ -220,21 +225,21 @@ export function EnergySharingPage({ state }: { state: FullState }) {
       )}
       {abnehmer.length > 0 && (
         <div className="ui-spalten">
-          {abnehmer.map((a) => {
-            const r = teile(a.id);
+          {abnehmer.map((abnehmer) => {
+            const reihen = teile(abnehmer.id);
             return (
               <Karte
-                key={a.id}
-                titel={a.name}
-                zusatz={aktiv(a) ? undefined : "inzwischen inaktiv"}
+                key={abnehmer.id}
+                titel={abnehmer.name}
+                zusatz={aktiv(abnehmer) ? undefined : "inzwischen inaktiv"}
                 rechts={
                   <ChartDownloadButton
-                    dateiname={`energy-sharing-${a.name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, "-")}`}
+                    dateiname={`energy-sharing-${abnehmer.name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, "-")}`}
                   />
                 }
               >
-                {bild(r, `Verbrauch von ${a.name} am ${date} nach Herkunft`)}
-                {legende(r)}
+                {bild(reihen, `Verbrauch von ${abnehmer.name} am ${date} nach Herkunft`)}
+                {legende(reihen)}
               </Karte>
             );
           })}

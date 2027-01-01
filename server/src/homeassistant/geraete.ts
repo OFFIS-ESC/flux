@@ -115,31 +115,32 @@ const staende = new Map<string, { v: number; t: number; tag?: string; neu?: { v:
 // Zählerstand, der nach Home Assistant darf. Bei einem unglaubwürdigen Wert der letzte gute.
 export function pruefeZaehler(
   id: string,
-  v: number | null | undefined,
+  wert: number | null | undefined,
   tag?: string,
   jetzt = Date.now(),
 ): number | null {
-  const s = staende.get(id);
-  if (v == null || !Number.isFinite(v) || v < 0 || (v === 0 && !tag && !s)) return s && s.tag === tag ? s.v : null;
-  if (!s || s.tag !== tag) {
-    staende.set(id, { v, t: jetzt, tag });
-    return v;
+  const stand = staende.get(id);
+  if (wert == null || !Number.isFinite(wert) || wert < 0 || (wert === 0 && !tag && !stand))
+    return stand && stand.tag === tag ? stand.v : null;
+  if (!stand || stand.tag !== tag) {
+    staende.set(id, { v: wert, t: jetzt, tag });
+    return wert;
   } // erster Wert oder neuer Tag
-  const erlaubt = 5 + ((jetzt - s.t) / 3600_000) * 100; // kWh: großzügig 100 kW Dauerleistung
-  if (v >= s.v && v - s.v <= erlaubt) {
-    staende.set(id, { v, t: jetzt, tag });
-    return v;
+  const erlaubt = 5 + ((jetzt - stand.t) / 3600_000) * 100; // kWh: großzügig 100 kW Dauerleistung
+  if (wert >= stand.v && wert - stand.v <= erlaubt) {
+    staende.set(id, { v: wert, t: jetzt, tag });
+    return wert;
   }
-  const n =
-    s.neu && Math.abs(v - s.neu.v) <= 5 + ((jetzt - s.neu.seit) / 3600_000) * 100 && v >= s.neu.v
-      ? s.neu
-      : { v, seit: jetzt };
-  if (jetzt - n.seit >= 600_000) {
-    staende.set(id, { v, t: jetzt, tag });
-    return v;
+  const neu =
+    stand.neu && Math.abs(wert - stand.neu.v) <= 5 + ((jetzt - stand.neu.seit) / 3600_000) * 100 && wert >= stand.neu.v
+      ? stand.neu
+      : { v: wert, seit: jetzt };
+  if (jetzt - neu.seit >= 600_000) {
+    staende.set(id, { v: wert, t: jetzt, tag });
+    return wert;
   }
-  s.neu = n;
-  return s.v;
+  stand.neu = neu;
+  return stand.v;
 }
 
 // Gemerkte Zählerstände verwerfen.
@@ -183,42 +184,44 @@ const BETRIEBSART = [
 ]; // HeishaMon, Operating_Mode_State
 
 // Alle weiteren Werte einer Quelle, wie sie auch unter Status stehen.
-function weitere(s: SourceConfig, schon: Set<string>): Wert[] {
+function weitere(quelle: SourceConfig, schon: Set<string>): Wert[] {
   const fertig = new Set(
-    (s.fields ?? [])
+    (quelle.fields ?? [])
       .filter((f) => ["power", "energyTotal", "energyReturnTotal", "gridInTotal", "gridOutTotal"].includes(f.metric))
       .map((f) => f.label),
   );
 
   const out: Wert[] = [];
-  for (const d of lastRead[s.id]?.display ?? []) {
-    const name = String(d.label ?? "").trim();
-    if (!name || fertig.has(d.label) || out.length >= 80) continue;
+  for (const anzeige of lastRead[quelle.id]?.display ?? []) {
+    const name = String(anzeige.label ?? "").trim();
+    if (!name || fertig.has(anzeige.label) || out.length >= 80) continue;
     const id = kennung(name);
     if (schon.has(id)) continue;
     schon.add(id); // z. B. der Ladestand steht schon oben
-    const e = EINHEIT[d.unit];
-    const prozent = d.unit === "%";
-    const wichtig = !!d.zweck || d.unit === "°C";
+    const einheit = EINHEIT[anzeige.unit];
+    const prozent = anzeige.unit === "%";
+    const wichtig = !!anzeige.zweck || anzeige.unit === "°C";
     const rest = { nebensache: !wichtig, zunaechstAus: !wichtig };
     if (
-      s.deviceType === "heatpump" &&
-      d.zweck === "betriebsmodus" &&
-      BETRIEBSART[Number(d.value)] &&
-      String(d.value).trim() !== ""
+      quelle.deviceType === "heatpump" &&
+      anzeige.zweck === "betriebsmodus" &&
+      BETRIEBSART[Number(anzeige.value)] &&
+      String(anzeige.value).trim() !== ""
     ) {
-      out.push({ id, name, art: "sensor", wert: BETRIEBSART[Number(d.value)], ...rest });
-    } else if (typeof d.value === "boolean") {
-      out.push({ id, name, art: "binary_sensor", wert: d.value, ...rest });
-    } else if (typeof d.value === "number") {
+      out.push({ id, name, art: "sensor", wert: BETRIEBSART[Number(anzeige.value)], ...rest });
+    } else if (typeof anzeige.value === "boolean") {
+      out.push({ id, name, art: "binary_sensor", wert: anzeige.value, ...rest });
+    } else if (typeof anzeige.value === "number") {
       out.push({
         id,
         name,
         art: "sensor",
-        einheit: e?.[0] ?? (d.unit || undefined),
-        klasse: e?.[1] ?? (d.unit === "kWh" ? "energy" : prozent && d.zweck === "ladestand" ? "battery" : undefined),
-        zustand: d.unit === "kWh" || !d.unit ? undefined : "measurement",
-        wert: zahl(d.value, 2),
+        einheit: einheit?.[0] ?? (anzeige.unit || undefined),
+        klasse:
+          einheit?.[1] ??
+          (anzeige.unit === "kWh" ? "energy" : prozent && anzeige.zweck === "ladestand" ? "battery" : undefined),
+        zustand: anzeige.unit === "kWh" || !anzeige.unit ? undefined : "measurement",
+        wert: zahl(anzeige.value, 2),
         ...rest,
       });
     } else {
@@ -226,7 +229,7 @@ function weitere(s: SourceConfig, schon: Set<string>): Wert[] {
         id,
         name,
         art: "sensor",
-        wert: d.value == null || d.value === "" ? null : String(d.value).slice(0, 250),
+        wert: anzeige.value == null || anzeige.value === "" ? null : String(anzeige.value).slice(0, 250),
         ...rest,
       });
     }
@@ -271,9 +274,9 @@ function haus(): Geraet {
   const pv = hat((s) => s.role === "pv");
   const netz = hat((s) => s.role === "grid" || s.role === "gridEmu");
   const pvAc = Math.max(0, live.pvPower - live.pvDcPower);
-  const w: Wert[] = [];
+  const werte: Wert[] = [];
   if (netz) {
-    w.push(
+    werte.push(
       watt("netzleistung", "Netzleistung", live.gridPower),
       zaehler("netzbezug", "Netzbezug", live.gridInTotal || null, "netz.ein"),
       zaehler("einspeisung", "Einspeisung", live.gridOutTotal || null, "netz.aus"),
@@ -291,9 +294,9 @@ function haus(): Geraet {
   }
 
   if (pv) {
-    const h = pvanlagen.loadStoredPrognose(tagIso());
-    const m = pvanlagen.loadStoredPrognose(tagIso(1));
-    w.push(watt("pv_leistung", "PV-Leistung", live.pvPower), heute("pv_heute", "PV-Ertrag heute", day.pvDay), {
+    const prognoseHeute = pvanlagen.loadStoredPrognose(tagIso());
+    const prognoseMorgen = pvanlagen.loadStoredPrognose(tagIso(1));
+    werte.push(watt("pv_leistung", "PV-Leistung", live.pvPower), heute("pv_heute", "PV-Ertrag heute", day.pvDay), {
       id: "autarkie_heute",
       name: "Autarkie heute",
       art: "sensor",
@@ -304,16 +307,16 @@ function haus(): Geraet {
       wert: zahl(day.energyAutarkie, 1),
     });
 
-    if (pvanlagen.aktivePvAnlagen().length || h.vorhanden) {
-      w.push(
-        heute("prognose_heute", "PV-Prognose heute", h.vorhanden ? h.kwhTotal : null),
-        heute("prognose_rest", "PV-Prognose Rest heute", h.vorhanden ? h.remainingKwh : null),
-        heute("prognose_morgen", "PV-Prognose morgen", m.vorhanden ? m.kwhTotal : null),
+    if (pvanlagen.aktivePvAnlagen().length || prognoseHeute.vorhanden) {
+      werte.push(
+        heute("prognose_heute", "PV-Prognose heute", prognoseHeute.vorhanden ? prognoseHeute.kwhTotal : null),
+        heute("prognose_rest", "PV-Prognose Rest heute", prognoseHeute.vorhanden ? prognoseHeute.remainingKwh : null),
+        heute("prognose_morgen", "PV-Prognose morgen", prognoseMorgen.vorhanden ? prognoseMorgen.kwhTotal : null),
       );
     }
   }
 
-  const preis = (id: string, name: string, v: number | null, zusatz?: object): Wert => ({
+  const preis = (id: string, name: string, wert: number | null, zusatz?: object): Wert => ({
     id,
     name,
     art: "sensor",
@@ -321,20 +324,20 @@ function haus(): Geraet {
     zustand: "measurement",
     stellen: 4,
     symbol: "cash",
-    wert: zahl(v, 5),
+    wert: zahl(wert, 5),
     zusatz,
   });
 
-  w.push(
+  werte.push(
     preis("strompreis", "Strompreis", aktuellerBezugspreis()),
     preis("verguetung", "Einspeisevergütung", einspeiseVerguetungVS(eff, spot)),
   );
   if (spot != null || preisListe().length) {
-    w.push(preis("boersenpreis", "Börsenstrompreis", spot == null ? null : spot / 100, { preise: preisListe() }));
+    werte.push(preis("boersenpreis", "Börsenstrompreis", spot == null ? null : spot / 100, { preise: preisListe() }));
   }
   const co2 = getLetzteCo2Intensitaet();
   if (co2 || hat((s) => s.role === "entsoe")) {
-    w.push({
+    werte.push({
       id: "co2",
       name: "CO₂ im Netzstrom",
       art: "sensor",
@@ -347,8 +350,8 @@ function haus(): Geraet {
   }
 
   if (hat((s) => s.role === "water")) {
-    const v = db.getLetzterWasserStand()?.stand;
-    w.push({
+    const zaehlerstand = db.getLetzterWasserStand()?.stand;
+    werte.push({
       id: "wasser",
       name: "Wasserzähler",
       art: "sensor",
@@ -356,100 +359,106 @@ function haus(): Geraet {
       einheit: "m³",
       zustand: "total_increasing",
       stellen: 3,
-      wert: zahl(pruefeZaehler("wasser", v || null), 3),
+      wert: zahl(pruefeZaehler("wasser", zaehlerstand || null), 3),
     });
   }
 
   // Energie für das Energie-Dashboard gibt es nur für Gas, dort in m³. Alles andere sind einfache Messwerte.
-  for (const b of brennstoffLive(powerOf)) {
-    const k = kennung(b.id);
-    if (b.kw != null) {
-      w.push({
-        id: `${k}_leistung`,
-        name: `${b.label} Leistung`,
+  for (const live of brennstoffLive(powerOf)) {
+    const kennungB = kennung(live.id);
+    if (live.kw != null) {
+      werte.push({
+        id: `${kennungB}_leistung`,
+        name: `${live.label} Leistung`,
         art: "sensor",
         klasse: "power",
         einheit: "kW",
         zustand: "measurement",
         stellen: 1,
-        wert: zahl(b.kw, 2),
+        wert: zahl(live.kw, 2),
       });
     }
 
-    if (b.heuteKosten != null) w.push(euro(`${k}_kosten_heute`, `${b.label} Kosten heute`, b.heuteKosten));
-    if (b.vorrat != null) {
-      w.push({
-        id: `${k}_vorrat`,
-        name: `${b.label} Vorrat`,
+    if (live.heuteKosten != null)
+      werte.push(euro(`${kennungB}_kosten_heute`, `${live.label} Kosten heute`, live.heuteKosten));
+    if (live.vorrat != null) {
+      werte.push({
+        id: `${kennungB}_vorrat`,
+        name: `${live.label} Vorrat`,
         art: "sensor",
-        einheit: b.einheit,
+        einheit: live.einheit,
         zustand: "measurement",
         stellen: 0,
         symbol: "storage-tank",
-        wert: zahl(b.vorrat, 0),
+        wert: zahl(live.vorrat, 0),
       });
     }
 
-    const st0 = b.art === "gas" ? db.getBrennstoffStand(b.id)?.stand : null;
+    const st0 = live.art === "gas" ? db.getBrennstoffStand(live.id)?.stand : null;
     if (st0) {
-      w.push({
-        id: `${k}_zaehler`,
-        name: `${b.label} Zähler`,
+      werte.push({
+        id: `${kennungB}_zaehler`,
+        name: `${live.label} Zähler`,
         art: "sensor",
         klasse: "gas",
         einheit: "m³",
         zustand: "total_increasing",
         stellen: 2,
-        wert: zahl(pruefeZaehler(k, st0), 3),
+        wert: zahl(pruefeZaehler(kennungB, st0), 3),
       });
     }
   }
 
-  const st = getStoerungen().filter((s) => !s.stumm);
-  w.push({
+  const stoerungen = getStoerungen().filter((s) => !s.stumm);
+  werte.push({
     id: "stoerung",
     name: "Störung",
     art: "binary_sensor",
     klasse: "problem",
-    wert: st.length > 0,
+    wert: stoerungen.length > 0,
     zusatz: {
-      anzahl: st.length,
-      stoerungen: st
+      anzahl: stoerungen.length,
+      stoerungen: stoerungen
         .slice(0, 10)
         .map((s) => ({ titel: s.titel, folge: s.folge, seit: new Date(s.seit).toISOString() })),
     },
   });
 
-  const e = getEebusState();
-  if (e.enabled) {
-    w.push(
+  const zustand = getEebusState();
+  if (zustand.enabled) {
+    werte.push(
       {
         id: "bezug_begrenzt",
         name: "Bezug begrenzt (§ 14a)",
         art: "binary_sensor",
         symbol: "transmission-tower",
-        wert: e.lpc.aktiv,
+        wert: zustand.lpc.aktiv,
       },
       {
         id: "einspeisung_begrenzt",
         name: "Einspeisung begrenzt (§ 9)",
         art: "binary_sensor",
         symbol: "transmission-tower",
-        wert: e.lpp.aktiv,
+        wert: zustand.lpp.aktiv,
       },
     );
   }
 
-  const u = updateStand(APP_VERSION);
-  w.push({
+  const stand = updateStand(APP_VERSION);
+  werte.push({
     id: "version",
     name: "Version",
     art: "update",
     nebensache: true,
-    wert: { installed_version: u.aktuell, latest_version: u.neueste ?? u.aktuell, title: "FLUX", release_url: u.url },
+    wert: {
+      installed_version: stand.aktuell,
+      latest_version: stand.neueste ?? stand.aktuell,
+      title: "FLUX",
+      release_url: stand.url,
+    },
   });
 
-  return { id: "haus", name: "FLUX", modell: "Energiemanagement", da: true, werte: w };
+  return { id: "haus", name: "FLUX", modell: "Energiemanagement", da: true, werte: werte };
 }
 
 const ROLLEN = new Set([
@@ -497,35 +506,38 @@ export function baueGeraete(ziel: SystemArt = "homeassistant"): Geraet[] {
       .filter(Boolean) as string[],
   );
 
-  const ac = sources.filter(
+  const acSpeicher = sources.filter(
     (s) => s.role === "acBattery" && s.enabled && !sources.some((x) => x.powerSourceId === s.id),
   );
-  const dc = sources.filter((s) => s.role === "dcBattery" && s.enabled);
+  const dcSpeicher = sources.filter((s) => s.role === "dcBattery" && s.enabled);
   const out = [haus()];
-  for (const s of sources) {
-    if (s.connection === ziel) continue; // kommt von dort und ist dort schon vorhanden
-    if (!s.enabled || s.subordinateOf || teil.has(s.id) || !ROLLEN.has(s.role)) continue;
-    const id = kennung(s.id);
-    const w: Wert[] = [];
-    const c = verbraucher.get(s.id);
+  for (const quelle of sources) {
+    if (quelle.connection === ziel) continue; // kommt von dort und ist dort schon vorhanden
+    if (!quelle.enabled || quelle.subordinateOf || teil.has(quelle.id) || !ROLLEN.has(quelle.role)) continue;
+    const id = kennung(quelle.id);
+    const werte: Wert[] = [];
+    const verbrauch = verbraucher.get(quelle.id);
     const summe = (...t: Array<number | undefined | null>) =>
       t.some((x) => x == null) ? null : t.reduce<number>((a, b) => a + b!, 0);
     const lade = (v: number | null | undefined) => zaehler("geladen", "Geladen", v, `${id}.ein`);
     const entlade = (v: number | null | undefined) => zaehler("entladen", "Entladen", v, `${id}.aus`);
-    if (s.role === "pv") {
-      w.push(
-        watt("leistung", "Leistung", powerOf(s.id)),
+    if (quelle.role === "pv") {
+      werte.push(
+        watt("leistung", "Leistung", powerOf(quelle.id)),
         zaehler(
           "ertrag",
           "Ertrag",
-          energyMetricOf(s.id, "energyTotal") ?? lastRead[s.id]?.values.energyTotal,
+          energyMetricOf(quelle.id, "energyTotal") ?? lastRead[quelle.id]?.values.energyTotal,
           `${id}.pv`,
         ),
       );
-    } else if (s.role === "acBattery" || s.role === "dcBattery") {
-      const b = live.batterySocs?.[s.role === "acBattery" ? ac.indexOf(s) : ac.length + dc.indexOf(s)];
-      w.push(
-        { ...watt("leistung", "Leistung", b?.power), symbol: "home-battery" },
+    } else if (quelle.role === "acBattery" || quelle.role === "dcBattery") {
+      const speicher =
+        live.batterySocs?.[
+          quelle.role === "acBattery" ? acSpeicher.indexOf(quelle) : acSpeicher.length + dcSpeicher.indexOf(quelle)
+        ];
+      werte.push(
+        { ...watt("leistung", "Leistung", speicher?.power), symbol: "home-battery" },
         {
           id: "ladestand",
           name: "Ladestand",
@@ -534,58 +546,62 @@ export function baueGeraete(ziel: SystemArt = "homeassistant"): Geraet[] {
           einheit: "%",
           zustand: "measurement",
           stellen: 0,
-          wert: zahl(b?.soc, 0),
+          wert: zahl(speicher?.soc, 0),
         },
       );
 
-      if (s.role === "acBattery") {
-        const g = energyMetricOf(s.id, "energyTotal");
-        const r = energyMetricOf(s.id, "energyReturnTotal");
-        if (r != null || merkt(`${id}.aus`)) w.push(entlade(r));
+      if (quelle.role === "acBattery") {
+        const g = energyMetricOf(quelle.id, "energyTotal");
+        const r = energyMetricOf(quelle.id, "energyReturnTotal");
+        if (r != null || merkt(`${id}.aus`)) werte.push(entlade(r));
         if ((g != null && r != null) || merkt(`${id}.ein`)) {
-          w.push(lade(g != null && r != null ? Math.max(0, g - r) : null));
+          werte.push(lade(g != null && r != null ? Math.max(0, g - r) : null));
         }
       } else {
-        const aus = sources.find((x) => x.id === s.dcLinkedBatteryOut);
-        const ein = [s.dcLinkedPv, s.dcLinkedCharger].filter(Boolean) as string[];
-        if (aus) w.push(entlade(batteryOutMeter(aus)));
-        if (ein.length) w.push(lade(summe(...ein.map((x) => lastRead[x]?.values.energyTotal))));
+        const aus = sources.find((x) => x.id === quelle.dcLinkedBatteryOut);
+        const ein = [quelle.dcLinkedPv, quelle.dcLinkedCharger].filter(Boolean) as string[];
+        if (aus) werte.push(entlade(batteryOutMeter(aus)));
+        if (ein.length) werte.push(lade(summe(...ein.map((x) => lastRead[x]?.values.energyTotal))));
       }
-    } else if (s.role === "batteryIn") {
-      w.push(watt("leistung", "Leistung", powerOf(s.id)), lade(lastRead[s.id]?.values.energyTotal));
-    } else if (s.role === "batteryOut") {
-      w.push(
-        watt("leistung", "Leistung", batteryOutHasReturn(s) ? Math.max(0, -powerOf(s.id)) : Math.abs(powerOf(s.id))),
-        entlade(batteryOutMeter(s)),
+    } else if (quelle.role === "batteryIn") {
+      werte.push(watt("leistung", "Leistung", powerOf(quelle.id)), lade(lastRead[quelle.id]?.values.energyTotal));
+    } else if (quelle.role === "batteryOut") {
+      werte.push(
+        watt(
+          "leistung",
+          "Leistung",
+          batteryOutHasReturn(quelle) ? Math.max(0, -powerOf(quelle.id)) : Math.abs(powerOf(quelle.id)),
+        ),
+        entlade(batteryOutMeter(quelle)),
       );
-    } else if (c || s.role === "consumer" || s.role === "evcc") {
-      w.push(watt("leistung", "Leistung", c?.power ?? powerOf(s.id)));
+    } else if (verbrauch || quelle.role === "consumer" || quelle.role === "evcc") {
+      werte.push(watt("leistung", "Leistung", verbrauch?.power ?? powerOf(quelle.id)));
       // Echter Zähler, wenn er genau dieses Gerät misst. Sonst die von FLUX aufsummierte Tagesenergie.
-      const z = s.powerCorrections?.length
+      const zaehlergroesse = quelle.powerCorrections?.length
         ? undefined
-        : (energyMetricOf(s.id, "energyTotal") ?? lastRead[s.id]?.values.energyTotal);
+        : (energyMetricOf(quelle.id, "energyTotal") ?? lastRead[quelle.id]?.values.energyTotal);
       const hatZaehler =
-        !s.powerCorrections?.length &&
-        [s, sources.find((x) => x.id === s.powerSourceId)].some((x) =>
+        !quelle.powerCorrections?.length &&
+        [quelle, sources.find((x) => x.id === quelle.powerSourceId)].some((x) =>
           x?.fields?.some((f) => f.metric === "energyTotal"),
         );
 
-      w.push(
+      werte.push(
         hatZaehler
-          ? zaehler("verbrauch", "Verbrauch", z, `${id}.v`)
-          : zaehler("verbrauch", "Verbrauch", c?.energyDay, `${id}.t`, tagIso()),
+          ? zaehler("verbrauch", "Verbrauch", zaehlergroesse, `${id}.v`)
+          : zaehler("verbrauch", "Verbrauch", verbrauch?.energyDay, `${id}.t`, tagIso()),
       );
     }
 
-    w.push(...weitere(s, new Set(w.map((x) => x.id))));
-    if (w.length) {
+    werte.push(...weitere(quelle, new Set(werte.map((x) => x.id))));
+    if (werte.length) {
       out.push({
         id,
-        name: s.label || s.id,
-        modell: s.deviceType === "heatpump" ? "Wärmepumpe" : (MODELL[s.role] ?? "Verbraucher"),
-        raum: s.room || undefined,
-        da: !stumm.has(s.id) && !stumm.has(s.powerSourceId ?? ""),
-        werte: w,
+        name: quelle.label || quelle.id,
+        modell: quelle.deviceType === "heatpump" ? "Wärmepumpe" : (MODELL[quelle.role] ?? "Verbraucher"),
+        raum: quelle.room || undefined,
+        da: !stumm.has(quelle.id) && !stumm.has(quelle.powerSourceId ?? ""),
+        werte: werte,
       });
     }
   }

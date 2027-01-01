@@ -49,27 +49,30 @@ export async function ausMqtt(
   nutzlast: string,
   angemeldet: boolean,
 ): Promise<{ thema: string | null; antwort: Ergebnis }> {
-  let j: any;
+  let daten: any;
   try {
-    j = JSON.parse(nutzlast);
+    daten = JSON.parse(nutzlast);
   } catch {
-    j = null;
+    daten = null;
   }
 
-  if (!j || typeof j !== "object") {
+  if (!daten || typeof daten !== "object") {
     return { thema: null, antwort: { ok: false, fehler: "name", text: "Die Nachricht ist kein JSON." } };
   }
-  const thema = antwortThema(j.antwort);
+  const thema = antwortThema(daten.antwort);
   const token = tokenGesetzt();
   const offen = !token && !schutzAktiv();
-  if (!angemeldet && !offen && !(token && j.token === token)) {
+  if (!angemeldet && !offen && !(token && daten.token === token)) {
     return {
       thema,
       antwort: { ok: false, fehler: "token", text: "Das Gerät braucht einen Zugang am MQTT-Broker oder das Token." },
     };
   }
 
-  return { thema, antwort: await loeseAus(typeof j.regel === "string" ? j.regel : "", j.start !== false, "MQTT") };
+  return {
+    thema,
+    antwort: await loeseAus(typeof daten.regel === "string" ? daten.regel : "", daten.start !== false, "MQTT"),
+  };
 }
 
 // Auf Auslöser am eingebauten Broker hören.

@@ -4,7 +4,7 @@
 // Diagramm: Heizwärme je Tag über der Außentemperatur.
 
 import { useEffect, useMemo, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { Karte } from "./ui/Bausteine";
 import { Gleichung, StreuDiagramm, regression } from "./ui/Diagramm";
@@ -71,9 +71,9 @@ export function WaermeScatter({ frage = "" }: { frage?: string }) {
                 y: p.waerme,
                 titel: p.datum.split("-").reverse().join("."),
                 zeilen: [
-                  { label: "Heizwärme", wert: `${nf(p.waerme, 1)} kWh` },
-                  { label: "Außen", wert: `${nf(p.temp, 1)} °C` },
-                  { label: "Strom", wert: `${nf(p.strom, 2)} kWh` },
+                  { label: "Heizwärme", wert: `${zahlText(p.waerme, 1)} kWh` },
+                  { label: "Außen", wert: `${zahlText(p.temp, 1)} °C` },
+                  { label: "Strom", wert: `${zahlText(p.strom, 2)} kWh` },
                 ],
               })),
             },

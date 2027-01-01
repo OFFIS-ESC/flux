@@ -6,7 +6,7 @@
 // Temperaturen einer Gasheizung, oder eines anderen Kessels, zeigt GasheizungKarten.tsx ihn mit dem ganzen Haus.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { grad, kurz, nf } from "./chartUtils";
+import { grad, kurz, zahlText } from "./chartUtils";
 import { Gasheizung } from "./GasheizungKarten";
 import { HausKarte } from "./HausKarte";
 import { GebaeudeErklaerung, GebaeudeKarte } from "./GebaeudeKarte";
@@ -77,27 +77,27 @@ interface Live {
 }
 
 // Was das Haus zeigt und nicht vom Kessel kommt: Gebäudewerte, Speicher, Heizstab und Pumpe der Solarthermie.
-const hausDaten = (d: Live) => {
-  const von = (a: string) => d.geraete.filter((g) => g.art === a);
+const hausDaten = (live: Live) => {
+  const von = (a: string) => live.geraete.filter((g) => g.art === a);
   const stab = von("heizstab");
   const sol = von("solar");
-  const w = (l: typeof stab) => (l.length ? l.reduce((n, g) => n + g.w, 0) : null);
-  const { raum: _r, ...geb } = d.gebaeude ?? {};
+  const summeWatt = (l: typeof stab) => (l.length ? l.reduce((n, g) => n + g.w, 0) : null);
+  const { raum: _r, ...geb } = live.gebaeude ?? {};
   return {
     ...geb,
-    wwUntenC: d.speicher?.unten ?? null,
-    wwSpeicherKwh: d.speicher?.kwh ?? null,
-    heizstabW: w(stab),
+    wwUntenC: live.speicher?.unten ?? null,
+    wwSpeicherKwh: live.speicher?.kwh ?? null,
+    heizstabW: summeWatt(stab),
     heizstabAn: stab.some((g) => g.an),
-    solarThermPumpeW: w(sol),
+    solarThermPumpeW: summeWatt(sol),
     solarThermPumpeAn: sol.some((g) => g.an),
   };
 };
 
-const watt = (w: number) => (w >= 1000 ? `${nf(w / 1000, 1)} kW` : `${nf(w, 0)} W`);
+const watt = (w: number) => (w >= 1000 ? `${zahlText(w / 1000, 1)} kW` : `${zahlText(w, 0)} W`);
 
 export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
-  const [d, setD] = useState<Live | null>(null);
+  const [live, setLive] = useState<Live | null>(null);
   const [fehler, setFehler] = useState(false);
   useEffect(() => {
     let ab = false;
@@ -109,7 +109,7 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
         })
         .then((j) => {
           if (!ab) {
-            setD(j);
+            setLive(j);
             setFehler(false);
           }
         })
@@ -118,23 +118,27 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
         });
 
     void lade();
-    const t = setInterval(lade, 5000);
+    const wecker = setInterval(lade, 5000);
     return () => {
       ab = true;
-      clearInterval(t);
+      clearInterval(wecker);
     };
   }, []);
 
-  const l: Erz[] = d
+  const erzeugerliste: Erz[] = live
     ? [
-        ...d.kessel.map((k) => ({
+        ...live.kessel.map((k) => ({
           ...k,
           an: (k.kw ?? 0) > 0,
-          wert: k.kw == null ? "–" : k.kw > 0 ? `${nf(k.kw, 1)} kW` : "aus",
+          wert: k.kw == null ? "–" : k.kw > 0 ? `${zahlText(k.kw, 1)} kW` : "aus",
           neben:
-            k.heuteKosten != null ? `heute ${nf(k.heuteKosten, 2)} €` : k.kw == null ? "ohne laufende Messung" : "",
+            k.heuteKosten != null
+              ? `heute ${zahlText(k.heuteKosten, 2)} €`
+              : k.kw == null
+                ? "ohne laufende Messung"
+                : "",
         })),
-        ...d.geraete.map((g) => ({
+        ...live.geraete.map((g) => ({
           ...g,
           wert: g.an ? (g.waermeW ? watt(g.waermeW) : g.art === "heizstab" ? watt(g.w) : "läuft") : "aus",
           neben: g.an && g.art !== "heizstab" ? `${g.art === "solar" ? "Pumpe" : "Strom"} ${watt(g.w)}` : "",
@@ -142,9 +146,9 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
       ]
     : [];
 
-  const gas = bildKessel(d?.kessel ?? []);
-  const haus = gas ? null : (d?.haus ?? null);
-  const geb: Werte = { ...leereWerte(), ...d?.gebaeude };
+  const gas = bildKessel(live?.kessel ?? []);
+  const haus = gas ? null : (live?.haus ?? null);
+  const geb: Werte = { ...leereWerte(), ...live?.gebaeude };
   return (
     <Seite
       titel="Heizung live"
@@ -164,13 +168,13 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
       }
     >
       {fehler && <Hinweisbox art="fehler">Die Werte konnten nicht geladen werden.</Hinweisbox>}
-      {!d ? (
+      {!live ? (
         !fehler && (
           <Karte>
             <div className="ui-leer">Wird geladen …</div>
           </Karte>
         )
-      ) : !l.length && !haus ? (
+      ) : !erzeugerliste.length && !haus ? (
         <Karte>
           <div className="ui-leer">
             Es ist kein Wärmeerzeuger eingerichtet. Lege unter <a href="#/quellen">Quellen</a> eine Wärmepumpe oder
@@ -182,22 +186,22 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
         <>
           {gas && (
             <Gasheizung
-              d={{
+              daten={{
                 ...gas,
                 werte: alleWerte(gas),
-                aussen: d.aussen,
-                raum: d.raum,
-                speicher: d.speicher?.oben ?? null,
-                haus: hausDaten(d),
+                aussen: live.aussen,
+                raum: live.raum,
+                speicher: live.speicher?.oben ?? null,
+                haus: hausDaten(live),
                 ww: {
-                  speicher: !!d.speicher,
-                  liter: d.speicher?.liter ?? null,
-                  vollKwh: d.speicher?.vollKwh ?? 12,
+                  speicher: !!live.speicher,
+                  liter: live.speicher?.liter ?? null,
+                  vollKwh: live.speicher?.vollKwh ?? 12,
                   wpMacht: true,
                   erzeuger: [],
                   kessel: [
-                    ...d.kessel.filter((k) => k.id !== gas.id),
-                    ...d.geraete
+                    ...live.kessel.filter((k) => k.id !== gas.id),
+                    ...live.geraete
                       .filter((g) => g.art === "wp" && g.heizung)
                       .map((g) => ({
                         label: g.label,
@@ -209,28 +213,28 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
                       })),
                   ],
                 },
-                raeume: d.raeume ?? [],
+                raeume: live.raeume ?? [],
               }}
             />
           )}
           {haus && (
             <HausKarte
               bau={haus}
-              raeume={d.raeume ?? []}
+              raeume={live.raeume ?? []}
               ww={{
-                speicher: !!d.speicher,
-                liter: d.speicher?.liter ?? null,
-                vollKwh: d.speicher?.vollKwh ?? 12,
+                speicher: !!live.speicher,
+                liter: live.speicher?.liter ?? null,
+                vollKwh: live.speicher?.vollKwh ?? 12,
                 wpMacht: false,
                 erzeuger: [],
                 kessel: [],
               }}
-              w={{
+              werte={{
                 ...leereWerte(),
-                ...hausDaten(d),
-                aussen: d.aussen,
-                raum: d.raum,
-                wwObenC: d.speicher?.oben ?? null,
+                ...hausDaten(live),
+                aussen: live.aussen,
+                raum: live.raum,
+                wwObenC: live.speicher?.oben ?? null,
               }}
               info={
                 <p>
@@ -240,23 +244,23 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
               }
             />
           )}
-          {l.length > 0 && (!(gas || haus) || l.length > 1) && (
+          {erzeugerliste.length > 0 && (!(gas || haus) || erzeugerliste.length > 1) && (
             <Karte titel={gas || haus ? "Alle Wärmeerzeuger" : "Anlage"}>
-              <Schema l={l} d={d} />
+              <Schema erzeugerliste={erzeugerliste} live={live} />
             </Karte>
           )}
           <Karte titel="Temperaturen">
             <Werteliste
               zeilen={[
-                d.aussen != null && ["Außen", grad(d.aussen)],
-                d.raum != null && ["Räume im Mittel", grad(d.raum)],
-                d.speicher?.oben != null && [
-                  d.speicher.unten != null ? "Speicher oben" : "Speicher",
-                  grad(d.speicher.oben),
+                live.aussen != null && ["Außen", grad(live.aussen)],
+                live.raum != null && ["Räume im Mittel", grad(live.raum)],
+                live.speicher?.oben != null && [
+                  live.speicher.unten != null ? "Speicher oben" : "Speicher",
+                  grad(live.speicher.oben),
                 ],
-                d.speicher?.unten != null && ["Speicher unten", grad(d.speicher.unten)],
-                d.speicher?.kwh != null && ["Im Speicher", `${nf(d.speicher.kwh, 1)} kWh`],
-                ...(d.weitereSpeicher ?? [])
+                live.speicher?.unten != null && ["Speicher unten", grad(live.speicher.unten)],
+                live.speicher?.kwh != null && ["Im Speicher", `${zahlText(live.speicher.kwh, 1)} kWh`],
+                ...(live.weitereSpeicher ?? [])
                   .filter((s) => s.oben != null || s.unten != null)
                   .map((s): [string, string] => [
                     s.label,
@@ -271,26 +275,26 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
               Verbrauch, Kosten und Vergleich stehen in der <a href="#/waermebilanz">Wärmebilanz</a>.
             </p>
           </Karte>
-          <GebaeudeKarte w={geb} />
-          {[...d.kessel, ...d.geraete]
+          <GebaeudeKarte werte={geb} />
+          {[...live.kessel, ...live.geraete]
             .filter((k) => k.werte?.length)
-            .map((k) => (
-              <Karte key={k.id} titel={k.label} zusatz="Werte des Geräts">
+            .map((kessel) => (
+              <Karte key={kessel.id} titel={kessel.label} zusatz="Werte des Geräts">
                 <Werteliste
-                  zeilen={k.werte!.map((w) => [
+                  zeilen={kessel.werte!.map((w) => [
                     w.label,
                     typeof w.value === "boolean"
                       ? w.value
                         ? "an"
                         : "aus"
                       : typeof w.value === "number"
-                        ? `${nf(w.value, w.unit === "%" ? 0 : 1)} ${w.unit}`.trim()
+                        ? `${zahlText(w.value, w.unit === "%" ? 0 : 1)} ${w.unit}`.trim()
                         : `${w.value} ${w.unit}`.trim(),
                   ])}
                 />
               </Karte>
             ))}
-          <GebaeudeErklaerung w={geb} />
+          <GebaeudeErklaerung werte={geb} />
         </>
       )}
     </Seite>
@@ -301,18 +305,18 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
 const heiztGerade = (x: Erz) => x.an && x.heizung && x.machtWw !== true;
 const wwGerade = (x: Erz) => x.an && x.warmwasser && x.machtWw !== false;
 const { aus: AUS, warm: WARM } = ROHR_FARBEN;
-const H = 82;
-const A = 94;
+const zeilenhoehe = 82;
+const zeilenabstand = 94;
 
-function Schema({ l, d }: { l: Erz[]; d: Live }) {
+function Schema({ erzeugerliste, live }: { erzeugerliste: Erz[]; live: Live }) {
   useDesign();
-  const hoch = Math.max(2, l.length) * A - (A - H) + 4;
-  const h2 = Math.min(150, (hoch - 16) / 2);
-  const yW = hoch - 2 - h2;
-  const heizt = l.some((x) => x.heizung);
-  const wwDa = l.some((x) => x.warmwasser) || !!d.speicher;
-  const xH = 194;
-  const xW = 178;
+  const hoch = Math.max(2, erzeugerliste.length) * zeilenabstand - (zeilenabstand - zeilenhoehe) + 4;
+  const speicherhoehe = Math.min(150, (hoch - 16) / 2);
+  const yWasser = hoch - 2 - speicherhoehe;
+  const heizt = erzeugerliste.some((x) => x.heizung);
+  const wwDa = erzeugerliste.some((x) => x.warmwasser) || !!live.speicher;
+  const xHeizung = 194;
+  const xWasser = 178;
   const text = (x: number, y: number, s: string, g: number, fett = false, neben = false) => (
     <text x={x} y={y} fontSize={g} fontWeight={fett ? 700 : 400} fill={neben ? "var(--c-neben)" : "var(--c-text)"}>
       {s}
@@ -323,19 +327,23 @@ function Schema({ l, d }: { l: Erz[]; d: Live }) {
     <rect x={x} y={y} width={b} height={h} rx={11} fill="var(--c-karte)" stroke={rand} strokeWidth={1.8} />
   );
   // Leitungen: erst die ruhenden, dann die laufenden, damit diese oben liegen. Ein Rand trennt Kreuzungen.
-  const rohre = l
+  const rohre = erzeugerliste
     .flatMap((x, i) => {
-      const y = 2 + i * A;
+      const y = 2 + i * zeilenabstand;
       return [
-        ...(x.heizung ? [{ k: `${x.id}h`, an: heiztGerade(x), d: `M156,${y + 26} H${xH} V${2 + h2 / 2} H216` }] : []),
-        ...(x.warmwasser ? [{ k: `${x.id}w`, an: wwGerade(x), d: `M156,${y + 56} H${xW} V${yW + h2 / 2} H216` }] : []),
+        ...(x.heizung
+          ? [{ k: `${x.id}h`, an: heiztGerade(x), d: `M156,${y + 26} H${xHeizung} V${2 + speicherhoehe / 2} H216` }]
+          : []),
+        ...(x.warmwasser
+          ? [{ k: `${x.id}w`, an: wwGerade(x), d: `M156,${y + 56} H${xWasser} V${yWasser + speicherhoehe / 2} H216` }]
+          : []),
       ];
     })
     .sort((a, b) => Number(a.an) - Number(b.an));
 
-  const hAn = l.some(heiztGerade);
-  const wAn = l.some(wwGerade);
-  const nurW = l.some((x) => wwGerade(x) && !heiztGerade(x));
+  const hAn = erzeugerliste.some(heiztGerade);
+  const wAn = erzeugerliste.some(wwGerade);
+  const nurW = erzeugerliste.some((x) => wwGerade(x) && !heiztGerade(x));
   // heizt ein Kessel beides, ist nicht bekannt, was gerade
   const stand = (an: boolean, sicher: boolean) => (!an ? "aus" : sicher ? "läuft" : "in Betrieb");
   return (
@@ -343,7 +351,7 @@ function Schema({ l, d }: { l: Erz[]; d: Live }) {
       viewBox={`0 0 380 ${hoch}`}
       style={{ display: "block", width: "100%", maxWidth: 620, margin: "0 auto" }}
       role="img"
-      aria-label={`Wärmeerzeuger: ${l.map((x) => `${x.label} ${x.wert}`).join(", ")}`}
+      aria-label={`Wärmeerzeuger: ${erzeugerliste.map((x) => `${x.label} ${x.wert}`).join(", ")}`}
       fontFamily="'Inter Variable', Helvetica, Arial, sans-serif"
     >
       <style>
@@ -351,14 +359,14 @@ function Schema({ l, d }: { l: Erz[]; d: Live }) {
           "@keyframes hl-fluss{to{stroke-dashoffset:-36}}@media (prefers-reduced-motion:reduce){.hl-fluss{animation:none!important}}"
         }
       </style>
-      {rohre.map((r) => (
-        <g key={r.k} fill="none" strokeLinejoin="round">
-          <path d={r.d} stroke="var(--c-karte)" strokeWidth={10} />
-          <path d={r.d} stroke={r.an ? WARM : AUS} strokeWidth={6} />
-          {r.an && (
+      {rohre.map((rohr) => (
+        <g key={rohr.k} fill="none" strokeLinejoin="round">
+          <path d={rohr.d} stroke="var(--c-karte)" strokeWidth={10} />
+          <path d={rohr.d} stroke={rohr.an ? WARM : AUS} strokeWidth={6} />
+          {rohr.an && (
             <path
               className="hl-fluss"
-              d={r.d}
+              d={rohr.d}
               stroke="#ffd9b0"
               strokeWidth={2.5}
               strokeDasharray="8 10"
@@ -367,38 +375,38 @@ function Schema({ l, d }: { l: Erz[]; d: Live }) {
           )}
         </g>
       ))}
-      {l.map((x, i) => {
-        const y = 2 + i * A;
-        const f = dfarbe(WAERME_FARBEN[x.art] ?? WAERME_FARBEN.sonstig);
+      {erzeugerliste.map((erzeuger, i) => {
+        const y = 2 + i * zeilenabstand;
+        const farbe = dfarbe(WAERME_FARBEN[erzeuger.art] ?? WAERME_FARBEN.sonstig);
         return (
-          <g key={x.id}>
-            {kasten(2, y, 154, H, x.an ? WARM : "var(--c-bedienrand)")}
-            <rect x={2} y={y + 12} width={5} height={H - 24} rx={2.5} fill={f} />
-            {text(16, y + 23, kurz(x.label, 18), 13, false, true)}
-            {text(16, y + 47, x.wert, 19, true)}
-            {text(16, y + 68, kurz(x.neben, 22), 12, false, true)}
+          <g key={erzeuger.id}>
+            {kasten(2, y, 154, zeilenhoehe, erzeuger.an ? WARM : "var(--c-bedienrand)")}
+            <rect x={2} y={y + 12} width={5} height={zeilenhoehe - 24} rx={2.5} fill={farbe} />
+            {text(16, y + 23, kurz(erzeuger.label, 18), 13, false, true)}
+            {text(16, y + 47, erzeuger.wert, 19, true)}
+            {text(16, y + 68, kurz(erzeuger.neben, 22), 12, false, true)}
           </g>
         );
       })}
       {heizt && (
         <>
-          {kasten(216, 2, 162, h2, hAn ? WARM : "var(--c-bedienrand)")}
+          {kasten(216, 2, 162, speicherhoehe, hAn ? WARM : "var(--c-bedienrand)")}
           {text(230, 25, "Heizung", 13, false, true)}
           {text(
             230,
             49,
             stand(
               hAn,
-              l.some((x) => heiztGerade(x) && !wwGerade(x)),
+              erzeugerliste.some((x) => heiztGerade(x) && !wwGerade(x)),
             ),
             17,
             true,
           )}
-          {h2 > 70 &&
+          {speicherhoehe > 70 &&
             text(
               230,
               70,
-              d.raum != null ? `Räume ${grad(d.raum)}` : d.aussen != null ? `außen ${grad(d.aussen)}` : "",
+              live.raum != null ? `Räume ${grad(live.raum)}` : live.aussen != null ? `außen ${grad(live.aussen)}` : "",
               13,
               false,
               true,
@@ -407,11 +415,18 @@ function Schema({ l, d }: { l: Erz[]; d: Live }) {
       )}
       {wwDa && (
         <>
-          {kasten(216, yW, 162, h2, wAn ? WARM : "var(--c-bedienrand)")}
-          {text(230, yW + 23, "Warmwasser", 13, false, true)}
-          {text(230, yW + 47, d.speicher?.oben != null ? grad(d.speicher.oben) : stand(wAn, nurW), 17, true)}
-          {h2 > 70 &&
-            text(230, yW + 68, d.speicher?.unten != null ? `unten ${grad(d.speicher.unten)}` : "", 13, false, true)}
+          {kasten(216, yWasser, 162, speicherhoehe, wAn ? WARM : "var(--c-bedienrand)")}
+          {text(230, yWasser + 23, "Warmwasser", 13, false, true)}
+          {text(230, yWasser + 47, live.speicher?.oben != null ? grad(live.speicher.oben) : stand(wAn, nurW), 17, true)}
+          {speicherhoehe > 70 &&
+            text(
+              230,
+              yWasser + 68,
+              live.speicher?.unten != null ? `unten ${grad(live.speicher.unten)}` : "",
+              13,
+              false,
+              true,
+            )}
         </>
       )}
     </svg>

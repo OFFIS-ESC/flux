@@ -70,52 +70,52 @@ function leer(hinweis: string, tage: number): AbkuehlErgebnis {
 }
 
 // Lineare Regression y = m·x + c, liefert Steigung und Bestimmtheitsmaß R².
-function regress(xs: number[], ys: number[]): { m: number; r2: number } | null {
-  const n = xs.length;
-  if (n < 3) return null;
-  const sx = xs.reduce((a, b) => a + b, 0);
-  const sy = ys.reduce((a, b) => a + b, 0);
-  const mx = sx / n;
-  const my = sy / n;
+function regress(xWerte: number[], yWerte: number[]): { m: number; r2: number } | null {
+  const anzahl = xWerte.length;
+  if (anzahl < 3) return null;
+  const summeX = xWerte.reduce((a, b) => a + b, 0);
+  const summeY = yWerte.reduce((a, b) => a + b, 0);
+  const mittelX = summeX / anzahl;
+  const mittelY = summeY / anzahl;
   let sxx = 0,
     sxy = 0,
     syy = 0;
-  for (let i = 0; i < n; i++) {
-    const dx = xs[i] - mx;
-    const dy = ys[i] - my;
+  for (let i = 0; i < anzahl; i++) {
+    const dx = xWerte[i] - mittelX;
+    const dy = yWerte[i] - mittelY;
     sxx += dx * dx;
     sxy += dx * dy;
     syy += dy * dy;
   }
 
   if (sxx === 0 || syy === 0) return null;
-  const m = sxy / sxx;
-  const r2 = (sxy * sxy) / (sxx * syy);
-  return { m, r2 };
+  const steigung = sxy / sxx;
+  const bestimmtheit = (sxy * sxy) / (sxx * syy);
+  return { m: steigung, r2: bestimmtheit };
 }
 
 // Außentemperatur: in device_data unter der Bezeichnung des zugeordneten Felds aufgezeichnet.
 export function aussenQuellen(quellen: ReturnType<typeof db.loadSources>): Array<{ id: string; labels: Set<string> }> {
-  const l: Array<{ id: string; labels: Set<string> }> = [];
-  for (const s of quellen) {
-    if (s.deviceType === "heatpump") {
-      const f = feldMit(s, "aussen");
-      if (f) l.push({ id: s.id, labels: new Set([f.label]) });
-    } else if (s.role === "airSensor" && s.luftOrt === "aussen") {
-      l.push({ id: s.id, labels: new Set(["Temperatur"]) }); // den Namen vergibt FLUX selbst (fetcher.ts)
-    } else if (s.role === "ccuHub") {
-      l.push({
-        id: s.id,
+  const liste: Array<{ id: string; labels: Set<string> }> = [];
+  for (const quelle of quellen) {
+    if (quelle.deviceType === "heatpump") {
+      const f = feldMit(quelle, "aussen");
+      if (f) liste.push({ id: quelle.id, labels: new Set([f.label]) });
+    } else if (quelle.role === "airSensor" && quelle.luftOrt === "aussen") {
+      liste.push({ id: quelle.id, labels: new Set(["Temperatur"]) }); // den Namen vergibt FLUX selbst (fetcher.ts)
+    } else if (quelle.role === "ccuHub") {
+      liste.push({
+        id: quelle.id,
         labels: new Set(
           fuehler("aussen", "temperature", quellen)
-            .filter((d) => d.sourceId === s.id)
+            .filter((d) => d.sourceId === quelle.id)
             .map((d) => d.id),
         ),
       });
     }
   }
 
-  return l;
+  return liste;
 }
 
 function berechne(): AbkuehlErgebnis {
@@ -156,10 +156,10 @@ function berechne(): AbkuehlErgebnis {
   // Wärmepumpe und Luftsensor gehen vor, Fühler einer Zentrale springen nur ein, wenn beide fehlen.
   const zentrale = new Set(quellen.filter((s) => s.role === "ccuHub").map((s) => s.id));
   for (const nurZentrale of [false, true]) {
-    for (const q of quellenAussen) {
-      if (zentrale.has(q.id) !== nurZentrale || (nurZentrale && aussenDa)) continue;
-      for (const r of db.getDeviceData(q.id, vonS, bisS)) {
-        if (!q.labels.has(r.label)) continue;
+    for (const quelle of quellenAussen) {
+      if (zentrale.has(quelle.id) !== nurZentrale || (nurZentrale && aussenDa)) continue;
+      for (const r of db.getDeviceData(quelle.id, vonS, bisS)) {
+        if (!quelle.labels.has(r.label)) continue;
         if (r.value < -45 || r.value > 55) continue; // Plausibilitätsfilter Temperatur
         const k = bucket(r.ts);
         const a = aussen.get(k) ?? { s: 0, n: 0 };
@@ -199,18 +199,18 @@ function berechne(): AbkuehlErgebnis {
 
   // 3) Gemeinsames stündliches Raster (nur Stunden mit Innen- UND Außenwert).
   const stunden: Stunde[] = [];
-  for (const [k, ti] of innen) {
-    const ta = aussen.get(k);
-    if (!ta) continue;
-    const tMs = Date.parse(k + ":00:00");
+  for (const [stunde, innenwert] of innen) {
+    const aussenwert = aussen.get(stunde);
+    if (!aussenwert) continue;
+    const tMs = Date.parse(stunde + ":00:00");
     if (Number.isNaN(tMs)) continue;
     stunden.push({
       t: tMs,
-      tin: ti.s / ti.n,
-      tout: ta.s / ta.n,
-      p: wpMax.get(k) ?? 0,
-      sol: solarMax.has(k) ? (solarMax.get(k) as number) : null,
-      stunde: Number(k.slice(11, 13)),
+      tin: innenwert.s / innenwert.n,
+      tout: aussenwert.s / aussenwert.n,
+      p: wpMax.get(stunde) ?? 0,
+      sol: solarMax.has(stunde) ? (solarMax.get(stunde) as number) : null,
+      stunde: Number(stunde.slice(11, 13)),
     });
   }
 
@@ -235,25 +235,29 @@ function berechne(): AbkuehlErgebnis {
     }
     // Segment bis zur ersten nicht qualifizierten Stunde oder einer Lücke > 90 min.
     const seg: Stunde[] = [stunden[i]];
-    let j = i + 1;
-    while (j < stunden.length && qualifiziert(stunden[j]) && stunden[j].t - stunden[j - 1].t <= 90 * 60 * 1000) {
-      seg.push(stunden[j]);
-      j++;
+    let ende = i + 1;
+    while (
+      ende < stunden.length &&
+      qualifiziert(stunden[ende]) &&
+      stunden[ende].t - stunden[ende - 1].t <= 90 * 60 * 1000
+    ) {
+      seg.push(stunden[ende]);
+      ende++;
     }
-    i = j;
+    i = ende;
     if (seg.length < MIN_STUNDEN) continue;
     // Es muss tatsächlich abkühlen.
     if (seg[seg.length - 1].tin >= seg[0].tin) continue;
-    const t0 = seg[0].t;
-    const xs = seg.map((h) => (h.t - t0) / 3600000); // Stunden seit Segmentbeginn
-    const ys = seg.map((h) => Math.log(Math.max(0.2, h.tin - h.tout)));
-    const reg = regress(xs, ys);
+    const beginn = seg[0].t;
+    const stundenSeitBeginn = seg.map((h) => (h.t - beginn) / 3600000); // Stunden seit Segmentbeginn
+    const logDifferenzen = seg.map((h) => Math.log(Math.max(0.2, h.tin - h.tout)));
+    const reg = regress(stundenSeitBeginn, logDifferenzen);
     if (!reg || reg.m >= 0) continue;
     const tau = -1 / reg.m;
     if (tau < TAU_MIN || tau > TAU_MAX || reg.r2 < 0.5) continue;
     tauWerte.push(tau);
     r2Werte.push(reg.r2);
-    stundenGesamt += xs[xs.length - 1];
+    stundenGesamt += stundenSeitBeginn[stundenSeitBeginn.length - 1];
   }
 
   if (tauWerte.length === 0) return leer("keine auswertbaren Abkühlphasen gefunden (WP-Pausen ohne Solar)", TAGE);

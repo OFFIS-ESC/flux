@@ -90,8 +90,8 @@ window.addEventListener("fluxabgemeldet", () => {
 
 // Empfang auf dem Handy und die Auswahl der Meldungen.
 function NachrichtenKarte({ wer, name, melde }: { wer: string; name: string; melde: (m: Rueckmeldung) => void }) {
-  const [d, setD] = useState<Nachrichten | null>(null);
-  const [e, setE] = useState<Nachrichten | null>(null);
+  const [nachrichten, setNachrichten] = useState<Nachrichten | null>(null);
+  const [entwurf, setEntwurf] = useState<Nachrichten | null>(null);
   const [fehler, setFehler] = useState(false);
   const [busy, setBusy] = useState(false);
   const voll = darf("verwalten", undefined, useIch());
@@ -102,17 +102,17 @@ function NachrichtenKarte({ wer, name, melde }: { wer: string; name: string; mel
         if (!r.ok) throw 0;
         return r.json();
       })
-      .then(setD)
+      .then(setNachrichten)
       .catch(() => setFehler(true));
   }, [wer]);
 
   useEffect(() => {
-    setD(null);
-    setE(null);
+    setNachrichten(null);
+    setEntwurf(null);
     lade();
   }, [lade]);
 
-  if (!d) {
+  if (!nachrichten) {
     return (
       <Karte titel="Nachrichten aufs Handy">
         {fehler ? (
@@ -129,27 +129,31 @@ function NachrichtenKarte({ wer, name, melde }: { wer: string; name: string; mel
     );
   }
 
-  const s = e ?? d;
-  const emp = (p: Partial<Empfang>) => setE({ ...s, empfang: { ...s.empfang, ...p } });
-  const server = (s.empfang.server || (s.empfang.server === "" ? "https://ntfy.sh" : d.server)).replace(/\/+$/, "");
-  const adresse = `${server}/${s.empfang.topic.trim()}`;
+  const angezeigt = entwurf ?? nachrichten;
+  const emp = (p: Partial<Empfang>) => setEntwurf({ ...angezeigt, empfang: { ...angezeigt.empfang, ...p } });
+  const server = (
+    angezeigt.empfang.server || (angezeigt.empfang.server === "" ? "https://ntfy.sh" : nachrichten.server)
+  ).replace(/\/+$/, "");
+  const adresse = `${server}/${angezeigt.empfang.topic.trim()}`;
   const speichern = async () => {
     setBusy(true);
-    const r = await sende("api/profil/nachrichten", {
+    const ergebnis = await sende("api/profil/nachrichten", {
       ...(wer ? { fuer: wer } : {}),
-      empfang: s.empfang,
-      kanaele: s.kanaele.filter((k) => k.an).map((k) => k.id),
-      ausnahmen: Object.fromEntries(s.kanaele.flatMap((k) => k.meldungen.map((m) => [m.id, m.an]))),
+      empfang: angezeigt.empfang,
+      kanaele: angezeigt.kanaele.filter((k) => k.an).map((k) => k.id),
+      ausnahmen: Object.fromEntries(angezeigt.kanaele.flatMap((k) => k.meldungen.map((m) => [m.id, m.an]))),
     });
 
     setBusy(false);
-    if (r.ok) {
-      setD(s);
-      setE(null);
+    if (ergebnis.ok) {
+      setNachrichten(angezeigt);
+      setEntwurf(null);
       lade();
     }
 
-    melde(r.ok ? { ok: true, text: "Gespeichert." } : { ok: false, text: `Nicht gespeichert: ${r.error}` });
+    melde(
+      ergebnis.ok ? { ok: true, text: "Gespeichert." } : { ok: false, text: `Nicht gespeichert: ${ergebnis.error}` },
+    );
   };
 
   const teste = async () => {
@@ -161,12 +165,12 @@ function NachrichtenKarte({ wer, name, melde }: { wer: string; name: string; mel
     );
   };
 
-  const gewaehlt = s.kanaele.some((k) => k.meldungen.some((m) => m.an));
+  const gewaehlt = angezeigt.kanaele.some((k) => k.meldungen.some((m) => m.an));
   return (
     <>
       <Karte
         titel="Nachrichten aufs Handy"
-        rechts={<Schalter an={s.empfang.an} label="Nachrichten empfangen" onChange={(an) => emp({ an })} />}
+        rechts={<Schalter an={angezeigt.empfang.an} label="Nachrichten empfangen" onChange={(an) => emp({ an })} />}
         info={
           <>
             <p>
@@ -180,13 +184,17 @@ function NachrichtenKarte({ wer, name, melde }: { wer: string; name: string; mel
           </>
         }
       >
-        {!s.empfang.topic ? (
+        {!angezeigt.empfang.topic ? (
           <>
             <p>
               {wer ? `${name} bekommt noch keine Nachrichten.` : "Du bekommst noch keine Nachrichten."} Mit einem
               eigenen Topic geht es los.
             </p>
-            <button type="button" className="ui-btn haupt" onClick={() => emp({ topic: d.vorschlag, an: true })}>
+            <button
+              type="button"
+              className="ui-btn haupt"
+              onClick={() => emp({ topic: nachrichten.vorschlag, an: true })}
+            >
               Einrichten
             </button>
           </>
@@ -208,13 +216,13 @@ function NachrichtenKarte({ wer, name, melde }: { wer: string; name: string; mel
             <Formular>
               <GeheimFeld
                 label="Topic"
-                wert={s.empfang.topic}
+                wert={angezeigt.empfang.topic}
                 hinweis="Wer es kennt, kann mitlesen."
                 onChange={(topic) => emp({ topic })}
               />
               <WahlFeld
                 label="Priorität"
-                wert={s.empfang.priority}
+                wert={angezeigt.empfang.priority}
                 optionen={PRIO}
                 hinweis="Dringende Meldungen können sie überschreiben."
                 onChange={(priority) => emp({ priority })}
@@ -222,7 +230,7 @@ function NachrichtenKarte({ wer, name, melde }: { wer: string; name: string; mel
               {voll && (
                 <TextFeld
                   label="Server"
-                  wert={s.empfang.server ?? ""}
+                  wert={angezeigt.empfang.server ?? ""}
                   platzhalter="https://ntfy.sh"
                   hinweis="leer lassen, außer du betreibst einen eigenen"
                   onChange={(x) => emp({ server: x })}
@@ -230,7 +238,7 @@ function NachrichtenKarte({ wer, name, melde }: { wer: string; name: string; mel
               )}
             </Formular>
             <div className="ui-reihe ui-abstand">
-              <button type="button" className="ui-btn" disabled={busy || !!e} onClick={teste}>
+              <button type="button" className="ui-btn" disabled={busy || !!entwurf} onClick={teste}>
                 Testnachricht senden
               </button>
               {navigator.clipboard && (
@@ -247,7 +255,7 @@ function NachrichtenKarte({ wer, name, melde }: { wer: string; name: string; mel
                   Adresse kopieren
                 </button>
               )}
-              {e && <span className="ui-neben">erst speichern, dann testen</span>}
+              {entwurf && <span className="ui-neben">erst speichern, dann testen</span>}
             </div>
           </>
         )}
@@ -264,10 +272,12 @@ function NachrichtenKarte({ wer, name, melde }: { wer: string; name: string; mel
           </>
         }
       >
-        {!s.empfang.topic && gewaehlt && <Hinweisbox>Ohne eingerichteten Empfang kommt noch nichts an.</Hinweisbox>}
-        <MeldungsWahl kanaele={s.kanaele} onChange={(kanaele) => setE({ ...s, kanaele })} />
+        {!angezeigt.empfang.topic && gewaehlt && (
+          <Hinweisbox>Ohne eingerichteten Empfang kommt noch nichts an.</Hinweisbox>
+        )}
+        <MeldungsWahl kanaele={angezeigt.kanaele} onChange={(kanaele) => setEntwurf({ ...angezeigt, kanaele })} />
       </Karte>
-      <SpeicherLeiste offen={!!e} busy={busy} onSpeichern={speichern} onVerwerfen={() => setE(null)} />
+      <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => setEntwurf(null)} />
     </>
   );
 }
@@ -342,43 +352,44 @@ function PasswortKarte({ name, busy, tue }: { name: string; busy: boolean; tue: 
 
 // Name, Rechte und Passwort eines anderen Nutzers. Auch der Verwalter selbst ändert hier seinen Namen.
 function RechteKarte({
-  n,
+  nutzer,
   selbst,
   busy,
   tue,
   onWeg,
 }: {
-  n: Nutzer;
+  nutzer: Nutzer;
   selbst: boolean;
   busy: boolean;
   tue: Tue;
   onWeg: () => void;
 }) {
-  const start = { name: n.name, stufe: n.stufe, extras: n.extras, passwort: "", wechsel: true };
-  const [e, setE] = useState(start);
-  const kurz = e.passwort.length > 0 && e.passwort.length < 8;
-  const anders = JSON.stringify(e) !== JSON.stringify(start);
+  const start = { name: nutzer.name, stufe: nutzer.stufe, extras: nutzer.extras, passwort: "", wechsel: true };
+  const [eingabe, setEingabe] = useState(start);
+  const kurz = eingabe.passwort.length > 0 && eingabe.passwort.length < 8;
+  const anders = JSON.stringify(eingabe) !== JSON.stringify(start);
   const speichern = async (x: FormEvent) => {
     x.preventDefault();
-    if ((await tue(`api/auth/nutzer/${n.id}`, e, "Gespeichert.")).ok) setE({ ...e, passwort: "", wechsel: true });
+    if ((await tue(`api/auth/nutzer/${nutzer.id}`, eingabe, "Gespeichert.")).ok)
+      setEingabe({ ...eingabe, passwort: "", wechsel: true });
   };
 
   return (
     <Karte titel={selbst ? "Name und Rechte" : "Name, Rechte und Passwort"}>
       <form className="zg-formular" onSubmit={speichern}>
-        <RechteFelder e={e} setze={(p) => setE({ ...e, ...p })} ohnePasswort={selbst} />
-        {!selbst && e.passwort && (
+        <RechteFelder entwurf={eingabe} setze={(p) => setEingabe({ ...eingabe, ...p })} ohnePasswort={selbst} />
+        {!selbst && eingabe.passwort && (
           <div className="ui-abstand">
             <Haken
-              an={e.wechsel}
+              an={eingabe.wechsel}
               label="Muss beim nächsten Anmelden ein eigenes Passwort festlegen"
-              onChange={(wechsel) => setE({ ...e, wechsel })}
+              onChange={(wechsel) => setEingabe({ ...eingabe, wechsel })}
             />
           </div>
         )}
         {kurz && <p className="ui-neben">Das Passwort braucht mindestens 8 Zeichen.</p>}
         <div className="ui-reihe ui-abstand">
-          <button type="submit" className="ui-btn haupt" disabled={busy || !anders || !e.name.trim() || kurz}>
+          <button type="submit" className="ui-btn haupt" disabled={busy || !anders || !eingabe.name.trim() || kurz}>
             Speichern
           </button>
           {!selbst && (
@@ -389,9 +400,9 @@ function RechteKarte({
               onClick={async () => {
                 if (
                   window.confirm(
-                    `„${n.name}“ löschen? Alle angemeldeten Geräte verlieren den Zugriff, Kacheln und Nachrichten gehen verloren.`,
+                    `„${nutzer.name}“ löschen? Alle angemeldeten Geräte verlieren den Zugriff, Kacheln und Nachrichten gehen verloren.`,
                   ) &&
-                  (await tue(`api/auth/nutzer/${n.id}`, undefined, `„${n.name}“ gelöscht.`, "DELETE")).ok
+                  (await tue(`api/auth/nutzer/${nutzer.id}`, undefined, `„${nutzer.name}“ gelöscht.`, "DELETE")).ok
                 ) {
                   onWeg();
                 }
@@ -410,9 +421,9 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
   const ich = useIch();
   const voll = darf("verwalten", undefined, ich);
   const [wer, setWer] = useState(fuer);
-  const [u, setU] = useState<Uebersicht | null>(null);
+  const [uebersicht, setUebersicht] = useState<Uebersicht | null>(null);
   const [fehler, setFehler] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
   const [busy, setBusy] = useState(false);
   const lade = useCallback(() => {
     fetch("api/auth/uebersicht")
@@ -421,13 +432,13 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
         return r.json();
       })
       .then((j) => {
-        setU(j);
+        setUebersicht(j);
         setFehler(false);
       })
       .catch(() => setFehler(true));
   }, []);
 
-  const zu = useCallback(() => setM(null), []);
+  const zu = useCallback(() => setMeldung(null), []);
   useEffect(lade, [lade]);
   useEffect(() => {
     const h = () => setWer(fuer);
@@ -437,7 +448,7 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
 
   const waehle = (id: string) => {
     if (!darfVerlassen()) return;
-    fuer = id === u?.ich?.id ? "" : id;
+    fuer = id === uebersicht?.ich?.id ? "" : id;
     setWer(fuer);
     window.scrollTo(0, 0);
   };
@@ -446,13 +457,13 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
     setBusy(true);
     const r: any = await sende(pfad, body, method);
     setBusy(false);
-    setM(r.ok ? { ok: true, text: gut } : { ok: false, text: r.error ?? "Das hat nicht geklappt." });
+    setMeldung(r.ok ? { ok: true, text: gut } : { ok: false, text: r.error ?? "Das hat nicht geklappt." });
     lade();
     return r;
   };
 
   const titel = "Mein Profil";
-  if (!u) {
+  if (!uebersicht) {
     return (
       <Seite titel={titel}>
         {fehler ? (
@@ -480,7 +491,7 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
     </Karte>
   );
 
-  if (!u.aktiv || u.start || !u.ich) {
+  if (!uebersicht.aktiv || uebersicht.start || !uebersicht.ich) {
     return (
       <Seite titel={titel}>
         <Karte titel="FLUX läuft ohne Anmeldung">
@@ -497,13 +508,13 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
     );
   }
 
-  const n = u.nutzer.find((x) => x.id === (wer || u.ich!.id));
-  const fremd = !!wer && !!n;
-  const name = n?.name ?? u.ich.name;
-  const stufe = n?.stufe ?? u.ich.stufe;
-  const extras = n?.extras ?? ich.extras;
-  const geraete = u.sitzungen.filter((s) => s.wer === name || !u.nutzer.length);
-  const eigene = n?.kacheln;
+  const nutzer = uebersicht.nutzer.find((x) => x.id === (wer || uebersicht.ich!.id));
+  const fremd = !!wer && !!nutzer;
+  const name = nutzer?.name ?? uebersicht.ich.name;
+  const stufe = nutzer?.stufe ?? uebersicht.ich.stufe;
+  const extras = nutzer?.extras ?? ich.extras;
+  const geraete = uebersicht.sitzungen.filter((s) => s.wer === name || !uebersicht.nutzer.length);
+  const eigene = nutzer?.kacheln;
   return (
     <Seite
       titel={fremd ? `Profil von ${name}` : titel}
@@ -532,22 +543,22 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
           ) : (
             ich.name &&
             !ich.name.endsWith("(Home Assistant)") &&
-            u.sitzungen.some((s) => s.dieses) && (
+            uebersicht.sitzungen.some((s) => s.dieses) && (
               <button type="button" className="ui-btn" onClick={() => void meldeAb()}>
                 Abmelden
               </button>
             )
           )}
         </div>
-        {voll && u.nutzer.length > 1 && (
+        {voll && uebersicht.nutzer.length > 1 && (
           <div className="ui-abstand">
             <Formular>
               <WahlFeld
                 label="Profil bearbeiten"
-                wert={wer || u.ich.id}
-                optionen={u.nutzer.map((x): [string, string] => [
+                wert={wer || uebersicht.ich.id}
+                optionen={uebersicht.nutzer.map((x): [string, string] => [
                   x.id,
-                  x.id === u.ich!.id ? `${x.name} (ich)` : x.name,
+                  x.id === uebersicht.ich!.id ? `${x.name} (ich)` : x.name,
                 ])}
                 onChange={waehle}
               />
@@ -555,10 +566,10 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
           </div>
         )}
       </Karte>
-      <NachrichtenKarte key={wer} wer={fremd ? wer : ""} name={name} melde={setM} />
+      <NachrichtenKarte key={wer} wer={fremd ? wer : ""} name={name} melde={setMeldung} />
       <Karte titel="Kacheln auf der Übersicht">
         <p className="ui-neben">
-          {eigene === false || (!n && !u.nutzer.length)
+          {eigene === false || (!nutzer && !uebersicht.nutzer.length)
             ? fremd
               ? `${name} sieht die Vorlage für alle.`
               : "Auf der Übersicht stellst du dir eigene Kacheln zusammen, zum Beispiel Regeln, Geräte und Links."
@@ -578,10 +589,10 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
         </button>
       </Karte>
       {!fremd && darstellung}
-      {n && voll && (
+      {nutzer && voll && (
         <RechteKarte
-          key={n.id + n.name + n.stufe + n.extras.join()}
-          n={n}
+          key={nutzer.id + nutzer.name + nutzer.stufe + nutzer.extras.join()}
+          nutzer={nutzer}
           selbst={!fremd}
           busy={busy}
           tue={tue}
@@ -590,18 +601,20 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
       )}
       <Karte titel="Angemeldete Geräte">
         {geraete.length ? (
-          geraete.map((s) => (
-            <div key={s.id} className="ui-wahlzeile">
+          geraete.map((sitzung) => (
+            <div key={sitzung.id} className="ui-wahlzeile">
               <div>
-                <b>{s.geraet}</b>
-                <div className="ui-neben">{s.dieses ? "dieses Gerät" : `zuletzt am ${tag(s.zuletzt)}`}</div>
+                <b>{sitzung.geraet}</b>
+                <div className="ui-neben">{sitzung.dieses ? "dieses Gerät" : `zuletzt am ${tag(sitzung.zuletzt)}`}</div>
               </div>
               <button
                 type="button"
                 className="ui-btn"
                 disabled={busy}
                 onClick={() =>
-                  s.dieses ? void meldeAb() : tue(`api/auth/sitzung/${s.id}`, undefined, "Gerät abgemeldet.", "DELETE")
+                  sitzung.dieses
+                    ? void meldeAb()
+                    : tue(`api/auth/sitzung/${sitzung.id}`, undefined, "Gerät abgemeldet.", "DELETE")
                 }
               >
                 Abmelden
@@ -613,7 +626,7 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
         )}
       </Karte>
       {!fremd && <PasswortKarte name={name} busy={busy} tue={tue} />}
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

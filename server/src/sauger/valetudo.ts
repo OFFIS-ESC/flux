@@ -114,25 +114,25 @@ const paare = (l: unknown): Array<[number, number]> => {
 };
 
 // Viereck aus vier Ecken als Rechteck mit Drehung, so wie FLUX Zonen führt.
-export function rechteckAus(e: Ecke[]): number[] {
-  const m = [(e[0][0] + e[2][0]) / 2, (e[0][1] + e[2][1]) / 2];
-  const b = Math.hypot(e[1][0] - e[0][0], e[1][1] - e[0][1]);
-  const h = Math.hypot(e[2][0] - e[1][0], e[2][1] - e[1][1]);
-  let w = (Math.atan2(e[1][1] - e[0][1], e[1][0] - e[0][0]) * 180) / Math.PI;
-  w = ((w % 180) + 180) % 180;
-  const quer = Math.abs(w - 90) < 0.5;
-  const gerade = quer || w < 0.5 || w > 179.5;
-  const [x, y] = quer ? [h, b] : [b, h];
-  const r = [m[0] - x / 2, m[1] - y / 2, m[0] + x / 2, m[1] + y / 2].map(Math.round);
-  return gerade ? r : [...r, Math.round(w * 10) / 10];
+export function rechteckAus(ecken: Ecke[]): number[] {
+  const mitte = [(ecken[0][0] + ecken[2][0]) / 2, (ecken[0][1] + ecken[2][1]) / 2];
+  const breite = Math.hypot(ecken[1][0] - ecken[0][0], ecken[1][1] - ecken[0][1]);
+  const hoehe = Math.hypot(ecken[2][0] - ecken[1][0], ecken[2][1] - ecken[1][1]);
+  let winkel = (Math.atan2(ecken[1][1] - ecken[0][1], ecken[1][0] - ecken[0][0]) * 180) / Math.PI;
+  winkel = ((winkel % 180) + 180) % 180;
+  const quer = Math.abs(winkel - 90) < 0.5;
+  const gerade = quer || winkel < 0.5 || winkel > 179.5;
+  const [x, y] = quer ? [hoehe, breite] : [breite, hoehe];
+  const rechteck = [mitte[0] - x / 2, mitte[1] - y / 2, mitte[0] + x / 2, mitte[1] + y / 2].map(Math.round);
+  return gerade ? rechteck : [...rechteck, Math.round(winkel * 10) / 10];
 }
 
 // Und zurück: die vier Ecken, um die Mitte gedreht.
 export function eckenVon([x0, y0, x1, y1, grad = 0]: number[]): Ecke[] {
-  const m = [(x0 + x1) / 2, (y0 + y1) / 2];
-  const w = (grad * Math.PI) / 180;
-  const c = Math.cos(w);
-  const s = Math.sin(w);
+  const mitte = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const winkel = (grad * Math.PI) / 180;
+  const kosinus = Math.cos(winkel);
+  const sinus = Math.sin(winkel);
   return (
     [
       [x0, y0],
@@ -140,14 +140,17 @@ export function eckenVon([x0, y0, x1, y1, grad = 0]: number[]): Ecke[] {
       [x1, y1],
       [x0, y1],
     ] as Ecke[]
-  ).map(([x, y]) => [m[0] + (x - m[0]) * c - (y - m[1]) * s, m[1] + (x - m[0]) * s + (y - m[1]) * c]);
+  ).map(([x, y]) => [
+    mitte[0] + (x - mitte[0]) * kosinus - (y - mitte[1]) * sinus,
+    mitte[1] + (x - mitte[0]) * sinus + (y - mitte[1]) * kosinus,
+  ]);
 }
 
 // Karte von Valetudo in die Form von FLUX bringen. `merk`: zuletzt bekannte Nummer der Karte, falls sie gerade fehlt.
-export function liesValetudoKarte(j: any, merk?: number): RoboKarte & { mitte: [number, number] } {
-  const px = Number(j?.pixelSize) || 5;
-  const m = mitte(j?.size);
-  const schichten = (Array.isArray(j?.layers) ? j.layers : []).filter((l: any) => l?.type === "segment");
+export function liesValetudoKarte(daten: any, merk?: number): RoboKarte & { mitte: [number, number] } {
+  const rasterweite = Number(daten?.pixelSize) || 5;
+  const kartenmitte = mitte(daten?.size);
+  const schichten = (Array.isArray(daten?.layers) ? daten.layers : []).filter((l: any) => l?.type === "segment");
   const teile: Array<{ id: number; name: string; p: number[] }> = [];
   for (const l of schichten) {
     const id = Number(l.metaData?.segmentId);
@@ -176,24 +179,28 @@ export function liesValetudoKarte(j: any, merk?: number): RoboKarte & { mitte: [
     }
   }
 
-  const b = x1 - x0 + 1;
-  const h = y1 - y0 + 1;
-  if (!(b > 0 && h > 0 && b * h < 16e6)) throw new Error("Die Karte ist unvollständig");
-  const zellen = new Uint8Array(b * h);
-  const raster = px * 10;
-  const [links, unten] = nachMm(m, x0 * px, (y1 + 1) * px);
+  const breite = x1 - x0 + 1;
+  const hoehe = y1 - y0 + 1;
+  if (!(breite > 0 && hoehe > 0 && breite * hoehe < 16e6)) throw new Error("Die Karte ist unvollständig");
+  const zellen = new Uint8Array(breite * hoehe);
+  const raster = rasterweite * 10;
+  const [links, unten] = nachMm(kartenmitte, x0 * rasterweite, (y1 + 1) * rasterweite);
   const zahl = new Map<number, number>();
   for (const t of teile) {
     for (let i = 0; i + 2 < t.p.length; i += 3) {
-      zellen.fill(t.id, (y1 - t.p[i + 1]) * b + t.p[i] - x0, (y1 - t.p[i + 1]) * b + t.p[i] - x0 + t.p[i + 2]);
+      zellen.fill(
+        t.id,
+        (y1 - t.p[i + 1]) * breite + t.p[i] - x0,
+        (y1 - t.p[i + 1]) * breite + t.p[i] - x0 + t.p[i + 2],
+      );
       zahl.set(t.id, (zahl.get(t.id) ?? 0) + t.p[i + 2]);
     }
   }
 
   const dinge = (typ: string) =>
-    (Array.isArray(j.entities) ? j.entities : [])
+    (Array.isArray(daten.entities) ? daten.entities : [])
       .filter((e: any) => e?.type === typ)
-      .map((e: any) => ({ e, p: paare(e.points).map(([x, y]) => nachMm(m, x, y)) }));
+      .map((e: any) => ({ e, p: paare(e.points).map(([x, y]) => nachMm(kartenmitte, x, y)) }));
   const flaechen = (typ: string) =>
     dinge(typ)
       .filter((d: any) => d.p.length === 4)
@@ -202,25 +209,25 @@ export function liesValetudoKarte(j: any, merk?: number): RoboKarte & { mitte: [
     const d = dinge(typ)[0];
     return d?.p[0] ? [d.p[0][0], d.p[0][1], (450 - (Number(d.e.metaData?.angle) || 0)) % 360] : null;
   };
-  const nr = j.metaData?.vendorMapId;
+  const kartennummer = daten.metaData?.vendorMapId;
   const ids = new Map(teile.map((t) => [t.id, t]));
   return {
-    id: Number.isInteger(nr) ? nr : (merk ?? 1),
+    id: Number.isInteger(kartennummer) ? kartennummer : (merk ?? 1),
     name: "",
     raster,
     links,
     unten,
-    b,
-    h,
+    b: breite,
+    h: hoehe,
     zellen,
-    mitte: m,
+    mitte: kartenmitte,
     abschnitte: [...ids.values()]
       .sort((a, c) => a.id - c.id)
       .map((t) => ({
         id: t.id,
         name: t.name || `Raum ${t.id}`,
         m2: Math.round((zahl.get(t.id)! * raster ** 2) / 1e5) / 10,
-        umrisse: umrisse((x, y) => zellen[y * b + x] === t.id, b, h).map((r) =>
+        umrisse: umrisse((x, y) => zellen[y * breite + x] === t.id, breite, hoehe).map((r) =>
           r.map(([x, y]): Ecke => [links + x * raster, unten + y * raster]),
         ),
       })),
@@ -257,23 +264,23 @@ export class Valetudo implements Antrieb {
   private mitte: [number, number] = [0, 0];
   private nummer: number | undefined;
   private arbeitete = false;
-  constructor(s: SourceConfig) {
-    this.schluessel = valetudoSchluessel(s);
-    this.url = valetudoBasis(s.valetudoHost);
+  constructor(quelle: SourceConfig) {
+    this.schluessel = valetudoSchluessel(quelle);
+    this.url = valetudoBasis(quelle.valetudoHost);
     this.kopf = {
       Accept: "application/json",
-      ...(s.valetudoNutzer
+      ...(quelle.valetudoNutzer
         ? {
-            Authorization: `Basic ${Buffer.from(`${s.valetudoNutzer}:${s.valetudoPasswort ?? ""}`).toString("base64")}`,
+            Authorization: `Basic ${Buffer.from(`${quelle.valetudoNutzer}:${quelle.valetudoPasswort ?? ""}`).toString("base64")}`,
           }
         : {}),
     };
   }
   private async frage(pfad: string, put?: unknown): Promise<any> {
     if (!this.url) throw new Error("Die Adresse des Roboters fehlt oder ist ungültig. Beispiel: 192.168.1.60");
-    let r: Response;
+    let antwort: Response;
     try {
-      r = await fetch(`${this.url}/api/v2/robot${pfad}`, {
+      antwort = await fetch(`${this.url}/api/v2/robot${pfad}`, {
         method: put === undefined ? "GET" : "PUT",
         headers: { ...this.kopf, ...(put === undefined ? {} : { "Content-Type": "application/json" }) },
         body: put === undefined ? undefined : JSON.stringify(put),
@@ -285,27 +292,30 @@ export class Valetudo implements Antrieb {
       throw new NichtErreichbar(u.text);
     }
 
-    const t = await r.text();
-    let j: any = null;
+    const text = await antwort.text();
+    let daten: any = null;
     try {
-      j = t ? JSON.parse(t) : null;
+      daten = text ? JSON.parse(text) : null;
     } catch {
       /* „OK“ */
     }
 
-    if (r.status === 401) {
+    if (antwort.status === 401) {
       throw new Error("Valetudo verlangt eine Anmeldung. Trage Benutzer und Passwort aus Valetudo ein.");
     }
-    if (!r.ok) throw new Error(`Der Roboter meldet: ${typeof j === "string" ? j.slice(0, 160) : `Fehler ${r.status}`}`);
-    if (put === undefined && j == null) throw new Error("Unter dieser Adresse antwortet kein Valetudo.");
-    return j;
+    if (!antwort.ok)
+      throw new Error(
+        `Der Roboter meldet: ${typeof daten === "string" ? daten.slice(0, 160) : `Fehler ${antwort.status}`}`,
+      );
+    if (put === undefined && daten == null) throw new Error("Unter dieser Adresse antwortet kein Valetudo.");
+    return daten;
   }
   // Was der Roboter kann. Das ändert sich nur mit einem Update von Valetudo.
   private async faehigkeiten(): Promise<Kann> {
     if (this.kann && Date.now() - this.kannAm < 6 * 3600_000) return this.kann;
-    const [g, c] = await Promise.all([this.frage(""), this.frage("/capabilities")]);
-    if (!Array.isArray(c)) throw new Error("Unter dieser Adresse antwortet kein Valetudo.");
-    const alle = new Set<string>(c);
+    const [roboter, faehigkeiten] = await Promise.all([this.frage(""), this.frage("/capabilities")]);
+    if (!Array.isArray(faehigkeiten)) throw new Error("Unter dieser Adresse antwortet kein Valetudo.");
+    const alle = new Set<string>(faehigkeiten);
     const wenn = async (n: string, p: string): Promise<any> =>
       alle.has(n) ? this.frage(`/capabilities/${n}/${p}`).catch(() => null) : null;
     const liste = (x: unknown) => (Array.isArray(x) ? x.map(String) : []);
@@ -317,16 +327,16 @@ export class Valetudo implements Antrieb {
       wenn("ConsumableMonitoringCapability", "properties"),
     ]);
 
-    const da: any[] = Array.isArray(verb?.availableConsumables) ? verb.availableConsumables : [];
+    const material: any[] = Array.isArray(verb?.availableConsumables) ? verb.availableConsumables : [];
     this.kann = {
       alle,
-      modell: [g?.manufacturer, g?.modelName].filter(Boolean).join(" "),
+      modell: [roboter?.manufacturer, roboter?.modelName].filter(Boolean).join(" "),
       saug: liste(saug),
       wasser: liste(wasser),
       modus: liste(modus),
       mal: Math.max(1, Math.min(3, Number(seg?.iterationCount?.max) || 1)),
       verbrauch: VERBRAUCH.flatMap(([teil, type, subs]) => {
-        const x = subs.map((s) => da.find((d) => d.type === type && (d.subType ?? "none") === s)).find(Boolean);
+        const x = subs.map((s) => material.find((d) => d.type === type && (d.subType ?? "none") === s)).find(Boolean);
         return x
           ? [{ teil, type, sub: x.subType ?? "none", unit: String(x.unit), max: Number(x.maxValue) || null }]
           : [];
@@ -340,40 +350,40 @@ export class Valetudo implements Antrieb {
     return this.kann?.modell ?? "";
   }
   koennen(): Koennen {
-    const k = this.kann;
-    const arten = k?.modus.length
-      ? (Object.keys(MODUS) as Art[]).filter((a) => k.modus.includes(MODUS[a]))
-      : k?.wasser.length
+    const koennen = this.kann;
+    const arten = koennen?.modus.length
+      ? (Object.keys(MODUS) as Art[]).filter((a) => koennen.modus.includes(MODUS[a]))
+      : koennen?.wasser.length
         ? (["saugen", "beides"] as Art[])
         : (["saugen"] as Art[]);
 
     return {
       arten,
-      mal: k?.mal ?? 1,
-      zonen: !k || k.alle.has("CombinedVirtualRestrictionsCapability"),
+      mal: koennen?.mal ?? 1,
+      zonen: !koennen || koennen.alle.has("CombinedVirtualRestrictionsCapability"),
       teppiche: false,
       app: "in Valetudo",
     };
   }
   async lies(): Promise<Lesung> {
-    const k = await this.faehigkeiten();
-    const l = await this.frage("/state/attributes");
-    if (!Array.isArray(l)) throw new Error("Unter dieser Adresse antwortet kein Valetudo.");
-    const von = (c: string, f: (x: any) => boolean = () => true) => l.find((x: any) => x?.__class === c && f(x));
-    const st = von("StatusStateAttribute");
-    const ak = von("BatteryStateAttribute");
+    const koennen = await this.faehigkeiten();
+    const merkmale = await this.frage("/state/attributes");
+    if (!Array.isArray(merkmale)) throw new Error("Unter dieser Adresse antwortet kein Valetudo.");
+    const von = (c: string, f: (x: any) => boolean = () => true) => merkmale.find((x: any) => x?.__class === c && f(x));
+    const status = von("StatusStateAttribute");
+    const batterie = von("BatteryStateAttribute");
     const dock = String(von("DockStatusStateAttribute")?.value ?? "");
     const wahl = (t: string) => String(von("PresetSelectionStateAttribute", (x) => x.type === t)?.value ?? "");
-    if (!st && !ak) {
+    if (!status && !batterie) {
       throw new NichtErreichbar(
         "Valetudo hat noch keine Verbindung zur Steuerung des Roboters. Das dauert nach dem Einschalten etwas.",
       );
     }
 
-    const wert = String(st?.value ?? "idle");
-    const offen = st?.flag === "resumable";
-    const laedt = ak?.flag === "charging";
-    const akku = Number.isFinite(Number(ak?.level)) ? Number(ak.level) : null;
+    const wert = String(status?.value ?? "idle");
+    const offen = status?.flag === "resumable";
+    const laedt = batterie?.flag === "charging";
+    const akku = Number.isFinite(Number(batterie?.level)) ? Number(batterie.level) : null;
     // Mitten in der Arbeit lädt der Roboter nach oder wäscht seine Wischpads. Der Auftrag läuft danach von allein
     // weiter.
     const zwischendurch =
@@ -382,7 +392,7 @@ export class Valetudo implements Antrieb {
     let [lage, text]: [Lage, string] = wert === "error" ? ["fehler", "Fehler"] : (RUHE[wert] ?? ["bereit", "Bereit"]);
     if (STATION[dock] && (wert === "docked" || wert === "idle")) {
       [lage, text] = ["station", STATION[dock]];
-    } else if (wert === "docked" && ak?.flag !== "charged" && (akku ?? 100) < 100) {
+    } else if (wert === "docked" && batterie?.flag !== "charged" && (akku ?? 100) < 100) {
       text = "Lädt";
     }
 
@@ -397,35 +407,35 @@ export class Valetudo implements Antrieb {
       ];
     }
 
-    let m2: number | null = null,
+    let quadratmeter: number | null = null,
       minuten: number | null = null;
 
-    if (k.alle.has("CurrentStatisticsCapability") && (arbeitet || this.arbeitete)) {
-      const s = await this.frage("/capabilities/CurrentStatisticsCapability").catch(() => null);
-      const x = (t: string) => {
-        const v = Array.isArray(s) ? Number(s.find((y: any) => y.type === t)?.value) : NaN;
+    if (koennen.alle.has("CurrentStatisticsCapability") && (arbeitet || this.arbeitete)) {
+      const statistik = await this.frage("/capabilities/CurrentStatisticsCapability").catch(() => null);
+      const wert = (t: string) => {
+        const v = Array.isArray(statistik) ? Number(statistik.find((y: any) => y.type === t)?.value) : NaN;
         return Number.isFinite(v) ? v : null;
       };
-      const a = x("area");
-      const z = x("time");
-      m2 = a == null ? null : Math.round(a / 1000) / 10;
-      minuten = z == null ? null : Math.round(z / 60);
+      const flaeche = wert("area");
+      const dauer = wert("time");
+      quadratmeter = flaeche == null ? null : Math.round(flaeche / 1000) / 10;
+      minuten = dauer == null ? null : Math.round(dauer / 60);
     }
 
     this.arbeitete = arbeitet;
     if (Date.now() - this.seltenAm > LAENGER) {
       this.seltenAm = Date.now();
-      await this.seltenes(k).catch(() => {
+      await this.seltenes(koennen).catch(() => {
         /* fehlt dann nur in der Statistik */
       });
     }
 
     const modus = wahl("operation_mode");
-    const mopp = l.some(
+    const mopp = merkmale.some(
       (x: any) => x?.__class === "AttachmentStateAttribute" && x.type === "mop" && x.attached === true,
     );
     const fan = wahl("fan_speed");
-    const meldung = wert === "error" ? String(st?.error?.message ?? "").trim() : "";
+    const meldung = wert === "error" ? String(status?.error?.message ?? "").trim() : "";
     return {
       lage,
       text,
@@ -438,8 +448,8 @@ export class Valetudo implements Antrieb {
       laedt,
       art:
         (Object.keys(MODUS) as Art[]).find((a) => MODUS[a] === modus) ??
-        (k.modus.length ? null : mopp && k.wasser.length ? "beides" : "saugen"),
-      m2,
+        (koennen.modus.length ? null : mopp && koennen.wasser.length ? "beides" : "saugen"),
+      m2: quadratmeter,
       minuten,
       saug: fan
         ? Math.max(0, ["low", "medium", "high", "max"].indexOf(fan === "min" ? "low" : fan === "turbo" ? "max" : fan))
@@ -449,27 +459,27 @@ export class Valetudo implements Antrieb {
       verschleiss: this.verschleiss,
     };
   }
-  private async seltenes(k: Kann): Promise<void> {
-    if (k.alle.has("TotalStatisticsCapability")) {
-      const s = await this.frage("/capabilities/TotalStatisticsCapability");
-      const x = (t: string) => {
-        const v = Array.isArray(s) ? s.find((y: any) => y.type === t)?.value : undefined;
+  private async seltenes(koennen: Kann): Promise<void> {
+    if (koennen.alle.has("TotalStatisticsCapability")) {
+      const statistik = await this.frage("/capabilities/TotalStatisticsCapability");
+      const wert = (t: string) => {
+        const v = Array.isArray(statistik) ? statistik.find((y: any) => y.type === t)?.value : undefined;
         return v == null ? null : Number(v);
       };
-      const a = x("area");
-      const z = x("time");
+      const flaeche = wert("area");
+      const dauer = wert("time");
       this.gesamt = {
-        m2: a == null ? null : Math.round(a / 10_000),
-        minuten: z == null ? null : Math.round(z / 60),
-        fahrten: x("count"),
+        m2: flaeche == null ? null : Math.round(flaeche / 10_000),
+        minuten: dauer == null ? null : Math.round(dauer / 60),
+        fahrten: wert("count"),
       };
     }
 
-    if (k.verbrauch.length) {
-      const c = await this.frage("/capabilities/ConsumableMonitoringCapability");
+    if (koennen.verbrauch.length) {
+      const material = await this.frage("/capabilities/ConsumableMonitoringCapability");
       this.verschleiss = Object.fromEntries(
-        k.verbrauch.flatMap((v) => {
-          const r = (Array.isArray(c) ? c : []).find(
+        koennen.verbrauch.flatMap((v) => {
+          const r = (Array.isArray(material) ? material : []).find(
             (y: any) => y.type === v.type && (y.subType ?? "none") === v.sub,
           )?.remaining;
           const n = Number(r?.value);
@@ -492,28 +502,29 @@ export class Valetudo implements Antrieb {
     const n = wunsch.find((x) => da.includes(x));
     if (n) await this.frage(`/capabilities/${c}/preset`, { name: n });
   }
-  async fahre(abschnitte: number[], a: Auswahl): Promise<void> {
-    const k = await this.faehigkeiten();
-    if (!k.alle.has("MapSegmentationCapability")) {
+  async fahre(abschnitte: number[], auswahl: Auswahl): Promise<void> {
+    const koennen = await this.faehigkeiten();
+    if (!koennen.alle.has("MapSegmentationCapability")) {
       throw new Error("Dieser Roboter kann keine einzelnen Räume reinigen.");
     }
-    await this.waehle("OperationModeControlCapability", k.modus, [MODUS[a.art]]);
-    if (a.art !== "wischen") await this.waehle("FanSpeedControlCapability", k.saug, SAUG[a.saug]);
-    if (a.art !== "saugen") await this.waehle("WaterUsageControlCapability", k.wasser, WASSER[a.wasser - 1]);
+    await this.waehle("OperationModeControlCapability", koennen.modus, [MODUS[auswahl.art]]);
+    if (auswahl.art !== "wischen") await this.waehle("FanSpeedControlCapability", koennen.saug, SAUG[auswahl.saug]);
+    if (auswahl.art !== "saugen")
+      await this.waehle("WaterUsageControlCapability", koennen.wasser, WASSER[auswahl.wasser - 1]);
     await this.frage("/capabilities/MapSegmentationCapability", {
       action: "start_segment_action",
       segment_ids: abschnitte.map(String),
-      iterations: Math.min(a.mal, k.mal),
+      iterations: Math.min(auswahl.mal, koennen.mal),
     });
   }
-  async befehl(b: Befehl): Promise<void> {
-    const k = await this.faehigkeiten();
+  async befehl(befehl: Befehl): Promise<void> {
+    const koennen = await this.faehigkeiten();
     const tue = (c: string, action: string, was: string) => {
-      if (!k.alle.has(c)) throw new Error(`Dieser Roboter kann ${was} nicht.`);
+      if (!koennen.alle.has(c)) throw new Error(`Dieser Roboter kann ${was} nicht.`);
       return this.frage(`/capabilities/${c}`, { action });
     };
 
-    switch (b) {
+    switch (befehl) {
       case "start":
         return void (await tue("BasicControlCapability", "start", "das"));
       case "pause":
@@ -536,7 +547,7 @@ export class Valetudo implements Antrieb {
       case "quittieren":
         throw new Error("Das geht nur am Roboter oder in Valetudo.");
       default: {
-        const v = k.verbrauch.find((x) => x.teil === b);
+        const v = koennen.verbrauch.find((x) => x.teil === befehl);
         if (!v) throw new Error("Diesen Zähler führt der Roboter nicht.");
         await this.frage(
           `/capabilities/ConsumableMonitoringCapability/${v.type}${v.sub === "none" ? "" : `/${v.sub}`}`,
@@ -546,18 +557,20 @@ export class Valetudo implements Antrieb {
       }
     }
   }
-  async zonen(z: Zonen): Promise<void> {
+  async zonen(zonen: Zonen): Promise<void> {
     if (!(await this.faehigkeiten()).alle.has("CombinedVirtualRestrictionsCapability")) {
       throw new Error("Dieser Roboter kennt keine Sperrzonen.");
     }
-    const c = (q: readonly number[]) => nachCm(this.mitte, q);
+    const inZentimeter = (q: readonly number[]) => nachCm(this.mitte, q);
     const flaeche = (type: string) => (r: number[]) => {
-      const [pA, pB, pC, pD] = eckenVon(r).map(c);
+      const [pA, pB, pC, pD] = eckenVon(r).map(inZentimeter);
       return { type, points: { pA, pB, pC, pD } };
     };
     await this.frage("/capabilities/CombinedVirtualRestrictionsCapability", {
-      virtualWalls: z.linien.map((l) => ({ points: { pA: c(l.slice(0, 2)), pB: c(l.slice(2, 4)) } })),
-      restrictedZones: [...z.sperr.map(flaeche("regular")), ...z.keinWisch.map(flaeche("mop"))],
+      virtualWalls: zonen.linien.map((l) => ({
+        points: { pA: inZentimeter(l.slice(0, 2)), pB: inZentimeter(l.slice(2, 4)) },
+      })),
+      restrictedZones: [...zonen.sperr.map(flaeche("regular")), ...zonen.keinWisch.map(flaeche("mop"))],
     });
   }
 }

@@ -295,9 +295,9 @@ export class CtBalancer {
 
       // Consumer-Tracking für die Anzeige aktualisieren.
       const key = this.keyFor(ip, phase);
-      let c = this.consumers.get(key);
-      if (!c) {
-        c = {
+      let verbraucher = this.consumers.get(key);
+      if (!verbraucher) {
+        verbraucher = {
           key,
           ip,
           phase,
@@ -311,15 +311,15 @@ export class CtBalancer {
           satDischargeCount: 0,
         };
       } else {
-        c.reportedPower = reportedPower;
-        c.lastSeen = now;
-        c.phase = phase;
-        c.ip = ip;
+        verbraucher.reportedPower = reportedPower;
+        verbraucher.lastSeen = now;
+        verbraucher.phase = phase;
+        verbraucher.ip = ip;
       }
 
-      c.lastTargetShare = 0;
-      c.lastReading = Math.round(reading);
-      this.consumers.set(key, c);
+      verbraucher.lastTargetShare = 0;
+      verbraucher.lastReading = Math.round(reading);
+      this.consumers.set(key, verbraucher);
       this.cleanup(now);
       this.lastGridReading = gridReading;
       this.fadeoutActive = true;
@@ -336,9 +336,9 @@ export class CtBalancer {
     }
     this.lastGridReading = gridReading;
     const key = this.keyFor(ip, phase);
-    let c = this.consumers.get(key);
-    if (!c) {
-      c = {
+    let eintrag = this.consumers.get(key);
+    if (!eintrag) {
+      eintrag = {
         key,
         ip,
         phase,
@@ -352,17 +352,19 @@ export class CtBalancer {
         satDischargeCount: 0,
       };
     } else {
-      const raw = now - c.lastSeen;
-      c.pollInterval =
-        c.pollInterval == null ? raw : Math.round(POLL_EMA_ALPHA * raw + (1 - POLL_EMA_ALPHA) * c.pollInterval);
-      c.reportedPower = reportedPower;
-      c.lastSeen = now;
-      c.phase = phase;
-      c.weight = weight;
-      c.ip = ip;
+      const raw = now - eintrag.lastSeen;
+      eintrag.pollInterval =
+        eintrag.pollInterval == null
+          ? raw
+          : Math.round(POLL_EMA_ALPHA * raw + (1 - POLL_EMA_ALPHA) * eintrag.pollInterval);
+      eintrag.reportedPower = reportedPower;
+      eintrag.lastSeen = now;
+      eintrag.phase = phase;
+      eintrag.weight = weight;
+      eintrag.ip = ip;
     }
 
-    this.consumers.set(key, c);
+    this.consumers.set(key, eintrag);
     this.cleanup(now);
 
     // Im Inspektionsmodus (Phase noch nicht bestimmt) kein Ziel vorgeben.
@@ -428,19 +430,19 @@ export class CtBalancer {
     // nicht über seine Grenze und kann daher nie beweisen, dass er mehr könnte).
     const zielUnerfuellt = Math.abs(gesamtZiel) > Math.abs(gesamtIst) + SAT_GAP_W;
 
-    for (const x of active) {
-      const tgt = x.lastTargetShare;
-      const rp = x.reportedPower;
+    for (const verbraucher of active) {
+      const tgt = verbraucher.lastTargetShare;
+      const gemeldet = verbraucher.reportedPower;
       // Bewegt sich der Speicher noch spürbar Richtung seines letzten Ziels, ist
       // ein Rückstand die gewollte Slew-Rate-Rampe (maxStep) – KEINE Sättigung.
       // Nur wenn er trotz Rückstand STAGNIERT, ist die technische Grenze erreicht.
-      const prev = x.prevReportedPower;
-      const fortschritt = prev == null ? 0 : Math.abs(rp - prev);
-      const nochInBewegung = x.lastStepLimited === true && fortschritt > SAT_GAP_W / 2;
-      x.prevReportedPower = rp;
+      const prev = verbraucher.prevReportedPower;
+      const fortschritt = prev == null ? 0 : Math.abs(gemeldet - prev);
+      const nochInBewegung = verbraucher.lastStepLimited === true && fortschritt > SAT_GAP_W / 2;
+      verbraucher.prevReportedPower = gemeldet;
       if (nochInBewegung) {
-        x.satChargeCount = 0;
-        x.satDischargeCount = 0;
+        verbraucher.satChargeCount = 0;
+        verbraucher.satDischargeCount = 0;
         continue;
       }
 
@@ -454,8 +456,9 @@ export class CtBalancer {
       // In beiden Fällen wird die Grenze in kleinen Schritten gelockert; kann der
       // Speicher real nicht mehr, wird sie sofort wieder auf den echten Wert
       // gelernt (stabil, keine Oszillation).
-      const fairerAnteil = totalWeight > 0 ? (Math.abs(gesamtZiel) * (x.weight > 0 ? x.weight : 0)) / totalWeight : 0;
-      const unterFairemAnteil = Math.abs(rp) + SAT_GAP_W < fairerAnteil;
+      const fairerAnteil =
+        totalWeight > 0 ? (Math.abs(gesamtZiel) * (verbraucher.weight > 0 ? verbraucher.weight : 0)) / totalWeight : 0;
+      const unterFairemAnteil = Math.abs(gemeldet) + SAT_GAP_W < fairerAnteil;
       const probe = SAT_CAP_MARGIN_W + (damping?.maxStepW ?? 0);
       if (zielUnerfuellt || unterFairemAnteil) {
         // Wichtig: Ist das GESAMTZIEL unerfüllt (kein anderer Speicher kann den
@@ -467,8 +470,10 @@ export class CtBalancer {
         // sonst verhindern würde, dass ein Speicher seine Grenze nach oben lernt.
         // Nur im reinen Angleichungsfall (Ziel erfüllt, nur Verteilung schief)
         // gilt die faire-Anteil-Schranke, damit sich niemand grundlos hochschraubt.
-        const dischargeDarfHoch = zielUnerfuellt || (x.capDischargeW != null && x.capDischargeW < fairerAnteil);
-        const chargeDarfHoch = zielUnerfuellt || (x.capChargeW != null && x.capChargeW < fairerAnteil);
+        const dischargeDarfHoch =
+          zielUnerfuellt || (verbraucher.capDischargeW != null && verbraucher.capDischargeW < fairerAnteil);
+        const chargeDarfHoch =
+          zielUnerfuellt || (verbraucher.capChargeW != null && verbraucher.capChargeW < fairerAnteil);
         // Im alternierenden Modus die Entlade-Grenze NICHT über die real
         // gelieferte Leistung hinaus hochtasten: Klebt der aktive Speicher an z.B.
         // 2500 W, ist das seine echte Grenze – ein weiteres Anheben (auf Verdacht)
@@ -477,29 +482,34 @@ export class CtBalancer {
         // Nur anheben, wenn er die Grenze tatsächlich ERREICHT/überschreitet (rp
         // liegt an der Grenze) UND im Vergleich zum Vorzyklus noch steigt.
         const altModus = damping?.alternierendeEntladung === true;
-        const stiegNoch = prev != null && rp - prev > SAT_GAP_W / 2;
+        const stiegNoch = prev != null && gemeldet - prev > SAT_GAP_W / 2;
         const dischargeHochOk = altModus
-          ? rp >= x.capDischargeW! - SAT_GAP_W && stiegNoch
-          : rp >= (x.capDischargeW ?? 0) - SAT_GAP_W;
-        if (x.capDischargeW != null && dischargeDarfHoch && dischargeHochOk) {
-          x.capDischargeW += probe;
-          x.satDischargeCount = 0;
+          ? gemeldet >= verbraucher.capDischargeW! - SAT_GAP_W && stiegNoch
+          : gemeldet >= (verbraucher.capDischargeW ?? 0) - SAT_GAP_W;
+        if (verbraucher.capDischargeW != null && dischargeDarfHoch && dischargeHochOk) {
+          verbraucher.capDischargeW += probe;
+          verbraucher.satDischargeCount = 0;
         }
-        if (x.capChargeW != null && chargeDarfHoch && Math.abs(rp) >= x.capChargeW - SAT_GAP_W) {
-          x.capChargeW += probe;
-          x.satChargeCount = 0;
+        if (
+          verbraucher.capChargeW != null &&
+          chargeDarfHoch &&
+          Math.abs(gemeldet) >= verbraucher.capChargeW - SAT_GAP_W
+        ) {
+          verbraucher.capChargeW += probe;
+          verbraucher.satChargeCount = 0;
         }
       }
 
       // Laderichtung (negativ = laden).
-      if (tgt < -SAT_GAP_W && rp > tgt + SAT_GAP_W) {
+      if (tgt < -SAT_GAP_W && gemeldet > tgt + SAT_GAP_W) {
         // Ziel fordert mehr Laden, Speicher zieht nicht mit -> Richtung Sättigung.
-        x.satChargeCount++;
-        if (x.satChargeCount >= SAT_CONFIRM_COUNT) {
+        verbraucher.satChargeCount++;
+        if (verbraucher.satChargeCount >= SAT_CONFIRM_COUNT) {
           // Grenze auf den (betragsmäßig größten beobachteten) Wert setzen. Nicht
           // nach unten korrigieren, solange er an der Grenze klebt.
-          const beobachtet = Math.abs(rp) + SAT_CAP_MARGIN_W;
-          x.capChargeW = x.capChargeW == null ? beobachtet : Math.max(x.capChargeW, beobachtet);
+          const beobachtet = Math.abs(gemeldet) + SAT_CAP_MARGIN_W;
+          verbraucher.capChargeW =
+            verbraucher.capChargeW == null ? beobachtet : Math.max(verbraucher.capChargeW, beobachtet);
         }
       }
 
@@ -508,9 +518,9 @@ export class CtBalancer {
       // bei/nahe 0 gilt NICHT als "Richtungswechsel": lädt er trotz Ladeziel
       // nicht (voll), ist das gerade der Sättigungsfall (cap ~ 0), der bestehen
       // bleiben muss, damit der andere Speicher den Überschuss übernimmt.
-      if (x.capChargeW != null && Math.abs(rp) > x.capChargeW + SAT_GAP_W && rp < 0) {
-        x.capChargeW = undefined;
-        x.satChargeCount = 0;
+      if (verbraucher.capChargeW != null && Math.abs(gemeldet) > verbraucher.capChargeW + SAT_GAP_W && gemeldet < 0) {
+        verbraucher.capChargeW = undefined;
+        verbraucher.satChargeCount = 0;
       }
       // Grenze nach UNTEN nachführen: Ist der Speicher an seiner Ladegrenze
       // gekappt, liefert aber real dauerhaft deutlich WENIGER (z. B. Aufnahme
@@ -518,12 +528,18 @@ export class CtBalancer {
       // Gesamtziel bereits erfüllt ist – sonst würde die Nachführung nach unten
       // gegen das probeweise Anheben (oben) arbeiten und beide Effekte heben sich
       // auf, der Speicher bliebe festgenagelt.
-      const bewegtSichRunter = prev != null && prev - rp > SAT_GAP_W / 2;
-      if (!zielUnerfuellt && !unterFairemAnteil && !bewegtSichRunter && x.capChargeW != null && x.lastReading != null) {
-        const tgtNegativGenug = x.lastTargetShare < -SAT_GAP_W;
-        const liefertDeutlichWeniger = Math.abs(rp) + SAT_GAP_W < x.capChargeW;
+      const bewegtSichRunter = prev != null && prev - gemeldet > SAT_GAP_W / 2;
+      if (
+        !zielUnerfuellt &&
+        !unterFairemAnteil &&
+        !bewegtSichRunter &&
+        verbraucher.capChargeW != null &&
+        verbraucher.lastReading != null
+      ) {
+        const tgtNegativGenug = verbraucher.lastTargetShare < -SAT_GAP_W;
+        const liefertDeutlichWeniger = Math.abs(gemeldet) + SAT_GAP_W < verbraucher.capChargeW;
         if (tgtNegativGenug && liefertDeutlichWeniger) {
-          x.capChargeW = Math.max(0, Math.abs(rp) + SAT_CAP_MARGIN_W);
+          verbraucher.capChargeW = Math.max(0, Math.abs(gemeldet) + SAT_CAP_MARGIN_W);
         }
       }
 
@@ -540,32 +556,37 @@ export class CtBalancer {
       // gelernt und der zweite Speicher unnötig zugezogen. Größerer Abstand = der
       // aktive muss real am Anschlag hängen, nicht nur kurz nachhinken.
       const satAbstand = damping?.alternierendeEntladung ? SAT_GAP_W + ALT_REST_MIN_W : SAT_GAP_W;
-      if (tgt > SAT_GAP_W && rp < tgt - satAbstand) {
-        x.satDischargeCount++;
-        if (x.satDischargeCount >= confirmSchwelle) {
-          const beobachtet = Math.abs(rp) + SAT_CAP_MARGIN_W;
-          x.capDischargeW = x.capDischargeW == null ? beobachtet : Math.max(x.capDischargeW, beobachtet);
+      if (tgt > SAT_GAP_W && gemeldet < tgt - satAbstand) {
+        verbraucher.satDischargeCount++;
+        if (verbraucher.satDischargeCount >= confirmSchwelle) {
+          const beobachtet = Math.abs(gemeldet) + SAT_CAP_MARGIN_W;
+          verbraucher.capDischargeW =
+            verbraucher.capDischargeW == null ? beobachtet : Math.max(verbraucher.capDischargeW, beobachtet);
         }
       } else if (damping?.alternierendeEntladung) {
         // Innerhalb der Toleranz -> Zähler zurücksetzen (kein schleichendes Lernen).
-        x.satDischargeCount = 0;
+        verbraucher.satDischargeCount = 0;
       }
 
-      if (x.capDischargeW != null && Math.abs(rp) > x.capDischargeW + SAT_GAP_W && rp > 0) {
-        x.capDischargeW = undefined;
-        x.satDischargeCount = 0;
+      if (
+        verbraucher.capDischargeW != null &&
+        Math.abs(gemeldet) > verbraucher.capDischargeW + SAT_GAP_W &&
+        gemeldet > 0
+      ) {
+        verbraucher.capDischargeW = undefined;
+        verbraucher.satDischargeCount = 0;
       }
       // Nachführung nach unten NUR, wenn der Speicher stabil unter seiner Grenze
       // liegt – nicht, während er sich per Slew-Rate noch Richtung eines höheren
       // Ziels hochbewegt. Sonst würde die Grenze das eigene Hochrampen abwürgen
       // und der Speicher bliebe unter seinem fairen Anteil kleben (Ungleich-
       // verteilung, obwohl beide Speicher genug SoC haben).
-      const bewegtSichHoch = prev != null && rp - prev > SAT_GAP_W / 2;
-      if (!zielUnerfuellt && !unterFairemAnteil && !bewegtSichHoch && x.capDischargeW != null) {
-        const tgtPositivGenug = x.lastTargetShare > SAT_GAP_W;
-        const liefertDeutlichWeniger = Math.abs(rp) + SAT_GAP_W < x.capDischargeW;
+      const bewegtSichHoch = prev != null && gemeldet - prev > SAT_GAP_W / 2;
+      if (!zielUnerfuellt && !unterFairemAnteil && !bewegtSichHoch && verbraucher.capDischargeW != null) {
+        const tgtPositivGenug = verbraucher.lastTargetShare > SAT_GAP_W;
+        const liefertDeutlichWeniger = Math.abs(gemeldet) + SAT_GAP_W < verbraucher.capDischargeW;
         if (tgtPositivGenug && liefertDeutlichWeniger) {
-          x.capDischargeW = Math.max(0, Math.abs(rp) + SAT_CAP_MARGIN_W);
+          verbraucher.capDischargeW = Math.max(0, Math.abs(gemeldet) + SAT_CAP_MARGIN_W);
         }
       }
     }
@@ -585,12 +606,12 @@ export class CtBalancer {
     if (damping?.alternierendeEntladung && gesamtZiel > 0 && active.length > 1) {
       this.lastMaxStepW = damping?.maxStepW ?? 0;
       this.updateAktiverSpeicher(active, damping.socByIp ?? {});
-      zielAnteil = this.computeShareAlternierend(active, c, gesamtZiel);
+      zielAnteil = this.computeShareAlternierend(active, eintrag, gesamtZiel);
       // Inaktiver Speicher (nicht der aktive) mit Zielanteil 0, der aber real noch
       // nennenswert liefert -> er soll heruntergefahren werden.
       inaktivHerunter =
         this.aktiverKey != null &&
-        c.key !== this.aktiverKey &&
+        eintrag.key !== this.aktiverKey &&
         zielAnteil <= SAT_GAP_W &&
         reportedPower > ALT_REST_MIN_W;
     } else {
@@ -600,7 +621,7 @@ export class CtBalancer {
         this.aktiverKey = null;
         this.aktiverStufe = null;
       }
-      zielAnteil = this.computeShare(active, c, gesamtZiel, totalWeight);
+      zielAnteil = this.computeShare(active, eintrag, gesamtZiel, totalWeight);
     }
 
     // Grid-Reading = Delta zwischen Zielanteil und aktueller Leistung.
@@ -662,10 +683,11 @@ export class CtBalancer {
     // das nötige Delta hier NICHT auf 0 bremsen (sonst läuft die (Ent-)Ladung nie an).
     const zielFehlerRoh = Math.abs(zielAnteil - reportedPower);
     const weitVomZiel = zielFehlerRoh > Math.max(2 * (damping?.deadbandW ?? 0), damping?.maxStepW ?? 0, 40);
-    const readingUnveraendert = c.lastGridReadingSeen != null && Math.abs(gridReading - c.lastGridReadingSeen) < 1;
+    const readingUnveraendert =
+      eintrag.lastGridReadingSeen != null && Math.abs(gridReading - eintrag.lastGridReadingSeen) < 1;
     if (readingUnveraendert && !inaktivHerunter && !weitVomZiel) {
-      c.staleReadingCount = (c.staleReadingCount ?? 0) + 1;
-      if (c.staleReadingCount <= STALE_ALLOW_AFTER) {
+      eintrag.staleReadingCount = (eintrag.staleReadingCount ?? 0) + 1;
+      if (eintrag.staleReadingCount <= STALE_ALLOW_AFTER) {
         // Blinde Messung: kein neues Delta – Speicher soll seine bereits
         // eingeleitete Änderung erst real wirksam werden lassen.
         reading = 0;
@@ -674,10 +696,10 @@ export class CtBalancer {
       // real konstant -> es ist eine echte, zu deckende Last, kein Messverzug).
     } else {
       // Frische Messung -> Zähler zurücksetzen, volle Reaktion erlaubt.
-      c.staleReadingCount = 0;
+      eintrag.staleReadingCount = 0;
     }
 
-    c.lastGridReadingSeen = gridReading;
+    eintrag.lastGridReadingSeen = gridReading;
 
     // --- In-Flight-Delta-Erkennung ---------------------------------------------
     // Hat der Speicher ein zuvor gesendetes Delta noch nicht sichtbar umgesetzt, wird
@@ -688,21 +710,21 @@ export class CtBalancer {
     // wieder ein Delta zugelassen (Absicherung gegen Einfrieren bei Sättigung).
     const inFlightTol = damping?.inFlightToleranz; // 0..1; undefined/<=0 = Feature aus
     const inFlightMaxWarten = damping?.inFlightMaxWarten ?? 3;
-    if (inFlightTol != null && inFlightTol > 0 && (c.inFlightDelta ?? 0) !== 0 && !weitVomZiel) {
-      const dprev = c.inFlightDelta as number;
-      const bewegung = reportedPower - (c.inFlightBasePower ?? reportedPower);
+    if (inFlightTol != null && inFlightTol > 0 && (eintrag.inFlightDelta ?? 0) !== 0 && !weitVomZiel) {
+      const dprev = eintrag.inFlightDelta as number;
+      const bewegung = reportedPower - (eintrag.inFlightBasePower ?? reportedPower);
       // Fortschritt in kommandierter Richtung (gleiches Vorzeichen wie das Delta).
       const fortschritt = dprev > 0 ? bewegung : -bewegung;
       const umgesetzt = fortschritt >= inFlightTol * Math.abs(dprev);
-      const wartet = (c.inFlightWaitCount ?? 0) + 1;
+      const wartet = (eintrag.inFlightWaitCount ?? 0) + 1;
       if (!umgesetzt && wartet <= inFlightMaxWarten) {
         // Kommando noch in flight -> kein neues Delta senden, warten.
         reading = 0;
-        c.inFlightWaitCount = wartet;
+        eintrag.inFlightWaitCount = wartet;
       } else {
         // Umgesetzt oder Wartezeit abgelaufen -> offenes Delta schließen.
-        c.inFlightDelta = 0;
-        c.inFlightWaitCount = 0;
+        eintrag.inFlightDelta = 0;
+        eintrag.inFlightWaitCount = 0;
       }
     }
 
@@ -722,20 +744,20 @@ export class CtBalancer {
       }
     }
 
-    c.lastStepLimited = stepLimited;
+    eintrag.lastStepLimited = stepLimited;
 
     // Für die Live-Anzeige merken.
-    c.lastTargetShare = Math.round(zielAnteil);
+    eintrag.lastTargetShare = Math.round(zielAnteil);
     const finalReading = clampNoAcCharge(Math.round(reading));
-    c.lastReading = finalReading;
+    eintrag.lastReading = finalReading;
     // In-Flight-Delta setzen: Wird ein nennenswertes Delta gesendet, merken wir es und
     // die aktuelle reportedPower als Ausgangsbasis. Beim nächsten Poll wird geprüft, ob
     // der Speicher es umgesetzt hat (s.o.). Ein Delta von 0 lässt ein evtl. noch offenes
     // Kommando unberührt (wir warten weiter auf dessen Umsetzung).
     if (inFlightTol != null && inFlightTol > 0 && Math.abs(finalReading) > (damping?.deadbandW ?? 0)) {
-      c.inFlightDelta = finalReading;
-      c.inFlightBasePower = reportedPower;
-      c.inFlightWaitCount = 0;
+      eintrag.inFlightDelta = finalReading;
+      eintrag.inFlightBasePower = reportedPower;
+      eintrag.inFlightWaitCount = 0;
     }
 
     // Diagnose-Log (nur wenn aktiv): kompletter Regelzyklus dieses Speichers.
@@ -760,8 +782,8 @@ export class CtBalancer {
         stepLimited,
         aktiverKey: this.aktiverKey,
         soc: typeof socV === "number" && Number.isFinite(socV) ? socV : null,
-        capDischargeW: c.capDischargeW ?? null,
-        capChargeW: c.capChargeW ?? null,
+        capDischargeW: eintrag.capDischargeW ?? null,
+        capChargeW: eintrag.capChargeW ?? null,
         modus,
       });
     }
@@ -914,8 +936,8 @@ export class CtBalancer {
     if (rest <= 0) return 0;
     const others = active.filter((x) => x.key !== aktiv.key);
     const restWeight = others.reduce((s, x) => s + (x.weight > 0 ? x.weight : 0), 0);
-    const wI = target.weight > 0 ? target.weight : 0;
-    return restWeight > 0 ? (rest * wI) / restWeight : rest / others.length;
+    const gewicht = target.weight > 0 ? target.weight : 0;
+    return restWeight > 0 ? (rest * gewicht) / restWeight : rest / others.length;
   }
 
   // wobei Speicher an ihrer gelernten Leistungsgrenze (capChargeW/capDischargeW)
@@ -947,11 +969,11 @@ export class CtBalancer {
     for (let iter = 0; iter < active.length; iter++) {
       let cappedThisRound = false;
       if (poolWeight <= 0) break;
-      for (const x of active) {
-        if (!uncapped.has(x.key)) continue;
-        const wI = x.weight > 0 ? x.weight : 0;
-        const anteil = (remaining * wI) / poolWeight;
-        const cap = capOf(x);
+      for (const verbraucher of active) {
+        if (!uncapped.has(verbraucher.key)) continue;
+        const eigenesGewicht = verbraucher.weight > 0 ? verbraucher.weight : 0;
+        const anteil = (remaining * eigenesGewicht) / poolWeight;
+        const cap = capOf(verbraucher);
         // Kappung greift nur, wenn der proportionale Anteil die Grenze in der
         // Lade-/Entladerichtung betragsmäßig überschreiten würde.
         if (cap != null && Math.abs(anteil) > cap) {
@@ -964,15 +986,15 @@ export class CtBalancer {
           // remaining das Maximum aus realer Leistung und ... nun, mindestens die
           // reale Leistung ab, sodass die anderen den echten Rest übernehmen.
           const realBeitrag = laden
-            ? Math.min(0, Math.max(capped, x.reportedPower))
-            : Math.max(0, Math.min(capped, x.reportedPower));
-          shares.set(x.key, capped);
-          uncapped.delete(x.key);
+            ? Math.min(0, Math.max(capped, verbraucher.reportedPower))
+            : Math.max(0, Math.min(capped, verbraucher.reportedPower));
+          shares.set(verbraucher.key, capped);
+          uncapped.delete(verbraucher.key);
           // Für die Restverteilung die reale Leistung verwenden, wenn der Speicher
           // hinter seiner Grenze zurückbleibt (echte Grenze); sonst die Grenze.
-          const bleibtZurueck = Math.abs(x.reportedPower) + SAT_GAP_W < cap;
+          const bleibtZurueck = Math.abs(verbraucher.reportedPower) + SAT_GAP_W < cap;
           remaining -= bleibtZurueck ? realBeitrag : capped;
-          poolWeight -= wI;
+          poolWeight -= eigenesGewicht;
           cappedThisRound = true;
         }
       }
@@ -991,8 +1013,8 @@ export class CtBalancer {
 
     if (shares.has(target.key)) return shares.get(target.key)!;
     // Fallback (sollte nicht eintreten): rein proportional.
-    const wI = target.weight > 0 ? target.weight : 0;
-    return totalWeight > 0 ? (gesamtZiel * wI) / totalWeight : gesamtZiel / active.length;
+    const gewicht = target.weight > 0 ? target.weight : 0;
+    return totalWeight > 0 ? (gesamtZiel * gewicht) / totalWeight : gesamtZiel / active.length;
   }
 
   // Momentaufnahme des aktuellen Zustands für die Live-Anzeige.
@@ -1016,17 +1038,17 @@ export class CtBalancer {
       aktiverIp,
       consumers: active
         .sort((a, b) => a.ip.localeCompare(b.ip))
-        .map((x) => ({
-          ip: x.ip,
-          phase: x.phase,
-          reportedPower: Math.round(x.reportedPower),
-          targetShare: x.lastTargetShare,
-          reading: x.lastReading,
-          weight: x.weight,
-          ageMs: now - x.lastSeen,
-          capChargeW: x.capChargeW ?? null,
-          capDischargeW: x.capDischargeW ?? null,
-          aktiv: this.aktiverKey === x.key,
+        .map((verbraucher) => ({
+          ip: verbraucher.ip,
+          phase: verbraucher.phase,
+          reportedPower: Math.round(verbraucher.reportedPower),
+          targetShare: verbraucher.lastTargetShare,
+          reading: verbraucher.lastReading,
+          weight: verbraucher.weight,
+          ageMs: now - verbraucher.lastSeen,
+          capChargeW: verbraucher.capChargeW ?? null,
+          capDischargeW: verbraucher.capDischargeW ?? null,
+          aktiv: this.aktiverKey === verbraucher.key,
         })),
     };
   }

@@ -91,28 +91,29 @@ export async function spieleNeuesteEin(aktuell: string): Promise<void> {
 export async function sucheUpdate(aktuell: string): Promise<UpdateStand> {
   const geprueft = new Date().toISOString();
   try {
-    const r = await fetch(API, {
+    const antwort = await fetch(API, {
       headers: { Accept: "application/vnd.github+json", "User-Agent": `FLUX/${aktuell}` },
       signal: AbortSignal.timeout(10000),
     });
 
-    if (r.status === 404) {
+    if (antwort.status === 404) {
       cache = { ...cache, neueste: null, geprueft, fehler: null };
-    } else if (!r.ok) {
-      cache = { ...cache, geprueft, fehler: `GitHub antwortet mit Status ${r.status}` };
+    } else if (!antwort.ok) {
+      cache = { ...cache, geprueft, fehler: `GitHub antwortet mit Status ${antwort.status}` };
     } else {
-      const j: any = await r.json();
-      const tag = String(j.tag_name ?? "");
-      const datei = (n: string) => String((j.assets ?? []).find((a: any) => a?.name === n)?.browser_download_url ?? "");
-      const p = datei(`flux-${tag}-fertig.zip`);
-      const su = datei("SHA256SUMS");
-      paket = p && su ? { version: tag, paket: p, summen: su } : null;
-      const url = String(j.html_url ?? "");
+      const daten: any = await antwort.json();
+      const tag = String(daten.tag_name ?? "");
+      const datei = (n: string) =>
+        String((daten.assets ?? []).find((a: any) => a?.name === n)?.browser_download_url ?? "");
+      const fertigpaket = datei(`flux-${tag}-fertig.zip`);
+      const pruefsummen = datei("SHA256SUMS");
+      paket = fertigpaket && pruefsummen ? { version: tag, paket: fertigpaket, summen: pruefsummen } : null;
+      const url = String(daten.html_url ?? "");
       cache = {
-        neueste: String(j.tag_name ?? "") || null,
+        neueste: String(daten.tag_name ?? "") || null,
         url: url.startsWith("https://github.com/") ? url : cache.url,
-        notizen: String(j.body ?? "").slice(0, 8000),
-        datum: j.published_at ?? null,
+        notizen: String(daten.body ?? "").slice(0, 8000),
+        datum: daten.published_at ?? null,
         geprueft,
         fehler: null,
       };
@@ -145,13 +146,13 @@ let naechsterVersuch = 0;
 
 // Ist es Zeit für ein nächtliches Update? Liefert, was getan oder warum nichts getan wurde.
 export async function pruefeNachts(aktuell: string, jetzt = new Date()): Promise<string> {
-  const s = einspielStand();
-  const e = letztesErgebnis();
+  const einspielen = einspielStand();
+  const ergebnis = letztesErgebnis();
   const fehl = gescheitert();
-  if (e && !e.ok && !fehl.has(e.nach)) {
-    db.setSettingRaw("updateGescheitert", [...fehl.add(e.nach)].slice(-20).join(","));
+  if (ergebnis && !ergebnis.ok && !fehl.has(ergebnis.nach)) {
+    db.setSettingRaw("updateGescheitert", [...fehl.add(ergebnis.nach)].slice(-20).join(","));
   }
-  if (!nachts() || !an() || !s.moeglich || s.lauf) return "aus";
+  if (!nachts() || !an() || !einspielen.moeglich || einspielen.lauf) return "aus";
   // Zehn Minuten Abstand zur vollen Stunde, dann sind Viertelstunde und Schaltpunkte vorbei.
   if (
     jetzt.getHours() !== nachtsUhr() ||
@@ -165,11 +166,11 @@ export async function pruefeNachts(aktuell: string, jetzt = new Date()): Promise
   naechsterVersuch = jetzt.getTime() + 600_000;
   if (urlaubsZustand() === "laeuft") return "urlaub";
   if (!signaturNoetig()) return "ohne Signaturschlüssel";
-  const u = await sucheUpdate(aktuell);
-  if (u.fehler) return u.fehler; // zehn Minuten später noch einmal
+  const stand = await sucheUpdate(aktuell);
+  if (stand.fehler) return stand.fehler; // zehn Minuten später noch einmal
   naechsterVersuch = jetzt.getTime() + 3600_000;
-  if (!u.verfuegbar || !u.paket || u.ausgeblendet || fehl.has(u.neueste!)) return "nichts zu tun";
-  db.addLog(db.LOG_LEVELS.info, "update", `Version ${u.neueste} wird jetzt automatisch eingespielt`);
+  if (!stand.verfuegbar || !stand.paket || stand.ausgeblendet || fehl.has(stand.neueste!)) return "nichts zu tun";
+  db.addLog(db.LOG_LEVELS.info, "update", `Version ${stand.neueste} wird jetzt automatisch eingespielt`);
   await spieleNeuesteEin(aktuell);
   return "spielt ein";
 }
@@ -178,15 +179,15 @@ export async function pruefeNachts(aktuell: string, jetzt = new Date()): Promise
 export function starteUpdateSuche(aktuell: string): void {
   const lauf = async () => {
     if (!an()) return;
-    const s = await sucheUpdate(aktuell);
-    if (!s.verfuegbar || db.getSettingRaw("updateGemeldet") === s.neueste) return;
-    db.setSettingRaw("updateGemeldet", s.neueste!);
-    db.addLog(db.LOG_LEVELS.info, "update", `Neue Version ${s.neueste} verfügbar`);
+    const stand = await sucheUpdate(aktuell);
+    if (!stand.verfuegbar || db.getSettingRaw("updateGemeldet") === stand.neueste) return;
+    db.setSettingRaw("updateGemeldet", stand.neueste!);
+    db.addLog(db.LOG_LEVELS.info, "update", `Neue Version ${stand.neueste} verfügbar`);
     const wieWeiter =
       nachts() && einspielStand().moeglich
         ? `FLUX spielt es nachts nach ${nachtsUhr()} Uhr ein.`
         : "Einspielen kannst du es in FLUX auf der Übersicht.";
-    void sendNtfy(`FLUX ${s.neueste} ist da. Installiert ist ${aktuell}. ${wieWeiter}`, {
+    void sendNtfy(`FLUX ${stand.neueste} ist da. Installiert ist ${aktuell}. ${wieWeiter}`, {
       title: "FLUX: Neue Version",
       tags: ["package"],
       triggerId: "system:update",

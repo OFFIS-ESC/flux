@@ -140,31 +140,31 @@ export function berechneEmpfehlung(
   laufzeitByTag?: Record<string, number>,
   gemesseneGrenze?: number, // Heizgrenze des Hauses, dieselbe wie auf der Seite Heizlast
 ): SteuerEmpfehlung {
-  const p = getSteuerParams();
-  const grenze = gemesseneGrenze ?? heizgrenzTemp(p);
-  const tage: TagesEmpfehlung[] = daten.map((d) => {
-    const vorhanden = d.temps.filter((t): t is number => typeof t === "number");
+  const parameter = getSteuerParams();
+  const grenze = gemesseneGrenze ?? heizgrenzTemp(parameter);
+  const tage: TagesEmpfehlung[] = daten.map((tag) => {
+    const vorhanden = tag.temps.filter((t): t is number => typeof t === "number");
     const avgTemp = vorhanden.length ? vorhanden.reduce((a, b) => a + b, 0) / vorhanden.length : null;
     const heizNötig = avgTemp != null && avgTemp < grenze;
     // Laufzeit bevorzugt aus der vorab berechneten Wärme÷COP-Schätzung; sonst Fallback.
-    const laufzeitVorab = laufzeitByTag?.[d.datum];
+    const laufzeitVorab = laufzeitByTag?.[tag.datum];
     const laufzeitH =
       laufzeitVorab != null && laufzeitVorab > 0
         ? laufzeitVorab
-        : avgTemp != null && p.leistungKw > 0
-          ? Math.max(p.wwOffsetKwh, p.regA * avgTemp + p.regB) / p.leistungKw
+        : avgTemp != null && parameter.leistungKw > 0
+          ? Math.max(parameter.wwOffsetKwh, parameter.regA * avgTemp + parameter.regB) / parameter.leistungKw
           : null;
 
     // Für Anzeige: elektrischer Gesamtbedarf und Heizanteil aus der Laufzeit abgeleitet.
-    const bedarfKwh = laufzeitH != null ? laufzeitH * p.leistungKw : null;
-    const heizKwh = bedarfKwh != null ? Math.max(0, bedarfKwh - p.wwOffsetKwh) : null;
-    const heizLaufzeitH = heizKwh != null && p.leistungKw > 0 ? heizKwh / p.leistungKw : null;
-    const spot = d.spot ?? Array(24).fill(null);
-    const co2 = d.co2 ?? Array(24).fill(null);
+    const bedarfKwh = laufzeitH != null ? laufzeitH * parameter.leistungKw : null;
+    const heizKwh = bedarfKwh != null ? Math.max(0, bedarfKwh - parameter.wwOffsetKwh) : null;
+    const heizLaufzeitH = heizKwh != null && parameter.leistungKw > 0 ? heizKwh / parameter.leistungKw : null;
+    const spot = tag.spot ?? Array(24).fill(null);
+    const co2 = tag.co2 ?? Array(24).fill(null);
     const stunden: StundenPunkt[] = Array.from({ length: 24 }, (_, h) => ({
       h,
-      temp: d.temps[h] ?? null,
-      pvW: d.pv[h] ?? null,
+      temp: tag.temps[h] ?? null,
+      pvW: tag.pv[h] ?? null,
       spotCt: spot[h] ?? null,
       co2: co2[h] ?? null,
     }));
@@ -174,12 +174,12 @@ export function berechneEmpfehlung(
     let fensterSpot: Fenster | null = null;
     let fensterCo2: Fenster | null = null;
     if (laufzeitH != null && laufzeitH > 0) {
-      const wwDauer = p.leistungKw > 0 ? p.wwOffsetKwh / p.leistungKw : 0;
+      const wwDauer = parameter.leistungKw > 0 ? parameter.wwOffsetKwh / parameter.leistungKw : 0;
       // Temperatur-optimal: Fenster mit der höchsten Temperatursumme.
-      fensterTemp = bestesFenster(laufzeitH, (h) => d.temps[h]);
+      fensterTemp = bestesFenster(laufzeitH, (h) => tag.temps[h]);
       if (fensterTemp) fensterTemp.wwStartH = Math.max(fensterTemp.startH, fensterTemp.endH - wwDauer);
       // PV-optimal: Fenster mit der höchsten PV-Erzeugungssumme.
-      fensterPv = bestesFenster(laufzeitH, (h) => d.pv[h] ?? 0);
+      fensterPv = bestesFenster(laufzeitH, (h) => tag.pv[h] ?? 0);
       if (fensterPv) fensterPv.wwStartH = Math.max(fensterPv.startH, fensterPv.endH - wwDauer);
       // Strompreis-optimal: Fenster mit der NIEDRIGSTEN Spotpreis-Summe (günstigster
       // Bezug). Wir maximieren den negativen Preis. Nur wenn Spotpreise vorliegen.
@@ -196,11 +196,11 @@ export function berechneEmpfehlung(
     }
 
     return {
-      datum: d.datum,
+      datum: tag.datum,
       avgTemp,
       bedarfKwh,
       heizKwh,
-      wwKwh: p.wwOffsetKwh,
+      wwKwh: parameter.wwOffsetKwh,
       laufzeitH,
       heizLaufzeitH,
       heizNötig,
@@ -212,5 +212,5 @@ export function berechneEmpfehlung(
     };
   });
 
-  return { params: p, heizgrenze: grenze, tage };
+  return { params: parameter, heizgrenze: grenze, tage };
 }

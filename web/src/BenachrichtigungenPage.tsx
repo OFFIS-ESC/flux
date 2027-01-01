@@ -102,48 +102,48 @@ const zeit = (s: string) =>
 
 // Die letzten Nachrichten, auch solche, die niemanden erreicht haben.
 function Verlauf({ stoss }: { stoss: unknown }) {
-  const [l, setL] = useState<Gesendet[] | null>(null);
+  const [gesendete, setGesendete] = useState<Gesendet[] | null>(null);
   const [fehler, setFehler] = useState(false);
   const [mehr, setMehr] = useState(10);
   useEffect(() => {
     const lade = () =>
       hole("api/notify/log").then(
         (j) => {
-          setL(j.eintraege ?? []);
+          setGesendete(j.eintraege ?? []);
           setFehler(false);
         },
         () => setFehler(true),
       );
 
     lade();
-    const t = setInterval(() => {
+    const wecker = setInterval(() => {
       if (!document.hidden) lade();
     }, 10_000);
-    return () => clearInterval(t);
+    return () => clearInterval(wecker);
   }, [stoss]);
 
   return (
-    <Karte titel="Protokoll" zusatz={l?.length ? `die letzten ${l.length}` : undefined}>
-      {!l ? (
+    <Karte titel="Protokoll" zusatz={gesendete?.length ? `die letzten ${gesendete.length}` : undefined}>
+      {!gesendete ? (
         <div className="ui-leer">{fehler ? "Das Protokoll konnte nicht geladen werden." : "Wird geladen …"}</div>
-      ) : l.length === 0 ? (
+      ) : gesendete.length === 0 ? (
         <div className="ui-leer">Seit dem Update auf diese Version wurde noch keine Nachricht verschickt.</div>
       ) : (
         <>
-          {l.slice(0, mehr).map((e) => (
+          {gesendete.slice(0, mehr).map((gesendet) => (
             <Klappzeile
-              key={e.id}
-              punkt={e.gesendet ? "#3d9142" : "#c62f26"}
-              name={e.text.split("\n")[0]}
-              neben={[zeit(e.ts), e.kanal ? `an ${e.kanal}` : ""].filter(Boolean).join(", ")}
-              wert={e.gesendet ? undefined : "nicht gesendet"}
+              key={gesendet.id}
+              punkt={gesendet.gesendet ? "#3d9142" : "#c62f26"}
+              name={gesendet.text.split("\n")[0]}
+              neben={[zeit(gesendet.ts), gesendet.kanal ? `an ${gesendet.kanal}` : ""].filter(Boolean).join(", ")}
+              wert={gesendet.gesendet ? undefined : "nicht gesendet"}
             >
-              {e.grund && <Hinweisbox art="fehler">{e.grund}</Hinweisbox>}
-              {e.titel && <div className="ui-zwischen">{e.titel}</div>}
-              <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{e.text}</div>
+              {gesendet.grund && <Hinweisbox art="fehler">{gesendet.grund}</Hinweisbox>}
+              {gesendet.titel && <div className="ui-zwischen">{gesendet.titel}</div>}
+              <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{gesendet.text}</div>
             </Klappzeile>
           ))}
-          {l.length > mehr && (
+          {gesendete.length > mehr && (
             <button type="button" className="ui-btn" style={{ marginTop: 10 }} onClick={() => setMehr(mehr + 50)}>
               Ältere anzeigen
             </button>
@@ -160,23 +160,23 @@ export function BenachrichtigungenPage() {
   const [fehler, setFehler] = useState(false);
   const [neu, setNeu] = useState("");
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     setFehler(false);
     try {
-      const [a, b, c] = await Promise.all([
+      const [kanalDaten, zielDaten, meldungsDaten] = await Promise.all([
         hole("api/notify/channels"),
         hole("api/notify/routing"),
         hole("api/notify/kanaele"),
       ]);
 
       setStand({
-        empfaenger: a.channels ?? [],
-        wege: b.routing ?? {},
-        angaben: c.angaben,
-        themen: c.kanaele,
-        personen: c.personen,
+        empfaenger: kanalDaten.channels ?? [],
+        wege: zielDaten.routing ?? {},
+        angaben: meldungsDaten.angaben,
+        themen: meldungsDaten.kanaele,
+        personen: meldungsDaten.personen,
       });
     } catch {
       setFehler(true);
@@ -220,83 +220,85 @@ export function BenachrichtigungenPage() {
     );
   }
 
-  const d = entwurf ?? stand;
-  const { empfaenger, wege, angaben, personen } = d;
-  const ed = (p: Partial<Stand>) => setEntwurf({ ...d, ...p });
+  const aktuell = entwurf ?? stand;
+  const { empfaenger, wege, angaben, personen } = aktuell;
+  const bearbeite = (p: Partial<Stand>) => setEntwurf({ ...aktuell, ...p });
   const setze = (id: string, p: Partial<Empfaenger>) =>
-    ed({ empfaenger: empfaenger.map((k) => (k.id === id ? { ...k, ...p } : k)) });
+    bearbeite({ empfaenger: empfaenger.map((k) => (k.id === id ? { ...k, ...p } : k)) });
   const loeschen = (k: Empfaenger) => {
     if (window.confirm(`Empfänger „${k.name}“ löschen?`)) {
-      ed({ empfaenger: empfaenger.filter((x) => x.id !== k.id), wege: ohne(wege, k.id) });
+      bearbeite({ empfaenger: empfaenger.filter((x) => x.id !== k.id), wege: ohne(wege, k.id) });
     }
   };
 
   // Kanäle mit den Änderungen des Entwurfs: umbenannt, verschoben, neu.
   const meldungen = stand.themen.flatMap((k) => k.meldungen);
   const feste = stand.themen.filter((k) => !k.eigen);
-  const da = new Set([...feste, ...angaben.eigene].map((k) => k.id));
-  const wo = (x: Art) => (da.has(angaben.wohin[x.id]) ? angaben.wohin[x.id] : x.heimat);
+  const vorhanden = new Set([...feste, ...angaben.eigene].map((k) => k.id));
+  const kanalVon = (x: Art) => (vorhanden.has(angaben.wohin[x.id]) ? angaben.wohin[x.id] : x.heimat);
   const themen: Thema[] = [
     ...feste.map((k) => ({ id: k.id, name: angaben.namen[k.id] ?? k.name, eigen: false })),
     ...angaben.eigene.map((k) => ({ ...k, eigen: true })),
   ].map((k) => ({
     ...k,
     nurVerwalter: angaben.nurVerwalter.includes(k.id),
-    meldungen: meldungen.filter((x) => wo(x) === k.id),
+    meldungen: meldungen.filter((x) => kanalVon(x) === k.id),
   }));
 
-  const ang = (p: Partial<Angaben>) => ed({ angaben: { ...angaben, ...p } });
+  const ang = (p: Partial<Angaben>) => bearbeite({ angaben: { ...angaben, ...p } });
   const speichern = async () => {
     if (!entwurf) return;
     setBusy(true);
-    const a = await sende("api/notify/kanaele", entwurf.angaben);
-    const b = a.ok
+    const kanalErgebnis = await sende("api/notify/kanaele", entwurf.angaben);
+    const empfaengerErgebnis = kanalErgebnis.ok
       ? await sende("api/notify/channels", {
           channels: entwurf.empfaenger.map((k) => ({ ...k, topic: k.topic.trim(), server: k.server.trim() })),
         })
-      : a;
+      : kanalErgebnis;
 
-    const c = b.ok ? await sende("api/notify/routing", { routing: entwurf.wege }) : b;
-    if (c.ok) {
+    const zielErgebnis = empfaengerErgebnis.ok
+      ? await sende("api/notify/routing", { routing: entwurf.wege })
+      : empfaengerErgebnis;
+    if (zielErgebnis.ok) {
       await lade();
       setEntwurf(null);
       setNeu("");
     }
 
-    setM(
-      c.ok
+    setMeldung(
+      zielErgebnis.ok
         ? { ok: true, text: "Benachrichtigungen gespeichert." }
-        : { ok: false, text: `Nicht gespeichert: ${c.error}` },
+        : { ok: false, text: `Nicht gespeichert: ${zielErgebnis.error}` },
     );
 
     setBusy(false);
   };
 
-  const teste = async (k: Empfaenger) => {
+  const teste = async (empfaenger: Empfaenger) => {
     setBusy(true);
-    const r = await sende("api/notify/test", { channelId: k.id });
-    setM(
-      r.ok
-        ? { ok: true, text: `Testnachricht an „${k.name}“ gesendet.` }
-        : { ok: false, text: `Test fehlgeschlagen: ${r.error}` },
+    const ergebnis = await sende("api/notify/test", { channelId: empfaenger.id });
+    setMeldung(
+      ergebnis.ok
+        ? { ok: true, text: `Testnachricht an „${empfaenger.name}“ gesendet.` }
+        : { ok: false, text: `Test fehlgeschlagen: ${ergebnis.error}` },
     );
 
     setBusy(false);
   };
 
-  const ordneZu = async (k: Empfaenger, nutzer: string, trotzdem = false): Promise<void> => {
-    const n = personen.find((p) => p.id === nutzer)!;
+  const ordneZu = async (empfaenger: Empfaenger, nutzer: string, trotzdem = false): Promise<void> => {
+    const person = personen.find((p) => p.id === nutzer)!;
     if (
       !trotzdem &&
       !window.confirm(
-        `„${k.name}“ geht mit Topic und gewählten Meldungen auf das Profil von ${n.name} über. Fortfahren?`,
+        `„${empfaenger.name}“ geht mit Topic und gewählten Meldungen auf das Profil von ${person.name} über. Fortfahren?`,
       )
     ) {
       return;
     }
 
     setBusy(true);
-    const r = (await sende("api/notify/zuordnen", { kanal: k.id, nutzer, trotzdem })) as {
+    const antwort = (await sende("api/notify/zuordnen", { kanal: empfaenger.id, nutzer, trotzdem })) as {
       ok: boolean;
       error?: string;
       fehlen?: string[];
@@ -304,24 +306,24 @@ export function BenachrichtigungenPage() {
 
     setBusy(false);
     if (
-      !r.ok &&
-      r.fehlen?.length &&
+      !antwort.ok &&
+      antwort.fehlen?.length &&
       window.confirm(
-        `${r.error} Sie gehen dann an niemanden mehr. Das Recht „Türschloss und Alarmanlage“ vergibst du im Profil. Trotzdem ohne diese Meldungen übernehmen?`,
+        `${antwort.error} Sie gehen dann an niemanden mehr. Das Recht „Türschloss und Alarmanlage“ vergibst du im Profil. Trotzdem ohne diese Meldungen übernehmen?`,
       )
     ) {
-      return ordneZu(k, nutzer, true);
+      return ordneZu(empfaenger, nutzer, true);
     }
 
-    if (!r.fehlen?.length || r.ok) {
-      setM(
-        r.ok
-          ? { ok: true, text: `„${k.name}“ gehört jetzt zu ${n.name}.` }
-          : { ok: false, text: r.error ?? "Das hat nicht geklappt." },
+    if (!antwort.fehlen?.length || antwort.ok) {
+      setMeldung(
+        antwort.ok
+          ? { ok: true, text: `„${empfaenger.name}“ gehört jetzt zu ${person.name}.` }
+          : { ok: false, text: antwort.error ?? "Das hat nicht geklappt." },
       );
     }
 
-    if (r.ok) void lade();
+    if (antwort.ok) void lade();
   };
 
   return (
@@ -340,21 +342,21 @@ export function BenachrichtigungenPage() {
             </a>
           </>
         )}
-        {personen.map((p) => (
-          <div key={p.id} className="ui-wahlzeile">
+        {personen.map((person) => (
+          <div key={person.id} className="ui-wahlzeile">
             <div>
-              <b>{p.name}</b>
+              <b>{person.name}</b>
               <div className="ui-neben">
-                {!p.eingerichtet
+                {!person.eingerichtet
                   ? "noch kein Handy eingerichtet"
-                  : !p.an
+                  : !person.an
                     ? "Empfang ausgeschaltet"
-                    : p.meldungen
-                      ? `${p.meldungen} ${p.meldungen === 1 ? "Meldung" : "Meldungen"} gewählt`
+                    : person.meldungen
+                      ? `${person.meldungen} ${person.meldungen === 1 ? "Meldung" : "Meldungen"} gewählt`
                       : "keine Meldung gewählt"}
               </div>
             </div>
-            <button type="button" className="ui-btn" onClick={() => oeffneProfil(p.ich ? "" : p.id)}>
+            <button type="button" className="ui-btn" onClick={() => oeffneProfil(person.ich ? "" : person.id)}>
               Einstellen
             </button>
           </div>
@@ -391,50 +393,52 @@ export function BenachrichtigungenPage() {
       >
         {themen
           .filter((k) => k.eigen || k.meldungen.length)
-          .map((k) => (
+          .map((thema) => (
             <Klappzeile
-              key={k.id}
-              auf={k.id === neu && "hin"}
-              name={k.name}
-              neben={`${k.meldungen.length} ${k.meldungen.length === 1 ? "Meldung" : "Meldungen"}${k.nurVerwalter ? ", nur für Verwalter" : ""}`}
+              key={thema.id}
+              auf={thema.id === neu && "hin"}
+              name={thema.name}
+              neben={`${thema.meldungen.length} ${thema.meldungen.length === 1 ? "Meldung" : "Meldungen"}${thema.nurVerwalter ? ", nur für Verwalter" : ""}`}
             >
               <Formular>
                 <TextFeld
                   label="Name"
-                  wert={k.name}
+                  wert={thema.name}
                   onChange={(name) =>
-                    k.eigen
-                      ? ang({ eigene: angaben.eigene.map((x) => (x.id === k.id ? { ...x, name } : x)) })
-                      : ang({ namen: { ...angaben.namen, [k.id]: name } })
+                    thema.eigen
+                      ? ang({ eigene: angaben.eigene.map((x) => (x.id === thema.id ? { ...x, name } : x)) })
+                      : ang({ namen: { ...angaben.namen, [thema.id]: name } })
                   }
                 />
               </Formular>
               <Haken
-                an={k.nurVerwalter}
+                an={thema.nurVerwalter}
                 label="Nur für Verwalter"
                 onChange={(an) =>
                   ang({
-                    nurVerwalter: an ? [...angaben.nurVerwalter, k.id] : angaben.nurVerwalter.filter((x) => x !== k.id),
+                    nurVerwalter: an
+                      ? [...angaben.nurVerwalter, thema.id]
+                      : angaben.nurVerwalter.filter((x) => x !== thema.id),
                   })
                 }
               />
-              {k.meldungen.map((x) => (
-                <div key={x.id} className="ui-wahlzeile">
+              {thema.meldungen.map((art) => (
+                <div key={art.id} className="ui-wahlzeile">
                   <div className="ui-schritt-text">
-                    {x.label}
+                    {art.label}
                     <div className="ui-neben">
-                      {x.wer.length
-                        ? `an ${x.wer.join(", ")}`
-                        : (wege[x.id] ?? []).length
+                      {art.wer.length
+                        ? `an ${art.wer.join(", ")}`
+                        : (wege[art.id] ?? []).length
                           ? "an weitere Empfänger"
                           : "niemand gewählt"}
                     </div>
                   </div>
                   <select
                     className="ui-auswahl"
-                    aria-label={`Kanal für ${x.label}`}
-                    value={k.id}
-                    onChange={(e) => ang({ wohin: { ...angaben.wohin, [x.id]: e.target.value } })}
+                    aria-label={`Kanal für ${art.label}`}
+                    value={thema.id}
+                    onChange={(e) => ang({ wohin: { ...angaben.wohin, [art.id]: e.target.value } })}
                   >
                     {themen.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -444,20 +448,20 @@ export function BenachrichtigungenPage() {
                   </select>
                 </div>
               ))}
-              {k.eigen && !k.meldungen.length && (
+              {thema.eigen && !thema.meldungen.length && (
                 <p className="ui-neben">
                   Noch leer. Öffne einen anderen Kanal und wähle bei einer Meldung diesen hier aus.
                 </p>
               )}
-              {k.eigen && (
+              {thema.eigen && (
                 <button
                   type="button"
                   className="ui-btn gefahr ui-abstand"
                   onClick={() =>
                     ang({
-                      eigene: angaben.eigene.filter((x) => x.id !== k.id),
-                      nurVerwalter: angaben.nurVerwalter.filter((x) => x !== k.id),
-                      wohin: Object.fromEntries(Object.entries(angaben.wohin).filter(([, v]) => v !== k.id)),
+                      eigene: angaben.eigene.filter((x) => x.id !== thema.id),
+                      nurVerwalter: angaben.nurVerwalter.filter((x) => x !== thema.id),
+                      wohin: Object.fromEntries(Object.entries(angaben.wohin).filter(([, v]) => v !== thema.id)),
                     })
                   }
                 >
@@ -492,7 +496,7 @@ export function BenachrichtigungenPage() {
             onClick={() => {
               const id = `ch_${Date.now()}`;
               setNeu(id);
-              ed({
+              bearbeite({
                 empfaenger: [
                   ...empfaenger,
                   { id, name: "Neuer Empfänger", server: "https://ntfy.sh", topic: "", priority: 3, enabled: true },
@@ -509,36 +513,40 @@ export function BenachrichtigungenPage() {
             {personen.length ? "Keine weiteren Empfänger." : "Noch kein Empfänger angelegt."}
           </div>
         )}
-        {empfaenger.map((k) => {
-          const alt = stand.empfaenger.find((x) => x.id === k.id);
-          const gleich = !!alt && JSON.stringify(alt) === JSON.stringify(k);
-          const vorschlag = personen.find((p) => p.name.trim().toLowerCase() === k.name.trim().toLowerCase());
+        {empfaenger.map((empfaenger) => {
+          const alt = stand.empfaenger.find((x) => x.id === empfaenger.id);
+          const gleich = !!alt && JSON.stringify(alt) === JSON.stringify(empfaenger);
+          const vorschlag = personen.find((p) => p.name.trim().toLowerCase() === empfaenger.name.trim().toLowerCase());
           const wahl: WahlKanal[] = themen
             .filter((t) => t.meldungen.length)
             .map((t) => ({
               id: t.id,
               name: t.name,
               an: false,
-              meldungen: t.meldungen.map((x) => ({ id: x.id, label: x.label, an: (wege[x.id] ?? []).includes(k.id) })),
+              meldungen: t.meldungen.map((x) => ({
+                id: x.id,
+                label: x.label,
+                an: (wege[x.id] ?? []).includes(empfaenger.id),
+              })),
             }));
 
-          const n = wahl.reduce((s, t) => s + t.meldungen.filter((x) => x.an).length, 0);
+          const eingeschaltet = wahl.reduce((s, t) => s + t.meldungen.filter((x) => x.an).length, 0);
           return (
             <Klappzeile
-              key={k.id}
-              auf={k.id === neu && "hin"}
-              ruht={!k.enabled}
-              name={k.name || "ohne Namen"}
+              key={empfaenger.id}
+              auf={empfaenger.id === neu && "hin"}
+              ruht={!empfaenger.enabled}
+              name={empfaenger.name || "ohne Namen"}
               neben={
-                !k.topic
+                !empfaenger.topic
                   ? "Topic fehlt, es wird nichts gesendet"
-                  : `${n} ${n === 1 ? "Meldung" : "Meldungen"}${k.enabled ? "" : ", ausgeschaltet"}${vorschlag ? `, gehört das zu ${vorschlag.name}?` : ""}`
+                  : `${eingeschaltet} ${eingeschaltet === 1 ? "Meldung" : "Meldungen"}${empfaenger.enabled ? "" : ", ausgeschaltet"}${vorschlag ? `, gehört das zu ${vorschlag.name}?` : ""}`
               }
               rechts={
                 <Schalter
-                  an={k.enabled}
-                  label={`Empfänger ${k.name} aktiv`}
-                  onChange={(enabled) => setze(k.id, { enabled })}
+                  an={empfaenger.enabled}
+                  label={`Empfänger ${empfaenger.name} aktiv`}
+                  onChange={(enabled) => setze(empfaenger.id, { enabled })}
                 />
               }
             >
@@ -548,15 +556,15 @@ export function BenachrichtigungenPage() {
                   <span className="ui-reihe ui-abstand">
                     {[...personen]
                       .sort((a, b) => Number(b === vorschlag) - Number(a === vorschlag))
-                      .map((p) => (
+                      .map((person) => (
                         <button
-                          key={p.id}
+                          key={person.id}
                           type="button"
-                          className={`ui-btn${p === vorschlag ? " haupt" : ""}`}
+                          className={`ui-btn${person === vorschlag ? " haupt" : ""}`}
                           disabled={busy}
-                          onClick={() => void ordneZu(k, p.id)}
+                          onClick={() => void ordneZu(empfaenger, person.id)}
                         >
-                          {p.name} zuordnen
+                          {person.name} zuordnen
                         </button>
                       ))}
                   </span>
@@ -564,60 +572,61 @@ export function BenachrichtigungenPage() {
               )}
               <div className="ui-abstand" />
               <Formular>
-                <TextFeld label="Name" wert={k.name} onChange={(name) => setze(k.id, { name })} />
+                <TextFeld label="Name" wert={empfaenger.name} onChange={(name) => setze(empfaenger.id, { name })} />
                 <WahlFeld
                   label="Priorität"
-                  wert={k.priority}
+                  wert={empfaenger.priority}
                   optionen={PRIO}
-                  onChange={(priority) => setze(k.id, { priority })}
+                  onChange={(priority) => setze(empfaenger.id, { priority })}
                 />
                 <GeheimFeld
                   label="Topic"
-                  wert={k.topic}
+                  wert={empfaenger.topic}
                   platzhalter="flux-haus-7k3m9x"
                   hinweis="schwer zu erraten wählen: Wer das Topic kennt, kann mitlesen"
-                  onChange={(topic) => setze(k.id, { topic })}
+                  onChange={(topic) => setze(empfaenger.id, { topic })}
                 />
                 <TextFeld
                   label="Server"
-                  wert={k.server}
+                  wert={empfaenger.server}
                   platzhalter="https://ntfy.sh"
-                  onChange={(server) => setze(k.id, { server })}
+                  onChange={(server) => setze(empfaenger.id, { server })}
                 />
               </Formular>
               <div className="ui-zwischen">Meldungen</div>
               <MeldungsWahl
                 kanaele={wahl}
                 onChange={(l) => {
-                  const w = ohne(wege, k.id);
-                  for (const t of l) for (const x of t.meldungen) if (x.an) w[x.id] = [...(w[x.id] ?? []), k.id];
-                  ed({ wege: w });
+                  const w = ohne(wege, empfaenger.id);
+                  for (const t of l)
+                    for (const x of t.meldungen) if (x.an) w[x.id] = [...(w[x.id] ?? []), empfaenger.id];
+                  bearbeite({ wege: w });
                 }}
               />
               <div className="ui-reihe" style={{ marginTop: 10 }}>
                 <button
                   type="button"
                   className="ui-btn"
-                  disabled={busy || !gleich || !k.topic}
-                  onClick={() => teste(k)}
+                  disabled={busy || !gleich || !empfaenger.topic}
+                  onClick={() => teste(empfaenger)}
                 >
                   Testnachricht senden
                 </button>
-                {k.topic && navigator.clipboard && (
+                {empfaenger.topic && navigator.clipboard && (
                   <button
                     type="button"
                     className="ui-btn"
                     onClick={() =>
-                      navigator.clipboard.writeText(adresse(k)).then(
-                        () => setM({ ok: true, text: "Adresse zum Abonnieren kopiert." }),
-                        () => setM({ ok: false, text: "Kopieren ist hier gesperrt." }),
+                      navigator.clipboard.writeText(adresse(empfaenger)).then(
+                        () => setMeldung({ ok: true, text: "Adresse zum Abonnieren kopiert." }),
+                        () => setMeldung({ ok: false, text: "Kopieren ist hier gesperrt." }),
                       )
                     }
                   >
                     Adresse kopieren
                   </button>
                 )}
-                <button type="button" className="ui-btn gefahr" onClick={() => loeschen(k)}>
+                <button type="button" className="ui-btn gefahr" onClick={() => loeschen(empfaenger)}>
                   Empfänger löschen
                 </button>
                 {!gleich && <span className="ui-neben">erst speichern, dann testen</span>}
@@ -626,7 +635,7 @@ export function BenachrichtigungenPage() {
           );
         })}
       </Karte>
-      <Verlauf stoss={m} />
+      <Verlauf stoss={meldung} />
       <SpeicherLeiste
         offen={!!entwurf}
         busy={busy}
@@ -636,7 +645,7 @@ export function BenachrichtigungenPage() {
           setNeu("");
         }}
       />
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

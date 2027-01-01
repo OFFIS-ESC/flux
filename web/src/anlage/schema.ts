@@ -65,7 +65,7 @@ export interface Bild {
   spalten: Array<{ x: number; l: string; y?: number }>;
 } // mit `y` eine Überschrift über einer eigenen Zeile
 
-const B = 170;
+const KNOTENBREITE = 170;
 const LUECKE = 56;
 const HOCH = 48;
 const ABSTAND = 18;
@@ -120,34 +120,36 @@ export const speicherName = (a: Anlage): string => {
 type K = Omit<Knoten, "x" | "y" | "w" | "h" | "spalte"> & { stufe: number };
 type L = Omit<Kante, "d">;
 
-const unter = (t: Teil): string => {
-  const f = (k: string) => {
-    const x = felder(t).find((y) => y.k === k);
-    const v = t.werte[k];
+const unter = (teil: Teil): string => {
+  const feldtext = (k: string) => {
+    const x = felder(teil).find((y) => y.k === k);
+    const v = teil.werte[k];
     return x && v != null && v !== "?" ? wertText(x, v) : "";
   };
 
-  const l: Partial<Record<Art, string[]>> = {
-    waermepumpe: [f("quelle"), f("leistung")],
-    kessel: [t.werte.brennwert === true ? "Brennwert" : "", f("leistung")],
-    speicher: [f("liter")],
-    heizkreis: [f("uebergabe")],
-    solarthermie: [f("flaeche")],
-    pv: [f("kwp")],
-    batterie: [f("kapazitaet")],
-    wallbox: [f("leistung")],
-    fahrzeug: [f("kapazitaet")],
-    heizstab: [f("leistung")],
-    durchlauferhitzer: [f("leistung")],
+  const angaben: Partial<Record<Art, string[]>> = {
+    waermepumpe: [feldtext("quelle"), feldtext("leistung")],
+    kessel: [teil.werte.brennwert === true ? "Brennwert" : "", feldtext("leistung")],
+    speicher: [feldtext("liter")],
+    heizkreis: [feldtext("uebergabe")],
+    solarthermie: [feldtext("flaeche")],
+    pv: [feldtext("kwp")],
+    batterie: [feldtext("kapazitaet")],
+    wallbox: [feldtext("leistung")],
+    fahrzeug: [feldtext("kapazitaet")],
+    heizstab: [feldtext("leistung")],
+    durchlauferhitzer: [feldtext("leistung")],
     lueftung: [
-      t.werte.bauart === "abluft" ? "nur Abluft" : f("rueckgewinnung") && `${f("rueckgewinnung")} Rückgewinnung`,
+      teil.werte.bauart === "abluft"
+        ? "nur Abluft"
+        : feldtext("rueckgewinnung") && `${feldtext("rueckgewinnung")} Rückgewinnung`,
     ],
-    steuerbox: [t.werte.weg === "eebus" ? "EEBUS" : t.werte.weg === "relais" ? "Schaltkontakte" : ""],
-    smgw: [t.werte.han === true ? "HAN nutzbar" : ""],
-    klima: [t.werte.heizt === true ? "kühlt und heizt" : t.werte.heizt === false ? "kühlt" : ""],
+    steuerbox: [teil.werte.weg === "eebus" ? "EEBUS" : teil.werte.weg === "relais" ? "Schaltkontakte" : ""],
+    smgw: [teil.werte.han === true ? "HAN nutzbar" : ""],
+    klima: [teil.werte.heizt === true ? "kühlt und heizt" : teil.werte.heizt === false ? "kühlt" : ""],
   };
 
-  return t.status === "geplant" ? "geplant" : (l[t.art] ?? []).filter(Boolean).join(", ");
+  return teil.status === "geplant" ? "geplant" : (angaben[teil.art] ?? []).filter(Boolean).join(", ");
 };
 
 // Gleichartige Geräte mit gleichen Zielen teilen sich ein Kästchen, sonst wird das Bild unlesbar.
@@ -160,18 +162,18 @@ const GRUPPIERT: Partial<Record<Art, number>> = {
   fahrzeug: 4,
 };
 
-function gruppiere(l: Teil[], trennt: (t: Teil) => string = () => ""): Map<string, Teil[]> {
-  const m = new Map<string, Teil[]>();
-  for (const t of l) {
+function gruppiere(teile: Teil[], trennt: (t: Teil) => string = () => ""): Map<string, Teil[]> {
+  const gruppen = new Map<string, Teil[]>();
+  for (const t of teile) {
     const k = `${trennt(t)}|${t.art}|${t.status}|${t.hinter ?? ""}|${t.ziele
       .map((z) => z.zu)
       .sort()
-      .join()}|${l.some((x) => x.ziele.some((z) => z.zu === t.id)) ? t.id : ""}`;
-    m.set(k, [...(m.get(k) ?? []), t]);
+      .join()}|${teile.some((x) => x.ziele.some((z) => z.zu === t.id)) ? t.id : ""}`;
+    gruppen.set(k, [...(gruppen.get(k) ?? []), t]);
   }
 
   const out = new Map<string, Teil[]>();
-  for (const g of m.values()) {
+  for (const g of gruppen.values()) {
     if (g.length >= (GRUPPIERT[g[0].art] ?? 99)) {
       out.set(`g_${g[0].id}`, g);
     } else {
@@ -201,14 +203,14 @@ function leitungsfarbe(von: Teil, nach: Teil | undefined) {
 }
 
 // Lage aller Kästen und Leitungen der Wärmeseite, berechnet aus dem Modell.
-export function waermeBild(a: Anlage): Bild {
-  const l = aktiv(a);
-  const k: K[] = [];
-  const e: L[] = [];
+export function waermeBild(anlage: Anlage): Bild {
+  const aktive = aktiv(anlage);
+  const knotenliste: K[] = [];
+  const kanten: L[] = [];
   const SCHEMA: Art[] = [...ERZEUGER, "speicher", "frischwasser", "heizkreis", "lueftung", "zapfstellen", "raum"];
-  const da = l.filter((t) => SCHEMA.includes(t.art));
-  const gespeist = (id: string) => da.some((t) => t.ziele.some((z) => z.zu === id));
-  const raeume = da.filter((t) => t.art === "raum");
+  const sichtbare = aktive.filter((t) => SCHEMA.includes(t.art));
+  const gespeist = (id: string) => sichtbare.some((t) => t.ziele.some((z) => z.zu === id));
+  const raeume = sichtbare.filter((t) => t.art === "raum");
   const einzeln = raeume.length > 0 && raeume.length <= 5;
   const wer = new Map<string, string>();
   const stufe = (t: Teil) => {
@@ -219,106 +221,114 @@ export function waermeBild(a: Anlage): Bild {
     return 1;
   };
 
-  for (const [id, g] of gruppiere(da.filter((t) => t.art !== "raum" || einzeln))) {
+  for (const [id, g] of gruppiere(sichtbare.filter((t) => t.art !== "raum" || einzeln))) {
     for (const t of g) wer.set(t.id, id);
-    k.push(knoten(id, g, stufe(g[0])));
+    knotenliste.push(knoten(id, g, stufe(g[0])));
   }
   if (!einzeln) for (const r of raeume) wer.set(r.id, RAEUME);
   const verbinde = (von: string, zu: string, farbe: string, geplant: boolean, port?: string) => {
-    if (!e.some((x) => x.von === von && x.zu === zu && x.port === port)) {
-      e.push({ von, zu, farbe, geplant, ...(port ? { port } : {}) });
+    if (!kanten.some((x) => x.von === von && x.zu === zu && x.port === port)) {
+      kanten.push({ von, zu, farbe, geplant, ...(port ? { port } : {}) });
     }
   };
 
-  for (const t of da) {
-    const ich = wer.get(t.id)!;
-    const plan = t.status === "geplant";
-    if (t.art === "raum") continue;
-    if (k.find((x) => x.id === ich)!.stufe === 1 || t.art === "durchlauferhitzer") {
-      for (const x of [...energien(t), ...umwelt(t, da)]) {
-        if (!k.some((y) => y.id === `e_${x}`)) {
-          k.push({ id: `e_${x}`, titel: ENERGIE[x] ?? UMWELT[x], unter: "", stufe: 0, geplant: false, energie: x });
+  for (const teil of sichtbare) {
+    const ich = wer.get(teil.id)!;
+    const plan = teil.status === "geplant";
+    if (teil.art === "raum") continue;
+    if (knotenliste.find((x) => x.id === ich)!.stufe === 1 || teil.art === "durchlauferhitzer") {
+      for (const x of [...energien(teil), ...umwelt(teil, sichtbare)]) {
+        if (!knotenliste.some((y) => y.id === `e_${x}`)) {
+          knotenliste.push({
+            id: `e_${x}`,
+            titel: ENERGIE[x] ?? UMWELT[x],
+            unter: "",
+            stufe: 0,
+            geplant: false,
+            energie: x,
+          });
         }
         verbinde(`e_${x}`, ich, x, plan);
       }
     }
 
-    for (const z of t.ziele) {
-      const s = l.find((x) => x.id === z.zu);
-      const zu = z.zu === RAEUME ? RAEUME : wer.get(z.zu);
+    for (const ziel of teil.ziele) {
+      const zielteil = aktive.find((x) => x.id === ziel.zu);
+      const zu = ziel.zu === RAEUME ? RAEUME : wer.get(ziel.zu);
       if (!zu) continue;
-      const farbe = leitungsfarbe(t, s);
+      const farbe = leitungsfarbe(teil, zielteil);
 
       let port: string | undefined;
-      if (s?.art === "speicher") {
-        const p = (k.find((x) => x.id === zu)!.ports ??= []);
-        const x = brauchtAnschluss(t, s) && s.anschluesse?.find((y) => y.id === z.anschluss);
-        port = x ? x.id : `p_${ich}`;
-        if (!p.some((y) => y.id === port)) {
-          p.push({
+      if (zielteil?.art === "speicher") {
+        const anschluesse = (knotenliste.find((x) => x.id === zu)!.ports ??= []);
+        const anschluss =
+          brauchtAnschluss(teil, zielteil) && zielteil.anschluesse?.find((y) => y.id === ziel.anschluss);
+        port = anschluss ? anschluss.id : `p_${ich}`;
+        if (!anschluesse.some((y) => y.id === port)) {
+          anschluesse.push({
             id: port,
-            l: x
-              ? anschlussName(s, x.id)
-              : !brauchtAnschluss(t, s)
-                ? t.art === "heizstab"
-                  ? `Heizstab${typeof t.werte.einbau === "number" ? `, ${lageVon(t.werte.einbau)}` : ""}`
+            l: anschluss
+              ? anschlussName(zielteil, anschluss.id)
+              : !brauchtAnschluss(teil, zielteil)
+                ? teil.art === "heizstab"
+                  ? `Heizstab${typeof teil.werte.einbau === "number" ? `, ${lageVon(teil.werte.einbau)}` : ""}`
                   : "eingebaut"
-                : !s.anschluesse
+                : !zielteil.anschluesse
                   ? "Anschluss offen"
-                  : freieAnschluesse(a, t, s).length
+                  : freieAnschluesse(anlage, teil, zielteil).length
                     ? "Anschluss wählen"
                     : "Anschluss fehlt",
             art:
-              x || !brauchtAnschluss(t, s)
+              anschluss || !brauchtAnschluss(teil, zielteil)
                 ? "belegt"
-                : s.anschluesse && !freieAnschluesse(a, t, s).length
+                : zielteil.anschluesse && !freieAnschluesse(anlage, teil, zielteil).length
                   ? "fehlt"
                   : "frei",
           });
         }
       }
 
-      verbinde(ich, zu, farbe, plan || s?.status === "geplant", port);
+      verbinde(ich, zu, farbe, plan || zielteil?.status === "geplant", port);
     }
 
-    if (t.art === "heizkreis" && !t.ziele.length) verbinde(ich, RAEUME, "waerme", plan);
+    if (teil.art === "heizkreis" && !teil.ziele.length) verbinde(ich, RAEUME, "waerme", plan);
   }
 
   // Freie Anschlüsse gehören mit ins Bild, sie zeigen, was noch möglich ist.
-  for (const t of da) {
-    if (t.art === "speicher") {
-      const n = k.find((x) => x.teil === t.id)!;
+  for (const teil of sichtbare) {
+    if (teil.art === "speicher") {
+      const n = knotenliste.find((x) => x.teil === teil.id)!;
       n.ports ??= [];
-      for (const x of t.anschluesse ?? []) {
+      for (const x of teil.anschluesse ?? []) {
         if (!n.ports.some((p) => p.id === x.id)) {
-          n.ports.push({ id: x.id, l: `${anschlussName(t, x.id)}, frei`, art: "frei" });
+          n.ports.push({ id: x.id, l: `${anschlussName(teil, x.id)}, frei`, art: "frei" });
         }
       }
     }
   }
 
   // Kaltwasser: Der Zähler steht am Hausanschluss, alles Wasser im Haus kommt von dort.
-  const zapf = da.filter((t) => t.art === "zapfstellen");
-  const kalt = zapf.length ? l.filter((t) => t.art === "wasser") : [];
+  const zapf = sichtbare.filter((t) => t.art === "zapfstellen");
+  const kalt = zapf.length ? aktive.filter((t) => t.art === "wasser") : [];
   for (const t of kalt) {
-    k.push(knoten(t.id, [t], 0));
+    knotenliste.push(knoten(t.id, [t], 0));
     for (const z of zapf) verbinde(t.id, wer.get(z.id)!, "wasser", t.status === "geplant" || z.status === "geplant");
   }
 
-  if (e.some((x) => x.zu === RAEUME)) {
-    k.push({
+  if (kanten.some((x) => x.zu === RAEUME)) {
+    knotenliste.push({
       id: RAEUME,
       titel: raeume.length && !einzeln ? `${raeume.length} Räume` : "Räume",
-      unter: da.some((t) => t.werte.raumregelung === "einzelraum") ? "einzeln geregelt" : "",
+      unter: sichtbare.some((t) => t.werte.raumregelung === "einzelraum") ? "einzeln geregelt" : "",
       stufe: 4,
       geplant: false,
     });
   }
 
-  return ordne(k, e, [
+  return ordne(knotenliste, kanten, [
     kalt.length ? "Energie und Wasser" : "Energie",
     "Wärmeerzeuger",
-    speicherName(a),
+    speicherName(anlage),
     "Verteilung",
     "Nutzung",
   ]);
@@ -329,28 +339,28 @@ function zeichneMessung(
   messen: Teil[],
   finde: (id?: string) => Teil | undefined,
   daten: (von: string, zu: string, plan: boolean) => number,
-  mk: K[],
+  knotenliste: K[],
 ) {
-  for (const t of messen) {
-    const plan = t.status === "geplant";
-    if (t.art === "smgw") {
-      for (const z of t.ziele) {
+  for (const teil of messen) {
+    const plan = teil.status === "geplant";
+    if (teil.art === "smgw") {
+      for (const z of teil.ziele) {
         const s = finde(z.zu);
-        if (s && MESSEN.includes(s.art)) daten(t.id, s.id, plan || s.status === "geplant");
+        if (s && MESSEN.includes(s.art)) daten(teil.id, s.id, plan || s.status === "geplant");
       }
-    } else if (t.werte.an === "flux" || t.werte.an === "energiemanager") {
-      const id = `em_${t.werte.an}`;
-      if (!mk.some((x) => x.id === id)) {
-        mk.push({
+    } else if (teil.werte.an === "flux" || teil.werte.an === "energiemanager") {
+      const id = `em_${teil.werte.an}`;
+      if (!knotenliste.some((x) => x.id === id)) {
+        knotenliste.push({
           id,
-          titel: t.werte.an === "flux" ? "FLUX" : "Energiemanager",
+          titel: teil.werte.an === "flux" ? "FLUX" : "Energiemanager",
           unter: "verteilt die Leistung",
           stufe: 2,
           geplant: false,
         });
       }
 
-      daten(t.id, id, plan);
+      daten(teil.id, id, plan);
     }
   }
 }
@@ -359,25 +369,25 @@ function zeichneMessung(
 // angeschlossen ist, zeigen seine Leitungen, nicht seine Spalte. Zwischenzähler sind kein eigenes Kästchen: Was sie
 // gemeinsam messen, steht zusammen mit ihrem Wert. Messen und Steuern ist kein Stromfluss und steht deshalb als eigene
 // Zeile darunter.
-export function stromBild(a: Anlage): Bild {
-  const l = aktiv(a);
-  const k: K[] = [];
-  const e: L[] = [];
+export function stromBild(anlage: Anlage): Bild {
+  const aktive = aktiv(anlage);
+  const knotenliste: K[] = [];
+  const kanten: L[] = [];
   const HAUS = "haus";
   const wer = new Map<string, string>();
-  const finde = (id?: string) => l.find((x) => x.id === id);
+  const finde = (id?: string) => aktive.find((x) => x.id === id);
   const quelle: Art[] = ["netz", "pv", "wind", "bhkw"];
   const laeuft = (t: Teil) => !quelle.includes(t.art) && energien(t).includes("strom");
-  const messen = l.filter((t) => MESSEN.includes(t.art));
-  const grenze = gesteuert(a);
+  const messen = aktive.filter((t) => MESSEN.includes(t.art));
+  const grenze = gesteuert(anlage);
   // Nach welcher Regel darf der Netzbetreiber ein Gerät begrenzen? Erzeuger nach § 9 EEG, alles andere nach § 14a EnWG.
-  const regel = (t: Teil): string => {
-    if (!grenze.has(t.id)) return "";
-    const erzeugt = t.art === "pv" || t.art === "wechselrichter";
+  const regel = (teil: Teil): string => {
+    if (!grenze.has(teil.id)) return "";
+    const erzeugt = teil.art === "pv" || teil.art === "wechselrichter";
     return messen.some(
       (s) =>
         s.art === "steuerbox" &&
-        s.ziele.some((z) => z.zu === t.id) &&
+        s.ziele.some((z) => z.zu === teil.id) &&
         s.werte.begrenzt !== (erzeugt ? "bezug" : "einspeisung"),
     )
       ? erzeugt
@@ -389,8 +399,8 @@ export function stromBild(a: Anlage): Bild {
   const eigen = (t: Teil) =>
     t.art === "zaehler" &&
     ["wohnung", "sonstiges"].includes(String(t.werte.zweck)) &&
-    !l.some((x) => x.hinter === t.id); // etwa eine Einliegerwohnung
-  const da = l.filter(
+    !aktive.some((x) => x.hinter === t.id); // etwa eine Einliegerwohnung
+  const sichtbare = aktive.filter(
     (t) =>
       quelle.includes(t.art) ||
       laeuft(t) ||
@@ -399,7 +409,7 @@ export function stromBild(a: Anlage): Bild {
       (t.art === "solarthermie" && t.werte.kollektor === "pvt"),
   );
 
-  if (!da.length && !messen.length) return ordne([], [], []);
+  if (!sichtbare.length && !messen.length) return ordne([], [], []);
   const stufe = (t: Teil) => {
     if (quelle.includes(t.art) || t.art === "solarthermie") return 0;
     if (t.art === "wechselrichter" || t.art === "batterie") return 1;
@@ -415,76 +425,79 @@ export function stromBild(a: Anlage): Bild {
     const z = stufe(t) === 4 ? finde(t.hinter) : undefined;
     return z?.art === "zaehler" ? z : undefined;
   };
-  const je = new Map<Teil, Teil[]>();
-  for (const t of da) {
+  const jeZaehler = new Map<Teil, Teil[]>();
+  for (const t of sichtbare) {
     const z = zaehlerVon(t);
-    if (z) je.set(z, [...(je.get(z) ?? []), t]);
+    if (z) jeZaehler.set(z, [...(jeZaehler.get(z) ?? []), t]);
   }
 
-  for (const [z, g] of je) {
-    const id = g.length === 1 ? g[0].id : `z_${z.id}`;
-    const gleich = g.every((t) => t.art === g[0].art);
-    const b = knoten(id, g, 4);
-    for (const t of g) wer.set(t.id, id);
-    k.push({
-      ...b,
-      ...(g.length > 1 ? { teil: z.id, titel: gleich ? b.titel : z.name, unter: "gemeinsam gemessen" } : {}),
-      zaehler: z.id,
-      geplant: g.every((t) => t.status === "geplant"),
-      ...marke(g),
+  for (const [teil, gruppe] of jeZaehler) {
+    const id = gruppe.length === 1 ? gruppe[0].id : `z_${teil.id}`;
+    const gleich = gruppe.every((t) => t.art === gruppe[0].art);
+    const knotenNeu = knoten(id, gruppe, 4);
+    for (const t of gruppe) wer.set(t.id, id);
+    knotenliste.push({
+      ...knotenNeu,
+      ...(gruppe.length > 1
+        ? { teil: teil.id, titel: gleich ? knotenNeu.titel : teil.name, unter: "gemeinsam gemessen" }
+        : {}),
+      zaehler: teil.id,
+      geplant: gruppe.every((t) => t.status === "geplant"),
+      ...marke(gruppe),
     });
   }
 
   for (const [id, g] of gruppiere(
-    da.filter((t) => !zaehlerVon(t)),
+    sichtbare.filter((t) => !zaehlerVon(t)),
     regel,
   )) {
     // begrenzte und unbegrenzte Geräte nie in einem Kästchen
     for (const t of g) wer.set(t.id, id);
-    k.push({ ...knoten(id, g, stufe(g[0])), ...marke(g) });
+    knotenliste.push({ ...knoten(id, g, stufe(g[0])), ...marke(g) });
   }
 
-  if (da.length) k.push({ id: HAUS, titel: "Hausnetz", unter: "", stufe: 2, geplant: false });
+  if (sichtbare.length) knotenliste.push({ id: HAUS, titel: "Hausnetz", unter: "", stufe: 2, geplant: false });
   const verbinde = (von: string, zu: string, plan: boolean, beide = false) => {
-    if (von !== zu && !e.some((x) => x.von === von && x.zu === zu)) {
-      e.push({ von, zu, farbe: "strom", geplant: plan, ...(beide ? { beide } : {}) });
+    if (von !== zu && !kanten.some((x) => x.von === von && x.zu === zu)) {
+      kanten.push({ von, zu, farbe: "strom", geplant: plan, ...(beide ? { beide } : {}) });
     }
   };
 
-  for (const t of da) {
-    const ich = wer.get(t.id)!;
-    const plan = t.status === "geplant";
-    const ziele = t.ziele.filter(
+  for (const teil of sichtbare) {
+    const ich = wer.get(teil.id)!;
+    const plan = teil.status === "geplant";
+    const ziele = teil.ziele.filter(
       (z) => wer.has(z.zu) && ["batterie", "wechselrichter", "fahrzeug"].includes(finde(z.zu)!.art),
     );
-    const gespeist = (...art: Art[]) => l.some((x) => art.includes(x.art) && x.ziele.some((z) => z.zu === t.id));
+    const gespeist = (...art: Art[]) =>
+      aktive.some((x) => art.includes(x.art) && x.ziele.some((z) => z.zu === teil.id));
     for (const z of ziele) {
       verbinde(
         ich,
         wer.get(z.zu)!,
         plan || finde(z.zu)!.status === "geplant",
-        t.art === "wechselrichter" || (t.art === "wallbox" && t.werte.bidirektional === true),
+        teil.art === "wechselrichter" || (teil.art === "wallbox" && teil.werte.bidirektional === true),
       );
     }
 
-    if (quelle.includes(t.art) || t.art === "solarthermie") {
-      if (!ziele.length) verbinde(ich, HAUS, plan, t.art === "netz");
-    } else if (t.art === "wechselrichter") {
+    if (quelle.includes(teil.art) || teil.art === "solarthermie") {
+      if (!ziele.length) verbinde(ich, HAUS, plan, teil.art === "netz");
+    } else if (teil.art === "wechselrichter") {
       verbinde(ich, HAUS, plan);
     }
     // Ein Speicher am Hausnetz lädt und entlädt darüber. Hängt eine PV-Anlage daran, gibt er nur ab, was sie geladen
     // hat.
-    else if (t.art === "batterie") {
+    else if (teil.art === "batterie") {
       if (!gespeist("wechselrichter")) verbinde(ich, HAUS, plan, !gespeist("pv", "wind"));
-    } else if (t.art !== "fahrzeug") {
-      verbinde(HAUS, ich, plan, t.art === "wallbox" && t.werte.bidirektional === true);
+    } else if (teil.art !== "fahrzeug") {
+      verbinde(HAUS, ich, plan, teil.art === "wallbox" && teil.werte.bidirektional === true);
     } else if (!gespeist("wallbox")) {
       verbinde(HAUS, ich, plan);
     }
   }
 
-  const hat = (...x: Art[]) => da.some((t) => x.includes(t.art));
-  const b = ordne(k, e, [
+  const hat = (...x: Art[]) => sichtbare.some((t) => x.includes(t.art));
+  const bild = ordne(knotenliste, kanten, [
     "Netz und Erzeugung",
     hat("wechselrichter") ? "Wechselrichter und Batterie" : "Batteriespeicher",
     "Haus",
@@ -493,21 +506,21 @@ export function stromBild(a: Anlage): Bild {
     "Fahrzeug",
   ]);
 
-  if (!messen.length) return b;
+  if (!messen.length) return bild;
   // Vom Gateway zur Steuerbox und weiter zu dem, der die Leistung verteilt. Was sie begrenzt, trägt eine Marke.
-  const mk: K[] = [];
-  const me: L[] = [];
-  const daten = (von: string, zu: string, plan: boolean) => me.push({ von, zu, farbe: "daten", geplant: plan });
-  for (const t of messen) mk.push(knoten(t.id, [t], t.art === "smgw" ? 0 : 1));
-  zeichneMessung(messen, finde, daten, mk);
+  const messknoten: K[] = [];
+  const messkanten: L[] = [];
+  const daten = (von: string, zu: string, plan: boolean) => messkanten.push({ von, zu, farbe: "daten", geplant: plan });
+  for (const t of messen) messknoten.push(knoten(t.id, [t], t.art === "smgw" ? 0 : 1));
+  zeichneMessung(messen, finde, daten, messknoten);
 
-  return darunter(b, ordne(mk, me, []), "Messen und Steuern");
+  return darunter(bild, ordne(messknoten, messkanten, []), "Messen und Steuern");
 }
 
 // Eine zweite Zeichnung unter die erste setzen, mit eigener Überschrift.
-function darunter(b: Bild, u: Bild, l: string): Bild {
-  const dy = b.h ? b.h + 22 : 0;
-  const sp = b.spalten.length;
+function darunter(oberes: Bild, unteres: Bild, liste: string): Bild {
+  const dy = oberes.h ? oberes.h + 22 : 0;
+  const spaltenzahl = oberes.spalten.length;
   const versetzt = (d: string) =>
     d.replace(/([MHVQ])([^MHVQ]*)/g, (_m, c: string, z: string) => {
       const n = z.trim().split(/\s+/).map(Number);
@@ -520,11 +533,11 @@ function darunter(b: Bild, u: Bild, l: string): Bild {
     });
 
   return {
-    w: Math.max(b.w, u.w),
-    h: u.h + dy,
-    knoten: [...b.knoten, ...u.knoten.map((x) => ({ ...x, y: x.y + dy, spalte: sp }))],
-    kanten: [...b.kanten, ...u.kanten.map((x) => ({ ...x, d: versetzt(x.d) }))],
-    spalten: [...b.spalten, { x: RAND, l, y: dy + 16 }],
+    w: Math.max(oberes.w, unteres.w),
+    h: unteres.h + dy,
+    knoten: [...oberes.knoten, ...unteres.knoten.map((x) => ({ ...x, y: x.y + dy, spalte: spaltenzahl }))],
+    kanten: [...oberes.kanten, ...unteres.kanten.map((x) => ({ ...x, d: versetzt(x.d) }))],
+    spalten: [...oberes.spalten, { x: RAND, l: liste, y: dy + 16 }],
   };
 }
 
@@ -540,17 +553,17 @@ interface P {
   weg?: boolean;
 }
 
-function ordne(k: K[], e: L[], namen: string[]): Bild {
-  if (!k.length) return { w: 0, h: 0, knoten: [], kanten: [], spalten: [] };
-  const kl = new Map(k.map((x) => [x.id, x]));
-  const kanten = e.filter((x) => kl.has(x.von) && kl.has(x.zu));
+function ordne(knotenliste: K[], verbindungen: L[], namen: string[]): Bild {
+  if (!knotenliste.length) return { w: 0, h: 0, knoten: [], kanten: [], spalten: [] };
+  const nachId = new Map(knotenliste.map((x) => [x.id, x]));
+  const kanten = verbindungen.filter((x) => nachId.has(x.von) && nachId.has(x.zu));
   // Rang aus Stufe (Hauptteil) und Tiefe innerhalb der Stufe, etwa Speicher hinter Speicher
-  const tiefe = new Map(k.map((x) => [x.id, 0]));
-  for (let n = 0; n < k.length; n++) {
+  const tiefe = new Map(knotenliste.map((x) => [x.id, 0]));
+  for (let anzahl = 0; anzahl < knotenliste.length; anzahl++) {
     let neu = false;
     for (const x of kanten) {
       if (
-        kl.get(x.von)!.stufe === kl.get(x.zu)!.stufe &&
+        nachId.get(x.von)!.stufe === nachId.get(x.zu)!.stufe &&
         tiefe.get(x.zu)! < tiefe.get(x.von)! + 1 &&
         tiefe.get(x.von)! < 6
       ) {
@@ -562,41 +575,41 @@ function ordne(k: K[], e: L[], namen: string[]): Bild {
     if (!neu) break;
   }
 
-  const raenge = [...new Set(k.map((x) => x.stufe * 10 + tiefe.get(x.id)!))].sort((x, y) => x - y);
-  const sp = (id: string) => raenge.indexOf(kl.get(id)!.stufe * 10 + tiefe.get(id)!);
+  const raenge = [...new Set(knotenliste.map((x) => x.stufe * 10 + tiefe.get(x.id)!))].sort((x, y) => x - y);
+  const spalteVon = (id: string) => raenge.indexOf(nachId.get(id)!.stufe * 10 + tiefe.get(id)!);
   const grad = (id: string, seite: "von" | "zu") => kanten.filter((x) => x[seite] === id).length;
   const spalten: P[][] = raenge.map(() => []);
-  const p = new Map<string, P>();
-  for (const x of k) {
-    const n: P = {
-      id: x.id,
-      sp: sp(x.id),
+  const plaetze = new Map<string, P>();
+  for (const knotenpunkt of knotenliste) {
+    const platz: P = {
+      id: knotenpunkt.id,
+      sp: spalteVon(knotenpunkt.id),
       y: 0,
-      h: x.ports
-        ? KOPF + Math.max(1, x.ports.length) * PORT + 6
-        : Math.max(HOCH, 16 * Math.max(grad(x.id, "von"), grad(x.id, "zu")) + 8),
+      h: knotenpunkt.ports
+        ? KOPF + Math.max(1, knotenpunkt.ports.length) * PORT + 6
+        : Math.max(HOCH, 16 * Math.max(grad(knotenpunkt.id, "von"), grad(knotenpunkt.id, "zu")) + 8),
     };
 
-    p.set(x.id, n);
-    spalten[n.sp].push(n);
+    plaetze.set(knotenpunkt.id, platz);
+    spalten[platz.sp].push(platz);
   }
 
-  const wege = kanten.map((x, i) => {
-    const a = p.get(x.von)!;
-    const b = p.get(x.zu)!;
-    const l = [a];
-    for (let s = a.sp + 1; s < b.sp; s++) {
+  const wege = kanten.map((kante, i) => {
+    const vonPlatz = plaetze.get(kante.von)!;
+    const zuPlatz = plaetze.get(kante.zu)!;
+    const stationen = [vonPlatz];
+    for (let s = vonPlatz.sp + 1; s < zuPlatz.sp; s++) {
       const n: P = { id: `w${i}_${s}`, sp: s, y: 0, h: 10, weg: true };
       spalten[s].push(n);
-      l.push(n);
+      stationen.push(n);
     }
 
-    l.push(b);
-    return { x, l: b.sp > a.sp ? l : [a, b] };
+    stationen.push(zuPlatz);
+    return { x: kante, l: zuPlatz.sp > vonPlatz.sp ? stationen : [vonPlatz, zuPlatz] };
   });
 
   const nachbarn = new Map<P, { links: P[]; rechts: P[] }>();
-  const nb = (n: P) => {
+  const nachbarnVon = (n: P) => {
     let v = nachbarn.get(n);
     if (!v) nachbarn.set(n, (v = { links: [], rechts: [] }));
     return v;
@@ -604,8 +617,8 @@ function ordne(k: K[], e: L[], namen: string[]): Bild {
 
   for (const { l } of wege) {
     for (let i = 1; i < l.length; i++) {
-      nb(l[i]).links.push(l[i - 1]);
-      nb(l[i - 1]).rechts.push(l[i]);
+      nachbarnVon(l[i]).links.push(l[i - 1]);
+      nachbarnVon(l[i - 1]).rechts.push(l[i]);
     }
   }
 
@@ -620,31 +633,31 @@ function ordne(k: K[], e: L[], namen: string[]): Bild {
 
   spalten.forEach(stapel);
   for (let lauf = 0; lauf < 12; lauf++) {
-    for (const s of lauf % 2 ? [...spalten].reverse() : spalten) {
+    for (const spalte of lauf % 2 ? [...spalten].reverse() : spalten) {
       const wunsch = new Map(
-        s.map((n) => {
-          const l = lauf % 2 ? nb(n).rechts : nb(n).links;
+        spalte.map((n) => {
+          const l = lauf % 2 ? nachbarnVon(n).rechts : nachbarnVon(n).links;
           return [n, l.length ? l.reduce((v, x) => v + mitte(x), 0) / l.length : mitte(n)] as const;
         }),
       );
 
-      s.sort((x, y) => wunsch.get(x)! - wunsch.get(y)!);
-      stapel(s);
+      spalte.sort((x, y) => wunsch.get(x)! - wunsch.get(y)!);
+      stapel(spalte);
     }
   }
 
   // Senkrecht zu den Nachbarn rücken, Reihenfolge und Abstand bleiben
   for (let lauf = 0; lauf < 10; lauf++) {
-    for (const s of lauf % 2 ? [...spalten].reverse() : spalten) {
-      const ziel = s.map((n) => {
-        const l = [...nb(n).links, ...nb(n).rechts];
+    for (const spalte of lauf % 2 ? [...spalten].reverse() : spalten) {
+      const ziel = spalte.map((n) => {
+        const l = [...nachbarnVon(n).links, ...nachbarnVon(n).rechts];
         return l.length ? l.reduce((v, x) => v + mitte(x), 0) / l.length - n.h / 2 : n.y;
       });
       const ab = [...ziel];
       const auf = [...ziel];
-      for (let i = 1; i < s.length; i++) ab[i] = Math.max(ab[i], ab[i - 1] + s[i - 1].h + ABSTAND);
-      for (let i = s.length - 2; i >= 0; i--) auf[i] = Math.min(auf[i], auf[i + 1] - s[i].h - ABSTAND);
-      s.forEach((n, i) => {
+      for (let i = 1; i < spalte.length; i++) ab[i] = Math.max(ab[i], ab[i - 1] + spalte[i - 1].h + ABSTAND);
+      for (let i = spalte.length - 2; i >= 0; i--) auf[i] = Math.min(auf[i], auf[i + 1] - spalte[i].h - ABSTAND);
+      spalte.forEach((n, i) => {
         n.y = (ab[i] + auf[i]) / 2;
       });
     }
@@ -652,9 +665,9 @@ function ordne(k: K[], e: L[], namen: string[]): Bild {
 
   const min = Math.min(...spalten.flat().map((n) => n.y));
   for (const n of spalten.flat()) n.y += OBEN - min;
-  const X = (s: number) => RAND + s * (B + LUECKE);
+  const xDerSpalte = (s: number) => RAND + s * (KNOTENBREITE + LUECKE);
   // Anschlusspunkte: gleichmäßig verteilt, in der Reihenfolge der Gegenseite. Beim Speicher an seinen Anschlüssen.
-  for (const x of k) {
+  for (const x of knotenliste) {
     if (x.ports) {
       const lage = (id: string) => {
         const l = wege.filter((w) => w.x.zu === x.id && w.x.port === id).map((w) => mitte(w.l[w.l.length - 2]));
@@ -664,19 +677,20 @@ function ordne(k: K[], e: L[], namen: string[]): Bild {
     }
   }
 
-  const ende = (n: P, rechts: boolean, w: (typeof wege)[number], i: number): number => {
-    if (n.weg) return mitte(n);
-    const ports = kl.get(n.id)?.ports;
-    if (!rechts && ports && w.x.port) return n.y + KOPF + PORT * (ports.findIndex((q) => q.id === w.x.port) + 0.5);
+  const ende = (platz: P, rechts: boolean, weg: (typeof wege)[number], i: number): number => {
+    if (platz.weg) return mitte(platz);
+    const ports = nachId.get(platz.id)?.ports;
+    if (!rechts && ports && weg.x.port)
+      return platz.y + KOPF + PORT * (ports.findIndex((q) => q.id === weg.x.port) + 0.5);
     const alle = wege
       .flatMap((v) =>
         v.l.flatMap((q, j) =>
-          q === n && (rechts ? j < v.l.length - 1 : j > 0) ? [{ v, j, y: mitte(v.l[rechts ? j + 1 : j - 1]) }] : [],
+          q === platz && (rechts ? j < v.l.length - 1 : j > 0) ? [{ v, j, y: mitte(v.l[rechts ? j + 1 : j - 1]) }] : [],
         ),
       )
       .sort((q, r) => q.y - r.y);
 
-    return n.y + (n.h * (alle.findIndex((q) => q.v === w && q.j === i) + 1)) / (alle.length + 1);
+    return platz.y + (platz.h * (alle.findIndex((q) => q.v === weg && q.j === i) + 1)) / (alle.length + 1);
   };
 
   const stuecke = wege.flatMap((w) =>
@@ -689,7 +703,7 @@ function ordne(k: K[], e: L[], namen: string[]): Bild {
     for (const q of stuecke.filter((z) => z.w === w).sort((a, b) => a.i - b.i)) {
       if (y != null) q.y1 = y;
       const n = w.l[q.i + 1];
-      if (Math.abs(q.y1 - q.y2) < 8 && (n.weg || (!kl.get(n.id)?.ports && grad(n.id, "zu") === 1))) q.y2 = q.y1;
+      if (Math.abs(q.y1 - q.y2) < 8 && (n.weg || (!nachId.get(n.id)?.ports && grad(n.id, "zu") === 1))) q.y2 = q.y1;
       y = q.y2;
     }
   }
@@ -700,38 +714,41 @@ function ordne(k: K[], e: L[], namen: string[]): Bild {
     const l = stuecke
       .filter((q) => q.sp === s && Math.abs(q.y1 - q.y2) > 0.5)
       .sort((q, r) => (q.y2 > q.y1 !== r.y2 > r.y1 ? (q.y2 > q.y1 ? 1 : -1) : q.y2 > q.y1 ? r.y1 - q.y1 : q.y1 - r.y1));
-    l.forEach((q, i) => spur.set(q, X(s) + B + 8 + ((LUECKE - 24) * (i + 1)) / (l.length + 1)));
+    l.forEach((q, i) => spur.set(q, xDerSpalte(s) + KNOTENBREITE + 8 + ((LUECKE - 24) * (i + 1)) / (l.length + 1)));
   }
 
-  const f = (n: number) => Math.round(n * 10) / 10;
-  const linien = wege.map((w) => {
-    let d = "";
-    for (const q of stuecke.filter((y) => y.w === w).sort((x, y) => x.i - y.i)) {
-      const xa = q.i === 0 ? X(q.sp) + B : X(q.sp);
-      const xb = X(q.sp + 1);
-      const xm = spur.get(q);
-      if (!d) d = `M${f(xa)} ${f(q.y1)}`;
-      if (xm == null) {
-        d += `H${f(xb)}`;
+  const gerundet = (n: number) => Math.round(n * 10) / 10;
+  const linien = wege.map((weg) => {
+    let pfad = "";
+    for (const stueck of stuecke.filter((y) => y.w === weg).sort((x, y) => x.i - y.i)) {
+      const xAnfang = stueck.i === 0 ? xDerSpalte(stueck.sp) + KNOTENBREITE : xDerSpalte(stueck.sp);
+      const xEnde = xDerSpalte(stueck.sp + 1);
+      const xMitte = spur.get(stueck);
+      if (!pfad) pfad = `M${gerundet(xAnfang)} ${gerundet(stueck.y1)}`;
+      if (xMitte == null) {
+        pfad += `H${gerundet(xEnde)}`;
       } else {
-        const r = Math.min(6, Math.abs(q.y2 - q.y1) / 2);
-        const v = Math.sign(q.y2 - q.y1);
-        d += `H${f(xm - r)}Q${f(xm)} ${f(q.y1)} ${f(xm)} ${f(q.y1 + v * r)}V${f(q.y2 - v * r)}Q${f(xm)} ${f(q.y2)} ${f(xm + r)} ${f(q.y2)}H${f(xb)}`;
+        const r = Math.min(6, Math.abs(stueck.y2 - stueck.y1) / 2);
+        const v = Math.sign(stueck.y2 - stueck.y1);
+        pfad += `H${gerundet(xMitte - r)}Q${gerundet(xMitte)} ${gerundet(stueck.y1)} ${gerundet(xMitte)} ${gerundet(stueck.y1 + v * r)}V${gerundet(stueck.y2 - v * r)}Q${gerundet(xMitte)} ${gerundet(stueck.y2)} ${gerundet(xMitte + r)} ${gerundet(stueck.y2)}H${gerundet(xEnde)}`;
       }
     }
 
-    return { ...w.x, d };
+    return { ...weg.x, d: pfad };
   });
 
-  const fertig = k.map(({ stufe: _s, ...x }) => {
-    const n = p.get(x.id)!;
-    return { ...x, spalte: n.sp, x: X(n.sp), y: f(n.y), w: B, h: n.h };
+  const fertig = knotenliste.map(({ stufe: _s, ...x }) => {
+    const n = plaetze.get(x.id)!;
+    return { ...x, spalte: n.sp, x: xDerSpalte(n.sp), y: gerundet(n.y), w: KNOTENBREITE, h: n.h };
   });
   return {
-    w: X(spalten.length - 1) + B + RAND,
-    h: f(Math.max(...spalten.flat().map((n) => n.y + n.h)) + RAND),
+    w: xDerSpalte(spalten.length - 1) + KNOTENBREITE + RAND,
+    h: gerundet(Math.max(...spalten.flat().map((n) => n.y + n.h)) + RAND),
     knoten: fertig,
     kanten: linien,
-    spalten: raenge.map((r, i) => ({ x: X(i) + B / 2, l: r % 10 ? "" : (namen[Math.floor(r / 10)] ?? "") })),
+    spalten: raenge.map((r, i) => ({
+      x: xDerSpalte(i) + KNOTENBREITE / 2,
+      l: r % 10 ? "" : (namen[Math.floor(r / 10)] ?? ""),
+    })),
   };
 }

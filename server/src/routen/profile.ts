@@ -48,8 +48,8 @@ router.get("/api/profiles/:name/download", (req, res) => {
 
 // Download einer leeren Vorlage (einfaches Format).
 router.get("/api/profiles-template", (req, res) => {
-  const f = String(req.query.format ?? "einfach");
-  const format = f === "erweitert" || f === "vollstaendig" ? f : "einfach";
+  const dateiformat = String(req.query.format ?? "einfach");
+  const format = dateiformat === "erweitert" || dateiformat === "vollstaendig" ? dateiformat : "einfach";
   const dateiname =
     format === "erweitert"
       ? "lastprofil_vorlage_erweitert.csv"

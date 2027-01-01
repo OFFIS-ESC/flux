@@ -42,27 +42,33 @@ const grad = (v: number) => `${v.toLocaleString("de-DE", { minimumFractionDigits
 const oder = (l: Fluss[]): Fluss => (l.some((x) => x === 1) ? 1 : l.length && l.every((x) => x === 0) ? 0 : null);
 
 // Zustand eines Kästchens, auch wenn es mehrere gleiche Geräte zusammenfasst.
-export function knotenLive(k: Knoten, l: Live): KnotenLive {
-  if (k.id === "e_luft") return { an: null, wert: l.aussen != null ? grad(l.aussen) : "", neben: [] };
-  if (k.id === RAEUME) return { an: null, wert: l.raum != null ? `im Mittel ${grad(l.raum)}` : "", neben: [] };
-  const t = (k.teile ?? []).flatMap((id) => (l.teile[id] ? [l.teile[id]] : []));
+export function knotenLive(knoten: Knoten, live: Live): KnotenLive {
+  if (knoten.id === "e_luft") return { an: null, wert: live.aussen != null ? grad(live.aussen) : "", neben: [] };
+  if (knoten.id === RAEUME)
+    return { an: null, wert: live.raum != null ? `im Mittel ${grad(live.raum)}` : "", neben: [] };
+  const lebend = (knoten.teile ?? []).flatMap((id) => (live.teile[id] ? [live.teile[id]] : []));
   // Ein gemeinsamer Zähler kennt die Summe besser als die Geräte dahinter. Bei einem einzelnen Gerät geht dessen
   // eigener Wert vor.
-  const z = k.zaehler ? l.teile[k.zaehler] : undefined;
-  if (z?.w != null && (k.teile!.length > 1 || t[0]?.w == null)) return { an: z.an, wert: z.wert ?? "", neben: [] };
-  if (!t.length) return { an: null, wert: "", neben: [] };
-  if (k.teile!.length === 1) {
-    return { an: t[0].an, wert: `${t[0].schaetzung ? "≈ " : ""}${t[0].wert ?? ""}`, neben: t[0].neben ?? [] };
+  const zaehlerLive = knoten.zaehler ? live.teile[knoten.zaehler] : undefined;
+  if (zaehlerLive?.w != null && (knoten.teile!.length > 1 || lebend[0]?.w == null))
+    return { an: zaehlerLive.an, wert: zaehlerLive.wert ?? "", neben: [] };
+  if (!lebend.length) return { an: null, wert: "", neben: [] };
+  if (knoten.teile!.length === 1) {
+    return {
+      an: lebend[0].an,
+      wert: `${lebend[0].schaetzung ? "≈ " : ""}${lebend[0].wert ?? ""}`,
+      neben: lebend[0].neben ?? [],
+    };
   }
-  const an = t.filter((x) => x.an).length;
-  const w = t.reduce((s, x) => s + (x.w ?? 0), 0);
+  const an = lebend.filter((x) => x.an).length;
+  const summe = lebend.reduce((s, x) => s + (x.w ?? 0), 0);
   return {
-    an: an > 0 ? true : t.length === k.teile!.length && t.every((x) => x.an === false) ? false : null,
+    an: an > 0 ? true : lebend.length === knoten.teile!.length && lebend.every((x) => x.an === false) ? false : null,
     wert: an
-      ? t.some((x) => x.w != null)
-        ? watt(Math.max(0, w))
+      ? lebend.some((x) => x.w != null)
+        ? watt(Math.max(0, summe))
         : `${an} an`
-      : t.every((x) => x.an === false)
+      : lebend.every((x) => x.an === false)
         ? "aus"
         : "",
     neben: [],
@@ -82,102 +88,117 @@ const istWarm = (a: Anlage, zu: string): boolean | null => {
 };
 
 // Welche Leitungen im Schema fließen gerade, und wie stark?
-export function fluesse(a: Anlage, b: Bild, l: Live, art: "waerme" | "strom"): Map<Kante, Fluss> {
+export function fluesse(anlage: Anlage, bild: Bild, live: Live, art: "waerme" | "strom"): Map<Kante, Fluss> {
   const out = new Map<Kante, Fluss>();
-  const kn = new Map(b.knoten.map((k) => [k.id, k]));
+  const nachId = new Map(bild.knoten.map((k) => [k.id, k]));
   const teile = (id: string): Teil[] =>
-    (kn.get(id)?.teile ?? []).flatMap((x) => {
-      const t = teil(a, x);
+    (nachId.get(id)?.teile ?? []).flatMap((x) => {
+      const t = teil(anlage, x);
       return t ? [t] : [];
     });
 
   const an = (id: string): Fluss => {
-    const k = kn.get(id);
-    const v = k ? knotenLive(k, l).an : null;
+    const k = nachId.get(id);
+    const v = k ? knotenLive(k, live).an : null;
     return v == null ? null : v ? 1 : 0;
   };
 
   // Von links nach rechts, damit Verteiler auf dem aufbauen, was sie erreicht.
-  const kanten = [...b.kanten].sort((x, y) => kn.get(x.von)!.spalte - kn.get(y.von)!.spalte);
+  const kanten = [...bild.kanten].sort((x, y) => nachId.get(x.von)!.spalte - nachId.get(y.von)!.spalte);
   const rein = (id: string) => kanten.filter((x) => x.zu === id && x.farbe !== "daten").map((x) => out.get(x) ?? null);
   if (art === "waerme") {
-    for (const e of kanten) {
-      const von = teile(e.von);
-      if (e.geplant) {
-        out.set(e, 0);
+    for (const kante of kanten) {
+      const von = teile(kante.von);
+      if (kante.geplant) {
+        out.set(kante, 0);
         continue;
       }
 
-      if (e.von.startsWith("e_")) {
+      if (kante.von.startsWith("e_")) {
         // Wer kühlt, gibt Wärme an Luft oder Erdreich ab, statt sie zu holen.
-        const v = an(e.zu);
-        const z = teile(e.zu).filter((x) => l.teile[x.id]?.an);
+        const anZiel = an(kante.zu);
+        const zielteile = teile(kante.zu).filter((x) => live.teile[x.id]?.an);
         out.set(
-          e,
-          v === 1 && UMWELT[kn.get(e.von)!.energie ?? ""] && z.length > 0 && z.every((x) => l.teile[x.id]?.kuehlt)
+          kante,
+          anZiel === 1 &&
+            UMWELT[nachId.get(kante.von)!.energie ?? ""] &&
+            zielteile.length > 0 &&
+            zielteile.every((x) => live.teile[x.id]?.kuehlt)
             ? -1
-            : v,
+            : anZiel,
         );
 
         continue;
       }
 
-      const t = von[0];
-      if (!t || t.art === "speicher" || t.art === "frischwasser") {
-        out.set(e, null);
+      const teil = von[0];
+      if (!teil || teil.art === "speicher" || teil.art === "frischwasser") {
+        out.set(kante, null);
         continue;
       } // gezapft oder entnommen wird ungemessen
-      if (t.art === "heizkreis") {
-        const zu = oder(rein(e.von));
-        out.set(e, zu === 1 && e.zu !== RAEUME && an(e.zu) === 0 ? 0 : zu);
+      if (teil.art === "heizkreis") {
+        const zu = oder(rein(kante.von));
+        out.set(kante, zu === 1 && kante.zu !== RAEUME && an(kante.zu) === 0 ? 0 : zu);
         continue;
       } // Ventil zu, kein Durchfluss
 
-      const v = an(e.von);
-      if (v !== 1) {
-        out.set(e, v);
+      const anQuelle = an(kante.von);
+      if (anQuelle !== 1) {
+        out.set(kante, anQuelle);
         continue;
       }
       const ziele = [...new Set(von.flatMap((x) => x.ziele.map((z) => z.zu)))];
-      const ziel = e.zu === RAEUME ? RAEUME : (teile(e.zu)[0]?.id ?? e.zu);
+      const ziel = kante.zu === RAEUME ? RAEUME : (teile(kante.zu)[0]?.id ?? kante.zu);
       if (ziele.length < 2) {
-        out.set(e, 1);
+        out.set(kante, 1);
         continue;
       }
-      const ww = l.teile[t.id]?.ww;
-      const w = istWarm(a, ziel);
+      const ww = live.teile[teil.id]?.ww;
+      const warm = istWarm(anlage, ziel);
       out.set(
-        e,
-        w != null && ziele.every((z) => istWarm(a, z) === w) ? 1 : ww == null || w == null ? null : ww === w ? 1 : 0,
+        kante,
+        warm != null && ziele.every((z) => istWarm(anlage, z) === warm)
+          ? 1
+          : ww == null || warm == null
+            ? null
+            : ww === warm
+              ? 1
+              : 0,
       );
     }
   } else {
     // Erst alles, was ein Gerät selbst misst, dann Wechselrichter aus dem, was an ihnen hängt.
     const vorz = (id: string): Fluss => {
-      const t =
-        kn
+      const leistungen =
+        nachId
           .get(id)
-          ?.teile?.map((x) => l.teile[x]?.w)
+          ?.teile?.map((x) => live.teile[x]?.w)
           .filter((x): x is number => x != null) ?? [];
 
-      if (!t.length) return an(id) === 0 ? 0 : null;
-      const w = t.reduce((x, y) => x + y, 0);
-      return Math.abs(w) <= 10 ? 0 : w > 0 ? 1 : -1;
+      if (!leistungen.length) return an(id) === 0 ? 0 : null;
+      const watt = leistungen.reduce((x, y) => x + y, 0);
+      return Math.abs(watt) <= 10 ? 0 : watt > 0 ? 1 : -1;
     };
 
-    const direkt = (e: Kante): Fluss | undefined => {
-      const v = teile(e.von)[0];
-      const z = teile(e.zu)[0];
-      if (e.geplant || e.farbe === "daten") return 0;
-      if (v?.art === "netz") return vorz(e.von);
-      if (z?.art === "batterie") return v?.art === "pv" ? null : vorz(e.zu);
-      if (v?.art === "pv" || v?.art === "wind" || v?.art === "bhkw" || v?.art === "wallbox") return an(e.von);
-      if (v?.art === "batterie") {
-        const x = vorz(e.von);
-        return x == null ? null : x === -1 ? 1 : x === 1 && e.beide ? -1 : 0;
+    const direkt = (kante: Kante): Fluss | undefined => {
+      const quellteil = teile(kante.von)[0];
+      const zielteil = teile(kante.zu)[0];
+      if (kante.geplant || kante.farbe === "daten") return 0;
+      if (quellteil?.art === "netz") return vorz(kante.von);
+      if (zielteil?.art === "batterie") return quellteil?.art === "pv" ? null : vorz(kante.zu);
+      if (
+        quellteil?.art === "pv" ||
+        quellteil?.art === "wind" ||
+        quellteil?.art === "bhkw" ||
+        quellteil?.art === "wallbox"
+      )
+        return an(kante.von);
+      if (quellteil?.art === "batterie") {
+        const x = vorz(kante.von);
+        return x == null ? null : x === -1 ? 1 : x === 1 && kante.beide ? -1 : 0;
       }
-      if (!z) return undefined;
-      return an(e.zu);
+      if (!zielteil) return undefined;
+      return an(kante.zu);
     };
 
     for (const e of kanten) {

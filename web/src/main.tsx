@@ -19,10 +19,11 @@ achteAufNeueFassung();
 // Meldet der Server „nicht angemeldet“, erscheint die Anmeldung, egal welche Seite gefragt hat.
 const holen = window.fetch.bind(window);
 
-window.fetch = async (...a) => {
-  const r = await holen(...a);
-  if (r.status === 401) {
-    r.clone()
+window.fetch = async (...argumente) => {
+  const antwort = await holen(...argumente);
+  if (antwort.status === 401) {
+    antwort
+      .clone()
       .json()
       .then((j) => {
         if (j?.anmeldung) window.dispatchEvent(new Event("fluxabgemeldet"));
@@ -30,7 +31,7 @@ window.fetch = async (...a) => {
       .catch(() => {});
   }
 
-  return r;
+  return antwort;
 };
 
 // Programmfehler in der Oberfläche ins Protokoll des Servers schreiben (Hilfe, Debugging).

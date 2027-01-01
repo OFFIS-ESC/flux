@@ -68,21 +68,21 @@ export function BottomNav({
       {liste && (
         <div className="ui-blatt" role="dialog" aria-label={liste.titel}>
           <div className="ui-blatt-titel">{liste.titel}</div>
-          {[...new Set(liste.blaetter.map((n) => n.unter))].map((u) => (
-            <div key={u ?? ""}>
-              {u && <div className="ui-blatt-unter">{u}</div>}
+          {[...new Set(liste.blaetter.map((n) => n.unter))].map((ueberschrift) => (
+            <div key={ueberschrift ?? ""}>
+              {ueberschrift && <div className="ui-blatt-unter">{ueberschrift}</div>}
               <div className="ui-blatt-liste">
                 {liste.blaetter
-                  .filter((n) => n.unter === u)
-                  .map((n) => (
+                  .filter((n) => n.unter === ueberschrift)
+                  .map((blatt) => (
                     <a
-                      key={n.id}
-                      href={`#/${n.id}`}
-                      className={n.id === ziel ? "aktiv" : ""}
-                      aria-current={n.id === ziel ? "page" : undefined}
+                      key={blatt.id}
+                      href={`#/${blatt.id}`}
+                      className={blatt.id === ziel ? "aktiv" : ""}
+                      aria-current={blatt.id === ziel ? "page" : undefined}
                       onClick={() => setOffen(null)}
                     >
-                      {n.label}
+                      {blatt.label}
                     </a>
                   ))}
               </div>
@@ -97,22 +97,22 @@ export function BottomNav({
           if (route === "") window.dispatchEvent(new Event(ZUR_MITTE));
           navigate("");
         })}
-        {bereiche.map((b) =>
+        {bereiche.map((bereich) =>
           tab(
-            b.id,
-            b.label,
-            b.symbol,
-            offen ? offen === b.id : b.blaetter.some((n) => n.id === ziel),
+            bereich.id,
+            bereich.label,
+            bereich.symbol,
+            offen ? offen === bereich.id : bereich.blaetter.some((n) => n.id === ziel),
             () => {
               setMenuOffen(false);
-              if (b.blaetter.length === 1) {
+              if (bereich.blaetter.length === 1) {
                 setOffen(null);
-                navigate(b.blaetter[0].id);
+                navigate(bereich.blaetter[0].id);
               } else {
-                setOffen(offen === b.id ? null : b.id);
+                setOffen(offen === bereich.id ? null : bereich.id);
               }
             },
-            b.blaetter.length > 1 ? offen === b.id : undefined,
+            bereich.blaetter.length > 1 ? offen === bereich.id : undefined,
           ),
         )}
         {tab(

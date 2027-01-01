@@ -50,16 +50,16 @@ function httpsJson(
   timeoutMs = 12000,
 ): Promise<any> {
   return new Promise((resolve, reject) => {
-    const u = new URL(url);
+    const adresse = new URL(url);
     const req = https.request(
-      { method, hostname: u.hostname, path: u.pathname + u.search, headers, timeout: timeoutMs },
+      { method, hostname: adresse.hostname, path: adresse.pathname + adresse.search, headers, timeout: timeoutMs },
       (res) => {
-        let b = "";
-        res.on("data", (c) => (b += c));
+        let text = "";
+        res.on("data", (c) => (text += c));
         res.on("end", () => {
-          if ((res.statusCode ?? 500) >= 400) return reject(new Error(`HTTP ${res.statusCode}: ${b.slice(0, 160)}`));
+          if ((res.statusCode ?? 500) >= 400) return reject(new Error(`HTTP ${res.statusCode}: ${text.slice(0, 160)}`));
           try {
-            resolve(JSON.parse(b));
+            resolve(JSON.parse(text));
           } catch {
             reject(new Error("Ungültige JSON-Antwort"));
           }
@@ -85,14 +85,14 @@ async function getAccessToken(cfgKey: string, cfg: PleosConfig): Promise<string>
   if (cached && cached.exp > Date.now()) return cached.token;
   // personal-token: Access-Token direkt aus Client-ID + Client-Secret (EU Data Act,
   // Privatnutzer). Kein OAuth-Login, kein Refresh-Token nötig.
-  const j = await httpsJson(
+  const antwort = await httpsJson(
     "POST",
     `${API}/auth/personal-token`,
     { "Content-Type": "application/json", Brand: cfg.brand },
     JSON.stringify({ clientId: cfg.clientId, clientSecret: cfg.clientSecret }),
   );
 
-  const token = j?.data?.accessToken;
+  const token = antwort?.data?.accessToken;
   if (!token) throw new Error("Kein accessToken erhalten");
   // Zur Sicherheit konservativ 50 min cachen (die genaue Gültigkeit variiert).
   tokenCache.set(cfgKey, { token, exp: Date.now() + 50 * 60 * 1000 });
@@ -106,8 +106,11 @@ async function ermittleVin(cfgKey: string, cfg: PleosConfig, token: string): Pro
   if (cfg.vin) return cfg.vin;
   const cached = vinCache.get(cfgKey);
   if (cached) return cached;
-  const j = await httpsJson("GET", `${API}/vehicles/consent`, { Authorization: `Bearer ${token}`, Brand: cfg.brand });
-  const liste = j?.data ?? j?.vehicles ?? [];
+  const antwort = await httpsJson("GET", `${API}/vehicles/consent`, {
+    Authorization: `Bearer ${token}`,
+    Brand: cfg.brand,
+  });
+  const liste = antwort?.data ?? antwort?.vehicles ?? [];
   const arr = Array.isArray(liste) ? liste : Array.isArray(liste?.vehicles) ? liste.vehicles : [];
   const vin = arr[0]?.vin ?? arr[0]?.vehicleId ?? null;
   if (vin) vinCache.set(cfgKey, vin);
@@ -127,7 +130,7 @@ export async function readPleosData(cfg: PleosConfig): Promise<PleosData> {
   const cfgKey = cfg.clientId;
   try {
     const token = await getAccessToken(cfgKey, cfg);
-    const h = { Authorization: `Bearer ${token}`, Brand: cfg.brand };
+    const kopfzeilen = { Authorization: `Bearer ${token}`, Brand: cfg.brand };
     // VIN: entweder konfiguriert oder automatisch über /vehicles/consent ermittelt.
     const vin = await ermittleVin(cfgKey, cfg, token);
     if (!vin) return { ok: false, error: "Kein Fahrzeug gefunden (consent)" };
@@ -136,7 +139,7 @@ export async function readPleosData(cfg: PleosConfig): Promise<PleosData> {
 
     // Standort: data.location.{latitude,longitude}
     try {
-      const j = await httpsJson("GET", `${API}/vehicles/${vin}/locations`, h);
+      const j = await httpsJson("GET", `${API}/vehicles/${vin}/locations`, kopfzeilen);
       const d = j?.data ?? j;
       raw.location = d;
       const loc = d?.location ?? d;
@@ -148,30 +151,32 @@ export async function readPleosData(cfg: PleosConfig): Promise<PleosData> {
 
     // Batterie: data.charge.{stateOfCharge,plugin,charging,status,targetStateOfCharge.standard,remainTime}
     try {
-      const j = await httpsJson("GET", `${API}/vehicles/${vin}/batteries`, h);
-      const d = j?.data ?? j;
-      raw.battery = d;
-      const c = d?.charge ?? d;
-      out.soc = num(c?.stateOfCharge);
-      out.limitSoc = num(c?.targetStateOfCharge?.standard ?? c?.targetStateOfCharge);
-      out.timeToFullMin = num(c?.remainTime);
-      out.charging = c?.charging === true || /^(charging|true)$/i.test(String(c?.status ?? ""));
-      out.pluggedIn = c?.plugin != null ? !/disconnect|unplug|false/i.test(String(c.plugin)) : out.charging;
+      const antwort = await httpsJson("GET", `${API}/vehicles/${vin}/batteries`, kopfzeilen);
+      const daten = antwort?.data ?? antwort;
+      raw.battery = daten;
+      const laden = daten?.charge ?? daten;
+      out.soc = num(laden?.stateOfCharge);
+      out.limitSoc = num(laden?.targetStateOfCharge?.standard ?? laden?.targetStateOfCharge);
+      out.timeToFullMin = num(laden?.remainTime);
+      out.charging = laden?.charging === true || /^(charging|true)$/i.test(String(laden?.status ?? ""));
+      out.pluggedIn = laden?.plugin != null ? !/disconnect|unplug|false/i.test(String(laden.plugin)) : out.charging;
     } catch {
       /* optional */
     }
 
     // Reichweite: data.distanceToEmpties[] – EV-Eintrag bevorzugen.
     try {
-      const j = await httpsJson("GET", `${API}/vehicles/${vin}/powertrains`, h);
-      const d = j?.data ?? j;
-      raw.powertrain = d;
-      const dtes = Array.isArray(d?.distanceToEmpties) ? d.distanceToEmpties : [];
-      const ev = dtes.find((x: any) => /ev/i.test(String(x?.type))) ?? dtes[0];
-      out.rangeKm = num(ev?.value);
+      const antwort = await httpsJson("GET", `${API}/vehicles/${vin}/powertrains`, kopfzeilen);
+      const daten = antwort?.data ?? antwort;
+      raw.powertrain = daten;
+      const dtes = Array.isArray(daten?.distanceToEmpties) ? daten.distanceToEmpties : [];
+      const elektrisch = dtes.find((x: any) => /ev/i.test(String(x?.type))) ?? dtes[0];
+      out.rangeKm = num(elektrisch?.value);
       // 12-V/Haupt-Batterie-Ratio als Fallback für SoC, falls oben leer.
       if (out.soc == null) {
-        const main = (Array.isArray(d?.batteries) ? d.batteries : []).find((b: any) => /main/i.test(String(b?.type)));
+        const main = (Array.isArray(daten?.batteries) ? daten.batteries : []).find((b: any) =>
+          /main/i.test(String(b?.type)),
+        );
         out.soc = num(main?.remainRatio);
       }
     } catch {
@@ -180,22 +185,22 @@ export async function readPleosData(cfg: PleosConfig): Promise<PleosData> {
 
     // Vehicle Status: data.{doors[],trunk,climateControl.{status,temperature.value}}
     try {
-      const j = await httpsJson("GET", `${API}/vehicles/${vin}/status`, h);
-      const d = j?.data ?? j;
-      raw.status = d;
+      const antwort = await httpsJson("GET", `${API}/vehicles/${vin}/status`, kopfzeilen);
+      const daten = antwort?.data ?? antwort;
+      raw.status = daten;
       // Türen: alle Einträge "locked" -> verriegelt; irgendein "open" -> offen.
-      const doors = Array.isArray(d?.doors)
-        ? d.doors.flatMap((p: any) => [p?.left, p?.right]).filter((v: any) => typeof v === "string")
+      const doors = Array.isArray(daten?.doors)
+        ? daten.doors.flatMap((p: any) => [p?.left, p?.right]).filter((v: any) => typeof v === "string")
         : [];
       if (doors.length) {
         out.doorsLocked = doors.every((s: string) => /lock/i.test(s));
         out.anyDoorOpen = doors.some((s: string) => /open/i.test(s));
       }
-      if (d?.trunk != null) out.trunkOpen = /open/i.test(String(d.trunk));
-      const cc = d?.climateControl;
-      if (cc) {
-        out.climateOn = /^(on|run|true)$/i.test(String(cc.status ?? cc.mode ?? ""));
-        out.innenTemp = num(cc.temperature?.value);
+      if (daten?.trunk != null) out.trunkOpen = /open/i.test(String(daten.trunk));
+      const klima = daten?.climateControl;
+      if (klima) {
+        out.climateOn = /^(on|run|true)$/i.test(String(klima.status ?? klima.mode ?? ""));
+        out.innenTemp = num(klima.temperature?.value);
       }
     } catch {
       /* optional */
@@ -208,29 +213,29 @@ export async function readPleosData(cfg: PleosConfig): Promise<PleosData> {
       const heute = new Date();
       const vor7 = new Date(heute.getTime() - 7 * 24 * 3600 * 1000);
       const ymd = (dd: Date) => `${dd.getFullYear()}${pad(dd.getMonth() + 1)}${pad(dd.getDate())}`;
-      const j = await httpsJson(
+      const antwort = await httpsJson(
         "GET",
         `${API}/vehicles/${vin}/driving/data?startDate=${ymd(vor7)}&endDate=${ymd(heute)}&zoneId=UTC`,
-        h,
+        kopfzeilen,
       );
 
-      const d = j?.data ?? j;
-      raw.driving = d;
+      const daten = antwort?.data ?? antwort;
+      raw.driving = daten;
       // Antwort enthält je Trip ein odometer.value-ARRAY (Kilometerstand je
       // Sekunde). Alle Zahlenwerte einsammeln (auch aus Arrays) und den größten
       // als aktuellen Kilometerstand nehmen.
       const kandidaten: number[] = [];
-      const sammleOdo = (o: any) => {
-        if (o == null) return;
-        if (Array.isArray(o)) {
-          o.forEach(sammleOdo);
+      const sammleOdo = (objekt: any) => {
+        if (objekt == null) return;
+        if (Array.isArray(objekt)) {
+          objekt.forEach(sammleOdo);
           return;
         }
 
-        if (typeof o === "object") {
-          for (const k of Object.keys(o)) {
-            if (/mileage|odometer|cumulative|totalDistance|accumulated/i.test(k)) {
-              const feld = o[k];
+        if (typeof objekt === "object") {
+          for (const name of Object.keys(objekt)) {
+            if (/mileage|odometer|cumulative|totalDistance|accumulated/i.test(name)) {
+              const feld = objekt[name];
               const vals = Array.isArray(feld)
                 ? feld
                 : feld && typeof feld === "object" && Array.isArray(feld.value)
@@ -242,13 +247,13 @@ export async function readPleosData(cfg: PleosConfig): Promise<PleosData> {
                 if (n != null) kandidaten.push(n);
               }
             } else {
-              sammleOdo(o[k]);
+              sammleOdo(objekt[name]);
             }
           }
         }
       };
 
-      sammleOdo(d);
+      sammleOdo(daten);
       if (kandidaten.length) out.odometerKm = Math.round(Math.max(...kandidaten) * 10) / 10;
     } catch {
       /* optional */

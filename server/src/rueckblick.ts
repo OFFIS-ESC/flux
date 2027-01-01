@@ -93,24 +93,24 @@ export function berechneRueckblick(
   let besterAutarkieTag: { datum: string; autarkie: number } | undefined;
   const monatsErzeugung = new Map<number, number>();
 
-  for (const h of tage) {
-    const erz = tagErzeugung(h);
+  for (const eintrag of tage) {
+    const erz = tagErzeugung(eintrag);
     erzeugung += erz;
-    verbrauch += h.verbrauch ?? 0;
-    netzbezug += h.netzbezug ?? 0;
-    eingespeist += h.eingespeist ?? 0;
-    pvDirekt += h.pvDirekt ?? 0;
-    speicher += h.speicher ?? 0;
-    sharing42c += (h.eingespeist42cPv ?? 0) + (h.eingespeist42cSpeicher ?? 0);
-    if (!ertragreichsterTag || erz > ertragreichsterTag.kwh) ertragreichsterTag = { datum: h.date, kwh: erz };
-    if (!verbrauchsreichsterTag || (h.verbrauch ?? 0) > verbrauchsreichsterTag.kwh) {
-      verbrauchsreichsterTag = { datum: h.date, kwh: h.verbrauch ?? 0 };
+    verbrauch += eintrag.verbrauch ?? 0;
+    netzbezug += eintrag.netzbezug ?? 0;
+    eingespeist += eintrag.eingespeist ?? 0;
+    pvDirekt += eintrag.pvDirekt ?? 0;
+    speicher += eintrag.speicher ?? 0;
+    sharing42c += (eintrag.eingespeist42cPv ?? 0) + (eintrag.eingespeist42cSpeicher ?? 0);
+    if (!ertragreichsterTag || erz > ertragreichsterTag.kwh) ertragreichsterTag = { datum: eintrag.date, kwh: erz };
+    if (!verbrauchsreichsterTag || (eintrag.verbrauch ?? 0) > verbrauchsreichsterTag.kwh) {
+      verbrauchsreichsterTag = { datum: eintrag.date, kwh: eintrag.verbrauch ?? 0 };
     }
-    if ((h.verbrauch ?? 0) > 1 && (!besterAutarkieTag || (h.autarkie ?? 0) > besterAutarkieTag.autarkie)) {
-      besterAutarkieTag = { datum: h.date, autarkie: h.autarkie ?? 0 };
+    if ((eintrag.verbrauch ?? 0) > 1 && (!besterAutarkieTag || (eintrag.autarkie ?? 0) > besterAutarkieTag.autarkie)) {
+      besterAutarkieTag = { datum: eintrag.date, autarkie: eintrag.autarkie ?? 0 };
     }
-    const m = new Date(h.date + "T12:00:00").getMonth();
-    monatsErzeugung.set(m, (monatsErzeugung.get(m) ?? 0) + erz);
+    const monat = new Date(eintrag.date + "T12:00:00").getMonth();
+    monatsErzeugung.set(monat, (monatsErzeugung.get(monat) ?? 0) + erz);
   }
 
   const eigenverbrauch = pvDirekt + speicher;

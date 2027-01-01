@@ -62,33 +62,35 @@ function speichereWaermepumpe(result: SourceReadResult, src: SourceConfig) {
   let modusRoh: number | string | undefined;
   let wwBetrieb: boolean | undefined; // meldet die Wärmepumpe Warmwasser als eigenen Zustand
   let dreiWegeDhw: boolean | undefined; // true = Ventil auf Warmwasser
-  for (const d of result.display) {
+  for (const anzeige of result.display) {
     // Leistung und Zählerstände stehen schon in eigenen Reihen.
     if (
       istSystem(src.connection) &&
-      (src.fields ?? []).some((f) => f.label === d.label && ["power", "energyTotal", "heatTotal"].includes(f.metric))
+      (src.fields ?? []).some(
+        (f) => f.label === anzeige.label && ["power", "energyTotal", "heatTotal"].includes(f.metric),
+      )
     ) {
       continue;
     }
 
-    const reihe = reihenName(d);
-    if (typeof d.value === "number") {
-      series[reihe] = d.value;
-    } else if (typeof d.value === "boolean") {
-      series[reihe] = d.value ? 1 : 0;
+    const reihe = reihenName(anzeige);
+    if (typeof anzeige.value === "number") {
+      series[reihe] = anzeige.value;
+    } else if (typeof anzeige.value === "boolean") {
+      series[reihe] = anzeige.value ? 1 : 0;
     }
 
-    if (d.zweck === "betriebsmodus") modusRoh = d.value as any;
-    if (d.zweck === "dreiwege") {
+    if (anzeige.zweck === "betriebsmodus") modusRoh = anzeige.value as any;
+    if (anzeige.zweck === "dreiwege") {
       dreiWegeDhw =
-        typeof d.value === "number"
-          ? d.value >= 0.5
-          : typeof d.value === "boolean"
-            ? d.value
-            : /dhw|wasser|tank|1/i.test(String(d.value));
+        typeof anzeige.value === "number"
+          ? anzeige.value >= 0.5
+          : typeof anzeige.value === "boolean"
+            ? anzeige.value
+            : /dhw|wasser|tank|1/i.test(String(anzeige.value));
     }
 
-    if (d.zweck === "wwBetrieb") wwBetrieb = d.value === true || d.value === 1;
+    if (anzeige.zweck === "wwBetrieb") wwBetrieb = anzeige.value === true || anzeige.value === 1;
   }
 
   if (modusRoh !== undefined) {
@@ -98,25 +100,25 @@ function speichereWaermepumpe(result: SourceReadResult, src: SourceConfig) {
       // Numerischer HeishaMon-Wert Operating_Mode_State (TOP4):
       // 0=Heat, 1=Cool, 2=Auto(Heat), 3=DHW, 4=Heat+DHW, 5=Cool+DHW,
       // 6=Auto+DHW, 7=Auto(Cool), 8=Auto(Cool)+DHW.
-      const n = Number(modusRoh);
-      const kombiDhw = n === 4 || n === 6 || n === 8; // Heiz/Kühl + DHW gemischt
-      if (n === 3) {
+      const zahl = Number(modusRoh);
+      const kombiDhw = zahl === 4 || zahl === 6 || zahl === 8; // Heiz/Kühl + DHW gemischt
+      if (zahl === 3) {
         code = 2; // reines Warmwasser
       } else if (kombiDhw) {
-        code = dreiWegeDhw ? 2 : n === 8 ? 3 : 1; // Ventil entscheidet; Default Heizen (bzw. Kühlen bei 8)
-      } else if (n === 1 || n === 7) {
+        code = dreiWegeDhw ? 2 : zahl === 8 ? 3 : 1; // Ventil entscheidet; Default Heizen (bzw. Kühlen bei 8)
+      } else if (zahl === 1 || zahl === 7) {
         code = 3; // Kühlen
       } else {
         code = 1; // 0,2 = Heizen
       }
     } else {
       // Textueller Betriebsmodus (REST-Quellen).
-      const t = String(modusRoh).toLowerCase();
-      if (/dhw|warmwasser|wasser/.test(t)) {
+      const text = String(modusRoh).toLowerCase();
+      if (/dhw|warmwasser|wasser/.test(text)) {
         code = 2;
-      } else if (/cool|kühl|kuehl/.test(t)) {
+      } else if (/cool|kühl|kuehl/.test(text)) {
         code = 3;
-      } else if (/heat|heiz/.test(t)) {
+      } else if (/heat|heiz/.test(text)) {
         code = 1;
       }
     }
@@ -240,18 +242,18 @@ async function pollSource(id: string): Promise<void> {
     // Datenpunkt-IDs aus getAllHubSubDevices; als Label wird die ID gespeichert,
     // die Anzeige erfolgt über die Geräteliste. Boolesche Werte als 0/1.
     if (src.role === "ccuHub" && src.ortOffen) {
-      const l = getAllHubSubDevices().filter(
+      const unterGeraete = getAllHubSubDevices().filter(
         (d) => d.sourceId === src.id && (d.kind === "temperature" || d.kind === "humidity"),
       );
 
-      if (l.length) {
-        src.sensorOrt = Object.fromEntries(l.map((d) => [d.id, ortVorschlag(d)]));
+      if (unterGeraete.length) {
+        src.sensorOrt = Object.fromEntries(unterGeraete.map((d) => [d.id, ortVorschlag(d)]));
         delete src.ortOffen;
         db.saveSources(sources);
         db.addLog(
           db.LOG_LEVELS.info,
           "poller",
-          `„${src.label}“: ${l.length} Fühler einmalig als innen oder außen eingetragen, zu prüfen bei der Quelle`,
+          `„${src.label}“: ${unterGeraete.length} Fühler einmalig als innen oder außen eingetragen, zu prüfen bei der Quelle`,
         );
       }
     }
@@ -281,16 +283,16 @@ async function pollSource(id: string): Promise<void> {
     }
 
     if (src.role === "brennstoff") {
-      const z = brennstoffZaehler([src])[0];
+      const zaehler = brennstoffZaehler([src])[0];
       const wert = hauptwert(src, result.display);
       // Meldet der Zähler oder der Kessel einen Zustand „Warmwasser“, gehört der Verbrauch dorthin.
       const ww = machtWarmwasser(result.display, lastRead[src.bsErzeuger ?? ""]?.display);
-      if (z?.messung === "leistung") {
-        if (wert) verarbeiteBrenner(z, wert.value, wert.unit, ww, Date.now(), brennerZustand(result.display));
-      } else if (z && wert) {
+      if (zaehler?.messung === "leistung") {
+        if (wert) verarbeiteBrenner(zaehler, wert.value, wert.unit, ww, Date.now(), brennerZustand(result.display));
+      } else if (zaehler && wert) {
         verarbeiteBrennstoff(
-          z,
-          z.messung === "zaehler" ? fortlaufend(src, "stand", Number(wert.value), false) : Number(wert.value),
+          zaehler,
+          zaehler.messung === "zaehler" ? fortlaufend(src, "stand", Number(wert.value), false) : Number(wert.value),
           ww,
         );
       }
@@ -311,9 +313,9 @@ async function pollSource(id: string): Promise<void> {
 
     checkDrosselung();
     recomputeDay();
-  } catch (e: any) {
-    const msg = e?.message ?? String(e);
-    if (e?.code === "ERR_SQLITE_ERROR") datenbankFehler(msg); // Gerät hat geantwortet, nur das Speichern scheitert
+  } catch (fehler: any) {
+    const msg = fehler?.message ?? String(fehler);
+    if (fehler?.code === "ERR_SQLITE_ERROR") datenbankFehler(msg); // Gerät hat geantwortet, nur das Speichern scheitert
     // Sonderfall: Die Quelle bezieht ihre Leistung von einem verlinkten
     // schaltbaren Messer (powerSourceId), und dieser ist gerade AUS. Dann ist das
     // Gerät bewusst stromlos und ein fehlgeschlagener Abruf ist NORMAL – nicht als
@@ -351,15 +353,15 @@ async function pollSource(id: string): Promise<void> {
     const istUnreachable = /\b(EHOSTDOWN|EHOSTUNREACH|ENETUNREACH|ENETDOWN|ENOTFOUND|EAI_AGAIN)\b/i.test(msg);
     if (istUnreachable) markUnreachable(id);
     if (istRauschen) {
-      const st = ensureStatus(id);
-      if (!st.offlineLogged) {
+      const status = ensureStatus(id);
+      if (!status.offlineLogged) {
         db.addLog(
           db.LOG_LEVELS.debug,
           "poll",
           `${id}: nicht erreichbar (${msg}) – weitere Meldungen bis zur Wiedererreichbarkeit unterdrückt.`,
         );
 
-        st.offlineLogged = true;
+        status.offlineLogged = true;
       }
     } else {
       // Dieselbe Meldung nur einmal, sonst verdrängt eine falsch eingestellte Quelle alles andere.
@@ -504,18 +506,18 @@ export function startPoller(): void {
         // zum selben Wechselrichter und werden nur untereinander verglichen. Aus der
         // Abfrage-URL wird der Host extrahiert; bei MQTT das Topic-Präfix; sonst die
         // Quellen-ID (dann bildet der Strang eine eigene Gruppe).
-        const wrGruppe = (s: SourceConfig): string => {
+        const wrGruppe = (quelle: SourceConfig): string => {
           try {
-            if (s.url) {
-              const u = new URL(s.url.includes("://") ? s.url : `http://${s.url}`);
-              return u.hostname || s.id;
+            if (quelle.url) {
+              const u = new URL(quelle.url.includes("://") ? quelle.url : `http://${quelle.url}`);
+              return u.hostname || quelle.id;
             }
           } catch {
             /* URL nicht parsbar */
           }
 
-          if (s.mqttTopic) return s.mqttTopic.split("/")[0] || s.id;
-          return s.id;
+          if (quelle.mqttTopic) return quelle.mqttTopic.split("/")[0] || quelle.id;
+          return quelle.id;
         };
 
         const pvStraenge = sources

@@ -47,13 +47,13 @@ const BEFEHLE = [
 const min = (z: string) => Number(z.slice(0, 2)) * 60 + Number(z.slice(3, 5));
 const wochentag = () => (new Date().getDay() + 6) % 7;
 
-const tageText = (t: number[]) => {
-  const s = [...t].sort((a, b) => a - b).join("");
-  if (s === "0123456") return "täglich";
-  if (s === "01234") return "Mo bis Fr";
-  if (s === "56") return "Sa und So";
-  if (t.length === 0) return "kein Tag";
-  return [...t]
+const tageText = (tage: number[]) => {
+  const sortiert = [...tage].sort((a, b) => a - b).join("");
+  if (sortiert === "0123456") return "täglich";
+  if (sortiert === "01234") return "Mo bis Fr";
+  if (sortiert === "56") return "Sa und So";
+  if (tage.length === 0) return "kein Tag";
+  return [...tage]
     .sort((a, b) => a - b)
     .map((x) => TAGE[x])
     .join(", ");
@@ -71,31 +71,31 @@ const START: Record<string, number> = {
 // Zustand der Wärmepumpe über die Woche, wie ihn der Fahrplan vorgibt. Zwischen
 // zwei Schaltpunkten gilt der letzte weiter, auch über Mitternacht und Sonntag hinaus.
 function verlauf(plan: Schaltpunkt[]): Array<{ tag: number; von: number; bis: number; modus: number | null }> {
-  const e = plan
+  const ereignisse = plan
     .filter((p) => p.aktiv)
     .flatMap((p) => p.tage.map((t) => ({ t: t * 1440 + min(p.zeit), a: p.aktionen })))
     .sort((a, b) => a.t - b.t);
-  const st: { an?: boolean; modus: number | null } = { modus: null };
+  const zustand: { an?: boolean; modus: number | null } = { modus: null };
   const wende = (a: Aktion[]) => {
     for (const x of a) {
-      if (x.set === "SetHeatpump") st.an = Number(x.value) === 1;
-      if (x.set === "SetOperationMode") st.modus = Number(x.value);
+      if (x.set === "SetHeatpump") zustand.an = Number(x.value) === 1;
+      if (x.set === "SetOperationMode") zustand.modus = Number(x.value);
     }
   };
 
-  e.forEach((x) => wende(x.a)); // Stand am Wochenende = Ausgangslage für Montag
+  ereignisse.forEach((x) => wende(x.a)); // Stand am Wochenende = Ausgangslage für Montag
   const out: Array<{ tag: number; von: number; bis: number; modus: number | null }> = [];
   const zeichne = (von: number, bis: number) => {
-    if (!st.an) return;
+    if (!zustand.an) return;
     for (let t = von; t < bis;) {
       const ende = Math.min(bis, (Math.floor(t / 1440) + 1) * 1440);
-      out.push({ tag: Math.floor(t / 1440), von: t % 1440, bis: ende % 1440 || 1440, modus: st.modus });
+      out.push({ tag: Math.floor(t / 1440), von: t % 1440, bis: ende % 1440 || 1440, modus: zustand.modus });
       t = ende;
     }
   };
 
   let pos = 0;
-  for (const x of e) {
+  for (const x of ereignisse) {
     zeichne(pos, x.t);
     wende(x.a);
     pos = x.t;
@@ -112,34 +112,34 @@ const farbe = (m: number | null) => {
 };
 
 function Woche({ plan }: { plan: Schaltpunkt[] }) {
-  const s = verlauf(plan);
+  const abschnitte = verlauf(plan);
   const heute = wochentag();
-  const d = new Date();
-  const jetzt = d.getHours() * 60 + d.getMinutes();
-  const modi = new Set(s.map((x) => x.modus));
+  const datum = new Date();
+  const jetzt = datum.getHours() * 60 + datum.getMinutes();
+  const modi = new Set(abschnitte.map((x) => x.modus));
   const hat = (...m: number[]) => m.some((x) => modi.has(x));
-  if (s.length === 0) return null;
+  if (abschnitte.length === 0) return null;
   return (
     <>
       <div
         className="wp-woche"
         role="img"
-        aria-label={`Laufzeiten nach Fahrplan: ${s.map((x) => `${TAGE[x.tag]} ${uhr(x.von)} bis ${uhr(x.bis)} ${x.modus != null ? wertText("SetOperationMode", x.modus) : "ein"}`).join(", ")}`}
+        aria-label={`Laufzeiten nach Fahrplan: ${abschnitte.map((x) => `${TAGE[x.tag]} ${uhr(x.von)} bis ${uhr(x.bis)} ${x.modus != null ? wertText("SetOperationMode", x.modus) : "ein"}`).join(", ")}`}
       >
-        {TAGE.map((t, i) => (
-          <Fragment key={t}>
-            <span className={i === heute ? "heute" : ""}>{t}</span>
+        {TAGE.map((tagname, i) => (
+          <Fragment key={tagname}>
+            <span className={i === heute ? "heute" : ""}>{tagname}</span>
             <div className={`wp-woche-spur${i === heute ? " heute" : ""}`}>
-              {s
+              {abschnitte
                 .filter((x) => x.tag === i)
-                .map((x, j) => (
+                .map((abschnitt, nummer) => (
                   <span
-                    key={j}
-                    title={`${uhr(x.von)} bis ${uhr(x.bis)}: ${x.modus != null ? wertText("SetOperationMode", x.modus) : "ein"}`}
+                    key={nummer}
+                    title={`${uhr(abschnitt.von)} bis ${uhr(abschnitt.bis)}: ${abschnitt.modus != null ? wertText("SetOperationMode", abschnitt.modus) : "ein"}`}
                     style={{
-                      left: `${x.von / 14.4}%`,
-                      width: `${(x.bis - x.von) / 14.4}%`,
-                      background: farbe(x.modus),
+                      left: `${abschnitt.von / 14.4}%`,
+                      width: `${(abschnitt.bis - abschnitt.von) / 14.4}%`,
+                      background: farbe(abschnitt.modus),
                     }}
                   />
                 ))}
@@ -178,10 +178,10 @@ const uhr = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "
 // Wechselt der Plan aus einer Betriebsart mit Warmwasser am selben Tag zurück auf
 // reines Heizen oder Kühlen, kann der Kompressor dabei abschalten und takten.
 function taktRisiko(plan: Schaltpunkt[]): boolean {
-  return ALLE.some((t) => {
+  return ALLE.some((tagnummer) => {
     let ww = false;
     return plan
-      .filter((e) => e.aktiv && e.tage.includes(t))
+      .filter((e) => e.aktiv && e.tage.includes(tagnummer))
       .sort((a, b) => a.zeit.localeCompare(b.zeit))
       .some((e) => {
         const m = e.aktionen.find((a) => a.set === "SetOperationMode");
@@ -244,27 +244,29 @@ export function WpFahrplanPage() {
 
   const schreibe = async (neu: Schaltpunkt[], text: string) => {
     setBusy(true);
-    const r = await sende("api/heishamon/schedule", { schedule: neu });
-    if (r.ok) {
+    const ergebnis = await sende("api/heishamon/schedule", { schedule: neu });
+    if (ergebnis.ok) {
       await laden();
       setEntwurf(null);
       setOffen(null);
     }
 
-    setMeldung(r.ok ? { ok: true, text } : { ok: false, text: `Nicht gespeichert: ${r.error}` });
+    setMeldung(ergebnis.ok ? { ok: true, text } : { ok: false, text: `Nicht gespeichert: ${ergebnis.error}` });
     setBusy(false);
-    return r.ok === true;
+    return ergebnis.ok === true;
   };
 
   const speichern = () => {
-    const f = plan.find((p) => p.tage.length === 0 || p.aktionen.length === 0 || !/^\d{2}:\d{2}$/.test(p.zeit));
-    if (f) {
-      setOffen(plan.indexOf(f));
+    const schaltpunkt = plan.find(
+      (p) => p.tage.length === 0 || p.aktionen.length === 0 || !/^\d{2}:\d{2}$/.test(p.zeit),
+    );
+    if (schaltpunkt) {
+      setOffen(plan.indexOf(schaltpunkt));
       setMeldung({
         ok: false,
         text:
-          f.tage.length === 0
-            ? `Beim Schaltpunkt um ${f.zeit} Uhr fehlt ein Wochentag.`
+          schaltpunkt.tage.length === 0
+            ? `Beim Schaltpunkt um ${schaltpunkt.zeit} Uhr fehlt ein Wochentag.`
             : "Einem Schaltpunkt fehlt die Uhrzeit oder eine Aktion.",
       });
 
@@ -276,17 +278,17 @@ export function WpFahrplanPage() {
 
   const schalte = async (on: boolean) => {
     setBusy(true);
-    const r = await sende("api/heishamon/schedule/active", { on });
-    if (r.ok) setAktiv(on);
+    const ergebnis = await sende("api/heishamon/schedule/active", { on });
+    if (ergebnis.ok) setAktiv(on);
     setMeldung(
-      r.ok
+      ergebnis.ok
         ? {
             ok: true,
             text: on
               ? "Fahrplan eingeschaltet. FLUX stellt jetzt den Zustand her, der laut Plan gerade gilt."
               : "Fahrplan ausgeschaltet. Die Wärmepumpe bleibt im jetzigen Zustand.",
           }
-        : { ok: false, text: `Nicht umgeschaltet: ${r.error}` },
+        : { ok: false, text: `Nicht umgeschaltet: ${ergebnis.error}` },
     );
 
     setBusy(false);
@@ -311,13 +313,13 @@ export function WpFahrplanPage() {
       setMeldung({ ok: false, text: "Der Fahrplan konnte nicht geladen werden." });
       return;
     }
-    const wd = (new Date(`${datum}T12:00:00`).getDay() + 6) % 7;
+    const wochentag = (new Date(`${datum}T12:00:00`).getDay() + 6) % 7;
     const zeit = (h: number) => {
       const m = Math.min(1439, Math.round(h * 60));
       return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
     };
     const punkt = (h: number, aktionen: Aktion[]): Schaltpunkt => ({
-      tage: [wd],
+      tage: [wochentag],
       zeit: zeit(h),
       aktionen,
       aktiv: true,
@@ -327,20 +329,24 @@ export function WpFahrplanPage() {
     const ww = Math.max(letzter.startH, letzter.endH - wwDauerH);
     const neu = [
       ...jetzt.flatMap((e) =>
-        !e.tage.includes(wd) ? [e] : e.tage.length === 1 ? [] : [{ ...e, tage: e.tage.filter((t) => t !== wd) }],
+        !e.tage.includes(wochentag)
+          ? [e]
+          : e.tage.length === 1
+            ? []
+            : [{ ...e, tage: e.tage.filter((t) => t !== wochentag) }],
       ),
-      ...bloecke.flatMap((b) => [
-        punkt(b.startH, [
+      ...bloecke.flatMap((block) => [
+        punkt(block.startH, [
           { set: "SetHeatpump", value: 1 },
           { set: "SetOperationMode", value: 0 },
         ]),
-        ...(b === letzter
+        ...(block === letzter
           ? [
               punkt(ww, [{ set: "SetOperationMode", value: 4 }]),
-              punkt(Math.min(b.endH, ww + ueberlappMin / 60), [{ set: "SetOperationMode", value: 3 }]),
+              punkt(Math.min(block.endH, ww + ueberlappMin / 60), [{ set: "SetOperationMode", value: 3 }]),
             ]
           : []),
-        punkt(b.endH, [{ set: "SetHeatpump", value: 0 }]),
+        punkt(block.endH, [{ set: "SetHeatpump", value: 0 }]),
       ]),
     ];
 
@@ -427,29 +433,29 @@ export function WpFahrplanPage() {
             )}
             <Sperre ab="verwalten">
               <div style={{ marginTop: 6 }}>
-                {sortiert.map(({ e, i }) => {
+                {sortiert.map(({ e: schaltpunkt, i }) => {
                   const auf = offen === i;
-                  const giltHeute = e.aktiv && e.tage.includes(heute);
+                  const giltHeute = schaltpunkt.aktiv && schaltpunkt.tage.includes(heute);
                   return (
                     <Fragment key={i}>
                       <div className={`wp-punkt${giltHeute ? " heute" : ""}`}>
                         <button
                           type="button"
-                          className={`ui-zeile${e.aktiv ? "" : " ruht"}`}
+                          className={`ui-zeile${schaltpunkt.aktiv ? "" : " ruht"}`}
                           aria-expanded={auf}
                           onClick={() => setOffen(auf ? null : i)}
                         >
-                          <span className="wp-punkt-zeit">{e.zeit}</span>
-                          <span className="wp-punkt-tage">{tageText(e.tage)}</span>
+                          <span className="wp-punkt-zeit">{schaltpunkt.zeit}</span>
+                          <span className="wp-punkt-tage">{tageText(schaltpunkt.tage)}</span>
                           <span className="ui-zeile-name">
-                            {e.aktionen.map(aktionText).join(", ") || "keine Aktion"}
-                            {!e.aktiv && <span className="ui-neben"> (pausiert)</span>}
+                            {schaltpunkt.aktionen.map(aktionText).join(", ") || "keine Aktion"}
+                            {!schaltpunkt.aktiv && <span className="ui-neben"> (pausiert)</span>}
                           </span>
                         </button>
                         <button
                           type="button"
                           className="ui-iconbtn"
-                          aria-label={`Schaltpunkt ${tageText(e.tage)} ${e.zeit} löschen`}
+                          aria-label={`Schaltpunkt ${tageText(schaltpunkt.tage)} ${schaltpunkt.zeit} löschen`}
                           title="Löschen"
                           onClick={() => {
                             setEntwurf(plan.filter((_, k) => k !== i));
@@ -466,7 +472,7 @@ export function WpFahrplanPage() {
                               type="time"
                               className="ui-eingabe"
                               aria-label="Uhrzeit"
-                              value={e.zeit}
+                              value={schaltpunkt.zeit}
                               onChange={(ev) => ev.target.value && aendere(i, { zeit: ev.target.value })}
                             />
                             <Umschalter
@@ -475,7 +481,7 @@ export function WpFahrplanPage() {
                                 { v: 1, l: "Aktiv" },
                                 { v: 0, l: "Pausiert" },
                               ]}
-                              wert={e.aktiv ? 1 : 0}
+                              wert={schaltpunkt.aktiv ? 1 : 0}
                               onChange={(v) => aendere(i, { aktiv: v === 1 })}
                             />
                           </div>
@@ -485,21 +491,21 @@ export function WpFahrplanPage() {
                             aria-label="Wochentage"
                             style={{ margin: "8px 0" }}
                           >
-                            {TAGE.map((t, k) => (
+                            {TAGE.map((tagname, tagnummer) => (
                               <button
-                                key={t}
+                                key={tagname}
                                 type="button"
                                 style={{ padding: 0 }}
-                                aria-pressed={e.tage.includes(k)}
+                                aria-pressed={schaltpunkt.tage.includes(tagnummer)}
                                 onClick={() =>
                                   aendere(i, {
-                                    tage: e.tage.includes(k)
-                                      ? e.tage.filter((x) => x !== k)
-                                      : [...e.tage, k].sort((a, b) => a - b),
+                                    tage: schaltpunkt.tage.includes(tagnummer)
+                                      ? schaltpunkt.tage.filter((x) => x !== tagnummer)
+                                      : [...schaltpunkt.tage, tagnummer].sort((a, b) => a - b),
                                   })
                                 }
                               >
-                                {t}
+                                {tagname}
                               </button>
                             ))}
                           </div>
@@ -519,24 +525,24 @@ export function WpFahrplanPage() {
                             </button>
                           </div>
                           <div className="ui-zwischen">Dann einstellen</div>
-                          {e.aktionen.map((a, k) => {
-                            const c = cmd(a.set);
+                          {schaltpunkt.aktionen.map((eintrag, nummer) => {
+                            const heishaBefehl = cmd(eintrag.set);
                             return (
                               <div
-                                key={k}
-                                style={{ borderTop: k ? "1px solid var(--c-linie)" : undefined, padding: "6px 0" }}
+                                key={nummer}
+                                style={{ borderTop: nummer ? "1px solid var(--c-linie)" : undefined, padding: "6px 0" }}
                               >
                                 <div className="ui-reihe" style={{ flexWrap: "nowrap" }}>
                                   <select
                                     className="ui-auswahl"
                                     style={{ flex: "1 1 auto", minWidth: 0 }}
                                     aria-label="Einstellung"
-                                    value={a.set}
+                                    value={eintrag.set}
                                     onChange={(ev) =>
-                                      aktion(i, k, { set: ev.target.value, value: START[ev.target.value] ?? 0 })
+                                      aktion(i, nummer, { set: ev.target.value, value: START[ev.target.value] ?? 0 })
                                     }
                                   >
-                                    {[...new Set([...BEFEHLE, a.set])].map((s) => (
+                                    {[...new Set([...BEFEHLE, eintrag.set])].map((s) => (
                                       <option key={s} value={s}>
                                         {cmd(s)
                                           ? s === "SetDHWTemp"
@@ -546,17 +552,19 @@ export function WpFahrplanPage() {
                                       </option>
                                     ))}
                                   </select>
-                                  {c?.enumValues && (
+                                  {heishaBefehl?.enumValues && (
                                     <select
                                       className="ui-auswahl"
                                       style={{ flex: "1 1 auto", minWidth: 0 }}
                                       aria-label="Wert"
-                                      value={Number(a.value)}
-                                      onChange={(ev) => aktion(i, k, { ...a, value: Number(ev.target.value) })}
+                                      value={Number(eintrag.value)}
+                                      onChange={(ev) =>
+                                        aktion(i, nummer, { ...eintrag, value: Number(ev.target.value) })
+                                      }
                                     >
-                                      {c.enumValues.map((v) => (
+                                      {heishaBefehl.enumValues.map((v) => (
                                         <option key={v} value={v}>
-                                          {wertText(a.set, v)}
+                                          {wertText(eintrag.set, v)}
                                         </option>
                                       ))}
                                     </select>
@@ -566,25 +574,25 @@ export function WpFahrplanPage() {
                                     className="ui-iconbtn"
                                     aria-label="Einstellung entfernen"
                                     title="Entfernen"
-                                    onClick={() => aktion(i, k, null)}
+                                    onClick={() => aktion(i, nummer, null)}
                                   >
                                     <Symbol name="schliessen" groesse={16} />
                                   </button>
                                 </div>
-                                {c && !c.enumValues && (
+                                {heishaBefehl && !heishaBefehl.enumValues && (
                                   <div className="ui-reihen">
                                     <Zahlwahl
                                       label="Wert"
                                       neben={
-                                        a.set === "SetZ1HeatRequestTemperature"
+                                        eintrag.set === "SetZ1HeatRequestTemperature"
                                           ? "-5 bis 5 verschiebt die Heizkurve, ab 20 feste Temperatur"
                                           : undefined
                                       }
-                                      einheit={EINHEITEN[a.set] ?? ""}
-                                      min={c.min ?? 0}
-                                      max={c.max ?? 100}
-                                      wert={Number(a.value)}
-                                      onChange={(v) => aktion(i, k, { ...a, value: v })}
+                                      einheit={EINHEITEN[eintrag.set] ?? ""}
+                                      min={heishaBefehl.min ?? 0}
+                                      max={heishaBefehl.max ?? 100}
+                                      wert={Number(eintrag.value)}
+                                      onChange={(v) => aktion(i, nummer, { ...eintrag, value: v })}
                                     />
                                   </div>
                                 )}
@@ -596,7 +604,7 @@ export function WpFahrplanPage() {
                             className="ui-btn"
                             style={{ marginTop: 6 }}
                             onClick={() =>
-                              aendere(i, { aktionen: [...e.aktionen, { set: "SetOperationMode", value: 4 }] })
+                              aendere(i, { aktionen: [...schaltpunkt.aktionen, { set: "SetOperationMode", value: 4 }] })
                             }
                           >
                             Weitere Einstellung
@@ -669,7 +677,7 @@ export function WpFahrplanPage() {
         </>
       )}
       <Weblinks roles="heatpump" titel="Weboberfläche der Wärmepumpe" />
-      <Meldung m={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

@@ -89,16 +89,16 @@ router.get("/api/heishamon/control", (_req, res) => {
     // Aktuelle Heizkurven-Ist-Werte (Zone 1 Heizen) + Kontext für den Editor.
     kurve: (() => {
       if (!wp || !heishaRawVorhanden(wp.id)) return null;
-      const v = (name: string) => getHeishaRawValue(wp.id, name);
+      const rohwert = (name: string) => getHeishaRawValue(wp.id, name);
       return {
-        targetHigh: v("Z1_Heat_Curve_Target_High_Temp"),
-        targetLow: v("Z1_Heat_Curve_Target_Low_Temp"),
-        outsideHigh: v("Z1_Heat_Curve_Outside_High_Temp"),
-        outsideLow: v("Z1_Heat_Curve_Outside_Low_Temp"),
-        aussenJetzt: v("Outside_Temp"),
-        vorlaufZiel: v("Main_Target_Temp"),
-        heatingMode: v("Heating_Mode"), // 0=Kurve, 1=Direkt
-        sensorModus: v("Z1_Sensor_Settings"), // 0=Wasser, 1/2=Thermostat, 3=Thermistor
+        targetHigh: rohwert("Z1_Heat_Curve_Target_High_Temp"),
+        targetLow: rohwert("Z1_Heat_Curve_Target_Low_Temp"),
+        outsideHigh: rohwert("Z1_Heat_Curve_Outside_High_Temp"),
+        outsideLow: rohwert("Z1_Heat_Curve_Outside_Low_Temp"),
+        aussenJetzt: rohwert("Outside_Temp"),
+        vorlaufZiel: rohwert("Main_Target_Temp"),
+        heatingMode: rohwert("Heating_Mode"), // 0=Kurve, 1=Direkt
+        sensorModus: rohwert("Z1_Sensor_Settings"), // 0=Wasser, 1/2=Thermostat, 3=Thermistor
       };
     })(),
   });
@@ -123,31 +123,33 @@ export function wertAusZuordnung(l: Anzeige[] | undefined, z: Zweck): number | n
 }
 
 router.get("/api/waermepumpe/flow", (req, res) => {
-  const g = wpOder(getSources(), req.query.geraet);
+  const quelle = wpOder(getSources(), req.query.geraet);
   const wp =
-    g && mitBild(g) ? g : (steuerWp(getSources()) ?? getSources().find((s) => mitBild(s) && s.enabled !== false));
+    quelle && mitBild(quelle)
+      ? quelle
+      : (steuerWp(getSources()) ?? getSources().find((s) => mitBild(s) && s.enabled !== false));
   if (!wp) return res.json({ ok: true, hatQuelle: false });
   const heisha = istHeishamon(wp);
   const anzeige = getLastRead(wp.id)?.display;
-  const v = (name: string) => {
+  const rohwert = (name: string) => {
     if (heisha) return getHeishaRawValue(wp.id, name);
     if (NAME_ZWECK.has(name)) return wertAusZuordnung(anzeige, NAME_ZWECK.get(name)!);
     return null;
   };
 
-  const vorlauf = v("Main_Outlet_Temp");
-  const ruecklauf = v("Main_Inlet_Temp");
+  const vorlauf = rohwert("Main_Outlet_Temp");
+  const ruecklauf = rohwert("Main_Inlet_Temp");
   // „Extra"-Block ist präziser, falls vorhanden; sonst Standardwert.
   const macht = heisha
     ? null
     : wwBetrieb(anzeige ?? [], wertAusZuordnung(anzeige, "heizleistung"), wertAusZuordnung(anzeige, "wwLeistung"));
-  const heizRoh = v("Heat_Power_Production_Extra") ?? v("Heat_Power_Production");
-  const wwRoh = v("DHW_Power_Production_Extra") ?? v("DHW_Power_Production");
+  const heizRoh = rohwert("Heat_Power_Production_Extra") ?? rohwert("Heat_Power_Production");
+  const wwRoh = rohwert("DHW_Power_Production_Extra") ?? rohwert("DHW_Power_Production");
   // Meldet das Gerät nur eine Wärmeleistung, gilt sie für den Weg, den es gerade bedient.
   const heizThermW = macht === true && wwRoh == null ? 0 : heizRoh;
-  const heizElektrW = v("Heat_Power_Consumption_Extra") ?? v("Heat_Power_Consumption");
+  const heizElektrW = rohwert("Heat_Power_Consumption_Extra") ?? rohwert("Heat_Power_Consumption");
   const wwThermW = macht === true && wwRoh == null ? heizRoh : wwRoh;
-  const wwElektrW = v("DHW_Power_Consumption_Extra") ?? v("DHW_Power_Consumption");
+  const wwElektrW = rohwert("DHW_Power_Consumption_Extra") ?? rohwert("DHW_Power_Consumption");
   // Elektrische Aufnahme: Die HeishaMon-Werte sind nur grobe Schätzungen der WP
   // (200-W-Raster). Ist der Quelle ein externes Messgerät zugeordnet
   // (powerSourceId, z. B. Shelly), gilt dessen Messwert für die Gesamtaufnahme.
@@ -171,17 +173,17 @@ router.get("/api/waermepumpe/flow", (req, res) => {
     }
   }
 
-  const aussen = v("Outside_Temp");
+  const aussen = rohwert("Outside_Temp");
 
   // Heizkreispumpen-Leistung aus dem Volumenstrom und der in der Quellenkonfig
   // hinterlegten Kennlinie (sonst Default-Kennlinie). Dieser Verbrauch ist Teil
   // der gemessenen elektrischen Aufnahme der WP (kein zusätzlicher Verbraucher).
-  const durchflussV = v("Pump_Flow");
+  const durchflussV = rohwert("Pump_Flow");
   const pumpeW = heisha ? Math.round(pumpeLeistungW(durchflussV ?? 0, (wp as any).wpPumpeKennlinie)) : null;
 
   // Kühlbetrieb aus Operating_Mode_State (1=Cool, 5=Cool+DHW, 7=Auto(Cool), 8=Auto(Cool)+DHW).
-  const modusRaw = v("Operating_Mode_State");
-  const hz = v("Compressor_Freq");
+  const modusRaw = rohwert("Operating_Mode_State");
+  const frequenz = rohwert("Compressor_Freq");
   const kuehlen = heisha
     ? modusRaw != null && [1, 5, 7, 8].includes(Math.round(modusRaw))
     : /cool|k(ü|ue)hl/i.test(String(mitZweck(anzeige, "betriebsmodus")?.value ?? ""));
@@ -248,7 +250,7 @@ router.get("/api/waermepumpe/flow", (req, res) => {
       ...wpBau(bestaetigt(), wp.id, {
         solar: !!von("solar"),
         heizstab: !!von("heizstab"),
-        tank: tank.da || !!von("heizstab") || !!von("solar") || v("DHW_Temp") != null,
+        tank: tank.da || !!von("heizstab") || !!von("solar") || rohwert("DHW_Temp") != null,
         kesselWw: kesselListe().some((x) => x.warmwasser),
       }),
       ...hausZusatz(),
@@ -266,43 +268,43 @@ router.get("/api/waermepumpe/flow", (req, res) => {
       aussen,
       vorlauf,
       ruecklauf,
-      vorlaufZiel: v("Main_Target_Temp"),
+      vorlaufZiel: rohwert("Main_Target_Temp"),
       spreizung: vorlauf != null && ruecklauf != null ? Math.round((vorlauf - ruecklauf) * 10) / 10 : null,
-      durchfluss: v("Pump_Flow"),
-      kompressorHz: hz,
+      durchfluss: rohwert("Pump_Flow"),
+      kompressorHz: frequenz,
       kompressorEinheit: heisha ? "Hz" : mitZweck(anzeige, "kompressor")?.unit || "Hz",
       soleEin: heisha ? null : wertAusZuordnung(anzeige, "soleEin"),
       soleAus: heisha ? null : wertAusZuordnung(anzeige, "soleAus"),
-      kompressorStrom: v("Compressor_Current"),
-      luefterRpm: v("Fan1_Motor_Speed"),
-      luefter2Rpm: v("Fan2_Motor_Speed"),
-      verdampferAus: v("Eva_Outlet_Temp"),
-      heissgas: v("Discharge_Temp"),
-      hexAustritt: v("Main_Hex_Outlet_Temp"), // Flüssigkeitsleitung nach WT
-      aussenrohr: v("Outside_Pipe_Temp"),
-      innenrohr: v("Inside_Pipe_Temp"),
-      bypass: v("Bypass_Outlet_Temp"),
-      economizer: v("Economizer_Outlet_Temp"),
-      defrostTemp: v("Defrost_Temp"),
-      ipm: v("Ipm_Temp"),
-      hochdruck: v("High_Pressure"),
-      niederdruck: v("Low_Pressure"),
+      kompressorStrom: rohwert("Compressor_Current"),
+      luefterRpm: rohwert("Fan1_Motor_Speed"),
+      luefter2Rpm: rohwert("Fan2_Motor_Speed"),
+      verdampferAus: rohwert("Eva_Outlet_Temp"),
+      heissgas: rohwert("Discharge_Temp"),
+      hexAustritt: rohwert("Main_Hex_Outlet_Temp"), // Flüssigkeitsleitung nach WT
+      aussenrohr: rohwert("Outside_Pipe_Temp"),
+      innenrohr: rohwert("Inside_Pipe_Temp"),
+      bypass: rohwert("Bypass_Outlet_Temp"),
+      economizer: rohwert("Economizer_Outlet_Temp"),
+      defrostTemp: rohwert("Defrost_Temp"),
+      ipm: rohwert("Ipm_Temp"),
+      hochdruck: rohwert("High_Pressure"),
+      niederdruck: rohwert("Low_Pressure"),
       heizThermW,
       heizElektrW,
       wwThermW,
       wwElektrW,
       elektrischW,
       elektrischQuelle,
-      wwIst: v("DHW_Temp"),
-      wwZiel: v("DHW_Target_Temp"),
-      pumpeDuty: v("Pump_Duty"),
-      wasserdruck: v("Water_Pressure"),
+      wwIst: rohwert("DHW_Temp"),
+      wwZiel: rohwert("DHW_Target_Temp"),
+      pumpeDuty: rohwert("Pump_Duty"),
+      wasserdruck: rohwert("Water_Pressure"),
       // 0=Heizen/Raum, >0=Warmwasser
-      dreiWege: heisha ? v("ThreeWay_Valve_State") : macht == null ? null : Number(macht),
-      kompressorAn: hz != null ? hz > 0 : !heisha && (elektrischW ?? 0) > 200,
-      abtauen: (v("Defrosting_State") ?? 0) > 0,
-      wpAn: heisha ? (v("Heatpump_State") ?? 0) > 0 : hz != null ? hz > 0 : (elektrischW ?? 0) > 200,
-      modus: v("Operating_Mode_State"),
+      dreiWege: heisha ? rohwert("ThreeWay_Valve_State") : macht == null ? null : Number(macht),
+      kompressorAn: frequenz != null ? frequenz > 0 : !heisha && (elektrischW ?? 0) > 200,
+      abtauen: (rohwert("Defrosting_State") ?? 0) > 0,
+      wpAn: heisha ? (rohwert("Heatpump_State") ?? 0) > 0 : frequenz != null ? frequenz > 0 : (elektrischW ?? 0) > 200,
+      modus: rohwert("Operating_Mode_State"),
       kuehlen,
       pumpeW,
       ...gebaeudeJetzt(aussen), // dieselben Werte wie auf der Seite Heizlast
@@ -332,12 +334,12 @@ router.post("/api/heishamon/control", async (req, res) => {
   if (!wp) return res.status(404).json({ ok: false, error: "Keine HeishaMon-Wärmepumpe konfiguriert" });
   const befehle = Array.isArray(req.body?.befehle) ? req.body.befehle : [];
   if (befehle.length === 0) return res.status(400).json({ ok: false, error: "Keine Befehle angegeben" });
-  const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, befehle);
+  const antwort = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, befehle);
   // Schreibprotokoll: jeden Befehl mit Ergebnis festhalten.
-  for (const erg of r.results) {
+  for (const erg of antwort.results) {
     db.addHeishaLog(wp.id, erg.set, erg.value, erg.ok, erg.error ?? null);
   }
-  res.json(r);
+  res.json(antwort);
 });
 
 // Schreibprotokoll der letzten Steuerbefehle.
@@ -369,15 +371,22 @@ router.post("/api/heishamon/profiles", (req, res) => {
     if (v != null) settings[m.set] = m.transform ? m.transform(v) : v;
   }
   // Heizkurve Zone 1 Heizen als SetCurves-JSON mitsichern, wenn alle vier Werte da sind.
-  const [th, tl, oh, ol] = [
+  const [vorlaufHoch, vorlaufTief, aussenHoch, aussenTief] = [
     HEISHA_CURVE_READ.z1HeatTargetHigh,
     HEISHA_CURVE_READ.z1HeatTargetLow,
     HEISHA_CURVE_READ.z1HeatOutsideHigh,
     HEISHA_CURVE_READ.z1HeatOutsideLow,
   ].map((n) => getHeishaRawValue(wp.id, n));
 
-  const curve = [th, tl, oh, ol].every((x) => typeof x === "number")
-    ? buildCurveJson("zone1", "heat", th as number, tl as number, oh as number, ol as number)
+  const curve = [vorlaufHoch, vorlaufTief, aussenHoch, aussenTief].every((x) => typeof x === "number")
+    ? buildCurveJson(
+        "zone1",
+        "heat",
+        vorlaufHoch as number,
+        vorlaufTief as number,
+        aussenHoch as number,
+        aussenTief as number,
+      )
     : null;
   // Zusätzlich den aktuellen Wochen-Fahrplan mitsichern, damit ein Profil den
   // kompletten Betriebszustand (Parameter + Kurve + Zeitplan) festhält.
@@ -415,9 +424,9 @@ router.post("/api/heishamon/profiles/:id/restore", async (req, res) => {
     befehle.push({ set, value: value as number });
   }
 
-  const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, befehle);
-  for (const erg of r.results) db.addHeishaLog(wp.id, erg.set, erg.value, erg.ok, erg.error ?? null);
-  res.json({ ...r, mitFahrplan });
+  const antwort = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, befehle);
+  for (const erg of antwort.results) db.addHeishaLog(wp.id, erg.set, erg.value, erg.ok, erg.error ?? null);
+  res.json({ ...antwort, mitFahrplan });
 });
 
 router.delete("/api/heishamon/profiles/:id", (req, res) => {
@@ -445,9 +454,10 @@ router.post("/api/heishamon/safe", async (_req, res) => {
     { set: "SetMainSchedule", value: 0 }, // WP-internes Zeitprogramm aus
   ];
 
-  const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, befehle);
-  for (const erg of r.results) db.addHeishaLog(wp.id, `[Not-Aus] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
-  res.json(r);
+  const antwort = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, befehle);
+  for (const erg of antwort.results)
+    db.addHeishaLog(wp.id, `[Not-Aus] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
+  res.json(antwort);
 });
 
 // --- Warmwasser-Boost (einmaliger Extra-Zyklus, danach zurück) ---
@@ -658,8 +668,8 @@ router.post("/api/waermepumpe/kpi/backfill", async (_req, res) => {
 
 // Diagnose: was findet die KPI-Berechnung für einen Tag in den Rohdaten?
 router.get("/api/waermepumpe/kpi/diag", (req, res) => {
-  const rx = /^\d{4}-\d{2}-\d{2}$/;
-  const tag = typeof req.query.tag === "string" && rx.test(req.query.tag) ? req.query.tag : isoToday();
+  const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+  const tag = typeof req.query.tag === "string" && DATUM.test(req.query.tag) ? req.query.tag : isoToday();
   const von = `${tag}T00:00:00`;
   const bis = `${tag}T23:59:59`;
   const wpId = wpOder(getSources(), req.query.geraet)?.id ?? db.wpSourceId();
@@ -692,17 +702,17 @@ router.get("/api/waermepumpe/kpi/diag", (req, res) => {
 // über den gewählten Zeitraum. Nur Tage mit echten Werten im jeweiligen Modus.
 // Autarkie vs. Bewölkung: je Stunde ein Punkt (erreichte Autarkie gegen Bewölkungsgrad).
 router.get("/api/waermepumpe/autarkie-strahlung", async (req, res) => {
-  const rx = /^\d{4}-\d{2}-\d{2}$/;
-  const von = typeof req.query.von === "string" && rx.test(req.query.von) ? req.query.von : isoToday();
-  const bis = typeof req.query.bis === "string" && rx.test(req.query.bis) ? req.query.bis : isoToday();
-  const [a, b] = von <= bis ? [von, bis] : [bis, von];
+  const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+  const von = typeof req.query.von === "string" && DATUM.test(req.query.von) ? req.query.von : isoToday();
+  const bis = typeof req.query.bis === "string" && DATUM.test(req.query.bis) ? req.query.bis : isoToday();
+  const [anfang, ende] = von <= bis ? [von, bis] : [bis, von];
   const evccIds = getSources()
     .filter((x) => x.role === "evcc")
     .map((x) => x.id);
-  const punkte = db.getAutarkieStrahlung(`${a}T00:00`, `${b}T23:59`, evccIds);
+  const punkte = db.getAutarkieStrahlung(`${anfang}T00:00`, `${ende}T23:59`, evccIds);
   // Zum Vergleich, was evcc selbst für den Zeitraum gezählt hat. Fehlt evcc, geht es ohne.
   const evcc = getSources().find((x) => x.role === "evcc" && x.enabled !== false);
-  const s =
+  const ergebnis =
     !evcc || istSystem(evcc.connection)
       ? null
       : await Promise.race([ladevorgaenge(evcc), new Promise<null>((ok) => setTimeout(() => ok(null), 1500).unref())]);
@@ -710,51 +720,58 @@ router.get("/api/waermepumpe/autarkie-strahlung", async (req, res) => {
     const d = new Date(t);
     return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("sv-SE");
   };
-  const evccKwh = s?.ok
-    ? s.sessions.filter((x) => tag(x.created) >= a && tag(x.created) <= b).reduce((n, x) => n + x.chargedEnergy, 0)
+  const evccKwh = ergebnis?.ok
+    ? ergebnis.sessions
+        .filter((x) => tag(x.created) >= anfang && tag(x.created) <= ende)
+        .reduce((n, x) => n + x.chargedEnergy, 0)
     : null;
   res.json({
     ok: true,
     punkte,
-    laden: evccIds.length ? { ...db.getLadestunden(`${a}T00:00`, `${b}T23:59`, evccIds), evccKwh } : null,
+    laden: evccIds.length ? { ...db.getLadestunden(`${anfang}T00:00`, `${ende}T23:59`, evccIds), evccKwh } : null,
   });
 });
 
 router.get("/api/waermepumpe/kpi/scatter", (req, res) => {
-  const rx = /^\d{4}-\d{2}-\d{2}$/;
-  const von = typeof req.query.von === "string" && rx.test(req.query.von) ? req.query.von : isoToday();
-  const bis = typeof req.query.bis === "string" && rx.test(req.query.bis) ? req.query.bis : isoToday();
-  const [a, b] = von <= bis ? [von, bis] : [bis, von];
-  const rows = wpKpiJeTag(a, b, wahl(req.query.geraet), (x, y, id) => db.getWpKpiRange(x, y, id)) as any[];
+  const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+  const von = typeof req.query.von === "string" && DATUM.test(req.query.von) ? req.query.von : isoToday();
+  const bis = typeof req.query.bis === "string" && DATUM.test(req.query.bis) ? req.query.bis : isoToday();
+  const [anfang, ende] = von <= bis ? [von, bis] : [bis, von];
+  const rows = wpKpiJeTag(anfang, ende, wahl(req.query.geraet), (x, y, id) => db.getWpKpiRange(x, y, id)) as any[];
   const heiz: any[] = [];
   const ww: any[] = [];
   const waermeHeiz: any[] = [];
-  for (const r of rows) {
+  for (const zeile of rows) {
     // Heizen: COP = Wärme/Strom, Punkt nur wenn Außentemp (Heiz) + Strom + Wärme da.
-    if (r.aussenTempHeiz != null && r.energieHeizKwh > 0 && r.waermeHeizKwh > 0) {
+    if (zeile.aussenTempHeiz != null && zeile.energieHeizKwh > 0 && zeile.waermeHeizKwh > 0) {
       heiz.push({
-        datum: r.tag,
-        temp: r.aussenTempHeiz,
-        cop: r.waermeHeizKwh / r.energieHeizKwh,
-        strom: r.energieHeizKwh,
-        waerme: r.waermeHeizKwh,
+        datum: zeile.tag,
+        temp: zeile.aussenTempHeiz,
+        cop: zeile.waermeHeizKwh / zeile.energieHeizKwh,
+        strom: zeile.energieHeizKwh,
+        waerme: zeile.waermeHeizKwh,
       });
     }
 
-    if (r.aussenTempWw != null && r.energieWwKwh > 0 && r.waermeWwKwh > 0) {
+    if (zeile.aussenTempWw != null && zeile.energieWwKwh > 0 && zeile.waermeWwKwh > 0) {
       ww.push({
-        datum: r.tag,
-        temp: r.aussenTempWw,
-        cop: r.waermeWwKwh / r.energieWwKwh,
-        strom: r.energieWwKwh,
-        waerme: r.waermeWwKwh,
+        datum: zeile.tag,
+        temp: zeile.aussenTempWw,
+        cop: zeile.waermeWwKwh / zeile.energieWwKwh,
+        strom: zeile.energieWwKwh,
+        waerme: zeile.waermeWwKwh,
       });
     }
 
     // Wärmemenge Heizen über die ØTAGES-Außentemperatur (ganzer Tag betrachtet) –
     // für die Laufzeit-Ableitung: wie viel Heizwärme braucht ein Tag bei Temperatur T?
-    if (r.aussenTempTag != null && r.waermeHeizKwh > 0) {
-      waermeHeiz.push({ datum: r.tag, temp: r.aussenTempTag, waerme: r.waermeHeizKwh, strom: r.energieHeizKwh });
+    if (zeile.aussenTempTag != null && zeile.waermeHeizKwh > 0) {
+      waermeHeiz.push({
+        datum: zeile.tag,
+        temp: zeile.aussenTempTag,
+        waerme: zeile.waermeHeizKwh,
+        strom: zeile.energieHeizKwh,
+      });
     }
   }
 
@@ -762,11 +779,11 @@ router.get("/api/waermepumpe/kpi/scatter", (req, res) => {
 });
 
 router.get("/api/waermepumpe/kpi", (req, res) => {
-  const rx = /^\d{4}-\d{2}-\d{2}$/;
-  const von = typeof req.query.von === "string" && rx.test(req.query.von) ? req.query.von : isoToday();
-  const bis = typeof req.query.bis === "string" && rx.test(req.query.bis) ? req.query.bis : isoToday();
-  const [a, b] = von <= bis ? [von, bis] : [bis, von];
-  const kpi = aggregateWpKpi(a, b, wahl(req.query.geraet));
+  const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+  const von = typeof req.query.von === "string" && DATUM.test(req.query.von) ? req.query.von : isoToday();
+  const bis = typeof req.query.bis === "string" && DATUM.test(req.query.bis) ? req.query.bis : isoToday();
+  const [anfang, ende] = von <= bis ? [von, bis] : [bis, von];
+  const kpi = aggregateWpKpi(anfang, ende, wahl(req.query.geraet));
   const heizAnteil = kpi.kompressorH > 0 ? 100 * (kpi.heizH / kpi.kompressorH) : 0;
   const wwAnteil = kpi.kompressorH > 0 ? 100 * (kpi.wwH / kpi.kompressorH) : 0;
   const pvAnteil = kpi.energieKwh > 0 ? 100 * (kpi.pvKwh / kpi.energieKwh) : 0;
@@ -797,8 +814,8 @@ router.get("/api/waermepumpe/kpi", (req, res) => {
   // Anteil des Heizkreispumpenverbrauchs am gesamten Strombedarf.
   const energiePumpeAnteil = kpi.energieKwh > 0 ? 100 * ((kpi.energiePumpeKwh ?? 0) / kpi.energieKwh) : 0;
   res.json({
-    von: a,
-    bis: b,
+    von: anfang,
+    bis: ende,
     ...kpi,
     kuehlH,
     heizAnteil,
@@ -828,31 +845,34 @@ router.get("/api/waermepumpe/kpi", (req, res) => {
 // Warmwasser-Kennzahlen über einen Zeitraum (Erzeugungsarten WP/Heizstab/Solar).
 // Alle Brennstoffzähler mit ihrem Kessel, für die Liveansichten.
 function kesselListe() {
-  const l = brennstoffLive(powerOf);
+  const brennstoffe = brennstoffLive(powerOf);
   const erz = waermeerzeuger(getSources());
-  return brennstoffZaehler(getSources()).flatMap((z) => {
-    const x = l.find((q) => q.id === z.id);
-    if (!x) return [];
-    const e = erz.find((q) => q.id === z.src.bsErzeuger);
+  return brennstoffZaehler(getSources()).flatMap((zaehler) => {
+    const live = brennstoffe.find((q) => q.id === zaehler.id);
+    if (!live) return [];
+    const geraet = erz.find((q) => q.id === zaehler.src.bsErzeuger);
     return [
       {
-        id: z.id,
-        ...(alsExtra(bestaetigt(), z.id) ? { extra: true } : {}),
-        erzeuger: z.src.bsErzeuger || null,
-        label: getSources().find((s) => s.id === z.src.bsErzeuger)?.label ?? z.label,
-        art: z.art,
-        nullIstMin: z.src.bsNullIstMin === true,
-        brennwert: z.src.bsBrennwert !== false,
-        nennKw: Number(z.src.bsLeistungKw) > 0 ? Number(z.src.bsLeistungKw) : null,
-        minKw: Number(z.src.bsMinKw) > 0 ? Number(z.src.bsMinKw) : null,
-        kw: x.kw,
-        heuteKosten: x.heuteKosten,
-        heizung: !e || e.auchHeizung,
-        warmwasser: !!e?.warmwasser || Number(z.src.bsWwAnteil) > 0 || !!wwFeld(z.src),
-        machtWw: machtWarmwasser(lastRead[z.id]?.display ?? [], lastRead[z.src.bsErzeuger ?? ""]?.display),
-        brennerwert: z.messung === "leistung" && lastRead[z.id] ? hauptwert(z.src, lastRead[z.id].display) : null,
-        werte: (lastRead[z.id]?.display ?? []).filter(
-          (d) => d.label !== hauptwert(z.src, lastRead[z.id].display)?.label,
+        id: zaehler.id,
+        ...(alsExtra(bestaetigt(), zaehler.id) ? { extra: true } : {}),
+        erzeuger: zaehler.src.bsErzeuger || null,
+        label: getSources().find((s) => s.id === zaehler.src.bsErzeuger)?.label ?? zaehler.label,
+        art: zaehler.art,
+        nullIstMin: zaehler.src.bsNullIstMin === true,
+        brennwert: zaehler.src.bsBrennwert !== false,
+        nennKw: Number(zaehler.src.bsLeistungKw) > 0 ? Number(zaehler.src.bsLeistungKw) : null,
+        minKw: Number(zaehler.src.bsMinKw) > 0 ? Number(zaehler.src.bsMinKw) : null,
+        kw: live.kw,
+        heuteKosten: live.heuteKosten,
+        heizung: !geraet || geraet.auchHeizung,
+        warmwasser: !!geraet?.warmwasser || Number(zaehler.src.bsWwAnteil) > 0 || !!wwFeld(zaehler.src),
+        machtWw: machtWarmwasser(lastRead[zaehler.id]?.display ?? [], lastRead[zaehler.src.bsErzeuger ?? ""]?.display),
+        brennerwert:
+          zaehler.messung === "leistung" && lastRead[zaehler.id]
+            ? hauptwert(zaehler.src, lastRead[zaehler.id].display)
+            : null,
+        werte: (lastRead[zaehler.id]?.display ?? []).filter(
+          (d) => d.label !== hauptwert(zaehler.src, lastRead[zaehler.id].display)?.label,
         ),
       },
     ];
@@ -862,27 +882,27 @@ function kesselListe() {
 // Klimaanlagen, Öfen, Direktheizungen und Durchlauferhitzer mit ihrem Stand. Ob eine Klimaanlage heizt oder kühlt, muss
 // sie selbst melden.
 function hausZusatz(): Pick<WpBau, "extras" | "unpassend" | "wwwp"> & { extras: Extra[] } {
-  const a = bestaetigt();
-  if (!a) return { extras: [] };
-  const { teile } = anlageLive(a);
-  const ww = a.teile.find((t) => t.art === "wwwp" && t.status === "betrieb");
+  const anlage = bestaetigt();
+  if (!anlage) return { extras: [] };
+  const { teile } = anlageLive(anlage);
+  const ww = anlage.teile.find((t) => t.art === "wwwp" && t.status === "betrieb");
   return {
-    unpassend: unpassend(a),
+    unpassend: unpassend(anlage),
     wwwp: ww ? { an: teile[ww.id]?.an ?? null, w: teile[ww.id]?.w ?? null } : null,
-    extras: extras(a, (t) => {
-      const l = teile[t.id];
-      if (!l) return undefined;
-      const s = (t.quellen ?? []).map((id) => getAcState(id)).find((x) => x?.ok);
-      const was = `${s?.action ?? ""} ${s?.mode ?? ""}`.toUpperCase();
+    extras: extras(anlage, (teil) => {
+      const live = teile[teil.id];
+      if (!live) return undefined;
+      const zustand = (teil.quellen ?? []).map((id) => getAcState(id)).find((x) => x?.ok);
+      const was = `${zustand?.action ?? ""} ${zustand?.mode ?? ""}`.toUpperCase();
       const messung = getSources()
-        .filter((q) => t.quellen?.includes(q.id))
+        .filter((q) => teil.quellen?.includes(q.id))
         .map((q) => q.powerSourceId || q.id)
         .sort()
         .join();
 
       return {
-        an: l.an,
-        w: l.w,
+        an: live.an,
+        w: live.w,
         ...(messung ? { messung } : {}),
         modus: /HEAT/.test(was) ? "heizen" : /COOL|DRY/.test(was) ? "kuehlen" : null,
       };
@@ -898,9 +918,9 @@ function wpWerte(id: string): {
   aussen: number | null;
   werte: Anzeige[];
 } {
-  const l = isStale(id) ? [] : (getLastRead(id)?.display ?? []);
-  const ww = mitZweck(l, "wwBetrieb")?.value;
-  const modus = String(mitZweck(l, "betriebsmodus")?.value ?? "");
+  const anzeigen = isStale(id) ? [] : (getLastRead(id)?.display ?? []);
+  const ww = mitZweck(anzeigen, "wwBetrieb")?.value;
+  const modus = String(mitZweck(anzeigen, "betriebsmodus")?.value ?? "");
   // Hier wird der gemeldete Wert gedeutet, nicht der Name des Feldes.
   const machtWw =
     typeof ww === "boolean"
@@ -911,12 +931,14 @@ function wpWerte(id: string): {
           ? false
           : null;
 
-  const th = [zahlMit(l, "heizleistung"), zahlMit(l, "wwLeistung")].filter((x): x is number => x != null);
+  const waermeleistungen = [zahlMit(anzeigen, "heizleistung"), zahlMit(anzeigen, "wwLeistung")].filter(
+    (x): x is number => x != null,
+  );
   return {
-    waermeW: th.length ? Math.round(Math.max(...th)) : null,
+    waermeW: waermeleistungen.length ? Math.round(Math.max(...waermeleistungen)) : null,
     machtWw,
-    aussen: zahlMit(l, "aussen"),
-    werte: l.filter((x) => ["°C", "l/min", "Hz"].includes(x.unit) && x.zweck !== "aussen").slice(0, 8),
+    aussen: zahlMit(anzeigen, "aussen"),
+    werte: anzeigen.filter((x) => ["°C", "l/min", "Hz"].includes(x.unit) && x.zweck !== "aussen").slice(0, 8),
   };
 }
 
@@ -924,39 +946,39 @@ router.get("/api/waerme/live", (_req, res) => {
   const quellen = getSources();
   const kessel = kesselListe();
   const belegt = new Set(kessel.map((k) => k.erzeuger));
-  const t = speicher(quellen);
-  const ww = db.getLatestWarmwasser(t.id);
+  const warmwasserspeicher = speicher(quellen);
+  const ww = db.getLatestWarmwasser(warmwasserspeicher.id);
   const jetzt = new Date();
-  const z = (n: number) => String(n).padStart(2, "0");
-  const tag = `${jetzt.getFullYear()}-${z(jetzt.getMonth() + 1)}-${z(jetzt.getDate())}`;
+  const zweistellig = (n: number) => String(n).padStart(2, "0");
+  const tag = `${jetzt.getFullYear()}-${zweistellig(jetzt.getMonth() + 1)}-${zweistellig(jetzt.getDate())}`;
   const geraete = waermeerzeuger(quellen)
     .filter((g) => g.aktiv && !belegt.has(g.id))
-    .map((g) => {
-      const w = Math.round(powerOf(g.id));
+    .map((geraet) => {
+      const watt = Math.round(powerOf(geraet.id));
       return {
-        id: g.id,
-        label: quellen.find((s) => s.id === g.id)?.label ?? ARTEN[g.art].label,
-        art: g.art,
-        w,
-        an: w > g.abW,
-        heizung: g.auchHeizung || (g.art === "wp" && !g.ausModell),
-        warmwasser: g.warmwasser,
-        ...(g.art === "wp" ? wpWerte(g.id) : {}),
+        id: geraet.id,
+        label: quellen.find((s) => s.id === geraet.id)?.label ?? ARTEN[geraet.art].label,
+        art: geraet.art,
+        w: watt,
+        an: watt > geraet.abW,
+        heizung: geraet.auchHeizung || (geraet.art === "wp" && !geraet.ausModell),
+        warmwasser: geraet.warmwasser,
+        ...(geraet.art === "wp" ? wpWerte(geraet.id) : {}),
       };
     });
 
-  const wetter = (db.getWetterStunden(`${tag}T00:00`, `${tag}T${z(jetzt.getHours())}:59`) as any[])
+  const wetter = (db.getWetterStunden(`${tag}T00:00`, `${tag}T${zweistellig(jetzt.getHours())}:59`) as any[])
     .filter((r) => r?.temperature != null)
     .pop();
   let kwh: number | null = null;
   try {
-    kwh = aktuelleSpeicherWaerme(t.id).kwh;
+    kwh = aktuelleSpeicherWaerme(warmwasserspeicher.id).kwh;
   } catch {
     /* ohne Speicher */
   }
 
   const weitere = speicherListe(quellen)
-    .filter((s) => s.id !== t.id)
+    .filter((s) => s.id !== warmwasserspeicher.id)
     .map((s) => {
       const w = aktuelleSpeicherWaerme(s.id);
       return { id: s.id, label: s.label, warmwasser: s.warmwasser, oben: w.tankUp, unten: w.tankDown, kwh: w.kwh };
@@ -968,14 +990,19 @@ router.get("/api/waerme/live", (_req, res) => {
       bestaetigt(),
       k.id,
       { art: k.art, brennwert: k.brennwert },
-      { solar: mit("solar"), heizstab: mit("heizstab"), tank: t.da || k.warmwasser, kesselWw: mit("wp") },
+      {
+        solar: mit("solar"),
+        heizstab: mit("heizstab"),
+        tank: warmwasserspeicher.da || k.warmwasser,
+        kesselWw: mit("wp"),
+      },
     );
 
-  const ex = hausZusatz();
+  const hauszusatz = hausZusatz();
   const haus = ohneZentrale(bestaetigt(), {
     solar: mit("solar"),
     heizstab: mit("heizstab"),
-    tank: t.da,
+    tank: warmwasserspeicher.da,
     kesselWw: false,
   });
 
@@ -985,20 +1012,20 @@ router.get("/api/waerme/live", (_req, res) => {
   const gebaeude = gebaeudeJetzt(kessel.map((k) => zahlMit(k.werte, "aussen")).find((x) => x != null) ?? aussen, jetzt);
   res.json({
     ok: true,
-    kessel: kessel.map((k) => ({ ...k, bau: { ...bauVon(k), ...ex } })),
-    haus: haus ? { ...haus, ...ex } : null,
+    kessel: kessel.map((k) => ({ ...k, bau: { ...bauVon(k), ...hauszusatz } })),
+    haus: haus ? { ...haus, ...hauszusatz } : null,
     geraete,
     aussen,
     raum: gebaeude.raum,
     gebaeude,
-    speicher: t.da
+    speicher: warmwasserspeicher.da
       ? {
-          label: t.label,
+          label: warmwasserspeicher.label,
           oben: ww?.tankUp ?? null,
           unten: ww?.tankDown ?? null,
           kwh,
-          liter: t.liter,
-          vollKwh: t.vollKwh,
+          liter: warmwasserspeicher.liter,
+          vollKwh: warmwasserspeicher.vollKwh,
         }
       : null,
     weitereSpeicher: weitere,
@@ -1007,47 +1034,49 @@ router.get("/api/waerme/live", (_req, res) => {
 });
 
 router.get("/api/warmwasser/kpi", (req, res) => {
-  const rx = /^\d{4}-\d{2}-\d{2}$/;
-  const von = typeof req.query.von === "string" && rx.test(req.query.von) ? req.query.von : isoToday();
-  const bis = typeof req.query.bis === "string" && rx.test(req.query.bis) ? req.query.bis : isoToday();
-  const [a, b] = von <= bis ? [von, bis] : [bis, von];
+  const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+  const von = typeof req.query.von === "string" && DATUM.test(req.query.von) ? req.query.von : isoToday();
+  const bis = typeof req.query.bis === "string" && DATUM.test(req.query.bis) ? req.query.bis : isoToday();
+  const [anfang, ende] = von <= bis ? [von, bis] : [bis, von];
   // Zusätzlich die aktuell im Speicher gebundene thermische Energie (Momentanwert
   // aus den zuletzt gemessenen Temperaturen und der editierbaren Formel).
-  const kpi = computeWwKpi(a, b);
-  const sp = text(req.query.speicher);
+  const kpi = computeWwKpi(anfang, ende);
+  const speicherId = text(req.query.speicher);
   // Kosten erst, wenn es einen Brennstoff zum Vergleichen gibt.
   const zaehler = brennstoffZaehler();
   if (zaehler.length) {
-    const da = erzeuger();
+    const geraete = erzeuger();
     const wwz = wwZaehler();
-    const b2 = waermebilanz(a, b);
+    const bilanzzeilen = waermebilanz(anfang, ende);
     const artVon = (z: { id: string; art: string; brennstoff: boolean }) =>
       z.brennstoff
-        ? (da.find((e) => e.id === zaehler.find((x) => x.id === z.id)?.src.bsErzeuger)?.art ??
+        ? (geraete.find((e) => e.id === zaehler.find((x) => x.id === z.id)?.src.bsErzeuger)?.art ??
           wwz.find((x) => x.id === z.id)?.wwArt)
         : z.art;
 
     res.json({
       ...kpi,
-      erzeuger: kpi.erzeuger.map((e) => {
-        const z = b2.filter((x) => artVon(x) === e.art && x.preisCt != null);
-        const ww = z.reduce((n, x) => n + (x.ww ?? 0), 0);
-        const w = z.reduce((n, x) => n + (x.waerme ?? 0), 0);
-        const k = z.reduce((n, x) => n + (x.waerme ?? 0) * x.preisCt!, 0);
+      erzeuger: kpi.erzeuger.map((wwZeile) => {
+        const zeilen = bilanzzeilen.filter((x) => artVon(x) === wwZeile.art && x.preisCt != null);
+        const ww = zeilen.reduce((n, x) => n + (x.ww ?? 0), 0);
+        const waerme = zeilen.reduce((n, x) => n + (x.waerme ?? 0), 0);
+        const kosten = zeilen.reduce((n, x) => n + (x.waerme ?? 0) * x.preisCt!, 0);
         return {
-          ...e,
-          preisCt: w > 0 ? k / w : null,
-          kosten: z.some((x) => x.ww != null) ? z.reduce((n, x) => n + ((x.ww ?? 0) * x.preisCt!) / 100, 0) : null,
+          ...wwZeile,
+          preisCt: waerme > 0 ? kosten / waerme : null,
+          kosten: zeilen.some((x) => x.ww != null)
+            ? zeilen.reduce((n, x) => n + ((x.ww ?? 0) * x.preisCt!) / 100, 0)
+            : null,
           waermeWwKwh: ww,
         };
       }),
-      speicherWaerme: aktuelleSpeicherWaerme(sp),
+      speicherWaerme: aktuelleSpeicherWaerme(speicherId),
     });
 
     return;
   }
 
-  res.json({ ...kpi, speicherWaerme: aktuelleSpeicherWaerme(sp) });
+  res.json({ ...kpi, speicherWaerme: aktuelleSpeicherWaerme(speicherId) });
 });
 
 // Formel für die gespeicherte Wärme, berechnet aus dem Inhalt des Speichers und der Höhe der Fühler.
@@ -1065,49 +1094,50 @@ router.get("/api/waermepumpe/kpi/monat", (req, res) => {
       ? req.query.month
       : isoToday().slice(0, 7);
   const y = Number(month.slice(0, 4));
-  const mo = Number(month.slice(5, 7));
-  const lastDay = new Date(y, mo, 0).getDate();
+  const monat = Number(month.slice(5, 7));
+  const lastDay = new Date(y, monat, 0).getDate();
   const von = `${month}-01`;
   const bis = `${month}-${String(lastDay).padStart(2, "0")}`;
   const rows = wpKpiJeTag(von, bis, wahl(req.query.geraet));
   const byTag = new Map(rows.map((r) => [r.tag, r]));
-  const p = (n: number) => String(n).padStart(2, "0");
+  const zweistellig = (n: number) => String(n).padStart(2, "0");
   const tage: any[] = [];
-  for (let d = 1; d <= lastDay; d++) {
-    const tag = `${month}-${p(d)}`;
-    const r: any = byTag.get(tag);
+  for (let monatstag = 1; monatstag <= lastDay; monatstag++) {
+    const tag = `${month}-${zweistellig(monatstag)}`;
+    const zeile: any = byTag.get(tag);
     tage.push({
       tag,
-      label: String(d),
-      energieHeizKwh: r?.energieHeizKwh ?? 0,
-      energieWwKwh: r?.energieWwKwh ?? 0,
-      energieKuehlKwh: r?.energieKuehlKwh ?? 0,
-      energieStandbyKwh: r?.energieStandbyKwh ?? 0,
-      waermeKwh: r?.waermeKwh ?? 0,
-      waermeHeizKwh: r?.waermeHeizKwh ?? 0,
-      waermeWwKwh: r?.waermeWwKwh ?? 0,
-      kaelteKwh: r?.kaelteKwh ?? 0,
-      takte: r?.takte ?? 0,
-      abtauungen: r?.abtauungen ?? 0,
-      kompressorH: r?.kompressorH ?? 0,
-      energieKwh: r?.energieKwh ?? 0,
-      pvKwh: r?.pvKwh ?? 0,
+      label: String(monatstag),
+      energieHeizKwh: zeile?.energieHeizKwh ?? 0,
+      energieWwKwh: zeile?.energieWwKwh ?? 0,
+      energieKuehlKwh: zeile?.energieKuehlKwh ?? 0,
+      energieStandbyKwh: zeile?.energieStandbyKwh ?? 0,
+      waermeKwh: zeile?.waermeKwh ?? 0,
+      waermeHeizKwh: zeile?.waermeHeizKwh ?? 0,
+      waermeWwKwh: zeile?.waermeWwKwh ?? 0,
+      kaelteKwh: zeile?.kaelteKwh ?? 0,
+      takte: zeile?.takte ?? 0,
+      abtauungen: zeile?.abtauungen ?? 0,
+      kompressorH: zeile?.kompressorH ?? 0,
+      energieKwh: zeile?.energieKwh ?? 0,
+      pvKwh: zeile?.pvKwh ?? 0,
       // Anteil des Energiebedarfs, der durch PV gedeckt wurde (0..100).
-      pvAnteil: r && r.energieKwh > 0 ? 100 * ((r.pvKwh ?? 0) / r.energieKwh) : 0,
+      pvAnteil: zeile && zeile.energieKwh > 0 ? 100 * ((zeile.pvKwh ?? 0) / zeile.energieKwh) : 0,
       // Gesamte Eigendeckung durch PV UND Speicher (0..100). pvSpeicherKwh enthält
       // bereits den PV-Anteil (gesamte Eigendeckung), daher NICHT nochmals pvKwh
       // addieren – sonst würde PV doppelt gezählt und Balken überschritten 100 %.
-      pvSpeicherAnteil: r && r.energieKwh > 0 ? 100 * ((r.pvSpeicherKwh ?? 0) / r.energieKwh) : 0,
+      pvSpeicherAnteil: zeile && zeile.energieKwh > 0 ? 100 * ((zeile.pvSpeicherKwh ?? 0) / zeile.energieKwh) : 0,
       // COP/Arbeitszahl je Tag (gesamt + je Betriebsart), für den Linienverlauf im
       // Energie-Balkendiagramm. null, wo in der Betriebsart kein Strom floss.
       // null auch wenn keine Wärme floss (reiner Standby-Tag) – dann wird die Linie
       // wie bei Heizen/Warmwasser durchgezogen statt auf 0 zu fallen.
-      cop: r && r.energieKwh > 0 && (r.waermeKwh ?? 0) > 0 ? (r.waermeKwh ?? 0) / r.energieKwh : null,
-      copHeiz: r && r.energieHeizKwh > 0 ? (r.waermeHeizKwh ?? 0) / r.energieHeizKwh : null,
-      copWw: r && r.energieWwKwh > 0 ? (r.waermeWwKwh ?? 0) / r.energieWwKwh : null,
-      copKuehl: r && r.energieKuehlKwh > 0 ? (r.kaelteKwh ?? 0) / r.energieKuehlKwh : null,
-      aussenTempTag: r?.aussenTempTag ?? null,
-      aussenTempBetrieb: r?.aussenTempBetrieb ?? null,
+      cop:
+        zeile && zeile.energieKwh > 0 && (zeile.waermeKwh ?? 0) > 0 ? (zeile.waermeKwh ?? 0) / zeile.energieKwh : null,
+      copHeiz: zeile && zeile.energieHeizKwh > 0 ? (zeile.waermeHeizKwh ?? 0) / zeile.energieHeizKwh : null,
+      copWw: zeile && zeile.energieWwKwh > 0 ? (zeile.waermeWwKwh ?? 0) / zeile.energieWwKwh : null,
+      copKuehl: zeile && zeile.energieKuehlKwh > 0 ? (zeile.kaelteKwh ?? 0) / zeile.energieKuehlKwh : null,
+      aussenTempTag: zeile?.aussenTempTag ?? null,
+      aussenTempBetrieb: zeile?.aussenTempBetrieb ?? null,
     });
   }
 

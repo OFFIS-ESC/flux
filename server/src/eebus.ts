@@ -313,23 +313,25 @@ function merkeLimits(): void {
 
 // Begrenzungen, die vor einem Neustart galten, wieder in Kraft setzen, soweit sie nicht abgelaufen sind.
 export function stelleLimitsWiederHer(): void {
-  let p: any;
+  let zustand: any;
   try {
-    p = JSON.parse(db.getSettingRaw("eebusLimits") ?? "null");
+    zustand = JSON.parse(db.getSettingRaw("eebusLimits") ?? "null");
   } catch {
     return;
   }
 
-  if (!p || !state.enabled) return;
-  for (const uc of ["lpc", "lpp"] as const) {
-    const l = p[uc];
-    if (!l?.aktiv || !Number.isFinite(l.wert)) continue;
-    const gesetzt = Date.parse(l.gesetztAm);
-    const ende = l.gueltigBis ? Date.parse(l.gueltigBis) : gesetzt + state[`${uc}Failsafe`].dauerSek * 1000;
+  if (!zustand || !state.enabled) return;
+  for (const anwendungsfall of ["lpc", "lpp"] as const) {
+    const grenze = zustand[anwendungsfall];
+    if (!grenze?.aktiv || !Number.isFinite(grenze.wert)) continue;
+    const gesetzt = Date.parse(grenze.gesetztAm);
+    const ende = grenze.gueltigBis
+      ? Date.parse(grenze.gueltigBis)
+      : gesetzt + state[`${anwendungsfall}Failsafe`].dauerSek * 1000;
     const rest = Math.round((ende - Date.now()) / 1000);
     if (rest > 0) {
-      addLog({ useCase: uc, art: "info", text: "Limit nach Neustart wiederhergestellt" });
-      applyIncomingLimit(uc, true, l.wert, rest);
+      addLog({ useCase: anwendungsfall, art: "info", text: "Limit nach Neustart wiederhergestellt" });
+      applyIncomingLimit(anwendungsfall, true, grenze.wert, rest);
     }
   }
 }
@@ -338,21 +340,21 @@ export function stelleLimitsWiederHer(): void {
 export function tickEebus(): void {
   const jetzt = Date.now();
   // Abgelaufene, befristete Limits deaktivieren.
-  for (const uc of ["lpc", "lpp"] as EebusUseCase[]) {
-    const l = uc === "lpc" ? state.lpc : state.lpp;
-    if (l.aktiv && l.gueltigBis && new Date(l.gueltigBis).getTime() <= jetzt) {
-      const einheit = uc === "lpc" ? "Bezug" : "Einspeisung";
+  for (const anwendungsfall of ["lpc", "lpp"] as EebusUseCase[]) {
+    const grenze = anwendungsfall === "lpc" ? state.lpc : state.lpp;
+    if (grenze.aktiv && grenze.gueltigBis && new Date(grenze.gueltigBis).getTime() <= jetzt) {
+      const einheit = anwendungsfall === "lpc" ? "Bezug" : "Einspeisung";
       const neu: EebusLimit = { ...LEER_LIMIT };
-      if (uc === "lpc") {
+      if (anwendungsfall === "lpc") {
         state.lpc = neu;
       } else {
         state.lpp = neu;
       }
 
       merkeLimits();
-      if (uc === "lpp") meldeLpp(false, 0);
-      meldeLimitFlanke(uc, false, 0, null);
-      addLog({ useCase: uc, art: "limit", text: `${einheit}-Limit abgelaufen und aufgehoben` });
+      if (anwendungsfall === "lpp") meldeLpp(false, 0);
+      meldeLimitFlanke(anwendungsfall, false, 0, null);
+      addLog({ useCase: anwendungsfall, art: "limit", text: `${einheit}-Limit abgelaufen und aufgehoben` });
     }
   }
 
@@ -412,16 +414,22 @@ export function serializeEebusConfig(): string {
 export function loadEebusConfig(raw: string | null): void {
   if (!raw) return;
   try {
-    const p = JSON.parse(raw);
-    if (p && typeof p === "object") {
-      state.enabled = !!p.enabled;
-      state.steuerboxSki = p.steuerboxSki ?? null;
-      state.eigenerSki = p.eigenerSki ?? null;
-      if (p.lpcFailsafe) {
-        state.lpcFailsafe = { wert: Number(p.lpcFailsafe.wert) || 0, dauerSek: Number(p.lpcFailsafe.dauerSek) || 7200 };
+    const daten = JSON.parse(raw);
+    if (daten && typeof daten === "object") {
+      state.enabled = !!daten.enabled;
+      state.steuerboxSki = daten.steuerboxSki ?? null;
+      state.eigenerSki = daten.eigenerSki ?? null;
+      if (daten.lpcFailsafe) {
+        state.lpcFailsafe = {
+          wert: Number(daten.lpcFailsafe.wert) || 0,
+          dauerSek: Number(daten.lpcFailsafe.dauerSek) || 7200,
+        };
       }
-      if (p.lppFailsafe) {
-        state.lppFailsafe = { wert: Number(p.lppFailsafe.wert) || 0, dauerSek: Number(p.lppFailsafe.dauerSek) || 7200 };
+      if (daten.lppFailsafe) {
+        state.lppFailsafe = {
+          wert: Number(daten.lppFailsafe.wert) || 0,
+          dauerSek: Number(daten.lppFailsafe.dauerSek) || 7200,
+        };
       }
     }
   } catch {

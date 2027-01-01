@@ -67,10 +67,11 @@ async function holeNach(): Promise<void> {
     return;
   }
   const was = [...offen].map(([set, value]) => ({ set, value }));
-  const r = await sendHeishaCommands(wp.url ?? "", true, was);
-  if (!r.ok) return;
+  const antwort = await sendHeishaCommands(wp.url ?? "", true, was);
+  if (!antwort.ok) return;
   for (const { set, value } of was) if (offen.get(set) === value) offen.delete(set);
-  for (const e of r.results) db.addHeishaLog(wp.id, `[Fahrplan nachgeholt] ${e.set}`, e.value, e.ok, e.error ?? null);
+  for (const e of antwort.results)
+    db.addHeishaLog(wp.id, `[Fahrplan nachgeholt] ${e.set}`, e.value, e.ok, e.error ?? null);
   behoben("wp:fahrplan");
 }
 
@@ -90,24 +91,24 @@ async function sendeEintrag(eintrag: db.WpScheduleEntry, grund: string): Promise
     });
 
   if (!wp) return scheitert("Es ist keine steuerbare Wärmepumpe eingerichtet");
-  const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, eintrag.aktionen);
+  const antwort = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, eintrag.aktionen);
   // Nur Übertragungsfehler lohnen einen neuen Versuch, unzulässige Werte und fehlende Freigabe nicht.
-  const unterwegs = r.ok ? [] : r.results.filter((x) => !x.ok && x.error === r.error);
+  const unterwegs = antwort.ok ? [] : antwort.results.filter((x) => !x.ok && x.error === antwort.error);
   for (const a of eintrag.aktionen) offen.delete(a.set);
   if (unterwegs.length) {
     if (!offen.size) offenSeit = Date.now();
     for (const x of unterwegs) offen.set(x.set, x.value);
   }
-  for (const erg of r.results) {
+  for (const erg of antwort.results) {
     db.addHeishaLog(wp.id, `[Fahrplan ${grund}] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
   }
 
-  if (r.ok) {
+  if (antwort.ok) {
     behoben("wp:fahrplan");
   } else {
     scheitert(
-      r.error ??
-        r.results
+      antwort.error ??
+        antwort.results
           .filter((x) => !x.ok)
           .map((x) => `${x.set}: ${x.error}`)
           .join(", "),

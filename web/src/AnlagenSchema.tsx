@@ -54,30 +54,30 @@ const titelIm = (b: Bild, k: Knoten) =>
     : kurz(k.titel, BREIT);
 
 function Kasten({
-  k,
+  knoten,
   titel,
   an,
   live,
   onWahl,
 }: {
-  k: Knoten;
+  knoten: Knoten;
   titel: string;
   an: boolean;
   live?: KnotenLive;
   onWahl?: (id: string) => void;
 }) {
-  const wahl = k.teil && onWahl ? () => onWahl(k.teil!) : undefined;
-  const farbe = k.energie ? dfarbe(FARBEN[k.energie]) : "var(--c-bedienrand)";
-  const mitte = k.x + k.w / 2;
-  const y = k.ports ? k.y : k.y + (k.h - 48) / 2;
-  const unter = live?.wert || k.unter;
+  const wahl = knoten.teil && onWahl ? () => onWahl(knoten.teil!) : undefined;
+  const farbe = knoten.energie ? dfarbe(FARBEN[knoten.energie]) : "var(--c-bedienrand)";
+  const mitte = knoten.x + knoten.w / 2;
+  const y = knoten.ports ? knoten.y : knoten.y + (knoten.h - 48) / 2;
+  const unter = live?.wert || knoten.unter;
   const laeuft = live?.an === true;
   return (
     <g
       role={wahl ? "button" : undefined}
       tabIndex={wahl ? 0 : undefined}
       aria-label={
-        wahl ? (live ? `${k.titel}${live.wert ? `, ${live.wert}` : ""}` : `${k.titel} bearbeiten`) : undefined
+        wahl ? (live ? `${knoten.titel}${live.wert ? `, ${live.wert}` : ""}` : `${knoten.titel} bearbeiten`) : undefined
       }
       className={wahl ? "an-kasten" : undefined}
       onClick={wahl}
@@ -91,17 +91,17 @@ function Kasten({
         })
       }
     >
-      <title>{k.titel}</title>
+      <title>{knoten.titel}</title>
       <rect
-        x={k.x}
-        y={k.y}
-        width={k.w}
-        height={k.h}
+        x={knoten.x}
+        y={knoten.y}
+        width={knoten.w}
+        height={knoten.h}
         rx={10}
         fill={an ? "var(--c-gewaehlt)" : "var(--c-karte)"}
         stroke={an || laeuft ? "var(--c-aktiv)" : farbe}
-        strokeWidth={an || laeuft ? 2.2 : k.energie ? 2 : 1.4}
-        strokeDasharray={k.geplant ? "6 4" : undefined}
+        strokeWidth={an || laeuft ? 2.2 : knoten.energie ? 2 : 1.4}
+        strokeDasharray={knoten.geplant ? "6 4" : undefined}
       />
       <text x={mitte} y={y + (unter ? 21 : 29)} textAnchor="middle" fontSize={14} fontWeight={650} fill="var(--c-text)">
         {titel}
@@ -118,11 +118,11 @@ function Kasten({
           {kurz(unter, 24)}
         </text>
       )}
-      {k.marke && (
+      {knoten.marke && (
         <g>
           <rect
-            x={k.x + k.w - 50}
-            y={k.y - 13}
+            x={knoten.x + knoten.w - 50}
+            y={knoten.y - 13}
             width={44}
             height={17}
             rx={8.5}
@@ -131,24 +131,24 @@ function Kasten({
             strokeWidth={1.2}
           />
           <text
-            x={k.x + k.w - 28}
-            y={k.y - 0.5}
+            x={knoten.x + knoten.w - 28}
+            y={knoten.y - 0.5}
             textAnchor="middle"
             fontSize={11}
             fontWeight={600}
             fill="var(--c-text)"
           >
-            {k.marke}
+            {knoten.marke}
           </text>
         </g>
       )}
-      {k.ports?.map((p, i) => (
-        <g key={p.id}>
-          {p.art === "fehlt" && (
+      {knoten.ports?.map((port, i) => (
+        <g key={port.id}>
+          {port.art === "fehlt" && (
             <rect
-              x={k.x + 5}
-              y={k.y + 45 + i * 24}
-              width={k.w - 10}
+              x={knoten.x + 5}
+              y={knoten.y + 45 + i * 24}
+              width={knoten.w - 10}
               height={22}
               rx={6}
               fill="var(--c-hinweis)"
@@ -156,21 +156,23 @@ function Kasten({
             />
           )}
           <circle
-            cx={k.x}
-            cy={k.y + 56 + i * 24}
+            cx={knoten.x}
+            cy={knoten.y + 56 + i * 24}
             r={3.5}
-            fill={p.art === "belegt" ? "var(--c-text)" : "var(--c-karte)"}
+            fill={port.art === "belegt" ? "var(--c-text)" : "var(--c-karte)"}
             stroke="var(--c-text)"
             strokeWidth={1.2}
           />
           <text
-            x={k.x + 11}
-            y={k.y + 60 + i * 24}
+            x={knoten.x + 11}
+            y={knoten.y + 60 + i * 24}
             fontSize={12}
-            fill={p.art === "fehlt" ? "var(--c-hinweis-text)" : p.art === "frei" ? "var(--c-neben)" : "var(--c-text)"}
-            fontWeight={p.art === "fehlt" ? 650 : 400}
+            fill={
+              port.art === "fehlt" ? "var(--c-hinweis-text)" : port.art === "frei" ? "var(--c-neben)" : "var(--c-text)"
+            }
+            fontWeight={port.art === "fehlt" ? 650 : 400}
           >
-            {kurz(p.l, 24)}
+            {kurz(port.l, 24)}
           </text>
         </g>
       ))}
@@ -180,68 +182,68 @@ function Kasten({
 
 // Am Handy stehen dieselben Spalten untereinander, die Leitungen werden zu Angaben im Kästchen.
 function Liste({
-  b,
+  bild,
   live,
   fluss,
   onWahl,
 }: {
-  b: Bild;
+  bild: Bild;
   live?: Map<string, KnotenLive>;
   fluss?: ReturnType<typeof fluesse>;
   onWahl?: (id: string) => void;
 }) {
-  const name = (id: string) => b.knoten.find((k) => k.id === id)!.titel;
-  const stufen = [...new Set(b.knoten.map((k) => k.spalte))].sort((x, y) => x - y);
+  const name = (id: string) => bild.knoten.find((k) => k.id === id)!.titel;
+  const stufen = [...new Set(bild.knoten.map((k) => k.spalte))].sort((x, y) => x - y);
   return (
     <div className="an-schmal">
-      {stufen.map((s) => (
-        <div key={s}>
-          {b.spalten[s]?.l && <div className="ui-neben">{b.spalten[s].l}</div>}
+      {stufen.map((stufe) => (
+        <div key={stufe}>
+          {bild.spalten[stufe]?.l && <div className="ui-neben">{bild.spalten[stufe].l}</div>}
           <div className="an-karten">
-            {b.knoten
-              .filter((k) => k.spalte === s)
-              .map((k) => {
-                const l = live?.get(k.id);
-                const wahl = k.teil && onWahl ? () => onWahl(k.teil!) : undefined;
+            {bild.knoten
+              .filter((k) => k.spalte === stufe)
+              .map((knoten) => {
+                const knotenLive = live?.get(knoten.id);
+                const wahl = knoten.teil && onWahl ? () => onWahl(knoten.teil!) : undefined;
                 const Tag = wahl ? "button" : "div";
-                const hin = b.kanten.filter((x) => x.von === k.id);
+                const hin = bild.kanten.filter((x) => x.von === knoten.id);
                 return (
                   <Tag
-                    key={k.id}
+                    key={knoten.id}
                     {...(wahl ? { type: "button" as const, onClick: wahl } : {})}
-                    className={`an-karte${l?.an ? " laeuft" : ""}${k.geplant ? " geplant" : ""}`}
-                    style={k.energie ? { borderColor: dfarbe(FARBEN[k.energie]) } : undefined}
+                    className={`an-karte${knotenLive?.an ? " laeuft" : ""}${knoten.geplant ? " geplant" : ""}`}
+                    style={knoten.energie ? { borderColor: dfarbe(FARBEN[knoten.energie]) } : undefined}
                   >
                     <span className="an-karte-kopf">
-                      <b>{k.titel}</b>
-                      {k.marke && <span className="ui-marke">{k.marke}</span>}
+                      <b>{knoten.titel}</b>
+                      {knoten.marke && <span className="ui-marke">{knoten.marke}</span>}
                     </span>
-                    {l?.wert ? (
-                      <span className="an-karte-wert">{l.wert}</span>
+                    {knotenLive?.wert ? (
+                      <span className="an-karte-wert">{knotenLive.wert}</span>
                     ) : (
-                      k.unter && <span className="ui-neben">{k.unter}</span>
+                      knoten.unter && <span className="ui-neben">{knoten.unter}</span>
                     )}
-                    {l?.neben.map((x) => (
+                    {knotenLive?.neben.map((x) => (
                       <span key={x} className="ui-neben">
                         {x}
                       </span>
                     ))}
                     {!live &&
-                      k.ports?.map((p) => (
+                      knoten.ports?.map((p) => (
                         <span key={p.id} className={p.art === "fehlt" ? "ui-schlecht" : "ui-neben"}>
                           {p.l}
                         </span>
                       ))}
-                    {hin.map((x) => {
-                      const f = fluss?.get(x);
-                      const port = b.knoten.find((y) => y.id === x.zu)?.ports?.find((p) => p.id === x.port);
+                    {hin.map((kante) => {
+                      const kantenfluss = fluss?.get(kante);
+                      const port = bild.knoten.find((y) => y.id === kante.zu)?.ports?.find((p) => p.id === kante.port);
                       return (
                         <span
-                          key={`${x.zu}${x.port ?? ""}`}
-                          className={`an-hin${f === 1 || f === -1 ? " laeuft" : ""}`}
+                          key={`${kante.zu}${kante.port ?? ""}`}
+                          className={`an-hin${kantenfluss === 1 || kantenfluss === -1 ? " laeuft" : ""}`}
                         >
-                          <i style={{ background: dfarbe(FARBEN[x.farbe]) }} />
-                          {f === -1 ? "von" : "an"} {name(x.zu)}
+                          <i style={{ background: dfarbe(FARBEN[kante.farbe]) }} />
+                          {kantenfluss === -1 ? "von" : "an"} {name(kante.zu)}
                           {!live && port ? `, ${port.l}` : ""}
                         </span>
                       );
@@ -258,42 +260,42 @@ function Liste({
 
 // Ein Schema zeichnen. Mit `live` zeigt es aktuelle Werte und fließende Leitungen.
 export function Zeichnung({
-  b,
+  bild,
   titel,
   live,
-  a,
+  anlage,
   art,
   gewaehlt,
   onWahl,
 }: {
-  b: Bild;
+  bild: Bild;
   titel: string;
   live?: Live | null;
-  a?: Anlage;
+  anlage?: Anlage;
   art?: "waerme" | "strom";
   gewaehlt?: string | null;
   onWahl?: (id: string) => void;
 }) {
   useDesign();
-  if (!b.knoten.length) return <div className="ui-leer">Hier ist noch nichts eingetragen.</div>;
-  const werte = live ? new Map(b.knoten.map((k) => [k.id, knotenLive(k, live)])) : undefined;
-  const fluss = live && a && art ? fluesse(a, b, live, art) : undefined;
-  const farben = [...new Set(b.kanten.map((x) => x.farbe))];
+  if (!bild.knoten.length) return <div className="ui-leer">Hier ist noch nichts eingetragen.</div>;
+  const werte = live ? new Map(bild.knoten.map((k) => [k.id, knotenLive(k, live)])) : undefined;
+  const fluss = live && anlage && art ? fluesse(anlage, bild, live, art) : undefined;
+  const farben = [...new Set(bild.kanten.map((x) => x.farbe))];
   return (
     <>
-      <Liste b={b} live={werte} fluss={fluss} onWahl={onWahl} />
+      <Liste bild={bild} live={werte} fluss={fluss} onWahl={onWahl} />
       <div className="an-bild an-breit">
         <svg
-          viewBox={`0 0 ${b.w} ${b.h}`}
-          style={{ minWidth: Math.min(b.w, 780) * 0.86, maxWidth: b.w * 1.1 }}
+          viewBox={`0 0 ${bild.w} ${bild.h}`}
+          style={{ minWidth: Math.min(bild.w, 780) * 0.86, maxWidth: bild.w * 1.1 }}
           role="group"
           aria-label={titel}
         >
           <defs>
-            {farben.map((f) => (
+            {farben.map((farbe) => (
               <marker
-                key={f}
-                id={`an-${f}`}
+                key={farbe}
+                id={`an-${farbe}`}
                 viewBox="0 0 10 10"
                 refX={9}
                 refY={5}
@@ -301,66 +303,66 @@ export function Zeichnung({
                 markerHeight={5.5}
                 orient="auto-start-reverse"
               >
-                <path d="M0 0L10 5L0 10z" fill={dfarbe(FARBEN[f])} />
+                <path d="M0 0L10 5L0 10z" fill={dfarbe(FARBEN[farbe])} />
               </marker>
             ))}
           </defs>
-          {b.spalten.map(
-            (s) =>
-              s.l && (
+          {bild.spalten.map(
+            (spalte) =>
+              spalte.l && (
                 <text
-                  key={`${s.x}|${s.y ?? 0}`}
-                  x={s.x}
-                  y={s.y ?? 16}
-                  textAnchor={s.y ? "start" : "middle"}
+                  key={`${spalte.x}|${spalte.y ?? 0}`}
+                  x={spalte.x}
+                  y={spalte.y ?? 16}
+                  textAnchor={spalte.y ? "start" : "middle"}
                   fontSize={12}
                   fill="var(--c-neben)"
                 >
-                  {s.l}
+                  {spalte.l}
                 </text>
               ),
           )}
-          {b.kanten.map((x) => (
+          {bild.kanten.map((kante) => (
             <path
-              key={`${x.von}|${x.zu}|${x.port ?? ""}`}
-              d={x.d}
+              key={`${kante.von}|${kante.zu}|${kante.port ?? ""}`}
+              d={kante.d}
               fill="none"
-              stroke={dfarbe(FARBEN[x.farbe])}
-              strokeWidth={x.farbe === "daten" ? 1.6 : 2}
-              strokeDasharray={x.geplant ? "6 4" : x.farbe === "daten" ? "2 4" : undefined}
-              opacity={fluss && x.farbe !== "daten" && !fluss.get(x) ? 0.38 : undefined}
-              markerEnd={fluss?.get(x) === -1 ? undefined : `url(#an-${x.farbe})`}
+              stroke={dfarbe(FARBEN[kante.farbe])}
+              strokeWidth={kante.farbe === "daten" ? 1.6 : 2}
+              strokeDasharray={kante.geplant ? "6 4" : kante.farbe === "daten" ? "2 4" : undefined}
+              opacity={fluss && kante.farbe !== "daten" && !fluss.get(kante) ? 0.38 : undefined}
+              markerEnd={fluss?.get(kante) === -1 ? undefined : `url(#an-${kante.farbe})`}
               markerStart={
                 fluss
-                  ? fluss.get(x) === -1
-                    ? `url(#an-${x.farbe})`
+                  ? fluss.get(kante) === -1
+                    ? `url(#an-${kante.farbe})`
                     : undefined
-                  : x.beide
-                    ? `url(#an-${x.farbe})`
+                  : kante.beide
+                    ? `url(#an-${kante.farbe})`
                     : undefined
               }
             />
           ))}
           {fluss &&
-            b.kanten
+            bild.kanten
               .filter((x) => fluss.get(x))
-              .map((x) => (
+              .map((kante) => (
                 <path
-                  key={`f${x.von}|${x.zu}`}
-                  d={x.d}
-                  className={`an-fluss${fluss.get(x) === -1 ? " rueck" : ""}`}
+                  key={`f${kante.von}|${kante.zu}`}
+                  d={kante.d}
+                  className={`an-fluss${fluss.get(kante) === -1 ? " rueck" : ""}`}
                   fill="none"
-                  stroke={dfarbe(FARBEN[x.farbe])}
+                  stroke={dfarbe(FARBEN[kante.farbe])}
                   strokeWidth={4.5}
                   strokeLinecap="round"
                   strokeDasharray="1 13"
                 />
               ))}
-          {b.knoten.map((k) => (
+          {bild.knoten.map((k) => (
             <Kasten
               key={k.id}
-              k={k}
-              titel={titelIm(b, k)}
+              knoten={k}
+              titel={titelIm(bild, k)}
               an={!!k.teil && k.teil === gewaehlt}
               live={werte?.get(k.id)}
               onWahl={onWahl}
@@ -373,15 +375,15 @@ export function Zeichnung({
 }
 
 // Unter den Eingaben. Am Handy füllt das Schema den ganzen Bildschirm, dort erscheint es erst auf Wunsch.
-export function SchemaKlapp(p: {
+export function SchemaKlapp(angaben: {
   art?: "waerme" | "strom";
-  a: Anlage;
+  anlage: Anlage;
   gewaehlt?: string | null;
   onWahl?: (id: string) => void;
 }) {
   const [zeig, setZeig] = useState(() => !window.matchMedia("(max-width: 700px)").matches);
   return zeig ? (
-    <AnlagenSchema {...p} />
+    <AnlagenSchema {...angaben} />
   ) : (
     <button type="button" className="ui-btn an-schemaknopf" onClick={() => setZeig(true)}>
       Schema ansehen
@@ -391,27 +393,27 @@ export function SchemaKlapp(p: {
 
 export function AnlagenSchema({
   art: nur,
-  a,
+  anlage,
   gewaehlt,
   onWahl,
 }: {
   art?: "waerme" | "strom";
-  a: Anlage;
+  anlage: Anlage;
   gewaehlt?: string | null;
   onWahl?: (id: string) => void;
 }) {
-  const [v, setV] = useState<"waerme" | "strom">("waerme");
-  const w = useMemo(() => waermeBild(a), [a]);
-  const s = useMemo(() => stromBild(a), [a]);
+  const [schemaArt, setSchemaArt] = useState<"waerme" | "strom">("waerme");
+  const waermebild = useMemo(() => waermeBild(anlage), [anlage]);
+  const strombild = useMemo(() => stromBild(anlage), [anlage]);
   const art =
     nur ??
-    (v === "waerme" && !w.knoten.length && s.knoten.length
+    (schemaArt === "waerme" && !waermebild.knoten.length && strombild.knoten.length
       ? "strom"
-      : v === "strom" && !s.knoten.length && w.knoten.length
+      : schemaArt === "strom" && !strombild.knoten.length && waermebild.knoten.length
         ? "waerme"
-        : v);
+        : schemaArt);
 
-  const b = art === "waerme" ? w : s;
+  const bild = art === "waerme" ? waermebild : strombild;
   return (
     <Karte
       titel={nur ? (nur === "waerme" ? "Wärmeschema" : "Stromschema") : "Schema"}
@@ -432,13 +434,13 @@ export function AnlagenSchema({
               { v: "strom" as const, l: "Strom" },
             ]}
             wert={art}
-            onChange={setV}
+            onChange={setSchemaArt}
           />
         )
       }
     >
       <Zeichnung
-        b={b}
+        bild={bild}
         titel={art === "waerme" ? "Schema der Wärmeseite" : "Schema der Stromseite"}
         gewaehlt={gewaehlt}
         onWahl={onWahl}

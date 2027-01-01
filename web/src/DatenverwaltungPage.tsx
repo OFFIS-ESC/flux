@@ -37,8 +37,8 @@ const STUFEN = [
 const stufe = (t?: TagInfo) =>
   STUFEN[!t || (t.vsSlots === 0 && !t.hasOther) ? 3 : t.vsPercent >= 99.5 ? 0 : t.vsPercent > 0 ? 1 : 2];
 
-const p2 = (n: number) => String(n).padStart(2, "0");
-const de = (n: number) => n.toLocaleString("de-DE");
+const zweistellig = (n: number) => String(n).padStart(2, "0");
+const mitPunkten = (n: number) => n.toLocaleString("de-DE");
 
 const lang = (iso: string) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("de-DE", {
@@ -83,12 +83,12 @@ export function DatenverwaltungPage() {
   const [erg, setErg] = useState<any>(null);
   const [schema, setSchema] = useState<Array<{ table: string; columns: Array<{ name: string }> }>>([]);
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
-  const lade = useCallback(async (j: number) => {
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
+  const lade = useCallback(async (jahrgewaehlt: number) => {
     setFehler(false);
     try {
-      const r = await fetch(`api/data/calendar?year=${j}`);
+      const r = await fetch(`api/data/calendar?year=${jahrgewaehlt}`);
       const d = await r.json();
       if (!Array.isArray(d.days)) throw new Error();
       setTage(new Map(d.days.map((t: TagInfo) => [t.date, t])));
@@ -122,26 +122,26 @@ export function DatenverwaltungPage() {
     };
   }, [tag]);
 
-  const loesche = async (a: string, z: string) => {
-    const w = a === z ? `am ${kurzD(a)}` : `vom ${kurzD(a)} bis ${kurzD(z)}`;
+  const loesche = async (von: string, bis: string) => {
+    const wann = von === bis ? `am ${kurzD(von)}` : `vom ${kurzD(von)} bis ${kurzD(bis)}`;
     if (
       !window.confirm(
-        `Alle Messdaten ${w} löschen? Auch Protokolle aus dieser Zeit werden gelöscht, Börsenstrompreise bleiben.\n\nDas lässt sich nicht rückgängig machen. Eine Sicherung erstellst du unter Import / Export.`,
+        `Alle Messdaten ${wann} löschen? Auch Protokolle aus dieser Zeit werden gelöscht, Börsenstrompreise bleiben.\n\nDas lässt sich nicht rückgängig machen. Eine Sicherung erstellst du unter Import / Export.`,
       )
     ) {
       return;
     }
 
     setBusy(true);
-    const r = await sende("api/data/delete", { von: a, bis: z });
-    const n = Object.values(r.deleted ?? {}).reduce((x: number, y) => x + Number(y), 0);
-    setM(
-      r.ok
-        ? { ok: true, text: `${de(n)} Datensätze ${w} gelöscht.` }
-        : { ok: false, text: `Nicht gelöscht: ${r.error}` },
+    const ergebnis = await sende("api/data/delete", { von: von, bis: bis });
+    const geloeschte = Object.values(ergebnis.deleted ?? {}).reduce((x: number, y) => x + Number(y), 0);
+    setMeldung(
+      ergebnis.ok
+        ? { ok: true, text: `${mitPunkten(geloeschte)} Datensätze ${wann} gelöscht.` }
+        : { ok: false, text: `Nicht gelöscht: ${ergebnis.error}` },
     );
 
-    if (r.ok) {
+    if (ergebnis.ok) {
       setTag(null);
       await lade(jahr);
     }
@@ -152,8 +152,8 @@ export function DatenverwaltungPage() {
   const fuehreAus = async () => {
     setBusy(true);
     setErg(null);
-    let r = await sende("api/data/sql", { sql });
-    if (r.bestaetigen) {
+    let ergebnis = await sende("api/data/sql", { sql });
+    if (ergebnis.bestaetigen) {
       if (
         !window.confirm(
           `Diese Anweisung verändert die Datenbank und lässt sich nicht rückgängig machen:\n\n${sql}\n\nAusführen?`,
@@ -163,18 +163,18 @@ export function DatenverwaltungPage() {
         return;
       }
 
-      r = await sende("api/data/sql", { sql, bestaetigt: true });
+      ergebnis = await sende("api/data/sql", { sql, bestaetigt: true });
     }
 
-    setErg(r);
-    if (r.ok && r.kind === "changes") lade(jahr);
+    setErg(ergebnis);
+    if (ergebnis.ok && ergebnis.kind === "changes") lade(jahr);
     setBusy(false);
   };
 
-  const id = (mo: number, t: number) => `${jahr}-${p2(mo + 1)}-${p2(t)}`;
+  const id = (mo: number, t: number) => `${jahr}-${zweistellig(mo + 1)}-${zweistellig(t)}`;
   const laenge = (mo: number) => new Date(jahr, mo + 1, 0).getDate();
   const vorher = (new Date(jahr, monat, 1).getDay() + 6) % 7;
-  const da = teile?.filter((t) => t.count > 0) ?? [];
+  const belegte = teile?.filter((t) => t.count > 0) ?? [];
   const falsch = !!von && !!bis && von > bis;
   return (
     <Seite
@@ -208,27 +208,27 @@ export function DatenverwaltungPage() {
         ) : (
           <>
             <div className="dv-jahr">
-              {MONATE.map((n, mo) => {
-                const voll = Array.from({ length: laenge(mo) }, (_, i) => tage.get(id(mo, i + 1))).filter(
-                  (t) => t && t.vsPercent >= 99.5,
-                ).length;
+              {MONATE.map((monatsname, monatIndex) => {
+                const voll = Array.from({ length: laenge(monatIndex) }, (_, i) =>
+                  tage.get(id(monatIndex, i + 1)),
+                ).filter((t) => t && t.vsPercent >= 99.5).length;
 
                 return (
                   <button
-                    key={n}
+                    key={monatsname}
                     type="button"
                     className="dv-monat"
-                    aria-pressed={mo === monat}
-                    aria-label={`${n}, ${voll} Tage vollständig`}
+                    aria-pressed={monatIndex === monat}
+                    aria-label={`${monatsname}, ${voll} Tage vollständig`}
                     onClick={() => {
-                      setMonat(mo);
+                      setMonat(monatIndex);
                       setTag(null);
                     }}
                   >
-                    <span>{n}</span>
+                    <span>{monatsname}</span>
                     <span className="dv-streifen">
-                      {Array.from({ length: laenge(mo) }, (_, i) => (
-                        <i key={i} style={{ background: stufe(tage.get(id(mo, i + 1)))[2] }} />
+                      {Array.from({ length: laenge(monatIndex) }, (_, i) => (
+                        <i key={i} style={{ background: stufe(tage.get(id(monatIndex, i + 1)))[2] }} />
                       ))}
                     </span>
                   </button>
@@ -247,17 +247,17 @@ export function DatenverwaltungPage() {
                 <span key={`l${i}`} />
               ))}
               {Array.from({ length: laenge(monat) }, (_, i) => {
-                const d = id(monat, i + 1);
-                const s = stufe(tage.get(d));
+                const datum = id(monat, i + 1);
+                const deckung = stufe(tage.get(datum));
                 return (
                   <button
-                    key={d}
+                    key={datum}
                     type="button"
-                    disabled={d > heute}
-                    aria-pressed={d === tag}
-                    aria-label={`${i + 1}. ${MONATE[monat]}, ${s[1]}`}
-                    style={{ background: s[2], color: s[3], opacity: d > heute ? 0.4 : 1 }}
-                    onClick={() => setTag(d === tag ? null : d)}
+                    disabled={datum > heute}
+                    aria-pressed={datum === tag}
+                    aria-label={`${i + 1}. ${MONATE[monat]}, ${deckung[1]}`}
+                    style={{ background: deckung[2], color: deckung[3], opacity: datum > heute ? 0.4 : 1 }}
+                    onClick={() => setTag(datum === tag ? null : datum)}
                   >
                     {i + 1}
                   </button>
@@ -271,7 +271,7 @@ export function DatenverwaltungPage() {
                   <p className="ui-neben">Wird geladen …</p>
                 ) : teile === null ? (
                   <Hinweisbox art="fehler">Der Tag konnte nicht geladen werden.</Hinweisbox>
-                ) : !da.length ? (
+                ) : !belegte.length ? (
                   <p className="ui-neben">Keine Daten an diesem Tag.</p>
                 ) : (
                   <>
@@ -285,11 +285,11 @@ export function DatenverwaltungPage() {
                           </tr>
                         </thead>
                         <tbody>
-                          {da.map((t) => (
+                          {belegte.map((t) => (
                             <tr key={t.table}>
                               <th>{t.label}</th>
-                              <td>{de(t.count)}</td>
-                              <td>{t.percent != null ? `${de(t.percent)} %` : ""}</td>
+                              <td>{mitPunkten(t.count)}</td>
+                              <td>{t.percent != null ? `${mitPunkten(t.percent)} %` : ""}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -361,14 +361,14 @@ export function DatenverwaltungPage() {
         {erg && !erg.ok && <Hinweisbox art="fehler">{erg.error}</Hinweisbox>}
         {erg?.kind === "changes" && (
           <Hinweisbox>
-            {de(erg.changes)} {erg.changes === 1 ? "Zeile" : "Zeilen"} geändert.
+            {mitPunkten(erg.changes)} {erg.changes === 1 ? "Zeile" : "Zeilen"} geändert.
           </Hinweisbox>
         )}
         {erg?.kind === "rows" && (
           <>
             <p className="ui-neben">
-              {de(erg.rowCount)} {erg.rowCount === 1 ? "Zeile" : "Zeilen"}
-              {erg.truncated ? `, die ersten ${de(erg.rows.length)} werden angezeigt` : ""}
+              {mitPunkten(erg.rowCount)} {erg.rowCount === 1 ? "Zeile" : "Zeilen"}
+              {erg.truncated ? `, die ersten ${mitPunkten(erg.rows.length)} werden angezeigt` : ""}
             </p>
             {erg.rows.length > 0 && (
               <div className="ui-tabrahmen" style={{ maxHeight: 480, overflowY: "auto" }}>
@@ -396,13 +396,13 @@ export function DatenverwaltungPage() {
         )}
         <details className="qu-mehr">
           <summary>Beispiele</summary>
-          {BEISPIELE.map(([t, q]) => (
-            <div key={t} className="ui-wahlzeile">
+          {BEISPIELE.map(([titel, abfrage]) => (
+            <div key={titel} className="ui-wahlzeile">
               <div className="ui-schritt-text">
-                <div>{t}</div>
-                <code className="ui-neben">{q}</code>
+                <div>{titel}</div>
+                <code className="ui-neben">{abfrage}</code>
               </div>
-              <button type="button" className="ui-btn" onClick={() => setSql(q)}>
+              <button type="button" className="ui-btn" onClick={() => setSql(abfrage)}>
                 Übernehmen
               </button>
             </div>
@@ -425,7 +425,7 @@ export function DatenverwaltungPage() {
           ))}
         </details>
       </details>
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

@@ -152,14 +152,14 @@ export const zapfDle = (b: WpBau): Extra | undefined =>
 
 // Alle übrigen stehen oben im Haus nebeneinander, die Klimaanlage rechts an der Außenwand. In einem Haus ohne
 // Heizwasser stehen elektrische Heizungen dort, wo sonst Heizkörper sind.
-export function plaetze(b: WpBau, m: Pick<Mass, "raum">): Array<{ e: Extra; x: number }> {
-  const zapf = zapfDle(b);
-  const links = b.ohne ? m.raum[0] : 764;
+export function plaetze(bau: WpBau, mass: Pick<Mass, "raum">): Array<{ e: Extra; x: number }> {
+  const zapf = zapfDle(bau);
+  const links = bau.ohne ? mass.raum[0] : 764;
   let x = links;
   return (["ofen", "direkt", "dle", "klima"] as const).flatMap((art) => {
-    const e = b.extras?.find((y) => y.art === art);
-    if (!e || e === zapf || (b.ohne && art === "direkt")) return [];
-    if (art === "klima") return [{ e, x: b.solar ? 1092 : 1130 }];
+    const e = bau.extras?.find((y) => y.art === art);
+    if (!e || e === zapf || (bau.ohne && art === "direkt")) return [];
+    if (art === "klima") return [{ e, x: bau.solar ? 1092 : 1130 }];
     x += 108;
     return [{ e, x: x - 108 }];
   });
@@ -167,27 +167,27 @@ export function plaetze(b: WpBau, m: Pick<Mass, "raum">): Array<{ e: Extra; x: n
 
 // Hält eine frei zusammengestellte Anlage stimmig: Ohne Speicher gibt es weder Heizstab noch Solarthermie, ein
 // einzelner Wärmetauscher nimmt die ganze Höhe ein, und nur Gas- und Ölgeräte machen Warmwasser im Durchlauf.
-export function stimmig(b: WpBau): WpBau {
-  const kombi = !!b.kessel?.kombi && !b.tank && ["gas", "fluessiggas", "oel"].includes(b.kessel.art);
-  const solar = b.solar && b.tank;
-  const solarHeizt = solar && !b.ohne && !!b.solarHeizt;
+export function stimmig(bau: WpBau): WpBau {
+  const kombi = !!bau.kessel?.kombi && !bau.tank && ["gas", "fluessiggas", "oel"].includes(bau.kessel.art);
+  const solar = bau.solar && bau.tank;
+  const solarHeizt = solar && !bau.ohne && !!bau.solarHeizt;
   return {
-    ...b,
+    ...bau,
     solarHeizt,
-    ...(b.ohne ? { kessel: null, puffer: null } : {}),
+    ...(bau.ohne ? { kessel: null, puffer: null } : {}),
     solar,
-    heizstab: b.heizstab && b.tank,
-    tankArt: !b.tank
+    heizstab: bau.heizstab && bau.tank,
+    tankArt: !bau.tank
       ? null
       : solarHeizt
         ? "kombi"
-        : b.solarHeizt === false && b.tankArt === "kombi"
+        : bau.solarHeizt === false && bau.tankArt === "kombi"
           ? "trinkwasser"
-          : (b.tankArt ?? "trinkwasser"),
-    ...(b.kessel && !b.ohne ? { kessel: { ...b.kessel, kombi } } : {}),
-    tauscher: !b.tank
+          : (bau.tankArt ?? "trinkwasser"),
+    ...(bau.kessel && !bau.ohne ? { kessel: { ...bau.kessel, kombi } } : {}),
+    tauscher: !bau.tank
       ? []
-      : b.ohne
+      : bau.ohne
         ? solar
           ? [{ lage: "ganz", typ: "wendel", von: "solar" }]
           : []
@@ -216,10 +216,10 @@ export interface Mass {
 }
 
 // Maße der Zeichnung, abhängig von Heizung und Speicher.
-export function mass(b: WpBau): Mass {
-  const v = variante(b);
-  const rechts = b.tank ? 1008 : b.kessel?.kombi || zapfDle(b) ? 1066 : 1226;
-  const m = {
+export function mass(bau: WpBau): Mass {
+  const bauvariante = variante(bau);
+  const rechts = bau.tank ? 1008 : bau.kessel?.kombi || zapfDle(bau) ? 1066 : 1226;
+  const masse = {
     ohne: { hx: 0, pumpe: 0, wand: 250, traufe: 90, rueck: 0, aussen: null, innen: null, l: 300, links: 170 },
     kessel: {
       hx: 384,
@@ -242,7 +242,7 @@ export function mass(b: WpBau): Mass {
       aussen: null,
       innen: [62, 626],
       l: 722,
-      links: b.quelle === "abluft" ? 0 : -70,
+      links: bau.quelle === "abluft" ? 0 : -70,
     },
     split: {
       hx: 500,
@@ -267,7 +267,7 @@ export function mass(b: WpBau): Mass {
       links: 0,
     },
     erde: { hx: 430, pumpe: 516, wand: 116, traufe: 90, rueck: 638, aussen: null, innen: [134, 626], l: 722, links: 0 },
-  }[v] as {
+  }[bauvariante] as {
     hx: number;
     pumpe: number;
     wand: number;
@@ -280,18 +280,18 @@ export function mass(b: WpBau): Mass {
   };
 
   // Beim Monoblock im Freien ist das Haus niedriger. Für weitere Geräte wird es so hoch wie sonst.
-  const hoch = v === "mono" && plaetze(b, { raum: [m.l, rechts] }).length > 0;
+  const hoch = bauvariante === "mono" && plaetze(bau, { raum: [masse.l, rechts] }).length > 0;
   return {
-    v,
-    hx: m.hx,
-    pumpe: m.pumpe,
-    wand: m.wand,
-    traufe: hoch ? 90 : m.traufe,
-    rueck: m.rueck,
-    aussen: m.aussen,
-    innen: m.innen,
-    raum: [m.l, rechts],
-    links: m.links,
+    v: bauvariante,
+    hx: masse.hx,
+    pumpe: masse.pumpe,
+    wand: masse.wand,
+    traufe: hoch ? 90 : masse.traufe,
+    rueck: masse.rueck,
+    aussen: masse.aussen,
+    innen: masse.innen,
+    raum: [masse.l, rechts],
+    links: masse.links,
   };
 }
 
@@ -301,9 +301,9 @@ export const RAUM_MAX = 12;
 // Räume in Spalten und Zeilen verteilen. `mehr`: Räume, die keinen Platz fanden.
 export function raumRaster(
   anzahl: number,
-  m: Mass,
+  mass: Mass,
 ): { spalten: number; zeilen: number; breite: number; mehr: number; gezeigt: number } {
-  const platz = m.raum[1] - m.raum[0];
+  const platz = mass.raum[1] - mass.raum[0];
   const spalten = Math.max(1, Math.min(anzahl || 1, Math.floor((platz + 5) / 92)));
   const gezeigt = Math.min(anzahl, Math.max(RAUM_MAX, spalten * 3));
   const zeilen = Math.ceil(gezeigt / spalten);

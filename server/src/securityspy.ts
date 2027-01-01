@@ -113,17 +113,17 @@ export function parseSystemInfo(xml: string): SsSnapshot {
     .slice(1)
     .map((b) => b.split("</camera>")[0]);
 
-  for (const cb of camBlocks) {
-    const numStr = tag(cb, "number");
+  for (const kamerablock of camBlocks) {
+    const numStr = tag(kamerablock, "number");
     if (numStr == null) continue;
-    const smStr = tag(cb, "timesincelastmotion");
+    const smStr = tag(kamerablock, "timesincelastmotion");
     cameras.push({
       number: Number(numStr),
-      name: tag(cb, "name") || `Kamera ${numStr}`,
-      connected: (tag(cb, "connected") ?? "").toLowerCase() === "yes",
-      width: tag(cb, "width") ? Number(tag(cb, "width")) : undefined,
-      height: tag(cb, "height") ? Number(tag(cb, "height")) : undefined,
-      mdEnabled: (tag(cb, "md_enabled") ?? "").toLowerCase() === "yes",
+      name: tag(kamerablock, "name") || `Kamera ${numStr}`,
+      connected: (tag(kamerablock, "connected") ?? "").toLowerCase() === "yes",
+      width: tag(kamerablock, "width") ? Number(tag(kamerablock, "width")) : undefined,
+      height: tag(kamerablock, "height") ? Number(tag(kamerablock, "height")) : undefined,
+      mdEnabled: (tag(kamerablock, "md_enabled") ?? "").toLowerCase() === "yes",
       secondsSinceMotion: smStr != null && smStr !== "" ? Number(smStr) : null,
     });
   }
@@ -183,9 +183,9 @@ export function hatSsEreignis(sourceId: string, cam: number, art: SsEventArt): b
 //   2026-09-06T13:24:04 124 2 CLASSIFY 0 88   (Info: Klasse-Index, Prozent) – Variante
 // Da das INFO-Feld je Version variiert, werten wir tolerant aus.
 function verarbeiteEventZeile(sourceId: string, zeile: string): void {
-  const z = zeile.trim();
-  if (!z || z.includes("NULL")) return; // Heartbeat ignorieren
-  const teile = z.split(/\s+/);
+  const zeile0 = zeile.trim();
+  if (!zeile0 || zeile0.includes("NULL")) return; // Heartbeat ignorieren
+  const teile = zeile0.split(/\s+/);
   if (teile.length < 4) return;
   // Kameranummer und Typ finden (Typ ist ein Großbuchstaben-Token).
   const typIdx = teile.findIndex((t) => /^[A-Z_]{3,}$/.test(t));
@@ -408,17 +408,17 @@ export function parseRecordings(xml: string): SsRecording[] {
     .slice(1)
     .map((e) => e.split("</entry>")[0]);
 
-  for (const e of entries) {
-    const linkTag = (e.match(/<link\b[^>]*\/?>/) ?? [""])[0];
+  for (const eintrag of entries) {
+    const linkTag = (eintrag.match(/<link\b[^>]*\/?>/) ?? [""])[0];
     const href = (linkTag.match(/href="([^"]*)"/) ?? [])[1];
     if (!href) continue;
     out.push({
-      title: tag(e, "title") ?? "",
+      title: tag(eintrag, "title") ?? "",
       href: decodeXml(href),
       type: (linkTag.match(/type="([^"]*)"/) ?? [])[1] ?? "video/quicktime",
       length: Number((linkTag.match(/length="([^"]*)"/) ?? [])[1] ?? 0),
-      updated: tag(e, "updated") ?? "",
-      cameraNum: Number(tag(e, "bsl:cameraNum") ?? -1),
+      updated: tag(eintrag, "updated") ?? "",
+      cameraNum: Number(tag(eintrag, "bsl:cameraNum") ?? -1),
     });
   }
 
@@ -517,12 +517,12 @@ export function proxyRecording(
     { host: cfg.host, port: cfg.port ?? 8000, path: pfad, method: "GET", headers, agent: kameraAgent },
     (up) => {
       upResp = up;
-      const h: Record<string, string> = { "Cache-Control": "no-store" };
-      if (up.headers["content-type"]) h["Content-Type"] = String(up.headers["content-type"]);
-      if (up.headers["content-length"]) h["Content-Length"] = String(up.headers["content-length"]);
-      if (up.headers["content-range"]) h["Content-Range"] = String(up.headers["content-range"]);
-      if (up.headers["accept-ranges"]) h["Accept-Ranges"] = String(up.headers["accept-ranges"]);
-      res.writeHead(up.statusCode ?? 200, h);
+      const kopfzeilen: Record<string, string> = { "Cache-Control": "no-store" };
+      if (up.headers["content-type"]) kopfzeilen["Content-Type"] = String(up.headers["content-type"]);
+      if (up.headers["content-length"]) kopfzeilen["Content-Length"] = String(up.headers["content-length"]);
+      if (up.headers["content-range"]) kopfzeilen["Content-Range"] = String(up.headers["content-range"]);
+      if (up.headers["accept-ranges"]) kopfzeilen["Accept-Ranges"] = String(up.headers["accept-ranges"]);
+      res.writeHead(up.statusCode ?? 200, kopfzeilen);
       up.pipe(res);
       up.on("error", abbruch);
       up.on("end", abbruch);

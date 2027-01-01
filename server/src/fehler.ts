@@ -20,25 +20,28 @@ const HILFE = "Wenn es öfter vorkommt, melde es bitte auf GitHub. Die Einzelhei
 // Nicht behandelte Fehler abfangen und melden, statt FLUX zu beenden.
 export function fangeProgrammfehler(): void {
   // Eine vergessene Fehlerbehandlung an einer Stelle soll nicht alles beenden.
-  process.on("unhandledRejection", (e) => {
-    console.error("Unerwarteter Fehler:", e);
-    db.addLog(db.LOG_LEVELS.error, "server", `Unerwarteter Fehler: ${kurz(e)}`);
+  process.on("unhandledRejection", (fehler) => {
+    console.error("Unerwarteter Fehler:", fehler);
+    db.addLog(db.LOG_LEVELS.error, "server", `Unerwarteter Fehler: ${kurz(fehler)}`);
     stoerung("intern", {
       stufe: "warnung",
       ereignis: true,
       titel: "In FLUX ist ein unerwarteter Fehler aufgetreten",
       folge: "Eine einzelne Aufgabe wurde abgebrochen. FLUX läuft weiter.",
       tun: HILFE,
-      detail: String((e as any)?.message ?? e).slice(0, 300),
+      detail: String((fehler as any)?.message ?? fehler).slice(0, 300),
     });
   });
 
   // Hier ist der Zustand des Programms ungewiss: festhalten und neu starten lassen.
-  process.on("uncaughtException", (e) => {
-    console.error("FLUX beendet sich nach einem Fehler:", e);
+  process.on("uncaughtException", (fehler) => {
+    console.error("FLUX beendet sich nach einem Fehler:", fehler);
     try {
-      db.addLog(db.LOG_LEVELS.error, "server", `Absturz: ${kurz(e)}`);
-      db.setSettingRaw("absturz", JSON.stringify({ am: Date.now(), text: String(e?.message ?? e).slice(0, 300) }));
+      db.addLog(db.LOG_LEVELS.error, "server", `Absturz: ${kurz(fehler)}`);
+      db.setSettingRaw(
+        "absturz",
+        JSON.stringify({ am: Date.now(), text: String(fehler?.message ?? fehler).slice(0, 300) }),
+      );
     } catch {
       /* steht auf der Konsole */
     }
@@ -47,8 +50,8 @@ export function fangeProgrammfehler(): void {
   });
 
   try {
-    const a = JSON.parse(db.getSettingRaw("absturz") || "null");
-    if (!a) return;
+    const absturz = JSON.parse(db.getSettingRaw("absturz") || "null");
+    if (!absturz) return;
     db.setSettingRaw("absturz", "");
     stoerung("absturz", {
       stufe: "fehler",
@@ -56,7 +59,7 @@ export function fangeProgrammfehler(): void {
       titel: "FLUX ist abgestürzt und wurde neu gestartet",
       folge: "Für die Zeit dazwischen fehlen Messwerte, und es liefen keine Regeln.",
       tun: HILFE,
-      detail: `${new Date(a.am).toLocaleString("de-DE")}: ${a.text}`,
+      detail: `${new Date(absturz.am).toLocaleString("de-DE")}: ${absturz.text}`,
     });
   } catch {
     /* unlesbarer Merker */

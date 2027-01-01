@@ -6,13 +6,13 @@
 // Stromkosten.
 
 import { useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Karte, Werteliste } from "./ui/Bausteine";
 import { eur, farbe, useBilanz } from "./WaermebilanzPage";
 import { dfarbe } from "./ui/design";
 
-const kwh = (v: number) => (v >= 10000 ? `${nf(v / 1000, 1)} MWh` : `${nf(v, 0)} kWh`);
-const kg = (v: number) => (v >= 1000 ? `${nf(v / 1000, 1)} t` : `${nf(v, 0)} kg`);
+const kwh = (v: number) => (v >= 10000 ? `${zahlText(v / 1000, 1)} MWh` : `${zahlText(v, 0)} kWh`);
+const gewicht = (v: number) => (v >= 1000 ? `${zahlText(v / 1000, 1)} t` : `${zahlText(v, 0)} kg`);
 
 interface Kosten {
   strom: number;
@@ -27,39 +27,39 @@ interface Kosten {
 }
 
 export function RueckblickWaerme({ von, bis }: { von: string; bis: string }) {
-  const [da, setDa] = useState(false);
-  const [k, setK] = useState<{ key: string; k: Kosten } | null>(null);
+  const [sichtbar, setSichtbar] = useState(false);
+  const [geladen, setGeladen] = useState<{ key: string; k: Kosten } | null>(null);
   const key = `${von}|${bis}`;
-  const { d } = useBilanz(von, bis, "monat");
+  const { d: bilanz } = useBilanz(von, bis, "monat");
   useEffect(() => {
     fetch("api/brennstoff")
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => setDa(!!j?.zaehler?.length))
+      .then((j) => setSichtbar(!!j?.zaehler?.length))
       .catch(() => {});
   }, []);
 
   useEffect(() => {
-    if (!da) return;
+    if (!sichtbar) return;
     let ab = false;
     fetch(`api/waerme/energiekosten?von=${von}&bis=${bis}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab && j.ok) setK({ key, k: j });
+        if (!ab && j.ok) setGeladen({ key, k: j });
       })
       .catch(() => {});
 
     return () => {
       ab = true;
     };
-  }, [da, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sichtbar, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const l = (d?.zeilen ?? []).filter((x) => (x.waerme ?? 0) > 0).sort((a, b) => b.waerme! - a.waerme!);
-  const summe = l.reduce((n, x) => n + x.waerme!, 0);
-  const g = Math.max(1, ...l.map((x) => x.waerme!));
-  const w = k?.key === key ? k.k : null;
+  const zeilen = (bilanz?.zeilen ?? []).filter((x) => (x.waerme ?? 0) > 0).sort((a, b) => b.waerme! - a.waerme!);
+  const summe = zeilen.reduce((n, x) => n + x.waerme!, 0);
+  const groesster = Math.max(1, ...zeilen.map((x) => x.waerme!));
+  const kosten = geladen?.key === key ? geladen.k : null;
   return (
     <>
-      {(da || l.length > 1) && (
+      {(sichtbar || zeilen.length > 1) && (
         <Karte
           titel="Woher kam die Wärme"
           info={
@@ -69,28 +69,31 @@ export function RueckblickWaerme({ von, bis }: { von: string; bis: string }) {
             </p>
           }
         >
-          {!d ? (
+          {!bilanz ? (
             <div className="ui-leer">Wird berechnet …</div>
-          ) : !l.length ? (
+          ) : !zeilen.length ? (
             <div className="ui-leer">Für diesen Zeitraum liegen keine Werte vor.</div>
           ) : (
-            l.map((x) => (
-              <div key={x.id} className="rb-bereich">
+            zeilen.map((zeile) => (
+              <div key={zeile.id} className="rb-bereich">
                 <div className="rb-bereich-kopf">
-                  <span>{x.label}</span>
+                  <span>{zeile.label}</span>
                   <b>
-                    {kwh(x.waerme!)}, {nf((x.waerme! / summe) * 100, 0)} %
+                    {kwh(zeile.waerme!)}, {zahlText((zeile.waerme! / summe) * 100, 0)} %
                   </b>
                 </div>
                 <div
                   className="rb-balken"
                   role="img"
-                  aria-label={`${nf((x.waerme! / summe) * 100, 0)} Prozent der Wärme`}
+                  aria-label={`${zahlText((zeile.waerme! / summe) * 100, 0)} Prozent der Wärme`}
                 >
-                  <div style={{ width: `${(x.waerme! / g) * 100}%`, background: dfarbe(farbe(x)) }} />
+                  <div style={{ width: `${(zeile.waerme! / groesster) * 100}%`, background: dfarbe(farbe(zeile)) }} />
                 </div>
                 <div className="ui-neben">
-                  {[x.preisCt != null && `${nf(x.preisCt, 1)} ct je kWh Wärme`, x.geschaetzt && "geschätzt"]
+                  {[
+                    zeile.preisCt != null && `${zahlText(zeile.preisCt, 1)} ct je kWh Wärme`,
+                    zeile.geschaetzt && "geschätzt",
+                  ]
                     .filter(Boolean)
                     .join(", ")}
                 </div>
@@ -99,7 +102,7 @@ export function RueckblickWaerme({ von, bis }: { von: string; bis: string }) {
           )}
         </Karte>
       )}
-      {da && (
+      {sichtbar && (
         <Karte
           titel="Energiekosten gesamt"
           info={
@@ -109,38 +112,47 @@ export function RueckblickWaerme({ von, bis }: { von: string; bis: string }) {
             </p>
           }
         >
-          {!w ? (
+          {!kosten ? (
             <div className="ui-leer">Wird berechnet …</div>
           ) : (
             <>
               <Werteliste
                 zeilen={[
-                  ["Strom aus dem Netz", eur(w.strom)],
-                  w.verguetung > 0 && ["Einspeisevergütung", `− ${eur(w.verguetung)}`],
-                  ["Brennstoffe", eur(w.brennstoff)],
-                  w.grund > 0 && ["Grundpreis Gas und Fernwärme", eur(w.grund)],
-                  w.bonus > 0 && ["Bonus, anteilig", `− ${eur(w.bonus)}`],
-                  w.wartung > 0 && ["Wartung, anteilig", eur(w.wartung)],
+                  ["Strom aus dem Netz", eur(kosten.strom)],
+                  kosten.verguetung > 0 && ["Einspeisevergütung", `− ${eur(kosten.verguetung)}`],
+                  ["Brennstoffe", eur(kosten.brennstoff)],
+                  kosten.grund > 0 && ["Grundpreis Gas und Fernwärme", eur(kosten.grund)],
+                  kosten.bonus > 0 && ["Bonus, anteilig", `− ${eur(kosten.bonus)}`],
+                  kosten.wartung > 0 && ["Wartung, anteilig", eur(kosten.wartung)],
                   [
                     <b>Zusammen</b>,
-                    <b>{eur(w.strom - w.verguetung + w.brennstoff + w.grund + w.wartung - w.bonus)}</b>,
+                    <b>
+                      {eur(
+                        kosten.strom -
+                          kosten.verguetung +
+                          kosten.brennstoff +
+                          kosten.grund +
+                          kosten.wartung -
+                          kosten.bonus,
+                      )}
+                    </b>,
                   ],
                 ]}
               />
-              {w.preisFehlt && (
+              {kosten.preisFehlt && (
                 <p className="ui-neben">Für einen Brennstoff fehlt der Preis, die Summe ist deshalb zu niedrig.</p>
               )}
             </>
           )}
         </Karte>
       )}
-      {w && (
+      {kosten && (
         <Karte titel="CO₂ verursacht">
           <Werteliste
             zeilen={[
-              ["Strom aus dem Netz", kg(w.co2StromKg)],
-              ["Brennstoffe", kg(w.co2BrennstoffKg)],
-              [<b>Zusammen</b>, <b>{kg(w.co2StromKg + w.co2BrennstoffKg)}</b>],
+              ["Strom aus dem Netz", gewicht(kosten.co2StromKg)],
+              ["Brennstoffe", gewicht(kosten.co2BrennstoffKg)],
+              [<b>Zusammen</b>, <b>{gewicht(kosten.co2StromKg + kosten.co2BrennstoffKg)}</b>],
             ]}
           />
         </Karte>

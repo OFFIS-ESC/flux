@@ -182,7 +182,7 @@ function withClient<T>(
   port: number,
   unitId: number,
   timeoutMs: number,
-  fn: (client: ModbusTCPClient) => Promise<T>,
+  aufgabe: (client: ModbusTCPClient) => Promise<T>,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
     const socket = new net.Socket();
@@ -209,7 +209,7 @@ function withClient<T>(
     socket.on("error", (e) => finish(e));
     socket.connect(port, host, async () => {
       try {
-        finish(null, await fn(client));
+        finish(null, await aufgabe(client));
       } catch (e: any) {
         finish(e instanceof Error ? e : new Error(String(e)));
       }
@@ -229,16 +229,16 @@ export function readMarstekModbus(
     const regs = coreRegs(model);
     const values: Record<string, number> = {};
     const display: Array<{ label: string; value: number; unit: string; metric?: string }> = [];
-    for (const r of regs) {
+    for (const register of regs) {
       try {
-        const resp = await client.readHoldingRegisters(r.addr, r.words);
+        const resp = await client.readHoldingRegisters(register.addr, register.words);
         const words = resp.response.body.valuesAsArray as unknown as number[];
-        const val = combine([...words], r.signed) * r.scale;
+        const val = combine([...words], register.signed) * register.scale;
         const rounded = Math.round(val * 1000) / 1000;
-        values[r.metric] = rounded;
+        values[register.metric] = rounded;
         // Batteriestrom wird zwar gelesen, aber auf Wunsch nicht mehr angezeigt.
-        if (r.metric !== "current") {
-          display.push({ label: r.label, value: rounded, unit: r.unit, metric: r.metric });
+        if (register.metric !== "current") {
+          display.push({ label: register.label, value: rounded, unit: register.unit, metric: register.metric });
         }
       } catch {
         // Modellabhängig nicht verfügbare Register überspringen.
@@ -308,11 +308,11 @@ async function readMarstekModules(client: ModbusTCPClient): Promise<MarstekModul
   const s16 = (v: number): number => (v >= 0x8000 ? v - 0x10000 : v);
 
   // Modulzahl bestimmen; ohne plausiblen Wert bis zur Obergrenze probieren.
-  let n = await rd1(MARSTEK_MODULE.countAddr);
-  if (n == null || n <= 0 || n > MARSTEK_MODULE.maxModules) n = MARSTEK_MODULE.maxModules;
+  let anzahl = await rd1(MARSTEK_MODULE.countAddr);
+  if (anzahl == null || anzahl <= 0 || anzahl > MARSTEK_MODULE.maxModules) anzahl = MARSTEK_MODULE.maxModules;
 
   const out: MarstekModuleStatus[] = [];
-  for (let i = 1; i <= n; i++) {
+  for (let i = 1; i <= anzahl; i++) {
     const base = MARSTEK_MODULE.base + (i - 1) * MARSTEK_MODULE.stride;
     // SoC (×0,1 %). Schlägt schon das fehl, existiert das Modul nicht -> Abbruch.
     const socRaw = await rd1(base + MARSTEK_MODULE.socOffset);
@@ -360,7 +360,7 @@ export async function readMarstekModbusControl(
   timeoutMs: number,
 ): Promise<{ forceMode: number | null; chargeToSoc: number | null; backup: number | null }> {
   return withClient(host, port, unitId, timeoutMs, async (client) => {
-    const rd = async (addr: number): Promise<number | null> => {
+    const lies = async (addr: number): Promise<number | null> => {
       try {
         const r = await client.readHoldingRegisters(addr, 1);
         return (r.response.body.valuesAsArray as unknown as number[])[0];
@@ -370,9 +370,9 @@ export async function readMarstekModbusControl(
     };
 
     return {
-      forceMode: await rd(CTRL.forceMode),
-      chargeToSoc: await rd(CTRL.chargeToSoc),
-      backup: await rd(CTRL.backup),
+      forceMode: await lies(CTRL.forceMode),
+      chargeToSoc: await lies(CTRL.chargeToSoc),
+      backup: await lies(CTRL.backup),
     };
   });
 }

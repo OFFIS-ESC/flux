@@ -53,14 +53,14 @@ export function setzeGroesse(g: Groesse): void {
 // Größe lesen und bei einem Wechsel neu zeichnen.
 export function useGroesse(): Groesse {
   const lies = () => (document.documentElement.dataset.groesse as Groesse) || leseGroesse();
-  const [g, setG] = useState<Groesse>(lies);
+  const [groesse, setGroesse] = useState<Groesse>(lies);
   useEffect(() => {
-    const h = () => setG(lies());
+    const h = () => setGroesse(lies());
     window.addEventListener(EVT, h);
     return () => window.removeEventListener(EVT, h);
   }, []);
 
-  return g;
+  return groesse;
 }
 
 // iOS vergrößert die Seite beim Antippen eines Eingabefeldes, dessen Schrift

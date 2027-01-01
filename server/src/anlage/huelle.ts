@@ -212,24 +212,24 @@ const UEBERGANG: Record<AufbauArt, [number, number]> = {
 
 // U-Wert nach dem vereinfachten Verfahren der DIN EN ISO 6946. Balken in der Dämmung zählen über den oberen und unteren
 // Grenzwert. Hinter einer belüfteten Luftschicht ist es windstill, dort gilt außen derselbe Übergang wie innen.
-export function uWert(art: AufbauArt, l: Schicht[], hinterlueftet = false): number | null {
+export function uWert(art: AufbauArt, schichten: Schicht[], hinterlueftet = false): number | null {
   const [innen, frei] = UEBERGANG[art];
   const aussen = hinterlueftet ? innen : frei;
-  const r = (s: Schicht, holz = false): number | null => {
+  const widerstand = (s: Schicht, holz = false): number | null => {
     if (s.r != null) return s.r;
     const x = holz ? HOLZ : s.lambda;
     return s.dicke && x ? s.dicke / 100 / x : null;
   };
 
-  if (!l.length || l.some((s) => r(s) == null)) return null;
+  if (!schichten.length || schichten.some((s) => widerstand(s) == null)) return null;
   const teil = (s: Schicht) => (s.r == null ? Math.min(100, s.holz ?? 0) / 100 : 0);
-  const wege = l.reduce<Array<{ anteil: number; r: number }>>(
+  const wege = schichten.reduce<Array<{ anteil: number; r: number }>>(
     (w, s) =>
       w.flatMap((x) => {
         const p = teil(s);
         return [
-          { anteil: x.anteil * (1 - p), r: x.r + r(s)! },
-          ...(p ? [{ anteil: x.anteil * p, r: x.r + r(s, true)! }] : []),
+          { anteil: x.anteil * (1 - p), r: x.r + widerstand(s)! },
+          ...(p ? [{ anteil: x.anteil * p, r: x.r + widerstand(s, true)! }] : []),
         ];
       }),
     [{ anteil: 1, r: innen + aussen }],
@@ -239,9 +239,9 @@ export function uWert(art: AufbauArt, l: Schicht[], hinterlueftet = false): numb
   const unten =
     innen +
     aussen +
-    l.reduce((n, s) => {
+    schichten.reduce((n, s) => {
       const p = teil(s);
-      return n + (p ? 1 / ((1 - p) / r(s)! + p / r(s, true)!) : r(s)!);
+      return n + (p ? 1 / ((1 - p) / widerstand(s)! + p / widerstand(s, true)!) : widerstand(s)!);
     }, 0);
 
   return rund(2 / (oben + unten), 3);
@@ -308,22 +308,34 @@ const EFFIZIENZ = {
 const JAHR: Record<string, number> = { vor1979: 1965, bis1995: 1988, bis2009: 2003, ab2009: 2012 };
 
 // Was ist für dieses Haus üblich? `null`, solange weder Baujahr noch Standard bekannt sind.
-export function vorlage(g: Record<string, unknown>): { l: string; werte: Werte; bruecken: number; n50: number } | null {
-  const jahr = typeof g.baujahr === "number" && g.baujahr > 1000 ? g.baujahr : JAHR[String(g.standard)];
-  const k =
-    g.standard === "effizienz"
+export function vorlage(
+  gebaeude: Record<string, unknown>,
+): { l: string; werte: Werte; bruecken: number; n50: number } | null {
+  const jahr =
+    typeof gebaeude.baujahr === "number" && gebaeude.baujahr > 1000
+      ? gebaeude.baujahr
+      : JAHR[String(gebaeude.standard)];
+  const katalog =
+    gebaeude.standard === "effizienz"
       ? EFFIZIENZ
-      : g.standard === "saniert"
+      : gebaeude.standard === "saniert"
         ? SANIERT
         : jahr
           ? KLASSEN.find((x) => jahr <= x.bis)!
           : null;
 
-  return k && { l: k.l, werte: k.werte(g.bauweise === "holz"), bruecken: k.bruecken, n50: k.n50 };
+  return (
+    katalog && {
+      l: katalog.l,
+      werte: katalog.werte(gebaeude.bauweise === "holz"),
+      bruecken: katalog.bruecken,
+      n50: katalog.n50,
+    }
+  );
 }
 
 // ---- Einlesen --------------------------------------------------------------------
-const ID = /^[\w-]{1,80}$/;
+const KENNUNG = /^[\w-]{1,80}$/;
 
 const zahl = (v: unknown, bis: number): number | undefined =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= bis ? v : undefined;
@@ -335,12 +347,12 @@ const ohneLeer = <T extends object>(o: T): T =>
 
 const liste = (l: unknown, n: number): any[] =>
   Array.isArray(l)
-    ? l.slice(0, n).filter((x, i, a) => x && ID.test(String(x.id)) && a.findIndex((y) => y?.id === x.id) === i)
+    ? l.slice(0, n).filter((x, i, a) => x && KENNUNG.test(String(x.id)) && a.findIndex((y) => y?.id === x.id) === i)
     : [];
 
-function liesU(x: any): Pick<Aufbau, "u" | "schichten" | "hinterlueftet"> {
-  if (!Array.isArray(x.schichten)) return { u: zahl(x.u, 10) };
-  const schichten = liste(x.schichten, 20).map((s) =>
+function liesU(roh: any): Pick<Aufbau, "u" | "schichten" | "hinterlueftet"> {
+  if (!Array.isArray(roh.schichten)) return { u: zahl(roh.u, 10) };
+  const schichten = liste(roh.schichten, 20).map((s) =>
     ohneLeer<Schicht>({
       id: String(s.id),
       name: typeof s.name === "string" ? s.name.slice(0, 60) : "",
@@ -351,13 +363,13 @@ function liesU(x: any): Pick<Aufbau, "u" | "schichten" | "hinterlueftet"> {
     }),
   );
 
-  const hinterlueftet = (x.hinterlueftet === true && (x.art === "dach" || x.art === "wand")) || undefined;
-  return { schichten, u: uWert(x.art, schichten, hinterlueftet) ?? undefined, hinterlueftet };
+  const hinterlueftet = (roh.hinterlueftet === true && (roh.art === "dach" || roh.art === "wand")) || undefined;
+  return { schichten, u: uWert(roh.art, schichten, hinterlueftet) ?? undefined, hinterlueftet };
 }
 
 // Gespeicherte Bauteilaufbauten prüfen. Unbekannte Arten fallen weg.
-export const liesAufbauten = (l: unknown): Aufbau[] =>
-  liste(l, 60)
+export const liesAufbauten = (roh: unknown): Aufbau[] =>
+  liste(roh, 60)
     .filter((x) => hat(AUFBAUTEN, x.art))
     .map((x) =>
       ohneLeer({
@@ -371,30 +383,30 @@ export const liesAufbauten = (l: unknown): Aufbau[] =>
     );
 
 // Gespeicherte Flächen eines Raums prüfen. Verweise auf fehlende Aufbauten fallen weg.
-export function liesFlaechen(l: unknown, aufbauten: Aufbau[]): Flaeche[] {
+export function liesFlaechen(roh: unknown, aufbauten: Aufbau[]): Flaeche[] {
   const passt = (id: unknown, art: AufbauArt) =>
     aufbauten.some((a) => a.id === id && a.art === art) ? String(id) : undefined;
 
-  return liste(l, 40)
+  return liste(roh, 40)
     .filter((x) => hat(FLAECHEN, x.art))
-    .map((x) => {
-      const art = x.art as FlaechenArt;
-      const i = FLAECHEN[art];
+    .map((eintrag) => {
+      const art = eintrag.art as FlaechenArt;
+      const info = FLAECHEN[art];
       return ohneLeer<Flaeche>({
-        id: String(x.id),
+        id: String(eintrag.id),
         art,
-        grenzt: i.grenzt.includes(x.grenzt) ? x.grenzt : i.grenzt[0],
-        richtung: i.mitRichtung && RICHTUNGEN.some(([r]) => r === x.richtung) ? x.richtung : undefined,
-        neigung: art === "dach" ? zahl(x.neigung, 90) : undefined,
-        laenge: zahl(x.laenge, 200),
-        hoehe: zahl(x.hoehe, 30),
-        m2: zahl(x.m2, 10000),
-        aufbau: passt(x.aufbau, art),
-        azimut: i.mitRichtung ? zahl(x.azimut, 360) : undefined,
-        geschaetzt: x.geschaetzt === true || undefined,
+        grenzt: info.grenzt.includes(eintrag.grenzt) ? eintrag.grenzt : info.grenzt[0],
+        richtung: info.mitRichtung && RICHTUNGEN.some(([r]) => r === eintrag.richtung) ? eintrag.richtung : undefined,
+        neigung: art === "dach" ? zahl(eintrag.neigung, 90) : undefined,
+        laenge: zahl(eintrag.laenge, 200),
+        hoehe: zahl(eintrag.hoehe, 30),
+        m2: zahl(eintrag.m2, 10000),
+        aufbau: passt(eintrag.aufbau, art),
+        azimut: info.mitRichtung ? zahl(eintrag.azimut, 360) : undefined,
+        geschaetzt: eintrag.geschaetzt === true || undefined,
         oeffnungen:
           art === "wand" || art === "dach"
-            ? liste(x.oeffnungen, 20)
+            ? liste(eintrag.oeffnungen, 20)
                 .filter((o) => o.art === "fenster" || o.art === "tuer")
                 .map((o) =>
                   ohneLeer<Oeffnung>({

@@ -59,16 +59,17 @@ const JE_METER: Record<string, Array<[number, number]>> = {
 const zahl = (v: unknown): number | null => (typeof v === "number" && v > 0 ? v : null);
 
 // Zwischen zwei Bauhöhen gerade, außerhalb als Potenz der Höhe weitergeführt.
-function jeMeter(l: Array<[number, number]>, h: number): number {
-  const i = l.findIndex(([x]) => x >= h);
+function jeMeter(stuetzstellen: Array<[number, number]>, hoehe: number): number {
+  const i = stuetzstellen.findIndex(([x]) => x >= hoehe);
   if (i > 0) {
-    const [[x0, y0], [x1, y1]] = [l[i - 1], l[i]];
-    return y0 + ((h - x0) / (x1 - x0)) * (y1 - y0);
+    const [[x0, y0], [x1, y1]] = [stuetzstellen[i - 1], stuetzstellen[i]];
+    return y0 + ((hoehe - x0) / (x1 - x0)) * (y1 - y0);
   }
-  const [[x0, y0], [x1, y1]] = i === 0 ? [l[0], l[1]] : [l.at(-2)!, l.at(-1)!];
-  const k = Math.log(y1 / y0) / Math.log(x1 / x0);
+  const [[x0, y0], [x1, y1]] =
+    i === 0 ? [stuetzstellen[0], stuetzstellen[1]] : [stuetzstellen.at(-2)!, stuetzstellen.at(-1)!];
+  const exponent = Math.log(y1 / y0) / Math.log(x1 / x0);
   const [x, y] = i === 0 ? [x0, y0] : [x1, y1];
-  return y * (h / x) ** k;
+  return y * (hoehe / x) ** exponent;
 }
 
 // Gliederheizkörper: Watt je Glied nach Bauhöhe und Bautiefe in cm, an Tabellenwerte für Stahlradiatoren nach DIN 4703
@@ -78,45 +79,45 @@ const BAD = 0.087; // W je cm² Ansichtsfläche, Badheizkörper aus Rohren
 
 // Normleistung (W) eines Heizkörpers aus Bauart und Maßen. `fehlt` sagt, welche Angabe noch gebraucht wird.
 export function normLeistung(
-  w: Record<string, unknown>,
+  werte: Record<string, unknown>,
 ): { watt: number; fehlt?: undefined } | { watt?: undefined; fehlt: string } | null {
-  const h = zahl(w.hoehe);
-  const b = zahl(w.breite);
-  const t = zahl(w.tiefe);
-  const g = zahl(w.glieder);
+  const hoehe = zahl(werte.hoehe);
+  const breite = zahl(werte.breite);
+  const tiefe = zahl(werte.tiefe);
+  const glieder = zahl(werte.glieder);
   const rund = (x: number) => ({ watt: Math.round(x / 10) * 10 });
   const fehlt = (l: Array<[unknown, string]>) => {
     const o = l.filter(([v]) => !v).map(([, n]) => n);
     return o.length ? { fehlt: o.join(" und ") } : null;
   };
 
-  if (w.bauart === "platten") {
-    const l = JE_METER[String(w.typ)];
+  if (werte.bauart === "platten") {
+    const l = JE_METER[String(werte.typ)];
     const f = fehlt([
       [l, "Typ"],
-      [h, "Höhe"],
-      [b, "Länge"],
+      [hoehe, "Höhe"],
+      [breite, "Länge"],
     ]);
 
-    return f ?? (h! < 15 || h! > 120 ? null : rund((jeMeter(l, h!) * b!) / 100));
+    return f ?? (hoehe! < 15 || hoehe! > 120 ? null : rund((jeMeter(l, hoehe!) * breite!) / 100));
   }
 
-  if (w.bauart === "glieder") {
+  if (werte.bauart === "glieder") {
     const f = fehlt([
-      [g, "Zahl der Glieder"],
-      [h, "Höhe"],
-      [t, "Tiefe"],
+      [glieder, "Zahl der Glieder"],
+      [hoehe, "Höhe"],
+      [tiefe, "Tiefe"],
     ]);
 
-    return f ?? (h! < 20 || h! > 300 || t! > 40 ? null : rund(jeGlied(h!, t!) * g!));
+    return f ?? (hoehe! < 20 || hoehe! > 300 || tiefe! > 40 ? null : rund(jeGlied(hoehe!, tiefe!) * glieder!));
   }
 
-  if (w.bauart === "bad") {
+  if (werte.bauart === "bad") {
     return (
       fehlt([
-        [h, "Höhe"],
-        [b, "Länge"],
-      ]) ?? rund(BAD * h! * b!)
+        [hoehe, "Höhe"],
+        [breite, "Länge"],
+      ]) ?? rund(BAD * hoehe! * breite!)
     );
   }
 

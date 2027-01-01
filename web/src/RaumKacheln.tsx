@@ -3,7 +3,7 @@
 
 // Temperatur, Sollwert und Ventilöffnung je Raum, in den Liveansichten und im Wärmeschema gleich.
 
-import { grad, nf } from "./chartUtils";
+import { grad, zahlText } from "./chartUtils";
 import type { Raum } from "./gasheizungModell";
 import { ROHR_FARBEN } from "./ui/farben";
 
@@ -29,33 +29,33 @@ export function RaumKacheln({
     <div
       style={{ display: "grid", gap: 8, marginTop: 14, gridTemplateColumns: "repeat(auto-fill, minmax(138px, 1fr))" }}
     >
-      {raeume.map((r) => (
+      {raeume.map((raum) => (
         <div
-          key={r.id}
+          key={raum.id}
           style={{
-            border: `${r.id === spitze ? 2 : 1}px solid ${r.id === spitze ? "var(--c-aktiv)" : "var(--c-bedienrand)"}`,
+            border: `${raum.id === spitze ? 2 : 1}px solid ${raum.id === spitze ? "var(--c-aktiv)" : "var(--c-bedienrand)"}`,
             borderRadius: 10,
             padding: "8px 10px",
             overflow: "hidden",
           }}
         >
           <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {r.name}
+            {raum.name}
           </div>
-          <div style={{ fontSize: "1.35em", fontWeight: 700 }}>{r.ist != null ? grad(r.ist) : "–"}</div>
-          {(r.soll != null || r.ventil != null) && (
+          <div style={{ fontSize: "1.35em", fontWeight: 700 }}>{raum.ist != null ? grad(raum.ist) : "–"}</div>
+          {(raum.soll != null || raum.ventil != null) && (
             <div className="ui-neben" style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>{r.soll != null ? `Soll ${nf(r.soll, 1)}` : ""}</span>
-              <span>{r.ventil != null ? `Ventil ${nf(r.ventil, 0)} %` : ""}</span>
+              <span>{raum.soll != null ? `Soll ${zahlText(raum.soll, 1)}` : ""}</span>
+              <span>{raum.ventil != null ? `Ventil ${zahlText(raum.ventil, 0)} %` : ""}</span>
             </div>
           )}
-          {r.ventil != null && (
+          {raum.ventil != null && (
             <div style={{ height: 5, borderRadius: 3, background: "var(--c-keins)", marginTop: 5 }}>
               <div
                 style={{
                   height: 5,
                   borderRadius: 3,
-                  width: `${r.ventil}%`,
+                  width: `${raum.ventil}%`,
                   background: fliesst ? farbe : ROHR_FARBEN.aus,
                   transition: "width .8s",
                 }}

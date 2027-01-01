@@ -64,13 +64,13 @@ export function letztes(): Ergebnis | null {
 // Kann sich FLUX hier selbst aktualisieren, und wenn nicht, warum?
 export function einspielStand(): Einspielen {
   const hindernis = process.env.FLUX_CONTAINER ? "container" : !HEIM ? "starter" : !schutzAktiv() ? "passwort" : null;
-  const e = letztes();
+  const ergebnis = letztes();
   return {
     moeglich: !hindernis,
     hindernis,
     lauf,
     fehler,
-    ergebnis: e && db.getSettingRaw("updateErgebnisGesehen") !== e.am ? e : null,
+    ergebnis: ergebnis && db.getSettingRaw("updateErgebnisGesehen") !== ergebnis.am ? ergebnis : null,
   };
 }
 
@@ -108,21 +108,21 @@ export function raeumeSicherungen(heim = HEIM): string[] {
 // Nach einem Update melden, wie es ausgegangen ist. Das Ergebnis schreibt der Starter
 // erst, wenn die neue Version eine Weile gelaufen ist.
 export function meldeErgebnis(): void {
-  const e = letztes();
-  if (!e || db.getSettingRaw("updateErgebnisGemeldet") === e.am) return;
-  db.setSettingRaw("updateErgebnisGemeldet", e.am);
-  const text = e.ok
-    ? `FLUX läuft jetzt mit Version ${e.nach}.`
-    : `Das Update auf ${e.nach} hat nicht geklappt. FLUX läuft weiter mit ${e.von}. ${e.grund ?? ""}`.trim();
-  db.addLog(e.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn, "update", text);
+  const ergebnis = letztes();
+  if (!ergebnis || db.getSettingRaw("updateErgebnisGemeldet") === ergebnis.am) return;
+  db.setSettingRaw("updateErgebnisGemeldet", ergebnis.am);
+  const text = ergebnis.ok
+    ? `FLUX läuft jetzt mit Version ${ergebnis.nach}.`
+    : `Das Update auf ${ergebnis.nach} hat nicht geklappt. FLUX läuft weiter mit ${ergebnis.von}. ${ergebnis.grund ?? ""}`.trim();
+  db.addLog(ergebnis.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn, "update", text);
   void sendNtfy(text, {
-    title: e.ok ? "FLUX: Update eingespielt" : "FLUX: Update zurückgenommen",
-    tags: [e.ok ? "white_check_mark" : "warning"],
+    title: ergebnis.ok ? "FLUX: Update eingespielt" : "FLUX: Update zurückgenommen",
+    tags: [ergebnis.ok ? "white_check_mark" : "warning"],
     triggerId: "system:update",
   }).catch(() => {});
 }
 
-const npm = (ordner: string, ...a: string[]) =>
+const npm = (ordner: string, ...argumente: string[]) =>
   new Promise<void>((ok, nein) => {
     // Ein über den Autostart gestarteter Dienst kennt oft nur einen kurzen Suchpfad.
     const suche = [
@@ -134,17 +134,17 @@ const npm = (ordner: string, ...a: string[]) =>
 
     execFile(
       "npm",
-      a,
+      argumente,
       { cwd: ordner, env: { ...process.env, NODE_ENV: "", PATH: suche }, maxBuffer: 50_000_000, timeout: 20 * 60_000 },
-      (e, _aus, err) =>
-        e
+      (fehler, _aus, err) =>
+        fehler
           ? nein(
               new Error(
                 `Das Bauen ist fehlgeschlagen: ${(
                   String(err)
                     .trim()
                     .split("\n")
-                    .find((z) => /error/i.test(z)) ?? e.message
+                    .find((z) => /error/i.test(z)) ?? fehler.message
                 ).slice(0, 300)}`,
               ),
             )
@@ -154,23 +154,23 @@ const npm = (ordner: string, ...a: string[]) =>
 
 // Schreibt einen Datenstrom in eine Datei und liefert seine SHA-256-Prüfsumme.
 async function speichere(quelle: Readable, datei: string, gross: number): Promise<string> {
-  const h = createHash("sha256");
-  let da = 0;
+  const hash = createHash("sha256");
+  let geladen = 0;
   await pipeline(
     quelle,
     new Transform({
       transform(b, _k, w) {
-        da += b.length;
-        if (da > MAX_PAKET) return w(new Error("Das Paket ist zu groß."));
-        h.update(b);
-        if (lauf && gross > 0) lauf.anteil = Math.min(1, da / gross);
+        geladen += b.length;
+        if (geladen > MAX_PAKET) return w(new Error("Das Paket ist zu groß."));
+        hash.update(b);
+        if (lauf && gross > 0) lauf.anteil = Math.min(1, geladen / gross);
         w(null, b);
       },
     }),
     fs.createWriteStream(datei),
   );
 
-  return h.digest("hex");
+  return hash.digest("hex");
 }
 
 export type Quelle =
@@ -222,8 +222,8 @@ export async function spieleEin(quelle: Quelle, aktuell: string): Promise<void> 
         ? path.join(inhalt, oben[0])
         : inhalt;
 
-    const p = json(path.join(wurzel, "server", "package.json"));
-    const version = p?.name === "flux-server" ? `v${parseInt(p.version, 10)}` : "";
+    const paket = json(path.join(wurzel, "server", "package.json"));
+    const version = paket?.name === "flux-server" ? `v${parseInt(paket.version, 10)}` : "";
     if (!nummer(version) || !fs.existsSync(path.join(wurzel, "starter", "starter.mjs"))) {
       throw new Error(
         version && nummer(version)
@@ -249,18 +249,18 @@ export async function spieleEin(quelle: Quelle, aktuell: string): Promise<void> 
     lauf = { schritt: "bauen", version, anteil: null };
     const server = path.join(wurzel, "server");
     const web = path.join(wurzel, "web");
-    const da = (...t: string[]) => fs.existsSync(path.join(...t));
-    if (!da(web, "dist", "index.html")) {
+    const vorhanden = (...t: string[]) => fs.existsSync(path.join(...t));
+    if (!vorhanden(web, "dist", "index.html")) {
       await npm(web, "ci", "--no-audit", "--no-fund");
       await npm(web, "run", "build");
       fs.rmSync(path.join(web, "node_modules"), { recursive: true, force: true });
     }
 
-    if (!da(server, "dist", "index.js")) {
+    if (!vorhanden(server, "dist", "index.js")) {
       await npm(server, "ci", "--no-audit", "--no-fund");
       await npm(server, "run", "build");
       await npm(server, "prune", "--omit=dev", "--no-audit", "--no-fund");
-    } else if (!da(server, "node_modules", "express")) {
+    } else if (!vorhanden(server, "node_modules", "express")) {
       await npm(server, "ci", "--omit=dev", "--no-audit", "--no-fund");
     }
 
@@ -283,18 +283,23 @@ export async function spieleEin(quelle: Quelle, aktuell: string): Promise<void> 
   };
 
   const lade = async () => {
-    const [p, s] = await Promise.all([
+    const [paketantwort, summenantwort] = await Promise.all([
       fetch(quelle.art === "netz" ? quelle.paket : "", { signal: AbortSignal.timeout(20 * 60_000) }),
       fetch(quelle.art === "netz" ? quelle.summen : "", { signal: AbortSignal.timeout(30_000) }),
     ]);
-    if (!p.ok || !p.body || !s.ok) throw new Error("Das Paket ließ sich nicht laden.");
+    if (!paketantwort.ok || !paketantwort.body || !summenantwort.ok)
+      throw new Error("Das Paket ließ sich nicht laden.");
     const name = decodeURIComponent(new URL((quelle as any).paket).pathname.split("/").pop()!);
-    const soll = (await s.text())
+    const soll = (await summenantwort.text())
       .split("\n")
       .map((z) => z.trim().split(/\s+\*?/))
       .find((z) => z[1] === name)?.[0];
-    const { Readable: R } = await import("node:stream");
-    const ist = await speichere(R.fromWeb(p.body as any), zip, Number(p.headers.get("content-length")) || 0);
+    const { Readable: Lesestrom } = await import("node:stream");
+    const ist = await speichere(
+      Lesestrom.fromWeb(paketantwort.body as any),
+      zip,
+      Number(paketantwort.headers.get("content-length")) || 0,
+    );
     lauf = { ...lauf!, schritt: "pruefen", anteil: null };
     if (!soll || soll.toLowerCase() !== ist) throw new Error("Die Prüfsumme stimmt nicht. Es wurde nichts verändert.");
     await signatur();

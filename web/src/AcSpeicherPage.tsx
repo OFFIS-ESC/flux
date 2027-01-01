@@ -8,7 +8,7 @@ import { befehl } from "./wpSteuerung";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { BalancerLog } from "./BalancerLog";
 import { ChartDownloadButton } from "./ChartDownloadButton";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { monatText } from "./MonthNav";
 import {
   Karte,
@@ -78,13 +78,13 @@ interface DcSpeicher {
   links: Array<{ url: string; label: string }>;
 }
 
-const zahl = (v: number | null | undefined, nk = 0) => (v == null || !isFinite(v) ? "–" : nf(v, nk));
-const NK: Record<string, number> = { kWh: 2, V: 1, A: 1, "°C": 1, "%": 0, W: 0 };
+const zahl = (v: number | null | undefined, nk = 0) => (v == null || !isFinite(v) ? "–" : zahlText(v, nk));
+const NACHKOMMASTELLEN: Record<string, number> = { kWh: 2, V: 1, A: 1, "°C": 1, "%": 0, W: 0 };
 
 function wertText(v: Wert, einheit?: string): string {
   if (typeof v === "boolean") return v ? "ja" : "nein";
   if (typeof v !== "number") return `${v} ${einheit ?? ""}`.trim();
-  return `${zahl(v, NK[einheit ?? ""] ?? (Number.isInteger(v) ? 0 : 3))} ${einheit ?? ""}`.trim();
+  return `${zahl(v, NACHKOMMASTELLEN[einheit ?? ""] ?? (Number.isInteger(v) ? 0 : 3))} ${einheit ?? ""}`.trim();
 }
 
 function Akku({ soc }: { soc: number }) {
@@ -92,7 +92,7 @@ function Akku({ soc }: { soc: number }) {
     <>
       <div className="ui-akku-zeile">
         <span className="ui-akku-wert">
-          {nf(soc, 0)} <span className="ui-kennzahl-einheit">%</span>
+          {zahlText(soc, 0)} <span className="ui-kennzahl-einheit">%</span>
         </span>
         <span className="ui-neben">Ladezustand</span>
       </div>
@@ -105,7 +105,7 @@ function Akku({ soc }: { soc: number }) {
 
 export function AcSpeicherPage() {
   const [list, setList] = useState<Speicher[] | null>(null);
-  const [dc, setDc] = useState<DcSpeicher[]>([]);
+  const [dcSpeicher, setDcSpeicher] = useState<DcSpeicher[]>([]);
   const [msg, setMsg] = useState<Record<string, { ok: boolean; text: string }>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [power, setPower] = useState<Record<string, number>>({});
@@ -117,34 +117,40 @@ export function AcSpeicherPage() {
     // AC und DC getrennt abrufen, damit ein langsamer Abruf die Seite nicht aufhält.
     fetch("api/acspeicher/status")
       .then((r) => r.json())
-      .then((ac) => {
-        const sp: Speicher[] = ac.speicher ?? [];
+      .then((daten) => {
+        const speicherliste: Speicher[] = daten.speicher ?? [];
         // Bekannten Steuerungsstand behalten, bis die eigene Abfrage ihn erneuert.
         setList((prev) =>
-          sp.map((s) => {
-            const alt = prev?.find((x) => x.sourceId === s.sourceId);
+          speicherliste.map((speicher) => {
+            const alt = prev?.find((x) => x.sourceId === speicher.sourceId);
             return alt
               ? {
-                  ...s,
-                  mode: s.mode ?? alt.mode,
-                  forceMode: s.forceMode ?? alt.forceMode,
-                  chargeToSoc: s.chargeToSoc ?? alt.chargeToSoc,
-                  backup: s.backup ?? alt.backup,
+                  ...speicher,
+                  mode: speicher.mode ?? alt.mode,
+                  forceMode: speicher.forceMode ?? alt.forceMode,
+                  chargeToSoc: speicher.chargeToSoc ?? alt.chargeToSoc,
+                  backup: speicher.backup ?? alt.backup,
                 }
-              : s;
+              : speicher;
           }),
         );
 
-        for (const s of sp) {
-          if (s.control !== "modbus" || !s.sourceId) continue;
-          fetch(`api/acspeicher/modbus/control-status?sourceId=${encodeURIComponent(s.sourceId)}`)
+        for (const speicher of speicherliste) {
+          if (speicher.control !== "modbus" || !speicher.sourceId) continue;
+          fetch(`api/acspeicher/modbus/control-status?sourceId=${encodeURIComponent(speicher.sourceId)}`)
             .then((r) => r.json())
-            .then((c) => {
-              if (c?.ok) {
+            .then((steuerung) => {
+              if (steuerung?.ok) {
                 setList((prev) =>
                   (prev ?? []).map((x) =>
-                    x.sourceId === s.sourceId
-                      ? { ...x, mode: c.mode, forceMode: c.forceMode, chargeToSoc: c.chargeToSoc, backup: c.backup }
+                    x.sourceId === speicher.sourceId
+                      ? {
+                          ...x,
+                          mode: steuerung.mode,
+                          forceMode: steuerung.forceMode,
+                          chargeToSoc: steuerung.chargeToSoc,
+                          backup: steuerung.backup,
+                        }
                       : x,
                   ),
                 );
@@ -157,7 +163,7 @@ export function AcSpeicherPage() {
 
     fetch("api/dcspeicher/status")
       .then((r) => r.json())
-      .then((d) => setDc(d.speicher ?? []))
+      .then((d) => setDcSpeicher(d.speicher ?? []))
       .catch(() => {});
   }, []);
 
@@ -177,16 +183,18 @@ export function AcSpeicherPage() {
     });
 
     try {
-      const r = await fetch(pfad, {
+      const antwort = await fetch(pfad, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
 
-      const j = await r.json().catch(() => ({ ok: r.ok }));
+      const ergebnis = await antwort.json().catch(() => ({ ok: antwort.ok }));
       setMsg((m) => ({
         ...m,
-        [id]: j.ok ? { ok: true, text: gut } : { ok: false, text: j.error ?? "Der Befehl wurde nicht angenommen." },
+        [id]: ergebnis.ok
+          ? { ok: true, text: gut }
+          : { ok: false, text: ergebnis.error ?? "Der Befehl wurde nicht angenommen." },
       }));
     } catch {
       setMsg((m) => ({ ...m, [id]: { ok: false, text: "Der Befehl konnte nicht übertragen werden." } }));
@@ -213,8 +221,8 @@ export function AcSpeicherPage() {
       setList(n);
       body = { acOrder: n.map((x) => x.sourceId) };
     } else {
-      const n = tausche(dc, "DC");
-      setDc(n);
+      const n = tausche(dcSpeicher, "DC");
+      setDcSpeicher(n);
       body = { dcOrder: n.map((x) => x.id) };
     }
 
@@ -243,11 +251,11 @@ export function AcSpeicherPage() {
       </p>
     );
 
-  const schalter = (id: string, label: string, quelle: string, ch: number, st: boolean | null) => (
-    <div key={`${quelle}:${ch}`} className="ui-schritt">
+  const schalter = (id: string, label: string, quelle: string, kanal: number, zustand: boolean | null) => (
+    <div key={`${quelle}:${kanal}`} className="ui-schritt">
       <div className="ui-schritt-text">
         <div>{label}</div>
-        {st == null && <div className="ui-neben">Zustand unbekannt</div>}
+        {zustand == null && <div className="ui-neben">Zustand unbekannt</div>}
       </div>
       <Umschalter
         label={label}
@@ -256,20 +264,20 @@ export function AcSpeicherPage() {
           { v: "aus", l: "Aus" },
           { v: "ein", l: "Ein" },
         ]}
-        wert={st == null ? undefined : st ? "ein" : "aus"}
-        onChange={(v) => schalte(id, quelle, ch, v === "ein")}
+        wert={zustand == null ? undefined : zustand ? "ein" : "aus"}
+        onChange={(v) => schalte(id, quelle, kanal, v === "ein")}
       />
     </div>
   );
 
-  const steuerung = (sp: Speicher): ReactNode => {
-    const id = sp.sourceId;
+  const steuerung = (speicher: Speicher): ReactNode => {
+    const id = speicher.sourceId;
     const zu = busy === id;
-    const p = power[id] ?? (sp.control === "zendure" ? 300 : 800);
+    const leistungswert = power[id] ?? (speicher.control === "zendure" ? 300 : 800);
     const leistung = (
       <Zahlwahl
         label="Leistung"
-        wert={p}
+        wert={leistungswert}
         einheit="W"
         min={0}
         max={5000}
@@ -278,19 +286,25 @@ export function AcSpeicherPage() {
       />
     );
 
-    if (sp.control === "modbus") {
-      const z = ziel[id] ?? sp.chargeToSoc ?? 90;
+    if (speicher.control === "modbus") {
+      const zielLadestand = ziel[id] ?? speicher.chargeToSoc ?? 90;
       const NAMEN = { none: "Automatik", charge: "Laden", discharge: "Entladen" } as const;
       type M = keyof typeof NAMEN;
       const akt: M | undefined =
-        sp.forceMode == null ? undefined : sp.forceMode === 1 ? "charge" : sp.forceMode === 2 ? "discharge" : "none";
+        speicher.forceMode == null
+          ? undefined
+          : speicher.forceMode === 1
+            ? "charge"
+            : speicher.forceMode === 2
+              ? "discharge"
+              : "none";
 
       return (
         <>
           {leistung}
           <Zahlwahl
             label="Ziel beim Laden"
-            wert={z}
+            wert={zielLadestand}
             einheit="%"
             min={0}
             max={100}
@@ -311,14 +325,14 @@ export function AcSpeicherPage() {
                 {
                   sourceId: id,
                   mode,
-                  ...(mode !== "none" ? { powerW: p } : {}),
-                  ...(mode === "charge" ? { toSoc: z } : {}),
+                  ...(mode !== "none" ? { powerW: leistungswert } : {}),
+                  ...(mode === "charge" ? { toSoc: zielLadestand } : {}),
                 },
                 mode === "none"
                   ? "Automatik ist aktiv."
                   : mode === "charge"
-                    ? `Laden mit ${p} W bis ${z} % gesetzt.`
-                    : `Entladen mit ${p} W gesetzt.`,
+                    ? `Laden mit ${leistungswert} W bis ${zielLadestand} % gesetzt.`
+                    : `Entladen mit ${leistungswert} W gesetzt.`,
               )
             }
           />
@@ -327,7 +341,7 @@ export function AcSpeicherPage() {
             breit
             label="Notstromfunktion"
             disabled={zu}
-            wert={sp.backup == null ? undefined : sp.backup ? "an" : "aus"}
+            wert={speicher.backup == null ? undefined : speicher.backup ? "an" : "aus"}
             optionen={[
               { v: "aus", l: "Aus" },
               { v: "an", l: "An" },
@@ -340,7 +354,7 @@ export function AcSpeicherPage() {
       );
     }
 
-    if (sp.control === "zendure") {
+    if (speicher.control === "zendure") {
       return (
         <>
           {leistung}
@@ -351,7 +365,7 @@ export function AcSpeicherPage() {
                 ["discharge", "Entladen"],
                 ["idle", "Ruhe"],
               ] as const
-            ).map(([mode, l]) => (
+            ).map(([mode, beschriftung]) => (
               <button
                 key={mode}
                 type="button"
@@ -361,12 +375,12 @@ export function AcSpeicherPage() {
                   sende(
                     id,
                     "api/acspeicher/zendure/mode",
-                    { sourceId: id, mode, ...(mode !== "idle" ? { powerW: p } : {}) },
-                    `${l} gesetzt.`,
+                    { sourceId: id, mode, ...(mode !== "idle" ? { powerW: leistungswert } : {}) },
+                    `${beschriftung} gesetzt.`,
                   )
                 }
               >
-                {l}
+                {beschriftung}
               </button>
             ))}
           </div>
@@ -374,7 +388,7 @@ export function AcSpeicherPage() {
       );
     }
 
-    if (sp.control === "udp") {
+    if (speicher.control === "udp") {
       const modus = (mode: string, w?: number) =>
         sende(
           id,
@@ -394,7 +408,7 @@ export function AcSpeicherPage() {
             breit
             label="Modus"
             disabled={zu}
-            wert={sp.mode ?? undefined}
+            wert={speicher.mode ?? undefined}
             optionen={[
               { v: "Auto", l: "Auto" },
               { v: "AI", l: "AI" },
@@ -419,10 +433,10 @@ export function AcSpeicherPage() {
             />
           </div>
           <div className="ui-reihe" style={{ marginTop: 10 }}>
-            <button type="button" className="ui-btn" disabled={zu} onClick={() => modus("Passive", -p)}>
+            <button type="button" className="ui-btn" disabled={zu} onClick={() => modus("Passive", -leistungswert)}>
               Laden starten
             </button>
-            <button type="button" className="ui-btn" disabled={zu} onClick={() => modus("Passive", p)}>
+            <button type="button" className="ui-btn" disabled={zu} onClick={() => modus("Passive", leistungswert)}>
               Entladen starten
             </button>
           </div>
@@ -433,7 +447,7 @@ export function AcSpeicherPage() {
     return null;
   };
 
-  const mehrere = (list?.length ?? 0) > 1 || dc.length > 1;
+  const mehrere = (list?.length ?? 0) > 1 || dcSpeicher.length > 1;
   const kopf = (kz: string | undefined, label: string) => (kz ? `${kz}: ${label}` : label);
 
   return (
@@ -454,7 +468,7 @@ export function AcSpeicherPage() {
           <div className="ui-leer">Daten werden geladen …</div>
         </Karte>
       ) : (
-        list.length + dc.length === 0 && (
+        list.length + dcSpeicher.length === 0 && (
           <Karte>
             <div className="ui-leer">
               Es ist kein Speicher aktiv. Lege unter Einstellungen, Quellen eine neue mit der Rolle „AC-Speicher“ oder
@@ -464,43 +478,45 @@ export function AcSpeicherPage() {
         )
       )}
 
-      {(list ?? []).map((sp, i) => {
+      {(list ?? []).map((speicher, i) => {
         const felder =
-          sp.connection === "udp"
+          speicher.connection === "udp"
             ? [
                 {
                   label: "Batterieleistung",
                   value:
-                    sp.batPowerW == null
+                    speicher.batPowerW == null
                       ? "–"
-                      : `${zahl(Math.abs(sp.batPowerW))} W, ${sp.batPowerW > 5 ? "lädt" : sp.batPowerW < -5 ? "entlädt" : "Ruhe"}`,
+                      : `${zahl(Math.abs(speicher.batPowerW))} W, ${speicher.batPowerW > 5 ? "lädt" : speicher.batPowerW < -5 ? "entlädt" : "Ruhe"}`,
                 },
-                { label: "Netzleistung", value: sp.ongridPowerW ?? NaN, unit: "W" as string | undefined },
-                { label: "PV-Leistung", value: sp.pvPowerW ?? NaN, unit: "W" },
-                { label: "Temperatur", value: sp.tempC ?? NaN, unit: "°C" },
-                { label: "Betriebsmodus", value: sp.mode ?? "–" },
+                { label: "Netzleistung", value: speicher.ongridPowerW ?? NaN, unit: "W" as string | undefined },
+                { label: "PV-Leistung", value: speicher.pvPowerW ?? NaN, unit: "W" },
+                { label: "Temperatur", value: speicher.tempC ?? NaN, unit: "°C" },
+                { label: "Betriebsmodus", value: speicher.mode ?? "–" },
               ]
-            : (sp.fields ?? []);
+            : (speicher.fields ?? []);
 
-        const soc = sp.connection === "udp" ? sp.soc : sp.values?.soc;
-        const st = steuerung(sp);
+        const soc = speicher.connection === "udp" ? speicher.soc : speicher.values?.soc;
+        const inhalt = steuerung(speicher);
         return (
           <Karte
-            key={sp.sourceId}
-            titel={kopf(sp.kuerzel, sp.label)}
+            key={speicher.sourceId}
+            titel={kopf(speicher.kuerzel, speicher.label)}
             rechts={
               <>
-                <span className={`ui-marke${sp.online === false ? "" : " an"}`}>
-                  {sp.online === false ? "nicht erreichbar" : "erreichbar"}
+                <span className={`ui-marke${speicher.online === false ? "" : " an"}`}>
+                  {speicher.online === false ? "nicht erreichbar" : "erreichbar"}
                 </span>
-                {hoch("ac", i, sp.label)}
+                {hoch("ac", i, speicher.label)}
               </>
             }
           >
             <div className="ui-spalten">
               <div>
-                {sp.online === false ? (
-                  <p className="ui-fehler">Der Speicher antwortet nicht{sp.error ? ` (${sp.error})` : ""}.</p>
+                {speicher.online === false ? (
+                  <p className="ui-fehler">
+                    Der Speicher antwortet nicht{speicher.error ? ` (${speicher.error})` : ""}.
+                  </p>
                 ) : (
                   <>
                     {soc != null && <Akku soc={soc} />}
@@ -511,30 +527,30 @@ export function AcSpeicherPage() {
                     />
                   </>
                 )}
-                {sp.device && (
+                {speicher.device && (
                   <p className="ui-neben" style={{ marginTop: 8 }}>
-                    {sp.device.model ?? "Modell unbekannt"}, Firmware {sp.device.firmware ?? "unbekannt"}, IP{" "}
-                    {sp.device.ip ?? "unbekannt"}
+                    {speicher.device.model ?? "Modell unbekannt"}, Firmware {speicher.device.firmware ?? "unbekannt"},
+                    IP {speicher.device.ip ?? "unbekannt"}
                   </p>
                 )}
               </div>
               <Sperre ab="bedienen">
-                {sp.switchable &&
+                {speicher.switchable &&
                   schalter(
-                    sp.sourceId,
+                    speicher.sourceId,
                     "Ausgang",
-                    sp.switchSourceId ?? sp.sourceId,
-                    sp.switchChannel ?? 0,
-                    sp.switchState ?? null,
+                    speicher.switchSourceId ?? speicher.sourceId,
+                    speicher.switchChannel ?? 0,
+                    speicher.switchState ?? null,
                   )}
-                {st}
-                {sp.control === "none" && !sp.switchable && (
-                  <p className="ui-neben">Über {sp.connection.toUpperCase()} nur zum Ablesen angebunden.</p>
+                {inhalt}
+                {speicher.control === "none" && !speicher.switchable && (
+                  <p className="ui-neben">Über {speicher.connection.toUpperCase()} nur zum Ablesen angebunden.</p>
                 )}
-                {meldung(sp.sourceId)}
+                {meldung(speicher.sourceId)}
               </Sperre>
             </div>
-            {sp.modules && sp.modules.length > 0 && (
+            {speicher.modules && speicher.modules.length > 0 && (
               <>
                 <h4 className="ui-zwischentitel">Batteriemodule</h4>
                 <div className="ui-tabrahmen">
@@ -549,14 +565,14 @@ export function AcSpeicherPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {sp.modules.map((m) => (
-                        <tr key={m.index}>
-                          <th scope="row">{m.index}</th>
-                          <td>{m.soc != null ? `${nf(m.soc, 1)} %` : "–"}</td>
-                          <td>{m.cellMinV != null ? `${nf(m.cellMinV, 3)} V` : "–"}</td>
-                          <td>{m.cellMaxV != null ? `${nf(m.cellMaxV, 3)} V` : "–"}</td>
-                          <td className={m.imbalanceV != null && m.imbalanceV >= 0.05 ? "ui-schlecht" : ""}>
-                            {m.imbalanceV != null ? `${nf(m.imbalanceV * 1000, 0)} mV` : "–"}
+                      {speicher.modules.map((modul) => (
+                        <tr key={modul.index}>
+                          <th scope="row">{modul.index}</th>
+                          <td>{modul.soc != null ? `${zahlText(modul.soc, 1)} %` : "–"}</td>
+                          <td>{modul.cellMinV != null ? `${zahlText(modul.cellMinV, 3)} V` : "–"}</td>
+                          <td>{modul.cellMaxV != null ? `${zahlText(modul.cellMaxV, 3)} V` : "–"}</td>
+                          <td className={modul.imbalanceV != null && modul.imbalanceV >= 0.05 ? "ui-schlecht" : ""}>
+                            {modul.imbalanceV != null ? `${zahlText(modul.imbalanceV * 1000, 0)} mV` : "–"}
                           </td>
                         </tr>
                       ))}
@@ -565,58 +581,60 @@ export function AcSpeicherPage() {
                 </div>
               </>
             )}
-            {sp.raw && sp.raw.length > 0 && (
+            {speicher.raw && speicher.raw.length > 0 && (
               <details className="ui-klapp" style={{ marginTop: 10 }}>
                 <summary>Alle ausgelesenen Werte</summary>
-                <Werteliste zweispaltig zeilen={sp.raw.map((f) => [f.label, wertText(f.value, f.unit)])} />
+                <Werteliste zweispaltig zeilen={speicher.raw.map((f) => [f.label, wertText(f.value, f.unit)])} />
               </details>
             )}
           </Karte>
         );
       })}
 
-      {dc.map((sp, i) => (
+      {dcSpeicher.map((speicher, i) => (
         <Karte
-          key={sp.id}
-          titel={kopf(sp.kuerzel, sp.label)}
+          key={speicher.id}
+          titel={kopf(speicher.kuerzel, speicher.label)}
           rechts={
             <>
-              <span className={`ui-marke${sp.online ? " an" : ""}`}>{sp.online ? "Daten aktuell" : "keine Daten"}</span>
-              {hoch("dc", i, sp.label)}
+              <span className={`ui-marke${speicher.online ? " an" : ""}`}>
+                {speicher.online ? "Daten aktuell" : "keine Daten"}
+              </span>
+              {hoch("dc", i, speicher.label)}
             </>
           }
         >
-          {!sp.online && <p className="ui-fehler">Die verknüpften Quellen liefern keine aktuellen Werte.</p>}
+          {!speicher.online && <p className="ui-fehler">Die verknüpften Quellen liefern keine aktuellen Werte.</p>}
           <div className="ui-spalten">
             <div>
-              {sp.soc != null && <Akku soc={sp.soc} />}
+              {speicher.soc != null && <Akku soc={speicher.soc} />}
               <Werteliste
                 zeilen={[
                   [
-                    <>Ladeleistung{sp.linkedPv && <div className="ui-neben">{sp.linkedPv.label}</div>}</>,
-                    `${zahl(sp.ladeW)} W`,
+                    <>Ladeleistung{speicher.linkedPv && <div className="ui-neben">{speicher.linkedPv.label}</div>}</>,
+                    `${zahl(speicher.ladeW)} W`,
                   ],
                   [
                     <>
                       Entladeleistung
-                      {sp.linkedBatteryOut && <div className="ui-neben">{sp.linkedBatteryOut.label}</div>}
+                      {speicher.linkedBatteryOut && <div className="ui-neben">{speicher.linkedBatteryOut.label}</div>}
                     </>,
-                    `${zahl(sp.entladeW == null ? null : Math.abs(sp.entladeW))} W`,
+                    `${zahl(speicher.entladeW == null ? null : Math.abs(speicher.entladeW))} W`,
                   ],
                 ]}
               />
             </div>
             <div>
-              {sp.switches.map((s) => schalter(sp.id, s.label, s.id, s.channel, s.state ?? null))}
-              {meldung(sp.id)}
+              {speicher.switches.map((s) => schalter(speicher.id, s.label, s.id, s.channel, s.state ?? null))}
+              {meldung(speicher.id)}
             </div>
           </div>
-          {sp.fields.length > 0 && (
+          {speicher.fields.length > 0 && (
             <details className="ui-klapp" style={{ marginTop: 10 }}>
               <summary>Messwerte der verknüpften Quellen</summary>
               <Werteliste
                 zweispaltig
-                zeilen={sp.fields.map((f) => [
+                zeilen={speicher.fields.map((f) => [
                   <>
                     {f.label}
                     {f.from && <div className="ui-neben">{f.from}</div>}
@@ -643,7 +661,7 @@ export function AcSpeicherPage() {
       <Weblinks
         roles="acBattery"
         titel="Weboberflächen der Speicher"
-        weitere={dc.flatMap((s) => s.links.map((l) => ({ ...l, geraet: s.label })))}
+        weitere={dcSpeicher.flatMap((s) => s.links.map((l) => ({ ...l, geraet: s.label })))}
       />
     </Seite>
   );
@@ -745,39 +763,47 @@ function SpeicherVerluste() {
     >
       {fehler && <p className="ui-fehler">{fehler}</p>}
       {!data && <div className="ui-leer">Auswertung wird geladen …</div>}
-      {data?.map((sp) => {
-        const r = sp.reihen.filter((x) => x.ladung > 0 || x.entladung > 0);
-        const l = r.reduce((a, x) => a + x.ladung, 0);
-        const e = r.reduce((a, x) => a + x.entladung, 0);
-        const wg = l > 0 ? (e / l) * 100 : null;
-        const jede = Math.max(1, Math.ceil(r.length / 5));
+      {data?.map((speicher) => {
+        const reihen = speicher.reihen.filter((x) => x.ladung > 0 || x.entladung > 0);
+        const geladen = reihen.reduce((a, x) => a + x.ladung, 0);
+        const entladen = reihen.reduce((a, x) => a + x.entladung, 0);
+        const wirkungsgrad = geladen > 0 ? (entladen / geladen) * 100 : null;
+        const jede = Math.max(1, Math.ceil(reihen.length / 5));
         return (
-          <div key={sp.id}>
+          <div key={speicher.id}>
             <h4 className="ui-zwischentitel">
-              {sp.label} <span className="ui-neben">{sp.typ}</span>
+              {speicher.label} <span className="ui-neben">{speicher.typ}</span>
             </h4>
-            {!sp.evaluable ? (
-              <p className="ui-neben">{sp.hinweis}</p>
-            ) : !sp.hatDaten || r.length === 0 ? (
+            {!speicher.evaluable ? (
+              <p className="ui-neben">{speicher.hinweis}</p>
+            ) : !speicher.hatDaten || reihen.length === 0 ? (
               <p className="ui-neben">Für diesen Zeitraum liegen keine Lade- und Entladedaten vor.</p>
             ) : (
               <>
                 <Kennzahlen>
-                  <Kennzahl label="Wirkungsgrad" wert={wg == null ? "–" : nf(wg, 1)} einheit="%" />
-                  <Kennzahl label="Verlust" wert={wg == null ? "–" : nf(l - e, 1)} einheit="kWh" />
-                  <Kennzahl label="Geladen" wert={nf(l, 1)} einheit="kWh" />
-                  <Kennzahl label="Entladen" wert={nf(e, 1)} einheit="kWh" />
+                  <Kennzahl
+                    label="Wirkungsgrad"
+                    wert={wirkungsgrad == null ? "–" : zahlText(wirkungsgrad, 1)}
+                    einheit="%"
+                  />
+                  <Kennzahl
+                    label="Verlust"
+                    wert={wirkungsgrad == null ? "–" : zahlText(geladen - entladen, 1)}
+                    einheit="kWh"
+                  />
+                  <Kennzahl label="Geladen" wert={zahlText(geladen, 1)} einheit="kWh" />
+                  <Kennzahl label="Entladen" wert={zahlText(entladen, 1)} einheit="kWh" />
                 </Kennzahlen>
                 <div style={{ marginTop: 10 }}>
                   <BalkenDiagramm
                     faktor={0.8}
                     nebeneinander
-                    beschreibung={`Geladene und entladene Energie, ${sp.label}`}
-                    anzahl={r.length}
+                    beschreibung={`Geladene und entladene Energie, ${speicher.label}`}
+                    anzahl={reihen.length}
                     xMitte
                     einheit="kWh"
-                    nk={2}
-                    xTicks={r
+                    nachkommastellen={2}
+                    xTicks={reihen
                       .map((x, i) => ({
                         i,
                         l:
@@ -786,15 +812,15 @@ function SpeicherVerluste() {
                             : `${Number(x.periode.slice(8))}.${Number(x.periode.slice(5, 7))}.`,
                       }))
                       .filter((_, i) => i % jede === 0)}
-                    titel={(i) => name(r[i].periode)}
+                    titel={(i) => name(reihen[i].periode)}
                     extra={(i) =>
-                      r[i].wirkungsgradProzent == null
+                      reihen[i].wirkungsgradProzent == null
                         ? []
-                        : [{ label: "Wirkungsgrad", wert: `${nf(r[i].wirkungsgradProzent!, 0)} %` }]
+                        : [{ label: "Wirkungsgrad", wert: `${zahlText(reihen[i].wirkungsgradProzent!, 0)} %` }]
                     }
                     balken={[
-                      { id: "l", label: "Geladen", farbe: LADEN, werte: r.map((x) => x.ladung) },
-                      { id: "e", label: "Entladen", farbe: ENTLADEN, werte: r.map((x) => x.entladung) },
+                      { id: "l", label: "Geladen", farbe: LADEN, werte: reihen.map((x) => x.ladung) },
+                      { id: "e", label: "Entladen", farbe: ENTLADEN, werte: reihen.map((x) => x.entladung) },
                     ]}
                   />
                 </div>
@@ -821,13 +847,13 @@ function SpeicherVerluste() {
                         </tr>
                       </thead>
                       <tbody>
-                        {r.map((x) => (
+                        {reihen.map((x) => (
                           <tr key={x.periode}>
                             <th scope="row">{name(x.periode)}</th>
-                            <td>{nf(x.ladung, 2)} kWh</td>
-                            <td>{nf(x.entladung, 2)} kWh</td>
-                            <td>{x.wirkungsgradProzent == null ? "–" : `${nf(x.wirkungsgradProzent, 1)} %`}</td>
-                            <td>{x.verlustProzent == null ? "–" : `${nf(x.verlustProzent, 1)} %`}</td>
+                            <td>{zahlText(x.ladung, 2)} kWh</td>
+                            <td>{zahlText(x.entladung, 2)} kWh</td>
+                            <td>{x.wirkungsgradProzent == null ? "–" : `${zahlText(x.wirkungsgradProzent, 1)} %`}</td>
+                            <td>{x.verlustProzent == null ? "–" : `${zahlText(x.verlustProzent, 1)} %`}</td>
                           </tr>
                         ))}
                       </tbody>

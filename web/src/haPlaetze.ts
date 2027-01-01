@@ -17,22 +17,22 @@ export interface Platz {
   auch?: string[];
 }
 
-const W = "W",
-  G = "°C";
+const WATT = "W",
+  GRAD = "°C";
 
 export const PLAETZE: Record<"wp" | "kessel" | "wallbox" | "auto", Platz[]> = {
   wp: [
-    { l: "Leistung", metric: "power", unit: W, tipp: "elektrische Aufnahme" },
+    { l: "Leistung", metric: "power", unit: WATT, tipp: "elektrische Aufnahme" },
     { l: "Energie gesamt", metric: "energyTotal", unit: "kWh", tipp: "Stromzähler" },
     { l: "Wärmezähler", metric: "heatTotal", unit: "kWh", tipp: "abgegebene Wärme, für die Wärmebilanz" },
     {
       l: "Heizleistung (thermisch)",
       z: "heizleistung",
       metric: "info",
-      unit: W,
+      unit: WATT,
       tipp: "für Arbeitszahl und Tagesverlauf",
     },
-    { l: "Warmwasserleistung (thermisch)", z: "wwLeistung", metric: "info", unit: W },
+    { l: "Warmwasserleistung (thermisch)", z: "wwLeistung", metric: "info", unit: WATT },
     {
       l: "Betriebsmodus",
       z: "betriebsmodus",
@@ -58,18 +58,18 @@ export const PLAETZE: Record<"wp" | "kessel" | "wallbox" | "auto", Platz[]> = {
       tipp: "ohne diesen Wert gilt: über 200 W läuft er",
     },
     { l: "Abtauung", z: "abtauung", metric: "info", unit: "", typ: "bool" },
-    { l: "Außentemperatur", z: "aussen", metric: "info", unit: G },
-    { l: "Vorlauftemperatur", z: "vorlauf", metric: "info", unit: G },
-    { l: "Rücklauftemperatur", z: "ruecklauf", metric: "info", unit: G },
-    { l: "Warmwassertemperatur", z: "wwTemperatur", metric: "info", unit: G },
+    { l: "Außentemperatur", z: "aussen", metric: "info", unit: GRAD },
+    { l: "Vorlauftemperatur", z: "vorlauf", metric: "info", unit: GRAD },
+    { l: "Rücklauftemperatur", z: "ruecklauf", metric: "info", unit: GRAD },
+    { l: "Warmwassertemperatur", z: "wwTemperatur", metric: "info", unit: GRAD },
     { l: "Volumenstrom", z: "volumenstrom", metric: "info", unit: "l/min", auch: ["L/min", "m³/h", "L/h", "l/h"] },
-    { l: "Sole vom Erdreich", z: "soleEin", metric: "info", unit: G },
-    { l: "Sole zum Erdreich", z: "soleAus", metric: "info", unit: G },
+    { l: "Sole vom Erdreich", z: "soleEin", metric: "info", unit: GRAD },
+    { l: "Sole zum Erdreich", z: "soleAus", metric: "info", unit: GRAD },
   ],
   kessel: [
-    { l: "Vorlauf", z: "vorlauf", metric: "info", unit: G },
-    { l: "Vorlauf Soll", z: "vorlaufSoll", metric: "info", unit: G },
-    { l: "Rücklauf", z: "ruecklauf", metric: "info", unit: G, tipp: "für Spreizung und Wirkungsgrad" },
+    { l: "Vorlauf", z: "vorlauf", metric: "info", unit: GRAD },
+    { l: "Vorlauf Soll", z: "vorlaufSoll", metric: "info", unit: GRAD },
+    { l: "Rücklauf", z: "ruecklauf", metric: "info", unit: GRAD, tipp: "für Spreizung und Wirkungsgrad" },
     { l: "Modulation", z: "modulation", metric: "info", unit: "%", tipp: "Leistung des Brenners in %" },
     { l: "Brenner", z: "brenner", metric: "info", unit: "", typ: "bool", tipp: "an, solange die Flamme brennt" },
     {
@@ -80,15 +80,15 @@ export const PLAETZE: Record<"wp" | "kessel" | "wallbox" | "auto", Platz[]> = {
       typ: "bool",
       tipp: "trennt Heizung und Warmwasser",
     },
-    { l: "Warmwasser", z: "wwTemperatur", metric: "info", unit: G },
-    { l: "Warmwasser Soll", z: "wwSoll", metric: "info", unit: G },
+    { l: "Warmwasser", z: "wwTemperatur", metric: "info", unit: GRAD },
+    { l: "Warmwasser Soll", z: "wwSoll", metric: "info", unit: GRAD },
     { l: "Pumpe", z: "pumpe", metric: "info", unit: "%" },
-    { l: "Abgas", z: "abgas", metric: "info", unit: G },
+    { l: "Abgas", z: "abgas", metric: "info", unit: GRAD },
     { l: "Wasserdruck", z: "druck", metric: "info", unit: "bar" },
-    { l: "Außentemperatur", z: "aussen", metric: "info", unit: G },
+    { l: "Außentemperatur", z: "aussen", metric: "info", unit: GRAD },
   ],
   wallbox: [
-    { l: "Ladeleistung", metric: "power", unit: W },
+    { l: "Ladeleistung", metric: "power", unit: WATT },
     { l: "Energie gesamt", metric: "energyTotal", unit: "kWh", tipp: "Zähler der Wallbox" },
     {
       l: "Status",
@@ -140,26 +140,26 @@ export const platzIndex = (felder: SourceField[], p: Platz) =>
 // Setzt, ändert oder entfernt einen Platz. Alle anderen Felder bleiben, wie sie sind.
 export function setzePlatz(
   felder: SourceField[],
-  p: Platz,
+  platz: Platz,
   id: string,
-  e?: { einheit: string; wert: string },
+  entitaet?: { einheit: string; wert: string },
 ): SourceField[] {
-  const i = platzIndex(felder, p);
+  const i = platzIndex(felder, platz);
   if (!id.trim()) return felder.filter((_, k) => k !== i);
-  const faktor = p.unit === "l/min" ? (e ? DURCHFLUSS[e.einheit] : felder[i]?.scale) : undefined;
+  const faktor = platz.unit === "l/min" ? (entitaet ? DURCHFLUSS[entitaet.einheit] : felder[i]?.scale) : undefined;
   const neu: SourceField = {
-    metric: p.metric,
+    metric: platz.metric,
     jsonPath: id,
-    label: felder[i]?.label || p.l,
-    unit: p.unit,
-    ...(p.z ? { zweck: p.z } : {}),
-    valueType: e
-      ? /^(on|off)$/.test(e.wert)
+    label: felder[i]?.label || platz.l,
+    unit: platz.unit,
+    ...(platz.z ? { zweck: platz.z } : {}),
+    valueType: entitaet
+      ? /^(on|off)$/.test(entitaet.wert)
         ? "bool"
-        : p.typ === "bool"
+        : platz.typ === "bool"
           ? "string"
-          : (p.typ ?? "number")
-      : (felder[i]?.valueType ?? p.typ ?? "number"),
+          : (platz.typ ?? "number")
+      : (felder[i]?.valueType ?? platz.typ ?? "number"),
     ...(faktor ? { scale: faktor } : {}),
   };
 

@@ -162,11 +162,11 @@ const zahl = (k: string, l: string, einheit: string, x: Partial<Feld> = {}): Fel
   ...x,
 });
 
-const ja = (k: string, l: string, x: Partial<Feld> = {}): Feld => ({ k, l, typ: "ja", ...x });
+const jaFeld = (k: string, l: string, x: Partial<Feld> = {}): Feld => ({ k, l, typ: "ja", ...x });
 // G: Maße des Speichers, alle Höhen in Prozent (0 = Boden, 100 = Deckel). Sie werden zusammen in einer Zeichnung
 // abgefragt.
-const W = { wichtig: true };
-const G = { geometrie: true };
+const WICHTIG = { wichtig: true };
+const GEOMETRIE = { geometrie: true };
 const HEIZT: Array<Art | typeof RAEUME> = ["speicher", "heizkreis"];
 
 export const ARTEN: Record<Art, Info> = {
@@ -187,7 +187,7 @@ export const ARTEN: Record<Art, Info> = {
           ["abluft", "Abluft"],
           ["nahwaerme", "Kalte Nahwärme"],
         ],
-        W,
+        WICHTIG,
       ),
       wahl(
         "bauform",
@@ -199,7 +199,7 @@ export const ARTEN: Record<Art, Info> = {
           ["hydrosplit", "Heizungswasser führt ins Haus, Hydraulik innen (Hydrosplit)"],
           ["multisplit", "Mehrere Innengeräte und Wassermodul (Multi-Split)"],
         ],
-        W,
+        WICHTIG,
       ),
       zahl("leistung", "Heizleistung", "kW"),
       wahl("kuehlt", "Kühlt auch", [
@@ -207,7 +207,7 @@ export const ARTEN: Record<Art, Info> = {
         ["aktiv", "ja, aktiv"],
         ["passiv", "ja, passiv"],
       ]),
-      ja("innengeraet", "Hat ein Innengerät", {
+      jaFeld("innengeraet", "Hat ein Innengerät", {
         wenn: (w) => w.bauform !== "mono_aussen" && w.bauform !== "mono_innen",
       }),
     ],
@@ -245,14 +245,14 @@ export const ARTEN: Record<Art, Info> = {
           ["scheitholz", "Scheitholz"],
           ["hackschnitzel", "Hackschnitzel"],
         ],
-        W,
+        WICHTIG,
       ),
-      ja("kombi", "Kombitherme", {
+      jaFeld("kombi", "Kombitherme", {
         hinweis: "macht Warmwasser ohne Speicher",
         wenn: (w) => ["gas", "fluessiggas", "oel"].includes(String(w.brennstoff)),
-        ...W,
+        ...WICHTIG,
       }),
-      ja("brennwert", "Brennwertgerät"),
+      jaFeld("brennwert", "Brennwertgerät"),
       zahl("leistung", "Größte Leistung", "kW", { hinweis: "steht auf dem Typenschild" }),
       zahl("kleinste", "Kleinste Leistung", "kW"),
     ],
@@ -308,7 +308,7 @@ export const ARTEN: Record<Art, Info> = {
         ["kohle", "Kohle"],
         ["gas", "Gas"],
       ]),
-      ja("wasser", "Erwärmt auch Heizungswasser (Wassertasche)", W),
+      jaFeld("wasser", "Erwärmt auch Heizungswasser (Wassertasche)", WICHTIG),
       zahl("leistung", "Leistung", "kW"),
     ],
   },
@@ -325,8 +325,8 @@ export const ARTEN: Record<Art, Info> = {
         ["stufenlos", "stufenlos"],
       ]),
       zahl("leistung", "Leistung", "kW"),
-      ja("ueberschuss", "Nutzt PV-Überschuss"),
-      zahl("einbau", "Einbauhöhe im Speicher", "%", G),
+      jaFeld("ueberschuss", "Nutzt PV-Überschuss"),
+      zahl("einbau", "Einbauhöhe im Speicher", "%", GEOMETRIE),
     ],
   },
   durchlauferhitzer: {
@@ -344,10 +344,10 @@ export const ARTEN: Record<Art, Info> = {
           ["hydraulisch", "Strom, hydraulisch geregelt"],
           ["gas", "Gas"],
         ],
-        W,
+        WICHTIG,
       ),
       zahl("leistung", "Leistung", "kW"),
-      ja("vorgewaermt", "Für vorgewärmtes Wasser geeignet", {
+      jaFeld("vorgewaermt", "Für vorgewärmtes Wasser geeignet", {
         hinweis: "wichtig, wenn er hinter einem Speicher sitzt",
       }),
     ],
@@ -368,7 +368,7 @@ export const ARTEN: Record<Art, Info> = {
           ["nachtspeicher", "Nachtspeicher"],
           ["fussboden", "Elektrische Fußbodenheizung"],
         ],
-        W,
+        WICHTIG,
       ),
       zahl("leistung", "Leistung", "kW"),
     ],
@@ -386,7 +386,7 @@ export const ARTEN: Record<Art, Info> = {
         ["mono", "Ohne Außengerät (Monoblock)"],
       ]),
       zahl("innengeraete", "Innengeräte", "", { wenn: (w) => w.bauform === "multi" }),
-      ja("heizt", "Wird auch zum Heizen benutzt", W),
+      jaFeld("heizt", "Wird auch zum Heizen benutzt", WICHTIG),
       zahl("leistung", "Kälteleistung", "kW"),
     ],
   },
@@ -405,7 +405,7 @@ export const ARTEN: Record<Art, Info> = {
           ["fluessiggas", "Flüssiggas"],
           ["wasserstoff", "Wasserstoff"],
         ],
-        W,
+        WICHTIG,
       ),
       zahl("elektrisch", "Elektrische Leistung", "kW"),
       zahl("leistung", "Wärmeleistung", "kW"),
@@ -430,7 +430,7 @@ export const ARTEN: Record<Art, Info> = {
           ["sonne", "Sonne"],
           ["nichts", "nichts davon"],
         ],
-        W,
+        WICHTIG,
       ),
       zahl("leistung", "Leistung", "kW"),
     ],
@@ -450,7 +450,7 @@ export const ARTEN: Record<Art, Info> = {
           ["kombi", "beides (Kombispeicher)"],
           ["eis", "Eisspeicher"],
         ],
-        W,
+        WICHTIG,
       ),
       wahl(
         "bereitung",
@@ -471,11 +471,11 @@ export const ARTEN: Record<Art, Info> = {
         ],
         { wenn: (w) => w.inhalt === "heizung" || w.inhalt === "kombi" },
       ),
-      zahl("liter", "Volumen", "l", { ...W, ...G }),
-      zahl("hoehe", "Höhe des Speichers", "cm", G),
-      zahl("fuehlerOben", "Höhe des oberen Fühlers", "%", G),
-      zahl("fuehlerUnten", "Höhe des unteren Fühlers", "%", G),
-      zahl("bezug", "Wärme zählt ab", "°C", G),
+      zahl("liter", "Volumen", "l", { ...WICHTIG, ...GEOMETRIE }),
+      zahl("hoehe", "Höhe des Speichers", "cm", GEOMETRIE),
+      zahl("fuehlerOben", "Höhe des oberen Fühlers", "%", GEOMETRIE),
+      zahl("fuehlerUnten", "Höhe des unteren Fühlers", "%", GEOMETRIE),
+      zahl("bezug", "Wärme zählt ab", "°C", GEOMETRIE),
       zahl("trinkwasserliter", "davon Trinkwasser", "l", {
         wenn: (w) => w.inhalt === "kombi" && w.bereitung === "tank",
       }),
@@ -499,7 +499,7 @@ export const ARTEN: Record<Art, Info> = {
           ["bauteil", "Betonkern"],
           ["gemischt", "Fußboden und Heizkörper"],
         ],
-        W,
+        WICHTIG,
       ),
       wahl(
         "raumregelung",
@@ -509,7 +509,7 @@ export const ARTEN: Record<Art, Info> = {
           ["thermostat", "Thermostatköpfe ohne Daten"],
           ["einzelraum", "Einzelraumregelung mit Daten"],
         ],
-        W,
+        WICHTIG,
       ),
       wahl("mischer", "Temperatur", [
         ["direkt", "wie vom Erzeuger (direkt)"],
@@ -520,7 +520,7 @@ export const ARTEN: Record<Art, Info> = {
         ["raum", "der Raumtemperatur"],
         ["fest", "einem festen Wert"],
       ]),
-      ja("kuehlt", "Wird auch zum Kühlen benutzt"),
+      jaFeld("kuehlt", "Wird auch zum Kühlen benutzt"),
     ],
   },
   frischwasser: {
@@ -546,19 +546,19 @@ export const ARTEN: Record<Art, Info> = {
           ["dezentral", "einzelne Geräte in den Räumen"],
           ["abluft", "nur Abluft"],
         ],
-        W,
+        WICHTIG,
       ),
       zahl("rueckgewinnung", "Wärmerückgewinnung", "%", {
         hinweis: "steht im Datenblatt",
         wenn: (w) => w.bauart !== "abluft",
-        ...W,
+        ...WICHTIG,
       }),
-      ja("feuchte", "Gewinnt auch Feuchte zurück", { wenn: (w) => w.bauart !== "abluft" }),
+      jaFeld("feuchte", "Gewinnt auch Feuchte zurück", { wenn: (w) => w.bauart !== "abluft" }),
       zahl("volumenstrom", "Luftmenge im Normalbetrieb", "m³/h"),
-      ja("bypass", "Mit Sommer-Bypass", { wenn: (w) => w.bauart === "zentral" }),
-      ja("vorheizung", "Mit elektrischer Vorheizung", { wenn: (w) => w.bauart === "zentral" }),
-      ja("erdwaerme", "Mit Erdwärmetauscher", { wenn: (w) => w.bauart === "zentral" }),
-      ja("nachheizung", "Mit elektrischer Nachheizung", { wenn: (w) => w.bauart === "zentral" }),
+      jaFeld("bypass", "Mit Sommer-Bypass", { wenn: (w) => w.bauart === "zentral" }),
+      jaFeld("vorheizung", "Mit elektrischer Vorheizung", { wenn: (w) => w.bauart === "zentral" }),
+      jaFeld("erdwaerme", "Mit Erdwärmetauscher", { wenn: (w) => w.bauart === "zentral" }),
+      jaFeld("nachheizung", "Mit elektrischer Nachheizung", { wenn: (w) => w.bauart === "zentral" }),
     ],
   },
   zapfstellen: {
@@ -602,7 +602,7 @@ export const ARTEN: Record<Art, Info> = {
       ]),
       zahl("flaeche", "Fläche", "m²"),
       zahl("hoehe", "Raumhöhe", "m"),
-      ja("unbeheizt", "Unbeheizter Raum"),
+      jaFeld("unbeheizt", "Unbeheizter Raum"),
       zahl("soll", "Temperatur für die Heizlast", "°C", {
         hinweis: "leer heißt wie beim Haus",
         wenn: (w) => w.unbeheizt !== true,
@@ -633,9 +633,9 @@ export const ARTEN: Record<Art, Info> = {
     bereich: "Strom",
     ziele: ["netz", "zaehler", "steuerbox"],
     felder: [
-      ja("han", "Kundenschnittstelle (HAN) nutzbar", {
+      jaFeld("han", "Kundenschnittstelle (HAN) nutzbar", {
         hinweis: "Zugangsdaten gibt es beim Messstellenbetreiber",
-        ...W,
+        ...WICHTIG,
       }),
       wahl("betreiber", "Messstellenbetreiber", [
         ["grundzustaendig", "vom Netzbetreiber (grundzuständig)"],
@@ -656,7 +656,7 @@ export const ARTEN: Record<Art, Info> = {
           ["eebus", "EEBUS"],
           ["relais", "Schaltkontakte (Relais)"],
         ],
-        W,
+        WICHTIG,
       ),
       wahl(
         "an",
@@ -666,7 +666,7 @@ export const ARTEN: Record<Art, Info> = {
           ["energiemanager", "ein anderer Energiemanager"],
           ["geraete", "jedes Gerät für sich"],
         ],
-        W,
+        WICHTIG,
       ),
       wahl(
         "begrenzt",
@@ -676,7 +676,7 @@ export const ARTEN: Record<Art, Info> = {
           ["einspeisung", "die Einspeisung (§ 9 EEG)"],
           ["beides", "beides"],
         ],
-        W,
+        WICHTIG,
       ),
       zahl("mindest", "Zugesicherte Mindestleistung", "kW", {
         hinweis: "steht in der Vereinbarung mit dem Netzbetreiber",
@@ -697,7 +697,7 @@ export const ARTEN: Record<Art, Info> = {
         ["wohnung", "eine Wohnung"],
         ["sonstiges", "etwas anderes"],
       ]),
-      ja("zweirichtung", "Misst beide Richtungen"),
+      jaFeld("zweirichtung", "Misst beide Richtungen"),
     ],
   },
   pv: {
@@ -713,7 +713,7 @@ export const ARTEN: Record<Art, Info> = {
         ["balkon", "Balkon"],
         ["boden", "Garten oder Freifläche"],
       ]),
-      zahl("kwp", "Leistung", "kWp", W),
+      zahl("kwp", "Leistung", "kWp", WICHTIG),
       zahl("wrleistung", "Leistung des Wechselrichters", "kW", {
         hinweis: "vom Typenschild, für die Netzsteuerung. Leer lassen, wenn der Wechselrichter ein eigenes Gerät ist",
       }),
@@ -753,11 +753,11 @@ export const ARTEN: Record<Art, Info> = {
           ["dc", "direkt an die PV-Anlage (DC)"],
           ["hybrid", "an einen Hybridwechselrichter"],
         ],
-        W,
+        WICHTIG,
       ),
       zahl("kapazitaet", "Nutzbare Kapazität", "kWh"),
       zahl("leistung", "Lade- und Entladeleistung", "kW"),
-      ja("notstrom", "Versorgt das Haus bei Stromausfall"),
+      jaFeld("notstrom", "Versorgt das Haus bei Stromausfall"),
     ],
   },
   wallbox: {
@@ -773,7 +773,7 @@ export const ARTEN: Record<Art, Info> = {
         ["1", "eine"],
         ["um", "umschaltbar"],
       ]),
-      ja("bidirektional", "Kann das Auto auch entladen (bidirektional)"),
+      jaFeld("bidirektional", "Kann das Auto auch entladen (bidirektional)"),
     ],
   },
   fahrzeug: {
@@ -802,14 +802,14 @@ export const ARTEN: Record<Art, Info> = {
     viele: "Stromverbraucher",
     bereich: "Strom",
     ziele: [],
-    felder: [ja("gruppe", "Mehrere Geräte zusammen gemessen")],
+    felder: [jaFeld("gruppe", "Mehrere Geräte zusammen gemessen")],
   },
   wasser: {
     l: "Wasserzähler",
     viele: "Wasserzähler",
     bereich: "Wasser und Umgebung",
     ziele: [],
-    felder: [ja("garten", "Eigener Gartenzähler"), ja("regenwasser", "Regenwassernutzung")],
+    felder: [jaFeld("garten", "Eigener Gartenzähler"), jaFeld("regenwasser", "Regenwassernutzung")],
   },
   lager: {
     l: "Brennstofflager",
@@ -826,7 +826,7 @@ export const ARTEN: Record<Art, Info> = {
           ["pellets", "Pellets"],
           ["holz", "Holz"],
         ],
-        W,
+        WICHTIG,
       ),
       zahl("menge", "Größe", "l oder kg"),
     ],
@@ -973,7 +973,7 @@ export const GEBAEUDE: Feld[] = [
   zahl("fenster_sued", "Fensterfläche nach Süden", "m²"),
   zahl("fenster_ostwest", "Fensterfläche nach Osten und Westen", "m²"),
   zahl("n50", "Luftdichtheit (n50)", "1/h", { hinweis: "vom Blower-Door-Test, sonst leer lassen" }),
-  ja("sollThermostat", "Raumtemperatur von den Thermostaten", {
+  jaFeld("sollThermostat", "Raumtemperatur von den Thermostaten", {
     hinweis: "für die Heizlast, Räume ohne Thermostat nehmen den Wert daneben",
   }),
   zahl("soll", "Raumtemperatur für die Heizlast", "°C", {
@@ -1070,10 +1070,10 @@ export const anschlussName = (s: Teil, id: string | undefined): string => {
 const HOLZ = ["scheitholz", "hackschnitzel", "holz"];
 
 // Energieträger eines Geräts, mögliche Werte siehe ENERGIE.
-export function energien(t: Teil): string[] {
-  const b = String(t.werte.brennstoff ?? "");
-  const stoff = !b || b === "?" ? "brennstoff" : HOLZ.includes(b) ? "holz" : b;
-  switch (t.art) {
+export function energien(teil: Teil): string[] {
+  const brennstoff = String(teil.werte.brennstoff ?? "");
+  const stoff = !brennstoff || brennstoff === "?" ? "brennstoff" : HOLZ.includes(brennstoff) ? "holz" : brennstoff;
+  switch (teil.art) {
     case "waermepumpe":
     case "wwwp":
     case "heizstab":
@@ -1083,7 +1083,7 @@ export function energien(t: Teil): string[] {
     case "lueftung":
       return ["luft", "strom"];
     case "durchlauferhitzer":
-      return [t.werte.energie === "gas" ? "gas" : "strom"];
+      return [teil.werte.energie === "gas" ? "gas" : "strom"];
     case "kessel":
     case "ofen":
     case "bhkw":
@@ -1093,7 +1093,7 @@ export function energien(t: Teil): string[] {
     case "fernwaerme":
       return ["fernwaerme"];
     case "anderes": {
-      const e = String(t.werte.energie ?? "");
+      const e = String(teil.werte.energie ?? "");
       return !e || e === "?" || e === "nichts" ? [] : [e];
     }
     default:
@@ -1185,29 +1185,29 @@ export const freieAnschluesse = (a: Anlage, von: Teil, s: Teil): Anschluss[] =>
   );
 
 // Ziele, die mehr als ein Erzeuger versorgt. Dort fragt FLUX nach der Rangfolge.
-export function konkurrenz(a: Anlage): Array<{ zu: string; von: Teil[] }> {
-  const m = new Map<string, Teil[]>();
-  for (const t of aktiv(a)) {
+export function konkurrenz(anlage: Anlage): Array<{ zu: string; von: Teil[] }> {
+  const gruppen = new Map<string, Teil[]>();
+  for (const t of aktiv(anlage)) {
     if (ERZEUGER.includes(t.art)) {
-      for (const z of t.ziele) if (z.zu !== RAEUME) m.set(z.zu, [...(m.get(z.zu) ?? []), t]);
+      for (const z of t.ziele) if (z.zu !== RAEUME) gruppen.set(z.zu, [...(gruppen.get(z.zu) ?? []), t]);
     }
   }
 
   const rang = (t: Teil, zu: string) => t.ziele.find((z) => z.zu === zu)?.rang ?? 99;
-  return [...m]
+  return [...gruppen]
     .filter(([, l]) => l.length > 1)
     .map(([zu, l]) => ({ zu, von: [...l].sort((x, y) => rang(x, zu) - rang(y, zu)) }));
 }
 
 function imKreis(start: string, weiter: (id: string) => string[]): boolean {
   const gesehen = new Set<string>();
-  const l = weiter(start);
-  while (l.length) {
-    const x = l.pop()!;
+  const offen = weiter(start);
+  while (offen.length) {
+    const x = offen.pop()!;
     if (x === start) return true;
     if (!gesehen.has(x)) {
       gesehen.add(x);
-      l.push(...weiter(x));
+      offen.push(...weiter(x));
     }
   }
 
@@ -1215,11 +1215,11 @@ function imKreis(start: string, weiter: (id: string) => string[]): boolean {
 }
 
 // Widersprüche und Lücken im Modell. „fehler“ passt technisch nicht zusammen, „hinweis“ fehlt noch.
-export function pruefe(a: Anlage): Befund[] {
-  const l = aktiv(a);
+export function pruefe(anlage: Anlage): Befund[] {
+  const teile = aktiv(anlage);
   const out: Befund[] = [];
-  const hat = (art: Art) => l.some((t) => t.art === art);
-  const rein = (id: string) => l.filter((t) => t.ziele.some((z) => z.zu === id));
+  const hat = (art: Art) => teile.some((t) => t.art === art);
+  const rein = (id: string) => teile.filter((t) => t.ziele.some((z) => z.zu === id));
   // Bei geplanten Teilen ist eine Lücke kein Fehler, sondern der Grund, sie einzutragen.
   const melde = (t: Teil, text: string, schwer: boolean, auswege?: string[]) =>
     out.push({
@@ -1229,126 +1229,139 @@ export function pruefe(a: Anlage): Befund[] {
       ...(auswege ? { auswege } : {}),
     });
 
-  for (const t of l) {
-    const ziele = t.ziele.filter((z) => z.zu === RAEUME || l.some((x) => x.id === z.zu));
-    if (ERZEUGER.includes(t.art) && !ziele.length) melde(t, `${t.name}: Es fehlt, wohin die Wärme geht.`, true);
-    if (t.art === "speicher" && !ziele.length) melde(t, `${t.name}: Es fehlt, wen der Speicher versorgt.`, false);
-    if ((t.art === "speicher" || t.art === "frischwasser") && !rein(t.id).length) {
-      melde(t, `${t.name}: ${t.art === "speicher" ? "Kein Gerät lädt ihn" : "Kein Speicher versorgt sie"}.`, false);
+  for (const baustein of teile) {
+    const ziele = baustein.ziele.filter((z) => z.zu === RAEUME || teile.some((x) => x.id === z.zu));
+    if (ERZEUGER.includes(baustein.art) && !ziele.length)
+      melde(baustein, `${baustein.name}: Es fehlt, wohin die Wärme geht.`, true);
+    if (baustein.art === "speicher" && !ziele.length)
+      melde(baustein, `${baustein.name}: Es fehlt, wen der Speicher versorgt.`, false);
+    if ((baustein.art === "speicher" || baustein.art === "frischwasser") && !rein(baustein.id).length) {
+      melde(
+        baustein,
+        `${baustein.name}: ${baustein.art === "speicher" ? "Kein Gerät lädt ihn" : "Kein Speicher versorgt sie"}.`,
+        false,
+      );
     }
-    if (t.art === "heizkreis" && !rein(t.id).length) melde(t, `${t.name}: Kein Gerät heizt ihn.`, false);
-    if (t.art === "zapfstellen" && !rein(t.id).length) {
-      melde(t, `${t.name}: Es fehlt, woher das Warmwasser kommt.`, false);
+    if (baustein.art === "heizkreis" && !rein(baustein.id).length)
+      melde(baustein, `${baustein.name}: Kein Gerät heizt ihn.`, false);
+    if (baustein.art === "zapfstellen" && !rein(baustein.id).length) {
+      melde(baustein, `${baustein.name}: Es fehlt, woher das Warmwasser kommt.`, false);
     }
-    if (t.art === "lueftung" && !ziele.length) melde(t, `${t.name}: Es fehlt, welche Räume sie versorgt.`, false);
+    if (baustein.art === "lueftung" && !ziele.length)
+      melde(baustein, `${baustein.name}: Es fehlt, welche Räume sie versorgt.`, false);
     if (
-      (t.art === "waermepumpe" || t.art === "wwwp") &&
-      t.werte.quelle === "abluft" &&
-      !rein(t.id).some((x) => x.art === "lueftung")
+      (baustein.art === "waermepumpe" || baustein.art === "wwwp") &&
+      baustein.werte.quelle === "abluft" &&
+      !rein(baustein.id).some((x) => x.art === "lueftung")
     ) {
-      melde(t, `${t.name}: Sie nutzt Abluft. Es fehlt, von welcher Lüftungsanlage.`, false);
+      melde(baustein, `${baustein.name}: Sie nutzt Abluft. Es fehlt, von welcher Lüftungsanlage.`, false);
     }
 
-    if (t.art === "smgw" && !ziele.some((z) => teil(a, z.zu)!.art !== "steuerbox")) {
-      melde(t, `${t.name}: Es fehlt, welchen Zähler es ausliest.`, false);
+    if (baustein.art === "smgw" && !ziele.some((z) => teil(anlage, z.zu)!.art !== "steuerbox")) {
+      melde(baustein, `${baustein.name}: Es fehlt, welchen Zähler es ausliest.`, false);
     }
-    if (t.art === "steuerbox" && !ziele.length) melde(t, `${t.name}: Es fehlt, welche Geräte sie begrenzt.`, false);
-    if (t.art === "steuerbox" && !rein(t.id).length) {
+    if (baustein.art === "steuerbox" && !ziele.length)
+      melde(baustein, `${baustein.name}: Es fehlt, welche Geräte sie begrenzt.`, false);
+    if (baustein.art === "steuerbox" && !rein(baustein.id).length) {
       melde(
-        t,
-        `${t.name}: ${hat("smgw") ? "Es fehlt, an welchem Smart Meter Gateway sie hängt" : "Steuerbefehle kommen über ein Smart Meter Gateway, es ist aber keins eingetragen"}.`,
+        baustein,
+        `${baustein.name}: ${hat("smgw") ? "Es fehlt, an welchem Smart Meter Gateway sie hängt" : "Steuerbefehle kommen über ein Smart Meter Gateway, es ist aber keins eingetragen"}.`,
         false,
       );
     }
 
-    if (t.ziele.length && imKreis(t.id, (id) => teil(a, id)?.ziele.map((z) => z.zu) ?? [])) {
-      melde(t, `${t.name}: Die Verbindungen führen im Kreis.`, true);
+    if (baustein.ziele.length && imKreis(baustein.id, (id) => teil(anlage, id)?.ziele.map((z) => z.zu) ?? [])) {
+      melde(baustein, `${baustein.name}: Die Verbindungen führen im Kreis.`, true);
     }
     if (
-      t.art === "zaehler" &&
-      !["wohnung", "sonstiges"].includes(String(t.werte.zweck)) &&
-      !l.some((x) => x.hinter === t.id)
+      baustein.art === "zaehler" &&
+      !["wohnung", "sonstiges"].includes(String(baustein.werte.zweck)) &&
+      !teile.some((x) => x.hinter === baustein.id)
     ) {
-      melde(t, `${t.name}: Es fehlt, welche Geräte er zählt.`, false);
+      melde(baustein, `${baustein.name}: Es fehlt, welche Geräte er zählt.`, false);
     }
 
     if (
-      t.eingebautIn &&
-      imKreis(t.id, (id) => {
-        const x = teil(a, id)?.eingebautIn;
+      baustein.eingebautIn &&
+      imKreis(baustein.id, (id) => {
+        const x = teil(anlage, id)?.eingebautIn;
         return x ? [x] : [];
       })
     ) {
-      melde(t, `${t.name}: ist in sich selbst eingebaut.`, true);
+      melde(baustein, `${baustein.name}: ist in sich selbst eingebaut.`, true);
     }
 
     if (
-      t.hinter &&
-      imKreis(t.id, (id) => {
-        const x = teil(a, id)?.hinter;
+      baustein.hinter &&
+      imKreis(baustein.id, (id) => {
+        const x = teil(anlage, id)?.hinter;
         return x ? [x] : [];
       })
     ) {
-      melde(t, `${t.name}: Die Zähler liegen im Kreis.`, true);
+      melde(baustein, `${baustein.name}: Die Zähler liegen im Kreis.`, true);
     }
 
-    for (const z of ziele) {
-      const s = teil(a, z.zu);
-      if (!s) continue;
-      if (s.art === "zapfstellen" && t.art === "kessel" && t.werte.kombi === false) {
-        melde(t, `${t.name}: Ohne Kombitherme braucht das Warmwasser einen Speicher.`, true);
+    for (const ziel of ziele) {
+      const zielteil = teil(anlage, ziel.zu);
+      if (!zielteil) continue;
+      if (zielteil.art === "zapfstellen" && baustein.art === "kessel" && baustein.werte.kombi === false) {
+        melde(baustein, `${baustein.name}: Ohne Kombitherme braucht das Warmwasser einen Speicher.`, true);
       }
-      if (t.art === "ofen" && s.art === "speicher" && t.werte.wasser === false) {
-        melde(t, `${t.name}: Ohne Wassertasche kann er keinen Speicher laden.`, true);
+      if (baustein.art === "ofen" && zielteil.art === "speicher" && baustein.werte.wasser === false) {
+        melde(baustein, `${baustein.name}: Ohne Wassertasche kann er keinen Speicher laden.`, true);
       }
-      if (s.art === "durchlauferhitzer" && s.werte.vorgewaermt === false) {
-        melde(s, `${s.name}: Er ist nicht für vorgewärmtes Wasser geeignet, sitzt aber hinter ${t.name}.`, false);
+      if (zielteil.art === "durchlauferhitzer" && zielteil.werte.vorgewaermt === false) {
+        melde(
+          zielteil,
+          `${zielteil.name}: Er ist nicht für vorgewärmtes Wasser geeignet, sitzt aber hinter ${baustein.name}.`,
+          false,
+        );
       }
 
       if (
-        s.art === "zapfstellen" &&
-        t.art === "speicher" &&
-        (t.werte.inhalt === "heizung" || t.werte.inhalt === "eis")
+        zielteil.art === "zapfstellen" &&
+        baustein.art === "speicher" &&
+        (baustein.werte.inhalt === "heizung" || baustein.werte.inhalt === "eis")
       ) {
         melde(
-          t,
-          `${t.name}: Heizungswasser darf nicht an Zapfstellen. Dazwischen gehört eine Frischwasserstation.`,
+          baustein,
+          `${baustein.name}: Heizungswasser darf nicht an Zapfstellen. Dazwischen gehört eine Frischwasserstation.`,
           true,
           ["Frischwasserstation ergänzen", "Inhalt auf „beides (Kombispeicher)“ ändern"],
         );
       }
 
-      if (s.art === "heizkreis" && t.art === "speicher" && t.werte.inhalt === "trinkwasser") {
-        melde(t, `${t.name}: Trinkwasser darf nicht in den Heizkreis.`, true);
+      if (zielteil.art === "heizkreis" && baustein.art === "speicher" && baustein.werte.inhalt === "trinkwasser") {
+        melde(baustein, `${baustein.name}: Trinkwasser darf nicht in den Heizkreis.`, true);
       }
-      if (!brauchtAnschluss(t, s)) continue;
-      if (!s.anschluesse) {
-        melde(s, `${s.name}: Es ist noch offen, welche Anschlüsse er hat.`, false);
+      if (!brauchtAnschluss(baustein, zielteil)) continue;
+      if (!zielteil.anschluesse) {
+        melde(zielteil, `${zielteil.name}: Es ist noch offen, welche Anschlüsse er hat.`, false);
         continue;
       }
-      const x = s.anschluesse.find((y) => y.id === z.anschluss);
-      if (!x) {
-        if (freieAnschluesse(a, t, s).length) {
-          melde(t, `${t.name}: Wähle, über welchen Anschluss ${s.name} geladen wird.`, false);
+      const anschluss = zielteil.anschluesse.find((y) => y.id === ziel.anschluss);
+      if (!anschluss) {
+        if (freieAnschluesse(anlage, baustein, zielteil).length) {
+          melde(baustein, `${baustein.name}: Wähle, über welchen Anschluss ${zielteil.name} geladen wird.`, false);
         } else {
-          melde(t, `${t.name}: ${s.name} hat dafür keinen freien Anschluss.`, true, [
+          melde(baustein, `${baustein.name}: ${zielteil.name} hat dafür keinen freien Anschluss.`, true, [
             "Speicher mit einem weiteren Wärmetauscher",
             "Zweiter Speicher zum Vorwärmen",
             "Externer Wärmetauscher",
           ]);
         }
-      } else if (!anschlussPasst(t, s, x)) {
+      } else if (!anschlussPasst(baustein, zielteil, anschluss)) {
         melde(
-          t,
-          `${t.name}: Zwischen ${medium(t) === "solar" ? "Solarkreis" : "Heizungswasser"} und ${s.name} fehlt ein Wärmetauscher.`,
+          baustein,
+          `${baustein.name}: Zwischen ${medium(baustein) === "solar" ? "Solarkreis" : "Heizungswasser"} und ${zielteil.name} fehlt ein Wärmetauscher.`,
           true,
         );
       } else {
-        const fremd = belegt(a, s, x, t).find((y) => medium(y) !== medium(t));
+        const fremd = belegt(anlage, zielteil, anschluss, baustein).find((y) => medium(y) !== medium(baustein));
         if (fremd) {
           melde(
-            t,
-            `${t.name} und ${fremd.name} hängen am selben Wärmetauscher, führen aber verschiedene Flüssigkeiten.`,
+            baustein,
+            `${baustein.name} und ${fremd.name} hängen am selben Wärmetauscher, führen aber verschiedene Flüssigkeiten.`,
             true,
           );
         }
@@ -1356,17 +1369,17 @@ export function pruefe(a: Anlage): Befund[] {
     }
   }
 
-  for (const k of konkurrenz(a)) {
+  for (const k of konkurrenz(anlage)) {
     if (k.von.some((t) => t.ziele.find((z) => z.zu === k.zu)?.rang == null)) {
       out.push({
         art: "hinweis",
         teil: k.zu,
-        text: `${zielName(a, k.zu)}: Mehrere Geräte liefern hierhin. Es fehlt, welches zuerst kommt.`,
+        text: `${zielName(anlage, k.zu)}: Mehrere Geräte liefern hierhin. Es fehlt, welches zuerst kommt.`,
       });
     }
   }
 
-  if (l.length && !hat("netz") && l.some((t) => ["pv", "batterie", "wallbox"].includes(t.art))) {
+  if (teile.length && !hat("netz") && teile.some((t) => ["pv", "batterie", "wallbox"].includes(t.art))) {
     out.push({ art: "hinweis", text: "Es ist kein Netzanschluss eingetragen." });
   }
   return out
@@ -1391,7 +1404,7 @@ export interface Kachel {
   werte?: Record<string, Wert>;
 }
 
-const K = (bereich: Bereich, art: Art, l = ARTEN[art].l, werte?: Record<string, Wert>): Kachel => ({
+const karte = (bereich: Bereich, art: Art, l = ARTEN[art].l, werte?: Record<string, Wert>): Kachel => ({
   v: `${art}${werte ? `:${Object.values(werte)[0]}` : ""}`,
   art,
   l,
@@ -1400,38 +1413,38 @@ const K = (bereich: Bereich, art: Art, l = ARTEN[art].l, werte?: Record<string, 
 });
 
 export const KACHELN: Kachel[] = [
-  K("Heizen", "waermepumpe"),
-  K("Heizen", "kessel", "Gasheizung", { brennstoff: "gas" }),
-  K("Heizen", "kessel", "Ölheizung", { brennstoff: "oel" }),
-  K("Heizen", "kessel", "Pelletkessel", { brennstoff: "pellets" }),
-  K("Heizen", "kessel", "Holzkessel", { brennstoff: "scheitholz" }),
-  K("Heizen", "fernwaerme"),
-  K("Heizen", "solarthermie"),
-  K("Heizen", "ofen", "Kamin oder Ofen"),
-  K("Heizen", "direktheizung"),
-  K("Heizen", "bhkw"),
-  K("Heizen", "anderes"),
-  K("Warmwasser", "speicher", "Warmwasserspeicher", { inhalt: "trinkwasser" }),
-  K("Warmwasser", "speicher", "Pufferspeicher", { inhalt: "heizung" }),
-  K("Warmwasser", "speicher", "Kombispeicher", { inhalt: "kombi" }),
-  K("Warmwasser", "frischwasser"),
-  K("Warmwasser", "heizstab"),
-  K("Warmwasser", "durchlauferhitzer"),
-  K("Warmwasser", "wwwp"),
-  K("Kühlen und Lüften", "klima"),
-  K("Kühlen und Lüften", "lueftung", "Lüftungsanlage (KWL)"),
-  K("Strom", "netz"),
-  K("Strom", "pv"),
-  K("Strom", "batterie"),
-  K("Strom", "zaehler"),
-  K("Strom", "smgw"),
-  K("Strom", "steuerbox"),
-  K("Strom", "wechselrichter"),
-  K("Strom", "wind"),
-  K("Laden", "wallbox"),
-  K("Laden", "fahrzeug"),
-  K("Wasser und Umgebung", "wasser"),
-  K("Wasser und Umgebung", "lager"),
+  karte("Heizen", "waermepumpe"),
+  karte("Heizen", "kessel", "Gasheizung", { brennstoff: "gas" }),
+  karte("Heizen", "kessel", "Ölheizung", { brennstoff: "oel" }),
+  karte("Heizen", "kessel", "Pelletkessel", { brennstoff: "pellets" }),
+  karte("Heizen", "kessel", "Holzkessel", { brennstoff: "scheitholz" }),
+  karte("Heizen", "fernwaerme"),
+  karte("Heizen", "solarthermie"),
+  karte("Heizen", "ofen", "Kamin oder Ofen"),
+  karte("Heizen", "direktheizung"),
+  karte("Heizen", "bhkw"),
+  karte("Heizen", "anderes"),
+  karte("Warmwasser", "speicher", "Warmwasserspeicher", { inhalt: "trinkwasser" }),
+  karte("Warmwasser", "speicher", "Pufferspeicher", { inhalt: "heizung" }),
+  karte("Warmwasser", "speicher", "Kombispeicher", { inhalt: "kombi" }),
+  karte("Warmwasser", "frischwasser"),
+  karte("Warmwasser", "heizstab"),
+  karte("Warmwasser", "durchlauferhitzer"),
+  karte("Warmwasser", "wwwp"),
+  karte("Kühlen und Lüften", "klima"),
+  karte("Kühlen und Lüften", "lueftung", "Lüftungsanlage (KWL)"),
+  karte("Strom", "netz"),
+  karte("Strom", "pv"),
+  karte("Strom", "batterie"),
+  karte("Strom", "zaehler"),
+  karte("Strom", "smgw"),
+  karte("Strom", "steuerbox"),
+  karte("Strom", "wechselrichter"),
+  karte("Strom", "wind"),
+  karte("Laden", "wallbox"),
+  karte("Laden", "fahrzeug"),
+  karte("Wasser und Umgebung", "wasser"),
+  karte("Wasser und Umgebung", "lager"),
 ];
 
 // Zu welcher Kachel gehört ein Teil? Der Brennstoff und der Inhalt unterscheiden, der Name nie.
@@ -1451,18 +1464,18 @@ export const neueId = (art: string): string => `${art}_${Date.now().toString(36)
 
 // Baustein vorbereiten, noch ohne ihn aufzunehmen. Der Name wird bei Bedarf durchnummeriert.
 export function neuesTeil(
-  a: Anlage,
+  anlage: Anlage,
   art: Art,
   name = ARTEN[art].l,
   werte: Record<string, Wert> = {},
-  x: Partial<Teil> = {},
+  vorgaben: Partial<Teil> = {},
 ): Teil {
-  const namen = new Set(a.teile.map((t) => t.name));
+  const namen = new Set(anlage.teile.map((t) => t.name));
   let n = name;
   let i = 1;
   if (art === "heizkreis") n = `${name} 1`;
   while (namen.has(n)) n = `${name} ${++i}`;
-  return { id: neueId(art), art, name: n, status: "betrieb", werte: { ...werte }, ziele: [], ...x };
+  return { id: neueId(art), art, name: n, status: "betrieb", werte: { ...werte }, ziele: [], ...vorgaben };
 }
 
 const mit = (a: Anlage, ...t: Teil[]): Anlage => ({ ...a, teile: [...a.teile, ...t] });
@@ -1473,22 +1486,31 @@ const ohneHeizung = (a: Anlage): Teil[] =>
 
 // Heizkreis und Zapfstellen gibt es in jedem Haus, das so heizt. Sie werden angelegt, aber nicht verbunden, danach
 // fragt FLUX.
-export function geruest(a: Anlage): Anlage {
-  const l = aktiv(a);
-  const hat = (...x: Art[]) => l.some((t) => x.includes(t.art));
-  let n = a;
+export function geruest(anlage: Anlage): Anlage {
+  const teile = aktiv(anlage);
+  const hat = (...x: Art[]) => teile.some((t) => x.includes(t.art));
+  let geaendert = anlage;
   if (!hat("heizkreis") && hat("waermepumpe", "kessel", "fernwaerme", "bhkw")) {
-    n = mit(n, neuesTeil(n, "heizkreis", ARTEN.heizkreis.l, {}, { ziele: ohneHeizung(n).map((t) => ({ zu: t.id })) }));
+    geaendert = mit(
+      geaendert,
+      neuesTeil(
+        geaendert,
+        "heizkreis",
+        ARTEN.heizkreis.l,
+        {},
+        { ziele: ohneHeizung(geaendert).map((t) => ({ zu: t.id })) },
+      ),
+    );
   }
   if (
     !hat("zapfstellen") &&
     (hat("durchlauferhitzer", "frischwasser", "wwwp") ||
-      l.some((t) => t.art === "speicher" && t.werte.inhalt !== "heizung" && t.werte.inhalt !== "eis"))
+      teile.some((t) => t.art === "speicher" && t.werte.inhalt !== "heizung" && t.werte.inhalt !== "eis"))
   ) {
-    n = mit(n, neuesTeil(n, "zapfstellen"));
+    geaendert = mit(geaendert, neuesTeil(geaendert, "zapfstellen"));
   }
 
-  return n;
+  return geaendert;
 }
 
 // Gerät von einer Kachel aufnehmen.
@@ -1497,13 +1519,13 @@ export function plus(a: Anlage, k: Kachel): Anlage {
 }
 
 // Baustein entfernen, samt allen Verweisen darauf. Seine Quellen schlägt FLUX danach nicht noch einmal vor.
-export function ohne(a: Anlage, id: string): Anlage {
-  const weg = teil(a, id);
-  if (!weg) return a;
+export function ohne(anlage: Anlage, id: string): Anlage {
+  const weg = teil(anlage, id);
+  if (!weg) return anlage;
   return {
-    ...a,
-    verworfen: weg.quellen?.length ? [...new Set([...a.verworfen, ...weg.quellen])] : a.verworfen,
-    teile: a.teile
+    ...anlage,
+    verworfen: weg.quellen?.length ? [...new Set([...anlage.verworfen, ...weg.quellen])] : anlage.verworfen,
+    teile: anlage.teile
       .filter((t) => t.id !== id)
       .map((t) => {
         const { eingebautIn, hinter, ...r } = t;
@@ -1560,18 +1582,18 @@ export const externVerworfen = (a: Anlage, r: ExternerRaum): boolean => a.verwor
 
 // Zuordnung des Nutzers eintragen. ziel: Raum in FLUX, "neu" oder "weg". Gleichnamige neue Räume aus zwei Systemen
 // werden einer.
-export function ordneRaumZu(a: Anlage, r: ExternerRaum, ziel: string): Anlage {
-  if (ziel === "weg") return { ...a, verworfen: [...new Set([...a.verworfen, raumWeg(r)])] };
-  let n: Anlage = { ...a, verworfen: a.verworfen.filter((x) => x !== raumWeg(r)) };
-  const gleich = n.teile.find((t) => t.art === "raum" && t.name.toLowerCase() === r.name.toLowerCase());
-  if (ziel === "neu" && !gleich) n = raumDazu(n, r.name);
-  const id = ziel === "neu" ? (gleich ?? n.teile.at(-1)!).id : ziel;
-  const t = n.teile.find((x) => x.id === id && x.art === "raum");
-  if (!t) return a;
-  return aendere(n, id, {
-    extern: [...new Set([...(t.extern ?? []), externKey(r)])],
-    fuehler: [...new Set([...(t.fuehler ?? []), ...r.geraete])].slice(0, 12),
-    ...(t.werte.geschoss == null && r.geschoss ? { werte: { ...t.werte, geschoss: r.geschoss } } : {}),
+export function ordneRaumZu(anlage: Anlage, raum: ExternerRaum, ziel: string): Anlage {
+  if (ziel === "weg") return { ...anlage, verworfen: [...new Set([...anlage.verworfen, raumWeg(raum)])] };
+  let geaendert: Anlage = { ...anlage, verworfen: anlage.verworfen.filter((x) => x !== raumWeg(raum)) };
+  const gleich = geaendert.teile.find((t) => t.art === "raum" && t.name.toLowerCase() === raum.name.toLowerCase());
+  if (ziel === "neu" && !gleich) geaendert = raumDazu(geaendert, raum.name);
+  const id = ziel === "neu" ? (gleich ?? geaendert.teile.at(-1)!).id : ziel;
+  const teil = geaendert.teile.find((x) => x.id === id && x.art === "raum");
+  if (!teil) return anlage;
+  return aendere(geaendert, id, {
+    extern: [...new Set([...(teil.extern ?? []), externKey(raum)])],
+    fuehler: [...new Set([...(teil.fuehler ?? []), ...raum.geraete])].slice(0, 12),
+    ...(teil.werte.geschoss == null && raum.geschoss ? { werte: { ...teil.werte, geschoss: raum.geschoss } } : {}),
   });
 }
 
@@ -1642,17 +1664,17 @@ export const SPEICHERBILDER: SpeicherBild[] = [
 ];
 
 // Speicher nach einem der Bilder einrichten. Geräte, die ihn laden, müssen ihren Anschluss neu wählen.
-export function setzeBild(a: Anlage, id: string, b: SpeicherBild): Anlage {
-  const t = teil(a, id);
-  if (!t) return a;
-  const n = aendere(a, id, {
-    werte: { ...t.werte, ...b.werte },
-    anschluesse: b.anschluesse.map((x, i) => ({ id: `a${i + 1}`, ...x })),
+export function setzeBild(anlage: Anlage, id: string, bild: SpeicherBild): Anlage {
+  const baustein = teil(anlage, id);
+  if (!baustein) return anlage;
+  const geaendert = aendere(anlage, id, {
+    werte: { ...baustein.werte, ...bild.werte },
+    anschluesse: bild.anschluesse.map((x, i) => ({ id: `a${i + 1}`, ...x })),
   });
 
   return geruest({
-    ...n,
-    teile: n.teile.map((x) => ({
+    ...geaendert,
+    teile: geaendert.teile.map((x) => ({
       ...x,
       ziele: x.ziele.map((z) => {
         if (z.zu !== id) return z;
@@ -1686,10 +1708,11 @@ export function fehlende(a: Anlage, entwurf: Anlage): Teil[] {
 export type Vorschlag = Teil & { von?: string[]; inaktiv?: boolean };
 
 // Geräte aus den Quellen, die im Modell noch fehlen. Aufgenommen wird nur, was der Nutzer bestätigt.
-export function vorschlaege(a: Anlage, entwurf: Anlage, aktiveQuellen: ReadonlySet<string>): Vorschlag[] {
-  const da = (t: Teil) => a.teile.find((x) => x.id === t.id || x.quellen?.some((q) => t.quellen?.includes(q)));
-  return fehlende(a, entwurf).map((n) => {
-    const von = entwurf.teile.filter((t) => t.ziele.some((z) => z.zu === n.id)).flatMap((t) => da(t)?.id ?? []);
+export function vorschlaege(anlage: Anlage, entwurf: Anlage, aktiveQuellen: ReadonlySet<string>): Vorschlag[] {
+  const schonDa = (t: Teil) =>
+    anlage.teile.find((x) => x.id === t.id || x.quellen?.some((q) => t.quellen?.includes(q)));
+  return fehlende(anlage, entwurf).map((n) => {
+    const von = entwurf.teile.filter((t) => t.ziele.some((z) => z.zu === n.id)).flatMap((t) => schonDa(t)?.id ?? []);
     return {
       ...n,
       ...(von.length ? { von } : {}),
@@ -1699,9 +1722,9 @@ export function vorschlaege(a: Anlage, entwurf: Anlage, aktiveQuellen: ReadonlyS
 }
 
 // Ein neues Gerät aufnehmen, als eigenen Baustein oder als Datenquelle eines schon eingetragenen (`zu`).
-export function nimmAuf(a: Anlage, v: Vorschlag, zu?: string): Anlage {
-  const { von = [], inaktiv: _i, ...n } = v;
-  const id = teil(a, zu)?.id ?? n.id;
+export function nimmAuf(anlage: Anlage, vorschlag: Vorschlag, zu?: string): Anlage {
+  const { von = [], inaktiv: _i, ...neu } = vorschlag;
+  const id = teil(anlage, zu)?.id ?? neu.id;
   const liefert = (x: Anlage): Anlage => ({
     ...x,
     teile: x.teile.map((t) =>
@@ -1711,48 +1734,51 @@ export function nimmAuf(a: Anlage, v: Vorschlag, zu?: string): Anlage {
     ),
   });
 
-  const t = teil(a, zu);
-  if (!t) return geruest(liefert(mit(a, { ...n, ziele: n.ziele.filter((z) => z.zu === RAEUME || !!teil(a, z.zu)) })));
+  const zielteil = teil(anlage, zu);
+  if (!zielteil)
+    return geruest(
+      liefert(mit(anlage, { ...neu, ziele: neu.ziele.filter((z) => z.zu === RAEUME || !!teil(anlage, z.zu)) })),
+    );
   return liefert(
-    aendere(a, t.id, {
-      quellen: [...new Set([...(t.quellen ?? []), ...(n.quellen ?? [])])],
-      werte: { ...n.werte, ...t.werte },
+    aendere(anlage, zielteil.id, {
+      quellen: [...new Set([...(zielteil.quellen ?? []), ...(neu.quellen ?? [])])],
+      werte: { ...neu.werte, ...zielteil.werte },
     }),
   );
 }
 
 // ---- Einlesen --------------------------------------------------------------------
 // Alles, was von außen kommt, wird auf das Modell zurückgeführt. Unbekanntes fällt weg, tote Verweise auch.
-const ID = /^[\w-]{1,80}$/;
+const KENNUNG = /^[\w-]{1,80}$/;
 const TAG = /^\d{4}-\d{2}(-\d{2})?$/;
 const txt = (v: unknown, n = 80) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 
-const lies = (f: Feld[], w: unknown): Record<string, Wert> => {
-  const o: Record<string, Wert> = {};
-  const q = (w && typeof w === "object" ? w : {}) as Record<string, unknown>;
-  for (const x of f) {
-    const v = q[x.k];
-    if (v === "?") {
-      o[x.k] = "?";
-    } else if (x.typ === "zahl" && typeof v === "number" && Number.isFinite(v) && v >= (x.min ?? 0)) {
-      o[x.k] = v;
-    } else if (x.typ === "ja" && typeof v === "boolean") {
-      o[x.k] = v;
-    } else if (x.typ === "wahl" && x.optionen!.some(([k]) => k === v)) {
-      o[x.k] = v as string;
+const lies = (felder: Feld[], roh: unknown): Record<string, Wert> => {
+  const ergebnis: Record<string, Wert> = {};
+  const eingabe = (roh && typeof roh === "object" ? roh : {}) as Record<string, unknown>;
+  for (const feld of felder) {
+    const wert = eingabe[feld.k];
+    if (wert === "?") {
+      ergebnis[feld.k] = "?";
+    } else if (feld.typ === "zahl" && typeof wert === "number" && Number.isFinite(wert) && wert >= (feld.min ?? 0)) {
+      ergebnis[feld.k] = wert;
+    } else if (feld.typ === "ja" && typeof wert === "boolean") {
+      ergebnis[feld.k] = wert;
+    } else if (feld.typ === "wahl" && feld.optionen!.some(([k]) => k === wert)) {
+      ergebnis[feld.k] = wert as string;
     }
   }
 
-  return o;
+  return ergebnis;
 };
 
 const inGrenzen = (v: unknown, von: number, bis: number, sonst: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.max(von, Math.min(bis, v)) : sonst;
 
-const liesStraenge = (l: any[]): Strang[] =>
-  l
+const liesStraenge = (liste: any[]): Strang[] =>
+  liste
     .slice(0, 40)
-    .filter((x, i) => x && ID.test(String(x.id)) && l.findIndex((y) => y?.id === x.id) === i)
+    .filter((x, i) => x && KENNUNG.test(String(x.id)) && liste.findIndex((y) => y?.id === x.id) === i)
     .map((x, i) => ({
       id: String(x.id),
       nr: inGrenzen(x.nr, 1, 99, i + 1),
@@ -1764,32 +1790,32 @@ const liesStraenge = (l: any[]): Strang[] =>
 
 // Modell aus der Datenbank oder einer Anfrage einlesen und prüfen. Wirft nie, im Zweifel ist das Ergebnis leer.
 export function lesAnlage(roh: unknown): Anlage {
-  const r = (roh && typeof roh === "object" ? roh : {}) as Record<string, any>;
+  const eingabe = (roh && typeof roh === "object" ? roh : {}) as Record<string, any>;
   const ids = new Set<string>();
   const teile: Teil[] = [];
-  const aufbauten = liesAufbauten(r.aufbauten);
-  for (const t of Array.isArray(r.teile) ? r.teile.slice(0, 500) : []) {
+  const aufbauten = liesAufbauten(eingabe.aufbauten);
+  for (const roh of Array.isArray(eingabe.teile) ? eingabe.teile.slice(0, 500) : []) {
     if (
-      !t ||
-      typeof t !== "object" ||
-      !Object.hasOwn(ARTEN, String(t.art)) ||
-      !ID.test(String(t.id)) ||
-      t.id === RAEUME ||
-      ids.has(t.id)
+      !roh ||
+      typeof roh !== "object" ||
+      !Object.hasOwn(ARTEN, String(roh.art)) ||
+      !KENNUNG.test(String(roh.id)) ||
+      roh.id === RAEUME ||
+      ids.has(roh.id)
     ) {
       continue;
     }
 
-    ids.add(t.id);
-    const art = t.art as Art;
+    ids.add(roh.id);
+    const art = roh.art as Art;
     const an =
-      art === "speicher" && Array.isArray(t.anschluesse)
-        ? (t.anschluesse as any[])
+      art === "speicher" && Array.isArray(roh.anschluesse)
+        ? (roh.anschluesse as any[])
             .slice(0, 12)
             .filter(
               (x, i, l) =>
                 x &&
-                ID.test(String(x.id)) &&
+                KENNUNG.test(String(x.id)) &&
                 Object.hasOwn(ANSCHLUSS, String(x.typ)) &&
                 l.findIndex((y) => y?.id === x.id) === i,
             )
@@ -1804,27 +1830,27 @@ export function lesAnlage(roh: unknown): Anlage {
         : undefined;
 
     teile.push({
-      id: t.id,
+      id: roh.id,
       art,
-      name: txt(t.name) || ARTEN[art].l,
-      status: ["betrieb", "geplant", "stillgelegt"].includes(t.status) ? t.status : "betrieb",
-      werte: lies(ARTEN[art].felder, t.werte),
-      ziele: Array.isArray(t.ziele) ? t.ziele.slice(0, 60) : [],
-      ...(TAG.test(t.seit) ? { seit: t.seit } : {}),
-      ...(TAG.test(t.bis) ? { bis: t.bis } : {}),
-      ...(txt(t.raum) ? { raum: txt(t.raum) } : {}),
-      ...(txt(t.haushalt) ? { haushalt: txt(t.haushalt) } : {}),
+      name: txt(roh.name) || ARTEN[art].l,
+      status: ["betrieb", "geplant", "stillgelegt"].includes(roh.status) ? roh.status : "betrieb",
+      werte: lies(ARTEN[art].felder, roh.werte),
+      ziele: Array.isArray(roh.ziele) ? roh.ziele.slice(0, 60) : [],
+      ...(TAG.test(roh.seit) ? { seit: roh.seit } : {}),
+      ...(TAG.test(roh.bis) ? { bis: roh.bis } : {}),
+      ...(txt(roh.raum) ? { raum: txt(roh.raum) } : {}),
+      ...(txt(roh.haushalt) ? { haushalt: txt(roh.haushalt) } : {}),
       ...(an ? { anschluesse: an } : {}),
-      ...(art === "pv" && Array.isArray(t.straenge) ? { straenge: liesStraenge(t.straenge) } : {}),
-      ...(art === "raum" && Array.isArray(t.flaechen) ? { flaechen: liesFlaechen(t.flaechen, aufbauten) } : {}),
-      ...(art === "raum" && Array.isArray(t.heizflaechen)
+      ...(art === "pv" && Array.isArray(roh.straenge) ? { straenge: liesStraenge(roh.straenge) } : {}),
+      ...(art === "raum" && Array.isArray(roh.flaechen) ? { flaechen: liesFlaechen(roh.flaechen, aufbauten) } : {}),
+      ...(art === "raum" && Array.isArray(roh.heizflaechen)
         ? {
-            heizflaechen: (t.heizflaechen as any[])
+            heizflaechen: (roh.heizflaechen as any[])
               .slice(0, 12)
               .filter(
                 (x, i, l) =>
                   x &&
-                  ID.test(String(x.id)) &&
+                  KENNUNG.test(String(x.id)) &&
                   Object.hasOwn(HEIZFLAECHEN, String(x.art)) &&
                   l.findIndex((y) => y?.id === x.id) === i,
               )
@@ -1838,67 +1864,69 @@ export function lesAnlage(roh: unknown): Anlage {
               ),
           }
         : {}),
-      ...(art === "raum" && Array.isArray(t.extern) && t.extern.length
+      ...(art === "raum" && Array.isArray(roh.extern) && roh.extern.length
         ? {
             extern: [
               ...new Set(
-                (t.extern as unknown[]).filter(
+                (roh.extern as unknown[]).filter(
                   (x): x is string => typeof x === "string" && x.includes("|") && x.length <= 200,
                 ),
               ),
             ].slice(0, 20),
           }
         : {}),
-      ...(art === "raum" && Array.isArray(t.fuehler)
+      ...(art === "raum" && Array.isArray(roh.fuehler)
         ? {
             fuehler: [
-              ...new Set((t.fuehler as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 300)),
+              ...new Set(
+                (roh.fuehler as unknown[]).filter((x): x is string => typeof x === "string" && x.length <= 300),
+              ),
             ].slice(0, 12),
           }
         : {}),
-      ...(typeof t.eingebautIn === "string" ? { eingebautIn: t.eingebautIn } : {}),
-      ...(typeof t.hinter === "string" ? { hinter: t.hinter } : {}),
-      ...(t.abgeleitet === true ? { abgeleitet: true } : {}),
-      ...(Array.isArray(t.quellen)
-        ? { quellen: t.quellen.filter((q: unknown) => typeof q === "string").slice(0, 50) }
+      ...(typeof roh.eingebautIn === "string" ? { eingebautIn: roh.eingebautIn } : {}),
+      ...(typeof roh.hinter === "string" ? { hinter: roh.hinter } : {}),
+      ...(roh.abgeleitet === true ? { abgeleitet: true } : {}),
+      ...(Array.isArray(roh.quellen)
+        ? { quellen: roh.quellen.filter((q: unknown) => typeof q === "string").slice(0, 50) }
         : {}),
     });
   }
 
-  const da = new Map(teile.map((t) => [t.id, t]));
-  for (const t of teile) {
-    const darf = ARTEN[t.art].ziele;
+  const vorhanden = new Map(teile.map((t) => [t.id, t]));
+  for (const teil of teile) {
+    const darf = ARTEN[teil.art].ziele;
     const neu: Ziel[] = [];
-    for (const z of t.ziele as any[]) {
-      const s = da.get(z?.zu);
+    for (const ziel of teil.ziele as any[]) {
+      const zielteil = vorhanden.get(ziel?.zu);
       if (
-        z?.zu === t.id ||
-        neu.some((y) => y.zu === z?.zu) ||
-        !(z?.zu === RAEUME ? darf.includes(RAEUME) : s && darf.includes(s.art))
+        ziel?.zu === teil.id ||
+        neu.some((y) => y.zu === ziel?.zu) ||
+        !(ziel?.zu === RAEUME ? darf.includes(RAEUME) : zielteil && darf.includes(zielteil.art))
       ) {
         continue;
       }
 
       neu.push({
-        zu: z.zu,
-        ...(s?.anschluesse?.some((x) => x.id === z.anschluss) ? { anschluss: z.anschluss } : {}),
-        ...(Number.isInteger(z.rang) && z.rang > 0 && z.rang < 100 ? { rang: z.rang } : {}),
+        zu: ziel.zu,
+        ...(zielteil?.anschluesse?.some((x) => x.id === ziel.anschluss) ? { anschluss: ziel.anschluss } : {}),
+        ...(Number.isInteger(ziel.rang) && ziel.rang > 0 && ziel.rang < 100 ? { rang: ziel.rang } : {}),
       });
     }
 
-    t.ziele = neu;
-    if (t.eingebautIn && !da.has(t.eingebautIn)) delete t.eingebautIn;
-    if (t.hinter && !["netz", "zaehler"].includes(da.get(t.hinter)?.art ?? "")) delete t.hinter;
+    teil.ziele = neu;
+    if (teil.eingebautIn && !vorhanden.has(teil.eingebautIn)) delete teil.eingebautIn;
+    if (teil.hinter && !["netz", "zaehler"].includes(vorhanden.get(teil.hinter)?.art ?? "")) delete teil.hinter;
   }
 
-  const plan = liesPlan(r.plan, new Set(teile.filter((t) => t.art === "raum").map((t) => t.id)));
+  const plan = liesPlan(eingabe.plan, new Set(teile.filter((t) => t.art === "raum").map((t) => t.id)));
   return {
     version: 1,
-    bestaetigt: r.bestaetigt === true,
-    gebaeude: lies(GEBAEUDE, r.gebaeude),
+    bestaetigt: eingabe.bestaetigt === true,
+    gebaeude: lies(GEBAEUDE, eingabe.gebaeude),
     teile,
-    verworfen: Array.isArray(r.verworfen)
-      ? r.verworfen.filter((x: unknown) => typeof x === "string").slice(0, 500)
+    verworfen: Array.isArray(eingabe.verworfen)
+      ? eingabe.verworfen.filter((x: unknown) => typeof x === "string").slice(0, 500)
       : [],
     ...(aufbauten.length ? { aufbauten } : {}),
     ...(plan ? { plan } : {}),

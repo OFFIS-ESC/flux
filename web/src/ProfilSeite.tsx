@@ -4,7 +4,7 @@
 // Lastprofile für simulierte Haushalte.
 
 import { useCallback, useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { DateNav } from "./DateNav";
 import { profileLabel } from "./profileLabels";
@@ -27,7 +27,7 @@ interface Tag {
 
 const TYP = { WT: "Werktag", SA: "Samstag", FT: "Sonn- oder Feiertag" };
 
-const A = {
+const ARTEN = {
   titel: "Lastprofile",
   pfad: "api/profiles",
   groesse: "jv",
@@ -47,17 +47,17 @@ export function ProfilSeite({ state }: { state: FullState }) {
   const [fehler, setFehler] = useState(false);
   const [wahl, setWahl] = useState("");
   const [datum, setDatum] = useState(isoLokal());
-  const [groesse, setGroesse] = useState<number>(A.start);
+  const [groesse, setGroesse] = useState<number>(ARTEN.start);
   const [tag, setTag] = useState<Tag | null | undefined>(undefined);
   const [name, setName] = useState("");
   const [csv, setCsv] = useState<{ datei: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     setFehler(false);
     try {
-      const r = await fetch(A.pfad);
+      const r = await fetch(ARTEN.pfad);
       const j = await r.json();
       if (!r.ok) throw new Error();
       const l: Profil[] = j.profiles ?? [];
@@ -75,9 +75,9 @@ export function ProfilSeite({ state }: { state: FullState }) {
   useEffect(() => {
     if (!wahl) return;
     let ab = false;
-    const t = setTimeout(
+    const wecker = setTimeout(
       () =>
-        fetch(`${A.pfad}/${encodeURIComponent(wahl)}/day?date=${datum}&${A.groesse}=${groesse}`)
+        fetch(`${ARTEN.pfad}/${encodeURIComponent(wahl)}/day?date=${datum}&${ARTEN.groesse}=${groesse}`)
           .then((r) => (r.ok ? r.json() : null))
           .then((j) => {
             if (!ab) setTag(Array.isArray(j?.values) ? j : null);
@@ -90,62 +90,68 @@ export function ProfilSeite({ state }: { state: FullState }) {
 
     return () => {
       ab = true;
-      clearTimeout(t);
+      clearTimeout(wecker);
     };
   }, [wahl, datum, groesse]);
 
   const hochladen = async () => {
-    const n = name.trim();
+    const bezeichnung = name.trim();
     if (
-      liste?.some((p) => p.name === n && !p.builtin) &&
-      !window.confirm(`Das Profil „${n}“ gibt es schon. Ersetzen?`)
+      liste?.some((p) => p.name === bezeichnung && !p.builtin) &&
+      !window.confirm(`Das Profil „${bezeichnung}“ gibt es schon. Ersetzen?`)
     ) {
       return;
     }
 
     setBusy(true);
-    const r = await sende(A.pfad, { name: n, csv: csv!.text });
-    if (r.ok) {
+    const ergebnis = await sende(ARTEN.pfad, { name: bezeichnung, csv: csv!.text });
+    if (ergebnis.ok) {
       await lade();
-      setWahl(n);
+      setWahl(bezeichnung);
       setCsv(null);
       setName("");
     }
 
-    setM(
-      r.ok ? { ok: true, text: `Profil „${n}“ gespeichert.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` },
+    setMeldung(
+      ergebnis.ok
+        ? { ok: true, text: `Profil „${bezeichnung}“ gespeichert.` }
+        : { ok: false, text: `Nicht gespeichert: ${ergebnis.error}` },
     );
     setBusy(false);
   };
 
-  const loeschen = async (p: Profil) => {
+  const loeschen = async (profil: Profil) => {
     const quellen = await fetch("api/sources")
       .then((r) => r.json())
       .catch(() => []);
     const nutzer = (Array.isArray(quellen) ? quellen : [])
-      .filter((s: any) => s[A.feld] === p.name)
+      .filter((s: any) => s[ARTEN.feld] === profil.name)
       .map((s: any) => s.label);
     if (
       !window.confirm(
-        `Profil „${p.name}“ löschen?${nutzer.length ? ` Es wird noch verwendet von: ${nutzer.join(", ")}.` : ""}`,
+        `Profil „${profil.name}“ löschen?${nutzer.length ? ` Es wird noch verwendet von: ${nutzer.join(", ")}.` : ""}`,
       )
     ) {
       return;
     }
 
     setBusy(true);
-    const r = await sende(`${A.pfad}/${encodeURIComponent(p.name)}`, undefined, "DELETE");
+    const ergebnis = await sende(`${ARTEN.pfad}/${encodeURIComponent(profil.name)}`, undefined, "DELETE");
     await lade();
-    setM(r.ok ? { ok: true, text: `Profil „${p.name}“ gelöscht.` } : { ok: false, text: `Nicht gelöscht: ${r.error}` });
+    setMeldung(
+      ergebnis.ok
+        ? { ok: true, text: `Profil „${profil.name}“ gelöscht.` }
+        : { ok: false, text: `Nicht gelöscht: ${ergebnis.error}` },
+    );
     setBusy(false);
   };
 
-  const w = tag?.values ?? [];
-  const negativ = w.some((v) => v < 0);
-  const farbe = state.settings[A.farbe];
+  const werte = tag?.values ?? [];
+  const negativ = werte.some((v) => v < 0);
+  const farbe = state.settings[ARTEN.farbe];
   return (
     <Seite
-      titel={A.titel}
+      titel={ARTEN.titel}
       info={
         <>
           <p>
@@ -185,8 +191,8 @@ export function ProfilSeite({ state }: { state: FullState }) {
               onChange={setWahl}
             />
             <ZahlFeld
-              label={A.label}
-              einheit={A.einheit}
+              label={ARTEN.label}
+              einheit={ARTEN.einheit}
               min={0.1}
               wert={groesse}
               onChange={(v) => {
@@ -202,8 +208,8 @@ export function ProfilSeite({ state }: { state: FullState }) {
                 <p className="ui-neben">
                   {TYP[tag.tagestyp]}, zusammen{" "}
                   <strong>
-                    {nf(
-                      w.reduce((a, b) => a + b, 0),
+                    {zahlText(
+                      werte.reduce((a, b) => a + b, 0),
                       2,
                     )}{" "}
                     kWh
@@ -212,13 +218,13 @@ export function ProfilSeite({ state }: { state: FullState }) {
                 </p>
                 <BalkenDiagramm
                   vorzeichen={negativ}
-                  anzahl={w.length}
+                  anzahl={werte.length}
                   einheit="kWh"
-                  nk={3}
-                  beschreibung={`${A.was} je Viertelstunde`}
+                  nachkommastellen={3}
+                  beschreibung={`${ARTEN.was} je Viertelstunde`}
                   titel={(i) => `${uhr(i)} bis ${uhr(i + 1)} Uhr`}
                   xTicks={[0, 4, 8, 12, 16, 20].map((h) => ({ i: h * 4, l: `${h}:00` }))}
-                  balken={[{ id: "p", label: A.was, farbe, werte: w.map((v) => Math.max(0, v)) }]}
+                  balken={[{ id: "p", label: ARTEN.was, farbe, werte: werte.map((v) => Math.max(0, v)) }]}
                   unten={
                     negativ
                       ? [
@@ -226,7 +232,7 @@ export function ProfilSeite({ state }: { state: FullState }) {
                             id: "n",
                             label: "Einspeisung",
                             farbe: state.settings.vizColorEinspeisungPv,
-                            werte: w.map((v) => Math.max(0, -v)),
+                            werte: werte.map((v) => Math.max(0, -v)),
                           },
                         ]
                       : undefined
@@ -242,23 +248,23 @@ export function ProfilSeite({ state }: { state: FullState }) {
           <div className="ui-leer">Noch kein Profil vorhanden. Lade unten eine CSV-Datei hoch.</div>
         )}
         {!liste && !fehler && <div className="ui-leer">Wird geladen …</div>}
-        {liste?.map((p) => (
-          <div key={p.name} className="ui-wahlzeile">
+        {liste?.map((profil) => (
+          <div key={profil.name} className="ui-wahlzeile">
             <div className="ui-schritt-text">
-              <div>{profileLabel(p.name)}</div>
-              <div className="ui-neben">{p.builtin ? "eingebaut" : "eigenes Profil"}</div>
+              <div>{profileLabel(profil.name)}</div>
+              <div className="ui-neben">{profil.builtin ? "eingebaut" : "eigenes Profil"}</div>
             </div>
             <div className="ui-reihe">
               <a
                 className="ui-btn"
-                href={`${A.pfad}/${encodeURIComponent(p.name)}/download`}
+                href={`${ARTEN.pfad}/${encodeURIComponent(profil.name)}/download`}
                 download
-                aria-label={`${p.name} als CSV herunterladen`}
+                aria-label={`${profil.name} als CSV herunterladen`}
               >
                 CSV
               </a>
-              {!p.builtin && (
-                <button type="button" className="ui-btn gefahr" disabled={busy} onClick={() => loeschen(p)}>
+              {!profil.builtin && (
+                <button type="button" className="ui-btn gefahr" disabled={busy} onClick={() => loeschen(profil)}>
                   Löschen
                 </button>
               )}
@@ -271,12 +277,12 @@ export function ProfilSeite({ state }: { state: FullState }) {
           <DateiWahl
             label="CSV-Datei wählen"
             art=".csv,text/csv"
-            onDatei={async (f) => {
-              setCsv({ datei: f.name, text: await f.text() });
+            onDatei={async (datei) => {
+              setCsv({ datei: datei.name, text: await datei.text() });
               setName(
-                (n) =>
-                  n ||
-                  f.name
+                (profilname) =>
+                  profilname ||
+                  datei.name
                     .replace(/\.csv$/i, "")
                     .normalize("NFC")
                     .replace(
@@ -296,7 +302,7 @@ export function ProfilSeite({ state }: { state: FullState }) {
               <TextFeld
                 label="Name des Profils"
                 wert={name}
-                platzhalter={A.beispiel}
+                platzhalter={ARTEN.beispiel}
                 hinweis="Buchstaben ohne Umlaute, Ziffern, Leerzeichen und _ . -"
                 onChange={setName}
               />
@@ -335,24 +341,24 @@ export function ProfilSeite({ state }: { state: FullState }) {
                 "zeit;1_WT;1_SA;1_FT; … ;12_FT",
               ],
             ] as const
-          ).map(([f, l, t, k]) => (
-            <div key={f} className="ui-wahlzeile">
+          ).map(([formatname, beschriftung, erklaerung, kopfzeile]) => (
+            <div key={formatname} className="ui-wahlzeile">
               <div className="ui-schritt-text">
-                <div>{l}</div>
+                <div>{beschriftung}</div>
                 <div className="ui-neben">
-                  {t}
+                  {erklaerung}
                   <br />
-                  <code>{k}</code>
+                  <code>{kopfzeile}</code>
                 </div>
               </div>
-              <a className="ui-btn" href={`${A.pfad}-template?format=${f}`} download>
+              <a className="ui-btn" href={`${ARTEN.pfad}-template?format=${formatname}`} download>
                 Vorlage
               </a>
             </div>
           ))}
         </details>
       </Karte>
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

@@ -39,8 +39,8 @@ export interface Plan {
   bilanzFehlt?: string;
 }
 
-const teile = (s: SourceConfig, metric: string): Teile =>
-  (s.fields ?? [])
+const teile = (quelle: SourceConfig, metric: string): Teile =>
+  (quelle.fields ?? [])
     .filter((f) => f.metric === metric)
     .slice(0, 1)
     .flatMap((f) => {
@@ -60,50 +60,65 @@ const minus = (a: Teile, b: Teile): Teile => {
 
 // Was lässt sich aus welchen Statistiken bilden?
 export function planeImport(quellen: SourceConfig[]): Plan {
-  const l = quellen.filter((s) => s.enabled !== false);
-  const ha = l.filter((s) => s.connection === "homeassistant");
-  const p: Plan = { netz: null, pv: [], laden: [], entladen: [], spuren: [] };
+  const aktive = quellen.filter((s) => s.enabled !== false);
+  const ha = aktive.filter((s) => s.connection === "homeassistant");
+  const plan: Plan = { netz: null, pv: [], laden: [], entladen: [], spuren: [] };
   const spur = (s: SourceConfig, art: Spur["art"], t: Teile, x: Partial<Spur> = {}) => {
-    if (t.length) p.spuren.push({ art, id: s.id, label: s.label, teile: t, faktor: 1, mittel: false, ...x });
+    if (t.length) plan.spuren.push({ art, id: s.id, label: s.label, teile: t, faktor: 1, mittel: false, ...x });
   };
 
-  for (const s of ha) {
-    const e = teile(s, "energyTotal");
-    const w = teile(s, "power");
-    spur(s, "waerme", teile(s, "heatTotal"));
-    if (s.role === "pv") {
-      spur(s, "pv", e.length ? e : w, e.length ? {} : { mittel: true, faktor: 0.001 });
-      if (e.length) p.pv.push(e);
-    } else if (s.role === "consumer" || s.role === "evcc") {
-      spur(s, "verbrauch", e.length ? e : w, e.length ? {} : { mittel: true, faktor: 0.001 });
-    } else if (s.role === "acBattery") {
-      const aus = teile(s, "energyReturnTotal");
-      const ein = minus(e, aus);
+  for (const quelle of ha) {
+    const energieTeile = teile(quelle, "energyTotal");
+    const leistungsTeile = teile(quelle, "power");
+    spur(quelle, "waerme", teile(quelle, "heatTotal"));
+    if (quelle.role === "pv") {
+      spur(
+        quelle,
+        "pv",
+        energieTeile.length ? energieTeile : leistungsTeile,
+        energieTeile.length ? {} : { mittel: true, faktor: 0.001 },
+      );
+      if (energieTeile.length) plan.pv.push(energieTeile);
+    } else if (quelle.role === "consumer" || quelle.role === "evcc") {
+      spur(
+        quelle,
+        "verbrauch",
+        energieTeile.length ? energieTeile : leistungsTeile,
+        energieTeile.length ? {} : { mittel: true, faktor: 0.001 },
+      );
+    } else if (quelle.role === "acBattery") {
+      const aus = teile(quelle, "energyReturnTotal");
+      const ein = minus(energieTeile, aus);
       if (aus.length && ein.length) {
-        p.laden.push(ein);
-        p.entladen.push(aus);
-        spur(s, "verbrauch", ein);
-        spur(s, "verbrauch", aus, { id: `${s.id}::feedin` });
+        plan.laden.push(ein);
+        plan.entladen.push(aus);
+        spur(quelle, "verbrauch", ein);
+        spur(quelle, "verbrauch", aus, { id: `${quelle.id}::feedin` });
       }
-    } else if (s.role === "batteryIn" && e.length) {
-      p.laden.push(e);
-    } else if (s.role === "batteryOut" && e.length) {
-      p.entladen.push(teile(s, "energyReturnTotal").length ? teile(s, "energyReturnTotal") : e);
-    } else if (s.role === "water") {
-      const f = teile({ ...s, fields: (s.fields ?? []).filter((f) => f.zweck === "haupt") }, "info");
-      spur(s, "wasser", f, { faktor: 1000, id: "" });
-    } else if (s.role === "brennstoff" && (s.bsMessung ?? "zaehler") === "zaehler") {
-      spur(s, "brennstoff", teile({ ...s, fields: (s.fields ?? []).filter((f) => f.zweck === "haupt") }, "info"), {
-        faktor: BRENNSTOFFE[s.bsArt ?? "gas"]?.einheit === "l" ? 1000 : 1,
-      });
+    } else if (quelle.role === "batteryIn" && energieTeile.length) {
+      plan.laden.push(energieTeile);
+    } else if (quelle.role === "batteryOut" && energieTeile.length) {
+      plan.entladen.push(teile(quelle, "energyReturnTotal").length ? teile(quelle, "energyReturnTotal") : energieTeile);
+    } else if (quelle.role === "water") {
+      const f = teile({ ...quelle, fields: (quelle.fields ?? []).filter((f) => f.zweck === "haupt") }, "info");
+      spur(quelle, "wasser", f, { faktor: 1000, id: "" });
+    } else if (quelle.role === "brennstoff" && (quelle.bsMessung ?? "zaehler") === "zaehler") {
+      spur(
+        quelle,
+        "brennstoff",
+        teile({ ...quelle, fields: (quelle.fields ?? []).filter((f) => f.zweck === "haupt") }, "info"),
+        {
+          faktor: BRENNSTOFFE[quelle.bsArt ?? "gas"]?.einheit === "l" ? 1000 : 1,
+        },
+      );
     }
   }
 
   // Die Hausbilanz stimmt nur, wenn Netz, PV und Speicher vollständig aus Home Assistant kommen.
-  const netz = l.filter((s) => s.role === "grid" || s.role === "gridEmu");
+  const netz = aktive.filter((s) => s.role === "grid" || s.role === "gridEmu");
   const ein = ha.filter((s) => s.role === "grid").flatMap((s) => teile(s, "gridInTotal"));
   const aus = ha.filter((s) => s.role === "grid").flatMap((s) => teile(s, "gridOutTotal"));
-  const fremd = l.filter(
+  const fremd = aktive.filter(
     (s) =>
       ["grid", "gridEmu", "pv", "acBattery", "batteryIn", "batteryOut"].includes(s.role) &&
       s.connection !== "homeassistant",
@@ -116,27 +131,27 @@ export function planeImport(quellen: SourceConfig[]): Plan {
   );
 
   if (!netz.length) {
-    p.bilanzFehlt = "Es gibt noch keinen Netzanschluss.";
+    plan.bilanzFehlt = "Es gibt noch keinen Netzanschluss.";
   } else if (!ein.length) {
-    p.bilanzFehlt = "Der Netzanschluss hat keinen Bezugszähler aus Home Assistant.";
+    plan.bilanzFehlt = "Der Netzanschluss hat keinen Bezugszähler aus Home Assistant.";
   } else if (fremd.length) {
-    p.bilanzFehlt = `${fremd.map((s) => s.label).join(", ")} kommt nicht aus Home Assistant.`;
+    plan.bilanzFehlt = `${fremd.map((s) => s.label).join(", ")} kommt nicht aus Home Assistant.`;
   } else if (kwhLos.length) {
-    p.bilanzFehlt = `${kwhLos.map((s) => s.label).join(", ")} hat keinen Zählerstand.`;
+    plan.bilanzFehlt = `${kwhLos.map((s) => s.label).join(", ")} hat keinen Zählerstand.`;
   } else {
-    p.netz = { ein, aus };
+    plan.netz = { ein, aus };
   }
 
-  return p;
+  return plan;
 }
 
 // Eine Stunde nach denselben Regeln aufteilen wie die laufende Viertelstundenbilanz.
 export function bilanz(ein: number, aus: number, pv: number, laden: number, entladen: number) {
-  const k = (x: number) => Math.max(0, x);
-  const verbrauch = k(pv + entladen - laden - aus + ein);
-  const eingespeistBatt = k(Math.min(aus, entladen));
-  const eigen = k(verbrauch - k(ein - laden));
-  const verbrauchSpeicher = Math.min(eigen, k(entladen - eingespeistBatt));
+  const nichtNegativ = (x: number) => Math.max(0, x);
+  const verbrauch = nichtNegativ(pv + entladen - laden - aus + ein);
+  const eingespeistBatt = nichtNegativ(Math.min(aus, entladen));
+  const eigen = nichtNegativ(verbrauch - nichtNegativ(ein - laden));
+  const verbrauchSpeicher = Math.min(eigen, nichtNegativ(entladen - eingespeistBatt));
   return {
     bezogen: ein,
     eingespeist: aus,
@@ -164,24 +179,26 @@ export function lies(
   const reihe: Reihe = new Map();
   let letzter = vorher;
   let verworfen = 0;
-  for (const r of rows) {
-    const t = typeof r.start === "number" ? r.start : Date.parse(r.start);
-    if (!Number.isFinite(t)) continue;
+  for (const zeile of rows) {
+    const beginn = typeof zeile.start === "number" ? zeile.start : Date.parse(zeile.start);
+    if (!Number.isFinite(beginn)) continue;
     if (mittel) {
-      if (r.mean != null && r.mean > 0) reihe.set(t, r.mean);
-      letzter = t;
+      if (zeile.mean != null && zeile.mean > 0) reihe.set(beginn, zeile.mean);
+      letzter = beginn;
       continue;
     }
 
-    if (r.change == null) continue;
-    const n = letzter == null ? 1 : Math.max(1, Math.round((t - letzter) / STUNDE));
-    const je = r.change / n;
-    letzter = t;
-    if (je > (GRENZE_H[einheit] ?? Infinity) || n > 24 * 31) {
+    if (zeile.change == null) continue;
+    const stunden = letzter == null ? 1 : Math.max(1, Math.round((beginn - letzter) / STUNDE));
+    const jeStunde = zeile.change / stunden;
+    letzter = beginn;
+    if (jeStunde > (GRENZE_H[einheit] ?? Infinity) || stunden > 24 * 31) {
       verworfen++;
       continue;
     }
-    if (je >= 0) for (let i = 0; i < n; i++) reihe.set(t - i * STUNDE, (reihe.get(t - i * STUNDE) ?? 0) + je);
+    if (jeStunde >= 0)
+      for (let i = 0; i < stunden; i++)
+        reihe.set(beginn - i * STUNDE, (reihe.get(beginn - i * STUNDE) ?? 0) + jeStunde);
   }
 
   return { reihe, letzter, verworfen };
@@ -228,13 +245,13 @@ const sichere = (g: Record<string, Grenze>) => db.setSettingRaw("haHistorie", JS
 
 // Fortschritt der Übernahme und bereits übernommener Zeitraum.
 export function historieStand(): HistStand & { uebernommen: Grenze | null } {
-  const g = Object.values(lade());
+  const grenzen = Object.values(lade());
   return {
     ...stand,
-    uebernommen: g.length
+    uebernommen: grenzen.length
       ? {
-          von: g.map((x) => x.von).sort()[0],
-          bis: g
+          von: grenzen.map((x) => x.von).sort()[0],
+          bis: grenzen
             .map((x) => x.bis)
             .sort()
             .at(-1)!,
@@ -266,8 +283,8 @@ const pause = () => new Promise((r) => setTimeout(r, 5));
 // Vergangene Werte im Hintergrund übernehmen. Eigene Messungen werden nie überschrieben.
 export function starteHistorie(): { ok: boolean; error?: string } {
   if (stand.laeuft) return { ok: false, error: "Die Übernahme läuft schon." };
-  const p = planeImport(db.loadSources());
-  if (!p.netz && !p.spuren.length) {
+  const plan = planeImport(db.loadSources());
+  if (!plan.netz && !plan.spuren.length) {
     return { ok: false, error: "Es gibt noch keine Quelle aus Home Assistant mit einem Zähler." };
   }
 
@@ -278,12 +295,12 @@ export function starteHistorie(): { ok: boolean; error?: string } {
     von: null,
     bis: null,
     ergebnis: [],
-    hinweise: p.bilanzFehlt ? [`Die Hausbilanz lässt sich nicht nachbilden. ${p.bilanzFehlt}`] : [],
+    hinweise: plan.bilanzFehlt ? [`Die Hausbilanz lässt sich nicht nachbilden. ${plan.bilanzFehlt}`] : [],
     fehler: null,
     fertigAm: null,
   };
 
-  void uebernimm(p)
+  void uebernimm(plan)
     .catch((e: any) => {
       stand.fehler = /timeout/.test(e?.message)
         ? "Home Assistant hat zu lange nicht geantwortet."
@@ -300,9 +317,9 @@ export function starteHistorie(): { ok: boolean; error?: string } {
 }
 
 // Für die übernommenen Tage auch die CO₂-Bilanz nachrechnen.
-async function bilanziereCo2(g: Record<string, Grenze>, jetzt: string) {
-  if (g["bilanz:"]) {
-    const b = g["bilanz:"];
+async function bilanziereCo2(grenzen: Record<string, Grenze>, jetzt: string) {
+  if (grenzen["bilanz:"]) {
+    const b = grenzen["bilanz:"];
     const heute = jetzt.slice(0, 10);
     let n = 0;
     for (const tag of db.getViertelstundenTage()) {
@@ -313,11 +330,14 @@ async function bilanziereCo2(g: Record<string, Grenze>, jetzt: string) {
   }
 }
 
-async function uebernimm(p: Plan): Promise<void> {
-  const mittelIds = new Set(p.spuren.filter((s) => s.mittel).flatMap((s) => s.teile.map((t) => t.id)));
+async function uebernimm(plan: Plan): Promise<void> {
+  const mittelIds = new Set(plan.spuren.filter((s) => s.mittel).flatMap((s) => s.teile.map((t) => t.id)));
   const statistik = [
     ...new Set(
-      [...(p.netz ? [p.netz.ein, p.netz.aus, ...p.pv, ...p.laden, ...p.entladen] : []), ...p.spuren.map((s) => s.teile)]
+      [
+        ...(plan.netz ? [plan.netz.ein, plan.netz.aus, ...plan.pv, ...plan.laden, ...plan.entladen] : []),
+        ...plan.spuren.map((s) => s.teile),
+      ]
         .flat()
         .map((t) => t.id),
     ),
@@ -362,18 +382,20 @@ async function uebernimm(p: Plan): Promise<void> {
     return !a.length || a.some((x) => x == null) ? null : Math.min(...(a as number[]));
   };
 
-  const start = [p.netz ? anfang(p.netz.ein) : null, ...p.spuren.map((s) => anfang(s.teile))].filter(
+  const start = [plan.netz ? anfang(plan.netz.ein) : null, ...plan.spuren.map((s) => anfang(s.teile))].filter(
     (x): x is number => x != null,
   );
   if (!start.length) throw new Error("Home Assistant hat zu diesen Quellen keine vergangenen Werte.");
 
   const jetzt = slotEndIso(Math.floor(Date.now() / SLOT));
-  const g = lade();
+  const grenzen = lade();
   const erste = new Map<string, string>();
   const ziele = [
-    ...(p.netz && anfang(p.netz.ein) != null ? [{ art: "bilanz" as ImportArt, id: "", label: "Hausbilanz" }] : []),
-    ...p.spuren.filter((s) => anfang(s.teile) != null),
-  ].map((z) => ({ ...z, k: `${z.art}:${z.id}`, bis: grenze(g, z.art, z.id, jetzt) }));
+    ...(plan.netz && anfang(plan.netz.ein) != null
+      ? [{ art: "bilanz" as ImportArt, id: "", label: "Hausbilanz" }]
+      : []),
+    ...plan.spuren.filter((s) => anfang(s.teile) != null),
+  ].map((z) => ({ ...z, k: `${z.art}:${z.id}`, bis: grenze(grenzen, z.art, z.id, jetzt) }));
   const von0 = monat(Math.min(...start));
   const ende = Math.max(...ziele.map((z) => Date.parse(z.bis)));
   const blocks: number[] = [];
@@ -382,17 +404,17 @@ async function uebernimm(p: Plan): Promise<void> {
   const vonIso = slotEndIso(Math.floor(von0 / SLOT));
   ineinem(() => {
     for (const z of ziele) {
-      loescheWerte(z.art, z.id, g[z.k]?.von ?? vonIso, g[z.k] ? z.bis : vonIso);
-      g[z.k] = { von: vonIso, bis: z.bis };
+      loescheWerte(z.art, z.id, grenzen[z.k]?.von ?? vonIso, grenzen[z.k] ? z.bis : vonIso);
+      grenzen[z.k] = { von: vonIso, bis: z.bis };
     }
-    sichere(g);
+    sichere(grenzen);
   });
 
   const letzter = new Map<string, number | null>();
   const reihen = new Map<string, Reihe>();
   let verworfen = 0;
-  const pvAb = Math.min(...p.pv.map((t) => anfang(t) ?? Infinity));
-  const battAb = Math.min(...p.entladen.map((t) => anfang(t) ?? Infinity));
+  const pvAb = Math.min(...plan.pv.map((t) => anfang(t) ?? Infinity));
+  const battAb = Math.min(...plan.entladen.map((t) => anfang(t) ?? Infinity));
   let ohnePv = 0;
 
   for (const [i, t0] of blocks.entries()) {
@@ -408,33 +430,33 @@ async function uebernimm(p: Plan): Promise<void> {
       reihen.set(id, x.reihe);
     }
 
-    const summe = (l: Teile, t: number): number | null => {
-      let n = 0,
-        da = false;
-      for (const x of l) {
-        const w = reihen.get(x.id)?.get(t);
+    const summe = (teile: Teile, zeit: number): number | null => {
+      let gesamt = 0,
+        vorhanden = false;
+      for (const x of teile) {
+        const w = reihen.get(x.id)?.get(zeit);
         if (w != null) {
-          n += x.vz * w;
-          da = true;
+          gesamt += x.vz * w;
+          vorhanden = true;
         }
       }
 
-      return da ? Math.max(0, n) : null;
+      return vorhanden ? Math.max(0, gesamt) : null;
     };
 
     // Stunden erst sammeln: Im Herbst haben zwei Stunden dieselben Ortszeiten und werden addiert.
     const sammel = new Map<string, Map<string, any>>();
-    const lege = (k: string, bis: string, t: number, w: number | Record<string, number>) => {
-      let m = sammel.get(k);
-      if (!m) sammel.set(k, (m = new Map()));
+    const lege = (schluessel: string, bis: string, zeit: number, wert: number | Record<string, number>) => {
+      let werte = sammel.get(schluessel);
+      if (!werte) sammel.set(schluessel, (werte = new Map()));
       for (let q = 0; q < 4; q++) {
-        const ts = slotEndIso(Math.floor(t / SLOT) + q);
+        const ts = slotEndIso(Math.floor(zeit / SLOT) + q);
         if (ts >= bis) continue;
-        const alt = m.get(ts);
-        if (typeof w === "number") {
-          m.set(ts, (alt ?? 0) + w / 4);
+        const alt = werte.get(ts);
+        if (typeof wert === "number") {
+          werte.set(ts, (alt ?? 0) + wert / 4);
         } else {
-          m.set(ts, Object.fromEntries(Object.entries(w).map(([n, v]) => [n, (alt?.[n] ?? 0) + v / 4])));
+          werte.set(ts, Object.fromEntries(Object.entries(wert).map(([n, v]) => [n, (alt?.[n] ?? 0) + v / 4])));
         }
       }
     };
@@ -443,44 +465,49 @@ async function uebernimm(p: Plan): Promise<void> {
       .filter((t) => t < t1)
       .sort((a, b) => a - b);
 
-    for (const t of stunden) {
-      for (const z of ziele) {
-        if (z.art === "bilanz") {
-          const ein = summe(p.netz!.ein, t);
+    for (const stunde of stunden) {
+      for (const ziel of ziele) {
+        if (ziel.art === "bilanz") {
+          const ein = summe(plan.netz!.ein, stunde);
           if (ein == null) continue;
-          const aus = summe(p.netz!.aus, t) ?? 0;
-          const s = (l: Teile[]) => l.reduce((n, x) => n + (summe(x, t) ?? 0), 0);
+          const aus = summe(plan.netz!.aus, stunde) ?? 0;
+          const summeVon = (l: Teile[]) => l.reduce((n, x) => n + (summe(x, stunde) ?? 0), 0);
           // Eingespeist, aber der Ertrag ist noch nicht erfasst: Der Verbrauch wäre falsch.
-          if (aus > 0.02 && t < Math.min(pvAb, battAb)) {
+          if (aus > 0.02 && stunde < Math.min(pvAb, battAb)) {
             ohnePv++;
             continue;
           }
-          lege(z.k, z.bis, t, bilanz(ein, aus, s(p.pv), s(p.laden), s(p.entladen)));
+          lege(
+            ziel.k,
+            ziel.bis,
+            stunde,
+            bilanz(ein, aus, summeVon(plan.pv), summeVon(plan.laden), summeVon(plan.entladen)),
+          );
         } else {
-          const x = p.spuren.find((y) => y.art === z.art && y.id === z.id)!;
-          const w = summe(x.teile, t);
-          if (w != null) lege(z.k, z.bis, t, w * x.faktor);
+          const x = plan.spuren.find((y) => y.art === ziel.art && y.id === ziel.id)!;
+          const w = summe(x.teile, stunde);
+          if (w != null) lege(ziel.k, ziel.bis, stunde, w * x.faktor);
         }
       }
     }
 
     // Der Bereich ist leer. Dazuzählen muss man trotzdem, weil Lücken über den Monatswechsel reichen können.
-    for (const z of ziele) {
+    for (const ziel of ziele) {
       ineinem(() => {
-        for (const [ts, w] of sammel.get(z.k) ?? []) {
-          if (!erste.has(z.k) || ts < erste.get(z.k)!) erste.set(z.k, ts);
-          if (z.art === "bilanz") {
-            db.saveViertelstunde({ ts, ...w }, true);
-          } else if (z.art === "pv") {
-            db.savePvViertelstunde(ts, z.id, w, true);
-          } else if (z.art === "verbrauch") {
-            db.saveConsumerViertelstunde(ts, z.id, w, true);
-          } else if (z.art === "wasser") {
-            db.addWasserViertelstunde(ts, w);
-          } else if (z.art === "waerme") {
-            db.addWaermeViertelstunde(ts, z.id, w, 0);
+        for (const [ts, wert] of sammel.get(ziel.k) ?? []) {
+          if (!erste.has(ziel.k) || ts < erste.get(ziel.k)!) erste.set(ziel.k, ts);
+          if (ziel.art === "bilanz") {
+            db.saveViertelstunde({ ts, ...wert }, true);
+          } else if (ziel.art === "pv") {
+            db.savePvViertelstunde(ts, ziel.id, wert, true);
+          } else if (ziel.art === "verbrauch") {
+            db.saveConsumerViertelstunde(ts, ziel.id, wert, true);
+          } else if (ziel.art === "wasser") {
+            db.addWasserViertelstunde(ts, wert);
+          } else if (ziel.art === "waerme") {
+            db.addWaermeViertelstunde(ts, ziel.id, wert, 0);
           } else {
-            db.addBrennstoff(ts, z.id, w, null);
+            db.addBrennstoff(ts, ziel.id, wert, null);
           }
         }
       });
@@ -491,16 +518,16 @@ async function uebernimm(p: Plan): Promise<void> {
 
   for (const z of ziele) {
     if (!erste.has(z.k)) {
-      delete g[z.k];
+      delete grenzen[z.k];
     } else {
-      g[z.k].von = erste.get(z.k)!;
+      grenzen[z.k].von = erste.get(z.k)!;
     }
   }
 
-  sichere(g);
-  await bilanziereCo2(g, jetzt);
+  sichere(grenzen);
+  await bilanziereCo2(grenzen, jetzt);
 
-  const wpTage = Object.values(g);
+  const wpTage = Object.values(grenzen);
   if (wpTage.length) {
     vergissWpTage(
       wpTage
@@ -538,19 +565,19 @@ async function uebernimm(p: Plan): Promise<void> {
 // Nur das Übernommene wieder entfernen.
 export function entferneHistorie(): { ok: boolean; error?: string } {
   if (stand.laeuft) return { ok: false, error: "Die Übernahme läuft noch." };
-  const g = lade();
-  const b = g["bilanz:"];
+  const grenzen = lade();
+  const grenze = grenzen["bilanz:"];
   const heute = slotEndIso(Math.floor(Date.now() / SLOT)).slice(0, 10);
   ineinem(() => {
-    for (const [k, x] of Object.entries(g)) {
+    for (const [k, x] of Object.entries(grenzen)) {
       const i = k.indexOf(":");
       loescheWerte(k.slice(0, i) as ImportArt, k.slice(i + 1), x.von, x.bis);
     }
-    if (b) loescheTage(b.von.slice(0, 10), b.bis.slice(0, 10));
+    if (grenze) loescheTage(grenze.von.slice(0, 10), grenze.bis.slice(0, 10));
     sichere({});
   });
 
-  const alle = Object.values(g);
+  const alle = Object.values(grenzen);
   if (alle.length) {
     vergissWpTage(
       alle
@@ -565,7 +592,7 @@ export function entferneHistorie(): { ok: boolean; error?: string } {
     );
   }
 
-  if (b && b.bis.slice(0, 10) < heute) db.rebuildHistoryFromViertelstunden(b.bis.slice(0, 10), true);
+  if (grenze && grenze.bis.slice(0, 10) < heute) db.rebuildHistoryFromViertelstunden(grenze.bis.slice(0, 10), true);
   stand = { ...stand, ergebnis: [], hinweise: [], von: null, bis: null, fehler: null, fertigAm: null };
   return { ok: true };
 }

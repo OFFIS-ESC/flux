@@ -313,12 +313,12 @@ router.get("/api/speicherverluste", (req, res) => {
   // DC-Speicher. Daher zwei getrennte Durchläufe statt gemischter Quellenordnung.
   const acSources = allSources.filter((s) => s.role === "acBattery" && s.enabled !== false && !s.subordinateOf);
   const dcSources = allSources.filter((s) => s.role === "dcBattery" && s.enabled !== false);
-  for (const s of acSources) {
-    const reihen = baueReihen([{ kind: "consumer", id: s.id }], s.id);
+  for (const quelle of acSources) {
+    const reihen = baueReihen([{ kind: "consumer", id: quelle.id }], quelle.id);
     const hatDaten = reihen.some((r) => r.ladung > 0 || r.entladung > 0);
     speicher.push({
-      id: s.id,
-      label: s.label,
+      id: quelle.id,
+      label: quelle.label,
       typ: "AC",
       evaluable: true,
       hatDaten,
@@ -327,17 +327,17 @@ router.get("/api/speicherverluste", (req, res) => {
     });
   }
 
-  for (const s of dcSources) {
+  for (const quelle of dcSources) {
     const ladeQuellen: { kind: "consumer" | "pv"; id: string }[] = [];
-    if (s.dcLinkedPv) ladeQuellen.push({ kind: "pv", id: s.dcLinkedPv });
-    if (s.dcLinkedCharger) ladeQuellen.push({ kind: "consumer", id: s.dcLinkedCharger });
-    const entladeId = s.dcLinkedBatteryOut;
-    const evaluable = !!entladeId && !!s.dcLinkedPv;
+    if (quelle.dcLinkedPv) ladeQuellen.push({ kind: "pv", id: quelle.dcLinkedPv });
+    if (quelle.dcLinkedCharger) ladeQuellen.push({ kind: "consumer", id: quelle.dcLinkedCharger });
+    const entladeId = quelle.dcLinkedBatteryOut;
+    const evaluable = !!entladeId && !!quelle.dcLinkedPv;
     if (!entladeId) continue; // ohne Entladepfad gar nicht darstellbar
     const reihen = evaluable ? baueReihen(ladeQuellen, entladeId) : [];
     speicher.push({
-      id: s.id,
-      label: s.label,
+      id: quelle.id,
+      label: quelle.label,
       typ: "DC",
       evaluable,
       hatDaten: reihen.some((r) => r.ladung > 0 || r.entladung > 0),
@@ -445,13 +445,19 @@ router.get("/api/acspeicher/modbus/control-status", async (req, res) => {
       src.timeoutMs ?? 4000,
     );
 
-    const fm = ctrl?.forceMode;
+    const zwangsmodus = ctrl?.forceMode;
     const modeLabel =
-      fm === 1 ? "Laden (erzwungen)" : fm === 2 ? "Entladen (erzwungen)" : fm === 0 ? "Automatik" : null;
+      zwangsmodus === 1
+        ? "Laden (erzwungen)"
+        : zwangsmodus === 2
+          ? "Entladen (erzwungen)"
+          : zwangsmodus === 0
+            ? "Automatik"
+            : null;
     res.json({
       ok: true,
       mode: modeLabel,
-      forceMode: fm ?? null,
+      forceMode: zwangsmodus ?? null,
       chargeToSoc: ctrl?.chargeToSoc ?? null,
       backup: ctrl?.backup ?? null,
     });
@@ -487,22 +493,22 @@ router.post("/api/acspeicher/zendure/mode", async (req, res) => {
 });
 
 router.get("/api/marstek/status", async (_req, res) => {
-  const m = firstMarstek();
-  if (!m) return res.json({ configured: false });
+  const marstek = firstMarstek();
+  if (!marstek) return res.json({ configured: false });
   try {
-    const reading = await readMarstek(m.host, m.port, m.src.timeoutMs ?? 3000);
-    const mode = await getMarstekMode(m.host, m.port, m.src.timeoutMs ?? 3000);
+    const reading = await readMarstek(marstek.host, marstek.port, marstek.src.timeoutMs ?? 3000);
+    const mode = await getMarstekMode(marstek.host, marstek.port, marstek.src.timeoutMs ?? 3000);
     const structured = marstekStructured(reading);
     if (mode?.mode && !structured.mode) structured.mode = mode.mode;
-    res.json({ configured: true, sourceId: m.src.id, label: m.src.label, ...structured });
+    res.json({ configured: true, sourceId: marstek.src.id, label: marstek.src.label, ...structured });
   } catch (e: any) {
     res.json({ configured: true, online: false, error: e?.message ?? String(e) });
   }
 });
 
 router.post("/api/marstek/mode", async (req, res) => {
-  const m = firstMarstek();
-  if (!m) return res.status(400).json({ ok: false, error: "keine AC-Batterie konfiguriert" });
+  const marstek = firstMarstek();
+  if (!marstek) return res.status(400).json({ ok: false, error: "keine AC-Batterie konfiguriert" });
   const mode = req.body?.mode as MarstekMode;
   const power = typeof req.body?.power === "number" ? req.body.power : undefined;
   const durationS = typeof req.body?.durationS === "number" ? req.body.durationS : undefined;
@@ -511,7 +517,13 @@ router.post("/api/marstek/mode", async (req, res) => {
   }
 
   try {
-    const result = await setMarstekMode(m.host, m.port, mode, { power, durationS }, m.src.timeoutMs ?? 4000);
+    const result = await setMarstekMode(
+      marstek.host,
+      marstek.port,
+      mode,
+      { power, durationS },
+      marstek.src.timeoutMs ?? 4000,
+    );
     db.addLog(
       result.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn,
       "marstek",
@@ -566,24 +578,24 @@ router.get("/api/balancer/log/csv", (_req, res) => {
   const head =
     "ts,ts_ms,ip,phase,modus,aktiverKey,gridReading,gesamtIst,gesamtZiel,reportedPower,zielAnteil,delta,stepLimited,soc,capDischargeW,capChargeW";
 
-  const lines = rows.map((r) =>
+  const lines = rows.map((zeile) =>
     [
-      fmtTs(r.ts),
-      r.ts,
-      r.ip,
-      r.phase,
-      r.modus,
-      r.aktiverKey ?? "",
-      r.gridReading,
-      r.gesamtIst,
-      r.gesamtZiel,
-      r.reportedPower,
-      r.zielAnteil,
-      r.delta,
-      r.stepLimited ? 1 : 0,
-      r.soc ?? "",
-      r.capDischargeW ?? "",
-      r.capChargeW ?? "",
+      fmtTs(zeile.ts),
+      zeile.ts,
+      zeile.ip,
+      zeile.phase,
+      zeile.modus,
+      zeile.aktiverKey ?? "",
+      zeile.gridReading,
+      zeile.gesamtIst,
+      zeile.gesamtZiel,
+      zeile.reportedPower,
+      zeile.zielAnteil,
+      zeile.delta,
+      zeile.stepLimited ? 1 : 0,
+      zeile.soc ?? "",
+      zeile.capDischargeW ?? "",
+      zeile.capChargeW ?? "",
     ].join(","),
   );
 

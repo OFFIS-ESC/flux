@@ -5,7 +5,7 @@
 
 import { befehl } from "./wpSteuerung";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { DateNav } from "./DateNav";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { Karte, Kennzahl, Kennzahlen, Legende, Seite, Umschalter, Weblinks } from "./ui/Bausteine";
@@ -91,11 +91,11 @@ const hhmm = (m: number) =>
 function betrieb(reihen: Reihe[], heute: boolean): [number, number] {
   // feste Namen der Zeitreihen, zuordnung.ts im Server
   const reihe = (n: string) => reihen.find((x) => x.label === n && x.points.length);
-  const s = reihe("Kompressorfrequenz") ?? reihe("Compressor_Freq") ?? reihe("Leistungsaufnahme");
-  const lauf = s?.points.filter((p) => p.v > 0) ?? [];
-  if (!s || lauf.length === 0) return [0, 1440];
+  const frequenzreihe = reihe("Kompressorfrequenz") ?? reihe("Compressor_Freq") ?? reihe("Leistungsaufnahme");
+  const lauf = frequenzreihe?.points.filter((p) => p.v > 0) ?? [];
+  if (!frequenzreihe || lauf.length === 0) return [0, 1440];
   const jetzt = new Date();
-  const an = heute && s.points[s.points.length - 1].v > 0;
+  const an = heute && frequenzreihe.points[frequenzreihe.points.length - 1].v > 0;
   const von = Math.max(0, Math.floor(minuten(lauf[0].t) - 30));
   const bis = Math.min(
     1440,
@@ -105,7 +105,7 @@ function betrieb(reihen: Reihe[], heute: boolean): [number, number] {
 }
 
 export function WpTagesverlaufPage() {
-  const g = useGeraetewahl("waermepumpe");
+  const geraetewahl = useGeraetewahl("waermepumpe");
   const [date, setDate] = useState(isoLokal());
   const [tag, setTag] = useState<{ date: string; series: Reihe[] } | null>(null);
   const [kpi, setKpi] = useState<{ date: string; k: Kpi | null } | null>(null);
@@ -127,7 +127,7 @@ export function WpTagesverlaufPage() {
   useEffect(() => {
     let ab = false;
     const lade = () => {
-      fetch(`api/waermepumpe/day?date=${date}${g.frage}`)
+      fetch(`api/waermepumpe/day?date=${date}${geraetewahl.frage}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (!ab) setTag({ date, series: d?.series ?? [] });
@@ -136,7 +136,7 @@ export function WpTagesverlaufPage() {
           if (!ab) setTag((p) => (p?.date === date ? p : { date, series: [] }));
         });
 
-      fetch(`api/waermepumpe/kpi?von=${date}&bis=${date}${g.frage}`)
+      fetch(`api/waermepumpe/kpi?von=${date}&bis=${date}${geraetewahl.frage}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((k) => {
           if (!ab) setKpi({ date, k });
@@ -147,15 +147,15 @@ export function WpTagesverlaufPage() {
     };
 
     lade();
-    const t = date === isoLokal() ? setInterval(lade, 180000) : null;
+    const wecker = date === isoLokal() ? setInterval(lade, 180000) : null;
     return () => {
       ab = true;
-      if (t) clearInterval(t);
+      if (wecker) clearInterval(wecker);
     };
-  }, [date, g.frage]);
+  }, [date, geraetewahl.frage]);
 
-  const da = tag?.date === date ? tag.series : null;
-  const k = kpi?.date === date ? kpi.k : null;
+  const reihen = tag?.date === date ? tag.series : null;
+  const tageswerte = kpi?.date === date ? kpi.k : null;
   // Farbe hängt an der Position in der stabilen Gesamtliste, nicht an der Auswahl.
   const farbe = (l: string) =>
     FEST[l] ??
@@ -166,17 +166,17 @@ export function WpTagesverlaufPage() {
       ) % FARBEN.length
     ];
 
-  const mitDaten = (da ?? []).filter((s) => s.points.length > 0);
+  const mitDaten = (reihen ?? []).filter((s) => s.points.length > 0);
   const gewaehlt = (l: string) => {
     const v = prefs?.visible ?? {};
     return Object.values(v).some(Boolean) ? !!v[l] : START.includes(l);
   };
   // Gespeichert wird nur, wenn wirklich etwas umgeschaltet wurde.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const schalte = (l: string) => {
+  const schalte = (feldname: string) => {
     const visible = { ...(prefs?.visible ?? {}) };
-    for (const s of da ?? []) visible[s.label] = gewaehlt(s.label);
-    visible[l] = !visible[l];
+    for (const s of reihen ?? []) visible[s.label] = gewaehlt(s.label);
+    visible[feldname] = !visible[feldname];
     const neu = { visible, axisOf: prefs?.axisOf ?? {} };
     setPrefs(neu);
     if (timer.current) clearTimeout(timer.current);
@@ -190,9 +190,9 @@ export function WpTagesverlaufPage() {
   const [von, bis] = useMemo<[number, number]>(() => {
     if (aus === "frei") return frei;
     if (aus === "tag") return [0, 1440];
-    if (aus === "betrieb") return betrieb(da ?? [], heute);
+    if (aus === "betrieb") return betrieb(reihen ?? [], heute);
     return [Number(aus) * 60, Number(aus) * 60 + 360];
-  }, [aus, frei, da, heute]);
+  }, [aus, frei, reihen, heute]);
 
   const null0 = new Date(`${date}T00:00:00`).getTime();
   const tVon = null0 + von * 60000;
@@ -200,54 +200,63 @@ export function WpTagesverlaufPage() {
   const an = mitDaten.filter((s) => gewaehlt(s.label));
   const schluessel = an.map((s) => s.label).join("|");
   const felder = useMemo(() => {
-    const m = new Map<string, ZeitLinie[]>();
-    for (const s of an) {
+    const gruppen = new Map<string, ZeitLinie[]>();
+    for (const reihe of an) {
       // Ein Wert von 00:00 am Ende der Liste gehört zum Tagesende.
-      const p = s.points
+      const punkte = reihe.points
         .map(
           (q, i) => [null0 + (i > 0 && q.t.startsWith("00:00") ? 1440 : minuten(q.t)) * 60000, q.v] as [number, number],
         )
         .filter((q) => q[0] >= tVon && q[0] <= tBis)
         .sort((a, b) => a[0] - b[0]);
 
-      if (p.length) {
-        m.set(s.unit, [...(m.get(s.unit) ?? []), { id: s.label, label: s.label, farbe: farbe(s.label), punkte: p }]);
+      if (punkte.length) {
+        gruppen.set(reihe.unit, [
+          ...(gruppen.get(reihe.unit) ?? []),
+          { id: reihe.label, label: reihe.label, farbe: farbe(reihe.label), punkte: punkte },
+        ]);
       }
     }
 
-    return [...m.entries()].sort(([a], [b]) => gruppe(a).rang - gruppe(b).rang);
-  }, [da, schluessel, tVon, tBis]);
+    return [...gruppen.entries()].sort(([a], [b]) => gruppe(a).rang - gruppe(b).rang);
+  }, [reihen, schluessel, tVon, tBis]);
 
   // Im Hinweisfeld stehen die Werte aller Diagramme, nicht nur des berührten.
-  const andere = (u: string) => (t: number) =>
+  const andere = (einheit: string) => (zeit: number) =>
     felder
-      .filter(([v]) => v !== u)
-      .flatMap(([v, l]) =>
-        l.flatMap((x) => {
-          let best = x.punkte[0];
-          for (const p of x.punkte) {
-            if (Math.abs(p[0] - t) < Math.abs(best[0] - t)) {
+      .filter(([v]) => v !== einheit)
+      .flatMap(([gruppeneinheit, linien]) =>
+        linien.flatMap((linie) => {
+          let best = linie.punkte[0];
+          for (const p of linie.punkte) {
+            if (Math.abs(p[0] - zeit) < Math.abs(best[0] - zeit)) {
               best = p;
-            } else if (p[0] > t) {
+            } else if (p[0] > zeit) {
               break;
             }
           }
 
-          return Math.abs(best[0] - t) > LUECKE
+          return Math.abs(best[0] - zeit) > LUECKE
             ? []
-            : [{ label: x.label, wert: `${nf(best[1], gruppe(v).nk)} ${v}`.trim(), farbe: x.farbe }];
+            : [
+                {
+                  label: linie.label,
+                  wert: `${zahlText(best[1], gruppe(gruppeneinheit).nk)} ${gruppeneinheit}`.trim(),
+                  farbe: linie.farbe,
+                },
+              ];
         }),
       );
 
-  const zeitfeld = (i: 0 | 1, l: string) => (
+  const zeitfeld = (stelle: 0 | 1, beschriftung: string) => (
     <input
       type="time"
-      aria-label={l}
-      value={hhmm(Math.min(1439, frei[i]))}
+      aria-label={beschriftung}
+      value={hhmm(Math.min(1439, frei[stelle]))}
       onChange={(e) => {
         if (!e.target.value) return;
         const m = minuten(e.target.value);
-        setFrei(i === 0 ? [Math.min(m, frei[1] - 5), frei[1]] : [frei[0], Math.max(m, frei[0] + 5)]);
+        setFrei(stelle === 0 ? [Math.min(m, frei[1] - 5), frei[1]] : [frei[0], Math.max(m, frei[0] + 5)]);
       }}
     />
   );
@@ -267,7 +276,7 @@ export function WpTagesverlaufPage() {
       titel="Wärmepumpe Tagesverlauf"
       aktionen={
         <>
-          {g.wahl}
+          {geraetewahl.wahl}
           <DateNav value={date} onChange={setDate} />
         </>
       }
@@ -282,16 +291,16 @@ export function WpTagesverlaufPage() {
       }
     >
       <Kennzahlen>
-        <Kennzahl label="Arbeitszahl (COP)" wert={k?.cop != null ? nf(k.cop, 1) : "–"} />
-        <Kennzahl label="Wärme" wert={k ? nf(k.waermeKwh, 1) : "–"} einheit="kWh" />
-        <Kennzahl label="Strom" wert={k ? nf(k.energieKwh, 1) : "–"} einheit="kWh" />
+        <Kennzahl label="Arbeitszahl (COP)" wert={tageswerte?.cop != null ? zahlText(tageswerte.cop, 1) : "–"} />
+        <Kennzahl label="Wärme" wert={tageswerte ? zahlText(tageswerte.waermeKwh, 1) : "–"} einheit="kWh" />
+        <Kennzahl label="Strom" wert={tageswerte ? zahlText(tageswerte.energieKwh, 1) : "–"} einheit="kWh" />
         <Kennzahl
           label="Laufzeit"
-          wert={k ? nf(k.kompressorH, 1) : "–"}
+          wert={tageswerte ? zahlText(tageswerte.kompressorH, 1) : "–"}
           einheit="h"
           neben={
-            k
-              ? `${nf(k.takte, 0)} ${k.takte === 1 ? "Start" : "Starts"}, ${nf(k.abtauungen, 0)} ${k.abtauungen === 1 ? "Abtauung" : "Abtauungen"}`
+            tageswerte
+              ? `${zahlText(tageswerte.takte, 0)} ${tageswerte.takte === 1 ? "Start" : "Starts"}, ${zahlText(tageswerte.abtauungen, 0)} ${tageswerte.abtauungen === 1 ? "Abtauung" : "Abtauungen"}`
               : undefined
           }
         />
@@ -322,7 +331,7 @@ export function WpTagesverlaufPage() {
           </>
         }
       >
-        {!da || !prefs ? (
+        {!reihen || !prefs ? (
           <div className="ui-leer">Messwerte werden geladen …</div>
         ) : mitDaten.length === 0 ? (
           <div className="ui-leer">Für diesen Tag sind keine Messwerte aufgezeichnet.</div>
@@ -333,25 +342,25 @@ export function WpTagesverlaufPage() {
             ) : felder.length === 0 ? (
               <div className="ui-leer">In diesem Zeitausschnitt gibt es keine Messwerte.</div>
             ) : (
-              felder.map(([u, l]) => (
-                <div key={u} data-titel={gruppe(u).titel}>
+              felder.map(([einheit, linien]) => (
+                <div key={einheit} data-titel={gruppe(einheit).titel}>
                   <div className="ui-zwischen" style={{ margin: "8px 0 2px" }}>
-                    {gruppe(u).titel}
+                    {gruppe(einheit).titel}
                   </div>
                   <ZeitDiagramm
-                    linien={l}
+                    linien={linien}
                     von={tVon}
                     bis={tBis}
-                    einheit={u}
-                    nk={gruppe(u).nk}
-                    ab0={u === "W" || u === "Hz" || u === "l/min"}
+                    einheit={einheit}
+                    nachkommastellen={gruppe(einheit).nk}
+                    ab0={einheit === "W" || einheit === "Hz" || einheit === "l/min"}
                     links={46}
                     luecke={LUECKE}
                     faktor={felder.length > 2 ? 0.62 : 0.85}
                     zeiger={zeiger}
                     onZeiger={setZeiger}
-                    extra={andere(u)}
-                    beschreibung={`${gruppe(u).titel} am ${date}`}
+                    extra={andere(einheit)}
+                    beschreibung={`${gruppe(einheit).titel} am ${date}`}
                   />
                 </div>
               ))

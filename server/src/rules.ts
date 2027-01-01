@@ -165,26 +165,26 @@ function gibFrei(rt: RuleRuntime): void {
 
 // Gilt die Einschaltbedingung gerade, ungeachtet geforderter Mindestdauern? Diese beginnen
 // nach einem Neustart oder kurzem Aussetzer von vorn und täuschen sonst ein Ende vor.
-function giltGerade(g: RuleConditionGroup, m: RuleMetrics, now: Date): boolean {
-  const l = [
-    ...(g.conditions ?? []).map((c) =>
+function giltGerade(gruppe: RuleConditionGroup, messwerte: RuleMetrics, now: Date): boolean {
+  const ergebnisse = [
+    ...(gruppe.conditions ?? []).map((c) =>
       c.kind === "sourceUnreachable"
-        ? (m.unreachableMinutes[c.sourceId ?? ""] ?? 0) > 0
-        : c.kind !== "timerElapsed" && evalConditionInstant(c, m, now),
+        ? (messwerte.unreachableMinutes[c.sourceId ?? ""] ?? 0) > 0
+        : c.kind !== "timerElapsed" && evalConditionInstant(c, messwerte, now),
     ),
-    ...(g.groups ?? []).map((x) => giltGerade(x, m, now)),
+    ...(gruppe.groups ?? []).map((x) => giltGerade(x, messwerte, now)),
   ];
 
-  return l.length > 0 && (g.logic === "or" ? l.some(Boolean) : l.every(Boolean));
+  return ergebnisse.length > 0 && (gruppe.logic === "or" ? ergebnisse.some(Boolean) : ergebnisse.every(Boolean));
 }
 
 function restoreActiveState(): void {
   if (activeStateRestored) return;
   activeStateRestored = true;
   try {
-    const da = new Set(db.loadRules().map((r) => r.id));
+    const vorhanden = new Set(db.loadRules().map((r) => r.id));
     for (const [id, s] of Object.entries<any>(JSON.parse(db.getSettingRaw(SPERREN) || "{}"))) {
-      if (da.has(id)) {
+      if (vorhanden.has(id)) {
         runtime[id] = {
           ...(runtime[id] ?? { condSince: {}, active: false }),
           firedOnce: s.f === true,
@@ -283,24 +283,24 @@ export function getActionStatus(): Record<string, Record<string, boolean | null>
 // Ermittelt für eine einzelne Aktion, ob ihr prüfbarer Zielzustand erreicht ist.
 // Gibt undefined zurück, wenn die Aktion keinen prüfbaren Zustand hat
 // (notify/timer/acspeicher).
-async function actionAtTarget(a: RuleAction, sources: SourceConfig[]): Promise<boolean | null | undefined> {
-  if (a.type === "switch" && a.targetSourceId && (a.switchTo === "on" || a.switchTo === "off")) {
-    const src = sources.find((s) => s.id === a.targetSourceId);
+async function actionAtTarget(aktion: RuleAction, sources: SourceConfig[]): Promise<boolean | null | undefined> {
+  if (aktion.type === "switch" && aktion.targetSourceId && (aktion.switchTo === "on" || aktion.switchTo === "off")) {
+    const src = sources.find((s) => s.id === aktion.targetSourceId);
     if (!src) return null;
     const channel = resolveSwitchChannel(src);
     const state = await getSwitchState(src, channel);
     if (state == null) return null;
-    return state === (a.switchTo === "on");
+    return state === (aktion.switchTo === "on");
   }
 
-  if (a.type === "ctfade") {
-    return ctFadeStateProvider() === (a.ctFadeOn === true);
+  if (aktion.type === "ctfade") {
+    return ctFadeStateProvider() === (aktion.ctFadeOn === true);
   }
-  if (a.type === "ctnoac") {
-    return ctNoAcChargeStateProvider() === (a.ctNoAcChargeOn === true);
+  if (aktion.type === "ctnoac") {
+    return ctNoAcChargeStateProvider() === (aktion.ctNoAcChargeOn === true);
   }
-  if (a.type === "ctnoacdis") {
-    return ctNoAcDischargeStateProvider() === (a.ctNoAcDischargeOn === true);
+  if (aktion.type === "ctnoacdis") {
+    return ctNoAcDischargeStateProvider() === (aktion.ctNoAcDischargeOn === true);
   }
   return undefined; // kein prüfbarer Zustand
 }
@@ -308,7 +308,7 @@ async function actionAtTarget(a: RuleAction, sources: SourceConfig[]): Promise<b
 // Berechnet den Aktions-Zustand aller prüfbaren Aktionen einer Regel (onActions
 // und offActions) und legt ihn im Cache ab.
 async function computeActionStatus(rule: AutomationRule, sources: SourceConfig[]): Promise<void> {
-  const st: Record<string, boolean | null> = {};
+  const schaltzustaende: Record<string, boolean | null> = {};
   const phases: Array<["on" | "off", RuleAction[]]> = [
     ["on", rule.onActions ?? []],
     ["off", rule.offActions ?? []],
@@ -316,11 +316,11 @@ async function computeActionStatus(rule: AutomationRule, sources: SourceConfig[]
   for (const [phase, list] of phases) {
     for (let i = 0; i < list.length; i++) {
       const res = await actionAtTarget(list[i], sources);
-      if (res !== undefined) st[`${phase}:${i}`] = res;
+      if (res !== undefined) schaltzustaende[`${phase}:${i}`] = res;
     }
   }
 
-  actionStatus[rule.id] = st;
+  actionStatus[rule.id] = schaltzustaende;
 }
 
 // Läuft diese Regel gerade?
@@ -340,31 +340,31 @@ export function getRuleActiveSince(ruleId: string): number | null {
 async function activateRule(
   rule: AutomationRule,
   sources: SourceConfig[],
-  m: RuleMetrics | undefined,
+  messwerte: RuleMetrics | undefined,
   now: Date,
   reason: string,
   manual = false,
 ): Promise<void> {
   if (!runtime[rule.id]) runtime[rule.id] = { active: false, condSince: {} };
-  const rt = runtime[rule.id];
-  rt.active = true;
-  rt.startedManually = manual;
+  const laufzeit = runtime[rule.id];
+  laufzeit.active = true;
+  laufzeit.startedManually = manual;
   const primaryTarget = (rule.onActions ?? []).find(
     (a) => (a.type === "switch" || a.type === "acspeicher") && a.targetSourceId,
   )?.targetSourceId;
-  rt.onSnapshot = {
+  laufzeit.onSnapshot = {
     ts: now.getTime(),
-    tankUp: m?.tankUp ?? null,
-    tankDown: m?.tankDown ?? null,
-    sourceEnergyDay: primaryTarget && m ? getSourceEnergyDayCb(primaryTarget) : 0,
+    tankUp: messwerte?.tankUp ?? null,
+    tankDown: messwerte?.tankDown ?? null,
+    sourceEnergyDay: primaryTarget && messwerte ? getSourceEnergyDayCb(primaryTarget) : 0,
     targetId: primaryTarget,
   };
 
-  await runAction(rule, true, sources, m);
+  await runAction(rule, true, sources, messwerte);
   db.addRuleLog(rule.id, rule.name, "on", reason);
   // Erwarteten Zustand der geschalteten Aktoren erfassen, um während der Laufzeit
   // auf externe Änderungen (z. B. manuelles Zurückschalten) reagieren zu können.
-  rt.watchedSwitches = await captureWatchedSwitches(rule, sources);
+  laufzeit.watchedSwitches = await captureWatchedSwitches(rule, sources);
   persistActiveState();
   if (rule.notifyOnActivate) {
     sendRuleNtfy(
@@ -505,23 +505,23 @@ async function allActionsAtTarget(rule: AutomationRule, sources: SourceConfig[])
 // zurück: Ist der Zustand gerade nicht lesbar (Gerät kurz nicht erreichbar,
 // getSwitchState == null), wird NICHT beendet – ein vorübergehender Ausfall darf
 // die Regel nicht abbrechen.
-async function externalOverrideDetected(rt: RuleRuntime, sources: SourceConfig[]): Promise<boolean> {
-  const watched = rt.watchedSwitches;
+async function externalOverrideDetected(laufzeit: RuleRuntime, sources: SourceConfig[]): Promise<boolean> {
+  const watched = laufzeit.watchedSwitches;
   if (!watched || watched.length === 0) return false;
-  for (const w of watched) {
-    const src = sources.find((s) => s.id === w.sourceId);
+  for (const ausgang of watched) {
+    const src = sources.find((s) => s.id === ausgang.sourceId);
     if (!src) continue;
-    const state = await getSwitchState(src, w.channel);
+    const state = await getSwitchState(src, ausgang.channel);
     if (state == null) continue; // nicht lesbar -> keine Aussage
-    if (state === w.expectedOn) {
+    if (state === ausgang.expectedOn) {
       // Erwarteter Zustand frisch gesehen -> ab jetzt ist eine spätere
       // Abweichung ein echter externer Eingriff.
-      w.confirmed = true;
+      ausgang.confirmed = true;
       continue;
     }
 
     // Abweichung vom erwarteten Zustand:
-    if (!w.confirmed) {
+    if (!ausgang.confirmed) {
       // Noch nie bestätigt -> das ist mit hoher Wahrscheinlichkeit der veraltete
       // Poll-Cache direkt nach dem Schalten (das Gerät wurde noch nicht erneut
       // gepollt). KEIN Override, wir warten auf die erste Bestätigung.
@@ -537,21 +537,21 @@ async function externalOverrideDetected(rt: RuleRuntime, sources: SourceConfig[]
 async function deactivateRule(
   rule: AutomationRule,
   sources: SourceConfig[],
-  m: RuleMetrics | undefined,
+  messwerte: RuleMetrics | undefined,
   reason: string,
 ): Promise<void> {
-  const rt = runtime[rule.id];
-  if (!rt) return;
-  rt.active = false;
-  rt.startedManually = false;
+  const laufzeit = runtime[rule.id];
+  if (!laufzeit) return;
+  laufzeit.active = false;
+  laufzeit.startedManually = false;
   // Beim Beenden werden ausschließlich die explizit hinterlegten Ausschalt-
   // Aktionen ausgeführt – nichts Implizites. Hat eine Regel keine offActions,
   // bleibt der eingeschaltete Aktor an; um ihn beim Stoppen auszuschalten, muss
   // dafür bewusst eine Ausschalt-Aktion definiert sein.
   await runAction(rule, false, sources);
   db.addRuleLog(rule.id, rule.name, "off", reason);
-  rt.onSnapshot = undefined;
-  rt.watchedSwitches = undefined;
+  laufzeit.onSnapshot = undefined;
+  laufzeit.watchedSwitches = undefined;
   persistActiveState();
 }
 
@@ -632,7 +632,7 @@ export async function manualTrigger(ruleId: string, start: boolean): Promise<boo
   const rule = rules.find((r) => r.id === ruleId);
   if (!rule) return false;
   const sources = manualSourcesProvider();
-  const m = manualMetricsProvider();
+  const messwerte = manualMetricsProvider();
   const now = new Date();
   if (start) {
     // Regeln ohne Ausschaltbedingung (Feuer-und-vergiss) führen nur ihre
@@ -643,93 +643,96 @@ export async function manualTrigger(ruleId: string, start: boolean): Promise<boo
       // Bedingungslose Schalt-Regel: einschalten UND als laufend markieren, damit
       // sie über die Kachel wieder gestoppt werden kann (führt dann die
       // Ausschalt-Aktionen aus).
-      await runAction(rule, true, sources, m);
+      await runAction(rule, true, sources, messwerte);
       if (!runtime[rule.id]) runtime[rule.id] = { active: false, condSince: {} };
-      const rt = runtime[rule.id];
-      rt.active = true;
-      rt.startedManually = true;
-      rt.onSnapshot = { ts: Date.now(), tankUp: null, tankDown: null, sourceEnergyDay: 0 };
-      rt.watchedSwitches = await captureWatchedSwitches(rule, sources);
+      const laufzeit = runtime[rule.id];
+      laufzeit.active = true;
+      laufzeit.startedManually = true;
+      laufzeit.onSnapshot = { ts: Date.now(), tankUp: null, tankDown: null, sourceEnergyDay: 0 };
+      laufzeit.watchedSwitches = await captureWatchedSwitches(rule, sources);
       persistActiveState();
       db.addRuleLog(rule.id, rule.name, "on", "Manuell gestartet");
     } else if (!hasOffConditions) {
-      await runAction(rule, true, sources, m);
+      await runAction(rule, true, sources, messwerte);
       db.addRuleLog(rule.id, rule.name, "on", "Manuell ausgelöst (ohne Ausschaltbedingung – einmalig)");
     } else {
-      await activateRule(rule, sources, m, now, "Manuell gestartet", true);
+      await activateRule(rule, sources, messwerte, now, "Manuell gestartet", true);
     }
   } else {
     if (
       rule.enabled &&
       runtime[rule.id] &&
-      (isConditionlessSwitchRule(rule) || (m && giltGerade(rule.onWhen, m, now)))
+      (isConditionlessSwitchRule(rule) || (messwerte && giltGerade(rule.onWhen, messwerte, now)))
     ) {
       sperre(rule, "wartetAufNeu");
     }
 
-    await deactivateRule(rule, sources, m, "Manuell gestoppt");
+    await deactivateRule(rule, sources, messwerte, "Manuell gestoppt");
   }
 
   return true;
 }
 
 // Bedingung einer Regel: Ladestand oder Standort des Autos.
-function pruefeFahrzeug(c: RuleCondition, m: RuleMetrics) {
-  if (!c.vehicleSourceId) return false;
-  const fd = m.fahrzeugDaten?.[c.vehicleSourceId];
-  if (!fd) return false;
-  if (c.vehicleMetric === "geofence") {
-    if (fd.lat == null || fd.lon == null || c.vehicleLat == null || c.vehicleLon == null) return false;
+function pruefeFahrzeug(bedingung: RuleCondition, messwerte: RuleMetrics) {
+  if (!bedingung.vehicleSourceId) return false;
+  const fahrzeug = messwerte.fahrzeugDaten?.[bedingung.vehicleSourceId];
+  if (!fahrzeug) return false;
+  if (bedingung.vehicleMetric === "geofence") {
+    if (fahrzeug.lat == null || fahrzeug.lon == null || bedingung.vehicleLat == null || bedingung.vehicleLon == null)
+      return false;
     // Haversine-Distanz in Metern.
-    const R = 6371000;
+    const ERDRADIUS = 6371000;
     const rad = Math.PI / 180;
-    const dLat = (fd.lat - c.vehicleLat) * rad;
-    const dLon = (fd.lon - c.vehicleLon) * rad;
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(c.vehicleLat * rad) * Math.cos(fd.lat * rad) * Math.sin(dLon / 2) ** 2;
-    const dist = 2 * R * Math.asin(Math.sqrt(a));
-    const drin = dist <= (c.vehicleRadiusM ?? 100);
-    return c.vehicleInside !== false ? drin : !drin;
+    const dLat = (fahrzeug.lat - bedingung.vehicleLat) * rad;
+    const dLon = (fahrzeug.lon - bedingung.vehicleLon) * rad;
+    const haversinus =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(bedingung.vehicleLat * rad) * Math.cos(fahrzeug.lat * rad) * Math.sin(dLon / 2) ** 2;
+    const dist = 2 * ERDRADIUS * Math.asin(Math.sqrt(haversinus));
+    const drin = dist <= (bedingung.vehicleRadiusM ?? 100);
+    return bedingung.vehicleInside !== false ? drin : !drin;
   }
 
   // Standard: Ladestand (soc) vergleichen.
-  if (fd.soc == null || c.value == null) return false;
-  switch (c.op ?? "<") {
+  if (fahrzeug.soc == null || bedingung.value == null) return false;
+  switch (bedingung.op ?? "<") {
     case ">":
-      return fd.soc > c.value;
+      return fahrzeug.soc > bedingung.value;
     case ">=":
-      return fd.soc >= c.value;
+      return fahrzeug.soc >= bedingung.value;
     case "<":
-      return fd.soc < c.value;
+      return fahrzeug.soc < bedingung.value;
     case "<=":
-      return fd.soc <= c.value;
+      return fahrzeug.soc <= bedingung.value;
     case "==":
-      return fd.soc === c.value;
+      return fahrzeug.soc === bedingung.value;
     case "!=":
-      return fd.soc !== c.value;
+      return fahrzeug.soc !== bedingung.value;
   }
 
   return false;
 }
 
 // Bedingung einer Regel: Spritpreis mit einem Grenzwert vergleichen.
-function pruefeSpritpreis(c: RuleCondition, m: RuleMetrics) {
-  if (!c.fuelSourceId || !c.fuelSorte || c.value == null) return false;
-  const preise = m.fuelPreise?.[c.fuelSourceId];
-  const preis = preise?.[c.fuelSorte];
+function pruefeSpritpreis(bedingung: RuleCondition, messwerte: RuleMetrics) {
+  if (!bedingung.fuelSourceId || !bedingung.fuelSorte || bedingung.value == null) return false;
+  const preise = messwerte.fuelPreise?.[bedingung.fuelSourceId];
+  const preis = preise?.[bedingung.fuelSorte];
   if (preis == null) return false; // kein Preis / Sorte nicht geführt
-  switch (c.op ?? "<") {
+  switch (bedingung.op ?? "<") {
     case ">":
-      return preis > c.value;
+      return preis > bedingung.value;
     case ">=":
-      return preis >= c.value;
+      return preis >= bedingung.value;
     case "<":
-      return preis < c.value;
+      return preis < bedingung.value;
     case "<=":
-      return preis <= c.value;
+      return preis <= bedingung.value;
     case "==":
-      return preis === c.value;
+      return preis === bedingung.value;
     case "!=":
-      return preis !== c.value;
+      return preis !== bedingung.value;
   }
 
   return false;
@@ -748,19 +751,19 @@ function pruefeHue(c: RuleCondition) {
 }
 
 // Bedingung einer Regel: Kontakt, Schloss oder Messwert eines Geräts an der Zentrale.
-function pruefeZentrale(c: RuleCondition) {
-  if (!c.ccuSourceId || !c.ccuIseId) return false;
-  const snap = getHubSnapshot(c.ccuSourceId);
+function pruefeZentrale(bedingung: RuleCondition) {
+  if (!bedingung.ccuSourceId || !bedingung.ccuIseId) return false;
+  const snap = getHubSnapshot(bedingung.ccuSourceId);
   if (!snap || !snap.ok) return false;
-  const dev = snap.subDevices.find((s) => s.id === c.ccuIseId);
+  const dev = snap.subDevices.find((s) => s.id === bedingung.ccuIseId);
   if (!dev) return false;
-  if (c.ccuExpectBool != null) return dev.wert === c.ccuExpectBool;
+  if (bedingung.ccuExpectBool != null) return dev.wert === bedingung.ccuExpectBool;
   // String-Vergleich (z.B. Türschloss-Status LOCKED/UNLOCKED/OPEN).
-  if (c.ccuExpectString != null && typeof dev.wert === "string") {
-    return dev.wert.toUpperCase() === String(c.ccuExpectString).toUpperCase();
+  if (bedingung.ccuExpectString != null && typeof dev.wert === "string") {
+    return dev.wert.toUpperCase() === String(bedingung.ccuExpectString).toUpperCase();
   }
-  if (c.ccuThreshold != null && typeof dev.wert === "number") {
-    return c.ccuCompare === "lt" ? dev.wert < c.ccuThreshold : dev.wert > c.ccuThreshold;
+  if (bedingung.ccuThreshold != null && typeof dev.wert === "number") {
+    return bedingung.ccuCompare === "lt" ? dev.wert < bedingung.ccuThreshold : dev.wert > bedingung.ccuThreshold;
   }
   return false;
 }
@@ -801,60 +804,62 @@ function pruefeLuft(c: RuleCondition) {
 }
 
 // Bedingung einer Regel: 3D-Drucker: druckt, Fortschritt oder Restzeit.
-function pruefeDrucker(c: RuleCondition) {
-  if (!c.prusaSourceId) return false;
-  const st = getPrusaState(c.prusaSourceId);
-  if (!st || !st.ok) return false;
-  const metric = c.prusaMetric ?? "progress";
+function pruefeDrucker(bedingung: RuleCondition) {
+  if (!bedingung.prusaSourceId) return false;
+  const zustand = getPrusaState(bedingung.prusaSourceId);
+  if (!zustand || !zustand.ok) return false;
+  const metric = bedingung.prusaMetric ?? "progress";
   if (metric === "printing") {
-    return (st.state ?? "").toUpperCase() === "PRINTING";
+    return (zustand.state ?? "").toUpperCase() === "PRINTING";
   }
   const wert =
     metric === "progress"
-      ? st.jobFortschritt
+      ? zustand.jobFortschritt
       : metric === "remainingMin"
-        ? st.jobRestzeitSek != null
-          ? st.jobRestzeitSek / 60
+        ? zustand.jobRestzeitSek != null
+          ? zustand.jobRestzeitSek / 60
           : undefined
         : undefined;
 
-  if (wert == null || c.prusaThreshold == null) return false;
-  return c.prusaCompare === "lt" ? wert < c.prusaThreshold : wert > c.prusaThreshold;
+  if (wert == null || bedingung.prusaThreshold == null) return false;
+  return bedingung.prusaCompare === "lt" ? wert < bedingung.prusaThreshold : wert > bedingung.prusaThreshold;
 }
 
 // Bedingung einer Regel: Wallbox: verbunden, lädt, Lademodus oder Ladestand.
-function pruefeWallbox(c: RuleCondition) {
-  if (!c.evccSourceId) return false;
-  const st = getEvccState(c.evccSourceId);
-  if (!st || !st.ok) return false;
-  const metric = c.evccMetric ?? "soc";
-  if (metric === "connected") return !!st.connected === (c.evccExpect !== "false");
-  if (metric === "charging") return !!st.charging === (c.evccExpect !== "false");
-  if (metric === "mode") return (st.mode ?? "") === (c.evccExpect ?? "");
+function pruefeWallbox(bedingung: RuleCondition) {
+  if (!bedingung.evccSourceId) return false;
+  const zustand = getEvccState(bedingung.evccSourceId);
+  if (!zustand || !zustand.ok) return false;
+  const metric = bedingung.evccMetric ?? "soc";
+  if (metric === "connected") return !!zustand.connected === (bedingung.evccExpect !== "false");
+  if (metric === "charging") return !!zustand.charging === (bedingung.evccExpect !== "false");
+  if (metric === "mode") return (zustand.mode ?? "") === (bedingung.evccExpect ?? "");
   // soc
-  if (st.vehicleSoc == null || c.evccThreshold == null) return false;
-  return c.evccCompare === "lt" ? st.vehicleSoc < c.evccThreshold : st.vehicleSoc > c.evccThreshold;
+  if (zustand.vehicleSoc == null || bedingung.evccThreshold == null) return false;
+  return bedingung.evccCompare === "lt"
+    ? zustand.vehicleSoc < bedingung.evccThreshold
+    : zustand.vehicleSoc > bedingung.evccThreshold;
 }
 
 // Bedingung einer Regel: Liegt die Uhrzeit im Zeitfenster? Es darf über Mitternacht gehen.
-function pruefeUhrzeit(now: Date, c: RuleCondition) {
-  const hm = now.getHours() * 60 + now.getMinutes();
+function pruefeUhrzeit(now: Date, bedingung: RuleCondition) {
+  const minuteJetzt = now.getHours() * 60 + now.getMinutes();
   const parse = (s?: string) => {
     if (!s) return null;
     const [h, mi] = s.split(":").map(Number);
     return h * 60 + (mi || 0);
   };
 
-  const from = parse(c.fromHM);
-  const to = parse(c.toHM);
+  const from = parse(bedingung.fromHM);
+  const to = parse(bedingung.toHM);
   // Über Mitternacht (z. B. 22:00 bis 06:00): Der gewählte Wochentag ist der
   // Tag, an dem das Fenster beginnt.
   const ueberNacht = from != null && to != null && from > to;
-  const wd = ueberNacht && hm <= to! ? (now.getDay() + 6) % 7 : now.getDay();
-  if (c.weekdays && c.weekdays.length && !c.weekdays.includes(wd)) return false;
-  if (ueberNacht) return hm >= from! || hm <= to!;
-  if (from != null && hm < from) return false;
-  if (to != null && hm > to) return false;
+  const wochentag = ueberNacht && minuteJetzt <= to! ? (now.getDay() + 6) % 7 : now.getDay();
+  if (bedingung.weekdays && bedingung.weekdays.length && !bedingung.weekdays.includes(wochentag)) return false;
+  if (ueberNacht) return minuteJetzt >= from! || minuteJetzt <= to!;
+  if (from != null && minuteJetzt < from) return false;
+  if (to != null && minuteJetzt > to) return false;
   return true;
 }
 
@@ -871,85 +876,85 @@ function pruefeTageszeit(c: RuleCondition, now: Date) {
 
 // Wertet eine einzelne Bedingung aus (ohne forMinutes-Zeitlogik – die kommt
 // eine Ebene höher).
-function evalConditionInstant(c: RuleCondition, m: RuleMetrics, now: Date): boolean {
-  switch (c.kind) {
+function evalConditionInstant(bedingung: RuleCondition, messwerte: RuleMetrics, now: Date): boolean {
+  switch (bedingung.kind) {
     case "vehicleState": {
-      return pruefeFahrzeug(c, m);
+      return pruefeFahrzeug(bedingung, messwerte);
     }
     case "fuelPrice": {
       // Spritpreis einer Tankstelle gegen einen Schwellwert (€/Liter) vergleichen.
-      return pruefeSpritpreis(c, m);
+      return pruefeSpritpreis(bedingung, messwerte);
     }
     case "hueState": {
       // Zustand eines Hue-Untergeräts prüfen (Leuchte an/aus oder Bewegung).
-      return pruefeHue(c);
+      return pruefeHue(bedingung);
     }
     case "ccuState": {
       // Zustand eines CCU-Datenpunkts prüfen (Bool oder Zahlenvergleich).
-      return pruefeZentrale(c);
+      return pruefeZentrale(bedingung);
     }
     case "alarmMode": {
       // Alarm-Modus einer CCU/HCU-Quelle prüfen.
-      if (!c.alarmSourceId || !c.alarmExpectModus) return false;
-      const snap = getHubSnapshot(c.alarmSourceId);
+      if (!bedingung.alarmSourceId || !bedingung.alarmExpectModus) return false;
+      const snap = getHubSnapshot(bedingung.alarmSourceId);
       if (!snap || !snap.ok || !snap.alarm) return false;
-      return snap.alarm.modus === c.alarmExpectModus;
+      return snap.alarm.modus === bedingung.alarmExpectModus;
     }
     case "ssEvent": {
       // Kamera-Ereignis (Bewegung/Klassifikation) als Auslöser. Impuls-Charakter:
       // gilt kurz nach dem Ereignis als erfüllt (wie ein Taster).
-      if (!c.ssSourceId || c.ssCam == null || !c.ssArt) return false;
-      return hatSsEreignis(c.ssSourceId, c.ssCam, c.ssArt);
+      if (!bedingung.ssSourceId || bedingung.ssCam == null || !bedingung.ssArt) return false;
+      return hatSsEreignis(bedingung.ssSourceId, bedingung.ssCam, bedingung.ssArt);
     }
     case "klimaState": {
       // Zustand einer Klimaanlage prüfen (an/aus oder Raumtemperatur-Vergleich).
-      return pruefeKlima(c);
+      return pruefeKlima(bedingung);
     }
     case "valloxState": {
       // Zustand der Lüftung prüfen (an/aus oder Lüfterstufe-Vergleich).
-      return pruefeLueftung(c);
+      return pruefeLueftung(bedingung);
     }
     case "airState": {
       // Luftsensor-Messwert vergleichen (Feinstaub/Temperatur/Druck). Fehlt die
       // Metrik (Altbestand: Dropdown zeigte den Default an, ohne ihn zu speichern),
       // gilt "pm25" als Default – sonst würde die Bedingung fälschlich nie greifen.
-      return pruefeLuft(c);
+      return pruefeLuft(bedingung);
     }
     case "prusaState": {
       // 3D-Drucker: Fortschritt/Druckstatus/Restzeit prüfen.
-      return pruefeDrucker(c);
+      return pruefeDrucker(bedingung);
     }
     case "evccState": {
       // Elektroauto: Ladestand, Verbindung, Ladeaktivität, Lademodus prüfen.
-      return pruefeWallbox(c);
+      return pruefeWallbox(bedingung);
     }
     case "time": {
-      return pruefeUhrzeit(now, c);
+      return pruefeUhrzeit(now, bedingung);
     }
     case "sourceActive":
     case "sourceInactive": {
       // „aktiv"/„inaktiv" bezieht sich auf das Häkchen in der Quellendefinition
       // (enabled), NICHT auf die Momentanleistung. sourceActive ist erfüllt, wenn
       // die Quelle aktiviert ist; sourceInactive, wenn sie deaktiviert ist.
-      if (!c.sourceId) return false;
-      const disabled = m.disabledSources[c.sourceId] ?? false;
-      return c.kind === "sourceActive" ? !disabled : disabled;
+      if (!bedingung.sourceId) return false;
+      const disabled = messwerte.disabledSources[bedingung.sourceId] ?? false;
+      return bedingung.kind === "sourceActive" ? !disabled : disabled;
     }
     case "sourceOffline": {
-      return c.sourceId ? (m.offlineSources[c.sourceId] ?? false) : false;
+      return bedingung.sourceId ? (messwerte.offlineSources[bedingung.sourceId] ?? false) : false;
     }
     case "sourceUnreachable": {
       // Erfüllt, wenn die Quelle seit mindestens forMinutes (Standard 60) Minuten
       // durchgehend wegen Nichterreichbarkeit (Host/Netz) fehlschlägt.
-      if (!c.sourceId) return false;
-      const min = m.unreachableMinutes[c.sourceId] ?? 0;
-      const schwelle = c.forMinutes ?? 60;
+      if (!bedingung.sourceId) return false;
+      const min = messwerte.unreachableMinutes[bedingung.sourceId] ?? 0;
+      const schwelle = bedingung.forMinutes ?? 60;
       return min >= schwelle;
     }
     case "dailyTrigger": {
       // true genau im ersten Auswertungszyklus eines neuen Kalendertages,
       // basierend allein auf dem persistenten Merker (siehe dailyTriggerDue).
-      return dailyTriggerDue(now, c.id);
+      return dailyTriggerDue(now, bedingung.id);
     }
     case "dailyAtTime": {
       // Feuert einmal täglich, sobald die eingestellte Uhrzeit erreicht/über-
@@ -958,47 +963,47 @@ function evalConditionInstant(c: RuleCondition, m: RuleMetrics, now: Date): bool
       // über den heutigen (abgeschlossenen) Tag". Der Merker wird NICHT hier,
       // sondern erst beim tatsächlichen Feuern gesetzt (siehe checkRules), damit
       // reine Status-Auswertungen ihn nicht verbrauchen.
-      return pruefeTageszeit(c, now);
+      return pruefeTageszeit(bedingung, now);
     }
     case "tarifMode": {
       // Erfüllt, wenn das aktuell geltende Tarifmodell dem gewählten entspricht.
-      return c.tarifMode != null && m.tarifMode === c.tarifMode;
+      return bedingung.tarifMode != null && messwerte.tarifMode === bedingung.tarifMode;
     }
     case "ctFadeState": {
       // Erfüllt, wenn der CT-Ausfade-Schalter dem erwarteten Zustand entspricht.
       // ctFadeExpected true = erfüllt wenn Ausfaden AN, false/fehlt = wenn AUS.
       const isOn = ctFadeStateProvider();
-      const expected = c.ctFadeExpected === true;
+      const expected = bedingung.ctFadeExpected === true;
       return isOn === expected;
     }
     case "urlaub":
-      return urlaubMelder.laeuft() === (c.urlaubExpected !== false);
+      return urlaubMelder.laeuft() === (bedingung.urlaubExpected !== false);
     case "ruleRunning": {
       // Erfüllt, wenn die referenzierte andere Regel gerade läuft (bzw. nicht
       // läuft). Selbstbezug wird ignoriert (immer nicht erfüllt), um triviale
       // Rückkopplungen zu vermeiden.
-      if (!c.ruleId) return false;
-      const laeuft = getRuleActive(c.ruleId);
-      const expected = c.ruleRunningExpected !== false; // Standard: true
+      if (!bedingung.ruleId) return false;
+      const laeuft = getRuleActive(bedingung.ruleId);
+      const expected = bedingung.ruleRunningExpected !== false; // Standard: true
       return laeuft === expected;
     }
     case "metric":
     default: {
-      const val = metricValue(c.metric, c.sourceId, m);
-      if (val == null || c.op == null || c.value == null) return false;
-      switch (c.op) {
+      const val = metricValue(bedingung.metric, bedingung.sourceId, messwerte);
+      if (val == null || bedingung.op == null || bedingung.value == null) return false;
+      switch (bedingung.op) {
         case ">":
-          return val > c.value;
+          return val > bedingung.value;
         case ">=":
-          return val >= c.value;
+          return val >= bedingung.value;
         case "<":
-          return val < c.value;
+          return val < bedingung.value;
         case "<=":
-          return val <= c.value;
+          return val <= bedingung.value;
         case "==":
-          return val === c.value;
+          return val === bedingung.value;
         case "!=":
-          return val !== c.value;
+          return val !== bedingung.value;
       }
     }
   }
@@ -1006,70 +1011,79 @@ function evalConditionInstant(c: RuleCondition, m: RuleMetrics, now: Date): bool
   return false;
 }
 
-function metricValue(metric: RuleMetric | undefined, sourceId: string | undefined, m: RuleMetrics): number | null {
+function metricValue(
+  metric: RuleMetric | undefined,
+  sourceId: string | undefined,
+  messwerte: RuleMetrics,
+): number | null {
   switch (metric) {
     case "ueberschuss":
-      return m.ueberschuss;
+      return messwerte.ueberschuss;
     case "pvPower":
-      return m.pvPower;
+      return messwerte.pvPower;
     case "gridPower":
-      return m.gridPower;
+      return messwerte.gridPower;
     case "hausverbrauch":
-      return m.hausverbrauch;
+      return messwerte.hausverbrauch;
     case "batterySoC":
-      return m.batterySoC;
+      return messwerte.batterySoC;
     case "tankUp":
-      return m.tankUp;
+      return messwerte.tankUp;
     case "tankDown":
-      return m.tankDown;
+      return messwerte.tankDown;
     case "spotpreis":
-      return m.spotpreis;
+      return messwerte.spotpreis;
     case "bezugspreisBrutto":
-      return m.bezugspreisBrutto;
+      return messwerte.bezugspreisBrutto;
     case "drosselVorteilCt":
-      return m.drosselVorteilCt;
+      return messwerte.drosselVorteilCt;
     case "wasserverbrauch":
-      return m.wasserverbrauch;
+      return messwerte.wasserverbrauch;
     case "waermepreisWp":
-      return m.waermepreisWp ?? null;
+      return messwerte.waermepreisWp ?? null;
     case "waermepreisBrennstoff":
-      return m.waermepreisBrennstoff ?? null;
+      return messwerte.waermepreisBrennstoff ?? null;
     case "wpVorteilCt":
-      return m.wpVorteilCt ?? null;
+      return messwerte.wpVorteilCt ?? null;
     case "sourcePower":
-      return sourceId ? (m.sourcePower[sourceId] ?? 0) : null;
+      return sourceId ? (messwerte.sourcePower[sourceId] ?? 0) : null;
     default:
       return null;
   }
 }
 
 // Wertet eine Bedingung inkl. forMinutes aus und aktualisiert den Zeitmerker.
-function evalConditionTimed(rt: RuleRuntime, c: RuleCondition, m: RuleMetrics, now: Date): boolean {
+function evalConditionTimed(
+  laufzeit: RuleRuntime,
+  bedingung: RuleCondition,
+  messwerte: RuleMetrics,
+  now: Date,
+): boolean {
   // Timer-Bedingung: erfüllt, wenn seit dem Einschalten der Regel mindestens
   // forMinutes vergangen sind. Ist die Regel (noch) nicht aktiv, gibt es keinen
   // laufenden Timer -> nicht erfüllt.
-  if (c.kind === "timerElapsed") {
-    if (!rt.onSnapshot) return false;
-    const mins = c.forMinutes ?? 0;
+  if (bedingung.kind === "timerElapsed") {
+    if (!laufzeit.onSnapshot) return false;
+    const mins = bedingung.forMinutes ?? 0;
     if (mins <= 0) return true;
-    return now.getTime() - rt.onSnapshot.ts >= mins * 60_000;
+    return now.getTime() - laufzeit.onSnapshot.ts >= mins * 60_000;
   }
 
   // sourceUnreachable prüft die Dauer bereits selbst (über unreachableMinutes);
   // forMinutes ist dort die Schwelle, KEINE zusätzliche Entprellung. Daher direkt
   // das Instant-Ergebnis verwenden, ohne condSince-Zeitlogik.
-  if (c.kind === "sourceUnreachable") {
-    return evalConditionInstant(c, m, now);
+  if (bedingung.kind === "sourceUnreachable") {
+    return evalConditionInstant(bedingung, messwerte, now);
   }
-  const instant = evalConditionInstant(c, m, now);
-  if (!c.forMinutes || c.forMinutes <= 0) return instant;
+  const instant = evalConditionInstant(bedingung, messwerte, now);
+  if (!bedingung.forMinutes || bedingung.forMinutes <= 0) return instant;
   const nowMs = now.getTime();
   if (!instant) {
-    delete rt.condSince[c.id];
+    delete laufzeit.condSince[bedingung.id];
     return false;
   }
-  if (rt.condSince[c.id] == null) rt.condSince[c.id] = nowMs;
-  return nowMs - rt.condSince[c.id] >= c.forMinutes * 60_000;
+  if (laufzeit.condSince[bedingung.id] == null) laufzeit.condSince[bedingung.id] = nowMs;
+  return nowMs - laufzeit.condSince[bedingung.id] >= bedingung.forMinutes * 60_000;
 }
 
 // Alle Bedingungen einer Gruppe inkl. aller Untergruppen flach sammeln (für
@@ -1081,15 +1095,15 @@ function alleBedingungen(group: RuleConditionGroup): RuleCondition[] {
 }
 
 function evalGroup(
-  rt: RuleRuntime,
+  laufzeit: RuleRuntime,
   group: RuleConditionGroup,
-  m: RuleMetrics,
+  messwerte: RuleMetrics,
   now: Date,
   statusOut: Record<string, boolean>,
 ): boolean {
   // Einfache Bedingungen dieser Ebene auswerten.
   const results = group.conditions.map((c) => {
-    const r = evalConditionTimed(rt, c, m, now);
+    const r = evalConditionTimed(laufzeit, c, messwerte, now);
     statusOut[c.id] = r;
     return r;
   });
@@ -1097,7 +1111,7 @@ function evalGroup(
   // Untergruppen rekursiv auswerten und als weitere Ergebnisse einbeziehen – so
   // sind verschachtelte Ausdrücke wie "(a ODER b) UND c" möglich.
   for (const sub of group.groups ?? []) {
-    results.push(evalGroup(rt, sub, m, now, statusOut));
+    results.push(evalGroup(laufzeit, sub, messwerte, now, statusOut));
   }
   if (results.length === 0) return false;
   return group.logic === "or" ? results.some(Boolean) : results.every(Boolean);
@@ -1108,14 +1122,14 @@ function evalGroup(
 // (für den Ergebnistext).
 export async function evaluateRules(
   rules: AutomationRule[],
-  m: RuleMetrics,
+  messwerte: RuleMetrics,
   sources: SourceConfig[],
   getSourceEnergyDay: (id: string) => number,
 ): Promise<void> {
   // Provider für manuelles Start/Stop stets mit den aktuellen Werten versorgen.
   getSourceEnergyDayCb = getSourceEnergyDay;
   manualSourcesProvider = () => sources;
-  manualMetricsProvider = () => m;
+  manualMetricsProvider = () => messwerte;
   restoreActiveState();
   const now = new Date();
 
@@ -1131,7 +1145,7 @@ export async function evaluateRules(
     }
 
     if (!runtime[rule.id]) runtime[rule.id] = { active: false, condSince: {} };
-    const rt = runtime[rule.id];
+    const laufzeit = runtime[rule.id];
     const status: Record<string, boolean> = {};
 
     // Aktions-Zustände (grüner Punkt in der UI) für prüfbare Aktionen berechnen –
@@ -1141,8 +1155,8 @@ export async function evaluateRules(
 
     if (!rule.enabled) {
       // Nicht scharf: Status trotzdem berechnen (zur Anzeige), aber nicht schalten.
-      evalGroup(rt, rule.onWhen, m, now, status);
-      evalGroup(rt, rule.offWhen, m, now, status);
+      evalGroup(laufzeit, rule.onWhen, messwerte, now, status);
+      evalGroup(laufzeit, rule.offWhen, messwerte, now, status);
       condStatus[rule.id] = status;
       // Den Tageswechsel als gesehen merken, sonst feuert die Regel sofort beim Scharfschalten.
       for (const c of alleBedingungen(rule.onWhen)) {
@@ -1153,21 +1167,21 @@ export async function evaluateRules(
       // erreicht ist. Ein bestehender laufend-Zustand wird hier beendet. AUSNAHME:
       // Wurde die Regel ausdrücklich MANUELL gestartet, bleibt sie laufend (nur
       // manuelles Aktivieren einer nicht scharfen Regel ist zulässig).
-      if (rt.active && !rt.startedManually) {
-        rt.active = false;
-        rt.onSnapshot = undefined;
-        rt.watchedSwitches = undefined;
+      if (laufzeit.active && !laufzeit.startedManually) {
+        laufzeit.active = false;
+        laufzeit.onSnapshot = undefined;
+        laufzeit.watchedSwitches = undefined;
         persistActiveState();
       }
 
       continue;
     }
 
-    const onOk = evalGroup(rt, rule.onWhen, m, now, status);
-    const offOk = evalGroup(rt, rule.offWhen, m, now, status);
+    const onOk = evalGroup(laufzeit, rule.onWhen, messwerte, now, status);
+    const offOk = evalGroup(laufzeit, rule.offWhen, messwerte, now, status);
     condStatus[rule.id] = status;
     const nichtGleichWieder = () => {
-      if (isConditionlessSwitchRule(rule) || giltGerade(rule.onWhen, m, now)) sperre(rule, "wartetAufNeu");
+      if (isConditionlessSwitchRule(rule) || giltGerade(rule.onWhen, messwerte, now)) sperre(rule, "wartetAufNeu");
     };
 
     // Flankenerkennung für Regeln ohne Ausschaltbedingung mit Entprellung: Die
@@ -1175,14 +1189,14 @@ export async function evaluateRules(
     // REARM_PAUSE_MS durchgehend NICHT erfüllt war. Ein kurzzeitiges Flackern der
     // Bedingung (z.B. ein fehlender Messwert für ein, zwei Ticks) setzt die Sperre
     // dadurch NICHT zurück und verhindert das sofortige erneute Mehrfach-Auslösen.
-    if ((rt.firedOnce || rt.wartetAufNeu) && rt.sperreFuer !== fassung(rule)) gibFrei(rt);
-    if (rt.firedOnce || (rt.wartetAufNeu && !isConditionlessSwitchRule(rule))) {
-      if (giltGerade(rule.onWhen, m, now)) {
-        rt.notOkSince = undefined; // Bedingung wieder erfüllt -> Pausen-Timer verwerfen
+    if ((laufzeit.firedOnce || laufzeit.wartetAufNeu) && laufzeit.sperreFuer !== fassung(rule)) gibFrei(laufzeit);
+    if (laufzeit.firedOnce || (laufzeit.wartetAufNeu && !isConditionlessSwitchRule(rule))) {
+      if (giltGerade(rule.onWhen, messwerte, now)) {
+        laufzeit.notOkSince = undefined; // Bedingung wieder erfüllt -> Pausen-Timer verwerfen
       } else {
-        if (rt.notOkSince == null) rt.notOkSince = now.getTime();
-        if (now.getTime() - rt.notOkSince >= REARM_PAUSE_MS) {
-          gibFrei(rt); // lange genug nicht erfüllt -> erneut scharf
+        if (laufzeit.notOkSince == null) laufzeit.notOkSince = now.getTime();
+        if (now.getTime() - laufzeit.notOkSince >= REARM_PAUSE_MS) {
+          gibFrei(laufzeit); // lange genug nicht erfüllt -> erneut scharf
         }
       }
     }
@@ -1193,9 +1207,9 @@ export async function evaluateRules(
     // Ausschalt-Aktionen, da es definitionsgemäß keine gibt). Ausgenommen:
     // bedingungslose Schalt-Regeln, die absichtlich laufend bleiben, solange ihr
     // Aktor eingeschaltet ist – sie werden im eigenen Block unten behandelt.
-    if (rt.active && alleBedingungen(rule.offWhen).length === 0 && !isConditionlessSwitchRule(rule)) {
-      rt.active = false;
-      rt.onSnapshot = undefined;
+    if (laufzeit.active && alleBedingungen(rule.offWhen).length === 0 && !isConditionlessSwitchRule(rule)) {
+      laufzeit.active = false;
+      laufzeit.onSnapshot = undefined;
       persistActiveState();
     }
 
@@ -1212,7 +1226,7 @@ export async function evaluateRules(
           if (c.kind === "dailyTrigger") db.setNamedMarker(`dailyTrigger:${c.id}`, todayStr(now));
           if (c.kind === "dailyAtTime") db.setNamedMarker(`dailyAt:${c.id}`, todayStr(now));
         }
-        await runAction(rule, true, sources, m);
+        await runAction(rule, true, sources, messwerte);
         db.addRuleLog(rule.id, rule.name, "on", "Tägliche Auslösung");
       }
 
@@ -1227,12 +1241,12 @@ export async function evaluateRules(
     // als laufend markiert und kann über die Kachel gestoppt werden.
     if (isConditionlessSwitchRule(rule)) {
       const atTarget = await allActionsAtTarget(rule, sources);
-      if (rt.wartetAufNeu && atTarget === false) gibFrei(rt);
-      if (!rt.active && atTarget === true && !rt.wartetAufNeu) {
+      if (laufzeit.wartetAufNeu && atTarget === false) gibFrei(laufzeit);
+      if (!laufzeit.active && atTarget === true && !laufzeit.wartetAufNeu) {
         // Gesamter Zielzustand erreicht -> Regel als laufend führen.
-        rt.active = true;
-        rt.onSnapshot = { ts: Date.now(), tankUp: null, tankDown: null, sourceEnergyDay: 0 };
-        rt.watchedSwitches = await captureWatchedSwitches(rule, sources);
+        laufzeit.active = true;
+        laufzeit.onSnapshot = { ts: Date.now(), tankUp: null, tankDown: null, sourceEnergyDay: 0 };
+        laufzeit.watchedSwitches = await captureWatchedSwitches(rule, sources);
         db.addRuleLog(rule.id, rule.name, "on", "Zielzustand vollständig erreicht – Regel gilt als laufend");
         persistActiveState();
         if (rule.notifyOnActivate) {
@@ -1246,13 +1260,13 @@ export async function evaluateRules(
             rule.id,
           );
         }
-      } else if (rt.active && atTarget === false) {
+      } else if (laufzeit.active && atTarget === false) {
         // Mindestens eine Aktion ist nicht mehr im Ziel (z. B. Aktor extern
         // ausgeschaltet oder Ausfaden beendet) -> Regel gilt nicht mehr als
         // laufend. Still beenden, ohne die Ausschalt-Aktionen erneut auszuführen.
-        rt.active = false;
-        rt.onSnapshot = undefined;
-        rt.watchedSwitches = undefined;
+        laufzeit.active = false;
+        laufzeit.onSnapshot = undefined;
+        laufzeit.watchedSwitches = undefined;
         db.addRuleLog(
           rule.id,
           rule.name,
@@ -1273,7 +1287,7 @@ export async function evaluateRules(
       if (alleBedingungen(rule.offWhen).length === 0) continue;
     }
 
-    if (!rt.active && onOk && !rt.wartetAufNeu) {
+    if (!laufzeit.active && onOk && !laufzeit.wartetAufNeu) {
       // Einschalten (Automatik)
       const hasOffConditions = alleBedingungen(rule.offWhen).length > 0;
       if (!hasOffConditions) {
@@ -1282,9 +1296,9 @@ export async function evaluateRules(
         // ausgeführt, keine Ausschalt-Aktionen. Die Regel gilt danach nicht als
         // laufend, kann aber erneut auslösen, sobald die Einschaltbedingung nach
         // einem Nicht-Erfüllt-Zwischenzustand wieder zutrifft.
-        if (!rt.firedOnce) {
+        if (!laufzeit.firedOnce) {
           sperre(rule, "firedOnce"); // vor der Ausführung: Während sie läuft, wird weiter ausgewertet
-          await runAction(rule, true, sources, m);
+          await runAction(rule, true, sources, messwerte);
           db.addRuleLog(
             rule.id,
             rule.name,
@@ -1305,15 +1319,15 @@ export async function evaluateRules(
           }
         }
       } else {
-        await activateRule(rule, sources, m, now, "Einschaltbedingung erfüllt");
+        await activateRule(rule, sources, messwerte, now, "Einschaltbedingung erfüllt");
       }
-    } else if (rt.active && (await externalOverrideDetected(rt, sources))) {
+    } else if (laufzeit.active && (await externalOverrideDetected(laufzeit, sources))) {
       // Ein geschalteter Aktor wurde extern verändert (z. B. manuell über die
       // Hersteller-App zurückgeschaltet). Die Regel wird beendet – ohne die
       // Ausschalt-Aktionen erneut auszuführen, da der Aktor bereits im
       // abweichenden Zustand ist. Vermerk im Protokoll.
-      rt.active = false;
-      const result = buildResult(rt, m, getSourceEnergyDay);
+      laufzeit.active = false;
+      const result = buildResult(laufzeit, messwerte, getSourceEnergyDay);
       db.addRuleLog(
         rule.id,
         rule.name,
@@ -1321,8 +1335,8 @@ export async function evaluateRules(
         `${result} (extern beendet: geschalteter Ausgang wurde von außen zurückgeschaltet)`,
       );
 
-      rt.onSnapshot = undefined;
-      rt.watchedSwitches = undefined;
+      laufzeit.onSnapshot = undefined;
+      laufzeit.watchedSwitches = undefined;
       persistActiveState();
       nichtGleichWieder();
       if (rule.notifyOnActivate) {
@@ -1336,25 +1350,25 @@ export async function evaluateRules(
           rule.id,
         );
       }
-    } else if (rt.active && offOk) {
+    } else if (laufzeit.active && offOk) {
       // Ausschalten + Ergebnistext
-      const result = buildResult(rt, m, getSourceEnergyDay);
+      const result = buildResult(laufzeit, messwerte, getSourceEnergyDay);
       if (alleBedingungen(rule.offWhen).some((c) => c.kind === "timerElapsed" && status[c.id])) nichtGleichWieder();
-      await deactivateRule(rule, sources, m, result);
+      await deactivateRule(rule, sources, messwerte, result);
     } else if (
-      rt.active &&
+      laufzeit.active &&
       typeof rule.autoOffAfterMin === "number" &&
       rule.autoOffAfterMin > 0 &&
-      rt.onSnapshot &&
-      now.getTime() - rt.onSnapshot.ts >= rule.autoOffAfterMin * 60_000
+      laufzeit.onSnapshot &&
+      now.getTime() - laufzeit.onSnapshot.ts >= rule.autoOffAfterMin * 60_000
     ) {
       // Zeitgesteuertes automatisches Ausschalten (unabhängig von offWhen).
-      rt.active = false;
+      laufzeit.active = false;
       nichtGleichWieder();
-      const result = buildResult(rt, m, getSourceEnergyDay);
+      const result = buildResult(laufzeit, messwerte, getSourceEnergyDay);
       await runAction(rule, false, sources);
       db.addRuleLog(rule.id, rule.name, "off", `${result} (Zeitablauf nach ${rule.autoOffAfterMin} min)`);
-      rt.onSnapshot = undefined;
+      laufzeit.onSnapshot = undefined;
       persistActiveState();
     }
   }
@@ -1362,26 +1376,30 @@ export async function evaluateRules(
   if (db.getLastDailyTrigger() !== todayStr(now)) db.setLastDailyTrigger(todayStr(now));
 }
 
-function buildResult(rt: RuleRuntime, m: RuleMetrics, getSourceEnergyDay: (id: string) => number): string {
-  if (!rt.onSnapshot) return "Ausschaltbedingung erfüllt";
-  const dtMin = Math.round((Date.now() - rt.onSnapshot.ts) / 60_000);
+function buildResult(
+  laufzeit: RuleRuntime,
+  messwerte: RuleMetrics,
+  getSourceEnergyDay: (id: string) => number,
+): string {
+  if (!laufzeit.onSnapshot) return "Ausschaltbedingung erfüllt";
+  const dtMin = Math.round((Date.now() - laufzeit.onSnapshot.ts) / 60_000);
   // Ohne geschaltetes Zielgerät (z. B. reine Push-Regeln) ergeben kWh-Aufnahme
   // und Speichertemperaturen keinen Sinn – dann nur die Aktivdauer melden.
-  if (!rt.onSnapshot.targetId) {
+  if (!laufzeit.onSnapshot.targetId) {
     return `aktiv ${dtMin} min`;
   }
   const parts: string[] = [`aktiv ${dtMin} min`];
-  const now = getSourceEnergyDay(rt.onSnapshot.targetId);
-  const kwh = Math.max(0, now - rt.onSnapshot.sourceEnergyDay);
+  const now = getSourceEnergyDay(laufzeit.onSnapshot.targetId);
+  const kwh = Math.max(0, now - laufzeit.onSnapshot.sourceEnergyDay);
   parts.push(`${kwh.toFixed(2)} kWh aufgenommen`);
   // Speichertemperaturen nur, wenn überhaupt ein Warmwasserspeicher Werte liefert.
-  const g = (x: number | null) => (x == null ? "–" : x.toFixed(0));
-  const v = rt.onSnapshot;
-  if (m.tankUp != null || m.tankDown != null) {
+  const gerundet = (x: number | null) => (x == null ? "–" : x.toFixed(0));
+  const vorher = laufzeit.onSnapshot;
+  if (messwerte.tankUp != null || messwerte.tankDown != null) {
     parts.push(
-      m.tankDown == null
-        ? `Speicher ${g(v.tankUp)} → ${g(m.tankUp)} °C`
-        : `Speicher ${g(v.tankDown)}/${g(v.tankUp)} → ${g(m.tankDown)}/${g(m.tankUp)} °C (unten/oben)`,
+      messwerte.tankDown == null
+        ? `Speicher ${gerundet(vorher.tankUp)} → ${gerundet(messwerte.tankUp)} °C`
+        : `Speicher ${gerundet(vorher.tankDown)}/${gerundet(vorher.tankUp)} → ${gerundet(messwerte.tankDown)}/${gerundet(messwerte.tankUp)} °C (unten/oben)`,
     );
   }
 
@@ -1396,7 +1414,12 @@ export async function runAccessAction(action: RuleAction, sources: SourceConfig[
   await runSingleAction(pseudo, action, true, sources, undefined, triggerId);
 }
 
-async function runAction(rule: AutomationRule, on: boolean, sources: SourceConfig[], m?: RuleMetrics): Promise<void> {
+async function runAction(
+  rule: AutomationRule,
+  on: boolean,
+  sources: SourceConfig[],
+  messwerte?: RuleMetrics,
+): Promise<void> {
   // Beim Einschalten die onActions ausführen, beim Ausschalten die offActions.
   // Es wird ausschließlich ausgeführt, was explizit hinterlegt ist – kein
   // implizites Zurückschalten von Ausgängen oder Umschalten des Speichers.
@@ -1410,7 +1433,7 @@ async function runAction(rule: AutomationRule, on: boolean, sources: SourceConfi
       continue;
     }
 
-    await runSingleAction(rule, action, on, sources, m);
+    await runSingleAction(rule, action, on, sources, messwerte);
   }
 }
 
@@ -1439,10 +1462,10 @@ const FEHLT = "Das Gerät ist nicht mehr als Quelle eingerichtet";
 function aktionNachricht(
   action: RuleAction,
   rule: AutomationRule,
-  m: RuleMetrics | undefined,
+  messwerte: RuleMetrics | undefined,
   triggerIdOverride: string | undefined,
 ) {
-  const text = interpolateMessage(action.message ?? `Regel „${rule.name}" ausgelöst.`, m);
+  const text = interpolateMessage(action.message ?? `Regel „${rule.name}" ausgelöst.`, messwerte);
   if (triggerIdOverride) {
     // Push aus einem anderen Kontext (z. B. Zugangskontrolle): eigenes
     // Kanal-Routing per triggerId, unabhängig vom Regel-Benachrichtigungs-
@@ -1473,15 +1496,17 @@ async function aktionLeuchte(sources: SourceConfig[], action: RuleAction, on: bo
   const src = sources.find((s) => s.id === action.hueSourceId && hatLeuchten(s));
   if (src) {
     const toOn = action.hueSwitchTo ? action.hueSwitchTo === "on" : on;
-    const r = await schalteLeuchte(src, action.hueServiceId!, toOn, action.hueBrightness);
+    const antwort = await schalteLeuchte(src, action.hueServiceId!, toOn, action.hueBrightness);
     db.addRuleLog(
       rule.id,
       rule.name,
       toOn ? "on" : "off",
-      r.ok ? `Leuchte ${toOn ? "ein" : "aus"}geschaltet` : `Schalten der Leuchte fehlgeschlagen: ${r.error ?? "?"}`,
+      antwort.ok
+        ? `Leuchte ${toOn ? "ein" : "aus"}geschaltet`
+        : `Schalten der Leuchte fehlgeschlagen: ${antwort.error ?? "?"}`,
     );
 
-    melde(rule, `hue:${action.hueServiceId}`, r.ok, "Eine Leuchte", r.error);
+    melde(rule, `hue:${action.hueServiceId}`, antwort.ok, "Eine Leuchte", antwort.error);
   } else {
     melde(rule, `hue:${action.hueServiceId}`, false, "Eine Leuchte", FEHLT);
   }
@@ -1521,24 +1546,24 @@ async function aktionZentrale(sources: SourceConfig[], action: RuleAction, on: b
       logText = `Gerät ${toOn ? "ein" : "aus"}geschaltet`;
     }
 
-    const r = await schalteHub(cfg, action.ccuIseId!, wert);
+    const antwort = await schalteHub(cfg, action.ccuIseId!, wert);
     db.addRuleLog(
       rule.id,
       rule.name,
       wert === true || (typeof wert === "number" && wert > 0) ? "on" : "off",
-      r.ok ? logText : `Schalten fehlgeschlagen: ${r.error ?? "?"}`,
+      antwort.ok ? logText : `Schalten fehlgeschlagen: ${antwort.error ?? "?"}`,
     );
 
     melde(
       rule,
       `ccu:${action.ccuIseId}`,
-      r.ok,
+      antwort.ok,
       action.ccuAktion === "shutter"
         ? "Ein Rollladen"
         : action.ccuAktion === "lock"
           ? "Das Türschloss"
           : "Ein Gerät im Haus",
-      r.error,
+      antwort.error,
     );
   } else {
     melde(rule, `ccu:${action.ccuIseId}`, false, "Ein Gerät im Haus", FEHLT);
@@ -1549,7 +1574,7 @@ async function aktionZentrale(sources: SourceConfig[], action: RuleAction, on: b
 async function aktionAlarmanlage(sources: SourceConfig[], action: RuleAction, rule: AutomationRule) {
   const src = sources.find((s) => s.id === action.alarmSourceId && s.role === "ccuHub");
   if (src) {
-    const r = await setAlarmModus(
+    const antwort = await setAlarmModus(
       {
         hubTyp: src.hubTyp,
         host: src.ccuHost ?? "",
@@ -1564,10 +1589,10 @@ async function aktionAlarmanlage(sources: SourceConfig[], action: RuleAction, ru
       rule.id,
       rule.name,
       action.alarmModus === "unscharf" ? "off" : "on",
-      r.ok ? `Alarm-Modus: ${action.alarmModus}` : `Alarm-Schalten fehlgeschlagen: ${r.error ?? "?"}`,
+      antwort.ok ? `Alarm-Modus: ${action.alarmModus}` : `Alarm-Schalten fehlgeschlagen: ${antwort.error ?? "?"}`,
     );
 
-    melde(rule, "alarm", r.ok, "Die Alarmanlage", r.error);
+    melde(rule, "alarm", antwort.ok, "Die Alarmanlage", antwort.error);
   } else {
     melde(rule, "alarm", false, "Die Alarmanlage", FEHLT);
   }
@@ -1584,18 +1609,18 @@ function aktionKlima(sources: SourceConfig[], action: RuleAction, on: boolean, r
       topic: src.geraeteMqttTopic ?? "mitsubishi2mqtt",
     };
 
-    let r: { ok: boolean; error?: string };
+    let antwort: { ok: boolean; error?: string };
     let logText: string;
     if (action.klimaAktion === "temp" && action.klimaTemp != null) {
-      r = acSetTemp(cfg, action.klimaTemp);
+      antwort = acSetTemp(cfg, action.klimaTemp);
       logText = `Klima Zieltemperatur ${action.klimaTemp}°C`;
     } else if (action.klimaAktion === "mode" && action.klimaMode) {
-      r = acSetMode(cfg, action.klimaMode);
+      antwort = acSetMode(cfg, action.klimaMode);
       logText = `Klima Modus ${action.klimaMode}`;
     } else {
       const toOn = action.klimaPower != null ? action.klimaPower : on;
       const cur = getAcState(src.id);
-      r = acSetPower(cfg, toOn, cur?.mode);
+      antwort = acSetPower(cfg, toOn, cur?.mode);
       logText = `Klima ${toOn ? "ein" : "aus"}geschaltet`;
     }
 
@@ -1603,10 +1628,10 @@ function aktionKlima(sources: SourceConfig[], action: RuleAction, on: boolean, r
       rule.id,
       rule.name,
       logText.includes("aus") ? "off" : "on",
-      r.ok ? logText : `Klima-Schalten fehlgeschlagen: ${r.error ?? "?"}`,
+      antwort.ok ? logText : `Klima-Schalten fehlgeschlagen: ${antwort.error ?? "?"}`,
     );
 
-    melde(rule, `klima:${src.id}`, r.ok, src.label, r.error);
+    melde(rule, `klima:${src.id}`, antwort.ok, src.label, antwort.error);
   } else {
     melde(rule, `klima:${action.klimaSourceId}`, false, "Die Klimaanlage", FEHLT);
   }
@@ -1623,14 +1648,14 @@ function aktionLueftung(sources: SourceConfig[], action: RuleAction, on: boolean
       topic: src.geraeteMqttTopic ?? "vallox",
     };
 
-    let r: { ok: boolean; error?: string };
+    let antwort: { ok: boolean; error?: string };
     let logText: string;
     if (action.valloxAktion === "speed" && action.valloxSpeed != null) {
-      r = valloxSetSpeed(cfg, action.valloxSpeed);
+      antwort = valloxSetSpeed(cfg, action.valloxSpeed);
       logText = `Lüftung Stufe ${action.valloxSpeed}`;
     } else {
       const toOn = action.valloxPower != null ? action.valloxPower : on;
-      r = valloxSetPower(cfg, toOn);
+      antwort = valloxSetPower(cfg, toOn);
       logText = `Lüftung ${toOn ? "ein" : "aus"}geschaltet`;
     }
 
@@ -1638,10 +1663,10 @@ function aktionLueftung(sources: SourceConfig[], action: RuleAction, on: boolean
       rule.id,
       rule.name,
       logText.includes("aus") ? "off" : "on",
-      r.ok ? logText : `Lüftung-Schalten fehlgeschlagen: ${r.error ?? "?"}`,
+      antwort.ok ? logText : `Lüftung-Schalten fehlgeschlagen: ${antwort.error ?? "?"}`,
     );
 
-    melde(rule, `vallox:${src.id}`, r.ok, src.label, r.error);
+    melde(rule, `vallox:${src.id}`, antwort.ok, src.label, antwort.error);
   } else {
     melde(rule, `vallox:${action.valloxSourceId}`, false, "Die Lüftung", FEHLT);
   }
@@ -1649,23 +1674,23 @@ function aktionLueftung(sources: SourceConfig[], action: RuleAction, on: boolean
 
 // Aktion einer Regel: Reinigung starten oder Saugroboter zur Station schicken.
 async function aktionSauger(action: RuleAction, rule: AutomationRule) {
-  const a = ladeConfig().auftraege.find((x) => x.id === action.saugerAuftrag);
+  const auftrag = ladeConfig().auftraege.find((x) => x.id === action.saugerAuftrag);
   const heim = action.saugerAktion === "basis";
-  const l = heim
+  const antworten = heim
     ? await Promise.all(
         alleSauger()
           .filter((s) => s.lage === "reinigt" || s.lage === "pausiert")
           .map((s) => befehl(s.id, "basis")),
       )
-    : a
-      ? await reinige(a, a.name, true)
+    : auftrag
+      ? await reinige(auftrag, auftrag.name, true)
       : [{ ok: false, text: "Den Reinigungsauftrag gibt es nicht mehr." }];
 
-  const f = l.filter((x) => !x.ok);
-  const was = heim ? "Saugroboter zur Station" : `Reinigung „${a?.name ?? "?"}“`;
-  const grund = f.map((x) => `${x.roboter ? `${x.roboter}: ` : ""}${x.text}`).join(" ");
-  db.addRuleLog(rule.id, rule.name, "on", f.length ? `${was} fehlgeschlagen: ${grund}` : was);
-  melde(rule, `sauger:${heim ? "basis" : action.saugerAuftrag}`, !f.length, was, grund);
+  const gescheiterte = antworten.filter((x) => !x.ok);
+  const was = heim ? "Saugroboter zur Station" : `Reinigung „${auftrag?.name ?? "?"}“`;
+  const grund = gescheiterte.map((x) => `${x.roboter ? `${x.roboter}: ` : ""}${x.text}`).join(" ");
+  db.addRuleLog(rule.id, rule.name, "on", gescheiterte.length ? `${was} fehlgeschlagen: ${grund}` : was);
+  melde(rule, `sauger:${heim ? "basis" : action.saugerAuftrag}`, !gescheiterte.length, was, grund);
 }
 
 // Aktion einer Regel: Lademodus oder Ladelimit der Wallbox setzen.
@@ -1673,19 +1698,24 @@ async function aktionWallbox(sources: SourceConfig[], action: RuleAction, rule: 
   const src = sources.find((s) => s.id === action.evccSourceId && s.role === "evcc");
   if (src) {
     const cfg = { host: src.evccHost ?? "", loadpoint: src.evccLoadpoint };
-    let r: { ok: boolean; error?: string };
+    let antwort: { ok: boolean; error?: string };
     let logText: string;
     if (action.evccAktion === "limitsoc" && action.evccLimitSoc != null) {
-      r = await evccSetLimitSoc(cfg, action.evccLimitSoc);
+      antwort = await evccSetLimitSoc(cfg, action.evccLimitSoc);
       logText = `E-Auto Ladelimit ${action.evccLimitSoc}%`;
     } else {
       const mode = action.evccMode ?? "pv";
-      r = await evccSetMode(cfg, mode);
+      antwort = await evccSetMode(cfg, mode);
       logText = `E-Auto Lademodus ${mode}`;
     }
 
-    db.addRuleLog(rule.id, rule.name, "on", r.ok ? logText : `E-Auto-Steuern fehlgeschlagen: ${r.error ?? "?"}`);
-    melde(rule, `evcc:${src.id}`, r.ok, src.label, r.error);
+    db.addRuleLog(
+      rule.id,
+      rule.name,
+      "on",
+      antwort.ok ? logText : `E-Auto-Steuern fehlgeschlagen: ${antwort.error ?? "?"}`,
+    );
+    melde(rule, `evcc:${src.id}`, antwort.ok, src.label, antwort.error);
   } else {
     melde(rule, `evcc:${action.evccSourceId}`, false, "Die Wallbox", FEHLT);
   }
@@ -1716,11 +1746,11 @@ async function aktionWaermepumpe(action: RuleAction, rule: AutomationRule) {
 async function aktionWarmwasser(on: boolean, action: RuleAction, rule: AutomationRule) {
   if (on) {
     const temp = action.wwBoostTemp ?? 44;
-    const r = await wwBoostProvider(temp);
+    const erfolgreich = await wwBoostProvider(temp);
     melde(
       rule,
       "wwboost",
-      r,
+      erfolgreich,
       "Die Warmwasserbereitung",
       "Befehl nicht angenommen. HeishaMon erreichbar und Steuerung freigeschaltet?",
     );
@@ -1729,7 +1759,7 @@ async function aktionWarmwasser(on: boolean, action: RuleAction, rule: Automatio
       rule.id,
       rule.name,
       "wwboost",
-      r
+      erfolgreich
         ? `Warmwasser-Boost auf ${temp}°C gestartet (zurück in vorherigen Modus nach Erreichen)`
         : "Warmwasser-Boost nicht moeglich (Steuerung freigeschaltet?)",
     );
@@ -1817,7 +1847,7 @@ async function aktionRegel(action: RuleAction, rule: AutomationRule) {
 async function aktionSchalten(
   sources: SourceConfig[],
   action: RuleAction,
-  m: RuleMetrics | undefined,
+  messwerte: RuleMetrics | undefined,
   on: boolean,
   rule: AutomationRule,
 ) {
@@ -1830,7 +1860,7 @@ async function aktionSchalten(
       // Umschalten: aktuellen Zustand ermitteln und umkehren. Ist der Zustand
       // nicht direkt lesbar, über die Momentanleistung schätzen (an, wenn > 5 W).
       const state = await getSwitchState(src, channel);
-      const current = state != null ? state : Math.abs(m?.sourcePower?.[src.id] ?? 0) > 5;
+      const current = state != null ? state : Math.abs(messwerte?.sourcePower?.[src.id] ?? 0) > 5;
       toOn = !current;
     } else {
       // Explizit über switchTo, sonst nach Regel-Phase.
@@ -1899,7 +1929,7 @@ async function runSingleAction(
   action: RuleAction,
   on: boolean,
   sources: SourceConfig[],
-  m?: RuleMetrics,
+  messwerte?: RuleMetrics,
   triggerIdOverride?: string,
 ): Promise<void> {
   if (!action) return;
@@ -1910,9 +1940,9 @@ async function runSingleAction(
   }
 
   if (action.type === "notify") {
-    return aktionNachricht(action, rule, m, triggerIdOverride);
+    return aktionNachricht(action, rule, messwerte, triggerIdOverride);
   } else if (action.type === "switch" && action.targetSourceId) {
-    return aktionSchalten(sources, action, m, on, rule);
+    return aktionSchalten(sources, action, messwerte, on, rule);
   } else if (action.type === "hue" && action.hueSourceId && action.hueServiceId) {
     // Hue-Leuchte über die Bridge schalten. Richtung explizit über hueSwitchTo,
     // sonst nach Regel-Phase (on = Einschalt-Aktion).
@@ -1989,23 +2019,23 @@ export const PUSH_VARIABLES: Array<{ key: string; beschreibung: string }> = [
 
 // Ersetzt Platzhalter im Nachrichtentext durch aktuelle Werte (siehe
 // PUSH_VARIABLES für die vollständige Liste).
-function interpolateMessage(msg: string, m?: RuleMetrics): string {
+function interpolateMessage(msg: string, messwerte?: RuleMetrics): string {
   if (!msg.includes("{")) return msg;
-  const d = new Date();
-  const datum = d.toLocaleDateString("de-DE");
+  const jetzt = new Date();
+  const datum = jetzt.toLocaleDateString("de-DE");
   const fmt = (n: number, dec = 2) =>
     n.toLocaleString("de-DE", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
   const map: Record<string, string> = {
     datum,
-    verbrauch: m ? `${fmt(m.tagVerbrauchKwh)} kWh` : "–",
-    einspeisung: m ? `${fmt(m.tagEinspeisungKwh)} kWh` : "–",
-    kosten: m ? `${fmt(m.tagKostenEuro)} €` : "–",
-    pv: m ? `${fmt(m.pvPower / 1000)} kW` : "–",
-    soc: m?.batterySoC != null ? `${fmt(m.batterySoC, 0)} %` : "–",
-    netzbezug: m ? `${fmt(Math.max(0, m.gridPower) / 1000)} kW` : "–",
-    spotpreis: m && m.spotpreis != null ? `${fmt(m.spotpreis)} ct/kWh` : "–",
-    endpreis: m && m.bezugspreisBrutto != null ? `${fmt(m.bezugspreisBrutto)} ct/kWh` : "–",
+    verbrauch: messwerte ? `${fmt(messwerte.tagVerbrauchKwh)} kWh` : "–",
+    einspeisung: messwerte ? `${fmt(messwerte.tagEinspeisungKwh)} kWh` : "–",
+    kosten: messwerte ? `${fmt(messwerte.tagKostenEuro)} €` : "–",
+    pv: messwerte ? `${fmt(messwerte.pvPower / 1000)} kW` : "–",
+    soc: messwerte?.batterySoC != null ? `${fmt(messwerte.batterySoC, 0)} %` : "–",
+    netzbezug: messwerte ? `${fmt(Math.max(0, messwerte.gridPower) / 1000)} kW` : "–",
+    spotpreis: messwerte && messwerte.spotpreis != null ? `${fmt(messwerte.spotpreis)} ct/kWh` : "–",
+    endpreis: messwerte && messwerte.bezugspreisBrutto != null ? `${fmt(messwerte.bezugspreisBrutto)} ct/kWh` : "–",
   };
 
   return msg.replace(/\{(\w+)\}/g, (_, k) => (k in map ? map[k] : `{${k}}`));

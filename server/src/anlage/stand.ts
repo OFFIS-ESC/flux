@@ -11,17 +11,17 @@ let cache: { roh: string; a: Anlage | null } | null = null;
 
 // Gespeichertes Modell, auch ein unfertiges. null, wenn noch keins angelegt ist.
 export function ladeAnlage(): Anlage | null {
-  const r = db.getSettingRaw("anlage");
-  if (!r) return null;
-  if (cache?.roh !== r) {
+  const gespeichert = db.getSettingRaw("anlage");
+  if (!gespeichert) return null;
+  if (cache?.roh !== gespeichert) {
     let a: Anlage | null = null;
     try {
-      a = lesAnlage(JSON.parse(r));
+      a = lesAnlage(JSON.parse(gespeichert));
     } catch {
       /* unlesbar wie nicht vorhanden */
     }
 
-    cache = { roh: r, a };
+    cache = { roh: gespeichert, a };
   }
 
   return cache.a;
@@ -39,30 +39,30 @@ export const teilZu = (a: Anlage, quelle: string): Teil | undefined =>
 
 // Was erreicht die Wärme eines Geräts, auch über Speicher und Frischwasserstation hinweg?
 // `null`, solange das Schema dazu nichts hergibt.
-export function versorgt(a: Anlage, t: Teil): { heizung: boolean; warmwasser: boolean } | null {
+export function versorgt(anlage: Anlage, erzeuger: Teil): { heizung: boolean; warmwasser: boolean } | null {
   const gesehen = new Set<string>();
   const out = { heizung: false, warmwasser: false };
-  const l = [...t.ziele];
-  while (l.length) {
-    const z = l.pop()!;
-    if (z.zu === RAEUME) {
+  const ziele = [...erzeuger.ziele];
+  while (ziele.length) {
+    const ziel = ziele.pop()!;
+    if (ziel.zu === RAEUME) {
       out.heizung = true;
       continue;
     }
-    if (gesehen.has(z.zu)) continue;
-    gesehen.add(z.zu);
-    const s = teil(a, z.zu);
-    if (!s || s.status !== "betrieb") continue;
-    if (s.art === "heizkreis" || s.art === "raum") {
+    if (gesehen.has(ziel.zu)) continue;
+    gesehen.add(ziel.zu);
+    const zielteil = teil(anlage, ziel.zu);
+    if (!zielteil || zielteil.status !== "betrieb") continue;
+    if (zielteil.art === "heizkreis" || zielteil.art === "raum") {
       out.heizung = true;
     } else if (
-      s.art === "zapfstellen" ||
-      (s.art === "speicher" && s.werte.inhalt !== "heizung" && s.werte.inhalt !== "eis")
+      zielteil.art === "zapfstellen" ||
+      (zielteil.art === "speicher" && zielteil.werte.inhalt !== "heizung" && zielteil.werte.inhalt !== "eis")
     ) {
       out.warmwasser = true;
     }
 
-    l.push(...s.ziele);
+    ziele.push(...zielteil.ziele);
   }
 
   return out.heizung || out.warmwasser ? out : null;

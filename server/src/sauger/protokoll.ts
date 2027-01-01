@@ -176,16 +176,16 @@ const PAUSE = new Set([6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 23, 2
 
 // Grober Zustand aus Aufgabe, Zustand und Fehler. Solange eine Aufgabe offen ist, gilt auch das Waschen zwischendurch
 // als Reinigung.
-export function lageVon(w: Partial<Record<Wertname, number>>): Lage {
-  const a = w.aufgabe ?? 0;
-  const z = w.zustand ?? 2;
-  const f = fehlerText(w.fehler);
-  if (f && !f.hinweis && (z === 4 || a === 0)) return "fehler";
-  if (a > 0) return PAUSE.has(a) || z === 3 ? "pausiert" : "reinigt";
-  if (z === 5) return "rueckweg";
-  if ([8, 9, 10, 16, 19, 20, 21, 22, 28, 30, 31, 32, 33, 34, 35, 36].includes(z)) return "station";
-  if ([1, 7, 12, 25, 27, 37, 38].includes(z)) return "reinigt";
-  if (z === 3) return "pausiert";
+export function lageVon(werte: Partial<Record<Wertname, number>>): Lage {
+  const aufgabe = werte.aufgabe ?? 0;
+  const zustand = werte.zustand ?? 2;
+  const fehler = fehlerText(werte.fehler);
+  if (fehler && !fehler.hinweis && (zustand === 4 || aufgabe === 0)) return "fehler";
+  if (aufgabe > 0) return PAUSE.has(aufgabe) || zustand === 3 ? "pausiert" : "reinigt";
+  if (zustand === 5) return "rueckweg";
+  if ([8, 9, 10, 16, 19, 20, 21, 22, 28, 30, 31, 32, 33, 34, 35, 36].includes(zustand)) return "station";
+  if ([1, 7, 12, 25, 27, 37, 38].includes(zustand)) return "reinigt";
+  if (zustand === 3) return "pausiert";
   return "bereit";
 }
 

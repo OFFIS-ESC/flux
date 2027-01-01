@@ -4,7 +4,7 @@
 // Seite „Kameras“: Livebilder der Kameras.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Hinweisbox, Karte, Klappzeile, Seite, Symbol, Umschalter } from "./ui/Bausteine";
 import { WahlFeld } from "./ui/Formular";
 
@@ -45,40 +45,40 @@ const bewegung = (k: Kamera) => {
 // Einzelbilder nacheinander laden: Das nächste wird erst geholt, wenn das vorige
 // da ist. Bei langsamer Verbindung stauen sich so keine Anfragen auf. Im
 // Hintergrund pausiert die Anzeige.
-function Kamerabild({ k, live, pause }: { k: Kamera; live: boolean; pause: number }) {
-  const [n, setN] = useState(0);
+function Kamerabild({ kamera, live, pause }: { kamera: Kamera; live: boolean; pause: number }) {
+  const [bildnummer, setBildnummer] = useState(0);
   const [fehler, setFehler] = useState(false);
-  const t = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bezug = useRef<ReturnType<typeof setTimeout> | null>(null);
   const weiter = (ms: number) => {
-    if (t.current) clearTimeout(t.current);
-    const f = () => {
+    if (bezug.current) clearTimeout(bezug.current);
+    const lade = () => {
       if (document.hidden) {
-        t.current = setTimeout(f, 1000);
+        bezug.current = setTimeout(lade, 1000);
       } else {
-        setN((x) => x + 1);
+        setBildnummer((x) => x + 1);
       }
     };
 
-    t.current = setTimeout(f, ms);
+    bezug.current = setTimeout(lade, ms);
   };
 
   useEffect(
     () => () => {
-      if (t.current) clearTimeout(t.current);
+      if (bezug.current) clearTimeout(bezug.current);
     },
     [],
   );
 
   useEffect(() => {
-    if (!live) setN((x) => x + 1);
+    if (!live) setBildnummer((x) => x + 1);
   }, [live, pause]);
-  if (live) return <img src={adresse("stream", k.sourceId, k.number)} alt={`Live-Bild ${k.name}`} />;
+  if (live) return <img src={adresse("stream", kamera.sourceId, kamera.number)} alt={`Live-Bild ${kamera.name}`} />;
   return (
     <>
       {fehler && <span style={{ position: "absolute" }}>Kein Bild</span>}
       <img
-        src={`${adresse("image", k.sourceId, k.number)}&t=${n}`}
-        alt={`Bild ${k.name}`}
+        src={`${adresse("image", kamera.sourceId, kamera.number)}&t=${bildnummer}`}
+        alt={`Bild ${kamera.name}`}
         loading="lazy"
         style={fehler ? { visibility: "hidden" } : undefined}
         onLoad={() => {
@@ -101,12 +101,12 @@ function Gross({ titel, onZu, children }: { titel: string; onZu: () => void; chi
   useEffect(() => {
     const vorher = document.activeElement as HTMLElement | null;
     knopf.current?.focus();
-    const f = (e: KeyboardEvent) => {
+    const beiTaste = (e: KeyboardEvent) => {
       if (e.key === "Escape") zu.current();
     };
-    window.addEventListener("keydown", f);
+    window.addEventListener("keydown", beiTaste);
     return () => {
-      window.removeEventListener("keydown", f);
+      window.removeEventListener("keydown", beiTaste);
       vorher?.focus?.();
     };
   }, []);
@@ -159,11 +159,11 @@ export function KameraPage() {
         });
 
     lade();
-    const t = setInterval(lade, 15000);
-    return () => clearInterval(t);
+    const wecker = setInterval(lade, 15000);
+    return () => clearInterval(wecker);
   }, []);
 
-  const da = (kameras?.length ?? 0) > 0;
+  const vorhanden = (kameras?.length ?? 0) > 0;
   const ladeAufnahmen = useCallback(() => {
     let ab = false;
     setListe(null);
@@ -189,15 +189,15 @@ export function KameraPage() {
   }, [filter]);
 
   useEffect(() => {
-    if (da) return ladeAufnahmen();
-  }, [da, ladeAufnahmen]);
+    if (vorhanden) return ladeAufnahmen();
+  }, [vorhanden, ladeAufnahmen]);
 
   const name = (n: number) => kameras?.find((k) => k.number === n)?.name ?? `Kamera ${n}`;
-  const zeit = (s: string) => {
-    const d = new Date(s);
-    return isNaN(d.getTime())
-      ? s
-      : d.toLocaleString("de-DE", {
+  const zeit = (sekunden: string) => {
+    const datum = new Date(sekunden);
+    return isNaN(datum.getTime())
+      ? sekunden
+      : datum.toLocaleString("de-DE", {
           weekday: "short",
           day: "numeric",
           month: "numeric",
@@ -210,7 +210,7 @@ export function KameraPage() {
     <Seite
       titel="Kameras"
       aktionen={
-        da ? (
+        vorhanden ? (
           <>
             <Umschalter
               label="Anzeige"
@@ -255,7 +255,7 @@ export function KameraPage() {
         <Karte>
           <div className="ui-leer">Kameras werden geladen …</div>
         </Karte>
-      ) : !da ? (
+      ) : !vorhanden ? (
         <Karte>
           <div className="ui-leer">
             Es wurden keine Kameras gefunden. Läuft der Webserver von SecuritySpy, und stimmen die Zugangsdaten bei der
@@ -265,16 +265,24 @@ export function KameraPage() {
       ) : (
         <>
           <div className="ka-gitter">
-            {kameras.map((k) => (
-              <Karte key={`${k.sourceId}:${k.number}`} titel={k.name} zusatz={k.connected ? bewegung(k) : undefined}>
+            {kameras.map((kamera) => (
+              <Karte
+                key={`${kamera.sourceId}:${kamera.number}`}
+                titel={kamera.name}
+                zusatz={kamera.connected ? bewegung(kamera) : undefined}
+              >
                 <button
                   type="button"
                   className="ka-bild"
-                  aria-label={`${k.name} groß anzeigen`}
-                  disabled={!k.connected}
-                  onClick={() => setGross(k)}
+                  aria-label={`${kamera.name} groß anzeigen`}
+                  disabled={!kamera.connected}
+                  onClick={() => setGross(kamera)}
                 >
-                  {k.connected ? <Kamerabild k={k} live={live && !gross && !film} pause={pause} /> : "nicht verbunden"}
+                  {kamera.connected ? (
+                    <Kamerabild kamera={kamera} live={live && !gross && !film} pause={pause} />
+                  ) : (
+                    "nicht verbunden"
+                  )}
                 </button>
               </Karte>
             ))}
@@ -294,19 +302,19 @@ export function KameraPage() {
               <div className="ui-leer">Es gibt keine Aufnahmen.</div>
             ) : (
               <>
-                {liste.slice(0, mehr).map((a) => (
+                {liste.slice(0, mehr).map((aufnahme) => (
                   <Klappzeile
-                    key={a.href}
-                    name={zeit(a.updated)}
-                    neben={`${name(a.cameraNum)}, ${a.length > 1048576 ? `${nf(a.length / 1048576, 0)} MB` : `${nf(a.length / 1024, 0)} KB`}`}
+                    key={aufnahme.href}
+                    name={zeit(aufnahme.updated)}
+                    neben={`${name(aufnahme.cameraNum)}, ${aufnahme.length > 1048576 ? `${zahlText(aufnahme.length / 1048576, 0)} MB` : `${zahlText(aufnahme.length / 1024, 0)} KB`}`}
                     rechts={
                       <span className="ui-reihe" style={{ flexWrap: "nowrap", padding: "4px 0" }}>
-                        <button type="button" className="ui-btn" onClick={() => setFilm(a)}>
+                        <button type="button" className="ui-btn" onClick={() => setFilm(aufnahme)}>
                           Ansehen
                         </button>
                         <a
                           className="ui-btn ui-btn-quad"
-                          href={datei(a)}
+                          href={datei(aufnahme)}
                           download
                           aria-label="Herunterladen"
                           title="Herunterladen"

@@ -201,7 +201,7 @@ export const ROLLEN: Rolle[] = [
     gruppe: NETZ,
     geraet: true,
     info: "Liest die Messwerte des intelligenten Messsystems über die HAN-Schnittstelle. Zugangsdaten und Adresse vergibt der Messstellenbetreiber auf Anfrage. Verbinde die mit „HAN“ beschriftete Buchse mit deinem Netz. Die Werte dienen nur der Anzeige. Wähle das Intervall nicht unter 60 Sekunden, viele Gateways sperren sonst.",
-    felder: (s) => [
+    felder: (quelle) => [
       wahl("smgwVariant", "Gerät", "ppc", [
         ["ppc", "PPC oder EMH CASA"],
         ["theben", "Theben CONEXA 3.0"],
@@ -214,7 +214,7 @@ export const ROLLEN: Rolle[] = [
       text(
         "smgwPath",
         "Pfad",
-        s.smgwVariant === "theben" ? "/smgw/m2m/" : "/cgi-bin/hanservice.cgi",
+        quelle.smgwVariant === "theben" ? "/smgw/m2m/" : "/cgi-bin/hanservice.cgi",
         "leer: Standard des Geräts",
       ),
       { art: "haken", f: "smgwRejectUnauthorized", l: "Zertifikat prüfen (meist aus, da selbst signiert)" },
@@ -271,8 +271,8 @@ export const ROLLEN: Rolle[] = [
     gruppe: HAUS,
     geraet: true,
     info: "Zeigt Ladestand, Reichweite und Standort. Autos von Hyundai, Kia und Genesis liest FLUX direkt über Pleos, andere über Home Assistant. Für Pleos erzeuge auf pleos.ai einen API-Schlüssel vom Typ „My Vehicle“. Er läuft ab: Mit dem Ablaufdatum erinnert dich FLUX rechtzeitig.",
-    felder: (s) =>
-      istSystem(s.connection)
+    felder: (quelle) =>
+      istSystem(quelle.connection)
         ? []
         : [
             wahl("pleosBrand", "Marke", "hyundai", [
@@ -305,16 +305,16 @@ export const ROLLEN: Rolle[] = [
     gruppe: HAUS,
     geraet: true,
     info: "Liest alle Geräte der Zentrale ein. Eine CCU3 braucht das Zusatzprogramm XML-API. Bei der HCU erzeugst du Token und Geräte-ID per Knopfdruck an der Zentrale, die Schritte stehen in der Hilfe. Welche Geräte aus Home Assistant kommen, wählst du auf der Seite „Home Assistant“.",
-    felder: (s) => [
+    felder: (quelle) => [
       wahl("hubTyp", "Zentrale", "ccu3", [
         ["ccu3", "CCU3"],
         ["hcu", "Home Control Unit (HCU)"],
         ...SYSTEME.map((x) => [x, SYSTEMNAME[x]] as [string, string]),
       ]),
-      ...(istSystem(s.hubTyp)
+      ...(istSystem(quelle.hubTyp)
         ? []
-        : [text("ccuHost", "Adresse", "192.168.1.150"), zahl("ccuPort", "Port", s.hubTyp === "hcu" ? 6969 : 80)]),
-      ...(s.hubTyp === "hcu"
+        : [text("ccuHost", "Adresse", "192.168.1.150"), zahl("ccuPort", "Port", quelle.hubTyp === "hcu" ? 6969 : 80)]),
+      ...(quelle.hubTyp === "hcu"
         ? [
             geheim("hcuAuthToken", "Token"),
             text("hcuSgtin", "Geräte-ID (SGTIN)", "ohne Bindestriche"),
@@ -402,13 +402,13 @@ export const ROLLEN: Rolle[] = [
     aufzeichnen: true,
     test: true,
     info: "Je Roboter legst du eine Quelle an, auch wenn sie von verschiedenen Herstellern sind. Alle erscheinen gemeinsam auf der Seite „Saugroboter“.",
-    felder: (s) => [
+    felder: (quelle) => [
       wahl("saugerMarke", "Anbindung", "mova", [
         ["mova", "Mova (Cloud)"],
         ["dreame", "Dreame (Cloud)"],
         ["valetudo", "Valetudo"],
       ]),
-      ...(s.saugerMarke === "valetudo"
+      ...(quelle.saugerMarke === "valetudo"
         ? [
             text("valetudoHost", "Adresse", "192.168.1.60"),
             text("valetudoNutzer", "Benutzer", "nur falls eingerichtet"),
@@ -473,14 +473,14 @@ export const ROLLEN: Rolle[] = [
     gruppe: DIENSTE,
     geraet: true,
     info: "Aktuelle Preise der Markttransparenzstelle. Den Schlüssel bekommst du kostenlos auf tankerkoenig.de, dort findest du auch die Kennungen der Tankstellen.",
-    felder: (s) => [
+    felder: (quelle) => [
       geheim("fuelApiKey", "API-Schlüssel"),
       {
         art: "lang",
         f: "fuelStationIds",
         l: "Kennungen der Tankstellen",
         h: "eine je Zeile",
-        std: (s.fuelStationId as string) ?? "",
+        std: (quelle.fuelStationId as string) ?? "",
       },
       { art: "haken", f: "fuelPersist", l: "Preise lokal speichern, für den Verlauf" },
     ],
@@ -572,10 +572,10 @@ export const freieFelder = (s: Quelle) =>
 export const hatIntervall = (s: Quelle) => !ohneGeraet(s) && !["dcBattery", "entsoe", "weather"].includes(s.role);
 
 // Kann ein anderes Gerät die Leistung dieser Quelle messen?
-export const darfVerknuepfen = (s: Quelle) =>
-  !!s.powerSourceId ||
-  !!s.subordinateOf ||
-  (!istEmu(s.role) &&
+export const darfVerknuepfen = (quelle: Quelle) =>
+  !!quelle.powerSourceId ||
+  !!quelle.subordinateOf ||
+  (!istEmu(quelle.role) &&
     ![
       "brennstoff",
       "entsoe",
@@ -587,7 +587,7 @@ export const darfVerknuepfen = (s: Quelle) =>
       "hueBridge",
       "securitySpy",
       "sauger",
-    ].includes(s.role));
+    ].includes(quelle.role));
 
 export const GROESSEN: Array<[Metric, string]> = [
   ["power", "Leistung"],
@@ -626,25 +626,25 @@ export const neueQuelle = (): Quelle => ({
 });
 
 // Was ändert sich mit einer neuen Rolle? Setzt passende Vorgaben.
-export function rolleWechseln(s: Quelle, role: string): Partial<Quelle> {
-  const p: Partial<Quelle> = { role };
-  if ((role === "fuel" || role === "pleosVehicle") && (s.intervalSec ?? 5) < 60) p.intervalSec = 300;
-  if (role === "sauger" && (s.intervalSec ?? 5) < 15) p.intervalSec = 15;
+export function rolleWechseln(quelle: Quelle, role: string): Partial<Quelle> {
+  const aenderung: Partial<Quelle> = { role };
+  if ((role === "fuel" || role === "pleosVehicle") && (quelle.intervalSec ?? 5) < 60) aenderung.intervalSec = 300;
+  if (role === "sauger" && (quelle.intervalSec ?? 5) < 15) aenderung.intervalSec = 15;
   if (role === "brennstoff") {
-    p.fields = [
+    aenderung.fields = [
       {
         metric: "info",
-        jsonPath: s.fields?.[0]?.jsonPath ?? "",
+        jsonPath: quelle.fields?.[0]?.jsonPath ?? "",
         label: "Zählerstand",
-        unit: bsArt(s).e,
+        unit: bsArt(quelle).e,
         zweck: "haupt",
       },
     ];
 
-    if ((s.intervalSec ?? 5) < 30) p.intervalSec = 30;
-    p.switchable = false;
+    if ((quelle.intervalSec ?? 5) < 30) aenderung.intervalSec = 30;
+    aenderung.switchable = false;
   } else if (role === "waterTank") {
-    p.fields = (["oben", "unten"] as const).map((x) => ({
+    aenderung.fields = (["oben", "unten"] as const).map((x) => ({
       metric: "temperature" as Metric,
       jsonPath: "",
       label: `Temperatur ${x}`,
@@ -652,26 +652,32 @@ export function rolleWechseln(s: Quelle, role: string): Partial<Quelle> {
       zweck: x,
     }));
   } else if (role === "water") {
-    p.fields = [
-      { metric: "info", jsonPath: s.fields?.[0]?.jsonPath ?? "", label: "Zählerstand", unit: "m³", zweck: "haupt" },
+    aenderung.fields = [
+      {
+        metric: "info",
+        jsonPath: quelle.fields?.[0]?.jsonPath ?? "",
+        label: "Zählerstand",
+        unit: "m³",
+        zweck: "haupt",
+      },
     ];
-  } else if ((s.fields ?? []).some((f) => f.zweck)) {
-    p.fields = s.fields.map(({ zweck: _z, ...f }) => f); // in der neuen Rolle bedeuten sie nichts mehr
+  } else if ((quelle.fields ?? []).some((f) => f.zweck)) {
+    aenderung.fields = quelle.fields.map(({ zweck: _z, ...f }) => f); // in der neuen Rolle bedeuten sie nichts mehr
   }
 
-  return p;
+  return aenderung;
 }
 
 // Leistung und Zählerstände des Netzes dürfen nur aus einer aktiven Quelle kommen.
-export function netzKonflikt(l: Quelle[]): string | null {
-  const a = l.filter((s) => s.role === "grid" && s.enabled);
+export function netzKonflikt(quellen: Quelle[]): string | null {
+  const netzquellen = quellen.filter((s) => s.role === "grid" && s.enabled);
   const hat = (s: Quelle, m: Metric) => (s.fields ?? []).some((f) => f.metric === m);
   for (const [name, test] of [
     ["die Leistung", (s: Quelle) => hat(s, "power") || !!s.powerSourceId],
     ["den Zähler für Netzbezug", (s: Quelle) => hat(s, "gridInTotal")],
     ["den Zähler für Einspeisung", (s: Quelle) => hat(s, "gridOutTotal")],
   ] as Array<[string, (s: Quelle) => boolean]>) {
-    const t = a.filter(test);
+    const t = netzquellen.filter(test);
     if (t.length > 1) {
       return `Mehrere aktive Netz-Quellen liefern ${name}: ${t.map((s) => s.label).join(" und ")}. Stelle das Feld bei allen bis auf eine auf „nur Anzeige“.`;
     }
@@ -736,20 +742,20 @@ const AUTO_ZWECKE: Array<[Zweck, string]> = [
 ];
 
 // Welche Bedeutungen lassen sich den Messwerten dieser Quelle geben?
-export function zweckeFuer(s: Quelle): Array<[Zweck, string]> {
-  if (s.role === "waterTank") {
+export function zweckeFuer(quelle: Quelle): Array<[Zweck, string]> {
+  if (quelle.role === "waterTank") {
     return [
       ["oben", "oben im Speicher"],
       ["unten", "unten im Speicher"],
     ];
   }
 
-  if (s.role === "water") return [["haupt", "Zählerstand"]];
-  if (s.role === "brennstoff") return KESSEL_ZWECKE;
-  if (s.role === "evcc") return WALLBOX_ZWECKE;
-  if (s.role === "pleosVehicle") return AUTO_ZWECKE;
-  if (s.deviceType === "heatpump") return WP_ZWECKE;
-  return s.role === "consumer" && ["gas", "oel", "fernwaerme", "sonstig"].includes(wwArt(s))
+  if (quelle.role === "water") return [["haupt", "Zählerstand"]];
+  if (quelle.role === "brennstoff") return KESSEL_ZWECKE;
+  if (quelle.role === "evcc") return WALLBOX_ZWECKE;
+  if (quelle.role === "pleosVehicle") return AUTO_ZWECKE;
+  if (quelle.deviceType === "heatpump") return WP_ZWECKE;
+  return quelle.role === "consumer" && ["gas", "oel", "fernwaerme", "sonstig"].includes(wwArt(quelle))
     ? [["wwBetrieb", "Warmwasserbetrieb an oder aus"]]
     : [];
 }
@@ -762,18 +768,18 @@ export const setzeZweck = (l: SourceField[], i: number, z: Zweck | ""): SourceFi
   });
 
 // Was ohne Zuordnung nicht funktioniert, als Satz für den Editor.
-export function zuordnungFehlt(s: Quelle): string | null {
-  const hat = (z: Zweck) => (s.fields ?? []).some((f) => f.zweck === z);
-  const l = s.fields ?? [];
-  if (s.role === "waterTank" && l.length && !hat("oben") && !hat("unten")) {
+export function zuordnungFehlt(quelle: Quelle): string | null {
+  const hat = (z: Zweck) => (quelle.fields ?? []).some((f) => f.zweck === z);
+  const felder = quelle.fields ?? [];
+  if (quelle.role === "waterTank" && felder.length && !hat("oben") && !hat("unten")) {
     return "Wähle bei den Feldern unter „Bedeutung“, welches oben und welches unten misst. Sonst wertet FLUX den Speicher nicht aus.";
   }
-  if (s.role === "water" && l.length && !hat("haupt")) {
+  if (quelle.role === "water" && felder.length && !hat("haupt")) {
     return "Wähle bei einem Feld als Bedeutung „Zählerstand“. Sonst zählt FLUX kein Wasser.";
   }
   if (
-    s.role === "brennstoff" &&
-    ["zaehler", "fuellstand", "leistung"].includes((s.bsMessung as string) ?? "zaehler") &&
+    quelle.role === "brennstoff" &&
+    ["zaehler", "fuellstand", "leistung"].includes((quelle.bsMessung as string) ?? "zaehler") &&
     !hat("haupt")
   ) {
     return "Wähle bei einem Feld als Bedeutung „Verbrauch“. Sonst zählt FLUX keinen Brennstoff.";

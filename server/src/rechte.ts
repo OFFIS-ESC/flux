@@ -101,11 +101,11 @@ const PROFIL = muster("profil/nachrichten profil/nachrichten/test");
 
 // Darf ein angemeldeter Nutzer diese Anfrage stellen? Was nicht ausdrücklich erlaubt ist, bleibt Verwaltern
 // vorbehalten.
-export function darfNutzer(r: Rechte, methode: string, pfad: string): boolean {
+export function darfNutzer(rechte: Rechte, methode: string, pfad: string): boolean {
   if (
-    r.stufe === "verwalten" ||
+    rechte.stufe === "verwalten" ||
     KONTO.test(pfad) ||
-    (r.nutzer != null && (methode === "GET" || methode === "POST") && PROFIL.test(pfad))
+    (rechte.nutzer != null && (methode === "GET" || methode === "POST") && PROFIL.test(pfad))
   ) {
     return true;
   }
@@ -113,15 +113,15 @@ export function darfNutzer(r: Rechte, methode: string, pfad: string): boolean {
   if (methode === "GET" || methode === "HEAD") {
     return (
       LESEN.test(pfad) ||
-      (KAMERAS.test(pfad) && hat(r, "kameras")) ||
-      (STANDORT.test(pfad) && hat(r, "standort")) ||
-      (ZUGANG_LESEN.test(pfad) && hat(r, "zugang"))
+      (KAMERAS.test(pfad) && hat(rechte, "kameras")) ||
+      (STANDORT.test(pfad) && hat(rechte, "standort")) ||
+      (ZUGANG_LESEN.test(pfad) && hat(rechte, "zugang"))
     );
   }
 
   if (methode !== "POST") return false;
-  if (HARMLOS.test(pfad) || (r.nutzer != null && KACHELN.test(pfad))) return true;
-  return r.stufe === "bedienen" && (BEDIENEN.test(pfad) || (ZUGANG_BEDIENEN.test(pfad) && hat(r, "zugang")));
+  if (HARMLOS.test(pfad) || (rechte.nutzer != null && KACHELN.test(pfad))) return true;
+  return rechte.stufe === "bedienen" && (BEDIENEN.test(pfad) || (ZUGANG_BEDIENEN.test(pfad) && hat(rechte, "zugang")));
 }
 
 // Bedient diese Anfrage ein Gerät, statt etwas einzustellen?
@@ -149,30 +149,30 @@ export interface Nachschlagen {
 }
 
 // Zweite Prüfung, wo erst der Inhalt der Anfrage zeigt, was geschaltet werden soll.
-export function feinpruefung(n: Nachschlagen) {
+export function feinpruefung(nachschlagen: Nachschlagen) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    const r = rechteVon(req);
-    if (r.stufe === "verwalten" || req.method !== "POST") return next();
-    const p = req.path.toLowerCase().replace(/\/$/, "");
-    const b = req.body ?? {};
+    const rechte = rechteVon(req);
+    if (rechte.stufe === "verwalten" || req.method !== "POST") return next();
+    const pfad = req.path.toLowerCase().replace(/\/$/, "");
+    const koerper = req.body ?? {};
     const nein = (t: string) => void res.status(403).json({ ok: false, error: t });
     if (
-      p === "/api/ccu/switch" &&
-      !hat(r, "zugang") &&
-      (n.istSchloss(String(b.iseId)) ||
-        /lockstate/i.test(String(b.iseId)) ||
-        /^(un)?locked$|^open$/i.test(String(b.wert)))
+      pfad === "/api/ccu/switch" &&
+      !hat(rechte, "zugang") &&
+      (nachschlagen.istSchloss(String(koerper.iseId)) ||
+        /lockstate/i.test(String(koerper.iseId)) ||
+        /^(un)?locked$|^open$/i.test(String(koerper.wert)))
     ) {
       return nein("Für das Türschloss fehlt dir die Berechtigung.");
     }
 
     const regel = /^\/api\/rules\/([^/]+)\/trigger$/i.exec(req.path.replace(/\/$/, ""));
-    if (regel && !hat(r, "zugang") && n.regelGesperrt(decodeURIComponent(regel[1]))) {
+    if (regel && !hat(rechte, "zugang") && nachschlagen.regelGesperrt(decodeURIComponent(regel[1]))) {
       return nein("Diese Regel schaltet Türschloss oder Alarmanlage. Dafür fehlt dir die Berechtigung.");
     }
     if (
-      p === "/api/heishamon/control" &&
-      !(Array.isArray(b.befehle) && b.befehle.every((x: any) => WP_BEDIENEN.has(x?.set)))
+      pfad === "/api/heishamon/control" &&
+      !(Array.isArray(koerper.befehle) && koerper.befehle.every((x: any) => WP_BEDIENEN.has(x?.set)))
     ) {
       return nein("Diese Einstellung der Wärmepumpe dürfen nur Verwalter ändern.");
     }
@@ -190,25 +190,25 @@ const VERTRAULICH: Record<string, Extra> = {
 };
 
 // Zustand auf das kürzen, was der Nutzer sehen darf.
-export function filtereState(s: FullState, r: Rechte): FullState {
-  if (r.stufe === "verwalten") return s;
+export function filtereState(zustand: FullState, rechte: Rechte): FullState {
+  if (rechte.stufe === "verwalten") return zustand;
   // Adressen von Verbrauchern sind anklickbare Links, ohne Zugangsdaten und Parameter.
   return {
-    ...s,
+    ...zustand,
     live: {
-      ...s.live,
-      consumers: s.live.consumers.map((c) => ({
+      ...zustand.live,
+      consumers: zustand.live.consumers.map((c) => ({
         ...c,
         url: (c.url ?? "").replace(/\/\/[^/@]*@/, "//").replace(/[?#].*$/, ""),
       })),
     },
-    stoerungen: s.stoerungen.map(({ detail: _d, ...x }) => x),
-    sources: s.sources.map((q) => ({
+    stoerungen: zustand.stoerungen.map(({ detail: _d, ...x }) => x),
+    sources: zustand.sources.map((q) => ({
       ...q,
       url: "",
       lastError: q.lastError ? "nicht erreichbar" : null,
       fehler: undefined,
-      values: VERTRAULICH[q.role] && !hat(r, VERTRAULICH[q.role]) ? [] : q.values,
+      values: VERTRAULICH[q.role] && !hat(rechte, VERTRAULICH[q.role]) ? [] : q.values,
     })),
   };
 }

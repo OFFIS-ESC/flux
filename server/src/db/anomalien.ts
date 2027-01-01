@@ -55,18 +55,18 @@ const existsAnomFbStmt = db.prepare("SELECT id FROM anomalie_feedback WHERE anom
 const updateAnomFbStmt = db.prepare("UPDATE anomalie_feedback SET feedback = ?, ts = ?, data = ? WHERE anom_id = ?");
 
 // Rückmeldung des Nutzers speichern.
-export function persistAnomalieFeedback(a: any): void {
+export function persistAnomalieFeedback(anomalie: any): void {
   try {
-    const anomId = String(a?.id ?? "");
-    const fb = String(a?.feedback ?? "");
-    const ts = String(a?.feedbackAm ?? new Date().toISOString());
-    if (!anomId || !fb) return;
+    const anomId = String(anomalie?.id ?? "");
+    const rueckmeldung = String(anomalie?.feedback ?? "");
+    const ts = String(anomalie?.feedbackAm ?? new Date().toISOString());
+    if (!anomId || !rueckmeldung) return;
     // Falls schon ein Feedback zu dieser Anomalie existiert -> aktualisieren.
     const vorhanden = existsAnomFbStmt.get(anomId);
     if (vorhanden) {
-      updateAnomFbStmt.run(fb, ts, JSON.stringify(a), anomId);
+      updateAnomFbStmt.run(rueckmeldung, ts, JSON.stringify(anomalie), anomId);
     } else {
-      insertAnomFbStmt.run(anomId, ts, fb, JSON.stringify(a));
+      insertAnomFbStmt.run(anomId, ts, rueckmeldung, JSON.stringify(anomalie));
       trimAnomFbStmt.run(ANOMALIE_FB_MAX);
     }
   } catch {
@@ -102,10 +102,10 @@ const updateAnomLogStmt = db.prepare("UPDATE anomalie_log SET data = ? WHERE id 
 export function updateAnomalieFeedback(anomId: string, feedback: string, ts: string): boolean {
   try {
     const rows = findAnomLogStmt.all() as unknown as Array<{ id: number; data: string }>;
-    for (const r of rows) {
+    for (const zeile of rows) {
       let obj: any;
       try {
-        obj = JSON.parse(r.data);
+        obj = JSON.parse(zeile.data);
       } catch {
         continue;
       }
@@ -113,7 +113,7 @@ export function updateAnomalieFeedback(anomId: string, feedback: string, ts: str
       if (obj?.id === anomId) {
         obj.feedback = feedback;
         obj.feedbackAm = ts;
-        updateAnomLogStmt.run(JSON.stringify(obj), r.id);
+        updateAnomLogStmt.run(JSON.stringify(obj), zeile.id);
         persistAnomalieFeedback(obj);
         return true;
       }

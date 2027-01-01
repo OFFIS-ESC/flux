@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Dialog } from "./KachelTeile";
 import { datum } from "./KostenZeitraum";
 import { Hinweisbox, Karte, Meldung, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
@@ -63,8 +63,8 @@ const betreiberName = (s: Stelle) => (s.art === "strom" || s.art === "gas" ? "Me
 export function ZaehlerKarten({ arten }: { arten: string[] }) {
   const [alle, setAlle] = useState<Stelle[] | null>(null);
   const [fehler, setFehler] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const [wechsel, setWechsel] = useState<Stelle | null>(null);
   const [form, setForm] = useState<{ s: Stelle; g: Geraet | null } | null>(null);
   const [neu, setNeu] = useState(false);
@@ -89,7 +89,7 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
   const schicke = async (pfad: string, body: object, ok: string): Promise<string | null> => {
     const r = await sende(pfad, body);
     if (!r.ok) return r.error ?? "Das hat nicht geklappt.";
-    setM({ ok: true, text: ok });
+    setMeldung({ ok: true, text: ok });
     await lade();
     return null;
   };
@@ -97,11 +97,11 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
   const loesche = async (pfad: string, id: string, frage: string, ok: string) => {
     if (!window.confirm(frage)) return;
     const e = await schicke(pfad, { id }, ok);
-    if (e) setM({ ok: false, text: e });
+    if (e) setMeldung({ ok: false, text: e });
   };
 
   const ziel = document.querySelector(".content") ?? document.body;
-  const l = alle?.filter((s) => arten.includes(s.art)) ?? [];
+  const passende = alle?.filter((s) => arten.includes(s.art)) ?? [];
   const name = artName(arten[0]);
   if (fehler) {
     return (
@@ -123,21 +123,23 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
 
   return (
     <>
-      {l.map((s, n) => {
-        const jetzt = s.zaehler.find((g) => !g.ausbau);
-        const alte = s.zaehler.filter((g) => g.ausbau).reverse();
-        const liest = s.kandidaten.filter((k) => s.quellen.includes(k.id));
+      {passende.map((stelle, nummer) => {
+        const jetzt = stelle.zaehler.find((g) => !g.ausbau);
+        const alte = stelle.zaehler.filter((g) => g.ausbau).reverse();
+        const liest = stelle.kandidaten.filter((k) => stelle.quellen.includes(k.id));
         return (
           <Karte
-            key={s.id}
-            titel={s.name}
-            zusatz={s.haupt ? "am Hausanschluss" : undefined}
+            key={stelle.id}
+            titel={stelle.name}
+            zusatz={stelle.haupt ? "am Hausanschluss" : undefined}
             info={
-              s.haupt ? (
+              stelle.haupt ? (
                 <>
                   <p>
-                    Das ist der {artName(s.art)}, den{" "}
-                    {s.art === "wasser" || s.art === "waerme" ? "dein Versorger" : "dein Messstellenbetreiber"}{" "}
+                    Das ist der {artName(stelle.art)}, den{" "}
+                    {stelle.art === "wasser" || stelle.art === "waerme"
+                      ? "dein Versorger"
+                      : "dein Messstellenbetreiber"}{" "}
                     eingebaut hat und nach dem abgerechnet wird. Womit FLUX ihn abliest, steht unter{" "}
                     <a href="#/quellen">Quellen</a>.
                   </p>
@@ -153,40 +155,40 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
             <Werteliste
               zeilen={[
                 ["Zählernummer", jetzt?.nummer || "nicht eingetragen"],
-                !!jetzt?.betreiber && [betreiberName(s), jetzt.betreiber],
+                !!jetzt?.betreiber && [betreiberName(stelle), jetzt.betreiber],
                 !!jetzt?.einbau && ["Eingebaut am", datum(jetzt.einbau)],
                 !!jetzt?.notiz && ["Notiz", jetzt.notiz],
-                ...s.werke.map((w): [string, string] | false => {
-                  const x = s.stand[w];
+                ...stelle.werke.map((w): [string, string] | false => {
+                  const x = stelle.stand[w];
                   return (
                     !!x && [
-                      s.werke.length > 1 ? `Zählerstand ${werkName(s, w)}` : "Zählerstand",
-                      `${nf(x.stand, stellen(s))} ${s.einheit}`,
+                      stelle.werke.length > 1 ? `Zählerstand ${werkName(stelle, w)}` : "Zählerstand",
+                      `${zahlText(x.stand, stellen(stelle))} ${stelle.einheit}`,
                     ]
                   );
                 }),
-                s.kandidaten.length > 0 && [
+                stelle.kandidaten.length > 0 && [
                   "Abgelesen von",
                   liest.length ? liest.map((k) => k.label).join(", ") : "noch nicht festgelegt",
                 ],
               ]}
             />
             <div className="ui-reihe ui-abstand">
-              <button type="button" className="ui-btn haupt" onClick={() => setForm({ s, g: jetzt ?? null })}>
+              <button type="button" className="ui-btn haupt" onClick={() => setForm({ s: stelle, g: jetzt ?? null })}>
                 {jetzt ? "Angaben ändern" : "Zähler eintragen"}
               </button>
-              <button type="button" className="ui-btn" onClick={() => setWechsel(s)}>
+              <button type="button" className="ui-btn" onClick={() => setWechsel(stelle)}>
                 Zähler wurde getauscht
               </button>
-              {!s.haupt && (
+              {!stelle.haupt && (
                 <button
                   type="button"
                   className="ui-btn gefahr"
                   onClick={() =>
                     void loesche(
                       "api/zaehler/stelle/loeschen",
-                      s.id,
-                      `„${s.name}“ mit allen Einträgen löschen? Messwerte bleiben erhalten.`,
+                      stelle.id,
+                      `„${stelle.name}“ mit allen Einträgen löschen? Messwerte bleiben erhalten.`,
                       "Gelöscht.",
                     )
                   }
@@ -194,7 +196,7 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
                   Löschen
                 </button>
               )}
-              {n === l.length - 1 && mehr}
+              {nummer === passende.length - 1 && mehr}
             </div>
             {alte.length > 0 && (
               <>
@@ -206,31 +208,35 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
                         <th scope="col">Zählernummer</th>
                         <th scope="col">Eingebaut</th>
                         <th scope="col">Ausgebaut</th>
-                        {s.werke.map((w) => (
+                        {stelle.werke.map((w) => (
                           <th key={w} scope="col">
-                            {s.werke.length > 1 ? `Endstand ${werkName(s, w)}` : "Endstand"}
+                            {stelle.werke.length > 1 ? `Endstand ${werkName(stelle, w)}` : "Endstand"}
                           </th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {alte.map((g) => (
-                        <tr key={g.id}>
+                      {alte.map((geraet) => (
+                        <tr key={geraet.id}>
                           <th scope="row">
                             <button
                               type="button"
                               className="ui-link"
-                              aria-label={`Zähler ${g.nummer || "ohne Nummer"} bearbeiten`}
-                              onClick={() => setForm({ s, g })}
+                              aria-label={`Zähler ${geraet.nummer || "ohne Nummer"} bearbeiten`}
+                              onClick={() => setForm({ s: stelle, g: geraet })}
                             >
-                              {g.nummer || "ohne Nummer"}
+                              {geraet.nummer || "ohne Nummer"}
                             </button>
-                            {g.betreiber && <div className="ui-neben">{g.betreiber}</div>}
+                            {geraet.betreiber && <div className="ui-neben">{geraet.betreiber}</div>}
                           </th>
-                          <td>{g.einbau ? datum(g.einbau) : "–"}</td>
-                          <td>{datum(g.ausbau!)}</td>
-                          {s.werke.map((w) => (
-                            <td key={w}>{g.ende[w] != null ? `${nf(g.ende[w]!, stellen(s))} ${s.einheit}` : "–"}</td>
+                          <td>{geraet.einbau ? datum(geraet.einbau) : "–"}</td>
+                          <td>{datum(geraet.ausbau!)}</td>
+                          {stelle.werke.map((w) => (
+                            <td key={w}>
+                              {geraet.ende[w] != null
+                                ? `${zahlText(geraet.ende[w]!, stellen(stelle))} ${stelle.einheit}`
+                                : "–"}
+                            </td>
                           ))}
                         </tr>
                       ))}
@@ -242,7 +248,7 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
           </Karte>
         );
       })}
-      {!l.length && (
+      {!passende.length && (
         <Karte titel={name}>
           <div className="ui-leer">Noch nicht eingetragen. {mehr}</div>
         </Karte>
@@ -250,7 +256,7 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
       {wechsel &&
         createPortal(
           <WechselDialog
-            s={wechsel}
+            stelle={wechsel}
             zu={() => setWechsel(null)}
             speichern={(b) => schicke("api/zaehler/wechsel", b, "Der Tausch ist eingetragen.")}
           />,
@@ -259,8 +265,8 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
       {form &&
         createPortal(
           <GeraetDialog
-            s={form.s}
-            g={form.g}
+            stelle={form.s}
+            geraet={form.g}
             zu={() => setForm(null)}
             speichern={(b) => schicke("api/zaehler", b, "Gespeichert.")}
             loeschen={
@@ -289,7 +295,7 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
           />,
           ziel,
         )}
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </>
   );
 }
@@ -299,12 +305,12 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
 const startQuellen = (s: Stelle) =>
   s.quellen.length || s.zaehler.length ? s.quellen : s.kandidaten.filter((k) => k.vorschlag).map((k) => k.id);
 
-function Ablesung({ s, an, onChange }: { s: Stelle; an: string[]; onChange: (x: string[]) => void }) {
-  if (!s.kandidaten.length) return null;
+function Ablesung({ stelle, an, onChange }: { stelle: Stelle; an: string[]; onChange: (x: string[]) => void }) {
+  if (!stelle.kandidaten.length) return null;
   return (
     <>
       <h4 className="ui-zwischentitel">Welche Quellen lesen diesen Zähler ab?</h4>
-      {s.kandidaten.map((k) => (
+      {stelle.kandidaten.map((k) => (
         <Haken
           key={k.id}
           an={an.includes(k.id)}
@@ -313,7 +319,7 @@ function Ablesung({ s, an, onChange }: { s: Stelle; an: string[]; onChange: (x: 
         />
       ))}
       <p className="ui-neben">
-        {s.art === "strom"
+        {stelle.art === "strom"
           ? "Ein Lesekopf wie Hichi liest den Zähler ab. Ein Shelly Pro 3EM misst selbst und läuft beim Tausch des Zählers einfach weiter, ihn kreuzt du nicht an."
           : "Ihr Stand springt, wenn der Zähler getauscht wird. FLUX rechnet den Sprung heraus."}
       </p>
@@ -327,7 +333,7 @@ type Speichern = (b: object) => Promise<string | null>;
 function Rahmen({
   titel,
   zu,
-  b,
+  koerper,
   speichern,
   bereit = true,
   loeschen,
@@ -335,7 +341,7 @@ function Rahmen({
 }: {
   titel: string;
   zu: () => void;
-  b: object;
+  koerper: object;
   speichern: Speichern;
   bereit?: boolean;
   loeschen?: () => void;
@@ -363,7 +369,7 @@ function Rahmen({
             disabled={busy || !bereit}
             onClick={async () => {
               setBusy(true);
-              const e = await speichern(b);
+              const e = await speichern(koerper);
               setBusy(false);
               if (e) {
                 setFehler(e);
@@ -384,59 +390,61 @@ function Rahmen({
 }
 
 const StaendeFelder = ({
-  s,
+  stelle,
   titel,
-  w,
+  werte,
   onChange,
   hinweis,
 }: {
-  s: Stelle;
+  stelle: Stelle;
   titel: string;
-  w: Eingabe;
+  werte: Eingabe;
   onChange: (x: Eingabe) => void;
   hinweis?: string;
 }) => (
   <>
-    {s.werke.map((k) => (
+    {stelle.werke.map((werk) => (
       <ZahlFeld
-        key={k}
-        label={s.werke.length > 1 ? `${titel} ${werkName(s, k)}` : titel}
-        einheit={s.einheit || undefined}
+        key={werk}
+        label={stelle.werke.length > 1 ? `${titel} ${werkName(stelle, werk)}` : titel}
+        einheit={stelle.einheit || undefined}
         min={0}
-        wert={w[k] ?? ""}
+        wert={werte[werk] ?? ""}
         hinweis={hinweis}
-        onChange={(v) => onChange({ ...w, [k]: v })}
+        onChange={(v) => onChange({ ...werte, [werk]: v })}
       />
     ))}
   </>
 );
 
-function WechselDialog({ s, zu, speichern }: { s: Stelle; zu: () => void; speichern: Speichern }) {
-  const alt = s.zaehler.find((g) => !g.ausbau);
-  const [quellen, setQuellen] = useState(() => startQuellen(s));
+function WechselDialog({ stelle, zu, speichern }: { stelle: Stelle; zu: () => void; speichern: Speichern }) {
+  const alt = stelle.zaehler.find((g) => !g.ausbau);
+  const [quellen, setQuellen] = useState(() => startQuellen(stelle));
   const [tag, setTag] = useState(isoLokal());
   const [ende, setEnde] = useState<Eingabe>({});
-  const [anfang, setAnfang] = useState<Eingabe>(() => Object.fromEntries(s.werke.map((w) => [w, 0])));
+  const [anfang, setAnfang] = useState<Eingabe>(() => Object.fromEntries(stelle.werke.map((w) => [w, 0])));
   const [nummer, setNummer] = useState("");
   const [betreiber, setBetreiber] = useState(alt?.betreiber ?? "");
-  const gelesen = s.werke.flatMap((w) =>
-    s.stand[w]
-      ? [`${s.werke.length > 1 ? `${werkName(s, w)} ` : ""}${nf(s.stand[w]!.stand, stellen(s))} ${s.einheit}`]
+  const gelesen = stelle.werke.flatMap((w) =>
+    stelle.stand[w]
+      ? [
+          `${stelle.werke.length > 1 ? `${werkName(stelle, w)} ` : ""}${zahlText(stelle.stand[w]!.stand, stellen(stelle))} ${stelle.einheit}`,
+        ]
       : [],
   );
 
   return (
     <Rahmen
-      titel={`${s.name} getauscht`}
+      titel={`${stelle.name} getauscht`}
       zu={zu}
       speichern={speichern}
-      bereit={!!tag && s.werke.some((w) => ende[w] != null && ende[w] !== "" && anfang[w] !== "")}
-      b={{ stelle: s.id, tag, ende, anfang, nummer, betreiber, quellen }}
+      bereit={!!tag && stelle.werke.some((w) => ende[w] != null && ende[w] !== "" && anfang[w] !== "")}
+      koerper={{ stelle: stelle.id, tag, ende, anfang, nummer, betreiber, quellen }}
     >
       <h4 className="ui-zwischentitel">Alter Zähler{alt?.nummer ? ` ${alt.nummer}` : ""}</h4>
       <Formular>
         <DatumFeld label="Getauscht am" wert={tag} onChange={setTag} />
-        <StaendeFelder s={s} titel="Endstand" w={ende} onChange={setEnde} />
+        <StaendeFelder stelle={stelle} titel="Endstand" werte={ende} onChange={setEnde} />
       </Formular>
       {gelesen.length > 0 && (
         <p className="ui-neben">
@@ -445,61 +453,73 @@ function WechselDialog({ s, zu, speichern }: { s: Stelle; zu: () => void; speich
       )}
       <h4 className="ui-zwischentitel">Neuer Zähler</h4>
       <Formular>
-        <StaendeFelder s={s} titel="Anfangsstand" w={anfang} onChange={setAnfang} />
+        <StaendeFelder stelle={stelle} titel="Anfangsstand" werte={anfang} onChange={setAnfang} />
         <TextFeld label="Zählernummer" wert={nummer} onChange={setNummer} />
-        <TextFeld label={betreiberName(s)} wert={betreiber} onChange={setBetreiber} />
+        <TextFeld label={betreiberName(stelle)} wert={betreiber} onChange={setBetreiber} />
       </Formular>
-      <Ablesung s={s} an={quellen} onChange={setQuellen} />
+      <Ablesung stelle={stelle} an={quellen} onChange={setQuellen} />
     </Rahmen>
   );
 }
 
 function GeraetDialog({
-  s,
-  g,
+  stelle,
+  geraet,
   zu,
   speichern,
   loeschen,
 }: {
-  s: Stelle;
-  g: Geraet | null;
+  stelle: Stelle;
+  geraet: Geraet | null;
   zu: () => void;
   speichern: Speichern;
   loeschen?: () => void;
 }) {
-  const [x, setX] = useState<Omit<Geraet, "id" | "anfang" | "ende"> & { id?: string; anfang: Eingabe; ende: Eingabe }>(
-    () => g ?? { stelle: s.id, nummer: "", betreiber: "", einbau: null, ausbau: null, anfang: {}, ende: {}, notiz: "" },
+  const [entwurf, setEntwurf] = useState<
+    Omit<Geraet, "id" | "anfang" | "ende"> & { id?: string; anfang: Eingabe; ende: Eingabe }
+  >(
+    () =>
+      geraet ?? {
+        stelle: stelle.id,
+        nummer: "",
+        betreiber: "",
+        einbau: null,
+        ausbau: null,
+        anfang: {},
+        ende: {},
+        notiz: "",
+      },
   );
-  const [quellen, setQuellen] = useState(() => startQuellen(s));
-  const set = (p: Partial<typeof x>) => setX({ ...x, ...p });
+  const [quellen, setQuellen] = useState(() => startQuellen(stelle));
+  const set = (p: Partial<typeof entwurf>) => setEntwurf({ ...entwurf, ...p });
   return (
     <Rahmen
-      titel={g ? `${s.name} ändern` : `${s.name} eintragen`}
+      titel={geraet ? `${stelle.name} ändern` : `${stelle.name} eintragen`}
       zu={zu}
       speichern={speichern}
       loeschen={loeschen}
-      b={{ zaehler: g?.ausbau ? x : { ...x, quellen } }}
+      koerper={{ zaehler: geraet?.ausbau ? entwurf : { ...entwurf, quellen } }}
     >
       <Formular>
-        <TextFeld label="Zählernummer" wert={x.nummer} onChange={(nummer) => set({ nummer })} />
-        <TextFeld label={betreiberName(s)} wert={x.betreiber} onChange={(betreiber) => set({ betreiber })} />
-        <DatumFeld label="Eingebaut am" wert={x.einbau ?? ""} onChange={(v) => set({ einbau: v || null })} />
+        <TextFeld label="Zählernummer" wert={entwurf.nummer} onChange={(nummer) => set({ nummer })} />
+        <TextFeld label={betreiberName(stelle)} wert={entwurf.betreiber} onChange={(betreiber) => set({ betreiber })} />
+        <DatumFeld label="Eingebaut am" wert={entwurf.einbau ?? ""} onChange={(v) => set({ einbau: v || null })} />
         <StaendeFelder
-          s={s}
+          stelle={stelle}
           titel="Anfangsstand"
-          w={x.anfang}
+          werte={entwurf.anfang}
           hinweis="beim Einbau, falls bekannt"
           onChange={(anfang) => set({ anfang })}
         />
-        {g?.ausbau && (
+        {geraet?.ausbau && (
           <>
-            <DatumFeld label="Ausgebaut am" wert={x.ausbau ?? ""} onChange={(v) => set({ ausbau: v || null })} />
-            <StaendeFelder s={s} titel="Endstand" w={x.ende} onChange={(ende) => set({ ende })} />
+            <DatumFeld label="Ausgebaut am" wert={entwurf.ausbau ?? ""} onChange={(v) => set({ ausbau: v || null })} />
+            <StaendeFelder stelle={stelle} titel="Endstand" werte={entwurf.ende} onChange={(ende) => set({ ende })} />
           </>
         )}
-        <TextFeld label="Notiz" wert={x.notiz} onChange={(notiz) => set({ notiz })} />
+        <TextFeld label="Notiz" wert={entwurf.notiz} onChange={(notiz) => set({ notiz })} />
       </Formular>
-      {!g?.ausbau && <Ablesung s={s} an={quellen} onChange={setQuellen} />}
+      {!geraet?.ausbau && <Ablesung stelle={stelle} an={quellen} onChange={setQuellen} />}
     </Rahmen>
   );
 }
@@ -521,7 +541,7 @@ function StelleDialog({
       zu={zu}
       speichern={speichern}
       bereit={!!name.trim()}
-      b={{ name, art }}
+      koerper={{ name, art }}
     >
       <p className="ui-neben">
         Zum Beispiel ein eigener Zähler für die Wärmepumpe, die Gartenbewässerung oder eine Einliegerwohnung. So

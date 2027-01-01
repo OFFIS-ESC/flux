@@ -50,10 +50,10 @@ const stand = () =>
     .join("|");
 
 function stromJeTag(ids: string[], von: string, bis: string): Map<string, Map<string, StromTag>> {
-  const s = stand();
-  if (s !== cacheStand || stromCache.size > 20_000) {
+  const hausstand = stand();
+  if (hausstand !== cacheStand || stromCache.size > 20_000) {
     stromCache.clear();
-    cacheStand = s;
+    cacheStand = hausstand;
   }
   const out = new Map(ids.map((id) => [id, new Map<string, StromTag>()]));
   const heute = tagIso(new Date());
@@ -65,16 +65,19 @@ function stromJeTag(ids: string[], von: string, bis: string): Map<string, Map<st
     });
 
     if (!fehlt.length) continue;
-    const { von: a, bis: b } = db.dayBounds(tag);
-    const je = fehlt.map((id) => ({ id, v: db.getConsumerViertelstunden(id, a, b).filter((q) => q.verbrauch > 0) }));
+    const { von: anfang, bis: ende } = db.dayBounds(tag);
+    const jeVerbraucher = fehlt.map((id) => ({
+      id,
+      v: db.getConsumerViertelstunden(id, anfang, ende).filter((q) => q.verbrauch > 0),
+    }));
     const leer = (): StromTag => ({ kwh: 0, netzKwh: 0, netzKosten: 0, eigenKwh: 0, eigenKosten: 0, co2Kg: 0 });
-    const t = new Map(fehlt.map((id) => [id, leer()]));
-    if (je.some((x) => x.v.length)) {
+    const tage = new Map(fehlt.map((id) => [id, leer()]));
+    if (jeVerbraucher.some((x) => x.v.length)) {
       const eff = db.effectiveSettings(tag);
       const spot = db.getSpotpreise(tag)?.prices ?? null;
       const haus = new Map(
         db
-          .getViertelstunden(a, b)
+          .getViertelstunden(anfang, ende)
           .map((v) => [
             v.ts,
             v.verbrauch > 0
@@ -84,25 +87,25 @@ function stromJeTag(ids: string[], von: string, bis: string): Map<string, Map<st
       );
 
       const co2 = db.getCo2Summe(tag);
-      const g = co2.punkte > 0 && co2.schnittIntensitaet > 0 ? co2.schnittIntensitaet : CO2_NETZ_ERSATZ;
-      for (const { id, v } of je) {
-        const x = t.get(id)!;
-        for (const q of v) {
-          const slot = new Date(Date.parse(q.ts) - 900_000);
-          const ct = preisAm(spot, slot);
-          const eigen = q.verbrauch * (haus.get(q.ts) ?? 0);
-          const netz = q.verbrauch - eigen;
-          x.kwh += q.verbrauch;
-          x.netzKwh += netz;
-          x.eigenKwh += eigen;
-          x.netzKosten += netz * bezugspreisVS(eff, slot, ct);
-          x.eigenKosten += eigen * einspeiseVerguetungVS(eff, ct);
-          x.co2Kg += (netz * g) / 1000;
+      const grammJeKwh = co2.punkte > 0 && co2.schnittIntensitaet > 0 ? co2.schnittIntensitaet : CO2_NETZ_ERSATZ;
+      for (const { id, v: werte } of jeVerbraucher) {
+        const stromtag = tage.get(id)!;
+        for (const viertelstunde of werte) {
+          const slot = new Date(Date.parse(viertelstunde.ts) - 900_000);
+          const preis = preisAm(spot, slot);
+          const eigen = viertelstunde.verbrauch * (haus.get(viertelstunde.ts) ?? 0);
+          const netz = viertelstunde.verbrauch - eigen;
+          stromtag.kwh += viertelstunde.verbrauch;
+          stromtag.netzKwh += netz;
+          stromtag.eigenKwh += eigen;
+          stromtag.netzKosten += netz * bezugspreisVS(eff, slot, preis);
+          stromtag.eigenKosten += eigen * einspeiseVerguetungVS(eff, preis);
+          stromtag.co2Kg += (netz * grammJeKwh) / 1000;
         }
       }
     }
 
-    for (const [id, x] of t) {
+    for (const [id, x] of tage) {
       out.get(id)!.set(tag, x);
       if (tag < heute) stromCache.set(`${id}|${tag}`, x);
     }
@@ -140,14 +143,14 @@ export interface BilanzZeile {
 // Je Erzeuger: was hineinging, welche Wärme herauskam und was sie gekostet hat.
 export function waermebilanz(von: string, bis: string, quellen: SourceConfig[] = db.loadSources()): BilanzZeile[] {
   const zaehler = brennstoffZaehler(quellen);
-  const a = db.dayBounds(von).von;
-  const b = db.dayBounds(bis).bis;
+  const anfang = db.dayBounds(von).von;
+  const ende = db.dayBounds(bis).bis;
   const heute = tagIso(new Date());
   const name = (id: string) => quellen.find((s) => s.id === id)?.label ?? id;
   const zeilen: BilanzZeile[] = [];
   const waermeJeTag = (id: string) => {
     const m = new Map<string, number>();
-    for (const q of db.getWaermeViertelstunden(id, a, b)) {
+    for (const q of db.getWaermeViertelstunden(id, anfang, ende)) {
       const t = tagIso(new Date(Date.parse(q.ts) - 60_000));
       m.set(t, (m.get(t) ?? 0) + q.kwh);
     }
@@ -155,7 +158,7 @@ export function waermebilanz(von: string, bis: string, quellen: SourceConfig[] =
   };
 
   const zeile = (
-    x: Omit<
+    angaben: Omit<
       BilanzZeile,
       | "ein"
       | "menge"
@@ -174,65 +177,75 @@ export function waermebilanz(von: string, bis: string, quellen: SourceConfig[] =
     >,
     wartungJahr = 0,
   ): void => {
-    const s = (f: (t: TagWerte) => number) => x.tage.reduce((n, t) => n + f(t), 0);
-    const teil = (f: (t: TagWerte) => number | null) => (x.tage.some((t) => f(t) != null) ? s((t) => f(t) ?? 0) : null);
+    const summe = (f: (t: TagWerte) => number) => angaben.tage.reduce((n, t) => n + f(t), 0);
+    const teil = (f: (t: TagWerte) => number | null) =>
+      angaben.tage.some((t) => f(t) != null) ? summe((t) => f(t) ?? 0) : null;
     // Der Wärmepreis vergleicht nur Tage, an denen Kosten und Wärme bekannt sind.
-    const mit = x.tage.filter((t) => t.kosten != null && t.waerme != null);
-    const w = mit.reduce((n, t) => n + t.waerme!, 0);
+    const mit = angaben.tage.filter((t) => t.kosten != null && t.waerme != null);
+    const waerme = mit.reduce((n, t) => n + t.waerme!, 0);
     zeilen.push({
-      ...x,
-      ein: s((t) => t.ein),
-      menge: s((t) => t.menge),
+      ...angaben,
+      ein: summe((t) => t.ein),
+      menge: summe((t) => t.menge),
       waerme: teil((t) => t.waerme),
       ww: teil((t) => t.ww),
       kosten: teil((t) => t.kosten),
-      grund: s((t) => t.grund),
-      bonus: s((t) => t.bonus),
-      wartung: (wartungJahr * x.tage.length) / 365,
-      co2Kg: s((t) => t.co2Kg),
-      netzKwh: s((t) => t.netzKwh),
-      netzKosten: s((t) => t.netzKosten),
-      eigenKwh: s((t) => t.eigenKwh),
-      eigenKosten: s((t) => t.eigenKosten),
-      preisCt: w > 0.5 ? (100 * mit.reduce((n, t) => n + t.kosten!, 0)) / w : null,
+      grund: summe((t) => t.grund),
+      bonus: summe((t) => t.bonus),
+      wartung: (wartungJahr * angaben.tage.length) / 365,
+      co2Kg: summe((t) => t.co2Kg),
+      netzKwh: summe((t) => t.netzKwh),
+      netzKosten: summe((t) => t.netzKosten),
+      eigenKwh: summe((t) => t.eigenKwh),
+      eigenKosten: summe((t) => t.eigenKosten),
+      preisCt: waerme > 0.5 ? (100 * mit.reduce((n, t) => n + t.kosten!, 0)) / waerme : null,
     });
   };
 
   const leer = { netzKwh: 0, netzKosten: 0, eigenKwh: 0, eigenKosten: 0 };
   const erz = waermeerzeuger(quellen);
 
-  for (const z of zaehler) {
+  for (const brennstoffzaehler of zaehler) {
     const gem =
-      z.art !== "fernwaerme" && z.src.bsErzeuger && erz.find((e) => e.id === z.src.bsErzeuger)?.mitWaerme
-        ? waermeJeTag(z.src.bsErzeuger)
+      brennstoffzaehler.art !== "fernwaerme" &&
+      brennstoffzaehler.src.bsErzeuger &&
+      erz.find((e) => e.id === brennstoffzaehler.src.bsErzeuger)?.mitWaerme
+        ? waermeJeTag(brennstoffzaehler.src.bsErzeuger)
         : null;
-    const grad = nutzungsgrad(z);
+    const grad = nutzungsgrad(brennstoffzaehler);
     zeile(
       {
-        id: z.id,
-        art: z.art,
-        label: z.src.bsErzeuger ? (quellen.find((s) => s.id === z.src.bsErzeuger)?.label ?? z.label) : z.label,
+        id: brennstoffzaehler.id,
+        art: brennstoffzaehler.art,
+        label: brennstoffzaehler.src.bsErzeuger
+          ? (quellen.find((s) => s.id === brennstoffzaehler.src.bsErzeuger)?.label ?? brennstoffzaehler.label)
+          : brennstoffzaehler.label,
         brennstoff: true,
-        einheit: z.einheit,
-        geschaetzt: z.geschaetzt,
-        waermeGemessen: !!gem || z.art === "fernwaerme",
-        tage: tageskosten(z, von, bis, zaehler).map((t) => {
-          const waerme = gem ? (gem.get(t.tag) ?? 0) : t.kwh * grad;
+        einheit: brennstoffzaehler.einheit,
+        geschaetzt: brennstoffzaehler.geschaetzt,
+        waermeGemessen: !!gem || brennstoffzaehler.art === "fernwaerme",
+        tage: tageskosten(brennstoffzaehler, von, bis, zaehler).map((tageswerte) => {
+          const waerme = gem ? (gem.get(tageswerte.tag) ?? 0) : tageswerte.kwh * grad;
           return {
-            tag: t.tag,
-            ein: t.kwh,
-            menge: t.menge,
+            tag: tageswerte.tag,
+            ein: tageswerte.kwh,
+            menge: tageswerte.menge,
             waerme,
-            ww: t.wwKwh == null ? null : t.kwh > 0 ? waerme * Math.min(1, t.wwKwh / t.kwh) : 0,
-            kosten: t.kosten,
-            grund: t.grund,
-            bonus: t.bonus,
-            co2Kg: t.co2Kg,
+            ww:
+              tageswerte.wwKwh == null
+                ? null
+                : tageswerte.kwh > 0
+                  ? waerme * Math.min(1, tageswerte.wwKwh / tageswerte.kwh)
+                  : 0,
+            kosten: tageswerte.kosten,
+            grund: tageswerte.grund,
+            bonus: tageswerte.bonus,
+            co2Kg: tageswerte.co2Kg,
             ...leer,
           };
         }),
       },
-      Number(z.src.bsWartungJahr) || 0,
+      Number(brennstoffzaehler.src.bsWartungJahr) || 0,
     );
   }
 
@@ -245,15 +258,15 @@ export function waermebilanz(von: string, bis: string, quellen: SourceConfig[] =
     bis,
   );
 
-  for (const e of andere) {
-    const kpi = e.ueberModus
-      ? new Map(aggregateWpKpiRaw(von, bis < heute ? bis : heute, e.id).map((r) => [r.tag, r]))
+  for (const geraet of andere) {
+    const kpi = geraet.ueberModus
+      ? new Map(aggregateWpKpiRaw(von, bis < heute ? bis : heute, geraet.id).map((r) => [r.tag, r]))
       : null;
-    const gem = e.mitWaerme ? waermeJeTag(e.id) : null;
-    const sonne = kannSchaetzen(e);
+    const gem = geraet.mitWaerme ? waermeJeTag(geraet.id) : null;
+    const sonne = kannSchaetzen(geraet);
     const tage: TagWerte[] = [];
-    for (const [tag, x] of strom.get(e.id)!) {
-      const k = kpi?.get(tag);
+    for (const [tag, stromtag] of strom.get(geraet.id)!) {
+      const zeile = kpi?.get(tag);
       let anteil = 1;
 
       let waerme: number | null = null;
@@ -262,44 +275,44 @@ export function waermebilanz(von: string, bis: string, quellen: SourceConfig[] =
 
       if (kpi) {
         // Strom fürs Kühlen gehört nicht zur Wärme
-        anteil = k && k.energieKwh > 0 ? Math.max(0, 1 - (k.energieKuehlKwh ?? 0) / k.energieKwh) : 1;
-        waerme = k ? k.waermeKwh : 0;
-        ww = k ? (k.waermeWwKwh ?? 0) : 0;
+        anteil = zeile && zeile.energieKwh > 0 ? Math.max(0, 1 - (zeile.energieKuehlKwh ?? 0) / zeile.energieKwh) : 1;
+        waerme = zeile ? zeile.waermeKwh : 0;
+        ww = zeile ? (zeile.waermeWwKwh ?? 0) : 0;
       } else {
         waerme = gem
           ? (gem.get(tag) ?? 0)
-          : REIN_ELEKTRISCH.includes(e.art)
-            ? x.kwh
+          : REIN_ELEKTRISCH.includes(geraet.art)
+            ? stromtag.kwh
             : sonne
-              ? solarWaermeTag(e, tag, heute)
+              ? solarWaermeTag(geraet, tag, heute)
               : null;
 
-        ww = !e.warmwasser ? 0 : e.auchHeizung ? null : waerme;
+        ww = !geraet.warmwasser ? 0 : geraet.auchHeizung ? null : waerme;
       }
 
       tage.push({
         tag,
-        ein: x.kwh * anteil,
-        menge: x.kwh * anteil,
+        ein: stromtag.kwh * anteil,
+        menge: stromtag.kwh * anteil,
         waerme,
         ww,
-        kosten: (x.netzKosten + x.eigenKosten) * anteil,
+        kosten: (stromtag.netzKosten + stromtag.eigenKosten) * anteil,
         grund: 0,
         bonus: 0,
-        co2Kg: x.co2Kg * anteil,
-        netzKwh: x.netzKwh * anteil,
-        netzKosten: x.netzKosten * anteil,
-        eigenKwh: x.eigenKwh * anteil,
-        eigenKosten: x.eigenKosten * anteil,
+        co2Kg: stromtag.co2Kg * anteil,
+        netzKwh: stromtag.netzKwh * anteil,
+        netzKosten: stromtag.netzKosten * anteil,
+        eigenKwh: stromtag.eigenKwh * anteil,
+        eigenKosten: stromtag.eigenKosten * anteil,
       });
     }
 
     while (tage.length && tage[0].ein <= 0 && !(tage[0].waerme! > 0)) tage.shift(); // vor der ersten Aufzeichnung
     if (tage.length) {
       zeile({
-        id: e.id,
-        art: e.art,
-        label: name(e.id) || ARTEN[e.art].label,
+        id: geraet.id,
+        art: geraet.art,
+        label: name(geraet.id) || ARTEN[geraet.art].label,
         brennstoff: false,
         einheit: "kWh",
         geschaetzt: sonne,
@@ -321,28 +334,28 @@ export interface VerlaufPunkt {
 }
 
 // Bilanz je Tag oder Monat für das Diagramm.
-export function verlauf(z: BilanzZeile[], raster: "tag" | "monat", von: string, bis: string): VerlaufPunkt[] {
-  const m = new Map<string, VerlaufPunkt>();
+export function verlauf(zeilen: BilanzZeile[], raster: "tag" | "monat", von: string, bis: string): VerlaufPunkt[] {
+  const punkte = new Map<string, VerlaufPunkt>();
   for (const t of alleTage(von, bis)) {
     const k = raster === "tag" ? t : t.slice(0, 7);
-    if (!m.has(k)) m.set(k, { k, je: {}, grund: 0, bonus: 0 });
+    if (!punkte.has(k)) punkte.set(k, { k, je: {}, grund: 0, bonus: 0 });
   }
   const plus = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : a + b);
-  for (const x of z) {
-    for (const t of x.tage) {
-      const p = m.get(raster === "tag" ? t.tag : t.tag.slice(0, 7));
-      if (!p) continue;
-      const j = (p.je[x.id] ??= { waerme: null, kosten: null, co2Kg: 0, ein: 0 });
-      j.waerme = plus(j.waerme, t.waerme);
-      j.kosten = plus(j.kosten, t.kosten);
-      j.co2Kg += t.co2Kg;
-      j.ein += t.ein;
-      p.grund += t.grund;
-      p.bonus += t.bonus;
+  for (const zeile of zeilen) {
+    for (const tagWerte of zeile.tage) {
+      const verlaufPunkt = punkte.get(raster === "tag" ? tagWerte.tag : tagWerte.tag.slice(0, 7));
+      if (!verlaufPunkt) continue;
+      const anteil = (verlaufPunkt.je[zeile.id] ??= { waerme: null, kosten: null, co2Kg: 0, ein: 0 });
+      anteil.waerme = plus(anteil.waerme, tagWerte.waerme);
+      anteil.kosten = plus(anteil.kosten, tagWerte.kosten);
+      anteil.co2Kg += tagWerte.co2Kg;
+      anteil.ein += tagWerte.ein;
+      verlaufPunkt.grund += tagWerte.grund;
+      verlaufPunkt.bonus += tagWerte.bonus;
     }
   }
 
-  return [...m.values()];
+  return [...punkte.values()];
 }
 
 // Strom und Brennstoffe zusammen, für den Rückblick. Der Strom der Wärmepumpe steckt in den Stromkosten.
@@ -360,32 +373,32 @@ export function energiekosten(
   co2StromKg: number;
   preisFehlt: boolean;
 } {
-  const s = db.loadSettings();
+  const einstellungen = db.loadSettings();
   const heute = tagIso(new Date());
-  const da = new Map(db.getAllHistory().map((h) => [h.date, h.netzbezug ?? 0]));
+  const bezug = new Map(db.getAllHistory().map((h) => [h.date, h.netzbezug ?? 0]));
   let strom = 0,
     verguetung = 0,
     co2StromKg = 0;
   for (const t of alleTage(von, bis < heute ? bis : heute)) {
-    if (t !== heute && !da.has(t)) continue;
-    const k = computeTagesKosten(t, s);
+    if (t !== heute && !bezug.has(t)) continue;
+    const k = computeTagesKosten(t, einstellungen);
     strom += k.bezugskosten;
     verguetung += k.einspeiseverguetung + k.sharingVerguetung;
     const c = db.getCo2Summe(t);
-    co2StromKg += c.punkte > 0 ? c.emissionenG / 1000 : ((da.get(t) ?? 0) * CO2_NETZ_ERSATZ) / 1000;
+    co2StromKg += c.punkte > 0 ? c.emissionenG / 1000 : ((bezug.get(t) ?? 0) * CO2_NETZ_ERSATZ) / 1000;
   }
 
-  const b = waermebilanz(von, bis).filter((x) => x.brennstoff);
+  const zeilen = waermebilanz(von, bis).filter((x) => x.brennstoff);
   return {
     strom,
     verguetung,
-    brennstoff: b.reduce((n, x) => n + (x.kosten ?? 0), 0),
-    grund: b.reduce((n, x) => n + x.grund, 0),
-    bonus: b.reduce((n, x) => n + x.bonus, 0),
-    wartung: b.reduce((n, x) => n + x.wartung, 0),
-    co2BrennstoffKg: b.reduce((n, x) => n + x.co2Kg, 0),
+    brennstoff: zeilen.reduce((n, x) => n + (x.kosten ?? 0), 0),
+    grund: zeilen.reduce((n, x) => n + x.grund, 0),
+    bonus: zeilen.reduce((n, x) => n + x.bonus, 0),
+    wartung: zeilen.reduce((n, x) => n + x.wartung, 0),
+    co2BrennstoffKg: zeilen.reduce((n, x) => n + x.co2Kg, 0),
     co2StromKg,
-    preisFehlt: b.some((x) => x.ein > 0 && x.kosten == null),
+    preisFehlt: zeilen.some((x) => x.ein > 0 && x.kosten == null),
   };
 }
 
@@ -402,23 +415,23 @@ export interface Preisvergleich {
 // Arbeitszahl an vergangenen Tagen mit ähnlicher Außentemperatur. null bei zu wenigen Tagen.
 export function arbeitszahlBei(aussen: number | null, heute = tagIso(new Date())): number | null {
   const seit = alleTage(heute, heute)[0].replace(/^\d{4}/, (j) => String(Number(j) - 1));
-  const r = wpAuswahl()
+  const kennzahlen = wpAuswahl()
     .flatMap((id) => db.getWpKpiRange(seit, heute, id))
     .sort((x, y) => x.tag.localeCompare(y.tag))
     .filter((x) => x.waermeHeizKwh > 2 && x.energieHeizKwh > 0.5);
   const nah =
     aussen == null
       ? []
-      : r.filter(
+      : kennzahlen.filter(
           (x) =>
             (x.aussenTempHeiz ?? x.aussenTempTag) != null &&
             Math.abs((x.aussenTempHeiz ?? x.aussenTempTag)! - aussen) <= 3,
         );
 
-  const l = nah.length >= 3 ? nah : r.slice(-30);
-  const w = l.reduce((n, x) => n + x.waermeHeizKwh, 0);
-  const e = l.reduce((n, x) => n + x.energieHeizKwh, 0);
-  return l.length >= 3 && e > 0 ? w / e : null;
+  const auswahl = nah.length >= 3 ? nah : kennzahlen.slice(-30);
+  const waerme = auswahl.reduce((n, x) => n + x.waermeHeizKwh, 0);
+  const strom = auswahl.reduce((n, x) => n + x.energieHeizKwh, 0);
+  return auswahl.length >= 3 && strom > 0 ? waerme / strom : null;
 }
 
 let vglCache: { ts: number; b: number | null; az: number | null; aussen: number | null } | null = null;
@@ -444,10 +457,10 @@ export function preisvergleich(
   }
 
   // Reicht der Überschuss für einen üblichen Verdichter, zählt die entgangene Vergütung, sonst der Bezugspreis.
-  const { b, az } = vglCache;
+  const { b: basis, az: arbeitszahl } = vglCache;
   const strom = (ueberschussW > 500 ? verguetungEur : stromEur) * 100;
-  const wp = az ? strom / az : null;
-  return { wp, brennstoff: b, vorteil: wp != null && b != null ? b - wp : null, arbeitszahl: az };
+  const wp = arbeitszahl ? strom / arbeitszahl : null;
+  return { wp, brennstoff: basis, vorteil: wp != null && basis != null ? basis - wp : null, arbeitszahl: arbeitszahl };
 }
 
 // Zwischenstand verwerfen, damit geänderte Preise sofort gelten.

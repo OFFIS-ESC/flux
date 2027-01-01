@@ -114,16 +114,16 @@ const LUEFTER: Array<[string, string]> = [
 ];
 
 // Schlösser und Alarmanlage bleiben unerreichbar, auch wenn eine Regel eine andere startet.
-export function regelGesperrt(r: Rule, alle: Rule[], tiefe = 0): boolean {
-  const a = [...(r.onActions ?? []), ...(r.offActions ?? [])];
+export function regelGesperrt(regel: Rule, alle: Rule[], tiefe = 0): boolean {
+  const aktionen = [...(regel.onActions ?? []), ...(regel.offActions ?? [])];
   return (
     tiefe > 8 ||
-    a.some(
+    aktionen.some(
       (x) =>
         x.type === "alarm" ||
         (x.type === "ccu" && x.ccuAktion === "lock") ||
         (x.type === "rule" &&
-          alle.some((y) => y.id === x.ruleId && y.id !== r.id && regelGesperrt(y, alle, tiefe + 1))),
+          alle.some((y) => y.id === x.ruleId && y.id !== regel.id && regelGesperrt(y, alle, tiefe + 1))),
     )
   );
 }
@@ -137,10 +137,10 @@ const aufheizziel = () => {
 // Alle Funktionen, die sich freigeben lassen. Die Liste folgt den Einstellungen, nicht dem
 // Zustand der Geräte, damit bei einem Ausfall nichts in Home Assistant verschwindet.
 export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassistant"): Befehl[] {
-  const l: Befehl[] = [];
+  const befehle: Befehl[] = [];
   const ein = sources.filter((s) => s.enabled);
   if (getSinks().some((s) => s.enabled && istCtSenke(s))) {
-    const x = (
+    const neuerSchalter = (
       id: string,
       name: string,
       symbol: string,
@@ -148,7 +148,7 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
       setze: (an: boolean) => boolean,
       hinweis: string,
     ) =>
-      l.push({
+      befehle.push({
         id,
         geraet: "haus",
         gruppe: "Speicherregelung",
@@ -160,7 +160,7 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
         tue: schalter((a) => erfolg(setze(a), "Keine aktive Senke für die Speicherregelung")),
       });
 
-    x(
+    neuerSchalter(
       "speicher_laden_sperren",
       "Laden der Speicher sperren",
       "battery-lock",
@@ -169,7 +169,7 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
       "Entladen bleibt möglich.",
     );
 
-    x(
+    neuerSchalter(
       "speicher_entladen_sperren",
       "Entladen der Speicher sperren",
       "battery-lock",
@@ -178,7 +178,7 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
       "Laden bleibt möglich.",
     );
 
-    x(
+    neuerSchalter(
       "speicher_anhalten",
       "Speicher auf 0 W fahren",
       "battery-off",
@@ -188,29 +188,29 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
     );
   }
 
-  for (const s of ein) {
-    const g = kennung(s.id);
-    const dran = { geraet: geraete.has(g) ? g : "haus", gruppe: s.label || s.id };
-    const takt = Math.max(30, 2 * (s.intervalSec ?? 10) + 10);
-    if (s.role === "evcc" && s.connection !== "homeassistant") {
-      const cfg = { host: s.evccHost ?? "", loadpoint: s.evccLoadpoint };
-      const st = getEvccState(s.id);
-      const m = st?.mode === "pv" || st?.mode === "minpv" ? "smart" : st?.mode;
-      l.push(
+  for (const quelle of ein) {
+    const geraet = kennung(quelle.id);
+    const dran = { geraet: geraete.has(geraet) ? geraet : "haus", gruppe: quelle.label || quelle.id };
+    const takt = Math.max(30, 2 * (quelle.intervalSec ?? 10) + 10);
+    if (quelle.role === "evcc" && quelle.connection !== "homeassistant") {
+      const cfg = { host: quelle.evccHost ?? "", loadpoint: quelle.evccLoadpoint };
+      const zustand = getEvccState(quelle.id);
+      const modus = zustand?.mode === "pv" || zustand?.mode === "minpv" ? "smart" : zustand?.mode;
+      befehle.push(
         {
           ...dran,
-          id: `${g}_lademodus`,
+          id: `${geraet}_lademodus`,
           name: "Lademodus",
           art: "select",
           symbol: "ev-station",
           optionen: LADEN.map((x) => x[1]),
-          wert: m ? nenne(LADEN, m) : null,
+          wert: modus ? nenne(LADEN, modus) : null,
           haltbarS: takt,
           tue: auswahl(LADEN, (w) => evccSetMode(cfg, w)),
         },
         {
           ...dran,
-          id: `${g}_ladelimit`,
+          id: `${geraet}_ladelimit`,
           name: "Ladelimit",
           art: "number",
           symbol: "battery-charging-80",
@@ -218,64 +218,64 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
           min: 20,
           max: 100,
           schritt: 5,
-          wert: st?.limitSoc ?? null,
+          wert: zustand?.limitSoc ?? null,
           haltbarS: takt,
           tue: zahl(20, 100, (n) => evccSetLimitSoc(cfg, n)),
         },
       );
-    } else if (s.role === "vallox") {
+    } else if (quelle.role === "vallox") {
       const cfg = {
-        extern: s.geraeteMqttExtern,
-        host: s.geraeteMqttHost,
-        port: s.geraeteMqttPort,
-        topic: s.geraeteMqttTopic ?? "vallox",
+        extern: quelle.geraeteMqttExtern,
+        host: quelle.geraeteMqttHost,
+        port: quelle.geraeteMqttPort,
+        topic: quelle.geraeteMqttTopic ?? "vallox",
       };
 
-      const st = getValloxState(s.id);
-      l.push(
+      const zustand = getValloxState(quelle.id);
+      befehle.push(
         {
           ...dran,
-          id: `${g}_an`,
+          id: `${geraet}_an`,
           name: "Lüftung",
           art: "switch",
           symbol: "fan",
-          wert: st?.on ?? null,
+          wert: zustand?.on ?? null,
           haltbarS: takt,
           tue: schalter((a) => valloxSetPower(cfg, a)),
         },
         {
           ...dran,
-          id: `${g}_stufe`,
+          id: `${geraet}_stufe`,
           name: "Lüfterstufe",
           art: "number",
           symbol: "fan",
           min: VALLOX_SPEED_MIN,
           max: VALLOX_SPEED_MAX,
           schritt: 1,
-          wert: st?.speed ?? null,
+          wert: zustand?.speed ?? null,
           haltbarS: takt,
           tue: zahl(VALLOX_SPEED_MIN, VALLOX_SPEED_MAX, (n) => valloxSetSpeed(cfg, n)),
         },
       );
-    } else if (s.role === "mitsubishiAc") {
+    } else if (quelle.role === "mitsubishiAc") {
       const cfg = {
-        extern: s.geraeteMqttExtern,
-        host: s.geraeteMqttHost,
-        port: s.geraeteMqttPort,
-        topic: s.geraeteMqttTopic ?? "mitsubishi2mqtt",
+        extern: quelle.geraeteMqttExtern,
+        host: quelle.geraeteMqttHost,
+        port: quelle.geraeteMqttPort,
+        topic: quelle.geraeteMqttTopic ?? "mitsubishi2mqtt",
       };
 
-      const st = getAcState(s.id);
-      const roh = (st?.mode ?? "").toUpperCase();
-      const modus = !st?.ok
+      const zustand = getAcState(quelle.id);
+      const roh = (zustand?.mode ?? "").toUpperCase();
+      const modus = !zustand?.ok
         ? null
-        : st.power === false
+        : zustand.power === false
           ? "off"
           : nenne(KLIMA, roh === "HEAT_COOL" ? "AUTO" : roh === "FAN" ? "FAN_ONLY" : roh);
 
-      l.push({
+      befehle.push({
         ...dran,
-        id: `${g}_klima`,
+        id: `${geraet}_klima`,
         name: "Klimaanlage",
         art: "climate",
         hinweis: "Betriebsart, Temperatur und Lüfter.",
@@ -287,9 +287,9 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
         haltbarS: takt,
         wert: {
           modus,
-          temp: st?.temp ?? null,
-          ist: st?.roomTemp ?? null,
-          luefter: st?.fan ? nenne(LUEFTER, st.fan.toUpperCase()) : null,
+          temp: zustand?.temp ?? null,
+          ist: zustand?.roomTemp ?? null,
+          luefter: zustand?.fan ? nenne(LUEFTER, zustand.fan.toUpperCase()) : null,
         },
         tue: (v, teil) => {
           if (teil === "modus") {
@@ -303,30 +303,30 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
     }
 
     if (
-      s.deviceType === "heatpump" &&
-      (s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt") &&
-      s.heishaControlEnabled === true
+      quelle.deviceType === "heatpump" &&
+      (quelle.wpAnbindung === "heishamon" || quelle.wpAnbindung === "heishamon-mqtt") &&
+      quelle.heishaControlEnabled === true
     ) {
-      l.push(...waermepumpe(s, dran, takt));
+      befehle.push(...waermepumpe(quelle, dran, takt));
     }
 
     // Schalter, die FLUX selbst aus Home Assistant hat, gibt es dort schon.
     // Was über das Zielsystem selbst geschaltet wird, braucht dort keinen zweiten Schalter.
-    const ueber = istSystem(s.connection) ? s.connection : s.haSchalter ? "homeassistant" : null;
-    if (s.switchable && ueber !== ziel && (!istSystem(s.connection) || s.haSchalter)) {
-      const haupt = ein.find((x) => x.powerSourceId === s.id || x.id === s.subordinateOf);
-      const ziel = geraete.has(g) ? g : haupt && geraete.has(kennung(haupt.id)) ? kennung(haupt.id) : "haus";
-      l.push({
+    const ueber = istSystem(quelle.connection) ? quelle.connection : quelle.haSchalter ? "homeassistant" : null;
+    if (quelle.switchable && ueber !== ziel && (!istSystem(quelle.connection) || quelle.haSchalter)) {
+      const haupt = ein.find((x) => x.powerSourceId === quelle.id || x.id === quelle.subordinateOf);
+      const ziel = geraete.has(geraet) ? geraet : haupt && geraete.has(kennung(haupt.id)) ? kennung(haupt.id) : "haus";
+      befehle.push({
         geraet: ziel,
-        gruppe: s.label || s.id,
-        id: `${g}_schalter`,
-        name: ziel === g ? "Schalter" : s.label || s.id,
+        gruppe: quelle.label || quelle.id,
+        id: `${geraet}_schalter`,
+        name: ziel === geraet ? "Schalter" : quelle.label || quelle.id,
         art: "switch",
-        wert: switchStateCache[s.id] ?? null,
+        wert: switchStateCache[quelle.id] ?? null,
         haltbarS: takt,
         tue: schalter(async (a) => {
-          const ok = await switchSource(s, resolveSwitchChannel(s), a);
-          if (ok) switchStateCache[s.id] = a;
+          const ok = await switchSource(quelle, resolveSwitchChannel(quelle), a);
+          if (ok) switchStateCache[quelle.id] = a;
           return erfolg(ok, "Das Gerät hat den Befehl nicht angenommen");
         }),
       });
@@ -334,27 +334,27 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
   }
 
   const regeln = db.loadRules();
-  for (const r of regeln) {
-    if (regelGesperrt(r, regeln)) continue;
-    const id = kennung(r.id);
-    const g = { geraet: "haus", gruppe: "Regeln" };
-    const los = async (start: boolean) => erfolg(await manualTrigger(r.id, start), "Die Regel gibt es nicht mehr");
-    if (hatEnde(r)) {
-      l.push({
-        ...g,
+  for (const regel of regeln) {
+    if (regelGesperrt(regel, regeln)) continue;
+    const id = kennung(regel.id);
+    const ort = { geraet: "haus", gruppe: "Regeln" };
+    const los = async (start: boolean) => erfolg(await manualTrigger(regel.id, start), "Die Regel gibt es nicht mehr");
+    if (hatEnde(regel)) {
+      befehle.push({
+        ...ort,
         id: `regel_${id}`,
-        name: `Regel ${r.name}`,
+        name: `Regel ${regel.name}`,
         art: "switch",
         symbol: "play-circle",
         hinweis: "Starten und beenden, unabhängig von ihren Bedingungen.",
-        wert: getRuleActive(r.id),
-        tue: schalter((a) => (a === getRuleActive(r.id) ? { ok: true } : los(a))),
+        wert: getRuleActive(regel.id),
+        tue: schalter((a) => (a === getRuleActive(regel.id) ? { ok: true } : los(a))),
       });
     } else {
-      l.push({
-        ...g,
+      befehle.push({
+        ...ort,
         id: `ausloesen_${id}`,
-        name: `Regel ${r.name}`,
+        name: `Regel ${regel.name}`,
         art: "button",
         symbol: "play-circle",
         hinweis: "Einmal auslösen, unabhängig von ihren Bedingungen.",
@@ -364,16 +364,16 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
     }
   }
 
-  return l;
+  return befehle;
 }
 
-function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, takt: number): Befehl[] {
-  const g = kennung(s.id);
+function waermepumpe(quelle: SourceConfig, dran: { geraet: string; gruppe: string }, takt: number): Befehl[] {
+  const geraet = kennung(quelle.id);
   const haltbarS = Math.max(90, takt);
-  const ist = (n: string) => getHeishaRawValue(s.id, n);
+  const ist = (n: string) => getHeishaRawValue(quelle.id, n);
   const sende = async (set: string, value: number): Promise<Antwort> => {
-    const r = await sendHeishaCommands(s.url ?? "", s.heishaControlEnabled === true, [{ set, value }]);
-    for (const e of r.results) db.addHeishaLog(s.id, `[Home Assistant] ${e.set}`, e.value, e.ok, e.error ?? null);
+    const r = await sendHeishaCommands(quelle.url ?? "", quelle.heishaControlEnabled === true, [{ set, value }]);
+    for (const e of r.results) db.addHeishaLog(quelle.id, `[Home Assistant] ${e.set}`, e.value, e.ok, e.error ?? null);
     return { ok: r.ok, error: r.error ?? r.results.find((e) => e.error)?.error };
   };
 
@@ -387,10 +387,10 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
     return v == null ? null : v > 0;
   };
 
-  const l: Befehl[] = [
+  const befehle: Befehl[] = [
     {
       ...dran,
-      id: `${g}_an`,
+      id: `${geraet}_an`,
       name: "Wärmepumpe",
       art: "switch",
       symbol: "heat-pump",
@@ -401,7 +401,7 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
     },
     {
       ...dran,
-      id: `${g}_betriebsart`,
+      id: `${geraet}_betriebsart`,
       name: "Betriebsart",
       art: "select",
       symbol: "heat-pump",
@@ -413,7 +413,7 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
     },
     {
       ...dran,
-      id: `${g}_leise`,
+      id: `${geraet}_leise`,
       name: "Flüsterbetrieb",
       art: "select",
       symbol: "volume-low",
@@ -425,7 +425,7 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
     },
     {
       ...dran,
-      id: `${g}_heizen`,
+      id: `${geraet}_heizen`,
       name: direkt ? "Vorlauftemperatur Heizen" : "Heizkurve verschieben",
       art: "number",
       symbol: "chart-bell-curve",
@@ -446,7 +446,7 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
     },
     {
       ...dran,
-      id: `${g}_warmwasserziel`,
+      id: `${geraet}_warmwasserziel`,
       name: "Warmwasser Zieltemperatur",
       art: "number",
       symbol: "thermometer-water",
@@ -461,7 +461,7 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
     },
     {
       ...dran,
-      id: `${g}_aufheizen`,
+      id: `${geraet}_aufheizen`,
       name: "Warmwasser einmal aufheizen",
       art: "switch",
       symbol: "water-boiler",
@@ -476,7 +476,7 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
     },
     {
       ...dran,
-      id: `${g}_aufheizziel`,
+      id: `${geraet}_aufheizziel`,
       name: "Aufheizen bis",
       art: "number",
       symbol: "thermometer-chevron-up",
@@ -493,7 +493,7 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
     },
     {
       ...dran,
-      id: `${g}_fahrplan`,
+      id: `${geraet}_fahrplan`,
       name: "Fahrplan",
       art: "switch",
       symbol: "calendar-clock",
@@ -507,9 +507,9 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
   ];
 
   // Aufheizen und Fahrplan gibt es nur für die eine Wärmepumpe, die FLUX selbst steuert.
-  return steuerWp(sources)?.id === s.id
-    ? l
-    : l.filter((b) => ![`${g}_aufheizen`, `${g}_aufheizziel`, `${g}_fahrplan`].includes(b.id));
+  return steuerWp(sources)?.id === quelle.id
+    ? befehle
+    : befehle.filter((b) => ![`${geraet}_aufheizen`, `${geraet}_aufheizziel`, `${geraet}_fahrplan`].includes(b.id));
 }
 
 // ---- Ausführen ----------------------------------------------------------------
@@ -532,47 +532,61 @@ export async function fuehreAus(
   danach: () => void,
   von: SystemArt = "homeassistant",
 ): Promise<void> {
-  const k = `${id}/${teil ?? ""}`;
-  if (laeuft.has(k)) return void naechster.set(k, wert);
-  laeuft.add(k);
+  const schluessel = `${id}/${teil ?? ""}`;
+  if (laeuft.has(schluessel)) return void naechster.set(schluessel, wert);
+  laeuft.add(schluessel);
   try {
-    for (let w: string | undefined = wert; w !== undefined; w = naechster.get(k)) {
-      naechster.delete(k);
-      const b = suche();
-      if (!b) return; // Freigabe inzwischen entzogen
-      let r: Antwort;
+    for (let text0: string | undefined = wert; text0 !== undefined; text0 = naechster.get(schluessel)) {
+      naechster.delete(schluessel);
+      const befehl = suche();
+      if (!befehl) return; // Freigabe inzwischen entzogen
+      let antwort: Antwort;
       try {
-        r = await b.tue(w, teil);
+        antwort = await befehl.tue(text0, teil);
       } catch (e: any) {
-        r = { ok: false, error: e?.message ?? String(e) };
+        antwort = { ok: false, error: e?.message ?? String(e) };
       }
 
-      const text = b.art === "button" ? "ausgelöst" : w === "True" ? "an" : w === "False" ? "aus" : w.slice(0, 60);
-      const name = [b.gruppe !== b.name && b.gruppe !== "Regeln" ? b.gruppe : "", b.name].filter(Boolean).join(", ");
-      letzter[von] = { zeit: Date.now(), name, wert: text, ok: r.ok, error: r.error };
+      const text =
+        befehl.art === "button"
+          ? "ausgelöst"
+          : text0 === "True"
+            ? "an"
+            : text0 === "False"
+              ? "aus"
+              : text0.slice(0, 60);
+      const name = [befehl.gruppe !== befehl.name && befehl.gruppe !== "Regeln" ? befehl.gruppe : "", befehl.name]
+        .filter(Boolean)
+        .join(", ");
+      letzter[von] = { zeit: Date.now(), name, wert: text, ok: antwort.ok, error: antwort.error };
       db.addLog(
-        r.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn,
+        antwort.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn,
         von,
-        `Befehl aus ${SYSTEMNAME[von]}: ${name} → ${text}${r.ok ? "" : `, fehlgeschlagen: ${r.error}`}`,
+        `Befehl aus ${SYSTEMNAME[von]}: ${name} → ${text}${antwort.ok ? "" : `, fehlgeschlagen: ${antwort.error}`}`,
       );
 
-      if (r.ok) {
+      if (antwort.ok) {
         behoben(`habefehl:${id}`);
-        if (b.haltbarS) {
-          soll.set(k, {
-            wert: b.art === "switch" ? w === "True" : b.art === "number" || teil === "temp" ? Number(w) : w,
-            bis: Date.now() + b.haltbarS * 1000,
+        if (befehl.haltbarS) {
+          soll.set(schluessel, {
+            wert:
+              befehl.art === "switch"
+                ? text0 === "True"
+                : befehl.art === "number" || teil === "temp"
+                  ? Number(text0)
+                  : text0,
+            bis: Date.now() + befehl.haltbarS * 1000,
           });
         }
       } else {
-        soll.delete(k);
+        soll.delete(schluessel);
         stoerung(`habefehl:${id}`, {
           stufe: "warnung",
           ereignis: true,
           titel: `Ein Befehl aus ${SYSTEMNAME[von]} wurde nicht ausgeführt`,
           folge: `${name} wurde nicht auf „${text}“ gestellt.`,
           tun: "Prüfe, ob das Gerät erreichbar ist, und versuche es noch einmal.",
-          detail: r.error,
+          detail: antwort.error,
           seite: "homeassistant",
         });
       }
@@ -580,16 +594,16 @@ export async function fuehreAus(
       danach();
     }
   } finally {
-    laeuft.delete(k);
-    naechster.delete(k);
+    laeuft.delete(schluessel);
+    naechster.delete(schluessel);
   }
 }
 
 // Der angezeigte Wert. Direkt nach einem Befehl gilt der gewünschte, bis das Gerät ihn meldet,
 // sonst spränge die Anzeige in Home Assistant noch einmal zurück.
-export function anzeige(b: Befehl): unknown {
+export function anzeige(befehl: Befehl): unknown {
   const gilt = (teil: string, ist: unknown) => {
-    const k = `${b.id}/${teil}`;
+    const k = `${befehl.id}/${teil}`;
     const s = soll.get(k);
     if (!s) return ist;
     if (Date.now() > s.bis || ist === s.wert) {
@@ -599,7 +613,7 @@ export function anzeige(b: Befehl): unknown {
     return s.wert;
   };
 
-  return b.art === "climate"
-    ? Object.fromEntries(Object.entries(b.wert as object).map(([t, w]) => [t, gilt(t, w)]))
-    : gilt("", b.wert);
+  return befehl.art === "climate"
+    ? Object.fromEntries(Object.entries(befehl.wert as object).map(([t, w]) => [t, gilt(t, w)]))
+    : gilt("", befehl.wert);
 }

@@ -4,7 +4,7 @@
 // Seite „Börsenstrompreis“: Preise eines Tages und negative Stunden je Tag und Monat.
 
 import { useEffect, useMemo, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import type { FullState } from "./types";
 import { DateNav } from "./DateNav";
 import { ChartDownloadButton } from "./ChartDownloadButton";
@@ -55,8 +55,8 @@ interface Stat {
 const NEG = "#b3261e",
   SPREAD = "#3f6fb5";
 
-const WT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-const am = (d: string | null) => (d ? `am ${kurz(d)}` : undefined);
+const WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+const amTag = (d: string | null) => (d ? `am ${kurz(d)}` : undefined);
 
 export function BoersenstrompreisPage({ state }: { state: FullState }) {
   const heute = isoLokal();
@@ -91,14 +91,16 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
 
   // Kennzahlen des Tages
   const roh = tag?.prices ?? [];
-  const p = roh.length ? preisreihe(date, roh, art, state.settings) : null;
-  const min = p ? p.werte.indexOf(Math.min(...p.werte)) : -1;
-  const max = p ? p.werte.indexOf(Math.max(...p.werte)) : -1;
+  const preise = roh.length ? preisreihe(date, roh, art, state.settings) : null;
+  const min = preise ? preise.werte.indexOf(Math.min(...preise.werte)) : -1;
+  const max = preise ? preise.werte.indexOf(Math.max(...preise.werte)) : -1;
   const jetzt =
-    p && date === heute ? p.werte[Math.floor((Date.now() - p.zeit(0).getTime()) / (p.minuten * 60000))] : undefined;
-  const mittel = p ? p.werte.reduce((a, v) => a + v, 0) / p.werte.length : 0;
-  const negH = (roh.filter((v) => v < 0).length * (p?.minuten ?? 15)) / 60;
-  const ct = (v: number | undefined) => (v == null || !Number.isFinite(v) ? "–" : nf(v, 1));
+    preise && date === heute
+      ? preise.werte[Math.floor((Date.now() - preise.zeit(0).getTime()) / (preise.minuten * 60000))]
+      : undefined;
+  const mittel = preise ? preise.werte.reduce((a, v) => a + v, 0) / preise.werte.length : 0;
+  const negH = (roh.filter((v) => v < 0).length * (preise?.minuten ?? 15)) / 60;
+  const cent = (v: number | undefined) => (v == null || !Number.isFinite(v) ? "–" : zahlText(v, 1));
 
   const akt = jahr ?? stat?.jahr ?? Number(heute.slice(0, 4));
   const jahre = stat?.verfuegbareJahre ?? [akt];
@@ -141,26 +143,26 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
         {date === heute ? (
           <Kennzahl
             label="Jetzt"
-            wert={ct(jetzt)}
+            wert={cent(jetzt)}
             einheit="ct/kWh"
-            neben={p ? `Tagesmittel ${nf(mittel, 1)}` : undefined}
+            neben={preise ? `Tagesmittel ${zahlText(mittel, 1)}` : undefined}
           />
         ) : (
-          <Kennzahl label="Tagesmittel" wert={p ? nf(mittel, 1) : "–"} einheit="ct/kWh" />
+          <Kennzahl label="Tagesmittel" wert={preise ? zahlText(mittel, 1) : "–"} einheit="ct/kWh" />
         )}
         <Kennzahl
           label="Am günstigsten"
-          wert={p ? nf(p.werte[min], 1) : "–"}
+          wert={preise ? zahlText(preise.werte[min], 1) : "–"}
           einheit="ct/kWh"
-          neben={p ? `um ${uhr(p.zeit(min))} Uhr` : undefined}
+          neben={preise ? `um ${uhr(preise.zeit(min))} Uhr` : undefined}
         />
         <Kennzahl
           label="Am teuersten"
-          wert={p ? nf(p.werte[max], 1) : "–"}
+          wert={preise ? zahlText(preise.werte[max], 1) : "–"}
           einheit="ct/kWh"
-          neben={p ? `um ${uhr(p.zeit(max))} Uhr` : undefined}
+          neben={preise ? `um ${uhr(preise.zeit(max))} Uhr` : undefined}
         />
-        <Kennzahl label="Unter null an der Börse" wert={p ? nf(negH, 2) : "–"} einheit="Stunden" />
+        <Kennzahl label="Unter null an der Börse" wert={preise ? zahlText(negH, 2) : "–"} einheit="Stunden" />
       </Kennzahlen>
       <Karte
         titel="Tagesverlauf"
@@ -204,26 +206,26 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
           <Kennzahlen>
             <Kennzahl
               label="Negative Stunden"
-              wert={nf(stat.negStundenGesamt, 2)}
-              neben={`${nf(stat.anteilNegProzent, 1)} % der Zeit, dazu ${nf(stat.nullStundenGesamt, 2)} bei genau 0`}
+              wert={zahlText(stat.negStundenGesamt, 2)}
+              neben={`${zahlText(stat.anteilNegProzent, 1)} % der Zeit, dazu ${zahlText(stat.nullStundenGesamt, 2)} bei genau 0`}
             />
             <Kennzahl
               label="Mittlerer Börsenpreis"
-              wert={nf(stat.durchschnittspreis, 1)}
+              wert={zahlText(stat.durchschnittspreis, 1)}
               einheit="ct/kWh"
-              neben={`Gesamtpreis ${nf(stat.durchschnittspreisBrutto, 1)} ct/kWh`}
+              neben={`Gesamtpreis ${zahlText(stat.durchschnittspreisBrutto, 1)} ct/kWh`}
             />
             <Kennzahl
               label="Tiefster Preis"
-              wert={nf(stat.tiefstpreis, 1)}
+              wert={zahlText(stat.tiefstpreis, 1)}
               einheit="ct/kWh"
-              neben={am(stat.tiefstpreisDatum)}
+              neben={amTag(stat.tiefstpreisDatum)}
             />
             <Kennzahl
               label="Höchster Preis"
-              wert={nf(stat.hoechstpreis, 1)}
+              wert={zahlText(stat.hoechstpreis, 1)}
               einheit="ct/kWh"
-              neben={am(stat.hoechstpreisDatum)}
+              neben={amTag(stat.hoechstpreisDatum)}
             />
           </Kennzahlen>
           <Karte
@@ -240,7 +242,7 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
               jahr={stat.jahr}
               werte={kalender}
               einheit="Negative Stunden"
-              nk={2}
+              nachkommastellen={2}
               beschreibung={`Negative Stunden je Tag im Jahr ${stat.jahr}`}
             />
           </Karte>
@@ -255,7 +257,7 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
                 anzahl={stat.proMonat.length}
                 xMitte
                 einheit="Stunden"
-                nk={2}
+                nachkommastellen={2}
                 titel={(i) => stat.proMonat[i]?.monat ?? ""}
                 xTicks={stat.proMonat.map((m, i) => ({ i, l: m.monat.slice(0, 3) })).filter((_, i) => i % 2 === 0)}
                 balken={[{ id: "n", label: "Negativ", farbe: NEG, werte: stat.proMonat.map((m) => m.negStunden) }]}
@@ -272,13 +274,13 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
                 anzahl={stat.kumulativ.length}
                 xTicks={achse(stat.kumulativ)}
                 einheit="Stunden"
-                nk={2}
+                nachkommastellen={2}
                 titel={(i) => (stat.kumulativ[i] ? datum(stat.kumulativ[i].date) : "")}
                 linien={[
                   { id: "k", label: "Seit Jahresbeginn", farbe: NEG, werte: stat.kumulativ.map((d) => d.kumuliert) },
                 ]}
                 extra={(i) => [
-                  { label: "An diesem Tag", wert: `${nf(stat.kumulativ[i]?.negStundenTag ?? 0, 2)} Stunden` },
+                  { label: "An diesem Tag", wert: `${zahlText(stat.kumulativ[i]?.negStundenTag ?? 0, 2)} Stunden` },
                 ]}
               />
             </Karte>
@@ -293,7 +295,7 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
                 beschreibung="Negative Stunden nach Uhrzeit"
                 anzahl={24}
                 einheit="Stunden"
-                nk={2}
+                nachkommastellen={2}
                 titel={(i) => `${i} bis ${i + 1} Uhr`}
                 xTicks={[0, 4, 8, 12, 16, 20].map((h) => ({ i: h, l: `${h}:00` }))}
                 balken={[{ id: "h", label: "Negativ", farbe: NEG, werte: stat.stundenVerteilung.map((v) => v / 4) }]}
@@ -316,9 +318,9 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
                 anzahl={7}
                 xMitte
                 einheit="Stunden"
-                nk={2}
-                titel={(i) => WT[i]}
-                xTicks={WT.map((l, i) => ({ i, l }))}
+                nachkommastellen={2}
+                titel={(i) => WOCHENTAGE[i]}
+                xTicks={WOCHENTAGE.map((l, i) => ({ i, l }))}
                 balken={[{ id: "w", label: "Negativ", farbe: NEG, werte: stat.wochentagVerteilung.map((v) => v / 4) }]}
               />
             </Karte>
@@ -339,13 +341,13 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
               anzahl={stat.spreadProTag.length}
               xTicks={achse(stat.spreadProTag)}
               einheit="ct/kWh"
-              nk={1}
+              nachkommastellen={1}
               titel={(i) => (stat.spreadProTag[i] ? datum(stat.spreadProTag[i].date) : "")}
               balken={[{ id: "s", label: "Spanne", farbe: SPREAD, werte: stat.spreadProTag.map((d) => d.spread) }]}
             />
             <p className="ui-neben">
-              Im Mittel {nf(stat.avgTagesspread, 1)} ct/kWh, größte Spanne {nf(stat.maxTagesspread, 1)} ct/kWh{" "}
-              {am(stat.maxTagesspreadDatum)}
+              Im Mittel {zahlText(stat.avgTagesspread, 1)} ct/kWh, größte Spanne {zahlText(stat.maxTagesspread, 1)}{" "}
+              ct/kWh {amTag(stat.maxTagesspreadDatum)}
             </p>
           </Karte>
         </div>
@@ -382,19 +384,23 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
                 </tr>
               </thead>
               <tbody>
-                {stat!.jahresvergleich!.map((j) => (
-                  <tr key={j.jahr} className={`wahl${j.jahr === akt ? " aktiv" : ""}`} onClick={() => setJahr(j.jahr)}>
-                    <th scope="row">{j.jahr}</th>
-                    <td>{nf(j.negStunden, 2)}</td>
-                    <td>{nf(j.anteilNegProzent, 1)} %</td>
-                    <td>{nf(j.anteilNullOderNegProzent ?? 0, 1)} %</td>
-                    <td>{nf(j.nullStunden, 2)}</td>
-                    <td>{nf(j.durchschnittspreis, 1)}</td>
-                    <td>{nf(j.tiefstpreis, 1)}</td>
-                    <td>{nf(j.hoechstpreis, 1)}</td>
-                    <td>{nf(j.avgTagesspread, 1)}</td>
-                    <td>{nf(j.maxTagesspread, 1)}</td>
-                    <td>{j.tageMitDaten}</td>
+                {stat!.jahresvergleich!.map((jahreswerte) => (
+                  <tr
+                    key={jahreswerte.jahr}
+                    className={`wahl${jahreswerte.jahr === akt ? " aktiv" : ""}`}
+                    onClick={() => setJahr(jahreswerte.jahr)}
+                  >
+                    <th scope="row">{jahreswerte.jahr}</th>
+                    <td>{zahlText(jahreswerte.negStunden, 2)}</td>
+                    <td>{zahlText(jahreswerte.anteilNegProzent, 1)} %</td>
+                    <td>{zahlText(jahreswerte.anteilNullOderNegProzent ?? 0, 1)} %</td>
+                    <td>{zahlText(jahreswerte.nullStunden, 2)}</td>
+                    <td>{zahlText(jahreswerte.durchschnittspreis, 1)}</td>
+                    <td>{zahlText(jahreswerte.tiefstpreis, 1)}</td>
+                    <td>{zahlText(jahreswerte.hoechstpreis, 1)}</td>
+                    <td>{zahlText(jahreswerte.avgTagesspread, 1)}</td>
+                    <td>{zahlText(jahreswerte.maxTagesspread, 1)}</td>
+                    <td>{jahreswerte.tageMitDaten}</td>
                   </tr>
                 ))}
               </tbody>

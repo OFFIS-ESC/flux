@@ -54,11 +54,11 @@ router.post("/api/notify/test", async (req, res) => {
     return r.ok ? res.json({ ok: true }) : res.status(400).json({ ok: false, error: r.error });
   }
 
-  const r = await sendNtfyTest();
-  if (r.ok) {
+  const antwort = await sendNtfyTest();
+  if (antwort.ok) {
     res.json({ ok: true });
   } else {
-    res.status(400).json({ ok: false, error: r.error });
+    res.status(400).json({ ok: false, error: antwort.error });
   }
 });
 
@@ -175,14 +175,14 @@ router.get("/api/notify/kanaele", (req, res) => {
       ...k,
       meldungen: k.meldungen.map((m) => ({ ...m, wer: wahl.filter((w) => w.an.has(m.id)).map((w) => w.n.name) })),
     })),
-    personen: wahl.map(({ n, an }) => {
-      const e = person(n.id).empfang;
+    personen: wahl.map(({ n: nutzer, an }) => {
+      const empfang = person(nutzer.id).empfang;
       return {
-        id: n.id,
-        name: n.name,
-        ich: n.id === (rechteVon(req).nutzer ?? leute.find((x) => x.stufe === "verwalten")?.id),
-        eingerichtet: !!e.topic,
-        an: e.an,
+        id: nutzer.id,
+        name: nutzer.name,
+        ich: nutzer.id === (rechteVon(req).nutzer ?? leute.find((x) => x.stufe === "verwalten")?.id),
+        eingerichtet: !!empfang.topic,
+        an: empfang.an,
         meldungen: an.size,
       };
     }),
@@ -217,41 +217,45 @@ function wessen(req: Request, res: Response): Nutzer | undefined {
 
 router.get("/api/profil/nachrichten", (req, res) => {
   if (!schutzAktiv()) return void res.json({ ok: true, ohneAnmeldung: true, kanaele: [] });
-  const n = wessen(req, res);
-  if (!n) return;
-  const e = person(n.id).empfang;
-  const c = empfaengerVon(n);
+  const nutzer = wessen(req, res);
+  if (!nutzer) return;
+  const empfang = person(nutzer.id).empfang;
+  const kanal = empfaengerVon(nutzer);
   res.json({
     ok: true,
     empfang: {
-      an: e.an,
-      topic: e.topic,
-      priority: e.priority,
-      ...(rechteVon(req).stufe === "verwalten" ? { server: e.server } : {}),
+      an: empfang.an,
+      topic: empfang.topic,
+      priority: empfang.priority,
+      ...(rechteVon(req).stufe === "verwalten" ? { server: empfang.server } : {}),
     },
-    server: c.server,
+    server: kanal.server,
     vorschlag: neuesTopic(),
-    kanaele: auswahl(n),
+    kanaele: auswahl(nutzer),
   });
 });
 
 router.post("/api/profil/nachrichten", (req, res) => {
-  const n = wessen(req, res);
-  if (!n) return;
-  const b = req.body ?? {};
-  const alt = person(n.id).empfang;
+  const nutzer = wessen(req, res);
+  if (!nutzer) return;
+  const koerper = req.body ?? {};
+  const alt = person(nutzer.id).empfang;
   // FLUX ruft die Adresse des Servers selbst auf. Ändern darf sie deshalb nur ein Verwalter.
-  if (b.empfang && typeof b.empfang === "object") {
-    speicherePerson(n.id, {
+  if (koerper.empfang && typeof koerper.empfang === "object") {
+    speicherePerson(nutzer.id, {
       empfang: {
         ...alt,
-        ...b.empfang,
-        server: rechteVon(req).stufe === "verwalten" && b.empfang.server !== undefined ? b.empfang.server : alt.server,
+        ...koerper.empfang,
+        server:
+          rechteVon(req).stufe === "verwalten" && koerper.empfang.server !== undefined
+            ? koerper.empfang.server
+            : alt.server,
       },
     });
   }
 
-  if (b.kanaele !== undefined || b.ausnahmen !== undefined) waehle(n, b.kanaele, b.ausnahmen);
+  if (koerper.kanaele !== undefined || koerper.ausnahmen !== undefined)
+    waehle(nutzer, koerper.kanaele, koerper.ausnahmen);
   res.json({ ok: true });
 });
 
@@ -295,11 +299,13 @@ async function externerTrigger(req: any, res: any): Promise<void> {
   const name =
     typeof req.query?.name === "string" ? req.query.name : typeof req.body?.name === "string" ? req.body.name : "";
   const start = (req.query?.start ?? req.body?.start) !== "false" && (req.query?.start ?? req.body?.start) !== false;
-  const r = await loeseAus(name, start, "HTTP");
-  if (r.ok) {
-    res.json(r);
+  const ergebnis = await loeseAus(name, start, "HTTP");
+  if (ergebnis.ok) {
+    res.json(ergebnis);
   } else {
-    res.status({ name: 400, regel: 404, token: 401, fehler: 500 }[r.fehler]).json({ ok: false, error: r.text });
+    res
+      .status({ name: 400, regel: 404, token: 401, fehler: 500 }[ergebnis.fehler])
+      .json({ ok: false, error: ergebnis.text });
   }
 }
 

@@ -4,7 +4,7 @@
 // Kennzahlen der Warmwassererzeugung und Temperaturverlauf des Speichers.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { evalTempFormel } from "./tempFormel";
 import {
@@ -75,7 +75,7 @@ const ms = (s: string) => new Date(s.replace(" ", "T")).getTime();
 function Verlauf({ formel, frage }: { formel: string | null; frage: string }) {
   const [spanne, setSpanne] = useState<Spanne>("tag");
   const [offset, setOffset] = useState(0);
-  const [d, setD] = useState<{
+  const [geladen, setGeladen] = useState<{
     series: Array<{ key: string; label: string; points: Array<{ t: string; v: number }> }>;
     aktivitaet: Record<string, Array<{ von: string; bis: string }>> | null;
     erzeuger: Array<{ id: string; label: string }>;
@@ -95,19 +95,19 @@ function Verlauf({ formel, frage }: { formel: string | null; frage: string }) {
       return { von: a, bis: z };
     }
 
-    const t = Number(spanne) * 86400000;
-    const z = new Date(jetzt.getTime() + offset * t);
-    return { von: new Date(z.getTime() - t), bis: z };
+    const dauer = Number(spanne) * 86400000;
+    const datum = new Date(jetzt.getTime() + offset * dauer);
+    return { von: new Date(datum.getTime() - dauer), bis: datum };
   }, [spanne, offset]);
 
   useEffect(() => {
     let ab = false;
-    setD(null);
+    setGeladen(null);
     fetch(`api/warmwasser/verlauf?von=${encodeURIComponent(lokal(von))}&bis=${encodeURIComponent(lokal(bis))}${frage}`)
       .then((r) => r.json())
       .then((j) => {
         if (!ab) {
-          setD({
+          setGeladen({
             series: j.series ?? [],
             aktivitaet: j.aktivitaet ?? null,
             erzeuger: j.erzeuger ?? [],
@@ -116,7 +116,7 @@ function Verlauf({ formel, frage }: { formel: string | null; frage: string }) {
         }
       })
       .catch(() => {
-        if (!ab) setD({ series: [], aktivitaet: null, erzeuger: [], da: true });
+        if (!ab) setGeladen({ series: [], aktivitaet: null, erzeuger: [], da: true });
       });
 
     return () => {
@@ -126,18 +126,18 @@ function Verlauf({ formel, frage }: { formel: string | null; frage: string }) {
 
   const linien: ZeitLinie[] = useMemo(
     () =>
-      (d?.series ?? []).map((s) => ({
+      (geladen?.series ?? []).map((s) => ({
         id: s.key,
         label: s.label,
         farbe: TEMP_FARBEN[s.key] ?? "#4a5c65",
         punkte: s.points.map((p) => [ms(p.t), p.v] as [number, number]).sort((a, b) => a[0] - b[0]),
       })),
-    [d],
+    [geladen],
   );
 
-  const ERZEUGER = (d?.erzeuger ?? []).map((e) => ({ ...e, farbe: FARBEN[e.id] ?? FARBEN.sonstig }));
+  const ERZEUGER = (geladen?.erzeuger ?? []).map((e) => ({ ...e, farbe: FARBEN[e.id] ?? FARBEN.sonstig }));
   const baender = ERZEUGER.flatMap((e) =>
-    (d?.aktivitaet?.[e.id] ?? []).map((i) => ({
+    (geladen?.aktivitaet?.[e.id] ?? []).map((i) => ({
       id: e.id,
       label: e.label,
       farbe: e.farbe,
@@ -149,19 +149,19 @@ function Verlauf({ formel, frage }: { formel: string | null; frage: string }) {
   const mitAktiv = ERZEUGER.filter((e) => baender.some((b) => b.id === e.id));
   const leer = linien.every((l) => l.punkte.length === 0);
   // Gespeicherte Wärme immer aus beiden Temperaturen, auch wenn eine Linie ausgeblendet ist.
-  const waerme = (t: number) => {
-    const w = (key: string) => {
+  const waerme = (temperatur: number) => {
+    const letzterWert = (key: string) => {
       const p = linien.find((l) => l.id === key)?.punkte;
       if (!p?.length) return null;
-      return p.reduce((a, q) => (Math.abs(q[0] - t) < Math.abs(a[0] - t) ? q : a))[1];
+      return p.reduce((a, q) => (Math.abs(q[0] - temperatur) < Math.abs(a[0] - temperatur) ? q : a))[1];
     };
 
-    const oben = w("tankUp");
-    const unten = w("tankDown");
+    const oben = letzterWert("tankUp");
+    const unten = letzterWert("tankDown");
     const T_o = oben ?? unten;
     const T_u = unten ?? oben;
-    const e = formel && T_o != null && T_u != null ? evalTempFormel(formel, { T_u, T_o }) : null;
-    return e == null ? [] : [{ label: "Gespeicherte Wärme", wert: `${nf(e, 1)} kWh` }];
+    const ergebnis = formel && T_o != null && T_u != null ? evalTempFormel(formel, { T_u, T_o }) : null;
+    return ergebnis == null ? [] : [{ label: "Gespeicherte Wärme", wert: `${zahlText(ergebnis, 1)} kWh` }];
   };
 
   const tagText = (x: Date) => x.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" });
@@ -205,9 +205,9 @@ function Verlauf({ formel, frage }: { formel: string | null; frage: string }) {
         </p>
       }
     >
-      {!d ? (
+      {!geladen ? (
         <div className="ui-leer">Daten werden geladen …</div>
-      ) : !d.da ? (
+      ) : !geladen.da ? (
         <div className="ui-leer">Es ist keine Quelle mit der Rolle „Warmwasserspeicher“ aktiv.</div>
       ) : leer ? (
         <div className="ui-leer">Für diesen Zeitraum sind keine Temperaturen aufgezeichnet.</div>
@@ -240,15 +240,18 @@ function Verlauf({ formel, frage }: { formel: string | null; frage: string }) {
 }
 
 export function WarmwasserPage() {
-  const z = useZeitraum(["tag", "monat", "jahr", "frei"], "monat");
-  const g = useGeraetewahl("speicher");
+  const zeitraum = useZeitraum(["tag", "monat", "jahr", "frei"], "monat");
+  const geraetewahl = useGeraetewahl("speicher");
   const [kpi, setKpi] = useState<WwKpi | null>(null);
   const [laden, setLaden] = useState(true);
   const [formel, setFormel] = useState<string | null>(null);
 
   const lade = useCallback(
-    () => fetch(`api/warmwasser/kpi?von=${z.von}&bis=${z.bis}${g.frage}`).then((r) => (r.ok ? r.json() : null)),
-    [z.von, z.bis, g.frage],
+    () =>
+      fetch(`api/warmwasser/kpi?von=${zeitraum.von}&bis=${zeitraum.bis}${geraetewahl.frage}`).then((r) =>
+        r.ok ? r.json() : null,
+      ),
+    [zeitraum.von, zeitraum.bis, geraetewahl.frage],
   );
 
   useEffect(() => {
@@ -271,24 +274,24 @@ export function WarmwasserPage() {
   }, [lade]);
 
   useEffect(() => {
-    fetch(`api/warmwasser/waermeformel?${g.frage.slice(1)}`)
+    fetch(`api/warmwasser/waermeformel?${geraetewahl.frage.slice(1)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setFormel(d?.formel ?? null))
       .catch(() => {});
-  }, [g.frage]);
+  }, [geraetewahl.frage]);
 
-  const sw = kpi?.speicherWaerme;
-  const grad = (v: number | null | undefined) => (v == null ? "–" : nf(v, 1));
+  const speicherwaerme = kpi?.speicherWaerme;
+  const grad = (v: number | null | undefined) => (v == null ? "–" : zahlText(v, 1));
   const zeilen = kpi?.erzeuger ?? [];
   const mitWaerme = zeilen.some((r) => r.waermeKwh != null);
   const mitKosten = zeilen.some((r) => r.preisCt != null);
-  const sp = sw?.speicher;
-  const zwei = sw?.tankDown != null;
+  const speicher = speicherwaerme?.speicher;
+  const zwei = speicherwaerme?.tankDown != null;
 
   return (
     <Seite
       titel="Warmwasser"
-      aktionen={g.wahl}
+      aktionen={geraetewahl.wahl}
       info={
         <>
           <p>
@@ -296,20 +299,20 @@ export function WarmwasserPage() {
             Erzeuger an wie vielen Tagen Warmwasser bereitet hat.
           </p>
           <p>
-            Die gespeicherte Wärme ist eine Näherung gegenüber {sp?.bezugC ?? 20} °C. Sie folgt aus dem Inhalt des
+            Die gespeicherte Wärme ist eine Näherung gegenüber {speicher?.bezugC ?? 20} °C. Sie folgt aus dem Inhalt des
             Speichers und seinen Temperaturen. Bei zwei Fühlern nimmt FLUX dazwischen einen gleichmäßigen Anstieg an.
           </p>
         </>
       }
     >
       <Kennzahlen>
-        <Kennzahl label={zwei ? "Temperatur oben" : "Temperatur"} wert={grad(sw?.tankUp)} einheit="°C" />
-        {zwei && <Kennzahl label="Temperatur unten" wert={grad(sw?.tankDown)} einheit="°C" />}
+        <Kennzahl label={zwei ? "Temperatur oben" : "Temperatur"} wert={grad(speicherwaerme?.tankUp)} einheit="°C" />
+        {zwei && <Kennzahl label="Temperatur unten" wert={grad(speicherwaerme?.tankDown)} einheit="°C" />}
         <Kennzahl
           label="Gespeicherte Wärme"
-          wert={grad(sw?.kwh)}
+          wert={grad(speicherwaerme?.kwh)}
           einheit="kWh"
-          neben={`gegenüber ${sp?.bezugC ?? 20} °C`}
+          neben={`gegenüber ${speicher?.bezugC ?? 20} °C`}
         />
         <Kennzahl
           label="Tage mit Erzeugung"
@@ -317,22 +320,22 @@ export function WarmwasserPage() {
           neben={kpi ? `von ${kpi.kalendertage} im gewählten Zeitraum` : undefined}
         />
       </Kennzahlen>
-      {sp?.herkunft === "alt" && (
+      {speicher?.herkunft === "alt" && (
         <Hinweisbox>
           FLUX rechnet noch mit der alten Vorgabe von 289 Litern. Trage unter <a href="#/quellen">Quellen</a> beim
           Warmwasserspeicher Inhalt und Höhe der Fühler ein.
         </Hinweisbox>
       )}
-      {sp?.da && sp.herkunft === "fehlt" && (
+      {speicher?.da && speicher.herkunft === "fehlt" && (
         <Hinweisbox>
           Für die gespeicherte Wärme fehlt der Inhalt des Speichers. Trage ihn unter <a href="#/quellen">Quellen</a>{" "}
           beim Warmwasserspeicher ein.
         </Hinweisbox>
       )}
-      <Verlauf formel={formel} frage={g.frage} />
+      <Verlauf formel={formel} frage={geraetewahl.frage} />
       <Karte
         titel="Erzeugung"
-        rechts={z.wahl}
+        rechts={zeitraum.wahl}
         info={
           <>
             <p>
@@ -379,26 +382,28 @@ export function WarmwasserPage() {
                 </tr>
               </thead>
               <tbody>
-                {zeilen.map((r) => (
-                  <tr key={r.art}>
+                {zeilen.map((zeile) => (
+                  <tr key={zeile.art}>
                     <th scope="row">
-                      <Punkt farbe={FARBEN[r.art] ?? FARBEN.sonstig} />
-                      {r.label}
-                      {r.auchHeizung ? "*" : ""}
+                      <Punkt farbe={FARBEN[zeile.art] ?? FARBEN.sonstig} />
+                      {zeile.label}
+                      {zeile.auchHeizung ? "*" : ""}
                     </th>
-                    <td>{r.tage}</td>
-                    <td>{nf(r.anteil, 0)} %</td>
-                    <td>{nf(r.stunden, r.stunden < 10 ? 1 : 0)} h</td>
-                    <td>{r.ohneStrom ? "–" : `${nf(r.stromKwh, 1)} kWh`}</td>
+                    <td>{zeile.tage}</td>
+                    <td>{zahlText(zeile.anteil, 0)} %</td>
+                    <td>{zahlText(zeile.stunden, zeile.stunden < 10 ? 1 : 0)} h</td>
+                    <td>{zeile.ohneStrom ? "–" : `${zahlText(zeile.stromKwh, 1)} kWh`}</td>
                     {mitWaerme && (
                       <td>
-                        {r.waermeKwh != null ? `${r.waermeGeschaetzt ? "etwa " : ""}${nf(r.waermeKwh, 1)} kWh` : "–"}
+                        {zeile.waermeKwh != null
+                          ? `${zeile.waermeGeschaetzt ? "etwa " : ""}${zahlText(zeile.waermeKwh, 1)} kWh`
+                          : "–"}
                       </td>
                     )}
                     {mitKosten && (
                       <>
-                        <td>{r.kosten != null ? `${nf(r.kosten, 2)} €` : "–"}</td>
-                        <td>{r.preisCt != null ? `${nf(r.preisCt, 1)} ct` : "–"}</td>
+                        <td>{zeile.kosten != null ? `${zahlText(zeile.kosten, 2)} €` : "–"}</td>
+                        <td>{zeile.preisCt != null ? `${zahlText(zeile.preisCt, 1)} ct` : "–"}</td>
                       </>
                     )}
                   </tr>

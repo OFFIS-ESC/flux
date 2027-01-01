@@ -369,29 +369,29 @@ export function validateHeishaValue(
   if (!cmd) return { ok: false, error: `Unbekannter Befehl: ${set}` };
   if (cmd.kind === "json") {
     // SetCurves: muss gültiges JSON sein (Struktur wird hier nicht tief geprüft).
-    const s = typeof value === "string" ? value : JSON.stringify(value);
+    const text = typeof value === "string" ? value : JSON.stringify(value);
     try {
-      JSON.parse(s);
+      JSON.parse(text);
     } catch {
       return { ok: false, error: "Ungültiges JSON für Kurven" };
     }
 
-    return { ok: true, sendValue: s };
+    return { ok: true, sendValue: text };
   }
 
-  const n = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(n)) return { ok: false, error: "Wert ist keine Zahl" };
+  const zahl = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(zahl)) return { ok: false, error: "Wert ist keine Zahl" };
   if (cmd.kind === "enum") {
-    if (!cmd.enumValues!.includes(n)) {
-      return { ok: false, error: `Wert ${n} nicht erlaubt (erlaubt: ${cmd.enumValues!.join(", ")})` };
+    if (!cmd.enumValues!.includes(zahl)) {
+      return { ok: false, error: `Wert ${zahl} nicht erlaubt (erlaubt: ${cmd.enumValues!.join(", ")})` };
     }
-    return { ok: true, sendValue: String(n) };
+    return { ok: true, sendValue: String(zahl) };
   }
 
   // int / range
-  if (cmd.min != null && n < cmd.min) return { ok: false, error: `Wert ${n} < Minimum ${cmd.min}` };
-  if (cmd.max != null && n > cmd.max) return { ok: false, error: `Wert ${n} > Maximum ${cmd.max}` };
-  return { ok: true, sendValue: String(Math.round(n * 100) / 100) };
+  if (cmd.min != null && zahl < cmd.min) return { ok: false, error: `Wert ${zahl} < Minimum ${cmd.min}` };
+  if (cmd.max != null && zahl > cmd.max) return { ok: false, error: `Wert ${zahl} > Maximum ${cmd.max}` };
+  return { ok: true, sendValue: String(Math.round(zahl * 100) / 100) };
 }
 
 // Basis-URL der HeishaMon-Command-API aus der Quellen-URL ableiten (die auf /json
@@ -434,16 +434,16 @@ export async function sendHeishaCommands(
   try {
     await httpGetText(`${base}?${parts.join("&")}`, { timeoutMs: 10000, noCache: true });
     return { ok: true, results };
-  } catch (e: any) {
+  } catch (fehler: any) {
     // Bei Sendefehler die zuvor als ok markierten Ergebnisse auf Fehler setzen.
     for (const r of results) {
       if (r.ok) {
         r.ok = false;
-        r.error = e?.message ?? "Sendefehler";
+        r.error = fehler?.message ?? "Sendefehler";
       }
     }
 
-    return { ok: false, results, error: e?.message ?? "HeishaMon nicht erreichbar" };
+    return { ok: false, results, error: fehler?.message ?? "HeishaMon nicht erreichbar" };
   }
 }
 

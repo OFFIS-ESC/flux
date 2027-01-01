@@ -53,25 +53,25 @@ const GANZ: Record<SystemArt, RegExp> = {
 
 // Ausdruck wie „sensor.a - sensor.b“ in seine Werte zerlegen. Wirft bei allem anderen.
 export function zerlege(ausdruck: string, art: SystemArt = "homeassistant"): Teil[] {
-  const s = ausdruck.trim();
+  const rest = ausdruck.trim();
   if (
     art === "iobroker" &&
-    !s.includes("[") &&
-    !/\s[+-]\s/.test(s) &&
-    /^[^\s\][*?"'`,;<>\\]+(\.[^\][*?"'`,;<>\\]+)+$/.test(s)
+    !rest.includes("[") &&
+    !/\s[+-]\s/.test(rest) &&
+    /^[^\s\][*?"'`,;<>\\]+(\.[^\][*?"'`,;<>\\]+)+$/.test(rest)
   ) {
-    return [{ vz: 1, id: s }];
+    return [{ vz: 1, id: rest }];
   }
 
-  if (!GANZ[art].test(s)) {
+  if (!GANZ[art].test(rest)) {
     throw new Error(
-      s
+      rest
         ? `„${ausdruck}“ ist ${art === "homeassistant" ? "keine" : "kein"} ${WERTNAME[art]}. Beispiel: ${WERTBEISPIEL[art]}`
         : `Es ist noch ${art === "homeassistant" ? "keine" : "kein"} ${WERTNAME[art]} ausgewählt`,
     );
   }
 
-  return [...s.matchAll(EINZELN[art])].map((m) => ({
+  return [...rest.matchAll(EINZELN[art])].map((m) => ({
     vz: m[1] === "-" ? -1 : 1,
     id: m[2].trim(),
     ...(m[3] ? { attribut: m[3] } : {}),

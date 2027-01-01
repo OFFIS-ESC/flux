@@ -90,85 +90,89 @@ export class Dreame implements Antrieb {
     if (!this.did) {
       throw new Error("Es ist noch kein Roboter ausgewählt. Wähle ihn unter Quellen mit „Roboter suchen“.");
     }
-    const g = (await this.cloud.geraete()).find((x) => x.did === this.did);
-    if (!g) throw new Error("Der ausgewählte Roboter ist in diesem Konto nicht mehr vorhanden.");
-    this.g = g;
+    const geraet = (await this.cloud.geraete()).find((x) => x.did === this.did);
+    if (!geraet) throw new Error("Der ausgewählte Roboter ist in diesem Konto nicht mehr vorhanden.");
+    this.g = geraet;
     this.gAm = Date.now();
-    return g;
+    return geraet;
   }
   async lies(): Promise<Lesung> {
-    const g = await this.geraet();
+    const geraet = await this.geraet();
     const namen = Object.keys(WERTE) as Wertname[];
-    const l = await this.cloud.lies(
-      g,
+    const ergebnisse = await this.cloud.lies(
+      geraet,
       namen.map((n) => WERTE[n]),
     );
-    const w: Partial<Record<Wertname, number>> = {};
-    for (const n of namen) {
-      const [a, b] = WERTE[n];
-      const e = l.find((x) => x.siid === a && x.piid === b);
-      if (e == null) continue;
-      if (n === "automatik") {
-        this.genial = /"k":"SmartHost","v":[1-9]/.test(String(e.value).replace(/\s/g, ""));
+    const werte: Partial<Record<Wertname, number>> = {};
+    for (const name of namen) {
+      const [dienst, merkmal] = WERTE[name];
+      const ergebnis = ergebnisse.find((x) => x.siid === dienst && x.piid === merkmal);
+      if (ergebnis == null) continue;
+      if (name === "automatik") {
+        this.genial = /"k":"SmartHost","v":[1-9]/.test(String(ergebnis.value).replace(/\s/g, ""));
         continue;
       }
-      const z = Number(e.value);
-      if (Number.isFinite(z)) w[n] = z;
+      const zahl = Number(ergebnis.value);
+      if (Number.isFinite(zahl)) werte[name] = zahl;
     }
 
-    if (w.zustand == null && w.akku == null) throw new NichtErreichbar("Der Roboter liefert keine Werte");
-    this.werte = w;
-    const a = w.aufgabe ?? 0;
-    const f = fehlerText(w.fehler);
-    const lage = lageVon(w);
-    const n = (x: number | undefined) => x ?? null;
+    if (werte.zustand == null && werte.akku == null) throw new NichtErreichbar("Der Roboter liefert keine Werte");
+    this.werte = werte;
+    const aufgabe = werte.aufgabe ?? 0;
+    const fehler = fehlerText(werte.fehler);
+    const lage = lageVon(werte);
+    const oderNull = (x: number | undefined) => x ?? null;
     return {
       lage,
-      text: lage === "pausiert" ? "Pausiert" : zustandText(w.zustand),
-      arbeitet: a > 0,
-      faehrt: a > 0 && a !== 5 && a !== 27,
-      stoerung: f && !f.hinweis ? f.text : null,
-      hinweis: f?.hinweis ? f.text : null,
-      akku: n(w.akku),
-      laedt: w.laden === 1,
-      art: artVon(w.modus, this.hebt()),
-      m2: n(w.flaeche),
-      minuten: n(w.minuten),
-      saug: n(w.saugstufe),
+      text: lage === "pausiert" ? "Pausiert" : zustandText(werte.zustand),
+      arbeitet: aufgabe > 0,
+      faehrt: aufgabe > 0 && aufgabe !== 5 && aufgabe !== 27,
+      stoerung: fehler && !fehler.hinweis ? fehler.text : null,
+      hinweis: fehler?.hinweis ? fehler.text : null,
+      akku: oderNull(werte.akku),
+      laedt: werte.laden === 1,
+      art: artVon(werte.modus, this.hebt()),
+      m2: oderNull(werte.flaeche),
+      minuten: oderNull(werte.minuten),
+      saug: oderNull(werte.saugstufe),
       genial: this.genial,
-      gesamt: { m2: n(w.gesamtM2), minuten: n(w.gesamtMin), fahrten: n(w.gesamtZahl) },
-      verschleiss: Object.fromEntries(TEILE.filter((k) => w[k] != null && w[k]! >= 0).map((k) => [k, w[k]])),
+      gesamt: { m2: oderNull(werte.gesamtM2), minuten: oderNull(werte.gesamtMin), fahrten: oderNull(werte.gesamtZahl) },
+      verschleiss: Object.fromEntries(
+        TEILE.filter((k) => werte[k] != null && werte[k]! >= 0).map((k) => [k, werte[k]]),
+      ),
     };
   }
   // Abgeschlossene Fahrten aus der Cloud.
   async verlauf(ab: number): Promise<Fahrt[]> {
-    return (await this.cloud.verlauf(await this.geraet(), ab, 100)).flatMap((e) => {
-      let f: any[];
+    return (await this.cloud.verlauf(await this.geraet(), ab, 100)).flatMap((eintrag) => {
+      let felder: any[];
       try {
-        f = JSON.parse(e.history ?? e.value);
+        felder = JSON.parse(eintrag.history ?? eintrag.value);
       } catch {
         return [];
       }
 
-      if (!Array.isArray(f)) return [];
-      const w = (p: number) => {
-        const x = f.find((y) => y?.piid === p);
+      if (!Array.isArray(felder)) return [];
+      const wert = (p: number) => {
+        const x = felder.find((y) => y?.piid === p);
         return x ? (x.value ?? x.val) : undefined;
       };
-      const t = Number(w(8));
-      const m2 = Number(w(3)) || 0;
-      const minuten = Number(w(2)) || 0;
-      const ende = w(13);
-      if (!(t > 1e9) || (!m2 && !minuten)) return [];
-      return [{ start: new Date(t * 1000), m2, minuten, fertig: ende == null ? null : Number(ende) === 1 }];
+      const beginn = Number(wert(8));
+      const quadratmeter = Number(wert(3)) || 0;
+      const minuten = Number(wert(2)) || 0;
+      const ende = wert(13);
+      if (!(beginn > 1e9) || (!quadratmeter && !minuten)) return [];
+      return [
+        { start: new Date(beginn * 1000), m2: quadratmeter, minuten, fertig: ende == null ? null : Number(ende) === 1 },
+      ];
     });
   }
   // Gespeicherte Karte holen: erst aus dem Kartenverzeichnis, sonst aus der laufenden Karte.
   async karte(): Promise<{ karte: RoboKarte; lauf?: Lauf }> {
-    const g = await this.geraet();
-    const l = await this.cloud.lies(g, [KARTE.liste, KARTE.objekt]);
+    const geraet = await this.geraet();
+    const ergebnisse = await this.cloud.lies(geraet, [KARTE.liste, KARTE.objekt]);
     const wert = (k: readonly [number, number]) =>
-      String(l.find((x) => x.siid === k[0] && x.piid === k[1])?.value ?? "");
+      String(ergebnisse.find((x) => x.siid === k[0] && x.piid === k[1])?.value ?? "");
     const name = (t: string) => {
       try {
         const j = JSON.parse(t);
@@ -182,9 +186,9 @@ export class Dreame implements Antrieb {
     let fehler: unknown = null;
     if (verz) {
       try {
-        const v = liesListe((await this.cloud.datei(g, verz.split(",")[0])).toString("utf8"));
+        const v = liesListe((await this.cloud.datei(geraet, verz.split(",")[0])).toString("utf8"));
         for (const k of v.karten) {
-          const text = k.text ?? (await this.cloud.datei(g, k.objekt!.split(",")[0])).toString("utf8");
+          const text = k.text ?? (await this.cloud.datei(geraet, k.objekt!.split(",")[0])).toString("utf8");
           const karte = liesKarte(text, k.name, k.objekt?.split(",")[1]);
           if (karte.id === v.aktiv || v.karten.length === 1) return { karte };
         }
@@ -196,70 +200,76 @@ export class Dreame implements Antrieb {
     const obj = name(wert(KARTE.objekt));
     if (!obj) throw fehler ?? new Error("Der Roboter hat noch keine gespeicherte Karte");
     const [datei, key] = obj.split(",");
-    const lauf = liesLauf((await this.cloud.datei(g, datei)).toString("utf8"), key);
+    const lauf = liesLauf((await this.cloud.datei(geraet, datei)).toString("utf8"), key);
     if (!lauf.gespeichert) throw fehler ?? new Error("Der Roboter hat noch keine gespeicherte Karte");
     return { karte: liesKarte(lauf.gespeichert), lauf: { roboter: lauf.roboter, weg: lauf.weg } };
   }
   async lauf(): Promise<Lauf | null> {
-    const g = await this.geraet();
+    const geraet = await this.geraet();
     const aus = await this.cloud
-      .tue(g, BEFEHLE.karteHolen, [{ piid: 2, value: JSON.stringify({ req_type: 1, frame_type: "I", force_type: 1 }) }])
+      .tue(geraet, BEFEHLE.karteHolen, [
+        { piid: 2, value: JSON.stringify({ req_type: 1, frame_type: "I", force_type: 1 }) },
+      ])
       .catch(() => []);
-    const w = (p: number) => String(aus.find((x) => x.piid === p)?.value ?? "");
-    let text = w(1);
+    const wert = (p: number) => String(aus.find((x) => x.piid === p)?.value ?? "");
+    let text = wert(1);
     let key: string | undefined;
     if (!text) {
-      let o = w(3);
-      if (!o) {
-        const e = await this.cloud.lies(g, [KARTE.objekt]);
-        o = String(e[0]?.value ?? "");
+      let objektname = wert(3);
+      if (!objektname) {
+        const e = await this.cloud.lies(geraet, [KARTE.objekt]);
+        objektname = String(e[0]?.value ?? "");
       }
       try {
-        const j = JSON.parse(o);
-        if (Array.isArray(j)) o = String(j[0]);
+        const j = JSON.parse(objektname);
+        if (Array.isArray(j)) objektname = String(j[0]);
       } catch {
         /* schon der Name */
       }
 
-      if (!o) return null;
-      const [d, k] = o.split(",");
-      key = k;
-      text = (await this.cloud.datei(g, d)).toString("utf8");
+      if (!objektname) return null;
+      const [datei, schluessel] = objektname.split(",");
+      key = schluessel;
+      text = (await this.cloud.datei(geraet, datei)).toString("utf8");
     }
 
-    const l = liesLauf(text, key);
-    return { roboter: l.roboter, weg: l.weg };
+    const lauf = liesLauf(text, key);
+    return { roboter: lauf.roboter, weg: lauf.weg };
   }
-  async fahre(abschnitte: number[], a: Auswahl): Promise<void> {
-    const g = await this.geraet();
-    const w = this.werte;
+  async fahre(abschnitte: number[], auswahl: Auswahl): Promise<void> {
+    const geraet = await this.geraet();
+    const werte = this.werte;
     // Trocknet oder wäscht die Station noch Wischpads, startet reines Saugen sonst nicht.
-    if (a.art === "saugen" && (w.zustand === 8 || w.zustand === 9)) {
-      await this.cloud.tue(g, BEFEHLE.stopp);
+    if (auswahl.art === "saugen" && (werte.zustand === 8 || werte.zustand === 9)) {
+      await this.cloud.tue(geraet, BEFEHLE.stopp);
       await pause(800);
     }
     // Zwei Automatiken des Herstellers würden die gewählte Art überstimmen: CleanGenius und die Einstellungen je Raum.
     if (this.genial) {
-      await this.cloud.setze(g, [{ siid: 4, piid: 50, value: JSON.stringify({ k: "SmartHost", v: 0 }) }]);
+      await this.cloud.setze(geraet, [{ siid: 4, piid: 50, value: JSON.stringify({ k: "SmartHost", v: 0 }) }]);
     }
     const extra = await this.cloud
-      .lies(g, [
+      .lies(geraet, [
         [4, 26],
         [28, 1],
       ])
       .catch(() => []);
 
     if (extra.some((x) => x.siid === 4 && Number(x.value) === 1)) {
-      await this.cloud.setze(g, [{ siid: 4, piid: 26, value: 0 }]);
+      await this.cloud.setze(geraet, [{ siid: 4, piid: 26, value: 0 }]);
     }
-    const modus = rohVon(a.art, this.hebt(), w.modus);
-    if (modus !== w.modus) await this.cloud.setze(g, [{ siid: WERTE.modus[0], piid: WERTE.modus[1], value: modus }]);
-    if (a.art !== "saugen" && extra.some((x) => x.siid === 28)) {
-      await this.cloud.setze(g, [{ siid: 28, piid: 1, value: FEUCHTE[a.wasser - 1] }]);
+    const modus = rohVon(auswahl.art, this.hebt(), werte.modus);
+    if (modus !== werte.modus)
+      await this.cloud.setze(geraet, [{ siid: WERTE.modus[0], piid: WERTE.modus[1], value: modus }]);
+    if (auswahl.art !== "saugen" && extra.some((x) => x.siid === 28)) {
+      await this.cloud.setze(geraet, [{ siid: 28, piid: 1, value: FEUCHTE[auswahl.wasser - 1] }]);
     }
-    await this.cloud.tue(g, BEFEHLE.auftrag, [
+    await this.cloud.tue(geraet, BEFEHLE.auftrag, [
       { piid: 1, value: 18 },
-      { piid: 10, value: JSON.stringify({ selects: abschnitte.map((n) => [n, a.mal, a.saug, a.wasser, 1]) }) },
+      {
+        piid: 10,
+        value: JSON.stringify({ selects: abschnitte.map((n) => [n, auswahl.mal, auswahl.saug, auswahl.wasser, 1]) }),
+      },
     ]);
   }
   async befehl(b: Befehl): Promise<void> {

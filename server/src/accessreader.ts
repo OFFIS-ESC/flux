@@ -76,12 +76,12 @@ function topicBase(src: SourceConfig): string {
 // Rückgabe: true/false für erkannten Status, null für unbekanntes Format
 // (dann bleibt der bisherige Status erhalten).
 function statusIstOnline(payload: string): boolean | null {
-  const t = (payload ?? "").trim();
-  if (t === "online") return true;
-  if (t === "offline") return false;
-  if (t.startsWith("{")) {
+  const text = (payload ?? "").trim();
+  if (text === "online") return true;
+  if (text === "offline") return false;
+  if (text.startsWith("{")) {
     try {
-      const j = JSON.parse(t);
+      const j = JSON.parse(text);
       if (typeof j?.status === "string") return j.status.trim().toLowerCase() === "online";
     } catch {
       /* kein gültiges JSON */
@@ -93,10 +93,10 @@ function statusIstOnline(payload: string): boolean | null {
 
 // Liest, falls vorhanden, die Uptime (Sekunden) aus einem JSON-Status-Heartbeat.
 function statusUptime(payload: string): number | null {
-  const t = (payload ?? "").trim();
-  if (!t.startsWith("{")) return null;
+  const text = (payload ?? "").trim();
+  if (!text.startsWith("{")) return null;
   try {
-    const j = JSON.parse(t);
+    const j = JSON.parse(text);
     const u = Number(j?.uptime);
     return Number.isFinite(u) ? u : null;
   } catch {
@@ -141,15 +141,15 @@ export function registriereReader(src: SourceConfig): void {
 function verarbeite(src: SourceConfig, topic: string, payload: string): void {
   const base = topicBase(src);
   const jetztIso = new Date().toISOString();
-  const st = status.get(src.id) ?? { sourceId: src.id, online: null };
+  const leser = status.get(src.id) ?? { sourceId: src.id, online: null };
   if (["status", "card", "pin"].some((x) => topic === `${base}/${x}`)) gemeldet(src, topic, payload);
 
   if (topic === `${base}/status`) {
     const on = statusIstOnline(payload);
-    if (on !== null) st.online = on;
+    if (on !== null) leser.online = on;
     const up = statusUptime(payload);
-    if (up !== null) st.uptimeS = up;
-    status.set(src.id, st);
+    if (up !== null) leser.uptimeS = up;
+    status.set(src.id, leser);
     return;
   }
 
@@ -172,8 +172,8 @@ function verarbeite(src: SourceConfig, topic: string, payload: string): void {
     if (!wert) return;
     // Protokollieren (Schritt 1). Ergebnis/Name folgen in Schritt 2.
     db.addAccessLog({ sourceId: src.id, ts: jetztIso, art, wert, bits });
-    st.letztesEreignis = { art, wert, bits, ts: jetztIso };
-    status.set(src.id, st);
+    leser.letztesEreignis = { art, wert, bits, ts: jetztIso };
+    status.set(src.id, leser);
     // Schritt-2-Hook (Whitelist/Aktionen/Feedback), falls gesetzt.
     try {
       ereignisHook?.(src, art, wert, bits);
@@ -206,16 +206,16 @@ export function getAllReaderStatus(): ReaderStatus[] {
   const quellen = quellenGetter?.() ?? [];
   for (const src of quellen) {
     if (src.role !== "accessReader") continue;
-    const st = status.get(src.id) ?? { sourceId: src.id, online: null };
+    const leser = status.get(src.id) ?? { sourceId: src.id, online: null };
     const base = topicBase(src);
-    if (st.online === null) {
+    if (leser.online === null) {
       try {
         const cached = getLastPayload(`${base}/status`);
         if (cached != null) {
           const on = statusIstOnline(cached);
-          if (on !== null) st.online = on;
+          if (on !== null) leser.online = on;
           const up = statusUptime(cached);
-          if (up !== null) st.uptimeS = up;
+          if (up !== null) leser.uptimeS = up;
         }
       } catch {
         /* ignore */
@@ -223,17 +223,17 @@ export function getAllReaderStatus(): ReaderStatus[] {
     }
 
     // Diagnose: kam auf irgendeinem der erwarteten Topics jemals eine Nachricht an?
-    st.topicBasis = base;
+    leser.topicBasis = base;
     try {
-      st.nachrichtenEmpfangen =
+      leser.nachrichtenEmpfangen =
         !!(getLastPayload(`${base}/status`) ?? getLastPayload(`${base}/card`) ?? getLastPayload(`${base}/pin`)) ||
-        st.online !== null ||
-        st.letztesEreignis != null;
+        leser.online !== null ||
+        leser.letztesEreignis != null;
     } catch {
       /* ignore */
     }
 
-    status.set(src.id, st);
+    status.set(src.id, leser);
   }
 
   return [...status.values()].map((st) => {

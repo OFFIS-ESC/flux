@@ -51,47 +51,47 @@ const median = (l: number[]) => {
 
 function reihen(von: string, bis: string): { l: Reihe[]; stumm: string[] } {
   const quellen = db.loadSources();
-  const a = bestaetigt();
+  const anlage = bestaetigt();
   const zaehler = brennstoffZaehler(quellen);
   const erz = waermeerzeuger(quellen);
   const wps = new Set(wpAuswahl().map((id) => id ?? db.wpSourceId()));
-  const l: Reihe[] = [];
+  const ergebnis: Reihe[] = [];
   const stumm: string[] = [];
   const heizt = (ids: string[], sonst: boolean) => {
-    const t = a && ids.map((id) => teilZu(a, id)).find(Boolean);
-    const v = t ? versorgt(a!, t) : null;
+    const t = anlage && ids.map((id) => teilZu(anlage, id)).find(Boolean);
+    const v = t ? versorgt(anlage!, t) : null;
     return v ? v.heizung : sonst;
   };
 
-  const z = zaehler.filter((x) =>
+  const zaehlerliste = zaehler.filter((x) =>
     heizt([x.id, x.src.bsErzeuger ?? ""], erz.find((e) => e.id === x.src.bsErzeuger)?.auchHeizung ?? true),
   );
   const andere = erz.filter((e) => e.auchHeizung && e.aktiv && !e.ueberModus && !wps.has(e.id));
-  if (!z.length && !andere.length) return { l, stumm };
-  for (const b of waermebilanz(von, bis, quellen)) {
-    const x = b.brennstoff ? z.find((y) => y.id === b.id) : undefined;
-    if (b.brennstoff ? !x : !andere.some((e) => e.id === b.id)) continue;
-    if (!b.tage.some((t) => t.waerme != null)) {
-      stumm.push(b.label);
+  if (!zaehlerliste.length && !andere.length) return { l: ergebnis, stumm };
+  for (const zeile of waermebilanz(von, bis, quellen)) {
+    const zaehler = zeile.brennstoff ? zaehlerliste.find((y) => y.id === zeile.id) : undefined;
+    if (zeile.brennstoff ? !zaehler : !andere.some((e) => e.id === zeile.id)) continue;
+    if (!zeile.tage.some((t) => t.waerme != null)) {
+      stumm.push(zeile.label);
       continue;
     }
-    const grad = x && nutzungsgrad(x);
+    const grad = zaehler && nutzungsgrad(zaehler);
     const art =
-      b.waermeGemessen || !b.brennstoff
+      zeile.waermeGemessen || !zeile.brennstoff
         ? ("gemessen" as const)
-        : b.geschaetzt
+        : zeile.geschaetzt
           ? ("geschaetzt" as const)
           : ("nutzungsgrad" as const);
 
-    l.push({
-      ids: [b.id, x?.src.bsErzeuger ?? ""].filter(Boolean),
-      quelle: { name: b.label, art, ...(grad && art !== "gemessen" ? { grad } : {}) },
-      hand: x?.messung === "hand" ? db.getAblesungen(x.id).map((y) => y.tag) : null,
-      je: new Map(b.tage.flatMap((t) => (t.waerme == null ? [] : [[t.tag, { kwh: t.waerme, ww: t.ww }] as const]))),
+    ergebnis.push({
+      ids: [zeile.id, zaehler?.src.bsErzeuger ?? ""].filter(Boolean),
+      quelle: { name: zeile.label, art, ...(grad && art !== "gemessen" ? { grad } : {}) },
+      hand: zaehler?.messung === "hand" ? db.getAblesungen(zaehler.id).map((y) => y.tag) : null,
+      je: new Map(zeile.tage.flatMap((t) => (t.waerme == null ? [] : [[t.tag, { kwh: t.waerme, ww: t.ww }] as const]))),
     });
   }
 
-  return { l, stumm };
+  return { l: ergebnis, stumm };
 }
 
 // Heizwärme des ganzen Hauses je Tag, über alle Erzeuger. Tage, an denen ein Erzeuger fehlt, zählen nicht.
@@ -99,42 +99,42 @@ export function rechneHausWaerme(anzahl: number, heute = tagIso(new Date())): Ha
   const gestern = plusTage(heute, -1);
   const wp = heizwaermeTage(anzahl);
   const wpTage = new Map(wp.map((t) => [t.tag, t]));
-  const a = bestaetigt();
+  const anlage = bestaetigt();
   const name = (id: string) =>
-    (a && teilZu(a, id)?.name) || db.loadSources().find((s) => s.id === id)?.label || "Wärmepumpe";
+    (anlage && teilZu(anlage, id)?.name) || db.loadSources().find((s) => s.id === id)?.label || "Wärmepumpe";
   let von = plusTage(heute, -anzahl);
-  let { l, stumm } = reihen(von, gestern);
+  let { l: alleReihen, stumm } = reihen(von, gestern);
   const wpHeizt = wp.some((t) => t.kwh > 0);
   const wpIds = wpAuswahl()
     .map((id) => id ?? db.wpSourceId())
     .filter((x): x is string => !!x);
   const summe = (r: Reihe[]) => r.reduce((n, x) => n + [...x.je.values()].reduce((m, t) => m + t.kwh, 0), 0);
-  const alles = summe(l) + wp.reduce((n, t) => n + t.kwh, 0);
-  const hand = l.filter((r) => r.hand);
+  const alles = summe(alleReihen) + wp.reduce((n, t) => n + t.kwh, 0);
+  const hand = alleReihen.filter((r) => r.hand);
   // Abgelesen wird selten, dafür zählt ein längerer Zeitraum. Eine kleine zweite Heizung darf nach der Außentemperatur
   // verteilt bleiben.
   const grob = hand.length > 0 && !wpHeizt && summe(hand) > HAND_ANTEIL * alles;
   if (grob) {
     von = plusTage(heute, -Math.max(anzahl, 730));
-    l = reihen(von, gestern).l;
+    alleReihen = reihen(von, gestern).l;
   }
   // Was für Warmwasser draufging, ist bei manchen Kesseln unbekannt. An warmen Tagen heizt niemand, also ist dann alles
   // Warmwasser.
   let mitWarmwasser = false;
-  const offen = l.filter((r) => [...r.je.values()].some((t) => t.ww == null && t.kwh > 0));
+  const offen = alleReihen.filter((r) => [...r.je.values()].some((t) => t.ww == null && t.kwh > 0));
   if (offen.length && !grob) {
     const ab = plusTage(heute, -365);
     const jahr = reihen(ab, gestern).l;
-    const t = db.getTagesmittelTemperatur(ab, gestern);
-    for (const r of offen) {
-      const s = [...(jahr.find((x) => x.ids[0] === r.ids[0])?.je ?? [])]
-        .filter(([d]) => (t.get(d) ?? -99) >= SOMMER)
+    const temperaturen = db.getTagesmittelTemperatur(ab, gestern);
+    for (const reihe of offen) {
+      const summen = [...(jahr.find((x) => x.ids[0] === reihe.ids[0])?.je ?? [])]
+        .filter(([d]) => (temperaturen.get(d) ?? -99) >= SOMMER)
         .map(([, x]) => x.kwh);
-      const sockel = s.length >= SOMMERTAGE ? median(s) : null;
+      const sockel = summen.length >= SOMMERTAGE ? median(summen) : null;
       if (sockel == null) {
         mitWarmwasser = true;
       } else {
-        for (const x of r.je.values()) x.ww ??= Math.min(x.kwh, sockel);
+        for (const x of reihe.je.values()) x.ww ??= Math.min(x.kwh, sockel);
       }
     }
   } else if (offen.length) {
@@ -143,19 +143,22 @@ export function rechneHausWaerme(anzahl: number, heute = tagIso(new Date())): Ha
 
   // Es zählen nur Tage, für die jeder Erzeuger aufgezeichnet ist.
   const erste = (m: Map<string, unknown>) => [...m.keys()].sort()[0];
-  const ab = [von, ...l.map((r) => erste(r.je)), ...(wpHeizt ? [erste(wpTage)] : [])].filter(Boolean).sort().at(-1)!;
-  const wetter = l.length ? db.getTagesmittelTemperatur(ab, gestern) : new Map<string, number>();
-  const tage = (l.length || wpHeizt ? alleTage(ab, gestern) : []).flatMap((tag) => {
-    const w = wpTage.get(tag);
-    const aussen = w?.aussen ?? wetter.get(tag);
-    if (aussen == null || (wpHeizt && !w)) return [];
+  const ab = [von, ...alleReihen.map((r) => erste(r.je)), ...(wpHeizt ? [erste(wpTage)] : [])]
+    .filter(Boolean)
+    .sort()
+    .at(-1)!;
+  const wetter = alleReihen.length ? db.getTagesmittelTemperatur(ab, gestern) : new Map<string, number>();
+  const tage = (alleReihen.length || wpHeizt ? alleTage(ab, gestern) : []).flatMap((tag) => {
+    const wpTag = wpTage.get(tag);
+    const aussen = wpTag?.aussen ?? wetter.get(tag);
+    if (aussen == null || (wpHeizt && !wpTag)) return [];
     return [
       {
         tag,
         aussen,
         kwh:
-          (w?.kwh ?? 0) +
-          l.reduce((n, r) => {
+          (wpTag?.kwh ?? 0) +
+          alleReihen.reduce((n, r) => {
             const x = r.je.get(tag);
             return n + (x ? Math.max(0, x.kwh - (x.ww ?? 0)) : 0);
           }, 0),
@@ -163,14 +166,14 @@ export function rechneHausWaerme(anzahl: number, heute = tagIso(new Date())): Ha
     ];
   });
 
-  const ids = [...l.flatMap((r) => r.ids), ...(wpHeizt ? wpIds : [])];
-  const teile: Teil[] = a
-    ? aktiv(a).filter(
+  const ids = [...alleReihen.flatMap((r) => r.ids), ...(wpHeizt ? wpIds : [])];
+  const teile: Teil[] = anlage
+    ? aktiv(anlage).filter(
         (t) =>
           t.status === "betrieb" &&
           ERZEUGER.includes(t.art) &&
           (t.art !== "klima" || t.werte.heizt === true) &&
-          versorgt(a, t)?.heizung &&
+          versorgt(anlage, t)?.heizung &&
           !t.quellen?.some((q) => ids.includes(q)),
       )
     : [];
@@ -180,9 +183,9 @@ export function rechneHausWaerme(anzahl: number, heute = tagIso(new Date())): Ha
     ids,
     quellen: [
       ...(wpHeizt ? wpIds.map((id): WaermeQuelle => ({ name: name(id), art: "gemessen" })) : []),
-      ...l.map((r) => r.quelle),
+      ...alleReihen.map((r) => r.quelle),
     ],
-    ohne: a ? teile.map((t) => t.name) : stumm,
+    ohne: anlage ? teile.map((t) => t.name) : stumm,
     mitWarmwasser,
     ablesungen: grob ? hand.map((r) => r.hand!).reduce((x, y) => x.filter((t) => y.includes(t))) : null,
   };
@@ -207,28 +210,34 @@ export interface HausVerlust extends Omit<Verlustwert, "grenze"> {
 } // ohne Heizgrenze, solange Warmwasser darin steckt
 
 // Wärmeverlust des Hauses (W je Kelvin) aus den gemessenen Tagen. null, solange zu wenige kalte Tage vorliegen.
-export function verlustAus(w: Pick<HausWaerme, "tage" | "mitWarmwasser" | "ablesungen">): HausVerlust | null {
-  let v: Verlustwert | null;
-  if (w.ablesungen) {
+export function verlustAus(hauswaerme: Pick<HausWaerme, "tage" | "mitWarmwasser" | "ablesungen">): HausVerlust | null {
+  let verlust: Verlustwert | null;
+  if (hauswaerme.ablesungen) {
     // Je Zeitraum zwischen zwei Ablesungen ein Wert, gewichtet nach Tagen. Der verteilte Verlauf dazwischen ist
     // angenommen und zählt nicht.
-    const je = new Map(w.tage.map((t) => [t.tag, t]));
-    const z = [...w.ablesungen].sort();
-    const l = z.slice(1).flatMap((bis, i) => {
-      const t = alleTage(z[i], plusTage(bis, -1)).map((d) => je.get(d));
+    const jeTag = new Map(hauswaerme.tage.map((t) => [t.tag, t]));
+    const ablesetage = [...hauswaerme.ablesungen].sort();
+    const abschnitte = ablesetage.slice(1).flatMap((bis, i) => {
+      const t = alleTage(ablesetage[i], plusTage(bis, -1)).map((d) => jeTag.get(d));
       if (t.length < 3 || t.length > 62 || t.some((x) => !x)) return [];
       const m = (f: "aussen" | "kwh") => t.reduce((n, x) => n + x![f], 0) / t.length;
       return m("aussen") < 12 && m("kwh") > 0 ? [{ aussen: m("aussen"), kwh: m("kwh"), tage: t.length }] : [];
     });
 
-    const warm = l.map((x) => x.aussen);
-    v =
-      l.length >= 4 && Math.max(...warm) - Math.min(...warm) >= 3
-        ? gerade(l.flatMap((x) => Array.from({ length: x.tage }, () => x)))
+    const warm = abschnitte.map((x) => x.aussen);
+    verlust =
+      abschnitte.length >= 4 && Math.max(...warm) - Math.min(...warm) >= 3
+        ? gerade(abschnitte.flatMap((x) => Array.from({ length: x.tage }, () => x)))
         : null;
   } else {
-    v = verlustwert(w.mitWarmwasser ? w.tage.filter((t) => t.aussen < 12) : w.tage);
+    verlust = verlustwert(hauswaerme.mitWarmwasser ? hauswaerme.tage.filter((t) => t.aussen < 12) : hauswaerme.tage);
   }
 
-  return v && { ...v, grenze: w.mitWarmwasser ? null : v.grenze, abgelesen: !!w.ablesungen };
+  return (
+    verlust && {
+      ...verlust,
+      grenze: hauswaerme.mitWarmwasser ? null : verlust.grenze,
+      abgelesen: !!hauswaerme.ablesungen,
+    }
+  );
 }

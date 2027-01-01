@@ -79,7 +79,7 @@ export function httpGetText(url: string, opts: HttpGetOptions = {}): Promise<str
   }
   const running = inFlight.get(key);
   if (running) return running;
-  const p = doHttpGetText(url, opts)
+  const abruf = doHttpGetText(url, opts)
     .then((text) => {
       textCache.set(key, { at: Date.now(), text });
       inFlight.delete(key);
@@ -91,8 +91,8 @@ export function httpGetText(url: string, opts: HttpGetOptions = {}): Promise<str
       throw e;
     });
 
-  inFlight.set(key, p);
-  return p;
+  inFlight.set(key, abruf);
+  return abruf;
 }
 
 // Entfernt veraltete Cache-Einträge. Läuft bei jedem abgeschlossenen Request und
@@ -110,16 +110,16 @@ function pruneCache(): void {
 function doHttpGetText(url: string, opts: HttpGetOptions = {}): Promise<string> {
   const timeoutMs = opts.timeoutMs ?? 3000;
   return new Promise((resolve, reject) => {
-    let u: URL;
+    let adresse: URL;
     try {
-      u = new URL(url);
+      adresse = new URL(url);
     } catch (e) {
       reject(e);
       return;
     }
 
-    const mod = u.protocol === "https:" ? https : http;
-    const agent = u.protocol === "https:" ? httpsAgent : httpAgent;
+    const mod = adresse.protocol === "https:" ? https : http;
+    const agent = adresse.protocol === "https:" ? httpsAgent : httpAgent;
 
     let settled = false;
     let req: http.ClientRequest | null = null;
@@ -132,19 +132,19 @@ function doHttpGetText(url: string, opts: HttpGetOptions = {}): Promise<string> 
       }
 
       if (req) {
-        const r = req;
+        const anfrage = req;
         req = null;
         // no-op error-Handler vor dem Zerstören: ein destroyter Socket kann noch
         // ein spätes 'error'-Event feuern (ECONNRESET, "socket hang up"); ohne
         // Handler würde das den Prozess crashen.
         try {
-          r.on("error", () => {});
+          anfrage.on("error", () => {});
         } catch {
           /* ignore */
         }
 
         try {
-          r.destroy();
+          anfrage.destroy();
         } catch {
           /* ignore */
         }

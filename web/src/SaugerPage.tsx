@@ -29,7 +29,7 @@ import { SaugerStatistik } from "./sauger/Statistik";
 import { Stufen } from "./sauger/Stufen";
 import { Wochenplan } from "./sauger/Wochenplan";
 import { Hinweisbox, Karte, Meldung, Seite, Symbol, Umschalter, type Rueckmeldung } from "./ui/Bausteine";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 
 type Ansicht = "reinigen" | "plan" | "auftraege" | "statistik" | "karte";
 const START: Omit<Auswahl, "raeume"> = { art: "saugen", saug: 1, wasser: 2, mal: 1 };
@@ -45,14 +45,14 @@ const gemerkt = (): Omit<Auswahl, "raeume"> => {
 };
 
 // Ein Roboter in einer Zeile: Zustand, Akku und die Knöpfe, die gerade Sinn ergeben.
-function RoboZeile({ r, tue, melde }: { r: Robo; tue: Tue; melde: (m: Rueckmeldung) => void }) {
+function RoboZeile({ roboter, tue, melde }: { roboter: Robo; tue: Tue; melde: (m: Rueckmeldung) => void }) {
   const [busy, setBusy] = useState(false);
-  const b = async (befehl: string, text = "") => {
+  const sendeBefehl = async (befehl: string, text = "") => {
     setBusy(true);
-    const e = await tue("befehl", { id: r.id, befehl });
+    const e = await tue("befehl", { id: roboter.id, befehl });
     setBusy(false);
     if (!e.ok) {
-      melde({ ok: false, text: `${r.label}: ${e.error}` });
+      melde({ ok: false, text: `${roboter.label}: ${e.error}` });
     } else if (text) {
       melde({ ok: true, text });
     }
@@ -64,48 +64,50 @@ function RoboZeile({ r, tue, melde }: { r: Robo; tue: Tue; melde: (m: Rueckmeldu
       type="button"
       className="ui-iconbtn sr-knopf"
       disabled={busy}
-      aria-label={`${label}, ${r.label}`}
+      aria-label={`${label}, ${roboter.label}`}
       title={label}
-      onClick={() => void b(befehl, text)}
+      onClick={() => void sendeBefehl(befehl, text)}
     >
       <Symbol name={symbol} />
     </button>
   );
 
   return (
-    <div className={`sr-robo-zeile ${r.lage}`}>
+    <div className={`sr-robo-zeile ${roboter.lage}`}>
       <span className="sr-robo-bild">
         <Symbol name="sauger" groesse={24} />
       </span>
       <span className="sr-robo-text">
-        <b>{r.label}</b>
+        <b>{roboter.label}</b>
         <span className="ui-neben">
-          {r.fehler ??
+          {roboter.fehler ??
             [
-              r.text,
-              aktiv(r) && r.m2 != null ? `${nf(r.m2, 0)} m² in ${nf(r.minuten ?? 0, 0)} min` : "",
-              r.auftrag ?? "",
+              roboter.text,
+              aktiv(roboter) && roboter.m2 != null
+                ? `${zahlText(roboter.m2, 0)} m² in ${zahlText(roboter.minuten ?? 0, 0)} min`
+                : "",
+              roboter.auftrag ?? "",
             ]
               .filter(Boolean)
               .join(", ")}
         </span>
-        {r.hinweis && <span className="ui-neben">{r.hinweis}</span>}
-        {r.wartet.length > 0 && <span className="ui-neben">Danach: {r.wartet.join(", ")}</span>}
+        {roboter.hinweis && <span className="ui-neben">{roboter.hinweis}</span>}
+        {roboter.wartet.length > 0 && <span className="ui-neben">Danach: {roboter.wartet.join(", ")}</span>}
       </span>
-      {r.akku != null && (
-        <span className="sr-akku" title={`Akku ${r.akku} %${r.laedt ? ", lädt" : ""}`}>
-          {r.laedt && <Symbol name="blitz" groesse={14} />}
-          {nf(r.akku, 0)} %
+      {roboter.akku != null && (
+        <span className="sr-akku" title={`Akku ${roboter.akku} %${roboter.laedt ? ", lädt" : ""}`}>
+          {roboter.laedt && <Symbol name="blitz" groesse={14} />}
+          {zahlText(roboter.akku, 0)} %
         </span>
       )}
-      {kann && r.lage !== "offline" && r.lage !== "unbekannt" && (
+      {kann && roboter.lage !== "offline" && roboter.lage !== "unbekannt" && (
         <span className="sr-knoepfe">
-          {r.lage === "reinigt" && knopf("pause", "Pause", "pause")}
-          {r.lage === "pausiert" && knopf("spielen", "Weiter", "start")}
-          {(aktiv(r) || r.lage === "rueckweg") && knopf("haus", "Abbrechen und zur Station", "basis")}
-          {!aktiv(r) &&
-            r.lage !== "station" &&
-            knopf("orten", "Roboter orten, er meldet sich mit einem Ton", "orten", `${r.label} meldet sich.`)}
+          {roboter.lage === "reinigt" && knopf("pause", "Pause", "pause")}
+          {roboter.lage === "pausiert" && knopf("spielen", "Weiter", "start")}
+          {(aktiv(roboter) || roboter.lage === "rueckweg") && knopf("haus", "Abbrechen und zur Station", "basis")}
+          {!aktiv(roboter) &&
+            roboter.lage !== "station" &&
+            knopf("orten", "Roboter orten, er meldet sich mit einem Ton", "orten", `${roboter.label} meldet sich.`)}
         </span>
       )}
     </div>
@@ -114,24 +116,28 @@ function RoboZeile({ r, tue, melde }: { r: Robo; tue: Tue; melde: (m: Rueckmeldu
 
 // Räume antippen, Art wählen, starten.
 function Reinigen({
-  s,
+  stand,
   tue,
   melde,
   onAuftrag,
   onKarte,
 }: {
-  s: Stand;
+  stand: Stand;
   tue: Tue;
   melde: (m: Rueckmeldung) => void;
   onAuftrag: (a: Auswahl) => void;
   onKarte: () => void;
 }) {
-  const g = geschosse(s.raeume.filter((r) => r.punkte || s.sauger.some((x) => x.erreicht.includes(r.id))));
+  const geschossliste = geschosse(
+    stand.raeume.filter((r) => r.punkte || stand.sauger.some((x) => x.erreicht.includes(r.id))),
+  );
   const [wunsch, setG] = useState<string | null>(null);
   const geschoss =
-    wunsch && g.includes(wunsch) ? wunsch : (g.find((x) => s.sauger.some((r) => r.geschoss === x)) ?? g[0] ?? "");
+    wunsch && geschossliste.includes(wunsch)
+      ? wunsch
+      : (geschossliste.find((x) => stand.sauger.some((r) => r.geschoss === x)) ?? geschossliste[0] ?? "");
   const [wahl, setWahl] = useState<Set<string>>(new Set());
-  const koennen = kannHaus(s.sauger);
+  const koennen = kannHaus(stand.sauger);
   const [gewuenscht, setWas] = useState(gemerkt);
   const was = {
     ...gewuenscht,
@@ -143,10 +149,10 @@ function Reinigen({
 
   const [busy, setBusy] = useState(false);
   const [mehr, setMehr] = useState(false);
-  const hier = s.raeume.filter((r) => r.geschoss === geschoss);
-  const robo = s.sauger.find((r) => r.geschoss === geschoss) ?? null;
+  const hier = stand.raeume.filter((r) => r.geschoss === geschoss);
+  const robo = stand.sauger.find((r) => r.geschoss === geschoss) ?? null;
   const [karte] = useKarte(robo?.id ?? null);
-  const erreicht = new Set(s.sauger.flatMap((r) => r.erreicht));
+  const erreicht = new Set(stand.sauger.flatMap((r) => r.erreicht));
   const setze = (p: Partial<typeof was>) => {
     const n = { ...was, ...p };
     setWas(n);
@@ -161,15 +167,15 @@ function Reinigen({
     if (!erreicht.has(id)) {
       return melde({
         ok: false,
-        text: `„${s.raeume.find((r) => r.id === id)?.name}“ ist noch keinem Roboter zugeordnet. Das geht unter „Karte“.`,
+        text: `„${stand.raeume.find((r) => r.id === id)?.name}“ ist noch keinem Roboter zugeordnet. Das geht unter „Karte“.`,
       });
     }
 
-    const mit = s.sauger.flatMap((r) => r.gruppen).find((l) => l.includes(id)) ?? [id];
-    const n = new Set(wahl);
+    const mit = stand.sauger.flatMap((r) => r.gruppen).find((l) => l.includes(id)) ?? [id];
+    const neu = new Set(wahl);
     const an = !wahl.has(id);
-    mit.forEach((x) => (an ? n.add(x) : n.delete(x)));
-    setWahl(n);
+    mit.forEach((x) => (an ? neu.add(x) : neu.delete(x)));
+    setWahl(neu);
   };
 
   const starte = async (body: unknown, fertig?: () => void) => {
@@ -185,13 +191,13 @@ function Reinigen({
   const alle = hier.filter((r) => erreicht.has(r.id)).map((r) => r.id);
   const alleAn = alle.length > 0 && alle.every((x) => wahl.has(x));
   const kann = darf("bedienen");
-  const offen = s.sauger.filter((r) => r.karte && !r.karte.bereit);
+  const offen = stand.sauger.filter((r) => r.karte && !r.karte.bereit);
   const anderswo = [...wahl].filter((id) => !hier.some((r) => r.id === id)).length;
   return (
     <>
       <Karte className="sr-robos">
-        {s.sauger.map((r) => (
-          <RoboZeile key={r.id} r={r} tue={tue} melde={melde} />
+        {stand.sauger.map((r) => (
+          <RoboZeile key={r.id} roboter={r} tue={tue} melde={melde} />
         ))}
       </Karte>
       {offen.length > 0 && (
@@ -210,19 +216,19 @@ function Reinigen({
           )}
         </Hinweisbox>
       )}
-      {kann && s.auftraege.length > 0 && (
+      {kann && stand.auftraege.length > 0 && (
         <div className="sr-schnell" role="group" aria-label="Aufträge starten">
-          {s.auftraege.map((a) => (
+          {stand.auftraege.map((auftrag) => (
             <button
-              key={a.id}
+              key={auftrag.id}
               type="button"
               className="ui-btn"
               disabled={busy}
-              title={auftragText(a, s.raeume)}
-              onClick={() => void starte({ auftrag: a.id, warten: true })}
+              title={auftragText(auftrag, stand.raeume)}
+              onClick={() => void starte({ auftrag: auftrag.id, warten: true })}
             >
               <Symbol name="spielen" groesse={16} />
-              {a.name}
+              {auftrag.name}
             </button>
           ))}
         </div>
@@ -230,17 +236,17 @@ function Reinigen({
       <Karte
         titel="Was soll gereinigt werden?"
         rechts={
-          g.length > 1 ? (
+          geschossliste.length > 1 ? (
             <Umschalter
               label="Geschoss"
               wert={geschoss}
               onChange={setG}
-              optionen={g.map((x) => ({ v: x, l: geschossName(x, true) }))}
+              optionen={geschossliste.map((x) => ({ v: x, l: geschossName(x, true) }))}
             />
           ) : undefined
         }
       >
-        {!s.raeume.length ? (
+        {!stand.raeume.length ? (
           <div className="ui-leer">
             FLUX kennt noch keine Räume. Lege sie unter <a href="#/anlage">Gebäude & Anlagen</a> an und zeichne den
             Grundriss.
@@ -253,7 +259,7 @@ function Reinigen({
               gewaehlt={wahl}
               reinigt={new Set(robo && aktiv(robo) ? robo.raeume : [])}
               fremd={(id) => !erreicht.has(id)}
-              neben={(id) => vorTagen(s.letzte[id])}
+              neben={(id) => vorTagen(stand.letzte[id])}
               onRaum={kann ? tippe : undefined}
               label={`Räume, ${geschossName(geschoss)}`}
             />
@@ -299,7 +305,7 @@ function Reinigen({
           </div>
           {mehr && (
             <div className="sr-mehr">
-              <Stufen kann={koennen} a={was} set={setze} />
+              <Stufen kann={koennen} auswahl={was} set={setze} />
               {darf("verwalten") && (
                 <div className="ui-reihe">
                   <button
@@ -342,11 +348,11 @@ function Reinigen({
 }
 
 export function SaugerPage() {
-  const { s, fehler, lade, tue } = useSauger();
+  const { s: stand, fehler, lade, tue } = useSauger();
   const [ansicht, setAnsicht] = useState<Ansicht>("reinigen");
-  const [m, setM] = useState<Rueckmeldung | null>(null);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
   const [dialog, setDialog] = useState<Partial<Auftrag> | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const zu = useCallback(() => setMeldung(null), []);
   const voll = darf("verwalten");
   const info = (
     <>
@@ -359,13 +365,13 @@ export function SaugerPage() {
         Karte, FLUX übersetzt dazwischen.
       </p>
       <p>
-        Den Wochenplan führt FLUX selbst. Schalte Zeitpläne {ausserhalb(s?.sauger ?? [])} aus, sonst fährt der Roboter
-        doppelt.
+        Den Wochenplan führt FLUX selbst. Schalte Zeitpläne {ausserhalb(stand?.sauger ?? [])} aus, sonst fährt der
+        Roboter doppelt.
       </p>
     </>
   );
 
-  if (!s) {
+  if (!stand) {
     return (
       <Seite titel="Saugroboter">
         {fehler ? (
@@ -384,7 +390,7 @@ export function SaugerPage() {
     );
   }
 
-  if (!s.sauger.length) {
+  if (!stand.sauger.length) {
     return (
       <Seite titel="Saugroboter" info={info}>
         <Karte>
@@ -413,7 +419,7 @@ export function SaugerPage() {
 
   const speichere = async (p: Partial<Pick<Stand, "auftraege" | "plan" | "imUrlaub">>, text: string) => {
     const r = await tue("plan", p);
-    setM(r.ok ? { ok: true, text } : { ok: false, text: `Nicht gespeichert: ${r.error}` });
+    setMeldung(r.ok ? { ok: true, text } : { ok: false, text: `Nicht gespeichert: ${r.error}` });
     return !!r.ok;
   };
 
@@ -424,27 +430,44 @@ export function SaugerPage() {
       aktionen={<Umschalter label="Ansicht" optionen={ansichten} wert={ansicht} onChange={setAnsicht} />}
     >
       {ansicht === "reinigen" && (
-        <Reinigen s={s} tue={tue} melde={setM} onAuftrag={(a) => setDialog(a)} onKarte={() => setAnsicht("karte")} />
+        <Reinigen
+          stand={stand}
+          tue={tue}
+          melde={setMeldung}
+          onAuftrag={(a) => setDialog(a)}
+          onKarte={() => setAnsicht("karte")}
+        />
       )}
       {ansicht === "plan" && (
-        <Wochenplan s={s} darfAendern={voll} speichere={speichere} onAuftrag={() => setDialog({})} />
+        <Wochenplan stand={stand} darfAendern={voll} speichere={speichere} onAuftrag={() => setDialog({})} />
       )}
       {ansicht === "auftraege" && (
-        <AuftragListe s={s} darfAendern={voll} speichere={speichere} tue={tue} melde={setM} onDialog={setDialog} />
+        <AuftragListe
+          stand={stand}
+          darfAendern={voll}
+          speichere={speichere}
+          tue={tue}
+          melde={setMeldung}
+          onDialog={setDialog}
+        />
       )}
-      {ansicht === "statistik" && <SaugerStatistik s={s} tue={tue} melde={setM} />}
-      {ansicht === "karte" && voll && <KartePflege s={s} tue={tue} melde={setM} />}
+      {ansicht === "statistik" && <SaugerStatistik stand={stand} tue={tue} melde={setMeldung} />}
+      {ansicht === "karte" && voll && <KartePflege stand={stand} tue={tue} melde={setMeldung} />}
       {dialog && (
         <AuftragDialog
           start={dialog}
-          s={s}
+          stand={stand}
           onZu={() => setDialog(null)}
-          onFertig={async (a) => {
-            const neu = !s.auftraege.some((x) => x.id === a.id);
+          onFertig={async (auftrag) => {
+            const neu = !stand.auftraege.some((x) => x.id === auftrag.id);
             if (
               await speichere(
-                { auftraege: neu ? [...s.auftraege, a] : s.auftraege.map((x) => (x.id === a.id ? a : x)) },
-                `„${a.name}“ ist gespeichert.`,
+                {
+                  auftraege: neu
+                    ? [...stand.auftraege, auftrag]
+                    : stand.auftraege.map((x) => (x.id === auftrag.id ? auftrag : x)),
+                },
+                `„${auftrag.name}“ ist gespeichert.`,
               )
             ) {
               setDialog(null);
@@ -452,7 +475,7 @@ export function SaugerPage() {
           }}
         />
       )}
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

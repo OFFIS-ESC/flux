@@ -137,22 +137,22 @@ export function getViertelstundenTage(): string[] {
 // Tageswert aus den Viertelstunden berechnen. true, wenn etwas geschrieben wurde.
 export function rebuildHistoryFromViertelstunden(date: string, overwrite = false): boolean {
   if (!overwrite && getHistoryByDate(date)) return false;
-  const a = aggViertelStmt.get(date) as any;
-  if (!a || a.n === 0) return false;
-  const verbrauchPv = a.verbrauchPv as number;
-  const verbrauchSpeicher = a.verbrauchSpeicher as number;
+  const summen = aggViertelStmt.get(date) as any;
+  if (!summen || summen.n === 0) return false;
+  const verbrauchPv = summen.verbrauchPv as number;
+  const verbrauchSpeicher = summen.verbrauchSpeicher as number;
   const eigen = verbrauchPv + verbrauchSpeicher; // Eigenverbrauch (PV+Speicher)
-  const verbrauch = a.verbrauch as number;
+  const verbrauch = summen.verbrauch as number;
   upsertHistory({
     date,
     verbrauch,
     pvSpeicher: eigen,
     pvDirekt: verbrauchPv,
     speicher: verbrauchSpeicher,
-    netzbezug: a.netzbezug as number,
-    eingespeist: a.eingespeist as number,
-    eingespeist42cPv: a.eingespeist42cPv as number,
-    eingespeist42cSpeicher: a.eingespeist42cBatt as number,
+    netzbezug: summen.netzbezug as number,
+    eingespeist: summen.eingespeist as number,
+    eingespeist42cPv: summen.eingespeist42cPv as number,
+    eingespeist42cSpeicher: summen.eingespeist42cBatt as number,
     autarkie: verbrauch > 0 ? 100 * (eigen / verbrauch) : 0,
   });
 

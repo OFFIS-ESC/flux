@@ -27,12 +27,12 @@ export interface Kurz {
 
 // Kurzer Stand aller drei Systeme, alle fünf Sekunden neu.
 export function useSysteme(): { l: Kurz[] | null; lade: () => void } {
-  const [l, setL] = useState<Kurz[] | null>(null);
+  const [kurzformen, setKurzformen] = useState<Kurz[] | null>(null);
   const lade = useCallback(() => {
     fetch("api/systeme")
       .then((r) => r.json())
       .then((j) => {
-        if (Array.isArray(j.systeme)) setL(j.systeme);
+        if (Array.isArray(j.systeme)) setKurzformen(j.systeme);
       })
       .catch(() => {
         /* die Seite zeigt den Ausfall schon an */
@@ -45,7 +45,7 @@ export function useSysteme(): { l: Kurz[] | null; lade: () => void } {
     return () => clearInterval(t);
   }, [lade]);
 
-  return { l, lade };
+  return { l: kurzformen, lade };
 }
 
 // Farbe des Punkts vor einem System: grau aus, grün verbunden, rot gestört.
@@ -92,19 +92,19 @@ export interface RestStand {
 
 // Stand und Einstellungen von ioBroker oder openHAB.
 export function useRest(art: RestSystem) {
-  const [d, setD] = useState<RestStand | null>(null);
+  const [stand, setStand] = useState<RestStand | null>(null);
   const [busy, setBusy] = useState(false);
-  const P = `api/systeme/${art}`;
+  const PFAD = `api/systeme/${art}`;
   const lade = useCallback(() => {
-    fetch(P)
+    fetch(PFAD)
       .then((r) => r.json())
       .then((j) => {
-        if (j?.zugang) setD(j);
+        if (j?.zugang) setStand(j);
       })
       .catch(() => {
         /* nächster Versuch folgt */
       });
-  }, [P]);
+  }, [PFAD]);
 
   useEffect(() => {
     lade();
@@ -114,13 +114,13 @@ export function useRest(art: RestSystem) {
 
   const rufe = async (pfad: string, body: object): Promise<any> => {
     setBusy(true);
-    const r = await sende(`${P}${pfad}`, body);
+    const r = await sende(`${PFAD}${pfad}`, body);
     setBusy(false);
-    if (r.ok && r.zugang) setD(r);
+    if (r.ok && r.zugang) setStand(r);
     return r;
   };
 
-  return { d, busy, rufe, setD };
+  return { d: stand, busy, rufe, setD: setStand };
 }
 
 // Abschnitt zum Aufklappen innerhalb eines Eintrags.
@@ -177,13 +177,13 @@ export function SystemLink({
 
 // Welcher Eintrag soll offen sein? Gilt für den letzten Klick auf einen SystemLink.
 export function useAufgerufen(): { art: SystemArt | null; n: number } {
-  const [x, setX] = useState<{ art: SystemArt | null; n: number }>({ art: null, n: 0 });
+  const [auswahl, setAuswahl] = useState<{ art: SystemArt | null; n: number }>({ art: null, n: 0 });
   useEffect(() => {
     const nimm = () => {
       const a = window.sessionStorage.getItem(MERKER) as SystemArt | null;
       if (!a) return;
       window.sessionStorage.removeItem(MERKER);
-      setX((y) => ({ art: a, n: y.n + 1 }));
+      setAuswahl((y) => ({ art: a, n: y.n + 1 }));
     };
 
     nimm();
@@ -191,43 +191,48 @@ export function useAufgerufen(): { art: SystemArt | null; n: number } {
     return () => window.removeEventListener(MERKER, nimm);
   }, []);
 
-  return x;
+  return auswahl;
 }
 
 // Auswahl der gesendeten Geräte. Das Haus selbst geht immer mit.
 export function GesendeteGeraete({
-  l,
+  zeilen,
   name,
   busy,
   onWahl,
 }: {
-  l: GeraetZeile[];
+  zeilen: GeraetZeile[];
   name: string;
   busy: boolean;
   onWahl: (g: GeraetZeile, an: boolean) => void;
 }) {
   return (
-    <Block titel="Gesendete Geräte" rechts={`${l.filter((g) => g.an).length} von ${l.length}`}>
+    <Block titel="Gesendete Geräte" rechts={`${zeilen.filter((g) => g.an).length} von ${zeilen.length}`}>
       <p className="ui-neben">
         Bindest du ein Gerät in {name} schon direkt an, schalte es hier aus, sonst taucht es dort doppelt auf.
       </p>
-      {l.map((g) => (
-        <div key={g.id} className="ui-wahlzeile ha-zeile">
+      {zeilen.map((geraetZeile) => (
+        <div key={geraetZeile.id} className="ui-wahlzeile ha-zeile">
           <div>
-            <b>{g.name}</b>
+            <b>{geraetZeile.name}</b>
             <div className="ui-neben">
               {[
-                g.art,
-                g.raum,
-                g.zaehler.length ? `Zähler: ${g.zaehler.join(", ")}` : null,
-                g.da ? null : "liefert gerade nichts",
+                geraetZeile.art,
+                geraetZeile.raum,
+                geraetZeile.zaehler.length ? `Zähler: ${geraetZeile.zaehler.join(", ")}` : null,
+                geraetZeile.da ? null : "liefert gerade nichts",
               ]
                 .filter(Boolean)
                 .join(" · ")}
             </div>
           </div>
-          {g.id !== "haus" && (
-            <Schalter an={g.an} label={`${g.name} senden`} disabled={busy} onChange={(v) => onWahl(g, v)} />
+          {geraetZeile.id !== "haus" && (
+            <Schalter
+              an={geraetZeile.an}
+              label={`${geraetZeile.name} senden`}
+              disabled={busy}
+              onChange={(v) => onWahl(geraetZeile, v)}
+            />
           )}
         </div>
       ))}
@@ -237,22 +242,22 @@ export function GesendeteGeraete({
 
 // Freigabe der einzelnen Funktionen, je Gerät ein aufklappbarer Block.
 export function Bedienung({
-  l,
+  funktionen,
   letzter,
   name,
   busy,
   onWahl,
 }: {
-  l: Funktion[];
+  funktionen: Funktion[];
   letzter: Letzter;
   name: string;
   busy: boolean;
   onWahl: (f: Funktion, frei: boolean) => void;
 }) {
-  const gruppen = [...new Set(l.map((f) => f.gruppe))];
-  const n = l.filter((f) => f.frei).length;
+  const gruppen = [...new Set(funktionen.map((f) => f.gruppe))];
+  const freigegeben = funktionen.filter((f) => f.frei).length;
   return (
-    <Block titel={`FLUX aus ${name} bedienen`} rechts={n ? `${n} frei` : "gesperrt"}>
+    <Block titel={`FLUX aus ${name} bedienen`} rechts={freigegeben ? `${freigegeben} frei` : "gesperrt"}>
       <p className="ui-neben">
         Gib nur frei, was du brauchst. Wer in {name} angemeldet ist, kann diese Funktionen nutzen, auch ohne das
         Passwort von FLUX. Es gelten dieselben Grenzen wie in FLUX. Türschlösser und die Alarmanlage lassen sich nicht
@@ -265,19 +270,19 @@ export function Bedienung({
           {letzter.ok ? "" : `. Nicht ausgeführt: ${letzter.error}`}
         </p>
       )}
-      {gruppen.map((g) => {
-        const z = l.filter((f) => f.gruppe === g);
-        const frei = z.filter((f) => f.frei).length;
+      {gruppen.map((gruppe) => {
+        const zugehoerige = funktionen.filter((f) => f.gruppe === gruppe);
+        const frei = zugehoerige.filter((f) => f.frei).length;
         return (
-          <details key={g} className="qu-mehr">
+          <details key={gruppe} className="qu-mehr">
             <summary>
-              {g}
+              {gruppe}
               {frei > 0 && ` (${frei} frei)`}
             </summary>
-            {!z[0].gesendet && (
+            {!zugehoerige[0].gesendet && (
               <p className="ui-neben">Dieses Gerät wird nicht gesendet. Schalte es unter „Gesendete Geräte“ ein.</p>
             )}
-            {z.map((f) => (
+            {zugehoerige.map((f) => (
               <div key={f.id} className="ui-wahlzeile ha-zeile">
                 <div>
                   <b>{f.name}</b>
@@ -289,7 +294,7 @@ export function Bedienung({
           </details>
         );
       })}
-      {!l.length && (
+      {!funktionen.length && (
         <div className="ui-leer">Es gibt noch nichts zu bedienen. Schaltbare Quellen und Regeln erscheinen hier.</div>
       )}
     </Block>

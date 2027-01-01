@@ -40,9 +40,9 @@ function getByPath(obj: any, path: string): unknown {
   for (const part of path.split(".")) {
     if (cur == null) return undefined;
     // Array-Selektor "schlüssel[feld=wert]"?
-    const m = part.match(/^([^[]+)\[([^=]+)=([^\]]+)\]$/);
-    if (m) {
-      const [, key, field, want] = m;
+    const treffer = part.match(/^([^[]+)\[([^=]+)=([^\]]+)\]$/);
+    if (treffer) {
+      const [, key, field, want] = treffer;
       const arr = cur[key];
       if (!Array.isArray(arr)) return undefined;
       cur = arr.find((el) => el != null && String(el[field]) === want);
@@ -56,22 +56,22 @@ function getByPath(obj: any, path: string): unknown {
 
 // Alle Zahlen eines Dokuments mit ihrem Punkt-Pfad (Gegenstück zu getByPath).
 export function zahlenAus(doc: unknown, grenze = 400): Array<{ pfad: string; wert: number }> {
-  const l: Array<{ pfad: string; wert: number }> = [];
-  const geh = (x: unknown, pfad: string, tiefe: number) => {
-    if (l.length >= grenze || tiefe > 12) return;
+  const zahlen: Array<{ pfad: string; wert: number }> = [];
+  const geh = (knoten: unknown, pfad: string, tiefe: number) => {
+    if (zahlen.length >= grenze || tiefe > 12) return;
     if (
-      typeof x === "number"
-        ? Number.isFinite(x)
-        : typeof x === "string" && x.trim() !== "" && Number.isFinite(Number(x))
+      typeof knoten === "number"
+        ? Number.isFinite(knoten)
+        : typeof knoten === "string" && knoten.trim() !== "" && Number.isFinite(Number(knoten))
     ) {
-      if (pfad) l.push({ pfad, wert: Number(x) });
-    } else if (x && typeof x === "object") {
-      for (const [k, v] of Object.entries(x)) if (!/[.[\]]/.test(k)) geh(v, pfad ? `${pfad}.${k}` : k, tiefe + 1);
+      if (pfad) zahlen.push({ pfad, wert: Number(knoten) });
+    } else if (knoten && typeof knoten === "object") {
+      for (const [k, v] of Object.entries(knoten)) if (!/[.[\]]/.test(k)) geh(v, pfad ? `${pfad}.${k}` : k, tiefe + 1);
     }
   };
 
   geh(doc, "", 0);
-  return l;
+  return zahlen;
 }
 
 const toNum = (v: unknown): number => {
@@ -111,19 +111,19 @@ export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
 // gelesen.
 export function mitZusatz(
   src: SourceConfig,
-  r: SourceReadResult,
+  ergebnis: SourceReadResult,
   lies: typeof leseSystem = leseSystem,
 ): SourceReadResult {
-  const values = { ...r.values };
+  const values = { ...ergebnis.values };
   const dazu: Anzeige[] = [];
   const ersetzt = new Set(src.haZusatz!.map((f) => f.zweck).filter(Boolean));
-  for (const f of src.haZusatz!) {
+  for (const feld of src.haZusatz!) {
     try {
-      const h = lies({ ...src, connection: f.system ?? "homeassistant", role: "helper", fields: [f] });
+      const h = lies({ ...src, connection: feld.system ?? "homeassistant", role: "helper", fields: [feld] });
       const x = extractFields(h.src, h.doc);
       if (!x.display.length) continue;
       dazu.push(...x.display); // helper: ohne die Sonderregeln einzelner Rollen
-      if (f.metric !== "info" && f.metric !== "power") values[f.metric] = x.values[f.metric];
+      if (feld.metric !== "info" && feld.metric !== "power") values[feld.metric] = x.values[feld.metric];
     } catch {
       /* siehe oben */
     }
@@ -131,10 +131,10 @@ export function mitZusatz(
 
   // Auch wenn der ergänzte Wert gerade fehlt, springt der des Geräts nicht ein. Sonst wechselte die Quelle unbemerkt.
   return {
-    ...r,
+    ...ergebnis,
     values,
     display: [
-      ...r.display.map((d) => {
+      ...ergebnis.display.map((d) => {
         if (!d.zweck || !ersetzt.has(d.zweck)) return d;
         const { zweck: _z, ...rest } = d;
         return rest;
@@ -155,22 +155,22 @@ async function leseHue(src: SourceConfig) {
   const anzahlAn = lichter.filter((s) => s.on).length;
   display.push({ label: "Leuchten an", value: `${anzahlAn} / ${lichter.length}`, unit: "" });
   // Jedes Untergerät als eigene Anzeigezeile (Name + Zustand).
-  for (const s of snap.subDevices) {
+  for (const leuchte of snap.subDevices) {
     let wert: string | number | boolean = "";
-    if (s.kind === "light") {
-      wert = (s.on ? "an" : "aus") + (s.brightness != null ? ` (${s.brightness}%)` : "");
-    } else if (s.kind === "motion") {
-      wert = s.motion == null ? "–" : s.motion ? "Bewegung" : "keine Bewegung";
-    } else if (s.kind === "temperature") {
-      wert = s.temperature != null ? `${s.temperature.toFixed(1)} °C` : "–";
-    } else if (s.kind === "light_level") {
-      wert = s.lightLevel != null ? String(s.lightLevel) : "–";
-    } else if (s.kind === "device_power") {
-      wert = s.batteryLevel != null ? `${s.batteryLevel} %` : "–";
+    if (leuchte.kind === "light") {
+      wert = (leuchte.on ? "an" : "aus") + (leuchte.brightness != null ? ` (${leuchte.brightness}%)` : "");
+    } else if (leuchte.kind === "motion") {
+      wert = leuchte.motion == null ? "–" : leuchte.motion ? "Bewegung" : "keine Bewegung";
+    } else if (leuchte.kind === "temperature") {
+      wert = leuchte.temperature != null ? `${leuchte.temperature.toFixed(1)} °C` : "–";
+    } else if (leuchte.kind === "light_level") {
+      wert = leuchte.lightLevel != null ? String(leuchte.lightLevel) : "–";
+    } else if (leuchte.kind === "device_power") {
+      wert = leuchte.batteryLevel != null ? `${leuchte.batteryLevel} %` : "–";
     }
 
-    const praefix = s.room ? `${s.room}: ` : "";
-    display.push({ label: `${praefix}${s.name} [${s.kind}]`, value: wert, unit: "" });
+    const praefix = leuchte.room ? `${leuchte.room}: ` : "";
+    display.push({ label: `${praefix}${leuchte.name} [${leuchte.kind}]`, value: wert, unit: "" });
   }
 
   return { values: {}, display };
@@ -185,28 +185,28 @@ function leseVallox(src: SourceConfig) {
     topic: src.geraeteMqttTopic ?? "vallox",
   };
 
-  const st = readValloxState(cfg);
-  setValloxState(src.id, st);
-  if (!st.ok) throw new Error(st.error ?? "Vallox: keine MQTT-Daten");
+  const zustand = readValloxState(cfg);
+  setValloxState(src.id, zustand);
+  if (!zustand.ok) throw new Error(zustand.error ?? "Vallox: keine MQTT-Daten");
   const display: SourceReadResult["display"] = [];
-  display.push({ label: "Zustand", value: st.on ? "an" : "aus", unit: "" });
-  if (st.speed != null) display.push({ label: "Stufe", value: st.speed, unit: "" });
-  if (st.mode) display.push({ label: "Modus", value: st.mode, unit: "" });
-  if (st.tempInside != null) display.push({ label: "Innen", value: st.tempInside, unit: "°C" });
-  if (st.tempOutside != null) display.push({ label: "Außen", value: st.tempOutside, unit: "°C" });
-  if (st.tempIncoming != null) display.push({ label: "Zuluft", value: st.tempIncoming, unit: "°C" });
-  if (st.tempExhaust != null) display.push({ label: "Abluft", value: st.tempExhaust, unit: "°C" });
-  if (st.heating) display.push({ label: "Heizung", value: "aktiv", unit: "" });
-  if (st.fault) display.push({ label: "Störung", value: "ja", unit: "" });
-  if (st.serviceNeeded) display.push({ label: "Wartung", value: "fällig", unit: "" });
+  display.push({ label: "Zustand", value: zustand.on ? "an" : "aus", unit: "" });
+  if (zustand.speed != null) display.push({ label: "Stufe", value: zustand.speed, unit: "" });
+  if (zustand.mode) display.push({ label: "Modus", value: zustand.mode, unit: "" });
+  if (zustand.tempInside != null) display.push({ label: "Innen", value: zustand.tempInside, unit: "°C" });
+  if (zustand.tempOutside != null) display.push({ label: "Außen", value: zustand.tempOutside, unit: "°C" });
+  if (zustand.tempIncoming != null) display.push({ label: "Zuluft", value: zustand.tempIncoming, unit: "°C" });
+  if (zustand.tempExhaust != null) display.push({ label: "Abluft", value: zustand.tempExhaust, unit: "°C" });
+  if (zustand.heating) display.push({ label: "Heizung", value: "aktiv", unit: "" });
+  if (zustand.fault) display.push({ label: "Störung", value: "ja", unit: "" });
+  if (zustand.serviceNeeded) display.push({ label: "Wartung", value: "fällig", unit: "" });
   return { values: {}, display };
 }
 
 // Wallbox über evcc.
 async function leseEvcc(src: SourceConfig) {
-  const st = await readEvccState({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint });
-  setEvccState(src.id, st);
-  if (!st.ok) throw new Error(st.error ?? "evcc-Abruf fehlgeschlagen");
+  const zustand = await readEvccState({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint });
+  setEvccState(src.id, zustand);
+  if (!zustand.ok) throw new Error(zustand.error ?? "evcc-Abruf fehlgeschlagen");
   const display: SourceReadResult["display"] = [];
   const modusLabel: Record<string, string> = {
     off: "Aus",
@@ -216,25 +216,25 @@ async function leseEvcc(src: SourceConfig) {
     minpv: "Smart",
   };
 
-  display.push({ label: "Modus", value: modusLabel[st.mode ?? ""] ?? st.mode ?? "?", unit: "" });
+  display.push({ label: "Modus", value: modusLabel[zustand.mode ?? ""] ?? zustand.mode ?? "?", unit: "" });
   display.push({
     label: "Fahrzeug",
-    value: st.connected ? (st.charging ? "lädt" : "verbunden") : "getrennt",
+    value: zustand.connected ? (zustand.charging ? "lädt" : "verbunden") : "getrennt",
     unit: "",
   });
 
-  if (st.vehicleSoc != null) display.push({ label: "Ladestand", value: st.vehicleSoc, unit: "%" });
-  if (st.limitSoc != null) display.push({ label: "Ladelimit", value: st.limitSoc, unit: "%" });
-  if (st.chargePower != null && st.chargePower > 0) {
-    display.push({ label: "Ladeleistung", value: Math.round(st.chargePower), unit: "W" });
+  if (zustand.vehicleSoc != null) display.push({ label: "Ladestand", value: zustand.vehicleSoc, unit: "%" });
+  if (zustand.limitSoc != null) display.push({ label: "Ladelimit", value: zustand.limitSoc, unit: "%" });
+  if (zustand.chargePower != null && zustand.chargePower > 0) {
+    display.push({ label: "Ladeleistung", value: Math.round(zustand.chargePower), unit: "W" });
   }
   // Leistung (für Verbraucherseite/Bilanz) unter values bereitstellen.
-  return { values: { power: st.chargePower ?? 0 }, display };
+  return { values: { power: zustand.chargePower ?? 0 }, display };
 }
 
 // Smart Meter Gateway über die HAN-Schnittstelle.
 async function leseSmgw(src: SourceConfig) {
-  const st = await readSmgwState({
+  const zustand = await readSmgwState({
     host: src.smgwHost ?? "",
     port: src.smgwPort,
     user: src.smgwUser ?? "",
@@ -245,33 +245,35 @@ async function leseSmgw(src: SourceConfig) {
     timeoutMs: src.timeoutMs,
   });
 
-  setSmgwState(src.id, st);
-  if (!st.ok) throw new Error(st.error ?? "SMGW-Abruf fehlgeschlagen");
+  setSmgwState(src.id, zustand);
+  if (!zustand.ok) throw new Error(zustand.error ?? "SMGW-Abruf fehlgeschlagen");
   const display: SourceReadResult["display"] = [];
-  const zaehler = st.meters.length;
-  const werte = st.meters.reduce((n, m) => n + m.readings.length, 0);
+  const zaehler = zustand.meters.length;
+  const werte = zustand.meters.reduce((n, m) => n + m.readings.length, 0);
   display.push({ label: "Zähler", value: zaehler, unit: "" });
   display.push({ label: "Messwerte", value: werte, unit: "" });
-  if (st.powerW != null) display.push({ label: "Leistung (saldiert)", value: Math.round(st.powerW), unit: "W" });
-  if (st.bezugKwh != null) display.push({ label: "Bezug gesamt", value: st.bezugKwh, unit: "kWh" });
-  if (st.einspeisungKwh != null) display.push({ label: "Einspeisung gesamt", value: st.einspeisungKwh, unit: "kWh" });
-  if (st.tafs.length) display.push({ label: "TAF erkannt", value: st.tafs.join(", "), unit: "" });
-  if (st.gatewayTime) display.push({ label: "Gateway-Zeit", value: st.gatewayTime, unit: "" });
+  if (zustand.powerW != null)
+    display.push({ label: "Leistung (saldiert)", value: Math.round(zustand.powerW), unit: "W" });
+  if (zustand.bezugKwh != null) display.push({ label: "Bezug gesamt", value: zustand.bezugKwh, unit: "kWh" });
+  if (zustand.einspeisungKwh != null)
+    display.push({ label: "Einspeisung gesamt", value: zustand.einspeisungKwh, unit: "kWh" });
+  if (zustand.tafs.length) display.push({ label: "TAF erkannt", value: zustand.tafs.join(", "), unit: "" });
+  if (zustand.gatewayTime) display.push({ label: "Gateway-Zeit", value: zustand.gatewayTime, unit: "" });
   return { values: {}, display };
 }
 
 // Feinstaub, Temperatur und Luftdruck.
 async function leseLuftsensor(src: SourceConfig) {
-  const st = await pollAir({ host: src.airHost ?? "" });
-  setAirState(src.id, st);
-  if (!st.ok) throw new Error(st.error ?? "Luftsensor-Abruf fehlgeschlagen");
+  const zustand = await pollAir({ host: src.airHost ?? "" });
+  setAirState(src.id, zustand);
+  if (!zustand.ok) throw new Error(zustand.error ?? "Luftsensor-Abruf fehlgeschlagen");
   const display: SourceReadResult["display"] = [];
-  if (st.pm25 != null) display.push({ label: "PM2.5", value: st.pm25, unit: "µg/m³" });
-  if (st.pm10 != null) display.push({ label: "PM10", value: st.pm10, unit: "µg/m³" });
-  if (st.temperature != null) display.push({ label: "Temperatur", value: st.temperature, unit: "°C" });
-  if (st.pressure != null) display.push({ label: "Luftdruck", value: st.pressure, unit: "hPa" });
-  if (st.sdsWarmup) display.push({ label: "Feinstaubsensor", value: "Aufwärmphase", unit: "" });
-  if (st.systemOk === false) display.push({ label: "System", value: "Fehler", unit: "" });
+  if (zustand.pm25 != null) display.push({ label: "PM2.5", value: zustand.pm25, unit: "µg/m³" });
+  if (zustand.pm10 != null) display.push({ label: "PM10", value: zustand.pm10, unit: "µg/m³" });
+  if (zustand.temperature != null) display.push({ label: "Temperatur", value: zustand.temperature, unit: "°C" });
+  if (zustand.pressure != null) display.push({ label: "Luftdruck", value: zustand.pressure, unit: "hPa" });
+  if (zustand.sdsWarmup) display.push({ label: "Feinstaubsensor", value: "Aufwärmphase", unit: "" });
+  if (zustand.systemOk === false) display.push({ label: "System", value: "Fehler", unit: "" });
   return { values: {}, display };
 }
 
@@ -289,7 +291,7 @@ async function leseSauger(src: SourceConfig) {
 
 // 3D-Drucker über PrusaLink.
 async function lesePrusa(src: SourceConfig) {
-  const st = await pollPrusa({
+  const zustand = await pollPrusa({
     host: src.prusaHost ?? "",
     auth: src.prusaAuth ?? "digest",
     apiKey: src.prusaApiKey,
@@ -297,24 +299,24 @@ async function lesePrusa(src: SourceConfig) {
     pass: src.prusaPass,
   });
 
-  setPrusaState(src.id, st);
-  if (!st.ok) throw new Error(st.error ?? "Prusa-Abruf fehlgeschlagen");
+  setPrusaState(src.id, zustand);
+  if (!zustand.ok) throw new Error(zustand.error ?? "Prusa-Abruf fehlgeschlagen");
   const display: SourceReadResult["display"] = [];
-  if (st.state) display.push({ label: "Status", value: st.state, unit: "" });
-  if (st.jobAktiv && st.jobDatei) display.push({ label: "Druck", value: st.jobDatei, unit: "" });
-  if (st.jobFortschritt != null) display.push({ label: "Fortschritt", value: st.jobFortschritt, unit: "%" });
-  if (st.jobRestzeitSek != null) {
-    display.push({ label: "Restzeit", value: Math.round(st.jobRestzeitSek / 60), unit: "min" });
+  if (zustand.state) display.push({ label: "Status", value: zustand.state, unit: "" });
+  if (zustand.jobAktiv && zustand.jobDatei) display.push({ label: "Druck", value: zustand.jobDatei, unit: "" });
+  if (zustand.jobFortschritt != null) display.push({ label: "Fortschritt", value: zustand.jobFortschritt, unit: "%" });
+  if (zustand.jobRestzeitSek != null) {
+    display.push({ label: "Restzeit", value: Math.round(zustand.jobRestzeitSek / 60), unit: "min" });
   }
-  if (st.tempNozzle != null) display.push({ label: "Düse", value: st.tempNozzle.toFixed(0), unit: "°C" });
-  if (st.tempBed != null) display.push({ label: "Bett", value: st.tempBed.toFixed(0), unit: "°C" });
-  if (st.axisX != null) display.push({ label: "Achse X", value: st.axisX, unit: "mm" });
-  if (st.axisY != null) display.push({ label: "Achse Y", value: st.axisY, unit: "mm" });
-  if (st.axisZ != null) display.push({ label: "Achse Z", value: st.axisZ, unit: "mm" });
-  if (st.flow != null) display.push({ label: "Flow", value: st.flow, unit: "%" });
-  if (st.speed != null) display.push({ label: "Speed", value: st.speed, unit: "%" });
-  if (st.fanHotend != null) display.push({ label: "Lüfter Hotend", value: st.fanHotend, unit: "" });
-  if (st.fanPrint != null) display.push({ label: "Lüfter Druck", value: st.fanPrint, unit: "" });
+  if (zustand.tempNozzle != null) display.push({ label: "Düse", value: zustand.tempNozzle.toFixed(0), unit: "°C" });
+  if (zustand.tempBed != null) display.push({ label: "Bett", value: zustand.tempBed.toFixed(0), unit: "°C" });
+  if (zustand.axisX != null) display.push({ label: "Achse X", value: zustand.axisX, unit: "mm" });
+  if (zustand.axisY != null) display.push({ label: "Achse Y", value: zustand.axisY, unit: "mm" });
+  if (zustand.axisZ != null) display.push({ label: "Achse Z", value: zustand.axisZ, unit: "mm" });
+  if (zustand.flow != null) display.push({ label: "Flow", value: zustand.flow, unit: "%" });
+  if (zustand.speed != null) display.push({ label: "Speed", value: zustand.speed, unit: "%" });
+  if (zustand.fanHotend != null) display.push({ label: "Lüfter Hotend", value: zustand.fanHotend, unit: "" });
+  if (zustand.fanPrint != null) display.push({ label: "Lüfter Druck", value: zustand.fanPrint, unit: "" });
   return { values: {}, display };
 }
 
@@ -327,20 +329,20 @@ function leseKlima(src: SourceConfig) {
     topic: src.geraeteMqttTopic ?? "mitsubishi2mqtt",
   };
 
-  const st = readAcState(cfg);
-  setAcState(src.id, st);
-  if (!st.ok) throw new Error(st.error ?? "Klima: keine MQTT-Daten");
+  const zustand = readAcState(cfg);
+  setAcState(src.id, zustand);
+  if (!zustand.ok) throw new Error(zustand.error ?? "Klima: keine MQTT-Daten");
   const display: SourceReadResult["display"] = [];
-  display.push({ label: "Zustand", value: st.power ? "an" : "aus", unit: "" });
-  if (st.mode) display.push({ label: "Modus", value: st.mode, unit: "" });
-  if (st.action) display.push({ label: "Aktivität", value: st.action, unit: "" });
-  if (st.temp != null) display.push({ label: "Ziel", value: st.temp, unit: "°C" });
-  if (st.roomTemp != null) display.push({ label: "Raum", value: st.roomTemp, unit: "°C" });
-  if (st.fan) display.push({ label: "Lüfter", value: st.fan, unit: "" });
-  if (st.vane) display.push({ label: "Lamelle", value: st.vane, unit: "" });
-  if (st.wideVane) display.push({ label: "Lamelle seitl.", value: st.wideVane, unit: "" });
-  if (st.compressorFrequency != null) {
-    display.push({ label: "Kompressor", value: st.compressorFrequency, unit: "Hz" });
+  display.push({ label: "Zustand", value: zustand.power ? "an" : "aus", unit: "" });
+  if (zustand.mode) display.push({ label: "Modus", value: zustand.mode, unit: "" });
+  if (zustand.action) display.push({ label: "Aktivität", value: zustand.action, unit: "" });
+  if (zustand.temp != null) display.push({ label: "Ziel", value: zustand.temp, unit: "°C" });
+  if (zustand.roomTemp != null) display.push({ label: "Raum", value: zustand.roomTemp, unit: "°C" });
+  if (zustand.fan) display.push({ label: "Lüfter", value: zustand.fan, unit: "" });
+  if (zustand.vane) display.push({ label: "Lamelle", value: zustand.vane, unit: "" });
+  if (zustand.wideVane) display.push({ label: "Lamelle seitl.", value: zustand.wideVane, unit: "" });
+  if (zustand.compressorFrequency != null) {
+    display.push({ label: "Kompressor", value: zustand.compressorFrequency, unit: "Hz" });
   }
   return { values: {}, display };
 }
@@ -384,7 +386,7 @@ async function leseHausSystem(src: SourceConfig) {
     setHueSnapshot(src.id, licht);
     const an = licht.subDevices.filter((x) => x.on).length;
     const offen = hub.subDevices.filter((x) => x.kind === "contact" && x.wert === true).length;
-    const n = (k: string) => hub.subDevices.filter((x) => x.kind === k).length;
+    const anzahl = (k: string) => hub.subDevices.filter((x) => x.kind === k).length;
     return {
       values: {},
       display: [
@@ -392,7 +394,7 @@ async function leseHausSystem(src: SourceConfig) {
         ...(licht.subDevices.length
           ? [{ label: "Leuchten an", value: `${an} / ${licht.subDevices.length}`, unit: "" }]
           : []),
-        ...(n("contact") ? [{ label: "Kontakte offen", value: `${offen} / ${n("contact")}`, unit: "" }] : []),
+        ...(anzahl("contact") ? [{ label: "Kontakte offen", value: `${offen} / ${anzahl("contact")}`, unit: "" }] : []),
       ],
     };
   } catch (e: any) {
@@ -417,29 +419,29 @@ async function leseZentrale(src: SourceConfig) {
   if (!snap.ok) throw new Error(snap.error ?? "Hub-Abruf fehlgeschlagen");
   const display: SourceReadResult["display"] = [];
   display.push({ label: "Geräte", value: snap.geraeteAnzahl, unit: "" });
-  for (const s of snap.subDevices) {
+  for (const geraet of snap.subDevices) {
     let wert: string | number | boolean = "";
-    if (typeof s.wert === "boolean") {
+    if (typeof geraet.wert === "boolean") {
       // Sinnvolle Klartexte je Art
-      if (s.kind === "switch") {
-        wert = s.wert ? "an" : "aus";
-      } else if (s.kind === "contact") {
-        wert = s.wert ? "offen" : "geschlossen";
-      } else if (s.kind === "motion") {
-        wert = s.wert ? "Bewegung" : "keine Bewegung";
+      if (geraet.kind === "switch") {
+        wert = geraet.wert ? "an" : "aus";
+      } else if (geraet.kind === "contact") {
+        wert = geraet.wert ? "offen" : "geschlossen";
+      } else if (geraet.kind === "motion") {
+        wert = geraet.wert ? "Bewegung" : "keine Bewegung";
       } else {
-        wert = s.wert ? "ja" : "nein";
+        wert = geraet.wert ? "ja" : "nein";
       }
-    } else if (typeof s.wert === "number") {
-      wert = `${s.wert}${s.einheit ? " " + s.einheit : ""}`;
-    } else if (s.wert != null) {
-      wert = String(s.wert);
+    } else if (typeof geraet.wert === "number") {
+      wert = `${geraet.wert}${geraet.einheit ? " " + geraet.einheit : ""}`;
+    } else if (geraet.wert != null) {
+      wert = String(geraet.wert);
     } else {
       wert = "–";
     }
 
-    const praefix = s.room ? `${s.room}: ` : "";
-    display.push({ label: `${praefix}${s.name} [${s.datapoint}]`, value: wert, unit: "" });
+    const praefix = geraet.room ? `${geraet.room}: ` : "";
+    display.push({ label: `${praefix}${geraet.name} [${geraet.datapoint}]`, value: wert, unit: "" });
   }
 
   return { values: {}, display };
@@ -456,8 +458,8 @@ async function leseMarstekUdp(src: SourceConfig) {
   const values: Partial<Record<Metric, number>> = {};
   const display: Array<{ label: string; value: number | boolean | string; unit: string }> = [];
   // Leistung in HEMS-Konvention: >0 Ladung, <0 Entladung.
-  const p = marstekBatteryPowerW(reading);
-  if (p != null) values.power = p;
+  const leistung = marstekBatteryPowerW(reading);
+  if (leistung != null) values.power = leistung;
   const bat = reading.bat ?? {};
   const es = reading.es ?? {};
   const soc = numOr(bat.soc ?? es.bat_soc ?? es.soc);
@@ -716,16 +718,16 @@ export function extractFields(src: SourceConfig, doc: any): SourceReadResult {
   const values: Partial<Record<Metric, number>> = {};
   const display: Anzeige[] = [];
 
-  for (const f of src.fields) {
-    const raw = getByPath(doc, f.jsonPath);
+  for (const feld of src.fields) {
+    const raw = getByPath(doc, feld.jsonPath);
     // values bleibt immer numerisch (für Aggregation: bool->0/1).
-    const num = toNum(raw) * (f.scale ?? 1);
+    const num = toNum(raw) * (feld.scale ?? 1);
     // HeishaMon nennt abgegebene Wärme und Stromaufnahme, beides in Watt. In die Strombilanz gehört nur die Aufnahme,
     // und zwar die Summe aus Heizen, Warmwasser und Kühlen.
-    const hm = f.metric === "power" ? /^heatpump\[Name=(\w+)\]/.exec(f.jsonPath)?.[1] : undefined;
-    if (!hm) {
-      values[f.metric] = num;
-    } else if (HEISHA_STROM.includes(hm) && raw != null) {
+    const heishaName = feld.metric === "power" ? /^heatpump\[Name=(\w+)\]/.exec(feld.jsonPath)?.[1] : undefined;
+    if (!heishaName) {
+      values[feld.metric] = num;
+    } else if (HEISHA_STROM.includes(heishaName) && raw != null) {
       values.power = (values.power ?? 0) + num;
     }
 
@@ -735,20 +737,20 @@ export function extractFields(src: SourceConfig, doc: any): SourceReadResult {
     // liefert), während ein echt gemessener Wert 0 weiterhin erscheint.
     if (raw == null) continue;
     let disp: number | boolean | string;
-    if (f.valueType === "bool") {
+    if (feld.valueType === "bool") {
       disp = toNum(raw) > 0.5;
-    } else if (f.valueType === "string") {
+    } else if (feld.valueType === "string") {
       disp = raw == null ? "" : String(raw);
     } else {
       disp = num;
     }
 
     display.push({
-      label: f.label,
+      label: feld.label,
       value: disp,
-      unit: f.unit,
-      ...(f.zweck ? { zweck: f.zweck } : {}),
-      ...(f.metric === "soc" ? { soc: true as const } : {}),
+      unit: feld.unit,
+      ...(feld.zweck ? { zweck: feld.zweck } : {}),
+      ...(feld.metric === "soc" ? { soc: true as const } : {}),
     });
   }
 

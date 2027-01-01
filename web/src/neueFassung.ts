@@ -15,14 +15,14 @@ async function pruefe(): Promise<void> {
   if (laeuft || document.hidden) return;
   laeuft = true;
   try {
-    const r = await fetch("api/version", { cache: "no-store" });
-    const v = r.ok ? (await r.json())?.version : null;
+    const antwort = await fetch("api/version", { cache: "no-store" });
+    const fassung = antwort.ok ? (await antwort.json())?.version : null;
     // Angefangene Eingaben gehen vor, dann erst beim nächsten Seitenwechsel
-    if (typeof v !== "string" || !v || v === __FASSUNG__ || getippt) return;
+    if (typeof fassung !== "string" || !fassung || fassung === __FASSUNG__ || getippt) return;
     // Je Fassung nur einmal, damit eine unpassende Oberfläche nicht endlos neu lädt. Ohne Speicher bleibt es beim
     // Alten.
-    if (sessionStorage.getItem(MERKER) === v) return;
-    sessionStorage.setItem(MERKER, v);
+    if (sessionStorage.getItem(MERKER) === fassung) return;
+    sessionStorage.setItem(MERKER, fassung);
     location.reload();
   } catch {
     /* nicht erreichbar oder startet gerade neu */

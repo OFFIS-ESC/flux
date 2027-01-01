@@ -8,12 +8,12 @@ import { useState, type ReactNode } from "react";
 import { Karte, Klappzeile } from "./ui/Bausteine";
 import { DatumFeld, Formular, Haken, Mehrfach, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { isoLokal, plusTage } from "./ui/zeitraum";
-import { ct, demandKwh, dlang, dtag, eur, kw, priceOn, sortDem, uid } from "./ladeplanerDaten";
+import { cent, demandKwh, dlang, dtag, eur, kw, priceOn, sortDem, uid } from "./ladeplanerDaten";
 
 type Edit = (fn: (s: any) => void) => void;
 
 interface Props {
-  st: any;
+  stand: any;
   edit: Edit;
   farbe: (id: string) => string;
   name: (id: string) => string;
@@ -41,9 +41,9 @@ const Teil = ({ children, onWeg, text }: { children: ReactNode; onWeg: () => voi
   </div>
 );
 
-export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Props) {
+export function LadeplanerAngaben({ stand, edit, farbe, name, geplant, undo }: Props) {
   const [neu, setNeu] = useState("");
-  const anb = st.providers.map((p: any) => [p.id, p.name] as [string, string]);
+  const anb = stand.providers.map((p: any) => [p.id, p.name] as [string, string]);
   const dazu = (liste: string, e: any) => {
     setNeu(e.id);
     edit((s) => {
@@ -52,7 +52,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
     });
   };
 
-  const erster = st.providers[0]?.id ?? "";
+  const erster = stand.providers[0]?.id ?? "";
   const mehr = (l: string, fn: () => void, gesperrt = false) => (
     <button type="button" className="ui-btn" disabled={gesperrt} onClick={fn}>
       {l}
@@ -61,15 +61,15 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
 
   const zahlung: Array<[string, string]> = [
     ["", "nur Geld"],
-    ...st.credits.map((c: any) => [c.id, `${name(c.provider)}: ${c.name}`]),
-    ...st.actions
+    ...stand.credits.map((c: any) => [c.id, `${name(c.provider)}: ${c.name}`]),
+    ...stand.actions
       .filter((a: any) => a.type === "first")
       .map((a: any) => [`bonus:${a.id}`, `${name(a.provider)}: ${a.name}`]),
   ];
 
   const rabatte: Array<[string, string]> = [
     ["", "keine"],
-    ...st.actions
+    ...stand.actions
       .filter((a: any) => (a.type || "pct") === "pct")
       .map((a: any) => [a.id, `${name(a.provider)}: ${a.name}`]),
   ];
@@ -91,7 +91,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
           <>
             {undo && mehr("Rückgängig", undo)}
             {mehr("Neuer Bedarf", () => {
-              const l = st.demands
+              const letzte = stand.demands
                 .map((d: any) => d.date)
                 .filter(Boolean)
                 .sort()
@@ -99,7 +99,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
 
               dazu("demands", {
                 id: uid("d"),
-                date: l ? plusTage(l, 7) : isoLokal(),
+                date: letzte ? plusTage(letzte, 7) : isoLokal(),
                 mode: "kwh",
                 kwh: 50,
                 km: 250,
@@ -116,24 +116,24 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
           </p>
         }
       >
-        {st.demands.length === 0 && <div className="ui-leer">Es ist noch kein Bedarf eingetragen.</div>}
-        {st.demands.map((d: any, i: number) => {
-          const done = d.done ?? [];
-          const menge = demandKwh(d, st);
-          const ed = (fn: (x: any) => void) => edit((s) => fn(s.demands[i]));
-          const plan = geplant(d);
+        {stand.demands.length === 0 && <div className="ui-leer">Es ist noch kein Bedarf eingetragen.</div>}
+        {stand.demands.map((fahrt: any, i: number) => {
+          const done = fahrt.done ?? [];
+          const menge = demandKwh(fahrt, stand);
+          const bearbeite = (fn: (x: any) => void) => edit((s) => fn(s.demands[i]));
+          const plan = geplant(fahrt);
           return (
             <Klappzeile
-              key={d.id}
-              auf={d.id === neu && "hin"}
-              name={dtag(d.date)}
+              key={fahrt.id}
+              auf={fahrt.id === neu && "hin"}
+              name={dtag(fahrt.date)}
               wert={kw(menge)}
               neben={
                 [
-                  d.mode === "km" && `${(+d.km || 0).toLocaleString("de-DE")} km`,
+                  fahrt.mode === "km" && `${(+fahrt.km || 0).toLocaleString("de-DE")} km`,
                   done.length > 0 && `${kw(done.reduce((s: number, x: any) => s + (+x.kwh || 0), 0))} geladen`,
-                  (d.off ?? []).length > 0 &&
-                    `${st.providers.filter((p: any) => !d.off.includes(p.id)).length} von ${st.providers.length} Anbietern`,
+                  (fahrt.off ?? []).length > 0 &&
+                    `${stand.providers.filter((p: any) => !fahrt.off.includes(p.id)).length} von ${stand.providers.length} Anbietern`,
                 ]
                   .filter(Boolean)
                   .join(", ") || undefined
@@ -142,7 +142,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
               <Formular eng>
                 <DatumFeld
                   label="Datum"
-                  wert={d.date}
+                  wert={fahrt.date}
                   onChange={(v) =>
                     edit((s) => {
                       s.demands[i].date = v;
@@ -152,26 +152,26 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                 />
                 <WahlFeld
                   label="Angabe in"
-                  wert={d.mode}
+                  wert={fahrt.mode}
                   optionen={[
                     ["kwh", "kWh"],
                     ["km", "km"],
                   ]}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.mode = v;
                     })
                   }
                 />
-                {d.mode === "km" ? (
+                {fahrt.mode === "km" ? (
                   <ZahlFeld
                     label="Strecke"
                     einheit="km"
                     min={0}
-                    wert={d.km}
+                    wert={fahrt.km}
                     hinweis={`etwa ${kw(menge)}`}
                     onChange={(v) =>
-                      ed((x) => {
+                      bearbeite((x) => {
                         x.km = zahl(v);
                       })
                     }
@@ -181,9 +181,9 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                     label="Menge"
                     einheit="kWh"
                     min={0}
-                    wert={d.kwh}
+                    wert={fahrt.kwh}
                     onChange={(v) =>
-                      ed((x) => {
+                      bearbeite((x) => {
                         x.kwh = zahl(v);
                       })
                     }
@@ -192,11 +192,11 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                 <ZahlFeld
                   label="Ladestopps"
                   min={1}
-                  wert={d.stops}
-                  platzhalter={`mind. ${Math.max(1, Math.ceil(menge / (+st.maxKwh || 60)))}`}
+                  wert={fahrt.stops}
+                  platzhalter={`mind. ${Math.max(1, Math.ceil(menge / (+stand.maxKwh || 60)))}`}
                   hinweis="leer: so wenige wie nötig"
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.stops = zahl(v);
                     })
                   }
@@ -205,38 +205,38 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
               <div className="ui-zwischen">Anbieter auf der Strecke</div>
               <Mehrfach
                 label="Anbieter auf der Strecke"
-                optionen={st.providers.map((p: any) => ({ v: p.id, l: p.name, farbe: farbe(p.id) }))}
-                an={(v) => !(d.off ?? []).includes(v)}
+                optionen={stand.providers.map((p: any) => ({ v: p.id, l: p.name, farbe: farbe(p.id) }))}
+                an={(v) => !(fahrt.off ?? []).includes(v)}
                 onToggle={(v) =>
-                  ed((x) => {
+                  bearbeite((x) => {
                     x.off = (x.off ?? []).includes(v) ? x.off.filter((y: string) => y !== v) : [...(x.off ?? []), v];
                   })
                 }
               />
               <div className="ui-zwischen">Schon geladen</div>
-              {done.map((g: any, k: number) => {
-                const p = st.providers.find((y: any) => y.id === g.provider);
-                const tarif = p && d.date ? priceOn(p, d.date) : 0;
-                const eg = (fn: (x: any) => void) => ed((x) => fn(x.done[k]));
-                const preis = g.price !== "" && g.price != null ? +g.price : tarif;
-                const guthaben = zahlung.find(([v]) => v === (g.credit || ""))?.[1] ?? "unbekanntes Guthaben";
-                const betrag = g.amt !== "" && g.amt != null ? ` (${eur(+g.amt)})` : "";
-                const rabatt = rabatte.find(([v]) => v === g.action)?.[1] ?? "";
+              {done.map((ladung: any, nummer: number) => {
+                const anbieter = stand.providers.find((y: any) => y.id === ladung.provider);
+                const tarif = anbieter && fahrt.date ? priceOn(anbieter, fahrt.date) : 0;
+                const bearbeiteLadung = (fn: (x: any) => void) => bearbeite((x) => fn(x.done[nummer]));
+                const preis = ladung.price !== "" && ladung.price != null ? +ladung.price : tarif;
+                const guthaben = zahlung.find(([v]) => v === (ladung.credit || ""))?.[1] ?? "unbekanntes Guthaben";
+                const betrag = ladung.amt !== "" && ladung.amt != null ? ` (${eur(+ladung.amt)})` : "";
+                const rabatt = rabatte.find(([v]) => v === ladung.action)?.[1] ?? "";
                 return (
                   <Klappzeile
-                    key={k}
-                    punkt={farbe(g.provider)}
-                    name={p?.name ?? "unbekannt"}
-                    wert={kw(+g.kwh || 0)}
-                    neben={[ct(preis), guthaben + betrag, ...(g.action ? [rabatt] : [])].join(", ")}
+                    key={nummer}
+                    punkt={farbe(ladung.provider)}
+                    name={anbieter?.name ?? "unbekannt"}
+                    wert={kw(+ladung.kwh || 0)}
+                    neben={[cent(preis), guthaben + betrag, ...(ladung.action ? [rabatt] : [])].join(", ")}
                   >
                     <Formular>
                       <WahlFeld
                         label="Geladen bei"
-                        wert={g.provider}
+                        wert={ladung.provider}
                         optionen={anb}
                         onChange={(v) =>
-                          eg((x) => {
+                          bearbeiteLadung((x) => {
                             x.provider = v;
                           })
                         }
@@ -245,9 +245,9 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                         label="Menge"
                         einheit="kWh"
                         min={0}
-                        wert={g.kwh}
+                        wert={ladung.kwh}
                         onChange={(v) =>
-                          eg((x) => {
+                          bearbeiteLadung((x) => {
                             x.kwh = zahl(v);
                           })
                         }
@@ -256,34 +256,34 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                         label="Preis"
                         einheit="€/kWh"
                         min={0}
-                        wert={g.price}
+                        wert={ladung.price}
                         platzhalter={String(tarif).replace(".", ",")}
                         hinweis="leer: laut Tarif"
                         onChange={(v) =>
-                          eg((x) => {
+                          bearbeiteLadung((x) => {
                             x.price = zahl(v);
                           })
                         }
                       />
                       <WahlFeld
                         label="Bezahlt mit"
-                        wert={g.credit || ""}
+                        wert={ladung.credit || ""}
                         optionen={zahlung}
                         onChange={(v) =>
-                          eg((x) => {
+                          bearbeiteLadung((x) => {
                             x.credit = v;
                           })
                         }
                       />
-                      {g.credit && (
+                      {ladung.credit && (
                         <ZahlFeld
                           label="Davon aus Guthaben"
                           einheit="€"
                           min={0}
-                          wert={g.amt}
+                          wert={ladung.amt}
                           platzhalter="so viel wie möglich"
                           onChange={(v) =>
-                            eg((x) => {
+                            bearbeiteLadung((x) => {
                               x.amt = zahl(v);
                             })
                           }
@@ -291,10 +291,10 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                       )}
                       <WahlFeld
                         label="Rabattaktion"
-                        wert={g.action || ""}
+                        wert={ladung.action || ""}
                         optionen={rabatte}
                         onChange={(v) =>
-                          eg((x) => {
+                          bearbeiteLadung((x) => {
                             x.action = v;
                           })
                         }
@@ -303,8 +303,8 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                     <Weg
                       text="Ladevorgang entfernen"
                       onClick={() =>
-                        ed((x) => {
-                          x.done.splice(k, 1);
+                        bearbeite((x) => {
+                          x.done.splice(nummer, 1);
                         })
                       }
                     />
@@ -314,14 +314,14 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
               <div className="ui-reihe" style={{ marginTop: 8 }}>
                 {plan.length > 0 &&
                   mehr(plan.length > 1 ? "Nächsten Stopp übernehmen" : "Stopp aus Plan übernehmen", () =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       (x.done ||= []).push(plan[0]);
                       x.planRest = plan.length > 1 || x.planRest !== false;
                     }),
                   )}
                 {plan.length > 1 &&
                   mehr(`Alle ${plan.length} Stopps übernehmen`, () =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       (x.done ||= []).push(...plan);
                       x.planRest = false;
                     }),
@@ -329,7 +329,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                 {mehr(
                   "Von Hand eintragen",
                   () =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       (x.done ||= []).push(leer(x));
                       x.planRest ??= true;
                     }),
@@ -338,10 +338,10 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
               </div>
               {done.length > 0 && (
                 <Haken
-                  an={!!d.planRest}
+                  an={!!fahrt.planRest}
                   label="Restbedarf weiter planen"
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.planRest = v;
                     })
                   }
@@ -368,25 +368,27 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
           dazu("providers", { id: uid("p"), name: "Neuer Anbieter", price: 0.59, specials: [] }),
         )}
       >
-        {st.providers.map((p: any, i: number) => {
-          const ed = (fn: (x: any) => void) => edit((s) => fn(s.providers[i]));
-          const bef = (p.specials ?? []).filter((x: any) => x.price !== "" && x.price != null);
-          const haengt = [...st.credits, ...st.actions, ...st.subs].filter((x: any) => x.provider === p.id).length;
+        {stand.providers.map((anbieter: any, i: number) => {
+          const bearbeite = (fn: (x: any) => void) => edit((s) => fn(s.providers[i]));
+          const bef = (anbieter.specials ?? []).filter((x: any) => x.price !== "" && x.price != null);
+          const haengt = [...stand.credits, ...stand.actions, ...stand.subs].filter(
+            (x: any) => x.provider === anbieter.id,
+          ).length;
           return (
             <Klappzeile
-              key={p.id}
-              auf={p.id === neu && "hin"}
-              punkt={farbe(p.id)}
-              name={p.name}
-              wert={p.price === "" ? "–" : ct(+p.price)}
-              neben={bef.map((x: any) => `${ct(+x.price)} ${spanne(x.from, x.to)}`).join(", ") || undefined}
+              key={anbieter.id}
+              auf={anbieter.id === neu && "hin"}
+              punkt={farbe(anbieter.id)}
+              name={anbieter.name}
+              wert={anbieter.price === "" ? "–" : cent(+anbieter.price)}
+              neben={bef.map((x: any) => `${cent(+x.price)} ${spanne(x.from, x.to)}`).join(", ") || undefined}
             >
               <Formular>
                 <TextFeld
                   label="Name"
-                  wert={p.name}
+                  wert={anbieter.name}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.name = v;
                     })
                   }
@@ -395,21 +397,21 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                   label="Regulärer Preis"
                   einheit="€/kWh"
                   min={0}
-                  wert={p.price}
+                  wert={anbieter.price}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.price = zahl(v);
                     })
                   }
                 />
               </Formular>
-              {(p.specials ?? []).map((x: any, k: number) => (
+              {(anbieter.specials ?? []).map((sonderpreis: any, nummer: number) => (
                 <Teil
-                  key={k}
+                  key={nummer}
                   text="Befristeten Preis entfernen"
                   onWeg={() =>
-                    ed((y) => {
-                      y.specials.splice(k, 1);
+                    bearbeite((y) => {
+                      y.specials.splice(nummer, 1);
                     })
                   }
                 >
@@ -417,29 +419,29 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                     label="Befristeter Preis"
                     einheit="€/kWh"
                     min={0}
-                    wert={x.price}
+                    wert={sonderpreis.price}
                     onChange={(v) =>
-                      ed((y) => {
-                        y.specials[k].price = zahl(v);
+                      bearbeite((y) => {
+                        y.specials[nummer].price = zahl(v);
                       })
                     }
                   />
                   <DatumFeld
                     label="ab"
-                    wert={x.from}
+                    wert={sonderpreis.from}
                     hinweis="leer: sofort"
                     onChange={(v) =>
-                      ed((y) => {
-                        y.specials[k].from = v;
+                      bearbeite((y) => {
+                        y.specials[nummer].from = v;
                       })
                     }
                   />
                   <DatumFeld
                     label="bis"
-                    wert={x.to}
+                    wert={sonderpreis.to}
                     onChange={(v) =>
-                      ed((y) => {
-                        y.specials[k].to = v;
+                      bearbeite((y) => {
+                        y.specials[nummer].to = v;
                       })
                     }
                   />
@@ -447,7 +449,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
               ))}
               <div className="ui-reihe" style={{ marginTop: 10 }}>
                 {mehr("Befristeter Preis", () =>
-                  ed((x) => {
+                  bearbeite((x) => {
                     (x.specials ||= []).push({ from: "", to: "", price: "" });
                   }),
                 )}
@@ -502,48 +504,48 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
           </>
         }
       >
-        {st.credits.map((c: any, i: number) => {
-          const ed = (fn: (x: any) => void) => edit((s) => fn(s.credits[i]));
-          const kauf = c.erwerb === "kauf";
-          const gut = c.kind === "voucher";
+        {stand.credits.map((guthaben: any, i: number) => {
+          const bearbeite = (fn: (x: any) => void) => edit((s) => fn(s.credits[i]));
+          const kauf = guthaben.erwerb === "kauf";
+          const gut = guthaben.kind === "voucher";
           return (
             <Klappzeile
-              key={c.id}
-              auf={c.id === neu && "hin"}
-              punkt={farbe(c.provider)}
-              name={`${name(c.provider)}: ${c.name}`}
-              wert={gut ? `${c.count || 0} × ${eur(+c.value)}` : eur(+c.value)}
-              neben={`${kauf ? `kaufbar für ${eur(+c.price)}` : +c.price > 0 ? `bezahlt ${eur(+c.price)}` : "kostenlos"}, ${spanne(c.from, c.to)}`}
+              key={guthaben.id}
+              auf={guthaben.id === neu && "hin"}
+              punkt={farbe(guthaben.provider)}
+              name={`${name(guthaben.provider)}: ${guthaben.name}`}
+              wert={gut ? `${guthaben.count || 0} × ${eur(+guthaben.value)}` : eur(+guthaben.value)}
+              neben={`${kauf ? `kaufbar für ${eur(+guthaben.price)}` : +guthaben.price > 0 ? `bezahlt ${eur(+guthaben.price)}` : "kostenlos"}, ${spanne(guthaben.from, guthaben.to)}`}
             >
               <Formular>
                 <TextFeld
                   label="Bezeichnung"
-                  wert={c.name}
+                  wert={guthaben.name}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.name = v;
                     })
                   }
                 />
                 <WahlFeld
                   label="Anbieter"
-                  wert={c.provider}
+                  wert={guthaben.provider}
                   optionen={anb}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.provider = v;
                     })
                   }
                 />
                 <WahlFeld
                   label="Art"
-                  wert={c.kind}
+                  wert={guthaben.kind}
                   optionen={[
                     ["pool", "Guthaben"],
                     ["voucher", "Gutschein"],
                   ]}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.kind = v;
                     })
                   }
@@ -552,9 +554,9 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                   label={gut ? "Wert je Gutschein" : "Betrag"}
                   einheit="€"
                   min={0}
-                  wert={c.value}
+                  wert={guthaben.value}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.value = zahl(v);
                     })
                   }
@@ -563,9 +565,9 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                   <ZahlFeld
                     label="Anzahl"
                     min={1}
-                    wert={c.count}
+                    wert={guthaben.count}
                     onChange={(v) =>
-                      ed((x) => {
+                      bearbeite((x) => {
                         x.count = zahl(v);
                       })
                     }
@@ -573,13 +575,13 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                 )}
                 <WahlFeld
                   label="Besitz"
-                  wert={c.erwerb || "vorhanden"}
+                  wert={guthaben.erwerb || "vorhanden"}
                   optionen={[
                     ["vorhanden", "vorhanden"],
                     ["kauf", "noch kaufen"],
                   ]}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.erwerb = v;
                     })
                   }
@@ -588,38 +590,38 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                   label={kauf ? "Kaufpreis" : "Dafür bezahlt"}
                   einheit="€"
                   min={0}
-                  wert={c.price}
+                  wert={guthaben.price}
                   platzhalter={kauf ? "" : "nichts"}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.price = zahl(v);
                     })
                   }
                 />
                 <DatumFeld
                   label="gültig ab"
-                  wert={c.from}
+                  wert={guthaben.from}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.from = v;
                     })
                   }
                 />
                 <DatumFeld
                   label="gültig bis"
-                  wert={c.to}
+                  wert={guthaben.to}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.to = v;
                     })
                   }
                 />
               </Formular>
               <Haken
-                an={c.auto !== false}
+                an={guthaben.auto !== false}
                 label="Schon beim nächsten Ladevorgang verrechnen, wie in der App des Anbieters"
                 onChange={(v) =>
-                  ed((x) => {
+                  bearbeite((x) => {
                     x.auto = v;
                   })
                 }
@@ -664,54 +666,54 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
           </p>
         }
       >
-        {st.actions.map((a: any, i: number) => {
-          const ed = (fn: (x: any) => void) => edit((s) => fn(s.actions[i]));
-          const t = a.type || "pct";
+        {stand.actions.map((aktion: any, i: number) => {
+          const bearbeite = (fn: (x: any) => void) => edit((s) => fn(s.actions[i]));
+          const aktionsart = aktion.type || "pct";
           return (
             <Klappzeile
-              key={a.id}
-              auf={a.id === neu && "hin"}
-              punkt={farbe(a.provider)}
-              name={`${name(a.provider)}: ${a.name}`}
-              neben={spanne(a.from, a.to)}
+              key={aktion.id}
+              auf={aktion.id === neu && "hin"}
+              punkt={farbe(aktion.provider)}
+              name={`${name(aktion.provider)}: ${aktion.name}`}
+              neben={spanne(aktion.from, aktion.to)}
               wert={
-                t === "pct"
-                  ? `${a.uses || 0} × −${a.pct || 0} %`
-                  : t === "cb"
-                    ? `${ct(+a.rate)} je kWh`
-                    : `bis ${eur(Math.max(0, ...(a.tiers ?? []).map((x: any) => +x.reward || 0)))}`
+                aktionsart === "pct"
+                  ? `${aktion.uses || 0} × −${aktion.pct || 0} %`
+                  : aktionsart === "cb"
+                    ? `${cent(+aktion.rate)} je kWh`
+                    : `bis ${eur(Math.max(0, ...(aktion.tiers ?? []).map((x: any) => +x.reward || 0)))}`
               }
             >
               <Formular>
                 <TextFeld
                   label="Bezeichnung"
-                  wert={a.name}
+                  wert={aktion.name}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.name = v;
                     })
                   }
                 />
                 <WahlFeld
                   label="Anbieter"
-                  wert={a.provider}
+                  wert={aktion.provider}
                   optionen={anb}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.provider = v;
                     })
                   }
                 />
                 <WahlFeld
                   label="Art"
-                  wert={t}
+                  wert={aktionsart}
                   optionen={[
                     ["pct", "Rabatt"],
                     ["cb", "Cashback"],
                     ["first", "Startbonus"],
                   ]}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.type = v;
                       x.pct ??= 50;
                       x.uses ??= 1;
@@ -722,16 +724,16 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                     })
                   }
                 />
-                {t === "pct" && (
+                {aktionsart === "pct" && (
                   <>
                     <ZahlFeld
                       label="Rabatt"
                       einheit="%"
                       min={0}
                       max={100}
-                      wert={a.pct}
+                      wert={aktion.pct}
                       onChange={(v) =>
-                        ed((x) => {
+                        bearbeite((x) => {
                           x.pct = zahl(v);
                         })
                       }
@@ -739,9 +741,9 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                     <ZahlFeld
                       label="Anzahl Vorgänge"
                       min={0}
-                      wert={a.uses}
+                      wert={aktion.uses}
                       onChange={(v) =>
-                        ed((x) => {
+                        bearbeite((x) => {
                           x.uses = zahl(v);
                         })
                       }
@@ -750,69 +752,69 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                       label="Höchstens je Vorgang"
                       einheit="kWh"
                       min={0}
-                      wert={a.capKwh}
+                      wert={aktion.capKwh}
                       platzhalter="unbegrenzt"
                       onChange={(v) =>
-                        ed((x) => {
+                        bearbeite((x) => {
                           x.capKwh = zahl(v);
                         })
                       }
                     />
                   </>
                 )}
-                {t === "cb" && (
+                {aktionsart === "cb" && (
                   <ZahlFeld
                     label="Cashback"
                     einheit="€/kWh"
                     min={0}
-                    wert={a.rate}
+                    wert={aktion.rate}
                     onChange={(v) =>
-                      ed((x) => {
+                      bearbeite((x) => {
                         x.rate = zahl(v);
                       })
                     }
                   />
                 )}
                 <DatumFeld
-                  label={t === "first" ? "erster Vorgang ab" : "gültig ab"}
-                  wert={a.from}
+                  label={aktionsart === "first" ? "erster Vorgang ab" : "gültig ab"}
+                  wert={aktion.from}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.from = v;
                     })
                   }
                 />
                 <DatumFeld
-                  label={t === "first" ? "erster Vorgang bis" : "gültig bis"}
-                  wert={a.to}
+                  label={aktionsart === "first" ? "erster Vorgang bis" : "gültig bis"}
+                  wert={aktion.to}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.to = v;
                     })
                   }
                 />
-                {t === "first" && (
+                {aktionsart === "first" && (
                   <DatumFeld
                     label="Bonus einlösbar bis"
-                    wert={a.rewardTo}
+                    wert={aktion.rewardTo}
                     onChange={(v) =>
-                      ed((x) => {
+                      bearbeite((x) => {
                         x.rewardTo = v;
                       })
                     }
                   />
                 )}
               </Formular>
-              {t === "first" && (
+              {aktionsart === "first" && (
                 <>
                   <div className="ui-zwischen">Bonusstufen</div>
-                  {(a.tiers ?? []).map((x: any, k: number) => (
+                  {(aktion.tiers ?? []).map((stufe: any, nummer: number) => (
                     <Teil
-                      key={k}
+                      key={nummer}
                       text="Stufe entfernen"
                       onWeg={() =>
-                        ed((y) => {
-                          y.tiers.splice(k, 1);
+                        bearbeite((y) => {
+                          y.tiers.splice(nummer, 1);
                         })
                       }
                     >
@@ -820,10 +822,10 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                         label="erster Vorgang ab"
                         einheit="€"
                         min={0}
-                        wert={x.min}
+                        wert={stufe.min}
                         onChange={(v) =>
-                          ed((y) => {
-                            y.tiers[k].min = zahl(v);
+                          bearbeite((y) => {
+                            y.tiers[nummer].min = zahl(v);
                           })
                         }
                       />
@@ -831,10 +833,10 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                         label="Bonus"
                         einheit="€"
                         min={0}
-                        wert={x.reward}
+                        wert={stufe.reward}
                         onChange={(v) =>
-                          ed((y) => {
-                            y.tiers[k].reward = zahl(v);
+                          bearbeite((y) => {
+                            y.tiers[nummer].reward = zahl(v);
                           })
                         }
                       />
@@ -842,7 +844,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                   ))}
                   <div className="ui-reihe" style={{ marginTop: 10 }}>
                     {mehr("Weitere Stufe", () =>
-                      ed((x) => {
+                      bearbeite((x) => {
                         (x.tiers ||= []).push({ min: "", reward: "" });
                       }),
                     )}
@@ -887,33 +889,33 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
           </p>
         }
       >
-        {(st.subs ?? []).map((z: any, i: number) => {
-          const ed = (fn: (x: any) => void) => edit((s) => fn(s.subs[i]));
+        {(stand.subs ?? []).map((abo: any, i: number) => {
+          const bearbeite = (fn: (x: any) => void) => edit((s) => fn(s.subs[i]));
           return (
             <Klappzeile
-              key={z.id}
-              auf={z.id === neu && "hin"}
-              punkt={farbe(z.provider)}
-              name={`${name(z.provider)}: ${z.name}`}
-              wert={ct(+z.price)}
-              neben={`${eur(+z.fee)} im Monat${z.activeTo ? `, aktiv bis ${dlang(z.activeTo)}` : ""}`}
+              key={abo.id}
+              auf={abo.id === neu && "hin"}
+              punkt={farbe(abo.provider)}
+              name={`${name(abo.provider)}: ${abo.name}`}
+              wert={cent(+abo.price)}
+              neben={`${eur(+abo.fee)} im Monat${abo.activeTo ? `, aktiv bis ${dlang(abo.activeTo)}` : ""}`}
             >
               <Formular>
                 <TextFeld
                   label="Bezeichnung"
-                  wert={z.name}
+                  wert={abo.name}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.name = v;
                     })
                   }
                 />
                 <WahlFeld
                   label="Anbieter"
-                  wert={z.provider}
+                  wert={abo.provider}
                   optionen={anb}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.provider = v;
                     })
                   }
@@ -922,9 +924,9 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                   label="Gebühr im Monat"
                   einheit="€"
                   min={0}
-                  wert={z.fee}
+                  wert={abo.fee}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.fee = zahl(v);
                     })
                   }
@@ -933,9 +935,9 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                   label="Preis"
                   einheit="€/kWh"
                   min={0}
-                  wert={z.price}
+                  wert={abo.price}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.price = zahl(v);
                     })
                   }
@@ -944,36 +946,36 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
                   label="Mindestlaufzeit"
                   einheit="Monate"
                   min={1}
-                  wert={z.months}
+                  wert={abo.months}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.months = zahl(v);
                     })
                   }
                 />
                 <DatumFeld
                   label="buchbar ab"
-                  wert={z.from}
+                  wert={abo.from}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.from = v;
                     })
                   }
                 />
                 <DatumFeld
                   label="buchbar bis"
-                  wert={z.to}
+                  wert={abo.to}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.to = v;
                     })
                   }
                 />
                 <DatumFeld
                   label="schon aktiv bis"
-                  wert={z.activeTo}
+                  wert={abo.activeTo}
                   onChange={(v) =>
-                    ed((x) => {
+                    bearbeite((x) => {
                       x.activeTo = v;
                     })
                   }
@@ -1007,7 +1009,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
             label="Verbrauch"
             einheit="kWh/100 km"
             min={0}
-            wert={st.cons}
+            wert={stand.cons}
             onChange={(v) =>
               edit((s) => {
                 s.cons = zahl(v);
@@ -1018,7 +1020,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
             label="Höchstens je Stopp"
             einheit="kWh"
             min={0}
-            wert={st.maxKwh}
+            wert={stand.maxKwh}
             onChange={(v) =>
               edit((s) => {
                 s.maxKwh = zahl(v);
@@ -1029,7 +1031,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
             label="Aufwand je Stopp"
             einheit="€"
             min={0}
-            wert={st.stopCost}
+            wert={stand.stopCost}
             onChange={(v) =>
               edit((s) => {
                 s.stopCost = zahl(v);
@@ -1041,7 +1043,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
             einheit="%"
             min={0}
             max={100}
-            wert={st.lambda}
+            wert={stand.lambda}
             onChange={(v) =>
               edit((s) => {
                 s.lambda = zahl(v);
@@ -1052,7 +1054,7 @@ export function LadeplanerAngaben({ st, edit, farbe, name, geplant, undo }: Prop
             label="Vergleichspreis"
             einheit="€/kWh"
             min={0}
-            wert={st.refPrice}
+            wert={stand.refPrice}
             platzhalter="automatisch"
             onChange={(v) =>
               edit((s) => {

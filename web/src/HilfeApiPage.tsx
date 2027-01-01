@@ -36,13 +36,13 @@ const passt = (suche: string, ...t: string[]) => t.join(" ").toLowerCase().inclu
 
 function ApiGroup({ title, note, eps }: { title: string; note?: string; eps: Ep[] }) {
   const { art, suche } = useContext(Filter);
-  const l = eps.filter((e) => passt(suche, title, e.path, e.desc));
-  if (art !== "lesen" || !l.length) return null;
+  const treffer = eps.filter((e) => passt(suche, title, e.path, e.desc));
+  if (art !== "lesen" || !treffer.length) return null;
   return (
     <details className="ui-karte ui-klapp" key={String(!!suche)} open={!!suche}>
       <summary>{title}</summary>
       {note && <p className="ui-neben">{note}</p>}
-      {l.map((e) => (
+      {treffer.map((e) => (
         <div key={e.path} className="ap-zeile">
           <a href={e.sample ?? e.path} target="_blank" rel="noopener noreferrer">
             <code>{e.path}</code>
@@ -57,12 +57,12 @@ function ApiGroup({ title, note, eps }: { title: string; note?: string; eps: Ep[
 
 function WriteGroup({ title, eps }: { title: string; eps: WriteEp[] }) {
   const { art, suche } = useContext(Filter);
-  const l = eps.filter((e) => passt(suche, title, e.path, e.desc));
-  if (art !== "aendern" || !l.length) return null;
+  const treffer = eps.filter((e) => passt(suche, title, e.path, e.desc));
+  if (art !== "aendern" || !treffer.length) return null;
   return (
     <details className="ui-karte ui-klapp" key={String(!!suche)} open={!!suche}>
       <summary>{title}</summary>
-      {l.map((e) => (
+      {treffer.map((e) => (
         <div key={e.method + e.path} className="ap-zeile">
           <code>
             <strong>{e.method}</strong> {e.path}
@@ -75,9 +75,9 @@ function WriteGroup({ title, eps }: { title: string; eps: WriteEp[] }) {
 }
 
 export function HilfeApiPage() {
-  const d = heute();
-  const m = monat();
-  const j = jahr();
+  const tag = heute();
+  const monatstext = monat();
+  const jahrtext = jahr();
   const [art, setArt] = useState<"lesen" | "aendern">("lesen");
   const [text, setText] = useState("");
   return (
@@ -182,7 +182,7 @@ export function HilfeApiPage() {
             {
               path: "/api/consumers/day",
               params: "date=YYYY-MM-DD",
-              sample: `/api/consumers/day?date=${d}`,
+              sample: `/api/consumers/day?date=${tag}`,
               desc: "Tagesverbräuche aller Verbraucher und Speicher (inkl. deaktivierter). Ohne date der heutige Tag.",
             },
             {
@@ -214,13 +214,13 @@ export function HilfeApiPage() {
             {
               path: "/api/pv/day",
               params: "date=YYYY-MM-DD",
-              sample: `/api/pv/day?date=${d}`,
+              sample: `/api/pv/day?date=${tag}`,
               desc: "PV-Ertrag im Viertelstunden-Tagesverlauf, je Anlage aufgeschlüsselt.",
             },
             {
               path: "/api/pv/month",
               params: "month=YYYY-MM",
-              sample: `/api/pv/month?month=${m}`,
+              sample: `/api/pv/month?month=${monatstext}`,
               desc: "PV-Ertrag je Tag über den Monat (Tagesbilanz im Monatsverlauf).",
             },
             { path: "/api/pvanlagen", desc: "Konfigurierte PV-Anlagen mit Strings (Leistung, Ausrichtung, Neigung)." },
@@ -272,7 +272,7 @@ export function HilfeApiPage() {
             {
               path: "/api/speicherverluste",
               params: "von=YYYY-MM-DD&bis=YYYY-MM-DD&granularitaet=monat|tag",
-              sample: `/api/speicherverluste?von=${j}-01-01&bis=${d}&granularitaet=monat`,
+              sample: `/api/speicherverluste?von=${jahrtext}-01-01&bis=${tag}&granularitaet=monat`,
               desc: "Wirkungsgrad und Speicherverluste je Speicher über einen Zeitraum (erst AC-, dann DC-Speicher).",
             },
           ]}
@@ -289,19 +289,19 @@ export function HilfeApiPage() {
             {
               path: "/api/abrechnung",
               params: "von=YYYY-MM-DD&bis=YYYY-MM-DD",
-              sample: `/api/abrechnung?von=${m}-01&bis=${d}`,
+              sample: `/api/abrechnung?von=${monatstext}-01&bis=${tag}`,
               desc: "Stromabrechnung (Bezugskosten, Vergütung, Fixkostenanteile) für einen Zeitraum.",
             },
             {
               path: "/api/tarifvergleich",
               params: "von=YYYY-MM-DD&bis=YYYY-MM-DD",
-              sample: `/api/tarifvergleich?von=${m}-01&bis=${d}`,
+              sample: `/api/tarifvergleich?von=${monatstext}-01&bis=${tag}`,
               desc: "Vergleich Fixtarif gegen dynamischen Tarif über den Zeitraum.",
             },
             {
               path: "/api/spotpreise",
               params: "date=YYYY-MM-DD",
-              sample: `/api/spotpreise?date=${d}`,
+              sample: `/api/spotpreise?date=${tag}`,
               desc: "Day-Ahead-Spotpreise eines Tages (Viertelstunden).",
             },
             { path: "/api/spotpreise/latest", desc: "Der zuletzt bekannte Spotpreis-Tag." },
@@ -309,7 +309,7 @@ export function HilfeApiPage() {
             {
               path: "/api/boerse/statistik",
               params: "jahr=YYYY",
-              sample: `/api/boerse/statistik?jahr=${j}`,
+              sample: `/api/boerse/statistik?jahr=${jahrtext}`,
               desc: "Börsenpreis-Statistik: Durchschnitt (netto/brutto), Spread, negative Preise, Verteilungen.",
             },
           ]}
@@ -321,13 +321,13 @@ export function HilfeApiPage() {
             {
               path: "/api/waermepumpe/day",
               params: "date=YYYY-MM-DD",
-              sample: `/api/waermepumpe/day?date=${d}`,
+              sample: `/api/waermepumpe/day?date=${tag}`,
               desc: "Tagesverlauf der Wärmepumpen-Messreihen. Mit geraet=ID eine bestimmte Wärmepumpe, sonst das Hauptgerät.",
             },
             {
               path: "/api/waermepumpe/kpi",
               params: "von=YYYY-MM-DD&bis=YYYY-MM-DD",
-              sample: `/api/waermepumpe/kpi?von=${m}-01&bis=${d}`,
+              sample: `/api/waermepumpe/kpi?von=${monatstext}-01&bis=${tag}`,
               desc: "Kennzahlen der Wärmepumpe über den Zeitraum: Kompressor-Laufzeit, Kompressorfrequenz im Betrieb (kleinster, größter und mittlerer Wert), Heiz-/WW-/Kühl-Anteile, Energiebedarf (gesamt/Standby/je Betriebsart), Wärme (gesamt/Heizen/Warmwasser) und Kälte, COP, Takte, Abtauungen, PV-Abdeckung. Mit geraet=ID nur eine Wärmepumpe, sonst alle zusammen.",
             },
             {
@@ -338,7 +338,7 @@ export function HilfeApiPage() {
             {
               path: "/api/waermepumpe/kpi/monat",
               params: "month=YYYY-MM",
-              sample: `/api/waermepumpe/kpi/monat?month=${m}`,
+              sample: `/api/waermepumpe/kpi/monat?month=${monatstext}`,
               desc: "Wärmepumpen-Kennzahlen je Tag über einen Monat (Energie/Wärme je Betriebsart, Takte, Abtauungen, Kompressor-Laufzeit, PV-Deckung), für die Monats-Diagramme der Kennzahlen-Auswertung. Mit geraet=ID nur eine Wärmepumpe, sonst alle zusammen.",
             },
             {
@@ -353,7 +353,7 @@ export function HilfeApiPage() {
             {
               path: "/api/warmwasser/kpi",
               params: "von=YYYY-MM-DD&bis=YYYY-MM-DD",
-              sample: `/api/warmwasser/kpi?von=${m}-01&bis=${d}`,
+              sample: `/api/warmwasser/kpi?von=${monatstext}-01&bis=${tag}`,
               desc: "Warmwasser-Kennzahlen über den Zeitraum: je vorhandenem Erzeuger Tage, Anteil, Laufzeit, Strom und, falls gemessen, Wärme (erzeuger), dazu die aktuell gespeicherte thermische Energie (speicherWaerme). Mit speicher=ID ein bestimmter Speicher.",
             },
             {
@@ -363,13 +363,13 @@ export function HilfeApiPage() {
             {
               path: "/api/warmwasser/verlauf",
               params: "von=YYYY-MM-DD&bis=YYYY-MM-DD",
-              sample: `/api/warmwasser/verlauf?von=${m}-01&bis=${d}`,
+              sample: `/api/warmwasser/verlauf?von=${monatstext}-01&bis=${tag}`,
               desc: "Temperaturverlauf des Warmwasserspeichers (oben/unten) samt Aktivitätsintervallen der vorhandenen Erzeuger für die farbigen Overlays. Mit speicher=ID ein bestimmter Speicher.",
             },
             {
               path: "/api/waerme/bilanz",
               params: "von=YYYY-MM-DD&bis=YYYY-MM-DD&raster=tag|monat",
-              sample: `/api/waerme/bilanz?von=${m}-01&bis=${d}`,
+              sample: `/api/waerme/bilanz?von=${monatstext}-01&bis=${tag}`,
               desc: "Wärmebilanz: je Erzeuger Einsatz, Wärme, Kosten, Preis je kWh Wärme und CO₂, dazu der Verlauf je Tag oder Monat.",
             },
             {
@@ -379,7 +379,7 @@ export function HilfeApiPage() {
             {
               path: "/api/waerme/energiekosten",
               params: "von=YYYY-MM-DD&bis=YYYY-MM-DD",
-              sample: `/api/waerme/energiekosten?von=${m}-01&bis=${d}`,
+              sample: `/api/waerme/energiekosten?von=${monatstext}-01&bis=${tag}`,
               desc: "Kosten für Strom und Brennstoffe über den Zeitraum, dazu das verursachte CO₂.",
             },
             { path: "/api/brennstoff", desc: "Brennstoffzähler mit Preisen, Vorrat, Lieferungen und Ablesungen." },
@@ -391,13 +391,13 @@ export function HilfeApiPage() {
             {
               path: "/api/wasser/tag",
               params: "date=YYYY-MM-DD",
-              sample: `/api/wasser/tag?date=${d}`,
+              sample: `/api/wasser/tag?date=${tag}`,
               desc: "Wasserverbrauch im Tagesverlauf.",
             },
             {
               path: "/api/wasser/monat",
               params: "month=YYYY-MM",
-              sample: `/api/wasser/monat?month=${m}`,
+              sample: `/api/wasser/monat?month=${monatstext}`,
               desc: "Wasserverbrauch je Tag über den Monat.",
             },
             { path: "/api/wasser/stand", desc: "Aktueller Zählerstand des Wasserzählers." },
@@ -415,7 +415,7 @@ export function HilfeApiPage() {
             {
               path: "/api/sharing/analysis",
               params: "jahr=YYYY",
-              sample: `/api/sharing/analysis?jahr=${j}`,
+              sample: `/api/sharing/analysis?jahr=${jahrtext}`,
               desc: "Jahresauswertung des Energy Sharings.",
             },
             { path: "/api/abnehmer", desc: "Konfigurierte §42c-Abnehmer." },
@@ -750,7 +750,7 @@ export function HilfeApiPage() {
             {
               path: "/api/viertelstunden",
               params: "date=YYYY-MM-DD",
-              sample: `/api/viertelstunden?date=${d}`,
+              sample: `/api/viertelstunden?date=${tag}`,
               desc: "Rohe Viertelstundenwerte (Bezug, Einspeisung, Eigenverbrauch) eines Tages.",
             },
             { path: "/api/data/calendar", desc: "Kalenderübersicht der Tage mit gespeicherten Daten." },
@@ -822,13 +822,13 @@ export function HilfeApiPage() {
             {
               path: "/api/wetter/tag",
               params: "tag=YYYY-MM-DD",
-              sample: `/api/wetter/tag?tag=${d}`,
+              sample: `/api/wetter/tag?tag=${tag}`,
               desc: "Gespeicherte Wetterdaten eines Tages je Stunde.",
             },
             {
               path: "/api/co2/tag",
               params: "date=YYYY-MM-DD",
-              sample: `/api/co2/tag?date=${d}`,
+              sample: `/api/co2/tag?date=${tag}`,
               desc: "CO₂-Werte eines Tages.",
             },
             {

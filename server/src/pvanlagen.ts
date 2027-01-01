@@ -95,8 +95,8 @@ function planeKey(lat: number, lon: number, dec: number, az: number, kwp: number
 }
 
 // Ruft die Prognose für EINE Ebene (String) ab; nutzt Cache.
-async function fetchPlane(lat: number, lon: number, dec: number, az: number, kwp: number): Promise<PlaneForecast> {
-  const key = planeKey(lat, lon, dec, az, kwp);
+async function fetchPlane(lat: number, lon: number, dec: number, azimut: number, kwp: number): Promise<PlaneForecast> {
+  const key = planeKey(lat, lon, dec, azimut, kwp);
   const cached = planeCache.get(key);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.data;
 
@@ -135,17 +135,17 @@ export interface AnlageForecast {
 
 // Prognose für eine Anlage: summiert alle Strings (getrennte Abfragen). Der
 // Standort (lat/lon) wird zentral übergeben (gemeinsamer Standort aller Anlagen).
-async function forecastAnlage(a: PvAnlage, standort: PvStandort | null): Promise<AnlageForecast> {
-  const out: AnlageForecast = { anlageId: a.id, name: a.name, ok: false, kwhByDate: {}, watts: {} };
+async function forecastAnlage(anlage: PvAnlage, standort: PvStandort | null): Promise<AnlageForecast> {
+  const out: AnlageForecast = { anlageId: anlage.id, name: anlage.name, ok: false, kwhByDate: {}, watts: {} };
   // Bevorzugt den gemeinsamen Standort; als Rückfall die (alten) anlageneigenen
   // Koordinaten, falls noch vorhanden.
-  const lat = standort?.lat ?? a.lat;
-  const lon = standort?.lon ?? a.lon;
+  const lat = standort?.lat ?? anlage.lat;
+  const lon = standort?.lon ?? anlage.lon;
   if (lat == null || lon == null) {
     out.error = "Kein Standort hinterlegt";
     return out;
   }
-  const strings = a.strings.filter((s) => stringKwp(s) > 0);
+  const strings = anlage.strings.filter((s) => stringKwp(s) > 0);
   if (strings.length === 0) {
     out.error = "Keine Strings mit Leistung";
     return out;
@@ -164,15 +164,15 @@ async function forecastAnlage(a: PvAnlage, standort: PvStandort | null): Promise
     }
 
     out.ok = true;
-  } catch (e: any) {
-    out.error = e?.message ?? String(e);
+  } catch (fehler: any) {
+    out.error = fehler?.message ?? String(fehler);
     // Fehler beim Prognose-Abruf protokollieren (Debug-Seite), damit
     // Netzwerk-/API-Probleme nachvollziehbar sind.
     try {
       db.addLog(
         db.LOG_LEVELS.warn,
         "forecast",
-        `forecast.solar-Abruf fehlgeschlagen für Anlage "${a.name}": ${out.error}`,
+        `forecast.solar-Abruf fehlgeschlagen für Anlage "${anlage.name}": ${out.error}`,
       );
     } catch {
       /* Logging best effort */
@@ -215,8 +215,8 @@ function isoDateLocal(d: Date): string {
 // Leistungsverlauf) bereits aufgelaufenen Anteil. Näherung über die watts-Kurve:
 // Summe der zukünftigen Perioden. Die watts sind in W an Stützstellen; wir
 // integrieren grob über die Zeitabstände.
-function remainingToday(fc: AnlageForecast, today: string, now: Date): number {
-  const entries = Object.entries(fc.watts)
+function remainingToday(prognose: AnlageForecast, today: string, now: Date): number {
+  const entries = Object.entries(prognose.watts)
     .map(([ts, w]) => ({ t: new Date(ts.replace(" ", "T")), w: Number(w) || 0 }))
     .filter((e) => !isNaN(e.t.getTime()) && isoDateLocal(e.t) === today)
     .sort((a, b) => a.t.getTime() - b.t.getTime());
@@ -238,9 +238,9 @@ function remainingToday(fc: AnlageForecast, today: string, now: Date): number {
 // Leistung linear interpoliert und über die 15-Minuten-Fenster integriert. So
 // entsteht ein Profil, das direkt auf die Viertelstunden-Achse des Erzeuger-
 // Tagesverlaufs passt.
-function slotProfileForDate(fc: AnlageForecast, dateStr: string): number[] {
+function slotProfileForDate(prognose: AnlageForecast, dateStr: string): number[] {
   const slots = new Array<number>(96).fill(0);
-  const pts = Object.entries(fc.watts)
+  const pts = Object.entries(prognose.watts)
     .map(([ts, w]) => ({ t: new Date(ts.replace(" ", "T")), w: Number(w) || 0 }))
     .filter((e) => !isNaN(e.t.getTime()) && isoDateLocal(e.t) === dateStr)
     .sort((a, b) => a.t.getTime() - b.t.getTime());
@@ -248,15 +248,15 @@ function slotProfileForDate(fc: AnlageForecast, dateStr: string): number[] {
 
   // Minuten seit Mitternacht (lokal) je Stützstelle.
   const dayStart = new Date(`${dateStr}T00:00:00`);
-  const P = pts.map((p) => ({ min: (p.t.getTime() - dayStart.getTime()) / 60000, w: p.w }));
+  const stuetzstellen = pts.map((p) => ({ min: (p.t.getTime() - dayStart.getTime()) / 60000, w: p.w }));
   // Lineare Interpolation der Leistung (W) zu einem beliebigen Minutenwert.
   const wattAt = (min: number): number => {
-    if (min <= P[0].min) return P[0].w;
-    if (min >= P[P.length - 1].min) return P[P.length - 1].w;
-    for (let i = 1; i < P.length; i++) {
-      if (min <= P[i].min) {
-        const a = P[i - 1];
-        const b = P[i];
+    if (min <= stuetzstellen[0].min) return stuetzstellen[0].w;
+    if (min >= stuetzstellen[stuetzstellen.length - 1].min) return stuetzstellen[stuetzstellen.length - 1].w;
+    for (let i = 1; i < stuetzstellen.length; i++) {
+      if (min <= stuetzstellen[i].min) {
+        const a = stuetzstellen[i - 1];
+        const b = stuetzstellen[i];
         const f = (min - a.min) / (b.min - a.min || 1);
         return a.w + (b.w - a.w) * f;
       }
@@ -287,8 +287,8 @@ export async function getForecastRaw(): Promise<{
   const anlagen = aktivePvAnlagen();
   const standort = getPvStandort();
   if (anlagen.length === 0) return { watts: [] };
-  const fc = await forecastAnlage(anlagen[0], standort);
-  const watts = Object.entries(fc.watts)
+  const prognose = await forecastAnlage(anlagen[0], standort);
+  const watts = Object.entries(prognose.watts)
     .slice(0, 48)
     .map(([ts, w]) => {
       const d = new Date(ts.replace(" ", "T"));
@@ -343,22 +343,22 @@ export async function getForecast(): Promise<ForecastResult> {
   // Nullprognose gute Daten überschreiben).
   if (results.some((r) => r.ok)) {
     const nowIso = new Date().toISOString();
-    for (const fc of results) {
-      if (!fc.ok) continue;
-      const sumForDate = (date: string) => fc.kwhByDate[date] ?? 0;
+    for (const prognose of results) {
+      if (!prognose.ok) continue;
+      const sumForDate = (date: string) => prognose.kwhByDate[date] ?? 0;
       try {
         db.savePvPrognoseAnlage(today, {
-          anlageId: fc.anlageId,
-          anlageName: fc.name,
-          slots: slotProfileForDate(fc, today),
+          anlageId: prognose.anlageId,
+          anlageName: prognose.name,
+          slots: slotProfileForDate(prognose, today),
           kwhTotal: sumForDate(today),
           updatedAt: nowIso,
         });
 
         db.savePvPrognoseAnlage(tomorrow, {
-          anlageId: fc.anlageId,
-          anlageName: fc.name,
-          slots: slotProfileForDate(fc, tomorrow),
+          anlageId: prognose.anlageId,
+          anlageName: prognose.name,
+          slots: slotProfileForDate(prognose, tomorrow),
           kwhTotal: sumForDate(tomorrow),
           updatedAt: nowIso,
         });
@@ -616,20 +616,20 @@ export function startPrognoseScheduler(): void {
       "Die PV-Prognose bricht ab",
       "Prognose und Ladeplanung nutzen den letzten Stand.",
       async () => {
-        for (const a of (await getForecast()).anlagen) {
-          if (a.ok) {
-            behoben(`prognose:${a.anlageId}`);
+        for (const prognose of (await getForecast()).anlagen) {
+          if (prognose.ok) {
+            behoben(`prognose:${prognose.anlageId}`);
             continue;
           }
-          const u = erklaere(a.error);
+          const erklaerung = erklaere(prognose.error);
           stoerung(
-            `prognose:${a.anlageId}`,
+            `prognose:${prognose.anlageId}`,
             {
               stufe: "warnung",
-              titel: `Für „${a.name}“ gibt es keine neue PV-Prognose`,
+              titel: `Für „${prognose.name}“ gibt es keine neue PV-Prognose`,
               folge: "Prognose, Ladeplanung und Fahrplan nutzen den letzten Stand.",
-              tun: u.tun ?? "Prüfe Standort und Ausrichtung unter Gebäude & Anlagen.",
-              detail: mitTechnik(u),
+              tun: erklaerung.tun ?? "Prüfe Standort und Ausrichtung unter Gebäude & Anlagen.",
+              detail: mitTechnik(erklaerung),
               seite: "anlage",
             },
             { ab: 3 },

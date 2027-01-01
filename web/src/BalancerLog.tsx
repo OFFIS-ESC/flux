@@ -25,8 +25,8 @@ export function BalancerLog() {
         .catch(() => {});
 
     laden();
-    const t = setInterval(laden, 3000);
-    return () => clearInterval(t);
+    const wecker = setInterval(laden, 3000);
+    return () => clearInterval(wecker);
   }, []);
 
   const aktion = (pfad: string) => {

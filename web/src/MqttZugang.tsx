@@ -19,7 +19,7 @@ let stand: BrokerStand | null = null;
 
 // Zustand des eingebauten Brokers, einmal geladen.
 export function useBroker(): BrokerStand {
-  const [b, setB] = useState(stand);
+  const [broker, setBroker] = useState(stand);
   useEffect(() => {
     if (!stand) {
       fetch("api/mqtt/status")
@@ -27,7 +27,7 @@ export function useBroker(): BrokerStand {
         .then((j) => {
           if (j.ok) {
             stand = { an: j.an, app: j.app, port: j.port };
-            setB(stand);
+            setBroker(stand);
           }
         })
         .catch(() => {
@@ -36,7 +36,7 @@ export function useBroker(): BrokerStand {
     }
   }, []);
 
-  return b ?? { an: true, app: false, port: 1883 };
+  return broker ?? { an: true, app: false, port: 1883 };
 }
 
 export const EIGENER_AUS =
@@ -57,20 +57,20 @@ export interface MqttFelder {
 
 // Eingaben für Adresse, Anmeldung und Verschlüsselung.
 export function MqttZugang({
-  s,
+  mqttFelder,
   set,
   caImmer = false,
 }: {
-  s: MqttFelder;
+  mqttFelder: MqttFelder;
   set: (p: MqttFelder) => void;
   caImmer?: boolean;
 }) {
-  const art = s.mqttAuthType ?? "none";
-  const b = useBroker();
-  const ha = s.mqttUrl === HA_URL;
+  const art = mqttFelder.mqttAuthType ?? "none";
+  const stand = useBroker();
+  const ha = mqttFelder.mqttUrl === HA_URL;
   return (
     <>
-      {(b.app || ha) && (
+      {(stand.app || ha) && (
         <WahlFeld
           label="MQTT-Broker"
           wert={ha ? "ha" : "eigen"}
@@ -86,7 +86,7 @@ export function MqttZugang({
         <>
           <TextFeld
             label="Broker-Adresse"
-            wert={s.mqttUrl ?? ""}
+            wert={mqttFelder.mqttUrl ?? ""}
             platzhalter="mqtt://192.168.1.110:1883"
             hinweis="verschlüsselt mit mqtts://"
             onChange={(mqttUrl) => set({ mqttUrl })}
@@ -105,12 +105,12 @@ export function MqttZugang({
             <>
               <TextFeld
                 label="Benutzername"
-                wert={s.mqttUsername ?? ""}
+                wert={mqttFelder.mqttUsername ?? ""}
                 onChange={(mqttUsername) => set({ mqttUsername })}
               />
               <GeheimFeld
                 label="Passwort"
-                wert={s.mqttPassword ?? ""}
+                wert={mqttFelder.mqttPassword ?? ""}
                 onChange={(mqttPassword) => set({ mqttPassword })}
               />
             </>
@@ -119,13 +119,13 @@ export function MqttZugang({
             <>
               <LangFeld
                 label="Client-Zertifikat (PEM)"
-                wert={s.mqttClientCert ?? ""}
+                wert={mqttFelder.mqttClientCert ?? ""}
                 platzhalter="-----BEGIN CERTIFICATE-----"
                 onChange={(mqttClientCert) => set({ mqttClientCert })}
               />
               <LangFeld
                 label="Privater Schlüssel (PEM)"
-                wert={s.mqttClientKey ?? ""}
+                wert={mqttFelder.mqttClientKey ?? ""}
                 platzhalter="-----BEGIN PRIVATE KEY-----"
                 onChange={(mqttClientKey) => set({ mqttClientKey })}
               />
@@ -136,13 +136,13 @@ export function MqttZugang({
               <LangFeld
                 label="CA-Zertifikat (PEM)"
                 zeilen={2}
-                wert={s.mqttCaCert ?? ""}
+                wert={mqttFelder.mqttCaCert ?? ""}
                 platzhalter="nur bei selbst signiertem Broker nötig"
                 onChange={(mqttCaCert) => set({ mqttCaCert })}
               />
               <div className="ui-feld breit">
                 <Haken
-                  an={s.mqttRejectUnauthorized !== false}
+                  an={mqttFelder.mqttRejectUnauthorized !== false}
                   label="Zertifikat des Brokers prüfen"
                   onChange={(mqttRejectUnauthorized) => set({ mqttRejectUnauthorized })}
                 />

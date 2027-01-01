@@ -34,19 +34,19 @@ const upsertViertelstundeStmt = mitZugabe(
 );
 
 // Energie einer Viertelstunde (kWh) speichern. Zu `zugabe` siehe mitZugabe oben.
-export function saveViertelstunde(e: ViertelstundeEntry, zugabe = false): void {
+export function saveViertelstunde(viertelstunde: ViertelstundeEntry, zugabe = false): void {
   upsertViertelstundeStmt.run(
     zugabe,
-    e.ts,
-    e.eingespeist,
-    e.bezogen,
-    e.verbrauch,
-    e.eingespeistPv ?? 0,
-    e.eingespeistBatt ?? 0,
-    e.verbrauchPv ?? 0,
-    e.verbrauchSpeicher ?? 0,
-    e.eingespeist42cPv ?? 0,
-    e.eingespeist42cBatt ?? 0,
+    viertelstunde.ts,
+    viertelstunde.eingespeist,
+    viertelstunde.bezogen,
+    viertelstunde.verbrauch,
+    viertelstunde.eingespeistPv ?? 0,
+    viertelstunde.eingespeistBatt ?? 0,
+    viertelstunde.verbrauchPv ?? 0,
+    viertelstunde.verbrauchSpeicher ?? 0,
+    viertelstunde.eingespeist42cPv ?? 0,
+    viertelstunde.eingespeist42cBatt ?? 0,
   );
 }
 
@@ -149,11 +149,11 @@ export function getAutarkieStrahlung(
   // Je Stunde die parallel geladene Auto-Energie (Summe über alle evcc-Ladepunkte).
   const lade = new Map<string, number>();
   if (ladeConsumerIds.length > 0) {
-    const ph = ladeConsumerIds.map(() => "?").join(",");
+    const platzhalter = ladeConsumerIds.map(() => "?").join(",");
     for (const l of db
       .prepare(
         `SELECT substr(ts,1,13) AS stunde, SUM(verbrauch) AS kwh
-       FROM consumer_viertelstunden WHERE consumer IN (${ph}) AND ts >= ? AND ts <= ?
+       FROM consumer_viertelstunden WHERE consumer IN (${platzhalter}) AND ts >= ? AND ts <= ?
        GROUP BY substr(ts,1,13)`,
       )
       .all(...ladeConsumerIds, vonTs, bisTs) as any[]) {
@@ -171,17 +171,17 @@ export function getAutarkieStrahlung(
     geladen: boolean;
   }> = [];
 
-  for (const r of rows) {
-    const w = wetter.get(r.stunde);
+  for (const zeile of rows) {
+    const wetterwert = wetter.get(zeile.stunde);
     // Nur Stunden mit echter Einstrahlung (solar > 0) berücksichtigen.
-    if (!w || w.solar == null || !(w.solar > 0) || !(r.verbr > 0)) continue;
-    const ladeKwh = lade.get(r.stunde) ?? 0;
+    if (!wetterwert || wetterwert.solar == null || !(wetterwert.solar > 0) || !(zeile.verbr > 0)) continue;
+    const ladeKwh = lade.get(zeile.stunde) ?? 0;
     out.push({
-      ts: `${r.stunde}:00`,
-      autarkie: 100 * (r.eigen / r.verbr),
-      solar: w.solar,
-      cloudCover: w.cloud,
-      verbrauch: r.verbr,
+      ts: `${zeile.stunde}:00`,
+      autarkie: 100 * (zeile.eigen / zeile.verbr),
+      solar: wetterwert.solar,
+      cloudCover: wetterwert.cloud,
+      verbrauch: zeile.verbr,
       ladeKwh,
       geladen: ladeKwh > LADE_SCHWELLE_KWH,
     });
@@ -328,9 +328,9 @@ export function getConsumerBuckets(
   consumer: string,
   vonTs: string,
   bisTs: string,
-  by: "tag" | "monat",
+  einteilung: "tag" | "monat",
 ): Array<{ bucket: string; kwh: number }> {
-  const len = by === "monat" ? 7 : 10;
+  const len = einteilung === "monat" ? 7 : 10;
   const stmt = db.prepare(
     `SELECT substr(ts,1,${len}) AS bucket, SUM(verbrauch) AS kwh
      FROM consumer_viertelstunden WHERE consumer = ? AND ts >= ? AND ts <= ?

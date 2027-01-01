@@ -19,21 +19,26 @@ export type HausArt =
   "licht" | "rollladen" | "schalter" | "kontakt" | "bewegung" | "heizung" | "temperatur" | "feuchte";
 
 // Art des Hausgeräts, oder null, wenn FLUX es nicht anbietet (etwa Schlösser und Alarmanlagen).
-export function hausArt(e: Pick<HaEntitaet, "id" | "name" | "klasse" | "einheit" | "domaene">): HausArt | null {
-  const d = domaene(e);
-  const k = e.klasse ?? "";
-  if (d === "light") return "licht";
-  if (d === "cover") return ["garage", "gate", "door"].includes(k) || HEIKEL.test(wortlaut(e)) ? null : "rollladen";
-  if (d === "switch" || d === "input_boolean") return HEIKEL.test(wortlaut(e)) ? null : "schalter";
-  if (d === "binary_sensor") {
-    if (["door", "window", "opening", "garage_door"].includes(k)) return "kontakt";
-    if (["motion", "occupancy", "presence"].includes(k)) return "bewegung";
+export function hausArt(entitaet: Pick<HaEntitaet, "id" | "name" | "klasse" | "einheit" | "domaene">): HausArt | null {
+  const bereich = domaene(entitaet);
+  const klasse = entitaet.klasse ?? "";
+  if (bereich === "light") return "licht";
+  if (bereich === "cover")
+    return ["garage", "gate", "door"].includes(klasse) || HEIKEL.test(wortlaut(entitaet)) ? null : "rollladen";
+  if (bereich === "switch" || bereich === "input_boolean") return HEIKEL.test(wortlaut(entitaet)) ? null : "schalter";
+  if (bereich === "binary_sensor") {
+    if (["door", "window", "opening", "garage_door"].includes(klasse)) return "kontakt";
+    if (["motion", "occupancy", "presence"].includes(klasse)) return "bewegung";
     return null;
   }
 
-  if (d === "climate") return "heizung";
-  if (d === "sensor") {
-    return k === "temperature" && e.einheit === "°C" ? "temperatur" : k === "humidity" ? "feuchte" : null;
+  if (bereich === "climate") return "heizung";
+  if (bereich === "sensor") {
+    return klasse === "temperature" && entitaet.einheit === "°C"
+      ? "temperatur"
+      : klasse === "humidity"
+        ? "feuchte"
+        : null;
   }
   return null;
 }
@@ -56,31 +61,41 @@ export function kandidaten(
 ): Kandidat[] {
   const jeGeraet = new Map<string, HaEntitaet[]>();
   for (const e of alle) if (e.geraetId) jeGeraet.set(e.geraetId, [...(jeGeraet.get(e.geraetId) ?? []), e]);
-  return alle.flatMap((e) => {
-    const art = hausArt(e);
+  return alle.flatMap((entitaet) => {
+    const art = hausArt(entitaet);
     if (!art) return [];
-    const g = e.geraetId ? jeGeraet.get(e.geraetId)! : [e];
+    const entitaeten = entitaet.geraetId ? jeGeraet.get(entitaet.geraetId)! : [entitaet];
     const doppelt =
-      (direkt.hue && e.plattform === "hue") || (direkt.homematic && /homematic|^hm-rpc|^hmip/.test(e.plattform ?? ""));
+      (direkt.hue && entitaet.plattform === "hue") ||
+      (direkt.homematic && /homematic|^hm-rpc|^hmip/.test(entitaet.plattform ?? ""));
     // Temperaturen gibt es überall, auch im Router. Als Raumtemperatur gilt nur, was einem Raum zugeordnet ist.
     const klima = art === "temperatur" || art === "feuchte";
     const gruppe =
-      zustand(system, e.id)?.attributes?.is_hue_group === true || zustand(system, e.id)?.attributes?.entity_id != null;
+      zustand(system, entitaet.id)?.attributes?.is_hue_group === true ||
+      zustand(system, entitaet.id)?.attributes?.entity_id != null;
 
     const vorschlag =
       !doppelt &&
-      !e.nebensache &&
+      !entitaet.nebensache &&
       !gruppe &&
       art !== "schalter" &&
       (!klima ||
-        (!!e.raum &&
-          !erkenne(e.geraet ?? e.name, g) &&
+        (!!entitaet.raum &&
+          !erkenne(entitaet.geraet ?? entitaet.name, entitaeten) &&
           !/cpu|chip|board|processor|device.?temp|ger(ä|ae)tetemp|vorlauf|r(ü|ue)cklauf|flow|return/i.test(
-            wortlaut(e),
+            wortlaut(entitaet),
           )));
 
     return [
-      { id: e.id, name: e.name, geraet: e.geraet, raum: e.raum, art, wert: `${e.wert} ${e.einheit}`.trim(), vorschlag },
+      {
+        id: entitaet.id,
+        name: entitaet.name,
+        geraet: entitaet.geraet,
+        raum: entitaet.raum,
+        art,
+        wert: `${entitaet.wert} ${entitaet.einheit}`.trim(),
+        vorschlag,
+      },
     ];
   });
 }
@@ -113,81 +128,82 @@ export function leseHaus(src: SourceConfig, alle: HaEntitaet[]): { hub: HubSnaps
   const licht: HueSubDevice[] = [];
   const misst = new Set(wahl.filter((x) => x.art === "temperatur").map((x) => x.e.geraetId ?? x.e.id));
   const feucht = new Set(wahl.filter((x) => x.art === "feuchte").map((x) => x.e.geraetId ?? x.e.id));
-  for (const { e, art } of wahl) {
-    const z = haZustand(e.id);
-    const a = z?.attributes ?? {};
-    const da = !!z && z.state !== "unavailable" && z.state !== "unknown";
-    const dev = (e.geraetId ?? e.id).replace(/:/g, "_");
-    const room = e.raum ?? undefined;
+  for (const { e: entitaet, art } of wahl) {
+    const zustand = haZustand(entitaet.id);
+    const attribute = zustand?.attributes ?? {};
+    const erreichbar = !!zustand && zustand.state !== "unavailable" && zustand.state !== "unknown";
+    const dev = (entitaet.geraetId ?? entitaet.id).replace(/:/g, "_");
+    const room = entitaet.raum ?? undefined;
     if (art === "licht") {
-      const modi: string[] = Array.isArray(a.supported_color_modes) ? a.supported_color_modes : [];
-      const xy = Array.isArray(a.xy_color) ? a.xy_color : null;
-      const hell = zahl(a.brightness);
+      const modi: string[] = Array.isArray(attribute.supported_color_modes) ? attribute.supported_color_modes : [];
+      const farbort = Array.isArray(attribute.xy_color) ? attribute.xy_color : null;
+      const hell = zahl(attribute.brightness);
       licht.push({
-        serviceId: e.id,
+        serviceId: entitaet.id,
         deviceId: dev,
-        name: e.name,
+        name: entitaet.name,
         kind: "light",
         room,
-        on: da && z!.state === "on",
-        reachable: da,
-        unreachable: !da,
+        on: erreichbar && zustand!.state === "on",
+        reachable: erreichbar,
+        unreachable: !erreichbar,
         hatDimmen: modis(modi),
         hatFarbe: modi.some((m) => ["xy", "hs", "rgb", "rgbw", "rgbww"].includes(m)),
         ...(hell != null ? { brightness: Math.max(1, Math.round((hell / 255) * 100)) } : {}),
-        ...(xy ? { colorX: xy[0], colorY: xy[1] } : {}),
+        ...(farbort ? { colorX: farbort[0], colorY: farbort[1] } : {}),
       });
 
       continue;
     }
 
-    const neu = (datapoint: string, kind: HubKind, wert: HubSubDevice["wert"], x: Partial<HubSubDevice> = {}) =>
+    const neu = (datapoint: string, kind: HubKind, wert: HubSubDevice["wert"], angaben: Partial<HubSubDevice> = {}) =>
       hub.push({
-        id: `${dev}:${e.id}:${datapoint}`,
-        channelId: e.id,
-        name: ["temperatur", "feuchte", "heizung"].includes(art) ? (e.geraet ?? e.name) : e.name,
+        id: `${dev}:${entitaet.id}:${datapoint}`,
+        channelId: entitaet.id,
+        name: ["temperatur", "feuchte", "heizung"].includes(art) ? (entitaet.geraet ?? entitaet.name) : entitaet.name,
         room,
         kind,
         datapoint,
-        wert: da ? wert : null,
+        wert: erreichbar ? wert : null,
         geraetId: dev,
-        ...x,
+        ...angaben,
       });
 
     if (art === "schalter") {
-      neu("on", "switch", z?.state === "on", { schaltbar: true });
+      neu("on", "switch", zustand?.state === "on", { schaltbar: true });
     } else if (art === "rollladen") {
-      const p = zahl(a.current_position);
+      const p = zahl(attribute.current_position);
       neu(
         "shutterLevel",
         "shutter",
-        p != null ? 100 - Math.round(p) : z?.state === "open" ? 0 : z?.state === "closed" ? 100 : null,
+        p != null ? 100 - Math.round(p) : zustand?.state === "open" ? 0 : zustand?.state === "closed" ? 100 : null,
         { einheit: "%", schaltbar: true },
       );
     } else if (art === "heizung") {
-      if (!misst.has(e.geraetId ?? e.id) && zahl(a.current_temperature) != null) {
-        neu("actualTemperature", "temperature", zahl(a.current_temperature), { einheit: "°C" });
+      if (!misst.has(entitaet.geraetId ?? entitaet.id) && zahl(attribute.current_temperature) != null) {
+        neu("actualTemperature", "temperature", zahl(attribute.current_temperature), { einheit: "°C" });
       }
-      if (!feucht.has(e.geraetId ?? e.id) && zahl(a.current_humidity) != null) {
-        neu("humidity", "humidity", zahl(a.current_humidity), { einheit: "%" });
+      if (!feucht.has(entitaet.geraetId ?? entitaet.id) && zahl(attribute.current_humidity) != null) {
+        neu("humidity", "humidity", zahl(attribute.current_humidity), { einheit: "%" });
       }
-      if (zahl(a.temperature) != null) neu("setPointTemperature", "climate", zahl(a.temperature), { einheit: "°C" });
+      if (zahl(attribute.temperature) != null)
+        neu("setPointTemperature", "climate", zahl(attribute.temperature), { einheit: "°C" });
       // Die Öffnung des Ventils steht bei wenigen Geräten am Thermostat, sonst liefert sie der Sensor, den der Nutzer
       // dafür gewählt hat.
-      const vs = haZustand(src.haVentile?.[e.id] ?? "");
-      const v = src.haVentile?.[e.id]
+      const vs = haZustand(src.haVentile?.[entitaet.id] ?? "");
+      const ventil = src.haVentile?.[entitaet.id]
         ? vs && vs.attributes.unit_of_measurement === "%"
           ? zahl(vs.state)
           : null
-        : zahl(a.valve_position);
+        : zahl(attribute.valve_position);
 
-      if (v != null) neu("valvePosition", "valve", v, { einheit: "%" });
+      if (ventil != null) neu("valvePosition", "valve", ventil, { einheit: "%" });
     } else if (art === "temperatur") {
-      neu("actualTemperature", "temperature", zahl(e.wert), { einheit: "°C" });
+      neu("actualTemperature", "temperature", zahl(entitaet.wert), { einheit: "°C" });
     } else if (art === "feuchte") {
-      neu("humidity", "humidity", zahl(e.wert), { einheit: "%" });
+      neu("humidity", "humidity", zahl(entitaet.wert), { einheit: "%" });
     } else {
-      neu(art === "kontakt" ? "windowState" : "motionDetected", KIND[art]!, z?.state === "on");
+      neu(art === "kontakt" ? "windowState" : "motionDetected", KIND[art]!, zustand?.state === "on");
     }
   }
 
@@ -217,35 +233,35 @@ export function schalteHaus(
 ): Antwort {
   const haBefehl = (e: string, domain: string, service: string, daten?: object) =>
     befehl(system, e, domain, service, daten);
-  const e = kanalVon(id);
-  const z = zustand(system, e);
-  const a = z?.attributes ?? {};
-  const art = z
+  const kanal = kanalVon(id);
+  const aktuell = zustand(system, kanal);
+  const attribute = aktuell?.attributes ?? {};
+  const art = aktuell
     ? hausArt({
-        id: e,
-        name: String(a.friendly_name ?? e),
-        klasse: a.device_class ?? null,
+        id: kanal,
+        name: String(attribute.friendly_name ?? kanal),
+        klasse: attribute.device_class ?? null,
         einheit: "",
-        domaene: z.domaene,
+        domaene: aktuell.domaene,
       })
     : null;
 
-  if (!erlaubt.includes(e)) return nein("Dieses Gerät ist in FLUX nicht ausgewählt");
+  if (!erlaubt.includes(kanal)) return nein("Dieses Gerät ist in FLUX nicht ausgewählt");
   if (art === "schalter") {
     return typeof wert === "boolean"
-      ? haBefehl(e, "homeassistant", wert ? "turn_on" : "turn_off")
+      ? haBefehl(kanal, "homeassistant", wert ? "turn_on" : "turn_off")
       : nein("Erwartet wird an oder aus");
   }
 
   if (art !== "rollladen") return nein("Dieses Gerät lässt sich nicht schalten");
-  if (wert === "stop") return haBefehl(e, "cover", "stop_cover");
+  if (wert === "stop") return haBefehl(kanal, "cover", "stop_cover");
   const zu = typeof wert === "boolean" ? (wert ? 100 : 0) : Number(wert);
   if (!Number.isFinite(zu)) return nein("Ungültige Stellung"); // FLUX: 100 ist zu, Home Assistant: 100 ist offen
-  if (zu <= 0) return haBefehl(e, "cover", "open_cover");
-  if (zu >= 100) return haBefehl(e, "cover", "close_cover");
-  return a.current_position == null
+  if (zu <= 0) return haBefehl(kanal, "cover", "open_cover");
+  if (zu >= 100) return haBefehl(kanal, "cover", "close_cover");
+  return attribute.current_position == null
     ? nein("Dieser Rollladen kennt keine Zwischenstellung")
-    : haBefehl(e, "cover", "set_cover_position", { position: Math.round(100 - zu) });
+    : haBefehl(kanal, "cover", "set_cover_position", { position: Math.round(100 - zu) });
 }
 
 // Ausgewählte Leuchte schalten, dimmen oder färben.
@@ -254,8 +270,8 @@ export function schalteLicht(
   id: string,
   on: boolean,
   hell?: number,
-  x?: number,
-  y?: number,
+  farbeX?: number,
+  farbeY?: number,
   system: SystemArt = "homeassistant",
 ): Antwort {
   if (!erlaubt.includes(id) || domaene({ id, domaene: zustand(system, id)?.domaene }) !== "light") {
@@ -270,7 +286,7 @@ export function schalteLicht(
     on
       ? {
           ...(ok(hell) ? { brightness_pct: Math.round(Math.max(1, Math.min(100, hell))) } : {}),
-          ...(ok(x) && ok(y) ? { xy_color: [x, y] } : {}),
+          ...(ok(farbeX) && ok(farbeY) ? { xy_color: [farbeX, farbeY] } : {}),
         }
       : {},
   );

@@ -75,7 +75,7 @@ export interface WrAnlage {
 }
 
 export function LppWechselrichter({
-  l,
+  liste,
   onChange,
   soll,
   neu,
@@ -84,61 +84,62 @@ export function LppWechselrichter({
   anlage,
 }: {
   anlage: Record<string, WrAnlage>;
-  l: Wechselrichter[];
+  liste: Wechselrichter[];
   onChange: (l: Wechselrichter[]) => void;
   soll?: Record<string, number>;
   neu: string;
   testen: (w: Wechselrichter, prozent: number) => void;
   testbar: boolean;
 }) {
-  const setze = (i: number, p: Partial<Wechselrichter>) => onChange(l.map((w, k) => (k === i ? { ...w, ...p } : w)));
+  const setze = (i: number, p: Partial<Wechselrichter>) =>
+    onChange(liste.map((w, k) => (k === i ? { ...w, ...p } : w)));
   const tausch = (i: number, j: number) => {
-    const n = [...l];
+    const n = [...liste];
     [n[i], n[j]] = [n[j], n[i]];
     onChange(n);
   };
 
   return (
     <>
-      {l.map((w, i) => {
+      {liste.map((wechselrichter, i) => {
         const set = (p: Partial<Wechselrichter>) => setze(i, p);
-        const g = w.typ === "growatt";
-        const kanal = (g ? w.kanal : w.opendtuKanal) ?? "http";
-        const x = anlage[w.id];
-        const nenn = x?.nennW ?? w.nennleistungW;
-        const name = x?.name ?? w.name;
+        const growatt = wechselrichter.typ === "growatt";
+        const kanal = (growatt ? wechselrichter.kanal : wechselrichter.opendtuKanal) ?? "http";
+        const ausAnlage = anlage[wechselrichter.id];
+        const nenn = ausAnlage?.nennW ?? wechselrichter.nennleistungW;
+        const name = ausAnlage?.name ?? wechselrichter.name;
         return (
           <Klappzeile
-            key={w.id}
-            auf={w.id === neu && "hin"}
+            key={wechselrichter.id}
+            auf={wechselrichter.id === neu && "hin"}
             name={`${i + 1}. ${name}`}
             neben={
-              x && x.status !== "betrieb" ? (
+              ausAnlage && ausAnlage.status !== "betrieb" ? (
                 <span className="rg-fehlt">
-                  unter Gebäude & Anlagen {x.status === "geplant" ? "erst geplant" : "stillgelegt"}
+                  unter Gebäude & Anlagen {ausAnlage.status === "geplant" ? "erst geplant" : "stillgelegt"}
                 </span>
               ) : nenn > 0 ? (
-                `${g ? "Growatt" : "Hoymiles über OpenDTU"}, ${nenn} W`
+                `${growatt ? "Growatt" : "Hoymiles über OpenDTU"}, ${nenn} W`
               ) : (
                 <span className="rg-fehlt">Nennleistung fehlt</span>
               )
             }
-            wert={soll ? `${soll[w.id] ?? 100} %` : undefined}
+            wert={soll ? `${soll[wechselrichter.id] ?? 100} %` : undefined}
           >
-            {x && (
+            {ausAnlage && (
               <p className="ui-neben" style={{ marginBottom: 8 }}>
-                {x.nennW != null ? "Name und Nennleistung stehen" : "Der Name steht"} unter{" "}
-                <a href="#/anlage">Gebäude & Anlagen</a> bei „{x.name}“.
+                {ausAnlage.nennW != null ? "Name und Nennleistung stehen" : "Der Name steht"} unter{" "}
+                <a href="#/anlage">Gebäude & Anlagen</a> bei „{ausAnlage.name}“.
               </p>
             )}
             <Formular>
-              {!x && <TextFeld label="Name" wert={w.name} onChange={(name) => set({ name })} />}
-              {x?.nennW == null && (
+              {!ausAnlage && <TextFeld label="Name" wert={wechselrichter.name} onChange={(name) => set({ name })} />}
+              {ausAnlage?.nennW == null && (
                 <ZahlFeld
                   label="Nennleistung"
                   einheit="W"
                   min={0}
-                  wert={w.nennleistungW || ""}
+                  wert={wechselrichter.nennleistungW || ""}
                   onChange={(v) => set({ nennleistungW: v === "" ? 0 : v })}
                 />
               )}
@@ -146,23 +147,26 @@ export function LppWechselrichter({
                 label="Verbindung"
                 wert={kanal}
                 optionen={KANAL}
-                onChange={(v) => set(g ? { kanal: v } : { opendtuKanal: v })}
+                onChange={(v) => set(growatt ? { kanal: v } : { opendtuKanal: v })}
               />
-              {g ? (
+              {growatt ? (
                 <>
                   <WahlFeld
                     label="Verfahren"
-                    wert={w.methode ?? "prozent"}
+                    wert={wechselrichter.methode ?? "prozent"}
                     optionen={[
-                      ["prozent", `Prozentwert (Register ${w.regProzent ?? 3})`],
-                      ["absolut", `über Zähler (Register ${w.regMeterEnable ?? 122}, ${w.regRate ?? 123})`],
+                      ["prozent", `Prozentwert (Register ${wechselrichter.regProzent ?? 3})`],
+                      [
+                        "absolut",
+                        `über Zähler (Register ${wechselrichter.regMeterEnable ?? 122}, ${wechselrichter.regRate ?? 123})`,
+                      ],
                     ]}
                     onChange={(methode) => set({ methode })}
                   />
                   {kanal === "http" ? (
                     <TextFeld
                       label="Adresse des Sticks"
-                      wert={w.httpUrl ?? ""}
+                      wert={wechselrichter.httpUrl ?? ""}
                       platzhalter="http://192.168.1.106"
                       onChange={(httpUrl) => set({ httpUrl })}
                     />
@@ -170,10 +174,10 @@ export function LppWechselrichter({
                     <>
                       <TextFeld
                         label="Topic für Befehle"
-                        wert={w.mqttTopic ?? ""}
+                        wert={wechselrichter.mqttTopic ?? ""}
                         onChange={(mqttTopic) => set({ mqttTopic })}
                       />
-                      <MqttZugang s={w} set={(p) => set({ ...p })} />
+                      <MqttZugang mqttFelder={wechselrichter} set={(p) => set({ ...p })} />
                     </>
                   )}
                 </>
@@ -181,13 +185,13 @@ export function LppWechselrichter({
                 <>
                   <TextFeld
                     label="Seriennummer"
-                    wert={w.opendtuSerial ?? ""}
+                    wert={wechselrichter.opendtuSerial ?? ""}
                     onChange={(opendtuSerial) => set({ opendtuSerial })}
                   />
                   {kanal === "http" ? (
                     <TextFeld
                       label="Adresse von OpenDTU"
-                      wert={w.opendtuHttpUrl ?? ""}
+                      wert={wechselrichter.opendtuHttpUrl ?? ""}
                       platzhalter="http://192.168.1.139"
                       onChange={(opendtuHttpUrl) => set({ opendtuHttpUrl })}
                     />
@@ -195,16 +199,16 @@ export function LppWechselrichter({
                     <>
                       <TextFeld
                         label="Basis-Topic"
-                        wert={w.opendtuMqttBasetopic ?? ""}
+                        wert={wechselrichter.opendtuMqttBasetopic ?? ""}
                         platzhalter="solar"
                         onChange={(opendtuMqttBasetopic) => set({ opendtuMqttBasetopic })}
                       />
                       <MqttZugang
-                        s={{
-                          mqttUrl: w.opendtuMqttUrl,
-                          mqttAuthType: w.opendtuMqttAuthType,
-                          mqttUsername: w.opendtuMqttUsername,
-                          mqttPassword: w.opendtuMqttPassword,
+                        mqttFelder={{
+                          mqttUrl: wechselrichter.opendtuMqttUrl,
+                          mqttAuthType: wechselrichter.opendtuMqttAuthType,
+                          mqttUsername: wechselrichter.opendtuMqttUsername,
+                          mqttPassword: wechselrichter.opendtuMqttPassword,
                         }}
                         set={(p) =>
                           set({
@@ -221,10 +225,10 @@ export function LppWechselrichter({
               )}
             </Formular>
             <div className="ui-reihe" style={{ marginTop: 10 }}>
-              <button type="button" className="ui-btn" disabled={!testbar} onClick={() => testen(w, 50)}>
+              <button type="button" className="ui-btn" disabled={!testbar} onClick={() => testen(wechselrichter, 50)}>
                 Test mit 50 %
               </button>
-              <button type="button" className="ui-btn" disabled={!testbar} onClick={() => testen(w, 100)}>
+              <button type="button" className="ui-btn" disabled={!testbar} onClick={() => testen(wechselrichter, 100)}>
                 Test mit 100 %
               </button>
               {!testbar && <span className="ui-neben">erst speichern, dann testen</span>}
@@ -243,12 +247,12 @@ export function LppWechselrichter({
                 type="button"
                 className="ui-btn ui-btn-quad"
                 aria-label={`${name} später drosseln`}
-                disabled={i === l.length - 1}
+                disabled={i === liste.length - 1}
                 onClick={() => tausch(i, i + 1)}
               >
                 <Symbol name="runter" groesse={16} />
               </button>
-              <button type="button" className="ui-btn gefahr" onClick={() => onChange(l.filter((_, k) => k !== i))}>
+              <button type="button" className="ui-btn gefahr" onClick={() => onChange(liste.filter((_, k) => k !== i))}>
                 Entfernen
               </button>
             </div>

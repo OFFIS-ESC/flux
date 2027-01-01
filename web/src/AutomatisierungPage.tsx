@@ -72,40 +72,40 @@ const lokal = (iso?: string | null) => {
 };
 
 // Was an einer Regel auffällt, in Worten für den Nutzer.
-function hinweise(r: Regel, d: Daten): string[] {
-  const h: string[] = [];
-  const on = r.onActions ?? [];
-  const off = r.offActions ?? [];
+function hinweise(regel: Regel, daten: Daten): string[] {
+  const texte: string[] = [];
+  const on = regel.onActions ?? [];
+  const off = regel.offActions ?? [];
   if (
-    [...alleBedingungen(r.onWhen), ...alleBedingungen(r.offWhen)].some((c) => bFehlt(c, d)) ||
-    on.some((a) => aFehlt(a, d, "on")) ||
-    off.some((a) => aFehlt(a, d, "off"))
+    [...alleBedingungen(regel.onWhen), ...alleBedingungen(regel.offWhen)].some((c) => bFehlt(c, daten)) ||
+    on.some((a) => aFehlt(a, daten, "on")) ||
+    off.some((a) => aFehlt(a, daten, "off"))
   ) {
-    h.push("Bei einer Bedingung oder Aktion fehlt eine Angabe.");
+    texte.push("Bei einer Bedingung oder Aktion fehlt eine Angabe.");
   }
 
-  if (on.some((a) => a.type === "timer") && !alleBedingungen(r.offWhen).some((c) => c.kind === "timerElapsed")) {
-    h.push(
+  if (on.some((a) => a.type === "timer") && !alleBedingungen(regel.offWhen).some((c) => c.kind === "timerElapsed")) {
+    texte.push(
       "Die Laufzeit ist nur vermerkt. Damit die Regel danach endet, füge unter „Endet, wenn“ die Bedingung „Regel läuft seit“ hinzu.",
     );
   }
 
   if (
     off.length > 0 &&
-    alleBedingungen(r.offWhen).length === 0 &&
-    (alleBedingungen(r.onWhen).length > 0 ||
+    alleBedingungen(regel.offWhen).length === 0 &&
+    (alleBedingungen(regel.onWhen).length > 0 ||
       !on.some((a) => ["switch", "ctfade", "ctnoac", "ctnoacdis"].includes(a.type)))
   ) {
-    h.push("Die Aktionen am Ende werden nie ausgeführt, weil keine Bedingung für das Ende angegeben ist.");
+    texte.push("Die Aktionen am Ende werden nie ausgeführt, weil keine Bedingung für das Ende angegeben ist.");
   }
 
-  return h;
+  return texte;
 }
 
 function RegelDetail({
-  r,
+  regel,
   set,
-  d,
+  auswahl,
   lauf,
   unveraendert,
   gruppen,
@@ -115,9 +115,9 @@ function RegelDetail({
   onRunter,
   onStart,
 }: {
-  r: Regel;
+  regel: Regel;
   set: (p: Partial<Regel>) => void;
-  d: Daten;
+  auswahl: Daten;
   lauf?: Lauf;
   unveraendert: boolean;
   gruppen: Gruppe[];
@@ -127,15 +127,18 @@ function RegelDetail({
   onRunter?: () => void;
   onStart: (start: boolean) => void;
 }) {
-  const [tag, zeit] = lokal(r.expiresAt);
+  const [tag, zeit] = lokal(regel.expiresAt);
   const ablauf = (t: string, z: string) =>
     set({ expiresAt: t ? new Date(`${t}T${z || "23:59"}:00`).toISOString() : null });
-  const einmal = alleBedingungen(r.offWhen).length === 0;
-  const st = unveraendert ? lauf : undefined;
-  const daten = useMemo(() => ({ ...d, regeln: d.regeln.filter(([v]) => v !== r.id) }), [d, r.id]);
+  const einmal = alleBedingungen(regel.offWhen).length === 0;
+  const status = unveraendert ? lauf : undefined;
+  const daten = useMemo(
+    () => ({ ...auswahl, regeln: auswahl.regeln.filter(([v]) => v !== regel.id) }),
+    [auswahl, regel.id],
+  );
   return (
     <>
-      {hinweise(r, d).map((h) => (
+      {hinweise(regel, auswahl).map((h) => (
         <Hinweisbox key={h}>{h}</Hinweisbox>
       ))}
       <div className="ui-reihe" style={{ margin: "4px 0 10px" }}>
@@ -151,45 +154,45 @@ function RegelDetail({
         </span>
       </div>
       <Formular>
-        <TextFeld label="Name" breit wert={r.name} onChange={(name) => set({ name })} />
+        <TextFeld label="Name" breit wert={regel.name} onChange={(name) => set({ name })} />
         <WahlFeld
           label="Gruppe"
-          wert={r.groupId && gruppen.some((g) => g.id === r.groupId) ? r.groupId : ""}
+          wert={regel.groupId && gruppen.some((g) => g.id === regel.groupId) ? regel.groupId : ""}
           optionen={[["", "ohne Gruppe"], ...gruppen.map((g) => [g.id, g.name] as [string, string])]}
           onChange={(v) => set({ groupId: v || undefined })}
         />
       </Formular>
       <h4 className="ui-zwischentitel">Startet, wenn</h4>
       <Bedingungen
-        g={r.onWhen}
-        d={daten}
+        gruppe={regel.onWhen}
+        daten={daten}
         status={unveraendert ? lauf?.conditionStatus : undefined}
         leer="Keine Bedingung: Die Regel startet nur von Hand, über eine Kachel oder von außen."
         onChange={(onWhen) => set({ onWhen })}
       />
       <h4 className="ui-zwischentitel">Dann</h4>
       <Aktionen
-        l={r.onActions ?? []}
-        d={daten}
+        aktionen={regel.onActions ?? []}
+        daten={daten}
         phase="on"
-        status={st?.actionStatus}
+        status={status?.actionStatus}
         leer="Keine Aktion."
         onChange={(onActions) => set({ onActions })}
       />
       <h4 className="ui-zwischentitel">Endet, wenn</h4>
       <Bedingungen
-        g={r.offWhen}
-        d={daten}
+        gruppe={regel.offWhen}
+        daten={daten}
         status={unveraendert ? lauf?.conditionStatus : undefined}
         leer="Keine Bedingung: Die Aktionen werden einmal ausgeführt, sobald die Startbedingung eintritt."
         onChange={(offWhen) => set({ offWhen })}
       />
       <h4 className="ui-zwischentitel">Am Ende</h4>
       <Aktionen
-        l={r.offActions ?? []}
-        d={daten}
+        aktionen={regel.offActions ?? []}
+        daten={daten}
         phase="off"
-        status={st?.actionStatus}
+        status={status?.actionStatus}
         leer={
           einmal
             ? "Keine Aktion."
@@ -197,11 +200,11 @@ function RegelDetail({
         }
         onChange={(offActions) => set({ offActions })}
       />
-      <details className="qu-mehr" open={!!r.expiresAt || undefined}>
+      <details className="qu-mehr" open={!!regel.expiresAt || undefined}>
         <summary>
           Befristen
-          {r.expiresAt
-            ? ` (bis ${new Date(r.expiresAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })})`
+          {regel.expiresAt
+            ? ` (bis ${new Date(regel.expiresAt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })})`
             : ""}
         </summary>
         <p className="ui-neben">Ab diesem Zeitpunkt schaltet FLUX die Regel ab.</p>
@@ -209,7 +212,7 @@ function RegelDetail({
           <DatumFeld label="Letzter Tag" wert={tag} onChange={(v) => ablauf(v, zeit)} />
           <DatumFeld art="time" label="Uhrzeit" wert={zeit} disabled={!tag} onChange={(v) => ablauf(tag, v)} />
         </Formular>
-        {r.expiresAt && (
+        {regel.expiresAt && (
           <button type="button" className="ui-btn" style={{ marginTop: 8 }} onClick={() => set({ expiresAt: null })}>
             Befristung aufheben
           </button>
@@ -264,10 +267,11 @@ function VonAussen({ regeln, melde }: { regeln: Regel[]; melde: (m: Rueckmeldung
     }
   }, [auf, token]);
 
-  const r = regeln.find((x) => x.id === id) ?? regeln[0];
-  const doppelt = r && regeln.filter((x) => x.name.trim().toLowerCase() === r.name.trim().toLowerCase()).length > 1;
+  const regel = regeln.find((x) => x.id === id) ?? regeln[0];
+  const doppelt =
+    regel && regeln.filter((x) => x.name.trim().toLowerCase() === regel.name.trim().toLowerCase()).length > 1;
   const direkt = useDirekt();
-  const url = `${direkt}/api/trigger?name=${encodeURIComponent(r?.name ?? "")}${gespeichert ? "&token=" : ""}`;
+  const url = `${direkt}/api/trigger?name=${encodeURIComponent(regel?.name ?? "")}${gespeichert ? "&token=" : ""}`;
   return (
     <details className="ui-karte ui-klapp" onToggle={(e) => setAuf(e.currentTarget.open)}>
       <summary>Regeln von außen starten</summary>
@@ -275,10 +279,10 @@ function VonAussen({ regeln, melde }: { regeln: Regel[]; melde: (m: Rueckmeldung
         Ein Taster, ein Kurzbefehl am iPhone oder Node-RED startet eine Regel, indem er ihre Adresse aufruft. Mit{" "}
         <code>&start=false</code> am Ende wird sie beendet.
       </p>
-      {r && (
+      {regel && (
         <>
           <Formular>
-            <WahlFeld label="Regel" wert={r.id} optionen={regeln.map((x) => [x.id, x.name])} onChange={setId} />
+            <WahlFeld label="Regel" wert={regel.id} optionen={regeln.map((x) => [x.id, x.name])} onChange={setId} />
           </Formular>
           <Feld label="Adresse">
             <code className="ui-code">
@@ -305,8 +309,8 @@ function VonAussen({ regeln, melde }: { regeln: Regel[]; melde: (m: Rueckmeldung
       )}
       <p className="ui-neben">
         Geräte am MQTT-Broker von FLUX senden stattdessen an <code>flux/regel/start</code> die Nachricht{" "}
-        <code>{JSON.stringify({ regel: r?.name ?? "Name", start: true })}</code>. Mit eigenem Zugang am Broker brauchen
-        sie kein Token.
+        <code>{JSON.stringify({ regel: regel?.name ?? "Name", start: true })}</code>. Mit eigenem Zugang am Broker
+        brauchen sie kein Token.
       </p>
       {token != null && (
         <div className="ui-reihe" style={{ alignItems: "end" }}>
@@ -323,15 +327,15 @@ function VonAussen({ regeln, melde }: { regeln: Regel[]; melde: (m: Rueckmeldung
               type="button"
               className="ui-btn haupt"
               onClick={async () => {
-                const j = await sende("api/trigger/token", { token });
-                if (j.ok) {
+                const ergebnis = await sende("api/trigger/token", { token });
+                if (ergebnis.ok) {
                   setGespeichert(token.trim());
                   setToken(token.trim());
                 }
                 melde(
-                  j.ok
+                  ergebnis.ok
                     ? { ok: true, text: "Token gespeichert. Bereits eingerichtete Geräte brauchen die neue Adresse." }
-                    : { ok: false, text: `Nicht gespeichert: ${j.error}` },
+                    : { ok: false, text: `Nicht gespeichert: ${ergebnis.error}` },
                 );
               }}
             >
@@ -353,8 +357,8 @@ export function AutomatisierungPage() {
   const [mehr, setMehr] = useState(10);
   const [neu, setNeu] = useState("");
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
 
   // Schlägt das Laden fehl, bleibt die Seite gesperrt, damit Speichern nicht alle
   // Regeln durch eine leere Liste ersetzt.
@@ -388,7 +392,7 @@ export function AutomatisierungPage() {
 
   const { regeln, gruppen } = entwurf ?? stand ?? { regeln: [], gruppen: [] };
   const namen = regeln.map((r) => `${r.id}\n${r.name}`).join("\t");
-  const d = useRegelDaten(useMemo(() => regeln.map((r) => [r.id, r.name] as [string, string]), [namen]));
+  const daten = useRegelDaten(useMemo(() => regeln.map((r) => [r.id, r.name] as [string, string]), [namen]));
   const aendere = (p: Partial<Stand>) => setEntwurf({ regeln, gruppen, ...p });
   const setze = (id: string, p: Partial<Regel>) =>
     setEntwurf((e) => {
@@ -412,28 +416,29 @@ export function AutomatisierungPage() {
     aendere({ regeln: l });
   };
 
-  const loeschen = (r: Regel) => {
+  const loeschen = (regel: Regel) => {
     const nutzer = regeln.filter(
       (x) =>
-        x.id !== r.id && [...alleBedingungen(x.onWhen), ...alleBedingungen(x.offWhen)].some((c) => c.ruleId === r.id),
+        x.id !== regel.id &&
+        [...alleBedingungen(x.onWhen), ...alleBedingungen(x.offWhen)].some((c) => c.ruleId === regel.id),
     );
     if (
       window.confirm(
-        `Regel „${r.name}“ löschen?${nutzer.length ? ` Sie wird noch verwendet von: ${nutzer.map((x) => x.name).join(", ")}.` : ""}`,
+        `Regel „${regel.name}“ löschen?${nutzer.length ? ` Sie wird noch verwendet von: ${nutzer.map((x) => x.name).join(", ")}.` : ""}`,
       )
     ) {
-      aendere({ regeln: regeln.filter((x) => x.id !== r.id) });
+      aendere({ regeln: regeln.filter((x) => x.id !== regel.id) });
     }
   };
 
-  const starte = async (r: Regel, start: boolean) => {
-    const j = await sende(`api/rules/${r.id}/trigger`, { start });
-    setM(
-      j.ok
-        ? { ok: true, text: `„${r.name}“ ${start ? "ausgeführt" : "beendet"}.` }
+  const starte = async (regel: Regel, start: boolean) => {
+    const ergebnis = await sende(`api/rules/${regel.id}/trigger`, { start });
+    setMeldung(
+      ergebnis.ok
+        ? { ok: true, text: `„${regel.name}“ ${start ? "ausgeführt" : "beendet"}.` }
         : {
             ok: false,
-            text: `„${r.name}“ wurde nicht ${start ? "ausgeführt" : "beendet"}: ${j.error ?? "unbekannter Fehler"}`,
+            text: `„${regel.name}“ wurde nicht ${start ? "ausgeführt" : "beendet"}: ${ergebnis.error ?? "unbekannter Fehler"}`,
           },
     );
 
@@ -455,44 +460,48 @@ export function AutomatisierungPage() {
         return;
       }
     } catch {
-      setM({ ok: false, text: "Nicht gespeichert: FLUX ist nicht erreichbar." });
+      setMeldung({ ok: false, text: "Nicht gespeichert: FLUX ist nicht erreichbar." });
       setBusy(false);
       return;
     }
 
-    const a = await sende("api/rule-groups", { groups: entwurf.gruppen });
-    const b = a.ok ? await sende("api/rules", { rules: entwurf.regeln }) : a;
-    if (b.ok) {
+    const gruppenErgebnis = await sende("api/rule-groups", { groups: entwurf.gruppen });
+    const regelErgebnis = gruppenErgebnis.ok ? await sende("api/rules", { rules: entwurf.regeln }) : gruppenErgebnis;
+    if (regelErgebnis.ok) {
       setStand(entwurf);
       setEntwurf(null);
       setNeu("");
       ladeLauf();
     }
 
-    setM(b.ok ? { ok: true, text: "Regeln gespeichert." } : { ok: false, text: `Nicht gespeichert: ${b.error}` });
+    setMeldung(
+      regelErgebnis.ok
+        ? { ok: true, text: "Regeln gespeichert." }
+        : { ok: false, text: `Nicht gespeichert: ${regelErgebnis.error}` },
+    );
     setBusy(false);
   };
 
-  const zeile = (r: Regel, l: Regel[]) => {
-    const i = l.indexOf(r);
-    const alt = stand?.regeln.find((x) => x.id === r.id);
-    const unveraendert = !!alt && (alt === r || JSON.stringify(alt) === JSON.stringify(r));
-    const x = lauf[r.id];
-    const auf = hinweise(r, d).length > 0;
-    const wenn = gSatz(r.onWhen, d);
-    const dann = r.onActions?.length
-      ? r.onActions.map((a) => aSatz(a, d, "on")).join(", ")
-      : r.offActions?.length
-        ? `am Ende ${r.offActions.map((a) => aSatz(a, d, "off")).join(", ")}`
+  const zeile = (regel: Regel, regeln: Regel[]) => {
+    const i = regeln.indexOf(regel);
+    const alt = stand?.regeln.find((x) => x.id === regel.id);
+    const unveraendert = !!alt && (alt === regel || JSON.stringify(alt) === JSON.stringify(regel));
+    const zustand = lauf[regel.id];
+    const auf = hinweise(regel, daten).length > 0;
+    const wenn = gSatz(regel.onWhen, daten);
+    const dann = regel.onActions?.length
+      ? regel.onActions.map((a) => aSatz(a, daten, "on")).join(", ")
+      : regel.offActions?.length
+        ? `am Ende ${regel.offActions.map((a) => aSatz(a, daten, "off")).join(", ")}`
         : "";
 
     return (
       <Klappzeile
-        key={r.id}
-        auf={r.id === neu && "hin"}
-        ruht={!r.enabled}
-        punkt={x?.active ? "#3d9142" : "#c9d3cd"}
-        name={r.name || "ohne Namen"}
+        key={regel.id}
+        auf={regel.id === neu && "hin"}
+        ruht={!regel.enabled}
+        punkt={zustand?.active ? "#3d9142" : "#c9d3cd"}
+        name={regel.name || "ohne Namen"}
         neben={
           <>
             <span className="rg-satz">
@@ -502,24 +511,30 @@ export function AutomatisierungPage() {
             {auf && <span className="rg-fehlt">bitte prüfen</span>}
           </>
         }
-        wert={x?.active ? "läuft" : undefined}
-        rechts={<Schalter an={r.enabled} label={`${r.name} scharf`} onChange={(enabled) => setze(r.id, { enabled })} />}
+        wert={zustand?.active ? "läuft" : undefined}
+        rechts={
+          <Schalter
+            an={regel.enabled}
+            label={`${regel.name} scharf`}
+            onChange={(enabled) => setze(regel.id, { enabled })}
+          />
+        }
       >
         <RegelDetail
-          r={r}
+          regel={regel}
           set={(p) => {
-            if ("groupId" in p) setNeu(r.id);
-            setze(r.id, p);
+            if ("groupId" in p) setNeu(regel.id);
+            setze(regel.id, p);
           }}
-          d={d}
-          lauf={x}
+          auswahl={daten}
+          lauf={zustand}
           unveraendert={unveraendert}
           gruppen={gruppen}
-          onWeg={() => loeschen(r)}
-          onKopie={() => anlegen(kopiere(r), r)}
-          onHoch={i > 0 ? () => verschiebe(r, l[i - 1]) : undefined}
-          onRunter={i < l.length - 1 ? () => verschiebe(r, l[i + 1]) : undefined}
-          onStart={(s) => starte(r, s)}
+          onWeg={() => loeschen(regel)}
+          onKopie={() => anlegen(kopiere(regel), regel)}
+          onHoch={i > 0 ? () => verschiebe(regel, regeln[i - 1]) : undefined}
+          onRunter={i < regeln.length - 1 ? () => verschiebe(regel, regeln[i + 1]) : undefined}
+          onStart={(s) => starte(regel, s)}
         />
       </Klappzeile>
     );
@@ -566,24 +581,24 @@ export function AutomatisierungPage() {
         )
       ) : (
         <>
-          {abschnitte.map(({ g, l }) => (
+          {abschnitte.map(({ g: gruppe, l: regeln }) => (
             <Karte
-              key={g.id || "ohne"}
-              titel={g.name}
-              zusatz={l.length ? String(l.length) : undefined}
+              key={gruppe.id || "ohne"}
+              titel={gruppe.name}
+              zusatz={regeln.length ? String(regeln.length) : undefined}
               rechts={
                 <button
                   type="button"
                   className="ui-btn"
-                  aria-label={`Neue Regel in ${g.name}`}
-                  onClick={() => anlegen(neueRegel(g.id || undefined))}
+                  aria-label={`Neue Regel in ${gruppe.name}`}
+                  onClick={() => anlegen(neueRegel(gruppe.id || undefined))}
                 >
                   Neue Regel
                 </button>
               }
             >
-              {l.length ? (
-                l.map((r) => zeile(r, l))
+              {regeln.length ? (
+                regeln.map((r) => zeile(r, regeln))
               ) : (
                 <div className="ui-neben">Noch keine Regel in dieser Gruppe.</div>
               )}
@@ -591,20 +606,20 @@ export function AutomatisierungPage() {
           ))}
           <details className="ui-karte ui-klapp">
             <summary>Gruppen bearbeiten</summary>
-            {gruppen.map((g, i) => (
-              <div key={g.id} className="ui-reihe qu-zeile" style={{ flexWrap: "nowrap" }}>
+            {gruppen.map((gruppe, i) => (
+              <div key={gruppe.id} className="ui-reihe qu-zeile" style={{ flexWrap: "nowrap" }}>
                 <input
                   className="ui-eingabe"
                   aria-label={`Name der Gruppe ${i + 1}`}
-                  value={g.name}
+                  value={gruppe.name}
                   onChange={(e) =>
-                    aendere({ gruppen: gruppen.map((x) => (x.id === g.id ? { ...x, name: e.target.value } : x)) })
+                    aendere({ gruppen: gruppen.map((x) => (x.id === gruppe.id ? { ...x, name: e.target.value } : x)) })
                   }
                 />
                 <button
                   type="button"
                   className="ui-btn ui-btn-quad"
-                  aria-label={`${g.name} nach oben`}
+                  aria-label={`${gruppe.name} nach oben`}
                   disabled={i === 0}
                   onClick={() => {
                     const n = [...gruppen];
@@ -617,18 +632,18 @@ export function AutomatisierungPage() {
                 <button
                   type="button"
                   className="ui-btn ui-btn-quad"
-                  aria-label={`Gruppe ${g.name} löschen`}
+                  aria-label={`Gruppe ${gruppe.name} löschen`}
                   onClick={() => {
-                    const n = regeln.filter((r) => r.groupId === g.id).length;
+                    const anzahl = regeln.filter((r) => r.groupId === gruppe.id).length;
                     if (
-                      !n ||
+                      !anzahl ||
                       window.confirm(
-                        `Gruppe „${g.name}“ löschen? Ihre ${n} Regeln bleiben erhalten und stehen dann unter „Ohne Gruppe“.`,
+                        `Gruppe „${gruppe.name}“ löschen? Ihre ${anzahl} Regeln bleiben erhalten und stehen dann unter „Ohne Gruppe“.`,
                       )
                     ) {
                       aendere({
-                        gruppen: gruppen.filter((x) => x.id !== g.id),
-                        regeln: regeln.map((r) => (r.groupId === g.id ? { ...r, groupId: undefined } : r)),
+                        gruppen: gruppen.filter((x) => x.id !== gruppe.id),
+                        regeln: regeln.map((r) => (r.groupId === gruppe.id ? { ...r, groupId: undefined } : r)),
                       });
                     }
                   }}
@@ -645,7 +660,7 @@ export function AutomatisierungPage() {
               Neue Gruppe
             </button>
           </details>
-          <VonAussen regeln={stand.regeln} melde={setM} />
+          <VonAussen regeln={stand.regeln} melde={setMeldung} />
           <Karte
             titel="Protokoll"
             zusatz={laufend ? `${laufend} ${laufend === 1 ? "Regel läuft" : "Regeln laufen"} gerade` : undefined}
@@ -656,30 +671,30 @@ export function AutomatisierungPage() {
               <div className="ui-leer">Bisher wurde keine Regel ausgelöst.</div>
             ) : (
               <>
-                {log.slice(0, mehr).map((e, i) => (
+                {log.slice(0, mehr).map((eintrag, i) => (
                   <Klappzeile
-                    key={`${e.ts}-${i}`}
+                    key={`${eintrag.ts}-${i}`}
                     punkt={
-                      /fehlgeschlagen|nicht m/i.test(e.result ?? "")
+                      /fehlgeschlagen|nicht m/i.test(eintrag.result ?? "")
                         ? "#c62f26"
-                        : e.event === "off"
+                        : eintrag.event === "off"
                           ? "#a9b6ae"
                           : "#3d9142"
                     }
-                    name={e.ruleName}
+                    name={eintrag.ruleName}
                     neben={
                       <>
-                        {new Date(e.ts).toLocaleString("de-DE", {
+                        {new Date(eintrag.ts).toLocaleString("de-DE", {
                           weekday: "short",
                           day: "numeric",
                           month: "numeric",
                           hour: "2-digit",
                           minute: "2-digit",
                         })}
-                        {e.result && <>, {e.result}</>}
+                        {eintrag.result && <>, {eintrag.result}</>}
                       </>
                     }
-                    wert={e.event === "on" ? "Start" : e.event === "off" ? "Ende" : undefined}
+                    wert={eintrag.event === "on" ? "Start" : eintrag.event === "off" ? "Ende" : undefined}
                   />
                 ))}
                 {log.length > mehr && (
@@ -701,7 +716,7 @@ export function AutomatisierungPage() {
           setNeu("");
         }}
       />
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

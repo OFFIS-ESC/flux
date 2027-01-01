@@ -4,7 +4,7 @@
 // Seite „Wassertarif“: Preise für Trinkwasser und Abwasser je Zeitraum.
 
 import { ZaehlerKarten } from "./ZaehlerKarten";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { giltAm } from "./KostenZeitraum";
 import { useTarif, type Block } from "./tarifBearbeiten";
 import { Karte, Kennzahl, Kennzahlen, Seite } from "./ui/Bausteine";
@@ -35,11 +35,11 @@ export function WassertarifPage() {
       <Kennzahlen>
         <Kennzahl
           label="Wasserpreis jetzt"
-          wert={nf((jetzt.wasserFrischEuroM3 ?? 0) + (jetzt.wasserAbwasserEuroM3 ?? 0), 2)}
+          wert={zahlText((jetzt.wasserFrischEuroM3 ?? 0) + (jetzt.wasserAbwasserEuroM3 ?? 0), 2)}
           einheit="€/m³"
           neben="Frisch- und Abwasser"
         />
-        <Kennzahl label="Grundpreis jetzt" wert={nf(jetzt.wasserGrundpreisMonat ?? 0, 2)} einheit="€ im Monat" />
+        <Kennzahl label="Grundpreis jetzt" wert={zahlText(jetzt.wasserGrundpreisMonat ?? 0, 2)} einheit="€ im Monat" />
       </Kennzahlen>
       <ZaehlerKarten arten={["wasser"]} />
       <Karte titel="Preise">

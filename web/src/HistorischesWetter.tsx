@@ -4,7 +4,7 @@
 // Aufgezeichnetes Wetter eines Tages.
 
 import { useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { DateNav } from "./DateNav";
 import { MessDiagramme } from "./MessDiagramme";
@@ -30,16 +30,16 @@ interface TagDaten {
 
 export function HistorischesWetter() {
   const [tag, setTag] = useState(isoLokal());
-  const [d, setD] = useState<{ tag: string; x: TagDaten | null } | null>(null);
+  const [geladen, setGeladen] = useState<{ tag: string; x: TagDaten | null } | null>(null);
   useEffect(() => {
     let ab = false;
     fetch(`api/wetter/tag?tag=${tag}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab) setD({ tag, x: j.ok ? j : null });
+        if (!ab) setGeladen({ tag, x: j.ok ? j : null });
       })
       .catch(() => {
-        if (!ab) setD({ tag, x: null });
+        if (!ab) setGeladen({ tag, x: null });
       });
 
     return () => {
@@ -47,20 +47,20 @@ export function HistorischesWetter() {
     };
   }, [tag]);
 
-  const da = d?.tag === tag ? d : null;
-  const x = da?.x;
+  const aktuelle = geladen?.tag === tag ? geladen : null;
+  const tagDaten = aktuelle?.x;
   const von = new Date(`${tag}T00:00:00`).getTime();
   const reihe = (id: string, label: string, farbe: string, f: (s: Stunde) => number | null) => ({
     id,
     label,
     farbe,
-    punkte: (x?.stunden ?? []).flatMap((s) => {
+    punkte: (tagDaten?.stunden ?? []).flatMap((s) => {
       const v = f(s);
       return v == null ? [] : [[new Date(s.ts).getTime(), v] as [number, number]];
     }),
   });
 
-  const wert = (v: number | null | undefined, e: string, nk = 1) => (v == null ? "–" : `${nf(v, nk)} ${e}`);
+  const wert = (v: number | null | undefined, e: string, nk = 1) => (v == null ? "–" : `${zahlText(v, nk)} ${e}`);
   return (
     <Karte
       titel="Wetter eines Tages"
@@ -77,12 +77,12 @@ export function HistorischesWetter() {
         </p>
       }
     >
-      {x?.hatWetterQuelle === false && (
+      {tagDaten?.hatWetterQuelle === false && (
         <Hinweisbox>Es werden noch keine Wetterdaten gespeichert. Dafür fehlt der Standort.</Hinweisbox>
       )}
-      {!da ? (
+      {!aktuelle ? (
         <div className="ui-leer">Wetterdaten werden geladen …</div>
-      ) : !x || x.stunden.length === 0 ? (
+      ) : !tagDaten || tagDaten.stunden.length === 0 ? (
         <div className="ui-leer">Für diesen Tag sind keine Wetterdaten gespeichert.</div>
       ) : (
         <>
@@ -120,11 +120,11 @@ export function HistorischesWetter() {
           <Werteliste
             zweispaltig
             zeilen={[
-              ["Sonnenstunden", wert(x.sonnenstunden, "h")],
-              ["Temperatur im Mittel", wert(x.avgTemp, "°C")],
-              ["Luftfeuchte im Mittel", wert(x.avgHumidity, "%", 0)],
-              ["Temperatur, selbst gemessen", wert(x.gemessen?.temp, "°C")],
-              ["Luftfeuchte, selbst gemessen", wert(x.gemessen?.humidity, "%", 0)],
+              ["Sonnenstunden", wert(tagDaten.sonnenstunden, "h")],
+              ["Temperatur im Mittel", wert(tagDaten.avgTemp, "°C")],
+              ["Luftfeuchte im Mittel", wert(tagDaten.avgHumidity, "%", 0)],
+              ["Temperatur, selbst gemessen", wert(tagDaten.gemessen?.temp, "°C")],
+              ["Luftfeuchte, selbst gemessen", wert(tagDaten.gemessen?.humidity, "%", 0)],
             ]}
           />
         </>

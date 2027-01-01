@@ -128,16 +128,16 @@ function huePut(host: string, appKey: string, pfad: string, body: unknown, timeo
         timeout: timeoutMs,
       },
       (res) => {
-        let b = "";
-        res.on("data", (c) => (b += c));
+        let text = "";
+        res.on("data", (c) => (text += c));
         res.on("end", () => {
-          if (b.trim().startsWith("<")) {
+          if (text.trim().startsWith("<")) {
             reject(new Error("Bridge lieferte HTML statt JSON"));
             return;
           }
 
           try {
-            const j = JSON.parse(b);
+            const j = JSON.parse(text);
             // Die v2-API liefert bei Fehlern ein errors-Array.
             if (Array.isArray(j?.errors) && j.errors.length) {
               reject(new Error(j.errors[0]?.description ?? "Hue-Fehler"));
@@ -236,30 +236,30 @@ export async function pollHueBridge(host: string, appKey: string): Promise<HueBr
   }
 
   const subDevices: HueSubDevice[] = [];
-  for (const o of data) {
-    const kind = RTYPE_TO_KIND[o.type];
+  for (const objekt of data) {
+    const kind = RTYPE_TO_KIND[objekt.type];
     if (!kind) continue; // nur die relevanten Dienst-Typen
-    const ownerId = o.owner?.rtype === "device" ? o.owner.rid : undefined;
-    const name = (ownerId && deviceName.get(ownerId)) || o.metadata?.name || o.type;
+    const ownerId = objekt.owner?.rtype === "device" ? objekt.owner.rid : undefined;
+    const name = (ownerId && deviceName.get(ownerId)) || objekt.metadata?.name || objekt.type;
     const sub: HueSubDevice = {
-      serviceId: o.id,
-      deviceId: ownerId ?? o.id,
+      serviceId: objekt.id,
+      deviceId: ownerId ?? objekt.id,
       name,
       kind,
       room: ownerId ? deviceRoom.get(ownerId) : undefined,
       reachable: ownerId ? deviceReachable.get(ownerId) : undefined,
     };
 
-    if (o.type === "light") {
-      sub.on = !!o.on?.on;
-      if (o.dimming?.brightness != null) {
-        sub.brightness = Math.round(o.dimming.brightness);
+    if (objekt.type === "light") {
+      sub.on = !!objekt.on?.on;
+      if (objekt.dimming?.brightness != null) {
+        sub.brightness = Math.round(objekt.dimming.brightness);
         sub.hatDimmen = true;
       }
-      if (o.color?.xy) {
+      if (objekt.color?.xy) {
         sub.hatFarbe = true;
-        sub.colorX = o.color.xy.x;
-        sub.colorY = o.color.xy.y;
+        sub.colorX = objekt.color.xy.x;
+        sub.colorY = objekt.color.xy.y;
       }
 
       // Unerreichbare Lampe (z. B. hart über Stromschalter aus): nach einer
@@ -275,17 +275,17 @@ export async function pollHueBridge(host: string, appKey: string): Promise<HueBr
       } else {
         unreachableSeit.delete(sub.serviceId);
       }
-    } else if (o.type === "motion") {
-      sub.enabled = !!o.enabled;
-      sub.motion = o.motion?.motion_valid ? !!o.motion?.motion : null;
-    } else if (o.type === "temperature") {
-      sub.enabled = !!o.enabled;
-      if (o.temperature?.temperature_valid) sub.temperature = o.temperature.temperature;
-    } else if (o.type === "light_level") {
-      sub.enabled = !!o.enabled;
-      if (o.light?.light_level_valid) sub.lightLevel = o.light.light_level;
-    } else if (o.type === "device_power") {
-      if (o.power_state?.battery_level != null) sub.batteryLevel = o.power_state.battery_level;
+    } else if (objekt.type === "motion") {
+      sub.enabled = !!objekt.enabled;
+      sub.motion = objekt.motion?.motion_valid ? !!objekt.motion?.motion : null;
+    } else if (objekt.type === "temperature") {
+      sub.enabled = !!objekt.enabled;
+      if (objekt.temperature?.temperature_valid) sub.temperature = objekt.temperature.temperature;
+    } else if (objekt.type === "light_level") {
+      sub.enabled = !!objekt.enabled;
+      if (objekt.light?.light_level_valid) sub.lightLevel = objekt.light.light_level;
+    } else if (objekt.type === "device_power") {
+      if (objekt.power_state?.battery_level != null) sub.batteryLevel = objekt.power_state.battery_level;
     }
 
     subDevices.push(sub);

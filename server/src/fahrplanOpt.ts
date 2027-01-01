@@ -81,16 +81,16 @@ async function getHighs(): Promise<any> {
 // Slot-Beitrag je Kriterium (vor Gewichtung). Bei "euro" in €, bei "minmax" in [0,1].
 function slotBeitraege(
   slots: SlotInput[],
-  p: OptParams,
+  parameter: OptParams,
 ): {
   kosten: number[];
   co2: number[];
   eff: number[];
   gueltig: boolean[];
 } {
-  const n = slots.length;
-  const dtH = p.slotDauerH > 0 ? p.slotDauerH : 1; // Slot-Dauer in Stunden
-  const kwh = p.leistungKw * dtH; // Energie je aktivem Slot (kWh)
+  const anzahl = slots.length;
+  const dtH = parameter.slotDauerH > 0 ? parameter.slotDauerH : 1; // Slot-Dauer in Stunden
+  const kwh = parameter.leistungKw * dtH; // Energie je aktivem Slot (kWh)
   // Effektive Energiekosten je Slot unter Berücksichtigung der geschätzten PV-Autarkie:
   //   Anteil (1-A) kommt aus dem Netz  -> kostet den Bezugspreis
   //   Anteil A kommt aus PV/Speicher   -> kostet die ENTGANGENE Einspeisevergütung
@@ -115,7 +115,7 @@ function slotBeitraege(
   const effRoh = slots.map((s) => {
     if (s.cop == null || s.cop <= 0 || copMax == null) return null;
     const mehrFaktor = copMax / s.cop - 1; // 0 = bester COP, >0 = schlechter
-    if (p.normierung === "euro") {
+    if (parameter.normierung === "euro") {
       const preis = s.bezugsEurProKwh ?? 0;
       return mehrFaktor * kwh * preis; // € Mehrkosten durch Ineffizienz
     }
@@ -124,7 +124,7 @@ function slotBeitraege(
 
   const gueltig = slots.map((s) => s.bezugsEurProKwh != null || s.co2GPerKwh != null || s.cop != null);
 
-  if (p.normierung === "minmax") {
+  if (parameter.normierung === "minmax") {
     const norm = (arr: Array<number | null>): number[] => {
       const vals = arr.filter((v): v is number => v != null);
       if (vals.length === 0) return arr.map(() => 0);
@@ -138,16 +138,16 @@ function slotBeitraege(
   }
 
   // "euro": fehlende Werte als 0 (Kriterium greift dort nicht).
-  const z = (arr: Array<number | null>): number[] => arr.map((v) => v ?? 0);
-  void n;
-  return { kosten: z(kostenRoh), co2: z(co2Roh), eff: z(effRoh), gueltig };
+  const ohneLuecken = (arr: Array<number | null>): number[] => arr.map((v) => v ?? 0);
+  void anzahl;
+  return { kosten: ohneLuecken(kostenRoh), co2: ohneLuecken(co2Roh), eff: ohneLuecken(effRoh), gueltig };
 }
 
 // Baut das LP im CPLEX-LP-Format (HiGHS-kompatibel) und löst es.
 export async function optimiereFahrplan(
   slots: SlotInput[],
   laufzeitH: number,
-  p: OptParams,
+  parameter: OptParams,
   lpOverride?: string,
 ): Promise<OptErgebnis> {
   const leer: OptErgebnis = {
@@ -167,7 +167,7 @@ export async function optimiereFahrplan(
   };
 
   if (laufzeitH <= 0) return { ...leer, ok: true };
-  const dtH = p.slotDauerH > 0 ? p.slotDauerH : 1;
+  const dtH = parameter.slotDauerH > 0 ? parameter.slotDauerH : 1;
   const nAktiv = Math.round(laufzeitH / dtH); // Anzahl aktiver Slots (à dtH Stunden)
   if (nAktiv <= 0) return { ...leer, ok: true };
   if (nAktiv >= slots.length) {
@@ -175,17 +175,17 @@ export async function optimiereFahrplan(
     return bewerte(
       slots.map((_, i) => i),
       slots,
-      p,
+      parameter,
     );
   }
 
-  const { kosten, co2, eff } = slotBeitraege(slots, p);
-  const w = p.gewichte;
+  const { kosten, co2, eff } = slotBeitraege(slots, parameter);
+  const gewichte = parameter.gewichte;
   // Zielkoeffizient je Slot = gewichtete Summe der (ggf. normierten) Kriterien.
-  const coef = slots.map((_, h) => w.kosten * kosten[h] + w.co2 * co2[h] + w.effizienz * eff[h]);
+  const coef = slots.map((_, h) => gewichte.kosten * kosten[h] + gewichte.co2 * co2[h] + gewichte.effizienz * eff[h]);
 
   try {
-    const N = slots.length;
+    const slotzahl = slots.length;
     const highs = await getHighs();
     // Lesbare Variablennamen mit Uhrzeit des Slots: laeuft_HH_MM = WP läuft im Slot,
     // der um HH:MM beginnt (0/1); start_HH_MM = Einschaltvorgang zu diesem Zeitpunkt.
@@ -198,51 +198,57 @@ export async function optimiereFahrplan(
     const varY = (i: number) => `start_${uhr(i)}`;
     // Einschalt-Indikatoren y_h werden gebraucht, sobald wir Blöcke zählen/bestrafen
     // oder eine Mindest-Blocklänge erzwingen.
-    const brauchtY = (p.maxBloecke >= 1 && p.maxBloecke < N) || p.taktstrafe > 0 || p.minBlockH > 1;
+    const brauchtY =
+      (parameter.maxBloecke >= 1 && parameter.maxBloecke < slotzahl) ||
+      parameter.taktstrafe > 0 ||
+      parameter.minBlockH > 1;
     // LP im CPLEX-LP-Format mit Inline-Kommentaren (Backslash = Kommentar bis Zeilenende).
     // x_h = 1 bedeutet "WP läuft in Stunde h". y_h = 1 bedeutet "Einschaltvorgang in h".
-    let lp = "\\ FLUX Fahrplanoptimierung (MILP) – automatisch generiert\n";
-    lp += `\\ Slots: ${N} (je ${dtMin} min), benoetigte aktive Slots (Laufzeit): ${nAktiv}\n`;
-    lp += `\\ Gewichte: Kosten=${w.kosten} CO2=${w.co2} Effizienz=${w.effizienz} | Normierung=${p.normierung}\n`;
-    lp += "\\ Zielfunktion: minimiere gewichtete Summe der Slot-Kosten (+ Taktstrafe je Start)\n";
-    lp += "\\ Jeder Koeffizient = w_kosten*Kosten + w_co2*CO2 + w_eff*Effizienz (je Slot).\n";
-    lp += "\\ Der Kommentar hinter jeder Zeile zeigt die Herkunft (gewichtete Einzelbeitraege).\n";
-    lp += "Minimize\n obj:\n";
+    let modell = "\\ FLUX Fahrplanoptimierung (MILP) – automatisch generiert\n";
+    modell += `\\ Slots: ${slotzahl} (je ${dtMin} min), benoetigte aktive Slots (Laufzeit): ${nAktiv}\n`;
+    modell += `\\ Gewichte: Kosten=${gewichte.kosten} CO2=${gewichte.co2} Effizienz=${gewichte.effizienz} | Normierung=${parameter.normierung}\n`;
+    modell += "\\ Zielfunktion: minimiere gewichtete Summe der Slot-Kosten (+ Taktstrafe je Start)\n";
+    modell += "\\ Jeder Koeffizient = w_kosten*Kosten + w_co2*CO2 + w_eff*Effizienz (je Slot).\n";
+    modell += "\\ Der Kommentar hinter jeder Zeile zeigt die Herkunft (gewichtete Einzelbeitraege).\n";
+    modell += "Minimize\n obj:\n";
     // Zielfunktion zeilenweise je Slot: Koeffizient + Variable, dahinter als Kommentar
     // die gewichteten Einzelbeiträge (Kosten/CO2/Effizienz), damit nachvollziehbar ist,
     // wie der Koeffizient zustande kommt. (Das LP-Format erlaubt nur EINEN Zahlenwert je
     // Variable, daher bleibt die Zusammensetzung ein Kommentar und bläht das Modell nicht.)
-    for (let h = 0; h < N; h++) {
-      const kBeitrag = w.kosten * kosten[h];
-      const cBeitrag = w.co2 * co2[h];
-      const eBeitrag = w.effizienz * eff[h];
-      lp += `  ${coef[h] >= 0 ? "+" : "-"} ${Math.abs(coef[h]).toFixed(6)} ${varX(h)}`;
-      lp += `   \\ ${uhr(h).replace("_", ":")}  Kosten ${kBeitrag.toFixed(4)} + CO2 ${cBeitrag.toFixed(4)} + Eff ${eBeitrag.toFixed(4)}\n`;
+    for (let h = 0; h < slotzahl; h++) {
+      const kBeitrag = gewichte.kosten * kosten[h];
+      const cBeitrag = gewichte.co2 * co2[h];
+      const eBeitrag = gewichte.effizienz * eff[h];
+      modell += `  ${coef[h] >= 0 ? "+" : "-"} ${Math.abs(coef[h]).toFixed(6)} ${varX(h)}`;
+      modell += `   \\ ${uhr(h).replace("_", ":")}  Kosten ${kBeitrag.toFixed(4)} + CO2 ${cBeitrag.toFixed(4)} + Eff ${eBeitrag.toFixed(4)}\n`;
     }
 
-    if (brauchtY && p.taktstrafe > 0) {
-      lp += "\n \\ Taktstrafe je Einschaltvorgang:";
-      for (let h = 0; h < N; h++) lp += ` + ${p.taktstrafe.toFixed(6)} ${varY(h)}`;
+    if (brauchtY && parameter.taktstrafe > 0) {
+      modell += "\n \\ Taktstrafe je Einschaltvorgang:";
+      for (let h = 0; h < slotzahl; h++) modell += ` + ${parameter.taktstrafe.toFixed(6)} ${varY(h)}`;
     }
-    lp += "\nSubject To\n";
-    lp += " \\ Mindest-Gesamtlaufzeit: genau nAktiv Stunden aktiv\n";
-    lp += " laufzeit: " + Array.from({ length: N }, (_, h) => varX(h)).join(" + ") + ` = ${nAktiv}\n`;
+    modell += "\nSubject To\n";
+    modell += " \\ Mindest-Gesamtlaufzeit: genau nAktiv Stunden aktiv\n";
+    modell += " laufzeit: " + Array.from({ length: slotzahl }, (_, h) => varX(h)).join(" + ") + ` = ${nAktiv}\n`;
     if (brauchtY) {
-      lp += " \\ Einschalt-Indikator: start_HHh >= laeuft_HHh - laeuft_(HH-1)h (1 bei Einschalten)\n";
-      for (let h = 0; h < N; h++) {
+      modell += " \\ Einschalt-Indikator: start_HHh >= laeuft_HHh - laeuft_(HH-1)h (1 bei Einschalten)\n";
+      for (let h = 0; h < slotzahl; h++) {
         const prev = h === 0 ? null : varX(h - 1);
-        lp += ` einschalt_${uhr(h)}: ${varY(h)} - ${varX(h)}${prev ? ` + ${prev}` : ""} >= 0\n`;
+        modell += ` einschalt_${uhr(h)}: ${varY(h)} - ${varX(h)}${prev ? ` + ${prev}` : ""} >= 0\n`;
       }
-      if (p.maxBloecke >= 1 && p.maxBloecke < N) {
-        lp += ` \\ Hoechstens ${p.maxBloecke} zusammenhaengende Bloecke (Einschaltvorgaenge)\n`;
-        lp += " bloecke: " + Array.from({ length: N }, (_, h) => varY(h)).join(" + ") + ` <= ${p.maxBloecke}\n`;
+      if (parameter.maxBloecke >= 1 && parameter.maxBloecke < slotzahl) {
+        modell += ` \\ Hoechstens ${parameter.maxBloecke} zusammenhaengende Bloecke (Einschaltvorgaenge)\n`;
+        modell +=
+          " bloecke: " +
+          Array.from({ length: slotzahl }, (_, h) => varY(h)).join(" + ") +
+          ` <= ${parameter.maxBloecke}\n`;
       }
-      const mb = Math.max(1, Math.round(p.minBlockH / dtH)); // Mindestlaenge in Slots
-      if (mb > 1) {
-        lp += ` \\ Mindest-Blocklaenge ${mb} h: nach Einschalten muessen Folge-Slots aktiv sein\n`;
-        for (let h = 0; h < N; h++) {
-          for (let k = 1; k < mb && h + k < N; k++) {
-            lp += ` mindauer_${uhr(h)}_${k}: ${varX(h + k)} - ${varY(h)} >= 0\n`;
+      const mindestBlock = Math.max(1, Math.round(parameter.minBlockH / dtH)); // Mindestlaenge in Slots
+      if (mindestBlock > 1) {
+        modell += ` \\ Mindest-Blocklaenge ${mindestBlock} h: nach Einschalten muessen Folge-Slots aktiv sein\n`;
+        for (let h = 0; h < slotzahl; h++) {
+          for (let k = 1; k < mindestBlock && h + k < slotzahl; k++) {
+            modell += ` mindauer_${uhr(h)}_${k}: ${varX(h + k)} - ${varY(h)} >= 0\n`;
           }
         }
       }
@@ -252,46 +258,46 @@ export async function optimiereFahrplan(
     // Diese Zeilen sind mit "\" auskommentiert und haben KEINE Wirkung. Entferne im
     // Modell-Editor das führende "\ " einer Zeile, um die Bedingung zu aktivieren.
     // Wichtig: aktivierte Zeilen müssen oberhalb von "Binary" stehen (also hier).
-    lp += "\\\n\\ ===== Optionale Zusatz-Bedingungen – zum Aktivieren das fuehrende \\\\ entfernen =====\n";
+    modell += "\\\n\\ ===== Optionale Zusatz-Bedingungen – zum Aktivieren das fuehrende \\\\ entfernen =====\n";
     const slotProStunde = Math.round(1 / dtH); // 1 (Stunden) oder 4 (Viertelstunden)
     const slotVonUhr = (std: number) => std * slotProStunde; // erster Slot-Index einer Stunde
-    lp += "\\\n\\ (1) SPERRZEITEN: WP darf in bestimmten Zeiten NICHT laufen (laeuft_.. = 0).\n";
-    lp += "\\     Beispiel Nachtruhe 22–6 Uhr – je Slot eine Zeile, Wert auf 0 fixieren:\n";
+    modell += "\\\n\\ (1) SPERRZEITEN: WP darf in bestimmten Zeiten NICHT laufen (laeuft_.. = 0).\n";
+    modell += "\\     Beispiel Nachtruhe 22–6 Uhr – je Slot eine Zeile, Wert auf 0 fixieren:\n";
     for (const std of [22, 23, 0, 1, 2, 3, 4, 5]) {
       for (let k = 0; k < slotProStunde; k++) {
         const i = slotVonUhr(std) + k;
-        lp += `\\ sperre_${uhr(i)}: ${varX(i)} = 0\n`;
+        modell += `\\ sperre_${uhr(i)}: ${varX(i)} = 0\n`;
       }
     }
 
-    lp += "\\\n\\ (2) PFLICHTZEIT: WP MUSS in einem Slot laufen (laeuft_.. = 1). Beispiel 15:00 Uhr:\n";
-    lp += `\\ pflicht_15: ${varX(slotVonUhr(15))} = 1\n`;
-    lp += "\\\n\\ (3) NETZBEZUGSGRENZE / Wallbox-Konflikt: In Stunden mit hoher Wallbox-\n";
-    lp += "\\     Ladeleistung soll die WP nicht zusaetzlich laufen (x_h = 0). Die unten\n";
-    lp += "\\     gelisteten Stunden sind die, in denen laut Prognose die Wallbox > 3 kW\n";
-    lp += "\\     zieht (aus den Slot-Daten abgeleitet). Zum Aktivieren Zeilen einkommentieren:\n";
+    modell += "\\\n\\ (2) PFLICHTZEIT: WP MUSS in einem Slot laufen (laeuft_.. = 1). Beispiel 15:00 Uhr:\n";
+    modell += `\\ pflicht_15: ${varX(slotVonUhr(15))} = 1\n`;
+    modell += "\\\n\\ (3) NETZBEZUGSGRENZE / Wallbox-Konflikt: In Stunden mit hoher Wallbox-\n";
+    modell += "\\     Ladeleistung soll die WP nicht zusaetzlich laufen (x_h = 0). Die unten\n";
+    modell += "\\     gelisteten Stunden sind die, in denen laut Prognose die Wallbox > 3 kW\n";
+    modell += "\\     zieht (aus den Slot-Daten abgeleitet). Zum Aktivieren Zeilen einkommentieren:\n";
     {
       const wbStunden = slots.filter((s) => (s.wallboxKw ?? 0) > 3).map((s) => s.h);
       if (wbStunden.length === 0) {
-        lp += "\\     (aktuell keine Stunde mit >3 kW Wallbox-Prognose)\n";
+        modell += "\\     (aktuell keine Stunde mit >3 kW Wallbox-Prognose)\n";
       } else {
         for (const h of wbStunden) {
-          lp += `\\ wallbox_${uhr(h)}: ${varX(h)} = 0   \\ Wallbox ~${(slots[h].wallboxKw ?? 0).toFixed(1)} kW\n`;
+          modell += `\\ wallbox_${uhr(h)}: ${varX(h)} = 0   \\ Wallbox ~${(slots[h].wallboxKw ?? 0).toFixed(1)} kW\n`;
         }
       }
     }
 
-    lp += "\\\n\\ Eigene Constraints kannst du nach demselben Muster ergaenzen:\n";
-    lp += "\\   name: <Linearkombination von x0..x23 / y0..y23> <= | >= | = <Zahl>\n";
-    lp += "\\ ===========================================================================\n";
+    modell += "\\\n\\ Eigene Constraints kannst du nach demselben Muster ergaenzen:\n";
+    modell += "\\   name: <Linearkombination von x0..x23 / y0..y23> <= | >= | = <Zahl>\n";
+    modell += "\\ ===========================================================================\n";
 
-    lp += "\\ Alle Variablen sind binaer (0/1)\nBinary\n";
-    for (let h = 0; h < N; h++) lp += ` ${varX(h)}`;
-    if (brauchtY) for (let h = 0; h < N; h++) lp += ` ${varY(h)}`;
-    lp += "\nEnd\n";
+    modell += "\\ Alle Variablen sind binaer (0/1)\nBinary\n";
+    for (let h = 0; h < slotzahl; h++) modell += ` ${varX(h)}`;
+    if (brauchtY) for (let h = 0; h < slotzahl; h++) modell += ` ${varY(h)}`;
+    modell += "\nEnd\n";
 
     // Ein manuell editiertes Modell (lpOverride) hat Vorrang vor dem generierten.
-    const lpVerwendet = lpOverride && lpOverride.trim() ? lpOverride : lp;
+    const lpVerwendet = lpOverride && lpOverride.trim() ? lpOverride : modell;
     let sol: any;
     try {
       sol = highs.solve(lpVerwendet);
@@ -317,11 +323,11 @@ export async function optimiereFahrplan(
     }
 
     const aktive: number[] = [];
-    for (let h = 0; h < N; h++) {
+    for (let h = 0; h < slotzahl; h++) {
       const v = sol.Columns[varX(h)]?.Primal ?? 0;
       if (v > 0.5) aktive.push(h);
     }
-    return bewerte(aktive, slots, p, sol.ObjectiveValue, lpVerwendet, sol.Status, solverLog);
+    return bewerte(aktive, slots, parameter, sol.ObjectiveValue, lpVerwendet, sol.Status, solverLog);
   } catch (e: any) {
     return { ...leer, error: e?.message ?? "Optimierung fehlgeschlagen" };
   }
@@ -331,14 +337,14 @@ export async function optimiereFahrplan(
 function bewerte(
   aktive: number[],
   slots: SlotInput[],
-  p: OptParams,
+  parameter: OptParams,
   zielwert = 0,
   lpModell = "",
   solverStatus = "Optimal",
   solverLog = "",
 ): OptErgebnis {
-  const dtH = p.slotDauerH > 0 ? p.slotDauerH : 1;
-  const kwh = p.leistungKw * dtH; // Energie je Slot (Viertelstunde o. Stunde)
+  const dtH = parameter.slotDauerH > 0 ? parameter.slotDauerH : 1;
+  const kwh = parameter.leistungKw * dtH; // Energie je Slot (Viertelstunde o. Stunde)
   let kostenEur = 0;
 
   let kostenBezugEur = 0;
@@ -349,20 +355,20 @@ function bewerte(
 
   let copN = 0;
 
-  for (const h of aktive) {
-    const s = slots[h];
-    if (s.bezugsEurProKwh != null) {
+  for (const stunde of aktive) {
+    const slot = slots[stunde];
+    if (slot.bezugsEurProKwh != null) {
       // Effektive Kosten konsistent zur Zielfunktion: Netzanteil × Bezugspreis +
       // PV-Anteil × entgangene Einspeisevergütung.
-      const a = Math.max(0, Math.min(1, s.autarkie ?? 0));
-      kostenEur += ((1 - a) * s.bezugsEurProKwh + a * (s.einspeiseEurProKwh ?? 0)) * kwh;
+      const a = Math.max(0, Math.min(1, slot.autarkie ?? 0));
+      kostenEur += ((1 - a) * slot.bezugsEurProKwh + a * (slot.einspeiseEurProKwh ?? 0)) * kwh;
       // Reine Bezugskosten ohne PV-Gutschrift (a = 0) → Obergrenze.
-      kostenBezugEur += s.bezugsEurProKwh * kwh;
+      kostenBezugEur += slot.bezugsEurProKwh * kwh;
     }
 
-    if (s.co2GPerKwh != null) co2Kg += (s.co2GPerKwh / 1000) * kwh;
-    if (s.cop != null && s.cop > 0) {
-      copSum += s.cop;
+    if (slot.co2GPerKwh != null) co2Kg += (slot.co2GPerKwh / 1000) * kwh;
+    if (slot.cop != null && slot.cop > 0) {
+      copSum += slot.cop;
       copN++;
     }
   }

@@ -43,47 +43,47 @@ let running = false;
 // dreiphasig). power > 0 = Bezug (der Speicher soll entladen), symmetrisch auf
 // 3 Phasen verteilt.
 function emStatusResult(power: number): Record<string, any> {
-  const r3 = (v: number) => Math.round(v * 1000) / 1000;
-  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const aufTausendstel = (v: number) => Math.round(v * 1000) / 1000;
+  const aufZehntel = (v: number) => Math.round(v * 10) / 10;
   const voltage = 230.0;
   const pPh = power / 3;
-  const iPh = r3(Math.abs(pPh) / voltage);
-  const ph = (p: number) => ({
+  const iPh = aufTausendstel(Math.abs(pPh) / voltage);
+  const phase = (p: number) => ({
     current: iPh,
     voltage,
-    act_power: r1(p),
-    aprt_power: r1(Math.abs(p)),
+    act_power: aufZehntel(p),
+    aprt_power: aufZehntel(Math.abs(p)),
     pf: 1.0,
     freq: 50.0,
   });
 
-  const a = ph(pPh);
-  const b = ph(pPh);
-  const c = ph(pPh);
+  const phaseA = phase(pPh);
+  const phaseB = phase(pPh);
+  const phaseC = phase(pPh);
   return {
     id: 0,
-    a_current: a.current,
-    a_voltage: a.voltage,
-    a_act_power: a.act_power,
-    a_aprt_power: a.aprt_power,
-    a_pf: a.pf,
-    a_freq: a.freq,
-    b_current: b.current,
-    b_voltage: b.voltage,
-    b_act_power: b.act_power,
-    b_aprt_power: b.aprt_power,
-    b_pf: b.pf,
-    b_freq: b.freq,
-    c_current: c.current,
-    c_voltage: c.voltage,
-    c_act_power: c.act_power,
-    c_aprt_power: c.aprt_power,
-    c_pf: c.pf,
-    c_freq: c.freq,
+    a_current: phaseA.current,
+    a_voltage: phaseA.voltage,
+    a_act_power: phaseA.act_power,
+    a_aprt_power: phaseA.aprt_power,
+    a_pf: phaseA.pf,
+    a_freq: phaseA.freq,
+    b_current: phaseB.current,
+    b_voltage: phaseB.voltage,
+    b_act_power: phaseB.act_power,
+    b_aprt_power: phaseB.aprt_power,
+    b_pf: phaseB.pf,
+    b_freq: phaseB.freq,
+    c_current: phaseC.current,
+    c_voltage: phaseC.voltage,
+    c_act_power: phaseC.act_power,
+    c_aprt_power: phaseC.aprt_power,
+    c_pf: phaseC.pf,
+    c_freq: phaseC.freq,
     n_current: null,
-    total_current: r3(Math.abs(power) / voltage),
+    total_current: aufTausendstel(Math.abs(power) / voltage),
     total_act_power: Math.round(power * 1000) / 1000,
-    total_aprt_power: r3(Math.abs(power)),
+    total_aprt_power: aufTausendstel(Math.abs(power)),
     user_calibrated_phase: [],
   };
 }
@@ -91,15 +91,15 @@ function emStatusResult(power: number): Record<string, any> {
 // Baut ein Shelly-Pro-EM-50-kompatibles EM1.GetStatus-Ergebnis (Gen2 RPC,
 // einphasig). Die gesamte Leistung liegt auf dem einen Kanal.
 function em1StatusResult(power: number): Record<string, any> {
-  const r3 = (v: number) => Math.round(v * 1000) / 1000;
-  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const aufTausendstel = (v: number) => Math.round(v * 1000) / 1000;
+  const aufZehntel = (v: number) => Math.round(v * 10) / 10;
   const voltage = 230.0;
   return {
     id: 0,
-    current: r3(Math.abs(power) / voltage),
+    current: aufTausendstel(Math.abs(power) / voltage),
     voltage,
-    act_power: r1(power),
-    aprt_power: r1(Math.abs(power)),
+    act_power: aufZehntel(power),
+    aprt_power: aufZehntel(Math.abs(power)),
     pf: 1.0,
     freq: 50.0,
     calibration: "factory",

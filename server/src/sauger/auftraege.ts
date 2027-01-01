@@ -47,7 +47,7 @@ export interface SaugerConfig {
 }
 
 const SCHLUESSEL = "saugerConfig",
-  ID = /^[\w-]{1,80}$/;
+  KENNUNG = /^[\w-]{1,80}$/;
 
 const zahl = (v: unknown, a: number, b: number, std: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : std;
@@ -55,17 +55,23 @@ const zahl = (v: unknown, a: number, b: number, std: number) =>
 const ganz = (v: unknown, a: number, b: number, std: number) => Math.round(zahl(v, a, b, std));
 
 // Angaben zu einer Reinigung prüfen. `null`, wenn Räume oder Art fehlen.
-export function liesAuswahl(x: any): Auswahl | null {
+export function liesAuswahl(roh: any): Auswahl | null {
   const raeume = [
     ...new Set(
-      (Array.isArray(x?.raeume) ? x.raeume : []).filter(
-        (r: unknown): r is string => typeof r === "string" && ID.test(r),
+      (Array.isArray(roh?.raeume) ? roh.raeume : []).filter(
+        (r: unknown): r is string => typeof r === "string" && KENNUNG.test(r),
       ),
     ),
   ].slice(0, 60) as string[];
 
-  return raeume.length && istArt(x.art)
-    ? { raeume, art: x.art, saug: ganz(x.saug, 0, 3, 1), wasser: ganz(x.wasser, 1, 3, 2), mal: ganz(x.mal, 1, 3, 1) }
+  return raeume.length && istArt(roh.art)
+    ? {
+        raeume,
+        art: roh.art,
+        saug: ganz(roh.saug, 0, 3, 1),
+        wasser: ganz(roh.wasser, 1, 3, 2),
+        mal: ganz(roh.mal, 1, 3, 1),
+      }
     : null;
 }
 
@@ -74,58 +80,67 @@ const liesAuftrag = (x: any): Auftrag | null => {
   const name = String(x?.name ?? "")
     .trim()
     .slice(0, 60);
-  return a && ID.test(String(x.id)) && name ? { id: x.id, name, ...a } : null;
+  return a && KENNUNG.test(String(x.id)) && name ? { id: x.id, name, ...a } : null;
 };
 
-const liesTermin = (x: any): Termin | null =>
-  ID.test(String(x?.id)) &&
-  ID.test(String(x?.auftrag)) &&
-  Number.isInteger(x.tag) &&
-  x.tag >= 0 &&
-  x.tag <= 6 &&
-  /^([01]\d|2[0-3]):[0-5]\d$/.test(String(x.zeit))
+const liesTermin = (roh: any): Termin | null =>
+  KENNUNG.test(String(roh?.id)) &&
+  KENNUNG.test(String(roh?.auftrag)) &&
+  Number.isInteger(roh.tag) &&
+  roh.tag >= 0 &&
+  roh.tag <= 6 &&
+  /^([01]\d|2[0-3]):[0-5]\d$/.test(String(roh.zeit))
     ? {
-        id: x.id,
-        tag: x.tag,
-        zeit: x.zeit,
-        auftrag: x.auftrag,
-        an: x.an !== false,
-        ...(/^\d{4}-\d{2}-\d{2}$/.test(String(x.aus)) ? { aus: x.aus } : {}),
+        id: roh.id,
+        tag: roh.tag,
+        zeit: roh.zeit,
+        auftrag: roh.auftrag,
+        an: roh.an !== false,
+        ...(/^\d{4}-\d{2}-\d{2}$/.test(String(roh.aus)) ? { aus: roh.aus } : {}),
       }
     : null;
 
 // Zuordnung einer Karte prüfen.
-export function liesZuordnung(x: any): Zuordnung | null {
-  const p = x?.passung;
-  if (!p || !["dreh", "x", "y", "mass"].every((k) => typeof p[k] === "number" && Number.isFinite(p[k]))) return null;
+export function liesZuordnung(roh: any): Zuordnung | null {
+  const passung = roh?.passung;
+  if (
+    !passung ||
+    !["dreh", "x", "y", "mass"].every((k) => typeof passung[k] === "number" && Number.isFinite(passung[k]))
+  )
+    return null;
   const raeume = Object.fromEntries(
-    Object.entries(x.raeume ?? {})
+    Object.entries(roh.raeume ?? {})
       .filter(([k]) => /^\d{1,3}$/.test(k))
       .map(([k, l]) => [
         k,
-        [...new Set((Array.isArray(l) ? l : []).filter((r) => typeof r === "string" && ID.test(r)))] as string[],
+        [...new Set((Array.isArray(l) ? l : []).filter((r) => typeof r === "string" && KENNUNG.test(r)))] as string[],
       ])
       .filter(([, l]) => l.length),
   );
 
   return {
-    geschoss: String(x.geschoss ?? "").slice(0, 20),
-    passung: { dreh: p.dreh, x: zahl(p.x, -500, 500, 0), y: zahl(p.y, -500, 500, 0), mass: zahl(p.mass, 0.5, 2, 1) },
+    geschoss: String(roh.geschoss ?? "").slice(0, 20),
+    passung: {
+      dreh: passung.dreh,
+      x: zahl(passung.x, -500, 500, 0),
+      y: zahl(passung.y, -500, 500, 0),
+      mass: zahl(passung.mass, 0.5, 2, 1),
+    },
     raeume,
   };
 }
 
-const da = <T>(x: T | null): x is T => x != null;
+const vorhanden = <T>(x: T | null): x is T => x != null;
 
-function pruefe(j: any): SaugerConfig {
-  const auftraege = (Array.isArray(j?.auftraege) ? j.auftraege : [])
+function pruefe(jetzt: any): SaugerConfig {
+  const auftraege = (Array.isArray(jetzt?.auftraege) ? jetzt.auftraege : [])
     .map(liesAuftrag)
-    .filter(da)
+    .filter(vorhanden)
     .slice(0, 100) as Auftrag[];
   const ids = new Set(auftraege.map((a) => a.id));
   return {
     karten: Object.fromEntries(
-      Object.entries(j?.karten ?? {}).map(([s, k]) => [
+      Object.entries(jetzt?.karten ?? {}).map(([s, k]) => [
         s,
         Object.fromEntries(
           Object.entries(k as object).flatMap(([id, z]) => {
@@ -136,10 +151,10 @@ function pruefe(j: any): SaugerConfig {
       ]),
     ),
     auftraege,
-    plan: ((Array.isArray(j?.plan) ? j.plan : []).map(liesTermin).filter(da) as Termin[])
+    plan: ((Array.isArray(jetzt?.plan) ? jetzt.plan : []).map(liesTermin).filter(vorhanden) as Termin[])
       .filter((t) => ids.has(t.auftrag))
       .slice(0, 300),
-    imUrlaub: j?.imUrlaub === true,
+    imUrlaub: jetzt?.imUrlaub === true,
   };
 }
 
@@ -147,16 +162,16 @@ let cache: { roh: string; c: SaugerConfig } | null = null;
 
 // Gespeicherte Aufträge, Termine und Kartenzuordnungen.
 export function ladeConfig(): SaugerConfig {
-  const r = db.getSettingRaw(SCHLUESSEL) || "{}";
-  if (cache?.roh !== r) {
+  const gespeichert = db.getSettingRaw(SCHLUESSEL) || "{}";
+  if (cache?.roh !== gespeichert) {
     let j: any = {};
     try {
-      j = JSON.parse(r);
+      j = JSON.parse(gespeichert);
     } catch {
       /* wie leer */
     }
 
-    cache = { roh: r, c: pruefe(j) };
+    cache = { roh: gespeichert, c: pruefe(j) };
   }
 
   return cache.c;
@@ -183,23 +198,25 @@ export interface HausRaum {
 
 // Räume des Hauses mit ihrem Umriss im Grundriss. Der Grundriss bestimmt Namen und Form.
 export function hausRaeume(): HausRaum[] {
-  const a = ladeAnlage();
-  if (!a) return [];
+  const anlage = ladeAnlage();
+  if (!anlage) return [];
   const plan = new Map(
-    (a.plan?.stockwerke ?? []).flatMap((s) => s.raeume.map((r) => [r.raum, { g: s.geschoss, p: r.punkte }] as const)),
+    (anlage.plan?.stockwerke ?? []).flatMap((s) =>
+      s.raeume.map((r) => [r.raum, { g: s.geschoss, p: r.punkte }] as const),
+    ),
   );
 
-  return a.teile
+  return anlage.teile
     .filter((t) => t.art === "raum" && t.status === "betrieb")
-    .map((t) => {
-      const g = String(t.werte.geschoss ?? "");
-      const p = plan.get(t.id);
+    .map((teil) => {
+      const geschoss = String(teil.werte.geschoss ?? "");
+      const umriss = plan.get(teil.id);
       return {
-        id: t.id,
-        name: t.name,
-        geschoss: g,
-        punkte: p && p.g === g ? p.p : null,
-        kalt: t.werte.unbeheizt === true,
+        id: teil.id,
+        name: teil.name,
+        geschoss: geschoss,
+        punkte: umriss && umriss.g === geschoss ? umriss.p : null,
+        kalt: teil.werte.unbeheizt === true,
       };
     });
 }

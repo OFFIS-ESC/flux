@@ -62,9 +62,9 @@ function PasswortFeld({
 
 export function ZugriffPage() {
   const direkt = useDirekt();
-  const [u, setU] = useState<Uebersicht | null>(null);
+  const [uebersicht, setUebersicht] = useState<Uebersicht | null>(null);
   const [fehler, setFehler] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
   const [busy, setBusy] = useState(false);
   const [alt, setAlt] = useState("");
   const [neu, setNeu] = useState("");
@@ -79,7 +79,7 @@ export function ZugriffPage() {
         return r.json();
       })
       .then((j) => {
-        setU(j);
+        setUebersicht(j);
         setFehler(false);
       })
       .catch(() => setFehler(true));
@@ -91,20 +91,20 @@ export function ZugriffPage() {
     setBusy(true);
     const r: any = await sende(pfad, body, method);
     setBusy(false);
-    setM(r.ok ? { ok: true, text: gut } : { ok: false, text: r.error ?? "Das hat nicht geklappt." });
+    setMeldung(r.ok ? { ok: true, text: gut } : { ok: false, text: r.error ?? "Das hat nicht geklappt." });
     lade();
     return r;
   };
 
-  const speichern = async (e: FormEvent) => {
-    e.preventDefault();
-    const r = await tue(
+  const speichern = async (ereignis: FormEvent) => {
+    ereignis.preventDefault();
+    const ergebnis = await tue(
       "api/auth/passwort",
       { neu },
-      u?.aktiv ? "Das Passwort ist festgelegt." : "Der Zugriffsschutz ist eingeschaltet.",
+      uebersicht?.aktiv ? "Das Passwort ist festgelegt." : "Der Zugriffsschutz ist eingeschaltet.",
     );
 
-    if (r.ok) {
+    if (ergebnis.ok) {
       setNeu("");
       setNochmal("");
     }
@@ -119,8 +119,8 @@ export function ZugriffPage() {
       return;
     }
 
-    const r = await tue("api/auth/aus", { alt }, "Zugriffsschutz ist ausgeschaltet.");
-    if (r.ok) setAlt("");
+    const ergebnis = await tue("api/auth/aus", { alt }, "Zugriffsschutz ist ausgeschaltet.");
+    if (ergebnis.ok) setAlt("");
   };
 
   const anlegen = async (e: FormEvent) => {
@@ -163,20 +163,20 @@ export function ZugriffPage() {
           </button>
         </Hinweisbox>
       )}
-      {u && (
+      {uebersicht && (
         <>
-          {(!u.aktiv || u.start) && (
+          {(!uebersicht.aktiv || uebersicht.start) && (
             <Karte
               titel="Passwort festlegen"
-              rechts={<span className="ui-marke">{u.aktiv ? "Schutz ein" : "Schutz aus"}</span>}
+              rechts={<span className="ui-marke">{uebersicht.aktiv ? "Schutz ein" : "Schutz aus"}</span>}
             >
-              {u.start && (
+              {uebersicht.start && (
                 <Hinweisbox>
                   Damit öffnest du FLUX auch außerhalb der Seitenleiste von Home Assistant. Bis dahin ist der direkte
                   Zugang gesperrt.
                 </Hinweisbox>
               )}
-              {!u.aktiv && (
+              {!uebersicht.aktiv && (
                 <Hinweisbox>
                   Taster, Kurzbefehle und Programme, die FLUX aufrufen, brauchen danach einen eigenen Schlüssel.
                   Adressen mit dem Token aus den Automatisierungsregeln funktionieren weiter.
@@ -198,22 +198,24 @@ export function ZugriffPage() {
                   className="ui-btn haupt ui-abstand"
                   disabled={busy || neu.length < 8 || neu !== nochmal}
                 >
-                  {u.start ? "Passwort festlegen" : "Zugriffsschutz einschalten"}
+                  {uebersicht.start ? "Passwort festlegen" : "Zugriffsschutz einschalten"}
                 </button>
               </form>
             </Karte>
           )}
-          {u.aktiv && (
+          {uebersicht.aktiv && (
             <>
-              {!u.start && <NutzerKarte nutzer={u.nutzer} ich={u.ich?.id} busy={busy} tue={tue} />}
+              {!uebersicht.start && (
+                <NutzerKarte nutzer={uebersicht.nutzer} ich={uebersicht.ich?.id} busy={busy} tue={tue} />
+              )}
               <Karte titel="Angemeldete Geräte">
-                {u.sitzungen.map((s) => (
-                  <div key={s.id} className="ui-wahlzeile">
+                {uebersicht.sitzungen.map((sitzung) => (
+                  <div key={sitzung.id} className="ui-wahlzeile">
                     <div>
-                      <b>{s.geraet}</b>
+                      <b>{sitzung.geraet}</b>
                       <div className="ui-neben">
-                        {u.nutzer.length > 1 && `${s.wer}, `}
-                        {s.dieses ? "dieses Gerät" : `zuletzt am ${tag(s.zuletzt)}`}
+                        {uebersicht.nutzer.length > 1 && `${sitzung.wer}, `}
+                        {sitzung.dieses ? "dieses Gerät" : `zuletzt am ${tag(sitzung.zuletzt)}`}
                       </div>
                     </div>
                     <button
@@ -221,9 +223,9 @@ export function ZugriffPage() {
                       className="ui-btn"
                       disabled={busy}
                       onClick={() =>
-                        s.dieses
+                        sitzung.dieses
                           ? void meldeAb()
-                          : tue(`api/auth/sitzung/${s.id}`, undefined, "Gerät abgemeldet.", "DELETE")
+                          : tue(`api/auth/sitzung/${sitzung.id}`, undefined, "Gerät abgemeldet.", "DELETE")
                       }
                     >
                       Abmelden
@@ -247,8 +249,8 @@ export function ZugriffPage() {
                           className="ui-btn"
                           onClick={() =>
                             navigator.clipboard.writeText(frisch.wert).then(
-                              () => setM({ ok: true, text: "Schlüssel kopiert." }),
-                              () => setM({ ok: false, text: "Kopieren ist hier gesperrt." }),
+                              () => setMeldung({ ok: true, text: "Schlüssel kopiert." }),
+                              () => setMeldung({ ok: false, text: "Kopieren ist hier gesperrt." }),
                             )
                           }
                         >
@@ -261,12 +263,12 @@ export function ZugriffPage() {
                     </span>
                   </Hinweisbox>
                 )}
-                {u.schluessel.map((s) => (
-                  <div key={s.id} className="ui-wahlzeile">
+                {uebersicht.schluessel.map((zugangsschluessel) => (
+                  <div key={zugangsschluessel.id} className="ui-wahlzeile">
                     <div>
-                      <b>{s.name}</b>
+                      <b>{zugangsschluessel.name}</b>
                       <div className="ui-neben">
-                        {RECHT[s.recht]}, zuletzt genutzt: {tag(s.zuletzt)}
+                        {RECHT[zugangsschluessel.recht]}, zuletzt genutzt: {tag(zugangsschluessel.zuletzt)}
                       </div>
                     </div>
                     <button
@@ -275,15 +277,16 @@ export function ZugriffPage() {
                       disabled={busy}
                       onClick={() =>
                         window.confirm(
-                          `Schlüssel „${s.name}“ löschen? Was ihn nutzt, hat danach keinen Zugriff mehr.`,
-                        ) && tue(`api/auth/schluessel/${s.id}`, undefined, "Schlüssel gelöscht.", "DELETE")
+                          `Schlüssel „${zugangsschluessel.name}“ löschen? Was ihn nutzt, hat danach keinen Zugriff mehr.`,
+                        ) &&
+                        tue(`api/auth/schluessel/${zugangsschluessel.id}`, undefined, "Schlüssel gelöscht.", "DELETE")
                       }
                     >
                       Löschen
                     </button>
                   </div>
                 ))}
-                {!u.schluessel.length && !frisch && <p className="ui-neben">Noch kein Schlüssel angelegt.</p>}
+                {!uebersicht.schluessel.length && !frisch && <p className="ui-neben">Noch kein Schlüssel angelegt.</p>}
                 <form className="zg-formular" style={{ marginTop: 14 }} onSubmit={anlegen}>
                   <Formular>
                     <TextFeld label="Name" wert={name} onChange={setName} platzhalter="z. B. Taster Flur" />
@@ -309,7 +312,7 @@ export function ZugriffPage() {
                 </details>
               </Karte>
               <VerlaufKarte />
-              {!u.start && (
+              {!uebersicht.start && (
                 <details className="ui-karte ui-klapp">
                   <summary>Passwort vergessen oder Anmeldung ausschalten</summary>
                   <p>
@@ -340,10 +343,10 @@ export function ZugriffPage() {
               )}
             </>
           )}
-          <MqttSchutz melde={setM} passwort={u.aktiv} />
+          <MqttSchutz melde={setMeldung} passwort={uebersicht.aktiv} />
         </>
       )}
-      <Meldung m={m} onZu={() => setM(null)} />
+      <Meldung meldung={meldung} onZu={() => setMeldung(null)} />
     </Seite>
   );
 }

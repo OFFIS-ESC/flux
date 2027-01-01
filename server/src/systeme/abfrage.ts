@@ -45,15 +45,15 @@ export const HEUTE = /today|heute|daily|tag\b|day|week|woche|month|monat|year|ja
 // Messgröße nach Einheit und Namen, in den Worten von Home Assistant. Nur Grundlage für Vorschläge, die der Nutzer
 // bestätigt.
 export function klasseVon(einheit: string, text: string): string | null {
-  const e = normiert(0, einheit).einheit;
-  if (e === "W") return "power";
-  if (e === "kWh") return "energy";
-  if (e === "°C") return "temperature";
-  if (e === "V") return "voltage";
-  if (e === "A") return "current";
-  if (e === "bar") return "pressure";
-  if (e === "m³") return /gas/i.test(text) ? "gas" : /wasser|water/i.test(text) ? "water" : null;
-  if (e === "%") {
+  const einheitNeu = normiert(0, einheit).einheit;
+  if (einheitNeu === "W") return "power";
+  if (einheitNeu === "kWh") return "energy";
+  if (einheitNeu === "°C") return "temperature";
+  if (einheitNeu === "V") return "voltage";
+  if (einheitNeu === "A") return "current";
+  if (einheitNeu === "bar") return "pressure";
+  if (einheitNeu === "m³") return /gas/i.test(text) ? "gas" : /wasser|water/i.test(text) ? "water" : null;
+  if (einheitNeu === "%") {
     if (/humid|feucht/i.test(text)) return "humidity";
     if (/\bsoc\b|ladestand|state.?of.?charge|batter|akku/i.test(text)) return "battery";
     return null;
@@ -98,16 +98,16 @@ export abstract class Abfrage {
   protected setze(id: string, state: string, attributes: Record<string, any>, ts?: number): void {
     const alt = this.zustaende.get(id);
     const neu = !!alt && (ts != null ? Date.parse(alt.last_updated) !== ts : alt.state !== state);
-    const s = this.stamm.get(id);
+    const stamm = this.stamm.get(id);
     this.zustaende.set(id, {
       entity_id: id,
       state,
-      domaene: s?.domaene,
+      domaene: stamm?.domaene,
       attributes: {
-        friendly_name: s?.name ?? id,
-        device_class: s?.klasse ?? undefined,
-        unit_of_measurement: s?.einheit || undefined,
-        state_class: s?.zaehler ? "total_increasing" : undefined,
+        friendly_name: stamm?.name ?? id,
+        device_class: stamm?.klasse ?? undefined,
+        unit_of_measurement: stamm?.einheit || undefined,
+        state_class: stamm?.zaehler ? "total_increasing" : undefined,
         ...attributes,
       },
       last_updated: new Date(ts ?? (neu || !alt ? Date.now() : Date.parse(alt.last_updated))).toISOString(),
@@ -140,25 +140,25 @@ export abstract class Abfrage {
     this.zustaende.clear();
     this.stammAm = 0;
   }
-  private async runde(nr: number): Promise<void> {
+  private async runde(nummer: number): Promise<void> {
     try {
       if (!this.bereit || Date.now() - this.stammAm > STAMM_MS) {
         await this.hole();
-        if (nr !== this.nr) return;
+        if (nummer !== this.nr) return;
         this.stammAm = Date.now();
       } else {
         await this.frische();
       }
 
-      if (nr !== this.nr) return;
+      if (nummer !== this.nr) return;
       this.bereit = true;
       this.fehler = null;
       this.fehlschlaege = 0;
       this.pause = TAKT;
       behoben(`system_${this.art}`);
-    } catch (e: any) {
-      if (nr !== this.nr) return;
-      this.fehler = e?.message ?? String(e);
+    } catch (fehler: any) {
+      if (nummer !== this.nr) return;
+      this.fehler = fehler?.message ?? String(fehler);
       this.fehlschlaege++;
       // Ein einzelner Aussetzer ist noch kein Ausfall. Danach lieber kein Wert als ein alter.
       if (this.fehlschlaege >= 3 || !this.bereit) {
@@ -168,19 +168,19 @@ export abstract class Abfrage {
       }
     }
 
-    this.timer = setTimeout(() => void this.runde(nr), this.pause);
+    this.timer = setTimeout(() => void this.runde(nummer), this.pause);
   }
   private melde(): void {
-    const u = erklaere(this.fehler);
-    const n = SYSTEMNAME[this.art];
+    const erklaerung = erklaere(this.fehler);
+    const systemname = SYSTEMNAME[this.art];
     stoerung(
       `system_${this.art}`,
       {
         stufe: "warnung",
-        titel: `FLUX erreicht ${n} nicht`,
+        titel: `FLUX erreicht ${systemname} nicht`,
         folge: "Quellen von dort liefern keine Werte, und ihre Schalter lassen sich nicht bedienen.",
-        tun: u.tun ?? `Prüfe, ob ${n} läuft.`,
-        detail: mitTechnik(u),
+        tun: erklaerung.tun ?? `Prüfe, ob ${systemname} läuft.`,
+        detail: mitTechnik(erklaerung),
         seite: "quellen",
       },
       { nachMin: 3 },
@@ -203,34 +203,34 @@ export abstract class Abfrage {
 
     return [...this.stamm.values()]
       .filter((s) => s.domaene !== "lock" && !this.eigen(s.id))
-      .map((s) => {
-        const z = this.zustaende.get(s.id);
-        const n = z ? Number(z.state) : NaN;
-        const w = z && z.state !== "" && Number.isFinite(n) ? normiert(n, s.einheit) : null;
+      .map((stamm) => {
+        const zustand = this.zustaende.get(stamm.id);
+        const zahl = zustand ? Number(zustand.state) : NaN;
+        const wert = zustand && zustand.state !== "" && Number.isFinite(zahl) ? normiert(zahl, stamm.einheit) : null;
         return {
-          id: s.id,
-          name: s.name,
-          geraet: s.geraet,
-          geraetId: s.geraetId,
-          raum: s.raum,
-          wert: w ? String(Number(w.wert.toFixed(3))) : (z?.state ?? "unknown"),
-          einheit: w?.einheit ?? normiert(0, s.einheit).einheit,
-          klasse: s.klasse,
-          zaehler: s.zaehler,
-          schaltbar: SCHALTBAR.has(s.domaene),
-          nebensache: s.nebensache,
-          plattform: s.plattform,
-          domaene: s.domaene,
+          id: stamm.id,
+          name: stamm.name,
+          geraet: stamm.geraet,
+          geraetId: stamm.geraetId,
+          raum: stamm.raum,
+          wert: wert ? String(Number(wert.wert.toFixed(3))) : (zustand?.state ?? "unknown"),
+          einheit: wert?.einheit ?? normiert(0, stamm.einheit).einheit,
+          klasse: stamm.klasse,
+          zaehler: stamm.zaehler,
+          schaltbar: SCHALTBAR.has(stamm.domaene),
+          nebensache: stamm.nebensache,
+          plattform: stamm.plattform,
+          domaene: stamm.domaene,
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name, "de"));
   }
-  private async schalte(id: string, _domain: string, service: string, w: Record<string, any>): Promise<void> {
-    const s = this.stamm.get(id);
-    if (!s || fehlt(this.zustaende.get(id)) || !["switch", "light", "cover"].includes(domaene(s))) {
+  private async schalte(id: string, _domain: string, service: string, werte: Record<string, any>): Promise<void> {
+    const stamm = this.stamm.get(id);
+    if (!stamm || fehlt(this.zustaende.get(id)) || !["switch", "light", "cover"].includes(domaene(stamm))) {
       throw new Error(`${id} lässt sich nicht schalten`);
     }
-    await this.sendeBefehl(s, service, w);
+    await this.sendeBefehl(stamm, service, werte);
     setTimeout(() => {
       if (this.bereit) {
         void this.frische().catch(() => {

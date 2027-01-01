@@ -23,18 +23,18 @@ const zeile = (r: any): Reinigung => ({
 });
 
 // Fahrt speichern. Dieselbe Quelle mit demselben Beginn überschreibt.
-export function saveReinigung(r: Reinigung): void {
+export function saveReinigung(reinigung: Reinigung): void {
   db.prepare(
     "INSERT OR REPLACE INTO sauger_reinigungen (quelle, start, minuten, m2, art, raeume, auftrag, fertig) VALUES (?,?,?,?,?,?,?,?)",
   ).run(
-    r.quelle,
-    r.start,
-    r.minuten,
-    r.m2,
-    r.art,
-    JSON.stringify(r.raeume),
-    r.auftrag,
-    r.fertig == null ? null : Number(r.fertig),
+    reinigung.quelle,
+    reinigung.start,
+    reinigung.minuten,
+    reinigung.m2,
+    reinigung.art,
+    JSON.stringify(reinigung.raeume),
+    reinigung.auftrag,
+    reinigung.fertig == null ? null : Number(reinigung.fertig),
   );
 }
 

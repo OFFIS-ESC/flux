@@ -91,8 +91,8 @@ export function useZeitraum(
   const [monat, setMonat] = useState(heute.slice(0, 7));
   const [woche, setWoche] = useState(() => montag(isoLokal()));
   const [tag, setTag] = useState(heute);
-  const [fv, setFv] = useState(heute);
-  const [fb, setFb] = useState(heute);
+  const [freiVon, setFreiVon] = useState(heute);
+  const [freiBis, setFreiBis] = useState(heute);
 
   let von = tag;
   let bis = tag;
@@ -112,8 +112,8 @@ export function useZeitraum(
     von = woche;
     bis = plusTage(woche, 6);
   } else if (modus === "frei") {
-    von = fv <= fb ? fv : fb;
-    bis = fv <= fb ? fb : fv;
+    von = freiVon <= freiBis ? freiVon : freiBis;
+    bis = freiVon <= freiBis ? freiBis : freiVon;
   }
 
   const wahl = (
@@ -162,7 +162,7 @@ export function useZeitraum(
         />
       )}
       {modus === "tag" && <DateNav value={tag} onChange={setTag} />}
-      {modus === "frei" && <VonBis von={fv} bis={fb} onVon={setFv} onBis={setFb} />}
+      {modus === "frei" && <VonBis von={freiVon} bis={freiBis} onVon={setFreiVon} onBis={setFreiBis} />}
     </div>
   );
 
@@ -201,9 +201,9 @@ export function useSpanne(): { von: Date; bis: Date; wahl: ReactNode } {
       return { von: a, bis: z };
     }
 
-    const t = Number(spanne) * 86400000;
-    const z = new Date(jetzt.getTime() + offset * t);
-    return { von: new Date(z.getTime() - t), bis: z };
+    const dauer = Number(spanne) * 86400000;
+    const datum = new Date(jetzt.getTime() + offset * dauer);
+    return { von: new Date(datum.getTime() - dauer), bis: datum };
   }, [spanne, offset]);
 
   const text =

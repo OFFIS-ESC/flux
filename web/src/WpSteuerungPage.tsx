@@ -5,7 +5,7 @@
 
 import { SteuerHinweis } from "./ui/geraetewahl";
 import { useCallback, useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { HeizkurvenEditor } from "./HeizkurvenEditor";
 import { Hinweisbox, Karte, Meldung, Seite, Wahlzeile, Weblinks, Zahlwahl, type Rueckmeldung } from "./ui/Bausteine";
 import { EINHEITEN, name, sende, useSteuerung, wertText, type HeishaBefehl } from "./wpSteuerung";
@@ -83,17 +83,19 @@ export function WpSteuerungPage() {
   const frei = stand?.controlEnabled === true;
   const gesperrt = busy || !frei;
   // Eine Aktion ausführen: Knöpfe sperren, Ergebnis melden, Stand nachladen.
-  const tue = async (f: () => Promise<any>, gut: (r: any) => string) => {
+  const tue = async (befehl: () => Promise<any>, gut: (r: any) => string) => {
     setBusy(true);
     setMeldung(null);
-    const r = await f();
-    setMeldung(r.ok ? { ok: true, text: gut(r) } : { ok: false, text: `Nicht ausgeführt: ${r.error}` });
+    const ergebnis = await befehl();
+    setMeldung(
+      ergebnis.ok ? { ok: true, text: gut(ergebnis) } : { ok: false, text: `Nicht ausgeführt: ${ergebnis.error}` },
+    );
     setBusy(false);
-    if (r.ok) {
+    if (ergebnis.ok) {
       setTimeout(laden, 3000);
       setTimeout(laden, 9000);
     }
-    return r.ok === true;
+    return ergebnis.ok === true;
   };
 
   const befehl = async (c: HeishaBefehl, v: number) => {
@@ -107,51 +109,55 @@ export function WpSteuerungPage() {
     }
   };
 
-  const zeile = (c: HeishaBefehl) => {
-    const ist = stand!.istWerte[c.set];
-    const o = offen[c.set];
-    const wartet = o && Date.now() - o.t < 60000 && (ist == null || Math.round(ist) !== o.v) ? o.v : undefined;
-    const neben = wartet != null && ist != null ? "wird übernommen …" : TEXTE[c.set];
-    if (c.enumValues) {
+  const zeile = (heishaBefehl: HeishaBefehl) => {
+    const ist = stand!.istWerte[heishaBefehl.set];
+    const ausstehend = offen[heishaBefehl.set];
+    const wartet =
+      ausstehend && Date.now() - ausstehend.t < 60000 && (ist == null || Math.round(ist) !== ausstehend.v)
+        ? ausstehend.v
+        : undefined;
+    const neben = wartet != null && ist != null ? "wird übernommen …" : TEXTE[heishaBefehl.set];
+    if (heishaBefehl.enumValues) {
       return (
         <Wahlzeile
-          key={c.set}
-          label={name(c)}
+          key={heishaBefehl.set}
+          label={name(heishaBefehl)}
           neben={neben}
           disabled={gesperrt}
           wert={wartet ?? (ist != null ? Math.round(ist) : undefined)}
-          onChange={(v) => befehl(c, v)}
-          optionen={c.enumValues.map((v) => ({ v, l: wertText(c.set, v) }))}
+          onChange={(v) => befehl(heishaBefehl, v)}
+          optionen={heishaBefehl.enumValues.map((v) => ({ v, l: wertText(heishaBefehl.set, v) }))}
         />
       );
     }
 
-    const e = EINHEITEN[c.set] ?? "";
+    const einheit = EINHEITEN[heishaBefehl.set] ?? "";
     const gemeldet = wartet ?? ist;
-    const wert = werte[c.set] ?? gemeldet ?? Math.max(c.min ?? 0, Math.min(c.max ?? 0, 0));
-    const geaendert = werte[c.set] != null && werte[c.set] !== gemeldet;
+    const wert =
+      werte[heishaBefehl.set] ?? gemeldet ?? Math.max(heishaBefehl.min ?? 0, Math.min(heishaBefehl.max ?? 0, 0));
+    const geaendert = werte[heishaBefehl.set] != null && werte[heishaBefehl.set] !== gemeldet;
     return (
       <Zahlwahl
-        key={c.set}
-        label={name(c)}
-        einheit={e}
-        min={c.min ?? 0}
-        max={c.max ?? 100}
+        key={heishaBefehl.set}
+        label={name(heishaBefehl)}
+        einheit={einheit}
+        min={heishaBefehl.min ?? 0}
+        max={heishaBefehl.max ?? 100}
         wert={wert}
         disabled={gesperrt}
-        onChange={(v) => setWerte((w) => ({ ...w, [c.set]: v }))}
+        onChange={(v) => setWerte((w) => ({ ...w, [heishaBefehl.set]: v }))}
         neben={
           geaendert
             ? gemeldet != null
-              ? `bisher ${nf(gemeldet, 0)} ${e}`
+              ? `bisher ${zahlText(gemeldet, 0)} ${einheit}`
               : "noch nicht gesendet"
             : gemeldet == null
-              ? `${TEXTE[c.set] ? `${TEXTE[c.set]}, ` : ""}Stand unbekannt`
+              ? `${TEXTE[heishaBefehl.set] ? `${TEXTE[heishaBefehl.set]}, ` : ""}Stand unbekannt`
               : neben
         }
       >
         {geaendert && (
-          <button type="button" className="ui-btn haupt" disabled={gesperrt} onClick={() => befehl(c, wert)}>
+          <button type="button" className="ui-btn haupt" disabled={gesperrt} onClick={() => befehl(heishaBefehl, wert)}>
             Setzen
           </button>
         )}
@@ -159,11 +165,11 @@ export function WpSteuerungPage() {
     );
   };
 
-  const gruppe = (g: string) =>
+  const gruppe = (gruppenname: string) =>
     (stand?.commands ?? [])
       .filter(
         (c) =>
-          c.gruppe === g &&
+          c.gruppe === gruppenname &&
           c.kind !== "json" &&
           (!c.serie || c.serie === stand!.serie) &&
           (!c.nurZwei || stand!.zonen >= 2) &&
@@ -231,7 +237,7 @@ export function WpSteuerungPage() {
                       <div>
                         <b>Heizt auf {boost.zielTemp} °C</b>
                       </div>
-                      {boost.wwTemp != null && <div className="ui-neben">jetzt {nf(boost.wwTemp, 1)} °C</div>}
+                      {boost.wwTemp != null && <div className="ui-neben">jetzt {zahlText(boost.wwTemp, 1)} °C</div>}
                     </div>
                     <button
                       type="button"
@@ -290,14 +296,14 @@ export function WpSteuerungPage() {
               <form
                 className="ui-reihe"
                 style={{ margin: "8px 0" }}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const n = profilName.trim();
-                  if (n) {
+                onSubmit={(ereignis) => {
+                  ereignis.preventDefault();
+                  const bezeichnung = profilName.trim();
+                  if (bezeichnung) {
                     tue(
-                      () => sende("api/heishamon/profiles", { name: n }),
+                      () => sende("api/heishamon/profiles", { name: bezeichnung }),
                       (r) =>
-                        `„${n}“ gesichert: ${r.anzahl} Werte${r.mitKurve ? ", Heizkurve" : ""}${r.mitFahrplan ? ", Fahrplan" : ""}.`,
+                        `„${bezeichnung}“ gesichert: ${r.anzahl} Werte${r.mitKurve ? ", Heizkurve" : ""}${r.mitFahrplan ? ", Fahrplan" : ""}.`,
                     ).then((ok) => {
                       if (ok) {
                         setProfilName("");
@@ -320,11 +326,11 @@ export function WpSteuerungPage() {
                   Jetzigen Stand sichern
                 </button>
               </form>
-              {profile.map((p) => (
-                <div key={p.id} className="ui-wahlzeile">
+              {profile.map((profil) => (
+                <div key={profil.id} className="ui-wahlzeile">
                   <div className="ui-schritt-text">
-                    <div>{p.name}</div>
-                    <div className="ui-neben">{zeit(p.ts)}</div>
+                    <div>{profil.name}</div>
+                    <div className="ui-neben">{zeit(profil.ts)}</div>
                   </div>
                   <div className="ui-reihe">
                     <button
@@ -334,12 +340,12 @@ export function WpSteuerungPage() {
                       onClick={() => {
                         if (
                           confirm(
-                            `Profil „${p.name}“ wiederherstellen? Die Einstellungen werden an die Wärmepumpe gesendet, ein gesicherter Fahrplan ersetzt den jetzigen.`,
+                            `Profil „${profil.name}“ wiederherstellen? Die Einstellungen werden an die Wärmepumpe gesendet, ein gesicherter Fahrplan ersetzt den jetzigen.`,
                           )
                         ) {
                           tue(
-                            () => sende(`api/heishamon/profiles/${p.id}/restore`),
-                            () => `„${p.name}“ wird wiederhergestellt.`,
+                            () => sende(`api/heishamon/profiles/${profil.id}/restore`),
+                            () => `„${profil.name}“ wird wiederhergestellt.`,
                           );
                         }
                       }}
@@ -351,10 +357,10 @@ export function WpSteuerungPage() {
                       className="ui-btn gefahr"
                       disabled={busy}
                       onClick={() => {
-                        if (confirm(`Profil „${p.name}“ löschen?`)) {
+                        if (confirm(`Profil „${profil.name}“ löschen?`)) {
                           tue(
-                            () => sende(`api/heishamon/profiles/${p.id}`, undefined, "DELETE"),
-                            () => `„${p.name}“ gelöscht.`,
+                            () => sende(`api/heishamon/profiles/${profil.id}`, undefined, "DELETE"),
+                            () => `„${profil.name}“ gelöscht.`,
                           ).then(ladeProfile);
                         }
                       }}
@@ -440,7 +446,7 @@ export function WpSteuerungPage() {
         </>
       )}
       <Weblinks roles="heatpump" titel="Weboberfläche der Wärmepumpe" />
-      <Meldung m={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

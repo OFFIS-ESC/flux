@@ -56,20 +56,20 @@ export function ZeitraumWahl({
   onWahl: (id: string) => void;
   onChange: (l: Zeitraum[]) => void;
 }) {
-  const s = sortiert(liste);
+  const zeitraeume = sortiert(liste);
   const i = Math.max(
     0,
-    s.findIndex((z) => z.id === wahl),
+    zeitraeume.findIndex((z) => z.id === wahl),
   );
-  const z = s[i];
+  const zeitraum = zeitraeume[i];
   const heute = isoLokal();
   const [offen, setOffen] = useState(false);
-  if (!z) return null;
-  const ende = endeVon(liste, z);
-  const aktiv = giltAm(liste, heute)?.id === z.id;
+  if (!zeitraum) return null;
+  const ende = endeVon(liste, zeitraum);
+  const aktiv = giltAm(liste, heute)?.id === zeitraum.id;
   const neu = () => {
-    let ab = monatsanfang(z.gueltigAb > heute ? z.gueltigAb : heute);
-    while (s.some((x) => x.gueltigAb === ab)) ab = monatsanfang(ab);
+    let ab = monatsanfang(zeitraum.gueltigAb > heute ? zeitraum.gueltigAb : heute);
+    while (zeitraeume.some((x) => x.gueltigAb === ab)) ab = monatsanfang(ab);
     const id = `n${Date.now()}`;
     onChange([...liste, { id, gueltigAb: ab, werte: structuredClone(giltAm(liste, ab)!.werte) }]);
     onWahl(id);
@@ -77,27 +77,33 @@ export function ZeitraumWahl({
   };
 
   const weg = () => {
-    if (window.confirm(`Zeitraum ab ${datum(z.gueltigAb)} löschen? Der Zeitraum davor gilt dann weiter.`)) {
-      onChange(liste.filter((x) => x.id !== z.id));
-      onWahl((s[i - 1] ?? s[i + 1]).id);
+    if (window.confirm(`Zeitraum ab ${datum(zeitraum.gueltigAb)} löschen? Der Zeitraum davor gilt dann weiter.`)) {
+      onChange(liste.filter((x) => x.id !== zeitraum.id));
+      onWahl((zeitraeume[i - 1] ?? zeitraeume[i + 1]).id);
     }
   };
 
   return (
     <div className="kz-wahl">
       <div className="ui-reihe">
-        {s.length > 1 ? (
+        {zeitraeume.length > 1 ? (
           <Blaettern
-            text={z.gueltigAb ? `${datum(z.gueltigAb)} bis ${ende ? datum(ende) : "auf Weiteres"}` : "Datum fehlt"}
+            text={
+              zeitraum.gueltigAb
+                ? `${datum(zeitraum.gueltigAb)} bis ${ende ? datum(ende) : "auf Weiteres"}`
+                : "Datum fehlt"
+            }
             zurueckText="Früherer Zeitraum"
             vorText="Späterer Zeitraum"
-            zurueck={i > 0 ? () => onWahl(s[i - 1].id) : undefined}
-            vor={i < s.length - 1 ? () => onWahl(s[i + 1].id) : undefined}
+            zurueck={i > 0 ? () => onWahl(zeitraeume[i - 1].id) : undefined}
+            vor={i < zeitraeume.length - 1 ? () => onWahl(zeitraeume[i + 1].id) : undefined}
           />
         ) : (
-          <strong>seit {datum(z.gueltigAb)}</strong>
+          <strong>seit {datum(zeitraum.gueltigAb)}</strong>
         )}
-        <span className="ui-neben">{aktiv ? "gilt heute" : z.gueltigAb > heute ? "gilt künftig" : "abgelaufen"}</span>
+        <span className="ui-neben">
+          {aktiv ? "gilt heute" : zeitraum.gueltigAb > heute ? "gilt künftig" : "abgelaufen"}
+        </span>
         <button type="button" className="ui-btn" aria-expanded={offen} onClick={() => setOffen(!offen)}>
           {offen ? "Fertig" : "Zeitraum ändern"}
         </button>
@@ -107,14 +113,14 @@ export function ZeitraumWahl({
           <Formular eng>
             <DatumFeld
               label="Gültig ab"
-              wert={z.gueltigAb}
-              onChange={(gueltigAb) => onChange(liste.map((x) => (x.id === z.id ? { ...x, gueltigAb } : x)))}
+              wert={zeitraum.gueltigAb}
+              onChange={(gueltigAb) => onChange(liste.map((x) => (x.id === zeitraum.id ? { ...x, gueltigAb } : x)))}
             />
           </Formular>
           <button type="button" className="ui-btn" onClick={neu}>
             Neuer Zeitraum
           </button>
-          {s.length > 1 && (
+          {zeitraeume.length > 1 && (
             <button type="button" className="ui-btn gefahr" onClick={weg}>
               Löschen
             </button>

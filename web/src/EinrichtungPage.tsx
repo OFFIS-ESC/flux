@@ -7,7 +7,7 @@
 import { istSystem, SYSTEME, SYSTEMNAME, type SystemArt } from "./systeme/ausdruck";
 import { SystemLink } from "./systeme/gemeinsam";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { HausKurz } from "./AnlageHaus";
 import { EntitaetFeld, haNeuLaden, type Entitaet } from "./HaEntitaet";
 import { EnergieDashboard } from "./HaUebernahme";
@@ -172,7 +172,7 @@ function HaFinden({
   onSpeichern: (fields: SourceField[], zusatz: Zusatz) => void;
   children?: ReactNode;
 }) {
-  const [st, setSt] = useState<{ app: boolean; verbunden: boolean } | null>(null);
+  const [eingang, setEingang] = useState<{ app: boolean; verbunden: boolean } | null>(null);
   const [wahl, setWahl] = useState<Record<number, { id: string; e?: Entitaet }>>({});
   const [verbindet, setVerbindet] = useState(false);
   const [fehler, setFehler] = useState("");
@@ -180,7 +180,7 @@ function HaFinden({
     fetch("api/systeme")
       .then((r) => r.json())
       .then((j) =>
-        setSt({
+        setEingang({
           app: j.app === true && system === "homeassistant",
           verbunden: j.systeme?.find((x: any) => x.art === system)?.lesen.verbunden === true,
         }),
@@ -191,13 +191,13 @@ function HaFinden({
   const verbinde = async () => {
     setVerbindet(true);
     setFehler("");
-    const r = (await sende("api/homeassistant/eingang", { an: true })) as any;
+    const ergebnis = (await sende("api/homeassistant/eingang", { an: true })) as any;
     setVerbindet(false);
     haNeuLaden();
-    if (r.ok && r.verbunden) {
-      setSt({ app: true, verbunden: true });
+    if (ergebnis.ok && ergebnis.verbunden) {
+      setEingang({ app: true, verbunden: true });
     } else {
-      setFehler(r.fehler?.text ?? r.error ?? "Die Verbindung kam nicht zustande.");
+      setFehler(ergebnis.fehler?.text ?? ergebnis.error ?? "Die Verbindung kam nicht zustande.");
     }
   };
 
@@ -209,24 +209,24 @@ function HaFinden({
   };
 
   const speichern = () => {
-    const da = wuensche.flatMap((x, i) => (wahl[i]?.id.trim() ? [{ x, ...wahl[i] }] : []));
-    const haupt = da[0]?.e?.einheit;
+    const gewaehlte = wuensche.flatMap((x, i) => (wahl[i]?.id.trim() ? [{ x, ...wahl[i] }] : []));
+    const haupt = gewaehlte[0]?.e?.einheit;
     onSpeichern(
-      da.map(({ x, id, e }) => ({
-        metric: x.metric,
-        ...(x.zweck ? { zweck: x.zweck } : {}),
+      gewaehlte.map(({ x: wunsch, id, e: entitaet }) => ({
+        metric: wunsch.metric,
+        ...(wunsch.zweck ? { zweck: wunsch.zweck } : {}),
         jsonPath: id.trim(),
-        label: x.l,
-        unit: x.einheiten
-          ? e && x.einheiten.includes(e.einheit) && e.einheit !== "m³"
-            ? e.einheit
-            : (x.einheit ?? "")
-          : x.an
+        label: wunsch.l,
+        unit: wunsch.einheiten
+          ? entitaet && wunsch.einheiten.includes(entitaet.einheit) && entitaet.einheit !== "m³"
+            ? entitaet.einheit
+            : (wunsch.einheit ?? "")
+          : wunsch.an
             ? ""
-            : x.energie
+            : wunsch.energie
               ? "kWh"
-              : (x.einheit ?? "W"),
-        ...(x.an || /^(on|off)$/.test(e?.wert ?? "") ? { valueType: "bool" as const } : {}),
+              : (wunsch.einheit ?? "W"),
+        ...(wunsch.an || /^(on|off)$/.test(entitaet?.wert ?? "") ? { valueType: "bool" as const } : {}),
       })),
       {
         connection: system,
@@ -235,13 +235,13 @@ function HaFinden({
     );
   };
 
-  if (fehler && !st) return <Hinweisbox art="fehler">{fehler}</Hinweisbox>;
-  if (!st) return <div className="ui-leer">Wird geladen …</div>;
-  if (!st.verbunden) {
+  if (fehler && !eingang) return <Hinweisbox art="fehler">{fehler}</Hinweisbox>;
+  if (!eingang) return <div className="ui-leer">Wird geladen …</div>;
+  if (!eingang.verbunden) {
     return (
       <>
         {fehler && <Hinweisbox art="fehler">{fehler}</Hinweisbox>}
-        {st.app ? (
+        {eingang.app ? (
           <button type="button" className="ui-btn haupt ui-abstand" disabled={verbindet} onClick={verbinde}>
             {verbindet ? "Verbindet …" : "Mit Home Assistant verbinden"}
           </button>
@@ -258,15 +258,15 @@ function HaFinden({
   return (
     <div className="er-werte">
       <Formular>
-        {wuensche.map((x, i) => (
+        {wuensche.map((wunsch, i) => (
           <EntitaetFeld
             key={i}
             system={system}
             breit
-            label={x.l + (x.pflicht ? "" : " (falls vorhanden)")}
+            label={wunsch.l + (wunsch.pflicht ? "" : " (falls vorhanden)")}
             wert={wahl[i]?.id ?? ""}
-            hinweis={x.tipp ?? "Namen eintippen und auswählen"}
-            passt={passt(x)}
+            hinweis={wunsch.tipp ?? "Namen eintippen und auswählen"}
+            passt={passt(wunsch)}
             onChange={(id, e) => setWahl({ ...wahl, [i]: { id, e } })}
           />
         ))}
@@ -299,14 +299,14 @@ function GeraetFinden({
   onSpeichern: (url: string, fields: SourceField[], zusatz: Zusatz) => void;
   children?: ReactNode;
 }) {
-  const [g, setG] = useState(geraete[0].v);
+  const [geraeteart, setGeraeteart] = useState(geraete[0].v);
   const [adresse, setAdresse] = useState("");
   const [werte, setWerte] = useState<Wert[] | null>(null);
   const [wahl, setWahl] = useState<Record<string, string>>({});
   const [einheit, setEinheit] = useState<Record<string, string>>({});
   const [sucht, setSucht] = useState(false);
   const [fehler, setFehler] = useState("");
-  const ger = geraete.find((x) => x.v === g)!;
+  const ger = geraete.find((x) => x.v === geraeteart)!;
   const roh = adresse.trim();
   const url = !roh
     ? ""
@@ -321,28 +321,29 @@ function GeraetFinden({
     setFehler("");
   };
 
-  const pruefen = async (e: FormEvent) => {
-    e.preventDefault();
+  const pruefen = async (ereignis: FormEvent) => {
+    ereignis.preventDefault();
     if (!url) return;
     setSucht(true);
     neu();
-    const r = await sende("api/sources/werte", { url });
+    const ergebnis = await sende("api/sources/werte", { url });
     setSucht(false);
-    if (!r.ok) return setFehler([r.error ?? "Die Abfrage hat nicht geklappt.", r.tun].filter(Boolean).join(" "));
-    const l = r.werte as Wert[];
-    if (!l.length) return setFehler("Das Gerät antwortet, liefert aber keine Zahlen.");
-    const w: Record<string, string> = {};
-    const u: Record<string, string> = {};
+    if (!ergebnis.ok)
+      return setFehler([ergebnis.error ?? "Die Abfrage hat nicht geklappt.", ergebnis.tun].filter(Boolean).join(" "));
+    const werteliste = ergebnis.werte as Wert[];
+    if (!werteliste.length) return setFehler("Das Gerät antwortet, liefert aber keine Zahlen.");
+    const werte: Record<string, string> = {};
+    const einheiten: Record<string, string> = {};
     for (const x of wuensche) {
-      const vergeben = Object.values(w);
-      const t = x.muster.map((m) => l.find((v) => m.test(v.pfad) && !vergeben.includes(v.pfad))).find(Boolean);
-      w[x.metric] = t?.pfad ?? "";
-      u[x.metric] = t && inWh(t.pfad) ? "Wh" : "kWh";
+      const vergeben = Object.values(werte);
+      const t = x.muster.map((m) => werteliste.find((v) => m.test(v.pfad) && !vergeben.includes(v.pfad))).find(Boolean);
+      werte[x.metric] = t?.pfad ?? "";
+      einheiten[x.metric] = t && inWh(t.pfad) ? "Wh" : "kWh";
     }
 
-    setWerte(l);
-    setWahl(w);
-    setEinheit(u);
+    setWerte(werteliste);
+    setWahl(werte);
+    setEinheit(einheiten);
   };
 
   const faktor = (x: Wunsch) => (x.energie && einheit[x.metric] === "Wh" ? 0.001 : 1);
@@ -370,10 +371,10 @@ function GeraetFinden({
           <WahlFeld
             breit
             label="Gerät"
-            wert={g}
+            wert={geraeteart}
             optionen={geraete.map((x) => [x.v, x.l])}
             onChange={(v) => {
-              setG(v);
+              setGeraeteart(v);
               neu();
             }}
           />
@@ -398,11 +399,11 @@ function GeraetFinden({
           <WahlFeld
             breit
             label="Gerät"
-            wert={g}
+            wert={geraeteart}
             optionen={geraete.map((x) => [x.v, x.l])}
             hinweis={ger.hinweis && ger.pfad ? ger.hinweis : undefined}
             onChange={(v) => {
-              setG(v);
+              setGeraeteart(v);
               neu();
             }}
           />
@@ -426,21 +427,21 @@ function GeraetFinden({
         <div className="er-werte">
           <h4 className="ui-zwischentitel">Das Gerät antwortet. Stimmen diese Werte?</h4>
           <Formular>
-            {wuensche.map((x) => {
-              const v = werte.find((w) => w.pfad === wahl[x.metric]);
+            {wuensche.map((wunsch) => {
+              const wert = werte.find((w) => w.pfad === wahl[wunsch.metric]);
               return (
                 <Feld
-                  key={x.metric}
+                  key={wunsch.metric}
                   breit
-                  label={x.l + (x.pflicht ? "" : " (falls vorhanden)")}
+                  label={wunsch.l + (wunsch.pflicht ? "" : " (falls vorhanden)")}
                   hinweis={
-                    v ? (
+                    wert ? (
                       <>
-                        {x.energie
-                          ? `Zählerstand ${nf(v.wert * faktor(x), 1)} kWh`
-                          : x.einheit
-                            ? `Stand ${nf(v.wert, 1)} ${x.einheit}`
-                            : `gerade ${nf(v.wert, 0)} W`}
+                        {wunsch.energie
+                          ? `Zählerstand ${zahlText(wert.wert * faktor(wunsch), 1)} kWh`
+                          : wunsch.einheit
+                            ? `Stand ${zahlText(wert.wert, 1)} ${wunsch.einheit}`
+                            : `gerade ${zahlText(wert.wert, 0)} W`}
                       </>
                     ) : (
                       "bitte auswählen"
@@ -449,26 +450,26 @@ function GeraetFinden({
                 >
                   <select
                     className="ui-eingabe"
-                    value={wahl[x.metric]}
+                    value={wahl[wunsch.metric]}
                     onChange={(e) => {
                       const p = e.target.value;
-                      setWahl({ ...wahl, [x.metric]: p });
-                      if (x.energie) setEinheit({ ...einheit, [x.metric]: inWh(p) ? "Wh" : "kWh" });
+                      setWahl({ ...wahl, [wunsch.metric]: p });
+                      if (wunsch.energie) setEinheit({ ...einheit, [wunsch.metric]: inWh(p) ? "Wh" : "kWh" });
                     }}
                   >
                     <option value="">nicht vorhanden</option>
                     {werte.map((w) => (
                       <option key={w.pfad} value={w.pfad}>
-                        {w.pfad}: {nf(w.wert, 1)}
+                        {w.pfad}: {zahlText(w.wert, 1)}
                       </option>
                     ))}
                   </select>
-                  {x.energie && v && !inWh(v.pfad) && (
+                  {wunsch.energie && wert && !inWh(wert.pfad) && (
                     <select
                       className="ui-eingabe er-einheit"
-                      aria-label={`Einheit von ${x.l}`}
-                      value={einheit[x.metric]}
-                      onChange={(e) => setEinheit({ ...einheit, [x.metric]: e.target.value })}
+                      aria-label={`Einheit von ${wunsch.l}`}
+                      value={einheit[wunsch.metric]}
+                      onChange={(e) => setEinheit({ ...einheit, [wunsch.metric]: e.target.value })}
                     >
                       <option value="kWh">in kWh</option>
                       <option value="Wh">in Wh</option>
@@ -507,7 +508,7 @@ const HIMMEL: Array<[number, string]> = [
 export function EinrichtungPage({ navigate }: { navigate: (r: string) => void }) {
   const [start] = useState(nimmAnsicht);
   const [schritt, setSchritt] = useState(() => (start ? HEIZUNG : 0));
-  const [m, setM] = useState<Rueckmeldung | null>(null);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
   const [busy, setBusy] = useState(false);
   const [quellen, setQuellen] = useState<Quelle[] | null>(null);
   const [schutz, setSchutz] = useState(false);
@@ -525,10 +526,10 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
     return x;
   };
 
-  const zu = useCallback(() => setM(null), []);
+  const zu = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     try {
-      const [q, a] = await Promise.all(
+      const [quellenDaten, anmeldung] = await Promise.all(
         ["api/sources", "api/auth/status"].map((u) =>
           fetch(u).then((r) => {
             if (!r.ok) throw 0;
@@ -537,9 +538,9 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
         ),
       );
 
-      if (!Array.isArray(q)) throw 0;
-      setQuellen(q);
-      setSchutz(a.aktiv === true && !a.start);
+      if (!Array.isArray(quellenDaten)) throw 0;
+      setQuellen(quellenDaten);
+      setSchutz(anmeldung.aktiv === true && !anmeldung.start);
       setFehler(false);
     } catch {
       setFehler(true);
@@ -555,24 +556,26 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
   };
 
   // Immer an den aktuellen Stand anhängen, nie eine alte Liste zurückschreiben.
-  const ergaenze = async (s: Quelle): Promise<boolean> => {
+  const ergaenze = async (quelle: Quelle): Promise<boolean> => {
     setBusy(true);
-    let r: any;
+    let ergebnis: any;
     try {
       const a = await fetch("api/sources");
       const l = await a.json();
       if (!a.ok || !Array.isArray(l)) throw 0;
-      r = await sende("api/sources", { sources: [...l, s] });
+      ergebnis = await sende("api/sources", { sources: [...l, quelle] });
     } catch {
-      r = { ok: false, error: "FLUX ist nicht erreichbar." };
+      ergebnis = { ok: false, error: "FLUX ist nicht erreichbar." };
     }
 
     setBusy(false);
-    setM(
-      r.ok ? { ok: true, text: `„${s.label}“ ist angelegt.` } : { ok: false, text: `Nicht gespeichert: ${r.error}` },
+    setMeldung(
+      ergebnis.ok
+        ? { ok: true, text: `„${quelle.label}“ ist angelegt.` }
+        : { ok: false, text: `Nicht gespeichert: ${ergebnis.error}` },
     );
     await lade();
-    return !!r.ok;
+    return !!ergebnis.ok;
   };
 
   const quelle = (p: Partial<Quelle> & { role: string; label: string }): Quelle => ({
@@ -615,8 +618,8 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
     >
       <div className="er">
         <ol className="er-schritte" aria-label="Schritte">
-          {SCHRITTE.map((s, i) => (
-            <li key={s} className={i === schritt ? "jetzt" : i < schritt ? "war" : ""}>
+          {SCHRITTE.map((schrittname, i) => (
+            <li key={schrittname} className={i === schritt ? "jetzt" : i < schritt ? "war" : ""}>
               <button
                 type="button"
                 aria-current={i === schritt ? "step" : undefined}
@@ -624,7 +627,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
                 onClick={() => geh(i)}
               >
                 <b>{i + 1}</b>
-                <span>{s}</span>
+                <span>{schrittname}</span>
               </button>
             </li>
           ))}
@@ -645,7 +648,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
           )
         ) : (
           <>
-            {schritt === 0 && <Passwort gesetzt={schutz} melde={setM} fertig={lade} />}
+            {schritt === 0 && <Passwort gesetzt={schutz} melde={setMeldung} fertig={lade} />}
             {schritt === HAUS &&
               (anlage.fehler ? (
                 <Hinweisbox art="fehler">
@@ -664,18 +667,18 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
                     Adresssuche und Karte kommen von OpenStreetMap, die Prognosen später von forecast.solar und Bright
                     Sky.
                   </p>
-                  <HausKurz s={anlage} a={anlage.a} melde={setM} />
+                  <HausKurz stand={anlage} anlage={anlage.a} melde={setMeldung} />
                 </>
               ))}
-            {schritt === ZAEHLER_S && <EnergieDashboard melde={setM} fertig={lade} imAssistent />}
+            {schritt === ZAEHLER_S && <EnergieDashboard melde={setMeldung} fertig={lade} imAssistent />}
             {schritt === ZAEHLER_S && (
-              <Zaehler da={vorhanden(["grid", "gridEmu"])} busy={busy} anlegen={(p) => ergaenze(quelle(p))} />
+              <Zaehler quellen={vorhanden(["grid", "gridEmu"])} busy={busy} anlegen={(p) => ergaenze(quelle(p))} />
             )}
             {schritt === PV_S && (
-              <Pv
-                da={vorhanden(["pv"])}
+              <PvEinrichten
+                quellen={vorhanden(["pv"])}
                 busy={busy}
-                melde={setM}
+                melde={setMeldung}
                 anlegen={async (p) => {
                   const s = quelle(p);
                   return (await ergaenze(s)) ? s.id : null;
@@ -684,9 +687,9 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
             )}
             {schritt === HEIZUNG && (!teile.length || teile.some((t) => ANBINDBAR.includes(t.art))) && (
               <Heizung
-                da={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))}
+                quellen={quellen.filter((q) => q.enabled && (q.role === "brennstoff" || q.deviceType === "heatpump"))}
                 busy={busy}
-                melde={setM}
+                melde={setMeldung}
                 anlegen={async (p) => {
                   const s = quelle(p);
                   return (await ergaenze(s)) ? s.id : null;
@@ -694,7 +697,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
               />
             )}
             {schritt === HEIZUNG && <Ansicht auf={start} stand={quellen.length} />}
-            {schritt === TARIF && <Tarif melde={setM} />}
+            {schritt === TARIF && <Tarif melde={setMeldung} />}
             {schritt >= SCHRITTE.length && (
               <Karte titel="Fertig">
                 {vorhanden(["grid", "gridEmu"]).length ? (
@@ -747,7 +750,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
           </>
         )}
       </div>
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }
@@ -810,28 +813,28 @@ function Passwort({
     );
   }
 
-  const speichern = async (e: FormEvent) => {
-    e.preventDefault();
+  const speichern = async (ereignis: FormEvent) => {
+    ereignis.preventDefault();
     setBusy(true);
-    const r = await sende("api/auth/passwort", { neu });
+    const ergebnis = await sende("api/auth/passwort", { neu });
     setBusy(false);
     melde(
-      r.ok
+      ergebnis.ok
         ? { ok: true, text: "Das Passwort ist festgelegt." }
-        : { ok: false, text: r.error ?? "Das hat nicht geklappt." },
+        : { ok: false, text: ergebnis.error ?? "Das hat nicht geklappt." },
     );
 
-    if (r.ok) fertig();
+    if (ergebnis.ok) fertig();
   };
 
-  const feld = (label: string, w: string, s: (v: string) => void) => (
+  const feld = (label: string, wert: string, setze: (v: string) => void) => (
     <Feld label={label}>
       <input
         className="ui-eingabe"
         type="password"
         autoComplete="new-password"
-        value={w}
-        onChange={(e) => s(e.target.value)}
+        value={wert}
+        onChange={(e) => setze(e.target.value)}
       />
     </Feld>
   );
@@ -873,9 +876,9 @@ const Vorhanden = ({ da, was }: { da: Quelle[]; was: string }) => (
 
 type Anlegen = (p: Partial<Quelle> & { role: string; label: string }) => Promise<unknown>;
 
-function Zaehler({ da, busy, anlegen }: { da: Quelle[]; busy: boolean; anlegen: Anlegen }) {
+function Zaehler({ quellen, busy, anlegen }: { quellen: Quelle[]; busy: boolean; anlegen: Anlegen }) {
   const [jahr, setJahr] = useState<number | "">(3500);
-  if (da.length) return <Vorhanden da={da} was="Stromzähler" />;
+  if (quellen.length) return <Vorhanden da={quellen} was="Stromzähler" />;
   return (
     <>
       <Karte
@@ -925,13 +928,13 @@ function Zaehler({ da, busy, anlegen }: { da: Quelle[]; busy: boolean; anlegen: 
   );
 }
 
-function Pv({
-  da,
+function PvEinrichten({
+  quellen,
   busy,
   melde,
   anlegen,
 }: {
-  da: Quelle[];
+  quellen: Quelle[];
   busy: boolean;
   melde: (m: Rueckmeldung) => void;
   anlegen: (p: Partial<Quelle> & { role: string; label: string }) => Promise<string | null>;
@@ -939,10 +942,10 @@ function Pv({
   const [kwp, setKwp] = useState<number | "">("");
   const [azimut, setAzimut] = useState(0);
   const [neigung, setNeigung] = useState<number | "">(35);
-  if (da.length) {
+  if (quellen.length) {
     return (
       <>
-        <Vorhanden da={da} was="PV-Anlage" />
+        <Vorhanden da={quellen} was="PV-Anlage" />
         <p className="ui-neben">
           Größe und Ausrichtung für die Prognose stehen unter <a href="#/anlage">Gebäude & Anlagen</a>.
         </p>
@@ -957,7 +960,7 @@ function Pv({
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null);
 
-    const r = Array.isArray(alle)
+    const ergebnis = Array.isArray(alle)
       ? await sende("api/pvanlagen", {
           anlagen: [
             ...alle,
@@ -980,7 +983,7 @@ function Pv({
         })
       : { ok: false };
 
-    if (!r.ok) {
+    if (!ergebnis.ok) {
       melde({
         ok: false,
         text: "Die Anlage ist angelegt, die Angaben für die Prognose aber nicht. Trage sie unter Gebäude & Anlagen nach.",
@@ -1045,12 +1048,12 @@ const KAMERA: Geraet = { v: "aiedge", l: "Zählerkamera (AI-on-the-Edge)", pfad:
 type HzAnlegen = (p: Partial<Quelle> & { role: string; label: string }) => Promise<string | null>;
 
 function Heizung({
-  da,
+  quellen,
   busy,
   melde,
   anlegen,
 }: {
-  da: Quelle[];
+  quellen: Quelle[];
   busy: boolean;
   melde: (m: Rueckmeldung) => void;
   anlegen: HzAnlegen;
@@ -1063,10 +1066,10 @@ function Heizung({
     setWeitere(false);
   };
 
-  if (da.length && !weitere) {
+  if (quellen.length && !weitere) {
     return (
       <>
-        <Vorhanden da={da} was="Heizung" />
+        <Vorhanden da={quellen} was="Heizung" />
         <button type="button" className="ui-btn" onClick={() => setWeitere(true)}>
           Weitere Heizung hinzufügen
         </button>
@@ -1155,8 +1158,8 @@ function WpHeizung({ busy, anlegen, fertig }: { busy: boolean; anlegen: HzAnlege
     : "";
 
   const basis = { role: "consumer", label: "Wärmepumpe", deviceType: "heatpump" };
-  const pruefen = async (e: FormEvent) => {
-    e.preventDefault();
+  const pruefen = async (ereignis: FormEvent) => {
+    ereignis.preventDefault();
     if (!url) return;
     setSucht(true);
     setTest(null);
@@ -1240,7 +1243,7 @@ function WpHeizung({ busy, anlegen, fertig }: { busy: boolean; anlegen: HzAnlege
           {test?.ok && !leer && (
             <div className="er-werte">
               <h4 className="ui-zwischentitel">Die Wärmepumpe antwortet. Stimmen diese Werte?</h4>
-              <Werteliste zeilen={grad.map((x) => [x.label, `${nf(x.value as number, 1)} °C`])} />
+              <Werteliste zeilen={grad.map((x) => [x.label, `${zahlText(x.value as number, 1)} °C`])} />
               <button
                 type="button"
                 className="ui-btn haupt ui-abstand"
@@ -1282,9 +1285,9 @@ function BrennstoffHeizung({
   anlegen: HzAnlegen;
   fertig: () => void;
 }) {
-  const a = bsArt({ bsArt: art });
+  const brennstoffart = bsArt({ bsArt: art });
   const [brSystem, setBrSystem] = useState<SystemArt>("homeassistant");
-  const [weg, setWeg] = useState<"zaehler" | "hand" | "leistung">(a.vertrag ? "zaehler" : "hand");
+  const [weg, setWeg] = useState<"zaehler" | "hand" | "leistung">(brennstoffart.vertrag ? "zaehler" : "hand");
   const [nenn, setNenn] = useState<number | "">("");
   const [stand, setStand] = useState<number | "">("");
   const [preis, setPreis] = useState<number | "">("");
@@ -1295,7 +1298,7 @@ function BrennstoffHeizung({
       zweck: "haupt",
       l: "Zählerstand",
       pflicht: true,
-      ...(a.e === "kWh" ? { energie: true } : { einheit: a.e }),
+      ...(brennstoffart.e === "kWh" ? { energie: true } : { einheit: brennstoffart.e }),
       muster: [/^main\.value$/, /total|value|stand|zaehler|gas|counter/i],
     },
   ];
@@ -1332,8 +1335,8 @@ function BrennstoffHeizung({
       zweck: "haupt",
       l: "Zählerstand",
       pflicht: true,
-      einheit: a.e,
-      einheiten: art === "gas" ? ["m³", "kWh"] : a.e === "l" ? ["m³"] : [a.e],
+      einheit: brennstoffart.e,
+      einheiten: art === "gas" ? ["m³", "kWh"] : brennstoffart.e === "l" ? ["m³"] : [brennstoffart.e],
       muster: [],
       tipp: "am besten ein Zähler, der nicht jeden Tag neu beginnt",
     },
@@ -1371,31 +1374,31 @@ function BrennstoffHeizung({
 
     if (!id) return;
     let ok = true;
-    if (weg === "hand" && a.vertrag && stand !== "") {
+    if (weg === "hand" && brennstoffart.vertrag && stand !== "") {
       ok = (await sende("api/brennstoff/ablesung", { source: id, tag: isoLokal(), stand })).ok;
     }
 
-    if (a.vertrag && (preis !== "" || grund !== "")) {
+    if (brennstoffart.vertrag && (preis !== "" || grund !== "")) {
       try {
-        const l = await fetch(`api/perioden/${art}`).then((r) => {
+        const perioden = await fetch(`api/perioden/${art}`).then((r) => {
           if (!r.ok) throw 0;
           return r.json();
         });
-        const z = giltAm(l, isoLokal())!;
+        const zeitraum = giltAm(perioden, isoLokal())!;
         ok =
           (
             await sende(`api/perioden/${art}`, {
-              perioden: l.map((x: any) =>
-                x.gueltigAb === z.gueltigAb
+              perioden: perioden.map((periode: any) =>
+                periode.gueltigAb === zeitraum.gueltigAb
                   ? {
-                      ...x,
+                      ...periode,
                       werte: {
-                        ...x.werte,
+                        ...periode.werte,
                         ...(preis !== "" ? { arbeitspreisCt: preis } : {}),
                         ...(grund !== "" ? { grundpreisMonat: grund } : {}),
                       },
                     }
-                  : x,
+                  : periode,
               ),
             })
           ).ok && ok;
@@ -1414,7 +1417,7 @@ function BrennstoffHeizung({
     fertig();
   };
 
-  const preise = a.vertrag ? (
+  const preise = brennstoffart.vertrag ? (
     <>
       <h4 className="ui-zwischentitel">Was kostet {name}?</h4>
       <Formular>
@@ -1441,7 +1444,7 @@ function BrennstoffHeizung({
       titel={name}
       info={
         <p>
-          {a.vertrag
+          {brennstoffart.vertrag
             ? "Brennwert, Zustandszahl, Boni und weitere Zeiträume stehen später unter Wärme, Brennstofftarif."
             : "Füllstandsensoren im Tank oder Lager legst du unter Quellen an."}
         </p>
@@ -1503,11 +1506,11 @@ function BrennstoffHeizung({
         </>
       ) : (
         <>
-          {a.vertrag && (
+          {brennstoffart.vertrag && (
             <Formular>
               <ZahlFeld
                 label="Zählerstand heute"
-                einheit={a.e}
+                einheit={brennstoffart.e}
                 min={0}
                 wert={stand}
                 onChange={setStand}
@@ -1542,7 +1545,7 @@ interface TarifWerte {
 }
 
 function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
-  const [w, setW] = useState<TarifWerte | null>(null);
+  const [tarifWerte, setTarifWerte] = useState<TarifWerte | null>(null);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState(false);
   const hole = () =>
@@ -1563,27 +1566,27 @@ function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
   const rund = (x: number) => Math.round(x * 1e6) / 1e6;
   useEffect(() => {
     Promise.all([hole(), fetch("api/state").then((r) => r.json())])
-      .then(([[s, m1, m3], st]) => {
+      .then(([[stromtarif, modul1, modul3], zustand]) => {
         const heute = isoLokal();
-        const a = giltAm(s as any, heute)!.werte;
-        const b = giltAm(m1 as any, heute)!.werte;
-        const c = giltAm(m3 as any, heute)!.werte;
-        setW({
-          mode: a.tarifMode as "fix" | "dyn",
-          preis: rund((a.strompreis as number) * 100),
-          aufschlag: a.beschaffung as number,
-          netz: c.netzentgeltStandard as number,
-          grund: a.grundgebuehrMonat as number,
-          verguetung: rund(st.settings.einspeiseverguetung * 100),
-          eeg: st.settings.eegRegelung,
-          p14a: b.paragraf14aModul1Aktiv ? (c.paragraf14aAktiv ? "m13" : "m1") : "nein",
+        const tarifwerte = giltAm(stromtarif as any, heute)!.werte;
+        const modul1Werte = giltAm(modul1 as any, heute)!.werte;
+        const modul3Werte = giltAm(modul3 as any, heute)!.werte;
+        setTarifWerte({
+          mode: tarifwerte.tarifMode as "fix" | "dyn",
+          preis: rund((tarifwerte.strompreis as number) * 100),
+          aufschlag: tarifwerte.beschaffung as number,
+          netz: modul3Werte.netzentgeltStandard as number,
+          grund: tarifwerte.grundgebuehrMonat as number,
+          verguetung: rund(zustand.settings.einspeiseverguetung * 100),
+          eeg: zustand.settings.eegRegelung,
+          p14a: modul1Werte.paragraf14aModul1Aktiv ? (modul3Werte.paragraf14aAktiv ? "m13" : "m1") : "nein",
         });
       })
       .catch(() => setFehler(true));
   }, []);
 
   if (fehler) return <Hinweisbox art="fehler">Die Tarifdaten konnten nicht geladen werden.</Hinweisbox>;
-  if (!w) {
+  if (!tarifWerte) {
     return (
       <Karte>
         <div className="ui-leer">Wird geladen …</div>
@@ -1591,44 +1594,50 @@ function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
     );
   }
 
-  const set = (p: Partial<TarifWerte>) => setW({ ...w, ...p });
-  const n = (x: number | "") => (x === "" ? 0 : x);
+  const set = (p: Partial<TarifWerte>) => setTarifWerte({ ...tarifWerte, ...p });
+  const zahlOderNull = (x: number | "") => (x === "" ? 0 : x);
   const speichern = async () => {
     setBusy(true);
     let ok = true;
     try {
-      const [s, m1, m3] = await hole();
+      const [stromtarif, modul1, modul3] = await hole();
       const heute = isoLokal();
       const aendere = (l: Array<{ gueltigAb: string; werte: any }>, p: object) => {
         const a = giltAm(l as any, heute)!;
         return l.map((z) => (z.gueltigAb === a.gueltigAb ? { ...z, werte: { ...z.werte, ...p } } : z));
       };
 
-      for (const [b, l] of [
+      for (const [blockname, perioden] of [
         [
           "stromtarif",
-          aendere(s, {
-            tarifMode: w.mode,
-            grundgebuehrMonat: n(w.grund),
-            ...(w.mode === "fix" ? { strompreis: rund(n(w.preis) / 100) } : { beschaffung: n(w.aufschlag) }),
+          aendere(stromtarif, {
+            tarifMode: tarifWerte.mode,
+            grundgebuehrMonat: zahlOderNull(tarifWerte.grund),
+            ...(tarifWerte.mode === "fix"
+              ? { strompreis: rund(zahlOderNull(tarifWerte.preis) / 100) }
+              : { beschaffung: zahlOderNull(tarifWerte.aufschlag) }),
           }),
         ],
-        ["modul1", aendere(m1, { paragraf14aModul1Aktiv: w.p14a !== "nein" })],
+        ["modul1", aendere(modul1, { paragraf14aModul1Aktiv: tarifWerte.p14a !== "nein" })],
         [
           "modul3",
-          aendere(m3, {
-            paragraf14aAktiv: w.p14a === "m13",
-            ...(w.mode === "dyn" ? { netzentgeltStandard: n(w.netz) } : {}),
+          aendere(modul3, {
+            paragraf14aAktiv: tarifWerte.p14a === "m13",
+            ...(tarifWerte.mode === "dyn" ? { netzentgeltStandard: zahlOderNull(tarifWerte.netz) } : {}),
           }),
         ],
       ] as const) {
-        ok = ok && (await sende(`api/perioden/${b}`, { perioden: l })).ok;
+        ok = ok && (await sende(`api/perioden/${blockname}`, { perioden: perioden })).ok;
       }
 
       ok =
         ok &&
-        (await sende("api/energySettings", { einspeiseverguetung: rund(n(w.verguetung) / 100), eegRegelung: w.eeg }))
-          .ok;
+        (
+          await sende("api/energySettings", {
+            einspeiseverguetung: rund(zahlOderNull(tarifWerte.verguetung) / 100),
+            eegRegelung: tarifWerte.eeg,
+          })
+        ).ok;
     } catch {
       ok = false;
     }
@@ -1649,17 +1658,17 @@ function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
           { v: "fix", l: "Fester Preis" },
           { v: "dyn", l: "Börsenpreis" },
         ]}
-        wert={w.mode}
+        wert={tarifWerte.mode}
         onChange={(mode) => set({ mode })}
       />
       <div className="ui-abstand">
         <Formular>
-          {w.mode === "fix" ? (
+          {tarifWerte.mode === "fix" ? (
             <ZahlFeld
               label="Arbeitspreis"
               einheit="ct/kWh"
               min={0}
-              wert={w.preis}
+              wert={tarifWerte.preis}
               onChange={(preis) => set({ preis })}
               hinweis="brutto, mit allen Abgaben"
             />
@@ -1669,7 +1678,7 @@ function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
                 label="Aufschlag des Anbieters"
                 einheit="ct/kWh"
                 min={0}
-                wert={w.aufschlag}
+                wert={tarifWerte.aufschlag}
                 onChange={(aufschlag) => set({ aufschlag })}
                 hinweis="netto, zusätzlich zum Börsenpreis"
               />
@@ -1677,7 +1686,7 @@ function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
                 label="Netzentgelt"
                 einheit="ct/kWh"
                 min={0}
-                wert={w.netz}
+                wert={tarifWerte.netz}
                 onChange={(netz) => set({ netz })}
                 hinweis="netto, aus dem Preisblatt des Netzbetreibers"
               />
@@ -1687,20 +1696,20 @@ function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
             label="Grundgebühr"
             einheit="€ im Monat"
             min={0}
-            wert={w.grund}
+            wert={tarifWerte.grund}
             onChange={(grund) => set({ grund })}
           />
           <ZahlFeld
             label="Einspeisevergütung"
             einheit="ct/kWh"
             min={0}
-            wert={w.verguetung}
+            wert={tarifWerte.verguetung}
             onChange={(verguetung) => set({ verguetung })}
             hinweis="ohne PV-Anlage unwichtig"
           />
           <WahlFeld
             label="PV-Anlage in Betrieb seit"
-            wert={w.eeg}
+            wert={tarifWerte.eeg}
             optionen={[
               ["vor2502", "vor dem 25.2.2025"],
               ["ab2502", "ab dem 25.2.2025"],
@@ -1709,7 +1718,7 @@ function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
           />
           <WahlFeld
             label="Netzentgelt nach § 14a EnWG"
-            wert={w.p14a}
+            wert={tarifWerte.p14a}
             optionen={[
               ["nein", "keine Ermäßigung"],
               ["m1", "Modul 1, fester Betrag"],

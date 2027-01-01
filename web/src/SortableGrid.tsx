@@ -186,13 +186,13 @@ export function SortableGrid({
   // Falls neue Items hinzugekommen sind, die noch nicht in ids stehen:
   for (const it of items) if (!geordnet.includes(it.id)) geordnet.push(it.id);
 
-  const onDragStart = (id: string) => (e: React.DragEvent) => {
+  const onDragStart = (id: string) => (ereignis: React.DragEvent) => {
     if (!aktiv) return;
     dragId.current = id;
-    e.dataTransfer.effectAllowed = "move";
+    ereignis.dataTransfer.effectAllowed = "move";
     // Firefox verlangt gesetzte Daten, damit das Ziehen startet.
     try {
-      e.dataTransfer.setData("text/plain", id);
+      ereignis.dataTransfer.setData("text/plain", id);
     } catch {
       /* ignore */
     }
@@ -205,9 +205,9 @@ export function SortableGrid({
     if (id !== overId) setOverId(id);
   };
 
-  const onDrop = (targetId: string) => (e: React.DragEvent) => {
+  const onDrop = (targetId: string) => (ereignis: React.DragEvent) => {
     if (!aktiv) return;
-    e.preventDefault();
+    ereignis.preventDefault();
     const src = dragId.current;
     dragId.current = null;
     setOverId(null);

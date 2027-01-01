@@ -44,11 +44,11 @@ export interface EvccState {
 function httpGetJson(url: string, timeoutMs = 8000): Promise<any> {
   return new Promise((resolve, reject) => {
     const req = http.get(url, { timeout: timeoutMs }, (res) => {
-      let b = "";
-      res.on("data", (c) => (b += c));
+      let text = "";
+      res.on("data", (c) => (text += c));
       res.on("end", () => {
         try {
-          resolve(JSON.parse(b));
+          resolve(JSON.parse(text));
         } catch {
           reject(new Error("Ungültige evcc-Antwort"));
         }
@@ -65,17 +65,23 @@ function httpGetJson(url: string, timeoutMs = 8000): Promise<any> {
 
 function httpPost(url: string, timeoutMs = 8000): Promise<void> {
   return new Promise((resolve, reject) => {
-    const u = new URL(url);
+    const adresse = new URL(url);
     const req = http.request(
-      { hostname: u.hostname, port: u.port, path: u.pathname + u.search, method: "POST", timeout: timeoutMs },
+      {
+        hostname: adresse.hostname,
+        port: adresse.port,
+        path: adresse.pathname + adresse.search,
+        method: "POST",
+        timeout: timeoutMs,
+      },
       (res) => {
-        let b = "";
-        res.on("data", (c) => (b += c));
+        let text = "";
+        res.on("data", (c) => (text += c));
         res.on("end", () => {
           if ((res.statusCode ?? 500) < 400) {
             resolve();
           } else {
-            reject(new Error(`HTTP ${res.statusCode}: ${b.slice(0, 120)}`));
+            reject(new Error(`HTTP ${res.statusCode}: ${text.slice(0, 120)}`));
           }
         });
       },
@@ -106,11 +112,11 @@ function num(v: any): number | undefined {
 // Live-Zustand des konfigurierten Ladepunkts abrufen.
 export async function readEvccState(cfg: EvccConfig): Promise<EvccState> {
   try {
-    const j = await httpGetJson(`${baseUrl(cfg)}/api/state`);
+    const daten = await httpGetJson(`${baseUrl(cfg)}/api/state`);
     const lpIdx = (cfg.loadpoint ?? 1) - 1; // API-Array ist 0-basiert
-    const lps = j?.loadpoints ?? j?.result?.loadpoints ?? [];
-    const lp = Array.isArray(lps) ? lps[lpIdx] : undefined;
-    if (!lp) return { ok: false, error: "Ladepunkt nicht gefunden" };
+    const lps = daten?.loadpoints ?? daten?.result?.loadpoints ?? [];
+    const ladepunkt = Array.isArray(lps) ? lps[lpIdx] : undefined;
+    if (!ladepunkt) return { ok: false, error: "Ladepunkt nicht gefunden" };
     // chargeDuration/chargeRemainingDuration sind in Nanosekunden.
     const nsToS = (v: any) => {
       const n = num(v);
@@ -119,42 +125,42 @@ export async function readEvccState(cfg: EvccConfig): Promise<EvccState> {
 
     return {
       ok: true,
-      title: lp.title,
-      mode: lp.mode,
-      connected: !!lp.connected,
-      charging: !!lp.charging,
-      chargePower: num(lp.chargePower),
-      chargedEnergy: num(lp.chargedEnergy),
-      sessionEnergy: num(lp.sessionEnergy),
-      vehicleSoc: num(lp.vehicleSoc),
-      vehicleRange: num(lp.vehicleRange),
-      vehicleTitle: lp.vehicleTitle || lp.vehicleName,
+      title: ladepunkt.title,
+      mode: ladepunkt.mode,
+      connected: !!ladepunkt.connected,
+      charging: !!ladepunkt.charging,
+      chargePower: num(ladepunkt.chargePower),
+      chargedEnergy: num(ladepunkt.chargedEnergy),
+      sessionEnergy: num(ladepunkt.sessionEnergy),
+      vehicleSoc: num(ladepunkt.vehicleSoc),
+      vehicleRange: num(ladepunkt.vehicleRange),
+      vehicleTitle: ladepunkt.vehicleTitle || ladepunkt.vehicleName,
       limitSoc: (() => {
         // effectiveLimitSoc ist das tatsächlich wirksame Limit (z. B. vom Fahrzeug).
         // limitSoc kann 0 sein ("kein Ladepunkt-Limit"), obwohl effektiv 85 gilt.
         // Daher: erst effektives Limit, dann Ladepunkt-Limit; 0/undefined ignorieren.
-        const eff = num(lp.effectiveLimitSoc);
-        const lim = num(lp.limitSoc);
+        const eff = num(ladepunkt.effectiveLimitSoc);
+        const lim = num(ladepunkt.limitSoc);
         if (eff != null && eff > 0) return eff;
         if (lim != null && lim > 0) return lim;
         return undefined;
       })(),
-      phasesActive: num(lp.phasesActive),
-      phasesConfigured: num(lp.phasesConfigured),
-      phasesEnabled: num(lp.phasesEnabled),
-      phasen1p3p: lp.chargerPhases1p3p === true,
+      phasesActive: num(ladepunkt.phasesActive),
+      phasesConfigured: num(ladepunkt.phasesConfigured),
+      phasesEnabled: num(ladepunkt.phasesEnabled),
+      phasen1p3p: ladepunkt.chargerPhases1p3p === true,
       // Neue evcc-API: Modus smart/now/off + separater alwaysCharge-Schalter. Das
       // Vorhandensein von alwaysCharge signalisiert das neue Schema.
-      alwaysCharge: lp.alwaysCharge != null ? String(lp.alwaysCharge) : undefined,
+      alwaysCharge: ladepunkt.alwaysCharge != null ? String(ladepunkt.alwaysCharge) : undefined,
       // Neue API erkennen: entweder liefert sie das alwaysCharge-Feld (nur im
       // Smart-Modus sichtbar) ODER sie meldet den Modus als "smart" (alte API
       // meldete "pv"/"minpv"). So wird der Dauerhaft-laden-Schalter auch dann
       // angeboten, wenn gerade ein anderer Modus aktiv ist.
-      neueModusApi: lp.alwaysCharge != null || lp.mode === "smart",
-      minCurrent: num(lp.minCurrent),
-      maxCurrent: num(lp.maxCurrent),
-      chargeDuration: nsToS(lp.chargeDuration),
-      chargeRemainingDuration: nsToS(lp.chargeRemainingDuration),
+      neueModusApi: ladepunkt.alwaysCharge != null || ladepunkt.mode === "smart",
+      minCurrent: num(ladepunkt.minCurrent),
+      maxCurrent: num(ladepunkt.maxCurrent),
+      chargeDuration: nsToS(ladepunkt.chargeDuration),
+      chargeRemainingDuration: nsToS(ladepunkt.chargeRemainingDuration),
     };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "evcc-Abruf fehlgeschlagen" };
@@ -163,13 +169,13 @@ export async function readEvccState(cfg: EvccConfig): Promise<EvccState> {
 
 // Lademodus setzen: "off" | "pv" | "minpv" | "now".
 export async function evccSetMode(cfg: EvccConfig, mode: string): Promise<{ ok: boolean; error?: string }> {
-  const lp = cfg.loadpoint ?? 1;
+  const ladepunkt = cfg.loadpoint ?? 1;
   // Neue Modi: off/smart/now. Alte Aliase pv/minpv werden von evcc weiterhin
   // akzeptiert (pv→smart, minpv→smart+alwayscharge), daher hier zugelassen.
   const erlaubt = ["off", "smart", "now", "pv", "minpv"];
   if (!erlaubt.includes(mode)) return { ok: false, error: "Ungültiger Modus" };
   try {
-    await httpPost(`${baseUrl(cfg)}/api/loadpoints/${lp}/mode/${mode}`);
+    await httpPost(`${baseUrl(cfg)}/api/loadpoints/${ladepunkt}/mode/${mode}`);
     return { ok: true };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Modus setzen fehlgeschlagen" };
@@ -178,11 +184,11 @@ export async function evccSetMode(cfg: EvccConfig, mode: string): Promise<{ ok: 
 
 // "Dauerhaft laden" (Always charge) setzen: off | on | once. Nur bei neuer evcc-API.
 export async function evccSetAlwaysCharge(cfg: EvccConfig, wert: string): Promise<{ ok: boolean; error?: string }> {
-  const lp = cfg.loadpoint ?? 1;
+  const ladepunkt = cfg.loadpoint ?? 1;
   const erlaubt = ["off", "on", "once"];
   if (!erlaubt.includes(wert)) return { ok: false, error: "Ungültiger Wert" };
   try {
-    await httpPost(`${baseUrl(cfg)}/api/loadpoints/${lp}/alwayscharge/${wert}`);
+    await httpPost(`${baseUrl(cfg)}/api/loadpoints/${ladepunkt}/alwayscharge/${wert}`);
     return { ok: true };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Dauerhaft-Laden setzen fehlgeschlagen" };
@@ -203,11 +209,11 @@ export async function evccSetLimitSoc(cfg: EvccConfig, soc: number): Promise<{ o
 
 // Ladestrom-Untergrenze (A) setzen.
 export async function evccSetMinCurrent(cfg: EvccConfig, ampere: number): Promise<{ ok: boolean; error?: string }> {
-  const lp = cfg.loadpoint ?? 1;
+  const ladepunkt = cfg.loadpoint ?? 1;
   // Mindestladestrom ist hardwareseitig 6 A (IEC 61851), nie darunter setzen.
-  const a = Math.max(6, Math.min(64, Math.round(ampere)));
+  const strom = Math.max(6, Math.min(64, Math.round(ampere)));
   try {
-    await httpPost(`${baseUrl(cfg)}/api/loadpoints/${lp}/mincurrent/${a}`);
+    await httpPost(`${baseUrl(cfg)}/api/loadpoints/${ladepunkt}/mincurrent/${strom}`);
     return { ok: true };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Min-Strom setzen fehlgeschlagen" };
@@ -273,23 +279,23 @@ export async function readEvccSessions(
   cfg: EvccConfig,
 ): Promise<{ ok: boolean; error?: string; sessions: EvccSession[] }> {
   try {
-    const j = await httpGetJson(`${baseUrl(cfg)}/api/sessions`);
-    const arr: any[] = Array.isArray(j) ? j : (j?.result ?? []);
+    const daten = await httpGetJson(`${baseUrl(cfg)}/api/sessions`);
+    const arr: any[] = Array.isArray(daten) ? daten : (daten?.result ?? []);
     const sessions: EvccSession[] = arr
-      .map((s) => {
-        const durNs = num(s.chargeDuration);
+      .map((ladevorgang) => {
+        const durNs = num(ladevorgang.chargeDuration);
         const durS = durNs != null ? Math.round(durNs / 1e9) : undefined;
-        const kwh = num(s.chargedEnergy) ?? 0;
+        const kwh = num(ladevorgang.chargedEnergy) ?? 0;
         const avgPowerW = durS && durS > 0 ? Math.round((kwh * 1000) / (durS / 3600)) : undefined;
         return {
-          created: String(s.created ?? ""),
-          finished: String(s.finished ?? ""),
-          loadpoint: String(s.loadpoint ?? ""),
-          vehicle: String(s.vehicle ?? ""),
+          created: String(ladevorgang.created ?? ""),
+          finished: String(ladevorgang.finished ?? ""),
+          loadpoint: String(ladevorgang.loadpoint ?? ""),
+          vehicle: String(ladevorgang.vehicle ?? ""),
           chargedEnergy: kwh,
           chargeDurationS: durS,
-          solarPercentage: num(s.solarPercentage),
-          price: num(s.price),
+          solarPercentage: num(ladevorgang.solarPercentage),
+          price: num(ladevorgang.price),
           avgPowerW,
         };
       })

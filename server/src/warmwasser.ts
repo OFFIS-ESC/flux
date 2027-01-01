@@ -64,39 +64,39 @@ const ART_AUS: Partial<Record<Art, WwArt>> = {
   direktheizung: "direkt",
 };
 
-const artAus = (t: Teil): WwArt | null => {
-  if (t.art === "kessel") {
-    return ["gas", "fluessiggas"].includes(String(t.werte.brennstoff))
+const artAus = (teil: Teil): WwArt | null => {
+  if (teil.art === "kessel") {
+    return ["gas", "fluessiggas"].includes(String(teil.werte.brennstoff))
       ? "gas"
-      : t.werte.brennstoff === "oel"
+      : teil.werte.brennstoff === "oel"
         ? "oel"
         : "sonstig";
   }
 
-  if (t.art === "durchlauferhitzer" && t.werte.energie === "gas") return null;
-  return ART_AUS[t.art] ?? null;
+  if (teil.art === "durchlauferhitzer" && teil.werte.energie === "gas") return null;
+  return ART_AUS[teil.art] ?? null;
 };
 
 // Alle Quellen, die Wärme erzeugen, mit dem, was sie versorgen.
 export function waermeerzeuger(quellen: SourceConfig[] = db.loadSources()): WwGeraet[] {
-  const a = bestaetigt();
-  return quellen.flatMap((s) => {
-    const t = a ? teilZu(a, s.id) : undefined;
-    const art = wwArt(s) ?? (t && s.role === "consumer" && !s.subordinateOf ? artAus(t) : null);
+  const anlage = bestaetigt();
+  return quellen.flatMap((quelle) => {
+    const teil = anlage ? teilZu(anlage, quelle.id) : undefined;
+    const art = wwArt(quelle) ?? (teil && quelle.role === "consumer" && !quelle.subordinateOf ? artAus(teil) : null);
     if (!art) return [];
-    const v = t ? versorgt(a!, t) : null;
-    const abW = Number(s.wwAbW) > 0 ? Number(s.wwAbW) : ARTEN[art].abW;
+    const versorgung = teil ? versorgt(anlage!, teil) : null;
+    const abW = Number(quelle.wwAbW) > 0 ? Number(quelle.wwAbW) : ARTEN[art].abW;
     return [
       {
-        id: s.id,
+        id: quelle.id,
         art,
         abW,
-        auchHeizung: v ? v.heizung : s.wwAuchHeizung === true || art === "direkt",
-        warmwasser: v ? v.warmwasser : art !== "direkt" && s.wwArt !== "nein",
-        ausModell: !!v,
-        ueberModus: s.deviceType === "heatpump" && (heishamon(s) || !s.wwArt),
-        mitWaerme: alleFelder(s).some((x) => x.metric === "heatTotal"),
-        aktiv: s.enabled !== false,
+        auchHeizung: versorgung ? versorgung.heizung : quelle.wwAuchHeizung === true || art === "direkt",
+        warmwasser: versorgung ? versorgung.warmwasser : art !== "direkt" && quelle.wwArt !== "nein",
+        ausModell: !!versorgung,
+        ueberModus: quelle.deviceType === "heatpump" && (heishamon(quelle) || !quelle.wwArt),
+        mitWaerme: alleFelder(quelle).some((x) => x.metric === "heatTotal"),
+        aktiv: quelle.enabled !== false,
       },
     ];
   });
@@ -171,17 +171,21 @@ export function speicherVon(id: string, quellen: SourceConfig[] = db.loadSources
   return speicher(quellen, z);
 }
 
-function rechneSpeicher(t: SourceConfig | undefined): Speicher {
-  const a = t ? bestaetigt() : null;
-  const modell = a && t ? teilZu(a, t.id) : undefined;
+function rechneSpeicher(quelle: SourceConfig | undefined): Speicher {
+  const anlage = quelle ? bestaetigt() : null;
+  const modell = anlage && quelle ? teilZu(anlage, quelle.id) : undefined;
   const ausModell = modell?.art === "speicher" && typeof modell.werte.liter === "number" ? modell.werte.liter : null;
-  const liter = Number(t?.speicherLiter) > 0 ? Number(t!.speicherLiter) : ausModell && ausModell > 0 ? ausModell : null;
-  const bezugC = t?.speicherBezugC != null && Number.isFinite(Number(t.speicherBezugC)) ? Number(t.speicherBezugC) : 20;
+  const liter =
+    Number(quelle?.speicherLiter) > 0 ? Number(quelle!.speicherLiter) : ausModell && ausModell > 0 ? ausModell : null;
+  const bezugC =
+    quelle?.speicherBezugC != null && Number.isFinite(Number(quelle.speicherBezugC))
+      ? Number(quelle.speicherBezugC)
+      : 20;
   const basis = {
-    id: t?.id ?? null,
-    label: t?.label ?? "",
+    id: quelle?.id ?? null,
+    label: quelle?.label ?? "",
     warmwasser: modell?.werte.inhalt !== "heizung" && modell?.werte.inhalt !== "eis",
-    da: !!t && t.enabled !== false,
+    da: !!quelle && quelle.enabled !== false,
     liter,
     bezugC,
     vollKwh: liter ? Math.max(1, (liter * WH_JE_LITER_K * Math.max(5, VOLL_C - bezugC)) / 1000) : 12,
@@ -189,14 +193,14 @@ function rechneSpeicher(t: SourceConfig | undefined): Speicher {
 
   if (liter) {
     // Mittlere Temperatur bei gleichmäßigem Verlauf zwischen den Fühlern. Ohne Höhenangaben zählen beide gleich.
-    const o = Number(t!.fuehlerObenPct);
-    const u = Number(t!.fuehlerUntenPct);
-    const mitHoehe = t!.fuehlerObenPct != null && t!.fuehlerUntenPct != null && o > u;
-    const go = mitHoehe ? Math.min(1, Math.max(0, (50 - u) / (o - u))) : 0.5;
-    const k = (liter * WH_JE_LITER_K) / 1000;
+    const oben = Number(quelle!.fuehlerObenPct);
+    const unten = Number(quelle!.fuehlerUntenPct);
+    const mitHoehe = quelle!.fuehlerObenPct != null && quelle!.fuehlerUntenPct != null && oben > unten;
+    const anteilOben = mitHoehe ? Math.min(1, Math.max(0, (50 - unten) / (oben - unten))) : 0.5;
+    const kwhJeGrad = (liter * WH_JE_LITER_K) / 1000;
     return {
       ...basis,
-      formel: `${(k * (1 - go)).toFixed(6)} * T_u + ${(k * go).toFixed(6)} * T_o - ${(k * bezugC).toFixed(6)}`,
+      formel: `${(kwhJeGrad * (1 - anteilOben)).toFixed(6)} * T_u + ${(kwhJeGrad * anteilOben).toFixed(6)} * T_o - ${(kwhJeGrad * bezugC).toFixed(6)}`,
       herkunft: "volumen",
     };
   }
@@ -207,15 +211,15 @@ function rechneSpeicher(t: SourceConfig | undefined): Speicher {
 }
 
 // Gibt es nur einen Fühler, gilt seine Temperatur für den ganzen Speicher.
-export function speicherKwh(oben: number | null, unten: number | null, s = speicher()): number | null {
+export function speicherKwh(oben: number | null, unten: number | null, quelle = speicher()): number | null {
   const T_o = oben ?? unten;
   const T_u = unten ?? oben;
-  if (!s.formel || T_o == null || T_u == null) return null;
-  const r = evalFormula(s.formel, { T_u, T_o });
-  return r.ok && r.value != null && Number.isFinite(r.value)
-    ? s.herkunft === "volumen"
-      ? Math.max(0, r.value)
-      : r.value
+  if (!quelle.formel || T_o == null || T_u == null) return null;
+  const ergebnis = evalFormula(quelle.formel, { T_u, T_o });
+  return ergebnis.ok && ergebnis.value != null && Number.isFinite(ergebnis.value)
+    ? quelle.herkunft === "volumen"
+      ? Math.max(0, ergebnis.value)
+      : ergebnis.value
     : null;
 }
 

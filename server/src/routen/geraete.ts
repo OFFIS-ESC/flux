@@ -100,16 +100,16 @@ router.post("/api/vallox/set", async (req, res) => {
     topic: src.geraeteMqttTopic ?? "vallox",
   };
 
-  let r: { ok: boolean; error?: string };
+  let antwort: { ok: boolean; error?: string };
   if (feld === "power") {
-    r = valloxSetPower(cfg, wert === true || wert === "on" || wert === "ON");
+    antwort = valloxSetPower(cfg, wert === true || wert === "on" || wert === "ON");
   } else if (feld === "speed") {
-    r = valloxSetSpeed(cfg, Number(wert));
+    antwort = valloxSetSpeed(cfg, Number(wert));
   } else {
-    r = { ok: false, error: "Unbekanntes Feld" };
+    antwort = { ok: false, error: "Unbekanntes Feld" };
   }
 
-  res.json(r);
+  res.json(antwort);
 });
 
 // --- Luftsensor: Zustände (für Kachel) ---
@@ -174,13 +174,13 @@ router.get("/api/evcc/raw", async (_req, res) => {
   if (!src) return res.json({ ok: false, error: "Keine evcc-Quelle" });
   try {
     const base = (src.evccHost ?? "").includes("://") ? src.evccHost : `http://${src.evccHost}`;
-    const r = await fetch(`${base!.replace(/\/+$/, "")}/api/state`);
-    const j: any = await r.json();
-    const lps = j?.loadpoints ?? j?.result?.loadpoints ?? [];
-    const lp = lps[(src.evccLoadpoint ?? 1) - 1] ?? {};
+    const antwort = await fetch(`${base!.replace(/\/+$/, "")}/api/state`);
+    const daten: any = await antwort.json();
+    const lps = daten?.loadpoints ?? daten?.result?.loadpoints ?? [];
+    const ladepunkt = lps[(src.evccLoadpoint ?? 1) - 1] ?? {};
     // Nur die für uns relevanten Felder zeigen (kompakt).
     const relevant: Record<string, unknown> = {};
-    for (const k of [
+    for (const schluessel of [
       "mode",
       "alwaysCharge",
       "phasesConfigured",
@@ -192,10 +192,10 @@ router.get("/api/evcc/raw", async (_req, res) => {
       "effectiveMaxCurrent",
       "chargerPhases1p3p",
     ]) {
-      relevant[k] = lp[k];
+      relevant[schluessel] = ladepunkt[schluessel];
     }
 
-    res.json({ ok: true, relevant, alleFelder: Object.keys(lp) });
+    res.json({ ok: true, relevant, alleFelder: Object.keys(ladepunkt) });
   } catch (e: any) {
     res.json({ ok: false, error: e?.message ?? "Abruf fehlgeschlagen" });
   }
@@ -222,15 +222,15 @@ router.get("/api/evcc/sessions", async (req, res) => {
 // sowie den TAF-Referenzkatalog.
 router.get("/api/smgw", (_req, res) => {
   const sources = getSources().filter((s) => s.role === "smgw");
-  const quellen = sources.map((s) => {
-    const st = getSmgwState(s.id);
+  const quellen = sources.map((quelle) => {
+    const zustand = getSmgwState(quelle.id);
     return {
-      sourceId: s.id,
-      label: s.label,
-      enabled: s.enabled !== false,
-      host: s.smgwHost ?? "",
-      variant: s.smgwVariant ?? "ppc",
-      state: st ?? null,
+      sourceId: quelle.id,
+      label: quelle.label,
+      enabled: quelle.enabled !== false,
+      host: quelle.smgwHost ?? "",
+      variant: quelle.smgwVariant ?? "ppc",
+      state: zustand ?? null,
     };
   });
 
@@ -245,7 +245,7 @@ router.post("/api/smgw/test", async (req, res) => {
   const src = getSources().find((s) => s.id === sourceId && s.role === "smgw");
   if (!src) return res.json({ ok: false, error: "Keine SMGW-Quelle gefunden" });
   try {
-    const st = await readSmgwState({
+    const zustand = await readSmgwState({
       host: src.smgwHost ?? "",
       port: src.smgwPort,
       user: src.smgwUser ?? "",
@@ -256,10 +256,10 @@ router.post("/api/smgw/test", async (req, res) => {
       timeoutMs: src.timeoutMs ?? 12000,
     });
 
-    setSmgwState(src.id, st);
-    res.json({ ok: true, state: st });
-  } catch (e: any) {
-    const msg = e?.message ?? "Abruf fehlgeschlagen";
+    setSmgwState(src.id, zustand);
+    res.json({ ok: true, state: zustand });
+  } catch (fehler: any) {
+    const msg = fehler?.message ?? "Abruf fehlgeschlagen";
     // Fehlerzustand hinterlegen, damit die SMGW-Seite den Grund anzeigt.
     setSmgwState(src.id, {
       ok: false,
@@ -280,33 +280,33 @@ router.post("/api/smgw/test", async (req, res) => {
 router.get("/api/vehicle/devices", (req, res) => {
   const devices = getSources()
     .filter((q) => q.role === "pleosVehicle" && q.enabled !== false)
-    .map((q) => {
-      const s = getPleosState(q.id);
+    .map((quelle) => {
+      const zustand = getPleosState(quelle.id);
       // Tage bis Ablauf des API-Keys (für rechtzeitige Erinnerung).
       let tokenTageRest: number | null = null;
-      if (q.pleosValidUntil) {
-        const d = new Date(q.pleosValidUntil);
+      if (quelle.pleosValidUntil) {
+        const d = new Date(quelle.pleosValidUntil);
         if (!isNaN(d.getTime())) tokenTageRest = Math.round((d.getTime() - Date.now()) / 86400000);
       }
 
       return {
-        sourceId: q.id,
-        label: q.label ?? "Fahrzeug",
-        brand: q.pleosBrand,
-        persistPos: q.pleosPersistPos === true,
-        validUntil: q.pleosValidUntil ?? null,
+        sourceId: quelle.id,
+        label: quelle.label ?? "Fahrzeug",
+        brand: quelle.pleosBrand,
+        persistPos: quelle.pleosPersistPos === true,
+        validUntil: quelle.pleosValidUntil ?? null,
         tokenTageRest,
-        ok: s?.ok ?? false,
-        error: s?.error,
-        ts: s?.ts,
-        lat: s?.lat ?? null,
-        lon: s?.lon ?? null,
-        soc: s?.soc ?? null,
-        rangeKm: s?.rangeKm ?? null,
-        odometerKm: s?.odometerKm ?? null,
-        charging: s?.charging ?? null,
-        pluggedIn: s?.pluggedIn ?? null,
-        limitSoc: s?.limitSoc ?? null,
+        ok: zustand?.ok ?? false,
+        error: zustand?.error,
+        ts: zustand?.ts,
+        lat: zustand?.lat ?? null,
+        lon: zustand?.lon ?? null,
+        soc: zustand?.soc ?? null,
+        rangeKm: zustand?.rangeKm ?? null,
+        odometerKm: zustand?.odometerKm ?? null,
+        charging: zustand?.charging ?? null,
+        pluggedIn: zustand?.pluggedIn ?? null,
+        limitSoc: zustand?.limitSoc ?? null,
       };
     });
 
@@ -350,32 +350,32 @@ router.get("/api/fuel/devices", (_req, res) => {
   // vorhanden, dazugemischt.
   // Je konfigurierter Tankstelle ein Device (zusammengesetzter Key src.id::stationId).
   const devices: any[] = [];
-  for (const q of getSources().filter((x) => x.role === "fuel" && x.enabled !== false)) {
-    const stationen = parseStationIds(q);
+  for (const quelle of getSources().filter((x) => x.role === "fuel" && x.enabled !== false)) {
+    const stationen = parseStationIds(quelle);
     const mehrere = stationen.length > 1;
     for (const stationId of stationen.length ? stationen : [""]) {
-      const key = stationId ? `${q.id}::${stationId}` : q.id;
-      const s = getFuelState(key);
+      const key = stationId ? `${quelle.id}::${stationId}` : quelle.id;
+      const preise = getFuelState(key);
       // Blocktitel: Tankstellenname, sobald bekannt; sonst Quellen-Label (bei mehreren
       // Stationen mit Kürzel der UUID, damit sie unterscheidbar sind, bis der Name da ist).
-      const label = s?.stationName
-        ? s.stationName
+      const label = preise?.stationName
+        ? preise.stationName
         : mehrere
-          ? `${q.label ?? "Tankstelle"} (${stationId.slice(0, 6)}…)`
-          : (q.label ?? "Tankstelle");
+          ? `${quelle.label ?? "Tankstelle"} (${stationId.slice(0, 6)}…)`
+          : (quelle.label ?? "Tankstelle");
 
       devices.push({
         sourceId: key,
         label,
-        persist: q.fuelPersist === true,
-        ok: s?.ok ?? false,
-        error: s?.error,
-        e5: s?.e5 ?? null,
-        e10: s?.e10 ?? null,
-        diesel: s?.diesel ?? null,
-        status: s?.status,
-        ts: s?.ts,
-        stationName: s?.stationName,
+        persist: quelle.fuelPersist === true,
+        ok: preise?.ok ?? false,
+        error: preise?.error,
+        e5: preise?.e5 ?? null,
+        e10: preise?.e10 ?? null,
+        diesel: preise?.diesel ?? null,
+        status: preise?.status,
+        ts: preise?.ts,
+        stationName: preise?.stationName,
       });
     }
   }
@@ -420,19 +420,19 @@ router.get("/api/air/verlauf", (req, res) => {
 // --- Prusa 3D-Drucker: Zustände + verlinkter Schalter (für Kachel) ---
 router.get("/api/prusa/devices", (_req, res) => {
   const fullState = getState();
-  const devices = getAllPrusaStates().map((st) => {
-    const src = getSources().find((s) => s.id === st.sourceId);
+  const devices = getAllPrusaStates().map((drucker) => {
+    const src = getSources().find((s) => s.id === drucker.sourceId);
     // Die Schaltbarkeit ist bereits im State-Objekt des Druckers hinterlegt
     // (switchable + switchVia + switchState), inkl. der Auflösung über eine
     // verlinkte Leistungsquelle (powerSourceId). Diese direkt nutzen.
-    const stateSrc = fullState.sources?.find((x: any) => x.key === st.sourceId) as any;
+    const stateSrc = fullState.sources?.find((x: any) => x.key === drucker.sourceId) as any;
     let switchSourceId: string | undefined;
     let switchState: boolean | null | undefined;
     if (stateSrc?.switchable && stateSrc?.switchVia) {
       switchSourceId = stateSrc.switchVia;
       switchState = stateSrc.switchState ?? null;
     }
-    return { ...st, label: src?.label ?? st.sourceId, switchSourceId, switchState };
+    return { ...drucker, label: src?.label ?? drucker.sourceId, switchSourceId, switchState };
   });
 
   res.json({ ok: true, devices });
@@ -458,23 +458,23 @@ router.post("/api/klima/set", async (req, res) => {
     topic: src.geraeteMqttTopic ?? "mitsubishi2mqtt",
   };
 
-  let r: { ok: boolean; error?: string };
+  let antwort: { ok: boolean; error?: string };
   if (feld === "power") {
     const cur = getAcState(src.id);
-    r = acSetPower(cfg, wert === true || wert === "ON" || wert === "on", cur?.mode);
+    antwort = acSetPower(cfg, wert === true || wert === "ON" || wert === "on", cur?.mode);
   } else if (feld === "mode") {
-    r = acSetMode(cfg, String(wert));
+    antwort = acSetMode(cfg, String(wert));
   } else if (feld === "temp") {
-    r = acSetTemp(cfg, Number(wert));
+    antwort = acSetTemp(cfg, Number(wert));
   } else if (feld === "fan") {
-    r = acSetFan(cfg, String(wert));
+    antwort = acSetFan(cfg, String(wert));
   } else if (feld === "vane") {
-    r = acSetVane(cfg, String(wert));
+    antwort = acSetVane(cfg, String(wert));
   } else if (feld === "wideVane") {
-    r = acSetWideVane(cfg, String(wert));
+    antwort = acSetWideVane(cfg, String(wert));
   } else {
-    r = { ok: false, error: "Unbekanntes Feld" };
+    antwort = { ok: false, error: "Unbekanntes Feld" };
   }
 
-  res.json(r);
+  res.json(antwort);
 });

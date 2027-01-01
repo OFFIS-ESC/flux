@@ -103,16 +103,16 @@ export function countSection(key: SectionKey): number {
   if (key === "visualisierung") {
     // Jede Farbe zählt als ein Datensatz; jede konfigurierte Schriftgröße
     // ebenfalls (fontSizes ist ein verschachteltes Objekt).
-    let n = 0;
+    let anzahl = 0;
     for (const [k, v] of Object.entries(data)) {
       if (k === "fontSizes" && v && typeof v === "object") {
-        n += Object.keys(v).length;
+        anzahl += Object.keys(v).length;
       } else {
-        n += 1;
+        anzahl += 1;
       }
     }
 
-    return n;
+    return anzahl;
   }
 
   if (key === "kostenperioden") {
@@ -165,7 +165,7 @@ const WP_SCHLUESSEL = ["wpOptGewichte", "steuerParams", "wpChartPrefs"];
 
 // Sammelt die Daten eines einzelnen Bereichs.
 export function collectSection(key: SectionKey): any {
-  const s = db.loadSettings();
+  const einstellungen = db.loadSettings();
   switch (key) {
     case "quellen":
       return db.loadSources();
@@ -176,7 +176,7 @@ export function collectSection(key: SectionKey): any {
     case "pvanlagen":
       return pvanlagen.loadPvAnlagen();
     case "energiekosten":
-      return pickKeys(s, ENERGIEKOSTEN_KEYS);
+      return pickKeys(einstellungen, ENERGIEKOSTEN_KEYS);
     case "kostenperioden":
       return {
         stromtarif: db.loadStromtarifPerioden(),
@@ -187,14 +187,16 @@ export function collectSection(key: SectionKey): any {
         fernwaerme: db.loadBrennstoffPerioden("fernwaerme"),
       };
     case "visualisierung": {
-      const vizKeys = (Object.keys(s) as (keyof Settings)[]).filter((k) => String(k).startsWith("vizColor"));
-      const out: any = pickKeys(s, vizKeys);
+      const vizKeys = (Object.keys(einstellungen) as (keyof Settings)[]).filter((k) =>
+        String(k).startsWith("vizColor"),
+      );
+      const out: any = pickKeys(einstellungen, vizKeys);
       // Die konfigurierbaren Schriftgrößen gehören ebenfalls zur Visualisierung.
-      if (s.fontSizes) out.fontSizes = s.fontSizes;
+      if (einstellungen.fontSizes) out.fontSizes = einstellungen.fontSizes;
       return out;
     }
     case "sharing":
-      return { sharingMode: s.sharingMode, abnehmer: db.loadAbnehmer(true) };
+      return { sharingMode: einstellungen.sharingMode, abnehmer: db.loadAbnehmer(true) };
     case "senken":
       return db.loadSinks();
     case "lastprofile":
@@ -280,7 +282,7 @@ export function collectSection(key: SectionKey): any {
       };
     }
     case "homeassistant": {
-      const l = (k: string) => {
+      const lies = (k: string) => {
         try {
           return JSON.parse(db.getSettingRaw(k) || "null");
         } catch {
@@ -288,7 +290,7 @@ export function collectSection(key: SectionKey): any {
         }
       };
 
-      return { haKonfig: l("haKonfig"), haEingang: l("haEingang"), systeme: l("systeme") };
+      return { haKonfig: lies("haKonfig"), haEingang: lies("haEingang"), systeme: lies("systeme") };
     }
     case "standort":
       return { ...pvanlagen.getPvStandort() };

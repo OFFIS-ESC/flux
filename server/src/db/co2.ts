@@ -70,7 +70,7 @@ export function getCo2Summe(prefix: string): {
   eigenverbrauchKwh: number;
   vermiedenEigenG: number;
 } {
-  const r = db
+  const summen = db
     .prepare(
       `SELECT
          COALESCE(SUM(emissionenG),0) e,
@@ -84,17 +84,17 @@ export function getCo2Summe(prefix: string): {
     )
     .get(`${prefix}%`) as any;
 
-  const e = Number(r?.e ?? 0);
-  const n = Number(r?.n ?? 0);
-  const c = Number(r?.c ?? 0);
+  const emissionen = Number(summen?.e ?? 0);
+  const netzbezug = Number(summen?.n ?? 0);
+  const anzahl = Number(summen?.c ?? 0);
   return {
-    emissionenG: e,
-    netzbezugKwh: n,
-    schnittIntensitaet: n > 0 ? e / n : 0,
-    punkte: c,
-    eingespeistKwh: Number(r?.ein ?? 0),
-    vermiedenEinspeisungG: Number(r?.vein ?? 0),
-    eigenverbrauchKwh: Number(r?.eig ?? 0),
-    vermiedenEigenG: Number(r?.veig ?? 0),
+    emissionenG: emissionen,
+    netzbezugKwh: netzbezug,
+    schnittIntensitaet: netzbezug > 0 ? emissionen / netzbezug : 0,
+    punkte: anzahl,
+    eingespeistKwh: Number(summen?.ein ?? 0),
+    vermiedenEinspeisungG: Number(summen?.vein ?? 0),
+    eigenverbrauchKwh: Number(summen?.eig ?? 0),
+    vermiedenEigenG: Number(summen?.veig ?? 0),
   };
 }

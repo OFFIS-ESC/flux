@@ -43,7 +43,7 @@ export interface Belegung {
   text?: string;
 }
 
-const g = (k: string, l: string, einheit: string, metric: Metric, x: Partial<Stelle> = {}): Stelle => ({
+const groesse = (k: string, l: string, einheit: string, metric: Metric, x: Partial<Stelle> = {}): Stelle => ({
   k,
   l,
   einheit,
@@ -51,7 +51,7 @@ const g = (k: string, l: string, einheit: string, metric: Metric, x: Partial<Ste
   ...x,
 });
 
-const z = (zweck: Zweck, l: string, einheit: string, x: Partial<Stelle> = {}): Stelle => ({
+const zweckStelle = (zweck: Zweck, l: string, einheit: string, x: Partial<Stelle> = {}): Stelle => ({
   k: zweck,
   l,
   einheit,
@@ -60,33 +60,33 @@ const z = (zweck: Zweck, l: string, einheit: string, x: Partial<Stelle> = {}): S
   ...x,
 });
 
-const W = { wichtig: true };
+const WICHTIG = { wichtig: true };
 
-const LEISTUNG = g("leistung", "Leistung", "W", "power", {
-  ...W,
+const LEISTUNG = groesse("leistung", "Leistung", "W", "power", {
+  ...WICHTIG,
   fuer: "Strombilanz und Liveansicht",
   ohne: "Das Gerät fehlt in der Strombilanz.",
 });
 
-const ENERGIE = g("energie", "Stromzähler", "kWh", "energyTotal", {
+const ENERGIE = groesse("energie", "Stromzähler", "kWh", "energyTotal", {
   fuer: "Verbrauch je Tag und Jahr",
   ohne: "Tageswerte fehlen oder sind ungenau.",
 });
 
-const VORLAUF = z("vorlauf", "Vorlauf", "°C", { fuer: "Spreizung und Wirkungsgrad" });
-const RUECKLAUF = z("ruecklauf", "Rücklauf", "°C", { fuer: "Spreizung und Wirkungsgrad" });
+const VORLAUF = zweckStelle("vorlauf", "Vorlauf", "°C", { fuer: "Spreizung und Wirkungsgrad" });
+const RUECKLAUF = zweckStelle("ruecklauf", "Rücklauf", "°C", { fuer: "Spreizung und Wirkungsgrad" });
 
-const WWB = z("wwBetrieb", "Warmwasserbetrieb", "", {
+const WWB = zweckStelle("wwBetrieb", "Warmwasserbetrieb", "", {
   typ: "bool",
   fuer: "Trennung von Heizung und Warmwasser",
   ohne: "Es gilt der eingetragene feste Anteil.",
 });
 
-const WAERME = g("waerme", "Wärmezähler", "kWh", "heatTotal", { fuer: "Wärmebilanz" });
+const WAERME = groesse("waerme", "Wärmezähler", "kWh", "heatTotal", { fuer: "Wärmebilanz" });
 const STROM = [{ ...LEISTUNG, wichtig: false }, ENERGIE];
 
-const VERBRAUCH = z("haupt", "Verbrauch", "", {
-  ...W,
+const VERBRAUCH = zweckStelle("haupt", "Verbrauch", "", {
+  ...WICHTIG,
   k: "verbrauch",
   auch: ["m³", "kWh", "MWh", "Wh", "l", "L", "kg"],
   fuer: "Kosten, CO₂ und Wärmebilanz",
@@ -97,59 +97,67 @@ const KESSEL = [
   VERBRAUCH,
   VORLAUF,
   RUECKLAUF,
-  z("modulation", "Modulation", "%", { fuer: "Momentanleistung" }),
-  z("brenner", "Brenner an", "", { typ: "bool", fuer: "Momentanleistung" }),
+  zweckStelle("modulation", "Modulation", "%", { fuer: "Momentanleistung" }),
+  zweckStelle("brenner", "Brenner an", "", { typ: "bool", fuer: "Momentanleistung" }),
   WWB,
-  z("druck", "Wasserdruck", "bar", { fuer: "nur Anzeige" }),
-  z("abgas", "Abgas", "°C", { fuer: "nur Anzeige" }),
+  zweckStelle("druck", "Wasserdruck", "bar", { fuer: "nur Anzeige" }),
+  zweckStelle("abgas", "Abgas", "°C", { fuer: "nur Anzeige" }),
 ];
 
 const AUTO = [
-  z("ladestand", "Ladestand", "%", { fuer: "Ladeplaner und Reichweite" }),
-  z("reichweite", "Reichweite", "km"),
-  z("kilometerstand", "Kilometerstand", "km", { fuer: "Verbrauch je 100 km" }),
-  z("angesteckt", "Angesteckt", "", { typ: "bool" }),
+  zweckStelle("ladestand", "Ladestand", "%", { fuer: "Ladeplaner und Reichweite" }),
+  zweckStelle("reichweite", "Reichweite", "km"),
+  zweckStelle("kilometerstand", "Kilometerstand", "km", { fuer: "Verbrauch je 100 km" }),
+  zweckStelle("angesteckt", "Angesteckt", "", { typ: "bool" }),
 ];
 
 export const STELLEN: Partial<Record<Art, Stelle[]>> = {
   netz: [
     { ...LEISTUNG, ohne: "FLUX kann Speicher nicht regeln und keine Strombilanz zeigen." },
-    g("bezug", "Zähler Netzbezug", "kWh", "gridInTotal", {
-      ...W,
+    groesse("bezug", "Zähler Netzbezug", "kWh", "gridInTotal", {
+      ...WICHTIG,
       fuer: "Stromkosten",
       ohne: "Kosten und Autarkie fehlen.",
     }),
-    g("einspeisung", "Zähler Einspeisung", "kWh", "gridOutTotal", { fuer: "Einspeisevergütung" }),
+    groesse("einspeisung", "Zähler Einspeisung", "kWh", "gridOutTotal", { fuer: "Einspeisevergütung" }),
   ],
   zaehler: [{ ...LEISTUNG, ohne: undefined, fuer: "Anzeige und Rechnungen" }, ENERGIE],
   pv: [LEISTUNG, { ...ENERGIE, l: "Ertragszähler", fuer: "Ertrag je Tag und Jahr" }],
   wind: [LEISTUNG, { ...ENERGIE, l: "Ertragszähler", fuer: "Ertrag je Tag und Jahr" }],
   batterie: [
     LEISTUNG,
-    g("soc", "Ladestand", "%", "soc", { ...W, fuer: "Regelung und Anzeige" }),
-    g("geladen", "Zähler Laden", "kWh", "energyTotal", { fuer: "Wirkungsgrad" }),
-    g("entladen", "Zähler Entladen", "kWh", "energyReturnTotal", { fuer: "Wirkungsgrad und Autarkie" }),
+    groesse("soc", "Ladestand", "%", "soc", { ...WICHTIG, fuer: "Regelung und Anzeige" }),
+    groesse("geladen", "Zähler Laden", "kWh", "energyTotal", { fuer: "Wirkungsgrad" }),
+    groesse("entladen", "Zähler Entladen", "kWh", "energyReturnTotal", { fuer: "Wirkungsgrad und Autarkie" }),
   ],
-  wallbox: [LEISTUNG, ENERGIE, z("status", "Status", "", { typ: "string" }), z("sitzung", "Aktuelle Ladung", "kWh")],
+  wallbox: [
+    LEISTUNG,
+    ENERGIE,
+    zweckStelle("status", "Status", "", { typ: "string" }),
+    zweckStelle("sitzung", "Aktuelle Ladung", "kWh"),
+  ],
   fahrzeug: AUTO,
   waermepumpe: [
     LEISTUNG,
     ENERGIE,
-    z("heizleistung", "Heizleistung (thermisch)", "W", {
-      ...W,
+    zweckStelle("heizleistung", "Heizleistung (thermisch)", "W", {
+      ...WICHTIG,
       fuer: "Arbeitszahl",
       ohne: "Ohne sie gibt es keine Arbeitszahl.",
     }),
-    z("wwLeistung", "Warmwasserleistung (thermisch)", "W", { fuer: "Arbeitszahl für Warmwasser" }),
-    z("betriebsmodus", "Betriebsart", "", { typ: "string", fuer: "Trennung von Heizung und Warmwasser" }),
+    zweckStelle("wwLeistung", "Warmwasserleistung (thermisch)", "W", { fuer: "Arbeitszahl für Warmwasser" }),
+    zweckStelle("betriebsmodus", "Betriebsart", "", { typ: "string", fuer: "Trennung von Heizung und Warmwasser" }),
     WWB,
     VORLAUF,
     RUECKLAUF,
-    z("aussen", "Außentemperatur", "°C", { fuer: "Heizkurve" }),
-    z("kompressor", "Kompressor", "Hz", { auch: ["rpm", "%"], fuer: "Takte und Laufzeit" }),
-    z("volumenstrom", "Volumenstrom", "l/min", { auch: ["L/min", "m³/h", "L/h", "l/h"], fuer: "Liveansicht" }),
-    z("soleEin", "Sole vom Erdreich", "°C", { fuer: "Liveansicht" }),
-    z("soleAus", "Sole zum Erdreich", "°C", { fuer: "Liveansicht" }),
+    zweckStelle("aussen", "Außentemperatur", "°C", { fuer: "Heizkurve" }),
+    zweckStelle("kompressor", "Kompressor", "Hz", { auch: ["rpm", "%"], fuer: "Takte und Laufzeit" }),
+    zweckStelle("volumenstrom", "Volumenstrom", "l/min", {
+      auch: ["L/min", "m³/h", "L/h", "l/h"],
+      fuer: "Liveansicht",
+    }),
+    zweckStelle("soleEin", "Sole vom Erdreich", "°C", { fuer: "Liveansicht" }),
+    zweckStelle("soleAus", "Sole zum Erdreich", "°C", { fuer: "Liveansicht" }),
   ],
   kessel: KESSEL,
   ofen: [{ ...VERBRAUCH, wichtig: false }],
@@ -172,23 +180,23 @@ export const STELLEN: Partial<Record<Art, Stelle[]>> = {
   anderes: [...STROM, WAERME],
   klima: STROM,
   lueftung: [
-    g("betrieb", "Betrieb und Stufe", "", "info"),
-    g("lufttemperaturen", "Lufttemperaturen", "", "info", { fuer: "Wärmerückgewinnung" }),
+    groesse("betrieb", "Betrieb und Stufe", "", "info"),
+    groesse("lufttemperaturen", "Lufttemperaturen", "", "info", { fuer: "Wärmerückgewinnung" }),
     ...STROM,
   ],
   verbraucher: [LEISTUNG, ENERGIE],
   speicher: [
-    z("oben", "Temperatur oben", "°C", {
-      ...W,
+    zweckStelle("oben", "Temperatur oben", "°C", {
+      ...WICHTIG,
       metric: "temperature",
       fuer: "Warmwassermenge und gespeicherte Wärme",
       ohne: "FLUX kennt den Inhalt des Speichers nicht.",
     }),
-    z("unten", "Temperatur unten", "°C", { metric: "temperature", fuer: "gespeicherte Wärme" }),
+    zweckStelle("unten", "Temperatur unten", "°C", { metric: "temperature", fuer: "gespeicherte Wärme" }),
   ],
-  wasser: [z("haupt", "Zählerstand", "m³", { ...W, k: "stand", fuer: "Wasserverbrauch und Kosten" })],
-  smgw: [g("zaehlerstaende", "Zählerstände", "kWh", "info", { fuer: "nur Anzeige" })],
-  aussen: [g("temperatur", "Temperatur", "°C", "temperature")],
+  wasser: [zweckStelle("haupt", "Zählerstand", "m³", { ...WICHTIG, k: "stand", fuer: "Wasserverbrauch und Kosten" })],
+  smgw: [groesse("zaehlerstaende", "Zählerstände", "kWh", "info", { fuer: "nur Anzeige" })],
+  aussen: [groesse("temperatur", "Temperatur", "°C", "temperature")],
 };
 
 // Was Geräte mit eigener Anbindung ohne einzelne Felder liefern.
@@ -201,17 +209,17 @@ const FEST: Record<string, string[]> = {
   airSensor: ["temperatur"],
 };
 
-const fest = (q: Quelle): string[] => {
-  if (istSystem(q.connection)) return [];
+const fest = (quelle: Quelle): string[] => {
+  if (istSystem(quelle.connection)) return [];
   if (
-    q.role === "acBattery" &&
-    (["udp", "modbus"].includes(q.connection ?? "") ||
-      (!q.connection && (q.acModel ?? "marstek-venus") === "marstek-venus"))
+    quelle.role === "acBattery" &&
+    (["udp", "modbus"].includes(quelle.connection ?? "") ||
+      (!quelle.connection && (quelle.acModel ?? "marstek-venus") === "marstek-venus"))
   ) {
     return ["leistung", "soc", "geladen", "entladen"];
   }
 
-  return FEST[q.role] ?? [];
+  return FEST[quelle.role] ?? [];
 };
 
 const istLeistung = (s: Stelle) => s.metric === "power";
@@ -223,56 +231,68 @@ export function quellenVon(t: Teil, alle: Quelle[]): Quelle[] {
   return [...new Set([...eigene, ...mit])];
 }
 
-function eine(s: Stelle, t: Teil, l: Quelle[], alle: Quelle[]): Belegung {
+function eine(stelle: Stelle, teil: Teil, quellen: Quelle[], alle: Quelle[]): Belegung {
   // Bei getrennt gemessenem Strom zählt der Zähler, nicht das Gerät selbst.
-  const strom = istLeistung(s) || s.metric === "energyTotal";
-  const folge = strom ? [...l].sort((x, y) => Number(!!y.subordinateOf) - Number(!!x.subordinateOf)) : l;
-  for (const q of folge) {
+  const strom = istLeistung(stelle) || stelle.metric === "energyTotal";
+  const folge = strom ? [...quellen].sort((x, y) => Number(!!y.subordinateOf) - Number(!!x.subordinateOf)) : quellen;
+  for (const quelle of folge) {
     const zusatz =
-      !istSystem(q.connection) &&
-      (q.haZusatz ?? []).find((f) => (s.zweck ? f.zweck === s.zweck : f.metric === s.metric));
+      !istSystem(quelle.connection) &&
+      (quelle.haZusatz ?? []).find((f) => (stelle.zweck ? f.zweck === stelle.zweck : f.metric === stelle.metric));
 
     if (zusatz) {
       return {
-        stelle: s,
+        stelle: stelle,
         art: "gemessen",
-        quelle: q,
+        quelle: quelle,
         feld: zusatz,
         text: `aus ${SYSTEMNAME[zusatz.system ?? "homeassistant"]}`,
       };
     }
 
-    if ((q.role === "batteryOut" && s.k === "geladen") || (q.role === "batteryIn" && s.k === "entladen")) continue;
-    const feld = (q.fields ?? []).find(
+    if (
+      (quelle.role === "batteryOut" && stelle.k === "geladen") ||
+      (quelle.role === "batteryIn" && stelle.k === "entladen")
+    )
+      continue;
+    const feld = (quelle.fields ?? []).find(
       (f) =>
-        (s.zweck
-          ? f.zweck === s.zweck
-          : (f.metric === s.metric && !f.zweck) ||
-            (q.role === "batteryOut" && s.k === "entladen" && f.metric === "energyTotal")) && f.jsonPath.trim(),
+        (stelle.zweck
+          ? f.zweck === stelle.zweck
+          : (f.metric === stelle.metric && !f.zweck) ||
+            (quelle.role === "batteryOut" && stelle.k === "entladen" && f.metric === "energyTotal")) &&
+        f.jsonPath.trim(),
     );
 
-    if (feld && s.k === "verbrauch" && q.bsMessung === "leistung") {
-      return { stelle: s, art: "geschaetzt", quelle: q, feld, text: "geschätzt aus der Leistung des Brenners" };
-    }
-    if (feld) return { stelle: s, art: "gemessen", quelle: q, feld };
-    if (fest(q).includes(s.k)) return { stelle: s, art: "gemessen", quelle: q };
-    if (s.k === "verbrauch" && q.role === "brennstoff" && q.bsMessung === "hand") {
-      return { stelle: s, art: "geschaetzt", quelle: q, text: "von Hand abgelesen" };
-    }
-    if (s.k === "verbrauch" && q.role === "brennstoff" && q.bsMessung === "laufzeit") {
-      return { stelle: s, art: "geschaetzt", quelle: q, text: "geschätzt aus der Laufzeit" };
-    }
-    if (q.role === "dcBattery" && s.k !== "soc" && (q.dcLinkedPv || q.dcLinkedBatteryOut)) {
+    if (feld && stelle.k === "verbrauch" && quelle.bsMessung === "leistung") {
       return {
-        stelle: s,
+        stelle: stelle,
+        art: "geschaetzt",
+        quelle: quelle,
+        feld,
+        text: "geschätzt aus der Leistung des Brenners",
+      };
+    }
+    if (feld) return { stelle: stelle, art: "gemessen", quelle: quelle, feld };
+    if (fest(quelle).includes(stelle.k)) return { stelle: stelle, art: "gemessen", quelle: quelle };
+    if (stelle.k === "verbrauch" && quelle.role === "brennstoff" && quelle.bsMessung === "hand") {
+      return { stelle: stelle, art: "geschaetzt", quelle: quelle, text: "von Hand abgelesen" };
+    }
+    if (stelle.k === "verbrauch" && quelle.role === "brennstoff" && quelle.bsMessung === "laufzeit") {
+      return { stelle: stelle, art: "geschaetzt", quelle: quelle, text: "geschätzt aus der Laufzeit" };
+    }
+    if (quelle.role === "dcBattery" && stelle.k !== "soc" && (quelle.dcLinkedPv || quelle.dcLinkedBatteryOut)) {
+      return {
+        stelle: stelle,
         art: "gemessen",
-        quelle: alle.find((x) => x.id === (s.k === "geladen" ? q.dcLinkedPv : q.dcLinkedBatteryOut)) ?? q,
+        quelle:
+          alle.find((x) => x.id === (stelle.k === "geladen" ? quelle.dcLinkedPv : quelle.dcLinkedBatteryOut)) ?? quelle,
         text: "aus verknüpften Quellen",
       };
     }
   }
 
-  return { stelle: s, art: "offen" };
+  return { stelle: stelle, art: "offen" };
 }
 
 // Alle Messwerte, die ein Gerät dieser Art haben kann, und woher sie kommen.
@@ -289,15 +309,15 @@ export const ruht = (t: Teil, alle: Quelle[]): boolean => {
 };
 
 // Messwerte, die an Geräten in Betrieb noch fehlen.
-export const fehlendeWerte = (a: Anlage, alle: Quelle[]): Array<{ teil: Teil; stelle: Stelle }> =>
-  aktiv(a)
+export const fehlendeWerte = (anlage: Anlage, alle: Quelle[]): Array<{ teil: Teil; stelle: Stelle }> =>
+  aktiv(anlage)
     .filter((t) => t.status === "betrieb" && !ruht(t, alle))
     .flatMap((t) =>
       belegung(t, alle)
         .filter(
           (b) =>
             b.art === "offen" &&
-            (b.stelle.wichtig || (b.stelle.k === "einspeisung" && aktiv(a).some((x) => x.art === "pv"))),
+            (b.stelle.wichtig || (b.stelle.k === "einspeisung" && aktiv(anlage).some((x) => x.art === "pv"))),
         )
         .map((b) => ({ teil: t, stelle: b.stelle })),
     );
@@ -308,24 +328,24 @@ export const zaehle = (l: Belegung[]): string =>
 
 // ---- Quellen und ihr Gerät ---------------------------------------------------
 // Zu welchem Gerät gehört eine Quelle? Auch über die, der sie ihre Leistung leiht.
-export function teilVon(a: Anlage, q: Quelle, alle: Quelle[]): Teil | undefined {
-  const direkt = a.teile.find((t) => t.quellen?.includes(q.id));
+export function teilVon(anlage: Anlage, quelle: Quelle, alle: Quelle[]): Teil | undefined {
+  const direkt = anlage.teile.find((t) => t.quellen?.includes(quelle.id));
   if (direkt) return direkt;
   const haupt = alle.find(
     (x) =>
-      x.id !== q.id &&
-      (x.id === q.subordinateOf ||
-        x.powerSourceId === q.id ||
-        x.dcLinkedPv === q.id ||
-        x.dcLinkedBatteryOut === q.id ||
-        x.dcLinkedCharger === q.id),
+      x.id !== quelle.id &&
+      (x.id === quelle.subordinateOf ||
+        x.powerSourceId === quelle.id ||
+        x.dcLinkedPv === quelle.id ||
+        x.dcLinkedBatteryOut === quelle.id ||
+        x.dcLinkedCharger === quelle.id),
   );
 
-  return haupt && a.teile.find((t) => t.quellen?.includes(haupt.id));
+  return haupt && anlage.teile.find((t) => t.quellen?.includes(haupt.id));
 }
 
 const ROLLEN: Partial<Record<Art, (q: Quelle) => boolean>> = (() => {
-  const r =
+  const hatRolle =
     (...l: string[]) =>
     (q: Quelle) =>
       l.includes(q.role);
@@ -343,31 +363,31 @@ const ROLLEN: Partial<Record<Art, (q: Quelle) => boolean>> = (() => {
       q.role === "consumer" && l.includes(wwArt(q));
 
   return {
-    netz: r("grid", "gridEmu"),
-    zaehler: r("helper", "info", "consumer"),
-    pv: r("pv"),
-    wind: r("pv"),
-    batterie: r("acBattery", "dcBattery", "batteryOut", "batteryIn"),
-    wallbox: oder(r("evcc"), geraet("car")),
-    fahrzeug: r("pleosVehicle"),
+    netz: hatRolle("grid", "gridEmu"),
+    zaehler: hatRolle("helper", "info", "consumer"),
+    pv: hatRolle("pv"),
+    wind: hatRolle("pv"),
+    batterie: hatRolle("acBattery", "dcBattery", "batteryOut", "batteryIn"),
+    wallbox: oder(hatRolle("evcc"), geraet("car")),
+    fahrzeug: hatRolle("pleosVehicle"),
     waermepumpe: geraet("heatpump"),
     wwwp: oder(geraet("heatpump"), ww("wp")),
-    kessel: oder(r("brennstoff"), ww("gas", "oel")),
-    ofen: r("brennstoff"),
-    bhkw: r("brennstoff"),
-    fernwaerme: oder(r("brennstoff"), ww("fernwaerme")),
+    kessel: oder(hatRolle("brennstoff"), ww("gas", "oel")),
+    ofen: hatRolle("brennstoff"),
+    bhkw: hatRolle("brennstoff"),
+    fernwaerme: oder(hatRolle("brennstoff"), ww("fernwaerme")),
     solarthermie: ww("solar"),
     heizstab: oder(geraet("heater"), ww("heizstab")),
     durchlauferhitzer: geraet("generic", "heater"),
     direktheizung: geraet("generic", "heater"),
-    klima: oder(r("mitsubishiAc"), geraet("climate")),
-    lueftung: r("vallox"),
+    klima: oder(hatRolle("mitsubishiAc"), geraet("climate")),
+    lueftung: hatRolle("vallox"),
     verbraucher: geraet("generic", "car", "heater", "climate"),
-    anderes: r("consumer", "brennstoff"),
-    speicher: r("waterTank"),
-    wasser: r("water"),
-    smgw: r("smgw"),
-    aussen: r("airSensor"),
+    anderes: hatRolle("consumer", "brennstoff"),
+    speicher: hatRolle("waterTank"),
+    wasser: hatRolle("water"),
+    smgw: hatRolle("smgw"),
+    aussen: hatRolle("airSensor"),
   };
 })();
 
@@ -386,8 +406,8 @@ export const nurSchalter = (q: Quelle): boolean =>
   !(q.haZusatz ?? []).length;
 
 // Gehört zu dieser Quelle ein Gerät im Modell?
-export const brauchtGeraet = (q: Quelle): boolean =>
-  !nurSchalter(q) &&
+export const brauchtGeraet = (quelle: Quelle): boolean =>
+  !nurSchalter(quelle) &&
   [
     "grid",
     "gridEmu",
@@ -405,11 +425,11 @@ export const brauchtGeraet = (q: Quelle): boolean =>
     "mitsubishiAc",
     "vallox",
     "smgw",
-  ].includes(q.role);
+  ].includes(quelle.role);
 
 // Manche Geräte haben mehrere Quellen: eine eigene und dazu einen Stromzähler, oder ein DC-Speicher sein Ladegerät und
 // seine Einspeisung. Auf der Seite „Quellen“ steht das Gerät einmal, das Übrige darunter.
-export function hauptVerbindung(q: Quelle, alle: Quelle[]): Quelle | undefined {
+export function hauptVerbindung(quelle: Quelle, alle: Quelle[]): Quelle | undefined {
   const eltern = (y: Quelle) =>
     alle.find(
       (x) =>
@@ -420,10 +440,10 @@ export function hauptVerbindung(q: Quelle, alle: Quelle[]): Quelle | undefined {
           x.dcLinkedCharger === y.id),
     );
 
-  const h = eltern(q);
+  const elternquelle = eltern(quelle);
   // im Kreis verknüpft: lieber einzeln zeigen als gar nicht
-  for (let x = h, n = 0; x; x = eltern(x)) if (x.id === q.id || ++n > 8) return undefined;
-  return h;
+  for (let x = elternquelle, n = 0; x; x = eltern(x)) if (x.id === quelle.id || ++n > 8) return undefined;
+  return elternquelle;
 }
 
 // Welche Geräte ließen sich für diese Quelle neu eintragen?
@@ -444,18 +464,22 @@ const neuesGeraet = (a: Anlage, art: Art, q: string, name: string): Anlage =>
 
 // Zuordnungen von der Seite „Quellen“, auch „neu:<Art>:<Name>“ für ein Gerät, das dabei entsteht: Kennung der Quelle zu
 // Gerät, leer heißt keinem.
-export const verknuepfeAlle = (a: Anlage, z: Record<string, string>): Anlage =>
-  Object.entries(z).reduce((n, [q, t]) => {
+export const verknuepfeAlle = (anlage: Anlage, zuordnungen: Record<string, string>): Anlage =>
+  Object.entries(zuordnungen).reduce((bisherige, [quellenId, teilId]) => {
     const frei: Anlage = {
-      ...n,
-      teile: n.teile.map((x) => (x.quellen?.includes(q) ? { ...x, quellen: x.quellen.filter((y) => y !== q) } : x)),
+      ...bisherige,
+      teile: bisherige.teile.map((x) =>
+        x.quellen?.includes(quellenId) ? { ...x, quellen: x.quellen.filter((y) => y !== quellenId) } : x,
+      ),
     };
-    if (t.startsWith(NEU)) {
-      const [, art, ...name] = t.split(":");
-      return neuesGeraet(frei, art as Art, q, name.join(":"));
+    if (teilId.startsWith(NEU)) {
+      const [, art, ...name] = teilId.split(":");
+      return neuesGeraet(frei, art as Art, quellenId, name.join(":"));
     }
-    return teil(frei, t) ? verknuepfe(frei, t, q) : { ...frei, verworfen: [...new Set([...frei.verworfen, q])] };
-  }, a);
+    return teil(frei, teilId)
+      ? verknuepfe(frei, teilId, quellenId)
+      : { ...frei, verworfen: [...new Set([...frei.verworfen, quellenId])] };
+  }, anlage);
 
 // Quelle einem Baustein zuordnen.
 export const verknuepfe = (a: Anlage, teilId: string, quelle: string): Anlage => {
@@ -469,8 +493,8 @@ export const verknuepfe = (a: Anlage, teilId: string, quelle: string): Anlage =>
 };
 
 // Eine neue Quelle für ein Gerät. Rolle, Gerätetyp und Bedeutung der Felder stehen damit schon fest.
-export function quelleFuer(t: Teil): Quelle | null {
-  const w = t.werte;
+export function quelleFuer(teil: Teil): Quelle | null {
+  const werte = teil.werte;
   const feld = (s: Stelle): SourceField => ({
     metric: s.metric,
     jsonPath: "",
@@ -480,10 +504,10 @@ export function quelleFuer(t: Teil): Quelle | null {
     ...(s.zweck ? { zweck: s.zweck } : {}),
   });
 
-  const stellen = (STELLEN[t.art] ?? [])
+  const stellen = (STELLEN[teil.art] ?? [])
     .filter((s) => s.wichtig || ["energie", "bezug", "einspeisung", "unten"].includes(s.k))
     .map(feld);
-  const basis: Quelle = { ...neueQuelle(), label: t.name, fields: stellen, zuordnung: 1 };
+  const basis: Quelle = { ...neueQuelle(), label: teil.name, fields: stellen, zuordnung: 1 };
   const verbraucher = (deviceType: string, x: Partial<Quelle> = {}): Quelle => ({
     ...basis,
     role: "consumer",
@@ -517,7 +541,7 @@ export function quelleFuer(t: Teil): Quelle | null {
     ],
   });
 
-  switch (t.art) {
+  switch (teil.art) {
     case "netz":
       return { ...basis, role: "grid" };
     case "pv":
@@ -547,7 +571,7 @@ export function quelleFuer(t: Teil): Quelle | null {
     case "kessel":
     case "ofen":
     case "bhkw": {
-      const b = String(w.brennstoff ?? "");
+      const b = String(werte.brennstoff ?? "");
       if (b === "scheitholz" || b === "hackschnitzel") return { ...brenn(b), bsMessung: "hand", fields: [], url: "" };
       return ["gas", "oel", "fluessiggas", "pellets"].includes(b) ? brenn(b) : null;
     }
@@ -566,7 +590,7 @@ export function quelleFuer(t: Teil): Quelle | null {
               ["fuehlerUnten", "fuehlerUntenPct"],
               ["bezug", "speicherBezugC"],
             ] as const
-          ).flatMap(([k, f]) => (typeof w[k] === "number" ? [[f, w[k]]] : [])),
+          ).flatMap(([k, f]) => (typeof werte[k] === "number" ? [[f, werte[k]]] : [])),
         ),
       };
     case "wasser":
@@ -617,91 +641,100 @@ export const loeseZusatz = (alle: Quelle[], id: string, s: Stelle): { quellen: Q
 // Liefert die geänderten Quellen und, falls eine neue dabei ist, deren Kennung zum Verknüpfen.
 export function ordneZu(
   alle: Quelle[],
-  t: Teil,
-  s: Stelle,
-  w: Wahl,
+  teil: Teil,
+  stelle: Stelle,
+  wahl: Wahl,
 ): { quellen: Quelle[]; neu?: string } | { fehler: string } {
-  const haupt = hauptQuelle(t, alle);
+  const haupt = hauptQuelle(teil, alle);
   const ersetze = (id: string, p: (q: Quelle) => Partial<Quelle>) =>
     alle.map((q) => (q.id === id ? { ...q, ...p(q) } : q));
 
-  if (w.art === "feld") {
+  if (wahl.art === "feld") {
     return {
-      quellen: ersetze(w.quelle, (q) => ({
-        fields: s.zweck
-          ? setzeZweck(q.fields, w.feld, s.zweck)
+      quellen: ersetze(wahl.quelle, (q) => ({
+        fields: stelle.zweck
+          ? setzeZweck(q.fields, wahl.feld, stelle.zweck)
           : q.fields.map((f, i) => {
-              if (i === w.feld) return { ...f, metric: s.metric };
-              if (f.metric === s.metric) return { ...f, metric: "info" as Metric };
+              if (i === wahl.feld) return { ...f, metric: stelle.metric };
+              if (f.metric === stelle.metric) return { ...f, metric: "info" as Metric };
               return f;
             }),
       })),
     };
   }
 
-  if (w.art === "leistung") {
-    if (!haupt) return { fehler: `${t.name} hat noch keine eigene Quelle.` };
-    if (haupt.id === w.quelle) return { fehler: "Das ist die Quelle selbst." };
-    return { quellen: ersetze(haupt.id, () => ({ powerSourceId: w.quelle })) };
+  if (wahl.art === "leistung") {
+    if (!haupt) return { fehler: `${teil.name} hat noch keine eigene Quelle.` };
+    if (haupt.id === wahl.quelle) return { fehler: "Das ist die Quelle selbst." };
+    return { quellen: ersetze(haupt.id, () => ({ powerSourceId: wahl.quelle })) };
   }
 
-  const platz = { l: s.l, z: s.zweck, metric: s.metric, unit: s.einheit, typ: s.typ, auch: s.auch };
+  const platz = {
+    l: stelle.l,
+    z: stelle.zweck,
+    metric: stelle.metric,
+    unit: stelle.einheit,
+    typ: stelle.typ,
+    auch: stelle.auch,
+  };
   if (!haupt) {
-    const n = quelleFuer(t);
-    const kwh = n?.bsArt === "gas" && ["kWh", "MWh", "Wh"].includes(w.e?.einheit ?? "");
-    if (n && kwh) n.bsEinheit = "kwh";
-    return !n
+    const quelle = quelleFuer(teil);
+    const kwh = quelle?.bsArt === "gas" && ["kWh", "MWh", "Wh"].includes(wahl.e?.einheit ?? "");
+    if (quelle && kwh) quelle.bsEinheit = "kwh";
+    return !quelle
       ? { fehler: "Dieses Gerät kann FLUX noch nicht auslesen." }
       : {
           quellen: [
             ...alle,
             {
-              ...n,
-              connection: w.system,
+              ...quelle,
+              connection: wahl.system,
               url: "",
-              ...(n.bsMessung === "hand" && s.k === "verbrauch" ? { bsMessung: "zaehler" } : {}),
+              ...(quelle.bsMessung === "hand" && stelle.k === "verbrauch" ? { bsMessung: "zaehler" } : {}),
               fields: setzePlatz(
                 [],
-                n.role === "brennstoff" && s.zweck === "haupt" ? { ...platz, unit: bsEinheit(n) } : platz,
-                w.id,
-                w.e,
+                quelle.role === "brennstoff" && stelle.zweck === "haupt"
+                  ? { ...platz, unit: bsEinheit(quelle) }
+                  : platz,
+                wahl.id,
+                wahl.e,
               ),
             },
           ],
-          neu: n.id,
+          neu: quelle.id,
         };
   }
 
-  if (haupt.connection === w.system) {
+  if (haupt.connection === wahl.system) {
     return {
       quellen: ersetze(haupt.id, (q) => ({
         fields: setzePlatz(
           q.fields ?? [],
-          q.role === "brennstoff" && s.zweck === "haupt" ? { ...platz, unit: bsEinheit(q) } : platz,
-          w.id,
-          w.e,
+          q.role === "brennstoff" && stelle.zweck === "haupt" ? { ...platz, unit: bsEinheit(q) } : platz,
+          wahl.id,
+          wahl.e,
         ),
       })),
     };
   }
 
-  if (s.metric === "energyTotal") {
+  if (stelle.metric === "energyTotal") {
     // Zählerstände gehören zu dem Zähler, der auch die Leistung misst.
     const z = alle.find((q) => q.id === haupt.powerSourceId);
-    return z?.connection === w.system
-      ? { quellen: ersetze(z.id, (q) => ({ fields: setzePlatz(q.fields ?? [], platz, w.id, w.e) })) }
+    return z?.connection === wahl.system
+      ? { quellen: ersetze(z.id, (q) => ({ fields: setzePlatz(q.fields ?? [], platz, wahl.id, wahl.e) })) }
       : {
           fehler:
             "Ordne zuerst die Leistung aus demselben System zu. Der Zählerstand kommt dann vom selben Stromzähler.",
         };
   }
 
-  if (!istLeistung(s)) {
-    return kannErgaenzen(haupt, s)
+  if (!istLeistung(stelle)) {
+    return kannErgaenzen(haupt, stelle)
       ? {
           quellen: ersetze(haupt.id, (q) => ({
-            haZusatz: setzePlatz(q.haZusatz ?? [], platz, w.id, w.e).map((f) =>
-              f.jsonPath === w.id && w.system !== "homeassistant" ? { ...f, system: w.system } : f,
+            haZusatz: setzePlatz(q.haZusatz ?? [], platz, wahl.id, wahl.e).map((f) =>
+              f.jsonPath === wahl.id && wahl.system !== "homeassistant" ? { ...f, system: wahl.system } : f,
             ),
           })),
         }
@@ -709,27 +742,27 @@ export function ordneZu(
   }
 
   // Das Gerät hat schon eine eigene Anbindung, nur der Strom kommt von woanders: eigene Quelle für den Zähler.
-  const n: Quelle = {
+  const neueQuelleNetz: Quelle = {
     ...neueQuelle(),
-    label: `Stromzähler ${t.name}`,
+    label: `Stromzähler ${teil.name}`,
     role: "consumer",
-    connection: w.system,
+    connection: wahl.system,
     url: "",
     zuordnung: 1,
-    fields: setzePlatz([], platz, w.id, w.e),
+    fields: setzePlatz([], platz, wahl.id, wahl.e),
   };
 
-  return { quellen: [...ersetze(haupt.id, () => ({ powerSourceId: n.id })), n] };
+  return { quellen: [...ersetze(haupt.id, () => ({ powerSourceId: neueQuelleNetz.id })), neueQuelleNetz] };
 }
 
 // Felder, die für eine Messstelle in Frage kommen: aus den eigenen Quellen, gleiche Einheit und noch ohne Aufgabe.
 // Bei HeishaMon stehen die Felder fest, dort wählt man die Werte in der Quelle aus.
 export const freieFelder = (
-  t: Teil,
-  s: Stelle,
+  teil: Teil,
+  stelle: Stelle,
   alle: Quelle[],
 ): Array<{ quelle: Quelle; feld: SourceField; i: number }> =>
-  (t.quellen ?? [])
+  (teil.quellen ?? [])
     .flatMap((id) => alle.filter((q) => q.id === id))
     .filter((q) => !String(q.wpAnbindung ?? "").startsWith("heishamon") || istSystem(q.connection))
     .flatMap((q) => (q.fields ?? []).map((feld, i) => ({ quelle: q, feld, i })))
@@ -737,26 +770,26 @@ export const freieFelder = (
       ({ feld: f }) =>
         !!f.jsonPath.trim() &&
         !f.zweck &&
-        (s.typ === "bool"
+        (stelle.typ === "bool"
           ? f.valueType === "bool"
-          : s.typ === "string"
+          : stelle.typ === "string"
             ? f.valueType === "string"
             : (f.valueType ?? "number") === "number" &&
-              ((!s.einheit && !s.auch) || f.unit === s.einheit || !!s.auch?.includes(f.unit))) &&
-        (s.zweck ? f.metric === "info" || f.metric === s.metric : f.metric === "info"),
+              ((!stelle.einheit && !stelle.auch) || f.unit === stelle.einheit || !!stelle.auch?.includes(f.unit))) &&
+        (stelle.zweck ? f.metric === "info" || f.metric === stelle.metric : f.metric === "info"),
     );
 
 // Quellen, die allein die Leistung für ein anderes Gerät liefern dürfen.
-export const leistungsQuellen = (a: Anlage, t: Teil, alle: Quelle[]): Quelle[] =>
+export const leistungsQuellen = (anlage: Anlage, teil: Teil, alle: Quelle[]): Quelle[] =>
   alle.filter(
     (q) =>
       ["consumer", "helper", "info"].includes(q.role) &&
       !q.powerSourceId &&
       !q.subordinateOf &&
-      !t.quellen?.includes(q.id) &&
+      !teil.quellen?.includes(q.id) &&
       (q.fields ?? []).some((f) => f.metric === "power" && f.jsonPath.trim()) &&
       (() => {
-        const b = teilVon(a, q, alle);
+        const b = teilVon(anlage, q, alle);
         return !b || b.art === "verbraucher" || b.art === "zaehler";
       })(),
   );

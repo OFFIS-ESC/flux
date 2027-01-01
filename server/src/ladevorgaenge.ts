@@ -28,14 +28,14 @@ const AB_KWH = 0.05,
 const zwischen = new Map<string, { am: number; l: EvccSession[] }>();
 
 function ausVerlauf(src: SourceConfig): EvccSession[] {
-  const z = zwischen.get(src.id);
-  if (z && Date.now() - z.am < 300_000) return z.l;
-  const q = db
+  const gemerkt = zwischen.get(src.id);
+  if (gemerkt && Date.now() - gemerkt.am < 300_000) return gemerkt.l;
+  const viertelstunden = db
     .getConsumerViertelstunden(src.id, "0000", "9999")
     .filter((x) => x.verbrauch >= AB_KWH)
     .map((x) => ({ ...x, ms: Date.parse(x.ts) }));
-  const gruppen: Array<typeof q> = [];
-  for (const x of q) {
+  const gruppen: Array<typeof viertelstunden> = [];
+  for (const x of viertelstunden) {
     const g = gruppen.at(-1);
     if (g && x.ms - g.at(-1)!.ms <= PAUSE * SLOT) {
       g.push(x);
@@ -50,55 +50,57 @@ function ausVerlauf(src: SourceConfig): EvccSession[] {
   >();
   const basis = db.loadSettings();
   const tag = (ms: number) => {
-    const d = new Date(ms);
-    const p = (n: number) => String(n).padStart(2, "0");
-    const k = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-    let t = tage.get(k);
-    if (!t) {
-      const g = db.dayBounds(k);
-      t = {
-        s: { ...basis, ...db.effectiveSettings(k) },
-        spot: db.getSpotpreise(k)?.prices ?? null,
+    const datum = new Date(ms);
+    const zweistellig = (n: number) => String(n).padStart(2, "0");
+    const schluessel = `${datum.getFullYear()}-${zweistellig(datum.getMonth() + 1)}-${zweistellig(datum.getDate())}`;
+    let tageswerte = tage.get(schluessel);
+    if (!tageswerte) {
+      const grenzen = db.dayBounds(schluessel);
+      tageswerte = {
+        s: { ...basis, ...db.effectiveSettings(schluessel) },
+        spot: db.getSpotpreise(schluessel)?.prices ?? null,
         haus: new Map(
           db
-            .getViertelstunden(g.von, g.bis)
+            .getViertelstunden(grenzen.von, grenzen.bis)
             .map((e) => [e.ts, { verbrauch: e.verbrauch, eigen: (e.verbrauchPv ?? 0) + (e.verbrauchSpeicher ?? 0) }]),
         ),
       };
 
-      tage.set(k, t);
+      tage.set(schluessel, tageswerte);
     }
 
-    return t;
+    return tageswerte;
   };
 
-  const l = gruppen.flatMap((g): EvccSession[] => {
-    const kwh = g.reduce((n, x) => n + x.verbrauch, 0);
+  const ladevorgaenge = gruppen.flatMap((gruppe): EvccSession[] => {
+    const kwh = gruppe.reduce((n, x) => n + x.verbrauch, 0);
     if (kwh < KLEINSTE) return [];
     let sonne = 0,
       kosten = 0,
       bekannt = true;
 
-    for (const x of g) {
-      const start = new Date(x.ms - SLOT);
-      const t = tag(x.ms - SLOT);
-      const h = t.haus.get(x.ts);
-      if (!h || !(h.verbrauch > 0)) {
+    for (const viertelstunde of gruppe) {
+      const start = new Date(viertelstunde.ms - SLOT);
+      const tageswerte = tag(viertelstunde.ms - SLOT);
+      const haus = tageswerte.haus.get(viertelstunde.ts);
+      if (!haus || !(haus.verbrauch > 0)) {
         bekannt = false;
         continue;
       }
       // Eigener Strom verteilt sich auf alles, was gerade läuft. Er kostet die entgangene Einspeisevergütung.
-      const teil = x.verbrauch * Math.min(1, h.eigen / h.verbrauch);
+      const teil = viertelstunde.verbrauch * Math.min(1, haus.eigen / haus.verbrauch);
       sonne += teil;
-      kosten += (x.verbrauch - teil) * bezugspreisVS(t.s, start, preisAm(t.spot, start)) + teil * einspeiseWertEur(t.s);
+      kosten +=
+        (viertelstunde.verbrauch - teil) * bezugspreisVS(tageswerte.s, start, preisAm(tageswerte.spot, start)) +
+        teil * einspeiseWertEur(tageswerte.s);
     }
 
-    const sek = g.length * 900;
+    const sek = gruppe.length * 900;
     const iso = (ms: number) => new Date(ms).toISOString();
     return [
       {
-        created: iso(g[0].ms - SLOT),
-        finished: iso(g.at(-1)!.ms),
+        created: iso(gruppe[0].ms - SLOT),
+        finished: iso(gruppe.at(-1)!.ms),
         loadpoint: src.label,
         vehicle: "",
         chargedEnergy: Math.round(kwh * 100) / 100,
@@ -111,6 +113,6 @@ function ausVerlauf(src: SourceConfig): EvccSession[] {
     ];
   });
 
-  zwischen.set(src.id, { am: Date.now(), l });
-  return l;
+  zwischen.set(src.id, { am: Date.now(), l: ladevorgaenge });
+  return ladevorgaenge;
 }

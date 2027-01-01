@@ -75,16 +75,16 @@ function tasmotaPower(channel: number): string {
 // Gerät ein- oder ausschalten. `channel` zählt ab 0.
 export async function switchSource(src: SourceConfig, channel: number, on: boolean): Promise<boolean> {
   if (src.haSchalter || istSystem(src.connection)) {
-    const r = src.haSchalter
+    const antwort = src.haSchalter
       ? await schalte(systemDer(src), src.haSchalter, on)
       : { ok: false, error: "kein Schalter ausgewählt" };
     db.addLog(
-      r.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn,
+      antwort.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn,
       "switch",
-      `${src.id} ${src.haSchalter ?? ""} -> ${on ? "AN" : "AUS"} (${SYSTEMNAME[systemDer(src)]})${r.ok ? "" : `: ${r.error}`}`,
+      `${src.id} ${src.haSchalter ?? ""} -> ${on ? "AN" : "AUS"} (${SYSTEMNAME[systemDer(src)]})${antwort.ok ? "" : `: ${antwort.error}`}`,
     );
 
-    return r.ok;
+    return antwort.ok;
   }
 
   const base = switchBase(src);
@@ -112,8 +112,8 @@ export async function switchSource(src: SourceConfig, channel: number, on: boole
     return true;
   }
   // Gen1-Fallback
-  const g1 = `${base}/relay/${channel}?turn=${on ? "on" : "off"}`;
-  if (await httpGet(g1)) {
+  const ersteGeneration = `${base}/relay/${channel}?turn=${on ? "on" : "off"}`;
+  if (await httpGet(ersteGeneration)) {
     db.addLog(db.LOG_LEVELS.info, "switch", `${src.id} Kanal ${channel} -> ${on ? "AN" : "AUS"} (Gen1)`);
     return true;
   }
@@ -127,8 +127,8 @@ export async function switchSource(src: SourceConfig, channel: number, on: boole
 function extractSwitchState(doc: any, channel: number): boolean | null {
   if (!doc || typeof doc !== "object") return null;
   // Gen2/3: { "switch:0": { output: true, ... } }
-  const sw = doc[`switch:${channel}`];
-  if (sw && typeof sw.output === "boolean") return sw.output;
+  const schalter = doc[`switch:${channel}`];
+  if (schalter && typeof schalter.output === "boolean") return schalter.output;
   // Gen1 Gesamtstatus: { relays: [ { ison: true }, ... ] }
   if (Array.isArray(doc.relays) && doc.relays[channel] && typeof doc.relays[channel].ison === "boolean") {
     return doc.relays[channel].ison;
@@ -176,8 +176,8 @@ export async function getSwitchState(src: SourceConfig, channel: number): Promis
   const hasPollUrl = !!(src.url && src.url.trim());
   if (hasPollUrl) {
     const polled = await readCached(src.url!.trim());
-    const st = extractSwitchState(polled, channel);
-    if (st != null) return st;
+    const zustand = extractSwitchState(polled, channel);
+    if (zustand != null) return zustand;
     // Wird die Quelle regulär gepollt, aber die Poll-URL liefert keinen (aktuellen)
     // Zustand, ist das Gerät praktisch offline. Dann NICHT noch mehrere weitere
     // Endpunkte durchprobieren (die alle in Timeouts laufen und sich aufstauen) –
@@ -210,9 +210,9 @@ export async function getSwitchState(src: SourceConfig, channel: number): Promis
   if (g1st != null) return g1st;
 
   // 5) Fallback: spezifische Endpunkte (nur wenn die Sammelstatus nichts gaben).
-  const g2 = await readCached(`${base}/rpc/Switch.GetStatus?id=${channel}`);
-  if (g2 && typeof g2.output === "boolean") return g2.output;
-  const g1 = await readCached(`${base}/relay/${channel}`);
-  if (g1 && typeof g1.ison === "boolean") return g1.ison;
+  const zweiteGeneration = await readCached(`${base}/rpc/Switch.GetStatus?id=${channel}`);
+  if (zweiteGeneration && typeof zweiteGeneration.output === "boolean") return zweiteGeneration.output;
+  const ersteGeneration = await readCached(`${base}/relay/${channel}`);
+  if (ersteGeneration && typeof ersteGeneration.ison === "boolean") return ersteGeneration.ison;
   return null;
 }

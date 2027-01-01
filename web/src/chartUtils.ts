@@ -30,8 +30,8 @@ export function niceScale(rawMax: number, targetSteps = 5): { max: number; ticks
   const max = Math.ceil(rawMax / step) * step;
   const ticks: number[] = [];
   // Rundungsfehler vermeiden: Anzahl Schritte bestimmen und iterieren.
-  const n = Math.round(max / step);
-  for (let i = 0; i <= n; i++) ticks.push(+(i * step).toFixed(10));
+  const schritte = Math.round(max / step);
+  for (let i = 0; i <= schritte; i++) ticks.push(+(i * step).toFixed(10));
   return { max, ticks };
 }
 
@@ -54,16 +54,16 @@ export function einheitLabel(einheit: EnergieEinheit): string {
 }
 
 // Achsen-Beschriftung je Tick abhängig von Einheit/Größenordnung formatieren.
-export function fmtTick(v: number, einheit: EnergieEinheit): string {
-  if (v === 0) return "0";
+export function fmtTick(wert: number, einheit: EnergieEinheit): string {
+  if (wert === 0) return "0";
   if (einheit === "w") {
     // Leistung: ganzzahlig, ab 1000 mit Tausenderpunkt.
-    return Math.round(v).toLocaleString("de-DE");
+    return Math.round(wert).toLocaleString("de-DE");
   }
   // kWh: bis 2 Nachkommastellen, aber ohne unnötige Nullen.
-  if (Math.abs(v) >= 10) return nf(v, 0);
-  if (Math.abs(v) >= 1) return nf(v, 1);
-  return nf(v, 2);
+  if (Math.abs(wert) >= 10) return zahlText(wert, 0);
+  if (Math.abs(wert) >= 1) return zahlText(wert, 1);
+  return zahlText(wert, 2);
 }
 
 // Zentrale deutsche Zahlformatierung: Komma als Dezimaltrenner, Punkt als
@@ -72,7 +72,7 @@ export function fmtTick(v: number, einheit: EnergieEinheit): string {
 // toLocaleString = Komma). `dezimal` legt die feste Nachkommastellenzahl fest;
 // wird sie weggelassen, wird kaufmännisch bis 2 Stellen gerundet ohne
 // aufgefüllte Nullen.
-export function nf(wert: number, dezimal?: number): string {
+export function zahlText(wert: number, dezimal?: number): string {
   if (!Number.isFinite(wert)) return "–";
   if (dezimal == null) {
     return wert.toLocaleString("de-DE", { maximumFractionDigits: 2 });
@@ -84,7 +84,8 @@ export function nf(wert: number, dezimal?: number): string {
 }
 
 // Temperatur mit Einheit, und Namen, die in eine Zeichnung passen müssen.
-export const grad = (v: number | null | undefined, dezimal = 1): string => (v == null ? "–" : `${nf(v, dezimal)} °C`);
+export const grad = (v: number | null | undefined, dezimal = 1): string =>
+  v == null ? "–" : `${zahlText(v, dezimal)} °C`;
 // Text auf n Zeichen kürzen.
 export const kurz = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 

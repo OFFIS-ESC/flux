@@ -85,7 +85,7 @@ const insertAccessStmt = db.prepare(
 );
 
 // Ereignis der Zugangskontrolle festhalten. Die ältesten fallen heraus.
-export function addAccessLog(e: {
+export function addAccessLog(eintrag: {
   sourceId: string;
   ts: string;
   art: string;
@@ -94,7 +94,15 @@ export function addAccessLog(e: {
   ergebnis?: string;
   name?: string;
 }): void {
-  insertAccessStmt.run(e.sourceId, e.ts, e.art, e.wert, e.bits ?? null, e.ergebnis ?? null, e.name ?? null);
+  insertAccessStmt.run(
+    eintrag.sourceId,
+    eintrag.ts,
+    eintrag.art,
+    eintrag.wert,
+    eintrag.bits ?? null,
+    eintrag.ergebnis ?? null,
+    eintrag.name ?? null,
+  );
   // Ringpuffer: alte Einträge kappen.
   db.prepare("DELETE FROM access_log WHERE id NOT IN (SELECT id FROM access_log ORDER BY id DESC LIMIT ?)").run(
     ACCESS_LOG_MAX,
@@ -129,20 +137,26 @@ export interface PushEintrag {
 const PUSH_LOG_MAX = 100;
 
 // Nachricht festhalten, auch wenn sie niemanden erreicht hat (`grund`).
-export function addPushLog(e: { titel: string; text: string; kanal: string; gesendet: boolean; grund?: string }): void {
-  const g = e.gesendet ? 1 : 0;
+export function addPushLog(eintrag: {
+  titel: string;
+  text: string;
+  kanal: string;
+  gesendet: boolean;
+  grund?: string;
+}): void {
+  const gesendet = eintrag.gesendet ? 1 : 0;
   db.prepare("INSERT INTO push_log (ts, titel, text, kanal, gesendet, grund) VALUES (?, ?, ?, ?, ?, ?)").run(
     new Date().toISOString(),
-    e.titel,
-    e.text.slice(0, 2000),
-    e.kanal,
-    g,
-    e.grund ?? null,
+    eintrag.titel,
+    eintrag.text.slice(0, 2000),
+    eintrag.kanal,
+    gesendet,
+    eintrag.grund ?? null,
   );
 
   db.prepare(
     "DELETE FROM push_log WHERE gesendet = ? AND id NOT IN (SELECT id FROM push_log WHERE gesendet = ? ORDER BY id DESC LIMIT ?)",
-  ).run(g, g, PUSH_LOG_MAX);
+  ).run(gesendet, gesendet, PUSH_LOG_MAX);
 }
 
 // Verschickte Nachrichten, neueste zuerst.

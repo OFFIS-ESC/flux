@@ -68,8 +68,8 @@ function prusaGet(cfg: PrusaConfig, pfad: string, timeoutMs = 6000): Promise<{ s
           timeout: timeoutMs,
         },
         (res) => {
-          let t = "";
-          res.on("data", (c) => (t += c));
+          let text = "";
+          res.on("data", (c) => (text += c));
           res.on("end", () => {
             // Digest-Challenge: bei 401 mit WWW-Authenticate erneut mit Antwort senden.
             if (res.statusCode === 401 && cfg.auth === "digest" && erlaubeRetry && res.headers["www-authenticate"]) {
@@ -83,7 +83,7 @@ function prusaGet(cfg: PrusaConfig, pfad: string, timeoutMs = 6000): Promise<{ s
               return;
             }
 
-            resolve({ status: res.statusCode ?? 0, text: t });
+            resolve({ status: res.statusCode ?? 0, text: text });
           });
         },
       );
@@ -104,10 +104,10 @@ function prusaGet(cfg: PrusaConfig, pfad: string, timeoutMs = 6000): Promise<{ s
 function digestAntwort(cfg: PrusaConfig, methode: string, uri: string, challenge: string): string {
   const teile: Record<string, string> = {};
   const regex = /(\w+)=(?:"([^"]*)"|([^,]*))/g;
-  let m: RegExpExecArray | null;
-  const c = challenge.replace(/^Digest\s+/i, "");
-  while ((m = regex.exec(c)) !== null) {
-    teile[m[1]] = m[2] ?? m[3] ?? "";
+  let treffer: RegExpExecArray | null;
+  const angaben = challenge.replace(/^Digest\s+/i, "");
+  while ((treffer = regex.exec(angaben)) !== null) {
+    teile[treffer[1]] = treffer[2] ?? treffer[3] ?? "";
   }
   const realm = teile.realm ?? "";
   const nonce = teile.nonce ?? "";
@@ -153,27 +153,29 @@ export async function pollPrusa(cfg: PrusaConfig): Promise<PrusaState> {
     if (printerRes.status === 0 && jobRes.status === 0) {
       return { ok: false, error: "Drucker nicht erreichbar" };
     }
-    const st: PrusaState = { ok: true };
+    const zustand: PrusaState = { ok: true };
 
     // /api/printer
     try {
-      const p = JSON.parse(printerRes.text);
+      const drucker = JSON.parse(printerRes.text);
       // Struktur kann variieren: temperature.tool0 / .bed (OctoPrint-Stil) oder
       // telemetry/printer-Objekt (PrusaLink v1). Tolerant lesen.
-      const temp = p.temperature ?? {};
-      st.tempNozzle = num(temp.tool0?.actual) ?? num(p.printer?.temp_nozzle) ?? num(p.telemetry?.["temp-nozzle"]);
-      st.tempNozzleTarget = num(temp.tool0?.target) ?? num(p.printer?.target_nozzle);
-      st.tempBed = num(temp.bed?.actual) ?? num(p.printer?.temp_bed) ?? num(p.telemetry?.["temp-bed"]);
-      st.tempBedTarget = num(temp.bed?.target) ?? num(p.printer?.target_bed);
-      st.axisX = num(p.printer?.axis_x) ?? num(p.telemetry?.["axis-x"]);
-      st.axisY = num(p.printer?.axis_y) ?? num(p.telemetry?.["axis-y"]);
-      st.axisZ = num(p.printer?.axis_z) ?? num(p.telemetry?.["axis-z"]) ?? num(p.telemetry?.["z-height"]);
-      st.flow = num(p.printer?.flow) ?? num(p.telemetry?.flow);
-      st.speed = num(p.printer?.speed) ?? num(p.telemetry?.["print-speed"]);
-      st.fanHotend = num(p.printer?.fan_hotend);
-      st.fanPrint = num(p.printer?.fan_print);
+      const temp = drucker.temperature ?? {};
+      zustand.tempNozzle =
+        num(temp.tool0?.actual) ?? num(drucker.printer?.temp_nozzle) ?? num(drucker.telemetry?.["temp-nozzle"]);
+      zustand.tempNozzleTarget = num(temp.tool0?.target) ?? num(drucker.printer?.target_nozzle);
+      zustand.tempBed = num(temp.bed?.actual) ?? num(drucker.printer?.temp_bed) ?? num(drucker.telemetry?.["temp-bed"]);
+      zustand.tempBedTarget = num(temp.bed?.target) ?? num(drucker.printer?.target_bed);
+      zustand.axisX = num(drucker.printer?.axis_x) ?? num(drucker.telemetry?.["axis-x"]);
+      zustand.axisY = num(drucker.printer?.axis_y) ?? num(drucker.telemetry?.["axis-y"]);
+      zustand.axisZ =
+        num(drucker.printer?.axis_z) ?? num(drucker.telemetry?.["axis-z"]) ?? num(drucker.telemetry?.["z-height"]);
+      zustand.flow = num(drucker.printer?.flow) ?? num(drucker.telemetry?.flow);
+      zustand.speed = num(drucker.printer?.speed) ?? num(drucker.telemetry?.["print-speed"]);
+      zustand.fanHotend = num(drucker.printer?.fan_hotend);
+      zustand.fanPrint = num(drucker.printer?.fan_print);
       // Status
-      st.state = p.state?.text ?? p.printer?.state ?? p.state;
+      zustand.state = drucker.state?.text ?? drucker.printer?.state ?? drucker.state;
     } catch {
       /* printer unlesbar */
     }
@@ -181,26 +183,32 @@ export async function pollPrusa(cfg: PrusaConfig): Promise<PrusaState> {
     // /api/job
     try {
       if (jobRes.text && jobRes.text.trim() && jobRes.text.trim() !== "{}") {
-        const j = JSON.parse(jobRes.text);
+        const auftrag = JSON.parse(jobRes.text);
         // OctoPrint-Stil: job.file.display / progress.completion / progress.printTimeLeft
         // PrusaLink v1: file.display_name / progress (0..100) / time_remaining
-        const datei = j.job?.file?.display_name ?? j.job?.file?.name ?? j.file?.display_name ?? j.file?.name;
+        const datei =
+          auftrag.job?.file?.display_name ??
+          auftrag.job?.file?.name ??
+          auftrag.file?.display_name ??
+          auftrag.file?.name;
         if (datei) {
-          st.jobDatei = String(datei);
-          st.jobAktiv = true;
+          zustand.jobDatei = String(datei);
+          zustand.jobAktiv = true;
         }
         // Fortschritt: entweder 0..1 (completion) oder 0..100 (progress)
-        const compl = num(j.progress?.completion);
-        const prog = num(j.progress) ?? num(j.progress?.percentDone);
+        const compl = num(auftrag.progress?.completion);
+        const prog = num(auftrag.progress) ?? num(auftrag.progress?.percentDone);
         if (compl != null) {
-          st.jobFortschritt = Math.round(compl * 100);
+          zustand.jobFortschritt = Math.round(compl * 100);
         } else if (prog != null) {
-          st.jobFortschritt = Math.round(prog);
+          zustand.jobFortschritt = Math.round(prog);
         }
 
-        st.jobRestzeitSek = num(j.progress?.printTimeLeft) ?? num(j.time_remaining) ?? num(j.job?.time_remaining);
-        st.jobDruckzeitSek = num(j.progress?.printTime) ?? num(j.time_printing) ?? num(j.job?.time_printing);
-        if (st.jobFortschritt != null || st.jobDatei) st.jobAktiv = true;
+        zustand.jobRestzeitSek =
+          num(auftrag.progress?.printTimeLeft) ?? num(auftrag.time_remaining) ?? num(auftrag.job?.time_remaining);
+        zustand.jobDruckzeitSek =
+          num(auftrag.progress?.printTime) ?? num(auftrag.time_printing) ?? num(auftrag.job?.time_printing);
+        if (zustand.jobFortschritt != null || zustand.jobDatei) zustand.jobAktiv = true;
       }
     } catch {
       /* job unlesbar oder kein Job */
@@ -210,14 +218,14 @@ export async function pollPrusa(cfg: PrusaConfig): Promise<PrusaState> {
     try {
       if (versionRes.text) {
         const v = JSON.parse(versionRes.text);
-        st.firmware = v.server ?? v.firmware ?? v.text;
-        st.hostname = v.hostname ?? v.name;
+        zustand.firmware = v.server ?? v.firmware ?? v.text;
+        zustand.hostname = v.hostname ?? v.name;
       }
     } catch {
       /* version optional */
     }
 
-    return st;
+    return zustand;
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Abruf fehlgeschlagen" };
   }

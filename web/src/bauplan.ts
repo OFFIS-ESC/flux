@@ -12,16 +12,16 @@ export interface GelesenerPlan {
   v: number;
 } // v: Höhe durch Breite
 
-function alsBild(quelle: CanvasImageSource, b: number, h: number): GelesenerPlan {
-  const f = Math.min(1, MAX / Math.max(b, h));
-  const c = document.createElement("canvas");
-  c.width = Math.round(b * f);
-  c.height = Math.round(h * f);
-  const x = c.getContext("2d")!;
-  x.fillStyle = "#fff";
-  x.fillRect(0, 0, c.width, c.height);
-  x.drawImage(quelle, 0, 0, c.width, c.height);
-  return { daten: c.toDataURL("image/jpeg", 0.85).split(",")[1], v: c.height / c.width };
+function alsBild(quelle: CanvasImageSource, breite: number, hoehe: number): GelesenerPlan {
+  const faktor = Math.min(1, MAX / Math.max(breite, hoehe));
+  const leinwand = document.createElement("canvas");
+  leinwand.width = Math.round(breite * faktor);
+  leinwand.height = Math.round(hoehe * faktor);
+  const stift = leinwand.getContext("2d")!;
+  stift.fillStyle = "#fff";
+  stift.fillRect(0, 0, leinwand.width, leinwand.height);
+  stift.drawImage(quelle, 0, 0, leinwand.width, leinwand.height);
+  return { daten: leinwand.toDataURL("image/jpeg", 0.85).split(",")[1], v: leinwand.height / leinwand.width };
 }
 
 // Das Lesen von PDF-Dateien wird erst geladen, wenn jemand eine auswählt.
@@ -38,26 +38,29 @@ async function ladePdf(f: File) {
 export const istPdf = (f: File): boolean => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
 
 // Bei mehreren Seiten entscheidet der Nutzer über `frage`, welche es ist.
-export async function liesBauplan(f: File, frage: (seiten: number) => number | null): Promise<GelesenerPlan | null> {
-  if (istPdf(f)) {
-    const d = await ladePdf(f);
+export async function liesBauplan(
+  datei: File,
+  frage: (seiten: number) => number | null,
+): Promise<GelesenerPlan | null> {
+  if (istPdf(datei)) {
+    const dokument = await ladePdf(datei);
     try {
-      const nr = d.numPages > 1 ? frage(d.numPages) : 1;
-      if (!nr) return null;
-      const s = await d.getPage(Math.min(d.numPages, Math.max(1, nr)));
-      const roh = s.getViewport({ scale: 1 });
-      const v = s.getViewport({ scale: MAX / Math.max(roh.width, roh.height) });
-      const c = document.createElement("canvas");
-      c.width = Math.round(v.width);
-      c.height = Math.round(v.height);
-      await s.render({ canvasContext: c.getContext("2d")!, viewport: v }).promise;
-      return alsBild(c, c.width, c.height);
+      const seitennummer = dokument.numPages > 1 ? frage(dokument.numPages) : 1;
+      if (!seitennummer) return null;
+      const seite = await dokument.getPage(Math.min(dokument.numPages, Math.max(1, seitennummer)));
+      const roh = seite.getViewport({ scale: 1 });
+      const ausschnitt = seite.getViewport({ scale: MAX / Math.max(roh.width, roh.height) });
+      const leinwand = document.createElement("canvas");
+      leinwand.width = Math.round(ausschnitt.width);
+      leinwand.height = Math.round(ausschnitt.height);
+      await seite.render({ canvasContext: leinwand.getContext("2d")!, viewport: ausschnitt }).promise;
+      return alsBild(leinwand, leinwand.width, leinwand.height);
     } finally {
-      void d.destroy();
+      void dokument.destroy();
     }
   }
 
-  const url = URL.createObjectURL(f);
+  const url = URL.createObjectURL(datei);
   try {
     const i = new Image();
     i.src = url;

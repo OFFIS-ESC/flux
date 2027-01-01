@@ -16,36 +16,44 @@ interface Fund {
   online: boolean;
 }
 
-export function RoboterSuche({ s, set, alle }: { s: Quelle; set: (p: Partial<Quelle>) => void; alle: Quelle[] }) {
-  const [l, setL] = useState<Fund[] | null>(null);
+export function RoboterSuche({
+  quelle,
+  set,
+  alle,
+}: {
+  quelle: Quelle;
+  set: (p: Partial<Quelle>) => void;
+  alle: Quelle[];
+}) {
+  const [funde, setFunde] = useState<Fund[] | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
-  const did = s.saugerDid as string | undefined;
+  const did = quelle.saugerDid as string | undefined;
   const suche = async () => {
     setLaeuft(true);
     setFehler(null);
-    const r = await sende("api/sauger/suchen", {
-      id: s.id,
-      role: s.role,
-      saugerMarke: s.saugerMarke ?? "mova",
-      saugerRegion: s.saugerRegion ?? "eu",
-      saugerNutzer: s.saugerNutzer,
-      saugerPasswort: s.saugerPasswort,
+    const ergebnis = await sende("api/sauger/suchen", {
+      id: quelle.id,
+      role: quelle.role,
+      saugerMarke: quelle.saugerMarke ?? "mova",
+      saugerRegion: quelle.saugerRegion ?? "eu",
+      saugerNutzer: quelle.saugerNutzer,
+      saugerPasswort: quelle.saugerPasswort,
     });
 
     setLaeuft(false);
-    if (r.ok) {
-      setL(r.geraete);
+    if (ergebnis.ok) {
+      setFunde(ergebnis.geraete);
     } else {
-      setL(null);
-      setFehler(r.error);
+      setFunde(null);
+      setFehler(ergebnis.error);
     }
   };
 
   const nimm = (g: Fund) =>
-    set({ saugerDid: g.did, ...(!s.label || s.label === "Neue Quelle" ? { label: g.name } : {}) });
-  const bei = (g: Fund) => alle.find((q) => q.id !== s.id && q.role === "sauger" && q.saugerDid === g.did)?.label;
-  if (s.saugerMarke === "valetudo") {
+    set({ saugerDid: g.did, ...(!quelle.label || quelle.label === "Neue Quelle" ? { label: g.name } : {}) });
+  const bei = (g: Fund) => alle.find((q) => q.id !== quelle.id && q.role === "sauger" && q.saugerDid === g.did)?.label;
+  if (quelle.saugerMarke === "valetudo") {
     return (
       <p className="ui-neben">
         Valetudo ist eine freie Software, die auf dem Roboter läuft und die Cloud des Herstellers ersetzt. Ob es sie für
@@ -68,37 +76,37 @@ export function RoboterSuche({ s, set, alle }: { s: Quelle; set: (p: Partial<Que
         <button
           type="button"
           className="ui-btn haupt"
-          disabled={laeuft || !s.saugerNutzer || !s.saugerPasswort}
+          disabled={laeuft || !quelle.saugerNutzer || !quelle.saugerPasswort}
           onClick={() => void suche()}
         >
           {laeuft ? "Sucht …" : "Roboter suchen"}
         </button>
         <span className={did ? "ui-gut" : "ui-neben"}>
           {did
-            ? `${l?.find((g) => g.did === did)?.name ?? "Ein Roboter"} ist ausgewählt.`
+            ? `${funde?.find((g) => g.did === did)?.name ?? "Ein Roboter"} ist ausgewählt.`
             : "Noch kein Roboter ausgewählt."}
         </span>
       </div>
       {fehler && <Hinweisbox art="fehler">{fehler}</Hinweisbox>}
-      {l &&
-        (l.length ? (
+      {funde &&
+        (funde.length ? (
           <div className="sr-funde" role="radiogroup" aria-label="Roboter">
-            {l.map((g) => (
-              <label key={g.did} className="ui-haken">
+            {funde.map((fund) => (
+              <label key={fund.did} className="ui-haken">
                 <input
                   type="radio"
-                  name={`robo-${s.id}`}
-                  checked={did === g.did}
-                  disabled={!!bei(g)}
-                  onChange={() => nimm(g)}
+                  name={`robo-${quelle.id}`}
+                  checked={did === fund.did}
+                  disabled={!!bei(fund)}
+                  onChange={() => nimm(fund)}
                 />
                 <span>
-                  {g.name}
+                  {fund.name}
                   <span className="ui-neben">
                     {" "}
-                    {g.modell}
-                    {g.online ? "" : ", offline"}
-                    {bei(g) ? `, gehört schon zu „${bei(g)}“` : ""}
+                    {fund.modell}
+                    {fund.online ? "" : ", offline"}
+                    {bei(fund) ? `, gehört schon zu „${bei(fund)}“` : ""}
                   </span>
                 </span>
               </label>
@@ -107,7 +115,7 @@ export function RoboterSuche({ s, set, alle }: { s: Quelle; set: (p: Partial<Que
         ) : (
           <Hinweisbox>In diesem Konto ist kein Saugroboter. Prüfe Hersteller und Region.</Hinweisbox>
         ))}
-      {l && l.length > 1 && (
+      {funde && funde.length > 1 && (
         <p className="ui-neben">
           Für jeden weiteren Roboter legst du eine eigene Quelle mit denselben Zugangsdaten an.
         </p>

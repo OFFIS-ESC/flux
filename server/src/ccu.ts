@@ -75,16 +75,16 @@ export interface HubSnapshot {
 }
 
 // Datenpunkt-Namen -> Art (grobe Zuordnung der gängigen Homematic-Typen).
-function kindFromDatapoint(dp: string): HubKind {
-  const u = dp.toUpperCase();
-  if (u === "STATE") return "switch";
-  if (u === "LEVEL") return "dimmer";
-  if (u.includes("MOTION") || u === "PRESENCE_DETECTION_STATE") return "motion";
-  if (u.includes("CONTACT") || u === "WINDOW_STATE" || u === "DOOR_STATE") return "contact";
-  if (u.includes("ACTUAL_TEMPERATURE") || u === "TEMPERATURE") return "temperature";
-  if (u.includes("HUMIDITY")) return "humidity";
-  if (u.includes("SET_POINT_TEMPERATURE") || u === "SET_TEMPERATURE") return "climate";
-  if (u.includes("PRESS")) return "button";
+function kindFromDatapoint(datenpunkt: string): HubKind {
+  const gross = datenpunkt.toUpperCase();
+  if (gross === "STATE") return "switch";
+  if (gross === "LEVEL") return "dimmer";
+  if (gross.includes("MOTION") || gross === "PRESENCE_DETECTION_STATE") return "motion";
+  if (gross.includes("CONTACT") || gross === "WINDOW_STATE" || gross === "DOOR_STATE") return "contact";
+  if (gross.includes("ACTUAL_TEMPERATURE") || gross === "TEMPERATURE") return "temperature";
+  if (gross.includes("HUMIDITY")) return "humidity";
+  if (gross.includes("SET_POINT_TEMPERATURE") || gross === "SET_TEMPERATURE") return "climate";
+  if (gross.includes("PRESS")) return "button";
   return "sonstiges";
 }
 
@@ -108,22 +108,22 @@ const RELEVANTE_DATENPUNKTE = new Set([
   "VOLTAGE",
 ]);
 
-function wertParsen(roh: string, dp: string): number | boolean | string {
-  const u = dp.toUpperCase();
+function wertParsen(roh: string, datenpunkt: string): number | boolean | string {
+  const gross = datenpunkt.toUpperCase();
   // Boolesche Datenpunkte
   if (
-    u === "STATE" ||
-    u.includes("MOTION") ||
-    u.includes("CONTACT") ||
-    u === "WINDOW_STATE" ||
-    u === "PRESENCE_DETECTION_STATE"
+    gross === "STATE" ||
+    gross.includes("MOTION") ||
+    gross.includes("CONTACT") ||
+    gross === "WINDOW_STATE" ||
+    gross === "PRESENCE_DETECTION_STATE"
   ) {
     if (roh === "true" || roh === "1") return true;
     if (roh === "false" || roh === "0") return false;
   }
 
-  const n = Number(roh);
-  return Number.isFinite(n) ? n : roh;
+  const zahl = Number(roh);
+  return Number.isFinite(zahl) ? zahl : roh;
 }
 
 // --- CCU-spezifisch: HTTP-GET an die XML-API ---
@@ -178,12 +178,12 @@ export function parseCcuStatelist(xml: string): HubSnapshot {
     // Kanäle innerhalb dieses Geräts (bis zum nächsten </device>)
     const devInhalt = db.split("</device>")[0];
     const channelBlocks = devInhalt.split(/<channel\b/).slice(1);
-    for (const cb of channelBlocks) {
-      const chTag = "<channel " + cb.split(">")[0];
+    for (const kanalblock of channelBlocks) {
+      const chTag = "<channel " + kanalblock.split(">")[0];
       const chName = attr(chTag, "name") ?? devName;
       const chId = attr(chTag, "ise_id") ?? "";
       // Datenpunkte des Kanals
-      const dpMatches = cb.match(/<datapoint\b[^>]*\/?>/g) ?? [];
+      const dpMatches = kanalblock.match(/<datapoint\b[^>]*\/?>/g) ?? [];
       // LEVEL ist beim Heizkörperthermostat die Öffnung des Ventils, nicht die Helligkeit eines Dimmers.
       const thermostat = dpMatches.some((x) => /SET_POINT_TEMPERATURE"/i.test(x));
       for (const dpTag of dpMatches) {
@@ -201,10 +201,15 @@ export function parseCcuStatelist(xml: string): HubSnapshot {
         const opsN = Number(ops);
         const schreibbar = Number.isFinite(opsN) ? (opsN & 2) !== 0 : false;
         if (kurz.toUpperCase() === "STATE") {
-          const gt = dpFull.toUpperCase();
-          if (gt.includes("SWDO") || gt.includes("SCI") || gt.includes("RCV") || gt.includes("CONTACT")) {
+          const gross = dpFull.toUpperCase();
+          if (gross.includes("SWDO") || gross.includes("SCI") || gross.includes("RCV") || gross.includes("CONTACT")) {
             kind = "contact";
-          } else if (gt.includes("SMI") || gt.includes("SMO") || gt.includes("MOTION") || gt.includes("PIR")) {
+          } else if (
+            gross.includes("SMI") ||
+            gross.includes("SMO") ||
+            gross.includes("MOTION") ||
+            gross.includes("PIR")
+          ) {
             kind = "motion";
           } else if (schreibbar) {
             kind = "switch";
@@ -254,12 +259,12 @@ export async function schalteCcuDatenpunkt(
   wert: number | boolean,
 ): Promise<{ ok: boolean; error?: string }> {
   if (!host || !iseId) return { ok: false, error: "Host/ID fehlt" };
-  const v = typeof wert === "boolean" ? (wert ? "true" : "false") : String(wert);
+  const text = typeof wert === "boolean" ? (wert ? "true" : "false") : String(wert);
   try {
     const resp = await ccuGet(
       host,
       port || 80,
-      `/addons/xmlapi/statechange.cgi?ise_id=${encodeURIComponent(iseId)}&new_value=${encodeURIComponent(v)}`,
+      `/addons/xmlapi/statechange.cgi?ise_id=${encodeURIComponent(iseId)}&new_value=${encodeURIComponent(text)}`,
     );
 
     if (resp.includes("not_found") || resp.includes("<error")) return { ok: false, error: "CCU meldete Fehler" };
@@ -344,10 +349,10 @@ function hcuRequest(cfg: HcuConfig, pfad: string, bodyObj?: unknown, timeoutMs =
         timeout: timeoutMs,
       },
       (res) => {
-        let b = "";
-        res.on("data", (c) => (b += c));
+        let text = "";
+        res.on("data", (c) => (text += c));
         res.on("end", () => {
-          if (b.trim().startsWith("<")) {
+          if (text.trim().startsWith("<")) {
             reject(new Error("HCU lieferte HTML statt JSON (Token/SGTIN prüfen)"));
             return;
           }
@@ -357,9 +362,9 @@ function hcuRequest(cfg: HcuConfig, pfad: string, bodyObj?: unknown, timeoutMs =
           // wurden – das muss als Fehler durchschlagen, sonst wirkt ein
           // fehlgeschlagenes Schalten wie "nichts passiert".
           if (status >= 400) {
-            let detail = b.trim();
+            let detail = text.trim();
             try {
-              const j = JSON.parse(b);
+              const j = JSON.parse(text);
               detail = j?.errorCode || j?.message || detail;
             } catch {
               /* Rohtext */
@@ -370,7 +375,7 @@ function hcuRequest(cfg: HcuConfig, pfad: string, bodyObj?: unknown, timeoutMs =
           }
 
           try {
-            resolve(b ? JSON.parse(b) : {});
+            resolve(text ? JSON.parse(text) : {});
           } catch {
             resolve({});
           }
@@ -389,24 +394,25 @@ function hcuRequest(cfg: HcuConfig, pfad: string, bodyObj?: unknown, timeoutMs =
 }
 
 // functionalChannelType -> HubKind (grobe Zuordnung der gängigen HmIP-Kanäle).
-function kindFromChannelType(ct: string): HubKind {
-  const u = (ct || "").toUpperCase();
+function kindFromChannelType(kanaltyp: string): HubKind {
+  const gross = (kanaltyp || "").toUpperCase();
   // Türschlossantrieb (HmIP-DLD): DOOR_LOCK_CHANNEL steuert das Schloss.
-  if (u.includes("DOOR_LOCK")) return "lock";
-  if (u.includes("CONTACT") || u.includes("ROTARY_HANDLE")) return "contact";
-  if (u.includes("MOTION") || u.includes("PRESENCE")) return "motion";
-  if (u.includes("SWITCH")) return "switch";
-  if (u.includes("DIMMER") || u.includes("BRIGHTNESS")) return "dimmer";
-  if (u.includes("SHUTTER") || u.includes("BLIND")) return "dimmer";
-  if (u.includes("CLIMATE") || u.includes("HEATING") || u.includes("WALL_MOUNTED_THERMOSTAT")) return "climate";
-  if (u.includes("SMOKE") || u.includes("WATER") || u.includes("ALARM")) return "sonstiges";
+  if (gross.includes("DOOR_LOCK")) return "lock";
+  if (gross.includes("CONTACT") || gross.includes("ROTARY_HANDLE")) return "contact";
+  if (gross.includes("MOTION") || gross.includes("PRESENCE")) return "motion";
+  if (gross.includes("SWITCH")) return "switch";
+  if (gross.includes("DIMMER") || gross.includes("BRIGHTNESS")) return "dimmer";
+  if (gross.includes("SHUTTER") || gross.includes("BLIND")) return "dimmer";
+  if (gross.includes("CLIMATE") || gross.includes("HEATING") || gross.includes("WALL_MOUNTED_THERMOSTAT"))
+    return "climate";
+  if (gross.includes("SMOKE") || gross.includes("WATER") || gross.includes("ALARM")) return "sonstiges";
   return "sonstiges";
 }
 
 // Aus einem functionalChannel ALLE relevanten Zustandswerte ziehen (ein Kanal
 // kann mehrere haben, z. B. Thermostat: Ist-Temp, Soll-Temp, Feuchte).
 function extractChannelStates(
-  ch: any,
+  kanal: any,
 ): Array<{ datapoint: string; wert: number | boolean | string | null; einheit?: string; schaltbar: boolean }> {
   const out: Array<{
     datapoint: string;
@@ -415,35 +421,41 @@ function extractChannelStates(
     schaltbar: boolean;
   }> = [];
 
-  const t = (ch.functionalChannelType || "").toUpperCase();
-  if (t.includes("SWITCH") && ch.on != null) out.push({ datapoint: "on", wert: !!ch.on, schaltbar: true });
-  if (ch.dimLevel != null) {
-    out.push({ datapoint: "dimLevel", wert: Math.round(ch.dimLevel * 100), einheit: "%", schaltbar: true });
+  const typ = (kanal.functionalChannelType || "").toUpperCase();
+  if (typ.includes("SWITCH") && kanal.on != null) out.push({ datapoint: "on", wert: !!kanal.on, schaltbar: true });
+  if (kanal.dimLevel != null) {
+    out.push({ datapoint: "dimLevel", wert: Math.round(kanal.dimLevel * 100), einheit: "%", schaltbar: true });
   }
-  if (ch.shutterLevel != null) {
-    out.push({ datapoint: "shutterLevel", wert: Math.round(ch.shutterLevel * 100), einheit: "%", schaltbar: true });
+  if (kanal.shutterLevel != null) {
+    out.push({ datapoint: "shutterLevel", wert: Math.round(kanal.shutterLevel * 100), einheit: "%", schaltbar: true });
   }
   // Fenster-/Türkontakt: Kanaltyp SHUTTER_CONTACT_CHANNEL bzw. channelRole
   // WINDOW_SENSOR/DOOR. Der Zustand liegt direkt als STRING "CLOSED"/"OPEN" auf
   // diesem Kanal. Ein Boolean-windowState anderswo meint NICHT den Kontaktzustand.
-  const chRolle = (ch.channelRole || "").toUpperCase();
+  const chRolle = (kanal.channelRole || "").toUpperCase();
   const istKontaktKanal =
-    t.includes("CONTACT") || t.includes("ROTARY_HANDLE") || chRolle.includes("WINDOW") || chRolle.includes("DOOR");
-  if (istKontaktKanal && typeof ch.windowState === "string") {
-    out.push({ datapoint: "windowState", wert: ch.windowState.toUpperCase() !== "CLOSED", schaltbar: false });
+    typ.includes("CONTACT") || typ.includes("ROTARY_HANDLE") || chRolle.includes("WINDOW") || chRolle.includes("DOOR");
+  if (istKontaktKanal && typeof kanal.windowState === "string") {
+    out.push({ datapoint: "windowState", wert: kanal.windowState.toUpperCase() !== "CLOSED", schaltbar: false });
   }
-  if (ch.presenceDetected != null) out.push({ datapoint: "presence", wert: !!ch.presenceDetected, schaltbar: false });
-  if (ch.motionDetected != null) out.push({ datapoint: "motion", wert: !!ch.motionDetected, schaltbar: false });
+  if (kanal.presenceDetected != null)
+    out.push({ datapoint: "presence", wert: !!kanal.presenceDetected, schaltbar: false });
+  if (kanal.motionDetected != null) out.push({ datapoint: "motion", wert: !!kanal.motionDetected, schaltbar: false });
   // Temperatur: Ist-Wert (verschiedene Feldnamen je Gerät)
-  const ist = ch.actualTemperature ?? ch.valveActualTemperature;
+  const ist = kanal.actualTemperature ?? kanal.valveActualTemperature;
   if (ist != null) out.push({ datapoint: "actualTemperature", wert: ist, einheit: "°C", schaltbar: false });
-  if (ch.setPointTemperature != null) {
-    out.push({ datapoint: "setPointTemperature", wert: ch.setPointTemperature, einheit: "°C", schaltbar: true });
+  if (kanal.setPointTemperature != null) {
+    out.push({ datapoint: "setPointTemperature", wert: kanal.setPointTemperature, einheit: "°C", schaltbar: true });
   }
-  if (typeof ch.valvePosition === "number") {
-    out.push({ datapoint: "valvePosition", wert: Math.round(ch.valvePosition * 100), einheit: "%", schaltbar: false });
+  if (typeof kanal.valvePosition === "number") {
+    out.push({
+      datapoint: "valvePosition",
+      wert: Math.round(kanal.valvePosition * 100),
+      einheit: "%",
+      schaltbar: false,
+    });
   }
-  if (ch.humidity != null) out.push({ datapoint: "humidity", wert: ch.humidity, einheit: "%", schaltbar: false });
+  if (kanal.humidity != null) out.push({ datapoint: "humidity", wert: kanal.humidity, einheit: "%", schaltbar: false });
   // Türschloss (HmIP-DLD): lockState als Status (LOCKED/UNLOCKED/OPEN/NONE). Schaltbar
   // (Ziel-Lock-Status wird über setLockState gesetzt). Erkennung robust: entweder der
   // Kanaltyp enthält DOOR_LOCK, ODER das Feld lockState ist vorhanden (falls der
@@ -453,11 +465,11 @@ function extractChannelStates(
   // kalibriert ist oder klemmt). null wird als "NONE" (unbekannt) dargestellt. Nur der
   // tatsächliche Schloss-Kanal (DOOR_LOCK_CHANNEL / channelRole DOOR_LOCK_ACTUATOR mit
   // lockState-Feld), nicht die ACCESS_AUTHORIZATION_CHANNELs desselben Geräts.
-  const istSchlossKanal = t.includes("DOOR_LOCK") || ("lockState" in ch && "motorState" in ch);
+  const istSchlossKanal = typ.includes("DOOR_LOCK") || ("lockState" in kanal && "motorState" in kanal);
   if (istSchlossKanal) {
     out.push({
       datapoint: "lockState",
-      wert: ch.lockState != null ? String(ch.lockState).toUpperCase() : "NONE",
+      wert: kanal.lockState != null ? String(kanal.lockState).toUpperCase() : "NONE",
       schaltbar: true,
     });
   }
@@ -475,49 +487,49 @@ function leseHcuKanaele(
 ) {
   const channels = dev?.functionalChannels ?? {};
   for (const chIdx of Object.keys(channels)) {
-    const ch = channels[chIdx];
-    const states = extractChannelStates(ch);
+    const kanal = channels[chIdx];
+    const states = extractChannelStates(kanal);
     if (states.length === 0) continue;
     // Raum aus der META-Gruppe (echter Raum), nicht aus irgendeiner Gruppe.
-    let room: string | undefined = raumFuerKanal(ch.groups);
-    const kind = kindFromChannelType(ch.functionalChannelType);
-    for (const st of states) {
+    let room: string | undefined = raumFuerKanal(kanal.groups);
+    const kind = kindFromChannelType(kanal.functionalChannelType);
+    for (const messwert of states) {
       // Feinere kind-Zuordnung je Datenpunkt.
       let stKind = kind;
-      if (st.datapoint === "actualTemperature") {
+      if (messwert.datapoint === "actualTemperature") {
         stKind = "temperature";
-      } else if (st.datapoint === "humidity") {
+      } else if (messwert.datapoint === "humidity") {
         stKind = "humidity";
-      } else if (st.datapoint === "valvePosition") {
+      } else if (messwert.datapoint === "valvePosition") {
         stKind = "valve";
-      } else if (st.datapoint === "shutterLevel") {
+      } else if (messwert.datapoint === "shutterLevel") {
         stKind = "shutter";
-      } else if (st.datapoint === "dimLevel") {
+      } else if (messwert.datapoint === "dimLevel") {
         stKind = "dimmer";
-      } else if (st.datapoint === "lockState") {
+      } else if (messwert.datapoint === "lockState") {
         stKind = "lock";
       }
 
       // Klemm-Info des Schlosses (lockJammed) liegt am DEVICE_OPERATIONLOCK-Kanal (0)
       // desselben Geräts; an den Schloss-State anhängen, damit die UI warnen kann.
-      let wertFinal = st.wert;
-      if (st.datapoint === "lockState") {
+      let wertFinal = messwert.wert;
+      if (messwert.datapoint === "lockState") {
         const opCh = channels["0"];
         if (opCh?.lockJammed === true && (wertFinal === "NONE" || wertFinal == null)) wertFinal = "JAMMED";
       }
 
       subDevices.push({
-        id: `${devId}:${chIdx}:${st.datapoint}`, // Gerät+Kanal+Datenpunkt = eindeutig
+        id: `${devId}:${chIdx}:${messwert.datapoint}`, // Gerät+Kanal+Datenpunkt = eindeutig
         channelId: String(chIdx),
         // Kanalnummer und Name sind bei gleichen Geräten in verschiedenen Räumen gleich
         geraetId: `${devId}:${chIdx}`,
-        name: ch.label || devName,
+        name: kanal.label || devName,
         room,
         kind: stKind,
-        datapoint: st.datapoint,
+        datapoint: messwert.datapoint,
         wert: wertFinal,
-        einheit: st.einheit,
-        schaltbar: st.schaltbar,
+        einheit: messwert.einheit,
+        schaltbar: messwert.schaltbar,
       });
     }
   }
@@ -551,15 +563,15 @@ function leseHcuAlarm(state: any, groups: any): HubSnapshot["alarm"] {
       //    (ABSENCE/PRESENCE) Labels/Zonentypen berücksichtigen.
       if (!internal && !external) {
         for (const gid of Object.keys(groups)) {
-          const g = groups[gid];
-          const t = (g?.type || "").toUpperCase();
-          if (t !== "SECURITY_ZONE") continue;
-          const lbl = (g.label || "").toUpperCase();
-          const zt = String(g.zoneType ?? "").toUpperCase();
-          const istInnen = lbl.includes("INTERNAL") || zt === "INTERNAL" || lbl.includes("ABSENCE");
-          const istAussen = lbl.includes("EXTERNAL") || zt === "EXTERNAL" || lbl.includes("PRESENCE");
-          if (istInnen && g.active) internal = true;
-          if (istAussen && g.active) external = true;
+          const gruppe = groups[gid];
+          const typ = (gruppe?.type || "").toUpperCase();
+          if (typ !== "SECURITY_ZONE") continue;
+          const lbl = (gruppe.label || "").toUpperCase();
+          const zonentyp = String(gruppe.zoneType ?? "").toUpperCase();
+          const istInnen = lbl.includes("INTERNAL") || zonentyp === "INTERNAL" || lbl.includes("ABSENCE");
+          const istAussen = lbl.includes("EXTERNAL") || zonentyp === "EXTERNAL" || lbl.includes("PRESENCE");
+          if (istInnen && gruppe.active) internal = true;
+          if (istAussen && gruppe.active) external = true;
         }
       }
 
@@ -587,22 +599,22 @@ function leseHcuAutomatisierungen(state: any): HubSnapshot["automatisierungen"] 
     const rules = state?.home?.ruleMetaDatas ?? state?.ruleMetaDatas ?? {};
     const arr: NonNullable<HubSnapshot["automatisierungen"]> = [];
     for (const rid of Object.keys(rules)) {
-      const r = rules[rid];
+      const regel = rules[rid];
       // Verschiedene mögliche Felder für den letzten Auslösezeitpunkt (ms seit
       // Epoche). Die HCU-API ist hier nicht einheitlich – mehrere Kandidaten prüfen.
       const lastMs =
-        r?.lastExecutionTimestamp ??
-        r?.lastExecution ??
-        r?.lastTriggerTimestamp ??
-        r?.lastActivationTimestamp ??
-        r?.lastTimeTriggered ??
+        regel?.lastExecutionTimestamp ??
+        regel?.lastExecution ??
+        regel?.lastTriggerTimestamp ??
+        regel?.lastActivationTimestamp ??
+        regel?.lastTimeTriggered ??
         null;
 
       arr.push({
         id: rid,
-        name: r?.label || "Automatisierung",
-        aktiv: r?.active !== false,
-        typ: r?.type || "?",
+        name: regel?.label || "Automatisierung",
+        aktiv: regel?.active !== false,
+        typ: regel?.type || "?",
         zuletzt: typeof lastMs === "number" && lastMs > 0 ? lastMs : undefined,
       });
     }
@@ -618,17 +630,17 @@ function leseHcuAutomatisierungen(state: any): HubSnapshot["automatisierungen"] 
 // Rollladengruppen der Zentrale als steuerbare Geräte ergänzen.
 function leseRollladengruppen(groups: any, subDevices: HubSubDevice[]) {
   for (const gid of Object.keys(groups)) {
-    const g = groups[gid];
-    if ((g?.type || "").toUpperCase() !== "EXTENDED_LINKED_SHUTTER") continue;
-    if (!g?.label) continue;
+    const gruppe = groups[gid];
+    if ((gruppe?.type || "").toUpperCase() !== "EXTENDED_LINKED_SHUTTER") continue;
+    if (!gruppe?.label) continue;
     subDevices.push({
       id: `group:${gid}`,
       channelId: "",
-      name: g.label.trim(),
+      name: gruppe.label.trim(),
       room: undefined,
       kind: "shutter",
       datapoint: "shutterLevel",
-      wert: g.shutterLevel != null ? Math.round(g.shutterLevel * 100) : null,
+      wert: gruppe.shutterLevel != null ? Math.round(gruppe.shutterLevel * 100) : null,
       einheit: "%",
       schaltbar: true,
       istGruppe: true,
@@ -891,12 +903,12 @@ export async function setAlarmModus(
     // Hier schließen sich Hüllschutz (PRESENCE) und Vollschutz (ABSENCE) gegenseitig aus. Steht etwas offen, antwortet
     // die Zentrale trotzdem mit 200 und nennt die Hindernisse. Dann ist nichts scharf, das muss der Nutzer erfahren.
     // Übergangen wird es nie.
-    const r = await hcuRequest(hcfg, "/hmip/home/security/setExtendedZonesActivation", {
+    const antwort = await hcuRequest(hcfg, "/hmip/home/security/setExtendedZonesActivation", {
       zonesActivation: { PRESENCE: external && !internal, ABSENCE: internal },
       ignoreLowBat: true,
     });
-    const kanaele = Object.keys(r?.channelActivationProblems ?? {});
-    const allgemein = r?.activationProblems;
+    const kanaele = Object.keys(antwort?.channelActivationProblems ?? {});
+    const allgemein = antwort?.activationProblems;
     const hindert =
       kanaele.length > 0 ||
       (Array.isArray(allgemein) ? allgemein.length > 0 : !!allgemein && Object.keys(allgemein).length > 0);

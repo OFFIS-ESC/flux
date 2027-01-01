@@ -48,35 +48,35 @@ export function Anmeldung({ children }: { children: ReactNode }) {
       void pruefe();
     };
 
-    const t = setInterval(pruefe, 60_000);
+    const wecker = setInterval(pruefe, 60_000);
     window.addEventListener("fluxabgemeldet", zu);
     window.addEventListener("fluxstromweg", pruefe);
     return () => {
-      clearInterval(t);
+      clearInterval(wecker);
       window.removeEventListener("fluxabgemeldet", zu);
       window.removeEventListener("fluxstromweg", pruefe);
     };
   }, [pruefe]);
 
-  const anmelden = async (e: FormEvent) => {
-    e.preventDefault();
+  const anmelden = async (ereignis: FormEvent) => {
+    ereignis.preventDefault();
     setBusy(true);
     setFehler(null);
     try {
-      const r = await fetch("api/auth/anmelden", {
+      const antwort = await fetch("api/auth/anmelden", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: mitName ? name : undefined, passwort, bleiben }),
       });
 
-      const j = await r.json().catch(() => ({}));
-      if (r.ok) {
+      const ergebnis = await antwort.json().catch(() => ({}));
+      if (antwort.ok) {
         setPasswort("");
         setWeg(false);
         await pruefe();
       } else {
-        if (j.mitName) setMitName(true);
-        setFehler(j.error ?? "Die Anmeldung hat nicht geklappt.");
+        if (ergebnis.mitName) setMitName(true);
+        setFehler(ergebnis.error ?? "Die Anmeldung hat nicht geklappt.");
       }
     } catch {
       setFehler("FLUX ist nicht erreichbar.");
@@ -85,26 +85,26 @@ export function Anmeldung({ children }: { children: ReactNode }) {
     setBusy(false);
   };
 
-  const festlegen = async (e: FormEvent) => {
-    e.preventDefault();
+  const festlegen = async (ereignis: FormEvent) => {
+    ereignis.preventDefault();
     setBusy(true);
     setFehler(null);
     try {
-      const r = await fetch("api/auth/passwort", {
+      const antwort = await fetch("api/auth/passwort", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ neu }),
       });
 
-      const j = await r.json().catch(() => ({}));
-      if (r.ok) {
+      const ergebnis = await antwort.json().catch(() => ({}));
+      if (antwort.ok) {
         setNeu("");
         setNochmal("");
       } else {
-        setFehler(j.error ?? "Das hat nicht geklappt.");
+        setFehler(ergebnis.error ?? "Das hat nicht geklappt.");
       }
 
-      if (r.ok || r.status === 401) await pruefe();
+      if (antwort.ok || antwort.status === 401) await pruefe();
     } catch {
       setFehler("FLUX ist nicht erreichbar.");
     }

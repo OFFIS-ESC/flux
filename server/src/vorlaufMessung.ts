@@ -25,10 +25,10 @@ export interface VorlaufMessung {
 } // abweichung: Ist minus Soll, punkte: Tagesmittel
 
 const mittel = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
-const p2 = (n: number) => String(n).padStart(2, "0");
+const zweistellig = (n: number) => String(n).padStart(2, "0");
 
 const iso = (d: Date) =>
-  `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+  `${d.getFullYear()}-${zweistellig(d.getMonth() + 1)}-${zweistellig(d.getDate())}T${zweistellig(d.getHours())}:${zweistellig(d.getMinutes())}:${zweistellig(d.getSeconds())}`;
 
 // Gemessener Vorlauf und Spreizung im Heizbetrieb der letzten Wochen, verglichen mit der Heizkurve.
 export function messeVorlauf(wp: SourceConfig, jetzt = Date.now()): VorlaufMessung | null {
@@ -63,42 +63,49 @@ export function messeVorlauf(wp: SourceConfig, jetzt = Date.now()): VorlaufMessu
     vor = 0;
 
   for (const ts of [...zeilen.keys()].sort()) {
-    const z = zeilen.get(ts)!;
-    const t = Date.parse(ts);
-    const an = (z.k ?? z.l ?? 0) > 0 && (z.m == null || z.m === 1);
-    if (t - vor > LUECKE) seit = null;
-    vor = t;
+    const reihen = zeilen.get(ts)!;
+    const zeit = Date.parse(ts);
+    const an = (reihen.k ?? reihen.l ?? 0) > 0 && (reihen.m == null || reihen.m === 1);
+    if (zeit - vor > LUECKE) seit = null;
+    vor = zeit;
     if (!an) {
       seit = null;
       continue;
     }
-    seit ??= t;
-    if ((z.t ?? 0) >= 0.5) {
-      getaut = t;
+    seit ??= zeit;
+    if ((reihen.t ?? 0) >= 0.5) {
+      getaut = zeit;
       continue;
     }
-    if (t - seit < EINSCHWINGEN || t - getaut < NACH_ABTAUEN || z.v == null || z.r == null || z.v - z.r < 0.5) continue;
-    const i = Math.floor(t / FENSTER);
-    const f = fenster.get(i) ?? { tag: ts.slice(0, 10), v: [], d: [], ab: [], a: [], q: [] };
-    fenster.set(i, f);
-    f.v.push(z.v);
-    f.d.push(z.v - z.r);
-    if (z.s != null && z.s > 15) f.ab.push(z.v - z.s);
-    if (z.a != null) f.a.push(z.a);
-    if (z.q) f.q.push(z.q);
+    if (
+      zeit - seit < EINSCHWINGEN ||
+      zeit - getaut < NACH_ABTAUEN ||
+      reihen.v == null ||
+      reihen.r == null ||
+      reihen.v - reihen.r < 0.5
+    )
+      continue;
+    const i = Math.floor(zeit / FENSTER);
+    const stundenfenster = fenster.get(i) ?? { tag: ts.slice(0, 10), v: [], d: [], ab: [], a: [], q: [] };
+    fenster.set(i, stundenfenster);
+    stundenfenster.v.push(reihen.v);
+    stundenfenster.d.push(reihen.v - reihen.r);
+    if (reihen.s != null && reihen.s > 15) stundenfenster.ab.push(reihen.v - reihen.s);
+    if (reihen.a != null) stundenfenster.a.push(reihen.a);
+    if (reihen.q) stundenfenster.q.push(reihen.q);
   }
 
-  const l = [...fenster.values()];
-  if (l.length < MINDEST) return null;
-  const ab = l.filter((f) => f.ab.length);
-  const q = l.filter((f) => f.q.length);
-  const tage = new Map<string, typeof l>();
-  for (const f of l) tage.set(f.tag, [...(tage.get(f.tag) ?? []), f]);
+  const alleFenster = [...fenster.values()];
+  if (alleFenster.length < MINDEST) return null;
+  const ab = alleFenster.filter((f) => f.ab.length);
+  const mitDurchfluss = alleFenster.filter((f) => f.q.length);
+  const tage = new Map<string, typeof alleFenster>();
+  for (const f of alleFenster) tage.set(f.tag, [...(tage.get(f.tag) ?? []), f]);
   return {
-    vorlauf: mittel(l.map((f) => mittel(f.v))),
-    spreizung: mittel(l.map((f) => mittel(f.d))),
+    vorlauf: mittel(alleFenster.map((f) => mittel(f.v))),
+    spreizung: mittel(alleFenster.map((f) => mittel(f.d))),
     abweichung: ab.length >= MINDEST ? mittel(ab.map((f) => mittel(f.ab))) : null,
-    durchfluss: q.length >= MINDEST ? mittel(q.map((f) => mittel(f.q))) : null,
+    durchfluss: mitDurchfluss.length >= MINDEST ? mittel(mitDurchfluss.map((f) => mittel(f.q))) : null,
     tage: tage.size,
     punkte: [...tage.values()].flatMap((t) => {
       const a = t.filter((f) => f.a.length);

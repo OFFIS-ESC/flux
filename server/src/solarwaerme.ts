@@ -10,7 +10,7 @@ import * as db from "./db.js";
 import { erzeuger, speicherKwh, speicherVon, type Speicher, type WwGeraet } from "./warmwasser.js";
 import { wpAktivitaet } from "./wwkpi.js";
 
-const VS = 900_000,
+const VIERTELSTUNDE = 900_000,
   MAX_KWH = 2.5; // je Viertelstunde, also 10 kW. Mehr ist ein Messfehler.
 
 const ZAPFUNG_KWH = 0.1; // fällt der Inhalt je Viertelstunde stärker, wurde gezapft
@@ -26,14 +26,14 @@ export const kannSchaetzen = (g: WwGeraet, s = speicherVon(g.id)): boolean =>
   g.art === "solar" && !g.mitWaerme && !!s.formel;
 
 // Geschätzte Wärme eines Tages in kWh. `null`: Die Pumpe lief, aber es gibt keine brauchbaren Temperaturen.
-export function solarWaermeTag(g: WwGeraet, tag: string, heute: string): number | null {
+export function solarWaermeTag(geraet: WwGeraet, tag: string, heute: string): number | null {
   // Nur Geräte, die denselben Speicher laden, stören die Schätzung. Ohne Modell sind das alle.
-  const s = speicherVon(g.id);
-  const alle = erzeuger().filter((x) => x.id === g.id || speicherVon(x.id).id === s.id);
+  const speicher = speicherVon(geraet.id);
+  const alle = erzeuger().filter((x) => x.id === geraet.id || speicherVon(x.id).id === speicher.id);
   const stand = JSON.stringify([
-    s.id,
-    s.formel,
-    s.liter,
+    speicher.id,
+    speicher.formel,
+    speicher.liter,
     alle.map((x) => [x.id, x.art, x.abW, x.aktiv]),
     wwZaehler().map((z) => z.id),
   ]);
@@ -43,38 +43,38 @@ export function solarWaermeTag(g: WwGeraet, tag: string, heute: string): number 
     staende.clear();
   }
   if (!staende.has(stand)) staende.set(stand, staende.size);
-  const key = `${g.id}|${tag}|${staende.get(stand)}`;
-  const c = tag < heute ? cache.get(key) : undefined;
-  if (c != null) return Number.isNaN(c) ? null : c;
-  const w = rechne(g, tag, alle, s);
-  if (tag < heute) cache.set(key, w ?? NaN);
-  return w;
+  const key = `${geraet.id}|${tag}|${staende.get(stand)}`;
+  const gemerkt = tag < heute ? cache.get(key) : undefined;
+  if (gemerkt != null) return Number.isNaN(gemerkt) ? null : gemerkt;
+  const waerme = rechne(geraet, tag, alle, speicher);
+  if (tag < heute) cache.set(key, waerme ?? NaN);
+  return waerme;
 }
 
-function rechne(g: WwGeraet, tag: string, alle: WwGeraet[], s: Speicher): number | null {
-  if (!s.formel) return null;
+function rechne(geraet: WwGeraet, tag: string, alle: WwGeraet[], speicher: Speicher): number | null {
+  if (!speicher.formel) return null;
   const { von, bis } = db.dayBounds(tag);
   const an = new Set(
     db
-      .getConsumerViertelstunden(g.id, von, bis)
-      .filter((q) => q.verbrauch * 4000 > g.abW)
+      .getConsumerViertelstunden(geraet.id, von, bis)
+      .filter((q) => q.verbrauch * 4000 > geraet.abW)
       .map((q) => Date.parse(q.ts)),
   );
 
   if (!an.size) return 0;
-  const l = db
-    .getWarmwasser(`${tag}T00:00`, `${plusTage(tag, 1)}T00:01`, s.id)
+  const proben = db
+    .getWarmwasser(`${tag}T00:00`, `${plusTage(tag, 1)}T00:01`, speicher.id)
     .map((t) => ({
       ms: Date.parse(t.ts.replace(" ", "T")),
-      kwh: speicherKwh(t.tankUp, t.tankDown, s),
+      kwh: speicherKwh(t.tankUp, t.tankDown, speicher),
       mittel: ((t.tankUp ?? t.tankDown ?? 0) + (t.tankDown ?? t.tankUp ?? 0)) / 2,
     }))
     .filter((t) => t.kwh != null);
 
-  if (l.length < 2) return null;
+  if (proben.length < 2) return null;
   const bei = (ms: number) => {
-    let x: (typeof l)[number] | null = null;
-    for (const t of l) {
+    let x: (typeof proben)[number] | null = null;
+    for (const t of proben) {
       if (t.ms > ms) break;
       x = t;
     }
@@ -84,12 +84,12 @@ function rechne(g: WwGeraet, tag: string, alle: WwGeraet[], s: Speicher): number
   // Andere Geräte, die gerade auch in den Speicher heizen. Der Heizstab lässt sich abziehen, sein Strom wird zu Wärme.
   const stab = new Map<number, number>();
   const fremd = new Set<number>();
-  for (const e of alle) {
-    if (e.id !== g.id && e.aktiv && !e.ueberModus) {
-      for (const q of db.getConsumerViertelstunden(e.id, von, bis)) {
-        if (q.verbrauch * 4000 > e.abW) {
+  for (const anderes of alle) {
+    if (anderes.id !== geraet.id && anderes.aktiv && !anderes.ueberModus) {
+      for (const q of db.getConsumerViertelstunden(anderes.id, von, bis)) {
+        if (q.verbrauch * 4000 > anderes.abW) {
           const ms = Date.parse(q.ts);
-          if (e.art === "heizstab") {
+          if (anderes.art === "heizstab") {
             stab.set(ms, (stab.get(ms) ?? 0) + q.verbrauch);
           } else {
             fremd.add(ms);
@@ -105,28 +105,28 @@ function rechne(g: WwGeraet, tag: string, alle: WwGeraet[], s: Speicher): number
       for (const i of wpAktivitaet(`${tag}T00:00:00`, `${tag}T23:59:59`, e.id)) {
         const a = Date.parse(i.von);
         const b = Date.parse(i.bis);
-        for (const ms of an) if (b > ms - VS && a < ms) fremd.add(ms);
+        for (const ms of an) if (b > ms - VIERTELSTUNDE && a < ms) fremd.add(ms);
       }
     }
   }
 
   const wert = new Map<number, number | null>();
   for (const ms of [...an].sort((a, b) => a - b)) {
-    const a = bei(ms - VS);
-    const b = bei(ms);
-    const d = a && b ? b.kwh! - a.kwh! - (stab.get(ms) ?? 0) : null;
+    const vorher = bei(ms - VIERTELSTUNDE);
+    const nachher = bei(ms);
+    const zuwachs = vorher && nachher ? nachher.kwh! - vorher.kwh! - (stab.get(ms) ?? 0) : null;
     wert.set(
       ms,
-      d == null || fremd.has(ms) || d < -ZAPFUNG_KWH || d > MAX_KWH
+      zuwachs == null || fremd.has(ms) || zuwachs < -ZAPFUNG_KWH || zuwachs > MAX_KWH
         ? null
-        : d + (verlustW(s.liter ?? 300, b!.mittel) * 0.25) / 1000,
+        : zuwachs + (verlustW(speicher.liter ?? 300, nachher!.mittel) * 0.25) / 1000,
     );
   }
 
   if (![...wert.values()].some((x) => x != null)) return null;
   const nachbar = (ms: number, r: 1 | -1) => {
     for (let k = 1; k <= NACHBARN; k++) {
-      const x = wert.get(ms + r * k * VS);
+      const x = wert.get(ms + r * k * VIERTELSTUNDE);
       if (x != null) return x;
     }
     return null;

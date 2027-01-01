@@ -8,13 +8,13 @@ import { useGeraetewahl } from "./ui/geraetewahl";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { HeizungLive } from "./HeizungLive";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { bildKessel } from "./gasheizungModell";
 import { GebaeudeErklaerung, GebaeudeKarte } from "./GebaeudeKarte";
 import { HausKarte } from "./HausKarte";
 import { AnsichtLink } from "./einrichtungStart";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Seite, Umschalter, Weblinks, Werteliste } from "./ui/Bausteine";
-import { bereinigt, betrieb, f, wt, type Werte, type WwAnlage } from "./WpSchema";
+import { bereinigt, betrieb, mitNachkomma, watttext, type Werte, type WwAnlage } from "./WpSchema";
 import { ERKLAERUNG, QUELLE, VOLL, variante, type WpBau } from "./wpBau";
 
 interface FlowResp {
@@ -43,7 +43,7 @@ export const merkeHeizung = (v: "wp" | "gas"): void => {
 export function WpEnergieflussPage() {
   const [resp, setResp] = useState<FlowResp | null>(null);
   const [fehler, setFehler] = useState(false);
-  const g = useGeraetewahl("waermepumpe", { nur: (x) => x.bild === true });
+  const geraetewahl = useGeraetewahl("waermepumpe", { nur: (x) => x.bild === true });
   const timer = useRef<number | null>(null);
   // Heizt neben der Wärmepumpe ein Kessel oder Fernwärme, hat er seine eigene Ansicht. Die Wahl merkt sich der Browser.
   const [ansicht, setAnsicht] = useState<"wp" | "gas">(() => {
@@ -59,7 +59,7 @@ export function WpEnergieflussPage() {
   const zeigeGas = ansicht === "gas" && (beides || !resp);
   const umschalter = (
     <>
-      {!zeigeGas && g.wahl}
+      {!zeigeGas && geraetewahl.wahl}
       {beides && (
         <Umschalter
           label="Ansicht"
@@ -82,7 +82,7 @@ export function WpEnergieflussPage() {
   );
 
   const laden = () => {
-    fetch(`api/waermepumpe/flow?${g.frage.slice(1)}`)
+    fetch(`api/waermepumpe/flow?${geraetewahl.frage.slice(1)}`)
       .then((r) => r.json())
       .then((j: FlowResp) => {
         setResp(j);
@@ -97,7 +97,7 @@ export function WpEnergieflussPage() {
     return () => {
       if (timer.current) window.clearInterval(timer.current);
     };
-  }, [g.frage]);
+  }, [geraetewahl.frage]);
 
   // Ohne Angaben aus der Anlage gilt ein Monoblock im Freien.
   const bau: WpBau = resp?.bau ?? { ...VOLL, solar: false, heizstab: false, tank: false, tauscher: [] };
@@ -106,16 +106,17 @@ export function WpEnergieflussPage() {
   const heisha = resp?.heishamon !== false;
   const raeume = resp?.raeume ?? [];
   const ohneQuelle = resp?.ok === true && !resp.hatQuelle;
-  const w: Werte | null = resp?.werte ? bereinigt(resp.werte) : null;
+  const werte: Werte | null = resp?.werte ? bereinigt(resp.werte) : null;
   const erreichbar = resp?.erreichbar !== false;
-  const { modus, thermW, elektrW, cop, kuehlen, solarAktiv: solarLaeuft, stabAktiv } = betrieb(w, erreichbar);
+  const { modus, thermW, elektrW, cop, kuehlen, solarAktiv: solarLaeuft, stabAktiv } = betrieb(werte, erreichbar);
   const mitStab = bau.heizstab;
   const mitSolar = bau.solar;
   const solarAktiv = mitSolar && solarLaeuft;
   const heizstabAktiv = mitStab && stabAktiv;
   const kessel = ww?.kessel?.[0] ?? null;
   const geraet = heisha ? "HeishaMon" : "Die Wärmepumpe";
-  const nt = (v: number | null | undefined, e: string, d = 1) => (v == null ? "–" : `${f(v, d)} ${e}`);
+  const mitEinheit = (v: number | null | undefined, e: string, d = 1) =>
+    v == null ? "–" : `${mitNachkomma(v, d)} ${e}`;
   const zeile = (k: string, v: string, hinweis?: string): [string, ReactNode] => [
     k,
     <>
@@ -152,19 +153,21 @@ export function WpEnergieflussPage() {
       <Kennzahlen>
         <Kennzahl
           label="Betrieb"
-          wert={w ? modus : "–"}
-          neben={w?.kompressorHz ? `Verdichter ${f(w.kompressorHz, 0)} Hz` : undefined}
+          wert={werte ? modus : "–"}
+          neben={werte?.kompressorHz ? `Verdichter ${mitNachkomma(werte.kompressorHz, 0)} Hz` : undefined}
         />
-        <Kennzahl label="COP jetzt" wert={cop != null ? nf(cop, 1) : "–"} />
-        <Kennzahl label={kuehlen ? "Kälte" : "Wärme"} wert={f(thermW, 0)} einheit="W" />
+        <Kennzahl label="COP jetzt" wert={cop != null ? zahlText(cop, 1) : "–"} />
+        <Kennzahl label={kuehlen ? "Kälte" : "Wärme"} wert={mitNachkomma(thermW, 0)} einheit="W" />
         <Kennzahl
           label="Strom"
-          wert={f(elektrW, 0)}
+          wert={mitNachkomma(elektrW, 0)}
           einheit="W"
-          neben={!w || elektrW == null ? undefined : w.elektrischW != null ? "gemessen" : "von HeishaMon geschätzt"}
+          neben={
+            !werte || elektrW == null ? undefined : werte.elektrischW != null ? "gemessen" : "von HeishaMon geschätzt"
+          }
         />
       </Kennzahlen>
-      <HausKarte w={w} bau={bau} ww={ww} raeume={raeume} erreichbar={erreichbar} />
+      <HausKarte werte={werte} bau={bau} ww={ww} raeume={raeume} erreichbar={erreichbar} />
       <div className="ui-spalten">
         <Karte
           titel="Heizkreis"
@@ -177,13 +180,17 @@ export function WpEnergieflussPage() {
         >
           <Werteliste
             zeilen={[
-              zeile("Vorlauf", nt(w?.vorlauf, "°C"), w?.vorlaufZiel != null ? `Ziel ${f(w.vorlaufZiel)}` : undefined),
-              zeile("Rücklauf", nt(w?.ruecklauf, "°C")),
-              zeile("Spreizung", nt(w?.spreizung, "K")),
-              zeile("Durchfluss", nt(w?.durchfluss, "l/min")),
-              w?.pumpeW != null && zeile("Umwälzpumpe", wt(w.pumpeW)),
-              zeile("Heizleistung", wt(w?.heizThermW)),
-              w?.wasserdruck != null && zeile("Wasserdruck", nt(w.wasserdruck, "bar")),
+              zeile(
+                "Vorlauf",
+                mitEinheit(werte?.vorlauf, "°C"),
+                werte?.vorlaufZiel != null ? `Ziel ${mitNachkomma(werte.vorlaufZiel)}` : undefined,
+              ),
+              zeile("Rücklauf", mitEinheit(werte?.ruecklauf, "°C")),
+              zeile("Spreizung", mitEinheit(werte?.spreizung, "K")),
+              zeile("Durchfluss", mitEinheit(werte?.durchfluss, "l/min")),
+              werte?.pumpeW != null && zeile("Umwälzpumpe", watttext(werte.pumpeW)),
+              zeile("Heizleistung", watttext(werte?.heizThermW)),
+              werte?.wasserdruck != null && zeile("Wasserdruck", mitEinheit(werte.wasserdruck, "bar")),
             ]}
           />
         </Karte>
@@ -198,17 +205,18 @@ export function WpEnergieflussPage() {
         >
           <Werteliste
             zeilen={[
-              w?.wwObenC != null && zeile(w.wwUntenC != null ? "Speicher oben" : "Speicher", nt(w.wwObenC, "°C")),
-              w?.wwUntenC != null && zeile("Speicher unten", nt(w.wwUntenC, "°C")),
-              w?.wwIst != null &&
+              werte?.wwObenC != null &&
+                zeile(werte.wwUntenC != null ? "Speicher oben" : "Speicher", mitEinheit(werte.wwObenC, "°C")),
+              werte?.wwUntenC != null && zeile("Speicher unten", mitEinheit(werte.wwUntenC, "°C")),
+              werte?.wwIst != null &&
                 zeile(
                   "Fühler der Wärmepumpe",
-                  nt(w.wwIst, "°C"),
-                  w.wwZiel != null ? `Ziel ${f(w.wwZiel, 0)}` : undefined,
+                  mitEinheit(werte.wwIst, "°C"),
+                  werte.wwZiel != null ? `Ziel ${mitNachkomma(werte.wwZiel, 0)}` : undefined,
                 ),
-              w?.wwSpeicherKwh != null && zeile("Gespeicherte Wärme", nt(w.wwSpeicherKwh, "kWh")),
-              mitStab && zeile("Heizstab", heizstabAktiv ? wt(w?.heizstabW) : "aus"),
-              mitSolar && zeile("Solarthermie, Pumpe", solarAktiv ? wt(w?.solarThermPumpeW) : "aus"),
+              werte?.wwSpeicherKwh != null && zeile("Gespeicherte Wärme", mitEinheit(werte.wwSpeicherKwh, "kWh")),
+              mitStab && zeile("Heizstab", heizstabAktiv ? watttext(werte?.heizstabW) : "aus"),
+              mitSolar && zeile("Solarthermie, Pumpe", solarAktiv ? watttext(werte?.solarThermPumpeW) : "aus"),
               ...(ww?.erzeuger ?? [])
                 .filter((e) => !["heizstab", "solar"].includes(e.art))
                 .map((e) => zeile(e.label, e.an ? "läuft" : "aus")),
@@ -221,7 +229,7 @@ export function WpEnergieflussPage() {
               zeilen={ww!.kessel!.map((k) =>
                 zeile(
                   k.label,
-                  k.kw == null ? "–" : k.kw > 0 ? `${nf(k.kw, 1)} kW` : "aus",
+                  k.kw == null ? "–" : k.kw > 0 ? `${zahlText(k.kw, 1)} kW` : "aus",
                   [k.heizung && "Heizung", k.warmwasser && "Warmwasser"].filter(Boolean).join(" und "),
                 ),
               )}
@@ -251,40 +259,42 @@ export function WpEnergieflussPage() {
         >
           <Werteliste
             zeilen={[
-              zeile("Außentemperatur", nt(w?.aussen, "°C")),
+              zeile("Außentemperatur", mitEinheit(werte?.aussen, "°C")),
               zeile(
                 "Verdichter",
-                w?.kompressorHz == null && w
-                  ? w.kompressorAn
+                werte?.kompressorHz == null && werte
+                  ? werte.kompressorAn
                     ? "läuft"
                     : "aus"
-                  : nt(w?.kompressorHz, w?.kompressorEinheit ?? "Hz", 0),
-                w?.kompressorStrom != null ? `${f(w.kompressorStrom)} A` : undefined,
+                  : mitEinheit(werte?.kompressorHz, werte?.kompressorEinheit ?? "Hz", 0),
+                werte?.kompressorStrom != null ? `${mitNachkomma(werte.kompressorStrom)} A` : undefined,
               ),
               art !== "erde" &&
-                (heisha || w?.luefterRpm != null) &&
+                (heisha || werte?.luefterRpm != null) &&
                 zeile(
                   "Lüfter",
-                  nt(w?.luefterRpm, "U/min", 0),
-                  w?.luefter2Rpm ? `zweiter ${f(w.luefter2Rpm, 0)}` : undefined,
+                  mitEinheit(werte?.luefterRpm, "U/min", 0),
+                  werte?.luefter2Rpm ? `zweiter ${mitNachkomma(werte.luefter2Rpm, 0)}` : undefined,
                 ),
-              (heisha || w?.hochdruck != null) && zeile("Hochdruck", nt(w?.hochdruck, "kgf/cm²")),
-              (heisha || w?.niederdruck != null) && zeile("Niederdruck", nt(w?.niederdruck, "kgf/cm²")),
-              (heisha || w?.heissgas != null) && zeile("Heißgas", nt(w?.heissgas, "°C")),
-              (heisha || w?.hexAustritt != null) && zeile("Wärmetauscher, Austritt", nt(w?.hexAustritt, "°C")),
-              (heisha || w?.verdampferAus != null) && zeile("Verdampfer, Austritt", nt(w?.verdampferAus, "°C")),
-              (heisha || w?.aussenrohr != null) && zeile("Außenrohr", nt(w?.aussenrohr, "°C")),
-              w?.innenrohr != null && zeile("Innenrohr", nt(w.innenrohr, "°C")),
-              w?.bypass != null && zeile("Bypass, Austritt", nt(w.bypass, "°C")),
-              w?.soleEin != null && zeile("Sole vom Erdreich", nt(w.soleEin, "°C")),
-              w?.soleAus != null && zeile("Sole zum Erdreich", nt(w.soleAus, "°C")),
-              w?.ipm != null && zeile("Leistungselektronik", nt(w.ipm, "°C")),
+              (heisha || werte?.hochdruck != null) && zeile("Hochdruck", mitEinheit(werte?.hochdruck, "kgf/cm²")),
+              (heisha || werte?.niederdruck != null) && zeile("Niederdruck", mitEinheit(werte?.niederdruck, "kgf/cm²")),
+              (heisha || werte?.heissgas != null) && zeile("Heißgas", mitEinheit(werte?.heissgas, "°C")),
+              (heisha || werte?.hexAustritt != null) &&
+                zeile("Wärmetauscher, Austritt", mitEinheit(werte?.hexAustritt, "°C")),
+              (heisha || werte?.verdampferAus != null) &&
+                zeile("Verdampfer, Austritt", mitEinheit(werte?.verdampferAus, "°C")),
+              (heisha || werte?.aussenrohr != null) && zeile("Außenrohr", mitEinheit(werte?.aussenrohr, "°C")),
+              werte?.innenrohr != null && zeile("Innenrohr", mitEinheit(werte.innenrohr, "°C")),
+              werte?.bypass != null && zeile("Bypass, Austritt", mitEinheit(werte.bypass, "°C")),
+              werte?.soleEin != null && zeile("Sole vom Erdreich", mitEinheit(werte.soleEin, "°C")),
+              werte?.soleAus != null && zeile("Sole zum Erdreich", mitEinheit(werte.soleAus, "°C")),
+              werte?.ipm != null && zeile("Leistungselektronik", mitEinheit(werte.ipm, "°C")),
             ]}
           />
         </Karte>
-        <GebaeudeKarte w={w} />
+        <GebaeudeKarte werte={werte} />
       </div>
-      <GebaeudeErklaerung w={w} />
+      <GebaeudeErklaerung werte={werte} />
       <Weblinks roles="heatpump" titel="Weboberfläche der Wärmepumpe" />
     </Seite>
   );

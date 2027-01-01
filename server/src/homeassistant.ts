@@ -63,10 +63,10 @@ export function instanz(): string {
 
 // „192.168.1.5“ genügt, Protokoll und Port ergänzt FLUX.
 export function brokerUrl(adresse: string): string {
-  const a = adresse.trim().replace(/\/+$/, "");
-  if (!a) return "";
+  const bereinigt = adresse.trim().replace(/\/+$/, "");
+  if (!bereinigt) return "";
   try {
-    const u = new URL(/^\w+:\/\//.test(a) ? a : `mqtt://${a}`);
+    const u = new URL(/^\w+:\/\//.test(bereinigt) ? bereinigt : `mqtt://${bereinigt}`);
     if (!/^(mqtts?|wss?|ssl|tcp|tls):$/.test(u.protocol) || !u.hostname) return "";
     return `${u.protocol}//${u.hostname}:${u.port || (/^(mqtts|ssl|tls):$/.test(u.protocol) ? 8883 : 1883)}${u.pathname.replace(/^\/$/, "")}`;
   } catch {
@@ -123,27 +123,27 @@ function freigegeben(k: HaKonfig, geraete: Geraet[]): Befehl[] {
 const BEDIENT = new Set<string>(["switch", "select", "number", "button", "climate"]);
 
 // Befehlsthemen je Art. Alles andere (Name, Zustand) kommt wie bei den Messwerten.
-function bedienfelder(e: Entitaet, thema: string, werte: string, k: string): object {
-  const v = (t: string) => ({
+function bedienfelder(entitaet: Entitaet, thema: string, werte: string, konfig: string): object {
+  const mitVorlage = (t: string) => ({
     [`${t}_stat_t`]: werte,
-    [`${t}_stat_tpl`]: `{{ value_json['${k}'].${{ mode: "modus", temp: "temp", fan_mode: "luefter" }[t]} }}`,
+    [`${t}_stat_tpl`]: `{{ value_json['${konfig}'].${{ mode: "modus", temp: "temp", fan_mode: "luefter" }[t]} }}`,
   });
 
-  if (e.art === "climate") {
+  if (entitaet.art === "climate") {
     return {
       mode_cmd_t: `${thema}/modus/set`,
-      ...v("mode"),
-      modes: e.optionen,
+      ...mitVorlage("mode"),
+      modes: entitaet.optionen,
       temp_cmd_t: `${thema}/temp/set`,
-      ...v("temp"),
+      ...mitVorlage("temp"),
       curr_temp_t: werte,
-      curr_temp_tpl: `{{ value_json['${k}'].ist }}`,
+      curr_temp_tpl: `{{ value_json['${konfig}'].ist }}`,
       fan_mode_cmd_t: `${thema}/luefter/set`,
-      ...v("fan_mode"),
-      fan_modes: e.stufen,
-      min_temp: e.min,
-      max_temp: e.max,
-      temp_step: e.schritt,
+      ...mitVorlage("fan_mode"),
+      fan_modes: entitaet.stufen,
+      min_temp: entitaet.min,
+      max_temp: entitaet.max,
+      temp_step: entitaet.schritt,
       temp_unit: "C",
       val_tpl: undefined,
     };
@@ -151,53 +151,58 @@ function bedienfelder(e: Entitaet, thema: string, werte: string, k: string): obj
 
   return {
     cmd_t: `${thema}/set`,
-    ...(e.art === "switch"
+    ...(entitaet.art === "switch"
       ? { pl_on: "True", pl_off: "False" }
-      : e.art === "button"
+      : entitaet.art === "button"
         ? { pl_prs: "1", val_tpl: undefined }
-        : e.art === "select"
-          ? { ops: e.optionen }
-          : { min: e.min, max: e.max, step: e.schritt, mode: "box" }),
+        : entitaet.art === "select"
+          ? { ops: entitaet.optionen }
+          : { min: entitaet.min, max: entitaet.max, step: entitaet.schritt, mode: "box" }),
   };
 }
 
-function anmeldung(g: Geraet, ents: Record<string, Entitaet>, weg: Array<[string, string]> = []): string {
-  const i = instanz();
-  const basis = `flux/${i}/${g.id}`;
-  const haupt = `flux_${i}`;
+function anmeldung(geraet: Geraet, ents: Record<string, Entitaet>, weg: Array<[string, string]> = []): string {
+  const instanzId = instanz();
+  const basis = `flux/${instanzId}/${geraet.id}`;
+  const haupt = `flux_${instanzId}`;
   return JSON.stringify({
     dev: {
-      ids: [g.id === "haus" ? haupt : `${haupt}_${g.id}`],
-      name: g.name,
+      ids: [geraet.id === "haus" ? haupt : `${haupt}_${geraet.id}`],
+      name: geraet.name,
       mf: "FLUX",
-      mdl: g.modell,
-      ...(g.id === "haus" ? { sw: APP_VERSION } : { via_device: haupt }),
-      ...(g.raum ? { sa: g.raum } : {}),
+      mdl: geraet.modell,
+      ...(geraet.id === "haus" ? { sw: APP_VERSION } : { via_device: haupt }),
+      ...(geraet.raum ? { sa: geraet.raum } : {}),
     },
     o: { name: "FLUX", sw: APP_VERSION, url: "https://github.com/OFFIS-ESC/flux" },
-    avty: [{ t: `flux/${i}/status` }, { t: `${basis}/status` }],
+    avty: [{ t: `flux/${instanzId}/status` }, { t: `${basis}/status` }],
     avty_mode: "all",
     stat_t: `${basis}/werte`,
     qos: 0,
     cmps: Object.fromEntries([
       ...weg.map(([k, p]) => [k, { p }] as [string, object]),
-      ...Object.entries(ents).map(([k, e]): [string, object] => [
-        k,
+      ...Object.entries(ents).map(([schluessel, entitaet]): [string, object] => [
+        schluessel,
         {
-          p: e.art,
-          name: e.name,
-          uniq_id: `${haupt}_${g.id}_${k}`,
-          val_tpl: e.art === "update" ? `{{ value_json['${k}'] | tojson }}` : `{{ value_json['${k}'] }}`,
-          ...(e.klasse ? { dev_cla: e.klasse } : {}),
-          ...(e.einheit ? { unit_of_meas: e.einheit } : {}),
-          ...(e.zustand ? { stat_cla: e.zustand } : {}),
-          ...(e.stellen != null ? { sug_dsp_prc: e.stellen } : {}),
-          ...(e.symbol ? { ic: `mdi:${e.symbol}` } : {}),
-          ...(e.nebensache ? { ent_cat: "diagnostic" } : {}),
-          ...(e.zunaechstAus ? { en: false } : {}),
-          ...(e.zusatz ? { json_attr_t: `${basis}/${k}` } : {}),
-          ...(e.art === "binary_sensor" ? { pl_on: "True", pl_off: "False" } : {}),
-          ...(BEDIENT.has(e.art) ? bedienfelder(e, `${basis}/${k}`, `${basis}/werte`, k) : {}),
+          p: entitaet.art,
+          name: entitaet.name,
+          uniq_id: `${haupt}_${geraet.id}_${schluessel}`,
+          val_tpl:
+            entitaet.art === "update"
+              ? `{{ value_json['${schluessel}'] | tojson }}`
+              : `{{ value_json['${schluessel}'] }}`,
+          ...(entitaet.klasse ? { dev_cla: entitaet.klasse } : {}),
+          ...(entitaet.einheit ? { unit_of_meas: entitaet.einheit } : {}),
+          ...(entitaet.zustand ? { stat_cla: entitaet.zustand } : {}),
+          ...(entitaet.stellen != null ? { sug_dsp_prc: entitaet.stellen } : {}),
+          ...(entitaet.symbol ? { ic: `mdi:${entitaet.symbol}` } : {}),
+          ...(entitaet.nebensache ? { ent_cat: "diagnostic" } : {}),
+          ...(entitaet.zunaechstAus ? { en: false } : {}),
+          ...(entitaet.zusatz ? { json_attr_t: `${basis}/${schluessel}` } : {}),
+          ...(entitaet.art === "binary_sensor" ? { pl_on: "True", pl_off: "False" } : {}),
+          ...(BEDIENT.has(entitaet.art)
+            ? bedienfelder(entitaet, `${basis}/${schluessel}`, `${basis}/werte`, schluessel)
+            : {}),
         },
       ]),
     ]),
@@ -207,47 +212,47 @@ function anmeldung(g: Geraet, ents: Record<string, Entitaet>, weg: Array<[string
 // Geänderte Geräte und Werte an Home Assistant senden.
 export function haSende(): void {
   if (!client || !verbunden) return;
-  const k = haKonfig();
-  const i = instanz();
+  const konfig = haKonfig();
+  const instanzId = instanz();
   const merk = bekannt();
   const vorher = JSON.stringify(merk);
   const alle = baueGeraete();
-  const geraete = alle.filter((g) => !k.ohne.includes(g.id));
-  const frei = freigegeben(k, alle);
-  for (const b of frei) {
+  const geraete = alle.filter((g) => !konfig.ohne.includes(g.id));
+  const frei = freigegeben(konfig, alle);
+  for (const befehl of frei) {
     geraete
-      .find((g) => g.id === b.geraet)
+      .find((g) => g.id === befehl.geraet)
       ?.werte.push({
-        id: b.id,
-        name: b.name,
-        art: b.art,
-        symbol: b.symbol,
-        einheit: b.einheit,
-        min: b.min,
-        max: b.max,
-        schritt: b.schritt,
-        optionen: b.optionen,
-        stufen: b.stufen,
-        wert: anzeige(b),
+        id: befehl.id,
+        name: befehl.name,
+        art: befehl.art,
+        symbol: befehl.symbol,
+        einheit: befehl.einheit,
+        min: befehl.min,
+        max: befehl.max,
+        schritt: befehl.schritt,
+        optionen: befehl.optionen,
+        stufen: befehl.stufen,
+        wert: anzeige(befehl),
       });
   }
 
-  for (const g of geraete) {
+  for (const geraet of geraete) {
     // Entzogene Befehle ausdrücklich abmelden, sonst blieben sie in Home Assistant stehen.
-    const weg = Object.entries(merk[g.id] ?? {}).filter(
-      ([id, e]) => BEDIENT.has(e.art) && !g.werte.some((w) => w.id === id),
+    const weg = Object.entries(merk[geraet.id] ?? {}).filter(
+      ([id, e]) => BEDIENT.has(e.art) && !geraet.werte.some((w) => w.id === id),
     );
-    for (const [id] of weg) delete merk[g.id][id];
+    for (const [id] of weg) delete merk[geraet.id][id];
     const ents = {
-      ...merk[g.id],
-      ...Object.fromEntries(g.werte.map(({ wert: _w, zusatz, ...e }) => [e.id, { ...e, zusatz: !!zusatz }])),
+      ...merk[geraet.id],
+      ...Object.fromEntries(geraet.werte.map(({ wert: _w, zusatz, ...e }) => [e.id, { ...e, zusatz: !!zusatz }])),
     };
-    merk[g.id] = ents;
+    merk[geraet.id] = ents;
     if (weg.length) {
       sende(
-        `${praefix(k)}/device/flux_${i}_${g.id}/config`,
+        `${praefix(konfig)}/device/flux_${instanzId}_${geraet.id}/config`,
         anmeldung(
-          g,
+          geraet,
           ents,
           weg.map(([id, e]) => [id, e.art]),
         ),
@@ -255,18 +260,19 @@ export function haSende(): void {
       );
     }
 
-    sende(`${praefix(k)}/device/flux_${i}_${g.id}/config`, anmeldung(g, ents), 1);
-    sende(`flux/${i}/${g.id}/status`, g.da ? "online" : "offline");
-    if (g.da) {
+    sende(`${praefix(konfig)}/device/flux_${instanzId}_${geraet.id}/config`, anmeldung(geraet, ents), 1);
+    sende(`flux/${instanzId}/${geraet.id}/status`, geraet.da ? "online" : "offline");
+    if (geraet.da) {
       sende(
-        `flux/${i}/${g.id}/werte`,
+        `flux/${instanzId}/${geraet.id}/werte`,
         JSON.stringify(
-          Object.fromEntries(Object.keys(ents).map((id) => [id, g.werte.find((w) => w.id === id)?.wert ?? null])),
+          Object.fromEntries(Object.keys(ents).map((id) => [id, geraet.werte.find((w) => w.id === id)?.wert ?? null])),
         ),
       );
     }
 
-    for (const w of g.werte) if (w.zusatz) sende(`flux/${i}/${g.id}/${w.id}`, JSON.stringify(w.zusatz));
+    for (const w of geraet.werte)
+      if (w.zusatz) sende(`flux/${instanzId}/${geraet.id}/${w.id}`, JSON.stringify(w.zusatz));
   }
 
   // Gelöschte oder abgewählte Quellen auch in Home Assistant entfernen. Nur deaktivierte
@@ -279,18 +285,18 @@ export function haSende(): void {
 
   for (const id of Object.keys(merk)) {
     if (!geraete.some((g) => g.id === id)) {
-      if (pausiert.has(id) && !k.ohne.includes(id)) {
-        sende(`flux/${i}/${id}/status`, "offline");
+      if (pausiert.has(id) && !konfig.ohne.includes(id)) {
+        sende(`flux/${instanzId}/${id}/status`, "offline");
         continue;
       }
-      entferne(k, id, merk[id]);
+      entferne(konfig, id, merk[id]);
       delete merk[id];
     }
   }
 
   if (JSON.stringify(merk) !== vorher) db.setSettingRaw("haGeraete", JSON.stringify(merk));
   hoere(frei.length > 0);
-  sende(`flux/${i}/status`, "online", 1);
+  sende(`flux/${instanzId}/status`, "online", 1);
   zuletzt = Date.now();
 }
 
@@ -309,16 +315,21 @@ function hoere(an: boolean): void {
 }
 
 function befehl(thema: string, wert: string, gespeichert: boolean): void {
-  const m = new RegExp(`^flux/${instanz()}/([a-z0-9_]+)/([a-z0-9_]+)(?:/([a-z]+))?/set$`).exec(thema);
-  if (!m) return;
+  const treffer = new RegExp(`^flux/${instanz()}/([a-z0-9_]+)/([a-z0-9_]+)(?:/([a-z]+))?/set$`).exec(thema);
+  if (!treffer) return;
   // Gespeicherte Nachrichten kämen bei jeder Verbindung erneut und würden immer wieder schalten.
   if (gespeichert) return db.addLog(db.LOG_LEVELS.warn, "homeassistant", `Gespeicherten Befehl ignoriert: ${thema}`);
-  const suche = () => freigegeben(haKonfig(), baueGeraete()).find((b) => b.id === m[2] && b.geraet === m[1]);
-  const b = suche();
-  if (!b || wert.length > 100) {
-    return db.addLog(db.LOG_LEVELS.warn, "homeassistant", `Befehl abgelehnt, nicht freigegeben: ${m[1]}/${m[2]}`);
+  const suche = () =>
+    freigegeben(haKonfig(), baueGeraete()).find((b) => b.id === treffer[2] && b.geraet === treffer[1]);
+  const anzukuendigen = suche();
+  if (!anzukuendigen || wert.length > 100) {
+    return db.addLog(
+      db.LOG_LEVELS.warn,
+      "homeassistant",
+      `Befehl abgelehnt, nicht freigegeben: ${treffer[1]}/${treffer[2]}`,
+    );
   }
-  void fuehreAus(b.id, m[3], wert, suche, () => {
+  void fuehreAus(anzukuendigen.id, treffer[3], wert, suche, () => {
     try {
       haSende();
     } catch {
@@ -327,47 +338,49 @@ function befehl(thema: string, wert: string, gespeichert: boolean): void {
   });
 }
 
-function entferne(k: HaKonfig, id: string, ents: Record<string, Entitaet>): void {
-  const i = instanz();
-  for (const t of [
-    `${praefix(k)}/device/flux_${i}_${id}/config`,
+function entferne(konfig: HaKonfig, id: string, ents: Record<string, Entitaet>): void {
+  const instanzId = instanz();
+  for (const topic of [
+    `${praefix(konfig)}/device/flux_${instanzId}_${id}/config`,
     ...[
       "status",
       "werte",
       ...Object.entries(ents)
         .filter(([, e]) => e.zusatz)
         .map(([x]) => x),
-    ].map((x) => `flux/${i}/${id}/${x}`),
+    ].map((x) => `flux/${instanzId}/${id}/${x}`),
   ]) {
-    gesendet.delete(t);
-    client!.publish(t, "", { retain: true, qos: 1 });
+    gesendet.delete(topic);
+    client!.publish(topic, "", { retain: true, qos: 1 });
   }
 }
 
 function trenne(): Promise<void> {
-  const c = client;
+  const verbindung = client;
   client = null;
   if (takt) clearInterval(takt);
   takt = null;
   gesendet.clear();
-  if (!c) return Promise.resolve();
+  if (!verbindung) return Promise.resolve();
   const warVerbunden = verbunden;
   verbunden = false;
-  c.removeAllListeners();
-  c.on("error", () => {});
+  verbindung.removeAllListeners();
+  verbindung.on("error", () => {});
   return new Promise((ok) => {
     const fertig = () => {
-      clearTimeout(t);
+      clearTimeout(wecker);
       ok();
     };
-    const t = setTimeout(() => {
-      c.end(true);
+    const wecker = setTimeout(() => {
+      verbindung.end(true);
       ok();
     }, 3000);
     if (warVerbunden) {
-      c.publish(`flux/${instanz()}/status`, "offline", { retain: true, qos: 1 }, () => c.end(false, {}, fertig));
+      verbindung.publish(`flux/${instanz()}/status`, "offline", { retain: true, qos: 1 }, () =>
+        verbindung.end(false, {}, fertig),
+      );
     } else {
-      c.end(true, {}, fertig);
+      verbindung.end(true, {}, fertig);
     }
   });
 }
@@ -378,70 +391,70 @@ export async function starteHomeAssistant(): Promise<void> {
   await trenne();
   fehler = null;
   haGesehen = null;
-  const k = haKonfig().an ? await mitDienst(haKonfig()) : haKonfig();
-  const url = brokerUrl(k.adresse);
+  const konfig = haKonfig().an ? await mitDienst(haKonfig()) : haKonfig();
+  const url = brokerUrl(konfig.adresse);
   if (ich !== startNr) return; // inzwischen neu gestartet oder beendet
   // Beim Start des Rechners ist die Mosquitto-App womöglich noch nicht so weit.
   if (nochmal) clearTimeout(nochmal);
   nochmal = null;
-  if (ALS_APP && k.an && !url) {
+  if (ALS_APP && konfig.an && !url) {
     fehler = "Home Assistant nennt keinen MQTT-Broker";
     nochmal = setTimeout(() => void starteHomeAssistant(), 30_000);
     return;
   }
 
-  if (!k.an || !url || DEMO) return void behoben("homeassistant");
-  const c = mqtt.connect(url, {
-    ...optionen(k),
+  if (!konfig.an || !url || DEMO) return void behoben("homeassistant");
+  const neuerClient = mqtt.connect(url, {
+    ...optionen(konfig),
     clientId: `flux_${instanz()}`,
     reconnectPeriod: 10_000,
     will: { topic: `flux/${instanz()}/status`, payload: Buffer.from("offline"), retain: true, qos: 1 },
   });
 
-  client = c;
+  client = neuerClient;
   const melde = () => {
-    const u = erklaereMqtt(fehler ?? "Keine Verbindung");
+    const erklaerung = erklaereMqtt(fehler ?? "Keine Verbindung");
     stoerung(
       "homeassistant",
       {
         stufe: "warnung",
         titel: "Home Assistant bekommt keine Werte",
         folge: "Die Geräte von FLUX sind dort „nicht verfügbar“, Automatisierungen damit laufen nicht.",
-        tun: u.tun ?? "Prüfe, ob der MQTT-Broker läuft.",
-        detail: mitTechnik(u),
+        tun: erklaerung.tun ?? "Prüfe, ob der MQTT-Broker läuft.",
+        detail: mitTechnik(erklaerung),
         seite: "senken",
       },
       { nachMin: 5 },
     );
   };
 
-  c.on("connect", () => {
+  neuerClient.on("connect", () => {
     verbunden = true;
     fehler = null;
     behoben("homeassistant");
     gesendet.clear();
     hoert = false;
-    c.subscribe(`${praefix(k)}/status`);
+    neuerClient.subscribe(`${praefix(konfig)}/status`);
     haSende();
   });
 
-  c.on("close", () => {
+  neuerClient.on("close", () => {
     verbunden = false;
     melde();
   });
-  c.on("error", (e) => {
+  neuerClient.on("error", (e) => {
     fehler = (e as any)?.errors?.[0]?.message || e?.message || (e as any)?.code || String(e);
   });
 
   // Home Assistant meldet seinen Start. Dann alles noch einmal schicken, verteilt über ein
   // paar Sekunden, damit nicht alle Geräte gleichzeitig senden.
-  c.on("message", (t, p, paket) => {
-    if (t !== `${praefix(k)}/status`) return befehl(t, p.toString(), paket.retain);
-    if (p.toString() !== "online") return;
+  neuerClient.on("message", (topic, puffer, paket) => {
+    if (topic !== `${praefix(konfig)}/status`) return befehl(topic, puffer.toString(), paket.retain);
+    if (puffer.toString() !== "online") return;
     haGesehen = Date.now();
     setTimeout(
       () => {
-        if (client === c) {
+        if (client === neuerClient) {
           gesendet.clear();
           haSende();
         }
@@ -470,23 +483,23 @@ export const stoppeHomeAssistant = (): Promise<void> => {
 };
 
 // Technische Fehlermeldung in einen Satz und einen Rat übersetzen.
-export function erklaereMqtt(m: string): Erklaerung {
-  if (/keinen MQTT-Broker/.test(m)) {
+export function erklaereMqtt(meldung: string): Erklaerung {
+  if (/keinen MQTT-Broker/.test(meldung)) {
     return {
-      text: m,
+      text: meldung,
       tun: "Installiere und starte in Home Assistant unter Einstellungen, Apps den „Mosquitto broker“.",
     };
   }
 
-  if (/not authori[sz]ed|bad user|identifier rejected/i.test(m)) {
+  if (/not authori[sz]ed|bad user|identifier rejected/i.test(meldung)) {
     return {
       text: "Der Broker lehnt die Anmeldung ab.",
-      technisch: m,
+      technisch: meldung,
       tun: "Prüfe Benutzer und Passwort. Bei der Mosquitto-App ist das ein Benutzer von Home Assistant.",
     };
   }
 
-  return erklaere(m);
+  return erklaere(meldung);
 }
 
 // Einstellungen prüfen und speichern.
@@ -506,8 +519,8 @@ export function speichereHa(neu: Partial<HaKonfig>): { ok: boolean; error?: stri
 export async function pruefeBroker(
   roh: HaKonfig,
 ): Promise<{ ok: boolean; error?: string; tun?: string; technisch?: string }> {
-  const k = await mitDienst(roh);
-  if (ALS_APP && !k.adresse) {
+  const konfig = await mitDienst(roh);
+  if (ALS_APP && !konfig.adresse) {
     return {
       ok: false,
       error: "In Home Assistant läuft kein MQTT-Broker",
@@ -515,20 +528,20 @@ export async function pruefeBroker(
     };
   }
 
-  const url = brokerUrl(k.adresse);
+  const url = brokerUrl(konfig.adresse);
   if (!url) return Promise.resolve({ ok: false, error: "Die Adresse des Brokers ist ungültig. Beispiel: 192.168.1.5" });
   if (DEMO) return Promise.resolve({ ok: false, error: "In der Demo gibt es keine Verbindung nach außen." });
   return new Promise((antwort) => {
-    const c = mqtt.connect(url, { ...optionen(k), connectTimeout: 6000, reconnectPeriod: 0 });
+    const client = mqtt.connect(url, { ...optionen(konfig), connectTimeout: 6000, reconnectPeriod: 0 });
     const thema = `flux/pruefung/${randomBytes(4).toString("hex")}`;
-    const da = new Set<string>();
+    const vorhanden = new Set<string>();
     let letzter = "",
       steht = false;
     const ende = (r: { ok: boolean; error?: string; tun?: string; technisch?: string }) => {
-      clearTimeout(t);
-      c.removeAllListeners();
-      c.on("error", () => {});
-      c.end(true);
+      clearTimeout(wecker);
+      client.removeAllListeners();
+      client.on("error", () => {});
+      client.end(true);
       antwort(r);
     };
 
@@ -537,7 +550,7 @@ export async function pruefeBroker(
       ende({ ok: false, error: u.text, tun: u.tun, technisch: u.technisch });
     };
 
-    const t = setTimeout(
+    const wecker = setTimeout(
       () =>
         steht
           ? ende({
@@ -549,48 +562,50 @@ export async function pruefeBroker(
       8000,
     );
 
-    const themen = [thema, `${praefix(k)}/device/${thema.replace(/\//g, "_")}/pruefung`];
-    c.on("connect", () => {
+    const themen = [thema, `${praefix(konfig)}/device/${thema.replace(/\//g, "_")}/pruefung`];
+    client.on("connect", () => {
       steht = true;
-      c.subscribe(themen, () => {
-        for (const x of themen) c.publish(x, "1");
+      client.subscribe(themen, () => {
+        for (const x of themen) client.publish(x, "1");
       });
     });
 
-    c.on("message", (x) => {
-      da.add(x);
-      if (da.size === themen.length) ende({ ok: true });
+    client.on("message", (x) => {
+      vorhanden.add(x);
+      if (vorhanden.size === themen.length) ende({ ok: true });
     });
-    c.on("error", (e) => schlecht((e as any)?.errors?.[0]?.message || e?.message || (e as any)?.code || String(e)));
-    c.on("close", () => {
+    client.on("error", (e) =>
+      schlecht((e as any)?.errors?.[0]?.message || e?.message || (e as any)?.code || String(e)),
+    );
+    client.on("close", () => {
       if (!steht) schlecht(letzter || "ECONNREFUSED");
     });
   });
 }
 
 function befehlsliste() {
-  const k = haKonfig();
-  const g = baueGeraete();
-  return baueBefehle(new Set(g.map((x) => x.id))).map((b) => ({
+  const konfig = haKonfig();
+  const geraete = baueGeraete();
+  return baueBefehle(new Set(geraete.map((x) => x.id))).map((b) => ({
     id: b.id,
     gruppe: b.gruppe,
     name: b.name,
     hinweis: b.hinweis ?? null,
-    frei: k.bedienung.includes(b.id),
-    gesendet: !k.ohne.includes(b.geraet),
+    frei: konfig.bedienung.includes(b.id),
+    gesendet: !konfig.ohne.includes(b.geraet),
   }));
 }
 
 // Zustand für die Einstellungsseite, ohne Passwort.
 export function haStand() {
-  const { passwort, ...k } = haKonfig();
+  const { passwort, ...konfig } = haKonfig();
   return {
     ok: true,
-    konfig: { ...k, passwortGesetzt: !!passwort },
+    konfig: { ...konfig, passwortGesetzt: !!passwort },
     app: ALS_APP,
     demo: DEMO,
     verbunden,
-    fehler: k.an && !verbunden && fehler ? erklaereMqtt(fehler) : null,
+    fehler: konfig.an && !verbunden && fehler ? erklaereMqtt(fehler) : null,
     zuletzt,
     haGesehen,
     geraete: baueGeraete().map((g) => ({
@@ -599,7 +614,7 @@ export function haStand() {
       art: g.modell,
       raum: g.raum ?? null,
       da: g.da,
-      an: !k.ohne.includes(g.id),
+      an: !konfig.ohne.includes(g.id),
       zaehler: g.werte.filter((w) => w.zustand === "total_increasing").map((w) => w.name),
       werte: g.werte.length,
     })),
@@ -611,13 +626,13 @@ export function haStand() {
 // Alles in Home Assistant löschen, etwa vor dem Umzug auf einen anderen Broker.
 export async function raeumeHa(): Promise<{ ok: boolean; error?: string }> {
   if (!client || !verbunden) return { ok: false, error: "Zum Entfernen muss die Verbindung stehen." };
-  const k = haKonfig();
-  const m = bekannt();
-  for (const [id, e] of Object.entries(m)) entferne(k, id, e);
+  const konfig = haKonfig();
+  const gemerkte = bekannt();
+  for (const [id, e] of Object.entries(gemerkte)) entferne(konfig, id, e);
   db.setSettingRaw("haGeraete", "{}");
-  db.setSettingRaw("haKonfig", JSON.stringify({ ...k, an: false }));
+  db.setSettingRaw("haKonfig", JSON.stringify({ ...konfig, an: false }));
   client.publish(`flux/${instanz()}/status`, "", { retain: true, qos: 1 });
-  const c = client;
+  const verbindung = client;
   client = null;
   verbunden = false;
   if (takt) clearInterval(takt);
@@ -625,10 +640,10 @@ export async function raeumeHa(): Promise<{ ok: boolean; error?: string }> {
   gesendet.clear();
   await new Promise<void>((ok) => {
     const t = setTimeout(() => {
-      c.end(true);
+      verbindung.end(true);
       ok();
     }, 4000);
-    c.end(false, {}, () => {
+    verbindung.end(false, {}, () => {
       clearTimeout(t);
       ok();
     });

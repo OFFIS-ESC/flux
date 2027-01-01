@@ -33,22 +33,22 @@ function fmt(c: number): string {
 //   { optimize:'obj', opType:'min', constraints:{name:{max|min|equal}}, variables:{v:{obj,constr:coef}}, ints:{v:1} }
 // in einen CPLEX-LP-String um, den HiGHS (highs.solve) einliest.
 function modellZuLp(model: any): string {
-  const V = model.variables || {};
-  const C = model.constraints || {};
+  const variablen = model.variables || {};
+  const bedingungen = model.constraints || {};
   const sense = model.opType === "max" ? "Maximize" : "Minimize";
 
   // Zielfunktion: Koeffizient = variables[v].obj
   const objTerms: string[] = [];
-  for (const name in V) {
-    const c = V[name].obj;
+  for (const name in variablen) {
+    const c = variablen[name].obj;
     if (c != null && Math.abs(c) > 1e-12) objTerms.push(`${c >= 0 ? "+" : "-"} ${fmt(Math.abs(c))} ${name}`);
   }
 
   // Nebenbedingungen: Terme je Constraint aus allen Variablen einsammeln.
   const rows: Record<string, string[]> = {};
-  for (const name in C) rows[name] = [];
-  for (const vname in V) {
-    const v = V[vname];
+  for (const name in bedingungen) rows[name] = [];
+  for (const vname in variablen) {
+    const v = variablen[vname];
     for (const cname in v) {
       if (cname === "obj") continue;
       if (!(cname in rows)) continue; // nur deklarierte Constraints
@@ -58,32 +58,32 @@ function modellZuLp(model: any): string {
     }
   }
 
-  let lp = `${sense}\n obj: ${objTerms.join(" ") || "0 __leer__"}\nSubject To\n`;
-  for (const cname in C) {
+  let text = `${sense}\n obj: ${objTerms.join(" ") || "0 __leer__"}\nSubject To\n`;
+  for (const cname in bedingungen) {
     const terms = rows[cname];
     if (!terms || !terms.length) continue; // leere Bedingung ist trivial erfuellt
-    const o = C[cname];
-    let op = "<=",
+    const bedingung = bedingungen[cname];
+    let vergleich = "<=",
       rhs = 0;
 
-    if (o.equal != null) {
-      op = "=";
-      rhs = o.equal;
-    } else if (o.min != null) {
-      op = ">=";
-      rhs = o.min;
+    if (bedingung.equal != null) {
+      vergleich = "=";
+      rhs = bedingung.equal;
+    } else if (bedingung.min != null) {
+      vergleich = ">=";
+      rhs = bedingung.min;
     } else {
-      op = "<=";
-      rhs = o.max != null ? o.max : 0;
+      vergleich = "<=";
+      rhs = bedingung.max != null ? bedingung.max : 0;
     }
 
-    lp += ` ${cname}: ${terms.join(" ")} ${op} ${fmt(rhs)}\n`;
+    text += ` ${cname}: ${terms.join(" ")} ${vergleich} ${fmt(rhs)}\n`;
   }
 
   const ints = Object.keys(model.ints || {});
-  if (ints.length) lp += "General\n " + ints.join(" ") + "\n";
-  lp += "End\n";
-  return lp;
+  if (ints.length) text += "General\n " + ints.join(" ") + "\n";
+  text += "End\n";
+  return text;
 }
 
 // Synchroner Solve-Adapter, wie ihn der Kern erwartet. Nutzt die bereits
@@ -91,10 +91,10 @@ function modellZuLp(model: any): string {
 function macheSolver(highs: any) {
   return {
     Solve(model: any) {
-      const lp = modellZuLp(model);
+      const modelltext = modellZuLp(model);
       let sol: any;
       try {
-        sol = highs.solve(lp);
+        sol = highs.solve(modelltext);
       } catch {
         return { feasible: false };
       }
@@ -156,24 +156,29 @@ export function ladungenAusPlaner(book: any): LadungUnterwegs[] {
     : [];
   const alle: LadungUnterwegs[] = [];
   const anzahl = new Map<string, number>();
-  for (const z of liste) {
-    if (!Array.isArray(z?.st?.demands)) continue;
-    const st = { ...z.st, providers: z.st.providers ?? [], credits: z.st.credits ?? [], actions: z.st.actions ?? [] };
+  for (const szenario of liste) {
+    if (!Array.isArray(szenario?.st?.demands)) continue;
+    const stand = {
+      ...szenario.st,
+      providers: szenario.st.providers ?? [],
+      credits: szenario.st.credits ?? [],
+      actions: szenario.st.actions ?? [],
+    };
     const hier = new Map<string, number>();
-    const da = new Set(st.providers.map((p: any) => p.id));
+    const vorhanden = new Set(stand.providers.map((p: any) => p.id));
     const eintraege: LadungUnterwegs[] = [];
-    let fx: Record<string, any[]> = {};
+    let erledigt: Record<string, any[]> = {};
     try {
-      fx = applyFixed(st).fx;
+      erledigt = applyFixed(stand).fx;
     } catch {
       /* unvollständiges Szenario: Einträge ohne Kosten */
     }
 
-    for (const d of st.demands) {
-      if (!TAG.test(d?.date ?? "")) continue;
-      for (const l of fx[d.id] ?? []) {
+    for (const fahrt of stand.demands) {
+      if (!TAG.test(fahrt?.date ?? "")) continue;
+      for (const l of erledigt[fahrt.id] ?? []) {
         eintraege.push({
-          datum: d.date,
+          datum: fahrt.date,
           anbieter: l.p.name || "unbekannt",
           kwh: l.x,
           kosten: Number.isFinite(l.pay) ? l.pay : null,
@@ -182,11 +187,11 @@ export function ladungenAusPlaner(book: any): LadungUnterwegs[] {
       }
 
       // Anbieter inzwischen gelöscht oder Szenario nicht berechenbar
-      for (const s of d.done ?? []) {
-        if (+s.kwh > 0 && (!da.has(s.provider) || !fx[d.id])) {
+      for (const s of fahrt.done ?? []) {
+        if (+s.kwh > 0 && (!vorhanden.has(s.provider) || !erledigt[fahrt.id])) {
           eintraege.push({
-            datum: d.date,
-            anbieter: st.providers.find((p: any) => p.id === s.provider)?.name || "unbekannt",
+            datum: fahrt.date,
+            anbieter: stand.providers.find((p: any) => p.id === s.provider)?.name || "unbekannt",
             kwh: +s.kwh,
             kosten: s.price === "" || s.price == null || !Number.isFinite(+s.price) ? null : +s.price * +s.kwh,
           });
@@ -219,11 +224,11 @@ export function eigeneLadungen(): LadungUnterwegs[] {
 }
 
 // Ladung unterwegs anlegen oder ändern. Wirft bei unbrauchbaren Angaben.
-export function speichereLadung(x: any): LadungUnterwegs {
-  const kwh = Number(x?.kwh);
-  const ohne = x?.kosten == null || x.kosten === "";
-  const kosten = ohne ? null : Number(x.kosten);
-  const datum = String(x?.datum ?? "");
+export function speichereLadung(eingabe: any): LadungUnterwegs {
+  const kwh = Number(eingabe?.kwh);
+  const ohne = eingabe?.kosten == null || eingabe.kosten === "";
+  const kosten = ohne ? null : Number(eingabe.kosten);
+  const datum = String(eingabe?.datum ?? "");
   if (
     !TAG.test(datum) ||
     Number.isNaN(Date.parse(`${datum}T12:00:00Z`)) ||
@@ -232,16 +237,17 @@ export function speichereLadung(x: any): LadungUnterwegs {
     throw new Error("Das Datum ist ungültig.");
   }
 
-  if (typeof x?.kwh === "object" || !(kwh > 0 && kwh <= 1000)) throw new Error("Trage die geladene Menge in kWh ein.");
+  if (typeof eingabe?.kwh === "object" || !(kwh > 0 && kwh <= 1000))
+    throw new Error("Trage die geladene Menge in kWh ein.");
   if (kosten != null && !(kosten >= 0 && kosten <= 10000)) throw new Error("Die Kosten sind ungültig.");
   const liste = eigeneLadungen();
-  const alt = typeof x?.id === "string" ? liste.find((l) => l.id === x.id) : undefined;
-  if (typeof x?.id === "string" && !alt) throw new Error("Diesen Ladevorgang gibt es nicht mehr.");
+  const alt = typeof eingabe?.id === "string" ? liste.find((l) => l.id === eingabe.id) : undefined;
+  if (typeof eingabe?.id === "string" && !alt) throw new Error("Diesen Ladevorgang gibt es nicht mehr.");
   const neu: LadungUnterwegs = {
     id: alt?.id ?? randomUUID(),
     datum,
     anbieter:
-      String(x?.anbieter ?? "")
+      String(eingabe?.anbieter ?? "")
         .trim()
         .slice(0, 80) || "Unterwegs",
     kwh,

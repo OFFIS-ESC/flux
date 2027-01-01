@@ -81,7 +81,7 @@ export function readAcState(cfg: AcMqttCfg): AcState {
   const still =
     cfg.extern && cfg.host ? verstummtExtern(cfg.host, cfg.port ?? 1883, namen, 1800_000) : verstummt(namen, 1800_000);
   if (still) return { ok: false, error: still };
-  const st: AcState = { ok: true };
+  const zustand: AcState = { ok: true };
   // Payloads parsen. state enthält die aktuellen Laufdaten und hat Vorrang;
   // settings dient nur als Ergänzung für Felder, die in state fehlen.
   let sState: any = {};
@@ -101,27 +101,27 @@ export function readAcState(cfg: AcMqttCfg): AcState {
   // Zusammenführen: settings zuerst, dann state drüber (state gewinnt).
   const daten: any = { ...sSettings, ...sState };
 
-  if (daten.mode != null) st.mode = String(daten.mode);
-  if (daten.temperature != null) st.temp = Number(daten.temperature);
-  if (daten.roomTemperature != null) st.roomTemp = Number(daten.roomTemperature);
-  if (daten.fan != null) st.fan = String(daten.fan);
-  if (daten.vane != null) st.vane = String(daten.vane);
-  if (daten.wideVane != null) st.wideVane = String(daten.wideVane);
-  if (daten.action != null) st.action = String(daten.action);
-  if (daten.compressorFrequency != null) st.compressorFrequency = Number(daten.compressorFrequency);
+  if (daten.mode != null) zustand.mode = String(daten.mode);
+  if (daten.temperature != null) zustand.temp = Number(daten.temperature);
+  if (daten.roomTemperature != null) zustand.roomTemp = Number(daten.roomTemperature);
+  if (daten.fan != null) zustand.fan = String(daten.fan);
+  if (daten.vane != null) zustand.vane = String(daten.vane);
+  if (daten.wideVane != null) zustand.wideVane = String(daten.wideVane);
+  if (daten.action != null) zustand.action = String(daten.action);
+  if (daten.compressorFrequency != null) zustand.compressorFrequency = Number(daten.compressorFrequency);
 
   // power-Status: explizites power-Feld hat Vorrang, sonst aus mode ableiten
   // ("off" = aus, jeder andere Modus = an). Wichtig: den mode aus dem AKTUELLSTEN
   // vorhandenen Payload verwenden (state vor settings).
   const modeFuerPower =
-    sState.mode != null ? String(sState.mode) : sSettings.mode != null ? String(sSettings.mode) : st.mode;
+    sState.mode != null ? String(sState.mode) : sSettings.mode != null ? String(sSettings.mode) : zustand.mode;
   if (daten.power != null) {
-    st.power = String(daten.power).toUpperCase() === "ON";
+    zustand.power = String(daten.power).toUpperCase() === "ON";
   } else if (modeFuerPower != null) {
-    st.power = modeFuerPower.toLowerCase() !== "off";
+    zustand.power = modeFuerPower.toLowerCase() !== "off";
   }
 
-  return st;
+  return zustand;
 }
 
 // --- Steuerung (Publizieren) ---

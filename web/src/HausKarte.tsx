@@ -18,7 +18,7 @@ import { mass, raumAuswahl, raumRaster, type WpBau } from "./wpBau";
 
 // Ganzes Haus mit Heizung, passend für breite und schmale Anzeigen.
 export function HausKarte({
-  w,
+  werte,
   bau,
   ww: alle,
   raeume,
@@ -27,7 +27,7 @@ export function HausKarte({
   rechts,
   info,
 }: {
-  w: Werte | null;
+  werte: Werte | null;
   bau: WpBau;
   ww: WwAnlage | null;
   raeume: Raum[];
@@ -40,7 +40,7 @@ export function HausKarte({
   const ww = alle?.kessel ? { ...alle, kessel: alle.kessel.filter((k) => !k.extra) } : alle;
   const svgRef = useRef<SVGSVGElement | null>(null);
   const rahmen = useRef<HTMLDivElement | null>(null);
-  const b = betrieb(w, erreichbar);
+  const zustand = betrieb(werte, erreichbar);
   const [schmal, setSchmal] = useState(() => window.innerWidth < 1000);
   useEffect(() => {
     const el = rahmen.current;
@@ -57,12 +57,12 @@ export function HausKarte({
   const downloadGrafik = () => {
     const svg = svgRef.current;
     if (!svg) return;
-    const W = 2600;
-    const H = Math.round((W * svg.viewBox.baseVal.height) / svg.viewBox.baseVal.width);
+    const BREITE = 2600;
+    const hoehe = Math.round((BREITE * svg.viewBox.baseVal.height) / svg.viewBox.baseVal.width);
     const clone = svg.cloneNode(true) as SVGSVGElement;
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    clone.setAttribute("width", String(W));
-    clone.setAttribute("height", String(H));
+    clone.setAttribute("width", String(BREITE));
+    clone.setAttribute("height", String(hoehe));
     const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
     style.textContent = WPF_CSS;
     clone.insertBefore(style, clone.firstChild);
@@ -71,13 +71,13 @@ export function HausKarte({
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement("canvas");
-      canvas.width = W;
-      canvas.height = H;
+      canvas.width = BREITE;
+      canvas.height = hoehe;
       const ctx = canvas.getContext("2d");
       if (ctx) {
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, W, H);
-        ctx.drawImage(img, 0, 0, W, H);
+        ctx.fillRect(0, 0, BREITE, hoehe);
+        ctx.drawImage(img, 0, 0, BREITE, hoehe);
       }
 
       URL.revokeObjectURL(url);
@@ -106,14 +106,14 @@ export function HausKarte({
       <div ref={rahmen}>
         <Karte titel="Anlage" rechts={rechts}>
           <WaermeschemaLive gruende={bau.unpassend} />
-          {raeume.length > 0 && <RaumKacheln raeume={raeume} fliesst={b.hausAktiv} />}
+          {raeume.length > 0 && <RaumKacheln raeume={raeume} fliesst={zustand.hausAktiv} />}
         </Karte>
       </div>
     );
   }
 
   const schema = (
-    <WpSchema bild={svgRef} w={w} bau={bau} ww={ww} raeume={raeume} erreichbar={erreichbar} kessel={kessel} />
+    <WpSchema bild={svgRef} werte={werte} bau={bau} ww={ww} raeume={raeume} erreichbar={erreichbar} kessel={kessel} />
   );
   // Gas- und Ölkessel haben fürs Handy ein eigenes Bild vom Inneren, alle anderen die Kurzfassung.
   const innen = kessel && bau.kessel && mitKern(bau.kessel.art);
@@ -143,14 +143,14 @@ export function HausKarte({
         {schmal ? (
           <>
             {bau.ohne ? null : innen ? (
-              <GasheizungSchmal d={kessel} bau={bau} raum={w?.raum ?? null} speicher={w?.wwObenC ?? null} />
+              <GasheizungSchmal daten={kessel} bau={bau} raum={werte?.raum ?? null} speicher={werte?.wwObenC ?? null} />
             ) : (
-              <Kompakt kessel={ww?.kessel?.[0] ?? null} w={w} b={b} bau={bau} brenn={kessel} />
+              <Kompakt kessel={ww?.kessel?.[0] ?? null} werte={werte} betrieb={zustand} bau={bau} brenn={kessel} />
             )}
-            {!!bau.extras?.length && <ExtraKacheln l={bau.extras} />}
+            {!!bau.extras?.length && <ExtraKacheln extras={bau.extras} />}
             {bau.ohne && bau.tank && (
               <p className="ui-neben">
-                Warmwasserspeicher {w?.wwObenC != null ? `oben ${Math.round(w.wwObenC)} °C` : "ohne Temperatur"}
+                Warmwasserspeicher {werte?.wwObenC != null ? `oben ${Math.round(werte.wwObenC)} °C` : "ohne Temperatur"}
               </p>
             )}
             <details className="ui-klapp">
@@ -167,8 +167,8 @@ export function HausKarte({
         {kacheln.length > 0 && (
           <RaumKacheln
             raeume={kacheln}
-            farbe={b.kuehlen ? ROHR_FARBEN.kalt : ROHR_FARBEN.warm}
-            fliesst={bau.ohne ? !!bau.extras?.some((e) => e.an && e.modus !== "kuehlen") : b.hausAktiv}
+            farbe={zustand.kuehlen ? ROHR_FARBEN.kalt : ROHR_FARBEN.warm}
+            fliesst={bau.ohne ? !!bau.extras?.some((e) => e.an && e.modus !== "kuehlen") : zustand.hausAktiv}
           />
         )}
       </Karte>

@@ -53,7 +53,7 @@ interface Verlauf {
   uebernommen: { von: string; bis: string } | null;
 }
 
-const P = "api/homeassistant";
+const PFAD = "api/homeassistant";
 const datum = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
 type Melde = (m: Rueckmeldung) => void;
 
@@ -67,7 +67,7 @@ export function EnergieDashboard({
   fertig?: () => void;
   imAssistent?: boolean;
 }) {
-  const [v, setV] = useState<Vorschau | null>(null);
+  const [vorschau, setVorschau] = useState<Vorschau | null>(null);
   const [app, setApp] = useState(false);
   const [wahl, setWahl] = useState<Set<string>>(new Set());
   const [alt, setAlt] = useState(true);
@@ -78,12 +78,12 @@ export function EnergieDashboard({
   const [offenBei, setOffenBei] = useState<string | null>(null);
   const lade = useCallback(async () => {
     try {
-      const s = await (await fetch(`${P}/eingang`)).json();
+      const s = await (await fetch(`${PFAD}/eingang`)).json();
       setApp(s.app === true && !s.verbunden);
-      if (!s.verbunden) return setV(null);
-      const j: Vorschau = await (await fetch(`${P}/energie`)).json();
+      if (!s.verbunden) return setVorschau(null);
+      const j: Vorschau = await (await fetch(`${PFAD}/energie`)).json();
       if (!Array.isArray(j?.posten)) return;
-      setV(j);
+      setVorschau(j);
       setWahl(new Set(j.posten.filter((p) => p.gewaehlt).map((p) => p.schluessel)));
     } catch {
       /* die Seite zeigt den Ausfall schon an */
@@ -96,7 +96,7 @@ export function EnergieDashboard({
 
   const verbinde = async () => {
     setBusy(true);
-    const r = (await sende(`${P}/eingang`, { an: true })) as any;
+    const r = (await sende(`${PFAD}/eingang`, { an: true })) as any;
     setBusy(false);
     haNeuLaden();
     if (!r.ok || !r.verbunden) {
@@ -107,7 +107,7 @@ export function EnergieDashboard({
 
   const uebernimm = async () => {
     setBusy(true);
-    const r = (await sende(`${P}/energie/uebernehmen`, {
+    const ergebnis = (await sende(`${PFAD}/energie/uebernehmen`, {
       schluessel: [...wahl],
       vergangenheit: alt,
       aenderungen: neu,
@@ -115,15 +115,15 @@ export function EnergieDashboard({
 
     setBusy(false);
     melde(
-      r.ok
+      ergebnis.ok
         ? {
             ok: true,
-            text: `${r.angelegt.length === 1 ? "Eine Quelle ist" : `${r.angelegt.length} Quellen sind`} angelegt.`,
+            text: `${ergebnis.angelegt.length === 1 ? "Eine Quelle ist" : `${ergebnis.angelegt.length} Quellen sind`} angelegt.`,
           }
-        : { ok: false, text: r.error },
+        : { ok: false, text: ergebnis.error },
     );
 
-    if (r.ok) {
+    if (ergebnis.ok) {
       haNeuLaden();
       setRunde((n) => n + 1);
       fertig?.();
@@ -131,7 +131,7 @@ export function EnergieDashboard({
     }
   };
 
-  if (!v) {
+  if (!vorschau) {
     return imAssistent && app ? (
       <Karte titel="Aus Home Assistant übernehmen">
         <p>
@@ -145,32 +145,32 @@ export function EnergieDashboard({
     ) : null;
   }
 
-  const offen = v.posten.filter((p) => !p.sperre);
-  const da = v.posten.filter((p) => p.sperre?.startsWith("Schon in FLUX"));
-  const gesperrt = v.posten.filter((p) => p.sperre && !da.includes(p));
-  const n = offen.filter((p) => wahl.has(p.schluessel)).length;
-  const H = imAssistent ? Karte : ImEintrag;
+  const offen = vorschau.posten.filter((p) => !p.sperre);
+  const postenliste = vorschau.posten.filter((p) => p.sperre?.startsWith("Schon in FLUX"));
+  const gesperrt = vorschau.posten.filter((p) => p.sperre && !postenliste.includes(p));
+  const anzahl = offen.filter((p) => wahl.has(p.schluessel)).length;
+  const Huelle = imAssistent ? Karte : ImEintrag;
   const gilt = (p: Posten, w: Wert) => neu[p.schluessel]?.[w.platz] ?? w.entitaet;
-  const zeile = (p: Posten) => (
-    <div key={p.schluessel} className="ha-posten">
+  const zeile = (posten: Posten) => (
+    <div key={posten.schluessel} className="ha-posten">
       <div className="ui-wahlzeile ha-zeile">
         <div>
-          <b>{p.name}</b>
-          <div className="ui-neben">{[p.rolleText, p.raum].filter(Boolean).join(", ")}</div>
-          {(p.hinweis || p.sperre) && <div className="ui-neben">{p.hinweis ?? p.sperre}</div>}
+          <b>{posten.name}</b>
+          <div className="ui-neben">{[posten.rolleText, posten.raum].filter(Boolean).join(", ")}</div>
+          {(posten.hinweis || posten.sperre) && <div className="ui-neben">{posten.hinweis ?? posten.sperre}</div>}
         </div>
-        {!p.sperre && (
+        {!posten.sperre && (
           <Schalter
-            an={wahl.has(p.schluessel)}
-            label={`${p.name} übernehmen`}
+            an={wahl.has(posten.schluessel)}
+            label={`${posten.name} übernehmen`}
             disabled={busy}
             onChange={(an) =>
               setWahl((w) => {
                 const x = new Set(w);
                 if (an) {
-                  x.add(p.schluessel);
+                  x.add(posten.schluessel);
                 } else {
-                  x.delete(p.schluessel);
+                  x.delete(posten.schluessel);
                 }
 
                 return x;
@@ -179,36 +179,38 @@ export function EnergieDashboard({
           />
         )}
       </div>
-      {!p.sperre &&
-        wahl.has(p.schluessel) &&
-        (offenBei === p.schluessel ? (
+      {!posten.sperre &&
+        wahl.has(posten.schluessel) &&
+        (offenBei === posten.schluessel ? (
           <Formular>
-            {p.werte.map((w) => (
+            {posten.werte.map((wert) => (
               <EntitaetFeld
-                key={w.platz}
+                key={wert.platz}
                 breit
-                label={w.l}
-                wert={gilt(p, w)}
+                label={wert.l}
+                wert={gilt(posten, wert)}
                 hinweis="leer lassen, wenn FLUX den Wert nicht verwenden soll"
-                passt={(e) => !w.einheit || e.einheit === w.einheit}
-                onChange={(id) => setNeu({ ...neu, [p.schluessel]: { ...neu[p.schluessel], [w.platz]: id } })}
+                passt={(e) => !wert.einheit || e.einheit === wert.einheit}
+                onChange={(id) =>
+                  setNeu({ ...neu, [posten.schluessel]: { ...neu[posten.schluessel], [wert.platz]: id } })
+                }
               />
             ))}
           </Formular>
         ) : (
           <dl className="ha-zuordnung">
-            {p.werte.map((w) => {
-              const g = gilt(p, w);
+            {posten.werte.map((wert) => {
+              const gueltig = gilt(posten, wert);
               return (
-                <div key={w.platz}>
-                  <dt>{w.l}</dt>
+                <div key={wert.platz}>
+                  <dt>{wert.l}</dt>
                   <dd>
-                    {!g.trim() ? (
+                    {!gueltig.trim() ? (
                       "wird nicht verwendet"
                     ) : (
                       <>
-                        <code>{g}</code>
-                        {g === w.entitaet && w.wert ? ` ${w.wert.replace(".", ",")}` : ""}
+                        <code>{gueltig}</code>
+                        {gueltig === wert.entitaet && wert.wert ? ` ${wert.wert.replace(".", ",")}` : ""}
                       </>
                     )}
                   </dd>
@@ -217,14 +219,14 @@ export function EnergieDashboard({
             })}
           </dl>
         ))}
-      {!p.sperre && wahl.has(p.schluessel) && (
+      {!posten.sperre && wahl.has(posten.schluessel) && (
         <button
           type="button"
           className="ui-btn"
           disabled={busy}
-          onClick={() => setOffenBei(offenBei === p.schluessel ? null : p.schluessel)}
+          onClick={() => setOffenBei(offenBei === posten.schluessel ? null : posten.schluessel)}
         >
-          {offenBei === p.schluessel ? "Fertig" : "Zuordnung ändern"}
+          {offenBei === posten.schluessel ? "Fertig" : "Zuordnung ändern"}
         </button>
       )}
     </div>
@@ -233,7 +235,7 @@ export function EnergieDashboard({
   return (
     <>
       {(offen.length > 0 || !imAssistent) && (
-        <H
+        <Huelle
           titel="Aus dem Energie-Dashboard übernehmen"
           info={
             <p>
@@ -242,8 +244,8 @@ export function EnergieDashboard({
             </p>
           }
         >
-          {v.error && <Hinweisbox art="fehler">{v.error}</Hinweisbox>}
-          {!v.error && !v.eingerichtet && (
+          {vorschau.error && <Hinweisbox art="fehler">{vorschau.error}</Hinweisbox>}
+          {!vorschau.error && !vorschau.eingerichtet && (
             <p className="ui-neben">
               Das Energie-Dashboard ist in Home Assistant noch nicht eingerichtet. Du kannst Geräte auch einzeln
               hinzufügen.
@@ -258,7 +260,7 @@ export function EnergieDashboard({
           {offen.map(zeile)}
           {offen.length > 0 && (
             <>
-              {n > 0 && (
+              {anzahl > 0 && (
                 <div className="ui-wahlzeile ha-zeile">
                   <div>
                     <b>Auch vergangene Werte</b>
@@ -269,24 +271,24 @@ export function EnergieDashboard({
                   <Schalter an={alt} label="Vergangene Werte übernehmen" disabled={busy} onChange={setAlt} />
                 </div>
               )}
-              <button type="button" className="ui-btn haupt ui-abstand" disabled={busy || !n} onClick={uebernimm}>
+              <button type="button" className="ui-btn haupt ui-abstand" disabled={busy || !anzahl} onClick={uebernimm}>
                 {busy
                   ? "Einen Moment …"
-                  : n === 0
+                  : anzahl === 0
                     ? "Quellen anlegen"
-                    : n === 1
+                    : anzahl === 1
                       ? "Eine Quelle anlegen"
-                      : `${n} Quellen anlegen`}
+                      : `${anzahl} Quellen anlegen`}
               </button>
             </>
           )}
-          {v.eingerichtet && !offen.length && (
+          {vorschau.eingerichtet && !offen.length && (
             <p className="ui-neben">Alles, was FLUX übernehmen kann, ist schon angelegt.</p>
           )}
-          {da.length > 0 && (
+          {postenliste.length > 0 && (
             <details className="qu-mehr">
-              <summary>Schon in FLUX ({da.length})</summary>
-              {da.map(zeile)}
+              <summary>Schon in FLUX ({postenliste.length})</summary>
+              {postenliste.map(zeile)}
             </details>
           )}
           {gesperrt.length > 0 && (
@@ -295,7 +297,7 @@ export function EnergieDashboard({
               {gesperrt.map(zeile)}
             </details>
           )}
-        </H>
+        </Huelle>
       )}
       <Vergangenheit key={runde} melde={melde} nurWennAktiv={imAssistent} />
     </>
@@ -303,15 +305,15 @@ export function EnergieDashboard({
 }
 
 function Vergangenheit({ melde, nurWennAktiv }: { melde: Melde; nurWennAktiv?: boolean }) {
-  const [s, setS] = useState<Verlauf | null>(null);
+  const [verlauf, setVerlauf] = useState<Verlauf | null>(null);
   const [busy, setBusy] = useState(false);
-  const laeuft = s?.laeuft;
+  const laeuft = verlauf?.laeuft;
   const lade = useCallback(
     () =>
-      fetch(`${P}/historie`)
+      fetch(`${PFAD}/historie`)
         .then((r) => r.json())
         .then((j) => {
-          if (typeof j?.laeuft === "boolean") setS(j);
+          if (typeof j?.laeuft === "boolean") setVerlauf(j);
         })
         .catch(() => {
           /* nächster Versuch folgt */
@@ -326,19 +328,19 @@ function Vergangenheit({ melde, nurWennAktiv }: { melde: Melde; nurWennAktiv?: b
     return () => clearInterval(t);
   }, [lade, laeuft]);
 
-  if (!s || (nurWennAktiv && !s.laeuft && !s.fertigAm)) return null;
-  const H = nurWennAktiv ? Karte : Block;
+  if (!verlauf || (nurWennAktiv && !verlauf.laeuft && !verlauf.fertigAm)) return null;
+  const Huelle = nurWennAktiv ? Karte : Block;
   const tue = async (weg: string) => {
     setBusy(true);
-    const r = (await sende(weg, {})) as any;
+    const ergebnis = (await sende(weg, {})) as any;
     setBusy(false);
-    if (r.ok) {
-      setS(r);
+    if (ergebnis.ok) {
+      setVerlauf(ergebnis);
     } else {
-      melde({ ok: false, text: r.error });
+      melde({ ok: false, text: ergebnis.error });
     }
 
-    return !!r.ok;
+    return !!ergebnis.ok;
   };
 
   const entferne = async () => {
@@ -346,16 +348,18 @@ function Vergangenheit({ melde, nurWennAktiv }: { melde: Melde; nurWennAktiv?: b
       window.confirm(
         "Die aus Home Assistant übernommenen vergangenen Werte aus FLUX entfernen? Was FLUX selbst aufgezeichnet hat, bleibt.",
       ) &&
-      (await tue(`${P}/historie/entfernen`))
+      (await tue(`${PFAD}/historie/entfernen`))
     ) {
       melde({ ok: true, text: "Die übernommenen Werte sind entfernt." });
     }
   };
 
   return (
-    <H
+    <Huelle
       titel="Vergangene Werte"
-      rechts={s.laeuft ? "läuft" : s.uebernommen ? `ab ${datum(s.uebernommen.von)}` : "nicht übernommen"}
+      rechts={
+        verlauf.laeuft ? "läuft" : verlauf.uebernommen ? `ab ${datum(verlauf.uebernommen.von)}` : "nicht übernommen"
+      }
       info={
         <>
           <p>
@@ -369,38 +373,39 @@ function Vergangenheit({ melde, nurWennAktiv }: { melde: Melde; nurWennAktiv?: b
         </>
       }
     >
-      {s.laeuft ? (
+      {verlauf.laeuft ? (
         <>
           <div
             className="up-balken"
             role="progressbar"
             aria-label="Fortschritt"
-            aria-valuenow={Math.round(s.anteil * 100)}
+            aria-valuenow={Math.round(verlauf.anteil * 100)}
           >
-            <span style={{ width: `${Math.max(2, s.anteil * 100)}%` }} />
+            <span style={{ width: `${Math.max(2, verlauf.anteil * 100)}%` }} />
           </div>
           <p className="ui-neben">
-            {s.monat ? `${s.monat} wird übernommen.` : "Home Assistant wird gefragt."} Du kannst die Seite verlassen.
+            {verlauf.monat ? `${verlauf.monat} wird übernommen.` : "Home Assistant wird gefragt."} Du kannst die Seite
+            verlassen.
           </p>
         </>
       ) : (
         <>
-          {s.fehler && <Hinweisbox art="fehler">{s.fehler}</Hinweisbox>}
-          {[...new Set(s.ergebnis.map((e) => e.von))].sort().map((von) => (
+          {verlauf.fehler && <Hinweisbox art="fehler">{verlauf.fehler}</Hinweisbox>}
+          {[...new Set(verlauf.ergebnis.map((e) => e.von))].sort().map((von) => (
             <p key={von}>
               Ab {datum(von)}:{" "}
-              {s.ergebnis
+              {verlauf.ergebnis
                 .filter((e) => e.von === von)
                 .map((e) => e.label)
                 .join(", ")}
             </p>
           ))}
-          {s.hinweise.map((h) => (
+          {verlauf.hinweise.map((h) => (
             <p key={h} className="ui-neben">
               {h}
             </p>
           ))}
-          {s.uebernommen && (
+          {verlauf.uebernommen && (
             <p>
               Für die Kosten zählt der Tarif, der damals galt. Frühere Tarife trägst du unter{" "}
               <a className="ha-link" href="#/energiekosten">
@@ -409,16 +414,16 @@ function Vergangenheit({ melde, nurWennAktiv }: { melde: Melde; nurWennAktiv?: b
               ein.
             </p>
           )}
-          {!s.uebernommen && !s.ergebnis.length && (
+          {!verlauf.uebernommen && !verlauf.ergebnis.length && (
             <p className="ui-neben">
               Für alle Quellen aus Home Assistant mit einem Zähler, so weit die Aufzeichnung dort zurückreicht.
             </p>
           )}
           <div className="ui-reihe ui-abstand">
-            <button type="button" className="ui-btn" disabled={busy} onClick={() => tue(`${P}/historie`)}>
-              {s.uebernommen ? "Erneut übernehmen" : "Vergangene Werte übernehmen"}
+            <button type="button" className="ui-btn" disabled={busy} onClick={() => tue(`${PFAD}/historie`)}>
+              {verlauf.uebernommen ? "Erneut übernehmen" : "Vergangene Werte übernehmen"}
             </button>
-            {s.uebernommen && (
+            {verlauf.uebernommen && (
               <button type="button" className="ui-btn gefahr" disabled={busy} onClick={entferne}>
                 Entfernen
               </button>
@@ -426,6 +431,6 @@ function Vergangenheit({ melde, nurWennAktiv }: { melde: Melde; nurWennAktiv?: b
           </div>
         </>
       )}
-    </H>
+    </Huelle>
   );
 }

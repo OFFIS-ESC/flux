@@ -64,8 +64,8 @@ router.get("/api/access/log", (req, res) => {
 });
 
 router.get("/api/access/status", (_req, res) => {
-  const reader = getAllReaderStatus().map((r) => {
-    const src = getSources().find((s) => s.id === r.sourceId);
+  const reader = getAllReaderStatus().map((leser) => {
+    const src = getSources().find((s) => s.id === leser.sourceId);
     // Broker-Verbindungszustand für die Diagnose: extern -> Status der
     // FLUX-Client-Verbindung zum externen Broker; lokal -> läuft der eingebaute Broker.
     let mqtt: {
@@ -99,7 +99,7 @@ router.get("/api/access/status", (_req, res) => {
       };
     }
 
-    return { ...r, label: src?.label ?? r.sourceId, mqtt, gesperrtBis: pinSperre(r.sourceId) };
+    return { ...leser, label: src?.label ?? leser.sourceId, mqtt, gesperrtBis: pinSperre(leser.sourceId) };
   });
 
   res.json({ ok: true, reader });
@@ -122,9 +122,9 @@ router.get("/api/ccu/raw", (req, res) => {
   // Sonderfall: ?alarm=1 zeigt den rohen SECURITY_AND_ALARM-Block des Home-Objekts
   // und alle SECURITY_ZONE-Gruppen – zur Diagnose der Alarm-Scharf-Erkennung.
   if (req.query?.alarm != null) {
-    for (const s of getSources()) {
-      if (s.role !== "ccuHub") continue;
-      const snap = getHubSnapshot(s.id) as any;
+    for (const quelle of getSources()) {
+      if (quelle.role !== "ccuHub") continue;
+      const snap = getHubSnapshot(quelle.id) as any;
       const state = snap?.rawState;
       if (!state) continue;
       const sec = state?.home?.functionalHomes?.SECURITY_AND_ALARM ?? null;
@@ -146,9 +146,9 @@ router.get("/api/ccu/raw", (req, res) => {
 
   // Sonderfall: ?gruppen=1 listet alle Gruppen mit Typ + Label + Mitgliederzahl.
   if (req.query?.gruppen != null) {
-    for (const s of getSources()) {
-      if (s.role !== "ccuHub") continue;
-      const snap = getHubSnapshot(s.id) as any;
+    for (const quelle of getSources()) {
+      if (quelle.role !== "ccuHub") continue;
+      const snap = getHubSnapshot(quelle.id) as any;
       const groups = snap?.rawState?.groups;
       if (!groups) continue;
       const liste = Object.keys(groups).map((gid) => ({
@@ -167,9 +167,9 @@ router.get("/api/ccu/raw", (req, res) => {
   // Sonderfall: ?alle=1 listet ALLE Geräte mit Label und modelType (zum Finden des
   // richtigen Gerätenamens, bevor man ?geraet= gezielt abfragt).
   if (req.query?.alle != null) {
-    for (const s of getSources()) {
-      if (s.role !== "ccuHub") continue;
-      const snap = getHubSnapshot(s.id) as any;
+    for (const quelle of getSources()) {
+      if (quelle.role !== "ccuHub") continue;
+      const snap = getHubSnapshot(quelle.id) as any;
       const state = snap?.rawState;
       if (!state?.devices) continue;
       const liste = Object.keys(state.devices).map((devId) => {
@@ -192,9 +192,9 @@ router.get("/api/ccu/raw", (req, res) => {
     return res.json({ ok: false, error: "Keine HCU-Quelle" });
   }
 
-  for (const s of getSources()) {
-    if (s.role !== "ccuHub") continue;
-    const snap = getHubSnapshot(s.id) as any;
+  for (const quelle of getSources()) {
+    if (quelle.role !== "ccuHub") continue;
+    const snap = getHubSnapshot(quelle.id) as any;
     const state = snap?.rawState;
     if (!state?.devices) continue;
     for (const devId of Object.keys(state.devices)) {
@@ -216,26 +216,26 @@ router.post("/api/access/entries", (req, res) => {
   // Bearbeitungszustand); bei der Auswertung greifen sie ohnehin nicht.
   const clean = entries
     .filter((e: any) => e && typeof e === "object")
-    .map((e: any) => ({
-      id: typeof e.id === "string" ? e.id : String(Date.now() + Math.random()),
-      art: e.art === "pin" ? "pin" : e.art === "kombi" ? "kombi" : "card",
-      wert: typeof e.wert === "string" ? e.wert : "",
+    .map((eintrag: any) => ({
+      id: typeof eintrag.id === "string" ? eintrag.id : String(Date.now() + Math.random()),
+      art: eintrag.art === "pin" ? "pin" : eintrag.art === "kombi" ? "kombi" : "card",
+      wert: typeof eintrag.wert === "string" ? eintrag.wert : "",
       // Nur "kombi": zusätzlich einzugebende PIN und Zeitfenster (Sekunden).
-      pinWert: e.art === "kombi" && typeof e.pinWert === "string" ? e.pinWert : undefined,
+      pinWert: eintrag.art === "kombi" && typeof eintrag.pinWert === "string" ? eintrag.pinWert : undefined,
       kombiTimeoutSek:
-        e.art === "kombi" && Number.isFinite(Number(e.kombiTimeoutSek))
-          ? Math.min(60, Math.max(2, Math.round(Number(e.kombiTimeoutSek))))
+        eintrag.art === "kombi" && Number.isFinite(Number(eintrag.kombiTimeoutSek))
+          ? Math.min(60, Math.max(2, Math.round(Number(eintrag.kombiTimeoutSek))))
           : undefined,
-      name: typeof e.name === "string" ? e.name.slice(0, 80) : "",
-      aktiv: e.aktiv !== false,
-      wochentage: Array.isArray(e.wochentage)
-        ? e.wochentage.filter((n: any) => Number.isInteger(n) && n >= 0 && n <= 6)
+      name: typeof eintrag.name === "string" ? eintrag.name.slice(0, 80) : "",
+      aktiv: eintrag.aktiv !== false,
+      wochentage: Array.isArray(eintrag.wochentage)
+        ? eintrag.wochentage.filter((n: any) => Number.isInteger(n) && n >= 0 && n <= 6)
         : undefined,
-      vonUhr: typeof e.vonUhr === "string" ? e.vonUhr : undefined,
-      bisUhr: typeof e.bisUhr === "string" ? e.bisUhr : undefined,
-      ablauf: typeof e.ablauf === "string" ? e.ablauf : undefined,
-      aktionen: Array.isArray(e.aktionen) ? e.aktionen : [],
-      ausloeseRegeln: Array.isArray(e.ausloeseRegeln) ? e.ausloeseRegeln : undefined,
+      vonUhr: typeof eintrag.vonUhr === "string" ? eintrag.vonUhr : undefined,
+      bisUhr: typeof eintrag.bisUhr === "string" ? eintrag.bisUhr : undefined,
+      ablauf: typeof eintrag.ablauf === "string" ? eintrag.ablauf : undefined,
+      aktionen: Array.isArray(eintrag.aktionen) ? eintrag.aktionen : [],
+      ausloeseRegeln: Array.isArray(eintrag.ausloeseRegeln) ? eintrag.ausloeseRegeln : undefined,
     }));
 
   db.saveAccessEntries(clean);
@@ -262,14 +262,14 @@ router.get("/api/securityspy/image", async (req, res) => {
   const cam = Number(req.query?.cam);
   const src = getSources().find((s) => s.id === sourceId && s.role === "securitySpy");
   if (!src || !Number.isFinite(cam)) return res.status(400).end();
-  const r = await fetchCameraImage(
+  const bild = await fetchCameraImage(
     { host: src.ssHost ?? "", port: src.ssPort, user: src.ssUser, pass: src.ssPass },
     cam,
   );
-  if (!r.ok || !r.data) return res.status(502).end();
-  res.setHeader("Content-Type", r.contentType ?? "image/jpeg");
+  if (!bild.ok || !bild.data) return res.status(502).end();
+  res.setHeader("Content-Type", bild.contentType ?? "image/jpeg");
   res.setHeader("Cache-Control", "no-store");
-  res.end(r.data);
+  res.end(bild.data);
 });
 
 // Live-MJPEG-Stream einer Kamera proxen. Aufruf: /api/securityspy/stream?sourceId=..&cam=N
@@ -291,18 +291,18 @@ router.get("/api/securityspy/recordings", async (req, res) => {
   const cfg = { host: src.ssHost ?? "", port: src.ssPort, user: src.ssUser, pass: src.ssPass };
   const cam = req.query?.cam != null && req.query.cam !== "" ? Number(req.query.cam) : undefined;
   const tage = req.query?.tage != null ? Number(req.query.tage) : 7;
-  let r: { ok: boolean; error?: string; recordings: unknown[] };
+  let antwort: { ok: boolean; error?: string; recordings: unknown[] };
   if (cam != null) {
-    r = await fetchRecordings(cfg, { cameraNum: cam, tage });
+    antwort = await fetchRecordings(cfg, { cameraNum: cam, tage });
   } else {
     // "alle": jede bekannte Kamera einzeln abfragen und zusammenführen, weil
     // SecuritySpy ohne cameraNum keine zuverlässige Liste liefert.
     const snap = getSsSnapshot(src.id);
     const nummern = (snap?.cameras ?? []).map((c) => c.number);
-    r = await fetchAllRecordings(cfg, nummern, { tage });
+    antwort = await fetchAllRecordings(cfg, nummern, { tage });
   }
 
-  res.json({ ok: r.ok, error: r.error, sourceId: src.id, recordings: r.recordings });
+  res.json({ ok: antwort.ok, error: antwort.error, sourceId: src.id, recordings: antwort.recordings });
 });
 
 // Eine Aufnahme abspielen/herunterladen (Proxy mit Range-Support fürs Spulen).
@@ -346,23 +346,23 @@ router.post("/api/ccu/switch", async (req, res) => {
   if (typeof iseId !== "string") return res.status(400).json({ ok: false, error: "iseId erwartet" });
   // wert: boolean (Schalter), Zahl 0..100 (Rollladen/Dimmer-Position), "stop"
   // oder Schloss-Zielstatus LOCKED/UNLOCKED/OPEN (HmIP-DLD, als String durchreichen).
-  let w: number | boolean | string;
+  let zielwert: number | boolean | string;
   if (wert === "stop") {
-    w = "stop";
+    zielwert = "stop";
   } else if (typeof wert === "boolean") {
-    w = wert;
+    zielwert = wert;
   } else if (wert === "true") {
-    w = true;
+    zielwert = true;
   } else if (wert === "false") {
-    w = false;
+    zielwert = false;
   } else if (typeof wert === "string" && ["LOCKED", "UNLOCKED", "OPEN"].includes(wert.toUpperCase())) {
-    w = wert.toUpperCase();
+    zielwert = wert.toUpperCase();
   } else {
-    w = Number(wert);
+    zielwert = Number(wert);
   }
 
-  const r = await schalteHub(hubKonfig(src), iseId, w);
-  res.json(r);
+  const antwort = await schalteHub(hubKonfig(src), iseId, zielwert);
+  res.json(antwort);
 });
 
 // Homematic Alarm-Modus setzen (unscharf/anwesenheit/vollschutz).
@@ -374,7 +374,7 @@ router.post("/api/ccu/alarm", async (req, res) => {
     return res.status(400).json({ ok: false, error: "modus muss unscharf|anwesenheit|vollschutz sein" });
   }
 
-  const r = await setAlarmModus(
+  const antwort = await setAlarmModus(
     {
       hubTyp: src.hubTyp,
       host: src.ccuHost ?? "",
@@ -385,7 +385,7 @@ router.post("/api/ccu/alarm", async (req, res) => {
     modus,
   );
 
-  res.json(r);
+  res.json(antwort);
 });
 
 // Sirene manuell auslösen/beenden (sicherheitskritisch – Frontend fragt nach).
@@ -393,7 +393,7 @@ router.post("/api/ccu/sirene", async (req, res) => {
   const { sourceId, ausloesen } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId && s.role === "ccuHub");
   if (!src) return res.status(400).json({ ok: false, error: "CCU-Quelle nicht gefunden" });
-  const r = await loeseSirenAus(
+  const antwort = await loeseSirenAus(
     {
       hubTyp: src.hubTyp,
       host: src.ccuHost ?? "",
@@ -404,5 +404,5 @@ router.post("/api/ccu/sirene", async (req, res) => {
     !!ausloesen,
   );
 
-  res.json(r);
+  res.json(antwort);
 });

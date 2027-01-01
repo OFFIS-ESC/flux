@@ -37,18 +37,18 @@ const SEITE: Record<string, string> = {
 
 // Gesamtansicht: das Wichtigste in einem Satz, Einzelheiten stehen unter Status.
 export function StoerungsBanner({ alle }: { alle: Stoerung[] }) {
-  const l = alle.filter((s) => !s.stumm);
-  if (!l.length) return null;
+  const stoerungen = alle.filter((s) => !s.stumm);
+  if (!stoerungen.length) return null;
   return (
-    <section className={`up-banner warnung${l[0].stufe === "fehler" ? " schwer" : ""}`} aria-label="Störungen">
-      {l.slice(0, 2).map((s) => (
+    <section className={`up-banner warnung${stoerungen[0].stufe === "fehler" ? " schwer" : ""}`} aria-label="Störungen">
+      {stoerungen.slice(0, 2).map((s) => (
         <p key={s.id}>
           <b>{s.titel}.</b> {s.folge}
         </p>
       ))}
       <div className="ui-reihe">
         <a className="ui-btn" href="#/status">
-          {l.length > 2 ? `Alle ${l.length} Störungen ansehen` : "Was tun?"}
+          {stoerungen.length > 2 ? `Alle ${stoerungen.length} Störungen ansehen` : "Was tun?"}
         </a>
       </div>
     </section>
@@ -66,34 +66,35 @@ export function StoerungsKarte({ alle, melde }: { alle: Stoerung[]; melde: (m: R
     if (!r.ok) melde({ ok: false, text: `Nicht ausgeführt: ${r.error}` });
   };
 
-  const zeile = (s: Stoerung) => (
+  const zeile = (stoerung: Stoerung) => (
     <Klappzeile
-      key={s.id}
-      punkt={FARBE[s.stufe]}
-      name={s.titel}
-      ruht={s.stumm}
-      neben={s.ereignis ? zeit(s.zuletzt) : `seit ${zeit(s.seit)}`}
+      key={stoerung.id}
+      punkt={FARBE[stoerung.stufe]}
+      name={stoerung.titel}
+      ruht={stoerung.stumm}
+      neben={stoerung.ereignis ? zeit(stoerung.zuletzt) : `seit ${zeit(stoerung.seit)}`}
     >
-      <p className="st-text">{s.folge}</p>
-      {s.tun && (
+      <p className="st-text">{stoerung.folge}</p>
+      {stoerung.tun && (
         <p className="st-text">
-          <b>Das hilft:</b> {s.tun}
+          <b>Das hilft:</b> {stoerung.tun}
         </p>
       )}
       <Werteliste
         zeilen={[
-          !!s.detail && ["Meldung", s.detail],
-          !!s.ereignis && s.anzahl > 1 && ["Aufgetreten", `${s.anzahl}-mal, zuerst ${zeit(s.seit)}`],
+          !!stoerung.detail && ["Meldung", stoerung.detail],
+          !!stoerung.ereignis &&
+            stoerung.anzahl > 1 && ["Aufgetreten", `${stoerung.anzahl}-mal, zuerst ${zeit(stoerung.seit)}`],
         ]}
       />
       <div className="ui-reihe ui-abstand">
-        {s.seite && SEITE[s.seite] && darfSeite(s.seite) && (
-          <a className="ui-btn" href={`#/${s.seite}`}>
-            {SEITE[s.seite]}
+        {stoerung.seite && SEITE[stoerung.seite] && darfSeite(stoerung.seite) && (
+          <a className="ui-btn" href={`#/${stoerung.seite}`}>
+            {SEITE[stoerung.seite]}
           </a>
         )}
-        {s.ereignis && darf("bedienen") && (
-          <button type="button" className="ui-btn" onClick={() => tue("api/stoerungen/erledigt", { id: s.id })}>
+        {stoerung.ereignis && darf("bedienen") && (
+          <button type="button" className="ui-btn" onClick={() => tue("api/stoerungen/erledigt", { id: stoerung.id })}>
             Erledigt
           </button>
         )}
@@ -101,9 +102,9 @@ export function StoerungsKarte({ alle, melde }: { alle: Stoerung[]; melde: (m: R
           <button
             type="button"
             className="ui-btn"
-            onClick={() => tue("api/stoerungen/stumm", { id: s.id, an: !s.stumm })}
+            onClick={() => tue("api/stoerungen/stumm", { id: stoerung.id, an: !stoerung.stumm })}
           >
-            {s.stumm ? "Wieder melden" : "Nicht mehr melden"}
+            {stoerung.stumm ? "Wieder melden" : "Nicht mehr melden"}
           </button>
         )}
       </div>

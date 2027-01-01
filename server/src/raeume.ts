@@ -53,32 +53,32 @@ export function raumGeraete(): RaumGeraet[] {
 
   // Datenpunkte zu Geräten zusammenfassen. Nur was einen Sollwert hat, ist ein Thermostat.
   const geraete = new Map<string, RaumGeraet>();
-  for (const d of getAllHubSubDevices()) {
-    if (!aktiv.has(d.sourceId) || !["temperature", "climate", "valve"].includes(d.kind)) continue;
-    const k = kennung(d);
-    const p = `${d.sourceId}|${d.id}`;
-    const g = geraete.get(k) ?? {
-      id: p,
+  for (const geraet of getAllHubSubDevices()) {
+    if (!aktiv.has(geraet.sourceId) || !["temperature", "climate", "valve"].includes(geraet.kind)) continue;
+    const kennungDesGeraets = kennung(geraet);
+    const schluessel = `${geraet.sourceId}|${geraet.id}`;
+    const raumgeraet = geraete.get(kennungDesGeraets) ?? {
+      id: schluessel,
       punkte: [],
-      name: d.name,
-      raum: d.room?.trim() || d.name,
+      name: geraet.name,
+      raum: geraet.room?.trim() || geraet.name,
       ist: [],
       soll: [],
       ventil: [],
       regelt: false,
     };
 
-    geraete.set(k, g);
-    g.punkte.push(p);
-    if (p < g.id) g.id = p;
-    if (d.kind === "climate") g.regelt = true;
-    if (typeof d.wert !== "number" || !Number.isFinite(d.wert)) continue;
-    if (d.kind === "temperature") {
-      if (d.wert > 0 && d.wert < 45) g.ist.push(d.wert);
-    } else if (d.kind === "climate") {
-      g.soll.push(d.wert);
+    geraete.set(kennungDesGeraets, raumgeraet);
+    raumgeraet.punkte.push(schluessel);
+    if (schluessel < raumgeraet.id) raumgeraet.id = schluessel;
+    if (geraet.kind === "climate") raumgeraet.regelt = true;
+    if (typeof geraet.wert !== "number" || !Number.isFinite(geraet.wert)) continue;
+    if (geraet.kind === "temperature") {
+      if (geraet.wert > 0 && geraet.wert < 45) raumgeraet.ist.push(geraet.wert);
+    } else if (geraet.kind === "climate") {
+      raumgeraet.soll.push(geraet.wert);
     } else {
-      g.ventil.push(ventilProzent(d));
+      raumgeraet.ventil.push(ventilProzent(geraet));
     }
   }
 
@@ -197,19 +197,19 @@ export interface RaumVorschlag {
 
 // Räume zur Auswahl, aus der eigenen Liste und den Zentralen.
 export function raumVorschlaege(): RaumVorschlag[] {
-  const m = new Map<string, { name: string; g: RaumGeraet[] }>();
-  for (const n of db.loadRooms()) if (n.trim()) m.set(n.trim().toLowerCase(), { name: n.trim(), g: [] });
+  const jeRaum = new Map<string, { name: string; g: RaumGeraet[] }>();
+  for (const n of db.loadRooms()) if (n.trim()) jeRaum.set(n.trim().toLowerCase(), { name: n.trim(), g: [] });
   for (const g of raumGeraete()) {
     if (g.aussen || !g.raum || !(g.ist.length || g.regelt || g.ventil.length) || (g.raum === g.name && !g.regelt)) {
       continue;
     }
     const k = g.raum.toLowerCase();
-    const x = m.get(k) ?? { name: g.raum, g: [] };
-    m.set(k, x);
+    const x = jeRaum.get(k) ?? { name: g.raum, g: [] };
+    jeRaum.set(k, x);
     x.g.push(g);
   }
 
-  return [...m.values()].map(({ name, g }) => ({ name, geraete: g.map((x) => x.id), ...fasse(g) }));
+  return [...jeRaum.values()].map(({ name, g }) => ({ name, geraete: g.map((x) => x.id), ...fasse(g) }));
 }
 
 // Räume aller anderen Systeme, jeder unter dem Namen, den er dort hat. Der Nutzer ordnet sie den Räumen in FLUX zu.
@@ -220,29 +220,48 @@ export function externeRaeume(
   geraete = raumGeraete(),
 ): ExternerRaum[] {
   const von = new Map(quellen.map((s) => [s.id, s]));
-  const m = new Map<string, { system: string; systemName: string; name: string; geschoss?: string; g: RaumGeraet[] }>();
+  const jeRaum = new Map<
+    string,
+    { system: string; systemName: string; name: string; geschoss?: string; g: RaumGeraet[] }
+  >();
   for (const b of bereiche) {
     if (b.name.trim()) {
-      m.set(`ha|${b.name.trim()}`, { system: "ha", systemName: "Home Assistant", ...b, name: b.name.trim(), g: [] });
+      jeRaum.set(`ha|${b.name.trim()}`, {
+        system: "ha",
+        systemName: "Home Assistant",
+        ...b,
+        name: b.name.trim(),
+        g: [],
+      });
     }
   }
 
-  for (const g of geraete) {
-    if (g.aussen || !g.raum || !(g.ist.length || g.regelt || g.ventil.length) || (g.raum === g.name && !g.regelt)) {
+  for (const geraet of geraete) {
+    if (
+      geraet.aussen ||
+      !geraet.raum ||
+      !(geraet.ist.length || geraet.regelt || geraet.ventil.length) ||
+      (geraet.raum === geraet.name && !geraet.regelt)
+    ) {
       continue;
     }
-    const id = g.id.slice(0, g.id.indexOf("|"));
-    const s = von.get(id);
-    if (!s || (g.nebenbei && s.role !== "hueBridge" && !istSystem(s.connection))) continue;
-    const ha = istSystem(s.connection) ? s.connection : null;
+    const id = geraet.id.slice(0, geraet.id.indexOf("|"));
+    const quelle = von.get(id);
+    if (!quelle || (geraet.nebenbei && quelle.role !== "hueBridge" && !istSystem(quelle.connection))) continue;
+    const ha = istSystem(quelle.connection) ? quelle.connection : null;
     const system = ha ? (ha === "homeassistant" ? "ha" : ha) : id;
-    const k = `${system}|${g.raum}`;
-    const x = m.get(k) ?? { system, systemName: ha ? SYSTEMNAME[ha] : s.label, name: g.raum, g: [] };
-    m.set(k, x);
-    x.g.push(g);
+    const schluessel = `${system}|${geraet.raum}`;
+    const raum = jeRaum.get(schluessel) ?? {
+      system,
+      systemName: ha ? SYSTEMNAME[ha] : quelle.label,
+      name: geraet.raum,
+      g: [],
+    };
+    jeRaum.set(schluessel, raum);
+    raum.g.push(geraet);
   }
 
-  return [...m.values()]
+  return [...jeRaum.values()]
     .map(({ g, ...x }) => ({ ...x, geraete: g.map((y) => y.id), ...fasse(g) }))
     .sort((a, b) => a.systemName.localeCompare(b.systemName, "de") || a.name.localeCompare(b.name, "de"));
 }
@@ -273,12 +292,18 @@ export function raumTemperatur(): { mittel: number | null; anzahl: number; aus: 
     (t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true && t.fuehler?.length,
   );
   const alle = zugeordnet.length ? raumGeraete() : [];
-  const r = zugeordnet.flatMap((t) => {
+  const temperaturen = zugeordnet.flatMap((t) => {
     const x = raumWerte(t.fuehler!, alle).ist;
     return x == null ? [] : [x];
   });
-  const l = r.length ? r : fuehler("innen", "temperature").flatMap((d) => gueltig(d, 0, 45));
-  return { mittel: rund(mittel(l), 1), anzahl: l.length, aus: r.length ? "raeume" : "fuehler" };
+  const messwerte = temperaturen.length
+    ? temperaturen
+    : fuehler("innen", "temperature").flatMap((d) => gueltig(d, 0, 45));
+  return {
+    mittel: rund(mittel(messwerte), 1),
+    anzahl: messwerte.length,
+    aus: temperaturen.length ? "raeume" : "fuehler",
+  };
 }
 
 // Temperatur und Feuchte draußen, gemessen von eigenen Fühlern.

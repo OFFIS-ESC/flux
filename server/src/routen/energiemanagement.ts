@@ -72,20 +72,26 @@ router.post("/api/eebus/log/clear", (_req, res) => {
 });
 
 router.post("/api/eebus/config", (req, res) => {
-  const b = req.body ?? {};
+  const koerper = req.body ?? {};
   const cfg: any = {};
-  if (typeof b.enabled === "boolean") cfg.enabled = b.enabled;
-  if (typeof b.steuerboxSki === "string") cfg.steuerboxSki = b.steuerboxSki.trim() || null;
-  if (typeof b.eigenerSki === "string") cfg.eigenerSki = b.eigenerSki.trim() || null;
-  if (b.lpcFailsafe && typeof b.lpcFailsafe === "object") {
-    cfg.lpcFailsafe = { wert: Number(b.lpcFailsafe.wert) || 0, dauerSek: Number(b.lpcFailsafe.dauerSek) || 7200 };
+  if (typeof koerper.enabled === "boolean") cfg.enabled = koerper.enabled;
+  if (typeof koerper.steuerboxSki === "string") cfg.steuerboxSki = koerper.steuerboxSki.trim() || null;
+  if (typeof koerper.eigenerSki === "string") cfg.eigenerSki = koerper.eigenerSki.trim() || null;
+  if (koerper.lpcFailsafe && typeof koerper.lpcFailsafe === "object") {
+    cfg.lpcFailsafe = {
+      wert: Number(koerper.lpcFailsafe.wert) || 0,
+      dauerSek: Number(koerper.lpcFailsafe.dauerSek) || 7200,
+    };
   }
-  if (b.lppFailsafe && typeof b.lppFailsafe === "object") {
-    cfg.lppFailsafe = { wert: Number(b.lppFailsafe.wert) || 0, dauerSek: Number(b.lppFailsafe.dauerSek) || 7200 };
+  if (koerper.lppFailsafe && typeof koerper.lppFailsafe === "object") {
+    cfg.lppFailsafe = {
+      wert: Number(koerper.lppFailsafe.wert) || 0,
+      dauerSek: Number(koerper.lppFailsafe.dauerSek) || 7200,
+    };
   }
-  const st = setEebusConfig(cfg);
+  const zustand = setEebusConfig(cfg);
   db.setSettingRaw("eebusConfig", serializeEebusConfig());
-  res.json({ ok: true, state: st });
+  res.json({ ok: true, state: zustand });
 });
 
 // Simulator-Eingang (für Tests ohne echte Steuerbox).
@@ -102,15 +108,15 @@ router.post("/api/eebus/simulate", (req, res) => {
 // Ingest-Endpunkt: der EEBUS-Sidecar meldet hier empfangene Steuerbefehle.
 // Dies ist die interne Empfangsschnittstelle, die der Go-Sidecar bedient.
 router.post("/api/eebus/ingest", (req, res) => {
-  const b = req.body ?? {};
-  const kind = String(b.kind ?? "").trim();
-  const useCase = b.useCase === "lpp" ? "lpp" : "lpc";
-  const wert = Number(b.wert) || 0;
-  const dauerSek = b.dauerSek == null ? null : Number(b.dauerSek) || 0;
+  const koerper = req.body ?? {};
+  const kind = String(koerper.kind ?? "").trim();
+  const useCase = koerper.useCase === "lpp" ? "lpp" : "lpc";
+  const wert = Number(koerper.wert) || 0;
+  const dauerSek = koerper.dauerSek == null ? null : Number(koerper.dauerSek) || 0;
   try {
     switch (kind) {
       case "limit":
-        applyIncomingLimit(useCase, !!b.aktiv, wert, dauerSek);
+        applyIncomingLimit(useCase, !!koerper.aktiv, wert, dauerSek);
         break;
       case "failsafe":
         applyIncomingFailsafe(useCase, wert, dauerSek ?? 7200);
@@ -119,13 +125,13 @@ router.post("/api/eebus/ingest", (req, res) => {
         applyIncomingHeartbeat();
         break;
       case "connect":
-        setConnectionState(true, typeof b.ski === "string" ? b.ski : undefined);
+        setConnectionState(true, typeof koerper.ski === "string" ? koerper.ski : undefined);
         break;
       case "disconnect":
         setConnectionState(false);
         break;
       case "own":
-        if (typeof b.ownSki === "string") setEigenerSki(b.ownSki);
+        if (typeof koerper.ownSki === "string") setEigenerSki(koerper.ownSki);
         break;
       default:
         return res.status(400).json({ ok: false, error: "unbekanntes kind" });
@@ -157,15 +163,15 @@ router.post("/api/eebus/sidecar/config", async (req, res) => {
   }
 
   try {
-    const r = await fetch(`${getSidecarHttp()}/config`, {
+    const antwort = await fetch(`${getSidecarHttp()}/config`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ remoteSki }),
       signal: AbortSignal.timeout(3000),
     });
 
-    const d = await r.json();
-    res.json({ ok: true, sidecar: d });
+    const daten = await antwort.json();
+    res.json({ ok: true, sidecar: daten });
   } catch (e: any) {
     res.status(502).json({ ok: false, error: `Sidecar nicht erreichbar: ${e?.message ?? e}` });
   }
@@ -173,21 +179,21 @@ router.post("/api/eebus/sidecar/config", async (req, res) => {
 
 // Was Gebäude & Anlagen zu den Wechselrichtern sagt, und welche dort angekreuzten Anlagen in der Liste fehlen.
 function ausAnlage() {
-  const c = getLppControlConfig().inverter;
-  const wr = Object.fromEntries(
-    c.flatMap((i) => {
+  const eingerichtete = getLppControlConfig().inverter;
+  const wechselrichter = Object.fromEntries(
+    eingerichtete.flatMap((i) => {
       const x = wechselrichterAus(i.sourceId);
       return x ? [[i.id, x]] : [];
     }),
   );
 
-  const da = new Set(Object.values(wr).map((x) => x.teil));
+  const vorhanden = new Set(Object.values(wechselrichter).map((x) => x.teil));
   return {
-    anlage: wr,
+    anlage: wechselrichter,
     begrenzt: netzvorgabe().einspeisung.map((t) => ({
       id: t.id,
       name: t.name,
-      inListe: da.has(t.id) || t.ziele.some((z) => da.has(z.zu)),
+      inListe: vorhanden.has(t.id) || t.ziele.some((z) => vorhanden.has(z.zu)),
     })),
   };
 }
@@ -204,13 +210,14 @@ router.get("/api/lppcontrol/config", (_req, res) => {
 });
 
 router.post("/api/lppcontrol/config", (req, res) => {
-  const b = req.body ?? {};
+  const koerper = req.body ?? {};
   const patch: any = {};
-  for (const k of ["enabled", "scharf", "persistent"] as const) if (typeof b[k] === "boolean") patch[k] = b[k];
+  for (const k of ["enabled", "scharf", "persistent"] as const)
+    if (typeof koerper[k] === "boolean") patch[k] = koerper[k];
   for (const k of ["reserveW", "regelIntervalSek"] as const) {
-    if (b[k] != null && Number.isFinite(Number(b[k]))) patch[k] = Number(b[k]);
+    if (koerper[k] != null && Number.isFinite(Number(koerper[k]))) patch[k] = Number(koerper[k]);
   }
-  if (Array.isArray(b.inverter)) patch.inverter = b.inverter;
+  if (Array.isArray(koerper.inverter)) patch.inverter = koerper.inverter;
   const cfg = setLppControlConfig(patch);
   db.setSettingRaw("lppControlConfig", serializeLppControlConfig());
   res.json({ ok: true, config: cfg });
@@ -265,47 +272,48 @@ router.post("/api/anomalie/vorschlag", (req, res) => {
 });
 
 router.post("/api/anomalie/config", (req, res) => {
-  const b = req.body ?? {};
+  const koerper = req.body ?? {};
   const cur = getAnomalieConfig();
   const next = { ...cur };
-  if (typeof b.enabled === "boolean") next.enabled = b.enabled;
-  if (b.vorschlagSchwelle != null && Number.isFinite(Number(b.vorschlagSchwelle))) {
-    next.vorschlagSchwelle = Math.max(2, Number(b.vorschlagSchwelle));
+  if (typeof koerper.enabled === "boolean") next.enabled = koerper.enabled;
+  if (koerper.vorschlagSchwelle != null && Number.isFinite(Number(koerper.vorschlagSchwelle))) {
+    next.vorschlagSchwelle = Math.max(2, Number(koerper.vorschlagSchwelle));
   }
 
-  if (Array.isArray(b.detektoren)) {
-    next.detektoren = cur.detektoren.map((d) => {
-      const patch = b.detektoren.find((x: any) => x?.id === d.id);
-      if (!patch) return d;
+  if (Array.isArray(koerper.detektoren)) {
+    next.detektoren = cur.detektoren.map((detektor) => {
+      const patch = koerper.detektoren.find((x: any) => x?.id === detektor.id);
+      if (!patch) return detektor;
       return {
-        ...d,
-        enabled: typeof patch.enabled === "boolean" ? patch.enabled : d.enabled,
-        params: { ...d.params, ...(patch.params && typeof patch.params === "object" ? patch.params : {}) },
+        ...detektor,
+        enabled: typeof patch.enabled === "boolean" ? patch.enabled : detektor.enabled,
+        params: { ...detektor.params, ...(patch.params && typeof patch.params === "object" ? patch.params : {}) },
         ignoriert: Array.isArray(patch.ignoriert)
           ? patch.ignoriert.filter((s: any) => typeof s === "string")
-          : d.ignoriert,
+          : detektor.ignoriert,
         erzwungen: Array.isArray(patch.erzwungen)
           ? patch.erzwungen.filter((s: any) => typeof s === "string")
-          : d.erzwungen,
+          : detektor.erzwungen,
         urlaubStart:
           patch.urlaubStart !== undefined
             ? typeof patch.urlaubStart === "string"
               ? patch.urlaubStart
               : null
-            : d.urlaubStart,
+            : detektor.urlaubStart,
         urlaubEnde:
           patch.urlaubEnde !== undefined
             ? typeof patch.urlaubEnde === "string"
               ? patch.urlaubEnde
               : null
-            : d.urlaubEnde,
+            : detektor.urlaubEnde,
         ueberwachteVerbraucher: Array.isArray(patch.ueberwachteVerbraucher)
           ? patch.ueberwachteVerbraucher.filter((s: any) => typeof s === "string")
-          : d.ueberwachteVerbraucher,
-        ueberwacheWasser: typeof patch.ueberwacheWasser === "boolean" ? patch.ueberwacheWasser : d.ueberwacheWasser,
+          : detektor.ueberwachteVerbraucher,
+        ueberwacheWasser:
+          typeof patch.ueberwacheWasser === "boolean" ? patch.ueberwacheWasser : detektor.ueberwacheWasser,
         ueberwachteHue: Array.isArray(patch.ueberwachteHue)
           ? patch.ueberwachteHue.filter((s: any) => typeof s === "string")
-          : d.ueberwachteHue,
+          : detektor.ueberwachteHue,
       };
     });
   }
@@ -360,14 +368,14 @@ router.get("/api/lpcmonitor/config", (_req, res) => {
 });
 
 router.post("/api/lpcmonitor/config", (req, res) => {
-  const b = req.body ?? {};
+  const koerper = req.body ?? {};
   const patch: any = {};
-  if (typeof b.enabled === "boolean") patch.enabled = b.enabled;
-  if (b.warnschwelleProzent != null && Number.isFinite(Number(b.warnschwelleProzent))) {
-    patch.warnschwelleProzent = Number(b.warnschwelleProzent);
+  if (typeof koerper.enabled === "boolean") patch.enabled = koerper.enabled;
+  if (koerper.warnschwelleProzent != null && Number.isFinite(Number(koerper.warnschwelleProzent))) {
+    patch.warnschwelleProzent = Number(koerper.warnschwelleProzent);
   }
-  if (Array.isArray(b.steuve)) {
-    patch.steuve = b.steuve
+  if (Array.isArray(koerper.steuve)) {
+    patch.steuve = koerper.steuve
       .filter((s: any) => s && typeof s.sourceId === "string")
       .map((s: any) => ({
         id: String(s.id ?? `steuve_${Math.random().toString(36).slice(2, 8)}`),

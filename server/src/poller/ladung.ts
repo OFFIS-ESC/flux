@@ -31,11 +31,11 @@ export function sonnenanteilLadung(ladungW: number, sonneW: number, tag: string,
   }
 
   if (!stand || stand.tag !== tag) stand = { tag, alle: 0, sonne: 0 };
-  const h = letzter ? (jetzt - letzter) / 3_600_000 : 0;
+  const stunden = letzter ? (jetzt - letzter) / 3_600_000 : 0;
   letzter = jetzt;
-  if (h > 0 && h < 0.5 && ladungW > 0) {
-    stand.alle += ladungW * h;
-    stand.sonne += Math.min(ladungW, sonneW) * h;
+  if (stunden > 0 && stunden < 0.5 && ladungW > 0) {
+    stand.alle += ladungW * stunden;
+    stand.sonne += Math.min(ladungW, sonneW) * stunden;
   }
   if (stand.alle > 0 && jetzt - gesichert > SICHERN) {
     gesichert = jetzt;

@@ -40,15 +40,15 @@ interface Daten {
 const cache = new Map<SystemArt, { am: number; p: Promise<Daten> }>();
 
 const hole = (art: SystemArt) => {
-  const c = cache.get(art);
-  if (c && Date.now() - c.am <= 20_000) return c.p;
-  const p: Promise<Daten> = fetch(`api/systeme/${art}/entitaeten`).then((r) => {
+  const gemerkt = cache.get(art);
+  if (gemerkt && Date.now() - gemerkt.am <= 20_000) return gemerkt.p;
+  const abruf: Promise<Daten> = fetch(`api/systeme/${art}/entitaeten`).then((r) => {
     if (!r.ok) throw 0;
     return r.json();
   });
-  cache.set(art, { am: Date.now(), p });
-  p.catch(() => cache.delete(art));
-  return p;
+  cache.set(art, { am: Date.now(), p: abruf });
+  abruf.catch(() => cache.delete(art));
+  return abruf;
 };
 
 // Gemerkte Listen verwerfen.
@@ -56,15 +56,15 @@ export const haNeuLaden = () => cache.clear();
 
 // Werte und Vorschläge aus einem System laden. Alle Aufrufer teilen sich das Ergebnis.
 export function useHa(art: SystemArt = "homeassistant") {
-  const [d, setD] = useState<Daten | null>(null);
+  const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState(false);
   useEffect(() => {
     let ab = false;
-    setD(null);
+    setDaten(null);
     setFehler(false);
     hole(art)
       .then((x) => {
-        if (!ab) setD(x);
+        if (!ab) setDaten(x);
       })
       .catch(() => {
         if (!ab) setFehler(true);
@@ -75,7 +75,7 @@ export function useHa(art: SystemArt = "homeassistant") {
     };
   }, [art]);
 
-  return { d, fehler };
+  return { d: daten, fehler };
 }
 
 const WERT: Record<string, string> = { on: "an", off: "aus", unavailable: "nicht verfügbar", unknown: "unbekannt" };
@@ -101,14 +101,14 @@ export function EntitaetFeld({
   passt?: (e: Entitaet) => boolean;
   onChange: (v: string, e?: Entitaet) => void;
 }) {
-  const { d } = useHa(system);
+  const { d: daten } = useHa(system);
   const id = useId();
-  const l = (d?.entitaeten ?? []).filter((e) => !schalter || e.schaltbar);
-  const da = l.find((e) => e.id === wert.trim());
+  const entitaeten = (daten?.entitaeten ?? []).filter((e) => !schalter || e.schaltbar);
+  const entitaet = entitaeten.find((e) => e.id === wert.trim());
   const unbekannt =
-    d?.verbunden &&
+    daten?.verbunden &&
     !!wert.trim() &&
-    !da &&
+    !entitaet &&
     kennungen(wert, system).length === 1 &&
     !/#|^-/.test(system === "homeassistant" ? wert : "");
 
@@ -117,8 +117,8 @@ export function EntitaetFeld({
       label={label}
       breit={breit}
       hinweis={
-        da
-          ? `${da.name}, zurzeit ${zeige(da)}`
+        entitaet
+          ? `${entitaet.name}, zurzeit ${zeige(entitaet)}`
           : unbekannt
             ? `${WERTNAME[system]} gibt es in ${SYSTEMNAME[system]} nicht.`
             : hinweis
@@ -143,12 +143,12 @@ export function EntitaetFeld({
           const w = e.target.value;
           onChange(
             w,
-            l.find((x) => x.id === w),
+            entitaeten.find((x) => x.id === w),
           );
         }}
       />
       <datalist id={id}>
-        {(passt && l.some(passt) ? l.filter(passt) : l).map((e) => (
+        {(passt && entitaeten.some(passt) ? entitaeten.filter(passt) : entitaeten).map((e) => (
           <option key={e.id} value={e.id}>
             {e.name} ({zeige(e)})
           </option>
@@ -168,10 +168,10 @@ export function HaAuswahl({
   vorhanden: Quelle[];
   onWahl: (q: Partial<Quelle>) => void;
 }) {
-  const { d, fehler } = useHa(system);
+  const { d: daten, fehler } = useHa(system);
   const [suche, setSuche] = useState("");
-  const [n, setN] = useState(10);
-  const q = suche.trim().toLowerCase();
+  const [sichtbar, setSichtbar] = useState(10);
+  const suchtext = suche.trim().toLowerCase();
   const ids = (s: Partial<Quelle>) => [
     ...(
       (s.connection === system
@@ -183,12 +183,12 @@ export function HaAuswahl({
 
   const genutzt = new Set(vorhanden.flatMap(ids));
   const schon = (g: Vorschlag) => ids(g.quelle).some((x) => genutzt.has(x));
-  const l = (d?.geraete ?? []).filter(
+  const geraete = (daten?.geraete ?? []).filter(
     (g) =>
-      !q ||
+      !suchtext ||
       `${g.name} ${g.raum ?? ""} ${g.rolleText} ${(g.quelle.fields ?? []).map((f) => f.jsonPath).join(" ")}`
         .toLowerCase()
-        .includes(q),
+        .includes(suchtext),
   );
 
   return (
@@ -198,49 +198,49 @@ export function HaAuswahl({
         dort kannst du alles ändern. Gespeichert wird erst mit „Speichern“.
       </p>
       {fehler && <Hinweisbox art="fehler">Die Geräte konnten nicht geladen werden.</Hinweisbox>}
-      {d && (
+      {daten && (
         <>
           <input
             type="search"
             className="ui-eingabe ui-abstand"
             style={{ width: "100%" }}
             aria-label={`Gerät in ${SYSTEMNAME[system]} suchen`}
-            placeholder={`${d.geraete.length} Geräte durchsuchen`}
+            placeholder={`${daten.geraete.length} Geräte durchsuchen`}
             value={suche}
             onChange={(e) => {
               setSuche(e.target.value);
-              setN(10);
+              setSichtbar(10);
             }}
           />
-          {l.slice(0, n).map((g) => (
-            <div key={g.schluessel} className="ui-wahlzeile ha-zeile">
+          {geraete.slice(0, sichtbar).map((vorschlag) => (
+            <div key={vorschlag.schluessel} className="ui-wahlzeile ha-zeile">
               <div>
-                <b>{g.name}</b>
+                <b>{vorschlag.name}</b>
                 <div className="ui-neben">
-                  {[g.rolleText, g.raum].filter(Boolean).join(", ")}: {g.werte.join(", ")}
+                  {[vorschlag.rolleText, vorschlag.raum].filter(Boolean).join(", ")}: {vorschlag.werte.join(", ")}
                 </div>
-                {g.hinweis && <div className="ui-neben">{g.hinweis}</div>}
+                {vorschlag.hinweis && <div className="ui-neben">{vorschlag.hinweis}</div>}
               </div>
-              {schon(g) ? (
+              {schon(vorschlag) ? (
                 <span className="ui-neben" style={{ whiteSpace: "nowrap" }}>
                   schon in FLUX
                 </span>
               ) : (
-                <button type="button" className="ui-btn" onClick={() => onWahl(g.quelle)}>
+                <button type="button" className="ui-btn" onClick={() => onWahl(vorschlag.quelle)}>
                   Hinzufügen
                 </button>
               )}
             </div>
           ))}
-          {l.length === 0 && <div className="ui-leer">Kein passendes Gerät.</div>}
-          {l.length > n && (
-            <button type="button" className="ui-btn ui-abstand" onClick={() => setN(n + 30)}>
+          {geraete.length === 0 && <div className="ui-leer">Kein passendes Gerät.</div>}
+          {geraete.length > sichtbar && (
+            <button type="button" className="ui-btn ui-abstand" onClick={() => setSichtbar(sichtbar + 30)}>
               Weitere anzeigen
             </button>
           )}
         </>
       )}
-      {!d && !fehler && <div className="ui-leer">Geräte werden geladen …</div>}
+      {!daten && !fehler && <div className="ui-leer">Geräte werden geladen …</div>}
     </>
   );
 }

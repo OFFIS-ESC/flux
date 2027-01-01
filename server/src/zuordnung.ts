@@ -124,7 +124,7 @@ const HA_ALT: Record<string, Zweck> = {
   Standort: "standort",
 };
 
-const WW = /warmwasser|dhw/i,
+const WARMWASSER = /warmwasser|dhw/i,
   SOLAR = /solar.?thermie/i;
 
 type Alt = SourceConfig & { bsWwFeld?: string; haThermostate?: string[] };
@@ -135,78 +135,78 @@ export function uebernimmAlt(alle: SourceConfig[]): { quellen: SourceConfig[]; g
   const geaendert: string[] = [];
   const quellen = alle.map((roh) => {
     if (roh.zuordnung) return roh;
-    const s: Alt = { ...roh, zuordnung: 1, fields: (roh.fields ?? []).map((f) => ({ ...f })) };
-    const f = s.fields;
-    const vorher = JSON.stringify([f, s.wwArt]);
+    const alt: Alt = { ...roh, zuordnung: 1, fields: (roh.fields ?? []).map((f) => ({ ...f })) };
+    const felder = alt.fields;
+    const vorher = JSON.stringify([felder, alt.wwArt]);
     const gib = (x: SourceField | undefined, z: Zweck) => {
-      if (x && !x.zweck && !f.some((y) => y.zweck === z)) x.zweck = z;
+      if (x && !x.zweck && !felder.some((y) => y.zweck === z)) x.zweck = z;
     };
 
     if (
-      s.deviceType === "heatpump" &&
-      !istSystem(s.connection) &&
-      String(s.wpAnbindung ?? "").startsWith("heishamon")
+      alt.deviceType === "heatpump" &&
+      !istSystem(alt.connection) &&
+      String(alt.wpAnbindung ?? "").startsWith("heishamon")
     ) {
-      for (const x of f) gib(x, HEISHA_ZWECK[heishaName(x)]);
-    } else if (s.deviceType === "heatpump") {
+      for (const x of felder) gib(x, HEISHA_ZWECK[heishaName(x)]);
+    } else if (alt.deviceType === "heatpump") {
       for (const [z, rx] of WP_ALT) {
         gib(
-          f.find((x) => !x.zweck && rx.test(x.label)),
+          felder.find((x) => !x.zweck && rx.test(x.label)),
           z,
         );
       }
-    } else if ((s.role === "evcc" || s.role === "pleosVehicle") && s.connection === "homeassistant") {
-      for (const x of f) if (HA_ALT[x.label]) gib(x, HA_ALT[x.label]);
+    } else if ((alt.role === "evcc" || alt.role === "pleosVehicle") && alt.connection === "homeassistant") {
+      for (const x of felder) if (HA_ALT[x.label]) gib(x, HA_ALT[x.label]);
     }
 
-    if (s.role === "brennstoff") {
+    if (alt.role === "brennstoff") {
       gib(
-        s.bsMessung === "leistung"
-          ? f[0]
-          : (f.find((x) => (x.valueType ?? "number") === "number" && !["°C", "%"].includes(x.unit)) ?? f[0]),
+        alt.bsMessung === "leistung"
+          ? felder[0]
+          : (felder.find((x) => (x.valueType ?? "number") === "number" && !["°C", "%"].includes(x.unit)) ?? felder[0]),
         "haupt",
       );
 
       gib(
-        f.find((x) => x.valueType === "bool" && !!s.bsWwFeld && x.jsonPath === s.bsWwFeld) ??
-          f.find((x) => x.valueType === "bool" && WW.test(x.label)),
+        felder.find((x) => x.valueType === "bool" && !!alt.bsWwFeld && x.jsonPath === alt.bsWwFeld) ??
+          felder.find((x) => x.valueType === "bool" && WARMWASSER.test(x.label)),
         "wwBetrieb",
       );
     }
 
-    if (kessel.has(s.id) && s.role !== "brennstoff") {
+    if (kessel.has(alt.id) && alt.role !== "brennstoff") {
       gib(
-        f.find((x) => x.valueType === "bool" && WW.test(x.label)),
+        felder.find((x) => x.valueType === "bool" && WARMWASSER.test(x.label)),
         "wwBetrieb",
       );
     }
 
-    if (s.role === "waterTank") {
-      const t = f.filter((x) => x.unit === "°C");
+    if (alt.role === "waterTank") {
+      const t = felder.filter((x) => x.unit === "°C");
       gib(t[0], "oben");
       gib(t[1], "unten");
     }
 
-    if (s.role === "water") gib(f[0], "haupt");
+    if (alt.role === "water") gib(felder[0], "haupt");
     if (
-      !s.wwArt &&
-      s.deviceType !== "heatpump" &&
-      s.deviceType !== "heater" &&
-      s.role !== "brennstoff" &&
-      (SOLAR.test(s.id) || SOLAR.test(s.label ?? ""))
+      !alt.wwArt &&
+      alt.deviceType !== "heatpump" &&
+      alt.deviceType !== "heater" &&
+      alt.role !== "brennstoff" &&
+      (SOLAR.test(alt.id) || SOLAR.test(alt.label ?? ""))
     ) {
-      s.wwArt = "solar";
+      alt.wwArt = "solar";
     }
 
-    if (s.role === "airSensor" && !s.luftOrt) s.luftOrt = "aussen";
-    if (s.haThermostate) {
-      s.haGeraete = [...new Set([...(s.haGeraete ?? []), ...s.haThermostate])];
-      delete s.haThermostate;
+    if (alt.role === "airSensor" && !alt.luftOrt) alt.luftOrt = "aussen";
+    if (alt.haThermostate) {
+      alt.haGeraete = [...new Set([...(alt.haGeraete ?? []), ...alt.haThermostate])];
+      delete alt.haThermostate;
     }
-    delete s.bsWwFeld;
-    if (s.role === "ccuHub" && !s.sensorOrt) s.ortOffen = true; // die Fühler nennt erst die Zentrale, siehe takt.ts
-    if (JSON.stringify([s.fields, s.wwArt]) !== vorher) geaendert.push(s.label);
-    return s;
+    delete alt.bsWwFeld;
+    if (alt.role === "ccuHub" && !alt.sensorOrt) alt.ortOffen = true; // die Fühler nennt erst die Zentrale, siehe takt.ts
+    if (JSON.stringify([alt.fields, alt.wwArt]) !== vorher) geaendert.push(alt.label);
+    return alt;
   });
 
   return { quellen, geaendert };

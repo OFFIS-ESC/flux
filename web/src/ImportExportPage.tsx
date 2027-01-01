@@ -31,7 +31,7 @@ interface DatenInfo {
   totalExisting: number;
 }
 
-const de = (n: number) => Number(n).toLocaleString("de-DE");
+const mitPunkten = (n: number) => Number(n).toLocaleString("de-DE");
 
 const tag = (iso: string) => {
   const [j, m, t] = iso.slice(0, 10).split("-").map(Number);
@@ -43,14 +43,14 @@ const summe = (o: Record<string, unknown> | undefined) =>
 
 // Die Datei geht unverändert an FLUX, statt sie im Browser erst zu zerlegen.
 // Das spart Speicher, Messdaten eines Monats können über 100 MB groß sein.
-async function schicke(pfad: string, f: File, zusatz: Record<string, unknown> = {}): Promise<any> {
+async function schicke(pfad: string, datei: File, zusatz: Record<string, unknown> = {}): Promise<any> {
   try {
-    const r = await fetch(pfad, {
+    const antwort = await fetch(pfad, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: new Blob([
         '{"data":',
-        f,
+        datei,
         Object.entries(zusatz)
           .map(([k, v]) => `,${JSON.stringify(k)}:${JSON.stringify(v)}`)
           .join(""),
@@ -58,17 +58,17 @@ async function schicke(pfad: string, f: File, zusatz: Record<string, unknown> = 
       ]),
     });
 
-    const j = await r.json().catch(() => null);
-    if (j) {
-      return r.ok && j.ok !== false
-        ? { ...j, ok: true }
-        : { ok: false, error: j.error ?? "Die Datei wurde abgelehnt." };
+    const daten = await antwort.json().catch(() => null);
+    if (daten) {
+      return antwort.ok && daten.ok !== false
+        ? { ...daten, ok: true }
+        : { ok: false, error: daten.error ?? "Die Datei wurde abgelehnt." };
     }
 
     return {
       ok: false,
       error:
-        r.status === 413
+        antwort.status === 413
           ? "Die Datei ist zu groß. Sichere die Messdaten in kürzeren Zeiträumen."
           : "Die Datei ist keine gültige FLUX-Sicherung.",
     };
@@ -93,22 +93,22 @@ function Bereiche({ liste, an, onChange }: { liste: Bereich[]; an: Set<string>; 
       </div>
       <div className="qu-auswahl ie-bereiche">
         <div className="qu-auswahl-gruppe">
-          {liste.map((s) => (
+          {liste.map((bereich) => (
             <Haken
-              key={s.key}
-              an={an.has(s.key)}
+              key={bereich.key}
+              an={an.has(bereich.key)}
               label={
                 <>
-                  {s.label}
-                  {s.count != null && <span className="ui-neben"> ({s.count})</span>}
+                  {bereich.label}
+                  {bereich.count != null && <span className="ui-neben"> ({bereich.count})</span>}
                 </>
               }
               onChange={(v) => {
                 const n = new Set(an);
                 if (v) {
-                  n.add(s.key);
+                  n.add(bereich.key);
                 } else {
-                  n.delete(s.key);
+                  n.delete(bereich.key);
                 }
 
                 onChange(n);
@@ -130,28 +130,33 @@ interface ReihenQuelle {
 
 // Messreihen der Geräte nach Herkunft: je Quelle die Zahl der Datensätze, aufgeklappt je Messwert.
 function Reihen({ von, bis }: { von: string; bis: string }) {
-  const [l, setL] = useState<ReihenQuelle[] | null | "laedt">(null);
+  const [reihenliste, setReihenliste] = useState<ReihenQuelle[] | null | "laedt">(null);
   const tage = Math.round((Date.parse(bis) - Date.parse(von)) / 864e5) + 1;
   const lade = async () => {
-    setL("laedt");
+    setReihenliste("laedt");
     try {
       const j = await (await fetch(`api/data/export/reihen?von=${von}&bis=${bis}`)).json();
       if (!j.ok) throw 0;
-      setL(j.quellen);
+      setReihenliste(j.quellen);
     } catch {
-      setL([]);
+      setReihenliste([]);
     }
   };
 
-  if (!Array.isArray(l)) {
+  if (!Array.isArray(reihenliste)) {
     return (
-      <button type="button" className="ui-btn ui-abstand" disabled={l === "laedt"} onClick={() => void lade()}>
-        {l === "laedt" ? "Wird gezählt …" : "Messreihen der Geräte aufschlüsseln"}
+      <button
+        type="button"
+        className="ui-btn ui-abstand"
+        disabled={reihenliste === "laedt"}
+        onClick={() => void lade()}
+      >
+        {reihenliste === "laedt" ? "Wird gezählt …" : "Messreihen der Geräte aufschlüsseln"}
       </button>
     );
   }
 
-  if (!l.length) {
+  if (!reihenliste.length) {
     return (
       <Hinweisbox art="fehler">
         Die Aufschlüsselung konnte nicht geladen werden.{" "}
@@ -162,16 +167,20 @@ function Reihen({ von, bis }: { von: string; bis: string }) {
     );
   }
 
-  const alle = l.reduce((n, x) => n + x.n, 0);
+  const alle = reihenliste.reduce((n, x) => n + x.n, 0);
   return (
     <>
       <h4 className="ui-zwischentitel">Woher die Messreihen der Geräte kommen</h4>
-      {l.map((q, i) => (
+      {reihenliste.map((reihenQuelle, i) => (
         <Klappzeile
           key={i}
-          name={q.name}
-          neben={`${de(q.n)} Datensätze aus ${q.reihen.length} ${q.reihen.length === 1 ? "Messwert" : "Messwerten"}${q.geloescht ? ", Quelle gibt es nicht mehr" : ""}`}
-          rechts={<span className="ui-neben">{q.n / alle < 0.01 ? "unter 1" : Math.round((q.n / alle) * 100)} %</span>}
+          name={reihenQuelle.name}
+          neben={`${mitPunkten(reihenQuelle.n)} Datensätze aus ${reihenQuelle.reihen.length} ${reihenQuelle.reihen.length === 1 ? "Messwert" : "Messwerten"}${reihenQuelle.geloescht ? ", Quelle gibt es nicht mehr" : ""}`}
+          rechts={
+            <span className="ui-neben">
+              {reihenQuelle.n / alle < 0.01 ? "unter 1" : Math.round((reihenQuelle.n / alle) * 100)} %
+            </span>
+          }
         >
           <div className="ui-tabrahmen">
             <table className="ui-tab ui-tab-umbruch">
@@ -183,14 +192,14 @@ function Reihen({ von, bis }: { von: string; bis: string }) {
                 </tr>
               </thead>
               <tbody>
-                {q.reihen.map((r, k) => (
+                {reihenQuelle.reihen.map((r, k) => (
                   <tr key={k}>
                     <th scope="row">
                       {r.label}
                       {r.fein && <span className="ui-neben"> (hochaufgelöst)</span>}
                     </th>
-                    <td>{de(r.n)}</td>
-                    <td>{de(Math.round(r.n / tage))}</td>
+                    <td>{mitPunkten(r.n)}</td>
+                    <td>{mitPunkten(Math.round(r.n / tage))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -210,9 +219,9 @@ export function ImportExportPage() {
   const [art, setArt] = useState<"einst" | "daten">("einst");
   const [bereiche, setBereiche] = useState<Bereich[] | null>(null);
   const [fehler, setFehler] = useState(false);
-  const [ex, setEx] = useState<Set<string>>(new Set());
+  const [exportwahl, setExportwahl] = useState<Set<string>>(new Set());
   const [datei, setDatei] = useState<{ f: File; liste: Bereich[] } | null>(null);
-  const [im, setIm] = useState<Set<string>>(new Set());
+  const [importwahl, setImportwahl] = useState<Set<string>>(new Set());
   const [modus, setModus] = useState<"merge" | "replace">("merge");
   const [von, setVon] = useState(plusTage(isoLokal(), -30));
   const [bis, setBis] = useState(isoLokal());
@@ -220,8 +229,8 @@ export function ImportExportPage() {
   const [dDatei, setDDatei] = useState<{ f: File; info: DatenInfo } | null>(null);
   const [dModus, setDModus] = useState<"skip" | "overwrite">("skip");
   const [busy, setBusy] = useState("");
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     setFehler(false);
     try {
@@ -229,7 +238,7 @@ export function ImportExportPage() {
       const j = await r.json();
       if (!Array.isArray(j)) throw new Error();
       setBereiche(j);
-      setEx(new Set(j.map((s: Bereich) => s.key)));
+      setExportwahl(new Set(j.map((s: Bereich) => s.key)));
     } catch {
       setFehler(true);
     }
@@ -243,7 +252,7 @@ export function ImportExportPage() {
     if (art !== "daten" || falsch) return;
     let ab = false;
     setVorschau(undefined);
-    const t = setTimeout(
+    const wecker = setTimeout(
       () =>
         fetch(`api/data/export/preview?von=${von}&bis=${bis}`)
           .then((r) => r.json())
@@ -258,18 +267,18 @@ export function ImportExportPage() {
 
     return () => {
       ab = true;
-      clearTimeout(t);
+      clearTimeout(wecker);
     };
   }, [art, von, bis, falsch]);
 
-  const tue = async (was: string, f: () => Promise<Rueckmeldung | null>) => {
+  const tue = async (was: string, aktion: () => Promise<Rueckmeldung | null>) => {
     setBusy(was);
-    setM(null);
+    setMeldung(null);
     try {
-      const r = await f();
-      if (r) setM(r);
+      const r = await aktion();
+      if (r) setMeldung(r);
     } catch {
-      setM({ ok: false, text: "FLUX ist nicht erreichbar." });
+      setMeldung({ ok: false, text: "FLUX ist nicht erreichbar." });
     }
 
     setBusy("");
@@ -277,16 +286,17 @@ export function ImportExportPage() {
 
   const sichere = () =>
     tue("Sicherung wird erstellt …", async () => {
-      const r = await fetch("api/settings/export", {
+      const antwort = await fetch("api/settings/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sections: [...ex] }),
+        body: JSON.stringify({ sections: [...exportwahl] }),
       });
 
-      const j = await r.json();
-      if (!r.ok || j.ok === false) return { ok: false, text: j.error ?? "Die Sicherung ist fehlgeschlagen." };
+      const daten = await antwort.json();
+      if (!antwort.ok || daten.ok === false)
+        return { ok: false, text: daten.error ?? "Die Sicherung ist fehlgeschlagen." };
       speichereDatei(
-        new Blob([JSON.stringify(j, null, 2)], { type: "application/json" }),
+        new Blob([JSON.stringify(daten, null, 2)], { type: "application/json" }),
         `hems-einstellungen-${isoLokal()}.json`,
       );
       return { ok: true, text: "Einstellungen gesichert." };
@@ -298,14 +308,14 @@ export function ImportExportPage() {
       const r = await schicke("api/settings/import/inspect", f);
       if (!r.ok) return { ok: false, text: r.error };
       setDatei({ f, liste: r.sections });
-      setIm(new Set(r.sections.map((s: Bereich) => s.key)));
+      setImportwahl(new Set(r.sections.map((s: Bereich) => s.key)));
       return null;
     });
 
   const spiele = () => {
     if (!datei) return;
     const namen = datei.liste
-      .filter((s) => im.has(s.key))
+      .filter((s) => importwahl.has(s.key))
       .map((s) => s.label)
       .join(", ");
 
@@ -320,7 +330,7 @@ export function ImportExportPage() {
     }
 
     tue("Einstellungen werden eingespielt …", async () => {
-      const r = await schicke("api/settings/import", datei.f, { sections: [...im], mode: modus });
+      const r = await schicke("api/settings/import", datei.f, { sections: [...importwahl], mode: modus });
       if (!r.ok) return { ok: false, text: `Nicht eingespielt: ${r.error}` };
       setDatei(null);
       lade();
@@ -331,37 +341,40 @@ export function ImportExportPage() {
 
   const sichereDaten = () =>
     tue("Messdaten werden zusammengestellt, das kann einige Minuten dauern …", async () => {
-      const r = await fetch(`api/data/export?von=${von}&bis=${bis}`);
-      if (!r.ok) {
-        return { ok: false, text: (await r.json().catch(() => null))?.error ?? "Die Sicherung ist fehlgeschlagen." };
+      const antwort = await fetch(`api/data/export?von=${von}&bis=${bis}`);
+      if (!antwort.ok) {
+        return {
+          ok: false,
+          text: (await antwort.json().catch(() => null))?.error ?? "Die Sicherung ist fehlgeschlagen.",
+        };
       }
-      const b = await r.blob();
-      speichereDatei(b, `hems-daten-${von}_bis_${bis}.json`);
+      const datei = await antwort.blob();
+      speichereDatei(datei, `hems-daten-${von}_bis_${bis}.json`);
       return {
         ok: true,
-        text: `Messdaten gesichert (${de(Math.max(1, Math.round(b.size / 1e6)))} MB).${b.size > 199e6 ? " Die Datei ist zum Einspielen zu groß, wähle kürzere Zeiträume." : ""}`,
+        text: `Messdaten gesichert (${mitPunkten(Math.max(1, Math.round(datei.size / 1e6)))} MB).${datei.size > 199e6 ? " Die Datei ist zum Einspielen zu groß, wähle kürzere Zeiträume." : ""}`,
       };
     });
 
-  const liesDaten = (f: File) =>
+  const liesDaten = (datei: File) =>
     tue("Datei wird geprüft …", async () => {
       setDDatei(null);
-      if (f.size > 199e6) {
+      if (datei.size > 199e6) {
         return { ok: false, text: "Die Datei ist zu groß. Sichere die Messdaten in kürzeren Zeiträumen." };
       }
-      const r = await schicke("api/data/import/inspect", f);
+      const r = await schicke("api/data/import/inspect", datei);
       if (!r.ok) return { ok: false, text: r.error };
-      setDDatei({ f, info: r });
+      setDDatei({ f: datei, info: r });
       return null;
     });
 
   const spieleDaten = () => {
     if (!dDatei) return;
-    const i = dDatei.info;
+    const datenInfo = dDatei.info;
     if (
       dModus === "overwrite" &&
       !window.confirm(
-        `Vom ${tag(i.von)} bis ${tag(i.bis)} liegen schon ${de(i.totalExisting)} Datensätze vor. Datenarten, die in der Datei enthalten sind, werden in diesem Zeitraum gelöscht und ersetzt. Das lässt sich nicht rückgängig machen. Fortfahren?`,
+        `Vom ${tag(datenInfo.von)} bis ${tag(datenInfo.bis)} liegen schon ${mitPunkten(datenInfo.totalExisting)} Datensätze vor. Datenarten, die in der Datei enthalten sind, werden in diesem Zeitraum gelöscht und ersetzt. Das lässt sich nicht rückgängig machen. Fortfahren?`,
       )
     ) {
       return;
@@ -371,7 +384,7 @@ export function ImportExportPage() {
       const r = await schicke("api/data/import", dDatei.f, { mode: dModus });
       if (!r.ok) return { ok: false, text: `Nicht eingespielt: ${r.error}` };
       setDDatei(null);
-      return { ok: true, text: `${de(summe(r.written))} Datensätze eingespielt.` };
+      return { ok: true, text: `${mitPunkten(summe(r.written))} Datensätze eingespielt.` };
     });
   };
 
@@ -410,7 +423,7 @@ export function ImportExportPage() {
             )}
             {bereiche && (
               <>
-                <Bereiche liste={bereiche} an={ex} onChange={setEx} />
+                <Bereiche liste={bereiche} an={exportwahl} onChange={setExportwahl} />
                 <p className="ui-neben ui-abstand">
                   Die Datei kann Passwörter, Zugangsschlüssel und Zutrittscodes im Klartext enthalten. Bewahre sie
                   sicher auf und gib sie nicht weiter.
@@ -418,7 +431,7 @@ export function ImportExportPage() {
                 <button
                   type="button"
                   className="ui-btn haupt ui-abstand"
-                  disabled={!!busy || !ex.size}
+                  disabled={!!busy || !exportwahl.size}
                   onClick={sichere}
                 >
                   Sicherung herunterladen
@@ -433,7 +446,7 @@ export function ImportExportPage() {
             </div>
             {datei && (
               <div style={{ marginTop: 12 }}>
-                <Bereiche liste={datei.liste} an={im} onChange={setIm} />
+                <Bereiche liste={datei.liste} an={importwahl} onChange={setImportwahl} />
                 <h4 className="ui-zwischentitel">Vorhandene Einträge</h4>
                 <Umschalter
                   label="Vorhandene Einträge"
@@ -452,7 +465,7 @@ export function ImportExportPage() {
                 <button
                   type="button"
                   className={`ui-btn ui-abstand ${modus === "replace" ? "gefahr" : "haupt"}`}
-                  disabled={!!busy || !im.size}
+                  disabled={!!busy || !importwahl.size}
                   onClick={spiele}
                 >
                   Einspielen
@@ -474,7 +487,7 @@ export function ImportExportPage() {
               <Hinweisbox art="fehler">Der Umfang konnte nicht ermittelt werden.</Hinweisbox>
             ) : (
               <p className="ui-neben ui-abstand">
-                {vorschau ? `${de(vorschau.total)} Datensätze` : "Umfang wird ermittelt …"}
+                {vorschau ? `${mitPunkten(vorschau.total)} Datensätze` : "Umfang wird ermittelt …"}
               </p>
             )}
             {vorschau && !falsch && vorschau.total > 1.5e6 && (
@@ -503,7 +516,7 @@ export function ImportExportPage() {
                         .map(([t, n]) => (
                           <tr key={t}>
                             <th>{vorschau.labels[t] ?? t}</th>
-                            <td>{de(n)}</td>
+                            <td>{mitPunkten(n)}</td>
                           </tr>
                         ))}
                     </tbody>
@@ -523,9 +536,10 @@ export function ImportExportPage() {
             {dDatei && (
               <div style={{ marginTop: 12 }}>
                 <p>
-                  {de(dDatei.info.totalIncoming)} Datensätze vom {tag(dDatei.info.von)} bis {tag(dDatei.info.bis)}.
+                  {mitPunkten(dDatei.info.totalIncoming)} Datensätze vom {tag(dDatei.info.von)} bis{" "}
+                  {tag(dDatei.info.bis)}.
                   {dDatei.info.totalExisting > 0
-                    ? ` In dieser Zeit sind schon ${de(dDatei.info.totalExisting)} vorhanden.`
+                    ? ` In dieser Zeit sind schon ${mitPunkten(dDatei.info.totalExisting)} vorhanden.`
                     : " In dieser Zeit ist noch nichts vorhanden."}
                 </p>
                 <details className="qu-mehr">
@@ -545,8 +559,8 @@ export function ImportExportPage() {
                           .map(([t, n]) => (
                             <tr key={t}>
                               <th>{dDatei.info.labels?.[t] ?? t}</th>
-                              <td>{de(n)}</td>
-                              <td>{de(dDatei.info.existing?.[t] ?? 0)}</td>
+                              <td>{mitPunkten(n)}</td>
+                              <td>{mitPunkten(dDatei.info.existing?.[t] ?? 0)}</td>
                             </tr>
                           ))}
                       </tbody>
@@ -586,7 +600,7 @@ export function ImportExportPage() {
           </Karte>
         </>
       )}
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

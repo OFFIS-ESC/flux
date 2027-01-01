@@ -35,16 +35,21 @@ export interface TeilLive {
   raum?: { ist: number | null; soll: number | null; ventil: number | null };
 }
 
-const nf = (v: number, n: number) => v.toLocaleString("de-DE", { minimumFractionDigits: n, maximumFractionDigits: n });
+const zahlText = (v: number, n: number) =>
+  v.toLocaleString("de-DE", { minimumFractionDigits: n, maximumFractionDigits: n });
 
 const watt = (w: number) =>
-  Math.abs(w) >= 1000 ? `${nf(Math.abs(w) / 1000, 1)} kW` : `${nf(Math.abs(Math.round(w)), 0)} W`;
+  Math.abs(w) >= 1000 ? `${zahlText(Math.abs(w) / 1000, 1)} kW` : `${zahlText(Math.abs(Math.round(w)), 0)} W`;
 
-const grad = (v: number) => `${nf(v, 1)} °C`;
-const AB = 10; // W, darunter gilt ein Gerät als aus
+const grad = (v: number) => `${zahlText(v, 1)} °C`;
+const AB_WATT = 10; // W, darunter gilt ein Gerät als aus
 
 // Aktuelle Werte zu allen Bausteinen des Modells, für das Anlagenschema und die Seite „Gebäude & Anlagen“.
-export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen: number | null; raum: number | null } {
+export function anlageLive(anlage: Anlage): {
+  teile: Record<string, TeilLive>;
+  aussen: number | null;
+  raum: number | null;
+} {
   const alle = getSources();
   const jetzt = Date.now();
   const brenn = brennstoffLive(powerOf);
@@ -69,97 +74,106 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
   };
   const werte = (q: SourceConfig) => (isStale(q.id) || !antwortet(q) ? [] : (getLastRead(q.id)?.display ?? []));
   const gemessen = (w: number | null, x: Partial<TeilLive> = {}): TeilLive =>
-    w == null ? { an: null, ...x } : { an: w > AB, w, wert: w > AB ? watt(w) : "aus", ...x };
+    w == null ? { an: null, ...x } : { an: w > AB_WATT, w, wert: w > AB_WATT ? watt(w) : "aus", ...x };
 
-  for (const t of aktiv(a)) {
-    const l = (t.quellen ?? []).flatMap((id) => alle.filter((q) => q.id === id && q.enabled !== false));
-    const rolle = (...r: string[]) => l.filter((q) => r.includes(q.role));
-    if (t.status !== "betrieb" || (!l.length && t.art !== "steuerbox")) continue;
-    const r = lies(t, l, rolle);
-    out[t.id] =
-      !r.wert &&
-      r.an == null &&
-      l.length &&
-      !l.some(antwortet) &&
-      l.some((q) => sourceStatus[q.id]?.lastError || sourceStatus[q.id]?.lastSuccess) &&
-      t.art !== "smgw"
-        ? { ...r, wert: "keine Antwort" }
-        : r;
+  for (const teil of aktiv(anlage)) {
+    const quellen = (teil.quellen ?? []).flatMap((id) => alle.filter((q) => q.id === id && q.enabled !== false));
+    const rolle = (...r: string[]) => quellen.filter((q) => r.includes(q.role));
+    if (teil.status !== "betrieb" || (!quellen.length && teil.art !== "steuerbox")) continue;
+    const live = lies(teil, quellen, rolle);
+    out[teil.id] =
+      !live.wert &&
+      live.an == null &&
+      quellen.length &&
+      !quellen.some(antwortet) &&
+      quellen.some((q) => sourceStatus[q.id]?.lastError || sourceStatus[q.id]?.lastSuccess) &&
+      teil.art !== "smgw"
+        ? { ...live, wert: "keine Antwort" }
+        : live;
   }
 
-  const geraete = a.teile.some((t) => t.art === "raum" && t.fuehler?.length) ? raumGeraete() : [];
-  for (const t of aktiv(a)) {
-    if (t.art === "raum" && t.status === "betrieb" && t.fuehler?.length) {
-      const r = raumWerte(t.fuehler, geraete);
-      out[t.id] = {
-        raum: r,
-        an: r.ventil == null ? null : r.ventil > 0,
-        ...(r.ist != null ? { wert: grad(r.ist) } : {}),
-        neben: [r.soll != null ? `Soll ${grad(r.soll)}` : "", r.ventil != null ? `Ventil ${r.ventil} %` : ""].filter(
-          Boolean,
-        ),
+  const geraete = anlage.teile.some((t) => t.art === "raum" && t.fuehler?.length) ? raumGeraete() : [];
+  for (const teil of aktiv(anlage)) {
+    if (teil.art === "raum" && teil.status === "betrieb" && teil.fuehler?.length) {
+      const raum = raumWerte(teil.fuehler, geraete);
+      out[teil.id] = {
+        raum: raum,
+        an: raum.ventil == null ? null : raum.ventil > 0,
+        ...(raum.ist != null ? { wert: grad(raum.ist) } : {}),
+        neben: [
+          raum.soll != null ? `Soll ${grad(raum.soll)}` : "",
+          raum.ventil != null ? `Ventil ${raum.ventil} %` : "",
+        ].filter(Boolean),
       };
     }
   }
 
-  function lies(t: Teil, l: SourceConfig[], rolle: (...r: string[]) => SourceConfig[]): TeilLive {
-    switch (t.art) {
+  function lies(teil: Teil, quellen: SourceConfig[], rolle: (...r: string[]) => SourceConfig[]): TeilLive {
+    switch (teil.art) {
       case "netz": {
-        const w = summe(l);
+        const w = summe(quellen);
         return w == null
           ? { an: null }
           : {
-              an: Math.abs(w) > AB,
+              an: Math.abs(w) > AB_WATT,
               w,
-              wert: Math.abs(w) <= AB ? "ausgeglichen" : `${w > 0 ? "Bezug" : "Einspeisung"} ${watt(w)}`,
+              wert: Math.abs(w) <= AB_WATT ? "ausgeglichen" : `${w > 0 ? "Bezug" : "Einspeisung"} ${watt(w)}`,
             };
       }
       case "pv":
       case "wind": {
-        const w = summe(l);
+        const w = summe(quellen);
         return w == null ? { an: null } : { an: w > 5, w, wert: watt(Math.max(0, w)) };
       }
       case "batterie":
-        return batterie(l);
+        return batterie(quellen);
       case "speicher": {
-        const w = l.flatMap(werte);
-        const o = zahlMit(w, "oben");
-        const u = zahlMit(w, "unten");
+        const anzeigen = quellen.flatMap(werte);
+        const oben = zahlMit(anzeigen, "oben");
+        const unten = zahlMit(anzeigen, "unten");
         return {
           an: null,
-          ...(o != null || u != null
+          ...(oben != null || unten != null
             ? {
                 wert:
-                  [o, u]
+                  [oben, unten]
                     .filter((x): x is number => x != null)
-                    .map((x) => nf(x, 0))
+                    .map((x) => zahlText(x, 0))
                     .join(" / ") + " °C",
-                neben: [o != null ? `oben ${grad(o)}` : "", u != null ? `unten ${grad(u)}` : ""].filter(Boolean),
+                neben: [oben != null ? `oben ${grad(oben)}` : "", unten != null ? `unten ${grad(unten)}` : ""].filter(
+                  Boolean,
+                ),
               }
             : {}),
         };
       }
       case "waermepumpe":
       case "wwwp": {
-        const w = l.flatMap(werte);
-        const p = summe(l);
-        const heiz = zahlMit(w, "heizleistung");
-        const warm = zahlMit(w, "wwLeistung");
-        const hz = zahlMit(w, "kompressor");
-        const an = hz != null ? hz > 0 : p == null ? null : p > 200;
-        const v = zahlMit(w, "vorlauf");
-        const r = zahlMit(w, "ruecklauf");
-        const th = Math.max(heiz ?? 0, warm ?? 0);
+        const anzeigen = quellen.flatMap(werte);
+        const leistung = summe(quellen);
+        const heiz = zahlMit(anzeigen, "heizleistung");
+        const warm = zahlMit(anzeigen, "wwLeistung");
+        const frequenz = zahlMit(anzeigen, "kompressor");
+        const an = frequenz != null ? frequenz > 0 : leistung == null ? null : leistung > 200;
+        const vorlauf = zahlMit(anzeigen, "vorlauf");
+        const ruecklauf = zahlMit(anzeigen, "ruecklauf");
+        const waermeleistung = Math.max(heiz ?? 0, warm ?? 0);
         return {
           an,
-          ...(p != null ? { w: p } : {}),
-          ww: t.art === "wwwp" ? true : wwBetrieb(w, heiz, warm),
-          ...(kuehltGerade(w, l.some(istHeishamon)) ? { kuehlt: true as const } : {}),
-          ...(an === false ? { wert: "aus" } : p != null ? { wert: watt(p) } : an ? { wert: "läuft" } : {}),
+          ...(leistung != null ? { w: leistung } : {}),
+          ww: teil.art === "wwwp" ? true : wwBetrieb(anzeigen, heiz, warm),
+          ...(kuehltGerade(anzeigen, quellen.some(istHeishamon)) ? { kuehlt: true as const } : {}),
+          ...(an === false
+            ? { wert: "aus" }
+            : leistung != null
+              ? { wert: watt(leistung) }
+              : an
+                ? { wert: "läuft" }
+                : {}),
           neben: [
-            an && th > 0 ? `${watt(th)} Wärme` : "",
-            v != null ? `Vorlauf ${grad(v)}` : "",
-            r != null ? `Rücklauf ${grad(r)}` : "",
+            an && waermeleistung > 0 ? `${watt(waermeleistung)} Wärme` : "",
+            vorlauf != null ? `Vorlauf ${grad(vorlauf)}` : "",
+            ruecklauf != null ? `Rücklauf ${grad(ruecklauf)}` : "",
           ].filter(Boolean),
         };
       }
@@ -170,123 +184,131 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
       case "solarthermie":
       case "heizstab":
       case "anderes": {
-        const b = rolle("brennstoff")[0];
-        const z = b && brenn.find((x) => x.id === b.id);
-        const w = l.flatMap(werte);
-        const v = zahlMit(w, "vorlauf");
-        const r = zahlMit(w, "ruecklauf");
-        const neben = [v != null ? `Vorlauf ${grad(v)}` : "", r != null ? `Rücklauf ${grad(r)}` : ""].filter(Boolean);
-        const ww = machtWarmwasser(w);
-        if (z?.kw != null) {
+        const quelle = rolle("brennstoff")[0];
+        const live = quelle && brenn.find((x) => x.id === quelle.id);
+        const anzeigen = quellen.flatMap(werte);
+        const vorlauf = zahlMit(anzeigen, "vorlauf");
+        const ruecklauf = zahlMit(anzeigen, "ruecklauf");
+        const neben = [
+          vorlauf != null ? `Vorlauf ${grad(vorlauf)}` : "",
+          ruecklauf != null ? `Rücklauf ${grad(ruecklauf)}` : "",
+        ].filter(Boolean);
+        const ww = machtWarmwasser(anzeigen);
+        if (live?.kw != null) {
           return {
-            an: z.kw > 0,
+            an: live.kw > 0,
             ww,
-            wert: z.kw > 0 ? `${nf(z.kw, 1)} kW` : "aus",
-            ...(["laufzeit", "leistung"].includes(String(b.bsMessung)) && z.kw > 0
+            wert: live.kw > 0 ? `${zahlText(live.kw, 1)} kW` : "aus",
+            ...(["laufzeit", "leistung"].includes(String(quelle.bsMessung)) && live.kw > 0
               ? { schaetzung: true as const }
               : {}),
             neben,
           };
         }
 
-        const e = l.flatMap((q) => erz.filter((x) => x.id === q.id))[0];
-        const p = summe(l.filter((q) => q.role !== "brennstoff"));
-        if (p == null) return { an: null, ww, neben };
-        const an = p > (e?.abW ?? AB);
+        const geraet = quellen.flatMap((q) => erz.filter((x) => x.id === q.id))[0];
+        const leistung = summe(quellen.filter((q) => q.role !== "brennstoff"));
+        if (leistung == null) return { an: null, ww, neben };
+        const an = leistung > (geraet?.abW ?? AB_WATT);
         return {
           an,
-          w: p,
+          w: leistung,
           ww,
-          wert: !an ? "aus" : t.art === "heizstab" || t.art === "anderes" ? watt(p) : "läuft",
+          wert: !an ? "aus" : teil.art === "heizstab" || teil.art === "anderes" ? watt(leistung) : "läuft",
           neben,
         };
       }
       case "klima": {
-        const s = rolle("mitsubishiAc")
+        const zustand = rolle("mitsubishiAc")
           .map((q) => getAcState(q.id))
           .find((x) => x?.ok);
-        const p = summe(l);
-        const g = gemessen(p, s?.roomTemp != null ? { neben: [`Raum ${grad(s.roomTemp)}`] } : {});
-        return s?.power == null
-          ? g
+        const leistung = summe(quellen);
+        const live = gemessen(leistung, zustand?.roomTemp != null ? { neben: [`Raum ${grad(zustand.roomTemp)}`] } : {});
+        return zustand?.power == null
+          ? live
           : {
-              ...g,
-              an: s.power,
-              ...(/COOL|DRY/i.test(s.action && !/idle/i.test(s.action) ? s.action : (s.mode ?? ""))
+              ...live,
+              an: zustand.power,
+              ...(/COOL|DRY/i.test(
+                zustand.action && !/idle/i.test(zustand.action) ? zustand.action : (zustand.mode ?? ""),
+              )
                 ? { kuehlt: true as const }
                 : {}),
-              wert: !s.power ? "aus" : p != null && p > AB ? watt(p) : "an",
+              wert: !zustand.power ? "aus" : leistung != null && leistung > AB_WATT ? watt(leistung) : "an",
             };
       }
       case "lueftung": {
-        const s = rolle("vallox")
+        const zustand = rolle("vallox")
           .map((q) => getValloxState(q.id))
           .find((x) => x?.ok);
-        const p = summe(l);
-        if (s?.on == null) return gemessen(p);
+        const leistung = summe(quellen);
+        if (zustand?.on == null) return gemessen(leistung);
         return {
-          an: s.on,
-          ...(p != null ? { w: p } : {}),
-          wert: s.on ? (s.speed != null ? `Stufe ${s.speed}` : "an") : "aus",
+          an: zustand.on,
+          ...(leistung != null ? { w: leistung } : {}),
+          wert: zustand.on ? (zustand.speed != null ? `Stufe ${zustand.speed}` : "an") : "aus",
           neben: [
-            s.tempOutside != null ? `Außenluft ${grad(s.tempOutside)}` : "",
-            s.tempIncoming != null ? `Zuluft ${grad(s.tempIncoming)}` : "",
-            s.tempInside != null ? `Abluft ${grad(s.tempInside)}` : "",
+            zustand.tempOutside != null ? `Außenluft ${grad(zustand.tempOutside)}` : "",
+            zustand.tempIncoming != null ? `Zuluft ${grad(zustand.tempIncoming)}` : "",
+            zustand.tempInside != null ? `Abluft ${grad(zustand.tempInside)}` : "",
           ].filter(Boolean),
         };
       }
       case "fahrzeug": {
-        const w = l.flatMap(werte);
+        const anzeigen = quellen.flatMap(werte);
         const soc =
-          zahlMit(w, "ladestand") ??
+          zahlMit(anzeigen, "ladestand") ??
           rolle("pleosVehicle")
             .map((q) => getPleosState(q.id)?.soc)
             .find((x) => x != null) ??
           null;
 
-        const laedt = mitZweck(w, "laedt")?.value;
-        return { an: typeof laedt === "boolean" ? laedt : null, ...(soc != null ? { wert: `${nf(soc, 0)} %` } : {}) };
+        const laedt = mitZweck(anzeigen, "laedt")?.value;
+        return {
+          an: typeof laedt === "boolean" ? laedt : null,
+          ...(soc != null ? { wert: `${zahlText(soc, 0)} %` } : {}),
+        };
       }
       case "wallbox": {
         const e = rolle("evcc")
           .map((q) => getEvccState(q.id))
           .find((x) => x?.ok);
-        const g = gemessen(summe(l));
+        const g = gemessen(summe(quellen));
         return e && !g.an ? { ...g, an: false, wert: e.connected ? "verbunden" : "frei" } : g;
       }
       case "steuerbox": {
-        const e = getEebusState();
-        if (!e.enabled || !t.quellen?.includes("eebus")) return { an: null };
-        const g = [
-          e.lpc.aktiv ? `Bezug höchstens ${watt(e.lpc.wert)}` : "",
-          e.lpp.aktiv ? `Einspeisung höchstens ${watt(e.lpp.wert)}` : "",
+        const zustand = getEebusState();
+        if (!zustand.enabled || !teil.quellen?.includes("eebus")) return { an: null };
+        const grenzen = [
+          zustand.lpc.aktiv ? `Bezug höchstens ${watt(zustand.lpc.wert)}` : "",
+          zustand.lpp.aktiv ? `Einspeisung höchstens ${watt(zustand.lpp.wert)}` : "",
         ].filter(Boolean);
         return {
-          an: g.length > 0,
-          wert: g[0] ?? (e.verbunden ? "keine Begrenzung" : "nicht verbunden"),
-          neben: g.slice(1),
+          an: grenzen.length > 0,
+          wert: grenzen[0] ?? (zustand.verbunden ? "keine Begrenzung" : "nicht verbunden"),
+          neben: grenzen.slice(1),
         };
       }
       case "wasser": {
-        const q = l.find((x) => x.role === "water");
+        const q = quellen.find((x) => x.role === "water");
         if (!q || !antwortet(q)) return { an: null };
         const d = new Date();
         const p = (n: number) => String(n).padStart(2, "0");
         const tag = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
         const liter = db.getWasserTagesverbrauch(`${tag}T00:00`, `${tag}T23:59`)[0]?.liter ?? 0;
-        return { an: wasserLaeuft(), wert: `heute ${nf(liter, 0)} l` };
+        return { an: wasserLaeuft(), wert: `heute ${zahlText(liter, 0)} l` };
       }
       case "aussen":
       case "lager":
       case "smgw":
         return { an: null };
       default:
-        return gemessen(summe(l));
+        return gemessen(summe(quellen));
     }
   }
 
   // Vorzeichen wie in der Übersicht: positiv lädt, negativ entlädt.
-  function batterie(l: SourceConfig[]): TeilLive {
+  function batterie(quellen: SourceConfig[]): TeilLive {
     const entladen = (q: SourceConfig | undefined): number | null => {
       const p = q && strom(q);
       if (p == null) return null;
@@ -296,19 +318,19 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
 
     const finde = (id?: string) => alle.find((q) => q.id === id && q.enabled !== false);
     const teile: number[] = [];
-    const dc = l.find((q) => q.role === "dcBattery");
+    const quelle = quellen.find((q) => q.role === "dcBattery");
     const dazu = (v: number | null | undefined, s = 1) => {
       if (v != null) teile.push(s * v);
     };
 
-    if (dc) {
-      const p = finde(dc.dcLinkedPv);
-      const c = finde(dc.dcLinkedCharger);
+    if (quelle) {
+      const p = finde(quelle.dcLinkedPv);
+      const c = finde(quelle.dcLinkedCharger);
       dazu(p && strom(p));
       dazu(c && strom(c));
-      dazu(entladen(finde(dc.dcLinkedBatteryOut)), -1);
+      dazu(entladen(finde(quelle.dcLinkedBatteryOut)), -1);
     } else {
-      for (const q of l) {
+      for (const q of quellen) {
         if (q.role === "acBattery") {
           dazu(strom(q));
         } else if (q.role === "batteryIn") {
@@ -319,7 +341,7 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
       }
     }
 
-    const soc = [...l, ...(dc ? [finde(dc.dcLinkedBatteryOut), finde(dc.dcLinkedPv)] : [])]
+    const soc = [...quellen, ...(quelle ? [finde(quelle.dcLinkedBatteryOut), finde(quelle.dcLinkedPv)] : [])]
       .map(
         (q) =>
           q &&
@@ -327,16 +349,21 @@ export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen
       )
       .find((x) => x != null);
 
-    const w = teile.length ? teile.reduce((x, y) => x + y, 0) : null;
-    const voll = soc != null ? `${nf(soc, 0)} %` : "";
+    const summenwert = teile.length ? teile.reduce((x, y) => x + y, 0) : null;
+    const voll = soc != null ? `${zahlText(soc, 0)} %` : "";
     return {
-      an: w == null ? null : Math.abs(w) > AB,
-      ...(w != null ? { w } : {}),
-      ...(w == null && !voll
+      an: summenwert == null ? null : Math.abs(summenwert) > AB_WATT,
+      ...(summenwert != null ? { w: summenwert } : {}),
+      ...(summenwert == null && !voll
         ? {}
         : {
             wert:
-              [voll, w == null || Math.abs(w) <= AB ? "" : `${w > 0 ? "lädt" : "entlädt"} ${watt(w)}`]
+              [
+                voll,
+                summenwert == null || Math.abs(summenwert) <= AB_WATT
+                  ? ""
+                  : `${summenwert > 0 ? "lädt" : "entlädt"} ${watt(summenwert)}`,
+              ]
                 .filter(Boolean)
                 .join(", ") || "ruht",
           }),
@@ -357,17 +384,17 @@ function kuehltGerade(w: NonNullable<ReturnType<typeof getLastRead>>["display"],
 // Meldet das Gerät selbst, ob es Warmwasser macht? Erst der eigene Wert dafür, dann Ventil, abgegebene Leistung und
 // Betriebsart.
 export function wwBetrieb(
-  w: NonNullable<ReturnType<typeof getLastRead>>["display"],
+  anzeigen: NonNullable<ReturnType<typeof getLastRead>>["display"],
   heiz: number | null,
   warm: number | null,
 ): boolean | null {
-  const b = mitZweck(w, "wwBetrieb")?.value;
-  if (typeof b === "boolean") return b;
-  const v = mitZweck(w, "dreiwege")?.value;
-  if (v === 1 || v === "1" || v === true) return true;
-  if (v === 0 || v === "0" || v === false) return false;
+  const betrieb = mitZweck(anzeigen, "wwBetrieb")?.value;
+  if (typeof betrieb === "boolean") return betrieb;
+  const ventil = mitZweck(anzeigen, "dreiwege")?.value;
+  if (ventil === 1 || ventil === "1" || ventil === true) return true;
+  if (ventil === 0 || ventil === "0" || ventil === false) return false;
   if ((warm ?? 0) > 0) return true;
   if ((heiz ?? 0) > 0) return false;
-  const m = String(mitZweck(w, "betriebsmodus")?.value ?? "");
-  return /dhw|wasser|hot.?water/i.test(m) ? true : /heat|heiz|cool|k(ü|ue)hl/i.test(m) ? false : null;
+  const modus = String(mitZweck(anzeigen, "betriebsmodus")?.value ?? "");
+  return /dhw|wasser|hot.?water/i.test(modus) ? true : /heat|heiz|cool|k(ü|ue)hl/i.test(modus) ? false : null;
 }

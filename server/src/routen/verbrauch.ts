@@ -86,22 +86,22 @@ router.get("/api/consumer/:id/range", (req, res) => {
     typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
   const year = Number(date.slice(0, 4));
   const month = Number(date.slice(5, 7));
-  let vonDate: string, bisDate: string, by: "tag" | "monat";
+  let vonDate: string, bisDate: string, einteilung: "tag" | "monat";
   if (gran === "jahr") {
     vonDate = `${year}-01-01`;
     bisDate = `${year}-12-31`;
-    by = "monat";
+    einteilung = "monat";
   } else {
     const p = (n: number) => String(n).padStart(2, "0");
     const lastDay = new Date(year, month, 0).getDate();
     vonDate = `${year}-${p(month)}-01`;
     bisDate = `${year}-${p(month)}-${p(lastDay)}`;
-    by = "tag";
+    einteilung = "tag";
   }
 
   const von = db.dayBounds(vonDate).von;
   const bis = db.dayBounds(bisDate).bis;
-  const rows = db.getConsumerBuckets(id, von, bis, by);
+  const rows = db.getConsumerBuckets(id, von, bis, einteilung);
   const map: Record<string, number> = {};
   for (const r of rows) map[r.bucket] = r.kwh;
 
@@ -112,17 +112,17 @@ router.get("/api/consumer/:id/range", (req, res) => {
   const bidirectional = src?.role === "acBattery" || src?.role === "batteryOut";
   const feedinMap: Record<string, number> = {};
   if (bidirectional) {
-    for (const r of db.getConsumerBuckets(`${id}::feedin`, von, bis, by)) feedinMap[r.bucket] = r.kwh;
+    for (const r of db.getConsumerBuckets(`${id}::feedin`, von, bis, einteilung)) feedinMap[r.bucket] = r.kwh;
   }
 
   // Vollständige, lückenlose Bucket-Liste erzeugen (Tage bzw. Monate ohne Daten
   // als 0), damit das Balkendiagramm eine feste Achse hat.
   const buckets: Array<{ bucket: string; label: string; kwh: number; feedin?: number }> = [];
-  const p = (n: number) => String(n).padStart(2, "0");
+  const zweistellig = (n: number) => String(n).padStart(2, "0");
   if (gran === "jahr") {
     const names = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
     for (let mo = 1; mo <= 12; mo++) {
-      const key = `${year}-${p(mo)}`;
+      const key = `${year}-${zweistellig(mo)}`;
       buckets.push({
         bucket: key,
         label: names[mo - 1],
@@ -133,7 +133,7 @@ router.get("/api/consumer/:id/range", (req, res) => {
   } else {
     const lastDay = new Date(year, month, 0).getDate();
     for (let d = 1; d <= lastDay; d++) {
-      const key = `${year}-${p(month)}-${p(d)}`;
+      const key = `${year}-${zweistellig(month)}-${zweistellig(d)}`;
       buckets.push({
         bucket: key,
         label: String(d),
@@ -167,9 +167,9 @@ router.get("/api/room/day", (req, res) => {
       (s.room?.trim() || OHNE) === (room || OHNE),
   );
 
-  const series = geraete.map((g) => {
+  const series = geraete.map((quelle) => {
     const values = new Array(96).fill(0);
-    for (const r of db.getConsumerViertelstunden(g.id, von, bis)) {
+    for (const r of db.getConsumerViertelstunden(quelle.id, von, bis)) {
       const [h, m] = r.ts.slice(11).split(":").map(Number);
       let idx = Math.round((h * 60 + m) / 15) - 1;
       if (idx < 0) idx = 95;
@@ -177,14 +177,14 @@ router.get("/api/room/day", (req, res) => {
     }
 
     if (date === isoToday()) {
-      const cur = getConsumerCurrentSlot(g.id);
+      const cur = getConsumerCurrentSlot(quelle.id);
       if (cur.slotIndex >= 0 && cur.slotIndex < 96 && cur.kwh > 0) values[cur.slotIndex] = cur.kwh;
     }
     return {
-      id: g.id,
-      label: g.label,
-      icon: g.icon ?? null,
-      deviceType: g.deviceType ?? null,
+      id: quelle.id,
+      label: quelle.label,
+      icon: quelle.icon ?? null,
+      deviceType: quelle.deviceType ?? null,
       values,
       summe: values.reduce((a, b) => a + b, 0),
     };
@@ -219,9 +219,9 @@ router.get("/api/consumers/day", (req, res) => {
       !s.subordinateOf,
   );
 
-  const series = geraete.map((g) => {
+  const series = geraete.map((quelle) => {
     const values = new Array(96).fill(0);
-    for (const r of db.getConsumerViertelstunden(g.id, von, bis)) {
+    for (const r of db.getConsumerViertelstunden(quelle.id, von, bis)) {
       const [h, m] = r.ts.slice(11).split(":").map(Number);
       let idx = Math.round((h * 60 + m) / 15) - 1;
       if (idx < 0) idx = 95;
@@ -229,20 +229,20 @@ router.get("/api/consumers/day", (req, res) => {
     }
 
     if (heute) {
-      const cur = getConsumerCurrentSlot(g.id);
+      const cur = getConsumerCurrentSlot(quelle.id);
       if (cur.slotIndex >= 0 && cur.slotIndex < 96 && cur.kwh > 0) values[cur.slotIndex] = cur.kwh;
     }
 
     return {
-      id: g.id,
-      label: g.label,
-      room: g.room?.trim() || OHNE,
-      icon: g.icon ?? null,
-      deviceType: g.deviceType ?? null,
-      role: g.role ?? null,
+      id: quelle.id,
+      label: quelle.label,
+      room: quelle.room?.trim() || OHNE,
+      icon: quelle.icon ?? null,
+      deviceType: quelle.deviceType ?? null,
+      role: quelle.role ?? null,
       values,
       summe: values.reduce((a, b) => a + b, 0),
-      disabled: g.enabled === false,
+      disabled: quelle.enabled === false,
     };
   });
 

@@ -39,18 +39,18 @@ export function setAccessRegelTrigger(fn: RegelTrigger): void {
 }
 
 // Prüft, ob eine Berechtigung JETZT zeitlich gültig ist.
-function zeitlichGueltig(e: AccessEntry, jetzt: Date): boolean {
-  if (e.ablauf) {
+function zeitlichGueltig(eintrag: AccessEntry, jetzt: Date): boolean {
+  if (eintrag.ablauf) {
     // Ablaufdatum inklusive: bis Ende des Tages gültig.
-    const ab = new Date(e.ablauf + "T23:59:59");
+    const ab = new Date(eintrag.ablauf + "T23:59:59");
     if (!Number.isNaN(ab.getTime()) && jetzt > ab) return false;
   }
 
-  if (e.wochentage && e.wochentage.length > 0) {
-    if (!e.wochentage.includes(jetzt.getDay())) return false;
+  if (eintrag.wochentage && eintrag.wochentage.length > 0) {
+    if (!eintrag.wochentage.includes(jetzt.getDay())) return false;
   }
 
-  if (e.vonUhr || e.bisUhr) {
+  if (eintrag.vonUhr || eintrag.bisUhr) {
     const min = jetzt.getHours() * 60 + jetzt.getMinutes();
     const parse = (s?: string) => {
       if (!s) return null;
@@ -58,8 +58,8 @@ function zeitlichGueltig(e: AccessEntry, jetzt: Date): boolean {
       return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
     };
 
-    const von = parse(e.vonUhr);
-    const bis = parse(e.bisUhr);
+    const von = parse(eintrag.vonUhr);
+    const bis = parse(eintrag.bisUhr);
     if (von != null && bis != null) {
       // Fenster, ggf. über Mitternacht (von > bis).
       if (von <= bis) {
@@ -106,21 +106,21 @@ export function hebeSperreAuf(sourceId: string): void {
 }
 
 function zaehleFalsch(src: SourceConfig, wert: string): void {
-  const f = falsch.get(src.id) ?? { n: 0, bis: 0, letzter: "", ts: 0 };
+  const fehlversuche = falsch.get(src.id) ?? { n: 0, bis: 0, letzter: "", ts: 0 };
   const jetzt = Date.now();
   // Dieselbe Eingabe kurz hintereinander ist kein Durchprobieren, sondern ein doppelt gelesener Anhänger.
-  if (f.bis > jetzt || (f.letzter === wert && jetzt - f.ts < 10_000)) return;
-  f.n++;
-  f.letzter = wert;
-  f.ts = jetzt;
-  falsch.set(src.id, f);
-  if (f.n < MAX_FALSCH) return;
-  const min = Math.min(SPERRE_MAX_MIN, SPERRE_MIN * 2 ** (f.n - MAX_FALSCH));
-  f.bis = jetzt + min * 60_000;
+  if (fehlversuche.bis > jetzt || (fehlversuche.letzter === wert && jetzt - fehlversuche.ts < 10_000)) return;
+  fehlversuche.n++;
+  fehlversuche.letzter = wert;
+  fehlversuche.ts = jetzt;
+  falsch.set(src.id, fehlversuche);
+  if (fehlversuche.n < MAX_FALSCH) return;
+  const min = Math.min(SPERRE_MAX_MIN, SPERRE_MIN * 2 ** (fehlversuche.n - MAX_FALSCH));
+  fehlversuche.bis = jetzt + min * 60_000;
   stoerung(`zugang:sperre:${src.id}`, {
     stufe: "warnung",
     ereignis: true,
-    titel: `„${src.label}“: ${f.n} falsche Eingaben in Folge`,
+    titel: `„${src.label}“: ${fehlversuche.n} falsche Eingaben in Folge`,
     folge: `Das Tastenfeld nimmt ${min} Minuten lang keine PIN an. Karten öffnen weiter.`,
     tun: "Sieh im Protokoll der Zugangskontrolle nach. Dort lässt sich die Sperre auch aufheben.",
     seite: "zugangskontrolle",
@@ -135,13 +135,13 @@ export const FEHLVERSUCH = "access:fehlversuch";
 const zuletztGemeldet = new Map<string, { wert: string; ts: number }>();
 
 function meldeFehlversuch(src: SourceConfig, wert: string, was: string): void {
-  const z = zuletztGemeldet.get(src.id);
+  const zuletzt = zuletztGemeldet.get(src.id);
   const jetzt = Date.now();
-  if (z?.wert === wert && jetzt - z.ts < 10_000) return; // doppelt gelesen
+  if (zuletzt?.wert === wert && jetzt - zuletzt.ts < 10_000) return; // doppelt gelesen
   zuletztGemeldet.set(src.id, { wert, ts: jetzt });
-  const f = falsch.get(src.id);
-  const min = f && f.bis > jetzt ? Math.round((f.bis - jetzt) / 60_000) : 0;
-  const text = `${was}${f && f.n > 1 ? ` Das war der ${f.n}. Fehlversuch in Folge.` : ""}${min ? ` Das Tastenfeld nimmt jetzt ${min} Minuten lang keine PIN an.` : ""}`;
+  const fehlversuche = falsch.get(src.id);
+  const min = fehlversuche && fehlversuche.bis > jetzt ? Math.round((fehlversuche.bis - jetzt) / 60_000) : 0;
+  const text = `${was}${fehlversuche && fehlversuche.n > 1 ? ` Das war der ${fehlversuche.n}. Fehlversuch in Folge.` : ""}${min ? ` Das Tastenfeld nimmt jetzt ${min} Minuten lang keine PIN an.` : ""}`;
   void sendNtfy(text, {
     title: "FLUX: Zutritt abgewiesen",
     priority: 4,

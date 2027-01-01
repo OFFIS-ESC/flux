@@ -16,30 +16,30 @@ function tokenize(src: string): Tok[] | null {
   const isDigit = (c: string) => c >= "0" && c <= "9";
   const isAlpha = (c: string) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || c === "_";
   while (i < src.length) {
-    const c = src[i];
-    if (c === " " || c === "\t") {
+    const zeichen = src[i];
+    if (zeichen === " " || zeichen === "\t") {
       i++;
       continue;
     }
-    if (c === "(") {
+    if (zeichen === "(") {
       out.push({ t: "(" });
       i++;
       continue;
     }
 
-    if (c === ")") {
+    if (zeichen === ")") {
       out.push({ t: ")" });
       i++;
       continue;
     }
 
-    if (c === "+" || c === "-" || c === "*" || c === "/") {
-      out.push({ t: "op", v: c });
+    if (zeichen === "+" || zeichen === "-" || zeichen === "*" || zeichen === "/") {
+      out.push({ t: "op", v: zeichen });
       i++;
       continue;
     }
 
-    if (isDigit(c) || c === ".") {
+    if (isDigit(zeichen) || zeichen === ".") {
       let j = i + 1;
       while (j < src.length && (isDigit(src[j]) || src[j] === ".")) j++;
       const num = Number(src.slice(i, j));
@@ -49,7 +49,7 @@ function tokenize(src: string): Tok[] | null {
       continue;
     }
 
-    if (isAlpha(c)) {
+    if (isAlpha(zeichen)) {
       let j = i + 1;
       while (j < src.length && (isAlpha(src[j]) || isDigit(src[j]))) j++;
       out.push({ t: "var", v: src.slice(i, j) });
@@ -98,19 +98,19 @@ export function evalTempFormel(src: string, vars: Record<string, number>): numbe
   }
 
   function parseFactor(): number | null {
-    const tk = peek();
-    if (!tk) return null;
-    if (tk.t === "op" && (tk as any).v === "-") {
+    const zeichen = peek();
+    if (!zeichen) return null;
+    if (zeichen.t === "op" && (zeichen as any).v === "-") {
       eat();
       const f = parseFactor();
       return f == null ? null : -f;
     }
 
-    if (tk.t === "op" && (tk as any).v === "+") {
+    if (zeichen.t === "op" && (zeichen as any).v === "+") {
       eat();
       return parseFactor();
     }
-    if (tk.t === "(") {
+    if (zeichen.t === "(") {
       eat();
       const e = parseExpr();
       if (e == null || !peek() || peek().t !== ")") return null;
@@ -118,13 +118,13 @@ export function evalTempFormel(src: string, vars: Record<string, number>): numbe
       return e;
     }
 
-    if (tk.t === "num") {
+    if (zeichen.t === "num") {
       eat();
-      return (tk as any).v;
+      return (zeichen as any).v;
     }
-    if (tk.t === "var") {
+    if (zeichen.t === "var") {
       eat();
-      const name = (tk as any).v as string;
+      const name = (zeichen as any).v as string;
       if (name in vars && Number.isFinite(vars[name])) return vars[name];
       return null; // unbekannte Variable
     }

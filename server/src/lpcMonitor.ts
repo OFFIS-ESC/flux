@@ -176,10 +176,10 @@ export interface LpcMonitorStatus {
 
 // Halten die steuerbaren Geräte die Grenze ein? FLUX überwacht hier nur und schaltet nichts.
 export function getLpcMonitorStatus(limitAktiv: boolean, limitW: number): LpcMonitorStatus {
-  const v = netzvorgabe();
-  const ausAnlage = v.bezug.length > 0;
+  const vorgabe = netzvorgabe();
+  const ausAnlage = vorgabe.bezug.length > 0;
   const einzel = ausAnlage
-    ? v.bezug.map((t) => {
+    ? vorgabe.bezug.map((t) => {
         const w = ausTeil(t.id);
         return { id: t.id, name: t.name, leistungW: Math.max(0, w ?? 0), gemessen: w != null };
       })
@@ -203,7 +203,7 @@ export function getLpcMonitorStatus(limitAktiv: boolean, limitW: number): LpcMon
   // Erwartete §14a-Mindestleistung aus Anzahl SteuVE + GZF (zum Abgleich mit dem
   // tatsächlich empfangenen Limit).
   const berechnet = berechneteMindestleistungW(einzel.length);
-  const mindestW = v.mindestW ?? berechnet.w;
+  const mindestW = vorgabe.mindestW ?? berechnet.w;
   // Abweichung zwischen berechnetem und empfangenem Limit (nur wenn Limit aktiv).
   const abweichungW = limitAktiv ? Math.round(limitW - mindestW) : null;
   return {
@@ -216,7 +216,7 @@ export function getLpcMonitorStatus(limitAktiv: boolean, limitW: number): LpcMon
     einzel,
     anzahlSteuVe: einzel.length,
     ausAnlage,
-    mindestAusAnlage: v.mindestW != null,
+    mindestAusAnlage: vorgabe.mindestW != null,
     berechnetesLimitW: mindestW,
     berechnetGzf: berechnet.gzf,
     berechnetFormel: berechnet.formel,
@@ -231,24 +231,32 @@ export function tickLpcMonitor(limitAktiv: boolean, limitW: number): void {
     letzterStatus = null;
     return;
   }
-  const st = getLpcMonitorStatus(limitAktiv, limitW);
-  if (!st.limitAktiv) {
+  const status = getLpcMonitorStatus(limitAktiv, limitW);
+  if (!status.limitAktiv) {
     letzterStatus = null;
     return;
   }
 
-  const neu = st.status === "kein-limit" ? "ok" : st.status;
+  const neu = status.status === "kein-limit" ? "ok" : status.status;
   if (neu !== letzterStatus) {
-    if (st.status === "ueberschreitung") {
-      addLog(st.summeW, st.limitW, `Überschreitung: SteuVE-Bezug ${Math.round(st.summeW)} W über Limit ${st.limitW} W`);
-    } else if (st.status === "warnung") {
+    if (status.status === "ueberschreitung") {
       addLog(
-        st.summeW,
-        st.limitW,
-        `Warnung: SteuVE-Bezug ${Math.round(st.summeW)} W nahe Limit ${st.limitW} W (${st.auslastungProzent} %)`,
+        status.summeW,
+        status.limitW,
+        `Überschreitung: SteuVE-Bezug ${Math.round(status.summeW)} W über Limit ${status.limitW} W`,
+      );
+    } else if (status.status === "warnung") {
+      addLog(
+        status.summeW,
+        status.limitW,
+        `Warnung: SteuVE-Bezug ${Math.round(status.summeW)} W nahe Limit ${status.limitW} W (${status.auslastungProzent} %)`,
       );
     } else {
-      addLog(st.summeW, st.limitW, `Bezug wieder im Rahmen: ${Math.round(st.summeW)} W von ${st.limitW} W`);
+      addLog(
+        status.summeW,
+        status.limitW,
+        `Bezug wieder im Rahmen: ${Math.round(status.summeW)} W von ${status.limitW} W`,
+      );
     }
 
     letzterStatus = neu as typeof letzterStatus;

@@ -46,61 +46,62 @@ const TEILE: Array<[string, string, string, Flach["typ"]]> = [
 ];
 
 // Werte und freigegebene Funktionen eines Geräts.
-export function flach(g: Geraet, frei: Befehl[]): Flach[] {
-  const l: Flach[] = g.werte.map((w): Flach => {
-    const v = w.art === "update" ? String((w.wert as any)?.installed_version ?? "") : w.wert;
+export function flach(geraet: Geraet, frei: Befehl[]): Flach[] {
+  const werteliste: Flach[] = geraet.werte.map((eintrag): Flach => {
+    const inhalt = eintrag.art === "update" ? String((eintrag.wert as any)?.installed_version ?? "") : eintrag.wert;
     const typ =
-      typeof v === "boolean" || w.art === "binary_sensor"
+      typeof inhalt === "boolean" || eintrag.art === "binary_sensor"
         ? "boolean"
-        : typeof v === "number" || w.einheit || w.zustand
+        : typeof inhalt === "number" || eintrag.einheit || eintrag.zustand
           ? "number"
           : "string";
 
     return {
-      id: w.id,
-      name: w.name,
+      id: eintrag.id,
+      name: eintrag.name,
       typ,
-      einheit: w.einheit,
-      klasse: w.klasse,
-      zaehler: w.zustand === "total_increasing",
-      wert: v == null ? null : typ === "string" ? String(v) : (v as number | boolean),
+      einheit: eintrag.einheit,
+      klasse: eintrag.klasse,
+      zaehler: eintrag.zustand === "total_increasing",
+      wert: inhalt == null ? null : typ === "string" ? String(inhalt) : (inhalt as number | boolean),
     };
   });
 
-  for (const b of frei.filter((x) => x.geraet === g.id)) {
-    const v = anzeige(b) as any;
-    if (b.art === "climate") {
+  for (const befehl of frei.filter((x) => x.geraet === geraet.id)) {
+    const anzeigewert = anzeige(befehl) as any;
+    if (befehl.art === "climate") {
       for (const [teil, name, einheit, typ] of TEILE) {
-        l.push({
-          id: `${b.id}_${teil}`,
-          name: `${b.name} ${name}`,
+        werteliste.push({
+          id: `${befehl.id}_${teil}`,
+          name: `${befehl.name} ${name}`,
           typ,
           einheit: einheit || undefined,
           klasse: einheit ? "temperature" : undefined,
-          ...(teil === "ist" ? {} : { befehl: { id: b.id, teil } }),
-          optionen: teil === "modus" ? b.optionen : teil === "luefter" ? b.stufen : undefined,
-          ...(teil === "temp" ? { min: b.min, max: b.max } : {}),
-          wert: v?.[teil] ?? null,
+          ...(teil === "ist" ? {} : { befehl: { id: befehl.id, teil } }),
+          optionen: teil === "modus" ? befehl.optionen : teil === "luefter" ? befehl.stufen : undefined,
+          ...(teil === "temp" ? { min: befehl.min, max: befehl.max } : {}),
+          wert: anzeigewert?.[teil] ?? null,
         });
       }
 
       continue;
     }
 
-    l.push({
-      id: b.id,
-      name: b.name,
-      typ: b.art === "switch" || b.art === "button" ? "boolean" : b.art === "number" ? "number" : "string",
-      einheit: b.einheit,
-      befehl: { id: b.id, knopf: b.art === "button" },
-      optionen: b.optionen,
-      min: b.min,
-      max: b.max,
-      wert: b.art === "button" ? false : (v ?? null),
+    werteliste.push({
+      id: befehl.id,
+      name: befehl.name,
+      typ:
+        befehl.art === "switch" || befehl.art === "button" ? "boolean" : befehl.art === "number" ? "number" : "string",
+      einheit: befehl.einheit,
+      befehl: { id: befehl.id, knopf: befehl.art === "button" },
+      optionen: befehl.optionen,
+      min: befehl.min,
+      max: befehl.max,
+      wert: befehl.art === "button" ? false : (anzeigewert ?? null),
     });
   }
 
-  return l;
+  return werteliste;
 }
 
 // Was ioBroker oder openHAB schreibt, in die Form, die bedienung.ts erwartet.
@@ -169,23 +170,23 @@ class Ausgang {
 
   starte(): void {
     this.stoppe();
-    const z = zugang(this.art);
-    const nr = this.nr;
-    if (!z.senden || !z.adresse || DEMO) return void behoben(`systemaus_${this.art}`);
+    const zugangsdaten = zugang(this.art);
+    const nummer = this.nr;
+    if (!zugangsdaten.senden || !zugangsdaten.adresse || DEMO) return void behoben(`systemaus_${this.art}`);
     // Alle zwei Sekunden nach Befehlen sehen, alle zehn senden. Der Ereignisstrom von openHAB braucht das Nachsehen
     // nicht.
     const takt = async () => {
-      if (nr !== this.nr || this.laeuft || Date.now() < this.pausiertBis) return;
+      if (nummer !== this.nr || this.laeuft || Date.now() < this.pausiertBis) return;
       this.laeuft = true;
       try {
-        await this.runde(z);
-        if (nr === this.nr) {
+        await this.runde(zugangsdaten);
+        if (nummer === this.nr) {
           this.verbunden = true;
           this.fehler = null;
           behoben(`systemaus_${this.art}`);
         }
       } catch (e: any) {
-        if (nr === this.nr) this.scheitert(e?.message ?? String(e));
+        if (nummer === this.nr) this.scheitert(e?.message ?? String(e));
       } finally {
         this.laeuft = false;
       }
@@ -220,23 +221,23 @@ class Ausgang {
     this.pausiertBis = 0;
     this.takte = 0;
   }
-  private scheitert(m: string): void {
-    this.fehler = m;
+  private scheitert(meldung: string): void {
+    this.fehler = meldung;
     this.verbunden = false;
     this.gesendet.clear();
     this.strom?.abort();
     this.strom = null;
-    this.pausiertBis = Date.now() + (/HTTP 40[13]/.test(m) ? 300_000 : 20_000);
-    const u = this.erklaere(m);
-    const n = SYSTEMNAME[this.art];
+    this.pausiertBis = Date.now() + (/HTTP 40[13]/.test(meldung) ? 300_000 : 20_000);
+    const erklaerung = this.erklaere(meldung);
+    const systemname = SYSTEMNAME[this.art];
     stoerung(
       `systemaus_${this.art}`,
       {
         stufe: "warnung",
-        titel: `${n} bekommt keine Werte von FLUX`,
+        titel: `${systemname} bekommt keine Werte von FLUX`,
         folge: "Was dort von FLUX stammt, ist veraltet.",
-        tun: u.tun ?? `Prüfe, ob ${n} läuft.`,
-        detail: mitTechnik(u),
+        tun: erklaerung.tun ?? `Prüfe, ob ${systemname} läuft.`,
+        detail: mitTechnik(erklaerung),
         seite: "senken",
       },
       { nachMin: 5 },
@@ -260,84 +261,84 @@ class Ausgang {
         )
       : [];
   }
-  private async runde(z: Zugang): Promise<void> {
+  private async runde(zugang: Zugang): Promise<void> {
     const dran = this.takte++ % 5 === 0;
-    if (!dran && !z.bedienung.length) return;
+    if (!dran && !zugang.bedienung.length) return;
     const alle = baueGeraete(this.art);
-    const frei = this.frei(z, alle);
+    const frei = this.frei(zugang, alle);
     if (this.art === "iobroker") {
-      await this.befehleHolen(z, alle, frei);
+      await this.befehleHolen(zugang, alle, frei);
     } else {
-      this.hoere(z, frei.length > 0);
+      this.hoere(zugang, frei.length > 0);
     }
 
     if (!dran) return;
-    const geraete = alle.filter((g) => !z.ohne.includes(g.id));
+    const geraete = alle.filter((g) => !zugang.ohne.includes(g.id));
     const jetzt = new Set<string>();
     const werte: Array<[string, Flach, boolean]> = [];
-    await this.anlegen(z, this.pfad(""), this.wurzel());
-    for (const g of geraete) {
-      const p = this.pfad(g.id);
-      jetzt.add(p);
+    await this.anlegen(zugang, this.pfad(""), this.wurzel());
+    for (const geraet of geraete) {
+      const pfad = this.pfad(geraet.id);
+      jetzt.add(pfad);
       await this.anlegen(
-        z,
-        p,
+        zugang,
+        pfad,
         this.art === "iobroker"
-          ? { type: "device", common: { name: g.name }, native: {} }
+          ? { type: "device", common: { name: geraet.name }, native: {} }
           : {
               type: "Group",
-              name: p,
-              label: g.id === "haus" ? "FLUX Haus" : g.name,
+              name: pfad,
+              label: geraet.id === "haus" ? "FLUX Haus" : geraet.name,
               category: "energy",
               tags: ["Equipment"],
               groupNames: ["FLUX"],
             },
       );
 
-      for (const f of flach(g, frei)) {
-        const w = this.pfad(g.id, f.id);
+      for (const f of flach(geraet, frei)) {
+        const w = this.pfad(geraet.id, f.id);
         jetzt.add(w);
-        await this.anlegen(z, w, this.beschreibe(w, p, g, f));
-        werte.push([w, f, g.da]);
+        await this.anlegen(zugang, w, this.beschreibe(w, pfad, geraet, f));
+        werte.push([w, f, geraet.da]);
       }
     }
 
-    await this.senden(z, werte);
+    await this.senden(zugang, werte);
     // Abgewähltes und Entzogenes auch dort entfernen.
     const weg = this.bekannt().filter((x) => !jetzt.has(x));
-    for (const x of weg.reverse()) await this.entferne(z, x);
+    for (const x of weg.reverse()) await this.entferne(zugang, x);
     if (weg.length || jetzt.size !== this.bekannt().length) {
       db.setSettingRaw(`systemBekannt_${this.art}`, JSON.stringify([...jetzt]));
     }
     this.zuletzt = Date.now();
   }
-  private beschreibe(pfad: string, gruppe: string, g: Geraet, f: Flach): object {
+  private beschreibe(pfad: string, gruppe: string, geraet: Geraet, flaeche: Flach): object {
     if (this.art === "iobroker") {
       return {
         type: "state",
         common: {
-          name: `${g.name} ${f.name}`,
-          type: f.typ,
-          role: f.befehl
-            ? f.befehl.knopf
+          name: `${geraet.name} ${flaeche.name}`,
+          type: flaeche.typ,
+          role: flaeche.befehl
+            ? flaeche.befehl.knopf
               ? "button"
-              : f.typ === "boolean"
+              : flaeche.typ === "boolean"
                 ? "switch"
-                : f.typ === "number"
-                  ? f.klasse === "temperature" || f.einheit === "°C"
+                : flaeche.typ === "number"
+                  ? flaeche.klasse === "temperature" || flaeche.einheit === "°C"
                     ? "level.temperature"
                     : "level"
                   : "text"
-            : f.typ === "boolean"
+            : flaeche.typ === "boolean"
               ? "indicator"
-              : f.typ === "string"
+              : flaeche.typ === "string"
                 ? "text"
-                : (ROLLE[f.klasse ?? ""] ?? "value"),
-          read: !f.befehl?.knopf,
-          write: !!f.befehl,
-          ...(f.einheit ? { unit: f.einheit } : {}),
-          ...(f.min != null ? { min: f.min, max: f.max } : {}),
-          ...(f.optionen ? { states: Object.fromEntries(f.optionen.map((o) => [o, o])) } : {}),
+                : (ROLLE[flaeche.klasse ?? ""] ?? "value"),
+          read: !flaeche.befehl?.knopf,
+          write: !!flaeche.befehl,
+          ...(flaeche.einheit ? { unit: flaeche.einheit } : {}),
+          ...(flaeche.min != null ? { min: flaeche.min, max: flaeche.max } : {}),
+          ...(flaeche.optionen ? { states: Object.fromEntries(flaeche.optionen.map((o) => [o, o])) } : {}),
         },
         native: {},
       };
@@ -345,50 +346,53 @@ class Ausgang {
 
     return {
       type:
-        f.typ === "boolean"
+        flaeche.typ === "boolean"
           ? "Switch"
-          : f.typ === "string"
+          : flaeche.typ === "string"
             ? "String"
-            : (DIMENSION[f.klasse ?? (f.einheit === "°C" ? "temperature" : "")] ?? "Number"),
+            : (DIMENSION[flaeche.klasse ?? (flaeche.einheit === "°C" ? "temperature" : "")] ?? "Number"),
       name: pfad,
-      label: `${g.name} ${f.name}`,
-      category: f.klasse === "temperature" ? "temperature" : f.klasse === "battery" ? "batterylevel" : "energy",
-      tags: f.befehl ? ["Control"] : ["Measurement", ...(SINN[f.klasse ?? ""] ? [SINN[f.klasse ?? ""]] : [])],
+      label: `${geraet.name} ${flaeche.name}`,
+      category:
+        flaeche.klasse === "temperature" ? "temperature" : flaeche.klasse === "battery" ? "batterylevel" : "energy",
+      tags: flaeche.befehl
+        ? ["Control"]
+        : ["Measurement", ...(SINN[flaeche.klasse ?? ""] ? [SINN[flaeche.klasse ?? ""]] : [])],
       groupNames: [gruppe],
     };
   }
-  private async anlegen(z: Zugang, pfad: string, o: object): Promise<void> {
-    const neu = JSON.stringify(o);
+  private async anlegen(zugang: Zugang, pfad: string, objekt: object): Promise<void> {
+    const neu = JSON.stringify(objekt);
     if (this.angelegt.get(pfad) === neu) return;
     await frage(
       this.art,
-      z,
+      zugang,
       this.art === "iobroker" ? `/v1/object/${encodeURIComponent(pfad)}` : `/rest/items/${pfad}`,
-      { method: "PUT", json: o },
+      { method: "PUT", json: objekt },
     );
 
     this.angelegt.set(pfad, neu);
   }
-  private async senden(z: Zugang, werte: Array<[string, Flach, boolean]>): Promise<void> {
-    const neu = werte.flatMap(([p, f, da]): Array<[string, unknown]> => {
-      const v =
+  private async senden(zugang: Zugang, werte: Array<[string, Flach, boolean]>): Promise<void> {
+    const neu = werte.flatMap(([pfad, flaeche, vorhanden]): Array<[string, unknown]> => {
+      const nutzlast =
         this.art === "iobroker"
-          ? { val: f.wert, ack: true, ...(da ? {} : { q: 0x42 }) }
-          : !da || f.wert == null
+          ? { val: flaeche.wert, ack: true, ...(vorhanden ? {} : { q: 0x42 }) }
+          : !vorhanden || flaeche.wert == null
             ? "UNDEF"
-            : typeof f.wert === "boolean"
-              ? f.wert
+            : typeof flaeche.wert === "boolean"
+              ? flaeche.wert
                 ? "ON"
                 : "OFF"
-              : `${f.wert}${f.typ === "number" && f.einheit && DIMENSION[f.klasse ?? (f.einheit === "°C" ? "temperature" : "")] ? ` ${f.einheit}` : ""}`;
+              : `${flaeche.wert}${flaeche.typ === "number" && flaeche.einheit && DIMENSION[flaeche.klasse ?? (flaeche.einheit === "°C" ? "temperature" : "")] ? ` ${flaeche.einheit}` : ""}`;
 
-      return this.gesendet.get(p) === JSON.stringify(v) ? [] : [[p, v]];
+      return this.gesendet.get(pfad) === JSON.stringify(nutzlast) ? [] : [[pfad, nutzlast]];
     });
 
     if (this.art === "iobroker" && this.bulk) {
       for (let i = 0; i < neu.length; i += 200) {
         try {
-          await frage(this.art, z, "/v1/states", {
+          await frage(this.art, zugang, "/v1/states", {
             method: "PATCH",
             json: neu.slice(i, i + 200).map(([id, v]) => ({ id, ...(v as object) })),
           });
@@ -401,25 +405,25 @@ class Ausgang {
       }
     }
 
-    for (const [p, v] of neu) {
-      const s = JSON.stringify(v);
-      if (this.gesendet.get(p) === s) continue;
+    for (const [pfad, wert] of neu) {
+      const text = JSON.stringify(wert);
+      if (this.gesendet.get(pfad) === text) continue;
       await frage(
         this.art,
-        z,
-        this.art === "iobroker" ? `/v1/state/${encodeURIComponent(p)}` : `/rest/items/${p}/state`,
-        this.art === "iobroker" ? { method: "PATCH", json: v } : { method: "PUT", text: String(v) },
+        zugang,
+        this.art === "iobroker" ? `/v1/state/${encodeURIComponent(pfad)}` : `/rest/items/${pfad}/state`,
+        this.art === "iobroker" ? { method: "PATCH", json: wert } : { method: "PUT", text: String(wert) },
       );
 
-      this.gesendet.set(p, s);
+      this.gesendet.set(pfad, text);
     }
   }
-  private async entferne(z: Zugang, pfad: string): Promise<void> {
+  private async entferne(zugang: Zugang, pfad: string): Promise<void> {
     this.angelegt.delete(pfad);
     this.gesendet.delete(pfad);
     await frage(
       this.art,
-      z,
+      zugang,
       this.art === "iobroker" ? `/v1/object/${encodeURIComponent(pfad)}` : `/rest/items/${pfad}`,
       { method: "DELETE" },
     ).catch((e) => {
@@ -428,7 +432,7 @@ class Ausgang {
   }
 
   // ---- Befehle von dort ----
-  private async befehleHolen(z: Zugang, alle: Geraet[], frei: Befehl[]): Promise<void> {
+  private async befehleHolen(zugang: Zugang, alle: Geraet[], frei: Befehl[]): Promise<void> {
     const ziele = alle
       .flatMap((g) =>
         flach({ ...g, werte: [] }, frei)
@@ -438,27 +442,27 @@ class Ausgang {
       .filter((x) => this.angelegt.has(x.p));
 
     if (!ziele.length) return;
-    for (const s of await liesPunkte(
-      z,
+    for (const punkt of await liesPunkte(
+      zugang,
       ziele.map((x) => x.p),
     )) {
-      const ts = Number(s?.ts) || 0;
-      const vorher = this.gesehen.get(s?.id);
-      this.gesehen.set(s?.id, ts);
+      const ts = Number(punkt?.ts) || 0;
+      const vorher = this.gesehen.get(punkt?.id);
+      this.gesehen.set(punkt?.id, ts);
       // Was beim Verbinden schon dort lag, ist alt und wird nicht nachgeholt.
-      if (vorher === undefined || s?.ack !== false || ts === vorher || s.val == null) continue;
-      const x = ziele.find((y) => y.p === s.id);
-      if (x) this.fuehre(s.id, x.f, s.val);
+      if (vorher === undefined || punkt?.ack !== false || ts === vorher || punkt.val == null) continue;
+      const x = ziele.find((y) => y.p === punkt.id);
+      if (x) this.fuehre(punkt.id, x.f, punkt.val);
     }
   }
-  private fuehre(pfad: string, f: Flach, v: unknown): void {
-    const wert = befehlswert(v, f.befehl!.knopf);
+  private fuehre(pfad: string, flaeche: Flach, eingabe: unknown): void {
+    const wert = befehlswert(eingabe, flaeche.befehl!.knopf);
     if (wert == null || wert.length > 100) return;
-    const suche = () => this.frei(zugang(this.art), baueGeraete(this.art)).find((b) => b.id === f.befehl!.id);
+    const suche = () => this.frei(zugang(this.art), baueGeraete(this.art)).find((b) => b.id === flaeche.befehl!.id);
     if (!suche()) return db.addLog(db.LOG_LEVELS.warn, this.art, `Befehl abgelehnt, nicht freigegeben: ${pfad}`);
     void fuehreAus(
-      f.befehl!.id,
-      f.befehl!.teil,
+      flaeche.befehl!.id,
+      flaeche.befehl!.teil,
       wert,
       suche,
       () => {
@@ -469,7 +473,7 @@ class Ausgang {
     ); // den gültigen Wert gleich zurückmelden
   }
   // Ereignisstrom von openHAB, nur solange etwas freigegeben ist.
-  private hoere(z: Zugang, an: boolean): void {
+  private hoere(zugang: Zugang, an: boolean): void {
     if (!an) {
       this.strom?.abort();
       this.strom = null;
@@ -481,15 +485,18 @@ class Ausgang {
     this.strom = ende;
     void (async () => {
       try {
-        const url = `${basis("openhab", z.adresse)}/rest/events?topics=openhab/items/*/command`;
-        const r = await fetch(url, {
-          headers: { Accept: "text/event-stream", ...(z.token ? { Authorization: `Bearer ${z.token}` } : {}) },
+        const url = `${basis("openhab", zugang.adresse)}/rest/events?topics=openhab/items/*/command`;
+        const antwort = await fetch(url, {
+          headers: {
+            Accept: "text/event-stream",
+            ...(zugang.token ? { Authorization: `Bearer ${zugang.token}` } : {}),
+          },
           signal: ende.signal,
         });
-        if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+        if (!antwort.ok || !antwort.body) throw new Error(`HTTP ${antwort.status}`);
         let rest = "";
         const lesen = new TextDecoder();
-        for await (const teil of r.body as any) {
+        for await (const teil of antwort.body as any) {
           rest += lesen.decode(teil, { stream: true });
           const z2 = rest.split("\n");
           rest = z2.pop()!.slice(-100_000);
@@ -507,33 +514,34 @@ class Ausgang {
     })();
   }
   private ereignis(roh: string): void {
-    let p = "",
-      v: unknown;
+    let pfad = "",
+      wert: unknown;
     try {
       const e = JSON.parse(roh);
-      p = /^openhab\/items\/(FLUX_\w+)\/command$/.exec(e.topic ?? "")?.[1] ?? "";
-      v = JSON.parse(e.payload ?? "{}").value;
+      pfad = /^openhab\/items\/(FLUX_\w+)\/command$/.exec(e.topic ?? "")?.[1] ?? "";
+      wert = JSON.parse(e.payload ?? "{}").value;
     } catch {
       return;
     }
 
-    if (!p) return;
-    const z = zugang(this.art);
+    if (!pfad) return;
+    const zugangsdaten = zugang(this.art);
     const alle = baueGeraete(this.art);
-    const frei = this.frei(z, alle);
+    const frei = this.frei(zugangsdaten, alle);
     for (const g of alle) {
       for (const f of flach({ ...g, werte: [] }, frei)) {
-        if (f.befehl && this.pfad(g.id, f.id) === p) return this.fuehre(p, f, v);
+        if (f.befehl && this.pfad(g.id, f.id) === pfad) return this.fuehre(pfad, f, wert);
       }
     }
   }
 
   // Alles dort löschen, etwa vor einem Umzug.
   async raeume(): Promise<{ ok: boolean; error?: string }> {
-    const z = zugang(this.art);
+    const zugangsdaten = zugang(this.art);
     this.stoppe();
     try {
-      for (const x of [...this.bekannt(), this.pfad("")].sort((a, b) => b.length - a.length)) await this.entferne(z, x);
+      for (const x of [...this.bekannt(), this.pfad("")].sort((a, b) => b.length - a.length))
+        await this.entferne(zugangsdaten, x);
       db.setSettingRaw(`systemBekannt_${this.art}`, "[]");
       return { ok: true };
     } catch (e: any) {
@@ -544,31 +552,31 @@ class Ausgang {
   }
   // Zustand für die Einstellungsseite.
   stand() {
-    const z = zugang(this.art);
-    const g = baueGeraete(this.art);
+    const zugangsdaten = zugang(this.art);
+    const geraete = baueGeraete(this.art);
     return {
-      an: z.senden,
+      an: zugangsdaten.senden,
       verbunden: this.verbunden,
       zuletzt: this.zuletzt,
-      fehler: z.senden && !this.verbunden && this.fehler ? this.erklaere(this.fehler) : null,
+      fehler: zugangsdaten.senden && !this.verbunden && this.fehler ? this.erklaere(this.fehler) : null,
       letzter: letzter[this.art] ?? null,
-      geraete: g.map((x) => ({
+      geraete: geraete.map((x) => ({
         id: x.id,
         name: x.name,
         art: x.modell,
         raum: x.raum ?? null,
         da: x.da,
-        an: !z.ohne.includes(x.id),
+        an: !zugangsdaten.ohne.includes(x.id),
         zaehler: x.werte.filter((w) => w.zustand === "total_increasing").map((w) => w.name),
         werte: x.werte.length,
       })),
-      bedienung: baueBefehle(new Set(g.map((x) => x.id)), this.art).map((b) => ({
+      bedienung: baueBefehle(new Set(geraete.map((x) => x.id)), this.art).map((b) => ({
         id: b.id,
         gruppe: b.gruppe,
         name: b.name,
         hinweis: b.hinweis?.replace(/Home Assistant/g, SYSTEMNAME[this.art]) ?? null,
-        frei: z.bedienung.includes(b.id),
-        gesendet: !z.ohne.includes(b.geraet),
+        frei: zugangsdaten.bedienung.includes(b.id),
+        gesendet: !zugangsdaten.ohne.includes(b.geraet),
       })),
     };
   }

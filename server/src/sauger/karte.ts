@@ -63,12 +63,12 @@ const START = [
 
 // Kartendatei auspacken. Steht hinter einem Komma oder in `schluessel` ein Schlüssel, ist sie verschlüsselt.
 export function packeAus(text: string, schluessel?: string): Buffer {
-  const [roh, k] = text.trim().replace(/^"|"$/g, "").split(",");
-  const key = k || schluessel;
-  const b = Buffer.from(roh.replace(/_/g, "/").replace(/-/g, "+"), "base64");
-  if (!b.length) throw new Error("Die Karte ist leer");
+  const [roh, teile] = text.trim().replace(/^"|"$/g, "").split(",");
+  const key = teile || schluessel;
+  const puffer = Buffer.from(roh.replace(/_/g, "/").replace(/-/g, "+"), "base64");
+  if (!puffer.length) throw new Error("Die Karte ist leer");
   try {
-    return inflateSync(b);
+    return inflateSync(puffer);
   } catch (e) {
     if (!key) throw new Error("Das Kartenformat ist unbekannt", { cause: e });
   }
@@ -78,7 +78,7 @@ export function packeAus(text: string, schluessel?: string): Buffer {
     try {
       const d = createDecipheriv("aes-256-cbc", aes, iv);
       d.setAutoPadding(false);
-      return inflateSync(Buffer.concat([d.update(b), d.final()]));
+      return inflateSync(Buffer.concat([d.update(puffer), d.final()]));
     } catch {
       /* nächster Anfangswert */
     }
@@ -124,26 +124,31 @@ const TYP = [
 ];
 
 // Umrisse einer Fläche aus Rasterzellen: den Rändern folgen, dann Ecken auf weniger als eine Zelle genau vereinfachen.
-export function umrisse(da: (x: number, y: number) => boolean, b: number, h: number, genau = 1.2): Ecke[][] {
+export function umrisse(
+  belegt: (x: number, y: number) => boolean,
+  breite: number,
+  hoehe: number,
+  genau = 1.2,
+): Ecke[][] {
   const kanten = new Map<number, number[]>();
-  const B = b + 1;
+  const zeilenbreite = breite + 1;
   const ein = (x0: number, y0: number, x1: number, y1: number) => {
-    const k = y0 * B + x0;
+    const k = y0 * zeilenbreite + x0;
     const l = kanten.get(k);
     if (l) {
-      l.push(y1 * B + x1);
+      l.push(y1 * zeilenbreite + x1);
     } else {
-      kanten.set(k, [y1 * B + x1]);
+      kanten.set(k, [y1 * zeilenbreite + x1]);
     }
   };
 
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < b; x++) {
-      if (da(x, y)) {
-        if (y === 0 || !da(x, y - 1)) ein(x, y, x + 1, y);
-        if (x === b - 1 || !da(x + 1, y)) ein(x + 1, y, x + 1, y + 1);
-        if (y === h - 1 || !da(x, y + 1)) ein(x + 1, y + 1, x, y + 1);
-        if (x === 0 || !da(x - 1, y)) ein(x, y + 1, x, y);
+  for (let y = 0; y < hoehe; y++) {
+    for (let x = 0; x < breite; x++) {
+      if (belegt(x, y)) {
+        if (y === 0 || !belegt(x, y - 1)) ein(x, y, x + 1, y);
+        if (x === breite - 1 || !belegt(x + 1, y)) ein(x + 1, y, x + 1, y + 1);
+        if (y === hoehe - 1 || !belegt(x, y + 1)) ein(x + 1, y + 1, x, y + 1);
+        if (x === 0 || !belegt(x - 1, y)) ein(x, y + 1, x, y);
       }
     }
   }
@@ -152,12 +157,12 @@ export function umrisse(da: (x: number, y: number) => boolean, b: number, h: num
   for (const [start] of kanten) {
     while (kanten.get(start)?.length) {
       const ring: Ecke[] = [];
-      let k = start;
+      let knoten = start;
       do {
-        ring.push([k % B, Math.floor(k / B)]);
-        const l = kanten.get(k)!;
-        k = l.pop()!;
-      } while (k !== start && kanten.get(k)?.length);
+        ring.push([knoten % zeilenbreite, Math.floor(knoten / zeilenbreite)]);
+        const l = kanten.get(knoten)!;
+        knoten = l.pop()!;
+      } while (knoten !== start && kanten.get(knoten)?.length);
 
       if (ring.length >= 12) out.push(vereinfache(ring, genau));
     }
@@ -168,107 +173,115 @@ export function umrisse(da: (x: number, y: number) => boolean, b: number, h: num
 
 // Douglas-Peucker für einen geschlossenen Ring: zwei weit entfernte Punkte bleiben stehen, dazwischen fällt weg, was
 // kaum abweicht.
-function vereinfache(r: Ecke[], tol: number): Ecke[] {
+function vereinfache(ecken: Ecke[], tol: number): Ecke[] {
   let weit = 0,
-    d = -1;
-  r.forEach(([x, y], i) => {
-    const e = (x - r[0][0]) ** 2 + (y - r[0][1]) ** 2;
-    if (e > d) {
-      d = e;
+    groesster = -1;
+  ecken.forEach(([x, y], i) => {
+    const e = (x - ecken[0][0]) ** 2 + (y - ecken[0][1]) ** 2;
+    if (e > groesster) {
+      groesster = e;
       weit = i;
     }
   });
 
-  const teil = (l: Ecke[]): Ecke[] => {
-    const [a, z] = [l[0], l[l.length - 1]];
-    const n = Math.hypot(z[0] - a[0], z[1] - a[1]) || 1;
-    let m = 0,
-      k = 0;
-    for (let i = 1; i < l.length - 1; i++) {
-      const e = Math.abs((z[0] - a[0]) * (a[1] - l[i][1]) - (a[0] - l[i][0]) * (z[1] - a[1])) / n;
-      if (e > m) {
-        m = e;
-        k = i;
+  const teil = (teilstueck: Ecke[]): Ecke[] => {
+    const [anfang, ende] = [teilstueck[0], teilstueck[teilstueck.length - 1]];
+    const laenge = Math.hypot(ende[0] - anfang[0], ende[1] - anfang[1]) || 1;
+    let weitester = 0,
+      stelle = 0;
+    for (let i = 1; i < teilstueck.length - 1; i++) {
+      const e =
+        Math.abs(
+          (ende[0] - anfang[0]) * (anfang[1] - teilstueck[i][1]) -
+            (anfang[0] - teilstueck[i][0]) * (ende[1] - anfang[1]),
+        ) / laenge;
+      if (e > weitester) {
+        weitester = e;
+        stelle = i;
       }
     }
 
-    return m <= tol ? [a, z] : [...teil(l.slice(0, k + 1)).slice(0, -1), ...teil(l.slice(k))];
+    return weitester <= tol
+      ? [anfang, ende]
+      : [...teil(teilstueck.slice(0, stelle + 1)).slice(0, -1), ...teil(teilstueck.slice(stelle))];
   };
 
-  return [...teil(r.slice(0, weit + 1)).slice(0, -1), ...teil([...r.slice(weit), r[0]]).slice(0, -1)];
+  return [...teil(ecken.slice(0, weit + 1)).slice(0, -1), ...teil([...ecken.slice(weit), ecken[0]]).slice(0, -1)];
 }
 
 // Gefahrener Weg als Linienzüge. „L“ zählt ab dem letzten Punkt, alle anderen Buchstaben beginnen einen neuen Zug.
-function wegVon(tr: unknown): Ecke[][] {
-  if (typeof tr !== "string") return [];
-  const l: Ecke[][] = [];
-  let p: Ecke = [0, 0];
-  for (const m of tr.matchAll(/([MWSLl])(-?\d+),(-?\d+)/g)) {
-    const x = Number(m[2]);
-    const y = Number(m[3]);
-    if (m[1] === "L") {
-      p = [p[0] + x, p[1] + y];
-      (l[l.length - 1] ?? (l.push([]), l[0])).push(p);
+function wegVon(text: unknown): Ecke[][] {
+  if (typeof text !== "string") return [];
+  const wege: Ecke[][] = [];
+  let ecke: Ecke = [0, 0];
+  for (const treffer of text.matchAll(/([MWSLl])(-?\d+),(-?\d+)/g)) {
+    const x = Number(treffer[2]);
+    const y = Number(treffer[3]);
+    if (treffer[1] === "L") {
+      ecke = [ecke[0] + x, ecke[1] + y];
+      (wege[wege.length - 1] ?? (wege.push([]), wege[0])).push(ecke);
     } else {
-      p = [x, y];
-      if (m[1] === "l" && l.length) {
-        l[l.length - 1].push(p);
+      ecke = [x, y];
+      if (treffer[1] === "l" && wege.length) {
+        wege[wege.length - 1].push(ecke);
       } else {
-        l.push([p]);
+        wege.push([ecke]);
       }
     }
   }
 
-  return l.filter((z) => z.length > 1);
+  return wege.filter((z) => z.length > 1);
 }
 
 // Kopf und Angaben einer Datei, ohne die Zellen auszuwerten.
-function kopf(r: Buffer) {
-  if (r.length < KOPF) throw new Error("Die Karte ist unvollständig");
-  const i = (n: number) => r.readInt16LE(n);
-  const b = i(19);
-  const h = i(21);
-  const ende = KOPF + b * h;
-  let j: any = {};
+function kopf(puffer: Buffer) {
+  if (puffer.length < KOPF) throw new Error("Die Karte ist unvollständig");
+  const ganzzahl = (n: number) => puffer.readInt16LE(n);
+  const breite = ganzzahl(19);
+  const hoehe = ganzzahl(21);
+  const ende = KOPF + breite * hoehe;
+  let zusatz: any = {};
   try {
-    j = JSON.parse(r.subarray(ende).toString("utf8"));
+    zusatz = JSON.parse(puffer.subarray(ende).toString("utf8"));
   } catch {
     /* ohne Angaben */
   }
 
   const ort = (v: unknown, x: number): [number, number, number] | null =>
-    Array.isArray(v) && v.length > 1 ? punkt(v[0], v[1], v[2] ?? i(x + 4)) : punkt(i(x), i(x + 2), i(x + 4));
+    Array.isArray(v) && v.length > 1
+      ? punkt(v[0], v[1], v[2] ?? ganzzahl(x + 4))
+      : punkt(ganzzahl(x), ganzzahl(x + 2), ganzzahl(x + 4));
 
   return {
-    id: i(0),
-    voll: r.readInt8(4) === 73,
-    raster: i(17) || 50,
-    b,
-    h,
-    links: j.origin?.[0] ?? i(23),
-    unten: j.origin?.[1] ?? i(25),
-    zellen: r.subarray(KOPF, ende),
-    j,
-    roboter: ort(j.robot, 5),
-    station: ort(j.charger, 11),
+    id: ganzzahl(0),
+    voll: puffer.readInt8(4) === 73,
+    raster: ganzzahl(17) || 50,
+    b: breite,
+    h: hoehe,
+    links: zusatz.origin?.[0] ?? ganzzahl(23),
+    unten: zusatz.origin?.[1] ?? ganzzahl(25),
+    zellen: puffer.subarray(KOPF, ende),
+    j: zusatz,
+    roboter: ort(zusatz.robot, 5),
+    station: ort(zusatz.charger, 11),
   };
 }
 
 // Gespeicherte Karte: Räume, Sperrzonen, Teppiche.
 export function liesKarte(text: string, name = "", schluessel?: string): RoboKarte {
-  const k = kopf(packeAus(text, schluessel));
-  const { j, b, h } = k;
-  const seg = j.seg_inf ?? {};
+  const kopfdaten = kopf(packeAus(text, schluessel));
+  const { j: zusatz, b: breite, h: hoehe } = kopfdaten;
+  const seg = zusatz.seg_inf ?? {};
   const ids = Object.keys(seg).map(Number);
   // Zwei Schreibweisen: Neuere Geräte nutzen 5 Bits für den Raum und 2 für die Wand, ältere 6 und 1.
   const neu =
-    ["saveMapId", "cover", "diff", "curtain"].some((x) => x in j) &&
+    ["saveMapId", "cover", "diff", "curtain"].some((x) => x in zusatz) &&
     (!ids.length || Math.max(...ids) < 31) &&
-    k.zellen.some((z) => (z & 0x20) !== 0);
-  const zellen = new Uint8Array(b * h);
+    kopfdaten.zellen.some((z) => (z & 0x20) !== 0);
+  const zellen = new Uint8Array(breite * hoehe);
   const zahl = new Map<number, number>();
   for (let i = 0; i < zellen.length; i++) {
-    const p = k.zellen[i];
+    const p = kopfdaten.zellen[i];
     const s = neu ? p & 0x1f : p & 0x3f;
     const n = s > 0 && s < (neu ? 31 : 61) ? s : 0;
     if (n) {
@@ -277,19 +290,22 @@ export function liesKarte(text: string, name = "", schluessel?: string): RoboKar
     }
   }
 
-  const weg = new Set<number>((Array.isArray(j.delsr) ? j.delsr : []).map(Number));
-  const mm = ([x, y]: Ecke): Ecke => [k.links + x * k.raster, k.unten + y * k.raster];
+  const weg = new Set<number>((Array.isArray(zusatz.delsr) ? zusatz.delsr : []).map(Number));
+  const inMillimeter = ([x, y]: Ecke): Ecke => [
+    kopfdaten.links + x * kopfdaten.raster,
+    kopfdaten.unten + y * kopfdaten.raster,
+  ];
   const abschnitte = [...zahl]
-    .filter(([id, n]) => !weg.has(id) && n * k.raster ** 2 > 200_000)
+    .filter(([id, n]) => !weg.has(id) && n * kopfdaten.raster ** 2 > 200_000)
     .sort(([a], [c]) => a - c)
     .map(([id, n]): Abschnitt => ({
       id,
       name: nameVon(seg[id]) || TYP[Number(seg[id]?.type)] || `Raum ${id}`,
-      m2: Math.round((n * k.raster ** 2) / 1e5) / 10,
-      umrisse: umrisse((x, y) => zellen[y * b + x] === id, b, h).map((r) => r.map(mm)),
+      m2: Math.round((n * kopfdaten.raster ** 2) / 1e5) / 10,
+      umrisse: umrisse((x, y) => zellen[y * breite + x] === id, breite, hoehe).map((r) => r.map(inMillimeter)),
     }));
 
-  const vw = j.vw ?? {};
+  const sperren = zusatz.vw ?? {};
   const viereck = ([x0, y0, x1, y1]: number[]): Ecke[] => [
     [x0, y0],
     [x1, y0],
@@ -298,35 +314,35 @@ export function liesKarte(text: string, name = "", schluessel?: string): RoboKar
   ];
 
   const erkannt: Ecke[][] =
-    j.carpet_polygon && Object.keys(j.carpet_polygon).length
-      ? Object.values(j.carpet_polygon).flatMap((c: any) => {
+    zusatz.carpet_polygon && Object.keys(zusatz.carpet_polygon).length
+      ? Object.values(zusatz.carpet_polygon).flatMap((c: any) => {
           const p = c?.[0];
           if (!Array.isArray(p) || p.length < 6) return [];
           const e: Ecke[] = [];
           for (let i = 0; i + 1 < p.length; i += 2) e.push([p[i], p[i + 1]]);
           return [e];
         })
-      : felder(Object.values(j.carpet_info ?? {})).map(viereck);
+      : felder(Object.values(zusatz.carpet_info ?? {})).map(viereck);
 
   return {
-    id: k.id,
+    id: kopfdaten.id,
     name,
-    raster: k.raster,
-    links: k.links,
-    unten: k.unten,
-    b,
-    h,
+    raster: kopfdaten.raster,
+    links: kopfdaten.links,
+    unten: kopfdaten.unten,
+    b: breite,
+    h: hoehe,
     zellen,
     abschnitte,
     zonen: {
-      linien: felder(vw.line),
-      sperr: felder(vw.rect),
-      keinWisch: felder(vw.mop),
-      teppiche: felder(vw.addcpt),
-      keinTeppich: felder(vw.nocpt),
+      linien: felder(sperren.line),
+      sperr: felder(sperren.rect),
+      keinWisch: felder(sperren.mop),
+      teppiche: felder(sperren.addcpt),
+      keinTeppich: felder(sperren.nocpt),
     },
     erkannt,
-    station: k.station,
+    station: kopfdaten.station,
     roboter: null,
     weg: [],
   };

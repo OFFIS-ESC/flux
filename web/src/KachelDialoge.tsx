@@ -186,8 +186,8 @@ export function KachelHinzufuegen({
     }
   }
 
-  const z = ziele[typ];
-  const gueltig = z
+  const zielart = ziele[typ];
+  const gueltig = zielart
     ? !!ziel
     : typ === "link"
       ? linkZielart === "url"
@@ -221,8 +221,14 @@ export function KachelHinzufuegen({
           }}
           optionen={typen}
         />
-        {z && (
-          <WahlFeld label={z.feld} breit wert={ziel} onChange={setZiel} optionen={[["", "Bitte wählen"], ...z.wahl]} />
+        {zielart && (
+          <WahlFeld
+            label={zielart.feld}
+            breit
+            wert={ziel}
+            onChange={setZiel}
+            optionen={[["", "Bitte wählen"], ...zielart.wahl]}
+          />
         )}
         {typ === "fuel" && (
           <WahlFeld
@@ -356,7 +362,7 @@ export function SzenenEditor({
 
   function hinzufuegen() {
     if (art !== "alarm" && !ziel) return;
-    const a: SceneAction =
+    const aktion: SceneAction =
       art === "shelly"
         ? { art, sourceId: ziel, on: zustand === "on" }
         : art === "hue"
@@ -375,7 +381,7 @@ export function SzenenEditor({
               }
             : { art: "alarm", sourceId: alarmQuellen[0]?.id, alarmModus: zustand };
 
-    setActions([...actions, a]);
+    setActions([...actions, aktion]);
     setZiel("");
   }
 
@@ -413,14 +419,14 @@ export function SzenenEditor({
       {actions.length === 0 && <p className="ui-neben">Noch keine Aktionen.</p>}
       {actions.length > 0 && (
         <ul className="kt-aktionen">
-          {actions.map((a, i) => (
+          {actions.map((aktion, i) => (
             <li key={i}>
-              <span>{wer(a)}</span>
-              <b>{was(a)}</b>
+              <span>{wer(aktion)}</span>
+              <b>{was(aktion)}</b>
               <button
                 type="button"
                 className="ui-iconbtn ui-iconbtn-klein"
-                aria-label={`Aktion ${wer(a)} entfernen`}
+                aria-label={`Aktion ${wer(aktion)} entfernen`}
                 onClick={() => setActions(actions.filter((_, n) => n !== i))}
               >
                 <Symbol name="schliessen" groesse={16} />

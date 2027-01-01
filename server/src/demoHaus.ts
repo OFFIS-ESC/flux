@@ -47,61 +47,73 @@ interface Uhr {
   jahr: number;
 }
 
-function uhr(t: number): Uhr {
-  const d = new Date(t);
-  const lokal = t - d.getTimezoneOffset() * 60_000;
+function uhr(zeit: number): Uhr {
+  const datum = new Date(zeit);
+  const lokal = zeit - datum.getTimezoneOffset() * 60_000;
   const tage = lokal / TAG;
   return {
-    t,
+    t: zeit,
     tage,
     nr: Math.floor(tage),
-    h: d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600,
-    wt: d.getDay(),
+    h: datum.getHours() + datum.getMinutes() / 60 + datum.getSeconds() / 3600,
+    wt: datum.getDay(),
     jahr: 2 * Math.PI * ((tage % 365.25) / 365.25),
   };
 }
 
 // --- Wetter und Sonne ---
-export function wetter(t: number) {
-  const u = uhr(t);
-  const grund = 0.47 + 0.2 * Math.cos(u.jahr);
-  const bewoelkung = klemm(grund + (glatt(u.tage * 0.7, 1) - 0.5) * 1.3 + (glatt(u.tage * 8, 2) - 0.5) * 0.35, 0, 1);
+export function wetter(zeit: number) {
+  const ortszeit = uhr(zeit);
+  const grund = 0.47 + 0.2 * Math.cos(ortszeit.jahr);
+  const bewoelkung = klemm(
+    grund + (glatt(ortszeit.tage * 0.7, 1) - 0.5) * 1.3 + (glatt(ortszeit.tage * 8, 2) - 0.5) * 0.35,
+    0,
+    1,
+  );
   const temperatur =
     10.2 -
-    8.6 * Math.cos(u.jahr - 0.3) +
-    (glatt(u.tage * 0.35, 3) - 0.5) * 11 +
-    (1.2 + 3.2 * (1 - bewoelkung)) * Math.cos((2 * Math.PI * (u.h - 15)) / 24);
+    8.6 * Math.cos(ortszeit.jahr - 0.3) +
+    (glatt(ortszeit.tage * 0.35, 3) - 0.5) * 11 +
+    (1.2 + 3.2 * (1 - bewoelkung)) * Math.cos((2 * Math.PI * (ortszeit.h - 15)) / 24);
 
-  const wind = 1.5 + 9 * glatt(u.tage * 1.1, 4) ** 1.5;
-  const regen = bewoelkung > 0.78 ? Math.max(0, glatt(u.tage * 6, 5) - 0.45) * 3 : 0;
+  const wind = 1.5 + 9 * glatt(ortszeit.tage * 1.1, 4) ** 1.5;
+  const regen = bewoelkung > 0.78 ? Math.max(0, glatt(ortszeit.tage * 6, 5) - 0.45) * 3 : 0;
   return {
     bewoelkung,
     temperatur,
     wind,
     regen,
-    feuchte: klemm(88 - (temperatur - 5) * 0.9 - 25 * (1 - bewoelkung) * (u.h > 9 && u.h < 19 ? 1 : 0.2), 35, 99),
+    feuchte: klemm(
+      88 - (temperatur - 5) * 0.9 - 25 * (1 - bewoelkung) * (ortszeit.h > 9 && ortszeit.h < 19 ? 1 : 0.2),
+      35,
+      99,
+    ),
   };
 }
 
 // Einstrahlung in W/m² auf eine Fläche. azimut: 0 = Süden, 90 = Westen, neigung: 0 = flach.
-export function strahlung(t: number, azimut = 0, neigung = 0, w = wetter(t)): number {
-  const u = uhr(t);
-  const utc = new Date(t);
+export function strahlung(zeit: number, azimut = 0, neigung = 0, himmel = wetter(zeit)): number {
+  const ortszeit = uhr(zeit);
+  const utc = new Date(zeit);
   const rad = Math.PI / 180;
-  const dekl = -23.44 * rad * Math.cos(u.jahr + 0.17);
+  const dekl = -23.44 * rad * Math.cos(ortszeit.jahr + 0.17);
   const stunde =
     (((utc.getUTCHours() + utc.getUTCMinutes() / 60 + utc.getUTCSeconds() / 3600 + ORT.lon / 15) % 24) - 12) * 15 * rad;
-  const br = ORT.lat * rad;
-  const sinH = Math.sin(br) * Math.sin(dekl) + Math.cos(br) * Math.cos(dekl) * Math.cos(stunde);
+  const breite = ORT.lat * rad;
+  const sinH = Math.sin(breite) * Math.sin(dekl) + Math.cos(breite) * Math.cos(dekl) * Math.cos(stunde);
   if (sinH <= 0.01) return 0;
   const ost = -Math.cos(dekl) * Math.sin(stunde);
-  const sued = Math.sin(br) * Math.cos(dekl) * Math.cos(stunde) - Math.cos(br) * Math.sin(dekl);
-  const a = azimut * rad;
-  const n = neigung * rad;
-  const auftreffen = Math.max(0, sinH * Math.cos(n) + Math.sin(n) * (sued * Math.cos(a) - ost * Math.sin(a)));
-  const direkt = 1060 * Math.exp(-0.14 / sinH) * (1 - w.bewoelkung ** 1.6 * 0.97);
-  const diffus = (75 + 150 * w.bewoelkung * (1 - 0.35 * w.bewoelkung)) * sinH ** 0.7;
-  return direkt * auftreffen + (diffus * (1 + Math.cos(n))) / 2;
+  const sued = Math.sin(breite) * Math.cos(dekl) * Math.cos(stunde) - Math.cos(breite) * Math.sin(dekl);
+  const azimutBogen = azimut * rad;
+  const neigungBogen = neigung * rad;
+  const auftreffen = Math.max(
+    0,
+    sinH * Math.cos(neigungBogen) +
+      Math.sin(neigungBogen) * (sued * Math.cos(azimutBogen) - ost * Math.sin(azimutBogen)),
+  );
+  const direkt = 1060 * Math.exp(-0.14 / sinH) * (1 - himmel.bewoelkung ** 1.6 * 0.97);
+  const diffus = (75 + 150 * himmel.bewoelkung * (1 - 0.35 * himmel.bewoelkung)) * sinH ** 0.7;
+  return direkt * auftreffen + (diffus * (1 + Math.cos(neigungBogen))) / 2;
 }
 
 export const DACH = [
@@ -116,20 +128,20 @@ const pvW = (t: number, i: number, w = wetter(t)) => {
 };
 
 // --- Strommarkt ---
-export function boersenpreis(t: number): number {
+export function boersenpreis(zeit: number): number {
   // ct/kWh
-  const u = uhr(t);
-  const w = wetter(t);
-  const werk = u.wt === 0 || u.wt === 6 ? 0.75 : 1;
-  const spitze = (m: number, b: number) => Math.exp(-(((u.h - m) / b) ** 2));
+  const ortszeit = uhr(zeit);
+  const himmel = wetter(zeit);
+  const werk = ortszeit.wt === 0 || ortszeit.wt === 6 ? 0.75 : 1;
+  const spitze = (m: number, b: number) => Math.exp(-(((ortszeit.h - m) / b) ** 2));
   return (
     9 +
-    1.6 * Math.cos(u.jahr) +
+    1.6 * Math.cos(ortszeit.jahr) +
     werk * (4.2 * spitze(7.7, 1.6) + 6.5 * spitze(18.8, 1.9)) -
     1.6 * spitze(3, 2.5) -
-    10 * (strahlung(t, 0, 0, w) / 850) -
-    0.55 * (w.wind - 3.5) +
-    (glatt(u.tage * 0.8, 6) - 0.5) * 3
+    10 * (strahlung(zeit, 0, 0, himmel) / 850) -
+    0.55 * (himmel.wind - 3.5) +
+    (glatt(ortszeit.tage * 0.8, 6) - 0.5) * 3
   );
 }
 
@@ -153,38 +165,38 @@ export const STECKDOSEN = [
 
 const daheim = (wt: number) => wt === 3 || wt === 5; // Homeoffice
 
-function steckdoseW(u: Uhr, i: number): number {
-  const frei = u.wt === 0 || u.wt === 6;
-  const seit = (start: number) => (u.h - start) * 60;
+function steckdoseW(uhr: Uhr, i: number): number {
+  const frei = uhr.wt === 0 || uhr.wt === 6;
+  const seit = (start: number) => (uhr.h - start) * 60;
   if (i === 0) {
-    if (wurf(u.nr, 10) < 0.45) return 1;
-    const m = seit(frei ? 10.3 + 2 * wurf(u.nr, 11) : 17.6 + wurf(u.nr, 11));
+    if (wurf(uhr.nr, 10) < 0.45) return 1;
+    const m = seit(frei ? 10.3 + 2 * wurf(uhr.nr, 11) : 17.6 + wurf(uhr.nr, 11));
     return m < 0 || m > 112 ? 1 : m > 6 && m < 36 ? 1950 : m > 100 ? 420 : 170;
   }
 
   if (i === 1) {
-    if (wurf(u.nr, 12) < 0.2) return 1;
-    const m = seit(19.8 + 0.8 * wurf(u.nr, 13));
+    if (wurf(uhr.nr, 12) < 0.2) return 1;
+    const m = seit(19.8 + 0.8 * wurf(uhr.nr, 13));
     return m < 0 || m > 118 ? 1 : (m > 8 && m < 27) || (m > 72 && m < 88) ? 1850 : 55;
   }
 
-  if (i === 2) return (u.tage * 24 * 60) % 52 < 19 ? 82 : 3;
-  if (i === 3) return daheim(u.wt) && u.h > 7.9 && u.h < 16.8 ? 115 + 60 * glatt(u.tage * 90, 14) : 6;
-  return 14 + (u.h > 18.4 && u.h < 22.7 + 0.6 * wurf(u.nr, 15) ? 105 + 25 * glatt(u.tage * 60, 16) : 0);
+  if (i === 2) return (uhr.tage * 24 * 60) % 52 < 19 ? 82 : 3;
+  if (i === 3) return daheim(uhr.wt) && uhr.h > 7.9 && uhr.h < 16.8 ? 115 + 60 * glatt(uhr.tage * 90, 14) : 6;
+  return 14 + (uhr.h > 18.4 && uhr.h < 22.7 + 0.6 * wurf(uhr.nr, 15) ? 105 + 25 * glatt(uhr.tage * 60, 16) : 0);
 }
 
-function sonstigesW(u: Uhr): number {
-  const frei = u.wt === 0 || u.wt === 6;
-  const um = (start: number, min: number) => u.h >= start && u.h < start + min / 60;
-  const frueh = (frei ? 8.4 : 6.5) + 0.4 * wurf(u.nr, 17);
-  const kochen = (frei ? 12.2 : 18.1) + 0.5 * wurf(u.nr, 18);
+function sonstigesW(uhr: Uhr): number {
+  const frei = uhr.wt === 0 || uhr.wt === 6;
+  const zwischen = (start: number, min: number) => uhr.h >= start && uhr.h < start + min / 60;
+  const frueh = (frei ? 8.4 : 6.5) + 0.4 * wurf(uhr.nr, 17);
+  const kochen = (frei ? 12.2 : 18.1) + 0.5 * wurf(uhr.nr, 18);
   return (
     135 +
-    45 * glatt(u.tage * 70, 19) +
-    (um(frueh, 9) ? 1500 : 0) +
-    (um(kochen, 28) ? 2100 : 0) +
-    (u.h > frueh && u.h < frueh + 1.2 ? 110 : 0) +
-    (u.h > 17 && u.h < 22.8 ? 90 + 60 * Math.cos(u.jahr) : 0)
+    45 * glatt(uhr.tage * 70, 19) +
+    (zwischen(frueh, 9) ? 1500 : 0) +
+    (zwischen(kochen, 28) ? 2100 : 0) +
+    (uhr.h > frueh && uhr.h < frueh + 1.2 ? 110 : 0) +
+    (uhr.h > 17 && uhr.h < 22.8 ? 90 + 60 * Math.cos(uhr.jahr) : 0)
   );
 }
 
@@ -264,63 +276,71 @@ export class Haus {
   }
   private schritt(ms: number): void {
     const mitte = this.t + ms / 2;
-    const u = uhr(mitte);
-    const h = ms / STD;
-    const w = wetter(mitte);
-    const z = this.z;
-    const l = this.w;
-    l.pv = [pvW(mitte, 0, w), pvW(mitte, 1, w)];
-    const pv = l.pv[0] + l.pv[1];
-    l.dosen = STECKDOSEN.map((_, i) => (this.aus.has(i) ? 0 : steckdoseW(u, i)));
-    l.sonstiges = sonstigesW(u);
+    const ortszeit = uhr(mitte);
+    const stunden = ms / STD;
+    const himmel = wetter(mitte);
+    const staende = this.z;
+    const leistungen = this.w;
+    leistungen.pv = [pvW(mitte, 0, himmel), pvW(mitte, 1, himmel)];
+    const pv = leistungen.pv[0] + leistungen.pv[1];
+    leistungen.dosen = STECKDOSEN.map((_, i) => (this.aus.has(i) ? 0 : steckdoseW(ortszeit, i)));
+    leistungen.sonstiges = sonstigesW(ortszeit);
     // Wasser und Warmwasser
-    const liter = wasserLProMin(u) * (ms / 60_000);
-    z.wasser += liter / 1000;
-    this.warm = Math.max(18, this.warm - liter * 0.42 * 0.135 - 0.11 * h);
-    this.waermepumpe(u, w.temperatur, h, ms);
-    const grund = l.dosen.reduce((a, b) => a + b, 0) + l.sonstiges + l.wp;
-    this.auto(u, pv - grund, h);
+    const liter = wasserLProMin(ortszeit) * (ms / 60_000);
+    staende.wasser += liter / 1000;
+    this.warm = Math.max(18, this.warm - liter * 0.42 * 0.135 - 0.11 * stunden);
+    this.waermepumpe(ortszeit, himmel.temperatur, stunden, ms);
+    const grund = leistungen.dosen.reduce((a, b) => a + b, 0) + leistungen.sonstiges + leistungen.wp;
+    this.auto(ortszeit, pv - grund, stunden);
     // Speicher: Überschuss laden, Bedarf decken. Nachts lädt er das Auto nicht auf.
-    const last = grund + l.auto;
+    const last = grund + leistungen.auto;
     const rest = pv - last;
     if (rest > 40 && this.soc < 0.995) {
-      l.akku = Math.min(rest, 4600, ((1 - this.soc) * AKKU * 1000) / (0.95 * h));
+      leistungen.akku = Math.min(rest, 4600, ((1 - this.soc) * AKKU * 1000) / (0.95 * stunden));
     } else if (rest < -20 && this.soc > 0.08) {
-      l.akku = -Math.min(Math.max(0, grund + (pv > 300 ? l.auto : 0) - pv), 4600, ((this.soc - 0.08) * AKKU * 950) / h);
+      leistungen.akku = -Math.min(
+        Math.max(0, grund + (pv > 300 ? leistungen.auto : 0) - pv),
+        4600,
+        ((this.soc - 0.08) * AKKU * 950) / stunden,
+      );
     } else {
-      l.akku = 0;
+      leistungen.akku = 0;
     }
 
-    this.soc = klemm(this.soc + ((l.akku > 0 ? l.akku * 0.95 : l.akku / 0.95) * h) / 1000 / AKKU, 0, 1);
-    l.netz = last + l.akku - pv;
-    if (l.netz > 0) {
-      z.bezug += (l.netz * h) / 1000;
+    this.soc = klemm(
+      this.soc + ((leistungen.akku > 0 ? leistungen.akku * 0.95 : leistungen.akku / 0.95) * stunden) / 1000 / AKKU,
+      0,
+      1,
+    );
+    leistungen.netz = last + leistungen.akku - pv;
+    if (leistungen.netz > 0) {
+      staende.bezug += (leistungen.netz * stunden) / 1000;
     } else {
-      z.einspeisung += (-l.netz * h) / 1000;
+      staende.einspeisung += (-leistungen.netz * stunden) / 1000;
     }
 
-    l.pv.forEach((p, i) => {
-      z.pv[i] += (p * h) / 1000;
+    leistungen.pv.forEach((p, i) => {
+      staende.pv[i] += (p * stunden) / 1000;
     });
-    l.dosen.forEach((p, i) => {
-      z.dosen[i] += (p * h) / 1000;
+    leistungen.dosen.forEach((p, i) => {
+      staende.dosen[i] += (p * stunden) / 1000;
     });
-    z.akku += (Math.abs(l.akku) * h) / 1000;
-    if (l.akku < 0) z.akkuEnt += (-l.akku * h) / 1000;
-    z.wp += (l.wp * h) / 1000;
-    z.auto += (l.auto * h) / 1000;
-    z.haus += (last * h) / 1000;
+    staende.akku += (Math.abs(leistungen.akku) * stunden) / 1000;
+    if (leistungen.akku < 0) staende.akkuEnt += (-leistungen.akku * stunden) / 1000;
+    staende.wp += (leistungen.wp * stunden) / 1000;
+    staende.auto += (leistungen.auto * stunden) / 1000;
+    staende.haus += (last * stunden) / 1000;
     this.t += ms;
   }
-  private waermepumpe(u: Uhr, temp: number, h: number, ms: number): void {
+  private waermepumpe(uhr: Uhr, temp: number, stunden: number, ms: number): void {
     this.temp = temp;
     const last =
       this.wpWerte.Heatpump_State === 0
         ? -1
-        : 0.15 * (15.5 - (temp * 0.5 + 0.5 * (10.2 - 8.6 * Math.cos(u.jahr - 0.3))));
+        : 0.15 * (15.5 - (temp * 0.5 + 0.5 * (10.2 - 8.6 * Math.cos(uhr.jahr - 0.3))));
     const ziel = this.wpWerte.DHW_Target_Temp ?? 50;
     if (last > 0.25) {
-      this.bedarf = Math.min(12, this.bedarf + last * h);
+      this.bedarf = Math.min(12, this.bedarf + last * stunden);
     } else if (last <= 0) {
       this.bedarf = 0;
     }
@@ -330,7 +350,7 @@ export class Haus {
       this.wpArt = 0;
     } else if (this.wpArt === 2) {
       if (this.warm >= ziel) this.wpArt = 0;
-    } else if (this.warm < ziel - 13 || (this.warm < ziel - 4 && u.h > 12.4 && u.h < 15)) {
+    } else if (this.warm < ziel - 13 || (this.warm < ziel - 4 && uhr.h > 12.4 && uhr.h < 15)) {
       this.wpArt = 2;
     } else if (this.wpArt === 1) {
       if (this.bedarf <= 0) this.wpArt = 0;
@@ -359,17 +379,17 @@ export class Haus {
     const cop = this.wpArt === 2 ? klemm(2.5 + 0.045 * temp, 1.9, 3.7) : klemm(3.7 + 0.09 * temp, 2.3, 5.6);
     this.w.wp = this.wpArt ? (taut ? 900 : (this.wpTh * 1000) / cop) : 12;
     if (this.wpArt === 2) {
-      this.warm += (this.wpTh * h) / 0.2326;
+      this.warm += (this.wpTh * stunden) / 0.2326;
     } else if (this.wpArt === 1) {
-      this.bedarf -= this.wpTh * h;
+      this.bedarf -= this.wpTh * stunden;
     }
 
-    if (this.wpArt) this.stunden += h;
+    if (this.wpArt) this.stunden += stunden;
   }
-  private auto(u: Uhr, ueberschuss: number, h: number): void {
-    const hier = autoDa(u);
+  private auto(uhr: Uhr, ueberschuss: number, stunden: number): void {
+    const hier = autoDa(uhr);
     if (hier && !this.autoHier) {
-      this.autoSoc = Math.max(0.12, this.autoSoc - (u.wt === 0 || u.wt === 6 ? 0.08 : 0.14));
+      this.autoSoc = Math.max(0.12, this.autoSoc - (uhr.wt === 0 || uhr.wt === 6 ? 0.08 : 0.14));
       this.sitzung = 0;
       this.autoSeit = 0;
     }
@@ -377,39 +397,39 @@ export class Haus {
     this.autoHier = hier;
     const voll = this.autoSoc * 100 >= this.limit;
     const max = this.phasen === 1 ? 3680 : 11_000;
-    let p = 0;
+    let leistung = 0;
     if (hier && !voll && this.modus !== "off") {
       if (this.modus === "now") {
-        p = max;
-      } else if (this.autoSoc < 0.55 && u.h >= 1 && u.h < 5) {
-        p = max;
+        leistung = max;
+      } else if (this.autoSoc < 0.55 && uhr.h >= 1 && uhr.h < 5) {
+        leistung = max;
       } else if (ueberschuss > (this.laedt ? 1100 : 1700)) {
-        p = Math.min(max, Math.max(1400, ueberschuss));
+        leistung = Math.min(max, Math.max(1400, ueberschuss));
       }
 
-      if (this.dauer !== "off") p = Math.max(p, 1400);
+      if (this.dauer !== "off") leistung = Math.max(leistung, 1400);
     }
 
-    this.w.auto = p;
-    const kwh = (p * h) / 1000;
+    this.w.auto = leistung;
+    const kwh = (leistung * stunden) / 1000;
     this.autoSoc = Math.min(1, this.autoSoc + (kwh * 0.92) / AUTO);
-    if (p > 0) {
+    if (leistung > 0) {
       const jetzt = mitVersatz(this.t);
       this.sitzung += kwh;
-      this.autoSeit += h * 3600;
+      this.autoSeit += stunden * 3600;
       if (!this.offen || Date.parse(jetzt) - Date.parse(this.offen.finished) > 3 * STD) {
         this.offen = { created: jetzt, finished: jetzt, kwh: 0, sonne: 0, sek: 0 };
         this.ladungen.push(this.offen);
         if (this.ladungen.length > 600) this.ladungen.shift();
       }
 
-      this.offen.finished = mitVersatz(this.t + h * STD);
+      this.offen.finished = mitVersatz(this.t + stunden * STD);
       this.offen.kwh += kwh;
-      this.offen.sonne += kwh * klemm(ueberschuss / p, 0, 1);
-      this.offen.sek += h * 3600;
+      this.offen.sonne += kwh * klemm(ueberschuss / leistung, 0, 1);
+      this.offen.sek += stunden * 3600;
     }
 
-    this.laedt = p > 0;
+    this.laedt = leistung > 0;
   }
 
   // --- Antworten der Geräte, in der Form echter Geräte ---
@@ -432,14 +452,14 @@ export class Haus {
     );
   }
   speicher() {
-    const r = (x: number) => Math.round(x * 1000) / 1000;
+    const gerundet = (x: number) => Math.round(x * 1000) / 1000;
     return {
       power: Math.round(this.w.akku),
       soc: Math.round(this.soc * 100),
       voltage: Math.round((49.2 + 4.4 * this.soc) * 10) / 10,
       temperature: Math.round((21 + Math.abs(this.w.akku) / 700) * 10) / 10,
-      energy_total: r(this.z.akku),
-      energy_discharged: r(this.z.akkuEnt),
+      energy_total: gerundet(this.z.akku),
+      energy_discharged: gerundet(this.z.akkuEnt),
     };
   }
   steckdosen() {
@@ -473,7 +493,7 @@ export class Haus {
   }
   wp(): Record<string, number> {
     const an = this.wpArt > 0;
-    const th = this.wpTh * 1000;
+    const waermeleistung = this.wpTh * 1000;
     const fluss = an ? (this.wpArt === 2 ? 15.2 : 17.4) : 0;
     const vor =
       this.wpArt === 2
@@ -482,15 +502,15 @@ export class Haus {
           ? klemm(35.5 - 0.42 * this.temp, 26, 42)
           : 24 + 0.1 * this.warm;
 
-    const r = (x: number) => Math.round(x * 10) / 10;
+    const gerundet = (x: number) => Math.round(x * 10) / 10;
     return {
       Heatpump_State: 1,
       Pump_Flow: fluss,
       Force_DHW_State: 0,
       Operating_Mode_State: 4,
       ThreeWay_Valve_State: this.wpArt === 2 ? 1 : 0,
-      Main_Outlet_Temp: r(vor),
-      Main_Inlet_Temp: r(an ? vor - th / (fluss * 69.7) : vor - 0.4),
+      Main_Outlet_Temp: gerundet(vor),
+      Main_Inlet_Temp: gerundet(an ? vor - waermeleistung / (fluss * 69.7) : vor - 0.4),
       Main_Target_Temp: Math.round(klemm(35.5 - 0.42 * this.temp, 26, 42)),
       Compressor_Freq: an ? Math.round(18 + this.wpTh * 9) : 0,
       DHW_Target_Temp: 50,
@@ -516,8 +536,8 @@ export class Haus {
       Quiet_Mode_Level: 0,
       Powerful_Mode_Time: 0,
       Main_Schedule_State: 0,
-      Heat_Power_Production: this.wpArt === 1 ? Math.round(th / 200) * 200 : 0,
-      DHW_Power_Production: this.wpArt === 2 ? Math.round(th / 200) * 200 : 0,
+      Heat_Power_Production: this.wpArt === 1 ? Math.round(waermeleistung / 200) * 200 : 0,
+      DHW_Power_Production: this.wpArt === 2 ? Math.round(waermeleistung / 200) * 200 : 0,
       Defrosting_State: this.abtauen > 0 && this.wpArt ? 1 : 0,
       Discharge_Temp: an ? Math.round(48 + this.wpTh * 5) : 22,
       High_Pressure: an ? 21.4 : 9.8,
@@ -605,10 +625,10 @@ export class Haus {
       SetRoomHeaterState: "Room_Heater_State",
     };
 
-    const n = Number(wert);
-    if (!name[set] || !Number.isFinite(n)) return;
-    this.wpWerte[name[set]] = set === "SetOperationMode" ? ([0, 1, 2, 3, 4, 5, 6][n] ?? 4) : n;
-    if (set === "SetForceDHW" && n === 1) this.wpArt = 2;
+    const zahl = Number(wert);
+    if (!name[set] || !Number.isFinite(zahl)) return;
+    this.wpWerte[name[set]] = set === "SetOperationMode" ? ([0, 1, 2, 3, 4, 5, 6][zahl] ?? 4) : zahl;
+    if (set === "SetForceDHW" && zahl === 1) this.wpArt = 2;
   }
 }
 
@@ -625,52 +645,52 @@ export function vorhersagefehler(t: number): number {
 
 // Antworten, die sonst Dienste im Internet geben, etwa der Wetterdienst.
 export function dienst(url: string, jetzt = Date.now()): unknown {
-  const u = new URL(url);
-  const p = u.searchParams;
-  if (u.hostname === "api.brightsky.dev") {
-    const a = new Date(`${p.get("date")}T00:00:00Z`).getTime();
-    const b = new Date(`${p.get("last_date")}T00:00:00Z`).getTime();
-    const l = [];
-    for (let t = a; t <= b; t += STD) {
-      const m = t - STD / 2;
-      const w = wetter(m);
-      const s = strahlung(m, 0, 0, w);
-      const hell = s > 0;
-      const sonne = hell ? Math.round(60 * klemm(1.1 - w.bewoelkung * 1.2, 0, 1)) : 0;
+  const adresse = new URL(url);
+  const suchangaben = adresse.searchParams;
+  if (adresse.hostname === "api.brightsky.dev") {
+    const anfang = new Date(`${suchangaben.get("date")}T00:00:00Z`).getTime();
+    const ende = new Date(`${suchangaben.get("last_date")}T00:00:00Z`).getTime();
+    const stundenwerte = [];
+    for (let zeit = anfang; zeit <= ende; zeit += STD) {
+      const mitte = zeit - STD / 2;
+      const himmel = wetter(mitte);
+      const globalstrahlung = strahlung(mitte, 0, 0, himmel);
+      const hell = globalstrahlung > 0;
+      const sonne = hell ? Math.round(60 * klemm(1.1 - himmel.bewoelkung * 1.2, 0, 1)) : 0;
       const icon =
-        w.regen > 0.05
-          ? w.temperatur < 0.5
+        himmel.regen > 0.05
+          ? himmel.temperatur < 0.5
             ? "snow"
             : "rain"
-          : w.bewoelkung > 0.8
+          : himmel.bewoelkung > 0.8
             ? "cloudy"
-            : `${w.bewoelkung > 0.3 ? "partly-cloudy" : "clear"}-${hell ? "day" : "night"}`;
+            : `${himmel.bewoelkung > 0.3 ? "partly-cloudy" : "clear"}-${hell ? "day" : "night"}`;
 
-      l.push({
-        timestamp: new Date(t).toISOString().replace(".000Z", "+00:00"),
-        temperature: Math.round(w.temperatur * 10) / 10,
-        cloud_cover: Math.round(w.bewoelkung * 100),
-        relative_humidity: Math.round(w.feuchte),
-        solar: Math.round(s) / 1000,
-        precipitation: Math.round(w.regen * 10) / 10,
-        precipitation_probability: Math.round(klemm(w.regen * 90 + (w.bewoelkung > 0.8 ? 15 : 0), 0, 95)),
+      stundenwerte.push({
+        timestamp: new Date(zeit).toISOString().replace(".000Z", "+00:00"),
+        temperature: Math.round(himmel.temperatur * 10) / 10,
+        cloud_cover: Math.round(himmel.bewoelkung * 100),
+        relative_humidity: Math.round(himmel.feuchte),
+        solar: Math.round(globalstrahlung) / 1000,
+        precipitation: Math.round(himmel.regen * 10) / 10,
+        precipitation_probability: Math.round(klemm(himmel.regen * 90 + (himmel.bewoelkung > 0.8 ? 15 : 0), 0, 95)),
         sunshine: sonne,
-        condition: w.regen > 0.05 ? (w.temperatur < 0.5 ? "snow" : "rain") : "dry",
+        condition: himmel.regen > 0.05 ? (himmel.temperatur < 0.5 ? "snow" : "rain") : "dry",
         icon,
-        wind_speed: Math.round(w.wind * 36) / 10,
+        wind_speed: Math.round(himmel.wind * 36) / 10,
       });
     }
 
-    return { weather: l, sources: [{ station_name: "erfundenes Wetter" }] };
+    return { weather: stundenwerte, sources: [{ station_name: "erfundenes Wetter" }] };
   }
 
-  if (u.hostname === "api.forecast.solar") {
-    const [neigung, azimut, kwp] = u.pathname.split("/").slice(-3).map(Number);
+  if (adresse.hostname === "api.forecast.solar") {
+    const [neigung, azimut, kwp] = adresse.pathname.split("/").slice(-3).map(Number);
     const watts: Record<string, number> = {};
     const tage: Record<string, number> = {};
-    const d = new Date(jetzt);
-    d.setHours(0, 0, 0, 0);
-    for (let t = d.getTime(), e = new Date(d).setDate(d.getDate() + 3); t < e; t += 900_000) {
+    const zeitpunkt = new Date(jetzt);
+    zeitpunkt.setHours(0, 0, 0, 0);
+    for (let t = zeitpunkt.getTime(), e = new Date(zeitpunkt).setDate(zeitpunkt.getDate() + 3); t < e; t += 900_000) {
       const s = strahlung(t, azimut, neigung) * kwp * 0.79 * vorhersagefehler(t);
       const tag = datum(new Date(t));
       watts[new Date(t).toISOString().replace(".000Z", "+00:00")] = Math.round(s);
@@ -680,8 +700,8 @@ export function dienst(url: string, jetzt = Date.now()): unknown {
     return { result: { watts, watt_hours_day: tage } };
   }
 
-  if (u.hostname === "api.energy-charts.info") {
-    const tag = p.get("start") ?? "";
+  if (adresse.hostname === "api.energy-charts.info") {
+    const tag = suchangaben.get("start") ?? "";
     return tag > datum(new Date(jetzt)) && new Date(jetzt).getHours() < 13
       ? { price: [] }
       : { price: boersentag(tag).map((x) => x * 10) };

@@ -58,22 +58,22 @@ export function periodeBis(perioden: Periode<unknown>[], index: number): string 
 }
 
 // --- Werte aus den (bisherigen) Settings extrahieren (für Migration/Fallback) ---
-export function stromtarifFromSettings(s: Settings): StromtarifWerte {
+export function stromtarifFromSettings(einstellungen: Settings): StromtarifWerte {
   return {
-    strompreis: s.strompreis,
-    tarifMode: s.tarifMode,
-    anbieterName: s.anbieterName,
-    grundgebuehrMonat: s.grundgebuehrMonat,
-    messstelleEuroJahr: s.messstelleEuroJahr,
-    sofortbonus: s.sofortbonus,
-    neukundenbonus: s.neukundenbonus,
-    beschaffung: s.beschaffung,
-    stromsteuer: s.stromsteuer,
-    konzessionsabgabe: s.konzessionsabgabe,
-    aufschlagNetznutzung: s.aufschlagNetznutzung,
-    offshoreUmlage: s.offshoreUmlage,
-    kwkgUmlage: s.kwkgUmlage,
-    umsatzsteuer: s.umsatzsteuer,
+    strompreis: einstellungen.strompreis,
+    tarifMode: einstellungen.tarifMode,
+    anbieterName: einstellungen.anbieterName,
+    grundgebuehrMonat: einstellungen.grundgebuehrMonat,
+    messstelleEuroJahr: einstellungen.messstelleEuroJahr,
+    sofortbonus: einstellungen.sofortbonus,
+    neukundenbonus: einstellungen.neukundenbonus,
+    beschaffung: einstellungen.beschaffung,
+    stromsteuer: einstellungen.stromsteuer,
+    konzessionsabgabe: einstellungen.konzessionsabgabe,
+    aufschlagNetznutzung: einstellungen.aufschlagNetznutzung,
+    offshoreUmlage: einstellungen.offshoreUmlage,
+    kwkgUmlage: einstellungen.kwkgUmlage,
+    umsatzsteuer: einstellungen.umsatzsteuer,
   };
 }
 
@@ -108,15 +108,15 @@ export function wasserFromSettings(s: Settings): WasserWerte {
 export function composeSettings(
   base: Settings,
   strom: StromtarifWerte | null,
-  m1: Modul1Werte | null,
-  m3: Modul3Werte | null,
+  modul1Werte: Modul1Werte | null,
+  modul3Werte: Modul3Werte | null,
   wasser: WasserWerte | null,
 ): Settings {
   return {
     ...base,
     ...(strom ?? {}),
-    ...(m1 ?? {}),
-    ...(m3 ?? {}),
+    ...(modul1Werte ?? {}),
+    ...(modul3Werte ?? {}),
     ...(wasser ?? {}),
   };
 }

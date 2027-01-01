@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Karte, Zahlwahl } from "./ui/Bausteine";
 import { useMasse } from "./ui/Diagramm";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { sende, type Kurve, type Melden } from "./wpSteuerung";
 
 // HeishaMon-Zuordnung: kalter Punkt = outside.low / target.high (hoher Vorlauf),
@@ -18,11 +18,11 @@ interface Punkte {
   tWarm: number;
 }
 
-const X0 = -20;
+const X_ANFANG = -20;
 
-const X1 = 20;
+const X_ENDE = 20;
 
-const Y0 = 20;
+const Y_ANFANG = 20;
 
 const YMAX = 60;
 
@@ -31,7 +31,7 @@ const ROT = "#d9534f";
 const BLAU = "#1f77b4";
 
 export function HeizkurvenEditor({
-  kurve: k,
+  kurve: kurve,
   frei,
   melde,
   neuLaden,
@@ -46,33 +46,37 @@ export function HeizkurvenEditor({
   const skala = useRef(YMAX); // obere Grenze der Achse beim Anfassen
   const [busy, setBusy] = useState(false);
   const [gesendet, setGesendet] = useState(""); // zuletzt gesendete Punkte, bis sie bestätigt sind
-  const { ref, b, h, fs } = useMasse(1.05);
+  const { ref, b: breite, h: hoehe, fs } = useMasse(1.05);
   const ist: Punkte | null =
-    k && k.outsideLow != null && k.targetHigh != null && k.outsideHigh != null && k.targetLow != null
-      ? { oKalt: k.outsideLow, tKalt: k.targetHigh, oWarm: k.outsideHigh, tWarm: k.targetLow }
+    kurve &&
+    kurve.outsideLow != null &&
+    kurve.targetHigh != null &&
+    kurve.outsideHigh != null &&
+    kurve.targetLow != null
+      ? { oKalt: kurve.outsideLow, tKalt: kurve.targetHigh, oWarm: kurve.outsideHigh, tWarm: kurve.targetLow }
       : null;
-  const p = neu ?? ist;
+  const punkte = neu ?? ist;
   // Am Handy würde der Browser die Bewegung sonst als Scrollen übernehmen und das
   // Ziehen abbrechen. Nur in der Nähe eines Punkts, daneben scrollt die Seite.
   const [svg, setSvg] = useState<SVGSVGElement | null>(null);
   const nahe = useRef<(x: number, y: number) => "kalt" | "warm" | null>(() => null);
   useEffect(() => {
     if (!svg) return;
-    const f = (e: TouchEvent) => {
+    const ziehe = (e: TouchEvent) => {
       const r = svg.getBoundingClientRect();
       const t = e.touches[0];
       if (t && nahe.current(t.clientX - r.left, t.clientY - r.top)) e.preventDefault();
     };
 
-    svg.addEventListener("touchstart", f, { passive: false });
-    return () => svg.removeEventListener("touchstart", f);
+    svg.addEventListener("touchstart", ziehe, { passive: false });
+    return () => svg.removeEventListener("touchstart", ziehe);
   }, [svg]);
 
   // Meldet die Wärmepumpe die gesendeten Werte zurück, ist nichts mehr offen.
   useEffect(() => {
     if (neu && ist && !zieht && (Object.keys(neu) as Array<keyof Punkte>).every((f) => neu[f] === ist[f])) setNeu(null);
   });
-  if (!p) {
+  if (!punkte) {
     return (
       <Karte titel="Heizkurve">
         <div className="ui-leer">Die Heizkurve wurde noch nicht von der Wärmepumpe gelesen.</div>
@@ -80,25 +84,25 @@ export function HeizkurvenEditor({
     );
   }
 
-  const pL = 34;
-  const pR = 12;
-  const pT = 10;
-  const pB = fs * 2 + 14;
-  const w = Math.max(10, b - pL - pR);
-  const ph = h - pT - pB;
+  const randLinks = 34;
+  const randRechts = 12;
+  const randOben = 10;
+  const randUnten = fs * 2 + 14;
+  const innenbreite = Math.max(10, breite - randLinks - randRechts);
+  const innenhoehe = hoehe - randOben - randUnten;
   // Beim Ziehen bleibt die Achse so stehen, wie sie beim Anfassen war. Sonst liefe
   // der Punkt dem Finger davon oder spränge auf einen anderen Wert.
-  const passend = Math.min(YMAX, Math.max(40, Math.ceil((Math.max(p.tKalt, p.tWarm) + 3) / 10) * 10));
+  const passend = Math.min(YMAX, Math.max(40, Math.ceil((Math.max(punkte.tKalt, punkte.tWarm) + 3) / 10) * 10));
   const oben = zieht ? skala.current : passend;
-  const x = (t: number) => pL + ((t - X0) / (X1 - X0)) * w;
-  const y = (v: number) => pT + (1 - (v - Y0) / (oben - Y0)) * ph;
+  const xVon = (t: number) => randLinks + ((t - X_ANFANG) / (X_ENDE - X_ANFANG)) * innenbreite;
+  const yVon = (v: number) => randOben + (1 - (v - Y_ANFANG) / (oben - Y_ANFANG)) * innenhoehe;
   const klemme = (v: number, a: number, z: number) => Math.max(a, Math.min(z, Math.round(v)));
-  const setze = (q: Partial<Punkte>) => setNeu({ ...p, ...q });
+  const setze = (q: Partial<Punkte>) => setNeu({ ...punkte, ...q });
   const maus = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     return {
-      t: X0 + ((e.clientX - r.left - pL) / w) * (X1 - X0),
-      v: Y0 + (1 - (e.clientY - r.top - pT) / ph) * (oben - Y0),
+      t: X_ANFANG + ((e.clientX - r.left - randLinks) / innenbreite) * (X_ENDE - X_ANFANG),
+      v: Y_ANFANG + (1 - (e.clientY - r.top - randOben) / innenhoehe) * (oben - Y_ANFANG),
       px: e.clientX - r.left,
       py: e.clientY - r.top,
     };
@@ -106,9 +110,9 @@ export function HeizkurvenEditor({
 
   nahe.current = (mx, my) => {
     if (!frei) return null;
-    const d = (a: number, z: number) => Math.hypot(x(a) - mx, y(z) - my);
-    const dk = d(p.oKalt, p.tKalt);
-    const dw = d(p.oWarm, p.tWarm);
+    const d = (a: number, z: number) => Math.hypot(xVon(a) - mx, yVon(z) - my);
+    const dk = d(punkte.oKalt, punkte.tKalt);
+    const dw = d(punkte.oWarm, punkte.tWarm);
     return Math.min(dk, dw) > 28 ? null : dk <= dw ? "kalt" : "warm";
   };
 
@@ -119,34 +123,36 @@ export function HeizkurvenEditor({
     e.currentTarget.setPointerCapture(e.pointerId);
     skala.current = oben;
     setZieht(punkt);
-    setNeu({ ...p });
+    setNeu({ ...punkte });
   };
 
   const ziehe = (e: PointerEvent<SVGSVGElement>) => {
     if (!zieht) return;
     const m = maus(e);
-    const v = klemme(m.v, Y0, oben);
+    const v = klemme(m.v, Y_ANFANG, oben);
     if (zieht === "kalt") {
-      setze({ oKalt: klemme(m.t, X0, p.oWarm - 1), tKalt: v });
+      setze({ oKalt: klemme(m.t, X_ANFANG, punkte.oWarm - 1), tKalt: v });
     } else {
-      setze({ oWarm: klemme(m.t, p.oKalt + 1, X1), tWarm: v });
+      setze({ oWarm: klemme(m.t, punkte.oKalt + 1, X_ENDE), tWarm: v });
     }
   };
 
   const senden = async () => {
     setBusy(true);
     const curve = JSON.stringify({
-      zone1: { heat: { target: { high: p.tKalt, low: p.tWarm }, outside: { high: p.oWarm, low: p.oKalt } } },
+      zone1: {
+        heat: { target: { high: punkte.tKalt, low: punkte.tWarm }, outside: { high: punkte.oWarm, low: punkte.oKalt } },
+      },
     });
-    const r = await sende("api/heishamon/control", { befehle: [{ set: "SetCurves", value: curve }] });
+    const ergebnis = await sende("api/heishamon/control", { befehle: [{ set: "SetCurves", value: curve }] });
     melde(
-      r.ok
+      ergebnis.ok
         ? { ok: true, text: "Heizkurve gesendet. Die Wärmepumpe übernimmt sie mit kurzer Verzögerung." }
-        : { ok: false, text: `Heizkurve nicht gesendet: ${r.error}` },
+        : { ok: false, text: `Heizkurve nicht gesendet: ${ergebnis.error}` },
     );
 
-    if (r.ok) {
-      setGesendet(JSON.stringify(p));
+    if (ergebnis.ok) {
+      setGesendet(JSON.stringify(punkte));
       setTimeout(neuLaden, 4000);
       setTimeout(neuLaden, 10000);
     }
@@ -154,9 +160,9 @@ export function HeizkurvenEditor({
     setBusy(false);
   };
 
-  const T = "var(--c-neben)";
-  const R = "var(--c-raster)";
-  const yt = Array.from({ length: (oben - Y0) / 10 + 1 }, (_, i) => Y0 + i * 10);
+  const TEXTFARBE = "var(--c-neben)";
+  const RASTERFARBE = "var(--c-raster)";
+  const teilstriche = Array.from({ length: (oben - Y_ANFANG) / 10 + 1 }, (_, i) => Y_ANFANG + i * 10);
   return (
     <Karte
       titel="Heizkurve"
@@ -170,16 +176,16 @@ export function HeizkurvenEditor({
       }
     >
       <div className="ui-spalten">
-        <div ref={ref} className="ui-plot" style={{ height: h }}>
-          {b > 0 && (
+        <div ref={ref} className="ui-plot" style={{ height: hoehe }}>
+          {breite > 0 && (
             <svg
               ref={setSvg}
               className="ui-plot-svg"
-              width={b}
-              height={h}
-              viewBox={`0 0 ${b} ${h}`}
+              width={breite}
+              height={hoehe}
+              viewBox={`0 0 ${breite} ${hoehe}`}
               role="img"
-              aria-label={`Heizkurve: ${p.tKalt} Grad Vorlauf bei ${p.oKalt} Grad außen, ${p.tWarm} Grad bei ${p.oWarm} Grad`}
+              aria-label={`Heizkurve: ${punkte.tKalt} Grad Vorlauf bei ${punkte.oKalt} Grad außen, ${punkte.tWarm} Grad bei ${punkte.oWarm} Grad`}
               fontSize={fs}
               fontFamily="'Inter Variable', Helvetica, Arial, sans-serif"
               style={{ cursor: zieht ? "grabbing" : undefined }}
@@ -188,51 +194,51 @@ export function HeizkurvenEditor({
               onPointerUp={() => setZieht(null)}
               onPointerCancel={() => setZieht(null)}
             >
-              {yt.map((v) => (
+              {teilstriche.map((v) => (
                 <g key={v}>
-                  <line x1={pL} x2={b - pR} y1={y(v)} y2={y(v)} stroke={R} />
-                  <text x={pL - 6} y={y(v) + fs * 0.35} textAnchor="end" fill={T}>
+                  <line x1={randLinks} x2={breite - randRechts} y1={yVon(v)} y2={yVon(v)} stroke={RASTERFARBE} />
+                  <text x={randLinks - 6} y={yVon(v) + fs * 0.35} textAnchor="end" fill={TEXTFARBE}>
                     {v}
                   </text>
                 </g>
               ))}
               {[-20, -10, 0, 10, 20].map((t) => (
-                <text key={t} x={x(t)} y={h - pB + fs + 5} textAnchor="middle" fill={T}>
+                <text key={t} x={xVon(t)} y={hoehe - randUnten + fs + 5} textAnchor="middle" fill={TEXTFARBE}>
                   {t}
                 </text>
               ))}
-              <text x={pL + w / 2} y={h - 4} textAnchor="middle" fill={T}>
+              <text x={randLinks + innenbreite / 2} y={hoehe - 4} textAnchor="middle" fill={TEXTFARBE}>
                 Außentemperatur in °C
               </text>
-              {k?.aussenJetzt != null && k.aussenJetzt >= X0 && k.aussenJetzt <= X1 && (
+              {kurve?.aussenJetzt != null && kurve.aussenJetzt >= X_ANFANG && kurve.aussenJetzt <= X_ENDE && (
                 <>
                   <line
-                    x1={x(k.aussenJetzt)}
-                    x2={x(k.aussenJetzt)}
-                    y1={pT}
-                    y2={pT + ph}
+                    x1={xVon(kurve.aussenJetzt)}
+                    x2={xVon(kurve.aussenJetzt)}
+                    y1={randOben}
+                    y2={randOben + innenhoehe}
                     stroke={BLAU}
                     strokeDasharray="4 3"
                   />
-                  {k.vorlaufZiel != null && k.vorlaufZiel >= Y0 && k.vorlaufZiel <= oben && (
-                    <circle cx={x(k.aussenJetzt)} cy={y(k.vorlaufZiel)} r={4.5} fill={BLAU} />
+                  {kurve.vorlaufZiel != null && kurve.vorlaufZiel >= Y_ANFANG && kurve.vorlaufZiel <= oben && (
+                    <circle cx={xVon(kurve.aussenJetzt)} cy={yVon(kurve.vorlaufZiel)} r={4.5} fill={BLAU} />
                   )}
                 </>
               )}
               <polyline
-                points={`${pL},${y(p.tKalt)} ${x(p.oKalt)},${y(p.tKalt)} ${x(p.oWarm)},${y(p.tWarm)} ${b - pR},${y(p.tWarm)}`}
+                points={`${randLinks},${yVon(punkte.tKalt)} ${xVon(punkte.oKalt)},${yVon(punkte.tKalt)} ${xVon(punkte.oWarm)},${yVon(punkte.tWarm)} ${breite - randRechts},${yVon(punkte.tWarm)}`}
                 fill="none"
                 stroke={ROT}
                 strokeWidth={2.5}
               />
               {[
-                [p.oKalt, p.tKalt],
-                [p.oWarm, p.tWarm],
-              ].map(([t, v], i) => (
+                [punkte.oKalt, punkte.tKalt],
+                [punkte.oWarm, punkte.tWarm],
+              ].map(([aussen, vorlauf], i) => (
                 <circle
                   key={i}
-                  cx={x(t)}
-                  cy={y(v)}
+                  cx={xVon(aussen)}
+                  cy={yVon(vorlauf)}
                   r={9}
                   fill={frei ? ROT : "var(--c-karte)"}
                   stroke={frei ? "var(--c-karte)" : ROT}
@@ -251,18 +257,18 @@ export function HeizkurvenEditor({
             <Zahlwahl
               label="Außentemperatur"
               einheit="°C"
-              min={X0}
-              max={p.oWarm - 1}
-              wert={p.oKalt}
+              min={X_ANFANG}
+              max={punkte.oWarm - 1}
+              wert={punkte.oKalt}
               onChange={(v) => setze({ oKalt: v })}
               disabled={!frei}
             />
             <Zahlwahl
               label="Vorlauf"
               einheit="°C"
-              min={Y0}
+              min={Y_ANFANG}
               max={YMAX}
-              wert={p.tKalt}
+              wert={punkte.tKalt}
               onChange={(v) => setze({ tKalt: v })}
               disabled={!frei}
             />
@@ -272,18 +278,18 @@ export function HeizkurvenEditor({
             <Zahlwahl
               label="Außentemperatur"
               einheit="°C"
-              min={p.oKalt + 1}
-              max={X1}
-              wert={p.oWarm}
+              min={punkte.oKalt + 1}
+              max={X_ENDE}
+              wert={punkte.oWarm}
               onChange={(v) => setze({ oWarm: v })}
               disabled={!frei}
             />
             <Zahlwahl
               label="Vorlauf"
               einheit="°C"
-              min={Y0}
+              min={Y_ANFANG}
               max={YMAX}
-              wert={p.tWarm}
+              wert={punkte.tWarm}
               onChange={(v) => setze({ tWarm: v })}
               disabled={!frei}
             />
@@ -296,8 +302,8 @@ export function HeizkurvenEditor({
             {JSON.stringify(neu) === gesendet
               ? "Gesendet, die Wärmepumpe hat die Werte noch nicht bestätigt."
               : "Geändert, noch nicht gesendet."}{" "}
-            Bisher {nf(ist?.tKalt ?? 0, 0)} °C bei {nf(ist?.oKalt ?? 0, 0)} °C und {nf(ist?.tWarm ?? 0, 0)} °C bei{" "}
-            {nf(ist?.oWarm ?? 0, 0)} °C.
+            Bisher {zahlText(ist?.tKalt ?? 0, 0)} °C bei {zahlText(ist?.oKalt ?? 0, 0)} °C und{" "}
+            {zahlText(ist?.tWarm ?? 0, 0)} °C bei {zahlText(ist?.oWarm ?? 0, 0)} °C.
           </span>
           <button type="button" className="ui-btn haupt" disabled={busy || !frei} onClick={senden}>
             Heizkurve senden
@@ -307,12 +313,12 @@ export function HeizkurvenEditor({
           </button>
         </div>
       )}
-      {k?.sensorModus != null && k.sensorModus >= 1 && (
+      {kurve?.sensorModus != null && kurve.sensorModus >= 1 && (
         <Hinweisklein>
           Die Zone wird über ein Thermostat geregelt. Dann gilt der obere Vorlaufwert als feste Temperatur.
         </Hinweisklein>
       )}
-      {k?.heatingMode === 1 && (
+      {kurve?.heatingMode === 1 && (
         <Hinweisklein>
           Die Wärmepumpe fährt gerade mit fester Vorlauftemperatur. Die Heizkurve wirkt erst, wenn sie auf Kurvenbetrieb
           steht.

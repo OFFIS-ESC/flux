@@ -54,15 +54,15 @@ export function anlageStand(): {
   quellen: Array<{ id: string; label: string }>;
   pvOhne: ReturnType<typeof pvOhneTeil>;
 } {
-  const g = ladeAnlage();
+  const anlage = ladeAnlage();
   const quellen = getSources().map((s) => ({ id: s.id, label: s.label }));
-  return g
+  return anlage
     ? {
-        anlage: mitGeometrie(mitStraengen(g)),
-        pvOhne: pvOhneTeil(g),
+        anlage: mitGeometrie(mitStraengen(anlage)),
+        pvOhne: pvOhneTeil(anlage),
         gespeichert: true,
         neu: vorschlaege(
-          g,
+          anlage,
           entwurf(true),
           new Set(
             getSources()

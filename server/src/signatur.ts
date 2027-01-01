@@ -17,28 +17,28 @@ export const signaturNoetig = (schluessel = SCHLUESSEL) => schluessel.length > 0
 
 // Liefert die unterschriebene Version oder bricht mit einer verständlichen Meldung ab.
 export async function pruefeSignatur(datei: string, schluessel = SCHLUESSEL): Promise<string> {
-  const h = await fs.promises.open(datei, "r");
+  const offeneDatei = await fs.promises.open(datei, "r");
   try {
-    const { size } = await h.stat();
-    const n = Math.min(size, 22 + 200);
-    const ende = Buffer.alloc(n);
-    await h.read(ende, 0, n, size - n);
+    const { size } = await offeneDatei.stat();
+    const laenge = Math.min(size, 22 + 200);
+    const ende = Buffer.alloc(laenge);
+    await offeneDatei.read(ende, 0, laenge, size - laenge);
     // Der Kommentar muss genau bis zum Dateiende reichen und genau so aussehen.
     let kommentar = 0;
-    for (let k = 1; k <= n - 22; k++) {
-      if (ende.readUInt32LE(n - k - 22) === 0x06054b50 && ende.readUInt16LE(n - k - 2) === k) {
+    for (let k = 1; k <= laenge - 22; k++) {
+      if (ende.readUInt32LE(laenge - k - 22) === 0x06054b50 && ende.readUInt16LE(laenge - k - 2) === k) {
         kommentar = k;
         break;
       }
     }
 
-    const t = kommentar ? MUSTER.exec(ende.toString("latin1", n - kommentar)) : null;
-    if (!t) throw new OhneSignatur("Das Paket ist nicht signiert.");
-    const s = createHash("sha256"); // Inhalt so, wie er vor dem Unterschreiben war: ohne Kommentar
-    for await (const b of fs.createReadStream(datei, { end: size - kommentar - 3 })) s.update(b as Buffer);
-    s.update(Buffer.alloc(2));
-    const nachricht = Buffer.from(`FLUX-Paket\n${t[1]}\n${s.digest("hex")}`);
-    const unterschrift = Buffer.from(t[2], "base64");
+    const treffer = kommentar ? MUSTER.exec(ende.toString("latin1", laenge - kommentar)) : null;
+    if (!treffer) throw new OhneSignatur("Das Paket ist nicht signiert.");
+    const hash = createHash("sha256"); // Inhalt so, wie er vor dem Unterschreiben war: ohne Kommentar
+    for await (const b of fs.createReadStream(datei, { end: size - kommentar - 3 })) hash.update(b as Buffer);
+    hash.update(Buffer.alloc(2));
+    const nachricht = Buffer.from(`FLUX-Paket\n${treffer[1]}\n${hash.digest("hex")}`);
+    const unterschrift = Buffer.from(treffer[2], "base64");
     if (
       !schluessel.some((k) =>
         verify(
@@ -52,9 +52,9 @@ export async function pruefeSignatur(datei: string, schluessel = SCHLUESSEL): Pr
       throw new Error("Die Signatur des Pakets ist ungültig. Es stammt nicht vom FLUX-Projekt oder wurde verändert.");
     }
 
-    return t[1];
+    return treffer[1];
   } finally {
-    await h.close();
+    await offeneDatei.close();
   }
 }
 

@@ -19,22 +19,22 @@ export interface SonnenFenster {
 } // m2: wirksame Fläche nach g-Wert, Rahmen und Verschattung
 
 // Wirksame Fensterflächen je Himmelsrichtung. `ohneRichtung`: Fläche (m²), deren Richtung noch fehlt.
-export function sonnenFenster(a: Anlage): { fenster: SonnenFenster[]; ohneRichtung: number } {
-  const auf = new Map((a.aufbauten ?? []).map((x) => [x.id, x]));
-  const drehung = typeof a.gebaeude.drehung === "number" ? a.gebaeude.drehung : 0;
+export function sonnenFenster(anlage: Anlage): { fenster: SonnenFenster[]; ohneRichtung: number } {
+  const auf = new Map((anlage.aufbauten ?? []).map((x) => [x.id, x]));
+  const drehung = typeof anlage.gebaeude.drehung === "number" ? anlage.gebaeude.drehung : 0;
   const fenster: SonnenFenster[] = [];
-  const glas = gWert({ u: vorlage(a.gebaeude)?.werte.fenster });
+  const glas = gWert({ u: vorlage(anlage.gebaeude)?.werte.fenster });
   let ohneRichtung = 0;
   // Ohne Außenflächen gelten die Fensterflächen aus den Angaben zum Haus, Osten und Westen je zur Hälfte.
-  if (!a.teile.some((t) => t.flaechen?.length)) {
-    for (const [m2, azimut] of [
-      [a.gebaeude.fenster_sued, 180],
-      [a.gebaeude.fenster_ostwest, 90],
-      [a.gebaeude.fenster_ostwest, 270],
+  if (!anlage.teile.some((t) => t.flaechen?.length)) {
+    for (const [wert, azimut] of [
+      [anlage.gebaeude.fenster_sued, 180],
+      [anlage.gebaeude.fenster_ostwest, 90],
+      [anlage.gebaeude.fenster_ostwest, 270],
     ] as const) {
-      if (typeof m2 === "number" && m2 > 0) {
+      if (typeof wert === "number" && wert > 0) {
         fenster.push({
-          m2: (azimut === 180 ? m2 : m2 / 2) * GLAS * SCHRAEG * glas,
+          m2: (azimut === 180 ? wert : wert / 2) * GLAS * SCHRAEG * glas,
           azimut: (azimut + drehung + 360) % 360,
           neigung: 90,
         });
@@ -44,15 +44,15 @@ export function sonnenFenster(a: Anlage): { fenster: SonnenFenster[]; ohneRichtu
     return { fenster, ohneRichtung };
   }
 
-  for (const t of a.teile) {
-    if (t.art !== "raum" || t.status !== "betrieb" || t.werte.unbeheizt === true) continue;
-    for (const f of t.flaechen ?? []) {
-      if (f.grenzt !== "aussen") continue;
-      const neigung = f.art === "dach" ? (f.neigung ?? 0) : 90;
-      const azimut = azimutVon(f, drehung);
-      for (const o of f.oeffnungen ?? []) {
-        const m2 = o.art === "fenster" ? oeffnungM2(o) : 0;
-        if (!m2) continue;
+  for (const teil of anlage.teile) {
+    if (teil.art !== "raum" || teil.status !== "betrieb" || teil.werte.unbeheizt === true) continue;
+    for (const flaeche of teil.flaechen ?? []) {
+      if (flaeche.grenzt !== "aussen") continue;
+      const neigung = flaeche.art === "dach" ? (flaeche.neigung ?? 0) : 90;
+      const azimut = azimutVon(flaeche, drehung);
+      for (const oeffnung of flaeche.oeffnungen ?? []) {
+        const fensterflaeche = oeffnung.art === "fenster" ? oeffnungM2(oeffnung) : 0;
+        if (!fensterflaeche) continue;
         if (azimut == null && neigung > 0) {
           ohneRichtung++;
           continue;
@@ -60,11 +60,11 @@ export function sonnenFenster(a: Anlage): { fenster: SonnenFenster[]; ohneRichtu
 
         fenster.push({
           m2:
-            m2 *
+            fensterflaeche *
             GLAS *
             SCHRAEG *
-            (o.aufbau && auf.has(o.aufbau) ? gWert(auf.get(o.aufbau)) : glas) *
-            (o.verschattung ? VERSCHATTUNG[o.verschattung][1] : 1),
+            (oeffnung.aufbau && auf.has(oeffnung.aufbau) ? gWert(auf.get(oeffnung.aufbau)) : glas) *
+            (oeffnung.verschattung ? VERSCHATTUNG[oeffnung.verschattung][1] : 1),
           azimut: azimut ?? 0,
           neigung,
         });
@@ -77,21 +77,21 @@ export function sonnenFenster(a: Anlage): { fenster: SonnenFenster[]; ohneRichtu
 
 // Sonnenstand: Höhe über dem Horizont als Sinus, Richtung als Anteile nach Osten und Norden. Auf etwa ein Grad genau.
 export function sonnenstand(
-  t: number,
+  zeit: number,
   lat: number,
   lon: number,
 ): { hoehe: number; ost: number; nord: number; tag: number } {
-  const d = new Date(t);
-  const tag = (t - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400_000 + 1;
-  const b = (2 * Math.PI * (tag - 81)) / 364;
+  const datum = new Date(zeit);
+  const tag = (zeit - Date.UTC(datum.getUTCFullYear(), 0, 1)) / 86400_000 + 1;
+  const jahreswinkel = (2 * Math.PI * (tag - 81)) / 364;
   const dekl = 23.45 * RAD * Math.sin((2 * Math.PI * (284 + tag)) / 365);
-  const gleichung = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b); // Minuten
-  const h = (d.getUTCHours() + d.getUTCMinutes() / 60 + lon / 15 + gleichung / 60 - 12) * 15 * RAD;
-  const br = lat * RAD;
+  const gleichung = 9.87 * Math.sin(2 * jahreswinkel) - 7.53 * Math.cos(jahreswinkel) - 1.5 * Math.sin(jahreswinkel); // Minuten
+  const stundenwinkel = (datum.getUTCHours() + datum.getUTCMinutes() / 60 + lon / 15 + gleichung / 60 - 12) * 15 * RAD;
+  const breite = lat * RAD;
   return {
-    hoehe: Math.sin(br) * Math.sin(dekl) + Math.cos(br) * Math.cos(dekl) * Math.cos(h),
-    ost: -Math.cos(dekl) * Math.sin(h),
-    nord: Math.cos(br) * Math.sin(dekl) - Math.sin(br) * Math.cos(dekl) * Math.cos(h),
+    hoehe: Math.sin(breite) * Math.sin(dekl) + Math.cos(breite) * Math.cos(dekl) * Math.cos(stundenwinkel),
+    ost: -Math.cos(dekl) * Math.sin(stundenwinkel),
+    nord: Math.cos(breite) * Math.sin(dekl) - Math.sin(breite) * Math.cos(dekl) * Math.cos(stundenwinkel),
     tag,
   };
 }
@@ -100,27 +100,35 @@ export function sonnenstand(
 // verteilt sich gleichmäßig.
 export function aufFlaeche(
   global: number,
-  t: number,
+  zeit: number,
   lat: number,
   lon: number,
-  f: Pick<SonnenFenster, "azimut" | "neigung">,
+  flaeche: Pick<SonnenFenster, "azimut" | "neigung">,
 ): number {
-  const s = sonnenstand(t, lat, lon);
-  if (global <= 0 || s.hoehe <= 0.02) return 0;
-  const kt = Math.min(1, global / (1367 * (1 + 0.033 * Math.cos((2 * Math.PI * s.tag) / 365)) * s.hoehe));
-  const kd =
-    kt <= 0.22
-      ? 1 - 0.09 * kt
-      : kt <= 0.8
-        ? 0.9511 - 0.1604 * kt + 4.388 * kt ** 2 - 16.638 * kt ** 3 + 12.336 * kt ** 4
+  const sonne = sonnenstand(zeit, lat, lon);
+  if (global <= 0 || sonne.hoehe <= 0.02) return 0;
+  const klarheit = Math.min(1, global / (1367 * (1 + 0.033 * Math.cos((2 * Math.PI * sonne.tag) / 365)) * sonne.hoehe));
+  const diffusanteil =
+    klarheit <= 0.22
+      ? 1 - 0.09 * klarheit
+      : klarheit <= 0.8
+        ? 0.9511 - 0.1604 * klarheit + 4.388 * klarheit ** 2 - 16.638 * klarheit ** 3 + 12.336 * klarheit ** 4
         : 0.165;
 
-  const n = f.neigung * RAD;
-  const a = f.azimut * RAD;
-  const treffen = Math.max(0, s.hoehe * Math.cos(n) + Math.sin(n) * (s.ost * Math.sin(a) + s.nord * Math.cos(a)));
+  const neigung = flaeche.neigung * RAD;
+  const azimut = flaeche.azimut * RAD;
+  const treffen = Math.max(
+    0,
+    sonne.hoehe * Math.cos(neigung) +
+      Math.sin(neigung) * (sonne.ost * Math.sin(azimut) + sonne.nord * Math.cos(azimut)),
+  );
   // knapp über dem Horizont würde die Teilung zu groß
-  const direkt = Math.min(1100, (global * (1 - kd)) / Math.max(0.05, s.hoehe));
-  return direkt * treffen + global * kd * ((1 + Math.cos(n)) / 2) + global * BODEN * ((1 - Math.cos(n)) / 2);
+  const direkt = Math.min(1100, (global * (1 - diffusanteil)) / Math.max(0.05, sonne.hoehe));
+  return (
+    direkt * treffen +
+    global * diffusanteil * ((1 + Math.cos(neigung)) / 2) +
+    global * BODEN * ((1 - Math.cos(neigung)) / 2)
+  );
 }
 
 // Mittlere Leistung in W über einen Tag. Die Wetterstunde nennt den Mittelwert der Stunde davor, deshalb zählt der

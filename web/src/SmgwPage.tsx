@@ -5,7 +5,7 @@
 // TR-03109-1) preisgibt: Geräteangaben, Zähler mit OBIS-Werten, Tarifanwendungsfälle.
 
 import { useCallback, useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Meldung, Seite, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
@@ -58,16 +58,24 @@ const VARIANTE: Record<string, string> = {
 
 const zahl = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 4 });
 
-function QuelleKarte({ q, laden, melde }: { q: Quelle; laden: () => void; melde: (m: Rueckmeldung) => void }) {
+function QuelleKarte({
+  quelle,
+  laden,
+  melde,
+}: {
+  quelle: Quelle;
+  laden: () => void;
+  melde: (m: Rueckmeldung) => void;
+}) {
   const [laeuft, setLaeuft] = useState(false);
-  const s = q.state;
+  const stand = quelle.state;
   const abrufen = async () => {
     setLaeuft(true);
-    const r = await sende("api/smgw/test", { sourceId: q.sourceId });
+    const ergebnis = await sende("api/smgw/test", { sourceId: quelle.sourceId });
     melde(
-      r.ok
+      ergebnis.ok
         ? { ok: true, text: "Werte vom Gateway abgerufen." }
-        : { ok: false, text: `Abruf nicht möglich: ${r.error}` },
+        : { ok: false, text: `Abruf nicht möglich: ${ergebnis.error}` },
     );
 
     setLaeuft(false);
@@ -76,59 +84,65 @@ function QuelleKarte({ q, laden, melde }: { q: Quelle; laden: () => void; melde:
 
   return (
     <Karte
-      titel={q.label}
-      zusatz={`${VARIANTE[q.variant] ?? q.variant}${q.host ? `, ${q.host}` : ""}`}
+      titel={quelle.label}
+      zusatz={`${VARIANTE[quelle.variant] ?? quelle.variant}${quelle.host ? `, ${quelle.host}` : ""}`}
       rechts={
         <>
-          <span className={`ui-marke${q.enabled && s?.ok ? " an" : ""}`}>
-            {!q.enabled ? "deaktiviert" : !s ? "noch kein Abruf" : s.ok ? "verbunden" : "nicht verbunden"}
+          <span className={`ui-marke${quelle.enabled && stand?.ok ? " an" : ""}`}>
+            {!quelle.enabled ? "deaktiviert" : !stand ? "noch kein Abruf" : stand.ok ? "verbunden" : "nicht verbunden"}
           </span>
-          <button type="button" className="ui-btn" disabled={laeuft || !q.enabled} onClick={abrufen}>
+          <button type="button" className="ui-btn" disabled={laeuft || !quelle.enabled} onClick={abrufen}>
             {laeuft ? "Ruft ab …" : "Jetzt abrufen"}
           </button>
         </>
       }
     >
-      {!q.enabled ? (
+      {!quelle.enabled ? (
         <div className="ui-leer">
           FLUX fragt das Gateway gerade nicht ab. Schalte die Quelle unter <a href="#/quellen">Quellen</a> ein, dann
           erscheinen hier die Werte.
         </div>
-      ) : !s ? (
+      ) : !stand ? (
         <div className="ui-leer">
           Es wurden noch keine Werte gelesen.
-          {!q.host && " Bei der Quelle ist noch keine Adresse des Gateways eingetragen."}
+          {!quelle.host && " Bei der Quelle ist noch keine Adresse des Gateways eingetragen."}
         </div>
-      ) : !s.ok ? (
-        <Hinweisbox art="fehler">Der letzte Abruf ist fehlgeschlagen{s.error ? `: ${s.error}` : "."}</Hinweisbox>
+      ) : !stand.ok ? (
+        <Hinweisbox art="fehler">
+          Der letzte Abruf ist fehlgeschlagen{stand.error ? `: ${stand.error}` : "."}
+        </Hinweisbox>
       ) : (
         <>
           <Kennzahlen>
             <Kennzahl
               label="Leistung jetzt"
-              wert={s.powerW != null ? nf(s.powerW, 0) : "–"}
+              wert={stand.powerW != null ? zahlText(stand.powerW, 0) : "–"}
               einheit="W"
-              neben={s.powerW != null ? (s.powerW < 0 ? "Einspeisung" : "Bezug") : undefined}
+              neben={stand.powerW != null ? (stand.powerW < 0 ? "Einspeisung" : "Bezug") : undefined}
             />
-            <Kennzahl label="Bezug gesamt" wert={s.bezugKwh != null ? nf(s.bezugKwh, 1) : "–"} einheit="kWh" />
+            <Kennzahl
+              label="Bezug gesamt"
+              wert={stand.bezugKwh != null ? zahlText(stand.bezugKwh, 1) : "–"}
+              einheit="kWh"
+            />
             <Kennzahl
               label="Einspeisung gesamt"
-              wert={s.einspeisungKwh != null ? nf(s.einspeisungKwh, 1) : "–"}
+              wert={stand.einspeisungKwh != null ? zahlText(stand.einspeisungKwh, 1) : "–"}
               einheit="kWh"
             />
             <Kennzahl
               label="Stand"
-              wert={new Date(s.at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}
-              neben={`${s.meters.length} ${s.meters.length === 1 ? "Zähler" : "Zähler"}`}
+              wert={new Date(stand.at).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}
+              neben={`${stand.meters.length} ${stand.meters.length === 1 ? "Zähler" : "Zähler"}`}
             />
           </Kennzahlen>
-          {s.meters.map((m) => (
-            <div key={m.meterId}>
+          {stand.meters.map((zaehler) => (
+            <div key={zaehler.meterId}>
               <div className="ui-zwischen">
-                Zähler {m.name && m.name !== m.meterId ? `${m.name}, ` : ""}
-                {m.meterId}
+                Zähler {zaehler.name && zaehler.name !== zaehler.meterId ? `${zaehler.name}, ` : ""}
+                {zaehler.meterId}
               </div>
-              {m.readings.length === 0 ? (
+              {zaehler.readings.length === 0 ? (
                 <div className="ui-leer">Keine Messwerte.</div>
               ) : (
                 <div className="ui-tabrahmen">
@@ -141,20 +155,20 @@ function QuelleKarte({ q, laden, melde }: { q: Quelle; laden: () => void; melde:
                       </tr>
                     </thead>
                     <tbody>
-                      {m.readings.map((r, i) => (
+                      {zaehler.readings.map((messwert, i) => (
                         <tr key={i}>
                           <th scope="row">
-                            {r.label}
-                            <div className="ui-neben">{r.obis}</div>
+                            {messwert.label}
+                            <div className="ui-neben">{messwert.obis}</div>
                           </th>
                           <td>
-                            {r.value != null
-                              ? `${zahl(r.value)} ${r.unit}`
-                              : r.rawValue
-                                ? `${r.rawValue} ${r.unit}`
+                            {messwert.value != null
+                              ? `${zahl(messwert.value)} ${messwert.unit}`
+                              : messwert.rawValue
+                                ? `${messwert.rawValue} ${messwert.unit}`
                                 : "–"}
                           </td>
-                          <td>{r.timestamp ?? ""}</td>
+                          <td>{messwert.timestamp ?? ""}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -167,28 +181,28 @@ function QuelleKarte({ q, laden, melde }: { q: Quelle; laden: () => void; melde:
             <summary>Gerät</summary>
             <Werteliste
               zeilen={[
-                ["Zeit des Gateways", s.gatewayTime ?? "–"],
-                ["Geräte-ID", s.deviceId ?? "–"],
-                ["Firmware", s.firmware ?? "–"],
-                s.tafs.length > 0 && ["Tarifanwendungsfälle", s.tafs.join(", ")],
-                s.profiles.length > 0 && ["Profile", s.profiles.join(", ")],
+                ["Zeit des Gateways", stand.gatewayTime ?? "–"],
+                ["Geräte-ID", stand.deviceId ?? "–"],
+                ["Firmware", stand.firmware ?? "–"],
+                stand.tafs.length > 0 && ["Tarifanwendungsfälle", stand.tafs.join(", ")],
+                stand.profiles.length > 0 && ["Profile", stand.profiles.join(", ")],
               ]}
             />
           </details>
-          {s.logEntries.length > 0 && (
+          {stand.logEntries.length > 0 && (
             <details className="ui-klapp" style={{ marginTop: 6 }}>
-              <summary>Protokoll ({s.logEntries.length})</summary>
+              <summary>Protokoll ({stand.logEntries.length})</summary>
               <ul className="ui-punkte">
-                {s.logEntries.map((l, i) => (
+                {stand.logEntries.map((l, i) => (
                   <li key={i}>{l}</li>
                 ))}
               </ul>
             </details>
           )}
-          {s.rawPreview && (
+          {stand.rawPreview && (
             <details className="ui-klapp" style={{ marginTop: 6 }}>
               <summary>Antwort des Gateways im Original</summary>
-              <pre className="ui-code">{s.rawPreview}</pre>
+              <pre className="ui-code">{stand.rawPreview}</pre>
             </details>
           )}
         </>
@@ -198,15 +212,15 @@ function QuelleKarte({ q, laden, melde }: { q: Quelle; laden: () => void; melde:
 }
 
 export function SmgwPage() {
-  const [d, setD] = useState<{ quellen: Quelle[]; tafs: Taf[] } | null>(null);
+  const [daten, setDaten] = useState<{ quellen: Quelle[]; tafs: Taf[] } | null>(null);
   const [fehler, setFehler] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const laden = useCallback(() => {
     fetch("api/smgw")
       .then((r) => r.json())
       .then((j) => {
-        setD({ quellen: j.quellen ?? [], tafs: j.tafKatalog ?? [] });
+        setDaten({ quellen: j.quellen ?? [], tafs: j.tafKatalog ?? [] });
         setFehler(false);
       })
       .catch(() => setFehler(true));
@@ -218,7 +232,7 @@ export function SmgwPage() {
     return () => clearInterval(t);
   }, [laden]);
 
-  const erkannt = new Set((d?.quellen ?? []).flatMap((q) => q.state?.tafs ?? []));
+  const erkannt = new Set((daten?.quellen ?? []).flatMap((q) => q.state?.tafs ?? []));
   return (
     <Seite
       titel="Smart Meter Gateway"
@@ -235,11 +249,11 @@ export function SmgwPage() {
         </>
       }
     >
-      {!d ? (
+      {!daten ? (
         <Karte>
           <div className="ui-leer">{fehler ? "Die Werte konnten nicht geladen werden." : "Wird geladen …"}</div>
         </Karte>
-      ) : d.quellen.length === 0 ? (
+      ) : daten.quellen.length === 0 ? (
         <Karte>
           <div className="ui-leer">
             Es ist kein Smart Meter Gateway eingerichtet. Lege unter Einstellungen, Quellen eine neue mit der Rolle
@@ -247,9 +261,9 @@ export function SmgwPage() {
           </div>
         </Karte>
       ) : (
-        d.quellen.map((q) => <QuelleKarte key={q.sourceId} q={q} laden={laden} melde={setM} />)
+        daten.quellen.map((q) => <QuelleKarte key={q.sourceId} quelle={q} laden={laden} melde={setMeldung} />)
       )}
-      {d && d.tafs.length > 0 && (
+      {daten && daten.tafs.length > 0 && (
         <details className="ui-karte ui-klapp">
           <summary>Tarifanwendungsfälle (TAF)</summary>
           <p className="ui-neben">
@@ -258,25 +272,25 @@ export function SmgwPage() {
             wichtig.{erkannt.size > 0 && " Grün hinterlegte Fälle sind bei dir aktiv."}
           </p>
           <div className="ui-stapel" style={{ gap: 0, marginTop: 6 }}>
-            {d.tafs.map((t) => (
+            {daten.tafs.map((taf) => (
               <div
-                key={t.id}
+                key={taf.id}
                 className="ui-posten"
-                style={erkannt.has(t.id) ? { background: "var(--c-gewaehlt)", padding: "7px 8px" } : undefined}
+                style={erkannt.has(taf.id) ? { background: "var(--c-gewaehlt)", padding: "7px 8px" } : undefined}
               >
                 <div>
                   <b>
-                    {t.id}, {t.name}
+                    {taf.id}, {taf.name}
                   </b>
-                  {erkannt.has(t.id) && <span>aktiv</span>}
+                  {erkannt.has(taf.id) && <span>aktiv</span>}
                 </div>
-                <div className="ui-neben">{t.beschreibung}</div>
+                <div className="ui-neben">{taf.beschreibung}</div>
               </div>
             ))}
           </div>
         </details>
       )}
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

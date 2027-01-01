@@ -36,11 +36,11 @@ import { netzentgeltCt } from "./costs.js";
 // Tag 92, 96 oder 100 Slots hat. Downstream muss daher NICHT auf exakt 96
 // normiert werden – die Schleifen laufen über prices.length.
 function toQuarterHours(prices: number[]): number[] | null {
-  const n = prices.length;
+  const anzahl = prices.length;
   // Viertelstündlich (inkl. DST): 92, 96, 100 direkt übernehmen.
-  if (n === 96 || n === 92 || n === 100) return prices;
+  if (anzahl === 96 || anzahl === 92 || anzahl === 100) return prices;
   // Stündlich (inkl. DST): 23, 24, 25 -> jeder Wert ×4.
-  if (n === 24 || n === 23 || n === 25) {
+  if (anzahl === 24 || anzahl === 23 || anzahl === 25) {
     const out: number[] = [];
     for (const p of prices) out.push(p, p, p, p);
     return out;
@@ -148,9 +148,14 @@ export function computeBoersenStatistik(jahrParam?: number): BoersenStatistik {
   // Tagespreisverlauf-Chart: Börsenpreis + feste Bestandteile + Netzentgelt
   // (zeit-/quartalsabhängig bei §14a inkl. Modul 3), dann Umsatzsteuer. So zeigt
   // die KPI-Kachel „Ø Gesamtpreis (brutto)" den vollen Endkundenpreis.
-  const s = db.loadSettings();
+  const einstellungen = db.loadSettings();
   const bestandteileOhneNetz =
-    s.beschaffung + s.stromsteuer + s.konzessionsabgabe + s.aufschlagNetznutzung + s.offshoreUmlage + s.kwkgUmlage;
+    einstellungen.beschaffung +
+    einstellungen.stromsteuer +
+    einstellungen.konzessionsabgabe +
+    einstellungen.aufschlagNetznutzung +
+    einstellungen.offshoreUmlage +
+    einstellungen.kwkgUmlage;
   let bruttoSumme = 0,
     bruttoCount = 0;
   let tiefst = Infinity;
@@ -163,8 +168,8 @@ export function computeBoersenStatistik(jahrParam?: number): BoersenStatistik {
   let kum = 0;
 
   const heute = new Date();
-  const p2 = (n: number) => String(n).padStart(2, "0");
-  const heuteStr = `${heute.getFullYear()}-${p2(heute.getMonth() + 1)}-${p2(heute.getDate())}`;
+  const zweistellig = (n: number) => String(n).padStart(2, "0");
+  const heuteStr = `${heute.getFullYear()}-${zweistellig(heute.getMonth() + 1)}-${zweistellig(heute.getDate())}`;
   let negStundenHeute = 0;
 
   // Referenz für die Heatmap-Wochenspalte: Montag der Woche des 1. Januar des
@@ -176,11 +181,11 @@ export function computeBoersenStatistik(jahrParam?: number): BoersenStatistik {
   const wocheBasis: Date = new Date(jahresStart);
   wocheBasis.setDate(jahresStart.getDate() - mondayIndex(jahresStart)); // Montag der KW1
 
-  for (const t of tage) {
-    const prices = to96(t.prices);
+  for (const tag of tage) {
+    const prices = to96(tag.prices);
     if (!prices) continue;
-    const dObj = new Date(t.date + "T00:00:00");
-    const wt = mondayIndex(dObj); // 0=Mo..6=So
+    const dObj = new Date(tag.date + "T00:00:00");
+    const wochentag = mondayIndex(dObj); // 0=Mo..6=So
     let negVsTag = 0;
     let tagMin = Infinity;
     let tagMax = -Infinity;
@@ -198,23 +203,25 @@ export function computeBoersenStatistik(jahrParam?: number): BoersenStatistik {
       // Slot-Zeitpunkt für das §14a-abhängige Netzentgelt: Tagesbeginn + i·Slot.
       const slotMin = len <= 26 ? 60 : 15;
       const slotZeit = new Date(dObj.getTime() + i * slotMin * 60 * 1000);
-      const bruttoCt = (preis + bestandteileOhneNetz + netzentgeltCt(s, slotZeit)) * (1 + s.umsatzsteuer / 100);
+      const bruttoCt =
+        (preis + bestandteileOhneNetz + netzentgeltCt(einstellungen, slotZeit)) *
+        (1 + einstellungen.umsatzsteuer / 100);
       bruttoSumme += bruttoCt;
       bruttoCount++;
       if (preis < tagMin) tagMin = preis;
       if (preis > tagMax) tagMax = preis;
       if (preis < tiefst) {
         tiefst = preis;
-        tiefstDatum = t.date;
+        tiefstDatum = tag.date;
       }
       if (preis > hoechst) {
         hoechst = preis;
-        hoechstDatum = t.date;
+        hoechstDatum = tag.date;
       }
       if (preis < 0) {
         negVsTag++;
         stundenVerteilung[stunde]++;
-        wochentagVerteilung[wt]++;
+        wochentagVerteilung[wochentag]++;
       } else if (preis === 0) {
         nullVsGesamt++;
       }
@@ -223,9 +230,9 @@ export function computeBoersenStatistik(jahrParam?: number): BoersenStatistik {
     negVsGesamt += negVsTag;
     const negStundenTag = negVsTag / 4;
     kum += negStundenTag;
-    kumulativ.push({ date: t.date, negStundenTag, kumuliert: +kum.toFixed(2) });
+    kumulativ.push({ date: tag.date, negStundenTag, kumuliert: +kum.toFixed(2) });
 
-    const monKey = t.date.slice(0, 7);
+    const monKey = tag.date.slice(0, 7);
     monatsMap.set(monKey, (monatsMap.get(monKey) ?? 0) + negVsTag);
 
     // Heatmap-Position: Wochenindex relativ zur Basiswoche.
@@ -234,17 +241,17 @@ export function computeBoersenStatistik(jahrParam?: number): BoersenStatistik {
       const diffDays = Math.round((dObj.getTime() - wocheBasis.getTime()) / 86400000);
       woche = Math.floor(diffDays / 7);
     }
-    heatmap.push({ date: t.date, woche, wochentag: wt, negVs: negVsTag });
+    heatmap.push({ date: tag.date, woche, wochentag: wochentag, negVs: negVsTag });
 
     const spread = tagMax - tagMin;
-    spreadProTag.push({ date: t.date, spread: +spread.toFixed(2) });
+    spreadProTag.push({ date: tag.date, spread: +spread.toFixed(2) });
     spreadSumme += spread;
     if (spread > maxSpread) {
       maxSpread = spread;
-      maxSpreadDatum = t.date;
+      maxSpreadDatum = tag.date;
     }
 
-    if (t.date === heuteStr) negStundenHeute = negStundenTag;
+    if (tag.date === heuteStr) negStundenHeute = negStundenTag;
   }
 
   const proMonat = [...monatsMap.entries()]
@@ -254,10 +261,10 @@ export function computeBoersenStatistik(jahrParam?: number): BoersenStatistik {
       return { monat: `${MONATE[m - 1]} ${k.slice(0, 4)}`, negStunden: +(negVs / 4).toFixed(2) };
     });
 
-  const n = tage.length;
+  const anzahl = tage.length;
   return {
     jahr: zieljahr,
-    tageMitDaten: n,
+    tageMitDaten: anzahl,
     negStundenGesamt: +(negVsGesamt / 4).toFixed(2),
     negViertelstundenGesamt: negVsGesamt,
     negStundenHeute: +negStundenHeute.toFixed(2),
@@ -269,7 +276,7 @@ export function computeBoersenStatistik(jahrParam?: number): BoersenStatistik {
     hoechstpreisDatum: hoechstDatum,
     durchschnittspreis: alleVsCount ? +(alleVsSumme / alleVsCount).toFixed(2) : 0,
     durchschnittspreisBrutto: bruttoCount ? +(bruttoSumme / bruttoCount).toFixed(2) : 0,
-    avgTagesspread: n ? +(spreadSumme / n).toFixed(2) : 0,
+    avgTagesspread: anzahl ? +(spreadSumme / anzahl).toFixed(2) : 0,
     maxTagesspread: isFinite(maxSpread) ? +maxSpread.toFixed(2) : 0,
     maxTagesspreadDatum: maxSpreadDatum,
     anteilNegProzent: alleVsCount ? +((negVsGesamt / alleVsCount) * 100).toFixed(2) : 0,
@@ -312,24 +319,24 @@ export function computeJahresvergleich(minYear = 2020): JahresKennzahlen[] {
     let spreadSum = 0;
     let maxSpread = -Infinity;
     let tageCount = 0;
-    for (const t of tage) {
-      const prices = to96(t.prices);
+    for (const tag of tage) {
+      const prices = to96(tag.prices);
       if (!prices) continue;
       tageCount++;
       let tagMin = Infinity;
       let tagMax = -Infinity;
       const len = prices.length;
       for (let i = 0; i < len; i++) {
-        const p = prices[i];
-        sum += p;
+        const preis = prices[i];
+        sum += preis;
         cnt++;
-        if (p < tagMin) tagMin = p;
-        if (p > tagMax) tagMax = p;
-        if (p < tiefst) tiefst = p;
-        if (p > hoechst) hoechst = p;
-        if (p < 0) {
+        if (preis < tagMin) tagMin = preis;
+        if (preis > tagMax) tagMax = preis;
+        if (preis < tiefst) tiefst = preis;
+        if (preis > hoechst) hoechst = preis;
+        if (preis < 0) {
           negVs++;
-        } else if (p === 0) {
+        } else if (preis === 0) {
           nullVs++;
         }
       }
@@ -339,16 +346,16 @@ export function computeJahresvergleich(minYear = 2020): JahresKennzahlen[] {
       if (spread > maxSpread) maxSpread = spread;
     }
 
-    const n = tageCount;
+    const anzahl = tageCount;
     out.push({
       jahr,
-      tageMitDaten: n,
+      tageMitDaten: anzahl,
       negStunden: +(negVs / 4).toFixed(2),
       nullStunden: +(nullVs / 4).toFixed(2),
       tiefstpreis: isFinite(tiefst) ? +tiefst.toFixed(2) : 0,
       hoechstpreis: isFinite(hoechst) ? +hoechst.toFixed(2) : 0,
       durchschnittspreis: cnt ? +(sum / cnt).toFixed(2) : 0,
-      avgTagesspread: n ? +(spreadSum / n).toFixed(2) : 0,
+      avgTagesspread: anzahl ? +(spreadSum / anzahl).toFixed(2) : 0,
       maxTagesspread: isFinite(maxSpread) ? +maxSpread.toFixed(2) : 0,
       anteilNegProzent: cnt ? +((negVs / cnt) * 100).toFixed(2) : 0,
       anteilNullOderNegProzent: cnt ? +(((negVs + nullVs) / cnt) * 100).toFixed(2) : 0,

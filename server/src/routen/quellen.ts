@@ -46,9 +46,9 @@ router.post("/api/sources", (req, res) => {
   // Datenpunkte fest + die zusätzlich gewählten). So muss der Nutzer keine
   // JSON-Pfade mehr konfigurieren; der Rest der Pipeline nutzt weiter "fields".
   // Ein Browserfenster aus der Zeit vor v778 kennt die Zuordnungen noch nicht und schickt die Quellen ohne sie.
-  const da = new Set(getSources().map((s) => s.id));
+  const vorhanden = new Set(getSources().map((s) => s.id));
   next.forEach((s: any, i: number) => {
-    if (s && !s.zuordnung && da.has(s.id)) next[i] = uebernimmAlt([s]).quellen[0];
+    if (s && !s.zuordnung && vorhanden.has(s.id)) next[i] = uebernimmAlt([s]).quellen[0];
   });
   for (const s of next) heishaFelder(s);
   setSources(next);
@@ -149,8 +149,8 @@ router.post("/api/switch/test", async (req, res) => {
   if (!src) return res.status(400).json({ ok: false, error: "Quelle nicht gefunden" });
   if (!src.switchable) return res.status(400).json({ ok: false, error: "Quelle ist nicht als schaltbar markiert" });
   // Kanal automatisch aus dem JSON-Pfad ableiten, falls keiner übergeben wurde.
-  const ch = channel != null && channel !== "" ? Number(channel) : resolveSwitchChannel(src);
-  const ok = await switchSource(src, ch || 0, !!on);
+  const kanal = channel != null && channel !== "" ? Number(channel) : resolveSwitchChannel(src);
+  const ok = await switchSource(src, kanal || 0, !!on);
   // Bei Fehlschlag: Schalt-Basis-URL zur Diagnose mitgeben (hilft, eine falsche
   // Abfrage-/Schalt-URL zu erkennen).
   if (!ok && (src.haSchalter || istSystem(src.connection))) {
@@ -184,7 +184,7 @@ router.post("/api/hue/switch", async (req, res) => {
   const src = getSources().find((s) => s.id === sourceId && hatLeuchten(s));
   if (!src) return res.status(400).json({ ok: false, error: "Quelle der Leuchte nicht gefunden" });
   if (typeof serviceId !== "string") return res.status(400).json({ ok: false, error: "serviceId erwartet" });
-  const r = await schalteLeuchte(
+  const antwort = await schalteLeuchte(
     src,
     serviceId,
     !!on,
@@ -193,15 +193,15 @@ router.post("/api/hue/switch", async (req, res) => {
     colorY != null && colorY !== "" ? Number(colorY) : undefined,
   );
 
-  res.json(r);
+  res.json(antwort);
 });
 
 // Verfügbare (numerische/bool) Datenpunkt-Labels einer Quelle – für die Auswahl,
 // welche persistiert werden sollen.
 router.get("/api/source/datapoints", (req, res) => {
   const sourceId = typeof req.query?.sourceId === "string" ? req.query.sourceId : "";
-  const st = getState();
-  const src = st.sources?.find((s: any) => s.key === sourceId);
+  const zustand = getState();
+  const src = zustand.sources?.find((s: any) => s.key === sourceId);
   const leistung = new Set(
     (getSources().find((s) => s.id === sourceId)?.fields ?? []).filter((f) => f.metric === "power").map((f) => f.label),
   ); // hat einen eigenen Schalter
@@ -275,14 +275,18 @@ router.get("/api/source-links", (req, res) => {
 });
 
 // Einrichtungsassistent: alle Zahlen auflisten, die ein Gerät unter einer Adresse liefert.
-function heishaFelder(s: any): void {
-  if (s?.deviceType !== "heatpump" || (s.wpAnbindung !== "heishamon" && s.wpAnbindung !== "heishamon-mqtt")) return;
+function heishaFelder(quelle: any): void {
+  if (
+    quelle?.deviceType !== "heatpump" ||
+    (quelle.wpAnbindung !== "heishamon" && quelle.wpAnbindung !== "heishamon-mqtt")
+  )
+    return;
   // Ohne eigenen Stromzähler nimmt FLUX die Stromaufnahme, die HeishaMon selbst angibt.
-  s.fields = heishaFieldsFromNames([
+  quelle.fields = heishaFieldsFromNames([
     ...new Set([
       ...HEISHA_DEFAULT_NAMES,
-      ...(s.powerSourceId ? [] : ["Heat_Power_Consumption", "DHW_Power_Consumption", "Cool_Power_Consumption"]),
-      ...(Array.isArray(s.heishaNames) ? s.heishaNames : []),
+      ...(quelle.powerSourceId ? [] : ["Heat_Power_Consumption", "DHW_Power_Consumption", "Cool_Power_Consumption"]),
+      ...(Array.isArray(quelle.heishaNames) ? quelle.heishaNames : []),
     ]),
   ]);
 }
@@ -344,15 +348,20 @@ router.post("/api/sources/test", async (req, res) => {
 
     // Geräte-spezifische Rollen: passendes Poll aufrufen und Erreichbarkeit melden.
     if (src.role === "airSensor") {
-      const st = await pollAir({ host: src.airHost ?? "" });
-      if (st.ok) {
+      const zustand = await pollAir({ host: src.airHost ?? "" });
+      if (zustand.ok) {
         return void res.json({
           ok: true,
-          values: { pm25: st.pm25, pm10: st.pm10, temperatur: st.temperature, luftdruck: st.pressure },
+          values: {
+            pm25: zustand.pm25,
+            pm10: zustand.pm10,
+            temperatur: zustand.temperature,
+            luftdruck: zustand.pressure,
+          },
         });
       }
 
-      return void res.json(nein(st.error ?? "Sensor nicht erreichbar"));
+      return void res.json(nein(zustand.error ?? "Sensor nicht erreichbar"));
     }
 
     if (src.role === "sauger") {
@@ -364,7 +373,7 @@ router.post("/api/sources/test", async (req, res) => {
     }
 
     if (src.role === "prusa") {
-      const st = await pollPrusaTest({
+      const zustand = await pollPrusaTest({
         host: src.prusaHost ?? "",
         auth: src.prusaAuth ?? "digest",
         apiKey: src.prusaApiKey,
@@ -372,14 +381,14 @@ router.post("/api/sources/test", async (req, res) => {
         pass: src.prusaPass,
       });
 
-      if (st.ok) {
+      if (zustand.ok) {
         return void res.json({
           ok: true,
-          values: { status: st.state, druck: st.jobDatei, fortschritt: st.jobFortschritt },
+          values: { status: zustand.state, druck: zustand.jobDatei, fortschritt: zustand.jobFortschritt },
         });
       }
 
-      return void res.json(nein(st.error ?? "Drucker nicht erreichbar"));
+      return void res.json(nein(zustand.error ?? "Drucker nicht erreichbar"));
     }
 
     if (!src.url && !istSystem(src.connection)) {

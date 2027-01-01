@@ -52,14 +52,14 @@ const getrennt = new Map<string, number>();
 // Schweigt das Gerät hinter diesen Topics? Liefert den Grund oder null. Viele senden nur bei
 // Änderungen, deshalb zählt zuerst, ob es noch verbunden ist, und das Alter nur großzügig.
 export function verstummt(namen: string[], nachMs: number, jetzt = Date.now()): string | null {
-  const da = namen.filter((t) => topics.has(t));
-  if (!da.length) return null;
-  const neu = da.reduce((a, b) => (topics.get(b)!.lastTs > topics.get(a)!.lastTs ? b : a));
+  const vorhanden = namen.filter((t) => topics.has(t));
+  if (!vorhanden.length) return null;
+  const neu = vorhanden.reduce((a, b) => (topics.get(b)!.lastTs > topics.get(a)!.lastTs ? b : a));
   const id = absender.get(neu);
   const weg = id ? getrennt.get(id) : undefined;
   if (weg != null && jetzt - weg > 300_000) return "Das Gerät ist nicht mehr mit dem MQTT-Broker verbunden";
   const alter = jetzt - topics.get(neu)!.lastTs;
-  return alter > Math.max(nachMs, 4 * Math.max(0, ...da.flatMap((t) => abstaende.get(t) ?? [])))
+  return alter > Math.max(nachMs, 4 * Math.max(0, ...vorhanden.flatMap((t) => abstaende.get(t) ?? [])))
     ? `Seit ${Math.round(alter / 60_000)} Minuten keine Nachricht`
     : null;
 }
@@ -76,8 +76,8 @@ function listenMitRetry(srv: net.Server, port: number, versuche = 10, pauseMs = 
   return new Promise((resolve, reject) => {
     let rest = versuche;
     const versuch = () => {
-      const onErr = (e: any) => {
-        if (e?.code === "EADDRINUSE" && rest > 0) {
+      const onErr = (fehler: any) => {
+        if (fehler?.code === "EADDRINUSE" && rest > 0) {
           rest--;
           log(db.LOG_LEVELS.warn, `Port ${port} belegt – neuer Versuch in ${pauseMs} ms (${rest} verbleibend)`);
           setTimeout(() => {
@@ -90,7 +90,7 @@ function listenMitRetry(srv: net.Server, port: number, versuche = 10, pauseMs = 
             versuch();
           }, pauseMs);
         } else {
-          reject(e);
+          reject(fehler);
         }
       };
 

@@ -70,20 +70,20 @@ const PLATZ: Partial<Record<Zweck, keyof KesselWerte>> = {
 
 // Messwerte eines Kessels nach ihrer Bedeutung ordnen.
 export function kesselWerte(werte: Messwert[]): KesselWerte {
-  const w: Record<string, number | boolean | null> = { ...LEER };
+  const ergebnis: Record<string, number | boolean | null> = { ...LEER };
   for (const { zweck, value } of werte) {
-    const k = zweck && PLATZ[zweck];
-    if (!k || w[k] != null) continue;
+    const platz = zweck && PLATZ[zweck];
+    if (!platz || ergebnis[platz] != null) continue;
     if (
-      k === "brenner" || k === "machtWw"
+      platz === "brenner" || platz === "machtWw"
         ? typeof value === "boolean"
         : typeof value === "number" && Number.isFinite(value)
     ) {
-      w[k] = value as number | boolean;
+      ergebnis[platz] = value as number | boolean;
     }
   }
 
-  return w as unknown as KesselWerte;
+  return ergebnis as unknown as KesselWerte;
 }
 
 // Brennwert geteilt durch Heizwert und Taupunkt des Abgases bei üblichem Luftüberschuss. `trocken` ist der Wirkungsgrad
@@ -103,17 +103,17 @@ interface Meldung {
 
 // „Leistung des Brenners“ hat der Nutzer bei der Quelle gewählt. Ob das ein Zustand oder ein Anteil ist, sagt der Wert
 // selbst.
-export const alleWerte = (k: Meldung): Messwert[] => {
-  const b = k.brennerwert;
-  const z: Zweck | undefined = !b
+export const alleWerte = (meldung: Meldung): Messwert[] => {
+  const messwert = meldung.brennerwert;
+  const zweck: Zweck | undefined = !messwert
     ? undefined
-    : typeof b.value === "boolean"
+    : typeof messwert.value === "boolean"
       ? "brenner"
-      : b.unit === "%"
+      : messwert.unit === "%"
         ? "modulation"
         : undefined;
 
-  return [...(b ? [{ ...b, zweck: z }] : []), ...(k.werte ?? [])];
+  return [...(messwert ? [{ ...messwert, zweck: zweck }] : []), ...(meldung.werte ?? [])];
 };
 
 // Erster Kessel mit genug Werten für das Bild von innen.
@@ -161,32 +161,32 @@ export interface Brenner {
 }
 
 // kw: Gas bezogen auf den Brennwert, so wie es der Zähler und die Rechnung zählen.
-export function rechne(w: KesselWerte, kw: number | null, gas: Gas = "gas", b: Brenner = {}): Rechnung {
+export function rechne(werte: KesselWerte, kw: number | null, gas: Gas = "gas", brenner: Brenner = {}): Rechnung {
   // Ob der Brenner läuft, sagt am besten ein eigener Zustand, denn 0 % Modulation heißt je nach Kessel aus oder
   // kleinste Stufe. Fehlt er, brennt es, wenn Gas fließt oder die Modulation über 0 liegt.
   const fliesst = kw != null && kw > 0.3;
-  const an = w.brenner ?? (fliesst || (w.modulation ?? 0) > 0);
-  const pumpt = w.pumpe != null && w.pumpe > 1;
+  const an = werte.brenner ?? (fliesst || (werte.modulation ?? 0) > 0);
+  const pumpt = werte.pumpe != null && werte.pumpe > 1;
   const betrieb: Betrieb = an
-    ? w.machtWw
+    ? werte.machtWw
       ? "warmwasser"
       : "heizen"
     : pumpt
       ? "pumpe"
-      : kw == null && w.brenner == null && w.modulation == null
+      : kw == null && werte.brenner == null && werte.modulation == null
         ? "unbekannt"
         : "aus";
 
-  const spreizung = w.vorlauf != null && w.ruecklauf != null ? w.vorlauf - w.ruecklauf : null;
-  const kond = an && w.ruecklauf != null ? kondensation(w.ruecklauf, gas) : null;
-  const etaHi = an && w.ruecklauf != null ? wirkungsgradHi(w.ruecklauf, gas) : null;
+  const spreizung = werte.vorlauf != null && werte.ruecklauf != null ? werte.vorlauf - werte.ruecklauf : null;
+  const kond = an && werte.ruecklauf != null ? kondensation(werte.ruecklauf, gas) : null;
+  const etaHi = an && werte.ruecklauf != null ? wirkungsgradHi(werte.ruecklauf, gas) : null;
   const etaHs = etaHi != null ? etaHi / GASE[gas].hsHi : null;
   // Höhe der Flamme: nach dem Gas, sonst nach der Modulation, und nie unter der kleinsten Leistung.
-  const nenn = b.nennKw ?? 20;
-  const min = Math.min(nenn, b.minKw ?? 0);
-  const teil = (w.modulation ?? 30) / 100;
+  const nenn = brenner.nennKw ?? 20;
+  const min = Math.min(nenn, brenner.minKw ?? 0);
+  const teil = (werte.modulation ?? 30) / 100;
   const last = an
-    ? klemm(Math.max(min, fliesst ? kw : b.nullIstMin ? min + (nenn - min) * teil : nenn * teil) / nenn, 0.12, 1)
+    ? klemm(Math.max(min, fliesst ? kw : brenner.nullIstMin ? min + (nenn - min) * teil : nenn * teil) / nenn, 0.12, 1)
     : 0;
   // Der Zähler hinkt dem Brenner nach: Beim Zünden steht er noch, danach meldet er kurz weiter.
   const nutzKw = fliesst && etaHs != null ? kw * etaHs : null;
@@ -210,12 +210,12 @@ export function rechne(w: KesselWerte, kw: number | null, gas: Gas = "gas", b: B
 }
 
 // Für alles außer Gas gibt es keine Schätzung des Wirkungsgrads. Fernwärme zählt die Wärme selbst.
-export function rechneFuer(art: string, w: KesselWerte, kw: number | null, b: Brenner = {}): Rechnung {
-  if (istGas(art)) return rechne(w, kw, art, b);
-  const r = rechne(w, kw, "gas", b);
+export function rechneFuer(art: string, werte: KesselWerte, kw: number | null, brenner: Brenner = {}): Rechnung {
+  if (istGas(art)) return rechne(werte, kw, art, brenner);
+  const rechnung = rechne(werte, kw, "gas", brenner);
   const nutzKw = art === "fernwaerme" && (kw ?? 0) > 0 ? kw : null;
   return {
-    ...r,
+    ...rechnung,
     kond: null,
     etaHi: null,
     etaHs: null,
@@ -224,6 +224,8 @@ export function rechneFuer(art: string, w: KesselWerte, kw: number | null, b: Br
     kondensatLh: null,
     nutzKw,
     literMin:
-      nutzKw != null && r.spreizung != null && r.spreizung >= 3 ? (nutzKw / (1.163 * r.spreizung)) * (1000 / 60) : null,
+      nutzKw != null && rechnung.spreizung != null && rechnung.spreizung >= 3
+        ? (nutzKw / (1.163 * rechnung.spreizung)) * (1000 / 60)
+        : null,
   };
 }

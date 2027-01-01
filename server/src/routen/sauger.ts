@@ -38,8 +38,8 @@ const letzte = (): Record<string, string> => {
 };
 
 const uebersicht = () => {
-  const c = ladeConfig();
-  const t = c.plan
+  const konfig = ladeConfig();
+  const termine = konfig.plan
     .map((p) => ({ p, d: naechster(p) }))
     .filter((x) => x.d)
     .sort((a, b) => a.d!.getTime() - b.d!.getTime())[0];
@@ -49,10 +49,10 @@ const uebersicht = () => {
     sauger: alleSauger(),
     raeume: hausRaeume(),
     letzte: letzte(),
-    auftraege: c.auftraege,
-    plan: c.plan,
-    imUrlaub: c.imUrlaub,
-    naechster: t ? { am: t.d!.getTime(), auftrag: t.p.auftrag } : null,
+    auftraege: konfig.auftraege,
+    plan: konfig.plan,
+    imUrlaub: konfig.imUrlaub,
+    naechster: termine ? { am: termine.d!.getTime(), auftrag: termine.p.auftrag } : null,
   };
 };
 
@@ -67,9 +67,9 @@ router.get("/api/sauger/:id/karte", (req, res) => {
 
 // Passt die Karte des Roboters auf ein Geschoss? Liefert Lage und Vorschlag für die Räume, gespeichert wird nichts.
 router.get("/api/sauger/:id/lage", (req, res) => {
-  const k = rohKarte(req.params.id);
-  if (!k) return void res.json({ ok: false, error: "Der Roboter hat noch keine Karte geliefert." });
-  const g =
+  const karte = rohKarte(req.params.id);
+  if (!karte) return void res.json({ ok: false, error: "Der Roboter hat noch keine Karte geliefert." });
+  const geschosse =
     typeof req.query.geschoss === "string"
       ? [req.query.geschoss]
       : [
@@ -80,12 +80,12 @@ router.get("/api/sauger/:id/lage", (req, res) => {
           ),
         ];
 
-  const l = proben(k);
-  const best = g
+  const messproben = proben(karte);
+  const best = geschosse
     .flatMap((x) => {
       const r = planVon(x);
-      const s = suche(l, r);
-      return s ? [{ geschoss: x, ...s, raeume: vorschlag(s.passung, l, r) }] : [];
+      const s = suche(messproben, r);
+      return s ? [{ geschoss: x, ...s, raeume: vorschlag(s.passung, messproben, r) }] : [];
     })
     .sort((a, b) => b.guete - a.guete)[0];
 
@@ -125,22 +125,22 @@ router.post("/api/sauger/befehl", async (req, res) => {
 
 // Sofort reinigen: entweder ein gespeicherter Auftrag oder Räume mit Art.
 router.post("/api/sauger/reinigen", async (req, res) => {
-  const a = req.body?.auftrag ? (ladeConfig().auftraege.find((x) => x.id === req.body.auftrag) ?? null) : null;
-  const w = a ?? liesAuswahl(req.body);
-  if (!w) {
+  const auftrag = req.body?.auftrag ? (ladeConfig().auftraege.find((x) => x.id === req.body.auftrag) ?? null) : null;
+  const auswahl = auftrag ?? liesAuswahl(req.body);
+  if (!auswahl) {
     return void res
       .status(400)
       .json({ ok: false, error: req.body?.auftrag ? "Diesen Auftrag gibt es nicht mehr." : "Räume oder Art fehlen" });
   }
 
-  const l = await reinige(w, a?.name ?? null, req.body?.warten === true);
-  const gut = l.filter((x) => x.ok);
-  const text = l
+  const antworten = await reinige(auswahl, auftrag?.name ?? null, req.body?.warten === true);
+  const gut = antworten.filter((x) => x.ok);
+  const text = antworten
     .map((x) => (x.ok ? `„${x.roboter}“ ${x.text}.` : `${x.roboter ? `„${x.roboter}“: ` : ""}${x.text}`))
     .join(" ");
   res.json({
     ok: gut.length > 0,
-    teilweise: gut.length > 0 && gut.length < l.length,
+    teilweise: gut.length > 0 && gut.length < antworten.length,
     text,
     error: gut.length ? undefined : text,
   });

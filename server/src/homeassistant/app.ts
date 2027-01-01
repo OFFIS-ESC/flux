@@ -86,24 +86,24 @@ export interface Dienst {
 // Zugang zum MQTT-Broker von Home Assistant erfragen. null, wenn es keinen gibt.
 export async function mqttDienst(): Promise<Dienst | null> {
   if (!ALS_APP) return null;
-  let d: any;
+  let daten: any;
   try {
-    d = await frage("/services/mqtt");
+    daten = await frage("/services/mqtt");
   } catch {
     return null;
   } // keine Mosquitto-App installiert
 
-  if (!d?.host) return null;
+  if (!daten?.host) return null;
   // FLUX läuft im Netz des Rechners und kennt die internen Namen nicht. Die Mosquitto-App ist
   // dort unter der eigenen Adresse erreichbar.
-  const host = await lookup(d.host).then(
-    () => d.host as string,
+  const host = await lookup(daten.host).then(
+    () => daten.host as string,
     () => "127.0.0.1",
   );
   return {
-    adresse: `${d.ssl ? "mqtts" : "mqtt"}://${host}:${d.port ?? 1883}`,
-    benutzer: d.username ?? "",
-    passwort: d.password ?? "",
+    adresse: `${daten.ssl ? "mqtts" : "mqtt"}://${host}:${daten.port ?? 1883}`,
+    benutzer: daten.username ?? "",
+    passwort: daten.password ?? "",
   };
 }
 

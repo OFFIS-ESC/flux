@@ -95,31 +95,31 @@ export function readValloxState(cfg: ValloxMqttCfg): ValloxState {
       ? verstummtExtern(cfg.host, cfg.port ?? 1883, namen, 12 * 3600_000)
       : verstummt(namen, 12 * 3600_000);
   if (still) return { ok: false, error: still };
-  const st: ValloxState = { ok: true };
+  const zustand: ValloxState = { ok: true };
   try {
     if (stateRaw) {
-      const s = JSON.parse(stateRaw);
-      st.speed = alsNum(feld(s, "speed", "fanspeed", "fan_speed", "fan"));
-      const m = feld(s, "mode");
-      if (m != null) st.mode = String(m);
+      const daten = JSON.parse(stateRaw);
+      zustand.speed = alsNum(feld(daten, "speed", "fanspeed", "fan_speed", "fan"));
+      const betriebsart = feld(daten, "mode");
+      if (betriebsart != null) zustand.mode = String(betriebsart);
       // An/Aus wird aus dem MODUS abgeleitet (mode "OFF" = aus, sonst an), da das
       // Feld "on" in der Firmware nur lesbar/unzuverlässig ist. Fallback auf "on",
       // falls kein mode geliefert wird.
-      if (st.mode != null) {
-        st.on = st.mode.toUpperCase() !== "OFF";
+      if (zustand.mode != null) {
+        zustand.on = zustand.mode.toUpperCase() !== "OFF";
       } else {
-        st.on = alsBool(feld(s, "on", "power", "state"));
+        zustand.on = alsBool(feld(daten, "on", "power", "state"));
       }
 
-      st.heating = alsBool(feld(s, "heating", "heat"));
-      st.fault = alsBool(feld(s, "fault", "error"));
-      st.serviceNeeded = alsBool(feld(s, "service_needed", "serviceNeeded", "service"));
-      st.heatTarget = alsNum(feld(s, "heat_target", "heatTarget", "target"));
+      zustand.heating = alsBool(feld(daten, "heating", "heat"));
+      zustand.fault = alsBool(feld(daten, "fault", "error"));
+      zustand.serviceNeeded = alsBool(feld(daten, "service_needed", "serviceNeeded", "service"));
+      zustand.heatTarget = alsNum(feld(daten, "heat_target", "heatTarget", "target"));
       // Temperaturen können auch im state stecken.
-      st.tempOutside = alsNum(feld(s, "temp_outside", "tempOutside", "t_outside", "outside"));
-      st.tempInside = alsNum(feld(s, "temp_inside", "tempInside", "t_inside", "inside"));
-      st.tempIncoming = alsNum(feld(s, "temp_incoming", "tempIncoming", "t_incoming", "incoming"));
-      st.tempExhaust = alsNum(feld(s, "temp_exhaust", "tempExhaust", "t_exhaust", "exhaust"));
+      zustand.tempOutside = alsNum(feld(daten, "temp_outside", "tempOutside", "t_outside", "outside"));
+      zustand.tempInside = alsNum(feld(daten, "temp_inside", "tempInside", "t_inside", "inside"));
+      zustand.tempIncoming = alsNum(feld(daten, "temp_incoming", "tempIncoming", "t_incoming", "incoming"));
+      zustand.tempExhaust = alsNum(feld(daten, "temp_exhaust", "tempExhaust", "t_exhaust", "exhaust"));
     }
   } catch {
     /* state unlesbar */
@@ -129,20 +129,20 @@ export function readValloxState(cfg: ValloxMqttCfg): ValloxState {
     if (tempRaw) {
       // temp-Topic: JSON mit temp_outside/temp_inside/temp_incoming/temp_exhaust
       // (bestätigt aus echten Daten). Zusätzlich tolerant für Varianten.
-      const t = tempRaw.trim();
-      if (t.startsWith("{")) {
-        const o = JSON.parse(t);
-        st.tempOutside = st.tempOutside ?? alsNum(feld(o, "temp_outside", "outside", "t_outside"));
-        st.tempInside = st.tempInside ?? alsNum(feld(o, "temp_inside", "inside", "t_inside"));
-        st.tempIncoming = st.tempIncoming ?? alsNum(feld(o, "temp_incoming", "incoming", "t_incoming"));
-        st.tempExhaust = st.tempExhaust ?? alsNum(feld(o, "temp_exhaust", "exhaust", "t_exhaust"));
+      const text = tempRaw.trim();
+      if (text.startsWith("{")) {
+        const o = JSON.parse(text);
+        zustand.tempOutside = zustand.tempOutside ?? alsNum(feld(o, "temp_outside", "outside", "t_outside"));
+        zustand.tempInside = zustand.tempInside ?? alsNum(feld(o, "temp_inside", "inside", "t_inside"));
+        zustand.tempIncoming = zustand.tempIncoming ?? alsNum(feld(o, "temp_incoming", "incoming", "t_incoming"));
+        zustand.tempExhaust = zustand.tempExhaust ?? alsNum(feld(o, "temp_exhaust", "exhaust", "t_exhaust"));
       }
     }
   } catch {
     /* temp unlesbar */
   }
 
-  return st;
+  return zustand;
 }
 
 // --- Steuerung: JSON-Kommando auf <basis>/set publizieren ---

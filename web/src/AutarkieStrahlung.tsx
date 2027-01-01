@@ -4,7 +4,7 @@
 // Diagramm: Autarkie je Tag über der Sonneneinstrahlung.
 
 import { useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { Karte, Legende, useAusblenden } from "./ui/Bausteine";
 import { StreuDiagramm } from "./ui/Diagramm";
@@ -83,19 +83,19 @@ export function AutarkieStrahlung() {
             yMax={100}
             reihen={reihen
               .filter((r) => !aus.has(r.id))
-              .map((r) => ({
-                id: r.id,
-                label: r.label,
-                farbe: r.farbe,
-                punkte: r.p.map((p) => ({
-                  x: p.solar,
-                  y: Math.max(0, Math.min(100, p.autarkie)),
-                  titel: `${new Date(p.ts).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit" })}`,
+              .map((reihe) => ({
+                id: reihe.id,
+                label: reihe.label,
+                farbe: reihe.farbe,
+                punkte: reihe.p.map((punkt) => ({
+                  x: punkt.solar,
+                  y: Math.max(0, Math.min(100, punkt.autarkie)),
+                  titel: `${new Date(punkt.ts).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit" })}`,
                   zeilen: [
-                    { label: "Autarkie", wert: `${nf(p.autarkie, 0)} %` },
-                    { label: "Strahlung", wert: `${nf(p.solar, 0)} W/m²` },
-                    { label: "Verbrauch", wert: `${nf(p.verbrauch, 2)} kWh` },
-                    ...(p.geladen ? [{ label: "Auto geladen", wert: `${nf(p.ladeKwh, 2)} kWh` }] : []),
+                    { label: "Autarkie", wert: `${zahlText(punkt.autarkie, 0)} %` },
+                    { label: "Strahlung", wert: `${zahlText(punkt.solar, 0)} W/m²` },
+                    { label: "Verbrauch", wert: `${zahlText(punkt.verbrauch, 2)} kWh` },
+                    ...(punkt.geladen ? [{ label: "Auto geladen", wert: `${zahlText(punkt.ladeKwh, 2)} kWh` }] : []),
                   ],
                 })),
               }))}
@@ -107,15 +107,15 @@ export function AutarkieStrahlung() {
           />
           {laden && fehlt > 0 && (
             <p className="ui-neben">
-              Insgesamt lud das Auto in {laden.stunden} Stunden ({nf(laden.kwh, 0)} kWh).{" "}
+              Insgesamt lud das Auto in {laden.stunden} Stunden ({zahlText(laden.kwh, 0)} kWh).{" "}
               {fehlt === 1 ? "Eine Stunde davon fehlt" : `${fehlt} Stunden davon fehlen`} hier, weil keine Sonne schien
               oder Wetterdaten fehlen.
             </p>
           )}
           {laden && luecke && (
             <p className="ui-neben">
-              evcc hat im selben Zeitraum {nf(laden.evccKwh!, 0)} kWh gezählt, FLUX hat nur {nf(laden.kwh, 0)} kWh
-              aufgezeichnet. Einige Ladestunden stehen deshalb unter „ohne Autoladung“.
+              evcc hat im selben Zeitraum {zahlText(laden.evccKwh!, 0)} kWh gezählt, FLUX hat nur{" "}
+              {zahlText(laden.kwh, 0)} kWh aufgezeichnet. Einige Ladestunden stehen deshalb unter „ohne Autoladung“.
             </p>
           )}
         </>

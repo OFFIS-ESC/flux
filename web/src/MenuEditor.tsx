@@ -31,7 +31,7 @@ function ziele(l: MenuNode[], ohne: string, tiefe = 0): Array<{ id: string; l: s
 }
 
 // Nur die Abweichungen vom Standardmenü, so wie sie gespeichert werden.
-export function menueKonfig(l: MenuNode[], standard: MenuNode[]): MenuConfigNode[] {
+export function menueKonfig(eintraege: MenuNode[], standard: MenuNode[]): MenuConfigNode[] {
   const namen = new Map<string, string>();
   (function f(x: MenuNode[]) {
     for (const n of x) {
@@ -40,15 +40,15 @@ export function menueKonfig(l: MenuNode[], standard: MenuNode[]): MenuConfigNode
     }
   })(standard);
 
-  const g = (x: MenuNode[]): MenuConfigNode[] =>
+  const gekuerzt = (x: MenuNode[]): MenuConfigNode[] =>
     x.map((n) => ({
       id: n.id,
       ...(n.hidden && { hidden: true }),
       ...(n.immer && { immer: true }),
-      ...(n.children && { ...(namen.get(n.id) !== n.label && { label: n.label }), children: g(n.children) }),
+      ...(n.children && { ...(namen.get(n.id) !== n.label && { label: n.label }), children: gekuerzt(n.children) }),
     }));
 
-  return g(l);
+  return gekuerzt(eintraege);
 }
 
 export function MenuEditor({ nodes, onChange }: { nodes: MenuNode[]; onChange: (n: MenuNode[]) => void }) {
@@ -68,45 +68,45 @@ export function MenuEditor({ nodes, onChange }: { nodes: MenuNode[]; onChange: (
     });
 
   // Eine Seite, für die noch das Gerät fehlt, erscheint von selbst. Der Schalter zeigt sie schon jetzt.
-  const a = useAusstattung();
-  const wartet = (n: MenuNode) => !n.children && !!SEITEN[n.id] && !SEITEN[n.id].da(a);
+  const ausstattung = useAusstattung();
+  const wartet = (n: MenuNode) => !n.children && !!SEITEN[n.id] && !SEITEN[n.id].da(ausstattung);
   const zu = (n: MenuNode) => !!n.hidden || (wartet(n) && !n.immer);
-  const ebene = (l: MenuNode[]): ReactNode =>
-    l.map((n, i) => (
-      <div key={n.id || "start"}>
+  const ebene = (eintraege: MenuNode[]): ReactNode =>
+    eintraege.map((menuepunkt, i) => (
+      <div key={menuepunkt.id || "start"}>
         <Klappzeile
-          ruht={zu(n)}
-          name={n.children ? <strong>{n.label}</strong> : n.label || "Gesamtansicht"}
+          ruht={zu(menuepunkt)}
+          name={menuepunkt.children ? <strong>{menuepunkt.label}</strong> : menuepunkt.label || "Gesamtansicht"}
           neben={
-            n.children
-              ? `Gruppe, ${n.children.length} ${n.children.length === 1 ? "Eintrag" : "Einträge"}`
-              : wartet(n) && !n.immer && !n.hidden
-                ? `erscheint ${SEITEN[n.id].wann}`
-                : wartet(n) && n.immer && !n.hidden
-                  ? `von dir eingeblendet, erscheint sonst ${SEITEN[n.id].wann}`
+            menuepunkt.children
+              ? `Gruppe, ${menuepunkt.children.length} ${menuepunkt.children.length === 1 ? "Eintrag" : "Einträge"}`
+              : wartet(menuepunkt) && !menuepunkt.immer && !menuepunkt.hidden
+                ? `erscheint ${SEITEN[menuepunkt.id].wann}`
+                : wartet(menuepunkt) && menuepunkt.immer && !menuepunkt.hidden
+                  ? `von dir eingeblendet, erscheint sonst ${SEITEN[menuepunkt.id].wann}`
                   : undefined
           }
           rechts={
             <Schalter
-              an={!zu(n)}
-              label={`${n.label || "Gesamtansicht"} anzeigen`}
+              an={!zu(menuepunkt)}
+              label={`${menuepunkt.label || "Gesamtansicht"} anzeigen`}
               onChange={(v) =>
-                aendere(n.id, (c) => {
+                aendere(menuepunkt.id, (c) => {
                   const x = c.arr[c.i];
-                  x.hidden = !v && !wartet(n);
-                  if (wartet(n)) x.immer = v;
+                  x.hidden = !v && !wartet(menuepunkt);
+                  if (wartet(menuepunkt)) x.immer = v;
                 })
               }
             />
           }
         >
-          {n.children && (
+          {menuepunkt.children && (
             <Formular>
               <TextFeld
                 label="Name der Gruppe"
-                wert={n.label}
+                wert={menuepunkt.label}
                 onChange={(label) =>
-                  aendere(n.id, (c) => {
+                  aendere(menuepunkt.id, (c) => {
                     c.arr[c.i].label = label;
                   })
                 }
@@ -119,7 +119,7 @@ export function MenuEditor({ nodes, onChange }: { nodes: MenuNode[]; onChange: (
               className="ui-btn ui-btn-quad"
               aria-label="Nach oben"
               disabled={i === 0}
-              onClick={() => tausche(n.id, -1)}
+              onClick={() => tausche(menuepunkt.id, -1)}
             >
               <Symbol name="hoch" groesse={16} />
             </button>
@@ -127,8 +127,8 @@ export function MenuEditor({ nodes, onChange }: { nodes: MenuNode[]; onChange: (
               type="button"
               className="ui-btn ui-btn-quad"
               aria-label="Nach unten"
-              disabled={i === l.length - 1}
-              onClick={() => tausche(n.id, 1)}
+              disabled={i === eintraege.length - 1}
+              onClick={() => tausche(menuepunkt.id, 1)}
             >
               <Symbol name="runter" groesse={16} />
             </button>
@@ -139,7 +139,7 @@ export function MenuEditor({ nodes, onChange }: { nodes: MenuNode[]; onChange: (
               onChange={(e) => {
                 const z = e.target.value;
                 if (z) {
-                  aendere(n.id, (c, t) => {
+                  aendere(menuepunkt.id, (c, t) => {
                     const [x] = c.arr.splice(c.i, 1);
                     const g = z === "__oben__" ? null : finde(t, z);
                     (g ? g.arr[g.i].children! : t).push(x);
@@ -149,19 +149,19 @@ export function MenuEditor({ nodes, onChange }: { nodes: MenuNode[]; onChange: (
             >
               <option value="">Verschieben nach …</option>
               <option value="__oben__">Oberste Ebene</option>
-              {ziele(nodes, n.id).map((z) => (
+              {ziele(nodes, menuepunkt.id).map((z) => (
                 <option key={z.id} value={z.id}>
                   {z.l}
                 </option>
               ))}
             </select>
-            {n.children && (
+            {menuepunkt.children && (
               <>
                 <button
                   type="button"
                   className="ui-btn"
                   onClick={() =>
-                    aendere(n.id, (c) => {
+                    aendere(menuepunkt.id, (c) => {
                       c.arr[c.i].children!.push(neueGruppe());
                     })
                   }
@@ -172,7 +172,7 @@ export function MenuEditor({ nodes, onChange }: { nodes: MenuNode[]; onChange: (
                   type="button"
                   className="ui-btn"
                   onClick={() =>
-                    aendere(n.id, (c) => {
+                    aendere(menuepunkt.id, (c) => {
                       c.arr.splice(c.i, 1, ...c.arr[c.i].children!);
                     })
                   }
@@ -183,7 +183,7 @@ export function MenuEditor({ nodes, onChange }: { nodes: MenuNode[]; onChange: (
             )}
           </div>
         </Klappzeile>
-        {!!n.children?.length && <div className="me-ebene">{ebene(n.children)}</div>}
+        {!!menuepunkt.children?.length && <div className="me-ebene">{ebene(menuepunkt.children)}</div>}
       </div>
     ));
 

@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from "react";
 import type { Ausstattung } from "./ausstattung";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 
 export interface Bedingung {
   id: string;
@@ -107,14 +107,14 @@ const LEER: Daten = {
 
 // Auswahllisten für Regeln laden: Quellen, Geräte, Szenen und Kanäle.
 export function useRegelDaten(regeln: Optionen): Daten {
-  const [d, setD] = useState<Daten>(LEER);
+  const [daten, setDaten] = useState<Daten>(LEER);
   useEffect(() => {
     let ab = false;
     const hole = (u: string, f: (j: any) => Partial<Daten>) => {
       fetch(u)
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
-          if (j && !ab) setD((x) => ({ ...x, ...f(j) }));
+          if (j && !ab) setDaten((x) => ({ ...x, ...f(j) }));
         })
         .catch(() => {});
     };
@@ -132,7 +132,7 @@ export function useRegelDaten(regeln: Optionen): Daten {
       kameras: (j.cameras ?? []).map((c: any) => [`${c.sourceId}|${c.number}`, c.name]),
     }));
 
-    for (const [u, k] of [
+    for (const [pfad, datenfeld] of [
       ["vallox", "vallox"],
       ["air", "luft"],
       ["prusa", "drucker"],
@@ -141,7 +141,7 @@ export function useRegelDaten(regeln: Optionen): Daten {
       ["evcc", "evcc"],
       ["klima", "klima"],
     ] as Array<[string, keyof Daten]>) {
-      hole(`api/${u}/devices`, (j) => ({ [k]: paare(j.devices) }));
+      hole(`api/${pfad}/devices`, (j) => ({ [datenfeld]: paare(j.devices) }));
     }
 
     hole("api/sauger", (j) => ({ sauger: paare((j.auftraege ?? []).map((a: any) => ({ id: a.id, label: a.name }))) }));
@@ -151,7 +151,7 @@ export function useRegelDaten(regeln: Optionen): Daten {
     };
   }, []);
 
-  return { ...d, regeln };
+  return { ...daten, regeln };
 }
 
 // ---- Eingaben --------------------------------------------------------------
@@ -209,9 +209,9 @@ const nurEins = (o: Optionen) => (o.length === 1 ? o[0][0] : undefined);
 const name = (o: Optionen, id: any, leer = "?") =>
   o.find(([v]) => v === String(id))?.[1] ?? (!id ? leer : o.length ? "nicht mehr vorhanden" : "…");
 
-const z = (v: any) =>
+const zahlText0 = (v: any) =>
   typeof v === "number"
-    ? nf(v, Number.isInteger(v) ? 0 : v < 10 && v > -10 ? 2 : 1)
+    ? zahlText(v, Number.isInteger(v) ? 0 : v < 10 && v > -10 ? 2 : 1)
         .replace(/(,\d*?)0+$/, "$1")
         .replace(/,$/, "")
     : "?";
@@ -232,14 +232,14 @@ const OPS: Optionen = [
   ["!=", "ungleich"],
 ];
 
-const op = (o?: string) => OPS.find(([v]) => v === o)?.[1] ?? "?";
+const vergleichText = (o?: string) => OPS.find(([v]) => v === o)?.[1] ?? "?";
 
-const GL: Optionen = [
+const optionen: Optionen = [
   ["gt", "über"],
   ["lt", "unter"],
 ];
 
-const gl = (c?: string) => (c === "lt" ? "unter" : "über");
+const grenzText = (c?: string) => (c === "lt" ? "unter" : "über");
 const TAGE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
 // Wochentage in Kurzform. Alle Tage ergeben leeren Text.
@@ -291,7 +291,7 @@ const EVCC: Optionen = [
 ];
 
 const evccName = (m: any) => (m === "pv" || m === "minpv" ? "Smart" : name(EVCC, m));
-const seit = (c: Bedingung) => (c.forMinutes > 0 ? ` seit ${z(c.forMinutes)} min` : "");
+const seit = (c: Bedingung) => (c.forMinutes > 0 ? ` seit ${zahlText0(c.forMinutes)} min` : "");
 
 const dauer = (c: Bedingung) =>
   zahl("mindestens seit", c.forMinutes ?? 0, (v) => ({ forMinutes: v }), { e: "min", min: 0 });
@@ -335,21 +335,21 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
     l: "Messwert",
     gruppe: MESS,
     std: () => ({ metric: "ueberschuss", op: ">", value: 1000 }),
-    felder: (c, d) => [
+    felder: (bedingung, daten) => [
       wahl(
         "Messwert",
-        c.metric,
+        bedingung.metric,
         GROESSEN.map(([v, l]) => [v, l]),
         (v) => ({ metric: v }),
       ),
-      ...(c.metric === "sourcePower" ? [quelle(c, d)] : []),
-      wahl("Vergleich", c.op, OPS, (v) => ({ op: v })),
-      zahl("Wert", c.value, (v) => ({ value: v }), { e: GROESSEN.find(([v]) => v === c.metric)?.[2] }),
-      dauer(c),
+      ...(bedingung.metric === "sourcePower" ? [quelle(bedingung, daten)] : []),
+      wahl("Vergleich", bedingung.op, OPS, (v) => ({ op: v })),
+      zahl("Wert", bedingung.value, (v) => ({ value: v }), { e: GROESSEN.find(([v]) => v === bedingung.metric)?.[2] }),
+      dauer(bedingung),
     ],
     satz: (c, d) => {
       const g = GROESSEN.find(([v]) => v === c.metric);
-      return `${c.metric === "sourcePower" ? `Leistung ${name(d.quellen, c.sourceId)}` : (g?.[1] ?? "?")} ${op(c.op)} ${z(c.value)} ${g?.[2] ?? ""}${seit(c)}`;
+      return `${c.metric === "sourcePower" ? `Leistung ${name(d.quellen, c.sourceId)}` : (g?.[1] ?? "?")} ${vergleichText(c.op)} ${zahlText0(c.value)} ${g?.[2] ?? ""}${seit(c)}`;
     },
   },
   fuelPrice: {
@@ -363,16 +363,16 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
       zahl("Preis", c.value, (v) => ({ value: v }), { e: "€", min: 0 }),
     ],
     satz: (c) =>
-      `${name(SORTEN, c.fuelSorte)} ${op(c.op ?? "<")} ${typeof c.value === "number" ? nf(c.value, 3) : "?"} €`,
+      `${name(SORTEN, c.fuelSorte)} ${vergleichText(c.op ?? "<")} ${typeof c.value === "number" ? zahlText(c.value, 3) : "?"} €`,
   },
   tarifMode: {
     l: "Stromtarif",
     gruppe: MESS,
     std: () => ({ tarifMode: "dyn" }),
-    felder: (c) => [
+    felder: (bedingung) => [
       wahl(
         "Tarif ist",
-        c.tarifMode,
+        bedingung.tarifMode,
         [
           ["dyn", "dynamisch"],
           ["fix", "Festpreis"],
@@ -386,19 +386,19 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
     l: "Zeitfenster",
     gruppe: ZEIT,
     std: () => ({ weekdays: [0, 1, 2, 3, 4, 5, 6], fromHM: "08:00", toHM: "20:00" }),
-    felder: (c) => [
+    felder: (bedingung) => [
       {
         art: "tage",
         l: "Tage",
-        w: c.weekdays?.length ? c.weekdays : [0, 1, 2, 3, 4, 5, 6],
+        w: bedingung.weekdays?.length ? bedingung.weekdays : [0, 1, 2, 3, 4, 5, 6],
         set: (v) => ({ weekdays: v }),
       },
-      { art: "zeit", l: "von", w: c.fromHM ?? "00:00", set: (v) => ({ fromHM: v }) },
+      { art: "zeit", l: "von", w: bedingung.fromHM ?? "00:00", set: (v) => ({ fromHM: v }) },
       {
         art: "zeit",
         l: "bis",
-        w: c.toHM ?? "23:59",
-        h: (c.fromHM ?? "00:00") > (c.toHM ?? "23:59") ? "am nächsten Tag" : undefined,
+        w: bedingung.toHM ?? "23:59",
+        h: (bedingung.fromHM ?? "00:00") > (bedingung.toHM ?? "23:59") ? "am nächsten Tag" : undefined,
         set: (v) => ({ toHM: v }),
       },
     ],
@@ -426,7 +426,7 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
         h: "zählt ab dem Einschalten der Regel",
       }),
     ],
-    satz: (c) => `Regel läuft seit ${z(c.forMinutes ?? 0)} min`,
+    satz: (c) => `Regel läuft seit ${zahlText0(c.forMinutes ?? 0)} min`,
   },
   urlaub: {
     l: "Urlaubsmodus",
@@ -453,7 +453,7 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
       quelle(c, d),
       zahl("mindestens seit", c.forMinutes ?? 60, (v) => ({ forMinutes: v }), { e: "min", min: 0 }),
     ],
-    satz: (c, d) => `${name(d.quellen, c.sourceId)} seit ${z(c.forMinutes ?? 60)} min nicht erreichbar`,
+    satz: (c, d) => `${name(d.quellen, c.sourceId)} seit ${zahlText0(c.forMinutes ?? 60)} min nicht erreichbar`,
   },
   sourceOffline: {
     l: "Quelle meldet Störung",
@@ -483,18 +483,18 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
   hueState: {
     l: "Leuchte oder Hue-Sensor",
     gruppe: GERAET,
-    felder: (c, d) => {
-      const h = d.hue.find((x) => x.serviceId === c.hueServiceId);
-      const bew = h ? h.kind === "motion" : c.hueExpectMotion != null;
+    felder: (bedingung, daten) => {
+      const leuchte = daten.hue.find((x) => x.serviceId === bedingung.hueServiceId);
+      const bew = leuchte ? leuchte.kind === "motion" : bedingung.hueExpectMotion != null;
       return [
         wahl(
           "Gerät",
-          c.hueServiceId,
-          d.hue
+          bedingung.hueServiceId,
+          daten.hue
             .filter((x) => ["light", "motion"].includes(x.kind))
             .map((x) => [x.serviceId, `${x.name}${x.room ? `, ${x.room}` : ""}`]),
           (v) => {
-            const n = d.hue.find((x) => x.serviceId === v);
+            const n = daten.hue.find((x) => x.serviceId === v);
             return {
               hueSourceId: n?.sourceId,
               hueServiceId: v,
@@ -503,11 +503,11 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
             };
           },
         ),
-        ...(c.hueServiceId
+        ...(bedingung.hueServiceId
           ? [
               bew
-                ? jaNein("Zustand", c.hueExpectMotion, "Bewegung", "keine Bewegung", "hueExpectMotion")
-                : jaNein("Zustand", c.hueExpectOn, "ein", "aus", "hueExpectOn"),
+                ? jaNein("Zustand", bedingung.hueExpectMotion, "Bewegung", "keine Bewegung", "hueExpectMotion")
+                : jaNein("Zustand", bedingung.hueExpectOn, "ein", "aus", "hueExpectOn"),
             ]
           : []),
       ];
@@ -518,45 +518,51 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
   ccuState: {
     l: "Gerät im Haus (Homematic, Home Assistant)",
     gruppe: GERAET,
-    felder: (c, d) => {
-      const g = hubDev(d, c.ccuIseId);
-      const a = g ? hubArt(g.kind) : c.ccuExpectBool != null ? "ja" : c.ccuExpectString != null ? "schloss" : "zahl";
-      const [ja, nein] = HUBJA[g?.kind ?? ""] ?? ["ja", "nein"];
+    felder: (bedingung, daten) => {
+      const geraet = hubDev(daten, bedingung.ccuIseId);
+      const hubart = geraet
+        ? hubArt(geraet.kind)
+        : bedingung.ccuExpectBool != null
+          ? "ja"
+          : bedingung.ccuExpectString != null
+            ? "schloss"
+            : "zahl";
+      const [jaText, nein] = HUBJA[geraet?.kind ?? ""] ?? ["ja", "nein"];
       return [
-        wahl("Gerät", c.ccuIseId, hubListe(d.hub), (v) => {
-          const n = hubDev(d, v);
-          const na = hubArt(n?.kind);
+        wahl("Gerät", bedingung.ccuIseId, hubListe(daten.hub), (gewaehlte) => {
+          const neues = hubDev(daten, gewaehlte);
+          const neueArt = hubArt(neues?.kind);
           return {
-            ccuSourceId: n?.sourceId,
-            ccuIseId: v,
-            ccuExpectBool: na === "ja" ? true : undefined,
-            ccuExpectString: na === "schloss" ? "LOCKED" : undefined,
-            ccuCompare: na === "zahl" ? "gt" : undefined,
-            ccuThreshold: na === "zahl" ? 0 : undefined,
+            ccuSourceId: neues?.sourceId,
+            ccuIseId: gewaehlte,
+            ccuExpectBool: neueArt === "ja" ? true : undefined,
+            ccuExpectString: neueArt === "schloss" ? "LOCKED" : undefined,
+            ccuCompare: neueArt === "zahl" ? "gt" : undefined,
+            ccuThreshold: neueArt === "zahl" ? 0 : undefined,
           };
         }),
-        ...(!c.ccuIseId
+        ...(!bedingung.ccuIseId
           ? []
-          : a === "ja"
-            ? [jaNein("Zustand", c.ccuExpectBool, ja, nein, "ccuExpectBool")]
-            : a === "schloss"
+          : hubart === "ja"
+            ? [jaNein("Zustand", bedingung.ccuExpectBool, jaText, nein, "ccuExpectBool")]
+            : hubart === "schloss"
               ? [
-                  wahl("Zustand", c.ccuExpectString, SCHLOSS, (v) => ({
+                  wahl("Zustand", bedingung.ccuExpectString, SCHLOSS, (v) => ({
                     ccuExpectString: v,
                     ccuThreshold: undefined,
                     ccuCompare: undefined,
                   })),
                 ]
               : [
-                  wahl("Vergleich", c.ccuCompare ?? "gt", GL, (v) => ({ ccuCompare: v })),
-                  zahl("Wert", c.ccuThreshold, (v) => ({ ccuThreshold: v }), { e: g?.einheit }),
+                  wahl("Vergleich", bedingung.ccuCompare ?? "gt", optionen, (v) => ({ ccuCompare: v })),
+                  zahl("Wert", bedingung.ccuThreshold, (v) => ({ ccuThreshold: v }), { e: geraet?.einheit }),
                 ]),
       ];
     },
     satz: (c, d) => {
       const g = hubDev(d, c.ccuIseId);
       const [ja, nein] = HUBJA[g?.kind ?? ""] ?? ["ja", "nein"];
-      let zustand = `${gl(c.ccuCompare)} ${z(c.ccuThreshold)} ${g?.einheit ?? ""}`;
+      let zustand = `${grenzText(c.ccuCompare)} ${zahlText0(c.ccuThreshold)} ${g?.einheit ?? ""}`;
       if (c.ccuExpectBool != null) zustand = c.ccuExpectBool ? ja : nein;
       else if (c.ccuExpectString != null) zustand = name(SCHLOSS, c.ccuExpectString);
       return `${hubName(d, c.ccuIseId)} ${zustand}`.trim();
@@ -586,11 +592,11 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
     l: "Klimaanlage",
     gruppe: GERAET,
     std: (d) => ({ klimaSourceId: nurEins(d.klima), klimaExpectPower: true }),
-    felder: (c, d) => [
-      wahl("Klimaanlage", c.klimaSourceId, d.klima, (v) => ({ klimaSourceId: v })),
+    felder: (bedingung, daten) => [
+      wahl("Klimaanlage", bedingung.klimaSourceId, daten.klima, (v) => ({ klimaSourceId: v })),
       wahl(
         "Prüfen",
-        c.klimaExpectPower != null ? "power" : "temp",
+        bedingung.klimaExpectPower != null ? "power" : "temp",
         [
           ["power", "ein oder aus"],
           ["temp", "Raumtemperatur"],
@@ -600,25 +606,25 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
             ? { klimaExpectPower: true, klimaThreshold: undefined, klimaCompare: undefined }
             : { klimaExpectPower: undefined, klimaCompare: "gt", klimaThreshold: 24 },
       ),
-      ...(c.klimaExpectPower != null
-        ? [jaNein("Zustand", c.klimaExpectPower, "ein", "aus", "klimaExpectPower")]
+      ...(bedingung.klimaExpectPower != null
+        ? [jaNein("Zustand", bedingung.klimaExpectPower, "ein", "aus", "klimaExpectPower")]
         : [
-            wahl("Vergleich", c.klimaCompare ?? "gt", GL, (v) => ({ klimaCompare: v })),
-            zahl("Temperatur", c.klimaThreshold, (v) => ({ klimaThreshold: v }), { e: "°C" }),
+            wahl("Vergleich", bedingung.klimaCompare ?? "gt", optionen, (v) => ({ klimaCompare: v })),
+            zahl("Temperatur", bedingung.klimaThreshold, (v) => ({ klimaThreshold: v }), { e: "°C" }),
           ]),
     ],
     satz: (c, d) =>
-      `${name(d.klima, c.klimaSourceId)} ${c.klimaExpectPower != null ? (c.klimaExpectPower ? "ein" : "aus") : `Raum ${gl(c.klimaCompare)} ${z(c.klimaThreshold)} °C`}`,
+      `${name(d.klima, c.klimaSourceId)} ${c.klimaExpectPower != null ? (c.klimaExpectPower ? "ein" : "aus") : `Raum ${grenzText(c.klimaCompare)} ${zahlText0(c.klimaThreshold)} °C`}`,
   },
   valloxState: {
     l: "Lüftung",
     gruppe: GERAET,
     std: (d) => ({ valloxSourceId: nurEins(d.vallox), valloxExpectPower: true }),
-    felder: (c, d) => [
-      wahl("Lüftung", c.valloxSourceId, d.vallox, (v) => ({ valloxSourceId: v })),
+    felder: (bedingung, daten) => [
+      wahl("Lüftung", bedingung.valloxSourceId, daten.vallox, (v) => ({ valloxSourceId: v })),
       wahl(
         "Prüfen",
-        c.valloxExpectPower != null ? "power" : "speed",
+        bedingung.valloxExpectPower != null ? "power" : "speed",
         [
           ["power", "ein oder aus"],
           ["speed", "Stufe"],
@@ -628,49 +634,49 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
             ? { valloxExpectPower: true, valloxThreshold: undefined, valloxCompare: undefined }
             : { valloxExpectPower: undefined, valloxCompare: "gt", valloxThreshold: 3 },
       ),
-      ...(c.valloxExpectPower != null
-        ? [jaNein("Zustand", c.valloxExpectPower, "ein", "aus", "valloxExpectPower")]
+      ...(bedingung.valloxExpectPower != null
+        ? [jaNein("Zustand", bedingung.valloxExpectPower, "ein", "aus", "valloxExpectPower")]
         : [
-            wahl("Vergleich", c.valloxCompare ?? "gt", GL, (v) => ({ valloxCompare: v })),
-            zahl("Stufe", c.valloxThreshold, (v) => ({ valloxThreshold: v }), { min: 0, max: 8 }),
+            wahl("Vergleich", bedingung.valloxCompare ?? "gt", optionen, (v) => ({ valloxCompare: v })),
+            zahl("Stufe", bedingung.valloxThreshold, (v) => ({ valloxThreshold: v }), { min: 0, max: 8 }),
           ]),
     ],
     satz: (c) =>
-      `Lüftung ${c.valloxExpectPower != null ? (c.valloxExpectPower ? "ein" : "aus") : `${gl(c.valloxCompare)} Stufe ${z(c.valloxThreshold)}`}`,
+      `Lüftung ${c.valloxExpectPower != null ? (c.valloxExpectPower ? "ein" : "aus") : `${grenzText(c.valloxCompare)} Stufe ${zahlText0(c.valloxThreshold)}`}`,
   },
   airState: {
     l: "Luftsensor",
     gruppe: GERAET,
     std: (d) => ({ airSourceId: nurEins(d.luft), airMetric: "pm25", airCompare: "gt", airThreshold: 25 }),
-    felder: (c, d) => [
-      wahl("Sensor", c.airSourceId, d.luft, (v) => ({ airSourceId: v })),
+    felder: (bedingung, daten) => [
+      wahl("Sensor", bedingung.airSourceId, daten.luft, (v) => ({ airSourceId: v })),
       wahl(
         "Messwert",
-        c.airMetric ?? "pm25",
+        bedingung.airMetric ?? "pm25",
         LUFT.map(([v, l]) => [v, l]),
         (v) => ({ airMetric: v }),
       ),
-      wahl("Vergleich", c.airCompare ?? "gt", GL, (v) => ({ airCompare: v })),
-      zahl("Wert", c.airThreshold, (v) => ({ airThreshold: v }), {
-        e: LUFT.find(([v]) => v === (c.airMetric ?? "pm25"))?.[2],
+      wahl("Vergleich", bedingung.airCompare ?? "gt", optionen, (v) => ({ airCompare: v })),
+      zahl("Wert", bedingung.airThreshold, (v) => ({ airThreshold: v }), {
+        e: LUFT.find(([v]) => v === (bedingung.airMetric ?? "pm25"))?.[2],
       }),
     ],
     satz: (c) => {
       const l = LUFT.find(([v]) => v === (c.airMetric ?? "pm25"));
-      return `${l?.[1]} ${gl(c.airCompare)} ${z(c.airThreshold)} ${l?.[2]}`;
+      return `${l?.[1]} ${grenzText(c.airCompare)} ${zahlText0(c.airThreshold)} ${l?.[2]}`;
     },
   },
   prusaState: {
     l: "3D-Drucker",
     gruppe: GERAET,
     std: (d) => ({ prusaSourceId: nurEins(d.drucker), prusaMetric: "printing" }),
-    felder: (c, d) => {
-      const m = c.prusaMetric ?? "progress";
+    felder: (bedingung, daten) => {
+      const messgroesse = bedingung.prusaMetric ?? "progress";
       return [
-        wahl("Drucker", c.prusaSourceId, d.drucker, (v) => ({ prusaSourceId: v })),
+        wahl("Drucker", bedingung.prusaSourceId, daten.drucker, (v) => ({ prusaSourceId: v })),
         wahl(
           "Prüfen",
-          m,
+          messgroesse,
           [
             ["printing", "druckt gerade"],
             ["progress", "Fortschritt"],
@@ -678,12 +684,12 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
           ],
           (v) => ({ prusaMetric: v }),
         ),
-        ...(m === "printing"
+        ...(messgroesse === "printing"
           ? []
           : [
-              wahl("Vergleich", c.prusaCompare ?? "gt", GL, (v) => ({ prusaCompare: v })),
-              zahl("Wert", c.prusaThreshold, (v) => ({ prusaThreshold: v }), {
-                e: m === "progress" ? "%" : "min",
+              wahl("Vergleich", bedingung.prusaCompare ?? "gt", optionen, (v) => ({ prusaCompare: v })),
+              zahl("Wert", bedingung.prusaThreshold, (v) => ({ prusaThreshold: v }), {
+                e: messgroesse === "progress" ? "%" : "min",
                 min: 0,
               }),
             ]),
@@ -693,20 +699,20 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
       const m = c.prusaMetric ?? "progress";
       return m === "printing"
         ? "3D-Drucker druckt"
-        : `3D-Druck: ${m === "progress" ? "Fortschritt" : "Restzeit"} ${gl(c.prusaCompare)} ${z(c.prusaThreshold)} ${m === "progress" ? "%" : "min"}`;
+        : `3D-Druck: ${m === "progress" ? "Fortschritt" : "Restzeit"} ${grenzText(c.prusaCompare)} ${zahlText0(c.prusaThreshold)} ${m === "progress" ? "%" : "min"}`;
     },
   },
   evccState: {
     l: "Wallbox",
     gruppe: GERAET,
     std: (d) => ({ evccSourceId: nurEins(d.evcc), evccMetric: "connected", evccExpect: "true" }),
-    felder: (c, d) => {
-      const m = c.evccMetric ?? "soc";
+    felder: (bedingung, daten) => {
+      const messgroesse = bedingung.evccMetric ?? "soc";
       return [
-        wahl("Wallbox", c.evccSourceId, d.evcc, (v) => ({ evccSourceId: v })),
+        wahl("Wallbox", bedingung.evccSourceId, daten.evcc, (v) => ({ evccSourceId: v })),
         wahl(
           "Prüfen",
-          m,
+          messgroesse,
           [
             ["connected", "Auto verbunden"],
             ["charging", "lädt gerade"],
@@ -716,20 +722,20 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
           (v) => ({
             evccMetric: v,
             evccExpect: v === "mode" ? "smart" : v === "soc" ? undefined : "true",
-            ...(v === "soc" ? { evccCompare: "lt", evccThreshold: c.evccThreshold ?? 50 } : {}),
+            ...(v === "soc" ? { evccCompare: "lt", evccThreshold: bedingung.evccThreshold ?? 50 } : {}),
           }),
         ),
-        ...(m === "soc"
+        ...(messgroesse === "soc"
           ? [
-              wahl("Vergleich", c.evccCompare ?? "gt", GL, (v) => ({ evccCompare: v })),
-              zahl("Ladestand", c.evccThreshold, (v) => ({ evccThreshold: v }), { e: "%", min: 0, max: 100 }),
+              wahl("Vergleich", bedingung.evccCompare ?? "gt", optionen, (v) => ({ evccCompare: v })),
+              zahl("Ladestand", bedingung.evccThreshold, (v) => ({ evccThreshold: v }), { e: "%", min: 0, max: 100 }),
             ]
-          : m === "mode"
-            ? [wahl("Modus", c.evccExpect, EVCC, (v) => ({ evccExpect: v }))]
+          : messgroesse === "mode"
+            ? [wahl("Modus", bedingung.evccExpect, EVCC, (v) => ({ evccExpect: v }))]
             : [
                 wahl(
                   "Zustand",
-                  c.evccExpect ?? "true",
+                  bedingung.evccExpect ?? "true",
                   [
                     ["true", "ja"],
                     ["false", "nein"],
@@ -745,20 +751,20 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
       if (m === "connected") return `Auto ${n ? "nicht " : ""}verbunden`;
       if (m === "charging") return `Auto lädt${n ? " nicht" : ""}`;
       if (m === "mode") return `Lademodus ist ${evccName(c.evccExpect)}`;
-      return `Ladestand Auto ${gl(c.evccCompare)} ${z(c.evccThreshold)} %`;
+      return `Ladestand Auto ${grenzText(c.evccCompare)} ${zahlText0(c.evccThreshold)} %`;
     },
   },
   vehicleState: {
     l: "Elektroauto",
     gruppe: GERAET,
     std: (d) => ({ vehicleSourceId: nurEins(d.auto), vehicleMetric: "soc", op: "<", value: 20 }),
-    felder: (c, d) => {
-      const m = c.vehicleMetric ?? "soc";
+    felder: (bedingung, daten) => {
+      const messgroesse = bedingung.vehicleMetric ?? "soc";
       return [
-        wahl("Fahrzeug", c.vehicleSourceId, d.auto, (v) => ({ vehicleSourceId: v })),
+        wahl("Fahrzeug", bedingung.vehicleSourceId, daten.auto, (v) => ({ vehicleSourceId: v })),
         wahl(
           "Prüfen",
-          m,
+          messgroesse,
           [
             ["soc", "Ladestand"],
             ["geofence", "Standort"],
@@ -766,28 +772,29 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
           (v) => ({
             vehicleMetric: v,
             ...(v === "soc"
-              ? { op: c.op ?? "<", value: c.value ?? 20 }
-              : { vehicleInside: c.vehicleInside ?? true, vehicleRadiusM: c.vehicleRadiusM ?? 100 }),
+              ? { op: bedingung.op ?? "<", value: bedingung.value ?? 20 }
+              : { vehicleInside: bedingung.vehicleInside ?? true, vehicleRadiusM: bedingung.vehicleRadiusM ?? 100 }),
           }),
         ),
-        ...(m === "soc"
+        ...(messgroesse === "soc"
           ? [
-              wahl("Vergleich", c.op ?? "<", OPS, (v) => ({ op: v })),
-              zahl("Ladestand", c.value, (v) => ({ value: v }), { e: "%", min: 0, max: 100 }),
+              wahl("Vergleich", bedingung.op ?? "<", OPS, (v) => ({ op: v })),
+              zahl("Ladestand", bedingung.value, (v) => ({ value: v }), { e: "%", min: 0, max: 100 }),
             ]
           : [
-              jaNein("Auto ist", c.vehicleInside !== false, "im Umkreis", "außerhalb", "vehicleInside"),
-              zahl("Breitengrad", c.vehicleLat, (v) => ({ vehicleLat: v }), { min: -90, max: 90 }),
-              zahl("Längengrad", c.vehicleLon, (v) => ({ vehicleLon: v }), { min: -180, max: 180 }),
-              zahl("Umkreis", c.vehicleRadiusM ?? 100, (v) => ({ vehicleRadiusM: v }), { e: "m", min: 10 }),
+              jaNein("Auto ist", bedingung.vehicleInside !== false, "im Umkreis", "außerhalb", "vehicleInside"),
+              zahl("Breitengrad", bedingung.vehicleLat, (v) => ({ vehicleLat: v }), { min: -90, max: 90 }),
+              zahl("Längengrad", bedingung.vehicleLon, (v) => ({ vehicleLon: v }), { min: -180, max: 180 }),
+              zahl("Umkreis", bedingung.vehicleRadiusM ?? 100, (v) => ({ vehicleRadiusM: v }), { e: "m", min: 10 }),
             ]),
       ];
     },
     satz: (c, d) => {
       const auto = name(d.auto, c.vehicleSourceId);
-      if ((c.vehicleMetric ?? "soc") === "soc") return `${auto} Ladestand ${op(c.op ?? "<")} ${z(c.value)} %`;
+      if ((c.vehicleMetric ?? "soc") === "soc")
+        return `${auto} Ladestand ${vergleichText(c.op ?? "<")} ${zahlText0(c.value)} %`;
       const lage = c.vehicleInside === false ? "außerhalb von" : "im Umkreis von";
-      return `${auto} ${lage} ${z(c.vehicleRadiusM ?? 100)} m`;
+      return `${auto} ${lage} ${zahlText0(c.vehicleRadiusM ?? 100)} m`;
     },
   },
 };
@@ -849,7 +856,7 @@ const NACH: Optionen = [
   ["trade", "Handel, dynamisch"],
 ];
 
-const WP: Record<string, { l: string; o?: Optionen; std: number }> = {
+const WP_BEFEHLE: Record<string, { l: string; o?: Optionen; std: number }> = {
   SetHeatpump: {
     l: "Ein oder aus",
     o: [
@@ -884,25 +891,25 @@ const WP: Record<string, { l: string; o?: Optionen; std: number }> = {
   SetDHWTemp: { l: "Zieltemperatur Warmwasser", std: 50 },
 };
 
-const ct = (l: string, k: string, ein: string, aus: string, h: string): Beschreibung<Aktion> => ({
-  l,
+const ctAktion = (titel: string, kurz: string, ein: string, aus: string, hinweis: string): Beschreibung<Aktion> => ({
+  l: titel,
   gruppe: "Speicher",
-  std: (_d, p) => ({ [k]: p === "on" }),
-  felder: (a) => [
+  std: (_d, p) => ({ [kurz]: p === "on" }),
+  felder: (aktion) => [
     {
       ...wahl(
         "Schalten",
-        a[k] === true ? "on" : "off",
+        aktion[kurz] === true ? "on" : "off",
         [
           ["on", "einschalten"],
           ["off", "beenden, Normalbetrieb"],
         ],
-        (v) => ({ [k]: v === "on" }),
+        (v) => ({ [kurz]: v === "on" }),
       ),
-      h,
+      h: hinweis,
     },
   ],
-  satz: (a) => (a[k] === true ? ein : aus),
+  satz: (a) => (a[kurz] === true ? ein : aus),
 });
 
 export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
@@ -938,17 +945,19 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
     l: "Leuchte",
     gruppe: "Geräte",
     std: (_d, p) => ({ hueSwitchTo: p }),
-    felder: (a, d, p) => [
+    felder: (aktion, daten, phase) => [
       wahl(
         "Leuchte",
-        a.hueServiceId,
-        d.hue.filter((x) => x.kind === "light").map((x) => [x.serviceId, `${x.name}${x.room ? `, ${x.room}` : ""}`]),
-        (v) => ({ hueServiceId: v, hueSourceId: d.hue.find((x) => x.serviceId === v)?.sourceId }),
+        aktion.hueServiceId,
+        daten.hue
+          .filter((x) => x.kind === "light")
+          .map((x) => [x.serviceId, `${x.name}${x.room ? `, ${x.room}` : ""}`]),
+        (v) => ({ hueServiceId: v, hueSourceId: daten.hue.find((x) => x.serviceId === v)?.sourceId }),
       ),
-      wahl("Schalten", a.hueSwitchTo ?? p, EIN, (v) => ({ hueSwitchTo: v })),
-      ...((a.hueSwitchTo ?? p) === "on"
+      wahl("Schalten", aktion.hueSwitchTo ?? phase, EIN, (v) => ({ hueSwitchTo: v })),
+      ...((aktion.hueSwitchTo ?? phase) === "on"
         ? [
-            zahl("Helligkeit", a.hueBrightness, (v) => ({ hueBrightness: v }), {
+            zahl("Helligkeit", aktion.hueBrightness, (v) => ({ hueBrightness: v }), {
               e: "%",
               min: 1,
               max: 100,
@@ -964,32 +973,33 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
   ccu: {
     l: "Gerät im Haus (Homematic, Home Assistant)",
     gruppe: "Geräte",
-    felder: (a, d, p) => {
-      const art = a.ccuAktion ?? "switch";
+    felder: (aktion, daten, phase) => {
+      const art = aktion.ccuAktion ?? "switch";
       return [
-        wahl("Gerät", a.ccuIseId, hubListe(d.hub.filter((x) => x.schaltbar)), (v) => {
-          const g = hubDev(d, v);
-          const n = g?.kind === "shutter" ? "shutter" : g?.kind === "lock" ? "lock" : "switch";
+        wahl("Gerät", aktion.ccuIseId, hubListe(daten.hub.filter((x) => x.schaltbar)), (gewaehlte) => {
+          const zentralgeraet = hubDev(daten, gewaehlte);
+          const neueArt =
+            zentralgeraet?.kind === "shutter" ? "shutter" : zentralgeraet?.kind === "lock" ? "lock" : "switch";
           return {
-            ccuSourceId: g?.sourceId,
-            ccuIseId: v,
-            ccuAktion: n,
-            ccuShutter: n === "shutter" ? "down" : undefined,
-            ccuLock: n === "lock" ? "lock" : undefined,
-            ccuSwitchTo: n === "switch" ? p : undefined,
+            ccuSourceId: zentralgeraet?.sourceId,
+            ccuIseId: gewaehlte,
+            ccuAktion: neueArt,
+            ccuShutter: neueArt === "shutter" ? "down" : undefined,
+            ccuLock: neueArt === "lock" ? "lock" : undefined,
+            ccuSwitchTo: neueArt === "switch" ? phase : undefined,
           };
         }),
-        ...(!a.ccuIseId
+        ...(!aktion.ccuIseId
           ? []
           : art === "shutter"
             ? [
-                wahl("Rollladen", a.ccuShutter, FAHREN, (v) => ({
+                wahl("Rollladen", aktion.ccuShutter, FAHREN, (v) => ({
                   ccuShutter: v,
-                  ...(v === "position" ? { ccuPosition: a.ccuPosition ?? 50 } : {}),
+                  ...(v === "position" ? { ccuPosition: aktion.ccuPosition ?? 50 } : {}),
                 })),
-                ...(a.ccuShutter === "position"
+                ...(aktion.ccuShutter === "position"
                   ? [
-                      zahl("Position", a.ccuPosition ?? 0, (v) => ({ ccuPosition: v }), {
+                      zahl("Position", aktion.ccuPosition ?? 0, (v) => ({ ccuPosition: v }), {
                         e: "%",
                         min: 0,
                         max: 100,
@@ -999,14 +1009,14 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
                   : []),
               ]
             : art === "lock"
-              ? [wahl("Türschloss", a.ccuLock ?? "unlock", RIEGEL, (v) => ({ ccuLock: v }))]
-              : [wahl("Schalten", a.ccuSwitchTo ?? p, EIN, (v) => ({ ccuSwitchTo: v }))]),
+              ? [wahl("Türschloss", aktion.ccuLock ?? "unlock", RIEGEL, (v) => ({ ccuLock: v }))]
+              : [wahl("Schalten", aktion.ccuSwitchTo ?? phase, EIN, (v) => ({ ccuSwitchTo: v }))]),
       ];
     },
     satz: (a, d, p) => {
       const geraet = hubName(d, a.ccuIseId);
       if (a.ccuAktion === "shutter") {
-        return `${geraet} ${a.ccuShutter === "position" ? `auf ${z(a.ccuPosition ?? 0)} %` : name(FAHREN, a.ccuShutter)}`;
+        return `${geraet} ${a.ccuShutter === "position" ? `auf ${zahlText0(a.ccuPosition ?? 0)} %` : name(FAHREN, a.ccuShutter)}`;
       }
       if (a.ccuAktion === "lock") return `${geraet} ${name(RIEGEL, a.ccuLock ?? "unlock")}`;
       return `${geraet} ${(a.ccuSwitchTo ?? p) === "on" ? "einschalten" : "ausschalten"}`;
@@ -1026,11 +1036,11 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
     l: "Klimaanlage",
     gruppe: "Geräte",
     std: (d, p) => ({ klimaSourceId: nurEins(d.klima), klimaAktion: "power", klimaPower: p === "on" }),
-    felder: (a, d, p) => [
-      wahl("Klimaanlage", a.klimaSourceId, d.klima, (v) => ({ klimaSourceId: v })),
+    felder: (aktion, daten, phase) => [
+      wahl("Klimaanlage", aktion.klimaSourceId, daten.klima, (v) => ({ klimaSourceId: v })),
       wahl(
         "Aktion",
-        a.klimaAktion ?? "power",
+        aktion.klimaAktion ?? "power",
         [
           ["power", "ein oder aus"],
           ["temp", "Temperatur"],
@@ -1039,21 +1049,21 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
         (v) => ({
           klimaAktion: v,
           ...(v === "temp"
-            ? { klimaTemp: a.klimaTemp ?? 22 }
+            ? { klimaTemp: aktion.klimaTemp ?? 22 }
             : v === "mode"
-              ? { klimaMode: a.klimaMode ?? "COOL" }
-              : { klimaPower: a.klimaPower ?? p === "on" }),
+              ? { klimaMode: aktion.klimaMode ?? "COOL" }
+              : { klimaPower: aktion.klimaPower ?? phase === "on" }),
         }),
       ),
-      a.klimaAktion === "temp"
-        ? zahl("Temperatur", a.klimaTemp, (v) => ({ klimaTemp: v }), { e: "°C", min: 16, max: 31 })
-        : a.klimaAktion === "mode"
-          ? wahl("Betriebsart", a.klimaMode, KLIMA, (v) => ({ klimaMode: v }))
-          : einAus("klimaPower", a.klimaPower, p),
+      aktion.klimaAktion === "temp"
+        ? zahl("Temperatur", aktion.klimaTemp, (v) => ({ klimaTemp: v }), { e: "°C", min: 16, max: 31 })
+        : aktion.klimaAktion === "mode"
+          ? wahl("Betriebsart", aktion.klimaMode, KLIMA, (v) => ({ klimaMode: v }))
+          : einAus("klimaPower", aktion.klimaPower, phase),
     ],
     satz: (a, d, p) => {
       const geraet = name(d.klima, a.klimaSourceId);
-      if (a.klimaAktion === "temp") return `${geraet} auf ${z(a.klimaTemp)} °C`;
+      if (a.klimaAktion === "temp") return `${geraet} auf ${zahlText0(a.klimaTemp)} °C`;
       if (a.klimaAktion === "mode") return `${geraet} auf ${name(KLIMA, a.klimaMode)}`;
       return `${geraet} ${(a.klimaPower ?? p === "on") ? "einschalten" : "ausschalten"}`;
     },
@@ -1062,45 +1072,47 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
     l: "Lüftung",
     gruppe: "Geräte",
     std: (d, p) => ({ valloxSourceId: nurEins(d.vallox), valloxAktion: "power", valloxPower: p === "on" }),
-    felder: (a, d, p) => [
-      wahl("Lüftung", a.valloxSourceId, d.vallox, (v) => ({ valloxSourceId: v })),
+    felder: (aktion, daten, phase) => [
+      wahl("Lüftung", aktion.valloxSourceId, daten.vallox, (v) => ({ valloxSourceId: v })),
       wahl(
         "Aktion",
-        a.valloxAktion ?? "power",
+        aktion.valloxAktion ?? "power",
         [
           ["power", "ein oder aus"],
           ["speed", "Stufe"],
         ],
         (v) => ({
           valloxAktion: v,
-          ...(v === "speed" ? { valloxSpeed: a.valloxSpeed ?? 3 } : { valloxPower: a.valloxPower ?? p === "on" }),
+          ...(v === "speed"
+            ? { valloxSpeed: aktion.valloxSpeed ?? 3 }
+            : { valloxPower: aktion.valloxPower ?? phase === "on" }),
         }),
       ),
-      a.valloxAktion === "speed"
-        ? zahl("Stufe", a.valloxSpeed, (v) => ({ valloxSpeed: v }), { min: 1, max: 8 })
-        : einAus("valloxPower", a.valloxPower, p),
+      aktion.valloxAktion === "speed"
+        ? zahl("Stufe", aktion.valloxSpeed, (v) => ({ valloxSpeed: v }), { min: 1, max: 8 })
+        : einAus("valloxPower", aktion.valloxPower, phase),
     ],
     satz: (a, _d, p) =>
-      `Lüftung ${a.valloxAktion === "speed" ? `auf Stufe ${z(a.valloxSpeed)}` : (a.valloxPower ?? p === "on") ? "einschalten" : "ausschalten"}`,
+      `Lüftung ${a.valloxAktion === "speed" ? `auf Stufe ${zahlText0(a.valloxSpeed)}` : (a.valloxPower ?? p === "on") ? "einschalten" : "ausschalten"}`,
   },
   sauger: {
     l: "Saugroboter",
     gruppe: "Geräte",
     std: (d) => ({ saugerAktion: "start", saugerAuftrag: nurEins(d.sauger) }),
-    felder: (a, d) => [
+    felder: (aktion, daten) => [
       wahl(
         "Aktion",
-        a.saugerAktion ?? "start",
+        aktion.saugerAktion ?? "start",
         [
           ["start", "Auftrag starten"],
           ["basis", "alle zur Station schicken"],
         ],
         (v) => ({ saugerAktion: v }),
       ),
-      ...(a.saugerAktion === "basis"
+      ...(aktion.saugerAktion === "basis"
         ? []
         : [
-            wahl("Auftrag", a.saugerAuftrag, d.sauger, (v) => ({ saugerAuftrag: v }), {
+            wahl("Auftrag", aktion.saugerAuftrag, daten.sauger, (v) => ({ saugerAuftrag: v }), {
               h: "Aufträge legst du auf der Seite „Saugroboter“ an",
             }),
           ]),
@@ -1114,55 +1126,62 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
     l: "Wallbox (evcc)",
     gruppe: "Geräte",
     std: (d) => ({ evccSourceId: nurEins(d.evcc), evccAktion: "mode", evccMode: "smart" }),
-    felder: (a, d) => [
-      wahl("Wallbox", a.evccSourceId, d.evcc, (v) => ({ evccSourceId: v })),
+    felder: (aktion, daten) => [
+      wahl("Wallbox", aktion.evccSourceId, daten.evcc, (v) => ({ evccSourceId: v })),
       wahl(
         "Aktion",
-        a.evccAktion ?? "mode",
+        aktion.evccAktion ?? "mode",
         [
           ["mode", "Lademodus"],
           ["limitsoc", "Ladelimit"],
         ],
         (v) => ({
           evccAktion: v,
-          ...(v === "limitsoc" ? { evccLimitSoc: a.evccLimitSoc ?? 80 } : { evccMode: a.evccMode ?? "smart" }),
+          ...(v === "limitsoc"
+            ? { evccLimitSoc: aktion.evccLimitSoc ?? 80 }
+            : { evccMode: aktion.evccMode ?? "smart" }),
         }),
       ),
-      a.evccAktion === "limitsoc"
-        ? zahl("Ladelimit", a.evccLimitSoc, (v) => ({ evccLimitSoc: v }), { e: "%", min: 0, max: 100 })
-        : wahl("Lademodus", ["pv", "minpv", undefined].includes(a.evccMode) ? "smart" : a.evccMode, EVCC, (v) => ({
-            evccMode: v,
-          })),
+      aktion.evccAktion === "limitsoc"
+        ? zahl("Ladelimit", aktion.evccLimitSoc, (v) => ({ evccLimitSoc: v }), { e: "%", min: 0, max: 100 })
+        : wahl(
+            "Lademodus",
+            ["pv", "minpv", undefined].includes(aktion.evccMode) ? "smart" : aktion.evccMode,
+            EVCC,
+            (v) => ({
+              evccMode: v,
+            }),
+          ),
     ],
     satz: (a) =>
       a.evccAktion === "limitsoc"
-        ? `Ladelimit auf ${z(a.evccLimitSoc)} %`
+        ? `Ladelimit auf ${zahlText0(a.evccLimitSoc)} %`
         : `Lademodus ${evccName(a.evccMode ?? "smart")}`,
   },
   wp: {
     l: "Wärmepumpe",
     gruppe: "Geräte",
     std: (_d, p) => ({ wpSet: "SetHeatpump", wpValue: p === "on" ? 1 : 0 }),
-    felder: (a) => {
-      const w = WP[a.wpSet];
+    felder: (aktion) => {
+      const befehl = WP_BEFEHLE[aktion.wpSet];
       return [
         wahl(
           "Aktion",
-          a.wpSet,
-          Object.entries(WP).map(([v, x]) => [v, x.l]),
-          (v) => ({ wpSet: v, wpValue: WP[v].std }),
+          aktion.wpSet,
+          Object.entries(WP_BEFEHLE).map(([v, x]) => [v, x.l]),
+          (v) => ({ wpSet: v, wpValue: WP_BEFEHLE[v].std }),
         ),
-        ...(!w
+        ...(!befehl
           ? []
-          : w.o
-            ? [wahl("Wert", a.wpValue ?? 0, w.o, (v) => ({ wpValue: Number(v) }))]
-            : [zahl("Temperatur", a.wpValue, (v) => ({ wpValue: v }), { e: "°C", min: 40, max: 75 })]),
+          : befehl.o
+            ? [wahl("Wert", aktion.wpValue ?? 0, befehl.o, (v) => ({ wpValue: Number(v) }))]
+            : [zahl("Temperatur", aktion.wpValue, (v) => ({ wpValue: v }), { e: "°C", min: 40, max: 75 })]),
       ];
     },
     satz: (a) => {
-      const w = WP[a.wpSet];
+      const w = WP_BEFEHLE[a.wpSet];
       if (a.wpSet === "SetHeatpump") return `Wärmepumpe ${a.wpValue ? "einschalten" : "ausschalten"}`;
-      if (w) return `Wärmepumpe: ${w.l} ${w.o ? name(w.o, a.wpValue ?? 0) : `${z(a.wpValue)} °C`}`;
+      if (w) return `Wärmepumpe: ${w.l} ${w.o ? name(w.o, a.wpValue ?? 0) : `${zahlText0(a.wpValue)} °C`}`;
       return "Wärmepumpe: ?";
     },
   },
@@ -1178,7 +1197,7 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
         h: p === "off" ? "wirkt nur beim Einschalten der Regel" : "danach gilt wieder die vorherige Betriebsart",
       }),
     ],
-    satz: (a) => `Warmwasser einmal auf ${z(a.wwBoostTemp ?? 44)} °C`,
+    satz: (a) => `Warmwasser einmal auf ${zahlText0(a.wwBoostTemp ?? 44)} °C`,
   },
   acspeicher: {
     l: "AC-Speicher (Modbus)",
@@ -1187,14 +1206,14 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
       targetSourceId: nurEins(d.speicher),
       ...(p === "on" ? { acMode: "charge", acPowerW: 800, acToSoc: 100 } : { acAfterMode: "selfconsumption" }),
     }),
-    felder: (a, d, p) => [
-      wahl("Speicher", a.targetSourceId, d.speicher, (v) => ({ targetSourceId: v })),
-      ...(p === "off"
-        ? [wahl("Betriebsart danach", a.acAfterMode ?? "manual", NACH, (v) => ({ acAfterMode: v }))]
+    felder: (aktion, daten, phase) => [
+      wahl("Speicher", aktion.targetSourceId, daten.speicher, (v) => ({ targetSourceId: v })),
+      ...(phase === "off"
+        ? [wahl("Betriebsart danach", aktion.acAfterMode ?? "manual", NACH, (v) => ({ acAfterMode: v }))]
         : [
             wahl(
               "Aktion",
-              a.acMode ?? "none",
+              aktion.acMode ?? "none",
               [
                 ["charge", "laden"],
                 ["discharge", "entladen"],
@@ -1202,41 +1221,41 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
               ],
               (v) => ({
                 acMode: v,
-                ...(v !== "none" ? { acPowerW: a.acPowerW ?? 800 } : {}),
-                ...(v === "charge" ? { acToSoc: a.acToSoc ?? 100 } : {}),
+                ...(v !== "none" ? { acPowerW: aktion.acPowerW ?? 800 } : {}),
+                ...(v === "charge" ? { acToSoc: aktion.acToSoc ?? 100 } : {}),
               }),
             ),
-            ...((a.acMode ?? "none") !== "none"
-              ? [zahl("Leistung", a.acPowerW, (v) => ({ acPowerW: v }), { e: "W", min: 0 })]
+            ...((aktion.acMode ?? "none") !== "none"
+              ? [zahl("Leistung", aktion.acPowerW, (v) => ({ acPowerW: v }), { e: "W", min: 0 })]
               : []),
-            ...(a.acMode === "charge"
-              ? [zahl("bis Ladestand", a.acToSoc, (v) => ({ acToSoc: v }), { e: "%", min: 0, max: 100 })]
+            ...(aktion.acMode === "charge"
+              ? [zahl("bis Ladestand", aktion.acToSoc, (v) => ({ acToSoc: v }), { e: "%", min: 0, max: 100 })]
               : []),
           ]),
     ],
     satz: (a, d, p) => {
       const speicher = d.speicher.length ? name(d.speicher, a.targetSourceId) : "Speicher";
       if (p === "off") return `${speicher} auf ${name(NACH, a.acAfterMode ?? "manual")}`;
-      if (a.acMode === "charge") return `${speicher} mit ${z(a.acPowerW)} W laden`;
-      if (a.acMode === "discharge") return `${speicher} mit ${z(a.acPowerW)} W entladen`;
+      if (a.acMode === "charge") return `${speicher} mit ${zahlText0(a.acPowerW)} W laden`;
+      if (a.acMode === "discharge") return `${speicher} mit ${zahlText0(a.acPowerW)} W entladen`;
       return `${speicher} anhalten`;
     },
   },
-  ctfade: ct(
+  ctfade: ctAktion(
     "Speicher auf 0 W fahren",
     "ctFadeOn",
     "Speicher auf 0 W fahren",
     "Speicher wieder regeln",
     "gilt für die Speicher am nachgebildeten Marstek-Zähler",
   ),
-  ctnoac: ct(
+  ctnoac: ctAktion(
     "Laden der Speicher sperren",
     "ctNoAcChargeOn",
     "Laden der Speicher sperren",
     "Laden der Speicher freigeben",
     "Entladen bleibt möglich",
   ),
-  ctnoacdis: ct(
+  ctnoacdis: ctAktion(
     "Entladen der Speicher sperren",
     "ctNoAcDischargeOn",
     "Entladen der Speicher sperren",
@@ -1250,7 +1269,7 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
     felder: (a) => [
       zahl("Dauer", a.delaySec, (v) => ({ delaySec: v }), { e: "s", min: 1, max: 600, h: "vor der nächsten Aktion" }),
     ],
-    satz: (a) => `${z(a.delaySec ?? 0)} s warten`,
+    satz: (a) => `${zahlText0(a.delaySec ?? 0)} s warten`,
   },
   timer: {
     l: "Laufzeit vermerken",
@@ -1263,7 +1282,7 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
         h: "schaltet nicht selbst ab, dafür sorgt die Bedingung „Regel läuft seit“",
       }),
     ],
-    satz: (a) => `Laufzeit ${z(a.timerMinutes)} min vermerken`,
+    satz: (a) => `Laufzeit ${zahlText0(a.timerMinutes)} min vermerken`,
   },
   rule: {
     l: "Regel ausführen",
@@ -1275,26 +1294,26 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
 
 // ---- Was passt zum Haus? ---------------------------------------------------
 // Bedingungen und Aktionen ohne passendes Gerät stehen nicht zur Wahl. Schon verwendete bleiben sichtbar.
-export function regelOhne(a: Ausstattung, d: Daten): string[] {
-  const l: Array<[boolean, string[]]> = [
-    [a.sprit, ["fuelPrice"]],
-    [a.speicher, ["ctFadeState", "ctfade", "ctnoac", "ctnoacdis"]],
-    [!!d.speicher.length, ["acspeicher"]],
-    [!!d.hue.length, ["hueState", "hue"]],
-    [!!d.hub.length, ["ccuState", "ccu"]],
-    [!!d.alarm.length, ["alarmMode", "alarm"]],
-    [a.kameras, ["ssEvent"]],
-    [!!d.klima.length, ["klimaState", "klima"]],
-    [!!d.vallox.length, ["valloxState", "vallox"]],
-    [a.luft, ["airState"]],
-    [!!d.drucker.length, ["prusaState"]],
-    [a.wallbox, ["evccState", "evcc"]],
-    [a.sauger, ["sauger"]],
-    [!!d.auto.length, ["vehicleState"]],
-    [a.heishamon, ["wp", "wwboost"]],
+export function regelOhne(ausstattung: Ausstattung, daten: Daten): string[] {
+  const voraussetzungen: Array<[boolean, string[]]> = [
+    [ausstattung.sprit, ["fuelPrice"]],
+    [ausstattung.speicher, ["ctFadeState", "ctfade", "ctnoac", "ctnoacdis"]],
+    [!!daten.speicher.length, ["acspeicher"]],
+    [!!daten.hue.length, ["hueState", "hue"]],
+    [!!daten.hub.length, ["ccuState", "ccu"]],
+    [!!daten.alarm.length, ["alarmMode", "alarm"]],
+    [ausstattung.kameras, ["ssEvent"]],
+    [!!daten.klima.length, ["klimaState", "klima"]],
+    [!!daten.vallox.length, ["valloxState", "vallox"]],
+    [ausstattung.luft, ["airState"]],
+    [!!daten.drucker.length, ["prusaState"]],
+    [ausstattung.wallbox, ["evccState", "evcc"]],
+    [ausstattung.sauger, ["sauger"]],
+    [!!daten.auto.length, ["vehicleState"]],
+    [ausstattung.heishamon, ["wp", "wwboost"]],
   ];
 
-  return l.flatMap(([da, k]) => (da ? [] : k));
+  return voraussetzungen.flatMap(([da, k]) => (da ? [] : k));
 }
 
 const GROESSE_BRAUCHT: Record<string, (a: Ausstattung) => boolean> = {
@@ -1352,20 +1371,20 @@ export const neueRegel = (groupId?: string): Regel => ({
 });
 
 // Regel samt neuen Kennungen kopieren.
-export function kopiere(r: Regel): Regel {
-  const g = (x: Gruppe): Gruppe => ({
+export function kopiere(regel: Regel): Regel {
+  const kopiereGruppe = (x: Gruppe): Gruppe => ({
     ...x,
     conditions: x.conditions.map((c) => ({ ...c, id: uid() })),
-    groups: x.groups?.map(g),
+    groups: x.groups?.map(kopiereGruppe),
   });
 
   return {
-    ...structuredClone(r),
+    ...structuredClone(regel),
     id: uid(),
-    name: `${r.name} (Kopie)`,
+    name: `${regel.name} (Kopie)`,
     enabled: false,
     showOnOverview: false,
-    onWhen: g(r.onWhen),
-    offWhen: g(r.offWhen),
+    onWhen: kopiereGruppe(regel.onWhen),
+    offWhen: kopiereGruppe(regel.offWhen),
   };
 }

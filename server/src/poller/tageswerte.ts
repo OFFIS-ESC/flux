@@ -74,9 +74,9 @@ export function resetsReady(): boolean {
   // Bezug und Einspeisung dürfen aus zwei Quellen kommen. Wer nichts einspeist, hat oft gar
   // keinen Einspeisezähler, dann genügt der Bezug.
   const netz = sources.filter((s) => (s.role === "grid" || s.role === "gridEmu") && sourceEnabled(s));
-  const da = (key: (id: string) => string) => netz.some((s) => db.getReset(key(s.id), -1) >= 0);
+  const hatAnker = (key: (id: string) => string) => netz.some((s) => db.getReset(key(s.id), -1) >= 0);
   const mitAus = netz.some((s) => s.role === "gridEmu" || (s.fields ?? []).some((f) => f.metric === "gridOutTotal"));
-  return da(gridInAnchorKey) && (!mitAus || da(gridOutAnchorKey));
+  return hatAnker(gridInAnchorKey) && (!mitAus || hatAnker(gridOutAnchorKey));
 }
 
 // --- Tagesdifferenzen pro Quelle (RESETFEST) ---
@@ -101,9 +101,9 @@ const accumKey = (anchorKey: string) => `${anchorKey}::accum`;
 // Beschreibung fuer Log-Meldungen, z. B. "AC-Speicher Venus A - Entladezaehler
 // (ret_aenergy)". Faellt bei unbekanntem Format auf den Rohschluessel zurueck.
 function describeAnchor(anchorKey: string): string {
-  const m = /^src_(.+)_(energy|gridIn|gridOut|acCharge|acDischarge)_reset$/.exec(anchorKey);
-  if (!m) return anchorKey;
-  const [, id, typ] = m;
+  const treffer = /^src_(.+)_(energy|gridIn|gridOut|acCharge|acDischarge)_reset$/.exec(anchorKey);
+  if (!treffer) return anchorKey;
+  const [, id, typ] = treffer;
   const label = sources.find((s) => s.id === id)?.label ?? id;
   const typText: Record<string, string> = {
     energy: "Energiezaehler (energyTotal)",
@@ -390,10 +390,10 @@ function sammleLadestaende() {
   }
 
   let dcCount = 0;
-  for (const s of sources) {
-    if (s.role !== "dcBattery" || !sourceEnabled(s)) continue;
+  for (const quelle of sources) {
+    if (quelle.role !== "dcBattery" || !sourceEnabled(quelle)) continue;
     dcCount++;
-    const soc = socValue(s.dcLinkedBatteryOut) ?? socValue(s.dcLinkedPv);
+    const soc = socValue(quelle.dcLinkedBatteryOut) ?? socValue(quelle.dcLinkedPv);
     // DC-Speicher: Netto-Leistung in der Konvention >0 laden, <0 entladen.
     //   Laden  = PV-Zufluss (dcLinkedPv) + AC-Ladung (dcLinkedCharger)
     //   Entladen = batteryOut (dcLinkedBatteryOut)
@@ -405,12 +405,12 @@ function sammleLadestaende() {
     // Bei (1) muss die positive Entladeleistung abgezogen werden (− outW), bei (2)
     // ist die Entladung bereits negativ kodiert und darf NICHT noch einmal
     // invertiert werden – sonst kehrt sich das Vorzeichen fälschlich um.
-    const pvW = rawPower(s.dcLinkedPv);
-    const chW = rawPower(s.dcLinkedCharger);
-    const outW = rawPower(s.dcLinkedBatteryOut);
+    const pvW = rawPower(quelle.dcLinkedPv);
+    const chW = rawPower(quelle.dcLinkedCharger);
+    const outW = rawPower(quelle.dcLinkedBatteryOut);
     // Erkennung der bidirektionalen Variante über das energyReturnTotal-Feld der
     // verknüpften batteryOut-Quelle (identisches Kriterium wie im Poller).
-    const outSrc = s.dcLinkedBatteryOut ? sources.find((x) => x.id === s.dcLinkedBatteryOut) : undefined;
+    const outSrc = quelle.dcLinkedBatteryOut ? sources.find((x) => x.id === quelle.dcLinkedBatteryOut) : undefined;
     const outBidirektional = !!outSrc && (outSrc.fields ?? []).some((f) => f.metric === "energyReturnTotal");
     let power: number | null = null;
     if (pvW != null || chW != null || outW != null) {
@@ -692,7 +692,7 @@ function aggregate(): void {
       continue;
     }
 
-    const v = read.values;
+    const werte = read.values;
 
     const power = powerOf(src.id);
     switch (src.role) {
@@ -708,21 +708,21 @@ function aggregate(): void {
           gridPower += power;
           gridPowerSet = true;
         }
-        const inT = v.gridInTotal ?? 0;
-        const outT = v.gridOutTotal ?? 0;
+        const inT = werte.gridInTotal ?? 0;
+        const outT = werte.gridOutTotal ?? 0;
         // Anker-Initialisierung für die Init-Bereitschaft: Sobald die Netzquelle
         // definierte Zählerstände liefert, den Tagesanker setzen – auch wenn ein
         // Stand 0 ist (z.B. Bezugszähler an einem reinen Einspeisetag). Ohne das
         // bliebe resetsReady() an einem Tag ohne Netzbezug dauerhaft false und es
         // würden keine Viertelstundenwerte geschrieben. dayDiff verankert nur bei
         // Werten > 0; hier wird die "echte 0" (Wert vorhanden) ergänzend gesetzt.
-        if (v.gridInTotal != null && db.getReset(gridInAnchorKey(src.id), -1) < 0) {
+        if (werte.gridInTotal != null && db.getReset(gridInAnchorKey(src.id), -1) < 0) {
           db.setReset(gridInAnchorKey(src.id), inT);
           db.setReset(accumKey(gridInAnchorKey(src.id)), startDaySums[gridInAnchorKey(src.id)] ?? 0);
           reanchoredSinceStart.add(gridInAnchorKey(src.id));
         }
 
-        if (v.gridOutTotal != null && db.getReset(gridOutAnchorKey(src.id), -1) < 0) {
+        if (werte.gridOutTotal != null && db.getReset(gridOutAnchorKey(src.id), -1) < 0) {
           db.setReset(gridOutAnchorKey(src.id), outT);
           db.setReset(accumKey(gridOutAnchorKey(src.id)), startDaySums[gridOutAnchorKey(src.id)] ?? 0);
           reanchoredSinceStart.add(gridOutAnchorKey(src.id));
@@ -732,7 +732,7 @@ function aggregate(): void {
         // Tagesdifferenz stammen von der ERSTEN grid-Quelle, die Zählerstände
         // liefert. Eine zweite Netz-Quelle (z. B. reiner Leistungsmesser ohne
         // Zählerstände) trägt hier nichts bei.
-        const liefertTotals = v.gridInTotal != null || v.gridOutTotal != null;
+        const liefertTotals = werte.gridInTotal != null || werte.gridOutTotal != null;
         if (liefertTotals && !gridTotalsSet) {
           gridIn += inT;
           gridOut += outT;
@@ -740,8 +740,8 @@ function aggregate(): void {
         }
 
         if (liefertTotals && !gridDaySet) {
-          gridDayBezug += dayDiff(gridInAnchorKey(src.id), v.gridInTotal);
-          gridDayEing += dayDiff(gridOutAnchorKey(src.id), v.gridOutTotal);
+          gridDayBezug += dayDiff(gridInAnchorKey(src.id), werte.gridInTotal);
+          gridDayEing += dayDiff(gridOutAnchorKey(src.id), werte.gridOutTotal);
           gridDaySet = true;
         }
 
@@ -755,8 +755,8 @@ function aggregate(): void {
         // power-Feld und keine verknüpfte Leistungsquelle), bleiben außen vor.
         const hatLeistung = !!src.powerSourceId || (src.fields ?? []).some((f) => f.metric === "power");
         if (hatLeistung) pvErzeuger.push({ id: src.id, power });
-        const e = v.energyTotal;
-        pvTotal += e ?? 0;
+        const zaehlerstand = werte.energyTotal;
+        pvTotal += zaehlerstand ?? 0;
         // dayDiff IMMER aufrufen, damit der Zähler-Anker weiterläuft (nahtloses
         // Umschalten auf "counter" möglich). Der Beitrag zu pvDay hängt aber vom
         // Quellentyp ab:
@@ -764,7 +764,7 @@ function aggregate(): void {
         //   - integrated-Quellen: der Zählerpfad ist unzuverlässig (v.a. nach
         //     Datenübernahme). Ihr Tagesertrag kommt aus dem Leistungsintegral
         //     (pvIntegratedDayAccum), das weiter unten aufsummiert wird.
-        const eDay = dayDiff(energyAnchorKey(src.id), e);
+        const eDay = dayDiff(energyAnchorKey(src.id), zaehlerstand);
         if (src.energySource !== "integrated") {
           pvDay += eDay;
           if (src.pvTarget === "dc") {
@@ -775,10 +775,10 @@ function aggregate(): void {
           pvDcPower += power;
         }
 
-        if (src.pvTarget === "dc") pvDcTotal += e ?? 0;
-        if (v.soc != null) socBekannt = true;
-        if ((v.soc ?? 0) > batterySoC) batterySoC = v.soc ?? 0;
-        if ((v.voltage ?? 0) > batteryVoltage) batteryVoltage = v.voltage ?? 0;
+        if (src.pvTarget === "dc") pvDcTotal += zaehlerstand ?? 0;
+        if (werte.soc != null) socBekannt = true;
+        if ((werte.soc ?? 0) > batterySoC) batterySoC = werte.soc ?? 0;
+        if ((werte.voltage ?? 0) > batteryVoltage) batteryVoltage = werte.voltage ?? 0;
         break;
       }
       case "batteryOut": {
@@ -801,7 +801,7 @@ function aggregate(): void {
         if (hasReturn) {
           // Variante (2): Live-Leistung nur der Einspeiseanteil (power<0).
           if (power < 0) batteryOutPower += -power;
-          const ret = v.energyReturnTotal;
+          const ret = werte.energyReturnTotal;
           if (ret != null) {
             battOutDayThis = dayDiff(acDischargeAnchorKey(src.id), ret);
             batteryOutDay += battOutDayThis;
@@ -810,7 +810,7 @@ function aggregate(): void {
         } else {
           // Variante (1): unverändert – positive Leistung = Einspeisung.
           batteryOutPower += power;
-          const e = v.energyTotal;
+          const e = werte.energyTotal;
           batteryOutTotal += e ?? 0;
           battOutDayThis = dayDiff(energyAnchorKey(src.id), e);
           batteryOutDay += battOutDayThis;
@@ -848,8 +848,8 @@ function aggregate(): void {
         // Netz->Batterie). Keine Autarkie-Verrechnung: Energie steckt schon
         // im Netzbezug und kommt über batteryOut zurück (sonst Doppelzählung).
         batteryInPower += power;
-        const e = v.energyTotal;
-        const battInDayThis = dayDiff(energyAnchorKey(src.id), e);
+        const zaehlerstand = werte.energyTotal;
+        const battInDayThis = dayDiff(energyAnchorKey(src.id), zaehlerstand);
         batteryInDay += battInDayThis;
         // Zusätzlich in der Verbraucher-Tabelle der Übersicht anzeigen (mit
         // Raumzuordnung). Rolle bleibt batteryIn – die Leistung wird NICHT als
@@ -928,7 +928,7 @@ function aggregate(): void {
           energyDayFeedin: dOut, // Entladung/Einspeisung heute
           url: src.url,
           extraLinks: src.extraLinks,
-          context: v.soc != null ? { label: "SoC", value: Math.round(v.soc), unit: "%" } : undefined,
+          context: werte.soc != null ? { label: "SoC", value: Math.round(werte.soc), unit: "%" } : undefined,
         });
 
         break;
@@ -938,7 +938,7 @@ function aggregate(): void {
         // Verbraucher behandeln – erscheint in der Verbraucherliste UND zählt in
         // den Hausverbrauch (dazu unten evccPower zur Verbrauchsbilanz addiert).
         const heuteVsEv = consumerDaySumsToday();
-        const connected = (v.connected ?? 0) > 0.5;
+        const connected = (werte.connected ?? 0) > 0.5;
         consumers.push({
           id: src.id,
           label: src.label,
@@ -996,7 +996,7 @@ function aggregate(): void {
         // Kontextwert je Gerätetyp (Auto: SoC; sonst keiner vorerst).
         let context: ConsumerEntry["context"];
         if (src.deviceType === "car") {
-          const connected = (v.connected ?? 0) > 0.5;
+          const connected = (werte.connected ?? 0) > 0.5;
           context = { label: "verbunden", value: connected, unit: "" };
         }
         const heuteVs = consumerDaySumsToday();
@@ -1334,19 +1334,19 @@ export function newDay(resetAnchors = true): void {
 
     for (const src of sources) {
       const read = lastRead[src.id];
-      const v = read?.values ?? {};
+      const werte = read?.values ?? {};
       if (src.role === "grid" || src.role === "gridEmu") {
-        resetDayAnchor(gridInAnchorKey(src.id), v.gridInTotal);
-        resetDayAnchor(gridOutAnchorKey(src.id), v.gridOutTotal);
+        resetDayAnchor(gridInAnchorKey(src.id), werte.gridInTotal);
+        resetDayAnchor(gridOutAnchorKey(src.id), werte.gridOutTotal);
       } else if (src.role === "pv" || src.role === "batteryIn") {
-        resetDayAnchor(energyAnchorKey(src.id), v.energyTotal);
+        resetDayAnchor(energyAnchorKey(src.id), werte.energyTotal);
       } else if (src.role === "batteryOut") {
         // Rein einspeisend: energyAnchorKey/energyTotal (bisher). Bidirektional:
         // Einspeisezähler ret_aenergy über acDischargeAnchorKey (wie im aggregate).
         if (batteryOutHasReturn(src)) {
-          resetDayAnchor(acDischargeAnchorKey(src.id), v.energyReturnTotal);
+          resetDayAnchor(acDischargeAnchorKey(src.id), werte.energyReturnTotal);
         } else {
-          resetDayAnchor(energyAnchorKey(src.id), v.energyTotal);
+          resetDayAnchor(energyAnchorKey(src.id), werte.energyTotal);
         }
       } else if (src.role === "acBattery") {
         // AC-Speicher: Lade- (aenergy) und Entlade-Anker (ret_aenergy) getrennt,
@@ -1360,13 +1360,13 @@ export function newDay(resetAnchors = true): void {
     // nur für aktuell gültige Werte, damit VS- und Tageswerte konsistent bleiben
     // und eine nachts ausgefallene Quelle morgens keinen Summensprung erzeugt.
     for (const src of sources) {
-      const v = lastRead[src.id]?.values ?? {};
+      const werte = lastRead[src.id]?.values ?? {};
       if (src.role === "pv") {
-        if (isValid(v.energyTotal)) {
-          db.setReset(vsPvKey(src.id), v.energyTotal);
+        if (isValid(werte.energyTotal)) {
+          db.setReset(vsPvKey(src.id), werte.energyTotal);
           vsReanchored.add(vsPvKey(src.id));
           if (src.pvTarget === "dc") {
-            db.setReset(vsPvDcKey(src.id), v.energyTotal);
+            db.setReset(vsPvDcKey(src.id), werte.energyTotal);
             vsReanchored.add(vsPvDcKey(src.id));
           }
         }
@@ -1385,12 +1385,12 @@ export function newDay(resetAnchors = true): void {
           vsReanchored.add(vsBattOutAcKey(src.id));
         }
       } else if (src.role === "grid" || src.role === "gridEmu") {
-        if (isValid(v.gridInTotal)) {
-          db.setReset(VS_ANCHOR.gridIn, v.gridInTotal);
+        if (isValid(werte.gridInTotal)) {
+          db.setReset(VS_ANCHOR.gridIn, werte.gridInTotal);
           vsReanchored.add(VS_ANCHOR.gridIn);
         }
-        if (isValid(v.gridOutTotal)) {
-          db.setReset(VS_ANCHOR.gridOut, v.gridOutTotal);
+        if (isValid(werte.gridOutTotal)) {
+          db.setReset(VS_ANCHOR.gridOut, werte.gridOutTotal);
           vsReanchored.add(VS_ANCHOR.gridOut);
         }
       }

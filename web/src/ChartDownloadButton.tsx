@@ -37,10 +37,10 @@ export function ChartDownloadButton({ dateiname }: { dateiname: string }) {
   };
 
   const erstelle = async () => {
-    const c = findeContainer();
-    if (!c) return;
+    const element = findeContainer();
+    if (!element) return;
     try {
-      const url = await chartAlsJpg(c);
+      const url = await chartAlsJpg(element);
       if (!url) throw new Error("kein Bild");
       const datei = await alsDatei(url, `${dateiname}.jpg`);
       if (handy()) {
@@ -57,14 +57,14 @@ export function ChartDownloadButton({ dateiname }: { dateiname: string }) {
     bild != null && typeof navigator.canShare === "function" && navigator.canShare({ files: [bild.datei] });
 
   const findeContainer = (): HTMLElement | null => {
-    let el: HTMLElement | null = btnRef.current;
+    let element: HTMLElement | null = btnRef.current;
     // Nach oben laufen, bis ein Vorfahre ein <svg> enthält.
-    while (el) {
-      el = el.parentElement;
-      if (el && el.querySelector("svg:not(.ui-symbol)")) {
+    while (element) {
+      element = element.parentElement;
+      if (element && element.querySelector("svg:not(.ui-symbol)")) {
         // Bevorzugt einen "sauberen" Container (Karte/Chart-Wrapper) nehmen, wenn
         // wir tiefer als nötig sind – sonst reicht das erste svg-haltige Element.
-        return el;
+        return element;
       }
     }
 

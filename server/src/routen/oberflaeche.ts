@@ -90,26 +90,26 @@ router.delete("/api/menu", (_req, res) => {
 // ---- Kacheln der Gesamtansicht -----------------------------------------------------
 // Jeder ändert nur die eigenen. Verwalter können mit `fuer` auch die Vorlage und die Kacheln anderer Nutzer bearbeiten.
 function wessen(req: Request, res: Response): string | null | undefined {
-  const f = req.method === "GET" || req.method === "DELETE" ? req.query.fuer : req.body?.fuer;
-  if (f == null || f === "") return person(req);
+  const gewuenscht = req.method === "GET" || req.method === "DELETE" ? req.query.fuer : req.body?.fuer;
+  if (gewuenscht == null || gewuenscht === "") return person(req);
   if (rechteVon(req).stufe !== "verwalten") {
     return void res.status(403).json({ ok: false, error: "Die Kacheln anderer Nutzer dürfen nur Verwalter ändern." });
   }
-  if (f !== VORLAGE && f !== person(req) && !nutzer().some((n) => n.id === f)) {
+  if (gewuenscht !== VORLAGE && gewuenscht !== person(req) && !nutzer().some((n) => n.id === gewuenscht)) {
     return void res.status(404).json({ ok: false, error: "Diesen Nutzer gibt es nicht mehr." });
   }
-  return String(f);
+  return String(gewuenscht);
 }
 
 router.get("/api/overviewtiles", (req, res) => {
-  const w = wessen(req, res);
-  if (w === undefined) return;
+  const fuer = wessen(req, res);
+  if (fuer === undefined) return;
   const ich = person(req);
   // persoenlich: Gibt es für den Fragenden überhaupt eigene Kacheln? personen: wessen Kacheln er bearbeiten darf.
   res.json({
     ok: true,
-    tiles: ablage(w).tiles,
-    eigene: hatEigene(w),
+    tiles: ablage(fuer).tiles,
+    eigene: hatEigene(fuer),
     persoenlich: ich != null,
     personen:
       schutzAktiv() && nutzer().length > 1 && rechteVon(req).stufe === "verwalten"
@@ -141,11 +141,11 @@ router.post("/api/tilefolders", (req, res) => {
   if (!bereich || !Array.isArray(req.body?.folders)) {
     return res.status(400).json({ ok: false, error: "bereich (string) und folders (array) erwartet" });
   }
-  const w = wessen(req, res);
-  if (w === undefined) return;
+  const fuer = wessen(req, res);
+  if (fuer === undefined) return;
   res.json({
     ok: true,
-    folders: aendereAblage(w, { folders: { ...ablage(w).folders, [bereich]: saeubereOrdner(req.body.folders) } })
+    folders: aendereAblage(fuer, { folders: { ...ablage(fuer).folders, [bereich]: saeubereOrdner(req.body.folders) } })
       .folders,
   });
 });
@@ -164,9 +164,9 @@ router.post("/api/tileorder", (req, res) => {
   if (!bereich || !ids) {
     return res.status(400).json({ ok: false, error: "bereich (string) und ids (string[]) erwartet" });
   }
-  const w = wessen(req, res);
-  if (w === undefined) return;
-  res.json({ ok: true, order: aendereAblage(w, { order: { ...ablage(w).order, [bereich]: ids } }).order });
+  const fuer = wessen(req, res);
+  if (fuer === undefined) return;
+  res.json({ ok: true, order: aendereAblage(fuer, { order: { ...ablage(fuer).order, [bereich]: ids } }).order });
 });
 
 router.delete("/api/tileorder", (req, res) => {

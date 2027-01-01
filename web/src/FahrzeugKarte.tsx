@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { osmKarte } from "./osm";
 import { Blaettern, Karte, Umschalter, Werteliste } from "./ui/Bausteine";
 import { isoLokal, kurz, plusTage } from "./ui/zeitraum";
@@ -131,10 +131,10 @@ function FahrzeugKarteEine({ dev }: { dev: FahrzeugDev }) {
     if (track.length > 0) {
       const linie = track.map((p) => [p.lat, p.lon] as [number, number]);
       L.polyline(linie, { color: "#4a78c2", weight: 3, opacity: 0.5 }).addTo(layer);
-      track.forEach((p, i) => {
+      track.forEach((trackPunkt, i) => {
         const istLetzter = i === track.length - 1;
         if (istLetzter) return; // der letzte wird als aktueller Standort separat hervorgehoben
-        L.circleMarker([p.lat, p.lon], {
+        L.circleMarker([trackPunkt.lat, trackPunkt.lon], {
           radius: 4,
           color: "#4a78c2",
           weight: 1,
@@ -142,7 +142,9 @@ function FahrzeugKarteEine({ dev }: { dev: FahrzeugDev }) {
           fillOpacity: 0.7,
         })
           .addTo(layer)
-          .bindTooltip(`${p.ts.slice(11, 16)}${p.soc != null ? ` · ${Math.round(p.soc)}%` : ""}`);
+          .bindTooltip(
+            `${trackPunkt.ts.slice(11, 16)}${trackPunkt.soc != null ? ` · ${Math.round(trackPunkt.soc)}%` : ""}`,
+          );
       });
     }
 
@@ -164,7 +166,7 @@ function FahrzeugKarteEine({ dev }: { dev: FahrzeugDev }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dev.lat, dev.lon, dev.charging, track]);
 
-  const fmt = (v: number | null | undefined, einh: string, nk = 0) => (v == null ? "–" : `${nf(v, nk)} ${einh}`);
+  const fmt = (v: number | null | undefined, einh: string, nk = 0) => (v == null ? "–" : `${zahlText(v, nk)} ${einh}`);
   const ttf = dev.timeToFullMin;
 
   return (

@@ -80,14 +80,14 @@ export function applyFontSizes(cfg: FontSizeConfig | undefined | null): void {
     root.style.removeProperty(`--fs-${t.key}`);
   }
 
-  let el = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
-  if (!el) {
-    el = document.createElement("style");
-    el.id = STYLE_ID;
-    document.head.appendChild(el);
+  let stil = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
+  if (!stil) {
+    stil = document.createElement("style");
+    stil.id = STYLE_ID;
+    document.head.appendChild(stil);
   }
 
-  el.textContent =
+  stil.textContent =
     `:root {\n${desktopLines.join("\n")}\n}\n` +
     `@media (max-width: 800px) {\n  :root {\n${mobileLines.join("\n")}\n  }\n}`;
 }

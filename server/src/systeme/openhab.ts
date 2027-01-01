@@ -14,10 +14,10 @@ export const OH_VORSATZ = "FLUX_";
 const FELDER = "name,state,lastStateUpdate";
 
 // Art eines Items aus Typ und Bedeutung. null heißt: nichts, womit FLUX etwas anfangen kann.
-export function ohDomaene(i: any, geraet: string): { domaene: string; klasse?: string } | null {
-  const typ = String(i.type ?? "").split(":")[0];
-  const tags: string[] = i.tags ?? [];
-  const sinn = `${tags.join(" ")} ${i.category ?? ""} ${geraet}`;
+export function ohDomaene(item: any, geraet: string): { domaene: string; klasse?: string } | null {
+  const typ = String(item.type ?? "").split(":")[0];
+  const tags: string[] = item.tags ?? [];
+  const sinn = `${tags.join(" ")} ${item.category ?? ""} ${geraet}`;
   if (["Group", "Player", "Image", "Call", "DateTime"].includes(typ)) return null;
   if (/\b(Lock|SmartLock|Gate|GarageDoor|AlarmSystem|AlarmDevice)\b/.test(sinn) && typ !== "Contact") {
     return { domaene: "lock" };
@@ -25,7 +25,7 @@ export function ohDomaene(i: any, geraet: string): { domaene: string; klasse?: s
   if (typ === "Rollershutter") return { domaene: "cover" };
   if (typ === "Color") return { domaene: "light" };
   if (typ === "Dimmer" || typ === "Switch") {
-    if (i.stateDescription?.readOnly === true) {
+    if (item.stateDescription?.readOnly === true) {
       return {
         domaene: typ === "Dimmer" ? "sensor" : "binary_sensor",
         ...(/\b(Motion|Presence|MotionDetector)\b/i.test(sinn) ? { klasse: "motion" } : {}),
@@ -74,13 +74,13 @@ class OpenHab extends Abfrage {
     if (!Array.isArray(l)) throw new Error("Unter dieser Adresse antwortet kein openHAB");
   }
   protected async hole(): Promise<void> {
-    const [l, w] = await Promise.all([
+    const [items, wurzel] = await Promise.all([
       frage("openhab", this.z, "/rest/items?recursive=false&metadata=semantics", { frist: 30_000 }),
       frage("openhab", this.z, "/rest/").catch(() => null),
     ]);
-    if (!Array.isArray(l)) throw new Error("Unter dieser Adresse antwortet kein openHAB");
-    this.version = String(w?.runtimeInfo?.version ?? "");
-    const von = new Map<string, any>(l.map((i: any) => [i.name, i]));
+    if (!Array.isArray(items)) throw new Error("Unter dieser Adresse antwortet kein openHAB");
+    this.version = String(wurzel?.runtimeInfo?.version ?? "");
+    const von = new Map<string, any>(items.map((i: any) => [i.name, i]));
     const sinn = (i: any) => i?.metadata?.semantics ?? null;
     const name = (n?: string) => (n ? String(von.get(n)?.label ?? n).trim() : null);
     const neu = new Map<string, Stamm>();
@@ -90,90 +90,94 @@ class OpenHab extends Abfrage {
       return !c || tiefe > 6 ? null : c.hasLocation ? name(c.hasLocation) : ort(c.isPointOf ?? c.isPartOf, tiefe + 1);
     };
 
-    for (const i of l) {
-      if (this.eigen(i.name)) continue;
-      const g: string | undefined = sinn(i)?.config?.isPointOf;
-      const d = ohDomaene(
-        i,
-        `${sinn(von.get(g ?? ""))?.value ?? ""} ${(von.get(g ?? "")?.tags ?? []).join(" ")}`.replace(/_/g, " "),
+    for (const item of items) {
+      if (this.eigen(item.name)) continue;
+      const geraetName: string | undefined = sinn(item)?.config?.isPointOf;
+      const domaene = ohDomaene(
+        item,
+        `${sinn(von.get(geraetName ?? ""))?.value ?? ""} ${(von.get(geraetName ?? "")?.tags ?? []).join(" ")}`.replace(
+          /_/g,
+          " ",
+        ),
       );
-      if (!d) continue;
-      const muster = /%[^\s%]*[dfs]\s+([^\s%]{1,6}|%%)\s*$/.exec(String(i.stateDescription?.pattern ?? ""))?.[1];
-      const einheit = ohWert(String(i.state ?? "")).einheit || i.unitSymbol || (muster === "%%" ? "%" : (muster ?? ""));
-      const eig = String(i.label || i.name)
+      if (!domaene) continue;
+      const muster = /%[^\s%]*[dfs]\s+([^\s%]{1,6}|%%)\s*$/.exec(String(item.stateDescription?.pattern ?? ""))?.[1];
+      const einheit =
+        ohWert(String(item.state ?? "")).einheit || item.unitSymbol || (muster === "%%" ? "%" : (muster ?? ""));
+      const eig = String(item.label || item.name)
         .replace(/\s*\[.*\]\s*$/, "")
         .trim();
-      const geraet = name(g);
-      const wort = `${i.name} ${eig} ${(i.tags ?? []).join(" ")}`;
-      const klasse = d.klasse ?? (d.domaene === "sensor" ? klasseVon(einheit, wort) : null);
+      const geraet = name(geraetName);
+      const wort = `${item.name} ${eig} ${(item.tags ?? []).join(" ")}`;
+      const klasse = domaene.klasse ?? (domaene.domaene === "sensor" ? klasseVon(einheit, wort) : null);
       neu.set(
-        i.name,
+        item.name,
         this.sicher({
-          id: i.name,
+          id: item.name,
           name: !geraet || eig.toLowerCase().includes(geraet.toLowerCase()) ? eig : `${geraet} ${eig}`,
-          ...d,
+          ...domaene,
           klasse,
-          einheit: d.domaene === "sensor" ? einheit : "",
+          einheit: domaene.domaene === "sensor" ? einheit : "",
           geraet,
-          geraetId: g ?? null,
-          raum: ort(i.name),
+          geraetId: geraetName ?? null,
+          raum: ort(item.name),
           zaehler:
-            ["energy", "water", "gas"].includes(klasse ?? "") && !HEUTE.test(`${i.name.replace(/_/g, " ")} ${eig}`),
+            ["energy", "water", "gas"].includes(klasse ?? "") && !HEUTE.test(`${item.name.replace(/_/g, " ")} ${eig}`),
           nebensache: /\b(LowBattery|RSSI|SignalStrength)\b/i.test(wort),
-          roh: i,
+          roh: item,
         }),
       );
     }
 
     this.stamm = neu;
     for (const id of this.zustaende.keys()) if (!neu.has(id)) this.zustaende.delete(id);
-    for (const i of l) this.uebernimm(i);
+    for (const i of items) this.uebernimm(i);
   }
   protected async frische(): Promise<void> {
     const l = await frage("openhab", this.z, `/rest/items?recursive=false&fields=${FELDER}`);
     if (!Array.isArray(l)) throw new Error("Unter dieser Adresse antwortet kein openHAB");
     for (const i of l) this.uebernimm(i);
   }
-  private uebernimm(i: any): void {
-    const s = this.stamm.get(i.name);
-    if (!s) return;
-    const roh = String(i.state ?? "NULL");
-    const ts = Number(i.lastStateUpdate) || undefined;
+  private uebernimm(item: any): void {
+    const stamm = this.stamm.get(item.name);
+    if (!stamm) return;
+    const roh = String(item.state ?? "NULL");
+    const ts = Number(item.lastStateUpdate) || undefined;
     if (roh === "NULL" || roh === "UNDEF") {
-      return this.setze(i.name, roh === "NULL" ? "unknown" : "unavailable", {}, ts);
+      return this.setze(item.name, roh === "NULL" ? "unknown" : "unavailable", {}, ts);
     }
     const { wert, einheit } = ohWert(roh);
-    const n = Number(wert);
-    const hell = s.roh.type === "Color" ? Number(roh.split(",")[2]) : n;
-    if (s.domaene === "cover") {
-      return this.setze(i.name, n < 100 ? "open" : "closed", { current_position: 100 - n }, ts); // openHAB: 100 ist zu
+    const zahl = Number(wert);
+    const hell = stamm.roh.type === "Color" ? Number(roh.split(",")[2]) : zahl;
+    if (stamm.domaene === "cover") {
+      return this.setze(item.name, zahl < 100 ? "open" : "closed", { current_position: 100 - zahl }, ts); // openHAB: 100 ist zu
     }
 
-    if (s.domaene === "light") {
+    if (stamm.domaene === "light") {
       return this.setze(
-        i.name,
+        item.name,
         roh === "ON" || hell > 0 ? "on" : "off",
-        s.roh.type === "Switch"
+        stamm.roh.type === "Switch"
           ? { supported_color_modes: ["onoff"] }
           : { brightness: Math.round(hell * 2.55), supported_color_modes: ["brightness"] },
         ts,
       );
     }
 
-    if (s.domaene === "climate") {
+    if (stamm.domaene === "climate") {
       const ist = [...this.stamm.values()].find(
         (x) =>
-          x.geraetId === s.geraetId &&
+          x.geraetId === stamm.geraetId &&
           x.geraetId &&
           x.klasse === "temperature" &&
           (x.roh.tags ?? []).includes("Measurement"),
       );
 
       return this.setze(
-        i.name,
+        item.name,
         wert,
         {
-          temperature: n,
+          temperature: zahl,
           current_temperature: ist ? Number(this.zustaende.get(ist.id)?.state) : undefined,
           unit_of_measurement: undefined,
         },
@@ -181,12 +185,12 @@ class OpenHab extends Abfrage {
       );
     }
 
-    if (s.domaene === "device_tracker") {
+    if (stamm.domaene === "device_tracker") {
       const [a, b] = roh.split(",").map(Number);
-      return this.setze(i.name, "not_home", { latitude: a, longitude: b }, ts);
+      return this.setze(item.name, "not_home", { latitude: a, longitude: b }, ts);
     }
-    if (s.domaene !== "sensor") return this.setze(i.name, ["ON", "OPEN"].includes(roh) ? "on" : "off", {}, ts);
-    this.setze(i.name, wert, einheit ? { unit_of_measurement: einheit } : {}, ts);
+    if (stamm.domaene !== "sensor") return this.setze(item.name, ["ON", "OPEN"].includes(roh) ? "on" : "off", {}, ts);
+    this.setze(item.name, wert, einheit ? { unit_of_measurement: einheit } : {}, ts);
   }
   protected async sendeBefehl(s: Stamm, service: string, w: Record<string, any>): Promise<void> {
     const text = befehlstext(service, w, s.roh.type !== "Switch");
@@ -197,10 +201,10 @@ class OpenHab extends Abfrage {
 }
 
 // Der Befehl, den openHAB für einen Dienst erwartet. null heißt: kennt openHAB nicht.
-function befehlstext(service: string, w: Record<string, any>, stufen: boolean): string | null {
+function befehlstext(service: string, werte: Record<string, any>, stufen: boolean): string | null {
   switch (service) {
     case "turn_on":
-      return stufen && w.brightness_pct != null ? String(Math.round(w.brightness_pct)) : "ON";
+      return stufen && werte.brightness_pct != null ? String(Math.round(werte.brightness_pct)) : "ON";
     case "turn_off":
       return "OFF";
     case "open_cover":
@@ -210,7 +214,7 @@ function befehlstext(service: string, w: Record<string, any>, stufen: boolean): 
     case "stop_cover":
       return "STOP";
     case "set_cover_position":
-      return String(Math.round(100 - w.position));
+      return String(Math.round(100 - werte.position));
     default:
       return null;
   }

@@ -193,8 +193,8 @@ pvanlagen.startPrognoseScheduler();
 }
 
 // Sauber beenden, wenn der Starter oder das Betriebssystem darum bittet.
-for (const s of ["SIGTERM", "SIGINT"] as const) {
-  process.on(s, () => {
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.on(signal, () => {
     void stoppeHomeAssistant().finally(() => {
       try {
         db.schliesse();

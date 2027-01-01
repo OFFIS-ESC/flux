@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { innen, type Punkt } from "../anlage/grundriss";
-import { nf } from "../chartUtils";
+import { zahlText } from "../chartUtils";
 import { Hinweisbox, Karte, Umschalter, type Rueckmeldung } from "../ui/Bausteine";
 import { Mehrfach } from "../ui/Formular";
 import { SpeicherLeiste } from "../ui/entwurf";
@@ -33,54 +33,70 @@ const ort = (svg: SVGSVGElement, e: PointerEvent): Punkt => {
   return [p.x, p.y];
 };
 
-export function KartePflege({ s, tue, melde }: { s: Stand; tue: Tue; melde: (m: Rueckmeldung) => void }) {
-  const [id, setId] = useState(s.sauger.find((r) => r.karte && !r.karte.bereit)?.id ?? s.sauger[0].id);
-  const r = s.sauger.find((x) => x.id === id) ?? s.sauger[0];
-  const [k, lade] = useKarte(r.id, 30_000);
+export function KartePflege({ stand, tue, melde }: { stand: Stand; tue: Tue; melde: (m: Rueckmeldung) => void }) {
+  const [id, setId] = useState(stand.sauger.find((r) => r.karte && !r.karte.bereit)?.id ?? stand.sauger[0].id);
+  const roboter = stand.sauger.find((x) => x.id === id) ?? stand.sauger[0];
+  const [karte, lade] = useKarte(roboter.id, 30_000);
   const [teil, setTeil] = useState<"lage" | "zonen">("lage");
-  const bereit = !!k?.zuordnung;
+  const bereit = !!karte?.zuordnung;
   return (
     <>
-      {s.sauger.length > 1 && (
+      {stand.sauger.length > 1 && (
         <Umschalter
           label="Roboter"
-          wert={r.id}
+          wert={roboter.id}
           onChange={(v) => {
             setId(v);
             setTeil("lage");
           }}
-          optionen={s.sauger.map((x) => ({ v: x.id, l: x.label }))}
+          optionen={stand.sauger.map((x) => ({ v: x.id, l: x.label }))}
         />
       )}
-      {!k ? (
+      {!karte ? (
         <Karte>
           <div className="ui-leer">
-            {r.karteFehler ? (
+            {roboter.karteFehler ? (
               <>
-                {r.karteFehler}. Lege die Karte {r.kann.app} an, FLUX versucht es alle zwei Minuten erneut.
+                {roboter.karteFehler}. Lege die Karte {roboter.kann.app} an, FLUX versucht es alle zwei Minuten erneut.
               </>
             ) : (
-              (r.fehler ?? "Die Karte wird geladen …")
+              (roboter.fehler ?? "Die Karte wird geladen …")
             )}
           </div>
         </Karte>
       ) : (
         <>
-          {bereit && r.kann.zonen && (
+          {bereit && roboter.kann.zonen && (
             <Umschalter
               label="Was bearbeiten"
               wert={teil}
               onChange={setTeil}
               optionen={[
                 { v: "lage", l: "Räume zuordnen" },
-                { v: "zonen", l: r.kann.teppiche ? "Sperrzonen und Teppiche" : "Sperrzonen" },
+                { v: "zonen", l: roboter.kann.teppiche ? "Sperrzonen und Teppiche" : "Sperrzonen" },
               ]}
             />
           )}
-          {teil === "zonen" && bereit && r.kann.zonen ? (
-            <ZonenPflege key={`z${r.id}${k.id}`} s={s} r={r} k={k} tue={tue} melde={melde} lade={lade} />
+          {teil === "zonen" && bereit && roboter.kann.zonen ? (
+            <ZonenPflege
+              key={`z${roboter.id}${karte.id}`}
+              s={stand}
+              r={roboter}
+              k={karte}
+              tue={tue}
+              melde={melde}
+              lade={lade}
+            />
           ) : (
-            <LagePflege key={`l${r.id}${k.id}`} s={s} r={r} k={k} tue={tue} melde={melde} lade={lade} />
+            <LagePflege
+              key={`l${roboter.id}${karte.id}`}
+              s={stand}
+              r={roboter}
+              k={karte}
+              tue={tue}
+              melde={melde}
+              lade={lade}
+            />
           )}
         </>
       )}
@@ -99,11 +115,11 @@ interface Teil {
 
 // Lage der Karte und Zuordnung der Räume. Beim ersten Mal schlägt FLUX beides vor, gespeichert wird erst auf
 // Knopfdruck.
-function LagePflege({ s, r, k, tue, melde, lade }: Teil) {
-  const mitPlan = geschosse(s.raeume.filter((x) => x.punkte));
-  const alle = geschosse(s.raeume);
-  const [z, setZ] = useState<Zuordnung>(
-    () => k.zuordnung ?? { geschoss: mitPlan[0] ?? alle[0] ?? "", passung: KEINE, raeume: {} },
+function LagePflege({ s: stand, r: roboter, k: karte, tue, melde, lade }: Teil) {
+  const mitPlan = geschosse(stand.raeume.filter((x) => x.punkte));
+  const alle = geschosse(stand.raeume);
+  const [zuordnung, setZuordnung] = useState<Zuordnung>(
+    () => karte.zuordnung ?? { geschoss: mitPlan[0] ?? alle[0] ?? "", passung: KEINE, raeume: {} },
   );
   const [offen, setOffen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -112,16 +128,16 @@ function LagePflege({ s, r, k, tue, melde, lade }: Teil) {
   const svg = useRef<SVGSVGElement>(null);
   const [zug, setZug] = useState<{ von: Punkt; p: Passung } | null>(null);
   const aendere = (p: Partial<Zuordnung>) => {
-    setZ((x) => ({ ...x, ...p }));
+    setZuordnung((x) => ({ ...x, ...p }));
     setOffen(true);
   };
-  const hier = s.raeume.filter((x) => x.geschoss === z.geschoss);
+  const hier = stand.raeume.filter((x) => x.geschoss === zuordnung.geschoss);
   const plan = hier.some((x) => x.punkte);
-  const name = (x: string) => s.raeume.find((y) => y.id === x)?.name ?? "gelöschter Raum";
-  const suche = async (g?: string) => {
+  const name = (x: string) => stand.raeume.find((y) => y.id === x)?.name ?? "gelöschter Raum";
+  const suche = async (geschoss?: string) => {
     setBusy(true);
     try {
-      const j = await (await fetch(`api/sauger/${r.id}/lage${g ? `?geschoss=${g}` : ""}`)).json();
+      const j = await (await fetch(`api/sauger/${roboter.id}/lage${geschoss ? `?geschoss=${geschoss}` : ""}`)).json();
       if (j.ok) {
         aendere({ geschoss: j.geschoss, passung: j.passung, raeume: j.raeume });
         setGuete(j.guete);
@@ -136,53 +152,59 @@ function LagePflege({ s, r, k, tue, melde, lade }: Teil) {
   };
 
   useEffect(() => {
-    if (!k.zuordnung && mitPlan.length) void suche();
+    if (!karte.zuordnung && mitPlan.length) void suche();
   }, []);
   const neuVorschlagen = async () => {
-    const j = await tue(`${r.id}/vorschlag`, z);
+    const j = await tue(`${roboter.id}/vorschlag`, zuordnung);
     if (j.ok) aendere({ raeume: j.raeume });
   };
   const dreh = (g: number) =>
-    aendere({ passung: stelle(z.passung, { dreh: (z.passung.dreh + g + 360) % 360 }, mitteVon(k)) });
+    aendere({
+      passung: stelle(zuordnung.passung, { dreh: (zuordnung.passung.dreh + g + 360) % 360 }, mitteVon(karte)),
+    });
   const mass = (f: number) =>
     aendere({
       passung: stelle(
-        z.passung,
-        { mass: Math.round(Math.max(0.7, Math.min(1.4, z.passung.mass + f)) * 1000) / 1000 },
-        mitteVon(k),
+        zuordnung.passung,
+        { mass: Math.round(Math.max(0.7, Math.min(1.4, zuordnung.passung.mass + f)) * 1000) / 1000 },
+        mitteVon(karte),
       ),
     });
 
   const speichere = async () => {
     setBusy(true);
-    const e = await tue(`${r.id}/zuordnung`, z);
+    const ergebnis = await tue(`${roboter.id}/zuordnung`, zuordnung);
     setBusy(false);
-    if (e.ok) {
+    if (ergebnis.ok) {
       setOffen(false);
       setGuete(null);
       await lade();
     }
 
-    melde(e.ok ? { ok: true, text: `„${r.label}“ kennt jetzt die Räume.` } : { ok: false, text: e.error });
+    melde(
+      ergebnis.ok
+        ? { ok: true, text: `„${roboter.label}“ kennt jetzt die Räume.` }
+        : { ok: false, text: ergebnis.error },
+    );
   };
 
   const verwerfe = () => {
-    setZ(k.zuordnung ?? { ...z, raeume: {} });
+    setZuordnung(karte.zuordnung ?? { ...zuordnung, raeume: {} });
     setOffen(false);
     setGuete(null);
   };
 
-  const belegt = new Map(Object.entries(z.raeume).flatMap(([a, l]) => l.map((x) => [x, Number(a)] as const)));
-  const frei = k.abschnitte.filter((a) => !z.raeume[a.id]?.length);
+  const belegt = new Map(Object.entries(zuordnung.raeume).flatMap(([a, l]) => l.map((x) => [x, Number(a)] as const)));
+  const frei = karte.abschnitte.filter((a) => !zuordnung.raeume[a.id]?.length);
   const fehlt = hier.filter((x) => !belegt.has(x.id) && !x.kalt);
-  const um = (a: number) =>
-    k.abschnitte
-      .find((x) => x.id === a)!
+  const umrisseVon = (abschnittId: number) =>
+    karte.abschnitte
+      .find((x) => x.id === abschnittId)!
       .umrisse.map(
         (l) =>
           `M${l
             .map((q) =>
-              zumPlan(z.passung, q)
+              zumPlan(zuordnung.passung, q)
                 .map((n) => n.toFixed(2))
                 .join(" "),
             )
@@ -194,12 +216,12 @@ function LagePflege({ s, r, k, tue, melde, lade }: Teil) {
     <>
       <Karte
         titel="Karte und Räume"
-        zusatz={k.zuordnung ? undefined : "noch nicht bestätigt"}
+        zusatz={karte.zuordnung ? undefined : "noch nicht bestätigt"}
         rechts={
           alle.length > 1 ? (
             <Umschalter
               label="Geschoss"
-              wert={z.geschoss}
+              wert={zuordnung.geschoss}
               onChange={(g) => (mitPlan.includes(g) ? void suche(g) : aendere({ geschoss: g, raeume: {} }))}
               optionen={alle.map((g) => ({ v: g, l: geschossName(g, true) }))}
             />
@@ -213,7 +235,7 @@ function LagePflege({ s, r, k, tue, melde, lade }: Teil) {
             </p>
             <p>
               Darunter steht, welcher Abschnitt der Karte zu welchem Raum gehört. Umfasst ein Abschnitt mehrere Räume,
-              reinigt der Roboter sie immer zusammen. Trennen lässt er sich nur {r.kann.app}.
+              reinigt der Roboter sie immer zusammen. Trennen lässt er sich nur {roboter.kann.app}.
             </p>
             <p>
               Wird der Roboter in ein anderes Geschoss getragen, hat er dort eine andere Karte. FLUX merkt sich die
@@ -222,7 +244,7 @@ function LagePflege({ s, r, k, tue, melde, lade }: Teil) {
           </>
         }
       >
-        {!k.zuordnung && offen && (
+        {!karte.zuordnung && offen && (
           <Hinweisbox>
             {guete == null
               ? "FLUX hat noch keinen Vorschlag."
@@ -237,11 +259,11 @@ function LagePflege({ s, r, k, tue, melde, lade }: Teil) {
               svgRef={svg}
               raeume={hier}
               rand={1.2}
-              label={`Karte von ${r.label} auf dem Grundriss`}
+              label={`Karte von ${roboter.label} auf dem Grundriss`}
               className="sr-schieben"
               onPointerDown={(e) => {
                 svg.current!.setPointerCapture(e.pointerId);
-                setZug({ von: ort(svg.current!, e), p: z.passung });
+                setZug({ von: ort(svg.current!, e), p: zuordnung.passung });
               }}
               onPointerMove={(e) => {
                 if (!zug) return;
@@ -251,21 +273,26 @@ function LagePflege({ s, r, k, tue, melde, lade }: Teil) {
               onPointerUp={() => setZug(null)}
               onPointerCancel={() => setZug(null)}
             >
-              {(gr) => (
-                <g className="sr-abschnitte" pointerEvents="none" strokeWidth={gr * 0.16}>
-                  {k.abschnitte.map((a, i) => (
+              {(groesse) => (
+                <g className="sr-abschnitte" pointerEvents="none" strokeWidth={groesse * 0.16}>
+                  {karte.abschnitte.map((a, i) => (
                     <path
                       key={a.id}
                       className={wahl === a.id ? "an" : ""}
                       style={{ "--af": `hsl(${(i * 67) % 360} 62% 45%)` } as React.CSSProperties}
-                      d={um(a.id)}
+                      d={umrisseVon(a.id)}
                     />
                   ))}
                 </g>
               )}
             </GeschossPlan>
             <div className="ui-reihe ui-abstand">
-              <button type="button" className="ui-btn haupt" disabled={busy} onClick={() => void suche(z.geschoss)}>
+              <button
+                type="button"
+                className="ui-btn haupt"
+                disabled={busy}
+                onClick={() => void suche(zuordnung.geschoss)}
+              >
                 {busy ? "Sucht …" : "Automatisch einpassen"}
               </button>
               <span className="ui-reihe" role="group" aria-label="Karte drehen">
@@ -303,26 +330,28 @@ function LagePflege({ s, r, k, tue, melde, lade }: Teil) {
         )}
       </Karte>
       <Karte titel="Welcher Abschnitt ist welcher Raum?" zusatz={frei.length ? `${frei.length} offen` : "vollständig"}>
-        {k.abschnitte.map((a, i) => (
+        {karte.abschnitte.map((abschnitt, i) => (
           <div
-            key={a.id}
+            key={abschnitt.id}
             className="sr-zuordnung"
-            onPointerEnter={() => setWahl(a.id)}
+            onPointerEnter={() => setWahl(abschnitt.id)}
             onPointerLeave={() => setWahl(null)}
             style={{ "--af": `hsl(${(i * 67) % 360} 62% 45%)` } as React.CSSProperties}
           >
             <span className="sr-abschnitt">
               <i />
-              {a.name}
-              <span className="ui-neben">{nf(a.m2, 0)} m²</span>
+              {abschnitt.name}
+              <span className="ui-neben">{zahlText(abschnitt.m2, 0)} m²</span>
             </span>
             <Mehrfach
-              label={`Räume für ${a.name}`}
+              label={`Räume für ${abschnitt.name}`}
               optionen={hier.map((x) => ({ v: x.id, l: x.name }))}
-              an={(x) => belegt.get(x) === a.id}
+              an={(x) => belegt.get(x) === abschnitt.id}
               onToggle={(x) => {
-                const n = Object.fromEntries(Object.entries(z.raeume).map(([b, l]) => [b, l.filter((y) => y !== x)]));
-                if (belegt.get(x) !== a.id) n[a.id] = [...(n[a.id] ?? []), x];
+                const n = Object.fromEntries(
+                  Object.entries(zuordnung.raeume).map(([b, l]) => [b, l.filter((y) => y !== x)]),
+                );
+                if (belegt.get(x) !== abschnitt.id) n[abschnitt.id] = [...(n[abschnitt.id] ?? []), x];
                 aendere({ raeume: n });
               }}
             />
@@ -353,10 +382,10 @@ const WERKZEUG: Array<{ v: keyof Zonen; l: string; neu: string }> = [
 type Zug = { art: "neu"; von: Punkt; bis: Punkt } | { art: "schieben" | "groesse"; von: Punkt; alt: number[] };
 
 // Zonen zeichnen, verschieben, in der Größe ändern und löschen. Sie gelten, sobald sie beim Roboter gespeichert sind.
-function ZonenPflege({ s, r, k, tue, melde, lade }: Teil) {
-  const p = k.zuordnung!.passung;
-  const hier = s.raeume.filter((x) => x.geschoss === k.zuordnung!.geschoss);
-  const [z, setZ] = useState<Zonen>(k.zonen);
+function ZonenPflege({ s: stand, r: roboter, k: karte, tue, melde, lade }: Teil) {
+  const passung = karte.zuordnung!.passung;
+  const hier = stand.raeume.filter((x) => x.geschoss === karte.zuordnung!.geschoss);
+  const [zonen, setZonen] = useState<Zonen>(karte.zonen);
   const [offen, setOffen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [werk, setWerk] = useState<keyof Zonen | null>(null);
@@ -364,13 +393,13 @@ function ZonenPflege({ s, r, k, tue, melde, lade }: Teil) {
   const [zug, setZug] = useState<Zug | null>(null);
   const svg = useRef<SVGSVGElement>(null);
   useEffect(() => {
-    if (!offen) setZ(k.zonen);
-  }, [k.zonen]);
+    if (!offen) setZonen(karte.zonen);
+  }, [karte.zonen]);
   const setze = (art: keyof Zonen, i: number, w: number[]) => {
-    setZ((x) => ({ ...x, [art]: x[art].map((y, n) => (n === i ? w : y)) }));
+    setZonen((x) => ({ ...x, [art]: x[art].map((y, n) => (n === i ? w : y)) }));
     setOffen(true);
   };
-  const rob = (q: Punkt) => zumRoboter(p, q);
+  const rob = (q: Punkt) => zumRoboter(passung, q);
   const recht = (a: Punkt, b: Punkt): number[] => [
     Math.min(a[0], b[0]),
     Math.min(a[1], b[1]),
@@ -389,41 +418,43 @@ function ZonenPflege({ s, r, k, tue, melde, lade }: Teil) {
     }
   };
 
-  const bewegt = (e: PointerEvent) => {
+  const bewegt = (ereignis: PointerEvent) => {
     if (!zug) return;
-    const q = ort(svg.current!, e);
-    if (zug.art === "neu") return setZug({ ...zug, bis: q });
+    const punkt = ort(svg.current!, ereignis);
+    if (zug.art === "neu") return setZug({ ...zug, bis: punkt });
     if (!wahl) return;
-    const a = rob(zug.von);
-    const b = rob(q);
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
-    const o = zug.alt;
-    const rest = o.slice(4);
+    const vonPunkt = rob(zug.von);
+    const bisPunkt = rob(punkt);
+    const dx = bisPunkt[0] - vonPunkt[0];
+    const dy = bisPunkt[1] - vonPunkt[1];
+    const alteZone = zug.alt;
+    const rest = alteZone.slice(4);
     setze(
       wahl[0],
       wahl[1],
       zug.art === "schieben"
-        ? [o[0] + dx, o[1] + dy, o[2] + dx, o[3] + dy, ...rest]
-        : [o[0], o[1], o[2] + dx, o[3] + dy, ...rest],
+        ? [alteZone[0] + dx, alteZone[1] + dy, alteZone[2] + dx, alteZone[3] + dy, ...rest]
+        : [alteZone[0], alteZone[1], alteZone[2] + dx, alteZone[3] + dy, ...rest],
     );
   };
 
   const fertig = () => {
     if (zug?.art === "neu" && werk) {
-      const w = ausZug(zug.von, zug.bis);
+      const zonenwerte = ausZug(zug.von, zug.bis);
       const gross =
-        werk === "linien" ? Math.hypot(w[2] - w[0], w[3] - w[1]) > 200 : w[2] - w[0] > 200 && w[3] - w[1] > 200;
+        werk === "linien"
+          ? Math.hypot(zonenwerte[2] - zonenwerte[0], zonenwerte[3] - zonenwerte[1]) > 200
+          : zonenwerte[2] - zonenwerte[0] > 200 && zonenwerte[3] - zonenwerte[1] > 200;
       if (gross) {
-        setWahl([werk, z[werk].length]);
-        setZ({ ...z, [werk]: [...z[werk], w] });
+        setWahl([werk, zonen[werk].length]);
+        setZonen({ ...zonen, [werk]: [...zonen[werk], zonenwerte] });
         setOffen(true);
         setWerk(null);
       } else {
         melde({ ok: false, text: "Ziehe ein größeres Stück auf, mindestens 20 cm." });
       }
     } else if (zug?.art === "groesse" && wahl && wahl[0] !== "linien") {
-      const w = z[wahl[0]][wahl[1]];
+      const w = zonen[wahl[0]][wahl[1]];
       setze(wahl[0], wahl[1], [...recht([w[0], w[1]], [w[2], w[3]]), ...w.slice(4)]);
     }
 
@@ -432,36 +463,38 @@ function ZonenPflege({ s, r, k, tue, melde, lade }: Teil) {
 
   const speichere = async () => {
     setBusy(true);
-    const e = await tue(`${r.id}/zonen`, z);
+    const ergebnis = await tue(`${roboter.id}/zonen`, zonen);
     setBusy(false);
-    if (e.ok) {
+    if (ergebnis.ok) {
       setOffen(false);
       setWahl(null);
       await lade();
     }
 
     melde(
-      e.ok ? { ok: true, text: `An „${r.label}“ übertragen.` } : { ok: false, text: `Nicht übertragen: ${e.error}` },
+      ergebnis.ok
+        ? { ok: true, text: `An „${roboter.label}“ übertragen.` }
+        : { ok: false, text: `Nicht übertragen: ${ergebnis.error}` },
     );
   };
 
-  const g = wahl && z[wahl[0]][wahl[1]];
-  const ecke = g ? zumPlan(p, [g[2], g[3]]) : null;
-  const im = (w: number[]): string => {
-    const l = zonenEck(p, w);
+  const gewaehlteZone = wahl && zonen[wahl[0]][wahl[1]];
+  const ecke = gewaehlteZone ? zumPlan(passung, [gewaehlteZone[2], gewaehlteZone[3]]) : null;
+  const beschreibung = (w: number[]): string => {
+    const l = zonenEck(passung, w);
     const m: Punkt = [(l[0][0] + l[2][0]) / 2, (l[0][1] + l[2][1]) / 2];
     return hier.find((x) => x.punkte && innen(m, x.punkte))?.name ?? "außerhalb der Räume";
   };
 
   const groesse = (art: keyof Zonen, w: number[]) =>
     art === "linien"
-      ? `${nf((Math.hypot(w[2] - w[0], w[3] - w[1]) * p.mass) / 1000, 1)} m`
-      : `${nf((Math.abs(w[2] - w[0]) * p.mass) / 1000, 1)} × ${nf((Math.abs(w[3] - w[1]) * p.mass) / 1000, 1)} m`;
+      ? `${zahlText((Math.hypot(w[2] - w[0], w[3] - w[1]) * passung.mass) / 1000, 1)} m`
+      : `${zahlText((Math.abs(w[2] - w[0]) * passung.mass) / 1000, 1)} × ${zahlText((Math.abs(w[3] - w[1]) * passung.mass) / 1000, 1)} m`;
 
   return (
     <>
       <Karte
-        titel={r.kann.teppiche ? "Sperrzonen und Teppiche" : "Sperrzonen"}
+        titel={roboter.kann.teppiche ? "Sperrzonen und Teppiche" : "Sperrzonen"}
         info={
           <>
             <p>
@@ -469,24 +502,24 @@ function ZonenPflege({ s, r, k, tue, melde, lade }: Teil) {
               verschieben, an der Ecke zu vergrößern oder zu löschen.
             </p>
             <p>
-              Gespeichert wird in der Karte des Roboters. Was du {r.kann.app} änderst, erscheint hier nach spätestens 15
-              Minuten.
+              Gespeichert wird in der Karte des Roboters. Was du {roboter.kann.app} änderst, erscheint hier nach
+              spätestens 15 Minuten.
             </p>
-            {!r.kann.teppiche && (
+            {!roboter.kann.teppiche && (
               <p>Teppiche erkennt dieser Roboter selbst, von Hand einzeichnen lassen sie sich bei ihm nicht.</p>
             )}
           </>
         }
       >
-        {aktiv(r) && (
-          <Hinweisbox>„{r.label}“ ist unterwegs. Ändern kannst du die Karte, sobald er fertig ist.</Hinweisbox>
+        {aktiv(roboter) && (
+          <Hinweisbox>„{roboter.label}“ ist unterwegs. Ändern kannst du die Karte, sobald er fertig ist.</Hinweisbox>
         )}
         <Mehrfach
           label="Neu zeichnen"
           optionen={WERKZEUG.filter(
             (w) =>
-              (w.v !== "teppiche" || r.kann.teppiche) &&
-              (w.v !== "keinWisch" || r.kann.arten.some((x) => x !== "saugen")),
+              (w.v !== "teppiche" || roboter.kann.teppiche) &&
+              (w.v !== "keinWisch" || roboter.kann.arten.some((x) => x !== "saugen")),
           ).map((w) => ({ v: w.v, l: `+ ${w.l}` }))}
           an={(v) => werk === v}
           onToggle={(v) => {
@@ -503,7 +536,9 @@ function ZonenPflege({ s, r, k, tue, melde, lade }: Teil) {
         <GeschossPlan
           svgRef={svg}
           raeume={hier}
-          ebenen={[{ id: r.id, name: r.label, karte: { ...k, weg: [], roboter: null }, passung: p }]}
+          ebenen={[
+            { id: roboter.id, name: roboter.label, karte: { ...karte, weg: [], roboter: null }, passung: passung },
+          ]}
           zonen={false}
           weg={false}
           label="Zonen im Grundriss"
@@ -513,13 +548,13 @@ function ZonenPflege({ s, r, k, tue, melde, lade }: Teil) {
           onPointerUp={fertig}
           onPointerCancel={() => setZug(null)}
         >
-          {(gr) => (
+          {(groesse) => (
             <>
               <ZonenBild
-                p={p}
-                z={z}
-                erkannt={k.erkannt}
-                gr={gr}
+                passung={passung}
+                zonen={zonen}
+                erkannt={karte.erkannt}
+                groesse={groesse}
                 wahl={wahl}
                 onWahl={
                   werk
@@ -529,16 +564,16 @@ function ZonenPflege({ s, r, k, tue, melde, lade }: Teil) {
                         svg.current!.setPointerCapture(e.pointerId);
                         setWahl([art, i]);
                         if (e.pointerType === "mouse" || (wahl?.[0] === art && wahl[1] === i)) {
-                          setZug({ art: "schieben", von: ort(svg.current!, e), alt: z[art][i] });
+                          setZug({ art: "schieben", von: ort(svg.current!, e), alt: zonen[art][i] });
                         }
                       }
                 }
               />
               {zug?.art === "neu" && werk && (
                 <ZonenBild
-                  p={p}
-                  gr={gr}
-                  z={{
+                  passung={passung}
+                  groesse={groesse}
+                  zonen={{
                     linien: [],
                     sperr: [],
                     keinWisch: [],
@@ -554,27 +589,30 @@ function ZonenPflege({ s, r, k, tue, melde, lade }: Teil) {
                   onPointerDown={(e) => {
                     e.stopPropagation();
                     svg.current!.setPointerCapture(e.pointerId);
-                    setZug({ art: "groesse", von: ort(svg.current!, e), alt: g! });
+                    setZug({ art: "groesse", von: ort(svg.current!, e), alt: gewaehlteZone! });
                   }}
                 >
-                  <circle cx={ecke[0]} cy={ecke[1]} r={gr * 1.7} fill="transparent" />
-                  <circle cx={ecke[0]} cy={ecke[1]} r={gr * 0.6} strokeWidth={gr * 0.2} className="punkt" />
+                  <circle cx={ecke[0]} cy={ecke[1]} r={groesse * 1.7} fill="transparent" />
+                  <circle cx={ecke[0]} cy={ecke[1]} r={groesse * 0.6} strokeWidth={groesse * 0.2} className="punkt" />
                 </g>
               )}
             </>
           )}
         </GeschossPlan>
-        <PlanLegende ebenen={[{ id: r.id, name: r.label, karte: { ...k, zonen: z }, passung: p }]} />
-        {wahl && g && (
+        <PlanLegende
+          ebenen={[{ id: roboter.id, name: roboter.label, karte: { ...karte, zonen: zonen }, passung: passung }]}
+        />
+        {wahl && gewaehlteZone && (
           <div className="ui-reihe ui-abstand">
             <span>
-              {WERKZEUG.find((w) => w.v === wahl[0])?.l}, {im(g)}, {groesse(wahl[0], g)}
+              {WERKZEUG.find((w) => w.v === wahl[0])?.l}, {beschreibung(gewaehlteZone)},{" "}
+              {groesse(wahl[0], gewaehlteZone)}
             </span>
             <button
               type="button"
               className="ui-btn"
               onClick={() => {
-                setZ({ ...z, [wahl[0]]: z[wahl[0]].filter((_, i) => i !== wahl[1]) });
+                setZonen({ ...zonen, [wahl[0]]: zonen[wahl[0]].filter((_, i) => i !== wahl[1]) });
                 setWahl(null);
                 setOffen(true);
               }}
@@ -586,10 +624,10 @@ function ZonenPflege({ s, r, k, tue, melde, lade }: Teil) {
       </Karte>
       <SpeicherLeiste
         offen={offen}
-        busy={busy || aktiv(r)}
+        busy={busy || aktiv(roboter)}
         onSpeichern={() => void speichere()}
         onVerwerfen={() => {
-          setZ(k.zonen);
+          setZonen(karte.zonen);
           setOffen(false);
           setWahl(null);
         }}

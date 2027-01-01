@@ -30,14 +30,14 @@ export const router = Router();
 // eigenen Kostenbestandteilen. So bleibt bei einem Anbieter-/Tarifwechsel
 // nachvollziehbar, welcher Preis wann galt.
 router.get("/api/abrechnung", (req, res) => {
-  const re = /^\d{4}-\d{2}-\d{2}$/;
-  const von = typeof req.query.von === "string" && re.test(req.query.von) ? req.query.von : null;
-  const bis = typeof req.query.bis === "string" && re.test(req.query.bis) ? req.query.bis : null;
+  const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+  const von = typeof req.query.von === "string" && DATUM.test(req.query.von) ? req.query.von : null;
+  const bis = typeof req.query.bis === "string" && DATUM.test(req.query.bis) ? req.query.bis : null;
   if (!von || !bis || von > bis) {
     res.status(400).json({ error: "von/bis (YYYY-MM-DD) erforderlich, von <= bis" });
     return;
   }
-  const s = db.loadSettings();
+  const einstellungen = db.loadSettings();
   const heute = currentDayHistory();
   const stPerioden = db.loadStromtarifPerioden();
 
@@ -78,34 +78,34 @@ router.get("/api/abrechnung", (req, res) => {
   });
 
   type Agg = ReturnType<typeof leer>;
-  const addTag = (a: Agg, tk: ReturnType<typeof computeTagesKosten>, d: string) => {
-    a.tage++;
-    if (a.ersterTag === null || d < a.ersterTag) a.ersterTag = d;
-    if (a.letzterTag === null || d > a.letzterTag) a.letzterTag = d;
-    a.bezogenKwh += tk.bezogenKwh;
-    a.eingespeistKwh += tk.eingespeistKwh;
-    a.arbeitskosten += tk.arbeitskosten;
-    a.modul3Effekt += tk.modul3Effekt;
-    a.modul3EffektHoch += tk.modul3EffektHoch;
-    a.modul3EffektNiedrig += tk.modul3EffektNiedrig;
-    a.modul3KwhHoch += tk.modul3KwhHoch;
-    a.modul3KwhNiedrig += tk.modul3KwhNiedrig;
-    a.modul3KwhStandard += tk.modul3KwhStandard;
-    a.grundgebuehr += tk.grundgebuehrAnteil;
-    a.messstelle += tk.messstelleAnteil;
-    a.sofortbonus += tk.sofortbonusAnteil;
-    a.neukundenbonus += tk.neukundenbonusAnteil;
-    a.modul1 += tk.modul1Anteil;
-    a.einspeiseverguetung += tk.einspeiseverguetung;
-    a.einspeiseverguetungAlt += tk.einspeiseverguetungAlt;
-    a.eingespeistKwhNegativ += tk.eingespeistKwhNegativ;
-    a.sharingVerguetung += tk.sharingVerguetung;
-    a.saldo += tk.saldo;
-    a.einsparung += tk.einsparung;
-    a.einsparungPv += tk.einsparungPv;
-    a.einsparungSpeicher += tk.einsparungSpeicher;
-    a.eigenKwhPv += tk.eigenKwhPv;
-    a.eigenKwhSpeicher += tk.eigenKwhSpeicher;
+  const addTag = (summen: Agg, kosten: ReturnType<typeof computeTagesKosten>, tag: string) => {
+    summen.tage++;
+    if (summen.ersterTag === null || tag < summen.ersterTag) summen.ersterTag = tag;
+    if (summen.letzterTag === null || tag > summen.letzterTag) summen.letzterTag = tag;
+    summen.bezogenKwh += kosten.bezogenKwh;
+    summen.eingespeistKwh += kosten.eingespeistKwh;
+    summen.arbeitskosten += kosten.arbeitskosten;
+    summen.modul3Effekt += kosten.modul3Effekt;
+    summen.modul3EffektHoch += kosten.modul3EffektHoch;
+    summen.modul3EffektNiedrig += kosten.modul3EffektNiedrig;
+    summen.modul3KwhHoch += kosten.modul3KwhHoch;
+    summen.modul3KwhNiedrig += kosten.modul3KwhNiedrig;
+    summen.modul3KwhStandard += kosten.modul3KwhStandard;
+    summen.grundgebuehr += kosten.grundgebuehrAnteil;
+    summen.messstelle += kosten.messstelleAnteil;
+    summen.sofortbonus += kosten.sofortbonusAnteil;
+    summen.neukundenbonus += kosten.neukundenbonusAnteil;
+    summen.modul1 += kosten.modul1Anteil;
+    summen.einspeiseverguetung += kosten.einspeiseverguetung;
+    summen.einspeiseverguetungAlt += kosten.einspeiseverguetungAlt;
+    summen.eingespeistKwhNegativ += kosten.eingespeistKwhNegativ;
+    summen.sharingVerguetung += kosten.sharingVerguetung;
+    summen.saldo += kosten.saldo;
+    summen.einsparung += kosten.einsparung;
+    summen.einsparungPv += kosten.einsparungPv;
+    summen.einsparungSpeicher += kosten.einsparungSpeicher;
+    summen.eigenKwhPv += kosten.eigenKwhPv;
+    summen.eigenKwhSpeicher += kosten.eigenKwhSpeicher;
   };
 
   const gesamt = leer();
@@ -114,23 +114,23 @@ router.get("/api/abrechnung", (req, res) => {
   const periodeInfo = new Map<string, { gueltigAb: string; anbieter: string; tarifMode: string; strompreis: number }>();
 
   const tageSortiert = [...tage].sort();
-  for (const d of tageSortiert) {
-    const tk = computeTagesKosten(d, s);
-    addTag(gesamt, tk, d);
+  for (const tag of tageSortiert) {
+    const kosten = computeTagesKosten(tag, einstellungen);
+    addTag(gesamt, kosten, tag);
     // Zugehörige Stromtarif-Periode bestimmen.
-    const p = pickPeriode(stPerioden, d);
-    const key = p ? p.gueltigAb : "?";
+    const periode = pickPeriode(stPerioden, tag);
+    const key = periode ? periode.gueltigAb : "?";
     if (!proPeriode.has(key)) {
       proPeriode.set(key, leer());
       periodeInfo.set(key, {
-        gueltigAb: p ? p.gueltigAb : "?",
-        anbieter: p?.werte.anbieterName ?? "",
-        tarifMode: p?.werte.tarifMode ?? "",
-        strompreis: p?.werte.strompreis ?? 0,
+        gueltigAb: periode ? periode.gueltigAb : "?",
+        anbieter: periode?.werte.anbieterName ?? "",
+        tarifMode: periode?.werte.tarifMode ?? "",
+        strompreis: periode?.werte.strompreis ?? 0,
       });
     }
 
-    addTag(proPeriode.get(key)!, tk, d);
+    addTag(proPeriode.get(key)!, kosten, tag);
   }
 
   // Mittlerer Arbeitspreis (ct/kWh, brutto) = Arbeitskosten / bezogene kWh.
@@ -173,7 +173,7 @@ router.get("/api/abrechnung", (req, res) => {
     einspeiseverguetung: gesamt.einspeiseverguetung,
     einspeiseverguetungAlt: gesamt.einspeiseverguetungAlt,
     eingespeistKwhNegativ: gesamt.eingespeistKwhNegativ,
-    eegRegelung: s.eegRegelung,
+    eegRegelung: einstellungen.eegRegelung,
     eingespeistKwh: gesamt.eingespeistKwh,
     einspeiseMittelCt: einspeiseMittelCt(gesamt),
     sharingVerguetung: gesamt.sharingVerguetung,
@@ -195,14 +195,14 @@ router.get("/api/abrechnung", (req, res) => {
 // sichtbar wird, welches Tarifmodell für den eigenen Lastgang günstiger gewesen
 // wäre. Der heutige (laufende) Tag wird einbezogen, falls im Bereich.
 router.get("/api/tarifvergleich", (req, res) => {
-  const re = /^\d{4}-\d{2}-\d{2}$/;
-  const von = typeof req.query.von === "string" && re.test(req.query.von) ? req.query.von : null;
-  const bis = typeof req.query.bis === "string" && re.test(req.query.bis) ? req.query.bis : null;
+  const DATUM = /^\d{4}-\d{2}-\d{2}$/;
+  const von = typeof req.query.von === "string" && DATUM.test(req.query.von) ? req.query.von : null;
+  const bis = typeof req.query.bis === "string" && DATUM.test(req.query.bis) ? req.query.bis : null;
   if (!von || !bis || von > bis) {
     res.status(400).json({ error: "von/bis (YYYY-MM-DD) erforderlich, von <= bis" });
     return;
   }
-  const s = db.loadSettings();
+  const einstellungen = db.loadSettings();
   const heute = currentDayHistory();
   const tage = new Set<string>();
   for (const h of db.getAllHistory()) if (h.date >= von && h.date <= bis) tage.add(h.date);
@@ -230,7 +230,7 @@ router.get("/api/tarifvergleich", (req, res) => {
   }
 
   const tageSortiert = [...tage].sort();
-  const rows = tageSortiert.map((d) => computeTagBezugVergleich(d, s, evccIds));
+  const rows = tageSortiert.map((d) => computeTagBezugVergleich(d, einstellungen, evccIds));
   const summe = rows.reduce(
     (a, r) => ({
       bezogenKwh: a.bezogenKwh + r.bezogenKwh,
@@ -358,11 +358,11 @@ router.post("/api/abnehmer", (req, res) => {
 router.get("/api/sharing", (req, res) => {
   const date =
     typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
-  const s = db.loadSettings();
+  const einstellungen = db.loadSettings();
   // Auch deaktivierte Abnehmer mit aufgezeichneten Werten, damit vergangene Tage
   // vollständig bleiben. Die Oberfläche kennzeichnet sie als inaktiv.
   const abnehmer = db.loadAbnehmer(true);
-  const slots = computeSharingDay(date, abnehmer, s.sharingMode);
+  const slots = computeSharingDay(date, abnehmer, einstellungen.sharingMode);
   const abnehmerQuellen = new Set(abnehmer.map((a) => a.sourceId));
   // §42c-Quellen mit Rolle (für Anzeige in der Abnehmerliste).
   const quellen = getSources()
@@ -374,7 +374,7 @@ router.get("/api/sharing", (req, res) => {
       role: src.role,
     }));
 
-  res.json({ date, mode: s.sharingMode, abnehmer, quellen, slots });
+  res.json({ date, mode: einstellungen.sharingMode, abnehmer, quellen, slots });
 });
 
 // Erzwungener Neu-Download für einen Tag (überschreibt vorhandene Daten).

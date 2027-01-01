@@ -43,19 +43,20 @@ import {
 export const router = Router();
 
 // Nur bekannte Felder übernehmen. Ein leeres Passwort heißt „unverändert“.
-function eingabe(b: any): Partial<HaKonfig> {
-  const n: Partial<HaKonfig> = {};
-  if (typeof b?.an === "boolean") n.an = b.an;
+function eingabe(koerper: any): Partial<HaKonfig> {
+  const neu: Partial<HaKonfig> = {};
+  if (typeof koerper?.an === "boolean") neu.an = koerper.an;
   for (const f of ["adresse", "benutzer", "praefix"] as const) {
-    if (typeof b?.[f] === "string") n[f] = b[f].trim().slice(0, 300);
+    if (typeof koerper?.[f] === "string") neu[f] = koerper[f].trim().slice(0, 300);
   }
-  if (typeof b?.passwort === "string" && b.passwort) n.passwort = b.passwort;
-  if (n.benutzer === "") n.passwort = "";
-  if (Array.isArray(b?.ohne)) n.ohne = b.ohne.filter((x: unknown) => typeof x === "string" && x !== "haus");
-  if (Array.isArray(b?.bedienung)) {
-    n.bedienung = [...new Set<string>(b.bedienung.filter((x: unknown) => typeof x === "string"))].slice(0, 500);
+  if (typeof koerper?.passwort === "string" && koerper.passwort) neu.passwort = koerper.passwort;
+  if (neu.benutzer === "") neu.passwort = "";
+  if (Array.isArray(koerper?.ohne))
+    neu.ohne = koerper.ohne.filter((x: unknown) => typeof x === "string" && x !== "haus");
+  if (Array.isArray(koerper?.bedienung)) {
+    neu.bedienung = [...new Set<string>(koerper.bedienung.filter((x: unknown) => typeof x === "string"))].slice(0, 500);
   }
-  return n;
+  return neu;
 }
 
 router.get("/api/homeassistant", (_req, res) => res.json(haStand()));
@@ -108,17 +109,19 @@ router.post("/api/homeassistant/energie/uebernehmen", async (req, res) => {
   const wahl = new Set<string>(
     Array.isArray(req.body?.schluessel) ? req.body.schluessel.filter((x: unknown) => typeof x === "string") : [],
   );
-  const v = await vorschau();
-  const l = v.posten.filter((p) => wahl.has(p.schluessel) && !p.sperre);
-  if (!l.length) {
+  const ergebnis = await vorschau();
+  const postenliste = ergebnis.posten.filter((p) => wahl.has(p.schluessel) && !p.sperre);
+  if (!postenliste.length) {
     return void res.status(400).json({
       ok: false,
-      error: v.error ?? (v.verbunden ? "Wähle mindestens einen Eintrag aus." : "Home Assistant ist nicht verbunden."),
+      error:
+        ergebnis.error ??
+        (ergebnis.verbunden ? "Wähle mindestens einen Eintrag aus." : "Home Assistant ist nicht verbunden."),
     });
   }
 
   const alleE = await haEntitaeten();
-  const fertig = l.map((p) => ({
+  const fertig = postenliste.map((p) => ({
     p,
     r: aendere(p.quelle?.fields ?? [], req.body?.aenderungen?.[p.schluessel], alleE),
   }));
@@ -129,7 +132,7 @@ router.post("/api/homeassistant/energie/uebernehmen", async (req, res) => {
       .json({ ok: false, error: `${schlecht.p.name}: ${schlecht.r.error ?? "Es ist kein Wert mehr zugeordnet."}` });
   }
 
-  const mitNetz = l.some((p) => p.schluessel === "netz");
+  const mitNetz = postenliste.some((p) => p.schluessel === "netz");
   const neu = fertig.map(
     ({ p, r }) =>
       ({ ...p.quelle, fields: r.fields, id: `quelle_${Math.random().toString(36).slice(2, 10)}` }) as SourceConfig,
@@ -141,8 +144,12 @@ router.post("/api/homeassistant/energie/uebernehmen", async (req, res) => {
   const fehler = validateGridCoreValues(alle);
   if (fehler) return void res.status(400).json({ ok: false, error: fehler });
   setSources(alle);
-  const h = req.body?.vergangenheit === true ? starteHistorie() : null;
-  res.json({ ok: true, angelegt: neu.map((s) => s.label), ...(h && !h.ok ? { hinweis: h.error } : {}) });
+  const antwort = req.body?.vergangenheit === true ? starteHistorie() : null;
+  res.json({
+    ok: true,
+    angelegt: neu.map((s) => s.label),
+    ...(antwort && !antwort.ok ? { hinweis: antwort.error } : {}),
+  });
 });
 
 router.get("/api/homeassistant/historie", (_req, res) => res.json({ ok: true, ...historieStand() }));
@@ -176,8 +183,8 @@ const rest = (req: Request, res: Response): RestSystem | null => {
 // Kurzer Stand aller drei, für die Übersicht auf „Quellen“ und „Senken“.
 router.get("/api/systeme", (_req, res) => {
   const quellen = getSources();
-  const e = eingangStand();
-  const h = haStand();
+  const eingang = eingangStand();
+  const ausgangHa = haStand();
   const zahl = (art: SystemArt) =>
     quellen.filter((s) => s.connection === art || (s.role === "ccuHub" && s.hubTyp === art)).length;
   const kurz = (x: { an: boolean; verbunden: boolean; fehler: unknown }) => ({
@@ -188,23 +195,27 @@ router.get("/api/systeme", (_req, res) => {
 
   res.json({
     ok: true,
-    app: e.app,
+    app: eingang.app,
     systeme: [
       {
         art: "homeassistant",
         quellen: zahl("homeassistant"),
-        lesen: kurz(e),
-        senden: kurz({ an: h.konfig.an, verbunden: h.verbunden, fehler: h.fehler }),
+        lesen: kurz(eingang),
+        senden: kurz({ an: ausgangHa.konfig.an, verbunden: ausgangHa.verbunden, fehler: ausgangHa.fehler }),
       },
       ...RESTSYSTEME.map((art) => {
-        const z = zugang(art);
-        const l = ABFRAGE[art].stand();
-        const a = AUSGANG[art];
+        const zugangsdaten = zugang(art);
+        const abfrage = ABFRAGE[art].stand();
+        const ausgang = AUSGANG[art];
         return {
           art,
           quellen: zahl(art),
-          lesen: kurz(l),
-          senden: { an: z.senden, verbunden: a.verbunden, fehler: a.fehler ? a.erklaere(a.fehler) : null },
+          lesen: kurz(abfrage),
+          senden: {
+            an: zugangsdaten.senden,
+            verbunden: ausgang.verbunden,
+            fehler: ausgang.fehler ? ausgang.erklaere(ausgang.fehler) : null,
+          },
         };
       }),
     ],
@@ -214,26 +225,26 @@ router.get("/api/systeme", (_req, res) => {
 router.get("/api/systeme/:art/entitaeten", async (req, res) => {
   const art = system(req, res);
   if (!art) return;
-  const e = await entitaeten(art);
-  const a = ladeAnlage();
+  const liste = await entitaeten(art);
+  const anlage = ladeAnlage();
   const bei = art === "homeassistant" ? "ha" : art;
   res.json({
     ok: true,
     verbunden: systemBereit(art),
-    entitaeten: e,
-    geraete: schlageVor(e, art).map((x) =>
-      x.quelle.room ? { ...x, quelle: { ...x.quelle, room: fluxRaum(a, bei, x.quelle.room) } } : x,
+    entitaeten: liste,
+    geraete: schlageVor(liste, art).map((x) =>
+      x.quelle.room ? { ...x, quelle: { ...x.quelle, room: fluxRaum(anlage, bei, x.quelle.room) } } : x,
     ),
   });
 });
 
 // ---- ioBroker und openHAB ----
 const restStand = (art: RestSystem) => {
-  const { passwort, token, ...z } = zugang(art);
+  const { passwort, token, ...zugangsdaten } = zugang(art);
   return {
     ok: true,
     art,
-    zugang: { ...z, passwortGesetzt: !!passwort, tokenGesetzt: !!token },
+    zugang: { ...zugangsdaten, passwortGesetzt: !!passwort, tokenGesetzt: !!token },
     demo: DEMO,
     lesen: ABFRAGE[art].stand(),
     senden: AUSGANG[art].stand(),
@@ -242,19 +253,21 @@ const restStand = (art: RestSystem) => {
 
 // Nur bekannte Felder übernehmen. Ein leeres Passwort oder Token heißt „unverändert“, gelöscht wird es mit dem
 // Benutzer.
-function restEingabe(b: any): Partial<Zugang> {
-  const n: Partial<Zugang> = {};
-  for (const f of ["lesen", "senden"] as const) if (typeof b?.[f] === "boolean") n[f] = b[f];
-  for (const f of ["adresse", "benutzer"] as const) if (typeof b?.[f] === "string") n[f] = b[f].trim().slice(0, 300);
-  if (n.benutzer === "") n.passwort = "";
-  if (typeof b?.passwort === "string" && b.passwort) n.passwort = b.passwort;
-  if (typeof b?.token === "string" && b.token.trim()) n.token = b.token.trim();
-  if (b?.tokenWeg === true) n.token = "";
-  if (Array.isArray(b?.ohne)) n.ohne = b.ohne.filter((x: unknown) => typeof x === "string" && x !== "haus");
-  if (Array.isArray(b?.bedienung)) {
-    n.bedienung = [...new Set<string>(b.bedienung.filter((x: unknown) => typeof x === "string"))].slice(0, 500);
+function restEingabe(koerper: any): Partial<Zugang> {
+  const neu: Partial<Zugang> = {};
+  for (const f of ["lesen", "senden"] as const) if (typeof koerper?.[f] === "boolean") neu[f] = koerper[f];
+  for (const f of ["adresse", "benutzer"] as const)
+    if (typeof koerper?.[f] === "string") neu[f] = koerper[f].trim().slice(0, 300);
+  if (neu.benutzer === "") neu.passwort = "";
+  if (typeof koerper?.passwort === "string" && koerper.passwort) neu.passwort = koerper.passwort;
+  if (typeof koerper?.token === "string" && koerper.token.trim()) neu.token = koerper.token.trim();
+  if (koerper?.tokenWeg === true) neu.token = "";
+  if (Array.isArray(koerper?.ohne))
+    neu.ohne = koerper.ohne.filter((x: unknown) => typeof x === "string" && x !== "haus");
+  if (Array.isArray(koerper?.bedienung)) {
+    neu.bedienung = [...new Set<string>(koerper.bedienung.filter((x: unknown) => typeof x === "string"))].slice(0, 500);
   }
-  return n;
+  return neu;
 }
 
 router.get("/api/systeme/:art", (req, res) => {
@@ -266,11 +279,11 @@ router.post("/api/systeme/:art", async (req, res) => {
   const art = rest(req, res);
   if (!art) return;
   const vorher = zugang(art);
-  const r = speichere(art, restEingabe(req.body));
-  if (!r.ok) return void res.status(400).json(r);
-  const z = zugang(art);
-  const anders = (["adresse", "benutzer", "passwort", "token"] as const).some((f) => z[f] !== vorher[f]);
-  if (anders || z.lesen !== vorher.lesen) await ABFRAGE[art].starte();
+  const antwort = speichere(art, restEingabe(req.body));
+  if (!antwort.ok) return void res.status(400).json(antwort);
+  const zugangsdaten = zugang(art);
+  const anders = (["adresse", "benutzer", "passwort", "token"] as const).some((f) => zugangsdaten[f] !== vorher[f]);
+  if (anders || zugangsdaten.lesen !== vorher.lesen) await ABFRAGE[art].starte();
   AUSGANG[art].starte();
   res.json(restStand(art));
 });
@@ -279,16 +292,16 @@ router.post("/api/systeme/:art/pruefen", async (req, res) => {
   const art = rest(req, res);
   if (!art) return;
   if (DEMO) return void res.json({ ok: false, error: "In der Demo gibt es keine Verbindung nach außen." });
-  const z = { ...zugang(art), ...restEingabe(req.body) };
+  const zugangsdaten = { ...zugang(art), ...restEingabe(req.body) };
   const senden = req.body?.richtung === "senden";
   let weit = false;
   try {
-    await ABFRAGE[art].pruefe(z);
+    await ABFRAGE[art].pruefe(zugangsdaten);
     weit = true;
-    if (senden) await AUSGANG[art].pruefe(z);
+    if (senden) await AUSGANG[art].pruefe(zugangsdaten);
     res.json({ ok: true });
   } catch (e: any) {
-    const u = weit ? AUSGANG[art].erklaere(e?.message ?? String(e)) : erklaere(e, { url: z.adresse });
+    const u = weit ? AUSGANG[art].erklaere(e?.message ?? String(e)) : erklaere(e, { url: zugangsdaten.adresse });
     res.json({ ok: false, error: u.text, tun: u.tun, technisch: u.technisch });
   }
 });
@@ -305,12 +318,12 @@ router.post("/api/systeme/:art/entfernen", async (req, res) => {
 const hausQuelle = (art: SystemArt) => getSources().find((s) => s.role === "ccuHub" && s.hubTyp === art);
 
 const hausListe = async (art: SystemArt) => {
-  const l = getSources().filter((s) => s.enabled);
+  const quellen = getSources().filter((s) => s.enabled);
   return kandidaten(
     await entitaeten(art),
     {
-      homematic: l.some((s) => s.role === "ccuHub" && !istSystem(s.hubTyp)),
-      hue: l.some((s) => s.role === "hueBridge"),
+      homematic: quellen.some((s) => s.role === "ccuHub" && !istSystem(s.hubTyp)),
+      hue: quellen.some((s) => s.role === "hueBridge"),
     },
     art,
   );
@@ -323,18 +336,18 @@ const ortVon = (q: SourceConfig | undefined, id: string) =>
   Object.entries(q?.sensorOrt ?? {}).find(([k]) => kanalVon(k) === id)?.[1] ?? null;
 
 const hausStand = async (art: SystemArt) => {
-  const q = hausQuelle(art);
-  const an = new Set(q?.haGeraete ?? []);
+  const quelle = hausQuelle(art);
+  const an = new Set(quelle?.haGeraete ?? []);
   return {
     ok: true,
     verbunden: systemBereit(art),
-    eingerichtet: !!q,
+    eingerichtet: !!quelle,
     geraete: (await hausListe(art)).map(({ vorschlag, ...k }) => ({
       ...k,
-      gewaehlt: q ? an.has(k.id) : vorschlag,
+      gewaehlt: quelle ? an.has(k.id) : vorschlag,
       ...(MIT_ORT.has(k.art)
         ? {
-            ort: ortVon(q, k.id),
+            ort: ortVon(quelle, k.id),
             ortVorschlag: ortVorschlag({ name: `${k.name} ${k.geraet ?? ""}`, room: k.raum ?? "" }),
           }
         : {}),
@@ -354,25 +367,25 @@ router.post("/api/systeme/:art/haus", async (req, res) => {
     return void res.status(409).json({ ok: false, error: `${SYSTEMNAME[art]} ist nicht verbunden.` });
   }
   const wahl = new Set<unknown>(Array.isArray(req.body?.geraete) ? req.body.geraete : []);
-  const da = await hausListe(art);
-  const q = hausQuelle(art);
-  const bekannt = new Set(da.map((k) => k.id));
+  const vorhanden = await hausListe(art);
+  const quelle = hausQuelle(art);
+  const bekannt = new Set(vorhanden.map((k) => k.id));
   // Was gerade fehlt, weil die Integration dort stillsteht, bleibt ausgewählt.
   const haGeraete = [
-    ...da.filter((k) => wahl.has(k.id)).map((k) => k.id),
-    ...(q?.haGeraete ?? []).filter((id) => !bekannt.has(id)),
+    ...vorhanden.filter((k) => wahl.has(k.id)).map((k) => k.id),
+    ...(quelle?.haGeraete ?? []).filter((id) => !bekannt.has(id)),
   ];
-  if (!haGeraete.length && !q) {
+  if (!haGeraete.length && !quelle) {
     return void res.status(400).json({ ok: false, error: "Wähle mindestens ein Gerät aus." });
   }
   const orte = req.body?.orte && typeof req.body.orte === "object" ? (req.body.orte as Record<string, unknown>) : {};
   const alle = await entitaeten(art);
-  const mitOrt = (s: SourceConfig): SourceConfig => ({
-    ...s,
+  const mitOrt = (hausquelle: SourceConfig): SourceConfig => ({
+    ...hausquelle,
     sensorOrt: {
-      ...Object.fromEntries(Object.entries(s.sensorOrt ?? {}).filter(([k]) => !((kanalVon(k) ?? "") in orte))),
+      ...Object.fromEntries(Object.entries(hausquelle.sensorOrt ?? {}).filter(([k]) => !((kanalVon(k) ?? "") in orte))),
       ...Object.fromEntries(
-        leseHaus(s, alle).hub.subDevices.flatMap((d) => {
+        leseHaus(hausquelle, alle).hub.subDevices.flatMap((d) => {
           const o = orte[d.channelId];
           return (d.kind === "temperature" || d.kind === "humidity") && (o === "innen" || o === "aussen")
             ? [[d.id, o]]
@@ -382,8 +395,8 @@ router.post("/api/systeme/:art/haus", async (req, res) => {
     },
   });
 
-  if (q) {
-    setSources(getSources().map((s) => (s.id === q.id ? mitOrt({ ...s, haGeraete, enabled: true }) : s)));
+  if (quelle) {
+    setSources(getSources().map((s) => (s.id === quelle.id ? mitOrt({ ...s, haGeraete, enabled: true }) : s)));
   } else {
     const neu = mitOrt({
       id: `quelle_${Math.random().toString(36).slice(2, 10)}`,

@@ -31,84 +31,84 @@ const ERFUELLT = "#3d9142",
 
 const WOCHE = [1, 2, 3, 4, 5, 6, 0].map((v) => ({ v, l: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][v] }));
 
-function Eingabe({ f, set, d }: { f: Feldart; set: (p: Record<string, any>) => void; d: Daten }) {
+function Eingabe({ feldart, set, daten }: { feldart: Feldart; set: (p: Record<string, any>) => void; daten: Daten }) {
   const text = useRef<HTMLTextAreaElement>(null);
-  if (f.art === "zahl") {
+  if (feldart.art === "zahl") {
     return (
       <ZahlFeld
-        label={f.l}
-        hinweis={f.h}
-        einheit={f.e}
-        min={f.min}
-        max={f.max}
-        wert={f.w}
+        label={feldart.l}
+        hinweis={feldart.h}
+        einheit={feldart.e}
+        min={feldart.min}
+        max={feldart.max}
+        wert={feldart.w}
         onChange={(v) => {
           if (v !== "") {
-            set(f.set(v));
-          } else if (f.frei) {
-            set(f.set(undefined));
+            set(feldart.set(v));
+          } else if (feldart.frei) {
+            set(feldart.set(undefined));
           }
         }}
       />
     );
   }
 
-  if (f.art === "zeit") {
+  if (feldart.art === "zeit") {
     return (
       <DatumFeld
         art="time"
-        label={f.l}
-        hinweis={f.h}
-        wert={f.w}
+        label={feldart.l}
+        hinweis={feldart.h}
+        wert={feldart.w}
         onChange={(v) => {
-          if (v) set(f.set(v));
+          if (v) set(feldart.set(v));
         }}
       />
     );
   }
 
-  if (f.art === "tage") {
+  if (feldart.art === "tage") {
     return (
       <div className="ui-feld breit">
-        <span>{f.l}</span>
+        <span>{feldart.l}</span>
         <Mehrfach
-          label={f.l}
+          label={feldart.l}
           optionen={WOCHE}
-          an={(v) => f.w.includes(v)}
+          an={(v) => feldart.w.includes(v)}
           onToggle={(v) => {
-            const n = f.w.includes(v) ? f.w.filter((x: number) => x !== v) : [...f.w, v].sort();
-            if (n.length) set(f.set(n));
+            const n = feldart.w.includes(v) ? feldart.w.filter((x: number) => x !== v) : [...feldart.w, v].sort();
+            if (n.length) set(feldart.set(n));
           }}
         />
       </div>
     );
   }
 
-  if (f.art === "text") {
+  if (feldart.art === "text") {
     return (
-      <Feld label={f.l} breit>
+      <Feld label={feldart.l} breit>
         <textarea
           ref={text}
           className="ui-eingabe ui-lang ui-prosa"
           rows={3}
-          value={f.w ?? ""}
+          value={feldart.w ?? ""}
           placeholder="leer: Name der Regel"
-          onChange={(e) => set(f.set(e.target.value))}
+          onChange={(e) => set(feldart.set(e.target.value))}
         />
-        {d.platzhalter.length > 0 && (
+        {daten.platzhalter.length > 0 && (
           <select
             className="ui-auswahl"
             aria-label="Aktuellen Wert einfügen"
             value=""
             onChange={(e) => {
               const k = `{${e.target.value}}`;
-              const t = f.w ?? "";
+              const t = feldart.w ?? "";
               const i = text.current?.selectionStart ?? t.length;
-              set(f.set(t.slice(0, i) + k + t.slice(i)));
+              set(feldart.set(t.slice(0, i) + k + t.slice(i)));
             }}
           >
             <option value="">Aktuellen Wert einfügen …</option>
-            {d.platzhalter.map(([k, l]) => (
+            {daten.platzhalter.map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
               </option>
@@ -119,32 +119,32 @@ function Eingabe({ f, set, d }: { f: Feldart; set: (p: Record<string, any>) => v
     );
   }
 
-  const o = f.o ?? [];
-  const da = o.some(([v]) => v === f.w);
+  const optionen = feldart.o ?? [];
+  const vorhanden = optionen.some(([v]) => v === feldart.w);
   return (
     <WahlFeld
-      label={f.l}
-      hinweis={f.h}
-      wert={f.w}
+      label={feldart.l}
+      hinweis={feldart.h}
+      wert={feldart.w}
       optionen={[
-        ...(da
+        ...(vorhanden
           ? []
           : [
               [
-                f.w,
-                f.w
-                  ? o.length
+                feldart.w,
+                feldart.w
+                  ? optionen.length
                     ? "nicht mehr vorhanden"
                     : "wird geladen …"
-                  : o.length
+                  : optionen.length
                     ? "bitte wählen"
                     : "nichts vorhanden",
               ] as [string, string],
             ]),
-        ...o,
+        ...optionen,
       ]}
       onChange={(v) => {
-        if (v) set(f.set(v));
+        if (v) set(feldart.set(v));
       }}
     />
   );
@@ -163,15 +163,15 @@ function Artwahl({
   ohne?: string[];
   onChange: (v: string) => void;
 }) {
-  const l = Object.entries(arten).filter(([v]) => v === wert || !ohne?.includes(v));
-  const g = [...new Set(l.map(([, x]) => x.gruppe))];
+  const eintraege = Object.entries(arten).filter(([v]) => v === wert || !ohne?.includes(v));
+  const gruppen = [...new Set(eintraege.map(([, x]) => x.gruppe))];
   return (
     <Feld label={label}>
       <select className="ui-eingabe" value={wert} onChange={(e) => onChange(e.target.value)}>
-        {g.map((n) => (
-          <optgroup key={n} label={n}>
-            {l
-              .filter(([, x]) => x.gruppe === n)
+        {gruppen.map((gruppenname) => (
+          <optgroup key={gruppenname} label={gruppenname}>
+            {eintraege
+              .filter(([, x]) => x.gruppe === gruppenname)
               .map(([v, x]) => (
                 <option key={v} value={v}>
                   {x.l}
@@ -189,32 +189,33 @@ const Fehlt = () => <span className="rg-fehlt">Angabe fehlt</span>;
 
 // Bedingungen einer Regel, auch verschachtelt in Gruppen.
 export function Bedingungen({
-  g,
+  gruppe,
   onChange,
-  d,
+  daten,
   status,
   leer,
   tiefe = 0,
   onWeg,
 }: {
-  g: Gruppe;
+  gruppe: Gruppe;
   onChange: (g: Gruppe) => void;
-  d: Daten;
+  daten: Daten;
   status?: Record<string, boolean>;
   leer: string;
   tiefe?: number;
   onWeg?: () => void;
 }) {
   const [neu, setNeu] = useState("");
-  const a = useAusstattung();
-  const ohneB = regelOhne(a, d);
-  const erste = a.pv ? BEDINGUNGEN.metric.std!(d, "on") : { metric: "gridPower", op: ">", value: 1000 };
-  const l = g.conditions ?? [];
-  const u = g.groups ?? [];
-  const setze = (i: number, c: Bedingung) => onChange({ ...g, conditions: l.map((x, k) => (k === i ? c : x)) });
+  const ausstattung = useAusstattung();
+  const ohneB = regelOhne(ausstattung, daten);
+  const erste = ausstattung.pv ? BEDINGUNGEN.metric.std!(daten, "on") : { metric: "gridPower", op: ">", value: 1000 };
+  const bedingungen = gruppe.conditions ?? [];
+  const gruppen = gruppe.groups ?? [];
+  const setze = (i: number, c: Bedingung) =>
+    onChange({ ...gruppe, conditions: bedingungen.map((x, k) => (k === i ? c : x)) });
   return (
     <div className={tiefe ? "rg-gruppe" : undefined}>
-      {(l.length + u.length > 1 || tiefe > 0) && (
+      {(bedingungen.length + gruppen.length > 1 || tiefe > 0) && (
         <div className="ui-reihe" style={{ marginBottom: 4 }}>
           <Umschalter
             label="Verknüpfung"
@@ -222,44 +223,51 @@ export function Bedingungen({
               { v: "and", l: "alle" },
               { v: "or", l: "eine davon" },
             ]}
-            wert={g.logic}
-            onChange={(logic) => onChange({ ...g, logic: logic as "and" | "or" })}
+            wert={gruppe.logic}
+            onChange={(logic) => onChange({ ...gruppe, logic: logic as "and" | "or" })}
           />
-          <span className="ui-neben">{g.logic === "and" ? "müssen erfüllt sein" : "genügt"}</span>
+          <span className="ui-neben">{gruppe.logic === "and" ? "müssen erfüllt sein" : "genügt"}</span>
         </div>
       )}
-      {l.length + u.length === 0 && <div className="ui-neben">{leer}</div>}
-      {l.map((c, i) => {
-        const b = BEDINGUNGEN[c.kind];
-        const s = status?.[c.id];
+      {bedingungen.length + gruppen.length === 0 && <div className="ui-neben">{leer}</div>}
+      {bedingungen.map((bedingung, i) => {
+        const beschreibung = BEDINGUNGEN[bedingung.kind];
+        const erfuellt = status?.[bedingung.id];
         return (
           <Klappzeile
-            key={c.id}
-            auf={c.id === neu}
-            punkt={s == null ? "transparent" : s ? ERFUELLT : OFFEN}
-            name={bSatz(c, d)}
-            neben={bFehlt(c, d) ? <Fehlt /> : s ? "erfüllt" : undefined}
+            key={bedingung.id}
+            auf={bedingung.id === neu}
+            punkt={erfuellt == null ? "transparent" : erfuellt ? ERFUELLT : OFFEN}
+            name={bSatz(bedingung, daten)}
+            neben={bFehlt(bedingung, daten) ? <Fehlt /> : erfuellt ? "erfüllt" : undefined}
           >
             <Formular eng>
               <Artwahl
                 label="Art der Bedingung"
-                wert={c.kind}
+                wert={bedingung.kind}
                 arten={BEDINGUNGEN}
                 ohne={ohneB}
                 onChange={(kind) =>
-                  setze(i, { id: c.id, kind, ...(kind === "metric" ? erste : BEDINGUNGEN[kind].std?.(d, "on")) })
+                  setze(i, {
+                    id: bedingung.id,
+                    kind,
+                    ...(kind === "metric" ? erste : BEDINGUNGEN[kind].std?.(daten, "on")),
+                  })
                 }
               />
-              {b?.felder(c, d, "on").map((f) => (
+              {beschreibung?.felder(bedingung, daten, "on").map((feldart) => (
                 <Eingabe
-                  key={f.l}
-                  f={
-                    c.kind === "metric" && f.w === c.metric && f.o
-                      ? { ...f, o: f.o.filter(([v]) => v === c.metric || groessePasst(a, v)) }
-                      : f
+                  key={feldart.l}
+                  feldart={
+                    bedingung.kind === "metric" && feldart.w === bedingung.metric && feldart.o
+                      ? {
+                          ...feldart,
+                          o: feldart.o.filter(([v]) => v === bedingung.metric || groessePasst(ausstattung, v)),
+                        }
+                      : feldart
                   }
-                  d={d}
-                  set={(p) => setze(i, { ...c, ...p })}
+                  daten={daten}
+                  set={(p) => setze(i, { ...bedingung, ...p })}
                 />
               ))}
             </Formular>
@@ -267,23 +275,23 @@ export function Bedingungen({
               type="button"
               className="ui-btn gefahr"
               style={{ marginTop: 10 }}
-              onClick={() => onChange({ ...g, conditions: l.filter((_, k) => k !== i) })}
+              onClick={() => onChange({ ...gruppe, conditions: bedingungen.filter((_, k) => k !== i) })}
             >
               Bedingung löschen
             </button>
           </Klappzeile>
         );
       })}
-      {u.map((x, i) => (
+      {gruppen.map((untergruppe, i) => (
         <Bedingungen
-          key={`${u.length}-${i}`}
-          g={x}
-          d={d}
+          key={`${gruppen.length}-${i}`}
+          gruppe={untergruppe}
+          daten={daten}
           status={status}
           leer="Noch keine Bedingung in dieser Gruppe."
           tiefe={tiefe + 1}
-          onChange={(n) => onChange({ ...g, groups: u.map((y, k) => (k === i ? n : y)) })}
-          onWeg={() => onChange({ ...g, groups: u.filter((_, k) => k !== i) })}
+          onChange={(n) => onChange({ ...gruppe, groups: gruppen.map((y, k) => (k === i ? n : y)) })}
+          onWeg={() => onChange({ ...gruppe, groups: gruppen.filter((_, k) => k !== i) })}
         />
       ))}
       <div className="ui-reihe" style={{ marginTop: 8 }}>
@@ -293,17 +301,20 @@ export function Bedingungen({
           onClick={() => {
             const id = uid();
             setNeu(id);
-            onChange({ ...g, conditions: [...l, { id, kind: "metric", ...erste }] });
+            onChange({ ...gruppe, conditions: [...bedingungen, { id, kind: "metric", ...erste }] });
           }}
         >
           Bedingung hinzufügen
         </button>
-        {tiefe < 1 && l.length > 0 && (
+        {tiefe < 1 && bedingungen.length > 0 && (
           <button
             type="button"
             className="ui-btn"
             onClick={() =>
-              onChange({ ...g, groups: [...u, { logic: g.logic === "and" ? "or" : "and", conditions: [] }] })
+              onChange({
+                ...gruppe,
+                groups: [...gruppen, { logic: gruppe.logic === "and" ? "or" : "and", conditions: [] }],
+              })
             }
           >
             Gruppe hinzufügen
@@ -321,28 +332,28 @@ export function Bedingungen({
 
 // Aktionen einer Regel beim Beginn oder Ende.
 export function Aktionen({
-  l,
+  aktionen,
   onChange,
-  d,
+  daten,
   phase,
   status,
   ohne = ["rule"],
   leer,
 }: {
-  l: Aktion[];
+  aktionen: Aktion[];
   onChange: (l: Aktion[]) => void;
-  d: Daten;
+  daten: Daten;
   phase: Phase;
   status?: Record<string, boolean | null>;
   ohne?: string[];
   leer: string;
 }) {
   const [neu, setNeu] = useState(-1);
-  const a1 = useAusstattung();
-  const nicht = [...ohne, ...regelOhne(a1, d)];
-  const setze = (i: number, a: Aktion) => onChange(l.map((x, k) => (k === i ? a : x)));
+  const ausstattung = useAusstattung();
+  const nicht = [...ohne, ...regelOhne(ausstattung, daten)];
+  const setze = (i: number, a: Aktion) => onChange(aktionen.map((x, k) => (k === i ? a : x)));
   const hoch = (i: number) => {
-    const n = [...l];
+    const n = [...aktionen];
     [n[i - 1], n[i]] = [n[i], n[i - 1]];
     setNeu(i - 1);
     onChange(n);
@@ -350,30 +361,30 @@ export function Aktionen({
 
   return (
     <>
-      {l.length === 0 && <div className="ui-neben">{leer}</div>}
-      {l.map((a, i) => {
-        const s = status?.[`${phase}:${i}`];
+      {aktionen.length === 0 && <div className="ui-neben">{leer}</div>}
+      {aktionen.map((aktion, i) => {
+        const erledigt = status?.[`${phase}:${i}`];
         return (
           <Klappzeile
-            key={`${l.length}-${i}-${a.type}`}
+            key={`${aktionen.length}-${i}-${aktion.type}`}
             auf={i === neu}
-            punkt={s == null ? "transparent" : s ? ERFUELLT : OFFEN}
-            name={aSatz(a, d, phase)}
-            neben={aFehlt(a, d, phase) ? <Fehlt /> : s ? "ist gerade so" : undefined}
+            punkt={erledigt == null ? "transparent" : erledigt ? ERFUELLT : OFFEN}
+            name={aSatz(aktion, daten, phase)}
+            neben={aFehlt(aktion, daten, phase) ? <Fehlt /> : erledigt ? "ist gerade so" : undefined}
           >
             <Formular eng>
               <Artwahl
                 label="Art der Aktion"
-                wert={a.type}
+                wert={aktion.type}
                 arten={AKTIONEN}
                 ohne={nicht}
                 onChange={(type) => {
                   setNeu(i);
-                  setze(i, { type, ...AKTIONEN[type].std?.(d, phase) });
+                  setze(i, { type, ...AKTIONEN[type].std?.(daten, phase) });
                 }}
               />
-              {AKTIONEN[a.type]?.felder(a, d, phase).map((f) => (
-                <Eingabe key={f.l} f={f} d={d} set={(p) => setze(i, { ...a, ...p })} />
+              {AKTIONEN[aktion.type]?.felder(aktion, daten, phase).map((f) => (
+                <Eingabe key={f.l} feldart={f} daten={daten} set={(p) => setze(i, { ...aktion, ...p })} />
               ))}
             </Formular>
             <div className="ui-reihe" style={{ marginTop: 10 }}>
@@ -387,7 +398,7 @@ export function Aktionen({
                 className="ui-btn gefahr"
                 onClick={() => {
                   setNeu(-1);
-                  onChange(l.filter((_, k) => k !== i));
+                  onChange(aktionen.filter((_, k) => k !== i));
                 }}
               >
                 Aktion löschen
@@ -401,10 +412,10 @@ export function Aktionen({
         className="ui-btn"
         style={{ marginTop: 8 }}
         onClick={() => {
-          setNeu(l.length);
+          setNeu(aktionen.length);
           onChange([
-            ...l,
-            d.schaltbar.length ? { type: "switch", ...AKTIONEN.switch.std!(d, phase) } : { type: "notify" },
+            ...aktionen,
+            daten.schaltbar.length ? { type: "switch", ...AKTIONEN.switch.std!(daten, phase) } : { type: "notify" },
           ]);
         }}
       >

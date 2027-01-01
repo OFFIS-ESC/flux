@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { MonthNav, monatText } from "./MonthNav";
 import { FahrzeugKarte } from "./FahrzeugKarte";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import {
   Blaettern,
   Hinweisbox,
@@ -256,7 +256,7 @@ function LadehistorieBlock() {
     );
   }
 
-  const ym = `${jahr}-${String(monat + 1).padStart(2, "0")}`;
+  const monatstext = `${jahr}-${String(monat + 1).padStart(2, "0")}`;
   const setYm = (v: string) => {
     const [y, m] = v.split("-").map(Number);
     setJahr(y);
@@ -283,7 +283,7 @@ function LadehistorieBlock() {
     ebene === "monat"
       ? [1, 8, 15, 22, 29].filter((d) => d <= balken.length).map((d) => ({ i: d - 1, l: `${d}.` }))
       : balken.map((b, i) => ({ i, l: b.label })).filter((_, i) => ebene !== "jahr" || i % 2 === 0);
-  const zeitraumText = ebene === "monat" ? monatText(ym) : ebene === "jahr" ? String(jahr) : "alle Jahre";
+  const zeitraumText = ebene === "monat" ? monatText(monatstext) : ebene === "jahr" ? String(jahr) : "alle Jahre";
 
   return (
     <Karte
@@ -301,7 +301,7 @@ function LadehistorieBlock() {
             wert={ebene}
             onChange={setEbene}
           />
-          {ebene === "monat" && <MonthNav value={ym} onChange={setYm} />}
+          {ebene === "monat" && <MonthNav value={monatstext} onChange={setYm} />}
           {ebene === "jahr" && (
             <Blaettern
               text={String(jahr)}
@@ -321,10 +321,10 @@ function LadehistorieBlock() {
         xMitte
         xTicks={xTicks}
         einheit="kWh"
-        nk={1}
+        nachkommastellen={1}
         summe
         titel={(i) => {
-          if (ebene === "monat") return `${i + 1}. ${monatText(ym)}`;
+          if (ebene === "monat") return `${i + 1}. ${monatText(monatstext)}`;
           if (ebene === "jahr") return `${balken[i]?.label} ${jahr}`;
           return balken[i]?.label ?? "";
         }}
@@ -337,7 +337,7 @@ function LadehistorieBlock() {
           id: r.id,
           label: r.label,
           farbe: r.farbe,
-          wert: `${nf(
+          wert: `${zahlText(
             r.werte.reduce((x, y) => x + y, 0),
             0,
           )} kWh`,
@@ -369,7 +369,7 @@ function LadehistorieBlock() {
           className="ui-btn"
           onClick={() =>
             setForm({
-              datum: ebene !== "monat" || ym === isoLokal().slice(0, 7) ? isoLokal() : `${ym}-01`,
+              datum: ebene !== "monat" || monatstext === isoLokal().slice(0, 7) ? isoLokal() : `${monatstext}-01`,
               anbieter: "",
               kwh: 0,
               kosten: null,
@@ -454,38 +454,38 @@ function LadungenTabelle({
   const [aus, toggle] = useAusblenden();
   const [einzeln, setEinzeln] = useState(offen);
   if (!liste.length) return <p className="ui-neben ui-abstand">Keine Ladevorgänge, {zeitraum}.</p>;
-  const summe = (l: Ladung[]) => {
-    const mitSonne = l.filter((x) => x.sonne != null);
-    const k = mitSonne.reduce((s, x) => s + x.kwh, 0);
+  const summe = (ladungen: Ladung[]) => {
+    const mitSonne = ladungen.filter((x) => x.sonne != null);
+    const sonnenKwh = mitSonne.reduce((s, x) => s + x.kwh, 0);
     return {
-      n: l.length,
-      kwh: l.reduce((s, x) => s + x.kwh, 0),
-      sonne: k > 0 ? mitSonne.reduce((s, x) => s + x.kwh * x.sonne!, 0) / k : null,
-      kosten: l.some((x) => x.kosten != null) ? l.reduce((s, x) => s + (x.kosten ?? 0), 0) : null,
-      dauer: l.reduce((s, x) => s + (x.dauer ?? 0), 0),
+      n: ladungen.length,
+      kwh: ladungen.reduce((s, x) => s + x.kwh, 0),
+      sonne: sonnenKwh > 0 ? mitSonne.reduce((s, x) => s + x.kwh * x.sonne!, 0) / sonnenKwh : null,
+      kosten: ladungen.some((x) => x.kosten != null) ? ladungen.reduce((s, x) => s + (x.kosten ?? 0), 0) : null,
+      dauer: ladungen.reduce((s, x) => s + (x.dauer ?? 0), 0),
     };
   };
 
-  const da = ORTE.filter(([o]) => liste.some((x) => x.ort === o));
+  const vorhandene = ORTE.filter(([o]) => liste.some((x) => x.ort === o));
   const sichtbar = liste.filter((x) => !aus.has(x.ort));
-  const zeigt = da.filter(([o]) => !aus.has(o));
-  const euro = (v: number | null | undefined) => (v != null ? `${nf(v, 2)} €` : "–");
+  const zeigt = vorhandene.filter(([o]) => !aus.has(o));
+  const euro = (v: number | null | undefined) => (v != null ? `${zahlText(v, 2)} €` : "–");
   const mitHaus = zeigt.some(([o]) => o === "zuhause");
-  const fuss = (titel: string, l: Ladung[], farbe?: string, nurOrt?: boolean) => {
-    const s = summe(l);
+  const fuss = (titel: string, ladungen: Ladung[], farbe?: string, nurOrt?: boolean) => {
+    const summen = summe(ladungen);
     return (
       <tr key={titel}>
         <th scope="row">
           {farbe && <span className="ui-punkt" style={{ background: dfarbe(farbe) }} />}
           {titel}
         </th>
-        <td className="ea-ort">{anzahlText(s.n)}</td>
-        <td>{nf(s.kwh, 1)} kWh</td>
-        {mitHaus && <td>{nurOrt && s.sonne != null ? `${Math.round(s.sonne)} %` : ""}</td>}
-        <td>{euro(s.kosten)}</td>
+        <td className="ea-ort">{anzahlText(summen.n)}</td>
+        <td>{zahlText(summen.kwh, 1)} kWh</td>
+        {mitHaus && <td>{nurOrt && summen.sonne != null ? `${Math.round(summen.sonne)} %` : ""}</td>}
+        <td>{euro(summen.kosten)}</td>
         {mitHaus && (
           <>
-            <td>{nurOrt && s.dauer > 0 ? fmtDauer(s.dauer) : ""}</td>
+            <td>{nurOrt && summen.dauer > 0 ? fmtDauer(summen.dauer) : ""}</td>
             <td></td>
           </>
         )}
@@ -496,13 +496,13 @@ function LadungenTabelle({
   return (
     <div className="ui-abstand">
       <h4 className="ui-zwischentitel">Alle Ladevorgänge, {zeitraum}</h4>
-      {da.length > 1 && (
+      {vorhandene.length > 1 && (
         <Legende
           aus={aus}
           onToggle={(o) => toggle(o)}
-          eintraege={da.map(([o, l, farbe]) => {
+          eintraege={vorhandene.map(([o, l, farbe]) => {
             const s = summe(liste.filter((x) => x.ort === o));
-            return { id: o, label: l, farbe, wert: `${nf(s.kwh, 1)} kWh` };
+            return { id: o, label: l, farbe, wert: `${zahlText(s.kwh, 1)} kWh` };
           })}
         />
       )}
@@ -530,54 +530,54 @@ function LadungenTabelle({
             </thead>
             {einzeln && (
               <tbody>
-                {sichtbar.map((x, i) => {
-                  const e = x.eintrag;
+                {sichtbar.map((ladung, i) => {
+                  const unterwegs = ladung.eintrag;
                   return (
-                    <tr key={e?.id ?? `${x.ort}${i}`}>
+                    <tr key={unterwegs?.id ?? `${ladung.ort}${i}`}>
                       <th scope="row">
-                        {e
-                          ? new Date(`${x.zeit}T12:00`).toLocaleDateString("de-DE", {
+                        {unterwegs
+                          ? new Date(`${ladung.zeit}T12:00`).toLocaleDateString("de-DE", {
                               day: "2-digit",
                               month: "2-digit",
                               year: "2-digit",
                             })
-                          : fmtZeit(x.zeit)}
+                          : fmtZeit(ladung.zeit)}
                       </th>
                       <td className="ea-ort">
                         <span
                           className="ui-punkt"
-                          style={{ background: dfarbe(ORTE.find(([o]) => o === x.ort)![2]) }}
+                          style={{ background: dfarbe(ORTE.find(([o]) => o === ladung.ort)![2]) }}
                         />
-                        {!e ? (
+                        {!unterwegs ? (
                           "Zu Hause"
-                        ) : e.id && darf("verwalten") ? (
+                        ) : unterwegs.id && darf("verwalten") ? (
                           <button
                             type="button"
                             className="ui-link"
-                            aria-label={`${e.anbieter} bearbeiten`}
-                            onClick={() => bearbeite(e)}
+                            aria-label={`${unterwegs.anbieter} bearbeiten`}
+                            onClick={() => bearbeite(unterwegs)}
                           >
-                            {e.anbieter}
+                            {unterwegs.anbieter}
                           </button>
                         ) : (
-                          e.anbieter
+                          unterwegs.anbieter
                         )}
                       </td>
-                      <td>{nf(x.kwh, 1)} kWh</td>
-                      {mitHaus && <td>{x.sonne != null ? `${Math.round(x.sonne)} %` : "–"}</td>}
+                      <td>{zahlText(ladung.kwh, 1)} kWh</td>
+                      {mitHaus && <td>{ladung.sonne != null ? `${Math.round(ladung.sonne)} %` : "–"}</td>}
                       <td>
-                        {euro(x.kosten)}
-                        {(e?.guthaben ?? 0) > 0.005 && (
+                        {euro(ladung.kosten)}
+                        {(unterwegs?.guthaben ?? 0) > 0.005 && (
                           <div className="ui-neben">
-                            + {nf(e!.guthaben!, 2)} €<br />
+                            + {zahlText(unterwegs!.guthaben!, 2)} €<br />
                             Guthaben
                           </div>
                         )}
                       </td>
                       {mitHaus && (
                         <>
-                          <td>{fmtDauer(x.dauer)}</td>
-                          <td>{x.leistungW != null ? `${nf(x.leistungW / 1000, 1)} kW` : "–"}</td>
+                          <td>{fmtDauer(ladung.dauer)}</td>
+                          <td>{ladung.leistungW != null ? `${zahlText(ladung.leistungW / 1000, 1)} kW` : "–"}</td>
                         </>
                       )}
                     </tr>
@@ -624,7 +624,7 @@ function UnterwegsDialog({
   zu: () => void;
   fertig: (datum?: string) => void;
 }) {
-  const [e, setE] = useState<{ datum: string; anbieter: string; kwh: number | ""; kosten: number | "" }>({
+  const [eingabe, setEingabe] = useState<{ datum: string; anbieter: string; kwh: number | ""; kosten: number | "" }>({
     datum: start.datum,
     anbieter: start.anbieter,
     kwh: start.kwh || "",
@@ -637,11 +637,15 @@ function UnterwegsDialog({
     if (loeschen && !window.confirm("Diesen Ladevorgang löschen?")) return;
     setBusy(true);
     setFehler("");
-    const j = loeschen
+    const ergebnis = loeschen
       ? await sende(`api/ladeplaner/unterwegs/${start.id}`, undefined, "DELETE")
-      : await sende("api/ladeplaner/unterwegs", { ...e, kosten: e.kosten === "" ? null : e.kosten, id: start.id });
-    if (j.ok) return fertig(loeschen ? undefined : e.datum);
-    setFehler(j.error ?? "Das hat nicht geklappt.");
+      : await sende("api/ladeplaner/unterwegs", {
+          ...eingabe,
+          kosten: eingabe.kosten === "" ? null : eingabe.kosten,
+          id: start.id,
+        });
+    if (ergebnis.ok) return fertig(loeschen ? undefined : eingabe.datum);
+    setFehler(ergebnis.error ?? "Das hat nicht geklappt.");
     setBusy(false);
   };
 
@@ -659,7 +663,7 @@ function UnterwegsDialog({
           <button
             type="button"
             className="ui-btn haupt"
-            disabled={busy || !e.datum || e.kwh === "" || !(e.kwh > 0)}
+            disabled={busy || !eingabe.datum || eingabe.kwh === "" || !(eingabe.kwh > 0)}
             onClick={() => void tue(false)}
           >
             Speichern
@@ -668,20 +672,30 @@ function UnterwegsDialog({
       }
     >
       <Formular>
-        <DatumFeld label="Datum" wert={e.datum} onChange={(datum) => setE({ ...e, datum })} />
-        <TextFeld label="Anbieter oder Ort" wert={e.anbieter} onChange={(anbieter) => setE({ ...e, anbieter })} />
-        <ZahlFeld label="Geladen" einheit="kWh" min={0} wert={e.kwh} onChange={(kwh) => setE({ ...e, kwh })} />
+        <DatumFeld label="Datum" wert={eingabe.datum} onChange={(datum) => setEingabe({ ...eingabe, datum })} />
+        <TextFeld
+          label="Anbieter oder Ort"
+          wert={eingabe.anbieter}
+          onChange={(anbieter) => setEingabe({ ...eingabe, anbieter })}
+        />
+        <ZahlFeld
+          label="Geladen"
+          einheit="kWh"
+          min={0}
+          wert={eingabe.kwh}
+          onChange={(kwh) => setEingabe({ ...eingabe, kwh })}
+        />
         <ZahlFeld
           label="Kosten insgesamt"
           einheit="€"
           min={0}
-          wert={e.kosten}
+          wert={eingabe.kosten}
           hinweis={
-            e.kwh !== "" && e.kwh > 0 && e.kosten !== ""
-              ? `${nf((e.kosten / e.kwh) * 100, 1)} ct je kWh`
+            eingabe.kwh !== "" && eingabe.kwh > 0 && eingabe.kosten !== ""
+              ? `${zahlText((eingabe.kosten / eingabe.kwh) * 100, 1)} ct je kWh`
               : "leer: unbekannt"
           }
-          onChange={(kosten) => setE({ ...e, kosten })}
+          onChange={(kosten) => setEingabe({ ...eingabe, kosten })}
         />
       </Formular>
       {fehler && <Hinweisbox art="fehler">{fehler}</Hinweisbox>}
@@ -718,18 +732,18 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
   }, [sessions, jahre]);
 
   const size = 300;
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = size / 2 - 40;
+  const mitteX = size / 2;
+  const mitteY = size / 2;
+  const radius = size / 2 - 40;
   const punkt = (m: number, val: number) => {
     const winkel = (m / 12) * 2 * Math.PI - Math.PI / 2;
-    const rad = (val / 100) * r;
-    return { x: cx + rad * Math.cos(winkel), y: cy + rad * Math.sin(winkel) };
+    const rad = (val / 100) * radius;
+    return { x: mitteX + rad * Math.cos(winkel), y: mitteY + rad * Math.sin(winkel) };
   };
 
   const achsePunkt = (m: number, faktor = 1) => {
     const winkel = (m / 12) * 2 * Math.PI - Math.PI / 2;
-    return { x: cx + r * faktor * Math.cos(winkel), y: cy + r * faktor * Math.sin(winkel) };
+    return { x: mitteX + radius * faktor * Math.cos(winkel), y: mitteY + radius * faktor * Math.sin(winkel) };
   };
   const mehrere = proJahr.length > 1;
 
@@ -741,15 +755,15 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
           aus={new Set([...ausgeblendet].map(String))}
           onToggle={(id) =>
             setAusgeblendet((prev) => {
-              const n = new Set(prev);
-              const j = Number(id);
-              if (n.has(j)) {
-                n.delete(j);
+              const neu = new Set(prev);
+              const jahrzahl = Number(id);
+              if (neu.has(jahrzahl)) {
+                neu.delete(jahrzahl);
               } else {
-                n.add(j);
+                neu.add(jahrzahl);
               }
 
-              return n;
+              return neu;
             })
           }
           eintraege={proJahr.map((pj, i) => ({
@@ -767,34 +781,51 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
           onMouseLeave={() => setHover(null)}
         >
           {[0.25, 0.5, 0.75, 1].map((f) => (
-            <circle key={f} cx={cx} cy={cy} r={r * f} fill="none" stroke="var(--c-raster)" />
+            <circle key={f} cx={mitteX} cy={mitteY} r={radius * f} fill="none" stroke="var(--c-raster)" />
           ))}
-          {namen.map((n, m) => {
-            const a = achsePunkt(m);
-            const l = achsePunkt(m, 1.12);
+          {namen.map((monatsname, monatIndex) => {
+            const achsenende = achsePunkt(monatIndex);
+            const schriftpunkt = achsePunkt(monatIndex, 1.12);
             // unsichtbare Hover-Fläche entlang der Achse für den Tooltip
             const eintraege = proJahr
               .filter((pj) => !ausgeblendet.has(pj.jahr))
               .map((pj, idx) => ({
                 jahr: pj.jahr,
-                wert: pj.werte[m],
+                wert: pj.werte[monatIndex],
                 farbe: farben[proJahr.indexOf(pj) % farben.length],
               }));
 
             return (
-              <g key={m} onMouseEnter={() => setHover({ x: l.x, y: l.y, monat: m, eintraege })}>
-                <line x1={cx} y1={cy} x2={a.x} y2={a.y} stroke="var(--c-raster)" />
-                <line x1={cx} y1={cy} x2={a.x} y2={a.y} stroke="transparent" strokeWidth="16" />
-                <text x={l.x} y={l.y} textAnchor="middle" dominantBaseline="middle" fontSize="12" fill="var(--c-neben)">
-                  {n}
+              <g
+                key={monatIndex}
+                onMouseEnter={() => setHover({ x: schriftpunkt.x, y: schriftpunkt.y, monat: monatIndex, eintraege })}
+              >
+                <line x1={mitteX} y1={mitteY} x2={achsenende.x} y2={achsenende.y} stroke="var(--c-raster)" />
+                <line
+                  x1={mitteX}
+                  y1={mitteY}
+                  x2={achsenende.x}
+                  y2={achsenende.y}
+                  stroke="transparent"
+                  strokeWidth="16"
+                />
+                <text
+                  x={schriftpunkt.x}
+                  y={schriftpunkt.y}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize="12"
+                  fill="var(--c-neben)"
+                >
+                  {monatsname}
                 </text>
               </g>
             );
           })}
-          {proJahr.map((pj, i) => {
-            if (ausgeblendet.has(pj.jahr)) return null;
+          {proJahr.map((jahresreihe, i) => {
+            if (ausgeblendet.has(jahresreihe.jahr)) return null;
             const farbe = farben[i % farben.length];
-            const polygon = pj.werte
+            const polygon = jahresreihe.werte
               .map((v, m) => {
                 const p = punkt(m, v);
                 return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
@@ -802,21 +833,21 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
               .join(" ");
 
             return (
-              <g key={pj.jahr}>
+              <g key={jahresreihe.jahr}>
                 <polygon
                   points={polygon}
                   fill={mehrere ? "none" : "rgba(232,161,58,0.25)"}
                   stroke={dfarbe(farbe)}
                   strokeWidth="1.6"
                 />
-                {pj.werte.map((v, m) => {
+                {jahresreihe.werte.map((v, m) => {
                   const p = punkt(m, v);
                   return v > 0 ? <circle key={m} cx={p.x} cy={p.y} r={2.5} fill={dfarbe(farbe)} /> : null;
                 })}
               </g>
             );
           })}
-          <text x={cx} y={cy - r - 24} textAnchor="middle" fontSize="11" fill="var(--c-neben)">
+          <text x={mitteX} y={mitteY - radius - 24} textAnchor="middle" fontSize="11" fill="var(--c-neben)">
             100 %
           </text>
         </svg>
@@ -879,7 +910,7 @@ export function ElektroautoPage() {
   // Ist das Auto nicht angeschlossen, kennt evcc keinen Ladestand. Dann hilft
   // der Wert aus der Fahrzeug-Schnittstelle, sofern eine eingerichtet ist.
   useEffect(() => {
-    const l = () =>
+    const lade = () =>
       fetch("api/vehicle/devices")
         .then((r) => r.json())
         .then((j) => {
@@ -887,9 +918,9 @@ export function ElektroautoPage() {
         })
         .catch(() => {});
 
-    l();
-    const t = setInterval(l, 60000);
-    return () => clearInterval(t);
+    lade();
+    const wecker = setInterval(lade, 60000);
+    return () => clearInterval(wecker);
   }, []);
 
   const sende = (pfad: string, body: Record<string, unknown>, sofort?: Partial<EvccDev>) => {
@@ -951,44 +982,45 @@ export function ElektroautoPage() {
         </div>
       )}
 
-      {devs.map((d) => {
-        const { soc, reichweite, vomAuto } = ladestand(d, devs.length, fahrzeuge);
+      {devs.map((wallbox) => {
+        const { soc, reichweite, vomAuto } = ladestand(wallbox, devs.length, fahrzeuge);
         // Phasenzahl für die kW-Angabe: eingestellt (1/3), sonst aktiv, sonst 3.
         // Kann die Wallbox nicht selbst umschalten, kennt evcc nur die gemeldete Stellung des Schalters.
-        const gemeldet = d.phasesConfigured || d.phasesEnabled;
-        const ph =
-          gemeldet === 1 && (!d.phasen1p3p || d.phasesConfigured)
+        const gemeldet = wallbox.phasesConfigured || wallbox.phasesEnabled;
+        const phasenzahl =
+          gemeldet === 1 && (!wallbox.phasen1p3p || wallbox.phasesConfigured)
             ? 1
-            : gemeldet === 3 && (!d.phasen1p3p || d.phasesConfigured)
+            : gemeldet === 3 && (!wallbox.phasen1p3p || wallbox.phasesConfigured)
               ? 3
-              : d.phasesActive || 3;
+              : wallbox.phasesActive || 3;
 
-        const minA = Math.max(6, d.minCurrent ?? 6);
-        const maxA = d.maxCurrent ?? 16;
-        const rest = d.charging ? fmtDauer(d.chargeRemainingDuration) : null;
-        const modus = d.mode === "pv" || d.mode === "minpv" ? "smart" : d.mode;
+        const minA = Math.max(6, wallbox.minCurrent ?? 6);
+        const maxA = wallbox.maxCurrent ?? 16;
+        const rest = wallbox.charging ? fmtDauer(wallbox.chargeRemainingDuration) : null;
+        const modus = wallbox.mode === "pv" || wallbox.mode === "minpv" ? "smart" : wallbox.mode;
         return (
-          <div key={d.sourceId} className="ui-spalten">
+          <div key={wallbox.sourceId} className="ui-spalten">
             <Karte
-              titel={d.vehicleTitle || d.title || d.label}
-              zusatz={d.vehicleTitle && d.title ? d.title : undefined}
+              titel={wallbox.vehicleTitle || wallbox.title || wallbox.label}
+              zusatz={wallbox.vehicleTitle && wallbox.title ? wallbox.title : undefined}
               rechts={
-                d.ok && (
-                  <span className={`ui-marke${d.connected ? " an" : ""}`}>
-                    {d.connected
-                      ? d.charging
+                wallbox.ok && (
+                  <span className={`ui-marke${wallbox.connected ? " an" : ""}`}>
+                    {wallbox.connected
+                      ? wallbox.charging
                         ? "lädt"
                         : "verbunden"
-                      : d.statusBekannt === false
+                      : wallbox.statusBekannt === false
                         ? "lädt nicht"
                         : "nicht verbunden"}
                   </span>
                 )
               }
             >
-              {!d.ok ? (
+              {!wallbox.ok ? (
                 <p className="ui-fehler">
-                  {d.error ?? (d.nurLesen ? "Home Assistant liefert keine Werte." : "evcc ist nicht erreichbar.")}
+                  {wallbox.error ??
+                    (wallbox.nurLesen ? "Home Assistant liefert keine Werte." : "evcc ist nicht erreichbar.")}
                 </p>
               ) : (
                 <>
@@ -996,41 +1028,42 @@ export function ElektroautoPage() {
                     <>
                       <div className="ui-akku-zeile">
                         <span className="ui-akku-wert">
-                          {nf(soc, 0)} <span className="ui-kennzahl-einheit">%</span>
+                          {zahlText(soc, 0)} <span className="ui-kennzahl-einheit">%</span>
                         </span>
-                        {reichweite != null && <b>{nf(reichweite, 0)} km Reichweite</b>}
+                        {reichweite != null && <b>{zahlText(reichweite, 0)} km Reichweite</b>}
                       </div>
                       <div className="ui-akku">
                         <div style={{ width: `${Math.min(100, soc)}%` }} />
-                        {d.limitSoc != null && d.limitSoc > 0 && d.limitSoc < 100 && (
-                          <i style={{ left: `${d.limitSoc}%` }} title={`Ladelimit ${d.limitSoc} %`} />
+                        {wallbox.limitSoc != null && wallbox.limitSoc > 0 && wallbox.limitSoc < 100 && (
+                          <i style={{ left: `${wallbox.limitSoc}%` }} title={`Ladelimit ${wallbox.limitSoc} %`} />
                         )}
                       </div>
                       {vomAuto && (
                         <p className="ui-neben">
-                          Vom Fahrzeug gemeldet{d.nurLesen || d.connected ? "" : ", weil es nicht angeschlossen ist"}.
+                          Vom Fahrzeug gemeldet
+                          {wallbox.nurLesen || wallbox.connected ? "" : ", weil es nicht angeschlossen ist"}.
                         </p>
                       )}
                     </>
                   )}
                   <Werteliste
                     zeilen={[
-                      ["Ladeleistung", `${nf((d.chargePower ?? 0) / 1000, 1)} kW`],
-                      d.chargedEnergy != null &&
-                        d.chargedEnergy > 0 && [
+                      ["Ladeleistung", `${zahlText((wallbox.chargePower ?? 0) / 1000, 1)} kW`],
+                      wallbox.chargedEnergy != null &&
+                        wallbox.chargedEnergy > 0 && [
                           "Aktuelle Ladung",
-                          `${nf(d.chargedEnergy / 1000, 1)} kWh${fmtDauer(d.chargeDuration) ? ` in ${fmtDauer(d.chargeDuration)}` : ""}`,
+                          `${zahlText(wallbox.chargedEnergy / 1000, 1)} kWh${fmtDauer(wallbox.chargeDuration) ? ` in ${fmtDauer(wallbox.chargeDuration)}` : ""}`,
                         ],
                       rest != null && [
                         "Voraussichtlich fertig",
-                        `in ${rest}, etwa ${new Date(Date.now() + (d.chargeRemainingDuration ?? 0) * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`,
+                        `in ${rest}, etwa ${new Date(Date.now() + (wallbox.chargeRemainingDuration ?? 0) * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`,
                       ],
                     ]}
                   />
                 </>
               )}
             </Karte>
-            {d.ok && !d.nurLesen && (
+            {wallbox.ok && !wallbox.nurLesen && (
               <Karte titel="Laden">
                 <Sperre ab="bedienen">
                   <div className="ui-zwischen" style={{ marginTop: 0 }}>
@@ -1041,10 +1074,10 @@ export function ElektroautoPage() {
                     label="Lademodus"
                     optionen={MODI}
                     wert={modus}
-                    onChange={(mode) => sende("mode", { sourceId: d.sourceId, mode }, { mode })}
+                    onChange={(mode) => sende("mode", { sourceId: wallbox.sourceId, mode }, { mode })}
                   />
                   {/* Nur mit neuer evcc-Schnittstelle: im Smart-Modus ohne Überschuss nicht pausieren. */}
-                  {d.neueModusApi && (
+                  {wallbox.neueModusApi && (
                     <>
                       <div className="ui-zwischen">Dauerhaft laden</div>
                       <Umschalter
@@ -1055,14 +1088,14 @@ export function ElektroautoPage() {
                           { v: "on", l: "An" },
                           { v: "once", l: "Einmalig" },
                         ]}
-                        wert={d.alwaysCharge ?? "off"}
+                        wert={wallbox.alwaysCharge ?? "off"}
                         onChange={(wert) =>
-                          sende("alwayscharge", { sourceId: d.sourceId, wert }, { alwaysCharge: wert })
+                          sende("alwayscharge", { sourceId: wallbox.sourceId, wert }, { alwaysCharge: wert })
                         }
                       />
                     </>
                   )}
-                  {!d.phasen1p3p && (
+                  {!wallbox.phasen1p3p && (
                     <>
                       <div className="ui-zwischen">Phasen, Stellung des Schalters</div>
                       <Umschalter
@@ -1072,9 +1105,9 @@ export function ElektroautoPage() {
                           { v: 1, l: "1-phasig" },
                           { v: 3, l: "3-phasig" },
                         ]}
-                        wert={ph}
+                        wert={phasenzahl}
                         onChange={(phasen) =>
-                          sende("phases", { sourceId: d.sourceId, phasen }, { phasesConfigured: phasen })
+                          sende("phases", { sourceId: wallbox.sourceId, phasen }, { phasesConfigured: phasen })
                         }
                       />
                       <p className="ui-neben" style={{ marginTop: 6 }}>
@@ -1083,7 +1116,7 @@ export function ElektroautoPage() {
                       </p>
                     </>
                   )}
-                  {d.phasen1p3p && (
+                  {wallbox.phasen1p3p && (
                     <>
                       <div className="ui-zwischen">Phasen</div>
                       <Umschalter
@@ -1094,9 +1127,9 @@ export function ElektroautoPage() {
                           { v: 1, l: "1-phasig" },
                           { v: 3, l: "3-phasig" },
                         ]}
-                        wert={d.phasesConfigured ?? 0}
+                        wert={wallbox.phasesConfigured ?? 0}
                         onChange={(phasen) =>
-                          sende("phases", { sourceId: d.sourceId, phasen }, { phasesConfigured: phasen })
+                          sende("phases", { sourceId: wallbox.sourceId, phasen }, { phasesConfigured: phasen })
                         }
                       />
                     </>
@@ -1104,12 +1137,12 @@ export function ElektroautoPage() {
                   <div style={{ marginTop: 12 }}>
                     <Schrittwahl
                       label="Ladelimit"
-                      wert={d.limitSoc ?? 80}
+                      wert={wallbox.limitSoc ?? 80}
                       einheit="%"
                       min={0}
                       max={100}
                       schritt={5}
-                      onSenden={(soc) => sende("limitsoc", { sourceId: d.sourceId, soc })}
+                      onSenden={(soc) => sende("limitsoc", { sourceId: wallbox.sourceId, soc })}
                     />
                     <Schrittwahl
                       label="Mindeststrom"
@@ -1117,8 +1150,8 @@ export function ElektroautoPage() {
                       einheit="A"
                       min={6}
                       max={maxA}
-                      neben={(a) => `etwa ${nf(kwVon(a, ph), 1)} kW`}
-                      onSenden={(ampere) => sende("mincurrent", { sourceId: d.sourceId, ampere })}
+                      neben={(a) => `etwa ${zahlText(kwVon(a, phasenzahl), 1)} kW`}
+                      onSenden={(ampere) => sende("mincurrent", { sourceId: wallbox.sourceId, ampere })}
                     />
                     <Schrittwahl
                       label="Höchststrom"
@@ -1126,8 +1159,8 @@ export function ElektroautoPage() {
                       einheit="A"
                       min={minA}
                       max={32}
-                      neben={(a) => `etwa ${nf(kwVon(a, ph), 1)} kW`}
-                      onSenden={(ampere) => sende("maxcurrent", { sourceId: d.sourceId, ampere })}
+                      neben={(a) => `etwa ${zahlText(kwVon(a, phasenzahl), 1)} kW`}
+                      onSenden={(ampere) => sende("maxcurrent", { sourceId: wallbox.sourceId, ampere })}
                     />
                   </div>
                 </Sperre>

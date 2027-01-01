@@ -27,15 +27,15 @@ export function saveWetterStunden(rows: Array<WetterStundeRow & { stand?: string
   const stand = new Date().toISOString();
   db.exec("BEGIN");
   try {
-    for (const r of rows) {
+    for (const zeile of rows) {
       upsertWetterStmt.run({
-        ts: r.ts,
-        temperature: r.temperature ?? null,
-        cloudCover: r.cloudCover ?? null,
-        humidity: r.humidity ?? null,
-        sunshineMin: r.sunshineMin ?? null,
-        solar: r.solar ?? null,
-        stand: r.stand ?? stand,
+        ts: zeile.ts,
+        temperature: zeile.temperature ?? null,
+        cloudCover: zeile.cloudCover ?? null,
+        humidity: zeile.humidity ?? null,
+        sunshineMin: zeile.sunshineMin ?? null,
+        solar: zeile.solar ?? null,
+        stand: zeile.stand ?? stand,
       });
     }
 
@@ -61,7 +61,7 @@ export function getWetterTagKennzahlen(tag: string): {
   avgTemp: number | null;
   avgHumidity: number | null;
 } {
-  const r = db
+  const zeile = db
     .prepare(
       `SELECT SUM(sunshineMin) AS sonne, AVG(temperature) AS t, AVG(humidity) AS h
      FROM wetter_stunde WHERE ts >= ? AND ts <= ?`,
@@ -69,9 +69,9 @@ export function getWetterTagKennzahlen(tag: string): {
     .get(`${tag}T00:00`, `${tag}T23:59`) as any;
 
   return {
-    sonnenstunden: r?.sonne != null ? r.sonne / 60 : null,
-    avgTemp: r?.t ?? null,
-    avgHumidity: r?.h ?? null,
+    sonnenstunden: zeile?.sonne != null ? zeile.sonne / 60 : null,
+    avgTemp: zeile?.t ?? null,
+    avgHumidity: zeile?.h ?? null,
   };
 }
 

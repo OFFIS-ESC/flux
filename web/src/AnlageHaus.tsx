@@ -38,10 +38,10 @@ const Felder = ({ s, a }: { s: AnlageStand; a: Anlage }) => (
 // Normaußentemperatur: Die Tabelle der Norm darf FLUX nicht mitliefern, deshalb der Weg zur Klimakarte.
 export const KLIMAKARTE = "https://www.waermepumpe.de/werkzeuge/klimakarte/";
 
-function NormKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
-  const wert = typeof a.gebaeude.normaussen === "number" ? a.gebaeude.normaussen : null;
+function NormKarte({ stand, anlage }: { stand: AnlageStand; anlage: Anlage }) {
+  const wert = typeof anlage.gebaeude.normaussen === "number" ? anlage.gebaeude.normaussen : null;
   const setze = (v: number | "") =>
-    s.setze((x) => {
+    stand.setze((x) => {
       const { normaussen: _n, ...g } = x.gebaeude;
       return { ...x, gebaeude: v === "" ? g : { ...g, normaussen: v } };
     });
@@ -87,7 +87,15 @@ function NormKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
 const KURZ = ["typ", "baujahr", "flaeche"];
 
 // Kurzfassung für die Ersten Schritte.
-export const HausKurz = ({ s, a, melde }: { s: AnlageStand; a: Anlage; melde: (m: Rueckmeldung) => void }) => (
+export const HausKurz = ({
+  stand,
+  anlage,
+  melde,
+}: {
+  stand: AnlageStand;
+  anlage: Anlage;
+  melde: (m: Rueckmeldung) => void;
+}) => (
   <>
     <StandortBlock melde={melde} />
     <Karte
@@ -96,46 +104,62 @@ export const HausKurz = ({ s, a, melde }: { s: AnlageStand; a: Anlage; melde: (m
     >
       <Angaben
         liste={GEBAEUDE.filter((f) => KURZ.includes(f.k))}
-        werte={a.gebaeude}
-        onChange={(gebaeude) => s.setze((x) => ({ ...x, gebaeude }))}
+        werte={anlage.gebaeude}
+        onChange={(gebaeude) => stand.setze((x) => ({ ...x, gebaeude }))}
       />
     </Karte>
   </>
 );
 
 // Alle Angaben zum Haus für „Gebäude & Anlagen“.
-export const HausSchritt = ({ s, a, melde }: { s: AnlageStand; a: Anlage; melde: (m: Rueckmeldung) => void }) => (
+export const HausSchritt = ({
+  stand,
+  anlage,
+  melde,
+}: {
+  stand: AnlageStand;
+  anlage: Anlage;
+  melde: (m: Rueckmeldung) => void;
+}) => (
   <>
     <StandortBlock melde={melde} />
     <Karte titel="Dein Haus" info={INFO}>
-      <Felder s={s} a={a} />
+      <Felder s={stand} a={anlage} />
     </Karte>
-    <AusweisKarte s={s} a={a} />
-    <NormKarte s={s} a={a} />
-    <AufbautenKarte s={s} a={a} />
+    <AusweisKarte stand={stand} anlage={anlage} />
+    <NormKarte stand={stand} anlage={anlage} />
+    <AufbautenKarte stand={stand} anlage={anlage} />
   </>
 );
 
 // Eingetragene Angaben zum Haus auf einen Blick.
-export function HausUebersicht({ s, a, melde }: { s: AnlageStand; a: Anlage; melde: (m: Rueckmeldung) => void }) {
-  const alle = liste(a);
-  const da = alle.filter((f) => a.gebaeude[f.k] != null && a.gebaeude[f.k] !== "?");
-  const kurz = da
+export function HausUebersicht({
+  stand,
+  anlage,
+  melde,
+}: {
+  stand: AnlageStand;
+  anlage: Anlage;
+  melde: (m: Rueckmeldung) => void;
+}) {
+  const alle = liste(anlage);
+  const felder = alle.filter((f) => anlage.gebaeude[f.k] != null && anlage.gebaeude[f.k] !== "?");
+  const kurz = felder
     .slice(0, 4)
-    .map((f) => (f.typ === "wahl" ? wertText(f, a.gebaeude[f.k]) : `${f.l} ${wertText(f, a.gebaeude[f.k])}`))
+    .map((f) => (f.typ === "wahl" ? wertText(f, anlage.gebaeude[f.k]) : `${f.l} ${wertText(f, anlage.gebaeude[f.k])}`))
     .join(", ");
 
   return (
     <>
-      <Karte titel="Gebäude" zusatz={`${da.length} von ${alle.length} Angaben`} info={INFO}>
+      <Karte titel="Gebäude" zusatz={`${felder.length} von ${alle.length} Angaben`} info={INFO}>
         <Klappzeile name="Dein Haus" neben={kurz || "noch keine Angaben"}>
-          <Felder s={s} a={a} />
+          <Felder s={stand} a={anlage} />
         </Klappzeile>
       </Karte>
-      <AusweisKarte s={s} a={a} />
+      <AusweisKarte stand={stand} anlage={anlage} />
       <StandortBlock melde={melde} />
-      <NormKarte s={s} a={a} />
-      <AufbautenKarte s={s} a={a} />
+      <NormKarte stand={stand} anlage={anlage} />
+      <AufbautenKarte stand={stand} anlage={anlage} />
     </>
   );
 }

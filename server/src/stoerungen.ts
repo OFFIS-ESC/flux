@@ -72,28 +72,35 @@ const merke = () => {
 
 // Störung melden. Dieselbe `id` noch einmal zu melden erneuert sie nur. `ab` und `nachMin` verhindern Meldungen bei
 // kurzen Aussetzern.
-export function stoerung(id: string, a: Angabe, { ab = 1, nachMin = 0, seit }: Geduld = {}): void {
+export function stoerung(id: string, angabe: Angabe, { ab = 1, nachMin = 0, seit }: Geduld = {}): void {
   const jetzt = Date.now();
-  const da = offen.get(id);
-  if (da) {
-    const neu = a.detail !== da.detail;
-    Object.assign(da, a, { zuletzt: jetzt, anzahl: da.anzahl + 1 });
-    if (a.ereignis) {
+  const vorhandene = offen.get(id);
+  if (vorhandene) {
+    const neu = angabe.detail !== vorhandene.detail;
+    Object.assign(vorhandene, angabe, { zuletzt: jetzt, anzahl: vorhandene.anzahl + 1 });
+    if (angabe.ereignis) {
       merke();
-      if (neu) protokolliere(da);
+      if (neu) protokolliere(vorhandene);
     }
     return;
   }
 
-  const w = wartend.get(id) ?? { n: 0, seit: seit ?? jetzt };
-  w.n++;
-  wartend.set(id, w);
-  if (w.n < ab || jetzt - w.seit < nachMin * 60_000) return;
+  const wartender = wartend.get(id) ?? { n: 0, seit: seit ?? jetzt };
+  wartender.n++;
+  wartend.set(id, wartender);
+  if (wartender.n < ab || jetzt - wartender.seit < nachMin * 60_000) return;
   wartend.delete(id);
-  const s: Stoerung = { ...a, id, seit: w.seit, zuletzt: jetzt, anzahl: w.n, stumm: stumm.has(id) };
-  offen.set(id, s);
-  protokolliere(s);
-  if (a.ereignis) merke();
+  const neue: Stoerung = {
+    ...angabe,
+    id,
+    seit: wartender.seit,
+    zuletzt: jetzt,
+    anzahl: wartender.n,
+    stumm: stumm.has(id),
+  };
+  offen.set(id, neue);
+  protokolliere(neue);
+  if (angabe.ereignis) merke();
 }
 
 const protokolliere = (s: Stoerung) =>
@@ -170,12 +177,12 @@ export function ueberwacht(
   id: string,
   titel: string,
   folge: string,
-  fn: () => unknown,
+  aufgabe: () => unknown,
   geduld: Geduld = {},
 ): () => Promise<void> {
   return async () => {
     try {
-      await fn();
+      await aufgabe();
       behoben(id);
     } catch (e) {
       const u = erklaere(e);

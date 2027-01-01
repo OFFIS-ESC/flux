@@ -193,11 +193,11 @@ class HanSession {
   // Zerlegt eine "WWW-Authenticate: Digest ..."-Antwort in ihre Parameter.
   private parseChallenge(header: string): void {
     const inner = header.replace(/^Digest\s+/i, "");
-    const re = /(\w+)=(?:"([^"]*)"|([^,]*))/g;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(inner)) !== null) {
-      const key = m[1].toLowerCase();
-      const val = m[2] ?? m[3] ?? "";
+    const muster = /(\w+)=(?:"([^"]*)"|([^,]*))/g;
+    let treffer: RegExpExecArray | null;
+    while ((treffer = muster.exec(inner)) !== null) {
+      const key = treffer[1].toLowerCase();
+      const val = treffer[2] ?? treffer[3] ?? "";
       if (key === "realm") {
         this.realm = val;
       } else if (key === "nonce") {
@@ -303,8 +303,8 @@ class HanSession {
     let auth = this.nonce ? this.buildAuth(method, uri) : null;
     let res = await this.einRequest(method, uri, auth, body, contentType);
     if (res.status === 401) {
-      const wa = res.headers["www-authenticate"];
-      const waStr = Array.isArray(wa) ? (wa.find((h) => /digest/i.test(h)) ?? wa[0]) : wa;
+      const angebot = res.headers["www-authenticate"];
+      const waStr = Array.isArray(angebot) ? (angebot.find((h) => /digest/i.test(h)) ?? angebot[0]) : angebot;
       if (!waStr || !/digest/i.test(waStr)) {
         throw new Error(
           "Authentifizierung erforderlich, aber keine Digest-Challenge erhalten (Benutzer/Passwort prüfen)",
@@ -335,12 +335,12 @@ function extractMeterOptions(html: string): Array<{ id: string; name: string }> 
   const out: Array<{ id: string; name: string }> = [];
   const sel = html.match(/<select[^>]*name=["']mid["'][^>]*>([\s\S]*?)<\/select>/i);
   const scope = sel ? sel[1] : html;
-  const re = /<option[^>]*value=["']([^"']+)["'][^>]*>([\s\S]*?)<\/option>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(scope)) !== null) {
-    const id = m[1].trim();
+  const muster = /<option[^>]*value=["']([^"']+)["'][^>]*>([\s\S]*?)<\/option>/gi;
+  let treffer: RegExpExecArray | null;
+  while ((treffer = muster.exec(scope)) !== null) {
+    const id = treffer[1].trim();
     if (!id) continue;
-    const name = m[2]
+    const name = treffer[2]
       .replace(/<[^>]+>/g, "")
       .replace(/\s+/g, " ")
       .trim();
@@ -364,12 +364,12 @@ const htmlDecode = (s: string): string =>
 function tableRows(html: string): string[][] {
   const rows: string[][] = [];
   const reRow = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
-  let r: RegExpExecArray | null;
-  while ((r = reRow.exec(html)) !== null) {
+  let treffer: RegExpExecArray | null;
+  while ((treffer = reRow.exec(html)) !== null) {
     const cells: string[] = [];
     const reCell = /<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi;
     let c: RegExpExecArray | null;
-    while ((c = reCell.exec(r[1])) !== null) cells.push(htmlDecode(c[1].replace(/<[^>]+>/g, " ")));
+    while ((c = reCell.exec(treffer[1])) !== null) cells.push(htmlDecode(c[1].replace(/<[^>]+>/g, " ")));
     if (cells.length) rows.push(cells);
   }
 
@@ -400,9 +400,9 @@ function parseReadingsHtml(html: string): SmgwReading[] {
   const seen = new Set<string>();
   for (const cells of tableRows(html)) {
     const joined = cells.join(" ");
-    const om = joined.match(OBIS_RE);
-    if (!om) continue;
-    const obis = om[1];
+    const treffer = joined.match(OBIS_RE);
+    if (!treffer) continue;
+    const obis = treffer[1];
     // Wert + Einheit: erste Zelle, die eine Zahl mit optionaler Einheit enthält.
     let rawValue = "";
     let unit = obisInfo(obis).unit;
@@ -444,7 +444,7 @@ function erkenneTafs(text: string): string[] {
 async function readPpc(cfg: SmgwConfig): Promise<SmgwState> {
   const port = cfg.port ?? 443;
   const uri = cfg.path || "/cgi-bin/hanservice.cgi";
-  const s = new HanSession(
+  const sitzung = new HanSession(
     cfg.host,
     port,
     cfg.user,
@@ -464,7 +464,7 @@ async function readPpc(cfg: SmgwConfig): Promise<SmgwState> {
   };
 
   // 1) Startseite holen (Digest-Login + Session-Cookie + erstes Token).
-  const start = await s.request("GET", uri);
+  const start = await sitzung.request("GET", uri);
   if (start.status !== 200) throw new Error(`HAN-Startseite: HTTP ${start.status}`);
   let token = extractToken(start.body);
   state.rawPreview = start.body.slice(0, 2000);
@@ -472,7 +472,7 @@ async function readPpc(cfg: SmgwConfig): Promise<SmgwState> {
   // 2) Zählerliste anfordern (action=meterform).
   if (!token) {
     // Manche Firmwares liefern das Formular erst nach einem POST ohne Token.
-    const r0 = await s.request("POST", uri, "action=meterform");
+    const r0 = await sitzung.request("POST", uri, "action=meterform");
     token = extractToken(r0.body);
     state.rawPreview = r0.body.slice(0, 2000);
     if (r0.status === 200) parseMeterform(r0.body, state);
@@ -480,7 +480,7 @@ async function readPpc(cfg: SmgwConfig): Promise<SmgwState> {
 
   let meterForm = "";
   if (token) {
-    const r1 = await s.request("POST", uri, `tkn=${encodeURIComponent(token)}&action=meterform`);
+    const r1 = await sitzung.request("POST", uri, `tkn=${encodeURIComponent(token)}&action=meterform`);
     meterForm = r1.body;
     token = extractToken(r1.body) ?? token;
     parseMeterform(r1.body, state);
@@ -488,14 +488,14 @@ async function readPpc(cfg: SmgwConfig): Promise<SmgwState> {
 
   // 3) Für jeden Zähler das Messwertprofil holen (action=showMeterProfile&mid=...).
   const meterOpts = extractMeterOptions(meterForm);
-  for (const mo of meterOpts) {
+  for (const zaehler of meterOpts) {
     try {
-      const body = `tkn=${encodeURIComponent(token ?? "")}&action=showMeterProfile&mid=${encodeURIComponent(mo.id)}`;
-      const r2 = await s.request("POST", uri, body);
+      const body = `tkn=${encodeURIComponent(token ?? "")}&action=showMeterProfile&mid=${encodeURIComponent(zaehler.id)}`;
+      const r2 = await sitzung.request("POST", uri, body);
       token = extractToken(r2.body) ?? token;
       const readings = parseReadingsHtml(r2.body);
       for (const t of erkenneTafs(r2.body)) if (!state.tafs.includes(t)) state.tafs.push(t);
-      state.meters.push({ meterId: mo.id, name: mo.name, readings });
+      state.meters.push({ meterId: zaehler.id, name: zaehler.name, readings });
       if (!state.rawPreview || state.rawPreview.length < 400) state.rawPreview = r2.body.slice(0, 2000);
     } catch {
       /* einzelnen Zähler überspringen */
@@ -524,9 +524,9 @@ function parseMeterform(html: string, state: SmgwState): void {
   if (dev && !state.deviceId) state.deviceId = htmlDecode(dev[1]);
   // Profile/Auswertungsprofile grob erfassen (für TAF-Hinweise).
   const reProf = /(Auswertungsprofil|Kommunikationsprofil|Tarifprofil|Messprofil)[^<]{0,80}/gi;
-  let p: RegExpExecArray | null;
-  while ((p = reProf.exec(html)) !== null) {
-    const txt = htmlDecode(p[0]);
+  let treffer: RegExpExecArray | null;
+  while ((treffer = reProf.exec(html)) !== null) {
+    const txt = htmlDecode(treffer[0]);
     if (txt && !state.profiles.includes(txt)) state.profiles.push(txt);
   }
 }
@@ -535,7 +535,7 @@ function parseMeterform(html: string, state: SmgwState): void {
 async function readTheben(cfg: SmgwConfig): Promise<SmgwState> {
   const port = cfg.port ?? 443;
   const uri = cfg.path || "/smgw/m2m/";
-  const s = new HanSession(
+  const sitzung = new HanSession(
     cfg.host,
     port,
     cfg.user,
@@ -555,7 +555,7 @@ async function readTheben(cfg: SmgwConfig): Promise<SmgwState> {
   };
 
   const post = async (obj: any): Promise<any> => {
-    const r = await s.request("POST", uri, JSON.stringify(obj), "application/json");
+    const r = await sitzung.request("POST", uri, JSON.stringify(obj), "application/json");
     if (r.status !== 200) throw new Error(`m2m HTTP ${r.status}`);
     try {
       return JSON.parse(r.body);
@@ -580,14 +580,21 @@ async function readTheben(cfg: SmgwConfig): Promise<SmgwState> {
   // 2) Letzte Messwerte je Usage-Point lesen.
   for (const up of ups.filter(Boolean)) {
     try {
-      const rd = await post({ method: "readings", database: "origin", "usage-point-id": up, "last-reading": "true" });
+      const messwerte = await post({
+        method: "readings",
+        database: "origin",
+        "usage-point-id": up,
+        "last-reading": "true",
+      });
       const readings: SmgwReading[] = [];
-      const channels = rd?.readings?.channels ?? rd?.channels ?? [];
-      for (const ch of Array.isArray(channels) ? channels : []) {
-        const obis = String(ch.obis ?? ch.id ?? ch.name ?? "");
+      const channels = messwerte?.readings?.channels ?? messwerte?.channels ?? [];
+      for (const kanal of Array.isArray(channels) ? channels : []) {
+        const obis = String(kanal.obis ?? kanal.id ?? kanal.name ?? "");
         const info2 = obisInfo(obis);
         const valArr =
-          ch.readings ?? ch.values ?? (ch.value != null ? [{ value: ch.value, timestamp: ch.timestamp }] : []);
+          kanal.readings ??
+          kanal.values ??
+          (kanal.value != null ? [{ value: kanal.value, timestamp: kanal.timestamp }] : []);
         const last = Array.isArray(valArr) ? valArr[valArr.length - 1] : valArr;
         const rawValue = String(last?.value ?? "");
         readings.push({
@@ -595,13 +602,13 @@ async function readTheben(cfg: SmgwConfig): Promise<SmgwState> {
           label: info2.label,
           value: toNum(rawValue),
           rawValue,
-          unit: ch.unit ?? info2.unit,
+          unit: kanal.unit ?? info2.unit,
           timestamp: last?.timestamp,
         });
       }
 
       state.meters.push({ meterId: up, readings });
-      for (const t of erkenneTafs(JSON.stringify(rd))) if (!state.tafs.includes(t)) state.tafs.push(t);
+      for (const t of erkenneTafs(JSON.stringify(messwerte))) if (!state.tafs.includes(t)) state.tafs.push(t);
     } catch {
       /* Usage-Point überspringen */
     }
@@ -617,7 +624,7 @@ async function readTheben(cfg: SmgwConfig): Promise<SmgwState> {
 async function readGeneric(cfg: SmgwConfig): Promise<SmgwState> {
   const port = cfg.port ?? 443;
   const uri = cfg.path || "/";
-  const s = new HanSession(
+  const sitzung = new HanSession(
     cfg.host,
     port,
     cfg.user,
@@ -636,12 +643,12 @@ async function readGeneric(cfg: SmgwConfig): Promise<SmgwState> {
     logEntries: [],
   };
 
-  const r = await s.request("GET", uri);
-  if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
-  state.rawPreview = r.body.slice(0, 2000);
-  const readings = parseXmlOrJson(r.body);
+  const httpAntwort = await sitzung.request("GET", uri);
+  if (httpAntwort.status !== 200) throw new Error(`HTTP ${httpAntwort.status}`);
+  state.rawPreview = httpAntwort.body.slice(0, 2000);
+  const readings = parseXmlOrJson(httpAntwort.body);
   if (readings.length) state.meters.push({ meterId: "Zähler", readings });
-  for (const t of erkenneTafs(r.body)) if (!state.tafs.includes(t)) state.tafs.push(t);
+  for (const t of erkenneTafs(httpAntwort.body)) if (!state.tafs.includes(t)) state.tafs.push(t);
   finalisiere(state);
   state.ok = true;
   return state;
@@ -653,13 +660,13 @@ function parseXmlOrJson(body: string): SmgwReading[] {
   const seen = new Set<string>();
   // XML: Blöcke mit OBIS + value + unit (sehr tolerant über Tag-Namen hinweg).
   const reBlock = /(\d+-\d+:\d+\.\d+\.\d+(?:\*\d+)?)[\s\S]{0,400}?/g;
-  let m: RegExpExecArray | null;
-  while ((m = reBlock.exec(body)) !== null) {
-    const obis = m[1];
-    const tail = body.slice(m.index, m.index + 400);
-    const vm = tail.match(/>\s*(-?\d[\d.]*,?\d*)\s*</) || tail.match(/value["'>:\s]+(-?\d[\d.]*,?\d*)/i);
-    const um = tail.match(/unit["'>:\s]+([A-Za-z°]+)/i) || tail.match(/>\s*(kWh|Wh|W|V|A|Hz)\s*</i);
-    const rawValue = vm ? vm[1] : "";
+  let zeilentreffer: RegExpExecArray | null;
+  while ((zeilentreffer = reBlock.exec(body)) !== null) {
+    const obis = zeilentreffer[1];
+    const tail = body.slice(zeilentreffer.index, zeilentreffer.index + 400);
+    const werttreffer = tail.match(/>\s*(-?\d[\d.]*,?\d*)\s*</) || tail.match(/value["'>:\s]+(-?\d[\d.]*,?\d*)/i);
+    const einheittreffer = tail.match(/unit["'>:\s]+([A-Za-z°]+)/i) || tail.match(/>\s*(kWh|Wh|W|V|A|Hz)\s*</i);
+    const rawValue = werttreffer ? werttreffer[1] : "";
     const key = obis + "|" + rawValue;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -669,7 +676,7 @@ function parseXmlOrJson(body: string): SmgwReading[] {
       label: info.label,
       value: toNum(rawValue),
       rawValue,
-      unit: um ? um[1] : info.unit,
+      unit: einheittreffer ? einheittreffer[1] : info.unit,
       timestamp: undefined,
     });
   }
@@ -685,9 +692,9 @@ function finalisiere(state: SmgwState): void {
   if (bez) state.bezugKwh = kwh(bez);
   const ein = find("1-0:2.8.0");
   if (ein) state.einspeisungKwh = kwh(ein);
-  const p = find("1-0:16.7.0");
-  if (p) {
-    state.powerW = watt(p);
+  const messwert = find("1-0:16.7.0");
+  if (messwert) {
+    state.powerW = watt(messwert);
   } else {
     const pbez = find("1-0:1.7.0");
     const pein = find("1-0:2.7.0");

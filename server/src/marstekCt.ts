@@ -136,8 +136,8 @@ export function buildFrame(fields: (string | number)[]): Buffer {
   const lenStr = String(total);
   // Frame ohne Prüfsumme zusammensetzen: SOH STX <len> <body> ETX
   const pre = Buffer.concat([Buffer.from([SOH, STX]), Buffer.from(lenStr, "ascii"), bodyBuf, Buffer.from([ETX])]);
-  const cs = xorChecksum(pre);
-  const csStr = cs.toString(16).padStart(2, "0"); // Kleinbuchstaben-Hex
+  const pruefsumme = xorChecksum(pre);
+  const csStr = pruefsumme.toString(16).padStart(2, "0"); // Kleinbuchstaben-Hex
   return Buffer.concat([pre, Buffer.from(csStr, "ascii")]);
 }
 
@@ -180,7 +180,7 @@ export function buildResponse(
   const meterDevType = reqFields[0] ?? "HMG-50";
   const batteryMac = reqFields[1] ?? "";
   const phase = (reqFields[4] ?? "").toUpperCase();
-  const p = Math.round(phaseShare);
+  const phasenleistung = Math.round(phaseShare);
   const singlePhase = phase === "A" || phase === "B" || phase === "C";
   const combined = phase === "D"; // dreiphasig saldierend (whole-home)
 
@@ -194,25 +194,25 @@ export function buildResponse(
   //  - Inspektions-/Diagnosemodus (Phase "0"/leer): einphasiger Messwert per
   //    Konvention auf Phase A (wie beim echten CT für einphasige Zähler), damit
   //    der Speicher die Diagnose abschließen kann.
-  let a = 0,
-    b = 0,
-    c = 0;
+  let phaseA = 0,
+    phaseB = 0,
+    phaseC = 0;
 
   if (singlePhase) {
     if (phase === "A") {
-      a = p;
+      phaseA = phasenleistung;
     } else if (phase === "B") {
-      b = p;
+      phaseB = phasenleistung;
     } else {
-      c = p;
+      phaseC = phasenleistung;
     }
   } else {
     // "D" (saldierend) und Inspektion: Wert auf Phase A -> total == p.
-    a = p;
+    phaseA = phasenleistung;
   }
 
-  const total = a + b + c;
-  const nb = (v: number) => (v !== 0 ? 1 : 0);
+  const total = phaseA + phaseB + phaseC;
+  const ungleichNull = (v: number) => (v !== 0 ? 1 : 0);
 
   // WICHTIG: Feldreihenfolge exakt wie beim echten CT (AstraMeter-Referenz
   // _build_response_fields). Die ersten vier Felder sind:
@@ -227,13 +227,13 @@ export function buildResponse(
     ctMac, // 2 ct_mac
     meterDevType, // 3 meter_dev_type (echo)
     batteryMac, // 4 meter_mac (echo Batterie-MAC)
-    a,
-    b,
-    c, // 5-7 phase power
+    phaseA,
+    phaseB,
+    phaseC, // 5-7 phase power
     total, // 8 total_power
-    nb(a),
-    nb(b),
-    nb(c), // 9-11 A/B/C_chrg_nb (1 wenn Phase aktiv)
+    ungleichNull(phaseA),
+    ungleichNull(phaseB),
+    ungleichNull(phaseC), // 9-11 A/B/C_chrg_nb (1 wenn Phase aktiv)
     0, // 12 ABC_chrg_nb
     -50, // 13 wifi_rssi
     infoIdx & 0xff, // 14 info_idx (0..255)

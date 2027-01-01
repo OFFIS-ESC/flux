@@ -37,29 +37,31 @@ export function effConnection(src: any): string {
 // Verhindert, dass eine langsame Geräteabfrage (nicht erreichbarer Schalter, der
 // ins volle Timeout läuft) einen Status-Endpunkt und damit den Seitenaufbau
 // blockiert. Der Schaltzustand erscheint dann als „unbekannt".
-export function withTimeout<T>(p: Promise<T>, maxMs: number, fallback: T): Promise<T> {
+export function withTimeout<T>(versprechen: Promise<T>, maxMs: number, fallback: T): Promise<T> {
   return new Promise<T>((resolve) => {
     let done = false;
-    const t = setTimeout(() => {
+    const wecker = setTimeout(() => {
       if (!done) {
         done = true;
         resolve(fallback);
       }
     }, maxMs);
 
-    p.then((v) => {
-      if (!done) {
-        done = true;
-        clearTimeout(t);
-        resolve(v);
-      }
-    }).catch(() => {
-      if (!done) {
-        done = true;
-        clearTimeout(t);
-        resolve(fallback);
-      }
-    });
+    versprechen
+      .then((v) => {
+        if (!done) {
+          done = true;
+          clearTimeout(wecker);
+          resolve(v);
+        }
+      })
+      .catch(() => {
+        if (!done) {
+          done = true;
+          clearTimeout(wecker);
+          resolve(fallback);
+        }
+      });
   });
 }
 

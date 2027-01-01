@@ -117,19 +117,19 @@ function migrateFromOldDb() {
       ),
     );
 
-    for (const t of TABLES) {
-      if (!oldTables.has(t)) continue;
-      const neuCols = tableCols("", t); // Spalten der neuen DB
-      const altCols = tableCols("old.", t); // Spalten der alten DB
+    for (const tabelle of TABLES) {
+      if (!oldTables.has(tabelle)) continue;
+      const neuCols = tableCols("", tabelle); // Spalten der neuen DB
+      const altCols = tableCols("old.", tabelle); // Spalten der alten DB
       const common = neuCols.filter((c) => altCols.includes(c));
       if (common.length === 0) continue;
       const colList = common.map((c) => `"${c}"`).join(", ");
       // INSERT OR REPLACE: bei Primärschlüssel-Konflikt gewinnt der alte Wert
       // (die neue DB ist beim Erststart ohnehin leer). Nur gemeinsame Spalten.
-      const before = (db.prepare(`SELECT COUNT(*) AS c FROM "${t}"`).get() as { c: number }).c;
-      db.exec(`INSERT OR REPLACE INTO "${t}" (${colList}) SELECT ${colList} FROM old."${t}"`);
-      const after = (db.prepare(`SELECT COUNT(*) AS c FROM "${t}"`).get() as { c: number }).c;
-      übernommen.push({ table: t, rows: after - before });
+      const before = (db.prepare(`SELECT COUNT(*) AS c FROM "${tabelle}"`).get() as { c: number }).c;
+      db.exec(`INSERT OR REPLACE INTO "${tabelle}" (${colList}) SELECT ${colList} FROM old."${tabelle}"`);
+      const after = (db.prepare(`SELECT COUNT(*) AS c FROM "${tabelle}"`).get() as { c: number }).c;
+      übernommen.push({ table: tabelle, rows: after - before });
     }
 
     oldDbImportResult = { imported: true, tables: übernommen };

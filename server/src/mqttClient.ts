@@ -68,15 +68,15 @@ const geheim = (c: MqttAuthConfig): string =>
 // unterschiedliche Zugangsdaten getrennte Verbindungen bekommen.
 const HA_URL = `mqtt://${HA_BROKER}`;
 
-function echt<T extends MqttAuthConfig>(c: T): T {
-  if (c.mqttUrl !== HA_URL) return c;
-  const d = haDienst();
+function echt<T extends MqttAuthConfig>(client: T): T {
+  if (client.mqttUrl !== HA_URL) return client;
+  const dienst = haDienst();
   return {
-    ...c,
-    mqttUrl: d?.adresse ?? "",
+    ...client,
+    mqttUrl: dienst?.adresse ?? "",
     mqttAuthType: "userpass",
-    mqttUsername: d?.benutzer,
-    mqttPassword: d?.passwort,
+    mqttUsername: dienst?.benutzer,
+    mqttPassword: dienst?.passwort,
     mqttCaCert: undefined,
   };
 }
@@ -122,8 +122,8 @@ function buildOptions(src: MqttAuthConfig): IClientOptions {
   return opts;
 }
 
-function getOrCreateConn(s: SourceConfig, onLog?: (msg: string) => void): Conn | null {
-  const src = echt(s);
+function getOrCreateConn(quelle: SourceConfig, onLog?: (msg: string) => void): Conn | null {
+  const src = echt(quelle);
   if (!src.mqttUrl) return null;
   const key = connKey(src);
   let conn = conns.get(key);
@@ -327,11 +327,11 @@ export function publishMqtt(
 // Einmaliger Verbindungstest für eine MQTT-Quelle: verbindet kurz, abonniert das
 // Topic und wartet bis zu timeoutMs auf die erste Nachricht. Nutzt eine eigene,
 // sofort wieder geschlossene Verbindung, um die laufenden Abos nicht zu stören.
-export function testMqttSource(s: SourceConfig, timeoutMs = 8000): Promise<{ raw: string }> {
-  const src = echt(s);
+export function testMqttSource(quelle: SourceConfig, timeoutMs = 8000): Promise<{ raw: string }> {
+  const src = echt(quelle);
   return new Promise((resolve, reject) => {
     if (!src.mqttUrl) {
-      reject(new Error(s.mqttUrl ? "Der Mosquitto broker von Home Assistant läuft nicht" : "Broker-URL fehlt"));
+      reject(new Error(quelle.mqttUrl ? "Der Mosquitto broker von Home Assistant läuft nicht" : "Broker-URL fehlt"));
       return;
     }
     if (!src.mqttTopic) {
@@ -375,23 +375,23 @@ export function testMqttSource(s: SourceConfig, timeoutMs = 8000): Promise<{ raw
 // Wird nach jeder Quellen-Änderung aufgerufen.
 export function reconcileMqtt(sources: SourceConfig[], onLog?: (msg: string) => void): void {
   const needed = new Set<string>();
-  for (const s of sources) {
-    if ((s.connection ?? "rest") === "mqtt" && s.enabled && s.mqttUrl && s.mqttTopic) {
-      needed.add(connKey(s));
-      ensureMqttSubscription(s, onLog);
+  for (const quelle of sources) {
+    if ((quelle.connection ?? "rest") === "mqtt" && quelle.enabled && quelle.mqttUrl && quelle.mqttTopic) {
+      needed.add(connKey(quelle));
+      ensureMqttSubscription(quelle, onLog);
     }
 
     // HeishaMon-MQTT-Wärmepumpe: alle Datenpunkte unter <base>/# abonnieren – aber
     // nur bei externem Broker. Am internen Broker liegen die Topics bereits im
     // Broker-Cache (mqttbroker.ts), es wird keine Client-Verbindung gebraucht.
     if (
-      s.wpAnbindung === "heishamon-mqtt" &&
-      s.enabled &&
-      s.heishaMqttBase &&
-      !heishaNutztInternenBroker(s) &&
-      s.mqttUrl
+      quelle.wpAnbindung === "heishamon-mqtt" &&
+      quelle.enabled &&
+      quelle.heishaMqttBase &&
+      !heishaNutztInternenBroker(quelle) &&
+      quelle.mqttUrl
     ) {
-      const hmSrc = { ...s, connection: "mqtt" as const, mqttTopic: `${s.heishaMqttBase}/#` };
+      const hmSrc = { ...quelle, connection: "mqtt" as const, mqttTopic: `${quelle.heishaMqttBase}/#` };
       needed.add(connKey(hmSrc));
       ensureMqttSubscription(hmSrc, onLog);
     }
@@ -430,8 +430,8 @@ function pubKey(c: MqttAuthConfig): string {
   return [cfg.mqttUrl ?? "", cfg.mqttAuthType ?? "none", cfg.mqttUsername ?? "", geheim(cfg)].join("|");
 }
 
-function getOrCreatePubConn(c: MqttAuthConfig, onLog?: (msg: string) => void): PubConn | null {
-  const cfg = echt(c);
+function getOrCreatePubConn(zugang: MqttAuthConfig, onLog?: (msg: string) => void): PubConn | null {
+  const cfg = echt(zugang);
   if (!cfg.mqttUrl) return null;
   const key = pubKey(cfg);
   let conn = pubConns.get(key);

@@ -40,21 +40,21 @@ const zeit = (s: string) =>
   });
 
 export function DebugPage() {
-  const [d, setD] = useState<Daten | null>(null);
+  const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState(false);
   const [ab, setAb] = useState(0);
   const [quelle, setQuelle] = useState("");
   const [suche, setSuche] = useState("");
   const [laufend, setLaufend] = useState(true);
-  const [n, setN] = useState(50);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [sichtbar, setSichtbar] = useState(50);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     try {
       const r = await fetch(`api/logs?min=${ab}&limit=2000`);
       const j = await r.json();
       if (!r.ok || !Array.isArray(j.logs)) throw new Error();
-      setD(j);
+      setDaten(j);
       setFehler(false);
     } catch {
       setFehler(true);
@@ -68,21 +68,21 @@ export function DebugPage() {
     return () => clearInterval(t);
   }, [lade, laufend]);
 
-  useEffect(() => setN(50), [ab, quelle, suche]);
+  useEffect(() => setSichtbar(50), [ab, quelle, suche]);
 
   const tue = async (r: Promise<any>, text: string) => {
     const x = await r;
-    setM(x.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${x.error}` });
+    setMeldung(x.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${x.error}` });
     lade();
   };
 
-  const alle = d?.logs ?? [];
-  const s = suche.trim().toLowerCase();
+  const alle = daten?.logs ?? [];
+  const suchtext = suche.trim().toLowerCase();
   const quellen = [...new Set([...alle.map((l) => l.source), quelle].filter(Boolean))].sort((a, b) =>
     a.localeCompare(b, "de"),
   );
   const liste = alle.filter(
-    (l) => (!quelle || l.source === quelle) && (!s || `${l.source} ${l.msg}`.toLowerCase().includes(s)),
+    (l) => (!quelle || l.source === quelle) && (!suchtext || `${l.source} ${l.msg}`.toLowerCase().includes(suchtext)),
   );
   const stufe = (l: number) => STUFEN.find((x) => x.v === l) ?? STUFEN[1];
   return (
@@ -105,7 +105,9 @@ export function DebugPage() {
       )}
       <Karte
         titel="Meldungen"
-        zusatz={d ? `${d.counts.error ?? 0} Fehler, ${d.counts.warn ?? 0} Warnungen gespeichert` : undefined}
+        zusatz={
+          daten ? `${daten.counts.error ?? 0} Fehler, ${daten.counts.warn ?? 0} Warnungen gespeichert` : undefined
+        }
       >
         <Umschalter
           label="Anzeigen"
@@ -128,8 +130,8 @@ export function DebugPage() {
             <TextFeld label="Suche" wert={suche} platzhalter="Text in der Meldung" onChange={setSuche} />
           </Formular>
         </div>
-        {d && !liste.length && <div className="ui-leer">Keine passenden Meldungen.</div>}
-        {liste.slice(0, n).map((l) => (
+        {daten && !liste.length && <div className="ui-leer">Keine passenden Meldungen.</div>}
+        {liste.slice(0, sichtbar).map((l) => (
           <Klappzeile
             key={l.id}
             punkt={stufe(l.level).farbe}
@@ -137,8 +139,8 @@ export function DebugPage() {
             neben={`${zeit(l.ts)}, ${l.source}`}
           />
         ))}
-        {liste.length > n && (
-          <button type="button" className="ui-btn ui-abstand" onClick={() => setN(n + 200)}>
+        {liste.length > sichtbar && (
+          <button type="button" className="ui-btn ui-abstand" onClick={() => setSichtbar(sichtbar + 200)}>
             Ältere anzeigen
           </button>
         )}
@@ -148,11 +150,11 @@ export function DebugPage() {
           <div className="ui-schritt-text">Anzeige laufend aktualisieren</div>
           <Schalter an={laufend} label="Anzeige laufend aktualisieren" onChange={setLaufend} />
         </div>
-        {d && (
+        {daten && (
           <Formular>
             <WahlFeld
               label="Speichern ab"
-              wert={d.minStoreLevel}
+              wert={daten.minStoreLevel}
               optionen={STUFEN.map((x) => [x.v, x.l] as [number, string])}
               hinweis="„Details“ nur zur Fehlersuche wählen, dabei verdrängen viele Meldungen schnell die älteren"
               onChange={(level) => tue(sende("api/logs/level", { level }), "Einstellung gespeichert.")}
@@ -188,7 +190,7 @@ export function DebugPage() {
           </button>
         </div>
       </Karte>
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

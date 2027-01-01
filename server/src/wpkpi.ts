@@ -92,7 +92,7 @@ export interface WpKpiTagRow extends WpKpi {
 }
 
 // Frequenz im laufenden Betrieb, mit denselben Zeitspannen wie die Laufzeit: An- und Auslauf zählen nicht.
-export function frequenz(l: Array<{ t: number; hz: number }>): {
+export function frequenz(proben: Array<{ t: number; hz: number }>): {
   kompHzMin: number;
   kompHzMax: number;
   kompHzMittel: number;
@@ -101,9 +101,9 @@ export function frequenz(l: Array<{ t: number; hz: number }>): {
   let max = 0;
   let summe = 0;
   let sek = 0;
-  for (let i = 0; i + 1 < l.length; i++) {
-    const a = l[i];
-    const b = l[i + 1];
+  for (let i = 0; i + 1 < proben.length; i++) {
+    const a = proben[i];
+    const b = proben[i + 1];
     const dt = Math.min(300, Math.max(0, (b.t - a.t) / 1000));
     if (!(a.hz > 0 && b.hz > 0 && dt > 0)) continue;
     min = Math.min(min, a.hz, b.hz);
@@ -200,11 +200,11 @@ export function computeWpKpiForDay(
 
   let aussenWwN = 0;
 
-  const hz = frequenz(times.map((t) => ({ t: Date.parse(t), hz: pick(byTs.get(t)!, L_HZ_CANDS) ?? 0 })));
+  const frequenzen = frequenz(times.map((t) => ({ t: Date.parse(t), hz: pick(byTs.get(t)!, L_HZ_CANDS) ?? 0 })));
 
   for (let i = 0; i < times.length; i++) {
-    const t = times[i];
-    const cur = byTs.get(t)!;
+    const zeit = times[i];
+    const cur = byTs.get(zeit)!;
     const komp = pick(cur, L_KOMP_CANDS) ?? 0; // Hz
     const heiz = pick(cur, L_HEIZ_CANDS) ?? 0; // W
     const abtau = (pick(cur, L_ABTAU_CANDS) ?? 0) >= 0.5;
@@ -233,7 +233,7 @@ export function computeWpKpiForDay(
     // einseitige Endpunkt-Betrachtung, die systematisch über- oder unterschätzt.
     // Für die Wärmemenge wird das Trapez (Mittel der Heizleistung) integriert.
     if (i + 1 < times.length) {
-      const dtSec = Math.min(300, Math.max(0, (Date.parse(times[i + 1]) - Date.parse(t)) / 1000));
+      const dtSec = Math.min(300, Math.max(0, (Date.parse(times[i + 1]) - Date.parse(zeit)) / 1000));
       const next = byTs.get(times[i + 1])!;
       const kompNext = (pick(next, L_KOMP_CANDS) ?? 0) > 0;
       const heizNext = pick(next, L_HEIZ_CANDS) ?? 0;
@@ -283,9 +283,9 @@ export function computeWpKpiForDay(
         // Kühlen: wenn eine Kühlleistungs-Reihe existiert, diese KONSEQUENT nutzen
         // (die allgemeine Heizleistung ist im Kühlmodus bei manchen Modellen 0),
         // sonst Fallback auf die Heizleistung.
-        const p = hatCoolReihe ? pCool : pMittel;
-        if (p > 0) {
-          const wh = p * stunden;
+        const leistung = hatCoolReihe ? pCool : pMittel;
+        if (leistung > 0) {
+          const wh = leistung * stunden;
           kaelteWh += wh;
           waermeWh += wh;
         }
@@ -293,9 +293,9 @@ export function computeWpKpiForDay(
         // Warmwasser: analog – dedizierte DHW-Leistung konsequent nutzen, wenn die
         // Reihe existiert (Heizleistung ist im Warmwassermodus bei manchen Modellen
         // 0), sonst Fallback auf die Heizleistung.
-        const p = hatDhwReihe ? pDhw : pMittel;
-        if (p > 0) {
-          const wh = p * stunden;
+        const leistung = hatDhwReihe ? pDhw : pMittel;
+        if (leistung > 0) {
+          const wh = leistung * stunden;
           waermeWwWh += wh;
           waermeWh += wh;
         }
@@ -338,21 +338,21 @@ export function computeWpKpiForDay(
     const dtSec = Math.min(300, Math.max(0, (tNextMs - tMs) / 1000));
     if (dtSec <= 0) continue;
     const pMittel = (powerRows[i].value + powerRows[i + 1].value) / 2;
-    const wh = pMittel * (dtSec / 3600);
-    elGesamtWh += wh;
+    const wattstunden = pMittel * (dtSec / 3600);
+    elGesamtWh += wattstunden;
     const { modus, laeuft } = zustandBei(tMs);
     // Standby = Kompressor AUS. Der gesamte Verbrauch bei stillstehendem Kompressor
     // ist Grundlast (Elektronik ~11 W + ggf. nächtliche Begleitheizung bis ~60 W).
     // Eine feste Watt-Schwelle (früher < 20 W) würde die Begleitheizung fälschlich
     // nicht als Standby zählen – deshalb entscheidet allein der Kompressor-Status.
     if (!laeuft) {
-      elStandbyWh += wh;
+      elStandbyWh += wattstunden;
     } else if (modus === 2) {
-      elWwWh += wh;
+      elWwWh += wattstunden;
     } else if (modus === 3) {
-      elKuehlWh += wh;
+      elKuehlWh += wattstunden;
     } else {
-      elHeizWh += wh;
+      elHeizWh += wattstunden;
     }
   }
 
@@ -428,7 +428,7 @@ export function computeWpKpiForDay(
     abtauungen,
     pvKwh,
     pvSpeicherKwh,
-    ...hz,
+    ...frequenzen,
     endKompLief: kompLief ? 1 : 0,
     endAbtau: abtauAktiv ? 1 : 0,
   };
@@ -558,14 +558,14 @@ export async function backfillKompressorHz(): Promise<{ aktualisiert: number }> 
   let aktualisiert = 0;
   try {
     for (const { id, tag } of db.wpTageOhneHz()) {
-      const m = new Map<string, number>();
+      const summen = new Map<string, number>();
       for (const r of db.getWpData(`${tag}T00:00:00`, `${tag}T23:59:59`, id)) {
-        if (L_HZ_CANDS.includes(r.label)) m.set(r.ts, r.value);
+        if (L_HZ_CANDS.includes(r.label)) summen.set(r.ts, r.value);
       }
       db.updateWpKpiHz(
         tag,
         id,
-        frequenz([...m].sort(([a], [b]) => a.localeCompare(b)).map(([t, hz]) => ({ t: Date.parse(t), hz }))),
+        frequenz([...summen].sort(([a], [b]) => a.localeCompare(b)).map(([t, hz]) => ({ t: Date.parse(t), hz }))),
       );
 
       aktualisiert++;
@@ -705,11 +705,12 @@ export function aggregateWpKpi(
   acc.aussenTempTag = mittel("aussenTempTag");
   acc.aussenTempBetrieb = mittel("aussenTempBetrieb");
   // Mittel nach Laufzeit gewichtet. Tage ohne gemeldete Frequenz zählen nicht mit.
-  const f = rows.filter((r) => (r.kompHzMittel ?? 0) > 0);
-  const h = f.reduce((n, r) => n + r.kompressorH, 0);
-  acc.kompHzMin = f.length ? Math.min(...f.map((r) => r.kompHzMin!)) : null;
-  acc.kompHzMax = f.length ? Math.max(...f.map((r) => r.kompHzMax!)) : null;
-  acc.kompHzMittel = h > 0 ? f.reduce((n, r) => n + r.kompHzMittel! * r.kompressorH, 0) / h : null;
+  const mitFrequenz = rows.filter((r) => (r.kompHzMittel ?? 0) > 0);
+  const stunden = mitFrequenz.reduce((n, r) => n + r.kompressorH, 0);
+  acc.kompHzMin = mitFrequenz.length ? Math.min(...mitFrequenz.map((r) => r.kompHzMin!)) : null;
+  acc.kompHzMax = mitFrequenz.length ? Math.max(...mitFrequenz.map((r) => r.kompHzMax!)) : null;
+  acc.kompHzMittel =
+    stunden > 0 ? mitFrequenz.reduce((n, r) => n + r.kompHzMittel! * r.kompressorH, 0) / stunden : null;
   // ein gespeicherter Satz aus Nullen ist kein Tag mit Daten
   return { ...acc, tage: new Set(rows.filter(hatDaten).map((r) => r.tag)).size };
 }
@@ -722,29 +723,29 @@ export function wpKpiJeTag(
   hole: (von: string, bis: string, id: string | null) => WpKpiTagRow[] = aggregateWpKpiRaw,
 ): WpKpiTagRow[] {
   if (ids.length === 1) return hole(vonTag, bisTag, ids[0]);
-  const m = new Map<string, WpKpiTagRow>();
-  const n = new Map<string, number>();
+  const jeTag = new Map<string, WpKpiTagRow>();
+  const anzahlen = new Map<string, number>();
   for (const id of ids) {
-    for (const r of hole(vonTag, bisTag, id)) {
-      const x = m.get(r.tag);
-      if (!x) {
-        m.set(r.tag, { ...r });
+    for (const eintrag of hole(vonTag, bisTag, id)) {
+      const bisher = jeTag.get(eintrag.tag);
+      if (!bisher) {
+        jeTag.set(eintrag.tag, { ...eintrag });
         continue;
       }
-      for (const k of SUMMEN) x[k] = (x[k] ?? 0) + (r[k] ?? 0);
+      for (const k of SUMMEN) bisher[k] = (bisher[k] ?? 0) + (eintrag[k] ?? 0);
       // Alle Geräte stehen am selben Haus, ein Mittel der Außentemperaturen genügt.
       for (const k of ["aussenTempTag", "aussenTempBetrieb", "aussenTempHeiz", "aussenTempWw"] as const) {
-        if (r[k] != null) {
-          const s = `${r.tag}|${k}`;
-          const c = n.get(s) ?? (x[k] == null ? 0 : 1);
-          x[k] = ((x[k] ?? 0) * c + r[k]!) / (c + 1);
-          n.set(s, c + 1);
+        if (eintrag[k] != null) {
+          const s = `${eintrag.tag}|${k}`;
+          const c = anzahlen.get(s) ?? (bisher[k] == null ? 0 : 1);
+          bisher[k] = ((bisher[k] ?? 0) * c + eintrag[k]!) / (c + 1);
+          anzahlen.set(s, c + 1);
         }
       }
     }
   }
 
-  return [...m.values()].sort((a, b) => a.tag.localeCompare(b.tag));
+  return [...jeTag.values()].sort((a, b) => a.tag.localeCompare(b.tag));
 }
 
 function eachDay(vonTag: string, bisTag: string): string[] {

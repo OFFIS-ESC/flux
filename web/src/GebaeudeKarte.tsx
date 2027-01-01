@@ -6,9 +6,9 @@
 
 import type { ReactNode } from "react";
 import { Karte, Werteliste } from "./ui/Bausteine";
-import { f, wt, type Werte } from "./WpSchema";
+import { mitNachkomma, watttext, type Werte } from "./WpSchema";
 
-const nt = (v: number | null | undefined, e: string, d = 1) => (v == null ? "–" : `${f(v, d)} ${e}`);
+const mitEinheit = (v: number | null | undefined, e: string, d = 1) => (v == null ? "–" : `${mitNachkomma(v, d)} ${e}`);
 
 const zeile = (k: string, v: string, hinweis?: string): [string, ReactNode] => [
   k,
@@ -19,8 +19,8 @@ const zeile = (k: string, v: string, hinweis?: string): [string, ReactNode] => [
 ];
 
 // Liste mit den Werten des Gebäudes gerade jetzt.
-export function GebaeudeKarte({ w }: { w: Werte | null }) {
-  const tau = w?.zeitkonstanteH ?? null;
+export function GebaeudeKarte({ werte }: { werte: Werte | null }) {
+  const tau = werte?.zeitkonstanteH ?? null;
   return (
     <Karte
       titel="Gebäude"
@@ -35,48 +35,48 @@ export function GebaeudeKarte({ w }: { w: Werte | null }) {
         zeilen={[
           zeile(
             "Raumtemperatur",
-            nt(w?.raum, "°C"),
-            w?.raumAnzahl
-              ? `${w.raumAnzahl} ${w.raumAus === "raeume" ? (w.raumAnzahl === 1 ? "Raum" : "Räume") : w.raumAnzahl === 1 ? "Sensor" : "Sensoren"}`
+            mitEinheit(werte?.raum, "°C"),
+            werte?.raumAnzahl
+              ? `${werte.raumAnzahl} ${werte.raumAus === "raeume" ? (werte.raumAnzahl === 1 ? "Raum" : "Räume") : werte.raumAnzahl === 1 ? "Sensor" : "Sensoren"}`
               : undefined,
           ),
           zeile(
             "Wärmeverlust jetzt",
-            wt(w?.verlustW),
-            w?.verlustW != null && w.innenErsatz != null
-              ? `ohne Raumfühler, mit ${f(w.innenErsatz, 0)} °C innen`
+            watttext(werte?.verlustW),
+            werte?.verlustW != null && werte.innenErsatz != null
+              ? `ohne Raumfühler, mit ${mitNachkomma(werte.innenErsatz, 0)} °C innen`
               : undefined,
           ),
-          w?.bedarfW != null &&
+          werte?.bedarfW != null &&
             zeile(
               "davon Heizung",
-              wt(w.bedarfW),
-              w.heizgrenze != null ? `Heizgrenze ${f(w.heizgrenze)} °C` : undefined,
+              watttext(werte.bedarfW),
+              werte.heizgrenze != null ? `Heizgrenze ${mitNachkomma(werte.heizgrenze)} °C` : undefined,
             ),
-          w?.uaWperK != null &&
+          werte?.uaWperK != null &&
             zeile(
               "Wärmeverlust je Grad",
-              `${f(w.uaWperK, 0)} W/K`,
-              w.uaAus === "berechnet"
+              `${mitNachkomma(werte.uaWperK, 0)} W/K`,
+              werte.uaAus === "berechnet"
                 ? "berechnet"
-                : w.uaBerechnet != null
-                  ? `gemessen, berechnet ${f(w.uaBerechnet, 0)}`
+                : werte.uaBerechnet != null
+                  ? `gemessen, berechnet ${mitNachkomma(werte.uaBerechnet, 0)}`
                   : "gemessen",
             ),
           zeile(
             "Sonne durch Fenster",
-            wt(w?.solarW),
-            w?.solarWm2 == null
+            watttext(werte?.solarW),
+            werte?.solarWm2 == null
               ? undefined
-              : w.solarFenster
-                ? `bei ${f(w.solarWm2, 0)} W/m²`
+              : werte.solarFenster
+                ? `bei ${mitNachkomma(werte.solarWm2, 0)} W/m²`
                 : "Fenster nicht eingetragen",
           ),
-          zeile("Im Gebäude gespeichert", nt(w?.speicherKwh, "kWh", 0)),
+          zeile("Im Gebäude gespeichert", mitEinheit(werte?.speicherKwh, "kWh", 0)),
           zeile(
             "Zeitkonstante",
-            nt(tau, "h", 0),
-            w?.tauQuelle === "gemessen" ? "gemessen" : w?.tauQuelle ? "aus der Bauweise" : undefined,
+            mitEinheit(tau, "h", 0),
+            werte?.tauQuelle === "gemessen" ? "gemessen" : werte?.tauQuelle ? "aus der Bauweise" : undefined,
           ),
         ]}
       />
@@ -85,15 +85,15 @@ export function GebaeudeKarte({ w }: { w: Werte | null }) {
 }
 
 // Wie die Werte entstehen, zum Aufklappen am Ende der Seite.
-export function GebaeudeErklaerung({ w }: { w: Werte | null }) {
-  const tau = w?.zeitkonstanteH ?? null;
+export function GebaeudeErklaerung({ werte }: { werte: Werte | null }) {
+  const tau = werte?.zeitkonstanteH ?? null;
   return (
     <details className="ui-karte ui-klapp">
       <summary>So werden die Gebäudewerte geschätzt</summary>
       <div className="ui-stapel">
         <p>
           <b>Wärmeverlust.</b> Verlust je Grad mal dem Unterschied zwischen Raum- und Außentemperatur.{" "}
-          {w?.uaAus === "berechnet"
+          {werte?.uaAus === "berechnet"
             ? "Der Verlust je Grad kommt aus der Gebäudehülle, weil noch gemessene Heizwärme fehlt."
             : "Der Verlust je Grad kommt aus der Heizwärme kalter Tage: So viel mehr Wärme braucht das Haus, wenn es draußen ein Grad kälter wird."}{" "}
           Die Seite <a href="#/heizlast">Heizlast</a> zeigt denselben Wert und vergleicht ihn mit der Rechnung aus
@@ -108,20 +108,20 @@ export function GebaeudeErklaerung({ w }: { w: Werte | null }) {
           <b>Zeitkonstante.</b> Sie beschreibt, wie schnell das Haus ohne Heizung auskühlt. Nach einer Zeitkonstante ist
           der Temperaturunterschied zur Außenluft auf 37 % gefallen, nach drei auf rund 5 %.{" "}
           {tau != null &&
-            `Bei ${f(tau, 0)} Stunden und 16 Grad Unterschied kühlt das Haus anfangs um etwa ${f(16 / tau, 1)} Grad je Stunde aus. `}
-          {w?.tauQuelle === "gemessen" ? (
+            `Bei ${mitNachkomma(tau, 0)} Stunden und 16 Grad Unterschied kühlt das Haus anfangs um etwa ${mitNachkomma(16 / tau, 1)} Grad je Stunde aus. `}
+          {werte?.tauQuelle === "gemessen" ? (
             <>
               Ermittelt wird sie aus nächtlichen Pausen der Wärmepumpe ohne Sonne
-              {w?.abkuehlSegmente != null &&
-                `, bisher ${w.abkuehlSegmente} Pausen mit zusammen ${f(w.abkuehlStunden, 0)} Stunden`}
-              {w?.abkuehlSpanne != null &&
-                `. Die Einzelwerte liegen zwischen ${f(w.abkuehlSpanne[0], 0)} und ${f(w.abkuehlSpanne[1], 0)} Stunden (R² ${f(w.abkuehlR2, 2)})`}
+              {werte?.abkuehlSegmente != null &&
+                `, bisher ${werte.abkuehlSegmente} Pausen mit zusammen ${mitNachkomma(werte.abkuehlStunden, 0)} Stunden`}
+              {werte?.abkuehlSpanne != null &&
+                `. Die Einzelwerte liegen zwischen ${mitNachkomma(werte.abkuehlSpanne[0], 0)} und ${mitNachkomma(werte.abkuehlSpanne[1], 0)} Stunden (R² ${mitNachkomma(werte.abkuehlR2, 2)})`}
               .
             </>
           ) : (
             <>
-              Bisher gibt es zu wenige auswertbare Pausen{w?.abkuehlHinweis ? ` (${w.abkuehlHinweis})` : ""}.{" "}
-              {w?.tauQuelle ? (
+              Bisher gibt es zu wenige auswertbare Pausen{werte?.abkuehlHinweis ? ` (${werte.abkuehlHinweis})` : ""}.{" "}
+              {werte?.tauQuelle ? (
                 "Deshalb rechnet FLUX mit der üblichen Speicherfähigkeit für Bauweise und beheizte Fläche deines Hauses."
               ) : (
                 <>
@@ -139,12 +139,12 @@ export function GebaeudeErklaerung({ w }: { w: Werte | null }) {
         </p>
         <p>
           <b>Sonne durch Fenster.</b>{" "}
-          {w?.solarFenster ? (
+          {werte?.solarFenster ? (
             <>
               Sonneneinstrahlung aus den Wetterdaten, umgerechnet auf die eingetragenen Fenster deines Hauses mit
               Richtung, g-Wert und Verschattung, für den aktuellen Sonnenstand.
-              {(w.solarOhneRichtung ?? 0) > 0 &&
-                ` ${w.solarOhneRichtung} weitere zählen nicht mit, weil die Himmelsrichtung fehlt.`}
+              {(werte.solarOhneRichtung ?? 0) > 0 &&
+                ` ${werte.solarOhneRichtung} weitere zählen nicht mit, weil die Himmelsrichtung fehlt.`}
             </>
           ) : (
             <>

@@ -55,15 +55,15 @@ export interface Schaltpunkt {
   aktiv: boolean;
 }
 
-const JN = { 0: "Aus", 1: "Ein" };
+const AUS_EIN = { 0: "Aus", 1: "Ein" };
 const FREI = { 0: "Gesperrt", 1: "Frei" };
 
 export const WERTNAMEN: Record<string, Record<number, string>> = {
-  SetHeatpump: JN,
-  SetHolidayMode: JN,
-  SetForceDHW: JN,
-  SetMainSchedule: JN,
-  SetForceHeater: JN,
+  SetHeatpump: AUS_EIN,
+  SetHolidayMode: AUS_EIN,
+  SetForceDHW: AUS_EIN,
+  SetMainSchedule: AUS_EIN,
+  SetForceHeater: AUS_EIN,
   SetOperationMode: {
     0: "Heizen",
     1: "Kühlen",
@@ -151,13 +151,13 @@ export function useSteuerung() {
   const laden = useCallback(() => {
     fetch("api/heishamon/control")
       .then((r) => r.json())
-      .then((j) => {
-        if (j.ok) {
+      .then((daten) => {
+        if (daten.ok) {
           setStand({
-            ...j,
-            commands: j.commands ?? [],
-            istWerte: j.istWerte ?? {},
-            erreichbar: j.erreichbar !== false,
+            ...daten,
+            commands: daten.commands ?? [],
+            istWerte: daten.istWerte ?? {},
+            erreichbar: daten.erreichbar !== false,
           });
 
           setFehler(false);

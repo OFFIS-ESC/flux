@@ -28,14 +28,14 @@ function writeTopic(appKey: string, serial: string): string {
 // Erzeugt die Payload für einen Steuerbefehl.
 function buildPayload(serial: string, mode: ZendureMode, powerW: number): string {
   const props: Record<string, number> = { smartMode: 0 };
-  const p = Math.max(0, Math.round(powerW));
+  const leistung = Math.max(0, Math.round(powerW));
   if (mode === "charge") {
     props.acMode = 1;
-    props.inputLimit = p;
+    props.inputLimit = leistung;
     props.outputLimit = 0;
   } else if (mode === "discharge") {
     props.acMode = 2;
-    props.outputLimit = p;
+    props.outputLimit = leistung;
     props.inputLimit = 0;
   } else {
     // idle: beide Limits auf 0

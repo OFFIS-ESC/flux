@@ -53,81 +53,84 @@ import { sende } from "./wpSteuerung";
 type Setzen = (p: Partial<Quelle>) => void;
 
 // Eine Eingabe laut Beschreibung im Modell.
-function Eingabefeld({ e, s, set }: { e: Eingabe; s: Quelle; set: Setzen }) {
-  const w = (s[e.f] ?? e.std) as any;
-  const f = { label: e.l, hinweis: e.h };
-  const o = (v: unknown) => set({ [e.f]: v });
-  if (e.art === "zahl") {
+function Eingabefeld({ eingabe, quelle, set }: { eingabe: Eingabe; quelle: Quelle; set: Setzen }) {
+  const wert = (quelle[eingabe.f] ?? eingabe.std) as any;
+  const feldangaben = { label: eingabe.l, hinweis: eingabe.h };
+  const setze = (v: unknown) => set({ [eingabe.f]: v });
+  if (eingabe.art === "zahl") {
     return (
       <ZahlFeld
-        {...f}
-        wert={w}
-        min={e.min}
-        max={e.max}
-        platzhalter={e.p}
+        {...feldangaben}
+        wert={wert}
+        min={eingabe.min}
+        max={eingabe.max}
+        platzhalter={eingabe.p}
         onChange={(v) => {
           if (v !== "") {
-            o(v);
-          } else if (e.std == null) {
-            o(undefined);
+            setze(v);
+          } else if (eingabe.std == null) {
+            setze(undefined);
           }
         }}
       />
     );
   }
 
-  if (e.art === "wahl") return <WahlFeld {...f} wert={w} optionen={e.o ?? []} onChange={o} />;
-  if (e.art === "haken") {
+  if (eingabe.art === "wahl")
+    return <WahlFeld {...feldangaben} wert={wert} optionen={eingabe.o ?? []} onChange={setze} />;
+  if (eingabe.art === "haken") {
     return (
       <div className="ui-feld breit">
-        <Haken an={w === true} label={e.l} onChange={o} />
+        <Haken an={wert === true} label={eingabe.l} onChange={setze} />
       </div>
     );
   }
 
-  if (e.art === "datum") return <DatumFeld {...f} wert={w} onChange={o} />;
-  if (e.art === "geheim") return <GeheimFeld {...f} wert={w ?? ""} platzhalter={e.p} onChange={o} />;
-  if (e.art === "lang") return <LangFeld {...f} wert={w ?? ""} platzhalter={e.p} onChange={o} />;
-  return <TextFeld {...f} wert={w ?? ""} platzhalter={e.p} onChange={o} />;
+  if (eingabe.art === "datum") return <DatumFeld {...feldangaben} wert={wert} onChange={setze} />;
+  if (eingabe.art === "geheim")
+    return <GeheimFeld {...feldangaben} wert={wert ?? ""} platzhalter={eingabe.p} onChange={setze} />;
+  if (eingabe.art === "lang")
+    return <LangFeld {...feldangaben} wert={wert ?? ""} platzhalter={eingabe.p} onChange={setze} />;
+  return <TextFeld {...feldangaben} wert={wert ?? ""} platzhalter={eingabe.p} onChange={setze} />;
 }
 
 // Broker für Geräte, die FLUX selbst kennt: eingebaut, Mosquitto von Home Assistant oder ein anderer.
-function GeraeteBroker({ s, set }: { s: Quelle; set: Setzen }) {
-  const b = useBroker();
-  const w = !s.geraeteMqttExtern ? "eigen" : s.geraeteMqttHost === HA_BROKER ? "ha" : "extern";
+function GeraeteBroker({ quelle, set }: { quelle: Quelle; set: Setzen }) {
+  const stand = useBroker();
+  const brokerwahl = !quelle.geraeteMqttExtern ? "eigen" : quelle.geraeteMqttHost === HA_BROKER ? "ha" : "extern";
   return (
     <>
       <Formular>
         <WahlFeld
           label="MQTT-Broker"
           breit
-          wert={w}
+          wert={brokerwahl}
           optionen={[
-            ["eigen", `eingebaut in FLUX, Port ${b.port}`],
-            ...(b.app || w === "ha" ? [["ha", "Mosquitto von Home Assistant"] as [string, string]] : []),
+            ["eigen", `eingebaut in FLUX, Port ${stand.port}`],
+            ...(stand.app || brokerwahl === "ha" ? [["ha", "Mosquitto von Home Assistant"] as [string, string]] : []),
             ["extern", "anderer Broker"],
           ]}
-          hinweis={w === "ha" ? "FLUX meldet sich dort selbst an" : undefined}
-          onChange={(v) =>
+          hinweis={brokerwahl === "ha" ? "FLUX meldet sich dort selbst an" : undefined}
+          onChange={(auswahlwert) =>
             set({
-              geraeteMqttExtern: v !== "eigen",
+              geraeteMqttExtern: auswahlwert !== "eigen",
               geraeteMqttHost:
-                v === "ha"
+                auswahlwert === "ha"
                   ? HA_BROKER
-                  : v === "extern" && w === "ha"
+                  : auswahlwert === "extern" && brokerwahl === "ha"
                     ? ""
-                    : s.geraeteMqttHost === HA_BROKER
+                    : quelle.geraeteMqttHost === HA_BROKER
                       ? undefined
-                      : s.geraeteMqttHost,
-              ...(v === "ha" ? { geraeteMqttPort: undefined } : {}),
+                      : quelle.geraeteMqttHost,
+              ...(auswahlwert === "ha" ? { geraeteMqttPort: undefined } : {}),
             })
           }
         />
-        {w === "extern" && (
+        {brokerwahl === "extern" && (
           <>
             <TextFeld
               label="Broker-Adresse"
-              wert={s.geraeteMqttHost ?? ""}
+              wert={quelle.geraeteMqttHost ?? ""}
               platzhalter="192.168.1.110"
               onChange={(geraeteMqttHost) => set({ geraeteMqttHost: geraeteMqttHost.trim() })}
             />
@@ -135,33 +138,33 @@ function GeraeteBroker({ s, set }: { s: Quelle; set: Setzen }) {
               label="Broker-Port"
               min={1}
               max={65535}
-              wert={s.geraeteMqttPort ?? 1883}
+              wert={quelle.geraeteMqttPort ?? 1883}
               onChange={(v) => {
                 if (v !== "") set({ geraeteMqttPort: v });
               }}
             />
             <TextFeld
               label="Benutzername"
-              wert={s.geraeteMqttUser ?? ""}
+              wert={quelle.geraeteMqttUser ?? ""}
               hinweis="leer, wenn der Broker keine Anmeldung verlangt"
               onChange={(v) => set({ geraeteMqttUser: v || undefined })}
             />
             <GeheimFeld
               label="Passwort"
-              wert={s.geraeteMqttPass ?? ""}
+              wert={quelle.geraeteMqttPass ?? ""}
               onChange={(v) => set({ geraeteMqttPass: v || undefined })}
             />
           </>
         )}
       </Formular>
-      {w === "eigen" && !b.an && (
+      {brokerwahl === "eigen" && !stand.an && (
         <Hinweisbox>
-          {b.app
+          {stand.app
             ? `${EIGENER_AUS} Einfacher ist „Mosquitto von Home Assistant“.`
             : "Der Broker von FLUX ist mit FLUX_MQTT_PORT ausgeschaltet. Wähle einen anderen."}
         </Hinweisbox>
       )}
-      {w === "ha" && (
+      {brokerwahl === "ha" && (
         <p className="ui-neben">
           Trage im Gerät die Adresse von Home Assistant, Port 1883 und einen Benutzer von Home Assistant ein.
         </p>
@@ -172,11 +175,11 @@ function GeraeteBroker({ s, set }: { s: Quelle; set: Setzen }) {
 
 const Titel = ({ children }: { children: string }) => <h4 className="ui-zwischentitel">{children}</h4>;
 
-function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
-  const b = useBroker();
-  const art = anbindung(s);
+function Waermepumpe({ quelle, set }: { quelle: Quelle; set: Setzen }) {
+  const stand = useBroker();
+  const art = anbindung(quelle);
   const mqtt = art === "heishamon-mqtt";
-  const intern = s.heishaMqttIntern ?? !s.mqttUrl?.trim();
+  const intern = quelle.heishaMqttIntern ?? !quelle.mqttUrl?.trim();
   return (
     <>
       {art !== "rest" && (
@@ -186,26 +189,26 @@ function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
               <div>
                 <Haken
                   an={intern}
-                  label={`Eingebauten MQTT-Broker von FLUX verwenden (Port ${b.port})`}
+                  label={`Eingebauten MQTT-Broker von FLUX verwenden (Port ${stand.port})`}
                   onChange={(heishaMqttIntern) => set({ heishaMqttIntern })}
                 />
-                {intern && !b.an && (
+                {intern && !stand.an && (
                   <Hinweisbox>
                     {EIGENER_AUS} Einfacher ist es, den Haken zu entfernen und Mosquitto zu wählen.
                   </Hinweisbox>
                 )}
               </div>
               <Formular>
-                {!intern && <MqttZugang s={s} set={(p) => set({ ...p })} />}
+                {!intern && <MqttZugang mqttFelder={quelle} set={(p) => set({ ...p })} />}
                 <TextFeld
                   label="Basis-Topic"
-                  wert={s.heishaMqttBase ?? ""}
+                  wert={quelle.heishaMqttBase ?? ""}
                   platzhalter="panasonic_heat_pump"
                   onChange={(v) => set({ heishaMqttBase: v.trim() })}
                 />
                 <TextFeld
                   label="Adresse von HeishaMon"
-                  wert={s.url ?? ""}
+                  wert={quelle.url ?? ""}
                   platzhalter="http://192.168.1.164"
                   hinweis="nur zum Steuern nötig"
                   onChange={(url) => set({ url })}
@@ -214,10 +217,10 @@ function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
             </>
           )}
           <Titel>Gelesene Messwerte</Titel>
-          <HeishaWerte s={s} set={set} />
+          <HeishaWerte quelle={quelle} set={set} />
           <Titel>Steuerung</Titel>
           <Haken
-            an={s.heishaControlEnabled === true}
+            an={quelle.heishaControlEnabled === true}
             label="FLUX darf die Wärmepumpe steuern"
             onChange={(heishaControlEnabled) => set({ heishaControlEnabled })}
           />
@@ -228,7 +231,7 @@ function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
           <Formular>
             <WahlFeld
               label="Baureihe"
-              wert={s.heishaSerie ?? "J"}
+              wert={quelle.heishaSerie ?? "J"}
               optionen={[
                 ["J", "J"],
                 ["K/L", "K oder L"],
@@ -239,7 +242,7 @@ function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
             />
             <WahlFeld
               label="Heizzonen"
-              wert={s.heishaZonen ?? 1}
+              wert={quelle.heishaZonen ?? 1}
               optionen={[
                 [1, "1 Zone"],
                 [2, "2 Zonen"],
@@ -248,7 +251,7 @@ function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
             />
           </Formular>
           <Haken
-            an={s.heishaExternerUebergang === true}
+            an={quelle.heishaExternerUebergang === true}
             label={
               <>
                 Übergang von Warmwasser zu Heizen macht eine Regel in HeishaMon
@@ -267,7 +270,7 @@ function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
           label="Leistung im Stillstand"
           einheit="W"
           min={0}
-          wert={s.wpStandbyW ?? 11}
+          wert={quelle.wpStandbyW ?? 11}
           onChange={(v) => {
             if (v !== "") set({ wpStandbyW: v });
           }}
@@ -275,18 +278,18 @@ function Waermepumpe({ s, set }: { s: Quelle; set: Setzen }) {
       </Formular>
       <details className="qu-mehr">
         <summary>Kennlinie der Heizkreispumpe</summary>
-        <Pumpenkennlinie s={s} set={set} />
+        <Pumpenkennlinie quelle={quelle} set={set} />
       </details>
     </>
   );
 }
 
 // Angaben zum Warmwasserspeicher. Daraus rechnet FLUX die gespeicherte Wärme.
-function Tank({ s, set }: { s: Quelle; set: Setzen }) {
-  const z = (f: string) => (s[f] ?? "") as number | "";
-  const o = (f: string) => (v: number | "") => set({ [f]: v === "" ? undefined : v });
-  const oben = z("fuehlerObenPct");
-  const unten = z("fuehlerUntenPct");
+function Tank({ quelle, set }: { quelle: Quelle; set: Setzen }) {
+  const zahlwert = (f: string) => (quelle[f] ?? "") as number | "";
+  const setzeZahl = (f: string) => (v: number | "") => set({ [f]: v === "" ? undefined : v });
+  const oben = zahlwert("fuehlerObenPct");
+  const unten = zahlwert("fuehlerUntenPct");
   return (
     <>
       <Titel>Speicher</Titel>
@@ -296,19 +299,19 @@ function Tank({ s, set }: { s: Quelle; set: Setzen }) {
           einheit="Liter"
           min={1}
           max={10000}
-          wert={z("speicherLiter")}
+          wert={zahlwert("speicherLiter")}
           hinweis="steht auf dem Typenschild"
-          onChange={o("speicherLiter")}
+          onChange={setzeZahl("speicherLiter")}
         />
         <ZahlFeld
           label="Wärme zählt ab"
           einheit="°C"
           min={0}
           max={60}
-          wert={(s.speicherBezugC ?? 20) as number}
-          onChange={o("speicherBezugC")}
+          wert={(quelle.speicherBezugC ?? 20) as number}
+          onChange={setzeZahl("speicherBezugC")}
         />
-        {(s.fields?.length ?? 0) > 1 && (
+        {(quelle.fields?.length ?? 0) > 1 && (
           <>
             <ZahlFeld
               label="Höhe des oberen Fühlers"
@@ -317,7 +320,7 @@ function Tank({ s, set }: { s: Quelle; set: Setzen }) {
               max={100}
               wert={oben}
               hinweis="0 ist der Boden, 100 der Deckel. Leer: beide Fühler zählen gleich"
-              onChange={o("fuehlerObenPct")}
+              onChange={setzeZahl("fuehlerObenPct")}
             />
             <ZahlFeld
               label="Höhe des unteren Fühlers"
@@ -325,7 +328,7 @@ function Tank({ s, set }: { s: Quelle; set: Setzen }) {
               min={0}
               max={100}
               wert={unten}
-              onChange={o("fuehlerUntenPct")}
+              onChange={setzeZahl("fuehlerUntenPct")}
             />
           </>
         )}
@@ -342,12 +345,12 @@ function Tank({ s, set }: { s: Quelle; set: Setzen }) {
 }
 
 // Erzeugt dieses Gerät Warmwasser?
-function Warmwasser({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }) {
-  const zaehler = alle.filter((q) => q.role === "brennstoff" && q.bsErzeuger === s.id);
-  const art = wwArt(s);
-  const a = WW_ARTEN.find(([v]) => v === art);
-  const ueberModus = art === "wp" && (!s.wwArt || anbindung(s).startsWith("heishamon"));
-  const nurWaerme = s.role !== "consumer";
+function Warmwasser({ quelle, set, alle }: { quelle: Quelle; set: Setzen; alle: Quelle[] }) {
+  const zaehler = alle.filter((q) => q.role === "brennstoff" && q.bsErzeuger === quelle.id);
+  const art = wwArt(quelle);
+  const warmwasserart = WW_ARTEN.find(([v]) => v === art);
+  const ueberModus = art === "wp" && (!quelle.wwArt || anbindung(quelle).startsWith("heishamon"));
+  const nurWaerme = quelle.role !== "consumer";
   return (
     <details className="qu-mehr" open={art !== "nein" || undefined}>
       <summary>Warmwasser</summary>
@@ -358,21 +361,21 @@ function Warmwasser({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
           optionen={[["nein", "nein"], ...WW_ARTEN.map(([v, l]) => [v, l] as [string, string])]}
           onChange={(v) => set({ wwArt: v, wwAbW: undefined })}
         />
-        {a && !ueberModus && !nurWaerme && (
+        {warmwasserart && !ueberModus && !nurWaerme && (
           <ZahlFeld
             label="Läuft ab"
             einheit="W"
             min={1}
-            wert={(s.wwAbW ?? "") as number | ""}
-            platzhalter={String(a[2])}
+            wert={(quelle.wwAbW ?? "") as number | ""}
+            platzhalter={String(warmwasserart[2])}
             hinweis="im Mittel einer Viertelstunde, über dem Verbrauch im Stillstand"
             onChange={(v) => set({ wwAbW: v === "" ? undefined : v })}
           />
         )}
       </Formular>
-      {a && ["gas", "oel", "fernwaerme", "sonstig"].includes(art) && (
+      {warmwasserart && ["gas", "oel", "fernwaerme", "sonstig"].includes(art) && (
         <Haken
-          an={s.wwAuchHeizung === true}
+          an={quelle.wwAuchHeizung === true}
           label="Heizt auch das Haus"
           onChange={(wwAuchHeizung) => set({ wwAuchHeizung })}
         />
@@ -392,7 +395,7 @@ function Warmwasser({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
       {ueberModus && (
         <p className="ui-neben">Wann die Wärmepumpe Warmwasser macht, erkennt FLUX an ihrer Betriebsart.</p>
       )}
-      {a && !ueberModus && (
+      {warmwasserart && !ueberModus && (
         <p className="ui-neben">
           Misst ein Zähler die gelieferte Wärme, lege dafür unter „Messwerte“ ein Feld „Wärmezähler“ in kWh an.
         </p>
@@ -402,35 +405,36 @@ function Warmwasser({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
 }
 
 // Brennstoffzähler: Art, Messung und alles, was für Wärme, Kosten und CO₂ nötig ist.
-function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }) {
-  const a = bsArt(s);
-  const mess = (s.bsMessung as string) ?? "zaehler";
-  const z = (f: string) => (s[f] ?? "") as number | "";
-  const o = (f: string) => (v: number | "") => set({ [f]: v === "" ? undefined : v });
+function Brennstoff({ quelle, set, alle }: { quelle: Quelle; set: Setzen; alle: Quelle[] }) {
+  const brennstoffart = bsArt(quelle);
+  const mess = (quelle.bsMessung as string) ?? "zaehler";
+  const zahlwert = (f: string) => (quelle[f] ?? "") as number | "";
+  const setzeZahl = (f: string) => (v: number | "") => set({ [f]: v === "" ? undefined : v });
   const kessel = alle.filter(
     (q) =>
       (q.role === "consumer" && !q.subordinateOf && ["gas", "oel", "fernwaerme", "sonstig"].includes(wwArt(q))) ||
-      q.id === s.bsErzeuger,
+      q.id === quelle.bsErzeuger,
   );
 
-  const k = alle.find((q) => q.id === s.bsErzeuger);
-  const l = s.fields ?? [];
-  const hi = l.findIndex((f) => f.zweck === "haupt");
-  const feld = l[hi] as SourceField | undefined;
-  const e = bsEinheit(s);
-  const ausHa = istSystem(s.connection);
+  const verbundenerKessel = alle.find((q) => q.id === quelle.bsErzeuger);
+  const felder = quelle.fields ?? [];
+  const hauptIndex = felder.findIndex((f) => f.zweck === "haupt");
+  const feld = felder[hauptIndex] as SourceField | undefined;
+  const messeinheit = bsEinheit(quelle);
+  const ausHa = istSystem(quelle.connection);
   const haupt = (p: Partial<SourceField>): SourceField[] =>
-    hi < 0 ? l : l.map((f, i) => (i === hi ? { ...f, ...p } : f));
+    hauptIndex < 0 ? felder : felder.map((f, i) => (i === hauptIndex ? { ...f, ...p } : f));
   const einheit = (v: string) => haupt({ unit: bsArt({ bsArt: v }).e });
-  const mitMin = mess === "leistung" ? feld?.unit !== "W" : ["gas", "fluessiggas"].includes(a.v) && mess !== "laufzeit";
-  const jaNein = l.flatMap((f, i) => (f.valueType === "bool" && f.jsonPath && i !== hi ? [{ f, i }] : []));
+  const mitMin =
+    mess === "leistung" ? feld?.unit !== "W" : ["gas", "fluessiggas"].includes(brennstoffart.v) && mess !== "laufzeit";
+  const jaNein = felder.flatMap((f, i) => (f.valueType === "bool" && f.jsonPath && i !== hauptIndex ? [{ f, i }] : []));
   return (
     <>
       <Titel>Brennstoff</Titel>
       <Formular>
         <WahlFeld
           label="Art"
-          wert={a.v}
+          wert={brennstoffart.v}
           optionen={BS_ARTEN.map((x) => [x.v, x.l] as [string, string])}
           onChange={(v) =>
             set({
@@ -448,41 +452,44 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
           label="Verbrauch kommt von"
           wert={mess}
           optionen={[
-            ["zaehler", `Zähler in ${e}`],
-            ...(a.vertrag ? [] : [["fuellstand", `Füllstand in ${a.e}`] as [string, string]]),
-            ["hand", a.vertrag ? "Ablesen von Hand" : "Füllstand von Hand ablesen"],
+            ["zaehler", `Zähler in ${messeinheit}`],
+            ...(brennstoffart.vertrag ? [] : [["fuellstand", `Füllstand in ${brennstoffart.e}`] as [string, string]]),
+            ["hand", brennstoffart.vertrag ? "Ablesen von Hand" : "Füllstand von Hand ablesen"],
             ["laufzeit", "Laufzeit des Kessels"],
-            ...(a.v === "fernwaerme" ? [] : [["leistung", "Leistung des Brenners"] as [string, string]]),
+            ...(brennstoffart.v === "fernwaerme" ? [] : [["leistung", "Leistung des Brenners"] as [string, string]]),
           ]}
-          onChange={(v) => {
-            const neu = v === "leistung" ? { label: "Brenner", unit: "%" } : { label: "Zählerstand", unit: e };
+          onChange={(auswahlwert) => {
+            const neu =
+              auswahlwert === "leistung"
+                ? { label: "Brenner", unit: "%" }
+                : { label: "Zählerstand", unit: messeinheit };
             set({
-              bsMessung: v,
-              ...(!["zaehler", "fuellstand", "leistung"].includes(v)
+              bsMessung: auswahlwert,
+              ...(!["zaehler", "fuellstand", "leistung"].includes(auswahlwert)
                 ? {}
-                : hi < 0
-                  ? { fields: [{ metric: "info" as const, jsonPath: "", ...neu, zweck: "haupt" as const }, ...l] }
-                  : (v === "leistung") !== (mess === "leistung")
+                : hauptIndex < 0
+                  ? { fields: [{ metric: "info" as const, jsonPath: "", ...neu, zweck: "haupt" as const }, ...felder] }
+                  : (auswahlwert === "leistung") !== (mess === "leistung")
                     ? { fields: haupt({ ...neu, jsonPath: "", valueType: "number" }) }
                     : {}),
             });
           }}
         />
-        {a.v === "gas" && mess === "zaehler" && (
+        {brennstoffart.v === "gas" && mess === "zaehler" && (
           <WahlFeld
             label="Der Zähler zählt in"
-            wert={e}
+            wert={messeinheit}
             optionen={[
               ["m³", "m³"],
               ["kWh", "kWh"],
             ]}
-            hinweis={e === "kWh" ? "üblich bei Zählern in der Heizung" : undefined}
+            hinweis={messeinheit === "kWh" ? "üblich bei Zählern in der Heizung" : undefined}
             onChange={(v) => set({ bsEinheit: v === "kWh" ? "kwh" : undefined, fields: haupt({ unit: v }) })}
           />
         )}
         <WahlFeld
           label="Kessel"
-          wert={(s.bsErzeuger as string) ?? ""}
+          wert={(quelle.bsErzeuger as string) ?? ""}
           optionen={[["", "keiner"], ...kessel.map((q) => [q.id, q.label] as [string, string])]}
           hinweis={
             kessel.length
@@ -496,24 +503,24 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
             label={mess === "laufzeit" ? "Leistung des Brenners" : "Größte Leistung des Brenners"}
             einheit="kW"
             min={0.1}
-            wert={z("bsLeistungKw")}
+            wert={zahlwert("bsLeistungKw")}
             hinweis={
               mess === "laufzeit"
                 ? "Brennstoffleistung im üblichen Betrieb"
                 : "gilt bei 100 %, steht auf dem Typenschild als Wärmebelastung"
             }
-            onChange={o("bsLeistungKw")}
+            onChange={setzeZahl("bsLeistungKw")}
           />
         )}
-        {["gas", "fluessiggas"].includes(a.v) && !["laufzeit", "leistung"].includes(mess) && (
+        {["gas", "fluessiggas"].includes(brennstoffart.v) && !["laufzeit", "leistung"].includes(mess) && (
           <ZahlFeld
             label="Größte Leistung des Brenners"
             einheit="kW"
             min={0.1}
-            wert={z("bsLeistungKw")}
+            wert={zahlwert("bsLeistungKw")}
             platzhalter="20"
             hinweis="für die Flamme in der Liveansicht"
-            onChange={o("bsLeistungKw")}
+            onChange={setzeZahl("bsLeistungKw")}
           />
         )}
         {mitMin && (
@@ -521,42 +528,42 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
             label="Kleinste Leistung des Brenners"
             einheit="kW"
             min={0.1}
-            wert={z("bsMinKw")}
+            wert={zahlwert("bsMinKw")}
             hinweis={
               mess === "leistung"
                 ? "steht im Datenblatt. Weniger rechnet FLUX nie, solange der Brenner läuft"
                 : "steht im Datenblatt, für die Flamme in der Liveansicht"
             }
-            onChange={o("bsMinKw")}
+            onChange={setzeZahl("bsMinKw")}
           />
         )}
-        {a.kwh != null && (
+        {brennstoffart.kwh != null && (
           <ZahlFeld
-            label={`Energie je ${a.e === "l" ? "Liter" : "Kilogramm"}`}
+            label={`Energie je ${brennstoffart.e === "l" ? "Liter" : "Kilogramm"}`}
             einheit="kWh"
             min={0.1}
-            wert={z("bsKwhJe")}
-            platzhalter={String(a.kwh).replace(".", ",")}
+            wert={zahlwert("bsKwhJe")}
+            platzhalter={String(brennstoffart.kwh).replace(".", ",")}
             hinweis={
-              a.v === "scheitholz"
+              brennstoffart.v === "scheitholz"
                 ? "trockenes Holz. Rechne Raummeter in Kilogramm um, das Gewicht hängt stark von Holzart und Trocknung ab"
-                : a.v === "hackschnitzel"
+                : brennstoffart.v === "hackschnitzel"
                   ? "bei etwa 30 % Wasser, trockener ist es mehr"
                   : undefined
             }
-            onChange={o("bsKwhJe")}
+            onChange={setzeZahl("bsKwhJe")}
           />
         )}
-        {a.v !== "fernwaerme" && (
+        {brennstoffart.v !== "fernwaerme" && (
           <ZahlFeld
             label="Nutzungsgrad"
             einheit="%"
             min={1}
             max={110}
-            wert={z("bsNutzungsgrad")}
-            platzhalter={String(a.grad)}
+            wert={zahlwert("bsNutzungsgrad")}
+            platzhalter={String(brennstoffart.grad)}
             hinweis="Anteil, der als Wärme ankommt. Mit einem Wärmezähler am Kessel nicht nötig"
-            onChange={o("bsNutzungsgrad")}
+            onChange={setzeZahl("bsNutzungsgrad")}
           />
         )}
         {jaNein.length > 0 && (
@@ -572,11 +579,11 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
               set({
                 fields:
                   v === ""
-                    ? l.map((f) => {
+                    ? felder.map((f) => {
                         const { zweck, ...rest } = f;
                         return zweck === "wwBetrieb" ? rest : f;
                       })
-                    : setzeZweck(l, Number(v), "wwBetrieb"),
+                    : setzeZweck(felder, Number(v), "wwBetrieb"),
               })
             }
           />
@@ -586,56 +593,56 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
           einheit="%"
           min={0}
           max={100}
-          wert={z("bsWwAnteil")}
+          wert={zahlwert("bsWwAnteil")}
           hinweis="leer: FLUX ermittelt ihn, soweit möglich"
-          onChange={o("bsWwAnteil")}
+          onChange={setzeZahl("bsWwAnteil")}
         />
         <ZahlFeld
           label="CO₂"
           einheit="g/kWh"
           min={0}
-          wert={z("bsCo2")}
-          platzhalter={String(a.co2)}
-          hinweis={a.v === "fernwaerme" ? "besser der Wert deines Versorgers" : undefined}
-          onChange={o("bsCo2")}
+          wert={zahlwert("bsCo2")}
+          platzhalter={String(brennstoffart.co2)}
+          hinweis={brennstoffart.v === "fernwaerme" ? "besser der Wert deines Versorgers" : undefined}
+          onChange={setzeZahl("bsCo2")}
         />
         <ZahlFeld
           label="Wartung und Schornsteinfeger"
           einheit="€ im Jahr"
           min={0}
-          wert={z("bsWartungJahr")}
-          onChange={o("bsWartungJahr")}
+          wert={zahlwert("bsWartungJahr")}
+          onChange={setzeZahl("bsWartungJahr")}
         />
       </Formular>
-      {(l.some((f) => f.zweck === "modulation") || (mess === "leistung" && feld?.unit === "%")) && (
+      {(felder.some((f) => f.zweck === "modulation") || (mess === "leistung" && feld?.unit === "%")) && (
         <>
           <div>
             <Haken
-              an={s.bsNullIstMin === true}
+              an={quelle.bsNullIstMin === true}
               onChange={(v) => set({ bsNullIstMin: v || undefined })}
               label="0 % Modulation heißt kleinste Stufe, nicht aus"
             />
           </div>
-          {s.bsNullIstMin === true && !l.some((f) => f.zweck === "brenner") && (
+          {quelle.bsNullIstMin === true && !felder.some((f) => f.zweck === "brenner") && (
             <Hinweisbox>
               Ordne noch einen Wert „Brenner an oder aus“ zu. Sonst erkennt FLUX nicht, ob der Brenner bei 0 % läuft.
             </Hinweisbox>
           )}
         </>
       )}
-      {["gas", "fluessiggas"].includes(a.v) && (
+      {["gas", "fluessiggas"].includes(brennstoffart.v) && (
         <div>
           <Haken
-            an={s.bsBrennwert !== false}
+            an={quelle.bsBrennwert !== false}
             onChange={(v) => set({ bsBrennwert: v ? undefined : false })}
             label="Brennwertgerät, das Abgas kondensiert (für die Liveansicht)"
           />
         </div>
       )}
-      {mitMin && Number(s.bsMinKw) > 0 && Number(s.bsMinKw) >= (Number(s.bsLeistungKw) || 20) && (
+      {mitMin && Number(quelle.bsMinKw) > 0 && Number(quelle.bsMinKw) >= (Number(quelle.bsLeistungKw) || 20) && (
         <Hinweisbox>Die kleinste Leistung muss unter der größten liegen.</Hinweisbox>
       )}
-      {mess === "laufzeit" && !k && (
+      {mess === "laufzeit" && !verbundenerKessel && (
         <Hinweisbox>
           Wähle den Kessel. FLUX rechnet mit den Zeiten, in denen er Strom für Brenner und Pumpe braucht.
         </Hinweisbox>
@@ -647,9 +654,10 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
       )}
       {["zaehler", "fuellstand"].includes(mess) && feld && (
         <p className="ui-neben">
-          Der Messwert mit der Bedeutung „Verbrauch“ muss in {e} ankommen. Liefert das Gerät etwas anderes, etwa
-          Impulse, Prozent oder MWh, rechnet der Faktor des Feldes um. Welche Werte Vorlauf, Rücklauf oder Warmwasser
-          sind, wählst du {ausHa ? "oben" : "beim Feld unter „Bedeutung“"}. Daraus zeichnet FLUX die Liveansicht.
+          Der Messwert mit der Bedeutung „Verbrauch“ muss in {messeinheit} ankommen. Liefert das Gerät etwas anderes,
+          etwa Impulse, Prozent oder MWh, rechnet der Faktor des Feldes um. Welche Werte Vorlauf, Rücklauf oder
+          Warmwasser sind, wählst du {ausHa ? "oben" : "beim Feld unter „Bedeutung“"}. Daraus zeichnet FLUX die
+          Liveansicht.
         </p>
       )}
       {mess === "leistung" && (
@@ -659,7 +667,7 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
             an und aus. FLUX schätzt daraus den Verbrauch. Ordne auch Vorlauf und Rücklauf zu, dann zeichnet FLUX die
             Liveansicht.
           </p>
-          {feld?.unit !== "W" && !(Number(s.bsLeistungKw) > 0) && (
+          {feld?.unit !== "W" && !(Number(quelle.bsLeistungKw) > 0) && (
             <Hinweisbox>Ohne die Leistung des Brenners kann FLUX keinen Verbrauch berechnen.</Hinweisbox>
           )}
         </>
@@ -669,32 +677,33 @@ function Brennstoff({ s, set, alle }: { s: Quelle; set: Setzen; alle: Quelle[] }
 }
 
 // Feste Plätze für Werte aus einem anderen System. Jeder Platz legt die Bedeutung seines Werts fest.
-function HaPlaetze({ s, set, plaetze }: { s: Quelle; set: Setzen; plaetze: Platz[] }) {
-  const art = s.connection as SystemArt;
+function HaPlaetze({ quelle, set, plaetze }: { quelle: Quelle; set: Setzen; plaetze: Platz[] }) {
+  const art = quelle.connection as SystemArt;
   return (
     <>
       <Titel>{`Werte aus ${SYSTEMNAME[art]}`}</Titel>
       <p className="ui-neben">Fülle aus, was dein Gerät liefert. Tippe einen Namen ein und wähle aus der Liste.</p>
       <Formular>
-        {plaetze.map((p) => (
+        {plaetze.map((platz) => (
           <EntitaetFeld
-            key={p.l}
+            key={platz.l}
             system={art}
             breit
-            label={p.l}
-            hinweis={p.tipp}
-            wert={s.fields?.[platzIndex(s.fields, p)]?.jsonPath ?? ""}
-            onChange={(id, e) => set({ fields: setzePlatz(s.fields ?? [], p, id, e) })}
-            passt={(e) => {
-              if (p.z === "standort") return e.domaene === "device_tracker";
-              if (p.unit) {
+            label={platz.l}
+            hinweis={platz.tipp}
+            wert={quelle.fields?.[platzIndex(quelle.fields, platz)]?.jsonPath ?? ""}
+            onChange={(id, e) => set({ fields: setzePlatz(quelle.fields ?? [], platz, id, e) })}
+            passt={(entitaet) => {
+              if (platz.z === "standort") return entitaet.domaene === "device_tracker";
+              if (platz.unit) {
                 return (
-                  [p.unit, ...(p.auch ?? [])].includes(e.einheit) || (p.unit === "Hz" && e.domaene === "binary_sensor")
+                  [platz.unit, ...(platz.auch ?? [])].includes(entitaet.einheit) ||
+                  (platz.unit === "Hz" && entitaet.domaene === "binary_sensor")
                 );
               }
 
-              if (p.typ === "bool") return /^(on|off)$/.test(e.wert);
-              return !e.einheit && e.domaene !== "device_tracker";
+              if (platz.typ === "bool") return /^(on|off)$/.test(entitaet.wert);
+              return !entitaet.einheit && entitaet.domaene !== "device_tracker";
             }}
           />
         ))}
@@ -705,10 +714,10 @@ function HaPlaetze({ s, set, plaetze }: { s: Quelle; set: Setzen; plaetze: Platz
 
 const ANDERE = SYSTEME.map((x) => [x, SYSTEMNAME[x]] as [string, string]);
 
-function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
-  const wp = s.deviceType === "heatpump";
-  const art = anbindung(s);
-  const ac = s.role === "acBattery";
+function Anbindung({ quelle, set }: { quelle: Quelle; set: Setzen }) {
+  const wp = quelle.deviceType === "heatpump";
+  const art = anbindung(quelle);
+  const acSpeicher = quelle.role === "acBattery";
   const optionen: Array<[string, string]> = wp
     ? [
         ["rest", "HTTP, eigene Felder"],
@@ -739,7 +748,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
           {art === "modbus" && (
             <WahlFeld
               label="Gerät"
-              wert={s.modbusModel ?? "venus-v3"}
+              wert={quelle.modbusModel ?? "venus-v3"}
               optionen={[
                 ["venus-v3", "Marstek Venus A, D, E (Gen 3)"],
                 ["venus-e-v12", "Marstek Venus E (Gen 1, 2)"],
@@ -748,13 +757,13 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
               onChange={(modbusModel) => set({ modbusModel })}
             />
           )}
-          <TextFeld label="Adresse" wert={s.url} platzhalter="192.168.1.150" onChange={(url) => set({ url })} />
+          <TextFeld label="Adresse" wert={quelle.url} platzhalter="192.168.1.150" onChange={(url) => set({ url })} />
           {art === "udp" ? (
             <ZahlFeld
               label="UDP-Port"
               min={1}
               max={65535}
-              wert={s.acUdpPort ?? 30000}
+              wert={quelle.acUdpPort ?? 30000}
               onChange={(v) => {
                 if (v !== "") set({ acUdpPort: v });
               }}
@@ -765,7 +774,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
                 label="Modbus-Port"
                 min={1}
                 max={65535}
-                wert={s.modbusPort ?? 502}
+                wert={quelle.modbusPort ?? 502}
                 onChange={(v) => {
                   if (v !== "") set({ modbusPort: v });
                 }}
@@ -774,7 +783,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
                 label="Geräte-ID"
                 min={0}
                 max={255}
-                wert={s.modbusUnitId ?? 1}
+                wert={quelle.modbusUnitId ?? 1}
                 onChange={(v) => {
                   if (v !== "") set({ modbusUnitId: v });
                 }}
@@ -788,21 +797,25 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
           <TextFeld
             label="Adresse (URL)"
             breit
-            wert={s.url}
+            wert={quelle.url}
             platzhalter={art === "heishamon" ? "http://192.168.1.164/json" : "http://192.168.1.150/status"}
             onChange={(url) => set({ url })}
           />
           <WahlFeld
             label="Anmeldung"
-            wert={s.authType ?? "none"}
+            wert={quelle.authType ?? "none"}
             optionen={[
               ["none", "keine"],
               ["bearer", "Bearer-Token"],
             ]}
             onChange={(authType) => set({ authType })}
           />
-          {s.authType === "bearer" && (
-            <GeheimFeld label="Token" wert={s.bearerToken ?? ""} onChange={(bearerToken) => set({ bearerToken })} />
+          {quelle.authType === "bearer" && (
+            <GeheimFeld
+              label="Token"
+              wert={quelle.bearerToken ?? ""}
+              onChange={(bearerToken) => set({ bearerToken })}
+            />
           )}
         </>
       )}
@@ -810,7 +823,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
         <p className="ui-neben" style={{ gridColumn: "1 / -1", margin: 0 }}>
           FLUX liest die unten gewählten Werte. Die Verbindung steht oben unter „Andere Systeme“,{" "}
           <SystemLink art={art} />.
-          {s.role === "grid" &&
+          {quelle.role === "grid" &&
             " Für die Regelung von Speichern muss der Zähler mindestens alle 30 Sekunden einen neuen Wert melden. Sicherer ist es, ihn direkt an FLUX anzubinden."}
         </p>
       )}
@@ -818,16 +831,16 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
         <>
           <TextFeld
             label="Topic"
-            wert={s.mqttTopic ?? ""}
+            wert={quelle.mqttTopic ?? ""}
             platzhalter="tele/geraet/SENSOR"
             hinweis="Enthält die Nachricht nur eine Zahl, lautet der Pfad „value“."
             onChange={(mqttTopic) => set({ mqttTopic })}
           />
-          <MqttZugang s={s} set={(p) => set({ ...p })} />
-          {ac && (
+          <MqttZugang mqttFelder={quelle} set={(p) => set({ ...p })} />
+          {acSpeicher && (
             <WahlFeld
               label="Steuerung"
-              wert={s.acModel === "zendure" ? "zendure" : ""}
+              wert={quelle.acModel === "zendure" ? "zendure" : ""}
               optionen={[
                 ["", "keine, nur Anzeige"],
                 ["zendure", "Zendure SolarFlow"],
@@ -835,23 +848,23 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
               onChange={(acModel) => set({ acModel })}
             />
           )}
-          {ac && s.acModel === "zendure" && (
+          {acSpeicher && quelle.acModel === "zendure" && (
             <>
               <GeheimFeld
                 label="App-Key von Zendure"
-                wert={s.zendureAppKey ?? ""}
+                wert={quelle.zendureAppKey ?? ""}
                 onChange={(zendureAppKey) => set({ zendureAppKey })}
               />
               <TextFeld
                 label="Seriennummer"
-                wert={s.zendureSerial ?? ""}
+                wert={quelle.zendureSerial ?? ""}
                 onChange={(zendureSerial) => set({ zendureSerial })}
               />
               <ZahlFeld
                 label="Höchste Ladeleistung"
                 einheit="W"
                 min={0}
-                wert={s.zendureMaxChargeW ?? 800}
+                wert={quelle.zendureMaxChargeW ?? 800}
                 onChange={(v) => {
                   if (v !== "") set({ zendureMaxChargeW: v });
                 }}
@@ -860,7 +873,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
                 label="Höchste Entladeleistung"
                 einheit="W"
                 min={0}
-                wert={s.zendureMaxDischargeW ?? 800}
+                wert={quelle.zendureMaxDischargeW ?? 800}
                 hinweis="Der Speicher muss mit demselben Broker verbunden sein."
                 onChange={(v) => {
                   if (v !== "") set({ zendureMaxDischargeW: v });
@@ -875,7 +888,7 @@ function Anbindung({ s, set }: { s: Quelle; set: Setzen }) {
 }
 
 export function QuellenDetail({
-  s,
+  quelle,
   set,
   alle,
   raeume,
@@ -885,7 +898,7 @@ export function QuellenDetail({
   fehler,
 }: {
   fehler?: Erklaerung;
-  s: Quelle;
+  quelle: Quelle;
   set: Setzen;
   alle: Quelle[];
   raeume: string[];
@@ -894,20 +907,20 @@ export function QuellenDetail({
   onWeg: () => void;
 }) {
   const [test, setTest] = useState<Testergebnis>();
-  const r = rolle(s.role);
-  const wp = s.deviceType === "heatpump";
-  const frei = freieAnbindung(s);
-  const felder = freieFelder(s);
-  const dienst = ["entsoe", "fuel", "pleosVehicle", "smgw"].includes(s.role);
-  const plaetze = platzArt(s);
+  const rollenangaben = rolle(quelle.role);
+  const wp = quelle.deviceType === "heatpump";
+  const frei = freieAnbindung(quelle);
+  const felder = freieFelder(quelle);
+  const dienst = ["entsoe", "fuel", "pleosVehicle", "smgw"].includes(quelle.role);
+  const plaetze = platzArt(quelle);
   const pruefen = async () => {
     setTest({ ok: false, laeuft: true });
-    setTest((await sende("api/sources/test", { source: s })) as Testergebnis);
+    setTest((await sende("api/sources/test", { source: quelle })) as Testergebnis);
   };
 
   const quellen = (f: (q: Quelle) => boolean, leer: string, akt?: string): Array<[string, string]> => {
     const l = alle
-      .filter((q) => q.id !== s.id && (q.id === akt || f(q)))
+      .filter((q) => q.id !== quelle.id && (q.id === akt || f(q)))
       .map((q) => [q.id, q.label] as [string, string]);
     return [
       ["", leer],
@@ -916,19 +929,19 @@ export function QuellenDetail({
     ];
   };
 
-  const links = s.extraLinks ?? [];
-  const korr = s.powerCorrections ?? [];
+  const links = quelle.extraLinks ?? [];
+  const korr = quelle.powerCorrections ?? [];
   return (
     <>
-      {!test && fehler && <Fehlerhinweis f={fehler} />}
+      {!test && fehler && <Fehlerhinweis erklaerung={fehler} />}
       <Formular>
-        <TextFeld label="Bezeichnung" breit wert={s.label} onChange={(label) => set({ label })} />
+        <TextFeld label="Bezeichnung" breit wert={quelle.label} onChange={(label) => set({ label })} />
         <Feld label="Rolle">
           <select
             className="ui-eingabe"
-            value={s.role}
+            value={quelle.role}
             onChange={(e) => {
-              set(rolleWechseln(s, e.target.value));
+              set(rolleWechseln(quelle, e.target.value));
               setTest(undefined);
             }}
           >
@@ -941,13 +954,13 @@ export function QuellenDetail({
                 ))}
               </optgroup>
             ))}
-            {!ROLLEN.some((x) => x.v === s.role) && <option value={s.role}>{s.role}</option>}
+            {!ROLLEN.some((x) => x.v === quelle.role) && <option value={quelle.role}>{quelle.role}</option>}
           </select>
         </Feld>
-        {s.role === "consumer" && (
+        {quelle.role === "consumer" && (
           <WahlFeld
             label="Gerätetyp"
-            wert={s.deviceType ?? "generic"}
+            wert={quelle.deviceType ?? "generic"}
             optionen={[
               ["generic", "allgemein"],
               ["car", "Elektroauto"],
@@ -958,12 +971,12 @@ export function QuellenDetail({
             onChange={(deviceType) => set({ deviceType })}
           />
         )}
-        {r.raum && <RaumFeld wert={s.room} raeume={raeume} onChange={(room) => set({ room })} />}
-        {s.role === "pv" && (
+        {rollenangaben.raum && <RaumFeld wert={quelle.room} raeume={raeume} onChange={(room) => set({ room })} />}
+        {quelle.role === "pv" && (
           <>
             <WahlFeld
               label="Speist ein"
-              wert={s.pvTarget ?? "ac"}
+              wert={quelle.pvTarget ?? "ac"}
               optionen={[
                 ["ac", "ins Hausnetz (AC)"],
                 ["dc", "in die Batterie (DC)"],
@@ -972,7 +985,7 @@ export function QuellenDetail({
             />
             <WahlFeld
               label="Energie aus"
-              wert={s.energySource ?? "counter"}
+              wert={quelle.energySource ?? "counter"}
               optionen={[
                 ["counter", "Zählerstand (genau)"],
                 ["integrated", "Leistung (gleichmäßiger)"],
@@ -982,12 +995,12 @@ export function QuellenDetail({
             />
           </>
         )}
-        {istEmu(s.role) && (
+        {istEmu(quelle.role) && (
           <>
             <WahlFeld
               label="Lastprofil"
-              wert={s.emuProfile ?? "H25"}
-              optionen={[...new Set([...profile, s.emuProfile ?? "H25"])].map(
+              wert={quelle.emuProfile ?? "H25"}
+              optionen={[...new Set([...profile, quelle.emuProfile ?? "H25"])].map(
                 (p) => [p, profileLabel(p)] as [string, string],
               )}
               onChange={(emuProfile) => set({ emuProfile })}
@@ -996,7 +1009,7 @@ export function QuellenDetail({
               label="Jahresverbrauch"
               einheit="kWh"
               min={0}
-              wert={s.jahresverbrauch ?? 3500}
+              wert={quelle.jahresverbrauch ?? 3500}
               onChange={(v) => {
                 if (v !== "") set({ jahresverbrauch: v });
               }}
@@ -1004,26 +1017,26 @@ export function QuellenDetail({
           </>
         )}
       </Formular>
-      {r.info && <p className="ui-neben">{r.info}</p>}
-      {s.role === "acBattery" && felder && (
+      {rollenangaben.info && <p className="ui-neben">{rollenangaben.info}</p>}
+      {quelle.role === "acBattery" && felder && (
         <p className="ui-neben">
           Eine negative Leistung bedeutet Einspeisung ins Haus, eine positive das Laden aus dem Netz.
         </p>
       )}
 
-      {(frei || r.felder || r.mqtt) && <Titel>Verbindung</Titel>}
-      {frei && <Anbindung s={s} set={set} />}
-      {["evcc", "pleosVehicle"].includes(s.role) && (
+      {(frei || rollenangaben.felder || rollenangaben.mqtt) && <Titel>Verbindung</Titel>}
+      {frei && <Anbindung quelle={quelle} set={set} />}
+      {["evcc", "pleosVehicle"].includes(quelle.role) && (
         <Formular>
           <WahlFeld
             label="Anbindung"
-            wert={istSystem(s.connection) ? s.connection : ""}
-            optionen={[["", s.role === "evcc" ? "evcc" : "Pleos (Hyundai, Kia, Genesis)"], ...ANDERE]}
+            wert={istSystem(quelle.connection) ? quelle.connection : ""}
+            optionen={[["", quelle.role === "evcc" ? "evcc" : "Pleos (Hyundai, Kia, Genesis)"], ...ANDERE]}
             onChange={(v) => {
               set({
                 connection: istSystem(v) ? v : undefined,
                 fields: [],
-                ...(v && s.role === "pleosVehicle" ? { intervalSec: 60 } : {}),
+                ...(v && quelle.role === "pleosVehicle" ? { intervalSec: 60 } : {}),
               });
 
               setTest(undefined);
@@ -1031,17 +1044,17 @@ export function QuellenDetail({
           />
         </Formular>
       )}
-      {r.felder && (
+      {rollenangaben.felder && (
         <Formular>
-          {r.felder(s).map((e) => (
-            <Eingabefeld key={e.f} e={e} s={s} set={set} />
+          {rollenangaben.felder(quelle).map((e) => (
+            <Eingabefeld key={e.f} eingabe={e} quelle={quelle} set={set} />
           ))}
         </Formular>
       )}
-      {s.role === "sauger" && <RoboterSuche s={s} set={set} alle={alle} />}
-      {plaetze && <HaPlaetze s={s} set={set} plaetze={PLAETZE[plaetze]} />}
-      {r.mqtt && <GeraeteBroker s={s} set={set} />}
-      {(felder || r.test) && (
+      {quelle.role === "sauger" && <RoboterSuche quelle={quelle} set={set} alle={alle} />}
+      {plaetze && <HaPlaetze quelle={quelle} set={set} plaetze={PLAETZE[plaetze]} />}
+      {rollenangaben.mqtt && <GeraeteBroker quelle={quelle} set={set} />}
+      {(felder || rollenangaben.test) && (
         <div className="ui-reihe" style={{ marginTop: 10 }}>
           <button type="button" className="ui-btn" disabled={test?.laeuft} onClick={pruefen}>
             {test?.laeuft ? "Wird geprüft …" : "Verbindung testen"}
@@ -1053,73 +1066,73 @@ export function QuellenDetail({
           )}
         </div>
       )}
-      {test && !test.ok && !test.laeuft && <Fehlerhinweis f={alsFehler(test)} />}
+      {test && !test.ok && !test.laeuft && <Fehlerhinweis erklaerung={alsFehler(test)} />}
       {test?.ok && (test.fehlend?.length ?? 0) > 0 && (
         <Hinweisbox art="fehler">
           Das Gerät antwortet, aber zu {test.fehlend!.length === 1 ? "diesem Messwert" : "diesen Messwerten"} war nichts
           dabei: <b>{test.fehlend!.join(", ")}</b>.{" "}
-          {istSystem(s.connection)
+          {istSystem(quelle.connection)
             ? "Wähle den Wert neu aus."
             : "Prüfe unten den JSON-Pfad, auch Groß- und Kleinschreibung."}
         </Hinweisbox>
       )}
-      {dienst && <Dienststatus s={s} geaendert={geaendert} />}
+      {dienst && <Dienststatus quelle={quelle} geaendert={geaendert} />}
 
-      {s.role === "dcBattery" && (
+      {quelle.role === "dcBattery" && (
         <>
           <Titel>Verknüpfte Quellen</Titel>
           <Formular>
             <WahlFeld
               label="Ladung aus PV"
-              wert={s.dcLinkedPv ?? ""}
-              optionen={quellen((q) => q.role === "pv", "keine", s.dcLinkedPv)}
+              wert={quelle.dcLinkedPv ?? ""}
+              optionen={quellen((q) => q.role === "pv", "keine", quelle.dcLinkedPv)}
               onChange={(v) => set({ dcLinkedPv: v || undefined })}
             />
             <WahlFeld
               label="Entladung"
-              wert={s.dcLinkedBatteryOut ?? ""}
-              optionen={quellen((q) => q.role === "batteryOut", "keine", s.dcLinkedBatteryOut)}
+              wert={quelle.dcLinkedBatteryOut ?? ""}
+              optionen={quellen((q) => q.role === "batteryOut", "keine", quelle.dcLinkedBatteryOut)}
               onChange={(v) => set({ dcLinkedBatteryOut: v || undefined })}
             />
             <WahlFeld
               label="AC-Ladegerät"
-              wert={s.dcLinkedCharger ?? ""}
-              optionen={quellen((q) => q.role === "batteryIn", "keines", s.dcLinkedCharger)}
+              wert={quelle.dcLinkedCharger ?? ""}
+              optionen={quellen((q) => q.role === "batteryIn", "keines", quelle.dcLinkedCharger)}
               onChange={(v) => set({ dcLinkedCharger: v || undefined })}
             />
           </Formular>
         </>
       )}
-      {s.role === "brennstoff" && <Brennstoff s={s} set={set} alle={alle} />}
-      {s.role === "waterTank" && <Tank s={s} set={set} />}
-      {wp && <Waermepumpe s={s} set={set} />}
-      {s.role === "ccuHub" && <FuehlerOrte s={s} set={set} />}
+      {quelle.role === "brennstoff" && <Brennstoff quelle={quelle} set={set} alle={alle} />}
+      {quelle.role === "waterTank" && <Tank quelle={quelle} set={set} />}
+      {wp && <Waermepumpe quelle={quelle} set={set} />}
+      {quelle.role === "ccuHub" && <FuehlerOrte quelle={quelle} set={set} />}
       {felder && (
         <>
           <Titel>{plaetze ? "Alle Messwerte" : "Messwerte"}</Titel>
-          <Felder s={s} set={set} test={test} />
+          <Felder quelle={quelle} set={set} test={test} />
         </>
       )}
 
-      {!istSystem(s.connection) && (s.haZusatz?.length ?? 0) > 0 && (
+      {!istSystem(quelle.connection) && (quelle.haZusatz?.length ?? 0) > 0 && (
         <>
           <Titel>Ergänzt aus anderen Systemen</Titel>
           <p className="ui-neben">
             Diese Werte liefert nicht das Gerät selbst. Zugeordnet werden sie unter{" "}
             <a href="#/anlage">Gebäude & Anlagen</a>.
           </p>
-          {s.haZusatz!.map((x, i) => (
-            <div key={x.jsonPath + i} className="ui-wahlzeile">
+          {quelle.haZusatz!.map((feld, i) => (
+            <div key={feld.jsonPath + i} className="ui-wahlzeile">
               <div>
-                <b>{x.label}</b>
+                <b>{feld.label}</b>
                 <div className="ui-neben">
-                  {SYSTEMNAME[x.system ?? "homeassistant"]}, {x.jsonPath}
+                  {SYSTEMNAME[feld.system ?? "homeassistant"]}, {feld.jsonPath}
                 </div>
               </div>
               <button
                 type="button"
                 className="ui-btn"
-                onClick={() => set({ haZusatz: s.haZusatz!.filter((_, k) => k !== i) })}
+                onClick={() => set({ haZusatz: quelle.haZusatz!.filter((_, k) => k !== i) })}
               >
                 Entfernen
               </button>
@@ -1128,42 +1141,45 @@ export function QuellenDetail({
         </>
       )}
 
-      {(s.role === "consumer" || (s.fields ?? []).some((x) => x.metric === "heatTotal")) &&
-        s.deviceType !== "car" &&
-        !s.subordinateOf && <Warmwasser s={s} set={set} alle={alle} />}
+      {(quelle.role === "consumer" || (quelle.fields ?? []).some((x) => x.metric === "heatTotal")) &&
+        quelle.deviceType !== "car" &&
+        !quelle.subordinateOf && <Warmwasser quelle={quelle} set={set} alle={alle} />}
 
-      {(r.aufzeichnen || wp || s.role === "ccuHub" || s.role === "pleosVehicle") && (
+      {(rollenangaben.aufzeichnen || wp || quelle.role === "ccuHub" || quelle.role === "pleosVehicle") && (
         <details className="qu-mehr">
           <summary>
-            Aufzeichnen{(s.persistLabels ?? []).length > 0 ? ` (${s.persistLabels!.length} gewählt)` : ""}
+            Aufzeichnen{(quelle.persistLabels ?? []).length > 0 ? ` (${quelle.persistLabels!.length} gewählt)` : ""}
           </summary>
           <Aufzeichnung
-            key={s.role}
-            s={s}
+            key={quelle.role}
+            quelle={quelle}
             set={set}
-            leistung={!!r.aufzeichnen && (!!r.leistungImmer || !!s.powerSourceId)}
+            leistung={!!rollenangaben.aufzeichnen && (!!rollenangaben.leistungImmer || !!quelle.powerSourceId)}
           />
         </details>
       )}
 
-      {(darfVerknuepfen(s) || (s.role === "consumer" && felder)) && (
-        <details className="qu-mehr" open={!!s.powerSourceId || !!s.subordinateOf || korr.length > 0 || undefined}>
+      {(darfVerknuepfen(quelle) || (quelle.role === "consumer" && felder)) && (
+        <details
+          className="qu-mehr"
+          open={!!quelle.powerSourceId || !!quelle.subordinateOf || korr.length > 0 || undefined}
+        >
           <summary>Leistung aus anderen Quellen</summary>
-          {s.subordinateOf ? (
+          {quelle.subordinateOf ? (
             <p>
               Diese Quelle liefert die Leistung für „
-              {alle.find((q) => q.id === s.subordinateOf)?.label ?? s.subordinateOf}“ und zählt deshalb nicht als
-              eigenes Gerät.
+              {alle.find((q) => q.id === quelle.subordinateOf)?.label ?? quelle.subordinateOf}“ und zählt deshalb nicht
+              als eigenes Gerät.
             </p>
           ) : (
-            darfVerknuepfen(s) && (
+            darfVerknuepfen(quelle) && (
               <>
                 <Formular>
                   <WahlFeld
                     label="Leistung kommt von"
                     breit
-                    wert={s.powerSourceId ?? ""}
-                    optionen={quellen((q) => !q.powerSourceId, "dieser Quelle selbst", s.powerSourceId)}
+                    wert={quelle.powerSourceId ?? ""}
+                    optionen={quellen((q) => !q.powerSourceId, "dieser Quelle selbst", quelle.powerSourceId)}
                     onChange={(v) => set({ powerSourceId: v || undefined })}
                   />
                 </Formular>
@@ -1174,11 +1190,11 @@ export function QuellenDetail({
               </>
             )
           )}
-          {s.role === "consumer" && felder && (
+          {quelle.role === "consumer" && felder && (
             <>
               <Titel>Andere Verbraucher abziehen oder dazurechnen</Titel>
-              {korr.map((k, i) => {
-                const ed = (p: Partial<typeof k>) =>
+              {korr.map((korrektur, i) => {
+                const bearbeite = (p: Partial<typeof korrektur>) =>
                   set({ powerCorrections: korr.map((x, j) => (j === i ? { ...x, ...p } : x)) });
 
                 return (
@@ -1186,8 +1202,8 @@ export function QuellenDetail({
                     <select
                       className="ui-auswahl"
                       aria-label="Rechenart"
-                      value={k.sign}
-                      onChange={(e) => ed({ sign: e.target.value as "+" | "-" })}
+                      value={korrektur.sign}
+                      onChange={(e) => bearbeite({ sign: e.target.value as "+" | "-" })}
                     >
                       <option value="+">plus</option>
                       <option value="-">minus</option>
@@ -1196,10 +1212,10 @@ export function QuellenDetail({
                       className="ui-auswahl"
                       style={{ flex: "1 1 160px" }}
                       aria-label="Quelle"
-                      value={k.sourceId}
-                      onChange={(e) => ed({ sourceId: e.target.value })}
+                      value={korrektur.sourceId}
+                      onChange={(e) => bearbeite({ sourceId: e.target.value })}
                     >
-                      {quellen(() => true, "Quelle wählen", k.sourceId).map(([v, l]) => (
+                      {quellen(() => true, "Quelle wählen", korrektur.sourceId).map(([v, l]) => (
                         <option key={v} value={v}>
                           {l}
                         </option>
@@ -1227,23 +1243,23 @@ export function QuellenDetail({
         </details>
       )}
 
-      {!r.geraet && !istEmu(s.role) && istSystem(s.connection) ? (
+      {!rollenangaben.geraet && !istEmu(quelle.role) && istSystem(quelle.connection) ? (
         <Formular>
           <EntitaetFeld
-            system={s.connection}
+            system={quelle.connection}
             label="Schalter"
             breit
-            wert={s.haSchalter ?? ""}
+            wert={quelle.haSchalter ?? ""}
             schalter
             hinweis="leer lassen, wenn FLUX nicht schalten soll"
             onChange={(haSchalter) => set({ haSchalter: haSchalter || undefined, switchable: !!haSchalter })}
           />
         </Formular>
       ) : (
-        !r.geraet &&
-        !istEmu(s.role) && (
+        !rollenangaben.geraet &&
+        !istEmu(quelle.role) && (
           <Haken
-            an={!!s.switchable}
+            an={!!quelle.switchable}
             label={
               <>
                 Gerät ist schaltbar
@@ -1262,28 +1278,28 @@ export function QuellenDetail({
         <summary>Darstellung, Abfrage und Links</summary>
         <div className="ui-zwischen">Symbol</div>
         <IconPicker
-          value={s.icon ?? ""}
+          value={quelle.icon ?? ""}
           onChange={(icon) => set({ icon })}
-          defaultIcon={effectiveIcon({ role: s.role, deviceType: s.deviceType })}
+          defaultIcon={effectiveIcon({ role: quelle.role, deviceType: quelle.deviceType })}
         />
-        {hatIntervall(s) && (
+        {hatIntervall(quelle) && (
           <div style={{ marginTop: 10 }}>
             <Formular eng>
               <ZahlFeld
                 label="Abfrage alle"
                 einheit="s"
                 min={2}
-                wert={s.intervalSec}
+                wert={quelle.intervalSec}
                 onChange={(v) => {
                   if (v !== "") set({ intervalSec: v });
                 }}
               />
-              {!istEmu(s.role) && (
+              {!istEmu(quelle.role) && (
                 <ZahlFeld
                   label="Höchstens warten"
                   einheit="ms"
                   min={200}
-                  wert={s.timeoutMs}
+                  wert={quelle.timeoutMs}
                   onChange={(v) => {
                     if (v !== "") set({ timeoutMs: v });
                   }}
@@ -1293,16 +1309,17 @@ export function QuellenDetail({
           </div>
         )}
         <div className="ui-zwischen">Links, zum Beispiel zur Oberfläche des Geräts</div>
-        {links.map((x, i) => {
-          const ed = (p: Partial<typeof x>) => set({ extraLinks: links.map((y, j) => (j === i ? { ...y, ...p } : y)) });
+        {links.map((verweis, i) => {
+          const bearbeite = (p: Partial<typeof verweis>) =>
+            set({ extraLinks: links.map((y, j) => (j === i ? { ...y, ...p } : y)) });
           return (
             <div key={i} className="ui-reihe qu-zeile">
               <input
                 className="ui-eingabe"
                 aria-label="Bezeichnung des Links"
                 placeholder="Bezeichnung"
-                value={x.label}
-                onChange={(e) => ed({ label: e.target.value })}
+                value={verweis.label}
+                onChange={(e) => bearbeite({ label: e.target.value })}
               />
               <input
                 className="ui-eingabe"
@@ -1310,8 +1327,8 @@ export function QuellenDetail({
                 aria-label="Adresse des Links"
                 placeholder="http://192.168.1.150"
                 inputMode="url"
-                value={x.url}
-                onChange={(e) => ed({ url: e.target.value })}
+                value={verweis.url}
+                onChange={(e) => bearbeite({ url: e.target.value })}
               />
               <button
                 type="button"
@@ -1331,7 +1348,7 @@ export function QuellenDetail({
           Link hinzufügen
         </button>
         <p className="ui-neben">
-          Kennung dieser Quelle in Meldungen: <code style={{ userSelect: "all" }}>{s.id}</code>
+          Kennung dieser Quelle in Meldungen: <code style={{ userSelect: "all" }}>{quelle.id}</code>
         </p>
       </details>
       <button type="button" className="ui-btn gefahr" style={{ marginTop: 14 }} onClick={onWeg}>

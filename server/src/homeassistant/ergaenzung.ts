@@ -37,31 +37,33 @@ function zaehle(
   return neu;
 }
 
-function ausLeistung(s: SourceConfig, alle: SourceConfig[], v: Werte, jetzt: number): void {
-  const p = v.power;
-  if (p == null) return;
-  const woanders = (m: Metric) => alle.some((x) => x.id !== s.id && x.role === "grid" && an(x) && hat(x, m));
-  const vor = leistung.get(s.id);
+function ausLeistung(quelle: SourceConfig, alle: SourceConfig[], werte: Werte, jetzt: number): void {
+  const aktuelleLeistung = werte.power;
+  if (aktuelleLeistung == null) return;
+  const woanders = (m: Metric) => alle.some((x) => x.id !== quelle.id && x.role === "grid" && an(x) && hat(x, m));
+  const vor = leistung.get(quelle.id);
   const sichern = !vor || jetzt - vor.gesichert > 60_000;
-  const w = vor?.w ?? p;
-  const z = (art: string, watt: number) => zaehle(s.id, art, watt, vor, jetzt, sichern);
-  if (s.role === "grid") {
-    if (!hat(s, "gridInTotal") && !woanders("gridInTotal")) v.gridInTotal = z("ein", w);
-    if (!hat(s, "gridOutTotal") && !woanders("gridOutTotal")) v.gridOutTotal = z("aus", -w);
-  } else if (s.role === "grid42c") {
-    if (!hat(s, "gridInTotal")) v.gridInTotal = z("ein", w);
-  } else if (s.role === "pv" || s.role === "batteryIn") {
-    if (!hat(s, "energyTotal")) v.energyTotal = z("ein", w);
-  } else if (s.role === "batteryOut") {
-    if (!hat(s, "energyTotal") && !hat(s, "energyReturnTotal")) v.energyTotal = z("ein", w);
-  } else if (s.role === "acBattery" && !hat(s, "energyTotal") && !hat(s, "energyReturnTotal")) {
-    v.energyReturnTotal = z("aus", -w);
-    v.energyTotal = z("ein", w) + v.energyReturnTotal;
+  const vorigeLeistung = vor?.w ?? aktuelleLeistung;
+  const zaehleMit = (art: string, watt: number) => zaehle(quelle.id, art, watt, vor, jetzt, sichern);
+  if (quelle.role === "grid") {
+    if (!hat(quelle, "gridInTotal") && !woanders("gridInTotal")) werte.gridInTotal = zaehleMit("ein", vorigeLeistung);
+    if (!hat(quelle, "gridOutTotal") && !woanders("gridOutTotal"))
+      werte.gridOutTotal = zaehleMit("aus", -vorigeLeistung);
+  } else if (quelle.role === "grid42c") {
+    if (!hat(quelle, "gridInTotal")) werte.gridInTotal = zaehleMit("ein", vorigeLeistung);
+  } else if (quelle.role === "pv" || quelle.role === "batteryIn") {
+    if (!hat(quelle, "energyTotal")) werte.energyTotal = zaehleMit("ein", vorigeLeistung);
+  } else if (quelle.role === "batteryOut") {
+    if (!hat(quelle, "energyTotal") && !hat(quelle, "energyReturnTotal"))
+      werte.energyTotal = zaehleMit("ein", vorigeLeistung);
+  } else if (quelle.role === "acBattery" && !hat(quelle, "energyTotal") && !hat(quelle, "energyReturnTotal")) {
+    werte.energyReturnTotal = zaehleMit("aus", -vorigeLeistung);
+    werte.energyTotal = zaehleMit("ein", vorigeLeistung) + werte.energyReturnTotal;
   } else {
     return;
   }
 
-  leistung.set(s.id, { w: p, ts: jetzt, gesichert: sichern ? jetzt : vor!.gesichert });
+  leistung.set(quelle.id, { w: aktuelleLeistung, ts: jetzt, gesichert: sichern ? jetzt : vor!.gesichert });
 }
 
 // Zählerstand beobachten: Zuwachs seit der letzten Änderung und mittlere Leistung in dieser Zeit.
@@ -75,64 +77,65 @@ interface Lauf {
 const lauf = new Map<string, Lauf>();
 
 function beobachte(
-  k: string,
+  schluessel: string,
   neu: number,
   jetzt: number,
   buche?: (kwh: number, von: number, bis: number) => void,
 ): number {
-  let l = lauf.get(k);
-  if (!l) {
-    const s = db.getReset(`ha.z.${k}`, -1);
-    const ts = db.getReset(`ha.zt.${k}`, 0);
-    l = s >= 0 && jetzt - ts < 3_600_000 ? { stand: s, ts, w: 0, dauer: 0 } : { stand: neu, ts: jetzt, w: 0, dauer: 0 };
-    lauf.set(k, l);
+  let bisher = lauf.get(schluessel);
+  if (!bisher) {
+    const s = db.getReset(`ha.z.${schluessel}`, -1);
+    const ts = db.getReset(`ha.zt.${schluessel}`, 0);
+    bisher =
+      s >= 0 && jetzt - ts < 3_600_000 ? { stand: s, ts, w: 0, dauer: 0 } : { stand: neu, ts: jetzt, w: 0, dauer: 0 };
+    lauf.set(schluessel, bisher);
   }
 
   const merke = () => {
-    db.setReset(`ha.z.${k}`, l!.stand);
-    db.setReset(`ha.zt.${k}`, l!.ts);
+    db.setReset(`ha.z.${schluessel}`, bisher!.stand);
+    db.setReset(`ha.zt.${schluessel}`, bisher!.ts);
   };
-  if (db.getReset(`ha.zt.${k}`, 0) === 0) merke();
+  if (db.getReset(`ha.zt.${schluessel}`, 0) === 0) merke();
   // Ein Tageszähler beginnt neu. Eine 0 kann auch ein Aussetzer sein und ändert deshalb nichts.
-  if (neu !== l.stand && neu > 0) {
-    const kwh = neu > l.stand ? neu - l.stand : neu < l.stand * 0.5 ? neu : 0;
-    const von = Math.max(l.ts, jetzt - 3_600_000);
-    const h = Math.max(1, jetzt - von) / 3_600_000;
-    const gut = kwh > 0 && kwh / Math.max(h, 1 / 60) <= 100;
+  if (neu !== bisher.stand && neu > 0) {
+    const kwh = neu > bisher.stand ? neu - bisher.stand : neu < bisher.stand * 0.5 ? neu : 0;
+    const von = Math.max(bisher.ts, jetzt - 3_600_000);
+    const stunden = Math.max(1, jetzt - von) / 3_600_000;
+    const gut = kwh > 0 && kwh / Math.max(stunden, 1 / 60) <= 100;
     if (gut) {
       buche?.(kwh, Math.min(von, jetzt - 1000), jetzt);
-      l.w = (kwh / Math.max(h, 1 / 360)) * 1000;
-      l.dauer = jetzt - von;
+      bisher.w = (kwh / Math.max(stunden, 1 / 360)) * 1000;
+      bisher.dauer = jetzt - von;
     } else {
-      l.w = 0;
-      l.dauer = 0;
+      bisher.w = 0;
+      bisher.dauer = 0;
     }
 
-    l.stand = neu;
-    l.ts = jetzt;
+    bisher.stand = neu;
+    bisher.ts = jetzt;
     merke();
   }
 
-  return jetzt - l.ts > Math.max(120_000, l.dauer * 2) ? 0 : l.w; // länger still als üblich: Gerät ist aus
+  return jetzt - bisher.ts > Math.max(120_000, bisher.dauer * 2) ? 0 : bisher.w; // länger still als üblich: Gerät ist aus
 }
 
-function ausStand(s: SourceConfig, alle: SourceConfig[], v: Werte, jetzt: number): boolean {
-  const b = (art: string, x: number | undefined, buche?: (kwh: number, von: number, bis: number) => void) =>
-    x == null ? 0 : beobachte(`${s.id}.${art}`, x, jetzt, buche);
+function ausStand(quelle: SourceConfig, alle: SourceConfig[], werte: Werte, jetzt: number): boolean {
+  const beobachteMit = (art: string, x: number | undefined, buche?: (kwh: number, von: number, bis: number) => void) =>
+    x == null ? 0 : beobachte(`${quelle.id}.${art}`, x, jetzt, buche);
 
-  if ((s.role === "consumer" || s.role === "evcc") && v.energyTotal != null) {
-    v.power = b("e", v.energyTotal, (k, a, z) => bucheEnergie("verbrauch", s.id, k, a, z));
-  } else if (s.role === "pv" && v.energyTotal != null) {
-    v.power = b("e", v.energyTotal, (k, a, z) => bucheEnergie("pv", s.id, k, a, z));
-  } else if (s.role === "acBattery" && v.energyTotal != null) {
-    const aus = b("aus", v.energyReturnTotal);
-    v.power = Math.max(0, b("e", v.energyTotal) - aus) - aus;
+  if ((quelle.role === "consumer" || quelle.role === "evcc") && werte.energyTotal != null) {
+    werte.power = beobachteMit("e", werte.energyTotal, (k, a, z) => bucheEnergie("verbrauch", quelle.id, k, a, z));
+  } else if (quelle.role === "pv" && werte.energyTotal != null) {
+    werte.power = beobachteMit("e", werte.energyTotal, (k, a, z) => bucheEnergie("pv", quelle.id, k, a, z));
+  } else if (quelle.role === "acBattery" && werte.energyTotal != null) {
+    const aus = beobachteMit("aus", werte.energyReturnTotal);
+    werte.power = Math.max(0, beobachteMit("e", werte.energyTotal) - aus) - aus;
   } else if (
-    s.role === "grid" &&
-    v.gridInTotal != null &&
-    !alle.some((x) => x.id !== s.id && x.role === "grid" && an(x) && (x.powerSourceId || hat(x, "power")))
+    quelle.role === "grid" &&
+    werte.gridInTotal != null &&
+    !alle.some((x) => x.id !== quelle.id && x.role === "grid" && an(x) && (x.powerSourceId || hat(x, "power")))
   ) {
-    v.power = b("ein", v.gridInTotal) - b("aus", v.gridOutTotal);
+    werte.power = beobachteMit("ein", werte.gridInTotal) - beobachteMit("aus", werte.gridOutTotal);
   } else {
     return false;
   }
@@ -141,16 +144,16 @@ function ausStand(s: SourceConfig, alle: SourceConfig[], v: Werte, jetzt: number
 }
 
 // Fehlende Leistung oder fehlenden Zählerstand in `v` ergänzen, direkt nach dem Lesen der Quelle.
-export function ergaenze(s: SourceConfig, alle: SourceConfig[], v: Werte, jetzt = Date.now()): void {
-  if (s.powerSourceId || hat(s, "power")) {
-    ausZaehler.delete(s.id);
-    if (!s.powerSourceId) ausLeistung(s, alle, v, jetzt);
+export function ergaenze(quelle: SourceConfig, alle: SourceConfig[], werte: Werte, jetzt = Date.now()): void {
+  if (quelle.powerSourceId || hat(quelle, "power")) {
+    ausZaehler.delete(quelle.id);
+    if (!quelle.powerSourceId) ausLeistung(quelle, alle, werte, jetzt);
     return;
   }
 
-  if (ausStand(s, alle, v, jetzt)) {
-    ausZaehler.add(s.id);
+  if (ausStand(quelle, alle, werte, jetzt)) {
+    ausZaehler.add(quelle.id);
   } else {
-    ausZaehler.delete(s.id);
+    ausZaehler.delete(quelle.id);
   }
 }

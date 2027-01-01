@@ -81,13 +81,13 @@ export function VisualisierungPage({ state }: { state: FullState }) {
 }
 
 function Alles({ state }: { state: FullState }) {
-  const st = state.settings;
+  const einstellungen = state.settings;
   const [entwurf, setEntwurf] = useState<Entwurf | null>(null);
   const [menue, setMenue] = useState<MenuNode[] | null>(null);
   const [fehler, setFehler] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     setFehler(false);
     try {
@@ -106,8 +106,9 @@ function Alles({ state }: { state: FullState }) {
 
   const setze = (p: Entwurf) => setEntwurf({ ...entwurf, ...p });
   const farben =
-    entwurf?.farben ?? (Object.fromEntries(KEYS.map((k) => [k, st[k] ?? FARBEN[k][0]])) as Record<Farbe, string>);
-  const schrift: FontSizeConfig = entwurf?.schrift ?? { ...FONT_SIZE_DEFAULTS, ...st.fontSizes };
+    entwurf?.farben ??
+    (Object.fromEntries(KEYS.map((k) => [k, einstellungen[k] ?? FARBEN[k][0]])) as Record<Farbe, string>);
+  const schrift: FontSizeConfig = entwurf?.schrift ?? { ...FONT_SIZE_DEFAULTS, ...einstellungen.fontSizes };
   const baum = entwurf?.menue === "standard" ? STANDARD() : (entwurf?.menue ?? menue);
   const setzeSchrift = (k: string, f: "desktop" | "mobile", v: number | "") => {
     if (v !== "") setze({ schrift: { ...schrift, [k]: { ...(schrift[k] ?? FONT_SIZE_DEFAULTS[k]), [f]: v } } });
@@ -116,44 +117,48 @@ function Alles({ state }: { state: FullState }) {
   const speichern = async () => {
     if (!entwurf) return;
     setBusy(true);
-    let r: any = { ok: true };
+    let ergebnis: any = { ok: true };
     // Nur die Felder dieser Seite senden, damit keine Tarifdaten überschrieben werden.
     if (entwurf.farben || entwurf.schrift) {
-      r = await sende("api/energySettings", {
+      ergebnis = await sende("api/energySettings", {
         ...entwurf.farben,
         ...(entwurf.schrift && { fontSizes: entwurf.schrift }),
       });
     }
 
-    if (r.ok && entwurf.schrift) applyFontSizes(entwurf.schrift);
-    if (r.ok && entwurf.menue) {
-      r =
+    if (ergebnis.ok && entwurf.schrift) applyFontSizes(entwurf.schrift);
+    if (ergebnis.ok && entwurf.menue) {
+      ergebnis =
         entwurf.menue === "standard"
           ? await sende("api/menu", undefined, "DELETE")
           : await sende("api/menu", { config: menueKonfig(entwurf.menue, STANDARD()) });
-      if (r.ok) {
+      if (ergebnis.ok) {
         await lade();
         window.dispatchEvent(new Event("menuconfigchanged"));
       }
     }
 
-    if (r.ok) setEntwurf(null);
-    setM(r.ok ? { ok: true, text: "Gespeichert." } : { ok: false, text: `Nicht vollständig gespeichert: ${r.error}` });
+    if (ergebnis.ok) setEntwurf(null);
+    setMeldung(
+      ergebnis.ok
+        ? { ok: true, text: "Gespeichert." }
+        : { ok: false, text: `Nicht vollständig gespeichert: ${ergebnis.error}` },
+    );
     setBusy(false);
   };
 
   const schriftFelder = (keys: string[]) =>
-    keys.map((k) => {
-      const t = FONT_TYPES.find((x) => x.key === k)!;
-      const w = schrift[k] ?? FONT_SIZE_DEFAULTS[k];
-      const s = FONT_SIZE_DEFAULTS[k];
-      const l = NAMEN[k] ?? t.label;
+    keys.map((schriftId) => {
+      const schriftart = FONT_TYPES.find((x) => x.key === schriftId)!;
+      const gewaehlt = schrift[schriftId] ?? FONT_SIZE_DEFAULTS[schriftId];
+      const standard = FONT_SIZE_DEFAULTS[schriftId];
+      const beschriftung = NAMEN[schriftId] ?? schriftart.label;
       return (
-        <div key={k} className="ui-wahlzeile">
+        <div key={schriftId} className="ui-wahlzeile">
           <div className="ui-schritt-text">
-            <div>{l}</div>
+            <div>{beschriftung}</div>
             <div className="ui-neben">
-              Standard {s.desktop} und {s.mobile} px
+              Standard {standard.desktop} und {standard.mobile} px
             </div>
           </div>
           <Formular eng>
@@ -162,16 +167,16 @@ function Alles({ state }: { state: FullState }) {
               einheit="px"
               min={8}
               max={48}
-              wert={w.desktop}
-              onChange={(v) => setzeSchrift(k, "desktop", v)}
+              wert={gewaehlt.desktop}
+              onChange={(v) => setzeSchrift(schriftId, "desktop", v)}
             />
             <ZahlFeld
               label="Handy"
               einheit="px"
               min={8}
               max={48}
-              wert={w.mobile}
-              onChange={(v) => setzeSchrift(k, "mobile", v)}
+              wert={gewaehlt.mobile}
+              onChange={(v) => setzeSchrift(schriftId, "mobile", v)}
             />
           </Formular>
         </div>
@@ -258,7 +263,7 @@ function Alles({ state }: { state: FullState }) {
         </button>
       </details>
       <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => setEntwurf(null)} />
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

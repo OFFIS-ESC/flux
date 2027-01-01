@@ -65,15 +65,15 @@ export async function pollAir(cfg: AirConfig): Promise<AirState> {
     if (dataRaw.trim().startsWith("<") || statusRaw.trim().startsWith("<")) {
       return { ok: false, error: "HTML statt JSON (Adresse prüfen)" };
     }
-    const st: AirState = { ok: true };
+    const zustand: AirState = { ok: true };
     try {
       if (dataRaw) {
         const d = JSON.parse(dataRaw);
-        st.pm25 = num(d.pm25);
-        st.pm10 = num(d.pm10);
-        st.temperature = num(d.temperature);
-        st.pressure = num(d.pressure);
-        st.messTs = num(d.timestamp);
+        zustand.pm25 = num(d.pm25);
+        zustand.pm10 = num(d.pm10);
+        zustand.temperature = num(d.temperature);
+        zustand.pressure = num(d.pressure);
+        zustand.messTs = num(d.timestamp);
       }
     } catch {
       /* data unlesbar */
@@ -82,18 +82,18 @@ export async function pollAir(cfg: AirConfig): Promise<AirState> {
     try {
       if (statusRaw) {
         const s = JSON.parse(statusRaw);
-        st.systemOk = s.status === "ok";
-        st.uptimeSek = num(s.uptime);
-        st.bmp085 = s.bmp085 === true;
-        st.sds011 = s.sds011 === true;
-        st.sdsWarmup = s.sds_warmup === true;
-        st.lastSdsAge = num(s.last_sds_age);
+        zustand.systemOk = s.status === "ok";
+        zustand.uptimeSek = num(s.uptime);
+        zustand.bmp085 = s.bmp085 === true;
+        zustand.sds011 = s.sds011 === true;
+        zustand.sdsWarmup = s.sds_warmup === true;
+        zustand.lastSdsAge = num(s.last_sds_age);
       }
     } catch {
       /* status optional */
     }
 
-    return st;
+    return zustand;
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Abruf fehlgeschlagen" };
   }

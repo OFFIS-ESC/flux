@@ -9,7 +9,7 @@ import { DateNav } from "./DateNav";
 import { MonthNav, monatText } from "./MonthNav";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { slotTimeRange } from "./ChartHoverLayer";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import {
   Karte,
   Kennzahl,
@@ -67,8 +67,8 @@ export function StromerzeugungPage() {
 
   const [einheit, setEinheit] = useState<"kW" | "kWh">("kW");
   const [aus, toggle] = useAusblenden();
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const istHeute = date === heute;
   const pickDate = (d: string) => {
     setDate(d);
@@ -190,8 +190,8 @@ export function StromerzeugungPage() {
     .filter((k) => (von / 4 + k) % jede === 0 && von + k * 4 < bis + 1)
     .map((k) => ({ i: k * 4, l: `${von / 4 + k}:00` }));
 
-  const [mj, mm] = month.split("-").map(Number);
-  const tageImMonat = new Date(mj, mm, 0).getDate();
+  const [monatsjahr, monatszahl] = month.split("-").map(Number);
+  const tageImMonat = new Date(monatsjahr, monatszahl, 0).getDate();
   const zeile = (i: number) => rows.find((r) => Number(r.tag.slice(8, 10)) === i + 1);
   const tagLaedt = !tag || tag.date !== date;
   const monatLaedt = !monat || monat.month !== month;
@@ -220,27 +220,27 @@ export function StromerzeugungPage() {
       <Kennzahlen>
         <Kennzahl
           label={istHeute ? "Ertrag bisher" : "Ertrag"}
-          wert={tagLaedt ? "…" : nf(tagesSumme, 2)}
+          wert={tagLaedt ? "…" : zahlText(tagesSumme, 2)}
           einheit="kWh"
         />
         {istHeute ? (
           <Kennzahl
             label="Heute noch erwartet"
-            wert={forecast ? nf(forecast.remaining * faktor, 2) : "–"}
+            wert={forecast ? zahlText(forecast.remaining * faktor, 2) : "–"}
             einheit="kWh"
-            neben={forecast ? `ganzer Tag ${nf(forecast.total * faktor, 1)} kWh` : "keine Prognose"}
+            neben={forecast ? `ganzer Tag ${zahlText(forecast.total * faktor, 1)} kWh` : "keine Prognose"}
           />
         ) : (
-          <Kennzahl label="Prognose war" wert={forecast ? nf(forecast.total, 2) : "–"} einheit="kWh" />
+          <Kennzahl label="Prognose war" wert={forecast ? zahlText(forecast.total, 2) : "–"} einheit="kWh" />
         )}
         <Kennzahl
           label={spitze > 0 ? `Spitze um ${slotTimeRange(spitzeI).slice(0, 5)}` : "Spitze"}
-          wert={spitze > 0 ? nf(spitze * 4, 2) : "–"}
+          wert={spitze > 0 ? zahlText(spitze * 4, 2) : "–"}
           einheit="kW"
         />
         <Kennzahl
           label={`${monatText(month)}${month === heute.slice(0, 7) ? " bisher" : ""}`}
-          wert={monatLaedt ? "…" : nf(monatSumme, 1)}
+          wert={monatLaedt ? "…" : zahlText(monatSumme, 1)}
           einheit="kWh"
         />
       </Kennzahlen>
@@ -268,12 +268,12 @@ export function StromerzeugungPage() {
           <div className="ui-leer">Für diesen Tag ist kein PV-Ertrag aufgezeichnet.</div>
         ) : (
           <BalkenDiagramm
-            beschreibung={`PV-Ertrag am ${date} je Anlage und Viertelstunde, zusammen ${nf(tagesSumme, 2)} kWh`}
+            beschreibung={`PV-Ertrag am ${date} je Anlage und Viertelstunde, zusammen ${zahlText(tagesSumme, 2)} kWh`}
             anzahl={bis - von}
             xTicks={xTicks}
             titel={(i) => `${slotTimeRange(i + von)} Uhr`}
             einheit={einheit}
-            nk={einheit === "kW" ? 2 : 3}
+            nachkommastellen={einheit === "kW" ? 2 : 3}
             summe
             balken={sichtbar.map((a) => ({
               id: a.id,
@@ -330,7 +330,7 @@ export function StromerzeugungPage() {
           ) : (
             <BalkenDiagramm
               faktor={0.9}
-              beschreibung={`PV-Ertrag je Tag im ${monatText(month)}, zusammen ${nf(monatSumme, 1)} kWh`}
+              beschreibung={`PV-Ertrag je Tag im ${monatText(month)}, zusammen ${zahlText(monatSumme, 1)} kWh`}
               anzahl={tageImMonat}
               xMitte
               xTicks={[1, 8, 15, 22, 29].filter((t) => t <= tageImMonat).map((t) => ({ i: t - 1, l: `${t}.` }))}
@@ -368,16 +368,16 @@ export function StromerzeugungPage() {
                       <Punkt farbe={farbe(a.id)} />
                       {a.label}
                     </th>
-                    <td>{nf(tagVon(a.id)?.summe ?? 0, 2)}</td>
-                    <td>{nf(summeMonat[a.id] ?? 0, 1)}</td>
+                    <td>{zahlText(tagVon(a.id)?.summe ?? 0, 2)}</td>
+                    <td>{zahlText(summeMonat[a.id] ?? 0, 1)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
                   <th scope="row">Summe</th>
-                  <td>{nf(tagesSumme, 2)}</td>
-                  <td>{nf(monatSumme, 1)}</td>
+                  <td>{zahlText(tagesSumme, 2)}</td>
+                  <td>{zahlText(monatSumme, 1)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -406,9 +406,9 @@ export function StromerzeugungPage() {
                   <tr key={r.tag} className={`wahl${r.tag === date ? " aktiv" : ""}`} onClick={() => pickDate(r.tag)}>
                     <th scope="row">{Number(r.tag.slice(8, 10))}.</th>
                     {anlagen.map((a) => (
-                      <td key={a.id}>{nf(r.perSource[a.id] ?? 0, 2)}</td>
+                      <td key={a.id}>{zahlText(r.perSource[a.id] ?? 0, 2)}</td>
                     ))}
-                    <td>{nf(r.summe, 2)}</td>
+                    <td>{zahlText(r.summe, 2)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -416,9 +416,9 @@ export function StromerzeugungPage() {
                 <tr>
                   <th scope="row">Summe</th>
                   {anlagen.map((a) => (
-                    <td key={a.id}>{nf(summeMonat[a.id] ?? 0, 1)}</td>
+                    <td key={a.id}>{zahlText(summeMonat[a.id] ?? 0, 1)}</td>
                   ))}
-                  <td>{nf(monatSumme, 1)}</td>
+                  <td>{zahlText(monatSumme, 1)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -426,9 +426,9 @@ export function StromerzeugungPage() {
         </details>
       )}
       <StandortFehlt wofuer="die Ertragsprognose" />
-      <PvPrognose melde={setM} />
+      <PvPrognose melde={setMeldung} />
       <Weblinks roles="pv" titel="Weboberflächen der Wechselrichter" />
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

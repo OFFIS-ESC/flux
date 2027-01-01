@@ -68,30 +68,30 @@ const ersetze = (g: Gruppe, id: string): Gruppe => ({
 
 // Regel, die als Merker für den Urlaub dient, und wer sie abfragt.
 export function merkerRegel(): { id: string; name: string; nutzer: string[] } | null {
-  const l = db.loadRules();
+  const regeln = db.loadRules();
   const mit = einstellung().urlaubRegel;
-  const r = l.find((x) => x.id === mit) ?? l.find((x) => x.name.trim().toLowerCase() === "urlaubsmodus");
+  const regel = regeln.find((x) => x.id === mit) ?? regeln.find((x) => x.name.trim().toLowerCase() === "urlaubsmodus");
   if (
-    !r ||
-    r.onActions?.length ||
-    r.offActions?.length ||
-    r.notifyOnActivate ||
-    r.onWhen?.conditions?.length ||
-    r.onWhen?.groups?.length
+    !regel ||
+    regel.onActions?.length ||
+    regel.offActions?.length ||
+    regel.notifyOnActivate ||
+    regel.onWhen?.conditions?.length ||
+    regel.onWhen?.groups?.length
   ) {
     return null;
   }
 
   const gestartet =
-    l.some((x) => [...(x.onActions ?? []), ...(x.offActions ?? [])].some((a) => a.ruleId === r.id)) ||
-    db.loadAccessEntries().some((e: any) => e.ausloeseRegeln?.includes(r.id));
+    regeln.some((x) => [...(x.onActions ?? []), ...(x.offActions ?? [])].some((a) => a.ruleId === regel.id)) ||
+    db.loadAccessEntries().some((e: any) => e.ausloeseRegeln?.includes(regel.id));
   return gestartet
     ? null
     : {
-        id: r.id,
-        name: r.name,
-        nutzer: l
-          .filter((x) => x.id !== r.id && (fragtAb(x.onWhen, r.id) || fragtAb(x.offWhen, r.id)))
+        id: regel.id,
+        name: regel.name,
+        nutzer: regeln
+          .filter((x) => x.id !== regel.id && (fragtAb(x.onWhen, regel.id) || fragtAb(x.offWhen, regel.id)))
           .map((x) => x.name),
       };
 }
@@ -99,22 +99,22 @@ export function merkerRegel(): { id: string; name: string; nutzer: string[] } | 
 // Ersetzt die Abfragen der Merker-Regel durch die Bedingung „Urlaubsmodus“ und löscht die Regel. Nur auf Wunsch des
 // Nutzers.
 export async function loeseMerkerAb(): Promise<string | null> {
-  const m = merkerRegel();
-  if (!m) return "Es gibt keine Regel, die sich ablösen lässt.";
-  await manualTrigger(m.id, false);
-  if (einstellung().urlaubRegel === m.id) aendere({ urlaubRegel: null });
+  const merker = merkerRegel();
+  if (!merker) return "Es gibt keine Regel, die sich ablösen lässt.";
+  await manualTrigger(merker.id, false);
+  if (einstellung().urlaubRegel === merker.id) aendere({ urlaubRegel: null });
   db.saveRules(
     db
       .loadRules()
-      .filter((r) => r.id !== m.id)
-      .map((r) => ({ ...r, onWhen: ersetze(r.onWhen, m.id), offWhen: ersetze(r.offWhen, m.id) })),
+      .filter((r) => r.id !== merker.id)
+      .map((r) => ({ ...r, onWhen: ersetze(r.onWhen, merker.id), offWhen: ersetze(r.offWhen, merker.id) })),
   );
 
   // Ihre Kachel auf der Übersicht wird zur Kachel des Urlaubsmodus.
   aendereUeberall((k) => {
     let da = k.some((x) => x.typ === "urlaub");
     return k.flatMap((x) => {
-      if (x.typ !== "rule" || x.ruleId !== m.id) return [x];
+      if (x.typ !== "rule" || x.ruleId !== merker.id) return [x];
       if (da) return [];
       da = true;
       const { ruleId: _r, ...rest } = x;
@@ -126,7 +126,7 @@ export async function loeseMerkerAb(): Promise<string | null> {
   db.addLog(
     db.LOG_LEVELS.info,
     "urlaub",
-    `Die Regel „${m.name}“ ist durch die Bedingung „Urlaubsmodus“ ersetzt${m.nutzer.length ? ` in ${m.nutzer.map((n) => `„${n}“`).join(", ")}` : ""}.`,
+    `Die Regel „${merker.name}“ ist durch die Bedingung „Urlaubsmodus“ ersetzt${merker.nutzer.length ? ` in ${merker.nutzer.map((n) => `„${n}“`).join(", ")}` : ""}.`,
   );
 
   return null;
@@ -134,21 +134,21 @@ export async function loeseMerkerAb(): Promise<string | null> {
 
 // Zustand für Seite und Kachel.
 export function urlaubStand() {
-  const u = einstellung();
-  const z = zustand(u);
+  const detektor = einstellung();
+  const aktuell = zustand(detektor);
   return {
-    zustand: z,
-    start: z === "aus" ? null : (u.urlaubStart ?? null),
-    ende: z === "aus" ? null : (u.urlaubEnde ?? null),
-    regel: u.urlaubRegel ?? null,
+    zustand: aktuell,
+    start: aktuell === "aus" ? null : (detektor.urlaubStart ?? null),
+    ende: aktuell === "aus" ? null : (detektor.urlaubEnde ?? null),
+    regel: detektor.urlaubRegel ?? null,
     merker: merkerRegel(),
-    schwelleWatt: u.params.schwelleWatt ?? 15,
-    bestaetigungMin: u.params.bestaetigungMin ?? 10,
-    verbraucher: u.ueberwachteVerbraucher ?? [],
-    hue: u.ueberwachteHue ?? [],
-    wasser: u.ueberwacheWasser === true,
+    schwelleWatt: detektor.params.schwelleWatt ?? 15,
+    bestaetigungMin: detektor.params.bestaetigungMin ?? 10,
+    verbraucher: detektor.ueberwachteVerbraucher ?? [],
+    hue: detektor.ueberwachteHue ?? [],
+    wasser: detektor.ueberwacheWasser === true,
     meldungen:
-      z === "laeuft"
+      aktuell === "laeuft"
         ? getAnomalieStatus()
             .aktiv.filter((a) => a.detektorId === "urlaub")
             .map((a) => ({ id: a.id, name: a.objektName, detail: a.detail, seit: a.seit }))
@@ -157,11 +157,15 @@ export function urlaubStand() {
 }
 
 // Ein- oder ausschalten. Liefert eine Fehlermeldung oder null.
-export async function schalteUrlaub(b: { an?: unknown; start?: unknown; ende?: unknown }): Promise<string | null> {
-  if (typeof b.an !== "boolean") return "Es fehlt, ob der Urlaubsmodus ein- oder ausgeschaltet werden soll.";
-  const start = b.start || null;
-  const ende = b.ende || null;
-  if (b.an) {
+export async function schalteUrlaub(eingabe: {
+  an?: unknown;
+  start?: unknown;
+  ende?: unknown;
+}): Promise<string | null> {
+  if (typeof eingabe.an !== "boolean") return "Es fehlt, ob der Urlaubsmodus ein- oder ausgeschaltet werden soll.";
+  const start = eingabe.start || null;
+  const ende = eingabe.ende || null;
+  if (eingabe.an) {
     if ((start && !istZeit(start)) || (ende && !istZeit(ende))) return "Das Datum ist ungültig.";
     if (ende && urlaubsPhase(null, ende as string, Date.now()) === "vorbei") {
       return "Das Ende liegt in der Vergangenheit.";
@@ -170,7 +174,7 @@ export async function schalteUrlaub(b: { an?: unknown; start?: unknown; ende?: u
   }
 
   aendere(
-    b.an
+    eingabe.an
       ? { enabled: true, urlaubStart: start as string | null, urlaubEnde: ende as string | null }
       : { enabled: false, urlaubStart: null, urlaubEnde: null },
   );
@@ -180,23 +184,24 @@ export async function schalteUrlaub(b: { an?: unknown; start?: unknown; ende?: u
 }
 
 // Zeitraum und Einstellungen speichern und sofort anwenden.
-export async function speichereUrlaub(b: any): Promise<void> {
+export async function speichereUrlaub(eingabe: any): Promise<void> {
   const liste = (x: unknown, alt: string[] | undefined) =>
     Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : alt;
-  const u = einstellung();
+  const detektor = einstellung();
   const zahl = (x: unknown, min: number, alt: number | undefined) =>
     typeof x === "number" && Number.isFinite(x) ? Math.max(min, x) : alt;
 
   aendere({
     params: {
-      ...u.params,
-      schwelleWatt: zahl(b?.schwelleWatt, 1, u.params.schwelleWatt)!,
-      bestaetigungMin: zahl(b?.bestaetigungMin, 0, u.params.bestaetigungMin)!,
+      ...detektor.params,
+      schwelleWatt: zahl(eingabe?.schwelleWatt, 1, detektor.params.schwelleWatt)!,
+      bestaetigungMin: zahl(eingabe?.bestaetigungMin, 0, detektor.params.bestaetigungMin)!,
     },
-    ueberwachteVerbraucher: liste(b?.verbraucher, u.ueberwachteVerbraucher),
-    ueberwachteHue: liste(b?.hue, u.ueberwachteHue),
-    ueberwacheWasser: typeof b?.wasser === "boolean" ? b.wasser : u.ueberwacheWasser,
-    urlaubRegel: b?.regel === null || typeof b?.regel === "string" ? b.regel || null : u.urlaubRegel,
+    ueberwachteVerbraucher: liste(eingabe?.verbraucher, detektor.ueberwachteVerbraucher),
+    ueberwachteHue: liste(eingabe?.hue, detektor.ueberwachteHue),
+    ueberwacheWasser: typeof eingabe?.wasser === "boolean" ? eingabe.wasser : detektor.ueberwacheWasser,
+    urlaubRegel:
+      eingabe?.regel === null || typeof eingabe?.regel === "string" ? eingabe.regel || null : detektor.urlaubRegel,
   });
 
   await pruefeUrlaub(true);
@@ -214,9 +219,9 @@ export function pruefeUrlaub(vonHand = false): Promise<void> {
 }
 
 async function pruefe(vonHand: boolean): Promise<void> {
-  const u = einstellung();
-  const laeuft = zustand(u) === "laeuft";
-  const ende = u.urlaubEnde;
+  const detektor = einstellung();
+  const laeuft = zustand(detektor) === "laeuft";
+  const ende = detektor.urlaubEnde;
   let lief: { regel: string | null } | null = null;
   try {
     lief = JSON.parse(db.getSettingRaw(LIEF) || "null");
@@ -224,10 +229,10 @@ async function pruefe(vonHand: boolean): Promise<void> {
     /* wie nicht gelaufen */
   }
 
-  if (u.enabled && ende && urlaubsPhase(null, ende, Date.now()) === "vorbei") {
+  if (detektor.enabled && ende && urlaubsPhase(null, ende, Date.now()) === "vorbei") {
     aendere({ enabled: false, urlaubStart: null, urlaubEnde: null });
   }
-  const regel = laeuft ? (u.urlaubRegel ?? null) : null;
+  const regel = laeuft ? (detektor.urlaubRegel ?? null) : null;
   const alt = lief?.regel ?? null;
   if (laeuft === !!lief && regel === alt) return;
   // Erst merken, dann schalten: Scheitert eine Regel, meldet sie das selbst und wird nicht jede halbe Minute neu

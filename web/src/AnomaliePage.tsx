@@ -6,7 +6,7 @@
 
 import { useAusstattung } from "./haus";
 import { useCallback, useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import {
   Hinweisbox,
   Karte,
@@ -145,22 +145,25 @@ const zeit = (s: string | null) =>
       })
     : "";
 
-function Warum({ b }: { b: Begruendung }) {
-  const v = b.verlauf;
-  const tage = v
-    ? [...v.tage.map((t) => ({ t: kurz(t.tag), w: t.wert, h: false })), { t: "Meldung", w: v.heuteWert, h: true }]
+function Warum({ begruendung }: { begruendung: Begruendung }) {
+  const verlauf = begruendung.verlauf;
+  const tage = verlauf
+    ? [
+        ...verlauf.tage.map((t) => ({ t: kurz(t.tag), w: t.wert, h: false })),
+        { t: "Meldung", w: verlauf.heuteWert, h: true },
+      ]
     : [];
 
   return (
     <>
-      <p>{b.titel}</p>
+      <p>{begruendung.titel}</p>
       <Werteliste
-        zeilen={b.felder.map((f): [string, any] => [f.label, f.hervor ? <strong>{f.wert}</strong> : f.wert])}
+        zeilen={begruendung.felder.map((f): [string, any] => [f.label, f.hervor ? <strong>{f.wert}</strong> : f.wert])}
       />
-      {v && v.tage.length > 0 && (
+      {verlauf && verlauf.tage.length > 0 && (
         <BalkenDiagramm
           anzahl={tage.length}
-          einheit={v.einheit}
+          einheit={verlauf.einheit}
           titel={(i) => tage[i].t}
           xMitte
           beschreibung="Verlauf bis zur Meldung"
@@ -169,8 +172,16 @@ function Warum({ b }: { b: Begruendung }) {
             { id: "h", label: "gemeldet", farbe: "#c62f26", werte: tage.map((t) => (t.h ? t.w : 0)) },
           ]}
           linien={
-            v.schwelleOben != null
-              ? [{ id: "s", label: "Grenze", farbe: "#5c6b73", strich: "4 4", werte: tage.map(() => v.schwelleOben!) }]
+            verlauf.schwelleOben != null
+              ? [
+                  {
+                    id: "s",
+                    label: "Grenze",
+                    farbe: "#5c6b73",
+                    strich: "4 4",
+                    werte: tage.map(() => verlauf.schwelleOben!),
+                  },
+                ]
               : []
           }
           xTicks={[0, tage.length - 1].filter((x, i, a) => a.indexOf(x) === i).map((i) => ({ i, l: tage[i].t }))}
@@ -196,19 +207,19 @@ const Urteil = ({ onWahl, busy }: { onWahl: (f: string) => void; busy: boolean }
 );
 
 export function AnomaliePage() {
-  const a = useAusstattung();
-  const [d, setD] = useState<Daten | null>(null);
+  const ausstattung = useAusstattung();
+  const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState(false);
   const [entwurf, setEntwurf] = useState<Konfig | null>(null);
   const [mehr, setMehr] = useState(10);
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     try {
       const j = await (await fetch("api/anomalie/status")).json();
       if (!j.ok) throw new Error();
-      setD(j);
+      setDaten(j);
       setFehler(false);
     } catch {
       setFehler(true);
@@ -221,35 +232,37 @@ export function AnomaliePage() {
     return () => clearInterval(t);
   }, [lade]);
 
-  const k = entwurf ?? d?.config;
+  const konfig = entwurf ?? daten?.config;
   const setze = (id: string, p: Partial<Detektor>) => {
-    if (k) setEntwurf({ ...k, detektoren: k.detektoren.map((x) => (x.id === id ? { ...x, ...p } : x)) });
+    if (konfig) setEntwurf({ ...konfig, detektoren: konfig.detektoren.map((x) => (x.id === id ? { ...x, ...p } : x)) });
   };
   const aktion = async (pfad: string, body: unknown, text: string) => {
     setBusy(true);
     const r = await sende(`api/anomalie/${pfad}`, body);
-    setM(r.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${r.error ?? "unbekannter Fehler"}` });
+    setMeldung(r.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${r.error ?? "unbekannter Fehler"}` });
     await lade();
     setBusy(false);
   };
 
   const speichern = async () => {
     setBusy(true);
-    const r = await sende(
+    const ergebnis = await sende(
       "api/anomalie/config",
       entwurf && { ...entwurf, detektoren: entwurf.detektoren.filter((x) => x.id !== "urlaub") },
     );
-    if (r.ok) {
+    if (ergebnis.ok) {
       await lade();
       setEntwurf(null);
     }
-    setM(
-      r.ok ? { ok: true, text: "Einstellungen gespeichert." } : { ok: false, text: `Nicht gespeichert: ${r.error}` },
+    setMeldung(
+      ergebnis.ok
+        ? { ok: true, text: "Einstellungen gespeichert." }
+        : { ok: false, text: `Nicht gespeichert: ${ergebnis.error}` },
     );
     setBusy(false);
   };
 
-  if (!d || !k) {
+  if (!daten || !konfig) {
     return (
       <Seite titel="Anomalien">
         {fehler ? (
@@ -268,7 +281,7 @@ export function AnomaliePage() {
     );
   }
 
-  const { aktiv, quittiert } = d.status;
+  const { aktiv, quittiert } = daten.status;
   return (
     <Seite
       titel="Anomalien"
@@ -288,7 +301,7 @@ export function AnomaliePage() {
     >
       <Karte
         titel={
-          !d.status.enabled
+          !daten.status.enabled
             ? "Erkennung ist ausgeschaltet"
             : aktiv.length
               ? `${aktiv.length} ${aktiv.length === 1 ? "Auffälligkeit" : "Auffälligkeiten"}`
@@ -297,68 +310,70 @@ export function AnomaliePage() {
       >
         {!aktiv.length && !quittiert.length && (
           <div className="ui-neben">
-            {d.status.enabled
+            {daten.status.enabled
               ? "Es liegt nichts Auffälliges vor."
               : "Du kannst sie unten bei „Was geprüft wird“ einschalten."}
           </div>
         )}
-        {aktiv.map((a) => (
+        {aktiv.map((anomalie) => (
           <Klappzeile
-            key={a.id}
+            key={anomalie.id}
             punkt="#c62f26"
             auf={aktiv.length === 1}
-            name={a.objektName}
-            neben={`${a.detektorName}, seit ${zeit(a.seit)}`}
+            name={anomalie.objektName}
+            neben={`${anomalie.detektorName}, seit ${zeit(anomalie.seit)}`}
           >
-            <p>{a.detail}</p>
-            {a.begruendung && (
+            <p>{anomalie.detail}</p>
+            {anomalie.begruendung && (
               <details className="qu-mehr">
                 <summary>Warum gemeldet?</summary>
-                <Warum b={a.begruendung} />
+                <Warum begruendung={anomalie.begruendung} />
               </details>
             )}
             <Urteil
               busy={busy}
-              onWahl={(feedback) => aktion("feedback", { id: a.id, feedback }, "Danke, die Bewertung ist gespeichert.")}
+              onWahl={(feedback) =>
+                aktion("feedback", { id: anomalie.id, feedback }, "Danke, die Bewertung ist gespeichert.")
+              }
             />
             <button
               type="button"
               className="ui-btn"
               style={{ marginTop: 8 }}
               disabled={busy}
-              onClick={() => aktion("quittieren", { id: a.id }, "Meldung ausgeblendet.")}
+              onClick={() => aktion("quittieren", { id: anomalie.id }, "Meldung ausgeblendet.")}
             >
               Ohne Bewertung ausblenden
             </button>
           </Klappzeile>
         ))}
-        {quittiert.map((a) => (
+        {quittiert.map((anomalie) => (
           <Klappzeile
-            key={a.id}
+            key={anomalie.id}
             ruht
             punkt="#a9b6ae"
-            name={a.objektName}
-            neben={`${a.detektorName}, ausgeblendet, besteht seit ${zeit(a.seit)}`}
+            name={anomalie.objektName}
+            neben={`${anomalie.detektorName}, ausgeblendet, besteht seit ${zeit(anomalie.seit)}`}
           >
-            <p>{a.detail}</p>
+            <p>{anomalie.detail}</p>
           </Klappzeile>
         ))}
       </Karte>
-      {d.vorschlaege.length > 0 && (
+      {daten.vorschlaege.length > 0 && (
         <Karte titel="Vorschläge" info={<p>Abgeleitet aus deinen Bewertungen.</p>}>
-          {d.vorschlaege.map((v) => (
-            <div key={v.id} className="lp-stopp">
-              <div>{v.text}</div>
-              {v.art !== "positiv" && (
+          {daten.vorschlaege.map((vorschlag) => (
+            <div key={vorschlag.id} className="lp-stopp">
+              <div>{vorschlag.text}</div>
+              {vorschlag.art !== "positiv" && (
                 <button
                   type="button"
                   className="ui-btn"
                   style={{ marginTop: 6 }}
                   disabled={busy || !!entwurf}
                   title={entwurf ? "erst speichern" : undefined}
-                  onClick={() => aktion("vorschlag", { id: v.id }, "Vorschlag übernommen.")}
+                  onClick={() => aktion("vorschlag", { id: vorschlag.id }, "Vorschlag übernommen.")}
                 >
-                  {v.art === "ignorieren" ? "Nicht mehr überwachen" : "Weniger empfindlich"}
+                  {vorschlag.art === "ignorieren" ? "Nicht mehr überwachen" : "Weniger empfindlich"}
                 </button>
               )}
             </div>
@@ -369,79 +384,82 @@ export function AnomaliePage() {
         titel="Was geprüft wird"
         rechts={
           <Schalter
-            an={k.enabled}
+            an={konfig.enabled}
             label="Anomalie-Erkennung insgesamt"
-            onChange={(enabled) => setEntwurf({ ...k, enabled })}
+            onChange={(enabled) => setEntwurf({ ...konfig, enabled })}
           />
         }
       >
-        {k.detektoren
+        {konfig.detektoren
           .filter(
-            (x) => DETEKTOREN[x.id] && (x.id !== "pv-string" || a.pv) && (x.id !== "grid-trotz-speicher" || a.speicher),
+            (x) =>
+              DETEKTOREN[x.id] &&
+              (x.id !== "pv-string" || ausstattung.pv) &&
+              (x.id !== "grid-trotz-speicher" || ausstattung.speicher),
           )
-          .map((x) => {
-            const i = DETEKTOREN[x.id];
-            const an = k.enabled && x.enabled;
+          .map((detektor) => {
+            const info = DETEKTOREN[detektor.id];
+            const an = konfig.enabled && detektor.enabled;
             return (
               <Klappzeile
-                key={x.id}
+                key={detektor.id}
                 ruht={!an}
-                name={i.l}
-                neben={i.was}
+                name={info.l}
+                neben={info.was}
                 rechts={
                   <Schalter
-                    an={x.enabled}
-                    disabled={!k.enabled}
-                    label={i.l}
-                    onChange={(enabled) => setze(x.id, { enabled })}
+                    an={detektor.enabled}
+                    disabled={!konfig.enabled}
+                    label={info.l}
+                    onChange={(enabled) => setze(detektor.id, { enabled })}
                   />
                 }
               >
                 <Formular>
-                  {i.p.map(([f, l, e, std, min, max, h]) => (
+                  {info.p.map(([feldname, beschriftung, einheit, std, min, max, hinweis]) => (
                     <ZahlFeld
-                      key={f}
-                      label={l}
-                      einheit={e}
+                      key={feldname}
+                      label={beschriftung}
+                      einheit={einheit}
                       min={min}
                       max={max}
-                      hinweis={h}
-                      wert={x.params[f] ?? std}
+                      hinweis={hinweis}
+                      wert={detektor.params[feldname] ?? std}
                       onChange={(v) => {
-                        if (v !== "") setze(x.id, { params: { ...x.params, [f]: v } });
+                        if (v !== "") setze(detektor.id, { params: { ...detektor.params, [feldname]: v } });
                       }}
                     />
                   ))}
                 </Formular>
-                {x.id === "verbrauch-baseline" && (
+                {detektor.id === "verbrauch-baseline" && (
                   <>
                     <h4 className="ui-zwischentitel">Geräte und gelernter Verbrauch</h4>
                     <p className="ui-neben">„Automatisch“ überlässt FLUX die Entscheidung, ob sich ein Gerät eignet.</p>
-                    {d.objekte.verbraucher.map((g) => {
-                      const n = d.baselineTransparenz.find((y) => y.objektId === g.id);
-                      const nie = x.ignoriert.includes(g.id);
-                      const immer = !nie && (x.erzwungen ?? []).includes(g.id);
-                      const hat = !!n && n.tage.length > 0;
+                    {daten.objekte.verbraucher.map((geraet) => {
+                      const normal = daten.baselineTransparenz.find((y) => y.objektId === geraet.id);
+                      const nie = detektor.ignoriert.includes(geraet.id);
+                      const immer = !nie && (detektor.erzwungen ?? []).includes(geraet.id);
+                      const hat = !!normal && normal.tage.length > 0;
                       return (
                         <Klappzeile
-                          key={g.id}
-                          ruht={nie || (!immer && !n?.geeignet)}
-                          name={g.label}
+                          key={geraet.id}
+                          ruht={nie || (!immer && !normal?.geeignet)}
+                          name={geraet.label}
                           neben={
                             nie
                               ? "wird nicht überwacht"
                               : !hat
                                 ? "noch keine Daten"
-                                : n!.geeignet || immer
-                                  ? `üblich ${nf(n!.mittelKwh, 2)} kWh am Tag, Meldung ab ${nf(n!.schwelleObenKwh, 2)}`
-                                  : n!.variationsKoeffProzent != null &&
-                                      n!.variationsKoeffProzent > (x.params.maxVariationsKoeff ?? 40)
-                                    ? `schwankt zu stark (${nf(n!.variationsKoeffProzent, 0)} %), wird ausgelassen`
+                                : normal!.geeignet || immer
+                                  ? `üblich ${zahlText(normal!.mittelKwh, 2)} kWh am Tag, Meldung ab ${zahlText(normal!.schwelleObenKwh, 2)}`
+                                  : normal!.variationsKoeffProzent != null &&
+                                      normal!.variationsKoeffProzent > (detektor.params.maxVariationsKoeff ?? 40)
+                                    ? `schwankt zu stark (${zahlText(normal!.variationsKoeffProzent, 0)} %), wird ausgelassen`
                                     : "verbraucht zu wenig, wird ausgelassen"
                           }
                         >
                           <Umschalter
-                            label={`Überwachung ${g.label}`}
+                            label={`Überwachung ${geraet.label}`}
                             optionen={[
                               { v: "auto", l: "Automatisch" },
                               { v: "immer", l: "Immer" },
@@ -449,11 +467,14 @@ export function AnomaliePage() {
                             ]}
                             wert={nie ? "nie" : immer ? "immer" : "auto"}
                             onChange={(v) =>
-                              setze(x.id, {
-                                ignoriert: [...x.ignoriert.filter((y) => y !== g.id), ...(v === "nie" ? [g.id] : [])],
+                              setze(detektor.id, {
+                                ignoriert: [
+                                  ...detektor.ignoriert.filter((y) => y !== geraet.id),
+                                  ...(v === "nie" ? [geraet.id] : []),
+                                ],
                                 erzwungen: [
-                                  ...(x.erzwungen ?? []).filter((y) => y !== g.id),
-                                  ...(v === "immer" ? [g.id] : []),
+                                  ...(detektor.erzwungen ?? []).filter((y) => y !== geraet.id),
+                                  ...(v === "immer" ? [geraet.id] : []),
                                 ],
                               })
                             }
@@ -461,13 +482,18 @@ export function AnomaliePage() {
                           {hat && (
                             <div style={{ marginTop: 8 }}>
                               <BalkenDiagramm
-                                anzahl={n!.tage.length}
+                                anzahl={normal!.tage.length}
                                 einheit="kWh"
-                                titel={(j) => kurz(n!.tage[j].tag)}
+                                titel={(j) => kurz(normal!.tage[j].tag)}
                                 xMitte
-                                beschreibung={`Tagesverbrauch ${g.label}`}
+                                beschreibung={`Tagesverbrauch ${geraet.label}`}
                                 balken={[
-                                  { id: "v", label: "Verbrauch", farbe: "#3f6fb5", werte: n!.tage.map((t) => t.kwh) },
+                                  {
+                                    id: "v",
+                                    label: "Verbrauch",
+                                    farbe: "#3f6fb5",
+                                    werte: normal!.tage.map((t) => t.kwh),
+                                  },
                                 ]}
                                 linien={[
                                   {
@@ -475,12 +501,12 @@ export function AnomaliePage() {
                                     label: "Meldung ab",
                                     farbe: "#c62f26",
                                     strich: "4 4",
-                                    werte: n!.tage.map(() => n!.schwelleObenKwh),
+                                    werte: normal!.tage.map(() => normal!.schwelleObenKwh),
                                   },
                                 ]}
-                                xTicks={[0, n!.tage.length - 1]
+                                xTicks={[0, normal!.tage.length - 1]
                                   .filter((q, j, a) => a.indexOf(q) === j)
-                                  .map((j) => ({ i: j, l: kurz(n!.tage[j].tag) }))}
+                                  .map((j) => ({ i: j, l: kurz(normal!.tage[j].tag) }))}
                               />
                             </div>
                           )}
@@ -499,37 +525,37 @@ export function AnomaliePage() {
               label="Einstellung vorschlagen nach"
               einheit="gleichen Bewertungen"
               min={2}
-              wert={k.vorschlagSchwelle ?? 3}
+              wert={konfig.vorschlagSchwelle ?? 3}
               onChange={(v) => {
-                if (v !== "") setEntwurf({ ...k, vorschlagSchwelle: v });
+                if (v !== "") setEntwurf({ ...konfig, vorschlagSchwelle: v });
               }}
             />
           </Formular>
         </div>
       </Karte>
       <Karte titel="Verlauf">
-        {d.historie.length === 0 ? (
+        {daten.historie.length === 0 ? (
           <div className="ui-leer">Bisher gab es keine abgeschlossene Auffälligkeit.</div>
         ) : (
           <>
-            {d.historie.slice(0, mehr).map((a) => (
+            {daten.historie.slice(0, mehr).map((anomalie) => (
               <Klappzeile
-                key={a.id}
-                name={a.objektName}
-                neben={`${a.detektorName}, bis ${zeit(a.beendetAm)}`}
-                wert={a.feedback ? URTEIL.find(([v]) => v === a.feedback)?.[1] : undefined}
+                key={anomalie.id}
+                name={anomalie.objektName}
+                neben={`${anomalie.detektorName}, bis ${zeit(anomalie.beendetAm)}`}
+                wert={anomalie.feedback ? URTEIL.find(([v]) => v === anomalie.feedback)?.[1] : undefined}
               >
-                <p>{a.detail}</p>
-                {a.begruendung && <Warum b={a.begruendung} />}
+                <p>{anomalie.detail}</p>
+                {anomalie.begruendung && <Warum begruendung={anomalie.begruendung} />}
                 <Urteil
                   busy={busy}
                   onWahl={(feedback) =>
-                    aktion("feedback", { id: a.id, feedback }, "Danke, die Bewertung ist gespeichert.")
+                    aktion("feedback", { id: anomalie.id, feedback }, "Danke, die Bewertung ist gespeichert.")
                   }
                 />
               </Klappzeile>
             ))}
-            {d.historie.length > mehr && (
+            {daten.historie.length > mehr && (
               <button type="button" className="ui-btn" style={{ marginTop: 10 }} onClick={() => setMehr(mehr + 30)}>
                 Ältere anzeigen
               </button>
@@ -538,7 +564,7 @@ export function AnomaliePage() {
         )}
       </Karte>
       <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => setEntwurf(null)} />
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

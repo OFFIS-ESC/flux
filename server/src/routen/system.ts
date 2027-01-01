@@ -18,7 +18,7 @@ export const router = Router();
 
 // --- SSE: Live-State-Stream ---
 router.get("/api/stream", (req, res) => {
-  const r = rechteVon(req);
+  const rechte = rechteVon(req);
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache",
@@ -28,17 +28,17 @@ router.get("/api/stream", (req, res) => {
   res.flushHeaders();
 
   // sofort aktuellen State senden
-  res.write(`data: ${JSON.stringify(filtereState(getState(), r))}\n\n`);
+  res.write(`data: ${JSON.stringify(filtereState(getState(), rechte))}\n\n`);
 
   const unsubscribe = subscribe((state) => {
-    res.write(`data: ${JSON.stringify(filtereState(state, r))}\n\n`);
+    res.write(`data: ${JSON.stringify(filtereState(state, rechte))}\n\n`);
   });
 
   // Heartbeat gegen Timeouts
-  const hb = setInterval(() => res.write(": ping\n\n"), 20000);
+  const wecker = setInterval(() => res.write(": ping\n\n"), 20000);
 
   req.on("close", () => {
-    clearInterval(hb);
+    clearInterval(wecker);
     unsubscribe();
   });
 });

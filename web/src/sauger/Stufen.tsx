@@ -7,24 +7,24 @@ import { Umschalter } from "../ui/Bausteine";
 import { SAUGSTUFEN, WASSERSTUFEN, type Auswahl, type kannHaus } from "./daten";
 
 export function Stufen({
-  a,
+  auswahl,
   set,
   kann,
 }: {
   kann: ReturnType<typeof kannHaus>;
-  a: Omit<Auswahl, "raeume">;
+  auswahl: Omit<Auswahl, "raeume">;
   set: (p: Partial<Auswahl>) => void;
 }) {
-  const o = (l: Array<[number, string]>) => l.map(([v, t]) => ({ v, l: t }));
+  const alsOptionen = (l: Array<[number, string]>) => l.map(([v, t]) => ({ v, l: t }));
   return (
     <div className="sr-stufen">
-      {kann.ablauf && (a.art === "beides" || a.art === "nacheinander") && (
+      {kann.ablauf && (auswahl.art === "beides" || auswahl.art === "nacheinander") && (
         <div>
           <span>Ablauf</span>
           <Umschalter
             breit
             label="Ablauf"
-            wert={a.art}
+            wert={auswahl.art}
             onChange={(art) => set({ art })}
             optionen={[
               { v: "beides", l: "Zugleich" },
@@ -33,27 +33,27 @@ export function Stufen({
           />
         </div>
       )}
-      {a.art !== "wischen" && (
+      {auswahl.art !== "wischen" && (
         <div>
           <span>Saugkraft</span>
           <Umschalter
             breit
             label="Saugkraft"
-            wert={a.saug}
+            wert={auswahl.saug}
             onChange={(saug) => set({ saug })}
-            optionen={o(SAUGSTUFEN)}
+            optionen={alsOptionen(SAUGSTUFEN)}
           />
         </div>
       )}
-      {a.art !== "saugen" && (
+      {auswahl.art !== "saugen" && (
         <div>
           <span>Wasser</span>
           <Umschalter
             breit
             label="Wasser"
-            wert={a.wasser}
+            wert={auswahl.wasser}
             onChange={(wasser) => set({ wasser })}
-            optionen={o(WASSERSTUFEN)}
+            optionen={alsOptionen(WASSERSTUFEN)}
           />
         </div>
       )}
@@ -63,7 +63,7 @@ export function Stufen({
           <Umschalter
             breit
             label="Durchgänge"
-            wert={Math.min(a.mal, kann.mal)}
+            wert={Math.min(auswahl.mal, kann.mal)}
             onChange={(mal) => set({ mal })}
             optionen={[1, 2, 3].slice(0, kann.mal).map((v) => ({ v, l: `${v}×` }))}
           />

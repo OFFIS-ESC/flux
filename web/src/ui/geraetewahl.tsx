@@ -35,7 +35,7 @@ export function useGeraetewahl(
   art: keyof typeof ART,
   { alle = false, nur }: { alle?: boolean; nur?: (g: Geraet) => boolean } = {},
 ): { id: string | null; frage: string; geraete: Geraet[]; wahl: ReactNode } {
-  const [da, setDa] = useState<Geraet[]>(listen[art] ?? []);
+  const [alleGeraete, setAlleGeraete] = useState<Geraet[]>(listen[art] ?? []);
   const [id, setId] = useState(gemerkt[art] ?? "");
   useEffect(() => {
     let ab = false;
@@ -44,7 +44,7 @@ export function useGeraetewahl(
       .then((j) => {
         if (!ab && j?.ok) {
           listen[art] = j[ART[art].feld];
-          setDa(listen[art]);
+          setAlleGeraete(listen[art]);
         }
       })
       .catch(() => {});
@@ -54,17 +54,17 @@ export function useGeraetewahl(
     };
   }, [art]);
 
-  const l = nur ? da.filter(nur) : da;
-  const gueltig = l.some((g) => g.id === id) ? id : alle ? "" : (l[0]?.id ?? "");
-  if (l.length < 2) return { id: null, frage: "", geraete: l, wahl: null };
+  const geraete = nur ? alleGeraete.filter(nur) : alleGeraete;
+  const gueltig = geraete.some((g) => g.id === id) ? id : alle ? "" : (geraete[0]?.id ?? "");
+  if (geraete.length < 2) return { id: null, frage: "", geraete: geraete, wahl: null };
   return {
     id: gueltig || null,
-    geraete: l,
+    geraete: geraete,
     frage: gueltig ? `&${art === "speicher" ? "speicher" : "geraet"}=${encodeURIComponent(gueltig)}` : "",
     wahl: (
       <Umschalter
         label={ART[art].label}
-        optionen={[...(alle ? [{ v: "", l: "Alle" }] : []), ...l.map((g) => ({ v: g.id, l: g.label }))]}
+        optionen={[...(alle ? [{ v: "", l: "Alle" }] : []), ...geraete.map((g) => ({ v: g.id, l: g.label }))]}
         wert={gueltig}
         onChange={(v) => {
           gemerkt[art] = v;

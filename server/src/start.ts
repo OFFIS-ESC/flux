@@ -285,15 +285,15 @@ function starteSpritUndFahrzeug() {
 
   const dienst = (id: string, ok: boolean, titel: string, folge: string, fehler: string | undefined, seite: string) => {
     if (ok) return behoben(id);
-    const u = erklaere(fehler);
+    const erklaerung = erklaere(fehler);
     stoerung(
       id,
       {
         stufe: "warnung",
         titel,
         folge,
-        tun: u.tun ?? "Prüfe die Zugangsdaten unter Einstellungen, Quellen.",
-        detail: mitTechnik(u),
+        tun: erklaerung.tun ?? "Prüfe die Zugangsdaten unter Einstellungen, Quellen.",
+        detail: mitTechnik(erklaerung),
         seite,
       },
       { ab: 3 },
@@ -315,27 +315,28 @@ function starteSpritUndFahrzeug() {
     for (const stationId of stationen) {
       try {
         const cfg = { apiKey: src.fuelApiKey ?? "", stationId };
-        const p = await readFuelPrices(cfg);
-        if (p.ok) {
+        const preise = await readFuelPrices(cfg);
+        if (preise.ok) {
           const st = await readFuelStation(cfg);
-          if (st.name) p.stationName = st.place && !st.name.includes(st.place) ? `${st.name}, ${st.place}` : st.name;
+          if (st.name)
+            preise.stationName = st.place && !st.name.includes(st.place) ? `${st.name}, ${st.place}` : st.name;
         }
         const key = `${src.id}::${stationId}`;
-        setFuelState(key, p);
+        setFuelState(key, preise);
         dienst(
           `sprit:${key}`,
-          p.ok,
-          `Spritpreise für „${p.stationName ?? src.label}“ kommen nicht an`,
+          preise.ok,
+          `Spritpreise für „${preise.stationName ?? src.label}“ kommen nicht an`,
           "Die Preise bleiben auf dem letzten Stand.",
-          p.error,
+          preise.error,
           "spritpreise",
         );
 
-        if (p.ok && src.fuelPersist) {
+        if (preise.ok && src.fuelPersist) {
           const d = new Date();
           const pad = (n: number) => String(n).padStart(2, "0");
           const ts = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
-          db.saveFuelPrice(key, ts, p.e5 ?? null, p.e10 ?? null, p.diesel ?? null);
+          db.saveFuelPrice(key, ts, preise.e5 ?? null, preise.e10 ?? null, preise.diesel ?? null);
         }
       } catch (e: any) {
         dienst(
@@ -356,7 +357,7 @@ function starteSpritUndFahrzeug() {
     for (const src of getSources().filter((s) => s.role === "pleosVehicle" && s.enabled !== false)) {
       if (!faellig(src, 300)) continue;
       try {
-        const d = istSystem(src.connection)
+        const daten = istSystem(src.connection)
           ? await readSource(src).then((r) => autoZustand(r, systemStandort(src)))
           : await readPleosData({
               brand: src.pleosBrand ?? "hyundai",
@@ -365,37 +366,38 @@ function starteSpritUndFahrzeug() {
               vin: src.pleosVin ?? "",
             });
 
-        setPleosState(src.id, d);
+        setPleosState(src.id, daten);
         dienst(
           `fahrzeug:${src.id}`,
-          d.ok,
+          daten.ok,
           `Fahrzeugdaten von „${src.label}“ kommen nicht an`,
           "Ladestand und Reichweite sind veraltet, Regeln dazu lösen nicht aus.",
-          d.error,
+          daten.error,
           "elektroauto",
         );
 
-        if (d.ok && src.pleosPersistPos && d.lat != null && d.lon != null) {
+        if (daten.ok && src.pleosPersistPos && daten.lat != null && daten.lon != null) {
           const dt = new Date();
           const pad = (n: number) => String(n).padStart(2, "0");
           const ts = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}:00`;
           const letzte = db.getVehiclePos(src.id, "0000", "9999").slice(-1)[0];
-          const gleich = letzte && Math.abs(letzte.lat - d.lat) < 0.00005 && Math.abs(letzte.lon - d.lon) < 0.00005;
-          if (!gleich) db.saveVehiclePos(src.id, ts, d.lat, d.lon, d.soc ?? null);
+          const gleich =
+            letzte && Math.abs(letzte.lat - daten.lat) < 0.00005 && Math.abs(letzte.lon - daten.lon) < 0.00005;
+          if (!gleich) db.saveVehiclePos(src.id, ts, daten.lat, daten.lon, daten.soc ?? null);
         }
 
         // Gewählte Fahrzeug-Messwerte (persistLabels) in device_data aufzeichnen.
-        if (d.ok) {
+        if (daten.ok) {
           const gewaehlt = new Set(src.persistLabels ?? []);
           if (gewaehlt.size > 0) {
             const werte: Record<string, number | null | undefined> = {
-              Ladestand: d.soc,
-              Reichweite: d.rangeKm,
-              Kilometerstand: d.odometerKm,
-              Ladeziel: d.limitSoc,
-              Ladezeit: d.timeToFullMin,
-              Innentemperatur: d.innenTemp,
-              "12-V-Batterie": d.twelveVSoc,
+              Ladestand: daten.soc,
+              Reichweite: daten.rangeKm,
+              Kilometerstand: daten.odometerKm,
+              Ladeziel: daten.limitSoc,
+              Ladezeit: daten.timeToFullMin,
+              Innentemperatur: daten.innenTemp,
+              "12-V-Batterie": daten.twelveVSoc,
             };
 
             const series: Record<string, number> = {};
@@ -498,12 +500,12 @@ function starteCo2Bilanz() {
       {
         const intens = getLetzteCo2Intensitaet();
         if (!intens) return;
-        const p = (n: number) => String(n).padStart(2, "0");
+        const zweistellig = (n: number) => String(n).padStart(2, "0");
         const now = new Date();
         // Die letzten ~40 min abdecken (mehrere Viertelstunden, falls ein Tick ausfiel).
         const von = new Date(now.getTime() - 45 * 60 * 1000);
         const isoTs = (d: Date) =>
-          `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+          `${d.getFullYear()}-${zweistellig(d.getMonth() + 1)}-${zweistellig(d.getDate())}T${zweistellig(d.getHours())}:${zweistellig(d.getMinutes())}`;
         const vs = db.getViertelstunden(isoTs(von), isoTs(now));
         // Nur abgeschlossene Viertelstunden (nicht die laufende) schreiben.
         const laufendeVs = new Date(now);

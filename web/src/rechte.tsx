@@ -56,34 +56,34 @@ export const darf = (stufe: Stufe, extra?: Extra, wer = ich): boolean =>
   RANG[wer.stufe] >= RANG[stufe] && (!extra || wer.stufe === "verwalten" || wer.extras.includes(extra));
 
 // Seiten, die mehr als „Ansehen“ brauchen.
-const V: [Stufe] = ["verwalten"];
+const VERWALTEN: [Stufe] = ["verwalten"];
 
 const SEITEN: Record<string, [Stufe, Extra?]> = {
-  energysharing: V,
+  energysharing: VERWALTEN,
   "wp-steuerung": ["bedienen"],
   "waermepumpe-steuerung": ["bedienen"],
   kameras: ["ansehen", "kameras"],
-  zugangskontrolle: V,
-  smgw: V,
-  energiekosten: V,
-  wassertarif: V,
-  brennstofftarif: V,
-  einrichtung: V,
-  anlage: V,
-  zaehler: V,
-  quellen: V,
-  senken: V,
-  eebus: V,
-  homeassistant: V,
-  lastprofile: V,
-  importexport: V,
-  datenverwaltung: V,
-  benachrichtigungen: V,
-  zugriff: V,
-  automatisierung: V,
-  debug: V,
-  "hilfe-api": V,
-  "hilfe-konfiguration": V,
+  zugangskontrolle: VERWALTEN,
+  smgw: VERWALTEN,
+  energiekosten: VERWALTEN,
+  wassertarif: VERWALTEN,
+  brennstofftarif: VERWALTEN,
+  einrichtung: VERWALTEN,
+  anlage: VERWALTEN,
+  zaehler: VERWALTEN,
+  quellen: VERWALTEN,
+  senken: VERWALTEN,
+  eebus: VERWALTEN,
+  homeassistant: VERWALTEN,
+  lastprofile: VERWALTEN,
+  importexport: VERWALTEN,
+  datenverwaltung: VERWALTEN,
+  benachrichtigungen: VERWALTEN,
+  zugriff: VERWALTEN,
+  automatisierung: VERWALTEN,
+  debug: VERWALTEN,
+  "hilfe-api": VERWALTEN,
+  "hilfe-konfiguration": VERWALTEN,
 };
 
 // Darf der Nutzer diese Seite sehen?

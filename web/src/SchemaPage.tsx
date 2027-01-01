@@ -18,7 +18,7 @@ import { merkeHeizung } from "./WpEnergieflussPage";
 import { Hinweisbox, Karte, Seite } from "./ui/Bausteine";
 
 const LIVE: Ziel = ["wp-energiefluss", "Liveansicht"];
-const WW: Ziel = ["warmwasser", "Warmwasser"];
+const ziel: Ziel = ["warmwasser", "Warmwasser"];
 const BILANZ: Ziel = ["waermebilanz", "Wärmebilanz"];
 
 const AUTO: Ziel[] = [
@@ -43,12 +43,12 @@ const ZIEL: Partial<Record<Art, Ziel[]>> = {
   ofen: [LIVE, BILANZ],
   direktheizung: [LIVE, BILANZ],
   anderes: [BILANZ],
-  speicher: [WW],
-  heizstab: [WW, BILANZ],
-  solarthermie: [WW, BILANZ],
-  wwwp: [WW, BILANZ],
-  durchlauferhitzer: [LIVE, WW, BILANZ],
-  zapfstellen: [WW],
+  speicher: [ziel],
+  heizstab: [ziel, BILANZ],
+  solarthermie: [ziel, BILANZ],
+  wwwp: [ziel, BILANZ],
+  durchlauferhitzer: [LIVE, ziel, BILANZ],
+  zapfstellen: [ziel],
   wasser: [
     ["wasserverbrauch", "Wasserverbrauch"],
     ["wassertarif", "Wassertarif & Zähler"],
@@ -73,7 +73,7 @@ const ZIEL: Partial<Record<Art, Ziel[]>> = {
 const TITEL = { waerme: "Wärmeschema", strom: "Stromschema" };
 
 export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigate: (r: string) => void }) {
-  const [d, setD] = useState<(Live & { anlage: Anlage | null }) | null>(null);
+  const [daten, setDaten] = useState<(Live & { anlage: Anlage | null }) | null>(null);
   const [fehler, setFehler] = useState(false);
   const [wahl, setWahl] = useState<string | null>(null);
   const haus = useAusstattung();
@@ -87,7 +87,7 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
         })
         .then((j) => {
           if (!ab) {
-            setD(j);
+            setDaten(j);
             setFehler(false);
           }
         })
@@ -96,42 +96,45 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
         });
 
     void lade();
-    const t = setInterval(lade, 5000);
+    const wecker = setInterval(lade, 5000);
     return () => {
       ab = true;
-      clearInterval(t);
+      clearInterval(wecker);
     };
   }, []);
 
-  const a = d?.anlage ?? null;
-  const plan = a && JSON.stringify(a);
-  const b = useMemo(() => (plan ? (art === "waerme" ? waermeBild : stromBild)(JSON.parse(plan)) : null), [plan, art]);
-  const raeume = a && !fehler ? a.teile.filter((x) => x.art === "raum" && d?.teile[x.id]) : [];
-  const t = a && wahl ? teil(a, wahl) : undefined;
-  const l = t && d?.teile[t.id];
+  const anlage = daten?.anlage ?? null;
+  const plan = anlage && JSON.stringify(anlage);
+  const bild = useMemo(
+    () => (plan ? (art === "waerme" ? waermeBild : stromBild)(JSON.parse(plan)) : null),
+    [plan, art],
+  );
+  const raeume = anlage && !fehler ? anlage.teile.filter((x) => x.art === "raum" && daten?.teile[x.id]) : [];
+  const gewaehltes = anlage && wahl ? teil(anlage, wahl) : undefined;
+  const live = gewaehltes && daten?.teile[gewaehltes.id];
   // Die Liveansicht gibt es nur für Geräte, deren Inneres FLUX zeichnen kann.
   const ziele =
-    !t || t.status !== "betrieb"
+    !gewaehltes || gewaehltes.status !== "betrieb"
       ? []
-      : (ZIEL[t.art] ?? []).filter(
+      : (ZIEL[gewaehltes.art] ?? []).filter(
           ([r]) =>
             darfSeite(r) &&
             (!SEITEN[r] || SEITEN[r].da(haus)) &&
             (r !== LIVE[0] ||
-              (t.art === "waermepumpe"
+              (gewaehltes.art === "waermepumpe"
                 ? haus.wpBild
-                : ["kessel", "fernwaerme", "bhkw"].includes(t.art)
+                : ["kessel", "fernwaerme", "bhkw"].includes(gewaehltes.art)
                   ? haus.kesselbild
                   : haus.wpBild || haus.kesselbild || haus.ohneZentrale)),
         );
 
   // Bei mehreren Geräten derselben Art öffnet die Seite gleich das richtige.
   const oeffne = (r: string) => {
-    const q = t?.quellen?.[0];
-    if (q && t!.art === "waermepumpe") merkeGeraet("waermepumpe", q);
-    if (q && t!.art === "speicher") merkeGeraet("speicher", q);
-    if (r === LIVE[0] && ["waermepumpe", "kessel", "fernwaerme", "bhkw"].includes(t!.art)) {
-      merkeHeizung(t!.art === "waermepumpe" ? "wp" : "gas");
+    const q = gewaehltes?.quellen?.[0];
+    if (q && gewaehltes!.art === "waermepumpe") merkeGeraet("waermepumpe", q);
+    if (q && gewaehltes!.art === "speicher") merkeGeraet("speicher", q);
+    if (r === LIVE[0] && ["waermepumpe", "kessel", "fernwaerme", "bhkw"].includes(gewaehltes!.art)) {
+      merkeHeizung(gewaehltes!.art === "waermepumpe" ? "wp" : "gas");
     }
     navigate(r);
   };
@@ -157,13 +160,13 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
       }
     >
       {fehler && <Hinweisbox art="fehler">Die Werte konnten nicht geladen werden.</Hinweisbox>}
-      {!d ? (
+      {!daten ? (
         !fehler && (
           <Karte>
             <div className="ui-leer">Wird geladen …</div>
           </Karte>
         )
-      ) : !a || !b ? (
+      ) : !anlage || !bild ? (
         <Karte>
           <div className="ui-leer">
             {darf("verwalten") ? (
@@ -178,10 +181,10 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
       ) : (
         <Karte>
           <Zeichnung
-            b={b}
+            bild={bild}
             titel={TITEL[art]}
-            live={fehler ? { teile: {}, aussen: null, raum: null } : d}
-            a={a}
+            live={fehler ? { teile: {}, aussen: null, raum: null } : daten}
+            anlage={anlage}
             art={art}
             gewaehlt={wahl}
             onWahl={(id) => {
@@ -196,7 +199,7 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
           />
         </Karte>
       )}
-      {a && art === "waerme" && raeume.length > 0 && (
+      {anlage && art === "waerme" && raeume.length > 0 && (
         <Karte titel="Räume" zusatz={`${raeume.length}`}>
           <RaumKacheln
             raeume={raeume.map((r) => ({
@@ -205,25 +208,28 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
               ist: null,
               soll: null,
               ventil: null,
-              ...d!.teile[r.id].raum,
+              ...daten!.teile[r.id].raum,
             }))}
             fliesst={
-              raeume.some((r) => d!.teile[r.id].raum?.ventil) ||
-              a.teile.some((x) => ERZEUGER.includes(x.art) && d!.teile[x.id]?.an === true)
+              raeume.some((r) => daten!.teile[r.id].raum?.ventil) ||
+              anlage.teile.some((x) => ERZEUGER.includes(x.art) && daten!.teile[x.id]?.an === true)
             }
           />
         </Karte>
       )}
-      {t && (
+      {gewaehltes && (
         <div id="an-wahl">
-          <Karte titel={t.name} zusatz={t.name === ARTEN[t.art].l ? undefined : ARTEN[t.art].l}>
+          <Karte
+            titel={gewaehltes.name}
+            zusatz={gewaehltes.name === ARTEN[gewaehltes.art].l ? undefined : ARTEN[gewaehltes.art].l}
+          >
             <p>
-              {l?.wert
-                ? `${l.schaetzung ? "geschätzt " : ""}${l.wert}`
-                : t.status === "geplant"
+              {live?.wert
+                ? `${live.schaetzung ? "geschätzt " : ""}${live.wert}`
+                : gewaehltes.status === "geplant"
                   ? "Dieses Gerät ist erst geplant."
                   : "Für dieses Gerät gibt es keine Messwerte."}
-              {l?.neben?.length ? `, ${l.neben.join(", ")}` : ""}
+              {live?.neben?.length ? `, ${live.neben.join(", ")}` : ""}
             </p>
             {ziele.length > 0 && (
               <div className="ui-reihe ui-abstand">

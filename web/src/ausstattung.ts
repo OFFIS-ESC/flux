@@ -43,47 +43,47 @@ export interface Ausstattung {
 
 // Was gibt es in diesem Haus? Aus Quellen, Senken und dem bestätigten Modell.
 export function ausstattung(
-  s: Pick<FullState, "sources" | "sinks" | "anlage"> & { anlageArten?: string[] } & {
+  zustand: Pick<FullState, "sources" | "sinks" | "anlage"> & { anlageArten?: string[] } & {
     settings?: { tarifMode?: string };
   },
 ): Ausstattung {
-  const l = (s.sources ?? []).filter((q) => q.enabled || q.inAnlage);
-  const rolle = (...r: string[]) => l.some((q) => r.includes(q.role));
-  const typ = (t: string) => l.some((q) => q.deviceType === t);
-  const arten = l
+  const quellen = (zustand.sources ?? []).filter((q) => q.enabled || q.inAnlage);
+  const rolle = (...r: string[]) => quellen.some((q) => r.includes(q.role));
+  const typ = (t: string) => quellen.some((q) => q.deviceType === t);
+  const arten = quellen
     .filter((q) => q.role !== "brennstoff")
     .map((q) => wwArt({ id: q.key, label: q.label, deviceType: q.deviceType, wwArt: q.wwArt }))
     .filter((a) => a !== "nein");
   const wp = typ("heatpump") || arten.includes("wp");
   const brennstoff = rolle("brennstoff");
   // abgeschaltet gibt es nichts zu zeigen, auch wenn das Gateway zur Anlage gehört
-  const gateways = (s.sources ?? []).filter((q) => q.role === "smgw");
-  const hatArt = (...x: string[]) => (s.anlageArten ?? []).some((y) => x.includes(y));
+  const gateways = (zustand.sources ?? []).filter((q) => q.role === "smgw");
+  const hatArt = (...x: string[]) => (zustand.anlageArten ?? []).some((y) => x.includes(y));
   const pv = rolle("pv");
   const speicher = rolle("acBattery", "dcBattery", "batteryIn", "batteryOut");
   const wallbox = rolle("evcc");
   const fahrzeug = wallbox || rolle("pleosVehicle") || typ("car");
   return {
-    leer: !l.length,
+    leer: !quellen.length,
     netz: rolle("grid", "gridEmu"),
     pv,
     speicher,
     verbraucher: rolle("consumer", "evcc", "mitsubishiAc"),
     abnehmer: rolle("grid42c", "grid42cEmu"),
     simuliert: rolle("gridEmu", "grid42cEmu"),
-    dynamisch: s.settings?.tarifMode === "dyn",
+    dynamisch: zustand.settings?.tarifMode === "dyn",
     wp,
     wpWerte: typ("heatpump"),
-    heishamon: l.some((q) => q.heishamon),
-    wpBild: l.some((q) => q.mitWpBild || q.heishamon),
-    kesselbild: l.some((q) => q.mitKesselbild),
+    heishamon: quellen.some((q) => q.heishamon),
+    wpBild: quellen.some((q) => q.mitWpBild || q.heishamon),
+    kesselbild: quellen.some((q) => q.mitKesselbild),
     ohneZentrale:
-      s.anlage === true &&
+      zustand.anlage === true &&
       hatArt("direktheizung", "klima", "ofen") &&
       !hatArt("waermepumpe", "kessel", "fernwaerme", "bhkw"),
     brennstoff,
     waerme: brennstoff || arten.length > 0 || wp,
-    warmwasser: arten.length > 0 || rolle("waterTank") || l.some((q) => q.mitWarmwasser),
+    warmwasser: arten.length > 0 || rolle("waterTank") || quellen.some((q) => q.mitWarmwasser),
     tank: rolle("waterTank"),
     wasser: rolle("water"),
     wallbox,
@@ -94,7 +94,7 @@ export function ausstattung(
     smgw: gateways.length ? gateways.some((q) => q.enabled) : hatArt("smgw"),
     luft: rolle("airSensor"),
     sauger: rolle("sauger"),
-    anlage: s.anlage === true,
+    anlage: zustand.anlage === true,
     raeume: hatArt("raum"),
     // Geräte, für die § 14a gelten kann
     steuerbar: wp || fahrzeug || speicher || typ("climate") || rolle("mitsubishiAc"),

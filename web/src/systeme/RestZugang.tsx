@@ -33,35 +33,41 @@ const SCHRITTE: Record<RestSystem, ReactNode> = {
 };
 
 export function RestZugang({
-  d,
+  stand,
   richtung,
   busy,
   rufe,
   melde,
   mitToken,
 }: {
-  d: RestStand;
+  stand: RestStand;
   richtung: "lesen" | "senden";
   busy: boolean;
   rufe: (pfad: string, body: object) => Promise<any>;
   melde: Melde;
   mitToken?: boolean;
 }) {
-  const art = d.art;
+  const art = stand.art;
   const name = SYSTEMNAME[art];
-  const z = d.zugang;
-  const r: Richtung = d[richtung];
-  const [e, setE] = useState({ adresse: z.adresse, benutzer: z.benutzer, passwort: "", token: "" });
+  const zugang = stand.zugang;
+  const richtungsstand: Richtung = stand[richtung];
+  const [eingabe, setEingabe] = useState({
+    adresse: zugang.adresse,
+    benutzer: zugang.benutzer,
+    passwort: "",
+    token: "",
+  });
   const [fehler, setFehler] = useState<Erklaerung | null>(null);
-  const geaendert = e.adresse !== z.adresse || e.benutzer !== z.benutzer || !!e.passwort || !!e.token;
-  const andere = richtung === "lesen" ? z.senden : z.lesen;
+  const geaendert =
+    eingabe.adresse !== zugang.adresse || eingabe.benutzer !== zugang.benutzer || !!eingabe.passwort || !!eingabe.token;
+  const andere = richtung === "lesen" ? zugang.senden : zugang.lesen;
   const verbinde = async () => {
     setFehler(null);
-    const p = await rufe("/pruefen", { ...e, richtung });
-    if (!p.ok) return setFehler(alsFehler(p));
-    const s = await rufe("", { ...e, [richtung]: true });
-    if (!s.ok) return setFehler(alsFehler(s));
-    setE({ ...e, passwort: "", token: "" });
+    const pruefung = await rufe("/pruefen", { ...eingabe, richtung });
+    if (!pruefung.ok) return setFehler(alsFehler(pruefung));
+    const speicherung = await rufe("", { ...eingabe, [richtung]: true });
+    if (!speicherung.ok) return setFehler(alsFehler(speicherung));
+    setEingabe({ ...eingabe, passwort: "", token: "" });
     melde({
       ok: true,
       text:
@@ -73,44 +79,48 @@ export function RestZugang({
 
   return (
     <>
-      {d.demo && <Hinweisbox>In der Demo gibt es keine Verbindung nach außen.</Hinweisbox>}
+      {stand.demo && <Hinweisbox>In der Demo gibt es keine Verbindung nach außen.</Hinweisbox>}
       {fehler ? (
-        <Fehlerhinweis f={fehler} />
+        <Fehlerhinweis erklaerung={fehler} />
       ) : (
-        r.an && !r.verbunden && r.fehler && <Fehlerhinweis f={r.fehler}>FLUX versucht es weiter.</Fehlerhinweis>
+        richtungsstand.an &&
+        !richtungsstand.verbunden &&
+        richtungsstand.fehler && (
+          <Fehlerhinweis erklaerung={richtungsstand.fehler}>FLUX versucht es weiter.</Fehlerhinweis>
+        )
       )}
-      {!z.adresse && SCHRITTE[art]}
+      {!zugang.adresse && SCHRITTE[art]}
       <Formular>
         <TextFeld
           label={`Adresse von ${name}`}
-          wert={e.adresse}
+          wert={eingabe.adresse}
           platzhalter="192.168.1.5"
           hinweis={`ohne Angabe mit Port ${art === "iobroker" ? "8093" : "8080"}`}
-          onChange={(adresse) => setE({ ...e, adresse })}
+          onChange={(adresse) => setEingabe({ ...eingabe, adresse })}
         />
         {art === "iobroker" ? (
           <>
             <TextFeld
               label="Benutzer"
-              wert={e.benutzer}
+              wert={eingabe.benutzer}
               hinweis="leer, wenn dort keine Anmeldung nötig ist"
-              onChange={(benutzer) => setE({ ...e, benutzer })}
+              onChange={(benutzer) => setEingabe({ ...eingabe, benutzer })}
             />
-            {(e.benutzer || z.passwortGesetzt) && (
+            {(eingabe.benutzer || zugang.passwortGesetzt) && (
               <GeheimFeld
                 label="Passwort"
-                wert={e.passwort}
-                platzhalter={z.passwortGesetzt ? "gespeichert" : ""}
-                onChange={(passwort) => setE({ ...e, passwort })}
+                wert={eingabe.passwort}
+                platzhalter={zugang.passwortGesetzt ? "gespeichert" : ""}
+                onChange={(passwort) => setEingabe({ ...eingabe, passwort })}
               />
             )}
           </>
         ) : (
           <GeheimFeld
             label={mitToken ? "API-Token" : "API-Token (meist nicht nötig)"}
-            wert={e.token}
-            platzhalter={z.tokenGesetzt ? "gespeichert" : ""}
-            onChange={(token) => setE({ ...e, token })}
+            wert={eingabe.token}
+            platzhalter={zugang.tokenGesetzt ? "gespeichert" : ""}
+            onChange={(token) => setEingabe({ ...eingabe, token })}
           />
         )}
       </Formular>
@@ -118,25 +128,25 @@ export function RestZugang({
         <p className="ui-neben">Der Zugang gilt für beide Richtungen, auf „Quellen“ und auf „Senken“.</p>
       )}
       <div className="ui-reihe ui-abstand">
-        {(!r.an || geaendert) && (
+        {(!richtungsstand.an || geaendert) && (
           <button
             type="button"
             className="ui-btn haupt"
-            disabled={busy || d.demo || !e.adresse.trim()}
+            disabled={busy || stand.demo || !eingabe.adresse.trim()}
             onClick={verbinde}
           >
-            {busy ? "Einen Moment …" : r.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}
+            {busy ? "Einen Moment …" : richtungsstand.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}
           </button>
         )}
-        {r.an && (
+        {richtungsstand.an && (
           <button
             type="button"
             className="ui-btn"
             disabled={busy}
             onClick={async () => {
-              const s = await rufe("", { [richtung]: false });
+              const speicherung = await rufe("", { [richtung]: false });
               melde(
-                s.ok
+                speicherung.ok
                   ? {
                       ok: true,
                       text:
@@ -144,7 +154,7 @@ export function RestZugang({
                           ? `Verbindung beendet. Quellen aus ${name} liefern jetzt keine Werte.`
                           : `${name} bekommt keine neuen Werte mehr. Die vorhandenen bleiben dort stehen.`,
                     }
-                  : { ok: false, text: s.error },
+                  : { ok: false, text: speicherung.error },
               );
             }}
           >

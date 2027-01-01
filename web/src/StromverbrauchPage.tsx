@@ -10,7 +10,7 @@ import { DateNav } from "./DateNav";
 import { MonthNav, monatText } from "./MonthNav";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { slotTimeRange } from "./ChartHoverLayer";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import {
   Karte,
   Kennzahl,
@@ -26,12 +26,12 @@ import {
 import { BalkenDiagramm, type BalkenReihe } from "./ui/Diagramm";
 import { VonBis, isoLokal, kurz } from "./ui/zeitraum";
 
-const eur = (v: number) => `${nf(v, 2)} €`;
-const kwh = (v: number, nk = 1) => `${nf(v, nk)} kWh`;
-const ct = (v: number) => `${nf(v, 2)} ct/kWh`;
+const eur = (v: number) => `${zahlText(v, 2)} €`;
+const kwh = (v: number, nk = 1) => `${zahlText(v, nk)} kWh`;
+const centJeKwh = (v: number) => `${zahlText(v, 2)} ct/kWh`;
 
 const co2 = (g: number | null | undefined) =>
-  g == null || g <= 0 ? "–" : g >= 1000 ? `${nf(g / 1000, 1)} kg` : `${nf(g, 0)} g`;
+  g == null || g <= 0 ? "–" : g >= 1000 ? `${zahlText(g / 1000, 1)} kg` : `${zahlText(g, 0)} g`;
 
 const LAEDT = <div className="ui-leer">Daten werden geladen …</div>;
 const TAGE_ACHSE = (n: number) => [1, 8, 15, 22, 29].filter((t) => t <= n).map((t) => ({ i: t - 1, l: `${t}.` }));
@@ -71,17 +71,17 @@ type HistoryRow = HistoryEntry & {
 };
 
 // Bestandteile der Kosten als Liste [Bezeichnung, Betrag]; Gutschriften negativ.
-function kostenTeile(a: KostenAufschluesselung): Array<[string, number]> {
+function kostenTeile(kostenAufschluesselung: KostenAufschluesselung): Array<[string, number]> {
   return (
     [
-      ["Bezogener Strom", a.arbeitskosten],
-      ["Grundgebühr", a.grundgebuehrAnteil],
-      ["Messstelle", a.messstelleAnteil],
-      ["Netzentgeltreduktion (§ 14a Modul 1)", a.modul1Anteil],
-      ["Sofortbonus", a.sofortbonusAnteil],
-      ["Neukundenbonus", a.neukundenbonusAnteil],
-      ["Einspeisevergütung", -a.einspeiseverguetung],
-      ["Energy Sharing (§ 42c)", -a.sharingVerguetung],
+      ["Bezogener Strom", kostenAufschluesselung.arbeitskosten],
+      ["Grundgebühr", kostenAufschluesselung.grundgebuehrAnteil],
+      ["Messstelle", kostenAufschluesselung.messstelleAnteil],
+      ["Netzentgeltreduktion (§ 14a Modul 1)", kostenAufschluesselung.modul1Anteil],
+      ["Sofortbonus", kostenAufschluesselung.sofortbonusAnteil],
+      ["Neukundenbonus", kostenAufschluesselung.neukundenbonusAnteil],
+      ["Einspeisevergütung", -kostenAufschluesselung.einspeiseverguetung],
+      ["Energy Sharing (§ 42c)", -kostenAufschluesselung.sharingVerguetung],
     ] as Array<[string, number]>
   ).filter((x) => Math.abs(x[1]) > 0.004);
 }
@@ -136,14 +136,14 @@ function TagUndMonat({
       .catch(() => setHistory([]));
   }, []);
 
-  const c = state.settings;
-  const F = {
-    pv: c.vizColorVerbrauchPv,
-    sp: c.vizColorVerbrauchSpeicher,
-    netz: c.vizColorNetzbezug,
-    ein: c.vizColorEinspeisungGesamt,
-    epv: c.vizColorEinspeisungPv,
-    esp: c.vizColorEinspeisungSpeicher,
+  const einstellungen = state.settings;
+  const farben = {
+    pv: einstellungen.vizColorVerbrauchPv,
+    sp: einstellungen.vizColorVerbrauchSpeicher,
+    netz: einstellungen.vizColorNetzbezug,
+    ein: einstellungen.vizColorEinspeisungGesamt,
+    epv: einstellungen.vizColorEinspeisungPv,
+    esp: einstellungen.vizColorEinspeisungSpeicher,
   };
 
   // PV und Speicher erscheinen, wenn es sie gibt oder an den gezeigten Tagen gab.
@@ -163,15 +163,15 @@ function TagUndMonat({
   const summe = (f: (r: ViertelstundeEntry) => number) => (rows ?? []).reduce((a, r) => a + f(r), 0);
 
   const herkunft: BalkenReihe[] = [
-    { id: "pv", label: "aus PV", farbe: F.pv, werte: reihe((r) => r.verbrauchPv ?? 0) },
-    { id: "sp", label: "aus Speicher", farbe: F.sp, werte: reihe((r) => r.verbrauchSpeicher ?? 0) },
-    { id: "netz", label: "aus dem Netz", farbe: F.netz, werte: reihe((r) => r.bezogen) },
+    { id: "pv", label: "aus PV", farbe: farben.pv, werte: reihe((r) => r.verbrauchPv ?? 0) },
+    { id: "sp", label: "aus Speicher", farbe: farben.sp, werte: reihe((r) => r.verbrauchSpeicher ?? 0) },
+    { id: "netz", label: "aus dem Netz", farbe: farben.netz, werte: reihe((r) => r.bezogen) },
   ].filter(zeigt);
 
   const einsp: BalkenReihe[] = [
-    { id: "ein", label: "Einspeisung", farbe: F.ein, werte: reihe(rest) },
-    { id: "epv", label: "§ 42c aus PV", farbe: F.epv, werte: reihe((r) => r.eingespeist42cPv ?? 0) },
-    { id: "esp", label: "§ 42c aus Speicher", farbe: F.esp, werte: reihe((r) => r.eingespeist42cBatt ?? 0) },
+    { id: "ein", label: "Einspeisung", farbe: farben.ein, werte: reihe(rest) },
+    { id: "epv", label: "§ 42c aus PV", farbe: farben.epv, werte: reihe((r) => r.eingespeist42cPv ?? 0) },
+    { id: "esp", label: "§ 42c aus Speicher", farbe: farben.esp, werte: reihe((r) => r.eingespeist42cBatt ?? 0) },
   ].filter((r) => r.werte.some((v) => v > 0));
 
   const co2Reihe = (f: (s: (typeof co2Slots)[number]) => number) => {
@@ -218,7 +218,7 @@ function TagUndMonat({
   );
   const nTage = tageIm(month);
   const byDay = new Map(mRows.map((r) => [Number(r.date.slice(8, 10)) - 1, r]));
-  const m = (f: (r: HistoryRow) => number | undefined) => mRows.reduce((a, r) => a + (f(r) ?? 0), 0);
+  const monatssumme = (f: (r: HistoryRow) => number | undefined) => mRows.reduce((a, r) => a + (f(r) ?? 0), 0);
   const mReihe = (f: (r: HistoryRow) => number | undefined) =>
     Array.from({ length: nTage }, (_, i) => {
       const r = byDay.get(i);
@@ -228,21 +228,21 @@ function TagUndMonat({
   const mRest = (r: HistoryRow) =>
     Math.max(0, r.eingespeist - (r.eingespeist42cPv ?? 0) - (r.eingespeist42cSpeicher ?? 0));
   const mOben: BalkenReihe[] = [
-    { id: "pv", label: "aus PV", farbe: F.pv, werte: mReihe((r) => r.pvDirekt) },
-    { id: "sp", label: "aus Speicher", farbe: F.sp, werte: mReihe((r) => r.speicher) },
-    { id: "netz", label: "aus dem Netz", farbe: F.netz, werte: mReihe((r) => r.netzbezug) },
+    { id: "pv", label: "aus PV", farbe: farben.pv, werte: mReihe((r) => r.pvDirekt) },
+    { id: "sp", label: "aus Speicher", farbe: farben.sp, werte: mReihe((r) => r.speicher) },
+    { id: "netz", label: "aus dem Netz", farbe: farben.netz, werte: mReihe((r) => r.netzbezug) },
   ].filter(zeigt);
 
   const mUnten: BalkenReihe[] = [
-    { id: "ein", label: "Einspeisung", farbe: F.ein, werte: mReihe(mRest) },
-    { id: "epv", label: "§ 42c aus PV", farbe: F.epv, werte: mReihe((r) => r.eingespeist42cPv) },
-    { id: "esp", label: "§ 42c aus Speicher", farbe: F.esp, werte: mReihe((r) => r.eingespeist42cSpeicher) },
+    { id: "ein", label: "Einspeisung", farbe: farben.ein, werte: mReihe(mRest) },
+    { id: "epv", label: "§ 42c aus PV", farbe: farben.epv, werte: mReihe((r) => r.eingespeist42cPv) },
+    { id: "esp", label: "§ 42c aus Speicher", farbe: farben.esp, werte: mReihe((r) => r.eingespeist42cSpeicher) },
   ].filter((r) => r.werte.some((v) => v > 0));
 
-  const mVerbrauch = m((r) => r.verbrauch);
-  const mAutarkie = mVerbrauch > 0 ? (100 * m((r) => r.pvSpeicher)) / mVerbrauch : 0;
+  const mVerbrauch = monatssumme((r) => r.verbrauch);
+  const mAutarkie = mVerbrauch > 0 ? (100 * monatssumme((r) => r.pvSpeicher)) / mVerbrauch : 0;
   const mTeile = useMemo(() => {
-    const s: KostenAufschluesselung = {
+    const kostenAufschluesselung: KostenAufschluesselung = {
       arbeitskosten: 0,
       einspeiseverguetung: 0,
       sharingVerguetung: 0,
@@ -255,18 +255,19 @@ function TagUndMonat({
 
     for (const r of mRows) {
       if (r.kostenAufschluesselung) {
-        for (const k of Object.keys(s) as Array<keyof KostenAufschluesselung>) s[k] += r.kostenAufschluesselung[k] ?? 0;
+        for (const k of Object.keys(kostenAufschluesselung) as Array<keyof KostenAufschluesselung>)
+          kostenAufschluesselung[k] += r.kostenAufschluesselung[k] ?? 0;
       }
     }
 
-    return kostenTeile(s);
+    return kostenTeile(kostenAufschluesselung);
   }, [mRows]);
 
   const mitPv = mOben.some((x) => x.id === "pv") || herkunft.some((x) => x.id === "pv");
   const mitSp = mOben.some((x) => x.id === "sp") || herkunft.some((x) => x.id === "sp");
   const eigen = mitPv || mitSp;
-  const mEin = m((r) => r.eingespeist);
-  const m42 = m((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0));
+  const mEin = monatssumme((r) => r.eingespeist);
+  const m42 = monatssumme((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0));
   const kostenTipp = (r: HistoryRow) =>
     r.kostenAufschluesselung
       ? kostenTeile(r.kostenAufschluesselung)
@@ -275,7 +276,7 @@ function TagUndMonat({
       : undefined;
 
   const menge = (l: string, f: (r: HistoryRow) => number | undefined, da = true) =>
-    da && { l, w: (r: HistoryRow) => nf(f(r) ?? 0, 2), s: nf(m(f), 1) };
+    da && { l, w: (r: HistoryRow) => zahlText(f(r) ?? 0, 2), s: zahlText(monatssumme(f), 1) };
 
   const spalten: Array<{ l: string; w: (r: HistoryRow) => string; s: string; gut?: boolean }> = [
     menge("Verbrauch", (r) => r.verbrauch),
@@ -285,10 +286,19 @@ function TagUndMonat({
     menge("Einspeisung", (r) => r.eingespeist, eigen || mEin > 0.05),
     menge("§ 42c PV", (r) => r.eingespeist42cPv, m42 > 0),
     menge("§ 42c Speicher", (r) => r.eingespeist42cSpeicher, m42 > 0 && mitSp),
-    eigen && { l: "Selbst versorgt", w: (r: HistoryRow) => `${nf(r.autarkie, 0)} %`, s: `${nf(mAutarkie, 0)} %` },
-    { l: "CO₂", w: (r: HistoryRow) => co2(r.co2G), s: co2(m((r) => r.co2G)) },
-    { l: "Kosten", w: (r: HistoryRow) => eur(r.kosten), s: eur(m((r) => r.kosten)) },
-    eigen && { l: "Gespart", w: (r: HistoryRow) => eur(r.einsparung ?? 0), s: eur(m((r) => r.einsparung)), gut: true },
+    eigen && {
+      l: "Selbst versorgt",
+      w: (r: HistoryRow) => `${zahlText(r.autarkie, 0)} %`,
+      s: `${zahlText(mAutarkie, 0)} %`,
+    },
+    { l: "CO₂", w: (r: HistoryRow) => co2(r.co2G), s: co2(monatssumme((r) => r.co2G)) },
+    { l: "Kosten", w: (r: HistoryRow) => eur(r.kosten), s: eur(monatssumme((r) => r.kosten)) },
+    eigen && {
+      l: "Gespart",
+      w: (r: HistoryRow) => eur(r.einsparung ?? 0),
+      s: eur(monatssumme((r) => r.einsparung)),
+      gut: true,
+    },
   ].filter((x) => x !== false);
 
   const legende = (l: Array<{ id: string; label: string; farbe: string }>, pre = "") =>
@@ -306,34 +316,38 @@ function TagUndMonat({
     />
   );
 
-  const nk = einheit === "kW" ? 2 : 3;
+  const nachkommastellen = einheit === "kW" ? 2 : 3;
 
   return (
     <>
       <Kennzahlen>
         <Kennzahl
           label={date === isoLokal() ? "Verbrauch bisher" : "Verbrauch"}
-          wert={rows ? nf(verbrauch, 2) : "…"}
+          wert={rows ? zahlText(verbrauch, 2) : "…"}
           einheit="kWh"
           neben={co2Tag > 0 ? `CO₂ ${co2(co2Tag)}` : undefined}
         />
         {eigen && (
           <Kennzahl
             label="Selbst versorgt"
-            wert={rows ? (verbrauch > 0 ? nf((100 * (ausPv + ausSp)) / verbrauch, 0) : "–") : "…"}
+            wert={rows ? (verbrauch > 0 ? zahlText((100 * (ausPv + ausSp)) / verbrauch, 0) : "–") : "…"}
             einheit="%"
             neben={
-              !rows ? undefined : mitPv && mitSp ? `PV ${nf(ausPv, 1)} und Speicher ${nf(ausSp, 1)} kWh` : undefined
+              !rows
+                ? undefined
+                : mitPv && mitSp
+                  ? `PV ${zahlText(ausPv, 1)} und Speicher ${zahlText(ausSp, 1)} kWh`
+                  : undefined
             }
           />
         )}
-        <Kennzahl label="Netzbezug" wert={rows ? nf(bezug, 2) : "…"} einheit="kWh" />
+        <Kennzahl label="Netzbezug" wert={rows ? zahlText(bezug, 2) : "…"} einheit="kWh" />
         {(eigen || eAlle > 0.005) && (
           <Kennzahl
             label="Einspeisung"
-            wert={rows ? nf(eAlle, 2) : "…"}
+            wert={rows ? zahlText(eAlle, 2) : "…"}
             einheit="kWh"
-            neben={e42 > 0 ? `davon § 42c ${nf(e42, 2)} kWh` : undefined}
+            neben={e42 > 0 ? `davon § 42c ${zahlText(e42, 2)} kWh` : undefined}
           />
         )}
       </Kennzahlen>
@@ -365,7 +379,7 @@ function TagUndMonat({
             xTicks={xTicks}
             titel={(i) => `${slotTimeRange(i)} Uhr`}
             einheit={einheit}
-            nk={nk}
+            nachkommastellen={nachkommastellen}
             summe
             balken={an(herkunft)}
             linien={an(co2Linien)}
@@ -406,8 +420,8 @@ function TagUndMonat({
               xTicks={xTicks}
               titel={(i) => `${slotTimeRange(i)} Uhr`}
               einheit={einheit}
-              nk={nk}
-              balken={an([{ id: "bezug", label: "Netzbezug", farbe: F.netz, werte: reihe((r) => r.bezogen) }])}
+              nachkommastellen={nachkommastellen}
+              balken={an([{ id: "bezug", label: "Netzbezug", farbe: farben.netz, werte: reihe((r) => r.bezogen) }])}
               unten={an(einsp)}
             />
           )}
@@ -415,7 +429,7 @@ function TagUndMonat({
             <Legende
               aus={aus}
               onToggle={toggle}
-              eintraege={legende([{ id: "bezug", label: "Netzbezug", farbe: F.netz }, ...einsp])}
+              eintraege={legende([{ id: "bezug", label: "Netzbezug", farbe: farben.netz }, ...einsp])}
             />
           )}
         </Karte>
@@ -449,7 +463,7 @@ function TagUndMonat({
             xTicks={TAGE_ACHSE(nTage)}
             titel={(i) => `${i + 1}. ${monatText(month)}`}
             einheit="kWh"
-            nk={1}
+            nachkommastellen={1}
             gewaehlt={date.slice(0, 7) === month ? Number(date.slice(8, 10)) - 1 : null}
             onWahl={(i) => {
               const r = byDay.get(i);
@@ -459,7 +473,7 @@ function TagUndMonat({
               const r = byDay.get(i);
               return r
                 ? [
-                    ...(eigen ? [{ label: "Selbst versorgt", wert: `${nf(r.autarkie, 0)} %` }] : []),
+                    ...(eigen ? [{ label: "Selbst versorgt", wert: `${zahlText(r.autarkie, 0)} %` }] : []),
                     { label: "Kosten", wert: eur(r.kosten) },
                   ]
                 : [];
@@ -479,29 +493,29 @@ function TagUndMonat({
                 ["Verbrauch", kwh(mVerbrauch)],
                 mitPv && [
                   <>
-                    <Punkt farbe={F.pv} /> aus PV
+                    <Punkt farbe={farben.pv} /> aus PV
                   </>,
-                  kwh(m((r) => r.pvDirekt)),
+                  kwh(monatssumme((r) => r.pvDirekt)),
                 ],
                 mitSp && [
                   <>
-                    <Punkt farbe={F.sp} /> aus Speicher
+                    <Punkt farbe={farben.sp} /> aus Speicher
                   </>,
-                  kwh(m((r) => r.speicher)),
+                  kwh(monatssumme((r) => r.speicher)),
                 ],
                 eigen && [
                   <>
-                    <Punkt farbe={F.netz} /> aus dem Netz
+                    <Punkt farbe={farben.netz} /> aus dem Netz
                   </>,
-                  kwh(m((r) => r.netzbezug)),
+                  kwh(monatssumme((r) => r.netzbezug)),
                 ],
-                eigen && ["Selbst versorgt", `${nf(mAutarkie, 0)} %`],
-                (eigen || mEin > 0.05) && ["Einspeisung", kwh(m((r) => r.eingespeist))],
-                m((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0)) > 0 && [
+                eigen && ["Selbst versorgt", `${zahlText(mAutarkie, 0)} %`],
+                (eigen || mEin > 0.05) && ["Einspeisung", kwh(monatssumme((r) => r.eingespeist))],
+                monatssumme((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0)) > 0 && [
                   "davon § 42c",
-                  kwh(m((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0))),
+                  kwh(monatssumme((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0))),
                 ],
-                ["CO₂", co2(m((r) => r.co2G))],
+                ["CO₂", co2(monatssumme((r) => r.co2G))],
               ]}
             />
           </Karte>
@@ -521,10 +535,10 @@ function TagUndMonat({
                   ([l, v]) =>
                     [l, <span className={v < 0 ? "ui-gut" : undefined}>{eur(v)}</span>] as [string, JSX.Element],
                 ),
-                [<b>Kosten</b>, <b>{eur(m((r) => r.kosten))}</b>],
+                [<b>Kosten</b>, <b>{eur(monatssumme((r) => r.kosten))}</b>],
                 eigen && [
                   "Durch Eigenverbrauch gespart",
-                  <span className="ui-gut">{eur(m((r) => r.einsparung))}</span>,
+                  <span className="ui-gut">{eur(monatssumme((r) => r.einsparung))}</span>,
                 ],
               ]}
             />
@@ -547,16 +561,20 @@ function TagUndMonat({
                 </tr>
               </thead>
               <tbody>
-                {mRows.map((r) => (
-                  <tr key={r.date} className={`wahl${r.date === date ? " aktiv" : ""}`} onClick={() => onDate(r.date)}>
-                    <th scope="row">{Number(r.date.slice(8, 10))}.</th>
+                {mRows.map((zeile) => (
+                  <tr
+                    key={zeile.date}
+                    className={`wahl${zeile.date === date ? " aktiv" : ""}`}
+                    onClick={() => onDate(zeile.date)}
+                  >
+                    <th scope="row">{Number(zeile.date.slice(8, 10))}.</th>
                     {spalten.map((x) => (
                       <td
                         key={x.l}
                         className={x.gut ? "ui-gut" : undefined}
-                        title={x.l === "Kosten" ? kostenTipp(r) : undefined}
+                        title={x.l === "Kosten" ? kostenTipp(zeile) : undefined}
                       >
-                        {x.w(r)}
+                        {x.w(zeile)}
                       </td>
                     ))}
                   </tr>
@@ -660,12 +678,12 @@ function Abrechnungsblock() {
   const heute = isoLokal();
   const [von, setVon] = useState(`${heute.slice(0, 4)}-01-01`);
   const [bis, setBis] = useState(heute);
-  const [d, setD] = useState<Abrechnung | null>(null);
+  const [abrechnung, setAbrechnung] = useState<Abrechnung | null>(null);
   const [laden, setLaden] = useState(true);
   const falsch = von > bis;
   useEffect(() => {
     if (falsch) {
-      setD(null);
+      setAbrechnung(null);
       setLaden(false);
       return;
     }
@@ -675,10 +693,10 @@ function Abrechnungsblock() {
     fetch(`api/abrechnung?von=${von}&bis=${bis}`)
       .then((r) => r.json())
       .then((x) => {
-        if (!ab) setD(x.error ? null : x);
+        if (!ab) setAbrechnung(x.error ? null : x);
       })
       .catch(() => {
-        if (!ab) setD(null);
+        if (!ab) setAbrechnung(null);
       })
       .finally(() => {
         if (!ab) setLaden(false);
@@ -693,12 +711,12 @@ function Abrechnungsblock() {
   const per = (p: AbrPeriode) => `ab ${dat(p.gueltigAb)}${p.anbieter ? `, ${p.anbieter}` : ""}`;
   // Aufschlüsselung je Tarifperiode nur, wenn der Zeitraum mehrere berührt.
   const split = (k: EurKey) => {
-    const r = d?.mehrperiodig ? d.perioden.filter((p) => p[k] !== 0) : [];
+    const r = abrechnung?.mehrperiodig ? abrechnung.perioden.filter((p) => p[k] !== 0) : [];
     return r.length < 2 ? [] : r.map((p) => ({ label: per(p), wert: eur(p[k]) }));
   };
   const posten = (label: string, v: number, k: EurKey) =>
     v !== 0 && <Posten label={label} wert={eur(v)} farbe={v < 0 ? "gut" : undefined} unter={split(k)} />;
-  const vz = (v: number): "gut" | "schlecht" => (v < 0 ? "gut" : "schlecht");
+  const wertung = (v: number): "gut" | "schlecht" => (v < 0 ? "gut" : "schlecht");
 
   return (
     <Karte
@@ -721,13 +739,13 @@ function Abrechnungsblock() {
     >
       {falsch ? (
         <p className="ui-fehler">Der Beginn liegt nach dem Ende.</p>
-      ) : !d ? (
+      ) : !abrechnung ? (
         laden ? (
           LAEDT
         ) : (
           <div className="ui-leer">Die Abrechnung konnte nicht geladen werden.</div>
         )
-      ) : d.tageMitDaten === 0 ? (
+      ) : abrechnung.tageMitDaten === 0 ? (
         <div className="ui-leer">Für diesen Zeitraum liegen keine Daten vor.</div>
       ) : (
         <div className="ui-spalten" style={{ opacity: laden ? 0.55 : 1 }}>
@@ -735,93 +753,95 @@ function Abrechnungsblock() {
             <Posten
               stark
               label="Bezogener Strom"
-              wert={eur(d.arbeitskosten)}
-              neben={`${kwh(d.bezogenKwh)}, im Mittel ${ct(d.arbeitspreisMittelCt)}`}
+              wert={eur(abrechnung.arbeitskosten)}
+              neben={`${kwh(abrechnung.bezogenKwh)}, im Mittel ${centJeKwh(abrechnung.arbeitspreisMittelCt)}`}
               unter={
-                d.mehrperiodig
-                  ? d.perioden.map((p) => ({
-                      label: `${per(p)}: ${kwh(p.bezogenKwh)} zu ${ct(p.arbeitspreisMittelCt)}`,
+                abrechnung.mehrperiodig
+                  ? abrechnung.perioden.map((p) => ({
+                      label: `${per(p)}: ${kwh(p.bezogenKwh)} zu ${centJeKwh(p.arbeitspreisMittelCt)}`,
                       wert: eur(p.arbeitskosten),
                     }))
                   : []
               }
             />
-            {d.modul3Effekt !== 0 && (
+            {abrechnung.modul3Effekt !== 0 && (
               <Posten
                 label="davon zeitvariables Netzentgelt (§ 14a Modul 3)"
-                wert={eur(d.modul3Effekt)}
-                farbe={vz(d.modul3Effekt)}
+                wert={eur(abrechnung.modul3Effekt)}
+                farbe={wertung(abrechnung.modul3Effekt)}
                 neben="gegenüber dem normalen Netzentgelt"
                 unter={[
-                  ...(d.modul3KwhHoch > 0
+                  ...(abrechnung.modul3KwhHoch > 0
                     ? [
                         {
-                          label: `Hochlast, ${kwh(d.modul3KwhHoch)}`,
-                          wert: eur(d.modul3EffektHoch),
+                          label: `Hochlast, ${kwh(abrechnung.modul3KwhHoch)}`,
+                          wert: eur(abrechnung.modul3EffektHoch),
                           farbe: "schlecht" as const,
                         },
                       ]
                     : []),
-                  ...(d.modul3KwhNiedrig > 0
+                  ...(abrechnung.modul3KwhNiedrig > 0
                     ? [
                         {
-                          label: `Niedriglast, ${kwh(d.modul3KwhNiedrig)}`,
-                          wert: eur(d.modul3EffektNiedrig),
+                          label: `Niedriglast, ${kwh(abrechnung.modul3KwhNiedrig)}`,
+                          wert: eur(abrechnung.modul3EffektNiedrig),
                           farbe: "gut" as const,
                         },
                       ]
                     : []),
-                  ...(d.modul3KwhStandard > 0
-                    ? [{ label: `Standardlast, ${kwh(d.modul3KwhStandard)}`, wert: "ohne Effekt" }]
+                  ...(abrechnung.modul3KwhStandard > 0
+                    ? [{ label: `Standardlast, ${kwh(abrechnung.modul3KwhStandard)}`, wert: "ohne Effekt" }]
                     : []),
-                  ...(d.mehrperiodig
-                    ? d.perioden
+                  ...(abrechnung.mehrperiodig
+                    ? abrechnung.perioden
                         .filter((p) => p.modul3Effekt !== 0)
-                        .map((p) => ({ label: per(p), wert: eur(p.modul3Effekt), farbe: vz(p.modul3Effekt) }))
+                        .map((p) => ({ label: per(p), wert: eur(p.modul3Effekt), farbe: wertung(p.modul3Effekt) }))
                     : []),
                 ]}
               />
             )}
-            {posten("Grundgebühr", d.grundgebuehr, "grundgebuehr")}
-            {posten("Messstellenbetrieb", d.messstelle, "messstelle")}
-            {posten("Netzentgeltreduktion (§ 14a Modul 1)", d.modul1, "modul1")}
-            {posten("Sofortbonus", d.sofortbonus, "sofortbonus")}
-            {posten("Neukundenbonus", d.neukundenbonus, "neukundenbonus")}
-            {(d.einspeiseverguetung !== 0 || d.eingespeistKwh > (aus1.pv ? 0 : 0.05)) && (
+            {posten("Grundgebühr", abrechnung.grundgebuehr, "grundgebuehr")}
+            {posten("Messstellenbetrieb", abrechnung.messstelle, "messstelle")}
+            {posten("Netzentgeltreduktion (§ 14a Modul 1)", abrechnung.modul1, "modul1")}
+            {posten("Sofortbonus", abrechnung.sofortbonus, "sofortbonus")}
+            {posten("Neukundenbonus", abrechnung.neukundenbonus, "neukundenbonus")}
+            {(abrechnung.einspeiseverguetung !== 0 || abrechnung.eingespeistKwh > (aus1.pv ? 0 : 0.05)) && (
               <Posten
                 label="Einspeisevergütung"
-                wert={eur(-d.einspeiseverguetung)}
+                wert={eur(-abrechnung.einspeiseverguetung)}
                 farbe="gut"
-                neben={`${kwh(d.eingespeistKwh)}, im Mittel ${ct(d.einspeiseMittelCt)}`}
+                neben={`${kwh(abrechnung.eingespeistKwh)}, im Mittel ${centJeKwh(abrechnung.einspeiseMittelCt)}`}
                 unter={
-                  d.mehrperiodig
-                    ? d.perioden
+                  abrechnung.mehrperiodig
+                    ? abrechnung.perioden
                         .filter((p) => p.eingespeistKwh > 0)
                         .map((p) => ({
-                          label: `${per(p)}: ${kwh(p.eingespeistKwh)} zu ${ct(p.einspeiseMittelCt)}`,
+                          label: `${per(p)}: ${kwh(p.eingespeistKwh)} zu ${centJeKwh(p.einspeiseMittelCt)}`,
                           wert: eur(-p.einspeiseverguetung),
                         }))
                     : []
                 }
               >
-                <EegVergleich d={d} />
+                <EegVergleich abrechnung={abrechnung} />
               </Posten>
             )}
-            {d.sharingVerguetung !== 0 && (
-              <Posten label="Energy Sharing (§ 42c)" wert={eur(-d.sharingVerguetung)} farbe="gut" />
+            {abrechnung.sharingVerguetung !== 0 && (
+              <Posten label="Energy Sharing (§ 42c)" wert={eur(-abrechnung.sharingVerguetung)} farbe="gut" />
             )}
             <div className="ui-posten summe">
               <div>
-                <span>{d.saldo < 0 ? "Guthaben" : "Saldo"}</span>
-                <span>{eur(d.saldo)}</span>
+                <span>{abrechnung.saldo < 0 ? "Guthaben" : "Saldo"}</span>
+                <span>{eur(abrechnung.saldo)}</span>
               </div>
             </div>
             <p className="ui-neben">
-              {d.tageMitDaten} Tage mit Daten
-              {d.ersterTag && d.letzterTag ? `, ${dat(d.ersterTag)} bis ${dat(d.letzterTag)}` : ""}
+              {abrechnung.tageMitDaten} Tage mit Daten
+              {abrechnung.ersterTag && abrechnung.letzterTag
+                ? `, ${dat(abrechnung.ersterTag)} bis ${dat(abrechnung.letzterTag)}`
+                : ""}
             </p>
           </div>
-          {(aus1.pv || aus1.speicher || d.einsparung > 0) && (
+          {(aus1.pv || aus1.speicher || abrechnung.einsparung > 0) && (
             <div>
               <h4 className="ui-zwischentitel" style={{ marginTop: 0 }}>
                 Zusätzlich gespart durch Eigenverbrauch
@@ -830,17 +850,17 @@ function Abrechnungsblock() {
                 zeilen={[
                   [
                     <>
-                      Direkt aus PV<div className="ui-neben">{kwh(d.eigenKwhPv)}</div>
+                      Direkt aus PV<div className="ui-neben">{kwh(abrechnung.eigenKwhPv)}</div>
                     </>,
-                    <span className="ui-gut">{eur(d.einsparungPv)}</span>,
+                    <span className="ui-gut">{eur(abrechnung.einsparungPv)}</span>,
                   ],
                   [
                     <>
-                      Aus dem Speicher<div className="ui-neben">{kwh(d.eigenKwhSpeicher)}</div>
+                      Aus dem Speicher<div className="ui-neben">{kwh(abrechnung.eigenKwhSpeicher)}</div>
                     </>,
-                    <span className="ui-gut">{eur(d.einsparungSpeicher)}</span>,
+                    <span className="ui-gut">{eur(abrechnung.einsparungSpeicher)}</span>,
                   ],
-                  [<b>Zusammen</b>, <b className="ui-gut">{eur(d.einsparung)}</b>],
+                  [<b>Zusammen</b>, <b className="ui-gut">{eur(abrechnung.einsparung)}</b>],
                 ]}
               />
               <p className="ui-neben">
@@ -856,15 +876,15 @@ function Abrechnungsblock() {
 
 // Wie wäre die Vergütung unter der jeweils anderen EEG-Regelung ausgefallen?
 // Seit 25.02.2025 entfällt sie bei neuen Anlagen, solange der Börsenpreis negativ ist.
-function EegVergleich({ d }: { d: Abrechnung }) {
-  if (d.eingespeistKwh <= 0) return null;
-  const alt = d.eegRegelung === "vor2502" ? "ab" : "vor";
-  const diff = Math.abs(d.einspeiseverguetung - d.einspeiseverguetungAlt);
+function EegVergleich({ abrechnung }: { abrechnung: Abrechnung }) {
+  if (abrechnung.eingespeistKwh <= 0) return null;
+  const alt = abrechnung.eegRegelung === "vor2502" ? "ab" : "vor";
+  const diff = Math.abs(abrechnung.einspeiseverguetung - abrechnung.einspeiseverguetungAlt);
   return (
     <div className="ui-neben" style={{ marginTop: 3 }}>
       Nach der EEG-Regelung {alt} 25.02.2025{" "}
-      {d.eingespeistKwhNegativ > 1e-6
-        ? `wären es ${eur(d.einspeiseverguetungAlt)}, also ${eur(diff)} ${alt === "ab" ? "weniger" : "mehr"}. ${kwh(d.eingespeistKwhNegativ)} fielen in Zeiten mit negativem Börsenpreis.`
+      {abrechnung.eingespeistKwhNegativ > 1e-6
+        ? `wären es ${eur(abrechnung.einspeiseverguetungAlt)}, also ${eur(diff)} ${alt === "ab" ? "weniger" : "mehr"}. ${kwh(abrechnung.eingespeistKwhNegativ)} fielen in Zeiten mit negativem Börsenpreis.`
         : "wäre es derselbe Betrag, weil nichts bei negativem Börsenpreis eingespeist wurde."}
     </div>
   );
@@ -905,8 +925,8 @@ function Tarifvergleichsblock() {
   const VARIANTEN = ALLE_VARIANTEN.filter((v) =>
     v.key === "fixM3Lv" ? aus1.fahrzeug : v.key === "fix" || v.key === "dyn" || aus1.steuerbar,
   );
-  const [ym, setYm] = useState(isoLokal().slice(0, 7));
-  const [d, setD] = useState<({ ym: string } & Tarifvergleich) | null>(null);
+  const [monat, setMonat] = useState(isoLokal().slice(0, 7));
+  const [geladen, setGeladen] = useState<({ ym: string } & Tarifvergleich) | null>(null);
   const [basis, setBasis] = useState<VarKey>("fix");
   const [aus, toggle] = useAusblenden();
   useEffect(() => {
@@ -919,25 +939,25 @@ function Tarifvergleichsblock() {
       summe: { bezogenKwh: 0, fix: 0, fixM3: 0, fixM3Lv: 0, dyn: 0, dynM3: 0 },
     };
 
-    fetch(`api/tarifvergleich?von=${ym}-01&bis=${ym}-${String(tageIm(ym)).padStart(2, "0")}`)
+    fetch(`api/tarifvergleich?von=${monat}-01&bis=${monat}-${String(tageIm(monat)).padStart(2, "0")}`)
       .then((r) => r.json())
       .then((x) => {
-        if (!ab) setD({ ...(x.error ? leer : x), ym });
+        if (!ab) setGeladen({ ...(x.error ? leer : x), ym: monat });
       })
       .catch(() => {
-        if (!ab) setD({ ...leer, ym });
+        if (!ab) setGeladen({ ...leer, ym: monat });
       });
 
     return () => {
       ab = true;
     };
-  }, [ym]);
+  }, [monat]);
 
-  const da = d?.ym === ym ? d : null;
-  const n = tageIm(ym);
-  const byDay = new Map((da?.rows ?? []).map((r) => [Number(r.date.slice(8, 10)) - 1, r]));
+  const aktuelle = geladen?.ym === monat ? geladen : null;
+  const tage = tageIm(monat);
+  const byDay = new Map((aktuelle?.rows ?? []).map((r) => [Number(r.date.slice(8, 10)) - 1, r]));
   const basisName = VARIANTEN.find((v) => v.key === basis)!.label;
-  const min = da ? Math.min(...VARIANTEN.map((v) => da.summe[v.key])) : 0;
+  const min = aktuelle ? Math.min(...VARIANTEN.map((v) => aktuelle.summe[v.key])) : 0;
   const diff = (v: number) => (
     <span className={Math.abs(v) < 0.005 ? undefined : v < 0 ? "ui-gut" : "ui-schlecht"}>
       {v > 0 ? "+" : ""}
@@ -951,7 +971,7 @@ function Tarifvergleichsblock() {
       zusatz="Netzbezugskosten in €"
       rechts={
         <>
-          <MonthNav value={ym} onChange={setYm} />
+          <MonthNav value={monat} onChange={setMonat} />
           <ChartDownloadButton dateiname="tarifvergleich" />
         </>
       }
@@ -971,10 +991,10 @@ function Tarifvergleichsblock() {
         </>
       }
     >
-      {!da ? (
+      {!aktuelle ? (
         LAEDT
-      ) : da.tageMitDaten === 0 ? (
-        <div className="ui-leer">Für {monatText(ym)} liegen keine Daten vor.</div>
+      ) : aktuelle.tageMitDaten === 0 ? (
+        <div className="ui-leer">Für {monatText(monat)} liegen keine Daten vor.</div>
       ) : (
         <>
           <div className="ui-reihe" style={{ marginBottom: 8 }}>
@@ -996,38 +1016,39 @@ function Tarifvergleichsblock() {
             <thead>
               <tr>
                 <th scope="col">Variante</th>
-                <th scope="col">{monatText(ym)}</th>
+                <th scope="col">{monatText(monat)}</th>
                 <th scope="col">Unterschied</th>
               </tr>
             </thead>
             <tbody>
-              {VARIANTEN.map((v) => {
-                const w = da.summe[v.key];
+              {VARIANTEN.map((variante) => {
+                const wert = aktuelle.summe[variante.key];
                 return (
-                  <tr key={v.key}>
+                  <tr key={variante.key}>
                     <th scope="row">
-                      <Punkt farbe={v.farbe} />
-                      {v.label}
+                      <Punkt farbe={variante.farbe} />
+                      {variante.label}
                     </th>
-                    <td className={w === min ? "ui-gut beste" : ""}>{eur(w)}</td>
-                    <td>{v.key === basis ? "–" : diff(w - da.summe[basis])}</td>
+                    <td className={wert === min ? "ui-gut beste" : ""}>{eur(wert)}</td>
+                    <td>{variante.key === basis ? "–" : diff(wert - aktuelle.summe[basis])}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
           <p className="ui-neben" style={{ margin: "6px 0 10px" }}>
-            Netzbezug {kwh(da.summe.bezogenKwh)} an {da.tageMitDaten} Tagen. Die günstigste Variante steht in Grün.
+            Netzbezug {kwh(aktuelle.summe.bezogenKwh)} an {aktuelle.tageMitDaten} Tagen. Die günstigste Variante steht
+            in Grün.
           </p>
           <BalkenDiagramm
             nebeneinander
-            beschreibung={`Netzbezugskosten je Tag im ${monatText(ym)} nach Tarifvariante`}
-            anzahl={n}
+            beschreibung={`Netzbezugskosten je Tag im ${monatText(monat)} nach Tarifvariante`}
+            anzahl={tage}
             xMitte
-            xTicks={TAGE_ACHSE(n)}
-            titel={(i) => `${i + 1}. ${monatText(ym)}`}
+            xTicks={TAGE_ACHSE(tage)}
+            titel={(i) => `${i + 1}. ${monatText(monat)}`}
             einheit="€"
-            nk={2}
+            nachkommastellen={2}
             extra={(i) => {
               const r = byDay.get(i);
               return r ? [{ label: "Netzbezug", wert: kwh(r.bezogenKwh) }] : [];
@@ -1036,7 +1057,7 @@ function Tarifvergleichsblock() {
               id: v.key,
               label: v.label,
               farbe: v.farbe,
-              werte: Array.from({ length: n }, (_, i) => byDay.get(i)?.[v.key] ?? 0),
+              werte: Array.from({ length: tage }, (_, i) => byDay.get(i)?.[v.key] ?? 0),
             }))}
           />
           <Legende
@@ -1060,16 +1081,16 @@ function Tarifvergleichsblock() {
                   </tr>
                 </thead>
                 <tbody>
-                  {da.rows.map((r) => {
-                    const t = Math.min(...VARIANTEN.map((v) => r[v.key]));
+                  {aktuelle.rows.map((vglTag) => {
+                    const guenstigster = Math.min(...VARIANTEN.map((v) => vglTag[v.key]));
                     return (
-                      <tr key={r.date}>
-                        <th scope="row">{kurz(r.date)}</th>
-                        <td>{kwh(r.bezogenKwh)}</td>
+                      <tr key={vglTag.date}>
+                        <th scope="row">{kurz(vglTag.date)}</th>
+                        <td>{kwh(vglTag.bezogenKwh)}</td>
                         {VARIANTEN.map((v) => (
-                          <td key={v.key} className={r[v.key] === t ? "ui-gut beste" : ""}>
-                            {eur(r[v.key])}
-                            {v.key !== basis && <> ({diff(r[v.key] - r[basis])})</>}
+                          <td key={v.key} className={vglTag[v.key] === guenstigster ? "ui-gut beste" : ""}>
+                            {eur(vglTag[v.key])}
+                            {v.key !== basis && <> ({diff(vglTag[v.key] - vglTag[basis])})</>}
                           </td>
                         ))}
                       </tr>

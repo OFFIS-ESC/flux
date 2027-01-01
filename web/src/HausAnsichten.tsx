@@ -33,13 +33,13 @@ const Reiter = ({ wert, onChange }: { wert: Ansicht; onChange: (v: Ansicht) => v
 
 // Schritt „Grundriss“. Der Editor bleibt beim Wechsel erhalten, sonst ginge „Rückgängig“ verloren.
 export function HausAnsichten({
-  s,
-  a,
+  stand,
+  anlage,
   melde,
   geh,
 }: {
-  s: AnlageStand;
-  a: Anlage;
+  stand: AnlageStand;
+  anlage: Anlage;
   melde: (m: { ok: boolean; text: string }) => void;
   geh: Ziel;
 }) {
@@ -48,7 +48,7 @@ export function HausAnsichten({
   return (
     <>
       <div className="ha-editor" hidden={ansicht !== "plan"}>
-        <GrundrissKarte s={s} a={a} melde={melde} reiter={reiter} />
+        <GrundrissKarte stand={stand} anlage={anlage} melde={melde} reiter={reiter} />
       </div>
       {ansicht === "3d" && (
         <Suspense
@@ -59,7 +59,12 @@ export function HausAnsichten({
             </Karte>
           }
         >
-          <Haus3DKarte s={s} a={a} reiter={reiter} geh={(z) => (z === "grundriss" ? setAnsicht("plan") : geh(z))} />
+          <Haus3DKarte
+            stand={stand}
+            anlage={anlage}
+            reiter={reiter}
+            geh={(z) => (z === "grundriss" ? setAnsicht("plan") : geh(z))}
+          />
         </Suspense>
       )}
     </>
@@ -67,14 +72,14 @@ export function HausAnsichten({
 }
 
 // Übersicht des Gebäudes: Plan zum Ansehen, bearbeitet wird im Schritt „Grundriss“.
-export function HausVorschau({ s, a, geh }: { s: AnlageStand; a: Anlage; geh: Ziel }) {
+export function HausVorschau({ stand, anlage, geh }: { stand: AnlageStand; anlage: Anlage; geh: Ziel }) {
   const [ansicht, setAnsicht] = useState<Ansicht>("plan");
   const [wunsch, setWunsch] = useState<string | null>(null);
   const reiter = <Reiter wert={ansicht} onChange={setAnsicht} />;
   const umriss = new Map(
-    (a.plan?.stockwerke ?? []).flatMap((x) => x.raeume.map((r) => [`${x.geschoss}|${r.raum}`, r.punkte] as const)),
+    (anlage.plan?.stockwerke ?? []).flatMap((x) => x.raeume.map((r) => [`${x.geschoss}|${r.raum}`, r.punkte] as const)),
   );
-  const raeume = a.teile
+  const raeume = anlage.teile
     .filter((t) => t.art === "raum" && t.status === "betrieb")
     .flatMap((t): Raum[] => {
       const g = String(t.werte.geschoss ?? "");
@@ -82,8 +87,9 @@ export function HausVorschau({ s, a, geh }: { s: AnlageStand; a: Anlage; geh: Zi
       return punkte ? [{ id: t.id, name: t.name, geschoss: g, punkte, kalt: t.werte.unbeheizt === true }] : [];
     });
 
-  const g = geschosse(raeume);
-  const hier = wunsch && g.includes(wunsch) ? wunsch : g.includes("eg") ? "eg" : g[0];
+  const geschossliste = geschosse(raeume);
+  const hier =
+    wunsch && geschossliste.includes(wunsch) ? wunsch : geschossliste.includes("eg") ? "eg" : geschossliste[0];
   if (ansicht === "3d") {
     return (
       <Suspense
@@ -94,7 +100,7 @@ export function HausVorschau({ s, a, geh }: { s: AnlageStand; a: Anlage; geh: Zi
           </Karte>
         }
       >
-        <Haus3DKarte s={s} a={a} reiter={reiter} geh={geh} />
+        <Haus3DKarte stand={stand} anlage={anlage} reiter={reiter} geh={geh} />
       </Suspense>
     );
   }
@@ -104,17 +110,17 @@ export function HausVorschau({ s, a, geh }: { s: AnlageStand; a: Anlage; geh: Zi
       titel="Grundriss"
       rechts={
         <button type="button" className="ui-btn" onClick={() => geh("grundriss")}>
-          {g.length ? "Bearbeiten" : "Grundriss zeichnen"}
+          {geschossliste.length ? "Bearbeiten" : "Grundriss zeichnen"}
         </button>
       }
     >
       {reiter}
-      {g.length > 1 && (
+      {geschossliste.length > 1 && (
         <Umschalter
           label="Geschoss"
           wert={hier}
           onChange={setWunsch}
-          optionen={g.map((x) => ({ v: x, l: geschossName(x) }))}
+          optionen={geschossliste.map((x) => ({ v: x, l: geschossName(x) }))}
         />
       )}
       {hier ? (

@@ -23,35 +23,40 @@ const wieViele = (k: WahlKanal): string => {
 
 // Zeigt je Kanal einen Schalter. `neue` nennt, dass spätere Meldungen eines gewählten Kanals von selbst dazukommen.
 export function MeldungsWahl({ kanaele, onChange }: { kanaele: WahlKanal[]; onChange: (k: WahlKanal[]) => void }) {
-  const ed = (id: string, f: (k: WahlKanal) => WahlKanal) => onChange(kanaele.map((k) => (k.id === id ? f(k) : k)));
+  const bearbeite = (id: string, f: (k: WahlKanal) => WahlKanal) =>
+    onChange(kanaele.map((k) => (k.id === id ? f(k) : k)));
   return (
     <>
-      {kanaele.map((k) => {
-        const an = k.an || k.meldungen.some((m) => m.an);
+      {kanaele.map((wahlKanal) => {
+        const an = wahlKanal.an || wahlKanal.meldungen.some((m) => m.an);
         return (
           <Klappzeile
-            key={k.id}
-            name={k.name}
-            neben={wieViele(k)}
+            key={wahlKanal.id}
+            name={wahlKanal.name}
+            neben={wieViele(wahlKanal)}
             rechts={
               <Schalter
                 an={an}
-                label={`Kanal ${k.name}`}
+                label={`Kanal ${wahlKanal.name}`}
                 onChange={(v) =>
-                  ed(k.id, (x) => ({ ...x, an: v, meldungen: x.meldungen.map((m) => ({ ...m, an: v })) }))
+                  bearbeite(wahlKanal.id, (x) => ({
+                    ...x,
+                    an: v,
+                    meldungen: x.meldungen.map((m) => ({ ...m, an: v })),
+                  }))
                 }
               />
             }
           >
-            {k.meldungen.map((m) => (
-              <div key={m.id}>
+            {wahlKanal.meldungen.map((meldungsart) => (
+              <div key={meldungsart.id}>
                 <Haken
-                  an={m.an}
-                  label={m.label}
+                  an={meldungsart.an}
+                  label={meldungsart.label}
                   onChange={(v) =>
-                    ed(k.id, (x) => ({
+                    bearbeite(wahlKanal.id, (x) => ({
                       ...x,
-                      meldungen: x.meldungen.map((y) => (y.id === m.id ? { ...y, an: v } : y)),
+                      meldungen: x.meldungen.map((y) => (y.id === meldungsart.id ? { ...y, an: v } : y)),
                     }))
                   }
                 />

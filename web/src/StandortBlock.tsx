@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { osmKarte, osmSuche } from "./osm";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
@@ -26,7 +26,7 @@ const NADEL = L.divIcon({
 });
 
 export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: string }) => void }) {
-  const el = useRef<HTMLDivElement>(null);
+  const bezug = useRef<HTMLDivElement>(null);
   const karte = useRef<L.Map | null>(null);
   const nadel = useRef<L.Marker | null>(null);
   const [stand, setStand] = useState<Standort | null>(null);
@@ -50,47 +50,47 @@ export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: strin
   }, []);
 
   const setze = useCallback((lat: number, lon: number, zentrieren = false) => {
-    const k = karte.current;
-    if (!k) return;
+    const aktuelleKarte = karte.current;
+    if (!aktuelleKarte) return;
     if (nadel.current) {
       nadel.current.setLatLng([lat, lon]);
     } else {
-      nadel.current = L.marker([lat, lon], { icon: NADEL, draggable: true }).addTo(k);
+      nadel.current = L.marker([lat, lon], { icon: NADEL, draggable: true }).addTo(aktuelleKarte);
       nadel.current.on("dragend", () => {
         const p = nadel.current!.getLatLng();
         setWahl({ lat: p.lat, lon: p.lng });
       });
     }
 
-    if (zentrieren) k.setView([lat, lon], 15);
+    if (zentrieren) aktuelleKarte.setView([lat, lon], 15);
   }, []);
 
   useEffect(() => {
-    if (!auf || !el.current) return;
-    const k = L.map(el.current).setView([51.16, 10.45], 6);
-    karte.current = k;
-    osmKarte(k);
-    k.on("click", (e: L.LeafletMouseEvent) => {
+    if (!auf || !bezug.current) return;
+    const neueKarte = L.map(bezug.current).setView([51.16, 10.45], 6);
+    karte.current = neueKarte;
+    osmKarte(neueKarte);
+    neueKarte.on("click", (e: L.LeafletMouseEvent) => {
       setze(e.latlng.lat, e.latlng.lng);
       setWahl({ lat: e.latlng.lat, lon: e.latlng.lng });
     });
     if (jetzt) setze(jetzt.lat, jetzt.lon, true);
     return () => {
-      k.remove();
+      neueKarte.remove();
       karte.current = null;
       nadel.current = null;
     };
   }, [auf]);
 
   const suchen = async () => {
-    const q = suche.trim();
-    if (!q) return;
+    const suchtext = suche.trim();
+    if (!suchtext) return;
     setBusy(true);
     setFehler("");
     try {
-      const [t] = await osmSuche(q);
+      const [t] = await osmSuche(suchtext);
       if (t) {
-        const s = { lat: Number(t.lat), lon: Number(t.lon), label: String(t.display_name ?? q) };
+        const s = { lat: Number(t.lat), lon: Number(t.lon), label: String(t.display_name ?? suchtext) };
         setze(s.lat, s.lon, true);
         setWahl(s);
       } else {
@@ -105,22 +105,22 @@ export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: strin
 
   const speichern = async () => {
     if (!wahl) return;
-    const r = await sende("api/pvanlagen/standort", { lat: wahl.lat, lon: wahl.lon, label: wahl.label ?? "" });
-    if (r.ok) {
+    const ergebnis = await sende("api/pvanlagen/standort", { lat: wahl.lat, lon: wahl.lon, label: wahl.label ?? "" });
+    if (ergebnis.ok) {
       setStand(wahl);
       setWahl(null);
     }
     melde(
-      r.ok
+      ergebnis.ok
         ? { ok: true, text: "Standort gespeichert." }
-        : { ok: false, text: `Standort nicht gespeichert: ${r.error}` },
+        : { ok: false, text: `Standort nicht gespeichert: ${ergebnis.error}` },
     );
   };
 
   return (
     <Karte
       titel="Standort"
-      zusatz={jetzt ? `${nf(jetzt.lat, 4)}, ${nf(jetzt.lon, 4)}` : "nicht gesetzt"}
+      zusatz={jetzt ? `${zahlText(jetzt.lat, 4)}, ${zahlText(jetzt.lon, 4)}` : "nicht gesetzt"}
       info={
         <p>
           FLUX braucht den Standort für Wetter, Sonnenstand und Ertragsprognose. Suche eine Adresse oder tippe auf die
@@ -157,7 +157,7 @@ export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: strin
             </button>
           </form>
           {fehler && <Hinweisbox art="fehler">{fehler}</Hinweisbox>}
-          <div ref={el} className="pv-karte" />
+          <div ref={bezug} className="pv-karte" />
         </>
       )}
       {wahl && (

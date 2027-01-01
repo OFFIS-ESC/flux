@@ -20,19 +20,19 @@ const quelleZu = (t: Teil): SourceConfig | undefined =>
   t.art === "speicher" ? getSources().find((s) => s.role === "waterTank" && t.quellen?.includes(s.id)) : undefined;
 
 // Modell mit den Maßen, die bei den Quellen stehen.
-export function mitGeometrie(a: Anlage): Anlage {
+export function mitGeometrie(anlage: Anlage): Anlage {
   return {
-    ...a,
-    teile: a.teile.map((t) => {
-      const s = quelleZu(t);
-      if (!s) return t;
+    ...anlage,
+    teile: anlage.teile.map((teil) => {
+      const quelle = quelleZu(teil);
+      if (!quelle) return teil;
       return {
-        ...t,
+        ...teil,
         werte: {
-          ...t.werte,
+          ...teil.werte,
           ...Object.fromEntries(
             FELDER.flatMap(([k, f]) => {
-              const n = s[f];
+              const n = quelle[f];
               return n != null && Number.isFinite(Number(n)) ? [[k, Number(n)]] : [];
             }),
           ),
@@ -44,20 +44,20 @@ export function mitGeometrie(a: Anlage): Anlage {
 
 // Geänderte Maße an die Quellen weitergeben. Eine Angabe fällt dort nur weg, wenn der Nutzer sie geleert hat („?“), nie
 // weil sie im Modell noch fehlt. true, wenn sich etwas geändert hat.
-export function uebernimmGeometrie(a: Anlage): boolean {
+export function uebernimmGeometrie(anlage: Anlage): boolean {
   let neu = false;
-  for (const t of a.teile) {
-    const s = quelleZu(t);
-    if (!s) continue;
-    for (const [k, f, min, max] of FELDER) {
-      const v = t.werte[k];
-      if (v === "?") {
-        if (s[f] != null) {
-          delete s[f];
+  for (const teil of anlage.teile) {
+    const quelle = quelleZu(teil);
+    if (!quelle) continue;
+    for (const [schluessel, feld, min, max] of FELDER) {
+      const wert = teil.werte[schluessel];
+      if (wert === "?") {
+        if (quelle[feld] != null) {
+          delete quelle[feld];
           neu = true;
         }
-      } else if (typeof v === "number" && v >= min && v <= max && Number(s[f]) !== v) {
-        s[f] = v;
+      } else if (typeof wert === "number" && wert >= min && wert <= max && Number(quelle[feld]) !== wert) {
+        quelle[feld] = wert;
         neu = true;
       }
     }

@@ -68,9 +68,9 @@ export async function aktualisierePrognoseRoh(): Promise<PrognoseRoh> {
   }
 
   // Wetter über die konfigurierte Quelle (Fallback PV-Standort) – liefert auch Bewölkung.
-  const w = await holeWetterKonfiguriert(2, false);
-  if (w.ok) {
-    for (const s of w.stunden ?? []) {
+  const wetter = await holeWetterKonfiguriert(2, false);
+  if (wetter.ok) {
+    for (const s of wetter.stunden ?? []) {
       const d = new Date(s.ts);
       const tag = isoTag(d);
       const h = d.getHours();
@@ -87,20 +87,20 @@ export async function aktualisierePrognoseRoh(): Promise<PrognoseRoh> {
   // gecachte Prognose vor, ohne auf einen erneuten forecast.solar-Live-Abruf zu warten.
   // Nur falls für einen Tag keine persistierte Prognose existiert, wird live abgerufen.
   let pvAusPersistenz = false;
-  for (const t of tageStr) {
-    const anlagen = pvanlagen.nurVorhandene(t, db.loadPvPrognoseTag(t)); // letzter Stand je Anlage
+  for (const tag of tageStr) {
+    const anlagen = pvanlagen.nurVorhandene(tag, db.loadPvPrognoseTag(tag)); // letzter Stand je Anlage
     if (anlagen.length === 0) continue;
     // Slots aller Anlagen summieren, dann je Stunde die 4 Viertelstunden (kWh) -> Wh/h.
-    for (let h = 0; h < 24; h++) {
+    for (let stunde = 0; stunde < 24; stunde++) {
       let kwhStunde = 0;
       for (const a of anlagen) {
         for (let q = 0; q < 4; q++) {
-          const s = a.slots?.[h * 4 + q];
+          const s = a.slots?.[stunde * 4 + q];
           if (typeof s === "number") kwhStunde += s;
         }
       }
 
-      pvByTagH[t][h] = kwhStunde * 1000; // kWh der Stunde -> mittlere W (Wh/h)
+      pvByTagH[tag][stunde] = kwhStunde * 1000; // kWh der Stunde -> mittlere W (Wh/h)
     }
 
     pvAusPersistenz = true;
@@ -125,14 +125,14 @@ export async function aktualisierePrognoseRoh(): Promise<PrognoseRoh> {
       "";
 
     if (token) {
-      const pg = await holeCo2Prognose(
+      const prognose = await holeCo2Prognose(
         { token },
         new Date(`${tageStr[0]}T00:00:00`),
         new Date(`${tageStr[tageStr.length - 1]}T23:59:59`),
       );
 
-      if (pg.ok && pg.werte) {
-        for (const [key, g] of pg.werte) {
+      if (prognose.ok && prognose.werte) {
+        for (const [key, g] of prognose.werte) {
           const tag = key.slice(0, 10);
           const h = Number(key.slice(11, 13));
           if (co2ByTagH[tag] && Number.isFinite(h)) co2ByTagH[tag][h] = g;
@@ -149,7 +149,7 @@ export async function aktualisierePrognoseRoh(): Promise<PrognoseRoh> {
   for (const t of tageStr) {
     for (let h = 0; h < 24; h++) {
       if (h <= (alt?.co2EchtBis?.[t] ?? -1)) co2ByTagH[t][h] ??= alt?.co2ByTagH[t]?.[h] ?? null;
-      if (!w.ok) {
+      if (!wetter.ok) {
         tempByTagH[t][h] = alt?.tempByTagH[t]?.[h] ?? null;
         cloudByTagH[t][h] = alt?.cloudByTagH?.[t]?.[h] ?? null;
         solarByTagH[t][h] = alt?.solarByTagH?.[t]?.[h] ?? null;
@@ -163,19 +163,19 @@ export async function aktualisierePrognoseRoh(): Promise<PrognoseRoh> {
   // vorlagen (ab da zeichnet das Frontend die Linie gestrichelt).
   const co2EchtBis: Record<string, number> = {};
   let letzterCo2: number | null = null;
-  for (let ti = 0; ti < tageStr.length; ti++) {
-    const t = tageStr[ti];
+  for (let tagIndex = 0; tagIndex < tageStr.length; tagIndex++) {
+    const tag = tageStr[tagIndex];
     let echtBis = -1;
     for (let h = 0; h < 24; h++) {
-      if (co2ByTagH[t][h] != null) {
-        letzterCo2 = co2ByTagH[t][h];
+      if (co2ByTagH[tag][h] != null) {
+        letzterCo2 = co2ByTagH[tag][h];
         echtBis = h;
       } else if (letzterCo2 != null) {
-        co2ByTagH[t][h] = letzterCo2;
+        co2ByTagH[tag][h] = letzterCo2;
       }
     }
 
-    co2EchtBis[t] = echtBis; // -1 = kein echter Wert an diesem Tag
+    co2EchtBis[tag] = echtBis; // -1 = kein echter Wert an diesem Tag
   }
 
   const roh: PrognoseRoh = {
@@ -238,25 +238,25 @@ export async function sammleSteuerDaten(tarifWahl?: string): Promise<{
   const aktiv = db.loadSettings();
   const defaultTarif =
     aktiv.tarifMode === "dyn" ? (aktiv.paragraf14aAktiv ? "dynM3" : "dyn") : aktiv.paragraf14aAktiv ? "fixM3" : "fix";
-  const tw = tarifWahl || defaultTarif;
+  const tarif = tarifWahl || defaultTarif;
   const settings = {
     ...aktiv,
-    tarifMode: tw === "dyn" || tw === "dynM3" ? ("dyn" as const) : ("fix" as const),
-    paragraf14aAktiv: tw === "fixM3" || tw === "dynM3",
+    tarifMode: tarif === "dyn" || tarif === "dynM3" ? ("dyn" as const) : ("fix" as const),
+    paragraf14aAktiv: tarif === "fixM3" || tarif === "dynM3",
   };
 
   const spotByTagH: Record<string, Array<number | null>> = {}; // 24 Stundenwerte (ct/kWh)
   const spotByTagQ: Record<string, Array<number | null>> = {}; // 96 Viertelstundenwerte
-  for (const t of tageStr) {
-    const sp = db.getSpotpreise(t)?.prices ?? null;
+  for (const tag of tageStr) {
+    const boersenpreise = db.getSpotpreise(tag)?.prices ?? null;
     const arrH: Array<number | null> = Array(24).fill(null);
     const arrQ: Array<number | null> = Array(96).fill(null);
     // Je Viertelstunde den passenden Börsenpreis nehmen und über bezugspreisVS brutto rechnen.
     for (let q = 0; q < 96; q++) {
       const h = Math.floor(q / 4);
       const minute = (q % 4) * 15;
-      const slot = new Date(`${t}T${String(h).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`);
-      arrQ[q] = bezugspreisVS(settings, slot, preisAm(sp, slot)) * 100;
+      const slot = new Date(`${tag}T${String(h).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`);
+      arrQ[q] = bezugspreisVS(settings, slot, preisAm(boersenpreise, slot)) * 100;
     }
 
     // Stundenmittel aus den Viertelstunden (für die stündliche Steuerempfehlung).
@@ -264,8 +264,8 @@ export async function sammleSteuerDaten(tarifWahl?: string): Promise<{
       const vier = arrQ.slice(h * 4, h * 4 + 4).filter((v): v is number => v != null);
       arrH[h] = vier.length ? vier.reduce((a, b) => a + b, 0) / vier.length : null;
     }
-    spotByTagH[t] = arrH;
-    spotByTagQ[t] = arrQ;
+    spotByTagH[tag] = arrH;
+    spotByTagQ[tag] = arrQ;
   }
 
   // Laufzeitbedarf je Tag. Bevorzugt physikalisch abgeleitet:
@@ -280,11 +280,11 @@ export async function sammleSteuerDaten(tarifWahl?: string): Promise<{
   const waermeReg = waermeFuerPlan(ids);
   const copReg = schaetzeCopRegression(ids);
   const laufzeitByTag: Record<string, number> = {};
-  for (const t of tageStr) {
-    const vorhanden = tempByTagH[t].filter((x): x is number => typeof x === "number");
+  for (const tag of tageStr) {
+    const vorhanden = tempByTagH[tag].filter((x): x is number => typeof x === "number");
     const avg = vorhanden.length ? vorhanden.reduce((a, b) => a + b, 0) / vorhanden.length : null;
     if (avg == null) {
-      laufzeitByTag[t] = 0;
+      laufzeitByTag[tag] = 0;
       continue;
     }
     let elektrischKwh: number;
@@ -297,7 +297,7 @@ export async function sammleSteuerDaten(tarifWahl?: string): Promise<{
       elektrischKwh = Math.max(sp2.wwOffsetKwh, sp2.regA * avg + sp2.regB);
     }
 
-    laufzeitByTag[t] = sp2.leistungKw > 0 ? elektrischKwh / sp2.leistungKw : 0;
+    laufzeitByTag[tag] = sp2.leistungKw > 0 ? elektrischKwh / sp2.leistungKw : 0;
   }
 
   return {
@@ -341,23 +341,23 @@ export function schaetzeCopRegression(ids = steuerIds()): { a: number; b: number
   }
 
   if (pts.length < 3) return null;
-  const n = pts.length;
-  let sx = 0,
-    sy = 0,
+  const anzahl = pts.length;
+  let summeX = 0,
+    summeY = 0,
     sxy = 0,
     sxx = 0;
   for (const p of pts) {
-    sx += p.x;
-    sy += p.y;
+    summeX += p.x;
+    summeY += p.y;
     sxy += p.x * p.y;
     sxx += p.x * p.x;
   }
 
-  const nenner = n * sxx - sx * sx;
+  const nenner = anzahl * sxx - summeX * summeX;
   if (nenner === 0) return null;
-  const a = (n * sxy - sx * sy) / nenner;
-  const b = (sy - a * sx) / n;
-  return { a, b };
+  const steigung = (anzahl * sxy - summeX * summeY) / nenner;
+  const achsenabschnitt = (summeY - steigung * summeX) / anzahl;
+  return { a: steigung, b: achsenabschnitt };
 }
 
 // Arbeitszahl bei einer Außentemperatur, mindestens 1.
@@ -416,26 +416,26 @@ export function lerneAutarkieModell(): AutarkieModell {
 
 // Erwartete Autarkie (0..1) für eine Stunde mit gegebener Globalstrahlung (W/m²).
 // Fehlt die Strahlung oder ist sie ~0 (Nacht/kein Ertrag), ist die Autarkie 0.
-export function autarkieFuerStunde(m: AutarkieModell, solarW: number | null): number {
+export function autarkieFuerStunde(autarkieModell: AutarkieModell, solarW: number | null): number {
   if ((solarW ?? 0) <= 5) return 0; // keine Einstrahlung -> keine PV-Autarkie
-  let k = strahlKlasse(solarW as number);
-  let a = m.jeStrahl[k];
+  let klasse = strahlKlasse(solarW as number);
+  let gerade = autarkieModell.jeStrahl[klasse];
   // Rückfall: nächstkleinere belegte Klasse, sonst Gesamtmittel.
-  while (!Number.isFinite(a) && k > 0) {
-    k--;
-    a = m.jeStrahl[k];
+  while (!Number.isFinite(gerade) && klasse > 0) {
+    klasse--;
+    gerade = autarkieModell.jeStrahl[klasse];
   }
-  if (!Number.isFinite(a)) a = m.gesamt;
-  return Math.max(0, Math.min(1, a / 100));
+  if (!Number.isFinite(gerade)) gerade = autarkieModell.gesamt;
+  return Math.max(0, Math.min(1, gerade / 100));
 }
 
 // Heizwärme und Außentemperatur je Tag. Tage ohne Heizung stehen mit 0 darin.
 export function heizwaermeTage(tage = 120, ids = wpAuswahl()): Array<{ tag: string; aussen: number; kwh: number }> {
-  const p = (n: number) => String(n).padStart(2, "0");
+  const zweistellig = (n: number) => String(n).padStart(2, "0");
   const iso = (v: number) => {
     const d = new Date();
     d.setDate(d.getDate() - v);
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    return `${d.getFullYear()}-${zweistellig(d.getMonth() + 1)}-${zweistellig(d.getDate())}`;
   };
 
   return tageVon(iso(tage), iso(1), ids)
@@ -468,21 +468,21 @@ export function schaetzeWaermeRegression(ids = wpAuswahl()): { a: number; b: num
     if (r.aussenTempTag != null && r.waermeHeizKwh > 0) pts.push({ x: r.aussenTempTag, y: r.waermeHeizKwh });
   }
   if (pts.length < 3) return null;
-  const n = pts.length;
-  let sx = 0,
-    sy = 0,
+  const anzahl = pts.length;
+  let summeX = 0,
+    summeY = 0,
     sxy = 0,
     sxx = 0;
   for (const p of pts) {
-    sx += p.x;
-    sy += p.y;
+    summeX += p.x;
+    summeY += p.y;
     sxy += p.x * p.y;
     sxx += p.x * p.x;
   }
 
-  const nenner = n * sxx - sx * sx;
+  const nenner = anzahl * sxx - summeX * summeX;
   if (nenner === 0) return null;
-  const a = (n * sxy - sx * sy) / nenner;
-  const b = (sy - a * sx) / n;
-  return { a, b };
+  const steigung = (anzahl * sxy - summeX * summeY) / nenner;
+  const achsenabschnitt = (summeY - steigung * summeX) / anzahl;
+  return { a: steigung, b: achsenabschnitt };
 }

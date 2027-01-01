@@ -43,14 +43,14 @@ function waermepreise(): {
       : db.getWetterStunden(`${heute}T00`, `${heute}T99`).find((x) => Number(x.ts.slice(11, 13)) === stunde)
           ?.temperature;
 
-  const v = preisvergleich(
+  const vergleich = preisvergleich(
     aktuellerBezugspreis(),
     einspeiseVerguetungVS(db.effectiveSettings(heute), currentSpotPrice()),
     Math.max(0, wps.reduce((n, s) => n + Math.max(0, powerOf(s.id)), 0) - live.gridPower),
     typeof gelesen === "number" ? gelesen : (wetter ?? null),
   );
 
-  return { waermepreisWp: v.wp, waermepreisBrennstoff: v.brennstoff, wpVorteilCt: v.vorteil };
+  return { waermepreisWp: vergleich.wp, waermepreisBrennstoff: vergleich.brennstoff, wpVorteilCt: vergleich.vorteil };
 }
 
 // Cache des zuletzt ermittelten Schaltzustands je schaltbarer Quelle. Wird im
@@ -137,7 +137,7 @@ export async function evaluateAutomationRules(batterySoC: number | null): Promis
     /* Kosten optional */
   }
 
-  const m: RuleMetrics = {
+  const messwerte: RuleMetrics = {
     ueberschuss,
     pvPower: live.pvPower,
     gridPower: live.gridPower,
@@ -182,7 +182,7 @@ export async function evaluateAutomationRules(batterySoC: number | null): Promis
   };
 
   try {
-    await evaluateRules(rules, m, sources, energyDayOf);
+    await evaluateRules(rules, messwerte, sources, energyDayOf);
     behoben("regeln");
     // Kein pauschales db.saveRules(rules) mehr! Das schrieb bei JEDEM Poll die zu
     // Beginn des Zyklus geladene Regelliste zurück und überschrieb dabei parallele

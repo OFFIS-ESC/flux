@@ -107,13 +107,13 @@ export function saveEnergySettings(patch: Partial<Settings>): void {
 // Welcher §14a-Lasttarif gilt zur gegebenen Zeit?
 // Standard gilt immer, außer ein Hoch-/Niedriglastfenster trifft auf die
 // aktuelle Uhrzeit UND das aktuelle Quartal zu.
-function activeLastTarif(s: Settings, date: Date): "standard" | "hoch" | "niedrig" {
+function activeLastTarif(einstellungen: Settings, date: Date): "standard" | "hoch" | "niedrig" {
   const minute = date.getHours() * 60 + date.getMinutes();
   const quarter = Math.floor(date.getMonth() / 3) + 1; // 1..4
   const inWindow = (w: { startMin: number; endMin: number }) =>
     // über Mitternacht
     w.startMin <= w.endMin ? minute >= w.startMin && minute < w.endMin : minute >= w.startMin || minute < w.endMin;
-  for (const w of s.lastWindows) {
+  for (const w of einstellungen.lastWindows) {
     if (!w.quarters.includes(quarter)) continue;
     if (inWindow(w)) return w.kind; // "hoch" | "niedrig"
   }
@@ -125,43 +125,43 @@ function activeLastTarif(s: Settings, date: Date): "standard" | "hoch" | "niedri
 // Beschaffung + Steuern/Abgaben brutto (dyn. Tarif). In diesem Basispreis ist
 // das Standardlast-Netzentgelt bereits enthalten. Ist §14a Modul 3 aktiv, wird
 // die Differenz Hoch/Niedrig zum Standard auf-/abgeschlagen.
-export function computeStrompreis(s: Settings, date = new Date()): number {
+export function computeStrompreis(einstellungen: Settings, date = new Date()): number {
   let basis: number;
-  if (s.tarifMode === "dyn") {
+  if (einstellungen.tarifMode === "dyn") {
     // Netto-Bestandteile inkl. Standardlast-Netzentgelt (dieses ist beim
     // Fixtarif schon im Gesamtpreis enthalten; beim dyn. Tarif rechnen wir es
     // hier hinzu). Die §14a-Korrektur unten arbeitet mit der Differenz zum
     // Standard, daher ist die Basis konsistent das Standard-Netzentgelt.
     const nettoCt =
-      s.beschaffung +
-      s.stromsteuer +
-      s.konzessionsabgabe +
-      s.aufschlagNetznutzung +
-      s.offshoreUmlage +
-      s.kwkgUmlage +
-      s.netzentgeltStandard;
+      einstellungen.beschaffung +
+      einstellungen.stromsteuer +
+      einstellungen.konzessionsabgabe +
+      einstellungen.aufschlagNetznutzung +
+      einstellungen.offshoreUmlage +
+      einstellungen.kwkgUmlage +
+      einstellungen.netzentgeltStandard;
 
-    const bruttoCt = nettoCt * (1 + s.umsatzsteuer / 100);
+    const bruttoCt = nettoCt * (1 + einstellungen.umsatzsteuer / 100);
     basis = bruttoCt / 100; // ct -> €
   } else {
-    basis = s.strompreis; // Fixtarif: Gesamtpreis inkl. allem
+    basis = einstellungen.strompreis; // Fixtarif: Gesamtpreis inkl. allem
   }
 
-  if (!s.paragraf14aAktiv) return basis;
+  if (!einstellungen.paragraf14aAktiv) return basis;
 
   // §14a: Differenz des aktuellen Netzentgelts zum Standard (brutto, €/kWh).
   // Die Differenz bei dyn. Tarif ebenfalls mit USt., beim Fixtarif ist die
   // USt. konzeptionell schon im Gesamtpreis – wir schlagen die Netto-Differenz
   // brutto auf, da Netzentgelte gesetzlich der USt. unterliegen.
-  const tarif = activeLastTarif(s, date);
+  const tarif = activeLastTarif(einstellungen, date);
   let diffCt = 0;
   if (tarif === "hoch") {
-    diffCt = s.netzentgeltHoch - s.netzentgeltStandard;
+    diffCt = einstellungen.netzentgeltHoch - einstellungen.netzentgeltStandard;
   } else if (tarif === "niedrig") {
-    diffCt = s.netzentgeltNiedrig - s.netzentgeltStandard;
+    diffCt = einstellungen.netzentgeltNiedrig - einstellungen.netzentgeltStandard;
   }
 
-  const diffBruttoEur = (diffCt * (1 + s.umsatzsteuer / 100)) / 100;
+  const diffBruttoEur = (diffCt * (1 + einstellungen.umsatzsteuer / 100)) / 100;
   return basis + diffBruttoEur;
 }
 
@@ -198,25 +198,25 @@ export function setSources(next: SourceConfig[]): void {
   // aktuellen (niedrigeren) Stand verankert wird und der Lastgang sofort wieder
   // korrekt weiterläuft.
   const prevById = new Map(sources.map((s) => [s.id, s]));
-  for (const ns of next) {
-    if (!is42cRole(ns.role) || ns.mock !== "emu") continue;
-    const prev = prevById.get(ns.id);
+  for (const quelle of next) {
+    if (!is42cRole(quelle.role) || quelle.mock !== "emu") continue;
+    const prev = prevById.get(quelle.id);
     if (!prev) continue;
-    const skalGeaendert = (prev.jahresverbrauch ?? 0) !== (ns.jahresverbrauch ?? 0);
-    const profilGeaendert = (prev.emuProfile ?? "") !== (ns.emuProfile ?? "");
+    const skalGeaendert = (prev.jahresverbrauch ?? 0) !== (quelle.jahresverbrauch ?? 0);
+    const profilGeaendert = (prev.emuProfile ?? "") !== (quelle.emuProfile ?? "");
     if (skalGeaendert || profilGeaendert) {
-      clearVsAnchor(`vs.42c.${ns.id}`);
-      clearVsAnchor(`vs.42cOut.${ns.id}`);
+      clearVsAnchor(`vs.42c.${quelle.id}`);
+      clearVsAnchor(`vs.42cOut.${quelle.id}`);
       const aenderungen: string[] = [];
       if (skalGeaendert) {
-        aenderungen.push(`Jahresverbrauch ${prev.jahresverbrauch ?? 0}->${ns.jahresverbrauch ?? 0} kWh`);
+        aenderungen.push(`Jahresverbrauch ${prev.jahresverbrauch ?? 0}->${quelle.jahresverbrauch ?? 0} kWh`);
       }
-      if (profilGeaendert) aenderungen.push(`Profil ${prev.emuProfile ?? "-"}->${ns.emuProfile ?? "-"}`);
+      if (profilGeaendert) aenderungen.push(`Profil ${prev.emuProfile ?? "-"}->${quelle.emuProfile ?? "-"}`);
 
       db.addLog(
         db.LOG_LEVELS.info,
         "sharing",
-        `§42c-Quelle '${ns.label}': ${aenderungen.join(", ")} geändert – Lastgang-Anker neu gesetzt.`,
+        `§42c-Quelle '${quelle.label}': ${aenderungen.join(", ")} geändert – Lastgang-Anker neu gesetzt.`,
       );
     }
   }

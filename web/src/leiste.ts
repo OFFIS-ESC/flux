@@ -112,15 +112,17 @@ export function leistenBereiche(menue: MenuNode[]): Bereich[] {
       n.children ? (vergeben.has(n) ? [] : blaetter(n.children, n.label)) : [unter ? { ...n, unter } : n],
     );
   const rest = blaetter(menue.filter((n) => !ANDERE.includes(n.id)));
-  return BEREICHE.map((b) => {
-    const g = zu.get(b.id);
-    const titel = g?.label || b.label;
+  return BEREICHE.map((bereich) => {
+    const menuepunkt = zu.get(bereich.id);
+    const titel = menuepunkt?.label || bereich.label;
     return {
-      id: b.id,
-      symbol: b.symbol,
+      id: bereich.id,
+      symbol: bereich.symbol,
       titel,
-      label: titel.length <= PLATZ ? titel : b.label,
-      blaetter: g ? blaetter(g.children!) : rest.filter((n) => (b.seiten as readonly string[]).includes(n.id)),
+      label: titel.length <= PLATZ ? titel : bereich.label,
+      blaetter: menuepunkt
+        ? blaetter(menuepunkt.children!)
+        : rest.filter((n) => (bereich.seiten as readonly string[]).includes(n.id)),
     };
     // allein lohnt er keinen eigenen Bereich, dann führt der Weg über das Menü
   }).filter((b) => b.blaetter.some((n) => n.id !== "urlaub"));

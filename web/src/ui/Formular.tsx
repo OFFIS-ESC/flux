@@ -45,17 +45,17 @@ export function TextFeld({
   onChange,
   platzhalter,
   verdeckt,
-  ...f
+  ...feldangaben
 }: Basis & { wert: string; onChange: (v: string) => void; platzhalter?: string; verdeckt?: boolean }) {
   return (
-    <Feld {...f}>
+    <Feld {...feldangaben}>
       <input
         type="text"
         className={`ui-eingabe${verdeckt ? " ui-verdeckt" : ""}`}
         autoComplete="off"
         value={wert}
         placeholder={platzhalter}
-        disabled={f.disabled}
+        disabled={feldangaben.disabled}
         onChange={(e) => onChange(e.target.value)}
       />
     </Feld>
@@ -70,7 +70,7 @@ export function ZahlFeld({
   min,
   max,
   platzhalter,
-  ...f
+  ...feldangaben
 }: Basis & {
   wert: number | "" | null | undefined;
   onChange: (v: number | "") => void;
@@ -84,7 +84,7 @@ export function ZahlFeld({
   const zahl = (t: string) => Number(t.replace(",", "."));
   const falsch = text != null && text.trim() !== "" && !ok(zahl(text));
   return (
-    <Feld {...f}>
+    <Feld {...feldangaben}>
       <span className="ui-feld-zahl">
         <input
           type="text"
@@ -92,7 +92,7 @@ export function ZahlFeld({
           className="ui-eingabe"
           autoComplete="off"
           aria-invalid={falsch || undefined}
-          disabled={f.disabled}
+          disabled={feldangaben.disabled}
           placeholder={platzhalter}
           value={text ?? (wert === "" || wert == null ? "" : String(wert).replace(".", ","))}
           onBlur={() => setText(null)}
@@ -117,15 +117,15 @@ export function DatumFeld({
   wert,
   onChange,
   art = "date",
-  ...f
+  ...feldangaben
 }: Basis & { wert: string | undefined; onChange: (v: string) => void; art?: "date" | "time" }) {
   return (
-    <Feld {...f}>
+    <Feld {...feldangaben}>
       <input
         type={art}
         className="ui-eingabe"
         value={wert ?? ""}
-        disabled={f.disabled}
+        disabled={feldangaben.disabled}
         onChange={(e) => onChange(e.target.value)}
       />
     </Feld>
@@ -137,14 +137,14 @@ export function WahlFeld<T extends string | number>({
   wert,
   onChange,
   optionen,
-  ...f
+  ...feldangaben
 }: Basis & { wert: T; onChange: (v: T) => void; optionen: Array<[T, string]> }) {
   return (
-    <Feld {...f}>
+    <Feld {...feldangaben}>
       <select
         className="ui-eingabe"
         value={String(wert)}
-        disabled={f.disabled}
+        disabled={feldangaben.disabled}
         onChange={(e) => {
           const o = optionen.find(([v]) => String(v) === e.target.value);
           if (o) onChange(o[0]);
@@ -209,17 +209,17 @@ export function GeheimFeld({
   wert,
   onChange,
   platzhalter,
-  ...f
+  ...feldangaben
 }: Basis & { wert: string; onChange: (v: string) => void; platzhalter?: string }) {
   const [zeigen, setZeigen] = useState(false);
   return (
-    <div className={`ui-feld${f.breit ? " breit" : ""}`}>
-      <span>{f.label}</span>
+    <div className={`ui-feld${feldangaben.breit ? " breit" : ""}`}>
+      <span>{feldangaben.label}</span>
       <span className="ui-geheim">
         <input
           type="text"
           className={`ui-eingabe${zeigen ? "" : " ui-verdeckt"}`}
-          aria-label={f.label}
+          aria-label={feldangaben.label}
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"
@@ -232,13 +232,13 @@ export function GeheimFeld({
           type="button"
           className="ui-btn"
           aria-pressed={zeigen}
-          aria-label={`${f.label} ${zeigen ? "verbergen" : "zeigen"}`}
+          aria-label={`${feldangaben.label} ${zeigen ? "verbergen" : "zeigen"}`}
           onClick={() => setZeigen(!zeigen)}
         >
           {zeigen ? "Verbergen" : "Zeigen"}
         </button>
       </span>
-      {f.hinweis && <small>{f.hinweis}</small>}
+      {feldangaben.hinweis && <small>{feldangaben.hinweis}</small>}
     </div>
   );
 }
@@ -249,10 +249,10 @@ export function LangFeld({
   onChange,
   platzhalter,
   zeilen = 3,
-  ...f
+  ...feldangaben
 }: Basis & { wert: string; onChange: (v: string) => void; platzhalter?: string; zeilen?: number }) {
   return (
-    <Feld {...f} breit={f.breit ?? true}>
+    <Feld {...feldangaben} breit={feldangaben.breit ?? true}>
       <textarea
         className="ui-eingabe ui-lang"
         rows={zeilen}

@@ -6,7 +6,7 @@
 // live ergänzt.
 
 import { useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { MonthNav, monatText } from "./MonthNav";
 import {
@@ -110,34 +110,34 @@ const GROESSEN: Array<{ v: Groesse; l: string }> = [
   { v: "sonne", l: "PV-Anteil" },
 ];
 
-const F = WP_FARBEN;
+const FARBEN = WP_FARBEN;
 
 function diagramm(
-  k: Groesse,
-  t: MonatTag[],
+  groesse: Groesse,
+  tage: MonatTag[],
 ): { zusatz: string; einheit: string; nk: number; max?: number; balken: BalkenReihe[]; linien: LinienReihe[] } {
-  const r = (id: string, label: string, farbe: string, f: (x: MonatTag) => number): BalkenReihe => ({
+  const reihe = (id: string, label: string, farbe: string, f: (x: MonatTag) => number): BalkenReihe => ({
     id,
     label,
     farbe,
-    werte: t.map(f),
+    werte: tage.map(f),
   });
 
-  const l = (
+  const linie = (
     id: string,
     label: string,
     farbe: string,
     f: (x: MonatTag) => number | null,
     o: Partial<LinienReihe> = {},
-  ): LinienReihe => ({ id, label, farbe, werte: t.map(f), ...o });
+  ): LinienReihe => ({ id, label, farbe, werte: tage.map(f), ...o });
 
   // Übernommene Tage und einfache Zähler kennen keine Betriebsart. Rundungsreste zählen nicht.
   const ohneArt = (f: (x: MonatTag) => number) => {
     const w = (x: MonatTag) => (f(x) > 0.05 ? f(x) : 0);
-    return t.some((x) => w(x) > 0) ? [r("ohne", "ohne Betriebsart", "#6f8fae", w)] : [];
+    return tage.some((x) => w(x) > 0) ? [reihe("ohne", "ohne Betriebsart", "#6f8fae", w)] : [];
   };
 
-  switch (k) {
+  switch (groesse) {
     case "strom":
       return {
         zusatz: "Strom je Tag in kWh",
@@ -145,10 +145,10 @@ function diagramm(
         nk: 1,
         linien: [],
         balken: [
-          r("heiz", "Heizen", F.heizen, (x) => x.energieHeizKwh),
-          r("ww", "Warmwasser", F.warmwasser, (x) => x.energieWwKwh),
-          r("kuehl", "Kühlen", F.kuehlen, (x) => x.energieKuehlKwh),
-          r("standby", "Standby", F.standby, (x) => x.energieStandbyKwh),
+          reihe("heiz", "Heizen", FARBEN.heizen, (x) => x.energieHeizKwh),
+          reihe("ww", "Warmwasser", FARBEN.warmwasser, (x) => x.energieWwKwh),
+          reihe("kuehl", "Kühlen", FARBEN.kuehlen, (x) => x.energieKuehlKwh),
+          reihe("standby", "Standby", FARBEN.standby, (x) => x.energieStandbyKwh),
           ...ohneArt((x) => x.energieKwh - x.energieHeizKwh - x.energieWwKwh - x.energieKuehlKwh - x.energieStandbyKwh),
         ],
       };
@@ -159,9 +159,9 @@ function diagramm(
         nk: 1,
         linien: [],
         balken: [
-          r("heiz", "Heizen", F.heizen, (x) => x.waermeHeizKwh),
-          r("ww", "Warmwasser", F.warmwasser, (x) => x.waermeWwKwh),
-          r("kuehl", "Kälte", F.kuehlen, (x) => x.kaelteKwh),
+          reihe("heiz", "Heizen", FARBEN.heizen, (x) => x.waermeHeizKwh),
+          reihe("ww", "Warmwasser", FARBEN.warmwasser, (x) => x.waermeWwKwh),
+          reihe("kuehl", "Kälte", FARBEN.kuehlen, (x) => x.kaelteKwh),
           ...ohneArt((x) => x.waermeKwh - x.waermeHeizKwh - x.waermeWwKwh - x.kaelteKwh),
         ],
       };
@@ -172,17 +172,17 @@ function diagramm(
         nk: 2,
         balken: [],
         linien: [
-          l("cop", "COP gesamt", "#16262f", (x) => x.cop),
-          l("heiz", "COP Heizen", F.heizen, (x) => x.copHeiz),
-          l("ww", "COP Warmwasser", F.warmwasserText, (x) => x.copWw),
-          l("kuehl", "COP Kühlen", F.kuehlen, (x) => x.copKuehl),
-          l("ttag", "Außentemperatur Tag", "#1f77b4", (x) => x.aussenTempTag, {
+          linie("cop", "COP gesamt", "#16262f", (x) => x.cop),
+          linie("heiz", "COP Heizen", FARBEN.heizen, (x) => x.copHeiz),
+          linie("ww", "COP Warmwasser", FARBEN.warmwasserText, (x) => x.copWw),
+          linie("kuehl", "COP Kühlen", FARBEN.kuehlen, (x) => x.copKuehl),
+          linie("ttag", "Außentemperatur Tag", "#1f77b4", (x) => x.aussenTempTag, {
             rechts: true,
             strich: "2 4",
             nk: 1,
             einheit: "°C",
           }),
-          l("tbetr", "Außentemperatur im Betrieb", "#7a56a8", (x) => x.aussenTempBetrieb, {
+          linie("tbetr", "Außentemperatur im Betrieb", "#7a56a8", (x) => x.aussenTempBetrieb, {
             rechts: true,
             strich: "2 4",
             nk: 1,
@@ -196,7 +196,7 @@ function diagramm(
         einheit: "h",
         nk: 1,
         linien: [],
-        balken: [r("lz", "Laufzeit", "#4f6d7a", (x) => x.kompressorH)],
+        balken: [reihe("lz", "Laufzeit", "#4f6d7a", (x) => x.kompressorH)],
       };
     // Je Abtauung schaltet der Kompressor zweimal zusätzlich.
     case "starts":
@@ -206,8 +206,8 @@ function diagramm(
         nk: 0,
         linien: [],
         balken: [
-          r("kalt", "Kaltstarts", "#4f6d7a", (x) => Math.max(0, x.takte - 2 * x.abtauungen)),
-          r("abt", "durch Abtauung", "#a9bcc4", (x) => Math.min(x.takte, 2 * x.abtauungen)),
+          reihe("kalt", "Kaltstarts", "#4f6d7a", (x) => Math.max(0, x.takte - 2 * x.abtauungen)),
+          reihe("abt", "durch Abtauung", "#a9bcc4", (x) => Math.min(x.takte, 2 * x.abtauungen)),
         ],
       };
     case "abtauungen":
@@ -216,7 +216,7 @@ function diagramm(
         einheit: "",
         nk: 0,
         linien: [],
-        balken: [r("abt", "Abtauungen", "#4f6d7a", (x) => x.abtauungen)],
+        balken: [reihe("abt", "Abtauungen", "#4f6d7a", (x) => x.abtauungen)],
       };
     case "sonne":
       return {
@@ -226,8 +226,8 @@ function diagramm(
         max: 100,
         linien: [],
         balken: [
-          r("pv", "direkt aus PV", F.pv, (x) => x.pvAnteil),
-          r("sp", "zusätzlich aus dem Speicher", F.speicher, (x) =>
+          reihe("pv", "direkt aus PV", FARBEN.pv, (x) => x.pvAnteil),
+          reihe("sp", "zusätzlich aus dem Speicher", FARBEN.speicher, (x) =>
             Math.max(0, (x.pvSpeicherAnteil ?? 0) - (x.pvAnteil ?? 0)),
           ),
         ],
@@ -236,8 +236,8 @@ function diagramm(
 }
 
 export function WpAuswertungPage() {
-  const z = useZeitraum(["saison", "monat", "woche", "tag", "frei"], "saison");
-  const g = useGeraetewahl("waermepumpe", { alle: true });
+  const zeitraum = useZeitraum(["saison", "monat", "woche", "tag", "frei"], "saison");
+  const geraetewahl = useGeraetewahl("waermepumpe", { alle: true });
   const [kpi, setKpi] = useState<Kpi | null>(null);
   const [laden, setLaden] = useState(true);
   const [groesse, setGroesse] = useState<Groesse>("strom");
@@ -248,7 +248,7 @@ export function WpAuswertungPage() {
   useEffect(() => {
     let ab = false;
     setLaden(true);
-    fetch(`api/waermepumpe/kpi?von=${z.von}&bis=${z.bis}${g.frage}`)
+    fetch(`api/waermepumpe/kpi?von=${zeitraum.von}&bis=${zeitraum.bis}${geraetewahl.frage}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!ab) setKpi(d);
@@ -263,20 +263,20 @@ export function WpAuswertungPage() {
     return () => {
       ab = true;
     };
-  }, [z.von, z.bis, g.frage]);
+  }, [zeitraum.von, zeitraum.bis, geraetewahl.frage]);
 
   // Das Monatsdiagramm folgt der Auswahl oben, bleibt aber eigenständig blätterbar.
   useEffect(() => {
-    if (z.modus === "monat") {
-      setChartMonat(z.monat);
-    } else if (z.modus !== "saison") {
-      setChartMonat(z.von.slice(0, 7));
+    if (zeitraum.modus === "monat") {
+      setChartMonat(zeitraum.monat);
+    } else if (zeitraum.modus !== "saison") {
+      setChartMonat(zeitraum.von.slice(0, 7));
     }
-  }, [z.modus, z.monat, z.von]);
+  }, [zeitraum.modus, zeitraum.monat, zeitraum.von]);
 
   useEffect(() => {
     let ab = false;
-    fetch(`api/waermepumpe/kpi/monat?month=${chartMonat}${g.frage}`)
+    fetch(`api/waermepumpe/kpi/monat?month=${chartMonat}${geraetewahl.frage}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!ab) setMonat({ m: chartMonat, tage: d?.tage ?? [] });
@@ -288,20 +288,20 @@ export function WpAuswertungPage() {
     return () => {
       ab = true;
     };
-  }, [chartMonat, g.frage]);
+  }, [chartMonat, geraetewahl.frage]);
 
   const tage = monat?.m === chartMonat ? monat.tage : null;
-  const d = tage ? diagramm(groesse, tage) : null;
+  const diagrammdaten = tage ? diagramm(groesse, tage) : null;
   // Reihen ohne jeden Wert im Monat (z. B. Kühlen im Winter) gar nicht anbieten.
-  const balken = d?.balken.filter((r) => r.werte.some((v) => v > 0)) ?? [];
-  const linien = d?.linien.filter((r) => r.werte.some((v) => v != null)) ?? [];
+  const balken = diagrammdaten?.balken.filter((r) => r.werte.some((v) => v > 0)) ?? [];
+  const linien = diagrammdaten?.linien.filter((r) => r.werte.some((v) => v != null)) ?? [];
   const key = (id: string) => `${groesse}:${id}`;
   const legende: LegendenEintrag[] = [
     ...balken.map((r) => ({ id: key(r.id), label: r.label, farbe: r.farbe })),
     ...linien.map((r) => ({ id: key(r.id), label: r.label, farbe: r.farbe, linie: r.strich ?? "" })),
   ];
-  const cop = (v: number | null) => (v == null || v === 0 ? "–" : nf(v, 2));
-  const grad = (v: number | null) => (v == null ? "–" : `${nf(v, 1)} °C`);
+  const cop = (v: number | null) => (v == null || v === 0 ? "–" : zahlText(v, 2));
+  const grad = (v: number | null) => (v == null ? "–" : `${zahlText(v, 1)} °C`);
   const durchAbtauung = kpi ? Math.min(kpi.takte, 2 * kpi.abtauungen) : 0;
 
   return (
@@ -309,8 +309,8 @@ export function WpAuswertungPage() {
       titel="Wärmepumpe Auswertung"
       aktionen={
         <>
-          {g.wahl}
-          {z.wahl}
+          {geraetewahl.wahl}
+          {zeitraum.wahl}
         </>
       }
       info={
@@ -324,7 +324,7 @@ export function WpAuswertungPage() {
             mit weniger als 20 W Leistungsaufnahme. Der Verbrauch der Heizkreispumpe wird aus dem Volumenstrom
             berechnet.
           </p>
-          {g.geraete.length > 1 && (
+          {geraetewahl.geraete.length > 1 && (
             <p>
               Mehrere Wärmepumpen werden unter „Alle“ zusammengezählt. Laufzeiten und Starts sind dann die Summe aller
               Geräte.
@@ -349,16 +349,16 @@ export function WpAuswertungPage() {
             />
             <Kennzahl
               label="Abgegebene Wärme"
-              wert={nf(kpi.waermeKwh, 0)}
+              wert={zahlText(kpi.waermeKwh, 0)}
               einheit="kWh"
-              neben={kpi.kaelteKwh > 0 ? `dazu ${nf(kpi.kaelteKwh, 0)} kWh Kälte` : undefined}
+              neben={kpi.kaelteKwh > 0 ? `dazu ${zahlText(kpi.kaelteKwh, 0)} kWh Kälte` : undefined}
             />
-            <Kennzahl label="Strombedarf" wert={nf(kpi.energieKwh, 0)} einheit="kWh" />
+            <Kennzahl label="Strombedarf" wert={zahlText(kpi.energieKwh, 0)} einheit="kWh" />
             <Kennzahl
               label="Aus PV und Speicher"
-              wert={nf(kpi.pvSpeicherAnteil, 0)}
+              wert={zahlText(kpi.pvSpeicherAnteil, 0)}
               einheit="%"
-              neben={`${nf(kpi.pvSpeicherKwh, 0)} kWh, direkt aus PV ${nf(kpi.pvAnteil, 0)} %`}
+              neben={`${zahlText(kpi.pvSpeicherKwh, 0)} kWh, direkt aus PV ${zahlText(kpi.pvAnteil, 0)} %`}
             />
           </Kennzahlen>
           <div className="ui-spalten">
@@ -377,44 +377,44 @@ export function WpAuswertungPage() {
                   <tbody>
                     <tr>
                       <th scope="row">
-                        <Punkt farbe={F.heizen} />
+                        <Punkt farbe={FARBEN.heizen} />
                         Heizen
                       </th>
-                      <td>{nf(kpi.energieHeizKwh, 1)}</td>
-                      <td>{nf(kpi.energieHeizAnteil, 0)} %</td>
-                      <td>{nf(kpi.waermeHeizKwh, 1)}</td>
+                      <td>{zahlText(kpi.energieHeizKwh, 1)}</td>
+                      <td>{zahlText(kpi.energieHeizAnteil, 0)} %</td>
+                      <td>{zahlText(kpi.waermeHeizKwh, 1)}</td>
                       <td>{cop(kpi.copHeiz)}</td>
                     </tr>
                     <tr>
                       <th scope="row">
-                        <Punkt farbe={F.warmwasser} />
+                        <Punkt farbe={FARBEN.warmwasser} />
                         Warmwasser
                       </th>
-                      <td>{nf(kpi.energieWwKwh, 1)}</td>
-                      <td>{nf(kpi.energieWwAnteil, 0)} %</td>
-                      <td>{nf(kpi.waermeWwKwh, 1)}</td>
+                      <td>{zahlText(kpi.energieWwKwh, 1)}</td>
+                      <td>{zahlText(kpi.energieWwAnteil, 0)} %</td>
+                      <td>{zahlText(kpi.waermeWwKwh, 1)}</td>
                       <td>{cop(kpi.copWw)}</td>
                     </tr>
                     <tr>
                       <th scope="row">
-                        <Punkt farbe={F.kuehlen} />
+                        <Punkt farbe={FARBEN.kuehlen} />
                         Kühlen
                       </th>
-                      <td>{nf(kpi.energieKuehlKwh, 1)}</td>
-                      <td>{nf(kpi.energieKuehlAnteil, 0)} %</td>
+                      <td>{zahlText(kpi.energieKuehlKwh, 1)}</td>
+                      <td>{zahlText(kpi.energieKuehlAnteil, 0)} %</td>
                       <td>
-                        {nf(kpi.kaelteKwh, 1)}
+                        {zahlText(kpi.kaelteKwh, 1)}
                         {kpi.kaelteKwh > 0 ? "*" : ""}
                       </td>
                       <td>{cop(kpi.copKuehl)}</td>
                     </tr>
                     <tr>
                       <th scope="row">
-                        <Punkt farbe={F.standby} />
+                        <Punkt farbe={FARBEN.standby} />
                         Standby
                       </th>
-                      <td>{nf(kpi.energieStandbyKwh, 1)}</td>
-                      <td>{nf(kpi.energieStandbyAnteil, 0)} %</td>
+                      <td>{zahlText(kpi.energieStandbyKwh, 1)}</td>
+                      <td>{zahlText(kpi.energieStandbyAnteil, 0)} %</td>
                       <td>–</td>
                       <td>–</td>
                     </tr>
@@ -422,9 +422,9 @@ export function WpAuswertungPage() {
                   <tfoot>
                     <tr>
                       <th scope="row">Gesamt</th>
-                      <td>{nf(kpi.energieKwh, 1)}</td>
+                      <td>{zahlText(kpi.energieKwh, 1)}</td>
                       <td>100 %</td>
-                      <td>{nf(kpi.waermeKwh, 1)}</td>
+                      <td>{zahlText(kpi.waermeKwh, 1)}</td>
                       <td>{cop(kpi.cop)}</td>
                     </tr>
                   </tfoot>
@@ -432,21 +432,24 @@ export function WpAuswertungPage() {
               </div>
               <p className="ui-neben" style={{ marginTop: 8 }}>
                 {kpi.kaelteKwh > 0 && "* abgegebene Kälte. "}Im Strom enthalten: Heizkreispumpe{" "}
-                {nf(kpi.energiePumpeKwh ?? 0, 1)} kWh ({nf(kpi.energiePumpeAnteil ?? 0, 1)} %)
+                {zahlText(kpi.energiePumpeKwh ?? 0, 1)} kWh ({zahlText(kpi.energiePumpeAnteil ?? 0, 1)} %)
               </p>
             </Karte>
             <Karte titel="Kompressor und Wetter">
               <Werteliste
                 zeilen={[
-                  ["Laufzeit", `${nf(kpi.kompressorH, 1)} h`],
-                  ["davon Heizen", `${nf(kpi.heizH, 1)} h (${nf(kpi.heizAnteil, 0)} %)`],
-                  ["davon Warmwasser", `${nf(kpi.wwH, 1)} h (${nf(kpi.wwAnteil, 0)} %)`],
-                  kpi.kuehlH > 0 && ["davon Kühlen", `${nf(kpi.kuehlH, 1)} h`],
-                  ["Starts", `${nf(kpi.takte, 0)}, davon ${nf(Math.max(0, kpi.takte - durchAbtauung), 0)} Kaltstarts`],
-                  ["Abtauungen (je zwei Starts)", nf(kpi.abtauungen, 0)],
+                  ["Laufzeit", `${zahlText(kpi.kompressorH, 1)} h`],
+                  ["davon Heizen", `${zahlText(kpi.heizH, 1)} h (${zahlText(kpi.heizAnteil, 0)} %)`],
+                  ["davon Warmwasser", `${zahlText(kpi.wwH, 1)} h (${zahlText(kpi.wwAnteil, 0)} %)`],
+                  kpi.kuehlH > 0 && ["davon Kühlen", `${zahlText(kpi.kuehlH, 1)} h`],
+                  [
+                    "Starts",
+                    `${zahlText(kpi.takte, 0)}, davon ${zahlText(Math.max(0, kpi.takte - durchAbtauung), 0)} Kaltstarts`,
+                  ],
+                  ["Abtauungen (je zwei Starts)", zahlText(kpi.abtauungen, 0)],
                   kpi.kompHzMittel != null && [
                     "Kompressorfrequenz min / max / Mittel",
-                    `${nf(kpi.kompHzMin!, 0)} / ${nf(kpi.kompHzMax!, 0)} / ${nf(kpi.kompHzMittel, 0)} ${kpi.kompHzEinheit}`,
+                    `${zahlText(kpi.kompHzMin!, 0)} / ${zahlText(kpi.kompHzMax!, 0)} / ${zahlText(kpi.kompHzMittel, 0)} ${kpi.kompHzEinheit}`,
                   ],
                   [
                     "Außentemperatur im Mittel / im Betrieb",
@@ -461,7 +464,7 @@ export function WpAuswertungPage() {
 
       <Karte
         titel="Monatsverlauf"
-        zusatz={d?.zusatz}
+        zusatz={diagrammdaten?.zusatz}
         rechts={
           <>
             <MonthNav value={chartMonat} onChange={setChartMonat} />
@@ -470,21 +473,21 @@ export function WpAuswertungPage() {
         }
       >
         <Umschalter label="Dargestellte Größe" optionen={GROESSEN} wert={groesse} onChange={setGroesse} />
-        {!d || !tage ? (
+        {!diagrammdaten || !tage ? (
           <div className="ui-leer">Daten werden geladen …</div>
         ) : legende.length === 0 ? (
           <div className="ui-leer">Für {monatText(chartMonat)} liegen hierzu keine Werte vor.</div>
         ) : (
           <div style={{ marginTop: 10 }}>
             <BalkenDiagramm
-              beschreibung={`Wärmepumpe im ${monatText(chartMonat)}: ${d.zusatz}`}
+              beschreibung={`Wärmepumpe im ${monatText(chartMonat)}: ${diagrammdaten.zusatz}`}
               anzahl={tage.length}
               xMitte
               xTicks={[1, 8, 15, 22, 29].filter((t) => t <= tage.length).map((t) => ({ i: t - 1, l: `${t}.` }))}
               titel={(i) => `${i + 1}. ${monatText(chartMonat)}`}
-              einheit={d.einheit}
-              nk={d.nk}
-              max={d.max}
+              einheit={diagrammdaten.einheit}
+              nachkommastellen={diagrammdaten.nk}
+              max={diagrammdaten.max}
               summe
               balken={balken.filter((r) => !aus.has(key(r.id)))}
               linien={linien.filter((r) => !aus.has(key(r.id)))}
@@ -495,8 +498,8 @@ export function WpAuswertungPage() {
       </Karte>
 
       <div className="ui-spalten">
-        <CopScatter frage={g.frage} />
-        <WaermeScatter frage={g.frage} />
+        <CopScatter frage={geraetewahl.frage} />
+        <WaermeScatter frage={geraetewahl.frage} />
       </div>
       <AutarkieStrahlung />
       <Weblinks roles="heatpump" titel="Weboberfläche der Wärmepumpe" />

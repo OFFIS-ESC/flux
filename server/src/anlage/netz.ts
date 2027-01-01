@@ -18,12 +18,12 @@ export interface Netzvorgabe {
 }
 
 // Was die Steuerboxen im bestätigten Modell begrenzen, getrennt nach Bezug und Einspeisung. mindestW in Watt.
-export function netzvorgabe(a: Anlage | null = bestaetigt()): Netzvorgabe {
-  const boxen = (a ? aktiv(a) : []).filter((t) => t.art === "steuerbox" && t.status === "betrieb");
+export function netzvorgabe(anlage: Anlage | null = bestaetigt()): Netzvorgabe {
+  const boxen = (anlage ? aktiv(anlage) : []).filter((t) => t.art === "steuerbox" && t.status === "betrieb");
   const ziele = (arten: Art[], ausser: string) =>
     [...new Set(boxen.filter((b) => b.werte.begrenzt !== ausser).flatMap((b) => b.ziele.map((z) => z.zu)))].flatMap(
       (id) => {
-        const t = teil(a!, id);
+        const t = teil(anlage!, id);
         return t && t.status === "betrieb" && arten.includes(t.art) ? [t] : [];
       },
     );
@@ -50,16 +50,23 @@ export interface WrAusAnlage {
 }
 
 // Gerät und Nennleistung (W) zu einer Quelle. null, wenn sie im Modell keine Einspeisung ist.
-export function wechselrichterAus(sourceId: string | undefined, a: Anlage | null = bestaetigt()): WrAusAnlage | null {
-  const t = a && sourceId ? teilZu(a, sourceId) : undefined;
-  if (!a || !t || !SPEIST.includes(t.art)) return null;
-  const eigen = t.ziele.map((z) => teil(a, z.zu)).find((x) => x?.art === "wechselrichter");
-  const allein = eigen && aktiv(a).filter((x) => x.art === "pv" && x.ziele.some((z) => z.zu === eigen.id)).length === 1;
-  const kw = t.art === "pv" ? (t.werte.wrleistung ?? (allein ? eigen.werte.leistung : undefined)) : t.werte.leistung;
+export function wechselrichterAus(
+  sourceId: string | undefined,
+  anlage: Anlage | null = bestaetigt(),
+): WrAusAnlage | null {
+  const baustein = anlage && sourceId ? teilZu(anlage, sourceId) : undefined;
+  if (!anlage || !baustein || !SPEIST.includes(baustein.art)) return null;
+  const eigen = baustein.ziele.map((z) => teil(anlage, z.zu)).find((x) => x?.art === "wechselrichter");
+  const allein =
+    eigen && aktiv(anlage).filter((x) => x.art === "pv" && x.ziele.some((z) => z.zu === eigen.id)).length === 1;
+  const kw =
+    baustein.art === "pv"
+      ? (baustein.werte.wrleistung ?? (allein ? eigen.werte.leistung : undefined))
+      : baustein.werte.leistung;
   return {
-    teil: t.id,
-    name: t.name,
-    status: t.status,
+    teil: baustein.id,
+    name: baustein.name,
+    status: baustein.status,
     nennW: typeof kw === "number" && kw > 0 ? Math.round(kw * 1000) : null,
   };
 }

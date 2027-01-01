@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Abnehmer } from "./types";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Karte, Umschalter } from "./ui/Bausteine";
 
 interface Quelle {
@@ -81,17 +81,17 @@ export function Sharing42cConfig() {
   const sende = async (pfad: string, body: unknown) => {
     setMeldung(null);
     try {
-      const r = await fetch(pfad, {
+      const antwort = await fetch(pfad, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
 
-      const j = await r.json().catch(() => null);
+      const ergebnis = await antwort.json().catch(() => null);
       setMeldung(
-        r.ok && j?.ok !== false
+        antwort.ok && ergebnis?.ok !== false
           ? { ok: true, text: "Gespeichert." }
-          : { ok: false, text: j?.error ?? "Speichern hat nicht funktioniert." },
+          : { ok: false, text: ergebnis?.error ?? "Speichern hat nicht funktioniert." },
       );
     } catch {
       setMeldung({ ok: false, text: "Speichern hat nicht funktioniert." });
@@ -163,34 +163,38 @@ export function Sharing42cConfig() {
               </tr>
             </thead>
             <tbody>
-              {abnehmer.map((a) => {
-                const q = quelle(a);
+              {abnehmer.map((abnehmer) => {
+                const abnehmerquelle = quelle(abnehmer);
                 return (
-                  <tr key={a.id}>
+                  <tr key={abnehmer.id}>
                     <th scope="row">
-                      {a.name}
+                      {abnehmer.name}
                       <div className="ui-neben">
-                        {q?.role === "grid42cEmu" ? "Lastprofil" : q ? "echter Zähler" : "ohne Quelle"}
-                        {q?.enabled ? "" : ", inaktiv"}
+                        {abnehmerquelle?.role === "grid42cEmu"
+                          ? "Lastprofil"
+                          : abnehmerquelle
+                            ? "echter Zähler"
+                            : "ohne Quelle"}
+                        {abnehmerquelle?.enabled ? "" : ", inaktiv"}
                       </div>
                     </th>
                     <td>
                       <Feld
-                        label={`Vergütung ${a.name}`}
-                        wert={Math.round(a.verguetung * 10000) / 100}
+                        label={`Vergütung ${abnehmer.name}`}
+                        wert={Math.round(abnehmer.verguetung * 10000) / 100}
                         einheit="ct/kWh"
                         max={200}
-                        onSpeichern={(v) => aendere(a.id, { verguetung: v / 100 })}
+                        onSpeichern={(v) => aendere(abnehmer.id, { verguetung: v / 100 })}
                       />
                     </td>
                     {statisch && (
                       <td>
                         <Feld
-                          label={`Anteil ${a.name}`}
-                          wert={a.quote}
+                          label={`Anteil ${abnehmer.name}`}
+                          wert={abnehmer.quote}
                           einheit="%"
                           max={100}
-                          onSpeichern={(v) => aendere(a.id, { quote: v })}
+                          onSpeichern={(v) => aendere(abnehmer.id, { quote: v })}
                         />
                       </td>
                     )}
@@ -203,7 +207,7 @@ export function Sharing42cConfig() {
                 <tr>
                   <th scope="row">Summe der aktiven</th>
                   <td></td>
-                  <td className={quoten > 100 ? "ui-schlecht" : ""}>{nf(quoten, 0)} %</td>
+                  <td className={quoten > 100 ? "ui-schlecht" : ""}>{zahlText(quoten, 0)} %</td>
                 </tr>
               </tfoot>
             )}

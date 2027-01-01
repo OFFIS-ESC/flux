@@ -75,17 +75,17 @@ function gaussEaster(year: number): Date {
   return new Date(year, month - 1, day);
 }
 
-function isHoliday(d: Date): boolean {
-  const y = d.getFullYear();
-  const md = (d.getMonth() + 1) * 100 + d.getDate();
+function isHoliday(datum: Date): boolean {
+  const y = datum.getFullYear();
+  const monatTag = (datum.getMonth() + 1) * 100 + datum.getDate();
   const fixed = [101, 501, 1003, 1225, 1226];
-  if (fixed.includes(md)) return true;
+  if (fixed.includes(monatTag)) return true;
   const easter = gaussEaster(y);
   const offsets = [-2, 1, 39, 50];
   for (const off of offsets) {
     const day = new Date(easter);
     day.setDate(day.getDate() + off);
-    if (day.getMonth() === d.getMonth() && day.getDate() === d.getDate()) return true;
+    if (day.getMonth() === datum.getMonth() && day.getDate() === datum.getDate()) return true;
   }
 
   return false;
@@ -102,11 +102,11 @@ export function tagestyp(d: Date): Tagestyp {
 
 function jahresRohsumme(prof: MonatsProfil, year: number): number {
   let total = 0;
-  const d = new Date(year, 0, 1);
-  while (d.getFullYear() === year) {
-    const arr = prof[String(d.getMonth() + 1)][tagestyp(d)];
+  const datum = new Date(year, 0, 1);
+  while (datum.getFullYear() === year) {
+    const arr = prof[String(datum.getMonth() + 1)][tagestyp(datum)];
     for (const v of arr) total += v;
-    d.setDate(d.getDate() + 1);
+    datum.setDate(datum.getDate() + 1);
   }
 
   return total;
@@ -154,11 +154,14 @@ function emuMeterReadingSigned(profilName: string, jahresverbrauchKWh: number, n
   const scale = jahresverbrauchKWh / rohsumme(profilName, prof, year);
   const take = (v: number) => (which === "in" ? Math.max(0, v) : Math.max(0, -v));
   let sum = 0;
-  const d = new Date(year, 0, 1);
-  while (d.getMonth() < now.getMonth() || (d.getMonth() === now.getMonth() && d.getDate() < now.getDate())) {
-    const arr = prof[String(d.getMonth() + 1)][tagestyp(d)];
+  const datum = new Date(year, 0, 1);
+  while (
+    datum.getMonth() < now.getMonth() ||
+    (datum.getMonth() === now.getMonth() && datum.getDate() < now.getDate())
+  ) {
+    const arr = prof[String(datum.getMonth() + 1)][tagestyp(datum)];
     for (const v of arr) sum += take(v);
-    d.setDate(d.getDate() + 1);
+    datum.setDate(datum.getDate() + 1);
   }
 
   const arrToday = prof[String(now.getMonth() + 1)][tagestyp(now)];
@@ -187,12 +190,12 @@ function emuMeterReadingSigned(profilName: string, jahresverbrauchKWh: number, n
 export function dayProfile(
   profilName: string,
   jahresverbrauchKWh: number,
-  d: Date,
+  datum: Date,
 ): { tagestyp: Tagestyp; values: number[] } {
   const prof = profilOf(profilName);
-  const t = tagestyp(d);
-  const arr = prof[String(d.getMonth() + 1)][t];
-  const scale = jahresverbrauchKWh / rohsumme(profilName, prof, d.getFullYear());
+  const t = tagestyp(datum);
+  const arr = prof[String(datum.getMonth() + 1)][t];
+  const scale = jahresverbrauchKWh / rohsumme(profilName, prof, datum.getFullYear());
   return { tagestyp: t, values: arr.map((v) => v * scale) };
 }
 

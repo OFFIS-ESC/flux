@@ -36,76 +36,76 @@ const OPS: Record<string, { prec: number; assoc: "l" | "r"; args: 2 }> = {
 function tokenize(expr: string): Token[] | { error: string } {
   const tokens: Token[] = [];
   let i = 0;
-  const s = expr;
+  const text = expr;
   // Zum Erkennen von unärem Minus: merken, ob der letzte Token ein Wert/rpar war.
   const prevIsValue = () => {
     const p = tokens[tokens.length - 1];
     return p && (p.t === "num" || p.t === "var" || p.t === "rpar");
   };
 
-  while (i < s.length) {
-    const c = s[i];
-    if (c === " " || c === "\t" || c === "\n") {
+  while (i < text.length) {
+    const zeichen = text[i];
+    if (zeichen === " " || zeichen === "\t" || zeichen === "\n") {
       i++;
       continue;
     }
-    if ((c >= "0" && c <= "9") || (c === "." && s[i + 1] >= "0" && s[i + 1] <= "9")) {
+    if ((zeichen >= "0" && zeichen <= "9") || (zeichen === "." && text[i + 1] >= "0" && text[i + 1] <= "9")) {
       let j = i + 1;
-      while (j < s.length && ((s[j] >= "0" && s[j] <= "9") || s[j] === ".")) j++;
-      const num = Number(s.slice(i, j));
+      while (j < text.length && ((text[j] >= "0" && text[j] <= "9") || text[j] === ".")) j++;
+      const num = Number(text.slice(i, j));
       if (!isFinite(num)) return { error: `ungültige Zahl bei Position ${i}` };
       tokens.push({ t: "num", v: num });
       i = j;
       continue;
     }
 
-    if ((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || c === "_") {
-      let j = i + 1;
-      while (j < s.length && /[A-Za-z0-9_]/.test(s[j])) j++;
-      const name = s.slice(i, j);
+    if ((zeichen >= "a" && zeichen <= "z") || (zeichen >= "A" && zeichen <= "Z") || zeichen === "_") {
+      let ende = i + 1;
+      while (ende < text.length && /[A-Za-z0-9_]/.test(text[ende])) ende++;
+      const name = text.slice(i, ende);
       // Funktion, wenn direkt eine Klammer folgt
-      let k = j;
-      while (k < s.length && s[k] === " ") k++;
-      if (s[k] === "(" && FUNCS.has(name)) {
+      let stelle = ende;
+      while (stelle < text.length && text[stelle] === " ") stelle++;
+      if (text[stelle] === "(" && FUNCS.has(name)) {
         tokens.push({ t: "func", v: name });
       } else {
         tokens.push({ t: "var", v: name });
       }
 
-      i = j;
+      i = ende;
       continue;
     }
 
-    if (c === "(") {
+    if (zeichen === "(") {
       tokens.push({ t: "lpar" });
       i++;
       continue;
     }
 
-    if (c === ")") {
+    if (zeichen === ")") {
       tokens.push({ t: "rpar" });
       i++;
       continue;
     }
 
-    if (c === ",") {
+    if (zeichen === ",") {
       tokens.push({ t: "comma" });
       i++;
       continue;
     }
 
-    if ("+-*/%".includes(c)) {
+    if ("+-*/%".includes(zeichen)) {
       // Unäres Minus/Plus -> als (0 - x) bzw. neutral behandeln
-      if ((c === "-" || c === "+") && !prevIsValue()) {
+      if ((zeichen === "-" || zeichen === "+") && !prevIsValue()) {
         // unäres Vorzeichen: 0 voranstellen
         tokens.push({ t: "num", v: 0 });
       }
-      tokens.push({ t: "op", v: c });
+      tokens.push({ t: "op", v: zeichen });
       i++;
       continue;
     }
 
-    return { error: `unerwartetes Zeichen „${c}" bei Position ${i}` };
+    return { error: `unerwartetes Zeichen „${zeichen}" bei Position ${i}` };
   }
 
   return tokens;
@@ -114,21 +114,24 @@ function tokenize(expr: string): Token[] | { error: string } {
 function toRPN(tokens: Token[]): Token[] | { error: string } {
   const out: Token[] = [];
   const stack: Token[] = [];
-  for (const tk of tokens) {
-    if (tk.t === "num" || tk.t === "var") {
-      out.push(tk);
-    } else if (tk.t === "func") {
-      stack.push(tk);
-    } else if (tk.t === "comma") {
+  for (const token of tokens) {
+    if (token.t === "num" || token.t === "var") {
+      out.push(token);
+    } else if (token.t === "func") {
+      stack.push(token);
+    } else if (token.t === "comma") {
       while (stack.length && stack[stack.length - 1].t !== "lpar") out.push(stack.pop()!);
       if (!stack.length) return { error: "Komma außerhalb einer Funktion" };
-    } else if (tk.t === "op") {
-      const o1 = OPS[tk.v];
+    } else if (token.t === "op") {
+      const operator = OPS[token.v];
       while (stack.length) {
         const top = stack[stack.length - 1];
         if (top.t === "op") {
           const o2 = OPS[top.v];
-          if ((o1.assoc === "l" && o1.prec <= o2.prec) || (o1.assoc === "r" && o1.prec < o2.prec)) {
+          if (
+            (operator.assoc === "l" && operator.prec <= o2.prec) ||
+            (operator.assoc === "r" && operator.prec < o2.prec)
+          ) {
             out.push(stack.pop()!);
             continue;
           }
@@ -137,10 +140,10 @@ function toRPN(tokens: Token[]): Token[] | { error: string } {
         break;
       }
 
-      stack.push(tk);
-    } else if (tk.t === "lpar") {
-      stack.push(tk);
-    } else if (tk.t === "rpar") {
+      stack.push(token);
+    } else if (token.t === "lpar") {
+      stack.push(token);
+    } else if (token.t === "rpar") {
       while (stack.length && stack[stack.length - 1].t !== "lpar") out.push(stack.pop()!);
       if (!stack.length) return { error: "unbalancierte Klammern" };
       stack.pop(); // lpar entfernen
@@ -161,83 +164,83 @@ function evalRPN(
   rpn: Token[],
   vars: Record<string, number>,
 ): { ok: true; value: number } | { ok: false; error: string } {
-  const st: number[] = [];
-  for (const tk of rpn) {
-    if (tk.t === "num") {
-      st.push(tk.v);
-    } else if (tk.t === "var") {
-      if (!(tk.v in vars)) return { ok: false, error: `unbekannte Variable „${tk.v}"` };
-      st.push(vars[tk.v]);
-    } else if (tk.t === "op") {
-      if (st.length < 2) return { ok: false, error: "Formel unvollständig" };
-      const b = st.pop()!;
-      const a = st.pop()!;
-      let r: number;
-      switch (tk.v) {
+  const stapel: number[] = [];
+  for (const token of rpn) {
+    if (token.t === "num") {
+      stapel.push(token.v);
+    } else if (token.t === "var") {
+      if (!(token.v in vars)) return { ok: false, error: `unbekannte Variable „${token.v}"` };
+      stapel.push(vars[token.v]);
+    } else if (token.t === "op") {
+      if (stapel.length < 2) return { ok: false, error: "Formel unvollständig" };
+      const rechts = stapel.pop()!;
+      const links = stapel.pop()!;
+      let ergebnis: number;
+      switch (token.v) {
         case "+":
-          r = a + b;
+          ergebnis = links + rechts;
           break;
         case "-":
-          r = a - b;
+          ergebnis = links - rechts;
           break;
         case "*":
-          r = a * b;
+          ergebnis = links * rechts;
           break;
         case "/":
-          r = b === 0 ? 0 : a / b;
+          ergebnis = rechts === 0 ? 0 : links / rechts;
           break;
         case "%":
-          r = b === 0 ? 0 : a % b;
+          ergebnis = rechts === 0 ? 0 : links % rechts;
           break;
         default:
-          return { ok: false, error: `unbekannter Operator ${tk.v}` };
+          return { ok: false, error: `unbekannter Operator ${token.v}` };
       }
 
-      st.push(r);
-    } else if (tk.t === "func") {
-      switch (tk.v) {
+      stapel.push(ergebnis);
+    } else if (token.t === "func") {
+      switch (token.v) {
         case "abs": {
-          if (st.length < 1) return { ok: false, error: "abs() erwartet 1 Argument" };
-          st.push(Math.abs(st.pop()!));
+          if (stapel.length < 1) return { ok: false, error: "abs() erwartet 1 Argument" };
+          stapel.push(Math.abs(stapel.pop()!));
           break;
         }
         case "round": {
-          if (st.length < 1) return { ok: false, error: "round() erwartet 1 Argument" };
-          st.push(Math.round(st.pop()!));
+          if (stapel.length < 1) return { ok: false, error: "round() erwartet 1 Argument" };
+          stapel.push(Math.round(stapel.pop()!));
           break;
         }
         case "min": {
-          if (st.length < 2) return { ok: false, error: "min() erwartet 2 Argumente" };
-          const b = st.pop()!;
-          const a = st.pop()!;
-          st.push(Math.min(a, b));
+          if (stapel.length < 2) return { ok: false, error: "min() erwartet 2 Argumente" };
+          const b = stapel.pop()!;
+          const a = stapel.pop()!;
+          stapel.push(Math.min(a, b));
           break;
         }
         case "max": {
-          if (st.length < 2) return { ok: false, error: "max() erwartet 2 Argumente" };
-          const b = st.pop()!;
-          const a = st.pop()!;
-          st.push(Math.max(a, b));
+          if (stapel.length < 2) return { ok: false, error: "max() erwartet 2 Argumente" };
+          const b = stapel.pop()!;
+          const a = stapel.pop()!;
+          stapel.push(Math.max(a, b));
           break;
         }
         case "clamp": {
-          if (st.length < 3) return { ok: false, error: "clamp() erwartet 3 Argumente" };
-          const hi = st.pop()!;
-          const lo = st.pop()!;
-          const x = st.pop()!;
-          st.push(Math.min(hi, Math.max(lo, x)));
+          if (stapel.length < 3) return { ok: false, error: "clamp() erwartet 3 Argumente" };
+          const hi = stapel.pop()!;
+          const lo = stapel.pop()!;
+          const x = stapel.pop()!;
+          stapel.push(Math.min(hi, Math.max(lo, x)));
           break;
         }
         default:
-          return { ok: false, error: `unbekannte Funktion ${tk.v}` };
+          return { ok: false, error: `unbekannte Funktion ${token.v}` };
       }
     }
   }
 
-  if (st.length !== 1) return { ok: false, error: "Formel unvollständig oder fehlerhaft" };
-  const v = st[0];
-  if (!isFinite(v)) return { ok: false, error: "Ergebnis ist keine gültige Zahl" };
-  return { ok: true, value: v };
+  if (stapel.length !== 1) return { ok: false, error: "Formel unvollständig oder fehlerhaft" };
+  const endwert = stapel[0];
+  if (!isFinite(endwert)) return { ok: false, error: "Ergebnis ist keine gültige Zahl" };
+  return { ok: true, value: endwert };
 }
 
 // Wertet eine Formel mit gegebenen Variablenwerten aus.

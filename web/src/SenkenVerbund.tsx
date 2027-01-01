@@ -4,21 +4,29 @@
 // Mehrere Speicher am selben nachgebildeten Marstek-Zähler: Livewerte der
 // Aufteilung sowie Gewichte und Dämpfung (Teil der Senke, erst nach Speichern aktiv).
 
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile } from "./ui/Bausteine";
 import { Formular, ZahlFeld } from "./ui/Formular";
 import type { Senke, Verbund } from "./SenkenPage";
 
-const w = (v: number) => `${nf(v, 0)} W`;
+const watt = (v: number) => `${zahlText(v, 0)} W`;
 
-export function SenkenVerbund({ v, s, set }: { v: Verbund; s: Senke; set: (p: Partial<Senke>) => void }) {
+export function SenkenVerbund({
+  verbund,
+  senke,
+  set,
+}: {
+  verbund: Verbund;
+  senke: Senke;
+  set: (p: Partial<Senke>) => void;
+}) {
   const gewicht = (ip: string) => {
-    const x = s.ctWeights?.find((g) => g.ip === ip)?.weight;
+    const x = senke.ctWeights?.find((g) => g.ip === ip)?.weight;
     return x && x > 0 ? x : 1;
   };
 
-  const z = (
-    f:
+  const zahlfeld = (
+    feldname:
       | "ctDeadbandW"
       | "ctMaxStepW"
       | "ctBalanceStepW"
@@ -28,17 +36,17 @@ export function SenkenVerbund({ v, s, set }: { v: Verbund; s: Senke; set: (p: Pa
     label: string,
     einheit: string | undefined,
     hinweis: string,
-    x: { min?: number; max?: number; std?: number } = {},
+    grenzen: { min?: number; max?: number; std?: number } = {},
   ) => (
     <ZahlFeld
       label={label}
       einheit={einheit}
       hinweis={hinweis}
-      min={x.min ?? 0}
-      max={x.max}
-      wert={s[f] || x.std || 0}
+      min={grenzen.min ?? 0}
+      max={grenzen.max}
+      wert={senke[feldname] || grenzen.std || 0}
       onChange={(n) => {
-        if (n !== "") set({ [f]: n });
+        if (n !== "") set({ [feldname]: n });
       }}
     />
   );
@@ -65,35 +73,40 @@ export function SenkenVerbund({ v, s, set }: { v: Verbund; s: Senke; set: (p: Pa
         </>
       }
     >
-      {v.fadeout && <Hinweisbox>Die Speicher werden gerade auf 0 W gefahren und dort gehalten.</Hinweisbox>}
+      {verbund.fadeout && <Hinweisbox>Die Speicher werden gerade auf 0 W gefahren und dort gehalten.</Hinweisbox>}
       <Kennzahlen>
-        <Kennzahl label="Abweichung am Netz" wert={w(v.gridReading)} />
-        <Kennzahl label="Speicher gesamt" wert={w(v.gesamtIst)} />
-        <Kennzahl label="Gesamtziel" wert={w(v.gesamtZiel)} />
+        <Kennzahl label="Abweichung am Netz" wert={watt(verbund.gridReading)} />
+        <Kennzahl label="Speicher gesamt" wert={watt(verbund.gesamtIst)} />
+        <Kennzahl label="Gesamtziel" wert={watt(verbund.gesamtZiel)} />
       </Kennzahlen>
       <div style={{ marginTop: 8 }}>
-        {v.consumers.map((c) => (
+        {verbund.consumers.map((verbraucher) => (
           <Klappzeile
-            key={c.ip + c.phase}
-            punkt={c.aktiv ? "#3d9142" : "#a9b6ae"}
-            name={c.ip}
-            neben={`Ziel ${w(c.targetShare)}, gesendet ${c.reading > 0 ? "+" : ""}${w(c.reading)}${c.aktiv ? ", entlädt bevorzugt" : ""}`}
-            wert={w(c.reportedPower)}
+            key={verbraucher.ip + verbraucher.phase}
+            punkt={verbraucher.aktiv ? "#3d9142" : "#a9b6ae"}
+            name={verbraucher.ip}
+            neben={`Ziel ${watt(verbraucher.targetShare)}, gesendet ${verbraucher.reading > 0 ? "+" : ""}${watt(verbraucher.reading)}${verbraucher.aktiv ? ", entlädt bevorzugt" : ""}`}
+            wert={watt(verbraucher.reportedPower)}
           >
             <p className="ui-neben">
-              Phase {c.phase}, letzte Abfrage vor {nf(c.ageMs / 1000, 1)} s. Erkannte Grenzen: Laden{" "}
-              {c.capChargeW != null ? w(c.capChargeW) : "noch unbekannt"}, Entladen{" "}
-              {c.capDischargeW != null ? w(c.capDischargeW) : "noch unbekannt"}.
+              Phase {verbraucher.phase}, letzte Abfrage vor {zahlText(verbraucher.ageMs / 1000, 1)} s. Erkannte Grenzen:
+              Laden {verbraucher.capChargeW != null ? watt(verbraucher.capChargeW) : "noch unbekannt"}, Entladen{" "}
+              {verbraucher.capDischargeW != null ? watt(verbraucher.capDischargeW) : "noch unbekannt"}.
             </p>
             <Formular>
               <ZahlFeld
                 label="Gewicht"
                 min={0.1}
-                wert={gewicht(c.ip)}
+                wert={gewicht(verbraucher.ip)}
                 hinweis="etwa nach Kapazität: 2 trägt doppelt so viel wie 1"
                 onChange={(n) => {
                   if (n !== "") {
-                    set({ ctWeights: [...(s.ctWeights ?? []).filter((g) => g.ip !== c.ip), { ip: c.ip, weight: n }] });
+                    set({
+                      ctWeights: [
+                        ...(senke.ctWeights ?? []).filter((g) => g.ip !== verbraucher.ip),
+                        { ip: verbraucher.ip, weight: n },
+                      ],
+                    });
                   }
                 }}
               />
@@ -104,18 +117,18 @@ export function SenkenVerbund({ v, s, set }: { v: Verbund; s: Senke; set: (p: Pa
       <details className="qu-mehr">
         <summary>Regelung dämpfen</summary>
         <Formular>
-          {z("ctMaxStepW", "Höchster Schritt", "W", "je Abfrage, üblich 30 bis 100, 0 = aus")}
-          {z("ctDeadbandW", "Ruhebereich um null", "W", "kleinere Abweichungen ignorieren, üblich 15 bis 25")}
-          {z("ctBalanceStepW", "Schritt beim Angleichen", "W", "zwischen den Speichern, klein wählen, etwa 10")}
-          {z("ctBalanceToleranceW", "Erlaubte Schieflage", "W", "darunter kein Angleichen, üblich 50 bis 100")}
-          {z(
+          {zahlfeld("ctMaxStepW", "Höchster Schritt", "W", "je Abfrage, üblich 30 bis 100, 0 = aus")}
+          {zahlfeld("ctDeadbandW", "Ruhebereich um null", "W", "kleinere Abweichungen ignorieren, üblich 15 bis 25")}
+          {zahlfeld("ctBalanceStepW", "Schritt beim Angleichen", "W", "zwischen den Speichern, klein wählen, etwa 10")}
+          {zahlfeld("ctBalanceToleranceW", "Erlaubte Schieflage", "W", "darunter kein Angleichen, üblich 50 bis 100")}
+          {zahlfeld(
             "ctInFlightToleranz",
             "Warten auf Reaktion",
             undefined,
             "Anteil von 0 bis 1, üblich 0,3 bis 0,6. Gegen Überschwingen träger Speicher.",
             { max: 1 },
           )}
-          {z("ctInFlightMaxWarten", "Höchstens warten", "Abfragen", "danach wird trotzdem neu gesendet", {
+          {zahlfeld("ctInFlightMaxWarten", "Höchstens warten", "Abfragen", "danach wird trotzdem neu gesendet", {
             min: 1,
             std: 3,
           })}

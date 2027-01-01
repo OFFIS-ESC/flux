@@ -31,63 +31,63 @@ export function loadSinks(): Sink[] {
       // Migration: alte Senken ohne die neuen Felder auf sinnvolle Defaults
       // heben (baseFactor 1, keine Offsets, §42c weiterhin einbezogen -> altes
       // Verhalten bleibt unverändert erhalten).
-      return (arr as any[]).map((s) => ({
-        id: s.id,
-        name: s.name,
-        sinkRole: s.sinkRole === "extHems" ? "extHems" : "meter",
-        baseSourceId: s.baseSourceId ?? "",
-        baseFactor: Number.isFinite(s.baseFactor) ? s.baseFactor : 1,
-        offsets: Array.isArray(s.offsets)
-          ? s.offsets.map((o: any) => ({
+      return (arr as any[]).map((roh) => ({
+        id: roh.id,
+        name: roh.name,
+        sinkRole: roh.sinkRole === "extHems" ? "extHems" : "meter",
+        baseSourceId: roh.baseSourceId ?? "",
+        baseFactor: Number.isFinite(roh.baseFactor) ? roh.baseFactor : 1,
+        offsets: Array.isArray(roh.offsets)
+          ? roh.offsets.map((o: any) => ({
               sourceId: o.sourceId ?? "",
               factor: Number.isFinite(o.factor) ? o.factor : 1,
               onlyPositive: o.onlyPositive !== false,
             }))
           : [],
-        include42c: s.include42c !== false, // Default true (Rückwärtskompatibilität)
-        maxPowerW: Number.isFinite(s.maxPowerW) ? s.maxPowerW : 0,
-        maxPower42cW: Number.isFinite(s.maxPower42cW) ? s.maxPower42cW : 0,
-        enabled: !!s.enabled,
-        useDiscovery: !!s.useDiscovery,
-        emulatedMeter: ["proem50", "emg3", "ct002", "ct003"].includes(s.emulatedMeter) ? s.emulatedMeter : "pro3em",
-        ctMac: typeof s.ctMac === "string" ? s.ctMac : undefined,
-        batteryMac: typeof s.batteryMac === "string" ? s.batteryMac : undefined,
-        targetOffsetW: Number.isFinite(s.targetOffsetW) ? s.targetOffsetW : 0,
-        ctWeights: Array.isArray(s.ctWeights)
-          ? s.ctWeights
+        include42c: roh.include42c !== false, // Default true (Rückwärtskompatibilität)
+        maxPowerW: Number.isFinite(roh.maxPowerW) ? roh.maxPowerW : 0,
+        maxPower42cW: Number.isFinite(roh.maxPower42cW) ? roh.maxPower42cW : 0,
+        enabled: !!roh.enabled,
+        useDiscovery: !!roh.useDiscovery,
+        emulatedMeter: ["proem50", "emg3", "ct002", "ct003"].includes(roh.emulatedMeter) ? roh.emulatedMeter : "pro3em",
+        ctMac: typeof roh.ctMac === "string" ? roh.ctMac : undefined,
+        batteryMac: typeof roh.batteryMac === "string" ? roh.batteryMac : undefined,
+        targetOffsetW: Number.isFinite(roh.targetOffsetW) ? roh.targetOffsetW : 0,
+        ctWeights: Array.isArray(roh.ctWeights)
+          ? roh.ctWeights
               .filter((w: any) => typeof w.ip === "string")
               .map((w: any) => ({ ip: w.ip, weight: Number.isFinite(w.weight) ? w.weight : 1 }))
           : [],
-        ctDeadbandW: Number.isFinite(s.ctDeadbandW) ? s.ctDeadbandW : 0,
-        ctMaxStepW: Number.isFinite(s.ctMaxStepW) ? s.ctMaxStepW : 0,
-        ctBalanceStepW: Number.isFinite(s.ctBalanceStepW) ? s.ctBalanceStepW : 0,
-        ctBalanceToleranceW: Number.isFinite(s.ctBalanceToleranceW) ? s.ctBalanceToleranceW : 0,
-        ctInFlightToleranz: Number.isFinite(s.ctInFlightToleranz) ? s.ctInFlightToleranz : 0,
-        ctInFlightMaxWarten: Number.isFinite(s.ctInFlightMaxWarten) ? s.ctInFlightMaxWarten : 3,
-        ctFadeout: !!s.ctFadeout,
-        ctNoAcCharge: !!s.ctNoAcCharge,
-        ctNoAcDischarge: !!s.ctNoAcDischarge,
-        ctAlternierendeEntladung: !!s.ctAlternierendeEntladung,
-        ctFadeStepW: Number.isFinite(s.ctFadeStepW) ? s.ctFadeStepW : 0,
-        formula: typeof s.formula === "string" ? s.formula : undefined,
+        ctDeadbandW: Number.isFinite(roh.ctDeadbandW) ? roh.ctDeadbandW : 0,
+        ctMaxStepW: Number.isFinite(roh.ctMaxStepW) ? roh.ctMaxStepW : 0,
+        ctBalanceStepW: Number.isFinite(roh.ctBalanceStepW) ? roh.ctBalanceStepW : 0,
+        ctBalanceToleranceW: Number.isFinite(roh.ctBalanceToleranceW) ? roh.ctBalanceToleranceW : 0,
+        ctInFlightToleranz: Number.isFinite(roh.ctInFlightToleranz) ? roh.ctInFlightToleranz : 0,
+        ctInFlightMaxWarten: Number.isFinite(roh.ctInFlightMaxWarten) ? roh.ctInFlightMaxWarten : 3,
+        ctFadeout: !!roh.ctFadeout,
+        ctNoAcCharge: !!roh.ctNoAcCharge,
+        ctNoAcDischarge: !!roh.ctNoAcDischarge,
+        ctAlternierendeEntladung: !!roh.ctAlternierendeEntladung,
+        ctFadeStepW: Number.isFinite(roh.ctFadeStepW) ? roh.ctFadeStepW : 0,
+        formula: typeof roh.formula === "string" ? roh.formula : undefined,
         // Externes-HEMS-/MQTT-Publish-Felder (müssen beim Laden erhalten bleiben,
         // sonst wäre eine gespeicherte extHems-Senke nach dem Neuladen funktionslos).
-        mqttUrl: typeof s.mqttUrl === "string" ? s.mqttUrl : undefined,
-        mqttIntern: !!s.mqttIntern,
-        haDiscovery: !!s.haDiscovery,
+        mqttUrl: typeof roh.mqttUrl === "string" ? roh.mqttUrl : undefined,
+        mqttIntern: !!roh.mqttIntern,
+        haDiscovery: !!roh.haDiscovery,
         haDiscoveryPrefix:
-          typeof s.haDiscoveryPrefix === "string" && s.haDiscoveryPrefix.trim()
-            ? s.haDiscoveryPrefix.trim()
+          typeof roh.haDiscoveryPrefix === "string" && roh.haDiscoveryPrefix.trim()
+            ? roh.haDiscoveryPrefix.trim()
             : undefined,
-        mqttAuthType: ["none", "userpass", "clientcert"].includes(s.mqttAuthType) ? s.mqttAuthType : undefined,
-        mqttUsername: typeof s.mqttUsername === "string" ? s.mqttUsername : undefined,
-        mqttPassword: typeof s.mqttPassword === "string" ? s.mqttPassword : undefined,
-        mqttClientCert: typeof s.mqttClientCert === "string" ? s.mqttClientCert : undefined,
-        mqttClientKey: typeof s.mqttClientKey === "string" ? s.mqttClientKey : undefined,
-        mqttCaCert: typeof s.mqttCaCert === "string" ? s.mqttCaCert : undefined,
-        mqttRejectUnauthorized: s.mqttRejectUnauthorized !== false,
-        extHemsTopics: Array.isArray(s.extHemsTopics)
-          ? s.extHemsTopics
+        mqttAuthType: ["none", "userpass", "clientcert"].includes(roh.mqttAuthType) ? roh.mqttAuthType : undefined,
+        mqttUsername: typeof roh.mqttUsername === "string" ? roh.mqttUsername : undefined,
+        mqttPassword: typeof roh.mqttPassword === "string" ? roh.mqttPassword : undefined,
+        mqttClientCert: typeof roh.mqttClientCert === "string" ? roh.mqttClientCert : undefined,
+        mqttClientKey: typeof roh.mqttClientKey === "string" ? roh.mqttClientKey : undefined,
+        mqttCaCert: typeof roh.mqttCaCert === "string" ? roh.mqttCaCert : undefined,
+        mqttRejectUnauthorized: roh.mqttRejectUnauthorized !== false,
+        extHemsTopics: Array.isArray(roh.extHemsTopics)
+          ? roh.extHemsTopics
               .filter((t: any) => t && typeof t.topic === "string")
               .map((t: any) => ({
                 topic: t.topic,
@@ -95,8 +95,8 @@ export function loadSinks(): Sink[] {
                 retain: t.retain !== false,
               }))
           : [],
-        extHemsFormeln: Array.isArray(s.extHemsFormeln) ? s.extHemsFormeln : [],
-        extHemsChangeThreshold: Number.isFinite(s.extHemsChangeThreshold) ? s.extHemsChangeThreshold : 1,
+        extHemsFormeln: Array.isArray(roh.extHemsFormeln) ? roh.extHemsFormeln : [],
+        extHemsChangeThreshold: Number.isFinite(roh.extHemsChangeThreshold) ? roh.extHemsChangeThreshold : 1,
       })) as Sink[];
     }
   } catch {
@@ -108,14 +108,14 @@ export function loadSinks(): Sink[] {
 
 // Alle Senken speichern. Im laufenden Betrieb setSinks aus poller/zustand.ts verwenden.
 export function saveSinks(list: Sink[]): void {
-  const clean = list.map((s) => ({
-    id: s.id || `sink_${Date.now()}`,
-    name: (s.name ?? "").trim() || "Senke",
-    sinkRole: s.sinkRole === "extHems" ? "extHems" : "meter",
-    baseSourceId: s.baseSourceId ?? "",
-    baseFactor: Number.isFinite(s.baseFactor) ? s.baseFactor : 1,
-    offsets: Array.isArray(s.offsets)
-      ? s.offsets
+  const clean = list.map((senke) => ({
+    id: senke.id || `sink_${Date.now()}`,
+    name: (senke.name ?? "").trim() || "Senke",
+    sinkRole: senke.sinkRole === "extHems" ? "extHems" : "meter",
+    baseSourceId: senke.baseSourceId ?? "",
+    baseFactor: Number.isFinite(senke.baseFactor) ? senke.baseFactor : 1,
+    offsets: Array.isArray(senke.offsets)
+      ? senke.offsets
           .filter((o) => o.sourceId)
           .map((o) => ({
             sourceId: o.sourceId,
@@ -123,77 +123,90 @@ export function saveSinks(list: Sink[]): void {
             onlyPositive: o.onlyPositive !== false,
           }))
       : [],
-    include42c: s.include42c !== false,
-    maxPowerW: Number.isFinite(s.maxPowerW) && s.maxPowerW > 0 ? Math.round(s.maxPowerW) : 0,
+    include42c: senke.include42c !== false,
+    maxPowerW: Number.isFinite(senke.maxPowerW) && senke.maxPowerW > 0 ? Math.round(senke.maxPowerW) : 0,
     maxPower42cW:
-      Number.isFinite(s.maxPower42cW) && (s.maxPower42cW as number) > 0 ? Math.round(s.maxPower42cW as number) : 0,
-    enabled: !!s.enabled,
-    useDiscovery: !!s.useDiscovery,
-    emulatedMeter: ["proem50", "emg3", "ct002", "ct003"].includes(s.emulatedMeter as string)
-      ? s.emulatedMeter
+      Number.isFinite(senke.maxPower42cW) && (senke.maxPower42cW as number) > 0
+        ? Math.round(senke.maxPower42cW as number)
+        : 0,
+    enabled: !!senke.enabled,
+    useDiscovery: !!senke.useDiscovery,
+    emulatedMeter: ["proem50", "emg3", "ct002", "ct003"].includes(senke.emulatedMeter as string)
+      ? senke.emulatedMeter
       : "pro3em",
     ctMac:
-      typeof s.ctMac === "string" && s.ctMac.trim()
-        ? s.ctMac
+      typeof senke.ctMac === "string" && senke.ctMac.trim()
+        ? senke.ctMac
             .trim()
             .toLowerCase()
             .replace(/[^0-9a-f]/g, "")
         : undefined,
     batteryMac:
-      typeof s.batteryMac === "string" && s.batteryMac.trim()
-        ? s.batteryMac
+      typeof senke.batteryMac === "string" && senke.batteryMac.trim()
+        ? senke.batteryMac
             .trim()
             .toLowerCase()
             .replace(/[^0-9a-f]/g, "")
         : undefined,
-    targetOffsetW: Number.isFinite(s.targetOffsetW) ? Math.round(s.targetOffsetW as number) : 0,
-    ctWeights: Array.isArray(s.ctWeights)
-      ? s.ctWeights
+    targetOffsetW: Number.isFinite(senke.targetOffsetW) ? Math.round(senke.targetOffsetW as number) : 0,
+    ctWeights: Array.isArray(senke.ctWeights)
+      ? senke.ctWeights
           .filter((w) => typeof w.ip === "string" && w.ip.trim())
           .map((w) => ({ ip: w.ip.trim(), weight: Number.isFinite(w.weight) && w.weight > 0 ? w.weight : 1 }))
       : [],
     ctDeadbandW:
-      Number.isFinite(s.ctDeadbandW) && (s.ctDeadbandW as number) > 0 ? Math.round(s.ctDeadbandW as number) : 0,
-    ctMaxStepW: Number.isFinite(s.ctMaxStepW) && (s.ctMaxStepW as number) > 0 ? Math.round(s.ctMaxStepW as number) : 0,
+      Number.isFinite(senke.ctDeadbandW) && (senke.ctDeadbandW as number) > 0
+        ? Math.round(senke.ctDeadbandW as number)
+        : 0,
+    ctMaxStepW:
+      Number.isFinite(senke.ctMaxStepW) && (senke.ctMaxStepW as number) > 0
+        ? Math.round(senke.ctMaxStepW as number)
+        : 0,
     ctBalanceStepW:
-      Number.isFinite(s.ctBalanceStepW) && (s.ctBalanceStepW as number) > 0
-        ? Math.round(s.ctBalanceStepW as number)
+      Number.isFinite(senke.ctBalanceStepW) && (senke.ctBalanceStepW as number) > 0
+        ? Math.round(senke.ctBalanceStepW as number)
         : 0,
     ctBalanceToleranceW:
-      Number.isFinite(s.ctBalanceToleranceW) && (s.ctBalanceToleranceW as number) > 0
-        ? Math.round(s.ctBalanceToleranceW as number)
+      Number.isFinite(senke.ctBalanceToleranceW) && (senke.ctBalanceToleranceW as number) > 0
+        ? Math.round(senke.ctBalanceToleranceW as number)
         : 0,
     ctInFlightToleranz:
-      Number.isFinite(s.ctInFlightToleranz) && (s.ctInFlightToleranz as number) > 0
-        ? (s.ctInFlightToleranz as number)
+      Number.isFinite(senke.ctInFlightToleranz) && (senke.ctInFlightToleranz as number) > 0
+        ? (senke.ctInFlightToleranz as number)
         : 0,
     ctInFlightMaxWarten:
-      Number.isFinite(s.ctInFlightMaxWarten) && (s.ctInFlightMaxWarten as number) > 0
-        ? Math.round(s.ctInFlightMaxWarten as number)
+      Number.isFinite(senke.ctInFlightMaxWarten) && (senke.ctInFlightMaxWarten as number) > 0
+        ? Math.round(senke.ctInFlightMaxWarten as number)
         : 3,
-    ctFadeout: !!s.ctFadeout,
-    ctNoAcCharge: !!s.ctNoAcCharge,
-    ctNoAcDischarge: !!s.ctNoAcDischarge,
-    ctAlternierendeEntladung: !!s.ctAlternierendeEntladung,
+    ctFadeout: !!senke.ctFadeout,
+    ctNoAcCharge: !!senke.ctNoAcCharge,
+    ctNoAcDischarge: !!senke.ctNoAcDischarge,
+    ctAlternierendeEntladung: !!senke.ctAlternierendeEntladung,
     ctFadeStepW:
-      Number.isFinite(s.ctFadeStepW) && (s.ctFadeStepW as number) > 0 ? Math.round(s.ctFadeStepW as number) : 0,
-    formula: typeof s.formula === "string" && s.formula.trim() ? s.formula.trim() : undefined,
+      Number.isFinite(senke.ctFadeStepW) && (senke.ctFadeStepW as number) > 0
+        ? Math.round(senke.ctFadeStepW as number)
+        : 0,
+    formula: typeof senke.formula === "string" && senke.formula.trim() ? senke.formula.trim() : undefined,
     // Externes-HEMS-/MQTT-Publish-Felder (sonst gingen Broker, Topics und Größen
     // beim Speichern verloren – die Senke wäre funktionslos).
-    mqttUrl: typeof s.mqttUrl === "string" ? s.mqttUrl.trim() : undefined,
-    mqttIntern: !!s.mqttIntern,
-    haDiscovery: !!s.haDiscovery,
+    mqttUrl: typeof senke.mqttUrl === "string" ? senke.mqttUrl.trim() : undefined,
+    mqttIntern: !!senke.mqttIntern,
+    haDiscovery: !!senke.haDiscovery,
     haDiscoveryPrefix:
-      typeof s.haDiscoveryPrefix === "string" && s.haDiscoveryPrefix.trim() ? s.haDiscoveryPrefix.trim() : undefined,
-    mqttAuthType: ["none", "userpass", "clientcert"].includes(s.mqttAuthType as string) ? s.mqttAuthType : undefined,
-    mqttUsername: typeof s.mqttUsername === "string" ? s.mqttUsername : undefined,
-    mqttPassword: typeof s.mqttPassword === "string" ? s.mqttPassword : undefined,
-    mqttClientCert: typeof s.mqttClientCert === "string" ? s.mqttClientCert : undefined,
-    mqttClientKey: typeof s.mqttClientKey === "string" ? s.mqttClientKey : undefined,
-    mqttCaCert: typeof s.mqttCaCert === "string" ? s.mqttCaCert : undefined,
-    mqttRejectUnauthorized: s.mqttRejectUnauthorized !== false,
-    extHemsTopics: Array.isArray(s.extHemsTopics)
-      ? s.extHemsTopics
+      typeof senke.haDiscoveryPrefix === "string" && senke.haDiscoveryPrefix.trim()
+        ? senke.haDiscoveryPrefix.trim()
+        : undefined,
+    mqttAuthType: ["none", "userpass", "clientcert"].includes(senke.mqttAuthType as string)
+      ? senke.mqttAuthType
+      : undefined,
+    mqttUsername: typeof senke.mqttUsername === "string" ? senke.mqttUsername : undefined,
+    mqttPassword: typeof senke.mqttPassword === "string" ? senke.mqttPassword : undefined,
+    mqttClientCert: typeof senke.mqttClientCert === "string" ? senke.mqttClientCert : undefined,
+    mqttClientKey: typeof senke.mqttClientKey === "string" ? senke.mqttClientKey : undefined,
+    mqttCaCert: typeof senke.mqttCaCert === "string" ? senke.mqttCaCert : undefined,
+    mqttRejectUnauthorized: senke.mqttRejectUnauthorized !== false,
+    extHemsTopics: Array.isArray(senke.extHemsTopics)
+      ? senke.extHemsTopics
           .filter((t) => t && typeof t.topic === "string")
           .map((t) => ({
             topic: t.topic.trim(),
@@ -201,10 +214,10 @@ export function saveSinks(list: Sink[]): void {
             retain: t.retain !== false,
           }))
       : [],
-    extHemsFormeln: Array.isArray(s.extHemsFormeln) ? s.extHemsFormeln : [],
+    extHemsFormeln: Array.isArray(senke.extHemsFormeln) ? senke.extHemsFormeln : [],
     extHemsChangeThreshold:
-      Number.isFinite(s.extHemsChangeThreshold) && (s.extHemsChangeThreshold as number) >= 0
-        ? s.extHemsChangeThreshold
+      Number.isFinite(senke.extHemsChangeThreshold) && (senke.extHemsChangeThreshold as number) >= 0
+        ? senke.extHemsChangeThreshold
         : 1,
   }));
 

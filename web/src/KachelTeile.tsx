@@ -143,16 +143,16 @@ export function KachelWahl({
 }) {
   return (
     <div className="ui-umschalter breit kt-wahl" role="group" aria-label={label}>
-      {knoepfe.map((k) => (
+      {knoepfe.map((knopf) => (
         <button
-          key={k.label}
+          key={knopf.label}
           type="button"
-          aria-pressed={k.aktiv}
-          aria-label={k.label}
-          title={k.label}
-          onClick={k.onClick}
+          aria-pressed={knopf.aktiv}
+          aria-label={knopf.label}
+          title={knopf.label}
+          onClick={knopf.onClick}
         >
-          <Symbol name={k.symbol} groesse={18} />
+          <Symbol name={knopf.symbol} groesse={18} />
         </button>
       ))}
     </div>

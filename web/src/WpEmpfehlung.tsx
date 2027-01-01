@@ -5,7 +5,7 @@
 // automatischen Übernahme in den Fahrplan.
 
 import { useCallback, useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { Hinweisbox, Karte, Legende, Punkt, Umschalter, Wahlzeile, Werteliste, Zahlwahl } from "./ui/Bausteine";
 import { ZeitDiagramm } from "./ui/Diagramm";
@@ -203,14 +203,21 @@ export function WpEmpfehlung({
   const [tarif, setTarif] = useState<string | null>(null); // null = Tarif aus den Einstellungen
   const [tagI, setTagI] = useState(0);
   const [params, setParams] = useState<Params | null>(null);
-  const [g, setG] = useState<Gewichte>({ wKosten: 1, wCo2: 1, wEff: 1, norm: "euro", maxBloecke: 1, taktstrafe: 0.05 });
+  const [gewichte, setGewichte] = useState<Gewichte>({
+    wKosten: 1,
+    wCo2: 1,
+    wEff: 1,
+    norm: "euro",
+    maxBloecke: 1,
+    taktstrafe: 0.05,
+  });
   const [opt, setOpt] = useState<Record<string, OptPlan> | null>(null);
   const [rechnet, setRechnet] = useState(false);
-  const [lp, setLp] = useState<string | null>(null);
+  const [modelltext, setModelltext] = useState<string | null>(null);
   const [auto, setAuto] = useState<{ modus: string; letzte: string; abStunde: number } | null>(null);
 
-  const laden = useCallback((t: string | null) => {
-    fetch(`api/wp/steuerempfehlung${t ? `?tarif=${t}` : ""}`)
+  const laden = useCallback((text: string | null) => {
+    fetch(`api/wp/steuerempfehlung${text ? `?tarif=${text}` : ""}`)
       .then((r) => r.json())
       .then((j) => {
         if (j.ok) {
@@ -233,7 +240,7 @@ export function WpEmpfehlung({
       .then((r) => r.json())
       .then((j) => {
         if (j.ok && j.gewichte) {
-          setG((p) => ({ ...p, ...j.gewichte, norm: j.gewichte.norm === "minmax" ? "minmax" : "euro" }));
+          setGewichte((p) => ({ ...p, ...j.gewichte, norm: j.gewichte.norm === "minmax" ? "minmax" : "euro" }));
         }
       })
       .catch(() => {});
@@ -260,10 +267,10 @@ export function WpEmpfehlung({
   const tag = tage[Math.min(tagI, tage.length - 1)];
   const wwDauer = data.params.wwOffsetKwh / data.params.leistungKw;
   const gewicht = (p: Partial<Gewichte>) => {
-    const n = { ...g, ...p };
-    setG(n);
+    const n = { ...gewichte, ...p };
+    setGewichte(n);
     setOpt(null);
-    setLp(null);
+    setModelltext(null);
     sende("api/wp/optgewichte", n).then((r) => {
       if (!r.ok) melde({ ok: false, text: `Gewichtung nicht gespeichert: ${r.error}` });
     });
@@ -281,24 +288,24 @@ export function WpEmpfehlung({
   // Mit lpText wird ein von Hand geändertes Rechenmodell für den gewählten Tag gelöst.
   const optimiere = async (lpText?: string) => {
     setRechnet(true);
-    const q: Record<string, string> = {
-      wKosten: String(g.wKosten),
-      wCo2: String(g.wCo2),
-      wEff: String(g.wEff),
-      norm: g.norm,
-      maxBloecke: String(g.maxBloecke),
-      taktstrafe: String(g.taktstrafe),
+    const angaben: Record<string, string> = {
+      wKosten: String(gewichte.wKosten),
+      wCo2: String(gewichte.wCo2),
+      wEff: String(gewichte.wEff),
+      norm: gewichte.norm,
+      maxBloecke: String(gewichte.maxBloecke),
+      taktstrafe: String(gewichte.taktstrafe),
       ...(tarif ? { tarif } : {}),
     };
 
-    const r =
+    const ergebnis =
       lpText != null
-        ? await sende("api/wp/fahrplanopt", { ...q, lpOverrides: { [tag.datum]: lpText } })
-        : await sende(`api/wp/fahrplanopt?${new URLSearchParams(q)}`, undefined, "GET");
-    if (r.ok) {
-      setOpt(r.tage);
+        ? await sende("api/wp/fahrplanopt", { ...angaben, lpOverrides: { [tag.datum]: lpText } })
+        : await sende(`api/wp/fahrplanopt?${new URLSearchParams(angaben)}`, undefined, "GET");
+    if (ergebnis.ok) {
+      setOpt(ergebnis.tage);
     } else {
-      melde({ ok: false, text: `Nicht berechnet: ${r.error}` });
+      melde({ ok: false, text: `Nicht berechnet: ${ergebnis.error}` });
     }
 
     setRechnet(false);
@@ -314,41 +321,43 @@ export function WpEmpfehlung({
 
   const zeile = (
     key: string,
-    l: string,
+    beschriftung: string,
     farbe: string,
-    b: Array<{ startH: number; endH: number }> | null,
-    k: Kennwerte | null | undefined,
+    block: Array<{ startH: number; endH: number }> | null,
+    kennwerte: Kennwerte | null | undefined,
   ) => (
     <div key={key} className="wp-variante">
       <div className="wp-variante-text">
         <div>
-          <Punkt farbe={farbe} /> <b>{l}</b>
+          <Punkt farbe={farbe} /> <b>{beschriftung}</b>
         </div>
         <div>
-          {b ? (
-            b.map((x) => `${uhr(x.startH)} bis ${uhr(x.endH)}`).join(" und ")
+          {block ? (
+            block.map((x) => `${uhr(x.startH)} bis ${uhr(x.endH)}`).join(" und ")
           ) : (
             <span className="ui-neben">kein passendes Zeitfenster</span>
           )}
         </div>
-        {b && k && (
+        {block && kennwerte && (
           <div className="ui-neben">
-            {nf(k.co2Kg, 2)} kg CO₂{k.mittelCop != null && `, COP ${nf(k.mittelCop, 1)}`}
+            {zahlText(kennwerte.co2Kg, 2)} kg CO₂
+            {kennwerte.mittelCop != null && `, COP ${zahlText(kennwerte.mittelCop, 1)}`}
           </div>
         )}
       </div>
-      {b && k && (
+      {block && kennwerte && (
         <div className="wp-variante-wert">
-          {nf(k.kostenEur, 2)} €<span className="ui-neben">ohne PV {nf(k.kostenBezugEur, 2)} €</span>
+          {zahlText(kennwerte.kostenEur, 2)} €
+          <span className="ui-neben">ohne PV {zahlText(kennwerte.kostenBezugEur, 2)} €</span>
         </div>
       )}
-      {b && (
+      {block && (
         <button
           type="button"
           className="ui-btn"
           disabled={busy}
-          aria-label={`${l} für ${tagName(tag.datum)} übernehmen`}
-          onClick={() => uebernehmen(tag.datum, tagName(tag.datum), b, wwDauer, data.params.ueberlappMin)}
+          aria-label={`${beschriftung} für ${tagName(tag.datum)} übernehmen`}
+          onClick={() => uebernehmen(tag.datum, tagName(tag.datum), block, wwDauer, data.params.ueberlappMin)}
         >
           Übernehmen
         </button>
@@ -359,7 +368,7 @@ export function WpEmpfehlung({
   const ms = (t: TagE, h: number) => new Date(`${t.datum}T00:00:00`).getTime() + h * 3600000;
   const von = ms(tage[0], 0);
   const bis = ms(tage[tage.length - 1], 24);
-  const h = data.herleitung?.tage[tag.datum];
+  const herleitung = data.herleitung?.tage[tag.datum];
 
   return (
     <>
@@ -374,7 +383,7 @@ export function WpEmpfehlung({
               wert={Math.min(tagI, tage.length - 1)}
               onChange={(v) => {
                 setTagI(v);
-                setLp(null);
+                setModelltext(null);
               }}
             />
           ) : undefined
@@ -404,8 +413,9 @@ export function WpEmpfehlung({
             "Für diesen Tag fehlt die Temperaturprognose."
           ) : (
             <>
-              Nötige Laufzeit <b>{nf(tag.laufzeitH, 1)} Stunden</b> bei {tag.avgTemp != null ? nf(tag.avgTemp, 1) : "–"}{" "}
-              °C im Mittel{tag.bedarfKwh != null && <>, Strombedarf {nf(tag.bedarfKwh, 1)} kWh</>}.
+              Nötige Laufzeit <b>{zahlText(tag.laufzeitH, 1)} Stunden</b> bei{" "}
+              {tag.avgTemp != null ? zahlText(tag.avgTemp, 1) : "–"} °C im Mittel
+              {tag.bedarfKwh != null && <>, Strombedarf {zahlText(tag.bedarfKwh, 1)} kWh</>}.
               {!tag.heizNötig && " Heizen ist nicht nötig, nur Warmwasser."}
             </>
           )}
@@ -446,7 +456,7 @@ export function WpEmpfehlung({
             onChange={(e) => {
               setTarif(e.target.value);
               setOpt(null);
-              setLp(null);
+              setModelltext(null);
               laden(e.target.value);
             }}
           >
@@ -472,49 +482,57 @@ export function WpEmpfehlung({
         }
       >
         <div className="ui-spalten">
-          {ZIELE.map((z) => (
-            <div key={z.v} data-titel={z.bild}>
+          {ZIELE.map((zieloption) => (
+            <div key={zieloption.v} data-titel={zieloption.bild}>
               <div className="ui-zwischen" style={{ margin: "4px 0 2px" }}>
-                {z.bild}
+                {zieloption.bild}
               </div>
               <ZeitDiagramm
                 von={von}
                 bis={bis}
-                einheit={z.einheit}
-                nk={z.nk}
-                ab0={z.ab0}
+                einheit={zieloption.einheit}
+                nachkommastellen={zieloption.nk}
+                ab0={zieloption.ab0}
                 links={46}
                 faktor={0.62}
-                beschreibung={`${z.bild}, bestes Zeitfenster: ${z.l}`}
+                beschreibung={`${zieloption.bild}, bestes Zeitfenster: ${zieloption.l}`}
                 linien={tage
-                  .map((t, i) => {
-                    const p = t.stunden.map((s) => [ms(t, s.h), z.wert(s)] as [number, number | null]);
-                    const n = tage[i + 1]?.stunden[0];
-                    if (n) p.push([ms(tage[i + 1], n.h), z.wert(n)]);
+                  .map((tageswerte, i) => {
+                    const punkte = tageswerte.stunden.map(
+                      (s) => [ms(tageswerte, s.h), zieloption.wert(s)] as [number, number | null],
+                    );
+                    const stunde = tage[i + 1]?.stunden[0];
+                    if (stunde) punkte.push([ms(tage[i + 1], stunde.h), zieloption.wert(stunde)]);
                     const voll =
-                      z.v === "co2"
-                        ? (data.co2EchtBis?.[t.datum] ?? -1) >= 0
-                        : data.vollstaendig[t.datum]?.[z.v] !== false;
+                      zieloption.v === "co2"
+                        ? (data.co2EchtBis?.[tageswerte.datum] ?? -1) >= 0
+                        : data.vollstaendig[tageswerte.datum]?.[zieloption.v] !== false;
                     return {
-                      id: t.datum,
-                      label: gross(tagName(t.datum)),
-                      farbe: z.farbe,
+                      id: tageswerte.datum,
+                      label: gross(tagName(tageswerte.datum)),
+                      farbe: zieloption.farbe,
                       strich: voll ? undefined : "5 4",
-                      punkte: p.filter((q): q is [number, number] => q[1] != null),
+                      punkte: punkte.filter((q): q is [number, number] => q[1] != null),
                     };
                   })
                   .filter((l) => l.punkte.length > 0)}
-                baender={tage.flatMap((t) => {
-                  const f = z.f(t);
-                  return f
+                baender={tage.flatMap((tageswerte) => {
+                  const fenster = zieloption.f(tageswerte);
+                  return fenster
                     ? [
-                        { id: "a", label: "Zeitfenster", farbe: z.farbe, von: ms(t, f.startH), bis: ms(t, f.wwStartH) },
+                        {
+                          id: "a",
+                          label: "Zeitfenster",
+                          farbe: zieloption.farbe,
+                          von: ms(tageswerte, fenster.startH),
+                          bis: ms(tageswerte, fenster.wwStartH),
+                        },
                         {
                           id: "w",
                           label: "Warmwasser",
                           farbe: WP_FARBEN.warmwasser,
-                          von: ms(t, f.wwStartH),
-                          bis: ms(t, f.endH),
+                          von: ms(tageswerte, fenster.wwStartH),
+                          bis: ms(tageswerte, fenster.endH),
                           deckkraft: 0.45,
                         },
                       ]
@@ -590,7 +608,7 @@ export function WpEmpfehlung({
               min={0}
               max={20}
               schritt={0.5}
-              wert={g.wKosten}
+              wert={gewichte.wKosten}
               onChange={(v) => gewicht({ wKosten: v })}
             />
             <Zahlwahl
@@ -599,7 +617,7 @@ export function WpEmpfehlung({
               min={0}
               max={20}
               schritt={0.5}
-              wert={g.wCo2}
+              wert={gewichte.wCo2}
               onChange={(v) => gewicht({ wCo2: v })}
             />
             <Zahlwahl
@@ -609,19 +627,19 @@ export function WpEmpfehlung({
               min={0}
               max={20}
               schritt={0.5}
-              wert={g.wEff}
+              wert={gewichte.wEff}
               onChange={(v) => gewicht({ wEff: v })}
             />
           </div>
           <div className="ui-reihen">
             <Wahlzeile
               label="Vergleich"
-              neben={g.norm === "euro" ? "alles in Euro umgerechnet" : "jedes Ziel je Tag von 0 bis 1"}
+              neben={gewichte.norm === "euro" ? "alles in Euro umgerechnet" : "jedes Ziel je Tag von 0 bis 1"}
               optionen={[
                 { v: "euro", l: "In Euro" },
                 { v: "minmax", l: "Relativ" },
               ]}
-              wert={g.norm}
+              wert={gewichte.norm}
               onChange={(v) => gewicht({ norm: v as "euro" | "minmax" })}
             />
             <Zahlwahl
@@ -630,7 +648,7 @@ export function WpEmpfehlung({
               einheit=""
               min={1}
               max={3}
-              wert={g.maxBloecke}
+              wert={gewichte.maxBloecke}
               onChange={(v) => gewicht({ maxBloecke: v })}
             />
             <Zahlwahl
@@ -640,7 +658,7 @@ export function WpEmpfehlung({
               min={0}
               max={5}
               schritt={0.01}
-              wert={g.taktstrafe}
+              wert={gewichte.taktstrafe}
               onChange={(v) => gewicht({ taktstrafe: v })}
             />
           </div>
@@ -656,8 +674,8 @@ export function WpEmpfehlung({
               className="ui-modell"
               aria-label="Rechenmodell"
               spellCheck={false}
-              value={lp ?? plan.lpModell}
-              onChange={(e) => setLp(e.target.value)}
+              value={modelltext ?? plan.lpModell}
+              onChange={(e) => setModelltext(e.target.value)}
             />
             {plan.solverLog && plan.solverStatus !== "Optimal" && (
               <pre className="ui-modell" style={{ minHeight: 0, overflow: "auto" }}>
@@ -668,12 +686,17 @@ export function WpEmpfehlung({
               <button
                 type="button"
                 className="ui-btn"
-                disabled={rechnet || lp == null}
-                onClick={() => optimiere(lp ?? undefined)}
+                disabled={rechnet || modelltext == null}
+                onClick={() => optimiere(modelltext ?? undefined)}
               >
                 Geändertes Modell rechnen
               </button>
-              <button type="button" className="ui-btn" disabled={lp == null} onClick={() => setLp(null)}>
+              <button
+                type="button"
+                className="ui-btn"
+                disabled={modelltext == null}
+                onClick={() => setModelltext(null)}
+              >
                 Zurücksetzen
               </button>
             </div>
@@ -693,16 +716,25 @@ export function WpEmpfehlung({
             "Wärmebedarf und COP werden aus den bisherigen Messwerten bei der erwarteten Außentemperatur abgeleitet."
           )}
         </p>
-        {h && (
+        {herleitung && (
           <Werteliste
             zeilen={[
-              [`Außentemperatur ${tagName(tag.datum)}, im Mittel`, h.avgTemp != null ? `${nf(h.avgTemp, 1)} °C` : "–"],
-              ["Wärmebedarf der Heizung", h.heizWaerme != null ? `${nf(h.heizWaerme, 1)} kWh` : "–"],
-              ["erwarteter COP", h.cop != null ? nf(h.cop, 2) : "–"],
-              ["Strom für Heizung und Warmwasser", h.elektrischKwh != null ? `${nf(h.elektrischKwh, 1)} kWh` : "–"],
               [
-                `Laufzeit bei ${nf(data.herleitung!.leistungKw, 1)} kW`,
-                h.laufzeitH != null ? `${nf(h.laufzeitH, 1)} h` : "–",
+                `Außentemperatur ${tagName(tag.datum)}, im Mittel`,
+                herleitung.avgTemp != null ? `${zahlText(herleitung.avgTemp, 1)} °C` : "–",
+              ],
+              [
+                "Wärmebedarf der Heizung",
+                herleitung.heizWaerme != null ? `${zahlText(herleitung.heizWaerme, 1)} kWh` : "–",
+              ],
+              ["erwarteter COP", herleitung.cop != null ? zahlText(herleitung.cop, 2) : "–"],
+              [
+                "Strom für Heizung und Warmwasser",
+                herleitung.elektrischKwh != null ? `${zahlText(herleitung.elektrischKwh, 1)} kWh` : "–",
+              ],
+              [
+                `Laufzeit bei ${zahlText(data.herleitung!.leistungKw, 1)} kW`,
+                herleitung.laufzeitH != null ? `${zahlText(herleitung.laufzeitH, 1)} h` : "–",
               ],
             ]}
           />

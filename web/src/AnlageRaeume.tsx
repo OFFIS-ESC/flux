@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RaumFuehler } from "./AnlageMesswerte";
 import { Aussenflaechen, HuelleUebersicht } from "./AnlageHuelle";
 import { Angaben, TeilFormular, type Setze } from "./AnlageTeile";
-import { grad, nf } from "./chartUtils";
+import { grad, zahlText } from "./chartUtils";
 import {
   HEIZFLAECHEN,
   aendere,
@@ -50,7 +50,7 @@ const werte = (r: RaumVorschlag) =>
     .join(", ");
 
 // Räume zur Auswahl. `offen` sind die, zu denen noch nichts entschieden ist.
-export function useRaumVorschlaege(a: Anlage | null): {
+export function useRaumVorschlaege(anlage: Anlage | null): {
   offen: RaumVorschlag[];
   alle: RaumVorschlag[];
   extern: ExternerRaum[];
@@ -73,17 +73,24 @@ export function useRaumVorschlaege(a: Anlage | null): {
     return () => clearInterval(t);
   }, [lade]);
 
-  const da = new Set(
-    (a ? a.teile : []).filter((t) => t.art === "raum").flatMap((t) => [t.name.toLowerCase(), ...(t.fuehler ?? [])]),
+  const vorhanden = new Set(
+    (anlage ? anlage.teile : [])
+      .filter((t) => t.art === "raum")
+      .flatMap((t) => [t.name.toLowerCase(), ...(t.fuehler ?? [])]),
   );
-  const ex = new Set(
-    (a ? extern : []).filter((r) => gehoertExtern(a!, r) || externVerworfen(a!, r)).map((r) => r.name.toLowerCase()),
+  const externe = new Set(
+    (anlage ? extern : [])
+      .filter((r) => gehoertExtern(anlage!, r) || externVerworfen(anlage!, r))
+      .map((r) => r.name.toLowerCase()),
   );
   return {
     alle,
     extern,
     offen: alle.filter(
-      (r) => !ex.has(r.name.toLowerCase()) && !da.has(r.name.toLowerCase()) && !r.geraete.some((g) => da.has(g)),
+      (r) =>
+        !externe.has(r.name.toLowerCase()) &&
+        !vorhanden.has(r.name.toLowerCase()) &&
+        !r.geraete.some((g) => vorhanden.has(g)),
     ),
   };
 }
@@ -117,35 +124,35 @@ export async function benenneInListe(alt: string, neu: string): Promise<void> {
 }
 
 // Womit wird der Raum geheizt? Mehreres nebeneinander ist möglich.
-function Heizflaechen({ t, setze }: { t: Teil; setze: Setze }) {
-  const l = t.heizflaechen ?? [];
+function Heizflaechen({ teil, setze }: { teil: Teil; setze: Setze }) {
+  const heizflaechen = teil.heizflaechen ?? [];
   const neu = (f: (l: Heizflaeche[]) => Heizflaeche[]) =>
-    setze((a) => aendere(a, t.id, { heizflaechen: f(a.teile.find((x) => x.id === t.id)?.heizflaechen ?? []) }));
+    setze((a) => aendere(a, teil.id, { heizflaechen: f(a.teile.find((x) => x.id === teil.id)?.heizflaechen ?? []) }));
 
   return (
     <Abschnitt
       titel="Heizflächen"
-      zusatz={l.length ? l.map((h) => HEIZFLAECHEN[h.art].l).join(", ") : "womit wird geheizt?"}
+      zusatz={heizflaechen.length ? heizflaechen.map((h) => HEIZFLAECHEN[h.art].l).join(", ") : "womit wird geheizt?"}
     >
-      {l.map((h, i) => {
-        const n = l.filter((x) => x.art === h.art);
+      {heizflaechen.map((heizflaeche, i) => {
+        const gleichartige = heizflaechen.filter((x) => x.art === heizflaeche.art);
         return (
-          <div key={h.id} className="an-heizflaeche">
+          <div key={heizflaeche.id} className="an-heizflaeche">
             <div className="ui-wahlzeile">
               <b>
-                {HEIZFLAECHEN[h.art].l}
-                {n.length > 1 ? ` ${n.indexOf(h) + 1}` : ""}
+                {HEIZFLAECHEN[heizflaeche.art].l}
+                {gleichartige.length > 1 ? ` ${gleichartige.indexOf(heizflaeche) + 1}` : ""}
               </b>
               <button
                 type="button"
                 className="ui-btn"
-                aria-label={`${HEIZFLAECHEN[h.art].l} ${i + 1} entfernen`}
+                aria-label={`${HEIZFLAECHEN[heizflaeche.art].l} ${i + 1} entfernen`}
                 onClick={() => {
                   if (
-                    !Object.keys(h.werte).length ||
-                    window.confirm(`${HEIZFLAECHEN[h.art].l} mit allen Angaben entfernen?`)
+                    !Object.keys(heizflaeche.werte).length ||
+                    window.confirm(`${HEIZFLAECHEN[heizflaeche.art].l} mit allen Angaben entfernen?`)
                   ) {
-                    neu((x) => x.filter((y) => y.id !== h.id));
+                    neu((x) => x.filter((y) => y.id !== heizflaeche.id));
                   }
                 }}
               >
@@ -153,15 +160,15 @@ function Heizflaechen({ t, setze }: { t: Teil; setze: Setze }) {
               </button>
             </div>
             <Angaben
-              liste={heizFelder(h)}
-              werte={h.werte}
-              onChange={(werte) => neu((x) => x.map((y) => (y.id === h.id ? { ...y, werte } : y)))}
+              liste={heizFelder(heizflaeche)}
+              werte={heizflaeche.werte}
+              onChange={(werte) => neu((x) => x.map((y) => (y.id === heizflaeche.id ? { ...y, werte } : y)))}
             />
-            {h.art === "heizkoerper" && (
+            {heizflaeche.art === "heizkoerper" && (
               <NachMass
-                h={h}
+                heizflaeche={heizflaeche}
                 setze={(leistung) =>
-                  neu((x) => x.map((y) => (y.id === h.id ? { ...y, werte: { ...y.werte, leistung } } : y)))
+                  neu((x) => x.map((y) => (y.id === heizflaeche.id ? { ...y, werte: { ...y.werte, leistung } } : y)))
                 }
               />
             )}
@@ -171,14 +178,14 @@ function Heizflaechen({ t, setze }: { t: Teil; setze: Setze }) {
       <div className="ui-reihe ui-abstand">
         <select
           className="ui-auswahl"
-          aria-label={`Heizfläche in ${t.name} hinzufügen`}
+          aria-label={`Heizfläche in ${teil.name} hinzufügen`}
           value=""
           onChange={(e) => {
             const art = e.target.value as HeizflaechenArt;
             if (art) neu((x) => [...x, { id: neueId("hf"), art, werte: {} }]);
           }}
         >
-          <option value="">{l.length ? "Weitere hinzufügen …" : "Auswählen …"}</option>
+          <option value="">{heizflaechen.length ? "Weitere hinzufügen …" : "Auswählen …"}</option>
           {Object.entries(HEIZFLAECHEN).map(([k, x]) => (
             <option key={k} value={k}>
               {x.l}
@@ -191,27 +198,27 @@ function Heizflaechen({ t, setze }: { t: Teil; setze: Setze }) {
 }
 
 // Kein Datenblatt? Dann schätzt FLUX die Leistung aus den Maßen.
-function NachMass({ h, setze }: { h: Heizflaeche; setze: (watt: number) => void }) {
-  const n = normLeistung(h.werte);
-  const da = typeof h.werte.leistung === "number" ? h.werte.leistung : null;
-  if (!n) {
-    return h.werte.bauart == null && da == null ? (
+function NachMass({ heizflaeche, setze }: { heizflaeche: Heizflaeche; setze: (watt: number) => void }) {
+  const norm = normLeistung(heizflaeche.werte);
+  const angegeben = typeof heizflaeche.werte.leistung === "number" ? heizflaeche.werte.leistung : null;
+  if (!norm) {
+    return heizflaeche.werte.bauart == null && angegeben == null ? (
       <p className="ui-neben">
         Kein Datenblatt? Wähle die Bauart und trage die Maße ein, dann schlägt FLUX die Leistung vor.
       </p>
     ) : null;
   }
 
-  if (n.watt == null) {
-    return da == null ? (
+  if (norm.watt == null) {
+    return angegeben == null ? (
       <p className="ui-neben">
-        Für einen Vorschlag aus den Maßen {n.fehlt.includes(" und ") || n.fehlt.startsWith("Maße") ? "fehlen" : "fehlt"}{" "}
-        noch: {n.fehlt}.
+        Für einen Vorschlag aus den Maßen{" "}
+        {norm.fehlt.includes(" und ") || norm.fehlt.startsWith("Maße") ? "fehlen" : "fehlt"} noch: {norm.fehlt}.
       </p>
     ) : null;
   }
 
-  if (da != null && Math.abs(da / n.watt - 1) < 0.02) {
+  if (angegeben != null && Math.abs(angegeben / norm.watt - 1) < 0.02) {
     return (
       <p className="ui-neben">Leistung nach Maß geschätzt. Steht sie im Datenblatt, trage besser diesen Wert ein.</p>
     );
@@ -220,10 +227,12 @@ function NachMass({ h, setze }: { h: Heizflaeche; setze: (watt: number) => void 
   return (
     <div className="ui-wahlzeile">
       <div>
-        Nach Maß etwa <b>{nf(n.watt, 0)} W</b>
-        <div className="ui-neben">Richtwert bei 75/65/20 °C{da != null ? `, eingetragen sind ${nf(da, 0)} W` : ""}</div>
+        Nach Maß etwa <b>{zahlText(norm.watt, 0)} W</b>
+        <div className="ui-neben">
+          Richtwert bei 75/65/20 °C{angegeben != null ? `, eingetragen sind ${zahlText(angegeben, 0)} W` : ""}
+        </div>
       </div>
-      <button type="button" className="ui-btn" onClick={() => setze(n.watt)}>
+      <button type="button" className="ui-btn" onClick={() => setze(norm.watt)}>
         Übernehmen
       </button>
     </div>
@@ -232,64 +241,67 @@ function NachMass({ h, setze }: { h: Heizflaeche; setze: (watt: number) => void 
 
 // Räume nach Geschoss, jeder mit Maßen, Heizflächen, Messwerten und dem, was ihn versorgt.
 export function RaumListe({
-  s,
-  a,
+  stand,
+  anlage,
   offenId,
   onWeg,
 }: {
-  s: AnlageStand;
-  a: Anlage;
+  stand: AnlageStand;
+  anlage: Anlage;
   offenId?: string | null;
   onWeg?: () => void;
 }) {
-  const da = a.teile.filter((t) => t.art === "raum");
-  const g = nachGeschoss(da);
-  const m2 = da.reduce((n, t) => n + (typeof t.werte.flaeche === "number" ? t.werte.flaeche : 0), 0);
-  if (!da.length) return null;
+  const raeume = anlage.teile.filter((t) => t.art === "raum");
+  const geschosse = nachGeschoss(raeume);
+  const quadratmeter = raeume.reduce((n, t) => n + (typeof t.werte.flaeche === "number" ? t.werte.flaeche : 0), 0);
+  if (!raeume.length) return null;
   return (
     <>
-      <Karte titel="Räume" zusatz={`${da.length}${m2 ? `, zusammen ${nf(m2, 0)} m²` : ""}`}>
+      <Karte
+        titel="Räume"
+        zusatz={`${raeume.length}${quadratmeter ? `, zusammen ${zahlText(quadratmeter, 0)} m²` : ""}`}
+      >
         {/* Eine flache Liste, damit ein Raum beim Wechsel des Geschosses aufgeklappt bleibt. */}
-        {g.flatMap((x) => [
-          ...(g.length > 1 || x.geschoss !== "Ohne Geschoss"
+        {geschosse.flatMap((eintrag) => [
+          ...(geschosse.length > 1 || eintrag.geschoss !== "Ohne Geschoss"
             ? [
-                <h4 key={`g:${x.geschoss}`} className="ui-zwischentitel">
-                  {x.geschoss}
+                <h4 key={`g:${eintrag.geschoss}`} className="ui-zwischentitel">
+                  {eintrag.geschoss}
                 </h4>,
               ]
             : []),
-          ...x.raeume.map((t) => {
-            const v = aktiv(a).filter((y) => y.ziele.some((z) => z.zu === t.id));
+          ...eintrag.raeume.map((teil) => {
+            const versorger = aktiv(anlage).filter((y) => y.ziele.some((z) => z.zu === teil.id));
             return (
-              <div key={t.id} id={`teil-${t.id}`}>
+              <div key={teil.id} id={`teil-${teil.id}`}>
                 <Klappzeile
-                  key={offenId === t.id ? "auf" : "zu"}
-                  auf={offenId === t.id}
-                  ruht={t.status === "stillgelegt"}
-                  name={t.name}
+                  key={offenId === teil.id ? "auf" : "zu"}
+                  auf={offenId === teil.id}
+                  ruht={teil.status === "stillgelegt"}
+                  name={teil.name}
                   neben={[
-                    raumText(t),
-                    v.length ? `an ${v.map((y) => y.name).join(", ")}` : "noch an keinem Heizkreis",
-                    !t.fuehler?.length && "ohne Messwerte",
+                    raumText(teil),
+                    versorger.length ? `an ${versorger.map((y) => y.name).join(", ")}` : "noch an keinem Heizkreis",
+                    !teil.fuehler?.length && "ohne Messwerte",
                   ]
                     .filter(Boolean)
                     .join(", ")}
                 >
                   <TeilFormular
-                    a={a}
-                    t={t}
-                    setze={s.setze}
-                    quellen={s.quellen}
+                    anlage={anlage}
+                    teil={teil}
+                    setze={stand.setze}
+                    quellen={stand.quellen}
                     onWeg={onWeg}
                     mitte={
                       <>
-                        {t.werte.unbeheizt !== true && (
+                        {teil.werte.unbeheizt !== true && (
                           <>
-                            <Aussenflaechen a={a} t={t} setze={s.setze} />
-                            <Heizflaechen t={t} setze={s.setze} />
+                            <Aussenflaechen anlage={anlage} teil={teil} setze={stand.setze} />
+                            <Heizflaechen teil={teil} setze={stand.setze} />
                           </>
                         )}
-                        <RaumFuehler t={t} s={s} />
+                        <RaumFuehler teil={teil} stand={stand} />
                       </>
                     }
                   />
@@ -299,26 +311,26 @@ export function RaumListe({
           }),
         ])}
       </Karte>
-      <HuelleUebersicht a={a} />
+      <HuelleUebersicht anlage={anlage} />
     </>
   );
 }
 
 // Räume aus Home Assistant, Homematic und anderen Systemen. Dort heißen sie oft anders, deshalb ordnet der Nutzer jeden
 // zu.
-function ExterneRaeume({ s, a, extern }: { s: AnlageStand; a: Anlage; extern: ExternerRaum[] }) {
+function ExterneRaeume({ stand, anlage, extern }: { stand: AnlageStand; anlage: Anlage; extern: ExternerRaum[] }) {
   const [wahl, setWahl] = useState<Record<string, string>>({});
   if (!extern.length) return null;
-  const raeume = aktiv(a).filter((t) => t.art === "raum");
+  const raeume = aktiv(anlage).filter((t) => t.art === "raum");
   const gleich = (r: ExternerRaum) => raeume.find((t) => t.name.toLowerCase() === r.name.toLowerCase());
-  const offen = extern.filter((r) => !gehoertExtern(a, r) && !externVerworfen(a, r));
-  const fertig = extern.filter((r) => gehoertExtern(a, r));
-  const weg = extern.filter((r) => externVerworfen(a, r) && !gehoertExtern(a, r));
+  const offen = extern.filter((r) => !gehoertExtern(anlage, r) && !externVerworfen(anlage, r));
+  const fertig = extern.filter((r) => gehoertExtern(anlage, r));
+  const weg = extern.filter((r) => externVerworfen(anlage, r) && !gehoertExtern(anlage, r));
   const vor = (r: ExternerRaum) => wahl[externKey(r)] ?? gleich(r)?.id ?? (raeume.length ? "" : "neu");
   const bereit = offen.filter((r) => vor(r));
   const systeme = [...new Set(offen.map((r) => r.systemName))];
   const nimm = () => {
-    s.setze((x) => bereit.reduce((n, r) => ordneRaumZu(n, r, vor(r)), x));
+    stand.setze((x) => bereit.reduce((n, r) => ordneRaumZu(n, r, vor(r)), x));
     void merke(bereit.filter((r) => vor(r) === "neu").map((r) => r.name));
     setWahl({});
   };
@@ -341,29 +353,29 @@ function ExterneRaeume({ s, a, extern }: { s: AnlageStand; a: Anlage; extern: Ex
         </>
       }
     >
-      {systeme.map((n) => (
-        <div key={n}>
-          <h4 className="ui-zwischentitel">{n}</h4>
+      {systeme.map((systemname) => (
+        <div key={systemname}>
+          <h4 className="ui-zwischentitel">{systemname}</h4>
           {offen
-            .filter((r) => r.systemName === n)
-            .map((r) => (
-              <div key={externKey(r)} className="ui-wahlzeile">
+            .filter((r) => r.systemName === systemname)
+            .map((raum) => (
+              <div key={externKey(raum)} className="ui-wahlzeile">
                 <div>
-                  <b>{r.name}</b>
+                  <b>{raum.name}</b>
                   <div className="ui-neben">
-                    {[werte(r), !wahl[externKey(r)] && gleich(r) && "gleicher Name in FLUX"]
+                    {[werte(raum), !wahl[externKey(raum)] && gleich(raum) && "gleicher Name in FLUX"]
                       .filter(Boolean)
                       .join(", ") || "ohne Messwerte"}
                   </div>
                 </div>
                 <select
                   className="ui-auswahl"
-                  aria-label={`Welcher Raum ist ${r.name}?`}
-                  value={vor(r)}
-                  onChange={(e) => setWahl({ ...wahl, [externKey(r)]: e.target.value })}
+                  aria-label={`Welcher Raum ist ${raum.name}?`}
+                  value={vor(raum)}
+                  onChange={(e) => setWahl({ ...wahl, [externKey(raum)]: e.target.value })}
                 >
                   <option value="">bitte wählen</option>
-                  {!gleich(r) && <option value="neu">als neuen Raum anlegen</option>}
+                  {!gleich(raum) && <option value="neu">als neuen Raum anlegen</option>}
                   {raeume.length > 0 && (
                     <optgroup label="Ist dieser Raum">
                       {raeume.map((t) => (
@@ -405,9 +417,9 @@ function ExterneRaeume({ s, a, extern }: { s: AnlageStand; a: Anlage; extern: Ex
           {fertig.map((r) => (
             <div key={externKey(r)} className="ui-wahlzeile">
               <div>
-                {r.name} <span className="ui-neben">({r.systemName})</span> ist <b>{gehoertExtern(a, r)!.name}</b>
+                {r.name} <span className="ui-neben">({r.systemName})</span> ist <b>{gehoertExtern(anlage, r)!.name}</b>
               </div>
-              <button type="button" className="ui-btn" onClick={() => s.setze((x) => loeseRaum(x, r))}>
+              <button type="button" className="ui-btn" onClick={() => stand.setze((x) => loeseRaum(x, r))}>
                 Lösen
               </button>
             </div>
@@ -416,16 +428,16 @@ function ExterneRaeume({ s, a, extern }: { s: AnlageStand; a: Anlage; extern: Ex
       )}
       {weg.length > 0 && (
         <Abschnitt titel="Nicht übernommen" zusatz={String(weg.length)}>
-          {weg.map((r) => (
-            <div key={externKey(r)} className="ui-wahlzeile">
+          {weg.map((raum) => (
+            <div key={externKey(raum)} className="ui-wahlzeile">
               <div>
-                {r.name} <span className="ui-neben">({r.systemName})</span>
+                {raum.name} <span className="ui-neben">({raum.systemName})</span>
               </div>
               <button
                 type="button"
                 className="ui-btn"
                 onClick={() =>
-                  s.setze((x) => ({ ...x, verworfen: x.verworfen.filter((y) => y !== `raum:${externKey(r)}`) }))
+                  stand.setze((x) => ({ ...x, verworfen: x.verworfen.filter((y) => y !== `raum:${externKey(raum)}`) }))
                 }
               >
                 Doch zuordnen
@@ -439,25 +451,25 @@ function ExterneRaeume({ s, a, extern }: { s: AnlageStand; a: Anlage; extern: Ex
 }
 
 // Räume anlegen und Räume anderer Systeme zuordnen.
-export function RaeumeSchritt({ s, a }: { s: AnlageStand; a: Anlage }) {
-  const { offen: roh, alle, extern } = useRaumVorschlaege(a);
+export function RaeumeSchritt({ stand, anlage }: { stand: AnlageStand; anlage: Anlage }) {
+  const { offen: roh, alle, extern } = useRaumVorschlaege(anlage);
   const namenEx = new Set(extern.map((r) => r.name.toLowerCase()));
   const offen = roh.filter((r) => !namenEx.has(r.name.toLowerCase()));
   const [name, setName] = useState("");
-  const da = aktiv(a).filter((t) => t.art === "raum");
+  const teile = aktiv(anlage).filter((t) => t.art === "raum");
   const mitWert = offen.filter((r) => r.geraete.length > 0);
   const dazu = (l: RaumVorschlag[]) => {
-    s.setze((x) => l.reduce((n, r) => raumDazu(n, r.name, r.geraete), x));
+    stand.setze((x) => l.reduce((n, r) => raumDazu(n, r.name, r.geraete), x));
     void merke(l.map((r) => r.name));
   };
 
   const eigener = () => {
-    const n = name.trim().slice(0, 60);
-    if (!n) return;
-    if (!da.some((t) => t.name.toLowerCase() === n.toLowerCase())) {
+    const bezeichnung = name.trim().slice(0, 60);
+    if (!bezeichnung) return;
+    if (!teile.some((t) => t.name.toLowerCase() === bezeichnung.toLowerCase())) {
       dazu([
-        alle.find((r) => r.name.toLowerCase() === n.toLowerCase()) ?? {
-          name: n,
+        alle.find((r) => r.name.toLowerCase() === bezeichnung.toLowerCase()) ?? {
+          name: bezeichnung,
           geraete: [],
           ist: null,
           soll: null,
@@ -471,10 +483,10 @@ export function RaeumeSchritt({ s, a }: { s: AnlageStand; a: Anlage }) {
 
   return (
     <>
-      <RaumListe s={s} a={a} />
-      <ExterneRaeume s={s} a={a} extern={extern} />
+      <RaumListe stand={stand} anlage={anlage} />
+      <ExterneRaeume stand={stand} anlage={anlage} extern={extern} />
       <Karte
-        titel={da.length ? "Weitere Räume" : "Welche Räume gibt es?"}
+        titel={teile.length ? "Weitere Räume" : "Welche Räume gibt es?"}
         info={
           <>
             <p>Zur Wahl steht deine Raumliste, oder du trägst einen eigenen Namen ein.</p>

@@ -4,7 +4,7 @@
 // Gebäudehülle erfassen: Aufbauten für das ganze Haus und Außenflächen je Raum. Gerechnet wird damit auf der Seite
 // „Heizlast“.
 
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Abschnitt, type Setze } from "./AnlageTeile";
 import type { AnlageStand } from "./anlageStand";
 import { aendere, neueId, type Anlage, type Teil } from "./anlage/modell";
@@ -37,7 +37,7 @@ import { Hinweisbox, Karte, Klappzeile } from "./ui/Bausteine";
 import { Feld, Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 
 const zahl = (v: number | ""): number | undefined => (v === "" ? undefined : v);
-const qm = (x: number | null) => (x == null ? "Größe fehlt" : `${nf(x, 1)} m²`);
+const flaechentext = (x: number | null) => (x == null ? "Größe fehlt" : `${zahlText(x, 1)} m²`);
 const richtung = (r?: Richtung) => RICHTUNGEN.find(([k]) => k === r)?.[1];
 const raumhoehe = (t: Teil) => (typeof t.werte.hoehe === "number" ? t.werte.hoehe : HOEHE);
 const raumflaeche = (t: Teil) => (typeof t.werte.flaeche === "number" ? t.werte.flaeche : undefined);
@@ -60,7 +60,7 @@ const Stoffe = () => (
       <optgroup key={g} label={g}>
         {MATERIALIEN.filter((m) => m[2] === g).map(([n, l]) => (
           <option key={n} value={n}>
-            {n} ({nf(l, l < 0.1 ? 3 : 2)})
+            {n} ({zahlText(l, l < 0.1 ? 3 : 2)})
           </option>
         ))}
       </optgroup>
@@ -70,18 +70,18 @@ const Stoffe = () => (
   </>
 );
 
-function Schichten({ x, setze }: { x: Aufbau; setze: (f: (x: Aufbau) => Aufbau) => void }) {
-  const l = x.schichten!;
+function Schichten({ aufbau, setze }: { aufbau: Aufbau; setze: (f: (x: Aufbau) => Aufbau) => void }) {
+  const schichtliste = aufbau.schichten!;
   const neu = (f: (l: Schicht[]) => Schicht[]) =>
     setze((z) => {
       const schichten = f(z.schichten ?? []);
       return { ...z, schichten, u: uWert(z.art, schichten, z.hinterlueftet) ?? undefined };
     });
 
-  const um = (id: string, p: Partial<Schicht>) => neu((y) => y.map((s) => (s.id === id ? { ...s, ...p } : s)));
+  const passeAn = (id: string, p: Partial<Schicht>) => neu((y) => y.map((s) => (s.id === id ? { ...s, ...p } : s)));
   const waehle = (id: string, v: string) => {
     const m = MATERIALIEN.find(([n]) => n === v);
-    um(
+    passeAn(
       id,
       v === LUFT
         ? { name: LUFT, r: 0.16, lambda: undefined, dicke: undefined, holz: undefined }
@@ -92,9 +92,9 @@ function Schichten({ x, setze }: { x: Aufbau; setze: (f: (x: Aufbau) => Aufbau) 
   return (
     <>
       <h4 className="ui-zwischentitel">Schichten von innen nach außen</h4>
-      {(x.art === "dach" || x.art === "wand") && (
+      {(aufbau.art === "dach" || aufbau.art === "wand") && (
         <Haken
-          an={x.hinterlueftet === true}
+          an={aufbau.hinterlueftet === true}
           label="außen hinterlüftet, die Schichten danach zählen nicht mit"
           onChange={(an) =>
             setze((z) => ({
@@ -105,20 +105,20 @@ function Schichten({ x, setze }: { x: Aufbau; setze: (f: (x: Aufbau) => Aufbau) 
           }
         />
       )}
-      {l.map((s, i) => {
-        const luft = s.r != null;
-        const bekannt = MATERIALIEN.some(([n]) => n === s.name);
+      {schichtliste.map((schicht, i) => {
+        const luft = schicht.r != null;
+        const bekannt = MATERIALIEN.some(([n]) => n === schicht.name);
         return (
-          <div key={s.id} className="an-oeffnung">
+          <div key={schicht.id} className="an-oeffnung">
             <div className="ui-wahlzeile">
               <b>
-                {i + 1}. {s.name || "Schicht"}
+                {i + 1}. {schicht.name || "Schicht"}
               </b>
               <button
                 type="button"
                 className="ui-btn"
                 aria-label={`Schicht ${i + 1} entfernen`}
-                onClick={() => neu((y) => y.filter((z) => z.id !== s.id))}
+                onClick={() => neu((y) => y.filter((z) => z.id !== schicht.id))}
               >
                 Entfernen
               </button>
@@ -127,14 +127,14 @@ function Schichten({ x, setze }: { x: Aufbau; setze: (f: (x: Aufbau) => Aufbau) 
               <Feld label="Material">
                 <select
                   className="ui-eingabe"
-                  value={luft ? LUFT : bekannt ? s.name : EIGEN}
-                  onChange={(e) => waehle(s.id, e.target.value)}
+                  value={luft ? LUFT : bekannt ? schicht.name : EIGEN}
+                  onChange={(e) => waehle(schicht.id, e.target.value)}
                 >
                   <Stoffe />
                 </select>
               </Feld>
               {!luft && !bekannt && (
-                <TextFeld label="Bezeichnung" wert={s.name} onChange={(name) => um(s.id, { name })} />
+                <TextFeld label="Bezeichnung" wert={schicht.name} onChange={(name) => passeAn(schicht.id, { name })} />
               )}
               {luft ? (
                 <ZahlFeld
@@ -142,8 +142,8 @@ function Schichten({ x, setze }: { x: Aufbau; setze: (f: (x: Aufbau) => Aufbau) 
                   einheit="m²K/W"
                   min={0}
                   max={20}
-                  wert={s.r ?? ""}
-                  onChange={(v) => um(s.id, { r: v === "" ? 0 : v })}
+                  wert={schicht.r ?? ""}
+                  onChange={(v) => passeAn(schicht.id, { r: v === "" ? 0 : v })}
                 />
               ) : (
                 <>
@@ -152,26 +152,29 @@ function Schichten({ x, setze }: { x: Aufbau; setze: (f: (x: Aufbau) => Aufbau) 
                     einheit="cm"
                     min={0}
                     max={500}
-                    wert={s.dicke ?? ""}
-                    onChange={(v) => um(s.id, { dicke: zahl(v) })}
+                    wert={schicht.dicke ?? ""}
+                    onChange={(v) => passeAn(schicht.id, { dicke: zahl(v) })}
                   />
                   <ZahlFeld
                     label="Wärmeleitfähigkeit"
                     einheit="W/(mK)"
                     min={0}
                     max={500}
-                    wert={s.lambda ?? ""}
-                    onChange={(v) => um(s.id, { lambda: zahl(v) })}
+                    wert={schicht.lambda ?? ""}
+                    onChange={(v) => passeAn(schicht.id, { lambda: zahl(v) })}
                   />
-                  {(x.art === "dach" || x.art === "decke" || x.art === "wand" || x.art === "innenwand") && (
+                  {(aufbau.art === "dach" ||
+                    aufbau.art === "decke" ||
+                    aufbau.art === "wand" ||
+                    aufbau.art === "innenwand") && (
                     <ZahlFeld
                       label="Holzanteil"
                       einheit="%"
                       min={0}
                       max={100}
                       hinweis="wenn Balken oder Sparren in der Schicht liegen"
-                      wert={s.holz ?? ""}
-                      onChange={(v) => um(s.id, { holz: zahl(v) })}
+                      wert={schicht.holz ?? ""}
+                      onChange={(v) => passeAn(schicht.id, { holz: zahl(v) })}
                     />
                   )}
                 </>
@@ -185,15 +188,17 @@ function Schichten({ x, setze }: { x: Aufbau; setze: (f: (x: Aufbau) => Aufbau) 
           className="ui-auswahl"
           aria-label="Schicht hinzufügen"
           value=""
-          onChange={(e) => {
-            const v = e.target.value;
-            const m = MATERIALIEN.find(([n]) => n === v);
-            if (v) {
+          onChange={(ereignis) => {
+            const auswahlwert = ereignis.target.value;
+            const material = MATERIALIEN.find(([n]) => n === auswahlwert);
+            if (auswahlwert) {
               neu((y) => [
                 ...y,
                 {
                   id: neueId("sch"),
-                  ...(v === LUFT ? { name: LUFT, r: 0.16 } : { name: m ? m[0] : "", lambda: m?.[1] }),
+                  ...(auswahlwert === LUFT
+                    ? { name: LUFT, r: 0.16 }
+                    : { name: material ? material[0] : "", lambda: material?.[1] }),
                 },
               ]);
             }
@@ -206,7 +211,7 @@ function Schichten({ x, setze }: { x: Aufbau; setze: (f: (x: Aufbau) => Aufbau) 
           type="button"
           className="ui-btn"
           onClick={() => {
-            if (!l.length || window.confirm("Die Schichten entfernen und nur den U-Wert behalten?")) {
+            if (!schichtliste.length || window.confirm("Die Schichten entfernen und nur den U-Wert behalten?")) {
               setze(({ schichten: _s, hinterlueftet: _h, ...z }) => z);
             }
           }}
@@ -235,25 +240,25 @@ const KLASSEN: Array<[number, string]> = [
 export const effizienzklasse = (e: number): string => KLASSEN.find(([bis]) => e <= bis)![1];
 
 // Werte aus dem Energieausweis abtippen.
-export function AusweisKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
-  const g = a.gebaeude;
-  const w = (k: string) => (typeof g[k] === "number" ? (g[k] as number) : "");
+export function AusweisKarte({ stand, anlage }: { stand: AnlageStand; anlage: Anlage }) {
+  const gebaeude = anlage.gebaeude;
+  const zahlwert = (k: string) => (typeof gebaeude[k] === "number" ? (gebaeude[k] as number) : "");
   const set = (k: string, v: number | string) =>
-    s.setze((x) => {
+    stand.setze((x) => {
       const { [k]: _alt, ...r } = x.gebaeude;
       return { ...x, gebaeude: v === "" ? r : { ...r, [k]: v } };
     });
 
-  const art = String(g.ausweis ?? "") as "" | "bedarf" | "verbrauch";
-  const nutz = w("nutzflaeche");
-  const teiler = g.keller === "warm" && g.typ !== "mfh" && g.typ !== "wohnung" ? 1.35 : 1.2;
+  const art = String(gebaeude.ausweis ?? "") as "" | "bedarf" | "verbrauch";
+  const nutz = zahlwert("nutzflaeche");
+  const teiler = gebaeude.keller === "warm" && gebaeude.typ !== "mfh" && gebaeude.typ !== "wohnung" ? 1.35 : 1.2;
   const wohn = nutz ? Math.round(nutz / teiler) : null;
-  const u = (["wand", "dach", "decke", "boden", "fenster", "tuer"] as AufbauArt[]).map(
-    (k) => [k, (a.aufbauten ?? []).filter((x) => x.art === k)] as const,
+  const uWerte = (["wand", "dach", "decke", "boden", "fenster", "tuer"] as AufbauArt[]).map(
+    (k) => [k, (anlage.aufbauten ?? []).filter((x) => x.art === k)] as const,
   );
-  const da = [nutz, w("endenergie"), w("ht"), w("n50")].filter((x) => x !== "").length;
+  const angaben = [nutz, zahlwert("endenergie"), zahlwert("ht"), zahlwert("n50")].filter((x) => x !== "").length;
   const setzeU = (art: AufbauArt, v: number | "") =>
-    s.setze((x) => {
+    stand.setze((x) => {
       const l = x.aufbauten ?? [];
       const e = l.find((y) => y.art === art);
       if (!e) return v === "" ? x : { ...x, aufbauten: [...l, { id: neueId("bau"), art, name: AUFBAUTEN[art], u: v }] };
@@ -284,11 +289,11 @@ export function AusweisKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
       <Klappzeile
         name="Werte abtippen"
         neben={
-          da
-            ? `${da} ${da === 1 ? "Wert" : "Werte"} eingetragen`
+          angaben
+            ? `${angaben} ${angaben === 1 ? "Wert" : "Werte"} eingetragen`
             : "aus Energieausweis, Wärmeschutznachweis oder Blower-Door-Test"
         }
-        wert={w("endenergie") !== "" ? `Klasse ${effizienzklasse(w("endenergie") as number)}` : undefined}
+        wert={zahlwert("endenergie") !== "" ? `Klasse ${effizienzklasse(zahlwert("endenergie") as number)}` : undefined}
       >
         <h4 className="ui-zwischentitel">Energieausweis, Seite 1</h4>
         <Formular>
@@ -307,7 +312,7 @@ export function AusweisKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
             label="Baujahr Gebäude"
             min={0}
             max={2100}
-            wert={w("baujahr")}
+            wert={zahlwert("baujahr")}
             onChange={(v) => set("baujahr", v)}
           />
           <ZahlFeld
@@ -319,13 +324,13 @@ export function AusweisKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
             onChange={(v) => set("nutzflaeche", v)}
           />
         </Formular>
-        {wohn && w("flaeche") === "" && (
+        {wohn && zahlwert("flaeche") === "" && (
           <div className="ui-wahlzeile">
             <div>
-              Daraus folgen etwa <b>{nf(wohn, 0)} m²</b> Wohnfläche.
+              Daraus folgen etwa <b>{zahlText(wohn, 0)} m²</b> Wohnfläche.
               <div className="ui-neben">
-                Gebäudenutzfläche geteilt durch {nf(teiler, 2)}. Kennst du die Wohnfläche, trage sie unter „Dein Haus“
-                ein.
+                Gebäudenutzfläche geteilt durch {zahlText(teiler, 2)}. Kennst du die Wohnfläche, trage sie unter „Dein
+                Haus“ ein.
               </div>
             </div>
             <button type="button" className="ui-btn" onClick={() => set("flaeche", wohn)}>
@@ -342,7 +347,7 @@ export function AusweisKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
             einheit="kWh/(m²a)"
             min={0}
             max={2000}
-            wert={w("endenergie")}
+            wert={zahlwert("endenergie")}
             hinweis="Zahl am Pfeil über der Farbskala"
             onChange={(v) => set("endenergie", v)}
           />
@@ -352,7 +357,7 @@ export function AusweisKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
               einheit="W/(m²K)"
               min={0}
               max={5}
-              wert={w("ht")}
+              wert={zahlwert("ht")}
               hinweis="der Ist-Wert, nicht der Anforderungswert"
               onChange={(v) => set("ht", v)}
             />
@@ -365,32 +370,32 @@ export function AusweisKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
             einheit="1/h"
             min={0}
             max={50}
-            wert={w("n50")}
+            wert={zahlwert("n50")}
             hinweis="Mittelwert aus Über- und Unterdruck"
             onChange={(v) => set("n50", v)}
           />
         </Formular>
         <h4 className="ui-zwischentitel">Wärmeschutznachweis, U-Werte</h4>
         <Formular>
-          {u.map(([k, l]) => (
+          {uWerte.map(([aufbauArt, aufbauten]) => (
             <ZahlFeld
-              key={k}
-              label={k === "decke" ? "Oberste Geschossdecke" : AUFBAUTEN[k]}
+              key={aufbauArt}
+              label={aufbauArt === "decke" ? "Oberste Geschossdecke" : AUFBAUTEN[aufbauArt]}
               einheit="W/(m²K)"
               min={0}
               max={10}
-              disabled={l.length > 1 || !!l[0]?.schichten}
+              disabled={aufbauten.length > 1 || !!aufbauten[0]?.schichten}
               hinweis={
-                l.length > 1
-                  ? `${l.length} Aufbauten angelegt, ändere sie dort`
-                  : l[0]?.schichten
+                aufbauten.length > 1
+                  ? `${aufbauten.length} Aufbauten angelegt, ändere sie dort`
+                  : aufbauten[0]?.schichten
                     ? "aus Schichten berechnet"
-                    : l[0]?.vorlage
+                    : aufbauten[0]?.vorlage
                       ? "aus der Vorlage zum Baujahr"
                       : undefined
               }
-              wert={l.length === 1 ? (l[0].u ?? "") : ""}
-              onChange={(v) => setzeU(k, v)}
+              wert={aufbauten.length === 1 ? (aufbauten[0].u ?? "") : ""}
+              onChange={(v) => setzeU(aufbauArt, v)}
             />
           ))}
         </Formular>
@@ -403,13 +408,15 @@ export function AusweisKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
 }
 
 // Aufbau von Wänden, Dach, Boden und Fenstern mit ihrem U-Wert.
-export function AufbautenKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
-  const l = a.aufbauten ?? [];
-  const v = vorlage(a.gebaeude);
-  const fehlt = v ? (Object.keys(AUFBAUTEN) as AufbauArt[]).filter((k) => !l.some((x) => x.art === k)) : [];
-  const neu = (f: (l: Aufbau[]) => Aufbau[]) => s.setze((x) => ({ ...x, aufbauten: f(x.aufbauten ?? []) }));
+export function AufbautenKarte({ stand, anlage }: { stand: AnlageStand; anlage: Anlage }) {
+  const aufbauten = anlage.aufbauten ?? [];
+  const baujahrWerte = vorlage(anlage.gebaeude);
+  const fehlt = baujahrWerte
+    ? (Object.keys(AUFBAUTEN) as AufbauArt[]).filter((k) => !aufbauten.some((x) => x.art === k))
+    : [];
+  const neu = (f: (l: Aufbau[]) => Aufbau[]) => stand.setze((x) => ({ ...x, aufbauten: f(x.aufbauten ?? []) }));
   const nutzt = (id: string) =>
-    a.teile.reduce(
+    anlage.teile.reduce(
       (n, t) =>
         n + (t.flaechen ?? []).filter((f) => f.aufbau === id || f.oeffnungen?.some((o) => o.aufbau === id)).length,
       0,
@@ -418,7 +425,7 @@ export function AufbautenKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
   return (
     <Karte
       titel="Aufbauten"
-      zusatz={l.length ? String(l.length) : undefined}
+      zusatz={aufbauten.length ? String(aufbauten.length) : undefined}
       info={
         <>
           <p>
@@ -440,28 +447,30 @@ export function AufbautenKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
         </>
       }
     >
-      {l.map((x) => (
+      {aufbauten.map((aufbau) => (
         <Klappzeile
-          key={x.id}
-          name={x.name || AUFBAUTEN[x.art]}
+          key={aufbau.id}
+          name={aufbau.name || AUFBAUTEN[aufbau.art]}
           neben={[
-            x.name !== AUFBAUTEN[x.art] && AUFBAUTEN[x.art],
-            x.vorlage && "Wert aus der Vorlage",
-            nutzt(x.id) ? `an ${nutzt(x.id)} ${nutzt(x.id) === 1 ? "Fläche" : "Flächen"}` : "noch nicht verwendet",
+            aufbau.name !== AUFBAUTEN[aufbau.art] && AUFBAUTEN[aufbau.art],
+            aufbau.vorlage && "Wert aus der Vorlage",
+            nutzt(aufbau.id)
+              ? `an ${nutzt(aufbau.id)} ${nutzt(aufbau.id) === 1 ? "Fläche" : "Flächen"}`
+              : "noch nicht verwendet",
           ]
             .filter(Boolean)
             .join(", ")}
-          wert={x.u != null ? `${nf(x.u, 2)} W/(m²K)` : "U-Wert fehlt"}
+          wert={aufbau.u != null ? `${zahlText(aufbau.u, 2)} W/(m²K)` : "U-Wert fehlt"}
         >
           <div className="ui-wahlzeile">
-            <div className="ui-neben">{AUFBAUTEN[x.art]}</div>
+            <div className="ui-neben">{AUFBAUTEN[aufbau.art]}</div>
             <button
               type="button"
               className="ui-btn"
-              aria-label={`${x.name} entfernen`}
+              aria-label={`${aufbau.name} entfernen`}
               onClick={() => {
-                if (!nutzt(x.id) || window.confirm(`„${x.name}“ wird noch verwendet. Trotzdem entfernen?`)) {
-                  neu((y) => y.filter((z) => z.id !== x.id));
+                if (!nutzt(aufbau.id) || window.confirm(`„${aufbau.name}“ wird noch verwendet. Trotzdem entfernen?`)) {
+                  neu((y) => y.filter((z) => z.id !== aufbau.id));
                 }
               }}
             >
@@ -471,51 +480,51 @@ export function AufbautenKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
           <Formular>
             <TextFeld
               label="Name"
-              wert={x.name}
-              onChange={(name) => neu((y) => y.map((z) => (z.id === x.id ? { ...z, name } : z)))}
+              wert={aufbau.name}
+              onChange={(name) => neu((y) => y.map((z) => (z.id === aufbau.id ? { ...z, name } : z)))}
             />
             <ZahlFeld
               label="U-Wert"
               einheit="W/(m²K)"
               min={0}
               max={10}
-              disabled={!!x.schichten}
-              hinweis={x.schichten ? "aus den Schichten berechnet" : undefined}
-              wert={x.u ?? ""}
+              disabled={!!aufbau.schichten}
+              hinweis={aufbau.schichten ? "aus den Schichten berechnet" : undefined}
+              wert={aufbau.u ?? ""}
               onChange={(u) =>
                 neu((y) =>
                   y.map((z) => {
-                    if (z.id !== x.id) return z;
+                    if (z.id !== aufbau.id) return z;
                     const { vorlage: _v, ...r } = z;
                     return { ...r, u: zahl(u) };
                   }),
                 )
               }
             />
-            {x.art === "fenster" && (
+            {aufbau.art === "fenster" && (
               <ZahlFeld
                 label="g-Wert"
                 min={0}
                 max={1}
-                platzhalter={nf(gWert(x), 2)}
+                platzhalter={zahlText(gWert(aufbau), 2)}
                 hinweis="Anteil der Sonnenwärme, der durchs Glas kommt, steht im Datenblatt"
-                wert={x.g ?? ""}
-                onChange={(g) => neu((y) => y.map((z) => (z.id === x.id ? { ...z, g: zahl(g) } : z)))}
+                wert={aufbau.g ?? ""}
+                onChange={(g) => neu((y) => y.map((z) => (z.id === aufbau.id ? { ...z, g: zahl(g) } : z)))}
               />
             )}
           </Formular>
-          {x.schichten ? (
-            <Schichten x={x} setze={(f) => neu((y) => y.map((z) => (z.id === x.id ? f(z) : z)))} />
+          {aufbau.schichten ? (
+            <Schichten aufbau={aufbau} setze={(f) => neu((y) => y.map((z) => (z.id === aufbau.id ? f(z) : z)))} />
           ) : (
-            x.art !== "fenster" &&
-            x.art !== "tuer" && (
+            aufbau.art !== "fenster" &&
+            aufbau.art !== "tuer" && (
               <button
                 type="button"
                 className="ui-btn ui-abstand"
                 onClick={() =>
                   neu((y) =>
                     y.map((z) => {
-                      if (z.id !== x.id) return z;
+                      if (z.id !== aufbau.id) return z;
                       const { vorlage: _v, ...r } = z;
                       return { ...r, u: undefined, schichten: [] };
                     }),
@@ -528,10 +537,12 @@ export function AufbautenKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
           )}
         </Klappzeile>
       ))}
-      {!l.length && <p className="ui-neben">Noch kein Aufbau angelegt.</p>}
-      {!v && <p className="ui-neben">Mit Baujahr oder energetischem Standard schlägt FLUX übliche U-Werte vor.</p>}
+      {!aufbauten.length && <p className="ui-neben">Noch kein Aufbau angelegt.</p>}
+      {!baujahrWerte && (
+        <p className="ui-neben">Mit Baujahr oder energetischem Standard schlägt FLUX übliche U-Werte vor.</p>
+      )}
       <div className="ui-reihe ui-abstand">
-        {v && fehlt.length > 0 && (
+        {baujahrWerte && fehlt.length > 0 && (
           <button
             type="button"
             className="ui-btn haupt"
@@ -542,21 +553,21 @@ export function AufbautenKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
                   id: neueId("bau"),
                   art,
                   name: AUFBAUTEN[art],
-                  u: v.werte[art],
+                  u: baujahrWerte.werte[art],
                   vorlage: true,
                 })),
               ])
             }
           >
-            Vorlagen „{v.l}“ übernehmen
+            Vorlagen „{baujahrWerte.l}“ übernehmen
           </button>
         )}
         <select
           className="ui-auswahl"
           aria-label="Aufbau hinzufügen"
           value=""
-          onChange={(e) => {
-            const art = e.target.value as AufbauArt;
+          onChange={(ereignis) => {
+            const art = ereignis.target.value as AufbauArt;
             if (art) {
               neu((y) => [
                 ...y,
@@ -584,25 +595,25 @@ export function AufbautenKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
 }
 
 function AufbauWahl({
-  a,
+  anlage,
   art,
   wert,
   onChange,
 }: {
-  a: Anlage;
+  anlage: Anlage;
   art: AufbauArt;
   wert?: string;
   onChange: (v?: string) => void;
 }) {
-  const l = (a.aufbauten ?? []).filter((x) => x.art === art);
+  const aufbauten = (anlage.aufbauten ?? []).filter((x) => x.art === art);
   return (
     <WahlFeld
       label="Aufbau"
       wert={wert ?? ""}
-      hinweis={l.length ? undefined : "lege ihn zuerst unter Haus, Aufbauten an"}
+      hinweis={aufbauten.length ? undefined : "lege ihn zuerst unter Haus, Aufbauten an"}
       optionen={[
         ["", "bitte wählen"],
-        ...l.map((x) => [x.id, `${x.name}${x.u != null ? ` (${nf(x.u, 2)})` : ""}`] as [string, string]),
+        ...aufbauten.map((x) => [x.id, `${x.name}${x.u != null ? ` (${zahlText(x.u, 2)})` : ""}`] as [string, string]),
       ]}
       onChange={(v) => onChange(v || undefined)}
     />
@@ -610,25 +621,25 @@ function AufbauWahl({
 }
 
 // Außenflächen eines Raums mit Fenstern und Türen.
-export function Aussenflaechen({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze }) {
-  const l = t.flaechen;
-  const h = raumhoehe(t);
-  const m2 = raumflaeche(t);
-  const modell = wandModell(a);
+export function Aussenflaechen({ anlage, teil, setze }: { anlage: Anlage; teil: Teil; setze: Setze }) {
+  const flaechen = teil.flaechen;
+  const hoehe = raumhoehe(teil);
+  const quadratmeter = raumflaeche(teil);
+  const modell = wandModell(anlage);
   const neu = (f: (l: Flaeche[]) => Flaeche[] | undefined) =>
     setze((x) => {
-      const r = x.teile.find((y) => y.id === t.id);
-      return r ? aendere(x, t.id, { flaechen: f(r.flaechen ?? []) }) : x;
+      const r = x.teile.find((y) => y.id === teil.id);
+      return r ? aendere(x, teil.id, { flaechen: f(r.flaechen ?? []) }) : x;
     });
 
-  const um = (id: string, p: Partial<Flaeche>) => neu((x) => x.map((f) => (f.id === id ? { ...f, ...p } : f)));
+  const passeAn = (id: string, p: Partial<Flaeche>) => neu((x) => x.map((f) => (f.id === id ? { ...f, ...p } : f)));
   const wand = (r?: Richtung): Flaeche => ({
     id: neueId("fl"),
     art: "wand",
     grenzt: "aussen",
     ...(r ? { richtung: r } : {}),
-    ...(m2 ? { laenge: Math.round(Math.sqrt(m2) * 10) / 10, geschaetzt: true } : {}),
-    ...einziger(a, "wand"),
+    ...(quadratmeter ? { laenge: Math.round(Math.sqrt(quadratmeter) * 10) / 10, geschaetzt: true } : {}),
+    ...einziger(anlage, "wand"),
   });
 
   const andere = (art: FlaechenArt): Flaeche =>
@@ -638,106 +649,122 @@ export function Aussenflaechen({ a, t, setze }: { a: Anlage; t: Teil; setze: Set
           id: neueId("fl"),
           art,
           grenzt: FLAECHEN[art].grenzt[0],
-          ...(FLAECHEN[art].aufRaum && m2 ? { m2, ...(art === "dach" ? { geschaetzt: true } : {}) } : {}),
-          ...einziger(a, art),
+          ...(FLAECHEN[art].aufRaum && quadratmeter
+            ? { m2: quadratmeter, ...(art === "dach" ? { geschaetzt: true } : {}) }
+            : {}),
+          ...einziger(anlage, art),
         };
 
-  const da = new Set((l ?? []).filter((f) => f.art === "wand" && f.richtung).map((f) => f.richtung));
+  const vorhanden = new Set((flaechen ?? []).filter((f) => f.art === "wand" && f.richtung).map((f) => f.richtung));
   return (
     <Abschnitt
       titel="Außenflächen"
-      zusatz={!l ? "noch nicht erfasst" : l.length ? `${l.length} ${l.length === 1 ? "Fläche" : "Flächen"}` : "keine"}
+      zusatz={
+        !flaechen
+          ? "noch nicht erfasst"
+          : flaechen.length
+            ? `${flaechen.length} ${flaechen.length === 1 ? "Fläche" : "Flächen"}`
+            : "keine"
+      }
     >
       <p className="ui-neben">
         Tippe an, auf welchen Seiten der Raum eine Außenwand hat.
-        {m2 ? " Die Länge schätzt FLUX zuerst aus der Raumfläche." : " Mit der Raumfläche schätzt FLUX auch die Länge."}
+        {quadratmeter
+          ? " Die Länge schätzt FLUX zuerst aus der Raumfläche."
+          : " Mit der Raumfläche schätzt FLUX auch die Länge."}
       </p>
-      <div className="ui-reihe" role="group" aria-label={`Außenwände von ${t.name}`}>
-        {RICHTUNGEN.map(([k, n]) => (
+      <div className="ui-reihe" role="group" aria-label={`Außenwände von ${teil.name}`}>
+        {RICHTUNGEN.map(([richtung, richtungsname]) => (
           <button
-            key={k}
+            key={richtung}
             type="button"
             className="ui-btn"
-            aria-pressed={da.has(k)}
-            aria-label={`Außenwand nach ${n}`}
-            style={da.has(k) ? { background: "var(--c-aktiv)", color: "#fff" } : undefined}
+            aria-pressed={vorhanden.has(richtung)}
+            aria-label={`Außenwand nach ${richtungsname}`}
+            style={vorhanden.has(richtung) ? { background: "var(--c-aktiv)", color: "#fff" } : undefined}
             onClick={() => {
-              if (!da.has(k)) return neu((x) => [...x, wand(k)]);
-              const f = l!.find((x) => x.art === "wand" && x.richtung === k)!;
+              if (!vorhanden.has(richtung)) return neu((x) => [...x, wand(richtung)]);
+              const f = flaechen!.find((x) => x.art === "wand" && x.richtung === richtung)!;
               if (
                 (f.geschaetzt && !f.oeffnungen?.length) ||
-                window.confirm(`Außenwand nach ${n} mit allen Angaben entfernen?`)
+                window.confirm(`Außenwand nach ${richtungsname} mit allen Angaben entfernen?`)
               ) {
                 neu((x) => x.filter((y) => y.id !== f.id));
               }
             }}
           >
-            {k.toUpperCase()}
+            {richtung.toUpperCase()}
           </button>
         ))}
       </div>
-      {l?.map((f) => {
-        const i = FLAECHEN[f.art];
-        const oe = f.oeffnungen ?? [];
-        const mm = wandM2(modell, t, f, h);
-        const brutto = mm ?? bruttoM2(f, h);
-        const netto = mm != null ? Math.max(0, mm - oe.reduce((n, o) => n + oeffnungM2(o), 0)) : nettoM2(f, h);
-        const mitOe = f.art === "wand" || f.art === "dach";
+      {flaechen?.map((flaeche) => {
+        const info = FLAECHEN[flaeche.art];
+        const oeffnungen = flaeche.oeffnungen ?? [];
+        const modellflaeche = wandM2(modell, teil, flaeche, hoehe);
+        const brutto = modellflaeche ?? bruttoM2(flaeche, hoehe);
+        const netto =
+          modellflaeche != null
+            ? Math.max(0, modellflaeche - oeffnungen.reduce((n, o) => n + oeffnungM2(o), 0))
+            : nettoM2(flaeche, hoehe);
+        const mitOe = flaeche.art === "wand" || flaeche.art === "dach";
         const setzeOe = (g: (o: Oeffnung[]) => Oeffnung[]) =>
-          neu((x) => x.map((y) => (y.id === f.id ? { ...y, oeffnungen: g(y.oeffnungen ?? []) } : y)));
+          neu((x) => x.map((y) => (y.id === flaeche.id ? { ...y, oeffnungen: g(y.oeffnungen ?? []) } : y)));
 
         return (
-          <div key={f.id} className="an-heizflaeche">
+          <div key={flaeche.id} className="an-heizflaeche">
             <div className="ui-wahlzeile">
               <div>
                 <b>
-                  {i.l}
-                  {f.richtung ? ` nach ${richtung(f.richtung)}` : ""}
+                  {info.l}
+                  {flaeche.richtung ? ` nach ${richtung(flaeche.richtung)}` : ""}
                 </b>
                 <div className="ui-neben">
-                  {qm(brutto)}
-                  {oe.length > 0 && brutto != null && `, ohne Öffnungen ${qm(netto)}`}
-                  {f.geschaetzt && ", geschätzt"}
+                  {flaechentext(brutto)}
+                  {oeffnungen.length > 0 && brutto != null && `, ohne Öffnungen ${flaechentext(netto)}`}
+                  {flaeche.geschaetzt && ", geschätzt"}
                 </div>
               </div>
               <button
                 type="button"
                 className="ui-btn"
-                aria-label={`${i.l} entfernen`}
+                aria-label={`${info.l} entfernen`}
                 onClick={() => {
-                  if (window.confirm(`${i.l} mit allen Angaben entfernen?`)) neu((x) => x.filter((y) => y.id !== f.id));
+                  if (window.confirm(`${info.l} mit allen Angaben entfernen?`))
+                    neu((x) => x.filter((y) => y.id !== flaeche.id));
                 }}
               >
                 Entfernen
               </button>
             </div>
             <Formular>
-              {i.mitRichtung && (
+              {info.mitRichtung && (
                 <WahlFeld
                   label="Richtung"
-                  wert={f.richtung ?? ""}
+                  wert={flaeche.richtung ?? ""}
                   optionen={[["", "bitte wählen"], ...RICHTUNGEN]}
-                  onChange={(v) => um(f.id, { richtung: (v || undefined) as Richtung | undefined, azimut: undefined })}
+                  onChange={(v) =>
+                    passeAn(flaeche.id, { richtung: (v || undefined) as Richtung | undefined, azimut: undefined })
+                  }
                 />
               )}
-              {f.art === "wand" ? (
+              {flaeche.art === "wand" ? (
                 <>
                   <ZahlFeld
                     label="Länge"
                     einheit="m"
                     min={0}
                     max={200}
-                    wert={f.laenge ?? ""}
-                    onChange={(v) => um(f.id, { laenge: zahl(v), geschaetzt: undefined })}
+                    wert={flaeche.laenge ?? ""}
+                    onChange={(v) => passeAn(flaeche.id, { laenge: zahl(v), geschaetzt: undefined })}
                   />
                   <ZahlFeld
                     label="Höhe"
                     einheit="m"
                     min={0}
                     max={30}
-                    platzhalter={nf(h, 2)}
-                    wert={f.hoehe ?? ""}
-                    onChange={(v) => um(f.id, { hoehe: zahl(v) })}
+                    platzhalter={zahlText(hoehe, 2)}
+                    wert={flaeche.hoehe ?? ""}
+                    onChange={(v) => passeAn(flaeche.id, { hoehe: zahl(v) })}
                   />
                 </>
               ) : (
@@ -746,43 +773,53 @@ export function Aussenflaechen({ a, t, setze }: { a: Anlage; t: Teil; setze: Set
                   einheit="m²"
                   min={0}
                   max={10000}
-                  wert={f.m2 ?? ""}
-                  onChange={(v) => um(f.id, { m2: zahl(v), geschaetzt: undefined })}
+                  wert={flaeche.m2 ?? ""}
+                  onChange={(v) => passeAn(flaeche.id, { m2: zahl(v), geschaetzt: undefined })}
                 />
               )}
-              {f.art === "dach" && (
+              {flaeche.art === "dach" && (
                 <ZahlFeld
                   label="Neigung"
                   einheit="°"
                   min={0}
                   max={90}
-                  wert={f.neigung ?? ""}
-                  onChange={(v) => um(f.id, { neigung: zahl(v) })}
+                  wert={flaeche.neigung ?? ""}
+                  onChange={(v) => passeAn(flaeche.id, { neigung: zahl(v) })}
                 />
               )}
-              {i.grenzt.length > 1 && (
+              {info.grenzt.length > 1 && (
                 <WahlFeld
                   label="Grenzt an"
-                  wert={f.grenzt}
-                  optionen={i.grenzt.map((g) => [g, GRENZEN[g]] as [Grenze, string])}
-                  onChange={(grenzt) => um(f.id, { grenzt })}
+                  wert={flaeche.grenzt}
+                  optionen={info.grenzt.map((g) => [g, GRENZEN[g]] as [Grenze, string])}
+                  onChange={(grenzt) => passeAn(flaeche.id, { grenzt })}
                 />
               )}
-              <AufbauWahl a={a} art={f.art} wert={f.aufbau} onChange={(aufbau) => um(f.id, { aufbau })} />
+              <AufbauWahl
+                anlage={anlage}
+                art={flaeche.art}
+                wert={flaeche.aufbau}
+                onChange={(aufbau) => passeAn(flaeche.id, { aufbau })}
+              />
             </Formular>
-            {oe.map((o) => {
-              const uo = (p: Partial<Oeffnung>) => setzeOe((x) => x.map((y) => (y.id === o.id ? { ...y, ...p } : y)));
+            {oeffnungen.map((oeffnung) => {
+              const aendereOeffnung = (p: Partial<Oeffnung>) =>
+                setzeOe((x) => x.map((y) => (y.id === oeffnung.id ? { ...y, ...p } : y)));
               return (
-                <div key={o.id} className="an-oeffnung">
+                <div key={oeffnung.id} className="an-oeffnung">
                   <div className="ui-wahlzeile">
                     <div>
-                      {o.art === "tuer" ? "Außentür" : f.art === "dach" ? "Dachfenster" : "Fenster oder Glastür"}{" "}
-                      <span className="ui-neben">{qm(oeffnungM2(o) || null)}</span>
+                      {oeffnung.art === "tuer"
+                        ? "Außentür"
+                        : flaeche.art === "dach"
+                          ? "Dachfenster"
+                          : "Fenster oder Glastür"}{" "}
+                      <span className="ui-neben">{flaechentext(oeffnungM2(oeffnung) || null)}</span>
                     </div>
                     <button
                       type="button"
                       className="ui-btn"
-                      onClick={() => setzeOe((x) => x.filter((y) => y.id !== o.id))}
+                      onClick={() => setzeOe((x) => x.filter((y) => y.id !== oeffnung.id))}
                     >
                       Entfernen
                     </button>
@@ -793,59 +830,68 @@ export function Aussenflaechen({ a, t, setze }: { a: Anlage; t: Teil; setze: Set
                       einheit="m"
                       min={0}
                       max={50}
-                      wert={o.breite ?? ""}
-                      onChange={(v) => uo({ breite: zahl(v) })}
+                      wert={oeffnung.breite ?? ""}
+                      onChange={(v) => aendereOeffnung({ breite: zahl(v) })}
                     />
                     <ZahlFeld
                       label="Höhe"
                       einheit="m"
                       min={0}
                       max={20}
-                      wert={o.hoehe ?? ""}
-                      onChange={(v) => uo({ hoehe: zahl(v) })}
+                      wert={oeffnung.hoehe ?? ""}
+                      onChange={(v) => aendereOeffnung({ hoehe: zahl(v) })}
                     />
                     <ZahlFeld
                       label="Anzahl"
                       min={1}
                       max={50}
-                      wert={o.anzahl ?? 1}
-                      onChange={(v) => uo({ anzahl: zahl(v) })}
+                      wert={oeffnung.anzahl ?? 1}
+                      onChange={(v) => aendereOeffnung({ anzahl: zahl(v) })}
                     />
-                    <AufbauWahl a={a} art={o.art} wert={o.aufbau} onChange={(aufbau) => uo({ aufbau })} />
-                    {o.art === "fenster" && (
+                    <AufbauWahl
+                      anlage={anlage}
+                      art={oeffnung.art}
+                      wert={oeffnung.aufbau}
+                      onChange={(aufbau) => aendereOeffnung({ aufbau })}
+                    />
+                    {oeffnung.art === "fenster" && (
                       <WahlFeld
                         label="Verschattung"
-                        wert={o.verschattung ?? ""}
+                        wert={oeffnung.verschattung ?? ""}
                         optionen={[
                           ["", "frei"],
                           ...Object.entries(VERSCHATTUNG).map(([k, [n]]) => [k, n] as [string, string]),
                         ]}
-                        onChange={(v) => uo({ verschattung: (v || undefined) as Verschattung | undefined })}
+                        onChange={(v) =>
+                          aendereOeffnung({ verschattung: (v || undefined) as Verschattung | undefined })
+                        }
                       />
                     )}
                   </Formular>
                 </div>
               );
             })}
-            {brutto != null && oe.reduce((n, o) => n + oeffnungM2(o), 0) > brutto && (
+            {brutto != null && oeffnungen.reduce((n, o) => n + oeffnungM2(o), 0) > brutto && (
               <Hinweisbox art="fehler">Die Öffnungen sind größer als die Fläche selbst.</Hinweisbox>
             )}
-            {mitOe && f.grenzt === "aussen" && (
+            {mitOe && flaeche.grenzt === "aussen" && (
               <div className="ui-reihe ui-abstand">
                 <button
                   type="button"
                   className="ui-btn"
                   onClick={() =>
-                    setzeOe((x) => [...x, { id: neueId("oe"), art: "fenster", ...einziger(a, "fenster") }])
+                    setzeOe((x) => [...x, { id: neueId("oe"), art: "fenster", ...einziger(anlage, "fenster") }])
                   }
                 >
                   Fenster hinzufügen
                 </button>
-                {f.art === "wand" && (
+                {flaeche.art === "wand" && (
                   <button
                     type="button"
                     className="ui-btn"
-                    onClick={() => setzeOe((x) => [...x, { id: neueId("oe"), art: "tuer", ...einziger(a, "tuer") }])}
+                    onClick={() =>
+                      setzeOe((x) => [...x, { id: neueId("oe"), art: "tuer", ...einziger(anlage, "tuer") }])
+                    }
                   >
                     Außentür hinzufügen
                   </button>
@@ -855,7 +901,7 @@ export function Aussenflaechen({ a, t, setze }: { a: Anlage; t: Teil; setze: Set
           </div>
         );
       })}
-      {l && !l.length && (
+      {flaechen && !flaechen.length && (
         <p className="ui-neben ui-abstand">
           Dieser Raum hat keine Außenflächen.{" "}
           <button type="button" className="ui-btn" onClick={() => neu(() => undefined)}>
@@ -866,7 +912,7 @@ export function Aussenflaechen({ a, t, setze }: { a: Anlage; t: Teil; setze: Set
       <div className="ui-reihe ui-abstand">
         <select
           className="ui-auswahl"
-          aria-label={`Fläche in ${t.name} hinzufügen`}
+          aria-label={`Fläche in ${teil.name} hinzufügen`}
           value=""
           onChange={(e) => {
             const art = e.target.value as FlaechenArt;
@@ -884,7 +930,7 @@ export function Aussenflaechen({ a, t, setze }: { a: Anlage; t: Teil; setze: Set
             </option>
           ))}
         </select>
-        {!l && (
+        {!flaechen && (
           <button type="button" className="ui-btn" onClick={() => neu(() => [])}>
             Hat keine Außenflächen
           </button>
@@ -895,32 +941,32 @@ export function Aussenflaechen({ a, t, setze }: { a: Anlage; t: Teil; setze: Set
 }
 
 // Alle Außenwände und Fenster nach Himmelsrichtung. Fehlt eine Seite des Hauses, fällt es hier auf.
-export function HuelleUebersicht({ a }: { a: Anlage }) {
-  const raeume = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true);
+export function HuelleUebersicht({ anlage }: { anlage: Anlage }) {
+  const raeume = anlage.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true);
   const erfasst = raeume.filter((t) => t.flaechen);
   if (!erfasst.some((t) => t.flaechen!.length)) return null;
-  const m = new Map<string, { brutto: number; fenster: number }>();
+  const jeRichtung = new Map<string, { brutto: number; fenster: number }>();
   const plus = (k: string, b: number, f: number) => {
-    const x = m.get(k) ?? { brutto: 0, fenster: 0 };
-    m.set(k, { brutto: x.brutto + b, fenster: x.fenster + f });
+    const x = jeRichtung.get(k) ?? { brutto: 0, fenster: 0 };
+    jeRichtung.set(k, { brutto: x.brutto + b, fenster: x.fenster + f });
   };
-  const modell = wandModell(a);
-  for (const t of erfasst) {
-    for (const f of t.flaechen!) {
-      const h = raumhoehe(t);
-      const b = wandM2(modell, t, f, h) ?? bruttoM2(f, h) ?? 0;
-      if (f.grenzt !== "aussen" && f.art === "wand") {
-        plus("Wand am Erdreich", b, 0);
+  const modell = wandModell(anlage);
+  for (const teil of erfasst) {
+    for (const flaeche of teil.flaechen!) {
+      const hoehe = raumhoehe(teil);
+      const brutto = wandM2(modell, teil, flaeche, hoehe) ?? bruttoM2(flaeche, hoehe) ?? 0;
+      if (flaeche.grenzt !== "aussen" && flaeche.art === "wand") {
+        plus("Wand am Erdreich", brutto, 0);
         continue;
       }
       plus(
-        f.art === "wand"
-          ? `Wand nach ${richtung(f.richtung) ?? "unbekannt"}`
-          : f.art === "dach"
+        flaeche.art === "wand"
+          ? `Wand nach ${richtung(flaeche.richtung) ?? "unbekannt"}`
+          : flaeche.art === "dach"
             ? "Dach"
-            : FLAECHEN[f.art].l,
-        b,
-        (f.oeffnungen ?? []).reduce((n, o) => n + oeffnungM2(o), 0),
+            : FLAECHEN[flaeche.art].l,
+        brutto,
+        (flaeche.oeffnungen ?? []).reduce((n, o) => n + oeffnungM2(o), 0),
       );
     }
   }
@@ -935,7 +981,7 @@ export function HuelleUebersicht({ a }: { a: Anlage }) {
     FLAECHEN.innenwand.l,
   ];
 
-  const z = [...m].sort((x, y) => folge.indexOf(x[0]) - folge.indexOf(y[0]));
+  const zeilen = [...jeRichtung].sort((x, y) => folge.indexOf(x[0]) - folge.indexOf(y[0]));
   return (
     <Karte
       titel="Gebäudehülle"
@@ -957,11 +1003,11 @@ export function HuelleUebersicht({ a }: { a: Anlage }) {
             </tr>
           </thead>
           <tbody>
-            {z.map(([k, x]) => (
+            {zeilen.map(([k, x]) => (
               <tr key={k}>
                 <th scope="row">{k}</th>
-                <td>{nf(x.brutto, 1)}</td>
-                <td>{x.fenster ? nf(x.fenster, 1) : "–"}</td>
+                <td>{zahlText(x.brutto, 1)}</td>
+                <td>{x.fenster ? zahlText(x.fenster, 1) : "–"}</td>
               </tr>
             ))}
           </tbody>

@@ -8,7 +8,7 @@ import { DateNav } from "./DateNav";
 import { MonthNav, monatText } from "./MonthNav";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { slotTimeRange } from "./ChartHoverLayer";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { effectiveIcon } from "./iconDefaults";
 import type { ConsumerEntry, FullState } from "./types";
 import { Blaettern, Karte, Kennzahl, Kennzahlen, Legende, Seite, Umschalter, useAusblenden } from "./ui/Bausteine";
@@ -45,7 +45,7 @@ const FARBEN = ["#3f6fb5", "#d9822b", "#4d9a68", "#b5475a", "#7d62a8", "#2f93a3"
 const UEBRIGE = "#a9b4ae";
 const EINSPEISUNG = "#d9822b";
 const STUNDEN = [0, 4, 8, 12, 16, 20].map((h) => ({ i: h * 4, l: `${h}:00` }));
-const watt = (v: number) => `${nf(v, 0)} W`;
+const watt = (v: number) => `${zahlText(v, 0)} W`;
 
 // Gestapelter Tagesverlauf: die größten acht einzeln, alles Weitere als „Übrige“.
 function Stapel({
@@ -100,26 +100,31 @@ function Stapel({
         xTicks={STUNDEN}
         titel={(i) => `${slotTimeRange(i)} Uhr`}
         einheit={einheit}
-        nk={einheit === "W" ? 0 : 3}
+        nachkommastellen={einheit === "W" ? 0 : 3}
         summe
         balken={reihen.filter((r) => !aus.has(r.id))}
       />
       <Legende
         aus={aus}
         onToggle={toggle}
-        eintraege={reihen.map((r) => ({ id: r.id, label: r.label, farbe: r.farbe, wert: `${nf(r.summe, 1)} kWh` }))}
+        eintraege={reihen.map((r) => ({
+          id: r.id,
+          label: r.label,
+          farbe: r.farbe,
+          wert: `${zahlText(r.summe, 1)} kWh`,
+        }))}
       />
     </>
   );
 }
 
 // Einzelnes Gerät: Tag, Monat oder Jahr. Speicher laden nach oben, speisen nach unten ein.
-function GeraetDetail({ g, tag, farbe }: { g: Geraet; tag: string; farbe: string }) {
+function GeraetDetail({ geraet, tag, farbe }: { geraet: Geraet; tag: string; farbe: string }) {
   const [gran, setGran] = useState<"tag" | "monat" | "jahr">("tag");
   const [date, setDate] = useState(tag);
-  const [ym, setYm] = useState(tag.slice(0, 7));
+  const [monat, setMonat] = useState(tag.slice(0, 7));
   const [jahr, setJahr] = useState(Number(tag.slice(0, 4)));
-  const [d, setD] = useState<{
+  const [geladen, setGeladen] = useState<{
     key: string;
     auf: number[];
     ab: number[] | null;
@@ -128,63 +133,63 @@ function GeraetDetail({ g, tag, farbe }: { g: Geraet; tag: string; farbe: string
     ein: number;
   } | null>(null);
 
-  const key = gran === "tag" ? date : gran === "monat" ? ym : String(jahr);
+  const key = gran === "tag" ? date : gran === "monat" ? monat : String(jahr);
   useEffect(() => {
     setDate(tag);
-    setYm(tag.slice(0, 7));
+    setMonat(tag.slice(0, 7));
     setJahr(Number(tag.slice(0, 4)));
   }, [tag]);
 
   useEffect(() => {
     let ab = false;
-    const id = encodeURIComponent(g.id);
+    const id = encodeURIComponent(geraet.id);
     const leer = { key, auf: [], ab: null, namen: [], summe: 0, ein: 0 };
     const url =
       gran === "tag"
         ? `api/consumer/${id}/day?date=${date}`
-        : `api/consumer/${id}/range?gran=${gran}&date=${gran === "monat" ? `${ym}-01` : `${jahr}-01-01`}`;
+        : `api/consumer/${id}/range?gran=${gran}&date=${gran === "monat" ? `${monat}-01` : `${jahr}-01-01`}`;
 
     fetch(url)
       .then((r) => (r.ok ? r.json() : null))
-      .then((x) => {
+      .then((daten) => {
         if (ab) return;
-        if (!x) {
-          setD(leer);
+        if (!daten) {
+          setGeladen(leer);
         } else if (gran === "tag") {
-          setD({
+          setGeladen({
             key,
-            auf: x.values ?? [],
-            ab: x.bidirectional ? (x.feedinValues ?? []) : null,
+            auf: daten.values ?? [],
+            ab: daten.bidirectional ? (daten.feedinValues ?? []) : null,
             namen: [],
-            summe: x.summe ?? 0,
-            ein: x.feedinSumme ?? 0,
+            summe: daten.summe ?? 0,
+            ein: daten.feedinSumme ?? 0,
           });
         } else {
-          const b: Array<{ label: string; kwh: number; feedin?: number }> = x.buckets ?? [];
-          setD({
+          const abschnitte: Array<{ label: string; kwh: number; feedin?: number }> = daten.buckets ?? [];
+          setGeladen({
             key,
-            auf: b.map((k) => k.kwh),
-            ab: x.bidirectional ? b.map((k) => k.feedin ?? 0) : null,
-            namen: b.map((k) => k.label),
-            summe: x.summe ?? 0,
-            ein: x.feedinSumme ?? 0,
+            auf: abschnitte.map((k) => k.kwh),
+            ab: daten.bidirectional ? abschnitte.map((k) => k.feedin ?? 0) : null,
+            namen: abschnitte.map((k) => k.label),
+            summe: daten.summe ?? 0,
+            ein: daten.feedinSumme ?? 0,
           });
         }
       })
       .catch(() => {
-        if (!ab) setD(leer);
+        if (!ab) setGeladen(leer);
       });
 
     return () => {
       ab = true;
     };
-  }, [g.id, gran, key]);
+  }, [geraet.id, gran, key]);
 
-  const da = d?.key === key ? d : null;
+  const aktuelle = geladen?.key === key ? geladen : null;
   const tags = gran === "tag";
   const mal = tags ? 4000 : 1;
   const dieses = new Date().getFullYear();
-  const leer = da && da.summe <= 0 && da.ein <= 0;
+  const leer = aktuelle && aktuelle.summe <= 0 && aktuelle.ein <= 0;
   return (
     <div className="ui-detail">
       <div className="ui-zeitraum">
@@ -199,7 +204,7 @@ function GeraetDetail({ g, tag, farbe }: { g: Geraet; tag: string; farbe: string
           onChange={setGran}
         />
         {tags && <DateNav value={date} onChange={setDate} />}
-        {gran === "monat" && <MonthNav value={ym} onChange={setYm} />}
+        {gran === "monat" && <MonthNav value={monat} onChange={setMonat} />}
         {gran === "jahr" && (
           <Blaettern
             text={String(jahr)}
@@ -210,59 +215,63 @@ function GeraetDetail({ g, tag, farbe }: { g: Geraet; tag: string; farbe: string
           />
         )}
       </div>
-      {!da ? (
+      {!aktuelle ? (
         <div className="ui-leer">Daten werden geladen …</div>
       ) : leer ? (
         <div className="ui-leer">Für diesen Zeitraum ist nichts aufgezeichnet.</div>
       ) : (
         <>
           <p style={{ margin: "8px 0 4px" }}>
-            <b>{nf(da.summe, 2)} kWh</b> {da.ab ? "geladen" : "verbraucht"}
-            {da.ab && (
+            <b>{zahlText(aktuelle.summe, 2)} kWh</b> {aktuelle.ab ? "geladen" : "verbraucht"}
+            {aktuelle.ab && (
               <>
-                , <b>{nf(da.ein, 2)} kWh</b> eingespeist
+                , <b>{zahlText(aktuelle.ein, 2)} kWh</b> eingespeist
               </>
             )}{" "}
             <span className="ui-neben">{tags ? "Verlauf in W" : "in kWh"}</span>
           </p>
           <BalkenDiagramm
             faktor={0.8}
-            beschreibung={`${g.label}, ${key}`}
-            anzahl={da.auf.length}
+            beschreibung={`${geraet.label}, ${key}`}
+            anzahl={aktuelle.auf.length}
             xMitte={!tags}
             einheit={tags ? "W" : "kWh"}
-            nk={tags ? 0 : 2}
+            nachkommastellen={tags ? 0 : 2}
             xTicks={
               tags
                 ? STUNDEN
-                : da.namen
+                : aktuelle.namen
                     .map((l, i) => ({ i, l: gran === "monat" ? `${l}.` : l }))
                     .filter((_, i) => (gran === "monat" ? i % 7 === 0 : i % 2 === 0))
             }
             titel={(i) => {
               if (tags) return `${slotTimeRange(i)} Uhr`;
-              if (gran === "monat") return `${da.namen[i]}. ${monatText(ym)}`;
-              return `${da.namen[i]} ${jahr}`;
+              if (gran === "monat") return `${aktuelle.namen[i]}. ${monatText(monat)}`;
+              return `${aktuelle.namen[i]} ${jahr}`;
             }}
             onWahl={
               tags
                 ? undefined
                 : (i) => {
                     if (gran === "monat") {
-                      setDate(`${ym}-${String(i + 1).padStart(2, "0")}`);
+                      setDate(`${monat}-${String(i + 1).padStart(2, "0")}`);
                       setGran("tag");
                     } else {
-                      setYm(`${jahr}-${String(i + 1).padStart(2, "0")}`);
+                      setMonat(`${jahr}-${String(i + 1).padStart(2, "0")}`);
                       setGran("monat");
                     }
                   }
             }
-            balken={[{ id: "a", label: da.ab ? "Laden" : "Verbrauch", farbe, werte: da.auf.map((v) => v * mal) }]}
+            balken={[
+              { id: "a", label: aktuelle.ab ? "Laden" : "Verbrauch", farbe, werte: aktuelle.auf.map((v) => v * mal) },
+            ]}
             unten={
-              da.ab ? [{ id: "e", label: "Einspeisung", farbe: EINSPEISUNG, werte: da.ab.map((v) => v * mal) }] : []
+              aktuelle.ab
+                ? [{ id: "e", label: "Einspeisung", farbe: EINSPEISUNG, werte: aktuelle.ab.map((v) => v * mal) }]
+                : []
             }
           />
-          {da.ab && (
+          {aktuelle.ab && (
             <Legende
               eintraege={[
                 { id: "a", label: "Laden", farbe },
@@ -275,9 +284,9 @@ function GeraetDetail({ g, tag, farbe }: { g: Geraet; tag: string; farbe: string
           )}
         </>
       )}
-      {g.links.length > 0 && (
+      {geraet.links.length > 0 && (
         <div className="ui-weblinks">
-          {g.links.map((l, i) => (
+          {geraet.links.map((l, i) => (
             <a key={i} href={l.url} target="_blank" rel="noreferrer">
               {l.label || l.url}
             </a>
@@ -311,42 +320,46 @@ export function VerbraucherPage({ state }: { state: FullState }) {
         });
 
     lade();
-    const t = istHeute ? setInterval(lade, 120000) : null; // Verlauf des laufenden Tages nachführen
+    const wecker = istHeute ? setInterval(lade, 120000) : null; // Verlauf des laufenden Tages nachführen
     return () => {
       ab = true;
-      if (t) clearInterval(t);
+      if (wecker) clearInterval(wecker);
     };
   }, [date, istHeute]);
 
   const series = tag?.date === date ? tag.series : null;
 
   const ausLive = (
-    c: ConsumerEntry | undefined,
-    x: Omit<Geraet, "icon" | "links" | "beidseitig">,
-    ic: string | null,
-    dt: string | null | undefined,
+    verbraucher: ConsumerEntry | undefined,
+    zusatz: Omit<Geraet, "icon" | "links" | "beidseitig">,
+    symbol: string | null,
+    geraetetyp: string | null | undefined,
     rolle: string | null | undefined,
   ): Geraet => ({
-    ...x,
-    beidseitig: !!c?.bidirectional,
-    links: (c?.extraLinks ?? []).filter((l) => l.url),
-    icon: effectiveIcon({ icon: ic ?? c?.icon, deviceType: dt ?? c?.deviceType, role: rolle ?? c?.role ?? "consumer" }),
+    ...zusatz,
+    beidseitig: !!verbraucher?.bidirectional,
+    links: (verbraucher?.extraLinks ?? []).filter((l) => l.url),
+    icon: effectiveIcon({
+      icon: symbol ?? verbraucher?.icon,
+      deviceType: geraetetyp ?? verbraucher?.deviceType,
+      role: rolle ?? verbraucher?.role ?? "consumer",
+    }),
   });
 
   // Heute gelten die Live-Werte, für vergangene Tage die gespeicherten Summen.
   // Deren Tagesliste enthält bei Speichern nur das Laden (ein = null).
   const geraete: Geraet[] = istHeute
-    ? live.map((c) =>
+    ? live.map((verbraucher) =>
         ausLive(
-          c,
+          verbraucher,
           {
-            id: c.id,
-            label: c.label,
-            raum: c.room?.trim() || OHNE,
-            leistung: c.power,
-            kwh: c.energyDay ?? 0,
-            ein: c.energyDayFeedin ?? 0,
-            aus: !!c.disabled,
+            id: verbraucher.id,
+            label: verbraucher.label,
+            raum: verbraucher.room?.trim() || OHNE,
+            leistung: verbraucher.power,
+            kwh: verbraucher.energyDay ?? 0,
+            ein: verbraucher.energyDayFeedin ?? 0,
+            aus: !!verbraucher.disabled,
           },
           null,
           null,
@@ -379,55 +392,56 @@ export function VerbraucherPage({ state }: { state: FullState }) {
 
   // Diagramm der Seite: ein Teil je Raum bzw. je Gerät.
   const teile = useMemo(() => {
-    const s = (series ?? []).filter((x) => x.summe > 0);
-    if (ordnung === "verbrauch") return s.map((x) => ({ id: x.id, label: x.label, werte: x.values, summe: x.summe }));
-    const m = new Map<string, { id: string; label: string; werte: number[]; summe: number }>();
-    for (const x of s) {
+    const reihen = (series ?? []).filter((x) => x.summe > 0);
+    if (ordnung === "verbrauch")
+      return reihen.map((x) => ({ id: x.id, label: x.label, werte: x.values, summe: x.summe }));
+    const gruppen = new Map<string, { id: string; label: string; werte: number[]; summe: number }>();
+    for (const x of reihen) {
       const r = x.room || OHNE;
-      const t = m.get(r) ?? { id: r, label: r, werte: new Array(96).fill(0), summe: 0 };
+      const t = gruppen.get(r) ?? { id: r, label: r, werte: new Array(96).fill(0), summe: 0 };
       t.werte = t.werte.map((v, i) => v + (x.values[i] ?? 0));
       t.summe += x.summe;
-      m.set(r, t);
+      gruppen.set(r, t);
     }
 
-    return [...m.values()];
+    return [...gruppen.values()];
   }, [series, ordnung]);
 
-  const zeile = (g: Geraet) => {
-    const auf = offen === g.id;
+  const zeile = (geraet: Geraet) => {
+    const auf = offen === geraet.id;
     return (
-      <Fragment key={g.id}>
+      <Fragment key={geraet.id}>
         <button
           type="button"
-          className={`ui-zeile${ruht(g) ? " ruht" : ""}`}
+          className={`ui-zeile${ruht(geraet) ? " ruht" : ""}`}
           aria-expanded={auf}
-          onClick={() => setOffen(auf ? null : g.id)}
+          onClick={() => setOffen(auf ? null : geraet.id)}
         >
           <span className="ui-zeile-icon" aria-hidden="true">
-            {g.icon}
+            {geraet.icon}
           </span>
           <span className="ui-zeile-name">
-            {g.label}
-            {g.aus && <span className="ui-neben"> deaktiviert</span>}
+            {geraet.label}
+            {geraet.aus && <span className="ui-neben"> deaktiviert</span>}
           </span>
           {istHeute && (
             <span className="ui-zeile-w">
-              {(g.beidseitig ? Math.abs(g.leistung) >= 1 : g.leistung >= 1)
-                ? `${g.beidseitig && g.leistung > 0 ? "+" : ""}${watt(g.leistung)}`
+              {(geraet.beidseitig ? Math.abs(geraet.leistung) >= 1 : geraet.leistung >= 1)
+                ? `${geraet.beidseitig && geraet.leistung > 0 ? "+" : ""}${watt(geraet.leistung)}`
                 : "–"}
             </span>
           )}
           <span className="ui-zeile-kwh">
-            {g.beidseitig && g.ein != null
-              ? g.kwh + g.ein > 0
-                ? `${nf(g.kwh, 2)} / ${nf(g.ein, 2)}`
+            {geraet.beidseitig && geraet.ein != null
+              ? geraet.kwh + geraet.ein > 0
+                ? `${zahlText(geraet.kwh, 2)} / ${zahlText(geraet.ein, 2)}`
                 : "–"
-              : g.kwh > 0
-                ? nf(g.kwh, 2)
+              : geraet.kwh > 0
+                ? zahlText(geraet.kwh, 2)
                 : "–"}
           </span>
         </button>
-        {auf && <GeraetDetail g={g} tag={date} farbe={state.settings.vizColorVerbrauchGesamt} />}
+        {auf && <GeraetDetail geraet={geraet} tag={date} farbe={state.settings.vizColorVerbrauchGesamt} />}
       </Fragment>
     );
   };
@@ -459,12 +473,12 @@ export function VerbraucherPage({ state }: { state: FullState }) {
           <Kennzahlen>
             <Kennzahl
               label={istHeute ? "Heute bisher" : "Tagesverbrauch"}
-              wert={istHeute || series ? nf(gesamt, 2) : "…"}
+              wert={istHeute || series ? zahlText(gesamt, 2) : "…"}
               einheit="kWh"
               neben="Summe der erfassten Geräte"
             />
             {istHeute ? (
-              <Kennzahl label="Jetzt" wert={nf(jetzt, 0)} einheit="W" />
+              <Kennzahl label="Jetzt" wert={zahlText(jetzt, 0)} einheit="W" />
             ) : (
               <Kennzahl
                 label="Räume"
@@ -474,7 +488,7 @@ export function VerbraucherPage({ state }: { state: FullState }) {
             )}
             <Kennzahl
               label="Größter Verbraucher"
-              wert={groesster && groesster.kwh > 0 ? nf(groesster.kwh, 2) : "–"}
+              wert={groesster && groesster.kwh > 0 ? zahlText(groesster.kwh, 2) : "–"}
               einheit="kWh"
               neben={groesster && groesster.kwh > 0 ? groesster.label : undefined}
             />
@@ -516,23 +530,25 @@ export function VerbraucherPage({ state }: { state: FullState }) {
             </div>
             {ordnung === "verbrauch"
               ? [...liste].sort((a, b) => b.kwh - a.kwh).map(zeile)
-              : raeume.map(([raum, l]) => {
-                  const k = `raum:${raum}`;
-                  const auf = offen === k;
+              : raeume.map(([raum, geraete]) => {
+                  const schluessel = `raum:${raum}`;
+                  const auf = offen === schluessel;
                   return (
                     <Fragment key={raum}>
                       <button
                         type="button"
                         className="ui-zeile ui-zeile-gruppe"
                         aria-expanded={auf}
-                        onClick={() => setOffen(auf ? null : k)}
+                        onClick={() => setOffen(auf ? null : schluessel)}
                       >
                         <span className="ui-zeile-name">{raum}</span>
-                        {istHeute && <span className="ui-zeile-w">{sum(l, plus) >= 1 ? watt(sum(l, plus)) : "–"}</span>}
+                        {istHeute && (
+                          <span className="ui-zeile-w">{sum(geraete, plus) >= 1 ? watt(sum(geraete, plus)) : "–"}</span>
+                        )}
                         <span className="ui-zeile-kwh">
-                          {sum(l, (g) => g.kwh) > 0
-                            ? nf(
-                                sum(l, (g) => g.kwh),
+                          {sum(geraete, (g) => g.kwh) > 0
+                            ? zahlText(
+                                sum(geraete, (g) => g.kwh),
                                 2,
                               )
                             : "–"}
@@ -552,14 +568,14 @@ export function VerbraucherPage({ state }: { state: FullState }) {
                           )}
                         </div>
                       )}
-                      {l.map(zeile)}
+                      {geraete.map(zeile)}
                     </Fragment>
                   );
                 })}
             <div className="ui-zeile ui-zeile-summe">
               <span className="ui-zeile-name">Zusammen</span>
               {istHeute && <span className="ui-zeile-w">{watt(jetzt)}</span>}
-              <span className="ui-zeile-kwh">{nf(gesamt, 2)}</span>
+              <span className="ui-zeile-kwh">{zahlText(gesamt, 2)}</span>
             </div>
             {(versteckt > 0 || alle) && (
               <button type="button" className="ui-btn" style={{ marginTop: 10 }} onClick={() => setAlle(!alle)}>

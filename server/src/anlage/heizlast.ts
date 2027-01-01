@@ -85,45 +85,45 @@ const raeumeIn = (a: Anlage): Teil[] =>
   a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true);
 
 // Wirksamer Luftwechsel: Mit Lüftungsanlage zählt nur, was nach der Rückgewinnung fehlt, dazu die Fugen.
-export function luftwechsel(a: Anlage, n50: number): number {
+export function luftwechsel(anlage: Anlage, n50: number): number {
   const fugen = 0.07 * n50;
-  const l = aktiv(a).find((t) => t.art === "lueftung" && t.status === "betrieb" && t.werte.bauart !== "abluft");
-  if (!l) return Math.max(0.5, fugen);
-  const eta = typeof l.werte.rueckgewinnung === "number" ? Math.min(100, l.werte.rueckgewinnung) / 100 : 0.8;
+  const teil = aktiv(anlage).find((t) => t.art === "lueftung" && t.status === "betrieb" && t.werte.bauart !== "abluft");
+  if (!teil) return Math.max(0.5, fugen);
+  const eta = typeof teil.werte.rueckgewinnung === "number" ? Math.min(100, teil.werte.rueckgewinnung) / 100 : 0.8;
   const volumen = Math.max(
-    raeumeIn(a).reduce((n, t) => n + (zahl(t.werte.flaeche) ?? 0) * (zahl(t.werte.hoehe) ?? HOEHE), 0),
-    (zahl(a.gebaeude.flaeche) ?? 0) * HOEHE,
+    raeumeIn(anlage).reduce((n, t) => n + (zahl(t.werte.flaeche) ?? 0) * (zahl(t.werte.hoehe) ?? HOEHE), 0),
+    (zahl(anlage.gebaeude.flaeche) ?? 0) * HOEHE,
   );
   // solange Räume fehlen, gilt die Hausfläche
-  const menge = zahl(l.werte.volumenstrom);
+  const menge = zahl(teil.werte.volumenstrom);
   return (menge && volumen ? menge / volumen : 0.4) * (1 - eta) + fugen;
 }
 
 // Heizlast des Hauses und der Räume (W) bei der Außentemperatur `aussen`. wk ist der Verlust in W je Kelvin.
-export function heizlast(a: Anlage, aussen: number): Heizlast {
-  const v = vorlage(a.gebaeude);
+export function heizlast(anlage: Anlage, aussen: number): Heizlast {
+  const baujahrWerte = vorlage(anlage.gebaeude);
   const n50 =
-    typeof a.gebaeude.n50 === "number"
-      ? { wert: a.gebaeude.n50, angenommen: false }
-      : { wert: v?.n50 ?? 3, angenommen: true };
-  const n = luftwechsel(a, n50.wert);
-  const du = v?.bruecken ?? 0.1;
-  const auf = new Map((a.aufbauten ?? []).map((x) => [x.id, x]));
-  const modell = wandModell(a);
-  const raeume = raeumeIn(a).map((t): RaumLast => {
-    const m2 = typeof t.werte.flaeche === "number" ? t.werte.flaeche : null;
-    const h = typeof t.werte.hoehe === "number" ? t.werte.hoehe : HOEHE;
-    const soll = sollVon(t, a.gebaeude);
+    typeof anlage.gebaeude.n50 === "number"
+      ? { wert: anlage.gebaeude.n50, angenommen: false }
+      : { wert: baujahrWerte?.n50 ?? 3, angenommen: true };
+  const wechsel = luftwechsel(anlage, n50.wert);
+  const waermebruecken = baujahrWerte?.bruecken ?? 0.1;
+  const auf = new Map((anlage.aufbauten ?? []).map((x) => [x.id, x]));
+  const modell = wandModell(anlage);
+  const raeume = raeumeIn(anlage).map((teil): RaumLast => {
+    const quadratmeter = typeof teil.werte.flaeche === "number" ? teil.werte.flaeche : null;
+    const hoehe = typeof teil.werte.hoehe === "number" ? teil.werte.hoehe : HOEHE;
+    const soll = sollVon(teil, anlage.gebaeude);
     const fehlt = new Set<string>();
     const annahmen = new Set<string>();
     const anteile: RaumLast["anteile"] = {};
     const plus = (k: Anteil, x: number) => {
       anteile[k] = (anteile[k] ?? 0) + x;
     };
-    if (m2 == null) fehlt.add("Fläche");
-    if (!t.flaechen) fehlt.add("Außenflächen");
-    if (typeof t.werte.hoehe !== "number") annahmen.add(`Raumhöhe ${String(HOEHE).replace(".", ",")} m`);
-    const u = (id: string | undefined, art: keyof typeof AUFBAUTEN): number | null => {
+    if (quadratmeter == null) fehlt.add("Fläche");
+    if (!teil.flaechen) fehlt.add("Außenflächen");
+    if (typeof teil.werte.hoehe !== "number") annahmen.add(`Raumhöhe ${String(HOEHE).replace(".", ",")} m`);
+    const uWert = (id: string | undefined, art: keyof typeof AUFBAUTEN): number | null => {
       const x = id ? auf.get(id) : undefined;
       if (x?.u == null) {
         fehlt.add(`Aufbau: ${AUFBAUTEN[art]}`);
@@ -133,44 +133,46 @@ export function heizlast(a: Anlage, aussen: number): Heizlast {
       return x.u;
     };
 
-    for (const f of t.flaechen ?? []) {
-      const mb = wandM2(modell, t, f, h);
-      const b = mb ?? bruttoM2(f, h);
+    for (const flaeche of teil.flaechen ?? []) {
+      const ausModell = wandM2(modell, teil, flaeche, hoehe);
+      const brutto = ausModell ?? bruttoM2(flaeche, hoehe);
       const netto =
-        mb != null ? Math.max(0, mb - (f.oeffnungen ?? []).reduce((q, o) => q + oeffnungM2(o), 0)) : nettoM2(f, h);
-      if (b == null || netto == null) {
-        fehlt.add(`Größe: ${FLAECHEN[f.art].l}`);
+        ausModell != null
+          ? Math.max(0, ausModell - (flaeche.oeffnungen ?? []).reduce((q, o) => q + oeffnungM2(o), 0))
+          : nettoM2(flaeche, hoehe);
+      if (brutto == null || netto == null) {
+        fehlt.add(`Größe: ${FLAECHEN[flaeche.art].l}`);
         continue;
       }
-      if (f.geschaetzt) annahmen.add("Wandlängen geschätzt");
-      const x = faktor(f);
-      const uf = u(f.aufbau, f.art);
-      if (uf != null) plus(WOHIN[f.art], x * uf * netto);
-      for (const o of f.oeffnungen ?? []) {
+      if (flaeche.geschaetzt) annahmen.add("Wandlängen geschätzt");
+      const x = faktor(flaeche);
+      const uFlaeche = uWert(flaeche.aufbau, flaeche.art);
+      if (uFlaeche != null) plus(WOHIN[flaeche.art], x * uFlaeche * netto);
+      for (const o of flaeche.oeffnungen ?? []) {
         const q = oeffnungM2(o);
         if (!q) {
           fehlt.add(`Größe: ${AUFBAUTEN[o.art]}`);
           continue;
         }
-        const uo = u(o.aufbau, o.art);
+        const uo = uWert(o.aufbau, o.art);
         if (uo != null) plus("fenster", x * uo * q);
       }
 
-      plus("bruecken", du * b);
+      plus("bruecken", waermebruecken * brutto);
     }
 
-    if (m2 != null) plus("luft", LUFT * n * m2 * h);
+    if (quadratmeter != null) plus("luft", LUFT * wechsel * quadratmeter * hoehe);
     const voll = !fehlt.size;
-    const wk = voll ? Object.values(anteile).reduce((s, x) => s + x, 0) : null;
-    const watt = wk == null ? null : wk * Math.max(0, soll - aussen);
+    const wattJeKelvin = voll ? Object.values(anteile).reduce((s, x) => s + x, 0) : null;
+    const watt = wattJeKelvin == null ? null : wattJeKelvin * Math.max(0, soll - aussen);
     return {
-      id: t.id,
-      name: t.name,
-      m2,
+      id: teil.id,
+      name: teil.name,
+      m2: quadratmeter,
       soll,
-      wk,
+      wk: wattJeKelvin,
       watt,
-      wJeM2: watt != null && m2 ? watt / m2 : null,
+      wJeM2: watt != null && quadratmeter ? watt / quadratmeter : null,
       anteile,
       fehlt: [...fehlt],
       annahmen: [...annahmen],
@@ -181,27 +183,29 @@ export function heizlast(a: Anlage, aussen: number): Heizlast {
 
   // Wärme von Raum zu Raum hängt nicht von der Außentemperatur ab. Was der eine verliert, bekommt der andere, fürs Haus
   // ist die Summe null.
-  const je = new Map(raeume.map((r) => [r.id, r]));
-  const teil = new Map(raeumeIn(a).map((t) => [t.id, t]));
-  const uWand = a.gebaeude.bauweise === "holz" ? U_INNEN.holz : U_INNEN.massiv;
+  const jeRaum = new Map(raeume.map((r) => [r.id, r]));
+  const teil = new Map(raeumeIn(anlage).map((t) => [t.id, t]));
+  const uWand = anlage.gebaeude.bauweise === "holz" ? U_INNEN.holz : U_INNEN.massiv;
   const hoehe = (id: string) => zahl(teil.get(id)!.werte.hoehe) ?? HOEHE;
-  for (const n of a.plan ? nachbarn(a.plan, new Set(je.keys())) : []) {
-    const x = je.get(n.a)!;
-    const y = je.get(n.b)!;
+  for (const nachbar of anlage.plan ? nachbarn(anlage.plan, new Set(jeRaum.keys())) : []) {
+    const raumA = jeRaum.get(nachbar.a)!;
+    const raumB = jeRaum.get(nachbar.b)!;
     const watt =
-      (n.art === "wand" ? uWand * n.mass * Math.min(hoehe(n.a), hoehe(n.b)) : U_INNEN.decke * n.mass) *
-      (x.soll - y.soll);
+      (nachbar.art === "wand"
+        ? uWand * nachbar.mass * Math.min(hoehe(nachbar.a), hoehe(nachbar.b))
+        : U_INNEN.decke * nachbar.mass) *
+      (raumA.soll - raumB.soll);
     if (!watt) continue;
-    for (const [r, o, w] of [
-      [x, y, watt],
-      [y, x, -watt],
+    for (const [raum, gegenueber, weg] of [
+      [raumA, raumB, watt],
+      [raumB, raumA, -watt],
     ] as const) {
-      r.innen += w;
-      const da = r.austausch.find((q) => q.name === o.name);
+      raum.innen += weg;
+      const da = raum.austausch.find((q) => q.name === gegenueber.name);
       if (da) {
-        da.watt += w;
+        da.watt += weg;
       } else {
-        r.austausch.push({ name: o.name, watt: w });
+        raum.austausch.push({ name: gegenueber.name, watt: weg });
       }
     }
   }
@@ -214,14 +218,14 @@ export function heizlast(a: Anlage, aussen: number): Heizlast {
   }
 
   const vollIds = new Set(raeume.filter((r) => r.wk != null).map((r) => r.id));
-  const huelle = raeumeIn(a)
+  const huelle = raeumeIn(anlage)
     .filter((t) => vollIds.has(t.id))
     .reduce((s, t) => {
       const h = zahl(t.werte.hoehe) ?? HOEHE;
       return s + (t.flaechen ?? []).reduce((q, f) => q + (wandM2(modell, t, f, h) ?? bruttoM2(f, h) ?? 0), 0);
     }, 0);
 
-  const imPlan = new Set((a.plan?.stockwerke ?? []).flatMap((s) => s.raeume.map((r) => r.raum)));
+  const imPlan = new Set((anlage.plan?.stockwerke ?? []).flatMap((s) => s.raeume.map((r) => r.raum)));
   const fertig = raeume.filter((r) => r.wk != null);
   const sum = (f: (r: RaumLast) => number) => fertig.reduce((s, r) => s + f(r), 0);
   const anteile: Heizlast["anteile"] = {};
@@ -237,9 +241,9 @@ export function heizlast(a: Anlage, aussen: number): Heizlast {
     anteile,
     vollstaendig: raeume.length > 0 && fertig.length === raeume.length,
     offen: raeume.length - fertig.length,
-    luftwechsel: n,
+    luftwechsel: wechsel,
     n50,
-    bruecken: du,
+    bruecken: waermebruecken,
     grundriss: raeume.filter((r) => imPlan.has(r.id)).length,
     huelle,
     ht: huelle > 0 ? (sum((r) => r.wk!) - (anteile.luft ?? 0)) / huelle : null,

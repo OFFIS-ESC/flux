@@ -38,14 +38,14 @@ export const wpOder = (quellen: SourceConfig[], id: unknown): SourceConfig | und
 
 // Wärmepumpen zur Auswahl in der Oberfläche.
 export const wpListe = (quellen: SourceConfig[]) => {
-  const st = steuerWp(quellen)?.id;
+  const gesteuerte = steuerWp(quellen)?.id;
   return wps(quellen).map((s) => ({
     id: s.id,
     label: s.label || s.id,
     haupt: s.id === db.wpSourceId(),
     heishamon: istHeishamon(s),
     bild: mitBild(s),
-    steuerbar: s.id === st,
+    steuerbar: s.id === gesteuerte,
     aktiv: s.enabled !== false,
   }));
 };

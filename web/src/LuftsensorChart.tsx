@@ -13,17 +13,17 @@ type Punkt = { ts: string } & Record<string, number | string>;
 
 export function LuftsensorChart() {
   const { von, bis, wahl } = useSpanne();
-  const [d, setD] = useState<{ da: boolean; label: string; punkte: Punkt[] } | null>(null);
+  const [daten, setDaten] = useState<{ da: boolean; label: string; punkte: Punkt[] } | null>(null);
   useEffect(() => {
     let ab = false;
-    setD(null);
+    setDaten(null);
     fetch(`api/air/verlauf?von=${encodeURIComponent(isoZeit(von))}&bis=${encodeURIComponent(isoZeit(bis))}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab) setD({ da: !!j.ok, label: j.label ?? "", punkte: j.punkte ?? [] });
+        if (!ab) setDaten({ da: !!j.ok, label: j.label ?? "", punkte: j.punkte ?? [] });
       })
       .catch(() => {
-        if (!ab) setD({ da: true, label: "", punkte: [] });
+        if (!ab) setDaten({ da: true, label: "", punkte: [] });
       });
 
     return () => {
@@ -36,7 +36,7 @@ export function LuftsensorChart() {
     id,
     label,
     farbe,
-    punkte: (d?.punkte ?? []).flatMap((p) =>
+    punkte: (daten?.punkte ?? []).flatMap((p) =>
       typeof p[id] === "number" ? [[new Date(p.ts).getTime(), p[id]] as [number, number]] : [],
     ),
   });
@@ -44,7 +44,7 @@ export function LuftsensorChart() {
   return (
     <Karte
       titel="Luftsensor"
-      zusatz={d?.label && d.label !== "Luftsensor" ? d.label : undefined}
+      zusatz={daten?.label && daten.label !== "Luftsensor" ? daten.label : undefined}
       rechts={
         <>
           {wahl}
@@ -58,11 +58,11 @@ export function LuftsensorChart() {
         </p>
       }
     >
-      {!d ? (
+      {!daten ? (
         <div className="ui-leer">Messwerte werden geladen …</div>
-      ) : !d.da ? (
+      ) : !daten.da ? (
         <div className="ui-leer">Es ist kein Luftsensor eingerichtet, oder es werden keine Werte aufgezeichnet.</div>
-      ) : d.punkte.length === 0 ? (
+      ) : daten.punkte.length === 0 ? (
         <div className="ui-leer">In diesem Zeitraum sind keine Werte aufgezeichnet.</div>
       ) : (
         <MessDiagramme

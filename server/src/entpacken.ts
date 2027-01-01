@@ -21,30 +21,30 @@ export async function entpacke(
   ziel: string,
   fortschritt: (anteil: number) => void = () => {},
 ): Promise<void> {
-  const h = await fs.promises.open(zip, "r");
+  const archiv = await fs.promises.open(zip, "r");
   try {
-    const { size } = await h.stat();
+    const { size } = await archiv.stat();
     const lies = async (pos: number, n: number) => {
       const b = Buffer.alloc(n);
-      const { bytesRead } = await h.read(b, 0, n, pos);
+      const { bytesRead } = await archiv.read(b, 0, n, pos);
       if (pos < 0 || bytesRead !== n) throw kaputt("Ende erreicht");
       return b;
     };
 
     // Verzeichnis am Dateiende suchen
     if (size < 22) throw kaputt("zu klein");
-    const n = Math.min(size, 65_557);
-    const schluss = await lies(size - n, n);
-    let e = n - 22;
-    while (e >= 0 && schluss.readUInt32LE(e) !== 0x06054b50) e--;
-    if (e < 0) throw kaputt("keine ZIP-Datei");
-    const anzahl = schluss.readUInt16LE(e + 10);
-    const laenge = schluss.readUInt32LE(e + 12);
-    const start = schluss.readUInt32LE(e + 16);
+    const suchlaenge = Math.min(size, 65_557);
+    const schluss = await lies(size - suchlaenge, suchlaenge);
+    let ende = suchlaenge - 22;
+    while (ende >= 0 && schluss.readUInt32LE(ende) !== 0x06054b50) ende--;
+    if (ende < 0) throw kaputt("keine ZIP-Datei");
+    const anzahl = schluss.readUInt16LE(ende + 10);
+    const laenge = schluss.readUInt32LE(ende + 12);
+    const start = schluss.readUInt32LE(ende + 16);
     if (anzahl === 0xffff || start === 0xffffffff || anzahl > MAX_DATEIEN || start + laenge > size) {
       throw kaputt("Verzeichnis");
     }
-    const v = await lies(start, laenge);
+    const puffer = await lies(start, laenge);
     const wurzel = path.resolve(ziel);
     const dateien: Array<{
       nach: string;
@@ -57,23 +57,23 @@ export async function entpacke(
     }> = [];
 
     let summe = 0;
-    for (let i = 0, p = 0; i < anzahl; i++) {
-      if (p + 46 > v.length || v.readUInt32LE(p) !== 0x02014b50) throw kaputt("Verzeichnis");
-      const nl = v.readUInt16LE(p + 28);
-      const xl = v.readUInt16LE(p + 30);
-      const kl = v.readUInt16LE(p + 32);
-      const name = v.toString("utf8", p + 46, p + 46 + nl);
-      const rechte = v.readUInt32LE(p + 38) >>> 16;
-      const art = v.readUInt16LE(p + 10);
-      const d = {
-        crc: v.readUInt32LE(p + 16),
-        gepackt: v.readUInt32LE(p + 20),
-        gross: v.readUInt32LE(p + 24),
-        pos: v.readUInt32LE(p + 42),
+    for (let i = 0, stelle = 0; i < anzahl; i++) {
+      if (stelle + 46 > puffer.length || puffer.readUInt32LE(stelle) !== 0x02014b50) throw kaputt("Verzeichnis");
+      const namenslaenge = puffer.readUInt16LE(stelle + 28);
+      const zusatzlaenge = puffer.readUInt16LE(stelle + 30);
+      const kommentarlaenge = puffer.readUInt16LE(stelle + 32);
+      const name = puffer.toString("utf8", stelle + 46, stelle + 46 + namenslaenge);
+      const rechte = puffer.readUInt32LE(stelle + 38) >>> 16;
+      const art = puffer.readUInt16LE(stelle + 10);
+      const eintrag = {
+        crc: puffer.readUInt32LE(stelle + 16),
+        gepackt: puffer.readUInt32LE(stelle + 20),
+        gross: puffer.readUInt32LE(stelle + 24),
+        pos: puffer.readUInt32LE(stelle + 42),
       };
 
-      const verschluesselt = v.readUInt16LE(p + 8) & 1;
-      p += 46 + nl + xl + kl;
+      const verschluesselt = puffer.readUInt16LE(stelle + 8) & 1;
+      stelle += 46 + namenslaenge + zusatzlaenge + kommentarlaenge;
       if (name.endsWith("/") || name.startsWith("__MACOSX/")) continue;
       // Kein Eintrag darf aus dem Zielordner hinausführen, auch nicht über Verweise.
       const nach = path.resolve(wurzel, name);
@@ -88,45 +88,45 @@ export async function entpacke(
 
       if ((rechte & 0o170000) === 0o120000) throw kaputt("Verweis");
       if ((art !== 0 && art !== 8) || verschluesselt) throw kaputt("Packart");
-      if ((summe += d.gross) > MAX_GROESSE) throw kaputt("zu groß");
-      dateien.push({ nach, art, ...d, modus: rechte & 0o111 ? 0o755 : 0o644 });
+      if ((summe += eintrag.gross) > MAX_GROESSE) throw kaputt("zu groß");
+      dateien.push({ nach, art, ...eintrag, modus: rechte & 0o111 ? 0o755 : 0o644 });
     }
 
     let fertig = 0;
-    for (const d of dateien) {
-      const kopf = await lies(d.pos, 30);
+    for (const datei of dateien) {
+      const kopf = await lies(datei.pos, 30);
       if (kopf.readUInt32LE(0) !== 0x04034b50) throw kaputt("Eintrag");
-      const ab = d.pos + 30 + kopf.readUInt16LE(26) + kopf.readUInt16LE(28);
-      fs.mkdirSync(path.dirname(d.nach), { recursive: true });
-      if (d.gross === 0) {
-        fs.writeFileSync(d.nach, "", { mode: d.modus, flag: "wx" });
+      const ab = datei.pos + 30 + kopf.readUInt16LE(26) + kopf.readUInt16LE(28);
+      fs.mkdirSync(path.dirname(datei.nach), { recursive: true });
+      if (datei.gross === 0) {
+        fs.writeFileSync(datei.nach, "", { mode: datei.modus, flag: "wx" });
         continue;
       }
-      if (ab + d.gepackt > size) throw kaputt("Eintrag");
+      if (ab + datei.gepackt > size) throw kaputt("Eintrag");
       let crc = 0,
-        da = 0;
+        gelesen = 0;
       const pruefe = new Transform({
         transform(b, _k, weiter) {
-          da += b.length;
-          if (da > d.gross) return weiter(kaputt("Größe"));
+          gelesen += b.length;
+          if (gelesen > datei.gross) return weiter(kaputt("Größe"));
           crc = crc32(b, crc);
           weiter(null, b);
         },
       });
 
-      const quelle = fs.createReadStream(zip, { start: ab, end: ab + d.gepackt - 1 });
-      const aus = fs.createWriteStream(d.nach, { mode: d.modus, flags: "wx" });
-      if (d.art === 8) {
+      const quelle = fs.createReadStream(zip, { start: ab, end: ab + datei.gepackt - 1 });
+      const aus = fs.createWriteStream(datei.nach, { mode: datei.modus, flags: "wx" });
+      if (datei.art === 8) {
         await pipeline(quelle, createInflateRaw(), pruefe, aus);
       } else {
         await pipeline(quelle, pruefe, aus);
       }
 
-      if (da !== d.gross || crc !== d.crc) throw kaputt("Prüfsumme");
-      fertig += d.gross;
+      if (gelesen !== datei.gross || crc !== datei.crc) throw kaputt("Prüfsumme");
+      fertig += datei.gross;
       fortschritt(summe ? fertig / summe : 1);
     }
   } finally {
-    await h.close();
+    await archiv.close();
   }
 }

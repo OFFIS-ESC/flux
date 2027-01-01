@@ -41,7 +41,7 @@ export async function berechneUndUebernehmeFahrplan(
 }> {
   const leer = { ok: false, fenster: [], kostenEur: 0, co2Kg: 0, mittelCop: null as number | null, laufzeitH: 0 };
   const basis = await sammleSteuerDaten();
-  const sp = getSteuerParams();
+  const parameter = getSteuerParams();
   const copReg = schaetzeCopRegression();
   // Fenster je nach Option bestimmen.
   let fenster: Array<{ startH: number; endH: number }> = [];
@@ -54,55 +54,55 @@ export async function berechneUndUebernehmeFahrplan(
     // Multikriteriell (Default-Gewichte 1/1/1, monetär, 1 Block).
     const autarkieModell = lerneAutarkieModell();
     const einspeiseEur = einspeiseWertEur(db.loadSettings());
-    const slots = Array.from({ length: 96 }, (_, qi) => {
-      const h = Math.floor(qi / 4);
+    const slots = Array.from({ length: 96 }, (_, viertel) => {
+      const stunde = Math.floor(viertel / 4);
       return {
-        h: qi,
+        h: viertel,
         bezugsEurProKwh:
-          basis.spotByTagQ[datumIso][qi] != null ? (basis.spotByTagQ[datumIso][qi] as number) / 100 : null,
-        co2GPerKwh: basis.co2ByTagH[datumIso][h],
-        cop: copReg ? copVonTemp(copReg, basis.tempByTagH[datumIso][h]) : null,
-        autarkie: autarkieFuerStunde(autarkieModell, basis.solarByTagH[datumIso]?.[h] ?? null),
+          basis.spotByTagQ[datumIso][viertel] != null ? (basis.spotByTagQ[datumIso][viertel] as number) / 100 : null,
+        co2GPerKwh: basis.co2ByTagH[datumIso][stunde],
+        cop: copReg ? copVonTemp(copReg, basis.tempByTagH[datumIso][stunde]) : null,
+        autarkie: autarkieFuerStunde(autarkieModell, basis.solarByTagH[datumIso]?.[stunde] ?? null),
         einspeiseEurProKwh: einspeiseEur,
       };
     });
 
     // Gespeicherte Gewichte der multikriteriellen Optimierung verwenden (Default 1/1/1).
-    let og: any = null;
+    let obergrenze: any = null;
     try {
-      og = JSON.parse(db.getSettingRaw("wpOptGewichte") || "null");
+      obergrenze = JSON.parse(db.getSettingRaw("wpOptGewichte") || "null");
     } catch {
-      og = null;
+      obergrenze = null;
     }
 
-    const r = await optimiereFahrplan(slots, laufzeitH, {
-      gewichte: { kosten: og?.wKosten ?? 1, co2: og?.wCo2 ?? 1, effizienz: og?.wEff ?? 1 },
-      normierung: og?.norm === "minmax" ? "minmax" : "euro",
+    const ergebnis = await optimiereFahrplan(slots, laufzeitH, {
+      gewichte: { kosten: obergrenze?.wKosten ?? 1, co2: obergrenze?.wCo2 ?? 1, effizienz: obergrenze?.wEff ?? 1 },
+      normierung: obergrenze?.norm === "minmax" ? "minmax" : "euro",
       co2PreisEurProKg: 0.2,
-      leistungKw: sp.leistungKw,
-      maxBloecke: og?.maxBloecke ?? 1,
-      taktstrafe: og?.taktstrafe ?? 0.05,
+      leistungKw: parameter.leistungKw,
+      maxBloecke: obergrenze?.maxBloecke ?? 1,
+      taktstrafe: obergrenze?.taktstrafe ?? 0.05,
       minBlockH: 2,
       slotDauerH: 0.25,
     });
 
-    if (!r.ok) return { ...leer, error: r.error };
-    fenster = r.bloecke;
-    kostenEur = r.kostenEur;
-    co2Kg = r.co2Kg;
-    mittelCop = r.mittelCop;
+    if (!ergebnis.ok) return { ...leer, error: ergebnis.error };
+    fenster = ergebnis.bloecke;
+    kostenEur = ergebnis.kostenEur;
+    co2Kg = ergebnis.co2Kg;
+    mittelCop = ergebnis.mittelCop;
   } else {
     // Einzelkriterium: bestes zusammenhängendes Stundenfenster (wie Steuerempfehlung).
     const temps = basis.tempByTagH[datumIso];
-    const kennwert = (h: number): number | null => {
-      if (modus === "temp") return temps[h];
-      if (modus === "pv") return basis.pvByTagH[datumIso][h] ?? 0;
+    const kennwert = (stunde: number): number | null => {
+      if (modus === "temp") return temps[stunde];
+      if (modus === "pv") return basis.pvByTagH[datumIso][stunde] ?? 0;
       if (modus === "spot") {
-        const v = basis.spotByTagH[datumIso][h];
+        const v = basis.spotByTagH[datumIso][stunde];
         return v != null ? -v : null;
       }
       if (modus === "co2") {
-        const v = basis.co2ByTagH[datumIso][h];
+        const v = basis.co2ByTagH[datumIso][stunde];
         return v != null ? -v : null;
       }
       return null;
@@ -136,9 +136,9 @@ export async function berechneUndUebernehmeFahrplan(
     // Kennzahlen des Fensters.
     for (let h = Math.floor(startH); h < endH; h++) {
       const pr = basis.spotByTagH[datumIso][h];
-      if (pr != null) kostenEur += (pr / 100) * sp.leistungKw;
+      if (pr != null) kostenEur += (pr / 100) * parameter.leistungKw;
       const c = basis.co2ByTagH[datumIso][h];
-      if (c != null) co2Kg += (c / 1000) * sp.leistungKw;
+      if (c != null) co2Kg += (c / 1000) * parameter.leistungKw;
     }
 
     mittelCop = copReg ? copVonTemp(copReg, temps[Math.floor(startH)]) : null;
@@ -147,8 +147,8 @@ export async function berechneUndUebernehmeFahrplan(
   if (fenster.length === 0) return { ...leer, error: "kein Fenster" };
 
   // Übernahme in den Wochen-Fahrplan: Schaltpunkte je Block (ein Heiztakt, WW am Ende).
-  const wd = (new Date(`${datumIso}T12:00:00`).getDay() + 6) % 7;
-  const ueberlappH = sp.ueberlappMin / 60;
+  const wochentag = (new Date(`${datumIso}T12:00:00`).getDay() + 6) % 7;
+  const ueberlappH = parameter.ueberlappMin / 60;
   const fmtH = (h: number) => {
     const hh = Math.floor(h);
     const mm = Math.round((h - hh) * 60);
@@ -162,24 +162,24 @@ export async function berechneUndUebernehmeFahrplan(
   const alt: any[] = [];
   for (const e of cur) {
     const tage: number[] = Array.isArray(e.tage) ? e.tage : [];
-    if (!tage.includes(wd)) {
+    if (!tage.includes(wochentag)) {
       alt.push(e);
       continue;
     }
     if (tage.length === 1) continue;
-    alt.push({ ...e, tage: tage.filter((x) => x !== wd) });
+    alt.push({ ...e, tage: tage.filter((x) => x !== wochentag) });
   }
 
   const neu = [...alt];
   // Warmwasser nur am Ende des LETZTEN Blocks.
   const letzter = fenster[fenster.length - 1];
-  const wwStartH = Math.max(letzter.startH, letzter.endH - sp.wwOffsetKwh / sp.leistungKw);
+  const wwStartH = Math.max(letzter.startH, letzter.endH - parameter.wwOffsetKwh / parameter.leistungKw);
   const heizAus = Math.min(letzter.endH, wwStartH + ueberlappH);
-  fenster.forEach((b, i) => {
+  fenster.forEach((block, i) => {
     const istLetzter = i === fenster.length - 1;
     neu.push({
-      tage: [wd],
-      zeit: fmtH(b.startH),
+      tage: [wochentag],
+      zeit: fmtH(block.startH),
       aktionen: [
         { set: "SetHeatpump", value: 1 },
         { set: "SetOperationMode", value: 0 },
@@ -188,18 +188,28 @@ export async function berechneUndUebernehmeFahrplan(
     });
 
     if (istLetzter) {
-      neu.push({ tage: [wd], zeit: fmtH(wwStartH), aktionen: [{ set: "SetOperationMode", value: 4 }], aktiv: true });
-      neu.push({ tage: [wd], zeit: fmtH(heizAus), aktionen: [{ set: "SetOperationMode", value: 3 }], aktiv: true });
       neu.push({
-        tage: [wd],
-        zeit: fmtH(b.endH >= 24 ? 23.98 : b.endH),
+        tage: [wochentag],
+        zeit: fmtH(wwStartH),
+        aktionen: [{ set: "SetOperationMode", value: 4 }],
+        aktiv: true,
+      });
+      neu.push({
+        tage: [wochentag],
+        zeit: fmtH(heizAus),
+        aktionen: [{ set: "SetOperationMode", value: 3 }],
+        aktiv: true,
+      });
+      neu.push({
+        tage: [wochentag],
+        zeit: fmtH(block.endH >= 24 ? 23.98 : block.endH),
         aktionen: [{ set: "SetHeatpump", value: 0 }],
         aktiv: true,
       });
     } else {
       neu.push({
-        tage: [wd],
-        zeit: fmtH(b.endH >= 24 ? 23.98 : b.endH),
+        tage: [wochentag],
+        zeit: fmtH(block.endH >= 24 ? 23.98 : block.endH),
         aktionen: [{ set: "SetHeatpump", value: 0 }],
         aktiv: true,
       });
@@ -276,25 +286,25 @@ function kennzahlenFenster(
   let copSum = 0;
   let copN = 0;
   let slots = 0;
-  const q0 = Math.round(fenster.startH * 4);
-  const q1 = Math.round(fenster.endH * 4);
-  for (let qi = q0; qi < q1; qi++) {
-    const h = Math.floor(qi / 4);
-    const bezugQ = basis.spotByTagQ?.[datumIso]?.[qi];
-    const bezugH = basis.spotByTagH?.[datumIso]?.[h];
+  const anfang = Math.round(fenster.startH * 4);
+  const ende = Math.round(fenster.endH * 4);
+  for (let viertel = anfang; viertel < ende; viertel++) {
+    const stunde = Math.floor(viertel / 4);
+    const bezugQ = basis.spotByTagQ?.[datumIso]?.[viertel];
+    const bezugH = basis.spotByTagH?.[datumIso]?.[stunde];
     const bezug = bezugQ != null ? bezugQ / 100 : bezugH != null ? bezugH / 100 : null;
-    const a = Math.max(
+    const autarkie = Math.max(
       0,
-      Math.min(1, autarkieFuerStunde(autarkieModell, basis.solarByTagH?.[datumIso]?.[h] ?? null) ?? 0),
+      Math.min(1, autarkieFuerStunde(autarkieModell, basis.solarByTagH?.[datumIso]?.[stunde] ?? null) ?? 0),
     );
-    const temp = basis.tempByTagH?.[datumIso]?.[h];
+    const temp = basis.tempByTagH?.[datumIso]?.[stunde];
     const cop = copReg && temp != null ? copVonTemp(copReg, temp) : null;
-    const c = basis.co2ByTagH?.[datumIso]?.[h];
+    const co2 = basis.co2ByTagH?.[datumIso]?.[stunde];
     if (bezug != null) {
-      kostenEur += ((1 - a) * bezug + a * einspeiseEur) * kwh;
+      kostenEur += ((1 - autarkie) * bezug + autarkie * einspeiseEur) * kwh;
       kostenBezugEur += bezug * kwh;
     }
-    if (c != null) co2Kg += (c / 1000) * kwh;
+    if (co2 != null) co2Kg += (co2 / 1000) * kwh;
     if (cop != null && cop > 0) {
       copSum += cop;
       copN++;
@@ -402,36 +412,36 @@ router.get("/api/wp/steuerempfehlung/params", (_req, res) => {
 // --- Gewichte/Parameter der multikriteriellen Optimierung (persistiert) -------
 router.get("/api/wp/optgewichte", (_req, res) => {
   const raw = db.getSettingRaw("wpOptGewichte");
-  let g: any = null;
+  let gewichte: any = null;
   try {
-    g = raw ? JSON.parse(raw) : null;
+    gewichte = raw ? JSON.parse(raw) : null;
   } catch {
-    g = null;
+    gewichte = null;
   }
 
   res.json({
     ok: true,
-    gewichte: g ?? { wKosten: 1, wCo2: 1, wEff: 1, norm: "euro", maxBloecke: 1, taktstrafe: 0.05 },
+    gewichte: gewichte ?? { wKosten: 1, wCo2: 1, wEff: 1, norm: "euro", maxBloecke: 1, taktstrafe: 0.05 },
   });
 });
 
 router.post("/api/wp/optgewichte", (req, res) => {
-  const b = req.body ?? {};
+  const koerper = req.body ?? {};
   const num = (v: any, d: number) => {
     const n = Number(v);
     return Number.isFinite(n) ? n : d;
   };
-  const g = {
-    wKosten: num(b.wKosten, 1),
-    wCo2: num(b.wCo2, 1),
-    wEff: num(b.wEff, 1),
-    norm: b.norm === "minmax" ? "minmax" : "euro",
-    maxBloecke: Math.max(1, Math.round(num(b.maxBloecke, 1))),
-    taktstrafe: Math.max(0, num(b.taktstrafe, 0.05)),
+  const gewichte = {
+    wKosten: num(koerper.wKosten, 1),
+    wCo2: num(koerper.wCo2, 1),
+    wEff: num(koerper.wEff, 1),
+    norm: koerper.norm === "minmax" ? "minmax" : "euro",
+    maxBloecke: Math.max(1, Math.round(num(koerper.maxBloecke, 1))),
+    taktstrafe: Math.max(0, num(koerper.taktstrafe, 0.05)),
   };
 
-  db.setSettingRaw("wpOptGewichte", JSON.stringify(g));
-  res.json({ ok: true, gewichte: g });
+  db.setSettingRaw("wpOptGewichte", JSON.stringify(gewichte));
+  res.json({ ok: true, gewichte: gewichte });
 });
 
 // --- Automatische Fahrplanübernahme ------------------------------------------
@@ -468,7 +478,7 @@ router.post("/api/wp/autofahrplan", (req, res) => {
 const fahrplanOptHandler = async (req: any, res: any) => {
   try {
     // Parameter: bei POST aus Body (für editierte Modelle) sonst Query.
-    const q = { ...(req.query as Record<string, string>), ...(req.method === "POST" ? req.body : {}) } as Record<
+    const angaben = { ...(req.query as Record<string, string>), ...(req.method === "POST" ? req.body : {}) } as Record<
       string,
       string
     >;
@@ -478,39 +488,40 @@ const fahrplanOptHandler = async (req: any, res: any) => {
     };
 
     const optParams = {
-      gewichte: { kosten: num(q.wKosten, 1), co2: num(q.wCo2, 1), effizienz: num(q.wEff, 1) },
-      normierung: (q.norm === "minmax" ? "minmax" : "euro") as "euro" | "minmax",
-      co2PreisEurProKg: num(q.co2Preis, 0.2), // Default 200 €/t = 0,20 €/kg
+      gewichte: { kosten: num(angaben.wKosten, 1), co2: num(angaben.wCo2, 1), effizienz: num(angaben.wEff, 1) },
+      normierung: (angaben.norm === "minmax" ? "minmax" : "euro") as "euro" | "minmax",
+      co2PreisEurProKg: num(angaben.co2Preis, 0.2), // Default 200 €/t = 0,20 €/kg
       leistungKw: getSteuerParams().leistungKw,
-      maxBloecke: Math.max(1, Math.round(num(q.maxBloecke, 1))),
-      taktstrafe: Math.max(0, num(q.taktstrafe, 0.05)), // Default: moderater Zuschlag je Start
-      minBlockH: Math.max(0, num(q.minBlockH, 2)), // Default: Blöcke mind. 2 h
+      maxBloecke: Math.max(1, Math.round(num(angaben.maxBloecke, 1))),
+      taktstrafe: Math.max(0, num(angaben.taktstrafe, 0.05)), // Default: moderater Zuschlag je Start
+      minBlockH: Math.max(0, num(angaben.minBlockH, 2)), // Default: Blöcke mind. 2 h
       slotDauerH: 0.25, // Viertelstundenraster (96 Slots)
     };
 
-    const basis = await sammleSteuerDaten(q.tarif);
+    const basis = await sammleSteuerDaten(angaben.tarif);
     // COP(T)-Regression aus der Heiz-COP-Historie (Scatter-Daten) der letzten 120 Tage.
     const copReg = schaetzeCopRegression();
     // PV-Approximation: Autarkie-Modell (Bewölkung×Tageszeit, 7 Tage) + Einspeisevergütung.
     const autarkieModell = lerneAutarkieModell();
     const einspeiseEur = einspeiseWertEur(db.loadSettings());
-    const tage = basis.tageStr.map((t) => {
+    const tage = basis.tageStr.map((tag) => {
       // 96 Viertelstunden-Slots. Temperatur/CO₂ liegen stündlich vor (je 4 Slots gleich),
       // der Strombezugspreis je Viertelstunde (bei dyn. Tarif echt viertelstündlich).
-      const slots = Array.from({ length: 96 }, (_, qi) => {
-        const h = Math.floor(qi / 4);
+      const slots = Array.from({ length: 96 }, (_, viertel) => {
+        const stunde = Math.floor(viertel / 4);
         return {
-          h: qi,
-          bezugsEurProKwh: basis.spotByTagQ[t][qi] != null ? (basis.spotByTagQ[t][qi] as number) / 100 : null, // ct→€
-          co2GPerKwh: basis.co2ByTagH[t][h],
-          cop: copReg ? copVonTemp(copReg, basis.tempByTagH[t][h]) : null,
+          h: viertel,
+          bezugsEurProKwh:
+            basis.spotByTagQ[tag][viertel] != null ? (basis.spotByTagQ[tag][viertel] as number) / 100 : null, // ct→€
+          co2GPerKwh: basis.co2ByTagH[tag][stunde],
+          cop: copReg ? copVonTemp(copReg, basis.tempByTagH[tag][stunde]) : null,
           // PV-Approximation: geschätzte Autarkie dieser Stunde + Einspeisevergütung.
-          autarkie: autarkieFuerStunde(autarkieModell, basis.solarByTagH[t]?.[h] ?? null),
+          autarkie: autarkieFuerStunde(autarkieModell, basis.solarByTagH[tag]?.[stunde] ?? null),
           einspeiseEurProKwh: einspeiseEur,
         };
       });
 
-      return { datum: t, slots, laufzeitH: basis.laufzeitByTag[t] };
+      return { datum: tag, slots, laufzeitH: basis.laufzeitByTag[tag] };
     });
 
     // Optional editierte LP-Modelle je Tag (bei POST): haben Vorrang vor dem generierten.

@@ -35,16 +35,16 @@ export interface MarstekReading {
 // Akzeptiert "udp://192.168.1.5:30000", "192.168.1.5:30000" oder "192.168.1.5".
 export function parseMarstekTarget(url: string, defaultPort = 30000): { host: string; port: number } | null {
   if (!url) return null;
-  let s = url.trim();
-  s = s
+  let adresse = url.trim();
+  adresse = adresse
     .replace(/^udp:\/\//i, "")
     .replace(/^http:\/\//i, "")
     .replace(/^https:\/\//i, "");
-  s = s.replace(/\/.*$/, ""); // evtl. Pfad abschneiden
-  const m = s.match(/^([^:]+)(?::(\d+))?$/);
-  if (!m) return null;
-  const host = m[1];
-  const port = m[2] ? Number(m[2]) : defaultPort;
+  adresse = adresse.replace(/\/.*$/, ""); // evtl. Pfad abschneiden
+  const treffer = adresse.match(/^([^:]+)(?::(\d+))?$/);
+  if (!treffer) return null;
+  const host = treffer[1];
+  const port = treffer[2] ? Number(treffer[2]) : defaultPort;
   if (!host || !Number.isFinite(port)) return null;
   return { host, port };
 }
@@ -141,29 +141,47 @@ export async function readMarstek(host: string, port: number, timeoutMs = 3000):
   // Von demselben lokalen Port senden wie der Zielport – die Firmware antwortet
   // sonst nicht (siehe udpRequest). Zwischen den Requests etwas Pause lassen,
   // damit der Socket den Port wieder freigibt, bevor der nächste ihn bindet.
-  const lp = port;
+  const lokalerPort = port;
 
   const dev = await udpRequest(
     host,
     port,
     { id: nextId(), method: "Marstek.GetDevice", params: { ble_mac: "0" } },
     timeoutMs,
-    lp,
+    lokalerPort,
   );
 
   if (dev?.result) out.device = dev.result;
   await sleep(200);
 
-  const es = await udpRequest(host, port, { id: nextId(), method: "ES.GetStatus", params: { id: 0 } }, timeoutMs, lp);
+  const es = await udpRequest(
+    host,
+    port,
+    { id: nextId(), method: "ES.GetStatus", params: { id: 0 } },
+    timeoutMs,
+    lokalerPort,
+  );
   if (es?.result) out.es = es.result;
   await sleep(200);
 
-  const bat = await udpRequest(host, port, { id: nextId(), method: "Bat.GetStatus", params: { id: 0 } }, timeoutMs, lp);
+  const bat = await udpRequest(
+    host,
+    port,
+    { id: nextId(), method: "Bat.GetStatus", params: { id: 0 } },
+    timeoutMs,
+    lokalerPort,
+  );
   if (bat?.result) out.bat = bat.result;
   await sleep(200);
 
-  const em = await udpRequest(host, port, { id: nextId(), method: "EM.GetStatus", params: { id: 0 } }, timeoutMs, lp);
-  if (em?.result) out.em = em.result;
+  const zaehlerdaten = await udpRequest(
+    host,
+    port,
+    { id: nextId(), method: "EM.GetStatus", params: { id: 0 } },
+    timeoutMs,
+    lokalerPort,
+  );
+  if (zaehlerdaten?.result) out.em = zaehlerdaten.result;
 
   return out;
 }
@@ -179,9 +197,9 @@ function sleep(ms: number): Promise<void> {
 // ACHTUNG: bat_power ist auf einigen Firmwares fehlerhaft (meldet z. B. ~22000
 // statt ~2300 W). Als zuverlässiger Fallback gilt -ongrid_power (bekannt aus der
 // evcc-Integration). Rückgabe: Leistung in W (HEMS-Konvention, s.o.) oder null.
-export function marstekBatteryPowerW(r: MarstekReading): number | null {
-  const es = r.es ?? {};
-  const bat = r.bat ?? {};
+export function marstekBatteryPowerW(lesung: MarstekReading): number | null {
+  const es = lesung.es ?? {};
+  const bat = lesung.bat ?? {};
   const batP =
     numOrNull(es.bat_power) ?? numOrNull(es.battery_power) ?? numOrNull(bat.bat_power) ?? numOrNull(bat.power);
   const ongrid = numOrNull(es.ongrid_power);
@@ -203,15 +221,17 @@ function numOrNull(v: any): number | null {
 
 // Baut aus einer Marstek-Antwort die Anzeige-Datenreihen (Label -> Wert) für die
 // Statusseite. Nur vorhandene Felder werden übernommen.
-export function marstekDisplayFields(r: MarstekReading): Array<{ label: string; value: number | string | boolean }> {
+export function marstekDisplayFields(
+  lesung: MarstekReading,
+): Array<{ label: string; value: number | string | boolean }> {
   const rows: Array<{ label: string; value: number | string | boolean }> = [];
   const push = (label: string, v: any) => {
     if (v === undefined || v === null) return;
     rows.push({ label, value: v });
   };
-  const es = r.es ?? {};
-  const bat = r.bat ?? {};
-  const dev = r.device ?? {};
+  const es = lesung.es ?? {};
+  const bat = lesung.bat ?? {};
+  const dev = lesung.device ?? {};
 
   push("SoC", bat.soc ?? es.bat_soc ?? es.soc);
   push("Temperatur", bat.temp ?? bat.temperature);
@@ -268,7 +288,7 @@ export interface MarstekStructured {
   raw: MarstekField[];
 }
 
-function n(v: any): number | null {
+function zahl(v: any): number | null {
   return typeof v === "number" && isFinite(v) ? v : null;
 }
 
@@ -280,11 +300,11 @@ function toKwh(v: number | null): number | null {
 }
 
 // Antworten eines Speichers in eine feste Form für die Oberfläche bringen.
-export function marstekStructured(r: MarstekReading): MarstekStructured {
-  const es = r.es ?? {};
-  const bat = r.bat ?? {};
-  const dev = r.device ?? {};
-  const online = !!(r.es || r.bat || r.device);
+export function marstekStructured(lesung: MarstekReading): MarstekStructured {
+  const es = lesung.es ?? {};
+  const bat = lesung.bat ?? {};
+  const dev = lesung.device ?? {};
+  const online = !!(lesung.es || lesung.bat || lesung.device);
 
   const raw: MarstekField[] = [];
   const add = (key: string, label: string, value: any, unit?: string) => {
@@ -292,46 +312,46 @@ export function marstekStructured(r: MarstekReading): MarstekStructured {
     raw.push({ key, label, value, unit });
   };
   // Batterie
-  add("soc", "SoC", n(bat.soc ?? es.bat_soc), "%");
+  add("soc", "SoC", zahl(bat.soc ?? es.bat_soc), "%");
   add("bat_temp", "Batterie-Temperatur", tempCorrected(bat.bat_temp ?? bat.temp), "°C");
-  add("bat_capacity", "Aktuelle Kapazität", n(bat.bat_capacity ?? es.bat_cap), "Wh");
-  add("rated_capacity", "Nennkapazität", n(bat.rated_capacity ?? bat.rated_cap), "Wh");
+  add("bat_capacity", "Aktuelle Kapazität", zahl(bat.bat_capacity ?? es.bat_cap), "Wh");
+  add("rated_capacity", "Nennkapazität", zahl(bat.rated_capacity ?? bat.rated_cap), "Wh");
   add("charg_flag", "Laden erlaubt", typeof bat.charg_flag === "boolean" ? bat.charg_flag : undefined);
   add("dischrg_flag", "Entladen erlaubt", typeof bat.dischrg_flag === "boolean" ? bat.dischrg_flag : undefined);
   // Energiesystem
-  add("bat_power", "Batterie-Leistung", n(es.bat_power), "W");
-  add("ongrid_power", "Netz-Leistung", n(es.ongrid_power), "W");
-  add("offgrid_power", "Off-Grid-Leistung", n(es.offgrid_power), "W");
-  add("pv_power", "PV-Leistung", n(es.pv_power), "W");
+  add("bat_power", "Batterie-Leistung", zahl(es.bat_power), "W");
+  add("ongrid_power", "Netz-Leistung", zahl(es.ongrid_power), "W");
+  add("offgrid_power", "Off-Grid-Leistung", zahl(es.offgrid_power), "W");
+  add("pv_power", "PV-Leistung", zahl(es.pv_power), "W");
   add("mode", "Betriebsmodus", es.mode);
-  add("total_pv_energy", "PV-Energie gesamt", n(es.total_pv_energy), "Wh");
+  add("total_pv_energy", "PV-Energie gesamt", zahl(es.total_pv_energy), "Wh");
   add("total_grid_input_energy", "Netzbezug gesamt", gridEnergyWh(es.total_grid_input_energy), "Wh");
   add("total_grid_output_energy", "Netzeinspeisung gesamt", gridEnergyWh(es.total_grid_output_energy), "Wh");
-  add("total_load_energy", "Last-Energie gesamt", n(es.total_load_energy), "Wh");
+  add("total_load_energy", "Last-Energie gesamt", zahl(es.total_load_energy), "Wh");
   // Gerät
   add("device", "Modell", dev.device);
-  add("ver", "Firmware", n(dev.ver));
+  add("ver", "Firmware", zahl(dev.ver));
   add("ip", "IP-Adresse", dev.ip);
 
   return {
     online,
-    device: { model: dev.device ?? null, firmware: n(dev.ver), ip: dev.ip ?? null, bleMac: dev.ble_mac ?? null },
-    soc: n(bat.soc ?? es.bat_soc),
-    batPowerW: marstekBatteryPowerW(r),
-    ongridPowerW: n(es.ongrid_power),
-    offgridPowerW: n(es.offgrid_power),
-    pvPowerW: n(es.pv_power),
+    device: { model: dev.device ?? null, firmware: zahl(dev.ver), ip: dev.ip ?? null, bleMac: dev.ble_mac ?? null },
+    soc: zahl(bat.soc ?? es.bat_soc),
+    batPowerW: marstekBatteryPowerW(lesung),
+    ongridPowerW: zahl(es.ongrid_power),
+    offgridPowerW: zahl(es.offgrid_power),
+    pvPowerW: zahl(es.pv_power),
     tempC: tempCorrected(bat.bat_temp ?? bat.temp),
-    remainingCapWh: n(bat.bat_capacity ?? es.bat_cap),
-    ratedCapWh: n(bat.rated_capacity ?? bat.rated_cap),
+    remainingCapWh: zahl(bat.bat_capacity ?? es.bat_cap),
+    ratedCapWh: zahl(bat.rated_capacity ?? bat.rated_cap),
     mode: es.mode ?? null,
     chargeAllowed: typeof bat.charg_flag === "boolean" ? bat.charg_flag : null,
     dischargeAllowed: typeof bat.dischrg_flag === "boolean" ? bat.dischrg_flag : null,
     ctConnected: null,
-    totalPvKwh: toKwh(n(es.total_pv_energy)),
+    totalPvKwh: toKwh(zahl(es.total_pv_energy)),
     totalGridInKwh: gridEnergyKwh(es.total_grid_input_energy),
     totalGridOutKwh: gridEnergyKwh(es.total_grid_output_energy),
-    totalLoadKwh: toKwh(n(es.total_load_energy)),
+    totalLoadKwh: toKwh(zahl(es.total_load_energy)),
     raw,
   };
 }

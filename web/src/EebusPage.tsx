@@ -6,7 +6,7 @@
 // Seite liegen in einem Entwurf und werden je Bereich gespeichert.
 
 import { useCallback, useEffect, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { aendere, type Anlage } from "./anlage/modell";
 import { LppWechselrichter, neuerWechselrichter, type Wechselrichter, type WrAnlage } from "./LppWechselrichter";
 import {
@@ -115,7 +115,7 @@ const hole = async (u: string) => {
   return j;
 };
 
-const w = (v: number) => `${nf(v, 0)} W`;
+const watt = (v: number) => `${zahlText(v, 0)} W`;
 
 const zeit = (s: string | null) =>
   s
@@ -137,20 +137,20 @@ const grenze = (g: Grenze) =>
   g.aktiv ? (g.gueltigBis ? `bis ${zeit(g.gueltigBis)}` : "unbefristet") : "keine Vorgabe";
 
 function Protokoll({
-  l,
+  eintraege,
   leer,
 }: {
-  l: Array<{ ts: string; text: string; punkt: string; neben?: string }>;
+  eintraege: Array<{ ts: string; text: string; punkt: string; neben?: string }>;
   leer: string;
 }) {
-  const [n, setN] = useState(8);
+  const [sichtbar, setSichtbar] = useState(8);
   return (
     <>
-      {l.length === 0 ? (
+      {eintraege.length === 0 ? (
         <div className="ui-neben">{leer}</div>
       ) : (
-        l
-          .slice(0, n)
+        eintraege
+          .slice(0, sichtbar)
           .map((e, i) => (
             <Klappzeile
               key={`${e.ts}${i}`}
@@ -160,8 +160,8 @@ function Protokoll({
             />
           ))
       )}
-      {l.length > n && (
-        <button type="button" className="ui-btn" style={{ marginTop: 10 }} onClick={() => setN(n + 40)}>
+      {eintraege.length > sichtbar && (
+        <button type="button" className="ui-btn" style={{ marginTop: 10 }} onClick={() => setSichtbar(sichtbar + 40)}>
           Ältere anzeigen
         </button>
       )}
@@ -170,18 +170,18 @@ function Protokoll({
 }
 
 export function EebusPage() {
-  const [d, setD] = useState<Daten | null>(null);
+  const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState(false);
   const [entwurf, setEntwurf] = useState<Entwurf | null>(null);
   const [quellen, setQuellen] = useState<Array<[string, string]>>([]);
   const [neu, setNeu] = useState("");
   const [sim, setSim] = useState({ useCase: "lpc", wert: 4200, dauerSek: 3600 });
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     try {
-      const [a, b, c, e, s] = await Promise.all([
+      const [zustand, ueberwachung, drosselung, einstellungen, steuerbare] = await Promise.all([
         hole("api/eebus/state"),
         hole("api/lpcmonitor/config"),
         hole("api/lppcontrol/config"),
@@ -189,28 +189,28 @@ export function EebusPage() {
         hole("api/eebus/sidecar/status").catch(() => ({ running: false })),
       ]);
 
-      const x: EeStand = a.state;
-      setD({
-        stand: x,
+      const eingestellt: EeStand = zustand.state;
+      setDaten({
+        stand: eingestellt,
         ee: {
-          enabled: x.enabled,
-          steuerboxSki: x.steuerboxSki ?? "",
-          eigenerSki: x.eigenerSki ?? "",
-          lpcFailsafe: x.lpcFailsafe,
-          lppFailsafe: x.lppFailsafe,
+          enabled: eingestellt.enabled,
+          steuerboxSki: eingestellt.steuerboxSki ?? "",
+          eigenerSki: eingestellt.eigenerSki ?? "",
+          lpcFailsafe: eingestellt.lpcFailsafe,
+          lppFailsafe: eingestellt.lppFailsafe,
         },
-        lpc: b.config,
-        lpcStatus: b.status,
-        lpcLog: b.log ?? [],
-        lpp: c.config,
-        lppLog: c.log ?? [],
-        regel: c.regel,
-        box: b.steuerbox === true,
-        nurHier: b.nurHier ?? [],
-        wrAnlage: c.anlage ?? {},
-        begrenzt: c.begrenzt ?? [],
-        log: e.log ?? [],
-        helfer: { laeuft: !!s.running, ...(s.sidecar ?? {}) },
+        lpc: ueberwachung.config,
+        lpcStatus: ueberwachung.status,
+        lpcLog: ueberwachung.log ?? [],
+        lpp: drosselung.config,
+        lppLog: drosselung.log ?? [],
+        regel: drosselung.regel,
+        box: ueberwachung.steuerbox === true,
+        nurHier: ueberwachung.nurHier ?? [],
+        wrAnlage: drosselung.anlage ?? {},
+        begrenzt: drosselung.begrenzt ?? [],
+        log: einstellungen.log ?? [],
+        helfer: { laeuft: !!steuerbare.running, ...(steuerbare.sidecar ?? {}) },
       });
 
       setFehler(false);
@@ -221,7 +221,7 @@ export function EebusPage() {
 
   useEffect(() => {
     lade();
-    const t = setInterval(lade, 5000);
+    const wecker = setInterval(lade, 5000);
     fetch("api/sources")
       .then((r) => r.json())
       .then((l) => {
@@ -229,10 +229,10 @@ export function EebusPage() {
       })
       .catch(() => {});
 
-    return () => clearInterval(t);
+    return () => clearInterval(wecker);
   }, [lade]);
 
-  if (!d) {
+  if (!daten) {
     return (
       <Seite titel="Netzsteuerung">
         {fehler ? (
@@ -251,32 +251,34 @@ export function EebusPage() {
     );
   }
 
-  const k = entwurf ?? { ee: d.ee, lpc: d.lpc, lpp: d.lpp };
-  const { stand: s, helfer: h, lpcStatus: ls } = d;
-  const ee = (p: Partial<EeKonfig>) => setEntwurf({ ...k, ee: { ...k.ee, ...p } });
-  const lpc = (p: Partial<LpcKonfig>) => setEntwurf({ ...k, lpc: { ...k.lpc, ...p } });
-  const lpp = (p: Partial<LppKonfig>) => setEntwurf({ ...k, lpp: { ...k.lpp, ...p } });
+  const konfig = entwurf ?? { ee: daten.ee, lpc: daten.lpc, lpp: daten.lpp };
+  const { stand: dienststand, helfer: dienst, lpcStatus: lpcStatus } = daten;
+  const aendereEe = (p: Partial<EeKonfig>) => setEntwurf({ ...konfig, ee: { ...konfig.ee, ...p } });
+  const lpc = (p: Partial<LpcKonfig>) => setEntwurf({ ...konfig, lpc: { ...konfig.lpc, ...p } });
+  const lpp = (p: Partial<LppKonfig>) => setEntwurf({ ...konfig, lpp: { ...konfig.lpp, ...p } });
   const speichern = async () => {
     if (!entwurf) return;
     setBusy(true);
-    let f: string | undefined;
+    let meldungstext: string | undefined;
     for (const [pfad, neuW, alt] of [
-      ["eebus", entwurf.ee, d.ee],
-      ["lpcmonitor", entwurf.lpc, d.lpc],
-      ["lppcontrol", entwurf.lpp, d.lpp],
+      ["eebus", entwurf.ee, daten.ee],
+      ["lpcmonitor", entwurf.lpc, daten.lpc],
+      ["lppcontrol", entwurf.lpp, daten.lpp],
     ] as const) {
-      if (f || JSON.stringify(neuW) === JSON.stringify(alt)) continue;
+      if (meldungstext || JSON.stringify(neuW) === JSON.stringify(alt)) continue;
       const r = await sende(`api/${pfad}/config`, neuW);
-      if (!r.ok) f = r.error;
+      if (!r.ok) meldungstext = r.error;
     }
 
     await lade();
-    if (!f) {
+    if (!meldungstext) {
       setEntwurf(null);
       setNeu("");
     }
-    setM(
-      f ? { ok: false, text: `Nicht vollständig gespeichert: ${f}` } : { ok: true, text: "Einstellungen gespeichert." },
+    setMeldung(
+      meldungstext
+        ? { ok: false, text: `Nicht vollständig gespeichert: ${meldungstext}` }
+        : { ok: true, text: "Einstellungen gespeichert." },
     );
     setBusy(false);
   };
@@ -284,40 +286,40 @@ export function EebusPage() {
   const sofort = async (pfad: string, body: unknown, text: string) => {
     setBusy(true);
     const r = (await sende(pfad, body)) as any;
-    setM(r.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${r.fehler ?? r.error}` });
+    setMeldung(r.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${r.fehler ?? r.error}` });
     await lade();
     setBusy(false);
   };
 
   // Angaben in Gebäude & Anlagen ändern, immer am aktuellen Stand und nur auf Knopfdruck.
-  const anlageAendern = async (f: (a: Anlage) => Anlage, text: string) => {
+  const anlageAendern = async (umbau: (a: Anlage) => Anlage, text: string) => {
     setBusy(true);
     let ok = false;
     try {
       const j = await hole("api/anlage");
-      if (j.gespeichert) ok = (await sende("api/anlage", { anlage: f(j.anlage) })).ok;
+      if (j.gespeichert) ok = (await sende("api/anlage", { anlage: umbau(j.anlage) })).ok;
     } catch {
       /* Meldung folgt */
     }
 
-    setM(ok ? { ok, text } : { ok, text: "Gebäude & Anlagen ließ sich nicht ändern." });
+    setMeldung(ok ? { ok, text } : { ok, text: "Gebäude & Anlagen ließ sich nicht ändern." });
     await lade();
     setBusy(false);
   };
 
-  const ohneNenn = d.lpp.inverter.filter(
-    (x) => d.wrAnlage[x.id] && d.wrAnlage[x.id].nennW == null && x.nennleistungW > 0,
+  const ohneNenn = daten.lpp.inverter.filter(
+    (x) => daten.wrAnlage[x.id] && daten.wrAnlage[x.id].nennW == null && x.nennleistungW > 0,
   );
-  const fehltHier = d.begrenzt.filter((x) => !x.inListe);
-  const gekoppelt = s.verbunden || !!h.connected;
-  const echt = d.lpp.enabled && d.lpp.scharf;
+  const fehltHier = daten.begrenzt.filter((x) => !x.inListe);
+  const gekoppelt = dienststand.verbunden || !!dienst.connected;
+  const echt = daten.lpp.enabled && daten.lpp.scharf;
   const simuliere = (kind: string, text: string) => {
     if (
       kind === "limit" &&
       sim.useCase === "lpp" &&
       echt &&
       !window.confirm(
-        `Die Drosselung ist scharf. Der Test drosselt deine Wechselrichter wirklich auf ${w(sim.wert)} Einspeisung. Trotzdem ausführen?`,
+        `Die Drosselung ist scharf. Der Test drosselt deine Wechselrichter wirklich auf ${watt(sim.wert)} Einspeisung. Trotzdem ausführen?`,
       )
     ) {
       return;
@@ -326,16 +328,19 @@ export function EebusPage() {
     sofort("api/eebus/simulate", { kind, ...sim }, text);
   };
 
-  const teste = (y: Wechselrichter, prozent: number) => {
-    const x = { ...y, name: d.wrAnlage[y.id]?.name ?? y.name };
-    if (d.lpp.scharf && !window.confirm(`„${x.name}“ wird jetzt wirklich auf ${prozent} % gestellt. Fortfahren?`)) {
+  const teste = (eingabe: Wechselrichter, prozent: number) => {
+    const wechselrichter = { ...eingabe, name: daten.wrAnlage[eingabe.id]?.name ?? eingabe.name };
+    if (
+      daten.lpp.scharf &&
+      !window.confirm(`„${wechselrichter.name}“ wird jetzt wirklich auf ${prozent} % gestellt. Fortfahren?`)
+    ) {
       return;
     }
     sofort(
       "api/lppcontrol/test",
-      { invId: x.id, prozent },
-      d.lpp.scharf
-        ? `„${x.name}“ auf ${prozent} % gestellt.`
+      { invId: wechselrichter.id, prozent },
+      daten.lpp.scharf
+        ? `„${wechselrichter.name}“ auf ${prozent} % gestellt.`
         : "Probelauf im Protokoll eingetragen, es wurde nichts gesendet.",
     );
   };
@@ -344,42 +349,42 @@ export function EebusPage() {
   const erkennen = async () => {
     setBusy(true);
     try {
-      const j = await hole("api/lppcontrol/erkennen");
-      const fehlend = (j.inverter as Wechselrichter[]).filter(
-        (x) => !k.lpp.inverter.some((y) => y.sourceId === x.sourceId || y.id === x.id),
+      const erkannt = await hole("api/lppcontrol/erkennen");
+      const fehlend = (erkannt.inverter as Wechselrichter[]).filter(
+        (x) => !konfig.lpp.inverter.some((y) => y.sourceId === x.sourceId || y.id === x.id),
       );
-      if (fehlend.length) lpp({ inverter: [...k.lpp.inverter, ...fehlend] });
-      setM({
+      if (fehlend.length) lpp({ inverter: [...konfig.lpp.inverter, ...fehlend] });
+      setMeldung({
         ok: true,
         text: fehlend.length
           ? `Gefunden: ${fehlend.map((x) => x.name).join(", ")}. Bitte Nennleistung prüfen und speichern.`
           : "Alle erkannten Wechselrichter sind schon eingetragen.",
       });
     } catch {
-      setM({ ok: false, text: "Die Suche ist fehlgeschlagen." });
+      setMeldung({ ok: false, text: "Die Suche ist fehlgeschlagen." });
     }
 
     setBusy(false);
   };
 
-  const ausfall = (l: string, f: "lpcFailsafe" | "lppFailsafe") => (
+  const ausfall = (beschriftung: string, feldname: "lpcFailsafe" | "lppFailsafe") => (
     <>
       <ZahlFeld
-        label={`${l} höchstens`}
+        label={`${beschriftung} höchstens`}
         einheit="W"
         min={0}
-        wert={k.ee[f].wert}
+        wert={konfig.ee[feldname].wert}
         onChange={(v) => {
-          if (v !== "") ee({ [f]: { ...k.ee[f], wert: v } });
+          if (v !== "") aendereEe({ [feldname]: { ...konfig.ee[feldname], wert: v } });
         }}
       />
       <ZahlFeld
-        label={`${l} für`}
+        label={`${beschriftung} für`}
         einheit="min"
         min={1}
-        wert={k.ee[f].dauerSek / 60}
+        wert={konfig.ee[feldname].dauerSek / 60}
         onChange={(v) => {
-          if (v !== "") ee({ [f]: { ...k.ee[f], dauerSek: Math.round(v * 60) } });
+          if (v !== "") aendereEe({ [feldname]: { ...konfig.ee[feldname], dauerSek: Math.round(v * 60) } });
         }}
       />
     </>
@@ -402,7 +407,7 @@ export function EebusPage() {
       }
     >
       {fehler && <Hinweisbox art="fehler">FLUX antwortet gerade nicht. Die Anzeige ist nicht aktuell.</Hinweisbox>}
-      {s.failsafeAktiv && (
+      {dienststand.failsafeAktiv && (
         <Hinweisbox art="fehler">
           Die Steuerbox meldet sich nicht mehr. FLUX zeigt das nur an. Die Ausfallgrenzen unten werden nicht automatisch
           angewendet.
@@ -410,28 +415,38 @@ export function EebusPage() {
       )}
       <Karte titel="Aktuelle Vorgaben">
         <Kennzahlen>
-          <Kennzahl label="Bezug höchstens" wert={s.lpc.aktiv ? w(s.lpc.wert) : "frei"} neben={grenze(s.lpc)} />
-          <Kennzahl label="Einspeisung höchstens" wert={s.lpp.aktiv ? w(s.lpp.wert) : "frei"} neben={grenze(s.lpp)} />
+          <Kennzahl
+            label="Bezug höchstens"
+            wert={dienststand.lpc.aktiv ? watt(dienststand.lpc.wert) : "frei"}
+            neben={grenze(dienststand.lpc)}
+          />
+          <Kennzahl
+            label="Einspeisung höchstens"
+            wert={dienststand.lpp.aktiv ? watt(dienststand.lpp.wert) : "frei"}
+            neben={grenze(dienststand.lpp)}
+          />
         </Kennzahlen>
         <div style={{ marginTop: 8 }}>
           <Klappzeile
-            punkt={s.enabled ? GUT : RUHE}
+            punkt={dienststand.enabled ? GUT : RUHE}
             name="Empfang in FLUX"
-            wert={s.enabled ? "eingeschaltet" : "ausgeschaltet"}
+            wert={dienststand.enabled ? "eingeschaltet" : "ausgeschaltet"}
           />
           <Klappzeile
-            punkt={h.laeuft ? GUT : SCHLECHT}
+            punkt={dienst.laeuft ? GUT : SCHLECHT}
             name="EEBUS-Dienst"
-            neben={h.laeuft ? undefined : "Er startet zusammen mit FLUX, wenn Programm und Zertifikate vorhanden sind."}
-            wert={h.laeuft ? "läuft" : "nicht erreichbar"}
+            neben={
+              dienst.laeuft ? undefined : "Er startet zusammen mit FLUX, wenn Programm und Zertifikate vorhanden sind."
+            }
+            wert={dienst.laeuft ? "läuft" : "nicht erreichbar"}
           />
           <Klappzeile
             punkt={gekoppelt ? GUT : RUHE}
             name="Steuerbox"
             neben={
-              gekoppelt && !s.heartbeatOk
+              gekoppelt && !dienststand.heartbeatOk
                 ? "gekoppelt, sendet aber zurzeit kein Lebenszeichen"
-                : `letzter Kontakt: ${zeit(s.letzterKontakt)}`
+                : `letzter Kontakt: ${zeit(dienststand.letzterKontakt)}`
             }
             wert={gekoppelt ? "gekoppelt" : "nicht gekoppelt"}
           />
@@ -439,8 +454,8 @@ export function EebusPage() {
       </Karte>
       <Karte
         titel="Bezug überwachen (§ 14a)"
-        zusatz={k.lpc.enabled ? undefined : "aus"}
-        rechts={<Schalter an={k.lpc.enabled} label="Bezug überwachen" onChange={(enabled) => lpc({ enabled })} />}
+        zusatz={konfig.lpc.enabled ? undefined : "aus"}
+        rechts={<Schalter an={konfig.lpc.enabled} label="Bezug überwachen" onChange={(enabled) => lpc({ enabled })} />}
         info={
           <>
             <p>
@@ -459,48 +474,48 @@ export function EebusPage() {
         <Kennzahlen>
           <Kennzahl
             label="Bezug dieser Geräte"
-            wert={w(ls.summeW)}
-            neben={ls.limitAktiv ? `${ls.auslastungProzent} % der Vorgabe` : undefined}
+            wert={watt(lpcStatus.summeW)}
+            neben={lpcStatus.limitAktiv ? `${lpcStatus.auslastungProzent} % der Vorgabe` : undefined}
           />
-          {ls.anzahlSteuVe > 0 && (
+          {lpcStatus.anzahlSteuVe > 0 && (
             <Kennzahl
               label="Garantierter Mindestbezug"
-              wert={`${nf(ls.berechnetesLimitW / 1000, 2)} kW`}
+              wert={`${zahlText(lpcStatus.berechnetesLimitW / 1000, 2)} kW`}
               neben={
-                ls.abweichungBerechnetW != null
-                  ? `Vorgabe weicht um ${ls.abweichungBerechnetW > 0 ? "+" : ""}${w(ls.abweichungBerechnetW)} ab`
-                  : `${ls.anzahlSteuVe} ${ls.anzahlSteuVe === 1 ? "Gerät" : "Geräte"}${ls.mindestAusAnlage ? ", bei der Steuerbox eingetragen" : ""}`
+                lpcStatus.abweichungBerechnetW != null
+                  ? `Vorgabe weicht um ${lpcStatus.abweichungBerechnetW > 0 ? "+" : ""}${watt(lpcStatus.abweichungBerechnetW)} ab`
+                  : `${lpcStatus.anzahlSteuVe} ${lpcStatus.anzahlSteuVe === 1 ? "Gerät" : "Geräte"}${lpcStatus.mindestAusAnlage ? ", bei der Steuerbox eingetragen" : ""}`
               }
             />
           )}
         </Kennzahlen>
-        {ls.limitAktiv && ls.status !== "ok" && (
-          <Hinweisbox art={ls.status === "ueberschreitung" ? "fehler" : "hinweis"}>
-            {ls.status === "ueberschreitung"
+        {lpcStatus.limitAktiv && lpcStatus.status !== "ok" && (
+          <Hinweisbox art={lpcStatus.status === "ueberschreitung" ? "fehler" : "hinweis"}>
+            {lpcStatus.status === "ueberschreitung"
               ? "Der Bezug liegt über der Vorgabe."
               : "Der Bezug ist nahe an der Vorgabe."}
           </Hinweisbox>
         )}
         <h4 className="ui-zwischentitel">Steuerbare Geräte</h4>
-        {ls.ausAnlage ? (
+        {lpcStatus.ausAnlage ? (
           <>
-            {ls.einzel.map((x) => (
+            {lpcStatus.einzel.map((x) => (
               <Klappzeile
                 key={x.id}
                 name={x.name}
                 neben={x.gemessen === false ? "zurzeit ohne Messwert" : undefined}
-                wert={x.gemessen === false ? "–" : w(x.leistungW)}
+                wert={x.gemessen === false ? "–" : watt(x.leistungW)}
               />
             ))}
             <p className="ui-neben ui-abstand">
               Diese Geräte sind unter <a href="#/anlage">Gebäude & Anlagen</a> bei der Steuerbox angekreuzt. Dort
               änderst du die Auswahl und die zugesicherte Mindestleistung.
             </p>
-            {d.nurHier.map((x) => (
-              <Hinweisbox key={x.id}>
-                „{x.name}“ war nur hier eingetragen und zählt nicht mehr mit.{" "}
+            {daten.nurHier.map((verbraucher) => (
+              <Hinweisbox key={verbraucher.id}>
+                „{verbraucher.name}“ war nur hier eingetragen und zählt nicht mehr mit.{" "}
                 <span className="ui-reihe ui-abstand">
-                  {x.teil && (
+                  {verbraucher.teil && (
                     <button
                       type="button"
                       className="ui-btn"
@@ -508,8 +523,8 @@ export function EebusPage() {
                       onClick={() =>
                         anlageAendern((a) => {
                           const b = a.teile.find((t) => t.art === "steuerbox" && t.status === "betrieb");
-                          return b ? aendere(a, b.id, { ziele: [...b.ziele, { zu: x.teil! }] }) : a;
-                        }, `„${x.name}“ ist jetzt bei der Steuerbox angekreuzt.`)
+                          return b ? aendere(a, b.id, { ziele: [...b.ziele, { zu: verbraucher.teil! }] }) : a;
+                        }, `„${verbraucher.name}“ ist jetzt bei der Steuerbox angekreuzt.`)
                       }
                     >
                       Bei der Steuerbox ankreuzen
@@ -519,7 +534,7 @@ export function EebusPage() {
                     type="button"
                     className="ui-btn"
                     disabled={busy}
-                    onClick={() => lpc({ steuve: k.lpc.steuve.filter((y) => y.id !== x.id) })}
+                    onClick={() => lpc({ steuve: konfig.lpc.steuve.filter((y) => y.id !== verbraucher.id) })}
                   >
                     Eintrag entfernen
                   </button>
@@ -530,7 +545,7 @@ export function EebusPage() {
         ) : (
           <>
             <p className="ui-neben" style={{ marginBottom: 6 }}>
-              {d.box ? (
+              {daten.box ? (
                 <>
                   Kreuze die Geräte unter <a href="#/anlage">Gebäude & Anlagen</a> bei der Steuerbox an, dann stehen sie
                   auch hier.
@@ -543,43 +558,47 @@ export function EebusPage() {
               )}{" "}
               Bis dahin gilt diese Liste.
             </p>
-            {k.lpc.steuve.length === 0 && (
+            {konfig.lpc.steuve.length === 0 && (
               <div className="ui-neben">
                 Noch kein Gerät eingetragen. Gemeint sind Geräte, die beim Netzbetreiber angemeldet sind, zum Beispiel
                 Wallbox und Wärmepumpe.
               </div>
             )}
-            {k.lpc.steuve.map((x, i) => {
-              const ed = (p: Partial<typeof x>) =>
-                lpc({ steuve: k.lpc.steuve.map((y, j) => (j === i ? { ...y, ...p } : y)) });
-              const e = ls.einzel.find((y) => y.id === x.id);
+            {konfig.lpc.steuve.map((verbraucher, i) => {
+              const bearbeite = (p: Partial<typeof verbraucher>) =>
+                lpc({ steuve: konfig.lpc.steuve.map((y, j) => (j === i ? { ...y, ...p } : y)) });
+              const einzelwert = lpcStatus.einzel.find((y) => y.id === verbraucher.id);
               return (
                 <Klappzeile
-                  key={x.id}
-                  auf={x.id === neu}
-                  name={x.name || "ohne Namen"}
-                  neben={quellen.find(([q]) => q === x.sourceId)?.[1] ?? <span className="rg-fehlt">Quelle fehlt</span>}
-                  wert={e ? w(e.leistungW) : undefined}
+                  key={verbraucher.id}
+                  auf={verbraucher.id === neu}
+                  name={verbraucher.name || "ohne Namen"}
+                  neben={
+                    quellen.find(([q]) => q === verbraucher.sourceId)?.[1] ?? (
+                      <span className="rg-fehlt">Quelle fehlt</span>
+                    )
+                  }
+                  wert={einzelwert ? watt(einzelwert.leistungW) : undefined}
                 >
                   <Formular>
-                    <TextFeld label="Name" wert={x.name} onChange={(name) => ed({ name })} />
+                    <TextFeld label="Name" wert={verbraucher.name} onChange={(name) => bearbeite({ name })} />
                     <WahlFeld
                       label="Leistung aus Quelle"
-                      wert={x.sourceId}
+                      wert={verbraucher.sourceId}
                       optionen={[
-                        ...(quellen.some(([q]) => q === x.sourceId)
+                        ...(quellen.some(([q]) => q === verbraucher.sourceId)
                           ? []
-                          : [[x.sourceId, "bitte wählen"] as [string, string]]),
+                          : [[verbraucher.sourceId, "bitte wählen"] as [string, string]]),
                         ...quellen,
                       ]}
-                      onChange={(sourceId) => ed({ sourceId })}
+                      onChange={(sourceId) => bearbeite({ sourceId })}
                     />
                   </Formular>
                   <button
                     type="button"
                     className="ui-btn gefahr"
                     style={{ marginTop: 10 }}
-                    onClick={() => lpc({ steuve: k.lpc.steuve.filter((_, j) => j !== i) })}
+                    onClick={() => lpc({ steuve: konfig.lpc.steuve.filter((_, j) => j !== i) })}
                   >
                     Gerät entfernen
                   </button>
@@ -593,7 +612,7 @@ export function EebusPage() {
                 onClick={() => {
                   const id = `steuve_${Date.now().toString(36)}`;
                   setNeu(id);
-                  lpc({ steuve: [...k.lpc.steuve, { id, name: "", sourceId: "" }] });
+                  lpc({ steuve: [...konfig.lpc.steuve, { id, name: "", sourceId: "" }] });
                 }}
               >
                 Gerät hinzufügen
@@ -609,7 +628,7 @@ export function EebusPage() {
               einheit="% der Vorgabe"
               min={50}
               max={100}
-              wert={k.lpc.warnschwelleProzent}
+              wert={konfig.lpc.warnschwelleProzent}
               onChange={(v) => {
                 if (v !== "") lpc({ warnschwelleProzent: v });
               }}
@@ -620,19 +639,21 @@ export function EebusPage() {
           <summary>Protokoll der Überwachung</summary>
           <Protokoll
             leer="Noch keine Einträge."
-            l={d.lpcLog.map((e) => ({
+            eintraege={daten.lpcLog.map((e) => ({
               ts: e.ts,
               text: e.text,
               punkt: e.summeW > e.limitW ? SCHLECHT : GUT,
-              neben: `${w(e.summeW)} von ${w(e.limitW)}`,
+              neben: `${watt(e.summeW)} von ${watt(e.limitW)}`,
             }))}
           />
         </details>
       </Karte>
       <Karte
         titel="Einspeisung begrenzen (§ 9)"
-        zusatz={!k.lpp.enabled ? "aus" : k.lpp.scharf ? undefined : "Probelauf"}
-        rechts={<Schalter an={k.lpp.enabled} label="Einspeisung begrenzen" onChange={(enabled) => lpp({ enabled })} />}
+        zusatz={!konfig.lpp.enabled ? "aus" : konfig.lpp.scharf ? undefined : "Probelauf"}
+        rechts={
+          <Schalter an={konfig.lpp.enabled} label="Einspeisung begrenzen" onChange={(enabled) => lpp({ enabled })} />
+        }
         info={
           <>
             <p>
@@ -645,7 +666,7 @@ export function EebusPage() {
         }
       >
         <Haken
-          an={k.lpp.scharf}
+          an={konfig.lpp.scharf}
           label={
             <>
               Wechselrichter wirklich steuern
@@ -665,14 +686,14 @@ export function EebusPage() {
             }
           }}
         />
-        {d.regel.limitAktiv && (
+        {daten.regel.limitAktiv && (
           <Hinweisbox>
-            Zurzeit gelten höchstens {w(d.regel.limitW)} Einspeisung. Rechts steht, worauf jeder Wechselrichter{" "}
+            Zurzeit gelten höchstens {watt(daten.regel.limitW)} Einspeisung. Rechts steht, worauf jeder Wechselrichter{" "}
             {echt ? "gestellt ist" : "gestellt würde"}.
           </Hinweisbox>
         )}
         <h4 className="ui-zwischentitel">Wechselrichter in der Reihenfolge der Drosselung</h4>
-        {k.lpp.inverter.length === 0 && <div className="ui-neben">Noch kein Wechselrichter eingetragen.</div>}
+        {konfig.lpp.inverter.length === 0 && <div className="ui-neben">Noch kein Wechselrichter eingetragen.</div>}
         {ohneNenn.length > 0 && (
           <Hinweisbox>
             Die Nennleistung von {ohneNenn.length === 1 ? "einem Wechselrichter" : `${ohneNenn.length} Wechselrichtern`}{" "}
@@ -685,7 +706,7 @@ export function EebusPage() {
                 anlageAendern(
                   (a) =>
                     ohneNenn.reduce((n, x) => {
-                      const t = n.teile.find((y) => y.id === d.wrAnlage[x.id].teil);
+                      const t = n.teile.find((y) => y.id === daten.wrAnlage[x.id].teil);
                       return t
                         ? aendere(n, t.id, {
                             werte: { ...t.werte, [t.art === "pv" ? "wrleistung" : "leistung"]: x.nennleistungW / 1000 },
@@ -708,10 +729,10 @@ export function EebusPage() {
           </Hinweisbox>
         )}
         <LppWechselrichter
-          anlage={d.wrAnlage}
-          l={k.lpp.inverter}
+          anlage={daten.wrAnlage}
+          liste={konfig.lpp.inverter}
           onChange={(inverter) => lpp({ inverter })}
-          soll={d.regel.limitAktiv ? d.regel.sollProzent : undefined}
+          soll={daten.regel.limitAktiv ? daten.regel.sollProzent : undefined}
           neu={neu}
           testen={teste}
           testbar={!entwurf && !busy}
@@ -728,7 +749,7 @@ export function EebusPage() {
               if (!e.target.value) return;
               const x = neuerWechselrichter(e.target.value as Wechselrichter["typ"]);
               setNeu(x.id);
-              lpp({ inverter: [...k.lpp.inverter, x] });
+              lpp({ inverter: [...konfig.lpp.inverter, x] });
             }}
           >
             <option value="">Von Hand hinzufügen …</option>
@@ -743,7 +764,7 @@ export function EebusPage() {
               label="Abstand zur Grenze"
               einheit="W"
               min={0}
-              wert={k.lpp.reserveW}
+              wert={konfig.lpp.reserveW}
               onChange={(v) => {
                 if (v !== "") lpp({ reserveW: v });
               }}
@@ -752,14 +773,14 @@ export function EebusPage() {
               label="Nachregeln alle"
               einheit="s"
               min={2}
-              wert={k.lpp.regelIntervalSek}
+              wert={konfig.lpp.regelIntervalSek}
               onChange={(v) => {
                 if (v !== "") lpp({ regelIntervalSek: v });
               }}
             />
             <WahlFeld
               label="Grenzwert im Wechselrichter"
-              wert={k.lpp.persistent ? 1 : 0}
+              wert={konfig.lpp.persistent ? 1 : 0}
               optionen={[
                 [0, "vorübergehend, schont den Speicher"],
                 [1, "dauerhaft, bleibt nach Neustart"],
@@ -772,7 +793,7 @@ export function EebusPage() {
           <summary>Protokoll der Drosselung</summary>
           <Protokoll
             leer="Noch keine Einträge."
-            l={d.lppLog.map((e) => ({
+            eintraege={daten.lppLog.map((e) => ({
               ts: e.ts,
               text: e.text,
               punkt: e.fehler ? SCHLECHT : e.scharf ? WARN : RUHE,
@@ -783,31 +804,33 @@ export function EebusPage() {
       </Karte>
       <Karte
         titel="Verbindung zur Steuerbox"
-        rechts={<Schalter an={k.ee.enabled} label="Empfang in FLUX" onChange={(enabled) => ee({ enabled })} />}
+        rechts={
+          <Schalter an={konfig.ee.enabled} label="Empfang in FLUX" onChange={(enabled) => aendereEe({ enabled })} />
+        }
       >
         <Formular>
           <GeheimFeld
             label="SKI der Steuerbox"
-            wert={k.ee.steuerboxSki}
+            wert={konfig.ee.steuerboxSki}
             hinweis="Kennung, nennt der Messstellenbetreiber"
-            onChange={(steuerboxSki) => ee({ steuerboxSki })}
+            onChange={(steuerboxSki) => aendereEe({ steuerboxSki })}
           />
           <GeheimFeld
             label="Eigene SKI"
-            wert={k.ee.eigenerSki}
+            wert={konfig.ee.eigenerSki}
             hinweis="für die Anmeldung beim Netzbetreiber"
-            onChange={(eigenerSki) => ee({ eigenerSki })}
+            onChange={(eigenerSki) => aendereEe({ eigenerSki })}
           />
         </Formular>
-        {h.laeuft && h.ownSki && h.ownSki !== k.ee.eigenerSki && (
+        {dienst.laeuft && dienst.ownSki && dienst.ownSki !== konfig.ee.eigenerSki && (
           <Hinweisbox>
             Der EEBUS-Dienst verwendet eine andere eigene Kennung.{" "}
-            <button type="button" className="ui-btn" onClick={() => ee({ eigenerSki: h.ownSki! })}>
+            <button type="button" className="ui-btn" onClick={() => aendereEe({ eigenerSki: dienst.ownSki! })}>
               Vom Dienst übernehmen
             </button>
           </Hinweisbox>
         )}
-        {h.laeuft && d.ee.steuerboxSki && h.remoteSki !== d.ee.steuerboxSki && (
+        {dienst.laeuft && daten.ee.steuerboxSki && dienst.remoteSki !== daten.ee.steuerboxSki && (
           <Hinweisbox>
             Der EEBUS-Dienst kennt diese Steuerbox noch nicht.{" "}
             <button
@@ -817,7 +840,7 @@ export function EebusPage() {
               onClick={() =>
                 sofort(
                   "api/eebus/sidecar/config",
-                  { remoteSki: d.ee.steuerboxSki },
+                  { remoteSki: daten.ee.steuerboxSki },
                   "Kennung an den EEBUS-Dienst übertragen.",
                 )
               }
@@ -839,7 +862,7 @@ export function EebusPage() {
       <Karte
         titel="Ereignisse"
         rechts={
-          d.log.length > 0 ? (
+          daten.log.length > 0 ? (
             <button
               type="button"
               className="ui-btn"
@@ -857,7 +880,7 @@ export function EebusPage() {
       >
         <Protokoll
           leer="Noch keine Ereignisse."
-          l={d.log.map((e) => ({
+          eintraege={daten.log.map((e) => ({
             ts: e.ts,
             text: e.text,
             punkt: e.art === "failsafe" ? SCHLECHT : e.art === "limit" ? WARN : RUHE,
@@ -931,7 +954,7 @@ export function EebusPage() {
           setNeu("");
         }}
       />
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

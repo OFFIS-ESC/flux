@@ -50,15 +50,20 @@ const mitDem = (l: string[], id: string, an: boolean) => (an ? [...l, id] : l.fi
 
 // Home Assistant bekommt seine Werte über MQTT, damit die Geräte dort von selbst erscheinen.
 function HomeAssistant({ melde }: { melde: Melde }) {
-  const P = "api/homeassistant";
-  const [d, setD] = useState<Stand | null>(null);
-  const [e, setE] = useState<{ adresse: string; benutzer: string; praefix: string; passwort: string } | null>(null);
+  const PFAD = "api/homeassistant";
+  const [stand, setStand] = useState<Stand | null>(null);
+  const [eingabe, setEingabe] = useState<{
+    adresse: string;
+    benutzer: string;
+    praefix: string;
+    passwort: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<Erklaerung | null>(null);
   const nimm = useCallback((j: any, neu = false) => {
     if (!j?.konfig) return;
-    setD(j);
-    setE((x) =>
+    setStand(j);
+    setEingabe((x) =>
       x && !neu
         ? x
         : { adresse: j.konfig.adresse, benutzer: j.konfig.benutzer, praefix: j.konfig.praefix, passwort: "" },
@@ -67,7 +72,7 @@ function HomeAssistant({ melde }: { melde: Melde }) {
 
   useEffect(() => {
     const lade = () =>
-      fetch(P)
+      fetch(PFAD)
         .then((r) => r.json())
         .then((j) => nimm(j))
         .catch(() => {
@@ -75,31 +80,31 @@ function HomeAssistant({ melde }: { melde: Melde }) {
         });
 
     lade();
-    const t = setInterval(lade, 5000);
-    return () => clearInterval(t);
+    const wecker = setInterval(lade, 5000);
+    return () => clearInterval(wecker);
   }, [nimm]);
 
-  if (!d || !e) return <div className="ui-leer">Wird geladen …</div>;
+  if (!stand || !eingabe) return <div className="ui-leer">Wird geladen …</div>;
   const tue = async (body: object, gut: string) => {
     setBusy(true);
-    const r = await sende(P, body);
+    const ergebnis = await sende(PFAD, body);
     setBusy(false);
-    if (r.ok) {
-      nimm(r, true);
+    if (ergebnis.ok) {
+      nimm(ergebnis, true);
       melde({ ok: true, text: gut });
     } else {
-      setFehler(alsFehler(r));
+      setFehler(alsFehler(ergebnis));
     }
   };
 
   const verbinde = async () => {
     setFehler(null);
     setBusy(true);
-    const r = await sende(`${P}/pruefen`, e);
+    const ergebnis = await sende(`${PFAD}/pruefen`, eingabe);
     setBusy(false);
-    if (!r.ok) return setFehler(alsFehler(r));
+    if (!ergebnis.ok) return setFehler(alsFehler(ergebnis));
     await tue(
-      { ...e, an: true },
+      { ...eingabe, an: true },
       "Verbunden. In Home Assistant erscheint jetzt unter Einstellungen, Geräte das Gerät „FLUX“.",
     );
   };
@@ -114,52 +119,58 @@ function HomeAssistant({ melde }: { melde: Melde }) {
     }
 
     setBusy(true);
-    const r = await sende(`${P}/entfernen`, {});
+    const ergebnis = await sende(`${PFAD}/entfernen`, {});
     setBusy(false);
-    if (r.ok) nimm(r, true);
-    melde(r.ok ? { ok: true, text: "Aus Home Assistant entfernt." } : { ok: false, text: r.error });
+    if (ergebnis.ok) nimm(ergebnis, true);
+    melde(ergebnis.ok ? { ok: true, text: "Aus Home Assistant entfernt." } : { ok: false, text: ergebnis.error });
   };
 
-  const k = d.konfig;
-  const geaendert = e.adresse !== k.adresse || e.benutzer !== k.benutzer || e.praefix !== k.praefix || !!e.passwort;
+  const konfig = stand.konfig;
+  const geaendert =
+    eingabe.adresse !== konfig.adresse ||
+    eingabe.benutzer !== konfig.benutzer ||
+    eingabe.praefix !== konfig.praefix ||
+    !!eingabe.passwort;
   const zugang = (
     <Formular>
       <TextFeld
         label="MQTT-Broker"
-        wert={e.adresse}
+        wert={eingabe.adresse}
         platzhalter="192.168.1.5"
         hinweis="Adresse, meist die von Home Assistant"
-        onChange={(adresse) => setE({ ...e, adresse })}
+        onChange={(adresse) => setEingabe({ ...eingabe, adresse })}
       />
       <TextFeld
         label="Benutzer"
-        wert={e.benutzer}
+        wert={eingabe.benutzer}
         platzhalter="flux"
-        onChange={(benutzer) => setE({ ...e, benutzer })}
+        onChange={(benutzer) => setEingabe({ ...eingabe, benutzer })}
       />
       <GeheimFeld
         label="Passwort"
         breit
-        wert={e.passwort}
-        platzhalter={k.passwortGesetzt ? "gespeichert" : ""}
-        onChange={(passwort) => setE({ ...e, passwort })}
+        wert={eingabe.passwort}
+        platzhalter={konfig.passwortGesetzt ? "gespeichert" : ""}
+        onChange={(passwort) => setEingabe({ ...eingabe, passwort })}
       />
     </Formular>
   );
 
   return (
     <>
-      {d.demo && (
+      {stand.demo && (
         <Hinweisbox>
           In der Demo gibt es keine Verbindung nach außen. Hier siehst du nur, welche Geräte FLUX senden würde.
         </Hinweisbox>
       )}
       {fehler ? (
-        <Fehlerhinweis f={fehler} />
+        <Fehlerhinweis erklaerung={fehler} />
       ) : (
-        k.an && !d.verbunden && d.fehler && <Fehlerhinweis f={d.fehler}>FLUX versucht es weiter.</Fehlerhinweis>
+        konfig.an &&
+        !stand.verbunden &&
+        stand.fehler && <Fehlerhinweis erklaerung={stand.fehler}>FLUX versucht es weiter.</Fehlerhinweis>
       )}
-      {!d.app && !k.adresse && (
+      {!stand.app && !konfig.adresse && (
         <ol className="ha-schritte">
           <li>Installiere in Home Assistant die App „Mosquitto broker“ und starte sie.</li>
           <li>
@@ -172,9 +183,9 @@ function HomeAssistant({ melde }: { melde: Melde }) {
           <li>Trage hier die Adresse von Home Assistant und den Benutzer ein.</li>
         </ol>
       )}
-      {d.app ? (
+      {stand.app ? (
         <>
-          {!k.an && (
+          {!konfig.an && (
             <p>
               FLUX verwendet den „Mosquitto broker“ von Home Assistant und meldet sich dort selbst an. Installiere und
               starte ihn vorher unter <i>Einstellungen, Apps</i>.
@@ -189,17 +200,17 @@ function HomeAssistant({ melde }: { melde: Melde }) {
         zugang
       )}
       <div className="ui-reihe ui-abstand">
-        {(!k.an || geaendert) && (
+        {(!konfig.an || geaendert) && (
           <button
             type="button"
             className="ui-btn haupt"
-            disabled={busy || d.demo || !(d.app || e.adresse.trim())}
+            disabled={busy || stand.demo || !(stand.app || eingabe.adresse.trim())}
             onClick={verbinde}
           >
-            {busy ? "Einen Moment …" : k.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}
+            {busy ? "Einen Moment …" : konfig.an ? "Prüfen und übernehmen" : "Prüfen und verbinden"}
           </button>
         )}
-        {k.an && (
+        {konfig.an && (
           <button
             type="button"
             className="ui-btn"
@@ -214,31 +225,31 @@ function HomeAssistant({ melde }: { melde: Melde }) {
             Nicht mehr senden
           </button>
         )}
-        {d.verbunden && (
+        {stand.verbunden && (
           <button type="button" className="ui-btn gefahr" disabled={busy} onClick={entfernen}>
             Aus Home Assistant entfernen
           </button>
         )}
       </div>
       <GesendeteGeraete
-        l={d.geraete}
+        zeilen={stand.geraete}
         name="Home Assistant"
         busy={busy}
         onWahl={(g, an) =>
           tue(
-            { ohne: ohneDas(k.ohne, g.id, an) },
+            { ohne: ohneDas(konfig.ohne, g.id, an) },
             an ? `„${g.name}“ wird gesendet.` : `„${g.name}“ ist aus Home Assistant entfernt.`,
           )
         }
       />
       <Bedienung
-        l={d.bedienung}
-        letzter={d.letzter}
+        funktionen={stand.bedienung}
+        letzter={stand.letzter}
         name="Home Assistant"
         busy={busy}
         onWahl={(f, frei) =>
           tue(
-            { bedienung: mitDem(k.bedienung, f.id, frei) },
+            { bedienung: mitDem(konfig.bedienung, f.id, frei) },
             frei ? `„${f.name}“ ist freigegeben.` : `„${f.name}“ ist gesperrt.`,
           )
         }
@@ -272,10 +283,10 @@ function HomeAssistant({ melde }: { melde: Melde }) {
         <Formular>
           <TextFeld
             label="Discovery-Präfix"
-            wert={e.praefix}
+            wert={eingabe.praefix}
             platzhalter="homeassistant"
             hinweis="nur ändern, wenn es in Home Assistant geändert wurde"
-            onChange={(praefix) => setE({ ...e, praefix })}
+            onChange={(praefix) => setEingabe({ ...eingabe, praefix })}
           />
         </Formular>
         <p className="ui-neben">
@@ -287,16 +298,16 @@ function HomeAssistant({ melde }: { melde: Melde }) {
   );
 }
 
-const WO: Record<RestSystem, string> = {
+const ABLAGE: Record<RestSystem, string> = {
   iobroker: "FLUX legt seine Geräte in ioBroker unter 0_userdata.0.flux an.",
   openhab:
     "FLUX legt in openHAB die Gruppe „FLUX“ an, darin je Gerät eine Gruppe mit Items. Alle Namen beginnen mit FLUX_.",
 };
 
 function Rest({ art, melde }: { art: RestSystem; melde: Melde }) {
-  const { d, busy, rufe } = useRest(art);
+  const { d: stand, busy, rufe } = useRest(art);
   const name = SYSTEMNAME[art];
-  if (!d) return <div className="ui-leer">Wird geladen …</div>;
+  if (!stand) return <div className="ui-leer">Wird geladen …</div>;
   const tue = async (body: object, gut: string) => {
     const r = await rufe("", body);
     melde(r.ok ? { ok: true, text: gut } : { ok: false, text: r.error });
@@ -311,38 +322,38 @@ function Rest({ art, melde }: { art: RestSystem; melde: Melde }) {
       return;
     }
 
-    const r = await rufe("/entfernen", {});
-    melde(r.ok ? { ok: true, text: `Aus ${name} entfernt.` } : { ok: false, text: r.error });
+    const ergebnis = await rufe("/entfernen", {});
+    melde(ergebnis.ok ? { ok: true, text: `Aus ${name} entfernt.` } : { ok: false, text: ergebnis.error });
   };
 
   return (
     <>
-      <p className="ui-neben">{WO[art]}</p>
-      <RestZugang d={d} richtung="senden" busy={busy} rufe={rufe} melde={melde} mitToken />
+      <p className="ui-neben">{ABLAGE[art]}</p>
+      <RestZugang stand={stand} richtung="senden" busy={busy} rufe={rufe} melde={melde} mitToken />
       <GesendeteGeraete
-        l={d.senden.geraete}
+        zeilen={stand.senden.geraete}
         name={name}
         busy={busy}
         onWahl={(g, an) =>
           tue(
-            { ohne: ohneDas(d.zugang.ohne, g.id, an) },
+            { ohne: ohneDas(stand.zugang.ohne, g.id, an) },
             an ? `„${g.name}“ wird gesendet.` : `„${g.name}“ verschwindet aus ${name}.`,
           )
         }
       />
       <Bedienung
-        l={d.senden.bedienung}
-        letzter={d.senden.letzter}
+        funktionen={stand.senden.bedienung}
+        letzter={stand.senden.letzter}
         name={name}
         busy={busy}
         onWahl={(f, frei) =>
           tue(
-            { bedienung: mitDem(d.zugang.bedienung, f.id, frei) },
+            { bedienung: mitDem(stand.zugang.bedienung, f.id, frei) },
             frei ? `„${f.name}“ ist freigegeben.` : `„${f.name}“ ist gesperrt.`,
           )
         }
       />
-      {d.senden.an && (
+      {stand.senden.an && (
         <div className="ui-reihe ui-abstand">
           <button type="button" className="ui-btn gefahr" disabled={busy} onClick={entfernen}>
             Aus {name} entfernen
@@ -354,13 +365,13 @@ function Rest({ art, melde }: { art: RestSystem; melde: Melde }) {
 }
 
 export function SystemSenken({ melde }: { melde: Melde }) {
-  const { l, lade } = useSysteme();
+  const { l: kurzformen, lade } = useSysteme();
   const ruf = useAufgerufen();
   const sage: Melde = (m) => {
     lade();
     melde(m);
   };
-  if (!l) return null;
+  if (!kurzformen) return null;
   return (
     <Karte
       titel="Andere Systeme"
@@ -377,18 +388,22 @@ export function SystemSenken({ melde }: { melde: Melde }) {
         </>
       }
     >
-      {l.map((k) => (
+      {kurzformen.map((kurzform) => (
         <Klappzeile
-          key={`${k.art}${ruf.art === k.art ? ruf.n : ""}`}
-          auf={ruf.art === k.art ? "hin" : false}
-          punkt={farbe(k.senden)}
-          name={SYSTEMNAME[k.art]}
+          key={`${kurzform.art}${ruf.art === kurzform.art ? ruf.n : ""}`}
+          auf={ruf.art === kurzform.art ? "hin" : false}
+          punkt={farbe(kurzform.senden)}
+          name={SYSTEMNAME[kurzform.art]}
           neben={
-            !k.senden.an ? "bekommt keine Werte" : k.senden.verbunden ? "bekommt Werte von FLUX" : "nicht verbunden"
+            !kurzform.senden.an
+              ? "bekommt keine Werte"
+              : kurzform.senden.verbunden
+                ? "bekommt Werte von FLUX"
+                : "nicht verbunden"
           }
-          ruht={!k.senden.an}
+          ruht={!kurzform.senden.an}
         >
-          {k.art === "homeassistant" ? <HomeAssistant melde={sage} /> : <Rest art={k.art} melde={sage} />}
+          {kurzform.art === "homeassistant" ? <HomeAssistant melde={sage} /> : <Rest art={kurzform.art} melde={sage} />}
         </Klappzeile>
       ))}
     </Karte>

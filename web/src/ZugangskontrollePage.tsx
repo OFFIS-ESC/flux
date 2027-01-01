@@ -85,11 +85,11 @@ const ERGEBNIS: Record<string, string> = {
   "pin-erwartet": "wartet auf PIN",
 };
 
-const zeit = (s: string) => {
-  const d = new Date(s);
-  return isNaN(d.getTime())
-    ? s
-    : d.toLocaleString("de-DE", {
+const zeit = (sekunden: string) => {
+  const datum = new Date(sekunden);
+  return isNaN(datum.getTime())
+    ? sekunden
+    : datum.toLocaleString("de-DE", {
         day: "numeric",
         month: "numeric",
         hour: "2-digit",
@@ -117,18 +117,18 @@ const angepasst = (l: Eintrag[]): Eintrag[] =>
       : e,
   );
 
-const gilt = (e: Eintrag) => {
-  const t = e.wochentage;
+const gilt = (eintrag: Eintrag) => {
+  const tage = eintrag.wochentage;
   const teile = [
-    !t || t.length === 7
+    !tage || tage.length === 7
       ? ""
-      : t.length === 0
+      : tage.length === 0
         ? "kein Tag gewählt"
-        : TAGE.filter((x) => t.includes(x.v))
+        : TAGE.filter((x) => tage.includes(x.v))
             .map((x) => x.l)
             .join(", "),
-    e.vonUhr || e.bisUhr ? `${e.vonUhr ?? "0:00"} bis ${e.bisUhr ?? "24:00"} Uhr` : "",
-    e.ablauf ? `bis ${new Date(`${e.ablauf}T12:00:00`).toLocaleDateString("de-DE")}` : "",
+    eintrag.vonUhr || eintrag.bisUhr ? `${eintrag.vonUhr ?? "0:00"} bis ${eintrag.bisUhr ?? "24:00"} Uhr` : "",
+    eintrag.ablauf ? `bis ${new Date(`${eintrag.ablauf}T12:00:00`).toLocaleDateString("de-DE")}` : "",
   ].filter(Boolean);
 
   return teile.length ? teile.join(", ") : "immer gültig";
@@ -145,8 +145,8 @@ export function ZugangskontrollePage() {
   const [mehr, setMehr] = useState(25);
   const [ladefehler, setLadefehler] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setM(null), []);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const zu = useCallback(() => setMeldung(null), []);
 
   useEffect(() => {
     fetch("api/access/entries")
@@ -176,8 +176,8 @@ export function ZugangskontrollePage() {
     };
 
     lade();
-    const t = setInterval(lade, 3000);
-    return () => clearInterval(t);
+    const wecker = setInterval(lade, 3000);
+    return () => clearInterval(wecker);
   }, []);
 
   const liste = entwurf ?? gespeichert ?? [];
@@ -188,16 +188,16 @@ export function ZugangskontrollePage() {
     setEntwurf([...liste, { id, art: "card", wert: "", name: "", aktiv: true, aktionen: [], ...p }]);
   };
 
-  const schreibe = async (l: Eintrag[], text: string) => {
+  const schreibe = async (eintraege: Eintrag[], text: string) => {
     setBusy(true);
-    const r = await sende("api/access/entries", {
-      entries: l.map((e) => (e.wochentage?.length === 7 ? { ...e, wochentage: undefined } : e)),
+    const ergebnis = await sende("api/access/entries", {
+      entries: eintraege.map((e) => (e.wochentage?.length === 7 ? { ...e, wochentage: undefined } : e)),
     });
-    if (r.ok) {
-      setGespeichert(angepasst(r.entries ?? l));
+    if (ergebnis.ok) {
+      setGespeichert(angepasst(ergebnis.entries ?? eintraege));
       setEntwurf(null);
     }
-    setM(r.ok ? { ok: true, text } : { ok: false, text: `Nicht gespeichert: ${r.error}` });
+    setMeldung(ergebnis.ok ? { ok: true, text } : { ok: false, text: `Nicht gespeichert: ${ergebnis.error}` });
     setBusy(false);
   };
 
@@ -206,14 +206,14 @@ export function ZugangskontrollePage() {
     const ohneTag = liste.find((e) => e.wochentage?.length === 0);
     const ohneWert = liste.find((e) => e.aktiv && (!e.wert.trim() || (e.art === "kombi" && !e.pinWert?.trim())));
     if (ohneTag) {
-      return setM({
+      return setMeldung({
         ok: false,
         text: `Bei „${ohneTag.name || "ohne Name"}“ ist kein Wochentag gewählt. Zum Sperren schalte den Eintrag aus.`,
       });
     }
 
     if (ohneWert) {
-      return setM({ ok: false, text: `Bei „${ohneWert.name || "ohne Name"}“ fehlt die Kartennummer oder PIN.` });
+      return setMeldung({ ok: false, text: `Bei „${ohneWert.name || "ohne Name"}“ fehlt die Kartennummer oder PIN.` });
     }
     schreibe(liste, "Berechtigungen gespeichert.");
   };
@@ -252,18 +252,19 @@ export function ZugangskontrollePage() {
       )}
       {leser
         .filter((r) => r.gesperrtBis)
-        .map((r) => (
-          <Hinweisbox key={r.sourceId} art="fehler">
-            Zu viele falsche Eingaben an „{r.label}“. PINs gelten dort bis{" "}
-            {new Date(r.gesperrtBis!).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr nicht,
-            Karten öffnen weiter.{" "}
+        .map((leser) => (
+          <Hinweisbox key={leser.sourceId} art="fehler">
+            Zu viele falsche Eingaben an „{leser.label}“. PINs gelten dort bis{" "}
+            {new Date(leser.gesperrtBis!).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr
+            nicht, Karten öffnen weiter.{" "}
             <button
               type="button"
               className="ui-btn"
               onClick={async () => {
-                const x = await sende("api/access/entsperren", { sourceId: r.sourceId });
-                if (x.ok) setLeser((l) => l.map((y) => (y.sourceId === r.sourceId ? { ...y, gesperrtBis: null } : y)));
-                setM(
+                const x = await sende("api/access/entsperren", { sourceId: leser.sourceId });
+                if (x.ok)
+                  setLeser((l) => l.map((y) => (y.sourceId === leser.sourceId ? { ...y, gesperrtBis: null } : y)));
+                setMeldung(
                   x.ok ? { ok: true, text: "Sperre aufgehoben." } : { ok: false, text: `Nicht aufgehoben: ${x.error}` },
                 );
               }}
@@ -274,46 +275,50 @@ export function ZugangskontrollePage() {
         ))}
       {leser.length > 0 && (
         <Karte titel="Leser">
-          {leser.map((r) => {
-            const q = r.mqtt;
+          {leser.map((leser) => {
+            const broker = leser.mqtt;
             return (
               <Klappzeile
-                key={r.sourceId}
-                punkt={r.online ? "#3d9142" : r.online === false ? "#c62f26" : "#a9b6ae"}
-                name={r.label}
-                neben={r.letztesEreignis ? `zuletzt benutzt ${zeit(r.letztesEreignis.ts)}` : undefined}
-                wert={r.online ? "bereit" : r.online === false ? "nicht erreichbar" : "unbekannt"}
+                key={leser.sourceId}
+                punkt={leser.online ? "#3d9142" : leser.online === false ? "#c62f26" : "#a9b6ae"}
+                name={leser.label}
+                neben={leser.letztesEreignis ? `zuletzt benutzt ${zeit(leser.letztesEreignis.ts)}` : undefined}
+                wert={leser.online ? "bereit" : leser.online === false ? "nicht erreichbar" : "unbekannt"}
               >
-                {q?.extern && !q.verbunden && (
+                {broker?.extern && !broker.verbunden && (
                   <Hinweisbox art="fehler">
                     Keine Verbindung zum externen MQTT-Broker
-                    {q.offlineSeitMs != null && `, seit ${dauer(q.offlineSeitMs / 1000)}`}. FLUX versucht es weiter.
-                    {q.fehler && ` Letzter Fehler: ${q.fehler}`}
+                    {broker.offlineSeitMs != null && `, seit ${dauer(broker.offlineSeitMs / 1000)}`}. FLUX versucht es
+                    weiter.
+                    {broker.fehler && ` Letzter Fehler: ${broker.fehler}`}
                   </Hinweisbox>
                 )}
-                {q && !q.extern && q.brokerLaeuft && !q.clients && (
+                {broker && !broker.extern && broker.brokerLaeuft && !broker.clients && (
                   <Hinweisbox>
                     Am eingebauten MQTT-Broker ist kein Gerät angemeldet. Prüfe, ob der Leser diesen Rechner und Port
                     1883 verwendet.
                   </Hinweisbox>
                 )}
-                {r.nachrichtenEmpfangen === false && (
+                {leser.nachrichtenEmpfangen === false && (
                   <Hinweisbox>
-                    Vom Leser kam noch keine Nachricht. Erwartet werden {r.topicBasis}/status, /card und /pin.
+                    Vom Leser kam noch keine Nachricht. Erwartet werden {leser.topicBasis}/status, /card und /pin.
                   </Hinweisbox>
                 )}
                 <Werteliste
                   zeilen={[
-                    r.uptimeS != null && r.online === true && ["In Betrieb seit", dauer(r.uptimeS)],
-                    q && [
+                    leser.uptimeS != null && leser.online === true && ["In Betrieb seit", dauer(leser.uptimeS)],
+                    broker && [
                       "MQTT-Broker",
-                      q.extern
-                        ? `extern, ${q.verbunden ? "verbunden" : "getrennt"}`
-                        : q.brokerLaeuft
-                          ? `eingebaut, ${q.clients ?? 0} Geräte`
+                      broker.extern
+                        ? `extern, ${broker.verbunden ? "verbunden" : "getrennt"}`
+                        : broker.brokerLaeuft
+                          ? `eingebaut, ${broker.clients ?? 0} Geräte`
                           : "aus",
                     ],
-                    ...(q?.clientListe ?? []).map((c): [string, string] => [c.id, `seit ${dauer(c.seitMs / 1000)}`]),
+                    ...(broker?.clientListe ?? []).map((c): [string, string] => [
+                      c.id,
+                      `seit ${dauer(c.seitMs / 1000)}`,
+                    ]),
                   ]}
                 />
               </Klappzeile>
@@ -338,51 +343,56 @@ export function ZugangskontrollePage() {
         ) : liste.length === 0 ? (
           <div className="ui-leer">Es gibt noch keine Berechtigungen.</div>
         ) : (
-          liste.map((e) => (
+          liste.map((eintrag) => (
             <Klappzeile
-              key={e.id}
-              auf={e.id === neu && "hin"}
-              name={e.name || "ohne Name"}
-              neben={`${ART.find(([v]) => v === e.art)?.[1]}, ${gilt(e)}`}
-              ruht={!e.aktiv}
+              key={eintrag.id}
+              auf={eintrag.id === neu && "hin"}
+              name={eintrag.name || "ohne Name"}
+              neben={`${ART.find(([v]) => v === eintrag.art)?.[1]}, ${gilt(eintrag)}`}
+              ruht={!eintrag.aktiv}
               rechts={
                 <Schalter
-                  an={e.aktiv}
-                  label={`${e.name || "Eintrag"} gültig`}
-                  onChange={(aktiv) => setze(e.id, { aktiv })}
+                  an={eintrag.aktiv}
+                  label={`${eintrag.name || "Eintrag"} gültig`}
+                  onChange={(aktiv) => setze(eintrag.id, { aktiv })}
                 />
               }
             >
               <Formular>
                 <TextFeld
                   label="Name"
-                  wert={e.name}
+                  wert={eintrag.name}
                   platzhalter="z. B. Schlüsselanhänger"
-                  onChange={(name) => setze(e.id, { name })}
+                  onChange={(name) => setze(eintrag.id, { name })}
                 />
-                <WahlFeld label="Art" wert={e.art} optionen={ART} onChange={(art) => setze(e.id, { art })} />
+                <WahlFeld
+                  label="Art"
+                  wert={eintrag.art}
+                  optionen={ART}
+                  onChange={(art) => setze(eintrag.id, { art })}
+                />
                 <TextFeld
-                  label={e.art === "pin" ? "PIN" : "Kartennummer"}
-                  wert={e.wert}
-                  verdeckt={e.art === "pin" && !zeigen}
-                  onChange={(wert) => setze(e.id, { wert: wert.trim() })}
+                  label={eintrag.art === "pin" ? "PIN" : "Kartennummer"}
+                  wert={eintrag.wert}
+                  verdeckt={eintrag.art === "pin" && !zeigen}
+                  onChange={(wert) => setze(eintrag.id, { wert: wert.trim() })}
                 />
-                {e.art === "kombi" && (
+                {eintrag.art === "kombi" && (
                   <>
                     <TextFeld
                       label="danach PIN"
-                      wert={e.pinWert ?? ""}
+                      wert={eintrag.pinWert ?? ""}
                       verdeckt={!zeigen}
-                      onChange={(v) => setze(e.id, { pinWert: v.trim() })}
+                      onChange={(v) => setze(eintrag.id, { pinWert: v.trim() })}
                     />
                     <ZahlFeld
                       label="Zeit für die PIN"
                       einheit="s"
                       min={2}
                       max={60}
-                      wert={e.kombiTimeoutSek ?? 8}
+                      wert={eintrag.kombiTimeoutSek ?? 8}
                       onChange={(v) => {
-                        if (v !== "") setze(e.id, { kombiTimeoutSek: v });
+                        if (v !== "") setze(eintrag.id, { kombiTimeoutSek: v });
                       }}
                     />
                   </>
@@ -392,10 +402,10 @@ export function ZugangskontrollePage() {
               <Mehrfach
                 label="Wochentage"
                 optionen={TAGE}
-                an={(t) => !e.wochentage || e.wochentage.includes(t)}
+                an={(t) => !eintrag.wochentage || eintrag.wochentage.includes(t)}
                 onToggle={(t) => {
-                  const c = e.wochentage ?? TAGE.map((x) => x.v);
-                  setze(e.id, { wochentage: c.includes(t) ? c.filter((x) => x !== t) : [...c, t] });
+                  const c = eintrag.wochentage ?? TAGE.map((x) => x.v);
+                  setze(eintrag.id, { wochentage: c.includes(t) ? c.filter((x) => x !== t) : [...c, t] });
                 }}
               />
               <div style={{ marginTop: 10 }}>
@@ -403,36 +413,36 @@ export function ZugangskontrollePage() {
                   <DatumFeld
                     art="time"
                     label="von"
-                    wert={e.vonUhr}
-                    onChange={(v) => setze(e.id, { vonUhr: v || undefined })}
+                    wert={eintrag.vonUhr}
+                    onChange={(v) => setze(eintrag.id, { vonUhr: v || undefined })}
                   />
                   <DatumFeld
                     art="time"
                     label="bis"
-                    wert={e.bisUhr}
-                    onChange={(v) => setze(e.id, { bisUhr: v || undefined })}
+                    wert={eintrag.bisUhr}
+                    onChange={(v) => setze(eintrag.id, { bisUhr: v || undefined })}
                   />
                   <DatumFeld
                     label="letzter Tag"
-                    wert={e.ablauf}
-                    onChange={(v) => setze(e.id, { ablauf: v || undefined })}
+                    wert={eintrag.ablauf}
+                    onChange={(v) => setze(eintrag.id, { ablauf: v || undefined })}
                   />
                 </Formular>
               </div>
               <div className="ui-zwischen">Bei gültigem Zutritt</div>
               <Aktionen
-                l={e.aktionen ?? []}
-                d={daten}
+                aktionen={eintrag.aktionen ?? []}
+                daten={daten}
                 phase="on"
                 ohne={["timer"]}
                 leer="Noch keine Aktion. Der Zutritt wird nur protokolliert."
-                onChange={(aktionen) => setze(e.id, { aktionen })}
+                onChange={(aktionen) => setze(eintrag.id, { aktionen })}
               />
               <button
                 type="button"
                 className="ui-btn gefahr"
                 style={{ marginTop: 12 }}
-                onClick={() => setEntwurf(liste.filter((x) => x.id !== e.id))}
+                onClick={() => setEntwurf(liste.filter((x) => x.id !== eintrag.id))}
               >
                 Eintrag löschen
               </button>
@@ -465,16 +475,16 @@ export function ZugangskontrollePage() {
           <div className="ui-leer">Bisher wurde keine Karte gelesen und keine PIN eingegeben.</div>
         ) : (
           <>
-            {log.slice(0, mehr).map((e) => {
-              const art = e.art === "pin" ? "pin" : "card";
-              const bekannt = liste.some((x) => x.wert === e.wert || x.pinWert === e.wert);
-              const erg = e.ergebnis ? (ERGEBNIS[e.ergebnis] ?? e.ergebnis) : null;
+            {log.slice(0, mehr).map((ereignis) => {
+              const art = ereignis.art === "pin" ? "pin" : "card";
+              const bekannt = liste.some((x) => x.wert === ereignis.wert || x.pinWert === ereignis.wert);
+              const erg = ereignis.ergebnis ? (ERGEBNIS[ereignis.ergebnis] ?? ereignis.ergebnis) : null;
               return (
                 <Klappzeile
-                  key={e.id}
-                  punkt={e.ergebnis === "ok" ? "#3d9142" : "#a9b6ae"}
-                  name={e.name || (bekannt ? "bekannt" : "unbekannt")}
-                  neben={`${zeit(e.ts)}, ${art === "pin" ? "PIN" : "Karte"} ${geheim(art, e.wert)}${e.bits ? `, ${e.bits} Bit` : ""}${!bekannt && erg && erg !== "unbekannt" ? `, ${erg}` : ""}`}
+                  key={ereignis.id}
+                  punkt={ereignis.ergebnis === "ok" ? "#3d9142" : "#a9b6ae"}
+                  name={ereignis.name || (bekannt ? "bekannt" : "unbekannt")}
+                  neben={`${zeit(ereignis.ts)}, ${art === "pin" ? "PIN" : "Karte"} ${geheim(art, ereignis.wert)}${ereignis.bits ? `, ${ereignis.bits} Bit` : ""}${!bekannt && erg && erg !== "unbekannt" ? `, ${erg}` : ""}`}
                   wert={bekannt ? (erg ?? undefined) : undefined}
                   rechts={
                     !bekannt && gespeichert ? (
@@ -482,8 +492,8 @@ export function ZugangskontrollePage() {
                         type="button"
                         className="ui-btn"
                         onClick={() => {
-                          anlegen({ art, wert: e.wert });
-                          setM({
+                          anlegen({ art, wert: ereignis.wert });
+                          setMeldung({
                             ok: true,
                             text: "Als neue Berechtigung angelegt. Bitte Name und Aktionen ergänzen und speichern.",
                           });
@@ -504,7 +514,7 @@ export function ZugangskontrollePage() {
           </>
         )}
       </Karte>
-      <Meldung m={m} onZu={zu} />
+      <Meldung meldung={meldung} onZu={zu} />
     </Seite>
   );
 }

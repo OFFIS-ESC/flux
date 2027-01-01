@@ -4,7 +4,7 @@
 // Seite „Spritpreise“: aktuelle Preise der beobachteten Tankstellen und ihr Verlauf.
 
 import { useEffect, useMemo, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import {
   Blaettern,
@@ -42,13 +42,13 @@ const SORTEN = [
   { id: "diesel", l: "Diesel", farbe: "#c77f14" },
 ] as const;
 
-const euro = (v: number | null | undefined) => (v == null ? "–" : nf(v, 3));
+const euro = (v: number | null | undefined) => (v == null ? "–" : zahlText(v, 3));
 
 function Verlauf({ id, name }: { id: string; name: string }) {
   const heute = isoLokal();
   const [tage, setTage] = useState<1 | 7 | 31>(7);
   const [bis, setBis] = useState(heute);
-  const [d, setD] = useState<{ key: string; h: Punktwert[] } | null>(null);
+  const [geladen, setGeladen] = useState<{ key: string; h: Punktwert[] } | null>(null);
   const [aus, toggle] = useAusblenden();
   const key = `${tage}|${bis}`;
   useEffect(() => {
@@ -56,10 +56,10 @@ function Verlauf({ id, name }: { id: string; name: string }) {
     fetch(`api/fuel/history?sourceId=${encodeURIComponent(id)}&tage=${tage}&bis=${bis}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab) setD({ key, h: j.history ?? [] });
+        if (!ab) setGeladen({ key, h: j.history ?? [] });
       })
       .catch(() => {
-        if (!ab) setD({ key, h: [] });
+        if (!ab) setGeladen({ key, h: [] });
       });
 
     return () => {
@@ -67,14 +67,14 @@ function Verlauf({ id, name }: { id: string; name: string }) {
     };
   }, [id, key]);
 
-  const h = d?.key === key ? d.h : null;
+  const verlauf = geladen?.key === key ? geladen.h : null;
   const von = new Date(`${plusTage(bis, 1 - tage)}T00:00:00`).getTime();
   const ende = new Date(`${plusTage(bis, 1)}T00:00:00`).getTime();
   const werte = useMemo(
     () =>
-      SORTEN.map((s) => {
-        const roh = (h ?? []).flatMap((p) => {
-          const v = p[s.id];
+      SORTEN.map((sorte) => {
+        const roh = (verlauf ?? []).flatMap((p) => {
+          const v = p[sorte.id];
           const t = new Date(p.ts).getTime();
           return v != null && t >= von ? [[t, v] as [number, number]] : [];
         });
@@ -110,7 +110,7 @@ function Verlauf({ id, name }: { id: string; name: string }) {
 
         const nur = roh.map((p) => p[1]);
         return {
-          ...s,
+          ...sorte,
           punkte,
           best,
           min: nur.reduce((a, v) => Math.min(a, v), Infinity),
@@ -118,7 +118,7 @@ function Verlauf({ id, name }: { id: string; name: string }) {
           mittel: nur.reduce((a, v) => a + v, 0) / nur.length,
         };
       }).filter((s) => s.punkte.length > 1),
-    [h, von, tage],
+    [verlauf, von, tage],
   );
 
   return (
@@ -153,7 +153,7 @@ function Verlauf({ id, name }: { id: string; name: string }) {
         </div>
         <ChartDownloadButton dateiname={`spritpreise-${name}`} />
       </div>
-      {!h ? (
+      {!verlauf ? (
         <div className="ui-leer">Verlauf wird geladen …</div>
       ) : werte.length === 0 ? (
         <div className="ui-leer">Für diesen Zeitraum sind keine Preise gespeichert.</div>
@@ -166,7 +166,7 @@ function Verlauf({ id, name }: { id: string; name: string }) {
             von={von}
             bis={Math.min(ende, Math.max(Date.now(), von + 3600000))}
             einheit="€"
-            nk={3}
+            nachkommastellen={3}
             luecke={1800000}
             spielraum={0.005}
             beschreibung={`Preisverlauf ${name}`}
@@ -188,16 +188,16 @@ function Verlauf({ id, name }: { id: string; name: string }) {
                 </tr>
               </thead>
               <tbody>
-                {werte.map((s) => (
-                  <tr key={s.id}>
+                {werte.map((reihe) => (
+                  <tr key={reihe.id}>
                     <th scope="row">
-                      <Punkt farbe={s.farbe} />
-                      {s.l}
+                      <Punkt farbe={reihe.farbe} />
+                      {reihe.l}
                     </th>
-                    <td className="ui-gut">{euro(s.min)}</td>
-                    <td>{euro(s.mittel)}</td>
-                    <td>{euro(s.max)}</td>
-                    {tage > 1 && <td>{s.best ? `${s.best.i} Uhr` : "–"}</td>}
+                    <td className="ui-gut">{euro(reihe.min)}</td>
+                    <td>{euro(reihe.mittel)}</td>
+                    <td>{euro(reihe.max)}</td>
+                    {tage > 1 && <td>{reihe.best ? `${reihe.best.i} Uhr` : "–"}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -210,17 +210,17 @@ function Verlauf({ id, name }: { id: string; name: string }) {
 }
 
 export function SpritpreisePage() {
-  const [l, setL] = useState<Tankstelle[] | null>(null);
+  const [tankstellen, setTankstellen] = useState<Tankstelle[] | null>(null);
   useEffect(() => {
     const lade = () =>
       fetch("api/fuel/devices")
         .then((r) => r.json())
-        .then((j) => setL(j.devices ?? []))
-        .catch(() => setL((p) => p ?? []));
+        .then((j) => setTankstellen(j.devices ?? []))
+        .catch(() => setTankstellen((p) => p ?? []));
 
     lade();
-    const t = setInterval(lade, 60000);
-    return () => clearInterval(t);
+    const wecker = setInterval(lade, 60000);
+    return () => clearInterval(wecker);
   }, []);
 
   return (
@@ -234,11 +234,11 @@ export function SpritpreisePage() {
         </p>
       }
     >
-      {!l ? (
+      {!tankstellen ? (
         <Karte>
           <div className="ui-leer">Preise werden geladen …</div>
         </Karte>
-      ) : l.length === 0 ? (
+      ) : tankstellen.length === 0 ? (
         <Karte>
           <div className="ui-leer">
             Es ist keine Tankstelle eingerichtet. Lege unter Einstellungen, Quellen eine neue mit der Rolle
@@ -246,34 +246,34 @@ export function SpritpreisePage() {
           </div>
         </Karte>
       ) : (
-        l.map((d) => (
+        tankstellen.map((tankstelle) => (
           <Karte
-            key={d.sourceId}
-            titel={d.label}
+            key={tankstelle.sourceId}
+            titel={tankstelle.label}
             zusatz={
-              d.ok && d.ts
-                ? `Stand ${new Date(d.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`
+              tankstelle.ok && tankstelle.ts
+                ? `Stand ${new Date(tankstelle.ts).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`
                 : undefined
             }
             rechts={
-              d.status && d.status !== "open" ? (
-                <span className="ui-marke">{d.status === "closed" ? "geschlossen" : "keine Preise"}</span>
+              tankstelle.status && tankstelle.status !== "open" ? (
+                <span className="ui-marke">{tankstelle.status === "closed" ? "geschlossen" : "keine Preise"}</span>
               ) : undefined
             }
           >
-            {!d.ok ? (
+            {!tankstelle.ok ? (
               <Hinweisbox art="fehler">
-                Die Preise konnten nicht abgerufen werden{d.error ? `: ${d.error}` : "."}
+                Die Preise konnten nicht abgerufen werden{tankstelle.error ? `: ${tankstelle.error}` : "."}
               </Hinweisbox>
             ) : (
               <Kennzahlen>
-                {SORTEN.filter((s) => d[s.id] != null).map((s) => (
-                  <Kennzahl key={s.id} label={s.l} wert={euro(d[s.id])} einheit="€" />
+                {SORTEN.filter((s) => tankstelle[s.id] != null).map((s) => (
+                  <Kennzahl key={s.id} label={s.l} wert={euro(tankstelle[s.id])} einheit="€" />
                 ))}
               </Kennzahlen>
             )}
-            {d.persist ? (
-              <Verlauf id={d.sourceId} name={d.label} />
+            {tankstelle.persist ? (
+              <Verlauf id={tankstelle.sourceId} name={tankstelle.label} />
             ) : (
               <p className="ui-neben" style={{ marginTop: 8 }}>
                 Für einen Verlauf schalte bei der Quelle „Preise lokal speichern“ ein.

@@ -225,24 +225,26 @@ function detektorCfg(id: AnomalieDetektorId): AnomalieDetektorConfig | undefined
 // Grobe Sonnenstands-Berechnung: liefert die Sonnenhöhe über dem Horizont (Grad)
 // für Koordinaten und Zeitpunkt. Positiv = über Horizont (Tag). Genauigkeit
 // reicht für die Tag/Nacht-Unterscheidung völlig aus.
-function sonnenhoeheGrad(lat: number, lon: number, d: Date): number {
+function sonnenhoeheGrad(lat: number, lon: number, datum: Date): number {
   const rad = Math.PI / 180;
   const tag = Math.floor(
-    (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000,
+    (Date.UTC(datum.getUTCFullYear(), datum.getUTCMonth(), datum.getUTCDate()) -
+      Date.UTC(datum.getUTCFullYear(), 0, 0)) /
+      86400000,
   );
   // Deklination der Sonne (Näherung).
   const dekl = 23.45 * Math.sin((rad * 360 * (284 + tag)) / 365);
   // Stundenwinkel aus der wahren Ortszeit (Näherung ohne Zeitgleichung).
-  const stundenUTC = d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600;
+  const stundenUTC = datum.getUTCHours() + datum.getUTCMinutes() / 60 + datum.getUTCSeconds() / 3600;
   const wahreOrtszeit = stundenUTC + lon / 15;
   const stundenwinkel = (wahreOrtszeit - 12) * 15;
-  const h =
+  const hoehe =
     Math.asin(
       Math.sin(lat * rad) * Math.sin(dekl * rad) +
         Math.cos(lat * rad) * Math.cos(dekl * rad) * Math.cos(stundenwinkel * rad),
     ) / rad;
 
-  return h;
+  return hoehe;
 }
 
 // Ist es gerade "PV-Zeit"? Kombiniert robust: Sonne merklich über Horizont
@@ -254,20 +256,20 @@ export function istPvZeit(ctx: Pick<AnomalieKontext, "pvStraenge" | "standort" |
   if (pvGesamt > 25) return true; // Anlage liefert noch -> Tag
   if (ctx.standort && Number.isFinite(ctx.standort.lat) && Number.isFinite(ctx.standort.lon)) {
     const jetzt = new Date(ctx.jetztMs);
-    const h = sonnenhoeheGrad(ctx.standort.lat, ctx.standort.lon, jetzt);
+    const hoehe = sonnenhoeheGrad(ctx.standort.lat, ctx.standort.lon, jetzt);
     // Puffer nach Sonnenaufgang: Wechselrichter brauchen nach dem astronomischen
     // Sonnenaufgang noch etwas, bis sie hochfahren und antworten. Erst 30 min nach
     // Sonnenaufgang gilt PV-Zeit – vorher wird ein stummer WR NICHT als Ausfall
     // gewertet. (Abends bleibt es beim direkten Horizont, damit ein echter Ausfall
     // am Nachmittag weiterhin erkannt wird.)
     const hVor30 = sonnenhoeheGrad(ctx.standort.lat, ctx.standort.lon, new Date(ctx.jetztMs - 30 * 60 * 1000));
-    const steigt = h > hVor30; // morgens steigt die Sonne
+    const steigt = hoehe > hVor30; // morgens steigt die Sonne
     if (steigt) {
       // Morgens: erst PV-Zeit, wenn die Sonne schon vor 30 min über dem Horizont war.
       return hVor30 > -2;
     }
     // Nachmittags/Abends: direkt am Horizont (kein Puffer nötig).
-    return h > -2;
+    return hoehe > -2;
   }
 
   // Ohne Standort: nur die Erzeugung als Kriterium.
@@ -279,33 +281,33 @@ function detektorSourceOffline(ctx: AnomalieKontext, cfg: AnomalieDetektorConfig
   const minSek = cfg.params.minSekunden ?? 120;
   const pvZeit = istPvZeit(ctx);
   const out: Befund[] = [];
-  for (const q of ctx.quellen) {
-    if (!q.enabled) continue;
-    if (cfg.ignoriert.includes(q.id)) continue;
-    const schwelleSek = Math.max(faktor * q.intervalSec, minSek);
-    const stilleSek = q.lastSuccess == null ? Infinity : (ctx.jetztMs - q.lastSuccess) / 1000;
+  for (const quelle of ctx.quellen) {
+    if (!quelle.enabled) continue;
+    if (cfg.ignoriert.includes(quelle.id)) continue;
+    const schwelleSek = Math.max(faktor * quelle.intervalSec, minSek);
+    const stilleSek = quelle.lastSuccess == null ? Infinity : (ctx.jetztMs - quelle.lastSuccess) / 1000;
     let auffaellig = stilleSek > schwelleSek;
     // Sonnenuntergang-Ausnahme: PV-Wechselrichter sind DC-versorgt und gehen bei
     // Dunkelheit offline. Ist gerade keine PV-Zeit (Nacht + keine Erzeugung),
     // wird ein stummer PV-Wechselrichter NICHT als Ausfall gemeldet.
-    if (auffaellig && q.role === "pv" && !pvZeit) auffaellig = false;
+    if (auffaellig && quelle.role === "pv" && !pvZeit) auffaellig = false;
     // Neustart-Schonfrist: In den ersten 30 min nach dem Start von FLUX hatten die
     // Quellen noch keine (ausreichende) Gelegenheit zu antworten – besonders solche
     // mit seltenem Sendeintervall. Ein "noch nie ausgelesen" (lastSuccess == null)
     // wird daher erst nach der Schonfrist gemeldet, um Neustart-Rauschen zu vermeiden.
-    if (auffaellig && q.lastSuccess == null && ctx.startMs != null && ctx.jetztMs - ctx.startMs < 30 * 60 * 1000) {
+    if (auffaellig && quelle.lastSuccess == null && ctx.startMs != null && ctx.jetztMs - ctx.startMs < 30 * 60 * 1000) {
       auffaellig = false;
     }
     // "Ausgeschaltet"-Ausnahme: Ist die Quelle über einen verknüpften Schalter
     // (powerSourceId) stromlos geschaltet, ist ein fehlgeschlagener Abruf normal
     // (z. B. Prusa-Drucker, dessen Shelly aus ist) – dann kein Ausfall melden.
-    if (auffaellig && q.ausgeschaltet) auffaellig = false;
+    if (auffaellig && quelle.ausgeschaltet) auffaellig = false;
     out.push({
-      objektId: q.id,
-      objektName: q.label,
+      objektId: quelle.id,
+      objektName: quelle.label,
       auffaellig,
       detail: auffaellig
-        ? q.lastSuccess == null
+        ? quelle.lastSuccess == null
           ? "Noch nie erfolgreich abgefragt."
           : `Seit ${Math.round(stilleSek / 60)} min keine Antwort (Schwelle ${Math.round(schwelleSek / 60)} min).`
         : "",
@@ -319,10 +321,10 @@ function detektorSourceOffline(ctx: AnomalieKontext, cfg: AnomalieDetektorConfig
             felder: [
               {
                 label: "Quelle stumm seit",
-                wert: q.lastSuccess == null ? "noch nie geantwortet" : `${Math.round(stilleSek / 60)} min`,
+                wert: quelle.lastSuccess == null ? "noch nie geantwortet" : `${Math.round(stilleSek / 60)} min`,
                 hervor: true,
               },
-              { label: "Poll-Intervall der Quelle", wert: `${q.intervalSec} s` },
+              { label: "Poll-Intervall der Quelle", wert: `${quelle.intervalSec} s` },
               {
                 label: "Ausfall-Schwelle",
                 wert: `${Math.round(schwelleSek / 60)} min (= ${faktor}× Intervall, mind. ${Math.round(minSek / 60)} min)`,
@@ -356,18 +358,18 @@ function detektorPvString(ctx: AnomalieKontext, cfg: AnomalieDetektorConfig): Be
   const straenge = ctx.pvStraenge.filter((s) => !cfg.ignoriert.includes(s.id));
   const out: Befund[] = [];
 
-  for (const s of straenge) {
+  for (const strang of straenge) {
     // NUR Stränge desselben Wechselrichters (gleiche Gruppe/IP) als Referenz.
-    const gruppe = s.gruppe ?? s.id;
-    const andere = straenge.filter((x) => x.id !== s.id && (x.gruppe ?? x.id) === gruppe).map((x) => x.watt);
+    const gruppe = strang.gruppe ?? strang.id;
+    const andere = straenge.filter((x) => x.id !== strang.id && (x.gruppe ?? x.id) === gruppe).map((x) => x.watt);
     if (andere.length === 0) {
       // Einzelner Strang am Wechselrichter -> kein interner Vergleich möglich.
       out.push({
-        objektId: s.id,
-        objektName: s.label,
+        objektId: strang.id,
+        objektName: strang.label,
         auffaellig: false,
         detail: "",
-        messwerte: { watt: Math.round(s.watt), referenzW: 0 },
+        messwerte: { watt: Math.round(strang.watt), referenzW: 0 },
       });
 
       continue;
@@ -376,34 +378,34 @@ function detektorPvString(ctx: AnomalieKontext, cfg: AnomalieDetektorConfig): Be
     const ref = median(andere);
     if (ref < minWatt) {
       out.push({
-        objektId: s.id,
-        objektName: s.label,
+        objektId: strang.id,
+        objektName: strang.label,
         auffaellig: false,
         detail: "",
-        messwerte: { watt: Math.round(s.watt), referenzW: Math.round(ref) },
+        messwerte: { watt: Math.round(strang.watt), referenzW: Math.round(ref) },
       });
 
       continue;
     }
 
-    const auffaellig = s.watt < ref * anteil;
+    const auffaellig = strang.watt < ref * anteil;
     out.push({
-      objektId: s.id,
-      objektName: s.label,
+      objektId: strang.id,
+      objektName: strang.label,
       auffaellig,
       detail: auffaellig
-        ? `Liefert ${Math.round(s.watt)} W, andere Stränge desselben Wechselrichters im Mittel ${Math.round(ref)} W (unter ${Math.round(anteil * 100)} %).`
+        ? `Liefert ${Math.round(strang.watt)} W, andere Stränge desselben Wechselrichters im Mittel ${Math.round(ref)} W (unter ${Math.round(anteil * 100)} %).`
         : "",
-      messwerte: { watt: Math.round(s.watt), referenzW: Math.round(ref) },
+      messwerte: { watt: Math.round(strang.watt), referenzW: Math.round(ref) },
       begruendung: auffaellig
         ? {
             titel: "Warum wurde das gemeldet?",
             felder: [
-              { label: "Dieser Strang liefert", wert: `${Math.round(s.watt)} W`, hervor: true },
+              { label: "Dieser Strang liefert", wert: `${Math.round(strang.watt)} W`, hervor: true },
               { label: "Andere Stränge am selben Wechselrichter (Median)", wert: `${Math.round(ref)} W` },
               {
                 label: "Verhältnis",
-                wert: `${Math.round((s.watt / (ref || 1)) * 100)} % (Alarm unter ${Math.round(anteil * 100)} %)`,
+                wert: `${Math.round((strang.watt / (ref || 1)) * 100)} % (Alarm unter ${Math.round(anteil * 100)} %)`,
               },
             ],
           }
@@ -493,9 +495,9 @@ function detektorVerbrauchBaseline(ctx: AnomalieKontext, cfg: AnomalieDetektorCo
   }
 
   const out: Befund[] = [];
-  for (const v of verbraucher) {
-    if (cfg.ignoriert.includes(v.id)) continue;
-    const tage = perConsumer.get(v.id);
+  for (const verbraucher0 of verbraucher) {
+    if (cfg.ignoriert.includes(verbraucher0.id)) continue;
+    const tage = perConsumer.get(verbraucher0.id);
     if (!tage) continue;
     const heuteKwh = tage.get(tag) ?? 0;
     const basis: number[] = [];
@@ -509,7 +511,7 @@ function detektorVerbrauchBaseline(ctx: AnomalieKontext, cfg: AnomalieDetektorCo
     const variationsKoeff = mittel > 0 ? sigma / mittel : Infinity;
 
     // Selbst-Aussparung zu unregelmäßiger Geräte (außer erzwungen).
-    if (variationsKoeff > maxVarK && !erzwungen.includes(v.id)) continue;
+    if (variationsKoeff > maxVarK && !erzwungen.includes(verbraucher0.id)) continue;
 
     // Für die eingefrorene Verlaufsgrafik: chronologische Tageswerte der Baseline.
     const verlaufTage = [...tage.entries()]
@@ -520,8 +522,8 @@ function detektorVerbrauchBaseline(ctx: AnomalieKontext, cfg: AnomalieDetektorCo
     // Befund "läuft nicht mehr": heute praktisch 0 trotz üblichem Verbrauch.
     if (heuteKwh < mittel * ausfallAnteil) {
       out.push({
-        objektId: v.id,
-        objektName: v.label,
+        objektId: verbraucher0.id,
+        objektName: verbraucher0.label,
         auffaellig: true,
         detail: `Nur ${zahl(heuteKwh)} kWh am ${tagText}, üblich sind ${zahl(mittel)} kWh. Läuft das Gerät noch?`,
         messwerte: { heuteKwh: round2(heuteKwh), mittelKwh: round2(mittel), sigmaKwh: round2(sigma) },
@@ -544,8 +546,8 @@ function detektorVerbrauchBaseline(ctx: AnomalieKontext, cfg: AnomalieDetektorCo
     const schwelle = mittel + sigmaFaktor * sigma;
     if (heuteKwh > schwelle && heuteKwh > mittel * 1.2) {
       out.push({
-        objektId: v.id,
-        objektName: v.label,
+        objektId: verbraucher0.id,
+        objektName: verbraucher0.label,
         auffaellig: true,
         detail: `${zahl(heuteKwh)} kWh am ${tagText}, üblich sind ${zahl(mittel)} ± ${zahl(sigma)} kWh (auffällig hoch).`,
         messwerte: {
@@ -578,8 +580,8 @@ function detektorVerbrauchBaseline(ctx: AnomalieKontext, cfg: AnomalieDetektorCo
     // Sonst: dieser Verbraucher ist heute normal. EXPLIZIT normalen Befund liefern,
     // damit der Lebenszyklus eine gestrige Anomalie dieses Geräts beenden kann.
     out.push({
-      objektId: v.id,
-      objektName: v.label,
+      objektId: verbraucher0.id,
+      objektName: verbraucher0.label,
       auffaellig: false,
       detail: "",
       messwerte: { heuteKwh: round2(heuteKwh), mittelKwh: round2(mittel) },
@@ -639,23 +641,23 @@ export function getBaselineTransparenz(verbraucher: Array<{ id: string; label: s
   }
 
   const out: BaselineTransparenz[] = [];
-  for (const v of verbraucher) {
-    const tageRoh = (perConsumer.get(v.id) ?? []).sort((a, b) => a.tag.localeCompare(b.tag));
+  for (const verbraucher0 of verbraucher) {
+    const tageRoh = (perConsumer.get(verbraucher0.id) ?? []).sort((a, b) => a.tag.localeCompare(b.tag));
     const werte = tageRoh.map((t) => t.kwh);
     const mittel = werte.length ? werte.reduce((a, b) => a + b, 0) / werte.length : 0;
     const varianz = werte.length ? werte.reduce((a, b) => a + (b - mittel) ** 2, 0) / werte.length : 0;
     const sigma = Math.sqrt(varianz);
     const varK = mittel > 0 ? sigma / mittel : Infinity;
-    const geeignet = mittel >= minKwh && (varK <= maxVarK || erzwungen.includes(v.id));
+    const geeignet = mittel >= minKwh && (varK <= maxVarK || erzwungen.includes(verbraucher0.id));
     out.push({
-      objektId: v.id,
-      objektName: v.label,
+      objektId: verbraucher0.id,
+      objektName: verbraucher0.label,
       mittelKwh: round2(mittel),
       sigmaKwh: round2(sigma),
       variationsKoeffProzent: Number.isFinite(varK) ? Math.round(varK * 100) : 999,
       geeignet,
-      erzwungen: erzwungen.includes(v.id),
-      ignoriert: cfg.ignoriert.includes(v.id),
+      erzwungen: erzwungen.includes(verbraucher0.id),
+      ignoriert: cfg.ignoriert.includes(verbraucher0.id),
       tageBasis: werte.length,
       schwelleObenKwh: round2(mittel + sigmaFaktor * sigma),
       schwelleUntenKwh: round2(mittel * ausfallAnteil),
@@ -707,16 +709,17 @@ function detektorUrlaub(ctx: AnomalieKontext, cfg: AnomalieDetektorConfig): Befu
   // Wasserabgabe im Urlaub (falls aktiviert).
   if (cfg.ueberwacheWasser) {
     // Schon der erste Liter zählt. Was vor dem Einschalten lief, zählt nicht.
-    const w = ctx.wasser;
-    const fliesst = !!w && w.zuletztMs >= (urlaubAb ?? 0) && ctx.jetztMs - w.zuletztMs < WASSER_NACHLAUF_MS;
-    const l = w ? Math.max(1, Math.round(w.liter)) : 0;
+    const wasser = ctx.wasser;
+    const fliesst =
+      !!wasser && wasser.zuletztMs >= (urlaubAb ?? 0) && ctx.jetztMs - wasser.zuletztMs < WASSER_NACHLAUF_MS;
+    const liter = wasser ? Math.max(1, Math.round(wasser.liter)) : 0;
     out.push({
       objektId: "wasser",
       objektName: "Wasser",
       auffaellig: fliesst,
       sofort: true,
-      detail: fliesst ? `Es fließt Wasser, bisher ${l} Liter, obwohl Urlaub (bis ${bis}).` : "",
-      messwerte: { fliesst: fliesst ? 1 : 0, liter: fliesst ? l : 0 },
+      detail: fliesst ? `Es fließt Wasser, bisher ${liter} Liter, obwohl Urlaub (bis ${bis}).` : "",
+      messwerte: { fliesst: fliesst ? 1 : 0, liter: fliesst ? liter : 0 },
     });
   }
 
@@ -725,25 +728,25 @@ function detektorUrlaub(ctx: AnomalieKontext, cfg: AnomalieDetektorConfig): Befu
   const hueUeberwacht = cfg.ueberwachteHue ?? [];
   for (const svc of hueUeberwacht) {
     if (cfg.ignoriert.includes(svc)) continue;
-    const g = ctx.hueGeraete?.find((h) => h.serviceId === svc);
-    if (!g) continue;
+    const leuchte = ctx.hueGeraete?.find((h) => h.serviceId === svc);
+    if (!leuchte) continue;
     let auffaellig = false;
     let detail = "";
-    if (g.kind === "motion") {
-      auffaellig = g.motion === true;
-      if (auffaellig) detail = `Bewegung erkannt (${g.name}), obwohl Urlaub.`;
-    } else if (g.kind === "light") {
-      auffaellig = g.on === true;
-      if (auffaellig) detail = `Leuchte „${g.name}" ist an, obwohl Urlaub.`;
+    if (leuchte.kind === "motion") {
+      auffaellig = leuchte.motion === true;
+      if (auffaellig) detail = `Bewegung erkannt (${leuchte.name}), obwohl Urlaub.`;
+    } else if (leuchte.kind === "light") {
+      auffaellig = leuchte.on === true;
+      if (auffaellig) detail = `Leuchte „${leuchte.name}" ist an, obwohl Urlaub.`;
     }
 
     out.push({
       objektId: `hue:${svc}`,
-      objektName: g.name,
+      objektName: leuchte.name,
       auffaellig,
       detail,
       sofort: true,
-      messwerte: g.kind === "motion" ? { bewegung: g.motion ? 1 : 0 } : { an: g.on ? 1 : 0 },
+      messwerte: leuchte.kind === "motion" ? { bewegung: leuchte.motion ? 1 : 0 } : { an: leuchte.on ? 1 : 0 },
     });
   }
 
@@ -824,11 +827,11 @@ export function tickAnomalie(ctx: AnomalieKontext): void {
     } // ein defekter Detektor darf die anderen nicht stören
 
     const bestMin = bestaetigungMin(cfg.id, cfg);
-    for (const b of befunde) {
-      const key = schluessel(cfg.id, b.objektId);
+    for (const befund of befunde) {
+      const key = schluessel(cfg.id, befund.objektId);
       const vorhanden = laufend.get(key);
 
-      if (b.auffaellig) {
+      if (befund.auffaellig) {
         if (!vorhanden) {
           // Neuer Kandidat. Bei Detektoren mit Bestätigungsdauer erst nach Ablauf
           // wirklich als Anomalie führen – bis dahin nur vormerken.
@@ -836,19 +839,19 @@ export function tickAnomalie(ctx: AnomalieKontext): void {
             id: neueId(),
             detektorId: cfg.id,
             detektorName: DETEKTOR_NAMEN[cfg.id],
-            objektId: b.objektId,
-            objektName: b.objektName,
+            objektId: befund.objektId,
+            objektName: befund.objektName,
             status: bestMin > 0 ? "aktiv" : "aktiv",
             seit: jetztIso,
             zuletztGesehen: jetztIso,
             beendetAm: null,
             quittiertAm: null,
-            detail: b.detail,
-            messwerte: b.messwerte,
-            begruendung: b.begruendung, // eingefroren zum Auslösezeitpunkt
+            detail: befund.detail,
+            messwerte: befund.messwerte,
+            begruendung: befund.begruendung, // eingefroren zum Auslösezeitpunkt
             normalSeitMs: null,
             auffaelligSeitMs: jetzt,
-            sofort: b.sofort,
+            sofort: befund.sofort,
           });
 
           // Bei Bestätigungsdauer > 0: noch NICHT als bestätigt melden.
@@ -858,8 +861,8 @@ export function tickAnomalie(ctx: AnomalieKontext): void {
           // Weiterhin auffällig -> aktualisieren, Normal-Timer zurücksetzen.
           vorhanden.normalSeitMs = null;
           vorhanden.zuletztGesehen = jetztIso;
-          vorhanden.detail = b.detail;
-          vorhanden.messwerte = b.messwerte;
+          vorhanden.detail = befund.detail;
+          vorhanden.messwerte = befund.messwerte;
           // Quittierte, weiterhin auffällige bleiben quittiert (unterdrückt).
         }
 
@@ -968,7 +971,7 @@ import type { AnomalieVorschlag } from "./types.js";
 // Vorschläge zu den Schwellen, abgeleitet aus den Rückmeldungen des Nutzers.
 export function getAnomalieVorschlaege(): AnomalieVorschlag[] {
   const schwelle = Math.max(2, config.vorschlagSchwelle ?? 3);
-  const fb = db.loadAnomalieFeedback(1000) as Array<{
+  const rueckmeldungen = db.loadAnomalieFeedback(1000) as Array<{
     detektorId: AnomalieDetektorId;
     objektId: string;
     objektName: string;
@@ -981,84 +984,84 @@ export function getAnomalieVorschlaege(): AnomalieVorschlag[] {
     { detektorId: AnomalieDetektorId; objektId: string; objektName: string; art: string; n: number }
   >();
   const proDetektor = new Map<string, { detektorId: AnomalieDetektorId; art: string; n: number }>();
-  for (const e of fb) {
-    if (!e.feedback) continue;
-    const kObj = `${e.detektorId}|${e.objektId}|${e.feedback}`;
-    const o = proObjekt.get(kObj) ?? {
-      detektorId: e.detektorId,
-      objektId: e.objektId,
-      objektName: e.objektName,
-      art: e.feedback,
+  for (const rueckmeldung of rueckmeldungen) {
+    if (!rueckmeldung.feedback) continue;
+    const kObj = `${rueckmeldung.detektorId}|${rueckmeldung.objektId}|${rueckmeldung.feedback}`;
+    const objekt = proObjekt.get(kObj) ?? {
+      detektorId: rueckmeldung.detektorId,
+      objektId: rueckmeldung.objektId,
+      objektName: rueckmeldung.objektName,
+      art: rueckmeldung.feedback,
       n: 0,
     };
 
-    o.n++;
-    proObjekt.set(kObj, o);
-    const kDet = `${e.detektorId}|${e.feedback}`;
-    const dd = proDetektor.get(kDet) ?? { detektorId: e.detektorId, art: e.feedback, n: 0 };
-    dd.n++;
-    proDetektor.set(kDet, dd);
+    objekt.n++;
+    proObjekt.set(kObj, objekt);
+    const kDet = `${rueckmeldung.detektorId}|${rueckmeldung.feedback}`;
+    const detektor = proDetektor.get(kDet) ?? { detektorId: rueckmeldung.detektorId, art: rueckmeldung.feedback, n: 0 };
+    detektor.n++;
+    proDetektor.set(kDet, detektor);
   }
 
   const out: AnomalieVorschlag[] = [];
   // 1) Fehlalarm-Muster je Objekt -> "ignorieren"-Vorschlag.
-  for (const o of proObjekt.values()) {
-    if (o.art !== "fehlalarm" || o.n < schwelle) continue;
-    const cfg = config.detektoren.find((d) => d.id === o.detektorId);
-    if (cfg?.ignoriert.includes(o.objektId)) continue; // schon ignoriert
+  for (const objekt of proObjekt.values()) {
+    if (objekt.art !== "fehlalarm" || objekt.n < schwelle) continue;
+    const cfg = config.detektoren.find((d) => d.id === objekt.detektorId);
+    if (cfg?.ignoriert.includes(objekt.objektId)) continue; // schon ignoriert
     out.push({
-      id: `ign|${o.detektorId}|${o.objektId}`,
+      id: `ign|${objekt.detektorId}|${objekt.objektId}`,
       art: "ignorieren",
-      detektorId: o.detektorId,
-      detektorName: DETEKTOR_NAMEN[o.detektorId],
-      objektId: o.objektId,
-      objektName: o.objektName,
-      text: `„${o.objektName}" wurde ${o.n}× als Fehlalarm bewertet (${DETEKTOR_NAMEN[o.detektorId]}). Für dieses Objekt die Überwachung deaktivieren?`,
-      anzahl: o.n,
-      aktion: { typ: "ignorieren", detektorId: o.detektorId, objektId: o.objektId },
+      detektorId: objekt.detektorId,
+      detektorName: DETEKTOR_NAMEN[objekt.detektorId],
+      objektId: objekt.objektId,
+      objektName: objekt.objektName,
+      text: `„${objekt.objektName}" wurde ${objekt.n}× als Fehlalarm bewertet (${DETEKTOR_NAMEN[objekt.detektorId]}). Für dieses Objekt die Überwachung deaktivieren?`,
+      anzahl: objekt.n,
+      aktion: { typ: "ignorieren", detektorId: objekt.detektorId, objektId: objekt.objektId },
     });
   }
 
   // 2) Detektorweites Fehlalarm-Muster (viele Objekte) -> Empfindlichkeit senken.
-  for (const dd of proDetektor.values()) {
-    if (dd.art !== "fehlalarm" || dd.n < schwelle * 2) continue; // strenger, weil global
+  for (const detektor of proDetektor.values()) {
+    if (detektor.art !== "fehlalarm" || detektor.n < schwelle * 2) continue; // strenger, weil global
     // nur, wenn nicht schon ein einzelner Objekt-Vorschlag dominiert
     const einzelne = [...proObjekt.values()].filter(
-      (o) => o.detektorId === dd.detektorId && o.art === "fehlalarm" && o.n >= schwelle,
+      (o) => o.detektorId === detektor.detektorId && o.art === "fehlalarm" && o.n >= schwelle,
     );
 
     if (einzelne.length >= 2) {
       out.push({
-        id: `emp|${dd.detektorId}`,
+        id: `emp|${detektor.detektorId}`,
         art: "empfindlichkeit-senken",
-        detektorId: dd.detektorId,
-        detektorName: DETEKTOR_NAMEN[dd.detektorId],
+        detektorId: detektor.detektorId,
+        detektorName: DETEKTOR_NAMEN[detektor.detektorId],
         objektId: null,
         objektName: null,
-        text: `${DETEKTOR_NAMEN[dd.detektorId]} lieferte ${dd.n} Fehlalarme über mehrere Objekte. Empfindlichkeit dieses Detektors senken?`,
-        anzahl: dd.n,
-        aktion: { typ: "empfindlichkeit-senken", detektorId: dd.detektorId },
+        text: `${DETEKTOR_NAMEN[detektor.detektorId]} lieferte ${detektor.n} Fehlalarme über mehrere Objekte. Empfindlichkeit dieses Detektors senken?`,
+        anzahl: detektor.n,
+        aktion: { typ: "empfindlichkeit-senken", detektorId: detektor.detektorId },
       });
     }
   }
 
   // 3) Positive Rückmeldung: durchgehend "richtig" -> Bestätigung (keine Aktion).
-  for (const dd of proDetektor.values()) {
-    if (dd.art !== "richtig" || dd.n < schwelle) continue;
+  for (const detektor of proDetektor.values()) {
+    if (detektor.art !== "richtig" || detektor.n < schwelle) continue;
     // nur zeigen, wenn dieser Detektor NICHT gleichzeitig ein Fehlalarm-Muster hat
     const hatFehlalarm = [...proDetektor.values()].some(
-      (x) => x.detektorId === dd.detektorId && x.art === "fehlalarm" && x.n >= schwelle,
+      (x) => x.detektorId === detektor.detektorId && x.art === "fehlalarm" && x.n >= schwelle,
     );
     if (hatFehlalarm) continue;
     out.push({
-      id: `pos|${dd.detektorId}`,
+      id: `pos|${detektor.detektorId}`,
       art: "positiv",
-      detektorId: dd.detektorId,
-      detektorName: DETEKTOR_NAMEN[dd.detektorId],
+      detektorId: detektor.detektorId,
+      detektorName: DETEKTOR_NAMEN[detektor.detektorId],
       objektId: null,
       objektName: null,
-      text: `${DETEKTOR_NAMEN[dd.detektorId]} lag ${dd.n}× richtig – der Detektor arbeitet zuverlässig.`,
-      anzahl: dd.n,
+      text: `${DETEKTOR_NAMEN[detektor.detektorId]} lag ${detektor.n}× richtig – der Detektor arbeitet zuverlässig.`,
+      anzahl: detektor.n,
       aktion: { typ: "keine" },
     });
   }
@@ -1068,29 +1071,30 @@ export function getAnomalieVorschlaege(): AnomalieVorschlag[] {
 
 // Einen Vorschlag per Ein-Klick übernehmen. Gibt true bei Erfolg.
 export function wendeVorschlagAn(id: string): boolean {
-  const v = getAnomalieVorschlaege().find((x) => x.id === id);
-  if (!v) return false;
-  const cfg = config.detektoren.find((d) => d.id === v.detektorId);
+  const anomalieVorschlag = getAnomalieVorschlaege().find((x) => x.id === id);
+  if (!anomalieVorschlag) return false;
+  const cfg = config.detektoren.find((d) => d.id === anomalieVorschlag.detektorId);
   if (!cfg) return false;
-  if (v.aktion.typ === "ignorieren") {
-    if (!cfg.ignoriert.includes(v.aktion.objektId)) cfg.ignoriert.push(v.aktion.objektId);
+  if (anomalieVorschlag.aktion.typ === "ignorieren") {
+    if (!cfg.ignoriert.includes(anomalieVorschlag.aktion.objektId))
+      cfg.ignoriert.push(anomalieVorschlag.aktion.objektId);
     saveAnomalieConfig(config);
     return true;
   }
 
-  if (v.aktion.typ === "empfindlichkeit-senken") {
+  if (anomalieVorschlag.aktion.typ === "empfindlichkeit-senken") {
     // Detektorabhängig die maßgebliche Schwelle konservativer stellen.
-    const p = cfg.params;
-    if (v.detektorId === "verbrauch-baseline") {
-      p.sigmaFaktor = Math.min(6, (p.sigmaFaktor ?? 3) + 1);
-    } else if (v.detektorId === "pv-string") {
-      p.anteilProzent = Math.max(5, (p.anteilProzent ?? 25) - 5);
-    } else if (v.detektorId === "grid-trotz-speicher") {
-      p.minWatt = (p.minWatt ?? 300) + 200;
-    } else if (v.detektorId === "source-offline") {
-      p.faktor = (p.faktor ?? 5) + 2;
-    } else if (v.detektorId === "urlaub") {
-      p.schwelleWatt = (p.schwelleWatt ?? 15) + 10;
+    const parameter = cfg.params;
+    if (anomalieVorschlag.detektorId === "verbrauch-baseline") {
+      parameter.sigmaFaktor = Math.min(6, (parameter.sigmaFaktor ?? 3) + 1);
+    } else if (anomalieVorschlag.detektorId === "pv-string") {
+      parameter.anteilProzent = Math.max(5, (parameter.anteilProzent ?? 25) - 5);
+    } else if (anomalieVorschlag.detektorId === "grid-trotz-speicher") {
+      parameter.minWatt = (parameter.minWatt ?? 300) + 200;
+    } else if (anomalieVorschlag.detektorId === "source-offline") {
+      parameter.faktor = (parameter.faktor ?? 5) + 2;
+    } else if (anomalieVorschlag.detektorId === "urlaub") {
+      parameter.schwelleWatt = (parameter.schwelleWatt ?? 15) + 10;
     }
 
     saveAnomalieConfig(config);
@@ -1119,16 +1123,16 @@ export function quittiereAnomalie(id: string): boolean {
 export function bewerteAnomalie(id: string, feedback: import("./types.js").AnomalieFeedback): boolean {
   const jetzt = new Date().toISOString();
   // 1) Laufende Anomalie?
-  for (const a of laufend.values()) {
-    if (a.id === id) {
-      a.feedback = feedback;
-      a.feedbackAm = jetzt;
-      if (a.status === "aktiv") {
-        a.status = "quittiert";
-        a.quittiertAm = jetzt;
+  for (const laufendeAnomalie of laufend.values()) {
+    if (laufendeAnomalie.id === id) {
+      laufendeAnomalie.feedback = feedback;
+      laufendeAnomalie.feedbackAm = jetzt;
+      if (laufendeAnomalie.status === "aktiv") {
+        laufendeAnomalie.status = "quittiert";
+        laufendeAnomalie.quittiertAm = jetzt;
       }
       // Auch ins Feedback-Protokoll schreiben (persistent, für Stufe 4).
-      db.persistAnomalieFeedback({ ...stripIntern(a) });
+      db.persistAnomalieFeedback({ ...stripIntern(laufendeAnomalie) });
       return true;
     }
   }

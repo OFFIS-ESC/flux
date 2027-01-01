@@ -25,12 +25,12 @@ import { pickPeriode } from "./periods.js";
 import type { Settings } from "./types.js";
 
 // Aktiver Netzentgelt-Tarif (Standard/Hoch/Niedrig) zur gegebenen Zeit.
-function activeLastTarif(s: Settings, date: Date): "standard" | "hoch" | "niedrig" {
+function activeLastTarif(einstellungen: Settings, date: Date): "standard" | "hoch" | "niedrig" {
   const minute = date.getHours() * 60 + date.getMinutes();
   const quarter = Math.floor(date.getMonth() / 3) + 1;
   const inWindow = (w: { startMin: number; endMin: number }) =>
     w.startMin <= w.endMin ? minute >= w.startMin && minute < w.endMin : minute >= w.startMin || minute < w.endMin;
-  for (const w of s.lastWindows) {
+  for (const w of einstellungen.lastWindows) {
     if (!w.quarters.includes(quarter)) continue;
     if (inWindow(w)) return w.kind;
   }
@@ -48,15 +48,18 @@ export function netzentgeltCt(s: Settings, date: Date): number {
 
 // Brutto-Bezugspreis (€/kWh) für eine konkrete Viertelstunde.
 // spotCt = Börsenpreis dieser VS in ct/kWh (oder null, falls nicht vorhanden).
-export function bezugspreisVS(s: Settings, slot: Date, spotCt: number | null): number {
-  if (s.tarifMode !== "dyn") {
+export function bezugspreisVS(einstellungen: Settings, slot: Date, spotCt: number | null): number {
+  if (einstellungen.tarifMode !== "dyn") {
     // Fixtarif: fester Gesamtpreis. Ist §14a Modul 3 aktiv, wird das im Fixpreis
     // enthaltene pauschale (Standard-)Netzentgelt durch das zeitvariable ersetzt:
     // Standard-Netzentgelt abziehen, Modul-3-Netzentgelt (hoch/niedrig/standard je
     // Zeitfenster) addieren – jeweils brutto (inkl. USt.).
-    if (!s.paragraf14aAktiv) return s.strompreis;
-    const deltaEurProKwh = ((netzentgeltCt(s, slot) - s.netzentgeltStandard) * (1 + s.umsatzsteuer / 100)) / 100;
-    return s.strompreis + deltaEurProKwh;
+    if (!einstellungen.paragraf14aAktiv) return einstellungen.strompreis;
+    const deltaEurProKwh =
+      ((netzentgeltCt(einstellungen, slot) - einstellungen.netzentgeltStandard) *
+        (1 + einstellungen.umsatzsteuer / 100)) /
+      100;
+    return einstellungen.strompreis + deltaEurProKwh;
   }
 
   // Dynamischer Tarif: Börsenpreis + Anbieter-Aufschlag (Beschaffung/Vertrieb)
@@ -65,15 +68,15 @@ export function bezugspreisVS(s: Settings, slot: Date, spotCt: number | null): n
   const spot = spotCt ?? 0;
   const nettoCt =
     spot +
-    s.beschaffung +
-    s.stromsteuer +
-    s.konzessionsabgabe +
-    s.aufschlagNetznutzung +
-    s.offshoreUmlage +
-    s.kwkgUmlage +
-    netzentgeltCt(s, slot);
+    einstellungen.beschaffung +
+    einstellungen.stromsteuer +
+    einstellungen.konzessionsabgabe +
+    einstellungen.aufschlagNetznutzung +
+    einstellungen.offshoreUmlage +
+    einstellungen.kwkgUmlage +
+    netzentgeltCt(einstellungen, slot);
 
-  return (nettoCt * (1 + s.umsatzsteuer / 100)) / 100;
+  return (nettoCt * (1 + einstellungen.umsatzsteuer / 100)) / 100;
 }
 
 // Einspeisevergütung (€/kWh) einer Viertelstunde für eine bestimmte EEG-Regelung.
@@ -151,12 +154,12 @@ export interface TagesKosten {
 
 // On-the-fly-Berechnung der Tageskosten/-vergütung aus den Viertelstundenwerten
 // und Spotpreisen des Tages. Für einen einzelnen Tag.
-export function computeTagesKosten(date: string, s: Settings): TagesKosten {
+export function computeTagesKosten(date: string, einstellungen: Settings): TagesKosten {
   // Zeitversionierte Kostensätze: für den konkreten Tag gelten die Werte der zu
   // diesem Datum gültigen Periode (Stromtarif, §14a Modul 1/3, Wasserkosten).
   // Nicht versionierte Felder (Sharing-Modus …) kommen aus dem übergebenen s.
   const eff = db.effectiveSettings(date);
-  s = { ...s, ...eff };
+  einstellungen = { ...einstellungen, ...eff };
   const { von, bis } = db.dayBounds(date);
   const vs = db.getViertelstunden(von, bis);
   const spot = db.getSpotpreise(date)?.prices ?? null;
@@ -164,7 +167,7 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
   let bezugskosten = 0;
   let verguetung = 0;
   // Gegenrechnung unter der jeweils anderen EEG-Regelung.
-  const altRegel: "vor2502" | "ab2502" = s.eegRegelung === "ab2502" ? "vor2502" : "ab2502";
+  const altRegel: "vor2502" | "ab2502" = einstellungen.eegRegelung === "ab2502" ? "vor2502" : "ab2502";
   let verguetungAlt = 0;
   let eingespeistKwhNegativ = 0;
   let einsparung = 0;
@@ -180,12 +183,12 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
   let modul3KwhHoch = 0;
   let modul3KwhNiedrig = 0;
   let modul3KwhStandard = 0;
-  const ustFaktor = 1 + s.umsatzsteuer / 100;
-  for (const e of vs) {
-    const spotCt = preisAm(spot, slotStartDate(e.ts));
-    const slot = slotStartDate(e.ts);
-    const bezugVs = e.bezogen * bezugspreisVS(s, slot, spotCt);
-    bezogenKwh += e.bezogen;
+  const ustFaktor = 1 + einstellungen.umsatzsteuer / 100;
+  for (const viertelstunde of vs) {
+    const spotCt = preisAm(spot, slotStartDate(viertelstunde.ts));
+    const slot = slotStartDate(viertelstunde.ts);
+    const bezugVs = viertelstunde.bezogen * bezugspreisVS(einstellungen, slot, spotCt);
+    bezogenKwh += viertelstunde.bezogen;
     // §14a-Modul-3-Effekt: das zeitvariable Netzentgelt ist ein Netzentgelt-
     // Modell und gilt unabhängig vom Liefertarif, sobald es aktiv ist. Effekt =
     // Differenz des aktuell geltenden Netzentgelts zum Standard-Netzentgelt,
@@ -194,22 +197,26 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
     //
     // Der Effekt steckt in beiden Tarifarten schon in bezugspreisVS und wird hier
     // nur für die Aufschlüsselung ausgewiesen, nicht noch einmal addiert.
-    if (s.paragraf14aAktiv) {
-      const tarif = activeLastTarif(s, slot);
+    if (einstellungen.paragraf14aAktiv) {
+      const tarif = activeLastTarif(einstellungen, slot);
       const netzCt =
-        tarif === "hoch" ? s.netzentgeltHoch : tarif === "niedrig" ? s.netzentgeltNiedrig : s.netzentgeltStandard;
-      const diffCt = netzCt - s.netzentgeltStandard;
-      const effektVs = (e.bezogen * diffCt * ustFaktor) / 100;
+        tarif === "hoch"
+          ? einstellungen.netzentgeltHoch
+          : tarif === "niedrig"
+            ? einstellungen.netzentgeltNiedrig
+            : einstellungen.netzentgeltStandard;
+      const diffCt = netzCt - einstellungen.netzentgeltStandard;
+      const effektVs = (viertelstunde.bezogen * diffCt * ustFaktor) / 100;
       modul3Effekt += effektVs;
       // Aufteilung des bezogenen Stroms und des Effekts nach Lastphase.
       if (tarif === "hoch") {
-        modul3KwhHoch += e.bezogen;
+        modul3KwhHoch += viertelstunde.bezogen;
         modul3EffektHoch += effektVs;
       } else if (tarif === "niedrig") {
-        modul3KwhNiedrig += e.bezogen;
+        modul3KwhNiedrig += viertelstunde.bezogen;
         modul3EffektNiedrig += effektVs;
       } else {
-        modul3KwhStandard += e.bezogen;
+        modul3KwhStandard += viertelstunde.bezogen;
       }
     }
 
@@ -217,10 +224,10 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
     // Klassische Einspeisevergütung nur auf die Energie, die tatsächlich ins Netz
     // eingespeist wird. Der an §42c-Abnehmer gelieferte Anteil wird separat über
     // die §42c-Vergütung abgegolten und darf hier NICHT doppelt zählen.
-    const anteil42c = (e.eingespeist42cPv ?? 0) + (e.eingespeist42cBatt ?? 0);
-    const eingespeistNetto = Math.max(0, e.eingespeist - anteil42c);
-    verguetung += eingespeistNetto * einspeiseVerguetungVS(s, spotCt);
-    verguetungAlt += eingespeistNetto * einspeiseVerguetungVSRegel(s.einspeiseverguetung, altRegel, spotCt);
+    const anteil42c = (viertelstunde.eingespeist42cPv ?? 0) + (viertelstunde.eingespeist42cBatt ?? 0);
+    const eingespeistNetto = Math.max(0, viertelstunde.eingespeist - anteil42c);
+    verguetung += eingespeistNetto * einspeiseVerguetungVS(einstellungen, spotCt);
+    verguetungAlt += eingespeistNetto * einspeiseVerguetungVSRegel(einstellungen.einspeiseverguetung, altRegel, spotCt);
     if (spotCt != null && spotCt < 0) eingespeistKwhNegativ += eingespeistNetto;
     eingespeistKwh += eingespeistNetto;
 
@@ -243,10 +250,10 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
     // Aufgetrennt nach Herkunft: PV-Direktverbrauch und Speicher-Entladung. Der
     // spezifische Vorteil je kWh (bezug − verg, geklemmt) ist für beide identisch,
     // da er nur an der Viertelstunde hängt; die Mengen unterscheiden sich.
-    const evPv = e.verbrauchPv ?? 0;
-    const evSpeicher = e.verbrauchSpeicher ?? 0;
-    const bezug = bezugspreisVS(s, slot, spotCt);
-    const verg = einspeiseVerguetungVS(s, spotCt);
+    const evPv = viertelstunde.verbrauchPv ?? 0;
+    const evSpeicher = viertelstunde.verbrauchSpeicher ?? 0;
+    const bezug = bezugspreisVS(einstellungen, slot, spotCt);
+    const verg = einspeiseVerguetungVS(einstellungen, spotCt);
     const vorteilProKwh = Math.max(0, bezug - verg);
     einsparungPv += evPv * vorteilProKwh;
     einsparungSpeicher += evSpeicher * vorteilProKwh;
@@ -262,7 +269,7 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
   if (abnehmer.length > 0) {
     const satz: Record<string, number> = {};
     for (const a of abnehmer) satz[a.id] = a.verguetung ?? 0;
-    const slots = computeSharingDay(date, abnehmer, s.sharingMode);
+    const slots = computeSharingDay(date, abnehmer, einstellungen.sharingMode);
     for (const sl of slots) {
       for (const [id, h] of Object.entries(sl.haushalte)) {
         sharingVerguetung += h.geteilt * (satz[id] ?? 0);
@@ -276,18 +283,18 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
   // Monatliche Grundgebühr des Stromtarifs anteilig je Tag.
   const [jahr, monat, tag] = date.split("-").map(Number);
   const tageImMonat = new Date(jahr, monat, 0).getDate();
-  const grundgebuehrAnteil = (s.grundgebuehrMonat ?? 0) / tageImMonat;
+  const grundgebuehrAnteil = (einstellungen.grundgebuehrMonat ?? 0) / tageImMonat;
 
   // Jährliche Messstellen-Mehrkosten (mME/iMSys) anteilig je Tag. Schaltjahre
   // werden über die tatsächliche Tageszahl des Jahres berücksichtigt.
   const istSchaltjahr = (jahr % 4 === 0 && jahr % 100 !== 0) || jahr % 400 === 0;
   const tageImJahr = istSchaltjahr ? 366 : 365;
-  const messstelleAnteil = (s.messstelleEuroJahr ?? 0) / tageImJahr;
+  const messstelleAnteil = (einstellungen.messstelleEuroJahr ?? 0) / tageImJahr;
 
   // §14a Modul 1: pauschale jährliche Reduktion der Netzentgelte (Gutschrift).
   let modul1Anteil = 0;
-  if (s.paragraf14aModul1Aktiv) {
-    const pauschaleBrutto = (s.modul1PauschaleNetto ?? 0) * (1 + (s.umsatzsteuer ?? 0) / 100);
+  if (einstellungen.paragraf14aModul1Aktiv) {
+    const pauschaleBrutto = (einstellungen.modul1PauschaleNetto ?? 0) * (1 + (einstellungen.umsatzsteuer ?? 0) / 100);
     modul1Anteil = -pauschaleBrutto / tageImJahr; // negativ = Gutschrift
   }
 
@@ -302,8 +309,8 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
     const heute = new Date(`${date}T00:00:00`);
     const tageSeitStart = Math.round((heute.getTime() - start.getTime()) / 86400000);
     if (tageSeitStart >= 0 && tageSeitStart < 365) {
-      sofortbonusAnteil = -(s.sofortbonus ?? 0) / 365; // negativ = Gutschrift
-      neukundenbonusAnteil = -(s.neukundenbonus ?? 0) / 365;
+      sofortbonusAnteil = -(einstellungen.sofortbonus ?? 0) / 365; // negativ = Gutschrift
+      neukundenbonusAnteil = -(einstellungen.neukundenbonus ?? 0) / 365;
     }
   }
 
@@ -369,10 +376,10 @@ export interface SharingAnalysis {
 // mit dem Einspeisesatz der Liefer-Viertelstunde).
 // Einspeisevergütung viertelstundengenau inkl. der Regel, dass bei negativem
 // Börsenpreis (je nach EEG-Einstellung) keine EEG-Vergütung anfällt.
-export function computeSharingAnalysis(date: string, s: Settings): SharingAnalysis {
+export function computeSharingAnalysis(date: string, einstellungen: Settings): SharingAnalysis {
   const spot = db.getSpotpreise(date)?.prices ?? null;
   const abnehmer = db.loadAbnehmer(true); // inkl. inzwischen deaktivierter Quellen
-  const wg = speicherWirkungsgrad();
+  const wirkungsgrad = speicherWirkungsgrad();
 
   let geteiltKwh = 0;
   let sharingErloes = 0;
@@ -382,14 +389,14 @@ export function computeSharingAnalysis(date: string, s: Settings): SharingAnalys
   if (abnehmer.length > 0) {
     const satz: Record<string, number> = {};
     for (const a of abnehmer) satz[a.id] = a.verguetung ?? 0;
-    const slots = computeSharingDay(date, abnehmer, s.sharingMode);
-    for (const sl of slots) {
-      const spotCt = preisAm(spot, slotStartDate(sl.ts));
-      const einspeise = einspeiseVerguetungVS(s, spotCt);
-      for (const [id, h] of Object.entries(sl.haushalte)) {
+    const slots = computeSharingDay(date, abnehmer, einstellungen.sharingMode);
+    for (const slot of slots) {
+      const spotCt = preisAm(spot, slotStartDate(slot.ts));
+      const einspeise = einspeiseVerguetungVS(einstellungen, spotCt);
+      for (const [id, h] of Object.entries(slot.haushalte)) {
         geteiltKwh += h.geteilt;
         sharingErloes += h.geteilt * (satz[id] ?? 0);
-        const verlustKwh = h.geteiltBatt * (1 / wg.wert - 1);
+        const verlustKwh = h.geteiltBatt * (1 / wirkungsgrad.wert - 1);
         klassischErloes += (h.geteilt + verlustKwh) * einspeise;
         verlustErloes += verlustKwh * einspeise;
       }
@@ -408,7 +415,7 @@ export function computeSharingAnalysis(date: string, s: Settings): SharingAnalys
     const spotCt = preisAm(spot, slotStartDate(e.ts));
     const kwh = e.eingespeist ?? 0;
     ueberschussKwh += kwh;
-    einspeiseErloes += kwh * einspeiseVerguetungVS(s, spotCt);
+    einspeiseErloes += kwh * einspeiseVerguetungVS(einstellungen, spotCt);
   }
 
   // Ohne Sharing wäre zusätzlich der Überschuss eingespeist worden, der als
@@ -427,8 +434,8 @@ export function computeSharingAnalysis(date: string, s: Settings): SharingAnalys
     ueberschussKwh,
     erloesOhneSharing,
     erloesMitSharing,
-    speicherWirkungsgrad: wg.wert,
-    speicherWirkungsgradGemessen: wg.gemessen,
+    speicherWirkungsgrad: wirkungsgrad.wert,
+    speicherWirkungsgradGemessen: wirkungsgrad.gemessen,
   };
 }
 
@@ -450,18 +457,18 @@ export interface TagBezugVergleich {
 // Netzbezug eines Tages zu den Preisen der verschiedenen Tarifarten.
 export function computeTagBezugVergleich(date: string, base: Settings, evccIds: string[] = []): TagBezugVergleich {
   const eff = db.effectiveSettings(date);
-  const s = { ...base, ...eff };
+  const wirksam = { ...base, ...eff };
   // Reiner Fixtarif OHNE Modul 3: bezugspreisVS liefert dann den puren Fixpreis; der
   // Modul-3-Effekt für die fixM3-Spalte wird unten separat addiert (keine Doppelung).
-  const sFix: Settings = { ...s, tarifMode: "fix", paragraf14aAktiv: false };
+  const sFix: Settings = { ...wirksam, tarifMode: "fix", paragraf14aAktiv: false };
   // Dynamisch OHNE Modul 3: §14a deaktiviert → immer Standard-Netzentgelt.
-  const sDyn: Settings = { ...s, tarifMode: "dyn", paragraf14aAktiv: false };
+  const sDyn: Settings = { ...wirksam, tarifMode: "dyn", paragraf14aAktiv: false };
   // Dynamisch MIT Modul 3: §14a aktiv → zeitvariables Netzentgelt.
-  const sDynM3: Settings = { ...s, tarifMode: "dyn", paragraf14aAktiv: true };
+  const sDynM3: Settings = { ...wirksam, tarifMode: "dyn", paragraf14aAktiv: true };
   const { von, bis } = db.dayBounds(date);
   const vs = db.getViertelstunden(von, bis);
   const spot = db.getSpotpreise(date)?.prices ?? null;
-  const ust = 1 + s.umsatzsteuer / 100;
+  const ust = 1 + wirksam.umsatzsteuer / 100;
 
   let bezogenKwh = 0,
     fix = 0,
@@ -469,18 +476,18 @@ export function computeTagBezugVergleich(date: string, base: Settings, evccIds: 
     dyn = 0,
     dynM3 = 0;
 
-  for (const e of vs) {
-    const spotCt = preisAm(spot, slotStartDate(e.ts));
-    const slot = slotStartDate(e.ts);
-    bezogenKwh += e.bezogen;
+  for (const viertelstunde of vs) {
+    const spotCt = preisAm(spot, slotStartDate(viertelstunde.ts));
+    const slot = slotStartDate(viertelstunde.ts);
+    bezogenKwh += viertelstunde.bezogen;
     const preisFix = bezugspreisVS(sFix, slot, spotCt);
-    fix += e.bezogen * preisFix;
+    fix += viertelstunde.bezogen * preisFix;
     // Modul-3-Effekt je Viertelstunde (€/kWh): Differenz zeitvariables − Standard-
     // Netzentgelt (brutto). Positiv in Hochlast (Aufschlag), negativ in Niedriglast.
-    const m3DeltaEurProKwh = ((netzentgeltCt(sDynM3, slot) - s.netzentgeltStandard) * ust) / 100;
-    fixM3 += e.bezogen * (preisFix + m3DeltaEurProKwh);
-    dyn += e.bezogen * bezugspreisVS(sDyn, slot, spotCt);
-    dynM3 += e.bezogen * bezugspreisVS(sDynM3, slot, spotCt);
+    const m3DeltaEurProKwh = ((netzentgeltCt(sDynM3, slot) - wirksam.netzentgeltStandard) * ust) / 100;
+    fixM3 += viertelstunde.bezogen * (preisFix + m3DeltaEurProKwh);
+    dyn += viertelstunde.bezogen * bezugspreisVS(sDyn, slot, spotCt);
+    dynM3 += viertelstunde.bezogen * bezugspreisVS(sDynM3, slot, spotCt);
   }
 
   // Potenzialanalyse Lastverschiebung (LV): Was wäre fixM3, wenn die gesamte an dem
@@ -492,7 +499,7 @@ export function computeTagBezugVergleich(date: string, base: Settings, evccIds: 
   // sind hypothetische Szenarien. sDynM3 hat §14a ohnehin erzwungen aktiviert.
   let fixM3Lv = fixM3;
   if (evccIds.length > 0) {
-    const niedrigDeltaEurProKwh = ((s.netzentgeltNiedrig - s.netzentgeltStandard) * ust) / 100;
+    const niedrigDeltaEurProKwh = ((wirksam.netzentgeltNiedrig - wirksam.netzentgeltStandard) * ust) / 100;
     // Netzbezug je Viertelstunde (für die Begrenzung des verschiebbaren Anteils).
     const netzByTs = new Map<string, number>();
     for (const e of vs) netzByTs.set(e.ts, e.bezogen);
@@ -500,16 +507,16 @@ export function computeTagBezugVergleich(date: string, base: Settings, evccIds: 
     // nicht-ladend (Wallbox-Standby), nicht verschiebbar. 10 W × 0,25 h = 0,0025 kWh.
     const STANDBY_KWH = 0.0025;
     for (const id of evccIds) {
-      for (const c of db.getConsumerViertelstunden(id, von, bis)) {
-        if (c.verbrauch <= STANDBY_KWH) continue; // Standby ausschließen
-        const slot = slotStartDate(c.ts);
+      for (const viertelstunde of db.getConsumerViertelstunden(id, von, bis)) {
+        if (viertelstunde.verbrauch <= STANDBY_KWH) continue; // Standby ausschließen
+        const slot = slotStartDate(viertelstunde.ts);
         // Nur der Teil der Ladung, der tatsächlich aus dem NETZ kam, ist verschiebbar.
         // PV-gedeckte Ladung ist bereits optimal (Eigenversorgung günstiger als jedes
         // Netzentgelt). Approximation je VS: min(Netzbezug, Ladeenergie).
-        const netzAnteil = Math.min(netzByTs.get(c.ts) ?? 0, c.verbrauch);
+        const netzAnteil = Math.min(netzByTs.get(viertelstunde.ts) ?? 0, viertelstunde.verbrauch);
         if (netzAnteil <= 0) continue;
         // tatsächlicher Modul-3-Effekt dieser Lade-Viertelstunde (sDynM3 = §14a aktiv):
-        const istDeltaEurProKwh = ((netzentgeltCt(sDynM3, slot) - s.netzentgeltStandard) * ust) / 100;
+        const istDeltaEurProKwh = ((netzentgeltCt(sDynM3, slot) - wirksam.netzentgeltStandard) * ust) / 100;
         // tatsächlichen Effekt zurücknehmen, Niedriglast-Effekt anwenden – nur auf den
         // aus dem Netz gedeckten Ladeanteil:
         fixM3Lv += netzAnteil * (niedrigDeltaEurProKwh - istDeltaEurProKwh);

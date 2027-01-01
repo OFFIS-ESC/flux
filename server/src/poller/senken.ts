@@ -95,12 +95,12 @@ export function evalSinkFormula(
   const vars = buildSinkVariables(abnehmer42c, sinkStatus);
   vars.haus = baseSourceId ? powerOf(baseSourceId) : 0;
 
-  const r = evalFormula(formula, vars);
-  if (!r.ok) return { ok: false, error: r.error };
+  const ergebnis = evalFormula(formula, vars);
+  if (!ergebnis.ok) return { ok: false, error: ergebnis.error };
   // Nur die tatsächlich verwendeten Variablen zurückgeben (Übersicht).
   const used: Record<string, number> = {};
   for (const n of valid.usedVars) if (n in vars) used[n] = Math.round(vars[n] * 10) / 10;
-  return { ok: true, value: Math.round(r.value * 10) / 10, usedVars: used };
+  return { ok: true, value: Math.round(ergebnis.value * 10) / 10, usedVars: used };
 }
 
 // Zwei Modi:
@@ -144,15 +144,15 @@ export function computeSinks(): void {
     const istCt = istCtSenke(sink);
     const regelungBlind = istCt && sink.enabled && !!sink.baseSourceId && !isFreshForControl(sink.baseSourceId);
     if (regelungBlind) {
-      const st = ensureStatus(sink.id + "@ctsafe");
-      if (!st.offlineLogged) {
+      const senkenstatus = ensureStatus(sink.id + "@ctsafe");
+      if (!senkenstatus.offlineLogged) {
         db.addLog(
           db.LOG_LEVELS.warn,
           "ct",
           `CT-Regelung '${sink.name}': keine frische Messung von '${base?.label ?? sink.baseSourceId}' – Speicher werden sicherheitshalber auf 0 gefahren (kein Blindregeln auf altem Wert).`,
         );
 
-        st.offlineLogged = true;
+        senkenstatus.offlineLogged = true;
       }
 
       ctSafeShutdown.add(sink.id);
@@ -182,8 +182,8 @@ export function computeSinks(): void {
         );
       }
 
-      const st = sourceStatus[sink.id + "@ctsafe"];
-      if (st) st.offlineLogged = false;
+      const status = sourceStatus[sink.id + "@ctsafe"];
+      if (status) status.offlineLogged = false;
     }
 
     // Basis-Quelle (eigener Hauszähler) mit konfigurierbarem Faktor gewichten.
@@ -217,13 +217,13 @@ export function computeSinks(): void {
     if (sink.formula && sink.formula.trim()) {
       // Formelmodus: „haus" = Basis-Quelle dieser Senke.
       const vars = { ...baseVars, haus: eigenRaw };
-      const r = evalFormula(sink.formula, vars);
-      if (r.ok) {
-        output = r.value;
+      const ergebnis = evalFormula(sink.formula, vars);
+      if (ergebnis.ok) {
+        output = ergebnis.value;
       } else {
         // Bei Formelfehler: Senke liefert 0 und der Fehler wird im Status vermerkt.
         output = 0;
-        formulaError = r.error;
+        formulaError = ergebnis.error;
       }
     } else {
       output = eigenBezug + offsetSum + abn;
@@ -275,13 +275,13 @@ export function computeSinks(): void {
   // --- Datenbereitstellung an externe HEMS (sinkRole "extHems") ---
   // Nach der Senkenberechnung sind alle Live-Größen aktuell. Für jede aktive
   // extHems-Senke die aktuellen Werte bündeln und (nur bei Änderung) publizieren.
-  const leer = (s: Sink): SinkStatus => ({
-    id: s.id,
-    name: s.name,
+  const leer = (senke: Sink): SinkStatus => ({
+    id: senke.id,
+    name: senke.name,
     sinkRole: "extHems",
     baseSourceId: "",
     baseSourceLabel: "",
-    enabled: s.enabled,
+    enabled: senke.enabled,
     outputPowerW: 0,
     eigenBezugW: 0,
     abnehmerBezugW: 0,
@@ -337,14 +337,14 @@ export function computeSinks(): void {
 // zurück, wenn eine CT-Senke gefunden und umgeschaltet wurde.
 export function setCtFadeout(on: boolean): boolean {
   const list = db.loadSinks();
-  const s = list.find((x) => x.enabled && istCtSenke(x));
-  if (!s) return false;
-  s.ctFadeout = on;
+  const senke = list.find((x) => x.enabled && istCtSenke(x));
+  if (!senke) return false;
+  senke.ctFadeout = on;
   // Ausfaden hat Vorrang: beim Einschalten werden "kein AC-Laden" und
   // "kein AC-Entladen" deaktiviert.
   if (on) {
-    s.ctNoAcCharge = false;
-    s.ctNoAcDischarge = false;
+    senke.ctNoAcCharge = false;
+    senke.ctNoAcDischarge = false;
   }
   setSinks(list);
   return true;
@@ -395,14 +395,14 @@ export function getCtNoAcDischarge(): boolean {
 // Laufzeit-Status aller Senken (für die Statusseite).
 export function getSinkStatus(): SinkStatus[] {
   return sinks.map(
-    (s) =>
-      sinkStatus[s.id] ?? {
-        id: s.id,
-        name: s.name,
-        sinkRole: s.sinkRole,
-        baseSourceId: s.baseSourceId,
-        baseSourceLabel: sourceById(s.baseSourceId)?.label ?? s.baseSourceId,
-        enabled: s.enabled,
+    (senke) =>
+      sinkStatus[senke.id] ?? {
+        id: senke.id,
+        name: senke.name,
+        sinkRole: senke.sinkRole,
+        baseSourceId: senke.baseSourceId,
+        baseSourceLabel: sourceById(senke.baseSourceId)?.label ?? senke.baseSourceId,
+        enabled: senke.enabled,
         outputPowerW: 0,
         eigenBezugW: 0,
         abnehmerBezugW: 0,
@@ -468,12 +468,12 @@ export function getCtSinkInfo(): {
   // CT-Emulation hängt NICHT an useDiscovery (das gilt nur für die Shelly-
   // Broadcast-Erkennung). Ein CT wird über seine feste Identität angesprochen,
   // daher genügt: aktive Senke mit CT-Zählertyp.
-  const s = sinks.find((x) => x.enabled && istCtSenke(x));
-  if (!s) return null;
+  const senke = sinks.find((x) => x.enabled && istCtSenke(x));
+  if (!senke) return null;
   // Sicherheits-Herunterfahren (keine frische Netzmessung): Fadeout erzwingen,
   // damit die Speicher aktiv und kontrolliert auf 0 W gefahren werden, statt auf
   // einem veralteten Sollwert konstant weiter einzuspeisen.
-  const safeShutdown = ctSafeShutdown.has(s.id);
+  const safeShutdown = ctSafeShutdown.has(senke.id);
   // SoC je Speicher-IP für die alternierende Entladung: aus den AC-Speicher-
   // Quellen die IP (aus der Marstek-URL) mit dem zuletzt gelesenen SoC verbinden.
   // Die IP ist der Schlüssel, unter dem der Balancer die Speicher führt (Absender-
@@ -492,25 +492,25 @@ export function getCtSinkInfo(): {
   }
 
   return {
-    power: safeShutdown ? 0 : (sinkStatus[s.id]?.outputPowerW ?? 0),
-    model: s.emulatedMeter as "ct002" | "ct003",
-    ctMac: s.ctMac ?? "",
-    batteryMac: s.batteryMac ?? "",
-    weights: Array.isArray(s.ctWeights) ? s.ctWeights : [],
-    deadbandW: Number.isFinite(s.ctDeadbandW) ? (s.ctDeadbandW as number) : 0,
-    maxStepW: Number.isFinite(s.ctMaxStepW) ? (s.ctMaxStepW as number) : 0,
-    fadeout: safeShutdown ? true : s.ctFadeout === true,
-    fadeStepW: Number.isFinite(s.ctFadeStepW) ? (s.ctFadeStepW as number) : 0,
-    noAcCharge: s.ctNoAcCharge === true,
-    noAcDischarge: s.ctNoAcDischarge === true,
+    power: safeShutdown ? 0 : (sinkStatus[senke.id]?.outputPowerW ?? 0),
+    model: senke.emulatedMeter as "ct002" | "ct003",
+    ctMac: senke.ctMac ?? "",
+    batteryMac: senke.batteryMac ?? "",
+    weights: Array.isArray(senke.ctWeights) ? senke.ctWeights : [],
+    deadbandW: Number.isFinite(senke.ctDeadbandW) ? (senke.ctDeadbandW as number) : 0,
+    maxStepW: Number.isFinite(senke.ctMaxStepW) ? (senke.ctMaxStepW as number) : 0,
+    fadeout: safeShutdown ? true : senke.ctFadeout === true,
+    fadeStepW: Number.isFinite(senke.ctFadeStepW) ? (senke.ctFadeStepW as number) : 0,
+    noAcCharge: senke.ctNoAcCharge === true,
+    noAcDischarge: senke.ctNoAcDischarge === true,
     // "Max. Leistung" der Senke als Gesamtlimit für den Speicherverbund (W).
-    maxTotalW: Number.isFinite(s.maxPowerW) && s.maxPowerW > 0 ? (s.maxPowerW as number) : 0,
+    maxTotalW: Number.isFinite(senke.maxPowerW) && senke.maxPowerW > 0 ? (senke.maxPowerW as number) : 0,
     // Entkoppelte Umverteilungs-Dämpfung (langsames Ins-Verhältnis-Bringen).
-    balanceStepW: Number.isFinite(s.ctBalanceStepW) ? (s.ctBalanceStepW as number) : 0,
-    balanceToleranceW: Number.isFinite(s.ctBalanceToleranceW) ? (s.ctBalanceToleranceW as number) : 0,
-    alternierendeEntladung: s.ctAlternierendeEntladung === true,
-    inFlightToleranz: Number.isFinite(s.ctInFlightToleranz) ? (s.ctInFlightToleranz as number) : 0,
-    inFlightMaxWarten: Number.isFinite(s.ctInFlightMaxWarten) ? (s.ctInFlightMaxWarten as number) : 3,
+    balanceStepW: Number.isFinite(senke.ctBalanceStepW) ? (senke.ctBalanceStepW as number) : 0,
+    balanceToleranceW: Number.isFinite(senke.ctBalanceToleranceW) ? (senke.ctBalanceToleranceW as number) : 0,
+    alternierendeEntladung: senke.ctAlternierendeEntladung === true,
+    inFlightToleranz: Number.isFinite(senke.ctInFlightToleranz) ? (senke.ctInFlightToleranz as number) : 0,
+    inFlightMaxWarten: Number.isFinite(senke.ctInFlightMaxWarten) ? (senke.ctInFlightMaxWarten as number) : 3,
     socByIp,
   };
 }

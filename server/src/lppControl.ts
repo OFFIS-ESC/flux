@@ -52,18 +52,18 @@ function istLeistung(sourceId: string | undefined): number {
 export function erkenneInverterAusQuellen(sources: SourceConfig[]): LppInverter[] {
   const vorhanden = new Map(config.inverter.filter((i) => i.sourceId).map((i) => [i.sourceId!, i]));
   const ergebnis: LppInverter[] = [];
-  for (const s of sources) {
-    if (s.role !== "pv") continue;
-    const felder = (s.fields ?? []).map((f) => f.jsonPath).join(" ");
+  for (const quelle of sources) {
+    if (quelle.role !== "pv") continue;
+    const felder = (quelle.fields ?? []).map((f) => f.jsonPath).join(" ");
     const istGrowatt = /OutputPower|ActivePowerRate/i.test(felder);
     // Hoymiles-Einzel-WR: OpenDTU-Quelle mit ?inv=<serial> und Power-Pfad je WR.
-    const invMatch = /[?&]inv=([0-9]+)/i.exec(s.url ?? "");
+    const invMatch = /[?&]inv=([0-9]+)/i.exec(quelle.url ?? "");
     const istHoymiles = !!invMatch && /inverters\.\d+\.AC\.\d+\.Power/i.test(felder);
     if (!istGrowatt && !istHoymiles) continue;
 
-    const alt = vorhanden.get(s.id);
+    const alt = vorhanden.get(quelle.id);
     if (alt) {
-      ergebnis.push({ ...alt, name: alt.name || s.label, autoErkannt: true });
+      ergebnis.push({ ...alt, name: alt.name || quelle.label, autoErkannt: true });
       continue;
     }
 
@@ -71,18 +71,18 @@ export function erkenneInverterAusQuellen(sources: SourceConfig[]): LppInverter[
       // Stick-URL aus der Quellen-URL ableiten (Basis ohne Pfad).
       let httpUrl = "";
       try {
-        const u = new URL(s.url);
+        const u = new URL(quelle.url);
         httpUrl = `${u.protocol}//${u.host}`;
       } catch {
         /* ignore */
       }
 
       ergebnis.push({
-        id: `lppwr_${s.id}`,
-        name: s.label,
+        id: `lppwr_${quelle.id}`,
+        name: quelle.label,
         typ: "growatt",
         nennleistungW: 0,
-        sourceId: s.id,
+        sourceId: quelle.id,
         autoErkannt: true,
         kanal: "http",
         httpUrl,
@@ -95,18 +95,18 @@ export function erkenneInverterAusQuellen(sources: SourceConfig[]): LppInverter[
       const serial = invMatch![1];
       let opendtuHttpUrl = "";
       try {
-        const u = new URL(s.url);
+        const u = new URL(quelle.url);
         opendtuHttpUrl = `${u.protocol}//${u.host}`;
       } catch {
         /* ignore */
       }
 
       ergebnis.push({
-        id: `lppwr_${s.id}`,
-        name: s.label,
+        id: `lppwr_${quelle.id}`,
+        name: quelle.label,
         typ: "opendtu",
         nennleistungW: 0,
-        sourceId: s.id,
+        sourceId: quelle.id,
         autoErkannt: true,
         opendtuKanal: "http",
         opendtuHttpUrl,
@@ -270,14 +270,14 @@ async function sendGrowattHttp(inv: LppInverter, register: number, wert: number)
     value: String(wert),
   });
 
-  const r = await fetch(`${base}/postCommunicationModbus`, {
+  const antwort = await fetch(`${base}/postCommunicationModbus`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: body.toString(),
     signal: AbortSignal.timeout(5000),
   });
 
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
 }
 
 function sendGrowattMqtt(inv: LppInverter, register: number, wert: number): void {
@@ -353,14 +353,14 @@ async function setOpenDtu(inv: LppInverter, prozent: number): Promise<void> {
   const limit_type = config.persistent ? 257 : 1; // relative persistent/nonpersistent
   const data = JSON.stringify({ serial: inv.opendtuSerial, limit_type, limit_value: prozent });
   const body = new URLSearchParams({ data });
-  const r = await fetch(`${base}/api/limit/config`, {
+  const antwort = await fetch(`${base}/api/limit/config`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: body.toString(),
     signal: AbortSignal.timeout(5000),
   });
 
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
 }
 
 async function setInverter(inv: LppInverter, prozent: number): Promise<void> {
@@ -418,7 +418,7 @@ function bezugsleistung(inv: LppInverter, ist: number): number {
 const proz = (inv: LppInverter) => sollProzent.get(inv.id) ?? 100;
 
 async function regelSchritt(gridPowerW: number | null): Promise<void> {
-  const wr = config.inverter.map(mitAnlage).map((inv) => {
+  const wechselrichter = config.inverter.map(mitAnlage).map((inv) => {
     const ist = istLeistung(inv.sourceId);
     return { inv, ist, nenn: bezugsleistung(inv, ist) };
   });
@@ -431,7 +431,7 @@ async function regelSchritt(gridPowerW: number | null): Promise<void> {
   const grenze = Math.max(0, limitW - config.reserveW);
   if (gridPowerW == null) {
     let rest = grenze;
-    for (const { inv, nenn } of [...wr].reverse()) {
+    for (const { inv, nenn } of [...wechselrichter].reverse()) {
       // Ohne bekannte Größe bleibt nur, den Wechselrichter abzuregeln.
       const darf = nenn > 0 ? Math.min(100, Math.floor((rest / nenn) * 100)) : 0;
       sollProzent.set(inv.id, Math.min(proz(inv), darf));
@@ -450,7 +450,7 @@ async function regelSchritt(gridPowerW: number | null): Promise<void> {
     // (Beispiel: 5 kW Ist, 10 kW Nenn, 3 kW Reduktion -> 2 kW = 20 %.) Abgerundet,
     // damit die Grenze sicher erreicht wird, und nie über das bisherige Limit hinaus.
     let rest = ueber;
-    for (const { inv, ist, nenn } of wr) {
+    for (const { inv, ist, nenn } of wechselrichter) {
       if (rest <= 0) break;
       if (ist <= 0 || proz(inv) <= 0) continue; // liefert nichts oder steht schon auf 0
       const reduziere = Math.min(ist, rest);
@@ -459,7 +459,7 @@ async function regelSchritt(gridPowerW: number | null): Promise<void> {
     }
 
     // Was die messbaren WR nicht schaffen, muss von solchen ohne Messwert kommen.
-    for (const { inv, ist, nenn } of wr) {
+    for (const { inv, ist, nenn } of wechselrichter) {
       if (rest <= 5) break;
       if (ist > 0 || proz(inv) <= 0) continue;
       const neu = nenn > 0 ? Math.max(0, proz(inv) - Math.ceil((rest / nenn) * 100)) : 0;
@@ -474,7 +474,7 @@ async function regelSchritt(gridPowerW: number | null): Promise<void> {
     // Deutlich unter der Grenze -> in umgekehrter Reihenfolge hochregeln, je Schritt nur
     // um die Hälfte des Spielraums: Der Wechselrichter folgt mit Verzögerung.
     let spielraum = -ueber / 2;
-    for (const { inv, nenn } of [...wr].reverse()) {
+    for (const { inv, nenn } of [...wechselrichter].reverse()) {
       if (spielraum <= 0) break;
       if (proz(inv) >= 100) continue; // schon voll -> nächster
       const schritt = nenn > 0 ? Math.min(100 - proz(inv), Math.floor((spielraum / nenn) * 100)) : 10;
@@ -499,18 +499,22 @@ async function sendeGeaenderte(grund: string): Promise<void> {
         await setInverter(inv, soll);
         letztGesendet.set(inv.id, soll);
         behoben(`lpp:${inv.id}`);
-      } catch (e: any) {
-        const u = erklaere(e);
+      } catch (fehler: any) {
+        const erklaerung = erklaere(fehler);
         stoerung(`lpp:${inv.id}`, {
           stufe: "fehler",
           titel: `Wechselrichter „${inv.name}“ nimmt die Begrenzung nicht an`,
           folge: "Die Vorgabe des Netzbetreibers zur Einspeisung wird womöglich nicht eingehalten.",
-          tun: u.tun,
-          detail: mitTechnik(u),
+          tun: erklaerung.tun,
+          detail: mitTechnik(erklaerung),
           seite: "eebus",
         });
 
-        addLog({ scharf: true, text: `${inv.name} auf ${soll}% (${grund})`, fehler: e?.message ?? String(e) });
+        addLog({
+          scharf: true,
+          text: `${inv.name} auf ${soll}% (${grund})`,
+          fehler: fehler?.message ?? String(fehler),
+        });
         continue;
       }
     } else {
@@ -531,14 +535,14 @@ export async function testInverterWrite(
   const inv = config.inverter.find((i) => i.id === invId);
   if (!inv) return { ok: false, text: "WR nicht gefunden" };
   const name = mitAnlage(inv).name;
-  const p = Math.max(0, Math.min(100, prozent));
-  const text = `Test ${name} -> ${p}%`;
+  const begrenzt = Math.max(0, Math.min(100, prozent));
+  const text = `Test ${name} -> ${begrenzt}%`;
   if (!config.scharf) {
     addLog({ scharf: false, text: `[Dry-Run] ${text}` });
     return { ok: true, text: `[Dry-Run] ${text}` };
   }
   try {
-    await setInverter(inv, p);
+    await setInverter(inv, begrenzt);
     addLog({ scharf: true, text });
     return { ok: true, text };
   } catch (e: any) {

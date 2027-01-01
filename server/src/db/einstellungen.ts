@@ -148,7 +148,7 @@ export function loadSettings(): Settings {
 }
 
 // Speichert das komplette Energiekosten-Settings-Objekt (außer Reset-Zeiten).
-export function saveSettings(s: Partial<Settings>): void {
+export function saveSettings(aenderung: Partial<Settings>): void {
   const scalar: Array<keyof Settings> = [
     "strompreis",
     "tarifMode",
@@ -187,14 +187,14 @@ export function saveSettings(s: Partial<Settings>): void {
   ];
 
   for (const k of scalar) {
-    if (s[k] !== undefined) setSetting(k, s[k] as number | string);
+    if (aenderung[k] !== undefined) setSetting(k, aenderung[k] as number | string);
   }
-  if (s.paragraf14aAktiv !== undefined) setSetting("paragraf14aAktiv", s.paragraf14aAktiv ? "1" : "0");
-  if (s.paragraf14aModul1Aktiv !== undefined) {
-    setSetting("paragraf14aModul1Aktiv", s.paragraf14aModul1Aktiv ? "1" : "0");
+  if (aenderung.paragraf14aAktiv !== undefined) setSetting("paragraf14aAktiv", aenderung.paragraf14aAktiv ? "1" : "0");
+  if (aenderung.paragraf14aModul1Aktiv !== undefined) {
+    setSetting("paragraf14aModul1Aktiv", aenderung.paragraf14aModul1Aktiv ? "1" : "0");
   }
-  if (s.lastWindows !== undefined) setSetting("lastWindows", JSON.stringify(s.lastWindows));
-  if (s.fontSizes !== undefined) setSetting("fontSizes", JSON.stringify(s.fontSizes));
+  if (aenderung.lastWindows !== undefined) setSetting("lastWindows", JSON.stringify(aenderung.lastWindows));
+  if (aenderung.fontSizes !== undefined) setSetting("fontSizes", JSON.stringify(aenderung.fontSizes));
 }
 
 // Eine einzelne Einstellung speichern.
@@ -322,18 +322,21 @@ function loadPerioden<T>(key: string): T[] | null {
 // den bisherigen (zeitlosen) Settings eine einzige Periode ab MIN_DATE erzeugt.
 // Dadurch rechnet alles unverändert weiter, aber eine Historie ist möglich.
 function ensurePerioden(): void {
-  const s = loadSettings();
+  const einstellungen = loadSettings();
   if (!getSetting("stromtarifPerioden")) {
-    setSetting("stromtarifPerioden", JSON.stringify([{ gueltigAb: MIN_DATE, werte: stromtarifFromSettings(s) }]));
+    setSetting(
+      "stromtarifPerioden",
+      JSON.stringify([{ gueltigAb: MIN_DATE, werte: stromtarifFromSettings(einstellungen) }]),
+    );
   }
   if (!getSetting("modul1Perioden")) {
-    setSetting("modul1Perioden", JSON.stringify([{ gueltigAb: MIN_DATE, werte: modul1FromSettings(s) }]));
+    setSetting("modul1Perioden", JSON.stringify([{ gueltigAb: MIN_DATE, werte: modul1FromSettings(einstellungen) }]));
   }
   if (!getSetting("modul3Perioden")) {
-    setSetting("modul3Perioden", JSON.stringify([{ gueltigAb: MIN_DATE, werte: modul3FromSettings(s) }]));
+    setSetting("modul3Perioden", JSON.stringify([{ gueltigAb: MIN_DATE, werte: modul3FromSettings(einstellungen) }]));
   }
   if (!getSetting("wasserPerioden")) {
-    setSetting("wasserPerioden", JSON.stringify([{ gueltigAb: MIN_DATE, werte: wasserFromSettings(s) }]));
+    setSetting("wasserPerioden", JSON.stringify([{ gueltigAb: MIN_DATE, werte: wasserFromSettings(einstellungen) }]));
   }
 }
 
@@ -423,17 +426,17 @@ export function saveWasserPerioden(p: WasserPeriode[]): void {
 
 // Schreibt die heute gültigen Periodenwerte zurück in die flachen Settings.
 function syncSettingsFromPerioden(): void {
-  const d = new Date();
-  const heute = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const datum = new Date();
+  const heute = `${datum.getFullYear()}-${String(datum.getMonth() + 1).padStart(2, "0")}-${String(datum.getDate()).padStart(2, "0")}`;
   const patch: Record<string, unknown> = {};
-  const st = pickPeriode(loadStromtarifPerioden(), heute); // gefiltert (ohne EEG)
-  if (st) Object.assign(patch, st.werte);
-  const m1 = pickPeriode(loadModul1Perioden(), heute);
-  if (m1) Object.assign(patch, m1.werte);
-  const m3 = pickPeriode(loadModul3Perioden(), heute);
-  if (m3) Object.assign(patch, m3.werte);
-  const wa = pickPeriode(loadWasserPerioden(), heute);
-  if (wa) Object.assign(patch, wa.werte);
+  const stromtarif = pickPeriode(loadStromtarifPerioden(), heute); // gefiltert (ohne EEG)
+  if (stromtarif) Object.assign(patch, stromtarif.werte);
+  const modul1 = pickPeriode(loadModul1Perioden(), heute);
+  if (modul1) Object.assign(patch, modul1.werte);
+  const modul3 = pickPeriode(loadModul3Perioden(), heute);
+  if (modul3) Object.assign(patch, modul3.werte);
+  const wasser = pickPeriode(loadWasserPerioden(), heute);
+  if (wasser) Object.assign(patch, wasser.werte);
   // Einspeisevergütung/EEG-Regelung sind nicht versioniert -> nie überschreiben.
   delete patch.einspeiseverguetung;
   delete patch.eegRegelung;
@@ -446,16 +449,16 @@ function syncSettingsFromPerioden(): void {
 // für die datumsabhängige Kostenberechnung.
 export function effectiveSettings(date: string): Settings {
   const base = loadSettings();
-  const st = pickPeriode(loadStromtarifPerioden(), date);
-  const m1 = pickPeriode(loadModul1Perioden(), date);
-  const m3 = pickPeriode(loadModul3Perioden(), date);
-  const wa = pickPeriode(loadWasserPerioden(), date);
+  const stromtarif = pickPeriode(loadStromtarifPerioden(), date);
+  const modul1 = pickPeriode(loadModul1Perioden(), date);
+  const modul3 = pickPeriode(loadModul3Perioden(), date);
+  const wasser = pickPeriode(loadWasserPerioden(), date);
   return {
     ...base,
-    ...(st?.werte ?? {}),
-    ...(m1?.werte ?? {}),
-    ...(m3?.werte ?? {}),
-    ...(wa?.werte ?? {}),
+    ...(stromtarif?.werte ?? {}),
+    ...(modul1?.werte ?? {}),
+    ...(modul3?.werte ?? {}),
+    ...(wasser?.werte ?? {}),
     // Einspeisevergütung und EEG-Regelung sind nicht versioniert: sie gelten
     // dauerhaft und kommen immer aus den globalen Settings – auch wenn eine
     // alte, migrierte Periode diese Felder noch enthalten sollte.

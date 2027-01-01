@@ -43,12 +43,12 @@ export interface FuelPreise {
 function httpsGetJson(url: string, timeoutMs = 10000): Promise<any> {
   return new Promise((resolve, reject) => {
     const req = https.get(url, { timeout: timeoutMs }, (res) => {
-      let b = "";
-      res.on("data", (c) => (b += c));
+      let text = "";
+      res.on("data", (c) => (text += c));
       res.on("end", () => {
         if ((res.statusCode ?? 500) >= 400) return reject(new Error(`HTTP ${res.statusCode}`));
         try {
-          resolve(JSON.parse(b));
+          resolve(JSON.parse(text));
         } catch (e: any) {
           reject(new Error("Ungültige JSON-Antwort"));
         }
@@ -75,16 +75,16 @@ export async function readFuelPrices(cfg: FuelConfig): Promise<FuelPreise> {
   if (!cfg.stationId) return { ok: false, error: "Keine Tankstellen-ID konfiguriert" };
   try {
     const url = `https://creativecommons.tankerkoenig.de/json/prices.php?apikey=${encodeURIComponent(cfg.apiKey)}&ids=${encodeURIComponent(cfg.stationId)}`;
-    const j = await httpsGetJson(url);
-    if (!j?.ok) return { ok: false, error: j?.message ?? "Abruf fehlgeschlagen" };
-    const p = j.prices?.[cfg.stationId];
-    if (!p) return { ok: false, error: "Keine Preisdaten für diese Tankstelle" };
+    const daten = await httpsGetJson(url);
+    if (!daten?.ok) return { ok: false, error: daten?.message ?? "Abruf fehlgeschlagen" };
+    const preise = daten.prices?.[cfg.stationId];
+    if (!preise) return { ok: false, error: "Keine Preisdaten für diese Tankstelle" };
     return {
       ok: true,
-      status: p.status,
-      e5: toNum(p.e5),
-      e10: toNum(p.e10),
-      diesel: toNum(p.diesel),
+      status: preise.status,
+      e5: toNum(preise.e5),
+      e10: toNum(preise.e10),
+      diesel: toNum(preise.diesel),
     };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Spritpreis-Abruf fehlgeschlagen" };

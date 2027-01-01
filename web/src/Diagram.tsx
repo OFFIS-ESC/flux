@@ -5,7 +5,7 @@
 // Speicher, Auto und Wärmepumpe.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import type { Ausstattung } from "./ausstattung";
 import diagramSvg from "./diagram.svg?raw";
 import { pos } from "./positions";
@@ -27,53 +27,61 @@ const ENG: Record<string, string> = {
 };
 
 // Zeichnung ohne das, was es im Haus nicht gibt. Fällt oben oder unten etwas weg, rückt der Rest zusammen.
-function zeichnung(a: Ausstattung): string {
-  const sp = a.speicher;
+function zeichnung(ausstattung: Ausstattung): string {
+  const mitSpeicher = ausstattung.speicher;
   const weg = [
-    !a.pv && ["flow-yellow", "flow-lightgrey"],
-    !(a.pv && sp) && ["flow-green"],
-    !sp && ["flow-grey-right", "flow-darkgreen"],
-    !a.abnehmer && ["flow-grey-bottom"],
-    !orange(a) && ["flow-orange-main"],
+    !ausstattung.pv && ["flow-yellow", "flow-lightgrey"],
+    !(ausstattung.pv && mitSpeicher) && ["flow-green"],
+    !mitSpeicher && ["flow-grey-right", "flow-darkgreen"],
+    !ausstattung.abnehmer && ["flow-grey-bottom"],
+    !orange(ausstattung) && ["flow-orange-main"],
   ].flatMap((x) => x || []);
 
-  let s = diagramSvg;
-  for (const id of weg) s = s.replace(new RegExp(`<use xlink:href="#${id}"[^>]*></use>`, "g"), "");
+  let svgText = diagramSvg;
+  for (const id of weg) svgText = svgText.replace(new RegExp(`<use xlink:href="#${id}"[^>]*></use>`, "g"), "");
   for (const [id, da] of [
-    ["node-pv", a.pv],
-    ["node-tank", a.tank],
-    ["node-battery", sp],
-    ["node-households", a.abnehmer],
+    ["node-pv", ausstattung.pv],
+    ["node-tank", ausstattung.tank],
+    ["node-battery", mitSpeicher],
+    ["node-households", ausstattung.abnehmer],
   ] as const) {
-    if (!da) s = s.replace(new RegExp(`<g id="${id}">[\\s\\S]*?</g>`), "");
+    if (!da) svgText = svgText.replace(new RegExp(`<g id="${id}">[\\s\\S]*?</g>`), "");
   }
 
-  if (!orange(a)) {
+  if (!orange(ausstattung)) {
     for (const [id, d] of Object.entries(ENG)) {
-      s = s.replace(new RegExp(`(<g id="${id}">\\s*<path d=")[^"]*`), `$1${d}`);
+      svgText = svgText.replace(new RegExp(`(<g id="${id}">\\s*<path d=")[^"]*`), `$1${d}`);
     }
     // Das Kreuz ist jetzt schmaler: Haus, Strommast und Speicher auf seine Mitte setzen.
-    s = s.replaceAll("1174.712", "1133.31").replaceAll("1176.787", "1133.31").replaceAll("1030.636", "1007.834");
+    svgText = svgText
+      .replaceAll("1174.712", "1133.31")
+      .replaceAll("1176.787", "1133.31")
+      .replaceAll("1030.636", "1007.834");
   }
 
   // Der orange Pfeil hat zwei Zuflüsse, einen von der PV und einen vom Speicher.
-  if (!a.pv) s = s.replace("m 1175.81,387.834 39.5,47 39.5,-47 V 2201", "m 1175.81,1499 h 79 V 2201");
-  if (!sp) s = s.replace(/<path d="M 1754\.93,1050\.834[^>]*><\/path>/, "");
-  return `data:image/svg+xml,${encodeURIComponent(s)}`;
+  if (!ausstattung.pv)
+    svgText = svgText.replace("m 1175.81,387.834 39.5,47 39.5,-47 V 2201", "m 1175.81,1499 h 79 V 2201");
+  if (!mitSpeicher) svgText = svgText.replace(/<path d="M 1754\.93,1050\.834[^>]*><\/path>/, "");
+  return `data:image/svg+xml,${encodeURIComponent(svgText)}`;
 }
 
 // Zahl mit fester Nachkommastelle wie Arduinos String(float) (2 Stellen).
 // Robust gegen null/undefined/NaN, damit ein einzelner fehlender Wert
 // nie das gesamte Rendering abbricht.
-const f2 = (n: number | null | undefined) => nf(Number.isFinite(n as number) ? (n as number) : 0, 2);
-const i0 = (n: number | null | undefined) => Math.trunc(Number.isFinite(n as number) ? (n as number) : 0).toString();
+const zweiStellen = (n: number | null | undefined) => zahlText(Number.isFinite(n as number) ? (n as number) : 0, 2);
+const ganzzahl = (n: number | null | undefined) =>
+  Math.trunc(Number.isFinite(n as number) ? (n as number) : 0).toString();
 
-export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
-  const bild = useMemo(() => zeichnung(a), [a.pv, a.speicher, a.tank, a.abnehmer]);
-  const oben = a.pv || a.tank ? 0 : 240;
-  const unten = a.abnehmer ? DIAGRAM_HOEHE : 760;
-  const { live: l, day: d, time } = state;
-  const eng = !orange(a);
+export function Diagram({ state, ausstattung }: { state: FullState; ausstattung: Ausstattung }) {
+  const bild = useMemo(
+    () => zeichnung(ausstattung),
+    [ausstattung.pv, ausstattung.speicher, ausstattung.tank, ausstattung.abnehmer],
+  );
+  const oben = ausstattung.pv || ausstattung.tank ? 0 : 240;
+  const unten = ausstattung.abnehmer ? DIAGRAM_HOEHE : 760;
+  const { live: livewerte, day: tageswerte, time } = state;
+  const eng = !orange(ausstattung);
 
   // Responsive Skalierung: Diagramm bleibt intern 800px (Overlays sitzen
   // pixelgenau), wird aber per transform:scale auf die Containerbreite
@@ -82,15 +90,15 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
   const [scale, setScale] = useState(1);
 
   useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
+    const element = wrapRef.current;
+    if (!element) return;
     const update = () => {
-      const w = el.clientWidth;
+      const w = element.clientWidth;
       setScale(Math.min(1, w / DIAGRAM_WIDTH));
     };
     update();
     const ro = new ResizeObserver(update);
-    ro.observe(el);
+    ro.observe(element);
     window.addEventListener("resize", update);
     return () => {
       ro.disconnect();
@@ -107,16 +115,18 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
     const load = () => {
       fetch("api/pvanlagen/prognose")
         .then((r) => (r.ok ? r.json() : null))
-        .then((j) => {
+        .then((daten) => {
           if (ab) return;
-          if (!j?.ok || !j.vorhanden) {
+          if (!daten?.ok || !daten.vorhanden) {
             setRestPvKwh(null);
             return;
           }
           // Skalierte Rest-Prognose nutzen, wenn die Einstellung aktiv ist und ein
           // Faktor vorliegt; sonst die unskalierte.
           const rest =
-            j.skalierungAktiv && typeof j.remainingKwhSkaliert === "number" ? j.remainingKwhSkaliert : j.remainingKwh;
+            daten.skalierungAktiv && typeof daten.remainingKwhSkaliert === "number"
+              ? daten.remainingKwhSkaliert
+              : daten.remainingKwh;
           setRestPvKwh(rest ?? null);
         })
         .catch(() => {
@@ -125,10 +135,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
     };
 
     load();
-    const iv = setInterval(load, 5 * 60 * 1000);
+    const wecker = setInterval(load, 5 * 60 * 1000);
     return () => {
       ab = true;
-      clearInterval(iv);
+      clearInterval(wecker);
     };
   }, []);
 
@@ -136,7 +146,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
   // gridPower: negativ = Einspeisung, positiv = Bezug.
   // pvDcPower (PV-Erzeuger mit Ziel DC-Batterieladung) wird abgezogen, da diese
   // Leistung in die Batterie geht und nicht im Haus verbraucht wird.
-  const consumeNow = l.pvPower - l.pvDcPower + l.gridPower + l.batteryOutPower; // - l.batteryInPower;
+  const consumeNow = livewerte.pvPower - livewerte.pvDcPower + livewerte.gridPower + livewerte.batteryOutPower; // - l.batteryInPower;
 
   // Direkt im Haus verbrauchter PV-Anteil: AC-Erzeugung (ohne DC-Ladung)
   // abzüglich der Netzeinspeisung UND der AC-Batterieladung. Der DC-Ladeanteil
@@ -149,22 +159,22 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
   // PV-Direktverbrauch nicht schmälern – sonst verschwindet der gelbe Pfeil,
   // sobald der Speicher fürs Sharing einspeist. Daher wird die abzuziehende
   // Einspeisung um den batteriebasierten Sharing-Anteil bereinigt.
-  const pvAc = l.pvPower - l.pvDcPower;
-  const battTo42c = Math.max(0, l.batteryTo42cPower ?? 0);
-  const einspeisungNow = l.gridPower < 0 ? -l.gridPower : 0;
+  const pvAc = livewerte.pvPower - livewerte.pvDcPower;
+  const battTo42c = Math.max(0, livewerte.batteryTo42cPower ?? 0);
+  const einspeisungNow = livewerte.gridPower < 0 ? -livewerte.gridPower : 0;
   const pvEinspeisung = Math.max(0, einspeisungNow - battTo42c);
-  const pvConsumePower = Math.max(0, pvAc - pvEinspeisung - Math.max(0, l.batteryInPower));
+  const pvConsumePower = Math.max(0, pvAc - pvEinspeisung - Math.max(0, livewerte.batteryInPower));
 
   // Lädt ein Speicher über das Hausnetz, kommt der Strom je nach Lage aus der Sonne oder aus dem Netz.
-  const ladeSonne = l.pvDcPower + (l.batteryInPvPower ?? 0);
-  const ladeNetz = l.batteryInPower - (l.batteryInPvPower ?? 0);
-  const ladeSonneTag = d.pvDcDay + (d.batteryInPvDay ?? 0);
-  const ladeNetzTag = d.batteryInDay - (d.batteryInPvDay ?? 0);
-  const pvGenNow = l.pvPower;
-  const pvGenDay = d.pvDay;
+  const ladeSonne = livewerte.pvDcPower + (livewerte.batteryInPvPower ?? 0);
+  const ladeNetz = livewerte.batteryInPower - (livewerte.batteryInPvPower ?? 0);
+  const ladeSonneTag = tageswerte.pvDcDay + (tageswerte.batteryInPvDay ?? 0);
+  const ladeNetzTag = tageswerte.batteryInDay - (tageswerte.batteryInPvDay ?? 0);
+  const pvGenNow = livewerte.pvPower;
+  const pvGenDay = tageswerte.pvDay;
   // Direkt im Haus verbrauchter PV-Tagesertrag: AC-Erzeugung (ohne DC-Ladung)
   // abzüglich der Tageseinspeisung ins Netz.
-  const pvConsumedDay = d.pvConsumedDayMonoton;
+  const pvConsumedDay = tageswerte.pvConsumedDayMonoton;
 
   // aktuelle Drosselung = jüngster Eintrag, falls < 100
   const lastDros = state.drosselungen[0]?.value ?? 101;
@@ -199,9 +209,9 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
           (AC1, AC2, DC1, …), ab der bisherigen SoC-Position, aber 10 px tiefer.
           SoC ohne Nachkommastellen; Leistung mit „/" angehängt (>0 laden, <0
           entladen). Fehlender Wert wird mit „—" markiert. */}
-        {l.batterySocs && l.batterySocs.length > 0 && (
+        {livewerte.batterySocs && livewerte.batterySocs.length > 0 && (
           <div style={{ ...pos("batterySoC"), top: 438, textAlign: "right" }}>
-            {l.batterySocs.map((b) => {
+            {livewerte.batterySocs.map((b) => {
               const socTxt = b.soc != null ? `${Math.round(b.soc)}%` : "\u2014";
               const pwrTxt = b.power != null ? `${Math.round(b.power)}W` : "\u2014";
               return (
@@ -227,7 +237,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               whiteSpace: "nowrap",
             }}
           >
-            {i0(ladeSonne)} W
+            {ganzzahl(ladeSonne)} W
           </div>
         )}
         {ladeSonneTag >= 0.01 && (
@@ -242,10 +252,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               writingMode: "vertical-rl",
             }}
           >
-            {f2(ladeSonneTag)} kWh
+            {zweiStellen(ladeSonneTag)} kWh
           </div>
         )}
-        {l.batteryOutPower > 1 && (
+        {livewerte.batteryOutPower > 1 && (
           <div
             style={{
               ...pos("batteryFeedin"),
@@ -255,10 +265,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               whiteSpace: "nowrap",
             }}
           >
-            {i0(l.batteryOutPower - l.batteryTo42cPower)} W
+            {ganzzahl(livewerte.batteryOutPower - livewerte.batteryTo42cPower)} W
           </div>
         )}
-        {d.batteryOutDay >= 0.01 && (
+        {tageswerte.batteryOutDay >= 0.01 && (
           <div
             style={{
               ...pos("batteryFeedinDay"),
@@ -268,7 +278,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               whiteSpace: "nowrap",
             }}
           >
-            {f2(d.batteryOutDay - d.batteryTo42cEnergy)} kWh
+            {zweiStellen(tageswerte.batteryOutDay - tageswerte.batteryTo42cEnergy)} kWh
           </div>
         )}
 
@@ -287,7 +297,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               whiteSpace: "nowrap",
             }}
           >
-            {i0(ladeNetz)} W
+            {ganzzahl(ladeNetz)} W
           </div>
         )}
         {ladeNetzTag >= 0.01 && (
@@ -302,23 +312,25 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               writingMode: "vertical-rl",
             }}
           >
-            {f2(ladeNetzTag)} kWh
+            {zweiStellen(ladeNetzTag)} kWh
           </div>
         )}
 
         {/* Verbrauch */}
-        {consumeNow > 0 && <div style={pos("consume")}>{i0(consumeNow)} W</div>}
-        {d.hausverbrauchDayMonoton > 0.01 && <div style={pos("consumedDay")}>{f2(d.hausverbrauchDayMonoton)} kWh</div>}
+        {consumeNow > 0 && <div style={pos("consume")}>{ganzzahl(consumeNow)} W</div>}
+        {tageswerte.hausverbrauchDayMonoton > 0.01 && (
+          <div style={pos("consumedDay")}>{zweiStellen(tageswerte.hausverbrauchDayMonoton)} kWh</div>
+        )}
 
         {/* PV */}
-        {lastDros < 100 && <div style={pos("pvDrosselt")}>&#9888; {f2(lastDros)} %</div>}
-        {l.pvPower > 0 && (
-          <div style={{ ...pos("pvGenerating"), textAlign: "right", whiteSpace: "nowrap" }}>{i0(pvGenNow)} W</div>
+        {lastDros < 100 && <div style={pos("pvDrosselt")}>&#9888; {zweiStellen(lastDros)} %</div>}
+        {livewerte.pvPower > 0 && (
+          <div style={{ ...pos("pvGenerating"), textAlign: "right", whiteSpace: "nowrap" }}>{ganzzahl(pvGenNow)} W</div>
         )}
-        {pvGenDay > 0 && <div style={pos("pvGeneratedDay")}>{f2(pvGenDay)} kWh</div>}
-        {a.pv && restPvKwh != null && restPvKwh >= 0.05 && (
+        {pvGenDay > 0 && <div style={pos("pvGeneratedDay")}>{zweiStellen(pvGenDay)} kWh</div>}
+        {ausstattung.pv && restPvKwh != null && restPvKwh >= 0.05 && (
           <div style={{ ...pos("pvRest"), textAlign: "right", whiteSpace: "nowrap" }}>
-            <span className="sun-icon">☀️</span> Rest-Prognose: {f2(restPvKwh)} kWh
+            <span className="sun-icon">☀️</span> Rest-Prognose: {zweiStellen(restPvKwh)} kWh
           </div>
         )}
         {pvConsumePower > 0 && (
@@ -331,7 +343,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               whiteSpace: "nowrap",
             }}
           >
-            {i0(pvConsumePower)} W
+            {ganzzahl(pvConsumePower)} W
           </div>
         )}
         {pvConsumedDay >= 0.01 && (
@@ -345,10 +357,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               writingMode: "vertical-rl",
             }}
           >
-            {f2(pvConsumedDay)} kWh
+            {zweiStellen(pvConsumedDay)} kWh
           </div>
         )}
-        {l.gridPower + l.sharing42cPowerNow < 0 && (
+        {livewerte.gridPower + livewerte.sharing42cPowerNow < 0 && (
           <div
             style={{
               ...pos("pvFeedin"),
@@ -359,10 +371,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               writingMode: "vertical-rl",
             }}
           >
-            {i0(l.gridPower * -1 - l.sharing42cPowerNow)} W
+            {ganzzahl(livewerte.gridPower * -1 - livewerte.sharing42cPowerNow)} W
           </div>
         )}
-        {d.gridDayEingespeist - l.sharing42cEnergyDay >= 0.01 && (
+        {tageswerte.gridDayEingespeist - livewerte.sharing42cEnergyDay >= 0.01 && (
           <div
             style={{
               ...pos("pvFeedinDay"),
@@ -373,7 +385,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               writingMode: "vertical-rl",
             }}
           >
-            {f2(d.gridDayEingespeist - l.sharing42cEnergyDay)} kWh
+            {zweiStellen(tageswerte.gridDayEingespeist - livewerte.sharing42cEnergyDay)} kWh
           </div>
         )}
         {/* Einspeisevergütung (pvEarnedDay) ausgeblendet – §42c separat unten:
@@ -384,7 +396,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
       )} */}
 
         {/* Netz */}
-        {l.gridPower > 0 && (
+        {livewerte.gridPower > 0 && (
           <div
             style={{
               ...pos("grid"),
@@ -394,10 +406,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               whiteSpace: "nowrap",
             }}
           >
-            {i0(l.gridPower)} W
+            {ganzzahl(livewerte.gridPower)} W
           </div>
         )}
-        {d.gridDayBezug >= 0.01 && (
+        {tageswerte.gridDayBezug >= 0.01 && (
           <div
             style={{
               ...pos("gridDay"),
@@ -408,7 +420,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               writingMode: "vertical-rl",
             }}
           >
-            {f2(d.gridDayBezug)} kWh
+            {zweiStellen(tageswerte.gridDayBezug)} kWh
           </div>
         )}
         {/* Netzbezugskosten am Pfeil ausgeblendet – Kostenaufstellung rechts:
@@ -417,53 +429,59 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
           {f2(d.tagesBezugskosten)} €
         </div>
       )} */}
-        {l.gridInTotal >= 0.01 && (
+        {livewerte.gridInTotal >= 0.01 && (
           <div style={pos("gridTotalIn")}>
-            <span className="grid-arrow bezug">⬆️</span> {f2(l.gridInTotal)} kWh
+            <span className="grid-arrow bezug">⬆️</span> {zweiStellen(livewerte.gridInTotal)} kWh
           </div>
         )}
-        {l.gridOutTotal >= 0.01 && (
+        {livewerte.gridOutTotal >= 0.01 && (
           <div style={pos("gridTotalOut")}>
-            <span className="grid-arrow einspeisung">⬇️</span> {f2(l.gridOutTotal)} kWh
+            <span className="grid-arrow einspeisung">⬇️</span> {zweiStellen(livewerte.gridOutTotal)} kWh
           </div>
         )}
-        {(a.pv || a.speicher) && d.energyAutarkie > 0 && (
+        {(ausstattung.pv || ausstattung.speicher) && tageswerte.energyAutarkie > 0 && (
           <div style={{ ...pos("gridAutarkieDay"), textAlign: "right", whiteSpace: "nowrap" }}>
-            Autarkie: {f2(d.energyAutarkie)} %
+            Autarkie: {zweiStellen(tageswerte.energyAutarkie)} %
           </div>
         )}
         <div style={{ ...pos("gridCostsPerkWh"), textAlign: "right", whiteSpace: "nowrap" }}>
-          Strompreis: {f2(state.effektiverStrompreis * 100)} ct/kWh
+          Strompreis: {zweiStellen(state.effektiverStrompreis * 100)} ct/kWh
         </div>
 
         {/* Kostenaufstellung rechts neben dem Netzsymbol: Bezugskosten,
           Einspeisevergütung und §42c-Vergütung (beide senken die Kosten, daher
           negativ) sowie die resultierenden Tageskosten. Rechtsbündig. */}
-        {d.tagesBezugskosten >= 0.01 && (
+        {tageswerte.tagesBezugskosten >= 0.01 && (
           <div style={{ ...pos("gridBezugskosten"), textAlign: "right", whiteSpace: "nowrap" }}>
-            Bezugskosten: {f2(d.tagesBezugskosten)} &#8364;
+            Bezugskosten: {zweiStellen(tageswerte.tagesBezugskosten)} &#8364;
           </div>
         )}
-        {d.tagesEinspeiseverguetung >= 0.01 && (
+        {tageswerte.tagesEinspeiseverguetung >= 0.01 && (
           <div style={{ ...pos("gridEinspeiseverg"), textAlign: "right", whiteSpace: "nowrap" }}>
-            Einspeisevergütung: -{f2(d.tagesEinspeiseverguetung)} &#8364;
+            Einspeisevergütung: -{zweiStellen(tageswerte.tagesEinspeiseverguetung)} &#8364;
           </div>
         )}
-        {d.tagesSharingVerguetung >= 0.01 && (
+        {tageswerte.tagesSharingVerguetung >= 0.01 && (
           <div style={{ ...pos("gridSharingVerg"), textAlign: "right", whiteSpace: "nowrap" }}>
-            §42c Vergütung: -{f2(d.tagesSharingVerguetung)} &#8364;
+            §42c Vergütung: -{zweiStellen(tageswerte.tagesSharingVerguetung)} &#8364;
           </div>
         )}
-        {Math.abs(d.tagesBezugskosten - d.tagesEinspeiseverguetung - d.tagesSharingVerguetung) >= 0.01 && (
+        {Math.abs(
+          tageswerte.tagesBezugskosten - tageswerte.tagesEinspeiseverguetung - tageswerte.tagesSharingVerguetung,
+        ) >= 0.01 && (
           <div style={{ ...pos("gridCostsDaySum"), textAlign: "right", whiteSpace: "nowrap" }}>
-            Tageskosten: {f2(d.tagesBezugskosten - d.tagesEinspeiseverguetung - d.tagesSharingVerguetung)} &#8364;
+            Tageskosten:{" "}
+            {zweiStellen(
+              tageswerte.tagesBezugskosten - tageswerte.tagesEinspeiseverguetung - tageswerte.tagesSharingVerguetung,
+            )}{" "}
+            &#8364;
           </div>
         )}
 
         {/* §42c Energy Sharing (orangener Pfeil Netz -> §42c-Haus):
           sharing42cPowerNow = durch eigene Einspeisung gedeckter Anteil,
           sharing42cPowerNowOther = vom Reststromlieferanten gedeckter Rest. */}
-        {l.sharing42cPowerNow > 0 && (
+        {livewerte.sharing42cPowerNow > 0 && (
           <div
             style={{
               ...pos("sharing42cPower"),
@@ -474,10 +492,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               writingMode: "vertical-rl",
             }}
           >
-            {i0(l.sharing42cPowerNow)} W
+            {ganzzahl(livewerte.sharing42cPowerNow)} W
           </div>
         )}
-        {l.sharing42cPowerNowOther > 0 && (
+        {livewerte.sharing42cPowerNowOther > 0 && (
           <div
             style={{
               ...pos("sharing42cPowerOther"),
@@ -488,10 +506,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               writingMode: "vertical-rl",
             }}
           >
-            {i0(l.sharing42cPowerNowOther)} W
+            {ganzzahl(livewerte.sharing42cPowerNowOther)} W
           </div>
         )}
-        {l.sharing42cEnergyDay > 0.01 && (
+        {livewerte.sharing42cEnergyDay > 0.01 && (
           <div
             style={{
               ...pos("sharing42cEnergyDay"),
@@ -502,11 +520,11 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               writingMode: "vertical-rl",
             }}
           >
-            {f2(l.sharing42cEnergyDay)} kWh
+            {zweiStellen(livewerte.sharing42cEnergyDay)} kWh
           </div>
         )}
 
-        {d.pvTo42cEnergy >= 0.01 && (
+        {tageswerte.pvTo42cEnergy >= 0.01 && (
           <div
             style={{
               ...pos("pvTo42cEnergy"),
@@ -517,10 +535,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               writingMode: "vertical-rl",
             }}
           >
-            {f2(d.pvTo42cEnergy)} kWh
+            {zweiStellen(tageswerte.pvTo42cEnergy)} kWh
           </div>
         )}
-        {l.pvTo42cPower > 0 && (
+        {livewerte.pvTo42cPower > 0 && (
           <div
             style={{
               ...pos("pvTo42cPower"),
@@ -531,10 +549,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               writingMode: "vertical-rl",
             }}
           >
-            {i0(l.pvTo42cPower)} W
+            {ganzzahl(livewerte.pvTo42cPower)} W
           </div>
         )}
-        {d.batteryTo42cEnergy >= 0.01 && (
+        {tageswerte.batteryTo42cEnergy >= 0.01 && (
           <div
             style={{
               ...pos("batteryTo42cEnergy"),
@@ -544,10 +562,10 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               whiteSpace: "nowrap",
             }}
           >
-            {f2(d.batteryTo42cEnergy)} kWh
+            {zweiStellen(tageswerte.batteryTo42cEnergy)} kWh
           </div>
         )}
-        {l.batteryTo42cPower > 0 && (
+        {livewerte.batteryTo42cPower > 0 && (
           <div
             style={{
               ...pos("batteryTo42cPower"),
@@ -557,7 +575,7 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
               whiteSpace: "nowrap",
             }}
           >
-            {i0(l.batteryTo42cPower)} W
+            {ganzzahl(livewerte.batteryTo42cPower)} W
           </div>
         )}
 
@@ -569,9 +587,15 @@ export function Diagram({ state, a }: { state: FullState; a: Ausstattung }) {
       )} */}
 
         {/* Wasser / Zeit */}
-        {(l.tankUpTemp ?? 0) > 1 && <div style={pos("waterUp")}>&#128167; {f2(l.tankUpTemp)} &#8451;</div>}
-        {(l.tankDownTemp ?? 0) > 1 && <div style={pos("waterDown")}>&#x1F321; {f2(l.tankDownTemp)} &#8451;</div>}
-        <div style={{ ...pos("time"), ...(oben ? { top: oben + 10 } : {}), ...(a.tank ? {} : { right: 20 }) }}>
+        {(livewerte.tankUpTemp ?? 0) > 1 && (
+          <div style={pos("waterUp")}>&#128167; {zweiStellen(livewerte.tankUpTemp)} &#8451;</div>
+        )}
+        {(livewerte.tankDownTemp ?? 0) > 1 && (
+          <div style={pos("waterDown")}>&#x1F321; {zweiStellen(livewerte.tankDownTemp)} &#8451;</div>
+        )}
+        <div
+          style={{ ...pos("time"), ...(oben ? { top: oben + 10 } : {}), ...(ausstattung.tank ? {} : { right: 20 }) }}
+        >
           {time}
         </div>
       </div>

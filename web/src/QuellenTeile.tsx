@@ -6,7 +6,7 @@
 
 import { istSystem, rechnung, WERTNAME, type SystemArt } from "./systeme/ausdruck";
 import { useEffect, useMemo, useState } from "react";
-import { nf } from "./chartUtils";
+import { zahlText } from "./chartUtils";
 import { Hinweisbox, Klappzeile, Werteliste } from "./ui/Bausteine";
 import { Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import {
@@ -59,9 +59,11 @@ export function MesswertAuswahl({
     .map((g) => ({ id: g, l: g, h: "wird zurzeit nicht geliefert" }));
   const alle: Punktwahl[] = [...liste, ...fremd];
   if (!alle.length) return <div className="ui-neben">{leer}</div>;
-  const q = suche.trim().toLowerCase();
+  const suchtext = suche.trim().toLowerCase();
   const an = (p: Punktwahl) => !!p.fest || gewaehlt.includes(p.id);
-  const sicht = alle.filter((p) => (!q || `${p.l} ${p.h ?? ""} ${p.id}`.toLowerCase().includes(q)) && (!nur || an(p)));
+  const sicht = alle.filter(
+    (p) => (!suchtext || `${p.l} ${p.h ?? ""} ${p.id}`.toLowerCase().includes(suchtext)) && (!nur || an(p)),
+  );
   const gruppen = [...new Set(sicht.map((p) => p.gruppe ?? ""))];
   return (
     <>
@@ -80,24 +82,26 @@ export function MesswertAuswahl({
         </div>
       )}
       <div className="qu-auswahl">
-        {gruppen.map((g) => (
-          <div key={g}>
-            {g && <div className="ui-zwischen">{g}</div>}
+        {gruppen.map((gruppe) => (
+          <div key={gruppe}>
+            {gruppe && <div className="ui-zwischen">{gruppe}</div>}
             <div className="qu-auswahl-gruppe">
               {sicht
-                .filter((p) => (p.gruppe ?? "") === g)
-                .map((p) => (
+                .filter((p) => (p.gruppe ?? "") === gruppe)
+                .map((punktwahl) => (
                   <Haken
-                    key={p.id}
-                    an={an(p)}
-                    disabled={p.fest}
-                    onChange={(v) => onChange(v ? [...gewaehlt, p.id] : gewaehlt.filter((x) => x !== p.id))}
+                    key={punktwahl.id}
+                    an={an(punktwahl)}
+                    disabled={punktwahl.fest}
+                    onChange={(v) =>
+                      onChange(v ? [...gewaehlt, punktwahl.id] : gewaehlt.filter((x) => x !== punktwahl.id))
+                    }
                     label={
                       <>
-                        {p.l}
-                        {(p.h || p.fest) && (
+                        {punktwahl.l}
+                        {(punktwahl.h || punktwahl.fest) && (
                           <span className="ui-neben" style={{ display: "block" }}>
-                            {[p.h, p.fest && "immer dabei"].filter(Boolean).join(", ")}
+                            {[punktwahl.h, punktwahl.fest && "immer dabei"].filter(Boolean).join(", ")}
                           </span>
                         )}
                       </>
@@ -137,27 +141,28 @@ const AUTO: Punktwahl[] = [
 
 // Welche Werte dieser Quelle dauerhaft gespeichert werden.
 export function Aufzeichnung({
-  s,
+  quelle,
   set,
   leistung,
 }: {
-  s: Quelle;
+  quelle: Quelle;
   set: (p: Partial<Quelle>) => void;
   leistung: boolean;
 }) {
-  const [liste, setListe] = useState<Punktwahl[] | null>(s.role === "pleosVehicle" ? AUTO : null);
+  const [liste, setListe] = useState<Punktwahl[] | null>(quelle.role === "pleosVehicle" ? AUTO : null);
   useEffect(() => {
-    if (s.role === "pleosVehicle") return;
-    const url = s.role === "ccuHub" ? "api/ccu/devices" : `api/source/datapoints?sourceId=${encodeURIComponent(s.id)}`;
+    if (quelle.role === "pleosVehicle") return;
+    const url =
+      quelle.role === "ccuHub" ? "api/ccu/devices" : `api/source/datapoints?sourceId=${encodeURIComponent(quelle.id)}`;
     let ab = false;
     fetch(url)
       .then((r) => r.json())
-      .then((j) => {
+      .then((daten) => {
         if (!ab) {
           setListe(
-            s.role === "ccuHub"
-              ? (j.devices ?? [])
-                  .filter((d: any) => d.sourceId === s.id && HCU[d.kind])
+            quelle.role === "ccuHub"
+              ? (daten.devices ?? [])
+                  .filter((d: any) => d.sourceId === quelle.id && HCU[d.kind])
                   .sort((a: any, b: any) => Object.keys(HCU).indexOf(a.kind) - Object.keys(HCU).indexOf(b.kind))
                   .map((d: any) => ({
                     id: d.id,
@@ -165,7 +170,7 @@ export function Aufzeichnung({
                     h: [d.room, d.datapoint].filter(Boolean).join(", "),
                     gruppe: HCU[d.kind],
                   }))
-              : (j.labels ?? []).map((l: string) => ({ id: l, l })),
+              : (daten.labels ?? []).map((l: string) => ({ id: l, l })),
           );
         }
       })
@@ -176,27 +181,27 @@ export function Aufzeichnung({
     return () => {
       ab = true;
     };
-  }, [s.id, s.role]);
+  }, [quelle.id, quelle.role]);
 
   return (
     <>
       <p className="ui-neben">Gewählte Messwerte werden mit Zeitstempel gespeichert und stehen als Verlauf bereit.</p>
-      {s.role === "pleosVehicle" && (
+      {quelle.role === "pleosVehicle" && (
         <Haken
-          an={s.pleosPersistPos === true}
+          an={quelle.pleosPersistPos === true}
           label="Standorte, für die Karte mit den Fahrten"
           onChange={(pleosPersistPos) => set({ pleosPersistPos })}
         />
       )}
       <MesswertAuswahl
         liste={liste}
-        gewaehlt={s.persistLabels ?? []}
+        gewaehlt={quelle.persistLabels ?? []}
         onChange={(persistLabels) => set({ persistLabels })}
         leer="Noch keine Messwerte empfangen. Speichere die Quelle, kurz danach erscheint die Auswahl."
       />
       {leistung && (
         <Haken
-          an={!!s.persistPower}
+          an={!!quelle.persistPower}
           label="Elektrische Leistung der verknüpften Quelle fein aufgelöst aufzeichnen"
           onChange={(persistPower) => set({ persistPower })}
         />
@@ -216,63 +221,64 @@ interface Fuehler {
 }
 
 // Fühler einer Zentrale als innen oder außen einteilen.
-export function FuehlerOrte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) => void }) {
-  const [l, setL] = useState<Fuehler[] | null>(null);
+export function FuehlerOrte({ quelle, set }: { quelle: Quelle; set: (p: Partial<Quelle>) => void }) {
+  const [fuehlerliste, setFuehlerliste] = useState<Fuehler[] | null>(null);
   const [regler, setRegler] = useState<Array<{ id: string; name: string }>>([]);
   useEffect(() => {
     let ab = false;
-    fetch(`api/source/fuehler?sourceId=${encodeURIComponent(s.id)}`)
+    fetch(`api/source/fuehler?sourceId=${encodeURIComponent(quelle.id)}`)
       .then((r) => r.json())
       .then((j) => {
         if (!ab) {
-          setL(Array.isArray(j.fuehler) ? j.fuehler : []);
+          setFuehlerliste(Array.isArray(j.fuehler) ? j.fuehler : []);
           setRegler(j.regler ?? []);
         }
       })
       .catch(() => {
-        if (!ab) setL([]);
+        if (!ab) setFuehlerliste([]);
       });
 
     return () => {
       ab = true;
     };
-  }, [s.id]);
+  }, [quelle.id]);
 
-  const orte = s.sensorOrt ?? {};
+  const orte = quelle.sensorOrt ?? {};
   const zeilen = new Map<string, Fuehler[]>();
-  for (const f of l ?? []) {
+  for (const f of fuehlerliste ?? []) {
     const k = `${f.raum ?? ""}|${f.name}`;
     zeilen.set(k, [...(zeilen.get(k) ?? []), f]);
   }
 
-  const setze = (x: Array<[string, string]>) => {
-    const n = { ...orte };
-    for (const [id, o] of x) {
+  const setze = (paare: Array<[string, string]>) => {
+    const neu = { ...orte };
+    for (const [id, o] of paare) {
       if (o === "innen" || o === "aussen") {
-        n[id] = o;
+        neu[id] = o;
       } else {
-        delete n[id];
+        delete neu[id];
       }
     }
 
-    set({ sensorOrt: n });
+    set({ sensorOrt: neu });
   };
 
-  const offen = (l ?? []).filter((f) => !orte[f.id]);
-  const klimas = istSystem(s.hubTyp) ? regler : [];
+  const offen = (fuehlerliste ?? []).filter((f) => !orte[f.id]);
+  const klimas = istSystem(quelle.hubTyp) ? regler : [];
   return (
     <>
       <details className="qu-mehr" open={offen.length > 0 || undefined}>
         <summary>
-          Fühler innen und außen{l?.length ? (offen.length ? ` (${offen.length} offen)` : ` (${l.length})`) : ""}
+          Fühler innen und außen
+          {fuehlerliste?.length ? (offen.length ? ` (${offen.length} offen)` : ` (${fuehlerliste.length})`) : ""}
         </summary>
         <p className="ui-neben">
           Aus den Räumen bildet FLUX die mittlere Raumtemperatur und erkennt, wie schnell das Haus auskühlt. Ein Fühler
           ohne Angabe zählt nirgends mit.
         </p>
-        {!l ? (
+        {!fuehlerliste ? (
           <p className="ui-neben">Fühler werden geladen …</p>
-        ) : !l.length ? (
+        ) : !fuehlerliste.length ? (
           <p className="ui-neben">Die Fühler erscheinen hier, sobald die Quelle gespeichert ist und Werte liefert.</p>
         ) : (
           <>
@@ -283,19 +289,19 @@ export function FuehlerOrte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) =
             )}
             {[...zeilen]
               .sort((a, b) => a[0].localeCompare(b[0], "de"))
-              .map(([k, x]) => {
-                const o = x.map((f) => orte[f.id] ?? "");
-                const wert = o.every((y) => y === o[0]) ? o[0] : "";
+              .map(([zentralenId, fuehler]) => {
+                const ortswerte = fuehler.map((f) => orte[f.id] ?? "");
+                const wert = ortswerte.every((y) => y === ortswerte[0]) ? ortswerte[0] : "";
                 return (
-                  <label key={k} className="ui-wahlzeile ha-zeile">
+                  <label key={zentralenId} className="ui-wahlzeile ha-zeile">
                     <div>
-                      <b>{x[0].name}</b>
+                      <b>{fuehler[0].name}</b>
                       <div className="ui-neben">
                         {[
-                          x[0].raum,
-                          ...x.map((f) =>
+                          fuehler[0].raum,
+                          ...fuehler.map((f) =>
                             typeof f.wert === "number"
-                              ? `${nf(f.wert, f.art === "humidity" ? 0 : 1)} ${f.art === "humidity" ? "%" : "°C"}`
+                              ? `${zahlText(f.wert, f.art === "humidity" ? 0 : 1)} ${f.art === "humidity" ? "%" : "°C"}`
                               : null,
                           ),
                         ]
@@ -306,7 +312,7 @@ export function FuehlerOrte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) =
                     <select
                       className="ui-auswahl"
                       value={wert}
-                      onChange={(e) => setze(x.map((f) => [f.id, e.target.value]))}
+                      onChange={(e) => setze(fuehler.map((f) => [f.id, e.target.value]))}
                     >
                       <option value="">keine Angabe</option>
                       <option value="innen">Raum</option>
@@ -326,21 +332,21 @@ export function FuehlerOrte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) =
             Liveansicht der Gasheizung und unter Status.
           </p>
           <Formular>
-            {klimas.map(({ id: k, name }) => (
+            {klimas.map(({ id: klimaanlage, name }) => (
               <EntitaetFeld
-                key={k}
-                system={s.hubTyp as SystemArt}
+                key={klimaanlage}
+                system={quelle.hubTyp as SystemArt}
                 breit
                 label={name}
-                wert={s.haVentile?.[k] ?? ""}
+                wert={quelle.haVentile?.[klimaanlage] ?? ""}
                 hinweis="Sensor in %, leer lassen, wenn es keinen gibt"
                 passt={(e) => e.einheit === "%"}
                 onChange={(id) => {
-                  const n = { ...(s.haVentile ?? {}) };
+                  const n = { ...(quelle.haVentile ?? {}) };
                   if (id.trim()) {
-                    n[k] = id.trim();
+                    n[klimaanlage] = id.trim();
                   } else {
-                    delete n[k];
+                    delete n[klimaanlage];
                   }
 
                   set({ haVentile: n });
@@ -355,7 +361,7 @@ export function FuehlerOrte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) =
 }
 
 // Zusätzliche Datenpunkte von HeishaMon auswählen.
-export function HeishaWerte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) => void }) {
+export function HeishaWerte({ quelle, set }: { quelle: Quelle; set: (p: Partial<Quelle>) => void }) {
   const [liste, setListe] = useState<Punktwahl[] | null>(null);
   useEffect(() => {
     fetch("api/heishamon/catalog")
@@ -376,7 +382,7 @@ export function HeishaWerte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) =
   return (
     <MesswertAuswahl
       liste={liste}
-      gewaehlt={s.heishaNames ?? []}
+      gewaehlt={quelle.heishaNames ?? []}
       onChange={(heishaNames) => set({ heishaNames })}
       leer="Die Liste der Messwerte konnte nicht geladen werden."
     />
@@ -418,38 +424,47 @@ interface Fund {
 }
 
 // Messwerte einer Quelle mit Pfad, Einheit und Bedeutung.
-export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) => void; test?: Testergebnis }) {
+export function Felder({
+  quelle,
+  set,
+  test,
+}: {
+  quelle: Quelle;
+  set: (p: Partial<Quelle>) => void;
+  test?: Testergebnis;
+}) {
   const [neu, setNeu] = useState(-1);
   const [gefunden, setGefunden] = useState<Fund[] | null>(null);
   const [suche, setSuche] = useState("");
   const ladbar =
-    /^https?:\/\//i.test(s.url ?? "") &&
-    (s.connection ?? "rest") === "rest" &&
-    s.wpAnbindung !== "heishamon" &&
-    s.authType !== "bearer";
+    /^https?:\/\//i.test(quelle.url ?? "") &&
+    (quelle.connection ?? "rest") === "rest" &&
+    quelle.wpAnbindung !== "heishamon" &&
+    quelle.authType !== "bearer";
 
   useEffect(() => {
     setGefunden(null);
     setSuche("");
-  }, [s.url, s.connection]);
+  }, [quelle.url, quelle.connection]);
 
   const lade = async () => {
     setSuche("laeuft");
-    const r = (await sende("api/sources/werte", { url: s.url })) as any;
-    setGefunden(r.ok ? r.werte : null);
+    const ergebnis = (await sende("api/sources/werte", { url: quelle.url })) as any;
+    setGefunden(ergebnis.ok ? ergebnis.werte : null);
     setSuche(
-      r.ok
-        ? r.werte.length
+      ergebnis.ok
+        ? ergebnis.werte.length
           ? ""
           : "Das Gerät antwortet, liefert aber keine Zahlen."
-        : [r.error, r.tun].filter(Boolean).join(" "),
+        : [ergebnis.error, ergebnis.tun].filter(Boolean).join(" "),
     );
   };
 
-  const zwecke = zweckeFuer(s);
-  const fehlt = zuordnungFehlt(s);
-  const l = s.fields ?? [];
-  const ed = (i: number, p: Partial<SourceField>) => set({ fields: l.map((f, k) => (k === i ? { ...f, ...p } : f)) });
+  const zwecke = zweckeFuer(quelle);
+  const fehlt = zuordnungFehlt(quelle);
+  const felder = quelle.fields ?? [];
+  const bearbeite = (i: number, p: Partial<SourceField>) =>
+    set({ fields: felder.map((f, k) => (k === i ? { ...f, ...p } : f)) });
   return (
     <>
       {fehlt && <Hinweisbox>{fehlt}</Hinweisbox>}
@@ -466,91 +481,93 @@ export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) 
         </div>
       )}
       {suche && suche !== "laeuft" && <Hinweisbox art="fehler">{suche}</Hinweisbox>}
-      {l.length === 0 && <div className="ui-neben">Noch keine Felder angelegt.</div>}
-      {l.map((f, i) => {
-        const t = test?.ok ? test.display?.find((d) => d.label === f.label) : undefined;
-        const name = GROESSEN.find(([v]) => v === f.metric)?.[1] ?? f.metric;
+      {felder.length === 0 && <div className="ui-neben">Noch keine Felder angelegt.</div>}
+      {felder.map((feld, i) => {
+        const testwert = test?.ok ? test.display?.find((d) => d.label === feld.label) : undefined;
+        const name = GROESSEN.find(([v]) => v === feld.metric)?.[1] ?? feld.metric;
         return (
           <Klappzeile
-            key={`${l.length}-${i}`}
+            key={`${felder.length}-${i}`}
             auf={i === neu}
-            name={f.label || name}
+            name={feld.label || name}
             neben={
               <>
-                {[zwecke.find(([z]) => z === f.zweck)?.[1] ?? (f.label && f.label !== name ? name : "")]
-                  .filter((x) => x && x !== f.label)
+                {[zwecke.find(([z]) => z === feld.zweck)?.[1] ?? (feld.label && feld.label !== name ? name : "")]
+                  .filter((x) => x && x !== feld.label)
                   .map((x) => `${x}, `)}
                 <code>
-                  {f.jsonPath || (istSystem(s.connection) ? `${WERTNAME[s.connection]} fehlt` : "Pfad fehlt")}
+                  {feld.jsonPath ||
+                    (istSystem(quelle.connection) ? `${WERTNAME[quelle.connection]} fehlt` : "Pfad fehlt")}
                 </code>
               </>
             }
             wert={
-              test?.ok && test.fehlend?.includes(f.label || f.jsonPath)
+              test?.ok && test.fehlend?.includes(feld.label || feld.jsonPath)
                 ? "nicht gefunden"
-                : t
-                  ? `${typeof t.value === "number" ? nf(t.value, 2) : String(t.value)} ${t.unit ?? ""}`
-                  : f.unit || undefined
+                : testwert
+                  ? `${typeof testwert.value === "number" ? zahlText(testwert.value, 2) : String(testwert.value)} ${testwert.unit ?? ""}`
+                  : feld.unit || undefined
             }
           >
             <Formular>
               <WahlFeld
                 label="Messgröße"
-                wert={f.metric}
+                wert={feld.metric}
                 optionen={GROESSEN}
-                onChange={(metric) => ed(i, { metric })}
+                onChange={(metric) => bearbeite(i, { metric })}
               />
               <TextFeld
                 label="Bezeichnung"
-                wert={f.label}
+                wert={feld.label}
                 hinweis="frei wählbar"
                 onChange={(label) =>
                   set({
-                    fields: l.map((x, k) => (k === i ? { ...x, label } : x)),
-                    ...(s.persistLabels?.includes(f.label)
-                      ? { persistLabels: s.persistLabels.map((x) => (x === f.label ? label : x)) }
+                    fields: felder.map((x, k) => (k === i ? { ...x, label } : x)),
+                    ...(quelle.persistLabels?.includes(feld.label)
+                      ? { persistLabels: quelle.persistLabels.map((x) => (x === feld.label ? label : x)) }
                       : {}),
                   })
                 }
               />
-              {zwecke.length > 0 && !["power", "energyTotal", "energyReturnTotal", "heatTotal"].includes(f.metric) && (
-                <WahlFeld
-                  label="Bedeutung"
-                  wert={zwecke.some(([z]) => z === f.zweck) ? f.zweck! : ""}
-                  optionen={[["", "keine, nur Anzeige"], ...zwecke]}
-                  hinweis="danach richtet sich die Auswertung"
-                  onChange={(z) => set({ fields: setzeZweck(l, i, z as Zweck | "") })}
-                />
-              )}
-              {istSystem(s.connection) ? (
+              {zwecke.length > 0 &&
+                !["power", "energyTotal", "energyReturnTotal", "heatTotal"].includes(feld.metric) && (
+                  <WahlFeld
+                    label="Bedeutung"
+                    wert={zwecke.some(([z]) => z === feld.zweck) ? feld.zweck! : ""}
+                    optionen={[["", "keine, nur Anzeige"], ...zwecke]}
+                    hinweis="danach richtet sich die Auswertung"
+                    onChange={(z) => set({ fields: setzeZweck(felder, i, z as Zweck | "") })}
+                  />
+                )}
+              {istSystem(quelle.connection) ? (
                 <EntitaetFeld
-                  system={s.connection}
-                  label={WERTNAME[s.connection]}
+                  system={quelle.connection}
+                  label={WERTNAME[quelle.connection]}
                   breit
-                  wert={f.jsonPath}
-                  hinweis={`auch als Rechnung: ${rechnung(s.connection, ...RECHNUNG[s.connection])}`}
-                  onChange={(jsonPath, e) => {
-                    const h = brennstoffFeld(s, i, e);
+                  wert={feld.jsonPath}
+                  hinweis={`auch als Rechnung: ${rechnung(quelle.connection, ...RECHNUNG[quelle.connection])}`}
+                  onChange={(jsonPath, entitaet) => {
+                    const aenderung = brennstoffFeld(quelle, i, entitaet);
                     set({
-                      ...h.quelle,
-                      fields: l.map((x, k) =>
-                        k === i
+                      ...aenderung.quelle,
+                      fields: felder.map((zeile, zeilennummer) =>
+                        zeilennummer === i
                           ? {
-                              ...x,
+                              ...zeile,
                               jsonPath,
-                              ...(e
+                              ...(entitaet
                                 ? {
-                                    unit: h.einheit ?? e.einheit,
-                                    label: x.label || e.name,
-                                    ...(/^(on|off)$/.test(e.wert)
+                                    unit: aenderung.einheit ?? entitaet.einheit,
+                                    label: zeile.label || entitaet.name,
+                                    ...(/^(on|off)$/.test(entitaet.wert)
                                       ? { valueType: "bool" as const }
-                                      : x.valueType === "bool"
+                                      : zeile.valueType === "bool"
                                         ? { valueType: "number" as const }
                                         : {}),
                                   }
                                 : {}),
                             }
-                          : x,
+                          : zeile,
                       ),
                     });
                   }}
@@ -561,41 +578,41 @@ export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) 
                     <WahlFeld
                       label="Wert vom Gerät"
                       breit
-                      wert={gefunden.some((w) => w.pfad === f.jsonPath) ? f.jsonPath : ""}
+                      wert={gefunden.some((w) => w.pfad === feld.jsonPath) ? feld.jsonPath : ""}
                       optionen={[
                         ["", "bitte auswählen"],
-                        ...gefunden.map((w): [string, string] => [w.pfad, `${w.pfad}: ${nf(w.wert, 1)}`]),
+                        ...gefunden.map((w): [string, string] => [w.pfad, `${w.pfad}: ${zahlText(w.wert, 1)}`]),
                       ]}
                       onChange={(jsonPath) => {
-                        if (jsonPath) ed(i, { jsonPath });
+                        if (jsonPath) bearbeite(i, { jsonPath });
                       }}
                     />
                   )}
                   <TextFeld
                     label="JSON-Pfad"
                     breit
-                    wert={f.jsonPath}
+                    wert={feld.jsonPath}
                     platzhalter="total.Power.v"
-                    onChange={(jsonPath) => ed(i, { jsonPath })}
+                    onChange={(jsonPath) => bearbeite(i, { jsonPath })}
                   />
                 </>
               )}
-              <TextFeld label="Einheit" wert={f.unit} onChange={(unit) => ed(i, { unit })} />
+              <TextFeld label="Einheit" wert={feld.unit} onChange={(unit) => bearbeite(i, { unit })} />
               <ZahlFeld
                 label="Faktor"
-                wert={f.scale}
+                wert={feld.scale}
                 platzhalter="1"
-                onChange={(v) => ed(i, { scale: v === "" ? undefined : v })}
+                onChange={(v) => bearbeite(i, { scale: v === "" ? undefined : v })}
               />
               <WahlFeld
                 label="Art"
-                wert={f.valueType ?? "number"}
+                wert={feld.valueType ?? "number"}
                 optionen={[
                   ["number", "Zahl"],
                   ["bool", "Ja oder Nein"],
                   ["string", "Text"],
                 ]}
-                onChange={(valueType) => ed(i, { valueType })}
+                onChange={(valueType) => bearbeite(i, { valueType })}
               />
             </Formular>
             <button
@@ -604,7 +621,7 @@ export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) 
               style={{ marginTop: 10 }}
               onClick={() => {
                 setNeu(-1);
-                set({ fields: l.filter((_, k) => k !== i) });
+                set({ fields: felder.filter((_, k) => k !== i) });
               }}
             >
               Feld löschen
@@ -617,8 +634,8 @@ export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) 
         className="ui-btn"
         style={{ marginTop: 8 }}
         onClick={() => {
-          setNeu(l.length);
-          set({ fields: [...l, leeresFeld()] });
+          setNeu(felder.length);
+          set({ fields: [...felder, leeresFeld()] });
         }}
       >
         Neues Feld
@@ -639,10 +656,10 @@ const PUMPE = [
 ].map(([lMin, watt]) => ({ lMin, watt }));
 
 // Leistung der Umwälzpumpe je Volumenstrom.
-export function Pumpenkennlinie({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) => void }) {
-  const eigen = !!s.wpPumpeKennlinie?.length;
-  const k = eigen ? s.wpPumpeKennlinie! : PUMPE;
-  const ed = (v: typeof PUMPE) => set({ wpPumpeKennlinie: v });
+export function Pumpenkennlinie({ quelle, set }: { quelle: Quelle; set: (p: Partial<Quelle>) => void }) {
+  const eigen = !!quelle.wpPumpeKennlinie?.length;
+  const kennlinie = eigen ? quelle.wpPumpeKennlinie! : PUMPE;
+  const bearbeite = (v: typeof PUMPE) => set({ wpPumpeKennlinie: v });
   return (
     <>
       <p className="ui-neben">
@@ -650,32 +667,32 @@ export function Pumpenkennlinie({ s, set }: { s: Quelle; set: (p: Partial<Quelle
         {!eigen && " Zurzeit gelten die Standardwerte."}
       </p>
       <div className="qu-kennlinie">
-        {k.map((r, i) => (
-          <div key={`${k.length}-${i}`} className="ui-reihe" style={{ flexWrap: "nowrap", alignItems: "end" }}>
+        {kennlinie.map((punkt, i) => (
+          <div key={`${kennlinie.length}-${i}`} className="ui-reihe" style={{ flexWrap: "nowrap", alignItems: "end" }}>
             <ZahlFeld
               label="Durchfluss"
               einheit="l/min"
               min={0}
-              wert={r.lMin}
+              wert={punkt.lMin}
               onChange={(v) => {
-                if (v !== "") ed(k.map((x, j) => (j === i ? { ...x, lMin: v } : x)));
+                if (v !== "") bearbeite(kennlinie.map((x, j) => (j === i ? { ...x, lMin: v } : x)));
               }}
             />
             <ZahlFeld
               label="Leistung"
               einheit="W"
               min={0}
-              wert={r.watt}
+              wert={punkt.watt}
               onChange={(v) => {
-                if (v !== "") ed(k.map((x, j) => (j === i ? { ...x, watt: v } : x)));
+                if (v !== "") bearbeite(kennlinie.map((x, j) => (j === i ? { ...x, watt: v } : x)));
               }}
             />
             <button
               type="button"
               className="ui-btn"
               aria-label={`Stützpunkt ${i + 1} entfernen`}
-              disabled={k.length < 2}
-              onClick={() => ed(k.filter((_, j) => j !== i))}
+              disabled={kennlinie.length < 2}
+              onClick={() => bearbeite(kennlinie.filter((_, j) => j !== i))}
             >
               Entfernen
             </button>
@@ -683,11 +700,15 @@ export function Pumpenkennlinie({ s, set }: { s: Quelle; set: (p: Partial<Quelle
         ))}
       </div>
       <div className="ui-reihe" style={{ marginTop: 8 }}>
-        <button type="button" className="ui-btn" onClick={() => ed([...k, { ...k[k.length - 1] }])}>
+        <button
+          type="button"
+          className="ui-btn"
+          onClick={() => bearbeite([...kennlinie, { ...kennlinie[kennlinie.length - 1] }])}
+        >
           Neuer Stützpunkt
         </button>
         {eigen && (
-          <button type="button" className="ui-btn" onClick={() => ed([])}>
+          <button type="button" className="ui-btn" onClick={() => bearbeite([])}>
             Standardwerte verwenden
           </button>
         )}
@@ -697,42 +718,48 @@ export function Pumpenkennlinie({ s, set }: { s: Quelle; set: (p: Partial<Quelle
 }
 
 // ---- Abrufstatus der Dienste (gilt für den gespeicherten Stand) ------------
-export function Dienststatus({ s, geaendert }: { s: Quelle; geaendert: boolean }) {
+export function Dienststatus({ quelle, geaendert }: { quelle: Quelle; geaendert: boolean }) {
   const [info, setInfo] = useState<any>(null);
-  const [n, setN] = useState(0);
+  const [auffrischung, setAuffrischung] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [m, setM] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rueckmeldung, setRueckmeldung] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => {
-    const url = { entsoe: "api/co2/config", fuel: "api/fuel/devices", pleosVehicle: "api/vehicle/devices" }[s.role];
+    const url = { entsoe: "api/co2/config", fuel: "api/fuel/devices", pleosVehicle: "api/vehicle/devices" }[
+      quelle.role
+    ];
     if (!url) return;
     const lade = () =>
       fetch(url)
         .then((r) => r.json())
         .then((j) =>
           setInfo(
-            s.role === "entsoe"
+            quelle.role === "entsoe"
               ? j
-              : (j.devices ?? []).filter((d: any) => d.sourceId === s.id || d.sourceId.startsWith(`${s.id}::`)),
+              : (j.devices ?? []).filter(
+                  (d: any) => d.sourceId === quelle.id || d.sourceId.startsWith(`${quelle.id}::`),
+                ),
           ),
         )
         .catch(() => {});
 
     lade();
-    const t = setInterval(lade, 30000);
-    return () => clearInterval(t);
-  }, [s.id, s.role, n]);
+    const wecker = setInterval(lade, 30000);
+    return () => clearInterval(wecker);
+  }, [quelle.id, quelle.role, auffrischung]);
 
   const lauf = async (pfad: string, body: unknown, text: (j: any) => string) => {
     setBusy(true);
-    setM(null);
+    setRueckmeldung(null);
     const j = (await sende(pfad, body)) as any;
-    setM(j.ok ? { ok: true, text: text(j) } : { ok: false, text: j.error });
+    setRueckmeldung(j.ok ? { ok: true, text: text(j) } : { ok: false, text: j.error });
     setBusy(false);
-    setN((x) => x + 1);
+    setAuffrischung((x) => x + 1);
   };
 
-  const melde = m && <Hinweisbox art={m.ok ? "hinweis" : "fehler"}>{m.text}</Hinweisbox>;
-  if (s.role === "smgw") {
+  const melde = rueckmeldung && (
+    <Hinweisbox art={rueckmeldung.ok ? "hinweis" : "fehler"}>{rueckmeldung.text}</Hinweisbox>
+  );
+  if (quelle.role === "smgw") {
     return (
       <>
         <button
@@ -742,7 +769,7 @@ export function Dienststatus({ s, geaendert }: { s: Quelle; geaendert: boolean }
           onClick={() =>
             lauf(
               "api/smgw/test",
-              { sourceId: s.id },
+              { sourceId: quelle.id },
               (j) =>
                 `Verbindung steht. ${(j.state?.meters ?? []).length} Zähler mit ${(j.state?.meters ?? []).reduce((a: number, z: any) => a + (z.readings?.length ?? 0), 0)} Messwerten.`,
             )
@@ -756,8 +783,8 @@ export function Dienststatus({ s, geaendert }: { s: Quelle; geaendert: boolean }
     );
   }
 
-  if (s.role === "entsoe") {
-    return !s.entsoeToken?.trim() ? null : (
+  if (quelle.role === "entsoe") {
+    return !quelle.entsoeToken?.trim() ? null : (
       <>
         <Werteliste
           zeilen={[
@@ -782,17 +809,21 @@ export function Dienststatus({ s, geaendert }: { s: Quelle; geaendert: boolean }
             [30, "30 Tage"],
             [90, "90 Tage"],
             [365, "1 Jahr"],
-          ].map(([t, l]) => (
+          ].map(([tage, beschriftung]) => (
             <button
-              key={t}
+              key={tage}
               type="button"
               className="ui-btn"
               disabled={busy || geaendert}
               onClick={() =>
-                lauf("api/co2/backfill", { tage: t }, (j) => `${j.geschriebeneViertelstunden} Viertelstunden geladen.`)
+                lauf(
+                  "api/co2/backfill",
+                  { tage: tage },
+                  (j) => `${j.geschriebeneViertelstunden} Viertelstunden geladen.`,
+                )
               }
             >
-              {l}
+              {beschriftung}
             </button>
           ))}
           {busy && <span className="ui-neben">wird geladen, ein Jahr dauert etwas</span>}
@@ -805,23 +836,23 @@ export function Dienststatus({ s, geaendert }: { s: Quelle; geaendert: boolean }
   if (!Array.isArray(info)) return null;
   return (
     <>
-      {info.map((d: any) => (
-        <div key={d.sourceId}>
-          {!d.ok && (
+      {info.map((eintrag: any) => (
+        <div key={eintrag.sourceId}>
+          {!eintrag.ok && (
             <Hinweisbox art="fehler">
-              {d.stationName ?? "Abruf"}: {d.error ?? "noch keine Daten"}
+              {eintrag.stationName ?? "Abruf"}: {eintrag.error ?? "noch keine Daten"}
             </Hinweisbox>
           )}
           <Werteliste
             zeilen={[
-              ["Letzter Abruf", vor(d.ts)],
-              d.stationName && ["Tankstelle", d.stationName],
-              d.e5 != null && ["Super E5", `${nf(d.e5, 3)} €`],
-              d.e10 != null && ["Super E10", `${nf(d.e10, 3)} €`],
-              d.diesel != null && ["Diesel", `${nf(d.diesel, 3)} €`],
-              d.soc != null && ["Ladestand", `${nf(d.soc, 0)} %`],
-              d.rangeKm != null && ["Reichweite", `${nf(d.rangeKm, 0)} km`],
-              d.odometerKm != null && ["Kilometerstand", `${nf(d.odometerKm, 0)} km`],
+              ["Letzter Abruf", vor(eintrag.ts)],
+              eintrag.stationName && ["Tankstelle", eintrag.stationName],
+              eintrag.e5 != null && ["Super E5", `${zahlText(eintrag.e5, 3)} €`],
+              eintrag.e10 != null && ["Super E10", `${zahlText(eintrag.e10, 3)} €`],
+              eintrag.diesel != null && ["Diesel", `${zahlText(eintrag.diesel, 3)} €`],
+              eintrag.soc != null && ["Ladestand", `${zahlText(eintrag.soc, 0)} %`],
+              eintrag.rangeKm != null && ["Reichweite", `${zahlText(eintrag.rangeKm, 0)} km`],
+              eintrag.odometerKm != null && ["Kilometerstand", `${zahlText(eintrag.odometerKm, 0)} km`],
             ]}
           />
         </div>
@@ -841,7 +872,7 @@ export function RaumFeld({
   onChange: (r: string | undefined) => void;
 }) {
   const [neu, setNeu] = useState(false);
-  const o = useMemo(
+  const raumoptionen = useMemo(
     () =>
       [
         ["", "ohne Raum"],
@@ -859,7 +890,7 @@ export function RaumFeld({
     <WahlFeld
       label="Raum"
       wert={wert ?? ""}
-      optionen={o}
+      optionen={raumoptionen}
       onChange={(v) => {
         if (v === "__neu__") {
           setNeu(true);

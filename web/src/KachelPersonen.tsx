@@ -15,29 +15,29 @@ export interface KachelStand {
 }
 
 export function KachelPersonen({
-  k,
+  kachelStand,
   fuer,
   onFuer,
   onNeu,
 }: {
-  k: KachelStand;
+  kachelStand: KachelStand;
   fuer: string;
   onFuer: (f: string) => void;
   onNeu: () => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const mehrere = k.personen.length > 0;
-  if (!mehrere && !k.persoenlich) return null;
-  const wer = k.personen.find((p) => p.id === fuer)?.name ?? "";
-  const vorlage = fuer === "vorlage" || (!fuer && !k.persoenlich);
-  const selbst = k.persoenlich ? "Meine Kacheln" : "Vorlage für alle";
+  const mehrere = kachelStand.personen.length > 0;
+  if (!mehrere && !kachelStand.persoenlich) return null;
+  const wer = kachelStand.personen.find((p) => p.id === fuer)?.name ?? "";
+  const vorlage = fuer === "vorlage" || (!fuer && !kachelStand.persoenlich);
+  const selbst = kachelStand.persoenlich ? "Meine Kacheln" : "Vorlage für alle";
   const text = vorlage
     ? "Die Vorlage sehen alle, die noch keine eigenen Kacheln haben."
     : fuer
-      ? k.eigene
+      ? kachelStand.eigene
         ? `${wer} hat eigene Kacheln.`
         : `${wer} sieht die Vorlage. Mit der ersten Änderung hier entstehen daraus eigene Kacheln für ${wer}.`
-      : k.eigene
+      : kachelStand.eigene
         ? "Das sind deine eigenen Kacheln. Was du änderst, sehen andere nicht."
         : "Du siehst die Vorlage für alle. Mit der ersten Änderung entstehen daraus deine eigenen Kacheln.";
 
@@ -50,8 +50,8 @@ export function KachelPersonen({
   };
 
   const quellen: Array<[string, string]> = [
-    ...(fuer && k.persoenlich ? [["ich", "Meine Kacheln"] as [string, string]] : []),
-    ...k.personen
+    ...(fuer && kachelStand.persoenlich ? [["ich", "Meine Kacheln"] as [string, string]] : []),
+    ...kachelStand.personen
       .filter((p) => p.id !== fuer && p.id !== "vorlage" && p.eigene)
       .map((p): [string, string] => [p.id, p.name]),
   ];
@@ -66,7 +66,7 @@ export function KachelPersonen({
               wert={fuer}
               optionen={[
                 ["", selbst],
-                ...k.personen.map((p): [string, string] => [
+                ...kachelStand.personen.map((p): [string, string] => [
                   p.id,
                   p.id === "vorlage" ? p.name : `${p.name}${p.eigene ? "" : " (sieht die Vorlage)"}`,
                 ]),
@@ -95,7 +95,7 @@ export function KachelPersonen({
         )}
         <div className="ui-reihe">
           <span className="ui-neben">{text}</span>
-          {k.eigene && !vorlage && (
+          {kachelStand.eigene && !vorlage && (
             <button
               type="button"
               className="ui-btn"

@@ -75,7 +75,7 @@ export const SCHALTBAR = new Set(["switch", "light", "input_boolean", "fan"]);
 
 // ---- Lesen -------------------------------------------------------------------
 // Alles auf die Einheiten bringen, mit denen FLUX rechnet.
-const UM: Record<string, [string, number, number?]> = {
+const UMRECHNUNG: Record<string, [string, number, number?]> = {
   kW: ["W", 1000],
   MW: ["W", 1e6],
   mW: ["W", 0.001],
@@ -93,27 +93,27 @@ const UM: Record<string, [string, number, number?]> = {
 
 // Wert in die Einheit umrechnen, mit der FLUX rechnet, etwa kW in W oder Liter in m³.
 export function normiert(wert: number, einheit?: string): { wert: number; einheit: string } {
-  const u = einheit ? UM[einheit] : undefined;
+  const u = einheit ? UMRECHNUNG[einheit] : undefined;
   return u ? { wert: (wert + (u[2] ?? 0)) * u[1], einheit: u[0] } : { wert, einheit: einheit ?? "" };
 }
 
 // Liefert dieser Wert gerade nichts?
 export const fehlt = (z?: Zustand): boolean => !z || z.state === "unavailable" || z.state === "unknown";
 
-function rohwert(art: SystemArt, t: Teil): number | string | boolean {
-  const q = angemeldet.get(art)!;
-  const z = q.zustand(t.id);
+function rohwert(art: SystemArt, teil: Teil): number | string | boolean {
+  const zugriff = angemeldet.get(art)!;
+  const zustand = zugriff.zustand(teil.id);
   const name = SYSTEMNAME[art];
-  if (q.eigen(t.id)) throw new Error(`${t.id} stammt von diesem FLUX und würde doppelt zählen`);
-  if (!z) throw new Error(`${t.id} gibt es in ${name} nicht`);
-  if (fehlt(z)) throw new Error(`${t.id} ist in ${name} gerade nicht verfügbar`);
-  const roh = t.attribut ? z.attributes?.[t.attribut] : z.state;
-  if (roh == null) throw new Error(`${t.id} hat kein Attribut ${t.attribut}`);
+  if (zugriff.eigen(teil.id)) throw new Error(`${teil.id} stammt von diesem FLUX und würde doppelt zählen`);
+  if (!zustand) throw new Error(`${teil.id} gibt es in ${name} nicht`);
+  if (fehlt(zustand)) throw new Error(`${teil.id} ist in ${name} gerade nicht verfügbar`);
+  const roh = teil.attribut ? zustand.attributes?.[teil.attribut] : zustand.state;
+  if (roh == null) throw new Error(`${teil.id} hat kein Attribut ${teil.attribut}`);
   if (roh === "on" || roh === true) return true;
   if (roh === "off" || roh === false) return false;
-  const n = typeof roh === "number" ? roh : roh === "" ? NaN : Number(roh);
-  return Number.isFinite(n)
-    ? normiert(n, t.attribut ? undefined : z.attributes?.unit_of_measurement).wert
+  const zahl = typeof roh === "number" ? roh : roh === "" ? NaN : Number(roh);
+  return Number.isFinite(zahl)
+    ? normiert(zahl, teil.attribut ? undefined : zustand.attributes?.unit_of_measurement).wert
     : String(roh);
 }
 
@@ -121,10 +121,10 @@ function rohwert(art: SystemArt, t: Teil): number | string | boolean {
 // gelesen, statt still mit 0 weiterzurechnen. Reine Anzeigewerte dürfen fehlen.
 export function leseSystem(src: SourceConfig): { src: SourceConfig; doc: Record<string, unknown> } {
   const art = istSystem(src.connection) ? src.connection : "homeassistant";
-  const q = angemeldet.get(art);
-  if (!q?.bereit()) {
+  const zugriff = angemeldet.get(art);
+  if (!zugriff?.bereit()) {
     throw new Error(
-      q?.an()
+      zugriff?.an()
         ? `keine Verbindung zu ${SYSTEMNAME[art]}`
         : `Die Verbindung zu ${SYSTEMNAME[art]} ist nicht eingerichtet`,
     );
@@ -132,38 +132,38 @@ export function leseSystem(src: SourceConfig): { src: SourceConfig; doc: Record<
 
   const brennstoff = src.role === "brennstoff";
   const doc: Record<string, unknown> = {};
-  const fields = (src.fields ?? []).map((f, i) => {
+  const fields = (src.fields ?? []).map((feld, i) => {
     try {
-      const teile = zerlege(f.jsonPath, art);
-      const w = teile.map((t) => ({ t, w: rohwert(art, t) }));
-      if (w.length === 1 && w[0].t.vz === 1) {
-        doc[`w${i}`] = w[0].w;
+      const teile = zerlege(feld.jsonPath, art);
+      const rohwerte = teile.map((t) => ({ t, w: rohwert(art, t) }));
+      if (rohwerte.length === 1 && rohwerte[0].t.vz === 1) {
+        doc[`w${i}`] = rohwerte[0].w;
       } else {
-        const n = w.map((x) => (typeof x.w === "number" ? x.t.vz * x.w : NaN));
+        const n = rohwerte.map((x) => (typeof x.w === "number" ? x.t.vz * x.w : NaN));
         const s = n.reduce((a, b) => a + b, 0);
         if (!Number.isFinite(s)) {
-          throw new Error(`„${f.jsonPath}“ lässt sich nicht berechnen, weil ein Wert keine Zahl ist`);
+          throw new Error(`„${feld.jsonPath}“ lässt sich nicht berechnen, weil ein Wert keine Zahl ist`);
         }
         doc[`w${i}`] = s;
       }
 
-      if (f.metric !== "info" && (f.valueType ?? "number") === "number" && typeof doc[`w${i}`] === "string") {
-        throw new Error(`${f.jsonPath} liefert keine Zahl, sondern „${doc[`w${i}`]}“`);
+      if (feld.metric !== "info" && (feld.valueType ?? "number") === "number" && typeof doc[`w${i}`] === "string") {
+        throw new Error(`${feld.jsonPath} liefert keine Zahl, sondern „${doc[`w${i}`]}“`);
       }
       if (
         brennstoff &&
-        f.unit === "l" &&
-        f.scale == null &&
-        teile.every((t) => /^(l|L|m³|m3)$/.test(q.zustand(t.id)?.attributes?.unit_of_measurement ?? ""))
+        feld.unit === "l" &&
+        feld.scale == null &&
+        teile.every((t) => /^(l|L|m³|m3)$/.test(zugriff.zustand(t.id)?.attributes?.unit_of_measurement ?? ""))
       ) {
         doc[`w${i}`] = Number(doc[`w${i}`]) * 1000; // Öl in Litern, nicht in m³
       }
     } catch (e) {
       delete doc[`w${i}`];
-      if (f.metric !== "info" || (brennstoff && i === 0)) throw e;
+      if (feld.metric !== "info" || (brennstoff && i === 0)) throw e;
     } // ohne Zähler ist die Quelle nicht gelesen
 
-    return { ...f, jsonPath: `w${i}` };
+    return { ...feld, jsonPath: `w${i}` };
   });
 
   return { src: { ...src, fields }, doc };
@@ -184,11 +184,11 @@ export function systemStandort(src: SourceConfig): { lat: number; lon: number } 
 // frisch ist, zeigt also nur sein letzter Zeitpunkt, wichtig für die Regelung der Speicher.
 export function systemAlter(src: SourceConfig): number | null {
   const art = src.connection;
-  const f = (src.fields ?? []).find((x) => x.metric === "power");
-  if (!f || !istSystem(art) || !systemBereit(art)) return null;
+  const feld = (src.fields ?? []).find((x) => x.metric === "power");
+  if (!feld || !istSystem(art) || !systemBereit(art)) return null;
   // Ab der ersten Änderung zählt die eigene Uhr, damit eine falsch gehende Uhr drüben nichts ausmacht.
   try {
-    const t = zerlege(f.jsonPath, art).map((x) => {
+    const t = zerlege(feld.jsonPath, art).map((x) => {
       const z = angemeldet.get(art)!.zustand(x.id);
       return z?.am ?? Date.parse(z?.last_updated ?? "");
     });
@@ -230,13 +230,13 @@ export async function befehl(
   service: string,
   daten: Record<string, any> = {},
 ): Promise<Antwort> {
-  const q = angemeldet.get(art);
+  const zugriff = angemeldet.get(art);
   const name = SYSTEMNAME[art];
-  if (!q?.bereit()) return { ok: false, error: `keine Verbindung zu ${name}` };
-  if (q.eigen(id)) return { ok: false, error: `${id} stammt von diesem FLUX` };
-  if (fehlt(q.zustand(id))) return { ok: false, error: `${id} ist in ${name} nicht verfügbar` };
+  if (!zugriff?.bereit()) return { ok: false, error: `keine Verbindung zu ${name}` };
+  if (zugriff.eigen(id)) return { ok: false, error: `${id} stammt von diesem FLUX` };
+  if (fehlt(zugriff.zustand(id))) return { ok: false, error: `${id} ist in ${name} nicht verfügbar` };
   try {
-    await q.befehl(id, domain, service, daten);
+    await zugriff.befehl(id, domain, service, daten);
     return { ok: true };
   } catch (e: any) {
     return {

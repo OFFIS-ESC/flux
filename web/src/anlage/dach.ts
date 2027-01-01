@@ -43,26 +43,26 @@ export function dachHoehen(
   von: Map<string, Teil>,
 ): { stoecke: DachStock[]; ohneHoehe: string[] } {
   const ohneHoehe: string[] = [];
-  const stoecke = alle.map((s, i) => {
-    const t = s.raeume.map((r) => von.get(r.raum)!);
-    const h = t.flatMap((x) => {
+  const stoecke = alle.map((stockwerk, i) => {
+    const teile = stockwerk.raeume.map((r) => von.get(r.raum)!);
+    const hoehen = teile.flatMap((x) => {
       const w = zahl(x.werte.hoehe, 0.5, 12);
       if (w == null) ohneHoehe.push(x.name);
       return w == null ? [] : [w];
     });
 
-    const waende = t.flatMap((x) =>
+    const waende = teile.flatMap((x) =>
       (x.flaechen ?? []).filter((f) => f.art === "wand").flatMap((f) => zahl(f.hoehe, 0.2, 14) ?? []),
     );
-    const raum = h.length ? Math.max(...h) : RAUMHOEHE;
+    const raum = hoehen.length ? Math.max(...hoehen) : RAUMHOEHE;
     const oben = !alle[i + 1];
-    const w = mittel(waende);
-    const hoehe = !oben && w != null && w >= raum ? w : raum + DECKE;
+    const wandhoehe = mittel(waende);
+    const hoehe = !oben && wandhoehe != null && wandhoehe >= raum ? wandhoehe : raum + DECKE;
     return {
-      ...s,
+      ...stockwerk,
       hoehe,
       traufe: waende.length ? Math.min(...waende) : null,
-      tief: h.length ? Math.min(...h) : RAUMHOEHE,
+      tief: hoehen.length ? Math.min(...hoehen) : RAUMHOEHE,
       z: 0,
     };
   });
@@ -71,37 +71,41 @@ export function dachHoehen(
     0,
     stoecke.findIndex((s) => s.geschoss !== "keller"),
   );
-  let z = 0;
+  let unterkante = 0;
   for (const s of stoecke.slice(null0)) {
-    s.z = z;
-    z += s.hoehe;
+    s.z = unterkante;
+    unterkante += s.hoehe;
   }
-  z = 0;
+  unterkante = 0;
   for (const s of stoecke.slice(0, null0).reverse()) {
-    z -= s.hoehe;
-    s.z = z;
+    unterkante -= s.hoehe;
+    s.z = unterkante;
   }
   return { stoecke, ohneHoehe };
 }
 
 // Dachform aus den Dachflächen der Räume lesen: eine Richtung ist ein Pultdach, zwei gegenüberliegende ein Satteldach.
 export function ausFlaechen(raeume: Teil[], drehung: number): { form: string; neigung: number; azimut: number } | null {
-  const l = raeume
+  const flaechen = raeume
     .flatMap((t) => t.flaechen ?? [])
     .filter((f) => f.art === "dach" && (f.neigung ?? 0) >= 1 && (f.neigung ?? 0) < 80 && azimutVon(f, drehung) != null);
-  if (!l.length) return null;
-  const neigung = mittel(l.map((f) => f.neigung!))!;
-  const r = new Map<number, number>();
-  for (const f of l) {
+  if (!flaechen.length) return null;
+  const neigung = mittel(flaechen.map((f) => f.neigung!))!;
+  const richtungen = new Map<number, number>();
+  for (const f of flaechen) {
     const a = Math.round(azimutVon(f, drehung)! / 45) % 8;
-    r.set(a, (r.get(a) ?? 0) + (f.m2 ?? 1));
+    richtungen.set(a, (richtungen.get(a) ?? 0) + (f.m2 ?? 1));
   }
-  const haupt = [...r].sort((a, b) => b[1] - a[1])[0][0];
+  const haupt = [...richtungen].sort((a, b) => b[1] - a[1])[0][0];
   const azimut = azimutVon(
-    l.find((f) => Math.round(azimutVon(f, drehung)! / 45) % 8 === haupt)!,
+    flaechen.find((f) => Math.round(azimutVon(f, drehung)! / 45) % 8 === haupt)!,
     drehung,
   )!;
-  return { form: r.size > 2 ? "walm" : r.size === 2 || neigung >= 20 ? "sattel" : "pult", neigung, azimut };
+  return {
+    form: richtungen.size > 2 ? "walm" : richtungen.size === 2 || neigung >= 20 ? "sattel" : "pult",
+    neigung,
+    azimut,
+  };
 }
 
 export interface Dach {
@@ -137,29 +141,31 @@ export interface Dach {
 // Das Dach aus den Angaben zum Haus. `umriss` sind die Vielecke der Grundfläche, schon um die Wanddicke erweitert;
 // ohne Angabe wird der Umriss aus den Räumen der beteiligten Geschosse gebildet.
 export function dachVon(
-  a: Pick<Anlage, "gebaeude" | "plan" | "teile">,
+  anlage: Pick<Anlage, "gebaeude" | "plan" | "teile">,
   stoecke: DachStock[],
   umriss?: Punkt[][],
 ): Dach {
-  const g = a.gebaeude;
-  const plan = a.plan!;
+  const gebaeude = anlage.gebaeude;
+  const plan = anlage.plan!;
   const top = stoecke.at(-1)!;
-  const dg = top.geschoss === "dach";
-  const drehung = zahl(g.drehung, -360, 360) ?? 0;
-  const von = new Map(a.teile.filter((t) => t.art === "raum" && t.status === "betrieb").map((t) => [t.id, t]));
+  const dachgeschoss = top.geschoss === "dach";
+  const drehung = zahl(gebaeude.drehung, -360, 360) ?? 0;
+  const von = new Map(anlage.teile.filter((t) => t.art === "raum" && t.status === "betrieb").map((t) => [t.id, t]));
   const abgel = ausFlaechen(
     top.raeume.map((r) => von.get(r.raum)).filter((t): t is Teil => !!t),
     drehung,
   );
-  const gewaehlt = typeof g.dachform === "string" && g.dachform !== "?" ? g.dachform : null;
-  const form = gewaehlt ?? abgel?.form ?? (g.dach === "flach" && !dg ? "flach" : "sattel");
-  const sicherForm = !!gewaehlt || !!abgel || (g.dach === "flach" && !dg);
+  const gewaehlt = typeof gebaeude.dachform === "string" && gebaeude.dachform !== "?" ? gebaeude.dachform : null;
+  const form = gewaehlt ?? abgel?.form ?? (gebaeude.dach === "flach" && !dachgeschoss ? "flach" : "sattel");
+  const sicherForm = !!gewaehlt || !!abgel || (gebaeude.dach === "flach" && !dachgeschoss);
   const hinweise: DachHinweis[] = [];
   const plus = (art: DachHinweis["art"], text: string) => hinweise.push({ art, text });
   const versetzt = umriss != null;
   const roh =
     umriss ??
-    (dg ? stoecke.filter((s) => s.geschoss !== "keller") : [top]).flatMap((s) => s.raeume.map((r) => r.punkte));
+    (dachgeschoss ? stoecke.filter((s) => s.geschoss !== "keller") : [top]).flatMap((s) =>
+      s.raeume.map((r) => r.punkte),
+    );
   const wand = (plan.wand ?? 0) / 100;
   let achse = 0,
     lang = 0;
@@ -181,12 +187,12 @@ export function dachVon(
     : wand * (Math.abs(Math.cos((achse * Math.PI) / 180)) + Math.abs(Math.sin((achse * Math.PI) / 180)));
   const box = rohBox && { x: rohBox.x - eBox, y: rohBox.y - eBox, b: rohBox.b + 2 * eBox, h: rohBox.h + 2 * eBox };
   const passt = abgel && (abgel.form === form || (form === "kruppelwalm" && abgel.form === "sattel"));
-  const neigungAn = zahl(g.dachneigung, 0.5, 75) ?? (passt ? abgel.neigung : null);
+  const neigungAn = zahl(gebaeude.dachneigung, 0.5, 75) ?? (passt ? abgel.neigung : null);
   const neigung = neigungAn ?? (form === "pult" ? 10 : 35);
   if (!sicherForm) plus("fehlt", "Die Dachform fehlt. Gezeichnet ist ein Satteldach.");
   const schraeg = form !== "flach";
-  const i0 = RICHTUNGEN.findIndex(([r]) => r === g.dachrichtung);
-  const azimutAn = i0 >= 0 ? i0 * 45 + drehung : passt ? abgel.azimut : null;
+  const start = RICHTUNGEN.findIndex(([r]) => r === gebaeude.dachrichtung);
+  const azimutAn = start >= 0 ? start * 45 + drehung : passt ? abgel.azimut : null;
   // Hausachse: die längste Außenwand. Das Dach richtet sich nach ihr, auch wenn nur „Südwesten“ bekannt ist.
   const wunsch = azimutAn != null ? azimutAn + (plan.nord ?? 0) - 90 : null;
   const kandidaten = [0, 90, 180, 270].map((x) => achse + x);
@@ -209,12 +215,12 @@ export function dachVon(
     );
   }
 
-  const ux = Math.cos((grad * Math.PI) / 180);
-  const uy = Math.sin((grad * Math.PI) / 180);
-  const uv = ([x, y]: Punkt): Punkt => [x * ux + y * uy, y * ux - x * uy];
-  const xy = ([u, v]: Punkt): Punkt => [u * ux - v * uy, u * uy + v * ux];
-  const knie = zahl(g.kniestock, -200, 400);
-  if (dg && schraeg && knie == null && top.traufe == null) {
+  const achseX = Math.cos((grad * Math.PI) / 180);
+  const achseY = Math.sin((grad * Math.PI) / 180);
+  const insDach = ([x, y]: Punkt): Punkt => [x * achseX + y * achseY, y * achseX - x * achseY];
+  const insHaus = ([u, v]: Punkt): Punkt => [u * achseX - v * achseY, u * achseY + v * achseX];
+  const knie = zahl(gebaeude.kniestock, -200, 400);
+  if (dachgeschoss && schraeg && knie == null && top.traufe == null) {
     plus("angenommen", "Der Kniestock im Dachgeschoss fehlt. Gezeichnet sind 80 cm.");
   }
   // Beim Dachgeschoss zählt der Kniestock ab dessen Fußboden. Ohne Dachgeschoss steht das Dach auf dem obersten
@@ -223,20 +229,20 @@ export function dachVon(
     top.z +
     (!schraeg
       ? top.hoehe
-      : dg
+      : dachgeschoss
         ? knie != null
           ? knie / 100
           : (top.traufe ?? 0.8)
         : (top.traufe ?? top.tief + DECKE) + (knie ?? 0) / 100);
 
   const steil = Math.tan((neigung * Math.PI) / 180);
-  const krueppel = zahl(g.krueppelhoehe, 0, 500);
+  const krueppel = zahl(gebaeude.krueppelhoehe, 0, 500);
   const krHoehe = (krueppel ?? 100) / 100;
   const walmOff = form === "walm" ? 0 : form === "kruppelwalm" ? krHoehe / steil : null;
   if (form === "kruppelwalm" && krueppel == null) {
     plus("angenommen", "Die Höhe des Krüppelwalms fehlt. Gezeichnet sind 100 cm.");
   }
-  const eck = roh.flat().map(uv);
+  const eck = roh.flat().map(insDach);
   const eUv = versetzt
     ? 0
     : wand *
@@ -261,28 +267,28 @@ export function dachVon(
         ];
 
   const hoeheUv = (q: Punkt) => traufe + steil * Math.min(...ebenen.map((e) => e(q)));
-  const dachH = (p: Punkt) => (schraeg ? hoeheUv(uv(p)) : traufe);
+  const dachH = (p: Punkt) => (schraeg ? hoeheUv(insDach(p)) : traufe);
   // Der Bereich, in dem das Dach höher als h ist: dort gibt es Decken und Wände bis zur vollen Höhe.
-  const dachUeber = (h: number): Punkt[] | null => {
+  const dachUeber = (hoehe: number): Punkt[] | null => {
     if (!schraeg) return null;
-    const t = (h - traufe) / steil;
-    const r = 100;
-    let u0 = -r;
-    let u1 = r;
-    let v0 = -r;
-    let v1 = r;
+    const abstand = (hoehe - traufe) / steil;
+    const weit = 100;
+    let u0 = -weit;
+    let u1 = weit;
+    let v0 = -weit;
+    let v1 = weit;
     if (form === "pult") {
-      u1 = rand.u1 - t;
+      u1 = rand.u1 - abstand;
     } else {
-      u0 = rand.u0 + t;
-      u1 = rand.u1 - t;
+      u0 = rand.u0 + abstand;
+      u1 = rand.u1 - abstand;
     }
 
     if (walmOff != null) {
-      v0 = rand.v0 - walmOff + t;
-      v1 = rand.v1 + walmOff - t;
+      v0 = rand.v0 - walmOff + abstand;
+      v1 = rand.v1 + walmOff - abstand;
     }
-    return u0 >= u1 || v0 >= v1 ? null : [xy([u0, v0]), xy([u1, v0]), xy([u1, v1]), xy([u0, v1])];
+    return u0 >= u1 || v0 >= v1 ? null : [insHaus([u0, v0]), insHaus([u1, v0]), insHaus([u1, v1]), insHaus([u0, v1])];
   };
 
   // Liegt der Punkt unter dem Dach? Nur dort schneidet das Dach Wände und Decken ab; Anbauten daneben behalten ihre
@@ -301,61 +307,61 @@ export function dachVon(
       (poly) => innen(p, poly) || poly.some((a, i) => kanteAbstand(p, a, poly[(i + 1) % poly.length]) <= tolDach),
     );
 
-  const kreuzT = (a: Punkt, b: Punkt, c: Punkt, d: Punkt): number | null => {
-    const r0 = b[0] - a[0];
-    const r1 = b[1] - a[1];
-    const s0 = d[0] - c[0];
-    const s1 = d[1] - c[1];
-    const den = r0 * s1 - r1 * s0;
+  const kreuzT = (ersteVon: Punkt, ersteBis: Punkt, zweiteVon: Punkt, zweiteBis: Punkt): number | null => {
+    const ersteX = ersteBis[0] - ersteVon[0];
+    const ersteY = ersteBis[1] - ersteVon[1];
+    const zweiteX = zweiteBis[0] - zweiteVon[0];
+    const zweiteY = zweiteBis[1] - zweiteVon[1];
+    const den = ersteX * zweiteY - ersteY * zweiteX;
     if (Math.abs(den) < 1e-9) return null;
-    const t = ((c[0] - a[0]) * s1 - (c[1] - a[1]) * s0) / den;
-    const u = ((c[0] - a[0]) * r1 - (c[1] - a[1]) * r0) / den;
-    return t > 0 && t < 1 && u >= -1e-6 && u <= 1 + 1e-6 ? t : null;
+    const anteilErste = ((zweiteVon[0] - ersteVon[0]) * zweiteY - (zweiteVon[1] - ersteVon[1]) * zweiteX) / den;
+    const anteilZweite = ((zweiteVon[0] - ersteVon[0]) * ersteY - (zweiteVon[1] - ersteVon[1]) * ersteX) / den;
+    return anteilErste > 0 && anteilErste < 1 && anteilZweite >= -1e-6 && anteilZweite <= 1 + 1e-6 ? anteilErste : null;
   };
 
   // Fläche einer senkrechten Wand zwischen zwei Punkten, die oben am Dach endet. Genaue Integration: die Oberkante ist
   // zwischen First, Traufe und Decke abschnittsweise linear.
-  const wandFlaeche = (a: Punkt, b: Punkt, unten: number, oben: number): number => {
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (!l || oben <= unten) return 0;
-    const A = uv(a);
-    const B = uv(b);
-    const t = [0, 1];
+  const wandFlaeche = (von: Punkt, bis: Punkt, unten: number, oben: number): number => {
+    const laenge = Math.hypot(bis[0] - von[0], bis[1] - von[1]);
+    if (!laenge || oben <= unten) return 0;
+    const vonImDach = insDach(von);
+    const bisImDach = insDach(bis);
+    const teilungen = [0, 1];
     for (let m = 0; m < ebenen.length; m++) {
       for (let k = 0; k < m; k++) {
-        const d0 = ebenen[m](A) - ebenen[k](A);
-        const d1 = ebenen[m](B) - ebenen[k](B);
-        if (d0 * d1 < 0) t.push(d0 / (d0 - d1));
+        const d0 = ebenen[m](vonImDach) - ebenen[k](vonImDach);
+        const d1 = ebenen[m](bisImDach) - ebenen[k](bisImDach);
+        if (d0 * d1 < 0) teilungen.push(d0 / (d0 - d1));
       }
     }
 
     for (const e of ebenen) {
       for (const pegel of [oben, unten]) {
-        const d0 = traufe + steil * e(A) - pegel;
-        const d1 = traufe + steil * e(B) - pegel;
-        if (d0 * d1 < 0) t.push(d0 / (d0 - d1));
+        const d0 = traufe + steil * e(vonImDach) - pegel;
+        const d1 = traufe + steil * e(bisImDach) - pegel;
+        if (d0 * d1 < 0) teilungen.push(d0 / (d0 - d1));
       }
     }
 
     for (const poly of roh) {
       for (let i = 0; i < poly.length; i++) {
-        const k = kreuzT(a, b, poly[i], poly[(i + 1) % poly.length]);
-        if (k != null) t.push(k);
+        const k = kreuzT(von, bis, poly[i], poly[(i + 1) % poly.length]);
+        if (k != null) teilungen.push(k);
       }
     }
 
-    const ts = [...new Set(t)].sort((x, y) => x - y);
+    const ts = [...new Set(teilungen)].sort((x, y) => x - y);
     let flaeche = 0;
     for (let i = 1; i < ts.length; i++) {
-      const s0 = ts[i - 1];
-      const s1 = ts[i];
-      const sm = (s0 + s1) / 2;
-      const pm: Punkt = [a[0] + (b[0] - a[0]) * sm, a[1] + (b[1] - a[1]) * sm];
-      const drin = imDach(pm);
-      const h = (p: Punkt): number => (drin ? Math.max(0, Math.min(oben, dachH(p)) - unten) : oben - unten);
-      const p0: Punkt = [a[0] + (b[0] - a[0]) * s0, a[1] + (b[1] - a[1]) * s0];
-      const p1: Punkt = [a[0] + (b[0] - a[0]) * s1, a[1] + (b[1] - a[1]) * s1];
-      flaeche += ((h(p0) + h(p1)) / 2) * l * (s1 - s0);
+      const anfang = ts[i - 1];
+      const ende = ts[i];
+      const mitte = (anfang + ende) / 2;
+      const mittelpunkt: Punkt = [von[0] + (bis[0] - von[0]) * mitte, von[1] + (bis[1] - von[1]) * mitte];
+      const drin = imDach(mittelpunkt);
+      const hoeheBei = (p: Punkt): number => (drin ? Math.max(0, Math.min(oben, dachH(p)) - unten) : oben - unten);
+      const anfangspunkt: Punkt = [von[0] + (bis[0] - von[0]) * anfang, von[1] + (bis[1] - von[1]) * anfang];
+      const endpunkt: Punkt = [von[0] + (bis[0] - von[0]) * ende, von[1] + (bis[1] - von[1]) * ende];
+      flaeche += ((hoeheBei(anfangspunkt) + hoeheBei(endpunkt)) / 2) * laenge * (ende - anfang);
     }
 
     return flaeche;
@@ -375,8 +381,8 @@ export function dachVon(
     abgeleitet: !gewaehlt && !!abgel,
     gewaehlt: !!gewaehlt,
     grad,
-    ux,
-    uy,
+    ux: achseX,
+    uy: achseY,
     traufe,
     walmOff,
     krHoehe,
@@ -385,9 +391,9 @@ export function dachVon(
     hinweise,
     stoecke,
     top,
-    dg,
-    uv,
-    xy,
+    dg: dachgeschoss,
+    uv: insDach,
+    xy: insHaus,
     hoeheUv,
     dachH,
     dachUeber,
@@ -415,10 +421,10 @@ export interface WandModell {
 
 // Wandstücke je Raum aus dem Plan, mit Himmelsrichtung und Lage. null, wenn Plan oder Dachangaben fehlen oder
 // angenommen sind.
-export function wandModell(a: Pick<Anlage, "gebaeude" | "plan" | "teile">): WandModell | null {
-  const plan = a.plan;
+export function wandModell(anlage: Pick<Anlage, "gebaeude" | "plan" | "teile">): WandModell | null {
+  const plan = anlage.plan;
   if (!plan) return null;
-  const teile = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb");
+  const teile = anlage.teile.filter((t) => t.art === "raum" && t.status === "betrieb");
   const von = new Map(teile.map((t) => [t.id, t]));
   const alle = FOLGE.map((geschoss) => ({
     geschoss,
@@ -430,56 +436,70 @@ export function wandModell(a: Pick<Anlage, "gebaeude" | "plan" | "teile">): Wand
 
   if (!alle.length) return null;
   const { stoecke } = dachHoehen(alle, von);
-  const dach = dachVon(a, stoecke);
+  const dach = dachVon(anlage, stoecke);
   // ohne bekannte Dachangaben wird nichts abgeschnitten
   if (!dach.sicherForm || !dach.schraeg || dach.hinweise.some((h) => h.art === "angenommen")) return null;
   // Ohne Dachgeschoss ist die Traufe nur bekannt, wenn Kniestock oder Wandhöhen eingetragen sind. Eine angenommene
   // Traufe kürzt keine Wand.
-  if (!dach.dg && dach.top.traufe == null && zahl(a.gebaeude.kniestock, -200, 400) == null) return null;
+  if (!dach.dg && dach.top.traufe == null && zahl(anlage.gebaeude.kniestock, -200, 400) == null) return null;
   const kalt = new Set(teile.filter((t) => t.werte.unbeheizt === true).map((t) => t.id));
   const stuecke = new Map<string, WandStueck[]>();
-  for (const st of stoecke) {
-    for (const w of wandTeile(st.raeume, kalt)) {
-      if (w.art === "innen") continue;
-      const p = st.raeume.find((r) => r.raum === w.raum)!.punkte;
-      const fl = p.reduce((n, [x, y], i) => {
-        const [c, d] = p[(i + 1) % p.length];
+  for (const dachStock of stoecke) {
+    for (const wandteil of wandTeile(dachStock.raeume, kalt)) {
+      if (wandteil.art === "innen") continue;
+      const punkte = dachStock.raeume.find((r) => r.raum === wandteil.raum)!.punkte;
+      const doppelteFlaeche = punkte.reduce((n, [x, y], i) => {
+        const [c, d] = punkte[(i + 1) % punkte.length];
         return n + x * d - c * y;
       }, 0);
-      const v = Math.sign(fl) || 1;
-      const l = Math.hypot(w.bis[0] - w.von[0], w.bis[1] - w.von[1]);
-      if (l < 0.01) continue;
-      const ex = (w.bis[0] - w.von[0]) / l;
-      const ey = (w.bis[1] - w.von[1]) / l;
-      const nx = ey * v;
-      const ny = -ex * v;
-      const azimut = ((((Math.atan2(nx, -ny) * 180) / Math.PI - (plan.nord ?? 0)) % 360) + 360) % 360;
-      const l2 = stuecke.get(w.raum) ?? [];
-      l2.push({ art: w.art as "aussen" | "kalt", azimut, von: w.von, bis: w.bis, l, z: st.z });
-      stuecke.set(w.raum, l2);
+      const umlauf = Math.sign(doppelteFlaeche) || 1;
+      const laenge = Math.hypot(wandteil.bis[0] - wandteil.von[0], wandteil.bis[1] - wandteil.von[1]);
+      if (laenge < 0.01) continue;
+      const richtungX = (wandteil.bis[0] - wandteil.von[0]) / laenge;
+      const richtungY = (wandteil.bis[1] - wandteil.von[1]) / laenge;
+      const normaleX = richtungY * umlauf;
+      const normaleY = -richtungX * umlauf;
+      const azimut = ((((Math.atan2(normaleX, -normaleY) * 180) / Math.PI - (plan.nord ?? 0)) % 360) + 360) % 360;
+      const stuecke0 = stuecke.get(wandteil.raum) ?? [];
+      stuecke0.push({
+        art: wandteil.art as "aussen" | "kalt",
+        azimut,
+        von: wandteil.von,
+        bis: wandteil.bis,
+        l: laenge,
+        z: dachStock.z,
+      });
+      stuecke.set(wandteil.raum, stuecke0);
     }
   }
 
-  return { dach, stuecke, drehung: zahl(a.gebaeude.drehung, -360, 360) ?? 0 };
+  return { dach, stuecke, drehung: zahl(anlage.gebaeude.drehung, -360, 360) ?? 0 };
 }
 
 // Bruttofläche einer Außenwand, die das Dach abschneidet. null, wenn keine passende Wand im Plan steht oder das Dach
 // sie nicht berührt. Dann gilt Länge mal Höhe.
 export function wandM2(
   modell: WandModell | null,
-  t: Teil,
-  f: Pick<Flaeche, "art" | "grenzt" | "laenge" | "m2" | "hoehe" | "richtung" | "azimut">,
-  h: number,
+  teil: Teil,
+  wand: Pick<Flaeche, "art" | "grenzt" | "laenge" | "m2" | "hoehe" | "richtung" | "azimut">,
+  hoehe: number,
 ): number | null {
-  if (!modell || f.art !== "wand" || f.grenzt !== "aussen" || f.laenge == null || f.m2 != null || f.hoehe != null) {
+  if (
+    !modell ||
+    wand.art !== "wand" ||
+    wand.grenzt !== "aussen" ||
+    wand.laenge == null ||
+    wand.m2 != null ||
+    wand.hoehe != null
+  ) {
     return null;
   }
-  const stuecke = modell.stuecke.get(t.id);
+  const stuecke = modell.stuecke.get(teil.id);
   if (!stuecke?.length) return null;
   const kandidaten: number[] = [];
-  if (typeof f.azimut === "number") kandidaten.push(f.azimut);
-  if (f.richtung) {
-    const i = RICHTUNGEN.findIndex(([r]) => r === f.richtung);
+  if (typeof wand.azimut === "number") kandidaten.push(wand.azimut);
+  if (wand.richtung) {
+    const i = RICHTUNGEN.findIndex(([r]) => r === wand.richtung);
     if (i >= 0) {
       kandidaten.push(i * 45, i * 45 + modell.drehung);
     }
@@ -489,8 +509,8 @@ export function wandM2(
     .map((az) => stuecke.filter((s) => s.art === "aussen" && winkelAb(s.azimut, az) <= 30))
     .find((l) => l.length);
   if (!passend) return null;
-  const oben = h;
-  const l = passend.reduce((q, s) => q + s.l, 0);
+  const oben = hoehe;
+  const laenge = passend.reduce((q, s) => q + s.l, 0);
   const flaeche = passend.reduce((q, s) => q + modell.dach.wandFlaeche(s.von, s.bis, s.z, s.z + oben), 0);
-  return l && flaeche < l * oben - 0.005 ? Math.round(((f.laenge * flaeche) / l) * 100) / 100 : null;
+  return laenge && flaeche < laenge * oben - 0.005 ? Math.round(((wand.laenge * flaeche) / laenge) * 100) / 100 : null;
 }

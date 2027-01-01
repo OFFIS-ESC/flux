@@ -26,13 +26,13 @@ const straenge = (p: PvAnlage): Strang[] =>
   }));
 
 // Modulfelder in das Modell übernehmen. Gespeichert sind sie nur bei den PV-Anlagen.
-export function mitStraengen(a: Anlage): Anlage {
-  const l = loadPvAnlagen();
-  if (!l.length) return a;
+export function mitStraengen(anlage: Anlage): Anlage {
+  const anlagen = loadPvAnlagen();
+  if (!anlagen.length) return anlage;
   return {
-    ...a,
-    teile: a.teile.map((t) => {
-      const p = t.art === "pv" ? eintragZu(l, t) : undefined;
+    ...anlage,
+    teile: anlage.teile.map((t) => {
+      const p = t.art === "pv" ? eintragZu(anlagen, t) : undefined;
       return p ? setzeStraenge(t, straenge(p)) : t;
     }),
   };
@@ -40,13 +40,13 @@ export function mitStraengen(a: Anlage): Anlage {
 
 // Einträge der Prognose, die zu keiner PV-Anlage im Modell gehören.
 export function pvOhneTeil(
-  a: Anlage,
+  anlage: Anlage,
 ): Array<{ id: string; name: string; kwp: number; quellen: string[]; straenge: Strang[] }> {
-  const l = loadPvAnlagen();
-  const da = new Set(pvTeile(a).map((t) => eintragZu(l, t)?.id));
-  const teile = new Set(a.teile.map((t) => t.id));
-  return l
-    .filter((p) => !da.has(p.id) && !(p.teil && teile.has(p.teil)))
+  const anlagen = loadPvAnlagen();
+  const vorhanden = new Set(pvTeile(anlage).map((t) => eintragZu(anlagen, t)?.id));
+  const teile = new Set(anlage.teile.map((t) => t.id));
+  return anlagen
+    .filter((p) => !vorhanden.has(p.id) && !(p.teil && teile.has(p.teil)))
     .map((p) => ({
       id: p.id,
       name: p.name,
@@ -60,8 +60,8 @@ export function pvOhneTeil(
 // eine Anlage, verschwindet sie aus der Prognose. Geplante und stillgelegte bleiben gespeichert, zählen dort aber
 // nicht.
 export function uebernimmStraenge(alt: Anlage | null, neu: Anlage): boolean {
-  let l = loadPvAnlagen();
-  const vorher = JSON.stringify(l);
+  let anlagen = loadPvAnlagen();
+  const vorher = JSON.stringify(anlagen);
   const pvQuellen = new Set(
     getSources()
       .filter((s) => s.role === "pv")
@@ -69,28 +69,28 @@ export function uebernimmStraenge(alt: Anlage | null, neu: Anlage): boolean {
   );
 
   const ids = new Set(neu.teile.map((t) => t.id));
-  const weg = new Set((alt ? pvTeile(alt) : []).filter((t) => !ids.has(t.id)).map((t) => eintragZu(l, t)?.id));
-  for (const t of pvTeile(neu)) {
-    const p = eintragZu(l, t);
-    if (!p && !t.straenge?.length) continue;
-    const quellen = (t.quellen ?? []).filter((q) => pvQuellen.has(q));
-    const { ruht: _r, ...rest } = p ?? ({ id: t.id, strings: [], sourceIds: [] } as unknown as PvAnlage);
-    const n: PvAnlage = {
+  const weg = new Set((alt ? pvTeile(alt) : []).filter((t) => !ids.has(t.id)).map((t) => eintragZu(anlagen, t)?.id));
+  for (const teil of pvTeile(neu)) {
+    const bisherige = eintragZu(anlagen, teil);
+    if (!bisherige && !teil.straenge?.length) continue;
+    const quellen = (teil.quellen ?? []).filter((q) => pvQuellen.has(q));
+    const { ruht: _r, ...rest } = bisherige ?? ({ id: teil.id, strings: [], sourceIds: [] } as unknown as PvAnlage);
+    const neue: PvAnlage = {
       ...rest,
-      name: t.name,
-      teil: t.id,
+      name: teil.name,
+      teil: teil.id,
       sourceIds: quellen.length ? quellen : (rest.sourceIds ?? []),
-      strings: t.straenge ?? rest.strings,
-      ...(t.status !== "betrieb" ? { ruht: true } : {}),
+      strings: teil.straenge ?? rest.strings,
+      ...(teil.status !== "betrieb" ? { ruht: true } : {}),
     };
 
-    weg.delete(n.id);
-    l = p ? l.map((x) => (x === p ? n : x)) : [...l, n];
+    weg.delete(neue.id);
+    anlagen = bisherige ? anlagen.map((x) => (x === bisherige ? neue : x)) : [...anlagen, neue];
   }
 
-  l = l.filter((p) => !weg.has(p.id));
-  if (JSON.stringify(l) === vorher) return false;
-  savePvAnlagen(l);
+  anlagen = anlagen.filter((p) => !weg.has(p.id));
+  if (JSON.stringify(anlagen) === vorher) return false;
+  savePvAnlagen(anlagen);
   prognoseBald();
   return true;
 }
