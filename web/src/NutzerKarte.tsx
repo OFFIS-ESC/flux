@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Nutzer auflisten und anlegen, Teil der Seite „Nutzer & Zugriff“. Geändert wird ein Nutzer in seinem Profil (ProfilPage.tsx).
+// Nutzer auflisten und anlegen, Teil der Seite „Nutzer & Zugriff“. Geändert wird ein Nutzer in seinem Profil
+// (ProfilPage.tsx).
 
 import { useState, type FormEvent } from "react";
 import { EXTRAS, STUFEN, type Extra, type Stufe } from "./rechte";
@@ -9,45 +10,239 @@ import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { oeffneProfil } from "./ProfilPage";
 import { Formular, Haken, TextFeld, WahlFeld } from "./ui/Formular";
 
-export interface Nutzer { id: string; name: string; stufe: Stufe; extras: Extra[]; geraete?: number; zuletzt?: string | null; kacheln?: boolean; wechsel?: boolean }
+export interface Nutzer {
+  id: string;
+  name: string;
+  stufe: Stufe;
+  extras: Extra[];
+  geraete?: number;
+  zuletzt?: string | null;
+  kacheln?: boolean;
+  wechsel?: boolean;
+}
+
 type Tue = (pfad: string, body: unknown, gut: string, method?: string) => Promise<any>;
 type Entwurf = { name: string; stufe: Stufe; extras: Extra[]; passwort: string; wechsel: boolean; kachelnWie?: string };
+
 // Wann und auf wie vielen Geräten jemand angemeldet ist.
-function unterwegs(n: Nutzer): string { if (!n.geraete) return "auf keinem Gerät angemeldet"; const t = n.zuletzt ? new Date(n.zuletzt) : null, heute = t?.toDateString() === new Date().toDateString(); return `${n.geraete} ${n.geraete === 1 ? "Gerät" : "Geräte"}${t ? `, zuletzt ${heute ? "heute" : `am ${t.toLocaleDateString("de-DE", { day: "numeric", month: "numeric", year: "numeric" })}`}` : ""}`; }
+function unterwegs(n: Nutzer): string {
+  if (!n.geraete) return "auf keinem Gerät angemeldet";
+  const t = n.zuletzt ? new Date(n.zuletzt) : null;
+  const heute = t?.toDateString() === new Date().toDateString();
+  return `${n.geraete} ${n.geraete === 1 ? "Gerät" : "Geräte"}${t ? `, zuletzt ${heute ? "heute" : `am ${t.toLocaleDateString("de-DE", { day: "numeric", month: "numeric", year: "numeric" })}`}` : ""}`;
+}
+
 const wahl = (Object.keys(STUFEN) as Stufe[]).map((s): [string, string] => [s, STUFEN[s][0]]);
 
 // Eingaben für Name, Stufe, zusätzliche Freigaben und Passwort.
-export function RechteFelder({ e, setze, neu, ohnePasswort, andere = [] }: { e: Entwurf; setze: (p: Partial<Entwurf>) => void; neu?: boolean; ohnePasswort?: boolean; andere?: Nutzer[] }) {
-  return <>
-    <Formular><TextFeld label="Name" wert={e.name} platzhalter="z. B. Anna" onChange={(name) => setze({ name })} /><WahlFeld label="Darf" wert={e.stufe} optionen={wahl} hinweis={STUFEN[e.stufe][1]} onChange={(v) => setze({ stufe: v as Stufe })} />
-      {!ohnePasswort && <label className="ui-feld"><span>{neu ? "Passwort" : "Neues Passwort"}</span><input className="ui-eingabe" type="password" autoComplete="new-password" placeholder={neu ? "mindestens 8 Zeichen" : "leer lassen, um es zu behalten"} value={e.passwort} onChange={(x) => setze({ passwort: x.target.value })} /></label>}
-      {neu && andere.length > 1 && <WahlFeld label="Kacheln am Anfang" wert={e.kachelnWie ?? ""} optionen={[["", "Vorlage für alle"], ...andere.filter((n) => n.kacheln).map((n): [string, string] => [n.id, `wie ${n.name}`])]} hinweis="Lassen sich danach selbst anpassen." onChange={(kachelnWie) => setze({ kachelnWie })} />}</Formular>
-    {e.stufe !== "verwalten" && <div className="ui-abstand"><div className="ui-neben">Zusätzlich erlauben</div>{(Object.keys(EXTRAS) as Extra[]).map((x) => <div key={x}><Haken an={e.extras.includes(x)} label={`${EXTRAS[x][0]}, ${EXTRAS[x][1]}`} onChange={(an) => setze({ extras: an ? [...e.extras, x] : e.extras.filter((y) => y !== x) })} /></div>)}</div>}
-  </>;
-}
-// Liste aller Nutzer. „Profil“ führt zu Rechten, Nachrichten, Kacheln und Passwort.
-export function NutzerKarte({ nutzer, ich, busy, tue }: { nutzer: Nutzer[]; ich: string | undefined; busy: boolean; tue: Tue }) {
-  const LEER: Entwurf = { name: "", stufe: "bedienen", extras: [], passwort: "", wechsel: true }, [neu, setNeu] = useState<Entwurf | null>(null);
-  const anlegen = async (x: FormEvent) => { x.preventDefault(); if (neu && (await tue("api/auth/nutzer", neu, `„${neu.name.trim()}“ kann sich jetzt anmelden.`)).ok) setNeu(null); };
+export function RechteFelder({
+  e,
+  setze,
+  neu,
+  ohnePasswort,
+  andere = [],
+}: {
+  e: Entwurf;
+  setze: (p: Partial<Entwurf>) => void;
+  neu?: boolean;
+  ohnePasswort?: boolean;
+  andere?: Nutzer[];
+}) {
   return (
-    <Karte titel="Nutzer" info={<><p>Jeder meldet sich mit eigenem Namen und Passwort an. So lässt sich einzeln festlegen, was jemand darf, und im Verlauf steht, wer etwas geschaltet hat.</p><p>Im Profil stehen Rechte, Nachrichten, Kacheln und Passwort. Jeder stellt dort auch selbst ein, worüber er informiert werden möchte.</p>{(Object.keys(STUFEN) as Stufe[]).map((s) => <p key={s}><b>{STUFEN[s][0]}:</b> {STUFEN[s][1]}.</p>)}</>}>
-      {nutzer.map((n) => <div key={n.id} className="ui-wahlzeile"><div><b>{n.name}</b>{n.id === ich && " (du)"}<div className="ui-neben">{[STUFEN[n.stufe][0], ...(n.stufe === "verwalten" ? [] : n.extras.map((x) => EXTRAS[x][0]))].join(", ")}</div><div className="ui-neben">{n.wechsel ? "hat noch kein eigenes Passwort" : unterwegs(n)}</div></div><button type="button" className="ui-btn" onClick={() => oeffneProfil(n.id === ich ? "" : n.id)}>Profil</button></div>)}
-      {neu ? <form className="zg-formular ui-abstand" onSubmit={anlegen}><RechteFelder neu andere={nutzer} e={neu} setze={(p) => setNeu({ ...neu, ...p })} />
-        <div className="ui-abstand"><Haken an={neu.wechsel} label="Muss beim ersten Anmelden ein eigenes Passwort festlegen" onChange={(wechsel) => setNeu({ ...neu, wechsel })} /></div>
-        <Hinweisbox>{nutzer.length === 1 ? <>Danach fragt FLUX beim Anmelden auch nach dem Namen. Du heißt zurzeit „{nutzer[0].name}“, das kannst du in deinem Profil ändern. Geräte, die schon angemeldet sind, bleiben es.</> : <>Zum Anmelden öffnet die Person FLUX auf ihrem eigenen Gerät. Ist dort schon jemand angemeldet, hilft „Abmelden“ unten im Menü.</>}</Hinweisbox>
-        <div className="ui-reihe ui-abstand"><button type="submit" className="ui-btn haupt" disabled={busy || !neu.name.trim() || neu.passwort.length < 8}>Nutzer anlegen</button><button type="button" className="ui-btn" onClick={() => setNeu(null)}>Abbrechen</button></div></form>
-        : <button type="button" className="ui-btn ui-abstand" onClick={() => setNeu(LEER)}>Neuer Nutzer</button>}
+    <>
+      <Formular>
+        <TextFeld label="Name" wert={e.name} platzhalter="z. B. Anna" onChange={(name) => setze({ name })} />
+        <WahlFeld
+          label="Darf"
+          wert={e.stufe}
+          optionen={wahl}
+          hinweis={STUFEN[e.stufe][1]}
+          onChange={(v) => setze({ stufe: v as Stufe })}
+        />
+        {!ohnePasswort && (
+          <label className="ui-feld">
+            <span>{neu ? "Passwort" : "Neues Passwort"}</span>
+            <input
+              className="ui-eingabe"
+              type="password"
+              autoComplete="new-password"
+              placeholder={neu ? "mindestens 8 Zeichen" : "leer lassen, um es zu behalten"}
+              value={e.passwort}
+              onChange={(x) => setze({ passwort: x.target.value })}
+            />
+          </label>
+        )}
+        {neu && andere.length > 1 && (
+          <WahlFeld
+            label="Kacheln am Anfang"
+            wert={e.kachelnWie ?? ""}
+            optionen={[
+              ["", "Vorlage für alle"],
+              ...andere.filter((n) => n.kacheln).map((n): [string, string] => [n.id, `wie ${n.name}`]),
+            ]}
+            hinweis="Lassen sich danach selbst anpassen."
+            onChange={(kachelnWie) => setze({ kachelnWie })}
+          />
+        )}
+      </Formular>
+      {e.stufe !== "verwalten" && (
+        <div className="ui-abstand">
+          <div className="ui-neben">Zusätzlich erlauben</div>
+          {(Object.keys(EXTRAS) as Extra[]).map((x) => (
+            <div key={x}>
+              <Haken
+                an={e.extras.includes(x)}
+                label={`${EXTRAS[x][0]}, ${EXTRAS[x][1]}`}
+                onChange={(an) => setze({ extras: an ? [...e.extras, x] : e.extras.filter((y) => y !== x) })}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+// Liste aller Nutzer. „Profil“ führt zu Rechten, Nachrichten, Kacheln und Passwort.
+export function NutzerKarte({
+  nutzer,
+  ich,
+  busy,
+  tue,
+}: {
+  nutzer: Nutzer[];
+  ich: string | undefined;
+  busy: boolean;
+  tue: Tue;
+}) {
+  const LEER: Entwurf = { name: "", stufe: "bedienen", extras: [], passwort: "", wechsel: true };
+  const [neu, setNeu] = useState<Entwurf | null>(null);
+  const anlegen = async (x: FormEvent) => {
+    x.preventDefault();
+    if (neu && (await tue("api/auth/nutzer", neu, `„${neu.name.trim()}“ kann sich jetzt anmelden.`)).ok) setNeu(null);
+  };
+
+  return (
+    <Karte
+      titel="Nutzer"
+      info={
+        <>
+          <p>
+            Jeder meldet sich mit eigenem Namen und Passwort an. So lässt sich einzeln festlegen, was jemand darf, und
+            im Verlauf steht, wer etwas geschaltet hat.
+          </p>
+          <p>
+            Im Profil stehen Rechte, Nachrichten, Kacheln und Passwort. Jeder stellt dort auch selbst ein, worüber er
+            informiert werden möchte.
+          </p>
+          {(Object.keys(STUFEN) as Stufe[]).map((s) => (
+            <p key={s}>
+              <b>{STUFEN[s][0]}:</b> {STUFEN[s][1]}.
+            </p>
+          ))}
+        </>
+      }
+    >
+      {nutzer.map((n) => (
+        <div key={n.id} className="ui-wahlzeile">
+          <div>
+            <b>{n.name}</b>
+            {n.id === ich && " (du)"}
+            <div className="ui-neben">
+              {[STUFEN[n.stufe][0], ...(n.stufe === "verwalten" ? [] : n.extras.map((x) => EXTRAS[x][0]))].join(", ")}
+            </div>
+            <div className="ui-neben">{n.wechsel ? "hat noch kein eigenes Passwort" : unterwegs(n)}</div>
+          </div>
+          <button type="button" className="ui-btn" onClick={() => oeffneProfil(n.id === ich ? "" : n.id)}>
+            Profil
+          </button>
+        </div>
+      ))}
+      {neu ? (
+        <form className="zg-formular ui-abstand" onSubmit={anlegen}>
+          <RechteFelder neu andere={nutzer} e={neu} setze={(p) => setNeu({ ...neu, ...p })} />
+          <div className="ui-abstand">
+            <Haken
+              an={neu.wechsel}
+              label="Muss beim ersten Anmelden ein eigenes Passwort festlegen"
+              onChange={(wechsel) => setNeu({ ...neu, wechsel })}
+            />
+          </div>
+          <Hinweisbox>
+            {nutzer.length === 1 ? (
+              <>
+                Danach fragt FLUX beim Anmelden auch nach dem Namen. Du heißt zurzeit „{nutzer[0].name}“, das kannst du
+                in deinem Profil ändern. Geräte, die schon angemeldet sind, bleiben es.
+              </>
+            ) : (
+              <>
+                Zum Anmelden öffnet die Person FLUX auf ihrem eigenen Gerät. Ist dort schon jemand angemeldet, hilft
+                „Abmelden“ unten im Menü.
+              </>
+            )}
+          </Hinweisbox>
+          <div className="ui-reihe ui-abstand">
+            <button
+              type="submit"
+              className="ui-btn haupt"
+              disabled={busy || !neu.name.trim() || neu.passwort.length < 8}
+            >
+              Nutzer anlegen
+            </button>
+            <button type="button" className="ui-btn" onClick={() => setNeu(null)}>
+              Abbrechen
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" className="ui-btn ui-abstand" onClick={() => setNeu(LEER)}>
+          Neuer Nutzer
+        </button>
+      )}
     </Karte>
   );
 }
+
 // Anmeldungen und Änderungen am Zugriffsschutz.
 export function VerlaufKarte() {
   const [l, setL] = useState<Array<{ ts: string; text: string }> | null>(null);
-  const lade = () => { fetch("api/auth/verlauf").then((r) => r.json()).then((j) => setL(j.eintraege ?? [])).catch(() => setL([])); };
+  const lade = () => {
+    fetch("api/auth/verlauf")
+      .then((r) => r.json())
+      .then((j) => setL(j.eintraege ?? []))
+      .catch(() => setL([]));
+  };
+
   return (
-    <details className="ui-karte ui-klapp" onToggle={(e) => { if (e.currentTarget.open) lade(); }}><summary>Wer hat was geschaltet?</summary>
-      <p className="ui-neben">Die letzten 100 Schaltvorgänge in FLUX. Was Regeln von selbst schalten, steht unter Automatisierungsregeln.</p>
-      {l == null ? <div className="ui-leer">Wird geladen …</div> : !l.length ? <div className="ui-leer">Bisher wurde nichts geschaltet.</div> : l.map((x, i) => <div key={i} className="ui-wahlzeile"><span>{x.text}</span><span className="ui-neben">{new Date(x.ts).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}</span></div>)}
+    <details
+      className="ui-karte ui-klapp"
+      onToggle={(e) => {
+        if (e.currentTarget.open) lade();
+      }}
+    >
+      <summary>Wer hat was geschaltet?</summary>
+      <p className="ui-neben">
+        Die letzten 100 Schaltvorgänge in FLUX. Was Regeln von selbst schalten, steht unter Automatisierungsregeln.
+      </p>
+      {l == null ? (
+        <div className="ui-leer">Wird geladen …</div>
+      ) : !l.length ? (
+        <div className="ui-leer">Bisher wurde nichts geschaltet.</div>
+      ) : (
+        l.map((x, i) => (
+          <div key={i} className="ui-wahlzeile">
+            <span>{x.text}</span>
+            <span className="ui-neben">
+              {new Date(x.ts).toLocaleString("de-DE", {
+                day: "numeric",
+                month: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+          </div>
+        ))
+      )}
     </details>
   );
 }

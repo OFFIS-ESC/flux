@@ -10,7 +10,17 @@ import { ChartDownloadButton } from "./ChartDownloadButton";
 import { MonthNav, monatText } from "./MonthNav";
 import { FahrzeugKarte } from "./FahrzeugKarte";
 import { nf } from "./chartUtils";
-import { Blaettern, Hinweisbox, Karte, Legende, Schrittwahl, Seite, Umschalter, Werteliste, useAusblenden } from "./ui/Bausteine";
+import {
+  Blaettern,
+  Hinweisbox,
+  Karte,
+  Legende,
+  Schrittwahl,
+  Seite,
+  Umschalter,
+  Werteliste,
+  useAusblenden,
+} from "./ui/Bausteine";
 import { BalkenDiagramm } from "./ui/Diagramm";
 import { dfarbe } from "./ui/design";
 import { LADE_FARBEN } from "./ui/farben";
@@ -21,24 +31,55 @@ import { Nur, Sperre, darf } from "./rechte";
 import { sende } from "./wpSteuerung";
 
 interface EvccSession {
-  created: string; finished: string; loadpoint: string; vehicle: string;
-  chargedEnergy: number; chargeDurationS?: number; solarPercentage?: number;
-  price?: number; avgPowerW?: number;
+  created: string;
+  finished: string;
+  loadpoint: string;
+  vehicle: string;
+  chargedEnergy: number;
+  chargeDurationS?: number;
+  solarPercentage?: number;
+  price?: number;
+  avgPowerW?: number;
 }
 
 // Ladevorgang unterwegs: im Ladeplaner als geladen eingetragen oder hier von Hand (dann mit id).
-interface Unterwegs { id?: string; datum: string; anbieter: string; kwh: number; kosten: number | null; guthaben?: number }
+interface Unterwegs {
+  id?: string;
+  datum: string;
+  anbieter: string;
+  kwh: number;
+  kosten: number | null;
+  guthaben?: number;
+}
 
 interface EvccDev {
-  sourceId: string; label: string; ok: boolean; error?: string;
-  title?: string; mode?: string; connected?: boolean; charging?: boolean;
-  chargePower?: number; chargedEnergy?: number; sessionEnergy?: number;
-  vehicleSoc?: number; vehicleRange?: number; vehicleTitle?: string;
-  limitSoc?: number; phasesActive?: number; chargeDuration?: number;
+  sourceId: string;
+  label: string;
+  ok: boolean;
+  error?: string;
+  title?: string;
+  mode?: string;
+  connected?: boolean;
+  charging?: boolean;
+  chargePower?: number;
+  chargedEnergy?: number;
+  sessionEnergy?: number;
+  vehicleSoc?: number;
+  vehicleRange?: number;
+  vehicleTitle?: string;
+  limitSoc?: number;
+  phasesActive?: number;
+  chargeDuration?: number;
   chargeRemainingDuration?: number;
-  phasesConfigured?: number; minCurrent?: number; maxCurrent?: number;
-  alwaysCharge?: string; neueModusApi?: boolean; phasesEnabled?: number; phasen1p3p?: boolean;
-  nurLesen?: boolean; statusBekannt?: boolean;
+  phasesConfigured?: number;
+  minCurrent?: number;
+  maxCurrent?: number;
+  alwaysCharge?: string;
+  neueModusApi?: boolean;
+  phasesEnabled?: number;
+  phasen1p3p?: boolean;
+  nurLesen?: boolean;
+  statusBekannt?: boolean;
 }
 
 const MODI: Array<{ v: string; l: string }> = [
@@ -59,21 +100,47 @@ function LadehistorieBlock() {
   const [aus, toggle] = useAusblenden();
 
   const [form, setForm] = useState<Unterwegs | null>(null);
-  const ladeExtern = () => fetch("api/ladeplaner/unterwegs").then((r) => r.json()).then((j) => { if (j?.ok) setExtern([...j.ladeplaner, ...j.eigene]); }).catch(() => { /* ohne Ladevorgänge unterwegs weiter */ });
+  const ladeExtern = () =>
+    fetch("api/ladeplaner/unterwegs")
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.ok) setExtern([...j.ladeplaner, ...j.eigene]);
+      })
+      .catch(() => {
+        /* ohne Ladevorgänge unterwegs weiter */
+      });
+
   useEffect(() => {
-    fetch("api/evcc/sessions").then((r) => r.json()).then((j) => {
-      if (j.ok) setSessions(j.sessions ?? []);
-      else setFehler(j.error ?? "Historie nicht verfügbar");
-      setLaden(false);
-    }).catch(() => { setFehler("Historie nicht verfügbar"); setLaden(false); });
+    fetch("api/evcc/sessions")
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.ok) {
+          setSessions(j.sessions ?? []);
+        } else {
+          setFehler(j.error ?? "Historie nicht verfügbar");
+        }
+
+        setLaden(false);
+      })
+      .catch(() => {
+        setFehler("Historie nicht verfügbar");
+        setLaden(false);
+      });
+
     void ladeExtern();
   }, []);
 
   // Verfügbare Jahre aus den Daten (evcc + extern).
   const jahre = useMemo(() => {
     const set = new Set<number>();
-    for (const s of sessions) { const d = new Date(s.created); if (!isNaN(d.getTime())) set.add(d.getFullYear()); }
-    for (const e of extern) { const d = new Date(`${e.datum}T12:00`); if (!isNaN(d.getTime())) set.add(d.getFullYear()); }
+    for (const s of sessions) {
+      const d = new Date(s.created);
+      if (!isNaN(d.getTime())) set.add(d.getFullYear());
+    }
+    for (const e of extern) {
+      const d = new Date(`${e.datum}T12:00`);
+      if (!isNaN(d.getTime())) set.add(d.getFullYear());
+    }
     return [...set].sort((a, b) => b - a);
   }, [sessions, extern]);
 
@@ -91,133 +158,533 @@ function LadehistorieBlock() {
         const d = new Date(s.created);
         if (d.getFullYear() === jahr && d.getMonth() === monat) {
           const idx = d.getDate() - 1;
-          arr[idx].sonne += sonneKwh(s); arr[idx].netz += netzKwh(s);
+          arr[idx].sonne += sonneKwh(s);
+          arr[idx].netz += netzKwh(s);
         }
       }
+
       for (const e of extern) {
         const d = new Date(`${e.datum}T12:00`);
         if (d.getFullYear() === jahr && d.getMonth() === monat) arr[d.getDate() - 1].extern += e.kwh;
       }
       return arr;
     }
+
     if (ebene === "jahr") {
       // Ein Balken je Monat des gewählten Jahres.
       const namen = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
       const arr = namen.map((n) => ({ label: n, sonne: 0, netz: 0, extern: 0 }));
       for (const s of sessions) {
         const d = new Date(s.created);
-        if (d.getFullYear() === jahr) { arr[d.getMonth()].sonne += sonneKwh(s); arr[d.getMonth()].netz += netzKwh(s); }
+        if (d.getFullYear() === jahr) {
+          arr[d.getMonth()].sonne += sonneKwh(s);
+          arr[d.getMonth()].netz += netzKwh(s);
+        }
       }
-      for (const e of extern) { const d = new Date(`${e.datum}T12:00`); if (d.getFullYear() === jahr) arr[d.getMonth()].extern += e.kwh; }
+
+      for (const e of extern) {
+        const d = new Date(`${e.datum}T12:00`);
+        if (d.getFullYear() === jahr) arr[d.getMonth()].extern += e.kwh;
+      }
       return arr;
     }
+
     // Gesamt: ein Balken je Jahr.
     const proJahr = new Map<number, { sonne: number; netz: number; extern: number }>();
-    const hol = (y: number) => { if (!proJahr.has(y)) proJahr.set(y, { sonne: 0, netz: 0, extern: 0 }); return proJahr.get(y)!; };
-    for (const s of sessions) { const d = new Date(s.created); const e = hol(d.getFullYear()); e.sonne += sonneKwh(s); e.netz += netzKwh(s); }
-    for (const x of extern) { const d = new Date(`${x.datum}T12:00`); hol(d.getFullYear()).extern += x.kwh; }
-    return [...proJahr.keys()].sort().map((y) => ({ label: String(y), sonne: proJahr.get(y)!.sonne, netz: proJahr.get(y)!.netz, extern: proJahr.get(y)!.extern }));
+    const hol = (y: number) => {
+      if (!proJahr.has(y)) proJahr.set(y, { sonne: 0, netz: 0, extern: 0 });
+      return proJahr.get(y)!;
+    };
+    for (const s of sessions) {
+      const d = new Date(s.created);
+      const e = hol(d.getFullYear());
+      e.sonne += sonneKwh(s);
+      e.netz += netzKwh(s);
+    }
+
+    for (const x of extern) {
+      const d = new Date(`${x.datum}T12:00`);
+      hol(d.getFullYear()).extern += x.kwh;
+    }
+    return [...proJahr.keys()].sort().map((y) => ({
+      label: String(y),
+      sonne: proJahr.get(y)!.sonne,
+      netz: proJahr.get(y)!.netz,
+      extern: proJahr.get(y)!.extern,
+    }));
   }, [sessions, extern, ebene, jahr, monat]);
 
-  // Alle Ladevorgänge des Zeitraums in einer Liste, nach Zeit. Unterwegs ist nur der Tag bekannt, sie stehen am Ende des Tages.
+  // Alle Ladevorgänge des Zeitraums in einer Liste, nach Zeit. Unterwegs ist nur der Tag bekannt, sie stehen am Ende
+  // des Tages.
   const liste = useMemo((): Ladung[] => {
-    const passt = (iso: string) => { const d = new Date(iso); return ebene === "gesamt" || (d.getFullYear() === jahr && (ebene === "jahr" || d.getMonth() === monat)); };
+    const passt = (iso: string) => {
+      const d = new Date(iso);
+      return ebene === "gesamt" || (d.getFullYear() === jahr && (ebene === "jahr" || d.getMonth() === monat));
+    };
+
     return [
-      ...sessions.filter((s) => passt(s.created)).map((s): Ladung => ({ ort: "zuhause", zeit: s.created, sort: new Date(s.created).getTime(), kwh: s.chargedEnergy, sonne: s.solarPercentage, kosten: s.price, dauer: s.chargeDurationS, leistungW: s.avgPowerW })),
-      ...extern.filter((e) => passt(`${e.datum}T12:00`)).map((e): Ladung => ({ ort: "unterwegs", zeit: e.datum, sort: new Date(`${e.datum}T23:59:59`).getTime(), kwh: e.kwh, kosten: e.kosten ?? undefined, eintrag: e })),
+      ...sessions
+        .filter((s) => passt(s.created))
+        .map((s): Ladung => ({
+          ort: "zuhause",
+          zeit: s.created,
+          sort: new Date(s.created).getTime(),
+          kwh: s.chargedEnergy,
+          sonne: s.solarPercentage,
+          kosten: s.price,
+          dauer: s.chargeDurationS,
+          leistungW: s.avgPowerW,
+        })),
+      ...extern
+        .filter((e) => passt(`${e.datum}T12:00`))
+        .map((e): Ladung => ({
+          ort: "unterwegs",
+          zeit: e.datum,
+          sort: new Date(`${e.datum}T23:59:59`).getTime(),
+          kwh: e.kwh,
+          kosten: e.kosten ?? undefined,
+          eintrag: e,
+        })),
     ].sort((x, y) => x.sort - y.sort);
   }, [sessions, extern, ebene, jahr, monat]);
 
-  if (laden) return <Karte titel="Ladevorgänge"><div className="ui-leer">Daten werden geladen …</div></Karte>;
+  if (laden) {
+    return (
+      <Karte titel="Ladevorgänge">
+        <div className="ui-leer">Daten werden geladen …</div>
+      </Karte>
+    );
+  }
 
   const ym = `${jahr}-${String(monat + 1).padStart(2, "0")}`;
-  const setYm = (v: string) => { const [y, m] = v.split("-").map(Number); setJahr(y); setMonat(m - 1); };
+  const setYm = (v: string) => {
+    const [y, m] = v.split("-").map(Number);
+    setJahr(y);
+    setMonat(m - 1);
+  };
+
   const diesesJahr = new Date().getFullYear();
   const reihen = [
     { id: "netz", label: "Netz", farbe: LADE_FARBEN.netz as string, werte: balken.map((b) => b.netz) },
     { id: "sonne", label: "Sonne", farbe: LADE_FARBEN.sonne as string, werte: balken.map((b) => b.sonne) },
-    ...(extern.length > 0 ? [{ id: "extern", label: "Unterwegs", farbe: LADE_FARBEN.unterwegs as string, werte: balken.map((b) => b.extern) }] : []),
+    ...(extern.length > 0
+      ? [
+          {
+            id: "extern",
+            label: "Unterwegs",
+            farbe: LADE_FARBEN.unterwegs as string,
+            werte: balken.map((b) => b.extern),
+          },
+        ]
+      : []),
   ];
-  const xTicks = ebene === "monat" ? [1, 8, 15, 22, 29].filter((d) => d <= balken.length).map((d) => ({ i: d - 1, l: `${d}.` })) : balken.map((b, i) => ({ i, l: b.label })).filter((_, i) => ebene !== "jahr" || i % 2 === 0);
+
+  const xTicks =
+    ebene === "monat"
+      ? [1, 8, 15, 22, 29].filter((d) => d <= balken.length).map((d) => ({ i: d - 1, l: `${d}.` }))
+      : balken.map((b, i) => ({ i, l: b.label })).filter((_, i) => ebene !== "jahr" || i % 2 === 0);
   const zeitraumText = ebene === "monat" ? monatText(ym) : ebene === "jahr" ? String(jahr) : "alle Jahre";
 
   return (
-    <Karte titel="Ladevorgänge" zusatz="in kWh" rechts={<>
-      <Umschalter label="Zeitraum" optionen={[{ v: "monat", l: "Monat" }, { v: "jahr", l: "Jahr" }, { v: "gesamt", l: "Gesamt" }]} wert={ebene} onChange={setEbene} />
-      {ebene === "monat" && <MonthNav value={ym} onChange={setYm} />}
-      {ebene === "jahr" && <Blaettern text={String(jahr)} zurueckText="Vorheriges Jahr" vorText="Nächstes Jahr" zurueck={() => setJahr(jahr - 1)} vor={jahr < diesesJahr ? () => setJahr(jahr + 1) : undefined} />}
-      <ChartDownloadButton dateiname="ladehistorie" />
-    </>}>
-      <BalkenDiagramm beschreibung={`Geladene Energie, ${zeitraumText}`} anzahl={balken.length} xMitte xTicks={xTicks} einheit="kWh" nk={1} summe
-        titel={(i) => ebene === "monat" ? `${i + 1}. ${monatText(ym)}` : ebene === "jahr" ? `${balken[i]?.label} ${jahr}` : balken[i]?.label ?? ""}
-        balken={reihen.filter((r) => !aus.has(r.id))} />
-      <Legende aus={aus} onToggle={toggle} eintraege={reihen.map((r) => ({ id: r.id, label: r.label, farbe: r.farbe, wert: `${nf(r.werte.reduce((x, y) => x + y, 0), 0)} kWh` }))} />
+    <Karte
+      titel="Ladevorgänge"
+      zusatz="in kWh"
+      rechts={
+        <>
+          <Umschalter
+            label="Zeitraum"
+            optionen={[
+              { v: "monat", l: "Monat" },
+              { v: "jahr", l: "Jahr" },
+              { v: "gesamt", l: "Gesamt" },
+            ]}
+            wert={ebene}
+            onChange={setEbene}
+          />
+          {ebene === "monat" && <MonthNav value={ym} onChange={setYm} />}
+          {ebene === "jahr" && (
+            <Blaettern
+              text={String(jahr)}
+              zurueckText="Vorheriges Jahr"
+              vorText="Nächstes Jahr"
+              zurueck={() => setJahr(jahr - 1)}
+              vor={jahr < diesesJahr ? () => setJahr(jahr + 1) : undefined}
+            />
+          )}
+          <ChartDownloadButton dateiname="ladehistorie" />
+        </>
+      }
+    >
+      <BalkenDiagramm
+        beschreibung={`Geladene Energie, ${zeitraumText}`}
+        anzahl={balken.length}
+        xMitte
+        xTicks={xTicks}
+        einheit="kWh"
+        nk={1}
+        summe
+        titel={(i) =>
+          ebene === "monat"
+            ? `${i + 1}. ${monatText(ym)}`
+            : ebene === "jahr"
+              ? `${balken[i]?.label} ${jahr}`
+              : (balken[i]?.label ?? "")
+        }
+        balken={reihen.filter((r) => !aus.has(r.id))}
+      />
+      <Legende
+        aus={aus}
+        onToggle={toggle}
+        eintraege={reihen.map((r) => ({
+          id: r.id,
+          label: r.label,
+          farbe: r.farbe,
+          wert: `${nf(
+            r.werte.reduce((x, y) => x + y, 0),
+            0,
+          )} kWh`,
+        }))}
+      />
 
       {/* Jahr und Gesamt: Sonnenanteil je Monat als Netzdiagramm */}
       {ebene === "jahr" && <SpinneSonnenanteil sessions={sessions} jahre={[jahr]} />}
-      {ebene === "gesamt" && jahre.length > 0 && <SpinneSonnenanteil sessions={sessions} jahre={[...jahre].sort((a, b) => a - b)} />}
+      {ebene === "gesamt" && jahre.length > 0 && (
+        <SpinneSonnenanteil sessions={sessions} jahre={[...jahre].sort((a, b) => a - b)} />
+      )}
 
       {fehler && <Hinweisbox>Die Ladevorgänge zu Hause fehlen gerade: {fehler}</Hinweisbox>}
 
-      <LadungenTabelle key={ebene} liste={liste} offen={ebene === "monat"} zeitraum={zeitraumText} bearbeite={setForm} />
-      <p className="ui-neben zg-link">Was du im <a href="#/ladeplaner">Ladeplaner</a> als geladen einträgst, erscheint hier von selbst. Dort änderst du es auch.</p>
-      <Nur ab="verwalten"><button type="button" className="ui-btn" onClick={() => setForm({ datum: ebene !== "monat" || ym === isoLokal().slice(0, 7) ? isoLokal() : `${ym}-01`, anbieter: "", kwh: 0, kosten: null })}>Ladevorgang eintragen</button></Nur>
-      {form && createPortal(<UnterwegsDialog start={form} zu={() => setForm(null)} fertig={(datum) => { setForm(null); if (datum) setYm(datum.slice(0, 7)); void ladeExtern(); }} />, document.querySelector(".content") ?? document.body)}
+      <LadungenTabelle
+        key={ebene}
+        liste={liste}
+        offen={ebene === "monat"}
+        zeitraum={zeitraumText}
+        bearbeite={setForm}
+      />
+      <p className="ui-neben zg-link">
+        Was du im <a href="#/ladeplaner">Ladeplaner</a> als geladen einträgst, erscheint hier von selbst. Dort änderst
+        du es auch.
+      </p>
+      <Nur ab="verwalten">
+        <button
+          type="button"
+          className="ui-btn"
+          onClick={() =>
+            setForm({
+              datum: ebene !== "monat" || ym === isoLokal().slice(0, 7) ? isoLokal() : `${ym}-01`,
+              anbieter: "",
+              kwh: 0,
+              kosten: null,
+            })
+          }
+        >
+          Ladevorgang eintragen
+        </button>
+      </Nur>
+      {form &&
+        createPortal(
+          <UnterwegsDialog
+            start={form}
+            zu={() => setForm(null)}
+            fertig={(datum) => {
+              setForm(null);
+              if (datum) setYm(datum.slice(0, 7));
+              void ladeExtern();
+            }}
+          />,
+          document.querySelector(".content") ?? document.body,
+        )}
     </Karte>
   );
 }
+
 const anzahlText = (n: number) => (n === 1 ? "1 Ladevorgang" : `${n} Ladevorgänge`);
-const fmtDauer = (s?: number) => { if (!s || s <= 0) return "–"; const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h > 0 ? `${h}:${String(m).padStart(2, "0")} h` : `${m} min`; };
-const fmtZeit = (iso: string) => { try { return new Date(iso).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch { return iso; } };
+
+const fmtDauer = (s?: number) => {
+  if (!s || s <= 0) return "–";
+  const h = Math.floor(s / 3600);
+  const m = Math.round((s % 3600) / 60);
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")} h` : `${m} min`;
+};
+
+const fmtZeit = (iso: string) => {
+  try {
+    return new Date(iso).toLocaleString("de-DE", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+};
+
 // Ein Ladevorgang, gleich wo. Was unterwegs nicht bekannt ist (Sonne, Dauer, Leistung), bleibt leer.
 type Ort = "zuhause" | "unterwegs";
-interface Ladung { ort: Ort; zeit: string; sort: number; kwh: number; sonne?: number; kosten?: number; dauer?: number; leistungW?: number; eintrag?: Unterwegs }
-const ORTE: Array<[Ort, string, string]> = [["zuhause", "Zu Hause", LADE_FARBEN.netz], ["unterwegs", "Unterwegs", LADE_FARBEN.unterwegs]];
+
+interface Ladung {
+  ort: Ort;
+  zeit: string;
+  sort: number;
+  kwh: number;
+  sonne?: number;
+  kosten?: number;
+  dauer?: number;
+  leistungW?: number;
+  eintrag?: Unterwegs;
+}
+
+const ORTE: Array<[Ort, string, string]> = [
+  ["zuhause", "Zu Hause", LADE_FARBEN.netz],
+  ["unterwegs", "Unterwegs", LADE_FARBEN.unterwegs],
+];
 
 // Alle Ladevorgänge in einer Tabelle. Beide Orte lassen sich ausblenden, die Gesamtsumme folgt dem, was zu sehen ist.
-function LadungenTabelle({ liste, offen, zeitraum, bearbeite }: { liste: Ladung[]; offen: boolean; zeitraum: string; bearbeite: (e: Unterwegs) => void }) {
-  const [aus, toggle] = useAusblenden(), [einzeln, setEinzeln] = useState(offen);
+function LadungenTabelle({
+  liste,
+  offen,
+  zeitraum,
+  bearbeite,
+}: {
+  liste: Ladung[];
+  offen: boolean;
+  zeitraum: string;
+  bearbeite: (e: Unterwegs) => void;
+}) {
+  const [aus, toggle] = useAusblenden();
+  const [einzeln, setEinzeln] = useState(offen);
   if (!liste.length) return <p className="ui-neben ui-abstand">Keine Ladevorgänge, {zeitraum}.</p>;
-  const summe = (l: Ladung[]) => { const mitSonne = l.filter((x) => x.sonne != null), k = mitSonne.reduce((s, x) => s + x.kwh, 0); return { n: l.length, kwh: l.reduce((s, x) => s + x.kwh, 0), sonne: k > 0 ? mitSonne.reduce((s, x) => s + x.kwh * x.sonne!, 0) / k : null, kosten: l.some((x) => x.kosten != null) ? l.reduce((s, x) => s + (x.kosten ?? 0), 0) : null, dauer: l.reduce((s, x) => s + (x.dauer ?? 0), 0) }; };
-  const da = ORTE.filter(([o]) => liste.some((x) => x.ort === o)), sichtbar = liste.filter((x) => !aus.has(x.ort)), zeigt = da.filter(([o]) => !aus.has(o)), euro = (v: number | null | undefined) => (v != null ? `${nf(v, 2)} €` : "–"), mitHaus = zeigt.some(([o]) => o === "zuhause");
-  const fuss = (titel: string, l: Ladung[], farbe?: string, nurOrt?: boolean) => { const s = summe(l); return <tr key={titel}><th scope="row">{farbe && <span className="ui-punkt" style={{ background: dfarbe(farbe) }} />}{titel}</th><td className="ea-ort">{anzahlText(s.n)}</td><td>{nf(s.kwh, 1)} kWh</td>{mitHaus && <td>{nurOrt && s.sonne != null ? `${Math.round(s.sonne)} %` : ""}</td>}<td>{euro(s.kosten)}</td>{mitHaus && <><td>{nurOrt && s.dauer > 0 ? fmtDauer(s.dauer) : ""}</td><td></td></>}</tr>; };
-  return (<div className="ui-abstand">
-    <h4 className="ui-zwischentitel">Alle Ladevorgänge, {zeitraum}</h4>
-    {da.length > 1 && <Legende aus={aus} onToggle={(o) => toggle(o)} eintraege={da.map(([o, l, farbe]) => { const s = summe(liste.filter((x) => x.ort === o)); return { id: o, label: l, farbe, wert: `${nf(s.kwh, 1)} kWh` }; })} />}
-    {!sichtbar.length ? <p className="ui-neben">Beide Ladeorte sind ausgeblendet.</p> : <div className="ui-tabrahmen"><table className="ui-tab ui-tab-umbruch">
-      <thead><tr><th scope="col">Beginn</th><th scope="col" className="ea-ort">Ort</th><th scope="col">Geladen</th>{mitHaus && <th scope="col">Sonne</th>}<th scope="col">Kosten</th>{mitHaus && <><th scope="col">Dauer</th><th scope="col">Leistung im Mittel</th></>}</tr></thead>
-      {einzeln && <tbody>{sichtbar.map((x, i) => { const e = x.eintrag; return (
-        <tr key={e?.id ?? `${x.ort}${i}`}><th scope="row">{e ? new Date(`${x.zeit}T12:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "2-digit" }) : fmtZeit(x.zeit)}</th>
-          <td className="ea-ort"><span className="ui-punkt" style={{ background: dfarbe(ORTE.find(([o]) => o === x.ort)![2]) }} />{!e ? "Zu Hause" : e.id && darf("verwalten") ? <button type="button" className="ui-link" aria-label={`${e.anbieter} bearbeiten`} onClick={() => bearbeite(e)}>{e.anbieter}</button> : e.anbieter}</td>
-          <td>{nf(x.kwh, 1)} kWh</td>{mitHaus && <td>{x.sonne != null ? `${Math.round(x.sonne)} %` : "–"}</td>}<td>{euro(x.kosten)}{(e?.guthaben ?? 0) > 0.005 && <div className="ui-neben">+ {nf(e!.guthaben!, 2)} €<br />Guthaben</div>}</td>
-          {mitHaus && <><td>{fmtDauer(x.dauer)}</td><td>{x.leistungW != null ? `${nf(x.leistungW / 1000, 1)} kW` : "–"}</td></>}</tr>); })}</tbody>}
-      <tfoot>{zeigt.length > 1 && zeigt.map(([o, l, farbe]) => fuss(l, liste.filter((x) => x.ort === o), farbe, true))}{fuss(zeigt.length > 1 ? "Gesamt" : zeigt[0][1], sichtbar, zeigt.length > 1 ? undefined : zeigt[0][2], zeigt.length === 1)}</tfoot>
-    </table></div>}
-    {!offen && sichtbar.length > 0 && <button type="button" className="ui-btn ui-abstand" onClick={() => setEinzeln(!einzeln)}>{einzeln ? "Nur Summen zeigen" : "Einzelne Ladevorgänge zeigen"}</button>}
-  </div>);
+  const summe = (l: Ladung[]) => {
+    const mitSonne = l.filter((x) => x.sonne != null);
+    const k = mitSonne.reduce((s, x) => s + x.kwh, 0);
+    return {
+      n: l.length,
+      kwh: l.reduce((s, x) => s + x.kwh, 0),
+      sonne: k > 0 ? mitSonne.reduce((s, x) => s + x.kwh * x.sonne!, 0) / k : null,
+      kosten: l.some((x) => x.kosten != null) ? l.reduce((s, x) => s + (x.kosten ?? 0), 0) : null,
+      dauer: l.reduce((s, x) => s + (x.dauer ?? 0), 0),
+    };
+  };
+
+  const da = ORTE.filter(([o]) => liste.some((x) => x.ort === o));
+  const sichtbar = liste.filter((x) => !aus.has(x.ort));
+  const zeigt = da.filter(([o]) => !aus.has(o));
+  const euro = (v: number | null | undefined) => (v != null ? `${nf(v, 2)} €` : "–");
+  const mitHaus = zeigt.some(([o]) => o === "zuhause");
+  const fuss = (titel: string, l: Ladung[], farbe?: string, nurOrt?: boolean) => {
+    const s = summe(l);
+    return (
+      <tr key={titel}>
+        <th scope="row">
+          {farbe && <span className="ui-punkt" style={{ background: dfarbe(farbe) }} />}
+          {titel}
+        </th>
+        <td className="ea-ort">{anzahlText(s.n)}</td>
+        <td>{nf(s.kwh, 1)} kWh</td>
+        {mitHaus && <td>{nurOrt && s.sonne != null ? `${Math.round(s.sonne)} %` : ""}</td>}
+        <td>{euro(s.kosten)}</td>
+        {mitHaus && (
+          <>
+            <td>{nurOrt && s.dauer > 0 ? fmtDauer(s.dauer) : ""}</td>
+            <td></td>
+          </>
+        )}
+      </tr>
+    );
+  };
+
+  return (
+    <div className="ui-abstand">
+      <h4 className="ui-zwischentitel">Alle Ladevorgänge, {zeitraum}</h4>
+      {da.length > 1 && (
+        <Legende
+          aus={aus}
+          onToggle={(o) => toggle(o)}
+          eintraege={da.map(([o, l, farbe]) => {
+            const s = summe(liste.filter((x) => x.ort === o));
+            return { id: o, label: l, farbe, wert: `${nf(s.kwh, 1)} kWh` };
+          })}
+        />
+      )}
+      {!sichtbar.length ? (
+        <p className="ui-neben">Beide Ladeorte sind ausgeblendet.</p>
+      ) : (
+        <div className="ui-tabrahmen">
+          <table className="ui-tab ui-tab-umbruch">
+            <thead>
+              <tr>
+                <th scope="col">Beginn</th>
+                <th scope="col" className="ea-ort">
+                  Ort
+                </th>
+                <th scope="col">Geladen</th>
+                {mitHaus && <th scope="col">Sonne</th>}
+                <th scope="col">Kosten</th>
+                {mitHaus && (
+                  <>
+                    <th scope="col">Dauer</th>
+                    <th scope="col">Leistung im Mittel</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            {einzeln && (
+              <tbody>
+                {sichtbar.map((x, i) => {
+                  const e = x.eintrag;
+                  return (
+                    <tr key={e?.id ?? `${x.ort}${i}`}>
+                      <th scope="row">
+                        {e
+                          ? new Date(`${x.zeit}T12:00`).toLocaleDateString("de-DE", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              year: "2-digit",
+                            })
+                          : fmtZeit(x.zeit)}
+                      </th>
+                      <td className="ea-ort">
+                        <span
+                          className="ui-punkt"
+                          style={{ background: dfarbe(ORTE.find(([o]) => o === x.ort)![2]) }}
+                        />
+                        {!e ? (
+                          "Zu Hause"
+                        ) : e.id && darf("verwalten") ? (
+                          <button
+                            type="button"
+                            className="ui-link"
+                            aria-label={`${e.anbieter} bearbeiten`}
+                            onClick={() => bearbeite(e)}
+                          >
+                            {e.anbieter}
+                          </button>
+                        ) : (
+                          e.anbieter
+                        )}
+                      </td>
+                      <td>{nf(x.kwh, 1)} kWh</td>
+                      {mitHaus && <td>{x.sonne != null ? `${Math.round(x.sonne)} %` : "–"}</td>}
+                      <td>
+                        {euro(x.kosten)}
+                        {(e?.guthaben ?? 0) > 0.005 && (
+                          <div className="ui-neben">
+                            + {nf(e!.guthaben!, 2)} €<br />
+                            Guthaben
+                          </div>
+                        )}
+                      </td>
+                      {mitHaus && (
+                        <>
+                          <td>{fmtDauer(x.dauer)}</td>
+                          <td>{x.leistungW != null ? `${nf(x.leistungW / 1000, 1)} kW` : "–"}</td>
+                        </>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            )}
+            <tfoot>
+              {zeigt.length > 1 &&
+                zeigt.map(([o, l, farbe]) =>
+                  fuss(
+                    l,
+                    liste.filter((x) => x.ort === o),
+                    farbe,
+                    true,
+                  ),
+                )}
+              {fuss(
+                zeigt.length > 1 ? "Gesamt" : zeigt[0][1],
+                sichtbar,
+                zeigt.length > 1 ? undefined : zeigt[0][2],
+                zeigt.length === 1,
+              )}
+            </tfoot>
+          </table>
+        </div>
+      )}
+      {!offen && sichtbar.length > 0 && (
+        <button type="button" className="ui-btn ui-abstand" onClick={() => setEinzeln(!einzeln)}>
+          {einzeln ? "Nur Summen zeigen" : "Einzelne Ladevorgänge zeigen"}
+        </button>
+      )}
+    </div>
+  );
 }
 
 // Ladevorgang unterwegs von Hand eintragen, ändern oder löschen.
-function UnterwegsDialog({ start, zu, fertig }: { start: Unterwegs; zu: () => void; fertig: (datum?: string) => void }) {
-  const [e, setE] = useState<{ datum: string; anbieter: string; kwh: number | ""; kosten: number | "" }>({ datum: start.datum, anbieter: start.anbieter, kwh: start.kwh || "", kosten: start.kosten ?? "" });
+function UnterwegsDialog({
+  start,
+  zu,
+  fertig,
+}: {
+  start: Unterwegs;
+  zu: () => void;
+  fertig: (datum?: string) => void;
+}) {
+  const [e, setE] = useState<{ datum: string; anbieter: string; kwh: number | ""; kosten: number | "" }>({
+    datum: start.datum,
+    anbieter: start.anbieter,
+    kwh: start.kwh || "",
+    kosten: start.kosten ?? "",
+  });
+
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState("");
   const tue = async (loeschen: boolean) => {
     if (loeschen && !window.confirm("Diesen Ladevorgang löschen?")) return;
-    setBusy(true); setFehler("");
-    const j = loeschen ? await sende(`api/ladeplaner/unterwegs/${start.id}`, undefined, "DELETE") : await sende("api/ladeplaner/unterwegs", { ...e, kosten: e.kosten === "" ? null : e.kosten, id: start.id });
+    setBusy(true);
+    setFehler("");
+    const j = loeschen
+      ? await sende(`api/ladeplaner/unterwegs/${start.id}`, undefined, "DELETE")
+      : await sende("api/ladeplaner/unterwegs", { ...e, kosten: e.kosten === "" ? null : e.kosten, id: start.id });
     if (j.ok) return fertig(loeschen ? undefined : e.datum);
-    setFehler(j.error ?? "Das hat nicht geklappt."); setBusy(false);
+    setFehler(j.error ?? "Das hat nicht geklappt.");
+    setBusy(false);
   };
+
   return (
-    <Dialog titel={start.id ? "Ladevorgang ändern" : "Ladevorgang eintragen"} onZu={zu} fuss={<>
-      {start.id && <button type="button" className="ui-btn gefahr" disabled={busy} onClick={() => void tue(true)}>Löschen</button>}
-      <button type="button" className="ui-btn haupt" disabled={busy || !e.datum || e.kwh === "" || !(e.kwh > 0)} onClick={() => void tue(false)}>Speichern</button></>}>
+    <Dialog
+      titel={start.id ? "Ladevorgang ändern" : "Ladevorgang eintragen"}
+      onZu={zu}
+      fuss={
+        <>
+          {start.id && (
+            <button type="button" className="ui-btn gefahr" disabled={busy} onClick={() => void tue(true)}>
+              Löschen
+            </button>
+          )}
+          <button
+            type="button"
+            className="ui-btn haupt"
+            disabled={busy || !e.datum || e.kwh === "" || !(e.kwh > 0)}
+            onClick={() => void tue(false)}
+          >
+            Speichern
+          </button>
+        </>
+      }
+    >
       <Formular>
         <DatumFeld label="Datum" wert={e.datum} onChange={(datum) => setE({ ...e, datum })} />
         <TextFeld label="Anbieter oder Ort" wert={e.anbieter} onChange={(anbieter) => setE({ ...e, anbieter })} />
         <ZahlFeld label="Geladen" einheit="kWh" min={0} wert={e.kwh} onChange={(kwh) => setE({ ...e, kwh })} />
-        <ZahlFeld label="Kosten insgesamt" einheit="€" min={0} wert={e.kosten} hinweis={e.kwh !== "" && e.kwh > 0 && e.kosten !== "" ? `${nf((e.kosten / e.kwh) * 100, 1)} ct je kWh` : "leer: unbekannt"} onChange={(kosten) => setE({ ...e, kosten })} />
+        <ZahlFeld
+          label="Kosten insgesamt"
+          einheit="€"
+          min={0}
+          wert={e.kosten}
+          hinweis={
+            e.kwh !== "" && e.kwh > 0 && e.kosten !== ""
+              ? `${nf((e.kosten / e.kwh) * 100, 1)} ct je kWh`
+              : "leer: unbekannt"
+          }
+          onChange={(kosten) => setE({ ...e, kosten })}
+        />
       </Formular>
       {fehler && <Hinweisbox art="fehler">{fehler}</Hinweisbox>}
     </Dialog>
@@ -229,10 +696,17 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
   const namen = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
   const farben = ["#e8a13a", "#5a7fa5", "#5aa469", "#d9534f", "#8e6fb0", "#4aa6b8", "#c9803a", "#7a8a3a"];
   const [ausgeblendet, setAusgeblendet] = useState<Set<number>>(new Set());
-  const [hover, setHover] = useState<{ x: number; y: number; monat: number; eintraege: Array<{ jahr: number; wert: number; farbe: string }> } | null>(null);
+  const [hover, setHover] = useState<{
+    x: number;
+    y: number;
+    monat: number;
+    eintraege: Array<{ jahr: number; wert: number; farbe: string }>;
+  } | null>(null);
+
   const proJahr = useMemo(() => {
     return jahre.map((jahr) => {
-      const sonne = new Array(12).fill(0); const gesamt = new Array(12).fill(0);
+      const sonne = new Array(12).fill(0);
+      const gesamt = new Array(12).fill(0);
       for (const s of sessions) {
         const d = new Date(s.created);
         if (d.getFullYear() !== jahr) continue;
@@ -240,16 +714,21 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
         sonne[m] += s.chargedEnergy * ((s.solarPercentage ?? 0) / 100);
         gesamt[m] += s.chargedEnergy;
       }
-      return { jahr, werte: namen.map((_, m) => gesamt[m] > 0 ? (sonne[m] / gesamt[m]) * 100 : 0) };
+
+      return { jahr, werte: namen.map((_, m) => (gesamt[m] > 0 ? (sonne[m] / gesamt[m]) * 100 : 0)) };
     });
   }, [sessions, jahre]);
 
-  const size = 300, cx = size / 2, cy = size / 2, r = size / 2 - 40;
+  const size = 300;
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = size / 2 - 40;
   const punkt = (m: number, val: number) => {
     const winkel = (m / 12) * 2 * Math.PI - Math.PI / 2;
     const rad = (val / 100) * r;
     return { x: cx + rad * Math.cos(winkel), y: cy + rad * Math.sin(winkel) };
   };
+
   const achsePunkt = (m: number, faktor = 1) => {
     const winkel = (m / 12) * 2 * Math.PI - Math.PI / 2;
     return { x: cx + r * faktor * Math.cos(winkel), y: cy + r * faktor * Math.sin(winkel) };
@@ -260,48 +739,115 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
     <div className="ev-spinne-wrap">
       <h4 className="ui-zwischentitel">Sonnenanteil je Monat{mehrere ? "" : ` ${jahre[0]}`}</h4>
       {mehrere && (
-        <Legende aus={new Set([...ausgeblendet].map(String))}
-          onToggle={(id) => setAusgeblendet((prev) => { const n = new Set(prev), j = Number(id); n.has(j) ? n.delete(j) : n.add(j); return n; })}
-          eintraege={proJahr.map((pj, i) => ({ id: String(pj.jahr), label: String(pj.jahr), farbe: farben[i % farben.length] }))} />
+        <Legende
+          aus={new Set([...ausgeblendet].map(String))}
+          onToggle={(id) =>
+            setAusgeblendet((prev) => {
+              const n = new Set(prev);
+              const j = Number(id);
+              if (n.has(j)) {
+                n.delete(j);
+              } else {
+                n.add(j);
+              }
+
+              return n;
+            })
+          }
+          eintraege={proJahr.map((pj, i) => ({
+            id: String(pj.jahr),
+            label: String(pj.jahr),
+            farbe: farben[i % farben.length],
+          }))}
+        />
       )}
       <div style={{ position: "relative" }}>
-        <svg viewBox={`0 0 ${size} ${size}`} className="ev-spinne" preserveAspectRatio="xMidYMid meet"
-          onMouseLeave={() => setHover(null)}>
+        <svg
+          viewBox={`0 0 ${size} ${size}`}
+          className="ev-spinne"
+          preserveAspectRatio="xMidYMid meet"
+          onMouseLeave={() => setHover(null)}
+        >
           {[0.25, 0.5, 0.75, 1].map((f) => (
             <circle key={f} cx={cx} cy={cy} r={r * f} fill="none" stroke="var(--c-raster)" />
           ))}
           {namen.map((n, m) => {
-            const a = achsePunkt(m); const l = achsePunkt(m, 1.12);
+            const a = achsePunkt(m);
+            const l = achsePunkt(m, 1.12);
             // unsichtbare Hover-Fläche entlang der Achse für den Tooltip
             const eintraege = proJahr
               .filter((pj) => !ausgeblendet.has(pj.jahr))
-              .map((pj, idx) => ({ jahr: pj.jahr, wert: pj.werte[m], farbe: farben[proJahr.indexOf(pj) % farben.length] }));
+              .map((pj, idx) => ({
+                jahr: pj.jahr,
+                wert: pj.werte[m],
+                farbe: farben[proJahr.indexOf(pj) % farben.length],
+              }));
+
             return (
               <g key={m} onMouseEnter={() => setHover({ x: l.x, y: l.y, monat: m, eintraege })}>
                 <line x1={cx} y1={cy} x2={a.x} y2={a.y} stroke="var(--c-raster)" />
                 <line x1={cx} y1={cy} x2={a.x} y2={a.y} stroke="transparent" strokeWidth="16" />
-                <text x={l.x} y={l.y} textAnchor="middle" dominantBaseline="middle" fontSize="12" fill="var(--c-neben)">{n}</text>
+                <text x={l.x} y={l.y} textAnchor="middle" dominantBaseline="middle" fontSize="12" fill="var(--c-neben)">
+                  {n}
+                </text>
               </g>
             );
           })}
           {proJahr.map((pj, i) => {
             if (ausgeblendet.has(pj.jahr)) return null;
             const farbe = farben[i % farben.length];
-            const polygon = pj.werte.map((v, m) => { const p = punkt(m, v); return `${p.x.toFixed(1)},${p.y.toFixed(1)}`; }).join(" ");
+            const polygon = pj.werte
+              .map((v, m) => {
+                const p = punkt(m, v);
+                return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+              })
+              .join(" ");
+
             return (
               <g key={pj.jahr}>
-                <polygon points={polygon} fill={mehrere ? "none" : "rgba(232,161,58,0.25)"} stroke={dfarbe(farbe)} strokeWidth="1.6" />
-                {pj.werte.map((v, m) => { const p = punkt(m, v); return v > 0 ? <circle key={m} cx={p.x} cy={p.y} r={2.5} fill={dfarbe(farbe)} /> : null; })}
+                <polygon
+                  points={polygon}
+                  fill={mehrere ? "none" : "rgba(232,161,58,0.25)"}
+                  stroke={dfarbe(farbe)}
+                  strokeWidth="1.6"
+                />
+                {pj.werte.map((v, m) => {
+                  const p = punkt(m, v);
+                  return v > 0 ? <circle key={m} cx={p.x} cy={p.y} r={2.5} fill={dfarbe(farbe)} /> : null;
+                })}
               </g>
             );
           })}
-          <text x={cx} y={cy - r - 24} textAnchor="middle" fontSize="11" fill="var(--c-neben)">100 %</text>
+          <text x={cx} y={cy - r - 24} textAnchor="middle" fontSize="11" fill="var(--c-neben)">
+            100 %
+          </text>
         </svg>
         {hover && hover.eintraege.length > 0 && (
           <div className="ww-tooltip" style={{ left: `${(hover.x / size) * 100}%`, top: `${(hover.y / size) * 100}%` }}>
-            <div className="ww-tooltip-t">{["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"][hover.monat]}</div>
+            <div className="ww-tooltip-t">
+              {
+                [
+                  "Januar",
+                  "Februar",
+                  "März",
+                  "April",
+                  "Mai",
+                  "Juni",
+                  "Juli",
+                  "August",
+                  "September",
+                  "Oktober",
+                  "November",
+                  "Dezember",
+                ][hover.monat]
+              }
+            </div>
             {hover.eintraege.map((e) => (
-              <div key={e.jahr} className="ww-tooltip-row"><span className="ev-legend-dot" style={{ background: dfarbe(e.farbe) }} />{mehrere ? `${e.jahr}: ` : "Sonnenanteil: "}<b>{e.wert > 0 ? `${Math.round(e.wert)} %` : "–"}</b></div>
+              <div key={e.jahr} className="ww-tooltip-row">
+                <span className="ev-legend-dot" style={{ background: dfarbe(e.farbe) }} />
+                {mehrere ? `${e.jahr}: ` : "Sonnenanteil: "}
+                <b>{e.wert > 0 ? `${Math.round(e.wert)} %` : "–"}</b>
+              </div>
             ))}
           </div>
         )}
@@ -310,7 +856,6 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
   );
 }
 
-
 export function ElektroautoPage() {
   const [devs, setDevs] = useState<EvccDev[]>([]);
   const [fahrzeuge, setFahrzeuge] = useState<FahrzeugKurz[]>([]);
@@ -318,109 +863,277 @@ export function ElektroautoPage() {
   const [fehler, setFehler] = useState<string | null>(null);
 
   const load = () => {
-    fetch("api/evcc/devices").then((r) => r.json()).then((j) => {
-      if (j.ok) setDevs(j.devices ?? []);
-      setLaden(false);
-    }).catch(() => setLaden(false));
+    fetch("api/evcc/devices")
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.ok) setDevs(j.devices ?? []);
+        setLaden(false);
+      })
+      .catch(() => setLaden(false));
   };
-  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, []);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, []);
+
   // Ist das Auto nicht angeschlossen, kennt evcc keinen Ladestand. Dann hilft
   // der Wert aus der Fahrzeug-Schnittstelle, sofern eine eingerichtet ist.
   useEffect(() => {
-    const l = () => fetch("api/vehicle/devices").then((r) => r.json()).then((j) => { if (j.ok) setFahrzeuge(j.devices ?? []); }).catch(() => {});
-    l(); const t = setInterval(l, 60000); return () => clearInterval(t);
+    const l = () =>
+      fetch("api/vehicle/devices")
+        .then((r) => r.json())
+        .then((j) => {
+          if (j.ok) setFahrzeuge(j.devices ?? []);
+        })
+        .catch(() => {});
+
+    l();
+    const t = setInterval(l, 60000);
+    return () => clearInterval(t);
   }, []);
 
   const sende = (pfad: string, body: Record<string, unknown>, sofort?: Partial<EvccDev>) => {
     setFehler(null);
-    if (sofort) setDevs((ds) => ds.map((d) => d.sourceId === body.sourceId ? { ...d, ...sofort } : d));
-    fetch(`api/evcc/${pfad}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    if (sofort) setDevs((ds) => ds.map((d) => (d.sourceId === body.sourceId ? { ...d, ...sofort } : d)));
+    fetch(`api/evcc/${pfad}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    })
       .then((r) => r.json().catch(() => ({ ok: r.ok })))
-      .then((j) => { if (j?.ok === false) setFehler(j.error ?? "evcc hat die Änderung nicht angenommen."); })
+      .then((j) => {
+        if (j?.ok === false) setFehler(j.error ?? "evcc hat die Änderung nicht angenommen.");
+      })
       .catch(() => setFehler("Die Änderung konnte nicht übertragen werden."))
       .finally(() => setTimeout(load, 1500));
   };
+
   // Leistung (kW) aus Ampere und Phasen: A × 230 V × Phasenzahl.
   const kwVon = (ampere: number, phasen: number) => (ampere * 230 * (phasen === 1 ? 1 : 3)) / 1000;
 
   const fmtDauer = (s?: number) => {
     if (s == null || s <= 0) return null;
-    const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+    const h = Math.floor(s / 3600);
+    const m = Math.round((s % 3600) / 60);
     return h > 0 ? `${h} h ${m} min` : `${m} min`;
   };
 
   return (
-    <Seite titel="Elektroauto" info={<>
-      <p>Ladestand und Steuerung der Wallbox. Steuern lässt sie sich über evcc, aus Home Assistant kommen nur die Werte. Bei ihr leitet FLUX die Ladevorgänge aus dem gemessenen Verbrauch ab.</p><p> Smart lädt mit Überschuss oder günstigem Strom, Schnell mit voller Leistung.</p>
-      <p>Ladelimit und Ströme werden kurz nach dem letzten Antippen übertragen. Der Mindeststrom kann technisch nicht unter 6 A liegen.</p>
-    </>}>
-      {laden && <Karte><div className="ui-leer">Daten werden geladen …</div></Karte>}
-      {!laden && devs.length === 0 && !fahrzeuge.length && <Karte><div className="ui-leer">Es ist keine Wallbox eingerichtet.</div></Karte>}
-      {fehler && <div className="ui-info ui-fehler" role="alert">{fehler}</div>}
+    <Seite
+      titel="Elektroauto"
+      info={
+        <>
+          <p>
+            Ladestand und Steuerung der Wallbox. Steuern lässt sie sich über evcc, aus Home Assistant kommen nur die
+            Werte. Bei ihr leitet FLUX die Ladevorgänge aus dem gemessenen Verbrauch ab.
+          </p>
+          <p> Smart lädt mit Überschuss oder günstigem Strom, Schnell mit voller Leistung.</p>
+          <p>
+            Ladelimit und Ströme werden kurz nach dem letzten Antippen übertragen. Der Mindeststrom kann technisch nicht
+            unter 6 A liegen.
+          </p>
+        </>
+      }
+    >
+      {laden && (
+        <Karte>
+          <div className="ui-leer">Daten werden geladen …</div>
+        </Karte>
+      )}
+      {!laden && devs.length === 0 && !fahrzeuge.length && (
+        <Karte>
+          <div className="ui-leer">Es ist keine Wallbox eingerichtet.</div>
+        </Karte>
+      )}
+      {fehler && (
+        <div className="ui-info ui-fehler" role="alert">
+          {fehler}
+        </div>
+      )}
 
       {devs.map((d) => {
         const { soc, reichweite, vomAuto } = ladestand(d, devs.length, fahrzeuge);
         // Phasenzahl für die kW-Angabe: eingestellt (1/3), sonst aktiv, sonst 3.
         // Kann die Wallbox nicht selbst umschalten, kennt evcc nur die gemeldete Stellung des Schalters.
         const gemeldet = d.phasesConfigured || d.phasesEnabled;
-        const ph = gemeldet === 1 && (!d.phasen1p3p || d.phasesConfigured) ? 1 : gemeldet === 3 && (!d.phasen1p3p || d.phasesConfigured) ? 3 : (d.phasesActive || 3);
-        const minA = Math.max(6, d.minCurrent ?? 6), maxA = d.maxCurrent ?? 16;
+        const ph =
+          gemeldet === 1 && (!d.phasen1p3p || d.phasesConfigured)
+            ? 1
+            : gemeldet === 3 && (!d.phasen1p3p || d.phasesConfigured)
+              ? 3
+              : d.phasesActive || 3;
+
+        const minA = Math.max(6, d.minCurrent ?? 6);
+        const maxA = d.maxCurrent ?? 16;
         const rest = d.charging ? fmtDauer(d.chargeRemainingDuration) : null;
         const modus = d.mode === "pv" || d.mode === "minpv" ? "smart" : d.mode;
         return (
           <div key={d.sourceId} className="ui-spalten">
-            <Karte titel={d.vehicleTitle || d.title || d.label} zusatz={d.vehicleTitle && d.title ? d.title : undefined}
-              rechts={d.ok && <span className={`ui-marke${d.connected ? " an" : ""}`}>{d.connected ? (d.charging ? "lädt" : "verbunden") : d.statusBekannt === false ? "lädt nicht" : "nicht verbunden"}</span>}>
-              {!d.ok ? <p className="ui-fehler">{d.error ?? (d.nurLesen ? "Home Assistant liefert keine Werte." : "evcc ist nicht erreichbar.")}</p> : (
+            <Karte
+              titel={d.vehicleTitle || d.title || d.label}
+              zusatz={d.vehicleTitle && d.title ? d.title : undefined}
+              rechts={
+                d.ok && (
+                  <span className={`ui-marke${d.connected ? " an" : ""}`}>
+                    {d.connected
+                      ? d.charging
+                        ? "lädt"
+                        : "verbunden"
+                      : d.statusBekannt === false
+                        ? "lädt nicht"
+                        : "nicht verbunden"}
+                  </span>
+                )
+              }
+            >
+              {!d.ok ? (
+                <p className="ui-fehler">
+                  {d.error ?? (d.nurLesen ? "Home Assistant liefert keine Werte." : "evcc ist nicht erreichbar.")}
+                </p>
+              ) : (
                 <>
                   {soc != null && (
                     <>
-                      <div className="ui-akku-zeile"><span className="ui-akku-wert">{nf(soc, 0)} <span className="ui-kennzahl-einheit">%</span></span>{reichweite != null && <b>{nf(reichweite, 0)} km Reichweite</b>}</div>
-                      <div className="ui-akku"><div style={{ width: `${Math.min(100, soc)}%` }} />{d.limitSoc != null && d.limitSoc > 0 && d.limitSoc < 100 && <i style={{ left: `${d.limitSoc}%` }} title={`Ladelimit ${d.limitSoc} %`} />}</div>
-                      {vomAuto && <p className="ui-neben">Vom Fahrzeug gemeldet{d.nurLesen || d.connected ? "" : ", weil es nicht angeschlossen ist"}.</p>}
+                      <div className="ui-akku-zeile">
+                        <span className="ui-akku-wert">
+                          {nf(soc, 0)} <span className="ui-kennzahl-einheit">%</span>
+                        </span>
+                        {reichweite != null && <b>{nf(reichweite, 0)} km Reichweite</b>}
+                      </div>
+                      <div className="ui-akku">
+                        <div style={{ width: `${Math.min(100, soc)}%` }} />
+                        {d.limitSoc != null && d.limitSoc > 0 && d.limitSoc < 100 && (
+                          <i style={{ left: `${d.limitSoc}%` }} title={`Ladelimit ${d.limitSoc} %`} />
+                        )}
+                      </div>
+                      {vomAuto && (
+                        <p className="ui-neben">
+                          Vom Fahrzeug gemeldet{d.nurLesen || d.connected ? "" : ", weil es nicht angeschlossen ist"}.
+                        </p>
+                      )}
                     </>
                   )}
-                  <Werteliste zeilen={[
-                    ["Ladeleistung", `${nf((d.chargePower ?? 0) / 1000, 1)} kW`],
-                    d.chargedEnergy != null && d.chargedEnergy > 0 && ["Aktuelle Ladung", `${nf(d.chargedEnergy / 1000, 1)} kWh${fmtDauer(d.chargeDuration) ? ` in ${fmtDauer(d.chargeDuration)}` : ""}`],
-                    rest != null && ["Voraussichtlich fertig", `in ${rest}, etwa ${new Date(Date.now() + (d.chargeRemainingDuration ?? 0) * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`],
-                  ]} />
+                  <Werteliste
+                    zeilen={[
+                      ["Ladeleistung", `${nf((d.chargePower ?? 0) / 1000, 1)} kW`],
+                      d.chargedEnergy != null &&
+                        d.chargedEnergy > 0 && [
+                          "Aktuelle Ladung",
+                          `${nf(d.chargedEnergy / 1000, 1)} kWh${fmtDauer(d.chargeDuration) ? ` in ${fmtDauer(d.chargeDuration)}` : ""}`,
+                        ],
+                      rest != null && [
+                        "Voraussichtlich fertig",
+                        `in ${rest}, etwa ${new Date(Date.now() + (d.chargeRemainingDuration ?? 0) * 1000).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`,
+                      ],
+                    ]}
+                  />
                 </>
               )}
             </Karte>
             {d.ok && !d.nurLesen && (
-              <Karte titel="Laden"><Sperre ab="bedienen">
-                <div className="ui-zwischen" style={{ marginTop: 0 }}>Modus</div>
-                <Umschalter breit label="Lademodus" optionen={MODI} wert={modus} onChange={(mode) => sende("mode", { sourceId: d.sourceId, mode }, { mode })} />
-                {/* Nur mit neuer evcc-Schnittstelle: im Smart-Modus ohne Überschuss nicht pausieren. */}
-                {d.neueModusApi && (
-                  <>
-                    <div className="ui-zwischen">Dauerhaft laden</div>
-                    <Umschalter breit label="Dauerhaft laden" optionen={[{ v: "off", l: "Aus" }, { v: "on", l: "An" }, { v: "once", l: "Einmalig" }]} wert={d.alwaysCharge ?? "off"}
-                      onChange={(wert) => sende("alwayscharge", { sourceId: d.sourceId, wert }, { alwaysCharge: wert })} />
-                  </>
-                )}
-                {!d.phasen1p3p && (
-                  <>
-                    <div className="ui-zwischen">Phasen, Stellung des Schalters</div>
-                    <Umschalter breit label="Phasen, Stellung des Schalters" optionen={[{ v: 1, l: "1-phasig" }, { v: 3, l: "3-phasig" }]} wert={ph}
-                      onChange={(phasen) => sende("phases", { sourceId: d.sourceId, phasen }, { phasesConfigured: phasen })} />
-                    <p className="ui-neben" style={{ marginTop: 6 }}>Deine Wallbox schaltet die Phasen nicht selbst um. Stelle hier ein, was tatsächlich anliegt, damit evcc Strom und Leistung richtig berechnet.</p>
-                  </>
-                )}
-                {d.phasen1p3p && (
-                  <>
-                    <div className="ui-zwischen">Phasen</div>
-                    <Umschalter breit label="Phasen" optionen={[{ v: 0, l: "Automatisch" }, { v: 1, l: "1-phasig" }, { v: 3, l: "3-phasig" }]} wert={d.phasesConfigured ?? 0}
-                      onChange={(phasen) => sende("phases", { sourceId: d.sourceId, phasen }, { phasesConfigured: phasen })} />
-                  </>
-                )}
-                <div style={{ marginTop: 12 }}>
-                  <Schrittwahl label="Ladelimit" wert={d.limitSoc ?? 80} einheit="%" min={0} max={100} schritt={5} onSenden={(soc) => sende("limitsoc", { sourceId: d.sourceId, soc })} />
-                  <Schrittwahl label="Mindeststrom" wert={minA} einheit="A" min={6} max={maxA} neben={(a) => `etwa ${nf(kwVon(a, ph), 1)} kW`} onSenden={(ampere) => sende("mincurrent", { sourceId: d.sourceId, ampere })} />
-                  <Schrittwahl label="Höchststrom" wert={maxA} einheit="A" min={minA} max={32} neben={(a) => `etwa ${nf(kwVon(a, ph), 1)} kW`} onSenden={(ampere) => sende("maxcurrent", { sourceId: d.sourceId, ampere })} />
-                </div>
-              </Sperre></Karte>
+              <Karte titel="Laden">
+                <Sperre ab="bedienen">
+                  <div className="ui-zwischen" style={{ marginTop: 0 }}>
+                    Modus
+                  </div>
+                  <Umschalter
+                    breit
+                    label="Lademodus"
+                    optionen={MODI}
+                    wert={modus}
+                    onChange={(mode) => sende("mode", { sourceId: d.sourceId, mode }, { mode })}
+                  />
+                  {/* Nur mit neuer evcc-Schnittstelle: im Smart-Modus ohne Überschuss nicht pausieren. */}
+                  {d.neueModusApi && (
+                    <>
+                      <div className="ui-zwischen">Dauerhaft laden</div>
+                      <Umschalter
+                        breit
+                        label="Dauerhaft laden"
+                        optionen={[
+                          { v: "off", l: "Aus" },
+                          { v: "on", l: "An" },
+                          { v: "once", l: "Einmalig" },
+                        ]}
+                        wert={d.alwaysCharge ?? "off"}
+                        onChange={(wert) =>
+                          sende("alwayscharge", { sourceId: d.sourceId, wert }, { alwaysCharge: wert })
+                        }
+                      />
+                    </>
+                  )}
+                  {!d.phasen1p3p && (
+                    <>
+                      <div className="ui-zwischen">Phasen, Stellung des Schalters</div>
+                      <Umschalter
+                        breit
+                        label="Phasen, Stellung des Schalters"
+                        optionen={[
+                          { v: 1, l: "1-phasig" },
+                          { v: 3, l: "3-phasig" },
+                        ]}
+                        wert={ph}
+                        onChange={(phasen) =>
+                          sende("phases", { sourceId: d.sourceId, phasen }, { phasesConfigured: phasen })
+                        }
+                      />
+                      <p className="ui-neben" style={{ marginTop: 6 }}>
+                        Deine Wallbox schaltet die Phasen nicht selbst um. Stelle hier ein, was tatsächlich anliegt,
+                        damit evcc Strom und Leistung richtig berechnet.
+                      </p>
+                    </>
+                  )}
+                  {d.phasen1p3p && (
+                    <>
+                      <div className="ui-zwischen">Phasen</div>
+                      <Umschalter
+                        breit
+                        label="Phasen"
+                        optionen={[
+                          { v: 0, l: "Automatisch" },
+                          { v: 1, l: "1-phasig" },
+                          { v: 3, l: "3-phasig" },
+                        ]}
+                        wert={d.phasesConfigured ?? 0}
+                        onChange={(phasen) =>
+                          sende("phases", { sourceId: d.sourceId, phasen }, { phasesConfigured: phasen })
+                        }
+                      />
+                    </>
+                  )}
+                  <div style={{ marginTop: 12 }}>
+                    <Schrittwahl
+                      label="Ladelimit"
+                      wert={d.limitSoc ?? 80}
+                      einheit="%"
+                      min={0}
+                      max={100}
+                      schritt={5}
+                      onSenden={(soc) => sende("limitsoc", { sourceId: d.sourceId, soc })}
+                    />
+                    <Schrittwahl
+                      label="Mindeststrom"
+                      wert={minA}
+                      einheit="A"
+                      min={6}
+                      max={maxA}
+                      neben={(a) => `etwa ${nf(kwVon(a, ph), 1)} kW`}
+                      onSenden={(ampere) => sende("mincurrent", { sourceId: d.sourceId, ampere })}
+                    />
+                    <Schrittwahl
+                      label="Höchststrom"
+                      wert={maxA}
+                      einheit="A"
+                      min={minA}
+                      max={32}
+                      neben={(a) => `etwa ${nf(kwVon(a, ph), 1)} kW`}
+                      onSenden={(ampere) => sende("maxcurrent", { sourceId: d.sourceId, ampere })}
+                    />
+                  </div>
+                </Sperre>
+              </Karte>
             )}
           </div>
         );

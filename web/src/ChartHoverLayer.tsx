@@ -20,6 +20,7 @@ export function slotTimeRange(i: number): string {
     const m = min % 60;
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   };
+
   return `${fmt(startMin)}–${fmt(endMin)}`;
 }
 
@@ -86,12 +87,7 @@ export function ChartHoverLayer({
           ) : (
             rows.map((r, idx) => (
               <div className="chart-tooltip-row" key={idx}>
-                {r.color && (
-                  <span
-                    className="chart-tooltip-dot"
-                    style={{ background: r.color }}
-                  />
-                )}
+                {r.color && <span className="chart-tooltip-dot" style={{ background: r.color }} />}
                 <span className="chart-tooltip-label">{r.label}</span>
                 <span className="chart-tooltip-value">{r.value}</span>
               </div>

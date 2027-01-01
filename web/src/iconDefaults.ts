@@ -31,11 +31,7 @@ export const ICON_BY_ROLE: Record<string, string> = {
 const FALLBACK = "\u{1F50C}"; // 🔌
 
 // Effektives Icon: explizites Icon > Gerätetyp-Default > Rollen-Default > Fallback.
-export function effectiveIcon(opts: {
-  icon?: string;
-  deviceType?: string;
-  role?: string;
-}): string {
+export function effectiveIcon(opts: { icon?: string; deviceType?: string; role?: string }): string {
   if (opts.icon) return opts.icon;
   if (opts.deviceType && opts.deviceType !== "generic") {
     const d = ICON_BY_DEVICE[opts.deviceType];

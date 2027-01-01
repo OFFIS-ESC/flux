@@ -35,6 +35,7 @@ export function useLiveState(): {
           /* ignorieren */
         }
       };
+
       es.onerror = () => {
         setConnected(false);
         setAttempts((n) => n + 1);

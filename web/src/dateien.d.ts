@@ -3,4 +3,7 @@
 
 // Typ für Dateien, deren Adresse per „?url“ eingebunden wird.
 
-declare module "*?url" { const adresse: string; export default adresse; }
+declare module "*?url" {
+  const adresse: string;
+  export default adresse;
+}

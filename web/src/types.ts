@@ -165,10 +165,15 @@ export interface SinkStatus {
   sinkRole?: "meter" | "extHems";
   daten?: SinkDaten; // nur bei Senken, die Daten per MQTT senden
 }
+
 // wert = null: Der Wert ist gerade nicht bekannt und wird nicht gesendet.
 export interface SinkDaten {
   verbunden: boolean;
-  topics: Array<{ topic: string; gesendet: string | null; werte: Array<{ id: string; name: string; einheit: string; wert: number | null }> }>;
+  topics: Array<{
+    topic: string;
+    gesendet: string | null;
+    werte: Array<{ id: string; name: string; einheit: string; wert: number | null }>;
+  }>;
 }
 
 // Energiemengen einer abgeschlossenen Viertelstunde (jeweils in kWh).
@@ -284,7 +289,8 @@ export interface SourceStatus {
   wwArt?: string; // Warmwassererzeuger, falls ausdrücklich gewählt
   mitWarmwasser?: boolean; // Brennstoffzähler, der Warmwasserbetrieb meldet
   mitWpBild?: boolean; // Wärmepumpe mit Werten aus dem Inneren, etwa Vorlauf oder Verdichter
-  mitKesselbild?: boolean; // Kessel, Fernwärme oder BHKW mit Vorlauf, Rücklauf oder Modulation, dafür gibt es ein Detailbild
+  // Kessel, Fernwärme oder BHKW mit Vorlauf, Rücklauf oder Modulation, dafür gibt es ein Detailbild
+  mitKesselbild?: boolean;
   inAnlage?: boolean; // gehört zu einem Gerät in Betrieb in der bestätigten Anlage
   icon?: string; // optionales benutzerdefiniertes Icon (Emoji)
   lastSuccess: number | null; // Unix-ms des letzten erfolgreichen Lesens
@@ -301,8 +307,34 @@ export interface SourceStatus {
 
 // Kompletter State, der per SSE an den Browser geht
 // Etwas klappt nicht (server/src/stoerungen.ts)
-export interface Stoerung { id: string; stufe: "fehler" | "warnung"; titel: string; folge: string; tun?: string; detail?: string; seite?: string; ereignis?: boolean; seit: number; zuletzt: number; anzahl: number; stumm: boolean }
-export interface BrennstoffLive { id: string; label: string; art: string; einheit: string; kw: number | null; heuteMenge: number | null; heuteKwh: number | null; heuteKosten: number | null; vorrat: number | null; reichweiteTage: number | null }
+export interface Stoerung {
+  id: string;
+  stufe: "fehler" | "warnung";
+  titel: string;
+  folge: string;
+  tun?: string;
+  detail?: string;
+  seite?: string;
+  ereignis?: boolean;
+  seit: number;
+  zuletzt: number;
+  anzahl: number;
+  stumm: boolean;
+}
+
+export interface BrennstoffLive {
+  id: string;
+  label: string;
+  art: string;
+  einheit: string;
+  kw: number | null;
+  heuteMenge: number | null;
+  heuteKwh: number | null;
+  heuteKosten: number | null;
+  vorrat: number | null;
+  reichweiteTage: number | null;
+}
+
 export interface FullState {
   anlage?: boolean; // bestätigtes Anlagenmodell vorhanden
   anlageArten?: string[]; // Arten der Geräte darin

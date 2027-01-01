@@ -8,15 +8,10 @@ import type { LoadWindow, Settings } from "./types";
 // Welcher §14a-Lasttarif gilt zur gegebenen Minute (0..1439) im Quartal (1..4)?
 // Standard gilt immer, außer ein Hoch-/Niedriglastfenster trifft zu.
 // Spiegelt die Backend-Logik (poller.ts: activeLastTarif).
-export function tarifAt(
-  minute: number,
-  quarter: number,
-  windows: LoadWindow[]
-): "standard" | "hoch" | "niedrig" {
+export function tarifAt(minute: number, quarter: number, windows: LoadWindow[]): "standard" | "hoch" | "niedrig" {
   const inWindow = (w: LoadWindow) =>
-    w.startMin <= w.endMin
-      ? minute >= w.startMin && minute < w.endMin
-      : minute >= w.startMin || minute < w.endMin; // über Mitternacht
+    // über Mitternacht
+    w.startMin <= w.endMin ? minute >= w.startMin && minute < w.endMin : minute >= w.startMin || minute < w.endMin;
   for (const w of windows) {
     if (!w.quarters.includes(quarter)) continue;
     if (inWindow(w)) return w.kind;
@@ -31,9 +26,5 @@ export function netzentgeltAt(s: Settings, date: Date): number {
   const minute = date.getHours() * 60 + date.getMinutes();
   const quarter = Math.floor(date.getMonth() / 3) + 1;
   const t = tarifAt(minute, quarter, s.lastWindows);
-  return t === "hoch"
-    ? s.netzentgeltHoch
-    : t === "niedrig"
-    ? s.netzentgeltNiedrig
-    : s.netzentgeltStandard;
+  return t === "hoch" ? s.netzentgeltHoch : t === "niedrig" ? s.netzentgeltNiedrig : s.netzentgeltStandard;
 }

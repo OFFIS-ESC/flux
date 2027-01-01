@@ -7,17 +7,54 @@
 import { useEffect } from "react";
 
 let offen = 0;
+
 // Bei offenen Änderungen nachfragen. false heißt: auf der Seite bleiben.
-export const darfVerlassen = () => offen === 0 || window.confirm("Es gibt nicht gespeicherte Änderungen. Seite trotzdem verlassen?");
+export const darfVerlassen = () =>
+  offen === 0 || window.confirm("Es gibt nicht gespeicherte Änderungen. Seite trotzdem verlassen?");
+
 // Leiste mit „Speichern“ und „Verwerfen“, solange ein Entwurf offen ist.
-export function SpeicherLeiste({ offen: zeigen, busy, onSpeichern, onVerwerfen }: { offen: boolean; busy: boolean; onSpeichern: () => void; onVerwerfen: () => void }) {
+export function SpeicherLeiste({
+  offen: zeigen,
+  busy,
+  onSpeichern,
+  onVerwerfen,
+}: {
+  offen: boolean;
+  busy: boolean;
+  onSpeichern: () => void;
+  onVerwerfen: () => void;
+}) {
   useEffect(() => {
     if (!zeigen) return;
     offen++;
-    const f = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    const f = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
     window.addEventListener("beforeunload", f);
-    return () => { offen--; window.removeEventListener("beforeunload", f); };
+    return () => {
+      offen--;
+      window.removeEventListener("beforeunload", f);
+    };
   }, [zeigen]);
+
   if (!zeigen) return null;
-  return <div className="ui-speicherleiste"><span>Nicht gespeicherte Änderungen</span><button type="button" className="ui-btn haupt" disabled={busy} onClick={onSpeichern}>Speichern</button><button type="button" className="ui-btn" disabled={busy} onClick={() => { if (window.confirm("Alle nicht gespeicherten Änderungen verwerfen?")) onVerwerfen(); }}>Verwerfen</button></div>;
+  return (
+    <div className="ui-speicherleiste">
+      <span>Nicht gespeicherte Änderungen</span>
+      <button type="button" className="ui-btn haupt" disabled={busy} onClick={onSpeichern}>
+        Speichern
+      </button>
+      <button
+        type="button"
+        className="ui-btn"
+        disabled={busy}
+        onClick={() => {
+          if (window.confirm("Alle nicht gespeicherten Änderungen verwerfen?")) onVerwerfen();
+        }}
+      >
+        Verwerfen
+      </button>
+    </div>
+  );
 }

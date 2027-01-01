@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon, auf Wunsch auch neben ihr: links alle Wärmeerzeuger, rechts Heizung und Warmwasser.
-// Eine Zeichnung für alle Breiten, deshalb schmal und mit großer Schrift. Kennt FLUX die Temperaturen einer Gasheizung,
-// oder eines anderen Kessels, zeigt GasheizungKarten.tsx ihn mit dem ganzen Haus.
+// Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon, auf Wunsch auch neben ihr: links alle Wärmeerzeuger, rechts
+// Heizung und Warmwasser. Eine Zeichnung für alle Breiten, deshalb schmal und mit großer Schrift. Kennt FLUX die
+// Temperaturen einer Gasheizung, oder eines anderen Kessels, zeigt GasheizungKarten.tsx ihn mit dem ganzen Haus.
 
 import { useEffect, useState, type ReactNode } from "react";
 import { grad, kurz, nf } from "./chartUtils";
@@ -18,48 +18,402 @@ import { Hinweisbox, Karte, Seite, Werteliste } from "./ui/Bausteine";
 import { dfarbe, useDesign } from "./ui/design";
 import { ROHR_FARBEN, WAERME_FARBEN } from "./ui/farben";
 
-interface Erz { machtWw?: boolean | null; id: string; label: string; art: string; wert: string; neben: string; an: boolean; heizung: boolean; warmwasser: boolean }
-interface Live { haus?: WpBau | null; kessel: Array<{ extra?: boolean; bau?: WpBau; machtWw?: boolean | null; id: string; label: string; art: string; brennwert?: boolean; nullIstMin?: boolean; nennKw?: number | null; minKw?: number | null; kw: number | null; heuteKosten: number | null; heizung: boolean; warmwasser: boolean; brennerwert?: Messwert | null; werte?: Messwert[] }>; geraete: Array<{ id: string; label: string; art: string; w: number; an: boolean; heizung: boolean; warmwasser: boolean; waermeW?: number | null; machtWw?: boolean | null; werte?: Messwert[] }>; aussen: number | null; raum: number | null; gebaeude?: Partial<Werte>; speicher: { oben: number | null; unten: number | null; kwh: number | null; liter?: number | null; vollKwh?: number } | null; weitereSpeicher?: Array<{ id: string; label: string; oben: number | null; unten: number | null; kwh: number | null }>; raeume?: Raum[] }
+interface Erz {
+  machtWw?: boolean | null;
+  id: string;
+  label: string;
+  art: string;
+  wert: string;
+  neben: string;
+  an: boolean;
+  heizung: boolean;
+  warmwasser: boolean;
+}
+
+interface Live {
+  haus?: WpBau | null;
+  kessel: Array<{
+    extra?: boolean;
+    bau?: WpBau;
+    machtWw?: boolean | null;
+    id: string;
+    label: string;
+    art: string;
+    brennwert?: boolean;
+    nullIstMin?: boolean;
+    nennKw?: number | null;
+    minKw?: number | null;
+    kw: number | null;
+    heuteKosten: number | null;
+    heizung: boolean;
+    warmwasser: boolean;
+    brennerwert?: Messwert | null;
+    werte?: Messwert[];
+  }>;
+  geraete: Array<{
+    id: string;
+    label: string;
+    art: string;
+    w: number;
+    an: boolean;
+    heizung: boolean;
+    warmwasser: boolean;
+    waermeW?: number | null;
+    machtWw?: boolean | null;
+    werte?: Messwert[];
+  }>;
+  aussen: number | null;
+  raum: number | null;
+  gebaeude?: Partial<Werte>;
+  speicher: {
+    oben: number | null;
+    unten: number | null;
+    kwh: number | null;
+    liter?: number | null;
+    vollKwh?: number;
+  } | null;
+  weitereSpeicher?: Array<{ id: string; label: string; oben: number | null; unten: number | null; kwh: number | null }>;
+  raeume?: Raum[];
+}
+
 // Was das Haus zeigt und nicht vom Kessel kommt: Gebäudewerte, Speicher, Heizstab und Pumpe der Solarthermie.
-const hausDaten = (d: Live) => { const von = (a: string) => d.geraete.filter((g) => g.art === a), stab = von("heizstab"), sol = von("solar"), w = (l: typeof stab) => (l.length ? l.reduce((n, g) => n + g.w, 0) : null); const { raum: _r, ...geb } = d.gebaeude ?? {}; return { ...geb, wwUntenC: d.speicher?.unten ?? null, wwSpeicherKwh: d.speicher?.kwh ?? null, heizstabW: w(stab), heizstabAn: stab.some((g) => g.an), solarThermPumpeW: w(sol), solarThermPumpeAn: sol.some((g) => g.an) }; };
+const hausDaten = (d: Live) => {
+  const von = (a: string) => d.geraete.filter((g) => g.art === a);
+  const stab = von("heizstab");
+  const sol = von("solar");
+  const w = (l: typeof stab) => (l.length ? l.reduce((n, g) => n + g.w, 0) : null);
+  const { raum: _r, ...geb } = d.gebaeude ?? {};
+  return {
+    ...geb,
+    wwUntenC: d.speicher?.unten ?? null,
+    wwSpeicherKwh: d.speicher?.kwh ?? null,
+    heizstabW: w(stab),
+    heizstabAn: stab.some((g) => g.an),
+    solarThermPumpeW: w(sol),
+    solarThermPumpeAn: sol.some((g) => g.an),
+  };
+};
+
 const watt = (w: number) => (w >= 1000 ? `${nf(w / 1000, 1)} kW` : `${nf(w, 0)} W`);
 
 export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
-  const [d, setD] = useState<Live | null>(null), [fehler, setFehler] = useState(false);
-  useEffect(() => { let ab = false; const lade = () => fetch("api/waerme/live").then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then((j) => { if (!ab) { setD(j); setFehler(false); } }).catch(() => { if (!ab) setFehler(true); }); void lade(); const t = setInterval(lade, 5000); return () => { ab = true; clearInterval(t); }; }, []);
-  const l: Erz[] = d ? [...d.kessel.map((k) => ({ ...k, an: (k.kw ?? 0) > 0, wert: k.kw == null ? "–" : k.kw > 0 ? `${nf(k.kw, 1)} kW` : "aus", neben: k.heuteKosten != null ? `heute ${nf(k.heuteKosten, 2)} €` : k.kw == null ? "ohne laufende Messung" : "" })), ...d.geraete.map((g) => ({ ...g, wert: g.an ? (g.waermeW ? watt(g.waermeW) : g.art === "heizstab" ? watt(g.w) : "läuft") : "aus", neben: g.an && g.art !== "heizstab" ? `${g.art === "solar" ? "Pumpe" : "Strom"} ${watt(g.w)}` : "" }))] : [];
-  const gas = bildKessel(d?.kessel ?? []), haus = gas ? null : d?.haus ?? null, geb: Werte = { ...leereWerte(), ...d?.gebaeude };
+  const [d, setD] = useState<Live | null>(null);
+  const [fehler, setFehler] = useState(false);
+  useEffect(() => {
+    let ab = false;
+    const lade = () =>
+      fetch("api/waerme/live")
+        .then((r) => {
+          if (!r.ok) throw new Error();
+          return r.json();
+        })
+        .then((j) => {
+          if (!ab) {
+            setD(j);
+            setFehler(false);
+          }
+        })
+        .catch(() => {
+          if (!ab) setFehler(true);
+        });
+
+    void lade();
+    const t = setInterval(lade, 5000);
+    return () => {
+      ab = true;
+      clearInterval(t);
+    };
+  }, []);
+
+  const l: Erz[] = d
+    ? [
+        ...d.kessel.map((k) => ({
+          ...k,
+          an: (k.kw ?? 0) > 0,
+          wert: k.kw == null ? "–" : k.kw > 0 ? `${nf(k.kw, 1)} kW` : "aus",
+          neben:
+            k.heuteKosten != null ? `heute ${nf(k.heuteKosten, 2)} €` : k.kw == null ? "ohne laufende Messung" : "",
+        })),
+        ...d.geraete.map((g) => ({
+          ...g,
+          wert: g.an ? (g.waermeW ? watt(g.waermeW) : g.art === "heizstab" ? watt(g.w) : "läuft") : "aus",
+          neben: g.an && g.art !== "heizstab" ? `${g.art === "solar" ? "Pumpe" : "Strom"} ${watt(g.w)}` : "",
+        })),
+      ]
+    : [];
+
+  const gas = bildKessel(d?.kessel ?? []);
+  const haus = gas ? null : (d?.haus ?? null);
+  const geb: Werte = { ...leereWerte(), ...d?.gebaeude };
   return (
-    <Seite titel="Heizung live" aktionen={aktionen} info={<><p>Links stehen alle Wärmeerzeuger, rechts Heizung und Warmwasser. Farbige Leitungen zeigen, was gerade läuft. Was ein Kessel versorgt, stellst du bei seiner Quelle ein.</p><p>Bei Gas, Öl und Fernwärme steht die Leistung des Brennstoffs, bei der Wärmepumpe die abgegebene Wärme, falls sie gemeldet wird, bei der Solarthermie der Strom der Pumpe.</p><AnsichtLink /></>}>
+    <Seite
+      titel="Heizung live"
+      aktionen={aktionen}
+      info={
+        <>
+          <p>
+            Links stehen alle Wärmeerzeuger, rechts Heizung und Warmwasser. Farbige Leitungen zeigen, was gerade läuft.
+            Was ein Kessel versorgt, stellst du bei seiner Quelle ein.
+          </p>
+          <p>
+            Bei Gas, Öl und Fernwärme steht die Leistung des Brennstoffs, bei der Wärmepumpe die abgegebene Wärme, falls
+            sie gemeldet wird, bei der Solarthermie der Strom der Pumpe.
+          </p>
+          <AnsichtLink />
+        </>
+      }
+    >
       {fehler && <Hinweisbox art="fehler">Die Werte konnten nicht geladen werden.</Hinweisbox>}
-      {!d ? !fehler && <Karte><div className="ui-leer">Wird geladen …</div></Karte> : !l.length && !haus ? <Karte><div className="ui-leer">Es ist kein Wärmeerzeuger eingerichtet. Lege unter <a href="#/quellen">Quellen</a> eine Wärmepumpe oder einen Brennstoffzähler an.</div><AnsichtLink /></Karte> : <>
-        {gas && <Gasheizung d={{ ...gas, werte: alleWerte(gas), aussen: d.aussen, raum: d.raum, speicher: d.speicher?.oben ?? null, haus: hausDaten(d), ww: { speicher: !!d.speicher, liter: d.speicher?.liter ?? null, vollKwh: d.speicher?.vollKwh ?? 12, wpMacht: true, erzeuger: [], kessel: [...d.kessel.filter((k) => k.id !== gas.id), ...d.geraete.filter((g) => g.art === "wp" && g.heizung).map((g) => ({ label: g.label, art: "wp", wp: true, kw: g.waermeW != null ? g.waermeW / 1000 : g.an ? null : 0, heizung: g.heizung, warmwasser: g.warmwasser }))] }, raeume: d.raeume ?? [] }} />}
-        {haus && <HausKarte bau={haus} raeume={d.raeume ?? []} ww={{ speicher: !!d.speicher, liter: d.speicher?.liter ?? null, vollKwh: d.speicher?.vollKwh ?? 12, wpMacht: false, erzeuger: [], kessel: [] }} w={{ ...leereWerte(), ...hausDaten(d), aussen: d.aussen, raum: d.raum, wwObenC: d.speicher?.oben ?? null }} info={<p>Hier gibt es keine Heizung mit Heizwasser. Gezeichnet wird, was unter <a href="#/anlage">Gebäude & Anlagen</a> steht.</p>} />}
-        {l.length > 0 && (!(gas || haus) || l.length > 1) && <Karte titel={gas || haus ? "Alle Wärmeerzeuger" : "Anlage"}><Schema l={l} d={d} /></Karte>}
-        <Karte titel="Temperaturen"><Werteliste zeilen={[d.aussen != null && ["Außen", grad(d.aussen)], d.raum != null && ["Räume im Mittel", grad(d.raum)], d.speicher?.oben != null && [d.speicher.unten != null ? "Speicher oben" : "Speicher", grad(d.speicher.oben)], d.speicher?.unten != null && ["Speicher unten", grad(d.speicher.unten)], d.speicher?.kwh != null && ["Im Speicher", `${nf(d.speicher.kwh, 1)} kWh`], ...(d.weitereSpeicher ?? []).filter((s) => s.oben != null || s.unten != null).map((s): [string, string] => [s.label, [s.oben, s.unten].filter((x): x is number => x != null).map(grad).join(" / ")])]} /><p className="ui-neben hi-text">Verbrauch, Kosten und Vergleich stehen in der <a href="#/waermebilanz">Wärmebilanz</a>.</p></Karte>
-        <GebaeudeKarte w={geb} />
-        {[...d.kessel, ...d.geraete].filter((k) => k.werte?.length).map((k) => <Karte key={k.id} titel={k.label} zusatz="Werte des Geräts"><Werteliste zeilen={k.werte!.map((w) => [w.label, typeof w.value === "boolean" ? (w.value ? "an" : "aus") : typeof w.value === "number" ? `${nf(w.value, w.unit === "%" ? 0 : 1)} ${w.unit}`.trim() : `${w.value} ${w.unit}`.trim()])} /></Karte>)}
-        <GebaeudeErklaerung w={geb} /></>}
+      {!d ? (
+        !fehler && (
+          <Karte>
+            <div className="ui-leer">Wird geladen …</div>
+          </Karte>
+        )
+      ) : !l.length && !haus ? (
+        <Karte>
+          <div className="ui-leer">
+            Es ist kein Wärmeerzeuger eingerichtet. Lege unter <a href="#/quellen">Quellen</a> eine Wärmepumpe oder
+            einen Brennstoffzähler an.
+          </div>
+          <AnsichtLink />
+        </Karte>
+      ) : (
+        <>
+          {gas && (
+            <Gasheizung
+              d={{
+                ...gas,
+                werte: alleWerte(gas),
+                aussen: d.aussen,
+                raum: d.raum,
+                speicher: d.speicher?.oben ?? null,
+                haus: hausDaten(d),
+                ww: {
+                  speicher: !!d.speicher,
+                  liter: d.speicher?.liter ?? null,
+                  vollKwh: d.speicher?.vollKwh ?? 12,
+                  wpMacht: true,
+                  erzeuger: [],
+                  kessel: [
+                    ...d.kessel.filter((k) => k.id !== gas.id),
+                    ...d.geraete
+                      .filter((g) => g.art === "wp" && g.heizung)
+                      .map((g) => ({
+                        label: g.label,
+                        art: "wp",
+                        wp: true,
+                        kw: g.waermeW != null ? g.waermeW / 1000 : g.an ? null : 0,
+                        heizung: g.heizung,
+                        warmwasser: g.warmwasser,
+                      })),
+                  ],
+                },
+                raeume: d.raeume ?? [],
+              }}
+            />
+          )}
+          {haus && (
+            <HausKarte
+              bau={haus}
+              raeume={d.raeume ?? []}
+              ww={{
+                speicher: !!d.speicher,
+                liter: d.speicher?.liter ?? null,
+                vollKwh: d.speicher?.vollKwh ?? 12,
+                wpMacht: false,
+                erzeuger: [],
+                kessel: [],
+              }}
+              w={{
+                ...leereWerte(),
+                ...hausDaten(d),
+                aussen: d.aussen,
+                raum: d.raum,
+                wwObenC: d.speicher?.oben ?? null,
+              }}
+              info={
+                <p>
+                  Hier gibt es keine Heizung mit Heizwasser. Gezeichnet wird, was unter{" "}
+                  <a href="#/anlage">Gebäude & Anlagen</a> steht.
+                </p>
+              }
+            />
+          )}
+          {l.length > 0 && (!(gas || haus) || l.length > 1) && (
+            <Karte titel={gas || haus ? "Alle Wärmeerzeuger" : "Anlage"}>
+              <Schema l={l} d={d} />
+            </Karte>
+          )}
+          <Karte titel="Temperaturen">
+            <Werteliste
+              zeilen={[
+                d.aussen != null && ["Außen", grad(d.aussen)],
+                d.raum != null && ["Räume im Mittel", grad(d.raum)],
+                d.speicher?.oben != null && [
+                  d.speicher.unten != null ? "Speicher oben" : "Speicher",
+                  grad(d.speicher.oben),
+                ],
+                d.speicher?.unten != null && ["Speicher unten", grad(d.speicher.unten)],
+                d.speicher?.kwh != null && ["Im Speicher", `${nf(d.speicher.kwh, 1)} kWh`],
+                ...(d.weitereSpeicher ?? [])
+                  .filter((s) => s.oben != null || s.unten != null)
+                  .map((s): [string, string] => [
+                    s.label,
+                    [s.oben, s.unten]
+                      .filter((x): x is number => x != null)
+                      .map(grad)
+                      .join(" / "),
+                  ]),
+              ]}
+            />
+            <p className="ui-neben hi-text">
+              Verbrauch, Kosten und Vergleich stehen in der <a href="#/waermebilanz">Wärmebilanz</a>.
+            </p>
+          </Karte>
+          <GebaeudeKarte w={geb} />
+          {[...d.kessel, ...d.geraete]
+            .filter((k) => k.werte?.length)
+            .map((k) => (
+              <Karte key={k.id} titel={k.label} zusatz="Werte des Geräts">
+                <Werteliste
+                  zeilen={k.werte!.map((w) => [
+                    w.label,
+                    typeof w.value === "boolean"
+                      ? w.value
+                        ? "an"
+                        : "aus"
+                      : typeof w.value === "number"
+                        ? `${nf(w.value, w.unit === "%" ? 0 : 1)} ${w.unit}`.trim()
+                        : `${w.value} ${w.unit}`.trim(),
+                  ])}
+                />
+              </Karte>
+            ))}
+          <GebaeudeErklaerung w={geb} />
+        </>
+      )}
     </Seite>
   );
 }
 
 // Meldet der Kessel, ob er gerade Warmwasser macht, läuft nur der passende Weg.
-const heiztGerade = (x: Erz) => x.an && x.heizung && x.machtWw !== true, wwGerade = (x: Erz) => x.an && x.warmwasser && x.machtWw !== false;
-const { aus: AUS, warm: WARM } = ROHR_FARBEN, H = 82, A = 94;
+const heiztGerade = (x: Erz) => x.an && x.heizung && x.machtWw !== true;
+const wwGerade = (x: Erz) => x.an && x.warmwasser && x.machtWw !== false;
+const { aus: AUS, warm: WARM } = ROHR_FARBEN;
+const H = 82;
+const A = 94;
+
 function Schema({ l, d }: { l: Erz[]; d: Live }) {
-  useDesign(); const hoch = Math.max(2, l.length) * A - (A - H) + 4, h2 = Math.min(150, (hoch - 16) / 2), yW = hoch - 2 - h2, heizt = l.some((x) => x.heizung), wwDa = l.some((x) => x.warmwasser) || !!d.speicher, xH = 194, xW = 178;
-  const text = (x: number, y: number, s: string, g: number, fett = false, neben = false) => <text x={x} y={y} fontSize={g} fontWeight={fett ? 700 : 400} fill={neben ? "var(--c-neben)" : "var(--c-text)"}>{s}</text>;
-  const kasten = (x: number, y: number, b: number, h: number, rand: string) => <rect x={x} y={y} width={b} height={h} rx={11} fill="var(--c-karte)" stroke={rand} strokeWidth={1.8} />;
+  useDesign();
+  const hoch = Math.max(2, l.length) * A - (A - H) + 4;
+  const h2 = Math.min(150, (hoch - 16) / 2);
+  const yW = hoch - 2 - h2;
+  const heizt = l.some((x) => x.heizung);
+  const wwDa = l.some((x) => x.warmwasser) || !!d.speicher;
+  const xH = 194;
+  const xW = 178;
+  const text = (x: number, y: number, s: string, g: number, fett = false, neben = false) => (
+    <text x={x} y={y} fontSize={g} fontWeight={fett ? 700 : 400} fill={neben ? "var(--c-neben)" : "var(--c-text)"}>
+      {s}
+    </text>
+  );
+
+  const kasten = (x: number, y: number, b: number, h: number, rand: string) => (
+    <rect x={x} y={y} width={b} height={h} rx={11} fill="var(--c-karte)" stroke={rand} strokeWidth={1.8} />
+  );
   // Leitungen: erst die ruhenden, dann die laufenden, damit diese oben liegen. Ein Rand trennt Kreuzungen.
-  const rohre = l.flatMap((x, i) => { const y = 2 + i * A; return [...(x.heizung ? [{ k: `${x.id}h`, an: heiztGerade(x), d: `M156,${y + 26} H${xH} V${2 + h2 / 2} H216` }] : []), ...(x.warmwasser ? [{ k: `${x.id}w`, an: wwGerade(x), d: `M156,${y + 56} H${xW} V${yW + h2 / 2} H216` }] : [])]; }).sort((a, b) => Number(a.an) - Number(b.an));
-  const hAn = l.some(heiztGerade), wAn = l.some(wwGerade), nurW = l.some((x) => wwGerade(x) && !heiztGerade(x));
-  const stand = (an: boolean, sicher: boolean) => (!an ? "aus" : sicher ? "läuft" : "in Betrieb"); // heizt ein Kessel beides, ist nicht bekannt, was gerade
-  return <svg viewBox={`0 0 380 ${hoch}`} style={{ display: "block", width: "100%", maxWidth: 620, margin: "0 auto" }} role="img" aria-label={`Wärmeerzeuger: ${l.map((x) => `${x.label} ${x.wert}`).join(", ")}`} fontFamily="'Inter Variable', Helvetica, Arial, sans-serif">
-    <style>{"@keyframes hl-fluss{to{stroke-dashoffset:-36}}@media (prefers-reduced-motion:reduce){.hl-fluss{animation:none!important}}"}</style>
-    {rohre.map((r) => <g key={r.k} fill="none" strokeLinejoin="round"><path d={r.d} stroke="var(--c-karte)" strokeWidth={10} /><path d={r.d} stroke={r.an ? WARM : AUS} strokeWidth={6} />{r.an && <path className="hl-fluss" d={r.d} stroke="#ffd9b0" strokeWidth={2.5} strokeDasharray="8 10" style={{ animation: "hl-fluss 1.6s linear infinite" }} />}</g>)}
-    {l.map((x, i) => { const y = 2 + i * A, f = dfarbe(WAERME_FARBEN[x.art] ?? WAERME_FARBEN.sonstig); return <g key={x.id}>{kasten(2, y, 154, H, x.an ? WARM : "var(--c-bedienrand)")}<rect x={2} y={y + 12} width={5} height={H - 24} rx={2.5} fill={f} />{text(16, y + 23, kurz(x.label, 18), 13, false, true)}{text(16, y + 47, x.wert, 19, true)}{text(16, y + 68, kurz(x.neben, 22), 12, false, true)}</g>; })}
-    {heizt && <>{kasten(216, 2, 162, h2, hAn ? WARM : "var(--c-bedienrand)")}{text(230, 25, "Heizung", 13, false, true)}{text(230, 49, stand(hAn, l.some((x) => heiztGerade(x) && !wwGerade(x))), 17, true)}{h2 > 70 && text(230, 70, d.raum != null ? `Räume ${grad(d.raum)}` : d.aussen != null ? `außen ${grad(d.aussen)}` : "", 13, false, true)}</>}
-    {wwDa && <>{kasten(216, yW, 162, h2, wAn ? WARM : "var(--c-bedienrand)")}{text(230, yW + 23, "Warmwasser", 13, false, true)}{text(230, yW + 47, d.speicher?.oben != null ? grad(d.speicher.oben) : stand(wAn, nurW), 17, true)}{h2 > 70 && text(230, yW + 68, d.speicher?.unten != null ? `unten ${grad(d.speicher.unten)}` : "", 13, false, true)}</>}
-  </svg>;
+  const rohre = l
+    .flatMap((x, i) => {
+      const y = 2 + i * A;
+      return [
+        ...(x.heizung ? [{ k: `${x.id}h`, an: heiztGerade(x), d: `M156,${y + 26} H${xH} V${2 + h2 / 2} H216` }] : []),
+        ...(x.warmwasser ? [{ k: `${x.id}w`, an: wwGerade(x), d: `M156,${y + 56} H${xW} V${yW + h2 / 2} H216` }] : []),
+      ];
+    })
+    .sort((a, b) => Number(a.an) - Number(b.an));
+
+  const hAn = l.some(heiztGerade);
+  const wAn = l.some(wwGerade);
+  const nurW = l.some((x) => wwGerade(x) && !heiztGerade(x));
+  // heizt ein Kessel beides, ist nicht bekannt, was gerade
+  const stand = (an: boolean, sicher: boolean) => (!an ? "aus" : sicher ? "läuft" : "in Betrieb");
+  return (
+    <svg
+      viewBox={`0 0 380 ${hoch}`}
+      style={{ display: "block", width: "100%", maxWidth: 620, margin: "0 auto" }}
+      role="img"
+      aria-label={`Wärmeerzeuger: ${l.map((x) => `${x.label} ${x.wert}`).join(", ")}`}
+      fontFamily="'Inter Variable', Helvetica, Arial, sans-serif"
+    >
+      <style>
+        {
+          "@keyframes hl-fluss{to{stroke-dashoffset:-36}}@media (prefers-reduced-motion:reduce){.hl-fluss{animation:none!important}}"
+        }
+      </style>
+      {rohre.map((r) => (
+        <g key={r.k} fill="none" strokeLinejoin="round">
+          <path d={r.d} stroke="var(--c-karte)" strokeWidth={10} />
+          <path d={r.d} stroke={r.an ? WARM : AUS} strokeWidth={6} />
+          {r.an && (
+            <path
+              className="hl-fluss"
+              d={r.d}
+              stroke="#ffd9b0"
+              strokeWidth={2.5}
+              strokeDasharray="8 10"
+              style={{ animation: "hl-fluss 1.6s linear infinite" }}
+            />
+          )}
+        </g>
+      ))}
+      {l.map((x, i) => {
+        const y = 2 + i * A;
+        const f = dfarbe(WAERME_FARBEN[x.art] ?? WAERME_FARBEN.sonstig);
+        return (
+          <g key={x.id}>
+            {kasten(2, y, 154, H, x.an ? WARM : "var(--c-bedienrand)")}
+            <rect x={2} y={y + 12} width={5} height={H - 24} rx={2.5} fill={f} />
+            {text(16, y + 23, kurz(x.label, 18), 13, false, true)}
+            {text(16, y + 47, x.wert, 19, true)}
+            {text(16, y + 68, kurz(x.neben, 22), 12, false, true)}
+          </g>
+        );
+      })}
+      {heizt && (
+        <>
+          {kasten(216, 2, 162, h2, hAn ? WARM : "var(--c-bedienrand)")}
+          {text(230, 25, "Heizung", 13, false, true)}
+          {text(
+            230,
+            49,
+            stand(
+              hAn,
+              l.some((x) => heiztGerade(x) && !wwGerade(x)),
+            ),
+            17,
+            true,
+          )}
+          {h2 > 70 &&
+            text(
+              230,
+              70,
+              d.raum != null ? `Räume ${grad(d.raum)}` : d.aussen != null ? `außen ${grad(d.aussen)}` : "",
+              13,
+              false,
+              true,
+            )}
+        </>
+      )}
+      {wwDa && (
+        <>
+          {kasten(216, yW, 162, h2, wAn ? WARM : "var(--c-bedienrand)")}
+          {text(230, yW + 23, "Warmwasser", 13, false, true)}
+          {text(230, yW + 47, d.speicher?.oben != null ? grad(d.speicher.oben) : stand(wAn, nurW), 17, true)}
+          {h2 > 70 &&
+            text(230, yW + 68, d.speicher?.unten != null ? `unten ${grad(d.speicher.unten)}` : "", 13, false, true)}
+        </>
+      )}
+    </svg>
+  );
 }

@@ -20,27 +20,43 @@ export async function chartAlsJpg(container: HTMLElement): Promise<string | null
   if (!svg) return null;
 
   // SVG serialisieren (mit expliziten Maßen).
-  const mass = (e: SVGSVGElement) => { const vb = e.viewBox.baseVal; return { w: vb?.width || e.clientWidth || 900, h: vb?.height || e.clientHeight || 320 }; };
+  const mass = (e: SVGSVGElement) => {
+    const vb = e.viewBox.baseVal;
+    return { w: vb?.width || e.clientWidth || 900, h: vb?.height || e.clientHeight || 320 };
+  };
   let { w, h } = mass(svg);
   let clone = svg.cloneNode(true) as SVGSVGElement;
   if (plots.length > 1) {
     // Mehrere Diagramme einer Karte: untereinander in ein gemeinsames Bild.
     clone = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    w = Math.max(...plots.map((p) => mass(p).w)); h = 0;
+    w = Math.max(...plots.map((p) => mass(p).w));
+    h = 0;
     for (const p of plots) {
-      const m = mass(p), k = p.cloneNode(true) as SVGSVGElement, t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      const m = mass(p);
+      const k = p.cloneNode(true) as SVGSVGElement;
+      const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
       t.textContent = p.closest<HTMLElement>("[data-titel]")?.dataset.titel ?? "";
-      t.setAttribute("x", "8"); t.setAttribute("y", String(h + 16)); t.setAttribute("font-size", "13"); t.setAttribute("font-family", "Helvetica, Arial, sans-serif"); t.setAttribute("fill", "#4a5c65");
-      k.setAttribute("y", String(h + 24)); k.setAttribute("width", String(m.w)); k.setAttribute("height", String(m.h));
-      clone.append(t, k); h += m.h + 30;
+      t.setAttribute("x", "8");
+      t.setAttribute("y", String(h + 16));
+      t.setAttribute("font-size", "13");
+      t.setAttribute("font-family", "Helvetica, Arial, sans-serif");
+      t.setAttribute("fill", "#4a5c65");
+      k.setAttribute("y", String(h + 24));
+      k.setAttribute("width", String(m.w));
+      k.setAttribute("height", String(m.h));
+      clone.append(t, k);
+      h += m.h + 30;
     }
   }
+
   clone.setAttribute("width", String(w));
   clone.setAttribute("height", String(h));
   // Weißer Hintergrund einfügen (JPG hat keine Transparenz).
   const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-  bg.setAttribute("x", "0"); bg.setAttribute("y", "0");
-  bg.setAttribute("width", String(w)); bg.setAttribute("height", String(h));
+  bg.setAttribute("x", "0");
+  bg.setAttribute("y", "0");
+  bg.setAttribute("width", String(w));
+  bg.setAttribute("height", String(h));
   bg.setAttribute("fill", "#ffffff");
   clone.insertBefore(bg, clone.firstChild);
 
@@ -52,20 +68,29 @@ export async function chartAlsJpg(container: HTMLElement): Promise<string | null
   // Titel für das Bild: bevorzugt die nähere Unterüberschrift des Charts
   // (.chart-title / .chart-titel / .src-fields-head / h4), sonst der h3 des Blocks.
   // So steht beim Hausverbrauch-Chart "Hausverbrauch" statt des Block-Titels.
-  const titelEl = Array.from(container.querySelectorAll(".chart-title, .chart-titel, .src-fields-head, h4")).find((e) => e.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_FOLLOWING) ?? container.querySelector("h3");
+  const titelEl =
+    Array.from(container.querySelectorAll(".chart-title, .chart-titel, .src-fields-head, h4")).find(
+      (e) => e.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ) ?? container.querySelector("h3");
   // Nur den reinen Titel-Text nehmen (ohne mitgewanderte Summen/Buttons): erstes
   // Textkind bevorzugen, sonst der getrimmte Gesamttext bis zum ersten Zeilenumbruch.
   let titel = "";
   if (titelEl) {
-    const ersterTextKnoten = Array.from(titelEl.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && (n.textContent?.trim() ?? ""));
+    const ersterTextKnoten = Array.from(titelEl.childNodes).find(
+      (n) => n.nodeType === Node.TEXT_NODE && (n.textContent?.trim() ?? ""),
+    );
     titel = (ersterTextKnoten?.textContent?.trim() || titelEl.textContent?.trim().split("\n")[0] || "").trim();
   }
+
   const legendeEls = Array.from(container.querySelectorAll(".ww-legend-item, .ui-legende-item:has(.ui-punkt)"));
   const legende = legendeEls
     .filter((el) => !/\b(off|aus)\b/.test(el.className))
     .map((el) => ({
       text: (el.querySelector(".ui-legende-text") ?? el).textContent?.trim() ?? "",
-      farbe: el.querySelector<HTMLElement>(".ui-punkt")?.dataset.farbe || el.querySelector<HTMLElement>(".ww-legend-dot")?.style.background || "#888",
+      farbe:
+        el.querySelector<HTMLElement>(".ui-punkt")?.dataset.farbe ||
+        el.querySelector<HTMLElement>(".ww-legend-dot")?.style.background ||
+        "#888",
     }))
     .filter((l) => l.text);
 
@@ -73,13 +98,20 @@ export async function chartAlsJpg(container: HTMLElement): Promise<string | null
   // Legende vorab auf Zeilen verteilen, damit sie auch bei schmalen Bildern passt.
   const mess = document.createElement("canvas").getContext("2d");
   if (mess) mess.font = "12px system-ui, sans-serif";
-  let lx = 8, zeilen = 1;
+  let lx = 8,
+    zeilen = 1;
+
   const platz = legende.map((l) => {
     const breite = 14 + (mess?.measureText(l.text).width ?? l.text.length * 7);
-    if (lx > 8 && lx + breite > w - 4) { lx = 8; zeilen++; }
-    const p = { x: lx, zeile: zeilen - 1 }; lx += breite + 22;
+    if (lx > 8 && lx + breite > w - 4) {
+      lx = 8;
+      zeilen++;
+    }
+    const p = { x: lx, zeile: zeilen - 1 };
+    lx += breite + 22;
     return p;
   });
+
   const kopfH = (titel ? 26 : 0) + (legende.length ? 20 * zeilen + 2 : 0) + 8;
   const canvas = document.createElement("canvas");
   canvas.width = w * skala;
@@ -99,14 +131,18 @@ export async function chartAlsJpg(container: HTMLElement): Promise<string | null
     ctx.fillText(titel, 8, y);
     y += 24;
   }
+
   // Legende zeichnen (farbiger Punkt + Text nebeneinander).
   if (legende.length) {
     ctx.font = "12px system-ui, sans-serif";
     ctx.textBaseline = "middle";
     legende.forEach((l, i) => {
-      const { x, zeile } = platz[i], ly = y + zeile * 20;
+      const { x, zeile } = platz[i];
+      const ly = y + zeile * 20;
       ctx.fillStyle = l.farbe;
-      ctx.beginPath(); ctx.arc(x + 5, ly + 8, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x + 5, ly + 8, 5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = "#333";
       ctx.fillText(l.text, x + 14, ly + 8);
     });

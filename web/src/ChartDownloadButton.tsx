@@ -13,9 +13,14 @@ import { Symbol } from "./ui/Bausteine";
 // Auf Handy und Tablet ist ein direkter Download unzuverlässig (als App auf dem Home-Bildschirm
 // geht er gar nicht). Dort erscheint das Bild zum Sichern durch langes Drücken oder Teilen.
 const handy = () => window.matchMedia("(pointer: coarse)").matches;
-const alsApp = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+
+const alsApp = () =>
+  window.matchMedia("(display-mode: standalone)").matches ||
+  (navigator as { standalone?: boolean }).standalone === true;
+
 async function alsDatei(url: string, name: string): Promise<File> {
-  const b = atob(url.split(",")[1]); return new File([Uint8Array.from(b, (c) => c.charCodeAt(0))], name, { type: "image/jpeg" });
+  const b = atob(url.split(",")[1]);
+  return new File([Uint8Array.from(b, (c) => c.charCodeAt(0))], name, { type: "image/jpeg" });
 }
 
 // Wiederverwendbarer Download-Button für Charts. Er sucht beim Klick selbst den
@@ -26,16 +31,30 @@ export function ChartDownloadButton({ dateiname }: { dateiname: string }) {
   const btnRef = useRef<HTMLButtonElement>(null);
   const [bild, setBild] = useState<{ url: string; datei: File } | null>(null);
   const [fehler, setFehler] = useState(false);
-  const zu = () => { setBild(null); setFehler(false); };
-  const erstelle = async () => {
-    const c = findeContainer(); if (!c) return;
-    try {
-      const url = await chartAlsJpg(c); if (!url) throw new Error("kein Bild");
-      const datei = await alsDatei(url, `${dateiname}.jpg`);
-      if (handy()) setBild({ url, datei }); else speichereDatei(datei, datei.name);
-    } catch { setFehler(true); }
+  const zu = () => {
+    setBild(null);
+    setFehler(false);
   };
-  const teilbar = bild != null && typeof navigator.canShare === "function" && navigator.canShare({ files: [bild.datei] });
+
+  const erstelle = async () => {
+    const c = findeContainer();
+    if (!c) return;
+    try {
+      const url = await chartAlsJpg(c);
+      if (!url) throw new Error("kein Bild");
+      const datei = await alsDatei(url, `${dateiname}.jpg`);
+      if (handy()) {
+        setBild({ url, datei });
+      } else {
+        speichereDatei(datei, datei.name);
+      }
+    } catch {
+      setFehler(true);
+    }
+  };
+
+  const teilbar =
+    bild != null && typeof navigator.canShare === "function" && navigator.canShare({ files: [bild.datei] });
 
   const findeContainer = (): HTMLElement | null => {
     let el: HTMLElement | null = btnRef.current;
@@ -48,25 +67,65 @@ export function ChartDownloadButton({ dateiname }: { dateiname: string }) {
         return el;
       }
     }
+
     return null;
   };
 
-  return (<>
-    <button
-      ref={btnRef}
-      className="chart-download-btn"
-      title="Als Bild herunterladen"
-      aria-label="Als Bild herunterladen"
-      onClick={() => void erstelle()}
-    ><Symbol name="laden" groesse={17} /></button>
-    {(bild || fehler) && createPortal(
-      <Dialog titel="Bild sichern" onZu={zu} fuss={<>
-        <button type="button" className="ui-btn" onClick={zu}>Schließen</button>
-        {bild && teilbar && <button type="button" className="ui-btn haupt" onClick={() => { navigator.share({ files: [bild.datei] }).catch(() => {}); }}>Teilen oder sichern</button>}
-        {bild && !teilbar && !alsApp() && <button type="button" className="ui-btn haupt" onClick={() => speichereDatei(bild.datei, bild.datei.name)}>Herunterladen</button>}
-      </>}>
-        {bild ? <><p className="ui-neben">Halte das Bild gedrückt, um es zu sichern oder zu teilen.</p><img className="bild-sichern" src={bild.url} alt="Grafik zum Sichern" /></> : <p>Das Bild ließ sich nicht erstellen. Lade die Seite neu und versuche es noch einmal.</p>}
-      </Dialog>, document.querySelector(".content") ?? document.body)}
-  </>
+  return (
+    <>
+      <button
+        ref={btnRef}
+        className="chart-download-btn"
+        title="Als Bild herunterladen"
+        aria-label="Als Bild herunterladen"
+        onClick={() => void erstelle()}
+      >
+        <Symbol name="laden" groesse={17} />
+      </button>
+      {(bild || fehler) &&
+        createPortal(
+          <Dialog
+            titel="Bild sichern"
+            onZu={zu}
+            fuss={
+              <>
+                <button type="button" className="ui-btn" onClick={zu}>
+                  Schließen
+                </button>
+                {bild && teilbar && (
+                  <button
+                    type="button"
+                    className="ui-btn haupt"
+                    onClick={() => {
+                      navigator.share({ files: [bild.datei] }).catch(() => {});
+                    }}
+                  >
+                    Teilen oder sichern
+                  </button>
+                )}
+                {bild && !teilbar && !alsApp() && (
+                  <button
+                    type="button"
+                    className="ui-btn haupt"
+                    onClick={() => speichereDatei(bild.datei, bild.datei.name)}
+                  >
+                    Herunterladen
+                  </button>
+                )}
+              </>
+            }
+          >
+            {bild ? (
+              <>
+                <p className="ui-neben">Halte das Bild gedrückt, um es zu sichern oder zu teilen.</p>
+                <img className="bild-sichern" src={bild.url} alt="Grafik zum Sichern" />
+              </>
+            ) : (
+              <p>Das Bild ließ sich nicht erstellen. Lade die Seite neu und versuche es noch einmal.</p>
+            )}
+          </Dialog>,
+          document.querySelector(".content") ?? document.body,
+        )}
+    </>
   );
 }

@@ -9,15 +9,57 @@ import type { LoadWindow } from "./types";
 import { Umschalter } from "./ui/Bausteine";
 import { BalkenDiagramm } from "./ui/Diagramm";
 
-const N = 96, uhr = (i: number) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`;
-export function NetzentgeltChart({ standard, hoch, niedrig, fenster }: { standard: number; hoch: number; niedrig: number; fenster: LoadWindow[] }) {
+const N = 96;
+const uhr = (i: number) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`;
+
+export function NetzentgeltChart({
+  standard,
+  hoch,
+  niedrig,
+  fenster,
+}: {
+  standard: number;
+  hoch: number;
+  niedrig: number;
+  fenster: LoadWindow[];
+}) {
   const [q, setQ] = useState(Math.floor(new Date().getMonth() / 3) + 1);
   const arten = (quartal: number) => Array.from({ length: N }, (_, i) => tarifAt(i * 15, quartal, fenster));
-  const alle = [1, 2, 3, 4].map(arten), gleich = alle.every((a) => a.join() === alle[0].join()), art = alle[q - 1];
-  const reihe = (id: string, label: string, farbe: string, wert: number) => ({ id, label, farbe, werte: art.map((a) => (a === id ? wert : 0)) });
+  const alle = [1, 2, 3, 4].map(arten);
+  const gleich = alle.every((a) => a.join() === alle[0].join());
+  const art = alle[q - 1];
+  const reihe = (id: string, label: string, farbe: string, wert: number) => ({
+    id,
+    label,
+    farbe,
+    werte: art.map((a) => (a === id ? wert : 0)),
+  });
+
   return (
-    <>{!gleich && <div style={{ marginBottom: 8 }}><Umschalter label="Quartal" optionen={[1, 2, 3, 4].map((v) => ({ v, l: `Quartal ${v}` }))} wert={q} onChange={setQ} /></div>}
-      <BalkenDiagramm faktor={0.65} anzahl={N} einheit="ct/kWh" beschreibung="Netzentgelt über den Tag" titel={(i) => `${uhr(i)} bis ${uhr(i + 1)} Uhr`} xTicks={[0, 4, 8, 12, 16, 20].map((h) => ({ i: h * 4, l: `${h}:00` }))}
-        balken={[reihe("standard", "Standard", "#8fa39a", standard), reihe("hoch", "Hochlast", "#c0503f", hoch), reihe("niedrig", "Niedriglast", "#3d9142", niedrig)]} /></>
+    <>
+      {!gleich && (
+        <div style={{ marginBottom: 8 }}>
+          <Umschalter
+            label="Quartal"
+            optionen={[1, 2, 3, 4].map((v) => ({ v, l: `Quartal ${v}` }))}
+            wert={q}
+            onChange={setQ}
+          />
+        </div>
+      )}
+      <BalkenDiagramm
+        faktor={0.65}
+        anzahl={N}
+        einheit="ct/kWh"
+        beschreibung="Netzentgelt über den Tag"
+        titel={(i) => `${uhr(i)} bis ${uhr(i + 1)} Uhr`}
+        xTicks={[0, 4, 8, 12, 16, 20].map((h) => ({ i: h * 4, l: `${h}:00` }))}
+        balken={[
+          reihe("standard", "Standard", "#8fa39a", standard),
+          reihe("hoch", "Hochlast", "#c0503f", hoch),
+          reihe("niedrig", "Niedriglast", "#3d9142", niedrig),
+        ]}
+      />
+    </>
   );
 }

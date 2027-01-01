@@ -14,14 +14,26 @@ import type { MenuNode } from "./Menu";
 // Alte Adressen, die weiterhin auf eine Seite zeigen.
 const ALT: Record<string, string> = { waermepumpe: "wp-monitoring", "waermepumpe-steuerung": "wp-steuerung" };
 
-export function BottomNav({ items, route, navigate, menuOffen, setMenuOffen }: {
-  items: MenuNode[]; route: string; navigate: (r: string) => void; menuOffen: boolean; setMenuOffen: (o: boolean) => void;
+export function BottomNav({
+  items,
+  route,
+  navigate,
+  menuOffen,
+  setMenuOffen,
+}: {
+  items: MenuNode[];
+  route: string;
+  navigate: (r: string) => void;
+  menuOffen: boolean;
+  setMenuOffen: (o: boolean) => void;
 }) {
   const [offen, setOffen] = useState<string | null>(null);
   useEffect(() => setOffen(null), [route]);
   useEffect(() => {
     if (!offen) return;
-    const h = (e: KeyboardEvent) => { if (e.key === "Escape") setOffen(null); };
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOffen(null);
+    };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [offen]);
@@ -29,9 +41,24 @@ export function BottomNav({ items, route, navigate, menuOffen, setMenuOffen }: {
   const ziel = ALT[route] ?? route;
   const bereiche = leistenBereiche(items);
   const liste = bereiche.find((b) => b.id === offen);
-  const tab = (key: string, label: string, symbol: SymbolName, aktiv: boolean, onClick: () => void, aufklapp?: boolean) => (
-    <button key={key} type="button" className={aktiv ? "aktiv" : ""} aria-current={aktiv ? "page" : undefined} aria-expanded={aufklapp} onClick={onClick}>
-      <Symbol name={symbol} groesse={22} /><span>{label}</span>
+  const tab = (
+    key: string,
+    label: string,
+    symbol: SymbolName,
+    aktiv: boolean,
+    onClick: () => void,
+    aufklapp?: boolean,
+  ) => (
+    <button
+      key={key}
+      type="button"
+      className={aktiv ? "aktiv" : ""}
+      aria-current={aktiv ? "page" : undefined}
+      aria-expanded={aufklapp}
+      onClick={onClick}
+    >
+      <Symbol name={symbol} groesse={22} />
+      <span>{label}</span>
     </button>
   );
 
@@ -41,21 +68,64 @@ export function BottomNav({ items, route, navigate, menuOffen, setMenuOffen }: {
       {liste && (
         <div className="ui-blatt" role="dialog" aria-label={liste.titel}>
           <div className="ui-blatt-titel">{liste.titel}</div>
-          {[...new Set(liste.blaetter.map((n) => n.unter))].map((u) => <div key={u ?? ""}>
-            {u && <div className="ui-blatt-unter">{u}</div>}
-            <div className="ui-blatt-liste">{liste.blaetter.filter((n) => n.unter === u).map((n) => (
-              <a key={n.id} href={`#/${n.id}`} className={n.id === ziel ? "aktiv" : ""} aria-current={n.id === ziel ? "page" : undefined} onClick={() => setOffen(null)}>{n.label}</a>
-            ))}</div>
-          </div>)}
+          {[...new Set(liste.blaetter.map((n) => n.unter))].map((u) => (
+            <div key={u ?? ""}>
+              {u && <div className="ui-blatt-unter">{u}</div>}
+              <div className="ui-blatt-liste">
+                {liste.blaetter
+                  .filter((n) => n.unter === u)
+                  .map((n) => (
+                    <a
+                      key={n.id}
+                      href={`#/${n.id}`}
+                      className={n.id === ziel ? "aktiv" : ""}
+                      aria-current={n.id === ziel ? "page" : undefined}
+                      onClick={() => setOffen(null)}
+                    >
+                      {n.label}
+                    </a>
+                  ))}
+              </div>
+            </div>
+          ))}
         </div>
       )}
       <nav className="ui-leiste" aria-label="Hauptbereiche">
-        {tab("start", "Übersicht", "haus", route === "" && !offen, () => { setOffen(null); setMenuOffen(false); if (route === "") window.dispatchEvent(new Event(ZUR_MITTE)); navigate(""); })}
-        {bereiche.map((b) => tab(b.id, b.label, b.symbol, offen ? offen === b.id : b.blaetter.some((n) => n.id === ziel), () => {
+        {tab("start", "Übersicht", "haus", route === "" && !offen, () => {
+          setOffen(null);
           setMenuOffen(false);
-          if (b.blaetter.length === 1) { setOffen(null); navigate(b.blaetter[0].id); } else setOffen(offen === b.id ? null : b.id);
-        }, b.blaetter.length > 1 ? offen === b.id : undefined))}
-        {tab("menue", "Menü", "menue", false, () => { setOffen(null); setMenuOffen(!menuOffen); }, menuOffen)}
+          if (route === "") window.dispatchEvent(new Event(ZUR_MITTE));
+          navigate("");
+        })}
+        {bereiche.map((b) =>
+          tab(
+            b.id,
+            b.label,
+            b.symbol,
+            offen ? offen === b.id : b.blaetter.some((n) => n.id === ziel),
+            () => {
+              setMenuOffen(false);
+              if (b.blaetter.length === 1) {
+                setOffen(null);
+                navigate(b.blaetter[0].id);
+              } else {
+                setOffen(offen === b.id ? null : b.id);
+              }
+            },
+            b.blaetter.length > 1 ? offen === b.id : undefined,
+          ),
+        )}
+        {tab(
+          "menue",
+          "Menü",
+          "menue",
+          false,
+          () => {
+            setOffen(null);
+            setMenuOffen(!menuOffen);
+          },
+          menuOffen,
+        )}
       </nav>
     </>
   );

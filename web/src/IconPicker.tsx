@@ -49,6 +49,7 @@ export function IconPicker({
         if (hits.length >= 300) break;
       }
     }
+
     return hits;
   }, [query]);
 
@@ -62,11 +63,7 @@ export function IconPicker({
           title="Standard (automatisch nach Rolle/Typ)"
           onClick={() => onChange("")}
         >
-          {defaultIcon ? (
-            <span className="icon-default-preview">{defaultIcon}</span>
-          ) : (
-            "—"
-          )}
+          {defaultIcon ? <span className="icon-default-preview">{defaultIcon}</span> : "—"}
         </button>
         {QUICK.map((ic) => (
           <button
@@ -79,11 +76,7 @@ export function IconPicker({
             {ic}
           </button>
         ))}
-        <button
-          type="button"
-          className="icon-more"
-          onClick={() => setOpen((o) => !o)}
-        >
+        <button type="button" className="icon-more" onClick={() => setOpen((o) => !o)}>
           {value && !QUICK.includes(value) ? value : "🔍"} mehr…
         </button>
       </div>
@@ -113,9 +106,7 @@ export function IconPicker({
                 {it.e}
               </button>
             ))}
-            {results.length === 0 && (
-              <div className="icon-empty">Keine Treffer für „{query}“.</div>
-            )}
+            {results.length === 0 && <div className="icon-empty">Keine Treffer für „{query}“.</div>}
           </div>
         </div>
       )}

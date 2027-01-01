@@ -1,33 +1,85 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Auswahl von Wärmepumpe oder Speicher. Sie erscheint nur, wenn es mehr als ein Gerät gibt. Die Wahl gilt auf allen Seiten,
-// bis FLUX neu geladen wird.
+// Auswahl von Wärmepumpe oder Speicher. Sie erscheint nur, wenn es mehr als ein Gerät gibt. Die Wahl gilt auf allen
+// Seiten, bis FLUX neu geladen wird.
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Umschalter } from "./Bausteine";
 
-interface Geraet { id: string; label: string; haupt: boolean; heishamon?: boolean; bild?: boolean; steuerbar?: boolean; warmwasser?: boolean }
-const gemerkt: Record<string, string> = {}, listen: Record<string, Geraet[]> = {};
-const ART = { waermepumpe: { pfad: "api/waermepumpe/geraete", feld: "geraete", label: "Wärmepumpe" }, speicher: { pfad: "api/warmwasser/speicher", feld: "speicher", label: "Speicher" } };
+interface Geraet {
+  id: string;
+  label: string;
+  haupt: boolean;
+  heishamon?: boolean;
+  bild?: boolean;
+  steuerbar?: boolean;
+  warmwasser?: boolean;
+}
+
+const gemerkt: Record<string, string> = {};
+const listen: Record<string, Geraet[]> = {};
+
+const ART = {
+  waermepumpe: { pfad: "api/waermepumpe/geraete", feld: "geraete", label: "Wärmepumpe" },
+  speicher: { pfad: "api/warmwasser/speicher", feld: "speicher", label: "Speicher" },
+};
 
 // Gerät für alle Seiten auswählen.
-export const merkeGeraet = (art: keyof typeof ART, id: string): void => { gemerkt[art] = id; };
+export const merkeGeraet = (art: keyof typeof ART, id: string): void => {
+  gemerkt[art] = id;
+};
 
 // `alle`: Zusammen auswerten ist möglich und die Vorgabe. `frage` ist der fertige Teil der Adresse, leer ohne Auswahl.
-export function useGeraetewahl(art: keyof typeof ART, { alle = false, nur }: { alle?: boolean; nur?: (g: Geraet) => boolean } = {}): { id: string | null; frage: string; geraete: Geraet[]; wahl: ReactNode } {
-  const [da, setDa] = useState<Geraet[]>(listen[art] ?? []), [id, setId] = useState(gemerkt[art] ?? "");
-  useEffect(() => { let ab = false; fetch(ART[art].pfad).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!ab && j?.ok) { listen[art] = j[ART[art].feld]; setDa(listen[art]); } }).catch(() => {}); return () => { ab = true; }; }, [art]);
-  const l = nur ? da.filter(nur) : da, gueltig = l.some((g) => g.id === id) ? id : alle ? "" : l[0]?.id ?? "";
+export function useGeraetewahl(
+  art: keyof typeof ART,
+  { alle = false, nur }: { alle?: boolean; nur?: (g: Geraet) => boolean } = {},
+): { id: string | null; frage: string; geraete: Geraet[]; wahl: ReactNode } {
+  const [da, setDa] = useState<Geraet[]>(listen[art] ?? []);
+  const [id, setId] = useState(gemerkt[art] ?? "");
+  useEffect(() => {
+    let ab = false;
+    fetch(ART[art].pfad)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!ab && j?.ok) {
+          listen[art] = j[ART[art].feld];
+          setDa(listen[art]);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      ab = true;
+    };
+  }, [art]);
+
+  const l = nur ? da.filter(nur) : da;
+  const gueltig = l.some((g) => g.id === id) ? id : alle ? "" : (l[0]?.id ?? "");
   if (l.length < 2) return { id: null, frage: "", geraete: l, wahl: null };
   return {
-    id: gueltig || null, geraete: l, frage: gueltig ? `&${art === "speicher" ? "speicher" : "geraet"}=${encodeURIComponent(gueltig)}` : "",
-    wahl: <Umschalter label={ART[art].label} optionen={[...(alle ? [{ v: "", l: "Alle" }] : []), ...l.map((g) => ({ v: g.id, l: g.label }))]} wert={gueltig} onChange={(v) => { gemerkt[art] = v; setId(v); }} />,
+    id: gueltig || null,
+    geraete: l,
+    frage: gueltig ? `&${art === "speicher" ? "speicher" : "geraet"}=${encodeURIComponent(gueltig)}` : "",
+    wahl: (
+      <Umschalter
+        label={ART[art].label}
+        optionen={[...(alle ? [{ v: "", l: "Alle" }] : []), ...l.map((g) => ({ v: g.id, l: g.label }))]}
+        wert={gueltig}
+        onChange={(v) => {
+          gemerkt[art] = v;
+          setId(v);
+        }}
+      />
+    ),
   };
 }
 
 // Steuern kann FLUX nur eine Wärmepumpe. Gibt es mehrere, steht hier, welche gemeint ist.
 export function SteuerHinweis() {
-  const { geraete } = useGeraetewahl("waermepumpe"), g = geraete.find((x) => x.steuerbar);
-  return geraete.length > 1 && g ? <p className="ui-neben">Gilt für „{g.label}“. FLUX steuert eine Wärmepumpe, die übrigen werden nur ausgewertet.</p> : null;
+  const { geraete } = useGeraetewahl("waermepumpe");
+  const g = geraete.find((x) => x.steuerbar);
+  return geraete.length > 1 && g ? (
+    <p className="ui-neben">Gilt für „{g.label}“. FLUX steuert eine Wärmepumpe, die übrigen werden nur ausgewertet.</p>
+  ) : null;
 }

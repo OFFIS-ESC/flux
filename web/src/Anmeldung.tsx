@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 // Zeigt die Oberfläche erst, wenn dieses Gerät angemeldet ist. Ist kein Passwort
-// gesetzt, erscheint sie wie gewohnt sofort. Mit dem Startpasswort geht es erst weiter, wenn ein eigenes festgelegt ist.
+// gesetzt, erscheint sie wie gewohnt sofort. Mit dem Startpasswort geht es erst weiter, wenn ein eigenes festgelegt
+// ist.
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { FluxLogo } from "./FluxLogo";
@@ -10,60 +11,229 @@ import { Haken } from "./ui/Formular";
 
 export function Anmeldung({ children }: { children: ReactNode }) {
   const [stand, setStand] = useState<"laedt" | "auf" | "zu" | "neu">("laedt");
-  const [passwort, setPasswort] = useState(""), [name, setName] = useState(""), [mitName, setMitName] = useState(false), [bleiben, setBleiben] = useState(true), [weg, setWeg] = useState(false), [vonVerwalter, setVonVerwalter] = useState(false), [start, setStart] = useState<string | null>(null), [neu, setNeu] = useState(""), [nochmal, setNochmal] = useState("");
+  const [passwort, setPasswort] = useState("");
+  const [name, setName] = useState("");
+  const [mitName, setMitName] = useState(false);
+  const [bleiben, setBleiben] = useState(true);
+  const [weg, setWeg] = useState(false);
+  const [vonVerwalter, setVonVerwalter] = useState(false);
+  const [start, setStart] = useState<string | null>(null);
+  const [neu, setNeu] = useState("");
+  const [nochmal, setNochmal] = useState("");
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const pruefe = useCallback(() => fetch("api/auth/status").then((r) => r.json()).then((j) => { setzeIch(j.ich); setMitName(!!j.mitName); setVonVerwalter(j.vonVerwalter === true); setStart(j.start ?? null); setStand(j.aktiv && !j.angemeldet ? "zu" : j.passwortAendern ? "neu" : "auf"); }).catch(() => setStand((s) => (s === "laedt" ? "auf" : s))), []);
+  const pruefe = useCallback(
+    () =>
+      fetch("api/auth/status")
+        .then((r) => r.json())
+        .then((j) => {
+          setzeIch(j.ich);
+          setMitName(!!j.mitName);
+          setVonVerwalter(j.vonVerwalter === true);
+          setStart(j.start ?? null);
+          setStand(j.aktiv && !j.angemeldet ? "zu" : j.passwortAendern ? "neu" : "auf");
+        })
+        .catch(() => setStand((s) => (s === "laedt" ? "auf" : s))),
+    [],
+  );
+
   useEffect(() => {
     pruefe();
     // Geänderte Rechte auch ohne neue Anmeldung bemerken.
-    const zu = (e: Event) => { setWeg((e as CustomEvent).detail === "selbst"); setName(""); setFehler(null); setStand("zu"); void pruefe(); }, t = setInterval(pruefe, 60_000);
-    window.addEventListener("fluxabgemeldet", zu); window.addEventListener("fluxstromweg", pruefe);
-    return () => { clearInterval(t); window.removeEventListener("fluxabgemeldet", zu); window.removeEventListener("fluxstromweg", pruefe); };
+    const zu = (e: Event) => {
+      setWeg((e as CustomEvent).detail === "selbst");
+      setName("");
+      setFehler(null);
+      setStand("zu");
+      void pruefe();
+    };
+
+    const t = setInterval(pruefe, 60_000);
+    window.addEventListener("fluxabgemeldet", zu);
+    window.addEventListener("fluxstromweg", pruefe);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("fluxabgemeldet", zu);
+      window.removeEventListener("fluxstromweg", pruefe);
+    };
   }, [pruefe]);
 
   const anmelden = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); setFehler(null);
+    e.preventDefault();
+    setBusy(true);
+    setFehler(null);
     try {
-      const r = await fetch("api/auth/anmelden", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: mitName ? name : undefined, passwort, bleiben }) }), j = await r.json().catch(() => ({}));
-      if (r.ok) { setPasswort(""); setWeg(false); await pruefe(); } else { if (j.mitName) setMitName(true); setFehler(j.error ?? "Die Anmeldung hat nicht geklappt."); }
-    } catch { setFehler("FLUX ist nicht erreichbar."); }
+      const r = await fetch("api/auth/anmelden", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: mitName ? name : undefined, passwort, bleiben }),
+      });
+
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        setPasswort("");
+        setWeg(false);
+        await pruefe();
+      } else {
+        if (j.mitName) setMitName(true);
+        setFehler(j.error ?? "Die Anmeldung hat nicht geklappt.");
+      }
+    } catch {
+      setFehler("FLUX ist nicht erreichbar.");
+    }
+
     setBusy(false);
   };
+
   const festlegen = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); setFehler(null);
+    e.preventDefault();
+    setBusy(true);
+    setFehler(null);
     try {
-      const r = await fetch("api/auth/passwort", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ neu }) }), j = await r.json().catch(() => ({}));
-      if (r.ok) { setNeu(""); setNochmal(""); } else setFehler(j.error ?? "Das hat nicht geklappt.");
+      const r = await fetch("api/auth/passwort", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ neu }),
+      });
+
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        setNeu("");
+        setNochmal("");
+      } else {
+        setFehler(j.error ?? "Das hat nicht geklappt.");
+      }
+
       if (r.ok || r.status === 401) await pruefe();
-    } catch { setFehler("FLUX ist nicht erreichbar."); }
+    } catch {
+      setFehler("FLUX ist nicht erreichbar.");
+    }
+
     setBusy(false);
   };
+
   if (stand === "laedt") return null;
   if (stand === "auf") return <>{children}</>;
-  if (stand === "neu") return (
-    <div className="anmeldung"><form className="content" style={{ margin: 0 }} onSubmit={festlegen}>
-      <FluxLogo />
-      <p><b>Lege dein eigenes Passwort fest</b><br />{vonVerwalter ? "Dein jetziges Passwort hat ein Verwalter vergeben. Danach kennst nur du es." : "Das Startpasswort kennt jeder. Danach geht es los."}</p>
-      <input type="text" name="username" autoComplete="username" value="FLUX" readOnly hidden />
-      <label>Neues Passwort<input className="ui-eingabe" type="password" autoComplete="new-password" autoFocus value={neu} onChange={(e) => setNeu(e.target.value)} /></label>
-      <label>Passwort wiederholen<input className="ui-eingabe" type="password" autoComplete="new-password" value={nochmal} onChange={(e) => setNochmal(e.target.value)} /></label>
-      {fehler && <p role="alert" style={{ color: "var(--c-warnung)" }}>{fehler}</p>}
-      <button type="submit" className="ui-btn haupt" disabled={busy || neu.length < 8 || neu !== nochmal}>Festlegen</button>
-      <p className="ui-neben">{nochmal && neu !== nochmal ? "Die beiden Eingaben stimmen nicht überein." : "Mindestens 8 Zeichen."}</p>
-    </form></div>
-  );
-  if (start === "seitenleiste" && !mitName) return <div className="anmeldung"><div className="content" style={{ margin: 0 }}><FluxLogo /><p>Hier ist noch kein Zugang eingerichtet. Öffne FLUX in der Seitenleiste von Home Assistant und lege dort unter <i>Einstellungen, Nutzer & Zugriff</i> ein Passwort fest.</p></div></div>;
+  if (stand === "neu") {
+    return (
+      <div className="anmeldung">
+        <form className="content" style={{ margin: 0 }} onSubmit={festlegen}>
+          <FluxLogo />
+          <p>
+            <b>Lege dein eigenes Passwort fest</b>
+            <br />
+            {vonVerwalter
+              ? "Dein jetziges Passwort hat ein Verwalter vergeben. Danach kennst nur du es."
+              : "Das Startpasswort kennt jeder. Danach geht es los."}
+          </p>
+          <input type="text" name="username" autoComplete="username" value="FLUX" readOnly hidden />
+          <label>
+            Neues Passwort
+            <input
+              className="ui-eingabe"
+              type="password"
+              autoComplete="new-password"
+              autoFocus
+              value={neu}
+              onChange={(e) => setNeu(e.target.value)}
+            />
+          </label>
+          <label>
+            Passwort wiederholen
+            <input
+              className="ui-eingabe"
+              type="password"
+              autoComplete="new-password"
+              value={nochmal}
+              onChange={(e) => setNochmal(e.target.value)}
+            />
+          </label>
+          {fehler && (
+            <p role="alert" style={{ color: "var(--c-warnung)" }}>
+              {fehler}
+            </p>
+          )}
+          <button type="submit" className="ui-btn haupt" disabled={busy || neu.length < 8 || neu !== nochmal}>
+            Festlegen
+          </button>
+          <p className="ui-neben">
+            {nochmal && neu !== nochmal ? "Die beiden Eingaben stimmen nicht überein." : "Mindestens 8 Zeichen."}
+          </p>
+        </form>
+      </div>
+    );
+  }
+
+  if (start === "seitenleiste" && !mitName) {
+    return (
+      <div className="anmeldung">
+        <div className="content" style={{ margin: 0 }}>
+          <FluxLogo />
+          <p>
+            Hier ist noch kein Zugang eingerichtet. Öffne FLUX in der Seitenleiste von Home Assistant und lege dort
+            unter <i>Einstellungen, Nutzer & Zugriff</i> ein Passwort fest.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="anmeldung"><form className="content" style={{ margin: 0 }} onSubmit={anmelden}>
-      <FluxLogo />
-      {weg && <p role="status">Du bist abgemeldet.</p>}
-      {mitName ? <label>Name<input className="ui-eingabe" type="text" name="username" autoComplete="username" autoCapitalize="words" autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label> : <input type="text" name="username" autoComplete="username" value="FLUX" readOnly hidden />}
-      <label>Passwort<input className="ui-eingabe" type="password" name="password" autoComplete="current-password" autoFocus={!mitName} value={passwort} onChange={(e) => setPasswort(e.target.value)} aria-invalid={fehler ? true : undefined} /></label>
-      {fehler && <p role="alert" style={{ color: "var(--c-warnung)" }}>{fehler}</p>}
-      <Haken an={bleiben} onChange={setBleiben} label="Auf diesem Gerät angemeldet bleiben" />
-      <button type="submit" className="ui-btn haupt" disabled={busy || !passwort || (mitName && !name.trim())}>{busy ? "Anmeldung läuft …" : "Anmelden"}</button>
-      <p className="ui-neben">{start === "flux" ? <>Beim ersten Mal lautet das Passwort <b>flux</b>. Danach legst du ein eigenes fest.</> : bleiben ? "Passwort vergessen? Ein Verwalter kann dir ein neues geben." : "Die Anmeldung endet mit dem Schließen des Browsers, spätestens nach 12 Stunden ohne Nutzung."}</p>
-    </form></div>
+    <div className="anmeldung">
+      <form className="content" style={{ margin: 0 }} onSubmit={anmelden}>
+        <FluxLogo />
+        {weg && <p role="status">Du bist abgemeldet.</p>}
+        {mitName ? (
+          <label>
+            Name
+            <input
+              className="ui-eingabe"
+              type="text"
+              name="username"
+              autoComplete="username"
+              autoCapitalize="words"
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+        ) : (
+          <input type="text" name="username" autoComplete="username" value="FLUX" readOnly hidden />
+        )}
+        <label>
+          Passwort
+          <input
+            className="ui-eingabe"
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            autoFocus={!mitName}
+            value={passwort}
+            onChange={(e) => setPasswort(e.target.value)}
+            aria-invalid={fehler ? true : undefined}
+          />
+        </label>
+        {fehler && (
+          <p role="alert" style={{ color: "var(--c-warnung)" }}>
+            {fehler}
+          </p>
+        )}
+        <Haken an={bleiben} onChange={setBleiben} label="Auf diesem Gerät angemeldet bleiben" />
+        <button type="submit" className="ui-btn haupt" disabled={busy || !passwort || (mitName && !name.trim())}>
+          {busy ? "Anmeldung läuft …" : "Anmelden"}
+        </button>
+        <p className="ui-neben">
+          {start === "flux" ? (
+            <>
+              Beim ersten Mal lautet das Passwort <b>flux</b>. Danach legst du ein eigenes fest.
+            </>
+          ) : bleiben ? (
+            "Passwort vergessen? Ein Verwalter kann dir ein neues geben."
+          ) : (
+            "Die Anmeldung endet mit dem Schließen des Browsers, spätestens nach 12 Stunden ohne Nutzung."
+          )}
+        </p>
+      </form>
+    </div>
   );
 }

@@ -9,9 +9,10 @@ export const SEITEN: Seitenname[] = ["links", "rechts"];
 // Die gegenüberliegende Seite.
 export const andere = (s: Seitenname): Seitenname => (s === "links" ? "rechts" : "links");
 
-// Seite je Eintrag, in der Reihenfolge der Anzeige. Hat noch niemand etwas zugeordnet, steht die erste Hälfte links und die
-// zweite rechts. Danach kommt Neues ohne Angabe nach rechts.
+// Seite je Eintrag, in der Reihenfolge der Anzeige. Hat noch niemand etwas zugeordnet, steht die erste Hälfte links und
+// die zweite rechts. Danach kommt Neues ohne Angabe nach rechts.
 export function seitenVon(l: Array<{ id: string; seite?: Seitenname }>): Map<string, Seitenname> {
-  const offen = !l.some((x) => x.seite), halb = Math.ceil(l.length / 2);
+  const offen = !l.some((x) => x.seite);
+  const halb = Math.ceil(l.length / 2);
   return new Map(l.map((x, i) => [x.id, x.seite ?? (offen && i < halb ? "links" : "rechts")]));
 }

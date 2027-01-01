@@ -10,7 +10,11 @@
 //
 // Die Schlüssel entsprechen den CSS-Raster-Variablen --fs-<key> in app.css.
 
-export interface FontSizeEntry { desktop: number; mobile: number; }
+export interface FontSizeEntry {
+  desktop: number;
+  mobile: number;
+}
+
 export type FontSizeConfig = Record<string, FontSizeEntry>;
 
 // Reihenfolge/Metadaten der Text-Typen für die UI (Label + Beschreibung).
@@ -33,22 +37,22 @@ export const FONT_TYPES: Array<{ key: string; label: string; wo: string }> = [
 ];
 
 export const FONT_SIZE_DEFAULTS: FontSizeConfig = {
-  h1:    { desktop: 26, mobile: 20 },
-  h2:    { desktop: 20, mobile: 16 },
-  h3:    { desktop: 18, mobile: 14 },
-  h4:    { desktop: 16, mobile: 12 },
-  body:  { desktop: 14, mobile: 11 },
-  hint:  { desktop: 14, mobile: 10 },
+  h1: { desktop: 26, mobile: 20 },
+  h2: { desktop: 20, mobile: 16 },
+  h3: { desktop: 18, mobile: 14 },
+  h4: { desktop: 16, mobile: 12 },
+  body: { desktop: 14, mobile: 11 },
+  hint: { desktop: 14, mobile: 10 },
   table: { desktop: 13, mobile: 10 },
   small: { desktop: 12, mobile: 10 },
-  tiny:  { desktop: 11, mobile: 9 },
+  tiny: { desktop: 11, mobile: 9 },
   "diagram-value": { desktop: 14, mobile: 14 },
-  "diagram-text":  { desktop: 20, mobile: 20 },
-  kpi:   { desktop: 24, mobile: 20 },
-  nav:   { desktop: 15, mobile: 15 },
+  "diagram-text": { desktop: 20, mobile: 20 },
+  kpi: { desktop: 24, mobile: 20 },
+  nav: { desktop: 15, mobile: 15 },
   charttitle: { desktop: 15, mobile: 15 },
   badge: { desktop: 12, mobile: 12 },
-  axis:  { desktop: 10, mobile: 10 },
+  axis: { desktop: 10, mobile: 10 },
 };
 
 const STYLE_ID = "flux-font-sizes-mobile";
@@ -82,6 +86,7 @@ export function applyFontSizes(cfg: FontSizeConfig | undefined | null): void {
     el.id = STYLE_ID;
     document.head.appendChild(el);
   }
+
   el.textContent =
     `:root {\n${desktopLines.join("\n")}\n}\n` +
     `@media (max-width: 800px) {\n  :root {\n${mobileLines.join("\n")}\n  }\n}`;

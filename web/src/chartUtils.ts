@@ -14,11 +14,18 @@ export function niceScale(rawMax: number, targetSteps = 5): { max: number; ticks
   const mag = Math.pow(10, Math.floor(Math.log10(rough)));
   const norm = rough / mag;
   let step: number;
-  if (norm <= 1) step = 1;
-  else if (norm <= 2) step = 2;
-  else if (norm <= 2.5) step = 2.5;
-  else if (norm <= 5) step = 5;
-  else step = 10;
+  if (norm <= 1) {
+    step = 1;
+  } else if (norm <= 2) {
+    step = 2;
+  } else if (norm <= 2.5) {
+    step = 2.5;
+  } else if (norm <= 5) {
+    step = 5;
+  } else {
+    step = 10;
+  }
+
   step *= mag;
   const max = Math.ceil(rawMax / step) * step;
   const ticks: number[] = [];

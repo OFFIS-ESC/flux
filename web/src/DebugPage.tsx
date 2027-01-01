@@ -9,10 +9,35 @@ import { Formular, TextFeld, WahlFeld, speichereDatei } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
 import { sende } from "./wpSteuerung";
 
-interface Eintrag { id: number; ts: string; level: number; source: string; msg: string }
-interface Daten { logs: Eintrag[]; counts: Record<string, number>; minStoreLevel: number }
-const STUFEN = [{ v: 10, id: "debug", l: "Details", farbe: "#a9b6ae" }, { v: 20, id: "info", l: "Hinweise", farbe: "#3d9142" }, { v: 30, id: "warn", l: "Warnungen", farbe: "#c77f14" }, { v: 40, id: "error", l: "Fehler", farbe: "#c62f26" }];
-const zeit = (s: string) => new Date(s).toLocaleString("de-DE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+interface Eintrag {
+  id: number;
+  ts: string;
+  level: number;
+  source: string;
+  msg: string;
+}
+
+interface Daten {
+  logs: Eintrag[];
+  counts: Record<string, number>;
+  minStoreLevel: number;
+}
+
+const STUFEN = [
+  { v: 10, id: "debug", l: "Details", farbe: "#a9b6ae" },
+  { v: 20, id: "info", l: "Hinweise", farbe: "#3d9142" },
+  { v: 30, id: "warn", l: "Warnungen", farbe: "#c77f14" },
+  { v: 40, id: "error", l: "Fehler", farbe: "#c62f26" },
+];
+
+const zeit = (s: string) =>
+  new Date(s).toLocaleString("de-DE", {
+    day: "numeric",
+    month: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 
 export function DebugPage() {
   const [d, setD] = useState<Daten | null>(null);
@@ -24,28 +49,144 @@ export function DebugPage() {
   const [n, setN] = useState(50);
   const [m, setM] = useState<Rueckmeldung | null>(null);
   const zu = useCallback(() => setM(null), []);
-  const lade = useCallback(async () => { try { const r = await fetch(`api/logs?min=${ab}&limit=2000`), j = await r.json(); if (!r.ok || !Array.isArray(j.logs)) throw new Error(); setD(j); setFehler(false); } catch { setFehler(true); } }, [ab]);
-  useEffect(() => { lade(); if (!laufend) return; const t = setInterval(lade, 4000); return () => clearInterval(t); }, [lade, laufend]);
+  const lade = useCallback(async () => {
+    try {
+      const r = await fetch(`api/logs?min=${ab}&limit=2000`);
+      const j = await r.json();
+      if (!r.ok || !Array.isArray(j.logs)) throw new Error();
+      setD(j);
+      setFehler(false);
+    } catch {
+      setFehler(true);
+    }
+  }, [ab]);
+
+  useEffect(() => {
+    lade();
+    if (!laufend) return;
+    const t = setInterval(lade, 4000);
+    return () => clearInterval(t);
+  }, [lade, laufend]);
+
   useEffect(() => setN(50), [ab, quelle, suche]);
 
-  const tue = async (r: Promise<any>, text: string) => { const x = await r; setM(x.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${x.error}` }); lade(); };
-  const alle = d?.logs ?? [], s = suche.trim().toLowerCase(), quellen = [...new Set([...alle.map((l) => l.source), quelle].filter(Boolean))].sort((a, b) => a.localeCompare(b, "de"));
-  const liste = alle.filter((l) => (!quelle || l.source === quelle) && (!s || `${l.source} ${l.msg}`.toLowerCase().includes(s)));
+  const tue = async (r: Promise<any>, text: string) => {
+    const x = await r;
+    setM(x.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${x.error}` });
+    lade();
+  };
+
+  const alle = d?.logs ?? [];
+  const s = suche.trim().toLowerCase();
+  const quellen = [...new Set([...alle.map((l) => l.source), quelle].filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b, "de"),
+  );
+  const liste = alle.filter(
+    (l) => (!quelle || l.source === quelle) && (!s || `${l.source} ${l.msg}`.toLowerCase().includes(s)),
+  );
   const stufe = (l: number) => STUFEN.find((x) => x.v === l) ?? STUFEN[1];
   return (
-    <Seite titel="Debugging" info={<p>Meldungen des FLUX-Servers, die neuesten zuerst. Sie helfen bei der Fehlersuche, zum Beispiel wenn eine Quelle keine Werte liefert.</p>}>
-      {fehler && <Hinweisbox art="fehler">Die Meldungen konnten nicht geladen werden. <button type="button" className="ui-btn" onClick={lade}>Erneut versuchen</button></Hinweisbox>}
-      <Karte titel="Meldungen" zusatz={d ? `${d.counts.error ?? 0} Fehler, ${d.counts.warn ?? 0} Warnungen gespeichert` : undefined}>
-        <Umschalter label="Anzeigen" optionen={[{ v: 0, l: "Alle" }, { v: 30, l: "ab Warnung" }, { v: 40, l: "Fehler" }]} wert={ab} onChange={setAb} />
-        <div style={{ margin: "10px 0" }}><Formular><WahlFeld label="Bereich" wert={quelle} optionen={[["", "alle"], ...quellen.map((q) => [q, q] as [string, string])]} onChange={setQuelle} /><TextFeld label="Suche" wert={suche} platzhalter="Text in der Meldung" onChange={setSuche} /></Formular></div>
+    <Seite
+      titel="Debugging"
+      info={
+        <p>
+          Meldungen des FLUX-Servers, die neuesten zuerst. Sie helfen bei der Fehlersuche, zum Beispiel wenn eine Quelle
+          keine Werte liefert.
+        </p>
+      }
+    >
+      {fehler && (
+        <Hinweisbox art="fehler">
+          Die Meldungen konnten nicht geladen werden.{" "}
+          <button type="button" className="ui-btn" onClick={lade}>
+            Erneut versuchen
+          </button>
+        </Hinweisbox>
+      )}
+      <Karte
+        titel="Meldungen"
+        zusatz={d ? `${d.counts.error ?? 0} Fehler, ${d.counts.warn ?? 0} Warnungen gespeichert` : undefined}
+      >
+        <Umschalter
+          label="Anzeigen"
+          optionen={[
+            { v: 0, l: "Alle" },
+            { v: 30, l: "ab Warnung" },
+            { v: 40, l: "Fehler" },
+          ]}
+          wert={ab}
+          onChange={setAb}
+        />
+        <div style={{ margin: "10px 0" }}>
+          <Formular>
+            <WahlFeld
+              label="Bereich"
+              wert={quelle}
+              optionen={[["", "alle"], ...quellen.map((q) => [q, q] as [string, string])]}
+              onChange={setQuelle}
+            />
+            <TextFeld label="Suche" wert={suche} platzhalter="Text in der Meldung" onChange={setSuche} />
+          </Formular>
+        </div>
         {d && !liste.length && <div className="ui-leer">Keine passenden Meldungen.</div>}
-        {liste.slice(0, n).map((l) => <Klappzeile key={l.id} punkt={stufe(l.level).farbe} name={<span className="db-text">{l.msg}</span>} neben={`${zeit(l.ts)}, ${l.source}`} />)}
-        {liste.length > n && <button type="button" className="ui-btn ui-abstand" onClick={() => setN(n + 200)}>Ältere anzeigen</button>}
+        {liste.slice(0, n).map((l) => (
+          <Klappzeile
+            key={l.id}
+            punkt={stufe(l.level).farbe}
+            name={<span className="db-text">{l.msg}</span>}
+            neben={`${zeit(l.ts)}, ${l.source}`}
+          />
+        ))}
+        {liste.length > n && (
+          <button type="button" className="ui-btn ui-abstand" onClick={() => setN(n + 200)}>
+            Ältere anzeigen
+          </button>
+        )}
       </Karte>
       <Karte titel="Aufzeichnung">
-        <div className="ui-wahlzeile"><div className="ui-schritt-text">Anzeige laufend aktualisieren</div><Schalter an={laufend} label="Anzeige laufend aktualisieren" onChange={setLaufend} /></div>
-        {d && <Formular><WahlFeld label="Speichern ab" wert={d.minStoreLevel} optionen={STUFEN.map((x) => [x.v, x.l] as [number, string])} hinweis="„Details“ nur zur Fehlersuche wählen, dabei verdrängen viele Meldungen schnell die älteren" onChange={(level) => tue(sende("api/logs/level", { level }), "Einstellung gespeichert.")} /></Formular>}
-        <div className="ui-reihe ui-abstand"><button type="button" className="ui-btn" disabled={!liste.length} onClick={() => speichereDatei(new Blob([liste.map((l) => `${l.ts}\t${stufe(l.level).id}\t${l.source}\t${l.msg}`).join("\n")], { type: "text/plain" }), `flux-meldungen-${isoLokal()}.txt`)}>Angezeigte herunterladen</button><button type="button" className="ui-btn gefahr" onClick={() => { if (window.confirm("Alle Meldungen löschen?")) tue(sende("api/logs", undefined, "DELETE"), "Meldungen gelöscht."); }}>Alle löschen</button></div>
+        <div className="ui-wahlzeile">
+          <div className="ui-schritt-text">Anzeige laufend aktualisieren</div>
+          <Schalter an={laufend} label="Anzeige laufend aktualisieren" onChange={setLaufend} />
+        </div>
+        {d && (
+          <Formular>
+            <WahlFeld
+              label="Speichern ab"
+              wert={d.minStoreLevel}
+              optionen={STUFEN.map((x) => [x.v, x.l] as [number, string])}
+              hinweis="„Details“ nur zur Fehlersuche wählen, dabei verdrängen viele Meldungen schnell die älteren"
+              onChange={(level) => tue(sende("api/logs/level", { level }), "Einstellung gespeichert.")}
+            />
+          </Formular>
+        )}
+        <div className="ui-reihe ui-abstand">
+          <button
+            type="button"
+            className="ui-btn"
+            disabled={!liste.length}
+            onClick={() =>
+              speichereDatei(
+                new Blob([liste.map((l) => `${l.ts}\t${stufe(l.level).id}\t${l.source}\t${l.msg}`).join("\n")], {
+                  type: "text/plain",
+                }),
+                `flux-meldungen-${isoLokal()}.txt`,
+              )
+            }
+          >
+            Angezeigte herunterladen
+          </button>
+          <button
+            type="button"
+            className="ui-btn gefahr"
+            onClick={() => {
+              if (window.confirm("Alle Meldungen löschen?")) {
+                tue(sende("api/logs", undefined, "DELETE"), "Meldungen gelöscht.");
+              }
+            }}
+          >
+            Alle löschen
+          </button>
+        </div>
       </Karte>
       <Meldung m={m} onZu={zu} />
     </Seite>

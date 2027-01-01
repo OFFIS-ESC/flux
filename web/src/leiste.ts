@@ -8,37 +8,120 @@
 import type { MenuNode } from "./Menu";
 
 export const BEREICHE = [
-  { id: "strom", gruppe: "strom", label: "Strom", symbol: "blitz", seiten: ["stromschema", "verbraucher", "stromverbrauch", "stromerzeugung", "boersenstrompreis", "marstek", "energysharing", "smgw", "energiekosten", "eebus", "rueckblick"] },
-  { id: "waerme", gruppe: "waermepumpe", label: "Wärme", symbol: "waerme", seiten: ["waermeschema", "wp-energiefluss", "wp-monitoring", "wp-messwertverlauf", "wp-steuerung", "wp-fahrplan", "waermebilanz", "heizlast", "warmwasser", "brennstofftarif"] },
+  {
+    id: "strom",
+    gruppe: "strom",
+    label: "Strom",
+    symbol: "blitz",
+    seiten: [
+      "stromschema",
+      "verbraucher",
+      "stromverbrauch",
+      "stromerzeugung",
+      "boersenstrompreis",
+      "marstek",
+      "energysharing",
+      "smgw",
+      "energiekosten",
+      "eebus",
+      "rueckblick",
+    ],
+  },
+  {
+    id: "waerme",
+    gruppe: "waermepumpe",
+    label: "Wärme",
+    symbol: "waerme",
+    seiten: [
+      "waermeschema",
+      "wp-energiefluss",
+      "wp-monitoring",
+      "wp-messwertverlauf",
+      "wp-steuerung",
+      "wp-fahrplan",
+      "waermebilanz",
+      "heizlast",
+      "warmwasser",
+      "brennstofftarif",
+    ],
+  },
   { id: "wasser", gruppe: "wasser", label: "Wasser", symbol: "tropfen", seiten: ["wasserverbrauch", "wassertarif"] },
-  { id: "mobilitaet", gruppe: "mobilitaet", label: "Mobilität", symbol: "auto", seiten: ["elektroauto", "spritpreise", "ladeplaner"] },
-  { id: "sicherheit", gruppe: "sicherheit", label: "Sicherheit", symbol: "schild", seiten: ["kameras", "zugangskontrolle", "urlaub"] },
+  {
+    id: "mobilitaet",
+    gruppe: "mobilitaet",
+    label: "Mobilität",
+    symbol: "auto",
+    seiten: ["elektroauto", "spritpreise", "ladeplaner"],
+  },
+  {
+    id: "sicherheit",
+    gruppe: "sicherheit",
+    label: "Sicherheit",
+    symbol: "schild",
+    seiten: ["kameras", "zugangskontrolle", "urlaub"],
+  },
 ] as const;
+
 const ANDERE = ["einstellungen", "hilfe"]; // haben keinen Platz in der Leiste
 const PLATZ = 12; // so viele Zeichen passen unter ein Symbol
 
-export interface Bereich { id: string; label: string; titel: string; symbol: (typeof BEREICHE)[number]["symbol"]; blaetter: Blatt[] }
+export interface Bereich {
+  id: string;
+  label: string;
+  titel: string;
+  symbol: (typeof BEREICHE)[number]["symbol"];
+  blaetter: Blatt[];
+}
+
 export type Blatt = MenuNode & { unter?: string }; // `unter`: Name der Gruppe innerhalb des Bereichs
 
 // Bereiche der unteren Leiste, abgeleitet aus dem Menü des Nutzers.
 export function leistenBereiche(menue: MenuNode[]): Bereich[] {
   const gruppen: MenuNode[] = [];
-  const sammle = (l: MenuNode[]) => { for (const n of l) if (n.children) { gruppen.push(n); sammle(n.children); } };
+  const sammle = (l: MenuNode[]) => {
+    for (const n of l) {
+      if (n.children) {
+        gruppen.push(n);
+        sammle(n.children);
+      }
+    }
+  };
+
   sammle(menue);
   const zu = new Map<string, MenuNode>();
-  for (const b of BEREICHE) { const g = gruppen.find((x) => x.id === b.gruppe); if (g) zu.set(b.id, g); }
-  for (const b of BEREICHE) if (!zu.has(b.id)) {
-    const treffer = (g: MenuNode) => g.children!.filter((c) => (b.seiten as readonly string[]).includes(c.id)).length;
-    const frei = gruppen.filter((g) => !ANDERE.includes(g.id) && ![...zu.values()].includes(g) && treffer(g) > 0).sort((x, y) => treffer(y) - treffer(x))[0];
-    if (frei) zu.set(b.id, frei);
+  for (const b of BEREICHE) {
+    const g = gruppen.find((x) => x.id === b.gruppe);
+    if (g) zu.set(b.id, g);
   }
+
+  for (const b of BEREICHE) {
+    if (!zu.has(b.id)) {
+      const treffer = (g: MenuNode) => g.children!.filter((c) => (b.seiten as readonly string[]).includes(c.id)).length;
+      const frei = gruppen
+        .filter((g) => !ANDERE.includes(g.id) && ![...zu.values()].includes(g) && treffer(g) > 0)
+        .sort((x, y) => treffer(y) - treffer(x))[0];
+      if (frei) zu.set(b.id, frei);
+    }
+  }
+
   const vergeben = new Set(zu.values());
   // Liegt ein Bereich in einem anderen, zeigt nur er selbst seine Seiten.
   // Alles steht flach auf einem Blatt, Gruppen sind dort nur Zwischenüberschriften.
-  const blaetter = (l: MenuNode[], unter?: string): Blatt[] => l.flatMap((n) => (n.children ? (vergeben.has(n) ? [] : blaetter(n.children, n.label)) : [unter ? { ...n, unter } : n]));
+  const blaetter = (l: MenuNode[], unter?: string): Blatt[] =>
+    l.flatMap((n) =>
+      n.children ? (vergeben.has(n) ? [] : blaetter(n.children, n.label)) : [unter ? { ...n, unter } : n],
+    );
   const rest = blaetter(menue.filter((n) => !ANDERE.includes(n.id)));
   return BEREICHE.map((b) => {
-    const g = zu.get(b.id), titel = g?.label || b.label;
-    return { id: b.id, symbol: b.symbol, titel, label: titel.length <= PLATZ ? titel : b.label, blaetter: g ? blaetter(g.children!) : rest.filter((n) => (b.seiten as readonly string[]).includes(n.id)) };
-  }).filter((b) => b.blaetter.some((n) => n.id !== "urlaub")); // allein lohnt er keinen eigenen Bereich, dann führt der Weg über das Menü
+    const g = zu.get(b.id);
+    const titel = g?.label || b.label;
+    return {
+      id: b.id,
+      symbol: b.symbol,
+      titel,
+      label: titel.length <= PLATZ ? titel : b.label,
+      blaetter: g ? blaetter(g.children!) : rest.filter((n) => (b.seiten as readonly string[]).includes(n.id)),
+    };
+    // allein lohnt er keinen eigenen Bereich, dann führt der Weg über das Menü
+  }).filter((b) => b.blaetter.some((n) => n.id !== "urlaub"));
 }

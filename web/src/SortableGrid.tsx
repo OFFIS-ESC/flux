@@ -42,9 +42,16 @@ export function applyOrder<T extends { id: string }>(items: T[], order: string[]
 // Browser-Speicher, sodass schon der erste Bildaufbau richtig sortiert ist.
 type OrderMap = Record<string, string[]>;
 const LS_KEY = "fluxTileOrder";
+
 let orderCache: OrderMap | null = (() => {
-  try { const r = localStorage.getItem(LS_KEY); return r ? (JSON.parse(r) as OrderMap) : null; } catch { return null; }
+  try {
+    const r = localStorage.getItem(LS_KEY);
+    return r ? (JSON.parse(r) as OrderMap) : null;
+  } catch {
+    return null;
+  }
 })();
+
 let orderPromise: Promise<OrderMap | null> | null = null;
 let orderGeladenAm = 0;
 // Wessen Kacheln gerade bearbeitet werden. Leer heißt: die eigenen.
@@ -52,19 +59,35 @@ let fuer = "";
 const NEU = "fluxTileOrderNeu";
 // Nutzer oder Vorlage, deren Kacheln gerade zu sehen sind.
 export const kachelFuer = (): string => fuer;
+
 // Kacheln einer anderen Person oder der Vorlage bearbeiten, nur für Verwalter. Mit "" zurück zu den eigenen.
-export function setzeKachelFuer(f: string): void { fuer = f; vergissOrder(); }
+export function setzeKachelFuer(f: string): void {
+  fuer = f;
+  vergissOrder();
+}
+
 // Reihenfolge neu vom Server holen, zum Beispiel nach einem Wechsel des Nutzers.
-export function vergissOrder(): void { orderCache = null; orderPromise = null; window.dispatchEvent(new Event(NEU)); }
+export function vergissOrder(): void {
+  orderCache = null;
+  orderPromise = null;
+  window.dispatchEvent(new Event(NEU));
+}
+
 // Angabe für Anfragen an den Server, als Teil der Adresse.
 export const fuerAdresse = (): string => (fuer ? `?fuer=${encodeURIComponent(fuer)}` : "");
 // Dieselbe Angabe für den Inhalt einer Anfrage.
 export const fuerInhalt = (): { fuer?: string } => (fuer ? { fuer } : {});
 window.addEventListener("fluxabgemeldet", () => setzeKachelFuer(""));
+
 function merkeOrder(): void {
   if (fuer) return; // im Browser liegen nur die eigenen
-  try { localStorage.setItem(LS_KEY, JSON.stringify(orderCache ?? {})); } catch { /* ignore */ }
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(orderCache ?? {}));
+  } catch {
+    /* ignore */
+  }
 }
+
 function ladeOrder(): Promise<OrderMap | null> {
   // Höchstens alle 30 s neu vom Server holen; dazwischen teilen sich alle Grids
   // denselben Abruf.
@@ -74,11 +97,15 @@ function ladeOrder(): Promise<OrderMap | null> {
     orderPromise = fetch(`api/tileorder${fuerAdresse()}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (wer === fuer && d?.order && typeof d.order === "object") { orderCache = d.order as OrderMap; merkeOrder(); }
+        if (wer === fuer && d?.order && typeof d.order === "object") {
+          orderCache = d.order as OrderMap;
+          merkeOrder();
+        }
         return orderCache;
       })
       .catch(() => orderCache);
   }
+
   return orderPromise;
 }
 
@@ -97,26 +124,41 @@ export function useTileOrder(bereich: string): {
   useEffect(() => {
     let ok = true;
     setOrder(ausCache());
-    const lade = () => void ladeOrder().then(() => { if (ok) setOrder(ausCache()); });
-    lade(); window.addEventListener(NEU, lade);
-    return () => { ok = false; window.removeEventListener(NEU, lade); };
+    const lade = () =>
+      void ladeOrder().then(() => {
+        if (ok) setOrder(ausCache());
+      });
+    lade();
+    window.addEventListener(NEU, lade);
+    return () => {
+      ok = false;
+      window.removeEventListener(NEU, lade);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bereich]);
 
-  const save = useCallback((ids: string[]) => {
-    // Teilen sich zwei Raster einen Bereich (Gesamtansicht links und rechts), bleibt die Reihenfolge der anderen Kacheln erhalten.
-    ids = [...ids, ...(orderCache?.[bereich] ?? []).filter((x) => !ids.includes(x))];
-    setOrder(ids);
-    orderCache = { ...(orderCache ?? {}), [bereich]: ids };
-    merkeOrder();
-    void befehl("api/tileorder", { bereich, ids, ...fuerInhalt() }, "Reihenfolge nicht gespeichert");
-  }, [bereich]);
+  const save = useCallback(
+    (ids: string[]) => {
+      // Teilen sich zwei Raster einen Bereich (Gesamtansicht links und rechts), bleibt die Reihenfolge der anderen
+      // Kacheln erhalten.
+      ids = [...ids, ...(orderCache?.[bereich] ?? []).filter((x) => !ids.includes(x))];
+      setOrder(ids);
+      orderCache = { ...(orderCache ?? {}), [bereich]: ids };
+      merkeOrder();
+      void befehl("api/tileorder", { bereich, ids, ...fuerInhalt() }, "Reihenfolge nicht gespeichert");
+    },
+    [bereich],
+  );
 
   return { order, save };
 }
 
 export function SortableGrid({
-  bereich, className, items, disabled, sortMode,
+  bereich,
+  className,
+  items,
+  disabled,
+  sortMode,
 }: {
   bereich: string;
   className?: string;
@@ -149,14 +191,20 @@ export function SortableGrid({
     dragId.current = id;
     e.dataTransfer.effectAllowed = "move";
     // Firefox verlangt gesetzte Daten, damit das Ziehen startet.
-    try { e.dataTransfer.setData("text/plain", id); } catch { /* ignore */ }
+    try {
+      e.dataTransfer.setData("text/plain", id);
+    } catch {
+      /* ignore */
+    }
   };
+
   const onDragOver = (id: string) => (e: React.DragEvent) => {
     if (!aktiv || dragId.current == null) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     if (id !== overId) setOverId(id);
   };
+
   const onDrop = (targetId: string) => (e: React.DragEvent) => {
     if (!aktiv) return;
     e.preventDefault();
@@ -173,7 +221,11 @@ export function SortableGrid({
     setIds(cur);
     save(cur);
   };
-  const onDragEnd = () => { dragId.current = null; setOverId(null); };
+
+  const onDragEnd = () => {
+    dragId.current = null;
+    setOverId(null);
+  };
 
   return (
     <div className={className}>

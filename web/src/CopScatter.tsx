@@ -11,7 +11,14 @@ import { Gleichung, StreuDiagramm, regression } from "./ui/Diagramm";
 import { WP_FARBEN } from "./ui/farben";
 import { useZeitraum } from "./ui/zeitraum";
 
-interface Punkt { datum: string; temp: number; cop: number; strom: number; waerme: number; }
+interface Punkt {
+  datum: string;
+  temp: number;
+  cop: number;
+  strom: number;
+  waerme: number;
+}
+
 const datum = (d: string) => d.split("-").reverse().join(".");
 
 export function CopScatter({ frage = "" }: { frage?: string }) {
@@ -22,28 +29,83 @@ export function CopScatter({ frage = "" }: { frage?: string }) {
 
   useEffect(() => {
     let ab = false;
-    fetch(`api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}${frage}`).then((r) => r.json()).then((j) => {
-      if (!ab && j.ok) { setHeiz(j.heiz ?? []); setWw(j.ww ?? []); }
-    }).catch(() => {});
-    return () => { ab = true; };
+    fetch(`api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}${frage}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (!ab && j.ok) {
+          setHeiz(j.heiz ?? []);
+          setWw(j.ww ?? []);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      ab = true;
+    };
   }, [von, bis, frage]);
 
-  const reihen = useMemo(() => [
-    { id: "heiz", label: "Heizen", farbe: WP_FARBEN.heizen as string, daten: heiz },
-    { id: "ww", label: "Warmwasser", farbe: WP_FARBEN.warmwasserText as string, daten: ww },
-  ].map((r) => ({ ...r, reg: regression(r.daten.map((p) => ({ x: p.temp, y: p.cop }))) })), [heiz, ww]);
+  const reihen = useMemo(
+    () =>
+      [
+        { id: "heiz", label: "Heizen", farbe: WP_FARBEN.heizen as string, daten: heiz },
+        { id: "ww", label: "Warmwasser", farbe: WP_FARBEN.warmwasserText as string, daten: ww },
+      ].map((r) => ({ ...r, reg: regression(r.daten.map((p) => ({ x: p.temp, y: p.cop }))) })),
+    [heiz, ww],
+  );
+
   const da = reihen.filter((r) => !aus.has(r.id) && r.daten.length > 0);
 
   return (
-    <Karte titel="COP und Außentemperatur" rechts={<>{wahl}<ChartDownloadButton dateiname="cop-ueber-aussentemperatur" /></>}
-      info={<p>Jeder Punkt ist ein Tag: die mittlere Außentemperatur während des jeweiligen Betriebs gegen den erreichten COP. Die Linie ist die Ausgleichsgerade je Betriebsart; x ist die Außentemperatur, y der COP. R² gibt an, wie viel der Schwankung sich aus der Temperatur erklärt.</p>}>
-      {heiz.length + ww.length === 0 ? <div className="ui-leer">Für diesen Zeitraum liegen noch keine nach Betriebsart getrennten COP-Werte vor.</div> : (
-        <StreuDiagramm beschreibung="COP über der Außentemperatur, ein Punkt je Tag" xName="Außentemperatur" xEinheit="°C"
-          reihen={da.map((r) => ({ id: r.id, label: r.label, farbe: r.farbe, gerade: r.reg, punkte: r.daten.map((p) => ({ x: p.temp, y: p.cop, titel: datum(p.datum), zeilen: [
-            { label: r.label, wert: `COP ${nf(p.cop, 2)}` }, { label: "Außen", wert: `${nf(p.temp, 1)} °C` }, { label: "Strom", wert: `${nf(p.strom, 2)} kWh` }, { label: "Wärme", wert: `${nf(p.waerme, 2)} kWh` }] })) }))} />
+    <Karte
+      titel="COP und Außentemperatur"
+      rechts={
+        <>
+          {wahl}
+          <ChartDownloadButton dateiname="cop-ueber-aussentemperatur" />
+        </>
+      }
+      info={
+        <p>
+          Jeder Punkt ist ein Tag: die mittlere Außentemperatur während des jeweiligen Betriebs gegen den erreichten
+          COP. Die Linie ist die Ausgleichsgerade je Betriebsart; x ist die Außentemperatur, y der COP. R² gibt an, wie
+          viel der Schwankung sich aus der Temperatur erklärt.
+        </p>
+      }
+    >
+      {heiz.length + ww.length === 0 ? (
+        <div className="ui-leer">Für diesen Zeitraum liegen noch keine nach Betriebsart getrennten COP-Werte vor.</div>
+      ) : (
+        <StreuDiagramm
+          beschreibung="COP über der Außentemperatur, ein Punkt je Tag"
+          xName="Außentemperatur"
+          xEinheit="°C"
+          reihen={da.map((r) => ({
+            id: r.id,
+            label: r.label,
+            farbe: r.farbe,
+            gerade: r.reg,
+            punkte: r.daten.map((p) => ({
+              x: p.temp,
+              y: p.cop,
+              titel: datum(p.datum),
+              zeilen: [
+                { label: r.label, wert: `COP ${nf(p.cop, 2)}` },
+                { label: "Außen", wert: `${nf(p.temp, 1)} °C` },
+                { label: "Strom", wert: `${nf(p.strom, 2)} kWh` },
+                { label: "Wärme", wert: `${nf(p.waerme, 2)} kWh` },
+              ],
+            })),
+          }))}
+        />
       )}
-      <Legende aus={aus} onToggle={toggle} eintraege={reihen.map((r) => ({ id: r.id, label: r.label, farbe: r.farbe, wert: `${r.daten.length} Tage` }))} />
-      {da.map((r) => <Gleichung key={r.id} name={r.label} farbe={r.farbe} reg={r.reg} />)}
+      <Legende
+        aus={aus}
+        onToggle={toggle}
+        eintraege={reihen.map((r) => ({ id: r.id, label: r.label, farbe: r.farbe, wert: `${r.daten.length} Tage` }))}
+      />
+      {da.map((r) => (
+        <Gleichung key={r.id} name={r.label} farbe={r.farbe} reg={r.reg} />
+      ))}
     </Karte>
   );
 }

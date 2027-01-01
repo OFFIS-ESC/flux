@@ -9,7 +9,22 @@ import L from "leaflet";
 // verbietet dessen Vorgabe das, die Karte zeigt dann nur „Access blocked“. Deshalb legt FLUX es je Anfrage selbst fest.
 // Gesendet wird nur die Herkunft, nicht die ganze Adresse.
 const HERKUNFT = "strict-origin-when-cross-origin";
+
 // Kartenbild von OpenStreetMap für Leaflet.
-export const osmKarte = (k: L.Map) => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, referrerPolicy: HERKUNFT, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende' }).addTo(k);
+export const osmKarte = (k: L.Map) =>
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    referrerPolicy: HERKUNFT,
+    attribution:
+      '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende',
+  }).addTo(k);
+
 // Adresse suchen. Es wird nur der beste Treffer geholt.
-export const osmSuche = async (q: string) => { const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`, { headers: { "Accept-Language": "de" }, referrerPolicy: HERKUNFT }); if (!r.ok) throw new Error(); return r.json(); };
+export const osmSuche = async (q: string) => {
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`, {
+    headers: { "Accept-Language": "de" },
+    referrerPolicy: HERKUNFT,
+  });
+  if (!r.ok) throw new Error();
+  return r.json();
+};

@@ -7,23 +7,23 @@
    dort werden die Variablen zur Laufzeit überschrieben. Standardwerte hier:
    ============================================================================ */
 :root {
-  --fs-h1: 26px;   /* Seiten-Hauptüberschrift (h1)               */
-  --fs-h2: 20px;   /* Seitentitel (h2)                           */
-  --fs-h3: 18px;   /* Block-/Kartenüberschrift                   */
-  --fs-h4: 16px;   /* Zwischenüberschrift                        */
+  --fs-h1: 26px; /* Seiten-Hauptüberschrift (h1)               */
+  --fs-h2: 20px; /* Seitentitel (h2)                           */
+  --fs-h3: 18px; /* Block-/Kartenüberschrift                   */
+  --fs-h4: 16px; /* Zwischenüberschrift                        */
   --fs-body: 14px; /* Normaler Text (Basis)                      */
   --fs-hint: 14px; /* Erklärtext / Hinweis                       */
-  --fs-table: 13px;/* Text in Tabellen                           */
-  --fs-small: 12px;/* Kleine Beschriftungen / Detail / Tags      */
+  --fs-table: 13px; /* Text in Tabellen                           */
+  --fs-small: 12px; /* Kleine Beschriftungen / Detail / Tags      */
   --fs-tiny: 11px; /* Sehr kleine Angaben (Fußzeile, Version)    */
   /* Ergänzende Text-Typen (ebenfalls auf der Visualisierungsseite anpassbar) */
   --fs-diagram-value: 14px; /* Messwerte an den Diagramm-Knoten          */
-  --fs-diagram-text: 20px;  /* Große Texte im Übersichts-Diagramm        */
-  --fs-kpi: 24px;           /* Große Kennzahl-Werte (Statistik-Karten)   */
-  --fs-nav: 15px;           /* Seitenleiste / Menü                       */
-  --fs-charttitle: 15px;    /* Chart-/Tabellen-Titel                     */
-  --fs-badge: 12px;         /* Status-Badges                             */
-  --fs-axis: 10px;          /* Diagramm-Achsenbeschriftung               */
+  --fs-diagram-text: 20px; /* Große Texte im Übersichts-Diagramm        */
+  --fs-kpi: 24px; /* Große Kennzahl-Werte (Statistik-Karten)   */
+  --fs-nav: 15px; /* Seitenleiste / Menü                       */
+  --fs-charttitle: 15px; /* Chart-/Tabellen-Titel                     */
+  --fs-badge: 12px; /* Status-Badges                             */
+  --fs-axis: 10px; /* Diagramm-Achsenbeschriftung               */
 }
 
 html {
@@ -75,10 +75,18 @@ body {
   font-size: inherit;
 }
 /* Überschriften über zentrale Raster-Variablen. */
-.content h1 { font-size: var(--fs-h1); }
-.content h2 { font-size: var(--fs-h2); }
-.content h3 { font-size: var(--fs-h4); }
-.content h4 { font-size: var(--fs-body); }
+.content h1 {
+  font-size: var(--fs-h1);
+}
+.content h2 {
+  font-size: var(--fs-h2);
+}
+.content h3 {
+  font-size: var(--fs-h4);
+}
+.content h4 {
+  font-size: var(--fs-body);
+}
 
 .loading {
   padding: 80px;
@@ -438,10 +446,19 @@ caption {
 /* Kompakte Schnellauswahl aller Quellen oben auf der Seite. */
 /* Kurzes Hervorheben der angesprungenen Box. */
 @keyframes srcHighlight {
-  0% { box-shadow: 0 0 0 3px #76b90066; background: var(--k-lauf); }
-  100% { box-shadow: 0 0 0 0 transparent; }
+  0% {
+    box-shadow: 0 0 0 3px #76b90066;
+    background: var(--k-lauf);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
 }
-.src-fields-head { font-size: var(--fs-table); color: var(--g-neben); margin-bottom: 6px; }
+.src-fields-head {
+  font-size: var(--fs-table);
+  color: var(--g-neben);
+  margin-bottom: 6px;
+}
 
 /* === Mobile Anpassungen ans Dateiende verschoben, damit sie die
    Basis-Regeln zuverlässig überschreiben (CSS-Kaskade nach Reihenfolge) === */
@@ -450,8 +467,8 @@ caption {
   html {
     font-size: var(--fs-h3);
   }
-/* Seiten und Tabellen-Wrapper: volle Breite, kein fixes 800 */
-.page {
+  /* Seiten und Tabellen-Wrapper: volle Breite, kein fixes 800 */
+  .page {
     width: 100% !important;
     max-width: 100% !important;
     padding-left: 8px;
@@ -477,12 +494,17 @@ caption {
   }
   /* Auf Mobil ist die html-Basisschrift vergrößert (--fs-h3); die Menü-Links erben
      das und werden zu groß. Hier feste, kompakte Schriftgrößen je Menü-Ebene. */
-  .sidebar-link, .sidebar-group-label { font-size: var(--fs-body); }
+  .sidebar-link,
+  .sidebar-group-label {
+    font-size: var(--fs-body);
+  }
   /* Zweite UND dritte Ebene exakt gleich groß (eine gemeinsame Regel, damit keine
      Spezifitäts-/Reihenfolge-Konflikte entstehen). */
   .sidebar-link.sub,
   .sidebar-subgroup-label.sub,
-  .sidebar-link.sub.sub3 { font-size: var(--fs-small); }
+  .sidebar-link.sub.sub3 {
+    font-size: var(--fs-small);
+  }
 
   .sidebar-close {
     display: inline-block;
@@ -498,15 +520,32 @@ caption {
 
 /* Icon-Auswahl im Quelleneditor */
 .src-icon-opt {
-  width: 32px; height: 32px; font-size: 17px; line-height: 1;
-  border: 1px solid var(--g-rand2); border-radius: 6px; background: var(--c-karte); cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  width: 32px;
+  height: 32px;
+  font-size: 17px;
+  line-height: 1;
+  border: 1px solid var(--g-rand2);
+  border-radius: 6px;
+  background: var(--c-karte);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
-.src-icon-opt:hover { border-color: #76b900; }
-.src-icon-opt.sel { border-color: #76b900; background: var(--g-hauch); box-shadow: 0 0 0 1px #76b900 inset; }
+.src-icon-opt:hover {
+  border-color: #76b900;
+}
+.src-icon-opt.sel {
+  border-color: #76b900;
+  background: var(--g-hauch);
+  box-shadow: 0 0 0 1px #76b900 inset;
+}
 
 /* Durchsuchbarer Icon-Picker */
-.icon-picker { position: relative; }
+.icon-picker {
+  position: relative;
+}
 .icon-quick {
   display: flex;
   flex-wrap: wrap;
@@ -515,23 +554,62 @@ caption {
   justify-content: flex-start;
 }
 .icon-more {
-  font-size: 13px; border: 1px solid var(--g-rand2); border-radius: 6px; background: var(--g-flaeche2);
-  padding: 4px 10px; cursor: pointer; height: 32px;
+  font-size: 13px;
+  border: 1px solid var(--g-rand2);
+  border-radius: 6px;
+  background: var(--g-flaeche2);
+  padding: 4px 10px;
+  cursor: pointer;
+  height: 32px;
 }
-.icon-more:hover { border-color: #76b900; }
+.icon-more:hover {
+  border-color: #76b900;
+}
 .icon-popover {
-  position: absolute; z-index: 50; top: 38px; left: 0;
-  width: 340px; max-width: 90vw; background: var(--c-karte); border: 1px solid var(--g-rand2);
-  border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); padding: 10px;
+  position: absolute;
+  z-index: 50;
+  top: 38px;
+  left: 0;
+  width: 340px;
+  max-width: 90vw;
+  background: var(--c-karte);
+  border: 1px solid var(--g-rand2);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  padding: 10px;
 }
-.icon-search { width: 100%; box-sizing: border-box; padding: 6px 8px; margin-bottom: 8px;
-  border: 1px solid var(--g-rand2); border-radius: 6px; font-size: 14px; }
-.icon-grid { display: flex; flex-wrap: wrap; gap: 4px; max-height: 260px; overflow-y: auto; }
-.icon-empty { color: var(--g-matt); font-size: 13px; padding: 8px; }
+.icon-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border: 1px solid var(--g-rand2);
+  border-radius: 6px;
+  font-size: 14px;
+}
+.icon-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.icon-empty {
+  color: var(--g-matt);
+  font-size: 13px;
+  padding: 8px;
+}
 
 /* Datums-Schnellnavigation (Vortag/Folgetag) für Tagescharts */
-.datenav { display: inline-flex; align-items: center; gap: 6px; }
-.datenav-label { font-size: var(--fs-body); color: var(--g-neben); }
+.datenav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.datenav-label {
+  font-size: var(--fs-body);
+  color: var(--g-neben);
+}
 
 /* Mobile: kompaktere Datenreihen-Tabelle (niedrigere Zeilen) */
 
@@ -550,21 +628,83 @@ caption {
    Ziel: gleiche Schriftgröße überall, keine Sonderfälle pro Tabelle mehr.
    Wer hier etwas ändert, ändert es für das gesamte Tool – bewusst so.
    ============================================================================ */
-.content table { font-size: var(--fs-table); }
+.content table {
+  font-size: var(--fs-table);
+}
 .content table th,
-.content table td { font-size: var(--fs-table); }
-.ww-legend-item { display: inline-flex; align-items: center; gap: 6px; border: none; background: none; cursor: pointer; font-size: var(--fs-table); color: var(--g-text); padding: 2px 4px; }
-.ww-legend-item.off { opacity: 0.4; text-decoration: line-through; }
-.ww-legend-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
-.ww-tooltip { position: absolute; top: 8px; transform: translateX(-50%); background: var(--c-karte); border: 1px solid var(--g-rand); border-radius: 6px; padding: 6px 9px; font-size: var(--fs-small); pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,0.1); white-space: nowrap; }
-.ww-tooltip-row { display: flex; align-items: center; gap: 5px; }
+.content table td {
+  font-size: var(--fs-table);
+}
+.ww-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: var(--fs-table);
+  color: var(--g-text);
+  padding: 2px 4px;
+}
+.ww-legend-item.off {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+.ww-legend-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.ww-tooltip {
+  position: absolute;
+  top: 8px;
+  transform: translateX(-50%);
+  background: var(--c-karte);
+  border: 1px solid var(--g-rand);
+  border-radius: 6px;
+  padding: 6px 9px;
+  font-size: var(--fs-small);
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  white-space: nowrap;
+}
+.ww-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
 
 /* Automatisierungsregeln: Gruppen */
-.rule-groups { display: flex; flex-direction: column; gap: 18px; }
+.rule-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
 
-.pv-string { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid var(--g-linie); }
-.pv-string label { display: flex; flex-direction: column; font-size: var(--fs-tiny); font-weight: 600; color: var(--g-text); gap: 2px; }
-.pv-string input { padding: 3px 6px; border: 1px solid var(--g-rand2); border-radius: 5px; font-size: var(--fs-table); width: 82px; }
+.pv-string {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 0;
+  border-top: 1px solid var(--g-linie);
+}
+.pv-string label {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  color: var(--g-text);
+  gap: 2px;
+}
+.pv-string input {
+  padding: 3px 6px;
+  border: 1px solid var(--g-rand2);
+  border-radius: 5px;
+  font-size: var(--fs-table);
+  width: 82px;
+}
 
 /* Menü-Footer: OFFIS-Logo (verlinkt) + Versionsnummer, ganz unten */
 .sidebar-footer {
@@ -577,11 +717,22 @@ caption {
   padding: 12px 16px;
   border-top: 1px solid var(--g-rand);
 }
-.footer-conn { flex: 0 0 auto; }
-.sidebar-footer-logo { display: inline-flex; }
+.footer-conn {
+  flex: 0 0 auto;
+}
+.sidebar-footer-logo {
+  display: inline-flex;
+}
 .sidebar-footer-logo svg,
-.sidebar-footer-logo img { height: 32px; width: auto; display: block; }
-.sidebar-footer-version { font-size: var(--fs-tiny); color: var(--g-matt); }
+.sidebar-footer-logo img {
+  height: 32px;
+  width: auto;
+  display: block;
+}
+.sidebar-footer-version {
+  font-size: var(--fs-tiny);
+  color: var(--g-matt);
+}
 .sidebar-flux-logo {
   height: 80px;
   width: auto;
@@ -612,49 +763,145 @@ caption {
   display: inline-flex;
   align-items: center;
 }
-.sidebar-flux-btn { margin: 0 auto; }
+.sidebar-flux-btn {
+  margin: 0 auto;
+}
 
 /* Ausgegrautes Label für Max. Leistung §42c (wenn include42c aus) */
-input:disabled { background: var(--g-flaeche2); color: var(--g-blass); cursor: not-allowed; }
+input:disabled {
+  background: var(--g-flaeche2);
+  color: var(--g-blass);
+  cursor: not-allowed;
+}
 .wpkpi-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 8px;
 }
 
 /* Drag&Drop-Sortierung der Kachel-Raster (SortableGrid) */
-.sortable-cell { display: flex; min-width: 0; }
-.sortable-cell > * { flex: 1 1 auto; min-width: 0; }
-.sortable-cell.draggable { cursor: grab; }
-.sortable-cell.draggable:active { cursor: grabbing; }
-.sortable-cell.drop-target { outline: 2px dashed #2d6ab0; outline-offset: 2px; border-radius: 10px; }
-.sortable-cell.draggable > * { transition: transform .08s; }
-.sortable-cell.draggable:hover > * { transform: translateY(-1px); }
-@keyframes alarmblink { 50% { background: var(--k-alarm); } }
+.sortable-cell {
+  display: flex;
+  min-width: 0;
+}
+.sortable-cell > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sortable-cell.draggable {
+  cursor: grab;
+}
+.sortable-cell.draggable:active {
+  cursor: grabbing;
+}
+.sortable-cell.drop-target {
+  outline: 2px dashed #2d6ab0;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.sortable-cell.draggable > * {
+  transition: transform 0.08s;
+}
+.sortable-cell.draggable:hover > * {
+  transform: translateY(-1px);
+}
+@keyframes alarmblink {
+  50% {
+    background: var(--k-alarm);
+  }
+}
 
-.chart-download-btn { border: 1px solid var(--g-rand); background: var(--c-karte); border-radius: 6px; padding: 3px 9px; cursor: pointer; font-size: 15px; color: var(--g-neben); flex-shrink: 0; }
-.chart-download-btn:hover { background: var(--k-ordner); border-color: var(--g-rand2); }
+.chart-download-btn {
+  border: 1px solid var(--g-rand);
+  background: var(--c-karte);
+  border-radius: 6px;
+  padding: 3px 9px;
+  cursor: pointer;
+  font-size: 15px;
+  color: var(--g-neben);
+  flex-shrink: 0;
+}
+.chart-download-btn:hover {
+  background: var(--k-ordner);
+  border-color: var(--g-rand2);
+}
 
-.ev-legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
-.ev-spinne-wrap { margin-top: 14px; text-align: center; }
-.ev-spinne-wrap h4 { margin: 0 0 6px; }
-.ev-spinne { max-width: 320px; }
+.ev-legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.ev-spinne-wrap {
+  margin-top: 14px;
+  text-align: center;
+}
+.ev-spinne-wrap h4 {
+  margin: 0 0 6px;
+}
+.ev-spinne {
+  max-width: 320px;
+}
 
 /* Fahrzeug-Standortkarte (Pleos) */
-.fz-karte { height: 360px; border-radius: 10px; overflow: hidden; margin-top: 8px; }
-.fz-pin { font-size: 24px; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.4)); }
-.fz-pin.laedt { animation: fz-puls 1.5s ease-in-out infinite; }
-@keyframes fz-puls { 0%,100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+.fz-karte {
+  height: 360px;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 8px;
+}
+.fz-pin {
+  font-size: 24px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+}
+.fz-pin.laedt {
+  animation: fz-puls 1.5s ease-in-out infinite;
+}
+@keyframes fz-puls {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+}
 
 /* Tooltip-Titel (Tag) im WP-Monatschart */
-.ww-tooltip-t { color: var(--g-neben); margin-bottom: 3px; font-size: var(--fs-tiny); font-weight: 600; }
+.ww-tooltip-t {
+  color: var(--g-neben);
+  margin-bottom: 3px;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+}
 
 /* Dritte Menü-Ebene (z.B. Wärmepumpe → Monitoring/Steuerung/…) */
-.sidebar-subgroup-label { display: flex; align-items: center; justify-content: space-between; width: 100%; background: none; border: none; cursor: pointer; }
-.sidebar-sub3 { margin-left: 14px; border-left: 1px solid var(--g-rand); padding-left: 4px; }
+.sidebar-subgroup-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.sidebar-sub3 {
+  margin-left: 14px;
+  border-left: 1px solid var(--g-rand);
+  padding-left: 4px;
+}
 /* Dritte Ebene: gleiche Schriftgröße wie die zweite (--fs-body), nur stärker
    eingerückt. Gilt für Desktop UND Mobil, da keine Query sie überschreibt. */
-.sidebar-link.sub.sub3 { padding-left: 20px; padding-top: 6px; padding-bottom: 6px; }
-.sidebar-subgroup-label.sub { font-size: var(--fs-body); }
+.sidebar-link.sub.sub3 {
+  padding-left: 20px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.sidebar-subgroup-label.sub {
+  font-size: var(--fs-body);
+}
 
 /* Wochenfahrplan auf Mobil: diese Query steht bewusst am DATEI-ENDE, nach den
    Basisregeln (.wpfp-tage { flex: 0 0 150px }), damit sie in der Kaskade gewinnt.

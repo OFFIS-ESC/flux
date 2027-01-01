@@ -12,4 +12,8 @@ declare module "*.png" {
   const src: string;
   export default src;
 }
-declare module "*.svg?raw" { const s: string; export default s; }
+
+declare module "*.svg?raw" {
+  const s: string;
+  export default s;
+}
