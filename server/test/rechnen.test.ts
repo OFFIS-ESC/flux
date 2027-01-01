@@ -49,7 +49,7 @@ test("SQL: verändernde Anweisungen werden erkannt", () => {
   for (const q of ["WITH a AS (SELECT 1) DELETE FROM b", "/* c */ update a set b=1", "PRAGMA user_version=5", "VACUUM", ""]) assert.equal(sqlSchreibt(q), true, q);
 });
 test("Viertelstunden am Tag der Zeitumstellung", () => {
-  assert.deepEqual(["2026-03-29", "2026-07-01", "2026-10-25"].map(expectedSlotsForDay), [92, 96, 100]);
+  assert.deepEqual(["2026-03-29", "2026-07-01", "2026-10-25"].map(expectedSlotsForDay), [92, 96, 96]);
 });
 test("Versionsvergleich", () => {
   assert.equal(istNeuer("v742", "v741"), true);

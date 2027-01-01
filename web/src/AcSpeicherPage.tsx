@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Speicher“: Livewerte und Steuerung der AC-Speicher, DC-Speicher am Wechselrichter,
+// Wirkungsgrad und Verluste.
+
 import { befehl } from "./wpSteuerung";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { BalancerLog } from "./BalancerLog";

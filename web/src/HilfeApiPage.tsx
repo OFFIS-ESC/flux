@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Übersicht der API-Endpunkte. Lesende sind anklickbar, ändernde nur aufgeführt,
+// damit kein versehentlicher Aufruf etwas verändert.
+
 import { createContext, useContext, useState } from "react";
 import { Hinweisbox, Seite, Umschalter } from "./ui/Bausteine";
 import { TextFeld } from "./ui/Formular";
 
-// Übersicht der API-Endpunkte. Lesende sind anklickbar, ändernde nur aufgeführt,
-// damit kein versehentlicher Aufruf etwas verändert.
 type Ep = {
   path: string;          // relativer Pfad, z.B. "/api/state"
   desc: string;          // Erklärung

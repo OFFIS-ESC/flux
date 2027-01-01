@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Diagramm: Autarkie je Tag über der Sonneneinstrahlung.
+
 import { useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import type { Metric, Quelle, SourceField, Zweck } from "./quellenModell.js";
-
 // Welche Werte brauchen Wärmepumpe, Heizkessel, Wallbox und Auto? Jeder Platz trägt seine Bedeutung (`z`)
 // ausdrücklich ins Feld ein. Die Bezeichnung ist nur der Vorschlag für den Namen und darf geändert werden.
+
+import type { Metric, Quelle, SourceField, Zweck } from "./quellenModell.js";
+
 export interface Platz { l: string; z?: Zweck; metric: Metric; unit: string; typ?: "bool" | "string"; tipp?: string; auch?: string[] }
 const W = "W", G = "°C";
 export const PLAETZE: Record<"wp" | "kessel" | "wallbox" | "auto", Platz[]> = {
@@ -31,8 +32,10 @@ export const PLAETZE: Record<"wp" | "kessel" | "wallbox" | "auto", Platz[]> = {
     { l: "Angesteckt", z: "angesteckt", metric: "info", unit: "", typ: "bool" }, { l: "Ladeziel", z: "ladeziel", metric: "info", unit: "%" }, { l: "Standort", z: "standort", metric: "info", unit: "", typ: "string", tipp: "device_tracker, nur für die Karte" },
   ],
 };
+// Welche Liste von Plätzen gilt für diese Quelle? null, wenn sie keine festen Plätze hat.
 export const platzArt = (s: Pick<Quelle, "connection" | "role" | "deviceType"> & { bsMessung?: unknown }): keyof typeof PLAETZE | null => (s.connection !== "homeassistant" ? null : s.role === "brennstoff" ? (["hand", "laufzeit"].includes(String(s.bsMessung)) ? null : "kessel") : s.role === "evcc" ? "wallbox" : s.role === "pleosVehicle" ? "auto" : s.role === "consumer" && s.deviceType === "heatpump" ? "wp" : null);
 const DURCHFLUSS: Record<string, number> = { "m³/h": 1000 / 60, "L/h": 1 / 60, "l/h": 1 / 60 };
+// Das Feld, das diesen Platz belegt, -1 wenn er frei ist.
 export const platzIndex = (felder: SourceField[], p: Platz) => felder.findIndex((f) => (p.z ? f.zweck === p.z : f.metric === p.metric));
 // Setzt, ändert oder entfernt einen Platz. Alle anderen Felder bleiben, wie sie sind.
 export function setzePlatz(felder: SourceField[], p: Platz, id: string, e?: { einheit: string; wert: string }): SourceField[] {

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// MQTT-Anbindung für Quellen und Senken: Verbindungen bündeln, Topics abonnieren, zuletzt
+// empfangene Werte vorhalten und Nachrichten senden.
+
 import { createHash } from "node:crypto";
 import mqtt from "mqtt";
 import type { MqttClient, IClientOptions } from "mqtt";
@@ -181,6 +184,7 @@ export function getMqttPayload(src: SourceConfig): MqttPayload | null {
   return conn.lastPayload.get(src.mqttTopic) ?? null;
 }
 
+// Steht die Verbindung, über die diese Quelle ihre Werte bekommt?
 export function isMqttConnected(src: SourceConfig): boolean {
   // HeishaMon am internen Broker: „verbunden", solange der eingebaute Broker läuft.
   if (heishaNutztInternenBroker(src)) return istBrokerAktiv();
@@ -223,6 +227,7 @@ export function heishaMqttAlter(src: SourceConfig): number {
   const ts = heishaNutztInternenBroker(src) ? getMqttTopics().filter((t) => t.topic.startsWith(`${base}/`)).map((t) => t.lastTs) : [...(conns.get(connKey(src))?.lastPayload.values() ?? [])].map((p) => p.ts);
   return ts.length ? Date.now() - Math.max(...ts) : Infinity;
 }
+// Hat HeishaMon schon etwas gesendet?
 export function heishaMqttVorhanden(src: SourceConfig): boolean {
   if (heishaNutztInternenBroker(src)) return Object.keys(heishaInternAlle(src.heishaMqttBase ?? "")).length > 0;
   const conn = conns.get(connKey(src));
@@ -372,6 +377,7 @@ export function publishExtHemsMqtt(
   }
 }
 
+// Steht die Verbindung, über die Senken an diesen Broker senden?
 export const publisherVerbunden = (cfg: MqttAuthConfig): boolean => pubConns.get(pubKey(cfg))?.connected === true;
 
 // Räumt Publish-Verbindungen auf, die von keiner aktiven extHems-Senke mehr

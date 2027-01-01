@@ -16,9 +16,11 @@ import { lesAnlage, vorschlaege, type Anlage, type Vorschlag } from "./modell.js
 
 const SCHLUESSEL = "anlage";
 export { ladeAnlage };
+// Modell prüfen und speichern. Modulfelder bleiben draußen, sie gehören zu den PV-Anlagen.
 export function speichereAnlage(roh: unknown): Anlage { const a = lesAnlage(roh); db.setSettingRaw(SCHLUESSEL, JSON.stringify({ ...a, teile: a.teile.map(({ straenge: _s, ...t }) => t) })); return a; }
 // Speichern aus der Oberfläche: Änderungen an PV-Anlagen gehen auch an die Prognose.
 export function speichereMitPv(roh: unknown): Anlage { const alt = ladeAnlage(), a = speichereAnlage(roh); uebernimmStraenge(alt, a); return a; }
+// Modell, das sich allein aus den Quellen ergibt. Grundlage der Vorschläge, wird nie gespeichert.
 export const entwurf = (auchInaktive = false): Anlage => leiteAb(getSources(), loadPvAnlagen(), heizRaeume().map((r) => ({ name: r.name, ventil: r.ventil, geraete: r.geraete })), getEebusState().enabled && !!getEebusState().steuerboxSki, auchInaktive);
 // `neu`: Geräte, die seit dem Speichern als Quelle dazugekommen sind und noch keinen Baustein haben. Auch abgeschaltete zählen, denn das
 // Gerät steht ja trotzdem im Haus.

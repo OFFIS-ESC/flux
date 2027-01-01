@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
-
-import type { MqttFelder } from "./MqttZugang";
-
 // Datenmodell der Quellen (Spiegel von SourceConfig im Server) und Beschreibung
 // der Rollen. Welche Eingaben eine Rolle braucht, steht hier als Daten; gezeichnet
 // werden sie in QuellenDetail.
+
+import type { MqttFelder } from "./MqttZugang";
 
 export type Metric = "power" | "energyTotal" | "energyReturnTotal" | "gridInTotal" | "gridOutTotal" | "soc" | "voltage" | "temperature" | "rate" | "heatTotal" | "connected" | "info";
 // Wofür FLUX einen Wert auswertet, wie im Server (sources.ts). Bezeichnungen sind frei.
@@ -78,9 +77,11 @@ export const ROLLEN: Rolle[] = [
   { v: "fuel", l: "Spritpreise (Tankerkönig)", gruppe: DIENSTE, geraet: true, info: "Aktuelle Preise der Markttransparenzstelle. Den Schlüssel bekommst du kostenlos auf tankerkoenig.de, dort findest du auch die Kennungen der Tankstellen.", felder: (s) => [geheim("fuelApiKey", "API-Schlüssel"), { art: "lang", f: "fuelStationIds", l: "Kennungen der Tankstellen", h: "eine je Zeile", std: (s.fuelStationId as string) ?? "" }, { art: "haken", f: "fuelPersist", l: "Preise lokal speichern, für den Verlauf" }] },
   { v: "helper", l: "Hilfswert", gruppe: DIENSTE, info: "Beliebiger Wert für die Anzeige, für Formeln und Regeln. Er zählt nicht in die Energiebilanz." },
 ];
+// Beschreibung einer Rolle. Unbekannte erscheinen unter ihrer Kennung.
 export const rolle = (v: string): Rolle => ROLLEN.find((r) => r.v === v) ?? { v, l: v, gruppe: DIENSTE };
 // Warmwassererzeuger: Vorgabe nur aus dem Gerätetyp, wie im Server (warmwasser.ts).
 export const WW_ARTEN: Array<[string, string, number]> = [["wp", "Wärmepumpe", 100], ["heizstab", "Heizstab", 20], ["solar", "Solarthermie", 6], ["gas", "Gasheizung", 25], ["oel", "Ölheizung", 50], ["fernwaerme", "Fernwärme", 10], ["sonstig", "anderer Erzeuger", 50]];
+// Wie erzeugt die Quelle Warmwasser? Gleiche Regel wie im Server.
 export const wwArt = (s: { id: string; label: string; deviceType?: string; wwArt?: unknown }): string => (s.wwArt as string) || (s.deviceType === "heatpump" ? "wp" : s.deviceType === "heater" ? "heizstab" : "nein");
 // Brennstoffe: Vorgaben wie im Server (brennstoff.ts).
 export interface BsArt { v: string; l: string; e: string; kwh: number | null; grad: number; co2: number; vertrag: boolean }
@@ -88,10 +89,13 @@ export const BS_ARTEN: BsArt[] = [
   { v: "gas", l: "Erdgas", e: "m³", kwh: null, grad: 90, co2: 182, vertrag: true }, { v: "fernwaerme", l: "Fernwärme", e: "kWh", kwh: null, grad: 100, co2: 280, vertrag: true },
   { v: "oel", l: "Heizöl", e: "l", kwh: 10, grad: 85, co2: 266, vertrag: false }, { v: "fluessiggas", l: "Flüssiggas", e: "l", kwh: 6.6, grad: 90, co2: 239, vertrag: false }, { v: "pellets", l: "Pellets", e: "kg", kwh: 4.8, grad: 85, co2: 36, vertrag: false },
   { v: "scheitholz", l: "Scheitholz", e: "kg", kwh: 4.2, grad: 75, co2: 27, vertrag: false }, { v: "hackschnitzel", l: "Hackschnitzel", e: "kg", kwh: 3.4, grad: 80, co2: 27, vertrag: false }];
+// Beschreibung des Brennstoffs.
 export const bsArt = (s: { [k: string]: unknown }): BsArt => BS_ARTEN.find((a) => a.v === s.bsArt) ?? BS_ARTEN[0];
+// Einheit des Brennstoffzählers.
 export const bsEinheit = (s: { [k: string]: unknown }): string => (bsArt(s).v === "gas" && s.bsEinheit === "kwh" ? "kWh" : bsArt(s).e);
 // Broker-Adresse, hinter der FLUX die Mosquitto-App von Home Assistant verwendet (homeassistant/app.ts).
 export const HA_BROKER = "ha-mosquitto";
+// Ist das ein simulierter Haushalt?
 export const istEmu = (v: string) => v === "grid42cEmu" || v === "gridEmu";
 
 // Tatsächliche Anbindung. Ältere Marstek-Speicher ohne Angabe gelten als UDP.
@@ -102,14 +106,21 @@ export function anbindung(s: Quelle): string {
 }
 // Brennstoffe ohne Messgerät werden abgelesen oder aus der Laufzeit des Kessels berechnet.
 export const ohneGeraet = (s: Quelle) => s.role === "brennstoff" && (s.bsMessung === "hand" || s.bsMessung === "laufzeit");
+// Kann der Nutzer hier wählen, wie die Werte ankommen (REST, MQTT, Home Assistant)?
 export const freieAnbindung = (s: Quelle) => !ohneGeraet(s) && !istEmu(s.role) && s.role !== "dcBattery" && !rolle(s.role).geraet;
+// Legt der Nutzer die Messwerte selbst fest, oder bringt die Anbindung sie mit?
 export const freieFelder = (s: Quelle) => freieAnbindung(s) && !(s.deviceType === "heatpump" ? !["rest", "homeassistant"].includes(anbindung(s)) : s.role === "acBattery" && ["udp", "modbus"].includes(anbindung(s)));
+// Lässt sich einstellen, wie oft abgefragt wird?
 export const hatIntervall = (s: Quelle) => !ohneGeraet(s) && !["dcBattery", "entsoe", "weather"].includes(s.role);
+// Kann ein anderes Gerät die Leistung dieser Quelle messen?
 export const darfVerknuepfen = (s: Quelle) => !!s.powerSourceId || !!s.subordinateOf || (!istEmu(s.role) && !["brennstoff", "entsoe", "weather", "fuel", "pleosVehicle", "smgw", "ccuHub", "hueBridge", "securitySpy"].includes(s.role));
 
 export const GROESSEN: Array<[Metric, string]> = [["power", "Leistung"], ["energyTotal", "Energie gesamt"], ["energyReturnTotal", "Energie Rückspeisung"], ["gridInTotal", "Zähler Netzbezug"], ["gridOutTotal", "Zähler Einspeisung"], ["soc", "Ladestand"], ["voltage", "Spannung"], ["temperature", "Temperatur"], ["rate", "Durchfluss oder Rate"], ["heatTotal", "Wärmezähler"], ["connected", "Verbunden"], ["info", "nur Anzeige"]];
+// Neuer, leerer Messwert.
 export const leeresFeld = (): SourceField => ({ metric: "power", jsonPath: "", label: "", unit: "W", valueType: "number" });
+// Neue Quelle mit Vorgaben.
 export const neueQuelle = (): Quelle => ({ id: "quelle_" + Math.random().toString(36).slice(2, 8), label: "Neue Quelle", role: "consumer", url: "http://", enabled: true, intervalSec: 5, timeoutMs: 3000, fields: [leeresFeld()] });
+// Was ändert sich mit einer neuen Rolle? Setzt passende Vorgaben.
 export function rolleWechseln(s: Quelle, role: string): Partial<Quelle> {
   const p: Partial<Quelle> = { role };
   if ((role === "fuel" || role === "pleosVehicle") && (s.intervalSec ?? 5) < 60) p.intervalSec = 300;
@@ -133,6 +144,7 @@ const WP_ZWECKE: Array<[Zweck, string]> = [["heizleistung", "Heizleistung (therm
 const KESSEL_ZWECKE: Array<[Zweck, string]> = [["haupt", "Verbrauch"], ["wwBetrieb", "Warmwasserbetrieb an oder aus"], ["brenner", "Brenner an oder aus"], ["modulation", "Modulation des Brenners"], ["vorlauf", "Vorlauftemperatur"], ["vorlaufSoll", "Vorlauf, Sollwert"], ["ruecklauf", "Rücklauftemperatur"], ["wwTemperatur", "Warmwassertemperatur"], ["wwSoll", "Warmwasser, Sollwert"], ["pumpe", "Drehzahl der Pumpe"], ["abgas", "Abgastemperatur"], ["druck", "Wasserdruck"], ["aussen", "Außentemperatur"]];
 const WALLBOX_ZWECKE: Array<[Zweck, string]> = [["status", "Status"], ["sitzung", "Aktuelle Ladung"], ["ladestand", "Ladestand"], ["reichweite", "Reichweite"], ["ladeziel", "Ladeziel"]];
 const AUTO_ZWECKE: Array<[Zweck, string]> = [["ladestand", "Ladestand"], ["reichweite", "Reichweite"], ["kilometerstand", "Kilometerstand"], ["laedt", "Lädt"], ["angesteckt", "Angesteckt"], ["ladeziel", "Ladeziel"], ["standort", "Standort"]];
+// Welche Bedeutungen lassen sich den Messwerten dieser Quelle geben?
 export function zweckeFuer(s: Quelle): Array<[Zweck, string]> {
   if (s.role === "waterTank") return [["oben", "oben im Speicher"], ["unten", "unten im Speicher"]];
   if (s.role === "water") return [["haupt", "Zählerstand"]];

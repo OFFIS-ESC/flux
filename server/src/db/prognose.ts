@@ -54,6 +54,7 @@ const lastPrognoseStmt = db.prepare(
 export interface PvPrognoseAnlage {
   anlageId: string; anlageName: string; slots: number[]; kwhTotal: number; updatedAt: string;
 }
+// Ertragsprognose einer Anlage speichern. Jeder Stand bleibt erhalten, sofern er sich geändert hat.
 export function savePvPrognoseAnlage(date: string, p: PvPrognoseAnlage): void {
   // Nur speichern, wenn sich die Prognose gegenueber dem letzten Stand geaendert
   // hat (Slots oder Tagessumme). So waechst die Historie nur bei echten Aenderungen.
@@ -74,6 +75,7 @@ const getPrognoseTagStmt = db.prepare(
      ON p.anlage_id = m.anlage_id AND p.updated_at = m.mu
    WHERE p.date = ? ORDER BY p.anlage_id`
 );
+// Letzter Stand der Prognose für einen Tag, je Anlage.
 export function loadPvPrognoseTag(date: string): PvPrognoseAnlage[] {
   const rows = getPrognoseTagStmt.all(date, date) as Array<{
     anlage_id: string; anlage_name: string; slots: string; kwh_total: number; updated_at: string;
@@ -97,6 +99,7 @@ const prognoseZeitpunkteStmt = db.prepare(
    WHERE date = ? AND substr(updated_at, 1, 10) = ?
    ORDER BY updated_at ASC`
 );
+// Wann wurde die Prognose für diesen Tag aktualisiert?
 export function listPvPrognoseZeitpunkte(date: string): string[] {
   return (prognoseZeitpunkteStmt.all(date, date) as Array<{ updated_at: string }>).map((r) => r.updated_at);
 }
@@ -113,6 +116,7 @@ const prognoseBisStmt = db.prepare(
      ON p.anlage_id = m.anlage_id AND p.updated_at = m.mu
    WHERE p.date = ? ORDER BY p.anlage_id`
 );
+// Prognose für einen Tag, wie sie zu einem früheren Zeitpunkt aussah.
 export function loadPvPrognoseTagStand(date: string, zeitpunkt: string): PvPrognoseAnlage[] {
   const rows = prognoseBisStmt.all(date, zeitpunkt, date) as Array<{
     anlage_id: string; anlage_name: string; slots: string; kwh_total: number; updated_at: string;
@@ -127,6 +131,7 @@ const listPrognoseStmt = db.prepare(
   `SELECT date, SUM(kwh_total) AS kwh_total, MAX(updated_at) AS updated_at
    FROM pv_prognose GROUP BY date ORDER BY date DESC LIMIT ?`
 );
+// Tage mit gespeicherter Prognose, neueste zuerst.
 export function listPvPrognosen(limit = 90): Array<{ date: string; kwhTotal: number; updatedAt: string }> {
   return listPrognoseStmt.all(limit) as unknown as Array<{ date: string; kwhTotal: number; updatedAt: string }>;
 }

@@ -61,6 +61,7 @@ export function getConsumerCurrentSlot(id: string): { slotIndex: number; kwh: nu
 // Tagessummen der bereits weggeschriebenen Verbraucher-Viertelstunden (heute),
 // kurz gecacht (ein aggregate-Lauf fragt sonst je Verbraucher neu ab).
 let consumerDaySumsCache: { date: string; ms: number; sums: Record<string, number> } | null = null;
+// Heutiger Verbrauch aller Geräte (kWh), die laufende Viertelstunde eingeschlossen.
 export function consumerDaySumsToday(): Record<string, number> {
   const heute = now().date;
   const nowMs = Date.now();
@@ -118,6 +119,7 @@ export function accumulateConsumers(consumers: ConsumerEntry[]): void {
 // Verbrauchern. Beim VS-Wechsel weggeschrieben und geleert.
 const pvVsAccum: Record<string, number> = {};
 let lastPvTick = 0;
+// Ertrag seit dem letzten Aufruf aus der Leistung (W) aufsummieren.
 export function accumulatePv(erzeuger: Array<{ id: string; power: number }>): void {
   const nowMs = Date.now();
   if (lastPvTick > 0) {
@@ -266,8 +268,11 @@ function sumPerSourceVsDiff(
   }
   return sum;
 }
+// Schlüssel für den Zählerstand einer PV-Anlage zu Beginn der Viertelstunde.
 export const vsPvKey = (id: string) => `vs.pv.${id}`;
+// Wie vsPvKey, für PV am Gleichstromeingang eines Speichers.
 export const vsPvDcKey = (id: string) => `vs.pvDc.${id}`;
+// Wie vsPvKey, für den abgegebenen Strom eines Speichers.
 export const vsBattKey = (id: string) => `vs.battOut.${id}`;
 // AC-Speicher-Entladung (ret_aenergy) je Quelle, separat verankert von vsBattKey
 // (das energyTotal der batteryOut-Rolle liest).
@@ -360,6 +365,7 @@ export function clearVsAnchor(anchorKey: string): void {
   vsReanchored.delete(anchorKey);
 }
 
+// Bei jedem Durchlauf aufrufen: Ist eine Viertelstunde zu Ende, wird sie aus den Zählerständen (kWh) abgeschlossen.
 export function checkViertelstunde(cur: {
   gridIn: number;
   gridOut: number;

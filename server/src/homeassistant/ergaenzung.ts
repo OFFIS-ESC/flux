@@ -64,6 +64,7 @@ function ausStand(s: SourceConfig, alle: SourceConfig[], v: Werte, jetzt: number
   return true;
 }
 
+// Fehlende Leistung oder fehlenden Zählerstand in `v` ergänzen, direkt nach dem Lesen der Quelle.
 export function ergaenze(s: SourceConfig, alle: SourceConfig[], v: Werte, jetzt = Date.now()): void {
   if (s.powerSourceId || hat(s, "power")) { ausZaehler.delete(s.id); if (!s.powerSourceId) ausLeistung(s, alle, v, jetzt); return; }
   if (ausStand(s, alle, v, jetzt)) ausZaehler.add(s.id); else ausZaehler.delete(s.id);

@@ -20,6 +20,7 @@ const mittel = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.len
 export interface RaumGeraet { id: string; punkte: string[]; name: string; raum: string; ist: number[]; soll: number[]; ventil: number[]; regelt: boolean; nebenbei?: boolean; aussen?: boolean }
 // `nebenbei`: misst die Raumtemperatur nur mit, etwa ein Bewegungsmelder oder das Innengerät einer Klimaanlage.
 const kennung = (d: HubSubDevice & { sourceId: string }) => `${d.sourceId}|${d.geraetId ?? `${d.channelId}|${d.name}`}`;
+// Thermostate und Fühler aller Zentralen, zu Geräten zusammengefasst.
 export function raumGeraete(): RaumGeraet[] {
   const aktiv = new Set(getSources().filter((s) => s.role === "ccuHub" && s.enabled !== false).map((s) => s.id));
   // Datenpunkte zu Geräten zusammenfassen. Nur was einen Sollwert hat, ist ein Thermostat.
@@ -46,6 +47,7 @@ function weitereFuehler(): RaumGeraet[] {
 }
 // Ein Wandthermostat misst besser als der Fühler am Heizkörper oder in einem anderen Gerät, deshalb hat es Vorrang.
 const fasse = (l: RaumGeraet[]) => { const wand = l.filter((g) => !g.ventil.length && !g.nebenbei && g.ist.length), alle = (f: "ist" | "soll" | "ventil", x = l) => x.flatMap((g) => g[f]); return { ist: rund(mittel(alle("ist", wand.length ? wand : l)), 1), soll: rund(mittel(alle("soll")), 1), ventil: rund(mittel(alle("ventil"))) }; };
+// Räume mit Thermostat und ihre aktuellen Werte.
 export function heizRaeume(): HeizRaum[] {
   const raeume = new Map<string, RaumGeraet[]>();
   const alle = raumGeraete(); for (const g of alle) if (g.regelt) raeume.set(g.raum.toLowerCase(), [...(raeume.get(g.raum.toLowerCase()) ?? []), g]);
@@ -64,6 +66,7 @@ export function hausRaeume(): HeizRaum[] {
 // Was FLUX an Räumen kennt, als Auswahl für die Anlage: die eigene Raumliste und die Räume der Zentralen. Gleiche Namen
 // stehen zusammen, übernommen wird erst, was der Nutzer ankreuzt.
 export interface RaumVorschlag { name: string; geraete: string[]; ist: number | null; soll: number | null; ventil: number | null }
+// Räume zur Auswahl, aus der eigenen Liste und den Zentralen.
 export function raumVorschlaege(): RaumVorschlag[] {
   const m = new Map<string, { name: string; g: RaumGeraet[] }>(); for (const n of db.loadRooms()) if (n.trim()) m.set(n.trim().toLowerCase(), { name: n.trim(), g: [] });
   for (const g of raumGeraete()) { if (g.aussen || !g.raum || !(g.ist.length || g.regelt || g.ventil.length) || (g.raum === g.name && !g.regelt)) continue; const k = g.raum.toLowerCase(), x = m.get(k) ?? { name: g.raum, g: [] }; m.set(k, x); x.g.push(g); }
@@ -93,6 +96,7 @@ export function raumTemperatur(): { mittel: number | null; anzahl: number; aus: 
   const zugeordnet = (bestaetigt()?.teile ?? []).filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true && t.fuehler?.length), alle = zugeordnet.length ? raumGeraete() : [], r = zugeordnet.flatMap((t) => { const x = raumWerte(t.fuehler!, alle).ist; return x == null ? [] : [x]; });
   const l = r.length ? r : fuehler("innen", "temperature").flatMap((d) => gueltig(d, 0, 45)); return { mittel: rund(mittel(l), 1), anzahl: l.length, aus: r.length ? "raeume" : "fuehler" };
 }
+// Temperatur und Feuchte draußen, gemessen von eigenen Fühlern.
 export function aussenLuft(): { temp: number | null; feuchte: number | null } {
   const luft = new Set(getSources().filter((s) => s.role === "airSensor" && s.enabled !== false && s.luftOrt === "aussen").map((s) => s.id));
   return { temp: getAllAirStates().find((a) => luft.has(a.sourceId) && typeof a.temperature === "number")?.temperature ?? fuehler("aussen", "temperature").flatMap((d) => gueltig(d, -45, 55))[0] ?? null, feuchte: fuehler("aussen", "humidity").flatMap((d) => gueltig(d, 0, 101))[0] ?? null };

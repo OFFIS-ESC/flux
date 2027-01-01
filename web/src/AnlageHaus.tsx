@@ -29,8 +29,11 @@ function NormKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
 }
 // Für die Ersten Schritte genügt, was Wetter, Prognose und Vorlagen brauchen.
 const KURZ = ["typ", "baujahr", "flaeche"];
+// Kurzfassung für die Ersten Schritte.
 export const HausKurz = ({ s, a, melde }: { s: AnlageStand; a: Anlage; melde: (m: Rueckmeldung) => void }) => <><StandortBlock melde={melde} /><Karte titel="Dein Haus" info={<p>Alles hier ist freiwillig. Räume, Dämmung und Grundriss kommen später unter „Gebäude & Anlagen“.</p>}><Angaben liste={GEBAEUDE.filter((f) => KURZ.includes(f.k))} werte={a.gebaeude} onChange={(gebaeude) => s.setze((x) => ({ ...x, gebaeude }))} /></Karte></>;
+// Alle Angaben zum Haus für „Gebäude & Anlagen“.
 export const HausSchritt = ({ s, a, melde }: { s: AnlageStand; a: Anlage; melde: (m: Rueckmeldung) => void }) => <><StandortBlock melde={melde} /><Karte titel="Dein Haus" info={INFO}><Felder s={s} a={a} /></Karte><AusweisKarte s={s} a={a} /><NormKarte s={s} a={a} /><AufbautenKarte s={s} a={a} /></>;
+// Eingetragene Angaben zum Haus auf einen Blick.
 export function HausUebersicht({ s, a, melde }: { s: AnlageStand; a: Anlage; melde: (m: Rueckmeldung) => void }) {
   const alle = liste(a), da = alle.filter((f) => a.gebaeude[f.k] != null && a.gebaeude[f.k] !== "?"), kurz = da.slice(0, 4).map((f) => (f.typ === "wahl" ? wertText(f, a.gebaeude[f.k]) : `${f.l} ${wertText(f, a.gebaeude[f.k])}`)).join(", ");
   return <><Karte titel="Gebäude" zusatz={`${da.length} von ${alle.length} Angaben`} info={INFO}><Klappzeile name="Dein Haus" neben={kurz || "noch keine Angaben"}><Felder s={s} a={a} /></Klappzeile></Karte><AusweisKarte s={s} a={a} /><StandortBlock melde={melde} /><NormKarte s={s} a={a} /><AufbautenKarte s={s} a={a} /></>;

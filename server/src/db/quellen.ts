@@ -10,6 +10,7 @@ import { LOG_LEVELS, addLog } from "./protokoll.js";
 import { getSetting, setSetting } from "./verbindung.js";
 import { getSharingQuellen } from "./viertelstunden.js";
 
+// Alle Quellen, auch die abgeschalteten, mit ergänzten Vorgaben. Enthält Zugangsdaten.
 export function loadSources(): SourceConfig[] {
   try {
     const arr = JSON.parse(getSetting("sourcesConfig") ?? "[]");
@@ -52,6 +53,7 @@ function normalizeEmuSource(s: SourceConfig): SourceConfig {
 }
 
 export const quellenStand = { n: 0 }; // zählt jede Änderung, damit abgeleitete Werte wissen, wann sie veraltet sind
+// Alle Quellen speichern. Im laufenden Betrieb setSources aus poller/zustand.ts verwenden, das startet auch die Abfrage neu.
 export function saveSources(sources: SourceConfig[]): void {
   const normalized = sources.map(normalizeEmuSource).map((s) => ({ ...s, zuordnung: 1 })); // was gespeichert wird, ist ausdrücklich zugeordnet
   // Konsistenz der Geräte-Verknüpfung (powerSourceId <-> subordinateOf):
@@ -75,6 +77,7 @@ const DEFAULT_ROOMS = ["Wohnzimmer", "Küche", "Schlafzimmer", "Bad", "Büro", "
 if (getSetting("rooms") === undefined)
   setSetting("rooms", JSON.stringify(DEFAULT_ROOMS));
 
+// Namen der Räume, denen Geräte zugeordnet werden.
 export function loadRooms(): string[] {
   try {
     const arr = JSON.parse(getSetting("rooms") ?? "[]");
@@ -85,6 +88,7 @@ export function loadRooms(): string[] {
   return DEFAULT_ROOMS;
 }
 
+// Raumnamen speichern, ohne Leere und Doppelte.
 export function saveRooms(rooms: string[]): void {
   // dedupliziert, leere raus, getrimmt
   const clean = [...new Set(rooms.map((r) => r.trim()).filter(Boolean))];
@@ -170,6 +174,7 @@ export function loadCustomProfiles(): Record<string, any> {
   }
   return {};
 }
+// Eigene Lastprofile speichern.
 export function saveCustomProfiles(profiles: Record<string, any>): void {
   setSetting("customProfiles", JSON.stringify(profiles));
 }

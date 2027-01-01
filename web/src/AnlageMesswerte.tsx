@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Quellen und aktuelle Werte für die Seite „Anlage“.
+
 import { Abschnitt } from "./AnlageTeile";
 import { useCallback, useEffect, useState } from "react";
 import { aendere, type Anlage, type Teil } from "./anlage/modell";
@@ -12,9 +14,9 @@ import type { SourceStatus } from "./types";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
-// Quellen und aktuelle Werte für die Seite „Anlage“.
 export interface Messdaten { quellen: Quelle[] | null; ha: boolean; wert: (b: Belegung) => string; aendere: (f: (l: Quelle[]) => { quellen: Quelle[]; neu?: string } | { fehler: string }) => Promise<{ ok: boolean; neu?: string; error?: string }> }
 const text = (v: number | boolean | string, e = "") => `${typeof v === "boolean" ? (v ? "ja" : "nein") : typeof v === "string" ? v || "–" : !Number.isFinite(v) ? "–" : v.toLocaleString("de-DE", { maximumFractionDigits: e === "W" ? 0 : 1 })}${e ? ` ${e}` : ""}`;
+// Quellen und ihre aktuellen Werte laden und aktuell halten.
 export function useMessdaten(): Messdaten {
   const [quellen, setQuellen] = useState<Quelle[] | null>(null), [stand, setStand] = useState<SourceStatus[]>([]), [ha, setHa] = useState(false);
   const lade = useCallback(async () => { try { const r = await fetch("api/sources"), l = await r.json(); if (r.ok && Array.isArray(l)) setQuellen(l); } catch { /* die Seite bleibt ohne Messwerte nutzbar */ } }, []);
@@ -61,6 +63,7 @@ function Zuordnen({ a, t, b, d, s, onZu }: { a: Anlage; t: Teil; b: Belegung; d:
 
 // Räume bekommen ihre Werte nicht aus einer eigenen Quelle, sondern von Thermostaten und Fühlern der Zentralen.
 interface Fuehler { id: string; name: string; raum: string; ist: number | null; regelt: boolean }
+// Thermostate und Fühler einem Raum zuordnen.
 export function RaumFuehler({ t, s }: { t: Teil; s: AnlageStand }) {
   const [l, setL] = useState<Fuehler[] | null>(null); useEffect(() => { fetch("api/anlage/fuehler").then((r) => r.json()).then((j) => setL(j.geraete ?? [])).catch(() => setL([])); }, []);
   const da = t.fuehler ?? [], setze = (fuehler: string[]) => s.setze((x) => aendere(x, t.id, { fuehler })), name = (f: Fuehler) => `${f.name}${f.raum && f.raum !== f.name ? `, ${f.raum}` : ""}${f.ist != null ? ` (${text(f.ist, "°C")})` : ""}`;
@@ -69,6 +72,7 @@ export function RaumFuehler({ t, s }: { t: Teil; s: AnlageStand }) {
     {l && !l.length ? <p className="ui-neben">Es gibt noch keine Geräte, die eine Raumtemperatur melden. Lege zum Beispiel eine Zentrale unter <a href="#/quellen">Quellen</a> an.</p> : <select className="ui-auswahl ui-abstand" aria-label={`Gerät für ${t.name}`} value="" onChange={(e) => e.target.value && setze([...da, e.target.value])}><option value="">Gerät zuordnen …</option>{(l ?? []).filter((f) => !da.includes(f.id)).map((f) => <option key={f.id} value={f.id}>{name(f)}</option>)}</select>}</Abschnitt>);
 }
 
+// Welche Messwerte hat dieser Baustein, und woher kommen sie?
 export function Messwerte(p: { a: Anlage; t: Teil; d: Messdaten; s: AnlageStand }) { return p.t.art === "raum" ? <RaumFuehler t={p.t} s={p.s} /> : <Geraetewerte {...p} />; }
 function Geraetewerte({ a, t, d, s }: { a: Anlage; t: Teil; d: Messdaten; s: AnlageStand }) {
   const [auf, setAuf] = useState<string | null>(null); if (!d.quellen) return null;
@@ -86,8 +90,10 @@ function Geraetewerte({ a, t, d, s }: { a: Anlage; t: Teil; d: Messdaten; s: Anl
       {auf === b.stelle.k && <Zuordnen a={a} t={t} b={b} d={d} s={s} onZu={() => setAuf(null)} />}</div>)}
   </div>);
 }
+// Kurztext dazu, etwa „3 von 5 Werten“.
 export const messText = (t: Teil, d: Messdaten): string => (d.quellen && t.status === "betrieb" ? ruht(t, d.quellen) ? "Quelle nicht aktiv" : (hauptQuelle(t, d.quellen) ? zaehle(belegung(t, d.quellen)) : belegung(t, d.quellen).length ? "ohne Messwerte" : "") : "");
 
+// Messwerte, die im ganzen Haus noch fehlen.
 export function FehlendeWerte({ a, d, onWahl }: { a: Anlage; d: Messdaten; onWahl: (id: string) => void }) {
   if (!d.quellen?.length) return null; const l = fehlendeWerte(a, d.quellen), je = new Map<string, { t: Teil; s: Stelle[] }>(); for (const x of l) je.set(x.teil.id, { t: x.teil, s: [...(je.get(x.teil.id)?.s ?? []), x.stelle] }); if (!l.length) return null;
   return <Karte titel="Fehlende Messwerte" zusatz={String(l.length)} info={<p>Ohne diese Werte bleiben Auswertungen lückenhaft. Geräte, die du nicht messen kannst, stören nicht.</p>}>{[...je.values()].map(({ t, s }) => <div key={t.id} className="an-befund"><div><b>{t.name}:</b> {s.map((x) => x.l).join(", ")}</div><button type="button" className="ui-btn" onClick={() => onWahl(t.id)}>Zuordnen</button></div>)}</Karte>;

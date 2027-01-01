@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Auswahl von Entitäten und Geräten aus Home Assistant für den Quellen-Editor.
+
 import { useEffect, useId, useState } from "react";
 import type { Quelle } from "./quellenModell";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { Feld } from "./ui/Formular";
 
-// Auswahl von Entitäten und Geräten aus Home Assistant für den Quellen-Editor.
 export interface Entitaet { id: string; name: string; geraet: string | null; raum: string | null; wert: string; einheit: string; schaltbar: boolean }
 interface Vorschlag { schluessel: string; name: string; raum: string | null; rolle: string; rolleText: string; hinweis?: string; werte: string[]; quelle: Partial<Quelle> }
 interface Daten { verbunden: boolean; entitaeten: Entitaet[]; geraete: Vorschlag[] }
 
 let cache: { am: number; p: Promise<Daten> } | null = null;
 const hole = () => { if (!cache || Date.now() - cache.am > 20_000) { const p = fetch("api/homeassistant/entitaeten").then((r) => { if (!r.ok) throw 0; return r.json(); }); cache = { am: Date.now(), p }; p.catch(() => { cache = null; }); } return cache.p; };
+// Gemerkte Liste der Entitäten verwerfen.
 export const haNeuLaden = () => { cache = null; };
+// Entitäten und Vorschläge aus Home Assistant laden. Alle Aufrufer teilen sich das Ergebnis.
 export function useHa() { const [d, setD] = useState<Daten | null>(null), [fehler, setFehler] = useState(false); useEffect(() => { let ab = false; hole().then((x) => { if (!ab) setD(x); }).catch(() => { if (!ab) setFehler(true); }); return () => { ab = true; }; }, []); return { d, fehler }; }
 const WERT: Record<string, string> = { on: "an", off: "aus", unavailable: "nicht verfügbar", unknown: "unbekannt" };
 const zeige = (e: Entitaet) => `${WERT[e.wert] ?? e.wert} ${e.einheit}`.trim();
@@ -30,6 +33,7 @@ export function EntitaetFeld({ label, wert, onChange, breit, hinweis, schalter, 
   );
 }
 
+// Gerät aus Home Assistant als Quelle übernehmen.
 export function HaAuswahl({ vorhanden, onWahl, onZu }: { vorhanden: Quelle[]; onWahl: (q: Partial<Quelle>) => void; onZu: () => void }) {
   const { d, fehler } = useHa(), [suche, setSuche] = useState(""), [n, setN] = useState(30), q = suche.trim().toLowerCase();
   const genutzt = new Set(vorhanden.flatMap((s) => [...((s.connection === "homeassistant" ? s.fields : s.haZusatz) ?? []).flatMap((f) => f.jsonPath.match(/[a-z_]+\.[a-z0-9_]+/g) ?? []), (s.connection === "homeassistant" && s.haSchalter) || ""]));

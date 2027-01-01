@@ -43,6 +43,7 @@ function leistung(s: any): { plus: string[]; minus: string[] } | null {
 }
 const rechne = (plus: string[], minus: string[]) => `${plus.join(" + ")}${minus.map((x, i) => (i || plus.length ? ` - ${x}` : `-${x}`)).join("")}`;
 
+// Einstellungen des Energie-Dashboards in Vorschläge für Quellen übersetzen. Angelegt wird erst, was der Nutzer bestätigt.
 export function uebersetze(prefs: any, alle: HaEntitaet[], vorhanden: SourceConfig[], namen: Map<string, string> = new Map()): Posten[] {
   const e = new Map(alle.map((x) => [x.id, x])), aktiv = vorhanden.filter((s) => s.enabled !== false), genutzt = new Map(vorhanden.flatMap((s) => ids(s).map((i) => [i, s.label] as const))), out: Posten[] = [];
   const quellen = liste(prefs?.sources).length ? liste(prefs.sources) : liste(prefs?.energy_sources), art = (s: any) => (s.resource ? `${s.resource}/${s.type}` : ({ grid: "electricity/meter", solar: "electricity/production", battery: "electricity/storage", gas: "gas/meter", water: "water/meter" } as Record<string, string>)[s.type] ?? "");
@@ -108,6 +109,7 @@ export function weitere(posten: Posten[], alle: HaEntitaet[], vorhanden: SourceC
 }
 
 export interface Vorschau { ok: boolean; verbunden: boolean; eingerichtet: boolean; posten: Posten[]; error?: string }
+// Was ließe sich aus dem Energie-Dashboard übernehmen?
 export async function vorschau(): Promise<Vorschau> {
   if (!eingangBereit()) return { ok: true, verbunden: false, eingerichtet: false, posten: [] };
   let prefs: any; try { prefs = await frageHa({ type: "energy/get_prefs" }); } catch (e: any) { return /prefs/i.test(e?.message ?? "") ? { ok: true, verbunden: true, eingerichtet: false, posten: weitere([], await haEntitaeten(), db.loadSources()) } : { ok: false, verbunden: true, eingerichtet: false, posten: [], error: `Home Assistant gibt das Energie-Dashboard nicht heraus: ${e?.message ?? e}` }; }

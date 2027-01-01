@@ -40,7 +40,9 @@ function istWert(name: string): number | null { const wp = wpQuelle(); return wp
 // Über einen Neustart hinweg merken, sonst bliebe die Wärmepumpe im Warmwasserbetrieb.
 function setzeBoost(b: BoostState | null): void { boost = b; db.setSettingRaw("wwBoost", b ? JSON.stringify(b) : ""); }
 
+// Heizt FLUX gerade das Warmwasser einmalig auf?
 export function istBoostAktiv(): boolean { return boost?.aktiv === true; }
+// Zustand des einmaligen Aufheizens, null, wenn keins läuft.
 export function getBoostState(): { aktiv: boolean; zielTemp: number; wwTemp: number | null } | null {
   if (!boost?.aktiv) return null;
   return { aktiv: true, zielTemp: boost.zielTemp, wwTemp: istWert("DHW_Temp") };

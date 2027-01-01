@@ -201,9 +201,11 @@ const condStatus: Record<string, Record<string, boolean>> = {};
 // null = Zustand gerade nicht lesbar (Gerät nicht erreichbar) -> UI zeigt „?".
 const actionStatus: Record<string, Record<string, boolean | null>> = {};
 
+// Welche Bedingungen sind gerade erfüllt? Je Regel und Bedingung.
 export function getConditionStatus(): Record<string, Record<string, boolean>> {
   return condStatus;
 }
+// Ergebnis der letzten Ausführung je Regel und Aktion, null heißt noch nicht ausgeführt.
 export function getActionStatus(): Record<string, Record<string, boolean | null>> {
   return actionStatus;
 }
@@ -246,6 +248,7 @@ async function computeActionStatus(rule: AutomationRule, sources: SourceConfig[]
   }
   actionStatus[rule.id] = st;
 }
+// Läuft diese Regel gerade?
 export function getRuleActive(ruleId: string): boolean {
   return runtime[ruleId]?.active ?? false;
 }
@@ -450,44 +453,53 @@ let manualMetricsProvider: () => RuleMetrics | undefined = () => undefined;
 // Setzt den CT-Ausfade-Modus (AC-Speicher sanft auf 0). Von index.ts mit der
 // Poller-Funktion setCtFadeout verbunden.
 let ctFadeoutProvider: (on: boolean) => boolean = () => false;
+// Wird beim Start gesetzt (start.ts).
 export function setCtFadeoutProvider(fn: (on: boolean) => boolean): void {
   ctFadeoutProvider = fn;
 }
 // Liest, ob der CT-Ausfade-Schalter aktuell an ist (für die Bedingung
 // "ctFadeState"). Von index.ts mit dem Senken-Zustand verbunden.
 let ctFadeStateProvider: () => boolean = () => false;
+// Wird beim Start gesetzt (start.ts).
 export function setCtFadeStateProvider(fn: () => boolean): void {
   ctFadeStateProvider = fn;
 }
 // Setzt bzw. liest den CT-Modus "kein AC-Laden". Von index.ts mit den
 // Poller-Funktionen setCtNoAcCharge/getCtNoAcCharge verbunden.
 let ctNoAcChargeProvider: (on: boolean) => boolean = () => false;
+// Wird beim Start gesetzt (start.ts).
 export function setCtNoAcChargeProvider(fn: (on: boolean) => boolean): void {
   ctNoAcChargeProvider = fn;
 }
 let ctNoAcChargeStateProvider: () => boolean = () => false;
+// Wird beim Start gesetzt (start.ts).
 export function setCtNoAcChargeStateProvider(fn: () => boolean): void {
   ctNoAcChargeStateProvider = fn;
 }
 // Analog für den CT-Modus "kein AC-Entladen".
 let ctNoAcDischargeProvider: (on: boolean) => boolean = () => false;
+// Wird beim Start gesetzt (start.ts).
 export function setCtNoAcDischargeProvider(fn: (on: boolean) => boolean): void {
   ctNoAcDischargeProvider = fn;
 }
 let ctNoAcDischargeStateProvider: () => boolean = () => false;
+// Wird beim Start gesetzt (start.ts).
 export function setCtNoAcDischargeStateProvider(fn: () => boolean): void {
   ctNoAcDischargeStateProvider = fn;
 }
 // WP-Grundsteuerung (sendet einen SET-Befehl an HeishaMon). Von index.ts verbunden.
 let wpControlProvider: (set: string, value: number) => Promise<boolean> = async () => false;
+// Wird beim Start gesetzt (start.ts).
 export function setWpControlProvider(fn: (set: string, value: number) => Promise<boolean>): void {
   wpControlProvider = fn;
 }
 // Warmwasser-Boost starten. Von index.ts verbunden.
 let wwBoostProvider: (temp: number) => Promise<boolean> = async () => false;
+// Wird beim Start gesetzt (start.ts). `temp` ist die Zieltemperatur in °C.
 export function setWwBoostProvider(fn: (temp: number) => Promise<boolean>): void {
   wwBoostProvider = fn;
 }
+// Regel von Hand starten oder beenden, ohne ihre Bedingungen zu prüfen. false, wenn es sie nicht gibt.
 export async function manualTrigger(ruleId: string, start: boolean): Promise<boolean> {
   const rules = db.loadRules();
   const rule = rules.find((r) => r.id === ruleId);
@@ -1407,6 +1419,7 @@ function interpolateMessage(msg: string, m?: RuleMetrics): string {
 // Callback zum Persistieren einer automatisch deaktivierten Regel (wird vom
 // Poller gesetzt, um Zirkularität mit db zu vermeiden).
 let persistDisabled: (ruleId: string) => void = () => {};
+// Verbindet die Regeln mit dem Speichern, wenn eine nach Ablauf abgeschaltet wird.
 export function setPersistDisabled(fn: (ruleId: string) => void): void {
   persistDisabled = fn;
 }

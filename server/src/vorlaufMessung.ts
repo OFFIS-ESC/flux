@@ -12,6 +12,7 @@ export interface VorlaufMessung { vorlauf: number; spreizung: number; abweichung
 const mittel = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length, p2 = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
 
+// Gemessener Vorlauf und Spreizung im Heizbetrieb der letzten Wochen, verglichen mit der Heizkurve.
 export function messeVorlauf(wp: SourceConfig, jetzt = Date.now()): VorlaufMessung | null {
   const von = iso(new Date(jetzt - TAGE * 86400_000)), bis = iso(new Date(jetzt)), namen = { v: REIHE.vorlauf!, r: REIHE.ruecklauf!, k: REIHE.kompressor!, m: "_ModusCode", t: REIHE.abtauung!, a: REIHE.aussen!, q: REIHE.volumenstrom!, s: feldMit(wp, "vorlaufSoll")?.label, l: "_Laeuft" };
   const zeilen = new Map<string, Record<string, number>>(); for (const [k, label] of Object.entries(namen)) if (label) for (const r of db.getDeviceData(wp.id, von, bis, label)) { const z = zeilen.get(r.ts) ?? {}; z[k] = r.value; zeilen.set(r.ts, z); }

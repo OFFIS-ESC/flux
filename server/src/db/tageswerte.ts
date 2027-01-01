@@ -29,6 +29,7 @@ const upsertHistoryStmt = db.prepare(`
     autarkie               = excluded.autarkie
 `);
 
+// Abgeschlossenen Tag speichern, Energie in kWh, Autarkie in Prozent. Ein vorhandener wird ersetzt.
 export function upsertHistory(entry: HistoryEntry): void {
   upsertHistoryStmt.run({
     date: entry.date,
@@ -47,6 +48,7 @@ export function upsertHistory(entry: HistoryEntry): void {
 const getHistoryStmt = db.prepare(
   "SELECT * FROM history ORDER BY date DESC"
 );
+// Alle abgeschlossenen Tage, neuester zuerst.
 export function getHistory(): HistoryEntry[] {
   return getHistoryStmt.all() as unknown as HistoryEntry[];
 }
@@ -78,6 +80,7 @@ const missingHistoryDaysStmt = db.prepare(`
   WHERE h.date IS NULL
   ORDER BY date ASC
 `);
+// Tage mit Viertelstunden, aber ohne Tageswert. Sie lassen sich nachrechnen.
 export function getDaysWithVierteldataButNoHistory(): string[] {
   return (missingHistoryDaysStmt.all() as any[]).map((r) => r.date as string);
 }
@@ -94,6 +97,7 @@ export function getDaysWithVierteldataButNoHistory(): string[] {
 export function cleanupLeereWpKpiTage(): number {
   return ["wp_kpi_tag", "wp_kpi_weitere"].reduce((n, t) => n + Number(db.prepare(`DELETE FROM ${t} WHERE COALESCE(kompressorH,0)=0 AND COALESCE(energieKwh,0)=0 AND COALESCE(waermeKwh,0)=0`).run().changes ?? 0), 0);
 }
+// Alle Tage mit Messwerten der Wärmepumpe.
 export function getWpDataTage(): string[] {
   const rows = db.prepare("SELECT DISTINCT substr(ts,1,10) AS d FROM wp_data ORDER BY d").all() as Array<{ d: string }>;
   return rows.map((r) => r.d);
@@ -105,10 +109,12 @@ export function getWpKpiFehlendeTage(): string[] {
   ).all() as Array<{ d: string }>;
   return rows.map((r) => r.d);
 }
+// Alle Tage mit Viertelstundenwerten.
 export function getViertelstundenTage(): string[] {
   const rows = db.prepare("SELECT DISTINCT substr(ts,1,10) AS d FROM viertelstunden ORDER BY d").all() as Array<{ d: string }>;
   return rows.map((r) => r.d);
 }
+// Tageswert aus den Viertelstunden berechnen. true, wenn etwas geschrieben wurde.
 export function rebuildHistoryFromViertelstunden(date: string, overwrite = false): boolean {
   if (!overwrite && getHistoryByDate(date)) return false;
   const a = aggViertelStmt.get(date) as any;
@@ -135,6 +141,7 @@ export function rebuildHistoryFromViertelstunden(date: string, overwrite = false
 const getAllHistoryStmt = db.prepare(
   "SELECT * FROM history ORDER BY date DESC"
 );
+// Alle abgeschlossenen Tage für Auswertung und Export.
 export function getAllHistory(): HistoryEntry[] {
   return getAllHistoryStmt.all() as unknown as HistoryEntry[];
 }
@@ -142,10 +149,12 @@ export function getAllHistory(): HistoryEntry[] {
 const getHistoryByDateStmt = db.prepare(
   "SELECT * FROM history WHERE date = ?"
 );
+// Werte eines abgeschlossenen Tages.
 export function getHistoryByDate(date: string): HistoryEntry | undefined {
   return getHistoryByDateStmt.get(date) as unknown as HistoryEntry | undefined;
 }
 
+// Alle Tageswerte löschen. Die Viertelstunden bleiben.
 export function clearHistory(): void {
   db.exec("DELETE FROM history");
 }
@@ -154,6 +163,7 @@ export function clearHistory(): void {
 const deleteHistoryMonthStmt = db.prepare(
   "DELETE FROM history WHERE date LIKE ?"
 );
+// Tageswerte eines Monats (JJJJ-MM) löschen.
 export function deleteHistoryMonth(month: string): void {
   deleteHistoryMonthStmt.run(`${month}-%`);
 }
@@ -169,6 +179,7 @@ export function clearDrosselungen(): void {
 const clearDrosselungenForSourceStmt = db.prepare(
   "DELETE FROM drosselungen WHERE source = ?"
 );
+// Gespeicherte Drosselungen eines Wechselrichters löschen.
 export function clearDrosselungenForSource(sourceId: string): void {
   clearDrosselungenForSourceStmt.run(sourceId);
 }

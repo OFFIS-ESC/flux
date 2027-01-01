@@ -62,6 +62,7 @@ export function berechneteMindestleistungW(n: number): { w: number; gzf: number;
 
 // Ist-Leistungs-Provider (powerOf), von außen gesetzt (Zirkularität vermeiden).
 let istLeistungProvider: ((sourceId: string) => number) | null = null;
+// Verbindet die Überwachung mit der aktuellen Leistung (W) einer Quelle.
 export function setLpcIstLeistungProvider(fn: (sourceId: string) => number): void {
   istLeistungProvider = fn;
 }
@@ -87,14 +88,19 @@ function addLog(summeW: number, limitW: number, text: string): void {
   log.info("lpcmonitor", text);
 }
 
+// Einstellungen zur Überwachung nach § 14a, als Kopie.
 export function getLpcMonitorConfig(): LpcMonitorConfig { return JSON.parse(JSON.stringify(config)); }
+// Protokoll der Überwachung, neueste zuerst.
 export function getLpcMonitorLog(limit = 100): LpcMonitorLogEntry[] { return logbuch.slice(0, Math.max(1, Math.min(limit, LOG_MAX))); }
+// Einzelne Einstellungen ändern. Gespeichert wird beim Aufrufer.
 export function setLpcMonitorConfig(patch: Partial<LpcMonitorConfig>): LpcMonitorConfig {
   config = { ...config, ...patch };
   if (!Array.isArray(config.steuve)) config.steuve = [];
   return getLpcMonitorConfig();
 }
+// Einstellungen als Text für die Datenbank.
 export function serializeLpcMonitorConfig(): string { return JSON.stringify(config); }
+// Gespeicherte Einstellungen übernehmen.
 export function loadLpcMonitorConfig(raw: string | null): void {
   if (!raw) return;
   try {
@@ -105,6 +111,7 @@ export function loadLpcMonitorConfig(raw: string | null): void {
 
 // Sind bei der Steuerbox unter Gebäude & Anlagen Geräte angekreuzt, gelten diese. Die eigene Liste gilt nur ohne diese Angabe.
 let teilLeistung: ((teil: string) => number | null) | null = null;
+// Verbindet die Überwachung mit der aktuellen Leistung eines Bausteins im Anlagenmodell.
 export function setLpcTeilLeistungProvider(fn: (teil: string) => number | null): void { teilLeistung = fn; }
 const ausTeil = (id: string): number | null => { try { return teilLeistung?.(id) ?? null; } catch { return null; } };
 
@@ -127,6 +134,7 @@ export interface LpcMonitorStatus {
   abweichungBerechnetW: number | null; // empfangenes − berechnetes Limit (null wenn kein Limit)
 }
 
+// Halten die steuerbaren Geräte die Grenze ein? FLUX überwacht hier nur und schaltet nichts.
 export function getLpcMonitorStatus(limitAktiv: boolean, limitW: number): LpcMonitorStatus {
   const v = netzvorgabe(), ausAnlage = v.bezug.length > 0;
   const einzel = ausAnlage ? v.bezug.map((t) => { const w = ausTeil(t.id); return { id: t.id, name: t.name, leistungW: Math.max(0, w ?? 0), gemessen: w != null }; }) : config.steuve.map((s) => ({ id: s.id, name: s.name, leistungW: Math.max(0, istLeistung(s.sourceId)) }));

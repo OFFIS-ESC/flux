@@ -11,6 +11,7 @@ import type { SourceConfig } from "./sources.js";
 import type { Settings } from "./types.js";
 
 type Ergebnis = { ok: boolean; error?: string; sessions: EvccSession[] };
+// Ladevorgänge zu Hause, von evcc oder aus dem Verlauf einer Wallbox in Home Assistant.
 export async function ladevorgaenge(src: SourceConfig): Promise<Ergebnis> {
   return src.connection === "homeassistant" ? { ok: true, sessions: ausVerlauf(src) } : readEvccSessions({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint });
 }

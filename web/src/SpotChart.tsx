@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Börsenpreise laden und als Diagramm zeigen.
+
 import { useCallback, useEffect, useState } from "react";
 import type { SpotpreisTag, Settings } from "./types";
 import { netzentgeltAt } from "./tarif";
@@ -40,8 +42,10 @@ export function preisreihe(date: string, roh: number[], art: Preisart, s: Settin
   const werte = art === "netto" ? roh : roh.map((v, i) => (v + fest + netzentgeltAt(s, zeit(i))) * (1 + s.umsatzsteuer / 100));
   return { werte, minuten, zeit };
 }
+// Uhrzeit in Stunden und Minuten.
 export const uhr = (d: Date) => d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
+// Preis je Stunde oder Viertelstunde, auf Wunsch mit Steuern und Netzentgelt.
 export function SpotDiagramm({ date, tag, art, settings: s }: { date: string; tag: SpotpreisTag | null | undefined; art: Preisart; settings: Settings }) {
   if (tag === undefined) return <div className="ui-leer">Preise werden geladen …</div>;
   const roh = tag?.prices ?? [];

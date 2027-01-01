@@ -15,6 +15,7 @@ const B = 170, LUECKE = 56, HOCH = 48, ABSTAND = 18, PORT = 24, KOPF = 44, OBEN 
 // Woher holt ein Gerät Wärme aus der Umgebung? Nur, was in der Anlage steht. Fernwärme und Brennstoffe nennt energien().
 export const UMWELT: Record<string, string> = { luft: ENERGIE.luft, raumluft: "Raumluft", erdwaerme: "Erdwärme", grundwasser: "Grundwasser", abluft: "Abluft", nahwaerme: "Kalte Nahwärme" };
 const AUS_UMWELT: Record<string, string> = { luft: "luft", aussenluft: "luft", umluft: "raumluft", sole: "erdwaerme", wasser: "grundwasser", abluft: "abluft", nahwaerme: "nahwaerme" };
+// Woher holt das Gerät Wärme: Luft, Erdreich, Wasser oder Abluft?
 export function umwelt(t: Teil, alle: Teil[]): string[] {
   if (t.art === "klima") return ["luft"]; if (t.art !== "waermepumpe" && t.art !== "wwwp") return [];
   const q = AUS_UMWELT[String(t.werte.quelle ?? "")]; if (!q) return [];
@@ -36,6 +37,7 @@ function gruppiere(l: Teil[], trennt: (t: Teil) => string = () => ""): Map<strin
 }
 const knoten = (id: string, g: Teil[], stufe: number): K => ({ id, ...(g.length === 1 ? { teil: g[0].id } : {}), teile: g.map((t) => t.id), titel: g.length === 1 ? g[0].name : `${g.length} ${ARTEN[g[0].art].viele}`, unter: g.length === 1 ? unter(g[0]) : g[0].status === "geplant" ? "geplant" : "", stufe, geplant: g[0].status === "geplant" });
 
+// Lage aller Kästen und Leitungen der Wärmeseite, berechnet aus dem Modell.
 export function waermeBild(a: Anlage): Bild {
   const l = aktiv(a), k: K[] = [], e: L[] = [], SCHEMA: Art[] = [...ERZEUGER, "speicher", "frischwasser", "heizkreis", "lueftung", "zapfstellen", "raum"];
   const da = l.filter((t) => SCHEMA.includes(t.art)), gespeist = (id: string) => da.some((t) => t.ziele.some((z) => z.zu === id));

@@ -14,6 +14,7 @@ import type { AnomalieDetektorConfig, AutomationRule, RuleCondition } from "./ty
 
 export type Zustand = "aus" | "geplant" | "laeuft";
 const LIEF = "urlaubLief"; // JSON { regel }, solange der Urlaub läuft
+// Datum in Ortszeit als JJJJ-MM-TT.
 export const tagVon = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const istTag = (t: unknown): t is string => typeof t === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(Date.parse(`${t}T12:00:00`)) && tagVon(new Date(`${t}T12:00:00`)) === t;
 
@@ -22,6 +23,7 @@ const istZeit = (t: unknown): t is string => typeof t === "string" && istTag(t.s
 const einstellung = (): AnomalieDetektorConfig => getAnomalieConfig().detektoren.find((d) => d.id === "urlaub")!;
 function aendere(p: Partial<AnomalieDetektorConfig>): void { const c = getAnomalieConfig(); saveAnomalieConfig({ ...c, detektoren: c.detektoren.map((d) => (d.id === "urlaub" ? { ...d, ...p } : d)) }); }
 
+// Urlaub geplant, läuft oder aus?
 export function zustand(u = einstellung(), jetztMs = Date.now()): Zustand {
   const p = u.enabled ? urlaubsPhase(u.urlaubStart, u.urlaubEnde, jetztMs) : "vorbei"; return p === "vorbei" ? "aus" : p;
 }
@@ -32,6 +34,7 @@ urlaubMelder.laeuft = () => zustand() === "laeuft";
 type Gruppe = AutomationRule["onWhen"];
 const fragtAb = (g: Gruppe | undefined, id: string): boolean => !!g && ((g.conditions ?? []).some((c) => c.kind === "ruleRunning" && c.ruleId === id) || (g.groups ?? []).some((x) => fragtAb(x, id)));
 const ersetze = (g: Gruppe, id: string): Gruppe => ({ ...g, conditions: (g.conditions ?? []).map((c): RuleCondition => { if (c.kind !== "ruleRunning" || c.ruleId !== id) return c; const { ruleId: _r, ruleRunningExpected: e, ...rest } = c; return { ...rest, kind: "urlaub", urlaubExpected: e !== false }; }), ...(g.groups ? { groups: g.groups.map((x) => ersetze(x, id)) } : {}) });
+// Regel, die als Merker für den Urlaub dient, und wer sie abfragt.
 export function merkerRegel(): { id: string; name: string; nutzer: string[] } | null {
   const l = db.loadRules(), mit = einstellung().urlaubRegel, r = l.find((x) => x.id === mit) ?? l.find((x) => x.name.trim().toLowerCase() === "urlaubsmodus");
   if (!r || r.onActions?.length || r.offActions?.length || r.notifyOnActivate || r.onWhen?.conditions?.length || r.onWhen?.groups?.length) return null;
@@ -50,6 +53,7 @@ export async function loeseMerkerAb(): Promise<string | null> {
   await pruefeUrlaub(true);
   db.addLog(db.LOG_LEVELS.info, "urlaub", `Die Regel „${m.name}“ ist durch die Bedingung „Urlaubsmodus“ ersetzt${m.nutzer.length ? ` in ${m.nutzer.map((n) => `„${n}“`).join(", ")}` : ""}.`); return null;
 }
+// Zustand für Seite und Kachel.
 export function urlaubStand() {
   const u = einstellung(), z = zustand(u);
   return {
@@ -73,6 +77,7 @@ export async function schalteUrlaub(b: { an?: unknown; start?: unknown; ende?: u
   await pruefeUrlaub(true); return null;
 }
 
+// Zeitraum und Einstellungen speichern und sofort anwenden.
 export async function speichereUrlaub(b: any): Promise<void> {
   const liste = (x: unknown, alt: string[] | undefined) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : alt), u = einstellung(), zahl = (x: unknown, min: number, alt: number | undefined) => (typeof x === "number" && Number.isFinite(x) ? Math.max(min, x) : alt);
   aendere({
@@ -86,6 +91,7 @@ export async function speichereUrlaub(b: any): Promise<void> {
 // Beginn und Ende bemerken: Regel starten und stoppen, Abgelaufenes ausschalten. Läuft alle
 // 30 Sekunden und gleich nach jeder Änderung, immer nacheinander.
 let kette: Promise<void> = Promise.resolve();
+// Beginn und Ende des Urlaubs umsetzen. Läuft nie zweimal gleichzeitig.
 export function pruefeUrlaub(vonHand = false): Promise<void> { const p = kette.then(() => pruefe(vonHand)); kette = p.catch(() => {}); return p; }
 async function pruefe(vonHand: boolean): Promise<void> {
   const u = einstellung(), laeuft = zustand(u) === "laeuft", ende = u.urlaubEnde; let lief: { regel: string | null } | null = null;

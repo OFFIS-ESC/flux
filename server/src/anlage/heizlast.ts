@@ -29,6 +29,7 @@ export function luftwechsel(a: Anlage, n50: number): number {
     menge = zahl(l.werte.volumenstrom);
   return (menge && volumen ? menge / volumen : 0.4) * (1 - eta) + fugen;
 }
+// Heizlast des Hauses und der Räume (W) bei der Außentemperatur `aussen`. wk ist der Verlust in W je Kelvin.
 export function heizlast(a: Anlage, aussen: number): Heizlast {
   const v = vorlage(a.gebaeude), n50 = typeof a.gebaeude.n50 === "number" ? { wert: a.gebaeude.n50, angenommen: false } : { wert: v?.n50 ?? 3, angenommen: true }, n = luftwechsel(a, n50.wert), du = v?.bruecken ?? 0.1, auf = new Map((a.aufbauten ?? []).map((x) => [x.id, x]));
   const raeume = raeumeIn(a).map((t): RaumLast => {

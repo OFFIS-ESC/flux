@@ -196,6 +196,7 @@ function parseTimeSeriesProStunde(xml: string, nurTyp?: Set<string>): Map<string
 // 18-Uhr-Veröffentlichung), enthält die Map für diese Stunden schlicht keine Werte.
 const SOLAR_TYP = new Set(["B16"]);
 const WIND_TYP = new Set(["B18", "B19"]);
+// Vorhersage der CO₂-Intensität von ENTSO-E, in Gramm je Kilowattstunde.
 export async function holeCo2Prognose(cfg: Co2Config, von: Date, bis: Date): Promise<{ ok: boolean; werte?: Map<string, number>; error?: string }> {
   if (!cfg.token) return { ok: false, error: "Kein ENTSO-E-Token konfiguriert" };
   if (DEMO) return { ok: true, werte: demoWerte(von, bis) };
@@ -253,7 +254,9 @@ export async function holeCo2Prognose(cfg: Co2Config, von: Date, bis: Date): Pro
 }
 
 let letzteIntensitaet: { gPerKwh: number; ts: number } | null = null;
+// Zuletzt abgerufene CO₂-Intensität des Stromnetzes.
 export function getLetzteCo2Intensitaet(): { gPerKwh: number; ts: number } | null { return letzteIntensitaet; }
+// Neuen Wert mit dem aktuellen Zeitpunkt merken.
 export function setLetzteCo2Intensitaet(gPerKwh: number): void { letzteIntensitaet = { gPerKwh, ts: Date.now() }; }
 function demoWerte(von: Date, bis: Date): Map<string, number> {
   const m = new Map<string, number>(), ende = Math.min(bis.getTime(), Date.now() + 40 * 3600_000);

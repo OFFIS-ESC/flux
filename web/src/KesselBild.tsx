@@ -16,9 +16,12 @@ export interface KesselDaten { label: string; kw: number | null; heuteKosten: nu
 const { warm: WARM, kalt: KALT, aus: AUS } = ROHR_FARBEN, GAS = "#e0b000", OEL = "#7a5c43", HOLZ = "#b58a4a", STROM = "#d9a400";
 // Das Detailbild hat immer einen hellen Grund, auch in der dunklen Ansicht.
 const HELL = { "--c-text": "#1a2330", "--c-neben": "#6b7589", "--c-karte": "#ffffff", "--c-leer": "#f4f6f9", "--c-bedienrand": "#aebccd", "--c-ruhe": "#9aa6b6", "--c-ruhe2": "#c9ccd2", "--c-aktiv": "#e8973c" } as CSSProperties;
+// Gibt es für diesen Brennstoff eine Zeichnung mit Brenner von innen?
 export const mitKern = (art: string) => ["gas", "fluessiggas", "oel"].includes(art);
+// Lage der Anschlüsse, damit die Rohre im Haus daran anschließen.
 export const ROHRWEG = (art: string) => (mitKern(art) ? { vl: "M341,294 H432 V232", rl: "H432 V393 H341", x: 432 } : { vl: "M404,232", rl: "H404", x: 432 });
 
+// Heizkessel im Haus.
 export function KesselBild({ bau, d, boden, first }: { bau: KesselBau; d: KesselDaten; boden: number; first: (x: number) => number }) {
   const id = useId().replace(/[^\w]/g, ""), { r, w } = d, art = bau.art, kern = mitKern(art), brennwert = bau.brennwert && kern, an = r.an, ref = useBewegung<SVGGElement>({ last: r.last, kond: brennwert ? r.kond ?? 0 : 0 });
   const lauf = an ? 14 + 60 * r.last : 0, holz = ["pellets", "scheitholz", "hackschnitzel"].includes(art), kamin = kern ? 162 : art === "bhkw" ? 176 : 250, wolkeY = first(kamin) - 40;

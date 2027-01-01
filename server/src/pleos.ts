@@ -202,8 +202,11 @@ export async function readPleosData(cfg: PleosConfig): Promise<PleosData> {
 
 // Zustände aller Pleos-Quellen cachen (für Seite/Kachel/Regeln).
 const states = new Map<string, PleosData & { ts: number }>();
+// Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
 export function setPleosState(sourceId: string, d: PleosData): void { states.set(sourceId, { ...d, ts: Date.now() }); }
+// Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
 export function getPleosState(sourceId: string): (PleosData & { ts: number }) | undefined { return states.get(sourceId); }
+// Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllPleosStates(): Array<{ sourceId: string } & PleosData & { ts: number }> {
   return [...states.entries()].map(([sourceId, s]) => ({ sourceId, ...s }));
 }

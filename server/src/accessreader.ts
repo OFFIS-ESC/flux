@@ -46,6 +46,7 @@ export function leserAusfall(src: SourceConfig, start: number, jetzt = Date.now(
 // entscheidet über Ergebnis + Feedback. In Schritt 1 nur Protokollierung.
 type EreignisHook = (src: SourceConfig, art: "card" | "pin", wert: string, bits: number | undefined) => void;
 let ereignisHook: EreignisHook | null = null;
+// Wer entscheidet über gelesene Karten und PINs? Gesetzt von accesscontrol.ts.
 export function setAccessEreignisHook(fn: EreignisHook): void { ereignisHook = fn; }
 
 // Basis-Topic einer Reader-Quelle (ohne Suffix), Default "zutritt/reader".
@@ -161,7 +162,9 @@ export function sendeFeedback(src: SourceConfig, result: "ok" | "denied" | "wait
   }
 }
 
+// Letzter bekannter Zustand eines Lesers.
 export function getReaderStatus(sourceId: string): ReaderStatus | undefined { return status.get(sourceId); }
+// Zustand aller Leser, abgeglichen mit den zuletzt gemeldeten Nachrichten am Broker.
 export function getAllReaderStatus(): ReaderStatus[] {
   // Vor der Rückgabe den Online-Status mit dem retained Broker-Cache abgleichen,
   // damit auch ein vor dem Listener-Start empfangener Status korrekt erscheint.
@@ -198,6 +201,7 @@ export function getAllReaderStatus(): ReaderStatus[] {
 // Initialisierung: lokalen Broker-Listener anmelden. Für jede eingehende lokale
 // Nachricht prüfen, ob sie zu einer Reader-Quelle gehört.
 let quellenGetter: (() => SourceConfig[]) | null = null;
+// Meldet die Leser am eingebauten Broker an und abonniert die an fremden Brokern.
 export function initAccessReader(getQuellen: () => SourceConfig[]): void {
   quellenGetter = getQuellen;
   onMqttMessage((topic, payload) => {
@@ -219,6 +223,7 @@ export function initAccessReader(getQuellen: () => SourceConfig[]): void {
 // verarbeiten (wird vom Poller regelmäßig aufgerufen). Verhindert Doppel-
 // verarbeitung über einen einfachen Payload-Vergleich je Topic.
 const externLetzte = new Map<string, string>();
+// Nachrichten von Lesern an fremden Brokern abholen. Läuft alle zwei Sekunden (start.ts).
 export function pollExterneReader(): void {
   const quellen = quellenGetter?.() ?? [];
   for (const src of quellen) {

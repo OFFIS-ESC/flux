@@ -16,6 +16,7 @@ async function pruefe(): Promise<void> {
     if (sessionStorage.getItem(MERKER) === v) return; sessionStorage.setItem(MERKER, v); location.reload();
   } catch { /* nicht erreichbar oder startet gerade neu */ } finally { laeuft = false; }
 }
+// Nach einem Update die Seite neu laden, aber nicht, während jemand tippt.
 export function achteAufNeueFassung(): void {
   window.addEventListener("input", () => { getippt = true; }, true);
   window.addEventListener("hashchange", () => { getippt = false; void pruefe(); });

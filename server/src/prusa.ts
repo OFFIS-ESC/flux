@@ -118,6 +118,7 @@ function num(v: any): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+// Zustand und Auftrag eines 3D-Druckers lesen. Fehler stehen im Ergebnis.
 export async function pollPrusa(cfg: PrusaConfig): Promise<PrusaState> {
   if (!cfg.host) return { ok: false, error: "Host fehlt" };
   try {
@@ -191,8 +192,11 @@ export async function pollPrusa(cfg: PrusaConfig): Promise<PrusaState> {
 
 // --- Zustands-Speicher je Prusa-Quelle ---
 const states = new Map<string, PrusaState>();
+// Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
 export function setPrusaState(sourceId: string, st: PrusaState): void { states.set(sourceId, st); }
+// Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
 export function getPrusaState(sourceId: string): PrusaState | undefined { return states.get(sourceId); }
+// Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllPrusaStates(): Array<PrusaState & { sourceId: string }> {
   const out: Array<PrusaState & { sourceId: string }> = [];
   for (const [sid, st] of states) out.push({ ...st, sourceId: sid });

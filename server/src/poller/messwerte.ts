@@ -58,6 +58,7 @@ export const sourceStatus: Record<
     ausgeschaltet?: boolean;
   }
 > = {};
+// Zustand einer Quelle, beim ersten Zugriff angelegt.
 export function ensureStatus(id: string) {
   if (!sourceStatus[id]) sourceStatus[id] = { lastSuccess: null, lastError: null };
   return sourceStatus[id];
@@ -67,6 +68,7 @@ export function quellenFrisch(): { an: number; frisch: number } {
   const an = getSources().filter((s) => s.enabled !== false), ab = Date.now() - 300_000;
   return { an: an.length, frisch: an.filter((s) => (sourceStatus[s.id]?.lastSuccess ?? 0) > ab).length };
 }
+// Quelle hat geantwortet.
 export function recordSuccess(id: string) {
   const s = ensureStatus(id);
   const warOffline = s.offlineLogged;
@@ -80,6 +82,7 @@ export function recordSuccess(id: string) {
     db.addLog(db.LOG_LEVELS.debug, "poll", `${id}: wieder erreichbar.`);
   }
 }
+// Abruf ist gescheitert. Die letzten Werte bleiben stehen, siehe isStale.
 export function recordError(id: string, msg: string) {
   ensureStatus(id).lastError = msg;
 }
@@ -97,6 +100,7 @@ export function markUnreachable(id: string) {
 // bleiben. Zählerstände bleiben davon unberührt – nur die Momentanleistung
 // wird nach Ablauf auf 0 gesetzt.
 const STALE_POWER_MS = 3 * 60 * 1000;
+// Ist der letzte Leistungswert zu alt für die Anzeige? Zum Regeln gilt das strengere isFreshForControl.
 export function isStale(id: string): boolean {
   const ls = sourceStatus[id]?.lastSuccess;
   if (ls == null) return false; // noch nie gelesen -> kein alter Wert vorhanden
@@ -165,6 +169,7 @@ export function energyMetricOf(id: string, metric: "energyTotal" | "energyReturn
 export function batteryOutHasReturn(s: SourceConfig): boolean {
   return (s.fields ?? []).some((f) => f.metric === "energyReturnTotal");
 }
+// Zählerstand (kWh) für abgegebenen Strom eines Speichers, je nach Bauart aus einem anderen Feld.
 export function batteryOutMeter(s: SourceConfig): number | undefined {
   const vals = lastRead[s.id]?.values;
   if (!vals) return undefined;

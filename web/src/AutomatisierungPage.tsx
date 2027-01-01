@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Automatisierung“: Regeln anlegen, ordnen, ein- und ausschalten und bearbeiten.
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Aktionen, Bedingungen } from "./RegelEditor";
 import { aFehlt, aSatz, alleBedingungen, bFehlt, gSatz, kopiere, neueRegel, uid, useRegelDaten, type Daten, type Regel } from "./regelModell";

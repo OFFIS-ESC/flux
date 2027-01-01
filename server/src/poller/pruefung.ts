@@ -70,8 +70,10 @@ function pruefeQuellen(): void {
   }
 }
 
+// Störung melden: Messwerte lassen sich nicht speichern.
 export const datenbankFehler = (m: string) => stoerung("datenbank", { stufe: "fehler", titel: "FLUX kann keine Daten speichern", folge: "Messwerte und geänderte Einstellungen gehen verloren.", tun: "Prüfe freien Speicherplatz und Schreibrechte auf dem Rechner und starte FLUX danach neu.", detail: m, seite: "datenverwaltung" });
 
+// Regelmäßig nach Störungen sehen: Quellen ohne Werte, Kartenleser, Datenbank.
 export function pruefeZustand(): void {
   pruefeQuellen();
   pruefeLeser();

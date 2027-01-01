@@ -6,6 +6,7 @@
 import type { AutomationRule, RuleGroup } from "../types.js";
 import { db, getSetting, setSetting } from "./verbindung.js";
 
+// Alle Regeln der Automatisierung, auch die abgeschalteten.
 export function loadRules(): AutomationRule[] {
   const raw = getSetting("automationRules");
   if (!raw) return [];
@@ -17,10 +18,12 @@ export function loadRules(): AutomationRule[] {
   }
 }
 
+// Alle Regeln speichern.
 export function saveRules(rules: AutomationRule[]): void {
   setSetting("automationRules", JSON.stringify(rules));
 }
 
+// Gruppen, in denen die Regeln angezeigt werden.
 export function loadRuleGroups(): RuleGroup[] {
   const raw = getSetting("automationRuleGroups");
   if (!raw) return [];
@@ -32,6 +35,7 @@ export function loadRuleGroups(): RuleGroup[] {
   }
 }
 
+// Gruppen der Regeln speichern.
 export function saveRuleGroups(groups: RuleGroup[]): void {
   setSetting("automationRuleGroups", JSON.stringify(groups));
 }
@@ -50,6 +54,7 @@ export function addRuleLog(ruleId: string, ruleName: string, event: string, resu
   );
 }
 
+// Was die Regeln zuletzt getan haben, neueste zuerst.
 export function getRuleLog(limit = 100): Array<{ ts: string; ruleId: string; ruleName: string; event: string; result: string }> {
   return db
     .prepare("SELECT ts, ruleId, ruleName, event, result FROM rule_log ORDER BY id DESC LIMIT ?")

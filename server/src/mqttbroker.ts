@@ -47,6 +47,7 @@ export function verstummt(namen: string[], nachMs: number, jetzt = Date.now()): 
   if (weg != null && jetzt - weg > 300_000) return "Das Gerät ist nicht mehr mit dem MQTT-Broker verbunden";
   const alter = jetzt - topics.get(neu)!.lastTs; return alter > Math.max(nachMs, 4 * Math.max(0, ...da.flatMap((t) => abstaende.get(t) ?? []))) ? `Seit ${Math.round(alter / 60_000)} Minuten keine Nachricht` : null;
 }
+// Bei jeder Nachricht am eingebauten Broker benachrichtigt werden.
 export function onMqttMessage(fn: Listener): void { listeners.push(fn); }
 
 // Robuster Listen-Versuch: bei EADDRINUSE (z. B. kurz nach einem Neustart, solange
@@ -72,6 +73,7 @@ function listenMitRetry(srv: net.Server, port: number, versuche = 10, pauseMs = 
   });
 }
 
+// Eingebauten Broker starten.
 export async function startMqttBroker(port = 1883): Promise<void> {
   if (laeuft) return;
   aktuellerPort = port;
@@ -141,6 +143,7 @@ function neustartPlanen(): void {
 // Nicht starten, weil der Port einem anderen Programm gehört. Die Statusprüfung meldet den Grund.
 export function sperreBroker(port: number, grund: string): void { aktuellerPort = port; letzterFehler = grund; log(db.LOG_LEVELS.error, grund); }
 
+// Eingebauten Broker beenden.
 export function stopMqttBroker(): void {
   try { server?.close(); } catch { /* ignore */ }
   try { broker?.close(); } catch { /* ignore */ }
@@ -148,6 +151,7 @@ export function stopMqttBroker(): void {
   laeuft = false;
 }
 
+// Zustand des Brokers für die Statusseite.
 export function getMqttStatus(): { laeuft: boolean; port: number; topicAnzahl: number; fehler: string | null; clients: number } {
   return { laeuft, port: aktuellerPort, topicAnzahl: topics.size, fehler: letzterFehler, clients: clients.size };
 }
@@ -186,4 +190,5 @@ export function publishLocal(topic: string, payload: string): boolean {
     return false;
   }
 }
+// Läuft der eingebaute Broker?
 export function istBrokerAktiv(): boolean { return laeuft; }

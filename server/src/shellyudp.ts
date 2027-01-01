@@ -158,6 +158,7 @@ export function startShellyDiscovery(getInfo: InfoProvider, log?: (m: string) =>
   }
 }
 
+// Suche nach Shelly-Geräten im Netz beenden.
 export function stopShellyDiscovery(): void {
   for (const s of servers) { try { s.close(); } catch { /* ignore */ } }
   servers = [];

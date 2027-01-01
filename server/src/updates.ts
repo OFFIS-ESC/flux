@@ -16,20 +16,26 @@ const REPO = "OFFIS-ESC/flux";
 const API = process.env.FLUX_UPDATE_API || `https://api.github.com/repos/${REPO}/releases/latest`;
 export interface UpdateStand { aktuell: string; neueste: string | null; verfuegbar: boolean; url: string; notizen: string; datum: string | null; geprueft: string | null; fehler: string | null; an: boolean; nachts: boolean; nachtsUhr: number; art: "homeassistant" | "container" | "direkt"; paket: boolean; ausgeblendet: boolean; einspielen: Einspielen }
 const nummer = (v: string | null) => Number(/^v?(\d+)$/.exec(v ?? "")?.[1] ?? NaN);
+// Ist die erste Versionsnummer höher?
 export const istNeuer = (neu: string | null, alt: string) => nummer(neu) > nummer(alt);
 let paket: { version: string; paket: string; summen: string } | null = null;
 let cache: Pick<UpdateStand, "neueste" | "url" | "notizen" | "datum" | "geprueft" | "fehler"> = { neueste: null, url: `https://github.com/${REPO}/releases`, notizen: "", datum: null, geprueft: null, fehler: null };
 
 const an = () => db.getSettingRaw("updateSuche") !== "aus";
+// Suche nach neuen Versionen ein- oder ausschalten.
 export const setzeUpdateSuche = (v: boolean) => db.setSettingRaw("updateSuche", v ? "an" : "aus");
+// Zustand für die Karte „Version und Updates“.
 export function updateStand(aktuell: string): UpdateStand { return { aktuell, ...cache, verfuegbar: istNeuer(cache.neueste, aktuell), an: an(), nachts: nachts(), nachtsUhr: nachtsUhr(), art: ALS_APP ? "homeassistant" : process.env.FLUX_CONTAINER ? "container" : "direkt", paket: !!paket && paket.version === cache.neueste, ausgeblendet: !!cache.neueste && db.getSettingRaw("updateAusgeblendet") === cache.neueste, einspielen: einspielStand() }; }
+// Hinweis auf diese Version nicht mehr zeigen.
 export function blendeAus(): void { if (cache.neueste) db.setSettingRaw("updateAusgeblendet", cache.neueste); }
+// Neueste Version laden, Unterschrift prüfen und einspielen.
 export async function spieleNeuesteEin(aktuell: string): Promise<void> {
   await sucheUpdate(aktuell);
   if (!istNeuer(cache.neueste, aktuell)) throw new Error(cache.fehler ?? "FLUX ist schon auf dem neuesten Stand.");
   if (!paket) throw new Error("Zu dieser Version gibt es noch kein fertiges Paket. Bitte später erneut versuchen.");
   await spieleEin({ art: "netz", ...paket }, aktuell);
 }
+// Auf GitHub nach der neuesten Version sehen. Fehler stehen im Ergebnis.
 export async function sucheUpdate(aktuell: string): Promise<UpdateStand> {
   const geprueft = new Date().toISOString();
   try {
@@ -50,9 +56,11 @@ export async function sucheUpdate(aktuell: string): Promise<UpdateStand> {
 // Version und keine, die schon einmal gescheitert ist. Im Urlaub nicht, dann ist niemand da.
 const nachts = () => db.getSettingRaw("updateNachts") === "an";
 const nachtsUhr = () => { const n = Number(db.getSettingRaw("updateNachtsUhr") || 3); return Number.isInteger(n) && n >= 0 && n < 24 ? n : 3; };
+// Updates nachts selbst einspielen, und zu welcher Stunde?
 export function setzeNachts(v: boolean, uhr?: number): void { db.setSettingRaw("updateNachts", v ? "an" : "aus"); if (Number.isInteger(uhr) && uhr! >= 0 && uhr! < 24) db.setSettingRaw("updateNachtsUhr", String(uhr)); }
 const gescheitert = () => new Set((db.getSettingRaw("updateGescheitert") ?? "").split(",").filter(Boolean));
 let naechsterVersuch = 0;
+// Ist es Zeit für ein nächtliches Update? Liefert, was getan oder warum nichts getan wurde.
 export async function pruefeNachts(aktuell: string, jetzt = new Date()): Promise<string> {
   const s = einspielStand(), e = letztesErgebnis(), fehl = gescheitert();
   if (e && !e.ok && !fehl.has(e.nach)) db.setSettingRaw("updateGescheitert", [...fehl.add(e.nach)].slice(-20).join(","));
@@ -68,6 +76,7 @@ export async function pruefeNachts(aktuell: string, jetzt = new Date()): Promise
   db.addLog(db.LOG_LEVELS.info, "update", `Version ${u.neueste} wird jetzt automatisch eingespielt`);
   await spieleNeuesteEin(aktuell); return "spielt ein";
 }
+// Regelmäßig nach Updates suchen.
 export function starteUpdateSuche(aktuell: string): void {
   const lauf = async () => { if (!an()) return; const s = await sucheUpdate(aktuell); if (!s.verfuegbar || db.getSettingRaw("updateGemeldet") === s.neueste) return;
     db.setSettingRaw("updateGemeldet", s.neueste!); db.addLog(db.LOG_LEVELS.info, "update", `Neue Version ${s.neueste} verfügbar`);

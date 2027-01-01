@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Gespeicherte Messdaten ansehen und löschen. Ein Tag gilt als vollständig,
+// wenn alle Viertelstunden vorliegen (92 bei der Umstellung auf Sommerzeit, sonst 96).
+
 import { useCallback, useEffect, useState } from "react";
 import { Blaettern, Hinweisbox, Karte, Legende, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { DatumFeld, Formular, LangFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
 import { sende } from "./wpSteuerung";
 
-// Gespeicherte Messdaten ansehen und löschen. Ein Tag gilt als vollständig,
-// wenn alle Viertelstunden vorliegen (92 bzw. 100 bei der Zeitumstellung).
 interface TagInfo { date: string; vsSlots: number; vsExpected: number; vsPercent: number; hasOther: boolean }
 interface Teil { table: string; label: string; count: number; percent: number | null }
 const MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];

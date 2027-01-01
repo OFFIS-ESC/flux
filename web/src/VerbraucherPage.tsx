@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Verbraucher“: gemessene Einzelgeräte und ihr Anteil am Stromverbrauch.
+
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { DateNav } from "./DateNav";
 import { MonthNav, monatText } from "./MonthNav";

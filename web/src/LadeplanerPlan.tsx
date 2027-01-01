@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Ergebnis der Optimierung: was zu zahlen ist, wo an welchem Tag geladen wird und
+// was mit Guthaben und Aktionen passiert.
+
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Punkt } from "./ui/Bausteine";
 import { isoLokal } from "./ui/zeitraum";
 import { ct, dlang, dtag, eur, kw } from "./ladeplanerDaten";
 
-// Ergebnis der Optimierung: was zu zahlen ist, wo an welchem Tag geladen wird und
-// was mit Guthaben und Aktionen passiert.
 interface Props { r: any; rechnet: boolean; fehler: string; farbe: (id: string) => string; name: (id: string) => string; erledigt: (id: string) => void }
 const TEILE = [["#2c4a57", "eingesetzt"], ["#c62f26", "verfällt"], ["#b4c1b8", "bleibt übrig"]] as const;
 const Anteile = ({ w }: { w: number[] }) => { const s = w.reduce((a, v) => a + v, 0) || 1; return <span className="lp-anteile" aria-hidden="true">{w.map((v, i) => <i key={i} style={{ width: `${(v / s) * 100}%`, background: TEILE[i][0] }} />)}</span>; };

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+// Brennstoffe in der Gesamtansicht. Bewusst ein eigener Knoten unter dem Stromdiagramm und nicht mit dessen Linien
+// verbunden: Gas und Fernwärme fließen nicht durch das Stromnetz des Hauses.
 
 import { nf } from "./chartUtils";
 import type { BrennstoffLive } from "./types";
@@ -7,8 +9,6 @@ import { Symbol } from "./ui/Bausteine";
 import { dfarbe, useDesign } from "./ui/design";
 import { WAERME_FARBEN } from "./ui/farben";
 
-// Brennstoffe in der Gesamtansicht. Bewusst ein eigener Knoten unter dem Stromdiagramm und nicht mit dessen Linien
-// verbunden: Gas und Fernwärme fließen nicht durch das Stromnetz des Hauses.
 export function WaermeKnoten({ l }: { l: BrennstoffLive[] }) {
   useDesign(); if (!l.length) return null;
   return <div className="wk-reihe">{l.map((b) => { const an = (b.kw ?? 0) > 0, f = dfarbe(WAERME_FARBEN[b.art] ?? WAERME_FARBEN.sonstig); return (

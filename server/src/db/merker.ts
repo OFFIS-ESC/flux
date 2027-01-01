@@ -18,6 +18,7 @@ const setResetStmt = db.prepare(
 // dem Cache wird nur bei echter Wertänderung geschrieben.
 const resetCache = new Map<string, number>();
 
+// Gemerkte Zahl, meist ein Zählerstand, ab dem gezählt wird.
 export function getReset(key: string, fallback = 0): number {
   const cached = resetCache.get(key);
   if (cached !== undefined) return cached;
@@ -29,15 +30,18 @@ export function getReset(key: string, fallback = 0): number {
   if (row) resetCache.set(key, row.value);
   return val;
 }
+// Zahl dauerhaft merken. Geschrieben wird nur bei Änderung.
 export function setReset(key: string, value: number): void {
   if (resetCache.get(key) === value) return; // unverändert -> kein DB-Write
   setResetStmt.run(key, value);
   resetCache.set(key, value);
 }
 
+// Letzter Tag, für den der Tageswechsel gelaufen ist.
 export function getDayReset(): string {
   return getSetting("dayReset") ?? "";
 }
+// Tageswechsel für diesen Tag als erledigt merken.
 export function setDayReset(date: string): void {
   setSetting("dayReset", date);
 }
@@ -47,6 +51,7 @@ export function setDayReset(date: string): void {
 export function getLastDailyTrigger(): string {
   return getSetting("lastDailyTrigger") ?? "";
 }
+// Tag merken, an dem die täglichen Aufgaben zuletzt liefen.
 export function setLastDailyTrigger(date: string): void {
   setSetting("lastDailyTrigger", date);
 }
@@ -55,6 +60,7 @@ export function setLastDailyTrigger(date: string): void {
 export function getNamedMarker(key: string): string {
   return getSetting(`marker:${key}`) ?? "";
 }
+// Beliebigen Merker setzen, etwa „diese Nachricht ging heute schon raus“.
 export function setNamedMarker(key: string, value: string): void {
   setSetting(`marker:${key}`, value);
 }
@@ -71,12 +77,15 @@ export function getRuleActiveState(): Record<string, number> {
     return {};
   }
 }
+// Laufende Regeln merken, damit sie einen Neustart überstehen.
 export function setRuleActiveState(state: Record<string, number>): void {
   setSetting("ruleActiveState", JSON.stringify(state));
 }
+// Sind die Anfangsstände der Zähler gesetzt?
 export function getInitDone(): boolean {
   return getSetting("initDone") === "1";
 }
+// Anfangsstände der Zähler als gesetzt merken.
 export function setInitDone(done: boolean): void {
   setSetting("initDone", done ? "1" : "0");
 }

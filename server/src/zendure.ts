@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
-
-import type { SourceConfig } from "./sources.js";
-import { publishMqtt } from "./mqttClient.js";
-
 // Steuerung von Zendure-SolarFlow-Speichern über die lokale MQTT-Properties-API.
 //
 // Grundlage ist die offizielle Zendure-Local-API (zenSDK) sowie die von der
@@ -18,6 +14,9 @@ import { publishMqtt } from "./mqttClient.js";
 // Hinweis: Die genaue Property-Belegung unterscheidet sich je nach Modell
 // (SolarFlow 800/AC vs. Hyper 2000). Wir bilden die verbreitete
 // acMode/inputLimit/outputLimit-Variante ab.
+
+import type { SourceConfig } from "./sources.js";
+import { publishMqtt } from "./mqttClient.js";
 
 export type ZendureMode = "charge" | "discharge" | "idle";
 

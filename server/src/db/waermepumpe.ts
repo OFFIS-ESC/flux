@@ -38,6 +38,7 @@ function deviceSeriesUnveraendert(sourceId: string, zustand: Record<string, numb
   return true;
 }
 
+// Messwerte eines Geräts speichern, aber nur bei Änderung und mindestens alle fünf Minuten. Die Leistung geht in eine eigene, feinere Reihe.
 export function saveDeviceDataSmart(sourceId: string, ts: string, series: Record<string, number>): void {
   const jetztMs = Date.now();
   // 1) Elektrische Leistung entkoppeln (device_power).
@@ -83,7 +84,9 @@ function hauptgeraet(schluessel: string, ids: string[], tabelle: "wp_kpi_weitere
 }
 let haupt: { n: number; wp?: string | null; tank?: string | null } = { n: -1 };
 const stand = () => (haupt.n === quellenStand.n ? haupt : (haupt = { n: quellenStand.n }));
+// Hauptgerät unter den Wärmepumpen. Nur dessen Auswertung liegt in der Tabelle wp_kpi_tag.
 export function wpSourceId(): string | null { const h = stand(); return h.wp !== undefined ? h.wp : (h.wp = hauptgeraet("wpHauptgeraet", loadSources().filter((s) => s.deviceType === "heatpump").map((s) => s.id), "wp_kpi_weitere")); }
+// Hauptspeicher für Warmwasser.
 export function tankSourceId(): string | null { const h = stand(); return h.tank !== undefined ? h.tank : (h.tank = hauptgeraet("tankHauptgeraet", loadSources().filter((s) => s.role === "waterTank").sort((a, b) => Number(b.enabled !== false) - Number(a.enabled !== false)).map((s) => s.id), "warmwasser_weitere")); }
 // Alle Wärmepumpen, das Hauptgerät zuerst.
 export function wpIds(): string[] { const h = wpSourceId(); return loadSources().filter((s) => s.deviceType === "heatpump").map((s) => s.id).sort((a, b) => Number(b === h) - Number(a === h)); }
@@ -152,6 +155,7 @@ export function getWpPrefs(): { visible: Record<string, boolean>; axisOf: Record
     return { visible: {}, axisOf: {} };
   }
 }
+// Auswahl und Achsen im Tagesverlauf speichern.
 export function saveWpPrefs(prefs: {
   visible: Record<string, boolean>;
   axisOf: Record<string, string>;
@@ -175,6 +179,7 @@ const insertWarmwasserStmt = db.prepare(
 const lastWw = new Map<string, { up: number | null; down: number | null; ms: number }>();
 const insertWarmwasserWeitereStmt = db.prepare("INSERT OR REPLACE INTO warmwasser_weitere (source, ts, tankUp, tankDown) VALUES (?, ?, ?, ?)");
 const istHauptTank = (id: string | null | undefined) => !id || id === tankSourceId();
+// Temperaturen des Speichers (°C) speichern, nur bei Änderung oder in größeren Abständen.
 export function saveWarmwasser(ts: string, tankUp: number | null, tankDown: number | null, id: string | null = tankSourceId()): void {
   const jetztMs = Date.now(), k = id ?? "", l = lastWw.get(k);
   if (l && l.up === tankUp && l.down === tankDown && jetztMs - l.ms < WP_HEARTBEAT_MS) return;
@@ -219,6 +224,7 @@ const wpKpiUpsertStmt = db.prepare(
 );
 const KPI_SPALTEN = ["kompressorH", "heizH", "wwH", "energieKwh", "energieStandbyKwh", "energieHeizKwh", "energieWwKwh", "energieKuehlKwh", "waermeKwh", "waermeHeizKwh", "waermeWwKwh", "kaelteKwh", "energiePumpeKwh", "takte", "abtauungen", "pvKwh", "pvSpeicherKwh", "aussenTempTag", "aussenTempBetrieb", "aussenTempHeiz", "aussenTempWw", "endKompLief", "endAbtau", "kompHzMin", "kompHzMax", "kompHzMittel"];
 const istHauptWp = (id: string | null | undefined) => !id || id === wpSourceId();
+// Kennzahlen eines Tages speichern. Weitere Wärmepumpen stehen in wp_kpi_weitere.
 export function saveWpKpiTag(k: {
   tag: string; kompressorH: number; heizH: number; wwH: number; energieKwh: number;
   energieStandbyKwh: number; energieHeizKwh: number; energieWwKwh: number; energieKuehlKwh: number;
@@ -233,6 +239,7 @@ export function saveWpKpiTag(k: {
 export const wpTageOhneHz = (): Array<{ id: string | null; tag: string }> => [
   ...(db.prepare("SELECT tag FROM wp_kpi_tag WHERE kompHzMittel IS NULL AND kompressorH > 0 ORDER BY tag DESC").all() as Array<{ tag: string }>).map((r) => ({ id: wpSourceId(), tag: r.tag })),
   ...(db.prepare("SELECT source, tag FROM wp_kpi_weitere WHERE kompHzMittel IS NULL AND kompressorH > 0 ORDER BY tag DESC").all() as Array<{ source: string; tag: string }>).map((r) => ({ id: r.source, tag: r.tag }))];
+// Kompressorfrequenz zu einem gespeicherten Tag nachtragen.
 export function updateWpKpiHz(tag: string, id: string | null, h: { kompHzMin: number; kompHzMax: number; kompHzMittel: number }): void {
   if (istHauptWp(id)) db.prepare("UPDATE wp_kpi_tag SET kompHzMin = ?, kompHzMax = ?, kompHzMittel = ? WHERE tag = ?").run(h.kompHzMin, h.kompHzMax, h.kompHzMittel, tag);
   else db.prepare("UPDATE wp_kpi_weitere SET kompHzMin = ?, kompHzMax = ?, kompHzMittel = ? WHERE source = ? AND tag = ?").run(h.kompHzMin, h.kompHzMax, h.kompHzMittel, id, tag);
@@ -242,6 +249,7 @@ export function updateWpKpiPumpe(tag: string, energiePumpeKwh: number): void { /
   db.prepare("UPDATE wp_kpi_tag SET energiePumpeKwh = ? WHERE tag = ?").run(energiePumpeKwh, tag);
 }
 const wpKpiGetStmt = db.prepare("SELECT * FROM wp_kpi_tag WHERE tag = ?");
+// Kennzahlen eines Tages.
 export function getWpKpiTag(tag: string, id: string | null = wpSourceId()): any {
   return (istHauptWp(id) ? wpKpiGetStmt.get(tag) : db.prepare("SELECT * FROM wp_kpi_weitere WHERE source = ? AND tag = ?").get(id, tag)) ?? null;
 }
@@ -250,6 +258,7 @@ const wpKpiRangeStmt = db.prepare("SELECT * FROM wp_kpi_tag WHERE tag >= ? AND t
 export function updateWpKpiAussenTemp(tag: string, heiz: number | null, ww: number | null): void {
   db.prepare("UPDATE wp_kpi_tag SET aussenTempHeiz = ?, aussenTempWw = ? WHERE tag = ?").run(heiz, ww, tag);
 }
+// Kennzahlen je Tag in einem Zeitraum.
 export function getWpKpiRange(vonTag: string, bisTag: string, id: string | null = wpSourceId()): any[] {
   return (istHauptWp(id) ? wpKpiRangeStmt.all(vonTag, bisTag) : db.prepare("SELECT * FROM wp_kpi_weitere WHERE source = ? AND tag >= ? AND tag <= ? ORDER BY tag ASC").all(id, vonTag, bisTag)) as any[];
 }

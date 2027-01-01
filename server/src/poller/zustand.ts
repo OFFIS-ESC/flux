@@ -161,17 +161,21 @@ export function computeStrompreis(s: Settings, date = new Date()): number {
   return basis + diffBruttoEur;
 }
 
+// Aufgezeichnete Drosselungen aller Wechselrichter löschen.
 export function resetDrosselungen(): void {
   db.clearDrosselungen();
   for (const k of Object.keys(currentDrosselung)) delete currentDrosselung[k];
 }
+// Aufgezeichnete Drosselungen eines Wechselrichters löschen.
 export function resetDrosselungenForSource(sourceId: string): void {
   db.clearDrosselungenForSource(sourceId);
   delete currentDrosselung[sourceId];
 }
+// Alle Tageswerte löschen.
 export function resetHistory(): void {
   db.clearHistory();
 }
+// Tageswerte eines Monats (JJJJ-MM) löschen.
 export function deleteHistoryMonth(month: string): void {
   db.deleteHistoryMonth(month);
 }
@@ -211,6 +215,7 @@ export function setSources(next: SourceConfig[]): void {
   db.saveSources(sources);
   startTimers();
 }
+// Quellen im Arbeitsspeicher. Im laufenden Betrieb statt db.loadSources verwenden.
 export function getSources(): SourceConfig[] {
   return sources;
 }
@@ -219,6 +224,7 @@ export function getSources(): SourceConfig[] {
 export function getSinks(): Sink[] {
   return sinks;
 }
+// Senken speichern, sofort neu berechnen und anzeigen.
 export function setSinks(list: Sink[]): void {
   db.saveSinks(list);
   sinks = db.loadSinks();
@@ -242,9 +248,11 @@ export function updateSharingConfig(
     db.saveSources(sources);
   }
 }
+// Namen der Räume, denen Geräte zugeordnet werden.
 export function getRooms(): string[] {
   return db.loadRooms();
 }
+// Raumnamen speichern.
 export function setRooms(rooms: string[]): void {
   db.saveRooms(rooms);
 }

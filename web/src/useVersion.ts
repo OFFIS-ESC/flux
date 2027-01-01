@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Lädt die Anwendungsversion einmal vom Server (/api/version) und cached sie
+// modulweit, damit mehrere Aufrufer nicht mehrfach anfragen.
+
 import { useEffect, useState } from "react";
 import { darf } from "./rechte";
 
-// Lädt die Anwendungsversion einmal vom Server (/api/version) und cached sie
-// modulweit, damit mehrere Aufrufer nicht mehrfach anfragen.
 let cached: string | null = null, demo = false, port = 0;
 const listeners = new Set<(v: string) => void>();
 
+// Version des laufenden Servers.
 export function useVersion(): string {
   const [version, setVersion] = useState<string>(cached ?? "");
   useEffect(() => {
@@ -54,9 +56,11 @@ async function ladeUpdate(): Promise<void> {
   try { const r = await fetch("api/update"), j = r.ok ? await r.json() : null; if (j?.einspielen) setzeUpdate(j); } catch { /* startet gerade neu */ }
   window.clearTimeout(uhr); if (hoerer.size) uhr = window.setTimeout(ladeUpdate, update?.einspielen.lauf ? 1500 : 60_000);
 }
+// Stand der Suche nach Updates, auf allen Seiten derselbe.
 export function useUpdate(): [UpdateStand | null, (s: UpdateStand) => void] {
   const [, neu] = useState(0);
   useEffect(() => { const h = () => neu((n) => n + 1); hoerer.add(h); if (hoerer.size === 1) void ladeUpdate(); else h(); return () => { hoerer.delete(h); if (!hoerer.size) window.clearTimeout(uhr); }; }, []);
   return [update, (s) => { setzeUpdate(s); if (s.einspielen.lauf) { window.clearTimeout(uhr); uhr = window.setTimeout(ladeUpdate, 800); } }];
 }
+// Stand der Suche nach Updates neu laden.
 export const updateNeuLaden = () => ladeUpdate();

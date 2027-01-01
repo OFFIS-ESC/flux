@@ -47,6 +47,7 @@ function num(v: any): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+// Messwerte und Gerätezustand des Luftsensors abrufen. Fehler stehen im Ergebnis, geworfen wird nichts.
 export async function pollAir(cfg: AirConfig): Promise<AirState> {
   if (!cfg.host) return { ok: false, error: "Host fehlt" };
   try {
@@ -88,8 +89,11 @@ export async function pollAir(cfg: AirConfig): Promise<AirState> {
 
 // --- Zustands-Speicher je Luftsensor-Quelle ---
 const states = new Map<string, AirState>();
+// Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
 export function setAirState(sourceId: string, st: AirState): void { states.set(sourceId, st); }
+// Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
 export function getAirState(sourceId: string): AirState | undefined { return states.get(sourceId); }
+// Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllAirStates(): Array<AirState & { sourceId: string }> {
   const out: Array<AirState & { sourceId: string }> = [];
   for (const [sid, st] of states) out.push({ ...st, sourceId: sid });

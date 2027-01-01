@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Steuerbox des Netzbetreibers: Empfang über EEBUS, Überwachung des Bezugs nach
+// § 14a EnWG und Drosselung der Einspeisung nach § 9 EEG. Alle Einstellungen der
+// Seite liegen in einem Entwurf und werden je Bereich gespeichert.
+
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { aendere, type Anlage } from "./anlage/modell";
@@ -10,9 +14,6 @@ import { SpeicherLeiste } from "./ui/entwurf";
 import { Formular, GeheimFeld, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
 
-// Steuerbox des Netzbetreibers: Empfang über EEBUS, Überwachung des Bezugs nach
-// § 14a EnWG und Drosselung der Einspeisung nach § 9 EEG. Alle Einstellungen der
-// Seite liegen in einem Entwurf und werden je Bereich gespeichert.
 interface Grenze { aktiv: boolean; wert: number; dauerSek: number | null; gesetztAm: string | null; gueltigBis: string | null }
 interface Ausfall { wert: number; dauerSek: number }
 interface EeKonfig { enabled: boolean; steuerboxSki: string; eigenerSki: string; lpcFailsafe: Ausfall; lppFailsafe: Ausfall }

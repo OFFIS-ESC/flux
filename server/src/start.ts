@@ -52,6 +52,7 @@ import { startWpScheduler } from "./wpScheduler.js";
 import { startWwBoost } from "./wwBoost.js";
 import { steuerWp } from "./wpGeraet.js";
 
+// Alles, was nach dem Start dauerhaft läuft. Eine Übersicht steht in docs/ARCHITEKTUR.md.
 export function starteDienste(): void {
   console.log(`FLUX läuft auf http://localhost:${PORT}`);
   db.addLog(db.LOG_LEVELS.info, "server", `FLUX ${APP_VERSION} gestartet auf Port ${PORT}`);

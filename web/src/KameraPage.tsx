@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Kameras“: Livebilder der Kameras.
+
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { nf } from "./chartUtils";
 import { Hinweisbox, Karte, Klappzeile, Seite, Symbol, Umschalter } from "./ui/Bausteine";

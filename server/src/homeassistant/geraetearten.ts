@@ -72,6 +72,7 @@ export function erkenne(name: string, l: HaEntitaet[]): Art | null {
 }
 const sinn = (e: HaEntitaet, name: string) => `${e.id.split(".")[1].replace(/_/g, " ")} ${e.name}`.split(name).join(" ").trim();
 export const STROM: Record<string, number> = { "m³/h": 1000 / 60, "L/h": 1 / 60, "l/h": 1 / 60 };
+// Felder für ein erkanntes Gerät vorschlagen. Der Nutzer sieht und bestätigt sie vor dem Speichern.
 export function felderFuer(art: Art, name: string, l: HaEntitaet[]): SourceField[] {
   const genommen = new Set<string>(), out: SourceField[] = [];
   for (const p of PLAETZE[art]) {
@@ -85,6 +86,7 @@ export function felderFuer(art: Art, name: string, l: HaEntitaet[]): SourceField
 }
 // Heizkessel: Vorschlag nach Einheit und Stichwort, etwa für ViCare oder EMS-ESP.
 const KWW = /warmwasser|trinkwasser|brauchwasser|speicher|boilertemp|dhw|hot.?water|tapwater|tank/i, KSOLL = /soll|ziel|target|setpoint|set.?temp/i;
+// Vermutete Bedeutung eines Kesselwerts nach seinem Namen. Nur als Vorschlag verwenden.
 export function kesselZweck(t: string, unit: string, bool: boolean): Zweck | undefined {
   if (bool) return KWW.test(t) && !/pump/i.test(t) ? "wwBetrieb" : /brenner|flamme|burner|flame/i.test(t) ? "brenner" : undefined;
   if (unit === "%") return /pump/i.test(t) ? "pumpe" : /modul|leistung|brenner|burner|power/i.test(t) ? "modulation" : undefined;
@@ -98,6 +100,7 @@ export const ROLLE: Record<Art, { text: string; quelle: Partial<SourceConfig> }>
   wp: { text: "Wärmepumpe", quelle: { role: "consumer", deviceType: "heatpump", wpAnbindung: "rest", persistLabels: ["Außentemperatur"] } },
   wallbox: { text: "Wallbox", quelle: { role: "evcc", deviceType: "car" } }, auto: { text: "Elektroauto", quelle: { role: "pleosVehicle", intervalSec: 60 } },
 };
+// Was sollte der Nutzer an diesem Vorschlag prüfen?
 export function hinweisFuer(art: Art, name: string, l: HaEntitaet[], f: SourceField[]): string | undefined {
   const alles = `${name} ${l.map((e) => e.id).join(" ")}`, hat = (x: Zweck | Metric) => f.some((y) => y.zweck === x || y.metric === x);
   if (art === "wp" && /heisha|panasonic_heat_pump/i.test(alles)) return "Bindest du HeishaMon direkt an FLUX an, kann FLUX die Wärmepumpe auch steuern.";
@@ -120,10 +123,12 @@ export function ladeZustand(v: unknown): { verbunden: boolean; laedt: boolean } 
   if (/connect|verbunden|angesteckt|plug|await|wait|ready|paus|suspend|complete|finish|fertig|beendet|preparing|stopped|gestoppt|wartet|not charging/.test(s)) return { verbunden: true, laedt: false };
   return null;
 }
+// Werte einer Wallbox aus Home Assistant in dieselbe Form bringen wie die von evcc.
 export function wallboxZustand(r: SourceReadResult): EvccState {
   const p = Math.max(0, r.values.power ?? 0), z = ladeZustand(suche(r, "status")), laedt = p > 200 || (z?.laedt === true && r.values.power == null), kwh = zahl(suche(r, "sitzung")), soc = zahl(suche(r, "ladestand"));
   return { ok: true, nurLesen: true, connected: laedt || (z?.verbunden ?? false), statusBekannt: z != null, charging: laedt, chargePower: p, ...(kwh != null ? { chargedEnergy: kwh * 1000, sessionEnergy: kwh * 1000 } : {}), ...(soc != null ? { vehicleSoc: soc } : {}), ...(zahl(suche(r, "reichweite")) != null ? { vehicleRange: zahl(suche(r, "reichweite")) } : {}), ...(zahl(suche(r, "ladeziel")) ? { limitSoc: zahl(suche(r, "ladeziel")) } : {}) };
 }
+// Werte eines Autos aus Home Assistant in dieselbe Form bringen wie die der Hersteller.
 export function autoZustand(r: SourceReadResult, ort: { lat: number; lon: number } | null): PleosData {
   const ja = (l: Zweck) => { const v = suche(r, l); return v == null ? null : typeof v === "boolean" ? v : /^(on|true|1|ja|charging|connected|plugged.*)$/i.test(String(v)); }, n = (l: Zweck) => zahl(suche(r, l)) ?? null, laedt = ja("laedt");
   return { ok: true, lat: ort?.lat ?? null, lon: ort?.lon ?? null, soc: n("ladestand"), rangeKm: n("reichweite"), odometerKm: n("kilometerstand"), charging: laedt, pluggedIn: ja("angesteckt") ?? laedt, limitSoc: n("ladeziel") };

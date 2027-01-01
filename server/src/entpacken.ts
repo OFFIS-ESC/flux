@@ -13,6 +13,7 @@ import { pipeline } from "node:stream/promises";
 const MAX_DATEIEN = 60_000, MAX_GROESSE = 1_500_000_000;
 const kaputt = (warum: string) => new Error(`Das Paket ist beschädigt oder kein FLUX-Paket (${warum}).`);
 
+// Programmpaket entpacken. Einträge, die aus dem Zielordner hinausführen, werden abgelehnt.
 export async function entpacke(zip: string, ziel: string, fortschritt: (anteil: number) => void = () => {}): Promise<void> {
   const h = await fs.promises.open(zip, "r");
   try {

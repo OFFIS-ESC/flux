@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Wärme aus allen Erzeugern: Woher kam sie, was hat sie gekostet, wer ist günstiger?
+
 import { useEffect, useMemo, useState } from "react";
 import type { BrennstoffStand } from "./BrennstofftarifPage";
 import { slotTimeRange } from "./ChartHoverLayer";
@@ -14,18 +16,20 @@ import { BalkenDiagramm, StreuDiagramm } from "./ui/Diagramm";
 import { WAERME_FARBEN } from "./ui/farben";
 import { isoLokal, plusTage, useZeitraum } from "./ui/zeitraum";
 
-// Wärme aus allen Erzeugern: Woher kam sie, was hat sie gekostet, wer ist günstiger?
 export interface BilanzZeile {
   id: string; art: string; label: string; brennstoff: boolean; einheit: string; geschaetzt: boolean; waermeGemessen: boolean; ein: number; menge: number; waerme: number | null; ww: number | null;
   kosten: number | null; grund: number; bonus: number; wartung: number; co2Kg: number; netzKwh: number; netzKosten: number; eigenKwh: number; eigenKosten: number; preisCt: number | null;
 }
 interface Punkt_ { k: string; je: Record<string, { waerme: number | null; kosten: number | null; co2Kg: number; ein: number }>; grund: number; bonus: number }
 export interface Bilanz { raster: "tag" | "monat"; zeilen: BilanzZeile[]; verlauf: Punkt_[]; streu: Array<{ id: string; punkte: Array<{ tag: string; t: number; kwh: number }> }> }
+// Farbe eines Erzeugers in allen Wärmediagrammen.
 export const farbe = (z: { art: string }) => WAERME_FARBEN[z.art] ?? WAERME_FARBEN.sonstig;
+// Betrag in Euro.
 export const eur = (n: number, nk = 2) => `${nf(n, nk)} €`;
 const kwh = (n: number) => `${nf(n, n < 100 ? 1 : 0)} kWh`, kg = (n: number) => (n >= 1000 ? `${nf(n / 1000, 1)} t` : `${nf(n, n < 10 ? 1 : 0)} kg`);
 const GRUND = "#a9b4ba", BONUS = "#3f8f3a", MONATE = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 
+// Bilanz eines Zeitraums laden.
 export function useBilanz(von: string, bis: string, raster: "tag" | "monat", aktiv = true): { d: Bilanz | null; fehler: boolean } {
   const key = `${von}|${bis}|${raster}`, [s, setS] = useState<{ key: string; d: Bilanz | null; fehler: boolean } | null>(null);
   useEffect(() => { if (!aktiv) return; let ab = false; fetch(`api/waerme/bilanz?von=${von}&bis=${bis}&raster=${raster}`).then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then((d) => { if (!ab) setS({ key, d, fehler: false }); }).catch(() => { if (!ab) setS({ key, d: null, fehler: true }); }); return () => { ab = true; }; }, [key, aktiv]); // eslint-disable-line react-hooks/exhaustive-deps

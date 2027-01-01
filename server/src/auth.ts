@@ -31,8 +31,10 @@ const schreib = (k: string, v: unknown) => db.setSettingRaw(k, JSON.stringify(v)
 const neueId = () => randomBytes(6).toString("hex");
 
 export { passwortHash, passwortStimmt };
+// Ist ein Passwort gesetzt? Ohne Passwort ist FLUX offen.
 export const schutzAktiv = () => !!db.getSettingRaw(K.passwort);
 const istStart = (hash: string | undefined | null) => !!hash && hash === db.getSettingRaw(K.start);
+// Gilt noch das Passwort der frischen Installation?
 export const startpasswortGilt = () => istStart(db.getSettingRaw(K.passwort));
 // Beim ersten Start einer neuen Installation. Wer schon Quellen angelegt oder den Schutz bewusst
 // ausgeschaltet hat, wird nicht nachträglich ausgesperrt.
@@ -49,6 +51,7 @@ export async function setzeStartpasswort(): Promise<void> {
 // getrennt. Kehrt FLUX nach einem Update zur alten Version zurück, ist es dadurch weiter
 // geschützt, und niemand hat dort mehr Rechte als vorher.
 export interface Nutzer { id: string; name: string; hash: string; stufe: Stufe; extras: Extra[]; erstellt: string; zuletzt?: string | null }
+// Alle Nutzer. Solange niemand angelegt ist, gibt es nur den ersten Verwalter.
 export function nutzer(): Nutzer[] {
   const l = lies<Nutzer>(K.nutzer), p = db.getSettingRaw(K.passwort), i = l.findIndex((n) => n.stufe === "verwalten");
   if (i < 0) return p ? [{ id: "verwalter", name: "Verwalter", hash: p, stufe: "verwalten", extras: [], erstellt: "" }, ...l] : l;
@@ -67,6 +70,7 @@ function schreibNutzer(l: Nutzer[]): void {
 // "lesen" ist eine Positivliste: Bereiche mit Zugangsdaten, Kameras, Standort
 // oder Zutrittscodes gehören bewusst nicht dazu.
 const LESBAR = new Set(["state", "stream", "version", "history", "viertelstunden", "spotpreise", "boerse", "abrechnung", "tarifvergleich", "sharing", "speicherverluste", "acspeicher", "dcspeicher", "pv", "consumer", "consumers", "room", "warmwasser", "waermepumpe", "wp", "wasser", "wetter", "co2", "fuel", "air", "rueckblick", "waerme", "brennstoff", "perioden"]);
+// Darf ein Schlüssel mit diesem Recht die Anfrage stellen? Für angemeldete Nutzer gilt rechte.ts.
 export function darf(recht: Recht, methode: string, pfad: string): boolean {
   if (/^\/api\/auth(\/|$)/i.test(pfad)) return false; // Verwaltung nur mit Anmeldung
   // Neue Programmversionen einspielen darf nur, wer mit dem Passwort angemeldet ist.
@@ -187,6 +191,7 @@ export function authOeffentlich(): Router {
   return r;
 }
 
+// Routen unter /api/auth: Nutzer, Sitzungen und Schlüssel verwalten.
 export function authVerwaltung(): Router {
   const r = express.Router();
   // Der angemeldete Nutzer. In der Seitenleiste von Home Assistant ist es der erste Verwalter.
@@ -281,6 +286,7 @@ const TEXT: Array<[RegExp, (b: any, t: string, name: Name) => string]> = [
   [/heishamon\/control$/, (b) => `Wärmepumpe ${(Array.isArray(b.befehle) ? b.befehle : []).map((x: any) => `${x.set}=${x.value}`).join(", ")}`], [/heishamon\/wwboost$/, (b) => `Warmwasser aufheizen bis ${b.temp} °C`], [/heishamon\/schedule\/active$/, (b) => `Fahrplan ${b.on ? "ein" : "aus"}`],
   [/sinks\/(\w+)$/, (b, p) => `Speicherregelung ${{ ctfade: "auf 0 W", ctnoac: "Laden sperren", ctnoacdischarge: "Entladen sperren" }[p.split("/").pop()!] ?? ""} ${b.on ? "ein" : "aus"}`], [/rules\/([^/]+)\/trigger$/, (b, p) => `Regel „${db.loadRules().find((r) => r.id === decodeURIComponent(p.split("/")[3]))?.name ?? "?"}“ ${b.start === false ? "beendet" : "gestartet"}`],
 ];
+// Jede Bedienung mit dem Namen des Nutzers ins Protokoll schreiben.
 export const haltBedienungFest = (quelle: Name) => (req: Request, res: Response, next: NextFunction): void => {
   if (req.method === "POST" && schutzAktiv() && istBedienung(req.path)) {
     const b = req.body ?? {}, p = req.path, name = rechteVon(req).name || "Unbekannt";

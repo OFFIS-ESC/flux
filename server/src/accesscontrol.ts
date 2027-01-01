@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Zugangskontrolle Schritt 2: Whitelist-Prüfung, Aktions-Auslösung, Feedback.
+// Zugangskontrolle: Whitelist-Prüfung, Aktions-Auslösung, Feedback.
 //
 // Hängt sich in den Ereignis-Hook des Reader-Moduls (Schritt 1). Für jedes
 // empfangene card/pin-Ereignis wird geprüft, ob eine passende, aktive und aktuell
@@ -23,11 +23,13 @@ import { sendNtfy } from "./notify.js";
 // in den Benachrichtigungen einzelnen Kanälen zuordnen lassen.
 type AktionRunner = (action: any, triggerId?: string) => Promise<void> | void;
 let aktionRunner: AktionRunner | null = null;
+// Verbindet die Zugangskontrolle mit der Ausführung von Aktionen (start.ts).
 export function setAccessAktionRunner(fn: AktionRunner): void { aktionRunner = fn; }
 
 // Callback zum Auslösen einer Regel per ID (wie /api/rules/:id/trigger).
 type RegelTrigger = (ruleId: string) => Promise<void> | void;
 let regelTrigger: RegelTrigger | null = null;
+// Verbindet die Zugangskontrolle mit dem Auslösen von Regeln (start.ts).
 export function setAccessRegelTrigger(fn: RegelTrigger): void { regelTrigger = fn; }
 
 // Prüft, ob eine Berechtigung JETZT zeitlich gültig ist.
@@ -67,7 +69,9 @@ const pendingKombi = new Map<string, { entryId: string; ts: number }>();
 // jemand die Bewohner aussperren. Zurück auf null geht es erst mit einem gültigen Zutritt.
 const MAX_FALSCH = 5, SPERRE_MIN = 5, SPERRE_MAX_MIN = 60;
 const falsch = new Map<string, { n: number; bis: number; letzter: string; ts: number }>();
+// Ende der Sperre nach falschen PINs (ms seit 1970) oder null, wenn das Tastenfeld frei ist.
 export const pinSperre = (sourceId: string): number | null => { const f = falsch.get(sourceId); return f && f.bis > Date.now() ? f.bis : null; };
+// Sperre des Tastenfelds vorzeitig aufheben.
 export function hebeSperreAuf(sourceId: string): void { if (falsch.delete(sourceId)) db.addLog(db.LOG_LEVELS.info, "access", "Sperre des Tastenfelds aufgehoben"); }
 function zaehleFalsch(src: SourceConfig, wert: string): void {
   const f = falsch.get(src.id) ?? { n: 0, bis: 0, letzter: "", ts: 0 }, jetzt = Date.now();

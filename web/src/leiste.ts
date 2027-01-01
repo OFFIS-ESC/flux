@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import type { MenuNode } from "./Menu";
-
 // Bereiche der unteren Leiste am Handy. Jeder gehört zu einer Gruppe des Menüs und zeigt, was dort liegt,
 // auch dorthin verschobene Seiten. `seiten` hilft nur, wenn es die Gruppe nicht mehr gibt: Dann zählt die
 // Gruppe, in der die meisten dieser Seiten liegen, und ohne eine solche Gruppe zählen die Seiten selbst.
+
+import type { MenuNode } from "./Menu";
+
 export const BEREICHE = [
   { id: "strom", gruppe: "strom", label: "Strom", symbol: "blitz", seiten: ["stromschema", "verbraucher", "stromverbrauch", "stromerzeugung", "boersenstrompreis", "marstek", "energysharing", "smgw", "energiekosten", "eebus", "rueckblick"] },
   { id: "waerme", gruppe: "waermepumpe", label: "Wärme", symbol: "waerme", seiten: ["waermeschema", "wp-energiefluss", "wp-monitoring", "wp-messwertverlauf", "wp-steuerung", "wp-fahrplan", "waermebilanz", "heizlast", "warmwasser", "brennstofftarif"] },
@@ -19,6 +20,7 @@ const PLATZ = 12; // so viele Zeichen passen unter ein Symbol
 export interface Bereich { id: string; label: string; titel: string; symbol: (typeof BEREICHE)[number]["symbol"]; blaetter: Blatt[] }
 export type Blatt = MenuNode & { unter?: string }; // `unter`: Name der Gruppe innerhalb des Bereichs
 
+// Bereiche der unteren Leiste, abgeleitet aus dem Menü des Nutzers.
 export function leistenBereiche(menue: MenuNode[]): Bereich[] {
   const gruppen: MenuNode[] = [];
   const sammle = (l: MenuNode[]) => { for (const n of l) if (n.children) { gruppen.push(n); sammle(n.children); } };

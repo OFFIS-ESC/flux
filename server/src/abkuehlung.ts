@@ -188,6 +188,7 @@ function berechne(): AbkuehlErgebnis {
 
 // Ergebnis cachen (teure Historien-Abfrage). Neuberechnung alle 6 h bzw. auf Wunsch.
 let cache: AbkuehlErgebnis | null = null;
+// Zeitkonstante des Hauses aus den Abkühlphasen. Ergebnis gilt sechs Stunden, `force` rechnet neu.
 export function getAbkuehlung(force = false): AbkuehlErgebnis {
   if (!force && cache && Date.now() - cache.stand < 6 * 3600 * 1000) return cache;
   try { cache = berechne(); } catch (e) { cache = leer("Berechnung fehlgeschlagen: " + (e as Error).message, TAGE); }

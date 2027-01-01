@@ -5,6 +5,7 @@
 import { GEBAEUDE, type Anlage } from "./modell";
 
 const l = (k: string) => GEBAEUDE.find((f) => f.k === k)!.l, aufzaehlung = (x: string[]) => (x.length > 3 ? `${x.slice(0, 3).join(", ")} und ${x.length - 3} weitere` : x.join(", "));
+// Was fehlt noch, damit dieser Schritt als erledigt gilt?
 export function fehltIm(a: Anlage, schritt: "haus" | "raeume" | "grundriss"): string[] {
   const raeume = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb"), g = a.gebaeude;
   if (schritt === "haus") return [...["typ", "flaeche", "keller", "dach"].filter((k) => g[k] == null).map(l), ...(g.baujahr == null && g.standard == null ? [l("baujahr")] : []), ...(g.normaussen == null ? [l("normaussen")] : []), ...(a.aufbauten?.length ? [] : ["Aufbauten"])];

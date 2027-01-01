@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Gemeinsame Bearbeitung von Tarifen, die je Zeitraum gelten (Strom, Wasser, Gas, Fernwärme).
+// Jede Seite lädt und speichert nur ihre eigenen Blöcke.
+
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ZeitraumWahl, giltAm, sortiert, type Zeitraum } from "./KostenZeitraum";
 import { Hinweisbox, Karte, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
@@ -9,11 +12,10 @@ import { ZahlFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
 import { sende } from "./wpSteuerung";
 
-// Gemeinsame Bearbeitung von Tarifen, die je Zeitraum gelten (Strom, Wasser, Gas, Fernwärme).
-// Jede Seite lädt und speichert nur ihre eigenen Blöcke.
 export type Block = "stromtarif" | "modul1" | "modul3" | "wasser" | "gas" | "fernwaerme";
 export type Zeiten = Record<Block, Zeitraum[]>;
 const NAME: Record<Block, string> = { stromtarif: "Stromtarif", modul1: "Modul 1", modul3: "Netzentgelte", wasser: "Wassertarif", gas: "Gasvertrag", fernwaerme: "Fernwärmevertrag" };
+// Rechenfehler der Kommazahlen beseitigen, etwa bei der Umrechnung von Cent in Euro.
 export const rund = (v: number) => Math.round(v * 1e6) / 1e6;
 const nackt = (l: Zeitraum[]) => sortiert(l).map(({ gueltigAb, werte }) => ({ gueltigAb, werte }));
 async function ladeZeiten(bloecke: readonly Block[]): Promise<Zeiten> {

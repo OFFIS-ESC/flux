@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Stromerzeugung“: Ertrag der PV-Anlagen je Tag und Monat und die Ertragsprognose.
+
 import { PV_FARBEN, pvFarben } from "./ui/pvFarben";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DateNav } from "./DateNav";

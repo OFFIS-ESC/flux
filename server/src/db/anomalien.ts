@@ -11,6 +11,7 @@ const trimAnomalieStmt = db.prepare(
   "DELETE FROM anomalie_log WHERE id NOT IN (SELECT id FROM anomalie_log ORDER BY id DESC LIMIT ?)"
 );
 const loadAnomalieStmt = db.prepare("SELECT data FROM anomalie_log ORDER BY id DESC LIMIT ?");
+// Beendete Auffälligkeit speichern.
 export function persistAnomalie(a: unknown): void {
   try {
     const ts = (a as { beendetAm?: string }).beendetAm ?? new Date().toISOString();
@@ -18,6 +19,7 @@ export function persistAnomalie(a: unknown): void {
     trimAnomalieStmt.run(ANOMALIE_LOG_MAX);
   } catch { /* best-effort */ }
 }
+// Letzte Auffälligkeiten, neueste zuerst.
 export function loadAnomalieHistorie(limit: number): any[] {
   try {
     const rows = loadAnomalieStmt.all(Math.min(limit, ANOMALIE_LOG_MAX)) as unknown as Array<{ data: string }>;
@@ -32,6 +34,7 @@ const loadAnomFbStmt = db.prepare("SELECT data FROM anomalie_feedback ORDER BY i
 const existsAnomFbStmt = db.prepare("SELECT id FROM anomalie_feedback WHERE anom_id = ? LIMIT 1");
 const updateAnomFbStmt = db.prepare("UPDATE anomalie_feedback SET feedback = ?, ts = ?, data = ? WHERE anom_id = ?");
 
+// Rückmeldung des Nutzers speichern.
 export function persistAnomalieFeedback(a: any): void {
   try {
     const anomId = String(a?.id ?? "");
@@ -48,6 +51,7 @@ export function persistAnomalieFeedback(a: any): void {
     }
   } catch { /* best-effort */ }
 }
+// Letzte Rückmeldungen, neueste zuerst.
 export function loadAnomalieFeedback(limit: number): any[] {
   try {
     const rows = loadAnomFbStmt.all(Math.min(limit, ANOMALIE_FB_MAX)) as unknown as Array<{ data: string }>;
@@ -59,6 +63,7 @@ export function loadAnomalieFeedback(limit: number): any[] {
 // Eintrag gefunden wurde.
 const findAnomLogStmt = db.prepare("SELECT id, data FROM anomalie_log ORDER BY id DESC LIMIT 500");
 const updateAnomLogStmt = db.prepare("UPDATE anomalie_log SET data = ? WHERE id = ?");
+// Rückmeldung an der gespeicherten Auffälligkeit nachtragen. false, wenn es sie nicht mehr gibt.
 export function updateAnomalieFeedback(anomId: string, feedback: string, ts: string): boolean {
   try {
     const rows = findAnomLogStmt.all() as unknown as Array<{ id: number; data: string }>;

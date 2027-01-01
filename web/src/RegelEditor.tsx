@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Bedingungen und Aktionen bearbeiten. Zugeklappt steht dort jeweils ein Satz,
+// aufgeklappt die zugehörigen Eingaben aus regelModell.
+
 import { useRef, useState } from "react";
 import { useAusstattung } from "./haus";
 import { Klappzeile, Symbol, Umschalter } from "./ui/Bausteine";
 import { DatumFeld, Feld, Formular, Mehrfach, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { AKTIONEN, BEDINGUNGEN, aFehlt, aSatz, bFehlt, bSatz, groessePasst, regelOhne, uid, type Aktion, type Bedingung, type Daten, type Feldart, type Gruppe, type Phase } from "./regelModell";
 
-// Bedingungen und Aktionen bearbeiten. Zugeklappt steht dort jeweils ein Satz,
-// aufgeklappt die zugehörigen Eingaben aus regelModell.
 const ERFUELLT = "#3d9142", OFFEN = "#a9b6ae";
 const WOCHE = [1, 2, 3, 4, 5, 6, 0].map((v) => ({ v, l: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][v] }));
 
@@ -29,6 +30,7 @@ function Artwahl({ label, wert, arten, ohne, onChange }: { label: string; wert: 
 }
 const Fehlt = () => <span className="rg-fehlt">Angabe fehlt</span>;
 
+// Bedingungen einer Regel, auch verschachtelt in Gruppen.
 export function Bedingungen({ g, onChange, d, status, leer, tiefe = 0, onWeg }: { g: Gruppe; onChange: (g: Gruppe) => void; d: Daten; status?: Record<string, boolean>; leer: string; tiefe?: number; onWeg?: () => void }) {
   const [neu, setNeu] = useState(""), a = useAusstattung(), ohneB = regelOhne(a, d), erste = a.pv ? BEDINGUNGEN.metric.std!(d, "on") : { metric: "gridPower", op: ">", value: 1000 };
   const l = g.conditions ?? [], u = g.groups ?? [], setze = (i: number, c: Bedingung) => onChange({ ...g, conditions: l.map((x, k) => (k === i ? c : x)) });
@@ -51,6 +53,7 @@ export function Bedingungen({ g, onChange, d, status, leer, tiefe = 0, onWeg }: 
   );
 }
 
+// Aktionen einer Regel beim Beginn oder Ende.
 export function Aktionen({ l, onChange, d, phase, status, ohne = ["rule"], leer }: { l: Aktion[]; onChange: (l: Aktion[]) => void; d: Daten; phase: Phase; status?: Record<string, boolean | null>; ohne?: string[]; leer: string }) {
   const [neu, setNeu] = useState(-1), a1 = useAusstattung(), nicht = [...ohne, ...regelOhne(a1, d)];
   const setze = (i: number, a: Aktion) => onChange(l.map((x, k) => (k === i ? a : x)));

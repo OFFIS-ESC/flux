@@ -29,6 +29,7 @@ export interface SharingSlot {
   einspeisungPv: number; // davon aus PV-Überschuss
 }
 
+// Geteilten Strom eines Tages je Viertelstunde auf die Abnehmer verteilen: nach Bedarf oder mit festen Anteilen.
 export function computeSharingDay(
   date: string,
   abnehmer: Abnehmer[],

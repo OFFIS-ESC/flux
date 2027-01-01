@@ -7,4 +7,5 @@ import type { Anlage } from "./modell.js";
 
 const ANNAHME = -12;
 export interface Aussen { wert: number; quelle: "hand" | "annahme" }
+// Norm-Außentemperatur (°C): eingetragen, sonst eine Annahme. Die Herkunft steht dabei.
 export const aussenFuerHeizlast = (a: Anlage): Aussen => (typeof a.gebaeude.normaussen === "number" ? { wert: a.gebaeude.normaussen, quelle: "hand" } : { wert: ANNAHME, quelle: "annahme" });

@@ -126,6 +126,7 @@ export function verfuegbareJahre(): number[] {
   return [...set].sort((a, b) => a - b);
 }
 
+// Negative Stunden und Durchschnittspreise eines Jahres. Ohne Angabe das jüngste Jahr mit Daten.
 export function computeBoersenStatistik(jahrParam?: number): BoersenStatistik {
   // Standardjahr: das jüngste Jahr mit Daten (sonst aktuelles Jahr).
   const jahre = verfuegbareJahre();

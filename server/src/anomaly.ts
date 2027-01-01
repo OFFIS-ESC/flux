@@ -146,7 +146,9 @@ export function loadAnomalieConfig(): void {
     config = { ...DEFAULT_CONFIG };
   }
 }
+// Eingeschaltete Prüfungen und ihre Schwellen.
 export function getAnomalieConfig(): AnomalieConfig { return config; }
+// Einstellungen übernehmen und speichern.
 export function saveAnomalieConfig(next: AnomalieConfig): void {
   config = next;
   db.setSettingRaw("anomalieConfig", JSON.stringify(next));
@@ -452,6 +454,7 @@ export interface BaselineTransparenz {
   schwelleUntenKwh: number;  // ab wann "läuft nicht mehr"
   tage: Array<{ tag: string; kwh: number }>; // für die Balkengrafik (chronologisch)
 }
+// Was gilt je Verbraucher als üblich? Zeigt, worauf die Verbrauchsprüfung ihr Urteil stützt.
 export function getBaselineTransparenz(verbraucher: Array<{ id: string; label: string }>): BaselineTransparenz[] {
   const cfg = config.detektoren.find((d) => d.id === "verbrauch-baseline");
   if (!cfg) return [];
@@ -587,8 +590,10 @@ function bestaetigungMin(id: AnomalieDetektorId, cfg: AnomalieDetektorConfig): n
 // dem ntfy-Versand verbunden. Bekommt (detektorId, detektorName, objektName, detail).
 type AnomalieNotifyHook = (detektorId: string, detektorName: string, objektName: string, detail: string) => void;
 let anomalieNotifyHook: AnomalieNotifyHook | null = null;
+// Verbindet die Prüfungen mit dem Versand von Nachrichten.
 export function setAnomalieNotifyHook(fn: AnomalieNotifyHook): void { anomalieNotifyHook = fn; }
 
+// Alle eingeschalteten Prüfungen einmal durchlaufen.
 export function tickAnomalie(ctx: AnomalieKontext): void {
   const jetzt = ctx.jetztMs;
   const jetztIso = new Date(jetzt).toISOString();
@@ -741,6 +746,7 @@ export function getAnomalieFeedbackProtokoll(limit = 100): Anomalie[] {
 // Objekt). Bereits umgesetzte Zustände (Objekt schon ignoriert) erzeugen keinen
 // Vorschlag mehr.
 import type { AnomalieVorschlag } from "./types.js";
+// Vorschläge zu den Schwellen, abgeleitet aus den Rückmeldungen des Nutzers.
 export function getAnomalieVorschlaege(): AnomalieVorschlag[] {
   const schwelle = Math.max(2, config.vorschlagSchwelle ?? 3);
   const fb = db.loadAnomalieFeedback(1000) as Array<{ detektorId: AnomalieDetektorId; objektId: string; objektName: string; feedback: string }>;

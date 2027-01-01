@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Diagramm: Verlauf der Werte des Luftsensors.
+
 import { useEffect, useState } from "react";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { MessDiagramme } from "./MessDiagramme";

@@ -12,6 +12,7 @@ import { EXTRA, plaetze, zapfDle, type Extra, type Mass, type WpBau } from "./wp
 const { warm: WARM, kalt: KALT, luft: LUFT, aus: AUS } = ROHR_FARBEN, STROM = "#d9a400", RAND = "#8aa0bb";
 const lauf = (s: number): CSSProperties => ({ animation: `wpf-flow ${s}s linear infinite` });
 const watt = (w: number) => `${Math.round(w).toLocaleString("de-DE")} W`;
+// Bezeichnung eines Geräts, bei mehreren mit Anzahl.
 export const extraName = (e: Extra) => (e.anzahl > 1 ? `${e.anzahl} ${EXTRA[e.art].viele}` : EXTRA[e.art].l);
 // Was das Gerät gerade tut. Ohne Messwert bleibt es bei „–“.
 export function extraWert(e: Extra): string {

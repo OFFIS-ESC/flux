@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Knopf an Diagrammen: speichert das Diagramm als Bild.
+
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { chartAlsJpg } from "./chartDownload";

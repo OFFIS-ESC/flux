@@ -15,6 +15,7 @@ else try {
   if (ohne.length < l.length && !(getSetting("sources") ?? "").includes('"hichi"')) setSetting("sinks", JSON.stringify(ohne));
 } catch { /* loadSinks kommt mit Unlesbarem zurecht */ }
 
+// Alle Senken. Ältere ohne neue Felder bekommen passende Vorgaben.
 export function loadSinks(): Sink[] {
   try {
     const arr = JSON.parse(getSetting("sinks") ?? "[]");
@@ -85,6 +86,7 @@ export function loadSinks(): Sink[] {
   return [];
 }
 
+// Alle Senken speichern. Im laufenden Betrieb setSinks aus poller/zustand.ts verwenden.
 export function saveSinks(list: Sink[]): void {
   const clean = list.map((s) => ({
     id: s.id || `sink_${Date.now()}`,

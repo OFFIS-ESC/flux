@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { useEffect, useState } from "react";
-
 // Anzeigegröße der Bedienelemente (klein / mittel / groß).
 //
 // Die Wahl wird bewusst je Gerät im Browser gespeichert und nicht auf dem
 // Server: Handy und Rechner brauchen meist unterschiedliche Größen. Die
 // eigentlichen Maße stehen als CSS-Variablen in ui.css, umgeschaltet über das
 // Attribut data-groesse am <html>-Element.
+
+import { useEffect, useState } from "react";
+
 export type Groesse = "klein" | "mittel" | "gross";
 export const GROESSEN: Array<{ v: Groesse; l: string }> = [
   { v: "klein", l: "Klein" }, { v: "mittel", l: "Mittel" }, { v: "gross", l: "Groß" },
@@ -16,6 +17,7 @@ export const GROESSEN: Array<{ v: Groesse; l: string }> = [
 const KEY = "fluxGroesse";
 const EVT = "fluxgroesse";
 
+// Gewählte Größe dieses Geräts.
 export function leseGroesse(): Groesse {
   try {
     const g = localStorage.getItem(KEY);
@@ -23,14 +25,17 @@ export function leseGroesse(): Groesse {
   } catch { /* Speicher gesperrt: Standard */ }
   return "mittel";
 }
+// Größe auf die Seite übertragen.
 export function wendeGroesseAn(g: Groesse = leseGroesse()): void {
   document.documentElement.dataset.groesse = g;
 }
+// Größe wählen und auf diesem Gerät merken.
 export function setzeGroesse(g: Groesse): void {
   try { localStorage.setItem(KEY, g); } catch { /* nur für diese Sitzung */ }
   wendeGroesseAn(g);
   window.dispatchEvent(new Event(EVT));
 }
+// Größe lesen und bei einem Wechsel neu zeichnen.
 export function useGroesse(): Groesse {
   const lies = () => (document.documentElement.dataset.groesse as Groesse) || leseGroesse();
   const [g, setG] = useState<Groesse>(lies);

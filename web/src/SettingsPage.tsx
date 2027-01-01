@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Stromtarif, Einspeisung und Netzentgelte nach § 14a.
+
 import { useAusstattung } from "./haus";
 import { nf } from "./chartUtils";
 import { datum, endeVon, giltAm } from "./KostenZeitraum";
@@ -10,7 +12,6 @@ import type { FullState, LoadWindow } from "./types";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Schalter, Seite, Umschalter } from "./ui/Bausteine";
 import { DatumFeld, Formular, Mehrfach, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 
-// Stromtarif, Einspeisung und Netzentgelte nach § 14a.
 const BLOECKE: readonly Block[] = ["stromtarif", "modul1", "modul3"];
 interface Einspeisung { einspeiseverguetung: number; eegRegelung: "vor2502" | "ab2502" }
 const BESTANDTEILE: Array<[string, string]> = [["stromsteuer", "Stromsteuer"], ["konzessionsabgabe", "Konzessionsabgabe"], ["aufschlagNetznutzung", "Aufschlag besondere Netznutzung"], ["offshoreUmlage", "Offshore-Netzumlage"], ["kwkgUmlage", "KWKG-Umlage"]];

@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+// Diagramm-Grundgerüst. Anders als die älteren Diagramme mit fester Zeichenfläche
+// (die am Handy samt Beschriftung verkleinert werden) misst es die verfügbare
+// Breite und zeichnet genau dafür: Schrift bleibt immer gleich gut lesbar.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { nf, niceScale } from "../chartUtils";
 import { dfarbe, useDesign } from "./design";
 import { useGroesse } from "./groesse";
 
-// Diagramm-Grundgerüst. Anders als die älteren Diagramme mit fester Zeichenfläche
-// (die am Handy samt Beschriftung verkleinert werden) misst es die verfügbare
-// Breite und zeichnet genau dafür: Schrift bleibt immer gleich gut lesbar.
-
 const RASTER = "var(--c-raster)", TEXT = "var(--c-neben)", SCHRIFT = "'Inter Variable', Helvetica, Arial, sans-serif";
 
+// Breite des Platzes messen. Die Höhe folgt daraus mal `faktor`.
 export function useMasse(faktor = 1) {
   const ref = useRef<HTMLDivElement>(null);
   const [b, setB] = useState(0);
@@ -65,6 +65,7 @@ function Hinweis({ x, breite, titel, zeilen }: { x: number; breite: number; tite
   );
 }
 
+// Balken, gestapelt oder nebeneinander, auf Wunsch mit Linien und Werten nach unten.
 export function BalkenDiagramm({ balken = [], unten = [], vorzeichen = false, linien = [], nebeneinander = false, extra, anzahl, xTicks, xMitte = false, titel, einheit, nk = 2, max, summe = false, gewaehlt, onWahl, beschreibung, faktor }: {
   balken?: BalkenReihe[]; linien?: LinienReihe[]; anzahl: number;
   unten?: BalkenReihe[];                     // nach unten gestapelt (z. B. Einspeisung), Werte positiv
@@ -183,6 +184,7 @@ function naechster(p: Array<[number, number]>, t: number): [number, number] | nu
   while (b - a > 1) { const m = (a + b) >> 1; p[m][0] < t ? (a = m) : (b = m); }
   return Math.abs(p[a][0] - t) <= Math.abs(p[b][0] - t) ? p[a] : p[b];
 }
+// Linien über der Zeit. Längere Pausen als `luecke` (ms) unterbrechen die Linie.
 export function ZeitDiagramm({ linien, baender = [], von, bis, einheit, nk = 1, extra, beschreibung, faktor, ab0 = false, spielraum = 0.5, luecke, links, zeiger, onZeiger }: {
   linien: ZeitLinie[]; baender?: ZeitBand[]; von: number; bis: number; einheit: string; nk?: number;
   extra?: (t: number) => Array<{ label: string; wert: string; farbe?: string }>; beschreibung: string; faktor?: number;
@@ -248,6 +250,7 @@ export function ZeitDiagramm({ linien, baender = [], von, bis, einheit, nk = 1, 
 export interface StreuPunkt { x: number; y: number; titel: string; zeilen: Array<{ label: string; wert: string }>; farbe?: string }
 export interface StreuReihe { id: string; label: string; farbe: string; punkte: StreuPunkt[]; gerade?: { a: number; b: number } | null }
 
+// Punktwolke, je Reihe auf Wunsch mit Ausgleichsgerade.
 export function StreuDiagramm({ reihen, xEinheit, xAb0 = false, yAb0 = true, yMax, xName, beschreibung, faktor }: {
   reihen: StreuReihe[]; xEinheit: string; xAb0?: boolean; yAb0?: boolean; yMax?: number; xName: string; beschreibung: string; faktor?: number;
 }) {
@@ -304,6 +307,7 @@ export function regression(p: Array<{ x: number; y: number }>): { a: number; b: 
   let sse = 0; for (const q of p) sse += (q.y - (a * q.x + b)) ** 2;
   return { a, b, r2: r * r, rmse: Math.sqrt(sse / n) };
 }
+// Gleichung und Güte einer Ausgleichsgeraden.
 export function Gleichung({ name, farbe, reg }: { name: string; farbe: string; reg: ReturnType<typeof regression> }): ReactNode {
   return (
     <div className="ui-gleichung"><span className="ui-punkt" style={{ background: dfarbe(farbe) }} />{name}: {reg

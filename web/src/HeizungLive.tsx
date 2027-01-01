@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon, auf Wunsch auch neben ihr: links alle Wärmeerzeuger, rechts Heizung und Warmwasser.
+// Eine Zeichnung für alle Breiten, deshalb schmal und mit großer Schrift. Kennt FLUX die Temperaturen einer Gasheizung,
+// oder eines anderen Kessels, zeigt GasheizungKarten.tsx ihn mit dem ganzen Haus.
+
 import { useEffect, useState, type ReactNode } from "react";
 import { grad, kurz, nf } from "./chartUtils";
 import { Gasheizung } from "./GasheizungKarten";
@@ -13,9 +17,6 @@ import { Hinweisbox, Karte, Seite, Werteliste } from "./ui/Bausteine";
 import { dfarbe, useDesign } from "./ui/design";
 import { ROHR_FARBEN, WAERME_FARBEN } from "./ui/farben";
 
-// Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon, auf Wunsch auch neben ihr: links alle Wärmeerzeuger, rechts Heizung und Warmwasser.
-// Eine Zeichnung für alle Breiten, deshalb schmal und mit großer Schrift. Kennt FLUX die Temperaturen einer Gasheizung,
-// oder eines anderen Kessels, zeigt GasheizungKarten.tsx ihn mit dem ganzen Haus.
 interface Erz { machtWw?: boolean | null; id: string; label: string; art: string; wert: string; neben: string; an: boolean; heizung: boolean; warmwasser: boolean }
 interface Live { haus?: WpBau | null; kessel: Array<{ extra?: boolean; bau?: WpBau; machtWw?: boolean | null; id: string; label: string; art: string; brennwert?: boolean; nullIstMin?: boolean; nennKw?: number | null; minKw?: number | null; kw: number | null; heuteKosten: number | null; heizung: boolean; warmwasser: boolean; brennerwert?: Messwert | null; werte?: Messwert[] }>; geraete: Array<{ id: string; label: string; art: string; w: number; an: boolean; heizung: boolean; warmwasser: boolean; waermeW?: number | null; machtWw?: boolean | null; werte?: Messwert[] }>; aussen: number | null; raum: number | null; speicher: { oben: number | null; unten: number | null; kwh: number | null; liter?: number | null; vollKwh?: number } | null; weitereSpeicher?: Array<{ id: string; label: string; oben: number | null; unten: number | null; kwh: number | null }>; raeume?: Raum[] }
 // Was das Haus zeigt und nicht vom Kessel kommt: Speicher, Heizstab und Pumpe der Solarthermie.

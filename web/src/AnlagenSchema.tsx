@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Zeichnet das Bild aus anlage/schema.ts. Ein Haus bekommt hier keine eigene Behandlung.
+
 import { useMemo, useState } from "react";
 import type { Anlage } from "./anlage/modell";
 import { fluesse, knotenLive, type KnotenLive, type Live } from "./anlage/fluss";
@@ -8,7 +10,6 @@ import { stromBild, waermeBild, type Bild, type Knoten } from "./anlage/schema";
 import { Karte, Umschalter } from "./ui/Bausteine";
 import { dfarbe, useDesign } from "./ui/design";
 
-// Zeichnet das Bild aus anlage/schema.ts. Ein Haus bekommt hier keine eigene Behandlung.
 const FARBEN: Record<string, string> = { strom: "#b98500", sonne: "#d99000", gas: "#8a6d00", fluessiggas: "#8a6d00", oel: "#7a4b2a", pellets: "#8b5a2b", holz: "#8b5a2b", kohle: "#555f66", wasserstoff: "#3b7f8c", fernwaerme: "#a8327d", brennstoff: "#8a6d00", waerme: "#d9601a", wasser: "#2f6fb5", luft: "#2a8a86", raumluft: "#2a8a86", abluft: "#2a8a86", erdwaerme: "#8a7355", grundwasser: "#2f6fb5", nahwaerme: "#a8327d", daten: "#6b7780" };
 const kurz = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t);
 
@@ -45,6 +46,7 @@ function Liste({ b, live, fluss, onWahl }: { b: Bild; live?: Map<string, KnotenL
       {hin.map((x) => { const f = fluss?.get(x), port = b.knoten.find((y) => y.id === x.zu)?.ports?.find((p) => p.id === x.port); return <span key={`${x.zu}${x.port ?? ""}`} className={`an-hin${f === 1 || f === -1 ? " laeuft" : ""}`}><i style={{ background: dfarbe(FARBEN[x.farbe]) }} />{f === -1 ? "von" : "an"} {name(x.zu)}{!live && port ? `, ${port.l}` : ""}</span>; })}</Tag>; })}</div></div>)}</div>;
 }
 
+// Ein Schema zeichnen. Mit `live` zeigt es aktuelle Werte und fließende Leitungen.
 export function Zeichnung({ b, titel, live, a, art, gewaehlt, onWahl }: { b: Bild; titel: string; live?: Live | null; a?: Anlage; art?: "waerme" | "strom"; gewaehlt?: string | null; onWahl?: (id: string) => void }) {
   useDesign(); if (!b.knoten.length) return <div className="ui-leer">Hier ist noch nichts eingetragen.</div>;
   const werte = live ? new Map(b.knoten.map((k) => [k.id, knotenLive(k, live)])) : undefined, fluss = live && a && art ? fluesse(a, b, live, art) : undefined;

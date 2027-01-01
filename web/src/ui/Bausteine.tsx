@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+// Gemeinsame Bausteine der Oberfläche. Neue und umgestellte Seiten setzen sich
+// ausschließlich hieraus zusammen; Farben und Maße stehen in ui.css.
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import markeUrl from "../flux-marke.png";
 import { DESIGNS, dfarbe, setzeDesign, useDesign } from "./design";
 import { GROESSEN, setzeGroesse, useGroesse } from "./groesse";
-
-// Gemeinsame Bausteine der Oberfläche. Neue und umgestellte Seiten setzen sich
-// ausschließlich hieraus zusammen; Farben und Maße stehen in ui.css.
 
 // ---- Symbole (Strichzeichnungen, erben die Textfarbe) ----------------------
 const PFADE = {
@@ -56,6 +55,7 @@ const PFADE = {
   fragezeichen: "M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 17.600v.2",
 } as const;
 export type SymbolName = keyof typeof PFADE;
+// Strichzeichnung in der Farbe des Textes. Neue Symbole kommen in PFADE.
 export function Symbol({ name, groesse = 20 }: { name: SymbolName; groesse?: number }) {
   return (
     <svg className="ui-symbol" aria-hidden="true" width={groesse} height={groesse} viewBox="0 0 24 24"
@@ -120,6 +120,7 @@ export function Karte({ titel, zusatz, info, rechts, children, className = "" }:
 export function Kennzahlen({ children }: { children: ReactNode }) {
   return <div className="ui-kennzahlen">{children}</div>;
 }
+// Große Zahl mit Bezeichnung.
 export function Kennzahl({ label, wert, einheit, neben }: { label: string; wert: string; einheit?: string; neben?: ReactNode }) {
   return (
     <div className="ui-kennzahl">
@@ -260,6 +261,7 @@ export function Hinweisbox({ art = "hinweis", children }: { art?: "hinweis" | "f
   return <div className={`ui-hinweis ${art}`} role={art === "fehler" ? "alert" : undefined}>{children}</div>;
 }
 export interface Rueckmeldung { ok: boolean; text: string }
+// Rückmeldung am unteren Rand. Erfolge verschwinden von selbst, Fehler bleiben.
 export function Meldung({ m, onZu }: { m: Rueckmeldung | null; onZu: () => void }) {
   const zu = useRef(onZu); zu.current = onZu;
   // Erfolge verschwinden von selbst, Fehler bleiben bis zum Schließen stehen.
@@ -322,6 +324,7 @@ export function Klappzeile({ punkt, icon, name, neben, wert, rechts, ruht, auf =
 
 // ---- Legende (antippbar) ---------------------------------------------------
 export interface LegendenEintrag { id: string; label: string; farbe: string; linie?: string; wert?: string }
+// Legende eines Diagramms. Mit `onToggle` lassen sich Reihen ausblenden.
 export function Legende({ eintraege, aus, onToggle }: { eintraege: LegendenEintrag[]; aus?: Set<string>; onToggle?: (id: string) => void }) {
   return (
     <div className="ui-legende">
@@ -336,11 +339,13 @@ export function Legende({ eintraege, aus, onToggle }: { eintraege: LegendenEintr
     </div>
   );
 }
+// Welche Reihen sind ausgeblendet? Gehört zur Legende.
 export function useAusblenden(start: string[] = []): [Set<string>, (id: string) => void] {
   const [aus, setAus] = useState<Set<string>>(() => new Set(start));
   return [aus, (id) => setAus((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; })];
 }
 
+// Farbpunkt vor einem Namen.
 export function Punkt({ farbe }: { farbe: string }) { useDesign(); return <span className="ui-punkt" style={{ background: dfarbe(farbe) }} />; }
 
 // ---- Liste „Bezeichnung – Wert" --------------------------------------------
@@ -369,6 +374,7 @@ export function Posten({ label, neben, wert, farbe, stark, unter = [], children 
 
 // ---- Verweise auf Geräte-Weboberflächen ------------------------------------
 interface Weblink { url: string; label: string; geraet: string }
+// Verweise auf die Weboberflächen der Geräte mit diesen Rollen.
 export function Weblinks({ roles, titel = "Weboberflächen", weitere = [] }: { roles: string; titel?: string; weitere?: Weblink[] }) {
   const [q, setQ] = useState<Array<{ id: string; label: string; links: Array<{ url: string; label: string }> }>>([]);
   useEffect(() => {

@@ -274,7 +274,7 @@ export function applyDataImport(obj: any, mode: "overwrite" | "skip"): Record<st
 // mitteleuropäischen Sommerzeit-Umstellung (Europe/Berlin):
 //   - normaler Tag: 96
 //   - Frühjahrsumstellung (letzter So im März): 92 (Stunde 02–03 fehlt)
-//   - Herbstumstellung (letzter So im Oktober): 100 (Stunde 02–03 doppelt)
+//   - Herbstumstellung: auch 96. Die doppelte Stunde wird auf dieselben vier Zeitstempel addiert (db/viertelstunden.ts)
 export function expectedSlotsForDay(dateStr: string): number {
   const [y, m, d] = dateStr.split("-").map(Number);
   // letzter Sonntag im Monat bestimmen
@@ -284,7 +284,6 @@ export function expectedSlotsForDay(dateStr: string): number {
     return last - dow; // Tag des letzten Sonntags
   };
   if (m === 3 && d === lastSunday(y, 3)) return 92;
-  if (m === 10 && d === lastSunday(y, 10)) return 100;
   return 96;
 }
 

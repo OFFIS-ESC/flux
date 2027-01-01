@@ -544,8 +544,11 @@ export async function readSmgwState(cfg: SmgwConfig): Promise<SmgwState> {
 
 // --- In-Memory-Zustandsspeicher je Quelle ----------------------------------
 const states = new Map<string, SmgwState>();
+// Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
 export function setSmgwState(sourceId: string, st: SmgwState): void { states.set(sourceId, st); }
+// Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
 export function getSmgwState(sourceId: string): SmgwState | undefined { return states.get(sourceId); }
+// Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllSmgwStates(): Array<SmgwState & { sourceId: string }> {
   return [...states.entries()].map(([sourceId, st]) => ({ sourceId, ...st }));
 }

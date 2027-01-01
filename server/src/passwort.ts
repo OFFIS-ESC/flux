@@ -12,7 +12,9 @@ export const STARTPASSWORT = "flux";
 function scrypt(passwort: string, salz: Buffer): Promise<Buffer> {
   return new Promise((ok, fehler) => scryptCb(passwort.normalize("NFKC"), salz, 32, { N: 16384, r: 8, p: 1 }, (e, k) => (e ? fehler(e) : ok(k))));
 }
+// Passwort zum Speichern umwandeln (scrypt mit zufälligem Salz).
 export async function passwortHash(passwort: string): Promise<string> { const s = randomBytes(16); return `${s.toString("hex")}:${(await scrypt(passwort, s)).toString("hex")}`; }
+// Passwort prüfen, ohne über die Antwortzeit etwas zu verraten.
 export async function passwortStimmt(passwort: string, gespeichert: string): Promise<boolean> {
   const [s, h] = gespeichert.split(":"); if (!s || !h) return false;
   const soll = Buffer.from(h, "hex"), ist = await scrypt(passwort, Buffer.from(s, "hex"));

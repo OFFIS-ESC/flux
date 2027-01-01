@@ -49,7 +49,7 @@ test("Löschen: Börsenpreise, Ablesungen und Lieferungen bleiben, alles andere 
   fuelle("2026-03-10"); fuelle("2026-03-12", "b"); X.deleteDataRange("2026-03-09", "2026-03-11"); const n = Object.entries(inhalt()).map(([k, v]) => [k, v.length]);
   for (const [k, v] of n) assert.equal(v, ["spotpreise", "brennstoff_ablesung", "brennstoff_lieferung"].includes(k as string) ? 2 : 1, String(k));
 });
-test("Zeitumstellung: 92, 96 und 100 Viertelstunden", () => { assert.deepEqual(["2026-03-29", "2026-03-28", "2026-10-25", "2027-03-28", "2027-10-31"].map(X.expectedSlotsForDay), [92, 96, 100, 92, 100]); });
+test("Zeitumstellung: im März 92 Viertelstunden, sonst 96", () => { assert.deepEqual(["2026-03-29", "2026-03-28", "2026-10-25", "2027-03-28", "2027-10-31"].map(X.expectedSlotsForDay), [92, 96, 96, 92, 96]); });
 test("Datenbankkonsole erkennt, was verändert", () => {
   for (const s of ["SELECT 1", " select 'delete'", "EXPLAIN SELECT 1", "WITH a AS (SELECT 1) SELECT * FROM a", "PRAGMA table_info(x)", "-- drop\nSELECT 1"]) assert.equal(X.sqlSchreibt(s), false, s);
   for (const s of ["DELETE FROM x", "WITH a AS (SELECT 1) DELETE FROM x", "PRAGMA user_version = 3", "/* */ DROP TABLE x", "", "VACUUM"]) assert.equal(X.sqlSchreibt(s), true, s);

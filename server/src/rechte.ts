@@ -20,9 +20,11 @@ export interface Rechte { stufe: Stufe; extras: Extra[]; name: string; nutzer: s
 export const VOLL: Rechte = { stufe: "verwalten", extras: [...EXTRAS], name: "", nutzer: null };
 
 const vergeben = new WeakMap<object, Rechte>();
+// Rechte an die Anfrage heften. Das macht nur die Anmeldung.
 export const setzeRechte = (req: object, r: Rechte): void => { vergeben.set(req, r); };
 // Ohne Eintrag ist der Zugriffsschutz aus, dann darf jeder alles.
 export const rechteVon = (req: object): Rechte => vergeben.get(req) ?? VOLL;
+// Darf der Nutzer diesen zusätzlichen Bereich bedienen?
 export const hat = (r: Rechte, e: Extra): boolean => r.stufe === "verwalten" || r.extras.includes(e);
 
 const muster = (l: string): RegExp => new RegExp(`^/api/(${l.trim().split(/\s+/).map((x) => x.replace(/:id/g, "[^/]+").replace(/\*$/, ".*")).join("|")})/?$`, "i");
@@ -44,6 +46,7 @@ const ZUGANG_LESEN = muster("access/log access/status"), ZUGANG_BEDIENEN = muste
 // Eigenes Konto. Welche Angaben und Sitzungen das sind, prüft auth.ts selbst.
 const KONTO = muster("auth/uebersicht auth/passwort auth/abmelden auth/sitzung/:id");
 
+// Darf ein angemeldeter Nutzer diese Anfrage stellen? Was nicht ausdrücklich erlaubt ist, bleibt Verwaltern vorbehalten.
 export function darfNutzer(r: Rechte, methode: string, pfad: string): boolean {
   if (r.stufe === "verwalten" || KONTO.test(pfad)) return true;
   if (methode === "GET" || methode === "HEAD") return LESEN.test(pfad) || (KAMERAS.test(pfad) && hat(r, "kameras")) || (STANDORT.test(pfad) && hat(r, "standort")) || (ZUGANG_LESEN.test(pfad) && hat(r, "zugang"));
@@ -51,12 +54,14 @@ export function darfNutzer(r: Rechte, methode: string, pfad: string): boolean {
   if (HARMLOS.test(pfad)) return true;
   return r.stufe === "bedienen" && (BEDIENEN.test(pfad) || (ZUGANG_BEDIENEN.test(pfad) && hat(r, "zugang")));
 }
+// Bedient diese Anfrage ein Gerät, statt etwas einzustellen?
 export const istBedienung = (pfad: string): boolean => BEDIENEN.test(pfad) || ZUGANG_BEDIENEN.test(pfad);
 
 // Manche Schnittstellen schalten je nach Inhalt Harmloses oder Heikles. Diese Prüfung läuft
 // erst, wenn die Anfrage eingelesen ist.
 export const WP_BEDIENEN = new Set(["SetHeatpump", "SetOperationMode", "SetQuietMode", "SetPowerfulMode", "SetHolidayMode", "SetForceDHW", "SetDHWTemp", "SetZ1HeatRequestTemperature", "SetZ1CoolRequestTemperature", "SetZ2HeatRequestTemperature", "SetZ2CoolRequestTemperature"]);
 export interface Nachschlagen { istSchloss: (id: string) => boolean; regelGesperrt: (id: string) => boolean }
+// Zweite Prüfung, wo erst der Inhalt der Anfrage zeigt, was geschaltet werden soll.
 export function feinpruefung(n: Nachschlagen) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const r = rechteVon(req); if (r.stufe === "verwalten" || req.method !== "POST") return next();
@@ -71,6 +76,7 @@ export function feinpruefung(n: Nachschlagen) {
 
 // Der Gesamtzustand ohne Adressen, Fehlertexte und Werte aus Bereichen, die nicht freigegeben sind.
 const VERTRAULICH: Record<string, Extra> = { ccuHub: "zugang", accessReader: "zugang", securitySpy: "kameras", pleosVehicle: "standort" };
+// Zustand auf das kürzen, was der Nutzer sehen darf.
 export function filtereState(s: FullState, r: Rechte): FullState {
   if (r.stufe === "verwalten") return s;
   // Adressen von Verbrauchern sind anklickbare Links, ohne Zugangsdaten und Parameter.

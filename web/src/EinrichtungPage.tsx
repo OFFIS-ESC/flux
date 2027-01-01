@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+// Erste Schritte: nur die Angaben, ohne die FLUX nichts anzeigen kann. Wie das Haus genau gebaut ist und wie alles
+// zusammenhängt, fragt „Gebäude & Anlagen“.
+// Alles wird sofort gespeichert und lässt sich später auf den eigenen Seiten ändern.
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { nf } from "./chartUtils";
@@ -20,10 +23,6 @@ import { merkeWeiter, nimmAnsicht } from "./einrichtungStart";
 import { HausVorfuehrung } from "./HausVorfuehrung";
 import type { WpBau } from "./wpBau";
 import { sende } from "./wpSteuerung";
-
-// Erste Schritte: nur die Angaben, ohne die FLUX nichts anzeigen kann. Wie das Haus genau gebaut ist und wie alles
-// zusammenhängt, fragt „Gebäude & Anlagen“.
-// Alles wird sofort gespeichert und lässt sich später auf den eigenen Seiten ändern.
 
 // Hinweis auf der Gesamtansicht: Demo-Modus oder noch leere Installation.
 export function Einstieg({ leer, navigate }: { leer: boolean; navigate: (r: string) => void }) {

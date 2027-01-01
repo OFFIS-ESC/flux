@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Die ganze Wärme- oder Stromseite des Hauses mit aktuellen Werten, gezeichnet aus dem Anlagenmodell.
+// Zu jedem Gerät die Seiten, die es dafür gibt. Angeboten wird nur, was auch im Menü stehen könnte.
+
 import { useEffect, useMemo, useState } from "react";
 import { ARTEN, ERZEUGER, teil, type Anlage, type Art } from "./anlage/modell";
 import type { Live } from "./anlage/fluss";
@@ -14,8 +17,6 @@ import { merkeGeraet } from "./ui/geraetewahl";
 import { merkeHeizung } from "./WpEnergieflussPage";
 import { Hinweisbox, Karte, Seite } from "./ui/Bausteine";
 
-// Die ganze Wärme- oder Stromseite des Hauses mit aktuellen Werten, gezeichnet aus dem Anlagenmodell.
-// Zu jedem Gerät die Seiten, die es dafür gibt. Angeboten wird nur, was auch im Menü stehen könnte.
 const LIVE: Ziel = ["wp-energiefluss", "Liveansicht"], WW: Ziel = ["warmwasser", "Warmwasser"], BILANZ: Ziel = ["waermebilanz", "Wärmebilanz"], AUTO: Ziel[] = [["elektroauto", "Elektroauto"], ["ladeplaner", "Ladeplaner"]];
 type Ziel = [string, string];
 const ZIEL: Partial<Record<Art, Ziel[]>> = {

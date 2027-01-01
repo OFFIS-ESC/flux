@@ -53,6 +53,7 @@ export const FONT_SIZE_DEFAULTS: FontSizeConfig = {
 
 const STYLE_ID = "flux-font-sizes-mobile";
 
+// Schriftgrößen des Energieflusses als CSS-Variablen setzen.
 export function applyFontSizes(cfg: FontSizeConfig | undefined | null): void {
   const conf = cfg ?? FONT_SIZE_DEFAULTS;
   const root = document.documentElement;

@@ -128,6 +128,7 @@ function waermepumpe(s: SourceConfig, dran: { geraet: string; gruppe: string }, 
 const laeuft = new Set<string>(), naechster = new Map<string, string>(), soll = new Map<string, { wert: unknown; bis: number }>();
 export let letzter: { zeit: number; name: string; wert: string; ok: boolean; error?: string } | null = null;
 
+// Befehl aus Home Assistant ausführen. `suche` prüft vor jedem Schritt, ob er noch freigegeben ist.
 export async function fuehreAus(id: string, teil: string | undefined, wert: string, suche: () => Befehl | undefined, danach: () => void): Promise<void> {
   const k = `${id}/${teil ?? ""}`; if (laeuft.has(k)) return void naechster.set(k, wert);
   laeuft.add(k);

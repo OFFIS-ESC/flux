@@ -15,6 +15,7 @@ export interface RaumMessung { id: string; name: string; soll: number; mittel: n
 export interface KalteTage { tage: string[]; aussen: number | null; raeume: RaumMessung[]; ohne: string[]; spanne: number | null; mittel: number | null }
 
 const mittel = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
+// Mittelwert je Tag. Tage mit zu wenigen Stunden fehlen.
 export function tagesmittel(l: Array<{ stunde: string; wert: number }>): Map<string, number> { const m = new Map<string, number[]>(); for (const x of l) { const t = x.stunde.slice(0, 10); m.set(t, [...(m.get(t) ?? []), x.wert]); } return new Map([...m].filter(([, w]) => w.length >= STUNDEN).map(([t, w]) => [t, mittel(w)])); }
 const tag = (vorher: number) => { const d = new Date(); d.setDate(d.getDate() - vorher); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
@@ -23,6 +24,7 @@ function aussenTage(von: string, bis: string): Map<string, number> {
   for (const nurZentrale of [false, true]) for (const q of l) { if (zentrale.has(q.id) !== nurZentrale) continue; for (const label of q.labels) { const m = tagesmittel(db.getDeviceStunden(q.id, label, von, bis)); if (m.size) return m; } }
   return db.getTagesmittelTemperatur(von.slice(0, 10), bis.slice(0, 10)); // ohne eigenen Fühler die Wetterdaten
 }
+// Waren die Räume an den kältesten Tagen warm genug?
 export function kalteTage(a: Anlage): KalteTage {
   const von = `${tag(TAGE)}T00:00:00`, bis = `${tag(1)}T23:59:59`, raeume = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true);
   const aussen = [...aussenTage(von, bis)].filter(([, t]) => t < HEIZTAG).sort((x, y) => x[1] - y[1]).slice(0, KALTE), ohne: string[] = [], l: RaumMessung[] = [];

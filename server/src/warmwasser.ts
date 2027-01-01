@@ -20,6 +20,7 @@ export const ARTEN: Record<WwArt, { label: string; abW: number }> = {
 // Aus einer Kilowattstunde Strom wird bei ihnen eine Kilowattstunde Wärme.
 export const REIN_ELEKTRISCH: WwArt[] = ["heizstab", "dle", "direkt"];
 const heishamon = (s: SourceConfig) => s.wpAnbindung === "heishamon" || s.wpAnbindung === "heishamon-mqtt";
+// Wie erzeugt diese Quelle Wärme? null, wenn sie keine erzeugt.
 export function wwArt(s: SourceConfig): WwArt | null {
   if (s.wwArt) return s.wwArt === "nein" || !ARTEN[s.wwArt] ? null : s.wwArt;
   if (s.deviceType === "heatpump") return "wp";
@@ -32,6 +33,7 @@ export interface WwGeraet { id: string; art: WwArt; abW: number; auchHeizung: bo
 // kommt aus dem Modell, wenn die Verbindung sie offen lässt.
 const ART_AUS: Partial<Record<Art, WwArt>> = { waermepumpe: "wp", wwwp: "wp", heizstab: "heizstab", solarthermie: "solar", fernwaerme: "fernwaerme", ofen: "sonstig", bhkw: "sonstig", anderes: "sonstig", durchlauferhitzer: "dle", direktheizung: "direkt" };
 const artAus = (t: Teil): WwArt | null => (t.art === "kessel" ? (["gas", "fluessiggas"].includes(String(t.werte.brennstoff)) ? "gas" : t.werte.brennstoff === "oel" ? "oel" : "sonstig") : t.art === "durchlauferhitzer" && t.werte.energie === "gas" ? null : ART_AUS[t.art] ?? null);
+// Alle Quellen, die Wärme erzeugen, mit dem, was sie versorgen.
 export function waermeerzeuger(quellen: SourceConfig[] = db.loadSources()): WwGeraet[] {
   const a = bestaetigt();
   return quellen.flatMap((s) => {
@@ -40,6 +42,7 @@ export function waermeerzeuger(quellen: SourceConfig[] = db.loadSources()): WwGe
     return [{ id: s.id, art, abW, auchHeizung: v ? v.heizung : s.wwAuchHeizung === true || art === "direkt", warmwasser: v ? v.warmwasser : art !== "direkt" && s.wwArt !== "nein", ausModell: !!v, ueberModus: s.deviceType === "heatpump" && (heishamon(s) || !s.wwArt), mitWaerme: alleFelder(s).some((x) => x.metric === "heatTotal"), aktiv: s.enabled !== false }];
   });
 }
+// Nur die Erzeuger von Warmwasser.
 export const erzeuger = (quellen: SourceConfig[] = db.loadSources()): WwGeraet[] => waermeerzeuger(quellen).filter((g) => g.warmwasser);
 
 // ---- Speicher ------------------------------------------------------------------
@@ -58,6 +61,7 @@ function hauptspeicher(quellen: SourceConfig[]): SourceConfig | undefined {
 }
 // Alle Speicher mit Fühlern, der Hauptspeicher zuerst.
 export const speicherListe = (quellen: SourceConfig[] = db.loadSources()): Speicher[] => { const h = hauptspeicher(quellen)?.id; return quellen.filter((s) => istTank(s) && s.enabled !== false).sort((x, y) => Number(y.id === h) - Number(x.id === h)).map(rechneSpeicher); };
+// Ein Speicher nach Kennung, sonst der Hauptspeicher.
 export function speicher(quellen: SourceConfig[] = db.loadSources(), id?: string | null): Speicher {
   return rechneSpeicher((id ? quellen.find((s) => istTank(s) && s.id === id && s.enabled !== false) : undefined) ?? hauptspeicher(quellen));
 }
@@ -85,6 +89,7 @@ export function speicherKwh(oben: number | null, unten: number | null, s = speic
 // Aus dem Zählerstand (kWh) wird die Wärme je Viertelstunde. Der letzte Stand liegt in der Datenbank, damit bei einem
 // Neustart nichts verloren geht. Sprünge, die kein Hausanschluss leisten kann, zählen nicht.
 const letzter = new Map<string, { stand: number; ts: number }>(), MAX_KW = 100;
+// Neuen Stand eines Wärmemengenzählers (kWh) auf die Viertelstunde `slot` buchen.
 export function verarbeiteWaerme(id: string, stand: number, slot: string, jetzt = Date.now()): void {
   if (!Number.isFinite(stand) || stand <= 0) return;
   let vor = letzter.get(id); if (!vor) { const r = db.getLetzterWaermeStand(id); if (r) vor = { stand: r.stand, ts: new Date(r.ts).getTime() - 900_000 }; }

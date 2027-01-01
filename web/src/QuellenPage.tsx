@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Quellen“: Liste der Quellen, Anlegen, Ändern und Löschen.
+
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { effectiveIcon } from "./iconDefaults";
 import { QuellenDetail } from "./QuellenDetail";

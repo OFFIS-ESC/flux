@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Stromverbrauch“: Viertelstundenwerte von Netz, PV und Speicher mit Kosten, je Tag und Monat.
+
 import { useEffect, useMemo, useState } from "react";
 import { useAusstattung } from "./haus";
 import type { FullState, HistoryEntry, ViertelstundeEntry } from "./types";

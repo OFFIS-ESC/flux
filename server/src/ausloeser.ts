@@ -15,7 +15,9 @@ import { manualTrigger } from "./rules.js";
 export const THEMA = "flux/regel/start";
 export type Ergebnis = { ok: true; regel: string; start: boolean } | { ok: false; fehler: "name" | "regel" | "token" | "fehler"; text: string };
 
+// Kennwort für Auslöser von außen, leer heißt keins.
 export const tokenGesetzt = (): string => db.getSettingRaw("externerTriggerToken") ?? "";
+// Regel über ihren Namen starten oder beenden. `weg` steht im Protokoll.
 export async function loeseAus(name: string, start: boolean, weg: string): Promise<Ergebnis> {
   if (!name.trim()) return { ok: false, fehler: "name", text: "Regel-Name fehlt (Parameter name)" };
   // Regel per Name finden (Groß-/Kleinschreibung egal, erste Übereinstimmung).
@@ -28,6 +30,7 @@ export async function loeseAus(name: string, start: boolean, weg: string): Promi
 
 // Geantwortet wird nur an Themen, die auf /antwort enden. Sonst könnte ein Gerät FLUX benutzen, um anderen etwas zu schicken.
 const antwortThema = (v: unknown): string | null => (typeof v === "string" && v.length <= 100 && /^[^#+$][^#+]*\/antwort$/.test(v) ? v : null);
+// Auslöser aus einer MQTT-Nachricht ausführen. Liefert Antwort und das Thema dafür.
 export async function ausMqtt(nutzlast: string, angemeldet: boolean): Promise<{ thema: string | null; antwort: Ergebnis }> {
   let j: any; try { j = JSON.parse(nutzlast); } catch { j = null; }
   if (!j || typeof j !== "object") return { thema: null, antwort: { ok: false, fehler: "name", text: "Die Nachricht ist kein JSON." } };
@@ -35,6 +38,7 @@ export async function ausMqtt(nutzlast: string, angemeldet: boolean): Promise<{ 
   if (!angemeldet && !offen && !(token && j.token === token)) return { thema, antwort: { ok: false, fehler: "token", text: "Das Gerät braucht einen Zugang am MQTT-Broker oder das Token." } };
   return { thema, antwort: await loeseAus(typeof j.regel === "string" ? j.regel : "", j.start !== false, "MQTT") };
 }
+// Auf Auslöser am eingebauten Broker hören.
 export function starteAusloeser(): void {
   onMqttMessage((thema, nutzlast, von) => {
     if (thema !== THEMA || von?.hinterlegt) return; // eine hinterlegte Nachricht käme bei jedem Neustart wieder

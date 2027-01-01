@@ -12,15 +12,19 @@ const SCHLUESSEL = "raumSoll", TAGE = 14, MIN = 14, MAX = 28; // darunter ist di
 const heute = () => { const d = new Date(), p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 export type SollMerker = Record<string, Record<string, number>>; // Raum → Tag → höchster Sollwert
 const lies = (): SollMerker => { try { const m = JSON.parse(db.getSettingRaw(SCHLUESSEL) || "{}"); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch { return {}; } };
+// Mittlerer Wert der Liste, null bei leerer Liste.
 export function median(l: number[]): number | null { const s = [...l].sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; }
+// Heutige Sollwerte eintragen: je Raum zählt der höchste des Tages.
 export function trageEin(m: SollMerker, werte: Array<[string, number | null]>, tag: string): SollMerker {
   const n: SollMerker = {}; for (const [id, soll] of werte) { const t = { ...m[id] }; if (soll != null && soll >= MIN && soll <= MAX) t[tag] = Math.max(t[tag] ?? 0, soll); const l = Object.entries(t).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, TAGE); if (l.length) n[id] = Object.fromEntries(l); } return n;
 }
 const raeume = (a: Anlage) => a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.fuehler?.length);
+// Aktuelle Sollwerte aller Räume festhalten. Läuft alle zehn Minuten.
 export function merkeSollwerte(): void {
   const a = ladeAnlage(), l = a ? raeume(a) : []; if (!l.length) return; const alle = raumGeraete(), alt = lies(), neu = trageEin(alt, l.map((t) => [t.id, raumWerte(t.fuehler!, alle).soll]), heute());
   if (JSON.stringify(neu) !== JSON.stringify(alt)) db.setSettingRaw(SCHLUESSEL, JSON.stringify(neu));
 }
+// Übliche Solltemperatur je Raum aus den letzten Tagen.
 export function thermostatSoll(): Map<string, number> { merkeSollwerte(); return new Map(Object.entries(lies()).flatMap(([id, t]): Array<[string, number]> => { const m = median(Object.values(t)); return m == null ? [] : [[id, Math.round(m * 2) / 2]]; })); }
 
 export type SollQuelle = "raum" | "thermostat" | "haus" | "norm";

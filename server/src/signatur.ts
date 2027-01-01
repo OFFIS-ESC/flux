@@ -9,8 +9,10 @@ import { createHash, createPublicKey, verify } from "node:crypto";
 import fs from "node:fs";
 import { SCHLUESSEL } from "./signaturSchluessel.js";
 
+// Das Paket trägt keine Unterschrift.
 export class OhneSignatur extends Error {}
 const MUSTER = /^FLUX-SIGNATUR (v\d{1,6}) ([A-Za-z0-9+/]{86}==)$/;
+// Ist ein öffentlicher Schlüssel hinterlegt? Dann werden nur unterschriebene Pakete eingespielt.
 export const signaturNoetig = (schluessel = SCHLUESSEL) => schluessel.length > 0;
 
 // Liefert die unterschriebene Version oder bricht mit einer verständlichen Meldung ab.

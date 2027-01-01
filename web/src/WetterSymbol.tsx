@@ -5,6 +5,7 @@
 export type Wetterlage = "sonne" | "mond" | "teils" | "wolke" | "regen" | "schnee" | "gewitter" | "nebel" | "wind";
 export const LAGENAME: Record<Wetterlage, string> = { sonne: "sonnig", mond: "klar", teils: "teils bewölkt", wolke: "bewölkt", regen: "Regen", schnee: "Schnee", gewitter: "Gewitter", nebel: "Nebel", wind: "windig" };
 
+// Wetterlage aus dem Symbol des Wetterdienstes, sonst aus der Bewölkung in Prozent.
 export function wetterlage(icon?: string, wolken?: number, nacht = false): Wetterlage | null {
   if (icon) {
     if (icon.includes("thunder")) return "gewitter";
@@ -20,6 +21,7 @@ export function wetterlage(icon?: string, wolken?: number, nacht = false): Wette
 }
 const WOLKE = "M7.5 18.5h9.8a3.9 3.9 0 0 0 .5-7.77A5.6 5.6 0 0 0 7 9.6a4.5 4.5 0 0 0 .5 8.9z";
 const strahlen = (x: number, y: number, r: number) => [0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180); return `M${(x + c * (r + 1.8)).toFixed(1)} ${(y + s * (r + 1.8)).toFixed(1)}L${(x + c * (r + 4)).toFixed(1)} ${(y + s * (r + 4)).toFixed(1)}`; }).join("");
+// Zeichnung zur Wetterlage.
 export function WetterSymbol({ lage, groesse = 28 }: { lage: Wetterlage | null; groesse?: number }) {
   if (!lage) return <span style={{ width: groesse, height: groesse, display: "block" }} />;
   const g = "#8c9ba3", hoch = lage === "regen" || lage === "schnee" || lage === "gewitter" || lage === "nebel" ? "translate(0 -4)" : lage === "teils" ? "translate(1.5 2)" : undefined;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Urlaubsmodus: Zeitraum, was sich währenddessen ändert, und der Dialog der Kachel.
+
 import { useCallback, useEffect, useState } from "react";
 import { Dialog } from "./KachelTeile";
 import { MesswertAuswahl, type Punktwahl } from "./QuellenTeile";
@@ -17,7 +19,9 @@ export interface Urlaub extends Einstellungen {
   auswahl: { verbraucher: Array<{ id: string; label: string }>; wasserzaehler: boolean };
 }
 const tag = (s: string) => `${new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" })}${s.length > 10 ? `, ${s.slice(11)} Uhr` : ""}`;
+// Zustand des Urlaubsmodus in wenigen Worten.
 export const urlaubText = (u: Urlaub): string => (u.zustand === "aus" ? "Aus" : u.zustand === "geplant" ? `ab ${tag(u.start!)}${u.ende ? ` bis ${tag(u.ende)}` : ""}` : u.ende ? `bis ${tag(u.ende)}` : "läuft, ohne Ende");
+// Darf der angemeldete Nutzer den Urlaubsmodus bedienen?
 export const darfUrlaub = () => darf("bedienen", "zugang");
 
 // Zeitraum festlegen und einschalten, von der Kachel und der Seite aus.

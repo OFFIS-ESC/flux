@@ -1,25 +1,30 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Gemeinsame Zeitraumauswahl für Auswertungen: Heizsaison, Monat, Woche, Tag
+// oder frei. Alle Datumsangaben in Ortszeit (nicht UTC, sonst Vortag kurz nach
+// Mitternacht).
+
 import { useMemo, useState, type ReactNode } from "react";
 import { DateNav } from "../DateNav";
 import { MonthNav } from "../MonthNav";
 import { Blaettern, Umschalter } from "./Bausteine";
 
-// Gemeinsame Zeitraumauswahl für Auswertungen: Heizsaison, Monat, Woche, Tag
-// oder frei. Alle Datumsangaben in Ortszeit (nicht UTC, sonst Vortag kurz nach
-// Mitternacht).
 export type Modus = "saison" | "jahr" | "monat" | "woche" | "tag" | "frei";
 const NAMEN: Record<Modus, string> = { saison: "Heizsaison", jahr: "Jahr", monat: "Monat", woche: "Woche", tag: "Tag", frei: "Frei" };
 
+// Datum in Ortszeit als JJJJ-MM-TT.
 export function isoLokal(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+// Tage zu einem Datum addieren, auch negative.
 export function plusTage(iso: string, n: number): string { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoLokal(d); }
+// Tag und Monat, etwa „1.2.“.
 export function kurz(iso: string): string { return `${Number(iso.slice(8, 10))}.${Number(iso.slice(5, 7))}.`; }
 const montag = (iso: string) => plusTage(iso, -((new Date(`${iso}T12:00:00`).getDay() + 6) % 7));
 const saisonAktuell = () => { const d = new Date(); return d.getMonth() >= 9 ? d.getFullYear() : d.getFullYear() - 1; };
 
+// Zwei Datumsfelder für einen freien Zeitraum.
 export function VonBis({ von, bis, onVon, onBis }: { von: string; bis: string; onVon: (v: string) => void; onBis: (v: string) => void }) {
   const heute = isoLokal();
   return (
@@ -31,6 +36,7 @@ export function VonBis({ von, bis, onVon, onBis }: { von: string; bis: string; o
   );
 }
 
+// Zeitraum samt Auswahl für die Seite. `modi` legt fest, was zur Wahl steht.
 export function useZeitraum(modi: Modus[], start: Modus): { modus: Modus; von: string; bis: string; monat: string; tag: string; wahl: ReactNode } {
   const heute = isoLokal();
   const [modus, setModus] = useState<Modus>(start);
@@ -69,7 +75,9 @@ export function useZeitraum(modi: Modus[], start: Modus): { modus: Modus; von: s
 // Gleitendes Zeitfenster für Messwertverläufe: Kalendertag oder die letzten n Tage.
 type Spanne = "tag" | "1" | "2" | "4" | "7";
 const SPANNEN: Array<{ v: Spanne; l: string }> = [{ v: "tag", l: "Tag" }, { v: "1", l: "24 h" }, { v: "2", l: "2 Tage" }, { v: "4", l: "4 Tage" }, { v: "7", l: "Woche" }];
+// Zeitpunkt in Ortszeit, wie er in der Datenbank steht.
 export function isoZeit(d: Date): string { const p = (n: number) => String(n).padStart(2, "0"); return `${isoLokal(d)}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; }
+// Wie useZeitraum, für Verläufe mit Uhrzeit.
 export function useSpanne(): { von: Date; bis: Date; wahl: ReactNode } {
   const [spanne, setSpanne] = useState<Spanne>("tag");
   const [offset, setOffset] = useState(0);

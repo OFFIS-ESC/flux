@@ -9,7 +9,9 @@ export const ORT = { lat: 52.37, lon: 9.73, label: "Beispielhaus" };
 const STD = 3600_000, TAG = 24 * STD;
 const klemm = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const zwei = (n: number) => String(n).padStart(2, "0");
+// Datum in Ortszeit als JJJJ-MM-TT.
 export const datum = (d: Date) => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
+// Zeitpunkt in Ortszeit, wie er in der Datenbank steht.
 export const zeit = (d: Date) => `${datum(d)}T${zwei(d.getHours())}:${zwei(d.getMinutes())}`;
 
 const mitVersatz = (t: number) => { const d = new Date(t), v = -d.getTimezoneOffset(), a = Math.abs(v); return `${zeit(d)}:${zwei(d.getSeconds())}${v < 0 ? "-" : "+"}${zwei(Math.floor(a / 60))}:${zwei(a % 60)}`; }; // wie evcc
@@ -60,6 +62,7 @@ export function boersenpreis(t: number): number { // ct/kWh
   const u = uhr(t), w = wetter(t), werk = u.wt === 0 || u.wt === 6 ? 0.75 : 1, spitze = (m: number, b: number) => Math.exp(-(((u.h - m) / b) ** 2));
   return 9 + 1.6 * Math.cos(u.jahr) + werk * (4.2 * spitze(7.7, 1.6) + 6.5 * spitze(18.8, 1.9)) - 1.6 * spitze(3, 2.5) - 10 * (strahlung(t, 0, 0, w) / 850) - 0.55 * (w.wind - 3.5) + (glatt(u.tage * 0.8, 6) - 0.5) * 3;
 }
+// Erfundene CO₂-Intensität des Stromnetzes (g/kWh): niedrig bei Wind und Sonne, hoch am Abend.
 export function co2Intensitaet(t: number): number { // g/kWh
   const w = wetter(t); return Math.round(klemm(455 - 24 * w.wind - 0.24 * strahlung(t, 0, 0, w) + 35 * Math.exp(-(((uhr(t).h - 18.5) / 2.5) ** 2)), 95, 560));
 }
@@ -205,7 +208,9 @@ export class Haus {
 
 // --- Vorhersagen, in der Form der echten Dienste ---
 export function boersentag(tag: string): number[] { const a = new Date(`${tag}T00:00:00`).getTime(); return Array.from({ length: 96 }, (_, i) => Math.round(boersenpreis(a + (i + 0.5) * 900_000) * 1000) / 1000); }
+// Um diesen Faktor liegt die Ertragsprognose im Beispielhaus neben dem Ertrag.
 export function vorhersagefehler(t: number): number { return 0.9 + 0.2 * wurf(uhr(t).nr, 30); }
+// Antworten, die sonst Dienste im Internet geben, etwa der Wetterdienst.
 export function dienst(url: string, jetzt = Date.now()): unknown {
   const u = new URL(url), p = u.searchParams;
   if (u.hostname === "api.brightsky.dev") {

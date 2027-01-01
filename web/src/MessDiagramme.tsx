@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Mehrere Messreihen, je Einheit ein Diagramm, mit gemeinsamer Zeitmarke. Das
+// Hinweisfeld nennt immer die Werte aller Diagramme.
+
 import { useState } from "react";
 import { nf } from "./chartUtils";
 import { Legende, useAusblenden } from "./ui/Bausteine";
 import { ZeitDiagramm } from "./ui/Diagramm";
 
-// Mehrere Messreihen, je Einheit ein Diagramm, mit gemeinsamer Zeitmarke. Das
-// Hinweisfeld nennt immer die Werte aller Diagramme.
 export interface MessReihe { id: string; label: string; farbe: string; punkte: Array<[number, number]> }
 export interface MessFeld { titel: string; einheit: string; nk: number; ab0?: boolean; reihen: MessReihe[] }
 

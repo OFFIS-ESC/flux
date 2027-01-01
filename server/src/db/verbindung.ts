@@ -13,6 +13,7 @@ import { DATEN, DB_PFAD } from "../config.js";
 
 fs.mkdirSync(DATEN, { recursive: true });
 export const db = new DatabaseSync(DB_PFAD);
+// Datenbank schließen, nur beim Beenden.
 export const schliesse = () => db.close();
 db.exec("PRAGMA journal_mode = WAL");
 db.exec("PRAGMA busy_timeout = 3000"); // Liest gerade ein anderes Programm die Datei, wird kurz gewartet statt abgebrochen.
@@ -429,10 +430,12 @@ const setSettingStmt = db.prepare(
   "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
 );
 
+// Wert aus der Tabelle settings. Viele Bereiche legen dort JSON ab.
 export function getSetting(key: string): string | undefined {
   const row = getSettingStmt.get(key) as { value: string } | undefined;
   return row?.value;
 }
+// Wert in der Tabelle settings speichern.
 export function setSetting(key: string, value: string | number): void {
   setSettingStmt.run(key, String(value));
 }
@@ -442,6 +445,7 @@ export function setSetting(key: string, value: string | number): void {
 export function getSettingRaw(key: string): string | undefined {
   return getSetting(key);
 }
+// Wie setSetting, für Module außerhalb von db/.
 export function setSettingRaw(key: string, value: string): void {
   setSetting(key, value);
 }

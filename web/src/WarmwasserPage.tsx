@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Kennzahlen der Warmwassererzeugung und Temperaturverlauf des Speichers.
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { nf } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
@@ -11,7 +13,6 @@ import { WAERME_FARBEN } from "./ui/farben";
 import { useZeitraum } from "./ui/zeitraum";
 import { useGeraetewahl } from "./ui/geraetewahl";
 
-// Kennzahlen der Warmwassererzeugung und Temperaturverlauf des Speichers.
 interface WwKpi {
   kalendertage: number; tageGesamt: number;
   erzeuger: Array<{ art: string; label: string; tage: number; anteil: number; stromKwh: number; waermeKwh: number | null; waermeGeschaetzt?: boolean; stunden: number; auchHeizung: boolean; ohneStrom?: boolean; kosten?: number | null; preisCt?: number | null }>;

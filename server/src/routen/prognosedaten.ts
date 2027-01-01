@@ -32,6 +32,7 @@ interface PrognoseRoh {
 let prognoseRohCache: PrognoseRoh | null = null;
 const PROGNOSE_ROH_TTL_MS = 20 * 60 * 1000; // 20 min
 
+// Zuletzt geladene Vorhersagen nach einem Neustart wieder bereitstellen.
 export function ladePrognoseRohPersistiert(): void {
   try {
     const raw = db.getSettingRaw("prognoseRohCache");
@@ -219,6 +220,7 @@ export async function sammleSteuerDaten(tarifWahl?: string): Promise<{
 // Fahrplan und Empfehlung gelten für die Wärmepumpe, die FLUX steuern kann. Zwei Geräte haben verschiedene Arbeitszahlen.
 export const steuerIds = (): Array<string | null> => { const s = steuerWp(getSources()); return s ? [s.id] : wpAuswahl(); };
 const tageVon = (von: string, bis: string, ids: Array<string | null>) => wpKpiJeTag(von, bis, ids, (a, b, id) => db.getWpKpiRange(a, b, id)) as any[];
+// Gerade durch die gemessenen Arbeitszahlen über der Außentemperatur. null bei zu wenigen Tagen.
 export function schaetzeCopRegression(ids = steuerIds()): { a: number; b: number } | null {
   const pad = (n: number) => String(n).padStart(2, "0");
   const heute = new Date();
@@ -241,6 +243,7 @@ export function schaetzeCopRegression(ids = steuerIds()): { a: number; b: number
   const b = (sy - a * sx) / n;
   return { a, b };
 }
+// Arbeitszahl bei einer Außentemperatur, mindestens 1.
 export function copVonTemp(reg: { a: number; b: number }, temp: number | null): number | null {
   if (temp == null) return null;
   return Math.max(1, reg.a * temp + reg.b); // COP nie unter 1
@@ -265,6 +268,7 @@ interface AutarkieModell {
   gesamt: number;           // Rückfall: Gesamtmittel
   punkte: number;           // Anzahl Lern-Stunden (mit Einstrahlung)
 }
+// Mittlere Autarkie je Strahlungsklasse in den letzten sieben Tagen, für die Empfehlung zur Wärmepumpe.
 export function lerneAutarkieModell(): AutarkieModell {
   const pad = (n: number) => String(n).padStart(2, "0");
   const heute = new Date();

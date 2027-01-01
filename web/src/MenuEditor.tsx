@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Editor für die Menüstruktur. Gruppen lassen sich anlegen, umbenennen und
+// auflösen, Seiten und Gruppen frei verschieben und ausblenden. Namen der Seiten
+// gibt das Programm vor, gespeichert werden nur eigene Gruppennamen.
+
 import type { ReactNode } from "react";
 import type { MenuConfigNode, MenuNode } from "./Menu";
 import { useAusstattung } from "./haus";
@@ -8,11 +12,9 @@ import { SEITEN } from "./ausstattung";
 import { Klappzeile, Schalter, Symbol } from "./ui/Bausteine";
 import { Formular, TextFeld } from "./ui/Formular";
 
-// Editor für die Menüstruktur. Gruppen lassen sich anlegen, umbenennen und
-// auflösen, Seiten und Gruppen frei verschieben und ausblenden. Namen der Seiten
-// gibt das Programm vor, gespeichert werden nur eigene Gruppennamen.
 function finde(l: MenuNode[], id: string): { arr: MenuNode[]; i: number } | null { for (let i = 0; i < l.length; i++) { if (l[i].id === id) return { arr: l, i }; const f = l[i].children && finde(l[i].children!, id); if (f) return f; } return null; }
 function ziele(l: MenuNode[], ohne: string, tiefe = 0): Array<{ id: string; l: string }> { return l.flatMap((n) => (!n.children || n.id === ohne ? [] : [{ id: n.id, l: `${"\u00A0\u00A0".repeat(tiefe)}${n.label}` }, ...ziele(n.children, ohne, tiefe + 1)])); }
+// Nur die Abweichungen vom Standardmenü, so wie sie gespeichert werden.
 export function menueKonfig(l: MenuNode[], standard: MenuNode[]): MenuConfigNode[] {
   const namen = new Map<string, string>(); (function f(x: MenuNode[]) { for (const n of x) { namen.set(n.id, n.label); if (n.children) f(n.children); } })(standard);
   const g = (x: MenuNode[]): MenuConfigNode[] => x.map((n) => ({ id: n.id, ...(n.hidden && { hidden: true }), ...(n.immer && { immer: true }), ...(n.children && { ...(namen.get(n.id) !== n.label && { label: n.label }), children: g(n.children) }) }));
@@ -38,4 +40,5 @@ export function MenuEditor({ nodes, onChange }: { nodes: MenuNode[]; onChange: (
     </div>));
   return <>{ebene(nodes)}</>;
 }
+// Leere Gruppe.
 export const neueGruppe = (): MenuNode => ({ id: `grp_${Math.random().toString(36).slice(2, 8)}`, label: "Neue Gruppe", children: [] });

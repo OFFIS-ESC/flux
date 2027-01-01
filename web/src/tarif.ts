@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Welcher Lasttarif und welches Netzentgelt gelten zu einer Uhrzeit (§ 14a EnWG, Modul 3)?
+
 import type { LoadWindow, Settings } from "./types";
 
 // Welcher §14a-Lasttarif gilt zur gegebenen Minute (0..1439) im Quartal (1..4)?

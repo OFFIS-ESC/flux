@@ -102,12 +102,14 @@ export async function loesePlan(st: any): Promise<any> {
 // ---- Persistenz der Benutzereinstellungen (Szenarien-"book") ----
 const CFG_KEY = "ladeplanerConfig";
 
+// Gespeicherte Szenarien des Ladeplaners.
 export function ladeplanerConfigLesen(): any | null {
   const raw = getSettingRaw(CFG_KEY);
   if (!raw) return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
 
+// Szenarien des Ladeplaners speichern.
 export function ladeplanerConfigSpeichern(book: any): void {
   setSettingRaw(CFG_KEY, JSON.stringify(book));
 }
@@ -141,7 +143,9 @@ export function ladungenAusPlaner(book: any): LadungUnterwegs[] {
   return alle.sort((a, b) => a.datum.localeCompare(b.datum));
 }
 
+// Von Hand eingetragene Ladungen unterwegs.
 export function eigeneLadungen(): LadungUnterwegs[] { try { const l = JSON.parse(getSettingRaw(EIGENE) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } }
+// Ladung unterwegs anlegen oder ändern. Wirft bei unbrauchbaren Angaben.
 export function speichereLadung(x: any): LadungUnterwegs {
   const kwh = Number(x?.kwh), ohne = x?.kosten == null || x.kosten === "", kosten = ohne ? null : Number(x.kosten), datum = String(x?.datum ?? "");
   if (!TAG.test(datum) || Number.isNaN(Date.parse(`${datum}T12:00:00Z`)) || new Date(`${datum}T12:00:00Z`).toISOString().slice(0, 10) !== datum) throw new Error("Das Datum ist ungültig.");
@@ -152,4 +156,5 @@ export function speichereLadung(x: any): LadungUnterwegs {
   const neu: LadungUnterwegs = { id: alt?.id ?? randomUUID(), datum, anbieter: String(x?.anbieter ?? "").trim().slice(0, 80) || "Unterwegs", kwh, kosten };
   setSettingRaw(EIGENE, JSON.stringify([...liste.filter((l) => l !== alt), neu])); return neu;
 }
+// Ladung unterwegs löschen.
 export function loescheLadung(id: string): void { setSettingRaw(EIGENE, JSON.stringify(eigeneLadungen().filter((l) => l.id !== id))); }

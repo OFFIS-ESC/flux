@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Standort des Hauses, wählbar per Karte oder Adresssuche
+// (OpenStreetMap). Grundlage der Ertragsprognose und Ersatz für die Wetterquelle.
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -9,8 +12,6 @@ import { osmKarte, osmSuche } from "./osm";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
-// Standort des Hauses, wählbar per Karte oder Adresssuche
-// (OpenStreetMap). Grundlage der Ertragsprognose und Ersatz für die Wetterquelle.
 interface Standort { lat: number; lon: number; label?: string }
 const NADEL = L.divIcon({ className: "pv-nadel", iconSize: [30, 40], iconAnchor: [15, 39], html: '<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 39C9 28 2 23 2 14a13 13 0 0 1 26 0c0 9-7 14-13 25z" fill="#2f6b00" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>' });
 

@@ -16,6 +16,7 @@ const NACHBARN = 4;                // so viele Viertelstunden darf eine Lücke z
 const verlustW = (liter: number, mittelC: number) => 0.1 * Math.sqrt(liter) * Math.max(0, mittelC - 20); // 300 l bei 65 °C: rund 1,9 kWh am Tag
 
 const cache = new Map<string, number>(), staende = new Map<string, number>();
+// Lässt sich die Solarwärme aus der Speichertemperatur schätzen? Nur ohne eigenen Wärmezähler.
 export const kannSchaetzen = (g: WwGeraet, s = speicherVon(g.id)): boolean => g.art === "solar" && !g.mitWaerme && !!s.formel;
 
 // Geschätzte Wärme eines Tages in kWh. `null`: Die Pumpe lief, aber es gibt keine brauchbaren Temperaturen.

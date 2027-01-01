@@ -20,6 +20,7 @@ import { db } from "./verbindung.js";
 // jedem Start erneut läuft.
 export interface OldDbImportResult { imported: boolean; tables: Array<{ table: string; rows: number }>; error?: string }
 let oldDbImportResult: OldDbImportResult = { imported: false, tables: [] };
+// Ergebnis der einmaligen Übernahme aus einer älteren Datenbank.
 export function getOldDbImportResult(): OldDbImportResult { return oldDbImportResult; }
 
 function migrateFromOldDb() {

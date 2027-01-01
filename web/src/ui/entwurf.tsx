@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { useEffect } from "react";
-
 // Einstellungsseiten arbeiten mit einem Entwurf: Änderungen gelten erst nach
 // „Speichern". Solange einer offen ist, fragt FLUX vor dem Verlassen nach.
+
+import { useEffect } from "react";
+
 let offen = 0;
+// Bei offenen Änderungen nachfragen. false heißt: auf der Seite bleiben.
 export const darfVerlassen = () => offen === 0 || window.confirm("Es gibt nicht gespeicherte Änderungen. Seite trotzdem verlassen?");
+// Leiste mit „Speichern“ und „Verwerfen“, solange ein Entwurf offen ist.
 export function SpeicherLeiste({ offen: zeigen, busy, onSpeichern, onVerwerfen }: { offen: boolean; busy: boolean; onSpeichern: () => void; onVerwerfen: () => void }) {
   useEffect(() => {
     if (!zeigen) return;

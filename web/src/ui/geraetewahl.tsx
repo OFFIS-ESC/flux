@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Auswahl von Wärmepumpe oder Speicher. Sie erscheint nur, wenn es mehr als ein Gerät gibt. Die Wahl gilt auf allen Seiten,
+// bis FLUX neu geladen wird.
+
 import { useEffect, useState, type ReactNode } from "react";
 import { Umschalter } from "./Bausteine";
 
-// Auswahl von Wärmepumpe oder Speicher. Sie erscheint nur, wenn es mehr als ein Gerät gibt. Die Wahl gilt auf allen Seiten,
-// bis FLUX neu geladen wird.
 interface Geraet { id: string; label: string; haupt: boolean; heishamon?: boolean; bild?: boolean; steuerbar?: boolean; warmwasser?: boolean }
 const gemerkt: Record<string, string> = {}, listen: Record<string, Geraet[]> = {};
 const ART = { waermepumpe: { pfad: "api/waermepumpe/geraete", feld: "geraete", label: "Wärmepumpe" }, speicher: { pfad: "api/warmwasser/speicher", feld: "speicher", label: "Speicher" } };
 
+// Gerät für alle Seiten auswählen.
 export const merkeGeraet = (art: keyof typeof ART, id: string): void => { gemerkt[art] = id; };
 
 // `alle`: Zusammen auswerten ist möglich und die Vorgabe. `frage` ist der fertige Teil der Adresse, leer ohne Auswahl.

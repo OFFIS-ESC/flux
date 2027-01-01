@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Diagnose-Log des Balancers: zeichnet ab Knopfdruck jeden Regelzyklus je
+// AC-Speicher auf. Der CSV-Export dient der Analyse des Regelverhaltens.
+
 import { useEffect, useState } from "react";
 
 interface LogInfo { ok: boolean; aktiv?: boolean; start?: number; zeilen?: number; error?: string }
 
-// Diagnose-Log des Balancers: zeichnet ab Knopfdruck jeden Regelzyklus je
-// AC-Speicher auf. Der CSV-Export dient der Analyse des Regelverhaltens.
 export function BalancerLog() {
   const [info, setInfo] = useState<LogInfo | null>(null);
   const [busy, setBusy] = useState(false);

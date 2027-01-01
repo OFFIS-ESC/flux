@@ -69,6 +69,7 @@ function tasmotaPower(channel: number): string {
   return channel > 0 ? `Power${channel + 1}` : "Power";
 }
 
+// Gerät ein- oder ausschalten. `channel` zählt ab 0.
 export async function switchSource(src: SourceConfig, channel: number, on: boolean): Promise<boolean> {
   if (src.haSchalter || src.connection === "homeassistant") {
     const r = src.haSchalter ? await schalteHa(src.haSchalter, on) : { ok: false, error: "kein Schalter ausgewählt" };

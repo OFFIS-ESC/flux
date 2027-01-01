@@ -10,10 +10,13 @@
 import type { SourceConfig, SourceField, Zweck } from "./sources.js";
 
 export interface Anzeige { label: string; value: number | boolean | string; unit: string; zweck?: Zweck; soc?: true } // soc: dieser Wert ist der Ladestand eines Speichers
+// Messwert mit dieser Bedeutung. Der einzige Weg, einen Wert zu finden, der Name zählt nie.
 export const mitZweck = (l: Anzeige[] | undefined, z: Zweck): Anzeige | undefined => l?.find((x) => x.zweck === z);
+// Wie mitZweck, aber nur als Zahl. Zustände und Leeres ergeben null.
 export const zahlMit = (l: Anzeige[] | undefined, z: Zweck): number | null => { const v = mitZweck(l, z)?.value; return v == null || v === "" || typeof v === "boolean" || !Number.isFinite(Number(v)) ? null : Number(v); };
 // Alle Felder einer Quelle, auch die einzeln aus Home Assistant ergänzten. Ergänztes geht vor.
 export const alleFelder = (s: Pick<SourceConfig, "fields" | "haZusatz" | "connection">): SourceField[] => [...(s.connection === "homeassistant" ? [] : s.haZusatz ?? []), ...(s.fields ?? [])];
+// Feld einer Quelle mit dieser Bedeutung.
 export const feldMit = (s: Pick<SourceConfig, "fields" | "haZusatz" | "connection">, z: Zweck): SourceField | undefined => alleFelder(s).find((f) => f.zweck === z);
 
 // Zeitreihen der Wärmepumpe liegen in der Datenbank unter diesen festen Namen, gleich wie das Feld heißt.
@@ -35,6 +38,7 @@ const WP_ALT: Array<[Zweck, RegExp]> = [["heizleistung", /^(Heizleistung \(therm
 const HA_ALT: Record<string, Zweck> = { Status: "status", "Aktuelle Ladung": "sitzung", Ladestand: "ladestand", Reichweite: "reichweite", Kilometerstand: "kilometerstand", "Lädt": "laedt", Angesteckt: "angesteckt", Ladeziel: "ladeziel", Standort: "standort" };
 const WW = /warmwasser|dhw/i, SOLAR = /solar.?thermie/i;
 type Alt = SourceConfig & { bsWwFeld?: string; haThermostate?: string[] };
+// Alte Quellen einmalig mit ausdrücklichen Zuordnungen versehen. `geaendert`: betroffene Quellen.
 export function uebernimmAlt(alle: SourceConfig[]): { quellen: SourceConfig[]; geaendert: string[] } {
   const kessel = new Set(alle.filter((s) => s.role === "brennstoff" && s.bsErzeuger).map((s) => s.bsErzeuger!)), geaendert: string[] = [];
   const quellen = alle.map((roh) => {

@@ -42,6 +42,7 @@ export interface ExtraLive { an: boolean | null; w?: number; messung?: string; /
 const istExtra = (t: Teil) => t.status === "betrieb" && !!EXTRA_ART[t.art] && !(t.art === "ofen" && t.werte.wasser === true);
 // Steht diese Verbindung als einzelnes Gerät im Haus, etwa ein Pelletofen ohne Wassertasche?
 export const alsExtra = (a: Anlage | null, quelle: string): boolean => { const t = a ? teilZu(a, quelle) : undefined; return !!t && istExtra(t); };
+// Geräte neben der Zentralheizung (Ofen, Direktheizung, Durchlauferhitzer, Klima) für die Liveansicht, je Art zusammengefasst.
 export function extras(a: Anlage | null, live: (t: Teil) => ExtraLive | undefined): Extra[] {
   const m = new Map<ExtraArt, Array<{ t: Teil; l: ExtraLive }>>(); for (const t of a?.teile ?? []) if (istExtra(t)) { const art = EXTRA_ART[t.art]!; m.set(art, [...(m.get(art) ?? []), { t, l: live(t) ?? { an: null } }]); }
   return [...m].map(([art, l]) => {
@@ -90,6 +91,7 @@ export function kesselBau(a: Anlage | null, id: string, g: { art: string; brennw
   const t = a ? teilZu(a, id) : undefined, kombi = t?.art === "kessel" && t.werte.kombi === true, b = wpBau(a, id, kombi ? { ...k, tank: false } : k);
   return { ...b, kessel: { art: (t?.art === "bhkw" ? "bhkw" : g.art) as KesselArt, brennwert: typeof t?.werte.brennwert === "boolean" ? t.werte.brennwert : g.brennwert, kombi, direkt: t?.art === "fernwaerme" && t.werte.anschluss === "direkt" } };
 }
+// Was zeichnet die Liveansicht um die Wärmepumpe herum? Aus dem Modell, sonst aus dem, was die Quellen verraten.
 export function wpBau(a: Anlage | null, wpId: string, k: Bekannt): WpBau {
   const t = a ? teilZu(a, wpId) : undefined;
   // Ohne Angabe: der Speicher hat für jeden Erzeuger einen Wärmetauscher, einer allein nimmt die ganze Höhe ein.

@@ -22,11 +22,13 @@ export const STEUER_DEFAULT: SteuerParams = {
   regA: -0.6407, regB: 9.8657, wwOffsetKwh: 0.8, leistungKw: 1.0, ueberlappMin: 5,
 };
 
+// Einstellungen der Empfehlung für die Wärmepumpe, ergänzt um Vorgaben.
 export function getSteuerParams(): SteuerParams {
   const raw = db.getSettingRaw("steuerParams");
   if (!raw) return { ...STEUER_DEFAULT };
   try { return { ...STEUER_DEFAULT, ...JSON.parse(raw) }; } catch { return { ...STEUER_DEFAULT }; }
 }
+// Einzelne Einstellungen ändern und speichern.
 export function setSteuerParams(p: Partial<SteuerParams>): SteuerParams {
   const neu = { ...getSteuerParams(), ...p };
   db.setSettingRaw("steuerParams", JSON.stringify(neu));

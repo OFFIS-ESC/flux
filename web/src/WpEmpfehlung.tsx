@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Empfehlung, wann die Wärmepumpe laufen sollte, mit Prognosen, Gewichtung und der
+// automatischen Übernahme in den Fahrplan.
+
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";

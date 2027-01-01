@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import type { CSSProperties } from "react";
-
 // Exakte Overlay-Positionen aus dem ESP32-CSS (Container = 800px breit).
 // top/right in px, relativ zum .container.
+
+import type { CSSProperties } from "react";
+
 export const POS: Record<string, CSSProperties> = {
   batterySoC: { top: 428, right: 54 },
   batteryOnOff: { top: 333, right: 81 },

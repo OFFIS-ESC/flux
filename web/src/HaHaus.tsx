@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Licht, Rollläden, Kontakte und Raumklima aus Home Assistant auswählen. Daraus wird eine einzige Quelle.
+
 import { useCallback, useEffect, useState } from "react";
 import { Hinweisbox, Karte, type Rueckmeldung } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
-// Licht, Rollläden, Kontakte und Raumklima aus Home Assistant auswählen. Daraus wird eine einzige Quelle.
 type Ort = "innen" | "aussen";
 interface Geraet { id: string; name: string; geraet: string | null; raum: string | null; art: string; wert: string; gewaehlt: boolean; ort?: Ort | null; ortVorschlag?: Ort }
 interface Stand { verbunden: boolean; eingerichtet: boolean; geraete: Geraet[] }

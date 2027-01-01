@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Auswertung des Energy Sharings: geteilte Mengen und Erlöse je Tag.
+
 import { useEffect, useMemo, useState } from "react";
 import { ChartDownloadButton } from "./ChartDownloadButton";
 import { MonthNav, monatText } from "./MonthNav";

@@ -15,6 +15,7 @@ async function ladePdf(f: File) {
   const [pdf, arbeiter] = await Promise.all([import("pdfjs-dist/legacy/build/pdf.mjs"), import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url")]); pdf.GlobalWorkerOptions.workerSrc = arbeiter.default;
   return pdf.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
 }
+// Ist die gewählte Datei ein PDF?
 export const istPdf = (f: File): boolean => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
 // Bei mehreren Seiten entscheidet der Nutzer über `frage`, welche es ist.
 export async function liesBauplan(f: File, frage: (seiten: number) => number | null): Promise<GelesenerPlan | null> {
@@ -26,5 +27,7 @@ export async function liesBauplan(f: File, frage: (seiten: number) => number | n
   }
   const url = URL.createObjectURL(f); try { const i = new Image(); i.src = url; await i.decode(); return alsBild(i, i.naturalWidth, i.naturalHeight); } finally { URL.revokeObjectURL(url); }
 }
+// Hintergrundbild eines Geschosses speichern.
 export const speichereBauplan = (geschoss: string, daten: string): Promise<{ ok: boolean; error?: string }> => sende(`api/anlage/bauplan/${geschoss}`, { daten });
+// Hintergrundbild eines Geschosses löschen.
 export const entferneBauplan = (geschoss: string): Promise<{ ok: boolean; error?: string }> => sende(`api/anlage/bauplan/${geschoss}/entfernen`, {});

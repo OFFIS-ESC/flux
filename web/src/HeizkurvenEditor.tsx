@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Heizkurve der Wärmepumpe ansehen und durch Ziehen der beiden Punkte ändern.
+
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Karte, Zahlwahl } from "./ui/Bausteine";
 import { useMasse } from "./ui/Diagramm";

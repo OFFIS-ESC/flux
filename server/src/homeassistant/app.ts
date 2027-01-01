@@ -17,6 +17,7 @@ import { ALS_APP } from "../config.js";
 import * as db from "../db.js";
 
 const SUPERVISOR = "http://supervisor", SUPERVISOR_IP = "172.30.32.2";
+// Zugang zum Supervisor, leer außerhalb der Home-Assistant-App.
 export const appToken = () => (ALS_APP ? process.env.SUPERVISOR_TOKEN ?? "" : "");
 export const APP_WS = "ws://supervisor/core/websocket";
 
@@ -27,11 +28,15 @@ async function frage(pfad: string): Promise<any> {
 
 // ---- Seitenleiste --------------------------------------------------------------
 const ueberHa = new WeakSet<object>();
+// Kam die Anfrage über die Seitenleiste? Dort hat Home Assistant die Anmeldung schon geprüft.
 export const ausSeitenleiste = (req: IncomingMessage): boolean => ueberHa.has(req);
+// Stammt die Adresse vom Supervisor von Home Assistant?
 export const vomSupervisor = (ip: string | undefined): boolean => !!ip && ip.replace(/^::ffff:/, "") === SUPERVISOR_IP;
+// Eigener Server für die Seitenleiste. Er nimmt nur Anfragen vom Supervisor an.
 export function seitenleiste(app: RequestListener, erlaubt = vomSupervisor): http.Server {
   return http.createServer((req, res) => { if (!erlaubt(req.socket.remoteAddress)) { res.writeHead(403).end(); return; } ueberHa.add(req); app(req, res); });
 }
+// Server für die Seitenleiste starten, nur als Home-Assistant-App.
 export async function starteSeitenleiste(app: RequestListener): Promise<void> {
   if (!ALS_APP) return;
   try {
@@ -44,6 +49,7 @@ const scheitert = (e: any) => { const m = `Die Seitenleiste von Home Assistant i
 
 // ---- MQTT-Broker von Home Assistant ----------------------------------------------
 export interface Dienst { adresse: string; benutzer: string; passwort: string }
+// Zugang zum MQTT-Broker von Home Assistant erfragen. null, wenn es keinen gibt.
 export async function mqttDienst(): Promise<Dienst | null> {
   if (!ALS_APP) return null;
   let d: any; try { d = await frage("/services/mqtt"); } catch { return null; } // keine Mosquitto-App installiert
@@ -56,7 +62,9 @@ export async function mqttDienst(): Promise<Dienst | null> {
 // Quellen mit dieser Broker-Adresse verwenden die Mosquitto-App. Den Zugang holt FLUX selbst und immer frisch.
 export const HA_BROKER = "ha-mosquitto";
 let bekannt: Dienst | null = null;
+// Zuletzt erfragter Zugang zum MQTT-Broker.
 export const haDienst = (): Dienst | null => bekannt;
+// Zugang zum MQTT-Broker regelmäßig erneuern und Änderungen melden.
 export async function beobachteDienst(neu: () => void): Promise<void> {
   if (!ALS_APP) return;
   // Fehlt die Antwort, bleibt der letzte Zugang stehen, etwa während Mosquitto neu startet.

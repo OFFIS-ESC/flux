@@ -124,6 +124,7 @@ export function hatWetterQuelle(): boolean {
 }
 // Der Wetterdienst liefert Zeiten in UTC, gespeichert wird die Ortszeit.
 const lokaleStunde = (ts: unknown) => { const d = new Date(String(ts)), p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:00`; };
+// Wetter am Standort des Hauses abrufen. Ohne Wetterquelle gilt der Standort der PV-Anlagen.
 export async function holeWetterKonfiguriert(tage = 7, persistieren = true, rueckblickTage = 1): Promise<any> {
   const wq = getSources().find((s) => s.role === "weather" && s.enabled !== false);
   let lat: number | undefined, lon: number | undefined, stationId: string | undefined, label: string | undefined;

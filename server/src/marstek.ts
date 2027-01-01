@@ -256,6 +256,7 @@ function toKwh(v: number | null): number | null {
   return v > 100000 ? v / 1000 : v;
 }
 
+// Antworten eines Speichers in eine feste Form für die Oberfläche bringen.
 export function marstekStructured(r: MarstekReading): MarstekStructured {
   const es = r.es ?? {};
   const bat = r.bat ?? {};

@@ -26,19 +26,25 @@ export const BRENNSTOFFE: Record<BrennstoffArt, { label: string; einheit: string
   hackschnitzel: { label: "Hackschnitzel", einheit: "kg", kwhJe: 3.4, co2: 27, grad: 80, vertrag: false },
 };
 const zwei = (n: number) => String(n).padStart(2, "0");
+// Datum in Ortszeit als JJJJ-MM-TT.
 export const tagIso = (d: Date) => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`;
+// Tage zu einem Datum addieren, auch negative.
 export const plusTage = (tag: string, n: number) => { const [j, m, t] = tag.split("-").map(Number); return tagIso(new Date(j, m - 1, t + n)); };
+// Tage von a bis b, unabhängig von der Zeitumstellung.
 export const tageZwischen = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400_000);
+// Alle Tage von bis, beide eingeschlossen.
 export const alleTage = (von: string, bis: string) => Array.from({ length: Math.max(0, tageZwischen(von, bis) + 1) }, (_, i) => plusTage(von, i));
 const slotEnde = (ms: number) => { const d = new Date(Math.floor(ms / 900_000) * 900_000 + 900_000); return `${tagIso(d)}T${zwei(d.getHours())}:${zwei(d.getMinutes())}`; };
 
 export interface Zaehler { id: string; label: string; art: BrennstoffArt; einheit: string; messung: "zaehler" | "fuellstand" | "hand" | "laufzeit" | "leistung"; geschaetzt: boolean; src: SourceConfig }
+// Eingeschaltete Brennstoffquellen mit Art, Einheit und Messweise.
 export function brennstoffZaehler(quellen: SourceConfig[] = db.loadSources()): Zaehler[] {
   return quellen.filter((s) => s.role === "brennstoff" && s.enabled !== false).map((src) => {
     const art = src.bsArt && BRENNSTOFFE[src.bsArt] ? src.bsArt : "gas", messung = src.bsMessung ?? "zaehler";
     return { id: src.id, label: src.label, art, einheit: art === "gas" && (src.bsEinheit === "kwh" || messung === "leistung") ? "kWh" : BRENNSTOFFE[art].einheit, messung, geschaetzt: ["hand", "laufzeit", "leistung"].includes(messung), src };
   });
 }
+// Vertrag an einem Tag. null bei Brennstoffen, die geliefert werden.
 export const vertragAm = (art: BrennstoffArt, tag: string): BrennstoffWerte | null => (BRENNSTOFFE[art].vertrag ? pickPeriode(db.loadBrennstoffPerioden(art as "gas" | "fernwaerme"), tag)?.werte ?? null : null);
 const positiv = (v: unknown): number | null => (Number(v) > 0 ? Number(v) : null);
 // Verträge je Tag nachzuschlagen heißt sonst, für jeden Tag die Einstellungen zu lesen.
@@ -46,6 +52,7 @@ export function vertraege(art: BrennstoffArt): (tag: string) => BrennstoffWerte 
   if (!BRENNSTOFFE[art].vertrag) return () => null;
   const l = db.loadBrennstoffPerioden(art as "gas" | "fernwaerme"); return (tag) => pickPeriode(l, tag)?.werte ?? null;
 }
+// Kilowattstunden je Einheit des Zählers. Bei Gas Brennwert mal Zustandszahl aus dem Vertrag, 0 ohne diese Angaben.
 export function kwhJe(z: Zaehler, v: BrennstoffWerte | null): number {
   if (z.art === "gas" && z.einheit === "kWh") return 1;
   if (z.art === "gas") return positiv(z.src.bsKwhJe) ?? (v?.brennwert ?? 0) * (v?.zustandszahl ?? 0);
@@ -56,7 +63,9 @@ export function bonusJeTag(art: BrennstoffArt): (tag: string) => number {
   if (!BRENNSTOFFE[art].vertrag) return () => 0;
   const l = db.loadBrennstoffPerioden(art as "gas" | "fernwaerme"); return (tag) => { const p = pickPeriode(l, tag), n = p ? tageZwischen(p.gueltigAb, tag) : -1; return p && n >= 0 && n < 365 ? ((Number(p.werte.sofortbonus) || 0) + (Number(p.werte.neukundenbonus) || 0)) / 365 : 0; };
 }
+// Anteil des Brennstoffs, der als Wärme ankommt, 0 bis 1,1 (Brennwertnutzung bezogen auf den Heizwert).
 export const nutzungsgrad = (z: Zaehler) => Math.min(1.1, (positiv(z.src.bsNutzungsgrad) ?? BRENNSTOFFE[z.art].grad) / 100);
+// CO₂ in Gramm je Kilowattstunde Brennstoff.
 export const co2JeKwh = (z: Zaehler) => (z.src.bsCo2 != null && Number(z.src.bsCo2) >= 0 ? Number(z.src.bsCo2) : BRENNSTOFFE[z.art].co2);
 
 // ---- Messen ---------------------------------------------------------------------
@@ -69,6 +78,7 @@ function buche(id: string, menge: number, von: number, bis: number, ww: boolean 
   const teile: string[] = []; for (let t = Math.floor(Math.min(von, bis - 1) / 900_000) * 900_000; t < bis; t += 900_000) teile.push(slotEnde(t));
   const je = menge / teile.length; for (const ts of teile) db.addBrennstoff(ts, id, je, ww == null || teile.length > 2 ? null : ww ? je : 0);
 }
+// Neuen Zähler- oder Füllstand buchen. `warmwasser`: null heißt, der Zweck ist unbekannt.
 export function verarbeiteBrennstoff(z: Zaehler, stand: number, warmwasser: boolean | null = null, jetzt = Date.now()): void {
   if (!Number.isFinite(stand) || stand < 0 || (z.messung !== "zaehler" && z.messung !== "fuellstand") || (z.messung === "zaehler" && stand === 0)) return;
   const vor = gelesen(z.id), merke = (s: number, dauerhaft: boolean) => { letzter.set(z.id, { stand: s, ts: jetzt }); if (dauerhaft) db.setBrennstoffStand(z.id, s, jetzt); };
@@ -100,10 +110,12 @@ export function brennerKw(z: Zaehler, wert: number | boolean, einheit: string, b
   const min = Math.min(nenn, positiv(z.src.bsMinKw) ?? 0), teil = Math.min(100, n) / 100; if (!(n > 0) && !brennt) return 0;
   return z.src.bsNullIstMin ? min + (nenn - min) * teil : Math.max(min, nenn * teil);
 }
+// Läuft der Brenner? null, wenn kein eigener Zustand zugeordnet ist.
 export const brennerZustand = (display: Anzeige[]): boolean | null => { const v = mitZweck(display, "brenner")?.value; return typeof v === "boolean" ? v : null; };
 // Nur der Brenner ist bekannt: Leistung in W oder kW, Modulation in % oder an und aus. FLUX rechnet daraus den Verbrauch.
 // Nach einer Lücke zählen höchstens fünf Minuten, sonst liefe ein Kessel während eines Ausfalls weiter.
 const zuletztBrenner = new Map<string, number>();
+// Verbrauch aus der Brennerleistung seit dem letzten Aufruf buchen.
 export function verarbeiteBrenner(z: Zaehler, wert: number | boolean, einheit: string, warmwasser: boolean | null = null, jetzt = Date.now(), brennt: boolean | null = null): void {
   const n = Number(wert); if (!Number.isFinite(n) || n < 0) return;
   const kw = brennerKw(z, wert, einheit, brennt); if (kw > MAX_KW) return;
@@ -117,6 +129,7 @@ export function hauptwert(src: SourceConfig, display: Anzeige[]): { label: strin
   const d = mitZweck(display, "haupt"); if (!d) return null;
   const v = typeof d.value === "string" ? (d.value.trim() === "" ? NaN : Number(d.value)) : d.value; return typeof v === "boolean" ? (src.bsMessung === "leistung" ? { ...d, value: v } : null) : Number.isFinite(v) ? { ...d, value: v } : null;
 }
+// Merkstand einer Quelle verwerfen, etwa nach dem Löschen.
 export function vergiss(id: string): void { zuletztBrenner.delete(id); letzter.delete(id); leistung.delete(id); spruenge.delete(id); hoeher.delete(id); }
 
 // ---- Verbrauch je Tag -----------------------------------------------------------
@@ -141,6 +154,7 @@ function ausAblesungen(z: Zaehler, von: string, bis: string): Map<string, number
   }
   return out;
 }
+// Menge je Tag in der Einheit des Zählers, gleich wie gemessen wird. ww ist der Anteil für Warmwasser.
 export function verbrauchJeTag(z: Zaehler, von: string, bis: string): Map<string, TagVerbrauch> {
   const out = new Map<string, TagVerbrauch>(), a = db.dayBounds(von).von, b = db.dayBounds(bis).bis;
   if (z.messung === "hand") for (const [t, menge] of ausAblesungen(z, von, bis)) out.set(t, { menge, ww: null });
@@ -154,9 +168,11 @@ export function verbrauchJeTag(z: Zaehler, von: string, bis: string): Map<string
 // ---- Heizung oder Warmwasser? ----------------------------------------------------
 // Meldet die Quelle oder ihr Kessel, dass gerade Warmwasser bereitet wird? `null`: nicht zugeordnet.
 export function machtWarmwasser(eigene: Anzeige[], kessel: Anzeige[] = []): boolean | null { const v = (mitZweck(eigene, "wwBetrieb") ?? mitZweck(kessel, "wwBetrieb"))?.value; return typeof v === "boolean" ? v : null; }
+// Das Feld, in dem die Quelle Warmwasserbetrieb meldet.
 export const wwFeld = (s: SourceConfig) => feldMit(s, "wwBetrieb");
 // Ein Brennstoffzähler, der Warmwasserbetrieb kennt, ist selbst ein Erzeuger. Hängt an ihm ein Kessel als eigenes Gerät, zählt der.
 const WW_ARTEN: Record<BrennstoffArt, WwArt> = { gas: "gas", fluessiggas: "gas", oel: "oel", pellets: "sonstig", scheitholz: "sonstig", hackschnitzel: "sonstig", fernwaerme: "fernwaerme" };
+// Brennstoffzähler, die als Erzeuger von Warmwasser zählen.
 export function wwZaehler(quellen: SourceConfig[] = db.loadSources()): Array<Zaehler & { wwArt: WwArt }> {
   const geraete = new Set(erzeuger(quellen).map((e) => e.id));
   return brennstoffZaehler(quellen).filter((z) => ["zaehler", "fuellstand", "leistung"].includes(z.messung) && !geraete.has(z.src.bsErzeuger ?? "") && wwFeld(z.src)).map((z) => ({ ...z, wwArt: WW_ARTEN[z.art] }));
@@ -193,6 +209,7 @@ function ausSpeicher(z: Zaehler, von: string, bis: string): Map<string, number> 
 // ---- Lieferungen und Vorrat --------------------------------------------------------
 // Im Tank mischt sich alte und neue Ware. Verbraucht wird deshalb zum gleitenden Durchschnittspreis des Inhalts.
 export interface Abschnitt { ab: string; euroJe: number; bestand: number }
+// Durchschnittspreis des Lagerinhalts nach jeder Lieferung, in Euro je Einheit.
 export function preisVerlauf(art: BrennstoffArt, zaehler = brennstoffZaehler()): Abschnitt[] {
   const l = db.getLieferungen(art), z = zaehler.filter((x) => x.art === art), out: Abschnitt[] = [];
   for (const d of l) {
@@ -207,6 +224,7 @@ const summeMenge = (z: Zaehler, von: string, bis: string) => [...verbrauchJeTag(
 export const preisAmTag = (l: Abschnitt[], tag: string): number | null => (l.length ? (l.filter((x) => x.ab <= tag).pop() ?? l[0]).euroJe : null);
 
 export interface Vorrat { art: BrennstoffArt; label: string; einheit: string; menge: number; geschaetzt: boolean; jeTag: number | null; reichweiteTage: number | null; euroJe: number | null }
+// Was noch im Lager ist und wie lange es reicht, je Brennstoff.
 export function vorraete(zaehler = brennstoffZaehler()): Vorrat[] {
   const heute = heuteTag(); return [...new Set(zaehler.filter((z) => !BRENNSTOFFE[z.art].vertrag).map((z) => z.art))].flatMap((art): Vorrat[] => {
     const z = zaehler.filter((x) => x.art === art), pegel = z.filter((x) => x.messung === "fuellstand").map((x) => gelesen(x.id)?.stand).filter((x): x is number => x != null), p = preisVerlauf(art, zaehler), l = p[p.length - 1];
@@ -245,6 +263,7 @@ export function waermepreisCt(z: Zaehler, zaehler = brennstoffZaehler()): number
 // ---- Gerade jetzt ---------------------------------------------------------------------
 export interface BrennstoffLive { id: string; label: string; art: BrennstoffArt; einheit: string; kw: number | null; heuteMenge: number | null; heuteKwh: number | null; heuteKosten: number | null; vorrat: number | null; reichweiteTage: number | null }
 let liveCache: { ts: number; w: BrennstoffLive[] } | null = null;
+// Aktuelle Leistung und heutige Werte aller Brennstoffzähler. Gilt zehn Sekunden.
 export function brennstoffLive(leistungW: (id: string) => number = () => 0, jetzt = Date.now()): BrennstoffLive[] {
   if (liveCache && jetzt - liveCache.ts < 10_000 && jetzt >= liveCache.ts) return liveCache.w;
   const alle = brennstoffZaehler(); if (!alle.length) { liveCache = { ts: jetzt, w: [] }; return []; }
@@ -256,4 +275,5 @@ export function brennstoffLive(leistungW: (id: string) => number = () => 0, jetz
   });
   liveCache = { ts: jetzt, w }; return w;
 }
+// Zwischenstand verwerfen, damit geänderte Einstellungen sofort zu sehen sind.
 export const neuRechnen = () => { liveCache = null; };

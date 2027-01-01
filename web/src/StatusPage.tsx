@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Status“: Dienste, Quellen ohne Werte, Senken und MQTT-Topics.
+
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { effectiveIcon } from "./iconDefaults";

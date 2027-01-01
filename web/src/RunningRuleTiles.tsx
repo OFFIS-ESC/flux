@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Generisches Kachel-System der Übersicht. Eine Kachel hat einen Typ und ein Ziel.
+// Der Typ (rule, shelly, hue, klima, wp, scene, link, …) bestimmt Aussehen und Bedienung,
+// das Ziel nennt die Regel, Quelle oder Seite.
+
 import { befehl } from "./wpSteuerung";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { SortableGrid, type SortableItem } from "./SortableGrid";
@@ -14,9 +18,6 @@ import type { BrennstoffLive } from "./types";
 import { darf } from "./rechte";
 import { darfUrlaub, UrlaubDialog, urlaubText, type Urlaub } from "./UrlaubPage";
 
-// Generisches Kachel-System der Übersicht. Eine Kachel hat einen Typ und ein Ziel.
-// Typen: "rule" (Automatisierungsregel), "shelly" (schaltbare Quelle). Weitere
-// folgen (hue, homematic, alarm, szene, info).
 export interface OverviewTile {
   id: string;
   typ: "rule" | "shelly" | "hue" | "hmGroup" | "alarm" | "scene" | "klima" | "vallox" | "prusa" | "airSensor" | "link" | "evcc" | "fuel" | "wp" | "urlaub" | "brennstoff";

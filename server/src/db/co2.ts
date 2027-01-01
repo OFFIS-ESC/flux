@@ -9,6 +9,7 @@ import { db } from "./verbindung.js";
 const upsertCo2Stmt = db.prepare(
   "INSERT INTO co2_log (ts, intensitaet, netzbezugKwh, emissionenG, eingespeistKwh, vermiedenEinspeisungG, eigenverbrauchKwh, vermiedenEigenG) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(ts) DO UPDATE SET intensitaet=excluded.intensitaet, netzbezugKwh=excluded.netzbezugKwh, emissionenG=excluded.emissionenG, eingespeistKwh=excluded.eingespeistKwh, vermiedenEinspeisungG=excluded.vermiedenEinspeisungG, eigenverbrauchKwh=excluded.eigenverbrauchKwh, vermiedenEigenG=excluded.vermiedenEigenG"
 );
+// CO₂ einer Viertelstunde buchen. Intensität in g/kWh, gespeichert werden Gramm.
 export function saveCo2(ts: string, intensitaet: number, netzbezugKwh: number, eingespeistKwh = 0, eigenverbrauchKwh = 0): void {
   // Verursacht durch Netzbezug + vermieden durch Einspeisung UND durch Eigenverbrauch
   // (beides ersetzt Netzstrom gleicher Intensität zum selben Zeitpunkt), alles
@@ -25,6 +26,7 @@ export function getCo2Uebersicht(): { von: string | null; bis: string | null; pu
 export function getCo2Tag(tag: string): Array<{ ts: string; emissionenG: number; intensitaet: number }> {
   return db.prepare("SELECT ts, emissionenG, intensitaet FROM co2_log WHERE ts >= ? AND ts < ? || '~' ORDER BY ts ASC").all(tag, tag) as any;
 }
+// CO₂-Summen eines Zeitraums. `prefix` ist der Anfang des Datums, etwa "2026" oder "2026-09".
 export function getCo2Summe(prefix: string): { emissionenG: number; netzbezugKwh: number; schnittIntensitaet: number; punkte: number; eingespeistKwh: number; vermiedenEinspeisungG: number; eigenverbrauchKwh: number; vermiedenEigenG: number } {
   const r = db.prepare(
     "SELECT COALESCE(SUM(emissionenG),0) e, COALESCE(SUM(netzbezugKwh),0) n, COUNT(*) c, COALESCE(SUM(eingespeistKwh),0) ein, COALESCE(SUM(vermiedenEinspeisungG),0) vein, COALESCE(SUM(eigenverbrauchKwh),0) eig, COALESCE(SUM(vermiedenEigenG),0) veig FROM co2_log WHERE ts >= ? AND ts < ? || '~'"

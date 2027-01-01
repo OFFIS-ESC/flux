@@ -141,6 +141,7 @@ export async function schalteHueLicht(host: string, appKey: string, serviceId: s
     return { ok: false, error: e?.message ?? "Schaltfehler" };
   }
 }
+// Leuchten und Sensoren einer Hue Bridge lesen.
 export async function pollHueBridge(host: string, appKey: string): Promise<HueBridgeSnapshot> {
   if (!host || !appKey) return { ok: false, error: "Host oder App-Key fehlt", geraeteAnzahl: 0, subDevices: [] };
   let data: any;
@@ -239,13 +240,16 @@ export async function pollHueBridge(host: string, appKey: string): Promise<HueBr
 
 // Leuchten kommen von der Hue Bridge oder aus Home Assistant.
 export const hatLeuchten = (s: SourceConfig): boolean => s.role === "hueBridge" || (s.role === "ccuHub" && s.hubTyp === "homeassistant");
+// Leuchte schalten, je nach Quelle an der Hue Bridge oder in Home Assistant.
 export const schalteLeuchte = (s: SourceConfig, id: string, on: boolean, hell?: number, x?: number, y?: number) => (s.role === "hueBridge" ? schalteHueLicht(s.hueBridgeHost ?? "", s.hueAppKey ?? "", id, on, hell, x, y) : schalteLicht(s.haGeraete ?? [], id, on, hell, x, y));
 
 // --- Snapshot-Speicher je Bridge-Quelle (für Statusseite, Detektoren, Regeln) ---
 const snapshots = new Map<string, HueBridgeSnapshot>();
+// Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
 export function setHueSnapshot(sourceId: string, snap: HueBridgeSnapshot): void {
   snapshots.set(sourceId, snap);
 }
+// Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
 export function getHueSnapshot(sourceId: string): HueBridgeSnapshot | undefined {
   return snapshots.get(sourceId);
 }

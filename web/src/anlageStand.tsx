@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Anlagenmodell laden und jede Änderung sofort speichern.
+
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { leereAnlage, type Anlage, type Strang, type Vorschlag } from "./anlage/modell";
 import { pruefe } from "./anlage/modell";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
-// Anlagenmodell laden und jede Änderung sofort speichern.
 export interface PvOhne { id: string; name: string; kwp: number; quellen: string[]; straenge: Strang[] }
 export interface AnlageStand { pvOhne: PvOhne[]; a: Anlage | null; gespeichert: boolean; neu: Vorschlag[]; quellen: Array<{ id: string; label: string }>; fehler: boolean; status: "" | "speichert" | "gespeichert" | "fehler"; setze: (f: (a: Anlage) => Anlage) => void; bestaetige: () => Promise<{ ok: boolean; error?: string }>; lade: () => void }
+// Modell laden, ändern und speichern. Jede Änderung wird sofort geschickt.
 export function useAnlage(): AnlageStand {
   const [a, setA] = useState<Anlage | null>(null), [rest, setRest] = useState<{ gespeichert: boolean; neu: Vorschlag[]; quellen: Array<{ id: string; label: string }>; pvOhne: PvOhne[] }>({ gespeichert: false, neu: [], quellen: [], pvOhne: [] }), [fehler, setFehler] = useState(false), [status, setStatus] = useState<AnlageStand["status"]>("");
   const jetzt = useRef<Anlage | null>(null), uhr = useRef<ReturnType<typeof setTimeout>>(undefined), kette = useRef<Promise<unknown>>(Promise.resolve());

@@ -245,10 +245,12 @@ async function pollSource(id: string): Promise<void> {
 // --- SSE ---
 type Listener = (state: FullState) => void;
 const listeners = new Set<Listener>();
+// Bei jeder Änderung den ganzen Zustand bekommen. Liefert die Funktion zum Abmelden.
 export function subscribe(fn: Listener): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
+// Aktuellen Zustand an alle offenen Oberflächen senden.
 export function broadcast(): void {
   const state = getState();
   for (const fn of listeners) fn(state);
@@ -260,6 +262,7 @@ function clearTimers(): void {
   for (const t of timers.values()) clearInterval(t);
   timers.clear();
 }
+// Abfrage aller Quellen neu aufsetzen, etwa nach geänderten Einstellungen.
 export function startTimers(): void {
   clearTimers();
   // MQTT-Verbindungen für alle aktiven MQTT-Quellen herstellen/aufräumen.
@@ -277,6 +280,7 @@ export function startTimers(): void {
     timers.set(src.id, setInterval(() => pollSource(src.id), sec * 1000));
   }
 }
+// Beim Start einmal aufrufen: Tageswerte laden, Regeln verbinden, Abfrage beginnen.
 export function startPoller(): void {
   setCustomProfiles(db.loadCustomProfiles());
   // Regel-Engine: automatisch abgelaufene Regeln zurückschreiben.

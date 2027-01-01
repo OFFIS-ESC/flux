@@ -43,12 +43,14 @@ export interface RaumFlaeche { id: string; name: string; watt: number; vorlauf: 
 export interface Punkt { aussen: number; berechnet: number | null; haus: number | null; gemessen: number | null; kurve: number | null; heizung: number | null }
 export interface Flaechen { raeume: RaumFlaeche[]; vorlauf: number | null; bestimmt: string | null; punkte: Punkt[]; literH: number; ohne: string[]; spreizung: number; spreizungGemessen: boolean; geliefert: number | null }
 export interface Kurve { kalt: [number, number]; warm: [number, number]; versatz: number } // je [außen, Vorlauf]
+// Vorlauf laut Heizkurve (°C) bei einer Außentemperatur. Außerhalb der beiden Punkte bleibt er gleich.
 export function kurvenwert(k: Kurve, aussen: number): number { const [[x0, y0], [x1, y1]] = [k.kalt, k.warm]; return k.versatz + (aussen <= x0 || x1 <= x0 ? y0 : aussen >= x1 ? y1 : y0 + ((aussen - x0) / (x1 - x0)) * (y1 - y0)); }
 
 export interface Messung { spreizung: number; abweichung: number | null; punkte: Array<{ aussen: number; vorlauf: number }> }
 // Was die Heizung bei dieser Außentemperatur liefert: Heizkurve plus gemessene Abweichung, sonst der Mittelwert ähnlich kalter Tage.
 export function gelieferterVorlauf(m: Messung, kurve: Kurve | null, aussen: number): number | null { if (kurve) return kurvenwert(kurve, aussen) + (m.abweichung ?? 0); const l = m.punkte.filter((p) => Math.abs(p.aussen - aussen) <= 3); return l.length ? l.reduce((n, p) => n + p.vorlauf, 0) / l.length : null; }
 
+// Nötiger Vorlauf und Wassermenge je Raum bei der Außentemperatur `aussen`, verglichen mit dem, was die Heizung liefert.
 export function heizflaechen(a: Anlage, h: Heizlast, aussen: number, gemessen: { wk: number; grenze: number } | null, kurve: Kurve | null, messung: Messung | null = null): Flaechen {
   // Mit der gemessenen Spreizung gerechnet, sind alle Vorlauftemperaturen direkt mit der Anzeige der Heizung vergleichbar.
   const S = messung ? Math.min(MAX_SPREIZUNG, Math.max(1, Math.round(messung.spreizung * 10) / 10)) : SPREIZUNG;

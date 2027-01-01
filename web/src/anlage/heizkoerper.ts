@@ -19,6 +19,7 @@ function jeMeter(l: Array<[number, number]>, h: number): number {
 const jeGlied = (h: number, t: number): number => 115 * (h / 100) ** 0.89 * (t / 16) ** 0.8;
 const BAD = 0.087; // W je cm² Ansichtsfläche, Badheizkörper aus Rohren
 
+// Normleistung (W) eines Heizkörpers aus Bauart und Maßen. `fehlt` sagt, welche Angabe noch gebraucht wird.
 export function normLeistung(w: Record<string, unknown>): { watt: number; fehlt?: undefined } | { watt?: undefined; fehlt: string } | null {
   const h = zahl(w.hoehe), b = zahl(w.breite), t = zahl(w.tiefe), g = zahl(w.glieder), rund = (x: number) => ({ watt: Math.round(x / 10) * 10 }), fehlt = (l: Array<[unknown, string]>) => { const o = l.filter(([v]) => !v).map(([, n]) => n); return o.length ? { fehlt: o.join(" und ") } : null; };
   if (w.bauart === "platten") { const l = JE_METER[String(w.typ)], f = fehlt([[l, "Typ"], [h, "Höhe"], [b, "Länge"]]); return f ?? (h! < 15 || h! > 120 ? null : rund((jeMeter(l, h!) * b!) / 100)); }

@@ -444,6 +444,7 @@ export interface TagBezugVergleich {
   dynM3: number;  // € dynamischer Tarif MIT Modul 3 (zeitvariables Netzentgelt)
 }
 
+// Netzbezug eines Tages zu den Preisen der verschiedenen Tarifarten.
 export function computeTagBezugVergleich(date: string, base: Settings, evccIds: string[] = []): TagBezugVergleich {
   const eff = db.effectiveSettings(date);
   const s = { ...base, ...eff };

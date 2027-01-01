@@ -95,6 +95,7 @@ export function warmwasserAktivitaet(vonTs: string, bisTs: string, speicherId?: 
   const wps = da.filter((g) => g.ueberModus); if (wps.length) out.wp = [...(out.wp ?? []), ...wps.flatMap((g) => wpAktivitaet(vonTs, bisTs, g.id))].sort((a, b) => a.von.localeCompare(b.von));
   return out;
 }
+// Zeiten, in denen die Wärmepumpe Warmwasser gemacht hat.
 export function wpAktivitaet(vonTs: string, bisTs: string, id: string): AktivIntervall[] {
   // Wärmepumpe (Warmwasserbetrieb): Modus aus wp_data, Leistung aus der
   // separaten Reihe wp_power. Für jeden Leistungspunkt wird der zuletzt bekannte
@@ -142,6 +143,7 @@ export function wpAktivitaet(vonTs: string, bisTs: string, id: string): AktivInt
   return zuIntervallen(wpPunkte, 6 * 60 * 1000, 0); // feine Messung, kleine Lücken erlaubt
 }
 
+// Kennzahlen zum Warmwasser in einem Zeitraum: Laufzeiten, Energie und Temperaturen je Erzeuger.
 export function computeWwKpi(vonTag: string, bisTag: string): WwKpi {
   const von = `${vonTag}T00:15`, ende = new Date(`${bisTag}T00:00:00`); ende.setDate(ende.getDate() + 1);
   const p = (n: number) => String(n).padStart(2, "0"), tagVon = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, bis = `${tagVon(ende)}T00:00`;

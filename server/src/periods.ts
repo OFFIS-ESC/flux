@@ -60,9 +60,11 @@ export function stromtarifFromSettings(s: Settings): StromtarifWerte {
     kwkgUmlage: s.kwkgUmlage, umsatzsteuer: s.umsatzsteuer,
   };
 }
+// Angaben zu Modul 1 aus den Einstellungen herauslösen.
 export function modul1FromSettings(s: Settings): Modul1Werte {
   return { paragraf14aModul1Aktiv: s.paragraf14aModul1Aktiv, modul1PauschaleNetto: s.modul1PauschaleNetto };
 }
+// Angaben zu Modul 3 aus den Einstellungen herauslösen.
 export function modul3FromSettings(s: Settings): Modul3Werte {
   return {
     paragraf14aAktiv: s.paragraf14aAktiv, netzentgeltStandard: s.netzentgeltStandard,
@@ -70,6 +72,7 @@ export function modul3FromSettings(s: Settings): Modul3Werte {
     lastWindows: s.lastWindows,
   };
 }
+// Wasserpreise aus den Einstellungen herauslösen.
 export function wasserFromSettings(s: Settings): WasserWerte {
   return {
     wasserFrischEuroM3: s.wasserFrischEuroM3, wasserAbwasserEuroM3: s.wasserAbwasserEuroM3,

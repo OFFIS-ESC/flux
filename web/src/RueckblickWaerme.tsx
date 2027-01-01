@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Rückblick mit Brennstoffen: Woher kam die Wärme, und was hat Energie insgesamt gekostet? Die Herkunft der
+// Wärme erscheint bei mehreren Erzeugern, die Gesamtkosten nur mit Brennstoffzähler. Sonst stünden dort die Stromkosten.
+
 import { useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { Karte, Werteliste } from "./ui/Bausteine";
 import { eur, farbe, useBilanz } from "./WaermebilanzPage";
 import { dfarbe } from "./ui/design";
 
-// Rückblick mit Brennstoffen: Woher kam die Wärme, und was hat Energie insgesamt gekostet? Die Herkunft der
-// Wärme erscheint bei mehreren Erzeugern, die Gesamtkosten nur mit Brennstoffzähler. Sonst stünden dort die Stromkosten.
 const kwh = (v: number) => (v >= 10000 ? `${nf(v / 1000, 1)} MWh` : `${nf(v, 0)} kWh`), kg = (v: number) => (v >= 1000 ? `${nf(v / 1000, 1)} t` : `${nf(v, 0)} kg`);
 interface Kosten { strom: number; verguetung: number; brennstoff: number; grund: number; bonus: number; wartung: number; co2BrennstoffKg: number; co2StromKg: number; preisFehlt: boolean }
 export function RueckblickWaerme({ von, bis }: { von: string; bis: string }) {

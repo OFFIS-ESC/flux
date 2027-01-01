@@ -8,12 +8,15 @@ import * as db from "../db.js";
 import { RAEUME, aktiv, lesAnlage, teil, type Anlage, type Teil } from "./modell.js";
 
 let cache: { roh: string; a: Anlage | null } | null = null;
+// Gespeichertes Modell, auch ein unfertiges. null, wenn noch keins angelegt ist.
 export function ladeAnlage(): Anlage | null {
   const r = db.getSettingRaw("anlage"); if (!r) return null;
   if (cache?.roh !== r) { let a: Anlage | null = null; try { a = lesAnlage(JSON.parse(r)); } catch { /* unlesbar wie nicht vorhanden */ } cache = { roh: r, a }; }
   return cache.a;
 }
+// Modell nur, wenn der Nutzer es bestätigt hat. Alles, was rechnet oder regelt, nimmt dieses.
 export const bestaetigt = (): Anlage | null => { const a = ladeAnlage(); return a?.bestaetigt ? a : null; };
+// Baustein zu einer Quelle. Maßgeblich ist die Zuordnung im Modell, nie der Name.
 export const teilZu = (a: Anlage, quelle: string): Teil | undefined => aktiv(a).find((t) => t.quellen?.includes(quelle));
 
 // Was erreicht die Wärme eines Geräts, auch über Speicher und Frischwasserstation hinweg?

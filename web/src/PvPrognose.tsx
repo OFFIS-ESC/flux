@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Ertragsprognose: Werte für heute und morgen, Verlauf über zwei Tage und die
+// Einstellungen zum Abruf.
+
 import { pvFarben } from "./ui/pvFarben";
 import { useCallback, useEffect, useState } from "react";
 import { ChartDownloadButton } from "./ChartDownloadButton";
@@ -13,8 +16,6 @@ import { isoLokal, kurz, plusTage } from "./ui/zeitraum";
 import { Nur } from "./rechte";
 import { sende } from "./wpSteuerung";
 
-// Ertragsprognose: Werte für heute und morgen, Verlauf über zwei Tage und die
-// Einstellungen zum Abruf.
 interface Tag { vorhanden: boolean; updatedAt: string | null; kwhTotal: number; remainingKwh: number; anlagen: Array<{ anlageId: string; anlageName: string; slots: number[]; kwhTotal: number }> }
 const hole = async (d: string, stand?: string): Promise<Tag | null> => { try { const j = await (await fetch(stand ? `api/pvanlagen/prognose/verlauf?date=${d}&stand=${encodeURIComponent(stand)}` : `api/pvanlagen/prognose?date=${d}`)).json(); return j.ok && (stand || j.vorhanden) ? j : null; } catch { return null; } };
 const uhr = (s: string) => new Date(s).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });

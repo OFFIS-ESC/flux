@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
-
-import { HEISHA_ZWECK } from "./zuordnung.js";
-
 // Katalog der HeishaMon-Datenpunkte (Panasonic Aquarea, H/J/K/L/M-Serie).
 // Namen, Einheiten und Beschreibungen nach der offiziellen MQTT-Topics.md des
 // HeishaMon-Projekts. Das /json-Format liefert die Werte im Array "heatpump" als
 // Objekte {Topic, Name, Value}; der Zugriff erfolgt über den Name (= Topic ohne
 // "main/"-Präfix). So muss der Nutzer keine JSON-Pfade mehr selbst recherchieren.
+
+import { HEISHA_ZWECK } from "./zuordnung.js";
 
 export interface HeishaPoint {
   name: string;       // HeishaMon-Name (= jsonPath-Selektor heatpump[Name=...].Value)

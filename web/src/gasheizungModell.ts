@@ -19,6 +19,7 @@ export const LEER: KesselWerte = { vorlauf: null, vorlaufSoll: null, ruecklauf: 
 // Welcher Wert was ist, steht als „Bedeutung“ an der Quelle. Die Bezeichnung spielt keine Rolle. Werte ohne
 // Bedeutung bleiben in der Liste „Werte des Geräts“ sichtbar.
 const PLATZ: Partial<Record<Zweck, keyof KesselWerte>> = { vorlauf: "vorlauf", vorlaufSoll: "vorlaufSoll", ruecklauf: "ruecklauf", modulation: "modulation", pumpe: "pumpe", aussen: "aussen", wwTemperatur: "warmwasser", wwSoll: "warmwasserSoll", abgas: "abgas", druck: "druck", brenner: "brenner", wwBetrieb: "machtWw" };
+// Messwerte eines Kessels nach ihrer Bedeutung ordnen.
 export function kesselWerte(werte: Messwert[]): KesselWerte {
   const w: Record<string, number | boolean | null> = { ...LEER };
   for (const { zweck, value } of werte) { const k = zweck && PLATZ[zweck]; if (!k || w[k] != null) continue; if (k === "brenner" || k === "machtWw" ? typeof value === "boolean" : typeof value === "number" && Number.isFinite(value)) w[k] = value as number | boolean; }
@@ -29,17 +30,21 @@ export function kesselWerte(werte: Messwert[]): KesselWerte {
 // ohne Kondensation, bezogen auf den Heizwert. Ab `VOLL` °C Rücklauf gilt die Kondensation als vollständig.
 export const GASE = { gas: { hsHi: 1.108, taupunkt: 55 }, fluessiggas: { hsHi: 1.086, taupunkt: 51 } } as const;
 export type Gas = keyof typeof GASE;
+// Ist es Erdgas oder Flüssiggas? Nur dafür wird der Brennwert gerechnet.
 export const istGas = (art: string): art is Gas => art === "gas" || art === "fluessiggas";
 // Der erste Kessel oder Fernwärmeanschluss, der mehr als nur seinen Verbrauch meldet. Für ihn gibt es das ausführliche Schema. Schätzt FLUX den
 // Verbrauch aus dem Brenner, steht dessen Messwert nicht bei den übrigen.
 interface Meldung { art: string; brennerwert?: Messwert | null; werte?: Messwert[] }
 // „Leistung des Brenners“ hat der Nutzer bei der Quelle gewählt. Ob das ein Zustand oder ein Anteil ist, sagt der Wert selbst.
 export const alleWerte = (k: Meldung): Messwert[] => { const b = k.brennerwert, z: Zweck | undefined = !b ? undefined : typeof b.value === "boolean" ? "brenner" : b.unit === "%" ? "modulation" : undefined; return [...(b ? [{ ...b, zweck: z }] : []), ...(k.werte ?? [])]; };
+// Erster Kessel mit genug Werten für das Bild von innen.
 export const bildKessel = <T extends Meldung>(l: T[]): T | undefined => l.find((k) => { const w = kesselWerte(alleWerte(k)); return (w.vorlauf != null || w.ruecklauf != null || w.modulation != null); });
 const TROCKEN = 0.97, VOLL = 30, L_JE_KWH = 0.16; // höchstens 0,16 l Kondensat je kWh Heizwert
 const klemm = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
+// Anteil des Wasserdampfs, der bei diesem Rücklauf (°C) kondensiert, 0 bis 1.
 export const kondensation = (ruecklauf: number, gas: Gas = "gas") => klemm((GASE[gas].taupunkt - ruecklauf) / (GASE[gas].taupunkt - VOLL), 0, 1);
+// Wirkungsgrad bezogen auf den Heizwert. Werte über 1 kommen von der Kondensation.
 export const wirkungsgradHi = (ruecklauf: number, gas: Gas = "gas") => TROCKEN + kondensation(ruecklauf, gas) * (GASE[gas].hsHi - 1);
 
 export type Betrieb = "heizen" | "warmwasser" | "pumpe" | "aus" | "unbekannt";

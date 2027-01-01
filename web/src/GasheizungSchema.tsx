@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+// Gas- und Ölkessel von innen: Brennstoff und Luft brennen nach unten, das Heizwasser fließt dem Abgas entgegen nach oben.
+// Je kälter der Rücklauf, desto mehr Wasserdampf kondensiert unten im Wärmetauscher. Hier stehen der Kern des Kessels,
+// die Bewegung und die Fassung fürs Handy. Auf breiten Anzeigen sitzt der Kern im Haus (KesselBild.tsx, WpSchema.tsx).
 
 import { RaumKacheln } from "./RaumKacheln";
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { grad, kurz, nf } from "./chartUtils";
 import { type Betrieb, type KesselWerte, type Raum, type Rechnung } from "./gasheizungModell";
 import { ROHR_FARBEN } from "./ui/farben";
-
-// Gas- und Ölkessel von innen: Brennstoff und Luft brennen nach unten, das Heizwasser fließt dem Abgas entgegen nach oben.
-// Je kälter der Rücklauf, desto mehr Wasserdampf kondensiert unten im Wärmetauscher. Hier stehen der Kern des Kessels,
-// die Bewegung und die Fassung fürs Handy. Auf breiten Anzeigen sitzt der Kern im Haus (KesselBild.tsx, WpSchema.tsx).
 
 export interface SchemaDaten { label: string; kw: number | null; heuteKosten: number | null; w: KesselWerte; r: Rechnung; raeume: Raum[]; raum: number | null; mitWw: boolean; mitHeizung: boolean; brennwert: boolean; oel?: boolean }
 
@@ -19,6 +18,7 @@ export const BETRIEB: Record<Betrieb, string> = { heizen: "heizt", warmwasser: "
 
 // Wasser bekommt seine Farbe von der Temperatur, von blau bei 20 bis rot bei 65 °C.
 const STUFEN: Array<[number, number[]]> = [[20, [47, 115, 192]], [30, [78, 118, 194]], [37, [142, 108, 172]], [43, [206, 104, 112]], [50, [232, 112, 46]], [66, [206, 46, 30]]];
+// Farbe für Heizwasser dieser Temperatur (°C), von blau bis rot.
 export function wasserFarbe(t: number | null, sonst = AUS): string {
   if (t == null) return sonst; const i = STUFEN.findIndex(([g]) => t <= g); if (i === 0) return `rgb(${STUFEN[0][1]})`; if (i < 0) return `rgb(${STUFEN[STUFEN.length - 1][1]})`;
   const [a, x] = STUFEN[i - 1], [b, y] = STUFEN[i], f = (t - a) / (b - a); return `rgb(${x.map((v, k) => Math.round(v + (y[k] - v) * f))})`;
@@ -31,6 +31,7 @@ interface Ziel { last: number; kond: number }
 const rausch = (t: number, i: number) => 0.5 + 0.22 * Math.sin(t * 9.1 + i * 2.4) + 0.17 * Math.sin(t * 15.7 + i * 4.1) + 0.11 * Math.sin(t * 23.3 + i * 1.3);
 const zunge = (x: number, b: number, h: number, s: number) => { const z = (n: number) => n.toFixed(1); return `M${z(x - b / 2)},0C${z(x - b / 2)},${z(h * 0.5)} ${z(x - b * 0.22 + s * 0.4)},${z(h * 0.72)} ${z(x + s)},${z(h)}C${z(x + b * 0.22 + s * 0.4)},${z(h * 0.72)} ${z(x + b / 2)},${z(h * 0.5)} ${z(x + b / 2)},0Z`; };
 interface Teile { v: Array<[SVGElement, number]>; dreh: Array<[SVGElement, number]>; flammen: Array<[SVGElement, number[]]>; tropfen: Array<[SVGElement, number[]]>; wolken: Array<[SVGElement, number[]]>; glut: SVGElement[] }
+// Bewegt Flammen, Wasser und Wolken im Takt der Anzeige. Ruht, wenn der Nutzer weniger Bewegung wünscht.
 export function useBewegung<E extends SVGElement = SVGSVGElement>(ziel: Ziel) {
   const ref = useRef<E>(null), z = useRef(ziel); z.current = ziel;
   const ruhig = useRef(window.matchMedia("(prefers-reduced-motion: reduce)")), bild = useRef<((t: number, dt: number) => void) | null>(null), teile = useRef<Teile | null>(null);
@@ -76,6 +77,7 @@ const Pumpe = ({ x, y, an, v, r = 14 }: { x: number; y: number; an: boolean; v: 
 
 // Kessel innen, 240 breit. Anschlüsse rechts bei x = 212: Vorlauf y = 196, Rücklauf y = 306.
 const ZUEGE = [306, 284, 262, 240, 218, 196], SCHLANGE = `M212,306 H75 a11,11 0 0 1 0,-22 H189 a11,11 0 0 0 0,-22 H75 a11,11 0 0 1 0,-22 H189 a11,11 0 0 0 0,-22 H75 a11,11 0 0 1 0,-22 H212`;
+// Brenner, Wärmetauscher und Siphon.
 export function Kern({ x, y, id, r, w, brennwert, v, siphon = 40, gelb = false }: { x: number; y: number; id: string; r: Rechnung; w: KesselWerte; brennwert: boolean; v: number; siphon?: number; gelb?: boolean }) {
   const k = brennwert ? r.kond ?? 0 : 0, vl = wasserFarbe(w.vorlauf, WARM), rl = wasserFarbe(w.ruecklauf, KALT), gasV = r.an ? 30 + 80 * r.last : 0;
   return <g transform={`translate(${x},${y})`}>
@@ -107,6 +109,7 @@ export function Kern({ x, y, id, r, w, brennwert, v, siphon = 40, gelb = false }
     <g transform="translate(132,26)"><g data-dreh={r.an ? 260 + 900 * r.last : 0}>{[0, 72, 144, 216, 288].map((a) => <ellipse key={a} cx={0} cy={-10} rx={4.6} ry={9} transform={`rotate(${a}) skewX(-14)`} fill={r.an ? LUFT : "var(--c-ruhe)"} opacity={0.85} />)}</g><circle r={4} fill="var(--c-neben)" /></g>
   </g>;
 }
+// Abgaswolken über dem Schornstein.
 export const Wolken = ({ x, y }: { x: number; y: number }) => <>{[0, 1, 2, 3, 4].map((i) => <circle key={i} data-wolke={`${i} ${x} ${y}`} r={9} fill="var(--c-ruhe2)" opacity={0} />)}</>;
 
 // ---- Zusammensetzen ------------------------------------------------------------------
@@ -118,6 +121,7 @@ function lage(d: SchemaDaten): Lage {
 const beschreibung = (d: SchemaDaten) => `${d.label}: ${BETRIEB[d.r.betrieb]}${d.kw != null ? `, ${nf(d.kw, 1)} Kilowatt` : ""}, Vorlauf ${grad(d.w.vorlauf)}, Rücklauf ${grad(d.w.ruecklauf)}`;
 const SCHRIFT = "'Inter Variable', Helvetica, Arial, sans-serif";
 
+// Ganzes Bild in der Fassung fürs Handy.
 export function Schmal({ d }: { d: SchemaDaten }) {
   const id = useId().replace(/:/g, ""), ref = useBewegung({ last: d.r.last, kond: d.brennwert ? d.r.kond ?? 0 : 0 }), { w, r } = d, L = lage(d), ww = r.betrieb === "warmwasser", grauV = "M352,508 H130 V530", grauR = "M60,530 V492 H300";
   const kasten = (x: number, b: number, an: boolean, titel: string, wert: string, neben: string) => <><rect x={x} y={530} width={b} height={84} rx={12} fill="var(--c-karte)" stroke={an ? WARM : "var(--c-bedienrand)"} strokeWidth={2} /><T x={x + 14} y={553} neben>{titel}</T><T x={x + 14} y={579} g={20} fett>{wert}</T><T x={x + 14} y={601} neben>{neben}</T></>;

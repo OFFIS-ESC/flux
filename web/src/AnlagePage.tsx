@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Wie ist das Haus gebaut, was steht darin, und wie ist es verbunden? Alles, was fest ist: Gebäude, Räume, Technik.
+// Erst Haus und Räume, dann Geräte ankreuzen, dann Schritt für Schritt verbinden, am Ende bestätigen.
+// Das Schema daneben wächst mit. Jede Änderung ist sofort gespeichert, abbrechen geht jederzeit.
+
 import { useCallback, useEffect, useState } from "react";
 import { Ankreuzen, Marke, TeilFormular } from "./AnlageTeile";
 import { fehltIm } from "./anlage/schrittstand";
@@ -16,9 +20,6 @@ import { belegung } from "./anlage/messstellen";
 import { ARTEN, ERZEUGER, KACHELN, VERB, aktiv, konkurrenz, nimmAuf, offen, neuesTeil, plus, pruefe, setzeRang, zielName, type Anlage, type Art, type Bereich, type Teil, type Vorschlag } from "./anlage/modell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 
-// Wie ist das Haus gebaut, was steht darin, und wie ist es verbunden? Alles, was fest ist: Gebäude, Räume, Technik.
-// Erst Haus und Räume, dann Geräte ankreuzen, dann Schritt für Schritt verbinden, am Ende bestätigen.
-// Das Schema daneben wächst mit. Jede Änderung ist sofort gespeichert, abbrechen geht jederzeit.
 type Schritt = "haus" | "raeume" | "grundriss" | "da" | "erzeuger" | "speicher" | "verteilung" | "luft" | "strom" | "wasser" | "pruefen";
 const NAMEN: Record<Schritt, string> = { da: "Geräte", erzeuger: "Erzeuger", speicher: "Speicher", verteilung: "Verteilung", raeume: "Räume", grundriss: "Grundriss", luft: "Lüftung", strom: "Strom", wasser: "Wasser", haus: "Haus", pruefen: "Prüfen" };
 const IN: Partial<Record<Schritt, Art[]>> = { erzeuger: ERZEUGER, luft: ["lueftung"], speicher: ["speicher", "frischwasser"], verteilung: ["heizkreis", "zapfstellen"], strom: ["netz", "zaehler", "smgw", "steuerbox", "pv", "wechselrichter", "batterie", "wind", "wallbox", "fahrzeug"], wasser: ["wasser"] };

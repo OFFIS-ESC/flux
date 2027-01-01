@@ -407,6 +407,7 @@ const frisch = (tag: string, id: string | null): WpKpiTagRow => { const prev = d
 // NUR die beiden Temperatur-Felder, damit andere (ggf. per Rebuild korrigierte) Werte
 // unberührt bleiben.
 let aussenBackfillLief = false;
+// Außentemperatur je Betriebsart bei alten Tagen nachtragen.
 export async function backfillAussenTempModus(): Promise<{ aktualisiert: number }> {
   if (aussenBackfillLief) return { aktualisiert: 0 };
   aussenBackfillLief = true;
@@ -435,6 +436,7 @@ export async function backfillAussenTempModus(): Promise<{ aktualisiert: number 
 // werden auf 0 gesetzt, sodass sie nicht erneut verarbeitet werden.
 // Trägt die Kompressorfrequenz für alte Tage nach, neueste zuerst. Geändert werden nur diese drei Werte.
 let hzLief = false;
+// Kompressorfrequenz bei alten Tagen nachtragen.
 export async function backfillKompressorHz(): Promise<{ aktualisiert: number }> {
   if (hzLief) return { aktualisiert: 0 }; hzLief = true; let aktualisiert = 0;
   try {
@@ -447,6 +449,7 @@ export async function backfillKompressorHz(): Promise<{ aktualisiert: number }> 
   return { aktualisiert };
 }
 let pumpeBackfillLief = false;
+// Energie der Umwälzpumpe bei alten Tagen nachtragen.
 export async function backfillPumpeEnergie(): Promise<{ aktualisiert: number }> {
   if (pumpeBackfillLief) return { aktualisiert: 0 };
   pumpeBackfillLief = true;
@@ -472,6 +475,7 @@ export async function backfillPumpeEnergie(): Promise<{ aktualisiert: number }> 
 // heutige Tag wird ausgelassen (noch offen). Läuft gestaffelt, um den Start nicht zu
 // blockieren.
 let backfillLaeuft = false;
+// Kennzahlen für Tage berechnen, zu denen noch keine gespeichert sind.
 export async function backfillWpKpi(): Promise<{ berechnet: number }> {
   if (backfillLaeuft) return { berechnet: 0 };
   backfillLaeuft = true;
@@ -494,6 +498,7 @@ export async function backfillWpKpi(): Promise<{ berechnet: number }> {
 // jedem Seitenaufruf neu gerechnet wird.
 const heuteCache = new Map<string, { tag: string; stand: number; kpi: WpKpiTagRow }>();
 const HEUTE_CACHE_MS = 2 * 60 * 1000; // 2 Minuten
+// Kennzahlen des laufenden Tages, mit kurzem Zwischenspeicher.
 export function computeHeuteKpiCached(tag: string, id: string | null = db.wpSourceId()): WpKpiTagRow {
   const now = Date.now(), c = heuteCache.get(id ?? "");
   if (c && c.tag === tag && now - c.stand < HEUTE_CACHE_MS) return c.kpi;
@@ -513,6 +518,7 @@ function vortag(tag: string): string {
 const SUMMEN = ["kompressorH", "heizH", "wwH", "energieKwh", "energieStandbyKwh", "energieHeizKwh", "energieWwKwh", "energieKuehlKwh", "waermeKwh", "waermeHeizKwh", "waermeWwKwh", "kaelteKwh", "energiePumpeKwh", "takte", "abtauungen", "pvKwh", "pvSpeicherKwh"] as const;
 const hatDaten = (k: WpKpi) => k.kompressorH > 0 || k.energieKwh > 0 || k.waermeKwh > 0;
 export const wpAuswahl = (id?: string | null): Array<string | null> => { const alle = db.wpIds(), h = db.wpSourceId(); return id && alle.includes(id) ? [id] : alle.includes(h!) ? alle : [h, ...alle]; }; // auch was ein entferntes Hauptgerät aufgezeichnet hat
+// Kennzahlen eines Zeitraums aus den Tageswerten, auch über mehrere Wärmepumpen.
 export function aggregateWpKpi(vonTag: string, bisTag: string, ids: Array<string | null> = wpAuswahl()): WpKpi & { tage: number } {
   const rows = ids.flatMap((id) => aggregateWpKpiRaw(vonTag, bisTag, id)), acc = { aussenTempTag: null, aussenTempBetrieb: null, aussenTempHeiz: null, aussenTempWw: null } as unknown as WpKpi;
   for (const k of SUMMEN) acc[k] = rows.reduce((n, r) => n + (r[k] ?? 0), 0);

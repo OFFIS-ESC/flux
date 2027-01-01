@@ -1,6 +1,6 @@
 {
   "name": "flux-server",
-  "version": "817.0.0",
+  "version": "818.0.0",
   "type": "module",
   "scripts": {
     "dev": "tsx watch --disable-warning=ExperimentalWarning --max-old-space-size=2048 src/index.ts",
@@ -8,6 +8,7 @@
     "start": "node --disable-warning=ExperimentalWarning --max-old-space-size=2048 dist/index.js",
     "test": "tsx --test test/*.test.ts",
     "test:abdeckung": "tsx --test --experimental-test-coverage --test-coverage-include=src/**/*.ts test/*.test.ts",
+    "doku": "tsx doku/erzeuge.ts",
     "passwort-zuruecksetzen": "node --disable-warning=ExperimentalWarning dist/passwortReset.js"
   },
   "dependencies": {

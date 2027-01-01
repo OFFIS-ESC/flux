@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+// Liveansicht der Wärmepumpe. Das Bild steht in WpSchema.tsx und richtet sich nach der Anlage, hier stehen Abruf,
+// Kurzfassung fürs Handy und die Listen darunter. Werte: /api/waermepumpe/flow.
 
 import type { Raum } from "./gasheizungModell";
 import { useGeraetewahl } from "./ui/geraetewahl";
@@ -14,11 +16,9 @@ import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Seite, Umschalter, Weblinks, W
 import { bereinigt, betrieb, f, wt, type Werte, type WwAnlage } from "./WpSchema";
 import { ERKLAERUNG, QUELLE, VOLL, variante, type WpBau } from "./wpBau";
 
-// Liveansicht der Wärmepumpe. Das Bild steht in WpSchema.tsx und richtet sich nach der Anlage, hier stehen Abruf,
-// Kurzfassung fürs Handy und die Listen darunter. Werte: /api/waermepumpe/flow.
-
 interface FlowResp { ok: boolean; hatQuelle: boolean; erreichbar?: boolean; serie?: string; heishamon?: boolean; bau?: WpBau; werte?: Werte; warmwasser?: WwAnlage; raeume?: Raum[] }
 const MERKER = "fluxHeizungAnsicht";
+// Merken, ob die Liveansicht Wärmepumpe oder Kessel zeigt.
 export const merkeHeizung = (v: "wp" | "gas"): void => { try { localStorage.setItem(MERKER, v); } catch { /* ohne Merker */ } };
 export function WpEnergieflussPage() {
   const [resp, setResp] = useState<FlowResp | null>(null);

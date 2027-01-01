@@ -178,8 +178,11 @@ export async function evccSetPhases(cfg: EvccConfig, phasen: number): Promise<{ 
 
 // Zustände aller evcc-Quellen zwischenspeichern (für die Seite/Kachel).
 const states = new Map<string, EvccState>();
+// Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
 export function setEvccState(sourceId: string, st: EvccState): void { states.set(sourceId, st); }
+// Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
 export function getEvccState(sourceId: string): EvccState | undefined { return states.get(sourceId); }
+// Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllEvccStates(): Array<EvccState & { sourceId: string }> {
   return [...states.entries()].map(([sourceId, st]) => ({ ...st, sourceId }));
 }

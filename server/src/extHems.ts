@@ -216,6 +216,7 @@ const brokerVon = (sink: Sink) => sink.mqttIntern
 
 // Aktuelle Werte einer Senke für die Statusseite.
 const zuletztGesendet = new Map<string, string>();
+// Aktuelle Werte und Verbindung einer Senke, die Daten an ein anderes HEMS sendet.
 export function extHemsStatus(sink: Sink, inp: ExtHemsInputs): SinkDaten {
   const formeln = sink.extHemsFormeln ?? [];
   return {

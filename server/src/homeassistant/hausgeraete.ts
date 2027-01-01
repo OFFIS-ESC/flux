@@ -17,6 +17,7 @@ import { erkenne } from "./geraetearten.js";
 export type HausArt = "licht" | "rollladen" | "schalter" | "kontakt" | "bewegung" | "heizung" | "temperatur" | "feuchte";
 export const HEIKEL = /schloss|\block\b|unlock|t(ü|ue)r.?(ö|oe)ffner|door.?(opener|release|buzzer)|garage|\bgate\b|\btor\b|hoftor|alarm|siren|scharf|\barm(ed)?\b/i;
 const wortlaut = (e: { id: string; name: string }) => `${e.id.replace(/[._]/g, " ")} ${e.name}`;
+// Art des Hausgeräts, oder null, wenn FLUX es nicht anbietet (etwa Schlösser und Alarmanlagen).
 export function hausArt(e: Pick<HaEntitaet, "id" | "name" | "klasse" | "einheit">): HausArt | null {
   const d = e.id.split(".")[0], k = e.klasse ?? "";
   if (d === "light") return "licht";
@@ -70,6 +71,7 @@ const modis = (m: string[]) => m.some((x) => x !== "onoff" && x !== "unknown");
 
 type Antwort = Promise<{ ok: boolean; error?: string }>;
 const nein = (error: string): Antwort => Promise.resolve({ ok: false, error });
+// Ausgewähltes Hausgerät bedienen. `erlaubt` sind die Kennungen, die der Nutzer freigegeben hat.
 export function schalteHaus(erlaubt: string[], id: string, wert: number | boolean | string): Antwort {
   const e = id.split(":")[1] ?? "", z = haZustand(e), a = z?.attributes ?? {}, art = z ? hausArt({ id: e, name: String(a.friendly_name ?? e), klasse: a.device_class ?? null, einheit: "" }) : null;
   if (!erlaubt.includes(e)) return nein("Dieses Gerät ist in FLUX nicht ausgewählt");
@@ -80,6 +82,7 @@ export function schalteHaus(erlaubt: string[], id: string, wert: number | boolea
   if (zu <= 0) return haBefehl(e, "cover", "open_cover"); if (zu >= 100) return haBefehl(e, "cover", "close_cover");
   return a.current_position == null ? nein("Dieser Rollladen kennt keine Zwischenstellung") : haBefehl(e, "cover", "set_cover_position", { position: Math.round(100 - zu) });
 }
+// Ausgewählte Leuchte schalten, dimmen oder färben.
 export function schalteLicht(erlaubt: string[], id: string, on: boolean, hell?: number, x?: number, y?: number): Antwort {
   if (!erlaubt.includes(id) || !id.startsWith("light.")) return nein("Diese Leuchte ist in FLUX nicht ausgewählt");
   const ok = (n?: number): n is number => n != null && Number.isFinite(n);

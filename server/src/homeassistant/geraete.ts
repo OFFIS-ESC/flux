@@ -41,6 +41,7 @@ const zaehler = (id: string, name: string, v: number | null | undefined, merker:
 // dauerhaft falsche Kilowattstunden hinterlassen. Rückgänge und unmögliche Sprünge gelten
 // deshalb erst, wenn sie zehn Minuten anhalten (Gerät getauscht).
 const staende = new Map<string, { v: number; t: number; tag?: string; neu?: { v: number; seit: number } }>();
+// Zählerstand, der nach Home Assistant darf. Bei einem unglaubwürdigen Wert der letzte gute.
 export function pruefeZaehler(id: string, v: number | null | undefined, tag?: string, jetzt = Date.now()): number | null {
   const s = staende.get(id);
   if (v == null || !Number.isFinite(v) || v < 0 || (v === 0 && !tag && !s)) return s && s.tag === tag ? s.v : null;
@@ -51,9 +52,11 @@ export function pruefeZaehler(id: string, v: number | null | undefined, tag?: st
   if (jetzt - n.seit >= 600_000) { staende.set(id, { v, t: jetzt, tag }); return v; }
   s.neu = n; return s.v;
 }
+// Gemerkte Zählerstände verwerfen.
 export const vergissZaehler = () => staende.clear();
 
 const EINHEIT: Record<string, [string, string]> = { "°C": ["°C", "temperature"], W: ["W", "power"], kW: ["kW", "power"], V: ["V", "voltage"], A: ["A", "current"], Hz: ["Hz", "frequency"], "l/min": ["L/min", "volume_flow_rate"], "L/min": ["L/min", "volume_flow_rate"], bar: ["bar", "pressure"], hPa: ["hPa", "pressure"], ppm: ["ppm", "carbon_dioxide"] };
+// Namen in eine Kennung aus kleinen Buchstaben, Ziffern und Unterstrichen wandeln.
 export const kennung = (s: string) => s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "wert";
 const BETRIEBSART = ["Heizen", "Kühlen", "Auto (Heizen)", "Warmwasser", "Heizen + Warmwasser", "Kühlen + Warmwasser", "Auto + Warmwasser", "Auto (Kühlen)", "Auto (Kühlen) + Warmwasser"]; // HeishaMon, Operating_Mode_State
 
@@ -110,6 +113,7 @@ function haus(): Geraet {
 const ROLLEN = new Set(["pv", "acBattery", "dcBattery", "batteryIn", "batteryOut", "consumer", "evcc", "waterTank", "airSensor", "vallox", "mitsubishiAc", "prusa", "helper", "info"]);
 const MODELL: Record<string, string> = { pv: "PV-Anlage", acBattery: "Batteriespeicher", dcBattery: "Batteriespeicher", batteryIn: "Ladegerät", batteryOut: "Batteriespeicher", evcc: "Wallbox", waterTank: "Warmwasserspeicher", airSensor: "Luftsensor", vallox: "Lüftung", mitsubishiAc: "Klimaanlage", prusa: "3D-Drucker", helper: "Sensor", info: "Sensor" };
 
+// Alle Geräte und Werte, die FLUX an Home Assistant meldet.
 export function baueGeraete(): Geraet[] {
   const stumm = new Set(stummeQuellen().map((x) => x.s.id)), verbraucher = new Map<string, ConsumerEntry>(live.consumers.map((c) => [c.id, c]));
   // Messgeräte, die nur einer anderen Quelle zuarbeiten, erscheinen dort.

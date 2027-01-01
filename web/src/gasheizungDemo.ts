@@ -14,6 +14,7 @@ const NACHT = 15.5, MIN_KW = 3, MAX_KW = 20, HS = 1.108, klemm = (x: number, a: 
 const glocke = (h: number, m: number, b: number) => Math.exp(-(((h - m) / b) ** 2));
 
 let tag: DemoStand[] | null = null;
+// Der erfundene Tag, Schritt für Schritt berechnet.
 export function demoTag(): DemoStand[] {
   if (tag) return tag;
   const t = RAEUME.map((r) => r[2] - 1), v = RAEUME.map(() => 20), out: DemoStand[] = []; let vl = 40, rl = 32, speicher = 52, laden = false, brennt = false, kw = 0, pause = 0;

@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { wwArt } from "./quellenModell.js";
-import type { FullState } from "./types.js";
-
 // Was gibt es in diesem Haus? Menü und Seiten zeigen nur, was dazu passt. Es zählen eingeschaltete Quellen und
 // abgeschaltete, deren Gerät laut bestätigter Anlage in Betrieb ist: Ein Speicher, der im Winter ruht, behält seine Seiten.
 // Beim Smart Meter Gateway genügt die Quelle oder der Eintrag in der Anlage.
+
+import { wwArt } from "./quellenModell.js";
+import type { FullState } from "./types.js";
+
 export interface Ausstattung {
   leer: boolean; netz: boolean; pv: boolean; speicher: boolean; verbraucher: boolean; abnehmer: boolean; simuliert: boolean; dynamisch: boolean; senken: boolean;
   wp: boolean; wpWerte: boolean; heishamon: boolean; wpBild: boolean; kesselbild: boolean; ohneZentrale: boolean; brennstoff: boolean; waerme: boolean; warmwasser: boolean; tank: boolean; wasser: boolean;
   wallbox: boolean; fahrzeug: boolean; sprit: boolean; kameras: boolean; zutritt: boolean; smgw: boolean; luft: boolean; steuerbar: boolean; anlage: boolean; raeume: boolean;
 }
+// Was gibt es in diesem Haus? Aus Quellen, Senken und dem bestätigten Modell.
 export function ausstattung(s: Pick<FullState, "sources" | "sinks" | "anlage"> & { anlageArten?: string[] } & { settings?: { tarifMode?: string } }): Ausstattung {
   const l = (s.sources ?? []).filter((q) => q.enabled || q.inAnlage), rolle = (...r: string[]) => l.some((q) => r.includes(q.role)), typ = (t: string) => l.some((q) => q.deviceType === t);
   const arten = l.filter((q) => q.role !== "brennstoff").map((q) => wwArt({ id: q.key, label: q.label, deviceType: q.deviceType, wwArt: q.wwArt })).filter((a) => a !== "nein"), wp = typ("heatpump") || arten.includes("wp"), brennstoff = rolle("brennstoff");

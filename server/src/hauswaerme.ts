@@ -38,6 +38,7 @@ function reihen(von: string, bis: string): { l: Reihe[]; stumm: string[] } {
   }
   return { l, stumm };
 }
+// Heizwärme des ganzen Hauses je Tag, über alle Erzeuger. Tage, an denen ein Erzeuger fehlt, zählen nicht.
 export function rechneHausWaerme(anzahl: number, heute = tagIso(new Date())): HausWaerme {
   const gestern = plusTage(heute, -1), wp = heizwaermeTage(anzahl), wpTage = new Map(wp.map((t) => [t.tag, t])), a = bestaetigt(), name = (id: string) => (a && teilZu(a, id)?.name) || db.loadSources().find((s) => s.id === id)?.label || "Wärmepumpe";
   let von = plusTage(heute, -anzahl), { l, stumm } = reihen(von, gestern); const wpHeizt = wp.some((t) => t.kwh > 0), wpIds = wpAuswahl().map((id) => id ?? db.wpSourceId()).filter((x): x is string => !!x);
@@ -59,12 +60,14 @@ export function rechneHausWaerme(anzahl: number, heute = tagIso(new Date())): Ha
 
 // Die Werte ändern sich nur einmal am Tag, gefragt wird alle paar Sekunden.
 const gemerkt = new Map<number, { ab: number; stand: string; w: HausWaerme }>();
+// Wie rechneHausWaerme, mit Zwischenspeicher.
 export function hausWaerme(anzahl = 120): HausWaerme {
   const stand = `${new Date().toDateString()}|${db.getSettingRaw("anlage")?.length ?? 0}|${db.loadSources().length}`, g = gemerkt.get(anzahl); if (g && g.stand === stand && Date.now() - g.ab < 600_000) return g.w;
   const w = rechneHausWaerme(anzahl); gemerkt.set(anzahl, { ab: Date.now(), stand, w }); return w;
 }
 
 export interface HausVerlust extends Omit<Verlustwert, "grenze"> { grenze: number | null; abgelesen: boolean } // ohne Heizgrenze, solange Warmwasser darin steckt
+// Wärmeverlust des Hauses (W je Kelvin) aus den gemessenen Tagen. null, solange zu wenige kalte Tage vorliegen.
 export function verlustAus(w: Pick<HausWaerme, "tage" | "mitWarmwasser" | "ablesungen">): HausVerlust | null {
   let v: Verlustwert | null;
   if (w.ablesungen) {

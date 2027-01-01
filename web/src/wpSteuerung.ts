@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Gemeinsame Daten und Texte der Wärmepumpen-Steuerung über HeishaMon.
+
 import { useCallback, useEffect, useState } from "react";
 import type { Rueckmeldung } from "./ui/Bausteine";
 
-// Gemeinsame Daten und Texte der Wärmepumpen-Steuerung über HeishaMon.
 export interface HeishaBefehl {
   set: string; label: string; kind: string; min?: number; max?: number; enumValues?: number[];
   beschreibung: string; serie?: string; nurZwei?: boolean; nurVerwalter?: boolean; gruppe: string;
@@ -42,9 +43,12 @@ export const EINHEITEN: Record<string, string> = {
   SetDHWTemp: "°C", SetDHWHeatDelta: "K", SetHeatingOffOutdoorTemp: "°C", SetHeaterOnOutdoorTemp: "°C", SetFloorHeatDelta: "K", SetFloorCoolDelta: "K",
   SetHeaterDelayTime: "min", SetHeaterStartDelta: "K", SetHeaterStopDelta: "K",
 };
+// Verständlicher Name eines Befehls.
 export const name = (c: { set: string; label: string }) => NAMEN[c.set] ?? c.label;
+// Verständlicher Text zu einem Wert, etwa „Heizen“ statt 0.
 export const wertText = (set: string, v: number) => WERTNAMEN[set]?.[v] ?? String(v);
 
+// Anfrage an den Server. Fehler kommen als { ok: false } zurück.
 export const sende = async (pfad: string, body?: unknown, method = "POST"): Promise<any> => {
   try {
     const r = await fetch(pfad, { method, ...(body !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}) });
@@ -54,6 +58,7 @@ export const sende = async (pfad: string, body?: unknown, method = "POST"): Prom
   } catch { return { ok: false, error: "FLUX ist nicht erreichbar" }; }
 };
 
+// Befehle und aktuelle Werte der Wärmepumpe laden.
 export function useSteuerung() {
   const [stand, setStand] = useState<SteuerStand | null>(null);
   const [fehler, setFehler] = useState(false);

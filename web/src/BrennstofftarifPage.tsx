@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Preise für Brennstoffe: Verträge für Gas und Fernwärme, Lieferungen für alles, was im Keller lagert.
+
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { datum, giltAm } from "./KostenZeitraum";
@@ -10,7 +12,6 @@ import { DatumFeld, Formular, TextFeld, ZahlFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
 import { sende } from "./wpSteuerung";
 
-// Preise für Brennstoffe: Verträge für Gas und Fernwärme, Lieferungen für alles, was im Keller lagert.
 export interface BrennstoffStand {
   arten: Record<string, { label: string; einheit: string; vertrag: boolean }>;
   zaehler: Array<{ id: string; label: string; art: string; einheit: string; messung: string; geschaetzt: boolean; stand: { stand: number; ts: number } | null; ablesungen: Array<{ tag: string; stand: number }>; kwhJe: number }>;

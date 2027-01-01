@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Wassertarif“: Preise für Trinkwasser und Abwasser je Zeitraum.
+
 import { nf } from "./chartUtils";
 import { giltAm } from "./KostenZeitraum";
 import { useTarif, type Block } from "./tarifBearbeiten";

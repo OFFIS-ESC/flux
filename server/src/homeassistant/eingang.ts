@@ -18,6 +18,7 @@ import { behoben, erklaere, stoerung } from "../stoerungen.js";
 import { instanz } from "../homeassistant.js";
 
 export interface EinKonfig { an: boolean; adresse: string; token: string }
+// Einstellungen zum Lesen aus Home Assistant. Enthält das Zugriffstoken.
 export const einKonfig = (): EinKonfig => { try { return { an: false, adresse: "", token: "", ...JSON.parse(db.getSettingRaw("haEingang") || "{}") }; } catch { return { an: false, adresse: "", token: "" }; } };
 // In der App genügt es, die Verbindung einzuschalten. Eine eingetragene Adresse hat Vorrang.
 const ziel = (k: EinKonfig): { url: string; token: string } => (ALS_APP && !k.adresse ? { url: APP_WS, token: appToken() } : { url: wsUrl(k.adresse), token: k.token });
@@ -27,6 +28,7 @@ interface Eintrag { entity_id: string; platform: string; unique_id?: string; dev
 const SCHALTBAR = new Set(["switch", "light", "input_boolean", "fan"]);
 const LESBAR = new Set([...SCHALTBAR, "sensor", "binary_sensor", "input_number", "number", "climate", "water_heater", "device_tracker", "cover"]);
 
+// Adresse, wie ein Mensch sie eingibt, in die der Schnittstelle übersetzen. Leer, wenn sie ungültig ist.
 export function wsUrl(adresse: string): string {
   const a = adresse.trim().replace(/\/+$/, ""); if (!a) return "";
   try { const u = new URL(/^\w+:\/\//.test(a) ? a : `http://${a}`); if (!/^https?:$/.test(u.protocol) || !u.hostname) return ""; const port = u.port || (u.protocol === "http:" && !/^\w+:\/\//.test(a) ? "8123" : ""); return `${u.protocol === "https:" ? "wss" : "ws"}://${u.hostname}${port ? `:${port}` : ""}${u.pathname.replace(/\/$/, "")}/api/websocket`; } catch { return ""; }
@@ -87,6 +89,7 @@ class Verbindung {
 }
 
 let v: Verbindung | null = null, warten: NodeJS.Timeout | null = null, pause = 5000;
+// Verbindung zu Home Assistant aufbauen und halten.
 export async function starteEingang(): Promise<void> {
   if (warten) clearTimeout(warten); warten = null; v?.schliesse(); v = null; pause = 5000;
   const k = einKonfig(); if (!k.an || !ziel(k).token || !ziel(k).url || DEMO) return void behoben("homeassistant_ein");
@@ -104,8 +107,11 @@ function melde() {
   const u = erklaereWs(v?.fehler ?? "keine Verbindung");
   stoerung("homeassistant_ein", { stufe: "warnung", titel: "FLUX erreicht Home Assistant nicht", folge: "Quellen von dort liefern keine Werte, und ihre Schalter lassen sich nicht bedienen.", tun: u.tun ?? "Prüfe, ob Home Assistant läuft.", detail: u.text, seite: "homeassistant" }, { nachMin: 3 });
 }
+// Verbindung beenden, ohne neuen Versuch.
 export const stoppeEingang = () => { if (warten) clearTimeout(warten); warten = null; v?.schliesse(); v = null; };
+// Steht die Verbindung, und sind alle Zustände gelesen?
 export const eingangBereit = () => v?.bereit === true;
+// Beliebige Anfrage an Home Assistant. Lehnt ab, wenn keine Verbindung besteht.
 export const frageHa = (b: object, frist?: number): Promise<any> => (v?.bereit ? v.rufe(b, frist) : Promise.reject(new Error("keine Verbindung zu Home Assistant")));
 function erklaereWs(m: string): { text: string; tun?: string } {
   if (/Token/.test(m)) return { text: m, tun: "Erzeuge in Home Assistant ein neues langlebiges Zugriffstoken und trage es hier ein." };
@@ -116,12 +122,15 @@ function erklaereWs(m: string): { text: string; tun?: string } {
 // ---- Lesen -------------------------------------------------------------------
 // Alles auf die Einheiten bringen, mit denen FLUX rechnet.
 const UM: Record<string, [string, number, number?]> = { kW: ["W", 1000], MW: ["W", 1e6], mW: ["W", 0.001], Wh: ["kWh", 0.001], MWh: ["kWh", 1000], GWh: ["kWh", 1e6], mV: ["V", 0.001], mA: ["A", 0.001], L: ["m³", 0.001], l: ["m³", 0.001], "°F": ["°C", 5 / 9, -32], mi: ["km", 1.609344] };
+// Wert in die Einheit umrechnen, mit der FLUX rechnet, etwa kW in W oder Liter in m³.
 export function normiert(wert: number, einheit?: string): { wert: number; einheit: string } { const u = einheit ? UM[einheit] : undefined; return u ? { wert: (wert + (u[2] ?? 0)) * u[1], einheit: u[0] } : { wert, einheit: einheit ?? "" }; }
+// Liefert diese Entität gerade keinen Wert?
 export const fehlt = (z?: Zustand) => !z || z.state === "unavailable" || z.state === "unknown";
 // Werte, die FLUX selbst nach Home Assistant geschickt hat, nie wieder einlesen: Sie würden doppelt zählen.
 const eigen = (id: string) => { const e = v?.register.get(id); return e?.platform === "mqtt" && String(e.unique_id ?? "").startsWith(`flux_${instanz()}_`); };
 
 type Teil = { vz: 1 | -1; id: string; attribut?: string };
+// Ausdruck wie „sensor.a - sensor.b#attribut“ in seine Entitäten zerlegen. Wirft bei allem anderen.
 export function zerlege(ausdruck: string): Teil[] {
   const rest = ausdruck.trim(); if (!/^-?\s*[a-z_]+\.[a-z0-9_]+(#\w+)?(\s*[+-]\s*[a-z_]+\.[a-z0-9_]+(#\w+)?)*$/.test(rest)) throw new Error(`„${ausdruck}“ ist keine Entität. Beispiel: sensor.stromzaehler_leistung`);
   return [...rest.matchAll(/([+-]?)\s*([a-z_]+\.[a-z0-9_]+)(?:#(\w+))?/g)].map((m) => ({ vz: m[1] === "-" ? -1 : 1, id: m[2], attribut: m[3] }));
@@ -167,11 +176,14 @@ export function haAlter(src: SourceConfig): number | null {
 
 // ---- Schalten ----------------------------------------------------------------
 export const haSchaltbar = (id: string) => SCHALTBAR.has(id.split(".")[0]) && /^[a-z_]+\.[a-z0-9_]+$/.test(id);
+// Ist die Entität an? null, wenn sie weder an noch aus meldet.
 export function haSchaltzustand(id: string): boolean | null { const z = eingangBereit() ? v!.zustaende.get(id) : undefined; return z?.state === "on" ? true : z?.state === "off" ? false : null; }
+// Entität ein- oder ausschalten. Aufrufer übergeben nur, was der Nutzer ausgewählt hat.
 export async function schalteHa(id: string, an: boolean): Promise<{ ok: boolean; error?: string }> {
   if (!haSchaltbar(id)) return { ok: false, error: `${id} darf FLUX nicht schalten` };
   return haBefehl(id, "homeassistant", an ? "turn_on" : "turn_off");
 }
+// Aktueller Zustand einer Entität samt Attributen.
 export const haZustand = (id: string): Zustand | undefined => (eingangBereit() ? v!.zustaende.get(id) : undefined);
 // Ob das Gerät geschaltet werden darf, prüfen schalteHa und hausgeraete.ts vorher.
 export async function haBefehl(id: string, domain: string, service: string, service_data: object = {}): Promise<{ ok: boolean; error?: string }> {
@@ -184,6 +196,7 @@ export async function haBefehl(id: string, domain: string, service: string, serv
 
 // ---- Auswahl und Vorschläge für die Oberfläche ---------------------------------
 export interface HaEntitaet { id: string; name: string; geraet: string | null; geraetId: string | null; raum: string | null; wert: string; einheit: string; klasse: string | null; zaehler: boolean; schaltbar: boolean; nebensache: boolean; plattform?: string }
+// Alle lesbaren Entitäten zur Auswahl, ohne die von FLUX selbst angelegten.
 export async function haEntitaeten(): Promise<HaEntitaet[]> {
   if (!eingangBereit()) return [];
   if (Date.now() - v!.registerAm > 30_000) await v!.ladeRegister().catch(() => {});
@@ -196,6 +209,7 @@ export async function haEntitaeten(): Promise<HaEntitaet[]> {
 
 // Die Bereiche von Home Assistant mit ihrer Etage, um sie Räumen in FLUX zuzuordnen.
 const ETAGE: Record<number, string> = { [-1]: "keller", 0: "eg", 1: "og1", 2: "og2", 3: "og3" };
+// Bereiche mit Geschoss, sofern die Etage in Home Assistant eingetragen ist.
 export const haBereiche = (): Array<{ name: string; geschoss?: string }> => (eingangBereit() ? [...v!.bereiche.values()].map((name) => { const g = ETAGE[v!.ebene.get(name) ?? NaN]; return { name, ...(g ? { geschoss: g } : {}) }; }) : []);
 
 const WORT: Record<string, string> = { on: "an", off: "aus", unavailable: "nicht verfügbar", unknown: "unbekannt", not_home: "unterwegs", home: "zuhause" };
@@ -255,16 +269,19 @@ export function schlageVor(alle: HaEntitaet[]): Vorschlag[] {
   const rang = ["grid", "pv", "acBattery", "evcc", "pleosVehicle", "consumer", "water", "brennstoff", "helper"]; return out.sort((a, b) => rang.indexOf(a.rolle) - rang.indexOf(b.rolle) || a.name.localeCompare(b.name, "de"));
 }
 
+// Einstellungen prüfen und speichern.
 export function speichereEingang(neu: Partial<EinKonfig>): { ok: boolean; error?: string } {
   const k = { ...einKonfig(), ...neu };
   if (k.adresse && !wsUrl(k.adresse)) return { ok: false, error: "Die Adresse ist ungültig. Beispiel: 192.168.1.5" };
   if (k.an && (!ziel(k).url || !ziel(k).token)) return { ok: false, error: "Trage Adresse und Zugriffstoken ein." };
   db.setSettingRaw("haEingang", JSON.stringify(k)); return { ok: true };
 }
+// Verbindung mit diesen Angaben versuchen, ohne sie zu speichern.
 export async function pruefeEingang(k: EinKonfig): Promise<{ ok: boolean; error?: string; tun?: string }> {
   if (DEMO) return { ok: false, error: "In der Demo gibt es keine Verbindung nach außen." };
   const { url, token } = ziel(k); if (!url) return { ok: false, error: "Die Adresse ist ungültig. Beispiel: 192.168.1.5" }; if (!token) return { ok: false, error: "Das Zugriffstoken fehlt." };
   const c = new Verbindung(url, token, () => {});
   try { await c.verbinde(); return { ok: true }; } catch (e: any) { const u = erklaereWs(e?.message ?? String(e)); return { ok: false, error: u.text, tun: u.tun }; } finally { c.schliesse(); }
 }
+// Zustand für die Einstellungsseite, ohne Token.
 export function eingangStand() { const k = einKonfig(); return { an: k.an, app: ALS_APP, adresse: k.adresse, tokenGesetzt: !!k.token, verbunden: eingangBereit(), version: v?.version || null, entitaeten: v?.bereit ? v.zustaende.size : 0, fehler: k.an && !eingangBereit() && v?.fehler ? erklaereWs(v.fehler) : null }; }

@@ -10,6 +10,7 @@ import { stoerung } from "./stoerungen.js";
 const kurz = (e: any) => String(e?.stack ?? e?.message ?? e).split("\n").slice(0, 4).map((z) => z.trim()).join(" | ").slice(0, 900);
 const HILFE = "Wenn es öfter vorkommt, melde es bitte auf GitHub. Die Einzelheiten stehen unter Hilfe, Debugging.";
 
+// Nicht behandelte Fehler abfangen und melden, statt FLUX zu beenden.
 export function fangeProgrammfehler(): void {
   // Eine vergessene Fehlerbehandlung an einer Stelle soll nicht alles beenden.
   process.on("unhandledRejection", (e) => {
@@ -37,6 +38,7 @@ export function fangeAsync(router: Router): Router {
   }
   return router;
 }
+// Letzte Station für Fehler in Routen: ins Protokoll schreiben und verständlich antworten.
 export function schnittstellenFehler(e: any, req: Request, res: Response, _next: NextFunction): void {
   db.addLog(db.LOG_LEVELS.error, "server", `${req.method} ${req.path}: ${kurz(e)}`);
   if (res.headersSent) return void res.destroy();

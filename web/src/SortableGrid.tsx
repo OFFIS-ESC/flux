@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
-
-import { befehl } from "./wpSteuerung";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { darf } from "./rechte";
-
 // Wiederverwendbare Drag&Drop-Sortierung für Kachel-Raster.
 //
 // - Die Reihenfolge wird serverseitig je "bereich" gespeichert (/api/tileorder).
@@ -17,6 +11,11 @@ import { darf } from "./rechte";
 // Verwendung:
 //   const items = [{ id: "a", node: <Kachel/> }, ...];
 //   <SortableGrid bereich="wpkpi" className="wpkpi-grid" items={items} />
+
+import { befehl } from "./wpSteuerung";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { darf } from "./rechte";
 
 export interface SortableItem {
   id: string;

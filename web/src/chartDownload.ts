@@ -13,6 +13,7 @@
 
 import { helleFarben } from "./ui/design";
 
+// Alle Diagramme in diesem Bereich als ein Bild, in heller Ansicht.
 export async function chartAlsJpg(container: HTMLElement): Promise<string | null> {
   const plots = Array.from(container.querySelectorAll<SVGSVGElement>("svg.ui-plot-svg"));
   const svg = container.querySelector<SVGSVGElement>("svg:not(.ui-symbol)");

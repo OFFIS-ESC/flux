@@ -44,6 +44,7 @@ export const STROM = "#d9a400";  // Elektrische Energie
 const SOLG = "#eab308";   // Solar
 const VERL = "#b05a5a";   // Verluste
 
+// Zahl mit `d` Nachkommastellen, „–“ ohne Wert.
 export function f(v: number | null | undefined, d = 1): string {
   return v == null || !isFinite(v) ? "–" : nf(v, d);
 }
@@ -53,6 +54,7 @@ export function bereinigt(w: Werte): Werte {
   const t = (v: number | null) => (v != null && v <= -30 ? null : v), p = (v: number | null) => (v != null && v <= 0 ? null : v);
   return { ...w, bypass: t(w.bypass), economizer: t(w.economizer), innenrohr: t(w.innenrohr), ipm: t(w.ipm), defrostTemp: t(w.defrostTemp), heissgas: t(w.heissgas), hochdruck: p(w.hochdruck), niederdruck: p(w.niederdruck), wasserdruck: p(w.wasserdruck) };
 }
+// Leistung in Watt, „–“ ohne Wert.
 export function wt(v: number | null | undefined): string {
   return v == null || !isFinite(v) ? "–" : `${Math.round(v).toLocaleString("de-DE")} W`;
 }
@@ -129,6 +131,7 @@ export function hausWerte(k: KesselDaten, x: Partial<Werte>): Werte {
 
 // ---- Betriebszustand ------------------------------------------------------------
 export interface Betrieb { modus: string; wwModus: boolean; abtauen: boolean; kuehlen: boolean; umkehr: boolean; thermW: number | null; elektrW: number | null; quelleW: number | null; cop: number | null; fliesst: boolean; dauer: number; kompAn: boolean; hausAktiv: boolean; wwAktiv: boolean; solarAktiv: boolean; stabAktiv: boolean }
+// Was macht die Wärmepumpe gerade? Daraus folgen Farben und Bewegung.
 export function betrieb(w: Werte | null, erreichbar: boolean): Betrieb {
   const heizT = w?.heizThermW ?? null, wwT = w?.wwThermW ?? null, komp = w?.kompressorAn ?? false;
   const wwModus = w?.dreiWege != null ? w.dreiWege > 0 : (wwT ?? 0) > 50 && (wwT ?? 0) >= (heizT ?? 0);
@@ -148,6 +151,7 @@ export const wasserFarben = (umkehr: boolean) => ({ vl: umkehr ? KALT : WARM, vl
 // Ein Bild für alle Bauarten und Erzeuger: Kältekreis, Wasserkreis und Haus sind dieselben Teile, nur die Hülle darum und die
 // Wärmequelle links wechseln. Wo was steht, sagt mass() in wpBau.ts. Gezeichnet wird nur, was es im Haus gibt.
 const SPRITZ = [0, 45, 90, 135, 180, 225, 270, 315], ERDFARBE = "#8a7355", SOLE = "#3f9d8f";
+// Wärmepumpe und Haus als Zeichnung.
 export function WpSchema({ w, bau, ww, raeume, erreichbar = true, bild, kessel: kd }: { kessel?: KesselDaten; w: Werte | null; bau: WpBau; ww: WwAnlage | null; raeume: Raum[]; erreichbar?: boolean; bild?: Ref<SVGSVGElement> }) {
   const b = betrieb(w, erreichbar), m = mass(bau), { umkehr, abtauen, kuehlen, fliesst, dauer, kompAn, hausAktiv, wwAktiv, solarAktiv, wwModus } = b, c = wasserFarben(umkehr);
   const raster = raumRaster(raeume.length, m), D = raeume.length ? raster.mehr : 0, F = 466 + D, R = 514 + D, BODEN = 536 + D; // Fußboden, Rücklauf, Unterkante des Hauses

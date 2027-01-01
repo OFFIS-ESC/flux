@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Teile des Quellen-Editors: Auswahl der aufzuzeichnenden Messwerte, Felder mit
+// JSON-Pfad, Pumpenkennlinie und der Abrufstatus einzelner Dienste.
+
 import { useEffect, useMemo, useState } from "react";
 import { nf } from "./chartUtils";
 import { Hinweisbox, Klappzeile, Werteliste } from "./ui/Bausteine";
@@ -9,12 +12,11 @@ import { GROESSEN, bsArt, leeresFeld, setzeZweck, zuordnungFehlt, zweckeFuer, ty
 import { EntitaetFeld, type Entitaet } from "./HaEntitaet";
 import { sende } from "./wpSteuerung";
 
-// Teile des Quellen-Editors: Auswahl der aufzuzeichnenden Messwerte, Felder mit
-// JSON-Pfad, Pumpenkennlinie und der Abrufstatus einzelner Dienste.
 const vor = (ms?: number | null) => { if (!ms) return "noch nie"; const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? "gerade eben" : m < 60 ? `vor ${m} min` : `vor ${Math.round(m / 60)} h`; };
 
 // ---- Auswahl aus einer langen Liste, mit Suche -----------------------------
 export interface Punktwahl { id: string; l: string; h?: string; gruppe?: string; fest?: boolean }
+// Messwerte zum Aufzeichnen ankreuzen.
 export function MesswertAuswahl({ liste, gewaehlt, onChange, leer }: { liste: Punktwahl[] | null; gewaehlt: string[]; onChange: (l: string[]) => void; leer: string }) {
   const [suche, setSuche] = useState("");
   const [nur, setNur] = useState(false);
@@ -37,6 +39,7 @@ export function MesswertAuswahl({ liste, gewaehlt, onChange, leer }: { liste: Pu
 }
 const HCU: Record<string, string> = { temperature: "Temperaturen", humidity: "Luftfeuchte", contact: "Türen und Fenster", motion: "Bewegung", shutter: "Rollläden", dimmer: "Dimmer", switch: "Schalter", climate: "Heizung", valve: "Heizkörperventile" };
 const AUTO: Punktwahl[] = [["Ladestand", "Ladestand in %"], ["Reichweite", "Reichweite"], ["Kilometerstand", "Kilometerstand"], ["Ladeziel", "Ladeziel"], ["Ladezeit", "Ladezeit bis voll"], ["Innentemperatur", "Innentemperatur"], ["12-V-Batterie", "12-V-Batterie"]].map(([id, l]) => ({ id, l }));
+// Welche Werte dieser Quelle dauerhaft gespeichert werden.
 export function Aufzeichnung({ s, set, leistung }: { s: Quelle; set: (p: Partial<Quelle>) => void; leistung: boolean }) {
   const [liste, setListe] = useState<Punktwahl[] | null>(s.role === "pleosVehicle" ? AUTO : null);
   useEffect(() => {
@@ -59,6 +62,7 @@ export function Aufzeichnung({ s, set, leistung }: { s: Quelle; set: (p: Partial
 }
 // Fühler einer Zentrale: Was als Raum zählt und was draußen hängt, legt der Nutzer fest.
 interface Fuehler { id: string; name: string; raum: string | null; art: string; wert: unknown; vorschlag: "innen" | "aussen" }
+// Fühler einer Zentrale als innen oder außen einteilen.
 export function FuehlerOrte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) => void }) {
   const [l, setL] = useState<Fuehler[] | null>(null);
   useEffect(() => { let ab = false; fetch(`api/source/fuehler?sourceId=${encodeURIComponent(s.id)}`).then((r) => r.json()).then((j) => { if (!ab) setL(Array.isArray(j.fuehler) ? j.fuehler : []); }).catch(() => { if (!ab) setL([]); }); return () => { ab = true; }; }, [s.id]);
@@ -75,6 +79,7 @@ export function FuehlerOrte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) =
     {klimas.length > 0 && <details className="qu-mehr"><summary>Ventile der Heizkörper</summary><p className="ui-neben">Meldet dein Thermostat, wie weit das Ventil offen ist, wähle den Sensor dazu. Die Öffnung erscheint in der Liveansicht der Gasheizung und unter Status.</p>
       <Formular>{klimas.map((k) => <EntitaetFeld key={k} breit label={k} wert={s.haVentile?.[k] ?? ""} hinweis="Sensor in %, leer lassen, wenn es keinen gibt" passt={(e) => e.einheit === "%"} onChange={(id) => { const n = { ...(s.haVentile ?? {}) }; if (id.trim()) n[k] = id.trim(); else delete n[k]; set({ haVentile: n }); }} />)}</Formular></details>}</>);
 }
+// Zusätzliche Datenpunkte von HeishaMon auswählen.
 export function HeishaWerte({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) => void }) {
   const [liste, setListe] = useState<Punktwahl[] | null>(null);
   useEffect(() => { fetch("api/heishamon/catalog").then((r) => r.json()).then((j) => setListe((j.catalog ?? []).map((p: any) => ({ id: p.name, l: `${p.label}${p.unit ? ` in ${p.unit}` : ""}`, h: p.beschreibung, fest: (j.defaults ?? []).includes(p.name) })))).catch(() => setListe([])); }, []);
@@ -88,6 +93,7 @@ function brennstoffFeld(s: Quelle, i: number, e?: Entitaet): { quelle: Partial<Q
   if (s.role !== "brennstoff" || s.fields?.[i]?.zweck !== "haupt" || !e || s.bsMessung === "leistung") return { quelle: {} };
   const a = bsArt(s); if (a.v !== "gas") return { quelle: {}, einheit: a.e }; const kwh = e.einheit === "kWh"; return { quelle: { bsEinheit: kwh ? "kwh" : undefined }, einheit: kwh ? "kWh" : "m³" };
 }
+// Messwerte einer Quelle mit Pfad, Einheit und Bedeutung.
 export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) => void; test?: Testergebnis }) {
   const [neu, setNeu] = useState(-1);
   const zwecke = zweckeFuer(s), fehlt = zuordnungFehlt(s);
@@ -116,6 +122,7 @@ export function Felder({ s, set, test }: { s: Quelle; set: (p: Partial<Quelle>) 
 
 // ---- Heizkreispumpe: muss mit DEFAULT_PUMPE_KENNLINIE im Server übereinstimmen
 const PUMPE = [[6.2, 9.5], [10.1, 19.5], [13.3, 35.5], [16.5, 57.5], [20, 87], [22.8, 121], [24, 134]].map(([lMin, watt]) => ({ lMin, watt }));
+// Leistung der Umwälzpumpe je Volumenstrom.
 export function Pumpenkennlinie({ s, set }: { s: Quelle; set: (p: Partial<Quelle>) => void }) {
   const eigen = !!s.wpPumpeKennlinie?.length, k = eigen ? s.wpPumpeKennlinie! : PUMPE, ed = (v: typeof PUMPE) => set({ wpPumpeKennlinie: v });
   return (

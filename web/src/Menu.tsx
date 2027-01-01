@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seitliches Menü: Aufbau der Einträge, Anpassung durch den Nutzer und Anzeige.
+
 import { useState, useEffect, type JSX } from "react";
 import { OffisLogo } from "./OffisLogo";
 import { FluxLogo } from "./FluxLogo";
@@ -220,6 +222,7 @@ function vorfahrenVon(nodes: MenuNode[], route: string, kette: string[]): string
   return null;
 }
 
+// Menü am Rand, am Handy als Blatt über der Seite.
 export function Menu({
   route, navigate, connected, open, setOpen,
   stoerungen = 0,

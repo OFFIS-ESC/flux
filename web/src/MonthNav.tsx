@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-import { Blaettern } from "./ui/Bausteine";
-
 // Monatsauswahl mit Schnell-Navigation (Vor-/Folgemonat), analog zu DateNav.
 // Wert ist ein "YYYY-MM"-String. Optional lassen sich Ober-/Untergrenze setzen.
+
+import { Blaettern } from "./ui/Bausteine";
+
 const MONTHS = [
   "Januar", "Februar", "März", "April", "Mai", "Juni",
   "Juli", "August", "September", "Oktober", "November", "Dezember",
@@ -19,6 +20,7 @@ function shiftYm(ym: string, delta: number): string {
   const dt = new Date(y, m - 1 + delta, 1);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}`;
 }
+// „2027-01“ als „Januar 2027“.
 export function monatText(ym: string): string {
   const [y, m] = ym.split("-").map(Number);
   return !y || !m ? ym : `${MONTHS[m - 1]} ${y}`;

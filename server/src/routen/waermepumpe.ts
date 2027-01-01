@@ -92,6 +92,7 @@ router.get("/api/heishamon/control", (_req, res) => {
 // Wärmepumpe zählt, was der Nutzer den Messwerten als Bedeutung zugeordnet hat.
 const HEISHA_NAME: Partial<Record<Zweck, string>> = Object.fromEntries(Object.entries(HEISHA_ZWECK).map(([n, z]) => [z, n]));
 const NAME_ZWECK = new Map(Object.entries(HEISHA_NAME).map(([z, n]) => [n, z as Zweck]));
+// Zahlenwert mit dieser Bedeutung, in der Einheit, mit der die Liveansicht rechnet.
 export function wertAusZuordnung(l: Anzeige[] | undefined, z: Zweck): number | null {
   const x = zahlMit(l, z), e = mitZweck(l, z)?.unit ?? ""; if (x == null) return typeof mitZweck(l, z)?.value === "boolean" ? Number(mitZweck(l, z)!.value) : null;
   return e === "kW" ? x * 1000 : e === "m³/h" ? x / 0.06 : /^l\/h$/i.test(e) ? x / 60 : x;

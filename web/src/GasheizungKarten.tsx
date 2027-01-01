@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Liveansicht von Gas- und Ölkesseln: Zeichnung und die Karten zu Brennwertnutzung und Verbleib des Brennstoffs.
+
 import { nf } from "./chartUtils";
 import { GASE, istGas, kesselWerte, rechne, rechneFuer, wirkungsgradHi, type Gas, type Messwert, type Raum } from "./gasheizungModell";
 import { Schmal, wasserFarbe } from "./GasheizungSchema";

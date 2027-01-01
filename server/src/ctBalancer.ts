@@ -157,6 +157,7 @@ export interface BalancerLogRow {
   modus: string;           // "alternierend" | "parallel" | "fadeout" | ...
 }
 
+// Verteilt die Netzleistung auf mehrere Speicher am selben nachgebildeten Zähler.
 export class CtBalancer {
   private consumers = new Map<string, CtConsumer>();
   // --- Diagnose-Log (ab Knopfdruck) ---------------------------------------

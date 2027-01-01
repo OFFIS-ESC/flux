@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Einstellungen zum Energy Sharing nach § 42c EnWG.
+
 import { useCallback, useEffect, useState } from "react";
 import type { Abnehmer } from "./types";
 import { nf } from "./chartUtils";

@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+// Eingabefelder mit Beschriftung darüber, für alle Formulare. Sie ordnen sich in
+// <Formular> selbst in Spalten an und brechen am Handy um.
 
 import { useState, type ReactNode } from "react";
 import { dfarbe } from "./design";
 
-// Eingabefelder mit Beschriftung darüber, für alle Formulare. Sie ordnen sich in
-// <Formular> selbst in Spalten an und brechen am Handy um.
+// Ordnet Felder in Spalten, am Handy untereinander.
 export function Formular({ children, eng = false }: { children: ReactNode; eng?: boolean }) { return <div className={`ui-formular${eng ? " eng" : ""}`}>{children}</div>; }
+// Beschriftung, Eingabe und Hinweis. Für eigene Eingaben, sonst die fertigen Felder darunter.
 export function Feld({ label, breit, hinweis, children }: { label: string; breit?: boolean; hinweis?: ReactNode; children: ReactNode }) {
   return <label className={`ui-feld${breit ? " breit" : ""}`}><span>{label}</span>{children}{hinweis && <small>{hinweis}</small>}</label>;
 }
 interface Basis { label: string; breit?: boolean; hinweis?: ReactNode; disabled?: boolean }
+// Einzeiliger Text, `verdeckt` für Passwörter.
 export function TextFeld({ wert, onChange, platzhalter, verdeckt, ...f }: Basis & { wert: string; onChange: (v: string) => void; platzhalter?: string; verdeckt?: boolean }) {
   return <Feld {...f}><input type="text" className={`ui-eingabe${verdeckt ? " ui-verdeckt" : ""}`} autoComplete="off" value={wert} placeholder={platzhalter} disabled={f.disabled} onChange={(e) => onChange(e.target.value)} /></Feld>;
 }
@@ -26,12 +29,15 @@ export function ZahlFeld({ wert, onChange, einheit, min, max, platzhalter, ...f 
       onChange={(e) => { const t = e.target.value; setText(t); if (t.trim() === "") onChange(""); else if (ok(zahl(t))) onChange(zahl(t)); }} />{einheit && <i>{einheit}</i>}</span></Feld>
   );
 }
+// Datum oder Uhrzeit.
 export function DatumFeld({ wert, onChange, art = "date", ...f }: Basis & { wert: string | undefined; onChange: (v: string) => void; art?: "date" | "time" }) {
   return <Feld {...f}><input type={art} className="ui-eingabe" value={wert ?? ""} disabled={f.disabled} onChange={(e) => onChange(e.target.value)} /></Feld>;
 }
+// Auswahl aus einer Liste von Wert und Beschriftung.
 export function WahlFeld<T extends string | number>({ wert, onChange, optionen, ...f }: Basis & { wert: T; onChange: (v: T) => void; optionen: Array<[T, string]> }) {
   return <Feld {...f}><select className="ui-eingabe" value={String(wert)} disabled={f.disabled} onChange={(e) => { const o = optionen.find(([v]) => String(v) === e.target.value); if (o) onChange(o[0]); }}>{optionen.map(([v, l]) => <option key={String(v)} value={String(v)}>{l}</option>)}</select></Feld>;
 }
+// Kästchen zum Ankreuzen.
 export function Haken({ an, onChange, label, disabled }: { an: boolean; onChange: (v: boolean) => void; label: ReactNode; disabled?: boolean }) {
   return <label className="ui-haken"><input type="checkbox" checked={an} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /><span>{label}</span></label>;
 }
@@ -48,6 +54,7 @@ export function GeheimFeld({ wert, onChange, platzhalter, ...f }: Basis & { wert
       <button type="button" className="ui-btn" aria-pressed={zeigen} aria-label={`${f.label} ${zeigen ? "verbergen" : "zeigen"}`} onClick={() => setZeigen(!zeigen)}>{zeigen ? "Verbergen" : "Zeigen"}</button></span>{f.hinweis && <small>{f.hinweis}</small>}</div>
   );
 }
+// Mehrzeiliger Text.
 export function LangFeld({ wert, onChange, platzhalter, zeilen = 3, ...f }: Basis & { wert: string; onChange: (v: string) => void; platzhalter?: string; zeilen?: number }) {
   return <Feld {...f} breit={f.breit ?? true}><textarea className="ui-eingabe ui-lang" rows={zeilen} spellCheck={false} autoCapitalize="off" value={wert} placeholder={platzhalter} onChange={(e) => onChange(e.target.value)} /></Feld>;
 }

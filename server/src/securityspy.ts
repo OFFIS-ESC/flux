@@ -102,6 +102,7 @@ export function parseSystemInfo(xml: string): SsSnapshot {
   return { ok: true, serverName, version, cameras };
 }
 
+// Kameras und ihren Zustand lesen.
 export async function pollSecuritySpy(cfg: SsConfig): Promise<SsSnapshot> {
   if (!cfg.host) return { ok: false, error: "Host fehlt", cameras: [] };
   try {
@@ -179,6 +180,7 @@ function verarbeiteEventZeile(sourceId: string, zeile: string): void {
 
 // Event-Stream je Quelle offen halten (mit automatischem Reconnect).
 const streamAktiv = new Map<string, boolean>();
+// Dauerhaft auf Ereignisse der Kameras hören, mit neuem Versuch nach Abbruch.
 export function starteEventStream(sourceId: string, cfg: SsConfig): void {
   if (streamAktiv.get(sourceId)) return; // schon aktiv
   streamAktiv.set(sourceId, true);
@@ -220,12 +222,16 @@ export function starteEventStream(sourceId: string, cfg: SsConfig): void {
   };
   verbinde();
 }
+// Nicht weiter auf Ereignisse hören.
 export function stoppeEventStream(sourceId: string): void {
   streamAktiv.set(sourceId, false);
 }
 
+// Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
 export function setSsSnapshot(sourceId: string, snap: SsSnapshot): void { snapshots.set(sourceId, snap); }
+// Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
 export function getSsSnapshot(sourceId: string): SsSnapshot | undefined { return snapshots.get(sourceId); }
+// Kameras aller Server, soweit sie erreichbar sind.
 export function getAllSsCameras(): Array<SsCamera & { sourceId: string }> {
   const out: Array<SsCamera & { sourceId: string }> = [];
   for (const [sid, snap] of snapshots) {
@@ -294,6 +300,7 @@ export interface SsRecording {
   cameraNum: number;      // Kameranummer
 }
 
+// Liste der Aufnahmen aus der Antwort des Servers lesen.
 export function parseRecordings(xml: string): SsRecording[] {
   const out: SsRecording[] = [];
   const entries = xml.split(/<entry>/).slice(1).map((e) => e.split("</entry>")[0]);
@@ -313,6 +320,7 @@ export function parseRecordings(xml: string): SsRecording[] {
   return out;
 }
 
+// Aufnahmen suchen, wahlweise je Kamera und Zeitraum.
 export async function fetchRecordings(cfg: SsConfig, opts: { cameraNum?: number; tage?: number; anzahl?: number } = {}): Promise<{ ok: boolean; error?: string; recordings: SsRecording[] }> {
   if (!cfg.host) return { ok: false, error: "Host fehlt", recordings: [] };
   const params = new URLSearchParams();
@@ -390,6 +398,7 @@ export function proxyRecording(cfg: SsConfig, href: string, res: import("node:ht
   upstream.end();
 }
 
+// Aktuelles Einzelbild einer Kamera.
 export function fetchCameraImage(cfg: SsConfig, cameraNum: number, timeoutMs = 8000): Promise<{ ok: boolean; data?: Buffer; contentType?: string; error?: string }> {
   return new Promise((resolve) => {
     const headers: Record<string, string> = {};

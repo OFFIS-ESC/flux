@@ -9,9 +9,11 @@ import { loadPvAnlagen, prognoseBald, savePvAnlagen, type PvAnlage } from "../pv
 import { setzeStraenge, strangKwp, type Anlage, type Strang, type Teil } from "./modell.js";
 
 const pvTeile = (a: Anlage): Teil[] => a.teile.filter((t) => t.art === "pv");
+// PV-Anlage auf der Seite „Photovoltaik“, die zu diesem Baustein gehört.
 export const eintragZu = (l: PvAnlage[], t: Teil): PvAnlage | undefined => l.find((p) => p.teil === t.id) ?? l.find((p) => !p.teil && (t.quellen?.includes(p.id) || p.sourceIds?.some((q) => t.quellen?.includes(q))));
 const straenge = (p: PvAnlage): Strang[] => (p.strings ?? []).map(({ id, nr, moduleCount, moduleWp, azimuth, tilt }) => ({ id, nr, moduleCount, moduleWp, azimuth, tilt }));
 
+// Modulfelder in das Modell übernehmen. Gespeichert sind sie nur bei den PV-Anlagen.
 export function mitStraengen(a: Anlage): Anlage {
   const l = loadPvAnlagen(); if (!l.length) return a;
   return { ...a, teile: a.teile.map((t) => { const p = t.art === "pv" ? eintragZu(l, t) : undefined; return p ? setzeStraenge(t, straenge(p)) : t; }) };

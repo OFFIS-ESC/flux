@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Hinweisfeld und Zeitmarke über Diagrammen mit fester Zeichenfläche.
+
 import { useState } from "react";
 
 // Eine Zeile im Tooltip: Beschriftung + formatierter Wert.

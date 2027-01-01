@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Hilfe: nur, was nicht schon auf den Seiten selbst steht. Jedes Thema lässt
+// sich aufklappen und führt mit einem Verweis zur passenden Seite.
+
 import type { ReactNode } from "react";
 import { Karte, Seite } from "./ui/Bausteine";
 
-// Hilfe: nur, was nicht schon auf den Seiten selbst steht. Jedes Thema lässt
-// sich aufklappen und führt mit einem Verweis zur passenden Seite.
 function Thema({ titel, seite, children }: { titel: string; seite?: [string, string]; children: ReactNode }) {
   return <details className="ui-karte ui-klapp"><summary>{titel}</summary><div className="hi-text">{children}{seite && <a className="ui-btn" href={`#/${seite[0]}`}>{seite[1]} öffnen</a>}</div></details>;
 }
 const Extern = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 
+// Hilfe zum Gesamtkonzept.
 export function HilfeKonzeptPage() {
   return (
     <Seite titel="Gesamtkonzept">
@@ -54,6 +56,7 @@ export function HilfeKonzeptPage() {
   );
 }
 
+// Hilfe zum Einrichten.
 export function HilfeKonfigurationPage() {
   return (
     <Seite titel="Konfiguration" info={<p>Hier steht, was du zum Einrichten wissen musst und nicht direkt auf den Seiten findest.</p>}>
@@ -165,6 +168,7 @@ export function HilfeKonfigurationPage() {
   );
 }
 
+// Hilfe zu den Auswertungen.
 export function HilfeAuswertungPage() {
   return (
     <Seite titel="Auswertung" info={<p>Hier steht, wie die Zahlen auf den Auswertungsseiten zustande kommen.</p>}>

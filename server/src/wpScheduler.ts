@@ -22,7 +22,9 @@ let schedulerAktiv = false;        // vom Nutzer gesetzter Gesamt-Schalter
 let zuletzt: number | null = null;  // Minute (seit 1970) des letzten Ticks
 let tickLaeuft = false;
 
+// Wochenplan der Wärmepumpe ein- oder ausschalten.
 export function setSchedulerAktiv(on: boolean): void { schedulerAktiv = on; }
+// Läuft der Wochenplan?
 export function istSchedulerAktiv(): boolean { return schedulerAktiv; }
 
 // Wochentag 0..6 (0=Montag) aus einem Date.
@@ -121,6 +123,7 @@ export async function schalteFahrplan(on: boolean): Promise<void> {
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
+// Wochenplan starten: jede Minute prüfen, ob ein Befehl fällig ist.
 export function startWpScheduler(): void {
   // Aktiv-Status aus den Settings laden.
   schedulerAktiv = db.getSettingRaw("wpSchedulerAktiv") === "1";

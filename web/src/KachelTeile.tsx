@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Aufbau aller Kacheln der Übersicht: oben Symbol und Bedienelement, darunter
+// Name und Zustand, zuletzt weitere Werte oder Regler. Ist etwas eingeschaltet,
+// füllt sich das Symbol mit der Farbe der Kachel.
+
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { Symbol, type SymbolName } from "./ui/Bausteine";
 import { dfarbe, useDesign } from "./ui/design";
 
-// Aufbau aller Kacheln der Übersicht: oben Symbol und Bedienelement, darunter
-// Name und Zustand, zuletzt weitere Werte oder Regler. Ist etwas eingeschaltet,
-// füllt sich das Symbol mit der Farbe der Kachel.
+// Grundform einer Kachel. `an` füllt das Symbol, `fehlt` zeigt an, dass das Ziel nicht mehr existiert.
 export function Kachel({ symbol, zeichen, farbe, an = false, name, neben, rechts, children, ziel, fehlt = false, symbolProps }: {
   symbol: SymbolName; zeichen?: string; farbe: string; an?: boolean; name: string; neben?: ReactNode; rechts?: ReactNode; children?: ReactNode;
   ziel?: { href?: string; extern?: boolean; onClick?: () => void; label: string }; // macht die ganze Kachel antippbar
@@ -37,13 +39,16 @@ export function Kachel({ symbol, zeichen, farbe, an = false, name, neben, rechts
 export function KachelWert({ wert, einheit }: { wert: ReactNode; einheit?: string }) {
   return <span className="kt-wert">{wert}{einheit && <small> {einheit}</small>}</span>;
 }
+// Kleine Liste aus Bezeichnung und Wert.
 export function KachelWerte({ zeilen }: { zeilen: Array<[string, string]> }) {
   return <dl className="kt-werte">{zeilen.map(([l, w]) => <div key={l}><dt>{l}</dt><dd>{w}</dd></div>)}</dl>;
 }
+// Balken für einen Anteil in Prozent, auf Wunsch mit Marke, etwa für das Ladeziel.
 export function KachelBalken({ wert, marke, label }: { wert: number; marke?: number | null; label: string }) {
   const p = Math.max(0, Math.min(100, wert));
   return <div className="kt-balken" role="img" aria-label={label} title={label}><span style={{ width: `${p}%` }} />{marke != null && <i style={{ left: `${marke}%` }} />}</div>;
 }
+// Runder Knopf in einer Kachel.
 export function KachelKnopf({ symbol, label, onClick, aktiv = false }: { symbol: SymbolName; label: string; onClick: () => void; aktiv?: boolean }) {
   return <button type="button" className={`kt-knopf${aktiv ? " aktiv" : ""}`} aria-label={label} title={label} onClick={onClick}><Symbol name={symbol} groesse={18} /></button>;
 }
@@ -56,6 +61,7 @@ export function KachelWahl({ label, knoepfe }: { label: string; knoepfe: Array<{
   );
 }
 
+// Fenster über der Seite, schließt auch mit Escape.
 export function Dialog({ titel, onZu, fuss, children }: { titel: string; onZu: () => void; fuss: ReactNode; children: ReactNode }) {
   useEffect(() => {
     const f = (e: KeyboardEvent) => { if (e.key === "Escape") onZu(); };

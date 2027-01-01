@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Ein erfundener Wintertag mit Gasheizung im Zeitraffer. Gespeichert wird dabei nichts.
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_SCHRITT, demoTag } from "./gasheizungDemo";
 import { Gasheizung, type GasDaten } from "./GasheizungKarten";
@@ -11,7 +13,6 @@ import { Karte, Symbol, Umschalter } from "./ui/Bausteine";
 import { ZeitDiagramm } from "./ui/Diagramm";
 import { ROHR_FARBEN, WAERME_FARBEN, WP_FARBEN } from "./ui/farben";
 
-// Ein erfundener Wintertag mit Gasheizung im Zeitraffer. Gespeichert wird dabei nichts.
 const MIN = 60_000, zahl = (l: Messwert[], n: Zweck) => { const v = l.find((x) => x.zweck === n)?.value; return typeof v === "number" ? v : null; }, an = (l: Messwert[], n: Zweck) => l.find((x) => x.zweck === n)?.value === true;
 export function GasheizungVorfuehrung({ onEnde, bau }: { onEnde?: () => void; bau?: WpBau }) {
   const tag = useMemo(demoTag, []), N = tag.length - 1, start = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }, []);

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+// Verbindet sich per Server-Sent Events mit dem Backend und liefert
+// den jeweils aktuellen State live. Reconnectet automatisch.
 
 import { useEffect, useRef, useState } from "react";
 import type { FullState } from "./types";
 
-// Verbindet sich per Server-Sent Events mit dem Backend und liefert
-// den jeweils aktuellen State live. Reconnectet automatisch.
+// Aktueller Zustand des Servers. Nur einmal verwenden, App.tsx reicht ihn weiter.
 export function useLiveState(): {
   state: FullState | null;
   connected: boolean;

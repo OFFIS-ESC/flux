@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Anzeige von Störungen: kurze Meldung auf der Gesamtansicht, Einzelheiten auf der Statusseite.
+
 import { useEffect, useState } from "react";
 import type { Stoerung } from "./types";
 import { Hinweisbox, Karte, Klappzeile, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
@@ -22,6 +24,7 @@ export function StoerungsBanner({ alle }: { alle: Stoerung[] }) {
   );
 }
 
+// Alle Störungen mit Rat und der Möglichkeit, Nachrichten dazu stumm zu schalten.
 export function StoerungsKarte({ alle, melde }: { alle: Stoerung[]; melde: (m: Rueckmeldung) => void }) {
   const [zeigeStumme, setZeigeStumme] = useState(false);
   const laut = alle.filter((s) => !s.stumm), stumm = alle.filter((s) => s.stumm);

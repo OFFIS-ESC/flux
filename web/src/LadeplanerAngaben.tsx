@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Eingaben eines Szenarios. `edit` ändert das aktive Szenario (mit Rückgängig),
+// Berechnung und Speicherung stößt die Seite selbst an.
+
 import { useState, type ReactNode } from "react";
 import { Karte, Klappzeile } from "./ui/Bausteine";
 import { DatumFeld, Formular, Haken, Mehrfach, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { isoLokal, plusTage } from "./ui/zeitraum";
 import { ct, demandKwh, dlang, dtag, eur, kw, priceOn, sortDem, uid } from "./ladeplanerDaten";
 
-// Eingaben eines Szenarios. `edit` ändert das aktive Szenario (mit Rückgängig),
-// Berechnung und Speicherung stößt die Seite selbst an.
 type Edit = (fn: (s: any) => void) => void;
 interface Props { st: any; edit: Edit; farbe: (id: string) => string; name: (id: string) => string; geplant: (d: any) => any[]; undo?: () => void }
 const zahl = (v: number | "") => v;

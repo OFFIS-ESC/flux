@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Anmeldung der Geräte am eingebauten MQTT-Broker, Teil der Seite „Zugriffsschutz“.
+
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Hinweisbox, Karte, type Rueckmeldung } from "./ui/Bausteine";
 import { Formular, TextFeld, WahlFeld } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
 
-// Anmeldung der Geräte am eingebauten MQTT-Broker, Teil der Seite „Zugriffsschutz“.
 type Stufe = "aus" | "zugang" | "alle";
 interface Zugang { id: string; name: string; benutzer: string; leser: boolean; verbunden: number }
 interface Geraet { ip: string; id: string; name: string | null; grund: "ok" | "ohne" | "falsch"; abgelehnt: boolean; themen: string[]; leser: boolean; verbunden: boolean }
 export interface MqttSchutzStand { stufe: Stufe; leserDa: boolean; zugaenge: Zugang[]; geraete: Geraet[] }
 
+// Zustand des Brokers laden und aktuell halten. Die zweite Angabe lädt sofort neu.
 export function useMqttSchutz(alleMs = 5000): [MqttSchutzStand | null, () => void] {
   const [d, setD] = useState<MqttSchutzStand | null>(null);
   const lade = useCallback(() => { fetch("api/mqtt/schutz").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j?.stufe) setD(j); }).catch(() => { /* der Ausfall wird schon angezeigt */ }); }, []);

@@ -69,6 +69,7 @@ export function loadPvAnlagen(): PvAnlage[] {
 // Anlagen, für die eine Prognose gerechnet wird.
 export const aktivePvAnlagen = (): PvAnlage[] => loadPvAnlagen().filter((a) => !a.ruht);
 
+// PV-Anlagen mit ihren Modulfeldern speichern.
 export function savePvAnlagen(anlagen: PvAnlage[]): void {
   db.setSettingRaw("pvAnlagen", JSON.stringify(anlagen));
 }
@@ -274,6 +275,7 @@ export async function getForecastRaw(): Promise<{ anlage?: string; standort?: { 
   return { anlage: anlagen[0].name, standort: { lat: standort?.lat ?? anlagen[0].lat ?? null, lon: standort?.lon ?? anlagen[0].lon ?? null }, watts };
 }
 
+// Ertragsprognose für heute und morgen neu abrufen und berechnen.
 export async function getForecast(): Promise<ForecastResult> {
   const anlagen = aktivePvAnlagen();
   const now = new Date();
@@ -351,6 +353,7 @@ export interface StoredPrognose {
   remainingKwh: number;     // Restertrag (heute ab jetzt; sonst voller Tag)
   anlagen: Array<{ anlageId: string; anlageName: string; slots: number[]; kwhTotal: number }>;
 }
+// Gespeicherte Prognose eines Tages, ohne inzwischen gelöschte Anlagen.
 export function loadStoredPrognose(date: string): StoredPrognose {
   return prognoseFromRows(date, nurVorhandene(date, db.loadPvPrognoseTag(date)));
 }
@@ -403,6 +406,7 @@ function prognoseFromRows(date: string, rows: db.PvPrognoseAnlage[]): StoredProg
   };
 }
 
+// Tage mit gespeicherter Prognose.
 export function listStoredPrognosen(limit: number): Array<{ date: string; kwhTotal: number; updatedAt: string }> {
   return db.listPvPrognosen(limit);
 }
@@ -410,11 +414,13 @@ export function listStoredPrognosen(limit: number): Array<{ date: string; kwhTot
 // Einstellung "Prognose an reale Produktion anpassen". Wird persistiert; Default
 // ist AKTIV (Häkchen gesetzt), solange nichts anderes gespeichert wurde.
 const SKALIERUNG_KEY = "pvPrognoseSkalierungAktiv";
+// Soll die Prognose an den bisher gemessenen Ertrag angepasst werden?
 export function getPrognoseSkalierungAktiv(): boolean {
   const raw = db.getSettingRaw(SKALIERUNG_KEY);
   if (raw === undefined) return true; // Default: an
   return raw === "1" || raw === "true";
 }
+// Anpassung der Prognose ein- oder ausschalten.
 export function setPrognoseSkalierungAktiv(aktiv: boolean): void {
   db.setSettingRaw(SKALIERUNG_KEY, aktiv ? "1" : "0");
 }
@@ -424,6 +430,7 @@ export function setPrognoseSkalierungAktiv(aktiv: boolean): void {
 // Wert wird als JSON in den Settings abgelegt.
 const STANDORT_KEY = "pvStandort";
 export interface PvStandort { lat: number; lon: number; label?: string }
+// Standort des Hauses oder null.
 export function getPvStandort(): PvStandort | null {
   const raw = db.getSettingRaw(STANDORT_KEY);
   if (!raw) return null;
@@ -433,6 +440,7 @@ export function getPvStandort(): PvStandort | null {
   } catch { /* ignore */ }
   return null;
 }
+// Standort des Hauses speichern, null löscht ihn.
 export function setPvStandort(s: PvStandort | null): void {
   if (s == null) { db.setSettingRaw(STANDORT_KEY, ""); return; }
   db.setSettingRaw(STANDORT_KEY, JSON.stringify({ lat: s.lat, lon: s.lon, label: s.label ?? "" }));
@@ -497,7 +505,9 @@ function currentPrognoseIntervalMs(): number {
 }
 // Nach einer Änderung an den Anlagen neu abrufen, erst wenn eine Minute lang nichts mehr geändert wurde.
 let abrufen: (() => void) | null = null, bald: ReturnType<typeof setTimeout> | undefined;
+// In einer Minute neu abrufen. Mehrere Änderungen kurz nacheinander ergeben nur einen Abruf.
 export function prognoseBald(): void { if (!abrufen) return; clearTimeout(bald); bald = setTimeout(abrufen, 60_000); bald.unref?.(); }
+// Prognose regelmäßig abrufen, im eingestellten Abstand.
 export function startPrognoseScheduler(): void {
   const run = () => {
     // Bei Änderung des konfigurierten Intervalls den Timer neu aufsetzen.

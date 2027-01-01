@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Kennzahlen-Auswertung der Wärmepumpe über einen wählbaren Zeitraum. Die
+// Tageswerte berechnet der Server beim Tagesabschluss; der laufende Tag wird
+// live ergänzt.
+
 import { useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
@@ -14,9 +18,6 @@ import { CopScatter } from "./CopScatter";
 import { WaermeScatter } from "./WaermeScatter";
 import { AutarkieStrahlung } from "./AutarkieStrahlung";
 
-// Kennzahlen-Auswertung der Wärmepumpe über einen wählbaren Zeitraum. Die
-// Tageswerte berechnet der Server beim Tagesabschluss; der laufende Tag wird
-// live ergänzt.
 interface Kpi {
   von: string; bis: string; tage: number;
   kompressorH: number; heizH: number; wwH: number; kuehlH: number;

@@ -34,6 +34,7 @@ const stumm = new Set<string>(lies<string[]>("stoerungenStumm", []));
 for (const s of lies<Stoerung[]>("stoerungenEreignisse", [])) if (s?.id) { offen.set(s.id, s); gepusht.set(s.id, Date.now()); }
 const merke = () => { try { db.setSettingRaw("stoerungenEreignisse", JSON.stringify([...offen.values()].filter((s) => s.ereignis))); } catch { /* Die Anzeige läuft weiter, die volle Platte wird selbst gemeldet */ } };
 
+// Störung melden. Dieselbe `id` noch einmal zu melden erneuert sie nur. `ab` und `nachMin` verhindern Meldungen bei kurzen Aussetzern.
 export function stoerung(id: string, a: Angabe, { ab = 1, nachMin = 0, seit }: Geduld = {}): void {
   const jetzt = Date.now(), da = offen.get(id);
   if (da) {
@@ -49,6 +50,7 @@ export function stoerung(id: string, a: Angabe, { ab = 1, nachMin = 0, seit }: G
 }
 const protokolliere = (s: Stoerung) => db.addLog(s.stufe === "fehler" ? db.LOG_LEVELS.error : db.LOG_LEVELS.warn, "stoerung", `${s.titel}${s.detail ? `: ${s.detail}` : ""}`);
 
+// Störung beenden. Gab es keine, geschieht nichts.
 export function behoben(id: string): void {
   wartend.delete(id);
   const s = offen.get(id); if (!s) return;
@@ -60,12 +62,14 @@ export function behoben(id: string): void {
 export function nurNoch(vorsatz: string, ids: Set<string>, still = false): void {
   for (const id of [...offen.keys(), ...wartend.keys()]) if (id.startsWith(vorsatz) && !ids.has(id)) { if (still) offen.delete(id); behoben(id); }
 }
+// Offene Störungen für Gesamtansicht und Statusseite.
 export function getStoerungen(): Stoerung[] {
   for (const s of [...offen.values()]) if (s.ereignis && Date.now() - s.zuletzt > HALTBAR) { offen.delete(s.id); merke(); }
   return [...offen.values()].map((s) => ({ ...s, stumm: stumm.has(s.id) })).sort((a, b) => Number(a.stumm) - Number(b.stumm) || Number(b.stufe === "fehler") - Number(a.stufe === "fehler") || b.zuletzt - a.zuletzt);
 }
 // Vom Nutzer abgehakt. Zustände lassen sich nur stummschalten, denn sie bestehen ja weiter.
 export function hakeAb(id: string): boolean { const s = offen.get(id); if (!s?.ereignis) return false; offen.delete(id); merke(); return true; }
+// Zu dieser Störung keine Nachricht mehr senden. Angezeigt wird sie weiter.
 export function schalteStumm(id: string, an: boolean): void { if (an) stumm.add(id); else stumm.delete(id); db.setSettingRaw("stoerungenStumm", JSON.stringify([...stumm])); }
 
 // Technische Meldung in einen verständlichen Satz mit einem Rat übersetzen.

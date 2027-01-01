@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Mehrere Speicher am selben nachgebildeten Marstek-Zähler: Livewerte der
+// Aufteilung sowie Gewichte und Dämpfung (Teil der Senke, erst nach Speichern aktiv).
+
 import { nf } from "./chartUtils";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile } from "./ui/Bausteine";
 import { Formular, ZahlFeld } from "./ui/Formular";
 import type { Senke, Verbund } from "./SenkenPage";
 
-// Mehrere Speicher am selben nachgebildeten Marstek-Zähler: Livewerte der
-// Aufteilung sowie Gewichte und Dämpfung (Teil der Senke, erst nach Speichern aktiv).
 const w = (v: number) => `${nf(v, 0)} W`;
 export function SenkenVerbund({ v, s, set }: { v: Verbund; s: Senke; set: (p: Partial<Senke>) => void }) {
   const gewicht = (ip: string) => { const x = s.ctWeights?.find((g) => g.ip === ip)?.weight; return x && x > 0 ? x : 1; };

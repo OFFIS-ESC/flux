@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Lastprofile für simulierte Haushalte.
+
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { ChartDownloadButton } from "./ChartDownloadButton";
@@ -13,7 +15,6 @@ import { DateiWahl, Formular, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular
 import { isoLokal } from "./ui/zeitraum";
 import { sende } from "./wpSteuerung";
 
-// Lastprofile für simulierte Haushalte.
 interface Profil { name: string; builtin: boolean }
 interface Tag { tagestyp: "WT" | "SA" | "FT"; values: number[] }
 const TYP = { WT: "Werktag", SA: "Samstag", FT: "Sonn- oder Feiertag" };

@@ -78,4 +78,5 @@ export function nf(wert: number, dezimal?: number): string {
 
 // Temperatur mit Einheit, und Namen, die in eine Zeichnung passen müssen.
 export const grad = (v: number | null | undefined, dezimal = 1): string => (v == null ? "–" : `${nf(v, dezimal)} °C`);
+// Text auf n Zeichen kürzen.
 export const kurz = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);

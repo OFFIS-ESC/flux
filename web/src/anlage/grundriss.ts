@@ -17,6 +17,7 @@ export interface PlanErgebnis { raum: string; m2: number; flaechen: PlanFlaeche[
 
 const FOLGE = ["keller", "eg", "og1", "og2", "og3", "dach"], ID = /^[\w-]{1,80}$/, rund = (x: number, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
 const NAH = 0.45, SCHRITT = 0.05, RASTER = 0.1, LUECKE = 0.3, KLEIN = 0.3; // m: so weit darf der Nachbarraum weg sein, Abtastung von Wänden und Flächen, Wände zwischen Räumen, kleinere Flächen zählen nicht (m²)
+// Gespeicherten oder hochgeladenen Plan prüfen. Unbekannte Räume, doppelte Räume und unmögliche Maße fallen weg.
 export function liesPlan(p: any, raeume: Set<string>): Plan | undefined {
   if (!p || typeof p !== "object" || !Array.isArray(p.stockwerke)) return undefined; const z = (v: unknown, a: number, b: number) => typeof v === "number" && Number.isFinite(v) && v >= a && v <= b, da = new Set<string>();
   const stockwerke = p.stockwerke.filter((s: any) => FOLGE.includes(s?.geschoss)).slice(0, 6).map((s: any): Stock => ({ geschoss: s.geschoss, raeume: (Array.isArray(s.raeume) ? s.raeume : []).slice(0, 60).filter((r: any) => ID.test(String(r?.raum)) && raeume.has(r.raum) && !da.has(r.raum) && Array.isArray(r.punkte) && r.punkte.length >= 3 && r.punkte.length <= 40 && r.punkte.every((q: any) => Array.isArray(q) && z(q[0], -200, 200) && z(q[1], -200, 200)) && (da.add(r.raum), true)).map((r: any) => ({ raum: r.raum, punkte: r.punkte.map((q: any) => [rund(q[0], 3), rund(q[1], 3)] as Punkt) })) })).filter((s: Stock, i: number, l: Stock[]) => l.findIndex((x) => x.geschoss === s.geschoss) === i);
@@ -26,7 +27,9 @@ export function liesPlan(p: any, raeume: Set<string>): Plan | undefined {
 
 // ---- Geometrie -------------------------------------------------------------------
 const mitVorzeichen = (p: Punkt[]) => p.reduce((n, [x, y], i) => { const [u, v] = p[(i + 1) % p.length]; return n + x * v - u * y; }, 0) / 2;
+// Fläche eines Umrisses in m².
 export const flaecheVon = (p: Punkt[]): number => Math.abs(mitVorzeichen(p));
+// Liegt der Punkt innerhalb des Umrisses?
 export function innen([x, y]: Punkt, p: Punkt[]): boolean { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [u, v] = p[j]; if (b > y !== v > y && x < ((u - a) * (y - b)) / (v - b) + a) d = !d; } return d; }
 function abstand([x, y]: Punkt, p: Punkt[]): number { let m = Infinity; for (let i = 0; i < p.length; i++) { const [a, b] = p[i], [u, v] = p[(i + 1) % p.length], l = (u - a) ** 2 + (v - b) ** 2, t = l ? Math.max(0, Math.min(1, ((x - a) * (u - a) + (y - b) * (v - b)) / l)) : 0; m = Math.min(m, Math.hypot(x - a - t * (u - a), y - b - t * (v - b))); } return m; }
 // Wo hat die Beschriftung am meisten Platz? Bei Rechtecken in der Mitte, bei verwinkelten Räumen im breitesten Teil.
@@ -35,12 +38,15 @@ export function schildPlatz(p: Punkt[]): { x: number; y: number; b: number } {
   for (let i = 1; i < N; i++) for (let j = 1; j < N; j++) { const x0 = r.x + (r.b * i) / N, y = r.y + (r.h * j) / N; if (!innen([x0, y], p)) continue; const x = x0 + (weite(x0, y, 1, 0) - weite(x0, y, -1, 0)) / 2, h = Math.min(weite(x, y, 0, 1), weite(x, y, 0, -1)) * 2, b = weite(x, y, 1, 0) * 2, wert = Math.min(b, 2.5 * h) - 0.05 * Math.hypot(x - r.x - r.b / 2, y - r.y - r.h / 2); if (wert > gut) { gut = wert; best = { x, y, b }; } }
   return best;
 }
+// Kleinstes Rechteck um alle Umrisse, in Metern. Ohne Punkte null.
 export function rahmen(l: Punkt[][]): { x: number; y: number; b: number; h: number } | null { const p = l.flat(); if (!p.length) return null; const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x = Math.min(...xs), y = Math.min(...ys); return { x, y, b: Math.max(...xs) - x, h: Math.max(...ys) - y }; }
 // Maßstab setzen: Aus zwei Punkten und ihrer wahren Entfernung folgt die neue Größe des Bildes. Der erste Punkt bleibt, wo er ist.
 export function skaliere(bild: PlanBild, p: Punkt, q: Punkt, meter: number): PlanBild { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 0.01 || !(meter > 0)) return bild; const f = meter / l; return { ...bild, x: rund(p[0] + (bild.x - p[0]) * f, 3), y: rund(p[1] + (bild.y - p[1]) * f, 3), b: rund(bild.b * f, 3) }; }
+// Zwei gegenüberliegende Ecken des Rechtecks, das ein (gedrehtes) Hintergrundbild einnimmt.
 export function bildRahmen(b: PlanBild): Punkt[] { const h = b.b * b.v, w = (b.dreh * Math.PI) / 180, c = Math.abs(Math.cos(w)), s = Math.abs(Math.sin(w)), dx = (b.b * c + h * s) / 2, dy = (b.b * s + h * c) / 2; return [[b.x - dx, b.y - dy], [b.x + dx, b.y + dy]]; }
 // Schräg stehende Räume: um einen Punkt drehen, Winkel im Uhrzeigersinn.
 export function drehe(p: Punkt[], grad: number, um: Punkt = mitteVon(p)): Punkt[] { const w = (grad * Math.PI) / 180, c = Math.cos(w), s = Math.sin(w); return p.map(([x, y]) => [rund(um[0] + (x - um[0]) * c - (y - um[1]) * s, 3), rund(um[1] + (x - um[0]) * s + (y - um[1]) * c, 3)]); }
+// Mitte des umschließenden Rechtecks, zugleich der Drehpunkt eines Raums.
 export function mitteVon(p: Punkt[]): Punkt { const r = rahmen([p])!; return [r.x + r.b / 2, r.y + r.h / 2]; }
 const auf90 = (w: number) => { const x = ((w % 90) + 90) % 90; return x > 45 ? x - 90 : x; };
 // Wie schräg steht der Raum im Plan? Es zählt die längste Wand, von -45 bis 45 Grad.
@@ -58,7 +64,9 @@ export function rueckeEcke(p: Punkt[], i: number, zu: Punkt): Punkt[] {
   const n = p.length, neu = p.map((q) => [...q] as Punkt), [x, y] = p[i]; neu[i] = zu;
   for (const j of [(i + n - 1) % n, (i + 1) % n]) { if (Math.abs(p[j][0] - x) < 0.005) neu[j][0] = zu[0]; else if (Math.abs(p[j][1] - y) < 0.005) neu[j][1] = zu[1]; } return neu;
 }
+// Länge der Wand, die an Ecke i beginnt, in Metern.
 export const seite = (p: Punkt[], i: number): number => { const a = p[i], b = p[(i + 1) % p.length]; return rund(Math.hypot(b[0] - a[0], b[1] - a[1])); };
+// Die Wand ab Ecke i auf eine Länge in Metern bringen. Ihre erste Ecke bleibt stehen.
 export function setzeSeite(p: Punkt[], i: number, laenge: number): Punkt[] { const a = p[i], j = (i + 1) % p.length, b = p[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return l && laenge > 0 ? rueckeEcke(p, j, [rund(a[0] + ((b[0] - a[0]) / l) * laenge, 3), rund(a[1] + ((b[1] - a[1]) / l) * laenge, 3)]) : p; }
 // Eine Wand in der Mitte teilen und die zweite Hälfte nach innen versetzen. So entsteht aus einem Rechteck ein L.
 export function teileSeite(p: Punkt[], i: number, tiefe = 0.5): Punkt[] {
@@ -72,6 +80,7 @@ export type Dahinter = "innen" | "kalt" | "aussen";
 function dahinter(x: number, y: number, nx: number, ny: number, andere: PlanRaum[], kalt: Set<string>): Dahinter { for (let d = SCHRITT; d <= NAH + 1e-9; d += SCHRITT) { const z = andere.find((o) => innen([x + nx * d, y + ny * d], o.punkte)); if (z) return kalt.has(z.raum) ? "kalt" : "innen"; } return "aussen"; }
 // Für die Zeichnung: jede Wand in Stücke zerlegt, je nachdem, was dahinter liegt. Unbeheizte Räume zeigen nur, wo sie an beheizte grenzen.
 export interface WandTeil { raum: string; art: Dahinter; von: Punkt; bis: Punkt }
+// Farbige Wände für die Zeichnung: blau außen, grau innen, orange zu unbeheizten Räumen.
 export function wandTeile(raeume: PlanRaum[], kalt: Set<string>): WandTeil[] {
   const f = new Map(raeume.map((r) => [r, rahmen([r.punkte])!])), S = 0.1;
   return raeume.flatMap((r) => { const p = r.punkte, v = Math.sign(mitVorzeichen(p)) || 1, selbst = kalt.has(r.raum);
@@ -85,6 +94,7 @@ export function wandTeile(raeume: PlanRaum[], kalt: Set<string>): WandTeil[] {
 
 // ---- Flächen aus dem Plan --------------------------------------------------------
 export interface PlanHaus { keller?: unknown; dach?: unknown; raeume: Array<{ id: string; unbeheizt: boolean; geschoss?: unknown }> }
+// Aus dem Plan die Außenflächen jedes beheizten Raums ableiten: Wände mit Himmelsrichtung, Boden, Decke und Dach.
 export function auswerten(plan: Plan, haus: PlanHaus): PlanErgebnis[] {
   const kalt = new Set(haus.raeume.filter((r) => r.unbeheizt).map((r) => r.id)), stock = [...plan.stockwerke].filter((s) => s.raeume.length).sort((a, b) => FOLGE.indexOf(a.geschoss) - FOLGE.indexOf(b.geschoss)), hoch = Math.max(-1, ...haus.raeume.map((r) => FOLGE.indexOf(String(r.geschoss)))), wand = (plan.wand ?? 0) / 100;
   return stock.flatMap((s, si) => s.raeume.filter((r) => !kalt.has(r.raum)).map((r): PlanErgebnis => {
@@ -125,6 +135,7 @@ export function ausrichtung(geschoss: Punkt[][], bezug: Punkt[][]): Punkt | null
 
 // Was trennt beheizte Räume voneinander? Je Paar die gemeinsame Wandlänge oder die gemeinsame Deckenfläche.
 export interface Nachbar { a: string; b: string; art: "wand" | "decke"; mass: number } // Meter oder m²
+// Gemeinsame Wände und Decken beheizter Räume. Über sie fließt Wärme, wenn die Räume verschieden warm sind.
 export function nachbarn(plan: Plan, beheizt: Set<string>): Nachbar[] {
   const summe = new Map<string, Nachbar>(), plus = (x: string, y: string, art: Nachbar["art"], mass: number) => { const [a, b] = x < y ? [x, y] : [y, x], k = `${art}:${a}:${b}`, da = summe.get(k); if (da) da.mass += mass; else summe.set(k, { a, b, art, mass }); };
   const stock = plan.stockwerke.filter((s) => s.raeume.length).sort((a, b) => FOLGE.indexOf(a.geschoss) - FOLGE.indexOf(b.geschoss));

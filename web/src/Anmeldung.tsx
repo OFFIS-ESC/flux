@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+// Zeigt die Oberfläche erst, wenn dieses Gerät angemeldet ist. Ist kein Passwort
+// gesetzt, erscheint sie wie gewohnt sofort. Mit dem Startpasswort geht es erst weiter, wenn ein eigenes festgelegt ist.
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { FluxLogo } from "./FluxLogo";
 import { setzeIch } from "./rechte";
 
-// Zeigt die Oberfläche erst, wenn dieses Gerät angemeldet ist. Ist kein Passwort
-// gesetzt, erscheint sie wie gewohnt sofort. Mit dem Startpasswort geht es erst weiter, wenn ein eigenes festgelegt ist.
 export function Anmeldung({ children }: { children: ReactNode }) {
   const [stand, setStand] = useState<"laedt" | "auf" | "zu" | "neu">("laedt");
   const [passwort, setPasswort] = useState(""), [name, setName] = useState(""), [mitName, setMitName] = useState(false), [start, setStart] = useState<string | null>(null), [neu, setNeu] = useState(""), [nochmal, setNochmal] = useState("");

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Meldungen des Servers. Gespeichert werden höchstens 5000 ab einer Mindeststufe.
+
 import { useCallback, useEffect, useState } from "react";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Schalter, Seite, Umschalter, type Rueckmeldung } from "./ui/Bausteine";
 import { Formular, TextFeld, WahlFeld, speichereDatei } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
 import { sende } from "./wpSteuerung";
 
-// Meldungen des Servers. Gespeichert werden höchstens 5000 ab einer Mindeststufe.
 interface Eintrag { id: number; ts: string; level: number; source: string; msg: string }
 interface Daten { logs: Eintrag[]; counts: Record<string, number>; minStoreLevel: number }
 const STUFEN = [{ v: 10, id: "debug", l: "Details", farbe: "#a9b6ae" }, { v: 20, id: "info", l: "Hinweise", farbe: "#3d9142" }, { v: 30, id: "warn", l: "Warnungen", farbe: "#c77f14" }, { v: 40, id: "error", l: "Fehler", farbe: "#c62f26" }];

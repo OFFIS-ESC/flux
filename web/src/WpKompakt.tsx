@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Hochkant gezeichnete Kurzfassung für schmale Anzeigen: Luft und Strom oben,
+// Wärmepumpe in der Mitte, Heizung oder Warmwasser unten. Bei Kesseln und Fernwärme stehen oben Brennstoff und Außentemperatur.
+
 import type { CSSProperties } from "react";
 import { nf } from "./chartUtils";
 import type { KesselDaten } from "./KesselBild";
 import { INAKTIV, LUFT, STROM, WARM, f, wasserFarben, wt, type Betrieb, type Kessel, type Werte } from "./WpSchema";
 import { QUELLE, STOFF, UEBERGABE, variante, type WpBau } from "./wpBau";
 
-// Hochkant gezeichnete Kurzfassung für schmale Anzeigen: Luft und Strom oben,
-// Wärmepumpe in der Mitte, Heizung oder Warmwasser unten. Bei Kesseln und Fernwärme stehen oben Brennstoff und Außentemperatur.
+// Die Kurzfassung selbst.
 export function Kompakt({ kessel, w, b, bau, brenn }: { brenn?: KesselDaten; kessel: Kessel | null; w: Werte | null; b: Betrieb; bau: WpBau }) {
   const { modus, cop, thermW, elektrW, quelleW, umkehr, hausAktiv: heizAktiv, wwAktiv, kompAn, dauer, fliesst } = b, c = wasserFarben(umkehr), fluss: CSSProperties = fliesst && dauer > 0 ? { animation: `wpf-flow ${dauer}s linear infinite` } : {};
   const solarAktiv = bau.solar && b.solarAktiv, heizstabAktiv = bau.heizstab && b.stabAktiv, luftW = quelleW ?? 0, erde = variante(bau) === "erde", kb = bau.kessel, kd = brenn, bAn = kd?.r.an ?? false, fanAn = erde ? kompAn : !w?.abtauen && (kompAn || (w?.luefterRpm ?? 0) > 0), tank = bau.tank || !!kb?.kombi, hb = tank ? 172 : 356, hm = tank ? 88 : 180;

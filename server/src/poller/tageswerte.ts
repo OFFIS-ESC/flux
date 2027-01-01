@@ -27,6 +27,7 @@ import { day, live, now, settings, sourceEnabled, sources } from "./zustand.js";
 export const energyAnchorKey = (id: string) => `src_${id}_energy_reset`;
 // Spezielle Anker für grid (zwei Zähler):
 export const gridInAnchorKey = (id: string) => `src_${id}_gridIn_reset`;
+// Schlüssel, unter dem der Anfangsstand der Einspeisung eines Netzzählers liegt.
 export const gridOutAnchorKey = (id: string) => `src_${id}_gridOut_reset`;
 // AC-Speicher: getrennte Anker für Ladung (aenergy=energyTotal) und Entladung
 // (ret_aenergy=energyReturnTotal).
@@ -215,6 +216,7 @@ function dayDiff(anchorKey: string, energy: number | undefined | null): number {
 const startDaySums: Record<string, number> = {};
 let startDaySumsLoaded = false;
 
+// Schon gespeicherte Werte des laufenden Tages laden, damit ein Neustart nichts verliert.
 export function loadStartDaySums(force = false): void {
   if (startDaySumsLoaded && !force) return;
   startDaySumsLoaded = true;
@@ -1103,6 +1105,7 @@ export function currentDayHistory(): HistoryEntry | null {
   };
 }
 
+// Tageswechsel: den vergangenen Tag abschließen und die Zähler neu ansetzen.
 export function newDay(resetAnchors = true): void {
   const { date, hours, minutes } = now();
   const initDone = db.getInitDone();

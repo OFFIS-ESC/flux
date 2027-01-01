@@ -74,6 +74,7 @@ const LEER_LIMIT: EebusLimit = { aktiv: false, wert: 0, dauerSek: null, gesetztA
 // Wird von außen (index.ts) mit der Growatt-Ansteuerung verbunden, um eine
 // Modul-Zirkularität zu vermeiden. Bekommt (aktiv, wattLimit).
 let lppUmsetzung: ((aktiv: boolean, wert: number) => void) | null = null;
+// Was geschieht bei einer Begrenzung der Einspeisung? Gesetzt von start.ts, umgesetzt in lppControl.ts.
 export function setLppUmsetzung(fn: (aktiv: boolean, wert: number) => void): void {
   lppUmsetzung = fn;
 }
@@ -84,6 +85,7 @@ function meldeLpp(aktiv: boolean, wert: number): void {
 // Hook für Benachrichtigungen bei Limit-Flanken (§9/§14a ein/aus). Wird von
 // index.ts mit dem ntfy-Versand verbunden. Bekommt (useCase, aktiv, wert, dauerSek).
 let limitFlankeCb: ((useCase: EebusUseCase, aktiv: boolean, wert: number, dauerSek: number | null) => void) | null = null;
+// Aufruf, sobald eine Begrenzung beginnt oder endet, etwa für Nachrichten.
 export function setLimitFlankeHandler(fn: (useCase: EebusUseCase, aktiv: boolean, wert: number, dauerSek: number | null) => void): void {
   limitFlankeCb = fn;
 }
@@ -125,7 +127,9 @@ function addLog(e: Omit<EebusLogEntry, "ts">): void {
 
 // --- Öffentliche Lese-API (für Endpunkte) ---
 export function getEebusState(): EebusState { return { ...state, lpc: { ...state.lpc }, lpp: { ...state.lpp } }; }
+// Protokoll der Steuerbox, neueste zuerst.
 export function getEebusLog(limit = 200): EebusLogEntry[] { return logbuch.slice(0, Math.max(1, Math.min(limit, LOG_MAX))); }
+// Protokoll der Steuerbox leeren.
 export function clearEebusLog(): void { logbuch = []; try { db.clearEebusLogPersisted("eebus"); } catch { /* ignore */ } }
 
 // --- Konfiguration ---
@@ -208,7 +212,9 @@ export function setEigenerSki(ski: string | null): void {
 
 // Adresse des Sidecar-HTTP-Interface (für Konfig-Weitergabe/Statusabfrage).
 let sidecarHttp = "http://127.0.0.1:4721";
+// Adresse des Hilfsprogramms, das EEBUS spricht.
 export function getSidecarHttp(): string { return sidecarHttp; }
+// Adresse des Hilfsprogramms ändern. Leeres wird übergangen.
 export function setSidecarHttp(url: string): void { if (url) sidecarHttp = url; }
 
 // Ein aktives Limit überlebt einen Neustart von FLUX, etwa bei einem Update. Die
@@ -216,6 +222,7 @@ export function setSidecarHttp(url: string): void { if (url) sidecarHttp = url; 
 // Limits gelten danach höchstens so lange wie die Failsafe-Dauer, falls die Aufhebung
 // während des Neustarts verloren ging.
 function merkeLimits(): void { try { db.setSettingRaw("eebusLimits", JSON.stringify({ lpc: state.lpc, lpp: state.lpp })); } catch { /* Anzeige läuft weiter */ } }
+// Begrenzungen, die vor einem Neustart galten, wieder in Kraft setzen, soweit sie nicht abgelaufen sind.
 export function stelleLimitsWiederHer(): void {
   let p: any; try { p = JSON.parse(db.getSettingRaw("eebusLimits") ?? "null"); } catch { return; }
   if (!p || !state.enabled) return;
@@ -281,6 +288,7 @@ export function serializeEebusConfig(): string {
     lppFailsafe: state.lppFailsafe,
   });
 }
+// Gespeicherte Einstellungen übernehmen.
 export function loadEebusConfig(raw: string | null): void {
   if (!raw) return;
   try {

@@ -49,6 +49,7 @@ export interface BilanzZeile {
   preisCt: number | null;           // je kWh Wärme, ohne Grundpreis und Wartung
   tage: TagWerte[];
 }
+// Je Erzeuger: was hineinging, welche Wärme herauskam und was sie gekostet hat.
 export function waermebilanz(von: string, bis: string, quellen: SourceConfig[] = db.loadSources()): BilanzZeile[] {
   const zaehler = brennstoffZaehler(quellen), a = db.dayBounds(von).von, b = db.dayBounds(bis).bis, heute = tagIso(new Date()), name = (id: string) => quellen.find((s) => s.id === id)?.label ?? id, zeilen: BilanzZeile[] = [];
   const waermeJeTag = (id: string) => { const m = new Map<string, number>(); for (const q of db.getWaermeViertelstunden(id, a, b)) { const t = tagIso(new Date(Date.parse(q.ts) - 60_000)); m.set(t, (m.get(t) ?? 0) + q.kwh); } return m; };
@@ -84,6 +85,7 @@ export function waermebilanz(von: string, bis: string, quellen: SourceConfig[] =
 
 // Zusammengefasst je Tag oder Monat, für Balken.
 export interface VerlaufPunkt { k: string; je: Record<string, { waerme: number | null; kosten: number | null; co2Kg: number; ein: number }>; grund: number; bonus: number }
+// Bilanz je Tag oder Monat für das Diagramm.
 export function verlauf(z: BilanzZeile[], raster: "tag" | "monat", von: string, bis: string): VerlaufPunkt[] {
   const m = new Map<string, VerlaufPunkt>(); for (const t of alleTage(von, bis)) { const k = raster === "tag" ? t : t.slice(0, 7); if (!m.has(k)) m.set(k, { k, je: {}, grund: 0, bonus: 0 }); }
   const plus = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : a + b);
@@ -103,11 +105,13 @@ export function energiekosten(von: string, bis: string): { strom: number; vergue
 // Preis einer Kilowattstunde Wärme gerade jetzt. Die Arbeitszahl kommt aus vergangenen Tagen mit ähnlicher
 // Außentemperatur, denn eine Regel soll entscheiden, bevor die Wärmepumpe läuft.
 export interface Preisvergleich { wp: number | null; brennstoff: number | null; vorteil: number | null; arbeitszahl: number | null }
+// Arbeitszahl an vergangenen Tagen mit ähnlicher Außentemperatur. null bei zu wenigen Tagen.
 export function arbeitszahlBei(aussen: number | null, heute = tagIso(new Date())): number | null {
   const seit = alleTage(heute, heute)[0].replace(/^\d{4}/, (j) => String(Number(j) - 1)), r = wpAuswahl().flatMap((id) => db.getWpKpiRange(seit, heute, id)).sort((x, y) => x.tag.localeCompare(y.tag)).filter((x) => x.waermeHeizKwh > 2 && x.energieHeizKwh > 0.5), nah = aussen == null ? [] : r.filter((x) => (x.aussenTempHeiz ?? x.aussenTempTag) != null && Math.abs((x.aussenTempHeiz ?? x.aussenTempTag)! - aussen) <= 3), l = nah.length >= 3 ? nah : r.slice(-30);
   const w = l.reduce((n, x) => n + x.waermeHeizKwh, 0), e = l.reduce((n, x) => n + x.energieHeizKwh, 0); return l.length >= 3 && e > 0 ? w / e : null;
 }
 let vglCache: { ts: number; b: number | null; az: number | null; aussen: number | null } | null = null;
+// Was kostet eine Kilowattstunde Wärme gerade aus Wärmepumpe und Brennstoff (Cent)? Strompreise in Euro, Überschuss in Watt.
 export function preisvergleich(stromEur: number, verguetungEur: number, ueberschussW: number, aussen: number | null, jetzt = Date.now()): Preisvergleich {
   if (!vglCache || jetzt - vglCache.ts > 300_000 || jetzt < vglCache.ts || Math.abs((vglCache.aussen ?? 99) - (aussen ?? 99)) > 1) {
     const z = brennstoffZaehler(), p = z.map((x) => waermepreisCt(x, z)).filter((x): x is number => x != null); vglCache = { ts: jetzt, aussen, b: p.length ? Math.min(...p) : null, az: z.length ? arbeitszahlBei(aussen) : null };
@@ -116,4 +120,5 @@ export function preisvergleich(stromEur: number, verguetungEur: number, uebersch
   const { b, az } = vglCache, strom = (ueberschussW > 500 ? verguetungEur : stromEur) * 100, wp = az ? strom / az : null;
   return { wp, brennstoff: b, vorteil: wp != null && b != null ? b - wp : null, arbeitszahl: az };
 }
+// Zwischenstand verwerfen, damit geänderte Preise sofort gelten.
 export const vergleichNeu = () => { vglCache = null; };

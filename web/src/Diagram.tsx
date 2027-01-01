@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Energiefluss der Gesamtansicht: zeichnet Leistungen und Pfeile zwischen Netz, Haus, PV,
+// Speicher, Auto und Wärmepumpe.
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { nf } from "./chartUtils";
 import type { Ausstattung } from "./ausstattung";

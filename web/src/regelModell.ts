@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
-
-import { useEffect, useState } from "react";
-import type { Ausstattung } from "./ausstattung";
-import { nf } from "./chartUtils";
-
 // Regeln der Automatisierung (Spiegel des Servermodells) und Beschreibung aller
 // Bedingungen und Aktionen: welche Eingaben sie brauchen und wie sie als Satz
 // lauten. Fehlt ein Wert, den der Server zwingend braucht, zeigt die Oberfläche
 // „bitte wählen" statt eines Vorgabewerts, der gar nicht gespeichert ist.
+
+import { useEffect, useState } from "react";
+import type { Ausstattung } from "./ausstattung";
+import { nf } from "./chartUtils";
 
 export interface Bedingung { id: string; kind: string; [k: string]: any }
 export interface Gruppe { logic: "and" | "or"; conditions: Bedingung[]; groups?: Gruppe[] }
@@ -22,6 +21,7 @@ interface Hue { serviceId: string; name: string; kind: string; room?: string; so
 interface Hub { id: string; name: string; room?: string; kind: string; datapoint: string; schaltbar?: boolean; sourceId: string; istGruppe?: boolean; einheit?: string }
 export interface Daten { quellen: Optionen; schaltbar: Optionen; speicher: Optionen; hue: Hue[]; hub: Hub[]; alarm: Optionen; kameras: Optionen; vallox: Optionen; luft: Optionen; drucker: Optionen; auto: Optionen; sprit: Optionen; evcc: Optionen; klima: Optionen; platzhalter: Optionen; regeln: Optionen }
 const LEER: Daten = { quellen: [], schaltbar: [], speicher: [], hue: [], hub: [], alarm: [], kameras: [], vallox: [], luft: [], drucker: [], auto: [], sprit: [], evcc: [], klima: [], platzhalter: [], regeln: [] };
+// Auswahllisten für Regeln laden: Quellen, Geräte, Szenen und Kanäle.
 export function useRegelDaten(regeln: Optionen): Daten {
   const [d, setD] = useState<Daten>(LEER);
   useEffect(() => {
@@ -47,6 +47,7 @@ const jaNein = (l: string, w: boolean | undefined, ja: string, nein: string, k: 
 const nurEins = (o: Optionen) => (o.length === 1 ? o[0][0] : undefined);
 const name = (o: Optionen, id: any, leer = "?") => o.find(([v]) => v === String(id))?.[1] ?? (!id ? leer : o.length ? "nicht mehr vorhanden" : "…");
 const z = (v: any) => (typeof v === "number" ? nf(v, Number.isInteger(v) ? 0 : v < 10 && v > -10 ? 2 : 1).replace(/(,\d*?)0+$/, "$1").replace(/,$/, "") : "?");
+// Ist eine nötige Eingabe noch leer?
 export const fehlt = (f: Feldart[]) => f.some((x) => !x.frei && (x.w == null || x.w === "" || (x.art === "wahl" && !!x.o?.length && !x.o.some(([v]) => v === x.w))));
 
 const OPS: Optionen = [[">", "über"], [">=", "mindestens"], ["<", "unter"], ["<=", "höchstens"], ["==", "genau"], ["!=", "ungleich"]];
@@ -54,6 +55,7 @@ const op = (o?: string) => OPS.find(([v]) => v === o)?.[1] ?? "?";
 const GL: Optionen = [["gt", "über"], ["lt", "unter"]];
 const gl = (c?: string) => (c === "lt" ? "unter" : "über");
 const TAGE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+// Wochentage in Kurzform. Alle Tage ergeben leeren Text.
 export const tageText = (t?: number[]) => { if (!t?.length || t.length === 7) return ""; const s = [...t].sort().join(); return s === "1,2,3,4,5" ? "Mo bis Fr" : s === "0,6" ? "am Wochenende" : [1, 2, 3, 4, 5, 6, 0].filter((x) => t.includes(x)).map((x) => TAGE[x]).join(", "); };
 
 const GROESSEN: Array<[string, string, string]> = [["ueberschuss", "PV-Überschuss", "W"], ["pvPower", "PV-Erzeugung", "W"], ["gridPower", "Netzbezug", "W"], ["hausverbrauch", "Hausverbrauch", "W"], ["sourcePower", "Leistung eines Geräts", "W"], ["batterySoC", "Ladestand der Batterie", "%"], ["tankUp", "Warmwasser oben", "°C"], ["tankDown", "Warmwasser unten", "°C"], ["spotpreis", "Börsenstrompreis", "ct/kWh"], ["bezugspreisBrutto", "Strompreis dynamisch, brutto", "ct/kWh"], ["drosselVorteilCt", "Vorteil, PV zu drosseln", "ct/kWh"], ["wasserverbrauch", "Wasserverbrauch dieser Viertelstunde", "l"], ["wpVorteilCt", "Preisvorteil der Wärmepumpe je kWh Wärme", "ct/kWh"], ["waermepreisWp", "Wärmepreis der Wärmepumpe", "ct/kWh"], ["waermepreisBrennstoff", "Wärmepreis des Brennstoffs", "ct/kWh"]];
@@ -166,15 +168,24 @@ export function regelOhne(a: Ausstattung, d: Daten): string[] {
   return l.flatMap(([da, k]) => (da ? [] : k));
 }
 const GROESSE_BRAUCHT: Record<string, (a: Ausstattung) => boolean> = { ueberschuss: (a) => a.pv, pvPower: (a) => a.pv, drosselVorteilCt: (a) => a.pv, batterySoC: (a) => a.speicher, tankUp: (a) => a.tank, tankDown: (a) => a.tank, wasserverbrauch: (a) => a.wasser, wpVorteilCt: (a) => a.wp && a.brennstoff, waermepreisWp: (a) => a.wp, waermepreisBrennstoff: (a) => a.brennstoff };
+// Gibt es diese Messgröße in diesem Haus?
 export const groessePasst = (a: Ausstattung, v: string) => GROESSE_BRAUCHT[v]?.(a) ?? true;
 
 // ---- Regel als Ganzes ------------------------------------------------------
 export const uid = () => Math.random().toString(36).slice(2, 10);
+// Alle Bedingungen samt denen in Gruppen.
 export const alleBedingungen = (g: Gruppe): Bedingung[] => [...(g?.conditions ?? []), ...(g?.groups ?? []).flatMap(alleBedingungen)];
+// Bedingung als Satz.
 export const bSatz = (c: Bedingung, d: Daten) => BEDINGUNGEN[c.kind]?.satz(c, d, "on") ?? c.kind;
+// Aktion als Satz.
 export const aSatz = (a: Aktion, d: Daten, p: Phase) => AKTIONEN[a.type]?.satz(a, d, p) ?? a.type;
+// Ist die Bedingung unvollständig?
 export const bFehlt = (c: Bedingung, d: Daten) => fehlt(BEDINGUNGEN[c.kind]?.felder(c, d, "on") ?? []);
+// Ist die Aktion unvollständig?
 export const aFehlt = (a: Aktion, d: Daten, p: Phase) => fehlt(AKTIONEN[a.type]?.felder(a, d, p) ?? []);
+// Ganze Gruppe von Bedingungen als Satz.
 export const gSatz = (g: Gruppe, d: Daten): string => [...(g.conditions ?? []).map((c) => bSatz(c, d)), ...(g.groups ?? []).map((x) => `(${gSatz(x, d)})`)].join(g.logic === "or" ? " oder " : " und ");
+// Leere Regel, abgeschaltet.
 export const neueRegel = (groupId?: string): Regel => ({ id: uid(), name: "Neue Regel", enabled: false, groupId, onWhen: { logic: "and", conditions: [] }, offWhen: { logic: "or", conditions: [] }, onActions: [], offActions: [], notifyOnActivate: false, expiresAt: null });
+// Regel samt neuen Kennungen kopieren.
 export function kopiere(r: Regel): Regel { const g = (x: Gruppe): Gruppe => ({ ...x, conditions: x.conditions.map((c) => ({ ...c, id: uid() })), groups: x.groups?.map(g) }); return { ...structuredClone(r), id: uid(), name: `${r.name} (Kopie)`, enabled: false, showOnOverview: false, onWhen: g(r.onWhen), offWhen: g(r.offWhen) }; }

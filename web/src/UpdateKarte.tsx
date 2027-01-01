@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Hinweis auf eine neue Version und die Karte „Version und Updates“.
+
 import { useEffect, useRef, useState } from "react";
 import { Hinweisbox, Karte, Schalter } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
@@ -77,6 +79,7 @@ export function UpdateBanner({ navigate }: { navigate: (r: string) => void }) {
   );
 }
 
+// Installierte Version, Suche nach Updates und Einspielen.
 export function UpdateKarte() {
   const { s, busy, fehler, tue, installieren, paket } = useAktionen(), gesucht = useRef(false);
   // Beim Öffnen der Seite gleich nachsehen, außer gerade eben war schon jemand hier.

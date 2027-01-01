@@ -601,11 +601,14 @@ export interface HubConfig {
   host: string; port?: number;
   hcuAuthToken?: string; hcuSgtin?: string; hcuDoorLockPin?: string;
 }
+// Alle Geräte einer Zentrale lesen: Homematic CCU, Homematic IP HCU oder Home Assistant.
 export async function pollHub(cfg: HubConfig): Promise<HubSnapshot> {
   if (cfg.hubTyp === "hcu") return pollHcuHub({ host: cfg.host, port: cfg.port, authToken: cfg.hcuAuthToken, sgtin: cfg.hcuSgtin });
   return pollCcuHub(cfg.host, cfg.port ?? 80);
 }
+// Zugangsdaten einer Zentrale aus der Quelle.
 export const hubKonfig = (s: SourceConfig): HubConfig => ({ hubTyp: s.hubTyp, host: s.ccuHost ?? "", port: s.ccuPort, hcuAuthToken: s.hcuAuthToken, hcuSgtin: s.hcuSgtin, hcuDoorLockPin: s.hcuDoorLockPin, haGeraete: s.haGeraete });
+// Einen Datenpunkt der Zentrale setzen. Was erlaubt ist, hängt von der Art der Zentrale ab.
 export async function schalteHub(cfg: HubConfig, id: string, wert: number | boolean | string): Promise<{ ok: boolean; error?: string }> {
   if (cfg.hubTyp === "homeassistant") return schalteHaus(cfg.haGeraete ?? [], id, wert);
   if (cfg.hubTyp === "hcu") return schalteHcuDatenpunkt({ host: cfg.host, port: cfg.port, authToken: cfg.hcuAuthToken, sgtin: cfg.hcuSgtin, doorLockPin: cfg.hcuDoorLockPin }, id, wert);
@@ -643,9 +646,12 @@ export async function loeseSirenAus(cfg: HubConfig, ausloesen: boolean): Promise
   }
 }
 
+// Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
 export function setHubSnapshot(sourceId: string, snap: HubSnapshot): void { snapshots.set(sourceId, snap); }
+// Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
 export function getHubSnapshot(sourceId: string): HubSnapshot | undefined { return snapshots.get(sourceId); }
 
+// Datenpunkte aller Zentralen, mit der Kennung ihrer Quelle.
 export function getAllHubSubDevices(): Array<HubSubDevice & { sourceId: string }> {
   const out: Array<HubSubDevice & { sourceId: string }> = [];
   for (const [sid, snap] of snapshots) {

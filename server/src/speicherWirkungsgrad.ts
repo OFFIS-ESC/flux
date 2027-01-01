@@ -20,6 +20,7 @@ const ZEITRAUM_TAGE = 365;
 const CACHE_MS = 10 * 60 * 1000;
 let cache: { zeit: number; wert: SpeicherWirkungsgrad } | null = null;
 
+// Wirkungsgrad aus geladener und entladener Energie. Bei zu wenig Daten ein Ersatzwert.
 export function wirkungsgradAus(ladungKwh: number, entladungKwh: number): SpeicherWirkungsgrad {
   if (ladungKwh < MIN_LADUNG_KWH || entladungKwh <= 0) return { wert: ERSATZWERT, gemessen: false };
   const w = entladungKwh / ladungKwh;
@@ -28,6 +29,7 @@ export function wirkungsgradAus(ladungKwh: number, entladungKwh: number): Speich
   return { wert: w, gemessen: true };
 }
 
+// Gemessener Wirkungsgrad der Speicher, mit Zwischenspeicher.
 export function speicherWirkungsgrad(): SpeicherWirkungsgrad {
   if (cache && Date.now() - cache.zeit < CACHE_MS) return cache.wert;
   const iso = (d: Date) =>

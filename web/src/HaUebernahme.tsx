@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Übernahme aus Home Assistant: die Zuordnung des Energie-Dashboards und die vergangenen Werte.
+
 import { useCallback, useEffect, useState } from "react";
 import { EntitaetFeld, haNeuLaden } from "./HaEntitaet";
 import { Hinweisbox, Karte, Schalter, type Rueckmeldung } from "./ui/Bausteine";
 import { Formular } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
 
-// Übernahme aus Home Assistant: die Zuordnung des Energie-Dashboards und die vergangenen Werte.
 interface Wert { platz: string; l: string; einheit: string; entitaet: string; name: string | null; wert: string | null }
 interface Posten { schluessel: string; name: string; raum: string | null; rolleText: string; werte: Wert[]; hinweis?: string; gewaehlt: boolean; sperre?: string }
 interface Vorschau { ok: boolean; verbunden: boolean; eingerichtet: boolean; posten: Posten[]; error?: string }
@@ -15,6 +16,7 @@ interface Verlauf { laeuft: boolean; anteil: number; monat: string | null; ergeb
 const P = "api/homeassistant", datum = (s: string) => s.slice(0, 10).split("-").reverse().join(".");
 type Melde = (m: Rueckmeldung) => void;
 
+// Zuordnungen des Energie-Dashboards prüfen und als Quellen übernehmen.
 export function EnergieDashboard({ melde, fertig, imAssistent }: { melde: Melde; fertig?: () => void; imAssistent?: boolean }) {
   const [v, setV] = useState<Vorschau | null>(null), [app, setApp] = useState(false), [wahl, setWahl] = useState<Set<string>>(new Set()), [alt, setAlt] = useState(true), [busy, setBusy] = useState(false), [runde, setRunde] = useState(0);
   // Geänderte Zuordnungen je Eintrag: Platz -> Entität. Leer heißt, der Wert wird nicht verwendet.

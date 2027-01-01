@@ -36,6 +36,7 @@ export const PORT = Number(process.env.FLUX_PORT) || appOption("port") || (DEMO 
 // deshalb ist der von FLUX dort nur auf Wunsch an und bekommt 1885. Bis v772 war 1884 vorgegeben. Steht das noch in
 // den Einstellungen, gilt trotzdem 1885, sonst startet einer der beiden nicht.
 export const MOSQUITTO_PORTS = [1883, 1884, 8883, 8884];
+// Port des eingebauten Brokers. 1884 gehört dem Mosquitto von Home Assistant und wird zu 1885.
 export const brokerPort = (wahl: number) => (!wahl || wahl === 1884 ? 1885 : wahl);
 export const BROKER_UMGEZOGEN = ALS_APP && appBroker() && appOption("mqtt_broker_port") === 1884;
 const ausUmgebung = Number(process.env.FLUX_MQTT_PORT?.trim() || NaN);

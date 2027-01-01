@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Einstellungen, Home Assistant: Verbindung zum MQTT-Broker und Auswahl der Geräte.
+
 import { useCallback, useEffect, useState } from "react";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Meldung, Schalter, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { AnlageZuerst } from "./anlageStand";
@@ -9,7 +11,6 @@ import { EnergieDashboard } from "./HaUebernahme";
 import { Formular, GeheimFeld, TextFeld } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
 
-// Einstellungen, Home Assistant: Verbindung zum MQTT-Broker und Auswahl der Geräte.
 interface Geraet { id: string; name: string; art: string; raum: string | null; da: boolean; an: boolean; zaehler: string[]; werte: number }
 interface Stand { konfig: { an: boolean; adresse: string; benutzer: string; praefix: string; ohne: string[]; bedienung: string[]; passwortGesetzt: boolean }; app: boolean; demo: boolean; verbunden: boolean; fehler: { text: string; tun?: string } | null; zuletzt: number | null; geraete: Geraet[]; bedienung: Funktion[]; letzter: { zeit: number; name: string; wert: string; ok: boolean; error?: string } | null }
 interface Funktion { id: string; gruppe: string; name: string; hinweis: string | null; frei: boolean; gesendet: boolean }

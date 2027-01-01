@@ -65,6 +65,7 @@ function loadFontSizes() {
   return out;
 }
 
+// Alle Einstellungen zu Tarif und Netzentgelt, fehlende mit Vorgabewerten. Für einen bestimmten Tag effectiveSettings nehmen.
 export function loadSettings(): Settings {
   let lastWindows: Settings["lastWindows"];
   try {
@@ -153,6 +154,7 @@ export function saveSettings(s: Partial<Settings>): void {
     setSetting("fontSizes", JSON.stringify(s.fontSizes));
 }
 
+// Eine einzelne Einstellung speichern.
 export function saveSetting(key: string, value: number | string): void {
   setSetting(key, value);
 }
@@ -168,6 +170,7 @@ const NOTIFY_DEFAULTS: NotifySettings = {
   notifyAnomalie: {},
 };
 
+// Wann FLUX benachrichtigt. Fehlende Angaben werden mit Vorgaben ergänzt.
 export function loadNotifySettings(): NotifySettings {
   const raw = getSetting("notifySettings");
   let parsed: any = {};
@@ -194,6 +197,7 @@ export interface NtfyChannel { id: string; name: string; server: string; topic: 
 // Routing: Auslöser-ID -> Liste von Kanal-IDs.
 export type NotifyRouting = Record<string, string[]>;
 
+// Kanäle für Nachrichten.
 export function loadNtfyChannels(): NtfyChannel[] {
   const raw = getSetting("ntfyChannels");
   if (raw) { try { const p = JSON.parse(raw); if (Array.isArray(p)) return p; } catch { /* ignore */ } }
@@ -202,18 +206,22 @@ export function loadNtfyChannels(): NtfyChannel[] {
   if (alt.topic) return [{ id: "ch_default", name: "Standard", server: alt.server, topic: alt.topic, priority: 3, enabled: alt.enabled }];
   return [];
 }
+// Kanäle für Nachrichten speichern.
 export function saveNtfyChannels(channels: NtfyChannel[]): void {
   setSettingRaw("ntfyChannels", JSON.stringify(channels));
 }
+// Welche Nachricht geht an welchen Kanal?
 export function loadNotifyRouting(): NotifyRouting {
   const raw = getSetting("notifyRouting");
   if (raw) { try { const p = JSON.parse(raw); if (p && typeof p === "object") return p; } catch { /* ignore */ } }
   return {};
 }
+// Zuordnung von Nachrichten zu Kanälen speichern.
 export function saveNotifyRouting(routing: NotifyRouting): void {
   setSettingRaw("notifyRouting", JSON.stringify(routing));
 }
 
+// Einzelne Angaben ändern, die übrigen bleiben.
 export function saveNotifySettings(s: Partial<NotifySettings>): void {
   const merged = { ...loadNotifySettings(), ...s };
   setSetting("notifySettings", JSON.stringify(merged));
@@ -249,6 +257,7 @@ function ensurePerioden(): void {
   }
 }
 
+// Stromtarife mit dem Tag, ab dem sie gelten.
 export function loadStromtarifPerioden(): StromtarifPeriode[] {
   ensurePerioden();
   const list = loadPerioden<StromtarifPeriode>("stromtarifPerioden") ?? [];
@@ -262,14 +271,17 @@ export function loadStromtarifPerioden(): StromtarifPeriode[] {
     return { ...p, werte: w };
   });
 }
+// Pauschale nach § 14a EnWG, Modul 1, je Zeitraum.
 export function loadModul1Perioden(): Modul1Periode[] {
   ensurePerioden();
   return loadPerioden<Modul1Periode>("modul1Perioden") ?? [];
 }
+// Zeitvariable Netzentgelte nach § 14a EnWG, Modul 3, je Zeitraum.
 export function loadModul3Perioden(): Modul3Periode[] {
   ensurePerioden();
   return loadPerioden<Modul3Periode>("modul3Perioden") ?? [];
 }
+// Wasserpreise je Zeitraum.
 export function loadWasserPerioden(): WasserPeriode[] {
   ensurePerioden();
   return loadPerioden<WasserPeriode>("wasserPerioden") ?? [];
@@ -277,26 +289,32 @@ export function loadWasserPerioden(): WasserPeriode[] {
 
 // Verträge für Leitungsenergie. Vorgabe sind übliche Umrechnungswerte und ein noch leerer Preis.
 const BRENNSTOFF_LEER = { arbeitspreisCt: 0, grundpreisMonat: 0, leistungspreisJahr: 0, anschlussKw: 0, brennwert: 11.2, zustandszahl: 0.95, sofortbonus: 0, neukundenbonus: 0 };
+// Verträge für Gas oder Fernwärme je Zeitraum.
 export function loadBrennstoffPerioden(art: "gas" | "fernwaerme"): BrennstoffPeriode[] {
   const l = getSetting(`${art}Perioden`) ? loadPerioden<BrennstoffPeriode>(`${art}Perioden`) : null;
   return l?.length ? l.map((p) => ({ ...p, werte: { ...BRENNSTOFF_LEER, ...p.werte } })) : [{ gueltigAb: MIN_DATE, werte: { ...BRENNSTOFF_LEER } }];
 }
+// Verträge für Gas oder Fernwärme speichern.
 export function saveBrennstoffPerioden(art: "gas" | "fernwaerme", p: BrennstoffPeriode[]): void { setSetting(`${art}Perioden`, JSON.stringify(p)); }
 
+// Stromtarife speichern und den heute gültigen in die Einstellungen übernehmen.
 export function saveStromtarifPerioden(p: StromtarifPeriode[]): void {
   setSetting("stromtarifPerioden", JSON.stringify(p));
   // Die zeitlosen Settings weiter mit der HEUTE gültigen Periode synchron halten,
   // damit Anzeigen/Altpfade, die noch loadSettings() nutzen, konsistent sind.
   syncSettingsFromPerioden();
 }
+// Wie saveStromtarifPerioden, für Modul 1.
 export function saveModul1Perioden(p: Modul1Periode[]): void {
   setSetting("modul1Perioden", JSON.stringify(p));
   syncSettingsFromPerioden();
 }
+// Wie saveStromtarifPerioden, für Modul 3.
 export function saveModul3Perioden(p: Modul3Periode[]): void {
   setSetting("modul3Perioden", JSON.stringify(p));
   syncSettingsFromPerioden();
 }
+// Wie saveStromtarifPerioden, für Wasser.
 export function saveWasserPerioden(p: WasserPeriode[]): void {
   setSetting("wasserPerioden", JSON.stringify(p));
   syncSettingsFromPerioden();

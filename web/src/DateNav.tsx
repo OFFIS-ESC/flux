@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
-
-import { Blaettern } from "./ui/Bausteine";
-import { isoLokal, plusTage } from "./ui/zeitraum";
-
 // Datumsauswahl mit Schnell-Navigation (Vortag / Folgetag) für Tagescharts.
 // Der "Folgetag"-Pfeil ist deaktiviert, sobald der nächste Tag über die
 // erlaubte Obergrenze (Default: heute) hinausginge. Optional lässt sich eine
 // Untergrenze (min) setzen; dann ist auch der "Vortag"-Pfeil begrenzt.
+
+import { Blaettern } from "./ui/Bausteine";
+import { isoLokal, plusTage } from "./ui/zeitraum";
+
 export function DateNav({ value, onChange, min, max = isoLokal(), label = "", disabled = false }: {
   value: string; onChange: (iso: string) => void; min?: string; max?: string; label?: string; disabled?: boolean;
 }) {

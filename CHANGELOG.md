@@ -2,6 +2,12 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v818
+
+- Dokumentation für Entwickler: Architektur und Datenfluss, Anleitungen zum Erweitern, Verzeichnis aller Quelldateien, Datenbank und Schnittstellen. Die drei Verzeichnisse entstehen aus dem Code, ein Test hält sie aktuell
+- Quellcode: Jede Datei und jede öffentliche Funktion ist beschrieben, mit Einheit, Vorzeichen und Sonderfällen
+- Datenverwaltung: Der Tag der Umstellung auf Winterzeit galt immer als unvollständig, obwohl nichts fehlte
+
 ## v817
 
 - Grundriss: Die Wände sind farbig, schon während des Ziehens. Außenwände sind blau, Wände zwischen beheizten Räumen grau, Wände zu unbeheizten Räumen orange. So fallen Lücken sofort auf

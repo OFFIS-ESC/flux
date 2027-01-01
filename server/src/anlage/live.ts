@@ -28,6 +28,7 @@ export interface TeilLive { an: boolean | null; w?: number; ww?: boolean | null;
 const nf = (v: number, n: number) => v.toLocaleString("de-DE", { minimumFractionDigits: n, maximumFractionDigits: n }), watt = (w: number) => (Math.abs(w) >= 1000 ? `${nf(Math.abs(w) / 1000, 1)} kW` : `${nf(Math.abs(Math.round(w)), 0)} W`), grad = (v: number) => `${nf(v, 1)} °C`;
 const AB = 10; // W, darunter gilt ein Gerät als aus
 
+// Aktuelle Werte zu allen Bausteinen des Modells, für das Anlagenschema und die Seite „Gebäude & Anlagen“.
 export function anlageLive(a: Anlage): { teile: Record<string, TeilLive>; aussen: number | null; raum: number | null } {
   const alle = getSources(), jetzt = Date.now(), brenn = brennstoffLive(powerOf), erz = waermeerzeuger(alle), out: Record<string, TeilLive> = {};
   const antwortet = (q: SourceConfig) => { const t = sourceStatus[q.id]?.lastSuccess; return t != null && jetzt - t < Math.max(180_000, (q.intervalSec ?? 5) * 4000); };

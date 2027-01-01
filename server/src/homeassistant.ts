@@ -24,6 +24,7 @@ import { APP_VERSION } from "./version.js";
 export interface HaKonfig { an: boolean; adresse: string; benutzer: string; passwort: string; praefix: string; ohne: string[]; bedienung: string[] } // ohne: nicht gesendete Quellen, bedienung: freigegebene Befehle
 const LEER: HaKonfig = { an: false, adresse: "", benutzer: "", passwort: "", praefix: "homeassistant", ohne: [], bedienung: [] };
 const lies = <T>(k: string, sonst: T): T => { try { return JSON.parse(db.getSettingRaw(k) || "null") ?? sonst; } catch { return sonst; } };
+// Einstellungen für den Weg nach Home Assistant.
 export const haKonfig = (): HaKonfig => ({ ...LEER, ...lies<Partial<HaKonfig>>("haKonfig", {}) });
 
 // Eigene Kennung, damit zwei FLUX am selben Broker sich nicht in die Quere kommen. Sie
@@ -80,6 +81,7 @@ function anmeldung(g: Geraet, ents: Record<string, Entitaet>, weg: Array<[string
   });
 }
 
+// Geänderte Geräte und Werte an Home Assistant senden.
 export function haSende(): void {
   if (!client || !verbunden) return;
   const k = haKonfig(), i = instanz(), merk = bekannt(), vorher = JSON.stringify(merk), alle = baueGeraete(), geraete = alle.filter((g) => !k.ohne.includes(g.id)), frei = freigegeben(k, alle);
@@ -125,6 +127,7 @@ function trenne(): Promise<void> {
   return new Promise((ok) => { const fertig = () => { clearTimeout(t); ok(); }, t = setTimeout(() => { c.end(true); ok(); }, 3000); if (warVerbunden) c.publish(`flux/${instanz()}/status`, "offline", { retain: true, qos: 1 }, () => c.end(false, {}, fertig)); else c.end(true, {}, fertig); });
 }
 
+// Verbindung nach Home Assistant neu aufbauen, auch nach geänderten Einstellungen.
 export async function starteHomeAssistant(): Promise<void> {
   const ich = ++startNr; await trenne(); fehler = null; haGesehen = null;
   const k = haKonfig().an ? await mitDienst(haKonfig()) : haKonfig(), url = brokerUrl(k.adresse);
@@ -143,14 +146,17 @@ export async function starteHomeAssistant(): Promise<void> {
   c.on("message", (t, p, paket) => { if (t !== `${praefix(k)}/status`) return befehl(t, p.toString(), paket.retain); if (p.toString() !== "online") return; haGesehen = Date.now(); setTimeout(() => { if (client === c) { gesendet.clear(); haSende(); } }, 1000 + Math.random() * 4000); });
   takt = setInterval(() => { try { haSende(); } catch (e: any) { fehler = e?.message ?? String(e); db.addLog(db.LOG_LEVELS.error, "homeassistant", fehler!); melde(); } }, 10_000);
 }
+// Verbindung beenden.
 export const stoppeHomeAssistant = (): Promise<void> => { startNr++; if (nochmal) clearTimeout(nochmal); nochmal = null; return trenne(); };
 
+// Technische Fehlermeldung in einen Satz und einen Rat übersetzen.
 export function erklaereMqtt(m: string): { text: string; tun?: string } {
   if (/keinen MQTT-Broker/.test(m)) return { text: m, tun: "Installiere und starte in Home Assistant unter Einstellungen, Apps den „Mosquitto broker“." };
   if (/not authori[sz]ed|bad user|identifier rejected/i.test(m)) return { text: `Der Broker lehnt die Anmeldung ab (${m})`, tun: "Prüfe Benutzer und Passwort. Bei der Mosquitto-App ist das ein Benutzer von Home Assistant." };
   return erklaere(m);
 }
 
+// Einstellungen prüfen und speichern.
 export function speichereHa(neu: Partial<HaKonfig>): { ok: boolean; error?: string } {
   const k = { ...haKonfig(), ...neu };
   if (k.adresse && !brokerUrl(k.adresse)) return { ok: false, error: "Die Adresse des Brokers ist ungültig. Beispiel: 192.168.1.5" };
@@ -182,6 +188,7 @@ function befehlsliste() {
   const k = haKonfig(), g = baueGeraete();
   return baueBefehle(new Set(g.map((x) => x.id))).map((b) => ({ id: b.id, gruppe: b.gruppe, name: b.name, hinweis: b.hinweis ?? null, frei: k.bedienung.includes(b.id), gesendet: !k.ohne.includes(b.geraet) }));
 }
+// Zustand für die Einstellungsseite, ohne Passwort.
 export function haStand() {
   const { passwort, ...k } = haKonfig();
   return { ok: true, konfig: { ...k, passwortGesetzt: !!passwort }, app: ALS_APP, demo: DEMO, verbunden, fehler: k.an && !verbunden && fehler ? erklaereMqtt(fehler) : null, zuletzt, haGesehen,

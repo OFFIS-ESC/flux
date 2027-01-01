@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Rückblick“: Energiebilanz und besondere Werte eines Monats oder Jahres.
+
 import { useAusstattung } from "./haus";
 import { useEffect, useState } from "react";
 import { nf } from "./chartUtils";

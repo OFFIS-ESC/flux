@@ -125,26 +125,31 @@ export function acSetPower(cfg: AcMqttCfg, on: boolean, modusBeimEinschalten?: s
   const ok = publish(cfg, "mode/set", modus);
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+// Betriebsart der Klimaanlage setzen, "ON" und "OFF" schalten nur.
 export function acSetMode(cfg: AcMqttCfg, mode: string): { ok: boolean; error?: string } {
   if (mode !== "OFF" && mode !== "ON" && !AC_MODES.includes(mode)) return { ok: false, error: "Ungültiger Modus" };
   const ok = publish(cfg, "mode/set", mode);
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+// Solltemperatur setzen, begrenzt auf den erlaubten Bereich.
 export function acSetTemp(cfg: AcMqttCfg, temp: number): { ok: boolean; error?: string } {
   const t = Math.max(AC_TEMP_MIN, Math.min(AC_TEMP_MAX, temp));
   const ok = publish(cfg, "temp/set", String(t));
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+// Lüfterstufe setzen.
 export function acSetFan(cfg: AcMqttCfg, fan: string): { ok: boolean; error?: string } {
   if (!AC_FAN.includes(fan)) return { ok: false, error: "Ungültige Lüfterstufe" };
   const ok = publish(cfg, "fan/set", fan);
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+// Senkrechte Lamelle stellen.
 export function acSetVane(cfg: AcMqttCfg, vane: string): { ok: boolean; error?: string } {
   if (!AC_VANE.includes(vane)) return { ok: false, error: "Ungültige Lamellenstellung" };
   const ok = publish(cfg, "vane/set", vane);
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+// Waagerechte Lamelle stellen.
 export function acSetWideVane(cfg: AcMqttCfg, wideVane: string): { ok: boolean; error?: string } {
   const ok = publish(cfg, "wideVane/set", wideVane);
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
@@ -152,8 +157,11 @@ export function acSetWideVane(cfg: AcMqttCfg, wideVane: string): { ok: boolean; 
 
 // --- Zustands-Speicher je Klima-Quelle ---
 const states = new Map<string, AcState>();
+// Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
 export function setAcState(sourceId: string, st: AcState): void { states.set(sourceId, st); }
+// Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
 export function getAcState(sourceId: string): AcState | undefined { return states.get(sourceId); }
+// Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllAcStates(): Array<AcState & { sourceId: string }> {
   const out: Array<AcState & { sourceId: string }> = [];
   for (const [sid, st] of states) out.push({ ...st, sourceId: sid });

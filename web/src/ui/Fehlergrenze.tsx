@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
+// Fängt Fehler beim Zeichnen einer Seite ab. Ohne sie würde ein Fehler auf einer
+// Seite die gesamte Oberfläche samt Menü leeren.
 
 import { Component, type ReactNode } from "react";
 
-// Fängt Fehler beim Zeichnen einer Seite ab. Ohne sie würde ein Fehler auf einer
-// Seite die gesamte Oberfläche samt Menü leeren.
 export class Fehlergrenze extends Component<{ children: ReactNode }, { fehler: string | null }> {
   state = { fehler: null as string | null };
   static getDerivedStateFromError(e: unknown) { return { fehler: e instanceof Error ? e.message : String(e) }; }

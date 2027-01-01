@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Rahmen der Oberfläche: Menü, Kopfzeile, untere Leiste und die Zuordnung von Adresse zu Seite.
+
 import { useCallback, useEffect, useState } from "react";
 import { useLiveState } from "./useLiveState";
 import { applyFontSizes } from "./fontSizes";
@@ -67,6 +69,7 @@ import { darf, darfSeite, useIch } from "./rechte";
 import { AusstattungGeber } from "./haus";
 import { ausstattung } from "./ausstattung";
 
+// Erst die Anmeldung, dann die Oberfläche.
 export default function App() { return <Anmeldung><Oberflaeche /></Anmeldung>; }
 
 function Oberflaeche() {

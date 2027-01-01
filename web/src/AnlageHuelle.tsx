@@ -35,7 +35,9 @@ function Schichten({ x, setze }: { x: Aufbau; setze: (f: (x: Aufbau) => Aufbau) 
 }
 // Energieausweis und Wärmeschutznachweis: die Angaben in der Reihenfolge, in der sie im Dokument stehen.
 const KLASSEN: Array<[number, string]> = [[30, "A+"], [50, "A"], [75, "B"], [100, "C"], [130, "D"], [160, "E"], [200, "F"], [250, "G"], [Infinity, "H"]];
+// Klasse im Energieausweis zu einem Endenergiewert in kWh je m² und Jahr.
 export const effizienzklasse = (e: number): string => KLASSEN.find(([bis]) => e <= bis)![1];
+// Werte aus dem Energieausweis abtippen.
 export function AusweisKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
   const g = a.gebaeude, w = (k: string) => (typeof g[k] === "number" ? (g[k] as number) : ""), set = (k: string, v: number | string) => s.setze((x) => { const { [k]: _alt, ...r } = x.gebaeude; return { ...x, gebaeude: v === "" ? r : { ...r, [k]: v } }; }), art = String(g.ausweis ?? "") as "" | "bedarf" | "verbrauch";
   const nutz = w("nutzflaeche"), teiler = g.keller === "warm" && g.typ !== "mfh" && g.typ !== "wohnung" ? 1.35 : 1.2, wohn = nutz ? Math.round(nutz / teiler) : null, u = (["wand", "dach", "decke", "boden", "fenster", "tuer"] as AufbauArt[]).map((k) => [k, (a.aufbauten ?? []).filter((x) => x.art === k)] as const), da = [nutz, w("endenergie"), w("ht"), w("n50")].filter((x) => x !== "").length;
@@ -53,6 +55,7 @@ export function AusweisKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
       <Formular>{u.map(([k, l]) => <ZahlFeld key={k} label={k === "decke" ? "Oberste Geschossdecke" : AUFBAUTEN[k]} einheit="W/(m²K)" min={0} max={10} disabled={l.length > 1 || !!l[0]?.schichten} hinweis={l.length > 1 ? `${l.length} Aufbauten angelegt, ändere sie dort` : l[0]?.schichten ? "aus Schichten berechnet" : l[0]?.vorlage ? "aus der Vorlage zum Baujahr" : undefined} wert={l.length === 1 ? l[0].u ?? "" : ""} onChange={(v) => setzeU(k, v)} />)}</Formular>
       <p className="ui-neben">Die U-Werte landen bei den Aufbauten. Nur diese Werte ändern die Heizlast, zusammen mit Baujahr und n50.</p></Klappzeile></Karte>;
 }
+// Aufbau von Wänden, Dach, Boden und Fenstern mit ihrem U-Wert.
 export function AufbautenKarte({ s, a }: { s: AnlageStand; a: Anlage }) {
   const l = a.aufbauten ?? [], v = vorlage(a.gebaeude), fehlt = v ? (Object.keys(AUFBAUTEN) as AufbauArt[]).filter((k) => !l.some((x) => x.art === k)) : [], neu = (f: (l: Aufbau[]) => Aufbau[]) => s.setze((x) => ({ ...x, aufbauten: f(x.aufbauten ?? []) }));
   const nutzt = (id: string) => a.teile.reduce((n, t) => n + (t.flaechen ?? []).filter((f) => f.aufbau === id || f.oeffnungen?.some((o) => o.aufbau === id)).length, 0);
@@ -72,6 +75,7 @@ function AufbauWahl({ a, art, wert, onChange }: { a: Anlage; art: AufbauArt; wer
   const l = (a.aufbauten ?? []).filter((x) => x.art === art);
   return <WahlFeld label="Aufbau" wert={wert ?? ""} hinweis={l.length ? undefined : "lege ihn zuerst unter Haus, Aufbauten an"} optionen={[["", "bitte wählen"], ...l.map((x) => [x.id, `${x.name}${x.u != null ? ` (${nf(x.u, 2)})` : ""}`] as [string, string])]} onChange={(v) => onChange(v || undefined)} />;
 }
+// Außenflächen eines Raums mit Fenstern und Türen.
 export function Aussenflaechen({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze }) {
   const l = t.flaechen, h = raumhoehe(t), m2 = raumflaeche(t), neu = (f: (l: Flaeche[]) => Flaeche[] | undefined) => setze((x) => { const r = x.teile.find((y) => y.id === t.id); return r ? aendere(x, t.id, { flaechen: f(r.flaechen ?? []) }) : x; });
   const um = (id: string, p: Partial<Flaeche>) => neu((x) => x.map((f) => (f.id === id ? { ...f, ...p } : f)));

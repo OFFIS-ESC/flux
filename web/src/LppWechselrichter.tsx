@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Wechselrichter für die Drosselung nach § 9, in der Reihenfolge, in der gedrosselt wird.
+
 import { MqttZugang } from "./MqttZugang";
 import { Klappzeile, Symbol } from "./ui/Bausteine";
 import { Formular, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 
-// Wechselrichter für die Drosselung nach § 9, in der Reihenfolge, in der gedrosselt wird.
 export interface Wechselrichter { id: string; name: string; typ: "growatt" | "opendtu"; nennleistungW: number; sourceId?: string; autoErkannt?: boolean; kanal?: "http" | "mqtt"; httpUrl?: string; mqttUrl?: string; mqttTopic?: string; mqttAuthType?: "none" | "userpass" | "clientcert"; mqttUsername?: string; mqttPassword?: string; regProzent?: number; regMeterEnable?: number; regRate?: number; methode?: "prozent" | "absolut"; opendtuHttpUrl?: string; opendtuSerial?: string; opendtuKanal?: "http" | "mqtt"; opendtuMqttUrl?: string; opendtuMqttBasetopic?: string; opendtuMqttAuthType?: "none" | "userpass" | "clientcert"; opendtuMqttUsername?: string; opendtuMqttPassword?: string }
 const KANAL: Array<["http" | "mqtt", string]> = [["http", "HTTP"], ["mqtt", "MQTT"]];
+// Neuer Eintrag mit üblichen Vorgaben für diese Bauart.
 export function neuerWechselrichter(typ: Wechselrichter["typ"]): Wechselrichter { const id = `wr_${Date.now().toString(36)}`; return typ === "growatt" ? { id, name: "Growatt", typ, nennleistungW: 0, kanal: "http", httpUrl: "http://", methode: "prozent", regProzent: 3, regMeterEnable: 122, regRate: 123 } : { id, name: "Hoymiles", typ, nennleistungW: 0, opendtuKanal: "http", opendtuHttpUrl: "http://", opendtuSerial: "" }; }
 
 export interface WrAnlage { teil: string; name: string; status: "betrieb" | "geplant" | "stillgelegt"; nennW: number | null }

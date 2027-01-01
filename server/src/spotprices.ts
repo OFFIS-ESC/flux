@@ -166,6 +166,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Preise auf) und hält die Datenmenge überschaubar.
 export const BACKFILL_START_YEAR = 2020;
 
+// Fehlende Börsenpreise seit einem Jahr nachladen.
 export async function backfillFromYear(startYear = BACKFILL_START_YEAR): Promise<void> {
   const now = new Date();
   const start = new Date(startYear, 0, 1);
@@ -239,6 +240,7 @@ export async function backfillFromYear(startYear = BACKFILL_START_YEAR): Promise
 // Preise), danach stündlich nur heute/morgen nachziehen. Bereits gespeicherte
 // Tage werden nie erneut abgefragt (Daten sind fix).
 let timer: ReturnType<typeof setInterval> | null = null;
+// Börsenpreise nachladen und danach regelmäßig abrufen.
 export function startSpotScheduler(): void {
   void (DEMO ? Promise.resolve() : backfillFromYear()).then(() => ensureSpotpreise()).catch((e) => log.error("spot", `Abruf: ${e?.message ?? e}`));
   if (timer) clearInterval(timer);

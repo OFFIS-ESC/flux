@@ -6,6 +6,7 @@
 // per CSS-Klasse gesteuert.
 import fluxLogoUrl from "./flux-logo.png";
 
+// Logo von FLUX.
 export function FluxLogo({ className }: { className?: string }) {
   return <img className={className} src={fluxLogoUrl} alt="FLUX – Home Energy Intelligence" />;
 }

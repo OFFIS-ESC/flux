@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Untere Leiste am Handy. Jeder Bereich öffnet die Liste seiner Seiten; gibt es
+// nur eine, geht es direkt dorthin. Welche Seiten das sind, folgt dem Menü des
+// Nutzers (siehe leiste.ts): Verschobenes, Ausgeblendetes und Reihenfolge gelten auch hier.
+
 import { useEffect, useState } from "react";
 import { Symbol, type SymbolName } from "./ui/Bausteine";
 import { leistenBereiche } from "./leiste";
 import type { MenuNode } from "./Menu";
 
-// Untere Leiste am Handy. Jeder Bereich öffnet die Liste seiner Seiten; gibt es
-// nur eine, geht es direkt dorthin. Welche Seiten das sind, folgt dem Menü des
-// Nutzers (siehe leiste.ts): Verschobenes, Ausgeblendetes und Reihenfolge gelten auch hier.
 // Alte Adressen, die weiterhin auf eine Seite zeigen.
 const ALT: Record<string, string> = { waermepumpe: "wp-monitoring", "waermepumpe-steuerung": "wp-steuerung" };
 

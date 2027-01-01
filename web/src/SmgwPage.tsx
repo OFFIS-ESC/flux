@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Alles, was das Smart Meter Gateway an der lokalen HAN-Schnittstelle (BSI
+// TR-03109-1) preisgibt: Geräteangaben, Zähler mit OBIS-Werten, Tarifanwendungsfälle.
+
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Meldung, Seite, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
-// Alles, was das Smart Meter Gateway an der lokalen HAN-Schnittstelle (BSI
-// TR-03109-1) preisgibt: Geräteangaben, Zähler mit OBIS-Werten, Tarifanwendungsfälle.
 interface Messwert { obis: string; label: string; value: number | null; rawValue: string; unit: string; timestamp?: string }
 interface Stand {
   ok: boolean; error?: string; at: number; gatewayTime?: string; deviceId?: string; firmware?: string; meters: Array<{ meterId: string; name?: string; readings: Messwert[] }>;

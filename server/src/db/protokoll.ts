@@ -35,6 +35,7 @@ export function getLogMinLevel(): number {
   const v = Number(getSetting("logMinLevel"));
   return Number.isFinite(v) && v in LOG_LEVEL_NAME ? v : LOG_LEVELS.info;
 }
+// Ab welcher Stufe Meldungen gespeichert werden.
 export function setLogMinLevel(level: number): void {
   if (level in LOG_LEVEL_NAME) setSetting("logMinLevel", level);
 }
@@ -68,11 +69,13 @@ export function loadEebusLog(kind: "lpp" | "eebus", limit: number): unknown[] {
 }
 // Alle persistierten Einträge einer Art löschen (für "Protokoll leeren").
 const clearEebusLogStmt = db.prepare("DELETE FROM eebus_logs WHERE kind = ?");
+// Protokoll der Steuerbox („eebus“) oder der Drosselung („lpp“) leeren.
 export function clearEebusLogPersisted(kind: "lpp" | "eebus"): void {
   try { clearEebusLogStmt.run(kind); } catch { /* ignore */ }
 }
 
 let logFehler: string | null = null;
+// Letzter Fehler beim Schreiben ins Protokoll, danach gilt er als abgeholt.
 export const nimmLogFehler = (): string | null => { const f = logFehler; logFehler = null; return f; };
 // Schreibt eine Logmeldung, sofern ihr Level >= Mindest-Speicher-Level ist.
 export function addLog(level: number, source: string, msg: string): void {
@@ -116,6 +119,7 @@ export function getLogCounts(): Record<LogLevelName, number> {
   return out;
 }
 
+// Alle Meldungen löschen.
 export function clearLogs(): void {
   db.exec("DELETE FROM logs");
   logRowEstimate = 0;

@@ -21,6 +21,7 @@ const wahlVon = (b: WpBau): string => (b.ohne ? "ohne" : b.kessel ? b.kessel.art
 
 // Beispielwerte eines Kessels: heizt, macht Warmwasser, Pause.
 const NENN: Record<KesselArt, [number, number]> = { gas: [6.4, 17], fluessiggas: [6.4, 17], oel: [9, 18], pellets: [7.5, 14], scheitholz: [16, 18], hackschnitzel: [12, 19], fernwaerme: [5.6, 21], bhkw: [9.5, 9.5] };
+// Erfundene Werte eines Kessels für die Vorschau.
 export function demoKessel(kb: KesselBau, bau: WpBau, tick: number): KesselDaten {
   const ww = bau.tank || kb.kombi, p = [0, ...(ww ? [1] : []), 2][Math.floor(tick / 8) % (ww ? 3 : 2)], s = Math.sin(tick / 3), warm = bau.uebergabe === "heizkoerper" || bau.uebergabe === "gemischt", an = p < 2, kw = p === 2 ? 0 : NENN[kb.art][p] + 0.3 * s, [vl, rl] = p === 1 ? [63, 49] : warm ? [51, 40] : [35, 29];
   const w: KesselWerte = { ...LEER, vorlauf: vl + 0.5 * s - (an ? 0 : 6), ruecklauf: rl + 0.4 * s, vorlaufSoll: vl, modulation: kb.art === "scheitholz" || kb.art === "fernwaerme" || kb.art === "bhkw" ? null : an ? Math.round(kw * 4.6) : 0, pumpe: an ? 55 : 0, aussen: 3.2, warmwasser: bau.tank ? 52 + 0.4 * s : null, brenner: an, machtWw: p === 1 };
@@ -31,6 +32,7 @@ export function demoKessel(kb: KesselBau, bau: WpBau, tick: number): KesselDaten
 const demoExtra = (art: ExtraArt, kuehlt: boolean, tick: number): Extra => { const s = Math.sin(tick / 3), zapft = tick % 8 > 3; return art === "klima" ? { art, typ: "single", anzahl: 1, w: Math.round(620 + 60 * s), an: true, modus: kuehlt ? "kuehlen" : "heizen" } : art === "dle" ? { art, typ: "elektronisch", anzahl: 1, w: zapft ? Math.round(14200 + 500 * s) : 0, an: zapft, modus: null } : art === "ofen" ? { art, typ: "scheitholz", anzahl: 1, w: null, an: !kuehlt, modus: null } : { art, typ: "infrarot", anzahl: 1, w: kuehlt ? 0 : Math.round(1150 + 80 * s), an: !kuehlt, modus: null }; };
 const BAUSTEINE: Array<[ExtraArt, string]> = [["klima", "Klimaanlage"], ["ofen", "Ofen"], ["direkt", "Elektrische Direktheizung"], ["dle", "Durchlauferhitzer"]];
 
+// Vorschau der Liveansicht, in der sich verschiedene Heizungen ausprobieren lassen.
 export function HausVorfuehrung({ start: eigen }: { start?: WpBau | null }) {
   const start = eigen ?? undefined;
   const [roh, setBau] = useState<WpBau>(() => (start ? { ...start, unpassend: undefined, uebergabe: start.uebergabe ?? "fussboden" } : VOLL)), [tick, setTick] = useState(0), [tag, setTag] = useState(false);

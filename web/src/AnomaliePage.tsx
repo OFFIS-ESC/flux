@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Anomalien“: welche Auffälligkeiten geprüft werden, mit welchen Schwellen, und was
+// zuletzt gefunden wurde.
+
 import { useAusstattung } from "./haus";
 import { useCallback, useEffect, useState } from "react";
 import { nf } from "./chartUtils";

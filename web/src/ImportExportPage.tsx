@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Einstellungen und Messdaten als Datei sichern und wieder einspielen.
+
 import { useCallback, useEffect, useState } from "react";
 import { Hinweisbox, Karte, Meldung, Seite, Umschalter, type Rueckmeldung } from "./ui/Bausteine";
 import { DateiWahl, DatumFeld, Formular, Haken, speichereDatei } from "./ui/Formular";
 import { isoLokal, plusTage } from "./ui/zeitraum";
 import { sende } from "./wpSteuerung";
 
-// Einstellungen und Messdaten als Datei sichern und wieder einspielen.
 interface Bereich { key: string; label: string; count: number | null }
 interface Vorschau { counts: Record<string, number>; labels: Record<string, string>; total: number }
 interface DatenInfo { von: string; bis: string; counts: Record<string, number>; existing?: Record<string, number>; labels?: Record<string, string>; totalIncoming: number; totalExisting: number }

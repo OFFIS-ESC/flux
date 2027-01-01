@@ -51,6 +51,7 @@ function publish(cfg: ValloxMqttCfg, subtopic: string, payload: string): boolean
   if (cfg.extern && cfg.host) return publishExternal(cfg.host, cfg.port ?? 1883, topic, payload);
   return publishLocal(topic, payload);
 }
+// Themen der Lüftung abonnieren, falls sie an einem fremden Broker hängt.
 export function ensureSubscribed(cfg: ValloxMqttCfg): void {
   if (cfg.extern && cfg.host) {
     subscribeExternal(cfg.host, cfg.port ?? 1883, `${cfg.topic}/state`);
@@ -77,6 +78,7 @@ function alsNum(v: any): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+// Zustand der Lüftung aus den letzten Nachrichten.
 export function readValloxState(cfg: ValloxMqttCfg): ValloxState {
   ensureSubscribed(cfg);
   const stateRaw = holePayload(cfg, "state");
@@ -138,11 +140,13 @@ export function valloxSetPower(cfg: ValloxMqttCfg, on: boolean): { ok: boolean; 
   const ok = publish(cfg, "set", JSON.stringify({ mode: on ? "FAN" : "OFF" }));
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+// Lüfterstufe setzen, begrenzt auf den erlaubten Bereich.
 export function valloxSetSpeed(cfg: ValloxMqttCfg, speed: number): { ok: boolean; error?: string } {
   const s = Math.max(VALLOX_SPEED_MIN, Math.min(VALLOX_SPEED_MAX, Math.round(speed)));
   const ok = publish(cfg, "set", JSON.stringify({ speed: s }));
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+// Betriebsart der Lüftung setzen.
 export function valloxSetMode(cfg: ValloxMqttCfg, mode: string): { ok: boolean; error?: string } {
   const ok = publish(cfg, "set", JSON.stringify({ mode }));
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
@@ -150,8 +154,11 @@ export function valloxSetMode(cfg: ValloxMqttCfg, mode: string): { ok: boolean; 
 
 // --- Zustands-Speicher je Vallox-Quelle ---
 const states = new Map<string, ValloxState>();
+// Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
 export function setValloxState(sourceId: string, st: ValloxState): void { states.set(sourceId, st); }
+// Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
 export function getValloxState(sourceId: string): ValloxState | undefined { return states.get(sourceId); }
+// Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllValloxStates(): Array<ValloxState & { sourceId: string }> {
   const out: Array<ValloxState & { sourceId: string }> = [];
   for (const [sid, st] of states) out.push({ ...st, sourceId: sid });

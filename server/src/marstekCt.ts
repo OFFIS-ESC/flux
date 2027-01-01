@@ -83,11 +83,15 @@ export function getCtBalancerSnapshot(): CtBalancerSnapshot | null {
 
 // --- Balancer-Diagnose-Log (ab Knopfdruck) --------------------------------
 export function startBalancerLog(): boolean { if (!balancer) return false; balancer.startLog(); return true; }
+// Aufzeichnung der Regelung beenden. false, wenn kein nachgebildeter Zähler läuft.
 export function stopBalancerLog(): boolean { if (!balancer) return false; balancer.stopLog(); return true; }
+// Aufzeichnung der Regelung leeren.
 export function clearBalancerLog(): boolean { if (!balancer) return false; balancer.clearLog(); return true; }
+// Läuft eine Aufzeichnung, seit wann, und wie viele Zeilen hat sie?
 export function getBalancerLogInfo(): { aktiv: boolean; start: number; zeilen: number } | null {
   return balancer ? balancer.getLogInfo() : null;
 }
+// Zeilen der Aufzeichnung für den Export.
 export function getBalancerLogRows() { return balancer ? balancer.getLogRows() : []; }
 
 // XOR-Prüfsumme über alle Bytes des Puffers.
@@ -215,6 +219,7 @@ export function buildResponse(
 }
 
 let ctFehler: string | null = null;
+// Warum der nachgebildete Zähler nicht läuft, oder null.
 export const getCtFehler = () => ctFehler;
 // Startet den CT-UDP-Listener auf Port 12345. getInfo liefert Sollwert, Modell
 // und die registrierten MACs der aktiven CT-Senke (oder null).
@@ -303,6 +308,7 @@ export function startCtEmulation(getInfo: CtInfoProvider, log?: (m: string) => v
   }
 }
 
+// Nachgebildeten Zähler beenden.
 export function stopCtEmulation(): void {
   if (server) { try { server.close(); } catch { /* ignore */ } }
   server = null;

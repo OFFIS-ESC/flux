@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
-
-import net from "node:net";
-import { ModbusTCPClient } from "jsmodbus";
-
 // Marstek Venus – Anbindung per Modbus TCP (Monitoring + Ansteuerung).
 //
 // Grundlage der Registeradressen ist die Community-Reverse-Engineering-Referenz
@@ -21,8 +17,12 @@ import { ModbusTCPClient } from "jsmodbus";
 // alle Modelle identisch. Für Schreibzugriffe muss der Speicher in den
 // RS485-Control-Mode versetzt werden (Register 42000, command_on = 21930).
 
+import net from "node:net";
+import { ModbusTCPClient } from "jsmodbus";
+
 export type MarstekModbusModel = "venus-v3" | "venus-e-v12" | "anker-m1";
 
+// Gehört dieses Modell zu denen, die FLUX über Modbus anspricht?
 export function isMarstekModbusModel(m: string | undefined): m is MarstekModbusModel {
   return m === "venus-v3" || m === "venus-e-v12" || m === "anker-m1";
 }
@@ -99,6 +99,7 @@ const WORK_MODE_CODE: Record<MarstekWorkMode, number> = {
   selfconsumption: 1,
   trade: 2,
 };
+// Ist das eine gültige Betriebsart?
 export function isMarstekWorkMode(m: string | undefined): m is MarstekWorkMode {
   return m === "manual" || m === "selfconsumption" || m === "trade";
 }

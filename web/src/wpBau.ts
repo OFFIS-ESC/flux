@@ -28,6 +28,7 @@ export type Variante = "ohne" | "kessel" | "mono" | "innen" | "split" | "hydro" 
 export const VOLL: WpBau = { quelle: "luft", bauform: "mono_aussen", solar: true, heizstab: true, tank: true, tankArt: "trinkwasser", tauscher: [{ lage: "oben", typ: "wendel", von: "wp" }, { lage: "unten", typ: "wendel", von: "solar" }], puffer: null, uebergabe: "fussboden", raumregelung: "keine" };
 
 const ERDE = ["sole", "wasser", "nahwaerme"];
+// Welche der gezeichneten Heizungen passt?
 export function variante(b: Pick<WpBau, "quelle" | "bauform" | "kessel" | "ohne">): Variante {
   if (b.ohne) return "ohne";
   if (b.kessel) return "kessel";
@@ -40,6 +41,7 @@ export const STOFF: Record<KesselArt, { l: string; kurz: string; geraet: string;
   pellets: { l: "Pellets", kurz: "Pellets", geraet: "Pelletkessel", kreis: "Kessel" }, scheitholz: { l: "Scheitholz", kurz: "Scheitholz", geraet: "Scheitholzkessel", kreis: "Kessel" }, hackschnitzel: { l: "Hackschnitzel", kurz: "Hackschnitzel", geraet: "Hackschnitzelkessel", kreis: "Kessel" },
   fernwaerme: { l: "Fernwärme", kurz: "Fernwärme", geraet: "Fernwärmestation", kreis: "Netz" }, bhkw: { l: "Brennstoff", kurz: "BHKW", geraet: "BHKW", kreis: "BHKW" },
 };
+// Ist das ein Brennstoff, zu dem es eine Zeichnung gibt?
 export const istStoff = (x: string): x is KesselArt => x in STOFF;
 export const NAME: Record<Variante, string> = { ohne: "Keine Zentralheizung", kessel: "Kessel", mono: "Monoblock", innen: "Monoblock innen", split: "Split", hydro: "Hydrosplit", erde: "Sole" };
 export const QUELLE: Record<string, string> = { luft: "Außenluft", sole: "Erdreich", wasser: "Grundwasser", abluft: "Abluft", nahwaerme: "Kalte Nahwärme" };
@@ -79,6 +81,7 @@ export function stimmig(b: WpBau): WpBau {
 // Maße der Zeichnung. `hx` ist die linke Kante des Wärmetauschers zum Heizwasser, `wand` die linke Hauswand,
 // `traufe` die Höhe, auf der das Dach beginnt, `rueck` die Steigleitung des Rücklaufs, `raum` der Platz für die Räume.
 export interface Mass { v: Variante; hx: number; pumpe: number; wand: number; traufe: number; rueck: number; aussen: [number, number] | null; innen: [number, number] | null; raum: [number, number]; links: number }
+// Maße der Zeichnung, abhängig von Heizung und Speicher.
 export function mass(b: WpBau): Mass {
   const v = variante(b), rechts = b.tank ? 1008 : b.kessel?.kombi || zapfDle(b) ? 1066 : 1226;
   const m = { ohne: { hx: 0, pumpe: 0, wand: 250, traufe: 90, rueck: 0, aussen: null, innen: null, l: 300, links: 170 }, kessel: { hx: 384, pumpe: 516, wand: 116, traufe: 90, rueck: 638, aussen: null, innen: [134, 626], l: 722, links: 0 }, mono: { hx: 430, pumpe: 516, wand: 624, traufe: 186, rueck: 636, aussen: [44, 576], innen: null, l: 722, links: 0 },
@@ -92,6 +95,7 @@ export function mass(b: WpBau): Mass {
 }
 // Räume als Kästchen im Haus. Reicht die Höhe nicht, wächst das Haus nach unten um `mehr`.
 export const RAUM_MAX = 12;
+// Räume in Spalten und Zeilen verteilen. `mehr`: Räume, die keinen Platz fanden.
 export function raumRaster(anzahl: number, m: Mass): { spalten: number; zeilen: number; breite: number; mehr: number; gezeigt: number } {
   const platz = m.raum[1] - m.raum[0], spalten = Math.max(1, Math.min(anzahl || 1, Math.floor((platz + 5) / 92))), gezeigt = Math.min(anzahl, Math.max(RAUM_MAX, spalten * 3)), zeilen = Math.ceil(gezeigt / spalten);
   return { spalten, zeilen, breite: Math.min(120, (platz + 5) / spalten - 5), mehr: Math.max(0, zeilen * 47 - 97), gezeigt };

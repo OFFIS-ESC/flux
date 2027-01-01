@@ -26,6 +26,7 @@ export function knotenLive(k: Knoten, l: Live): KnotenLive {
 }
 const WARM = ["zapfstellen", "durchlauferhitzer", "frischwasser"], istWarm = (a: Anlage, zu: string): boolean | null => { const s = teil(a, zu); return !s ? false : WARM.includes(s.art) ? true : s.art !== "speicher" ? false : s.werte.inhalt === "trinkwasser" ? true : s.werte.inhalt === "heizung" ? false : null; };
 
+// Welche Leitungen im Schema fließen gerade, und wie stark?
 export function fluesse(a: Anlage, b: Bild, l: Live, art: "waerme" | "strom"): Map<Kante, Fluss> {
   const out = new Map<Kante, Fluss>(), kn = new Map(b.knoten.map((k) => [k.id, k])), teile = (id: string): Teil[] => (kn.get(id)?.teile ?? []).flatMap((x) => { const t = teil(a, x); return t ? [t] : []; }), an = (id: string): Fluss => { const k = kn.get(id); const v = k ? knotenLive(k, l).an : null; return v == null ? null : v ? 1 : 0; };
   // Von links nach rechts, damit Verteiler auf dem aufbauen, was sie erreicht.

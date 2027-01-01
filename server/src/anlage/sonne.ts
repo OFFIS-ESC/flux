@@ -9,6 +9,7 @@ import type { Anlage } from "./modell.js";
 // Glasanteil des Fensters und Abschlag, weil die Sonne selten senkrecht auftrifft. Beides übliche Pauschalwerte.
 const GLAS = 0.7, SCHRAEG = 0.9, BODEN = 0.2, RAD = Math.PI / 180;
 export interface SonnenFenster { m2: number; azimut: number; neigung: number } // m2: wirksame Fläche nach g-Wert, Rahmen und Verschattung
+// Wirksame Fensterflächen je Himmelsrichtung. `ohneRichtung`: Fläche (m²), deren Richtung noch fehlt.
 export function sonnenFenster(a: Anlage): { fenster: SonnenFenster[]; ohneRichtung: number } {
   const auf = new Map((a.aufbauten ?? []).map((x) => [x.id, x])), drehung = typeof a.gebaeude.drehung === "number" ? a.gebaeude.drehung : 0, fenster: SonnenFenster[] = [], glas = gWert({ u: vorlage(a.gebaeude)?.werte.fenster }); let ohneRichtung = 0;
   // Ohne Außenflächen gelten die Fensterflächen aus den Angaben zum Haus, Osten und Westen je zur Hälfte.

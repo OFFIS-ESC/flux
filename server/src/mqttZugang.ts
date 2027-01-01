@@ -32,6 +32,7 @@ const speichere = () => db.setSettingRaw("mqttZugang", JSON.stringify(S()));
 // Themen der RFID-Leser am eingebauten Broker: Karten, PINs und die Antworten darauf.
 export const leserBasis = (s: SourceConfig): string => (s.readerTopicBase ?? "zutritt/reader").replace(/\/+$/, "");
 const eigeneLeser = () => getSources().filter((s) => s.role === "accessReader" && !(s.geraeteMqttExtern && s.geraeteMqttHost));
+// Gehört das Thema zu einem Kartenleser? Diese Themen sind besonders geschützt.
 export const istLeserThema = (t: string): boolean => eigeneLeser().some((s) => { const b = leserBasis(s); return t === b || t.startsWith(`${b}/`); });
 
 // ---- Verbindungen --------------------------------------------------------------
@@ -96,6 +97,7 @@ export const brokerRechte = {
 const gesperrt = (v: Verbindung | undefined) => S().stufe !== "aus" && !v?.leser;
 // Mit eigenem Zugang angemeldet, also nicht bloß geduldet?
 export const istAngemeldet = (c: Client): boolean => !!aktiv.get(c)?.zugang;
+// Abmeldung eines Geräts vom Broker festhalten.
 export const verbindungWeg = (c: Client) => { const v = aktiv.get(c); if (!v) return; beendet.set(c, v); aktiv.delete(c); if (!v.zugang && !v.intern) umgestellt(v.ip); };
 // Ein Gerät, das jetzt angemeldet ist, verschwindet aus der Liste der übrigen. Seine alte Verbindung kann
 // noch minutenlang offen aussehen, deshalb wird auch beim Trennen geprüft.
@@ -112,12 +114,14 @@ const ZEICHEN = "abcdefghjkmnpqrstuvwxyz23456789"; // ohne leicht zu verwechseln
 const neuesPasswort = () => Array.from({ length: 16 }, () => ZEICHEN[randomInt(ZEICHEN.length)]).join("");
 const trenne = (f: (v: Verbindung) => boolean) => { for (const v of [...aktiv.values()]) if (!v.intern && f(v)) { aktiv.delete(v.client); v.client.close(); } };
 
+// Zustand für die Einstellungsseite: Schutzstufe, Zugänge und verbundene Geräte.
 export function mqttSchutz() {
   const verbunden = new Set([...aktiv.values()].filter((v) => !v.intern).map((v) => platz(v.ip, nameVon(v.zugang)))), tag = Date.now() - 86400_000;
   return { ok: true, stufe: S().stufe, leserDa: eigeneLeser().length > 0,
     zugaenge: S().zugaenge.map(({ hash: _h, ...z }) => ({ ...z, verbunden: [...aktiv.values()].filter((v) => v.zugang === z.id).length })),
     geraete: [...gesehen.values()].filter((g) => verbunden.has(platz(g.ip, g.name)) || g.zuletzt > tag).map((g) => ({ ...g, verbunden: verbunden.has(platz(g.ip, g.name)) })).sort((a, b) => Number(a.grund === "ok") - Number(b.grund === "ok") || b.zuletzt - a.zuletzt) };
 }
+// Zugang für ein Gerät anlegen. Das Passwort wird nur hier einmal ausgegeben.
 export async function legeAn(name: string, leser: boolean): Promise<{ ok: boolean; error?: string; benutzer?: string; passwort?: string }> {
   const n = name.trim().slice(0, 60); if (!n) return { ok: false, error: "Gib dem Zugang einen Namen, zum Beispiel den des Geräts." };
   const basis = n.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "geraet";
@@ -125,11 +129,14 @@ export async function legeAn(name: string, leser: boolean): Promise<{ ok: boolea
   S().zugaenge.push({ id: randomBytes(6).toString("hex"), name: n, benutzer, hash, leser, erstellt: new Date().toISOString() }); speichere();
   db.addLog(db.LOG_LEVELS.info, "zugriff", `MQTT-Zugang angelegt: ${n}`); return { ok: true, benutzer, passwort };
 }
+// Neues Passwort für einen Zugang. Das alte gilt sofort nicht mehr.
 export async function erneuere(id: string): Promise<{ ok: boolean; error?: string; benutzer?: string; passwort?: string }> {
   const z = S().zugaenge.find((x) => x.id === id); if (!z) return { ok: false, error: "Diesen Zugang gibt es nicht mehr." };
   const passwort = neuesPasswort(); z.hash = await passwortHash(passwort); gemerkt.delete(id); speichere(); trenne((v) => v.zugang === id); return { ok: true, benutzer: z.benutzer, passwort };
 }
+// Zugang löschen und seine Verbindungen trennen.
 export function entferne(id: string): boolean { const s = S(), n = s.zugaenge.length; s.zugaenge = s.zugaenge.filter((z) => z.id !== id); gemerkt.delete(id); if (s.zugaenge.length === n) return false; speichere(); trenne((v) => v.zugang === id); return true; }
+// Wer muss sich am Broker anmelden: niemand, nur Zugänge mit Passwort oder alle?
 export function setzeStufe(stufe: Stufe): void {
   S().stufe = stufe; speichere(); db.addLog(db.LOG_LEVELS.info, "zugriff", `Schutz des MQTT-Brokers: ${stufe === "alle" ? "alle Geräte" : stufe === "zugang" ? "nur RFID-Leser" : "aus"}`);
   if (stufe === "alle") trenne((v) => !v.zugang); else if (stufe === "aus") for (const g of gesehen.values()) behoben(`mqttab:${g.ip}`);

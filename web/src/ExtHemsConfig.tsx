@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Senke „Daten für ein anderes HEMS": Broker, Topics mit zugeordneten Größen,
+// eigene Formeln und die Beschreibung zum Weitergeben.
+
 import { useEffect, useState } from "react";
 import { MqttZugang, type MqttFelder } from "./MqttZugang";
 import { Hinweisbox, Klappzeile, Symbol } from "./ui/Bausteine";
 import { Formular, Haken, TextFeld, ZahlFeld } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
 
-// Senke „Daten für ein anderes HEMS": Broker, Topics mit zugeordneten Größen,
-// eigene Formeln und die Beschreibung zum Weitergeben.
 export interface ExtHemsPublishTopic { topic: string; groessen: string[]; retain?: boolean }
 export interface ExtHemsFormelGroesse { id: string; name: string; einheit: string; formel: string }
 interface Groesse { id: string; name: string; einheit: string; beschreibung: string }

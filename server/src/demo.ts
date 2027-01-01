@@ -152,6 +152,7 @@ function tageswerte(tag: string, k: ReturnType<typeof leererTag>, lief: number, 
 // --- Die Geräte des Beispielhauses -----------------------------------------------
 let haus: Haus | null = null;
 const jetzt = () => { haus!.rechne(Date.now(), 10_000); return haus!; };
+// Nachgestellte Geräte des Beispielhauses. Erreichbar nur im Demo-Modus und vom selben Rechner.
 export function demoGeraete(): Router {
   const r = express.Router(), p = "/demo-haus";
   if (!DEMO) return r;

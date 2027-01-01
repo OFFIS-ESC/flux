@@ -92,6 +92,7 @@ function isHoliday(d: Date): boolean {
   return false;
 }
 
+// Werktag (WT), Samstag (SA) oder Sonn- und Feiertag (FT), wie in den Standardlastprofilen.
 export function tagestyp(d: Date): Tagestyp {
   if (isHoliday(d)) return "FT";
   const wd = d.getDay();
@@ -118,6 +119,7 @@ function rohsumme(profilName: string, prof: MonatsProfil, year: number): number 
   return rohsummeCache[key];
 }
 
+// Verbrauch (kWh) eines simulierten Haushalts in einer Viertelstunde des Tages.
 export function emuBezug(
   profilName: string,
   jahresverbrauchKWh: number,
@@ -131,6 +133,7 @@ export function emuBezug(
   return raw * scale;
 }
 
+// Leistung (W) eines simulierten Haushalts.
 export function emuPowerNow(
   profilName: string,
   jahresverbrauchKWh: number,

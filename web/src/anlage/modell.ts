@@ -38,6 +38,7 @@ export interface Teil {
 }
 export interface Anlage { version: 1; bestaetigt: boolean; gebaeude: Record<string, Wert>; teile: Teil[]; verworfen: string[]; aufbauten?: Aufbau[]; plan?: Plan }
 export const RAEUME = "raeume"; // Ziel „die Räume“, wenn einzelne Räume nicht erfasst sind
+// Ausgangspunkt für ein neues Haus.
 export const leereAnlage = (): Anlage => ({ version: 1, bestaetigt: false, gebaeude: {}, teile: [], verworfen: [] });
 
 export interface Feld { k: string; l: string; typ: "wahl" | "zahl" | "ja"; optionen?: Array<[string, string]>; einheit?: string; hinweis?: string; wichtig?: boolean; min?: number; wenn?: (w: Record<string, Wert>) => boolean }
@@ -115,15 +116,18 @@ export const HEIZFLAECHEN: Record<HeizflaechenArt, { l: string; felder: Feld[] }
     zahl("glieder", "Glieder", "", { wenn: (w) => w.bauart === "glieder" }), zahl("hoehe", "Höhe", "cm"), zahl("breite", "Länge", "cm", { hinweis: "Breite an der Wand" }), zahl("tiefe", "Tiefe", "cm", { hinweis: "von vorn nach hinten, üblich sind 11, 16 oder 22", wenn: (w) => w.bauart === "glieder" }), LEISTUNG, zahl("anzahl", "Gleiche im Raum", "", { hinweis: "leer heißt einer" })] },
   wand: { l: "Wandheizung", felder: ROHR }, decke: { l: "Deckenheizung", felder: ROHR }, konvektor: { l: "Gebläsekonvektor", felder: [LEISTUNG] },
 };
+// Nennleistung aller Modulfelder in kWp.
 export const strangKwp = (l: Strang[]): number => Math.round(l.reduce((n, s) => n + (s.moduleCount * s.moduleWp) / 1000, 0) * 1000) / 1000;
 // Stränge setzen. Die Leistung der Anlage ergibt sich daraus.
 export const setzeStraenge = (t: Teil, straenge: Strang[]): Teil => ({ ...t, straenge, ...(straenge.length ? { werte: { ...t.werte, kwp: strangKwp(straenge) } } : {}) });
+// Welche Angaben braucht diese Heizfläche? Manche Fragen hängen von anderen Antworten ab.
 export const heizFelder = (h: Heizflaeche): Feld[] => HEIZFLAECHEN[h.art].felder.filter((f) => !f.wenn || f.wenn(h.werte));
 export const GESCHOSSE = ["keller", "eg", "og1", "og2", "og3", "dach"];
 // Räume nach Geschoss, von unten nach oben. Ohne Angabe stehen sie am Ende.
 export function nachGeschoss(l: Teil[]): Array<{ geschoss: string; raeume: Teil[] }> {
   const f = ARTEN.raum.felder[0]; return [...GESCHOSSE, ""].map((g) => ({ geschoss: g ? wertText(f, g) : "Ohne Geschoss", raeume: l.filter((t) => (GESCHOSSE.includes(String(t.werte.geschoss)) ? t.werte.geschoss : "") === g) })).filter((x) => x.raeume.length);
 }
+// Kurzbeschreibung eines Raums: Fläche und Heizflächen.
 export const raumText = (t: Teil): string => [...(typeof t.werte.flaeche === "number" ? [`${String(t.werte.flaeche).replace(".", ",")} m²`] : []), ...new Set((t.heizflaechen ?? []).map((h) => HEIZFLAECHEN[h.art].l))].join(", ");
 export const GEBAEUDE: Feld[] = [
   wahl("typ", "Gebäude", [["frei", "Freistehendes Haus"], ["dhh", "Doppelhaushälfte"], ["reihe", "Reihenmittelhaus"], ["ende", "Reihenendhaus"], ["wohnung", "Wohnung"], ["mfh", "Mehrfamilienhaus"]]),
@@ -138,14 +142,21 @@ export const AUSWEIS = ["ausweis", "nutzflaeche", "endenergie", "ht"];
 export const HOEHEN: Record<string, string> = { unten: "unten", mitte: "Mitte", oben: "oben" };
 export const ANSCHLUSS: Record<Anschluss["typ"], string> = { wendel: "Wärmetauscher", direkt: "Direkter Anschluss", schicht: "Schichtlader", extern: "Externer Wärmetauscher" };
 
+// Welche Angaben braucht dieser Baustein? Mit Modulfeldern entfällt die Frage nach der Nennleistung.
 export const felder = (t: Pick<Teil, "art" | "werte" | "straenge">): Feld[] => ARTEN[t.art].felder.filter((f) => (!f.wenn || f.wenn(t.werte)) && !(t.straenge?.length && f.k === "kwp"));
+// Alle Bausteine außer den stillgelegten, also auch die geplanten.
 export const aktiv = (a: Anlage): Teil[] => a.teile.filter((t) => t.status !== "stillgelegt");
+// Baustein zu einer Kennung.
 export const teil = (a: Anlage, id: string | undefined): Teil | undefined => a.teile.find((t) => t.id === id);
+// Name eines Ziels zur Anzeige. RAEUME steht für alle Räume.
 export const zielName = (a: Anlage, id: string): string => (id === RAEUME ? "Räume" : teil(a, id)?.name ?? "?");
+// Antwort eines Feldes als Text, mit Einheit und deutschem Komma.
 export const wertText = (f: Feld, v: Wert | undefined): string => (v == null ? "" : v === "?" ? "unbekannt" : f.typ === "ja" ? (v ? "ja" : "nein") : f.typ === "wahl" ? f.optionen!.find(([k]) => k === v)?.[1] ?? "" : `${String(v).replace(".", ",")} ${f.einheit ?? ""}`.trim());
+// Name eines Speicheranschlusses. Gibt es mehrere gleiche, bekommen sie Nummern.
 export const anschlussName = (s: Teil, id: string | undefined): string => { const l = s.anschluesse ?? [], x = l.find((y) => y.id === id); if (!x) return ""; const gleich = l.filter((y) => y.typ === x.typ && y.hoehe === x.hoehe); return `${ANSCHLUSS[x.typ]}${x.hoehe ? ` ${HOEHEN[x.hoehe]}` : ""}${gleich.length > 1 ? ` ${gleich.indexOf(x) + 1}` : ""}`; };
 // Was braucht das Gerät? Daraus entsteht die linke Spalte im Schema.
 const HOLZ = ["scheitholz", "hackschnitzel", "holz"];
+// Energieträger eines Geräts, mögliche Werte siehe ENERGIE.
 export function energien(t: Teil): string[] {
   const b = String(t.werte.brennstoff ?? ""), stoff = !b || b === "?" ? "brennstoff" : HOLZ.includes(b) ? "holz" : b;
   switch (t.art) {
@@ -169,6 +180,7 @@ export const ERZEUGER: Art[] = ["waermepumpe", "wwwp", "kessel", "fernwaerme", "
 export interface Befund { art: "fehler" | "hinweis"; teil?: string; text: string; auswege?: string[] }
 const medium = (t: Teil): Medium | undefined => (t.art === "speicher" ? (t.werte.inhalt === "trinkwasser" ? "trinkwasser" : "heizwasser") : ARTEN[t.art].medium);
 const OHNE_ANSCHLUSS: Art[] = ["heizstab", "wwwp"]; // sitzen im Speicher selbst
+// Muss gewählt werden, über welchen Anschluss dieses Gerät den Speicher lädt?
 export const brauchtAnschluss = (von: Teil, zu: Teil): boolean => zu.art === "speicher" && !OHNE_ANSCHLUSS.includes(von.art);
 // Darf dieses Medium über diesen Anschluss? Ohne Wärmetauscher nur, wenn im Speicher dasselbe Wasser ist.
 export function anschlussPasst(von: Teil, s: Teil, x: Anschluss): boolean {
@@ -186,6 +198,7 @@ export function konkurrenz(a: Anlage): Array<{ zu: string; von: Teil[] }> {
 }
 function imKreis(start: string, weiter: (id: string) => string[]): boolean { const gesehen = new Set<string>(), l = weiter(start); while (l.length) { const x = l.pop()!; if (x === start) return true; if (!gesehen.has(x)) { gesehen.add(x); l.push(...weiter(x)); } } return false; }
 
+// Widersprüche und Lücken im Modell. „fehler“ passt technisch nicht zusammen, „hinweis“ fehlt noch.
 export function pruefe(a: Anlage): Befund[] {
   const l = aktiv(a), out: Befund[] = [], hat = (art: Art) => l.some((t) => t.art === art), rein = (id: string) => l.filter((t) => t.ziele.some((z) => z.zu === id));
   // Bei geplanten Teilen ist eine Lücke kein Fehler, sondern der Grund, sie einzutragen.
@@ -242,7 +255,10 @@ export const KACHELN: Kachel[] = [
 ];
 // Zu welcher Kachel gehört ein Teil? Der Brennstoff und der Inhalt unterscheiden, der Name nie.
 export const gehoertZu = (t: Teil, k: Kachel): boolean => t.art === k.art && (!k.werte || Object.entries(k.werte).every(([f, v]) => t.werte[f] === v || (f === "brennstoff" && ((v === "gas" && t.werte[f] === "fluessiggas") || (v === "scheitholz" && t.werte[f] === "hackschnitzel")))));
-let lauf = 0; export const neueId = (art: string): string => `${art}_${Date.now().toString(36)}${(lauf++).toString(36)}`;
+let lauf = 0;
+// Eindeutige Kennung für einen neuen Baustein.
+export const neueId = (art: string): string => `${art}_${Date.now().toString(36)}${(lauf++).toString(36)}`;
+// Baustein vorbereiten, noch ohne ihn aufzunehmen. Der Name wird bei Bedarf durchnummeriert.
 export function neuesTeil(a: Anlage, art: Art, name = ARTEN[art].l, werte: Record<string, Wert> = {}, x: Partial<Teil> = {}): Teil {
   const namen = new Set(a.teile.map((t) => t.name)); let n = name, i = 1; if (art === "heizkreis") n = `${name} 1`; while (namen.has(n)) n = `${name} ${++i}`;
   return { id: neueId(art), art, name: n, status: "betrieb", werte: { ...werte }, ziele: [], ...x };
@@ -257,11 +273,14 @@ export function geruest(a: Anlage): Anlage {
   if (!hat("zapfstellen") && (hat("durchlauferhitzer", "frischwasser", "wwwp") || l.some((t) => t.art === "speicher" && t.werte.inhalt !== "heizung" && t.werte.inhalt !== "eis"))) n = mit(n, neuesTeil(n, "zapfstellen"));
   return n;
 }
+// Gerät von einer Kachel aufnehmen.
 export function plus(a: Anlage, k: Kachel): Anlage { return geruest(mit(a, neuesTeil(a, k.art, k.werte ? k.l : ARTEN[k.art].l, k.werte))); }
+// Baustein entfernen, samt allen Verweisen darauf. Seine Quellen schlägt FLUX danach nicht noch einmal vor.
 export function ohne(a: Anlage, id: string): Anlage {
   const weg = teil(a, id); if (!weg) return a;
   return { ...a, verworfen: weg.quellen?.length ? [...new Set([...a.verworfen, ...weg.quellen])] : a.verworfen, teile: a.teile.filter((t) => t.id !== id).map((t) => { const { eingebautIn, hinter, ...r } = t; return { ...r, ziele: t.ziele.filter((z) => z.zu !== id), ...(eingebautIn && eingebautIn !== id ? { eingebautIn } : {}), ...(hinter && hinter !== id ? { hinter } : {}) }; }) };
 }
+// Einzelne Angaben eines Bausteins ersetzen. Wie alle Funktionen hier liefert sie ein neues Modell.
 export const aendere = (a: Anlage, id: string, p: Partial<Teil>): Anlage => ({ ...a, teile: a.teile.map((t) => (t.id === id ? { ...t, ...p } : t)) });
 
 // Einen Raum aufnehmen. Gibt es genau einen Heizkreis, hängt er daran, sonst fragt FLUX nach.
@@ -272,9 +291,12 @@ export function raumDazu(a: Anlage, name: string, fuehler: string[] = []): Anlag
 
 // Ein Raum aus einem anderen System, etwa Home Assistant oder Homematic. Dort darf er anders heißen als in FLUX.
 export interface ExternerRaum { system: string; systemName: string; name: string; geschoss?: string; geraete: string[]; ist: number | null; soll: number | null; ventil: number | null }
+// Schlüssel, unter dem die Zuordnung eines fremden Raums gespeichert ist.
 export const externKey = (r: Pick<ExternerRaum, "system" | "name">): string => `${r.system}|${r.name}`;
+// Welchem FLUX-Raum ist dieser fremde Raum zugeordnet? Auch über bereits eingetragene Fühler.
 export const gehoertExtern = (a: Anlage, r: ExternerRaum): Teil | undefined => { const l = a.teile.filter((t) => t.art === "raum"); return l.find((t) => t.extern?.includes(externKey(r))) ?? l.find((t) => r.geraete.some((g) => t.fuehler?.includes(g))); };
 const raumWeg = (r: ExternerRaum) => `raum:${externKey(r)}`;
+// Hat der Nutzer gesagt, dass er diesen fremden Raum nicht braucht?
 export const externVerworfen = (a: Anlage, r: ExternerRaum): boolean => a.verworfen.includes(raumWeg(r));
 // Zuordnung des Nutzers eintragen. ziel: Raum in FLUX, "neu" oder "weg". Gleichnamige neue Räume aus zwei Systemen werden einer.
 export function ordneRaumZu(a: Anlage, r: ExternerRaum, ziel: string): Anlage {
@@ -283,6 +305,7 @@ export function ordneRaumZu(a: Anlage, r: ExternerRaum, ziel: string): Anlage {
   if (ziel === "neu" && !gleich) n = raumDazu(n, r.name); const id = ziel === "neu" ? (gleich ?? n.teile.at(-1)!).id : ziel, t = n.teile.find((x) => x.id === id && x.art === "raum"); if (!t) return a;
   return aendere(n, id, { extern: [...new Set([...(t.extern ?? []), externKey(r)])], fuehler: [...new Set([...(t.fuehler ?? []), ...r.geraete])].slice(0, 12), ...(t.werte.geschoss == null && r.geschoss ? { werte: { ...t.werte, geschoss: r.geschoss } } : {}) });
 }
+// Zuordnung eines fremden Raums aufheben, samt seinen Fühlern.
 export function loeseRaum(a: Anlage, r: ExternerRaum): Anlage { const t = gehoertExtern(a, r); return t ? aendere(a, t.id, { extern: (t.extern ?? []).filter((x) => x !== externKey(r)), fuehler: (t.fuehler ?? []).filter((g) => !r.geraete.includes(g)) }) : a; }
 // Wie heißt der Raum eines anderen Systems in FLUX? Ohne Zuordnung bleibt sein Name.
 export const fluxRaum = (a: Anlage | null, system: string, name: string): string => a?.teile.find((t) => t.art === "raum" && t.extern?.includes(`${system}|${name}`))?.name ?? name;
@@ -297,10 +320,12 @@ export const SPEICHERBILDER: SpeicherBild[] = [
   { v: "puffersolar", l: "Puffer mit Heizschlange", werte: { inhalt: "heizung" }, anschluesse: [{ typ: "direkt", hoehe: "oben" }, { typ: "wendel", hoehe: "unten" }] },
   { v: "kombi", l: "Kombispeicher", werte: { inhalt: "kombi" }, anschluesse: [{ typ: "direkt", hoehe: "oben" }, { typ: "wendel", hoehe: "unten" }] },
 ];
+// Speicher nach einem der Bilder einrichten. Geräte, die ihn laden, müssen ihren Anschluss neu wählen.
 export function setzeBild(a: Anlage, id: string, b: SpeicherBild): Anlage {
   const t = teil(a, id); if (!t) return a; const n = aendere(a, id, { werte: { ...t.werte, ...b.werte }, anschluesse: b.anschluesse.map((x, i) => ({ id: `a${i + 1}`, ...x })) });
   return geruest({ ...n, teile: n.teile.map((x) => ({ ...x, ziele: x.ziele.map((z) => { if (z.zu !== id) return z; const { anschluss: _a, ...r } = z; return r; }) })) });
 }
+// Reihenfolge festlegen, in der mehrere Erzeuger dasselbe Ziel versorgen.
 export function setzeRang(a: Anlage, zu: string, folge: string[]): Anlage { return { ...a, teile: a.teile.map((t) => (folge.includes(t.id) ? { ...t, ziele: t.ziele.map((z) => (z.zu === zu ? { ...z, rang: folge.indexOf(t.id) + 1 } : z)) } : t)) }; }
 
 // Vorschläge aus den Quellen ergänzen: nur, was weder vorhanden noch verworfen ist.
@@ -308,6 +333,7 @@ export function fehlende(a: Anlage, entwurf: Anlage): Teil[] { const da = new Se
 // Vorschlag für ein weiteres Gerät. `von`: eingetragene Geräte, die hineinliefern, etwa die PV-Anlage in die Batterie.
 // `inaktiv`: Alle Verbindungen dieses Geräts sind gerade abgeschaltet.
 export type Vorschlag = Teil & { von?: string[]; inaktiv?: boolean };
+// Geräte aus den Quellen, die im Modell noch fehlen. Aufgenommen wird nur, was der Nutzer bestätigt.
 export function vorschlaege(a: Anlage, entwurf: Anlage, aktiveQuellen: ReadonlySet<string>): Vorschlag[] {
   const da = (t: Teil) => a.teile.find((x) => x.id === t.id || x.quellen?.some((q) => t.quellen?.includes(q)));
   return fehlende(a, entwurf).map((n) => { const von = entwurf.teile.filter((t) => t.ziele.some((z) => z.zu === n.id)).flatMap((t) => da(t)?.id ?? []); return { ...n, ...(von.length ? { von } : {}), ...(n.quellen!.some((q) => aktiveQuellen.has(q)) ? {} : { inaktiv: true }) }; });
@@ -325,6 +351,7 @@ const ID = /^[\w-]{1,80}$/, TAG = /^\d{4}-\d{2}(-\d{2})?$/, txt = (v: unknown, n
 const lies = (f: Feld[], w: unknown): Record<string, Wert> => { const o: Record<string, Wert> = {}, q = (w && typeof w === "object" ? w : {}) as Record<string, unknown>; for (const x of f) { const v = q[x.k]; if (v === "?") o[x.k] = "?"; else if (x.typ === "zahl" && typeof v === "number" && Number.isFinite(v) && v >= (x.min ?? 0)) o[x.k] = v; else if (x.typ === "ja" && typeof v === "boolean") o[x.k] = v; else if (x.typ === "wahl" && x.optionen!.some(([k]) => k === v)) o[x.k] = v as string; } return o; };
 const inGrenzen = (v: unknown, von: number, bis: number, sonst: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(von, Math.min(bis, v)) : sonst);
 const liesStraenge = (l: any[]): Strang[] => l.slice(0, 40).filter((x, i) => x && ID.test(String(x.id)) && l.findIndex((y) => y?.id === x.id) === i).map((x, i) => ({ id: String(x.id), nr: inGrenzen(x.nr, 1, 99, i + 1), moduleCount: inGrenzen(x.moduleCount, 0, 100000, 0), moduleWp: inGrenzen(x.moduleWp, 0, 1000000, 0), azimuth: inGrenzen(x.azimuth, -180, 180, 0), tilt: inGrenzen(x.tilt, 0, 90, 30) }));
+// Modell aus der Datenbank oder einer Anfrage einlesen und prüfen. Wirft nie, im Zweifel ist das Ergebnis leer.
 export function lesAnlage(roh: unknown): Anlage {
   const r = (roh && typeof roh === "object" ? roh : {}) as Record<string, any>, ids = new Set<string>(), teile: Teil[] = [], aufbauten = liesAufbauten(r.aufbauten);
   for (const t of Array.isArray(r.teile) ? r.teile.slice(0, 500) : []) {

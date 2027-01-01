@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Adresse und Anmeldung an einem externen MQTT-Broker (Quellen und externes HEMS).
+// Wird innerhalb eines <Formular> verwendet.
+
 import { useEffect, useState } from "react";
 import { HA_BROKER } from "./quellenModell";
 import { GeheimFeld, Haken, LangFeld, TextFeld, WahlFeld } from "./ui/Formular";
 
-// Adresse und Anmeldung an einem externen MQTT-Broker (Quellen und externes HEMS).
-// Wird innerhalb eines <Formular> verwendet.
 // Was für ein Broker steht bereit? In Home Assistant ist der von FLUX ab Werk aus, dafür gibt es dort Mosquitto.
 export interface BrokerStand { an: boolean; app: boolean; port: number }
 let stand: BrokerStand | null = null;
+// Zustand des eingebauten Brokers, einmal geladen.
 export function useBroker(): BrokerStand { const [b, setB] = useState(stand); useEffect(() => { if (!stand) fetch("api/mqtt/status").then((r) => r.json()).then((j) => { if (j.ok) { stand = { an: j.an, app: j.app, port: j.port }; setB(stand); } }).catch(() => { /* es bleibt beim üblichen Broker */ }); }, []); return b ?? { an: true, app: false, port: 1883 }; }
 export const EIGENER_AUS = "Der Broker von FLUX ist ausgeschaltet. Einschalten lässt er sich in Home Assistant in der Konfiguration der App.";
 const HA_URL = `mqtt://${HA_BROKER}`;
 export interface MqttFelder { mqttUrl?: string; mqttAuthType?: "none" | "userpass" | "clientcert"; mqttUsername?: string; mqttPassword?: string; mqttClientCert?: string; mqttClientKey?: string; mqttCaCert?: string; mqttRejectUnauthorized?: boolean }
+// Eingaben für Adresse, Anmeldung und Verschlüsselung.
 export function MqttZugang({ s, set, caImmer = false }: { s: MqttFelder; set: (p: MqttFelder) => void; caImmer?: boolean }) {
   const art = s.mqttAuthType ?? "none", b = useBroker(), ha = s.mqttUrl === HA_URL;
   return (

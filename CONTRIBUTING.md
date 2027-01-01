@@ -18,6 +18,13 @@ sobald sie eingetragen sind.
 Gefahrlos ausprobieren lässt sich alles mit dem Beispielhaus: `cd server && FLUX_DEMO=1 FLUX_PORT=3000 npm run dev`.
 Es steht in `server/src/demoHaus.ts`.
 
+## Dokumentation
+
+- [Architektur](docs/ARCHITEKTUR.md): Aufbau, Weg der Daten, Grundregeln. Der beste Einstieg.
+- [Erweitern](docs/ERWEITERN.md): Gerät, Seite, Regel, Schnittstelle oder Tabelle ergänzen, Schritt für Schritt.
+- [Quelldateien](docs/MODULE.md), [Datenbank](docs/DATENBANK.md) und [Schnittstellen](docs/API.md): entstehen mit
+  `cd server && npm run doku` aus dem Code. Nach Änderungen an Dateiköpfen, Tabellen oder Schnittstellen neu erzeugen.
+
 ## Aufbau des Servers
 
 | Ort in `server/src` | Inhalt |
@@ -54,7 +61,8 @@ cd server && npx tsc --noEmit -p . && npm test
 cd web && npx tsc --noEmit -p . && npm run build
 ```
 
-- Jede Quelldatei beginnt mit den zwei Zeilen zu Lizenz und Copyright.
+- Jede Quelldatei beginnt mit den zwei Zeilen zu Lizenz und Copyright. Danach steht, wofür sie da ist.
+- Jede exportierte Funktion hat eine Zeile Erklärung: Einheit, Vorzeichen, Sonderfälle. `test/doku.test.ts` prüft beides.
 - Die Oberfläche nutzt die Bausteine aus `web/src/ui` und Farben nur über CSS-Variablen,
   damit die helle und die dunkle Ansicht funktionieren.
 - Fehler nicht verschlucken: Hintergrundaufgaben mit `ueberwacht()` einpacken, Fehlschläge mit `stoerung()`

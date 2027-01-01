@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Liest die Werte einer Quelle, gleich welcher Art: REST, MQTT, Modbus, Home Assistant und
+// die Anbindungen mit eigenem Protokoll. Jede Art liefert dieselben Felder (readSource).
+
 import { leseHaus } from "./homeassistant/hausgeraete.js";
 import { wallboxZustand } from "./homeassistant/geraetearten.js";
 import { haEntitaeten, leseHa } from "./homeassistant/eingang.js";
@@ -455,6 +458,7 @@ export function getHeishaRawValue(sourceId: string, name: string): number | null
   const n = Number(el);
   return Number.isFinite(n) ? n : null;
 }
+// Liegen Rohwerte von HeishaMon zu dieser Quelle vor?
 export function heishaRawVorhanden(sourceId: string): boolean {
   return heishaRawCache.has(sourceId);
 }

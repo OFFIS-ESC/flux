@@ -55,6 +55,7 @@ export function bilanz(ein: number, aus: number, pv: number, laden: number, entl
 // Zuwachs je Stunde. Fehlen Stunden, weil Home Assistant stillstand, steckt ihr Zuwachs im
 // nächsten Wert und wird auf die Lücke verteilt. Zählerfehler fallen heraus.
 export type Reihe = Map<number, number>;
+// Statistik von Home Assistant in Werte je Stunde wandeln: Zuwachs bei Zählern, Mittelwert sonst.
 export function lies(rows: Array<{ start: number | string; change?: number | null; mean?: number | null }>, vorher: number | null, mittel: boolean, einheit: string): { reihe: Reihe; letzter: number | null; verworfen: number } {
   const reihe: Reihe = new Map(); let letzter = vorher, verworfen = 0;
   for (const r of rows) {
@@ -73,6 +74,7 @@ let stand: HistStand = { laeuft: false, anteil: 0, monat: null, von: null, bis: 
 interface Grenze { von: string; bis: string }
 const lade = (): Record<string, Grenze> => { try { return JSON.parse(db.getSettingRaw("haHistorie") ?? "{}") ?? {}; } catch { return {}; } };
 const sichere = (g: Record<string, Grenze>) => db.setSettingRaw("haHistorie", JSON.stringify(g));
+// Fortschritt der Übernahme und bereits übernommener Zeitraum.
 export function historieStand(): HistStand & { uebernommen: Grenze | null } { const g = Object.values(lade()); return { ...stand, uebernommen: g.length ? { von: g.map((x) => x.von).sort()[0], bis: g.map((x) => x.bis).sort().at(-1)! } : null }; }
 
 // Bis wohin darf geschrieben werden? Nach einem früheren Import bis zu dessen Ende, sonst bis zum
@@ -83,6 +85,7 @@ function grenze(g: Record<string, Grenze>, art: ImportArt, id: string, jetzt: st
 const monat = (t: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); }, folge = (t: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(); };
 const pause = () => new Promise((r) => setTimeout(r, 5));
 
+// Vergangene Werte im Hintergrund übernehmen. Eigene Messungen werden nie überschrieben.
 export function starteHistorie(): { ok: boolean; error?: string } {
   if (stand.laeuft) return { ok: false, error: "Die Übernahme läuft schon." };
   const p = planeImport(db.loadSources()); if (!p.netz && !p.spuren.length) return { ok: false, error: "Es gibt noch keine Quelle aus Home Assistant mit einem Zähler." };

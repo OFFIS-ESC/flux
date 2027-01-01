@@ -12,6 +12,7 @@ import { Formular, ZahlFeld } from "./ui/Formular";
 import { sende } from "./wpSteuerung";
 
 const richtung = (az: number) => ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest", "Nord"][Math.max(0, Math.min(8, Math.round((az + 180) / 45)))];
+// Modulfelder einer PV-Anlage: Module, Ausrichtung und Neigung.
 export function PvStraenge({ t, setze }: { t: Teil; setze: Setze }) {
   const l = t.straenge ?? [], neu = (f: (l: Strang[]) => Strang[]) => setze((a) => ({ ...a, teile: a.teile.map((x) => (x.id === t.id ? setzeStraenge(x, f(x.straenge ?? [])) : x)) }));
   const um = (id: string, p: Partial<Strang>) => neu((x) => x.map((s) => (s.id === id ? { ...s, ...p } : s)));

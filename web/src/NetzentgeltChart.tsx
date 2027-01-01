@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Netzentgelt über den Tag. Unterscheiden sich die Quartale, lässt sich wählen.
+
 import { useState } from "react";
 import { tarifAt } from "./tarif";
 import type { LoadWindow } from "./types";
 import { Umschalter } from "./ui/Bausteine";
 import { BalkenDiagramm } from "./ui/Diagramm";
 
-// Netzentgelt über den Tag. Unterscheiden sich die Quartale, lässt sich wählen.
 const N = 96, uhr = (i: number) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`;
 export function NetzentgeltChart({ standard, hoch, niedrig, fenster }: { standard: number; hoch: number; niedrig: number; fenster: LoadWindow[] }) {
   const [q, setQ] = useState(Math.floor(new Date().getMonth() / 3) + 1);

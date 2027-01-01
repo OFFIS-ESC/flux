@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Energy Sharing“: geteilter Strom je Viertelstunde und Abnehmer.
+
 import { useEffect, useState } from "react";
 import { SharingAnalysisBlock } from "./SharingAnalysisBlock";
 import { Sharing42cConfig } from "./Sharing42cConfig";

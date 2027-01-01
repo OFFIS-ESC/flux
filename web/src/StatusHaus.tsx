@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Bedienung der Haustechnik: Homematic (Alarm, Schloss, Rollläden, Raumklima),
+// Hue-Leuchten, Klimageräte und Lüftung.
+
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { nf } from "./chartUtils";
 import type { SourceStatus } from "./types";
 import { Hinweisbox, Karte, Klappzeile, Regler, Schalter, Schrittwahl, Symbol, Umschalter, Wahlzeile, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { sende } from "./wpSteuerung";
 
-// Bedienung der Haustechnik: Homematic (Alarm, Schloss, Rollläden, Raumklima),
-// Hue-Leuchten, Klimageräte und Lüftung.
 type Melde = (m: Rueckmeldung) => void;
 
 // Geräteliste laden und nach einem Schaltbefehl den gewünschten Zustand zeigen,

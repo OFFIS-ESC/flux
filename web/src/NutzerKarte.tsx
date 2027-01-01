@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Nutzer anlegen und ändern, Teil der Seite „Zugriffsschutz“.
+
 import { useState, type FormEvent } from "react";
 import { EXTRAS, STUFEN, type Extra, type Stufe } from "./rechte";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { Formular, Haken, TextFeld, WahlFeld } from "./ui/Formular";
 
-// Nutzer anlegen und ändern, Teil der Seite „Zugriffsschutz“.
 export interface Nutzer { id: string; name: string; stufe: Stufe; extras: Extra[] }
 type Tue = (pfad: string, body: unknown, gut: string, method?: string) => Promise<any>;
 type Entwurf = { name: string; stufe: Stufe; extras: Extra[]; passwort: string };
@@ -37,6 +38,7 @@ export function NutzerKarte({ nutzer, ich, busy, tue }: { nutzer: Nutzer[]; ich:
     </Karte>
   );
 }
+// Anmeldungen und Änderungen am Zugriffsschutz.
 export function VerlaufKarte() {
   const [l, setL] = useState<Array<{ ts: string; text: string }> | null>(null);
   const lade = () => { fetch("api/auth/verlauf").then((r) => r.json()).then((j) => setL(j.eintraege ?? [])).catch(() => setL([])); };

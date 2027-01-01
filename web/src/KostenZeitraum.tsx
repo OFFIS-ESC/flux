@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Auswahl und Ordnung von Zeiträumen, in denen ein Preis oder Tarif gilt.
+
 import { useState } from "react";
 import { Blaettern } from "./ui/Bausteine";
 import { DatumFeld, Formular } from "./ui/Formular";
@@ -10,12 +12,17 @@ import { isoLokal, plusTage } from "./ui/zeitraum";
 // Wasser) hat deshalb eine eigene Folge von Zeiträumen, die nahtlos aneinander
 // anschließen: Ein Zeitraum gilt, bis der nächste beginnt.
 export interface Zeitraum { id: string; gueltigAb: string; werte: Record<string, any> }
+// Zeiträume, ältester zuerst.
 export const sortiert = (l: Zeitraum[]) => [...l].sort((a, b) => (a.gueltigAb < b.gueltigAb ? -1 : 1));
+// Letzter Tag eines Zeitraums: der Tag, bevor der nächste beginnt.
 export const endeVon = (l: Zeitraum[], z: Zeitraum) => { const s = sortiert(l), n = s[s.findIndex((x) => x.id === z.id) + 1]; return n?.gueltigAb ? plusTage(n.gueltigAb, -1) : null; };
+// Zeitraum, der an diesem Tag gilt. Davor gilt der erste.
 export const giltAm = (l: Zeitraum[], tag: string): Zeitraum | undefined => { const s = sortiert(l); return s.filter((z) => z.gueltigAb <= tag).pop() ?? s[0]; };
+// Datum in deutscher Schreibweise.
 export const datum = (iso: string) => { const [j, m, t] = iso.split("-").map(Number); return `${t}.${m}.${j}`; };
 const monatsanfang = (iso: string) => { const [j, m] = iso.split("-").map(Number); return isoLokal(new Date(j, m, 1)); };
 
+// Zeitraum auswählen, anlegen und löschen.
 export function ZeitraumWahl({ liste, wahl, onWahl, onChange }: { liste: Zeitraum[]; wahl: string; onWahl: (id: string) => void; onChange: (l: Zeitraum[]) => void }) {
   const s = sortiert(liste), i = Math.max(0, s.findIndex((z) => z.id === wahl)), z = s[i], heute = isoLokal();
   const [offen, setOffen] = useState(false);

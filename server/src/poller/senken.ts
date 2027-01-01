@@ -108,6 +108,7 @@ export function evalSinkFormula(
 // das nie, auch wenn in ihr noch Zählereinstellungen von früher gespeichert sind.
 export const istCtSenke = (s: Sink): boolean => s.sinkRole !== "extHems" && (s.emulatedMeter === "ct002" || s.emulatedMeter === "ct003");
 
+// Sollwerte aller Senken neu berechnen.
 export function computeSinks(): void {
   const status: Record<string, SinkStatus> = {};
   const prevStatus = sinkStatus; // Status des Vorzyklus (für <sink>_leistung)
@@ -322,6 +323,7 @@ export function setCtNoAcCharge(on: boolean): boolean {
   setSinks(list);
   return true;
 }
+// Dürfen die AC-Speicher gerade nicht laden?
 export function getCtNoAcCharge(): boolean {
   return sinks.some((x) => x.enabled && istCtSenke(x) && x.ctNoAcCharge === true);
 }
@@ -338,6 +340,7 @@ export function setCtNoAcDischarge(on: boolean): boolean {
   setSinks(list);
   return true;
 }
+// Dürfen die AC-Speicher gerade nicht entladen?
 export function getCtNoAcDischarge(): boolean {
   return sinks.some((x) => x.enabled && istCtSenke(x) && x.ctNoAcDischarge === true);
 }

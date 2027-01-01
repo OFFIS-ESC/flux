@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Eingaben zum Anlagenmodell: Ankreuzen, Bilder für den Speicher und das Formular eines Bausteins.
+
 import { useState, type ReactNode } from "react";
 import { ANSCHLUSS, ARTEN, HOEHEN, KACHELN, RAEUME, SPEICHERBILDER, aendere, aktiv, anschlussName, anschlussPasst, brauchtAnschluss, felder, freieAnschluesse, gehoertZu, neueId, ohne, plus, setzeBild, teil, type Anlage, type Anschluss, type Bereich, type Feld as F, type Kachel, type SpeicherBild, type Status, type Teil, type Wert } from "./anlage/modell";
 import { PvStraenge } from "./AnlagePv";
 import { Umschalter } from "./ui/Bausteine";
 import { DatumFeld, Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 
-// Eingaben zum Anlagenmodell: Ankreuzen, Bilder für den Speicher und das Formular eines Bausteins.
 // Ein Teil des Formulars zum Aufklappen. Zugeklappt sagt die Zeile, was schon eingetragen ist.
 export const Abschnitt = ({ titel, zusatz, children }: { titel: string; zusatz?: ReactNode; children: ReactNode }) => <details className="qu-mehr an-abschnitt"><summary><span>{titel}</span>{zusatz && <span className="ui-neben">{zusatz}</span>}</summary>{children}</details>;
 export type Setze = (f: (a: Anlage) => Anlage) => void;
@@ -18,12 +19,14 @@ export function Angabe({ f, wert, onChange }: { f: F; wert: Wert | undefined; on
   const opt: Array<[string, string]> = f.typ === "ja" ? [["ja", "ja"], ["nein", "nein"]] : f.optionen!, w = wert == null ? "" : wert === true ? "ja" : wert === false ? "nein" : String(wert);
   return <WahlFeld label={f.l} hinweis={f.hinweis} wert={w} optionen={[["", "bitte wählen"], ...opt, ["?", "weiß ich nicht"]]} onChange={(v) => onChange(v === "" ? undefined : v === "?" ? "?" : f.typ === "ja" ? v === "ja" : v)} />;
 }
+// Formular aus einer Liste von Feldern des Anlagenmodells.
 export function Angaben({ liste, werte, onChange }: { liste: F[]; werte: Record<string, Wert>; onChange: (w: Record<string, Wert>) => void }) {
   return <Formular>{liste.map((f) => <Angabe key={f.k} f={f} wert={werte[f.k]} onChange={(v) => { const { [f.k]: _alt, ...r } = werte; onChange(v === undefined ? r : { ...r, [f.k]: v }); }} />)}</Formular>;
 }
 
 // --- Was gibt es bei dir? ---
 const BEREICHE: Bereich[] = ["Heizen", "Warmwasser", "Kühlen und Lüften", "Strom", "Laden", "Wasser und Umgebung"];
+// Kacheln, um vorhandene Geräte anzukreuzen.
 export function Ankreuzen({ a, setze }: { a: Anlage; setze: Setze }) {
   const l = aktiv(a), zahl = (k: Kachel) => l.filter((t) => gehoertZu(t, k));
   const weg = (k: Kachel) => { const t = zahl(k).at(-1); if (t && (!Object.keys(t.werte).some((f) => f !== Object.keys(k.werte ?? {})[0]) && !t.ziele.length && !t.quellen?.length || window.confirm(`„${t.name}“ mit allen Angaben entfernen?`))) setze((x) => ohne(x, t.id)); };
@@ -34,6 +37,7 @@ export function Ankreuzen({ a, setze }: { a: Anlage; setze: Setze }) {
 
 // --- Speicher ---
 function Wendel({ y }: { y: number }) { return <path d={`M8 ${y}H40q6 0 6 4t-6 4H22q-6 0-6 4t6 4H8`} fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" />; }
+// Kleines Bild eines Speichers mit seinen Wärmetauschern.
 export function SpeicherSymbol({ b }: { b: Pick<SpeicherBild, "werte" | "anschluesse"> }) {
   const n = b.anschluesse.filter((x) => x.typ === "wendel"), kombi = b.werte.inhalt === "kombi";
   return <svg viewBox="0 0 64 84" width={54} height={70} aria-hidden="true"><rect x={12} y={4} width={44} height={76} rx={10} fill="none" stroke="currentColor" strokeWidth={2} />
@@ -93,6 +97,7 @@ function GezaehlteGeraete({ a, t, setze }: { a: Anlage; t: Teil; setze: Setze })
   return (<><h4 className="ui-zwischentitel">Welche Geräte zählt er?</h4><p className="ui-neben">Im Stromschema stehen sie dann in einem gemeinsamen Kästchen mit dem Wert dieses Zählers.</p>{erst.map(zeile)}
     {rest.length > 0 && <details className="qu-mehr" open={rest.some((x) => x.hinter === t.id)}><summary>Einzelne Verbraucher</summary>{rest.map(zeile)}</details>}</>);
 }
+// Alle Angaben zu einem Baustein: Werte, Verbindungen, Zähler und Quellen.
 export function TeilFormular({ a, t, setze, quellen, onWeg, mitte }: { mitte?: ReactNode; a: Anlage; t: Teil; setze: Setze; quellen: Array<{ id: string; label: string }>; onWeg?: () => void }) {
   const set = (p: Partial<Teil>) => setze((x) => aendere(x, t.id, p)), wps = aktiv(a).filter((x) => x.id !== t.id && (x.art === "waermepumpe" || x.art === "wwwp")), zaehler = aktiv(a).filter((x) => x.id !== t.id && x.art === "zaehler"), daten = (t.quellen ?? []).flatMap((q) => quellen.filter((x) => x.id === q).map((x) => x.label));
   const verweis = (k: "eingebautIn" | "hinter", v: string) => setze((x) => ({ ...x, teile: x.teile.map((y) => { if (y.id !== t.id) return y; const { [k]: _alt, ...r } = y; return v ? { ...r, [k]: v } : r; }) }));
@@ -113,4 +118,5 @@ export function TeilFormular({ a, t, setze, quellen, onWeg, mitte }: { mitte?: R
       <p className="ui-neben">{daten.length ? `Messwerte aus: ${daten.join(", ")}` : "Noch keine Messwerte."}</p></details>
     <button type="button" className="ui-btn gefahr ui-abstand" onClick={() => { if (window.confirm(`„${t.name}“ entfernen? Quellen und Messwerte bleiben erhalten.`)) { setze((x) => ohne(x, t.id)); onWeg?.(); } }}>Entfernen</button></div>);
 }
+// Kleines Schild neben einem Namen.
 export const Marke = ({ children }: { children: ReactNode }) => <span className="ui-marke">{children}</span>;

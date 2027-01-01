@@ -146,6 +146,7 @@ export function getState(): FullState {
   };
 }
 
+// Anfangsstände, Zähler und letzte Werte zur Fehlersuche.
 export function getDiagnostics() {
   const anchors: Record<string, number> = {};
   for (const src of sources) {

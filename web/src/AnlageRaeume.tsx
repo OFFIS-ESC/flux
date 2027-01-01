@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Welche Räume werden beheizt oder gekühlt? Zur Wahl steht, was FLUX schon kennt: die eigene Raumliste und die Räume der
+// Zentralen mit ihren Thermostaten und Fühlern.
+
 import { useCallback, useEffect, useState } from "react";
 import { RaumFuehler } from "./AnlageMesswerte";
 import { Aussenflaechen, HuelleUebersicht } from "./AnlageHuelle";
@@ -14,10 +17,9 @@ import { Abschnitt } from "./AnlageTeile";
 import { normLeistung } from "./anlage/heizkoerper";
 import { sende } from "./wpSteuerung";
 
-// Welche Räume werden beheizt oder gekühlt? Zur Wahl steht, was FLUX schon kennt: die eigene Raumliste und die Räume der
-// Zentralen mit ihren Thermostaten und Fühlern.
 export interface RaumVorschlag { name: string; geraete: string[]; ist: number | null; soll: number | null; ventil: number | null }
 const werte = (r: RaumVorschlag) => [r.ist != null && grad(r.ist), r.soll != null && `Soll ${grad(r.soll)}`, r.ventil != null && `Ventil ${r.ventil} %`].filter(Boolean).join(", ");
+// Räume zur Auswahl. `offen` sind die, zu denen noch nichts entschieden ist.
 export function useRaumVorschlaege(a: Anlage | null): { offen: RaumVorschlag[]; alle: RaumVorschlag[]; extern: ExternerRaum[] } {
   const [alle, setAlle] = useState<RaumVorschlag[]>([]), [extern, setExtern] = useState<ExternerRaum[]>([]), lade = useCallback(() => { fetch("api/anlage/fuehler").then((r) => r.json()).then((j) => { setAlle(j.raeume ?? []); setExtern(j.extern ?? []); }).catch(() => {}); }, []);
   useEffect(() => { lade(); const t = setInterval(lade, 30000); return () => clearInterval(t); }, [lade]);
@@ -68,6 +70,7 @@ function ExterneRaeume({ s, a, extern }: { s: AnlageStand; a: Anlage; extern: Ex
     {weg.length > 0 && <Abschnitt titel="Nicht übernommen" zusatz={String(weg.length)}>{weg.map((r) => <div key={externKey(r)} className="ui-wahlzeile"><div>{r.name} <span className="ui-neben">({r.systemName})</span></div><button type="button" className="ui-btn" onClick={() => s.setze((x) => ({ ...x, verworfen: x.verworfen.filter((y) => y !== `raum:${externKey(r)}`) }))}>Doch zuordnen</button></div>)}</Abschnitt>}</Karte>;
 }
 
+// Räume anlegen und Räume anderer Systeme zuordnen.
 export function RaeumeSchritt({ s, a }: { s: AnlageStand; a: Anlage }) {
   const { offen: roh, alle, extern } = useRaumVorschlaege(a), namenEx = new Set(extern.map((r) => r.name.toLowerCase())), offen = roh.filter((r) => !namenEx.has(r.name.toLowerCase())), [name, setName] = useState(""), da = aktiv(a).filter((t) => t.art === "raum"), mitWert = offen.filter((r) => r.geraete.length > 0);
   const dazu = (l: RaumVorschlag[]) => { s.setze((x) => l.reduce((n, r) => raumDazu(n, r.name, r.geraete), x)); void merke(l.map((r) => r.name)); };

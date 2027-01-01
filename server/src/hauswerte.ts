@@ -19,10 +19,12 @@ export const berechneterVerlust = (a: Anlage | null): number | null => { if (!a?
 
 // Wirksame Wärmespeicherfähigkeit je m² beheizter Fläche in Wh/(m²K), übliche Werte nach DIN V 18599-2.
 const SPEICHERT: Record<string, number> = { massiv: 130, gemischt: 90, holz: 50 };
+// Beheizte Fläche (m²): Summe der Räume, wenn alle eine Fläche haben, sonst die Angabe zum Haus.
 export function beheizteFlaeche(a: Anlage): number | null {
   const r = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true), alle = r.length > 0 && r.every((t) => typeof t.werte.flaeche === "number");
   return alle ? r.reduce((n, t) => n + (t.werte.flaeche as number), 0) : typeof a.gebaeude.flaeche === "number" ? a.gebaeude.flaeche : null;
 }
+// Wärme, die das Haus je Kelvin speichert, geschätzt aus Bauweise und Fläche.
 export const speicherfaehigkeit = (a: Anlage | null): number | null => { const m2 = a && beheizteFlaeche(a), je = a && SPEICHERT[String(a.gebaeude.bauweise)]; return m2 && je ? m2 * je : null; };
 
 // Sonne durch die Fenster in diesem Augenblick. Die Wetterstunde nennt den Mittelwert der Stunde davor, also gilt für jetzt die nächste volle Stunde.
@@ -36,6 +38,7 @@ export function sonneJetzt(a: Anlage | null, jetzt = new Date()): { watt: number
 export function waermeAusHuelle(a = ladeAnlage()): { a: number; b: number } | null { const wk = berechneterVerlust(a); return wk == null ? null : { a: (-wk * 24) / 1000, b: (wk * 24 * 15) / 1000 }; }
 
 export interface Hauswerte { wk: number | null; wkAus: "gemessen" | "berechnet" | null; wkBerechnet: number | null; grenze: number | null; tauH: number | null; tauAus: "gemessen" | "bauweise" | null; speicherWhK: number | null }
+// Gerechnete und gemessene Kennwerte des Hauses an einer Stelle, damit alle Seiten dieselben zeigen.
 export function hauswerte(a = ladeAnlage(), v: Pick<HausVerlust, "wk" | "grenze"> | null = gemessenerVerlust(), tau = getAbkuehlung().tauH): Hauswerte {
   const ber = berechneterVerlust(a), wk = v?.wk ?? ber, c = tau != null && wk != null ? wk * tau : speicherfaehigkeit(a), tauH = tau ?? (c != null && wk ? c / wk : null);
   return { wk, wkAus: v ? "gemessen" : ber != null ? "berechnet" : null, wkBerechnet: ber, grenze: v?.grenze ?? null, tauH, tauAus: tau != null ? "gemessen" : tauH != null ? "bauweise" : null, speicherWhK: c };

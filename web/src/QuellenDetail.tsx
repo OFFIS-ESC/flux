@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Eine einzelne Quelle bearbeiten. Welche Eingaben erscheinen, beschreibt quellenModell.ts.
+
 import { PLAETZE, platzArt, platzIndex, setzePlatz, type Platz } from "./haPlaetze";
 import { useState } from "react";
 import { IconPicker } from "./IconPicker";

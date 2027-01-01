@@ -26,6 +26,7 @@ const text = (f: PlanFlaeche) => `${FLAECHEN[f.art].l}${f.azimut != null ? ` nac
 type Modus = { art: "neu"; raum: string | null; name: string } | { art: "mass"; p: Punkt[] } | { art: "bild" } | { art: "geschoss" };
 type Zieh = { id: number; art: "neu" | "mass" | "bild" | "geschoss" | "sicht"; i: number; von: Punkt; bis: Punkt; bild?: PlanBild; mitte?: Punkt };
 type Zug = { id: number; art: "raum" | "ecke" | "dreh"; i: number; start: Punkt; punkte: Punkt[]; jetzt: Punkt[] };
+// Zeichenfläche für ein Geschoss: Räume anlegen, verschieben, drehen und Maße eingeben.
 export function GrundrissKarte({ s, a, melde }: { s: AnlageStand; a: Anlage; melde: (m: { ok: boolean; text: string }) => void }) {
   const raeume = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb"), plan = a.plan ?? leer(), [extra, setExtra] = useState<string[]>([]), belegt = FOLGE.filter((g) => extra.includes(g) || plan.bilder?.[g] || raeume.some((t) => t.werte.geschoss === g)), stoecke = belegt.length ? belegt : ["eg"], ohneGeschoss = raeume.filter((t) => !FOLGE.includes(String(t.werte.geschoss)));
   const [wunsch, setGeschoss] = useState<string | null>(null), geschoss = wunsch && stoecke.includes(wunsch) ? wunsch : stoecke.includes("eg") ? "eg" : stoecke[0], [wahl, setWahl] = useState<string | null>(null), [zug, setZug] = useState<Zug | null>(null), [vorher, setVorher] = useState<Plan[]>([]);

@@ -1,0 +1,419 @@
+# Verzeichnis der Quelldateien
+
+<!-- Automatisch erzeugt mit „npm run doku“ im Ordner server. Änderungen gehören in den Quellcode. -->
+
+Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
+
+## Server
+
+`server/src`, 102 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [abkuehlung.ts](../server/src/abkuehlung.ts) | Thermische Zeitkonstante τ des Gebäudes aus Abkühlkurven. |
+| [accesscontrol.ts](../server/src/accesscontrol.ts) | Zugangskontrolle: Whitelist-Prüfung, Aktions-Auslösung, Feedback. |
+| [accessreader.ts](../server/src/accessreader.ts) | Zugangskontrolle: Wiegand-RFID/PIN-Reader über MQTT. |
+| [airsensor.ts](../server/src/airsensor.ts) | Luftmess-Sensor (Feinstaub PM2.5/PM10, Temperatur, Luftdruck). |
+| [anomaly.ts](../server/src/anomaly.ts) | Anomalie-Erkennung – eigenständiges Subsystem. |
+| [appOptionen.ts](../server/src/appOptionen.ts) | Einstellungen der App in Home Assistant, dort unter „Konfiguration“. Home Assistant legt sie im Datenordner ab. Außerhalb davon gibt es keine. |
+| [ausloeser.ts](../server/src/ausloeser.ts) | Regeln von außen starten oder beenden, für Taster, Kurzbefehle und andere Systeme. Es gibt zwei Wege: |
+| [auth.ts](../server/src/auth.ts) | Zugriffsschutz: Nutzer mit eigenem Passwort, Sitzungen je Gerät (Cookie) und Zugangsschlüssel für Programme. Neue Installationen beginnen mit einem Startpasswort, das sofort zu ändern ist. Ältere ohne Passwort bleiben offen, bis jemand eines festlegt. |
+| [boersenstatistik.ts](../server/src/boersenstatistik.ts) | Statistik zum dynamischen Börsenstrompreis, insbesondere zu negativen Preisen. Alle Kennzahlen werden selbstständig aus den gespeicherten Spotpreisen (Tabelle spotpreise, in ct/kWh) berechnet – keine Abfrage externer Seiten. |
+| [brennstoff.ts](../server/src/brennstoff.ts) | Brennstoffe und Fernwärme: Was wird verbraucht, was kostet es, wie viel ist noch da? Gespeichert wird die gemessene Menge (m³, l, kg, kWh). |
+| [ccu.ts](../server/src/ccu.ts) | Smart-Home-Hub-Anbindung (Homematic CCU3, generisch für spätere Hubs wie HCU). |
+| [co2.ts](../server/src/co2.ts) | CO₂-Intensität des deutschen Netzstroms über die ENTSO-E Transparency Platform. Ruft die "Actual generation per production type" (documentType A75) ab und berechnet daraus die momentane CO₂-Intensität (g/kWh) gewichtet nach dem Anteil der Energieträger. |
+| [config.ts](../server/src/config.ts) | Zentrale Konfiguration des Servers (generisch, geräteunabhängig). Geräte/URLs werden NICHT hier gepflegt, sondern als Quellen-Konfiguration (siehe sources.ts / Quellen-Seite) datengetrieben verwaltet. |
+| [costs.ts](../server/src/costs.ts) | Viertelstundengenaue Berechnung der Bezugskosten und der Einspeisevergütung. Wird on-the-fly aus den gespeicherten Viertelstundenwerten und den Spotpreisen gerechnet – es werden keine Tageskosten mehr persistiert. |
+| [ctBalancer.ts](../server/src/ctBalancer.ts) | Multi-Speicher-Balancer für die CT002/CT003-Emulation. |
+| [dataexport.ts](../server/src/dataexport.ts) | Export/Import der gesammelten MESSDATEN über eine Zeitspanne. |
+| [db.ts](../server/src/db.ts) | Zugang zur Datenbank. Die Teile liegen im Ordner db/. Die Reihenfolge hier ist wichtig: Zuerst müssen die Tabellen da sein, dann läuft die Übernahme aus einer älteren Datenbank. |
+| [demo.ts](../server/src/demo.ts) | Demo-Modus (FLUX_DEMO=1): FLUX läuft mit einem erfundenen Beispielhaus, siehe demoHaus.ts. Drei Regeln gelten dabei: 1. Die Datenbank liegt in einem eigenen Wegwerfordner. Vorhandene Daten werden weder gelesen noch verändert. 2. Nichts verlässt den Rechner. |
+| [demoHaus.ts](../server/src/demoHaus.ts) | Beispielhaus für den Demo-Modus: Wetter, Sonne, Verbraucher, Wärmepumpe, Speicher und Elektroauto, vollständig erfunden. Alles hängt nur von der Uhrzeit ab, deshalb passen Verlauf, Livewerte und Vorhersagen zusammen. Keine Datenbank, kein Netzwerk. |
+| [eebus.ts](../server/src/eebus.ts) | EEBUS-Anbindung (Empfang von Steuerbefehlen einer Steuerbox). |
+| [einspielen.ts](../server/src/einspielen.ts) | Bereitet eine neue Version vor, während die bisherige weiterläuft: laden, prüfen, entpacken, notfalls bauen. Umgeschaltet wird danach vom Starter (starter/starter.mjs), der auch die Daten sichert und bei Problemen zur bisherigen Version zurückkehrt. |
+| [emu.ts](../server/src/emu.ts) | Simulator für die repräsentativen BDEW-Standardlastprofile (gültig ab 2025): H25 = Haushalt, G25 = Gewerbe allgemein, L25 = Landwirtschaft, P25, S25 – jeweils aus der BDEW-Tabelle "Repräsentative Profile", normiert auf 1 Mio kWh Jahresverbrauch. |
+| [entpacken.ts](../server/src/entpacken.ts) | Entpackt ein FLUX-Paket (ZIP) in einen leeren Ordner. Bewusst klein: Es kann nur, was diese Pakete brauchen, und bricht bei allem anderen ab, statt zu raten. |
+| [evcc.ts](../server/src/evcc.ts) | Elektroauto-Ladung über evcc (https://evcc.io) via REST-API. Liest den Live-Zustand (/api/state) und steuert Lademodus und Ladelimit. Die Ladehistorie (/api/sessions) wird in Schritt 2 ergänzt. |
+| [extHems.ts](../server/src/extHems.ts) | Datenbereitstellung für externe HEMS (sinkRole "extHems"). |
+| [fahrplanOpt.ts](../server/src/fahrplanOpt.ts) | Multikriterielle Fahrplanoptimierung für die Wärmepumpe (Stufe 1). |
+| [fehler.ts](../server/src/fehler.ts) | Unerwartete Programmfehler auffangen, festhalten und zeigen. |
+| [fetcher.ts](../server/src/fetcher.ts) | Liest die Werte einer Quelle, gleich welcher Art: REST, MQTT, Modbus, Home Assistant und die Anbindungen mit eigenem Protokoll. Jede Art liefert dieselben Felder (readSource). |
+| [formula.ts](../server/src/formula.ts) | Kleiner, sicherer Ausdrucks-Evaluator für benutzerdefinierte Senken-Formeln. |
+| [fuel.ts](../server/src/fuel.ts) | Spritpreise (Super E5, Super E10, Diesel) einer bestimmten Tankstelle über die Tankerkönig-API, die die amtlichen MTS-K-Daten (Markttransparenzstelle für Kraftstoffe) unter CC BY 4.0 bereitstellt. |
+| [gesund.ts](../server/src/gesund.ts) | Antwortet FLUX noch? Diese Prüfung ruft Docker regelmäßig auf (siehe Dockerfile). Bewusst ohne config.ts, denn die legt im Demo-Modus einen Ordner an. |
+| [hauswaerme.ts](../server/src/hauswaerme.ts) | Heizwärme des ganzen Hauses je Tag, aus allen Erzeugern zusammen: Wärmepumpen, Gas, Öl, Pellets und andere Brennstoffe, Fernwärme, BHKW und elektrische Direktheizung. Daraus ergibt sich der gemessene Verlustwert, siehe hauswerte.ts. |
+| [hauswerte.ts](../server/src/hauswerte.ts) | Kennwerte des Hauses, eine Quelle für alle Seiten: Verlustwert, Heizgrenze, Wärmespeicherung und Sonne durch die Fenster. Grundlage sind Gebäude & Anlagen und die gemessene Heizwärme. Eigene Annahmen auf einzelnen Seiten soll es nicht geben. |
+| [heishaControl.ts](../server/src/heishaControl.ts) | Schreibsteuerung für HeishaMon (Panasonic Aquarea). Kapselt alle SET-Befehle mit Wertebereich-Validierung und sendet sie über die HeishaMon-HTTP-Command-API (GET http://&lt;ip>/command?SetTopic=Wert). |
+| [heishamon.ts](../server/src/heishamon.ts) | Katalog der HeishaMon-Datenpunkte (Panasonic Aquarea, H/J/K/L/M-Serie). Namen, Einheiten und Beschreibungen nach der offiziellen MQTT-Topics.md des HeishaMon-Projekts. |
+| [homeassistant.ts](../server/src/homeassistant.ts) | Anbindung an Home Assistant über MQTT. FLUX meldet sich dort selbst an (Discovery): ein Gerät für das Haus, dazu je PV-Anlage, Speicher, Verbraucher und Wärmepumpe eines. Bedienen lässt sich FLUX darüber nur, soweit es einzeln freigegeben ist. |
+| [httpClient.ts](../server/src/httpClient.ts) | HTTP-Client für LAN-Geräte (Shelly, OpenDTU, Tasmota, …). |
+| [hue.ts](../server/src/hue.ts) | Philips Hue – lokale CLIP-v2-API-Anbindung. |
+| [importexport.ts](../server/src/importexport.ts) | Import/Export der Einstellungsdaten als JSON. |
+| [index.ts](../server/src/index.ts) | Einstiegspunkt des Servers: Zugriffsschutz, API-Routen, Oberfläche und der Start der Dienste. |
+| [ladeplaner.ts](../server/src/ladeplaner.ts) | Ladeplaner-Backend: loest den Ladeplaner-MILP mit dem bereits in FLUX eingesetzten HiGHS-Solver und haelt die Benutzereinstellungen (Szenarien) in der settings-Tabelle vor. |
+| [ladeplanerCore.ts](../server/src/ladeplanerCore.ts) | Optimierungskern des Ladeplaners (MILP). |
+| [ladevorgaenge.ts](../server/src/ladevorgaenge.ts) | Ladevorgänge zu Hause. evcc führt selbst Buch. Bei einer Wallbox aus Home Assistant leitet FLUX sie aus den Viertelstundenwerten ab, auch für übernommene vergangene Werte. |
+| [logger.ts](../server/src/logger.ts) | Zentrales Logging: schreibt Meldungen mit Zeitstempel in die Datenbank (Tabelle logs) statt auf die Server-Konsole. Auf der Debug-Seite des Frontends können sie gefiltert, sortiert und gelöscht werden. |
+| [lpcMonitor.ts](../server/src/lpcMonitor.ts) | §14a-Überwachung (LPC – Limitation of Power Consumption). |
+| [lppControl.ts](../server/src/lppControl.ts) | Umsetzung der §9-Einspeisedrosselung (EEBUS-LPP) als Live-Regelung über mehrere Wechselrichter (Growatt-Stick mit OpenInverterGateway und/oder Hoymiles-Mikrowechselrichter über OpenDTU). |
+| [marstek.ts](../server/src/marstek.ts) | Client für die lokale Marstek-API (Venus C/D/E u.a.). |
+| [marstekCloud.ts](../server/src/marstekCloud.ts) | Marstek-Cloud-Registrierung eines emulierten CT-Geräts (CT002/CT003). |
+| [marstekCt.ts](../server/src/marstekCt.ts) | UDP-Emulation eines Marstek CT002/CT003 Smart Meters. |
+| [marstekModbus.ts](../server/src/marstekModbus.ts) | Marstek Venus – Anbindung per Modbus TCP (Monitoring + Ansteuerung). |
+| [mitsubishiac.ts](../server/src/mitsubishiac.ts) | Mitsubishi-Klimaanlage über mitsubishi2MQTT (MQTT-basiert). |
+| [mqttClient.ts](../server/src/mqttClient.ts) | MQTT-Anbindung für Quellen und Senken: Verbindungen bündeln, Topics abonnieren, zuletzt empfangene Werte vorhalten und Nachrichten senden. |
+| [mqttExtClient.ts](../server/src/mqttExtClient.ts) | MQTT-Client für EXTERNE Broker. |
+| [mqttIntern.ts](../server/src/mqttIntern.ts) | FLUX hängt für manche Senken als Gerät am eigenen MQTT-Broker. Dieser Zugang gilt nur für den laufenden Betrieb und steht nirgends. |
+| [mqttZugang.ts](../server/src/mqttZugang.ts) | Anmeldung am eingebauten MQTT-Broker. |
+| [mqttbroker.ts](../server/src/mqttbroker.ts) | Eingebauter MQTT-Broker (Aedes), der im FLUX-Serverprozess läuft. |
+| [notify.ts](../server/src/notify.ts) | Push-Benachrichtigungen via ntfy (https://ntfy.sh). |
+| [passwort.ts](../server/src/passwort.ts) | Prüfwerte für Passwörter. Bewusst ohne Datenbank, damit auch passwortReset.ts sie nutzen kann. |
+| [passwortReset.ts](../server/src/passwortReset.ts) | Notfall: Passwort vergessen. Aufruf auf dem Rechner, auf dem FLUX läuft: npm run passwort-zuruecksetzen Danach gilt für den ersten Verwalter wieder das Startpasswort, bis er ein eigenes festlegt. |
+| [periods.ts](../server/src/periods.ts) | Zeitversionierte Kostenperioden. |
+| [pleos.ts](../server/src/pleos.ts) | Fahrzeugdaten von Hyundai/Kia/Genesis über die Pleos Vehicle Data API (gemäß EU Data Act, nur Europa). Der Endnutzer erzeugt im Pleos Playground einen "My Vehicle"-API-Key (clientId + clientSecret). |
+| [poller.ts](../server/src/poller.ts) | Der Poller liest alle Quellen im Takt und rechnet daraus aktuelle Werte, Tageswerte, Viertelstunden und Ausgabewerte. Die Teile liegen im Ordner poller/, hier steht nur, was der Rest von FLUX davon verwendet. |
+| [prusa.ts](../server/src/prusa.ts) | Prusa 3D-Drucker über PrusaLink (lokale HTTP-API). |
+| [pvanlagen.ts](../server/src/pvanlagen.ts) | PV-Anlagendaten und Ertragsprognose. |
+| [raeume.ts](../server/src/raeume.ts) | Beheizte Räume aus den Thermostaten der Zentralen (Quellen mit der Rolle "ccuHub"). Ob sie von Homematic oder aus Home Assistant kommen, spielt hier keine Rolle mehr. |
+| [raumverlauf.ts](../server/src/raumverlauf.ts) | Wie warm waren die Räume an den kältesten Tagen? Vergleich zur berechneten Heizlast, aus aufgezeichneten Werten. |
+| [rechte.ts](../server/src/rechte.ts) | Was darf wer? Drei Stufen, dazu drei Bereiche, die eigens freizugeben sind. |
+| [rueckblick.ts](../server/src/rueckblick.ts) | Jahres-/Monatsrückblick ("Energie-Wrapped"): aggregiert die Tagesbilanzen (history) und die evcc-Ladehistorie zu Kennzahlen und Highlights für einen Zeitraum. |
+| [rules.ts](../server/src/rules.ts) | Automatisierungsregel-Engine. |
+| [securityspy.ts](../server/src/securityspy.ts) | SecuritySpy-Anbindung (Überwachungssoftware von Ben Software). |
+| [sharing.ts](../server/src/sharing.ts) | Energy-Sharing-Analyse nach §42c. Verteilt die eigene Netzeinspeisung je Viertelstunde auf die Abnehmer (externe Haushalte). Jeder Abnehmer ist einer grid42c-Quelle zugeordnet, aus deren 15-Min-Bezug sich sein Verbrauch ergibt. |
+| [shellyudp.ts](../server/src/shellyudp.ts) | UDP-Discovery-Responder für den emulierten Shelly Pro 3EM. |
+| [signatur.ts](../server/src/signatur.ts) | Prüft die Unterschrift eines Update-Pakets. Sie steht im Kommentar der ZIP-Datei und gilt für den gesamten übrigen Inhalt samt Versionsnummer. Unterschrieben wird mit signieren.mjs bei der Veröffentlichung. |
+| [signaturSchluessel.ts](../server/src/signaturSchluessel.ts) | Öffentliche Schlüssel, mit denen FLUX Update-Pakete prüft (Ed25519, base64). Den passenden geheimen Schlüssel kennt nur die Veröffentlichung auf GitHub. Ist die Liste leer, prüft FLUX nur die Prüfsumme. Einträge legt "node signieren.mjs neu" an. |
+| [smgw.ts](../server/src/smgw.ts) | Smart Meter Gateway (SMGW) – lokale HAN-Schnittstelle des Letztverbrauchers. |
+| [solarwaerme.ts](../server/src/solarwaerme.ts) | Wärme der Solarthermie ohne Wärmemengenzähler, geschätzt aus dem Warmwasserspeicher: Läuft die Solarpumpe, stammt der Zuwachs der gespeicherten Wärme von der Sonne. Dazu kommt, was der Speicher in dieser Zeit an den Raum verliert. |
+| [sources.ts](../server/src/sources.ts) | Datengetriebenes Quellen-Modell. |
+| [speicherWirkungsgrad.ts](../server/src/speicherWirkungsgrad.ts) | Gemessener Gesamtwirkungsgrad (Entladung / Ladung, wechselstromseitig) der AC-Speicher. Grundlage sind dieselben Viertelstundenwerte wie bei der Verlustauswertung auf der Speicher-Seite. |
+| [spotprices.ts](../server/src/spotprices.ts) | Abruf der Day-Ahead-Spotpreise (EPEX, Marktzone DE-LU) über die frei nutzbare Energy-Charts-API des Fraunhofer ISE. Die API liefert die EPEX-Preise als JSON; wir rechnen EUR/MWh -> ct/kWh (Faktor 1/10). |
+| [start.ts](../server/src/start.ts) | Alles, was nach dem Start des Servers regelmäßig läuft: Abrufe, Nachberechnungen und das Verbinden der Regeln. |
+| [steuerempfehlung.ts](../server/src/steuerempfehlung.ts) | Steuerungsempfehlung für die Wärmepumpe: Aus der Außentemperatur-Prognose wird über eine lineare Regression der Tagesstrombedarf (kWh) und daraus – geteilt durch die elektrische Leistungsgrenze – die nötige Laufzeit abgeleitet. |
+| [stoerungen.ts](../server/src/stoerungen.ts) | Zentrale Liste der Störungen. Alles, was nicht klappt und nicht von selbst auffällt, wird hier gemeldet: in Alltagssprache, mit der Folge und dem nächsten Schritt. |
+| [switch.ts](../server/src/switch.ts) | Schalten von Shelly-Relais-Ausgängen (für Automatisierungsregeln). |
+| [thermostatSoll.ts](../server/src/thermostatSoll.ts) | Solltemperaturen der Thermostate für die Heizlast. Gemerkt wird je Raum und Tag der höchste Sollwert, denn nachts und bei offenem Fenster stellen Thermostate herunter. Es zählt der Median der letzten Tage, ein einzelner heißer Abend verschiebt nichts. |
+| [types.ts](../server/src/types.ts) | Gemeinsame Typen – werden von Backend und (kopiert) Frontend genutzt. |
+| [updates.ts](../server/src/updates.ts) | Prüft einmal am Tag, ob auf GitHub eine neuere Version veröffentlicht wurde. FLUX zeigt das an. Eingespielt wird erst auf Knopfdruck (siehe einspielen.ts). |
+| [urlaub.ts](../server/src/urlaub.ts) | Urlaubsmodus: von Hand oder nach Plan, mit oder ohne Ende, auf Wunsch zur Uhrzeit. Solange er läuft, meldet die Anomalie-Erkennung, wenn sich zu Hause etwas tut (Detektor „urlaub“ in anomaly.ts, dort liegen auch die Einstellungen). |
+| [urlaubMelder.ts](../server/src/urlaubMelder.ts) | Verbindet Regeln und Urlaubsmodus, ohne dass sich die beiden Module gegenseitig laden müssen. |
+| [vallox.ts](../server/src/vallox.ts) | Vallox-Lüftungsanlage über valloxesp (kotope) – MQTT-basiert. |
+| [verlustwert.ts](../server/src/verlustwert.ts) | Was sagt die gelieferte Heizwärme über das Haus? Reine Rechnung, ohne Datenbank. |
+| [version.ts](../server/src/version.ts) | Bei jeder Auslieferung erhöhen. Steht unter "Live" im Menü und in jedem Paket. |
+| [vorlaufMessung.ts](../server/src/vorlaufMessung.ts) | Welchen Vorlauf liefert die Wärmepumpe wirklich? Manche Modelle halten ihren Sollwert nicht genau, eine Panasonic läuft zum Beispiel rund 1 K darüber. Ausgewertet wird das Heizen im eingeschwungenen Zustand, ohne Warmwasser und Abtauung. |
+| [waermebilanz.ts](../server/src/waermebilanz.ts) | Wärmebilanz: Wer hat wie viel Wärme geliefert, und was hat sie gekostet? Hier kommen Brennstoffe und elektrische Erzeuger zusammen. Verglichen werden nur Wärme, Euro und CO₂, nie Gas-Kilowattstunden mit Strom-Kilowattstunden. |
+| [warmwasser.ts](../server/src/warmwasser.ts) | Warmwasserspeicher und Warmwassererzeuger: Was gibt es in diesem Haus, und wie wird daraus Wärme berechnet? Alle Seiten (Warmwasser, Rückblick, Liveansicht) fragen hier nach. |
+| [wetter.ts](../server/src/wetter.ts) | Wettervorhersage über Bright Sky (freie JSON-API für DWD-MOSMIX-Daten). https://brightsky.dev – kein API-Schlüssel nötig. |
+| [wpGeraet.ts](../server/src/wpGeraet.ts) | Welche Wärmepumpe ist gemeint? Auswertungen gibt es für alle. Steuern kann FLUX genau eine, und zwar über HeishaMon: Fahrplan, Warmwasser-Boost, Profile und Regeln gelten für dieses Gerät. |
+| [wpScheduler.ts](../server/src/wpScheduler.ts) | Wochen-Fahrplan-Scheduler für die Wärmepumpe. FLUX fährt den Fahrplan selbst ab: Ein minütlicher Takt prüft, ob der Schaltzeitpunkt eines Eintrags für den heutigen Wochentag gerade erreicht wurde, und sendet dann dessen SET-Aktionen an HeishaMon. |
+| [wpkpi.ts](../server/src/wpkpi.ts) | Wärmepumpen-Kennzahlen (KPI). |
+| [wwBoost.ts](../server/src/wwBoost.ts) | Einmaliger Warmwasser-Boost: startet on-demand einen zusätzlichen Warmwasser-Zyklus mit wählbarer Zieltemperatur und schaltet die Wärmepumpe danach automatisch in den zuvor aktiven Betriebsmodus zurück. |
+| [wwkpi.ts](../server/src/wwkpi.ts) | Kennzahlen der Warmwassererzeugung: an wie vielen Tagen lief welcher Erzeuger, wie viel Strom brauchte er und wie viel Wärme lieferte er. Welche Erzeuger es gibt, steht in warmwasser.ts. |
+| [zendure.ts](../server/src/zendure.ts) | Steuerung von Zendure-SolarFlow-Speichern über die lokale MQTT-Properties-API. |
+| [zuordnung.ts](../server/src/zuordnung.ts) | Zuordnung: Welcher Messwert ist was? |
+
+## Server: Gebäude und Anlagen
+
+`server/src/anlage`, 14 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [ableiten.ts](../server/src/anlage/ableiten.ts) | Entwurf des Anlagenmodells aus vorhandenen Quellen. |
+| [grundriss.ts](../server/src/anlage/grundriss.ts) | Grundriss: Räume als Vielecke je Geschoss. Daraus folgen Außenwände mit Richtung, Böden, Decken und Dach. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/grundriss.test.ts prüft das. Sie importiert nur huelle.ts. |
+| [heizflaechen.ts](../server/src/anlage/heizflaechen.ts) | Reichen die Heizflächen? Aus Heizlast und Heizflächen folgen je Raum die nötige Vorlauftemperatur und die Wassermenge. |
+| [heizlast.ts](../server/src/anlage/heizlast.ts) | Heizlast je Raum aus der Gebäudehülle. Eine Schätzung für Betrieb und Verständnis, kein Nachweis nach DIN EN 12831: Wärme zwischen beheizten Räumen zählt nur mit, wenn der Grundriss gezeichnet ist. Aufheizzuschläge und Sonne bleiben außen vor. |
+| [huelle.ts](../server/src/anlage/huelle.ts) | Gebäudehülle: Aufbauten des Hauses und Außenflächen je Raum. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/heizlast.test.ts prüft das. Sie importiert nichts. |
+| [live.ts](../server/src/anlage/live.ts) | Was tun die Geräte der Anlage gerade? Gelesen wird nur, was über die Verbindungen eines Geräts bekannt ist, und zwar nach Rolle, Größe und Bedeutung, nie nach Namen. Was niemand misst, bleibt unbekannt (null) und wird nicht vermutet. |
+| [modell.ts](../server/src/anlage/modell.ts) | Anlagenmodell: Was steht im Haus, und wie ist es verbunden? Unabhängig davon, was gemessen wird. |
+| [netz.ts](../server/src/anlage/netz.ts) | Was die Netzsteuerung aus Gebäude & Anlagen übernimmt: welche Geräte die Steuerbox begrenzt, die zugesicherte Mindestleistung und die Nennleistung der Wechselrichter. Zugeordnet wird nur über Quellen und Häkchen, die der Nutzer selbst gesetzt hat. |
+| [normaussen.ts](../server/src/anlage/normaussen.ts) | Normaußentemperatur für die Heizlast. Sie steht in der DIN/TS 12831-1 je Postleitzahl, die Tabelle darf FLUX nicht mitliefern. Deshalb trägt der Nutzer sie einmal ein. Bis dahin gilt eine Annahme, und die Oberfläche sagt das deutlich. |
+| [pvStraenge.ts](../server/src/anlage/pvStraenge.ts) | PV-Anlagen stehen im Anlagenmodell. Ihre Modulstränge braucht die Ertragsprognose, deshalb liegen sie weiter dort (pvanlagen.ts), mit derselben Kennung wie bisher, damit gespeicherte Prognosen dazugehören. |
+| [sonne.ts](../server/src/anlage/sonne.ts) | Wie viel Wärme bringt die Sonne durch die Fenster? Aus der Globalstrahlung der Wetterstunden, dem Sonnenstand und der Richtung jedes Fensters. Reine Rechnung, ohne Datenbank und Netz. |
+| [speicher.ts](../server/src/anlage/speicher.ts) | Gespeichertes Anlagenmodell. Solange der Nutzer nichts bestätigt hat, gilt der Entwurf aus seinen Quellen. Was Auswertungen aus dem bestätigten Modell lesen, steht in stand.ts. |
+| [stand.ts](../server/src/anlage/stand.ts) | Das gespeicherte Anlagenmodell und was Auswertungen daraus brauchen. Diese Datei hängt nur an der Datenbank, damit auch die Rechenteile sie lesen können. Gefragt wird das Modell erst, wenn der Nutzer es bestätigt hat. |
+| [wpBau.ts](../server/src/anlage/wpBau.ts) | Bauart rund um eine Wärmepumpe, einen Kessel, eine Fernwärmestation oder ein BHKW für das Detailbild, aus der bestätigten Anlage. Was dort nicht steht, bleibt `null`, die Oberfläche zeichnet dann den üblichen Fall. Gegenstück: web/src/wpBau.ts. |
+
+## Server: Datenbank
+
+`server/src/db`, 20 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [anomalien.ts](../server/src/db/anomalien.ts) | Verlauf und Bewertung von Anomalien. |
+| [bauplan.ts](../server/src/db/bauplan.ts) | Baupläne als Hintergrund für den Grundriss, je Geschoss ein Bild. Sie bleiben in der eigenen Datenbank. |
+| [brennstoff.ts](../server/src/db/brennstoff.ts) | Brennstoffe: Verbrauch, Ablesungen von Hand und Lieferungen. |
+| [co2.ts](../server/src/db/co2.ts) | CO₂-Bilanz. |
+| [einstellungen.ts](../server/src/db/einstellungen.ts) | Energieeinstellungen, Benachrichtigungen und Tarifzeiträume. |
+| [geraete.ts](../server/src/db/geraete.ts) | Gerätedaten, Zugang, Fahrzeug, Spritpreise und Wochenplan der Wärmepumpe. |
+| [importe.ts](../server/src/db/importe.ts) | Vergangene Werte, die aus einem anderen System übernommen wurden. |
+| [merker.ts](../server/src/db/merker.ts) | Merker, die einen Neustart überstehen müssen: Zählerstände bei Tagesbeginn, Regelzustände. |
+| [prognose.ts](../server/src/db/prognose.ts) | Wetter und PV-Prognose. |
+| [protokoll.ts](../server/src/db/protokoll.ts) | Protokoll von FLUX und der Steuerbox. |
+| [quellen.ts](../server/src/db/quellen.ts) | Messquellen, Räume, Abnehmer und eigene Profile. |
+| [regeln.ts](../server/src/db/regeln.ts) | Automatisierungsregeln und ihr Protokoll. |
+| [senken.ts](../server/src/db/senken.ts) | Ausgabewerte für andere Geräte. |
+| [spotpreise.ts](../server/src/db/spotpreise.ts) | Börsenpreise. |
+| [tageswerte.ts](../server/src/db/tageswerte.ts) | Tageswerte und Drosselungen. |
+| [uebernahme.ts](../server/src/db/uebernahme.ts) | Daten aus einer älteren Datenbank übernehmen. Läuft beim Laden, nachdem alle Tabellen da sind. |
+| [verbindung.ts](../server/src/db/verbindung.ts) | Datenbank öffnen, Tabellen anlegen und einzelne Einstellungen lesen und schreiben. Muss als Erstes geladen werden. |
+| [viertelstunden.ts](../server/src/db/viertelstunden.ts) | Viertelstundenwerte von Haus, Geräten, PV und Energy Sharing. |
+| [waermepumpe.ts](../server/src/db/waermepumpe.ts) | Messwerte und Kennzahlen von Geräten, Wärmepumpe und Warmwasser. |
+| [wasser.ts](../server/src/db/wasser.ts) | Wasserzähler. |
+
+## Server: Home Assistant
+
+`server/src/homeassistant`, 9 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [app.ts](../server/src/homeassistant/app.ts) | FLUX als App in Home Assistant (früher „Add-on“). Dieses Modul kümmert sich um alles, was dort anders ist als im gewöhnlichen Container: |
+| [bedienung.ts](../server/src/homeassistant/bedienung.ts) | Was Home Assistant in FLUX bedienen darf. |
+| [eingang.ts](../server/src/homeassistant/eingang.ts) | Sensoren und Schalter aus Home Assistant als Quellen nutzen (WebSocket-Schnittstelle). |
+| [energie.ts](../server/src/homeassistant/energie.ts) | Die Zuordnung aus dem Energie-Dashboard von Home Assistant in Quellen übersetzen. |
+| [ergaenzung.ts](../server/src/homeassistant/ergaenzung.ts) | Fehlende Größen bei Geräten aus Home Assistant ergänzen. |
+| [geraete.ts](../server/src/homeassistant/geraete.ts) | Welche Geräte und Werte Home Assistant von FLUX bekommt. |
+| [geraetearten.ts](../server/src/homeassistant/geraetearten.ts) | Wärmepumpe, Wallbox und Auto aus Home Assistant. |
+| [hausgeraete.ts](../server/src/homeassistant/hausgeraete.ts) | Licht, Rollläden, Kontakte, Bewegung, Schalter und Raumklima aus Home Assistant. |
+| [historie.ts](../server/src/homeassistant/historie.ts) | Vergangene Werte aus Home Assistant übernehmen. |
+
+## Server: Abfrage und Bilanz
+
+`server/src/poller`, 11 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [messwerte.ts](../server/src/poller/messwerte.ts) | Zuletzt gelesene Messwerte je Quelle und ob sie noch frisch sind. |
+| [preise.ts](../server/src/poller/preise.ts) | Aktueller Strompreis. |
+| [pruefung.ts](../server/src/poller/pruefung.ts) | Alle 30 Sekunden nachsehen, ob Quellen liefern und die Umgebung von FLUX in Ordnung ist. Auffälligkeiten gehen in die Störungsliste und verschwinden dort von selbst. |
+| [regelwerk.ts](../server/src/poller/regelwerk.ts) | Automatisierungsregeln mit aktuellen Werten versorgen, Drosselungen erkennen. |
+| [senken.ts](../server/src/poller/senken.ts) | Ausgabewerte für andere Geräte berechnen und die Regelung der Speicher ansteuern. |
+| [tageswerte.ts](../server/src/poller/tageswerte.ts) | Messwerte zu Leistungen und Tageswerten zusammenrechnen, Tageswechsel. |
+| [takt.ts](../server/src/poller/takt.ts) | Quellen im Takt abfragen und alles Weitere anstoßen. |
+| [uebersicht.ts](../server/src/poller/uebersicht.ts) | Zustand für Oberfläche und Diagnose zusammenstellen. |
+| [viertelstunden.ts](../server/src/poller/viertelstunden.ts) | Zählerstände zu Viertelstundenwerten verrechnen. |
+| [wasser.ts](../server/src/poller/wasser.ts) | Wasserzähler auswerten. |
+| [zustand.ts](../server/src/poller/zustand.ts) | Gemeinsamer Zustand: aktuelle Werte, Tageswerte, Einstellungen, Verbindungen und Ausgabewerte. |
+
+## Server: Schnittstellen
+
+`server/src/routen`, 22 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [anlage.ts](../server/src/routen/anlage.ts) | Schnittstelle zum Anlagenmodell. |
+| [auswertung.ts](../server/src/routen/auswertung.ts) | Schnittstellen für Verlauf, Viertelstunden, CO₂-Bilanz, Rückblick und Wasser. |
+| [daten.ts](../server/src/routen/daten.ts) | Schnittstellen zum Sichern, Einlesen und Ansehen von Einstellungen und Messwerten. |
+| [energiemanagement.ts](../server/src/routen/energiemanagement.ts) | Schnittstellen für Vorgaben des Netzbetreibers (§ 14a, § 9), Anomalien und externe Energiemanager. |
+| [fahrplan.ts](../server/src/routen/fahrplan.ts) | Schnittstellen und Berechnung für den Fahrplan der Wärmepumpe. |
+| [gemeinsam.ts](../server/src/routen/gemeinsam.ts) | Kleine Helfer, die mehrere Schnittstellen brauchen. |
+| [geraete.ts](../server/src/routen/geraete.ts) | Schnittstellen für Geräte: Wallbox, Fahrzeug, Lüftung, Klima, MQTT, Smart Meter Gateway und weitere. |
+| [homeassistant.ts](../server/src/routen/homeassistant.ts) | Schnittstellen zur Anbindung an Home Assistant. Das Passwort wird nie zurückgegeben. |
+| [oberflaeche.ts](../server/src/routen/oberflaeche.ts) | Schnittstellen für Menü und Kacheln. |
+| [photovoltaik.ts](../server/src/routen/photovoltaik.ts) | Schnittstellen für PV-Anlagen, Prognose, Wetter und Ladeplaner. |
+| [preise.ts](../server/src/routen/preise.ts) | Schnittstellen für Kosten, Tarife, Börsenpreise und Energy Sharing. |
+| [profile.ts](../server/src/routen/profile.ts) | Schnittstellen für Lastprofile. |
+| [prognosedaten.ts](../server/src/routen/prognosedaten.ts) | Wetter-, PV- und CO₂-Prognose für den Fahrplan bereithalten und daraus lernen. |
+| [quellen.ts](../server/src/routen/quellen.ts) | Schnittstellen für Messquellen, Räume und Schalter. |
+| [regeln.ts](../server/src/routen/regeln.ts) | Schnittstellen für Regeln, Benachrichtigungen und externe Auslöser. |
+| [senken.ts](../server/src/routen/senken.ts) | Schnittstellen für Ausgabewerte, die andere Geräte abholen (zum Beispiel als nachgebildeter Shelly). |
+| [sicherheit.ts](../server/src/routen/sicherheit.ts) | Schnittstellen für Zugang, Homematic-Geräte und Kameras. |
+| [speicher.ts](../server/src/routen/speicher.ts) | Schnittstellen für Batteriespeicher. |
+| [system.ts](../server/src/routen/system.ts) | Schnittstellen für Zustand, Version, Updates und Protokoll. |
+| [verbrauch.ts](../server/src/routen/verbrauch.ts) | Schnittstellen für den Verbrauch einzelner Geräte und Räume. |
+| [waerme.ts](../server/src/routen/waerme.ts) | Schnittstellen für Brennstoffe und Wärmebilanz. |
+| [waermepumpe.ts](../server/src/routen/waermepumpe.ts) | Schnittstellen für Wärmepumpe und Warmwasser. |
+
+## Oberfläche
+
+`web/src`, 154 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [AcSpeicherPage.tsx](../web/src/AcSpeicherPage.tsx) | Seite „Speicher“: Livewerte und Steuerung der AC-Speicher, DC-Speicher am Wechselrichter, Wirkungsgrad und Verluste. |
+| [AnlageGrundriss.tsx](../web/src/AnlageGrundriss.tsx) | Grundriss zeichnen: je Geschoss die Räume als Rechtecke oder Vielecke, auf Wunsch über dem Bauplan als Hintergrund. Daraus entstehen auf Wunsch die Außenflächen der Räume. |
+| [AnlageHaus.tsx](../web/src/AnlageHaus.tsx) | Das Gebäude selbst: Standort, Bauart und Größe. Steht in der Abfrage, auf der Übersicht und in Kurzform in den Ersten Schritten. |
+| [AnlageHuelle.tsx](../web/src/AnlageHuelle.tsx) | Gebäudehülle erfassen: Aufbauten für das ganze Haus und Außenflächen je Raum. Gerechnet wird damit auf der Seite „Heizlast“. |
+| [AnlageMesswerte.tsx](../web/src/AnlageMesswerte.tsx) | Quellen und aktuelle Werte für die Seite „Anlage“. |
+| [AnlagePage.tsx](../web/src/AnlagePage.tsx) | Wie ist das Haus gebaut, was steht darin, und wie ist es verbunden? Alles, was fest ist: Gebäude, Räume, Technik. Erst Haus und Räume, dann Geräte ankreuzen, dann Schritt für Schritt verbinden, am Ende bestätigen. Das Schema daneben wächst mit. |
+| [AnlagePv.tsx](../web/src/AnlagePv.tsx) | Technische Daten der PV-Anlagen: Modulstränge mit Größe, Ausrichtung und Neigung. Daraus entsteht die Ertragsprognose. |
+| [AnlageRaeume.tsx](../web/src/AnlageRaeume.tsx) | Welche Räume werden beheizt oder gekühlt? Zur Wahl steht, was FLUX schon kennt: die eigene Raumliste und die Räume der Zentralen mit ihren Thermostaten und Fühlern. |
+| [AnlageTeile.tsx](../web/src/AnlageTeile.tsx) | Eingaben zum Anlagenmodell: Ankreuzen, Bilder für den Speicher und das Formular eines Bausteins. |
+| [AnlagenSchema.tsx](../web/src/AnlagenSchema.tsx) | Zeichnet das Bild aus anlage/schema.ts. Ein Haus bekommt hier keine eigene Behandlung. |
+| [Anmeldung.tsx](../web/src/Anmeldung.tsx) | Zeigt die Oberfläche erst, wenn dieses Gerät angemeldet ist. Ist kein Passwort gesetzt, erscheint sie wie gewohnt sofort. Mit dem Startpasswort geht es erst weiter, wenn ein eigenes festgelegt ist. |
+| [AnomaliePage.tsx](../web/src/AnomaliePage.tsx) | Seite „Anomalien“: welche Auffälligkeiten geprüft werden, mit welchen Schwellen, und was zuletzt gefunden wurde. |
+| [App.tsx](../web/src/App.tsx) | Rahmen der Oberfläche: Menü, Kopfzeile, untere Leiste und die Zuordnung von Adresse zu Seite. |
+| [AutarkieStrahlung.tsx](../web/src/AutarkieStrahlung.tsx) | Diagramm: Autarkie je Tag über der Sonneneinstrahlung. |
+| [AutomatisierungPage.tsx](../web/src/AutomatisierungPage.tsx) | Seite „Automatisierung“: Regeln anlegen, ordnen, ein- und ausschalten und bearbeiten. |
+| [BalancerLog.tsx](../web/src/BalancerLog.tsx) | Diagnose-Log des Balancers: zeichnet ab Knopfdruck jeden Regelzyklus je AC-Speicher auf. Der CSV-Export dient der Analyse des Regelverhaltens. |
+| [BenachrichtigungenPage.tsx](../web/src/BenachrichtigungenPage.tsx) | Seite „Benachrichtigungen“: Empfänger (ntfy), Testnachricht und die zuletzt verschickten Nachrichten. |
+| [BoersenstrompreisPage.tsx](../web/src/BoersenstrompreisPage.tsx) | Seite „Börsenstrompreis“: Preise eines Tages und negative Stunden je Tag und Monat. |
+| [BottomNav.tsx](../web/src/BottomNav.tsx) | Untere Leiste am Handy. Jeder Bereich öffnet die Liste seiner Seiten; gibt es nur eine, geht es direkt dorthin. Welche Seiten das sind, folgt dem Menü des Nutzers (siehe leiste.ts): Verschobenes, Ausgeblendetes und Reihenfolge gelten auch hier. |
+| [BrennstofftarifPage.tsx](../web/src/BrennstofftarifPage.tsx) | Preise für Brennstoffe: Verträge für Gas und Fernwärme, Lieferungen für alles, was im Keller lagert. |
+| [ChartDownloadButton.tsx](../web/src/ChartDownloadButton.tsx) | Knopf an Diagrammen: speichert das Diagramm als Bild. |
+| [ChartHoverLayer.tsx](../web/src/ChartHoverLayer.tsx) | Hinweisfeld und Zeitmarke über Diagrammen mit fester Zeichenfläche. |
+| [CopScatter.tsx](../web/src/CopScatter.tsx) | Diagramm: Arbeitszahl (COP) je Tag über der Außentemperatur. |
+| [DateNav.tsx](../web/src/DateNav.tsx) | Datumsauswahl mit Schnell-Navigation (Vortag / Folgetag) für Tagescharts. Der "Folgetag"-Pfeil ist deaktiviert, sobald der nächste Tag über die erlaubte Obergrenze (Default: heute) hinausginge. |
+| [DatenverwaltungPage.tsx](../web/src/DatenverwaltungPage.tsx) | Gespeicherte Messdaten ansehen und löschen. Ein Tag gilt als vollständig, wenn alle Viertelstunden vorliegen (92 bei der Umstellung auf Sommerzeit, sonst 96). |
+| [DebugPage.tsx](../web/src/DebugPage.tsx) | Meldungen des Servers. Gespeichert werden höchstens 5000 ab einer Mindeststufe. |
+| [Diagram.tsx](../web/src/Diagram.tsx) | Energiefluss der Gesamtansicht: zeichnet Leistungen und Pfeile zwischen Netz, Haus, PV, Speicher, Auto und Wärmepumpe. |
+| [EebusPage.tsx](../web/src/EebusPage.tsx) | Steuerbox des Netzbetreibers: Empfang über EEBUS, Überwachung des Bezugs nach § 14a EnWG und Drosselung der Einspeisung nach § 9 EEG. Alle Einstellungen der Seite liegen in einem Entwurf und werden je Bereich gespeichert. |
+| [EinrichtungPage.tsx](../web/src/EinrichtungPage.tsx) | Erste Schritte: nur die Angaben, ohne die FLUX nichts anzeigen kann. Wie das Haus genau gebaut ist und wie alles zusammenhängt, fragt „Gebäude & Anlagen“. Alles wird sofort gespeichert und lässt sich später auf den eigenen Seiten ändern. |
+| [ElektroautoPage.tsx](../web/src/ElektroautoPage.tsx) | Seite „Elektroauto“: Ladezustand und Laden über evcc, Fahrzeug und Ladevorgänge zu Hause und unterwegs. |
+| [EnergySharingPage.tsx](../web/src/EnergySharingPage.tsx) | Seite „Energy Sharing“: geteilter Strom je Viertelstunde und Abnehmer. |
+| [ExtHemsConfig.tsx](../web/src/ExtHemsConfig.tsx) | Senke „Daten für ein anderes HEMS": Broker, Topics mit zugeordneten Größen, eigene Formeln und die Beschreibung zum Weitergeben. |
+| [FahrzeugKarte.tsx](../web/src/FahrzeugKarte.tsx) | Karte mit Standort und gefahrenen Strecken eines Fahrzeugs. |
+| [FluxLogo.tsx](../web/src/FluxLogo.tsx) | FLUX-Logo ("Home Energy Intelligence") – Produktlogo der Anwendung. Das Bild liegt als Asset im Projekt und wird von Vite gebundlet. Höhe wird per CSS-Klasse gesteuert. |
+| [GasheizungKarten.tsx](../web/src/GasheizungKarten.tsx) | Liveansicht von Gas- und Ölkesseln: Zeichnung und die Karten zu Brennwertnutzung und Verbleib des Brennstoffs. |
+| [GasheizungSchema.tsx](../web/src/GasheizungSchema.tsx) | Gas- und Ölkessel von innen: Brennstoff und Luft brennen nach unten, das Heizwasser fließt dem Abgas entgegen nach oben. Je kälter der Rücklauf, desto mehr Wasserdampf kondensiert unten im Wärmetauscher. |
+| [GasheizungVorfuehrung.tsx](../web/src/GasheizungVorfuehrung.tsx) | Ein erfundener Wintertag mit Gasheizung im Zeitraffer. Gespeichert wird dabei nichts. |
+| [HaEntitaet.tsx](../web/src/HaEntitaet.tsx) | Auswahl von Entitäten und Geräten aus Home Assistant für den Quellen-Editor. |
+| [HaHaus.tsx](../web/src/HaHaus.tsx) | Licht, Rollläden, Kontakte und Raumklima aus Home Assistant auswählen. Daraus wird eine einzige Quelle. |
+| [HaUebernahme.tsx](../web/src/HaUebernahme.tsx) | Übernahme aus Home Assistant: die Zuordnung des Energie-Dashboards und die vergangenen Werte. |
+| [HausExtras.tsx](../web/src/HausExtras.tsx) | Geräte, die unabhängig vom Heizwasser arbeiten: Klimaanlage, Ofen, elektrische Direktheizung und Durchlauferhitzer. Jedes steht als eigener Baustein im Haus und passt zu jedem Wärmeerzeuger. Wo, sagt plaetze() in wpBau.ts. |
+| [HausKarte.tsx](../web/src/HausKarte.tsx) | Karte „Anlage“ der Liveansichten: das Detailbild, auf schmalen Anzeigen die Kurzfassung und die Räume darunter. |
+| [HausVorfuehrung.tsx](../web/src/HausVorfuehrung.tsx) | Vorschau der Liveansicht in den Ersten Schritten, mit Beispielwerten. Jede Heizung lässt sich frei zusammenstellen. Gespeichert wird nichts. |
+| [HeizkurvenEditor.tsx](../web/src/HeizkurvenEditor.tsx) | Heizkurve der Wärmepumpe ansehen und durch Ziehen der beiden Punkte ändern. |
+| [HeizlastPage.tsx](../web/src/HeizlastPage.tsx) | Heizlast je Raum: Ergebnisse zur Gebäudehülle. Eingegeben wird unter „Gebäude & Anlagen“, gerechnet auf dem Server. |
+| [HeizungLive.tsx](../web/src/HeizungLive.tsx) | Liveansicht für Häuser ohne Wärmepumpe mit HeishaMon, auf Wunsch auch neben ihr: links alle Wärmeerzeuger, rechts Heizung und Warmwasser. Eine Zeichnung für alle Breiten, deshalb schmal und mit großer Schrift. |
+| [HilfeApiPage.tsx](../web/src/HilfeApiPage.tsx) | Übersicht der API-Endpunkte. Lesende sind anklickbar, ändernde nur aufgeführt, damit kein versehentlicher Aufruf etwas verändert. |
+| [HilfePages.tsx](../web/src/HilfePages.tsx) | Hilfe: nur, was nicht schon auf den Seiten selbst steht. Jedes Thema lässt sich aufklappen und führt mit einem Verweis zur passenden Seite. |
+| [HilfeUeberPage.tsx](../web/src/HilfeUeberPage.tsx) | "Über FLUX" – Autoren, Lizenz, Förderhinweise/Danksagung und Zitierung. Die Förderlogos liegen als Assets unter web/public/foerderung/ und werden unter /foerderung/&lt;datei>.png ausgeliefert. |
+| [HistorischesWetter.tsx](../web/src/HistorischesWetter.tsx) | Aufgezeichnetes Wetter eines Tages. |
+| [HomeAssistantPage.tsx](../web/src/HomeAssistantPage.tsx) | Einstellungen, Home Assistant: Verbindung zum MQTT-Broker und Auswahl der Geräte. |
+| [IconPicker.tsx](../web/src/IconPicker.tsx) | Auswahl eines Symbols für Geräte und Kacheln. |
+| [ImportExportPage.tsx](../web/src/ImportExportPage.tsx) | Einstellungen und Messdaten als Datei sichern und wieder einspielen. |
+| [KachelDialoge.tsx](../web/src/KachelDialoge.tsx) | Dialoge der Übersicht: Kachel hinzufügen und Szenen bearbeiten. |
+| [KachelTeile.tsx](../web/src/KachelTeile.tsx) | Aufbau aller Kacheln der Übersicht: oben Symbol und Bedienelement, darunter Name und Zustand, zuletzt weitere Werte oder Regler. Ist etwas eingeschaltet, füllt sich das Symbol mit der Farbe der Kachel. |
+| [KameraPage.tsx](../web/src/KameraPage.tsx) | Seite „Kameras“: Livebilder der Kameras. |
+| [KesselBild.tsx](../web/src/KesselBild.tsx) | Linke Hälfte des Detailbilds, wenn keine Wärmepumpe heizt: Gas- oder Ölkessel, Holzkessel, Fernwärmestation oder BHKW. Alle übergeben an denselben Stellen an das Haus: Vorlauf rechts bei y = 232, Rücklauf bei y = 372 (siehe ROHRWEG). |
+| [KostenZeitraum.tsx](../web/src/KostenZeitraum.tsx) | Auswahl und Ordnung von Zeiträumen, in denen ein Preis oder Tarif gilt. |
+| [LadeplanerAngaben.tsx](../web/src/LadeplanerAngaben.tsx) | Eingaben eines Szenarios. `edit` ändert das aktive Szenario (mit Rückgängig), Berechnung und Speicherung stößt die Seite selbst an. |
+| [LadeplanerPage.tsx](../web/src/LadeplanerPage.tsx) | Seite „Ladeplaner" (Mobilität): plant das günstigste Schnellladen über mehrere Tage. Eingaben in LadeplanerAngaben, Ergebnis in LadeplanerPlan, Rechnung im Server. Szenarien werden bei jeder Änderung im Server gespeichert. |
+| [LadeplanerPlan.tsx](../web/src/LadeplanerPlan.tsx) | Ergebnis der Optimierung: was zu zahlen ist, wo an welchem Tag geladen wird und was mit Guthaben und Aktionen passiert. |
+| [LppWechselrichter.tsx](../web/src/LppWechselrichter.tsx) | Wechselrichter für die Drosselung nach § 9, in der Reihenfolge, in der gedrosselt wird. |
+| [LuftsensorChart.tsx](../web/src/LuftsensorChart.tsx) | Diagramm: Verlauf der Werte des Luftsensors. |
+| [Menu.tsx](../web/src/Menu.tsx) | Seitliches Menü: Aufbau der Einträge, Anpassung durch den Nutzer und Anzeige. |
+| [MenuEditor.tsx](../web/src/MenuEditor.tsx) | Editor für die Menüstruktur. Gruppen lassen sich anlegen, umbenennen und auflösen, Seiten und Gruppen frei verschieben und ausblenden. Namen der Seiten gibt das Programm vor, gespeichert werden nur eigene Gruppennamen. |
+| [MessDiagramme.tsx](../web/src/MessDiagramme.tsx) | Mehrere Messreihen, je Einheit ein Diagramm, mit gemeinsamer Zeitmarke. Das Hinweisfeld nennt immer die Werte aller Diagramme. |
+| [MonthNav.tsx](../web/src/MonthNav.tsx) | Monatsauswahl mit Schnell-Navigation (Vor-/Folgemonat), analog zu DateNav. Wert ist ein "YYYY-MM"-String. Optional lassen sich Ober-/Untergrenze setzen. |
+| [MqttSchutz.tsx](../web/src/MqttSchutz.tsx) | Anmeldung der Geräte am eingebauten MQTT-Broker, Teil der Seite „Zugriffsschutz“. |
+| [MqttZugang.tsx](../web/src/MqttZugang.tsx) | Adresse und Anmeldung an einem externen MQTT-Broker (Quellen und externes HEMS). Wird innerhalb eines &lt;Formular> verwendet. |
+| [NetzentgeltChart.tsx](../web/src/NetzentgeltChart.tsx) | Netzentgelt über den Tag. Unterscheiden sich die Quartale, lässt sich wählen. |
+| [NutzerKarte.tsx](../web/src/NutzerKarte.tsx) | Nutzer anlegen und ändern, Teil der Seite „Zugriffsschutz“. |
+| [OffisLogo.tsx](../web/src/OffisLogo.tsx) | OFFIS-Logo (Institut für Informatik, Oldenburg). Quelle: Wikimedia Commons, als PD-Textlogo geführt. Eingebettet als data-URI, damit kein separates Asset gebundlet werden muss. Höhe wird per CSS-Klasse gesteuert. |
+| [ProfilSeite.tsx](../web/src/ProfilSeite.tsx) | Lastprofile für simulierte Haushalte. |
+| [PvPrognose.tsx](../web/src/PvPrognose.tsx) | Ertragsprognose: Werte für heute und morgen, Verlauf über zwei Tage und die Einstellungen zum Abruf. |
+| [QuellenDetail.tsx](../web/src/QuellenDetail.tsx) | Eine einzelne Quelle bearbeiten. Welche Eingaben erscheinen, beschreibt quellenModell.ts. |
+| [QuellenPage.tsx](../web/src/QuellenPage.tsx) | Seite „Quellen“: Liste der Quellen, Anlegen, Ändern und Löschen. |
+| [QuellenTeile.tsx](../web/src/QuellenTeile.tsx) | Teile des Quellen-Editors: Auswahl der aufzuzeichnenden Messwerte, Felder mit JSON-Pfad, Pumpenkennlinie und der Abrufstatus einzelner Dienste. |
+| [RaumKacheln.tsx](../web/src/RaumKacheln.tsx) | Temperatur, Sollwert und Ventilöffnung je Raum, in den Liveansichten und im Wärmeschema gleich. |
+| [RegelEditor.tsx](../web/src/RegelEditor.tsx) | Bedingungen und Aktionen bearbeiten. Zugeklappt steht dort jeweils ein Satz, aufgeklappt die zugehörigen Eingaben aus regelModell. |
+| [RueckblickPage.tsx](../web/src/RueckblickPage.tsx) | Seite „Rückblick“: Energiebilanz und besondere Werte eines Monats oder Jahres. |
+| [RueckblickWaerme.tsx](../web/src/RueckblickWaerme.tsx) | Rückblick mit Brennstoffen: Woher kam die Wärme, und was hat Energie insgesamt gekostet? Die Herkunft der Wärme erscheint bei mehreren Erzeugern, die Gesamtkosten nur mit Brennstoffzähler. Sonst stünden dort die Stromkosten. |
+| [RunningRuleTiles.tsx](../web/src/RunningRuleTiles.tsx) | Generisches Kachel-System der Übersicht. Eine Kachel hat einen Typ und ein Ziel. Der Typ (rule, shelly, hue, klima, wp, scene, link, …) bestimmt Aussehen und Bedienung, das Ziel nennt die Regel, Quelle oder Seite. |
+| [SchemaPage.tsx](../web/src/SchemaPage.tsx) | Die ganze Wärme- oder Stromseite des Hauses mit aktuellen Werten, gezeichnet aus dem Anlagenmodell. Zu jedem Gerät die Seiten, die es dafür gibt. Angeboten wird nur, was auch im Menü stehen könnte. |
+| [SenkenPage.tsx](../web/src/SenkenPage.tsx) | Seite „Senken“: Geräte und Dienste, die Werte oder Befehle von FLUX bekommen. |
+| [SenkenVerbund.tsx](../web/src/SenkenVerbund.tsx) | Mehrere Speicher am selben nachgebildeten Marstek-Zähler: Livewerte der Aufteilung sowie Gewichte und Dämpfung (Teil der Senke, erst nach Speichern aktiv). |
+| [SettingsPage.tsx](../web/src/SettingsPage.tsx) | Stromtarif, Einspeisung und Netzentgelte nach § 14a. |
+| [Sharing42cConfig.tsx](../web/src/Sharing42cConfig.tsx) | Einstellungen zum Energy Sharing nach § 42c EnWG. |
+| [SharingAnalysisBlock.tsx](../web/src/SharingAnalysisBlock.tsx) | Auswertung des Energy Sharings: geteilte Mengen und Erlöse je Tag. |
+| [SmgwPage.tsx](../web/src/SmgwPage.tsx) | Alles, was das Smart Meter Gateway an der lokalen HAN-Schnittstelle (BSI TR-03109-1) preisgibt: Geräteangaben, Zähler mit OBIS-Werten, Tarifanwendungsfälle. |
+| [SortableGrid.tsx](../web/src/SortableGrid.tsx) | Wiederverwendbare Drag&Drop-Sortierung für Kachel-Raster. |
+| [SpotChart.tsx](../web/src/SpotChart.tsx) | Börsenpreise laden und als Diagramm zeigen. |
+| [SpritpreisePage.tsx](../web/src/SpritpreisePage.tsx) | Seite „Spritpreise“: aktuelle Preise der beobachteten Tankstellen und ihr Verlauf. |
+| [StandortBlock.tsx](../web/src/StandortBlock.tsx) | Standort des Hauses, wählbar per Karte oder Adresssuche (OpenStreetMap). Grundlage der Ertragsprognose und Ersatz für die Wetterquelle. |
+| [StatusHaus.tsx](../web/src/StatusHaus.tsx) | Bedienung der Haustechnik: Homematic (Alarm, Schloss, Rollläden, Raumklima), Hue-Leuchten, Klimageräte und Lüftung. |
+| [StatusPage.tsx](../web/src/StatusPage.tsx) | Seite „Status“: Dienste, Quellen ohne Werte, Senken und MQTT-Topics. |
+| [Stoerungen.tsx](../web/src/Stoerungen.tsx) | Anzeige von Störungen: kurze Meldung auf der Gesamtansicht, Einzelheiten auf der Statusseite. |
+| [StromerzeugungPage.tsx](../web/src/StromerzeugungPage.tsx) | Seite „Stromerzeugung“: Ertrag der PV-Anlagen je Tag und Monat und die Ertragsprognose. |
+| [StromverbrauchPage.tsx](../web/src/StromverbrauchPage.tsx) | Seite „Stromverbrauch“: Viertelstundenwerte von Netz, PV und Speicher mit Kosten, je Tag und Monat. |
+| [UpdateKarte.tsx](../web/src/UpdateKarte.tsx) | Hinweis auf eine neue Version und die Karte „Version und Updates“. |
+| [UrlaubPage.tsx](../web/src/UrlaubPage.tsx) | Urlaubsmodus: Zeitraum, was sich währenddessen ändert, und der Dialog der Kachel. |
+| [VerbraucherPage.tsx](../web/src/VerbraucherPage.tsx) | Seite „Verbraucher“: gemessene Einzelgeräte und ihr Anteil am Stromverbrauch. |
+| [VisualisierungPage.tsx](../web/src/VisualisierungPage.tsx) | Seite „Visualisierung“: helle oder dunkle Ansicht, Größe der Bedienelemente, Farben und Menü. |
+| [WaermeKnoten.tsx](../web/src/WaermeKnoten.tsx) | Brennstoffe in der Gesamtansicht. Bewusst ein eigener Knoten unter dem Stromdiagramm und nicht mit dessen Linien verbunden: Gas und Fernwärme fließen nicht durch das Stromnetz des Hauses. |
+| [WaermeScatter.tsx](../web/src/WaermeScatter.tsx) | Diagramm: Heizwärme je Tag über der Außentemperatur. |
+| [WaermebilanzPage.tsx](../web/src/WaermebilanzPage.tsx) | Wärme aus allen Erzeugern: Woher kam sie, was hat sie gekostet, wer ist günstiger? |
+| [WaermeschemaLive.tsx](../web/src/WaermeschemaLive.tsx) | Ersatz für das Detailbild, wenn eine Anlage aus der Reihe fällt: das Wärmeschema mit aktuellen Werten und der Grund dafür. |
+| [WarmwasserPage.tsx](../web/src/WarmwasserPage.tsx) | Kennzahlen der Warmwassererzeugung und Temperaturverlauf des Speichers. |
+| [WassertarifPage.tsx](../web/src/WassertarifPage.tsx) | Seite „Wassertarif“: Preise für Trinkwasser und Abwasser je Zeitraum. |
+| [WasserverbrauchPage.tsx](../web/src/WasserverbrauchPage.tsx) | Seite „Wasserverbrauch“: Tagesverlauf, Tagesmengen und Kosten. |
+| [WetterPage.tsx](../web/src/WetterPage.tsx) | Seite „Wetter“: aktuelles Wetter, Vorhersage und aufgezeichnete Tage. |
+| [WetterSymbol.tsx](../web/src/WetterSymbol.tsx) | Wettersymbole als einfache Zeichnungen, damit sie auf jedem Gerät gleich aussehen. |
+| [WpAuswertungPage.tsx](../web/src/WpAuswertungPage.tsx) | Kennzahlen-Auswertung der Wärmepumpe über einen wählbaren Zeitraum. Die Tageswerte berechnet der Server beim Tagesabschluss; der laufende Tag wird live ergänzt. |
+| [WpEmpfehlung.tsx](../web/src/WpEmpfehlung.tsx) | Empfehlung, wann die Wärmepumpe laufen sollte, mit Prognosen, Gewichtung und der automatischen Übernahme in den Fahrplan. |
+| [WpEnergieflussPage.tsx](../web/src/WpEnergieflussPage.tsx) | Liveansicht der Wärmepumpe. Das Bild steht in WpSchema.tsx und richtet sich nach der Anlage, hier stehen Abruf, Kurzfassung fürs Handy und die Listen darunter. Werte: /api/waermepumpe/flow. |
+| [WpFahrplanPage.tsx](../web/src/WpFahrplanPage.tsx) | Seite „Fahrplan“: Befehle an die Wärmepumpe zu festen Zeiten. |
+| [WpKompakt.tsx](../web/src/WpKompakt.tsx) | Hochkant gezeichnete Kurzfassung für schmale Anzeigen: Luft und Strom oben, Wärmepumpe in der Mitte, Heizung oder Warmwasser unten. Bei Kesseln und Fernwärme stehen oben Brennstoff und Außentemperatur. |
+| [WpSchema.tsx](../web/src/WpSchema.tsx) | Detailbild der Heizung: links die Wärmepumpe mit Wärmequelle und Kältekreis oder ein anderer Erzeuger (KesselBild.tsx), rechts Wasserkreis und Haus, für alle gleich. |
+| [WpSteuerungPage.tsx](../web/src/WpSteuerungPage.tsx) | Seite „Steuerung“: alle Einstellungen der Wärmepumpe über HeishaMon. |
+| [WpTagesverlaufPage.tsx](../web/src/WpTagesverlaufPage.tsx) | Seite „Tagesverlauf“ der Wärmepumpe: Messwerte eines Tages als Diagramme. |
+| [ZugangskontrollePage.tsx](../web/src/ZugangskontrollePage.tsx) | Seite „Zugangskontrolle“: Codes und Karten, und was sie auslösen. |
+| [ZugriffPage.tsx](../web/src/ZugriffPage.tsx) | Seite „Zugriffsschutz“: Anmeldung, Nutzer, angemeldete Geräte, Schlüssel und MQTT-Zugang. |
+| [anlageStand.tsx](../web/src/anlageStand.tsx) | Anlagenmodell laden und jede Änderung sofort speichern. |
+| [ausstattung.ts](../web/src/ausstattung.ts) | Was gibt es in diesem Haus? Menü und Seiten zeigen nur, was dazu passt. Es zählen eingeschaltete Quellen und abgeschaltete, deren Gerät laut bestätigter Anlage in Betrieb ist: Ein Speicher, der im Winter ruht, behält seine Seiten. |
+| [bauplan.ts](../web/src/bauplan.ts) | Bauplan für den Grundriss einlesen: Foto, Scan oder PDF. Verkleinert wird im Browser, das Bild liegt danach nur auf dem eigenen Server. |
+| [chartDownload.ts](../web/src/chartDownload.ts) | Macht aus einem Chart ein JPG (als data-URL). Übergeben wird das umschließende Element (Karte/Container), das SVG und ggf. HTML-Legende enthält. Das Element wird als Bild gerendert und als JPG gespeichert – so, wie es auf dem Bildschirm aussieht. |
+| [chartUtils.ts](../web/src/chartUtils.ts) | Gemeinsame Chart-Hilfen: „schöne" Achsenskalen mit Zwischenlinien sowie Umrechnung von Energie (kWh je Viertelstunde) auf mittlere Leistung (W). |
+| [dateien.d.ts](../web/src/dateien.d.ts) | Typ für Dateien, deren Adresse per „?url“ eingebunden wird. |
+| [einrichtungStart.tsx](../web/src/einrichtungStart.tsx) | Übergabe zwischen den Ersten Schritten und anderen Seiten: welche Ansicht beim Öffnen erscheint. |
+| [fontSizes.ts](../web/src/fontSizes.ts) | Wendet die konfigurierten Schriftgrößen als CSS-Variablen an. |
+| [gasheizungDemo.ts](../web/src/gasheizungDemo.ts) | Beispielhaus mit Gasheizung für die Vorführung, vollständig erfunden: ein Wintertag in Schritten von zwei Minuten. Kessel, Wasser, Räume und Speicher sind einfach nachgerechnet, damit Flamme, Ventile und Temperaturen zusammenpassen. |
+| [gasheizungModell.ts](../web/src/gasheizungModell.ts) | Gas-Brennwertheizung: aus den zugeordneten Messwerten Wirkungsgrad, Kondensat und Wassermenge schätzen. Ohne React, damit die Tests des Servers die Rechnung mitprüfen (server/test/gasheizung.test.ts). |
+| [haPlaetze.ts](../web/src/haPlaetze.ts) | Welche Werte brauchen Wärmepumpe, Heizkessel, Wallbox und Auto? Jeder Platz trägt seine Bedeutung (`z`) ausdrücklich ins Feld ein. Die Bezeichnung ist nur der Vorschlag für den Namen und darf geändert werden. |
+| [haus.tsx](../web/src/haus.tsx) | Macht die Ausstattung des Hauses (ausstattung.ts) auf allen Seiten verfügbar. |
+| [iconDefaults.ts](../web/src/iconDefaults.ts) | Zentrale Bestimmung des anzuzeigenden Icons einer Quelle/eines Verbrauchers. Ein explizit gesetztes Icon hat immer Vorrang. Ist keines gesetzt, wird ein sinnvoller Default abgeleitet – zuerst nach Gerätetyp (deviceType), dann nach Rolle. |
+| [ladeplanerDaten.ts](../web/src/ladeplanerDaten.ts) | Datenmodell des Ladeplaners: Beispiel, Umstellung älterer Stände und kleine Rechenhilfen. Die Optimierung selbst läuft im Server (HiGHS). |
+| [leiste.ts](../web/src/leiste.ts) | Bereiche der unteren Leiste am Handy. |
+| [main.tsx](../web/src/main.tsx) | Einstiegspunkt der Oberfläche. |
+| [neueFassung.ts](../web/src/neueFassung.ts) | Nach einem Update zeigt eine offene Seite sonst weiter die alte Oberfläche, vor allem auf dem Handy, das die Seite im Ruhezustand behält. Verglichen wird die Fassung, mit der diese Oberfläche gebaut wurde, mit der des Servers. |
+| [osm.ts](../web/src/osm.ts) | Zugriff auf OpenStreetMap: Karte und Adresssuche. |
+| [positions.ts](../web/src/positions.ts) | Exakte Overlay-Positionen aus dem ESP32-CSS (Container = 800px breit). top/right in px, relativ zum .container. |
+| [profileLabels.ts](../web/src/profileLabels.ts) | Erweiterte Anzeigenamen der BDEW-Standardlastprofile. Zentral, damit Quellen- und Lastprofil-Seite dieselben Bezeichnungen verwenden. |
+| [quellenModell.ts](../web/src/quellenModell.ts) | Datenmodell der Quellen (Spiegel von SourceConfig im Server) und Beschreibung der Rollen. Welche Eingaben eine Rolle braucht, steht hier als Daten; gezeichnet werden sie in QuellenDetail. |
+| [rechte.tsx](../web/src/rechte.tsx) | Was darf der angemeldete Nutzer? Die Oberfläche blendet danach nur aus oder sperrt. Verbindlich prüft der Server jede Anfrage (server/src/rechte.ts). |
+| [regelModell.ts](../web/src/regelModell.ts) | Regeln der Automatisierung (Spiegel des Servermodells) und Beschreibung aller Bedingungen und Aktionen: welche Eingaben sie brauchen und wie sie als Satz lauten. |
+| [svg.d.ts](../web/src/svg.d.ts) | Typen für eingebundene Bilder. |
+| [tarif.ts](../web/src/tarif.ts) | Welcher Lasttarif und welches Netzentgelt gelten zu einer Uhrzeit (§ 14a EnWG, Modul 3)? |
+| [tarifBearbeiten.tsx](../web/src/tarifBearbeiten.tsx) | Gemeinsame Bearbeitung von Tarifen, die je Zeitraum gelten (Strom, Wasser, Gas, Fernwärme). Jede Seite lädt und speichert nur ihre eigenen Blöcke. |
+| [tempFormel.ts](../web/src/tempFormel.ts) | Minimaler, sicherer Auswerter für die Warmwasser-Wärmeformel im Frontend. Unterstützt Zahlen, die Variablen T_u und T_o, die Operatoren + - * /, unäres Minus und Klammern. Kein eval, keine sonstigen Bezeichner. |
+| [types.ts](../web/src/types.ts) | Gemeinsame Typen – werden von Backend und (kopiert) Frontend genutzt. |
+| [useLiveState.ts](../web/src/useLiveState.ts) | Verbindet sich per Server-Sent Events mit dem Backend und liefert den jeweils aktuellen State live. Reconnectet automatisch. |
+| [useRoute.ts](../web/src/useRoute.ts) | Minimaler Hash-Router: liest window.location.hash und aktualisiert bei Änderung. Routen sind einfache Strings wie "", "status", "settings". |
+| [useVersion.ts](../web/src/useVersion.ts) | Lädt die Anwendungsversion einmal vom Server (/api/version) und cached sie modulweit, damit mehrere Aufrufer nicht mehrfach anfragen. |
+| [wpBau.ts](../web/src/wpBau.ts) | Wie ist die Wärmepumpe gebaut, und wo steht im Detailbild was? Die Angaben kommen aus der bestätigten Anlage (server/src/anlage/wpBau.ts). Ohne sie gilt der Monoblock im Freien. |
+| [wpSteuerung.ts](../web/src/wpSteuerung.ts) | Gemeinsame Daten und Texte der Wärmepumpen-Steuerung über HeishaMon. |
+
+## Oberfläche: Gebäude und Anlagen
+
+`web/src/anlage`, 8 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [fluss.ts](../web/src/anlage/fluss.ts) | Vom Zustand der Geräte zu den Leitungen: Wo fließt gerade etwas, und in welche Richtung? Eine Leitung gilt nur dann als aktiv, wenn das aus Messwerten folgt. |
+| [grundriss.ts](../web/src/anlage/grundriss.ts) | Grundriss: Räume als Vielecke je Geschoss. Daraus folgen Außenwände mit Richtung, Böden, Decken und Dach. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/grundriss.test.ts prüft das. Sie importiert nur huelle.ts. |
+| [heizkoerper.ts](../web/src/anlage/heizkoerper.ts) | Normwärmeleistung eines Heizkörpers aus seinen Maßen, bei 75/65/20 °C. Ein Richtwert für alle, die kein Datenblatt haben. Diese Datei importiert nichts, test/heizkoerper.test.ts prüft sie. |
+| [huelle.ts](../web/src/anlage/huelle.ts) | Gebäudehülle: Aufbauten des Hauses und Außenflächen je Raum. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/heizlast.test.ts prüft das. Sie importiert nichts. |
+| [messstellen.ts](../web/src/anlage/messstellen.ts) | Messstellen: Welche Werte gehören zu einem Gerät der Anlage, wofür braucht FLUX sie, und woher kommen sie? |
+| [modell.ts](../web/src/anlage/modell.ts) | Anlagenmodell: Was steht im Haus, und wie ist es verbunden? Unabhängig davon, was gemessen wird. |
+| [schema.ts](../web/src/anlage/schema.ts) | Vom Anlagenmodell zum Bild: Spalten, Reihenfolge und Leitungswege nach festen Regeln, für jedes Haus dieselben. Hier wird nur gerechnet, gezeichnet wird in AnlagenSchema.tsx. |
+| [schrittstand.ts](../web/src/anlage/schrittstand.ts) | Was fehlt in den Schritten Haus, Räume und Grundriss noch? „Weiß ich nicht“ gilt als beantwortet. |
+
+## Oberfläche: gemeinsame Bausteine
+
+`web/src/ui`, 11 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [Bausteine.tsx](../web/src/ui/Bausteine.tsx) | Gemeinsame Bausteine der Oberfläche. Neue und umgestellte Seiten setzen sich ausschließlich hieraus zusammen; Farben und Maße stehen in ui.css. |
+| [Diagramm.tsx](../web/src/ui/Diagramm.tsx) | Diagramm-Grundgerüst. Anders als die älteren Diagramme mit fester Zeichenfläche (die am Handy samt Beschriftung verkleinert werden) misst es die verfügbare Breite und zeichnet genau dafür: Schrift bleibt immer gleich gut lesbar. |
+| [Fehlergrenze.tsx](../web/src/ui/Fehlergrenze.tsx) | Fängt Fehler beim Zeichnen einer Seite ab. Ohne sie würde ein Fehler auf einer Seite die gesamte Oberfläche samt Menü leeren. |
+| [Formular.tsx](../web/src/ui/Formular.tsx) | Eingabefelder mit Beschriftung darüber, für alle Formulare. Sie ordnen sich in &lt;Formular> selbst in Spalten an und brechen am Handy um. |
+| [design.ts](../web/src/ui/design.ts) | Helle oder dunkle Ansicht. Wie die Größe je Gerät im Browser gespeichert. |
+| [entwurf.tsx](../web/src/ui/entwurf.tsx) | Einstellungsseiten arbeiten mit einem Entwurf: Änderungen gelten erst nach „Speichern". Solange einer offen ist, fragt FLUX vor dem Verlassen nach. |
+| [farben.ts](../web/src/ui/farben.ts) | Bedeutungsfarben: Gleiches hat auf allen Seiten dieselbe Farbe. |
+| [geraetewahl.tsx](../web/src/ui/geraetewahl.tsx) | Auswahl von Wärmepumpe oder Speicher. Sie erscheint nur, wenn es mehr als ein Gerät gibt. Die Wahl gilt auf allen Seiten, bis FLUX neu geladen wird. |
+| [groesse.ts](../web/src/ui/groesse.ts) | Anzeigegröße der Bedienelemente (klein / mittel / groß). |
+| [pvFarben.ts](../web/src/ui/pvFarben.ts) | Eine Farbe je PV-Anlage, auf allen Seiten dieselbe. Sie hängt an der Verbindung. Eine Anlage aus den PV-Anlagendaten bekommt die Farbe der Verbindung, die ihr dort zugeordnet ist. |
+| [zeitraum.tsx](../web/src/ui/zeitraum.tsx) | Gemeinsame Zeitraumauswahl für Auswertungen: Heizsaison, Monat, Woche, Tag oder frei. Alle Datumsangaben in Ortszeit (nicht UTC, sonst Vortag kurz nach Mitternacht). |

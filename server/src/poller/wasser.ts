@@ -55,6 +55,7 @@ export function verarbeiteWasserstand(standM3: number): void {
 
 // Läuft gerade Wasser? Ja, wenn der Zähler in den letzten drei Minuten weitergezählt hat.
 let letzterZuwachs = 0, entnahmeLiter = 0;
+// Ist der Wasserzähler in den letzten drei Minuten gestiegen?
 export const wasserLaeuft = (): boolean => Date.now() - letzterZuwachs < 180_000;
 // Letzter Zuwachs und die Liter der laufenden Entnahme.
 export const letzteEntnahme = (): { zuletztMs: number; liter: number } => ({ zuletztMs: letzterZuwachs, liter: entnahmeLiter });
@@ -62,6 +63,7 @@ export const letzteEntnahme = (): { zuletztMs: number; liter: number } => ({ zul
 // Liter im aktuell laufenden Viertelstunden-Slot (Live-Wasserverbrauch).
 let wasserSlotLiter = 0;
 let wasserSlotKey = "";
+// Liter in der laufenden Viertelstunde.
 export function getWasserSlotLiter(): number {
   // Bei Slotwechsel ohne neuen Zählerstand ist der alte Slotwert nicht mehr
   // aktuell -> 0 zurückgeben, sobald der Slot gewechselt hat.

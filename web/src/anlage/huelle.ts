@@ -26,12 +26,16 @@ export const HOEHE = 2.5; // m, wenn beim Raum nichts steht
 
 // ---- Flächen ---------------------------------------------------------------------
 const rund = (x: number, n = 2) => Math.round(x * 10 ** n) / 10 ** n;
+// Fläche von Fenstern oder Türen einer Art, alle Stück zusammen.
 export const oeffnungM2 = (o: Oeffnung): number => (o.breite ?? 0) * (o.hoehe ?? 0) * (o.anzahl ?? 1);
+// Fläche samt Fenstern und Türen: eingetragen oder aus Länge mal Höhe. null, wenn beides fehlt.
 export function bruttoM2(f: Flaeche, raumhoehe = HOEHE): number | null { if (f.m2 != null) return f.m2; return f.laenge != null ? rund(f.laenge * (f.hoehe ?? raumhoehe)) : null; }
+// Fläche ohne Fenster und Türen.
 export const nettoM2 = (f: Flaeche, raumhoehe = HOEHE): number | null => { const b = bruttoM2(f, raumhoehe); return b == null ? null : rund(Math.max(0, b - (f.oeffnungen ?? []).reduce((n, o) => n + oeffnungM2(o), 0))); };
 
 // Wohin zeigt die Fläche? 0 = Norden, 90 = Osten. Aus dem Grundriss genau, sonst Himmelsrichtung plus Drehung des Hauses.
 export function azimutVon(f: Pick<Flaeche, "azimut" | "richtung">, drehung = 0): number | null { const i = RICHTUNGEN.findIndex(([r]) => r === f.richtung), a = f.azimut ?? (i < 0 ? null : i * 45 + drehung); return a == null ? null : ((a % 360) + 360) % 360; }
+// Himmelsrichtung zu einem Winkel, 0° ist Norden, im Uhrzeigersinn.
 export const richtungVon = (azimut: number): Richtung => RICHTUNGEN[Math.round((((azimut % 360) + 360) % 360) / 45) % 8][0];
 
 // ---- Schichten -------------------------------------------------------------------
@@ -89,7 +93,9 @@ function liesU(x: any): Pick<Aufbau, "u" | "schichten" | "hinterlueftet"> {
   const hinterlueftet = (x.hinterlueftet === true && (x.art === "dach" || x.art === "wand")) || undefined;
   return { schichten, u: uWert(x.art, schichten, hinterlueftet) ?? undefined, hinterlueftet };
 }
+// Gespeicherte Bauteilaufbauten prüfen. Unbekannte Arten fallen weg.
 export const liesAufbauten = (l: unknown): Aufbau[] => liste(l, 60).filter((x) => hat(AUFBAUTEN, x.art)).map((x) => ohneLeer({ id: String(x.id), art: x.art as AufbauArt, name: (typeof x.name === "string" && x.name.trim().slice(0, 80)) || AUFBAUTEN[x.art as AufbauArt], ...liesU(x), vorlage: x.vorlage === true && !Array.isArray(x.schichten) || undefined, g: x.art === "fenster" ? zahl(x.g, 1) : undefined }));
+// Gespeicherte Flächen eines Raums prüfen. Verweise auf fehlende Aufbauten fallen weg.
 export function liesFlaechen(l: unknown, aufbauten: Aufbau[]): Flaeche[] {
   const passt = (id: unknown, art: AufbauArt) => (aufbauten.some((a) => a.id === id && a.art === art) ? String(id) : undefined);
   return liste(l, 40).filter((x) => hat(FLAECHEN, x.art)).map((x) => { const art = x.art as FlaechenArt, i = FLAECHEN[art]; return ohneLeer<Flaeche>({

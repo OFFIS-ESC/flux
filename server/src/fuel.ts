@@ -75,6 +75,7 @@ export async function readFuelPrices(cfg: FuelConfig): Promise<FuelPreise> {
 // Diese ändern sich nicht, daher wird das Ergebnis je Station gecacht.
 export interface FuelStation { name?: string; brand?: string; place?: string; }
 const stationCache = new Map<string, FuelStation>();
+// Name und Ort einer Tankstelle. Wird nur einmal abgefragt.
 export async function readFuelStation(cfg: FuelConfig): Promise<FuelStation> {
   if (!cfg.apiKey || !cfg.stationId) return {};
   const cached = stationCache.get(cfg.stationId);
@@ -91,8 +92,11 @@ export async function readFuelStation(cfg: FuelConfig): Promise<FuelStation> {
 
 // Zustände aller Spritpreis-Quellen zwischenspeichern (für Kachel/Seite/Regeln).
 const states = new Map<string, FuelPreise & { ts: number }>();
+// Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
 export function setFuelState(sourceId: string, p: FuelPreise): void { states.set(sourceId, { ...p, ts: Date.now() }); }
+// Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
 export function getFuelState(sourceId: string): (FuelPreise & { ts: number }) | undefined { return states.get(sourceId); }
+// Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllFuelStates(): Array<{ sourceId: string } & FuelPreise & { ts: number }> {
   return [...states.entries()].map(([sourceId, s]) => ({ sourceId, ...s }));
 }

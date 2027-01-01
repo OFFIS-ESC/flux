@@ -30,6 +30,7 @@ import { wechselrichterAus } from "./anlage/netz.js";
 // Provider für die gemessene Ist-Leistung je Quelle (powerOf). Wird von außen
 // gesetzt (index.ts/poller), um eine Modul-Zirkularität zu vermeiden.
 let istLeistungProvider: ((sourceId: string) => number) | null = null;
+// Verbindet die Regelung mit der aktuellen Leistung (W) einer Quelle.
 export function setIstLeistungProvider(fn: (sourceId: string) => number): void {
   istLeistungProvider = fn;
 }
@@ -122,12 +123,16 @@ function addLog(e: Omit<LppControlLogEntry, "ts">): void {
   log.info("lppcontrol", `${e.scharf ? "SCHARF" : "DRY"} ${e.text}${e.fehler ? " FEHLER: " + e.fehler : ""}`);
 }
 
+// Einstellungen zur Drosselung nach § 9, als Kopie.
 export function getLppControlConfig(): LppControlConfig { return JSON.parse(JSON.stringify(config)); }
+// Protokoll der Drosselung, neueste zuerst.
 export function getLppControlLog(limit = 100): LppControlLogEntry[] { return logbuch.slice(0, Math.max(1, Math.min(limit, LOG_MAX))); }
+// Gilt gerade eine Begrenzung, und worauf stehen die Wechselrichter (Prozent)?
 export function getLppRegelStatus(): { limitAktiv: boolean; limitW: number; sollProzent: Record<string, number> } {
   return { limitAktiv, limitW, sollProzent: Object.fromEntries(sollProzent) };
 }
 
+// Einzelne Einstellungen ändern. Gespeichert wird beim Aufrufer.
 export function setLppControlConfig(patch: Partial<LppControlConfig>): LppControlConfig {
   const alt = config;
   config = { ...config, ...patch };
@@ -150,7 +155,9 @@ async function gibFrei(inverter: LppInverter[]): Promise<void> {
     catch (e: any) { addLog({ scharf: true, text: `${inv.name} freigeben`, fehler: e?.message ?? String(e) }); }
   }
 }
+// Einstellungen als Text für die Datenbank.
 export function serializeLppControlConfig(): string { return JSON.stringify(config); }
+// Gespeicherte Einstellungen übernehmen.
 export function loadLppControlConfig(raw: string | null): void {
   if (!raw) return;
   try {
@@ -253,6 +260,7 @@ async function setInverter(inv: LppInverter, prozent: number): Promise<void> {
 // null = keine frische Netzmessung. Dann ist der Eigenverbrauch unbekannt, und die
 // Wechselrichter dürfen zusammen höchstens so viel leisten, wie eingespeist werden darf.
 let regelt = false;
+// Ein Regelschritt. `gridPowerW` ist positiv bei Bezug und negativ bei Einspeisung, null heißt kein frischer Wert.
 export async function regelLpp(gridPowerW: number | null): Promise<void> {
   if (!config.enabled || config.inverter.length === 0 || regelt) return;
   regelt = true;

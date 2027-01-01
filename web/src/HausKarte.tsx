@@ -16,6 +16,7 @@ import { WPF_CSS, WpSchema, betrieb, type Werte, type WwAnlage } from "./WpSchem
 import { Kompakt } from "./WpKompakt";
 import { mass, raumAuswahl, raumRaster, type WpBau } from "./wpBau";
 
+// Ganzes Haus mit Heizung, passend für breite und schmale Anzeigen.
 export function HausKarte({ w, bau, ww: alle, raeume, erreichbar = true, kessel, rechts, info }: { w: Werte | null; bau: WpBau; ww: WwAnlage | null; raeume: Raum[]; erreichbar?: boolean; kessel?: KesselDaten; rechts?: ReactNode; info?: ReactNode }) {
   // Ein Ofen ohne Wassertasche steht schon als eigenes Gerät im Haus.
   const ww = alle?.kessel ? { ...alle, kessel: alle.kessel.filter((k) => !k.extra) } : alle;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
+// Seite „Zugangskontrolle“: Codes und Karten, und was sie auslösen.
+
 import { useCallback, useEffect, useState } from "react";
 import { Aktionen } from "./RegelEditor";
 import { useRegelDaten } from "./regelModell";

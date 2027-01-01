@@ -1236,7 +1236,7 @@ abgesetzt:
 Export) zeigt einen kompakten Jahreskalender, Jahr vor- und zurückschaltbar. Jeder
 Tag ist nach Datenfülle eingefärbt: kräftig grün = vollständiger Tag, hellgrün =
 teilweise Daten, blassgrün = nur Tages-/Preisdaten, grau = keine Daten. Der
-Slot-Anteil berücksichtigt die Zeitumstellung (92 bzw. 100 statt 96 Slots). Ein
+Slot-Anteil berücksichtigt die Zeitumstellung (am Tag der Umstellung auf Sommerzeit 92 statt 96 Slots). Ein
 Klick auf einen Tag öffnet ein Overlay mit den Datenmengen je Datenart und
 erlaubt, diesen Tag zu löschen; zusätzlich lässt sich ein ganzer Datumsbereich
 löschen. Löschungen erfolgen erst nach ausdrücklicher Bestätigung. Beim Löschen

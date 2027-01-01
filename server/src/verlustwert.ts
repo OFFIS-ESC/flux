@@ -8,6 +8,7 @@
 // unten, deshalb zählen nur Tage unter KALT, sobald es genug davon gibt.
 export interface Verlustwert { wk: number; grenze: number; tage: number; nurKalt: boolean }
 const KALT = 8, MINDEST = 15, SPANNE = 6;
+// Wärmeverlust (W je Kelvin) und Heizgrenze aus Tagen mit Heizwärme und Außentemperatur.
 export function verlustwert(tage: Array<{ aussen: number; kwh: number }>): Verlustwert | null {
   const warm = tage.filter((t) => t.kwh > 0), kalt = warm.filter((t) => t.aussen < KALT), weit = kalt.length ? Math.max(...kalt.map((t) => t.aussen)) - Math.min(...kalt.map((t) => t.aussen)) : 0, nurKalt = kalt.length >= MINDEST && weit >= SPANNE; return gerade(nurKalt ? kalt : warm, nurKalt);
 }
@@ -21,6 +22,7 @@ export function gerade(l: Array<{ aussen: number; kwh: number }>, nurKalt = fals
 // Wohin die Wärme an kalten Tagen ging und woher sie kam, alles als mittlere Leistung in Watt.
 export const JE_PERSON = 60; // W im Tagesmittel: rund 100 W bei Anwesenheit, gut 14 Stunden am Tag
 export interface HausBilanz { tage: number; aussen: number; raum: number; verlust: number; heizung: number; strom: number | null; personen: number | null; sonne: number | null; rest: number }
+// Woraus deckt das Haus seinen Wärmeverlust: Heizung, Sonne, Strom im Haus und Personen.
 export function hausBilanz(wk: number, raum: number, tage: Array<{ aussen: number; heizKwh: number; stromKwh: number | null; sonneW?: number | null }>, personen: number | null): HausBilanz | null {
   if (tage.length < 3) return null; const m = (f: (t: (typeof tage)[number]) => number) => tage.reduce((n, t) => n + f(t), 0) / tage.length, aussen = m((t) => t.aussen), heizung = (m((t) => t.heizKwh) / 24) * 1000;
   const strom = tage.every((t) => t.stromKwh != null) ? (m((t) => t.stromKwh!) / 24) * 1000 : null, p = personen ? personen * JE_PERSON : null, sonnig = tage.flatMap((t) => (t.sonneW == null ? [] : [t.sonneW])), sonne = sonnig.length * 2 >= tage.length && sonnig.length >= 3 ? sonnig.reduce((x, y) => x + y, 0) / sonnig.length : null, verlust = wk * (raum - aussen); return { tage: tage.length, aussen, raum, verlust, heizung, strom, personen: p, sonne, rest: verlust - heizung - (strom ?? 0) - (p ?? 0) - (sonne ?? 0) };

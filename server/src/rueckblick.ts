@@ -61,6 +61,7 @@ function tagErzeugung(h: HistoryEntry): number {
 
 export interface EvccSessionLite { created: string; chargedEnergy: number; solarPercentage?: number; }
 
+// Energiebilanz und besondere Werte eines Jahres oder Monats.
 export function berechneRueckblick(
   ebene: "jahr" | "monat",
   jahr: number,
