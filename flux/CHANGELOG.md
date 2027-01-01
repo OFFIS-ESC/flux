@@ -1,3 +1,10 @@
+## 826
+
+- Erste Schritte, Vorschau der Heizung: Sie startet mit der Heizung, die du gerade angelegt hast. Bisher erschien eine Wärmepumpe, solange unter „Gebäude & Anlagen“ noch keine Heizung stand
+- Die Auswahlfelder der Vorschau überlappen bei mittlerer Fensterbreite nicht mehr
+- Gebäude & Anlagen: Auf der Gerätekachel „Warmwasserspeicher“ liegt das Minuszeichen nicht mehr über dem Text
+- Quelle „Zentrale“: Bei der Home Control Unit zeigt das Feld „Port“ den Wert, den FLUX tatsächlich verwendet, also 6969 statt 80
+
 ## 825
 
 - Saugroboter mit Valetudo (neu): FLUX bindet Roboter mit der freien Software Valetudo direkt im Heimnetz an, gleich welcher Marke. In der Quelle „Saugroboter“ wählst du dafür „Valetudo“ und trägst die Adresse ein
@@ -70,8 +77,4 @@
 
 - Grundriss: Die Wände sind farbig, schon während des Ziehens. Außenwände sind blau, Wände zwischen beheizten Räumen grau, Wände zu unbeheizten Räumen orange. So fallen Lücken sofort auf
 - Grundriss: Rastet ein Raum an einem anderen ein, zeigt eine gestrichelte Linie, woran
-
-## 816
-
-- Grundriss: Räume lassen sich frei drehen, zum Beispiel eine schräg stehende Garage, am runden Pfeil im Plan oder mit einer Gradzahl. Bisher ging es nur in 90-Grad-Schritten. Wandlängen, Ecken und „Teilen“ folgen der schrägen Lage, die Himmelsrichtung der Außenwände stimmt
 
