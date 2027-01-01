@@ -1721,10 +1721,10 @@ export function vorschlaege(anlage: Anlage, entwurf: Anlage, aktiveQuellen: Read
   });
 }
 
-// Ein neues Gerät aufnehmen, als eigenen Baustein oder als Datenquelle eines schon eingetragenen (`zu`).
-export function nimmAuf(anlage: Anlage, vorschlag: Vorschlag, zu?: string): Anlage {
+// Ein neues Gerät aufnehmen, als eigenen Baustein oder als Datenquelle eines schon eingetragenen (`zielId`).
+export function nimmAuf(anlage: Anlage, vorschlag: Vorschlag, zielId?: string): Anlage {
   const { von = [], inaktiv: _i, ...neu } = vorschlag;
-  const id = teil(anlage, zu)?.id ?? neu.id;
+  const id = teil(anlage, zielId)?.id ?? neu.id;
   const liefert = (x: Anlage): Anlage => ({
     ...x,
     teile: x.teile.map((t) =>
@@ -1734,7 +1734,7 @@ export function nimmAuf(anlage: Anlage, vorschlag: Vorschlag, zu?: string): Anla
     ),
   });
 
-  const zielteil = teil(anlage, zu);
+  const zielteil = teil(anlage, zielId);
   if (!zielteil)
     return geruest(
       liefert(mit(anlage, { ...neu, ziele: neu.ziele.filter((z) => z.zu === RAEUME || !!teil(anlage, z.zu)) })),
@@ -1808,7 +1808,7 @@ export function lesAnlage(roh: unknown): Anlage {
 
     ids.add(roh.id);
     const art = roh.art as Art;
-    const an =
+    const anschluesse =
       art === "speicher" && Array.isArray(roh.anschluesse)
         ? (roh.anschluesse as any[])
             .slice(0, 12)
@@ -1840,7 +1840,7 @@ export function lesAnlage(roh: unknown): Anlage {
       ...(TAG.test(roh.bis) ? { bis: roh.bis } : {}),
       ...(txt(roh.raum) ? { raum: txt(roh.raum) } : {}),
       ...(txt(roh.haushalt) ? { haushalt: txt(roh.haushalt) } : {}),
-      ...(an ? { anschluesse: an } : {}),
+      ...(anschluesse ? { anschluesse: anschluesse } : {}),
       ...(art === "pv" && Array.isArray(roh.straenge) ? { straenge: liesStraenge(roh.straenge) } : {}),
       ...(art === "raum" && Array.isArray(roh.flaechen) ? { flaechen: liesFlaechen(roh.flaechen, aufbauten) } : {}),
       ...(art === "raum" && Array.isArray(roh.heizflaechen)

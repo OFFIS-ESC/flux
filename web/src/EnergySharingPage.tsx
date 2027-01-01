@@ -45,18 +45,18 @@ export function EnergySharingPage({ state }: { state: FullState }) {
   const [einheit, setEinheit] = useState<"kW" | "kWh">("kW");
   const [aus, toggle] = useAusblenden();
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/sharing?date=${date}`)
       .then((r) => r.json())
       .then((d) => {
-        if (!ab) setData({ ...d, date });
+        if (!abgebrochen) setData({ ...d, date });
       })
       .catch(() => {
-        if (!ab) setData({ date, mode: "dynamisch", abnehmer: [], quellen: [], slots: [] });
+        if (!abgebrochen) setData({ date, mode: "dynamisch", abnehmer: [], quellen: [], slots: [] });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [date]);
 

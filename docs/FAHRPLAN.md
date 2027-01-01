@@ -8,7 +8,7 @@ Entwurf. Hier steht, woran als Nächstes gearbeitet wird und wo Hilfe willkommen
 - [x] Schnelle Prüfung für zwischendurch
 - [x] Glossar und Verhaltenskodex
 - [ ] Kleine Aufgaben für den Anfang, zu finden unter [good first issue](https://github.com/OFFIS-ESC/flux/labels/good%20first%20issue)
-- [ ] Kurze Variablennamen ausschreiben, Datei für Datei
+- [x] Kurze Variablennamen ausgeschrieben
 
 ## Danach: Beiträge werden einfacher
 

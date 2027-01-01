@@ -105,7 +105,7 @@ export function raumGeraete(): RaumGeraet[] {
 
 // Andere Geräte, die eine Raumtemperatur melden. Sie zählen nur, wo der Nutzer sie einem Raum zuordnet.
 function weitereFuehler(): RaumGeraet[] {
-  const an = new Map(
+  const aktive = new Map(
     getSources()
       .filter((s) => s.enabled !== false)
       .map((s) => [s.id, s]),
@@ -126,16 +126,23 @@ function weitereFuehler(): RaumGeraet[] {
 
   return [
     ...getAllHueSubDevices()
-      .filter((d) => an.has(d.sourceId) && d.kind === "temperature")
+      .filter((d) => aktive.has(d.sourceId) && d.kind === "temperature")
       .map((d) => neu(`${d.sourceId}|${d.serviceId}`, d.name, d.room, d.unreachable ? [] : gut(d.temperature))),
     ...getAllAcStates()
-      .filter((s) => an.has(s.sourceId))
+      .filter((s) => aktive.has(s.sourceId))
       .map((s) =>
-        neu(`${s.sourceId}|raum`, an.get(s.sourceId)!.label, an.get(s.sourceId)!.room, s.ok ? gut(s.roomTemp) : []),
+        neu(
+          `${s.sourceId}|raum`,
+          aktive.get(s.sourceId)!.label,
+          aktive.get(s.sourceId)!.room,
+          s.ok ? gut(s.roomTemp) : [],
+        ),
       ),
     ...getAllAirStates()
-      .filter((s) => an.get(s.sourceId)?.luftOrt === "innen")
-      .map((s) => neu(`${s.sourceId}|raum`, an.get(s.sourceId)!.label, an.get(s.sourceId)!.room, gut(s.temperature))),
+      .filter((s) => aktive.get(s.sourceId)?.luftOrt === "innen")
+      .map((s) =>
+        neu(`${s.sourceId}|raum`, aktive.get(s.sourceId)!.label, aktive.get(s.sourceId)!.room, gut(s.temperature)),
+      ),
   ];
 }
 
@@ -224,13 +231,13 @@ export function externeRaeume(
     string,
     { system: string; systemName: string; name: string; geschoss?: string; g: RaumGeraet[] }
   >();
-  for (const b of bereiche) {
-    if (b.name.trim()) {
-      jeRaum.set(`ha|${b.name.trim()}`, {
+  for (const bereich of bereiche) {
+    if (bereich.name.trim()) {
+      jeRaum.set(`ha|${bereich.name.trim()}`, {
         system: "ha",
         systemName: "Home Assistant",
-        ...b,
-        name: b.name.trim(),
+        ...bereich,
+        name: bereich.name.trim(),
         g: [],
       });
     }

@@ -95,14 +95,14 @@ function Kamerabild({ kamera, live, pause }: { kamera: Kamera; live: boolean; pa
 }
 
 function Gross({ titel, onZu, children }: { titel: string; onZu: () => void; children: ReactNode }) {
-  const zu = useRef(onZu);
-  zu.current = onZu;
+  const schliessen = useRef(onZu);
+  schliessen.current = onZu;
   const knopf = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const vorher = document.activeElement as HTMLElement | null;
     knopf.current?.focus();
     const beiTaste = (e: KeyboardEvent) => {
-      if (e.key === "Escape") zu.current();
+      if (e.key === "Escape") schliessen.current();
     };
     window.addEventListener("keydown", beiTaste);
     return () => {
@@ -165,13 +165,13 @@ export function KameraPage() {
 
   const vorhanden = (kameras?.length ?? 0) > 0;
   const ladeAufnahmen = useCallback(() => {
-    let ab = false;
+    let abgebrochen = false;
     setListe(null);
     setMehr(30);
     fetch(`api/securityspy/recordings?tage=14${filter !== "" ? `&cam=${filter}` : ""}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab) {
+        if (!abgebrochen) {
           setListe(
             (j.recordings ?? [])
               .map((a: Aufnahme) => ({ ...a, sourceId: j.sourceId }))
@@ -180,11 +180,11 @@ export function KameraPage() {
         }
       })
       .catch(() => {
-        if (!ab) setListe([]);
+        if (!abgebrochen) setListe([]);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [filter]);
 

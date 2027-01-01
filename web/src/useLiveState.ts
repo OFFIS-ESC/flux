@@ -21,14 +21,14 @@ export function useLiveState(): {
     let closed = false;
 
     function connect() {
-      const es = new EventSource("api/stream");
-      esRef.current = es;
+      const strom = new EventSource("api/stream");
+      esRef.current = strom;
 
-      es.onopen = () => {
+      strom.onopen = () => {
         setConnected(true);
         setAttempts(0);
       };
-      es.onmessage = (ev) => {
+      strom.onmessage = (ev) => {
         try {
           setState(JSON.parse(ev.data));
         } catch {
@@ -36,10 +36,10 @@ export function useLiveState(): {
         }
       };
 
-      es.onerror = () => {
+      strom.onerror = () => {
         setConnected(false);
         setAttempts((n) => n + 1);
-        es.close();
+        strom.close();
         window.dispatchEvent(new Event("fluxstromweg")); // Anmeldung prüfen
         if (!closed) setTimeout(connect, 2000); // Reconnect
       };

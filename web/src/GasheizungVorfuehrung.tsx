@@ -20,7 +20,7 @@ const zahl = (l: Messwert[], n: Zweck) => {
   return typeof v === "number" ? v : null;
 };
 
-const an = (l: Messwert[], n: Zweck) => l.find((x) => x.zweck === n)?.value === true;
+const istAktiv = (l: Messwert[], n: Zweck) => l.find((x) => x.zweck === n)?.value === true;
 
 export function GasheizungVorfuehrung({ onEnde, bau }: { onEnde?: () => void; bau?: WpBau }) {
   const tag = useMemo(demoTag, []);
@@ -32,18 +32,18 @@ export function GasheizungVorfuehrung({ onEnde, bau }: { onEnde?: () => void; ba
   }, []);
 
   const stellen = useMemo(() => {
-    const ab = (h: number, f: (i: number) => boolean) =>
+    const ersteStelle = (h: number, f: (i: number) => boolean) =>
       Math.max(
         0,
         tag.findIndex((_, i) => i >= (h * 60) / DEMO_SCHRITT && f(i)),
       );
 
-    const ww = ab(6, (i) => an(tag[i].werte, "wwBetrieb"));
+    const ww = ersteStelle(6, (i) => istAktiv(tag[i].werte, "wwBetrieb"));
     return [
-      ["Nacht", ab(2, () => true)],
-      ["Aufheizen", ab(6.5, (i) => an(tag[i].werte, "brenner") && !an(tag[i].werte, "wwBetrieb"))],
-      ["Mittag", ab(11.5, (i) => an(tag[i].werte, "brenner"))],
-      ["Warmwasser", Math.min(LETZTER, ab((ww * DEMO_SCHRITT) / 60, () => true) + 5)],
+      ["Nacht", ersteStelle(2, () => true)],
+      ["Aufheizen", ersteStelle(6.5, (i) => istAktiv(tag[i].werte, "brenner") && !istAktiv(tag[i].werte, "wwBetrieb"))],
+      ["Mittag", ersteStelle(11.5, (i) => istAktiv(tag[i].werte, "brenner"))],
+      ["Warmwasser", Math.min(LETZTER, ersteStelle((ww * DEMO_SCHRITT) / 60, () => true) + 5)],
     ] as Array<[string, number]>;
   }, [tag, LETZTER]);
 

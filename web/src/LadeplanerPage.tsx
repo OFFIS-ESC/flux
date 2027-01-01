@@ -28,7 +28,7 @@ export function LadeplanerPage() {
   const [name, setName] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const [verlauf, setVerlauf] = useState<string[]>([]);
   const letzte = useRef(0);
   const geaendert = useRef(false);
@@ -457,7 +457,7 @@ export function LadeplanerPage() {
       ) : (
         angaben
       )}
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

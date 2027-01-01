@@ -63,9 +63,9 @@ export function KesselBild({
   const art = bau.art;
   const kern = mitKern(art);
   const brennwert = bau.brennwert && kern;
-  const an = rechnung.an;
+  const aktiv = rechnung.an;
   const ref = useBewegung<SVGGElement>({ last: rechnung.last, kond: brennwert ? (rechnung.kond ?? 0) : 0 });
-  const lauf = an ? 14 + 60 * rechnung.last : 0;
+  const lauf = aktiv ? 14 + 60 * rechnung.last : 0;
   const holz = ["pellets", "scheitholz", "hackschnitzel"].includes(art);
   const kamin = kern ? 162 : art === "bhkw" ? 176 : 250;
   const wolkeY = first(kamin) - 40;
@@ -85,8 +85,8 @@ export function KesselBild({
     </g>
   );
 
-  const vorlaufFarbe = wasserFarbe(werte.vorlauf, an ? WARM : AUS);
-  const ruecklaufFarbe = wasserFarbe(werte.ruecklauf, an ? KALT : AUS);
+  const vorlaufFarbe = wasserFarbe(werte.vorlauf, aktiv ? WARM : AUS);
+  const ruecklaufFarbe = wasserFarbe(werte.ruecklauf, aktiv ? KALT : AUS);
   return (
     <g ref={ref} style={HELL}>
       <defs>
@@ -119,13 +119,13 @@ export function KesselBild({
           />
           <path
             d={`M${kamin},${kern ? 116 : holz ? 172 : 268} V${first(kamin) - 26}`}
-            data-v={an ? 26 + 50 * rechnung.last : 0}
+            data-v={aktiv ? 26 + 50 * rechnung.last : 0}
             fill="none"
             stroke="#93a3af"
             strokeWidth="5"
             strokeLinecap="round"
             strokeDasharray="0.1 23.9"
-            opacity={an ? 0.75 : 0}
+            opacity={aktiv ? 0.75 : 0}
           />
           <Wolken x={kamin} y={wolkeY} />
         </>
@@ -180,7 +180,7 @@ export function KesselBild({
             werte={werte}
             rechnung={rechnung}
             brennwert={brennwert}
-            tempo={an || rechnung.betrieb === "pumpe" ? 40 : 0}
+            tempo={aktiv || rechnung.betrieb === "pumpe" ? 40 : 0}
             siphon={20}
             gelb={art === "oel"}
           />
@@ -216,13 +216,13 @@ export function KesselBild({
             <path
               key={x}
               d={`M${x},262 V172`}
-              data-v={an ? 24 + 40 * rechnung.last + 4 * i : 0}
+              data-v={aktiv ? 24 + 40 * rechnung.last + 4 * i : 0}
               fill="none"
               stroke="#c9a08c"
               strokeWidth="5"
               strokeLinecap="round"
               strokeDasharray="0.1 15.9"
-              opacity={an ? 0.8 : 0}
+              opacity={aktiv ? 0.8 : 0}
             />
           ))}
           <rect
@@ -309,12 +309,12 @@ export function KesselBild({
           <path d="M192,384 L296,402" stroke="#b7c2d2" strokeWidth="11" strokeDasharray="2.5 9" />
           <path
             d="M192,384 L296,402"
-            data-v={an ? 8 + 14 * rechnung.last : 0}
+            data-v={aktiv ? 8 + 14 * rechnung.last : 0}
             stroke={HOLZ}
             strokeWidth="8"
             strokeLinecap="round"
             strokeDasharray="4 11"
-            opacity={an ? 1 : 0.5}
+            opacity={aktiv ? 1 : 0.5}
           />
           <text x="193" y="178" className="wpf-xs">
             {art === "pellets" ? "Pelletlager" : "Schnitzellager"}
@@ -340,8 +340,8 @@ export function KesselBild({
       {/* Fernwärme: Übergabestation, mit oder ohne Wärmetauscher */}
       {art === "fernwaerme" && (
         <>
-          {weg(`M0,${boden + 20} H36 V232 H${bau.direkt ? 402 : 376}`, WARM, 9, an ? 40 : 0)}
-          {weg(`M${bau.direkt ? 402 : 376},372 H78 V${boden + 42} H0`, KALT, 9, an ? 40 : 0)}
+          {weg(`M0,${boden + 20} H36 V232 H${bau.direkt ? 402 : 376}`, WARM, 9, aktiv ? 40 : 0)}
+          {weg(`M${bau.direkt ? 402 : 376},372 H78 V${boden + 42} H0`, KALT, 9, aktiv ? 40 : 0)}
           {!bau.direkt && (
             <>
               <rect x="376" y="176" width="28" height="252" rx="7" className="wpf-coilcol" />
@@ -366,8 +366,8 @@ export function KesselBild({
             width="26"
             height="20"
             rx="5"
-            fill={an ? "#fde8d2" : "#fff"}
-            stroke={an ? "#e8973c" : "#8aa0bb"}
+            fill={aktiv ? "#fde8d2" : "#fff"}
+            stroke={aktiv ? "#e8973c" : "#8aa0bb"}
             strokeWidth="2"
           />
           <text x="220" y="184" className="wpf-xs">
@@ -389,8 +389,8 @@ export function KesselBild({
       {/* BHKW: Motor treibt den Generator, die Abwärme heizt */}
       {art === "bhkw" && (
         <>
-          {weg("M222,272 V222 H376", WARM, 8, an ? 40 : 0)}
-          {weg("M376,394 H214 V378", KALT, 8, an ? 40 : 0)}
+          {weg("M222,272 V222 H376", WARM, 8, aktiv ? 40 : 0)}
+          {weg("M376,394 H214 V378", KALT, 8, aktiv ? 40 : 0)}
           <rect x="376" y="190" width="28" height="220" rx="7" className="wpf-coilcol" />
           {Array.from({ length: 9 }, (_, i) => (
             <path key={i} d={`M382,${206 + i * 24} h16`} stroke={i < 5 ? WARM : KALT} strokeWidth="2" />
@@ -401,8 +401,8 @@ export function KesselBild({
             width="112"
             height="104"
             rx="10"
-            fill={an ? "#fde8d2" : "#eef2f7"}
-            stroke={an ? "#e8973c" : "#8aa0bb"}
+            fill={aktiv ? "#fde8d2" : "#eef2f7"}
+            stroke={aktiv ? "#e8973c" : "#8aa0bb"}
             strokeWidth="2"
           />
           {[176, 206, 236].map((x, i) => (
@@ -415,20 +415,20 @@ export function KesselBild({
             Motor
           </text>
           <path d="M270,330 H296" stroke="#6b7589" strokeWidth="7" />
-          <circle cx="326" cy="330" r="30" fill="#fff" stroke={an ? STROM : "#8aa0bb"} strokeWidth="2.6" />
+          <circle cx="326" cy="330" r="30" fill="#fff" stroke={aktiv ? STROM : "#8aa0bb"} strokeWidth="2.6" />
           <g transform="translate(326,330)">
             <path
-              data-dreh={an ? 300 : 0}
+              data-dreh={aktiv ? 300 : 0}
               d="M-20,0 A20,20 0 0 1 0,-20 M20,0 A20,20 0 0 1 0,20"
               fill="none"
-              stroke={an ? STROM : "#b7c2d2"}
+              stroke={aktiv ? STROM : "#b7c2d2"}
               strokeWidth="3"
             />
           </g>
           <text x="326" y="336" className="wpf-val">
             G
           </text>
-          <path d="M326,362 V438" stroke={an ? STROM : AUS} strokeWidth="6" markerEnd="url(#wpf-ast)" />
+          <path d="M326,362 V438" stroke={aktiv ? STROM : AUS} strokeWidth="6" markerEnd="url(#wpf-ast)" />
           <text x="340" y="428" className="wpf-lbl wpf-l" fill={STROM}>
             Strom{daten.stromW != null ? ` ${zahlText(Math.abs(daten.stromW), 0)} W` : ""}
           </text>
@@ -437,10 +437,10 @@ export function KesselBild({
 
       {/* Kennwerte im Gerät und Brennstoff darunter */}
       <text x="424" y="162" className="wpf-room" style={{ textAnchor: "start", fontSize: 25 }}>
-        {daten.kw == null ? (an ? "an" : "–") : an || daten.kw > 0.3 ? `${zahlText(daten.kw, 1)} kW` : "aus"}
+        {daten.kw == null ? (aktiv ? "an" : "–") : aktiv || daten.kw > 0.3 ? `${zahlText(daten.kw, 1)} kW` : "aus"}
       </text>
       <text x="424" y="181" className="wpf-xs wpf-l">
-        {!an ? "" : werte.modulation != null ? `Modulation ${zahlText(werte.modulation, 0)} %` : STOFF[art].kurz}
+        {!aktiv ? "" : werte.modulation != null ? `Modulation ${zahlText(werte.modulation, 0)} %` : STOFF[art].kurz}
       </text>
       {brennwert && rechnung.etaHs != null && (
         <>

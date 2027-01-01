@@ -53,16 +53,16 @@ export function SaugerStatistik({ stand, tue, melde }: { stand: Stand; tue: Tue;
   const [wer, setWer] = useState("alle");
   const [mehr, setMehr] = useState(false);
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/sauger/verlauf?von=${zeitraum.von}&bis=${zeitraum.bis}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab && j.ok) setAlle(j.fahrten);
+        if (!abgebrochen && j.ok) setAlle(j.fahrten);
       })
       .catch(() => {});
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [zeitraum.von, zeitraum.bis]);
 

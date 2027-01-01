@@ -46,7 +46,7 @@ export function Wochenplan({
   const auftrag = (id: string): Auftrag | undefined => stand.auftraege.find((a) => a.id === id);
   const sortiert = [...stand.plan].sort((a, b) => min(a.zeit) - min(b.zeit));
   const heute = new Date().getDay();
-  const ab = Math.min(8, ...sortiert.map((t) => Math.floor(min(t.zeit) / 60)));
+  const ersteStunde = Math.min(8, ...sortiert.map((t) => Math.floor(min(t.zeit) / 60)));
   const bis = Math.max(19, ...sortiert.map((t) => Math.floor(min(t.zeit) / 60) + 1));
   const neu = (tag: number, zeit = "09:00") => {
     if (darfAendern) {
@@ -174,9 +174,9 @@ export function Wochenplan({
       >
         <div className="sr-woche-raster">
           <div className="sr-stunden">
-            {Array.from({ length: bis - ab + 1 }, (_, i) => (
+            {Array.from({ length: bis - ersteStunde + 1 }, (_, i) => (
               <span key={i} style={{ top: i * STUNDE }}>
-                {ab + i}
+                {ersteStunde + i}
               </span>
             ))}
           </div>
@@ -191,7 +191,7 @@ export function Wochenplan({
             <div
               ref={raster}
               className="sr-raster"
-              style={{ height: (bis - ab) * STUNDE, "--sh": `${STUNDE}px` } as React.CSSProperties}
+              style={{ height: (bis - ersteStunde) * STUNDE, "--sh": `${STUNDE}px` } as React.CSSProperties}
             >
               {TAGE.map((tag) => {
                 const termine = sortiert.filter((t) => t.tag === tag);
@@ -202,7 +202,7 @@ export function Wochenplan({
                     className={`sr-spalte${tag === heute ? " heute" : ""}`}
                     onClick={(p) => {
                       if (p.target !== p.currentTarget) return;
-                      const m = Math.floor((ab * 60 + (p.nativeEvent.offsetY / STUNDE) * 60) / 30) * 30;
+                      const m = Math.floor((ersteStunde * 60 + (p.nativeEvent.offsetY / STUNDE) * 60) / 30) * 30;
                       neu(tag, uhrzeit(m));
                     }}
                   >
@@ -213,7 +213,7 @@ export function Wochenplan({
                         className={`sr-termin${!termin.an || faelltAus(termin) ? " ruht" : ""}${zug?.id === termin.id ? " zieht" : ""}`}
                         style={{
                           ...farbe(termin),
-                          top: ((min(termin.zeit) - ab * 60) / 60) * STUNDE,
+                          top: ((min(termin.zeit) - ersteStunde * 60) / 60) * STUNDE,
                           left: `${(spuren.r[i] / spuren.n) * 100}%`,
                           width: `calc(${100 / spuren.n}% - 3px)`,
                           ...(zug?.id === termin.id ? { transform: `translate(${zug.dx}px, ${zug.dy}px)` } : {}),
@@ -273,7 +273,7 @@ export function Wochenplan({
         {darfAendern && (
           <div className="ui-abstand">
             <Haken
-              an={!stand.imUrlaub}
+              aktiv={!stand.imUrlaub}
               label="Im Urlaub aussetzen, solange der Urlaubsmodus läuft"
               onChange={(v) => void speichere({ imUrlaub: !v }, "Gespeichert.")}
             />
@@ -357,7 +357,7 @@ function TerminDialog({
         <Mehrfach
           label="Wochentage"
           optionen={TAGE.map((v) => ({ v, l: KURZ[v] }))}
-          an={(v) => entwurf.tage.includes(v)}
+          istGewaehlt={(v) => entwurf.tage.includes(v)}
           onToggle={(v) =>
             setE({
               ...entwurf,
@@ -376,9 +376,9 @@ function TerminDialog({
       </Formular>
       {!entwurf.neu && (
         <>
-          <Haken an={termin.an} label="Termin ist aktiv" onChange={(an) => set({ an })} />
+          <Haken aktiv={termin.an} label="Termin ist aktiv" onChange={(an) => set({ an })} />
           <Haken
-            an={faelltAus(termin)}
+            aktiv={faelltAus(termin)}
             label={`Nur am ${new Date(`${naechsterTag(termin)}T12:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })} ausfallen lassen`}
             onChange={(v) => set({ aus: v ? naechsterTag(termin) : undefined })}
           />

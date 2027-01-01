@@ -31,7 +31,7 @@ export function ChartDownloadButton({ dateiname }: { dateiname: string }) {
   const btnRef = useRef<HTMLButtonElement>(null);
   const [bild, setBild] = useState<{ url: string; datei: File } | null>(null);
   const [fehler, setFehler] = useState(false);
-  const zu = () => {
+  const schliesse = () => {
     setBild(null);
     setFehler(false);
   };
@@ -86,10 +86,10 @@ export function ChartDownloadButton({ dateiname }: { dateiname: string }) {
         createPortal(
           <Dialog
             titel="Bild sichern"
-            onZu={zu}
+            onZu={schliesse}
             fuss={
               <>
-                <button type="button" className="ui-btn" onClick={zu}>
+                <button type="button" className="ui-btn" onClick={schliesse}>
                   Schließen
                 </button>
                 {bild && teilbar && (

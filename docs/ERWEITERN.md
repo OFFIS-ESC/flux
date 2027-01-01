@@ -17,7 +17,7 @@ Die Tests finden vieles, was man leicht vergisst: fehlende Beschreibungen, nicht
 - Jede exportierte Funktion hat eine Zeile Erklärung. Sie nennt, was der Name nicht sagt: Einheit, Vorzeichen, Zeitraum, wann `null` herauskommt, was sie nebenbei verändert.
 - Kommentare begründen, warum etwas so ist. Was der Code tut, steht im Code.
 - Namen und Kommentare sind deutsch. Begriffe erklärt das [Glossar](GLOSSAR.md).
-- Namen sagen, was gemeint ist: `bezugszaehler` statt `zu`. Ein einzelner Buchstabe genügt nur in Ausdrücken, die auf einen Blick zu sehen sind, etwa `quellen.filter((q) => q.enabled)`.
+- Namen sagen, was gemeint ist: `bezugszaehler` statt `zu`. Ein einzelner Buchstabe genügt nur in Ausdrücken, die auf einen Blick zu sehen sind, etwa `quellen.filter((q) => q.enabled)`. Zähler (`i`), Koordinaten (`x`, `y`) und die Abkürzungen aus dem Glossar dürfen bleiben. Ein Test achtet darauf.
 
 ## Ein Gerät ohne neuen Code anbinden
 

@@ -346,7 +346,7 @@ function LagePflege({ s: stand, r: roboter, k: karte, tue, melde, lade }: Teil) 
             <Mehrfach
               label={`Räume für ${abschnitt.name}`}
               optionen={hier.map((x) => ({ v: x.id, l: x.name }))}
-              an={(x) => belegt.get(x) === abschnitt.id}
+              istGewaehlt={(x) => belegt.get(x) === abschnitt.id}
               onToggle={(x) => {
                 const n = Object.fromEntries(
                   Object.entries(zuordnung.raeume).map(([b, l]) => [b, l.filter((y) => y !== x)]),
@@ -521,7 +521,7 @@ function ZonenPflege({ s: stand, r: roboter, k: karte, tue, melde, lade }: Teil)
               (w.v !== "teppiche" || roboter.kann.teppiche) &&
               (w.v !== "keinWisch" || roboter.kann.arten.some((x) => x !== "saugen")),
           ).map((w) => ({ v: w.v, l: `+ ${w.l}` }))}
-          an={(v) => werk === v}
+          istGewaehlt={(v) => werk === v}
           onToggle={(v) => {
             setWerk(werk === v ? null : v);
             setWahl(null);

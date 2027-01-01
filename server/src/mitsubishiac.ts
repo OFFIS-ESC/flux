@@ -127,14 +127,14 @@ export function readAcState(cfg: AcMqttCfg): AcState {
 // --- Steuerung (Publizieren) ---
 export function acSetPower(
   cfg: AcMqttCfg,
-  on: boolean,
+  einschalten: boolean,
   modusBeimEinschalten?: string,
 ): { ok: boolean; error?: string } {
   // Ein-/Ausschalten läuft bei mitsubishi2MQTT über den Modus (der Zustand wird
   // über "mode" abgebildet: mode=off bedeutet aus). Zum Ausschalten daher
   // mode/set off senden; zusätzlich power/set OFF als Absicherung. Zum
   // Einschalten einen aktiven Modus setzen (power/set ON ist unzuverlässig).
-  if (!on) {
+  if (!einschalten) {
     const okMode = publish(cfg, "mode/set", "off");
     publish(cfg, "power/set", "OFF");
     return { ok: okMode, error: okMode ? undefined : "Publizieren fehlgeschlagen" };

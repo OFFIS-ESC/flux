@@ -26,11 +26,11 @@ export function AutarkieStrahlung() {
   const [laden, setLaden] = useState<{ stunden: number; kwh: number; evccKwh: number | null } | null>(null);
   const [aus, toggle] = useAusblenden();
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/waermepumpe/autarkie-strahlung?von=${von}&bis=${bis}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab && j.ok) {
+        if (!abgebrochen && j.ok) {
           setPts(j.punkte ?? []);
           setLaden(j.laden ?? null);
         }
@@ -38,7 +38,7 @@ export function AutarkieStrahlung() {
       .catch(() => {});
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [von, bis]);
 

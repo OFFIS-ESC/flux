@@ -74,17 +74,20 @@ const lokal = (iso?: string | null) => {
 // Was an einer Regel auffällt, in Worten für den Nutzer.
 function hinweise(regel: Regel, daten: Daten): string[] {
   const texte: string[] = [];
-  const on = regel.onActions ?? [];
+  const aktionen = regel.onActions ?? [];
   const off = regel.offActions ?? [];
   if (
     [...alleBedingungen(regel.onWhen), ...alleBedingungen(regel.offWhen)].some((c) => bFehlt(c, daten)) ||
-    on.some((a) => aFehlt(a, daten, "on")) ||
+    aktionen.some((a) => aFehlt(a, daten, "on")) ||
     off.some((a) => aFehlt(a, daten, "off"))
   ) {
     texte.push("Bei einer Bedingung oder Aktion fehlt eine Angabe.");
   }
 
-  if (on.some((a) => a.type === "timer") && !alleBedingungen(regel.offWhen).some((c) => c.kind === "timerElapsed")) {
+  if (
+    aktionen.some((a) => a.type === "timer") &&
+    !alleBedingungen(regel.offWhen).some((c) => c.kind === "timerElapsed")
+  ) {
     texte.push(
       "Die Laufzeit ist nur vermerkt. Damit die Regel danach endet, füge unter „Endet, wenn“ die Bedingung „Regel läuft seit“ hinzu.",
     );
@@ -94,7 +97,7 @@ function hinweise(regel: Regel, daten: Daten): string[] {
     off.length > 0 &&
     alleBedingungen(regel.offWhen).length === 0 &&
     (alleBedingungen(regel.onWhen).length > 0 ||
-      !on.some((a) => ["switch", "ctfade", "ctnoac", "ctnoacdis"].includes(a.type)))
+      !aktionen.some((a) => ["switch", "ctfade", "ctnoac", "ctnoacdis"].includes(a.type)))
   ) {
     texte.push("Die Aktionen am Ende werden nie ausgeführt, weil keine Bedingung für das Ende angegeben ist.");
   }
@@ -358,7 +361,7 @@ export function AutomatisierungPage() {
   const [neu, setNeu] = useState("");
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
 
   // Schlägt das Laden fehl, bleibt die Seite gesperrt, damit Speichern nicht alle
   // Regeln durch eine leere Liste ersetzt.
@@ -514,7 +517,7 @@ export function AutomatisierungPage() {
         wert={zustand?.active ? "läuft" : undefined}
         rechts={
           <Schalter
-            an={regel.enabled}
+            aktiv={regel.enabled}
             label={`${regel.name} scharf`}
             onChange={(enabled) => setze(regel.id, { enabled })}
           />
@@ -716,7 +719,7 @@ export function AutomatisierungPage() {
           setNeu("");
         }}
       />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

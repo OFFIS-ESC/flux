@@ -156,7 +156,7 @@ function bilanz(anlage: Anlage, kalteTage: KalteTage): HausBilanz | null {
     if (!heizwaerme) return [];
     const { von, bis } = db.dayBounds(tag);
     const verbrauch = db.getViertelstundenSummen(von, bis)?.verbrauch;
-    const ab = Object.entries(db.getConsumerDaySums(von, bis)).reduce(
+    const abzug = Object.entries(db.getConsumerDaySums(von, bis)).reduce(
       (n, [id, kwh]) => n + (ohne.has(id) ? kwh : 0),
       0,
     );
@@ -164,7 +164,7 @@ function bilanz(anlage: Anlage, kalteTage: KalteTage): HausBilanz | null {
       {
         aussen: heizwaerme.aussen,
         heizKwh: heizwaerme.kwh,
-        stromKwh: verbrauch ? Math.max(0, verbrauch - ab) : null,
+        stromKwh: verbrauch ? Math.max(0, verbrauch - abzug) : null,
         sonneW: sonneW(tag),
       },
     ];

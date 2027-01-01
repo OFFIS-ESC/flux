@@ -175,7 +175,7 @@ router.get("/api/notify/kanaele", (req, res) => {
       ...k,
       meldungen: k.meldungen.map((m) => ({ ...m, wer: wahl.filter((w) => w.an.has(m.id)).map((w) => w.n.name) })),
     })),
-    personen: wahl.map(({ n: nutzer, an }) => {
+    personen: wahl.map(({ n: nutzer, an: eingeschaltete }) => {
       const empfang = person(nutzer.id).empfang;
       return {
         id: nutzer.id,
@@ -183,7 +183,7 @@ router.get("/api/notify/kanaele", (req, res) => {
         ich: nutzer.id === (rechteVon(req).nutzer ?? leute.find((x) => x.stufe === "verwalten")?.id),
         eingerichtet: !!empfang.topic,
         an: empfang.an,
-        meldungen: an.size,
+        meldungen: eingeschaltete.size,
       };
     }),
   });

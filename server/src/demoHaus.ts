@@ -492,9 +492,9 @@ export class Haus {
     return { oben: Math.round((this.warm + 1.4) * 10) / 10, unten: Math.round((this.warm - 4.5) * 10) / 10 };
   }
   wp(): Record<string, number> {
-    const an = this.wpArt > 0;
+    const aktiv = this.wpArt > 0;
     const waermeleistung = this.wpTh * 1000;
-    const fluss = an ? (this.wpArt === 2 ? 15.2 : 17.4) : 0;
+    const fluss = aktiv ? (this.wpArt === 2 ? 15.2 : 17.4) : 0;
     const vor =
       this.wpArt === 2
         ? Math.min(55, this.warm + 6)
@@ -510,9 +510,9 @@ export class Haus {
       Operating_Mode_State: 4,
       ThreeWay_Valve_State: this.wpArt === 2 ? 1 : 0,
       Main_Outlet_Temp: gerundet(vor),
-      Main_Inlet_Temp: gerundet(an ? vor - waermeleistung / (fluss * 69.7) : vor - 0.4),
+      Main_Inlet_Temp: gerundet(aktiv ? vor - waermeleistung / (fluss * 69.7) : vor - 0.4),
       Main_Target_Temp: Math.round(klemm(35.5 - 0.42 * this.temp, 26, 42)),
-      Compressor_Freq: an ? Math.round(18 + this.wpTh * 9) : 0,
+      Compressor_Freq: aktiv ? Math.round(18 + this.wpTh * 9) : 0,
       DHW_Target_Temp: 50,
       DHW_Temp: Math.round(this.warm),
       Operations_Hours: Math.round(this.stunden),
@@ -539,8 +539,8 @@ export class Haus {
       Heat_Power_Production: this.wpArt === 1 ? Math.round(waermeleistung / 200) * 200 : 0,
       DHW_Power_Production: this.wpArt === 2 ? Math.round(waermeleistung / 200) * 200 : 0,
       Defrosting_State: this.abtauen > 0 && this.wpArt ? 1 : 0,
-      Discharge_Temp: an ? Math.round(48 + this.wpTh * 5) : 22,
-      High_Pressure: an ? 21.4 : 9.8,
+      Discharge_Temp: aktiv ? Math.round(48 + this.wpTh * 5) : 22,
+      High_Pressure: aktiv ? 21.4 : 9.8,
       Water_Pressure: 1.7,
       ...this.wpWerte,
     };

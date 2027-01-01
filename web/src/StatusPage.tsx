@@ -146,7 +146,7 @@ function Quellzeile({ quelle, melde }: { quelle: SourceStatus; melde: (m: Rueckm
       }
       rechts={
         quelle.switchable ? (
-          <Schalter an={wartet ?? schaltzustand} label={`${quelle.label} schalten`} onChange={schalte} />
+          <Schalter aktiv={wartet ?? schaltzustand} label={`${quelle.label} schalten`} onChange={schalte} />
         ) : undefined
       }
     >
@@ -272,16 +272,16 @@ function Dienste() {
 function Quellen({ state, melde }: { state: FullState; melde: (m: Rueckmeldung) => void }) {
   const [alle, setAlle] = useState(false);
   const bekannt = state.sources.filter((s) => GRUPPEN.some((g) => g.rollen.includes(s.role)));
-  const an = bekannt.filter((s) => s.enabled);
-  const aus = bekannt.length - an.length;
-  const schlecht = an.filter(gestoert);
+  const aktive = bekannt.filter((s) => s.enabled);
+  const aus = bekannt.length - aktive.length;
+  const schlecht = aktive.filter(gestoert);
   return (
     <>
       <Kennzahlen>
         <Kennzahl
           label="Quellen in Ordnung"
-          wert={String(an.length - schlecht.length)}
-          neben={`von ${an.length} aktiven`}
+          wert={String(aktive.length - schlecht.length)}
+          neben={`von ${aktive.length} aktiven`}
         />
         <Kennzahl
           label="Gestört"
@@ -290,7 +290,7 @@ function Quellen({ state, melde }: { state: FullState; melde: (m: Rueckmeldung) 
         />
         <Kennzahl
           label="Ausgeschaltet"
-          wert={String(an.filter((s) => s.ausgeschaltet).length)}
+          wert={String(aktive.filter((s) => s.ausgeschaltet).length)}
           neben="stromlos, kein Fehler"
         />
         <Kennzahl label="Deaktiviert" wert={String(aus)} />
@@ -495,7 +495,7 @@ export function StatusPage({ state }: { state: FullState }) {
   });
 
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   // Zeitangaben und Ampeln altern lassen, auch wenn keine neuen Daten kommen.
   const [, tick] = useState(0);
   useEffect(() => {
@@ -554,7 +554,7 @@ export function StatusPage({ state }: { state: FullState }) {
       ) : (
         <Mqtt />
       )}
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

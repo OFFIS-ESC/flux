@@ -337,14 +337,14 @@ const ortVon = (q: SourceConfig | undefined, id: string) =>
 
 const hausStand = async (art: SystemArt) => {
   const quelle = hausQuelle(art);
-  const an = new Set(quelle?.haGeraete ?? []);
+  const ausgewaehlte = new Set(quelle?.haGeraete ?? []);
   return {
     ok: true,
     verbunden: systemBereit(art),
     eingerichtet: !!quelle,
     geraete: (await hausListe(art)).map(({ vorschlag, ...k }) => ({
       ...k,
-      gewaehlt: quelle ? an.has(k.id) : vorschlag,
+      gewaehlt: quelle ? ausgewaehlte.has(k.id) : vorschlag,
       ...(MIT_ORT.has(k.art)
         ? {
             ort: ortVon(quelle, k.id),

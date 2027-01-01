@@ -154,24 +154,24 @@ export function anlageLive(anlage: Anlage): {
         const heiz = zahlMit(anzeigen, "heizleistung");
         const warm = zahlMit(anzeigen, "wwLeistung");
         const frequenz = zahlMit(anzeigen, "kompressor");
-        const an = frequenz != null ? frequenz > 0 : leistung == null ? null : leistung > 200;
+        const aktiv = frequenz != null ? frequenz > 0 : leistung == null ? null : leistung > 200;
         const vorlauf = zahlMit(anzeigen, "vorlauf");
         const ruecklauf = zahlMit(anzeigen, "ruecklauf");
         const waermeleistung = Math.max(heiz ?? 0, warm ?? 0);
         return {
-          an,
+          an: aktiv,
           ...(leistung != null ? { w: leistung } : {}),
           ww: teil.art === "wwwp" ? true : wwBetrieb(anzeigen, heiz, warm),
           ...(kuehltGerade(anzeigen, quellen.some(istHeishamon)) ? { kuehlt: true as const } : {}),
-          ...(an === false
+          ...(aktiv === false
             ? { wert: "aus" }
             : leistung != null
               ? { wert: watt(leistung) }
-              : an
+              : aktiv
                 ? { wert: "läuft" }
                 : {}),
           neben: [
-            an && waermeleistung > 0 ? `${watt(waermeleistung)} Wärme` : "",
+            aktiv && waermeleistung > 0 ? `${watt(waermeleistung)} Wärme` : "",
             vorlauf != null ? `Vorlauf ${grad(vorlauf)}` : "",
             ruecklauf != null ? `Rücklauf ${grad(ruecklauf)}` : "",
           ].filter(Boolean),
@@ -209,12 +209,12 @@ export function anlageLive(anlage: Anlage): {
         const geraet = quellen.flatMap((q) => erz.filter((x) => x.id === q.id))[0];
         const leistung = summe(quellen.filter((q) => q.role !== "brennstoff"));
         if (leistung == null) return { an: null, ww, neben };
-        const an = leistung > (geraet?.abW ?? AB_WATT);
+        const aktiv = leistung > (geraet?.abW ?? AB_WATT);
         return {
-          an,
+          an: aktiv,
           w: leistung,
           ww,
-          wert: !an ? "aus" : teil.art === "heizstab" || teil.art === "anderes" ? watt(leistung) : "läuft",
+          wert: !aktiv ? "aus" : teil.art === "heizstab" || teil.art === "anderes" ? watt(leistung) : "läuft",
           neben,
         };
       }

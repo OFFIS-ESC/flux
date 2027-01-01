@@ -255,20 +255,20 @@ export function schalteHaus(
 
   if (art !== "rollladen") return nein("Dieses Gerät lässt sich nicht schalten");
   if (wert === "stop") return haBefehl(kanal, "cover", "stop_cover");
-  const zu = typeof wert === "boolean" ? (wert ? 100 : 0) : Number(wert);
-  if (!Number.isFinite(zu)) return nein("Ungültige Stellung"); // FLUX: 100 ist zu, Home Assistant: 100 ist offen
-  if (zu <= 0) return haBefehl(kanal, "cover", "open_cover");
-  if (zu >= 100) return haBefehl(kanal, "cover", "close_cover");
+  const oeffnung = typeof wert === "boolean" ? (wert ? 100 : 0) : Number(wert);
+  if (!Number.isFinite(oeffnung)) return nein("Ungültige Stellung"); // FLUX: 100 ist zu, Home Assistant: 100 ist offen
+  if (oeffnung <= 0) return haBefehl(kanal, "cover", "open_cover");
+  if (oeffnung >= 100) return haBefehl(kanal, "cover", "close_cover");
   return attribute.current_position == null
     ? nein("Dieser Rollladen kennt keine Zwischenstellung")
-    : haBefehl(kanal, "cover", "set_cover_position", { position: Math.round(100 - zu) });
+    : haBefehl(kanal, "cover", "set_cover_position", { position: Math.round(100 - oeffnung) });
 }
 
 // Ausgewählte Leuchte schalten, dimmen oder färben.
 export function schalteLicht(
   erlaubt: string[],
   id: string,
-  on: boolean,
+  einschalten: boolean,
   hell?: number,
   farbeX?: number,
   farbeY?: number,
@@ -282,8 +282,8 @@ export function schalteLicht(
     system,
     id,
     "light",
-    on ? "turn_on" : "turn_off",
-    on
+    einschalten ? "turn_on" : "turn_off",
+    einschalten
       ? {
           ...(ok(hell) ? { brightness_pct: Math.round(Math.max(1, Math.min(100, hell))) } : {}),
           ...(ok(farbeX) && ok(farbeY) ? { xy_color: [farbeX, farbeY] } : {}),

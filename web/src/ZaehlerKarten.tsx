@@ -64,7 +64,7 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
   const [alle, setAlle] = useState<Stelle[] | null>(null);
   const [fehler, setFehler] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const [wechsel, setWechsel] = useState<Stelle | null>(null);
   const [form, setForm] = useState<{ s: Stelle; g: Geraet | null } | null>(null);
   const [neu, setNeu] = useState(false);
@@ -257,7 +257,7 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
         createPortal(
           <WechselDialog
             stelle={wechsel}
-            zu={() => setWechsel(null)}
+            schliesse={() => setWechsel(null)}
             speichern={(b) => schicke("api/zaehler/wechsel", b, "Der Tausch ist eingetragen.")}
           />,
           ziel,
@@ -267,7 +267,7 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
           <GeraetDialog
             stelle={form.s}
             geraet={form.g}
-            zu={() => setForm(null)}
+            schliesse={() => setForm(null)}
             speichern={(b) => schicke("api/zaehler", b, "Gespeichert.")}
             loeschen={
               form.g
@@ -290,12 +290,12 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
         createPortal(
           <StelleDialog
             arten={ARTEN.filter(([k]) => arten.includes(k))}
-            zu={() => setNeu(false)}
+            schliesse={() => setNeu(false)}
             speichern={(b) => schicke("api/zaehler/stelle", b, "Angelegt. Trage jetzt den Zähler ein.")}
           />,
           ziel,
         )}
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </>
   );
 }
@@ -305,7 +305,15 @@ export function ZaehlerKarten({ arten }: { arten: string[] }) {
 const startQuellen = (s: Stelle) =>
   s.quellen.length || s.zaehler.length ? s.quellen : s.kandidaten.filter((k) => k.vorschlag).map((k) => k.id);
 
-function Ablesung({ stelle, an, onChange }: { stelle: Stelle; an: string[]; onChange: (x: string[]) => void }) {
+function Ablesung({
+  stelle,
+  angekreuzte,
+  onChange,
+}: {
+  stelle: Stelle;
+  angekreuzte: string[];
+  onChange: (x: string[]) => void;
+}) {
   if (!stelle.kandidaten.length) return null;
   return (
     <>
@@ -313,9 +321,9 @@ function Ablesung({ stelle, an, onChange }: { stelle: Stelle; an: string[]; onCh
       {stelle.kandidaten.map((k) => (
         <Haken
           key={k.id}
-          an={an.includes(k.id)}
+          aktiv={angekreuzte.includes(k.id)}
           label={k.label}
-          onChange={(v) => onChange(v ? [...an, k.id] : an.filter((x) => x !== k.id))}
+          onChange={(v) => onChange(v ? [...angekreuzte, k.id] : angekreuzte.filter((x) => x !== k.id))}
         />
       ))}
       <p className="ui-neben">
@@ -332,7 +340,7 @@ type Speichern = (b: object) => Promise<string | null>;
 // Rahmen der Dialoge: speichern, Fehler im Dialog zeigen, bei Erfolg schließen.
 function Rahmen({
   titel,
-  zu,
+  schliesse,
   koerper,
   speichern,
   bereit = true,
@@ -340,7 +348,7 @@ function Rahmen({
   children,
 }: {
   titel: string;
-  zu: () => void;
+  schliesse: () => void;
   koerper: object;
   speichern: Speichern;
   bereit?: boolean;
@@ -352,7 +360,7 @@ function Rahmen({
   return (
     <Dialog
       titel={titel}
-      onZu={zu}
+      onZu={schliesse}
       fuss={
         <>
           {loeschen && (
@@ -360,7 +368,7 @@ function Rahmen({
               Löschen
             </button>
           )}
-          <button type="button" className="ui-btn" onClick={zu}>
+          <button type="button" className="ui-btn" onClick={schliesse}>
             Abbrechen
           </button>
           <button
@@ -374,7 +382,7 @@ function Rahmen({
               if (e) {
                 setFehler(e);
               } else {
-                zu();
+                schliesse();
               }
             }}
           >
@@ -417,7 +425,15 @@ const StaendeFelder = ({
   </>
 );
 
-function WechselDialog({ stelle, zu, speichern }: { stelle: Stelle; zu: () => void; speichern: Speichern }) {
+function WechselDialog({
+  stelle,
+  schliesse,
+  speichern,
+}: {
+  stelle: Stelle;
+  schliesse: () => void;
+  speichern: Speichern;
+}) {
   const alt = stelle.zaehler.find((g) => !g.ausbau);
   const [quellen, setQuellen] = useState(() => startQuellen(stelle));
   const [tag, setTag] = useState(isoLokal());
@@ -436,7 +452,7 @@ function WechselDialog({ stelle, zu, speichern }: { stelle: Stelle; zu: () => vo
   return (
     <Rahmen
       titel={`${stelle.name} getauscht`}
-      zu={zu}
+      schliesse={schliesse}
       speichern={speichern}
       bereit={!!tag && stelle.werke.some((w) => ende[w] != null && ende[w] !== "" && anfang[w] !== "")}
       koerper={{ stelle: stelle.id, tag, ende, anfang, nummer, betreiber, quellen }}
@@ -457,7 +473,7 @@ function WechselDialog({ stelle, zu, speichern }: { stelle: Stelle; zu: () => vo
         <TextFeld label="Zählernummer" wert={nummer} onChange={setNummer} />
         <TextFeld label={betreiberName(stelle)} wert={betreiber} onChange={setBetreiber} />
       </Formular>
-      <Ablesung stelle={stelle} an={quellen} onChange={setQuellen} />
+      <Ablesung stelle={stelle} angekreuzte={quellen} onChange={setQuellen} />
     </Rahmen>
   );
 }
@@ -465,13 +481,13 @@ function WechselDialog({ stelle, zu, speichern }: { stelle: Stelle; zu: () => vo
 function GeraetDialog({
   stelle,
   geraet,
-  zu,
+  schliesse,
   speichern,
   loeschen,
 }: {
   stelle: Stelle;
   geraet: Geraet | null;
-  zu: () => void;
+  schliesse: () => void;
   speichern: Speichern;
   loeschen?: () => void;
 }) {
@@ -495,7 +511,7 @@ function GeraetDialog({
   return (
     <Rahmen
       titel={geraet ? `${stelle.name} ändern` : `${stelle.name} eintragen`}
-      zu={zu}
+      schliesse={schliesse}
       speichern={speichern}
       loeschen={loeschen}
       koerper={{ zaehler: geraet?.ausbau ? entwurf : { ...entwurf, quellen } }}
@@ -519,18 +535,18 @@ function GeraetDialog({
         )}
         <TextFeld label="Notiz" wert={entwurf.notiz} onChange={(notiz) => set({ notiz })} />
       </Formular>
-      {!geraet?.ausbau && <Ablesung stelle={stelle} an={quellen} onChange={setQuellen} />}
+      {!geraet?.ausbau && <Ablesung stelle={stelle} angekreuzte={quellen} onChange={setQuellen} />}
     </Rahmen>
   );
 }
 
 function StelleDialog({
   arten,
-  zu,
+  schliesse,
   speichern,
 }: {
   arten: Array<[string, string]>;
-  zu: () => void;
+  schliesse: () => void;
   speichern: Speichern;
 }) {
   const [name, setName] = useState("");
@@ -538,7 +554,7 @@ function StelleDialog({
   return (
     <Rahmen
       titel={`Weiteren ${arten.length > 1 ? "Zähler" : arten[0][1]} hinzufügen`}
-      zu={zu}
+      schliesse={schliesse}
       speichern={speichern}
       bereit={!!name.trim()}
       koerper={{ name, art }}

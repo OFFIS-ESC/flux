@@ -14,7 +14,7 @@ export function Kachel({
   symbol,
   zeichen,
   farbe,
-  an = false,
+  an: aktiv = false,
   name,
   neben,
   rechts,
@@ -52,7 +52,7 @@ export function Kachel({
 
   return (
     <div
-      className={`kt${an ? " an" : ""}${ziel ? " kt-ziel" : ""}${fehlt ? " fehlt" : ""}`}
+      className={`kt${aktiv ? " an" : ""}${ziel ? " kt-ziel" : ""}${fehlt ? " fehlt" : ""}`}
       style={{ "--kf": dfarbe(farbe) } as CSSProperties}
     >
       <div className="kt-kopf">

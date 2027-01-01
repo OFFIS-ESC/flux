@@ -78,7 +78,7 @@ export function HausExtras({ bau, mass, dach }: { bau: WpBau; mass: Mass; dach: 
   return (
     <>
       {plaetze(bau, mass).map(({ e: extra, x }) => {
-        const an = extra.an === true;
+        const aktiv = extra.an === true;
         const mitte = x + 52;
         return (
           <g key={extra.art}>
@@ -86,14 +86,14 @@ export function HausExtras({ bau, mass, dach }: { bau: WpBau; mass: Mass; dach: 
               <>
                 <path
                   d={`M${x + 98},141 H1262 M${x + 98},150 H1262`}
-                  stroke={an ? (extra.modus === "kuehlen" ? KALT : WARM) : AUS}
+                  stroke={aktiv ? (extra.modus === "kuehlen" ? KALT : WARM) : AUS}
                   strokeWidth="3"
                   fill="none"
                 />
                 <rect x={x + 4} y="130" width="96" height="28" rx="8" fill="#fff" stroke={RAND} strokeWidth="2" />
                 <path d={`M${x + 12},151 H${x + 92}`} stroke="#b7c2d2" strokeWidth="3" strokeLinecap="round" />
-                <circle cx={x + 90} cy="139" r="2.6" fill={an ? "#3a9d4a" : "#b7c2d2"} />
-                {an && (
+                <circle cx={x + 90} cy="139" r="2.6" fill={aktiv ? "#3a9d4a" : "#b7c2d2"} />
+                {aktiv && (
                   <Wellen x={x + 10} y={160} breite={84} anzahl={5} farbe={extra.modus === "kuehlen" ? KALT : WARM} />
                 )}
                 <path d="M1244,176 H1330" stroke="#8a98ac" strokeWidth="4" />
@@ -101,7 +101,7 @@ export function HausExtras({ bau, mass, dach }: { bau: WpBau; mass: Mass; dach: 
                 <circle cx="1289" cy="148" r="20" className="wpf-fanring" />
                 <g
                   style={
-                    an
+                    aktiv
                       ? {
                           animation: "wpf-spin 1.2s linear infinite",
                           transformBox: "fill-box",
@@ -144,12 +144,12 @@ export function HausExtras({ bau, mass, dach }: { bau: WpBau; mass: Mass; dach: 
                   width="34"
                   height="26"
                   rx="3"
-                  fill={an ? "#2a1a12" : "#8b97a3"}
+                  fill={aktiv ? "#2a1a12" : "#8b97a3"}
                   stroke="#2b333d"
                   strokeWidth="1.5"
                 />
                 <path d={`M${x + 6},178 v5 M${x + 46},178 v5`} stroke="#4a5565" strokeWidth="4" />
-                {an ? (
+                {aktiv ? (
                   <path
                     d={`M${x + 26},145 c7,6 9,11 6,16 q-2,5 -6,5 q-5,0 -7,-5 c-2,-5 2,-7 3,-11 c2,2 3,2 4,-5 Z`}
                     fill="#ff9a3c"
@@ -157,7 +157,7 @@ export function HausExtras({ bau, mass, dach }: { bau: WpBau; mass: Mass; dach: 
                     strokeWidth="1.4"
                   />
                 ) : null}
-                {an && <Wellen x={x + 54} y={144} breite={44} anzahl={3} farbe={WARM} />}
+                {aktiv && <Wellen x={x + 54} y={144} breite={44} anzahl={3} farbe={WARM} />}
               </>
             )}
             {extra.art === "direkt" && (
@@ -168,17 +168,17 @@ export function HausExtras({ bau, mass, dach }: { bau: WpBau; mass: Mass; dach: 
                   width="68"
                   height="38"
                   rx="5"
-                  fill={an ? "#fde8d2" : "#fff"}
-                  stroke={an ? "#e8973c" : RAND}
+                  fill={aktiv ? "#fde8d2" : "#fff"}
+                  stroke={aktiv ? "#e8973c" : RAND}
                   strokeWidth="2"
                 />
                 <path
                   d={`M${x + 26},146 v22 M${x + 34},146 v22 M${x + 70},146 v22 M${x + 78},146 v22`}
-                  stroke={an ? "#e0a86a" : "#c3cdda"}
+                  stroke={aktiv ? "#e0a86a" : "#c3cdda"}
                   strokeWidth="2.4"
                 />
-                <Blitz x={mitte} y={157} an={an} g={1.2} />
-                {an && (
+                <Blitz x={mitte} y={157} an={aktiv} g={1.2} />
+                {aktiv && (
                   <>
                     <Wellen x={x - 2} y={144} breite={16} anzahl={1} farbe={WARM} />
                     <Wellen x={x + 90} y={144} breite={16} anzahl={1} farbe={WARM} />
@@ -221,7 +221,7 @@ export function HausExtras({ bau, mass, dach }: { bau: WpBau; mass: Mass; dach: 
 
 // Gerät an der Wand, darunter Hahn und Becken
 function Durchlauf({ x, y, extra, klein = false }: { x: number; y: number; extra: Extra; klein?: boolean }) {
-  const an = extra.an === true;
+  const aktiv = extra.an === true;
   const hoehe = klein ? 34 : 56;
   const breite = klein ? 28 : 40;
   const x0 = klein ? x : x - 6;
@@ -235,19 +235,19 @@ function Durchlauf({ x, y, extra, klein = false }: { x: number; y: number; extra
         width={breite}
         height={hoehe}
         rx="5"
-        fill={an ? "#fde8d2" : "#fff"}
-        stroke={an ? "#e8973c" : RAND}
+        fill={aktiv ? "#fde8d2" : "#fff"}
+        stroke={aktiv ? "#e8973c" : RAND}
         strokeWidth="2"
       />
       {extra.typ === "gas" ? (
         <path
           d={`M${mitteX},${y + hoehe / 2 - 9} c6,6 8,9 5,14 q-2,4 -5,4 q-5,0 -6,-5 c-1,-4 4,-6 6,-13 Z`}
-          fill={an ? "#3f8cff" : "#b7c2d2"}
+          fill={aktiv ? "#3f8cff" : "#b7c2d2"}
         />
       ) : (
-        <Blitz x={mitteX} y={y + hoehe / 2} an={an} g={klein ? 1 : 1.5} />
+        <Blitz x={mitteX} y={y + hoehe / 2} an={aktiv} g={klein ? 1 : 1.5} />
       )}
-      <path d={`M${mitteX},${unten} v${klein ? 8 : 18}`} stroke={an ? WARM : AUS} strokeWidth={klein ? 4 : 7} />
+      <path d={`M${mitteX},${unten} v${klein ? 8 : 18}`} stroke={aktiv ? WARM : AUS} strokeWidth={klein ? 4 : 7} />
       {klein ? (
         <path d={`M${mitteX - 7},${unten + 8} h14 l-3,5 h-8 Z`} fill="#c3cdda" stroke={RAND} strokeWidth="1.3" />
       ) : (
@@ -258,7 +258,7 @@ function Durchlauf({ x, y, extra, klein = false }: { x: number; y: number; extra
           strokeWidth="1.8"
         />
       )}
-      {an && (
+      {aktiv && (
         <path
           d={klein ? `M${mitteX},${unten + 14} v9` : `M${mitteX},${unten + 38} v44`}
           className="wpf-flow"
@@ -272,7 +272,7 @@ function Durchlauf({ x, y, extra, klein = false }: { x: number; y: number; extra
 
 // Haus ohne Heizwasser: elektrische Heizungen in den Räumen, an einer gemeinsamen Zuleitung.
 export function DirektReihe({ extra, links, rechts, y }: { extra: Extra; links: number; rechts: number; y: number }) {
-  const an = extra.an === true;
+  const aktiv = extra.an === true;
   const boden = extra.typ === "fussboden";
   const anzahl = Math.floor((rechts - links) / 96);
   const platzbreite = (rechts - links) / anzahl;
@@ -280,7 +280,7 @@ export function DirektReihe({ extra, links, rechts, y }: { extra: Extra; links: 
     <g>
       <path
         d={`M${links - 34},${y + 30} H${rechts - 20}`}
-        stroke={an ? STROM : AUS}
+        stroke={aktiv ? STROM : AUS}
         strokeWidth="5"
         strokeLinecap="round"
       />
@@ -288,9 +288,9 @@ export function DirektReihe({ extra, links, rechts, y }: { extra: Extra; links: 
         d={`M${links - 34},${y + 30} H${rechts - 20}`}
         className="wpf-flow"
         stroke="#fff3c4"
-        style={{ strokeWidth: 2.4, ...(an ? lauf(1.6) : {}) }}
+        style={{ strokeWidth: 2.4, ...(aktiv ? lauf(1.6) : {}) }}
       />
-      <Blitz x={links - 34} y={y + 12} an={an} g={1.4} />
+      <Blitz x={links - 34} y={y + 12} an={aktiv} g={1.4} />
       {boden ? (
         <>
           <rect x={links} y={y - 6} width={rechts - links - 10} height="20" rx="5" className="wpf-floor" />
@@ -303,25 +303,25 @@ export function DirektReihe({ extra, links, rechts, y }: { extra: Extra; links: 
               ).join(" ")
             }
             fill="none"
-            stroke={an ? "#d0402a" : "#c6a57f"}
+            stroke={aktiv ? "#d0402a" : "#c6a57f"}
             strokeWidth="2"
           />
-          <path d={`M${links + 30},${y + 14} v14`} stroke={an ? STROM : AUS} strokeWidth="4" />
+          <path d={`M${links + 30},${y + 14} v14`} stroke={aktiv ? STROM : AUS} strokeWidth="4" />
         </>
       ) : (
         Array.from({ length: anzahl }, (_, i) => {
           const x = links + i * platzbreite;
           return (
             <g key={i}>
-              <path d={`M${x + platzbreite / 2 - 6},${y + 14} v14`} stroke={an ? STROM : AUS} strokeWidth="4" />
+              <path d={`M${x + platzbreite / 2 - 6},${y + 14} v14`} stroke={aktiv ? STROM : AUS} strokeWidth="4" />
               <rect
                 x={x}
                 y={y - 22}
                 width={platzbreite - 14}
                 height="36"
                 rx="5"
-                fill={an ? "#fde8d2" : "#fff"}
-                stroke={an ? "#e8973c" : RAND}
+                fill={aktiv ? "#fde8d2" : "#fff"}
+                stroke={aktiv ? "#e8973c" : RAND}
                 strokeWidth="2"
               />
               <path
@@ -329,7 +329,7 @@ export function DirektReihe({ extra, links, rechts, y }: { extra: Extra; links: 
                   { length: Math.floor((platzbreite - 26) / 9) },
                   (_, k) => `M${x + 9 + k * 9},${y - 15} v22`,
                 ).join(" ")}
-                stroke={an ? "#e0a86a" : "#c3cdda"}
+                stroke={aktiv ? "#e0a86a" : "#c3cdda"}
                 strokeWidth="2.2"
               />
             </g>

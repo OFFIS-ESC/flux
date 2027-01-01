@@ -231,18 +231,18 @@ export function uebersetze(
 
   // Netz: Mehrere Zähler, etwa Hoch- und Niedertarif, bilden zusammen einen Anschluss.
   const netz = quellen.filter((s) => art(s) === "electricity/meter");
-  const zu = netz
+  const bezugszaehler = netz
     .flatMap((s) => [text(s.stat_energy_from), ...liste(s.flow_from).map((x) => text(x.stat_energy_from))])
     .filter((x): x is string => !!x);
-  const ab = netz
+  const einspeisezaehler = netz
     .flatMap((s) => [text(s.stat_energy_to), ...liste(s.flow_to).map((x) => text(x.stat_energy_to))])
     .filter((x): x is string => !!x);
 
-  if (zu.length || ab.length) {
+  if (bezugszaehler.length || einspeisezaehler.length) {
     const leistungen = netz
       .flatMap((s) => [leistung(s), ...liste(s.power).map(leistung)])
       .filter((x): x is NonNullable<ReturnType<typeof leistung>> => !!x);
-    const geraten = !leistungen.length ? amGeraet(zu[0] ?? ab[0]) : undefined;
+    const geraten = !leistungen.length ? amGeraet(bezugszaehler[0] ?? einspeisezaehler[0]) : undefined;
     const netzleistung = leistungen.length
       ? rechne(
           leistungen.flatMap((x) => x.plus),
@@ -262,14 +262,16 @@ export function uebersetze(
       "Netzanschluss",
       [
         ...(netzleistung ? [feld("power", netzleistung, "Leistung", "W")] : []),
-        ...(zu.length ? [feld("gridInTotal", zu.join(" + "), "Bezug gesamt", "kWh")] : []),
-        ...(ab.length ? [feld("gridOutTotal", ab.join(" + "), "Einspeisung gesamt", "kWh")] : []),
+        ...(bezugszaehler.length ? [feld("gridInTotal", bezugszaehler.join(" + "), "Bezug gesamt", "kWh")] : []),
+        ...(einspeisezaehler.length
+          ? [feld("gridOutTotal", einspeisezaehler.join(" + "), "Einspeisung gesamt", "kWh")]
+          : []),
       ],
       {},
       [
         !netzleistung
           ? "Ohne Leistungsmessung mittelt FLUX die Leistung aus dem Zähler. Für Auswertungen reicht das, zum Regeln nicht."
-          : geraten && ab.length
+          : geraten && einspeisezaehler.length
             ? "Prüfe danach das Vorzeichen der Leistung: Bezug muss positiv sein, Einspeisung negativ."
             : "",
         sim ? "Der simulierte Netzanschluss wird dafür abgeschaltet." : "",

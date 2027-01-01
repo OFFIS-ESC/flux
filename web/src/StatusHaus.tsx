@@ -419,7 +419,7 @@ function Homematic({ melde }: { melde: Melde }) {
               neben={zentrale.room}
               rechts={
                 <Schalter
-                  an={typeof zentrale.wert === "boolean" ? zentrale.wert : null}
+                  aktiv={typeof zentrale.wert === "boolean" ? zentrale.wert : null}
                   label={zentrale.name}
                   onChange={(v) => schalte(zentrale, v)}
                 />
@@ -561,7 +561,7 @@ function Licht({ melde }: { melde: Melde }) {
   if (!liste?.length) return null;
   const lampen = liste.filter((d) => d.kind === "light");
   const sensoren = liste.filter((d) => d.kind !== "light").sort(raumSort);
-  const an = lampen.filter((d) => d.on).length;
+  const eingeschaltetZahl = lampen.filter((d) => d.on).length;
   const schalte = async (d: Hue, p: { on?: boolean; brightness?: number; colorX?: number; colorY?: number }) => {
     const on = p.on ?? d.on ?? true;
     merke(d, { ...p, on });
@@ -592,7 +592,7 @@ function Licht({ melde }: { melde: Melde }) {
   return (
     <Karte
       titel="Licht"
-      zusatz={an === 0 ? "alles aus" : `${an} von ${lampen.length} an`}
+      zusatz={eingeschaltetZahl === 0 ? "alles aus" : `${eingeschaltetZahl} von ${lampen.length} an`}
       info={
         <p>
           Tippe auf eine eingeschaltete Leuchte, um Helligkeit und Farbe zu ändern. „Nicht erreichbar“ heißt meist, dass
@@ -613,7 +613,7 @@ function Licht({ melde }: { melde: Melde }) {
                 wert={leuchte.on && leuchte.hatDimmen ? `${zahlText(leuchte.brightness ?? 100, 0)} %` : undefined}
                 rechts={
                   <Schalter
-                    an={leuchte.on === true}
+                    aktiv={leuchte.on === true}
                     label={`${leuchte.name}, ${raum}`}
                     onChange={(on) => schalte(leuchte, { on })}
                   />
@@ -720,7 +720,7 @@ function Klima({ quellen, melde }: { quellen: string[]; melde: Melde }) {
       {(liste ?? [])
         .filter((d) => quellen.includes(d.sourceId))
         .map((klimaanlage) => {
-          const an = klimaanlage.power === true;
+          const aktiv = klimaanlage.power === true;
           const gross = (v?: string) => (v ?? "").toUpperCase();
           return (
             <Karte
@@ -729,7 +729,7 @@ function Klima({ quellen, melde }: { quellen: string[]; melde: Melde }) {
               rechts={
                 klimaanlage.ok ? (
                   <Schalter
-                    an={klimaanlage.power ?? null}
+                    aktiv={klimaanlage.power ?? null}
                     label={`${klimaanlage.label} ein oder aus`}
                     onChange={(v) => setze(klimaanlage, "power", v)}
                   />
@@ -743,19 +743,19 @@ function Klima({ quellen, melde }: { quellen: string[]; melde: Melde }) {
                   <Werteliste
                     zeilen={[
                       klimaanlage.roomTemp != null && ["Raumtemperatur", `${zahlText(klimaanlage.roomTemp, 1)} °C`],
-                      an &&
+                      aktiv &&
                         !!klimaanlage.action && [
                           "Tätigkeit",
                           AC_AKTION[klimaanlage.action.toLowerCase()] ?? klimaanlage.action,
                         ],
-                      an &&
+                      aktiv &&
                         !!klimaanlage.compressorFrequency && [
                           "Verdichter",
                           `${zahlText(klimaanlage.compressorFrequency, 0)} Hz`,
                         ],
                     ]}
                   />
-                  {an && klimaanlage.temp != null && (
+                  {aktiv && klimaanlage.temp != null && (
                     <Schrittwahl
                       label="Zieltemperatur"
                       einheit="°C"
@@ -765,7 +765,7 @@ function Klima({ quellen, melde }: { quellen: string[]; melde: Melde }) {
                       onSenden={(v) => setze(klimaanlage, "temp", v)}
                     />
                   )}
-                  {an && (
+                  {aktiv && (
                     <Klapp titel="Betriebsart und Luftstrom">
                       <Wahlzeile
                         label="Betriebsart"
@@ -842,7 +842,7 @@ function Lueftung({ quellen, melde }: { quellen: string[]; melde: Melde }) {
             rechts={
               vallox.ok ? (
                 <Schalter
-                  an={vallox.on ?? null}
+                  aktiv={vallox.on ?? null}
                   label="Lüftung ein oder aus"
                   onChange={(v) => setze(vallox, "power", v)}
                 />

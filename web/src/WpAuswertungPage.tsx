@@ -246,22 +246,22 @@ export function WpAuswertungPage() {
   const [aus, toggle] = useAusblenden();
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     setLaden(true);
     fetch(`api/waermepumpe/kpi?von=${zeitraum.von}&bis=${zeitraum.bis}${geraetewahl.frage}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!ab) setKpi(d);
+        if (!abgebrochen) setKpi(d);
       })
       .catch(() => {
-        if (!ab) setKpi(null);
+        if (!abgebrochen) setKpi(null);
       })
       .finally(() => {
-        if (!ab) setLaden(false);
+        if (!abgebrochen) setLaden(false);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [zeitraum.von, zeitraum.bis, geraetewahl.frage]);
 
@@ -275,18 +275,18 @@ export function WpAuswertungPage() {
   }, [zeitraum.modus, zeitraum.monat, zeitraum.von]);
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/waermepumpe/kpi/monat?month=${chartMonat}${geraetewahl.frage}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!ab) setMonat({ m: chartMonat, tage: d?.tage ?? [] });
+        if (!abgebrochen) setMonat({ m: chartMonat, tage: d?.tage ?? [] });
       })
       .catch(() => {
-        if (!ab) setMonat({ m: chartMonat, tage: [] });
+        if (!abgebrochen) setMonat({ m: chartMonat, tage: [] });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [chartMonat, geraetewahl.frage]);
 

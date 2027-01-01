@@ -228,7 +228,7 @@ export function GesendeteGeraete({
           </div>
           {geraetZeile.id !== "haus" && (
             <Schalter
-              an={geraetZeile.an}
+              aktiv={geraetZeile.an}
               label={`${geraetZeile.name} senden`}
               disabled={busy}
               onChange={(v) => onWahl(geraetZeile, v)}
@@ -288,7 +288,7 @@ export function Bedienung({
                   <b>{f.name}</b>
                   {f.hinweis && <div className="ui-neben">{f.hinweis}</div>}
                 </div>
-                <Schalter an={f.frei} label={`${f.name} freigeben`} disabled={busy} onChange={(v) => onWahl(f, v)} />
+                <Schalter aktiv={f.frei} label={`${f.name} freigeben`} disabled={busy} onChange={(v) => onWahl(f, v)} />
               </div>
             ))}
           </details>

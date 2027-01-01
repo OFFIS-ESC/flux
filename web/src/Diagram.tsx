@@ -97,11 +97,11 @@ export function Diagram({ state, ausstattung }: { state: FullState; ausstattung:
       setScale(Math.min(1, w / DIAGRAM_WIDTH));
     };
     update();
-    const ro = new ResizeObserver(update);
-    ro.observe(element);
+    const beobachter = new ResizeObserver(update);
+    beobachter.observe(element);
     window.addEventListener("resize", update);
     return () => {
-      ro.disconnect();
+      beobachter.disconnect();
       window.removeEventListener("resize", update);
     };
   }, []);
@@ -111,12 +111,12 @@ export function Diagram({ state, ausstattung }: { state: FullState; ausstattung:
   // aktualisiert.
   const [restPvKwh, setRestPvKwh] = useState<number | null>(null);
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const load = () => {
       fetch("api/pvanlagen/prognose")
         .then((r) => (r.ok ? r.json() : null))
         .then((daten) => {
-          if (ab) return;
+          if (abgebrochen) return;
           if (!daten?.ok || !daten.vorhanden) {
             setRestPvKwh(null);
             return;
@@ -130,14 +130,14 @@ export function Diagram({ state, ausstattung }: { state: FullState; ausstattung:
           setRestPvKwh(rest ?? null);
         })
         .catch(() => {
-          if (!ab) setRestPvKwh(null);
+          if (!abgebrochen) setRestPvKwh(null);
         });
     };
 
     load();
     const wecker = setInterval(load, 5 * 60 * 1000);
     return () => {
-      ab = true;
+      abgebrochen = true;
       clearInterval(wecker);
     };
   }, []);

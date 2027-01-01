@@ -306,7 +306,7 @@ export function publishMqtt(
     } else {
       // Kurz auf Verbindung warten.
       let done = false;
-      const to = setTimeout(() => {
+      const zeitgrenze = setTimeout(() => {
         if (!done) {
           done = true;
           reject(new Error("MQTT-Verbindungs-Timeout"));
@@ -316,7 +316,7 @@ export function publishMqtt(
       conn.client.once("connect", () => {
         if (!done) {
           done = true;
-          clearTimeout(to);
+          clearTimeout(zeitgrenze);
           doPublish();
         }
       });

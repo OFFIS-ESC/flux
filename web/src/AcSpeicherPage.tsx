@@ -272,7 +272,7 @@ export function AcSpeicherPage() {
 
   const steuerung = (speicher: Speicher): ReactNode => {
     const id = speicher.sourceId;
-    const zu = busy === id;
+    const beschaeftigt = busy === id;
     const leistungswert = power[id] ?? (speicher.control === "zendure" ? 300 : 800);
     const leistung = (
       <Zahlwahl
@@ -315,7 +315,7 @@ export function AcSpeicherPage() {
           <Umschalter
             breit
             label="Betrieb"
-            disabled={zu}
+            disabled={beschaeftigt}
             wert={akt}
             optionen={(Object.keys(NAMEN) as M[]).map((v) => ({ v, l: NAMEN[v] }))}
             onChange={(mode) =>
@@ -340,7 +340,7 @@ export function AcSpeicherPage() {
           <Umschalter
             breit
             label="Notstromfunktion"
-            disabled={zu}
+            disabled={beschaeftigt}
             wert={speicher.backup == null ? undefined : speicher.backup ? "an" : "aus"}
             optionen={[
               { v: "aus", l: "Aus" },
@@ -370,7 +370,7 @@ export function AcSpeicherPage() {
                 key={mode}
                 type="button"
                 className="ui-btn"
-                disabled={zu}
+                disabled={beschaeftigt}
                 onClick={() =>
                   sende(
                     id,
@@ -407,7 +407,7 @@ export function AcSpeicherPage() {
           <Umschalter
             breit
             label="Modus"
-            disabled={zu}
+            disabled={beschaeftigt}
             wert={speicher.mode ?? undefined}
             optionen={[
               { v: "Auto", l: "Auto" },
@@ -433,10 +433,20 @@ export function AcSpeicherPage() {
             />
           </div>
           <div className="ui-reihe" style={{ marginTop: 10 }}>
-            <button type="button" className="ui-btn" disabled={zu} onClick={() => modus("Passive", -leistungswert)}>
+            <button
+              type="button"
+              className="ui-btn"
+              disabled={beschaeftigt}
+              onClick={() => modus("Passive", -leistungswert)}
+            >
               Laden starten
             </button>
-            <button type="button" className="ui-btn" disabled={zu} onClick={() => modus("Passive", leistungswert)}>
+            <button
+              type="button"
+              className="ui-btn"
+              disabled={beschaeftigt}
+              onClick={() => modus("Passive", leistungswert)}
+            >
               Entladen starten
             </button>
           </div>
@@ -703,13 +713,13 @@ function SpeicherVerluste() {
       return;
     }
 
-    let ab = false;
+    let abgebrochen = false;
     setFehler(null);
     setData(null);
     fetch(`api/speicherverluste?von=${von}&bis=${bis}&granularitaet=${gran}`)
       .then((r) => r.json())
       .then((j) => {
-        if (ab) return;
+        if (abgebrochen) return;
         if (j.error) {
           setFehler(j.error);
           setData([]);
@@ -718,14 +728,14 @@ function SpeicherVerluste() {
         }
       })
       .catch(() => {
-        if (!ab) {
+        if (!abgebrochen) {
           setFehler("Die Auswertung konnte nicht geladen werden.");
           setData([]);
         }
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [von, bis, gran]);
 

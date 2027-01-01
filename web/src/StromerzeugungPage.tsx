@@ -68,7 +68,7 @@ export function StromerzeugungPage() {
   const [einheit, setEinheit] = useState<"kW" | "kWh">("kW");
   const [aus, toggle] = useAusblenden();
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const istHeute = date === heute;
   const pickDate = (d: string) => {
     setDate(d);
@@ -76,21 +76,21 @@ export function StromerzeugungPage() {
   };
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/pv/day?date=${date}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!ab) setTag({ date, series: (d?.series ?? []).filter((s: PvDaySerie) => s.summe > 0) });
+        if (!abgebrochen) setTag({ date, series: (d?.series ?? []).filter((s: PvDaySerie) => s.summe > 0) });
       })
       .catch(() => {
-        if (!ab) setTag({ date, series: [] });
+        if (!abgebrochen) setTag({ date, series: [] });
       });
 
     // Gespeicherte Prognose des Tages (auch für vergangene Tage).
     fetch(`api/pvanlagen/prognose?date=${date}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (!ab) {
+        if (!abgebrochen) {
           setForecast(
             j?.ok && j.vorhanden && Array.isArray(j.gesamtSlots)
               ? { slots: j.gesamtSlots, remaining: j.remainingKwh ?? 0, total: j.kwhTotal ?? 0 }
@@ -99,11 +99,11 @@ export function StromerzeugungPage() {
         }
       })
       .catch(() => {
-        if (!ab) setForecast(null);
+        if (!abgebrochen) setForecast(null);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [date]);
 
@@ -113,34 +113,34 @@ export function StromerzeugungPage() {
       setSkalierung(null);
       return;
     }
-    let ab = false;
+    let abgebrochen = false;
     fetch("api/pvanlagen/prognose/skalierung")
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (!ab && j?.ok) {
+        if (!abgebrochen && j?.ok) {
           setSkalierung({ faktor: j.faktor, prozent: j.prozent, vorhanden: j.vorhanden, aktiv: !!j.aktiv });
         }
       })
       .catch(() => {});
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [istHeute]);
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/pv/month?month=${month}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!ab) setMonat({ month, anlagen: d?.anlagen ?? [], rows: d?.rows ?? [] });
+        if (!abgebrochen) setMonat({ month, anlagen: d?.anlagen ?? [], rows: d?.rows ?? [] });
       })
       .catch(() => {
-        if (!ab) setMonat({ month, anlagen: [], rows: [] });
+        if (!abgebrochen) setMonat({ month, anlagen: [], rows: [] });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [month]);
 
@@ -428,7 +428,7 @@ export function StromerzeugungPage() {
       <StandortFehlt wofuer="die Ertragsprognose" />
       <PvPrognose melde={setMeldung} />
       <Weblinks roles="pv" titel="Weboberflächen der Wechselrichter" />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

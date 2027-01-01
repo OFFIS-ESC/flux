@@ -560,7 +560,7 @@ export function WpSchema({
   // Rohr mit laufendem Muster: grau, solange nichts fließt.
   const leitung = (
     pfad: string,
-    an: boolean,
+    aktiv: boolean,
     farbe: string,
     ueberdeckt: string,
     breite = 7,
@@ -569,8 +569,8 @@ export function WpSchema({
     stil = fluss,
   ) => (
     <>
-      <path d={pfad} className="wpf-pipe" stroke={an ? farbe : INAKTIV} style={{ strokeWidth: breite }} />
-      {an && (
+      <path d={pfad} className="wpf-pipe" stroke={aktiv ? farbe : INAKTIV} style={{ strokeWidth: breite }} />
+      {aktiv && (
         <path
           d={pfad}
           className="wpf-flow"
@@ -852,7 +852,7 @@ export function WpSchema({
           )}
           {erde &&
             (() => {
-              const an = kompAn;
+              const aktiv = kompAn;
               const tief = unten - 26;
               const brunnen = bau.quelle === "wasser";
               const netz = bau.quelle === "nahwaerme";
@@ -890,29 +890,29 @@ export function WpSchema({
                   )}
                   {netz ? (
                     <>
-                      {leitung(`M0,${BODEN + 44} H${x1} V230 H194`, an, SOLE, "#c9ece6", 7, 3.5, undefined)}
-                      {leitung(`M196,330 H${x2} V${BODEN + 84} H2`, an, "#7cbdb2", "#e3f5f2", 7, 3.5, undefined)}
+                      {leitung(`M0,${BODEN + 44} H${x1} V230 H194`, aktiv, SOLE, "#c9ece6", 7, 3.5, undefined)}
+                      {leitung(`M196,330 H${x2} V${BODEN + 84} H2`, aktiv, "#7cbdb2", "#e3f5f2", 7, 3.5, undefined)}
                     </>
                   ) : brunnen ? (
                     <>
-                      {leitung(`M${x1},${tief - 8} V230 H194`, an, SOLE, "#c9ece6", 7, 3.5, undefined)}
-                      {leitung(`M196,330 H${x2} V${tief - 8}`, an, "#7cbdb2", "#e3f5f2", 7, 3.5, undefined)}
+                      {leitung(`M${x1},${tief - 8} V230 H194`, aktiv, SOLE, "#c9ece6", 7, 3.5, undefined)}
+                      {leitung(`M196,330 H${x2} V${tief - 8}`, aktiv, "#7cbdb2", "#e3f5f2", 7, 3.5, undefined)}
                     </>
                   ) : (
                     <>
                       {leitung(
                         `M196,330 H${x2} V${tief - 20} Q${x2},${tief} ${(x1 + x2) / 2},${tief} Q${x1},${tief} ${x1},${tief - 20}`,
-                        an,
+                        aktiv,
                         "#7cbdb2",
                         "#e3f5f2",
                         7,
                         3.5,
                         undefined,
                       )}
-                      {leitung(`M${x1},${tief - 20} V230 H194`, an, SOLE, "#c9ece6", 7, 3.5, undefined)}
+                      {leitung(`M${x1},${tief - 20} V230 H194`, aktiv, SOLE, "#c9ece6", 7, 3.5, undefined)}
                     </>
                   )}
-                  {pumpe(164, 330, 13, an, dreht(0.9))}
+                  {pumpe(164, 330, 13, aktiv, dreht(0.9))}
                   <text x="146" y="222" className="wpf-sm2 wpf-l">
                     {werte?.soleEin != null ? `${mitNachkomma(werte.soleEin)} °C` : ""}
                   </text>
@@ -1618,12 +1618,12 @@ export function WpSchema({
         (() => {
           const dachLinks = dach(1092);
           const dachRechts = dach(1172);
-          const an = solarAktiv;
+          const aktiv = solarAktiv;
           return (
             <>
               <path
                 d={`M1096,${dachLinks - 10} L1176,${dachRechts - 10} L1172,${dachRechts} L1092,${dachLinks} Z`}
-                className={`wpf-kollektor ${an ? "an" : ""}`}
+                className={`wpf-kollektor ${aktiv ? "an" : ""}`}
               />
               {[0.14, 0.31, 0.48, 0.65, 0.82].map((t) => (
                 <line
@@ -1640,7 +1640,7 @@ export function WpSchema({
               </text>
               {leitung(
                 `M1168,${dachRechts} V${masse.traufe - 6} H1206 V${solarAnfang} H1178`,
-                an,
+                aktiv,
                 WARM,
                 "#ffd0b0",
                 6,
@@ -1650,7 +1650,7 @@ export function WpSchema({
               )}
               {leitung(
                 `M1178,${solarEnde} H1226 V${dach(1226) - 24} H1176`,
-                an,
+                aktiv,
                 KALT,
                 "#bcd6f2",
                 6,
@@ -1658,12 +1658,12 @@ export function WpSchema({
                 undefined,
                 langsam,
               )}
-              {pumpe(1226, 360, 12, an, dreht(1.1))}
+              {pumpe(1226, 360, 12, aktiv, dreht(1.1))}
               <text x="1244" y="352" className="wpf-xs wpf-l">
                 Pumpe
               </text>
-              <text x="1244" y="366" className="wpf-xs wpf-l" fill={an ? STROM : undefined}>
-                {an ? watttext(werte?.solarThermPumpeW) : "aus"}
+              <text x="1244" y="366" className="wpf-xs wpf-l" fill={aktiv ? STROM : undefined}>
+                {aktiv ? watttext(werte?.solarThermPumpeW) : "aus"}
               </text>
             </>
           );

@@ -123,9 +123,9 @@ export function rechneHausWaerme(anzahl: number, heute = tagIso(new Date())): Ha
   let mitWarmwasser = false;
   const offen = alleReihen.filter((r) => [...r.je.values()].some((t) => t.ww == null && t.kwh > 0));
   if (offen.length && !grob) {
-    const ab = plusTage(heute, -365);
-    const jahr = reihen(ab, gestern).l;
-    const temperaturen = db.getTagesmittelTemperatur(ab, gestern);
+    const seit = plusTage(heute, -365);
+    const jahr = reihen(seit, gestern).l;
+    const temperaturen = db.getTagesmittelTemperatur(seit, gestern);
     for (const reihe of offen) {
       const summen = [...(jahr.find((x) => x.ids[0] === reihe.ids[0])?.je ?? [])]
         .filter(([d]) => (temperaturen.get(d) ?? -99) >= SOMMER)
@@ -143,12 +143,12 @@ export function rechneHausWaerme(anzahl: number, heute = tagIso(new Date())): Ha
 
   // Es zählen nur Tage, für die jeder Erzeuger aufgezeichnet ist.
   const erste = (m: Map<string, unknown>) => [...m.keys()].sort()[0];
-  const ab = [von, ...alleReihen.map((r) => erste(r.je)), ...(wpHeizt ? [erste(wpTage)] : [])]
+  const anfaenge = [von, ...alleReihen.map((r) => erste(r.je)), ...(wpHeizt ? [erste(wpTage)] : [])]
     .filter(Boolean)
     .sort()
     .at(-1)!;
-  const wetter = alleReihen.length ? db.getTagesmittelTemperatur(ab, gestern) : new Map<string, number>();
-  const tage = (alleReihen.length || wpHeizt ? alleTage(ab, gestern) : []).flatMap((tag) => {
+  const wetter = alleReihen.length ? db.getTagesmittelTemperatur(anfaenge, gestern) : new Map<string, number>();
+  const tage = (alleReihen.length || wpHeizt ? alleTage(anfaenge, gestern) : []).flatMap((tag) => {
     const wpTag = wpTage.get(tag);
     const aussen = wpTag?.aussen ?? wetter.get(tag);
     if (aussen == null || (wpHeizt && !wpTag)) return [];

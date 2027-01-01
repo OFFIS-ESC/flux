@@ -227,7 +227,7 @@ export function SenkenPage() {
   const [neu, setNeu] = useState("");
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const basis = useRef<Senke[] | null>(null);
   const lade = useCallback(async () => {
     try {
@@ -280,12 +280,12 @@ export function SenkenPage() {
     setBusy(false);
   };
 
-  const sofort = async (pfad: string, on: boolean, text: string) => {
+  const sofort = async (pfad: string, einschalten: boolean, text: string) => {
     setBusy(true);
-    const ergebnis = await sende(`api/sinks/${pfad}`, { on });
+    const ergebnis = await sende(`api/sinks/${pfad}`, { on: einschalten });
     setMeldung(
       ergebnis.ok
-        ? { ok: true, text: `${text} ${on ? "eingeschaltet" : "ausgeschaltet"}.` }
+        ? { ok: true, text: `${text} ${einschalten ? "eingeschaltet" : "ausgeschaltet"}.` }
         : { ok: false, text: `Nicht geschaltet: ${ergebnis.error ?? "keine aktive Senke für Marstek-Speicher"}` },
     );
 
@@ -374,7 +374,7 @@ export function SenkenPage() {
           )}
         </Formular>
         <Haken
-          an={senke.include42c}
+          aktiv={senke.include42c}
           label="Bedarf der Abnehmer im Energy Sharing (§ 42c) mitversorgen"
           onChange={(include42c) => set({ include42c })}
         />
@@ -403,7 +403,7 @@ export function SenkenPage() {
                 </Formular>
                 <div className="ui-reihe">
                   <Haken
-                    an={versatz.onlyPositive}
+                    aktiv={versatz.onlyPositive}
                     label="nur Bezug zählen"
                     onChange={(onlyPositive) => bearbeite({ onlyPositive })}
                   />
@@ -463,7 +463,7 @@ export function SenkenPage() {
         </Formular>
         {!istCt(senke) ? (
           <Haken
-            an={senke.useDiscovery}
+            aktiv={senke.useDiscovery}
             label={
               <>
                 Vom Speicher im Netz finden lassen
@@ -478,7 +478,7 @@ export function SenkenPage() {
         ) : (
           <>
             <Haken
-              an={senke.ctAlternierendeEntladung === true}
+              aktiv={senke.ctAlternierendeEntladung === true}
               label={
                 <>
                   Speicher nacheinander entladen
@@ -518,7 +518,7 @@ export function SenkenPage() {
                     neben={erklaerung}
                     rechts={
                       <Schalter
-                        an={gespeicherte[feldname] === true}
+                        aktiv={gespeicherte[feldname] === true}
                         label={titel}
                         disabled={busy}
                         onChange={(on) => sofort(pfad, on, titel)}
@@ -585,7 +585,7 @@ export function SenkenPage() {
                 wert={!ext && live && senke.enabled ? watt(live.outputPowerW) : undefined}
                 rechts={
                   <Schalter
-                    an={senke.enabled}
+                    aktiv={senke.enabled}
                     label={`${senke.name} aktiv`}
                     onChange={(enabled) => setze(senke.id, { enabled })}
                   />
@@ -638,7 +638,7 @@ export function SenkenPage() {
           setNeu("");
         }}
       />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

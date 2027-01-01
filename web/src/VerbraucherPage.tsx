@@ -141,7 +141,7 @@ function GeraetDetail({ geraet, tag, farbe }: { geraet: Geraet; tag: string; far
   }, [tag]);
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const id = encodeURIComponent(geraet.id);
     const leer = { key, auf: [], ab: null, namen: [], summe: 0, ein: 0 };
     const url =
@@ -152,7 +152,7 @@ function GeraetDetail({ geraet, tag, farbe }: { geraet: Geraet; tag: string; far
     fetch(url)
       .then((r) => (r.ok ? r.json() : null))
       .then((daten) => {
-        if (ab) return;
+        if (abgebrochen) return;
         if (!daten) {
           setGeladen(leer);
         } else if (gran === "tag") {
@@ -177,11 +177,11 @@ function GeraetDetail({ geraet, tag, farbe }: { geraet: Geraet; tag: string; far
         }
       })
       .catch(() => {
-        if (!ab) setGeladen(leer);
+        if (!abgebrochen) setGeladen(leer);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [geraet.id, gran, key]);
 
@@ -308,21 +308,21 @@ export function VerbraucherPage({ state }: { state: FullState }) {
   const istHeute = date === heute;
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const lade = () =>
       fetch(`api/consumers/day?date=${date}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
-          if (!ab) setTag({ date, series: d?.series ?? [] });
+          if (!abgebrochen) setTag({ date, series: d?.series ?? [] });
         })
         .catch(() => {
-          if (!ab) setTag((p) => (p?.date === date ? p : { date, series: [] }));
+          if (!abgebrochen) setTag((p) => (p?.date === date ? p : { date, series: [] }));
         });
 
     lade();
     const wecker = istHeute ? setInterval(lade, 120000) : null; // Verlauf des laufenden Tages nachführen
     return () => {
-      ab = true;
+      abgebrochen = true;
       if (wecker) clearInterval(wecker);
     };
   }, [date, istHeute]);

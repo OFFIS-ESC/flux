@@ -70,12 +70,12 @@ export function MenuEditor({ nodes, onChange }: { nodes: MenuNode[]; onChange: (
   // Eine Seite, für die noch das Gerät fehlt, erscheint von selbst. Der Schalter zeigt sie schon jetzt.
   const ausstattung = useAusstattung();
   const wartet = (n: MenuNode) => !n.children && !!SEITEN[n.id] && !SEITEN[n.id].da(ausstattung);
-  const zu = (n: MenuNode) => !!n.hidden || (wartet(n) && !n.immer);
+  const istVerborgen = (n: MenuNode) => !!n.hidden || (wartet(n) && !n.immer);
   const ebene = (eintraege: MenuNode[]): ReactNode =>
     eintraege.map((menuepunkt, i) => (
       <div key={menuepunkt.id || "start"}>
         <Klappzeile
-          ruht={zu(menuepunkt)}
+          ruht={istVerborgen(menuepunkt)}
           name={menuepunkt.children ? <strong>{menuepunkt.label}</strong> : menuepunkt.label || "Gesamtansicht"}
           neben={
             menuepunkt.children
@@ -88,7 +88,7 @@ export function MenuEditor({ nodes, onChange }: { nodes: MenuNode[]; onChange: (
           }
           rechts={
             <Schalter
-              an={!zu(menuepunkt)}
+              aktiv={!istVerborgen(menuepunkt)}
               label={`${menuepunkt.label || "Gesamtansicht"} anzeigen`}
               onChange={(v) =>
                 aendere(menuepunkt.id, (c) => {

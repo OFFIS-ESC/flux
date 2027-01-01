@@ -161,13 +161,13 @@ export function EnergieDashboard({
         </div>
         {!posten.sperre && (
           <Schalter
-            an={wahl.has(posten.schluessel)}
+            aktiv={wahl.has(posten.schluessel)}
             label={`${posten.name} übernehmen`}
             disabled={busy}
-            onChange={(an) =>
+            onChange={(aktiv) =>
               setWahl((w) => {
                 const x = new Set(w);
-                if (an) {
+                if (aktiv) {
                   x.add(posten.schluessel);
                 } else {
                   x.delete(posten.schluessel);
@@ -268,7 +268,7 @@ export function EnergieDashboard({
                       Auswertungen sind dann sofort gefüllt, so weit Home Assistant zurückreicht.
                     </div>
                   </div>
-                  <Schalter an={alt} label="Vergangene Werte übernehmen" disabled={busy} onChange={setAlt} />
+                  <Schalter aktiv={alt} label="Vergangene Werte übernehmen" disabled={busy} onChange={setAlt} />
                 </div>
               )}
               <button type="button" className="ui-btn haupt ui-abstand" disabled={busy || !anzahl} onClick={uebernimm}>

@@ -165,9 +165,9 @@ export function rechne(werte: KesselWerte, kw: number | null, gas: Gas = "gas", 
   // Ob der Brenner läuft, sagt am besten ein eigener Zustand, denn 0 % Modulation heißt je nach Kessel aus oder
   // kleinste Stufe. Fehlt er, brennt es, wenn Gas fließt oder die Modulation über 0 liegt.
   const fliesst = kw != null && kw > 0.3;
-  const an = werte.brenner ?? (fliesst || (werte.modulation ?? 0) > 0);
+  const aktiv = werte.brenner ?? (fliesst || (werte.modulation ?? 0) > 0);
   const pumpt = werte.pumpe != null && werte.pumpe > 1;
-  const betrieb: Betrieb = an
+  const betrieb: Betrieb = aktiv
     ? werte.machtWw
       ? "warmwasser"
       : "heizen"
@@ -178,21 +178,21 @@ export function rechne(werte: KesselWerte, kw: number | null, gas: Gas = "gas", 
         : "aus";
 
   const spreizung = werte.vorlauf != null && werte.ruecklauf != null ? werte.vorlauf - werte.ruecklauf : null;
-  const kond = an && werte.ruecklauf != null ? kondensation(werte.ruecklauf, gas) : null;
-  const etaHi = an && werte.ruecklauf != null ? wirkungsgradHi(werte.ruecklauf, gas) : null;
+  const kond = aktiv && werte.ruecklauf != null ? kondensation(werte.ruecklauf, gas) : null;
+  const etaHi = aktiv && werte.ruecklauf != null ? wirkungsgradHi(werte.ruecklauf, gas) : null;
   const etaHs = etaHi != null ? etaHi / GASE[gas].hsHi : null;
   // Höhe der Flamme: nach dem Gas, sonst nach der Modulation, und nie unter der kleinsten Leistung.
   const nenn = brenner.nennKw ?? 20;
   const min = Math.min(nenn, brenner.minKw ?? 0);
   const teil = (werte.modulation ?? 30) / 100;
-  const last = an
+  const last = aktiv
     ? klemm(Math.max(min, fliesst ? kw : brenner.nullIstMin ? min + (nenn - min) * teil : nenn * teil) / nenn, 0.12, 1)
     : 0;
   // Der Zähler hinkt dem Brenner nach: Beim Zünden steht er noch, danach meldet er kurz weiter.
   const nutzKw = fliesst && etaHs != null ? kw * etaHs : null;
   const dampfKw = fliesst && kond != null ? (kw * (1 - kond) * (GASE[gas].hsHi - 1)) / GASE[gas].hsHi : null;
   return {
-    an,
+    an: aktiv,
     betrieb,
     last,
     spreizung,

@@ -63,42 +63,42 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
   }, [auffrischung, heute, morgen]);
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     setAlt(null);
     Promise.all([hole(tag), hole(plusTage(tag, 1))]).then((t) => {
-      if (!ab) setTage(t);
+      if (!abgebrochen) setTage(t);
     });
 
     fetch(`api/pvanlagen/prognose/verlauf?date=${tag}`)
       .then((r) => r.json())
       .then((j) => {
-        if (ab) return;
+        if (abgebrochen) return;
         const z = j.zeitpunkte ?? [];
         setStaende(z);
         setIdx(z.length - 1);
         setHoechst(j.slotMax ?? 0);
       })
       .catch(() => {
-        if (!ab) setStaende([]);
+        if (!abgebrochen) setStaende([]);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [tag, auffrischung]);
 
   // Früheren Prognosestand laden; der neueste ist die normale Anzeige.
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     if (idx < 0 || idx >= staende.length - 1) {
       setAlt(null);
       return;
     }
     hole(tag, staende[idx]).then((t) => {
-      if (!ab) setAlt(t);
+      if (!abgebrochen) setAlt(t);
     });
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [idx, staende]);
 
@@ -125,19 +125,19 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
   });
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const lies = (u: string) =>
       fetch(u)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
     void Promise.all([lies("api/pv/month"), lies("api/pvanlagen")]).then(([m, l]) => {
-      if (!ab) {
+      if (!abgebrochen) {
         setPv({ quellen: (m?.anlagen ?? []).map((x: { id: string }) => x.id), anlagen: Array.isArray(l) ? l : [] });
       }
     });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [auffrischung]);
 
@@ -329,7 +329,7 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
         <Karte titel="Abruf und Anpassung">
           {skal && (
             <Haken
-              an={skal.aktiv}
+              aktiv={skal.aktiv}
               label={
                 <>
                   Prognose an die echte Erzeugung anpassen

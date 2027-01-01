@@ -51,35 +51,35 @@ export function WasserverbrauchPage() {
   }, []);
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/wasser/tag?date=${date}`)
       .then((r) => r.json())
       .then((d) => {
-        if (!ab) setTag({ date, values: d?.values ?? [], summe: d?.summe ?? 0 });
+        if (!abgebrochen) setTag({ date, values: d?.values ?? [], summe: d?.summe ?? 0 });
       })
       .catch(() => {
-        if (!ab) setTag({ date, values: [], summe: 0 });
+        if (!abgebrochen) setTag({ date, values: [], summe: 0 });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [date]);
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const leer = { rows: [], preisFrisch: 0, preisAbwasser: 0, grundpreisMonat: 0 };
     fetch(`api/wasser/monat?month=${month}`)
       .then((r) => r.json())
       .then((d) => {
-        if (!ab) setMonat({ ...leer, ...d, rows: d?.rows ?? [], m: month });
+        if (!abgebrochen) setMonat({ ...leer, ...d, rows: d?.rows ?? [], m: month });
       })
       .catch(() => {
-        if (!ab) setMonat({ ...leer, m: month });
+        if (!abgebrochen) setMonat({ ...leer, m: month });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [month]);
 

@@ -503,7 +503,7 @@ export function RaeumeSchritt({ stand, anlage }: { stand: AnlageStand; anlage: A
       >
         {[...mitWert, ...offen.filter((r) => !r.geraete.length)].map((r) => (
           <div key={r.name} className="an-ziel">
-            <Haken an={false} label={r.name} onChange={() => dazu([r])} />
+            <Haken aktiv={false} label={r.name} onChange={() => dazu([r])} />
             <span className="ui-neben">{r.geraete.length ? werte(r) || "gerade kein Wert" : ""}</span>
           </div>
         ))}

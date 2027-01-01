@@ -267,8 +267,8 @@ export function verarbeiteBrenner(
   zuletztBrenner.set(zaehler.id, jetzt);
   leistung.set(zaehler.id, { kw, ts: jetzt, takt: 0 });
   if (vor == null || kw === 0 || !(kwhJeEinheit > 0)) return;
-  const ab = Math.max(vor, jetzt - 300_000);
-  if (jetzt > ab) buche(zaehler.id, (kw * (jetzt - ab)) / 3600_000 / kwhJeEinheit, ab, jetzt, warmwasser);
+  const beginn = Math.max(vor, jetzt - 300_000);
+  if (jetzt > beginn) buche(zaehler.id, (kw * (jetzt - beginn)) / 3600_000 / kwhJeEinheit, beginn, jetzt, warmwasser);
 }
 
 // Welcher Messwert ist der Zähler? Der erste, der nach Menge aussieht. Temperaturen und Zustände stehen nur daneben.
@@ -661,11 +661,12 @@ export function tageskosten(
   const abschnitte = BRENNSTOFFE[brennstoffzaehler.art].vertrag ? [] : preisVerlauf(brennstoffzaehler.art, zaehler);
   const mengen = verbrauchJeTag(brennstoffzaehler, von, bis);
   const traegt = zaehler.find((x) => x.art === brennstoffzaehler.art)?.id === brennstoffzaehler.id;
-  const ab = db.getErsterBrennstoffTag(brennstoffzaehler.id) ?? (mengen.size ? [...mengen.keys()].sort()[0] : null);
+  const ersterTag =
+    db.getErsterBrennstoffTag(brennstoffzaehler.id) ?? (mengen.size ? [...mengen.keys()].sort()[0] : null);
   const heute = heuteTag();
   const co2 = co2JeKwh(brennstoffzaehler);
-  if (!ab) return [];
-  return alleTage(von > ab ? von : ab, bis < heute ? bis : heute).map((tag) => {
+  if (!ersterTag) return [];
+  return alleTage(von > ersterTag ? von : ersterTag, bis < heute ? bis : heute).map((tag) => {
     const brennstoffWerte = vertragFuer(tag);
     const kwhJeEinheit = kwhJe(brennstoffzaehler, brennstoffWerte);
     const tagVerbrauch = mengen.get(tag) ?? { menge: 0, ww: null };

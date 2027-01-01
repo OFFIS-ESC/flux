@@ -59,19 +59,19 @@ export function useHa(art: SystemArt = "homeassistant") {
   const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState(false);
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     setDaten(null);
     setFehler(false);
     hole(art)
       .then((x) => {
-        if (!ab) setDaten(x);
+        if (!abgebrochen) setDaten(x);
       })
       .catch(() => {
-        if (!ab) setFehler(true);
+        if (!abgebrochen) setFehler(true);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [art]);
 

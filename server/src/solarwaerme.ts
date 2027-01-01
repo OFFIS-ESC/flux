@@ -54,14 +54,14 @@ export function solarWaermeTag(geraet: WwGeraet, tag: string, heute: string): nu
 function rechne(geraet: WwGeraet, tag: string, alle: WwGeraet[], speicher: Speicher): number | null {
   if (!speicher.formel) return null;
   const { von, bis } = db.dayBounds(tag);
-  const an = new Set(
+  const pumpzeiten = new Set(
     db
       .getConsumerViertelstunden(geraet.id, von, bis)
       .filter((q) => q.verbrauch * 4000 > geraet.abW)
       .map((q) => Date.parse(q.ts)),
   );
 
-  if (!an.size) return 0;
+  if (!pumpzeiten.size) return 0;
   const proben = db
     .getWarmwasser(`${tag}T00:00`, `${plusTage(tag, 1)}T00:01`, speicher.id)
     .map((t) => ({
@@ -105,13 +105,13 @@ function rechne(geraet: WwGeraet, tag: string, alle: WwGeraet[], speicher: Speic
       for (const i of wpAktivitaet(`${tag}T00:00:00`, `${tag}T23:59:59`, e.id)) {
         const a = Date.parse(i.von);
         const b = Date.parse(i.bis);
-        for (const ms of an) if (b > ms - VIERTELSTUNDE && a < ms) fremd.add(ms);
+        for (const ms of pumpzeiten) if (b > ms - VIERTELSTUNDE && a < ms) fremd.add(ms);
       }
     }
   }
 
   const wert = new Map<number, number | null>();
-  for (const ms of [...an].sort((a, b) => a - b)) {
+  for (const ms of [...pumpzeiten].sort((a, b) => a - b)) {
     const vorher = bei(ms - VIERTELSTUNDE);
     const nachher = bei(ms);
     const zuwachs = vorher && nachher ? nachher.kwh! - vorher.kwh! - (stab.get(ms) ?? 0) : null;

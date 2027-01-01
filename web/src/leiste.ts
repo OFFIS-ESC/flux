@@ -88,23 +88,23 @@ export function leistenBereiche(menue: MenuNode[]): Bereich[] {
   };
 
   sammle(menue);
-  const zu = new Map<string, MenuNode>();
+  const zugehoerig = new Map<string, MenuNode>();
   for (const b of BEREICHE) {
     const g = gruppen.find((x) => x.id === b.gruppe);
-    if (g) zu.set(b.id, g);
+    if (g) zugehoerig.set(b.id, g);
   }
 
   for (const b of BEREICHE) {
-    if (!zu.has(b.id)) {
+    if (!zugehoerig.has(b.id)) {
       const treffer = (g: MenuNode) => g.children!.filter((c) => (b.seiten as readonly string[]).includes(c.id)).length;
       const frei = gruppen
-        .filter((g) => !ANDERE.includes(g.id) && ![...zu.values()].includes(g) && treffer(g) > 0)
+        .filter((g) => !ANDERE.includes(g.id) && ![...zugehoerig.values()].includes(g) && treffer(g) > 0)
         .sort((x, y) => treffer(y) - treffer(x))[0];
-      if (frei) zu.set(b.id, frei);
+      if (frei) zugehoerig.set(b.id, frei);
     }
   }
 
-  const vergeben = new Set(zu.values());
+  const vergeben = new Set(zugehoerig.values());
   // Liegt ein Bereich in einem anderen, zeigt nur er selbst seine Seiten.
   // Alles steht flach auf einem Blatt, Gruppen sind dort nur Zwischenüberschriften.
   const blaetter = (l: MenuNode[], unter?: string): Blatt[] =>
@@ -113,7 +113,7 @@ export function leistenBereiche(menue: MenuNode[]): Bereich[] {
     );
   const rest = blaetter(menue.filter((n) => !ANDERE.includes(n.id)));
   return BEREICHE.map((bereich) => {
-    const menuepunkt = zu.get(bereich.id);
+    const menuepunkt = zugehoerig.get(bereich.id);
     const titel = menuepunkt?.label || bereich.label;
     return {
       id: bereich.id,

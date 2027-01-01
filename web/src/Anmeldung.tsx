@@ -40,7 +40,7 @@ export function Anmeldung({ children }: { children: ReactNode }) {
   useEffect(() => {
     pruefe();
     // Geänderte Rechte auch ohne neue Anmeldung bemerken.
-    const zu = (e: Event) => {
+    const sperre = (e: Event) => {
       setWeg((e as CustomEvent).detail === "selbst");
       setName("");
       setFehler(null);
@@ -49,11 +49,11 @@ export function Anmeldung({ children }: { children: ReactNode }) {
     };
 
     const wecker = setInterval(pruefe, 60_000);
-    window.addEventListener("fluxabgemeldet", zu);
+    window.addEventListener("fluxabgemeldet", sperre);
     window.addEventListener("fluxstromweg", pruefe);
     return () => {
       clearInterval(wecker);
-      window.removeEventListener("fluxabgemeldet", zu);
+      window.removeEventListener("fluxabgemeldet", sperre);
       window.removeEventListener("fluxstromweg", pruefe);
     };
   }, [pruefe]);
@@ -218,7 +218,7 @@ export function Anmeldung({ children }: { children: ReactNode }) {
             {fehler}
           </p>
         )}
-        <Haken an={bleiben} onChange={setBleiben} label="Auf diesem Gerät angemeldet bleiben" />
+        <Haken aktiv={bleiben} onChange={setBleiben} label="Auf diesem Gerät angemeldet bleiben" />
         <button type="submit" className="ui-btn haupt" disabled={busy || !passwort || (mitName && !name.trim())}>
           {busy ? "Anmeldung läuft …" : "Anmelden"}
         </button>

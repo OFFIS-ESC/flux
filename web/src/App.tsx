@@ -86,7 +86,7 @@ function Oberflaeche() {
   const verwalter = darf("verwalten", undefined, ich);
   const [menuOpen, setMenuOpen] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   useEffect(() => {
     const h = (e: Event) => setMeldung({ ok: false, text: String((e as CustomEvent).detail) });
     window.addEventListener("fluxmeldung", h);
@@ -222,7 +222,7 @@ function Oberflaeche() {
               {route === "hilfe-ueber" && <HilfeUeberPage />}
             </Fehlergrenze>
           )}
-          <Meldung meldung={meldung} onZu={zu} />
+          <Meldung meldung={meldung} onZu={schliesseMeldung} />
         </main>
       </div>
     </AusstattungGeber>

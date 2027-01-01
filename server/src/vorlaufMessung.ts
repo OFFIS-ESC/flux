@@ -65,10 +65,10 @@ export function messeVorlauf(wp: SourceConfig, jetzt = Date.now()): VorlaufMessu
   for (const ts of [...zeilen.keys()].sort()) {
     const reihen = zeilen.get(ts)!;
     const zeit = Date.parse(ts);
-    const an = (reihen.k ?? reihen.l ?? 0) > 0 && (reihen.m == null || reihen.m === 1);
+    const aktiv = (reihen.k ?? reihen.l ?? 0) > 0 && (reihen.m == null || reihen.m === 1);
     if (zeit - vor > LUECKE) seit = null;
     vor = zeit;
-    if (!an) {
+    if (!aktiv) {
       seit = null;
       continue;
     }
@@ -97,14 +97,14 @@ export function messeVorlauf(wp: SourceConfig, jetzt = Date.now()): VorlaufMessu
 
   const alleFenster = [...fenster.values()];
   if (alleFenster.length < MINDEST) return null;
-  const ab = alleFenster.filter((f) => f.ab.length);
+  const mitAbweichung = alleFenster.filter((f) => f.ab.length);
   const mitDurchfluss = alleFenster.filter((f) => f.q.length);
   const tage = new Map<string, typeof alleFenster>();
   for (const f of alleFenster) tage.set(f.tag, [...(tage.get(f.tag) ?? []), f]);
   return {
     vorlauf: mittel(alleFenster.map((f) => mittel(f.v))),
     spreizung: mittel(alleFenster.map((f) => mittel(f.d))),
-    abweichung: ab.length >= MINDEST ? mittel(ab.map((f) => mittel(f.ab))) : null,
+    abweichung: mitAbweichung.length >= MINDEST ? mittel(mitAbweichung.map((f) => mittel(f.ab))) : null,
     durchfluss: mitDurchfluss.length >= MINDEST ? mittel(mitDurchfluss.map((f) => mittel(f.q))) : null,
     tage: tage.size,
     punkte: [...tage.values()].flatMap((t) => {

@@ -66,7 +66,7 @@ export function useTarif<Z extends object = never>(
   const [fehler, setFehler] = useState(false);
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const lade = async () => {
     setFehler(false);
     try {
@@ -199,7 +199,7 @@ export function useTarif<Z extends object = never>(
           setWahl({});
         }}
       />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </>
   );
 

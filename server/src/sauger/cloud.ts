@@ -253,11 +253,11 @@ export class Cloud {
     return r?.out ?? [];
   }
   // Abgeschlossene Reinigungen ab einem Zeitpunkt (Unix-Sekunden), neueste zuerst.
-  async verlauf(geraet: CloudGeraet, ab: number, anzahl = 50): Promise<any[]> {
+  async verlauf(geraet: CloudGeraet, seit: number, anzahl = 50): Promise<any[]> {
     const antwort = await this.frage("/dreame-user-iot/iotstatus/history", {
       uid: geraet.uid || this.uid,
       did: geraet.did,
-      from: ab || 1687019188,
+      from: seit || 1687019188,
       limit: anzahl,
       siid: "4",
       eiid: "1",

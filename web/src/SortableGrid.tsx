@@ -214,10 +214,10 @@ export function SortableGrid({
     if (!src || src === targetId) return;
     const cur = [...geordnet];
     const from = cur.indexOf(src);
-    const to = cur.indexOf(targetId);
-    if (from < 0 || to < 0) return;
+    const zielstelle = cur.indexOf(targetId);
+    if (from < 0 || zielstelle < 0) return;
     cur.splice(from, 1);
-    cur.splice(to, 0, src);
+    cur.splice(zielstelle, 0, src);
     setIds(cur);
     save(cur);
   };

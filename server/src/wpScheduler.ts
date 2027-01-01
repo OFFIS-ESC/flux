@@ -120,17 +120,17 @@ async function sendeEintrag(eintrag: db.WpScheduleEntry, grund: string): Promise
 // aktuelle Minute zu sehen reicht nicht, denn der Takt verrutscht und überspringt dann eine.
 export async function tick(): Promise<void> {
   const jetzt = Math.floor(Date.now() / 60_000);
-  const ab = zuletzt;
+  const seit = zuletzt;
   if (tickLaeuft) return; // der nächste holt nach
   zuletzt = jetzt;
   if (!schedulerAktiv) offen.clear();
-  if (!schedulerAktiv || ab === jetzt || (ab != null && ab > jetzt)) return;
+  if (!schedulerAktiv || seit === jetzt || (seit != null && seit > jetzt)) return;
   tickLaeuft = true;
   try {
     // Nach längerer Pause (Rechner im Ruhezustand) zählt nur noch, was jetzt gelten soll.
-    if (ab != null && jetzt - ab > 60) return await catchUp();
+    if (seit != null && jetzt - seit > 60) return await catchUp();
     await holeNach();
-    for (let m = ab == null ? jetzt : ab + 1; m <= jetzt; m++) {
+    for (let m = seit == null ? jetzt : seit + 1; m <= jetzt; m++) {
       const d = new Date(m * 60_000);
       const tag = wochentag(d);
       const zeit = hhmm(d);

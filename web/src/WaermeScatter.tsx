@@ -22,16 +22,16 @@ export function WaermeScatter({ frage = "" }: { frage?: string }) {
   const { von, bis, wahl } = useZeitraum(["saison", "monat"], "saison");
   const [pts, setPts] = useState<Punkt[]>([]);
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}${frage}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab && j.ok) setPts(j.waermeHeiz ?? []);
+        if (!abgebrochen && j.ok) setPts(j.waermeHeiz ?? []);
       })
       .catch(() => {});
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [von, bis, frage]);
 

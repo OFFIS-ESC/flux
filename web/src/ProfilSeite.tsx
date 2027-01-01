@@ -53,7 +53,7 @@ export function ProfilSeite({ state }: { state: FullState }) {
   const [csv, setCsv] = useState<{ datei: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     setFehler(false);
     try {
@@ -74,22 +74,22 @@ export function ProfilSeite({ state }: { state: FullState }) {
 
   useEffect(() => {
     if (!wahl) return;
-    let ab = false;
+    let abgebrochen = false;
     const wecker = setTimeout(
       () =>
         fetch(`${ARTEN.pfad}/${encodeURIComponent(wahl)}/day?date=${datum}&${ARTEN.groesse}=${groesse}`)
           .then((r) => (r.ok ? r.json() : null))
           .then((j) => {
-            if (!ab) setTag(Array.isArray(j?.values) ? j : null);
+            if (!abgebrochen) setTag(Array.isArray(j?.values) ? j : null);
           })
           .catch(() => {
-            if (!ab) setTag(null);
+            if (!abgebrochen) setTag(null);
           }),
       200,
     );
 
     return () => {
-      ab = true;
+      abgebrochen = true;
       clearTimeout(wecker);
     };
   }, [wahl, datum, groesse]);
@@ -358,7 +358,7 @@ export function ProfilSeite({ state }: { state: FullState }) {
           ))}
         </details>
       </Karte>
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

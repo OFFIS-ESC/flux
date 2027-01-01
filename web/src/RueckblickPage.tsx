@@ -74,21 +74,21 @@ export function RueckblickPage() {
   const [geladen, setGeladen] = useState<{ key: string; k: Werte | null } | null>(null);
   const key = ebene === "jahr" ? String(jahr) : monat;
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const [y, jahrMonat] = ebene === "jahr" ? [jahr, 0] : [Number(monat.slice(0, 4)), Number(monat.slice(5)) - 1];
     fetch(`api/rueckblick?ebene=${ebene}&jahr=${y}&monat=${jahrMonat}`)
       .then((r) => r.json())
       .then((j) => {
-        if (ab) return;
+        if (abgebrochen) return;
         setGeladen({ key, k: j.ok ? j.kennzahlen : null });
         if (j.jahre) setJahre(j.jahre);
       })
       .catch(() => {
-        if (!ab) setGeladen({ key, k: null });
+        if (!abgebrochen) setGeladen({ key, k: null });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [key, ebene]);
 

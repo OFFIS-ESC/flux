@@ -107,18 +107,18 @@ export async function sendNtfy(message: string, opts: NtfyOptions = {}): Promise
     return false;
   }
 
-  const an: string[] = [];
+  const erreichte: string[] = [];
   for (const ch of ziele) {
     const r = await sendToChannel(ch, message, opts);
     if (r.ok) {
-      an.push(ch.name || "ohne Namen");
+      erreichte.push(ch.name || "ohne Namen");
     } else {
       protokolliere(message, opts, ch.name || "ohne Namen", r.grund ?? "unbekannter Fehler");
     }
   }
 
-  const erfolg = an.length > 0;
-  if (erfolg) protokolliere(message, opts, an.join(", "));
+  const erfolg = erreichte.length > 0;
+  if (erfolg) protokolliere(message, opts, erreichte.join(", "));
   if (erfolg && opts.dedupeKey) lastSent[opts.dedupeKey] = Date.now();
   return erfolg;
 }

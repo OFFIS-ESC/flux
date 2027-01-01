@@ -87,7 +87,7 @@ function Alles({ state }: { state: FullState }) {
   const [fehler, setFehler] = useState(false);
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     setFehler(false);
     try {
@@ -263,7 +263,7 @@ function Alles({ state }: { state: FullState }) {
         </button>
       </details>
       <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => setEntwurf(null)} />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

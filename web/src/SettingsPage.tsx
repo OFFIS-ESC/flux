@@ -219,7 +219,7 @@ export function SettingsPage({ state }: { state: FullState }) {
           info={<p>Modul 1 senkt das Netzentgelt um einen festen Betrag im Jahr.</p>}
           rechts={
             <Schalter
-              an={modul1Werte.paragraf14aModul1Aktiv === true}
+              aktiv={modul1Werte.paragraf14aModul1Aktiv === true}
               label="Modul 1"
               onChange={(v) => setze("modul1", { paragraf14aModul1Aktiv: v })}
             />
@@ -238,7 +238,7 @@ export function SettingsPage({ state }: { state: FullState }) {
         rechts={
           m3Da && (
             <Schalter
-              an={netzwerte.paragraf14aAktiv === true}
+              aktiv={netzwerte.paragraf14aAktiv === true}
               label="Modul 3"
               onChange={(v) => setze("modul3", { paragraf14aAktiv: v })}
             />
@@ -323,7 +323,7 @@ export function SettingsPage({ state }: { state: FullState }) {
                   <Mehrfach
                     label="Quartale"
                     optionen={[1, 2, 3, 4].map((q) => ({ v: q, l: `Q${q}` }))}
-                    an={(q) => zeitfenster.quarters.includes(q)}
+                    istGewaehlt={(q) => zeitfenster.quarters.includes(q)}
                     onToggle={(q) =>
                       setzeF(i, {
                         quarters: zeitfenster.quarters.includes(q)

@@ -366,7 +366,7 @@ export function UpdateKarte() {
       </div>
       <div className="ui-reihe ui-abstand">
         <Schalter
-          an={stand.an}
+          aktiv={stand.an}
           label="Täglich nach Updates suchen"
           disabled={busy}
           onChange={(an) => tue("api/update/einstellung", { an })}
@@ -376,7 +376,7 @@ export function UpdateKarte() {
       {stand.art === "direkt" && stand.an && (
         <div className="ui-reihe ui-abstand">
           <Schalter
-            an={stand.nachts}
+            aktiv={stand.nachts}
             label="Updates nachts von selbst einspielen"
             disabled={busy || (!moeglich && !stand.nachts)}
             onChange={(nachts) => tue("api/update/einstellung", { nachts })}

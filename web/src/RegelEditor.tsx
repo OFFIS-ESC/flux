@@ -74,7 +74,7 @@ function Eingabe({ feldart, set, daten }: { feldart: Feldart; set: (p: Record<st
         <Mehrfach
           label={feldart.l}
           optionen={WOCHE}
-          an={(v) => feldart.w.includes(v)}
+          istGewaehlt={(v) => feldart.w.includes(v)}
           onToggle={(v) => {
             const n = feldart.w.includes(v) ? feldart.w.filter((x: number) => x !== v) : [...feldart.w, v].sort();
             if (n.length) set(feldart.set(n));

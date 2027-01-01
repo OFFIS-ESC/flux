@@ -383,7 +383,7 @@ function LadehistorieBlock() {
         createPortal(
           <UnterwegsDialog
             start={form}
-            zu={() => setForm(null)}
+            schliesse={() => setForm(null)}
             fertig={(datum) => {
               setForm(null);
               if (datum) setYm(datum.slice(0, 7));
@@ -617,11 +617,11 @@ function LadungenTabelle({
 // Ladevorgang unterwegs von Hand eintragen, ändern oder löschen.
 function UnterwegsDialog({
   start,
-  zu,
+  schliesse,
   fertig,
 }: {
   start: Unterwegs;
-  zu: () => void;
+  schliesse: () => void;
   fertig: (datum?: string) => void;
 }) {
   const [eingabe, setEingabe] = useState<{ datum: string; anbieter: string; kwh: number | ""; kosten: number | "" }>({
@@ -652,7 +652,7 @@ function UnterwegsDialog({
   return (
     <Dialog
       titel={start.id ? "Ladevorgang ändern" : "Ladevorgang eintragen"}
-      onZu={zu}
+      onZu={schliesse}
       fuss={
         <>
           {start.id && (

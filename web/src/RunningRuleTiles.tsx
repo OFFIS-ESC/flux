@@ -776,7 +776,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
       name,
       neben: zustand == null ? "Zustand unbekannt" : zustand ? "Ein" : "Aus",
       rechts: (
-        <Schalter an={zustand} label={name} onChange={(v) => schalteShelly(kachel.sourceId!, v, kachel.channel)} />
+        <Schalter aktiv={zustand} label={name} onChange={(v) => schalteShelly(kachel.sourceId!, v, kachel.channel)} />
       ),
     });
   }
@@ -784,23 +784,23 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   // Kachel für eine Leuchte, mit Helligkeit und Farbe.
   function kachelLeuchte(kachel: OverviewTile, bau: Bau) {
     const leuchte = hueDevs.find((x) => x.serviceId === kachel.serviceId);
-    const an = leuchte?.on === true;
+    const aktiv = leuchte?.on === true;
     const name = kachel.name || leuchte?.name || "Leuchte";
     const hell = Math.round(leuchte?.brightness ?? 100);
     return bau({
       symbol: "lampe",
       farbe: "#c98a00",
-      an,
+      an: aktiv,
       name,
-      neben: leuchte ? (an ? "Ein" : "Aus") : "Zustand unbekannt",
+      neben: leuchte ? (aktiv ? "Ein" : "Aus") : "Zustand unbekannt",
       rechts: (
         <Schalter
-          an={leuchte ? an : null}
+          aktiv={leuchte ? aktiv : null}
           label={name}
           onChange={(v) => schalteHue(kachel.sourceId!, kachel.serviceId!, v)}
         />
       ),
-      inhalt: an && (leuchte?.hatDimmen || leuchte?.hatFarbe) && (
+      inhalt: aktiv && (leuchte?.hatDimmen || leuchte?.hatFarbe) && (
         <div className="kt-licht">
           {leuchte?.hatDimmen && (
             <Regler
@@ -944,14 +944,14 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
       });
     }
 
-    const an = zentralgeraet?.wert === true;
+    const aktiv = zentralgeraet?.wert === true;
     return bau({
       symbol: "stecker",
       farbe: "#b27400",
-      an,
+      an: aktiv,
       name,
-      neben: zentralgeraet ? (an ? "Ein" : "Aus") : "Zustand unbekannt",
-      rechts: <Schalter an={zentralgeraet ? an : null} label={name} onChange={(v) => senden(v)} />,
+      neben: zentralgeraet ? (aktiv ? "Ein" : "Aus") : "Zustand unbekannt",
+      rechts: <Schalter aktiv={zentralgeraet ? aktiv : null} label={name} onChange={(v) => senden(v)} />,
     });
   }
 
@@ -1000,7 +1000,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
 
   // Kachel für den Urlaubsmodus.
   function kachelUrlaub(bau: Bau, kachel: OverviewTile) {
-    const an = urlaub != null && urlaub.zustand !== "aus";
+    const aktiv = urlaub != null && urlaub.zustand !== "aus";
     const meldungszahl = urlaub?.meldungen.length ?? 0;
     return bau({
       symbol: "koffer",
@@ -1010,11 +1010,11 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
       neben: urlaub ? urlaubText(urlaub) : "Zustand unbekannt",
       rechts: (
         <>
-          {an && darfUrlaub() && (
+          {aktiv && darfUrlaub() && (
             <KachelKnopf symbol="einstellen" label="Zeitraum ändern" onClick={() => setUrlaubDialog(true)} />
           )}
           <Schalter
-            an={urlaub ? an : null}
+            aktiv={urlaub ? aktiv : null}
             disabled={!urlaub || !darfUrlaub()}
             label="Urlaubsmodus"
             onChange={(v) =>
@@ -1052,34 +1052,34 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   // Kachel einer Klimaanlage.
   function kachelKlima(kachel: OverviewTile, bau: Bau) {
     const klimaanlage = klimaDevs.find((x) => x.sourceId === kachel.sourceId);
-    const an = klimaanlage?.power === true;
+    const aktiv = klimaanlage?.power === true;
     const name = kachel.name || klimaanlage?.label || "Klimaanlage";
     const modus = String(klimaanlage?.mode ?? "").toUpperCase();
     const raum = klimaanlage?.roomTemp != null ? `Raum ${zahlText(klimaanlage.roomTemp, 1)} °C` : null;
     return bau({
       symbol: modus === "HEAT" ? "flamme" : "flocke",
       farbe: modus === "HEAT" ? "#d9622b" : "#1a8fc4",
-      an,
+      an: aktiv,
       name,
       neben: [
-        an ? (KLIMA_MODUS.find(([v]) => v === modus)?.[1] ?? "Ein") : klimaanlage ? "Aus" : "Zustand unbekannt",
+        aktiv ? (KLIMA_MODUS.find(([v]) => v === modus)?.[1] ?? "Ein") : klimaanlage ? "Aus" : "Zustand unbekannt",
         raum,
       ]
         .filter(Boolean)
         .join(", "),
       rechts: (
         <>
-          {an && (
+          {aktiv && (
             <KachelKnopf symbol="einstellen" label="Weitere Einstellungen" onClick={() => setMehrOffen(kachel.id)} />
           )}
           <Schalter
-            an={klimaanlage ? an : null}
+            aktiv={klimaanlage ? aktiv : null}
             label={name}
             onChange={(v) => setzeKlima(kachel.sourceId!, "power", v)}
           />
         </>
       ),
-      inhalt: an && klimaanlage?.temp != null && (
+      inhalt: aktiv && klimaanlage?.temp != null && (
         <Schrittwahl
           label="Ziel"
           wert={Math.round(klimaanlage.temp)}
@@ -1095,18 +1095,22 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   // Kachel der Lüftungsanlage.
   function kachelLueftung(kachel: OverviewTile, bau: Bau) {
     const lueftung = valloxDevs.find((x) => x.sourceId === kachel.sourceId);
-    const an = lueftung?.on === true;
+    const aktiv = lueftung?.on === true;
     const name = kachel.name || lueftung?.label || "Lüftung";
     return bau({
       symbol: "luefter",
       farbe: "#17806c",
-      an,
+      an: aktiv,
       name,
-      neben: lueftung ? (an ? "Ein" : "Aus") : "Zustand unbekannt",
+      neben: lueftung ? (aktiv ? "Ein" : "Aus") : "Zustand unbekannt",
       rechts: (
-        <Schalter an={lueftung ? an : null} label={name} onChange={(v) => setzeVallox(kachel.sourceId!, "power", v)} />
+        <Schalter
+          aktiv={lueftung ? aktiv : null}
+          label={name}
+          onChange={(v) => setzeVallox(kachel.sourceId!, "power", v)}
+        />
       ),
-      inhalt: an && lueftung?.speed != null && (
+      inhalt: aktiv && lueftung?.speed != null && (
         <Schrittwahl
           label="Stufe"
           wert={lueftung.speed}
@@ -1289,7 +1293,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
         : drucker?.state || (drucker?.switchState === true ? "Ein" : "Aus"),
       rechts: drucker?.switchSourceId ? (
         <Schalter
-          an={drucker.switchState ?? null}
+          aktiv={drucker.switchState ?? null}
           label={`Steckdose ${name}`}
           onChange={(v) => schalteShelly(drucker.switchSourceId, v)}
         />
@@ -1477,12 +1481,12 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   const ordnerTileNode = (ordner: TileFolder, imOrdner: boolean, elternEbene: string | null): SortableItem => {
     const unter = folders.filter((x) => x.parent === ordner.id).length;
     const kachelzahl = ordner.tiles.length;
-    const an = alleIn(ordner.id).filter(kachelAn).length;
+    const aktive = alleIn(ordner.id).filter(kachelAn).length;
     const arten = [...new Set(alleIn(ordner.id).map(artSymbol))].slice(0, 3);
     const neben = [
       `${kachelzahl} ${kachelzahl === 1 ? "Kachel" : "Kacheln"}`,
       unter > 0 ? `${unter} Ordner` : null,
-      an > 0 ? `${an} an` : null,
+      aktive > 0 ? `${aktive} an` : null,
     ]
       .filter(Boolean)
       .join(", ");

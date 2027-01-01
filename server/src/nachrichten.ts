@@ -289,15 +289,18 @@ export function auswahl(
 export function waehle(nutzer: Nutzer, gewaehlt: unknown, ausnahmen: unknown): void {
   const alleKanaele = kanaele();
   const sichtbar = new Set(alleKanaele.filter((k) => k.meldungen.some((m) => erlaubt(k, m, nutzer))).map((k) => k.id));
-  const an = texte(gewaehlt, 100).filter((k) => sichtbar.has(k));
+  const eingeschaltete = texte(gewaehlt, 100).filter((k) => sichtbar.has(k));
   const eingabe = istObjekt(ausnahmen) ? ausnahmen : {};
   speicherePerson(nutzer.id, {
-    kanaele: an,
+    kanaele: eingeschaltete,
     ausnahmen: Object.fromEntries(
       alleKanaele.flatMap((k) =>
         k.meldungen
           .filter(
-            (m) => erlaubt(k, m, nutzer) && typeof eingabe[m.id] === "boolean" && eingabe[m.id] !== an.includes(k.id),
+            (m) =>
+              erlaubt(k, m, nutzer) &&
+              typeof eingabe[m.id] === "boolean" &&
+              eingabe[m.id] !== eingeschaltete.includes(k.id),
           )
           .map((m) => [m.id, eingabe[m.id] as boolean]),
       ),

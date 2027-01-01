@@ -68,11 +68,11 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
   const [fehler, setFehler] = useState(false);
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(jahr ? `api/boerse/statistik?jahr=${jahr}` : "api/boerse/statistik")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (ab) return;
+        if (abgebrochen) return;
         if (d) {
           setStat(d);
           setFehler(false);
@@ -81,11 +81,11 @@ export function BoersenstrompreisPage({ state }: { state: FullState }) {
         }
       })
       .catch(() => {
-        if (!ab) setFehler(true);
+        if (!abgebrochen) setFehler(true);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [jahr]);
 

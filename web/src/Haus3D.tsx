@@ -245,10 +245,10 @@ export default function Haus3D({ modell, text }: { modell: Modell3D; text: strin
     };
 
     male.current();
-    const ro = new ResizeObserver(() => male.current());
-    ro.observe(element);
+    const beobachter = new ResizeObserver(() => male.current());
+    beobachter.observe(element);
     return () => {
-      ro.disconnect();
+      beobachter.disconnect();
       male.current = () => {};
       weg.reverse().forEach((x) => x.dispose());
     };

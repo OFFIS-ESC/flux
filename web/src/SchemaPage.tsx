@@ -78,7 +78,7 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
   const [wahl, setWahl] = useState<string | null>(null);
   const haus = useAusstattung();
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const lade = () =>
       fetch("api/anlage/live")
         .then((r) => {
@@ -86,19 +86,19 @@ export function SchemaPage({ art, navigate }: { art: "waerme" | "strom"; navigat
           return r.json();
         })
         .then((j) => {
-          if (!ab) {
+          if (!abgebrochen) {
             setDaten(j);
             setFehler(false);
           }
         })
         .catch(() => {
-          if (!ab) setFehler(true);
+          if (!abgebrochen) setFehler(true);
         });
 
     void lade();
     const wecker = setInterval(lade, 5000);
     return () => {
-      ab = true;
+      abgebrochen = true;
       clearInterval(wecker);
     };
   }, []);

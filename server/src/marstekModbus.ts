@@ -418,11 +418,11 @@ export async function setMarstekModbusBackup(
   port: number,
   unitId: number,
   timeoutMs: number,
-  on: boolean,
+  einschalten: boolean,
 ): Promise<void> {
   return withClient(host, port, unitId, timeoutMs, async (client) => {
     await client.writeSingleRegister(CTRL.rs485ControlMode, RS485_ON);
-    await client.writeSingleRegister(CTRL.backup, on ? 1 : 0);
+    await client.writeSingleRegister(CTRL.backup, einschalten ? 1 : 0);
   });
 }
 

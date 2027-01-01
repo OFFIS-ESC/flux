@@ -81,7 +81,7 @@ function Eingabefeld({ eingabe, quelle, set }: { eingabe: Eingabe; quelle: Quell
   if (eingabe.art === "haken") {
     return (
       <div className="ui-feld breit">
-        <Haken an={wert === true} label={eingabe.l} onChange={setze} />
+        <Haken aktiv={wert === true} label={eingabe.l} onChange={setze} />
       </div>
     );
   }
@@ -188,7 +188,7 @@ function Waermepumpe({ quelle, set }: { quelle: Quelle; set: Setzen }) {
             <>
               <div>
                 <Haken
-                  an={intern}
+                  aktiv={intern}
                   label={`Eingebauten MQTT-Broker von FLUX verwenden (Port ${stand.port})`}
                   onChange={(heishaMqttIntern) => set({ heishaMqttIntern })}
                 />
@@ -220,7 +220,7 @@ function Waermepumpe({ quelle, set }: { quelle: Quelle; set: Setzen }) {
           <HeishaWerte quelle={quelle} set={set} />
           <Titel>Steuerung</Titel>
           <Haken
-            an={quelle.heishaControlEnabled === true}
+            aktiv={quelle.heishaControlEnabled === true}
             label="FLUX darf die Wärmepumpe steuern"
             onChange={(heishaControlEnabled) => set({ heishaControlEnabled })}
           />
@@ -251,7 +251,7 @@ function Waermepumpe({ quelle, set }: { quelle: Quelle; set: Setzen }) {
             />
           </Formular>
           <Haken
-            an={quelle.heishaExternerUebergang === true}
+            aktiv={quelle.heishaExternerUebergang === true}
             label={
               <>
                 Übergang von Warmwasser zu Heizen macht eine Regel in HeishaMon
@@ -375,7 +375,7 @@ function Warmwasser({ quelle, set, alle }: { quelle: Quelle; set: Setzen; alle: 
       </Formular>
       {warmwasserart && ["gas", "oel", "fernwaerme", "sonstig"].includes(art) && (
         <Haken
-          an={quelle.wwAuchHeizung === true}
+          aktiv={quelle.wwAuchHeizung === true}
           label="Heizt auch das Haus"
           onChange={(wwAuchHeizung) => set({ wwAuchHeizung })}
         />
@@ -618,7 +618,7 @@ function Brennstoff({ quelle, set, alle }: { quelle: Quelle; set: Setzen; alle: 
         <>
           <div>
             <Haken
-              an={quelle.bsNullIstMin === true}
+              aktiv={quelle.bsNullIstMin === true}
               onChange={(v) => set({ bsNullIstMin: v || undefined })}
               label="0 % Modulation heißt kleinste Stufe, nicht aus"
             />
@@ -633,7 +633,7 @@ function Brennstoff({ quelle, set, alle }: { quelle: Quelle; set: Setzen; alle: 
       {["gas", "fluessiggas"].includes(brennstoffart.v) && (
         <div>
           <Haken
-            an={quelle.bsBrennwert !== false}
+            aktiv={quelle.bsBrennwert !== false}
             onChange={(v) => set({ bsBrennwert: v ? undefined : false })}
             label="Brennwertgerät, das Abgas kondensiert (für die Liveansicht)"
           />
@@ -1259,7 +1259,7 @@ export function QuellenDetail({
         !rollenangaben.geraet &&
         !istEmu(quelle.role) && (
           <Haken
-            an={!!quelle.switchable}
+            aktiv={!!quelle.switchable}
             label={
               <>
                 Gerät ist schaltbar

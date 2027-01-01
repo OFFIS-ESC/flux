@@ -58,11 +58,11 @@ export function sonneJetzt(
   const zweistellig = (n: number) => String(n).padStart(2, "0");
   const iso = (d: Date) =>
     `${d.getFullYear()}-${zweistellig(d.getMonth() + 1)}-${zweistellig(d.getDate())}T${zweistellig(d.getHours())}`;
-  const ab = new Date(jetzt.getTime() - 2 * 3600_000);
+  const seit = new Date(jetzt.getTime() - 2 * 3600_000);
   const bis = new Date(jetzt.getTime() + 3600_000);
   const global =
     db
-      .getWetterStunden(`${iso(ab)}:00`, `${iso(bis)}:00`)
+      .getWetterStunden(`${iso(seit)}:00`, `${iso(bis)}:00`)
       .filter((x) => x.solar != null)
       .at(-1)?.solar ?? null;
 
@@ -125,8 +125,8 @@ export function gebaeudeJetzt(aussen: number | null, jetzt = new Date()) {
   const anlage = ladeAnlage();
   const { mittel: raum, anzahl: raumAnzahl, aus: raumAus } = raumTemperatur();
   const mitWp = db.wpIds().length > 0;
-  const ab = mitWp ? getAbkuehlung() : null;
-  const haus = hauswerte(anlage, undefined, ab?.tauH ?? null);
+  const abkuehlung = mitWp ? getAbkuehlung() : null;
+  const haus = hauswerte(anlage, undefined, abkuehlung?.tauH ?? null);
   const sonne = sonneJetzt(anlage, jetzt);
   const innenErsatz = raum != null ? null : typeof anlage?.gebaeude.soll === "number" ? anlage.gebaeude.soll : 20;
   const temperaturdifferenz = aussen != null ? (raum ?? innenErsatz!) - aussen : null;
@@ -157,11 +157,11 @@ export function gebaeudeJetzt(aussen: number | null, jetzt = new Date()) {
     speicherCwhK: rund(haus.speicherWhK),
     zeitkonstanteH: rund1(haus.tauH),
     tauQuelle: haus.tauAus,
-    abkuehlSegmente: ab?.segmente ?? null,
-    abkuehlStunden: ab?.stundenGesamt ?? null,
-    abkuehlR2: ab?.r2 ?? null,
-    abkuehlSpanne: ab?.spanne ?? null,
-    abkuehlHinweis: ab ? (ab.hinweis ?? null) : "FLUX erkennt sie nur an einer Wärmepumpe",
+    abkuehlSegmente: abkuehlung?.segmente ?? null,
+    abkuehlStunden: abkuehlung?.stundenGesamt ?? null,
+    abkuehlR2: abkuehlung?.r2 ?? null,
+    abkuehlSpanne: abkuehlung?.spanne ?? null,
+    abkuehlHinweis: abkuehlung ? (abkuehlung.hinweis ?? null) : "FLUX erkennt sie nur an einer Wärmepumpe",
     solarW: sonne.watt,
     solarWm2: sonne.global,
     solarFenster: sonne.fenster,

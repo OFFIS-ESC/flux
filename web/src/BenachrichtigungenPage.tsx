@@ -161,7 +161,7 @@ export function BenachrichtigungenPage() {
   const [neu, setNeu] = useState("");
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     setFehler(false);
     try {
@@ -412,7 +412,7 @@ export function BenachrichtigungenPage() {
                 />
               </Formular>
               <Haken
-                an={thema.nurVerwalter}
+                aktiv={thema.nurVerwalter}
                 label="Nur für Verwalter"
                 onChange={(an) =>
                   ang({
@@ -544,7 +544,7 @@ export function BenachrichtigungenPage() {
               }
               rechts={
                 <Schalter
-                  an={empfaenger.enabled}
+                  aktiv={empfaenger.enabled}
                   label={`Empfänger ${empfaenger.name} aktiv`}
                   onChange={(enabled) => setze(empfaenger.id, { enabled })}
                 />
@@ -645,7 +645,7 @@ export function BenachrichtigungenPage() {
           setNeu("");
         }}
       />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

@@ -173,8 +173,8 @@ function Reinigen({
 
     const mit = stand.sauger.flatMap((r) => r.gruppen).find((l) => l.includes(id)) ?? [id];
     const neu = new Set(wahl);
-    const an = !wahl.has(id);
-    mit.forEach((x) => (an ? neu.add(x) : neu.delete(x)));
+    const aktiv = !wahl.has(id);
+    mit.forEach((x) => (aktiv ? neu.add(x) : neu.delete(x)));
     setWahl(neu);
   };
 
@@ -352,7 +352,7 @@ export function SaugerPage() {
   const [ansicht, setAnsicht] = useState<Ansicht>("reinigen");
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
   const [dialog, setDialog] = useState<Partial<Auftrag> | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const voll = darf("verwalten");
   const info = (
     <>
@@ -475,7 +475,7 @@ export function SaugerPage() {
           }}
         />
       )}
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

@@ -335,14 +335,14 @@ export function computeSinks(): void {
 // Schaltet den Ausfade-Modus (AC-Speicher sanft auf 0) der aktiven CT-Senke.
 // Von Regel-Aktionen (type "ctfade") und der Senkenseite genutzt. Gibt true
 // zurück, wenn eine CT-Senke gefunden und umgeschaltet wurde.
-export function setCtFadeout(on: boolean): boolean {
+export function setCtFadeout(einschalten: boolean): boolean {
   const list = db.loadSinks();
   const senke = list.find((x) => x.enabled && istCtSenke(x));
   if (!senke) return false;
-  senke.ctFadeout = on;
+  senke.ctFadeout = einschalten;
   // Ausfaden hat Vorrang: beim Einschalten werden "kein AC-Laden" und
   // "kein AC-Entladen" deaktiviert.
-  if (on) {
+  if (einschalten) {
     senke.ctNoAcCharge = false;
     senke.ctNoAcDischarge = false;
   }

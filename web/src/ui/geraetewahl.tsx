@@ -38,11 +38,11 @@ export function useGeraetewahl(
   const [alleGeraete, setAlleGeraete] = useState<Geraet[]>(listen[art] ?? []);
   const [id, setId] = useState(gemerkt[art] ?? "");
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(ART[art].pfad)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (!ab && j?.ok) {
+        if (!abgebrochen && j?.ok) {
           listen[art] = j[ART[art].feld];
           setAlleGeraete(listen[art]);
         }
@@ -50,7 +50,7 @@ export function useGeraetewahl(
       .catch(() => {});
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [art]);
 

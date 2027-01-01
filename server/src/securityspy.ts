@@ -364,18 +364,18 @@ export function proxyCameraStream(
       headers,
       agent: kameraAgent,
     },
-    (up) => {
-      upResp = up;
-      res.writeHead(up.statusCode ?? 200, {
-        "Content-Type": up.headers["content-type"] ?? "multipart/x-mixed-replace",
+    (kameraantwort) => {
+      upResp = kameraantwort;
+      res.writeHead(kameraantwort.statusCode ?? 200, {
+        "Content-Type": kameraantwort.headers["content-type"] ?? "multipart/x-mixed-replace",
         "Cache-Control": "no-store",
         Connection: "close",
       });
 
-      up.pipe(res);
-      up.on("error", abbruch);
-      up.on("end", abbruch);
-      up.on("close", abbruch);
+      kameraantwort.pipe(res);
+      kameraantwort.on("error", abbruch);
+      kameraantwort.on("end", abbruch);
+      kameraantwort.on("close", abbruch);
     },
   );
 
@@ -515,18 +515,22 @@ export function proxyRecording(
 
   const upstream = http.request(
     { host: cfg.host, port: cfg.port ?? 8000, path: pfad, method: "GET", headers, agent: kameraAgent },
-    (up) => {
-      upResp = up;
+    (kameraantwort) => {
+      upResp = kameraantwort;
       const kopfzeilen: Record<string, string> = { "Cache-Control": "no-store" };
-      if (up.headers["content-type"]) kopfzeilen["Content-Type"] = String(up.headers["content-type"]);
-      if (up.headers["content-length"]) kopfzeilen["Content-Length"] = String(up.headers["content-length"]);
-      if (up.headers["content-range"]) kopfzeilen["Content-Range"] = String(up.headers["content-range"]);
-      if (up.headers["accept-ranges"]) kopfzeilen["Accept-Ranges"] = String(up.headers["accept-ranges"]);
-      res.writeHead(up.statusCode ?? 200, kopfzeilen);
-      up.pipe(res);
-      up.on("error", abbruch);
-      up.on("end", abbruch);
-      up.on("close", abbruch);
+      if (kameraantwort.headers["content-type"])
+        kopfzeilen["Content-Type"] = String(kameraantwort.headers["content-type"]);
+      if (kameraantwort.headers["content-length"])
+        kopfzeilen["Content-Length"] = String(kameraantwort.headers["content-length"]);
+      if (kameraantwort.headers["content-range"])
+        kopfzeilen["Content-Range"] = String(kameraantwort.headers["content-range"]);
+      if (kameraantwort.headers["accept-ranges"])
+        kopfzeilen["Accept-Ranges"] = String(kameraantwort.headers["accept-ranges"]);
+      res.writeHead(kameraantwort.statusCode ?? 200, kopfzeilen);
+      kameraantwort.pipe(res);
+      kameraantwort.on("error", abbruch);
+      kameraantwort.on("end", abbruch);
+      kameraantwort.on("close", abbruch);
     },
   );
 

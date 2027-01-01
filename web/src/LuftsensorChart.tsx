@@ -15,19 +15,19 @@ export function LuftsensorChart() {
   const { von, bis, wahl } = useSpanne();
   const [daten, setDaten] = useState<{ da: boolean; label: string; punkte: Punkt[] } | null>(null);
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     setDaten(null);
     fetch(`api/air/verlauf?von=${encodeURIComponent(isoZeit(von))}&bis=${encodeURIComponent(isoZeit(bis))}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab) setDaten({ da: !!j.ok, label: j.label ?? "", punkte: j.punkte ?? [] });
+        if (!abgebrochen) setDaten({ da: !!j.ok, label: j.label ?? "", punkte: j.punkte ?? [] });
       })
       .catch(() => {
-        if (!ab) setDaten({ da: true, label: "", punkte: [] });
+        if (!abgebrochen) setDaten({ da: true, label: "", punkte: [] });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [von, bis]);
 

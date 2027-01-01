@@ -34,7 +34,7 @@ const TEXTE: Record<string, string> = {
 export function WpSteuerungPage() {
   const { stand, fehler, laden } = useSteuerung();
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const [busy, setBusy] = useState(false);
   const [werte, setWerte] = useState<Record<string, number>>({}); // eingestellt, nicht gesendet
   const [offen, setOffen] = useState<Record<string, { v: number; t: number }>>({}); // gesendet, noch nicht bestätigt
@@ -446,7 +446,7 @@ export function WpSteuerungPage() {
         </>
       )}
       <Weblinks roles="heatpump" titel="Weboberfläche der Wärmepumpe" />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

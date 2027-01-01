@@ -180,7 +180,7 @@ export function AnlagePage() {
   const [bereich, setBereich] = useState<Teilbereich>(zuletzt);
   const [gewaehlt, setGewaehlt] = useState<string | null>(null);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const leer = !!anlage && !anlage.teile.length && !Object.keys(anlage.gebaeude).length;
   useEffect(() => {
     if (leer) geh("haus");
@@ -350,7 +350,7 @@ export function AnlagePage() {
           geh={geh}
         />
       )}
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }
@@ -706,12 +706,12 @@ function Abfrage({
   const fehler = pruefe(anlage).some((b) => b.art === "fehler");
   const danach = ALLE[ALLE.indexOf(bereich) + 1];
   const waehle = (id: string) => {
-    const t = anlage.teile.find((x) => x.id === id);
+    const baustein = anlage.teile.find((x) => x.id === id);
     const ziel =
-      t &&
-      (t.art === "raum"
+      baustein &&
+      (baustein.art === "raum"
         ? ("raeume" as Schritt)
-        : schritte(anlage, bereichVon(t)).find((x) => ARTEN_JE_SCHRITT[x]?.includes(t.art)));
+        : schritte(anlage, bereichVon(baustein)).find((x) => ARTEN_JE_SCHRITT[x]?.includes(baustein.art)));
     if (ziel && ziel !== hier) geh(ziel);
     setGewaehlt(id);
     zeige(id);

@@ -52,18 +52,18 @@ function Verlauf({ id, name }: { id: string; name: string }) {
   const [aus, toggle] = useAusblenden();
   const key = `${tage}|${bis}`;
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/fuel/history?sourceId=${encodeURIComponent(id)}&tage=${tage}&bis=${bis}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab) setGeladen({ key, h: j.history ?? [] });
+        if (!abgebrochen) setGeladen({ key, h: j.history ?? [] });
       })
       .catch(() => {
-        if (!ab) setGeladen({ key, h: [] });
+        if (!abgebrochen) setGeladen({ key, h: [] });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [id, key]);
 

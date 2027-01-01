@@ -94,7 +94,7 @@ function Schichten({ aufbau, setze }: { aufbau: Aufbau; setze: (f: (x: Aufbau) =
       <h4 className="ui-zwischentitel">Schichten von innen nach außen</h4>
       {(aufbau.art === "dach" || aufbau.art === "wand") && (
         <Haken
-          an={aufbau.hinterlueftet === true}
+          aktiv={aufbau.hinterlueftet === true}
           label="außen hinterlüftet, die Schichten danach zählen nicht mit"
           onChange={(an) =>
             setze((z) => ({

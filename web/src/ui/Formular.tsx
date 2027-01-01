@@ -162,19 +162,19 @@ export function WahlFeld<T extends string | number>({
 
 // Kästchen zum Ankreuzen.
 export function Haken({
-  an,
+  aktiv,
   onChange,
   label,
   disabled,
 }: {
-  an: boolean;
+  aktiv: boolean;
   onChange: (v: boolean) => void;
   label: ReactNode;
   disabled?: boolean;
 }) {
   return (
     <label className="ui-haken">
-      <input type="checkbox" checked={an} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" checked={aktiv} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>{label}</span>
     </label>
   );
@@ -184,18 +184,18 @@ export function Haken({
 export function Mehrfach<T extends string | number>({
   label,
   optionen,
-  an,
+  istGewaehlt,
   onToggle,
 }: {
   label: string;
   optionen: Array<{ v: T; l: string; farbe?: string }>;
-  an: (v: T) => boolean;
+  istGewaehlt: (v: T) => boolean;
   onToggle: (v: T) => void;
 }) {
   return (
     <div className="ui-mehrfach" role="group" aria-label={label}>
       {optionen.map((o) => (
-        <button key={String(o.v)} type="button" aria-pressed={an(o.v)} onClick={() => onToggle(o.v)}>
+        <button key={String(o.v)} type="button" aria-pressed={istGewaehlt(o.v)} onClick={() => onToggle(o.v)}>
           {o.farbe && <span className="ui-punkt" style={{ background: dfarbe(o.farbe) }} />}
           {o.l}
         </button>

@@ -526,7 +526,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
     return x;
   };
 
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     try {
       const [quellenDaten, anmeldung] = await Promise.all(
@@ -750,7 +750,7 @@ export function EinrichtungPage({ navigate }: { navigate: (r: string) => void })
           </>
         )}
       </div>
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

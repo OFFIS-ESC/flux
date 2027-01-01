@@ -170,7 +170,7 @@ function NachrichtenKarte({ wer, name, melde }: { wer: string; name: string; mel
     <>
       <Karte
         titel="Nachrichten aufs Handy"
-        rechts={<Schalter an={angezeigt.empfang.an} label="Nachrichten empfangen" onChange={(an) => emp({ an })} />}
+        rechts={<Schalter aktiv={angezeigt.empfang.an} label="Nachrichten empfangen" onChange={(an) => emp({ an })} />}
         info={
           <>
             <p>
@@ -381,7 +381,7 @@ function RechteKarte({
         {!selbst && eingabe.passwort && (
           <div className="ui-abstand">
             <Haken
-              an={eingabe.wechsel}
+              aktiv={eingabe.wechsel}
               label="Muss beim nächsten Anmelden ein eigenes Passwort festlegen"
               onChange={(wechsel) => setEingabe({ ...eingabe, wechsel })}
             />
@@ -438,7 +438,7 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
       .catch(() => setFehler(true));
   }, []);
 
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   useEffect(lade, [lade]);
   useEffect(() => {
     const h = () => setWer(fuer);
@@ -626,7 +626,7 @@ export function ProfilPage({ navigate }: { navigate: (r: string) => void }) {
         )}
       </Karte>
       {!fremd && <PasswortKarte name={name} busy={busy} tue={tue} />}
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

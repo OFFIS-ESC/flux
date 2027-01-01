@@ -76,7 +76,7 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
       </p>
       <h4 className="ui-zwischentitel">Broker</h4>
       <Haken
-        an={sink.mqttIntern === true}
+        aktiv={sink.mqttIntern === true}
         label="Eingebauten MQTT-Broker von FLUX verwenden"
         onChange={(mqttIntern) => onChange({ mqttIntern })}
       />
@@ -101,7 +101,7 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
         )}
       </Formular>
       <Haken
-        an={sink.haDiscovery === true}
+        aktiv={sink.haDiscovery === true}
         label={
           <>
             In Home Assistant als Gerät anlegen
@@ -193,7 +193,7 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
             </select>
             <div>
               <Haken
-                an={eintrag.retain !== false}
+                aktiv={eintrag.retain !== false}
                 label="Letzten Wert im Broker behalten (retain)"
                 onChange={(retain) => topic(i, { retain })}
               />

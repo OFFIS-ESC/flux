@@ -75,21 +75,21 @@ export function useBilanz(
   const [geladen, setGeladen] = useState<{ key: string; d: Bilanz | null; fehler: boolean } | null>(null);
   useEffect(() => {
     if (!aktiv) return;
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/waerme/bilanz?von=${von}&bis=${bis}&raster=${raster}`)
       .then((r) => {
         if (!r.ok) throw new Error();
         return r.json();
       })
       .then((d) => {
-        if (!ab) setGeladen({ key, d, fehler: false });
+        if (!abgebrochen) setGeladen({ key, d, fehler: false });
       })
       .catch(() => {
-        if (!ab) setGeladen({ key, d: null, fehler: true });
+        if (!abgebrochen) setGeladen({ key, d: null, fehler: true });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [key, aktiv]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -450,18 +450,18 @@ function Tagesverlauf({ zeile, tag, messung }: { zeile: BilanzZeile; tag: string
   const misst = messung === "zaehler" || messung === "fuellstand" || messung === "leistung";
   useEffect(() => {
     if (!misst) return;
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/brennstoff/tag?source=${encodeURIComponent(zeile.id)}&date=${tag}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab) setGeladen({ key, values: j.values ?? [], summe: j.summe ?? 0 });
+        if (!abgebrochen) setGeladen({ key, values: j.values ?? [], summe: j.summe ?? 0 });
       })
       .catch(() => {
-        if (!ab) setGeladen({ key, values: [], summe: 0 });
+        if (!abgebrochen) setGeladen({ key, values: [], summe: 0 });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [key, misst]); // eslint-disable-line react-hooks/exhaustive-deps
 

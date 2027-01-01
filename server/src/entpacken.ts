@@ -96,13 +96,13 @@ export async function entpacke(
     for (const datei of dateien) {
       const kopf = await lies(datei.pos, 30);
       if (kopf.readUInt32LE(0) !== 0x04034b50) throw kaputt("Eintrag");
-      const ab = datei.pos + 30 + kopf.readUInt16LE(26) + kopf.readUInt16LE(28);
+      const datenanfang = datei.pos + 30 + kopf.readUInt16LE(26) + kopf.readUInt16LE(28);
       fs.mkdirSync(path.dirname(datei.nach), { recursive: true });
       if (datei.gross === 0) {
         fs.writeFileSync(datei.nach, "", { mode: datei.modus, flag: "wx" });
         continue;
       }
-      if (ab + datei.gepackt > size) throw kaputt("Eintrag");
+      if (datenanfang + datei.gepackt > size) throw kaputt("Eintrag");
       let crc = 0,
         gelesen = 0;
       const pruefe = new Transform({
@@ -114,7 +114,7 @@ export async function entpacke(
         },
       });
 
-      const quelle = fs.createReadStream(zip, { start: ab, end: ab + datei.gepackt - 1 });
+      const quelle = fs.createReadStream(zip, { start: datenanfang, end: datenanfang + datei.gepackt - 1 });
       const aus = fs.createWriteStream(datei.nach, { mode: datei.modus, flags: "wx" });
       if (datei.art === 8) {
         await pipeline(quelle, createInflateRaw(), pruefe, aus);

@@ -143,8 +143,8 @@ export class Dreame implements Antrieb {
     };
   }
   // Abgeschlossene Fahrten aus der Cloud.
-  async verlauf(ab: number): Promise<Fahrt[]> {
-    return (await this.cloud.verlauf(await this.geraet(), ab, 100)).flatMap((eintrag) => {
+  async verlauf(seit: number): Promise<Fahrt[]> {
+    return (await this.cloud.verlauf(await this.geraet(), seit, 100)).flatMap((eintrag) => {
       let felder: any[];
       try {
         felder = JSON.parse(eintrag.history ?? eintrag.value);

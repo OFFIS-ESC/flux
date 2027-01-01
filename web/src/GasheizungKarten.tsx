@@ -206,7 +206,7 @@ export function Gasheizung({ daten, onVorfuehrung }: { daten: GasDaten; onVorfue
             <Kennlinie
               gas={art as Gas}
               taupunkt={werte.ruecklauf}
-              an={rechnung.an || rechnung.betrieb === "unbekannt"}
+              aktiv={rechnung.an || rechnung.betrieb === "unbekannt"}
             />
           </Karte>
           <Karte titel="Wohin geht das Gas?">
@@ -218,7 +218,7 @@ export function Gasheizung({ daten, onVorfuehrung }: { daten: GasDaten; onVorfue
   );
 }
 
-function Kennlinie({ gas, taupunkt, an }: { gas: Gas; taupunkt: number; an: boolean }) {
+function Kennlinie({ gas, taupunkt, aktiv }: { gas: Gas; taupunkt: number; aktiv: boolean }) {
   const { ref, b: breite, h: hoehe, fs } = useMasse(0.8);
   const X_ANFANG = 20;
   const X_ENDE = 70;
@@ -264,15 +264,15 @@ function Kennlinie({ gas, taupunkt, an }: { gas: Gas; taupunkt: number; an: bool
               </text>
             </g>
           ))}
-          {[20, 30, 40, 50, 60, 70].map((v) => (
+          {[20, 30, 40, 50, 60, 70].map((skalenwert) => (
             <text
-              key={v}
-              x={xVon(v)}
+              key={skalenwert}
+              x={xVon(skalenwert)}
               y={hoehe - randUnten + fs + 5}
-              textAnchor={v === 70 ? "end" : "middle"}
+              textAnchor={skalenwert === 70 ? "end" : "middle"}
               fill="var(--c-neben)"
             >
-              {v}
+              {skalenwert}
             </text>
           ))}
           <text x={(randLinks + breite - randRechts) / 2} y={hoehe - 3} textAnchor="middle" fill="var(--c-neben)">
@@ -300,7 +300,7 @@ function Kennlinie({ gas, taupunkt, an }: { gas: Gas; taupunkt: number; an: bool
             cx={xVon(taupunkt)}
             cy={yVon(eta(taupunkt))}
             r={7}
-            fill={an ? wasserFarbe(taupunkt) : "var(--c-ruhe)"}
+            fill={aktiv ? wasserFarbe(taupunkt) : "var(--c-ruhe)"}
             stroke="var(--c-karte)"
             strokeWidth={2.5}
           />
@@ -310,7 +310,7 @@ function Kennlinie({ gas, taupunkt, an }: { gas: Gas; taupunkt: number; an: bool
             textAnchor={links ? "start" : "end"}
             fontWeight={700}
             fill="var(--c-text)"
-          >{`${zahlText(eta(taupunkt), 0)} % bei ${zahlText(taupunkt, 1)} °C${an ? "" : ", Brenner aus"}`}</text>
+          >{`${zahlText(eta(taupunkt), 0)} % bei ${zahlText(taupunkt, 1)} °C${aktiv ? "" : ", Brenner aus"}`}</text>
         </svg>
       )}
     </div>

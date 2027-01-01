@@ -562,12 +562,12 @@ export interface Rueckmeldung {
 
 // Rückmeldung am unteren Rand. Erfolge verschwinden von selbst, Fehler bleiben.
 export function Meldung({ meldung, onZu }: { meldung: Rueckmeldung | null; onZu: () => void }) {
-  const zu = useRef(onZu);
-  zu.current = onZu;
+  const schliessen = useRef(onZu);
+  schliessen.current = onZu;
   // Erfolge verschwinden von selbst, Fehler bleiben bis zum Schließen stehen.
   useEffect(() => {
     if (!meldung?.ok) return;
-    const t = setTimeout(() => zu.current(), 7000);
+    const t = setTimeout(() => schliessen.current(), 7000);
     return () => clearTimeout(t);
   }, [meldung]);
 
@@ -587,12 +587,12 @@ export function Meldung({ meldung, onZu }: { meldung: Rueckmeldung | null; onZu:
 
 // ---- Schalter Ein/Aus (zeigt den gemeldeten Zustand) -----------------------
 export function Schalter({
-  an,
+  aktiv,
   label,
   onChange,
   disabled = false,
 }: {
-  an: boolean | null;
+  aktiv: boolean | null;
   label: string;
   onChange: (v: boolean) => void;
   disabled?: boolean;
@@ -601,12 +601,12 @@ export function Schalter({
     <button
       type="button"
       role="switch"
-      aria-checked={an === true}
+      aria-checked={aktiv === true}
       aria-label={label}
-      title={an == null ? "Zustand unbekannt" : an ? "Ein" : "Aus"}
+      title={aktiv == null ? "Zustand unbekannt" : aktiv ? "Ein" : "Aus"}
       disabled={disabled}
-      className={`ui-schalter${an ? " an" : an == null ? " unklar" : ""}`}
-      onClick={() => onChange(an !== true)}
+      className={`ui-schalter${aktiv ? " an" : aktiv == null ? " unklar" : ""}`}
+      onClick={() => onChange(aktiv !== true)}
     >
       <span />
     </button>

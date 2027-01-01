@@ -190,13 +190,13 @@ function vereinfache(ecken: Ecke[], tol: number): Ecke[] {
     let weitester = 0,
       stelle = 0;
     for (let i = 1; i < teilstueck.length - 1; i++) {
-      const e =
+      const abstand =
         Math.abs(
           (ende[0] - anfang[0]) * (anfang[1] - teilstueck[i][1]) -
             (anfang[0] - teilstueck[i][0]) * (ende[1] - anfang[1]),
         ) / laenge;
-      if (e > weitester) {
-        weitester = e;
+      if (abstand > weitester) {
+        weitester = abstand;
         stelle = i;
       }
     }

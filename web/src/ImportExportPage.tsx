@@ -77,7 +77,15 @@ async function schicke(pfad: string, datei: File, zusatz: Record<string, unknown
   }
 }
 
-function Bereiche({ liste, an, onChange }: { liste: Bereich[]; an: Set<string>; onChange: (s: Set<string>) => void }) {
+function Bereiche({
+  liste,
+  gewaehlte,
+  onChange,
+}: {
+  liste: Bereich[];
+  gewaehlte: Set<string>;
+  onChange: (s: Set<string>) => void;
+}) {
   return (
     <>
       <div className="ui-reihe" style={{ marginBottom: 6 }}>
@@ -88,7 +96,7 @@ function Bereiche({ liste, an, onChange }: { liste: Bereich[]; an: Set<string>; 
           Keine
         </button>
         <span className="ui-neben">
-          {an.size} von {liste.length} gewählt
+          {gewaehlte.size} von {liste.length} gewählt
         </span>
       </div>
       <div className="qu-auswahl ie-bereiche">
@@ -96,7 +104,7 @@ function Bereiche({ liste, an, onChange }: { liste: Bereich[]; an: Set<string>; 
           {liste.map((bereich) => (
             <Haken
               key={bereich.key}
-              an={an.has(bereich.key)}
+              aktiv={gewaehlte.has(bereich.key)}
               label={
                 <>
                   {bereich.label}
@@ -104,7 +112,7 @@ function Bereiche({ liste, an, onChange }: { liste: Bereich[]; an: Set<string>; 
                 </>
               }
               onChange={(v) => {
-                const n = new Set(an);
+                const n = new Set(gewaehlte);
                 if (v) {
                   n.add(bereich.key);
                 } else {
@@ -230,7 +238,7 @@ export function ImportExportPage() {
   const [dModus, setDModus] = useState<"skip" | "overwrite">("skip");
   const [busy, setBusy] = useState("");
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     setFehler(false);
     try {
@@ -250,23 +258,23 @@ export function ImportExportPage() {
   const falsch = !von || !bis || von > bis;
   useEffect(() => {
     if (art !== "daten" || falsch) return;
-    let ab = false;
+    let abgebrochen = false;
     setVorschau(undefined);
     const wecker = setTimeout(
       () =>
         fetch(`api/data/export/preview?von=${von}&bis=${bis}`)
           .then((r) => r.json())
           .then((j) => {
-            if (!ab) setVorschau(j?.ok ? j : null);
+            if (!abgebrochen) setVorschau(j?.ok ? j : null);
           })
           .catch(() => {
-            if (!ab) setVorschau(null);
+            if (!abgebrochen) setVorschau(null);
           }),
       300,
     );
 
     return () => {
-      ab = true;
+      abgebrochen = true;
       clearTimeout(wecker);
     };
   }, [art, von, bis, falsch]);
@@ -423,7 +431,7 @@ export function ImportExportPage() {
             )}
             {bereiche && (
               <>
-                <Bereiche liste={bereiche} an={exportwahl} onChange={setExportwahl} />
+                <Bereiche liste={bereiche} gewaehlte={exportwahl} onChange={setExportwahl} />
                 <p className="ui-neben ui-abstand">
                   Die Datei kann Passwörter, Zugangsschlüssel und Zutrittscodes im Klartext enthalten. Bewahre sie
                   sicher auf und gib sie nicht weiter.
@@ -446,7 +454,7 @@ export function ImportExportPage() {
             </div>
             {datei && (
               <div style={{ marginTop: 12 }}>
-                <Bereiche liste={datei.liste} an={importwahl} onChange={setImportwahl} />
+                <Bereiche liste={datei.liste} gewaehlte={importwahl} onChange={setImportwahl} />
                 <h4 className="ui-zwischentitel">Vorhandene Einträge</h4>
                 <Umschalter
                   label="Vorhandene Einträge"
@@ -600,7 +608,7 @@ export function ImportExportPage() {
           </Karte>
         </>
       )}
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

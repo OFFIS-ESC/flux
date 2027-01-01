@@ -187,7 +187,7 @@ export function GrundrissKarte({
   function rueck(ziehen: Zieh): Punkt {
     const eigenePunkte = hier.flatMap((r) => r.punkte);
     const punkteDarunter = unten.flatMap((r) => r.punkte);
-    const an = (k: 0 | 1) =>
+    const ausrichten = (k: 0 | 1) =>
       fang(
         eigenePunkte.map((q) => q[k]),
         punkteDarunter.map((q) => q[k]),
@@ -196,7 +196,7 @@ export function GrundrissKarte({
         0.12,
       );
 
-    return [rund(an(0)), rund(an(1))];
+    return [rund(ausrichten(0)), rund(ausrichten(1))];
   }
 
   const gesamtrahmen = rahmen([...[...hier, ...unten].map((r) => r.punkte), ...(bild ? [bildRahmen(bild)] : [])]);
@@ -343,7 +343,7 @@ export function GrundrissKarte({
   // Ecken beim Aufziehen rasten wie sonst an den Wänden der anderen Räume ein.
   const ranFang = ([x, y]: Punkt): Punkt => {
     const punkte = [...hier, ...unten].flatMap((r) => r.punkte);
-    const an = (zahlwert: number, achse: 0 | 1) =>
+    const fangen = (zahlwert: number, achse: 0 | 1) =>
       rund(
         zahlwert +
           fang(
@@ -355,7 +355,7 @@ export function GrundrissKarte({
           ),
       );
 
-    return [an(x, 0), an(y, 1)];
+    return [fangen(x, 0), fangen(y, 1)];
   };
 
   const hebeAn = (ereignis: Zeiger) => {
@@ -975,7 +975,7 @@ export function GrundrissKarte({
                   .map((raum) => {
                     const punkte = punkteVon(raum);
                     const schild = schildPlatz(punkte);
-                    const an = raum.raum === wahl;
+                    const aktiv = raum.raum === wahl;
                     const kalt = anlage.teile.find((t) => t.id === raum.raum)?.werte.unbeheizt === true;
                     const raumname = name(raum.raum);
                     const schildgroesse = Math.min(
@@ -985,12 +985,12 @@ export function GrundrissKarte({
                     return (
                       <g key={raum.raum}>
                         <polygon
-                          className={`gr-raum${an ? " an" : ""}${kalt ? " kalt" : ""}`}
-                          strokeWidth={schriftgroesse * (an ? 0.7 : 0.08)}
+                          className={`gr-raum${aktiv ? " an" : ""}${kalt ? " kalt" : ""}`}
+                          strokeWidth={schriftgroesse * (aktiv ? 0.7 : 0.08)}
                           points={punkte.join(" ")}
                           tabIndex={0}
                           role="button"
-                          aria-pressed={an}
+                          aria-pressed={aktiv}
                           aria-label={`${raumname}, ${zahlText(flaecheVon(punkte), 1)} m²`}
                           onKeyDown={(ereignis) => {
                             if (ereignis.key === "Enter" || ereignis.key === " ") {
@@ -1006,7 +1006,7 @@ export function GrundrissKarte({
                               >
                             )[ereignis.key];
 
-                            if (punkt && an) {
+                            if (punkt && aktiv) {
                               ereignis.preventDefault();
                               setzePunkte(schieb(raum.punkte, punkt[0] * RASTER, punkt[1] * RASTER));
                             }

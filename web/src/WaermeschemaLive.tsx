@@ -14,7 +14,7 @@ export function WaermeschemaLive({ gruende }: { gruende: string[] }) {
   const [daten, setDaten] = useState<(Live & { anlage: Anlage | null }) | null>(null);
   const [fehler, setFehler] = useState(false);
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const lade = () =>
       fetch("api/anlage/live")
         .then((r) => {
@@ -22,19 +22,19 @@ export function WaermeschemaLive({ gruende }: { gruende: string[] }) {
           return r.json();
         })
         .then((j) => {
-          if (!ab) {
+          if (!abgebrochen) {
             setDaten(j);
             setFehler(false);
           }
         })
         .catch(() => {
-          if (!ab) setFehler(true);
+          if (!abgebrochen) setFehler(true);
         });
 
     void lade();
     const wecker = setInterval(lade, 5000);
     return () => {
-      ab = true;
+      abgebrochen = true;
       clearInterval(wecker);
     };
   }, []);

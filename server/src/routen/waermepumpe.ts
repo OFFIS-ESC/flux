@@ -985,15 +985,15 @@ router.get("/api/waerme/live", (_req, res) => {
     });
 
   const mit = (art: string) => geraete.some((g) => g.art === art);
-  const bauVon = (k: (typeof kessel)[number]) =>
+  const bauVon = (kennung: (typeof kessel)[number]) =>
     kesselBau(
       bestaetigt(),
-      k.id,
-      { art: k.art, brennwert: k.brennwert },
+      kennung.id,
+      { art: kennung.art, brennwert: kennung.brennwert },
       {
         solar: mit("solar"),
         heizstab: mit("heizstab"),
-        tank: warmwasserspeicher.da || k.warmwasser,
+        tank: warmwasserspeicher.da || kennung.warmwasser,
         kesselWw: mit("wp"),
       },
     );
@@ -1179,7 +1179,7 @@ router.get("/api/warmwasser/verlauf", (req, res) => {
   const mehrere = speicherListe(getSources()).length > 1;
   const tank = speicher(getSources(), text(req.query.speicher));
   const rows = db.getWarmwasser(vonTs, bisTs, tank.id);
-  const up = rows.filter((r) => r.tankUp != null).map((r) => ({ t: r.ts, v: r.tankUp as number }));
+  const oben = rows.filter((r) => r.tankUp != null).map((r) => ({ t: r.ts, v: r.tankUp as number }));
   const down = rows.filter((r) => r.tankDown != null).map((r) => ({ t: r.ts, v: r.tankDown as number }));
   // Label der aktiven Warmwasserquelle (für die Anzeige der Feldnamen).
   const wtSrc = getSources().find((s) => s.id === tank.id && s.enabled !== false);
@@ -1190,7 +1190,7 @@ router.get("/api/warmwasser/verlauf", (req, res) => {
     bis: bisTs,
     configured: !!wtSrc,
     series: [
-      { key: "tankUp", label: upLabel, unit: "°C", points: up },
+      { key: "tankUp", label: upLabel, unit: "°C", points: oben },
       ...(down.length || (wtSrc && feldMit(wtSrc, "unten"))
         ? [{ key: "tankDown", label: downLabel, unit: "°C", points: down }]
         : []),

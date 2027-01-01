@@ -407,14 +407,20 @@ router.post("/api/acspeicher/modbus/backup", async (req, res) => {
   if (!src || effConnection(src) !== "modbus") {
     return res.status(400).json({ ok: false, error: "kein Modbus-AC-Speicher mit dieser ID" });
   }
-  const on = req.body?.on === true;
+  const einschalten = req.body?.on === true;
   const host = (src.url || "")
     .replace(/^\w+:\/\//, "")
     .replace(/[/:].*$/, "")
     .trim();
   try {
-    await setMarstekModbusBackup(host, src.modbusPort ?? 502, src.modbusUnitId ?? 1, src.timeoutMs ?? 4000, on);
-    db.addLog(db.LOG_LEVELS.info, "acspeicher", `Modbus Backup ${on ? "an" : "aus"} an ${src.label}`);
+    await setMarstekModbusBackup(
+      host,
+      src.modbusPort ?? 502,
+      src.modbusUnitId ?? 1,
+      src.timeoutMs ?? 4000,
+      einschalten,
+    );
+    db.addLog(db.LOG_LEVELS.info, "acspeicher", `Modbus Backup ${einschalten ? "an" : "aus"} an ${src.label}`);
     res.json({ ok: true });
   } catch (e: any) {
     res.status(500).json({ ok: false, error: e?.message ?? String(e) });

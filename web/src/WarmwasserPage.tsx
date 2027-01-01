@@ -101,12 +101,12 @@ function Verlauf({ formel, frage }: { formel: string | null; frage: string }) {
   }, [spanne, offset]);
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     setGeladen(null);
     fetch(`api/warmwasser/verlauf?von=${encodeURIComponent(lokal(von))}&bis=${encodeURIComponent(lokal(bis))}${frage}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab) {
+        if (!abgebrochen) {
           setGeladen({
             series: j.series ?? [],
             aktivitaet: j.aktivitaet ?? null,
@@ -116,11 +116,11 @@ function Verlauf({ formel, frage }: { formel: string | null; frage: string }) {
         }
       })
       .catch(() => {
-        if (!ab) setGeladen({ series: [], aktivitaet: null, erzeuger: [], da: true });
+        if (!abgebrochen) setGeladen({ series: [], aktivitaet: null, erzeuger: [], da: true });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [von, bis, frage]);
 
@@ -255,21 +255,21 @@ export function WarmwasserPage() {
   );
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     setLaden(true);
     lade()
       .then((d) => {
-        if (!ab) setKpi(d);
+        if (!abgebrochen) setKpi(d);
       })
       .catch(() => {
-        if (!ab) setKpi(null);
+        if (!abgebrochen) setKpi(null);
       })
       .finally(() => {
-        if (!ab) setLaden(false);
+        if (!abgebrochen) setLaden(false);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [lade]);
 

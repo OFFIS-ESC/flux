@@ -417,12 +417,12 @@ async function uebernimm(plan: Plan): Promise<void> {
   const battAb = Math.min(...plan.entladen.map((t) => anfang(t) ?? Infinity));
   let ohnePv = 0;
 
-  for (const [i, t0] of blocks.entries()) {
-    const t1 = Math.min(folge(t0), Math.floor(Date.now() / STUNDE) * STUNDE);
-    stand.monat = new Date(t0).toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+  for (const [i, blockanfang] of blocks.entries()) {
+    const blockende = Math.min(folge(blockanfang), Math.floor(Date.now() / STUNDE) * STUNDE);
+    stand.monat = new Date(blockanfang).toLocaleDateString("de-DE", { month: "long", year: "numeric" });
     stand.anteil = i / blocks.length;
-    if (t1 <= t0) break;
-    const roh = await frage(t0, "hour", t1);
+    if (blockende <= blockanfang) break;
+    const roh = await frage(blockanfang, "hour", blockende);
     for (const id of statistik) {
       const x = lies(roh[id] ?? [], letzter.get(id) ?? null, mittelIds.has(id), einheit(id));
       letzter.set(id, x.letzter);
@@ -462,7 +462,7 @@ async function uebernimm(plan: Plan): Promise<void> {
     };
 
     const stunden = [...new Set([...reihen.values()].flatMap((r) => [...r.keys()]))]
-      .filter((t) => t < t1)
+      .filter((t) => t < blockende)
       .sort((a, b) => a - b);
 
     for (const stunde of stunden) {

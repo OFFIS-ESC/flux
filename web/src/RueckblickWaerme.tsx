@@ -40,16 +40,16 @@ export function RueckblickWaerme({ von, bis }: { von: string; bis: string }) {
 
   useEffect(() => {
     if (!sichtbar) return;
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/waerme/energiekosten?von=${von}&bis=${bis}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab && j.ok) setGeladen({ key, k: j });
+        if (!abgebrochen && j.ok) setGeladen({ key, k: j });
       })
       .catch(() => {});
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [sichtbar, key]); // eslint-disable-line react-hooks/exhaustive-deps
 

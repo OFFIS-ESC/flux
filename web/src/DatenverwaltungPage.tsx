@@ -84,7 +84,7 @@ export function DatenverwaltungPage() {
   const [schema, setSchema] = useState<Array<{ table: string; columns: Array<{ name: string }> }>>([]);
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async (jahrgewaehlt: number) => {
     setFehler(false);
     try {
@@ -106,19 +106,19 @@ export function DatenverwaltungPage() {
 
   useEffect(() => {
     if (!tag) return;
-    let ab = false;
+    let abgebrochen = false;
     setTeile(undefined);
     fetch(`api/data/day?date=${tag}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab) setTeile(j.ok ? j.parts : null);
+        if (!abgebrochen) setTeile(j.ok ? j.parts : null);
       })
       .catch(() => {
-        if (!ab) setTeile(null);
+        if (!abgebrochen) setTeile(null);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [tag]);
 
@@ -425,7 +425,7 @@ export function DatenverwaltungPage() {
           ))}
         </details>
       </details>
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

@@ -60,9 +60,9 @@ export function MesswertAuswahl({
   const alle: Punktwahl[] = [...liste, ...fremd];
   if (!alle.length) return <div className="ui-neben">{leer}</div>;
   const suchtext = suche.trim().toLowerCase();
-  const an = (p: Punktwahl) => !!p.fest || gewaehlt.includes(p.id);
+  const istGewaehlt = (p: Punktwahl) => !!p.fest || gewaehlt.includes(p.id);
   const sicht = alle.filter(
-    (p) => (!suchtext || `${p.l} ${p.h ?? ""} ${p.id}`.toLowerCase().includes(suchtext)) && (!nur || an(p)),
+    (p) => (!suchtext || `${p.l} ${p.h ?? ""} ${p.id}`.toLowerCase().includes(suchtext)) && (!nur || istGewaehlt(p)),
   );
   const gruppen = [...new Set(sicht.map((p) => p.gruppe ?? ""))];
   return (
@@ -78,7 +78,7 @@ export function MesswertAuswahl({
             value={suche}
             onChange={(e) => setSuche(e.target.value)}
           />
-          <Haken an={nur} label="nur gewählte" onChange={setNur} />
+          <Haken aktiv={nur} label="nur gewählte" onChange={setNur} />
         </div>
       )}
       <div className="qu-auswahl">
@@ -91,7 +91,7 @@ export function MesswertAuswahl({
                 .map((punktwahl) => (
                   <Haken
                     key={punktwahl.id}
-                    an={an(punktwahl)}
+                    aktiv={istGewaehlt(punktwahl)}
                     disabled={punktwahl.fest}
                     onChange={(v) =>
                       onChange(v ? [...gewaehlt, punktwahl.id] : gewaehlt.filter((x) => x !== punktwahl.id))
@@ -154,11 +154,11 @@ export function Aufzeichnung({
     if (quelle.role === "pleosVehicle") return;
     const url =
       quelle.role === "ccuHub" ? "api/ccu/devices" : `api/source/datapoints?sourceId=${encodeURIComponent(quelle.id)}`;
-    let ab = false;
+    let abgebrochen = false;
     fetch(url)
       .then((r) => r.json())
       .then((daten) => {
-        if (!ab) {
+        if (!abgebrochen) {
           setListe(
             quelle.role === "ccuHub"
               ? (daten.devices ?? [])
@@ -175,11 +175,11 @@ export function Aufzeichnung({
         }
       })
       .catch(() => {
-        if (!ab) setListe([]);
+        if (!abgebrochen) setListe([]);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [quelle.id, quelle.role]);
 
@@ -188,7 +188,7 @@ export function Aufzeichnung({
       <p className="ui-neben">Gewählte Messwerte werden mit Zeitstempel gespeichert und stehen als Verlauf bereit.</p>
       {quelle.role === "pleosVehicle" && (
         <Haken
-          an={quelle.pleosPersistPos === true}
+          aktiv={quelle.pleosPersistPos === true}
           label="Standorte, für die Karte mit den Fahrten"
           onChange={(pleosPersistPos) => set({ pleosPersistPos })}
         />
@@ -201,7 +201,7 @@ export function Aufzeichnung({
       />
       {leistung && (
         <Haken
-          an={!!quelle.persistPower}
+          aktiv={!!quelle.persistPower}
           label="Elektrische Leistung der verknüpften Quelle fein aufgelöst aufzeichnen"
           onChange={(persistPower) => set({ persistPower })}
         />
@@ -225,21 +225,21 @@ export function FuehlerOrte({ quelle, set }: { quelle: Quelle; set: (p: Partial<
   const [fuehlerliste, setFuehlerliste] = useState<Fuehler[] | null>(null);
   const [regler, setRegler] = useState<Array<{ id: string; name: string }>>([]);
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/source/fuehler?sourceId=${encodeURIComponent(quelle.id)}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab) {
+        if (!abgebrochen) {
           setFuehlerliste(Array.isArray(j.fuehler) ? j.fuehler : []);
           setRegler(j.regler ?? []);
         }
       })
       .catch(() => {
-        if (!ab) setFuehlerliste([]);
+        if (!abgebrochen) setFuehlerliste([]);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [quelle.id]);
 

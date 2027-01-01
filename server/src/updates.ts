@@ -54,7 +54,7 @@ let cache: Pick<UpdateStand, "neueste" | "url" | "notizen" | "datum" | "geprueft
   fehler: null,
 };
 
-const an = () => db.getSettingRaw("updateSuche") !== "aus";
+const sucheAktiv = () => db.getSettingRaw("updateSuche") !== "aus";
 // Suche nach neuen Versionen ein- oder ausschalten.
 export const setzeUpdateSuche = (v: boolean) => db.setSettingRaw("updateSuche", v ? "an" : "aus");
 
@@ -64,7 +64,7 @@ export function updateStand(aktuell: string): UpdateStand {
     aktuell,
     ...cache,
     verfuegbar: istNeuer(cache.neueste, aktuell),
-    an: an(),
+    an: sucheAktiv(),
     nachts: nachts(),
     nachtsUhr: nachtsUhr(),
     art: ALS_APP ? "homeassistant" : process.env.FLUX_CONTAINER ? "container" : "direkt",
@@ -152,7 +152,7 @@ export async function pruefeNachts(aktuell: string, jetzt = new Date()): Promise
   if (ergebnis && !ergebnis.ok && !fehl.has(ergebnis.nach)) {
     db.setSettingRaw("updateGescheitert", [...fehl.add(ergebnis.nach)].slice(-20).join(","));
   }
-  if (!nachts() || !an() || !einspielen.moeglich || einspielen.lauf) return "aus";
+  if (!nachts() || !sucheAktiv() || !einspielen.moeglich || einspielen.lauf) return "aus";
   // Zehn Minuten Abstand zur vollen Stunde, dann sind Viertelstunde und Schaltpunkte vorbei.
   if (
     jetzt.getHours() !== nachtsUhr() ||
@@ -178,7 +178,7 @@ export async function pruefeNachts(aktuell: string, jetzt = new Date()): Promise
 // Regelmäßig nach Updates suchen.
 export function starteUpdateSuche(aktuell: string): void {
   const lauf = async () => {
-    if (!an()) return;
+    if (!sucheAktiv()) return;
     const stand = await sucheUpdate(aktuell);
     if (!stand.verfuegbar || db.getSettingRaw("updateGemeldet") === stand.neueste) return;
     db.setSettingRaw("updateGemeldet", stand.neueste!);

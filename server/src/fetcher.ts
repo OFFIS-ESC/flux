@@ -384,7 +384,7 @@ async function leseHausSystem(src: SourceConfig) {
     const { hub, licht } = leseHaus(src, await entitaeten(src.hubTyp as SystemArt));
     setHubSnapshot(src.id, hub);
     setHueSnapshot(src.id, licht);
-    const an = licht.subDevices.filter((x) => x.on).length;
+    const eingeschaltet = licht.subDevices.filter((x) => x.on).length;
     const offen = hub.subDevices.filter((x) => x.kind === "contact" && x.wert === true).length;
     const anzahl = (k: string) => hub.subDevices.filter((x) => x.kind === k).length;
     return {
@@ -392,7 +392,7 @@ async function leseHausSystem(src: SourceConfig) {
       display: [
         { label: "Geräte", value: hub.geraeteAnzahl, unit: "" },
         ...(licht.subDevices.length
-          ? [{ label: "Leuchten an", value: `${an} / ${licht.subDevices.length}`, unit: "" }]
+          ? [{ label: "Leuchten an", value: `${eingeschaltet} / ${licht.subDevices.length}`, unit: "" }]
           : []),
         ...(anzahl("contact") ? [{ label: "Kontakte offen", value: `${offen} / ${anzahl("contact")}`, unit: "" }] : []),
       ],
@@ -461,8 +461,8 @@ async function leseMarstekUdp(src: SourceConfig) {
   const leistung = marstekBatteryPowerW(reading);
   if (leistung != null) values.power = leistung;
   const bat = reading.bat ?? {};
-  const es = reading.es ?? {};
-  const soc = numOr(bat.soc ?? es.bat_soc ?? es.soc);
+  const energiedaten = reading.es ?? {};
+  const soc = numOr(bat.soc ?? energiedaten.bat_soc ?? energiedaten.soc);
   if (soc != null) values.soc = soc;
   const temp = numOr(bat.temp ?? bat.temperature);
   if (temp != null) values.temperature = temp;

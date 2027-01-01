@@ -124,13 +124,13 @@ export class ValetudoRobo {
       const umriss = rahmen([punkte])!;
       const pixel: number[] = [];
       for (let y = Math.floor(umriss.y / RASTERWEITE); y <= (umriss.y + umriss.h) / RASTERWEITE; y++) {
-        let ab = -1;
+        let laufanfang = -1;
         for (let x = Math.floor(umriss.x / RASTERWEITE); x <= (umriss.x + umriss.b) / RASTERWEITE + 1; x++) {
           const da = innen([(x + 0.5) * RASTERWEITE, (y + 0.5) * RASTERWEITE], punkte);
-          if (da && ab < 0) ab = x;
-          if (!da && ab >= 0) {
-            pixel.push(ab, y, x - ab);
-            ab = -1;
+          if (da && laufanfang < 0) laufanfang = x;
+          if (!da && laufanfang >= 0) {
+            pixel.push(laufanfang, y, x - laufanfang);
+            laufanfang = -1;
           }
         }
       }

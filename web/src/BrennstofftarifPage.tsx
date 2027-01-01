@@ -103,7 +103,7 @@ export function BrennstofftarifPage() {
 function Inhalt({ stand, lade, bloecke }: { stand: BrennstoffStand; lade: () => void; bloecke: readonly Block[] }) {
   const tarif = useTarif("Brennstofftarif & Zähler", bloecke);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   if (!tarif.bereit) return tarif.laden;
   const { zeiten, heute, zeitraum, zahl, akt, setze } = tarif;
   const jetzt = (b: Block) => giltAm(zeiten[b], heute)!.werte;
@@ -233,7 +233,7 @@ function Inhalt({ stand, lade, bloecke }: { stand: BrennstoffStand; lade: () => 
         <Ablesungen key={z.id} zaehler={z} zaehlt={stand.arten[z.art].vertrag} schicke={schicke} />
       ))}
       {tarif.leiste}
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

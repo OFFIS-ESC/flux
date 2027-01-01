@@ -112,11 +112,11 @@ export function HaHaus({
   }, [nimm, PFAD]);
 
   if (!stand?.verbunden) return null;
-  const setze = (ids: string[], an: boolean) =>
+  const setze = (ids: string[], aktiv: boolean) =>
     setWahl((bisherige) => {
       const neu = new Set(bisherige);
       for (const i of ids) {
-        if (an) {
+        if (aktiv) {
           neu.add(i);
         } else {
           neu.delete(i);

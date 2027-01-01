@@ -63,7 +63,7 @@ export function Kompakt({
   const hausbreite = tank ? 172 : 356;
   const hausmitte = tank ? 88 : 180;
   const kAn = (kessel?.kw ?? 0) > 0;
-  const an = heizAktiv || wwAktiv;
+  const laeuft = heizAktiv || wwAktiv;
   const TEXTFARBE = "var(--c-text)";
   const NEBENFARBE = "var(--c-neben)";
   const rohr = (d: string, farbe: string, ov: string | null) => (
@@ -169,8 +169,8 @@ export function Kompakt({
       {rohr(rlHeiz, INAKTIV, null)}
       {tank && rohr(vlWw, INAKTIV, null)}
       {rohr(rlWw, INAKTIV, null)}
-      {an && rohr(wwAktiv ? rlWw : rlHeiz, farben.rl, farben.rlOv)}
-      {an && rohr(wwAktiv ? vlWw : vlHeiz, farben.vl, farben.vlOv)}
+      {laeuft && rohr(wwAktiv ? rlWw : rlHeiz, farben.rl, farben.rlOv)}
+      {laeuft && rohr(wwAktiv ? vlWw : vlHeiz, farben.vl, farben.vlOv)}
       {kasten(24, 100, 312, 88, kompAn ? "var(--c-aktiv)" : "var(--c-bedienrand)")}
       {text(
         40,

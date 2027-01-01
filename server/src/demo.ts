@@ -604,13 +604,13 @@ function schreibeVerlauf(jetzt: number): Haus {
       const anfang = beispielhaus.t;
       beispielhaus.rechne(anfang + VIERTELSTUNDE / 3);
       const strom = beispielhaus.w.wp / 12000;
-      const an = beispielhaus.wpArt;
-      const taut = beispielhaus.abtauen > 0 && an ? 1 : 0;
+      const betriebsart = beispielhaus.wpArt;
+      const taut = beispielhaus.abtauen > 0 && betriebsart ? 1 : 0;
       const waerme = beispielhaus.wpTh / 12;
       kennzahlen.n++;
       kennzahlen.temp += beispielhaus.temp;
       kennzahlen.strom += strom;
-      if (an) {
+      if (betriebsart) {
         const frequenz = Number(beispielhaus.wp().Compressor_Freq);
         kennzahlen.hzMin = Math.min(kennzahlen.hzMin, frequenz);
         kennzahlen.hzMax = Math.max(kennzahlen.hzMax, frequenz);
@@ -618,7 +618,7 @@ function schreibeVerlauf(jetzt: number): Haus {
         kennzahlen.an += 1 / 12;
         kennzahlen.nAn++;
         kennzahlen.tempAn += beispielhaus.temp;
-        if (an === 1) {
+        if (betriebsart === 1) {
           kennzahlen.heizH += 1 / 12;
           kennzahlen.elH += strom;
           kennzahlen.thH += waerme;
@@ -637,15 +637,15 @@ function schreibeVerlauf(jetzt: number): Haus {
         kennzahlen.ruhe += strom;
       }
 
-      if (an && !lief) kennzahlen.takte++;
+      if (betriebsart && !lief) kennzahlen.takte++;
       if (taut && !taute) kennzahlen.taut++;
-      lief = an ? 1 : 0;
+      lief = betriebsart ? 1 : 0;
       taute = taut;
       if (anfang >= rohAb) {
         const w = beispielhaus.wp();
         const t = sek(beispielhaus.t);
         for (const [n, l] of felder) roh("demo_wp", t, l, w[n]);
-        roh("demo_wp", t, "_ModusCode", an === 2 ? 2 : 1);
+        roh("demo_wp", t, "_ModusCode", betriebsart === 2 ? 2 : 1);
         leistung("demo_wp", t, Math.round(beispielhaus.w.wp));
       }
 

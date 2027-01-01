@@ -60,10 +60,10 @@ export function Startseite({
       );
       zeige(jetzt.current);
     };
-    const ro = new ResizeObserver(miss);
-    ro.observe(element);
+    const groessenwaechter = new ResizeObserver(miss);
+    groessenwaechter.observe(element);
     const nachbarn = () => {
-      for (const x of element.parentElement?.children ?? []) if (x !== element) ro.observe(x);
+      for (const x of element.parentElement?.children ?? []) if (x !== element) groessenwaechter.observe(x);
       miss();
     };
     const beobachter = new MutationObserver(nachbarn);
@@ -75,7 +75,7 @@ export function Startseite({
     };
     window.addEventListener(ZUR_MITTE, heim);
     return () => {
-      ro.disconnect();
+      groessenwaechter.disconnect();
       beobachter.disconnect();
       window.removeEventListener(ZUR_MITTE, heim);
     };

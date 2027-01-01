@@ -167,17 +167,17 @@ export async function schalteHueLicht(
   host: string,
   appKey: string,
   serviceId: string,
-  on: boolean,
+  einschalten: boolean,
   brightness?: number,
   colorX?: number,
   colorY?: number,
 ): Promise<{ ok: boolean; error?: string }> {
   if (!host || !appKey || !serviceId) return { ok: false, error: "Host/Key/ID fehlt" };
-  const body: any = { on: { on } };
-  if (on && brightness != null && Number.isFinite(brightness)) {
+  const body: any = { on: { on: einschalten } };
+  if (einschalten && brightness != null && Number.isFinite(brightness)) {
     body.dimming = { brightness: Math.max(0, Math.min(100, brightness)) };
   }
-  if (on && colorX != null && colorY != null && Number.isFinite(colorX) && Number.isFinite(colorY)) {
+  if (einschalten && colorX != null && colorY != null && Number.isFinite(colorX) && Number.isFinite(colorY)) {
     body.color = { xy: { x: colorX, y: colorY } };
   }
   try {

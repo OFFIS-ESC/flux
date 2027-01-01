@@ -473,8 +473,8 @@ class Ausgang {
     ); // den gültigen Wert gleich zurückmelden
   }
   // Ereignisstrom von openHAB, nur solange etwas freigegeben ist.
-  private hoere(zugang: Zugang, an: boolean): void {
-    if (!an) {
+  private hoere(zugang: Zugang, aktiv: boolean): void {
+    if (!aktiv) {
       this.strom?.abort();
       this.strom = null;
       return;

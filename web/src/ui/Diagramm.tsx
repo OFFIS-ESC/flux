@@ -190,15 +190,19 @@ export function BalkenDiagramm({
   const achseLinks = achse(0, hoch || (tief ? tief * 0.05 : 1));
   if (tief > 0) {
     // Gleicher Maßstab nach oben und unten, sonst wären die Balken nicht vergleichbar.
-    const G = niceScale(Math.max(hoch, tief), hoch > 0 && Math.min(hoch, tief) > Math.max(hoch, tief) * 0.4 ? 2 : 4);
-    const st = G.ticks[1];
-    const o = Math.ceil(hoch / st - 1e-9);
-    const u = Math.ceil(tief / st - 1e-9);
-    achseLinks.max = o * st;
-    achseLinks.min = tief < st * 0.5 ? -tief * 1.15 : -u * st;
-    achseLinks.ticks = Array.from({ length: o + u + 1 }, (_, k) => +((k - u) * st).toFixed(6)).filter(
-      (t) => t >= achseLinks.min - 1e-9,
+    const gemeinsam = niceScale(
+      Math.max(hoch, tief),
+      hoch > 0 && Math.min(hoch, tief) > Math.max(hoch, tief) * 0.4 ? 2 : 4,
     );
+    const schritt = gemeinsam.ticks[1];
+    const schritteOben = Math.ceil(hoch / schritt - 1e-9);
+    const schritteUnten = Math.ceil(tief / schritt - 1e-9);
+    achseLinks.max = schritteOben * schritt;
+    achseLinks.min = tief < schritt * 0.5 ? -tief * 1.15 : -schritteUnten * schritt;
+    achseLinks.ticks = Array.from(
+      { length: schritteOben + schritteUnten + 1 },
+      (_, k) => +((k - schritteUnten) * schritt).toFixed(6),
+    ).filter((t) => t >= achseLinks.min - 1e-9);
   }
 
   const rechteZahlen = zahlen(rechtsReihen);
@@ -321,17 +325,17 @@ export function BalkenDiagramm({
                 </pattern>
               ))}
           </defs>
-          {achseLinks.ticks.map((t) => (
-            <g key={t}>
+          {achseLinks.ticks.map((skalenwert) => (
+            <g key={skalenwert}>
               <line
                 x1={randLinks}
                 x2={breite - randRechts}
-                y1={yVon(t)}
-                y2={yVon(t)}
-                stroke={t === 0 ? "var(--c-null)" : RASTER}
+                y1={yVon(skalenwert)}
+                y2={yVon(skalenwert)}
+                stroke={skalenwert === 0 ? "var(--c-null)" : RASTER}
               />
-              <text x={randLinks - 6} y={yVon(t) + fs * 0.35} textAnchor="end" fill={TEXT}>
-                {achsentext(t)}
+              <text x={randLinks - 6} y={yVon(skalenwert) + fs * 0.35} textAnchor="end" fill={TEXT}>
+                {achsentext(skalenwert)}
               </text>
             </g>
           ))}
@@ -618,22 +622,22 @@ export function ZeitDiagramm({
     setAkt(px >= randLinks && px <= randLinks + innenbreite ? von + ((px - randLinks) / innenbreite) * spanne : null);
   };
 
-  const zeilen = (t: number) => [
-    ...linien.flatMap((l) => {
-      const p = naechster(l.punkte, t);
-      return p
+  const zeilen = (zeit: number) => [
+    ...linien.flatMap((linie) => {
+      const punkt = naechster(linie.punkte, zeit);
+      return punkt
         ? [
             {
-              label: l.label,
-              wert: `${zahlText(p[1], nachkommastellen)} ${einheit}`,
-              farbe: l.farbe as string | undefined,
+              label: linie.label,
+              wert: `${zahlText(punkt[1], nachkommastellen)} ${einheit}`,
+              farbe: linie.farbe as string | undefined,
             },
           ]
         : [];
     }),
-    ...(extra?.(t) ?? []).map((z) => ({ ...z, farbe: z.farbe })),
+    ...(extra?.(zeit) ?? []).map((z) => ({ ...z, farbe: z.farbe })),
     ...baender
-      .filter((k) => k.von <= t && k.bis >= t)
+      .filter((k) => k.von <= zeit && k.bis >= zeit)
       .map((k) => ({ label: `${k.label} aktiv`, wert: "", farbe: k.farbe as string | undefined })),
   ];
 
@@ -860,14 +864,14 @@ export function StreuDiagramm({
           <text x={randLinks + innenbreite / 2} y={hoehe - 4} textAnchor="middle" fill={TEXT}>
             {xName} in {xEinheit}
           </text>
-          {reihen.map((r) =>
-            r.punkte.map((p, i) => (
+          {reihen.map((reihe) =>
+            reihe.punkte.map((p, i) => (
               <circle
-                key={r.id + i}
+                key={reihe.id + i}
                 cx={xVon(p.x)}
                 cy={yVon(p.y)}
                 r={4}
-                fill={dfarbe(p.farbe ?? r.farbe)}
+                fill={dfarbe(p.farbe ?? reihe.farbe)}
                 opacity={0.6}
               />
             )),

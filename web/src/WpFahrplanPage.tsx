@@ -198,7 +198,7 @@ function taktRisiko(plan: Schaltpunkt[]): boolean {
 export function WpFahrplanPage() {
   const { stand, fehler } = useSteuerung();
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const [gespeichert, setGespeichert] = useState<Schaltpunkt[] | null>(null);
   const [entwurf, setEntwurf] = useState<Schaltpunkt[] | null>(null); // null = nichts geändert
   const [aktiv, setAktiv] = useState(false);
@@ -276,15 +276,15 @@ export function WpFahrplanPage() {
     schreibe(plan, "Fahrplan gespeichert.");
   };
 
-  const schalte = async (on: boolean) => {
+  const schalte = async (einschalten: boolean) => {
     setBusy(true);
-    const ergebnis = await sende("api/heishamon/schedule/active", { on });
-    if (ergebnis.ok) setAktiv(on);
+    const ergebnis = await sende("api/heishamon/schedule/active", { on: einschalten });
+    if (ergebnis.ok) setAktiv(einschalten);
     setMeldung(
       ergebnis.ok
         ? {
             ok: true,
-            text: on
+            text: einschalten
               ? "Fahrplan eingeschaltet. FLUX stellt jetzt den Zustand her, der laut Plan gerade gilt."
               : "Fahrplan ausgeschaltet. Die Wärmepumpe bleibt im jetzigen Zustand.",
           }
@@ -677,7 +677,7 @@ export function WpFahrplanPage() {
         </>
       )}
       <Weblinks roles="heatpump" titel="Weboberfläche der Wärmepumpe" />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

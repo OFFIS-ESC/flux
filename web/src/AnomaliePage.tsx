@@ -214,7 +214,7 @@ export function AnomaliePage() {
   const [mehr, setMehr] = useState(10);
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     try {
       const j = await (await fetch("api/anomalie/status")).json();
@@ -384,7 +384,7 @@ export function AnomaliePage() {
         titel="Was geprüft wird"
         rechts={
           <Schalter
-            an={konfig.enabled}
+            aktiv={konfig.enabled}
             label="Anomalie-Erkennung insgesamt"
             onChange={(enabled) => setEntwurf({ ...konfig, enabled })}
           />
@@ -399,16 +399,16 @@ export function AnomaliePage() {
           )
           .map((detektor) => {
             const info = DETEKTOREN[detektor.id];
-            const an = konfig.enabled && detektor.enabled;
+            const aktiv = konfig.enabled && detektor.enabled;
             return (
               <Klappzeile
                 key={detektor.id}
-                ruht={!an}
+                ruht={!aktiv}
                 name={info.l}
                 neben={info.was}
                 rechts={
                   <Schalter
-                    an={detektor.enabled}
+                    aktiv={detektor.enabled}
                     disabled={!konfig.enabled}
                     label={info.l}
                     onChange={(enabled) => setze(detektor.id, { enabled })}
@@ -466,15 +466,15 @@ export function AnomaliePage() {
                               { v: "nie", l: "Nie" },
                             ]}
                             wert={nie ? "nie" : immer ? "immer" : "auto"}
-                            onChange={(v) =>
+                            onChange={(auswahlwert) =>
                               setze(detektor.id, {
                                 ignoriert: [
                                   ...detektor.ignoriert.filter((y) => y !== geraet.id),
-                                  ...(v === "nie" ? [geraet.id] : []),
+                                  ...(auswahlwert === "nie" ? [geraet.id] : []),
                                 ],
                                 erzwungen: [
                                   ...(detektor.erzwungen ?? []).filter((y) => y !== geraet.id),
-                                  ...(v === "immer" ? [geraet.id] : []),
+                                  ...(auswahlwert === "immer" ? [geraet.id] : []),
                                 ],
                               })
                             }
@@ -564,7 +564,7 @@ export function AnomaliePage() {
         )}
       </Karte>
       <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => setEntwurf(null)} />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

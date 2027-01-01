@@ -109,12 +109,12 @@ const LEER: Daten = {
 export function useRegelDaten(regeln: Optionen): Daten {
   const [daten, setDaten] = useState<Daten>(LEER);
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const hole = (u: string, f: (j: any) => Partial<Daten>) => {
       fetch(u)
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
-          if (j && !ab) setDaten((x) => ({ ...x, ...f(j) }));
+          if (j && !abgebrochen) setDaten((x) => ({ ...x, ...f(j) }));
         })
         .catch(() => {});
     };
@@ -147,7 +147,7 @@ export function useRegelDaten(regeln: Optionen): Daten {
     hole("api/sauger", (j) => ({ sauger: paare((j.auftraege ?? []).map((a: any) => ({ id: a.id, label: a.name }))) }));
     hole("api/push-variables", (j) => ({ platzhalter: (j.variables ?? []).map((v: any) => [v.key, v.beschreibung]) }));
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, []);
 

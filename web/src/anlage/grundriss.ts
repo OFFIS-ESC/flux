@@ -311,18 +311,18 @@ function gerade(punkte: Punkt[], abbilden: (q: Punkt[], hin: (z: Punkt) => Punkt
 
 // Eine Ecke verschieben. Waagerechte und senkrechte Wände bleiben es, dafür rücken die Nachbarecken mit. Bei schrägen
 // Räumen gilt das entlang ihrer Wände.
-export function rueckeEcke(punkte: Punkt[], i: number, zu: Punkt): Punkt[] {
-  const schraeg = gerade(punkte, (q, hin) => rueckeEcke(q, i, hin(zu)));
+export function rueckeEcke(punkte: Punkt[], i: number, ziel: Punkt): Punkt[] {
+  const schraeg = gerade(punkte, (q, hin) => rueckeEcke(q, i, hin(ziel)));
   if (schraeg) return schraeg;
   const anzahl = punkte.length;
   const neu = punkte.map((q) => [...q] as Punkt);
   const [x, y] = punkte[i];
-  neu[i] = zu;
+  neu[i] = ziel;
   for (const j of [(i + anzahl - 1) % anzahl, (i + 1) % anzahl]) {
     if (Math.abs(punkte[j][0] - x) < 0.005) {
-      neu[j][0] = zu[0];
+      neu[j][0] = ziel[0];
     } else if (Math.abs(punkte[j][1] - y) < 0.005) {
-      neu[j][1] = zu[1];
+      neu[j][1] = ziel[1];
     }
   }
 
@@ -407,7 +407,7 @@ export function wandTeile(raeume: PlanRaum[], kalt: Set<string>): WandTeil[] {
       const normaleX = richtungY * umlauf;
       const normaleY = -richtungX * umlauf;
       const schritte = Math.max(1, Math.round(laenge / SCHRITTWEITE));
-      const an = (t: number): Punkt => [rund(anfang[0] + richtungX * t, 3), rund(anfang[1] + richtungY * t, 3)];
+      const punktBei = (t: number): Punkt => [rund(anfang[0] + richtungX * t, 3), rund(anfang[1] + richtungY * t, 3)];
       const nah = raeume.filter((o) => {
         const g = umrisse.get(o)!;
         return (
@@ -421,7 +421,7 @@ export function wandTeile(raeume: PlanRaum[], kalt: Set<string>): WandTeil[] {
 
       const laeufe: Array<{ art: Dahinter; n: number }> = [];
       for (let j = 0; j < schritte; j++) {
-        const [x, y] = an((laenge * (j + 0.5)) / schritte);
+        const [x, y] = punktBei((laenge * (j + 0.5)) / schritte);
         const art = nah.length ? dahinter(x, y, normaleX, normaleY, nah, kalt) : "aussen";
         const z = laeufe.at(-1);
         if (z?.art === art) {
@@ -450,9 +450,9 @@ export function wandTeile(raeume: PlanRaum[], kalt: Set<string>): WandTeil[] {
 
       let anfangsstelle = 0;
       return laeufe.flatMap((x) => {
-        const von = an((laenge * anfangsstelle) / schritte);
+        const von = punktBei((laenge * anfangsstelle) / schritte);
         anfangsstelle += x.n;
-        const bis = an((laenge * anfangsstelle) / schritte);
+        const bis = punktBei((laenge * anfangsstelle) / schritte);
         return selbst
           ? x.art === "innen"
             ? [{ raum: raum.raum, art: "kalt" as const, von, bis }]

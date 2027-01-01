@@ -91,13 +91,13 @@ export function RechteFelder({
       {entwurf.stufe !== "verwalten" && (
         <div className="ui-abstand">
           <div className="ui-neben">Zusätzlich erlauben</div>
-          {(Object.keys(EXTRAS) as Extra[]).map((x) => (
-            <div key={x}>
+          {(Object.keys(EXTRAS) as Extra[]).map((extra) => (
+            <div key={extra}>
               <Haken
-                an={entwurf.extras.includes(x)}
-                label={`${EXTRAS[x][0]}, ${EXTRAS[x][1]}`}
+                aktiv={entwurf.extras.includes(extra)}
+                label={`${EXTRAS[extra][0]}, ${EXTRAS[extra][1]}`}
                 onChange={(an) =>
-                  setze({ extras: an ? [...entwurf.extras, x] : entwurf.extras.filter((y) => y !== x) })
+                  setze({ extras: an ? [...entwurf.extras, extra] : entwurf.extras.filter((y) => y !== extra) })
                 }
               />
             </div>
@@ -171,7 +171,7 @@ export function NutzerKarte({
           <RechteFelder neu andere={nutzer} entwurf={neu} setze={(p) => setNeu({ ...neu, ...p })} />
           <div className="ui-abstand">
             <Haken
-              an={neu.wechsel}
+              aktiv={neu.wechsel}
               label="Muss beim ersten Anmelden ein eigenes Passwort festlegen"
               onChange={(wechsel) => setNeu({ ...neu, wechsel })}
             />

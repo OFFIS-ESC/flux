@@ -57,14 +57,14 @@ export function UrlaubDialog({
 }) {
   const heute = isoLokal();
   const teile = (t: string | null, tag: string) => [t?.slice(0, 10) ?? tag, t?.slice(11) ?? ""];
-  const [[start, ab], setStart] = useState(() => teile(urlaub.start, heute));
+  const [[start, startzeit], setStart] = useState(() => teile(urlaub.start, heute));
   const [[ende, endzeit], setEnde] = useState(() => teile(urlaub.ende, ""));
   const [fehler, setFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const falsch =
     ende && new Date(`${ende}T${endzeit || "23:59"}`) < new Date()
       ? "Das Ende liegt in der Vergangenheit."
-      : ende && start && `${ende}T${endzeit || "23:59"}` <= `${start}T${ab || "00:00"}`
+      : ende && start && `${ende}T${endzeit || "23:59"}` <= `${start}T${startzeit || "00:00"}`
         ? "Das Ende liegt vor dem Beginn."
         : null;
 
@@ -72,7 +72,10 @@ export function UrlaubDialog({
     setBusy(true);
     const ergebnis: any = await sende("api/urlaub/schalten", {
       an: true,
-      start: start && new Date(`${start}T${ab || "00:00"}`) > new Date() ? `${start}${ab ? `T${ab}` : ""}` : null,
+      start:
+        start && new Date(`${start}T${startzeit || "00:00"}`) > new Date()
+          ? `${start}${startzeit ? `T${startzeit}` : ""}`
+          : null,
       ende: ende ? `${ende}${endzeit ? `T${endzeit}` : ""}` : null,
     });
 
@@ -101,11 +104,11 @@ export function UrlaubDialog({
       }
     >
       <Formular eng>
-        <DatumFeld label="Beginn" wert={start} onChange={(v) => setStart([v, ab])} />
+        <DatumFeld label="Beginn" wert={start} onChange={(v) => setStart([v, startzeit])} />
         <DatumFeld
           label="Uhrzeit Beginn"
           art="time"
-          wert={ab}
+          wert={startzeit}
           disabled={!start}
           onChange={(v) => setStart([start, v])}
         />
@@ -145,7 +148,7 @@ export function UrlaubPage() {
   const [dialog, setDialog] = useState(false);
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const dialogZu = useCallback(() => setDialog(false), []);
   const lade = useCallback(async () => {
     try {
@@ -221,7 +224,7 @@ export function UrlaubPage() {
   };
 
   const setze = (p: Partial<Einstellungen>) => setEntwurf({ ...einstellungen, ...p });
-  const an = urlaub.zustand !== "aus";
+  const aktiv = urlaub.zustand !== "aus";
   const gewaehlt = [...einstellungen.verbraucher, ...einstellungen.hue];
   const hueIds = new Set([...hue.map((h) => h.id), ...einstellungen.hue]);
   const aus = async () => {
@@ -284,10 +287,10 @@ export function UrlaubPage() {
     >
       <Karte
         titel={urlaub.zustand === "laeuft" ? "Läuft" : urlaub.zustand === "geplant" ? "Geplant" : "Ausgeschaltet"}
-        zusatz={an ? urlaubText(urlaub) : undefined}
+        zusatz={aktiv ? urlaubText(urlaub) : undefined}
         rechts={
           <Schalter
-            an={an}
+            aktiv={aktiv}
             disabled={busy || !darfUrlaub()}
             label="Urlaubsmodus"
             onChange={(v) => (v ? setDialog(true) : void aus())}
@@ -311,7 +314,7 @@ export function UrlaubPage() {
             <a href="#/anomalie">Bewerten oder ausblenden</a>
           </Klappzeile>
         ))}
-        {an && darfUrlaub() && (
+        {aktiv && darfUrlaub() && (
           <button type="button" className="ui-btn ui-abstand" onClick={() => setDialog(true)}>
             Zeitraum ändern
           </button>
@@ -335,7 +338,7 @@ export function UrlaubPage() {
         >
           {urlaub.auswahl.wasserzaehler && (
             <Haken
-              an={einstellungen.wasser}
+              aktiv={einstellungen.wasser}
               label="Sofort melden, wenn Wasser fließt"
               onChange={(wasser) => setze({ wasser })}
             />
@@ -462,7 +465,7 @@ export function UrlaubPage() {
         />
       )}
       <SpeicherLeiste offen={!!entwurf} busy={busy} onSpeichern={speichern} onVerwerfen={() => setEntwurf(null)} />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

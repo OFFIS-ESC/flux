@@ -500,11 +500,11 @@ function Ziele({ anlage, baustein, setze }: { anlage: Anlage; baustein: Teil; se
         return (
           <div key={id} className="an-ziel">
             <Haken
-              an={hat(id)}
+              aktiv={hat(id)}
               label={name}
-              onChange={(an) =>
+              onChange={(aktiv) =>
                 ziele(
-                  an
+                  aktiv
                     ? [
                         ...baustein.ziele,
                         {
@@ -574,7 +574,7 @@ function Beheizt({ anlage, teil, setze }: { anlage: Anlage; teil: Teil; setze: S
     >
       {teile.map((x) => (
         <div key={x.id} className="an-ziel">
-          <Haken an={x.ziele.some((z) => z.zu === teil.id)} label={x.name} onChange={(an) => verknuepfe(x, an)} />
+          <Haken aktiv={x.ziele.some((z) => z.zu === teil.id)} label={x.name} onChange={(an) => verknuepfe(x, an)} />
         </div>
       ))}
     </Abschnitt>
@@ -600,7 +600,7 @@ function GezaehlteGeraete({ anlage, teil, setze }: { anlage: Anlage; teil: Teil;
   const rest = teile.filter((x) => x.art === "verbraucher");
   const zeile = (x: Teil) => (
     <div key={x.id} className="an-ziel">
-      <Haken an={x.hinter === teil.id} label={x.name} onChange={(an) => verknuepfe(x.id, an)} />
+      <Haken aktiv={x.hinter === teil.id} label={x.name} onChange={(an) => verknuepfe(x.id, an)} />
     </div>
   );
 

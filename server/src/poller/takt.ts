@@ -299,12 +299,12 @@ async function pollSource(id: string): Promise<void> {
     }
 
     if (src.role === "waterTank") {
-      const up = zahlMit(result.display, "oben");
+      const oben = zahlMit(result.display, "oben");
       const down = zahlMit(result.display, "unten");
-      if ((up != null && !Number.isNaN(up)) || (down != null && !Number.isNaN(down))) {
+      if ((oben != null && !Number.isNaN(oben)) || (down != null && !Number.isNaN(down))) {
         db.saveWarmwasser(
           nowSecondsIso(),
-          up != null && !Number.isNaN(up) ? up : null,
+          oben != null && !Number.isNaN(oben) ? oben : null,
           down != null && !Number.isNaN(down) ? down : null,
           src.id,
         );

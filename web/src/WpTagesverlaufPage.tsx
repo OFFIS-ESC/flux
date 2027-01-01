@@ -95,11 +95,11 @@ function betrieb(reihen: Reihe[], heute: boolean): [number, number] {
   const lauf = frequenzreihe?.points.filter((p) => p.v > 0) ?? [];
   if (!frequenzreihe || lauf.length === 0) return [0, 1440];
   const jetzt = new Date();
-  const an = heute && frequenzreihe.points[frequenzreihe.points.length - 1].v > 0;
+  const aktiv = heute && frequenzreihe.points[frequenzreihe.points.length - 1].v > 0;
   const von = Math.max(0, Math.floor(minuten(lauf[0].t) - 30));
   const bis = Math.min(
     1440,
-    Math.ceil((an ? jetzt.getHours() * 60 + jetzt.getMinutes() : minuten(lauf[lauf.length - 1].t)) + 30),
+    Math.ceil((aktiv ? jetzt.getHours() * 60 + jetzt.getMinutes() : minuten(lauf[lauf.length - 1].t)) + 30),
   );
   return bis > von ? [von, bis] : [0, 1440];
 }
@@ -125,31 +125,31 @@ export function WpTagesverlaufPage() {
   }, []);
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const lade = () => {
       fetch(`api/waermepumpe/day?date=${date}${geraetewahl.frage}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
-          if (!ab) setTag({ date, series: d?.series ?? [] });
+          if (!abgebrochen) setTag({ date, series: d?.series ?? [] });
         })
         .catch(() => {
-          if (!ab) setTag((p) => (p?.date === date ? p : { date, series: [] }));
+          if (!abgebrochen) setTag((p) => (p?.date === date ? p : { date, series: [] }));
         });
 
       fetch(`api/waermepumpe/kpi?von=${date}&bis=${date}${geraetewahl.frage}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((k) => {
-          if (!ab) setKpi({ date, k });
+          if (!abgebrochen) setKpi({ date, k });
         })
         .catch(() => {
-          if (!ab) setKpi({ date, k: null });
+          if (!abgebrochen) setKpi({ date, k: null });
         });
     };
 
     lade();
     const wecker = date === isoLokal() ? setInterval(lade, 180000) : null;
     return () => {
-      ab = true;
+      abgebrochen = true;
       if (wecker) clearInterval(wecker);
     };
   }, [date, geraetewahl.frage]);
@@ -197,11 +197,11 @@ export function WpTagesverlaufPage() {
   const null0 = new Date(`${date}T00:00:00`).getTime();
   const tVon = null0 + von * 60000;
   const tBis = null0 + bis * 60000;
-  const an = mitDaten.filter((s) => gewaehlt(s.label));
-  const schluessel = an.map((s) => s.label).join("|");
+  const gewaehlte = mitDaten.filter((s) => gewaehlt(s.label));
+  const schluessel = gewaehlte.map((s) => s.label).join("|");
   const felder = useMemo(() => {
     const gruppen = new Map<string, ZeitLinie[]>();
-    for (const reihe of an) {
+    for (const reihe of gewaehlte) {
       // Ein Wert von 00:00 am Ende der Liste gehört zum Tagesende.
       const punkte = reihe.points
         .map(
@@ -337,7 +337,7 @@ export function WpTagesverlaufPage() {
           <div className="ui-leer">Für diesen Tag sind keine Messwerte aufgezeichnet.</div>
         ) : (
           <>
-            {an.length === 0 ? (
+            {gewaehlte.length === 0 ? (
               <div className="ui-leer">Wähle unten mindestens einen Messwert aus.</div>
             ) : felder.length === 0 ? (
               <div className="ui-leer">In diesem Zeitausschnitt gibt es keine Messwerte.</div>
@@ -365,7 +365,7 @@ export function WpTagesverlaufPage() {
                 </div>
               ))
             )}
-            {an.length > 0 && chips(an)}
+            {gewaehlte.length > 0 && chips(gewaehlte)}
             {weitere.length > 0 && (
               <details className="ui-klapp" style={{ marginTop: 6 }}>
                 <summary>Weitere Messwerte ({weitere.length})</summary>

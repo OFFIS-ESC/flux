@@ -237,30 +237,30 @@ export function waermeBild(anlage: Anlage): Bild {
     const plan = teil.status === "geplant";
     if (teil.art === "raum") continue;
     if (knotenliste.find((x) => x.id === ich)!.stufe === 1 || teil.art === "durchlauferhitzer") {
-      for (const x of [...energien(teil), ...umwelt(teil, sichtbare)]) {
-        if (!knotenliste.some((y) => y.id === `e_${x}`)) {
+      for (const zusatzquelle of [...energien(teil), ...umwelt(teil, sichtbare)]) {
+        if (!knotenliste.some((y) => y.id === `e_${zusatzquelle}`)) {
           knotenliste.push({
-            id: `e_${x}`,
-            titel: ENERGIE[x] ?? UMWELT[x],
+            id: `e_${zusatzquelle}`,
+            titel: ENERGIE[zusatzquelle] ?? UMWELT[zusatzquelle],
             unter: "",
             stufe: 0,
             geplant: false,
-            energie: x,
+            energie: zusatzquelle,
           });
         }
-        verbinde(`e_${x}`, ich, x, plan);
+        verbinde(`e_${zusatzquelle}`, ich, zusatzquelle, plan);
       }
     }
 
     for (const ziel of teil.ziele) {
       const zielteil = aktive.find((x) => x.id === ziel.zu);
-      const zu = ziel.zu === RAEUME ? RAEUME : wer.get(ziel.zu);
-      if (!zu) continue;
+      const zielKnoten = ziel.zu === RAEUME ? RAEUME : wer.get(ziel.zu);
+      if (!zielKnoten) continue;
       const farbe = leitungsfarbe(teil, zielteil);
 
       let port: string | undefined;
       if (zielteil?.art === "speicher") {
-        const anschluesse = (knotenliste.find((x) => x.id === zu)!.ports ??= []);
+        const anschluesse = (knotenliste.find((x) => x.id === zielKnoten)!.ports ??= []);
         const anschluss =
           brauchtAnschluss(teil, zielteil) && zielteil.anschluesse?.find((y) => y.id === ziel.anschluss);
         port = anschluss ? anschluss.id : `p_${ich}`;
@@ -288,7 +288,7 @@ export function waermeBild(anlage: Anlage): Bild {
         }
       }
 
-      verbinde(ich, zu, farbe, plan || zielteil?.status === "geplant", port);
+      verbinde(ich, zielKnoten, farbe, plan || zielteil?.status === "geplant", port);
     }
 
     if (teil.art === "heizkreis" && !teil.ziele.length) verbinde(ich, RAEUME, "waerme", plan);
@@ -653,12 +653,13 @@ function ordne(knotenliste: K[], verbindungen: L[], namen: string[]): Bild {
         const l = [...nachbarnVon(n).links, ...nachbarnVon(n).rechts];
         return l.length ? l.reduce((v, x) => v + mitte(x), 0) / l.length - n.h / 2 : n.y;
       });
-      const ab = [...ziel];
+      const stufen = [...ziel];
       const auf = [...ziel];
-      for (let i = 1; i < spalte.length; i++) ab[i] = Math.max(ab[i], ab[i - 1] + spalte[i - 1].h + ABSTAND);
+      for (let i = 1; i < spalte.length; i++)
+        stufen[i] = Math.max(stufen[i], stufen[i - 1] + spalte[i - 1].h + ABSTAND);
       for (let i = spalte.length - 2; i >= 0; i--) auf[i] = Math.min(auf[i], auf[i + 1] - spalte[i].h - ABSTAND);
       spalte.forEach((n, i) => {
-        n.y = (ab[i] + auf[i]) / 2;
+        n.y = (stufen[i] + auf[i]) / 2;
       });
     }
   }

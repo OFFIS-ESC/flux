@@ -72,7 +72,7 @@ const merke = () => {
 
 // Störung melden. Dieselbe `id` noch einmal zu melden erneuert sie nur. `ab` und `nachMin` verhindern Meldungen bei
 // kurzen Aussetzern.
-export function stoerung(id: string, angabe: Angabe, { ab = 1, nachMin = 0, seit }: Geduld = {}): void {
+export function stoerung(id: string, angabe: Angabe, { ab: mindestens = 1, nachMin = 0, seit }: Geduld = {}): void {
   const jetzt = Date.now();
   const vorhandene = offen.get(id);
   if (vorhandene) {
@@ -88,7 +88,7 @@ export function stoerung(id: string, angabe: Angabe, { ab = 1, nachMin = 0, seit
   const wartender = wartend.get(id) ?? { n: 0, seit: seit ?? jetzt };
   wartender.n++;
   wartend.set(id, wartender);
-  if (wartender.n < ab || jetzt - wartender.seit < nachMin * 60_000) return;
+  if (wartender.n < mindestens || jetzt - wartender.seit < nachMin * 60_000) return;
   wartend.delete(id);
   const neue: Stoerung = {
     ...angabe,

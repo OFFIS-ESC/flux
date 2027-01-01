@@ -146,13 +146,13 @@ export function useBewegung<E extends SVGElement = SVGSVGElement>(ziel: Ziel) {
         if (v || !zeitschritt) e.setAttribute("transform", `rotate(${weiter(e, v * zeitschritt, 360).toFixed(1)})`);
       }
       const flammenhoehe = last < 0.01 ? 0 : 20 + 78 * Math.sqrt(last);
-      for (const [e, [i, x, b, l]] of elemente.flammen) {
-        e.setAttribute(
+      for (const [element, [i, x, breite, laenge]] of elemente.flammen) {
+        element.setAttribute(
           "d",
           zunge(
             x,
-            b,
-            Math.max(0.01, flammenhoehe * l * (0.72 + 0.5 * rausch(zeit, i))),
+            breite,
+            Math.max(0.01, flammenhoehe * laenge * (0.72 + 0.5 * rausch(zeit, i))),
             (rausch(zeit * 0.7, i + 9) - 0.5) * 9,
           ),
         );
@@ -277,26 +277,31 @@ const Rohr = ({
 const Pumpe = ({
   x,
   y,
-  an,
+  aktiv,
   tempo,
   radius = 14,
 }: {
   x: number;
   y: number;
-  an: boolean;
+  aktiv: boolean;
   tempo: number;
   radius?: number;
 }) => (
   <g transform={`translate(${x},${y})`}>
-    <circle r={radius} fill="var(--c-karte)" stroke={an ? "var(--c-aktiv)" : "var(--c-bedienrand)"} strokeWidth={2.4} />
-    <g data-dreh={an ? -tempo : 0}>
+    <circle
+      r={radius}
+      fill="var(--c-karte)"
+      stroke={aktiv ? "var(--c-aktiv)" : "var(--c-bedienrand)"}
+      strokeWidth={2.4}
+    />
+    <g data-dreh={aktiv ? -tempo : 0}>
       {[0, 120, 240].map((winkel) => (
         <path
           key={winkel}
           d={`M0,0 Q${radius * 0.55},${-radius * 0.1} ${radius * 0.6},${-radius * 0.55}`}
           transform={`rotate(${winkel})`}
           fill="none"
-          stroke={an ? "var(--c-aktiv)" : "var(--c-ruhe)"}
+          stroke={aktiv ? "var(--c-aktiv)" : "var(--c-ruhe)"}
           strokeWidth={2.4}
           strokeLinecap="round"
         />
@@ -551,7 +556,7 @@ export function Schmal({ daten }: { daten: SchemaDaten }) {
   const ww = rechnung.betrieb === "warmwasser";
   const grauV = "M352,508 H130 V530";
   const grauR = "M60,530 V492 H300";
-  const kasten = (x: number, breite: number, an: boolean, titel: string, wert: string, neben: string) => (
+  const kasten = (x: number, breite: number, aktiv: boolean, titel: string, wert: string, neben: string) => (
     <>
       <rect
         x={x}
@@ -560,7 +565,7 @@ export function Schmal({ daten }: { daten: SchemaDaten }) {
         height={84}
         rx={12}
         fill="var(--c-karte)"
-        stroke={an ? WARM : "var(--c-bedienrand)"}
+        stroke={aktiv ? WARM : "var(--c-bedienrand)"}
         strokeWidth={2}
       />
       <Text x={x + 14} y={553} neben>
@@ -647,7 +652,7 @@ export function Schmal({ daten }: { daten: SchemaDaten }) {
             <Rohr pfad={grauR} farbe={positionen.rl} tempo={positionen.wwV} breite={9} />
           </>
         )}
-        <Pumpe x={264} y={398} an={positionen.v > 0} tempo={90 + 6 * (werte.pumpe ?? 40)} />
+        <Pumpe x={264} y={398} aktiv={positionen.v > 0} tempo={90 + 6 * (werte.pumpe ?? 40)} />
         <Text x={244} y={132} groesse={28} fett>
           {!rechnung.an && rechnung.betrieb !== "unbekannt"
             ? "0,0 kW"

@@ -23,25 +23,25 @@ export function useSpotpreise(date: string) {
   const [latest, setLatest] = useState(isoLokal());
   const [laedtNeu, setLaedtNeu] = useState(false);
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/spotpreise?date=${date}`)
       .then((r) => r.json())
       .then((d) => {
-        if (!ab) setData({ date, tag: d });
+        if (!abgebrochen) setData({ date, tag: d });
       })
       .catch(() => {
-        if (!ab) setData({ date, tag: null });
+        if (!abgebrochen) setData({ date, tag: null });
       });
 
     fetch("api/spotpreise/latest")
       .then((r) => r.json())
       .then((d) => {
-        if (!ab && d?.latest) setLatest((p) => (d.latest > p ? d.latest : p));
+        if (!abgebrochen && d?.latest) setLatest((p) => (d.latest > p ? d.latest : p));
       })
       .catch(() => {});
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [date]);
 

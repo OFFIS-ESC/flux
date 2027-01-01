@@ -131,15 +131,15 @@ function solveCore(stand, loeser) {
     if (!subValid(abo)) continue;
     const laufzeit = Math.max(1, Math.round(+abo.months || 1));
     const forced = stand._fixB && abo.id in stand._fixB ? stand._fixB[abo.id] : null;
-    dem.forEach((d, i) => {
-      const fx =
-        (abo.activeTo && zeitpunkt(d.date) <= zeitpunkt(abo.activeTo)) ||
+    dem.forEach((fahrt, i) => {
+      const ausgeschlossen =
+        (abo.activeTo && zeitpunkt(fahrt.date) <= zeitpunkt(abo.activeTo)) ||
         (forced !== null &&
           forced >= 0 &&
-          zeitpunkt(dem[forced].date) <= zeitpunkt(d.date) &&
-          zeitpunkt(d.date) < addM(dem[forced].date, laufzeit));
-      if (!fx) return;
-      const delta = Math.max(0, priceOn(prov[abo.provider], d.date) - +abo.price);
+          zeitpunkt(dem[forced].date) <= zeitpunkt(fahrt.date) &&
+          zeitpunkt(fahrt.date) < addM(dem[forced].date, laufzeit));
+      if (!ausgeschlossen) return;
+      const delta = Math.max(0, priceOn(prov[abo.provider], fahrt.date) - +abo.price);
       const key = `${i}_${abo.provider}`;
       if (!fixedAbo[key] || fixedAbo[key].delta < delta) fixedAbo[key] = { sb: abo, delta };
     });
@@ -265,17 +265,17 @@ function solveCore(stand, loeser) {
         fixedFee += fee + 0.001 * (dem.length - forced);
       }
     } else {
-      dem.forEach((d, k) => {
+      dem.forEach((fahrt, index) => {
         if (
-          isFixed(d) ||
-          (abo.from && zeitpunkt(d.date) < zeitpunkt(abo.from)) ||
-          (abo.to && zeitpunkt(d.date) > zeitpunkt(abo.to))
+          isFixed(fahrt) ||
+          (abo.from && zeitpunkt(fahrt.date) < zeitpunkt(abo.from)) ||
+          (abo.to && zeitpunkt(fahrt.date) > zeitpunkt(abo.to))
         )
           return;
-        starts.push(k);
-        variablen[`b_${k}_${abo.id}`] = { obj: fee + 0.001 * (dem.length - k) };
-        model.ints[`b_${k}_${abo.id}`] = 1;
-        subStarts.push({ k, sb: abo, L: laufzeit, fee });
+        starts.push(index);
+        variablen[`b_${index}_${abo.id}`] = { obj: fee + 0.001 * (dem.length - index) };
+        model.ints[`b_${index}_${abo.id}`] = 1;
+        subStarts.push({ k: index, sb: abo, L: laufzeit, fee });
       });
     }
 
@@ -294,8 +294,8 @@ function solveCore(stand, loeser) {
           );
       if (!fixed && !cov.length) return;
       const BIG = Math.min(maxKwh * fahrt.S, fahrt.e);
-      const an = `a_${i}_${abo.id}`;
-      variablen[an] = { obj: -delta, [`net${schluessel}`]: delta, [`ax${schluessel}`]: 1 };
+      const aboNutzung = `a_${i}_${abo.id}`;
+      variablen[aboNutzung] = { obj: -delta, [`net${schluessel}`]: delta, [`ax${schluessel}`]: 1 };
       if (!aboInfo[schluessel]) {
         aboInfo[schluessel] = [];
         con(`ax${schluessel}`, { max: 0 });
@@ -304,7 +304,7 @@ function solveCore(stand, loeser) {
 
       if (!fixed) {
         con(`ab${i}_${abo.id}`, { max: 0 });
-        variablen[an][`ab${i}_${abo.id}`] = 1;
+        variablen[aboNutzung][`ab${i}_${abo.id}`] = 1;
         con(`cv${i}_${abo.id}`, { max: 1 });
         for (const k of cov) {
           variablen[`b_${k}_${abo.id}`][`ab${i}_${abo.id}`] = -BIG;
@@ -312,7 +312,7 @@ function solveCore(stand, loeser) {
         }
       }
 
-      aboInfo[schluessel].push({ sb: abo, delta, cov: cov.map((k) => `b_${k}_${abo.id}`), fixed, an });
+      aboInfo[schluessel].push({ sb: abo, delta, cov: cov.map((k) => `b_${k}_${abo.id}`), fixed, an: aboNutzung });
     });
   }
 
@@ -357,13 +357,13 @@ function solveCore(stand, loeser) {
       variablen[`y_${aktionsSchluessel}`][`fr${aktionsSchluessel}`] = -1;
       variablen[`n_${schluessel}`][`fr${aktionsSchluessel}`] = -maxKwh;
       variablen[`f_${aktionsSchluessel}`][`fr${aktionsSchluessel}`] = maxKwh;
-      const ab = aboInfo[schluessel] || [];
-      if (ab.length) {
+      const abos = aboInfo[schluessel] || [];
+      if (abos.length) {
         con(`ayy${aktionsSchluessel}`, { max: 0 });
         variablen[`y_${aktionsSchluessel}`][`ayy${aktionsSchluessel}`] = -1;
       }
 
-      for (const aboVariante of ab) {
+      for (const aboVariante of abos) {
         const aboVariable = `ay_${aktionsSchluessel}_${aboVariante.sb.id}`;
         variablen[aboVariable] = {
           [`ayy${aktionsSchluessel}`]: 1,
@@ -382,18 +382,18 @@ function solveCore(stand, loeser) {
       }
 
       if (inWin(fahrt.date, aktion.from, aktion.to)) {
-        tiers.forEach((t, l) => {
-          const z = `z_${aktionsSchluessel}_${l}`;
-          variablen[z] = {
+        tiers.forEach((stufe, stufenIndex) => {
+          const stufenVariable = `z_${aktionsSchluessel}_${stufenIndex}`;
+          variablen[stufenVariable] = {
             [`fz${aktionsSchluessel}`]: 1,
-            [`ft${aktionsSchluessel}_${l}`]: +t.min > 0 ? +t.min + 0.01 : 0,
-            [`rw${aktion.id}`]: -+t.reward,
+            [`ft${aktionsSchluessel}_${stufenIndex}`]: +stufe.min > 0 ? +stufe.min + 0.01 : 0,
+            [`rw${aktion.id}`]: -+stufe.reward,
           };
-          model.ints[z] = 1;
-          con(`ft${aktionsSchluessel}_${l}`, { max: 0 });
-          variablen[`y_${aktionsSchluessel}`][`ft${aktionsSchluessel}_${l}`] = -preis;
-          for (const zz of ab)
-            variablen[`ay_${aktionsSchluessel}_${zz.sb.id}`][`ft${aktionsSchluessel}_${l}`] = zz.delta;
+          model.ints[stufenVariable] = 1;
+          con(`ft${aktionsSchluessel}_${stufenIndex}`, { max: 0 });
+          variablen[`y_${aktionsSchluessel}`][`ft${aktionsSchluessel}_${stufenIndex}`] = -preis;
+          for (const zz of abos)
+            variablen[`ay_${aktionsSchluessel}_${zz.sb.id}`][`ft${aktionsSchluessel}_${stufenIndex}`] = zz.delta;
         });
       }
 
@@ -408,7 +408,7 @@ function solveCore(stand, loeser) {
         con(`ru${aktionsSchluessel}`, { max: 0 });
         variablen[`x_${schluessel}`][`ru${aktionsSchluessel}`] = -preis;
         variablen[`y_${aktionsSchluessel}`][`ru${aktionsSchluessel}`] = preis;
-        for (const zz of ab) {
+        for (const zz of abos) {
           variablen[zz.an][`ru${aktionsSchluessel}`] = zz.delta;
           variablen[`ay_${aktionsSchluessel}_${zz.sb.id}`][`ru${aktionsSchluessel}`] = -zz.delta;
         }

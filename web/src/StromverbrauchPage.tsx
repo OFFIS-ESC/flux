@@ -106,26 +106,26 @@ function TagUndMonat({
   const [aus, toggle] = useAusblenden(["emiss"]);
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     setCo2Slots([]);
     fetch(`api/viertelstunden?date=${date}`)
       .then((r) => r.json())
       .then((d) => {
-        if (!ab) setTag({ date, rows: Array.isArray(d) ? d : [] });
+        if (!abgebrochen) setTag({ date, rows: Array.isArray(d) ? d : [] });
       })
       .catch(() => {
-        if (!ab) setTag({ date, rows: [] });
+        if (!abgebrochen) setTag({ date, rows: [] });
       });
 
     fetch(`api/co2/tag?date=${date}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab && j.ok) setCo2Slots(j.slots ?? []);
+        if (!abgebrochen && j.ok) setCo2Slots(j.slots ?? []);
       })
       .catch(() => {});
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [date]);
 
@@ -209,7 +209,7 @@ function TagUndMonat({
   const eAlle = summe(rest) + e42;
   const co2Tag = co2Slots.reduce((a, s) => a + (s.emissionenG ?? 0), 0);
   const xTicks = [0, 4, 8, 12, 16, 20].map((s) => ({ i: s * 4, l: `${s}:00` }));
-  const an = <T extends { id: string }>(l: T[], pre = "") => l.filter((r) => !aus.has(pre + r.id));
+  const sichtbare = <T extends { id: string }>(l: T[], pre = "") => l.filter((r) => !aus.has(pre + r.id));
 
   // Monat
   const mRows = useMemo(
@@ -381,8 +381,8 @@ function TagUndMonat({
             einheit={einheit}
             nachkommastellen={nachkommastellen}
             summe
-            balken={an(herkunft)}
-            linien={an(co2Linien)}
+            balken={sichtbare(herkunft)}
+            linien={sichtbare(co2Linien)}
           />
         )}
         {!!rows?.length && (
@@ -421,8 +421,10 @@ function TagUndMonat({
               titel={(i) => `${slotTimeRange(i)} Uhr`}
               einheit={einheit}
               nachkommastellen={nachkommastellen}
-              balken={an([{ id: "bezug", label: "Netzbezug", farbe: farben.netz, werte: reihe((r) => r.bezogen) }])}
-              unten={an(einsp)}
+              balken={sichtbare([
+                { id: "bezug", label: "Netzbezug", farbe: farben.netz, werte: reihe((r) => r.bezogen) },
+              ])}
+              unten={sichtbare(einsp)}
             />
           )}
           {!!rows?.length && (
@@ -478,8 +480,8 @@ function TagUndMonat({
                   ]
                 : [];
             }}
-            balken={an(mOben, "m")}
-            unten={an(mUnten, "m")}
+            balken={sichtbare(mOben, "m")}
+            unten={sichtbare(mUnten, "m")}
           />
         )}
         {mRows.length > 0 && <Legende aus={aus} onToggle={toggle} eintraege={legende([...mOben, ...mUnten], "m")} />}
@@ -688,22 +690,22 @@ function Abrechnungsblock() {
       return;
     }
 
-    let ab = false;
+    let abgebrochen = false;
     setLaden(true);
     fetch(`api/abrechnung?von=${von}&bis=${bis}`)
       .then((r) => r.json())
       .then((x) => {
-        if (!ab) setAbrechnung(x.error ? null : x);
+        if (!abgebrochen) setAbrechnung(x.error ? null : x);
       })
       .catch(() => {
-        if (!ab) setAbrechnung(null);
+        if (!abgebrochen) setAbrechnung(null);
       })
       .finally(() => {
-        if (!ab) setLaden(false);
+        if (!abgebrochen) setLaden(false);
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [von, bis, falsch]);
 
@@ -930,7 +932,7 @@ function Tarifvergleichsblock() {
   const [basis, setBasis] = useState<VarKey>("fix");
   const [aus, toggle] = useAusblenden();
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const leer = {
       von: "",
       bis: "",
@@ -942,14 +944,14 @@ function Tarifvergleichsblock() {
     fetch(`api/tarifvergleich?von=${monat}-01&bis=${monat}-${String(tageIm(monat)).padStart(2, "0")}`)
       .then((r) => r.json())
       .then((x) => {
-        if (!ab) setGeladen({ ...(x.error ? leer : x), ym: monat });
+        if (!abgebrochen) setGeladen({ ...(x.error ? leer : x), ym: monat });
       })
       .catch(() => {
-        if (!ab) setGeladen({ ...leer, ym: monat });
+        if (!abgebrochen) setGeladen({ ...leer, ym: monat });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [monat]);
 

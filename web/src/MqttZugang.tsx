@@ -142,7 +142,7 @@ export function MqttZugang({
               />
               <div className="ui-feld breit">
                 <Haken
-                  an={mqttFelder.mqttRejectUnauthorized !== false}
+                  aktiv={mqttFelder.mqttRejectUnauthorized !== false}
                   label="Zertifikat des Brokers prüfen"
                   onChange={(mqttRejectUnauthorized) => set({ mqttRejectUnauthorized })}
                 />

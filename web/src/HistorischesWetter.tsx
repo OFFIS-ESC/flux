@@ -32,18 +32,18 @@ export function HistorischesWetter() {
   const [tag, setTag] = useState(isoLokal());
   const [geladen, setGeladen] = useState<{ tag: string; x: TagDaten | null } | null>(null);
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/wetter/tag?tag=${tag}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab) setGeladen({ tag, x: j.ok ? j : null });
+        if (!abgebrochen) setGeladen({ tag, x: j.ok ? j : null });
       })
       .catch(() => {
-        if (!ab) setGeladen({ tag, x: null });
+        if (!abgebrochen) setGeladen({ tag, x: null });
       });
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [tag]);
 

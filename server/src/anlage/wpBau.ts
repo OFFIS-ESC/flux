@@ -142,7 +142,7 @@ export function extras(anlage: Anlage | null, live: (t: Teil) => ExtraLive | und
 
     const zusatzwaerme = teil ? live(teil)?.w : undefined;
     if (zusatzwaerme != null) leistungen.push(zusatzwaerme);
-    const an = liste.some((x) => x.l.an)
+    const aktiv = liste.some((x) => x.l.an)
       ? true
       : !liste.some((x) => x.l.an == null)
         ? false
@@ -159,7 +159,7 @@ export function extras(anlage: Anlage | null, live: (t: Teil) => ExtraLive | und
       ),
       anzahl: liste.length,
       w: leistungen.length ? Math.round(leistungen.reduce((x, y) => x + y, 0)) : null,
-      an,
+      an: aktiv,
       modus: modi.length === 1 ? modi[0] : null,
     };
   });
@@ -353,8 +353,8 @@ export function wpBau(anlage: Anlage | null, wpId: string, bekannt: Bekannt): Wp
 
   let tauscher: Tauscher[] = [];
   if (tank) {
-    const an = tank.anschluesse ?? [];
-    const wendeln = an.filter((x) => x.typ === "wendel");
+    const anschluesse = tank.anschluesse ?? [];
+    const wendeln = anschluesse.filter((x) => x.typ === "wendel");
     const vonWem = new Map<string, "wp" | "solar" | "kessel">();
     for (const [von, q] of [
       ["kessel", laedt(...ZWEITER)],
@@ -365,12 +365,12 @@ export function wpBau(anlage: Anlage | null, wpId: string, bekannt: Bekannt): Wp
       if (z?.anschluss) vonWem.set(z.anschluss, von);
     }
 
-    const lage = (x: (typeof an)[number], i: number): Lage =>
+    const lage = (x: (typeof anschluesse)[number], i: number): Lage =>
       x.typ === "wendel" && wendeln.length === 1 ? "ganz" : (x.hoehe ?? (i === 0 ? "oben" : "unten"));
-    tauscher = an.map((x, i) => ({ lage: lage(x, i), typ: x.typ, von: vonWem.get(x.id) ?? null }));
+    tauscher = anschluesse.map((x, i) => ({ lage: lage(x, i), typ: x.typ, von: vonWem.get(x.id) ?? null }));
     // Ist nicht angegeben, wer welchen Anschluss nutzt, gilt das Übliche, soweit es eindeutig ist.
     const laedtWp = teil.ziele.some((z) => z.zu === tank.id);
-    if (!an.length) {
+    if (!anschluesse.length) {
       tauscher = ueblich(solar, !!laedt(...ZWEITER)).filter((x) => x.von !== "wp" || laedtWp);
     } else {
       const frei = () => tauscher.filter((x) => !x.von);

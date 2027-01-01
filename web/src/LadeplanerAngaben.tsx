@@ -206,7 +206,7 @@ export function LadeplanerAngaben({ stand, edit, farbe, name, geplant, undo }: P
               <Mehrfach
                 label="Anbieter auf der Strecke"
                 optionen={stand.providers.map((p: any) => ({ v: p.id, l: p.name, farbe: farbe(p.id) }))}
-                an={(v) => !(fahrt.off ?? []).includes(v)}
+                istGewaehlt={(v) => !(fahrt.off ?? []).includes(v)}
                 onToggle={(v) =>
                   bearbeite((x) => {
                     x.off = (x.off ?? []).includes(v) ? x.off.filter((y: string) => y !== v) : [...(x.off ?? []), v];
@@ -338,7 +338,7 @@ export function LadeplanerAngaben({ stand, edit, farbe, name, geplant, undo }: P
               </div>
               {done.length > 0 && (
                 <Haken
-                  an={!!fahrt.planRest}
+                  aktiv={!!fahrt.planRest}
                   label="Restbedarf weiter planen"
                   onChange={(v) =>
                     bearbeite((x) => {
@@ -618,7 +618,7 @@ export function LadeplanerAngaben({ stand, edit, farbe, name, geplant, undo }: P
                 />
               </Formular>
               <Haken
-                an={guthaben.auto !== false}
+                aktiv={guthaben.auto !== false}
                 label="Schon beim nächsten Ladevorgang verrechnen, wie in der App des Anbieters"
                 onChange={(v) =>
                   bearbeite((x) => {

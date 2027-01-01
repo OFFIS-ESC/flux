@@ -146,7 +146,7 @@ export function ZugangskontrollePage() {
   const [ladefehler, setLadefehler] = useState(false);
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
 
   useEffect(() => {
     fetch("api/access/entries")
@@ -352,7 +352,7 @@ export function ZugangskontrollePage() {
               ruht={!eintrag.aktiv}
               rechts={
                 <Schalter
-                  an={eintrag.aktiv}
+                  aktiv={eintrag.aktiv}
                   label={`${eintrag.name || "Eintrag"} gültig`}
                   onChange={(aktiv) => setze(eintrag.id, { aktiv })}
                 />
@@ -402,7 +402,7 @@ export function ZugangskontrollePage() {
               <Mehrfach
                 label="Wochentage"
                 optionen={TAGE}
-                an={(t) => !eintrag.wochentage || eintrag.wochentage.includes(t)}
+                istGewaehlt={(t) => !eintrag.wochentage || eintrag.wochentage.includes(t)}
                 onToggle={(t) => {
                   const c = eintrag.wochentage ?? TAGE.map((x) => x.v);
                   setze(eintrag.id, { wochentage: c.includes(t) ? c.filter((x) => x !== t) : [...c, t] });
@@ -514,7 +514,7 @@ export function ZugangskontrollePage() {
           </>
         )}
       </Karte>
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

@@ -48,10 +48,10 @@ export interface Befehl extends Omit<Entitaet, "id" | "zusatz"> {
   tue: (v: string, teil?: string) => Promise<Antwort> | Antwort;
 }
 
-const an = (v: string): boolean | null => (v === "True" ? true : v === "False" ? false : null);
+const alsSchalter = (v: string): boolean | null => (v === "True" ? true : v === "False" ? false : null);
 
 const schalter = (tue: (an: boolean) => Promise<Antwort> | Antwort) => (v: string) => {
-  const x = an(v);
+  const x = alsSchalter(v);
   return x == null ? { ok: false, error: `„${v}“ ist kein gültiger Wert` } : tue(x);
 };
 

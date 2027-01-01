@@ -55,7 +55,7 @@ export function ZonenBild({
   wahl?: [keyof Zonen, number] | null;
   onWahl?: (e: PointerEvent, art: keyof Zonen, i: number) => void;
 }) {
-  const an = (art: keyof Zonen, i: number) => (wahl?.[0] === art && wahl[1] === i ? " an" : "");
+  const hervorgehoben = (art: keyof Zonen, i: number) => (wahl?.[0] === art && wahl[1] === i ? " an" : "");
   const griff = (art: keyof Zonen, i: number) =>
     onWahl ? { onPointerDown: (e: PointerEvent) => onWahl(e, art, i), style: { cursor: "move" } } : {};
 
@@ -76,7 +76,7 @@ export function ZonenBild({
       {zonen.teppiche.map((t, i) => (
         <path
           key={`t${i}`}
-          className={`teppich${an("teppiche", i)}`}
+          className={`teppich${hervorgehoben("teppiche", i)}`}
           d={pfad(zonenEck(passung, t), true)}
           {...griff("teppiche", i)}
         >
@@ -86,7 +86,7 @@ export function ZonenBild({
       {zonen.keinWisch.map((t, i) => (
         <path
           key={`w${i}`}
-          className={`keinwisch${an("keinWisch", i)}`}
+          className={`keinwisch${hervorgehoben("keinWisch", i)}`}
           d={pfad(zonenEck(passung, t, t[4] ?? 0), true)}
           {...griff("keinWisch", i)}
         >
@@ -96,7 +96,7 @@ export function ZonenBild({
       {zonen.sperr.map((t, i) => (
         <path
           key={`s${i}`}
-          className={`sperr${an("sperr", i)}`}
+          className={`sperr${hervorgehoben("sperr", i)}`}
           d={pfad(zonenEck(passung, t, t[4] ?? 0), true)}
           {...griff("sperr", i)}
         >
@@ -108,7 +108,7 @@ export function ZonenBild({
         return (
           <g key={`l${i}`} {...griff("linien", i)}>
             {onWahl && <path d={pfadtext} stroke="transparent" strokeWidth={groesse * 2} />}
-            <path className={`linie${an("linien", i)}`} d={pfadtext} strokeWidth={groesse * 0.35}>
+            <path className={`linie${hervorgehoben("linien", i)}`} d={pfadtext} strokeWidth={groesse * 0.35}>
               <title>Virtuelle Wand</title>
             </path>
           </g>
@@ -188,19 +188,19 @@ export function GeschossPlan({
           </pattern>
         </defs>
         {gezeichnete.map((raum) => {
-          const an = gewaehlt?.has(raum.id);
+          const aktiv = gewaehlt?.has(raum.id);
           const leer = fremd?.(raum.id);
           return (
             <polygon
               key={raum.id}
-              className={`sr-raum${an ? " an" : ""}${reinigt?.has(raum.id) ? " reinigt" : ""}${leer ? " fremd" : ""}`}
-              strokeWidth={groesse * (an ? 0.22 : 0.09)}
+              className={`sr-raum${aktiv ? " an" : ""}${reinigt?.has(raum.id) ? " reinigt" : ""}${leer ? " fremd" : ""}`}
+              strokeWidth={groesse * (aktiv ? 0.22 : 0.09)}
               points={raum.punkte!.join(" ")}
               {...(onRaum
                 ? {
                     role: "checkbox",
                     tabIndex: 0,
-                    "aria-checked": !!an,
+                    "aria-checked": !!aktiv,
                     "aria-label": raum.name,
                     onClick: () => onRaum(raum.id),
                     onKeyDown: (e: React.KeyboardEvent) => {

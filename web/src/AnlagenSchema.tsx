@@ -56,13 +56,13 @@ const titelIm = (b: Bild, k: Knoten) =>
 function Kasten({
   knoten,
   titel,
-  an,
+  aktiv,
   live,
   onWahl,
 }: {
   knoten: Knoten;
   titel: string;
-  an: boolean;
+  aktiv: boolean;
   live?: KnotenLive;
   onWahl?: (id: string) => void;
 }) {
@@ -98,9 +98,9 @@ function Kasten({
         width={knoten.w}
         height={knoten.h}
         rx={10}
-        fill={an ? "var(--c-gewaehlt)" : "var(--c-karte)"}
-        stroke={an || laeuft ? "var(--c-aktiv)" : farbe}
-        strokeWidth={an || laeuft ? 2.2 : knoten.energie ? 2 : 1.4}
+        fill={aktiv ? "var(--c-gewaehlt)" : "var(--c-karte)"}
+        stroke={aktiv || laeuft ? "var(--c-aktiv)" : farbe}
+        strokeWidth={aktiv || laeuft ? 2.2 : knoten.energie ? 2 : 1.4}
         strokeDasharray={knoten.geplant ? "6 4" : undefined}
       />
       <text x={mitte} y={y + (unter ? 21 : 29)} textAnchor="middle" fontSize={14} fontWeight={650} fill="var(--c-text)">
@@ -363,7 +363,7 @@ export function Zeichnung({
               key={k.id}
               knoten={k}
               titel={titelIm(bild, k)}
-              an={!!k.teil && k.teil === gewaehlt}
+              aktiv={!!k.teil && k.teil === gewaehlt}
               live={werte?.get(k.id)}
               onWahl={onWahl}
             />

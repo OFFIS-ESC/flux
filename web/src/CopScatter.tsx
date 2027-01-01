@@ -28,11 +28,11 @@ export function CopScatter({ frage = "" }: { frage?: string }) {
   const [aus, toggle] = useAusblenden();
 
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     fetch(`api/waermepumpe/kpi/scatter?von=${von}&bis=${bis}${frage}`)
       .then((r) => r.json())
       .then((j) => {
-        if (!ab && j.ok) {
+        if (!abgebrochen && j.ok) {
           setHeiz(j.heiz ?? []);
           setWw(j.ww ?? []);
         }
@@ -40,7 +40,7 @@ export function CopScatter({ frage = "" }: { frage?: string }) {
       .catch(() => {});
 
     return () => {
-      ab = true;
+      abgebrochen = true;
     };
   }, [von, bis, frage]);
 

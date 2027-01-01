@@ -578,12 +578,12 @@ async function readTheben(cfg: SmgwConfig): Promise<SmgwState> {
   }
 
   // 2) Letzte Messwerte je Usage-Point lesen.
-  for (const up of ups.filter(Boolean)) {
+  for (const verbrauchsstelle of ups.filter(Boolean)) {
     try {
       const messwerte = await post({
         method: "readings",
         database: "origin",
-        "usage-point-id": up,
+        "usage-point-id": verbrauchsstelle,
         "last-reading": "true",
       });
       const readings: SmgwReading[] = [];
@@ -607,7 +607,7 @@ async function readTheben(cfg: SmgwConfig): Promise<SmgwState> {
         });
       }
 
-      state.meters.push({ meterId: up, readings });
+      state.meters.push({ meterId: verbrauchsstelle, readings });
       for (const t of erkenneTafs(JSON.stringify(messwerte))) if (!state.tafs.includes(t)) state.tafs.push(t);
     } catch {
       /* Usage-Point überspringen */

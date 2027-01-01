@@ -73,15 +73,15 @@ function tasmotaPower(channel: number): string {
 }
 
 // Gerät ein- oder ausschalten. `channel` zählt ab 0.
-export async function switchSource(src: SourceConfig, channel: number, on: boolean): Promise<boolean> {
+export async function switchSource(src: SourceConfig, channel: number, einschalten: boolean): Promise<boolean> {
   if (src.haSchalter || istSystem(src.connection)) {
     const antwort = src.haSchalter
-      ? await schalte(systemDer(src), src.haSchalter, on)
+      ? await schalte(systemDer(src), src.haSchalter, einschalten)
       : { ok: false, error: "kein Schalter ausgewählt" };
     db.addLog(
       antwort.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn,
       "switch",
-      `${src.id} ${src.haSchalter ?? ""} -> ${on ? "AN" : "AUS"} (${SYSTEMNAME[systemDer(src)]})${antwort.ok ? "" : `: ${antwort.error}`}`,
+      `${src.id} ${src.haSchalter ?? ""} -> ${einschalten ? "AN" : "AUS"} (${SYSTEMNAME[systemDer(src)]})${antwort.ok ? "" : `: ${antwort.error}`}`,
     );
 
     return antwort.ok;
@@ -95,10 +95,10 @@ export async function switchSource(src: SourceConfig, channel: number, on: boole
 
   // Tasmota-Geräte: HTTP-Kommando /cm?cmnd=Power[n] On|Off
   if (isTasmota(src)) {
-    const cmd = `${tasmotaPower(channel)} ${on ? "On" : "Off"}`;
+    const cmd = `${tasmotaPower(channel)} ${einschalten ? "On" : "Off"}`;
     const tUrl = `${base}/cm?cmnd=${encodeURIComponent(cmd)}`;
     if (await httpGet(tUrl)) {
-      db.addLog(db.LOG_LEVELS.info, "switch", `${src.id} Kanal ${channel} -> ${on ? "AN" : "AUS"} (Tasmota)`);
+      db.addLog(db.LOG_LEVELS.info, "switch", `${src.id} Kanal ${channel} -> ${einschalten ? "AN" : "AUS"} (Tasmota)`);
       return true;
     }
     db.addLog(db.LOG_LEVELS.warn, "switch", `${src.id} Kanal ${channel}: Tasmota-Schalten fehlgeschlagen`);
@@ -106,15 +106,15 @@ export async function switchSource(src: SourceConfig, channel: number, on: boole
   }
 
   // Gen2/3 RPC zuerst
-  const rpcUrl = `${base}/rpc/Switch.Set?id=${channel}&on=${on ? "true" : "false"}`;
+  const rpcUrl = `${base}/rpc/Switch.Set?id=${channel}&on=${einschalten ? "true" : "false"}`;
   if (await httpGet(rpcUrl)) {
-    db.addLog(db.LOG_LEVELS.info, "switch", `${src.id} Kanal ${channel} -> ${on ? "AN" : "AUS"} (RPC)`);
+    db.addLog(db.LOG_LEVELS.info, "switch", `${src.id} Kanal ${channel} -> ${einschalten ? "AN" : "AUS"} (RPC)`);
     return true;
   }
   // Gen1-Fallback
-  const ersteGeneration = `${base}/relay/${channel}?turn=${on ? "on" : "off"}`;
+  const ersteGeneration = `${base}/relay/${channel}?turn=${einschalten ? "on" : "off"}`;
   if (await httpGet(ersteGeneration)) {
-    db.addLog(db.LOG_LEVELS.info, "switch", `${src.id} Kanal ${channel} -> ${on ? "AN" : "AUS"} (Gen1)`);
+    db.addLog(db.LOG_LEVELS.info, "switch", `${src.id} Kanal ${channel} -> ${einschalten ? "AN" : "AUS"} (Gen1)`);
     return true;
   }
   db.addLog(db.LOG_LEVELS.warn, "switch", `${src.id} Kanal ${channel}: Schalten fehlgeschlagen`);

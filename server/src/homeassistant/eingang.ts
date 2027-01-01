@@ -564,13 +564,13 @@ export function schlageVor(alle: HaEntitaet[], system: SystemArt = "homeassistan
         return z && !felder.some((y) => y !== x && y.zweck === z) ? { ...x, zweck: z } : x;
       };
       const kurz = (e: HaEntitaet) => e.name.replace(name, "").trim() || e.name;
-      const an = domaene(haupt) === "binary_sensor";
+      const aktiv = domaene(haupt) === "binary_sensor";
       rolle = "brennstoff";
       rolleText = "Heizkessel";
       felder.push({
-        ...feld("info", haupt.id, kZaehler ? "Zählerstand" : an ? "Brenner" : "Modulation", haupt.einheit),
+        ...feld("info", haupt.id, kZaehler ? "Zählerstand" : aktiv ? "Brenner" : "Modulation", haupt.einheit),
         zweck: "haupt",
-        ...(an ? { valueType: "bool" as const } : {}),
+        ...(aktiv ? { valueType: "bool" as const } : {}),
       });
 
       for (const e of sensor

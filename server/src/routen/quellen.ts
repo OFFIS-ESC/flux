@@ -144,13 +144,13 @@ router.get("/api/switchable", (_req, res) => {
 
 // Manuelles Testschalten eines Ausgangs.
 router.post("/api/switch/test", async (req, res) => {
-  const { sourceId, channel, on } = req.body ?? {};
+  const { sourceId, channel, on: einschalten } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId);
   if (!src) return res.status(400).json({ ok: false, error: "Quelle nicht gefunden" });
   if (!src.switchable) return res.status(400).json({ ok: false, error: "Quelle ist nicht als schaltbar markiert" });
   // Kanal automatisch aus dem JSON-Pfad ableiten, falls keiner übergeben wurde.
   const kanal = channel != null && channel !== "" ? Number(channel) : resolveSwitchChannel(src);
-  const ok = await switchSource(src, kanal || 0, !!on);
+  const ok = await switchSource(src, kanal || 0, !!einschalten);
   // Bei Fehlschlag: Schalt-Basis-URL zur Diagnose mitgeben (hilft, eine falsche
   // Abfrage-/Schalt-URL zu erkennen).
   if (!ok && (src.haSchalter || istSystem(src.connection))) {
@@ -180,14 +180,14 @@ router.get("/api/hue/devices", (_req, res) => {
 });
 
 router.post("/api/hue/switch", async (req, res) => {
-  const { sourceId, serviceId, on, brightness, colorX, colorY } = req.body ?? {};
+  const { sourceId, serviceId, on: einschalten, brightness, colorX, colorY } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId && hatLeuchten(s));
   if (!src) return res.status(400).json({ ok: false, error: "Quelle der Leuchte nicht gefunden" });
   if (typeof serviceId !== "string") return res.status(400).json({ ok: false, error: "serviceId erwartet" });
   const antwort = await schalteLeuchte(
     src,
     serviceId,
-    !!on,
+    !!einschalten,
     brightness != null && brightness !== "" ? Number(brightness) : undefined,
     colorX != null && colorX !== "" ? Number(colorX) : undefined,
     colorY != null && colorY !== "" ? Number(colorY) : undefined,

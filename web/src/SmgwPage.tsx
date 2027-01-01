@@ -215,7 +215,7 @@ export function SmgwPage() {
   const [daten, setDaten] = useState<{ quellen: Quelle[]; tafs: Taf[] } | null>(null);
   const [fehler, setFehler] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const laden = useCallback(() => {
     fetch("api/smgw")
       .then((r) => r.json())
@@ -290,7 +290,7 @@ export function SmgwPage() {
           </div>
         </details>
       )}
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

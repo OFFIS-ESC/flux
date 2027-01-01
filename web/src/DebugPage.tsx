@@ -42,16 +42,16 @@ const zeit = (s: string) =>
 export function DebugPage() {
   const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState(false);
-  const [ab, setAb] = useState(0);
+  const [startstelle, setStartstelle] = useState(0);
   const [quelle, setQuelle] = useState("");
   const [suche, setSuche] = useState("");
   const [laufend, setLaufend] = useState(true);
   const [sichtbar, setSichtbar] = useState(50);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     try {
-      const r = await fetch(`api/logs?min=${ab}&limit=2000`);
+      const r = await fetch(`api/logs?min=${startstelle}&limit=2000`);
       const j = await r.json();
       if (!r.ok || !Array.isArray(j.logs)) throw new Error();
       setDaten(j);
@@ -59,7 +59,7 @@ export function DebugPage() {
     } catch {
       setFehler(true);
     }
-  }, [ab]);
+  }, [startstelle]);
 
   useEffect(() => {
     lade();
@@ -68,7 +68,7 @@ export function DebugPage() {
     return () => clearInterval(t);
   }, [lade, laufend]);
 
-  useEffect(() => setSichtbar(50), [ab, quelle, suche]);
+  useEffect(() => setSichtbar(50), [startstelle, quelle, suche]);
 
   const tue = async (r: Promise<any>, text: string) => {
     const x = await r;
@@ -116,8 +116,8 @@ export function DebugPage() {
             { v: 30, l: "ab Warnung" },
             { v: 40, l: "Fehler" },
           ]}
-          wert={ab}
-          onChange={setAb}
+          wert={startstelle}
+          onChange={setStartstelle}
         />
         <div style={{ margin: "10px 0" }}>
           <Formular>
@@ -148,7 +148,7 @@ export function DebugPage() {
       <Karte titel="Aufzeichnung">
         <div className="ui-wahlzeile">
           <div className="ui-schritt-text">Anzeige laufend aktualisieren</div>
-          <Schalter an={laufend} label="Anzeige laufend aktualisieren" onChange={setLaufend} />
+          <Schalter aktiv={laufend} label="Anzeige laufend aktualisieren" onChange={setLaufend} />
         </div>
         {daten && (
           <Formular>
@@ -190,7 +190,7 @@ export function DebugPage() {
           </button>
         </div>
       </Karte>
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

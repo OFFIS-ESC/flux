@@ -154,14 +154,14 @@ export async function readMarstek(host: string, port: number, timeoutMs = 3000):
   if (dev?.result) out.device = dev.result;
   await sleep(200);
 
-  const es = await udpRequest(
+  const energiedaten = await udpRequest(
     host,
     port,
     { id: nextId(), method: "ES.GetStatus", params: { id: 0 } },
     timeoutMs,
     lokalerPort,
   );
-  if (es?.result) out.es = es.result;
+  if (energiedaten?.result) out.es = energiedaten.result;
   await sleep(200);
 
   const bat = await udpRequest(
@@ -198,19 +198,22 @@ function sleep(ms: number): Promise<void> {
 // statt ~2300 W). Als zuverlässiger Fallback gilt -ongrid_power (bekannt aus der
 // evcc-Integration). Rückgabe: Leistung in W (HEMS-Konvention, s.o.) oder null.
 export function marstekBatteryPowerW(lesung: MarstekReading): number | null {
-  const es = lesung.es ?? {};
+  const energiedaten = lesung.es ?? {};
   const bat = lesung.bat ?? {};
   const batP =
-    numOrNull(es.bat_power) ?? numOrNull(es.battery_power) ?? numOrNull(bat.bat_power) ?? numOrNull(bat.power);
-  const ongrid = numOrNull(es.ongrid_power);
+    numOrNull(energiedaten.bat_power) ??
+    numOrNull(energiedaten.battery_power) ??
+    numOrNull(bat.bat_power) ??
+    numOrNull(bat.power);
+  const ongrid = numOrNull(energiedaten.ongrid_power);
   // Wenn bat_power unplausibel groß ist (bekannter Firmware-Bug), auf
   // -ongrid_power ausweichen. Schwelle großzügig (Venus-Geräte < ~5 kW).
   if (batP != null && Math.abs(batP) <= 8000) return batP;
   if (ongrid != null) return -ongrid; // Netz-Bezug beim Laden -> positive Ladung
   if (batP != null) return batP; // letzter Ausweg
   // Alternativ getrennte Lade-/Entladefelder.
-  const pin = numOrNull(es.pwr_in) ?? numOrNull(es.charge_power);
-  const pout = numOrNull(es.pwr_out) ?? numOrNull(es.discharge_power);
+  const pin = numOrNull(energiedaten.pwr_in) ?? numOrNull(energiedaten.charge_power);
+  const pout = numOrNull(energiedaten.pwr_out) ?? numOrNull(energiedaten.discharge_power);
   if (pin != null || pout != null) return (pin ?? 0) - (pout ?? 0);
   return null;
 }
@@ -229,21 +232,21 @@ export function marstekDisplayFields(
     if (v === undefined || v === null) return;
     rows.push({ label, value: v });
   };
-  const es = lesung.es ?? {};
+  const energiedaten = lesung.es ?? {};
   const bat = lesung.bat ?? {};
   const dev = lesung.device ?? {};
 
-  push("SoC", bat.soc ?? es.bat_soc ?? es.soc);
+  push("SoC", bat.soc ?? energiedaten.bat_soc ?? energiedaten.soc);
   push("Temperatur", bat.temp ?? bat.temperature);
-  push("Rest-Kapazität", bat.rm_cap ?? bat.remaining_capacity ?? es.bat_cap);
+  push("Rest-Kapazität", bat.rm_cap ?? bat.remaining_capacity ?? energiedaten.bat_cap);
   push("Rated-Kapazität", bat.rated_cap ?? bat.rated_capacity);
   push("Spannung", bat.vol ?? bat.voltage);
   push("Strom", bat.cur ?? bat.current);
-  push("Batterie-Leistung", es.bat_power ?? es.battery_power ?? bat.power);
-  push("Netz-Leistung", es.grid_power ?? es.ongrid_power);
-  push("Off-Grid-Leistung", es.offgrid_power);
-  push("PV-Leistung", es.pv_power ?? es.ppv);
-  push("Betriebsmodus", es.mode ?? es.work_mode ?? es.operating_mode);
+  push("Batterie-Leistung", energiedaten.bat_power ?? energiedaten.battery_power ?? bat.power);
+  push("Netz-Leistung", energiedaten.grid_power ?? energiedaten.ongrid_power);
+  push("Off-Grid-Leistung", energiedaten.offgrid_power);
+  push("PV-Leistung", energiedaten.pv_power ?? energiedaten.ppv);
+  push("Betriebsmodus", energiedaten.mode ?? energiedaten.work_mode ?? energiedaten.operating_mode);
   push("Modell", dev.device ?? dev.model);
   push("Firmware", dev.ver ?? dev.version);
   push("IP", dev.ip);
@@ -301,7 +304,7 @@ function toKwh(v: number | null): number | null {
 
 // Antworten eines Speichers in eine feste Form für die Oberfläche bringen.
 export function marstekStructured(lesung: MarstekReading): MarstekStructured {
-  const es = lesung.es ?? {};
+  const energiedaten = lesung.es ?? {};
   const bat = lesung.bat ?? {};
   const dev = lesung.device ?? {};
   const online = !!(lesung.es || lesung.bat || lesung.device);
@@ -312,22 +315,22 @@ export function marstekStructured(lesung: MarstekReading): MarstekStructured {
     raw.push({ key, label, value, unit });
   };
   // Batterie
-  add("soc", "SoC", zahl(bat.soc ?? es.bat_soc), "%");
+  add("soc", "SoC", zahl(bat.soc ?? energiedaten.bat_soc), "%");
   add("bat_temp", "Batterie-Temperatur", tempCorrected(bat.bat_temp ?? bat.temp), "°C");
-  add("bat_capacity", "Aktuelle Kapazität", zahl(bat.bat_capacity ?? es.bat_cap), "Wh");
+  add("bat_capacity", "Aktuelle Kapazität", zahl(bat.bat_capacity ?? energiedaten.bat_cap), "Wh");
   add("rated_capacity", "Nennkapazität", zahl(bat.rated_capacity ?? bat.rated_cap), "Wh");
   add("charg_flag", "Laden erlaubt", typeof bat.charg_flag === "boolean" ? bat.charg_flag : undefined);
   add("dischrg_flag", "Entladen erlaubt", typeof bat.dischrg_flag === "boolean" ? bat.dischrg_flag : undefined);
   // Energiesystem
-  add("bat_power", "Batterie-Leistung", zahl(es.bat_power), "W");
-  add("ongrid_power", "Netz-Leistung", zahl(es.ongrid_power), "W");
-  add("offgrid_power", "Off-Grid-Leistung", zahl(es.offgrid_power), "W");
-  add("pv_power", "PV-Leistung", zahl(es.pv_power), "W");
-  add("mode", "Betriebsmodus", es.mode);
-  add("total_pv_energy", "PV-Energie gesamt", zahl(es.total_pv_energy), "Wh");
-  add("total_grid_input_energy", "Netzbezug gesamt", gridEnergyWh(es.total_grid_input_energy), "Wh");
-  add("total_grid_output_energy", "Netzeinspeisung gesamt", gridEnergyWh(es.total_grid_output_energy), "Wh");
-  add("total_load_energy", "Last-Energie gesamt", zahl(es.total_load_energy), "Wh");
+  add("bat_power", "Batterie-Leistung", zahl(energiedaten.bat_power), "W");
+  add("ongrid_power", "Netz-Leistung", zahl(energiedaten.ongrid_power), "W");
+  add("offgrid_power", "Off-Grid-Leistung", zahl(energiedaten.offgrid_power), "W");
+  add("pv_power", "PV-Leistung", zahl(energiedaten.pv_power), "W");
+  add("mode", "Betriebsmodus", energiedaten.mode);
+  add("total_pv_energy", "PV-Energie gesamt", zahl(energiedaten.total_pv_energy), "Wh");
+  add("total_grid_input_energy", "Netzbezug gesamt", gridEnergyWh(energiedaten.total_grid_input_energy), "Wh");
+  add("total_grid_output_energy", "Netzeinspeisung gesamt", gridEnergyWh(energiedaten.total_grid_output_energy), "Wh");
+  add("total_load_energy", "Last-Energie gesamt", zahl(energiedaten.total_load_energy), "Wh");
   // Gerät
   add("device", "Modell", dev.device);
   add("ver", "Firmware", zahl(dev.ver));
@@ -336,22 +339,22 @@ export function marstekStructured(lesung: MarstekReading): MarstekStructured {
   return {
     online,
     device: { model: dev.device ?? null, firmware: zahl(dev.ver), ip: dev.ip ?? null, bleMac: dev.ble_mac ?? null },
-    soc: zahl(bat.soc ?? es.bat_soc),
+    soc: zahl(bat.soc ?? energiedaten.bat_soc),
     batPowerW: marstekBatteryPowerW(lesung),
-    ongridPowerW: zahl(es.ongrid_power),
-    offgridPowerW: zahl(es.offgrid_power),
-    pvPowerW: zahl(es.pv_power),
+    ongridPowerW: zahl(energiedaten.ongrid_power),
+    offgridPowerW: zahl(energiedaten.offgrid_power),
+    pvPowerW: zahl(energiedaten.pv_power),
     tempC: tempCorrected(bat.bat_temp ?? bat.temp),
-    remainingCapWh: zahl(bat.bat_capacity ?? es.bat_cap),
+    remainingCapWh: zahl(bat.bat_capacity ?? energiedaten.bat_cap),
     ratedCapWh: zahl(bat.rated_capacity ?? bat.rated_cap),
-    mode: es.mode ?? null,
+    mode: energiedaten.mode ?? null,
     chargeAllowed: typeof bat.charg_flag === "boolean" ? bat.charg_flag : null,
     dischargeAllowed: typeof bat.dischrg_flag === "boolean" ? bat.dischrg_flag : null,
     ctConnected: null,
-    totalPvKwh: toKwh(zahl(es.total_pv_energy)),
-    totalGridInKwh: gridEnergyKwh(es.total_grid_input_energy),
-    totalGridOutKwh: gridEnergyKwh(es.total_grid_output_energy),
-    totalLoadKwh: toKwh(zahl(es.total_load_energy)),
+    totalPvKwh: toKwh(zahl(energiedaten.total_pv_energy)),
+    totalGridInKwh: gridEnergyKwh(energiedaten.total_grid_input_energy),
+    totalGridOutKwh: gridEnergyKwh(energiedaten.total_grid_output_energy),
+    totalLoadKwh: toKwh(zahl(energiedaten.total_load_energy)),
     raw,
   };
 }

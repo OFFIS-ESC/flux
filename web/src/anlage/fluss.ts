@@ -60,14 +60,19 @@ export function knotenLive(knoten: Knoten, live: Live): KnotenLive {
       neben: lebend[0].neben ?? [],
     };
   }
-  const an = lebend.filter((x) => x.an).length;
+  const laufende = lebend.filter((x) => x.an).length;
   const summe = lebend.reduce((s, x) => s + (x.w ?? 0), 0);
   return {
-    an: an > 0 ? true : lebend.length === knoten.teile!.length && lebend.every((x) => x.an === false) ? false : null,
-    wert: an
+    an:
+      laufende > 0
+        ? true
+        : lebend.length === knoten.teile!.length && lebend.every((x) => x.an === false)
+          ? false
+          : null,
+    wert: laufende
       ? lebend.some((x) => x.w != null)
         ? watt(Math.max(0, summe))
-        : `${an} an`
+        : `${laufende} an`
       : lebend.every((x) => x.an === false)
         ? "aus"
         : "",
@@ -97,7 +102,7 @@ export function fluesse(anlage: Anlage, bild: Bild, live: Live, art: "waerme" | 
       return t ? [t] : [];
     });
 
-  const an = (id: string): Fluss => {
+  const flussAn = (id: string): Fluss => {
     const k = nachId.get(id);
     const v = k ? knotenLive(k, live).an : null;
     return v == null ? null : v ? 1 : 0;
@@ -116,7 +121,7 @@ export function fluesse(anlage: Anlage, bild: Bild, live: Live, art: "waerme" | 
 
       if (kante.von.startsWith("e_")) {
         // Wer kühlt, gibt Wärme an Luft oder Erdreich ab, statt sie zu holen.
-        const anZiel = an(kante.zu);
+        const anZiel = flussAn(kante.zu);
         const zielteile = teile(kante.zu).filter((x) => live.teile[x.id]?.an);
         out.set(
           kante,
@@ -138,11 +143,11 @@ export function fluesse(anlage: Anlage, bild: Bild, live: Live, art: "waerme" | 
       } // gezapft oder entnommen wird ungemessen
       if (teil.art === "heizkreis") {
         const zu = oder(rein(kante.von));
-        out.set(kante, zu === 1 && kante.zu !== RAEUME && an(kante.zu) === 0 ? 0 : zu);
+        out.set(kante, zu === 1 && kante.zu !== RAEUME && flussAn(kante.zu) === 0 ? 0 : zu);
         continue;
       } // Ventil zu, kein Durchfluss
 
-      const anQuelle = an(kante.von);
+      const anQuelle = flussAn(kante.von);
       if (anQuelle !== 1) {
         out.set(kante, anQuelle);
         continue;
@@ -175,7 +180,7 @@ export function fluesse(anlage: Anlage, bild: Bild, live: Live, art: "waerme" | 
           ?.teile?.map((x) => live.teile[x]?.w)
           .filter((x): x is number => x != null) ?? [];
 
-      if (!leistungen.length) return an(id) === 0 ? 0 : null;
+      if (!leistungen.length) return flussAn(id) === 0 ? 0 : null;
       const watt = leistungen.reduce((x, y) => x + y, 0);
       return Math.abs(watt) <= 10 ? 0 : watt > 0 ? 1 : -1;
     };
@@ -192,13 +197,13 @@ export function fluesse(anlage: Anlage, bild: Bild, live: Live, art: "waerme" | 
         quellteil?.art === "bhkw" ||
         quellteil?.art === "wallbox"
       )
-        return an(kante.von);
+        return flussAn(kante.von);
       if (quellteil?.art === "batterie") {
         const x = vorz(kante.von);
         return x == null ? null : x === -1 ? 1 : x === 1 && kante.beide ? -1 : 0;
       }
       if (!zielteil) return undefined;
-      return an(kante.zu);
+      return flussAn(kante.zu);
     };
 
     for (const e of kanten) {

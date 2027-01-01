@@ -15,7 +15,7 @@ import { ausZaehler, bucheEnergie } from "../poller/viertelstunden.js";
 
 type Werte = Partial<Record<Metric, number>>;
 const hat = (s: SourceConfig, m: Metric) => (s.fields ?? []).some((f) => f.metric === m);
-const an = (s: SourceConfig) => s.enabled !== false;
+const istAktiv = (s: SourceConfig) => s.enabled !== false;
 
 const leistung = new Map<string, { w: number; ts: number; gesichert: number }>();
 const stand = new Map<string, number>();
@@ -40,7 +40,7 @@ function zaehle(
 function ausLeistung(quelle: SourceConfig, alle: SourceConfig[], werte: Werte, jetzt: number): void {
   const aktuelleLeistung = werte.power;
   if (aktuelleLeistung == null) return;
-  const woanders = (m: Metric) => alle.some((x) => x.id !== quelle.id && x.role === "grid" && an(x) && hat(x, m));
+  const woanders = (m: Metric) => alle.some((x) => x.id !== quelle.id && x.role === "grid" && istAktiv(x) && hat(x, m));
   const vor = leistung.get(quelle.id);
   const sichern = !vor || jetzt - vor.gesichert > 60_000;
   const vorigeLeistung = vor?.w ?? aktuelleLeistung;
@@ -133,7 +133,7 @@ function ausStand(quelle: SourceConfig, alle: SourceConfig[], werte: Werte, jetz
   } else if (
     quelle.role === "grid" &&
     werte.gridInTotal != null &&
-    !alle.some((x) => x.id !== quelle.id && x.role === "grid" && an(x) && (x.powerSourceId || hat(x, "power")))
+    !alle.some((x) => x.id !== quelle.id && x.role === "grid" && istAktiv(x) && (x.powerSourceId || hat(x, "power")))
   ) {
     werte.power = beobachteMit("ein", werte.gridInTotal) - beobachteMit("aus", werte.gridOutTotal);
   } else {
@@ -143,7 +143,7 @@ function ausStand(quelle: SourceConfig, alle: SourceConfig[], werte: Werte, jetz
   return true;
 }
 
-// Fehlende Leistung oder fehlenden Zählerstand in `v` ergänzen, direkt nach dem Lesen der Quelle.
+// Fehlende Leistung oder fehlenden Zählerstand in `werte` ergänzen, direkt nach dem Lesen der Quelle.
 export function ergaenze(quelle: SourceConfig, alle: SourceConfig[], werte: Werte, jetzt = Date.now()): void {
   if (quelle.powerSourceId || hat(quelle, "power")) {
     ausZaehler.delete(quelle.id);

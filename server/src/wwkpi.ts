@@ -155,22 +155,22 @@ export function warmwasserAktivitaet(vonTs: string, bisTs: string, speicherId?: 
     ...geraete.filter((g) => !g.ueberModus).map((g) => g.art),
     ...zaehler.map((z) => z.wwArt),
   ])) {
-    const an = new Map<number, boolean>();
+    const aktivUm = new Map<number, boolean>();
     for (const g of geraete) {
       if (g.art === art && !g.ueberModus) {
         for (const l of laeufe(g, vonTs, bisTs)) {
           const ms = Date.parse(l.ts);
-          an.set(ms, l.laeuft || (an.get(ms) ?? false));
+          aktivUm.set(ms, l.laeuft || (aktivUm.get(ms) ?? false));
         }
       }
     }
 
     for (const z of zaehler) {
-      if (z.wwArt === art) for (const l of laeufeZaehler(z, vonTs, bisTs)) an.set(Date.parse(l.ts), true);
+      if (z.wwArt === art) for (const l of laeufeZaehler(z, vonTs, bisTs)) aktivUm.set(Date.parse(l.ts), true);
     }
     // Zeitstempel ist das Ende der Viertelstunde
     out[art] = zuIntervallen(
-      [...an.entries()].sort((a, b) => a[0] - b[0]).map(([ts, aktiv]) => ({ ts: ts - VIERTELSTUNDE, aktiv })),
+      [...aktivUm.entries()].sort((a, b) => a[0] - b[0]).map(([ts, aktiv]) => ({ ts: ts - VIERTELSTUNDE, aktiv })),
       VIERTELSTUNDE,
       VIERTELSTUNDE,
     );
@@ -288,7 +288,7 @@ export function computeWwKpi(vonTag: string, bisTag: string): WwKpi {
     const brennstoffzaehler = zaehler.filter((z) => z.wwArt === art);
     if (!passende.length && !brennstoffzaehler.length) continue;
     const tage = new Set<string>();
-    const an = new Set<string>();
+    const aktiveZeiten = new Set<string>();
     let stromKwh = 0;
     let waermeKwh = 0;
     let stunden = 0;
@@ -298,7 +298,7 @@ export function computeWwKpi(vonTag: string, bisTag: string): WwKpi {
       stromKwh += l.strom;
       waermeKwh += l.waerme;
       if (l.laeuft) {
-        an.add(l.ts);
+        aktiveZeiten.add(l.ts);
         tage.add(tagVon(new Date(Date.parse(l.ts) - 900_000)));
       }
     };
@@ -329,7 +329,7 @@ export function computeWwKpi(vonTag: string, bisTag: string): WwKpi {
       }
     }
 
-    stunden += an.size / 4;
+    stunden += aktiveZeiten.size / 4;
     for (const geraet of passende) {
       if (geraet.ueberModus) {
         mitWaerme = true;

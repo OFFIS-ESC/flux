@@ -15,15 +15,15 @@ export function WaermeKnoten({ brennstoffe }: { brennstoffe: BrennstoffLive[] })
   return (
     <div className="wk-reihe">
       {brennstoffe.map((live) => {
-        const an = (live.kw ?? 0) > 0;
+        const aktiv = (live.kw ?? 0) > 0;
         const farbe = dfarbe(WAERME_FARBEN[live.art] ?? WAERME_FARBEN.sonstig);
         return (
           <a key={live.id} className="wk-knoten" href="#/waermebilanz" style={{ borderColor: farbe }}>
             <span
               className="wk-symbol"
               style={{
-                background: an ? farbe : "transparent",
-                color: an ? "var(--c-karte)" : farbe,
+                background: aktiv ? farbe : "transparent",
+                color: aktiv ? "var(--c-karte)" : farbe,
                 borderColor: farbe,
               }}
             >
@@ -32,7 +32,7 @@ export function WaermeKnoten({ brennstoffe }: { brennstoffe: BrennstoffLive[] })
             <span className="wk-text">
               <b>{live.label}</b>
               <span className="ui-neben">
-                {live.kw == null ? "" : an ? `läuft mit ${zahlText(live.kw, 1)} kW` : "aus"}
+                {live.kw == null ? "" : aktiv ? `läuft mit ${zahlText(live.kw, 1)} kW` : "aus"}
               </span>
             </span>
             <span className="wk-werte">

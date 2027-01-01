@@ -100,7 +100,7 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
   const [live, setLive] = useState<Live | null>(null);
   const [fehler, setFehler] = useState(false);
   useEffect(() => {
-    let ab = false;
+    let abgebrochen = false;
     const lade = () =>
       fetch("api/waerme/live")
         .then((r) => {
@@ -108,33 +108,33 @@ export function HeizungLive({ aktionen }: { aktionen?: ReactNode }) {
           return r.json();
         })
         .then((j) => {
-          if (!ab) {
+          if (!abgebrochen) {
             setLive(j);
             setFehler(false);
           }
         })
         .catch(() => {
-          if (!ab) setFehler(true);
+          if (!abgebrochen) setFehler(true);
         });
 
     void lade();
     const wecker = setInterval(lade, 5000);
     return () => {
-      ab = true;
+      abgebrochen = true;
       clearInterval(wecker);
     };
   }, []);
 
   const erzeugerliste: Erz[] = live
     ? [
-        ...live.kessel.map((k) => ({
-          ...k,
-          an: (k.kw ?? 0) > 0,
-          wert: k.kw == null ? "–" : k.kw > 0 ? `${zahlText(k.kw, 1)} kW` : "aus",
+        ...live.kessel.map((kessel) => ({
+          ...kessel,
+          an: (kessel.kw ?? 0) > 0,
+          wert: kessel.kw == null ? "–" : kessel.kw > 0 ? `${zahlText(kessel.kw, 1)} kW` : "aus",
           neben:
-            k.heuteKosten != null
-              ? `heute ${zahlText(k.heuteKosten, 2)} €`
-              : k.kw == null
+            kessel.heuteKosten != null
+              ? `heute ${zahlText(kessel.heuteKosten, 2)} €`
+              : kessel.kw == null
                 ? "ohne laufende Messung"
                 : "",
         })),
@@ -328,14 +328,26 @@ function Schema({ erzeugerliste, live }: { erzeugerliste: Erz[]; live: Live }) {
   );
   // Leitungen: erst die ruhenden, dann die laufenden, damit diese oben liegen. Ein Rand trennt Kreuzungen.
   const rohre = erzeugerliste
-    .flatMap((x, i) => {
+    .flatMap((erzeuger, i) => {
       const y = 2 + i * zeilenabstand;
       return [
-        ...(x.heizung
-          ? [{ k: `${x.id}h`, an: heiztGerade(x), d: `M156,${y + 26} H${xHeizung} V${2 + speicherhoehe / 2} H216` }]
+        ...(erzeuger.heizung
+          ? [
+              {
+                k: `${erzeuger.id}h`,
+                an: heiztGerade(erzeuger),
+                d: `M156,${y + 26} H${xHeizung} V${2 + speicherhoehe / 2} H216`,
+              },
+            ]
           : []),
-        ...(x.warmwasser
-          ? [{ k: `${x.id}w`, an: wwGerade(x), d: `M156,${y + 56} H${xWasser} V${yWasser + speicherhoehe / 2} H216` }]
+        ...(erzeuger.warmwasser
+          ? [
+              {
+                k: `${erzeuger.id}w`,
+                an: wwGerade(erzeuger),
+                d: `M156,${y + 56} H${xWasser} V${yWasser + speicherhoehe / 2} H216`,
+              },
+            ]
           : []),
       ];
     })

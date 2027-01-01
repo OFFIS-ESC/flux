@@ -63,7 +63,7 @@ export function QuellenPage() {
   const [neu, setNeu] = useState("");
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   // Was mit einer Quelle gerade nicht stimmt, steht gleich bei ihr und nicht nur unter Status.
   const [stoer, setStoer] = useState<Record<string, Erklaerung>>({});
   useEffect(() => {
@@ -367,7 +367,7 @@ export function QuellenPage() {
           </a>
         </div>
       )}
-      <Haken an={quelle.enabled} label="Quelle ist aktiv" onChange={(enabled) => setze(quelle.id, { enabled })} />
+      <Haken aktiv={quelle.enabled} label="Quelle ist aktiv" onChange={(enabled) => setze(quelle.id, { enabled })} />
       <QuellenDetail
         fehler={quelle.enabled && !entwurf ? stoer[quelle.id] : undefined}
         quelle={quelle}
@@ -510,7 +510,7 @@ export function QuellenPage() {
           setNeu("");
         }}
       />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

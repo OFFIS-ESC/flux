@@ -273,22 +273,24 @@ export function dachVon(
     if (!schraeg) return null;
     const abstand = (hoehe - traufe) / steil;
     const weit = 100;
-    let u0 = -weit;
-    let u1 = weit;
-    let v0 = -weit;
-    let v1 = weit;
+    let uMin = -weit;
+    let uMax = weit;
+    let vMin = -weit;
+    let vMax = weit;
     if (form === "pult") {
-      u1 = rand.u1 - abstand;
+      uMax = rand.u1 - abstand;
     } else {
-      u0 = rand.u0 + abstand;
-      u1 = rand.u1 - abstand;
+      uMin = rand.u0 + abstand;
+      uMax = rand.u1 - abstand;
     }
 
     if (walmOff != null) {
-      v0 = rand.v0 - walmOff + abstand;
-      v1 = rand.v1 + walmOff - abstand;
+      vMin = rand.v0 - walmOff + abstand;
+      vMax = rand.v1 + walmOff - abstand;
     }
-    return u0 >= u1 || v0 >= v1 ? null : [insHaus([u0, v0]), insHaus([u1, v0]), insHaus([u1, v1]), insHaus([u0, v1])];
+    return uMin >= uMax || vMin >= vMax
+      ? null
+      : [insHaus([uMin, vMin]), insHaus([uMax, vMin]), insHaus([uMax, vMax]), insHaus([uMin, vMax])];
   };
 
   // Liegt der Punkt unter dem Dach? Nur dort schneidet das Dach Wände und Decken ab; Anbauten daneben behalten ihre

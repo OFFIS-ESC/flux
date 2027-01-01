@@ -63,24 +63,24 @@ export function demoKessel(kesselbau: KesselBau, bau: WpBau, tick: number): Kess
   const phase = [0, ...(ww ? [1] : []), 2][Math.floor(tick / 8) % (ww ? 3 : 2)];
   const welle = Math.sin(tick / 3);
   const warm = bau.uebergabe === "heizkoerper" || bau.uebergabe === "gemischt";
-  const an = phase < 2;
+  const aktiv = phase < 2;
   const kw = phase === 2 ? 0 : NENN[kesselbau.art][phase] + 0.3 * welle;
   const [vorlauf, ruecklauf] = phase === 1 ? [63, 49] : warm ? [51, 40] : [35, 29];
   const werte: KesselWerte = {
     ...LEER,
-    vorlauf: vorlauf + 0.5 * welle - (an ? 0 : 6),
+    vorlauf: vorlauf + 0.5 * welle - (aktiv ? 0 : 6),
     ruecklauf: ruecklauf + 0.4 * welle,
     vorlaufSoll: vorlauf,
     modulation:
       kesselbau.art === "scheitholz" || kesselbau.art === "fernwaerme" || kesselbau.art === "bhkw"
         ? null
-        : an
+        : aktiv
           ? Math.round(kw * 4.6)
           : 0,
-    pumpe: an ? 55 : 0,
+    pumpe: aktiv ? 55 : 0,
     aussen: 3.2,
     warmwasser: bau.tank ? 52 + 0.4 * welle : null,
-    brenner: an,
+    brenner: aktiv,
     machtWw: phase === 1,
   };
 
@@ -88,7 +88,7 @@ export function demoKessel(kesselbau: KesselBau, bau: WpBau, tick: number): Kess
     label: STOFF[kesselbau.art].geraet,
     kw,
     heuteKosten: null,
-    stromW: kesselbau.art === "bhkw" && an ? 2600 : null,
+    stromW: kesselbau.art === "bhkw" && aktiv ? 2600 : null,
     w: werte,
     r: rechneFuer(kesselbau.art, werte, kw),
   };

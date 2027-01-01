@@ -81,7 +81,7 @@ function tagesWerte(stunden: Stunde[]) {
 export function WetterPage() {
   const ausstattung = useAusstattung();
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const [neu, setNeu] = useState(0);
   const [data, setData] = useState<Daten | null>(null);
   useEffect(() => {
@@ -244,7 +244,7 @@ export function WetterPage() {
       )}
       {!data?.keineQuelle && <HistorischesWetter />}
       {ausstattung.luft && <LuftsensorChart />}
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }

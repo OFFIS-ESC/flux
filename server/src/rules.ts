@@ -851,15 +851,15 @@ function pruefeUhrzeit(now: Date, bedingung: RuleCondition) {
   };
 
   const from = parse(bedingung.fromHM);
-  const to = parse(bedingung.toHM);
+  const bis = parse(bedingung.toHM);
   // Über Mitternacht (z. B. 22:00 bis 06:00): Der gewählte Wochentag ist der
   // Tag, an dem das Fenster beginnt.
-  const ueberNacht = from != null && to != null && from > to;
-  const wochentag = ueberNacht && minuteJetzt <= to! ? (now.getDay() + 6) % 7 : now.getDay();
+  const ueberNacht = from != null && bis != null && from > bis;
+  const wochentag = ueberNacht && minuteJetzt <= bis! ? (now.getDay() + 6) % 7 : now.getDay();
   if (bedingung.weekdays && bedingung.weekdays.length && !bedingung.weekdays.includes(wochentag)) return false;
-  if (ueberNacht) return minuteJetzt >= from! || minuteJetzt <= to!;
+  if (ueberNacht) return minuteJetzt >= from! || minuteJetzt <= bis!;
   if (from != null && minuteJetzt < from) return false;
-  if (to != null && minuteJetzt > to) return false;
+  if (bis != null && minuteJetzt > bis) return false;
   return true;
 }
 
@@ -1416,14 +1416,14 @@ export async function runAccessAction(action: RuleAction, sources: SourceConfig[
 
 async function runAction(
   rule: AutomationRule,
-  on: boolean,
+  einschalten: boolean,
   sources: SourceConfig[],
   messwerte?: RuleMetrics,
 ): Promise<void> {
   // Beim Einschalten die onActions ausführen, beim Ausschalten die offActions.
   // Es wird ausschließlich ausgeführt, was explizit hinterlegt ist – kein
   // implizites Zurückschalten von Ausgängen oder Umschalten des Speichers.
-  const list: RuleAction[] = (on ? rule.onActions : rule.offActions) ?? [];
+  const list: RuleAction[] = (einschalten ? rule.onActions : rule.offActions) ?? [];
   for (const action of list) {
     // Geplante Pause zwischen Aktionen: wartet die angegebene Zeit, bevor die
     // nächste Aktion ausgeführt wird (0–600 s zulässig).
@@ -1433,7 +1433,7 @@ async function runAction(
       continue;
     }
 
-    await runSingleAction(rule, action, on, sources, messwerte);
+    await runSingleAction(rule, action, einschalten, sources, messwerte);
   }
 }
 
@@ -1492,10 +1492,10 @@ function aktionNachricht(
 }
 
 // Aktion einer Regel: Leuchte schalten, auf Wunsch mit Helligkeit.
-async function aktionLeuchte(sources: SourceConfig[], action: RuleAction, on: boolean, rule: AutomationRule) {
+async function aktionLeuchte(sources: SourceConfig[], action: RuleAction, einschalten: boolean, rule: AutomationRule) {
   const src = sources.find((s) => s.id === action.hueSourceId && hatLeuchten(s));
   if (src) {
-    const toOn = action.hueSwitchTo ? action.hueSwitchTo === "on" : on;
+    const toOn = action.hueSwitchTo ? action.hueSwitchTo === "on" : einschalten;
     const antwort = await schalteLeuchte(src, action.hueServiceId!, toOn, action.hueBrightness);
     db.addRuleLog(
       rule.id,
@@ -1513,7 +1513,7 @@ async function aktionLeuchte(sources: SourceConfig[], action: RuleAction, on: bo
 }
 
 // Aktion einer Regel: Gerät an der Zentrale schalten: Schalter, Rollladen oder Türschloss.
-async function aktionZentrale(sources: SourceConfig[], action: RuleAction, on: boolean, rule: AutomationRule) {
+async function aktionZentrale(sources: SourceConfig[], action: RuleAction, einschalten: boolean, rule: AutomationRule) {
   const src = sources.find((s) => s.id === action.ccuSourceId && s.role === "ccuHub");
   if (src) {
     const cfg = hubKonfig(src);
@@ -1541,7 +1541,7 @@ async function aktionZentrale(sources: SourceConfig[], action: RuleAction, on: b
       logText = `Türschloss: ${ziel === "LOCKED" ? "verriegelt" : ziel === "OPEN" ? "geöffnet" : "entriegelt"}`;
     } else {
       // Schalten (an/aus). Richtung explizit oder nach Regel-Phase.
-      const toOn = action.ccuSwitchTo ? action.ccuSwitchTo === "on" : on;
+      const toOn = action.ccuSwitchTo ? action.ccuSwitchTo === "on" : einschalten;
       wert = toOn;
       logText = `Gerät ${toOn ? "ein" : "aus"}geschaltet`;
     }
@@ -1599,7 +1599,7 @@ async function aktionAlarmanlage(sources: SourceConfig[], action: RuleAction, ru
 }
 
 // Aktion einer Regel: Klimaanlage schalten oder Temperatur und Betriebsart setzen.
-function aktionKlima(sources: SourceConfig[], action: RuleAction, on: boolean, rule: AutomationRule) {
+function aktionKlima(sources: SourceConfig[], action: RuleAction, einschalten: boolean, rule: AutomationRule) {
   const src = sources.find((s) => s.id === action.klimaSourceId && s.role === "mitsubishiAc");
   if (src) {
     const cfg = {
@@ -1618,7 +1618,7 @@ function aktionKlima(sources: SourceConfig[], action: RuleAction, on: boolean, r
       antwort = acSetMode(cfg, action.klimaMode);
       logText = `Klima Modus ${action.klimaMode}`;
     } else {
-      const toOn = action.klimaPower != null ? action.klimaPower : on;
+      const toOn = action.klimaPower != null ? action.klimaPower : einschalten;
       const cur = getAcState(src.id);
       antwort = acSetPower(cfg, toOn, cur?.mode);
       logText = `Klima ${toOn ? "ein" : "aus"}geschaltet`;
@@ -1638,7 +1638,7 @@ function aktionKlima(sources: SourceConfig[], action: RuleAction, on: boolean, r
 }
 
 // Aktion einer Regel: Lüftung schalten oder Stufe setzen.
-function aktionLueftung(sources: SourceConfig[], action: RuleAction, on: boolean, rule: AutomationRule) {
+function aktionLueftung(sources: SourceConfig[], action: RuleAction, einschalten: boolean, rule: AutomationRule) {
   const src = sources.find((s) => s.id === action.valloxSourceId && s.role === "vallox");
   if (src) {
     const cfg = {
@@ -1654,7 +1654,7 @@ function aktionLueftung(sources: SourceConfig[], action: RuleAction, on: boolean
       antwort = valloxSetSpeed(cfg, action.valloxSpeed);
       logText = `Lüftung Stufe ${action.valloxSpeed}`;
     } else {
-      const toOn = action.valloxPower != null ? action.valloxPower : on;
+      const toOn = action.valloxPower != null ? action.valloxPower : einschalten;
       antwort = valloxSetPower(cfg, toOn);
       logText = `Lüftung ${toOn ? "ein" : "aus"}geschaltet`;
     }
@@ -1743,8 +1743,8 @@ async function aktionWaermepumpe(action: RuleAction, rule: AutomationRule) {
 }
 
 // Aktion einer Regel: Warmwasser einmal aufheizen.
-async function aktionWarmwasser(on: boolean, action: RuleAction, rule: AutomationRule) {
-  if (on) {
+async function aktionWarmwasser(einschalten: boolean, action: RuleAction, rule: AutomationRule) {
+  if (einschalten) {
     const temp = action.wwBoostTemp ?? 44;
     const erfolgreich = await wwBoostProvider(temp);
     melde(
@@ -1767,7 +1767,12 @@ async function aktionWarmwasser(on: boolean, action: RuleAction, rule: Automatio
 }
 
 // Aktion einer Regel: AC-Speicher über Modbus laden, entladen oder in seine Betriebsart zurückgeben.
-async function aktionAcSpeicher(sources: SourceConfig[], action: RuleAction, rule: AutomationRule, on: boolean) {
+async function aktionAcSpeicher(
+  sources: SourceConfig[],
+  action: RuleAction,
+  rule: AutomationRule,
+  einschalten: boolean,
+) {
   const src = sources.find((s) => s.id === action.targetSourceId) as any;
   if (!src || src.role !== "acBattery" || src.connection !== "modbus") {
     db.addLog(
@@ -1795,7 +1800,7 @@ async function aktionAcSpeicher(sources: SourceConfig[], action: RuleAction, rul
   const unit = src.modbusUnitId ?? 1;
   const timeout = src.timeoutMs ?? 4000;
   try {
-    if (on) {
+    if (einschalten) {
       // Einschalten: gewünschten Force-Modus (laden/entladen/stop) setzen.
       const mode: "charge" | "discharge" | "none" = action.acMode ?? "none";
       const opts: { powerW?: number; toSoc?: number } = {};
@@ -1848,7 +1853,7 @@ async function aktionSchalten(
   sources: SourceConfig[],
   action: RuleAction,
   messwerte: RuleMetrics | undefined,
-  on: boolean,
+  einschalten: boolean,
   rule: AutomationRule,
 ) {
   const src = sources.find((s) => s.id === action.targetSourceId);
@@ -1864,7 +1869,7 @@ async function aktionSchalten(
       toOn = !current;
     } else {
       // Explizit über switchTo, sonst nach Regel-Phase.
-      toOn = action.switchTo ? action.switchTo === "on" : on;
+      toOn = action.switchTo ? action.switchTo === "on" : einschalten;
     }
 
     melde(rule, `switch:${src.id}`, await switchSource(src, channel, toOn), src.label);
@@ -1927,7 +1932,7 @@ function aktionEntladesperre(action: RuleAction, rule: AutomationRule) {
 async function runSingleAction(
   rule: AutomationRule,
   action: RuleAction,
-  on: boolean,
+  einschalten: boolean,
   sources: SourceConfig[],
   messwerte?: RuleMetrics,
   triggerIdOverride?: string,
@@ -1942,24 +1947,24 @@ async function runSingleAction(
   if (action.type === "notify") {
     return aktionNachricht(action, rule, messwerte, triggerIdOverride);
   } else if (action.type === "switch" && action.targetSourceId) {
-    return aktionSchalten(sources, action, messwerte, on, rule);
+    return aktionSchalten(sources, action, messwerte, einschalten, rule);
   } else if (action.type === "hue" && action.hueSourceId && action.hueServiceId) {
     // Hue-Leuchte über die Bridge schalten. Richtung explizit über hueSwitchTo,
     // sonst nach Regel-Phase (on = Einschalt-Aktion).
-    return aktionLeuchte(sources, action, on, rule);
+    return aktionLeuchte(sources, action, einschalten, rule);
   } else if (action.type === "ccu" && action.ccuSourceId && action.ccuIseId) {
     // CCU/HCU-Aktion: Schalten oder Rollladen (Position/Hoch/Runter/Stopp),
     // auch für Gruppen (ccuIseId = "group:<id>").
-    return aktionZentrale(sources, action, on, rule);
+    return aktionZentrale(sources, action, einschalten, rule);
   } else if (action.type === "alarm" && action.alarmSourceId && action.alarmModus) {
     // Alarm-Modus setzen (nur HCU). Bewusst ohne Sirene-Auslösung in Regeln.
     return aktionAlarmanlage(sources, action, rule);
   } else if (action.type === "klima" && action.klimaSourceId) {
     // Klimaanlage steuern (an/aus, Temperatur, Modus) über MQTT.
-    return aktionKlima(sources, action, on, rule);
+    return aktionKlima(sources, action, einschalten, rule);
   } else if (action.type === "vallox" && action.valloxSourceId) {
     // Lüftung steuern (an/aus, Stufe) über MQTT.
-    return aktionLueftung(sources, action, on, rule);
+    return aktionLueftung(sources, action, einschalten, rule);
   } else if (action.type === "sauger") {
     // Reinigungsauftrag. Ein Roboter, der gerade fährt, übernimmt ihn danach.
     return aktionSauger(action, rule);
@@ -1970,7 +1975,7 @@ async function runSingleAction(
     // Der Timer startet implizit mit dem Einschalten der Regel (Zeitpunkt in
     // rt.onSnapshot). Die eigentliche Auswertung erfolgt über die Ausschalt-
     // bedingung "timerElapsed". Hier nur ein Protokolleintrag.
-    if (on) {
+    if (einschalten) {
       db.addLog(
         db.LOG_LEVELS.info,
         "rules",
@@ -1995,9 +2000,9 @@ async function runSingleAction(
   } else if (action.type === "wwboost") {
     // Einmaliger Warmwasser-Boost: startet beim Aktivieren der Regel (on). Das
     // Zurückschalten in den vorherigen Modus übernimmt die Boost-Überwachung selbst.
-    return aktionWarmwasser(on, action, rule);
+    return aktionWarmwasser(einschalten, action, rule);
   } else if (action.type === "acspeicher" && action.targetSourceId) {
-    return aktionAcSpeicher(sources, action, rule, on);
+    return aktionAcSpeicher(sources, action, rule, einschalten);
   }
 }
 

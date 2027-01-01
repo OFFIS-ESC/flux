@@ -28,7 +28,7 @@ export function MeldungsWahl({ kanaele, onChange }: { kanaele: WahlKanal[]; onCh
   return (
     <>
       {kanaele.map((wahlKanal) => {
-        const an = wahlKanal.an || wahlKanal.meldungen.some((m) => m.an);
+        const aktiv = wahlKanal.an || wahlKanal.meldungen.some((m) => m.an);
         return (
           <Klappzeile
             key={wahlKanal.id}
@@ -36,7 +36,7 @@ export function MeldungsWahl({ kanaele, onChange }: { kanaele: WahlKanal[]; onCh
             neben={wieViele(wahlKanal)}
             rechts={
               <Schalter
-                an={an}
+                aktiv={aktiv}
                 label={`Kanal ${wahlKanal.name}`}
                 onChange={(v) =>
                   bearbeite(wahlKanal.id, (x) => ({
@@ -51,7 +51,7 @@ export function MeldungsWahl({ kanaele, onChange }: { kanaele: WahlKanal[]; onCh
             {wahlKanal.meldungen.map((meldungsart) => (
               <div key={meldungsart.id}>
                 <Haken
-                  an={meldungsart.an}
+                  aktiv={meldungsart.an}
                   label={meldungsart.label}
                   onChange={(v) =>
                     bearbeite(wahlKanal.id, (x) => ({

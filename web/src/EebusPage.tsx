@@ -178,7 +178,7 @@ export function EebusPage() {
   const [sim, setSim] = useState({ useCase: "lpc", wert: 4200, dauerSek: 3600 });
   const [busy, setBusy] = useState(false);
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const zu = useCallback(() => setMeldung(null), []);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
   const lade = useCallback(async () => {
     try {
       const [zustand, ueberwachung, drosselung, einstellungen, steuerbare] = await Promise.all([
@@ -455,7 +455,9 @@ export function EebusPage() {
       <Karte
         titel="Bezug überwachen (§ 14a)"
         zusatz={konfig.lpc.enabled ? undefined : "aus"}
-        rechts={<Schalter an={konfig.lpc.enabled} label="Bezug überwachen" onChange={(enabled) => lpc({ enabled })} />}
+        rechts={
+          <Schalter aktiv={konfig.lpc.enabled} label="Bezug überwachen" onChange={(enabled) => lpc({ enabled })} />
+        }
         info={
           <>
             <p>
@@ -652,7 +654,7 @@ export function EebusPage() {
         titel="Einspeisung begrenzen (§ 9)"
         zusatz={!konfig.lpp.enabled ? "aus" : konfig.lpp.scharf ? undefined : "Probelauf"}
         rechts={
-          <Schalter an={konfig.lpp.enabled} label="Einspeisung begrenzen" onChange={(enabled) => lpp({ enabled })} />
+          <Schalter aktiv={konfig.lpp.enabled} label="Einspeisung begrenzen" onChange={(enabled) => lpp({ enabled })} />
         }
         info={
           <>
@@ -666,7 +668,7 @@ export function EebusPage() {
         }
       >
         <Haken
-          an={konfig.lpp.scharf}
+          aktiv={konfig.lpp.scharf}
           label={
             <>
               Wechselrichter wirklich steuern
@@ -805,7 +807,7 @@ export function EebusPage() {
       <Karte
         titel="Verbindung zur Steuerbox"
         rechts={
-          <Schalter an={konfig.ee.enabled} label="Empfang in FLUX" onChange={(enabled) => aendereEe({ enabled })} />
+          <Schalter aktiv={konfig.ee.enabled} label="Empfang in FLUX" onChange={(enabled) => aendereEe({ enabled })} />
         }
       >
         <Formular>
@@ -954,7 +956,7 @@ export function EebusPage() {
           setNeu("");
         }}
       />
-      <Meldung meldung={meldung} onZu={zu} />
+      <Meldung meldung={meldung} onZu={schliesseMeldung} />
     </Seite>
   );
 }
