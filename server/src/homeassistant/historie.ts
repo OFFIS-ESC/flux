@@ -299,6 +299,20 @@ export function starteHistorie(): { ok: boolean; error?: string } {
   return { ok: true };
 }
 
+// Für die übernommenen Tage auch die CO₂-Bilanz nachrechnen.
+async function bilanziereCo2(g: Record<string, Grenze>, jetzt: string) {
+  if (g["bilanz:"]) {
+    const b = g["bilanz:"];
+    const heute = jetzt.slice(0, 10);
+    let n = 0;
+    for (const tag of db.getViertelstundenTage()) {
+      if (tag < b.von.slice(0, 10) || tag > b.bis.slice(0, 10) || tag >= heute) continue;
+      db.rebuildHistoryFromViertelstunden(tag, true);
+      if (++n % 60 === 0) await pause();
+    }
+  }
+}
+
 async function uebernimm(p: Plan): Promise<void> {
   const mittelIds = new Set(p.spuren.filter((s) => s.mittel).flatMap((s) => s.teile.map((t) => t.id)));
   const statistik = [
@@ -484,16 +498,7 @@ async function uebernimm(p: Plan): Promise<void> {
   }
 
   sichere(g);
-  if (g["bilanz:"]) {
-    const b = g["bilanz:"];
-    const heute = jetzt.slice(0, 10);
-    let n = 0;
-    for (const tag of db.getViertelstundenTage()) {
-      if (tag < b.von.slice(0, 10) || tag > b.bis.slice(0, 10) || tag >= heute) continue;
-      db.rebuildHistoryFromViertelstunden(tag, true);
-      if (++n % 60 === 0) await pause();
-    }
-  }
+  await bilanziereCo2(g, jetzt);
 
   const wpTage = Object.values(g);
   if (wpTage.length) {

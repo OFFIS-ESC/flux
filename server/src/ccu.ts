@@ -465,6 +465,178 @@ function extractChannelStates(
   return out;
 }
 
+// Alle Datenpunkte eines Geräts, je Kanal mit Raum und Art.
+function leseHcuKanaele(
+  dev: any,
+  raumFuerKanal: (chGroups: string[] | undefined) => string | undefined,
+  subDevices: HubSubDevice[],
+  devId: string,
+  devName: any,
+) {
+  const channels = dev?.functionalChannels ?? {};
+  for (const chIdx of Object.keys(channels)) {
+    const ch = channels[chIdx];
+    const states = extractChannelStates(ch);
+    if (states.length === 0) continue;
+    // Raum aus der META-Gruppe (echter Raum), nicht aus irgendeiner Gruppe.
+    let room: string | undefined = raumFuerKanal(ch.groups);
+    const kind = kindFromChannelType(ch.functionalChannelType);
+    for (const st of states) {
+      // Feinere kind-Zuordnung je Datenpunkt.
+      let stKind = kind;
+      if (st.datapoint === "actualTemperature") {
+        stKind = "temperature";
+      } else if (st.datapoint === "humidity") {
+        stKind = "humidity";
+      } else if (st.datapoint === "valvePosition") {
+        stKind = "valve";
+      } else if (st.datapoint === "shutterLevel") {
+        stKind = "shutter";
+      } else if (st.datapoint === "dimLevel") {
+        stKind = "dimmer";
+      } else if (st.datapoint === "lockState") {
+        stKind = "lock";
+      }
+
+      // Klemm-Info des Schlosses (lockJammed) liegt am DEVICE_OPERATIONLOCK-Kanal (0)
+      // desselben Geräts; an den Schloss-State anhängen, damit die UI warnen kann.
+      let wertFinal = st.wert;
+      if (st.datapoint === "lockState") {
+        const opCh = channels["0"];
+        if (opCh?.lockJammed === true && (wertFinal === "NONE" || wertFinal == null)) wertFinal = "JAMMED";
+      }
+
+      subDevices.push({
+        id: `${devId}:${chIdx}:${st.datapoint}`, // Gerät+Kanal+Datenpunkt = eindeutig
+        channelId: String(chIdx),
+        // Kanalnummer und Name sind bei gleichen Geräten in verschiedenen Räumen gleich
+        geraetId: `${devId}:${chIdx}`,
+        name: ch.label || devName,
+        room,
+        kind: stKind,
+        datapoint: st.datapoint,
+        wert: wertFinal,
+        einheit: st.einheit,
+        schaltbar: st.schaltbar,
+      });
+    }
+  }
+}
+
+// Alarm- und Sicherheitszustand der Zentrale, aus home.functionalHomes.SECURITY_AND_ALARM.
+function leseHcuAlarm(state: any, groups: any): HubSnapshot["alarm"] {
+  let alarm: HubSnapshot["alarm"];
+  try {
+    const sec = state?.home?.functionalHomes?.SECURITY_AND_ALARM;
+    if (sec) {
+      let internal = false,
+        external = false;
+      // 1) Bevorzugt den Scharf-Zustand direkt am Home-Objekt lesen (neuere HCU-
+      //    Firmware). securityZonesArmedMode kann OFF | INTERNAL | EXTERNAL |
+      //    INTERNAL_AND_EXTERNAL (klassisch) oder OFF | PRESENCE | ABSENCE
+      //    (request-based Panel) sein. internalZoneArmed/externalZoneArmed tragen
+      //    dieselbe Information als Booleans.
+      const armedMode = String(sec.securityZonesArmedMode ?? sec.armedMode ?? "").toUpperCase();
+      if (sec.internalZoneArmed != null || sec.externalZoneArmed != null) {
+        internal = !!sec.internalZoneArmed;
+        external = !!sec.externalZoneArmed;
+      } else if (armedMode) {
+        // ABSENCE = Vollschutz (innen+außen), PRESENCE = Hüllschutz (nur außen).
+        internal = armedMode.includes("INTERNAL") || armedMode === "ABSENCE";
+        external = armedMode.includes("EXTERNAL") || armedMode === "ABSENCE" || armedMode === "PRESENCE";
+      }
+
+      // 2) Fallback: Scharf-Zustand aus den Sicherheitszonen-Gruppen ableiten –
+      //    sowohl klassische (INTERNAL/EXTERNAL) als auch request-based
+      //    (ABSENCE/PRESENCE) Labels/Zonentypen berücksichtigen.
+      if (!internal && !external) {
+        for (const gid of Object.keys(groups)) {
+          const g = groups[gid];
+          const t = (g?.type || "").toUpperCase();
+          if (t !== "SECURITY_ZONE") continue;
+          const lbl = (g.label || "").toUpperCase();
+          const zt = String(g.zoneType ?? "").toUpperCase();
+          const istInnen = lbl.includes("INTERNAL") || zt === "INTERNAL" || lbl.includes("ABSENCE");
+          const istAussen = lbl.includes("EXTERNAL") || zt === "EXTERNAL" || lbl.includes("PRESENCE");
+          if (istInnen && g.active) internal = true;
+          if (istAussen && g.active) external = true;
+        }
+      }
+
+      const modus = internal && external ? "vollschutz" : external ? "anwesenheit" : "unscharf";
+      alarm = {
+        internal,
+        external,
+        modus,
+        ausgeloest: !!(sec.alarmActive ?? sec.intrusionAlarmActive ?? sec.safetyAlarmActive),
+      };
+    }
+  } catch {
+    /* Alarm optional */
+  }
+
+  return alarm;
+}
+
+// HCU-Automatisierungen (nur Abruf). In der API sind das "homeAutomation"-
+// Einträge bzw. Regeln; Struktur variiert – tolerant auslesen. Wenn die API
+// einen letzten Auslösezeitpunkt liefert, wird er mitgegeben.
+function leseHcuAutomatisierungen(state: any): HubSnapshot["automatisierungen"] {
+  let automatisierungen: HubSnapshot["automatisierungen"];
+  try {
+    const rules = state?.home?.ruleMetaDatas ?? state?.ruleMetaDatas ?? {};
+    const arr: NonNullable<HubSnapshot["automatisierungen"]> = [];
+    for (const rid of Object.keys(rules)) {
+      const r = rules[rid];
+      // Verschiedene mögliche Felder für den letzten Auslösezeitpunkt (ms seit
+      // Epoche). Die HCU-API ist hier nicht einheitlich – mehrere Kandidaten prüfen.
+      const lastMs =
+        r?.lastExecutionTimestamp ??
+        r?.lastExecution ??
+        r?.lastTriggerTimestamp ??
+        r?.lastActivationTimestamp ??
+        r?.lastTimeTriggered ??
+        null;
+
+      arr.push({
+        id: rid,
+        name: r?.label || "Automatisierung",
+        aktiv: r?.active !== false,
+        typ: r?.type || "?",
+        zuletzt: typeof lastMs === "number" && lastMs > 0 ? lastMs : undefined,
+      });
+    }
+
+    if (arr.length) automatisierungen = arr;
+  } catch {
+    /* optional */
+  }
+
+  return automatisierungen;
+}
+
+// Rollladengruppen der Zentrale als steuerbare Geräte ergänzen.
+function leseRollladengruppen(groups: any, subDevices: HubSubDevice[]) {
+  for (const gid of Object.keys(groups)) {
+    const g = groups[gid];
+    if ((g?.type || "").toUpperCase() !== "EXTENDED_LINKED_SHUTTER") continue;
+    if (!g?.label) continue;
+    subDevices.push({
+      id: `group:${gid}`,
+      channelId: "",
+      name: g.label.trim(),
+      room: undefined,
+      kind: "shutter",
+      datapoint: "shutterLevel",
+      wert: g.shutterLevel != null ? Math.round(g.shutterLevel * 100) : null,
+      einheit: "%",
+      schaltbar: true,
+      istGruppe: true,
+      gruppenId: gid,
+    });
+  }
+}
+
 async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
   if (!cfg.host || !cfg.authToken || !cfg.sgtin) {
     return { ok: false, error: "HCU: Host, Auth-Token und SGTIN erforderlich", geraeteAnzahl: 0, subDevices: [] };
@@ -521,170 +693,22 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
     const dev = devicesObj[devId];
     geraete++;
     const devName = dev?.label || "HmIP-Gerät";
-    const channels = dev?.functionalChannels ?? {};
-    for (const chIdx of Object.keys(channels)) {
-      const ch = channels[chIdx];
-      const states = extractChannelStates(ch);
-      if (states.length === 0) continue;
-      // Raum aus der META-Gruppe (echter Raum), nicht aus irgendeiner Gruppe.
-      let room: string | undefined = raumFuerKanal(ch.groups);
-      const kind = kindFromChannelType(ch.functionalChannelType);
-      for (const st of states) {
-        // Feinere kind-Zuordnung je Datenpunkt.
-        let stKind = kind;
-        if (st.datapoint === "actualTemperature") {
-          stKind = "temperature";
-        } else if (st.datapoint === "humidity") {
-          stKind = "humidity";
-        } else if (st.datapoint === "valvePosition") {
-          stKind = "valve";
-        } else if (st.datapoint === "shutterLevel") {
-          stKind = "shutter";
-        } else if (st.datapoint === "dimLevel") {
-          stKind = "dimmer";
-        } else if (st.datapoint === "lockState") {
-          stKind = "lock";
-        }
-
-        // Klemm-Info des Schlosses (lockJammed) liegt am DEVICE_OPERATIONLOCK-Kanal (0)
-        // desselben Geräts; an den Schloss-State anhängen, damit die UI warnen kann.
-        let wertFinal = st.wert;
-        if (st.datapoint === "lockState") {
-          const opCh = channels["0"];
-          if (opCh?.lockJammed === true && (wertFinal === "NONE" || wertFinal == null)) wertFinal = "JAMMED";
-        }
-
-        subDevices.push({
-          id: `${devId}:${chIdx}:${st.datapoint}`, // Gerät+Kanal+Datenpunkt = eindeutig
-          channelId: String(chIdx),
-          // Kanalnummer und Name sind bei gleichen Geräten in verschiedenen Räumen gleich
-          geraetId: `${devId}:${chIdx}`,
-          name: ch.label || devName,
-          room,
-          kind: stKind,
-          datapoint: st.datapoint,
-          wert: wertFinal,
-          einheit: st.einheit,
-          schaltbar: st.schaltbar,
-        });
-      }
-    }
+    leseHcuKanaele(dev, raumFuerKanal, subDevices, devId, devName);
   }
 
   // Rollladen-Gruppen: Die HCU führt Rollladen-Sammelgruppen als Typ
   // EXTENDED_LINKED_SHUTTER (Raum-Gruppen wie "Büro"/"Badezimmer" UND Etagen-
   // Gruppen wie "Obergeschoss"/"Erdgeschoss"). Alle als steuerbare Gruppen
   // anbieten – für raum- und etagenweises Fahren.
-  for (const gid of Object.keys(groups)) {
-    const g = groups[gid];
-    if ((g?.type || "").toUpperCase() !== "EXTENDED_LINKED_SHUTTER") continue;
-    if (!g?.label) continue;
-    subDevices.push({
-      id: `group:${gid}`,
-      channelId: "",
-      name: g.label.trim(),
-      room: undefined,
-      kind: "shutter",
-      datapoint: "shutterLevel",
-      wert: g.shutterLevel != null ? Math.round(g.shutterLevel * 100) : null,
-      einheit: "%",
-      schaltbar: true,
-      istGruppe: true,
-      gruppenId: gid,
-    });
-  }
-
-  // Alarm-/Sicherheitszustand aus home.functionalHomes.SECURITY_AND_ALARM ablesen.
-  let alarm: HubSnapshot["alarm"];
-  try {
-    const sec = state?.home?.functionalHomes?.SECURITY_AND_ALARM;
-    if (sec) {
-      let internal = false,
-        external = false;
-      // 1) Bevorzugt den Scharf-Zustand direkt am Home-Objekt lesen (neuere HCU-
-      //    Firmware). securityZonesArmedMode kann OFF | INTERNAL | EXTERNAL |
-      //    INTERNAL_AND_EXTERNAL (klassisch) oder OFF | PRESENCE | ABSENCE
-      //    (request-based Panel) sein. internalZoneArmed/externalZoneArmed tragen
-      //    dieselbe Information als Booleans.
-      const armedMode = String(sec.securityZonesArmedMode ?? sec.armedMode ?? "").toUpperCase();
-      if (sec.internalZoneArmed != null || sec.externalZoneArmed != null) {
-        internal = !!sec.internalZoneArmed;
-        external = !!sec.externalZoneArmed;
-      } else if (armedMode) {
-        // ABSENCE = Vollschutz (innen+außen), PRESENCE = Hüllschutz (nur außen).
-        internal = armedMode.includes("INTERNAL") || armedMode === "ABSENCE";
-        external = armedMode.includes("EXTERNAL") || armedMode === "ABSENCE" || armedMode === "PRESENCE";
-      }
-
-      // 2) Fallback: Scharf-Zustand aus den Sicherheitszonen-Gruppen ableiten –
-      //    sowohl klassische (INTERNAL/EXTERNAL) als auch request-based
-      //    (ABSENCE/PRESENCE) Labels/Zonentypen berücksichtigen.
-      if (!internal && !external) {
-        for (const gid of Object.keys(groups)) {
-          const g = groups[gid];
-          const t = (g?.type || "").toUpperCase();
-          if (t !== "SECURITY_ZONE") continue;
-          const lbl = (g.label || "").toUpperCase();
-          const zt = String(g.zoneType ?? "").toUpperCase();
-          const istInnen = lbl.includes("INTERNAL") || zt === "INTERNAL" || lbl.includes("ABSENCE");
-          const istAussen = lbl.includes("EXTERNAL") || zt === "EXTERNAL" || lbl.includes("PRESENCE");
-          if (istInnen && g.active) internal = true;
-          if (istAussen && g.active) external = true;
-        }
-      }
-
-      const modus = internal && external ? "vollschutz" : external ? "anwesenheit" : "unscharf";
-      alarm = {
-        internal,
-        external,
-        modus,
-        ausgeloest: !!(sec.alarmActive ?? sec.intrusionAlarmActive ?? sec.safetyAlarmActive),
-      };
-    }
-  } catch {
-    /* Alarm optional */
-  }
-
-  // HCU-Automatisierungen (nur Abruf). In der API sind das "homeAutomation"-
-  // Einträge bzw. Regeln; Struktur variiert – tolerant auslesen. Wenn die API
-  // einen letzten Auslösezeitpunkt liefert, wird er mitgegeben.
-  let automatisierungen: HubSnapshot["automatisierungen"];
-  try {
-    const rules = state?.home?.ruleMetaDatas ?? state?.ruleMetaDatas ?? {};
-    const arr: NonNullable<HubSnapshot["automatisierungen"]> = [];
-    for (const rid of Object.keys(rules)) {
-      const r = rules[rid];
-      // Verschiedene mögliche Felder für den letzten Auslösezeitpunkt (ms seit
-      // Epoche). Die HCU-API ist hier nicht einheitlich – mehrere Kandidaten prüfen.
-      const lastMs =
-        r?.lastExecutionTimestamp ??
-        r?.lastExecution ??
-        r?.lastTriggerTimestamp ??
-        r?.lastActivationTimestamp ??
-        r?.lastTimeTriggered ??
-        null;
-
-      arr.push({
-        id: rid,
-        name: r?.label || "Automatisierung",
-        aktiv: r?.active !== false,
-        typ: r?.type || "?",
-        zuletzt: typeof lastMs === "number" && lastMs > 0 ? lastMs : undefined,
-      });
-    }
-
-    if (arr.length) automatisierungen = arr;
-  } catch {
-    /* optional */
-  }
+  leseRollladengruppen(groups, subDevices);
 
   return {
     ok: true,
     hubName: "Homematic IP HCU",
     geraeteAnzahl: geraete,
     subDevices,
-    alarm,
-    automatisierungen,
+    alarm: leseHcuAlarm(state, groups),
+    automatisierungen: leseHcuAutomatisierungen(state),
     rawState: state,
   };
 }

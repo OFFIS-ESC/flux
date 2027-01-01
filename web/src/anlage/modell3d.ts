@@ -110,6 +110,42 @@ const liste = (l: string[]) =>
 
 const winkelAb = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
+// Liegen die Geschosse übereinander? Lücken und Versatz als Hinweis.
+function pruefeStapelung(
+  stock: {
+    aussen: Flaechig[];
+    geschoss: string;
+    raeume: PlanRaum[];
+    hoehe: number;
+    traufe: number | null;
+    tief: number;
+    z: number;
+  }[],
+  plus: (art: Hinweis3D["art"], ziel: Hinweis3D["ziel"], text: string) => number,
+  name: (x: string) => string,
+) {
+  stock.forEach((s, i) => {
+    const u = stock[i - 1];
+    if (!u) return;
+    if (FOLGE.indexOf(s.geschoss) - FOLGE.indexOf(u.geschoss) > 1 && s.geschoss !== "dach") {
+      plus("fehlt", "grundriss", `Zwischen ${name(u.geschoss)} und ${name(s.geschoss)} fehlt ein Geschoss.`);
+    }
+
+    if (
+      deckung(
+        s.raeume.map((r) => r.punkte),
+        u.raeume.map((r) => r.punkte),
+      ) < 0.6
+    ) {
+      plus(
+        "fehlt",
+        "grundriss",
+        `${name(u.geschoss)} und ${name(s.geschoss)} liegen nicht übereinander. Richte sie im Grundriss aus.`,
+      );
+    }
+  });
+}
+
 // Das Modell aufbauen. `nur`: allein dieses Geschoss in voller Höhe, ohne Decke und Dach, sodass man von oben in die
 // Räume sieht.
 export function baueModell(a: Anlage, nur?: string): Modell3D {
@@ -187,26 +223,7 @@ export function baueModell(a: Anlage, nur?: string): Modell3D {
     );
   }
 
-  stock.forEach((s, i) => {
-    const u = stock[i - 1];
-    if (!u) return;
-    if (FOLGE.indexOf(s.geschoss) - FOLGE.indexOf(u.geschoss) > 1 && s.geschoss !== "dach") {
-      plus("fehlt", "grundriss", `Zwischen ${name(u.geschoss)} und ${name(s.geschoss)} fehlt ein Geschoss.`);
-    }
-
-    if (
-      deckung(
-        s.raeume.map((r) => r.punkte),
-        u.raeume.map((r) => r.punkte),
-      ) < 0.6
-    ) {
-      plus(
-        "fehlt",
-        "grundriss",
-        `${name(u.geschoss)} und ${name(s.geschoss)} liegen nicht übereinander. Richte sie im Grundriss aus.`,
-      );
-    }
-  });
+  pruefeStapelung(stock, plus, name);
 
   // ---- Dach: Form, Neigung und Richtung ----
   // Beim Dachgeschoss zählt für das Dach der Umriss aller Geschosse über dem Keller: Der Plan zeichnet dort nur die

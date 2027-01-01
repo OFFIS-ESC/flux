@@ -324,6 +324,37 @@ export function waermeBild(a: Anlage): Bild {
   ]);
 }
 
+// Zähler, Steuerbox und Gateway mit dem verbinden, was sie messen oder steuern.
+function zeichneMessung(
+  messen: Teil[],
+  finde: (id?: string) => Teil | undefined,
+  daten: (von: string, zu: string, plan: boolean) => number,
+  mk: K[],
+) {
+  for (const t of messen) {
+    const plan = t.status === "geplant";
+    if (t.art === "smgw") {
+      for (const z of t.ziele) {
+        const s = finde(z.zu);
+        if (s && MESSEN.includes(s.art)) daten(t.id, s.id, plan || s.status === "geplant");
+      }
+    } else if (t.werte.an === "flux" || t.werte.an === "energiemanager") {
+      const id = `em_${t.werte.an}`;
+      if (!mk.some((x) => x.id === id)) {
+        mk.push({
+          id,
+          titel: t.werte.an === "flux" ? "FLUX" : "Energiemanager",
+          unter: "verteilt die Leistung",
+          stufe: 2,
+          geplant: false,
+        });
+      }
+
+      daten(t.id, id, plan);
+    }
+  }
+}
+
 // Strom: links Netz und Erzeugung, dann alle Speicher, das Hausnetz und rechts die Verbraucher. Wie ein Speicher
 // angeschlossen ist, zeigen seine Leitungen, nicht seine Spalte. Zwischenzähler sind kein eigenes Kästchen: Was sie
 // gemeinsam messen, steht zusammen mit ihrem Wert. Messen und Steuern ist kein Stromfluss und steht deshalb als eigene
@@ -468,28 +499,7 @@ export function stromBild(a: Anlage): Bild {
   const me: L[] = [];
   const daten = (von: string, zu: string, plan: boolean) => me.push({ von, zu, farbe: "daten", geplant: plan });
   for (const t of messen) mk.push(knoten(t.id, [t], t.art === "smgw" ? 0 : 1));
-  for (const t of messen) {
-    const plan = t.status === "geplant";
-    if (t.art === "smgw") {
-      for (const z of t.ziele) {
-        const s = finde(z.zu);
-        if (s && MESSEN.includes(s.art)) daten(t.id, s.id, plan || s.status === "geplant");
-      }
-    } else if (t.werte.an === "flux" || t.werte.an === "energiemanager") {
-      const id = `em_${t.werte.an}`;
-      if (!mk.some((x) => x.id === id)) {
-        mk.push({
-          id,
-          titel: t.werte.an === "flux" ? "FLUX" : "Energiemanager",
-          unter: "verteilt die Leistung",
-          stufe: 2,
-          geplant: false,
-        });
-      }
-
-      daten(t.id, id, plan);
-    }
-  }
+  zeichneMessung(messen, finde, daten, mk);
 
   return darunter(b, ordne(mk, me, []), "Messen und Steuern");
 }
