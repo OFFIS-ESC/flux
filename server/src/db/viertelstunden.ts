@@ -10,7 +10,9 @@ import { db } from "./verbindung.js";
 // denselben Zeitstempel. Mit zugabe = true wird die zweite zur ersten addiert, sonst ginge
 // die Energie der ersten verloren.
 function mitZugabe(sql: string, tabelle: string) {
-  const plus = sql.replace(/(\w+)(\s*=\s*)excluded\.\1/g, `$1$2${tabelle}.$1 + excluded.$1`), a = db.prepare(sql), b = db.prepare(plus);
+  const plus = sql.replace(/(\w+)(\s*=\s*)excluded\.\1/g, `$1$2${tabelle}.$1 + excluded.$1`);
+  const a = db.prepare(sql);
+  const b = db.prepare(plus);
   return { run: (zugabe: boolean, ...w: Array<string | number>) => (zugabe ? b : a).run(...w) };
 }
 
@@ -28,7 +30,9 @@ const upsertViertelstundeStmt = mitZugabe(
      verbrauchSpeicher   = excluded.verbrauchSpeicher,
      eingespeist42cPv    = excluded.eingespeist42cPv,
      eingespeist42cBatt  = excluded.eingespeist42cBatt`,
-  "viertelstunden");
+  "viertelstunden",
+);
+
 // Energie einer Viertelstunde (kWh) speichern. Zu `zugabe` siehe mitZugabe oben.
 export function saveViertelstunde(e: ViertelstundeEntry, zugabe = false): void {
   upsertViertelstundeStmt.run(
@@ -42,13 +46,13 @@ export function saveViertelstunde(e: ViertelstundeEntry, zugabe = false): void {
     e.verbrauchPv ?? 0,
     e.verbrauchSpeicher ?? 0,
     e.eingespeist42cPv ?? 0,
-    e.eingespeist42cBatt ?? 0
+    e.eingespeist42cBatt ?? 0,
   );
 }
 
 // Viertelstundenwerte in einem Zeitbereich [vonTs, bisTs] (lokale ISO-Strings).
 const viertelstundenRangeStmt = db.prepare(
-  "SELECT ts, eingespeist, bezogen, verbrauch, eingespeistPv, eingespeistBatt, verbrauchPv, verbrauchSpeicher, eingespeist42cPv, eingespeist42cBatt FROM viertelstunden WHERE ts >= ? AND ts <= ? ORDER BY ts ASC"
+  "SELECT ts, eingespeist, bezogen, verbrauch, eingespeistPv, eingespeistBatt, verbrauchPv, verbrauchSpeicher, eingespeist42cPv, eingespeist42cBatt FROM viertelstunden WHERE ts >= ? AND ts <= ? ORDER BY ts ASC",
 );
 
 // Tagessummen der wichtigsten VS-Energiefelder in einem Zeitfenster. Wird für
@@ -63,15 +67,24 @@ const viertelstundenSummenStmt = db.prepare(
      COALESCE(SUM(eingespeistPv),0)  AS eingespeistPv,
      COALESCE(SUM(verbrauchPv),0)    AS verbrauchPv,
      COALESCE(SUM(verbrauchSpeicher),0) AS verbrauchSpeicher
-   FROM viertelstunden WHERE ts >= ? AND ts <= ?`
+   FROM viertelstunden WHERE ts >= ? AND ts <= ?`,
 );
+
 // Summen in kWh, beide Grenzen eingeschlossen.
-export function getViertelstundenSummen(vonTs: string, bisTs: string): {
-  eingespeist: number; bezogen: number; verbrauch: number;
-  eingespeistPv: number; verbrauchPv: number; verbrauchSpeicher: number;
+export function getViertelstundenSummen(
+  vonTs: string,
+  bisTs: string,
+): {
+  eingespeist: number;
+  bezogen: number;
+  verbrauch: number;
+  eingespeistPv: number;
+  verbrauchPv: number;
+  verbrauchSpeicher: number;
 } {
   return viertelstundenSummenStmt.get(vonTs, bisTs) as any;
 }
+
 // Tagesgrenzen für End-Zeitstempel-basierte Viertelstunden.
 // Eine Viertelstunde wird unter ihrem ENDE gespeichert (z.B. 23:45–00:00 des
 // Tages X endet "X+1 T00:00"). Ein Kalendertag X umfasst daher die Intervalle
@@ -86,10 +99,7 @@ export function dayBounds(date: string): { von: string; bis: string } {
 }
 
 // Viertelstunden des Hauses, beide Grenzen eingeschlossen. Grenzen eines Tages liefert dayBounds.
-export function getViertelstunden(
-  vonTs: string,
-  bisTs: string
-): ViertelstundeEntry[] {
+export function getViertelstunden(vonTs: string, bisTs: string): ViertelstundeEntry[] {
   return viertelstundenRangeStmt.all(vonTs, bisTs) as unknown as ViertelstundeEntry[];
 }
 
@@ -102,39 +112,79 @@ export function getViertelstunden(
 // die Autarkie-Schätzung der Fahrplanoptimierung.
 // Schwelle, ab der eine Stunde als "mit Autoladung" gilt (schließt Wallbox-Standby aus).
 const LADE_SCHWELLE_KWH = 0.1;
+
 // Autarkie (%) und Globalstrahlung (W/m²) je Stunde. `ladeConsumerIds` markiert Stunden, in denen das Auto lud.
-export function getAutarkieStrahlung(vonTs: string, bisTs: string, ladeConsumerIds: string[] = []): Array<{ ts: string; autarkie: number; solar: number; cloudCover: number | null; verbrauch: number; ladeKwh: number; geladen: boolean }> {
-  const rows = db.prepare(
-    `SELECT substr(ts,1,13) AS stunde,
+export function getAutarkieStrahlung(
+  vonTs: string,
+  bisTs: string,
+  ladeConsumerIds: string[] = [],
+): Array<{
+  ts: string;
+  autarkie: number;
+  solar: number;
+  cloudCover: number | null;
+  verbrauch: number;
+  ladeKwh: number;
+  geladen: boolean;
+}> {
+  const rows = db
+    .prepare(
+      `SELECT substr(ts,1,13) AS stunde,
             SUM(verbrauch) AS verbr,
             SUM(CASE WHEN verbrauch > 0 THEN (verbrauchPv + verbrauchSpeicher) ELSE 0 END) AS eigen
      FROM viertelstunden WHERE ts >= ? AND ts <= ?
-     GROUP BY substr(ts,1,13)`
-  ).all(vonTs, bisTs) as any[];
+     GROUP BY substr(ts,1,13)`,
+    )
+    .all(vonTs, bisTs) as any[];
+
   const wetter = new Map<string, { solar: number | null; cloud: number | null }>();
-  for (const w of db.prepare("SELECT substr(ts,1,13) AS stunde, solar, cloudCover FROM wetter_stunde WHERE ts >= ? AND ts <= ?").all(vonTs, bisTs) as any[]) {
+  for (const w of db
+    .prepare("SELECT substr(ts,1,13) AS stunde, solar, cloudCover FROM wetter_stunde WHERE ts >= ? AND ts <= ?")
+    .all(vonTs, bisTs) as any[]) {
     wetter.set(w.stunde, { solar: w.solar ?? null, cloud: w.cloudCover ?? null });
   }
+
   // Je Stunde die parallel geladene Auto-Energie (Summe über alle evcc-Ladepunkte).
   const lade = new Map<string, number>();
   if (ladeConsumerIds.length > 0) {
     const ph = ladeConsumerIds.map(() => "?").join(",");
-    for (const l of db.prepare(
-      `SELECT substr(ts,1,13) AS stunde, SUM(verbrauch) AS kwh
+    for (const l of db
+      .prepare(
+        `SELECT substr(ts,1,13) AS stunde, SUM(verbrauch) AS kwh
        FROM consumer_viertelstunden WHERE consumer IN (${ph}) AND ts >= ? AND ts <= ?
-       GROUP BY substr(ts,1,13)`
-    ).all(...ladeConsumerIds, vonTs, bisTs) as any[]) {
+       GROUP BY substr(ts,1,13)`,
+      )
+      .all(...ladeConsumerIds, vonTs, bisTs) as any[]) {
       lade.set(l.stunde, l.kwh ?? 0);
     }
   }
-  const out: Array<{ ts: string; autarkie: number; solar: number; cloudCover: number | null; verbrauch: number; ladeKwh: number; geladen: boolean }> = [];
+
+  const out: Array<{
+    ts: string;
+    autarkie: number;
+    solar: number;
+    cloudCover: number | null;
+    verbrauch: number;
+    ladeKwh: number;
+    geladen: boolean;
+  }> = [];
+
   for (const r of rows) {
     const w = wetter.get(r.stunde);
     // Nur Stunden mit echter Einstrahlung (solar > 0) berücksichtigen.
     if (!w || w.solar == null || !(w.solar > 0) || !(r.verbr > 0)) continue;
     const ladeKwh = lade.get(r.stunde) ?? 0;
-    out.push({ ts: `${r.stunde}:00`, autarkie: 100 * (r.eigen / r.verbr), solar: w.solar, cloudCover: w.cloud, verbrauch: r.verbr, ladeKwh, geladen: ladeKwh > LADE_SCHWELLE_KWH });
+    out.push({
+      ts: `${r.stunde}:00`,
+      autarkie: 100 * (r.eigen / r.verbr),
+      solar: w.solar,
+      cloudCover: w.cloud,
+      verbrauch: r.verbr,
+      ladeKwh,
+      geladen: ladeKwh > LADE_SCHWELLE_KWH,
+    });
   }
+
   return out;
 }
 
@@ -142,14 +192,11 @@ export function getAutarkieStrahlung(vonTs: string, bisTs: string, ladeConsumerI
 const upsertSharingStmt = mitZugabe(
   `INSERT INTO sharing_viertelstunden (ts, source, bezogen) VALUES (?, ?, ?)
    ON CONFLICT(ts, source) DO UPDATE SET bezogen = excluded.bezogen`,
-  "sharing_viertelstunden");
+  "sharing_viertelstunden",
+);
+
 // Netzbezug eines Abnehmers beim Energy Sharing (kWh).
-export function saveSharingViertelstunde(
-  ts: string,
-  source: string,
-  bezogen: number,
-  zugabe = false
-): void {
+export function saveSharingViertelstunde(ts: string, source: string, bezogen: number, zugabe = false): void {
   upsertSharingStmt.run(zugabe, ts, source, bezogen);
   if (bezogen > 0 && sharingQuellen && !sharingQuellen.liste.includes(source)) sharingQuellen = null;
 }
@@ -157,18 +204,24 @@ export function saveSharingViertelstunde(
 // In wie vielen Stunden lud das Auto, unabhängig davon, ob die Sonne schien?
 export function getLadestunden(vonTs: string, bisTs: string, ids: string[]): { stunden: number; kwh: number } {
   if (!ids.length) return { stunden: 0, kwh: 0 };
-  const l = db.prepare(`SELECT SUM(verbrauch) AS kwh FROM consumer_viertelstunden WHERE consumer IN (${ids.map(() => "?").join(",")}) AND ts >= ? AND ts <= ? GROUP BY substr(ts,1,13)`).all(...ids, vonTs, bisTs) as Array<{ kwh: number }>;
+  const l = db
+    .prepare(
+      `SELECT SUM(verbrauch) AS kwh FROM consumer_viertelstunden WHERE consumer IN (${ids.map(() => "?").join(",")}) AND ts >= ? AND ts <= ? GROUP BY substr(ts,1,13)`,
+    )
+    .all(...ids, vonTs, bisTs) as Array<{ kwh: number }>;
+
   return { stunden: l.filter((x) => x.kwh > LADE_SCHWELLE_KWH).length, kwh: l.reduce((s, x) => s + x.kwh, 0) };
 }
 
 // Alle Sharing-Bezüge eines Zeitbereichs (für alle Quellen), aufsteigend.
 const sharingRangeStmt = db.prepare(
-  "SELECT ts, source, bezogen FROM sharing_viertelstunden WHERE ts >= ? AND ts <= ? ORDER BY ts ASC"
+  "SELECT ts, source, bezogen FROM sharing_viertelstunden WHERE ts >= ? AND ts <= ? ORDER BY ts ASC",
 );
+
 // Netzbezug aller Abnehmer je Viertelstunde.
 export function getSharingViertelstunden(
   vonTs: string,
-  bisTs: string
+  bisTs: string,
 ): Array<{ ts: string; source: string; bezogen: number }> {
   return sharingRangeStmt.all(vonTs, bisTs) as unknown as Array<{
     ts: string;
@@ -180,8 +233,9 @@ export function getSharingViertelstunden(
 // Alle Kalendertage (YYYY-MM-DD), für die Sharing-Viertelstundenwerte vorliegen.
 // Grundlage für die Wirtschaftlichkeitsanalyse (nur Tage mit Sharing-Aktivität).
 const sharingDatesStmt = db.prepare(
-  "SELECT DISTINCT substr(ts, 1, 10) AS d FROM sharing_viertelstunden ORDER BY d ASC"
+  "SELECT DISTINCT substr(ts, 1, 10) AS d FROM sharing_viertelstunden ORDER BY d ASC",
 );
+
 // Alle Tage mit Werten von Abnehmern.
 export function getSharingDates(): string[] {
   return (sharingDatesStmt.all() as unknown as Array<{ d: string }>).map((r) => r.d);
@@ -189,14 +243,19 @@ export function getSharingDates(): string[] {
 
 // Alle §42c-Quellen, für die tatsächlich ein Bezug aufgezeichnet wurde –
 // unabhängig davon, ob die Quelle derzeit aktiv ist.
-const sharingQuellenStmt = db.prepare(
-  "SELECT DISTINCT source FROM sharing_viertelstunden WHERE bezogen > 0"
-);
+const sharingQuellenStmt = db.prepare("SELECT DISTINCT source FROM sharing_viertelstunden WHERE bezogen > 0");
 // Die Abfrage liest die ganze Tabelle, und Auswertungen über viele Tage brauchen sie je Tag.
 let sharingQuellen: { liste: string[]; bis: number } | null = null;
+
 // Alle Abnehmer, zu denen es Werte gibt. Gilt für kurze Zeit.
 export function getSharingQuellen(): string[] {
-  if (!sharingQuellen || Date.now() > sharingQuellen.bis) sharingQuellen = { liste: (sharingQuellenStmt.all() as unknown as Array<{ source: string }>).map((r) => r.source), bis: Date.now() + 60_000 };
+  if (!sharingQuellen || Date.now() > sharingQuellen.bis) {
+    sharingQuellen = {
+      liste: (sharingQuellenStmt.all() as unknown as Array<{ source: string }>).map((r) => r.source),
+      bis: Date.now() + 60_000,
+    };
+  }
+
   return [...sharingQuellen.liste];
 }
 
@@ -204,25 +263,23 @@ export function getSharingQuellen(): string[] {
 const upsertConsumerVsStmt = mitZugabe(
   `INSERT INTO consumer_viertelstunden (ts, consumer, verbrauch) VALUES (?, ?, ?)
    ON CONFLICT(ts, consumer) DO UPDATE SET verbrauch = excluded.verbrauch`,
-  "consumer_viertelstunden");
+  "consumer_viertelstunden",
+);
+
 // Verbrauch eines Geräts (kWh). Einspeisung steht unter „<id>::feedin“.
-export function saveConsumerViertelstunde(
-  ts: string,
-  consumer: string,
-  verbrauch: number,
-  zugabe = false
-): void {
+export function saveConsumerViertelstunde(ts: string, consumer: string, verbrauch: number, zugabe = false): void {
   upsertConsumerVsStmt.run(zugabe, ts, consumer, verbrauch);
 }
 
 const consumerVsRangeStmt = db.prepare(
-  "SELECT ts, verbrauch FROM consumer_viertelstunden WHERE consumer = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC"
+  "SELECT ts, verbrauch FROM consumer_viertelstunden WHERE consumer = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC",
 );
+
 // Verbrauch eines Geräts je Viertelstunde.
 export function getConsumerViertelstunden(
   consumer: string,
   vonTs: string,
-  bisTs: string
+  bisTs: string,
 ): Array<{ ts: string; verbrauch: number }> {
   return consumerVsRangeStmt.all(consumer, vonTs, bisTs) as unknown as Array<{
     ts: string;
@@ -231,13 +288,11 @@ export function getConsumerViertelstunden(
 }
 
 const consumerDaySumStmt = db.prepare(
-  "SELECT consumer, SUM(verbrauch) AS kwh FROM consumer_viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY consumer"
+  "SELECT consumer, SUM(verbrauch) AS kwh FROM consumer_viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY consumer",
 );
+
 // Verbrauch aller Geräte in einem Zeitraum (kWh).
-export function getConsumerDaySums(
-  vonTs: string,
-  bisTs: string
-): Record<string, number> {
+export function getConsumerDaySums(vonTs: string, bisTs: string): Record<string, number> {
   const rows = consumerDaySumStmt.all(vonTs, bisTs) as unknown as Array<{
     consumer: string;
     kwh: number;
@@ -252,11 +307,13 @@ export function getConsumerDaySums(
 // die Speicher-Wirkungsgrad-Auswertung (Lade-/Entlademengen je Tag/Monat).
 const consumerDayPerSourceStmt = db.prepare(
   `SELECT consumer, substr(ts,1,10) AS tag, SUM(verbrauch) AS kwh
-   FROM consumer_viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY consumer, substr(ts,1,10)`
+   FROM consumer_viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY consumer, substr(ts,1,10)`,
 );
+
 // Verbrauch aller Geräte je Tag (kWh).
 export function getConsumerTagesSummen(
-  vonTs: string, bisTs: string
+  vonTs: string,
+  bisTs: string,
 ): Array<{ consumer: string; tag: string; kwh: number }> {
   return consumerDayPerSourceStmt.all(vonTs, bisTs) as unknown as Array<{ consumer: string; tag: string; kwh: number }>;
 }
@@ -266,14 +323,18 @@ export function getConsumerTagesSummen(
 // Für die Gesamtverbrauchs-Ansicht je Gerät (Monat = Tagesbalken, Jahr =
 // Monatsbalken). Liefert bucket-Schlüssel -> kWh.
 export function getConsumerBuckets(
-  consumer: string, vonTs: string, bisTs: string, by: "tag" | "monat"
+  consumer: string,
+  vonTs: string,
+  bisTs: string,
+  by: "tag" | "monat",
 ): Array<{ bucket: string; kwh: number }> {
   const len = by === "monat" ? 7 : 10;
   const stmt = db.prepare(
     `SELECT substr(ts,1,${len}) AS bucket, SUM(verbrauch) AS kwh
      FROM consumer_viertelstunden WHERE consumer = ? AND ts >= ? AND ts <= ?
-     GROUP BY substr(ts,1,${len}) ORDER BY bucket ASC`
+     GROUP BY substr(ts,1,${len}) ORDER BY bucket ASC`,
   );
+
   return stmt.all(consumer, vonTs, bisTs) as unknown as Array<{ bucket: string; kwh: number }>;
 }
 
@@ -281,18 +342,23 @@ export function getConsumerBuckets(
 const upsertPvVsStmt = mitZugabe(
   `INSERT INTO pv_viertelstunden (ts, source, ertrag) VALUES (?, ?, ?)
    ON CONFLICT(ts, source) DO UPDATE SET ertrag = excluded.ertrag`,
-  "pv_viertelstunden");
+  "pv_viertelstunden",
+);
+
 // Ertrag einer PV-Anlage (kWh).
 export function savePvViertelstunde(ts: string, source: string, ertrag: number, zugabe = false): void {
   upsertPvVsStmt.run(zugabe, ts, source, ertrag);
 }
 
 const pvVsRangeStmt = db.prepare(
-  "SELECT ts, ertrag FROM pv_viertelstunden WHERE source = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC"
+  "SELECT ts, ertrag FROM pv_viertelstunden WHERE source = ? AND ts >= ? AND ts <= ? ORDER BY ts ASC",
 );
+
 // Ertrag einer PV-Anlage je Viertelstunde.
 export function getPvViertelstunden(
-  source: string, vonTs: string, bisTs: string
+  source: string,
+  vonTs: string,
+  bisTs: string,
 ): Array<{ ts: string; ertrag: number }> {
   return pvVsRangeStmt.all(source, vonTs, bisTs) as unknown as Array<{ ts: string; ertrag: number }>;
 }
@@ -300,33 +366,33 @@ export function getPvViertelstunden(
 // Tagessummen je PV-Anlage über einen Zeitraum: source -> (YYYY-MM-DD -> kWh).
 const pvDayPerSourceStmt = db.prepare(
   `SELECT source, substr(ts,1,10) AS tag, SUM(ertrag) AS kwh
-   FROM pv_viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY source, substr(ts,1,10)`
+   FROM pv_viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY source, substr(ts,1,10)`,
 );
+
 // Ertrag aller PV-Anlagen je Tag (kWh).
-export function getPvTagesSummen(
-  vonTs: string, bisTs: string
-): Array<{ source: string; tag: string; kwh: number }> {
+export function getPvTagesSummen(vonTs: string, bisTs: string): Array<{ source: string; tag: string; kwh: number }> {
   return pvDayPerSourceStmt.all(vonTs, bisTs) as unknown as Array<{ source: string; tag: string; kwh: number }>;
 }
 
 // Alle Consumer-Viertelstunden im Zeitraum (für PV-Abdeckungsrechnung).
 const consumerVsAlleStmt = db.prepare(
-  "SELECT ts, consumer, verbrauch FROM consumer_viertelstunden WHERE ts >= ? AND ts <= ? ORDER BY ts ASC"
+  "SELECT ts, consumer, verbrauch FROM consumer_viertelstunden WHERE ts >= ? AND ts <= ? ORDER BY ts ASC",
 );
+
 // Verbrauch aller Geräte je Viertelstunde.
 export function getConsumerViertelstundenAlle(
-  vonTs: string, bisTs: string
+  vonTs: string,
+  bisTs: string,
 ): Array<{ ts: string; consumer: string; verbrauch: number }> {
   return consumerVsAlleStmt.all(vonTs, bisTs) as unknown as Array<{ ts: string; consumer: string; verbrauch: number }>;
 }
 
 // PV-Erzeugung ALLER Anlagen je Viertelstunde (summiert).
 const pvVsAlleStmt = db.prepare(
-  "SELECT ts, SUM(ertrag) AS kwh FROM pv_viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY ts"
+  "SELECT ts, SUM(ertrag) AS kwh FROM pv_viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY ts",
 );
+
 // Ertrag aller PV-Anlagen zusammen je Viertelstunde.
-export function getPvViertelstundenAlle(
-  vonTs: string, bisTs: string
-): Array<{ ts: string; kwh: number }> {
+export function getPvViertelstundenAlle(vonTs: string, bisTs: string): Array<{ ts: string; kwh: number }> {
   return pvVsAlleStmt.all(vonTs, bisTs) as unknown as Array<{ ts: string; kwh: number }>;
 }

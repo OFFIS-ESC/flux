@@ -76,7 +76,7 @@ export function nowSecondsIso(): string {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(
-    d.getMinutes()
+    d.getMinutes(),
   )}:${p(d.getSeconds())}`;
 }
 
@@ -84,6 +84,7 @@ export function nowSecondsIso(): string {
 export function sourceById(id: string): SourceConfig | undefined {
   return sources.find((s) => s.id === id);
 }
+
 // Ist eine Quelle aktuell aktiv? Nur noch das eigene enabled-Häkchen.
 export function sourceEnabled(src: SourceConfig): boolean {
   return src.enabled;
@@ -106,16 +107,12 @@ export function saveEnergySettings(patch: Partial<Settings>): void {
 // Welcher §14a-Lasttarif gilt zur gegebenen Zeit?
 // Standard gilt immer, außer ein Hoch-/Niedriglastfenster trifft auf die
 // aktuelle Uhrzeit UND das aktuelle Quartal zu.
-function activeLastTarif(
-  s: Settings,
-  date: Date
-): "standard" | "hoch" | "niedrig" {
+function activeLastTarif(s: Settings, date: Date): "standard" | "hoch" | "niedrig" {
   const minute = date.getHours() * 60 + date.getMinutes();
   const quarter = Math.floor(date.getMonth() / 3) + 1; // 1..4
   const inWindow = (w: { startMin: number; endMin: number }) =>
-    w.startMin <= w.endMin
-      ? minute >= w.startMin && minute < w.endMin
-      : minute >= w.startMin || minute < w.endMin; // über Mitternacht
+    // über Mitternacht
+    w.startMin <= w.endMin ? minute >= w.startMin && minute < w.endMin : minute >= w.startMin || minute < w.endMin;
   for (const w of s.lastWindows) {
     if (!w.quarters.includes(quarter)) continue;
     if (inWindow(w)) return w.kind; // "hoch" | "niedrig"
@@ -143,11 +140,13 @@ export function computeStrompreis(s: Settings, date = new Date()): number {
       s.offshoreUmlage +
       s.kwkgUmlage +
       s.netzentgeltStandard;
+
     const bruttoCt = nettoCt * (1 + s.umsatzsteuer / 100);
     basis = bruttoCt / 100; // ct -> €
   } else {
     basis = s.strompreis; // Fixtarif: Gesamtpreis inkl. allem
   }
+
   if (!s.paragraf14aAktiv) return basis;
 
   // §14a: Differenz des aktuellen Netzentgelts zum Standard (brutto, €/kWh).
@@ -156,9 +155,12 @@ export function computeStrompreis(s: Settings, date = new Date()): number {
   // brutto auf, da Netzentgelte gesetzlich der USt. unterliegen.
   const tarif = activeLastTarif(s, date);
   let diffCt = 0;
-  if (tarif === "hoch") diffCt = s.netzentgeltHoch - s.netzentgeltStandard;
-  else if (tarif === "niedrig")
+  if (tarif === "hoch") {
+    diffCt = s.netzentgeltHoch - s.netzentgeltStandard;
+  } else if (tarif === "niedrig") {
     diffCt = s.netzentgeltNiedrig - s.netzentgeltStandard;
+  }
+
   const diffBruttoEur = (diffCt * (1 + s.umsatzsteuer / 100)) / 100;
   return basis + diffBruttoEur;
 }
@@ -168,15 +170,18 @@ export function resetDrosselungen(): void {
   db.clearDrosselungen();
   for (const k of Object.keys(currentDrosselung)) delete currentDrosselung[k];
 }
+
 // Aufgezeichnete Drosselungen eines Wechselrichters löschen.
 export function resetDrosselungenForSource(sourceId: string): void {
   db.clearDrosselungenForSource(sourceId);
   delete currentDrosselung[sourceId];
 }
+
 // Alle Tageswerte löschen.
 export function resetHistory(): void {
   db.clearHistory();
 }
+
 // Tageswerte eines Monats (JJJJ-MM) löschen.
 export function deleteHistoryMonth(month: string): void {
   db.deleteHistoryMonth(month);
@@ -209,14 +214,17 @@ export function setSources(next: SourceConfig[]): void {
       );
     }
   }
+
   sources = next.map((s) => ({
     ...s,
     intervalSec: Math.max(MIN_INTERVAL_SEC, Math.round(s.intervalSec) || 5),
     timeoutMs: Math.max(200, Math.round(s.timeoutMs) || 3000),
   }));
+
   db.saveSources(sources);
   startTimers();
 }
+
 // Quellen im Arbeitsspeicher. Im laufenden Betrieb statt db.loadSources verwenden.
 export function getSources(): SourceConfig[] {
   return sources;
@@ -226,6 +234,7 @@ export function getSources(): SourceConfig[] {
 export function getSinks(): Sink[] {
   return sinks;
 }
+
 // Senken speichern, sofort neu berechnen und anzeigen.
 export function setSinks(list: Sink[]): void {
   db.saveSinks(list);
@@ -238,22 +247,22 @@ export function setSinks(list: Sink[]): void {
 // externer Quelle in einem Schritt aktualisieren.
 export function updateSharingConfig(
   mode: "dynamisch" | "statisch" | undefined,
-  quoten: Record<string, number> | undefined
+  quoten: Record<string, number> | undefined,
 ): void {
   if (mode) saveEnergySettings({ sharingMode: mode });
   if (quoten) {
     sources = sources.map((s) =>
-      is42cRole(s.role) && quoten[s.id] != null
-        ? { ...s, sharingQuote: quoten[s.id] }
-        : s
+      is42cRole(s.role) && quoten[s.id] != null ? { ...s, sharingQuote: quoten[s.id] } : s,
     );
     db.saveSources(sources);
   }
 }
+
 // Namen der Räume, denen Geräte zugeordnet werden.
 export function getRooms(): string[] {
   return db.loadRooms();
 }
+
 // Raumnamen speichern.
 export function setRooms(rooms: string[]): void {
   db.saveRooms(rooms);

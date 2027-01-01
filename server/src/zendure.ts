@@ -42,6 +42,7 @@ function buildPayload(serial: string, mode: ZendureMode, powerW: number): string
     props.outputLimit = 0;
     props.inputLimit = 0;
   }
+
   return JSON.stringify({ sn: serial, properties: props });
 }
 

@@ -15,8 +15,14 @@
 
 import type {
   Settings,
-  StromtarifPeriode, Modul1Periode, Modul3Periode, WasserPeriode,
-  StromtarifWerte, Modul1Werte, Modul3Werte, WasserWerte,
+  StromtarifPeriode,
+  Modul1Periode,
+  Modul3Periode,
+  WasserPeriode,
+  StromtarifWerte,
+  Modul1Werte,
+  Modul3Werte,
+  WasserWerte,
   Periode,
 } from "./types.js";
 
@@ -30,9 +36,13 @@ export function pickPeriode<T>(perioden: Periode<T>[], date: string): Periode<T>
   const sorted = [...perioden].sort((a, b) => (a.gueltigAb < b.gueltigAb ? -1 : 1));
   let chosen = sorted[0];
   for (const p of sorted) {
-    if (p.gueltigAb <= date) chosen = p;
-    else break;
+    if (p.gueltigAb <= date) {
+      chosen = p;
+    } else {
+      break;
+    }
   }
+
   return chosen;
 }
 
@@ -50,32 +60,44 @@ export function periodeBis(perioden: Periode<unknown>[], index: number): string 
 // --- Werte aus den (bisherigen) Settings extrahieren (für Migration/Fallback) ---
 export function stromtarifFromSettings(s: Settings): StromtarifWerte {
   return {
-    strompreis: s.strompreis, tarifMode: s.tarifMode, anbieterName: s.anbieterName,
+    strompreis: s.strompreis,
+    tarifMode: s.tarifMode,
+    anbieterName: s.anbieterName,
     grundgebuehrMonat: s.grundgebuehrMonat,
     messstelleEuroJahr: s.messstelleEuroJahr,
-    sofortbonus: s.sofortbonus, neukundenbonus: s.neukundenbonus,
+    sofortbonus: s.sofortbonus,
+    neukundenbonus: s.neukundenbonus,
     beschaffung: s.beschaffung,
-    stromsteuer: s.stromsteuer, konzessionsabgabe: s.konzessionsabgabe,
-    aufschlagNetznutzung: s.aufschlagNetznutzung, offshoreUmlage: s.offshoreUmlage,
-    kwkgUmlage: s.kwkgUmlage, umsatzsteuer: s.umsatzsteuer,
+    stromsteuer: s.stromsteuer,
+    konzessionsabgabe: s.konzessionsabgabe,
+    aufschlagNetznutzung: s.aufschlagNetznutzung,
+    offshoreUmlage: s.offshoreUmlage,
+    kwkgUmlage: s.kwkgUmlage,
+    umsatzsteuer: s.umsatzsteuer,
   };
 }
+
 // Angaben zu Modul 1 aus den Einstellungen herauslösen.
 export function modul1FromSettings(s: Settings): Modul1Werte {
   return { paragraf14aModul1Aktiv: s.paragraf14aModul1Aktiv, modul1PauschaleNetto: s.modul1PauschaleNetto };
 }
+
 // Angaben zu Modul 3 aus den Einstellungen herauslösen.
 export function modul3FromSettings(s: Settings): Modul3Werte {
   return {
-    paragraf14aAktiv: s.paragraf14aAktiv, netzentgeltStandard: s.netzentgeltStandard,
-    netzentgeltHoch: s.netzentgeltHoch, netzentgeltNiedrig: s.netzentgeltNiedrig,
+    paragraf14aAktiv: s.paragraf14aAktiv,
+    netzentgeltStandard: s.netzentgeltStandard,
+    netzentgeltHoch: s.netzentgeltHoch,
+    netzentgeltNiedrig: s.netzentgeltNiedrig,
     lastWindows: s.lastWindows,
   };
 }
+
 // Wasserpreise aus den Einstellungen herauslösen.
 export function wasserFromSettings(s: Settings): WasserWerte {
   return {
-    wasserFrischEuroM3: s.wasserFrischEuroM3, wasserAbwasserEuroM3: s.wasserAbwasserEuroM3,
+    wasserFrischEuroM3: s.wasserFrischEuroM3,
+    wasserAbwasserEuroM3: s.wasserAbwasserEuroM3,
     wasserGrundpreisMonat: s.wasserGrundpreisMonat,
   };
 }
@@ -88,7 +110,7 @@ export function composeSettings(
   strom: StromtarifWerte | null,
   m1: Modul1Werte | null,
   m3: Modul3Werte | null,
-  wasser: WasserWerte | null
+  wasser: WasserWerte | null,
 ): Settings {
   return {
     ...base,

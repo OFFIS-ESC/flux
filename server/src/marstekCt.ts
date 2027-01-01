@@ -82,17 +82,35 @@ export function getCtBalancerSnapshot(): CtBalancerSnapshot | null {
 }
 
 // --- Balancer-Diagnose-Log (ab Knopfdruck) --------------------------------
-export function startBalancerLog(): boolean { if (!balancer) return false; balancer.startLog(); return true; }
+export function startBalancerLog(): boolean {
+  if (!balancer) return false;
+  balancer.startLog();
+  return true;
+}
+
 // Aufzeichnung der Regelung beenden. false, wenn kein nachgebildeter Zähler läuft.
-export function stopBalancerLog(): boolean { if (!balancer) return false; balancer.stopLog(); return true; }
+export function stopBalancerLog(): boolean {
+  if (!balancer) return false;
+  balancer.stopLog();
+  return true;
+}
+
 // Aufzeichnung der Regelung leeren.
-export function clearBalancerLog(): boolean { if (!balancer) return false; balancer.clearLog(); return true; }
+export function clearBalancerLog(): boolean {
+  if (!balancer) return false;
+  balancer.clearLog();
+  return true;
+}
+
 // Läuft eine Aufzeichnung, seit wann, und wie viele Zeilen hat sie?
 export function getBalancerLogInfo(): { aktiv: boolean; start: number; zeilen: number } | null {
   return balancer ? balancer.getLogInfo() : null;
 }
+
 // Zeilen der Aufzeichnung für den Export.
-export function getBalancerLogRows() { return balancer ? balancer.getLogRows() : []; }
+export function getBalancerLogRows() {
+  return balancer ? balancer.getLogRows() : [];
+}
 
 // XOR-Prüfsumme über alle Bytes des Puffers.
 function xorChecksum(buf: Buffer): number {
@@ -107,7 +125,7 @@ export function buildFrame(fields: (string | number)[]): Buffer {
   const body = "|" + fields.map((f) => String(f)).join("|");
   const bodyBuf = Buffer.from(body, "ascii");
   // Grundgröße ohne Längenziffern: SOH + STX + body + ETX + 2 Prüfsummenzeichen.
-  const fixed = 1 /*SOH*/ + 1 /*STX*/ + bodyBuf.length + 1 /*ETX*/ + 2 /*checksum*/;
+  const fixed = 1 /*SOH*/ + 1 /*STX*/ + bodyBuf.length + 1 /*ETX*/ + 2; /*checksum*/
   // Länge iterativ: Gesamtlänge = fixed + Anzahl der Ziffern in der Länge.
   let digits = 1;
   let total = fixed + digits;
@@ -117,12 +135,7 @@ export function buildFrame(fields: (string | number)[]): Buffer {
   }
   const lenStr = String(total);
   // Frame ohne Prüfsumme zusammensetzen: SOH STX <len> <body> ETX
-  const pre = Buffer.concat([
-    Buffer.from([SOH, STX]),
-    Buffer.from(lenStr, "ascii"),
-    bodyBuf,
-    Buffer.from([ETX]),
-  ]);
+  const pre = Buffer.concat([Buffer.from([SOH, STX]), Buffer.from(lenStr, "ascii"), bodyBuf, Buffer.from([ETX])]);
   const cs = xorChecksum(pre);
   const csStr = cs.toString(16).padStart(2, "0"); // Kleinbuchstaben-Hex
   return Buffer.concat([pre, Buffer.from(csStr, "ascii")]);
@@ -136,8 +149,13 @@ export function parseFrame(buf: Buffer): string[] | null {
   const etxIdx = buf.indexOf(ETX);
   if (etxIdx < 0 || etxIdx + 2 >= buf.length + 1) return null;
   // Prüfsumme prüfen (2 Zeichen nach ETX).
-  const csGiven = buf.slice(etxIdx + 1, etxIdx + 3).toString("ascii").toLowerCase();
-  const csCalc = xorChecksum(buf.slice(0, etxIdx + 1)).toString(16).padStart(2, "0");
+  const csGiven = buf
+    .slice(etxIdx + 1, etxIdx + 3)
+    .toString("ascii")
+    .toLowerCase();
+  const csCalc = xorChecksum(buf.slice(0, etxIdx + 1))
+    .toString(16)
+    .padStart(2, "0");
   if (csGiven !== csCalc) return null;
   // Zwischen STX und ETX steht: <Längenziffern>|feld|feld|...
   const inner = buf.slice(2, etxIdx).toString("ascii");
@@ -176,11 +194,18 @@ export function buildResponse(
   //  - Inspektions-/Diagnosemodus (Phase "0"/leer): einphasiger Messwert per
   //    Konvention auf Phase A (wie beim echten CT für einphasige Zähler), damit
   //    der Speicher die Diagnose abschließen kann.
-  let a = 0, b = 0, c = 0;
+  let a = 0,
+    b = 0,
+    c = 0;
+
   if (singlePhase) {
-    if (phase === "A") a = p;
-    else if (phase === "B") b = p;
-    else c = p;
+    if (phase === "A") {
+      a = p;
+    } else if (phase === "B") {
+      b = p;
+    } else {
+      c = p;
+    }
   } else {
     // "D" (saldierend) und Inspektion: Wert auf Phase A -> total == p.
     a = p;
@@ -198,29 +223,39 @@ export function buildResponse(
   // zwischen mehreren Batterien und bleiben hier 0; das Target steckt in den
   // Phasenfeldern 5-7.
   const fields: (string | number)[] = [
-    ctTypeCode(model),   // 1 ct_type (HME-4/HME-3)
-    ctMac,               // 2 ct_mac
-    meterDevType,        // 3 meter_dev_type (echo)
-    batteryMac,          // 4 meter_mac (echo Batterie-MAC)
-    a, b, c,             // 5-7 phase power
-    total,               // 8 total_power
-    nb(a), nb(b), nb(c), // 9-11 A/B/C_chrg_nb (1 wenn Phase aktiv)
-    0,                   // 12 ABC_chrg_nb
-    -50,                 // 13 wifi_rssi
-    infoIdx & 0xff,      // 14 info_idx (0..255)
-    0,                   // 15 x_chrg_power
-    0, 0, 0,             // 16-18 A/B/C_chrg_power
-    0,                   // 19 ABC_chrg_power
-    0,                   // 20 x_dchrg_power
-    0, 0, 0,             // 21-23 A/B/C_dchrg_power
-    0,                   // 24 ABC_dchrg_power
+    ctTypeCode(model), // 1 ct_type (HME-4/HME-3)
+    ctMac, // 2 ct_mac
+    meterDevType, // 3 meter_dev_type (echo)
+    batteryMac, // 4 meter_mac (echo Batterie-MAC)
+    a,
+    b,
+    c, // 5-7 phase power
+    total, // 8 total_power
+    nb(a),
+    nb(b),
+    nb(c), // 9-11 A/B/C_chrg_nb (1 wenn Phase aktiv)
+    0, // 12 ABC_chrg_nb
+    -50, // 13 wifi_rssi
+    infoIdx & 0xff, // 14 info_idx (0..255)
+    0, // 15 x_chrg_power
+    0,
+    0,
+    0, // 16-18 A/B/C_chrg_power
+    0, // 19 ABC_chrg_power
+    0, // 20 x_dchrg_power
+    0,
+    0,
+    0, // 21-23 A/B/C_dchrg_power
+    0, // 24 ABC_dchrg_power
   ];
+
   return buildFrame(fields);
 }
 
 let ctFehler: string | null = null;
 // Warum der nachgebildete Zähler nicht läuft, oder null.
 export const getCtFehler = () => ctFehler;
+
 // Startet den CT-UDP-Listener auf Port 12345. getInfo liefert Sollwert, Modell
 // und die registrierten MACs der aktiven CT-Senke (oder null).
 export function startCtEmulation(getInfo: CtInfoProvider, log?: (m: string) => void): void {
@@ -236,10 +271,17 @@ export function startCtEmulation(getInfo: CtInfoProvider, log?: (m: string) => v
     running = false;
     return;
   }
+
   sock.on("error", (err) => {
-    ctFehler = err.message; log?.(`CT-Emulation Port ${CT_UDP_PORT}: ${err.message}`);
-    try { sock.close(); } catch { /* ignore */ }
+    ctFehler = err.message;
+    log?.(`CT-Emulation Port ${CT_UDP_PORT}: ${err.message}`);
+    try {
+      sock.close();
+    } catch {
+      /* ignore */
+    }
   });
+
   sock.on("message", (msg, rinfo) => {
     const info = getInfo();
     if (info == null) return; // keine aktive CT-Senke -> nicht antworten
@@ -289,18 +331,25 @@ export function startCtEmulation(getInfo: CtInfoProvider, log?: (m: string) => v
       inFlightMaxWarten: info.inFlightMaxWarten,
       socByIp: info.socByIp,
     });
+
     // Im Inspektions-/Diagnosemodus (Phase noch unbekannt) den vollen realen
     // Netzwert senden, damit der Speicher seine Phase-Discovery abschließen kann;
     // im Betrieb (A/B/C/D) den auf die Speicher aufgeteilten Anteil.
     const value = known ? share : info.power;
     const reply = buildResponse(fields, value, info.model, info.ctMac, idx++);
-    try { sock.send(reply, rinfo.port, rinfo.address); } catch { /* ignore */ }
+    try {
+      sock.send(reply, rinfo.port, rinfo.address);
+    } catch {
+      /* ignore */
+    }
   });
+
   try {
     // Explizit an 0.0.0.0 binden (wie der echte CT), damit auch an das Gerät
     // gerichtete Broadcast-/Subnetz-Suchpakete empfangen werden.
     sock.bind(CT_UDP_PORT, "0.0.0.0", () => {
-      ctFehler = null; log?.(`CT-Emulation lauscht auf UDP ${CT_UDP_PORT}`);
+      ctFehler = null;
+      log?.(`CT-Emulation lauscht auf UDP ${CT_UDP_PORT}`);
     });
     server = sock;
   } catch (e: any) {
@@ -310,7 +359,14 @@ export function startCtEmulation(getInfo: CtInfoProvider, log?: (m: string) => v
 
 // Nachgebildeten Zähler beenden.
 export function stopCtEmulation(): void {
-  if (server) { try { server.close(); } catch { /* ignore */ } }
+  if (server) {
+    try {
+      server.close();
+    } catch {
+      /* ignore */
+    }
+  }
+
   server = null;
   running = false;
   balancer = null;

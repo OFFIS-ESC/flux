@@ -26,12 +26,12 @@ import http from "node:http";
 const kameraAgent = new http.Agent({ keepAlive: false, maxSockets: 8 });
 
 export interface SsCamera {
-  number: number;         // Kameranummer (für Bild-/Video-URLs)
-  name: string;           // Anzeigename
-  connected: boolean;     // Kamera verbunden?
+  number: number; // Kameranummer (für Bild-/Video-URLs)
+  name: string; // Anzeigename
+  connected: boolean; // Kamera verbunden?
   width?: number;
   height?: number;
-  mdEnabled?: boolean;    // Bewegungserkennung aktiv?
+  mdEnabled?: boolean; // Bewegungserkennung aktiv?
   secondsSinceMotion?: number | null; // Sekunden seit letzter Bewegung
 }
 
@@ -43,15 +43,26 @@ export interface SsSnapshot {
   cameras: SsCamera[];
 }
 
-export interface SsConfig { host: string; port?: number; user?: string; pass?: string; }
+export interface SsConfig {
+  host: string;
+  port?: number;
+  user?: string;
+  pass?: string;
+}
 
 // Einfacher Tag-Extraktor für das flache SecuritySpy-XML.
 function tag(block: string, name: string): string | undefined {
   const m = block.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`));
   return m ? decodeXml(m[1].trim()) : undefined;
 }
+
 function decodeXml(s: string): string {
-  return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  return s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
 }
 
 function ssGet(cfg: SsConfig, pfad: string, timeoutMs = 8000): Promise<string> {
@@ -61,16 +72,29 @@ function ssGet(cfg: SsConfig, pfad: string, timeoutMs = 8000): Promise<string> {
       const auth = Buffer.from(`${cfg.user}:${cfg.pass ?? ""}`).toString("base64");
       headers["Authorization"] = `Basic ${auth}`;
     }
+
     const req = http.request(
-      { host: cfg.host, port: cfg.port ?? 8000, path: pfad, method: "GET", headers, timeout: timeoutMs, agent: kameraAgent },
+      {
+        host: cfg.host,
+        port: cfg.port ?? 8000,
+        path: pfad,
+        method: "GET",
+        headers,
+        timeout: timeoutMs,
+        agent: kameraAgent,
+      },
       (res) => {
         let b = "";
         res.on("data", (c) => (b += c));
         res.on("end", () => resolve(b));
       },
     );
+
     req.on("error", (e) => reject(e));
-    req.on("timeout", () => { req.destroy(); reject(new Error("Zeitüberschreitung")); });
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("Zeitüberschreitung"));
+    });
     req.end();
   });
 }
@@ -84,7 +108,11 @@ export function parseSystemInfo(xml: string): SsSnapshot {
   const version = tag(xml, "version");
   const cameras: SsCamera[] = [];
   // Kamera-Blöcke isolieren.
-  const camBlocks = xml.split(/<camera>/).slice(1).map((b) => b.split("</camera>")[0]);
+  const camBlocks = xml
+    .split(/<camera>/)
+    .slice(1)
+    .map((b) => b.split("</camera>")[0]);
+
   for (const cb of camBlocks) {
     const numStr = tag(cb, "number");
     if (numStr == null) continue;
@@ -99,6 +127,7 @@ export function parseSystemInfo(xml: string): SsSnapshot {
       secondsSinceMotion: smStr != null && smStr !== "" ? Number(smStr) : null,
     });
   }
+
   return { ok: true, serverName, version, cameras };
 }
 
@@ -129,14 +158,19 @@ const snapshots = new Map<string, SsSnapshot>();
 //   "motion"  – Bewegung erkannt
 //   "human" / "vehicle" / "animal" – KI-Klassifikation über Schwelle
 export type SsEventArt = "motion" | "human" | "vehicle" | "animal";
-interface SsImpuls { bis: number; }
+
+interface SsImpuls {
+  bis: number;
+}
+
 const impulse = new Map<string, SsImpuls>(); // key: `${sourceId}|${cam}|${art}`
-const IMPULS_MS = 4000;           // wie lange ein Ereignis als "aktiv" gilt
-const CLASSIFY_SCHWELLE = 50;     // ab wieviel % gilt eine Klassifikation als erkannt
+const IMPULS_MS = 4000; // wie lange ein Ereignis als "aktiv" gilt
+const CLASSIFY_SCHWELLE = 50; // ab wieviel % gilt eine Klassifikation als erkannt
 
 function setzeImpuls(sourceId: string, cam: number, art: SsEventArt): void {
   impulse.set(`${sourceId}|${cam}|${art}`, { bis: Date.now() + IMPULS_MS });
 }
+
 // Für die Regel-Auswertung: ist gerade ein Ereignis aktiv? (verfällt nach IMPULS_MS)
 export function hatSsEreignis(sourceId: string, cam: number, art: SsEventArt): boolean {
   const imp = impulse.get(`${sourceId}|${cam}|${art}`);
@@ -171,15 +205,20 @@ function verarbeiteEventZeile(sourceId: string, zeile: string): void {
       const wort = rest[i].toUpperCase();
       const proz = Number(rest[i + 1]);
       if (!Number.isFinite(proz) || proz < CLASSIFY_SCHWELLE) continue;
-      if (wort === "HUMAN") setzeImpuls(sourceId, cam, "human");
-      else if (wort === "VEHICLE") setzeImpuls(sourceId, cam, "vehicle");
-      else if (wort === "ANIMAL") setzeImpuls(sourceId, cam, "animal");
+      if (wort === "HUMAN") {
+        setzeImpuls(sourceId, cam, "human");
+      } else if (wort === "VEHICLE") {
+        setzeImpuls(sourceId, cam, "vehicle");
+      } else if (wort === "ANIMAL") {
+        setzeImpuls(sourceId, cam, "animal");
+      }
     }
   }
 }
 
 // Event-Stream je Quelle offen halten (mit automatischem Reconnect).
 const streamAktiv = new Map<string, boolean>();
+
 // Dauerhaft auf Ereignisse der Kameras hören, mit neuem Versuch nach Abbruch.
 export function starteEventStream(sourceId: string, cfg: SsConfig): void {
   if (streamAktiv.get(sourceId)) return; // schon aktiv
@@ -192,8 +231,16 @@ export function starteEventStream(sourceId: string, cfg: SsConfig): void {
       const auth = Buffer.from(`${cfg.user}:${cfg.pass ?? ""}`).toString("base64");
       headers["Authorization"] = `Basic ${auth}`;
     }
+
     const req = http.request(
-      { host: cfg.host, port: cfg.port ?? 8000, path: "/++eventStream?version=3", method: "GET", headers, agent: kameraAgent },
+      {
+        host: cfg.host,
+        port: cfg.port ?? 8000,
+        path: "/++eventStream?version=3",
+        method: "GET",
+        headers,
+        agent: kameraAgent,
+      },
       (res) => {
         let buf = "";
         res.setEncoding("utf8");
@@ -204,33 +251,51 @@ export function starteEventStream(sourceId: string, cfg: SsConfig): void {
           while ((idx = buf.indexOf("\r")) >= 0) {
             const zeile = buf.slice(0, idx);
             buf = buf.slice(idx + 1);
-            try { verarbeiteEventZeile(sourceId, zeile); } catch { /* ignore */ }
+            try {
+              verarbeiteEventZeile(sourceId, zeile);
+            } catch {
+              /* ignore */
+            }
           }
         });
+
         res.on("end", () => reconnect());
         res.on("error", () => reconnect());
       },
     );
+
     req.on("error", () => reconnect());
     req.end();
   };
+
   let reconnectTimer: NodeJS.Timeout | null = null;
   const reconnect = () => {
     if (!streamAktiv.get(sourceId)) return;
     if (reconnectTimer) return;
-    reconnectTimer = setTimeout(() => { reconnectTimer = null; verbinde(); }, 5000);
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      verbinde();
+    }, 5000);
   };
+
   verbinde();
 }
+
 // Nicht weiter auf Ereignisse hören.
 export function stoppeEventStream(sourceId: string): void {
   streamAktiv.set(sourceId, false);
 }
 
 // Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
-export function setSsSnapshot(sourceId: string, snap: SsSnapshot): void { snapshots.set(sourceId, snap); }
+export function setSsSnapshot(sourceId: string, snap: SsSnapshot): void {
+  snapshots.set(sourceId, snap);
+}
+
 // Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
-export function getSsSnapshot(sourceId: string): SsSnapshot | undefined { return snapshots.get(sourceId); }
+export function getSsSnapshot(sourceId: string): SsSnapshot | undefined {
+  return snapshots.get(sourceId);
+}
+
 // Kameras aller Server, soweit sie erreichbar sind.
 export function getAllSsCameras(): Array<SsCamera & { sourceId: string }> {
   const out: Array<SsCamera & { sourceId: string }> = [];
@@ -245,7 +310,12 @@ export function getAllSsCameras(): Array<SsCamera & { sourceId: string }> {
 // Die Verbindung zu SecuritySpy bleibt offen und wird direkt zum Browser gepiped;
 // die Zugangsdaten bleiben serverseitig. Bricht der Browser ab, wird auch die
 // Upstream-Verbindung geschlossen (kein Ressourcen-Leck).
-export function proxyCameraStream(cfg: SsConfig, cameraNum: number, res: import("node:http").ServerResponse, clientReq: import("node:http").IncomingMessage): void {
+export function proxyCameraStream(
+  cfg: SsConfig,
+  cameraNum: number,
+  res: import("node:http").ServerResponse,
+  clientReq: import("node:http").IncomingMessage,
+): void {
   const headers: Record<string, string> = {};
   if (cfg.user != null) {
     const auth = Buffer.from(`${cfg.user}:${cfg.pass ?? ""}`).toString("base64");
@@ -258,27 +328,57 @@ export function proxyCameraStream(cfg: SsConfig, cameraNum: number, res: import(
   // MJPEG-Stream von SecuritySpy weiter und hält den Socket offen), Request zerstören
   // und die Client-Response schließen. Nur einmal ausführen.
   const abbruch = () => {
-    if (beendet) return; beendet = true;
-    try { if (upResp) upResp.unpipe(res); } catch { /* ignore */ }
-    try { if (upResp) upResp.destroy(); } catch { /* ignore */ }
-    try { upstream.destroy(); } catch { /* ignore */ }
-    try { res.end(); } catch { /* ignore */ }
+    if (beendet) return;
+    beendet = true;
+    try {
+      if (upResp) upResp.unpipe(res);
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      if (upResp) upResp.destroy();
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      upstream.destroy();
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      res.end();
+    } catch {
+      /* ignore */
+    }
   };
+
   const upstream = http.request(
-    { host: cfg.host, port: cfg.port ?? 8000, path: `/++video?cameraNum=${cameraNum}`, method: "GET", headers, agent: kameraAgent },
+    {
+      host: cfg.host,
+      port: cfg.port ?? 8000,
+      path: `/++video?cameraNum=${cameraNum}`,
+      method: "GET",
+      headers,
+      agent: kameraAgent,
+    },
     (up) => {
       upResp = up;
       res.writeHead(up.statusCode ?? 200, {
         "Content-Type": up.headers["content-type"] ?? "multipart/x-mixed-replace",
         "Cache-Control": "no-store",
-        "Connection": "close",
+        Connection: "close",
       });
+
       up.pipe(res);
       up.on("error", abbruch);
       up.on("end", abbruch);
       up.on("close", abbruch);
     },
   );
+
   upstream.on("error", abbruch);
   // Timeout gegen hängende Upstream-Verbindungen (SecuritySpy nicht erreichbar).
   upstream.setTimeout(15000, abbruch);
@@ -292,18 +392,22 @@ export function proxyCameraStream(cfg: SsConfig, cameraNum: number, res: import(
 
 // === Aufnahmen (aufgezeichnete Sequenzen) ===
 export interface SsRecording {
-  title: string;          // z.B. "05-09-2026 17-57-26 M Carport"
-  href: string;           // Download-Pfad, z.B. "++getfile/2/2026-09-05/...mov"
-  type: string;           // z.B. "video/quicktime"
-  length: number;         // Dateigröße in Bytes
-  updated: string;        // ISO-Zeitstempel
-  cameraNum: number;      // Kameranummer
+  title: string; // z.B. "05-09-2026 17-57-26 M Carport"
+  href: string; // Download-Pfad, z.B. "++getfile/2/2026-09-05/...mov"
+  type: string; // z.B. "video/quicktime"
+  length: number; // Dateigröße in Bytes
+  updated: string; // ISO-Zeitstempel
+  cameraNum: number; // Kameranummer
 }
 
 // Liste der Aufnahmen aus der Antwort des Servers lesen.
 export function parseRecordings(xml: string): SsRecording[] {
   const out: SsRecording[] = [];
-  const entries = xml.split(/<entry>/).slice(1).map((e) => e.split("</entry>")[0]);
+  const entries = xml
+    .split(/<entry>/)
+    .slice(1)
+    .map((e) => e.split("</entry>")[0]);
+
   for (const e of entries) {
     const linkTag = (e.match(/<link\b[^>]*\/?>/) ?? [""])[0];
     const href = (linkTag.match(/href="([^"]*)"/) ?? [])[1];
@@ -317,11 +421,15 @@ export function parseRecordings(xml: string): SsRecording[] {
       cameraNum: Number(tag(e, "bsl:cameraNum") ?? -1),
     });
   }
+
   return out;
 }
 
 // Aufnahmen suchen, wahlweise je Kamera und Zeitraum.
-export async function fetchRecordings(cfg: SsConfig, opts: { cameraNum?: number; tage?: number; anzahl?: number } = {}): Promise<{ ok: boolean; error?: string; recordings: SsRecording[] }> {
+export async function fetchRecordings(
+  cfg: SsConfig,
+  opts: { cameraNum?: number; tage?: number; anzahl?: number } = {},
+): Promise<{ ok: boolean; error?: string; recordings: SsRecording[] }> {
   if (!cfg.host) return { ok: false, error: "Host fehlt", recordings: [] };
   const params = new URLSearchParams();
   params.set("format", "xml");
@@ -332,7 +440,9 @@ export async function fetchRecordings(cfg: SsConfig, opts: { cameraNum?: number;
   params.set("results", String(opts.anzahl ?? 100));
   try {
     const xml = await ssGet(cfg, `/++download?${params.toString()}`);
-    if (!xml.includes("<feed") && !xml.includes("<entry")) return { ok: false, error: "Unerwartete Antwort", recordings: [] };
+    if (!xml.includes("<feed") && !xml.includes("<entry")) {
+      return { ok: false, error: "Unerwartete Antwort", recordings: [] };
+    }
     return { ok: true, recordings: parseRecordings(xml) };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Abruf fehlgeschlagen", recordings: [] };
@@ -342,7 +452,11 @@ export async function fetchRecordings(cfg: SsConfig, opts: { cameraNum?: number;
 // Aufnahmen ALLER Kameras: SecuritySpy liefert bei "alle" (ohne cameraNum) keine
 // zuverlässige Liste, deshalb wird jede bekannte Kamera einzeln abgefragt und die
 // Ergebnisse werden zusammengeführt und nach Zeit (neueste zuerst) sortiert.
-export async function fetchAllRecordings(cfg: SsConfig, kameraNummern: number[], opts: { tage?: number; anzahl?: number } = {}): Promise<{ ok: boolean; error?: string; recordings: SsRecording[] }> {
+export async function fetchAllRecordings(
+  cfg: SsConfig,
+  kameraNummern: number[],
+  opts: { tage?: number; anzahl?: number } = {},
+): Promise<{ ok: boolean; error?: string; recordings: SsRecording[] }> {
   if (!cfg.host) return { ok: false, error: "Host fehlt", recordings: [] };
   if (kameraNummern.length === 0) return { ok: true, recordings: [] };
   const ergebnisse = await Promise.all(
@@ -356,7 +470,12 @@ export async function fetchAllRecordings(cfg: SsConfig, kameraNummern: number[],
 }
 
 // Eine Aufnahme-Datei an die Response streamen (Range-Requests fürs Spulen).
-export function proxyRecording(cfg: SsConfig, href: string, res: import("node:http").ServerResponse, clientReq: import("node:http").IncomingMessage): void {
+export function proxyRecording(
+  cfg: SsConfig,
+  href: string,
+  res: import("node:http").ServerResponse,
+  clientReq: import("node:http").IncomingMessage,
+): void {
   const headers: Record<string, string> = {};
   if (cfg.user != null) {
     const auth = Buffer.from(`${cfg.user}:${cfg.pass ?? ""}`).toString("base64");
@@ -367,12 +486,33 @@ export function proxyRecording(cfg: SsConfig, href: string, res: import("node:ht
   let upResp: import("node:http").IncomingMessage | null = null;
   let beendet = false;
   const abbruch = () => {
-    if (beendet) return; beendet = true;
-    try { if (upResp) upResp.unpipe(res); } catch { /* ignore */ }
-    try { if (upResp) upResp.destroy(); } catch { /* ignore */ }
-    try { upstream.destroy(); } catch { /* ignore */ }
-    try { res.end(); } catch { /* ignore */ }
+    if (beendet) return;
+    beendet = true;
+    try {
+      if (upResp) upResp.unpipe(res);
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      if (upResp) upResp.destroy();
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      upstream.destroy();
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      res.end();
+    } catch {
+      /* ignore */
+    }
   };
+
   const upstream = http.request(
     { host: cfg.host, port: cfg.port ?? 8000, path: pfad, method: "GET", headers, agent: kameraAgent },
     (up) => {
@@ -389,6 +529,7 @@ export function proxyRecording(cfg: SsConfig, href: string, res: import("node:ht
       up.on("close", abbruch);
     },
   );
+
   upstream.on("error", abbruch);
   upstream.setTimeout(30000, abbruch); // Aufnahmen dürfen etwas länger brauchen
   clientReq.on("close", abbruch);
@@ -399,23 +540,42 @@ export function proxyRecording(cfg: SsConfig, href: string, res: import("node:ht
 }
 
 // Aktuelles Einzelbild einer Kamera.
-export function fetchCameraImage(cfg: SsConfig, cameraNum: number, timeoutMs = 8000): Promise<{ ok: boolean; data?: Buffer; contentType?: string; error?: string }> {
+export function fetchCameraImage(
+  cfg: SsConfig,
+  cameraNum: number,
+  timeoutMs = 8000,
+): Promise<{ ok: boolean; data?: Buffer; contentType?: string; error?: string }> {
   return new Promise((resolve) => {
     const headers: Record<string, string> = {};
     if (cfg.user != null) {
       const auth = Buffer.from(`${cfg.user}:${cfg.pass ?? ""}`).toString("base64");
       headers["Authorization"] = `Basic ${auth}`;
     }
+
     const req = http.request(
-      { host: cfg.host, port: cfg.port ?? 8000, path: `/++image?cameraNum=${cameraNum}`, method: "GET", headers, timeout: timeoutMs, agent: kameraAgent },
+      {
+        host: cfg.host,
+        port: cfg.port ?? 8000,
+        path: `/++image?cameraNum=${cameraNum}`,
+        method: "GET",
+        headers,
+        timeout: timeoutMs,
+        agent: kameraAgent,
+      },
       (res) => {
         const chunks: Buffer[] = [];
         res.on("data", (c) => chunks.push(c as Buffer));
-        res.on("end", () => resolve({ ok: true, data: Buffer.concat(chunks), contentType: res.headers["content-type"] ?? "image/jpeg" }));
+        res.on("end", () =>
+          resolve({ ok: true, data: Buffer.concat(chunks), contentType: res.headers["content-type"] ?? "image/jpeg" }),
+        );
       },
     );
+
     req.on("error", (e) => resolve({ ok: false, error: (e as any)?.message ?? "Fehler" }));
-    req.on("timeout", () => { req.destroy(); resolve({ ok: false, error: "Zeitüberschreitung" }); });
+    req.on("timeout", () => {
+      req.destroy();
+      resolve({ ok: false, error: "Zeitüberschreitung" });
+    });
     req.end();
   });
 }

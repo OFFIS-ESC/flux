@@ -12,21 +12,23 @@ import http from "node:http";
 export interface AirState {
   ok: boolean;
   error?: string;
-  pm25?: number;         // µg/m³
-  pm10?: number;         // µg/m³
-  temperature?: number;  // °C
-  pressure?: number;     // hPa
-  messTs?: number;       // Unix-Zeitstempel der Messung
+  pm25?: number; // µg/m³
+  pm10?: number; // µg/m³
+  temperature?: number; // °C
+  pressure?: number; // hPa
+  messTs?: number; // Unix-Zeitstempel der Messung
   // Systemstatus
   systemOk?: boolean;
   uptimeSek?: number;
-  bmp085?: boolean;      // Drucksensor vorhanden/ok
-  sds011?: boolean;      // Feinstaubsensor vorhanden/ok
-  sdsWarmup?: boolean;   // Feinstaubsensor in Aufwärmphase
-  lastSdsAge?: number;   // Sekunden seit letzter Feinstaub-Messung
+  bmp085?: boolean; // Drucksensor vorhanden/ok
+  sds011?: boolean; // Feinstaubsensor vorhanden/ok
+  sdsWarmup?: boolean; // Feinstaubsensor in Aufwärmphase
+  lastSdsAge?: number; // Sekunden seit letzter Feinstaub-Messung
 }
 
-export interface AirConfig { host: string; }
+export interface AirConfig {
+  host: string;
+}
 
 function airGet(host: string, pfad: string, timeoutMs = 6000): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -35,8 +37,12 @@ function airGet(host: string, pfad: string, timeoutMs = 6000): Promise<string> {
       res.on("data", (c) => (t += c));
       res.on("end", () => resolve(t));
     });
+
     req.on("error", (e) => reject(e));
-    req.on("timeout", () => { req.destroy(); reject(new Error("Zeitüberschreitung")); });
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("Zeitüberschreitung"));
+    });
     req.end();
   });
 }
@@ -69,7 +75,10 @@ export async function pollAir(cfg: AirConfig): Promise<AirState> {
         st.pressure = num(d.pressure);
         st.messTs = num(d.timestamp);
       }
-    } catch { /* data unlesbar */ }
+    } catch {
+      /* data unlesbar */
+    }
+
     try {
       if (statusRaw) {
         const s = JSON.parse(statusRaw);
@@ -80,7 +89,10 @@ export async function pollAir(cfg: AirConfig): Promise<AirState> {
         st.sdsWarmup = s.sds_warmup === true;
         st.lastSdsAge = num(s.last_sds_age);
       }
-    } catch { /* status optional */ }
+    } catch {
+      /* status optional */
+    }
+
     return st;
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Abruf fehlgeschlagen" };
@@ -89,10 +101,17 @@ export async function pollAir(cfg: AirConfig): Promise<AirState> {
 
 // --- Zustands-Speicher je Luftsensor-Quelle ---
 const states = new Map<string, AirState>();
+
 // Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
-export function setAirState(sourceId: string, st: AirState): void { states.set(sourceId, st); }
+export function setAirState(sourceId: string, st: AirState): void {
+  states.set(sourceId, st);
+}
+
 // Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
-export function getAirState(sourceId: string): AirState | undefined { return states.get(sourceId); }
+export function getAirState(sourceId: string): AirState | undefined {
+  return states.get(sourceId);
+}
+
 // Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllAirStates(): Array<AirState & { sourceId: string }> {
   const out: Array<AirState & { sourceId: string }> = [];

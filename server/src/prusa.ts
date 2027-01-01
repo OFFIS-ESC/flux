@@ -19,24 +19,24 @@ export interface PrusaState {
   ok: boolean;
   error?: string;
   // Drucker
-  state?: string;            // z.B. "PRINTING", "OPERATIONAL", "IDLE"
-  tempNozzle?: number;       // Düsentemperatur
+  state?: string; // z.B. "PRINTING", "OPERATIONAL", "IDLE"
+  tempNozzle?: number; // Düsentemperatur
   tempNozzleTarget?: number;
-  tempBed?: number;          // Betttemperatur
+  tempBed?: number; // Betttemperatur
   tempBedTarget?: number;
   axisX?: number;
   axisY?: number;
   axisZ?: number;
-  flow?: number;             // %
-  speed?: number;            // %
+  flow?: number; // %
+  speed?: number; // %
   fanHotend?: number;
   fanPrint?: number;
   // Job
   jobAktiv?: boolean;
-  jobDatei?: string;         // Dateiname
-  jobFortschritt?: number;   // %
-  jobRestzeitSek?: number;   // geschätzte Restzeit
-  jobDruckzeitSek?: number;  // bisher gedruckt
+  jobDatei?: string; // Dateiname
+  jobFortschritt?: number; // %
+  jobRestzeitSek?: number; // geschätzte Restzeit
+  jobDruckzeitSek?: number; // bisher gedruckt
   // Version
   firmware?: string;
   hostname?: string;
@@ -59,7 +59,14 @@ function prusaGet(cfg: PrusaConfig, pfad: string, timeoutMs = 6000): Promise<{ s
 
     const anfrage = (extraHeaders: Record<string, string>, erlaubeRetry: boolean) => {
       const req = http.request(
-        { host: cfg.host, port: 80, path: pfad, method: "GET", headers: { ...baseHeaders, ...extraHeaders }, timeout: timeoutMs },
+        {
+          host: cfg.host,
+          port: 80,
+          path: pfad,
+          method: "GET",
+          headers: { ...baseHeaders, ...extraHeaders },
+          timeout: timeoutMs,
+        },
         (res) => {
           let t = "";
           res.on("data", (c) => (t += c));
@@ -69,17 +76,26 @@ function prusaGet(cfg: PrusaConfig, pfad: string, timeoutMs = 6000): Promise<{ s
               try {
                 const authHeader = digestAntwort(cfg, "GET", pfad, String(res.headers["www-authenticate"]));
                 anfrage({ Authorization: authHeader }, false);
-              } catch (e: any) { reject(e); }
+              } catch (e: any) {
+                reject(e);
+              }
+
               return;
             }
+
             resolve({ status: res.statusCode ?? 0, text: t });
           });
         },
       );
+
       req.on("error", (e) => reject(e));
-      req.on("timeout", () => { req.destroy(); reject(new Error("Zeitüberschreitung")); });
+      req.on("timeout", () => {
+        req.destroy();
+        reject(new Error("Zeitüberschreitung"));
+      });
       req.end();
     };
+
     anfrage({}, true);
   });
 }
@@ -90,7 +106,9 @@ function digestAntwort(cfg: PrusaConfig, methode: string, uri: string, challenge
   const regex = /(\w+)=(?:"([^"]*)"|([^,]*))/g;
   let m: RegExpExecArray | null;
   const c = challenge.replace(/^Digest\s+/i, "");
-  while ((m = regex.exec(c)) !== null) { teile[m[1]] = m[2] ?? m[3] ?? ""; }
+  while ((m = regex.exec(c)) !== null) {
+    teile[m[1]] = m[2] ?? m[3] ?? "";
+  }
   const realm = teile.realm ?? "";
   const nonce = teile.nonce ?? "";
   const qop = teile.qop;
@@ -109,6 +127,7 @@ function digestAntwort(cfg: PrusaConfig, methode: string, uri: string, challenge
   } else {
     response = md5(`${ha1}:${nonce}:${ha2}`);
   }
+
   return `Digest username="${user}", realm="${realm}", nonce="${nonce}", uri="${uri}", response="${response}"${teile.opaque ? `, opaque="${teile.opaque}"` : ""}${extra}`;
 }
 
@@ -127,6 +146,7 @@ export async function pollPrusa(cfg: PrusaConfig): Promise<PrusaState> {
       prusaGet(cfg, "/api/job").catch(() => ({ status: 0, text: "" })),
       prusaGet(cfg, "/api/version").catch(() => ({ status: 0, text: "" })),
     ]);
+
     if (printerRes.status === 401 || jobRes.status === 401) {
       return { ok: false, error: "Zugang abgelehnt (Auth prüfen)" };
     }
@@ -154,7 +174,9 @@ export async function pollPrusa(cfg: PrusaConfig): Promise<PrusaState> {
       st.fanPrint = num(p.printer?.fan_print);
       // Status
       st.state = p.state?.text ?? p.printer?.state ?? p.state;
-    } catch { /* printer unlesbar */ }
+    } catch {
+      /* printer unlesbar */
+    }
 
     // /api/job
     try {
@@ -163,17 +185,26 @@ export async function pollPrusa(cfg: PrusaConfig): Promise<PrusaState> {
         // OctoPrint-Stil: job.file.display / progress.completion / progress.printTimeLeft
         // PrusaLink v1: file.display_name / progress (0..100) / time_remaining
         const datei = j.job?.file?.display_name ?? j.job?.file?.name ?? j.file?.display_name ?? j.file?.name;
-        if (datei) { st.jobDatei = String(datei); st.jobAktiv = true; }
+        if (datei) {
+          st.jobDatei = String(datei);
+          st.jobAktiv = true;
+        }
         // Fortschritt: entweder 0..1 (completion) oder 0..100 (progress)
         const compl = num(j.progress?.completion);
         const prog = num(j.progress) ?? num(j.progress?.percentDone);
-        if (compl != null) st.jobFortschritt = Math.round(compl * 100);
-        else if (prog != null) st.jobFortschritt = Math.round(prog);
+        if (compl != null) {
+          st.jobFortschritt = Math.round(compl * 100);
+        } else if (prog != null) {
+          st.jobFortschritt = Math.round(prog);
+        }
+
         st.jobRestzeitSek = num(j.progress?.printTimeLeft) ?? num(j.time_remaining) ?? num(j.job?.time_remaining);
         st.jobDruckzeitSek = num(j.progress?.printTime) ?? num(j.time_printing) ?? num(j.job?.time_printing);
         if (st.jobFortschritt != null || st.jobDatei) st.jobAktiv = true;
       }
-    } catch { /* job unlesbar oder kein Job */ }
+    } catch {
+      /* job unlesbar oder kein Job */
+    }
 
     // /api/version
     try {
@@ -182,7 +213,9 @@ export async function pollPrusa(cfg: PrusaConfig): Promise<PrusaState> {
         st.firmware = v.server ?? v.firmware ?? v.text;
         st.hostname = v.hostname ?? v.name;
       }
-    } catch { /* version optional */ }
+    } catch {
+      /* version optional */
+    }
 
     return st;
   } catch (e: any) {
@@ -192,10 +225,17 @@ export async function pollPrusa(cfg: PrusaConfig): Promise<PrusaState> {
 
 // --- Zustands-Speicher je Prusa-Quelle ---
 const states = new Map<string, PrusaState>();
+
 // Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
-export function setPrusaState(sourceId: string, st: PrusaState): void { states.set(sourceId, st); }
+export function setPrusaState(sourceId: string, st: PrusaState): void {
+  states.set(sourceId, st);
+}
+
 // Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
-export function getPrusaState(sourceId: string): PrusaState | undefined { return states.get(sourceId); }
+export function getPrusaState(sourceId: string): PrusaState | undefined {
+  return states.get(sourceId);
+}
+
 // Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllPrusaStates(): Array<PrusaState & { sourceId: string }> {
   const out: Array<PrusaState & { sourceId: string }> = [];

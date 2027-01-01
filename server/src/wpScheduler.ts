@@ -18,18 +18,28 @@ import { sendHeishaCommands } from "./heishaControl.js";
 import { tickWwBoost } from "./wwBoost.js";
 import { steuerWp } from "./wpGeraet.js";
 
-let schedulerAktiv = false;        // vom Nutzer gesetzter Gesamt-Schalter
-let zuletzt: number | null = null;  // Minute (seit 1970) des letzten Ticks
+let schedulerAktiv = false; // vom Nutzer gesetzter Gesamt-Schalter
+let zuletzt: number | null = null; // Minute (seit 1970) des letzten Ticks
 let tickLaeuft = false;
 
 // Wochenplan der Wärmepumpe ein- oder ausschalten.
-export function setSchedulerAktiv(on: boolean): void { schedulerAktiv = on; }
+export function setSchedulerAktiv(on: boolean): void {
+  schedulerAktiv = on;
+}
+
 // Läuft der Wochenplan?
-export function istSchedulerAktiv(): boolean { return schedulerAktiv; }
+export function istSchedulerAktiv(): boolean {
+  return schedulerAktiv;
+}
 
 // Wochentag 0..6 (0=Montag) aus einem Date.
-function wochentag(d: Date): number { return (d.getDay() + 6) % 7; }
-function hhmm(d: Date): string { return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }
+function wochentag(d: Date): number {
+  return (d.getDay() + 6) % 7;
+}
+
+function hhmm(d: Date): string {
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
 
 // Minuten seit Wochenbeginn (Mo 00:00) für einen Schaltpunkt – für "welcher Eintrag
 // gilt jetzt" (Catch-up) und die Sortierung.
@@ -45,12 +55,20 @@ function wpQuelle() {
 
 // Was die Wärmepumpe nicht erreicht hat, je Einstellung der letzte Wunsch. Der Takt versucht es
 // jede Minute wieder, bis es klappt oder ein späterer Schaltpunkt etwas anderes will.
-const offen = new Map<string, number | string>(); let offenSeit = 0;
+const offen = new Map<string, number | string>();
+let offenSeit = 0;
 const OFFEN_MAX_MS = 12 * 3600_000;
+
 async function holeNach(): Promise<void> {
   if (!offen.size) return;
-  const wp = wpQuelle(); if (!wp || wp.heishaControlEnabled !== true || Date.now() - offenSeit > OFFEN_MAX_MS) { offen.clear(); return; }
-  const was = [...offen].map(([set, value]) => ({ set, value })), r = await sendHeishaCommands(wp.url ?? "", true, was); if (!r.ok) return;
+  const wp = wpQuelle();
+  if (!wp || wp.heishaControlEnabled !== true || Date.now() - offenSeit > OFFEN_MAX_MS) {
+    offen.clear();
+    return;
+  }
+  const was = [...offen].map(([set, value]) => ({ set, value }));
+  const r = await sendHeishaCommands(wp.url ?? "", true, was);
+  if (!r.ok) return;
   for (const { set, value } of was) if (offen.get(set) === value) offen.delete(set);
   for (const e of r.results) db.addHeishaLog(wp.id, `[Fahrplan nachgeholt] ${e.set}`, e.value, e.ok, e.error ?? null);
   behoben("wp:fahrplan");
@@ -60,21 +78,48 @@ async function holeNach(): Promise<void> {
 async function sendeEintrag(eintrag: db.WpScheduleEntry, grund: string): Promise<void> {
   if (eintrag.aktionen.length === 0) return;
   const wp = wpQuelle();
-  const scheitert = (grund: string) => stoerung("wp:fahrplan", { stufe: "fehler", ereignis: true, titel: "Der Fahrplan der Wärmepumpe wurde nicht übernommen", folge: `Der Schaltpunkt um ${eintrag.zeit} Uhr ist ausgefallen. Die Wärmepumpe läuft mit den alten Einstellungen weiter.${offen.size ? " FLUX versucht es jede Minute wieder." : ""}`, tun: "Prüfe HeishaMon und stelle die Werte unter Wärme, Steuerung bei Bedarf von Hand ein.", detail: grund, seite: "wp-steuerung" });
+  const scheitert = (grund: string) =>
+    stoerung("wp:fahrplan", {
+      stufe: "fehler",
+      ereignis: true,
+      titel: "Der Fahrplan der Wärmepumpe wurde nicht übernommen",
+      folge: `Der Schaltpunkt um ${eintrag.zeit} Uhr ist ausgefallen. Die Wärmepumpe läuft mit den alten Einstellungen weiter.${offen.size ? " FLUX versucht es jede Minute wieder." : ""}`,
+      tun: "Prüfe HeishaMon und stelle die Werte unter Wärme, Steuerung bei Bedarf von Hand ein.",
+      detail: grund,
+      seite: "wp-steuerung",
+    });
+
   if (!wp) return scheitert("Es ist keine steuerbare Wärmepumpe eingerichtet");
   const r = await sendHeishaCommands(wp.url ?? "", wp.heishaControlEnabled === true, eintrag.aktionen);
   // Nur Übertragungsfehler lohnen einen neuen Versuch, unzulässige Werte und fehlende Freigabe nicht.
   const unterwegs = r.ok ? [] : r.results.filter((x) => !x.ok && x.error === r.error);
   for (const a of eintrag.aktionen) offen.delete(a.set);
-  if (unterwegs.length) { if (!offen.size) offenSeit = Date.now(); for (const x of unterwegs) offen.set(x.set, x.value); }
-  for (const erg of r.results) db.addHeishaLog(wp.id, `[Fahrplan ${grund}] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
-  if (r.ok) behoben("wp:fahrplan"); else scheitert(r.error ?? r.results.filter((x) => !x.ok).map((x) => `${x.set}: ${x.error}`).join(", "));
+  if (unterwegs.length) {
+    if (!offen.size) offenSeit = Date.now();
+    for (const x of unterwegs) offen.set(x.set, x.value);
+  }
+  for (const erg of r.results) {
+    db.addHeishaLog(wp.id, `[Fahrplan ${grund}] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
+  }
+
+  if (r.ok) {
+    behoben("wp:fahrplan");
+  } else {
+    scheitert(
+      r.error ??
+        r.results
+          .filter((x) => !x.ok)
+          .map((x) => `${x.set}: ${x.error}`)
+          .join(", "),
+    );
+  }
 }
 
 // Der minütliche Tick: schaltet alles, was seit dem letzten Tick fällig wurde. Nur auf die
 // aktuelle Minute zu sehen reicht nicht, denn der Takt verrutscht und überspringt dann eine.
 export async function tick(): Promise<void> {
-  const jetzt = Math.floor(Date.now() / 60_000), ab = zuletzt;
+  const jetzt = Math.floor(Date.now() / 60_000);
+  const ab = zuletzt;
   if (tickLaeuft) return; // der nächste holt nach
   zuletzt = jetzt;
   if (!schedulerAktiv) offen.clear();
@@ -85,10 +130,16 @@ export async function tick(): Promise<void> {
     if (ab != null && jetzt - ab > 60) return await catchUp();
     await holeNach();
     for (let m = ab == null ? jetzt : ab + 1; m <= jetzt; m++) {
-      const d = new Date(m * 60_000), tag = wochentag(d), zeit = hhmm(d);
-      for (const e of db.getWpSchedule()) if (e.aktiv && e.tage.includes(tag) && e.zeit === zeit) await sendeEintrag(e, "Zeitpunkt");
+      const d = new Date(m * 60_000);
+      const tag = wochentag(d);
+      const zeit = hhmm(d);
+      for (const e of db.getWpSchedule()) {
+        if (e.aktiv && e.tage.includes(tag) && e.zeit === zeit) await sendeEintrag(e, "Zeitpunkt");
+      }
     }
-  } finally { tickLaeuft = false; }
+  } finally {
+    tickLaeuft = false;
+  }
 }
 
 // Catch-up: beim Start/Aktivieren den zuletzt fälligen Schaltpunkt VOR "jetzt" (über
@@ -110,19 +161,23 @@ export async function catchUp(): Promise<void> {
       if (best == null || abstand < best.min) best = { eintrag: e, min: abstand };
     }
   }
+
   if (best) await sendeEintrag(best.eintrag, "Catch-up");
 }
 
 // Fahrplan ein- oder ausschalten. Beim Einschalten das Zeitprogramm der Wärmepumpe selbst
 // abschalten, damit sich nichts überlagert, und den aktuell gültigen Schaltpunkt anwenden.
 export async function schalteFahrplan(on: boolean): Promise<void> {
-  db.setSettingRaw("wpSchedulerAktiv", on ? "1" : "0"); setSchedulerAktiv(on);
-  const wp = wpQuelle(); if (!on || wp?.heishaControlEnabled !== true) return;
+  db.setSettingRaw("wpSchedulerAktiv", on ? "1" : "0");
+  setSchedulerAktiv(on);
+  const wp = wpQuelle();
+  if (!on || wp?.heishaControlEnabled !== true) return;
   await sendHeishaCommands(wp.url ?? "", true, [{ set: "SetMainSchedule", value: 0 }]).catch(() => {});
   await catchUp().catch(() => {});
 }
 
 let timer: ReturnType<typeof setInterval> | null = null;
+
 // Wochenplan starten: jede Minute prüfen, ob ein Befehl fällig ist.
 export function startWpScheduler(): void {
   // Aktiv-Status aus den Settings laden.
@@ -130,8 +185,21 @@ export function startWpScheduler(): void {
   if (timer) clearInterval(timer);
   // Catch-up einmal verzögert (nach dem ersten HeishaMon-Poll).
   const folge = "Schaltpunkte der Wärmepumpe können ausfallen.";
-  setTimeout(ueberwacht("wp:nachholen", "Der Fahrplan der Wärmepumpe ließ sich nach dem Start nicht anwenden", folge, catchUp), 20000);
+  setTimeout(
+    ueberwacht("wp:nachholen", "Der Fahrplan der Wärmepumpe ließ sich nach dem Start nicht anwenden", folge, catchUp),
+    20000,
+  );
   // Minütlicher Takt: Fahrplan-Schaltpunkte UND Warmwasser-Boost-Überwachung.
-  const fahrplan = ueberwacht("wp:takt", "Der Fahrplan der Wärmepumpe läuft nicht", folge, tick), boost = ueberwacht("wp:boost", "Der Warmwasser-Boost wird nicht überwacht", "Er endet womöglich nicht von selbst.", tickWwBoost);
-  timer = setInterval(() => { void fahrplan(); void boost(); }, 60 * 1000);
+  const fahrplan = ueberwacht("wp:takt", "Der Fahrplan der Wärmepumpe läuft nicht", folge, tick);
+  const boost = ueberwacht(
+    "wp:boost",
+    "Der Warmwasser-Boost wird nicht überwacht",
+    "Er endet womöglich nicht von selbst.",
+    tickWwBoost,
+  );
+
+  timer = setInterval(() => {
+    void fahrplan();
+    void boost();
+  }, 60 * 1000);
 }

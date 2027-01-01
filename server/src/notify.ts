@@ -31,7 +31,11 @@ export interface NtfyOptions {
 // Sendet eine Nachricht an das konfigurierte ntfy-Topic. Liefert true bei
 // Erfolg, false wenn deaktiviert/entprellt/fehlgeschlagen.
 // Versand an EINEN konkreten Kanal (Server+Topic+Priorität).
-async function sendToChannel(ch: db.NtfyChannel, message: string, opts: NtfyOptions): Promise<{ ok: boolean; grund?: string }> {
+async function sendToChannel(
+  ch: db.NtfyChannel,
+  message: string,
+  opts: NtfyOptions,
+): Promise<{ ok: boolean; grund?: string }> {
   if (!ch.enabled) return { ok: false, grund: "Der Empfänger ist ausgeschaltet." };
   if (!ch.topic.trim()) return { ok: false, grund: "Es ist noch kein Topic eingetragen." };
   const base = (ch.server || "").trim().replace(/\/+$/, "") || "https://ntfy.sh";
@@ -44,10 +48,17 @@ async function sendToChannel(ch: db.NtfyChannel, message: string, opts: NtfyOpti
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(url, { method: "POST", headers, body: Buffer.from(message, "utf-8"), signal: controller.signal });
+    const res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: Buffer.from(message, "utf-8"),
+      signal: controller.signal,
+    });
+
     clearTimeout(timer);
     if (!res.ok) return { ok: false, grund: nichtZugestellt(ch, new Error(`HTTP ${res.status}`)) };
-    behoben(`push:${ch.id}`); return { ok: true };
+    behoben(`push:${ch.id}`);
+    return { ok: true };
   } catch (e: any) {
     return { ok: false, grund: nichtZugestellt(ch, e) };
   }
@@ -55,14 +66,26 @@ async function sendToChannel(ch: db.NtfyChannel, message: string, opts: NtfyOpti
 
 function nichtZugestellt(ch: db.NtfyChannel, e: unknown): string {
   const u = erklaere(e);
-  stoerung(`push:${ch.id}`, { stufe: "warnung", ereignis: true, titel: `Push-Nachricht über „${ch.name}“ nicht zugestellt`, folge: "Die Nachricht ist verloren, FLUX sendet sie nicht noch einmal.", tun: "Prüfe die Internetverbindung und schicke unter Benachrichtigungen eine Testnachricht.", detail: u.text, seite: "benachrichtigungen" });
+  stoerung(`push:${ch.id}`, {
+    stufe: "warnung",
+    ereignis: true,
+    titel: `Push-Nachricht über „${ch.name}“ nicht zugestellt`,
+    folge: "Die Nachricht ist verloren, FLUX sendet sie nicht noch einmal.",
+    tun: "Prüfe die Internetverbindung und schicke unter Benachrichtigungen eine Testnachricht.",
+    detail: u.text,
+    seite: "benachrichtigungen",
+  });
+
   return u.text;
 }
 
 // Ein Fehler beim Protokollieren darf keine Nachricht aufhalten.
 function protokolliere(message: string, opts: NtfyOptions, kanal: string, grund?: string): void {
-  try { db.addPushLog({ titel: opts.title ?? "", text: message, kanal, gesendet: !grund, grund }); }
-  catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "push", `Protokoll der Push-Nachrichten: ${e?.message ?? e}`); }
+  try {
+    db.addPushLog({ titel: opts.title ?? "", text: message, kanal, gesendet: !grund, grund });
+  } catch (e: any) {
+    db.addLog(db.LOG_LEVELS.warn, "push", `Protokoll der Push-Nachrichten: ${e?.message ?? e}`);
+  }
 }
 
 // Sendet eine Nachricht an alle, die diese Art Meldung (opts.triggerId) gewählt haben.
@@ -79,13 +102,21 @@ export async function sendNtfy(message: string, opts: NtfyOptions = {}): Promise
   // Erst hier geladen: notify.ts wird schon beim Start gebraucht, bevor Regeln und Quellen bereitstehen.
   const { empfaenger } = await import("./nachrichten.js");
   const ziele = opts.triggerId ? empfaenger(opts.triggerId) : db.loadNtfyChannels().slice(0, 1);
-  if (!ziele.length) { if (opts.gewollt) protokolliere(message, opts, "", "Diese Meldung hat niemand abonniert."); return false; }
+  if (!ziele.length) {
+    if (opts.gewollt) protokolliere(message, opts, "", "Diese Meldung hat niemand abonniert.");
+    return false;
+  }
 
   const an: string[] = [];
   for (const ch of ziele) {
     const r = await sendToChannel(ch, message, opts);
-    if (r.ok) an.push(ch.name || "ohne Namen"); else protokolliere(message, opts, ch.name || "ohne Namen", r.grund ?? "unbekannter Fehler");
+    if (r.ok) {
+      an.push(ch.name || "ohne Namen");
+    } else {
+      protokolliere(message, opts, ch.name || "ohne Namen", r.grund ?? "unbekannter Fehler");
+    }
   }
+
   const erfolg = an.length > 0;
   if (erfolg) protokolliere(message, opts, an.join(", "));
   if (erfolg && opts.dedupeKey) lastSent[opts.dedupeKey] = Date.now();
@@ -97,6 +128,7 @@ export async function sendNtfy(message: string, opts: NtfyOptions = {}): Promise
 function sanitizeHeader(s: string): string {
   return s.replace(/[\r\n]+/g, " ").trim();
 }
+
 // HTTP-Header sind auf Latin-1 beschränkt; Umlaute/Sonderzeichen kommen sonst falsch an.
 // ntfy akzeptiert RFC-2047-kodierte Header ("=?UTF-8?B?<base64>?="). Enthält der Text
 // Nicht-ASCII-Zeichen, kodieren wir ihn so; reiner ASCII-Text bleibt unverändert.
@@ -109,9 +141,10 @@ function encodeHeaderUtf8(s: string): string {
 
 // Testnachricht an einen konkreten Kanal (ignoriert enabled, für den Test-Button).
 export async function sendNtfyTestChannel(ch: db.NtfyChannel): Promise<{ ok: boolean; error?: string }> {
-  const text = "Testnachricht von FLUX. Der Empfang funktioniert.", opts: NtfyOptions = { title: "FLUX: Test", priority: 3, tags: ["bell"] };
+  const text = "Testnachricht von FLUX. Der Empfang funktioniert.";
+  const opts: NtfyOptions = { title: "FLUX: Test", priority: 3, tags: ["bell"] };
   const { ok, grund } = await sendToChannel({ ...ch, enabled: true }, text, opts);
-  protokolliere(text, opts, ch.name || "ohne Namen", ok ? undefined : grund ?? "unbekannter Fehler");
+  protokolliere(text, opts, ch.name || "ohne Namen", ok ? undefined : (grund ?? "unbekannter Fehler"));
   return ok ? { ok: true } : { ok: false, error: grund ?? "Der Versand ist fehlgeschlagen." };
 }
 
@@ -130,6 +163,7 @@ export async function sendNtfyTest(): Promise<{ ok: boolean; error?: string }> {
       body: "Testnachricht von FLUX. Der Empfang funktioniert.",
       signal: controller.signal,
     });
+
     clearTimeout(timer);
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
     return { ok: true };
@@ -142,11 +176,7 @@ export async function sendNtfyTest(): Promise<{ ok: boolean; error?: string }> {
 
 // Flankengesteuert: sendet nur beim Wechsel des Zustands (online<->offline etc.),
 // nicht bei jedem Tick.
-export function notifyEdge(
-  key: string,
-  active: boolean,
-  onMessage: () => { text: string; opts: NtfyOptions }
-): void {
+export function notifyEdge(key: string, active: boolean, onMessage: () => { text: string; opts: NtfyOptions }): void {
   const prev = lastState[key];
   if (prev === active) return; // keine Flanke
   lastState[key] = active;
@@ -162,7 +192,7 @@ export function notifyTransition(
   key: string,
   active: boolean,
   onActive: () => { text: string; opts: NtfyOptions } | null,
-  onInactive: () => { text: string; opts: NtfyOptions } | null
+  onInactive: () => { text: string; opts: NtfyOptions } | null,
 ): void {
   const prev = lastState[key];
   if (prev === active) return;

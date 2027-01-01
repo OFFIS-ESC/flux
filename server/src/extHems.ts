@@ -47,15 +47,13 @@ export const HEMS_GROESSEN: HemsGroesse[] = [
     id: "batterieSoc",
     name: "Speicherstand (SoC)",
     einheit: "%",
-    beschreibung:
-      "Höchster aktueller Ladezustand der Batteriespeicher in Prozent.",
+    beschreibung: "Höchster aktueller Ladezustand der Batteriespeicher in Prozent.",
   },
   {
     id: "batterieLeistung",
     name: "Batterie-Leistung",
     einheit: "W",
-    beschreibung:
-      "Aktuelle Batterieleistung. Positiv = Entladung (Abgabe), negativ = Ladung.",
+    beschreibung: "Aktuelle Batterieleistung. Positiv = Entladung (Abgabe), negativ = Ladung.",
   },
   {
     id: "pvLeistung",
@@ -73,30 +71,25 @@ export const HEMS_GROESSEN: HemsGroesse[] = [
     id: "netzleistung",
     name: "Netzleistung",
     einheit: "W",
-    beschreibung:
-      "Leistung am Netzanschlusspunkt. Positiv = Bezug aus dem Netz, negativ = Einspeisung.",
+    beschreibung: "Leistung am Netzanschlusspunkt. Positiv = Bezug aus dem Netz, negativ = Einspeisung.",
   },
   {
     id: "sharingLeistung",
     name: "Aktuell bereitgestellte Sharing-Leistung",
     einheit: "W",
-    beschreibung:
-      "Leistung, die FLUX gerade über die eigene Einspeisung zum Bedarf von " +
-      "§42c-Abnehmern beiträgt.",
+    beschreibung: "Leistung, die FLUX gerade über die eigene Einspeisung zum Bedarf von " + "§42c-Abnehmern beiträgt.",
   },
   {
     id: "restertragHeute",
     name: "Prognostizierter Rest-PV-Ertrag heute",
     einheit: "kWh",
-    beschreibung:
-      "Für den restlichen Tag prognostizierte, noch zu erwartende PV-Erzeugung.",
+    beschreibung: "Für den restlichen Tag prognostizierte, noch zu erwartende PV-Erzeugung.",
   },
   {
     id: "warmwasserTemp",
     name: "Warmwassertemperatur (oben)",
     einheit: "°C",
-    beschreibung:
-      "Aktuelle obere Speichertemperatur des Warmwasserspeichers.",
+    beschreibung: "Aktuelle obere Speichertemperatur des Warmwasserspeichers.",
   },
 ];
 
@@ -106,29 +99,40 @@ export interface ExtHemsInputs {
   ueberschuss: number;
   abgebbaresLimit: number;
   batterieSoc: number;
-  batterieLeistung: number;   // >0 Entladung, <0 Ladung
+  batterieLeistung: number; // >0 Entladung, <0 Ladung
   pvLeistung: number;
   hausverbrauch: number;
-  netzleistung: number;       // >0 Bezug, <0 Einspeisung
+  netzleistung: number; // >0 Bezug, <0 Einspeisung
   sharingLeistung: number;
-  restertragHeute: number;    // kWh
+  restertragHeute: number; // kWh
   warmwasserTemp: number | null; // °C, obere Speichertemperatur (null wenn unbekannt)
 }
 
 // Liefert den aktuellen Wert einer kuratierten Größe aus den Inputs.
 function kuratierterWert(id: string, inp: ExtHemsInputs): number | null {
   switch (id) {
-    case "verfuegbarerUeberschuss": return inp.ueberschuss;
-    case "abgebbaresLimit": return inp.abgebbaresLimit;
-    case "batterieSoc": return inp.batterieSoc;
-    case "batterieLeistung": return inp.batterieLeistung;
-    case "pvLeistung": return inp.pvLeistung;
-    case "hausverbrauch": return inp.hausverbrauch;
-    case "netzleistung": return inp.netzleistung;
-    case "sharingLeistung": return inp.sharingLeistung;
-    case "restertragHeute": return inp.restertragHeute;
-    case "warmwasserTemp": return inp.warmwasserTemp;
-    default: return null;
+    case "verfuegbarerUeberschuss":
+      return inp.ueberschuss;
+    case "abgebbaresLimit":
+      return inp.abgebbaresLimit;
+    case "batterieSoc":
+      return inp.batterieSoc;
+    case "batterieLeistung":
+      return inp.batterieLeistung;
+    case "pvLeistung":
+      return inp.pvLeistung;
+    case "hausverbrauch":
+      return inp.hausverbrauch;
+    case "netzleistung":
+      return inp.netzleistung;
+    case "sharingLeistung":
+      return inp.sharingLeistung;
+    case "restertragHeute":
+      return inp.restertragHeute;
+    case "warmwasserTemp":
+      return inp.warmwasserTemp;
+    default:
+      return null;
   }
 }
 
@@ -150,8 +154,15 @@ export function extHemsVariables(inp: ExtHemsInputs): Record<string, number> {
 }
 
 export const EXTHEMS_VARIABLE_NAMEN = [
-  "verfuegbarerUeberschuss", "abgebbaresLimit", "batterieSoc", "batterieLeistung",
-  "pvLeistung", "hausverbrauch", "netzleistung", "sharingLeistung", "restertragHeute",
+  "verfuegbarerUeberschuss",
+  "abgebbaresLimit",
+  "batterieSoc",
+  "batterieLeistung",
+  "pvLeistung",
+  "hausverbrauch",
+  "netzleistung",
+  "sharingLeistung",
+  "restertragHeute",
 ];
 
 // Liefert den Wert einer Formel-Größe (oder null bei ungültiger Formel).
@@ -170,7 +181,10 @@ export function groesseWert(id: string, inp: ExtHemsInputs, formeln: ExtHemsForm
 }
 
 // Anzeigename + Einheit einer Größe (für die Schnittstellenbeschreibung).
-export function groesseMeta(id: string, formeln: ExtHemsFormelGroesse[]): { name: string; einheit: string; beschreibung: string } | null {
+export function groesseMeta(
+  id: string,
+  formeln: ExtHemsFormelGroesse[],
+): { name: string; einheit: string; beschreibung: string } | null {
   const k = HEMS_GROESSEN.find((g) => g.id === id);
   if (k) return { name: k.name, einheit: k.einheit, beschreibung: k.beschreibung };
   const f = formeln.find((x) => x.id === id);
@@ -183,23 +197,35 @@ const lastPublished = new Map<string, Record<string, number>>();
 // Signatur der zuletzt gesendeten HA-Discovery-Config je Topic (nur neu senden, wenn
 // sich Größen oder Prefix geändert haben – nicht bei jedem Messwert).
 const haDiscoverySig = new Map<string, string>();
+
 // Passende Home-Assistant device_class aus der Einheit ableiten (für Icon/Gruppierung
 // und die Energie-/Leistungs-Dashboards). Nur eindeutige Fälle.
 function haDeviceClass(einheit: string): string | null {
   switch (einheit) {
-    case "W": return "power";
-    case "kWh": return "energy";
-    case "°C": return "temperature";
-    case "%": return "battery"; // SoC-Größen; neutral genug für Prozentwerte
-    case "V": return "voltage";
-    case "A": return "current";
-    default: return null;
+    case "W":
+      return "power";
+    case "kWh":
+      return "energy";
+    case "°C":
+      return "temperature";
+    case "%":
+      return "battery"; // SoC-Größen; neutral genug für Prozentwerte
+    case "V":
+      return "voltage";
+    case "A":
+      return "current";
+    default:
+      return null;
   }
 }
 
 // Rundet gemäß Schwelle, damit Rauschen nicht dauernd publiziert. Zwei Werte
 // gelten als "gleich", wenn sie sich um weniger als threshold unterscheiden.
-function unveraendert(prev: Record<string, number> | undefined, next: Record<string, number>, threshold: number): boolean {
+function unveraendert(
+  prev: Record<string, number> | undefined,
+  next: Record<string, number>,
+  threshold: number,
+): boolean {
   if (!prev) return false;
   const keys = Object.keys(next);
   if (keys.length !== Object.keys(prev).length) return false;
@@ -210,31 +236,40 @@ function unveraendert(prev: Record<string, number> | undefined, next: Record<str
   return true;
 }
 
-const brokerVon = (sink: Sink) => sink.mqttIntern
-  ? INTERNER_BROKER
-  : { mqttUrl: sink.mqttUrl, mqttAuthType: sink.mqttAuthType, mqttUsername: sink.mqttUsername, mqttPassword: sink.mqttPassword };
+const brokerVon = (sink: Sink) =>
+  sink.mqttIntern
+    ? INTERNER_BROKER
+    : {
+        mqttUrl: sink.mqttUrl,
+        mqttAuthType: sink.mqttAuthType,
+        mqttUsername: sink.mqttUsername,
+        mqttPassword: sink.mqttPassword,
+      };
 
 // Aktuelle Werte einer Senke für die Statusseite.
 const zuletztGesendet = new Map<string, string>();
+
 // Aktuelle Werte und Verbindung einer Senke, die Daten an ein anderes HEMS sendet.
 export function extHemsStatus(sink: Sink, inp: ExtHemsInputs): SinkDaten {
   const formeln = sink.extHemsFormeln ?? [];
   return {
     verbunden: publisherVerbunden(brokerVon(sink)),
-    topics: (sink.extHemsTopics ?? []).filter((t) => t.topic && t.groessen?.length).map((t) => ({
-      topic: t.topic, gesendet: zuletztGesendet.get(`${sink.id}::${t.topic}`) ?? null,
-      werte: t.groessen.map((id) => { const m = groesseMeta(id, formeln); return { id, name: m?.name ?? id, einheit: m?.einheit ?? "", wert: groesseWert(id, inp, formeln) }; }),
-    })),
+    topics: (sink.extHemsTopics ?? [])
+      .filter((t) => t.topic && t.groessen?.length)
+      .map((t) => ({
+        topic: t.topic,
+        gesendet: zuletztGesendet.get(`${sink.id}::${t.topic}`) ?? null,
+        werte: t.groessen.map((id) => {
+          const m = groesseMeta(id, formeln);
+          return { id, name: m?.name ?? id, einheit: m?.einheit ?? "", wert: groesseWert(id, inp, formeln) };
+        }),
+      })),
   };
 }
 
 // Publiziert alle Topics einer extHems-Senke, sofern sich Werte geändert haben.
 // Wird regelmäßig aus dem Poll-Zyklus aufgerufen; sendet aber nur bei Änderung.
-export function publishExtHems(
-  sink: Sink,
-  inp: ExtHemsInputs,
-  onLog?: (msg: string) => void,
-): void {
+export function publishExtHems(sink: Sink, inp: ExtHemsInputs, onLog?: (msg: string) => void): void {
   if (sink.sinkRole !== "extHems" || sink.enabled === false) return;
   if (!sink.extHemsTopics || sink.extHemsTopics.length === 0) return;
   // Ziel-Broker: interner FLUX-Broker (localhost:1883) wenn mqttIntern gesetzt,
@@ -279,6 +314,7 @@ export function publishExtHems(
             value_template: `{{ value_json.${gid} }}`,
             device: { identifiers: [nodeId], name: sink.name || "FLUX", manufacturer: "FLUX", model: "HEMS" },
           };
+
           if (meta.einheit) config.unit_of_measurement = meta.einheit;
           const dc = haDeviceClass(meta.einheit);
           if (dc) config.device_class = dc;
@@ -301,7 +337,10 @@ export function publishExtHems(
 // Setzt den Änderungs-Cache einer Senke zurück (z. B. nach Config-Änderung),
 // damit beim nächsten Zyklus garantiert einmal publiziert wird.
 export function resetExtHemsCache(sinkId?: string): void {
-  if (!sinkId) { lastPublished.clear(); return; }
+  if (!sinkId) {
+    lastPublished.clear();
+    return;
+  }
   for (const k of [...lastPublished.keys()]) {
     if (k.startsWith(`${sinkId}::`)) lastPublished.delete(k);
   }
@@ -329,8 +368,10 @@ export function beschreibungFuerSenke(sink: Sink): string {
       if (!m) continue;
       zeilen.push(`   - "${gid}" (${m.einheit}): ${m.name}. ${m.beschreibung}`);
     }
+
     zeilen.push('   - "ts" (ISO-8601): Sendezeitpunkt.');
     zeilen.push("");
   }
+
   return zeilen.join("\n");
 }

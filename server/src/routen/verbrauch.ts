@@ -14,9 +14,7 @@ export const router = Router();
 router.get("/api/consumer/:id/day", (req, res) => {
   const id = req.params.id;
   const date =
-    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-      ? req.query.date
-      : isoToday();
+    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
   const { von, bis } = db.dayBounds(date);
   const rows = db.getConsumerViertelstunden(id, von, bis);
   const values = new Array(96).fill(0);
@@ -27,6 +25,7 @@ router.get("/api/consumer/:id/day", (req, res) => {
     if (idx < 0) idx = 95;
     if (idx >= 0 && idx < 96) values[idx] = r.verbrauch;
   }
+
   const src = getSources().find((s) => s.id === id);
   const bidirectional = src?.role === "acBattery" || src?.role === "batteryOut";
   // Laufende (angefangene) Viertelstunde ergänzen, falls der angefragte Tag heute
@@ -38,6 +37,7 @@ router.get("/api/consumer/:id/day", (req, res) => {
       values[cur.slotIndex] = cur.kwh;
     }
   }
+
   const summe = values.reduce((a, b) => a + b, 0);
 
   // Bidirektionale Speicher: zusätzlich die Einspeise-Serie (unter "<id>::feedin")
@@ -53,6 +53,7 @@ router.get("/api/consumer/:id/day", (req, res) => {
       if (idx < 0) idx = 95;
       if (idx >= 0 && idx < 96) feedinValues[idx] = r.verbrauch;
     }
+
     if (date === isoToday()) {
       const cur = getConsumerCurrentSlot(fid);
       if (cur.slotIndex >= 0 && cur.slotIndex < 96 && cur.kwh > 0) feedinValues[cur.slotIndex] = cur.kwh;
@@ -82,9 +83,7 @@ router.get("/api/consumer/:id/range", (req, res) => {
   const id = req.params.id;
   const gran = req.query.gran === "jahr" ? "jahr" : "monat";
   const date =
-    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-      ? req.query.date
-      : isoToday();
+    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
   const year = Number(date.slice(0, 4));
   const month = Number(date.slice(5, 7));
   let vonDate: string, bisDate: string, by: "tag" | "monat";
@@ -99,6 +98,7 @@ router.get("/api/consumer/:id/range", (req, res) => {
     bisDate = `${year}-${p(month)}-${p(lastDay)}`;
     by = "tag";
   }
+
   const von = db.dayBounds(vonDate).von;
   const bis = db.dayBounds(bisDate).bis;
   const rows = db.getConsumerBuckets(id, von, bis, by);
@@ -123,35 +123,50 @@ router.get("/api/consumer/:id/range", (req, res) => {
     const names = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
     for (let mo = 1; mo <= 12; mo++) {
       const key = `${year}-${p(mo)}`;
-      buckets.push({ bucket: key, label: names[mo - 1], kwh: map[key] ?? 0, ...(bidirectional ? { feedin: feedinMap[key] ?? 0 } : {}) });
+      buckets.push({
+        bucket: key,
+        label: names[mo - 1],
+        kwh: map[key] ?? 0,
+        ...(bidirectional ? { feedin: feedinMap[key] ?? 0 } : {}),
+      });
     }
   } else {
     const lastDay = new Date(year, month, 0).getDate();
     for (let d = 1; d <= lastDay; d++) {
       const key = `${year}-${p(month)}-${p(d)}`;
-      buckets.push({ bucket: key, label: String(d), kwh: map[key] ?? 0, ...(bidirectional ? { feedin: feedinMap[key] ?? 0 } : {}) });
+      buckets.push({
+        bucket: key,
+        label: String(d),
+        kwh: map[key] ?? 0,
+        ...(bidirectional ? { feedin: feedinMap[key] ?? 0 } : {}),
+      });
     }
   }
+
   const summe = buckets.reduce((a, b) => a + b.kwh, 0);
   const feedinSumme = bidirectional ? buckets.reduce((a, b) => a + (b.feedin ?? 0), 0) : undefined;
   res.json({ id, gran, date, label: src?.label ?? id, bidirectional, buckets, summe, feedinSumme });
 });
 
-
 // Liefert je Gerät eine Reihe mit 96 Viertelstundenwerten (kWh) plus Label/Icon.
 router.get("/api/room/day", (req, res) => {
   const room = typeof req.query.room === "string" ? req.query.room : "";
   const date =
-    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-      ? req.query.date
-      : isoToday();
+    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
   const { von, bis } = db.dayBounds(date);
   const OHNE = "Ohne Raum";
   // Alle Consumer-Quellen dieses Raums (untergeordnete Leistungsquellen außen vor).
   const geraete = getSources().filter(
-    (s) => (s.role === "consumer" || s.role === "evcc" || s.role === "prusa"
-      || s.role === "vallox" || s.role === "mitsubishiAc") && !s.subordinateOf && (s.room?.trim() || OHNE) === (room || OHNE)
+    (s) =>
+      (s.role === "consumer" ||
+        s.role === "evcc" ||
+        s.role === "prusa" ||
+        s.role === "vallox" ||
+        s.role === "mitsubishiAc") &&
+      !s.subordinateOf &&
+      (s.room?.trim() || OHNE) === (room || OHNE),
   );
+
   const series = geraete.map((g) => {
     const values = new Array(96).fill(0);
     for (const r of db.getConsumerViertelstunden(g.id, von, bis)) {
@@ -160,12 +175,21 @@ router.get("/api/room/day", (req, res) => {
       if (idx < 0) idx = 95;
       if (idx >= 0 && idx < 96) values[idx] = r.verbrauch;
     }
+
     if (date === isoToday()) {
       const cur = getConsumerCurrentSlot(g.id);
       if (cur.slotIndex >= 0 && cur.slotIndex < 96 && cur.kwh > 0) values[cur.slotIndex] = cur.kwh;
     }
-    return { id: g.id, label: g.label, icon: g.icon ?? null, deviceType: g.deviceType ?? null, values, summe: values.reduce((a, b) => a + b, 0) };
+    return {
+      id: g.id,
+      label: g.label,
+      icon: g.icon ?? null,
+      deviceType: g.deviceType ?? null,
+      values,
+      summe: values.reduce((a, b) => a + b, 0),
+    };
   });
+
   res.json({ room: room || OHNE, date, series });
 });
 
@@ -175,9 +199,7 @@ router.get("/api/room/day", (req, res) => {
 // Tagesauswahl und dem gestapelten Tagesdiagramm aller Verbraucher.
 router.get("/api/consumers/day", (req, res) => {
   const date =
-    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-      ? req.query.date
-      : isoToday();
+    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
   const { von, bis } = db.dayBounds(date);
   const OHNE = "Ohne Raum";
   const heute = date === isoToday();
@@ -185,10 +207,18 @@ router.get("/api/consumers/day", (req, res) => {
   // deaktivierte, damit die historische Tabelle dieselbe Geräteliste zeigt wie
   // die Live-Ansicht. Untergeordnete Leistungsquellen werden ausgelassen.
   const geraete = getSources().filter(
-    (s) => (s.role === "consumer" || s.role === "batteryIn" || s.role === "batteryOut"
-      || s.role === "acBattery" || s.role === "evcc"
-      || s.role === "prusa" || s.role === "vallox" || s.role === "mitsubishiAc") && !s.subordinateOf
+    (s) =>
+      (s.role === "consumer" ||
+        s.role === "batteryIn" ||
+        s.role === "batteryOut" ||
+        s.role === "acBattery" ||
+        s.role === "evcc" ||
+        s.role === "prusa" ||
+        s.role === "vallox" ||
+        s.role === "mitsubishiAc") &&
+      !s.subordinateOf,
   );
+
   const series = geraete.map((g) => {
     const values = new Array(96).fill(0);
     for (const r of db.getConsumerViertelstunden(g.id, von, bis)) {
@@ -197,10 +227,12 @@ router.get("/api/consumers/day", (req, res) => {
       if (idx < 0) idx = 95;
       if (idx >= 0 && idx < 96) values[idx] = r.verbrauch;
     }
+
     if (heute) {
       const cur = getConsumerCurrentSlot(g.id);
       if (cur.slotIndex >= 0 && cur.slotIndex < 96 && cur.kwh > 0) values[cur.slotIndex] = cur.kwh;
     }
+
     return {
       id: g.id,
       label: g.label,
@@ -213,5 +245,6 @@ router.get("/api/consumers/day", (req, res) => {
       disabled: g.enabled === false,
     };
   });
+
   res.json({ date, heute, series });
 });

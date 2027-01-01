@@ -80,38 +80,62 @@ export interface LiveData {
 // prüft ein Zeitfenster. Für Leistungs-/Temperatur-Metriken kann eine
 // Mindestdauer verlangt werden ("… für länger als X Minuten").
 export type RuleMetric =
-  | "ueberschuss"       // PV-Überschuss (Einspeisung) in W (max(−gridPower,0))
-  | "pvPower"           // PV-Erzeugung W
-  | "gridPower"         // Netz W (>0 Bezug, <0 Einspeisung)
-  | "hausverbrauch"     // Hausverbrauch W
-  | "batterySoC"        // Batterie-SoC %
-  | "tankUp"            // Warmwasser oben °C
-  | "tankDown"          // Warmwasser unten °C
-  | "spotpreis"         // aktueller Börsenstrompreis ct/kWh
+  | "ueberschuss" // PV-Überschuss (Einspeisung) in W (max(−gridPower,0))
+  | "pvPower" // PV-Erzeugung W
+  | "gridPower" // Netz W (>0 Bezug, <0 Einspeisung)
+  | "hausverbrauch" // Hausverbrauch W
+  | "batterySoC" // Batterie-SoC %
+  | "tankUp" // Warmwasser oben °C
+  | "tankDown" // Warmwasser unten °C
+  | "spotpreis" // aktueller Börsenstrompreis ct/kWh
   | "bezugspreisBrutto" // aktueller dyn. Bezugspreis brutto (ct/kWh, inkl. aller Bestandteile)
-  | "drosselVorteilCt"  // Vorteil je kWh, den WR abzuschalten + zu beziehen (ct/kWh, >0 = lohnt)
-  | "wasserverbrauch"   // Wasserverbrauch im laufenden Viertelstunden-Slot (Liter)
-  | "waermepreisWp"     // Wärme aus der Wärmepumpe, gerade ct/kWh
+  | "drosselVorteilCt" // Vorteil je kWh, den WR abzuschalten + zu beziehen (ct/kWh, >0 = lohnt)
+  | "wasserverbrauch" // Wasserverbrauch im laufenden Viertelstunden-Slot (Liter)
+  | "waermepreisWp" // Wärme aus der Wärmepumpe, gerade ct/kWh
   | "waermepreisBrennstoff" // Wärme aus Gas, Öl, Pellets oder Fernwärme, ct/kWh
-  | "wpVorteilCt"       // Brennstoff minus Wärmepumpe, ct/kWh (>0 = Wärmepumpe günstiger)
-  | "sourcePower";      // Leistung einer bestimmten Quelle W (sourceId nötig)
+  | "wpVorteilCt" // Brennstoff minus Wärmepumpe, ct/kWh (>0 = Wärmepumpe günstiger)
+  | "sourcePower"; // Leistung einer bestimmten Quelle W (sourceId nötig)
 
 export type RuleOp = ">" | ">=" | "<" | "<=" | "==" | "!=";
 
 export interface RuleCondition {
   id: string;
-  kind: "urlaub" | "metric" | "time" | "sourceActive" | "sourceInactive" | "sourceOffline" | "sourceUnreachable" | "dailyTrigger" | "dailyAtTime" | "tarifMode" | "timerElapsed" | "ctFadeState" | "ruleRunning" | "hueState" | "ccuState" | "alarmMode" | "ssEvent" | "klimaState" | "valloxState" | "airState" | "prusaState" | "evccState" | "fuelPrice" | "vehicleState";
+  kind:
+    | "urlaub"
+    | "metric"
+    | "time"
+    | "sourceActive"
+    | "sourceInactive"
+    | "sourceOffline"
+    | "sourceUnreachable"
+    | "dailyTrigger"
+    | "dailyAtTime"
+    | "tarifMode"
+    | "timerElapsed"
+    | "ctFadeState"
+    | "ruleRunning"
+    | "hueState"
+    | "ccuState"
+    | "alarmMode"
+    | "ssEvent"
+    | "klimaState"
+    | "valloxState"
+    | "airState"
+    | "prusaState"
+    | "evccState"
+    | "fuelPrice"
+    | "vehicleState";
   // kind "metric":
   metric?: RuleMetric;
-  sourceId?: string;      // für metric=sourcePower bzw. sourceActive/Inactive
+  sourceId?: string; // für metric=sourcePower bzw. sourceActive/Inactive
   op?: RuleOp;
   value?: number;
-  forMinutes?: number;    // Bedingung muss so lange ununterbrochen gelten
+  forMinutes?: number; // Bedingung muss so lange ununterbrochen gelten
   // kind "time":
-  weekdays?: number[];    // 0=So..6=Sa
-  fromHM?: string;        // "13:00"
-  toHM?: string;          // "16:30"
-  atHM?: string;          // "23:59" – feste Uhrzeit für dailyAtTime
+  weekdays?: number[]; // 0=So..6=Sa
+  fromHM?: string; // "13:00"
+  toHM?: string; // "16:30"
+  atHM?: string; // "23:59" – feste Uhrzeit für dailyAtTime
   // kind sourceActive/Inactive: Quelle gilt als aktiv, wenn |power| >= aktivThresholdW
   aktivThresholdW?: number;
   // kind "tarifMode": erfüllt, wenn das aktuell geltende Stromtarif-Modell
@@ -164,7 +188,7 @@ export interface RuleCondition {
   // kind "valloxState": Zustand der Lüftung prüfen (an/aus oder Stufe-Vergleich).
   valloxSourceId?: string;
   valloxExpectPower?: boolean;
-  valloxCompare?: "gt" | "lt";      // Vergleich der Lüfterstufe
+  valloxCompare?: "gt" | "lt"; // Vergleich der Lüfterstufe
   valloxThreshold?: number;
   // kind "airState": Luftsensor-Messwert vergleichen.
   airSourceId?: string;
@@ -183,7 +207,7 @@ export interface RuleCondition {
   evccMetric?: "soc" | "connected" | "charging" | "mode";
   evccCompare?: "gt" | "lt";
   evccThreshold?: number;
-  evccExpect?: string;   // für connected/charging: "true"/"false"; für mode: "off"/"pv"/"minpv"/"now"
+  evccExpect?: string; // für connected/charging: "true"/"false"; für mode: "off"/"pv"/"minpv"/"now"
   airCompare?: "gt" | "lt";
   airThreshold?: number;
   // Nur kind "fuelPrice": Tankstelle, Spritsorte, Vergleich (op/value in €/Liter).
@@ -193,10 +217,10 @@ export interface RuleCondition {
   // mit op/value) oder "geofence" (im/außerhalb Umkreis um einen Punkt).
   vehicleSourceId?: string;
   vehicleMetric?: "soc" | "geofence";
-  vehicleLat?: number;      // Geofence-Mittelpunkt
+  vehicleLat?: number; // Geofence-Mittelpunkt
   vehicleLon?: number;
-  vehicleRadiusM?: number;  // Umkreis in Metern
-  vehicleInside?: boolean;  // true = Bedingung erfüllt, wenn INNERHALB des Umkreises
+  vehicleRadiusM?: number; // Umkreis in Metern
+  vehicleInside?: boolean; // true = Bedingung erfüllt, wenn INNERHALB des Umkreises
 }
 
 // Verknüpfung mehrerer Bedingungen. Neben einfachen Bedingungen (conditions) kann
@@ -210,7 +234,25 @@ export interface RuleConditionGroup {
   groups?: RuleConditionGroup[];
 }
 
-export type RuleActionType = "switch" | "notify" | "acspeicher" | "timer" | "ctfade" | "ctnoac" | "ctnoacdis" | "hue" | "ccu" | "alarm" | "klima" | "vallox" | "evcc" | "delay" | "wp" | "wwboost" | "rule" | "sauger";
+export type RuleActionType =
+  | "switch"
+  | "notify"
+  | "acspeicher"
+  | "timer"
+  | "ctfade"
+  | "ctnoac"
+  | "ctnoacdis"
+  | "hue"
+  | "ccu"
+  | "alarm"
+  | "klima"
+  | "vallox"
+  | "evcc"
+  | "delay"
+  | "wp"
+  | "wwboost"
+  | "rule"
+  | "sauger";
 
 // Eine Zugangs-Berechtigung: ein gültiger Tag oder eine PIN mit Gültigkeit und
 // den auszulösenden Aktionen. Die Aktionen nutzen dieselbe Struktur wie
@@ -219,33 +261,33 @@ export type RuleActionType = "switch" | "notify" | "acspeicher" | "timer" | "ctf
 export interface AccessEntry {
   id: string;
   art: "card" | "pin" | "kombi"; // Tag/Karte, PIN oder Kombi (Tag + danach PIN)
-  wert: string;               // die Karten-ID (dezimal) bzw. die PIN; bei "kombi" die Karten-ID
-  pinWert?: string;           // nur "kombi": die zusätzlich einzugebende PIN (nach dem Tag)
-  kombiTimeoutSek?: number;    // nur "kombi": Sekunden, die nach dem Tag für die PIN-Eingabe bleiben (Default 8)
-  name: string;               // Klartext (z.B. "Sven Haustür-Fob")
-  aktiv: boolean;             // Eintrag aktiv?
+  wert: string; // die Karten-ID (dezimal) bzw. die PIN; bei "kombi" die Karten-ID
+  pinWert?: string; // nur "kombi": die zusätzlich einzugebende PIN (nach dem Tag)
+  kombiTimeoutSek?: number; // nur "kombi": Sekunden, die nach dem Tag für die PIN-Eingabe bleiben (Default 8)
+  name: string; // Klartext (z.B. "Sven Haustür-Fob")
+  aktiv: boolean; // Eintrag aktiv?
   // Gültigkeitszeiten (optional). Fehlt alles, gilt der Eintrag immer.
-  wochentage?: number[];      // erlaubte Wochentage 0=So..6=Sa; leer/fehlt = alle
-  vonUhr?: string;            // "HH:MM" Tageszeit-Fenster Beginn
-  bisUhr?: string;            // "HH:MM" Tageszeit-Fenster Ende
-  ablauf?: string;            // ISO-Datum, nach dem der Eintrag ungültig ist
+  wochentage?: number[]; // erlaubte Wochentage 0=So..6=Sa; leer/fehlt = alle
+  vonUhr?: string; // "HH:MM" Tageszeit-Fenster Beginn
+  bisUhr?: string; // "HH:MM" Tageszeit-Fenster Ende
+  ablauf?: string; // ISO-Datum, nach dem der Eintrag ungültig ist
   // Auszulösende Aktionen (wie Regel-Aktionen) und/oder auszulösende Regeln.
   aktionen: RuleAction[];
-  ausloeseRegeln?: string[];  // IDs von Automatisierungsregeln, die getriggert werden
+  ausloeseRegeln?: string[]; // IDs von Automatisierungsregeln, die getriggert werden
 }
 
 export interface RuleAction {
   type: RuleActionType;
   // type "switch":
   targetSourceId?: string; // schaltbare Quelle
-  channel?: number;        // Shelly-Kanal (0,1,…)
+  channel?: number; // Shelly-Kanal (0,1,…)
   // Schaltrichtung: "on" schaltet ein, "off" schaltet aus. Ohne Angabe richtet
   // sich die Richtung nach der Regel-Phase (Einschalt-Aktion → ein,
   // Ausschalt-Aktion → aus), wie im ursprünglichen Verhalten.
   switchTo?: "on" | "off" | "toggle";
   // type "notify":
-  message?: string;        // Text der Push-Nachricht
-  delaySec?: number;       // nur type "delay": Pause in Sekunden vor der nächsten Aktion
+  message?: string; // Text der Push-Nachricht
+  delaySec?: number; // nur type "delay": Pause in Sekunden vor der nächsten Aktion
   // type "timer": startet beim Einschalten einen Lauf-Timer. In den Ausschalt-
   // bedingungen kann per "timerElapsed" geprüft werden, ob die Zeit abgelaufen
   // ist. Die Dauer steht in timerMinutes.
@@ -275,8 +317,8 @@ export interface RuleAction {
   // type "acspeicher": steuert einen per Modbus TCP angebundenen AC-Speicher.
   //   targetSourceId = die acBattery-Modbus-Quelle.
   acMode?: "charge" | "discharge" | "none"; // laden / entladen / Automatik
-  acPowerW?: number;       // Soll-Leistung in W (bei charge/discharge)
-  acToSoc?: number;        // optionaler Ziel-Ladezustand (%) beim Laden
+  acPowerW?: number; // Soll-Leistung in W (bei charge/discharge)
+  acToSoc?: number; // optionaler Ziel-Ladezustand (%) beim Laden
   // Betriebsmodus, in den der Speicher nach dem Ende der Regel (Ausschalten)
   // versetzt wird. Ohne Angabe: "manual" (kein automatischer Eigenverbrauch).
   acAfterMode?: "manual" | "selfconsumption" | "trade";
@@ -316,18 +358,18 @@ export interface RuleAction {
   // type "evcc": Elektroauto-Ladung steuern (Lademodus, Ladelimit).
   evccSourceId?: string;
   evccAktion?: "mode" | "limitsoc";
-  evccMode?: string;        // "off"/"pv"/"minpv"/"now"
-  evccLimitSoc?: number;    // Ziel-SoC in %
+  evccMode?: string; // "off"/"pv"/"minpv"/"now"
+  evccLimitSoc?: number; // Ziel-SoC in %
   // type "sauger": Reinigungsauftrag starten oder alle Roboter zur Station schicken.
   saugerAktion?: "start" | "basis";
-  saugerAuftrag?: string;   // Kennung des Auftrags (sauger/auftraege.ts)
+  saugerAuftrag?: string; // Kennung des Auftrags (sauger/auftraege.ts)
 }
 
 export interface AutomationRule {
   id: string;
   name: string;
-  enabled: boolean;        // scharfgeschaltet?
-  groupId?: string;        // Zugehörigkeit zu einer Regelgruppe (optional)
+  enabled: boolean; // scharfgeschaltet?
+  groupId?: string; // Zugehörigkeit zu einer Regelgruppe (optional)
   // Einschaltbedingungen und Ausschaltbedingungen (jeweils Gruppe mit and/or).
   onWhen: RuleConditionGroup;
   offWhen: RuleConditionGroup;
@@ -342,10 +384,10 @@ export interface AutomationRule {
   // Damit lassen sich Regeln wie „einschalten, nach 3 h automatisch aus" bauen.
   autoOffAfterMin?: number;
   notifyOnActivate: boolean; // zusätzlich Push beim Aktivieren
-  showOnOverview?: boolean;  // als Kachel auf der Übersichtsseite anzeigen
+  showOnOverview?: boolean; // als Kachel auf der Übersichtsseite anzeigen
   expiresAt?: string | null; // ISO-Zeitpunkt, ab dem die Regel automatisch deaktiviert wird
   // Laufzeit-Status (nicht persistiert bzw. abgeleitet):
-  active?: boolean;        // Regel hat aktuell "eingeschaltet"
+  active?: boolean; // Regel hat aktuell "eingeschaltet"
 }
 
 // Eine benannte Gruppe zur Strukturierung der Automatisierungsregeln. Die
@@ -354,7 +396,6 @@ export interface RuleGroup {
   id: string;
   name: string;
 }
-
 
 // Pro Tag berechnete Werte (rollenbasiert).
 export interface DayData {
@@ -577,17 +618,17 @@ export interface Sink {
 
 // Ein Publish-Topic einer extHems-Senke mit den ihm zugeordneten Größen.
 export interface ExtHemsPublishTopic {
-  topic: string;                 // MQTT-Topic, z. B. "flux/hems/verfuegbar"
-  groessen: string[];            // geordnete Größen-IDs (kuratiert oder Formel)
-  retain?: boolean;              // MQTT retain-Flag (Default true, sinnvoll für Statuswerte)
+  topic: string; // MQTT-Topic, z. B. "flux/hems/verfuegbar"
+  groessen: string[]; // geordnete Größen-IDs (kuratiert oder Formel)
+  retain?: boolean; // MQTT retain-Flag (Default true, sinnvoll für Statuswerte)
 }
 
 // Eine benutzerdefinierte Formel-Größe für die extHems-Bereitstellung.
 export interface ExtHemsFormelGroesse {
-  id: string;                    // eindeutige ID (für die Zuordnung in Topics)
-  name: string;                  // Anzeigename
-  einheit: string;               // Einheit, z. B. "W", "kWh", "%"
-  formel: string;                // Ausdruck über HEMS-Variablen (siehe extHemsVariables)
+  id: string; // eindeutige ID (für die Zuordnung in Topics)
+  name: string; // Anzeigename
+  einheit: string; // Einheit, z. B. "W", "kWh", "%"
+  formel: string; // Ausdruck über HEMS-Variablen (siehe extHemsVariables)
 }
 
 // Laufzeit-Status einer Senke für die Statusseite.
@@ -607,10 +648,15 @@ export interface SinkStatus {
   sinkRole?: "meter" | "extHems";
   daten?: SinkDaten; // nur bei Senken, die Daten per MQTT senden
 }
+
 // wert = null: Der Wert ist gerade nicht bekannt und wird nicht gesendet.
 export interface SinkDaten {
   verbunden: boolean;
-  topics: Array<{ topic: string; gesendet: string | null; werte: Array<{ id: string; name: string; einheit: string; wert: number | null }> }>;
+  topics: Array<{
+    topic: string;
+    gesendet: string | null;
+    werte: Array<{ id: string; name: string; einheit: string; wert: number | null }>;
+  }>;
 }
 
 // Energiemengen einer abgeschlossenen Viertelstunde (jeweils in kWh).
@@ -666,11 +712,13 @@ export interface StromtarifWerte {
   kwkgUmlage: number;
   umsatzsteuer: number;
 }
+
 // §14a Modul 1: pauschale Reduktion.
 export interface Modul1Werte {
   paragraf14aModul1Aktiv: boolean;
   modul1PauschaleNetto: number;
 }
+
 // §14a Modul 3: dynamische Netzentgelte inkl. Hoch-/Niedriglast-Zeitfenster.
 export interface Modul3Werte {
   paragraf14aAktiv: boolean;
@@ -679,6 +727,7 @@ export interface Modul3Werte {
   netzentgeltNiedrig: number;
   lastWindows: LoadWindow[];
 }
+
 // Wasserkosten.
 export interface WasserWerte {
   wasserFrischEuroM3: number;
@@ -688,14 +737,14 @@ export interface WasserWerte {
 
 // Vertrag für Gas oder Fernwärme.
 export interface BrennstoffWerte {
-  arbeitspreisCt: number;     // ct/kWh, brutto
-  grundpreisMonat: number;    // €/Monat, mit Messpreis
+  arbeitspreisCt: number; // ct/kWh, brutto
+  grundpreisMonat: number; // €/Monat, mit Messpreis
   leistungspreisJahr: number; // € je kW Anschlussleistung und Jahr (Fernwärme)
   anschlussKw: number;
-  brennwert: number;          // kWh/m³ (Gas)
-  zustandszahl: number;       // (Gas)
-  sofortbonus: number;        // €, verteilt auf die ersten 365 Tage ab gueltigAb, wie beim Stromtarif
-  neukundenbonus: number;     // €, ebenso
+  brennwert: number; // kWh/m³ (Gas)
+  zustandszahl: number; // (Gas)
+  sofortbonus: number; // €, verteilt auf die ersten 365 Tage ab gueltigAb, wie beim Stromtarif
+  neukundenbonus: number; // €, ebenso
   anbieterName?: string;
 }
 
@@ -715,8 +764,9 @@ export type BrennstoffPeriode = Periode<BrennstoffWerte>;
 // Die Schlüssel entsprechen den CSS-Raster-Variablen (--fs-<key>).
 export interface FontSizeEntry {
   desktop: number; // px
-  mobile: number;  // px
+  mobile: number; // px
 }
+
 export interface FontSizeConfig {
   [key: string]: FontSizeEntry;
 }
@@ -738,8 +788,8 @@ export interface Settings {
   messstelleEuroJahr: number;
   // Boni des Stromtarifs. Beide werden anteilig über das erste Belieferungsjahr
   // (ab gueltigAb der Periode) als Gutschrift auf die Tageskosten verteilt.
-  sofortbonus: number;      // Einmalbetrag nach Lieferbeginn (€)
-  neukundenbonus: number;   // Bonus, der nach dem 1. Jahr verrechnet wird (€)
+  sofortbonus: number; // Einmalbetrag nach Lieferbeginn (€)
+  neukundenbonus: number; // Bonus, der nach dem 1. Jahr verrechnet wird (€)
   // dyn: Beschaffung/Vertrieb (Börse/Arbeitspreis), ct/kWh netto
   beschaffung: number;
   // dyn: zusätzliche Preisbestandteile, alle ct/kWh netto
@@ -799,7 +849,7 @@ export interface Settings {
   minuteLastReset: number;
 
   // --- Wasserkosten ---
-  wasserFrischEuroM3: number;  // Frischwasser €/m³
+  wasserFrischEuroM3: number; // Frischwasser €/m³
   wasserAbwasserEuroM3: number; // Abwasser (Schmutzwasser) €/m³
   wasserGrundpreisMonat: number; // Grundpreis €/Monat
 }
@@ -815,9 +865,9 @@ export interface NotifySettings {
   topic: string; // Topic-Name (frei wählbar, z. B. "flux-mein-haus")
   minIntervalMin: number; // minimaler Abstand gleicher Meldungen (Anti-Spam)
   // Thematische Schalter, je Bereich getrennt (Default: an, sofern enabled).
-  notifyLpc?: boolean;      // §14a-Bezugsbegrenzung (ein/aus)
-  notifyLpp?: boolean;      // §9-Einspeisebegrenzung (ein/aus)
-  notifyRules?: boolean;    // Benachrichtigungen aus Automatisierungsregeln
+  notifyLpc?: boolean; // §14a-Bezugsbegrenzung (ein/aus)
+  notifyLpp?: boolean; // §9-Einspeisebegrenzung (ein/aus)
+  notifyRules?: boolean; // Benachrichtigungen aus Automatisierungsregeln
   // Anomalie-Benachrichtigungen je Detektor (Detektor-Schlüssel -> an/aus).
   notifyAnomalie?: Record<string, boolean>;
 }
@@ -840,7 +890,8 @@ export interface SourceStatus {
   wwArt?: string; // Warmwassererzeuger, falls ausdrücklich gewählt
   mitWarmwasser?: boolean; // Brennstoffzähler, der Warmwasserbetrieb meldet
   mitWpBild?: boolean; // Wärmepumpe mit Werten aus dem Inneren, etwa Vorlauf oder Verdichter
-  mitKesselbild?: boolean; // Kessel, Fernwärme oder BHKW mit Vorlauf, Rücklauf oder Modulation, dafür gibt es ein Detailbild
+  // Kessel, Fernwärme oder BHKW mit Vorlauf, Rücklauf oder Modulation, dafür gibt es ein Detailbild
+  mitKesselbild?: boolean;
   inAnlage?: boolean; // gehört zu einem Gerät in Betrieb in der bestätigten Anlage
   icon?: string; // optionales benutzerdefiniertes Icon (Emoji)
   lastSuccess: number | null; // Unix-ms des letzten erfolgreichen Lesens
@@ -880,10 +931,10 @@ export interface FullState {
 //
 // Ein Wechselrichter-Ziel: ein steuerbarer WR (Growatt-Stick oder OpenDTU).
 export interface LppInverter {
-  id: string;             // eindeutige ID
-  name: string;           // Anzeigename
+  id: string; // eindeutige ID
+  name: string; // Anzeigename
   typ: "growatt" | "opendtu";
-  nennleistungW: number;  // installierte WR-Leistung (W)
+  nennleistungW: number; // installierte WR-Leistung (W)
   // Quelle, aus der die Ist-Leistung dieses WR gelesen wird (powerOf(sourceId)).
   // Wird bei der Auto-Erkennung gesetzt; die Regelung nutzt die reale Messung.
   sourceId?: string;
@@ -891,20 +942,20 @@ export interface LppInverter {
   autoErkannt?: boolean;
   // Growatt (OpenInverterGateway):
   kanal?: "http" | "mqtt";
-  httpUrl?: string;       // z.B. http://192.168.1.106
+  httpUrl?: string; // z.B. http://192.168.1.106
   mqttUrl?: string;
-  mqttTopic?: string;     // Command-Topic
+  mqttTopic?: string; // Command-Topic
   mqttAuthType?: "none" | "userpass" | "clientcert";
   mqttUsername?: string;
   mqttPassword?: string;
   mqttCaCert?: string;
-  regProzent?: number;    // Default 3
+  regProzent?: number; // Default 3
   regMeterEnable?: number; // Default 122
-  regRate?: number;       // Default 123
+  regRate?: number; // Default 123
   methode?: "prozent" | "absolut";
   // OpenDTU:
   opendtuHttpUrl?: string; // z.B. http://192.168.1.139
-  opendtuSerial?: string;  // Wechselrichter-Seriennummer
+  opendtuSerial?: string; // Wechselrichter-Seriennummer
   opendtuKanal?: "http" | "mqtt";
   opendtuMqttUrl?: string;
   opendtuMqttBasetopic?: string; // z.B. solar (Topic wird <base>/<serial>/cmd/...)
@@ -914,14 +965,14 @@ export interface LppInverter {
 }
 
 export interface LppControlConfig {
-  enabled: boolean;       // §9-Umsetzung grundsätzlich aktiv?
-  scharf: boolean;        // false = Dry-Run (nur berechnen+loggen, nicht senden)
+  enabled: boolean; // §9-Umsetzung grundsätzlich aktiv?
+  scharf: boolean; // false = Dry-Run (nur berechnen+loggen, nicht senden)
   // Wechselrichter in Drossel-Reihenfolge (Index 0 wird zuerst gedrosselt).
   inverter: LppInverter[];
   // Nonpersistent (schont WR-Speicher) oder persistent (bleibt nach Neustart).
   persistent: boolean;
   // Regelparameter:
-  reserveW: number;       // Sicherheitsabstand zur Grenze (W), Default 100
+  reserveW: number; // Sicherheitsabstand zur Grenze (W), Default 100
   regelIntervalSek: number; // wie oft geregelt wird, Default 10
 }
 
@@ -929,13 +980,14 @@ export interface LppControlConfig {
 // Reine Beobachtung – FLUX vergleicht die Summe der Momentanleistungen gegen den
 // per EEBUS empfangenen Bezugs-Sollwert (Watt). Kein realer Eingriff.
 export interface SteuVe {
-  id: string;         // eindeutige ID
-  name: string;       // Anzeigename
-  sourceId: string;   // Quelle, aus der die Momentanleistung gelesen wird (powerOf)
+  id: string; // eindeutige ID
+  name: string; // Anzeigename
+  sourceId: string; // Quelle, aus der die Momentanleistung gelesen wird (powerOf)
 }
+
 export interface LpcMonitorConfig {
-  enabled: boolean;   // Überwachung aktiv?
-  steuve: SteuVe[];   // beim Netzbetreiber angemeldete steuerbare Einrichtungen
+  enabled: boolean; // Überwachung aktiv?
+  steuve: SteuVe[]; // beim Netzbetreiber angemeldete steuerbare Einrichtungen
   warnschwelleProzent: number; // ab wie viel % des Limits gewarnt wird (Default 90)
 }
 
@@ -947,7 +999,8 @@ export interface LpcMonitorConfig {
 // an/aus, stellt ihre Empfindlichkeit ein und pflegt optional eine Negativliste
 // (Objekte, die dieser Detektor ignorieren soll).
 
-export type AnomalieDetektorId = "source-offline" | "pv-string" | "grid-trotz-speicher" | "verbrauch-baseline" | "urlaub";
+export type AnomalieDetektorId =
+  "source-offline" | "pv-string" | "grid-trotz-speicher" | "verbrauch-baseline" | "urlaub";
 
 export interface AnomalieDetektorConfig {
   id: AnomalieDetektorId;
@@ -966,37 +1019,39 @@ export interface AnomalieDetektorConfig {
   urlaubStart?: string | null;
   urlaubEnde?: string | null;
   ueberwachteVerbraucher?: string[]; // IDs der im Urlaub überwachten Verbraucher
-  ueberwacheWasser?: boolean;        // zusätzlich Wasserabgabe überwachen
+  ueberwacheWasser?: boolean; // zusätzlich Wasserabgabe überwachen
   // Nur für urlaub: überwachte Hue-Untergeräte (Bewegungsmelder + Leuchten). Im
   // Urlaub gilt: gemeldete Bewegung oder eine eingeschaltete Leuchte ist
   // verdächtig. Werte sind die Hue-serviceIds.
   ueberwachteHue?: string[];
-  urlaubRegel?: string | null;       // Regel, die während des Urlaubs mitläuft
+  urlaubRegel?: string | null; // Regel, die während des Urlaubs mitläuft
 }
 
 export interface AnomalieConfig {
-  enabled: boolean;                 // Gesamtschalter der Anomalie-Erkennung
+  enabled: boolean; // Gesamtschalter der Anomalie-Erkennung
   detektoren: AnomalieDetektorConfig[];
   // Ab wie vielen gleichartigen Bewertungen ein Verbesserungsvorschlag entsteht.
-  vorschlagSchwelle?: number;       // Default 3
+  vorschlagSchwelle?: number; // Default 3
 }
 
 // Ein aus dem Feedback abgeleiteter, regelbasierter Verbesserungsvorschlag (Stufe 4).
 // aktion beschreibt die Ein-Klick-Übernahme (was genau geändert würde).
 export type AnomalieVorschlagArt = "ignorieren" | "empfindlichkeit-senken" | "positiv";
+
 export interface AnomalieVorschlag {
-  id: string;                       // stabile ID (detektor+objekt+art), für Dedup
+  id: string; // stabile ID (detektor+objekt+art), für Dedup
   art: AnomalieVorschlagArt;
   detektorId: AnomalieDetektorId;
   detektorName: string;
-  objektId: string | null;          // betroffenes Objekt (null = detektorweit)
+  objektId: string | null; // betroffenes Objekt (null = detektorweit)
   objektName: string | null;
-  text: string;                     // Klartext-Vorschlag
-  anzahl: number;                   // wie viele Bewertungen das Muster stützen
+  text: string; // Klartext-Vorschlag
+  anzahl: number; // wie viele Bewertungen das Muster stützen
   // aktion: was der Ein-Klick-Button tut (vom Server interpretiert).
-  aktion: { typ: "ignorieren"; detektorId: string; objektId: string }
-        | { typ: "empfindlichkeit-senken"; detektorId: string }
-        | { typ: "keine" };
+  aktion:
+    | { typ: "ignorieren"; detektorId: string; objektId: string }
+    | { typ: "empfindlichkeit-senken"; detektorId: string }
+    | { typ: "keine" };
 }
 
 // Ein Anomalie-Eintrag mit Lebenszyklus:
@@ -1011,19 +1066,19 @@ export type AnomalieStatus = "aktiv" | "quittiert" | "beendet";
 export type AnomalieFeedback = "richtig" | "unwichtig" | "fehlalarm";
 
 export interface Anomalie {
-  id: string;                 // eindeutige laufende ID
+  id: string; // eindeutige laufende ID
   detektorId: AnomalieDetektorId;
-  detektorName: string;       // Klartext für die Anzeige
-  objektId: string;           // betroffenes Objekt (z. B. Quellen-ID)
-  objektName: string;         // Klartext des Objekts
+  detektorName: string; // Klartext für die Anzeige
+  objektId: string; // betroffenes Objekt (z. B. Quellen-ID)
+  objektName: string; // Klartext des Objekts
   status: AnomalieStatus;
-  seit: string;               // ISO: erste Erkennung
-  zuletztGesehen: string;     // ISO: letzte Bestätigung als weiterhin auffällig
-  beendetAm: string | null;   // ISO: wann in Normalzustand zurück
+  seit: string; // ISO: erste Erkennung
+  zuletztGesehen: string; // ISO: letzte Bestätigung als weiterhin auffällig
+  beendetAm: string | null; // ISO: wann in Normalzustand zurück
   quittiertAm: string | null; // ISO: wann quittiert
   feedback?: AnomalieFeedback | null; // Bewertung durch den Nutzer (Stufe 3)
-  feedbackAm?: string | null;         // ISO: wann bewertet
-  detail: string;             // konkreter Grund (Klartext)
+  feedbackAm?: string | null; // ISO: wann bewertet
+  detail: string; // konkreter Grund (Klartext)
   messwerte: Record<string, number>; // die auslösenden Zahlen (Nachvollziehbarkeit)
   // Eingefrorene, ausführliche Begründung zum Auslösezeitpunkt (Stufe 2). Zeigt
   // den Vergleich, der zum Alarm führte – unabhängig von der späteren Entwicklung.
@@ -1037,16 +1092,16 @@ export interface AnomalieBegruendung {
   titel: string;
   felder: Array<{ label: string; wert: string; hervor?: boolean }>;
   verlauf?: {
-    einheit: string;                         // z. B. "kWh/Tag"
-    schwelleOben?: number;                    // Alarmschwelle (für die Linie)
+    einheit: string; // z. B. "kWh/Tag"
+    schwelleOben?: number; // Alarmschwelle (für die Linie)
     tage: Array<{ tag: string; wert: number }>; // chronologisch
-    heuteWert: number;                        // der auslösende Wert
+    heuteWert: number; // der auslösende Wert
   };
 }
 
 export interface AnomalieStatusResponse {
   enabled: boolean;
-  aktiv: Anomalie[];      // status = aktiv
-  quittiert: Anomalie[];  // status = quittiert, noch andauernd
+  aktiv: Anomalie[]; // status = aktiv
+  quittiert: Anomalie[]; // status = quittiert, noch andauernd
   gesamtStatus: "ok" | "auffaellig"; // Ampel-Kopf
 }

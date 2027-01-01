@@ -36,7 +36,10 @@ export interface MarstekReading {
 export function parseMarstekTarget(url: string, defaultPort = 30000): { host: string; port: number } | null {
   if (!url) return null;
   let s = url.trim();
-  s = s.replace(/^udp:\/\//i, "").replace(/^http:\/\//i, "").replace(/^https:\/\//i, "");
+  s = s
+    .replace(/^udp:\/\//i, "")
+    .replace(/^http:\/\//i, "")
+    .replace(/^https:\/\//i, "");
   s = s.replace(/\/.*$/, ""); // evtl. Pfad abschneiden
   const m = s.match(/^([^:]+)(?::(\d+))?$/);
   if (!m) return null;
@@ -61,7 +64,7 @@ function udpRequest(
   port: number,
   payload: object,
   timeoutMs: number,
-  localPort: number
+  localPort: number,
 ): Promise<Record<string, any> | null> {
   return new Promise((resolve) => {
     const sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
@@ -69,9 +72,15 @@ function udpRequest(
     const finish = (val: Record<string, any> | null) => {
       if (done) return;
       done = true;
-      try { sock.close(); } catch { /* ignore */ }
+      try {
+        sock.close();
+      } catch {
+        /* ignore */
+      }
+
       resolve(val);
     };
+
     const timer = setTimeout(() => finish(null), timeoutMs);
     sock.on("message", (msg) => {
       clearTimeout(timer);
@@ -82,18 +91,31 @@ function udpRequest(
         finish(null);
       }
     });
-    sock.on("error", () => { clearTimeout(timer); finish(null); });
+
+    sock.on("error", () => {
+      clearTimeout(timer);
+      finish(null);
+    });
     const buf = Buffer.from(JSON.stringify(payload));
     const doSend = () => {
       sock.send(buf, port, host, (err) => {
-        if (err) { clearTimeout(timer); finish(null); }
+        if (err) {
+          clearTimeout(timer);
+          finish(null);
+        }
       });
     };
+
     // An den festen lokalen Port binden, dann senden. Schlägt das Binden fehl
     // (z. B. Port belegt), wird ohne feste Bindung gesendet (Fallback).
     try {
       sock.bind(localPort, () => {
-        try { sock.setBroadcast(true); } catch { /* ignore */ }
+        try {
+          sock.setBroadcast(true);
+        } catch {
+          /* ignore */
+        }
+
         doSend();
       });
     } catch {
@@ -103,6 +125,7 @@ function udpRequest(
 }
 
 let reqId = 1;
+
 function nextId(): number {
   reqId = (reqId % 1_000_000) + 1;
   return reqId;
@@ -113,18 +136,21 @@ function nextId(): number {
 // Ergebnis enthält nur die erfolgreich gelesenen Teile. Die Marstek-Firmware
 // ist empfindlich gegen zu schnelle Abfragen, daher werden die Requests seriell
 // mit kleiner Pause gesendet.
-export async function readMarstek(
-  host: string,
-  port: number,
-  timeoutMs = 3000
-): Promise<MarstekReading> {
+export async function readMarstek(host: string, port: number, timeoutMs = 3000): Promise<MarstekReading> {
   const out: MarstekReading = {};
   // Von demselben lokalen Port senden wie der Zielport – die Firmware antwortet
   // sonst nicht (siehe udpRequest). Zwischen den Requests etwas Pause lassen,
   // damit der Socket den Port wieder freigibt, bevor der nächste ihn bindet.
   const lp = port;
 
-  const dev = await udpRequest(host, port, { id: nextId(), method: "Marstek.GetDevice", params: { ble_mac: "0" } }, timeoutMs, lp);
+  const dev = await udpRequest(
+    host,
+    port,
+    { id: nextId(), method: "Marstek.GetDevice", params: { ble_mac: "0" } },
+    timeoutMs,
+    lp,
+  );
+
   if (dev?.result) out.device = dev.result;
   await sleep(200);
 
@@ -157,10 +183,7 @@ export function marstekBatteryPowerW(r: MarstekReading): number | null {
   const es = r.es ?? {};
   const bat = r.bat ?? {};
   const batP =
-    numOrNull(es.bat_power) ??
-    numOrNull(es.battery_power) ??
-    numOrNull(bat.bat_power) ??
-    numOrNull(bat.power);
+    numOrNull(es.bat_power) ?? numOrNull(es.battery_power) ?? numOrNull(bat.bat_power) ?? numOrNull(bat.power);
   const ongrid = numOrNull(es.ongrid_power);
   // Wenn bat_power unplausibel groß ist (bekannter Firmware-Bug), auf
   // -ongrid_power ausweichen. Schwelle großzügig (Venus-Geräte < ~5 kW).
@@ -339,7 +362,11 @@ function gridEnergyKwh(v: any): number | null {
 }
 
 // Betriebsmodus abfragen (ES.GetMode).
-export async function getMarstekMode(host: string, port: number, timeoutMs = 3000): Promise<Record<string, any> | null> {
+export async function getMarstekMode(
+  host: string,
+  port: number,
+  timeoutMs = 3000,
+): Promise<Record<string, any> | null> {
   const res = await udpRequest(host, port, { id: nextId(), method: "ES.GetMode", params: { id: 0 } }, timeoutMs, port);
   return res?.result ?? null;
 }
@@ -356,7 +383,7 @@ export async function setMarstekMode(
   port: number,
   mode: MarstekMode,
   opts: { power?: number; durationS?: number } = {},
-  timeoutMs = 4000
+  timeoutMs = 4000,
 ): Promise<{ ok: boolean; response: Record<string, any> | null; error?: string }> {
   let config: Record<string, any>;
   switch (mode) {
@@ -367,7 +394,10 @@ export async function setMarstekMode(
       config = { mode: "AI", ai_cfg: { enable: 1 } };
       break;
     case "Passive":
-      config = { mode: "Passive", passive_cfg: { power: Math.round(opts.power ?? 0), cd: Math.round(opts.durationS ?? 0) } };
+      config = {
+        mode: "Passive",
+        passive_cfg: { power: Math.round(opts.power ?? 0), cd: Math.round(opts.durationS ?? 0) },
+      };
       break;
     case "Manual":
       config = {
@@ -381,11 +411,20 @@ export async function setMarstekMode(
           enable: 1,
         },
       };
+
       break;
     default:
       return { ok: false, response: null, error: "unbekannter Modus" };
   }
-  const res = await udpRequest(host, port, { id: nextId(), method: "ES.SetMode", params: { id: 0, config } }, timeoutMs, port);
+
+  const res = await udpRequest(
+    host,
+    port,
+    { id: nextId(), method: "ES.SetMode", params: { id: 0, config } },
+    timeoutMs,
+    port,
+  );
+
   if (!res) return { ok: false, response: null, error: "keine Antwort" };
   if (res.error) return { ok: false, response: res, error: res.error.message ?? "Fehler" };
   return { ok: true, response: res };

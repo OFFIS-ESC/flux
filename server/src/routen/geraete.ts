@@ -9,11 +9,25 @@ import * as db from "../db.js";
 import { ALS_APP, BROKER_PORT } from "../config.js";
 import { hat, rechteVon } from "../rechte.js";
 import {
-  evccSetAlwaysCharge, evccSetLimitSoc, evccSetMaxCurrent, evccSetMinCurrent, evccSetMode, evccSetPhases,
+  evccSetAlwaysCharge,
+  evccSetLimitSoc,
+  evccSetMaxCurrent,
+  evccSetMinCurrent,
+  evccSetMode,
+  evccSetPhases,
   getAllEvccStates,
 } from "../evcc.js";
 import { getFuelState, parseStationIds } from "../fuel.js";
-import { acSetFan, acSetMode, acSetPower, acSetTemp, acSetVane, acSetWideVane, getAcState, getAllAcStates } from "../mitsubishiac.js";
+import {
+  acSetFan,
+  acSetMode,
+  acSetPower,
+  acSetTemp,
+  acSetVane,
+  acSetWideVane,
+  getAcState,
+  getAllAcStates,
+} from "../mitsubishiac.js";
 import { getMqttStatus, getMqttTopics } from "../mqttbroker.js";
 import { entferne, erneuere, istLeserThema, legeAn, mqttSchutz, setzeStufe } from "../mqttZugang.js";
 import { ladevorgaenge } from "../ladevorgaenge.js";
@@ -29,16 +43,42 @@ export const router = Router();
 router.get("/api/mqtt/status", (_req, res) => {
   res.json({ ok: true, an: BROKER_PORT > 0, app: ALS_APP, ...getMqttStatus(), port: BROKER_PORT || 1883 });
 });
+
 router.get("/api/mqtt/topics", (_req, res) => {
-  res.json({ ok: true, // Karten und PINs gehören nicht in diese Übersicht.
-    topics: getMqttTopics().map((t) => (/\/(card|pin)$/.test(t.topic) && istLeserThema(t.topic) ? { ...t, lastPayload: "(verborgen)" } : t)) });
+  res.json({
+    ok: true, // Karten und PINs gehören nicht in diese Übersicht.
+    topics: getMqttTopics().map((t) =>
+      /\/(card|pin)$/.test(t.topic) && istLeserThema(t.topic) ? { ...t, lastPayload: "(verborgen)" } : t,
+    ),
+  });
 });
+
 // Anmeldung der Geräte am Broker. Das Passwort eines Zugangs gibt es nur beim Anlegen.
 router.get("/api/mqtt/schutz", (_req, res) => res.json(mqttSchutz()));
-router.post("/api/mqtt/schutz", (req, res) => { const s = req.body?.stufe; if (!["aus", "zugang", "alle"].includes(s)) return void res.status(400).json({ ok: false, error: "Unbekannte Stufe" }); setzeStufe(s); res.json(mqttSchutz()); });
-router.post("/api/mqtt/schutz/zugang", async (req, res) => { const r = await legeAn(String(req.body?.name ?? ""), req.body?.leser === true); res.status(r.ok ? 200 : 400).json(r); });
-router.post("/api/mqtt/schutz/zugang/:id/passwort", async (req, res) => { const r = await erneuere(req.params.id); res.status(r.ok ? 200 : 404).json(r); });
-router.delete("/api/mqtt/schutz/zugang/:id", (req, res) => { const ok = entferne(req.params.id); res.status(ok ? 200 : 404).json({ ok }); });
+
+router.post("/api/mqtt/schutz", (req, res) => {
+  const s = req.body?.stufe;
+  if (!["aus", "zugang", "alle"].includes(s)) {
+    return void res.status(400).json({ ok: false, error: "Unbekannte Stufe" });
+  }
+  setzeStufe(s);
+  res.json(mqttSchutz());
+});
+
+router.post("/api/mqtt/schutz/zugang", async (req, res) => {
+  const r = await legeAn(String(req.body?.name ?? ""), req.body?.leser === true);
+  res.status(r.ok ? 200 : 400).json(r);
+});
+
+router.post("/api/mqtt/schutz/zugang/:id/passwort", async (req, res) => {
+  const r = await erneuere(req.params.id);
+  res.status(r.ok ? 200 : 404).json(r);
+});
+
+router.delete("/api/mqtt/schutz/zugang/:id", (req, res) => {
+  const ok = entferne(req.params.id);
+  res.status(ok ? 200 : 404).json({ ok });
+});
 
 // --- Vallox-Lüftungsanlage: Zustände + Steuerung ---
 router.get("/api/vallox/devices", (_req, res) => {
@@ -48,15 +88,27 @@ router.get("/api/vallox/devices", (_req, res) => {
   });
   res.json({ ok: true, devices });
 });
+
 router.post("/api/vallox/set", async (req, res) => {
   const { sourceId, feld, wert } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId && s.role === "vallox");
   if (!src) return res.status(400).json({ ok: false, error: "Vallox-Quelle nicht gefunden" });
-  const cfg = { extern: src.geraeteMqttExtern, host: src.geraeteMqttHost, port: src.geraeteMqttPort, topic: src.geraeteMqttTopic ?? "vallox" };
+  const cfg = {
+    extern: src.geraeteMqttExtern,
+    host: src.geraeteMqttHost,
+    port: src.geraeteMqttPort,
+    topic: src.geraeteMqttTopic ?? "vallox",
+  };
+
   let r: { ok: boolean; error?: string };
-  if (feld === "power") r = valloxSetPower(cfg, wert === true || wert === "on" || wert === "ON");
-  else if (feld === "speed") r = valloxSetSpeed(cfg, Number(wert));
-  else r = { ok: false, error: "Unbekanntes Feld" };
+  if (feld === "power") {
+    r = valloxSetPower(cfg, wert === true || wert === "on" || wert === "ON");
+  } else if (feld === "speed") {
+    r = valloxSetSpeed(cfg, Number(wert));
+  } else {
+    r = { ok: false, error: "Unbekanntes Feld" };
+  }
+
   res.json(r);
 });
 
@@ -77,6 +129,7 @@ router.get("/api/evcc/devices", (_req, res) => {
   });
   res.json({ ok: true, devices });
 });
+
 router.post("/api/evcc/mode", async (req, res) => {
   const { sourceId, mode } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId && s.role === "evcc");
@@ -84,6 +137,7 @@ router.post("/api/evcc/mode", async (req, res) => {
   const r = await evccSetMode({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint }, String(mode));
   res.json(r);
 });
+
 router.post("/api/evcc/limitsoc", async (req, res) => {
   const { sourceId, soc } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId && s.role === "evcc");
@@ -91,24 +145,28 @@ router.post("/api/evcc/limitsoc", async (req, res) => {
   const r = await evccSetLimitSoc({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint }, Number(soc));
   res.json(r);
 });
+
 router.post("/api/evcc/mincurrent", async (req, res) => {
   const { sourceId, ampere } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId && s.role === "evcc");
   if (!src) return res.status(400).json({ ok: false, error: "evcc-Quelle nicht gefunden" });
   res.json(await evccSetMinCurrent({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint }, Number(ampere)));
 });
+
 router.post("/api/evcc/maxcurrent", async (req, res) => {
   const { sourceId, ampere } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId && s.role === "evcc");
   if (!src) return res.status(400).json({ ok: false, error: "evcc-Quelle nicht gefunden" });
   res.json(await evccSetMaxCurrent({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint }, Number(ampere)));
 });
+
 router.post("/api/evcc/phases", async (req, res) => {
   const { sourceId, phasen } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId && s.role === "evcc");
   if (!src) return res.status(400).json({ ok: false, error: "evcc-Quelle nicht gefunden" });
   res.json(await evccSetPhases({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint }, Number(phasen)));
 });
+
 // Diagnose: roher Loadpoint aus /api/state (um zu sehen, welche Felder die
 // installierte evcc-Version tatsächlich liefert – z. B. alwaysCharge, phasesConfigured).
 router.get("/api/evcc/raw", async (_req, res) => {
@@ -122,18 +180,34 @@ router.get("/api/evcc/raw", async (_req, res) => {
     const lp = lps[(src.evccLoadpoint ?? 1) - 1] ?? {};
     // Nur die für uns relevanten Felder zeigen (kompakt).
     const relevant: Record<string, unknown> = {};
-    for (const k of ["mode", "alwaysCharge", "phasesConfigured", "phasesEnabled", "phasesActive", "minCurrent", "maxCurrent", "effectiveMinCurrent", "effectiveMaxCurrent", "chargerPhases1p3p"]) {
+    for (const k of [
+      "mode",
+      "alwaysCharge",
+      "phasesConfigured",
+      "phasesEnabled",
+      "phasesActive",
+      "minCurrent",
+      "maxCurrent",
+      "effectiveMinCurrent",
+      "effectiveMaxCurrent",
+      "chargerPhases1p3p",
+    ]) {
       relevant[k] = lp[k];
     }
+
     res.json({ ok: true, relevant, alleFelder: Object.keys(lp) });
-  } catch (e: any) { res.json({ ok: false, error: e?.message ?? "Abruf fehlgeschlagen" }); }
+  } catch (e: any) {
+    res.json({ ok: false, error: e?.message ?? "Abruf fehlgeschlagen" });
+  }
 });
+
 router.post("/api/evcc/alwayscharge", async (req, res) => {
   const { sourceId, wert } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId && s.role === "evcc");
   if (!src) return res.status(400).json({ ok: false, error: "evcc-Quelle nicht gefunden" });
   res.json(await evccSetAlwaysCharge({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint }, String(wert)));
 });
+
 // Ladehistorie (alle Ladevorgänge) einer evcc-Quelle.
 router.get("/api/evcc/sessions", async (req, res) => {
   const sourceId = typeof req.query?.sourceId === "string" ? req.query.sourceId : "";
@@ -151,11 +225,15 @@ router.get("/api/smgw", (_req, res) => {
   const quellen = sources.map((s) => {
     const st = getSmgwState(s.id);
     return {
-      sourceId: s.id, label: s.label, enabled: s.enabled !== false,
-      host: s.smgwHost ?? "", variant: s.smgwVariant ?? "ppc",
+      sourceId: s.id,
+      label: s.label,
+      enabled: s.enabled !== false,
+      host: s.smgwHost ?? "",
+      variant: s.smgwVariant ?? "ppc",
       state: st ?? null,
     };
   });
+
   res.json({ ok: true, quellen, tafKatalog: TAF_KATALOG });
 });
 
@@ -168,16 +246,32 @@ router.post("/api/smgw/test", async (req, res) => {
   if (!src) return res.json({ ok: false, error: "Keine SMGW-Quelle gefunden" });
   try {
     const st = await readSmgwState({
-      host: src.smgwHost ?? "", port: src.smgwPort, user: src.smgwUser ?? "", password: src.smgwPassword ?? "",
-      variant: src.smgwVariant ?? "ppc", path: src.smgwPath, rejectUnauthorized: src.smgwRejectUnauthorized ?? false,
+      host: src.smgwHost ?? "",
+      port: src.smgwPort,
+      user: src.smgwUser ?? "",
+      password: src.smgwPassword ?? "",
+      variant: src.smgwVariant ?? "ppc",
+      path: src.smgwPath,
+      rejectUnauthorized: src.smgwRejectUnauthorized ?? false,
       timeoutMs: src.timeoutMs ?? 12000,
     });
+
     setSmgwState(src.id, st);
     res.json({ ok: true, state: st });
   } catch (e: any) {
     const msg = e?.message ?? "Abruf fehlgeschlagen";
     // Fehlerzustand hinterlegen, damit die SMGW-Seite den Grund anzeigt.
-    setSmgwState(src.id, { ok: false, error: msg, at: Date.now(), variant: src.smgwVariant ?? "ppc", meters: [], tafs: [], profiles: [], logEntries: [] });
+    setSmgwState(src.id, {
+      ok: false,
+      error: msg,
+      at: Date.now(),
+      variant: src.smgwVariant ?? "ppc",
+      meters: [],
+      tafs: [],
+      profiles: [],
+      logEntries: [],
+    });
+
     res.json({ ok: false, error: msg });
   }
 });
@@ -194,16 +288,36 @@ router.get("/api/vehicle/devices", (req, res) => {
         const d = new Date(q.pleosValidUntil);
         if (!isNaN(d.getTime())) tokenTageRest = Math.round((d.getTime() - Date.now()) / 86400000);
       }
+
       return {
-        sourceId: q.id, label: q.label ?? "Fahrzeug", brand: q.pleosBrand,
-        persistPos: q.pleosPersistPos === true, validUntil: q.pleosValidUntil ?? null, tokenTageRest,
-        ok: s?.ok ?? false, error: s?.error, ts: s?.ts,
-        lat: s?.lat ?? null, lon: s?.lon ?? null, soc: s?.soc ?? null, rangeKm: s?.rangeKm ?? null,
-        odometerKm: s?.odometerKm ?? null, charging: s?.charging ?? null, pluggedIn: s?.pluggedIn ?? null, limitSoc: s?.limitSoc ?? null,
+        sourceId: q.id,
+        label: q.label ?? "Fahrzeug",
+        brand: q.pleosBrand,
+        persistPos: q.pleosPersistPos === true,
+        validUntil: q.pleosValidUntil ?? null,
+        tokenTageRest,
+        ok: s?.ok ?? false,
+        error: s?.error,
+        ts: s?.ts,
+        lat: s?.lat ?? null,
+        lon: s?.lon ?? null,
+        soc: s?.soc ?? null,
+        rangeKm: s?.rangeKm ?? null,
+        odometerKm: s?.odometerKm ?? null,
+        charging: s?.charging ?? null,
+        pluggedIn: s?.pluggedIn ?? null,
+        limitSoc: s?.limitSoc ?? null,
       };
     });
-  res.json({ ok: true, devices: hat(rechteVon(req), "standort") ? devices : devices.map((d) => ({ ...d, lat: null, lon: null, persistPos: false })) });
+
+  res.json({
+    ok: true,
+    devices: hat(rechteVon(req), "standort")
+      ? devices
+      : devices.map((d) => ({ ...d, lat: null, lon: null, persistPos: false })),
+  });
 });
+
 // Diagnose: rohe Pleos-Teilantworten (um die echten Feldnamen zu sehen, falls
 // Werte leer bleiben). Zeigt die zuletzt abgerufenen Rohdaten je Quelle.
 router.get("/api/vehicle/raw", (req, res) => {
@@ -211,12 +325,15 @@ router.get("/api/vehicle/raw", (req, res) => {
   const s = getPleosState(sourceId);
   res.json({ ok: true, raw: (s as any)?.raw ?? null, stand: s?.ts ?? null });
 });
+
 router.get("/api/vehicle/track", (req, res) => {
   const sourceId = typeof req.query?.sourceId === "string" ? req.query.sourceId : "";
   const pad = (n: number) => String(n).padStart(2, "0");
   // Enddatum (bis, YYYY-MM-DD) + Spanne in Tagen; Zeitraum [bis-(tage-1) .. bis].
-  const bisTag = typeof req.query?.bis === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.bis)
-    ? req.query.bis : `${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}-${pad(new Date().getDate())}`;
+  const bisTag =
+    typeof req.query?.bis === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.bis)
+      ? req.query.bis
+      : `${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}-${pad(new Date().getDate())}`;
   const tage = Math.max(1, Math.min(31, Number(req.query?.tage) || 1));
   const bisD = new Date(`${bisTag}T12:00:00`);
   const vonD = new Date(bisD.getTime() - (tage - 1) * 24 * 3600 * 1000);
@@ -236,36 +353,51 @@ router.get("/api/fuel/devices", (_req, res) => {
   for (const q of getSources().filter((x) => x.role === "fuel" && x.enabled !== false)) {
     const stationen = parseStationIds(q);
     const mehrere = stationen.length > 1;
-    for (const stationId of (stationen.length ? stationen : [""])) {
+    for (const stationId of stationen.length ? stationen : [""]) {
       const key = stationId ? `${q.id}::${stationId}` : q.id;
       const s = getFuelState(key);
       // Blocktitel: Tankstellenname, sobald bekannt; sonst Quellen-Label (bei mehreren
       // Stationen mit Kürzel der UUID, damit sie unterscheidbar sind, bis der Name da ist).
       const label = s?.stationName
         ? s.stationName
-        : (mehrere ? `${q.label ?? "Tankstelle"} (${stationId.slice(0, 6)}…)` : (q.label ?? "Tankstelle"));
+        : mehrere
+          ? `${q.label ?? "Tankstelle"} (${stationId.slice(0, 6)}…)`
+          : (q.label ?? "Tankstelle");
+
       devices.push({
-        sourceId: key, label, persist: q.fuelPersist === true,
-        ok: s?.ok ?? false, error: s?.error,
-        e5: s?.e5 ?? null, e10: s?.e10 ?? null, diesel: s?.diesel ?? null,
-        status: s?.status, ts: s?.ts, stationName: s?.stationName,
+        sourceId: key,
+        label,
+        persist: q.fuelPersist === true,
+        ok: s?.ok ?? false,
+        error: s?.error,
+        e5: s?.e5 ?? null,
+        e10: s?.e10 ?? null,
+        diesel: s?.diesel ?? null,
+        status: s?.status,
+        ts: s?.ts,
+        stationName: s?.stationName,
       });
     }
   }
+
   res.json({ ok: true, devices });
 });
+
 router.get("/api/fuel/history", (req, res) => {
   const sourceId = typeof req.query?.sourceId === "string" ? req.query.sourceId : "";
   const tage = Math.max(1, Math.min(31, Number(req.query?.tage) || 7));
   // Optionales Enddatum (YYYY-MM-DD) für Vor-/Zurück-Navigation; das Fenster endet
   // dann am Ende dieses Tages. Ohne Parameter endet es jetzt.
-  const bisParam = typeof req.query?.bis === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.bis) ? req.query.bis : null;
+  const bisParam =
+    typeof req.query?.bis === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.bis) ? req.query.bis : null;
   const bis = bisParam ? new Date(`${bisParam}T23:59:59`) : new Date();
   const von = new Date(bis.getTime() - tage * 24 * 3600 * 1000);
   const pad = (n: number) => String(n).padStart(2, "0");
-  const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+  const iso = (d: Date) =>
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
   res.json({ ok: true, history: db.getFuelHistory(sourceId, iso(von), iso(bis)) });
 });
+
 // Luftsensor-Tagesverlauf (persistierte device_data) für einen Zeitbereich.
 router.get("/api/air/verlauf", (req, res) => {
   const von = typeof req.query?.von === "string" ? req.query.von : "";
@@ -302,6 +434,7 @@ router.get("/api/prusa/devices", (_req, res) => {
     }
     return { ...st, label: src?.label ?? st.sourceId, switchSourceId, switchState };
   });
+
   res.json({ ok: true, devices });
 });
 
@@ -313,20 +446,35 @@ router.get("/api/klima/devices", (_req, res) => {
   });
   res.json({ ok: true, devices });
 });
+
 router.post("/api/klima/set", async (req, res) => {
   const { sourceId, feld, wert } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId && s.role === "mitsubishiAc");
   if (!src) return res.status(400).json({ ok: false, error: "Klima-Quelle nicht gefunden" });
-  const cfg = { extern: src.geraeteMqttExtern, host: src.geraeteMqttHost, port: src.geraeteMqttPort, topic: src.geraeteMqttTopic ?? "mitsubishi2mqtt" };
+  const cfg = {
+    extern: src.geraeteMqttExtern,
+    host: src.geraeteMqttHost,
+    port: src.geraeteMqttPort,
+    topic: src.geraeteMqttTopic ?? "mitsubishi2mqtt",
+  };
+
   let r: { ok: boolean; error?: string };
   if (feld === "power") {
     const cur = getAcState(src.id);
     r = acSetPower(cfg, wert === true || wert === "ON" || wert === "on", cur?.mode);
-  } else if (feld === "mode") r = acSetMode(cfg, String(wert));
-  else if (feld === "temp") r = acSetTemp(cfg, Number(wert));
-  else if (feld === "fan") r = acSetFan(cfg, String(wert));
-  else if (feld === "vane") r = acSetVane(cfg, String(wert));
-  else if (feld === "wideVane") r = acSetWideVane(cfg, String(wert));
-  else r = { ok: false, error: "Unbekanntes Feld" };
+  } else if (feld === "mode") {
+    r = acSetMode(cfg, String(wert));
+  } else if (feld === "temp") {
+    r = acSetTemp(cfg, Number(wert));
+  } else if (feld === "fan") {
+    r = acSetFan(cfg, String(wert));
+  } else if (feld === "vane") {
+    r = acSetVane(cfg, String(wert));
+  } else if (feld === "wideVane") {
+    r = acSetWideVane(cfg, String(wert));
+  } else {
+    r = { ok: false, error: "Unbekanntes Feld" };
+  }
+
   res.json(r);
 });

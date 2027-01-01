@@ -29,8 +29,15 @@ export const FLUX_START_MS = Date.now();
 interface LastRead {
   values: Partial<Record<string, number>>; // metric -> Wert
   display: Anzeige[];
-  modules?: Array<{ index: number; soc: number | null; cellMinV: number | null; cellMaxV: number | null; imbalanceV: number | null }>;
+  modules?: Array<{
+    index: number;
+    soc: number | null;
+    cellMinV: number | null;
+    cellMaxV: number | null;
+    imbalanceV: number | null;
+  }>;
 }
+
 export const lastRead: Record<string, LastRead> = {};
 
 // Zuletzt gelesener Stand einer Quelle (values + display) für externe Nutzung
@@ -59,16 +66,20 @@ export const sourceStatus: Record<
     ausgeschaltet?: boolean;
   }
 > = {};
+
 // Zustand einer Quelle, beim ersten Zugriff angelegt.
 export function ensureStatus(id: string) {
   if (!sourceStatus[id]) sourceStatus[id] = { lastSuccess: null, lastError: null };
   return sourceStatus[id];
 }
+
 // Wie viele eingeschaltete Quellen haben in den letzten fünf Minuten Werte geliefert?
 export function quellenFrisch(): { an: number; frisch: number } {
-  const an = getSources().filter((s) => s.enabled !== false), ab = Date.now() - 300_000;
+  const an = getSources().filter((s) => s.enabled !== false);
+  const ab = Date.now() - 300_000;
   return { an: an.length, frisch: an.filter((s) => (sourceStatus[s.id]?.lastSuccess ?? 0) > ab).length };
 }
+
 // Quelle hat geantwortet.
 export function recordSuccess(id: string) {
   const s = ensureStatus(id);
@@ -83,10 +94,12 @@ export function recordSuccess(id: string) {
     db.addLog(db.LOG_LEVELS.debug, "poll", `${id}: wieder erreichbar.`);
   }
 }
+
 // Abruf ist gescheitert. Die letzten Werte bleiben stehen, siehe isStale.
 export function recordError(id: string, msg: string) {
   ensureStatus(id).lastError = msg;
 }
+
 // Markiert eine Quelle als (weiterhin) nicht erreichbar. Setzt den Startzeitpunkt
 // der Nichterreichbarkeit beim ERSTEN solchen Fehler; folgende Fehler lassen ihn
 // stehen, sodass die Dauer fortlaufend gemessen wird.
@@ -101,6 +114,7 @@ export function markUnreachable(id: string) {
 // bleiben. Zählerstände bleiben davon unberührt – nur die Momentanleistung
 // wird nach Ablauf auf 0 gesetzt.
 const STALE_POWER_MS = 3 * 60 * 1000;
+
 // Ist der letzte Leistungswert zu alt für die Anzeige? Zum Regeln gilt das strengere isFreshForControl.
 export function isStale(id: string): boolean {
   const ls = sourceStatus[id]?.lastSuccess;
@@ -124,11 +138,15 @@ export function isFreshForControl(id: string): boolean {
   // Aus Home Assistant kommt der letzte Wert auch dann, wenn der Zähler längst schweigt.
   if (cfg && istSystem(cfg.connection) && (systemAlter(cfg) ?? Infinity) > 30_000) return false;
   // Dasselbe gilt für MQTT. Zähler, die von Haus aus seltener senden, bekommen entsprechend mehr Zeit.
-  if (cfg?.connection === "mqtt") { const a = mqttAlter(cfg); if (a.ms > Math.max(30_000, Math.min(300_000, a.ueblich * 2.5))) return false; }
+  if (cfg?.connection === "mqtt") {
+    const a = mqttAlter(cfg);
+    if (a.ms > Math.max(30_000, Math.min(300_000, a.ueblich * 2.5))) return false;
+  }
   const pollMs = Math.max(2, cfg?.intervalSec ?? 5) * 1000;
   const maxAgeMs = Math.min(30_000, Math.max(10_000, pollMs * 2));
   return Date.now() - ls <= maxAgeMs;
 }
+
 // Momentanleistung einer Quelle, aber 0 wenn das letzte erfolgreiche Lesen
 // länger als STALE_POWER_MS zurückliegt (Quelle nicht mehr erreichbar).
 export function powerOf(id: string): number {
@@ -140,6 +158,7 @@ export function powerOf(id: string): number {
     if (isStale(linked)) return 0;
     return lastRead[linked]?.values.power ?? 0;
   }
+
   if (isStale(id)) return 0;
   return lastRead[id]?.values.power ?? 0;
 }
@@ -170,6 +189,7 @@ export function energyMetricOf(id: string, metric: "energyTotal" | "energyReturn
 export function batteryOutHasReturn(s: SourceConfig): boolean {
   return (s.fields ?? []).some((f) => f.metric === "energyReturnTotal");
 }
+
 // Zählerstand (kWh) für abgegebenen Strom eines Speichers, je nach Bauart aus einem anderen Feld.
 export function batteryOutMeter(s: SourceConfig): number | undefined {
   const vals = lastRead[s.id]?.values;

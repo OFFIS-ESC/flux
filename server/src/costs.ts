@@ -29,9 +29,7 @@ function activeLastTarif(s: Settings, date: Date): "standard" | "hoch" | "niedri
   const minute = date.getHours() * 60 + date.getMinutes();
   const quarter = Math.floor(date.getMonth() / 3) + 1;
   const inWindow = (w: { startMin: number; endMin: number }) =>
-    w.startMin <= w.endMin
-      ? minute >= w.startMin && minute < w.endMin
-      : minute >= w.startMin || minute < w.endMin;
+    w.startMin <= w.endMin ? minute >= w.startMin && minute < w.endMin : minute >= w.startMin || minute < w.endMin;
   for (const w of s.lastWindows) {
     if (!w.quarters.includes(quarter)) continue;
     if (inWindow(w)) return w.kind;
@@ -60,6 +58,7 @@ export function bezugspreisVS(s: Settings, slot: Date, spotCt: number | null): n
     const deltaEurProKwh = ((netzentgeltCt(s, slot) - s.netzentgeltStandard) * (1 + s.umsatzsteuer / 100)) / 100;
     return s.strompreis + deltaEurProKwh;
   }
+
   // Dynamischer Tarif: Börsenpreis + Anbieter-Aufschlag (Beschaffung/Vertrieb)
   // + feste Bestandteile + Netzentgelt, dann Umsatzsteuer. Liegt kein
   // Börsenpreis vor, wird 0 angesetzt (nur Aufschlag/Bestandteile greifen).
@@ -73,6 +72,7 @@ export function bezugspreisVS(s: Settings, slot: Date, spotCt: number | null): n
     s.offshoreUmlage +
     s.kwkgUmlage +
     netzentgeltCt(s, slot);
+
   return (nettoCt * (1 + s.umsatzsteuer / 100)) / 100;
 }
 
@@ -91,7 +91,9 @@ export function einspeiseVerguetungVS(s: Settings, spotCt: number | null): numbe
 
 // Entgangene Vergütung je selbst genutzter kWh PV-Strom in €/kWh, für den Fahrplan der
 // Wärmepumpe. Die Einstellung ist bereits in €/kWh gespeichert, nicht in ct.
-export function einspeiseWertEur(s: Settings): number { return s.einspeiseverguetung ?? 0; }
+export function einspeiseWertEur(s: Settings): number {
+  return s.einspeiseverguetung ?? 0;
+}
 
 // Börsenpreis (ct/kWh) zu einem Zeitpunkt aus der Preisliste seines Tages. Gezählt wird
 // die vergangene Zeit seit Mitternacht, denn am Tag der Zeitumstellung hat die Liste
@@ -99,7 +101,8 @@ export function einspeiseWertEur(s: Settings): number { return s.einspeisevergue
 // gab es nur Stundenpreise, dort hat die Liste 23 bis 25 Werte.
 export function preisAm(preise: number[] | null | undefined, d: Date): number | null {
   if (!preise?.length) return null;
-  const i = Math.floor((d.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 900_000), v = preise[preise.length <= 25 ? Math.floor(i / 4) : i];
+  const i = Math.floor((d.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 900_000);
+  const v = preise[preise.length <= 25 ? Math.floor(i / 4) : i];
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
@@ -120,30 +123,30 @@ export interface TagesKosten {
   sharingVerguetung: number; // € §42c-Vergütung der an Abnehmer gelieferten Energie
   saldo: number; // bezugskosten - einspeiseverguetung - sharingVerguetung
   einsparung: number; // € vermiedene Bezugskosten durch Eigenverbrauch (PV+Speicher)
-  einsparungPv: number;        // € Anteil PV-Direktverbrauch
-  einsparungSpeicher: number;  // € Anteil Speicher-Entladung
-  eigenKwhPv: number;          // kWh eigenverbrauchte PV-Energie
-  eigenKwhSpeicher: number;    // kWh eigenverbrauchte Speicher-Energie
+  einsparungPv: number; // € Anteil PV-Direktverbrauch
+  einsparungSpeicher: number; // € Anteil Speicher-Entladung
+  eigenKwhPv: number; // kWh eigenverbrauchte PV-Energie
+  eigenKwhSpeicher: number; // kWh eigenverbrauchte Speicher-Energie
   // Einzelbestandteile für die Aufschlüsselung (Tooltip in der Monatstabelle).
   // Bezugskosten OHNE die anteiligen Fixkosten/Boni (reine Arbeitspreiskosten).
-  arbeitskosten: number;       // € reine Bezugs-Arbeitskosten des Tages
-  grundgebuehrAnteil: number;  // € anteilige monatliche Grundgebühr
-  sofortbonusAnteil: number;   // € anteiliger Sofortbonus (negativ = Gutschrift)
+  arbeitskosten: number; // € reine Bezugs-Arbeitskosten des Tages
+  grundgebuehrAnteil: number; // € anteilige monatliche Grundgebühr
+  sofortbonusAnteil: number; // € anteiliger Sofortbonus (negativ = Gutschrift)
   neukundenbonusAnteil: number; // € anteiliger Neukundenbonus (negativ = Gutschrift)
-  messstelleAnteil: number;    // € anteilige Messstellengebühr
-  modul1Anteil: number;        // € anteilige §14a-Modul-1-Reduktion (negativ = Gutschrift)
+  messstelleAnteil: number; // € anteilige Messstellengebühr
+  modul1Anteil: number; // € anteilige §14a-Modul-1-Reduktion (negativ = Gutschrift)
   // Details für die Abrechnungsaufschlüsselung:
-  bezogenKwh: number;          // kWh Netzbezug des Tages
-  eingespeistKwh: number;      // kWh klassische Netzeinspeisung (ohne §42c-Anteil)
-  modul3Effekt: number;        // € §14a-Modul-3-Effekt (zeitvariables Netzentgelt
-                               //   ggü. Standard-Netzentgelt), inkl. USt.
-                               //   negativ = Einsparung (Niedriglast), positiv = Aufschlag (Hochlast).
-                               //   Ist in bezugskosten/arbeitskosten bereits enthalten.
-  modul3EffektHoch: number;    // € Modul-3-Effekt in Hochlastphasen (Aufschlag)
+  bezogenKwh: number; // kWh Netzbezug des Tages
+  eingespeistKwh: number; // kWh klassische Netzeinspeisung (ohne §42c-Anteil)
+  modul3Effekt: number; // € §14a-Modul-3-Effekt (zeitvariables Netzentgelt
+  //   ggü. Standard-Netzentgelt), inkl. USt.
+  //   negativ = Einsparung (Niedriglast), positiv = Aufschlag (Hochlast).
+  //   Ist in bezugskosten/arbeitskosten bereits enthalten.
+  modul3EffektHoch: number; // € Modul-3-Effekt in Hochlastphasen (Aufschlag)
   modul3EffektNiedrig: number; // € Modul-3-Effekt in Niedriglastphasen (Einsparung)
-  modul3KwhHoch: number;       // kWh Netzbezug in Hochlastphasen
-  modul3KwhNiedrig: number;    // kWh Netzbezug in Niedriglastphasen
-  modul3KwhStandard: number;   // kWh Netzbezug in Standardlastphasen (kein Effekt)
+  modul3KwhHoch: number; // kWh Netzbezug in Hochlastphasen
+  modul3KwhNiedrig: number; // kWh Netzbezug in Niedriglastphasen
+  modul3KwhStandard: number; // kWh Netzbezug in Standardlastphasen (kein Effekt)
 }
 
 // On-the-fly-Berechnung der Tageskosten/-vergütung aus den Viertelstundenwerten
@@ -193,9 +196,8 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
     // nur für die Aufschlüsselung ausgewiesen, nicht noch einmal addiert.
     if (s.paragraf14aAktiv) {
       const tarif = activeLastTarif(s, slot);
-      const netzCt = tarif === "hoch" ? s.netzentgeltHoch
-        : tarif === "niedrig" ? s.netzentgeltNiedrig
-        : s.netzentgeltStandard;
+      const netzCt =
+        tarif === "hoch" ? s.netzentgeltHoch : tarif === "niedrig" ? s.netzentgeltNiedrig : s.netzentgeltStandard;
       const diffCt = netzCt - s.netzentgeltStandard;
       const effektVs = (e.bezogen * diffCt * ustFaktor) / 100;
       modul3Effekt += effektVs;
@@ -210,6 +212,7 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
         modul3KwhStandard += e.bezogen;
       }
     }
+
     bezugskosten += bezugVs;
     // Klassische Einspeisevergütung nur auf die Energie, die tatsächlich ins Netz
     // eingespeist wird. Der an §42c-Abnehmer gelieferte Anteil wird separat über
@@ -299,13 +302,12 @@ export function computeTagesKosten(date: string, s: Settings): TagesKosten {
     const heute = new Date(`${date}T00:00:00`);
     const tageSeitStart = Math.round((heute.getTime() - start.getTime()) / 86400000);
     if (tageSeitStart >= 0 && tageSeitStart < 365) {
-      sofortbonusAnteil = -(s.sofortbonus ?? 0) / 365;       // negativ = Gutschrift
+      sofortbonusAnteil = -(s.sofortbonus ?? 0) / 365; // negativ = Gutschrift
       neukundenbonusAnteil = -(s.neukundenbonus ?? 0) / 365;
     }
   }
 
-  bezugskosten += grundgebuehrAnteil + messstelleAnteil + modul1Anteil
-    + sofortbonusAnteil + neukundenbonusAnteil;
+  bezugskosten += grundgebuehrAnteil + messstelleAnteil + modul1Anteil + sofortbonusAnteil + neukundenbonusAnteil;
 
   return {
     bezugskosten,
@@ -408,6 +410,7 @@ export function computeSharingAnalysis(date: string, s: Settings): SharingAnalys
     ueberschussKwh += kwh;
     einspeiseErloes += kwh * einspeiseVerguetungVS(s, spotCt);
   }
+
   // Ohne Sharing wäre zusätzlich der Überschuss eingespeist worden, der als
   // Speicherverlust der gelieferten Energie angefallen ist.
   const erloesOhneSharing = einspeiseErloes + verlustErloes;
@@ -437,11 +440,11 @@ export function computeSharingAnalysis(date: string, s: Settings): SharingAnalys
 export interface TagBezugVergleich {
   date: string;
   bezogenKwh: number;
-  fix: number;    // € Bezugskosten Fixtarif (pauschales Netzentgelt)
-  fixM3: number;  // € Fixtarif + §14a Modul 3 (zeitvariables Netzentgelt statt pauschal)
-  fixM3Lv: number;// € wie fixM3, aber Wallbox-Ladung rechnerisch in die Niedriglastphase verschoben
-  dyn: number;    // € dynamischer Tarif OHNE Modul 3 (Standard-Netzentgelt)
-  dynM3: number;  // € dynamischer Tarif MIT Modul 3 (zeitvariables Netzentgelt)
+  fix: number; // € Bezugskosten Fixtarif (pauschales Netzentgelt)
+  fixM3: number; // € Fixtarif + §14a Modul 3 (zeitvariables Netzentgelt statt pauschal)
+  fixM3Lv: number; // € wie fixM3, aber Wallbox-Ladung rechnerisch in die Niedriglastphase verschoben
+  dyn: number; // € dynamischer Tarif OHNE Modul 3 (Standard-Netzentgelt)
+  dynM3: number; // € dynamischer Tarif MIT Modul 3 (zeitvariables Netzentgelt)
 }
 
 // Netzbezug eines Tages zu den Preisen der verschiedenen Tarifarten.
@@ -460,7 +463,12 @@ export function computeTagBezugVergleich(date: string, base: Settings, evccIds: 
   const spot = db.getSpotpreise(date)?.prices ?? null;
   const ust = 1 + s.umsatzsteuer / 100;
 
-  let bezogenKwh = 0, fix = 0, fixM3 = 0, dyn = 0, dynM3 = 0;
+  let bezogenKwh = 0,
+    fix = 0,
+    fixM3 = 0,
+    dyn = 0,
+    dynM3 = 0;
+
   for (const e of vs) {
     const spotCt = preisAm(spot, slotStartDate(e.ts));
     const slot = slotStartDate(e.ts);
@@ -508,5 +516,6 @@ export function computeTagBezugVergleich(date: string, base: Settings, evccIds: 
       }
     }
   }
+
   return { date, bezogenKwh, fix, fixM3, fixM3Lv, dyn, dynM3 };
 }

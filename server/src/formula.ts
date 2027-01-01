@@ -24,6 +24,7 @@ type Token =
   | { t: "rpar" };
 
 const FUNCS = new Set(["min", "max", "abs", "clamp", "round"]);
+
 const OPS: Record<string, { prec: number; assoc: "l" | "r"; args: 2 }> = {
   "+": { prec: 1, assoc: "l", args: 2 },
   "-": { prec: 1, assoc: "l", args: 2 },
@@ -41,10 +42,14 @@ function tokenize(expr: string): Token[] | { error: string } {
     const p = tokens[tokens.length - 1];
     return p && (p.t === "num" || p.t === "var" || p.t === "rpar");
   };
+
   while (i < s.length) {
     const c = s[i];
-    if (c === " " || c === "\t" || c === "\n") { i++; continue; }
-    if (c >= "0" && c <= "9" || (c === "." && s[i + 1] >= "0" && s[i + 1] <= "9")) {
+    if (c === " " || c === "\t" || c === "\n") {
+      i++;
+      continue;
+    }
+    if ((c >= "0" && c <= "9") || (c === "." && s[i + 1] >= "0" && s[i + 1] <= "9")) {
       let j = i + 1;
       while (j < s.length && ((s[j] >= "0" && s[j] <= "9") || s[j] === ".")) j++;
       const num = Number(s.slice(i, j));
@@ -53,6 +58,7 @@ function tokenize(expr: string): Token[] | { error: string } {
       i = j;
       continue;
     }
+
     if ((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || c === "_") {
       let j = i + 1;
       while (j < s.length && /[A-Za-z0-9_]/.test(s[j])) j++;
@@ -60,14 +66,34 @@ function tokenize(expr: string): Token[] | { error: string } {
       // Funktion, wenn direkt eine Klammer folgt
       let k = j;
       while (k < s.length && s[k] === " ") k++;
-      if (s[k] === "(" && FUNCS.has(name)) tokens.push({ t: "func", v: name });
-      else tokens.push({ t: "var", v: name });
+      if (s[k] === "(" && FUNCS.has(name)) {
+        tokens.push({ t: "func", v: name });
+      } else {
+        tokens.push({ t: "var", v: name });
+      }
+
       i = j;
       continue;
     }
-    if (c === "(") { tokens.push({ t: "lpar" }); i++; continue; }
-    if (c === ")") { tokens.push({ t: "rpar" }); i++; continue; }
-    if (c === ",") { tokens.push({ t: "comma" }); i++; continue; }
+
+    if (c === "(") {
+      tokens.push({ t: "lpar" });
+      i++;
+      continue;
+    }
+
+    if (c === ")") {
+      tokens.push({ t: "rpar" });
+      i++;
+      continue;
+    }
+
+    if (c === ",") {
+      tokens.push({ t: "comma" });
+      i++;
+      continue;
+    }
+
     if ("+-*/%".includes(c)) {
       // Unäres Minus/Plus -> als (0 - x) bzw. neutral behandeln
       if ((c === "-" || c === "+") && !prevIsValue()) {
@@ -78,8 +104,10 @@ function tokenize(expr: string): Token[] | { error: string } {
       i++;
       continue;
     }
+
     return { error: `unerwartetes Zeichen „${c}" bei Position ${i}` };
   }
+
   return tokens;
 }
 
@@ -87,9 +115,11 @@ function toRPN(tokens: Token[]): Token[] | { error: string } {
   const out: Token[] = [];
   const stack: Token[] = [];
   for (const tk of tokens) {
-    if (tk.t === "num" || tk.t === "var") out.push(tk);
-    else if (tk.t === "func") stack.push(tk);
-    else if (tk.t === "comma") {
+    if (tk.t === "num" || tk.t === "var") {
+      out.push(tk);
+    } else if (tk.t === "func") {
+      stack.push(tk);
+    } else if (tk.t === "comma") {
       while (stack.length && stack[stack.length - 1].t !== "lpar") out.push(stack.pop()!);
       if (!stack.length) return { error: "Komma außerhalb einer Funktion" };
     } else if (tk.t === "op") {
@@ -103,44 +133,66 @@ function toRPN(tokens: Token[]): Token[] | { error: string } {
             continue;
           }
         }
+
         break;
       }
+
       stack.push(tk);
-    } else if (tk.t === "lpar") stack.push(tk);
-    else if (tk.t === "rpar") {
+    } else if (tk.t === "lpar") {
+      stack.push(tk);
+    } else if (tk.t === "rpar") {
       while (stack.length && stack[stack.length - 1].t !== "lpar") out.push(stack.pop()!);
       if (!stack.length) return { error: "unbalancierte Klammern" };
       stack.pop(); // lpar entfernen
       if (stack.length && stack[stack.length - 1].t === "func") out.push(stack.pop()!);
     }
   }
+
   while (stack.length) {
     const top = stack.pop()!;
     if (top.t === "lpar" || top.t === "rpar") return { error: "unbalancierte Klammern" };
     out.push(top);
   }
+
   return out;
 }
 
-function evalRPN(rpn: Token[], vars: Record<string, number>): { ok: true; value: number } | { ok: false; error: string } {
+function evalRPN(
+  rpn: Token[],
+  vars: Record<string, number>,
+): { ok: true; value: number } | { ok: false; error: string } {
   const st: number[] = [];
   for (const tk of rpn) {
-    if (tk.t === "num") st.push(tk.v);
-    else if (tk.t === "var") {
+    if (tk.t === "num") {
+      st.push(tk.v);
+    } else if (tk.t === "var") {
       if (!(tk.v in vars)) return { ok: false, error: `unbekannte Variable „${tk.v}"` };
       st.push(vars[tk.v]);
     } else if (tk.t === "op") {
       if (st.length < 2) return { ok: false, error: "Formel unvollständig" };
-      const b = st.pop()!, a = st.pop()!;
+      const b = st.pop()!;
+      const a = st.pop()!;
       let r: number;
       switch (tk.v) {
-        case "+": r = a + b; break;
-        case "-": r = a - b; break;
-        case "*": r = a * b; break;
-        case "/": r = b === 0 ? 0 : a / b; break;
-        case "%": r = b === 0 ? 0 : a % b; break;
-        default: return { ok: false, error: `unbekannter Operator ${tk.v}` };
+        case "+":
+          r = a + b;
+          break;
+        case "-":
+          r = a - b;
+          break;
+        case "*":
+          r = a * b;
+          break;
+        case "/":
+          r = b === 0 ? 0 : a / b;
+          break;
+        case "%":
+          r = b === 0 ? 0 : a % b;
+          break;
+        default:
+          return { ok: false, error: `unbekannter Operator ${tk.v}` };
       }
+
       st.push(r);
     } else if (tk.t === "func") {
       switch (tk.v) {
@@ -156,19 +208,23 @@ function evalRPN(rpn: Token[], vars: Record<string, number>): { ok: true; value:
         }
         case "min": {
           if (st.length < 2) return { ok: false, error: "min() erwartet 2 Argumente" };
-          const b = st.pop()!, a = st.pop()!;
+          const b = st.pop()!;
+          const a = st.pop()!;
           st.push(Math.min(a, b));
           break;
         }
         case "max": {
           if (st.length < 2) return { ok: false, error: "max() erwartet 2 Argumente" };
-          const b = st.pop()!, a = st.pop()!;
+          const b = st.pop()!;
+          const a = st.pop()!;
           st.push(Math.max(a, b));
           break;
         }
         case "clamp": {
           if (st.length < 3) return { ok: false, error: "clamp() erwartet 3 Argumente" };
-          const hi = st.pop()!, lo = st.pop()!, x = st.pop()!;
+          const hi = st.pop()!;
+          const lo = st.pop()!;
+          const x = st.pop()!;
           st.push(Math.min(hi, Math.max(lo, x)));
           break;
         }
@@ -177,6 +233,7 @@ function evalRPN(rpn: Token[], vars: Record<string, number>): { ok: true; value:
       }
     }
   }
+
   if (st.length !== 1) return { ok: false, error: "Formel unvollständig oder fehlerhaft" };
   const v = st[0];
   if (!isFinite(v)) return { ok: false, error: "Ergebnis ist keine gültige Zahl" };
@@ -184,7 +241,10 @@ function evalRPN(rpn: Token[], vars: Record<string, number>): { ok: true; value:
 }
 
 // Wertet eine Formel mit gegebenen Variablenwerten aus.
-export function evalFormula(expr: string, vars: Record<string, number>): { ok: true; value: number } | { ok: false; error: string } {
+export function evalFormula(
+  expr: string,
+  vars: Record<string, number>,
+): { ok: true; value: number } | { ok: false; error: string } {
   if (!expr || !expr.trim()) return { ok: false, error: "leere Formel" };
   const toks = tokenize(expr);
   if ("error" in toks) return { ok: false, error: toks.error };
@@ -198,7 +258,7 @@ export function evalFormula(expr: string, vars: Record<string, number>): { ok: t
 // erlaubten Namen).
 export function validateFormula(
   expr: string,
-  knownVars: string[]
+  knownVars: string[],
 ): { ok: true; usedVars: string[] } | { ok: false; error: string } {
   if (!expr || !expr.trim()) return { ok: false, error: "leere Formel" };
   const toks = tokenize(expr);

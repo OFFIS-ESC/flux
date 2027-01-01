@@ -30,11 +30,7 @@ export interface SharingSlot {
 }
 
 // Geteilten Strom eines Tages je Viertelstunde auf die Abnehmer verteilen: nach Bedarf oder mit festen Anteilen.
-export function computeSharingDay(
-  date: string,
-  abnehmer: Abnehmer[],
-  mode: "dynamisch" | "statisch"
-): SharingSlot[] {
+export function computeSharingDay(date: string, abnehmer: Abnehmer[], mode: "dynamisch" | "statisch"): SharingSlot[] {
   const { von, bis } = db.dayBounds(date);
 
   const ids = abnehmer.map((a) => a.id);
@@ -61,10 +57,7 @@ export function computeSharingDay(
     (bezugByTs[r.ts] ??= {})[r.source] = r.bezogen;
   }
 
-  const allTs = new Set<string>([
-    ...Object.keys(bezugByTs),
-    ...Object.keys(eingByTs),
-  ]);
+  const allTs = new Set<string>([...Object.keys(bezugByTs), ...Object.keys(eingByTs)]);
   const slots: SharingSlot[] = [];
 
   for (const ts of [...allTs].sort()) {
@@ -90,14 +83,14 @@ export function computeSharingDay(
     } else {
       for (const id of ids) gewicht[id] = bedarfAbn[id];
     }
+
     const gewichtSumme = ids.reduce((a, id) => a + (gewicht[id] ?? 0), 0);
 
     const haushalteOut: SharingSlot["haushalte"] = {};
     for (const id of ids) {
       const bezug = bezugAbn[id]; // echter (ggf. negativer) Wert für die Anzeige
       const bedarf = bedarfAbn[id]; // zu deckender Bedarf (>= 0)
-      let anteil =
-        gewichtSumme > 0 ? (einspeisung * (gewicht[id] ?? 0)) / gewichtSumme : 0;
+      let anteil = gewichtSumme > 0 ? (einspeisung * (gewicht[id] ?? 0)) / gewichtSumme : 0;
       if (anteil > bedarf) anteil = bedarf; // nie mehr als der echte Bedarf
       if (anteil < 0) anteil = 0;
       const geteiltPv = anteil * pvFrac;

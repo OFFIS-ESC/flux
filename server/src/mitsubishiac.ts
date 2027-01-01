@@ -23,7 +23,7 @@ export interface AcState {
   fan?: string;
   vane?: string;
   wideVane?: string;
-  action?: string;          // z.B. "cooling", "heating", "off", "idle"
+  action?: string; // z.B. "cooling", "heating", "off", "idle"
   compressorFrequency?: number;
 }
 
@@ -38,7 +38,7 @@ export interface AcMqttCfg {
   extern?: boolean;
   host?: string;
   port?: number;
-  topic: string;   // Basis-Topic
+  topic: string; // Basis-Topic
 }
 
 // Payload eines Topics holen (lokal oder extern).
@@ -47,6 +47,7 @@ function holePayload(cfg: AcMqttCfg, subtopic: string): string | undefined {
   if (cfg.extern && cfg.host) return getExternalPayload(cfg.host, cfg.port ?? 1883, topic);
   return getLastPayload(topic);
 }
+
 // Publizieren (lokal oder extern).
 function publish(cfg: AcMqttCfg, subtopic: string, payload: string): boolean {
   const topic = `${cfg.topic}/${subtopic}`;
@@ -76,15 +77,27 @@ export function readAcState(cfg: AcMqttCfg): AcState {
     return { ok: false, error: "Noch keine MQTT-Daten empfangen" };
   }
   // mitsubishi2MQTT sendet etwa alle 30 Sekunden.
-  const namen = ["settings", "state"].map((t) => `${cfg.topic}/${t}`), still = cfg.extern && cfg.host ? verstummtExtern(cfg.host, cfg.port ?? 1883, namen, 1800_000) : verstummt(namen, 1800_000);
+  const namen = ["settings", "state"].map((t) => `${cfg.topic}/${t}`);
+  const still =
+    cfg.extern && cfg.host ? verstummtExtern(cfg.host, cfg.port ?? 1883, namen, 1800_000) : verstummt(namen, 1800_000);
   if (still) return { ok: false, error: still };
   const st: AcState = { ok: true };
   // Payloads parsen. state enthält die aktuellen Laufdaten und hat Vorrang;
   // settings dient nur als Ergänzung für Felder, die in state fehlen.
   let sState: any = {};
   let sSettings: any = {};
-  try { if (stateRaw) sState = JSON.parse(stateRaw); } catch { /* ignore */ }
-  try { if (settingsRaw) sSettings = JSON.parse(settingsRaw); } catch { /* ignore */ }
+  try {
+    if (stateRaw) sState = JSON.parse(stateRaw);
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    if (settingsRaw) sSettings = JSON.parse(settingsRaw);
+  } catch {
+    /* ignore */
+  }
+
   // Zusammenführen: settings zuerst, dann state drüber (state gewinnt).
   const daten: any = { ...sSettings, ...sState };
 
@@ -100,18 +113,23 @@ export function readAcState(cfg: AcMqttCfg): AcState {
   // power-Status: explizites power-Feld hat Vorrang, sonst aus mode ableiten
   // ("off" = aus, jeder andere Modus = an). Wichtig: den mode aus dem AKTUELLSTEN
   // vorhandenen Payload verwenden (state vor settings).
-  const modeFuerPower = sState.mode != null ? String(sState.mode)
-    : (sSettings.mode != null ? String(sSettings.mode) : st.mode);
+  const modeFuerPower =
+    sState.mode != null ? String(sState.mode) : sSettings.mode != null ? String(sSettings.mode) : st.mode;
   if (daten.power != null) {
     st.power = String(daten.power).toUpperCase() === "ON";
   } else if (modeFuerPower != null) {
     st.power = modeFuerPower.toLowerCase() !== "off";
   }
+
   return st;
 }
 
 // --- Steuerung (Publizieren) ---
-export function acSetPower(cfg: AcMqttCfg, on: boolean, modusBeimEinschalten?: string): { ok: boolean; error?: string } {
+export function acSetPower(
+  cfg: AcMqttCfg,
+  on: boolean,
+  modusBeimEinschalten?: string,
+): { ok: boolean; error?: string } {
   // Ein-/Ausschalten läuft bei mitsubishi2MQTT über den Modus (der Zustand wird
   // über "mode" abgebildet: mode=off bedeutet aus). Zum Ausschalten daher
   // mode/set off senden; zusätzlich power/set OFF als Absicherung. Zum
@@ -121,34 +139,40 @@ export function acSetPower(cfg: AcMqttCfg, on: boolean, modusBeimEinschalten?: s
     publish(cfg, "power/set", "OFF");
     return { ok: okMode, error: okMode ? undefined : "Publizieren fehlgeschlagen" };
   }
+
   const modus = modusBeimEinschalten && AC_MODES.includes(modusBeimEinschalten) ? modusBeimEinschalten : "COOL";
   const ok = publish(cfg, "mode/set", modus);
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+
 // Betriebsart der Klimaanlage setzen, "ON" und "OFF" schalten nur.
 export function acSetMode(cfg: AcMqttCfg, mode: string): { ok: boolean; error?: string } {
   if (mode !== "OFF" && mode !== "ON" && !AC_MODES.includes(mode)) return { ok: false, error: "Ungültiger Modus" };
   const ok = publish(cfg, "mode/set", mode);
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+
 // Solltemperatur setzen, begrenzt auf den erlaubten Bereich.
 export function acSetTemp(cfg: AcMqttCfg, temp: number): { ok: boolean; error?: string } {
   const t = Math.max(AC_TEMP_MIN, Math.min(AC_TEMP_MAX, temp));
   const ok = publish(cfg, "temp/set", String(t));
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+
 // Lüfterstufe setzen.
 export function acSetFan(cfg: AcMqttCfg, fan: string): { ok: boolean; error?: string } {
   if (!AC_FAN.includes(fan)) return { ok: false, error: "Ungültige Lüfterstufe" };
   const ok = publish(cfg, "fan/set", fan);
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+
 // Senkrechte Lamelle stellen.
 export function acSetVane(cfg: AcMqttCfg, vane: string): { ok: boolean; error?: string } {
   if (!AC_VANE.includes(vane)) return { ok: false, error: "Ungültige Lamellenstellung" };
   const ok = publish(cfg, "vane/set", vane);
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+
 // Waagerechte Lamelle stellen.
 export function acSetWideVane(cfg: AcMqttCfg, wideVane: string): { ok: boolean; error?: string } {
   const ok = publish(cfg, "wideVane/set", wideVane);
@@ -157,10 +181,17 @@ export function acSetWideVane(cfg: AcMqttCfg, wideVane: string): { ok: boolean; 
 
 // --- Zustands-Speicher je Klima-Quelle ---
 const states = new Map<string, AcState>();
+
 // Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
-export function setAcState(sourceId: string, st: AcState): void { states.set(sourceId, st); }
+export function setAcState(sourceId: string, st: AcState): void {
+  states.set(sourceId, st);
+}
+
 // Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
-export function getAcState(sourceId: string): AcState | undefined { return states.get(sourceId); }
+export function getAcState(sourceId: string): AcState | undefined {
+  return states.get(sourceId);
+}
+
 // Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllAcStates(): Array<AcState & { sourceId: string }> {
   const out: Array<AcState & { sourceId: string }> = [];

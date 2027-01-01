@@ -16,120 +16,480 @@ import { mitZweck } from "../zuordnung.js";
 import { domaene, type HaEntitaet } from "../systeme/zugriff.js";
 
 export type Art = "wp" | "wallbox" | "auto";
-interface Platz { l: string; z?: Zweck; metric: Metric; unit: string; typ?: "bool" | "string"; ist: (e: HaEntitaet, t: string) => boolean }
-const einheit = (e: HaEntitaet, ...u: string[]) => u.includes(e.einheit), bin = (e: HaEntitaet) => domaene(e) === "binary_sensor", text = (e: HaEntitaet) => !e.einheit && /^(sensor|select|climate|water_heater)$/.test(domaene(e));
-const WW = /dhw|warm.?wasser|hot.?water|tap.?water|brauchwasser|speicher|(?<!sola)tank|bt6|bt7/i, SOLL = /target|set.?point|soll|request|desired|limit|min|max|curve|kurve/i, THERM = /\btherm(al|isch)|produc|produz|heat.?output|w(ä|ae)rme.?(leistung|menge|energie)|yield|erzeug|abgabe|deliver|generated|heating.?capacity/i, HEUTE = /today|heute|daily|tag\b|day|week|woche|month|monat|year|jahr|yesterday|gestern|last/i;
-const grad = (rx: RegExp, nicht = SOLL) => (e: HaEntitaet, t: string) => e.einheit === "°C" && rx.test(t) && !nicht.test(t);
+
+interface Platz {
+  l: string;
+  z?: Zweck;
+  metric: Metric;
+  unit: string;
+  typ?: "bool" | "string";
+  ist: (e: HaEntitaet, t: string) => boolean;
+}
+
+const einheit = (e: HaEntitaet, ...u: string[]) => u.includes(e.einheit);
+const bin = (e: HaEntitaet) => domaene(e) === "binary_sensor";
+const text = (e: HaEntitaet) => !e.einheit && /^(sensor|select|climate|water_heater)$/.test(domaene(e));
+const WW = /dhw|warm.?wasser|hot.?water|tap.?water|brauchwasser|speicher|(?<!sola)tank|bt6|bt7/i;
+const SOLL = /target|set.?point|soll|request|desired|limit|min|max|curve|kurve/i;
+
+const THERM =
+  /\btherm(al|isch)|produc|produz|heat.?output|w(ä|ae)rme.?(leistung|menge|energie)|yield|erzeug|abgabe|deliver|generated|heating.?capacity/i;
+
+const HEUTE = /today|heute|daily|tag\b|day|week|woche|month|monat|year|jahr|yesterday|gestern|last/i;
+
+const grad =
+  (rx: RegExp, nicht = SOLL) =>
+  (e: HaEntitaet, t: string) =>
+    e.einheit === "°C" && rx.test(t) && !nicht.test(t);
 
 export const PLAETZE: Record<Art, Platz[]> = {
   wp: [
     { l: "Leistung", metric: "power", unit: "W", ist: (e, t) => e.einheit === "W" && !THERM.test(t) },
-    { l: "Energie gesamt", metric: "energyTotal", unit: "kWh", ist: (e, t) => e.einheit === "kWh" && e.zaehler && !THERM.test(t) && !HEUTE.test(t) },
-    { l: "Wärmezähler", metric: "heatTotal", unit: "kWh", ist: (e, t) => e.einheit === "kWh" && e.zaehler && THERM.test(t) && !HEUTE.test(t) },
-    { l: "Heizleistung (thermisch)", z: "heizleistung", metric: "info", unit: "W", ist: (e, t) => e.einheit === "W" && THERM.test(t) && !WW.test(t) && !/cool|k(ü|ue)hl/i.test(t) },
-    { l: "Warmwasserleistung (thermisch)", z: "wwLeistung", metric: "info", unit: "W", ist: (e, t) => e.einheit === "W" && THERM.test(t) && WW.test(t) },
-    { l: "Betriebsmodus", z: "betriebsmodus", metric: "info", unit: "", typ: "string", ist: (e, t) => text(e) && domaene(e) !== "select" && /operat.*(mode|state)|betriebs.?(art|modus|zustand)|hvac.?(mode|action)|(system|heat.?pump|w(ä|ae)rmepumpen?).?(state|status|mode)|(?<!quiet.?)\bmode$/i.test(t) },
-    { l: "Warmwasserbetrieb", z: "wwBetrieb", metric: "info", unit: "", typ: "bool", ist: (e, t) => bin(e) && WW.test(t) && !/pump|error|fehler|st(ö|oe)rung|legion/i.test(t) },
-    { l: "Kompressorfrequenz", z: "kompressor", metric: "info", unit: "Hz", ist: (e, t) => (einheit(e, "Hz", "rpm", "%") || bin(e)) && /compressor|kompressor|verdichter|inverter.?freq/i.test(t) && !SOLL.test(t) },
-    { l: "Abtauung", z: "abtauung", metric: "info", unit: "", typ: "bool", ist: (e, t) => bin(e) && /defrost|abtau|enteis/i.test(t) },
-    { l: "Außentemperatur", z: "aussen", metric: "info", unit: "°C", ist: grad(/out(side|door)|au(ß|ss)en|ambient|bt1\b/i, /pipe|rohr|target|soll|curve|kurve|average|mittel/i) },
-    { l: "Vorlauftemperatur", z: "vorlauf", metric: "info", unit: "°C", ist: grad(/vorlauf|flow|supply|leaving|outlet|lwt|bt2\b|bt25/i, /target|soll|set.?point|eva|hex|bypass|discharge|curve|kurve|brine|\bsole/i) },
-    { l: "Rücklauftemperatur", z: "ruecklauf", metric: "info", unit: "°C", ist: grad(/r(ü|ue)cklauf|return|inlet|ewt|entering|bt3\b/i, /target|set.?point|soll|request|desired|limit|min|max|curve|kurve|brine|\bsole/i) },
+    {
+      l: "Energie gesamt",
+      metric: "energyTotal",
+      unit: "kWh",
+      ist: (e, t) => e.einheit === "kWh" && e.zaehler && !THERM.test(t) && !HEUTE.test(t),
+    },
+    {
+      l: "Wärmezähler",
+      metric: "heatTotal",
+      unit: "kWh",
+      ist: (e, t) => e.einheit === "kWh" && e.zaehler && THERM.test(t) && !HEUTE.test(t),
+    },
+    {
+      l: "Heizleistung (thermisch)",
+      z: "heizleistung",
+      metric: "info",
+      unit: "W",
+      ist: (e, t) => e.einheit === "W" && THERM.test(t) && !WW.test(t) && !/cool|k(ü|ue)hl/i.test(t),
+    },
+    {
+      l: "Warmwasserleistung (thermisch)",
+      z: "wwLeistung",
+      metric: "info",
+      unit: "W",
+      ist: (e, t) => e.einheit === "W" && THERM.test(t) && WW.test(t),
+    },
+    {
+      l: "Betriebsmodus",
+      z: "betriebsmodus",
+      metric: "info",
+      unit: "",
+      typ: "string",
+      ist: (e, t) =>
+        text(e) &&
+        domaene(e) !== "select" &&
+        /operat.*(mode|state)|betriebs.?(art|modus|zustand)|hvac.?(mode|action)|(system|heat.?pump|w(ä|ae)rmepumpen?).?(state|status|mode)|(?<!quiet.?)\bmode$/i.test(
+          t,
+        ),
+    },
+    {
+      l: "Warmwasserbetrieb",
+      z: "wwBetrieb",
+      metric: "info",
+      unit: "",
+      typ: "bool",
+      ist: (e, t) => bin(e) && WW.test(t) && !/pump|error|fehler|st(ö|oe)rung|legion/i.test(t),
+    },
+    {
+      l: "Kompressorfrequenz",
+      z: "kompressor",
+      metric: "info",
+      unit: "Hz",
+      ist: (e, t) =>
+        (einheit(e, "Hz", "rpm", "%") || bin(e)) &&
+        /compressor|kompressor|verdichter|inverter.?freq/i.test(t) &&
+        !SOLL.test(t),
+    },
+    {
+      l: "Abtauung",
+      z: "abtauung",
+      metric: "info",
+      unit: "",
+      typ: "bool",
+      ist: (e, t) => bin(e) && /defrost|abtau|enteis/i.test(t),
+    },
+    {
+      l: "Außentemperatur",
+      z: "aussen",
+      metric: "info",
+      unit: "°C",
+      ist: grad(/out(side|door)|au(ß|ss)en|ambient|bt1\b/i, /pipe|rohr|target|soll|curve|kurve|average|mittel/i),
+    },
+    {
+      l: "Vorlauftemperatur",
+      z: "vorlauf",
+      metric: "info",
+      unit: "°C",
+      ist: grad(
+        /vorlauf|flow|supply|leaving|outlet|lwt|bt2\b|bt25/i,
+        /target|soll|set.?point|eva|hex|bypass|discharge|curve|kurve|brine|\bsole/i,
+      ),
+    },
+    {
+      l: "Rücklauftemperatur",
+      z: "ruecklauf",
+      metric: "info",
+      unit: "°C",
+      ist: grad(
+        /r(ü|ue)cklauf|return|inlet|ewt|entering|bt3\b/i,
+        /target|set.?point|soll|request|desired|limit|min|max|curve|kurve|brine|\bsole/i,
+      ),
+    },
     { l: "Warmwassertemperatur", z: "wwTemperatur", metric: "info", unit: "°C", ist: grad(WW) },
-    { l: "Volumenstrom", z: "volumenstrom", metric: "info", unit: "l/min", ist: (e, t) => einheit(e, "L/min", "l/min", "m³/h", "L/h", "l/h") && !SOLL.test(t) },
-    { l: "Sole vom Erdreich", z: "soleEin", metric: "info", unit: "°C", ist: grad(/brine.*(\bin\b|inlet|from)|\bsole.*(ein|vom)|bt10\b/i) },
-    { l: "Sole zum Erdreich", z: "soleAus", metric: "info", unit: "°C", ist: grad(/brine.*(\bout\b|outlet|\bto\b)|\bsole.*(aus|zum)|bt11\b/i) },
+    {
+      l: "Volumenstrom",
+      z: "volumenstrom",
+      metric: "info",
+      unit: "l/min",
+      ist: (e, t) => einheit(e, "L/min", "l/min", "m³/h", "L/h", "l/h") && !SOLL.test(t),
+    },
+    {
+      l: "Sole vom Erdreich",
+      z: "soleEin",
+      metric: "info",
+      unit: "°C",
+      ist: grad(/brine.*(\bin\b|inlet|from)|\bsole.*(ein|vom)|bt10\b/i),
+    },
+    {
+      l: "Sole zum Erdreich",
+      z: "soleAus",
+      metric: "info",
+      unit: "°C",
+      ist: grad(/brine.*(\bout\b|outlet|\bto\b)|\bsole.*(aus|zum)|bt11\b/i),
+    },
   ],
   wallbox: [
-    { l: "Ladeleistung", metric: "power", unit: "W", ist: (e, t) => e.einheit === "W" && !SOLL.test(t) && !/grid|netz|solar|pv|haus|home|offered|available/i.test(t) },
-    { l: "Energie gesamt", metric: "energyTotal", unit: "kWh", ist: (e, t) => e.einheit === "kWh" && e.zaehler && !HEUTE.test(t) && !/session|sitzung|vorgang|current|grid|netz|solar/i.test(t) },
-    { l: "Status", z: "status", metric: "info", unit: "", typ: "string", ist: (e, t) => (text(e) && /stat(us|e)|charg.*mode.?3|mode3|car.?state|connector|plug|lade.?zustand/i.test(t) && !/error|fehler|reason|wifi|lock|firmware|update/i.test(t)) || (bin(e) && /plug|connected|car|cable|kabel|verbunden|angesteckt/i.test(t) && !/wifi|cloud|server|online|network|mqtt|internet/i.test(t)) },
-    { l: "Aktuelle Ladung", z: "sitzung", metric: "info", unit: "kWh", ist: (e, t) => e.einheit === "kWh" && /session|sitzung|vorgang|current|added/i.test(t) },
-    { l: "Ladestand", z: "ladestand", metric: "info", unit: "%", ist: (e, t) => e.einheit === "%" && /soc|battery|batterie|ladestand|akku/i.test(t) && !SOLL.test(t) },
+    {
+      l: "Ladeleistung",
+      metric: "power",
+      unit: "W",
+      ist: (e, t) => e.einheit === "W" && !SOLL.test(t) && !/grid|netz|solar|pv|haus|home|offered|available/i.test(t),
+    },
+    {
+      l: "Energie gesamt",
+      metric: "energyTotal",
+      unit: "kWh",
+      ist: (e, t) =>
+        e.einheit === "kWh" &&
+        e.zaehler &&
+        !HEUTE.test(t) &&
+        !/session|sitzung|vorgang|current|grid|netz|solar/i.test(t),
+    },
+    {
+      l: "Status",
+      z: "status",
+      metric: "info",
+      unit: "",
+      typ: "string",
+      ist: (e, t) =>
+        (text(e) &&
+          /stat(us|e)|charg.*mode.?3|mode3|car.?state|connector|plug|lade.?zustand/i.test(t) &&
+          !/error|fehler|reason|wifi|lock|firmware|update/i.test(t)) ||
+        (bin(e) &&
+          /plug|connected|car|cable|kabel|verbunden|angesteckt/i.test(t) &&
+          !/wifi|cloud|server|online|network|mqtt|internet/i.test(t)),
+    },
+    {
+      l: "Aktuelle Ladung",
+      z: "sitzung",
+      metric: "info",
+      unit: "kWh",
+      ist: (e, t) => e.einheit === "kWh" && /session|sitzung|vorgang|current|added/i.test(t),
+    },
+    {
+      l: "Ladestand",
+      z: "ladestand",
+      metric: "info",
+      unit: "%",
+      ist: (e, t) => e.einheit === "%" && /soc|battery|batterie|ladestand|akku/i.test(t) && !SOLL.test(t),
+    },
   ],
   auto: [
-    { l: "Ladestand", z: "ladestand", metric: "info", unit: "%", ist: (e, t) => e.einheit === "%" && (e.klasse === "battery" || /soc|state.?of.?charge|ladestand/i.test(t)) && !/12.?v|aux|limit|target|ziel|soll|key|schl(ü|ue)ssel/i.test(t) },
-    { l: "Reichweite", z: "reichweite", metric: "info", unit: "km", ist: (e, t) => e.einheit === "km" && /range|reichweite|autonomy/i.test(t) },
-    { l: "Kilometerstand", z: "kilometerstand", metric: "info", unit: "km", ist: (e, t) => e.einheit === "km" && /odometer|mileage|kilometer|tacho/i.test(t) },
-    { l: "Lädt", z: "laedt", metric: "info", unit: "", typ: "bool", ist: (e, t) => bin(e) && /charging|l(ä|ae)dt|laden/i.test(t) && !/plug|cable|kabel|port|scheduled|geplant/i.test(t) },
-    { l: "Angesteckt", z: "angesteckt", metric: "info", unit: "", typ: "bool", ist: (e, t) => bin(e) && /plug|cable|kabel|connected|verbunden|angesteckt|stecker/i.test(t) && !/online|cloud/i.test(t) },
-    { l: "Ladeziel", z: "ladeziel", metric: "info", unit: "%", ist: (e, t) => e.einheit === "%" && /charge.?limit|target|ladeziel|ladelimit|ziel/i.test(t) },
-    { l: "Standort", z: "standort", metric: "info", unit: "", typ: "string", ist: (e) => domaene(e) === "device_tracker" },
+    {
+      l: "Ladestand",
+      z: "ladestand",
+      metric: "info",
+      unit: "%",
+      ist: (e, t) =>
+        e.einheit === "%" &&
+        (e.klasse === "battery" || /soc|state.?of.?charge|ladestand/i.test(t)) &&
+        !/12.?v|aux|limit|target|ziel|soll|key|schl(ü|ue)ssel/i.test(t),
+    },
+    {
+      l: "Reichweite",
+      z: "reichweite",
+      metric: "info",
+      unit: "km",
+      ist: (e, t) => e.einheit === "km" && /range|reichweite|autonomy/i.test(t),
+    },
+    {
+      l: "Kilometerstand",
+      z: "kilometerstand",
+      metric: "info",
+      unit: "km",
+      ist: (e, t) => e.einheit === "km" && /odometer|mileage|kilometer|tacho/i.test(t),
+    },
+    {
+      l: "Lädt",
+      z: "laedt",
+      metric: "info",
+      unit: "",
+      typ: "bool",
+      ist: (e, t) =>
+        bin(e) && /charging|l(ä|ae)dt|laden/i.test(t) && !/plug|cable|kabel|port|scheduled|geplant/i.test(t),
+    },
+    {
+      l: "Angesteckt",
+      z: "angesteckt",
+      metric: "info",
+      unit: "",
+      typ: "bool",
+      ist: (e, t) =>
+        bin(e) && /plug|cable|kabel|connected|verbunden|angesteckt|stecker/i.test(t) && !/online|cloud/i.test(t),
+    },
+    {
+      l: "Ladeziel",
+      z: "ladeziel",
+      metric: "info",
+      unit: "%",
+      ist: (e, t) => e.einheit === "%" && /charge.?limit|target|ladeziel|ladelimit|ziel/i.test(t),
+    },
+    {
+      l: "Standort",
+      z: "standort",
+      metric: "info",
+      unit: "",
+      typ: "string",
+      ist: (e) => domaene(e) === "device_tracker",
+    },
   ],
 };
 
-const EVCC = /\bevcc\b|evcc[._]/i, AUTO = /vehicle|fahrzeug|\bauto\b|\bcar\b|tesla(?!.*wall)|\bvw\b|volkswagen|skoda|cupra|audi|bmw|mini\b|mercedes|smart\b|hyundai|kia|ioniq|\bev[369]\b|renault|zoe|peugeot|opel|fiat|polestar|volvo|\bid\.?[3457]|enyaq|leaf|nissan|ford|mustang|porsche|byd|\bmg[45]\b|dacia/i;
-const BOX = /wall.?box|wall.?connector|go.?e.?(charger|cp)|\bgoe\b|easee|zaptec|evse|openwb|keba|charge.?point|ocpp|juicebox|heidelberg.*(energy|control)|charger.*(ev|car)|ladestation|ladepunkt|warp.?\d?.?charger|alfen|elli\b|webasto|mennekes|amtron|abl\b.*emh/i;
-const WP = /heat.?pump|w(ä|ae)rmepumpe|aquarea|heisha|altherma|daikin.*(altherma|unit)|nibe|vitocal|arotherm|ecodan|ochsner|stiebel|wpl\b|lambda.*(eureka|heat|wp)|luxtronik|alpha.?innotec|novelan|idm\b|bosch.*compress|compress.?\d{4}|cs[56789]00|ems.?esp.*compress|therma.?v|samsung.*ehs|waterkotte|thermia|mypyllant/i;
+const EVCC = /\bevcc\b|evcc[._]/i;
+
+const AUTO =
+  /vehicle|fahrzeug|\bauto\b|\bcar\b|tesla(?!.*wall)|\bvw\b|volkswagen|skoda|cupra|audi|bmw|mini\b|mercedes|smart\b|hyundai|kia|ioniq|\bev[369]\b|renault|zoe|peugeot|opel|fiat|polestar|volvo|\bid\.?[3457]|enyaq|leaf|nissan|ford|mustang|porsche|byd|\bmg[45]\b|dacia/i;
+
+const BOX =
+  /wall.?box|wall.?connector|go.?e.?(charger|cp)|\bgoe\b|easee|zaptec|evse|openwb|keba|charge.?point|ocpp|juicebox|heidelberg.*(energy|control)|charger.*(ev|car)|ladestation|ladepunkt|warp.?\d?.?charger|alfen|elli\b|webasto|mennekes|amtron|abl\b.*emh/i;
+
+const WP =
+  /heat.?pump|w(ä|ae)rmepumpe|aquarea|heisha|altherma|daikin.*(altherma|unit)|nibe|vitocal|arotherm|ecodan|ochsner|stiebel|wpl\b|lambda.*(eureka|heat|wp)|luxtronik|alpha.?innotec|novelan|idm\b|bosch.*compress|compress.?\d{4}|cs[56789]00|ems.?esp.*compress|therma.?v|samsung.*ehs|waterkotte|thermia|mypyllant/i;
 
 // Welches der drei Geräte ist es? Der Name allein genügt nicht, es müssen passende Werte da sein.
 export function erkenne(name: string, l: HaEntitaet[]): Art | null {
-  const alles = `${name} ${l.map((e) => e.id).join(" ")}`, u = (...x: string[]) => l.some((e) => x.includes(e.einheit));
+  const alles = `${name} ${l.map((e) => e.id).join(" ")}`;
+  const u = (...x: string[]) => l.some((e) => x.includes(e.einheit));
   if (BOX.test(alles) && u("W", "kWh", "A")) return "wallbox";
   if (WP.test(alles) && !/tumble|dryer|trockner/i.test(alles) && u("W", "kWh", "°C", "Hz")) return "wp";
-  const soc = l.some((e) => PLAETZE.auto[0].ist(e, sinn(e, name))), km = l.some((e) => e.einheit === "km");
-  return soc && km && (AUTO.test(alles) || l.some((e) => /odometer|kilometerstand|mileage/i.test(e.id))) ? "auto" : null;
+  const soc = l.some((e) => PLAETZE.auto[0].ist(e, sinn(e, name)));
+  const km = l.some((e) => e.einheit === "km");
+  return soc && km && (AUTO.test(alles) || l.some((e) => /odometer|kilometerstand|mileage/i.test(e.id)))
+    ? "auto"
+    : null;
 }
-const sinn = (e: HaEntitaet, name: string) => `${e.id.split(".").slice(e.domaene && !e.id.startsWith(`${e.domaene}.`) ? -2 : 1).join(" ").replace(/_/g, " ")} ${e.name}`.split(name).join(" ").trim();
+
+const sinn = (e: HaEntitaet, name: string) =>
+  `${e.id
+    .split(".")
+    .slice(e.domaene && !e.id.startsWith(`${e.domaene}.`) ? -2 : 1)
+    .join(" ")
+    .replace(/_/g, " ")} ${e.name}`
+    .split(name)
+    .join(" ")
+    .trim();
+
 export const STROM: Record<string, number> = { "m³/h": 1000 / 60, "L/h": 1 / 60, "l/h": 1 / 60 };
+
 // Felder für ein erkanntes Gerät vorschlagen. Der Nutzer sieht und bestätigt sie vor dem Speichern.
 export function felderFuer(art: Art, name: string, l: HaEntitaet[]): SourceField[] {
-  const genommen = new Set<string>(), out: SourceField[] = [];
+  const genommen = new Set<string>();
+  const out: SourceField[] = [];
   for (const p of PLAETZE[art]) {
-    const e = l.filter((x) => !genommen.has(x.id) && p.ist(x, sinn(x, name))).sort((a, b) => Number(a.nebensache) - Number(b.nebensache) || sinn(a, name).length - sinn(b, name).length)[0]; if (!e) continue;
-    genommen.add(e.id); const faktor = p.unit === "l/min" ? STROM[e.einheit] : undefined;
-    out.push({ metric: p.metric, jsonPath: e.id, label: p.l, unit: p.unit, ...(p.z ? { zweck: p.z } : {}), valueType: bin(e) ? "bool" : p.typ ?? "number", ...(faktor ? { scale: faktor } : {}) });
+    const e = l
+      .filter((x) => !genommen.has(x.id) && p.ist(x, sinn(x, name)))
+      .sort((a, b) => Number(a.nebensache) - Number(b.nebensache) || sinn(a, name).length - sinn(b, name).length)[0];
+    if (!e) continue;
+    genommen.add(e.id);
+    const faktor = p.unit === "l/min" ? STROM[e.einheit] : undefined;
+    out.push({
+      metric: p.metric,
+      jsonPath: e.id,
+      label: p.l,
+      unit: p.unit,
+      ...(p.z ? { zweck: p.z } : {}),
+      valueType: bin(e) ? "bool" : (p.typ ?? "number"),
+      ...(faktor ? { scale: faktor } : {}),
+    });
   }
+
   // Ohne eigenen Sensor verrät die Klima-Entität, ob gerade geheizt oder gekühlt wird.
-  const k = art === "wp" ? l.find((e) => e.id.startsWith("climate.") && domaene(e) === "climate") : undefined; if (k && !out.some((f) => f.zweck === "betriebsmodus")) out.push({ metric: "info", jsonPath: `${k.id}#hvac_action`, label: "Betriebsmodus", zweck: "betriebsmodus", unit: "", valueType: "string" });
+  const k = art === "wp" ? l.find((e) => e.id.startsWith("climate.") && domaene(e) === "climate") : undefined;
+  if (k && !out.some((f) => f.zweck === "betriebsmodus")) {
+    out.push({
+      metric: "info",
+      jsonPath: `${k.id}#hvac_action`,
+      label: "Betriebsmodus",
+      zweck: "betriebsmodus",
+      unit: "",
+      valueType: "string",
+    });
+  }
+
   return out;
 }
+
 // Heizkessel: Vorschlag nach Einheit und Stichwort, etwa für ViCare oder EMS-ESP.
-const KWW = /warmwasser|trinkwasser|brauchwasser|speicher|boilertemp|dhw|hot.?water|tapwater|tank/i, KSOLL = /soll|ziel|target|setpoint|set.?temp/i;
+const KWW = /warmwasser|trinkwasser|brauchwasser|speicher|boilertemp|dhw|hot.?water|tapwater|tank/i;
+const KSOLL = /soll|ziel|target|setpoint|set.?temp/i;
+
 // Vermutete Bedeutung eines Kesselwerts nach seinem Namen. Nur als Vorschlag verwenden.
 export function kesselZweck(t: string, unit: string, bool: boolean): Zweck | undefined {
-  if (bool) return KWW.test(t) && !/pump/i.test(t) ? "wwBetrieb" : /brenner|flamme|burner|flame/i.test(t) ? "brenner" : undefined;
-  if (unit === "%") return /pump/i.test(t) ? "pumpe" : /modul|leistung|brenner|burner|power/i.test(t) ? "modulation" : undefined;
-  if (unit === "bar") return "druck"; if (unit !== "°C") return undefined;
+  if (bool) {
+    return KWW.test(t) && !/pump/i.test(t)
+      ? "wwBetrieb"
+      : /brenner|flamme|burner|flame/i.test(t)
+        ? "brenner"
+        : undefined;
+  }
+
+  if (unit === "%") {
+    return /pump/i.test(t) ? "pumpe" : /modul|leistung|brenner|burner|power/i.test(t) ? "modulation" : undefined;
+  }
+  if (unit === "bar") return "druck";
+  if (unit !== "°C") return undefined;
   if (/r(ü|ue|u)cklauf|return/i.test(t)) return KSOLL.test(t) ? undefined : "ruecklauf";
-  if (/abgas|flue|exhaust/i.test(t)) return "abgas"; if (/au(ß|ss)en|outdoor|outside/i.test(t)) return "aussen";
+  if (/abgas|flue|exhaust/i.test(t)) return "abgas";
+  if (/au(ß|ss)en|outdoor|outside/i.test(t)) return "aussen";
   if (KWW.test(t)) return KSOLL.test(t) ? "wwSoll" : "wwTemperatur";
   return /vorlauf|kessel|flow|supply|boiler/i.test(t) ? (KSOLL.test(t) ? "vorlaufSoll" : "vorlauf") : undefined;
 }
+
 export const ROLLE: Record<Art, { text: string; quelle: Partial<SourceConfig> }> = {
-  wp: { text: "Wärmepumpe", quelle: { role: "consumer", deviceType: "heatpump", wpAnbindung: "rest", persistLabels: ["Außentemperatur"] } },
-  wallbox: { text: "Wallbox", quelle: { role: "evcc", deviceType: "car" } }, auto: { text: "Elektroauto", quelle: { role: "pleosVehicle", intervalSec: 60 } },
+  wp: {
+    text: "Wärmepumpe",
+    quelle: { role: "consumer", deviceType: "heatpump", wpAnbindung: "rest", persistLabels: ["Außentemperatur"] },
+  },
+  wallbox: { text: "Wallbox", quelle: { role: "evcc", deviceType: "car" } },
+  auto: { text: "Elektroauto", quelle: { role: "pleosVehicle", intervalSec: 60 } },
 };
+
 // Was sollte der Nutzer an diesem Vorschlag prüfen?
 export function hinweisFuer(art: Art, name: string, l: HaEntitaet[], f: SourceField[]): string | undefined {
-  const alles = `${name} ${l.map((e) => e.id).join(" ")}`, hat = (x: Zweck | Metric) => f.some((y) => y.zweck === x || y.metric === x);
-  if (art === "wp" && /heisha|panasonic_heat_pump/i.test(alles)) return "Bindest du HeishaMon direkt an FLUX an, kann FLUX die Wärmepumpe auch steuern.";
-  if (art === "wp") return [!hat("power") && !hat("energyTotal") ? "Es fehlt ein Wert für den Stromverbrauch, wähle dafür Leistung oder Energie." : "", !hat("heizleistung") && !hat("heatTotal") ? "Ohne Heizleistung oder Wärmezähler gibt es keine Arbeitszahl." : ""].filter(Boolean).join(" ") || undefined;
-  if (art === "wallbox") return EVCC.test(alles) ? "Nutzt du evcc, binde es besser direkt an. Dann kann FLUX auch den Lademodus einstellen." : "Den Ladestand des Autos kannst du danach bei der Quelle ergänzen.";
-  return hat("standort") ? "Der Standort wird nur angezeigt. Fahrten speichert FLUX erst, wenn du es bei der Quelle einschaltest." : undefined;
+  const alles = `${name} ${l.map((e) => e.id).join(" ")}`;
+  const hat = (x: Zweck | Metric) => f.some((y) => y.zweck === x || y.metric === x);
+  if (art === "wp" && /heisha|panasonic_heat_pump/i.test(alles)) {
+    return "Bindest du HeishaMon direkt an FLUX an, kann FLUX die Wärmepumpe auch steuern.";
+  }
+
+  if (art === "wp") {
+    return (
+      [
+        !hat("power") && !hat("energyTotal")
+          ? "Es fehlt ein Wert für den Stromverbrauch, wähle dafür Leistung oder Energie."
+          : "",
+        !hat("heizleistung") && !hat("heatTotal")
+          ? "Ohne Heizleistung oder Wärmezähler gibt es keine Arbeitszahl."
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" ") || undefined
+    );
+  }
+
+  if (art === "wallbox") {
+    return EVCC.test(alles)
+      ? "Nutzt du evcc, binde es besser direkt an. Dann kann FLUX auch den Lademodus einstellen."
+      : "Den Ladestand des Autos kannst du danach bei der Quelle ergänzen.";
+  }
+
+  return hat("standort")
+    ? "Der Standort wird nur angezeigt. Fahrten speichert FLUX erst, wenn du es bei der Quelle einschaltest."
+    : undefined;
 }
 
 // ---- Gelesene Werte in die Zustände von Wallbox und Auto übersetzen --------------
 const suche = (r: SourceReadResult, z: Zweck) => mitZweck(r.display, z)?.value;
-const zahl = (v: unknown): number | undefined => (v == null || v === "" || typeof v === "boolean" || !Number.isFinite(Number(v)) ? undefined : Number(v));
+
+const zahl = (v: unknown): number | undefined =>
+  v == null || v === "" || typeof v === "boolean" || !Number.isFinite(Number(v)) ? undefined : Number(v);
+
 // Ladezustand nach IEC 61851 (A bis F) oder als Wort. null: nicht zu erkennen.
 export function ladeZustand(v: unknown): { verbunden: boolean; laedt: boolean } | null {
   if (typeof v === "boolean") return { verbunden: v, laedt: false };
-  const s = String(v ?? "").trim().toLowerCase().replace(/_/g, " "); if (!s) return null;
+  const s = String(v ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/_/g, " ");
+  if (!s) return null;
   if (/^[a-f][12]?$/.test(s)) return { verbunden: /^[bcd]/.test(s), laedt: /^[cd]/.test(s) };
   if (/wait(ing)?( for)? (a )?(car|vehicle|ev)\b/.test(s)) return { verbunden: false, laedt: false };
-  if (/disconnect|not connected|unplug|no (car|vehicle)|available|getrennt|nicht (verbunden|angesteckt)|kein (auto|fahrzeug)|frei|idle|standby|bereit$/.test(s) && !/await|suspend|wait/.test(s)) return { verbunden: false, laedt: false };
+  if (
+    /disconnect|not connected|unplug|no (car|vehicle)|available|getrennt|nicht (verbunden|angesteckt)|kein (auto|fahrzeug)|frei|idle|standby|bereit$/.test(
+      s,
+    ) &&
+    !/await|suspend|wait/.test(s)
+  ) {
+    return { verbunden: false, laedt: false };
+  }
+
   if (/^(charging|charge|l(ä|ae)dt|laden|charging.*)$/.test(s)) return { verbunden: true, laedt: true };
-  if (/connect|verbunden|angesteckt|plug|await|wait|ready|paus|suspend|complete|finish|fertig|beendet|preparing|stopped|gestoppt|wartet|not charging/.test(s)) return { verbunden: true, laedt: false };
+  if (
+    /connect|verbunden|angesteckt|plug|await|wait|ready|paus|suspend|complete|finish|fertig|beendet|preparing|stopped|gestoppt|wartet|not charging/.test(
+      s,
+    )
+  ) {
+    return { verbunden: true, laedt: false };
+  }
+
   return null;
 }
+
 // Werte einer Wallbox aus Home Assistant in dieselbe Form bringen wie die von evcc.
 export function wallboxZustand(r: SourceReadResult): EvccState {
-  const p = Math.max(0, r.values.power ?? 0), z = ladeZustand(suche(r, "status")), laedt = p > 200 || (z?.laedt === true && r.values.power == null), kwh = zahl(suche(r, "sitzung")), soc = zahl(suche(r, "ladestand"));
-  return { ok: true, nurLesen: true, connected: laedt || (z?.verbunden ?? false), statusBekannt: z != null, charging: laedt, chargePower: p, ...(kwh != null ? { chargedEnergy: kwh * 1000, sessionEnergy: kwh * 1000 } : {}), ...(soc != null ? { vehicleSoc: soc } : {}), ...(zahl(suche(r, "reichweite")) != null ? { vehicleRange: zahl(suche(r, "reichweite")) } : {}), ...(zahl(suche(r, "ladeziel")) ? { limitSoc: zahl(suche(r, "ladeziel")) } : {}) };
+  const p = Math.max(0, r.values.power ?? 0);
+  const z = ladeZustand(suche(r, "status"));
+  const laedt = p > 200 || (z?.laedt === true && r.values.power == null);
+  const kwh = zahl(suche(r, "sitzung"));
+  const soc = zahl(suche(r, "ladestand"));
+  return {
+    ok: true,
+    nurLesen: true,
+    connected: laedt || (z?.verbunden ?? false),
+    statusBekannt: z != null,
+    charging: laedt,
+    chargePower: p,
+    ...(kwh != null ? { chargedEnergy: kwh * 1000, sessionEnergy: kwh * 1000 } : {}),
+    ...(soc != null ? { vehicleSoc: soc } : {}),
+    ...(zahl(suche(r, "reichweite")) != null ? { vehicleRange: zahl(suche(r, "reichweite")) } : {}),
+    ...(zahl(suche(r, "ladeziel")) ? { limitSoc: zahl(suche(r, "ladeziel")) } : {}),
+  };
 }
+
 // Werte eines Autos aus Home Assistant in dieselbe Form bringen wie die der Hersteller.
 export function autoZustand(r: SourceReadResult, ort: { lat: number; lon: number } | null): PleosData {
-  const ja = (l: Zweck) => { const v = suche(r, l); return v == null ? null : typeof v === "boolean" ? v : /^(on|true|1|ja|charging|connected|plugged.*)$/i.test(String(v)); }, n = (l: Zweck) => zahl(suche(r, l)) ?? null, laedt = ja("laedt");
-  return { ok: true, lat: ort?.lat ?? null, lon: ort?.lon ?? null, soc: n("ladestand"), rangeKm: n("reichweite"), odometerKm: n("kilometerstand"), charging: laedt, pluggedIn: ja("angesteckt") ?? laedt, limitSoc: n("ladeziel") };
+  const ja = (l: Zweck) => {
+    const v = suche(r, l);
+    return v == null
+      ? null
+      : typeof v === "boolean"
+        ? v
+        : /^(on|true|1|ja|charging|connected|plugged.*)$/i.test(String(v));
+  };
+
+  const n = (l: Zweck) => zahl(suche(r, l)) ?? null;
+  const laedt = ja("laedt");
+  return {
+    ok: true,
+    lat: ort?.lat ?? null,
+    lon: ort?.lon ?? null,
+    soc: n("ladestand"),
+    rangeKm: n("reichweite"),
+    odometerKm: n("kilometerstand"),
+    charging: laedt,
+    pluggedIn: ja("angesteckt") ?? laedt,
+    limitSoc: n("ladeziel"),
+  };
 }

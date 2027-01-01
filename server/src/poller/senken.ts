@@ -48,6 +48,7 @@ function buildSinkVariables(abnehmer42c: number, prevStatus: Record<string, Sink
     vars[`${key}_leistung`] = prevStatus[sink.id]?.outputPowerW ?? sinkStatus[sink.id]?.outputPowerW ?? 0;
     vars[`${key}_max`] = sink.maxPowerW || 0;
   }
+
   return vars;
 }
 
@@ -66,6 +67,7 @@ export function sinkFormulaVariables(): Array<{ name: string; desc: string }> {
     out.push({ name: `${key}_leistung`, desc: `aktuelle Ausspeisung der Senke „${sink.name}" (W)` });
     out.push({ name: `${key}_max`, desc: `Maximalleistung der Senke „${sink.name}" (W)` });
   }
+
   return out;
 }
 
@@ -75,7 +77,7 @@ export function sinkFormulaVariables(): Array<{ name: string; desc: string }> {
 // die aktuell eingesetzten Variablenwerte (nur die in der Formel verwendeten).
 export function evalSinkFormula(
   formula: string,
-  baseSourceId?: string
+  baseSourceId?: string,
 ): { ok: boolean; value?: number; error?: string; usedVars?: Record<string, number> } {
   const names = sinkFormulaVariables().map((v) => v.name);
   const valid = validateFormula(formula, names);
@@ -89,6 +91,7 @@ export function evalSinkFormula(
     const p = powerOf(s.id);
     if (p > 0) abnehmer42c += p;
   }
+
   const vars = buildSinkVariables(abnehmer42c, sinkStatus);
   vars.haus = baseSourceId ? powerOf(baseSourceId) : 0;
 
@@ -99,6 +102,7 @@ export function evalSinkFormula(
   for (const n of valid.usedVars) if (n in vars) used[n] = Math.round(vars[n] * 10) / 10;
   return { ok: true, value: Math.round(r.value * 10) / 10, usedVars: used };
 }
+
 // Zwei Modi:
 //   1. Benutzerdefinierte Formel (sink.formula gesetzt und gültig): der Sollwert
 //      ergibt sich aus der Formel mit den Variablen aus buildSinkVariables().
@@ -106,7 +110,8 @@ export function evalSinkFormula(
 // Ergebnis wird auf [0 .. maxPowerW] geklemmt.
 // Bildet die Senke einen CT-Zähler nach? Eine Senke, die nur Daten per MQTT sendet, tut
 // das nie, auch wenn in ihr noch Zählereinstellungen von früher gespeichert sind.
-export const istCtSenke = (s: Sink): boolean => s.sinkRole !== "extHems" && (s.emulatedMeter === "ct002" || s.emulatedMeter === "ct003");
+export const istCtSenke = (s: Sink): boolean =>
+  s.sinkRole !== "extHems" && (s.emulatedMeter === "ct002" || s.emulatedMeter === "ct003");
 
 // Sollwerte aller Senken neu berechnen.
 export function computeSinks(): void {
@@ -137,8 +142,7 @@ export function computeSinks(): void {
     // (Speicher kontrolliert auf 0 W). Betrifft nur CT-emulierende Senken mit
     // gesetzter Basis-Quelle.
     const istCt = istCtSenke(sink);
-    const regelungBlind =
-      istCt && sink.enabled && !!sink.baseSourceId && !isFreshForControl(sink.baseSourceId);
+    const regelungBlind = istCt && sink.enabled && !!sink.baseSourceId && !isFreshForControl(sink.baseSourceId);
     if (regelungBlind) {
       const st = ensureStatus(sink.id + "@ctsafe");
       if (!st.offlineLogged) {
@@ -147,8 +151,10 @@ export function computeSinks(): void {
           "ct",
           `CT-Regelung '${sink.name}': keine frische Messung von '${base?.label ?? sink.baseSourceId}' – Speicher werden sicherheitshalber auf 0 gefahren (kein Blindregeln auf altem Wert).`,
         );
+
         st.offlineLogged = true;
       }
+
       ctSafeShutdown.add(sink.id);
       status[sink.id] = {
         id: sink.id,
@@ -162,17 +168,24 @@ export function computeSinks(): void {
         formulaError: null,
         lastUpdate: new Date().toISOString(),
       };
+
       continue;
     } else if (istCt) {
       // Wieder frische Messung -> Sicherheits-Fadeout aufheben und einmalige
       // Entwarnung, falls zuvor blind.
       if (ctSafeShutdown.has(sink.id)) {
         ctSafeShutdown.delete(sink.id);
-        db.addLog(db.LOG_LEVELS.info, "ct", `CT-Regelung '${sink.name}': Messung wieder frisch, normale Regelung aktiv.`);
+        db.addLog(
+          db.LOG_LEVELS.info,
+          "ct",
+          `CT-Regelung '${sink.name}': Messung wieder frisch, normale Regelung aktiv.`,
+        );
       }
+
       const st = sourceStatus[sink.id + "@ctsafe"];
       if (st) st.offlineLogged = false;
     }
+
     // Basis-Quelle (eigener Hauszähler) mit konfigurierbarem Faktor gewichten.
     // Beispiel: baseFactor 0.5 -> nur der halbe Hausverbrauch als Sollwert
     // (etwa um zwei Speicher gleichmäßig auf den Verbrauch aufzuteilen).
@@ -215,6 +228,7 @@ export function computeSinks(): void {
     } else {
       output = eigenBezug + offsetSum + abn;
     }
+
     // Netz-Zielwert: Standard 0 (Nulleinspeisung). Ein negativer Zielwert (z. B.
     // -10) bewirkt bewusst leichte Einspeisung statt Bezug – der Speicher regelt
     // dann so, dass am Netz -10 W stehen. Realisiert durch Abziehen des Zielwerts
@@ -234,9 +248,13 @@ export function computeSinks(): void {
     // die Speicherleistung – es hier zu klemmen wäre semantisch falsch und würde
     // die Begrenzung doppeln.
     if (sink.maxPowerW > 0 && !istCt) {
-      if (output > sink.maxPowerW) output = sink.maxPowerW;
-      else if (output < -sink.maxPowerW) output = -sink.maxPowerW;
+      if (output > sink.maxPowerW) {
+        output = sink.maxPowerW;
+      } else if (output < -sink.maxPowerW) {
+        output = -sink.maxPowerW;
+      }
     }
+
     if (!sink.enabled) output = 0;
     status[sink.id] = {
       id: sink.id,
@@ -251,12 +269,25 @@ export function computeSinks(): void {
       lastUpdate: new Date().toISOString(),
     };
   }
+
   sinkStatus = status;
 
   // --- Datenbereitstellung an externe HEMS (sinkRole "extHems") ---
   // Nach der Senkenberechnung sind alle Live-Größen aktuell. Für jede aktive
   // extHems-Senke die aktuellen Werte bündeln und (nur bei Änderung) publizieren.
-  const leer = (s: Sink): SinkStatus => ({ id: s.id, name: s.name, sinkRole: "extHems", baseSourceId: "", baseSourceLabel: "", enabled: s.enabled, outputPowerW: 0, eigenBezugW: 0, abnehmerBezugW: 0, lastUpdate: new Date().toISOString() });
+  const leer = (s: Sink): SinkStatus => ({
+    id: s.id,
+    name: s.name,
+    sinkRole: "extHems",
+    baseSourceId: "",
+    baseSourceLabel: "",
+    enabled: s.enabled,
+    outputPowerW: 0,
+    eigenBezugW: 0,
+    abnehmerBezugW: 0,
+    lastUpdate: new Date().toISOString(),
+  });
+
   for (const s of sinks) if (s.sinkRole === "extHems") status[s.id] = leer(s);
   const extHemsSinks = sinks.filter((s) => s.sinkRole === "extHems" && s.enabled !== false);
   if (extHemsSinks.length > 0) {
@@ -269,6 +300,7 @@ export function computeSinks(): void {
       if (s.sinkRole === "extHems" || s.enabled === false) continue;
       if (s.include42c) abgebbaresLimit += (s.maxPower42cW ?? 0) || (s.maxPowerW ?? 0);
     }
+
     const inp: ExtHemsInputs = {
       ueberschuss: live.gridPower < 0 ? -live.gridPower : 0,
       abgebbaresLimit,
@@ -281,18 +313,25 @@ export function computeSinks(): void {
       restertragHeute: live.restPvKwh ?? 0,
       warmwasserTemp: aktuelleSpeicherWaerme().tankUp,
     };
+
     const neededPubKeys = new Set<string>();
     for (const sink of extHemsSinks) {
-      if (sink.mqttIntern) neededPubKeys.add(publisherKey(INTERNER_BROKER));
-      else if (sink.mqttUrl) neededPubKeys.add(publisherKey(sink));
+      if (sink.mqttIntern) {
+        neededPubKeys.add(publisherKey(INTERNER_BROKER));
+      } else if (sink.mqttUrl) {
+        neededPubKeys.add(publisherKey(sink));
+      }
+
       publishExtHems(sink, inp, (msg) => log.warn("exthems", msg));
       status[sink.id].daten = extHemsStatus(sink, inp);
     }
+
     reconcilePublishers(neededPubKeys);
   } else {
     reconcilePublishers(new Set());
   }
 }
+
 // Schaltet den Ausfade-Modus (AC-Speicher sanft auf 0) der aktiven CT-Senke.
 // Von Regel-Aktionen (type "ctfade") und der Senkenseite genutzt. Gibt true
 // zurück, wenn eine CT-Senke gefunden und umgeschaltet wurde.
@@ -303,14 +342,19 @@ export function setCtFadeout(on: boolean): boolean {
   s.ctFadeout = on;
   // Ausfaden hat Vorrang: beim Einschalten werden "kein AC-Laden" und
   // "kein AC-Entladen" deaktiviert.
-  if (on) { s.ctNoAcCharge = false; s.ctNoAcDischarge = false; }
+  if (on) {
+    s.ctNoAcCharge = false;
+    s.ctNoAcDischarge = false;
+  }
   setSinks(list);
   return true;
 }
+
 // Liest, ob der CT-Ausfade-Schalter der aktiven CT-Senke an ist.
 export function getCtFadeout(): boolean {
   return sinks.some((x) => x.enabled && istCtSenke(x) && x.ctFadeout === true);
 }
+
 // Modus "kein AC-Laden": begrenzt den CT-Wert auf >= 0 (negative Werte, die den
 // Speicher zum Laden bewegen würden, werden auf 0 gekappt). Schließt sich mit dem
 // Ausfade-Modus gegenseitig aus.
@@ -323,10 +367,12 @@ export function setCtNoAcCharge(on: boolean): boolean {
   setSinks(list);
   return true;
 }
+
 // Dürfen die AC-Speicher gerade nicht laden?
 export function getCtNoAcCharge(): boolean {
   return sinks.some((x) => x.enabled && istCtSenke(x) && x.ctNoAcCharge === true);
 }
+
 // Modus "kein AC-Entladen": begrenzt den CT-Wert auf <= 0 (positive Werte, die den
 // Speicher zum Entladen bewegen würden, werden auf 0 gekappt). Das Laden bleibt
 // erlaubt. Schließt sich mit dem Ausfade-Modus aus, kann aber mit "kein AC-Laden"
@@ -340,10 +386,12 @@ export function setCtNoAcDischarge(on: boolean): boolean {
   setSinks(list);
   return true;
 }
+
 // Dürfen die AC-Speicher gerade nicht entladen?
 export function getCtNoAcDischarge(): boolean {
   return sinks.some((x) => x.enabled && istCtSenke(x) && x.ctNoAcDischarge === true);
 }
+
 // Laufzeit-Status aller Senken (für die Statusseite).
 export function getSinkStatus(): SinkStatus[] {
   return sinks.map(
@@ -359,9 +407,10 @@ export function getSinkStatus(): SinkStatus[] {
         eigenBezugW: 0,
         abnehmerBezugW: 0,
         lastUpdate: null,
-      }
+      },
   );
 }
+
 // Momentane Ausgabeleistung (W) einer Senke für die JSON-Schnittstelle.
 export function getSinkOutputPower(id: string): number | null {
   const st = sinkStatus[id];
@@ -390,12 +439,32 @@ export function getDiscoverySinkInfo(): Array<{ power: number; meter: "pro3em" |
     if (meter !== "pro3em" && meter !== "proem50" && meter !== "emg3") continue; // CT -> nicht via Shelly
     out.push({ power: sinkStatus[s.id]?.outputPowerW ?? 0, meter });
   }
+
   return out;
 }
 
 // Liefert Leistung, CT-Modell und die registrierten MACs der aktiven
 // Discovery-Senke – aber nur, wenn diese ein CT002/CT003 emuliert. Sonst null.
-export function getCtSinkInfo(): { power: number; model: "ct002" | "ct003"; ctMac: string; batteryMac: string; weights: Array<{ ip: string; weight: number }>; deadbandW: number; maxStepW: number; fadeout: boolean; fadeStepW: number; noAcCharge: boolean; noAcDischarge: boolean; maxTotalW: number; balanceStepW: number; balanceToleranceW: number; alternierendeEntladung: boolean; inFlightToleranz: number; inFlightMaxWarten: number; socByIp: Record<string, number> } | null {
+export function getCtSinkInfo(): {
+  power: number;
+  model: "ct002" | "ct003";
+  ctMac: string;
+  batteryMac: string;
+  weights: Array<{ ip: string; weight: number }>;
+  deadbandW: number;
+  maxStepW: number;
+  fadeout: boolean;
+  fadeStepW: number;
+  noAcCharge: boolean;
+  noAcDischarge: boolean;
+  maxTotalW: number;
+  balanceStepW: number;
+  balanceToleranceW: number;
+  alternierendeEntladung: boolean;
+  inFlightToleranz: number;
+  inFlightMaxWarten: number;
+  socByIp: Record<string, number>;
+} | null {
   // CT-Emulation hängt NICHT an useDiscovery (das gilt nur für die Shelly-
   // Broadcast-Erkennung). Ein CT wird über seine feste Identität angesprochen,
   // daher genügt: aktive Senke mit CT-Zählertyp.
@@ -417,10 +486,11 @@ export function getCtSinkInfo(): { power: number; model: "ct002" | "ct003"; ctMa
     const ip = tgt?.host;
     if (!ip) continue;
     // SoC von der Quelle selbst oder ihrer verknüpften Leistungs-/Batteriequelle.
-    const socRaw = lastRead[src.id]?.values.soc
-      ?? (src.powerSourceId ? lastRead[src.powerSourceId]?.values.soc : undefined);
+    const socRaw =
+      lastRead[src.id]?.values.soc ?? (src.powerSourceId ? lastRead[src.powerSourceId]?.values.soc : undefined);
     if (socRaw != null && Number.isFinite(socRaw)) socByIp[ip] = socRaw as number;
   }
+
   return {
     power: safeShutdown ? 0 : (sinkStatus[s.id]?.outputPowerW ?? 0),
     model: s.emulatedMeter as "ct002" | "ct003",
@@ -429,7 +499,7 @@ export function getCtSinkInfo(): { power: number; model: "ct002" | "ct003"; ctMa
     weights: Array.isArray(s.ctWeights) ? s.ctWeights : [],
     deadbandW: Number.isFinite(s.ctDeadbandW) ? (s.ctDeadbandW as number) : 0,
     maxStepW: Number.isFinite(s.ctMaxStepW) ? (s.ctMaxStepW as number) : 0,
-    fadeout: safeShutdown ? true : (s.ctFadeout === true),
+    fadeout: safeShutdown ? true : s.ctFadeout === true,
     fadeStepW: Number.isFinite(s.ctFadeStepW) ? (s.ctFadeStepW as number) : 0,
     noAcCharge: s.ctNoAcCharge === true,
     noAcDischarge: s.ctNoAcDischarge === true,

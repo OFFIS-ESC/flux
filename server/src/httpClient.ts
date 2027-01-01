@@ -48,7 +48,12 @@ export interface HttpGetOptions {
 // aktuell bleiben – es geht nur darum, echte Doppelabfragen im selben Moment zu
 // vermeiden, nicht darum, Daten über Zeit zu cachen.
 const CACHE_TTL_MS = 1500;
-interface CacheEntry { at: number; text: string; }
+
+interface CacheEntry {
+  at: number;
+  text: string;
+}
+
 const textCache = new Map<string, CacheEntry>();
 // Laufende Requests, damit parallele Abfragen derselben URL sich denselben
 // In-Flight-Request teilen (statt zwei gleichzeitige Verbindungen zu öffnen).
@@ -74,15 +79,18 @@ export function httpGetText(url: string, opts: HttpGetOptions = {}): Promise<str
   }
   const running = inFlight.get(key);
   if (running) return running;
-  const p = doHttpGetText(url, opts).then((text) => {
-    textCache.set(key, { at: Date.now(), text });
-    inFlight.delete(key);
-    pruneCache();
-    return text;
-  }).catch((e) => {
-    inFlight.delete(key);
-    throw e;
-  });
+  const p = doHttpGetText(url, opts)
+    .then((text) => {
+      textCache.set(key, { at: Date.now(), text });
+      inFlight.delete(key);
+      pruneCache();
+      return text;
+    })
+    .catch((e) => {
+      inFlight.delete(key);
+      throw e;
+    });
+
   inFlight.set(key, p);
   return p;
 }
@@ -90,6 +98,7 @@ export function httpGetText(url: string, opts: HttpGetOptions = {}): Promise<str
 // Entfernt veraltete Cache-Einträge. Läuft bei jedem abgeschlossenen Request und
 // hält den Cache klein (der Datenbestand ist ohnehin nur wenige Sekunden gültig).
 const CACHE_MAX_AGE_MS = 30000;
+
 function pruneCache(): void {
   const cutoff = Date.now() - CACHE_MAX_AGE_MS;
   for (const [k, v] of textCache) {
@@ -102,7 +111,13 @@ function doHttpGetText(url: string, opts: HttpGetOptions = {}): Promise<string> 
   const timeoutMs = opts.timeoutMs ?? 3000;
   return new Promise((resolve, reject) => {
     let u: URL;
-    try { u = new URL(url); } catch (e) { reject(e); return; }
+    try {
+      u = new URL(url);
+    } catch (e) {
+      reject(e);
+      return;
+    }
+
     const mod = u.protocol === "https:" ? https : http;
     const agent = u.protocol === "https:" ? httpsAgent : httpAgent;
 
@@ -111,22 +126,40 @@ function doHttpGetText(url: string, opts: HttpGetOptions = {}): Promise<string> 
     let watchdog: ReturnType<typeof setTimeout> | null = null;
 
     const cleanup = () => {
-      if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+      if (watchdog) {
+        clearTimeout(watchdog);
+        watchdog = null;
+      }
+
       if (req) {
         const r = req;
         req = null;
         // no-op error-Handler vor dem Zerstören: ein destroyter Socket kann noch
         // ein spätes 'error'-Event feuern (ECONNRESET, "socket hang up"); ohne
         // Handler würde das den Prozess crashen.
-        try { r.on("error", () => {}); } catch { /* ignore */ }
-        try { r.destroy(); } catch { /* ignore */ }
+        try {
+          r.on("error", () => {});
+        } catch {
+          /* ignore */
+        }
+
+        try {
+          r.destroy();
+        } catch {
+          /* ignore */
+        }
       }
     };
+
     const done = (err: Error | null, text?: string) => {
       if (settled) return;
       settled = true;
       cleanup();
-      if (err) reject(err); else resolve(text!);
+      if (err) {
+        reject(err);
+      } else {
+        resolve(text!);
+      }
     };
 
     req = mod.request(
@@ -147,9 +180,12 @@ function doHttpGetText(url: string, opts: HttpGetOptions = {}): Promise<string> 
           res.on("error", () => done(new Error(`HTTP ${status}`)));
           return;
         }
+
         let data = "";
         res.setEncoding("utf8");
-        res.on("data", (chunk) => { data += chunk; });
+        res.on("data", (chunk) => {
+          data += chunk;
+        });
         res.on("end", () => done(null, data));
         res.on("error", (e) => done(e));
       },

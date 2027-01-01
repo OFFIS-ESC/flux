@@ -29,6 +29,7 @@ function heishaInternAlle(base: string): Record<string, string> {
     const name = t.topic.split("/").pop();
     if (name) out[name] = t.lastPayload;
   }
+
   return out;
 }
 
@@ -54,25 +55,35 @@ interface Conn {
 }
 
 const conns = new Map<string, Conn>();
+
 // Zugangsdaten gehören als Prüfwert in den Schlüssel. Sonst bliebe nach einer Korrektur des
 // Passworts die alte Verbindung mit dem alten bestehen.
-const geheim = (c: MqttAuthConfig): string => createHash("sha256").update(JSON.stringify([c.mqttPassword, c.mqttClientCert, c.mqttClientKey, c.mqttCaCert, c.mqttRejectUnauthorized])).digest("hex");
+const geheim = (c: MqttAuthConfig): string =>
+  createHash("sha256")
+    .update(JSON.stringify([c.mqttPassword, c.mqttClientCert, c.mqttClientKey, c.mqttCaCert, c.mqttRejectUnauthorized]))
+    .digest("hex");
 
 // Eindeutiger Schlüssel je Verbindung (Broker + Auth-Parameter), damit Quellen
 // mit identischer Broker-Konfiguration sich eine Verbindung teilen, aber
 // unterschiedliche Zugangsdaten getrennte Verbindungen bekommen.
 const HA_URL = `mqtt://${HA_BROKER}`;
+
 function echt<T extends MqttAuthConfig>(c: T): T {
   if (c.mqttUrl !== HA_URL) return c;
-  const d = haDienst(); return { ...c, mqttUrl: d?.adresse ?? "", mqttAuthType: "userpass", mqttUsername: d?.benutzer, mqttPassword: d?.passwort, mqttCaCert: undefined };
+  const d = haDienst();
+  return {
+    ...c,
+    mqttUrl: d?.adresse ?? "",
+    mqttAuthType: "userpass",
+    mqttUsername: d?.benutzer,
+    mqttPassword: d?.passwort,
+    mqttCaCert: undefined,
+  };
 }
+
 function connKey(s: SourceConfig): string {
-  const src = echt(s); return [
-    src.mqttUrl ?? "",
-    src.mqttAuthType ?? "none",
-    src.mqttUsername ?? "",
-    geheim(src),
-  ].join("|");
+  const src = echt(s);
+  return [src.mqttUrl ?? "", src.mqttAuthType ?? "none", src.mqttUsername ?? "", geheim(src)].join("|");
 }
 
 // Gemeinsame MQTT-Auth-Felder (identisch bei Quellen und extHems-Senken), damit
@@ -107,6 +118,7 @@ function buildOptions(src: MqttAuthConfig): IClientOptions {
     opts.ca = src.mqttCaCert;
     opts.rejectUnauthorized = src.mqttRejectUnauthorized !== false;
   }
+
   return opts;
 }
 
@@ -126,25 +138,35 @@ function getOrCreateConn(s: SourceConfig, onLog?: (msg: string) => void): Conn |
     connected: false,
     lastError: null,
   };
+
   conns.set(key, conn);
 
   client.on("connect", () => {
     conn!.connected = true;
     conn!.lastError = null;
     // Alle bereits registrierten Topics (neu) abonnieren.
-    for (const t of conn!.topics) client.subscribe(t, (err) => {
-      if (err && onLog) onLog(`MQTT subscribe ${t}: ${err.message}`);
-    });
+    for (const t of conn!.topics) {
+      client.subscribe(t, (err) => {
+        if (err && onLog) onLog(`MQTT subscribe ${t}: ${err.message}`);
+      });
+    }
   });
-  client.on("reconnect", () => { if (onLog) onLog(`MQTT reconnect ${src.mqttUrl}`); });
-  client.on("close", () => { conn!.connected = false; });
+
+  client.on("reconnect", () => {
+    if (onLog) onLog(`MQTT reconnect ${src.mqttUrl}`);
+  });
+  client.on("close", () => {
+    conn!.connected = false;
+  });
   client.on("error", (err) => {
     conn!.lastError = err?.message ?? String(err);
     if (onLog) onLog(`MQTT error ${src.mqttUrl}: ${conn!.lastError}`);
   });
   client.on("message", (topic, payload, paket) => {
     // Vom Broker aufbewahrte Nachrichten können beliebig alt sein.
-    const v = conn!.lastPayload.get(topic), ts = Date.now(), abstand = v && !v.alt ? [...(v.abstaende ?? []), ts - v.ts].slice(-5) : v?.abstaende;
+    const v = conn!.lastPayload.get(topic);
+    const ts = Date.now();
+    const abstand = v && !v.alt ? [...(v.abstaende ?? []), ts - v.ts].slice(-5) : v?.abstaende;
     conn!.lastPayload.set(topic, { raw: payload.toString(), ts, alt: paket.retain, abstaende: abstand });
   });
 
@@ -168,11 +190,17 @@ export function ensureMqttSubscription(src: SourceConfig, onLog?: (msg: string) 
   }
 }
 
-export interface MqttPayload { raw: string; ts: number; alt?: boolean; abstaende?: number[]; }
+export interface MqttPayload {
+  raw: string;
+  ts: number;
+  alt?: boolean;
+  abstaende?: number[];
+}
 
 // Wie alt ist der letzte Wert, und in welchem Abstand meldet sich das Gerät üblicherweise?
 export function mqttAlter(src: SourceConfig): { ms: number; ueblich: number } {
-  const p = getMqttPayload(src); return { ms: !p || p.alt ? Infinity : Date.now() - p.ts, ueblich: Math.max(0, ...(p?.abstaende ?? [])) };
+  const p = getMqttPayload(src);
+  return { ms: !p || p.alt ? Infinity : Date.now() - p.ts, ueblich: Math.max(0, ...(p?.abstaende ?? [])) };
 }
 
 // Liefert die zuletzt für die Quelle empfangene Payload (oder null, wenn noch
@@ -209,6 +237,7 @@ export function getHeishaMqttValue(src: SourceConfig, name: string): string | nu
   }
   return null;
 }
+
 // Alle aktuell gecachten HeishaMon-Werte als {Name: rawValue} (für fields-Extraktion).
 export function getHeishaMqttAll(src: SourceConfig): Record<string, string> {
   if (heishaNutztInternenBroker(src)) return heishaInternAlle(src.heishaMqttBase ?? "");
@@ -221,12 +250,19 @@ export function getHeishaMqttAll(src: SourceConfig): Record<string, string> {
   }
   return out;
 }
+
 // Zeit seit der letzten Nachricht der Wärmepumpe, gleich welcher Datenpunkt.
 export function heishaMqttAlter(src: SourceConfig): number {
   const base = (src.heishaMqttBase ?? "").replace(/\/+$/, "");
-  const ts = heishaNutztInternenBroker(src) ? getMqttTopics().filter((t) => t.topic.startsWith(`${base}/`)).map((t) => t.lastTs) : [...(conns.get(connKey(src))?.lastPayload.values() ?? [])].map((p) => p.ts);
+  const ts = heishaNutztInternenBroker(src)
+    ? getMqttTopics()
+        .filter((t) => t.topic.startsWith(`${base}/`))
+        .map((t) => t.lastTs)
+    : [...(conns.get(connKey(src))?.lastPayload.values() ?? [])].map((p) => p.ts);
+
   return ts.length ? Date.now() - Math.max(...ts) : Infinity;
 }
+
 // Hat HeishaMon schon etwas gesendet?
 export function heishaMqttVorhanden(src: SourceConfig): boolean {
   if (heishaNutztInternenBroker(src)) return Object.keys(heishaInternAlle(src.heishaMqttBase ?? "")).length > 0;
@@ -239,23 +275,51 @@ export function heishaMqttVorhanden(src: SourceConfig): boolean {
 // MQTT-Properties gesteuert werden. Nutzt/öffnet die Verbindung anhand der
 // mqttUrl/Zugangsdaten der Quelle.
 export function publishMqtt(
-  src: SourceConfig, topic: string, payload: string, onLog?: (msg: string) => void,
+  src: SourceConfig,
+  topic: string,
+  payload: string,
+  onLog?: (msg: string) => void,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (!src.mqttUrl) { reject(new Error("keine MQTT-Broker-URL an der Quelle")); return; }
+    if (!src.mqttUrl) {
+      reject(new Error("keine MQTT-Broker-URL an der Quelle"));
+      return;
+    }
     const conn = getOrCreateConn(src, onLog);
-    if (!conn) { reject(new Error("MQTT-Verbindung konnte nicht hergestellt werden")); return; }
+    if (!conn) {
+      reject(new Error("MQTT-Verbindung konnte nicht hergestellt werden"));
+      return;
+    }
+
     const doPublish = () => {
       conn.client.publish(topic, payload, { qos: 0 }, (err) => {
-        if (err) reject(err); else resolve();
+        if (err) {
+          reject(err);
+        } else {
+          resolve();
+        }
       });
     };
-    if (conn.connected) doPublish();
-    else {
+
+    if (conn.connected) {
+      doPublish();
+    } else {
       // Kurz auf Verbindung warten.
       let done = false;
-      const to = setTimeout(() => { if (!done) { done = true; reject(new Error("MQTT-Verbindungs-Timeout")); } }, 5000);
-      conn.client.once("connect", () => { if (!done) { done = true; clearTimeout(to); doPublish(); } });
+      const to = setTimeout(() => {
+        if (!done) {
+          done = true;
+          reject(new Error("MQTT-Verbindungs-Timeout"));
+        }
+      }, 5000);
+
+      conn.client.once("connect", () => {
+        if (!done) {
+          done = true;
+          clearTimeout(to);
+          doPublish();
+        }
+      });
     }
   });
 }
@@ -266,17 +330,33 @@ export function publishMqtt(
 export function testMqttSource(s: SourceConfig, timeoutMs = 8000): Promise<{ raw: string }> {
   const src = echt(s);
   return new Promise((resolve, reject) => {
-    if (!src.mqttUrl) { reject(new Error(s.mqttUrl ? "Der Mosquitto broker von Home Assistant läuft nicht" : "Broker-URL fehlt")); return; }
-    if (!src.mqttTopic) { reject(new Error("Topic fehlt")); return; }
+    if (!src.mqttUrl) {
+      reject(new Error(s.mqttUrl ? "Der Mosquitto broker von Home Assistant läuft nicht" : "Broker-URL fehlt"));
+      return;
+    }
+    if (!src.mqttTopic) {
+      reject(new Error("Topic fehlt"));
+      return;
+    }
     let done = false;
     const client = mqtt.connect(src.mqttUrl, { ...buildOptions(src), reconnectPeriod: 0 });
     const finish = (err: Error | null, raw?: string) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      try { client.end(true); } catch { /* ignore */ }
-      if (err) reject(err); else resolve({ raw: raw ?? "" });
+      try {
+        client.end(true);
+      } catch {
+        /* ignore */
+      }
+
+      if (err) {
+        reject(err);
+      } else {
+        resolve({ raw: raw ?? "" });
+      }
     };
+
     const timer = setTimeout(
       () => finish(new Error("Zeitüberschreitung – keine Nachricht auf dem Topic empfangen")),
       timeoutMs,
@@ -286,6 +366,7 @@ export function testMqttSource(s: SourceConfig, timeoutMs = 8000): Promise<{ raw
         if (err) finish(new Error(`Abonnement fehlgeschlagen: ${err.message}`));
       });
     });
+
     client.on("message", (_topic, payload) => finish(null, payload.toString()));
     client.on("error", (err) => finish(new Error(err?.message ?? String(err))));
   });
@@ -299,19 +380,32 @@ export function reconcileMqtt(sources: SourceConfig[], onLog?: (msg: string) => 
       needed.add(connKey(s));
       ensureMqttSubscription(s, onLog);
     }
+
     // HeishaMon-MQTT-Wärmepumpe: alle Datenpunkte unter <base>/# abonnieren – aber
     // nur bei externem Broker. Am internen Broker liegen die Topics bereits im
     // Broker-Cache (mqttbroker.ts), es wird keine Client-Verbindung gebraucht.
-    if (s.wpAnbindung === "heishamon-mqtt" && s.enabled && s.heishaMqttBase && !heishaNutztInternenBroker(s) && s.mqttUrl) {
+    if (
+      s.wpAnbindung === "heishamon-mqtt" &&
+      s.enabled &&
+      s.heishaMqttBase &&
+      !heishaNutztInternenBroker(s) &&
+      s.mqttUrl
+    ) {
       const hmSrc = { ...s, connection: "mqtt" as const, mqttTopic: `${s.heishaMqttBase}/#` };
       needed.add(connKey(hmSrc));
       ensureMqttSubscription(hmSrc, onLog);
     }
   }
+
   // Nicht mehr benötigte Verbindungen schließen.
   for (const [key, conn] of conns) {
     if (!needed.has(key)) {
-      try { conn.client.end(true); } catch { /* ignore */ }
+      try {
+        conn.client.end(true);
+      } catch {
+        /* ignore */
+      }
+
       conns.delete(key);
     }
   }
@@ -328,16 +422,12 @@ interface PubConn {
   connected: boolean;
   lastError: string | null;
 }
+
 const pubConns = new Map<string, PubConn>();
 
 function pubKey(c: MqttAuthConfig): string {
   const cfg = echt(c);
-  return [
-    cfg.mqttUrl ?? "",
-    cfg.mqttAuthType ?? "none",
-    cfg.mqttUsername ?? "",
-    geheim(cfg),
-  ].join("|");
+  return [cfg.mqttUrl ?? "", cfg.mqttAuthType ?? "none", cfg.mqttUsername ?? "", geheim(cfg)].join("|");
 }
 
 function getOrCreatePubConn(c: MqttAuthConfig, onLog?: (msg: string) => void): PubConn | null {
@@ -348,8 +438,13 @@ function getOrCreatePubConn(c: MqttAuthConfig, onLog?: (msg: string) => void): P
   if (conn) return conn;
   const client = mqtt.connect(cfg.mqttUrl, buildOptions(cfg));
   conn = { client, connected: false, lastError: null };
-  client.on("connect", () => { conn!.connected = true; conn!.lastError = null; });
-  client.on("close", () => { conn!.connected = false; });
+  client.on("connect", () => {
+    conn!.connected = true;
+    conn!.lastError = null;
+  });
+  client.on("close", () => {
+    conn!.connected = false;
+  });
   client.on("error", (err) => {
     conn!.lastError = err?.message ?? String(err);
     if (onLog) onLog(`MQTT publish ${cfg.mqttUrl}: ${conn!.lastError}`);
@@ -385,7 +480,12 @@ export const publisherVerbunden = (cfg: MqttAuthConfig): boolean => pubConns.get
 export function reconcilePublishers(keys: Set<string>): void {
   for (const [key, conn] of pubConns) {
     if (!keys.has(key)) {
-      try { conn.client.end(true); } catch { /* ignore */ }
+      try {
+        conn.client.end(true);
+      } catch {
+        /* ignore */
+      }
+
       pubConns.delete(key);
     }
   }

@@ -30,70 +30,257 @@ interface DataTable {
 
 // Reihenfolge bewusst: erst die feinen Viertelstundenwerte, dann Aggregate.
 export const DATA_TABLES: DataTable[] = [
-  { table: "viertelstunden", timeCol: "ts", kind: "vs",
-    columns: ["ts", "eingespeist", "bezogen", "verbrauch", "eingespeistPv", "eingespeistBatt", "verbrauchPv", "verbrauchSpeicher", "eingespeist42cPv", "eingespeist42cBatt"],
-    conflict: ["ts"] },
-  { table: "consumer_viertelstunden", timeCol: "ts", kind: "vs",
-    columns: ["ts", "consumer", "verbrauch"], conflict: ["ts", "consumer"] },
-  { table: "pv_viertelstunden", timeCol: "ts", kind: "vs",
-    columns: ["ts", "source", "ertrag"], conflict: ["ts", "source"] },
-  { table: "sharing_viertelstunden", timeCol: "ts", kind: "vs",
-    columns: ["ts", "source", "bezogen"], conflict: ["ts", "source"] },
-  { table: "wasser_viertelstunden", timeCol: "ts", kind: "vs",
-    columns: ["ts", "liter"], conflict: ["ts"] },
-  { table: "waerme_viertelstunden", timeCol: "ts", kind: "vs",
-    columns: ["ts", "source", "kwh", "stand"], conflict: ["ts", "source"] },
-  { table: "brennstoff_viertelstunden", timeCol: "ts", kind: "vs",
-    columns: ["ts", "source", "menge", "ww"], conflict: ["ts", "source"] },
-  { table: "brennstoff_ablesung", timeCol: "tag", kind: "date",
-    columns: ["source", "tag", "stand"], conflict: ["source", "tag"] },
-  { table: "brennstoff_lieferung", timeCol: "tag", kind: "date",
-    columns: ["id", "art", "tag", "menge", "betrag"], conflict: ["art", "tag", "menge", "betrag"] },
-  { table: "wp_data", timeCol: "ts", kind: "ts",
-    columns: ["ts", "label", "value"], conflict: ["ts", "label"] },
-  { table: "device_data", timeCol: "ts", kind: "ts",
-    columns: ["source_id", "ts", "label", "value"], conflict: ["source_id", "ts", "label"] },
-  { table: "device_power", timeCol: "ts", kind: "ts",
-    columns: ["source_id", "ts", "value"], conflict: ["source_id", "ts"] },
-  { table: "warmwasser_data", timeCol: "ts", kind: "ts",
-    columns: ["ts", "tankUp", "tankDown"], conflict: ["ts"] },
-  { table: "warmwasser_weitere", timeCol: "ts", kind: "ts",
-    columns: ["source", "ts", "tankUp", "tankDown"], conflict: ["source", "ts"] },
-  { table: "wp_kpi_weitere", timeCol: "tag", kind: "date",
-    columns: ["source", "tag", "kompressorH", "heizH", "wwH", "energieKwh", "energieStandbyKwh", "energieHeizKwh", "energieWwKwh", "energieKuehlKwh", "waermeKwh", "waermeHeizKwh", "waermeWwKwh", "kaelteKwh", "energiePumpeKwh", "takte", "abtauungen", "pvKwh", "pvSpeicherKwh", "aussenTempTag", "aussenTempBetrieb", "aussenTempHeiz", "aussenTempWw", "endKompLief", "endAbtau", "kompHzMin", "kompHzMax", "kompHzMittel"],
-    conflict: ["source", "tag"] },
-  { table: "wp_kpi_tag", timeCol: "tag", kind: "date",
-    columns: ["tag", "kompressorH", "heizH", "wwH", "energieKwh", "energieStandbyKwh", "energieHeizKwh", "energieWwKwh", "energieKuehlKwh", "waermeKwh", "waermeHeizKwh", "waermeWwKwh", "kaelteKwh", "takte", "abtauungen", "pvKwh", "pvSpeicherKwh", "aussenTempTag", "aussenTempBetrieb", "aussenTempHeiz", "aussenTempWw", "energiePumpeKwh", "endKompLief", "endAbtau", "kompHzMin", "kompHzMax", "kompHzMittel"],
-    conflict: ["tag"] },
-  { table: "history", timeCol: "date", kind: "date",
-    columns: ["date", "verbrauch", "pvSpeicher", "netzbezug", "eingespeist", "autarkie", "pvDirekt", "speicher", "eingespeist42cPv", "eingespeist42cSpeicher"],
-    conflict: ["date"] },
-  { table: "spotpreise", timeCol: "date", kind: "date",
-    columns: ["date", "prices", "fetched"], conflict: ["date"] },
-  { table: "drosselungen", timeCol: "date", kind: "date",
-    columns: ["id", "date", "value", "source"], conflict: ["date", "value", "source"] },
-  { table: "pv_prognose", timeCol: "date", kind: "date",
-    columns: ["date", "anlage_id", "anlage_name", "slots", "kwh_total", "updated_at"], conflict: ["date", "anlage_id", "updated_at"] },
-  { table: "co2_log", timeCol: "ts", kind: "vs",
-    columns: ["ts", "intensitaet", "netzbezugKwh", "emissionenG", "eingespeistKwh", "vermiedenEinspeisungG", "eigenverbrauchKwh", "vermiedenEigenG"], conflict: ["ts"] },
-  { table: "fuel_log", timeCol: "ts", kind: "ts",
-    columns: ["source_id", "ts", "e5", "e10", "diesel"], conflict: ["source_id", "ts"] },
-  { table: "wetter_stunde", timeCol: "ts", kind: "ts",
-    columns: ["ts", "temperature", "cloudCover", "humidity", "sunshineMin", "solar", "stand"], conflict: ["ts"] },
-  { table: "vehicle_pos", timeCol: "ts", kind: "ts",
-    columns: ["source_id", "ts", "lat", "lon", "soc"], conflict: ["source_id", "ts"] },
-  { table: "wasser_zaehler", timeCol: "ts", kind: "ts",
-    columns: ["ts", "stand"], conflict: ["ts"] },
-  { table: "sauger_reinigungen", timeCol: "start", kind: "ts",
-    columns: ["quelle", "start", "minuten", "m2", "art", "raeume", "auftrag", "fertig"], conflict: ["quelle", "start"] },
-  { table: "wp_power", timeCol: "ts", kind: "ts",
-    columns: ["ts", "value"], conflict: ["ts"] },
+  {
+    table: "viertelstunden",
+    timeCol: "ts",
+    kind: "vs",
+    columns: [
+      "ts",
+      "eingespeist",
+      "bezogen",
+      "verbrauch",
+      "eingespeistPv",
+      "eingespeistBatt",
+      "verbrauchPv",
+      "verbrauchSpeicher",
+      "eingespeist42cPv",
+      "eingespeist42cBatt",
+    ],
+    conflict: ["ts"],
+  },
+  {
+    table: "consumer_viertelstunden",
+    timeCol: "ts",
+    kind: "vs",
+    columns: ["ts", "consumer", "verbrauch"],
+    conflict: ["ts", "consumer"],
+  },
+  {
+    table: "pv_viertelstunden",
+    timeCol: "ts",
+    kind: "vs",
+    columns: ["ts", "source", "ertrag"],
+    conflict: ["ts", "source"],
+  },
+  {
+    table: "sharing_viertelstunden",
+    timeCol: "ts",
+    kind: "vs",
+    columns: ["ts", "source", "bezogen"],
+    conflict: ["ts", "source"],
+  },
+  { table: "wasser_viertelstunden", timeCol: "ts", kind: "vs", columns: ["ts", "liter"], conflict: ["ts"] },
+  {
+    table: "waerme_viertelstunden",
+    timeCol: "ts",
+    kind: "vs",
+    columns: ["ts", "source", "kwh", "stand"],
+    conflict: ["ts", "source"],
+  },
+  {
+    table: "brennstoff_viertelstunden",
+    timeCol: "ts",
+    kind: "vs",
+    columns: ["ts", "source", "menge", "ww"],
+    conflict: ["ts", "source"],
+  },
+  {
+    table: "brennstoff_ablesung",
+    timeCol: "tag",
+    kind: "date",
+    columns: ["source", "tag", "stand"],
+    conflict: ["source", "tag"],
+  },
+  {
+    table: "brennstoff_lieferung",
+    timeCol: "tag",
+    kind: "date",
+    columns: ["id", "art", "tag", "menge", "betrag"],
+    conflict: ["art", "tag", "menge", "betrag"],
+  },
+  { table: "wp_data", timeCol: "ts", kind: "ts", columns: ["ts", "label", "value"], conflict: ["ts", "label"] },
+  {
+    table: "device_data",
+    timeCol: "ts",
+    kind: "ts",
+    columns: ["source_id", "ts", "label", "value"],
+    conflict: ["source_id", "ts", "label"],
+  },
+  {
+    table: "device_power",
+    timeCol: "ts",
+    kind: "ts",
+    columns: ["source_id", "ts", "value"],
+    conflict: ["source_id", "ts"],
+  },
+  { table: "warmwasser_data", timeCol: "ts", kind: "ts", columns: ["ts", "tankUp", "tankDown"], conflict: ["ts"] },
+  {
+    table: "warmwasser_weitere",
+    timeCol: "ts",
+    kind: "ts",
+    columns: ["source", "ts", "tankUp", "tankDown"],
+    conflict: ["source", "ts"],
+  },
+  {
+    table: "wp_kpi_weitere",
+    timeCol: "tag",
+    kind: "date",
+    columns: [
+      "source",
+      "tag",
+      "kompressorH",
+      "heizH",
+      "wwH",
+      "energieKwh",
+      "energieStandbyKwh",
+      "energieHeizKwh",
+      "energieWwKwh",
+      "energieKuehlKwh",
+      "waermeKwh",
+      "waermeHeizKwh",
+      "waermeWwKwh",
+      "kaelteKwh",
+      "energiePumpeKwh",
+      "takte",
+      "abtauungen",
+      "pvKwh",
+      "pvSpeicherKwh",
+      "aussenTempTag",
+      "aussenTempBetrieb",
+      "aussenTempHeiz",
+      "aussenTempWw",
+      "endKompLief",
+      "endAbtau",
+      "kompHzMin",
+      "kompHzMax",
+      "kompHzMittel",
+    ],
+    conflict: ["source", "tag"],
+  },
+  {
+    table: "wp_kpi_tag",
+    timeCol: "tag",
+    kind: "date",
+    columns: [
+      "tag",
+      "kompressorH",
+      "heizH",
+      "wwH",
+      "energieKwh",
+      "energieStandbyKwh",
+      "energieHeizKwh",
+      "energieWwKwh",
+      "energieKuehlKwh",
+      "waermeKwh",
+      "waermeHeizKwh",
+      "waermeWwKwh",
+      "kaelteKwh",
+      "takte",
+      "abtauungen",
+      "pvKwh",
+      "pvSpeicherKwh",
+      "aussenTempTag",
+      "aussenTempBetrieb",
+      "aussenTempHeiz",
+      "aussenTempWw",
+      "energiePumpeKwh",
+      "endKompLief",
+      "endAbtau",
+      "kompHzMin",
+      "kompHzMax",
+      "kompHzMittel",
+    ],
+    conflict: ["tag"],
+  },
+  {
+    table: "history",
+    timeCol: "date",
+    kind: "date",
+    columns: [
+      "date",
+      "verbrauch",
+      "pvSpeicher",
+      "netzbezug",
+      "eingespeist",
+      "autarkie",
+      "pvDirekt",
+      "speicher",
+      "eingespeist42cPv",
+      "eingespeist42cSpeicher",
+    ],
+    conflict: ["date"],
+  },
+  { table: "spotpreise", timeCol: "date", kind: "date", columns: ["date", "prices", "fetched"], conflict: ["date"] },
+  {
+    table: "drosselungen",
+    timeCol: "date",
+    kind: "date",
+    columns: ["id", "date", "value", "source"],
+    conflict: ["date", "value", "source"],
+  },
+  {
+    table: "pv_prognose",
+    timeCol: "date",
+    kind: "date",
+    columns: ["date", "anlage_id", "anlage_name", "slots", "kwh_total", "updated_at"],
+    conflict: ["date", "anlage_id", "updated_at"],
+  },
+  {
+    table: "co2_log",
+    timeCol: "ts",
+    kind: "vs",
+    columns: [
+      "ts",
+      "intensitaet",
+      "netzbezugKwh",
+      "emissionenG",
+      "eingespeistKwh",
+      "vermiedenEinspeisungG",
+      "eigenverbrauchKwh",
+      "vermiedenEigenG",
+    ],
+    conflict: ["ts"],
+  },
+  {
+    table: "fuel_log",
+    timeCol: "ts",
+    kind: "ts",
+    columns: ["source_id", "ts", "e5", "e10", "diesel"],
+    conflict: ["source_id", "ts"],
+  },
+  {
+    table: "wetter_stunde",
+    timeCol: "ts",
+    kind: "ts",
+    columns: ["ts", "temperature", "cloudCover", "humidity", "sunshineMin", "solar", "stand"],
+    conflict: ["ts"],
+  },
+  {
+    table: "vehicle_pos",
+    timeCol: "ts",
+    kind: "ts",
+    columns: ["source_id", "ts", "lat", "lon", "soc"],
+    conflict: ["source_id", "ts"],
+  },
+  { table: "wasser_zaehler", timeCol: "ts", kind: "ts", columns: ["ts", "stand"], conflict: ["ts"] },
+  {
+    table: "sauger_reinigungen",
+    timeCol: "start",
+    kind: "ts",
+    columns: ["quelle", "start", "minuten", "m2", "art", "raeume", "auftrag", "fertig"],
+    conflict: ["quelle", "start"],
+  },
+  { table: "wp_power", timeCol: "ts", kind: "ts", columns: ["ts", "value"], conflict: ["ts"] },
   // Anomalie-Historie + Feedback: AUTOINCREMENT-id (beim Import weglassen, s.u.);
   // Conflict über ts, um dasselbe Ereignis nicht doppelt zu importieren.
-  { table: "anomalie_log", timeCol: "ts", kind: "ts",
-    columns: ["id", "ts", "data"], conflict: ["ts", "data"] },
-  { table: "anomalie_feedback", timeCol: "ts", kind: "ts",
-    columns: ["id", "anom_id", "ts", "feedback", "data"], conflict: ["anom_id", "ts"] },
+  { table: "anomalie_log", timeCol: "ts", kind: "ts", columns: ["id", "ts", "data"], conflict: ["ts", "data"] },
+  {
+    table: "anomalie_feedback",
+    timeCol: "ts",
+    kind: "ts",
+    columns: ["id", "anom_id", "ts", "feedback", "data"],
+    conflict: ["anom_id", "ts"],
+  },
 ];
 
 // Menschlich lesbare Bezeichnungen (für die UI und den Import-Bericht).
@@ -152,28 +339,60 @@ export interface DataExportResult {
 
 // Zählt nur die Datensätze je Tabelle im Tagesbereich, ohne die Daten selbst zu
 // laden – für die Export-Vorschau (schnell, auch bei großen Zeiträumen).
-export function countDataExport(vonDate: string, bisDate: string): {
-  von: string; bis: string; counts: Record<string, number>; total: number;
+export function countDataExport(
+  vonDate: string,
+  bisDate: string,
+): {
+  von: string;
+  bis: string;
+  counts: Record<string, number>;
+  total: number;
 } {
   const counts: Record<string, number> = {};
   let total = 0;
   for (const dt of DATA_TABLES) {
     const [lo, hi] = rangeBounds(dt.kind, vonDate, bisDate);
-    const r = db.prepare(
-      `SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`
-    ).get(lo, hi) as { c: number };
+    const r = db
+      .prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`)
+      .get(lo, hi) as { c: number };
     counts[dt.table] = r.c;
     total += r.c;
   }
+
   return { von: vonDate, bis: bisDate, counts, total };
 }
 
-export interface ReihenUmfang { quelle: string; n: number; reihen: Array<{ tabelle: "device_data" | "device_power"; label: string; n: number }> }
+export interface ReihenUmfang {
+  quelle: string;
+  n: number;
+  reihen: Array<{ tabelle: "device_data" | "device_power"; label: string; n: number }>;
+}
+
 // Woher kommen die Messreihen der Geräte? Datensätze je Quelle und Messwert, die größten zuerst.
 export function reihenUmfang(vonDate: string, bisDate: string): ReihenUmfang[] {
-  const [lo, hi] = rangeBounds("ts", vonDate, bisDate), m = new Map<string, ReihenUmfang>(), plus = (quelle: string, r: ReihenUmfang["reihen"][number]) => { const x = m.get(quelle) ?? { quelle, n: 0, reihen: [] }; x.n += r.n; x.reihen.push(r); m.set(quelle, x); };
-  for (const r of db.prepare("SELECT source_id q, label l, COUNT(*) n FROM device_data WHERE ts >= ? AND ts <= ? GROUP BY source_id, label").all(lo, hi) as unknown as Array<{ q: string; l: string; n: number }>) plus(r.q, { tabelle: "device_data", label: r.l, n: r.n });
-  for (const r of db.prepare("SELECT source_id q, COUNT(*) n FROM device_power WHERE ts >= ? AND ts <= ? GROUP BY source_id").all(lo, hi) as unknown as Array<{ q: string; n: number }>) plus(r.q, { tabelle: "device_power", label: "Leistung", n: r.n });
+  const [lo, hi] = rangeBounds("ts", vonDate, bisDate);
+  const m = new Map<string, ReihenUmfang>();
+  const plus = (quelle: string, r: ReihenUmfang["reihen"][number]) => {
+    const x = m.get(quelle) ?? { quelle, n: 0, reihen: [] };
+    x.n += r.n;
+    x.reihen.push(r);
+    m.set(quelle, x);
+  };
+
+  for (const r of db
+    .prepare(
+      "SELECT source_id q, label l, COUNT(*) n FROM device_data WHERE ts >= ? AND ts <= ? GROUP BY source_id, label",
+    )
+    .all(lo, hi) as unknown as Array<{ q: string; l: string; n: number }>) {
+    plus(r.q, { tabelle: "device_data", label: r.l, n: r.n });
+  }
+
+  for (const r of db
+    .prepare("SELECT source_id q, COUNT(*) n FROM device_power WHERE ts >= ? AND ts <= ? GROUP BY source_id")
+    .all(lo, hi) as unknown as Array<{ q: string; n: number }>) {
+    plus(r.q, { tabelle: "device_power", label: "Leistung", n: r.n });
+  }
+
   return [...m.values()].map((x) => ({ ...x, reihen: x.reihen.sort((a, b) => b.n - a.n) })).sort((a, b) => b.n - a.n);
 }
 
@@ -183,12 +402,16 @@ export function buildDataExport(vonDate: string, bisDate: string): DataExportRes
   const counts: Record<string, number> = {};
   for (const dt of DATA_TABLES) {
     const [lo, hi] = rangeBounds(dt.kind, vonDate, bisDate);
-    const rows = db.prepare(
-      `SELECT ${dt.columns.join(", ")} FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ? ORDER BY ${dt.timeCol} ASC`
-    ).all(lo, hi) as any[];
+    const rows = db
+      .prepare(
+        `SELECT ${dt.columns.join(", ")} FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ? ORDER BY ${dt.timeCol} ASC`,
+      )
+      .all(lo, hi) as any[];
+
     tables[dt.table] = rows;
     counts[dt.table] = rows.length;
   }
+
   return {
     version: DATA_EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
@@ -203,9 +426,11 @@ export function buildDataExport(vonDate: string, bisDate: string): DataExportRes
 // wird ermittelt, wie viele Datensätze im Zielbereich bereits existieren (für die
 // Überschreib-Rückfrage).
 export function inspectDataImport(obj: any): {
-  version: number; von: string; bis: string;
-  counts: Record<string, number>;      // enthaltene Datensätze je Tabelle
-  existing: Record<string, number>;    // bereits vorhandene im selben Bereich
+  version: number;
+  von: string;
+  bis: string;
+  counts: Record<string, number>; // enthaltene Datensätze je Tabelle
+  existing: Record<string, number>; // bereits vorhandene im selben Bereich
   totalIncoming: number;
   totalExisting: number;
 } {
@@ -224,15 +449,16 @@ export function inspectDataImport(obj: any): {
     totalIncoming += rows.length;
     if (rows.length > 0 && von && bis) {
       const [lo, hi] = rangeBounds(dt.kind, von, bis);
-      const ex = db.prepare(
-        `SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`
-      ).get(lo, hi) as { c: number };
+      const ex = db
+        .prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`)
+        .get(lo, hi) as { c: number };
       existing[dt.table] = ex.c;
       totalExisting += ex.c;
     } else {
       existing[dt.table] = 0;
     }
   }
+
   return { version: Number(obj.version ?? 0), von, bis, counts, existing, totalIncoming, totalExisting };
 }
 
@@ -253,30 +479,53 @@ export function applyDataImport(obj: any, mode: "overwrite" | "skip"): Record<st
   try {
     for (const dt of DATA_TABLES) {
       const rows: any[] = Array.isArray(obj.tables?.[dt.table]) ? obj.tables[dt.table] : [];
-      if (rows.length === 0) { written[dt.table] = 0; continue; }
+      if (rows.length === 0) {
+        written[dt.table] = 0;
+        continue;
+      }
       if (mode === "overwrite" && von && bis) {
         const [lo, hi] = rangeBounds(dt.kind, von, bis);
         db.prepare(`DELETE FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`).run(lo, hi);
       }
       // Tabellen mit fortlaufender Nummer: Die Nummer wird neu vergeben, sonst träfe sie auf
       // fremde Datensätze. Ob es den Datensatz schon gibt, entscheidet dann sein Inhalt.
-      const nummeriert = dt.columns.includes("id"), cols = dt.columns.filter((c) => c !== "id"), ph = cols.map(() => "?").join(", ");
-      const skip = mode === "skip", pruefe = nummeriert && skip;
-      const stmt = db.prepare(`INSERT ${!skip && !nummeriert ? "OR REPLACE " : ""}INTO ${dt.table} (${cols.join(", ")}) ${pruefe
-        ? `SELECT ${ph} WHERE NOT EXISTS (SELECT 1 FROM ${dt.table} WHERE ${dt.conflict.map((c) => `${c} IS ?`).join(" AND ")})`
-        : `VALUES (${ph})${skip ? ` ON CONFLICT(${dt.conflict.join(", ")}) DO NOTHING` : ""}`}`);
+      const nummeriert = dt.columns.includes("id");
+      const cols = dt.columns.filter((c) => c !== "id");
+      const ph = cols.map(() => "?").join(", ");
+      const skip = mode === "skip";
+      const pruefe = nummeriert && skip;
+      const stmt = db.prepare(
+        `INSERT ${!skip && !nummeriert ? "OR REPLACE " : ""}INTO ${dt.table} (${cols.join(", ")}) ${
+          pruefe
+            ? `SELECT ${ph} WHERE NOT EXISTS (SELECT 1 FROM ${dt.table} WHERE ${dt.conflict.map((c) => `${c} IS ?`).join(" AND ")})`
+            : `VALUES (${ph})${skip ? ` ON CONFLICT(${dt.conflict.join(", ")}) DO NOTHING` : ""}`
+        }`,
+      );
+
       let n = 0;
       for (const row of rows) {
         const wert = (c: string) => row[c] ?? null;
-        try { n += Number(stmt.run(...cols.map(wert), ...(pruefe ? dt.conflict.map(wert) : [])).changes ?? 0); } catch { /* einzelne Zeile überspringen */ }
+        try {
+          n += Number(stmt.run(...cols.map(wert), ...(pruefe ? dt.conflict.map(wert) : [])).changes ?? 0);
+        } catch {
+          /* einzelne Zeile überspringen */
+        }
       }
+
       written[dt.table] = n;
     }
+
     db.prepare("COMMIT").run();
   } catch (e) {
-    try { db.prepare("ROLLBACK").run(); } catch { /* ignore */ }
+    try {
+      db.prepare("ROLLBACK").run();
+    } catch {
+      /* ignore */
+    }
+
     throw e;
   }
+
   return written;
 }
 
@@ -297,16 +546,17 @@ export function expectedSlotsForDay(dateStr: string): number {
     const dow = new Date(Date.UTC(year, month1 - 1, last)).getUTCDay();
     return last - dow; // Tag des letzten Sonntags
   };
+
   if (m === 3 && d === lastSunday(y, 3)) return 92;
   return 96;
 }
 
 export interface DayInfo {
   date: string;
-  vsSlots: number;      // belegte Slots in viertelstunden
-  vsExpected: number;   // Soll-Slots (DST-korrekt)
-  vsPercent: number;    // 0..100
-  hasOther: boolean;    // gibt es Daten in anderen Datentabellen an diesem Tag?
+  vsSlots: number; // belegte Slots in viertelstunden
+  vsExpected: number; // Soll-Slots (DST-korrekt)
+  vsPercent: number; // 0..100
+  hasOther: boolean; // gibt es Daten in anderen Datentabellen an diesem Tag?
 }
 
 // Liefert für ein Jahr je Tag mit Daten eine Info. Tage ganz ohne Daten sind
@@ -315,23 +565,36 @@ export function dataCalendar(year: number): DayInfo[] {
   const von = `${year}-01-01`;
   const bis = `${year}-12-31`;
   // Belegte Slots der Haupttabelle je Tag
-  const vsRows = db.prepare(
-    "SELECT date(ts, '-15 minutes') d, COUNT(*) c FROM viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY d"
-  ).all(...rangeBounds("vs", von, bis)) as Array<{ d: string; c: number }>;
+  const vsRows = db
+    .prepare("SELECT date(ts, '-15 minutes') d, COUNT(*) c FROM viertelstunden WHERE ts >= ? AND ts <= ? GROUP BY d")
+    .all(...rangeBounds("vs", von, bis)) as Array<{ d: string; c: number }>;
   const vsMap = new Map(vsRows.map((r) => [r.d, r.c]));
 
   // Tage, an denen IRGENDEINE der übrigen ts-Datentabellen Werte hat
   const otherDays = new Set<string>();
-  for (const t of ["consumer_viertelstunden", "pv_viertelstunden", "sharing_viertelstunden", "wasser_viertelstunden", "wp_data", "warmwasser_data"]) {
+  for (const t of [
+    "consumer_viertelstunden",
+    "pv_viertelstunden",
+    "sharing_viertelstunden",
+    "wasser_viertelstunden",
+    "wp_data",
+    "warmwasser_data",
+  ]) {
     const vs = t.endsWith("_viertelstunden");
-    const rows = db.prepare(
-      `SELECT DISTINCT ${vs ? "date(ts, '-15 minutes')" : "substr(ts,1,10)"} d FROM ${t} WHERE ts >= ? AND ts <= ?`
-    ).all(...rangeBounds(vs ? "vs" : "ts", von, bis)) as Array<{ d: string }>;
+    const rows = db
+      .prepare(
+        `SELECT DISTINCT ${vs ? "date(ts, '-15 minutes')" : "substr(ts,1,10)"} d FROM ${t} WHERE ts >= ? AND ts <= ?`,
+      )
+      .all(...rangeBounds(vs ? "vs" : "ts", von, bis)) as Array<{ d: string }>;
+
     for (const r of rows) otherDays.add(r.d);
   }
+
   // Tagesbasierte Tabellen (history, spotpreise) ebenfalls als „Daten vorhanden"
   for (const t of ["history", "spotpreise"]) {
-    const rows = db.prepare(`SELECT DISTINCT date d FROM ${t} WHERE date >= ? AND date <= ?`).all(von, bis) as Array<{ d: string }>;
+    const rows = db.prepare(`SELECT DISTINCT date d FROM ${t} WHERE date >= ? AND date <= ?`).all(von, bis) as Array<{
+      d: string;
+    }>;
     for (const r of rows) otherDays.add(r.d);
   }
 
@@ -348,6 +611,7 @@ export function dataCalendar(year: number): DayInfo[] {
       hasOther: otherDays.has(d),
     });
   }
+
   out.sort((a, b) => a.date.localeCompare(b.date));
   return out;
 }
@@ -356,7 +620,8 @@ export function dataCalendar(year: number): DayInfo[] {
 // die Anzahl Datensätze, für die Viertelstundentabellen zusätzlich der Prozent-
 // Anteil belegter Slots.
 export function dayDetail(dateStr: string): {
-  date: string; expected: number;
+  date: string;
+  expected: number;
   parts: Array<{ table: string; label: string; count: number; percent: number | null }>;
 } {
   const expected = expectedSlotsForDay(dateStr);
@@ -364,7 +629,8 @@ export function dayDetail(dateStr: string): {
   for (const dt of DATA_TABLES) {
     let count = 0;
     if (dt.kind !== "date") {
-      const r = db.prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`)
+      const r = db
+        .prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`)
         .get(...rangeBounds(dt.kind, dateStr, dateStr)) as { c: number };
       count = r.c;
     } else {
@@ -373,6 +639,7 @@ export function dayDetail(dateStr: string): {
       const r = db.prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} = ?`).get(dateStr) as { c: number };
       count = r.c;
     }
+
     // Prozent nur für die Slot-basierten VS-Tabellen mit genau einem Wert je Slot
     // (viertelstunden, wasser_viertelstunden). Bei Tabellen mit mehreren Reihen je
     // Slot (consumer/pv/sharing je Quelle, wp_data je Label) ist ein Prozentsatz
@@ -385,6 +652,7 @@ export function dayDetail(dateStr: string): {
       percent: slotBased && expected > 0 ? Math.round((count / expected) * 1000) / 10 : null,
     });
   }
+
   return { date: dateStr, expected, parts };
 }
 
@@ -419,21 +687,39 @@ export function deleteDataRange(vonDate: string, bisDate: string): Record<string
     for (const dt of DATA_TABLES) {
       if (DELETE_PROTECTED.has(dt.table)) continue; // z. B. spotpreise erhalten
       const [lo, hi] = rangeBounds(dt.kind, vonDate, bisDate);
-      const before = (db.prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`).get(lo, hi) as { c: number }).c;
+      const before = (
+        db
+          .prepare(`SELECT COUNT(*) c FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`)
+          .get(lo, hi) as { c: number }
+      ).c;
+
       db.prepare(`DELETE FROM ${dt.table} WHERE ${dt.timeCol} >= ? AND ${dt.timeCol} <= ?`).run(lo, hi);
       deleted[dt.table] = before;
     }
+
     // Protokoll-Tabellen im selben Zeitraum (ts als ISO-Zeitstempel).
     for (const lt of LOG_TABLES) {
-      const before = (db.prepare(`SELECT COUNT(*) c FROM ${lt.table} WHERE ${lt.timeCol} >= ? AND ${lt.timeCol} <= ?`).get(vonDate, hiTs) as { c: number }).c;
+      const before = (
+        db
+          .prepare(`SELECT COUNT(*) c FROM ${lt.table} WHERE ${lt.timeCol} >= ? AND ${lt.timeCol} <= ?`)
+          .get(vonDate, hiTs) as { c: number }
+      ).c;
+
       db.prepare(`DELETE FROM ${lt.table} WHERE ${lt.timeCol} >= ? AND ${lt.timeCol} <= ?`).run(vonDate, hiTs);
       deleted[lt.table] = before;
     }
+
     db.prepare("COMMIT").run();
   } catch (e) {
-    try { db.prepare("ROLLBACK").run(); } catch { /* ignore */ }
+    try {
+      db.prepare("ROLLBACK").run();
+    } catch {
+      /* ignore */
+    }
+
     throw e;
   }
+
   return deleted;
 }
 
@@ -445,9 +731,9 @@ export interface SqlResult {
   kind: "rows" | "changes";
   columns?: string[];
   rows?: any[];
-  rowCount?: number;      // bei SELECT: Anzahl Zeilen
-  changes?: number;       // bei INSERT/UPDATE/DELETE: betroffene Zeilen
-  truncated?: boolean;    // bei SELECT: wurde die Ausgabe gekürzt?
+  rowCount?: number; // bei SELECT: Anzahl Zeilen
+  changes?: number; // bei INSERT/UPDATE/DELETE: betroffene Zeilen
+  truncated?: boolean; // bei SELECT: wurde die Ausgabe gekürzt?
 }
 
 const SQL_ROW_LIMIT = 5000; // Schutz gegen riesige Ergebnismengen in der UI
@@ -455,10 +741,21 @@ const SQL_ROW_LIMIT = 5000; // Schutz gegen riesige Ergebnismengen in der UI
 // Verändert die Anweisung die Datenbank? Texte und Kommentare zählen nicht mit.
 // Im Zweifel "ja": dann fragt die Oberfläche nach, bevor etwas ausgeführt wird.
 export function sqlSchreibt(sql: string): boolean {
-  const s = (sql ?? "").replace(/'(?:[^']|'')*'/g, "''").replace(/"(?:[^"]|"")*"/g, '""').replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " ").trim();
+  const s = (sql ?? "")
+    .replace(/'(?:[^']|'')*'/g, "''")
+    .replace(/"(?:[^"]|"")*"/g, '""')
+    .replace(/--[^\n]*/g, " ")
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .trim();
+
   if (/^(select|explain|values)\b/i.test(s)) return false;
   if (/^with\b/i.test(s)) return /\b(insert|update|delete|replace)\b/i.test(s);
-  if (/^pragma\b/i.test(s)) return !/^pragma\s+(\w+\.)?(table_x?info|table_list|index_x?info|index_list|foreign_key_list|database_list|integrity_check|quick_check|compile_options)\b[^=]*$/i.test(s);
+  if (/^pragma\b/i.test(s)) {
+    return !/^pragma\s+(\w+\.)?(table_x?info|table_list|index_x?info|index_list|foreign_key_list|database_list|integrity_check|quick_check|compile_options)\b[^=]*$/i.test(
+      s,
+    );
+  }
+
   return true;
 }
 
@@ -484,18 +781,21 @@ export function runSql(sql: string): SqlResult {
     const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
     return { kind: "rows", columns, rows, rowCount: all.length, truncated };
   }
+
   const info = db.prepare(trimmed).run();
   return { kind: "changes", changes: Number(info.changes ?? 0) };
 }
 
 // Liefert das Datenbankschema (Tabellen + Spalten) für die Hilfestellung.
 export function sqlSchema(): Array<{ table: string; columns: Array<{ name: string; type: string }> }> {
-  const tables = db.prepare(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-  ).all() as Array<{ name: string }>;
+  const tables = db
+    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    .all() as Array<{ name: string }>;
   return tables.map((t) => ({
     table: t.name,
-    columns: (db.prepare(`PRAGMA table_info(${t.name})`).all() as any[])
-      .map((c) => ({ name: c.name, type: c.type || "" })),
+    columns: (db.prepare(`PRAGMA table_info(${t.name})`).all() as any[]).map((c) => ({
+      name: c.name,
+      type: c.type || "",
+    })),
   }));
 }

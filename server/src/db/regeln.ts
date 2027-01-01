@@ -50,12 +50,14 @@ export function addRuleLog(ruleId: string, ruleName: string, event: string, resu
     ruleId,
     ruleName,
     event,
-    result
+    result,
   );
 }
 
 // Was die Regeln zuletzt getan haben, neueste zuerst.
-export function getRuleLog(limit = 100): Array<{ ts: string; ruleId: string; ruleName: string; event: string; result: string }> {
+export function getRuleLog(
+  limit = 100,
+): Array<{ ts: string; ruleId: string; ruleName: string; event: string; result: string }> {
   return db
     .prepare("SELECT ts, ruleId, ruleName, event, result FROM rule_log ORDER BY id DESC LIMIT ?")
     .all(limit) as any[];

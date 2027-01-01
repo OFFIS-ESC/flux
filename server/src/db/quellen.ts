@@ -17,18 +17,30 @@ export function loadSources(): SourceConfig[] {
     // Emu-Rollen immer normalisieren (mock + Standard-Felder erzwingen), damit
     // eine §42c-/Netz-Emulation nie versehentlich per HTTP abgefragt wird –
     // unabhängig davon, wie die Quelle in die Konfiguration gelangt ist.
-    if (Array.isArray(arr)) return (arr as SourceConfig[]).map(normalizeEmuSource).map((s) => ({ ...s, fields: (s.fields ?? []).map((f) => ({ ...f })) }));
+    if (Array.isArray(arr)) {
+      return (arr as SourceConfig[])
+        .map(normalizeEmuSource)
+        .map((s) => ({ ...s, fields: (s.fields ?? []).map((f) => ({ ...f })) }));
+    }
   } catch {
     /* beschädigter Eintrag: ohne Quellen starten */
   }
+
   return [];
 }
 
 // Einmal beim Start und nach jedem Import alter Einstellungen, siehe zuordnung.ts. Der Stand davor bleibt erhalten.
 export function schreibeZuordnungFest(): void {
-  const l = loadSources(); if (!l.some((s) => !s.zuordnung)) return;
-  const r = uebernimmAlt(l); if (getSetting("sourcesConfigVorV778") === undefined) setSetting("sourcesConfigVorV778", getSetting("sourcesConfig") ?? "[]");
-  saveSources(r.quellen); if (r.geaendert.length) addLog(LOG_LEVELS.info, "quellen", `Zuordnung der Messwerte festgeschrieben: ${r.geaendert.join(", ")}`);
+  const l = loadSources();
+  if (!l.some((s) => !s.zuordnung)) return;
+  const r = uebernimmAlt(l);
+  if (getSetting("sourcesConfigVorV778") === undefined) {
+    setSetting("sourcesConfigVorV778", getSetting("sourcesConfig") ?? "[]");
+  }
+  saveSources(r.quellen);
+  if (r.geaendert.length) {
+    addLog(LOG_LEVELS.info, "quellen", `Zuordnung der Messwerte festgeschrieben: ${r.geaendert.join(", ")}`);
+  }
 }
 
 // Erzwingt für die Emulations-Rollen die passende mock-Kennung und die
@@ -53,9 +65,12 @@ function normalizeEmuSource(s: SourceConfig): SourceConfig {
 }
 
 export const quellenStand = { n: 0 }; // zählt jede Änderung, damit abgeleitete Werte wissen, wann sie veraltet sind
-// Alle Quellen speichern. Im laufenden Betrieb setSources aus poller/zustand.ts verwenden, das startet auch die Abfrage neu.
+
+// Alle Quellen speichern. Im laufenden Betrieb setSources aus poller/zustand.ts verwenden, das startet auch die Abfrage
+// neu.
 export function saveSources(sources: SourceConfig[]): void {
-  const normalized = sources.map(normalizeEmuSource).map((s) => ({ ...s, zuordnung: 1 })); // was gespeichert wird, ist ausdrücklich zugeordnet
+  // was gespeichert wird, ist ausdrücklich zugeordnet
+  const normalized = sources.map(normalizeEmuSource).map((s) => ({ ...s, zuordnung: 1 }));
   // Konsistenz der Geräte-Verknüpfung (powerSourceId <-> subordinateOf):
   // Jede Quelle, die als powerSourceId einer anderen referenziert wird, bekommt
   // subordinateOf gesetzt; nicht mehr referenzierte Quellen verlieren es wieder.
@@ -64,18 +79,22 @@ export function saveSources(sources: SourceConfig[]): void {
     if (s.powerSourceId && s.powerSourceId !== s.id) referenced.set(s.powerSourceId, s.id);
   }
   for (const s of normalized) {
-    if (referenced.has(s.id)) s.subordinateOf = referenced.get(s.id);
-    else if (s.subordinateOf) delete s.subordinateOf;
+    if (referenced.has(s.id)) {
+      s.subordinateOf = referenced.get(s.id);
+    } else if (s.subordinateOf) {
+      delete s.subordinateOf;
+    }
   }
-  setSetting("sourcesConfig", JSON.stringify(normalized)); quellenStand.n++;
+
+  setSetting("sourcesConfig", JSON.stringify(normalized));
+  quellenStand.n++;
 }
 
 // --- Raumliste (persistent, im Editor verwaltbar) ---
 // Beim ersten Start mit Default-Räumen befüllt; danach frei editierbar.
 const DEFAULT_ROOMS = ["Wohnzimmer", "Küche", "Schlafzimmer", "Bad", "Büro", "Flur", "Keller", "Technikraum", "Garage"];
 
-if (getSetting("rooms") === undefined)
-  setSetting("rooms", JSON.stringify(DEFAULT_ROOMS));
+if (getSetting("rooms") === undefined) setSetting("rooms", JSON.stringify(DEFAULT_ROOMS));
 
 // Namen der Räume, denen Geräte zugeordnet werden.
 export function loadRooms(): string[] {
@@ -85,6 +104,7 @@ export function loadRooms(): string[] {
   } catch {
     /* fällt auf Defaults zurück */
   }
+
   return DEFAULT_ROOMS;
 }
 
@@ -110,6 +130,7 @@ function loadAbnehmerAttrs(): Record<string, AbnehmerAttr> {
   } catch {
     /* Defaults unten */
   }
+
   return {};
 }
 
@@ -135,7 +156,7 @@ export function loadAbnehmer(mitHistorie = false): Abnehmer[] {
         name: s.label,
         sourceId: s.id,
         verguetung: a && Number.isFinite(a.verguetung) ? a.verguetung : 0.1,
-        quote: a && Number.isFinite(a.quote) ? a.quote : s.sharingQuote ?? 0,
+        quote: a && Number.isFinite(a.quote) ? a.quote : (s.sharingQuote ?? 0),
       } as Abnehmer;
     });
 }
@@ -146,7 +167,12 @@ export function loadAbnehmer(mitHistorie = false): Abnehmer[] {
 // deaktiviert), bleiben erhalten – sonst ginge deren vereinbarter Preis verloren.
 export function saveAbnehmer(list: Abnehmer[]): void {
   let rest = 100;
-  const aktiv = new Set(loadSources().filter((s) => s.enabled).map((s) => s.id));
+  const aktiv = new Set(
+    loadSources()
+      .filter((s) => s.enabled)
+      .map((s) => s.id),
+  );
+
   const m: Record<string, AbnehmerAttr> = { ...loadAbnehmerAttrs() };
   for (const a of list) {
     if (!a.sourceId) continue;
@@ -160,6 +186,7 @@ export function saveAbnehmer(list: Abnehmer[]): void {
       quote: q,
     };
   }
+
   setSetting("abnehmerAttrs", JSON.stringify(m));
 }
 
@@ -172,8 +199,10 @@ export function loadCustomProfiles(): Record<string, any> {
   } catch {
     /* leer */
   }
+
   return {};
 }
+
 // Eigene Lastprofile speichern.
 export function saveCustomProfiles(profiles: Record<string, any>): void {
   setSetting("customProfiles", JSON.stringify(profiles));

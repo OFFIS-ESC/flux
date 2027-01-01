@@ -16,7 +16,8 @@ export const db = new DatabaseSync(DB_PFAD);
 // Datenbank schließen, nur beim Beenden.
 export const schliesse = () => db.close();
 db.exec("PRAGMA journal_mode = WAL");
-db.exec("PRAGMA busy_timeout = 3000"); // Liest gerade ein anderes Programm die Datei, wird kurz gewartet statt abgebrochen.
+// Liest gerade ein anderes Programm die Datei, wird kurz gewartet statt abgebrochen.
+db.exec("PRAGMA busy_timeout = 3000");
 // synchronous = NORMAL: im WAL-Modus ohnehin der Default, aber explizit gesetzt,
 // damit das Verhalten versionsunabhängig festgelegt ist. NORMAL erzwingt kein
 // fsync bei jedem Commit, sondern flusht gebündelt beim WAL-Checkpoint. Das
@@ -365,26 +366,36 @@ db.exec(`
 (function ensureCo2Columns() {
   try {
     const cols = new Set(
-      (db.prepare("PRAGMA table_info(co2_log)").all() as Array<{ name: string }>).map((r) => r.name)
+      (db.prepare("PRAGMA table_info(co2_log)").all() as Array<{ name: string }>).map((r) => r.name),
     );
     if (!cols.has("eingespeistKwh")) db.exec("ALTER TABLE co2_log ADD COLUMN eingespeistKwh REAL NOT NULL DEFAULT 0");
-    if (!cols.has("vermiedenEinspeisungG")) db.exec("ALTER TABLE co2_log ADD COLUMN vermiedenEinspeisungG REAL NOT NULL DEFAULT 0");
-    if (!cols.has("eigenverbrauchKwh")) db.exec("ALTER TABLE co2_log ADD COLUMN eigenverbrauchKwh REAL NOT NULL DEFAULT 0");
+    if (!cols.has("vermiedenEinspeisungG")) {
+      db.exec("ALTER TABLE co2_log ADD COLUMN vermiedenEinspeisungG REAL NOT NULL DEFAULT 0");
+    }
+    if (!cols.has("eigenverbrauchKwh")) {
+      db.exec("ALTER TABLE co2_log ADD COLUMN eigenverbrauchKwh REAL NOT NULL DEFAULT 0");
+    }
     if (!cols.has("vermiedenEigenG")) db.exec("ALTER TABLE co2_log ADD COLUMN vermiedenEigenG REAL NOT NULL DEFAULT 0");
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 })();
 
 (function ensureWetterSolar() {
   try {
-    const cols = new Set((db.prepare("PRAGMA table_info(wetter_stunde)").all() as Array<{ name: string }>).map((r) => r.name));
+    const cols = new Set(
+      (db.prepare("PRAGMA table_info(wetter_stunde)").all() as Array<{ name: string }>).map((r) => r.name),
+    );
     if (!cols.has("solar")) db.exec("ALTER TABLE wetter_stunde ADD COLUMN solar REAL");
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 })();
 
 (function ensureWpKpiColumns() {
   try {
     const cols = new Set(
-      (db.prepare("PRAGMA table_info(wp_kpi_tag)").all() as Array<{ name: string }>).map((r) => r.name)
+      (db.prepare("PRAGMA table_info(wp_kpi_tag)").all() as Array<{ name: string }>).map((r) => r.name),
     );
     const add = (name: string, decl: string) => {
       if (!cols.has(name)) db.exec(`ALTER TABLE wp_kpi_tag ADD COLUMN ${name} ${decl}`);
@@ -402,9 +413,16 @@ db.exec(`
     add("aussenTempHeiz", "REAL");
     add("aussenTempWw", "REAL");
     add("energiePumpeKwh", "REAL");
-    const weitere = new Set((db.prepare("PRAGMA table_info(wp_kpi_weitere)").all() as Array<{ name: string }>).map((r) => r.name));
-    for (const n of ["kompHzMin", "kompHzMax", "kompHzMittel"]) { add(n, "REAL"); if (!weitere.has(n)) db.exec(`ALTER TABLE wp_kpi_weitere ADD COLUMN ${n} REAL`); }
-  } catch { /* Tabelle existiert noch nicht – wird per CREATE angelegt */ }
+    const weitere = new Set(
+      (db.prepare("PRAGMA table_info(wp_kpi_weitere)").all() as Array<{ name: string }>).map((r) => r.name),
+    );
+    for (const n of ["kompHzMin", "kompHzMax", "kompHzMittel"]) {
+      add(n, "REAL");
+      if (!weitere.has(n)) db.exec(`ALTER TABLE wp_kpi_weitere ADD COLUMN ${n} REAL`);
+    }
+  } catch {
+    /* Tabelle existiert noch nicht – wird per CREATE angelegt */
+  }
 })();
 
 // Einmalige Migration: früher lag die elektrische Leistung als Label
@@ -414,9 +432,9 @@ db.exec(`
 // _ElektrischW-Zeilen in wp_data vorhanden sind.
 (function migrateElektrischWToPower() {
   try {
-    const vorhanden = db.prepare(
-      "SELECT COUNT(*) AS c FROM wp_data WHERE label = '_ElektrischW'"
-    ).get() as { c: number };
+    const vorhanden = db.prepare("SELECT COUNT(*) AS c FROM wp_data WHERE label = '_ElektrischW'").get() as {
+      c: number;
+    };
     if (!vorhanden || vorhanden.c === 0) return;
     db.exec("BEGIN");
     try {
@@ -424,7 +442,7 @@ db.exec(`
       // (ts existiert schon in wp_power) den vorhandenen Wert behalten.
       db.exec(
         `INSERT OR IGNORE INTO wp_power (ts, value)
-         SELECT ts, CAST(ROUND(value) AS INTEGER) FROM wp_data WHERE label = '_ElektrischW'`
+         SELECT ts, CAST(ROUND(value) AS INTEGER) FROM wp_data WHERE label = '_ElektrischW'`,
       );
       db.exec("DELETE FROM wp_data WHERE label = '_ElektrischW'");
       db.exec("COMMIT");
@@ -432,13 +450,15 @@ db.exec(`
       db.exec("ROLLBACK");
       throw e;
     }
-  } catch { /* wp_data/wp_power evtl. noch nicht vorhanden – unkritisch */ }
+  } catch {
+    /* wp_data/wp_power evtl. noch nicht vorhanden – unkritisch */
+  }
 })();
 
-
 const getSettingStmt = db.prepare("SELECT value FROM settings WHERE key = ?");
+
 const setSettingStmt = db.prepare(
-  "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
 );
 
 // Wert aus der Tabelle settings. Viele Bereiche legen dort JSON ab.
@@ -446,6 +466,7 @@ export function getSetting(key: string): string | undefined {
   const row = getSettingStmt.get(key) as { value: string } | undefined;
   return row?.value;
 }
+
 // Wert in der Tabelle settings speichern.
 export function setSetting(key: string, value: string | number): void {
   setSettingStmt.run(key, String(value));
@@ -456,6 +477,7 @@ export function setSetting(key: string, value: string | number): void {
 export function getSettingRaw(key: string): string | undefined {
   return getSetting(key);
 }
+
 // Wie setSetting, für Module außerhalb von db/.
 export function setSettingRaw(key: string, value: string): void {
   setSetting(key, value);

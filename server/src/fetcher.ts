@@ -49,6 +49,7 @@ function getByPath(obj: any, path: string): unknown {
       cur = cur[part];
     }
   }
+
   return cur;
 }
 
@@ -57,10 +58,19 @@ export function zahlenAus(doc: unknown, grenze = 400): Array<{ pfad: string; wer
   const l: Array<{ pfad: string; wert: number }> = [];
   const geh = (x: unknown, pfad: string, tiefe: number) => {
     if (l.length >= grenze || tiefe > 12) return;
-    if (typeof x === "number" ? Number.isFinite(x) : typeof x === "string" && x.trim() !== "" && Number.isFinite(Number(x))) { if (pfad) l.push({ pfad, wert: Number(x) }); }
-    else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) if (!/[.[\]]/.test(k)) geh(v, pfad ? `${pfad}.${k}` : k, tiefe + 1);
+    if (
+      typeof x === "number"
+        ? Number.isFinite(x)
+        : typeof x === "string" && x.trim() !== "" && Number.isFinite(Number(x))
+    ) {
+      if (pfad) l.push({ pfad, wert: Number(x) });
+    } else if (x && typeof x === "object") {
+      for (const [k, v] of Object.entries(x)) if (!/[.[\]]/.test(k)) geh(v, pfad ? `${pfad}.${k}` : k, tiefe + 1);
+    }
   };
-  geh(doc, "", 0); return l;
+
+  geh(doc, "", 0);
+  return l;
 }
 
 const toNum = (v: unknown): number => {
@@ -76,37 +86,80 @@ export interface SourceReadResult {
   // rohe Werte je Feld-Label (für die Statusseite-Anzeige)
   display: Anzeige[];
   // Status der einzelnen Batteriemodule (nur Marstek-Modbus-Speicher)
-  modules?: Array<{ index: number; soc: number | null; cellMinV: number | null; cellMaxV: number | null; imbalanceV: number | null }>;
+  modules?: Array<{
+    index: number;
+    soc: number | null;
+    cellMinV: number | null;
+    cellMaxV: number | null;
+    imbalanceV: number | null;
+  }>;
 }
 
 // Zähler und Speicher melden sich laufend. Andere Geräte senden womöglich nur bei Änderungen.
 const MQTT_REGELMAESSIG = new Set(["grid", "gridEmu", "pv", "acBattery", "batteryIn", "batteryOut", "evcc"]);
 
 const HEISHA_STROM = ["Heat_Power_Consumption", "DHW_Power_Consumption", "Cool_Power_Consumption"];
+
 // Fragt eine Quelle ab und extrahiert ihre Felder. Wirft bei HTTP/Timeout.
 export async function readSource(src: SourceConfig): Promise<SourceReadResult> {
-  const r = await leseGeraet(src); return src.haZusatz?.length && !istSystem(src.connection) ? mitZusatz(src, r) : r;
+  const r = await leseGeraet(src);
+  return src.haZusatz?.length && !istSystem(src.connection) ? mitZusatz(src, r) : r;
 }
-// Fehlt ein ergänzter Wert, weil Home Assistant gerade nicht antwortet, bleibt nur er weg. Das Gerät selbst ist gelesen.
-export function mitZusatz(src: SourceConfig, r: SourceReadResult, lies: typeof leseSystem = leseSystem): SourceReadResult {
-  const values = { ...r.values }, dazu: Anzeige[] = [], ersetzt = new Set(src.haZusatz!.map((f) => f.zweck).filter(Boolean));
-  for (const f of src.haZusatz!) try {
-    const h = lies({ ...src, connection: f.system ?? "homeassistant", role: "helper", fields: [f] }), x = extractFields(h.src, h.doc); if (!x.display.length) continue; dazu.push(...x.display); // helper: ohne die Sonderregeln einzelner Rollen
-    if (f.metric !== "info" && f.metric !== "power") values[f.metric] = x.values[f.metric];
-  } catch { /* siehe oben */ }
+
+// Fehlt ein ergänzter Wert, weil Home Assistant gerade nicht antwortet, bleibt nur er weg. Das Gerät selbst ist
+// gelesen.
+export function mitZusatz(
+  src: SourceConfig,
+  r: SourceReadResult,
+  lies: typeof leseSystem = leseSystem,
+): SourceReadResult {
+  const values = { ...r.values };
+  const dazu: Anzeige[] = [];
+  const ersetzt = new Set(src.haZusatz!.map((f) => f.zweck).filter(Boolean));
+  for (const f of src.haZusatz!) {
+    try {
+      const h = lies({ ...src, connection: f.system ?? "homeassistant", role: "helper", fields: [f] });
+      const x = extractFields(h.src, h.doc);
+      if (!x.display.length) continue;
+      dazu.push(...x.display); // helper: ohne die Sonderregeln einzelner Rollen
+      if (f.metric !== "info" && f.metric !== "power") values[f.metric] = x.values[f.metric];
+    } catch {
+      /* siehe oben */
+    }
+  }
+
   // Auch wenn der ergänzte Wert gerade fehlt, springt der des Geräts nicht ein. Sonst wechselte die Quelle unbemerkt.
-  return { ...r, values, display: [...r.display.map((d) => { if (!d.zweck || !ersetzt.has(d.zweck)) return d; const { zweck: _z, ...rest } = d; return rest; }), ...dazu] };
+  return {
+    ...r,
+    values,
+    display: [
+      ...r.display.map((d) => {
+        if (!d.zweck || !ersetzt.has(d.zweck)) return d;
+        const { zweck: _z, ...rest } = d;
+        return rest;
+      }),
+      ...dazu,
+    ],
+  };
 }
+
 async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
   let doc: any;
 
-  if (src.role === "brennstoff" && (src.bsMessung === "hand" || src.bsMessung === "laufzeit")) return { values: {}, display: [] }; // kein Gerät
+  if (src.role === "brennstoff" && (src.bsMessung === "hand" || src.bsMessung === "laufzeit")) {
+    return { values: {}, display: [] }; // kein Gerät
+  }
+
   if (istSystem(src.connection) && src.role !== "dcBattery") {
     try {
-      const h = leseSystem(src), r = extractFields(h.src, h.doc);
+      const h = leseSystem(src);
+      const r = extractFields(h.src, h.doc);
       if (src.role === "evcc") setEvccState(src.id, { ...wallboxZustand(r), title: src.label });
       return r;
-    } catch (e: any) { if (src.role === "evcc") setEvccState(src.id, { ok: false, nurLesen: true, error: e?.message ?? String(e) }); throw e; }
+    } catch (e: any) {
+      if (src.role === "evcc") setEvccState(src.id, { ok: false, nurLesen: true, error: e?.message ?? String(e) });
+      throw e;
+    }
   }
 
   if (src.role === "dcBattery") {
@@ -130,22 +183,34 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     // Jedes Untergerät als eigene Anzeigezeile (Name + Zustand).
     for (const s of snap.subDevices) {
       let wert: string | number | boolean = "";
-      if (s.kind === "light") wert = (s.on ? "an" : "aus") + (s.brightness != null ? ` (${s.brightness}%)` : "");
-      else if (s.kind === "motion") wert = s.motion == null ? "–" : (s.motion ? "Bewegung" : "keine Bewegung");
-      else if (s.kind === "temperature") wert = s.temperature != null ? `${s.temperature.toFixed(1)} °C` : "–";
-      else if (s.kind === "light_level") wert = s.lightLevel != null ? String(s.lightLevel) : "–";
-      else if (s.kind === "device_power") wert = s.batteryLevel != null ? `${s.batteryLevel} %` : "–";
+      if (s.kind === "light") {
+        wert = (s.on ? "an" : "aus") + (s.brightness != null ? ` (${s.brightness}%)` : "");
+      } else if (s.kind === "motion") {
+        wert = s.motion == null ? "–" : s.motion ? "Bewegung" : "keine Bewegung";
+      } else if (s.kind === "temperature") {
+        wert = s.temperature != null ? `${s.temperature.toFixed(1)} °C` : "–";
+      } else if (s.kind === "light_level") {
+        wert = s.lightLevel != null ? String(s.lightLevel) : "–";
+      } else if (s.kind === "device_power") {
+        wert = s.batteryLevel != null ? `${s.batteryLevel} %` : "–";
+      }
+
       const praefix = s.room ? `${s.room}: ` : "";
       display.push({ label: `${praefix}${s.name} [${s.kind}]`, value: wert, unit: "" });
     }
+
     return { values: {}, display };
   }
 
-
-
   if (src.role === "vallox") {
     // Vallox-Lüftungsanlage: Zustand aus MQTT-Nachrichten (state/temp) lesen.
-    const cfg = { extern: src.geraeteMqttExtern, host: src.geraeteMqttHost, port: src.geraeteMqttPort, topic: src.geraeteMqttTopic ?? "vallox" };
+    const cfg = {
+      extern: src.geraeteMqttExtern,
+      host: src.geraeteMqttHost,
+      port: src.geraeteMqttPort,
+      topic: src.geraeteMqttTopic ?? "vallox",
+    };
+
     const st = readValloxState(cfg);
     setValloxState(src.id, st);
     if (!st.ok) throw new Error(st.error ?? "Vallox: keine MQTT-Daten");
@@ -169,12 +234,26 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     setEvccState(src.id, st);
     if (!st.ok) throw new Error(st.error ?? "evcc-Abruf fehlgeschlagen");
     const display: SourceReadResult["display"] = [];
-    const modusLabel: Record<string, string> = { off: "Aus", smart: "Smart", now: "Schnell", pv: "Smart", minpv: "Smart" };
-    display.push({ label: "Modus", value: modusLabel[st.mode ?? ""] ?? (st.mode ?? "?"), unit: "" });
-    display.push({ label: "Fahrzeug", value: st.connected ? (st.charging ? "lädt" : "verbunden") : "getrennt", unit: "" });
+    const modusLabel: Record<string, string> = {
+      off: "Aus",
+      smart: "Smart",
+      now: "Schnell",
+      pv: "Smart",
+      minpv: "Smart",
+    };
+
+    display.push({ label: "Modus", value: modusLabel[st.mode ?? ""] ?? st.mode ?? "?", unit: "" });
+    display.push({
+      label: "Fahrzeug",
+      value: st.connected ? (st.charging ? "lädt" : "verbunden") : "getrennt",
+      unit: "",
+    });
+
     if (st.vehicleSoc != null) display.push({ label: "Ladestand", value: st.vehicleSoc, unit: "%" });
     if (st.limitSoc != null) display.push({ label: "Ladelimit", value: st.limitSoc, unit: "%" });
-    if (st.chargePower != null && st.chargePower > 0) display.push({ label: "Ladeleistung", value: Math.round(st.chargePower), unit: "W" });
+    if (st.chargePower != null && st.chargePower > 0) {
+      display.push({ label: "Ladeleistung", value: Math.round(st.chargePower), unit: "W" });
+    }
     // Leistung (für Verbraucherseite/Bilanz) unter values bereitstellen.
     return { values: { power: st.chargePower ?? 0 }, display };
   }
@@ -184,10 +263,16 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     // Messwerte und Geräteinfos; Zustand wird im smgw-Modul abgelegt (für die
     // eigene Seite). Reine Anzeige – keine Bilanz-Metrik.
     const st = await readSmgwState({
-      host: src.smgwHost ?? "", port: src.smgwPort, user: src.smgwUser ?? "", password: src.smgwPassword ?? "",
-      variant: src.smgwVariant ?? "ppc", path: src.smgwPath, rejectUnauthorized: src.smgwRejectUnauthorized ?? false,
+      host: src.smgwHost ?? "",
+      port: src.smgwPort,
+      user: src.smgwUser ?? "",
+      password: src.smgwPassword ?? "",
+      variant: src.smgwVariant ?? "ppc",
+      path: src.smgwPath,
+      rejectUnauthorized: src.smgwRejectUnauthorized ?? false,
       timeoutMs: src.timeoutMs,
     });
+
     setSmgwState(src.id, st);
     if (!st.ok) throw new Error(st.error ?? "SMGW-Abruf fehlgeschlagen");
     const display: SourceReadResult["display"] = [];
@@ -220,7 +305,8 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
 
   if (src.role === "sauger") {
     // Saugroboter, gleich welcher Anbindung.
-    const st = await pollSauger(src), display: SourceReadResult["display"] = [{ label: "Zustand", value: st.text, unit: "" }];
+    const st = await pollSauger(src);
+    const display: SourceReadResult["display"] = [{ label: "Zustand", value: st.text, unit: "" }];
     if (st.akku != null) display.push({ label: "Akku", value: st.akku, unit: "%" });
     if (st.m2 != null) display.push({ label: "Fläche", value: st.m2, unit: "m²" });
     if (st.minuten != null) display.push({ label: "Dauer", value: st.minuten, unit: "min" });
@@ -231,14 +317,23 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
 
   if (src.role === "prusa") {
     // Prusa 3D-Drucker: PrusaLink-Zustand abrufen und als Anzeige aufbereiten.
-    const st = await pollPrusa({ host: src.prusaHost ?? "", auth: src.prusaAuth ?? "digest", apiKey: src.prusaApiKey, user: src.prusaUser, pass: src.prusaPass });
+    const st = await pollPrusa({
+      host: src.prusaHost ?? "",
+      auth: src.prusaAuth ?? "digest",
+      apiKey: src.prusaApiKey,
+      user: src.prusaUser,
+      pass: src.prusaPass,
+    });
+
     setPrusaState(src.id, st);
     if (!st.ok) throw new Error(st.error ?? "Prusa-Abruf fehlgeschlagen");
     const display: SourceReadResult["display"] = [];
     if (st.state) display.push({ label: "Status", value: st.state, unit: "" });
     if (st.jobAktiv && st.jobDatei) display.push({ label: "Druck", value: st.jobDatei, unit: "" });
     if (st.jobFortschritt != null) display.push({ label: "Fortschritt", value: st.jobFortschritt, unit: "%" });
-    if (st.jobRestzeitSek != null) display.push({ label: "Restzeit", value: Math.round(st.jobRestzeitSek / 60), unit: "min" });
+    if (st.jobRestzeitSek != null) {
+      display.push({ label: "Restzeit", value: Math.round(st.jobRestzeitSek / 60), unit: "min" });
+    }
     if (st.tempNozzle != null) display.push({ label: "Düse", value: st.tempNozzle.toFixed(0), unit: "°C" });
     if (st.tempBed != null) display.push({ label: "Bett", value: st.tempBed.toFixed(0), unit: "°C" });
     if (st.axisX != null) display.push({ label: "Achse X", value: st.axisX, unit: "mm" });
@@ -253,7 +348,13 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
 
   if (src.role === "mitsubishiAc") {
     // Mitsubishi-Klimaanlage: Zustand aus MQTT-Nachrichten (settings/state) lesen.
-    const cfg = { extern: src.geraeteMqttExtern, host: src.geraeteMqttHost, port: src.geraeteMqttPort, topic: src.geraeteMqttTopic ?? "mitsubishi2mqtt" };
+    const cfg = {
+      extern: src.geraeteMqttExtern,
+      host: src.geraeteMqttHost,
+      port: src.geraeteMqttPort,
+      topic: src.geraeteMqttTopic ?? "mitsubishi2mqtt",
+    };
+
     const st = readAcState(cfg);
     setAcState(src.id, st);
     if (!st.ok) throw new Error(st.error ?? "Klima: keine MQTT-Daten");
@@ -266,13 +367,21 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     if (st.fan) display.push({ label: "Lüfter", value: st.fan, unit: "" });
     if (st.vane) display.push({ label: "Lamelle", value: st.vane, unit: "" });
     if (st.wideVane) display.push({ label: "Lamelle seitl.", value: st.wideVane, unit: "" });
-    if (st.compressorFrequency != null) display.push({ label: "Kompressor", value: st.compressorFrequency, unit: "Hz" });
+    if (st.compressorFrequency != null) {
+      display.push({ label: "Kompressor", value: st.compressorFrequency, unit: "Hz" });
+    }
     return { values: {}, display };
   }
 
   if (src.role === "securitySpy") {
     // SecuritySpy: Kameraliste einlesen. Snapshot ablegen; Anzeige knapp halten.
-    const snap = await pollSecuritySpy({ host: src.ssHost ?? "", port: src.ssPort, user: src.ssUser, pass: src.ssPass });
+    const snap = await pollSecuritySpy({
+      host: src.ssHost ?? "",
+      port: src.ssPort,
+      user: src.ssUser,
+      pass: src.ssPass,
+    });
+
     setSsSnapshot(src.id, snap);
     if (!snap.ok) throw new Error(snap.error ?? "SecuritySpy-Abruf fehlgeschlagen");
     // Event-Stream für Bewegung/Klassifikation offen halten (idempotent).
@@ -282,23 +391,56 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     const verbunden = snap.cameras.filter((c) => c.connected).length;
     display.push({ label: "Verbunden", value: `${verbunden} / ${snap.cameras.length}`, unit: "" });
     for (const c of snap.cameras) {
-      const bew = c.secondsSinceMotion == null ? "–" : c.secondsSinceMotion < 60 ? "gerade eben" : `vor ${Math.round(c.secondsSinceMotion / 60)} min`;
+      const bew =
+        c.secondsSinceMotion == null
+          ? "–"
+          : c.secondsSinceMotion < 60
+            ? "gerade eben"
+            : `vor ${Math.round(c.secondsSinceMotion / 60)} min`;
+
       display.push({ label: c.name, value: `${c.connected ? "OK" : "getrennt"}, letzte Bewegung ${bew}`, unit: "" });
     }
+
     return { values: {}, display };
   }
 
   if (src.role === "ccuHub" && istSystem(src.hubTyp)) {
     try {
-      const { hub, licht } = leseHaus(src, await entitaeten(src.hubTyp)); setHubSnapshot(src.id, hub); setHueSnapshot(src.id, licht);
-      const an = licht.subDevices.filter((x) => x.on).length, offen = hub.subDevices.filter((x) => x.kind === "contact" && x.wert === true).length, n = (k: string) => hub.subDevices.filter((x) => x.kind === k).length;
-      return { values: {}, display: [{ label: "Geräte", value: hub.geraeteAnzahl, unit: "" }, ...(licht.subDevices.length ? [{ label: "Leuchten an", value: `${an} / ${licht.subDevices.length}`, unit: "" }] : []), ...(n("contact") ? [{ label: "Kontakte offen", value: `${offen} / ${n("contact")}`, unit: "" }] : [])] };
-    } catch (e: any) { const error = e?.message ?? String(e); setHubSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] }); setHueSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] }); throw e; }
+      const { hub, licht } = leseHaus(src, await entitaeten(src.hubTyp));
+      setHubSnapshot(src.id, hub);
+      setHueSnapshot(src.id, licht);
+      const an = licht.subDevices.filter((x) => x.on).length;
+      const offen = hub.subDevices.filter((x) => x.kind === "contact" && x.wert === true).length;
+      const n = (k: string) => hub.subDevices.filter((x) => x.kind === k).length;
+      return {
+        values: {},
+        display: [
+          { label: "Geräte", value: hub.geraeteAnzahl, unit: "" },
+          ...(licht.subDevices.length
+            ? [{ label: "Leuchten an", value: `${an} / ${licht.subDevices.length}`, unit: "" }]
+            : []),
+          ...(n("contact") ? [{ label: "Kontakte offen", value: `${offen} / ${n("contact")}`, unit: "" }] : []),
+        ],
+      };
+    } catch (e: any) {
+      const error = e?.message ?? String(e);
+      setHubSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] });
+      setHueSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] });
+      throw e;
+    }
   }
+
   if (src.role === "ccuHub") {
     // Smart-Home-Hub (CCU3, HCU oder Thermostate aus Home Assistant): ein Poll liefert alle Geräte/Kanäle.
     // Die Weiche wählt anhand hubTyp das Backend; Default CCU3.
-    const snap = await pollHub({ hubTyp: src.hubTyp, host: src.ccuHost ?? "", port: src.ccuPort, hcuAuthToken: src.hcuAuthToken, hcuSgtin: src.hcuSgtin });
+    const snap = await pollHub({
+      hubTyp: src.hubTyp,
+      host: src.ccuHost ?? "",
+      port: src.ccuPort,
+      hcuAuthToken: src.hcuAuthToken,
+      hcuSgtin: src.hcuSgtin,
+    });
+
     setHubSnapshot(src.id, snap);
     if (!snap.ok) throw new Error(snap.error ?? "Hub-Abruf fehlgeschlagen");
     const display: SourceReadResult["display"] = [];
@@ -307,10 +449,15 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
       let wert: string | number | boolean = "";
       if (typeof s.wert === "boolean") {
         // Sinnvolle Klartexte je Art
-        if (s.kind === "switch") wert = s.wert ? "an" : "aus";
-        else if (s.kind === "contact") wert = s.wert ? "offen" : "geschlossen";
-        else if (s.kind === "motion") wert = s.wert ? "Bewegung" : "keine Bewegung";
-        else wert = s.wert ? "ja" : "nein";
+        if (s.kind === "switch") {
+          wert = s.wert ? "an" : "aus";
+        } else if (s.kind === "contact") {
+          wert = s.wert ? "offen" : "geschlossen";
+        } else if (s.kind === "motion") {
+          wert = s.wert ? "Bewegung" : "keine Bewegung";
+        } else {
+          wert = s.wert ? "ja" : "nein";
+        }
       } else if (typeof s.wert === "number") {
         wert = `${s.wert}${s.einheit ? " " + s.einheit : ""}`;
       } else if (s.wert != null) {
@@ -318,9 +465,11 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
       } else {
         wert = "–";
       }
+
       const praefix = s.room ? `${s.room}: ` : "";
       display.push({ label: `${praefix}${s.name} [${s.datapoint}]`, value: wert, unit: "" });
     }
+
     return { values: {}, display };
   }
 
@@ -334,7 +483,7 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
       meterOut: emuMeterReadingOut(prof, jv), // kumulierte Einspeisung (kWh, 0 ohne neg. Werte)
     };
   } else if (
-    (src.connection === "udp") ||
+    src.connection === "udp" ||
     // Abwärtskompatibel: ältere Marstek-UDP-Quellen ohne gesetztes connection-Feld.
     (src.connection == null && src.role === "acBattery" && (src.acModel ?? "marstek-venus") === "marstek-venus")
   ) {
@@ -370,15 +519,12 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
       throw new Error(`unbekanntes Modbus-Speichermodell: ${model}`);
     }
     // Host aus url extrahieren (nackte IP/Host, ggf. mit http:// oder :Port).
-    const host = (src.url || "").replace(/^\w+:\/\//, "").replace(/[/:].*$/, "").trim();
+    const host = (src.url || "")
+      .replace(/^\w+:\/\//, "")
+      .replace(/[/:].*$/, "")
+      .trim();
     if (!host) throw new Error("keine Geräteadresse (IP/Host) angegeben");
-    const reading = await readMarstekModbus(
-      host,
-      src.modbusPort ?? 502,
-      src.modbusUnitId ?? 1,
-      model,
-      src.timeoutMs,
-    );
+    const reading = await readMarstekModbus(host, src.modbusPort ?? 502, src.modbusUnitId ?? 1, model, src.timeoutMs);
     const values: Partial<Record<Metric, number>> = {};
     // Nur die bekannten Bilanz-Metriken übernehmen; Rest nur zur Anzeige.
     for (const [k, v] of Object.entries(reading.values)) {
@@ -386,7 +532,14 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
         values[k as Metric] = v;
       }
     }
-    const display = reading.display.map((d) => ({ label: d.label, value: d.value, unit: d.unit, ...(d.metric === "soc" ? { soc: true as const } : {}) }));
+
+    const display = reading.display.map((d) => ({
+      label: d.label,
+      value: d.value,
+      unit: d.unit,
+      ...(d.metric === "soc" ? { soc: true as const } : {}),
+    }));
+
     return { values, display, modules: reading.modules };
   } else if ((src.connection ?? "rest") === "mqtt") {
     // MQTT-Quelle: die zuletzt empfangene Payload aus dem Cache lesen. Der
@@ -394,16 +547,20 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     // nur die gecachte JSON-Payload ausgewertet.
     const payload = getMqttPayload(src);
     if (!payload) {
-      throw new Error(
-        isMqttConnected(src)
-          ? "noch keine MQTT-Nachricht empfangen"
-          : "keine MQTT-Verbindung",
-      );
+      throw new Error(isMqttConnected(src) ? "noch keine MQTT-Nachricht empfangen" : "keine MQTT-Verbindung");
     }
     // Der letzte Wert liegt auch dann noch vor, wenn das Gerät längst schweigt.
-    const alter = mqttAlter(src), min = Math.round(alter.ms / 60_000);
+    const alter = mqttAlter(src);
+    const min = Math.round(alter.ms / 60_000);
     if (!isMqttConnected(src) && Date.now() - payload.ts > 60_000) throw new Error("keine MQTT-Verbindung");
-    if (MQTT_REGELMAESSIG.has(src.role) && Number.isFinite(alter.ms) && alter.ms > Math.max(600_000, alter.ueblich * 4)) throw new Error(`seit ${min} Minuten keine MQTT-Nachricht`);
+    if (
+      MQTT_REGELMAESSIG.has(src.role) &&
+      Number.isFinite(alter.ms) &&
+      alter.ms > Math.max(600_000, alter.ueblich * 4)
+    ) {
+      throw new Error(`seit ${min} Minuten keine MQTT-Nachricht`);
+    }
+
     try {
       const parsed = JSON.parse(payload.raw);
       // Nur ein Objekt/Array taugt für jsonPath-Zugriffe. Ein reiner Skalar
@@ -422,10 +579,14 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     const alle = getHeishaMqttAll(src);
     const namen = Object.keys(alle);
     if (namen.length === 0) {
-      throw new Error(isMqttConnected(src) ? "noch keine HeishaMon-MQTT-Nachrichten empfangen" : "keine MQTT-Verbindung");
+      throw new Error(
+        isMqttConnected(src) ? "noch keine HeishaMon-MQTT-Nachrichten empfangen" : "keine MQTT-Verbindung",
+      );
     }
+
     // HeishaMon wiederholt alle Werte spätestens nach fünf Minuten.
-    const still = heishaMqttAlter(src); if (still > 900_000) throw new Error(`seit ${Math.round(still / 60_000)} Minuten keine Nachricht von HeishaMon`);
+    const still = heishaMqttAlter(src);
+    if (still > 900_000) throw new Error(`seit ${Math.round(still / 60_000)} Minuten keine Nachricht von HeishaMon`);
     doc = { heatpump: namen.map((n) => ({ Name: n, Value: alle[n] })) };
   } else {
     // Alle übrigen Quellen inkl. generischer AC-Speicher (acModel "generic"):
@@ -452,7 +613,12 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
   // Antwort, kein DB-Schreiben). So lassen sich ALLE Ist-Werte im Steuer-Panel
   // anzeigen, ohne sie zu persistieren oder in die Default-Auswahl aufzunehmen –
   // die volle JSON enthält ohnehin alle Datenpunkte, unabhängig von der Auswahl.
-  if (src.deviceType === "heatpump" && (src.wpAnbindung === "heishamon" || src.wpAnbindung === "heishamon-mqtt") && doc && typeof doc === "object") {
+  if (
+    src.deviceType === "heatpump" &&
+    (src.wpAnbindung === "heishamon" || src.wpAnbindung === "heishamon-mqtt") &&
+    doc &&
+    typeof doc === "object"
+  ) {
     heishaRawCache.set(src.id, { doc, at: Date.now() });
   }
 
@@ -461,6 +627,7 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
 
 // In-Memory-Cache der rohen HeishaMon-JSON je Quelle (flüchtig, nicht persistiert).
 const heishaRawCache = new Map<string, { doc: any; at: number }>();
+
 // Einen einzelnen HeishaMon-Datenpunkt aus der zuletzt gelesenen Rohantwort lesen
 // (über die Array-Struktur heatpump[Name=...].Value). null, wenn nicht vorhanden.
 export function getHeishaRawValue(sourceId: string, name: string): number | null {
@@ -471,6 +638,7 @@ export function getHeishaRawValue(sourceId: string, name: string): number | null
   const n = Number(el);
   return Number.isFinite(n) ? n : null;
 }
+
 // Liegen Rohwerte von HeishaMon zu dieser Quelle vor?
 export function heishaRawVorhanden(sourceId: string): boolean {
   return heishaRawCache.has(sourceId);
@@ -486,20 +654,36 @@ export function extractFields(src: SourceConfig, doc: any): SourceReadResult {
     const raw = getByPath(doc, f.jsonPath);
     // values bleibt immer numerisch (für Aggregation: bool->0/1).
     const num = toNum(raw) * (f.scale ?? 1);
-    // HeishaMon nennt abgegebene Wärme und Stromaufnahme, beides in Watt. In die Strombilanz gehört nur die Aufnahme, und
-    // zwar die Summe aus Heizen, Warmwasser und Kühlen.
+    // HeishaMon nennt abgegebene Wärme und Stromaufnahme, beides in Watt. In die Strombilanz gehört nur die Aufnahme,
+    // und zwar die Summe aus Heizen, Warmwasser und Kühlen.
     const hm = f.metric === "power" ? /^heatpump\[Name=(\w+)\]/.exec(f.jsonPath)?.[1] : undefined;
-    if (!hm) values[f.metric] = num; else if (HEISHA_STROM.includes(hm) && raw != null) values.power = (values.power ?? 0) + num;
+    if (!hm) {
+      values[f.metric] = num;
+    } else if (HEISHA_STROM.includes(hm) && raw != null) {
+      values.power = (values.power ?? 0) + num;
+    }
+
     // display zeigt den typgerechten Wert. Existiert das Feld im Dokument gar
     // nicht (raw == null), wird es NICHT angezeigt – so verschwindet z. B. die
     // "0 W"-Zeile bei einem Shelly 1 ohne Leistungsmessung (der den Pfad nicht
     // liefert), während ein echt gemessener Wert 0 weiterhin erscheint.
     if (raw == null) continue;
     let disp: number | boolean | string;
-    if (f.valueType === "bool") disp = toNum(raw) > 0.5;
-    else if (f.valueType === "string") disp = raw == null ? "" : String(raw);
-    else disp = num;
-    display.push({ label: f.label, value: disp, unit: f.unit, ...(f.zweck ? { zweck: f.zweck } : {}), ...(f.metric === "soc" ? { soc: true as const } : {}) });
+    if (f.valueType === "bool") {
+      disp = toNum(raw) > 0.5;
+    } else if (f.valueType === "string") {
+      disp = raw == null ? "" : String(raw);
+    } else {
+      disp = num;
+    }
+
+    display.push({
+      label: f.label,
+      value: disp,
+      unit: f.unit,
+      ...(f.zweck ? { zweck: f.zweck } : {}),
+      ...(f.metric === "soc" ? { soc: true as const } : {}),
+    });
   }
 
   return { values, display };

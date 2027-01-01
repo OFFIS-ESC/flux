@@ -13,18 +13,43 @@ import * as pleosModule from "../pleos.js";
 import { evaluateRules, type RuleMetrics } from "../rules.js";
 import { FLUX_START_MS, lastRead, powerOf, sourceStatus } from "./messwerte.js";
 import { preisvergleich } from "../waermebilanz.js";
-import { aktuellerBezugspreis, currentBezugspreisBruttoCt, currentDrosselVorteilCt, currentSpotPrice } from "./preise.js";
+import {
+  aktuellerBezugspreis,
+  currentBezugspreisBruttoCt,
+  currentDrosselVorteilCt,
+  currentSpotPrice,
+} from "./preise.js";
 import { timers } from "./takt.js";
 import { getWasserSlotLiter } from "./wasser.js";
 import { day, live, now, sourceEnabled, sources } from "./zustand.js";
 
 // Wärmepreise für Regeln. Der Strom, den die Wärmepumpe gerade selbst zieht, zählt zum verfügbaren Überschuss,
 // sonst würde sie sich nach dem Einschalten selbst den Vorteil nehmen.
-function waermepreise(): { waermepreisWp: number | null; waermepreisBrennstoff: number | null; wpVorteilCt: number | null } {
-  if (!sources.some((s) => s.role === "brennstoff" && s.enabled !== false)) return { waermepreisWp: null, waermepreisBrennstoff: null, wpVorteilCt: null };
-  const wps = sources.filter((s) => s.deviceType === "heatpump" && s.enabled !== false), gelesen = wps.map((s) => zahlMit(lastRead[s.id]?.display, "aussen")).find((x) => typeof x === "number") ?? null;
-  const heute = now().date, stunde = new Date().getHours(), wetter = typeof gelesen === "number" ? null : db.getWetterStunden(`${heute}T00`, `${heute}T99`).find((x) => Number(x.ts.slice(11, 13)) === stunde)?.temperature;
-  const v = preisvergleich(aktuellerBezugspreis(), einspeiseVerguetungVS(db.effectiveSettings(heute), currentSpotPrice()), Math.max(0, wps.reduce((n, s) => n + Math.max(0, powerOf(s.id)), 0) - live.gridPower), typeof gelesen === "number" ? gelesen : wetter ?? null);
+function waermepreise(): {
+  waermepreisWp: number | null;
+  waermepreisBrennstoff: number | null;
+  wpVorteilCt: number | null;
+} {
+  if (!sources.some((s) => s.role === "brennstoff" && s.enabled !== false)) {
+    return { waermepreisWp: null, waermepreisBrennstoff: null, wpVorteilCt: null };
+  }
+  const wps = sources.filter((s) => s.deviceType === "heatpump" && s.enabled !== false);
+  const gelesen = wps.map((s) => zahlMit(lastRead[s.id]?.display, "aussen")).find((x) => typeof x === "number") ?? null;
+  const heute = now().date;
+  const stunde = new Date().getHours();
+  const wetter =
+    typeof gelesen === "number"
+      ? null
+      : db.getWetterStunden(`${heute}T00`, `${heute}T99`).find((x) => Number(x.ts.slice(11, 13)) === stunde)
+          ?.temperature;
+
+  const v = preisvergleich(
+    aktuellerBezugspreis(),
+    einspeiseVerguetungVS(db.effectiveSettings(heute), currentSpotPrice()),
+    Math.max(0, wps.reduce((n, s) => n + Math.max(0, powerOf(s.id)), 0) - live.gridPower),
+    typeof gelesen === "number" ? gelesen : (wetter ?? null),
+  );
+
   return { waermepreisWp: v.wp, waermepreisBrennstoff: v.brennstoff, wpVorteilCt: v.vorteil };
 }
 
@@ -37,10 +62,21 @@ export const switchStateCache: Record<string, boolean | null> = {};
 // 20 %“ würde dann sofort schalten. Deshalb warten, bis jede Quelle einmal geantwortet
 // hat oder ihr Abruf gescheitert ist, höchstens aber eine Minute.
 let regelnFrei = false;
+
 function regelnBereit(): boolean {
   if (regelnFrei) return true;
-  const offen = Date.now() - FLUX_START_MS < 60_000 && sources.some((s) => sourceEnabled(s) && timers.has(s.id) && sourceStatus[s.id]?.lastSuccess == null && sourceStatus[s.id]?.lastError == null);
-  regelnFrei = !offen; return regelnFrei;
+  const offen =
+    Date.now() - FLUX_START_MS < 60_000 &&
+    sources.some(
+      (s) =>
+        sourceEnabled(s) &&
+        timers.has(s.id) &&
+        sourceStatus[s.id]?.lastSuccess == null &&
+        sourceStatus[s.id]?.lastError == null,
+    );
+
+  regelnFrei = !offen;
+  return regelnFrei;
 }
 
 // Baut die Regel-Metriken aus dem aktuellen live-Zustand und wertet die
@@ -68,13 +104,11 @@ export async function evaluateAutomationRules(batterySoC: number | null): Promis
     const hatMesswert = !!src.powerSourceId || (src.fields ?? []).some((f) => f.metric === "power");
     if (hatMesswert) sourcePower[src.id] = powerOf(src.id);
   }
+
   // Hausverbrauch (W) aus der Leistungsbilanz: PV-AC + Batterieabgabe + Netz
   // (Bezug positiv, Einspeisung negativ) − AC-Netzladung. Näherung für Regeln.
   const pvAc = live.pvPower - live.pvDcPower;
-  const hausverbrauch = Math.max(
-    0,
-    pvAc + live.batteryOutPower + live.gridPower - live.batteryInPower
-  );
+  const hausverbrauch = Math.max(0, pvAc + live.batteryOutPower + live.gridPower - live.batteryInPower);
   const energyDayOf = (id: string) => live.consumers.find((c) => c.id === id)?.energyDay ?? 0;
   // Offline-Quellen: seit > 3 Intervallen kein Erfolg bzw. lastError gesetzt.
   const offlineSources: Record<string, boolean> = {};
@@ -87,10 +121,9 @@ export async function evaluateAutomationRules(batterySoC: number | null): Promis
     // Quelle deaktiviert = Häkchen „aktiv" in der Quellendefinition nicht gesetzt.
     disabledSources[src.id] = src.enabled === false;
     // Dauer der durchgehenden Nichterreichbarkeit (Host/Netz) in Minuten.
-    unreachableMinutes[src.id] = st?.unreachableSince != null
-      ? (nowMsForUnreach - st.unreachableSince) / 60_000
-      : 0;
+    unreachableMinutes[src.id] = st?.unreachableSince != null ? (nowMsForUnreach - st.unreachableSince) / 60_000 : 0;
   }
+
   // Tageswerte für Tagesstatistik-Benachrichtigungen.
   const tagVerbrauchKwh = day.gridDayBezug + (day.energyDayConsumed ?? 0);
   const tagEinspeisungKwh = day.gridDayEingespeist;
@@ -100,7 +133,10 @@ export async function evaluateAutomationRules(batterySoC: number | null): Promis
     const heute = `${now2.getFullYear()}-${String(now2.getMonth() + 1).padStart(2, "0")}-${String(now2.getDate()).padStart(2, "0")}`;
     const tk = computeTagesKosten(heute, db.loadSettings());
     tagKostenEuro = tk?.saldo ?? 0;
-  } catch { /* Kosten optional */ }
+  } catch {
+    /* Kosten optional */
+  }
+
   const m: RuleMetrics = {
     ueberschuss,
     pvPower: live.pvPower,
@@ -131,14 +167,20 @@ export async function evaluateAutomationRules(batterySoC: number | null): Promis
       const out: Record<string, { e5: number | null; e10: number | null; diesel: number | null }> = {};
       for (const s of fuelModule.getAllFuelStates()) {
         const preis = { e5: s.e5 ?? null, e10: s.e10 ?? null, diesel: s.diesel ?? null };
-        out[s.sourceId] = preis;                       // voller Schlüssel
-        const basis = s.sourceId.split("::")[0];        // reine Quellen-ID
+        out[s.sourceId] = preis; // voller Schlüssel
+        const basis = s.sourceId.split("::")[0]; // reine Quellen-ID
         if (basis && !(basis in out)) out[basis] = preis; // nur wenn noch nicht gesetzt
       }
+
       return out;
     })(),
-    fahrzeugDaten: Object.fromEntries(pleosModule.getAllPleosStates().map((s) => [s.sourceId, { soc: s.soc ?? null, lat: s.lat ?? null, lon: s.lon ?? null }])),
+    fahrzeugDaten: Object.fromEntries(
+      pleosModule
+        .getAllPleosStates()
+        .map((s) => [s.sourceId, { soc: s.soc ?? null, lat: s.lat ?? null, lon: s.lon ?? null }]),
+    ),
   };
+
   try {
     await evaluateRules(rules, m, sources, energyDayOf);
     behoben("regeln");
@@ -150,7 +192,14 @@ export async function evaluateAutomationRules(batterySoC: number | null): Promis
     // gezielt und merge-sicher über setPersistDisabled (lädt frisch, ändert nur
     // die betroffene Regel).
   } catch (e: any) {
-    stoerung("regeln", { stufe: "fehler", titel: "Die Automatisierungsregeln werden nicht ausgewertet", folge: "Solange das so ist, schaltet keine Regel zuverlässig.", tun: "Prüfe die zuletzt geänderte Regel und schalte sie testweise ab.", detail: e?.message ?? String(e), seite: "automatisierung" });
+    stoerung("regeln", {
+      stufe: "fehler",
+      titel: "Die Automatisierungsregeln werden nicht ausgewertet",
+      folge: "Solange das so ist, schaltet keine Regel zuverlässig.",
+      tun: "Prüfe die zuletzt geänderte Regel und schalte sie testweise ab.",
+      detail: e?.message ?? String(e),
+      seite: "automatisierung",
+    });
   }
 }
 

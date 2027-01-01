@@ -13,10 +13,14 @@ import { onMqttMessage, publishLocal } from "./mqttbroker.js";
 import { manualTrigger } from "./rules.js";
 
 export const THEMA = "flux/regel/start";
-export type Ergebnis = { ok: true; regel: string; start: boolean } | { ok: false; fehler: "name" | "regel" | "token" | "fehler"; text: string };
+
+export type Ergebnis =
+  | { ok: true; regel: string; start: boolean }
+  | { ok: false; fehler: "name" | "regel" | "token" | "fehler"; text: string };
 
 // Kennwort für Auslöser von außen, leer heißt keins.
 export const tokenGesetzt = (): string => db.getSettingRaw("externerTriggerToken") ?? "";
+
 // Regel über ihren Namen starten oder beenden. `weg` steht im Protokoll.
 export async function loeseAus(name: string, start: boolean, weg: string): Promise<Ergebnis> {
   if (!name.trim()) return { ok: false, fehler: "name", text: "Regel-Name fehlt (Parameter name)" };
@@ -24,24 +28,59 @@ export async function loeseAus(name: string, start: boolean, weg: string): Promi
   const regel = db.loadRules().find((r: any) => (r.name ?? "").trim().toLowerCase() === name.trim().toLowerCase());
   if (!regel) return { ok: false, fehler: "regel", text: `Keine Regel mit Name "${name}"` };
   const ok = await manualTrigger(regel.id, start);
-  db.addLog(db.LOG_LEVELS.info, "trigger", `Von außen über ${weg}: Regel "${regel.name}" ${start ? "gestartet" : "gestoppt"}`);
-  return ok ? { ok, regel: regel.name, start } : { ok: false, fehler: "fehler", text: "Die Regel wurde nicht ausgeführt." };
+  db.addLog(
+    db.LOG_LEVELS.info,
+    "trigger",
+    `Von außen über ${weg}: Regel "${regel.name}" ${start ? "gestartet" : "gestoppt"}`,
+  );
+
+  return ok
+    ? { ok, regel: regel.name, start }
+    : { ok: false, fehler: "fehler", text: "Die Regel wurde nicht ausgeführt." };
 }
 
-// Geantwortet wird nur an Themen, die auf /antwort enden. Sonst könnte ein Gerät FLUX benutzen, um anderen etwas zu schicken.
-const antwortThema = (v: unknown): string | null => (typeof v === "string" && v.length <= 100 && /^[^#+$][^#+]*\/antwort$/.test(v) ? v : null);
+// Geantwortet wird nur an Themen, die auf /antwort enden. Sonst könnte ein Gerät FLUX benutzen, um anderen etwas zu
+// schicken.
+const antwortThema = (v: unknown): string | null =>
+  typeof v === "string" && v.length <= 100 && /^[^#+$][^#+]*\/antwort$/.test(v) ? v : null;
+
 // Auslöser aus einer MQTT-Nachricht ausführen. Liefert Antwort und das Thema dafür.
-export async function ausMqtt(nutzlast: string, angemeldet: boolean): Promise<{ thema: string | null; antwort: Ergebnis }> {
-  let j: any; try { j = JSON.parse(nutzlast); } catch { j = null; }
-  if (!j || typeof j !== "object") return { thema: null, antwort: { ok: false, fehler: "name", text: "Die Nachricht ist kein JSON." } };
-  const thema = antwortThema(j.antwort), token = tokenGesetzt(), offen = !token && !schutzAktiv();
-  if (!angemeldet && !offen && !(token && j.token === token)) return { thema, antwort: { ok: false, fehler: "token", text: "Das Gerät braucht einen Zugang am MQTT-Broker oder das Token." } };
+export async function ausMqtt(
+  nutzlast: string,
+  angemeldet: boolean,
+): Promise<{ thema: string | null; antwort: Ergebnis }> {
+  let j: any;
+  try {
+    j = JSON.parse(nutzlast);
+  } catch {
+    j = null;
+  }
+
+  if (!j || typeof j !== "object") {
+    return { thema: null, antwort: { ok: false, fehler: "name", text: "Die Nachricht ist kein JSON." } };
+  }
+  const thema = antwortThema(j.antwort);
+  const token = tokenGesetzt();
+  const offen = !token && !schutzAktiv();
+  if (!angemeldet && !offen && !(token && j.token === token)) {
+    return {
+      thema,
+      antwort: { ok: false, fehler: "token", text: "Das Gerät braucht einen Zugang am MQTT-Broker oder das Token." },
+    };
+  }
+
   return { thema, antwort: await loeseAus(typeof j.regel === "string" ? j.regel : "", j.start !== false, "MQTT") };
 }
+
 // Auf Auslöser am eingebauten Broker hören.
 export function starteAusloeser(): void {
   onMqttMessage((thema, nutzlast, von) => {
     if (thema !== THEMA || von?.hinterlegt) return; // eine hinterlegte Nachricht käme bei jedem Neustart wieder
-    void ausMqtt(nutzlast, !!von?.angemeldet).then(({ thema: t, antwort }) => { if (!antwort.ok) db.addLog(db.LOG_LEVELS.warn, "trigger", `Auslöser über MQTT abgelehnt: ${antwort.text}`); if (t) publishLocal(t, JSON.stringify(antwort)); }).catch(() => {});
+    void ausMqtt(nutzlast, !!von?.angemeldet)
+      .then(({ thema: t, antwort }) => {
+        if (!antwort.ok) db.addLog(db.LOG_LEVELS.warn, "trigger", `Auslöser über MQTT abgelehnt: ${antwort.text}`);
+        if (t) publishLocal(t, JSON.stringify(antwort));
+      })
+      .catch(() => {});
   });
 }

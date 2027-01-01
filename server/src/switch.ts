@@ -75,15 +75,24 @@ function tasmotaPower(channel: number): string {
 // Gerät ein- oder ausschalten. `channel` zählt ab 0.
 export async function switchSource(src: SourceConfig, channel: number, on: boolean): Promise<boolean> {
   if (src.haSchalter || istSystem(src.connection)) {
-    const r = src.haSchalter ? await schalte(systemDer(src), src.haSchalter, on) : { ok: false, error: "kein Schalter ausgewählt" };
-    db.addLog(r.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn, "switch", `${src.id} ${src.haSchalter ?? ""} -> ${on ? "AN" : "AUS"} (${SYSTEMNAME[systemDer(src)]})${r.ok ? "" : `: ${r.error}`}`);
+    const r = src.haSchalter
+      ? await schalte(systemDer(src), src.haSchalter, on)
+      : { ok: false, error: "kein Schalter ausgewählt" };
+    db.addLog(
+      r.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn,
+      "switch",
+      `${src.id} ${src.haSchalter ?? ""} -> ${on ? "AN" : "AUS"} (${SYSTEMNAME[systemDer(src)]})${r.ok ? "" : `: ${r.error}`}`,
+    );
+
     return r.ok;
   }
+
   const base = switchBase(src);
   if (!base) {
     db.addLog(db.LOG_LEVELS.warn, "switch", `${src.id}: keine Schalt-Adresse`);
     return false;
   }
+
   // Tasmota-Geräte: HTTP-Kommando /cm?cmnd=Power[n] On|Off
   if (isTasmota(src)) {
     const cmd = `${tasmotaPower(channel)} ${on ? "On" : "Off"}`;
@@ -95,6 +104,7 @@ export async function switchSource(src: SourceConfig, channel: number, on: boole
     db.addLog(db.LOG_LEVELS.warn, "switch", `${src.id} Kanal ${channel}: Tasmota-Schalten fehlgeschlagen`);
     return false;
   }
+
   // Gen2/3 RPC zuerst
   const rpcUrl = `${base}/rpc/Switch.Set?id=${channel}&on=${on ? "true" : "false"}`;
   if (await httpGet(rpcUrl)) {
@@ -139,7 +149,9 @@ function extractSwitchState(doc: any, channel: number): boolean | null {
 // Poller ohnehin holt (exakte Poll-URL -> Cache-Hit, KEIN Extra-Request). Nur
 // wenn das nichts liefert, werden spezifische Endpunkte als Fallback probiert.
 export async function getSwitchState(src: SourceConfig, channel: number): Promise<boolean | null> {
-  if (src.haSchalter || istSystem(src.connection)) return src.haSchalter ? schaltzustand(systemDer(src), src.haSchalter) : null;
+  if (src.haSchalter || istSystem(src.connection)) {
+    return src.haSchalter ? schaltzustand(systemDer(src), src.haSchalter) : null;
+  }
   const base = switchBase(src);
   if (!base) return null;
   // WICHTIG für schwache/abstürzende Geräte (Shelly Pro 2PM, 2.5, Plug M,

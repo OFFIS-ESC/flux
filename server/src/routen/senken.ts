@@ -8,8 +8,16 @@ import * as db from "../db.js";
 import { registerCtDevice } from "../marstekCloud.js";
 import { getCtBalancerSnapshot } from "../marstekCt.js";
 import {
-  evalSinkFormula, getSinkOutputPower, getSinks, getSinkStatus, getSources, setCtFadeout, setCtNoAcCharge,
-  setCtNoAcDischarge, setSinks, sinkFormulaVariables,
+  evalSinkFormula,
+  getSinkOutputPower,
+  getSinks,
+  getSinkStatus,
+  getSources,
+  setCtFadeout,
+  setCtNoAcCharge,
+  setCtNoAcDischarge,
+  setSinks,
+  sinkFormulaVariables,
 } from "../poller.js";
 
 export const router = Router();
@@ -40,6 +48,7 @@ router.post("/api/sinks/formula/check", (req, res) => {
   const baseSourceId = typeof req.body?.baseSourceId === "string" ? req.body.baseSourceId : undefined;
   res.json(evalSinkFormula(formula, baseSourceId));
 });
+
 // Senken speichern (komplette Liste).
 router.post("/api/sinks", (req, res) => {
   const list = req.body?.sinks;
@@ -65,6 +74,7 @@ router.post("/api/sinks/ctnoac", (req, res) => {
   const ok = setCtNoAcCharge(on);
   res.json({ ok, noAcCharge: on });
 });
+
 // Schaltet den CT-Modus "kein AC-Entladen" (CT-Wert auf <= 0 begrenzen) sofort.
 router.post("/api/sinks/ctnoacdischarge", (req, res) => {
   const on = req.body?.on === true;
@@ -85,18 +95,21 @@ router.post("/api/sinks/register-ct", async (req, res) => {
   if (!mailbox || !password) {
     return res.status(400).json({ ok: false, error: "Mailbox und Passwort sind erforderlich." });
   }
+
   try {
     const result = await registerCtDevice({ mailbox, password, deviceType });
     // Bei Erfolg CT-MAC in die Senke übernehmen (falls sinkId übergeben).
     if (result.ok && result.ctMac && sinkId) {
-      const sinks = getSinks().map((s: any) =>
-        s.id === sinkId ? { ...s, ctMac: result.ctMac } : s
-      );
+      const sinks = getSinks().map((s: any) => (s.id === sinkId ? { ...s, ctMac: result.ctMac } : s));
       setSinks(sinks);
     }
     // Zugangsdaten NICHT loggen – nur das Ergebnis (ohne Klartext-Credentials).
-    db.addLog(db.LOG_LEVELS.info, "marstek-cloud",
-      `CT-Registrierung ${deviceType}: ${result.ok ? "OK" : "fehlgeschlagen"}${result.alreadyExisted ? " (bereits vorhanden)" : ""}`);
+    db.addLog(
+      db.LOG_LEVELS.info,
+      "marstek-cloud",
+      `CT-Registrierung ${deviceType}: ${result.ok ? "OK" : "fehlgeschlagen"}${result.alreadyExisted ? " (bereits vorhanden)" : ""}`,
+    );
+
     res.json(result);
   } catch (e: any) {
     db.addLog(db.LOG_LEVELS.warn, "marstek-cloud", `CT-Registrierung fehlgeschlagen: ${e?.message ?? e}`);
@@ -124,7 +137,10 @@ function shellyEmStatus(power: number) {
     pf: pf,
     freq: 50.0,
   });
-  const a = phase(pPh), b = phase(pPh), c = phase(pPh);
+
+  const a = phase(pPh);
+  const b = phase(pPh);
+  const c = phase(pPh);
   return {
     id: 0,
     a_current: a.current,
@@ -152,12 +168,14 @@ function shellyEmStatus(power: number) {
     user_calibrated_phase: [],
   };
 }
+
 // Gen2 RPC-Form: /sink/:id/rpc/EM.GetStatus  (echtes Gerät: ...?id=0)
 router.get("/sink/:id/rpc/EM.GetStatus", (req, res) => {
   const power = getSinkOutputPower(req.params.id);
   if (power == null) return res.status(404).json({ error: "unknown sink" });
   res.json(shellyEmStatus(power));
 });
+
 // Generische RPC-URL mit ?method=EM.GetStatus (alternative Aufrufform).
 router.get("/sink/:id/rpc", (req, res) => {
   const power = getSinkOutputPower(req.params.id);

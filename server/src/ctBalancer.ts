@@ -23,19 +23,19 @@
 // Ein pollender Speicher (Consumer), identifiziert über IP + gemeldete Phase.
 interface CtConsumer {
   key: string;
-  ip: string;           // Absender-IP (zur Anzeige)
-  phase: string;        // "A"/"B"/"C"/"D" oder "0" (Inspektion)
+  ip: string; // Absender-IP (zur Anzeige)
+  phase: string; // "A"/"B"/"C"/"D" oder "0" (Inspektion)
   reportedPower: number; // zuletzt gemeldete eigene Ausgangsleistung (W)
-  lastSeen: number;     // ms-Zeitstempel des letzten Polls
+  lastSeen: number; // ms-Zeitstempel des letzten Polls
   pollInterval: number | null; // geglättetes Poll-Intervall (ms)
-  weight: number;       // Verteilungsgewicht (Standard 1)
+  weight: number; // Verteilungsgewicht (Standard 1)
   lastTargetShare: number; // zuletzt berechneter absoluter Zielanteil (W)
-  lastReading: number;  // zuletzt gesendetes Grid-Reading/Delta (W)
+  lastReading: number; // zuletzt gesendetes Grid-Reading/Delta (W)
   // Sättigungs-Erkennung: Zählt, wie oft in Folge der Speicher trotz eines
   // Ziels über seiner aktuellen Leistung NICHT weiter mitzieht (technische
   // Leistungsgrenze erreicht). Getrennt für Lade- (negativ) und Entladerichtung
   // (positiv). Wird zurückgesetzt, sobald der Speicher wieder folgt.
-  satChargeCount: number;    // Ladung (reportedPower kommt nicht unter Ziel)
+  satChargeCount: number; // Ladung (reportedPower kommt nicht unter Ziel)
   satDischargeCount: number; // Entladung (reportedPower kommt nicht über Ziel)
   // Geschätzte Leistungsgrenze je Richtung (W, Betrag), aus der beobachteten
   // Sättigung gelernt. undefined = noch keine Grenze erkannt.
@@ -66,32 +66,32 @@ interface CtConsumer {
   // um einen nennenswerten Teil des Deltas in die kommandierte Richtung bewegt). Ist
   // das Kommando noch "in flight" (Speicher reagiert träge), wird kein neues Delta
   // nachgelegt – das verhindert das Aufstauen von Kommandos und das Überschwingen.
-  inFlightDelta?: number;        // zuletzt gesendetes Delta (W), 0 = kein offenes
-  inFlightBasePower?: number;    // reportedPower beim Senden dieses Deltas
-  inFlightWaitCount?: number;    // wie viele Polls schon auf Umsetzung gewartet wird
+  inFlightDelta?: number; // zuletzt gesendetes Delta (W), 0 = kein offenes
+  inFlightBasePower?: number; // reportedPower beim Senden dieses Deltas
+  inFlightWaitCount?: number; // wie viele Polls schon auf Umsetzung gewartet wird
 }
 
 // Momentaufnahme des Balancer-Zustands für die Anzeige.
 export interface CtBalancerSnapshot {
-  active: boolean;            // mindestens ein aktiver Speicher?
-  fadeout: boolean;          // läuft gerade ein Ausfaden auf 0?
-  gridReading: number;        // aktuelle Gesamt-Netzabweichung (W)
-  gesamtIst: number;          // Summe der gemeldeten Speicherleistungen (W)
-  gesamtZiel: number;         // absolutes Gesamtziel (W)
+  active: boolean; // mindestens ein aktiver Speicher?
+  fadeout: boolean; // läuft gerade ein Ausfaden auf 0?
+  gridReading: number; // aktuelle Gesamt-Netzabweichung (W)
+  gesamtIst: number; // Summe der gemeldeten Speicherleistungen (W)
+  gesamtZiel: number; // absolutes Gesamtziel (W)
   // Alternierende Entladung: IP des aktuell aktiven Speichers (oder null, wenn
   // der Modus aus ist oder kein aktiver bestimmt wurde).
   aktiverIp: string | null;
   consumers: Array<{
     ip: string;
     phase: string;
-    reportedPower: number;    // was der Speicher gerade tut (W)
-    targetShare: number;      // sein absoluter Zielanteil (W)
-    reading: number;          // gesendetes Delta (W)
+    reportedPower: number; // was der Speicher gerade tut (W)
+    targetShare: number; // sein absoluter Zielanteil (W)
+    reading: number; // gesendetes Delta (W)
     weight: number;
-    ageMs: number;            // wie lange her seit letztem Poll
-    capChargeW: number | null;    // gelernte Ladegrenze (W, Betrag) oder null
+    ageMs: number; // wie lange her seit letztem Poll
+    capChargeW: number | null; // gelernte Ladegrenze (W, Betrag) oder null
     capDischargeW: number | null; // gelernte Entladegrenze (W, Betrag) oder null
-    aktiv: boolean;           // ist dies der aktive Speicher (alternierend)?
+    aktiv: boolean; // ist dies der aktive Speicher (alternierend)?
   }>;
 }
 
@@ -140,21 +140,21 @@ function naechsteStufeUnter(soc: number): number | null {
 // Eine Logzeile der Balancer-Diagnose: alles, was zum Nachvollziehen eines
 // Regelzyklus je Speicher nötig ist (Zeitstempel in ms, Netz, Ziele, Ist, Delta).
 export interface BalancerLogRow {
-  ts: number;              // Zeitstempel (ms seit Epoch)
-  ip: string;              // Speicher
+  ts: number; // Zeitstempel (ms seit Epoch)
+  ip: string; // Speicher
   phase: string;
-  gridReading: number;     // auszuregelnde Netzabweichung (W, +=Bezug)
-  gesamtIst: number;       // Summe gemeldeter Speicherleistungen (W)
-  gesamtZiel: number;      // absolutes Gesamtziel (W)
-  reportedPower: number;   // vom Speicher gemeldete Ist-Leistung (W, +=entladen)
-  zielAnteil: number;      // für diesen Speicher berechneter Zielanteil (W)
-  delta: number;           // final gesendetes Delta (W) = das, was der Speicher bekommt
-  stepLimited: boolean;    // wurde das Delta durch die Slew-Rate gekappt?
+  gridReading: number; // auszuregelnde Netzabweichung (W, +=Bezug)
+  gesamtIst: number; // Summe gemeldeter Speicherleistungen (W)
+  gesamtZiel: number; // absolutes Gesamtziel (W)
+  reportedPower: number; // vom Speicher gemeldete Ist-Leistung (W, +=entladen)
+  zielAnteil: number; // für diesen Speicher berechneter Zielanteil (W)
+  delta: number; // final gesendetes Delta (W) = das, was der Speicher bekommt
+  stepLimited: boolean; // wurde das Delta durch die Slew-Rate gekappt?
   aktiverKey: string | null; // aktiver Speicher im alternierenden Modus
-  soc: number | null;      // SoC dieses Speichers (%), falls bekannt
+  soc: number | null; // SoC dieses Speichers (%), falls bekannt
   capDischargeW: number | null; // gelernte Entladegrenze
-  capChargeW: number | null;    // gelernte Ladegrenze
-  modus: string;           // "alternierend" | "parallel" | "fadeout" | ...
+  capChargeW: number | null; // gelernte Ladegrenze
+  modus: string; // "alternierend" | "parallel" | "fadeout" | ...
 }
 
 // Verteilt die Netzleistung auf mehrere Speicher am selben nachgebildeten Zähler.
@@ -166,14 +166,26 @@ export class CtBalancer {
   private logRows: BalancerLogRow[] = [];
   private static LOG_MAX = 50000; // Ringpuffer-Obergrenze (~ Stunden an Daten)
 
-  startLog(): void { this.logAktiv = true; this.logStart = Date.now(); this.logRows = []; }
-  stopLog(): void { this.logAktiv = false; }
-  isLogging(): boolean { return this.logAktiv; }
-  getLogRows(): BalancerLogRow[] { return this.logRows; }
+  startLog(): void {
+    this.logAktiv = true;
+    this.logStart = Date.now();
+    this.logRows = [];
+  }
+  stopLog(): void {
+    this.logAktiv = false;
+  }
+  isLogging(): boolean {
+    return this.logAktiv;
+  }
+  getLogRows(): BalancerLogRow[] {
+    return this.logRows;
+  }
   getLogInfo(): { aktiv: boolean; start: number; zeilen: number } {
     return { aktiv: this.logAktiv, start: this.logStart, zeilen: this.logRows.length };
   }
-  clearLog(): void { this.logRows = []; }
+  clearLog(): void {
+    this.logRows = [];
+  }
   private logPush(row: BalancerLogRow): void {
     if (!this.logAktiv) return;
     this.logRows.push(row);
@@ -235,7 +247,21 @@ export class CtBalancer {
     reportedPower: number,
     gridReading: number,
     weight = 1,
-    damping?: { deadbandW?: number; maxStepW?: number; fadeout?: boolean; fadeStepW?: number; noAcCharge?: boolean; noAcDischarge?: boolean; maxTotalW?: number; balanceStepW?: number; balanceToleranceW?: number; alternierendeEntladung?: boolean; socByIp?: Record<string, number>; inFlightToleranz?: number; inFlightMaxWarten?: number },
+    damping?: {
+      deadbandW?: number;
+      maxStepW?: number;
+      fadeout?: boolean;
+      fadeStepW?: number;
+      noAcCharge?: boolean;
+      noAcDischarge?: boolean;
+      maxTotalW?: number;
+      balanceStepW?: number;
+      balanceToleranceW?: number;
+      alternierendeEntladung?: boolean;
+      socByIp?: Record<string, number>;
+      inFlightToleranz?: number;
+      inFlightMaxWarten?: number;
+    },
   ): number {
     const now = Date.now();
     // Begrenzt den finalen CT-Wert je nach Modus. Konvention: negative Werte laden
@@ -249,6 +275,7 @@ export class CtBalancer {
       if (damping?.noAcDischarge && r > 0) r = 0;
       return r;
     };
+
     const clampNoAcCharge = clamp;
     // Fadeout-Modus: Die Speicher werden aktiv und kontrolliert auf 0 W
     // Batterieleistung gefahren (unabhängig von der Netzbilanz) und dort
@@ -260,13 +287,36 @@ export class CtBalancer {
       const step = damping.fadeStepW && damping.fadeStepW > 0 ? damping.fadeStepW : 150;
       // Zielzustand 0: Delta = 0 - reportedPower, auf Schrittweite begrenzt.
       let reading = -reportedPower;
-      if (reading > step) reading = step;
-      else if (reading < -step) reading = -step;
+      if (reading > step) {
+        reading = step;
+      } else if (reading < -step) {
+        reading = -step;
+      }
+
       // Consumer-Tracking für die Anzeige aktualisieren.
       const key = this.keyFor(ip, phase);
       let c = this.consumers.get(key);
-      if (!c) c = { key, ip, phase, reportedPower, lastSeen: now, pollInterval: null, weight, lastTargetShare: 0, lastReading: 0, satChargeCount: 0, satDischargeCount: 0 };
-      else { c.reportedPower = reportedPower; c.lastSeen = now; c.phase = phase; c.ip = ip; }
+      if (!c) {
+        c = {
+          key,
+          ip,
+          phase,
+          reportedPower,
+          lastSeen: now,
+          pollInterval: null,
+          weight,
+          lastTargetShare: 0,
+          lastReading: 0,
+          satChargeCount: 0,
+          satDischargeCount: 0,
+        };
+      } else {
+        c.reportedPower = reportedPower;
+        c.lastSeen = now;
+        c.phase = phase;
+        c.ip = ip;
+      }
+
       c.lastTargetShare = 0;
       c.lastReading = Math.round(reading);
       this.consumers.set(key, c);
@@ -275,6 +325,7 @@ export class CtBalancer {
       this.fadeoutActive = true;
       return Math.round(reading);
     }
+
     this.fadeoutActive = false;
     // Totband: Liegt die Netzabweichung betragsmäßig unter der Schwelle, gar
     // nicht nachregeln – verhindert das „Jagen" um den Nullpunkt. Wird auf die
@@ -287,18 +338,30 @@ export class CtBalancer {
     const key = this.keyFor(ip, phase);
     let c = this.consumers.get(key);
     if (!c) {
-      c = { key, ip, phase, reportedPower, lastSeen: now, pollInterval: null, weight, lastTargetShare: 0, lastReading: 0, satChargeCount: 0, satDischargeCount: 0 };
+      c = {
+        key,
+        ip,
+        phase,
+        reportedPower,
+        lastSeen: now,
+        pollInterval: null,
+        weight,
+        lastTargetShare: 0,
+        lastReading: 0,
+        satChargeCount: 0,
+        satDischargeCount: 0,
+      };
     } else {
       const raw = now - c.lastSeen;
-      c.pollInterval = c.pollInterval == null
-        ? raw
-        : Math.round(POLL_EMA_ALPHA * raw + (1 - POLL_EMA_ALPHA) * c.pollInterval);
+      c.pollInterval =
+        c.pollInterval == null ? raw : Math.round(POLL_EMA_ALPHA * raw + (1 - POLL_EMA_ALPHA) * c.pollInterval);
       c.reportedPower = reportedPower;
       c.lastSeen = now;
       c.phase = phase;
       c.weight = weight;
       c.ip = ip;
     }
+
     this.consumers.set(key, c);
     this.cleanup(now);
 
@@ -307,7 +370,7 @@ export class CtBalancer {
 
     // Aktive Speicher (nicht abgelaufen, echte Phase) für die Aufteilung.
     const active = [...this.consumers.values()].filter(
-      (x) => !this.isExpired(x, now) && ["A", "B", "C", "D"].includes(x.phase)
+      (x) => !this.isExpired(x, now) && ["A", "B", "C", "D"].includes(x.phase),
     );
     const totalWeight = active.reduce((s, x) => s + (x.weight > 0 ? x.weight : 0), 0);
 
@@ -325,9 +388,10 @@ export class CtBalancer {
     // als "gegeben" akzeptiert, erzeugt aber keine Nachfrage für die anderen).
     let internLadeLeistung = 0;
     for (const x of active) {
-      const laedtIntern = x.reportedPower < -SAT_GAP_W            // lädt real
-        && x.lastTargetShare > -SAT_GAP_W;                        // aber FLUX wollte das nicht (kein Ladeziel)
-      if (laedtIntern) internLadeLeistung += x.reportedPower;      // negativ (Ladung)
+      const laedtIntern =
+        x.reportedPower < -SAT_GAP_W && // lädt real
+        x.lastTargetShare > -SAT_GAP_W; // aber FLUX wollte das nicht (kein Ladeziel)
+      if (laedtIntern) internLadeLeistung += x.reportedPower; // negativ (Ladung)
     }
 
     // Absolutes Gesamtziel: aktuelle Speicherleistung plus auszugleichende
@@ -342,8 +406,11 @@ export class CtBalancer {
     // für den Multi-Speicher-Verbund (Laden wie Entladen). 0/undefined = aus.
     const maxTotal = damping?.maxTotalW && damping.maxTotalW > 0 ? damping.maxTotalW : 0;
     if (maxTotal > 0) {
-      if (gesamtZiel > maxTotal) gesamtZiel = maxTotal;
-      else if (gesamtZiel < -maxTotal) gesamtZiel = -maxTotal;
+      if (gesamtZiel > maxTotal) {
+        gesamtZiel = maxTotal;
+      } else if (gesamtZiel < -maxTotal) {
+        gesamtZiel = -maxTotal;
+      }
     }
 
     // --- Sättigungs-Erkennung je Speicher aktualisieren ---
@@ -376,6 +443,7 @@ export class CtBalancer {
         x.satDischargeCount = 0;
         continue;
       }
+
       // Grenzen-Lockerung (deckt zwei Fälle ab):
       //  (a) Gesamtziel unerfüllt UND Speicher klebt an seiner Grenze (Henne-Ei:
       //      er darf nicht drüber, kann also nie mehr beweisen).
@@ -386,9 +454,7 @@ export class CtBalancer {
       // In beiden Fällen wird die Grenze in kleinen Schritten gelockert; kann der
       // Speicher real nicht mehr, wird sie sofort wieder auf den echten Wert
       // gelernt (stabil, keine Oszillation).
-      const fairerAnteil = totalWeight > 0
-        ? Math.abs(gesamtZiel) * (x.weight > 0 ? x.weight : 0) / totalWeight
-        : 0;
+      const fairerAnteil = totalWeight > 0 ? (Math.abs(gesamtZiel) * (x.weight > 0 ? x.weight : 0)) / totalWeight : 0;
       const unterFairemAnteil = Math.abs(rp) + SAT_GAP_W < fairerAnteil;
       const probe = SAT_CAP_MARGIN_W + (damping?.maxStepW ?? 0);
       if (zielUnerfuellt || unterFairemAnteil) {
@@ -412,7 +478,9 @@ export class CtBalancer {
         // liegt an der Grenze) UND im Vergleich zum Vorzyklus noch steigt.
         const altModus = damping?.alternierendeEntladung === true;
         const stiegNoch = prev != null && rp - prev > SAT_GAP_W / 2;
-        const dischargeHochOk = altModus ? (rp >= x.capDischargeW! - SAT_GAP_W && stiegNoch) : (rp >= (x.capDischargeW ?? 0) - SAT_GAP_W);
+        const dischargeHochOk = altModus
+          ? rp >= x.capDischargeW! - SAT_GAP_W && stiegNoch
+          : rp >= (x.capDischargeW ?? 0) - SAT_GAP_W;
         if (x.capDischargeW != null && dischargeDarfHoch && dischargeHochOk) {
           x.capDischargeW += probe;
           x.satDischargeCount = 0;
@@ -422,6 +490,7 @@ export class CtBalancer {
           x.satChargeCount = 0;
         }
       }
+
       // Laderichtung (negativ = laden).
       if (tgt < -SAT_GAP_W && rp > tgt + SAT_GAP_W) {
         // Ziel fordert mehr Laden, Speicher zieht nicht mit -> Richtung Sättigung.
@@ -433,6 +502,7 @@ export class CtBalancer {
           x.capChargeW = x.capChargeW == null ? beobachtet : Math.max(x.capChargeW, beobachtet);
         }
       }
+
       // Grenze verwerfen NUR, wenn der Speicher deutlich MEHR lädt als die
       // gelernte Grenze (Grenze real gestiegen, z. B. SoC gesunken). Ein Speicher
       // bei/nahe 0 gilt NICHT als "Richtungswechsel": lädt er trotz Ladeziel
@@ -456,6 +526,7 @@ export class CtBalancer {
           x.capChargeW = Math.max(0, Math.abs(rp) + SAT_CAP_MARGIN_W);
         }
       }
+
       // Entladerichtung (positiv = entladen).
       // Im alternierenden Modus wird die Grenze schneller gelernt (weniger
       // Bestätigungszyklen), damit bei zu hoher Last der zweite Speicher rasch
@@ -479,6 +550,7 @@ export class CtBalancer {
         // Innerhalb der Toleranz -> Zähler zurücksetzen (kein schleichendes Lernen).
         x.satDischargeCount = 0;
       }
+
       if (x.capDischargeW != null && Math.abs(rp) > x.capDischargeW + SAT_GAP_W && rp > 0) {
         x.capDischargeW = undefined;
         x.satDischargeCount = 0;
@@ -516,12 +588,18 @@ export class CtBalancer {
       zielAnteil = this.computeShareAlternierend(active, c, gesamtZiel);
       // Inaktiver Speicher (nicht der aktive) mit Zielanteil 0, der aber real noch
       // nennenswert liefert -> er soll heruntergefahren werden.
-      inaktivHerunter = this.aktiverKey != null && c.key !== this.aktiverKey
-        && zielAnteil <= SAT_GAP_W && reportedPower > ALT_REST_MIN_W;
+      inaktivHerunter =
+        this.aktiverKey != null &&
+        c.key !== this.aktiverKey &&
+        zielAnteil <= SAT_GAP_W &&
+        reportedPower > ALT_REST_MIN_W;
     } else {
       // Kein alternierender Modus aktiv -> aktiven Speicher zurücksetzen, damit
       // beim nächsten Aktivieren frisch (höchster SoC) bestimmt wird.
-      if (!damping?.alternierendeEntladung) { this.aktiverKey = null; this.aktiverStufe = null; }
+      if (!damping?.alternierendeEntladung) {
+        this.aktiverKey = null;
+        this.aktiverStufe = null;
+      }
       zielAnteil = this.computeShare(active, c, gesamtZiel, totalWeight);
     }
 
@@ -539,8 +617,8 @@ export class CtBalancer {
     //   (b) darueber hinaus nur in kleinen Schritten (balanceStepW) nachgefuehrt.
     // Echte, groessere Netzaenderungen (gesamtZiel bewegt sich deutlich) laufen
     // weiterhin ueber die schnelle maxStep-Rampe.
-    const balanceStep = damping?.balanceStepW ?? 0;      // 0 = Feature aus
-    const balanceTol = damping?.balanceToleranceW ?? 0;  // Totband der Umverteilung
+    const balanceStep = damping?.balanceStepW ?? 0; // 0 = Feature aus
+    const balanceTol = damping?.balanceToleranceW ?? 0; // Totband der Umverteilung
     if (balanceStep > 0 && active.length > 1 && !inaktivHerunter) {
       // Netzabweichung (wie weit ist die Summe der Speicher vom Gesamtziel weg).
       const netzFehler = Math.abs(gesamtZiel - gesamtIst);
@@ -554,8 +632,11 @@ export class CtBalancer {
           reading = 0;
         } else {
           // Ausserhalb: nur langsam angleichen (kleiner Umverteilungsschritt).
-          if (reading > balanceStep) reading = balanceStep;
-          else if (reading < -balanceStep) reading = -balanceStep;
+          if (reading > balanceStep) {
+            reading = balanceStep;
+          } else if (reading < -balanceStep) {
+            reading = -balanceStep;
+          }
         }
       }
     }
@@ -580,9 +661,8 @@ export class CtBalancer {
     // sondern ein real anstehender, noch nicht gedeckter Bedarf – die Dämpfung darf
     // das nötige Delta hier NICHT auf 0 bremsen (sonst läuft die (Ent-)Ladung nie an).
     const zielFehlerRoh = Math.abs(zielAnteil - reportedPower);
-    const weitVomZiel = zielFehlerRoh > Math.max(2 * (damping?.deadbandW ?? 0), (damping?.maxStepW ?? 0), 40);
-    const readingUnveraendert = c.lastGridReadingSeen != null
-      && Math.abs(gridReading - c.lastGridReadingSeen) < 1;
+    const weitVomZiel = zielFehlerRoh > Math.max(2 * (damping?.deadbandW ?? 0), damping?.maxStepW ?? 0, 40);
+    const readingUnveraendert = c.lastGridReadingSeen != null && Math.abs(gridReading - c.lastGridReadingSeen) < 1;
     if (readingUnveraendert && !inaktivHerunter && !weitVomZiel) {
       c.staleReadingCount = (c.staleReadingCount ?? 0) + 1;
       if (c.staleReadingCount <= STALE_ALLOW_AFTER) {
@@ -596,6 +676,7 @@ export class CtBalancer {
       // Frische Messung -> Zähler zurücksetzen, volle Reaktion erlaubt.
       c.staleReadingCount = 0;
     }
+
     c.lastGridReadingSeen = gridReading;
 
     // --- In-Flight-Delta-Erkennung ---------------------------------------------
@@ -620,7 +701,8 @@ export class CtBalancer {
         c.inFlightWaitCount = wartet;
       } else {
         // Umgesetzt oder Wartezeit abgelaufen -> offenes Delta schließen.
-        c.inFlightDelta = 0; c.inFlightWaitCount = 0;
+        c.inFlightDelta = 0;
+        c.inFlightWaitCount = 0;
       }
     }
 
@@ -631,9 +713,15 @@ export class CtBalancer {
     const maxStep = damping?.maxStepW ?? 0;
     let stepLimited = false;
     if (maxStep > 0) {
-      if (reading > maxStep) { reading = maxStep; stepLimited = true; }
-      else if (reading < -maxStep) { reading = -maxStep; stepLimited = true; }
+      if (reading > maxStep) {
+        reading = maxStep;
+        stepLimited = true;
+      } else if (reading < -maxStep) {
+        reading = -maxStep;
+        stepLimited = true;
+      }
     }
+
     c.lastStepLimited = stepLimited;
 
     // Für die Live-Anzeige merken.
@@ -652,12 +740,17 @@ export class CtBalancer {
 
     // Diagnose-Log (nur wenn aktiv): kompletter Regelzyklus dieses Speichers.
     if (this.logAktiv) {
-      const modus = damping?.fadeout ? "fadeout"
-        : (damping?.alternierendeEntladung && gesamtZiel > 0 && active.length > 1) ? "alternierend"
-        : "parallel";
+      const modus = damping?.fadeout
+        ? "fadeout"
+        : damping?.alternierendeEntladung && gesamtZiel > 0 && active.length > 1
+          ? "alternierend"
+          : "parallel";
+
       const socV = damping?.socByIp?.[ip];
       this.logPush({
-        ts: now, ip, phase,
+        ts: now,
+        ip,
+        phase,
         gridReading: Math.round(gridReading),
         gesamtIst: Math.round(gesamtIst),
         gesamtZiel: Math.round(gesamtZiel),
@@ -672,6 +765,7 @@ export class CtBalancer {
         modus,
       });
     }
+
     return finalReading;
   }
 
@@ -682,7 +776,12 @@ export class CtBalancer {
   // verhindert ständiges Umschalten, wenn zwei Speicher ähnlichen SoC haben.
   // socByIp: SoC (%) je Speicher-IP. active: aktuell aktive Consumer.
   private updateAktiverSpeicher(active: CtConsumer[], socByIp: Record<string, number>): void {
-    if (active.length === 0) { this.aktiverKey = null; this.aktiverStufe = null; return; }
+    if (active.length === 0) {
+      this.aktiverKey = null;
+      this.aktiverStufe = null;
+      return;
+    }
+
     const socOf = (x: CtConsumer): number | null => {
       const v = socByIp[x.ip];
       return typeof v === "number" && Number.isFinite(v) ? v : null;
@@ -706,6 +805,7 @@ export class CtBalancer {
           const s = socOf(x);
           if (s != null && s > maxAnderer) maxAnderer = s;
         }
+
         if (maxAnderer - curSoc < SWITCH_HYSTERESE_PP) {
           return; // aktiver Speicher bleibt aktiv (kein deutlich vollerer da)
         }
@@ -720,29 +820,43 @@ export class CtBalancer {
     for (const x of active) {
       const s = socOf(x);
       if (s == null) continue;
-      if (s > bestSoc) { bestSoc = s; best = x; }
+      if (s > bestSoc) {
+        bestSoc = s;
+        best = x;
+      }
     }
+
     if (!best) {
       // Kein SoC bekannt -> alternierender Modus kann nicht greifen; kein aktiver.
-      this.aktiverKey = null; this.aktiverStufe = null; return;
+      this.aktiverKey = null;
+      this.aktiverStufe = null;
+      return;
     }
+
     this.aktiverKey = best.key;
     this.aktiverStufe = naechsteStufeUnter(bestSoc);
   }
 
   // Schlüssel des aktuell aktiven Speichers (für Anzeige), oder null.
-  aktiverSpeicherKey(): string | null { return this.aktiverKey; }
+  aktiverSpeicherKey(): string | null {
+    return this.aktiverKey;
+  }
 
   // Anteilsberechnung im alternierenden Entlademodus (nur Entladung, gesamtZiel>0).
   // Der aktive Speicher übernimmt das gesamte Ziel bis zu seiner (ggf. gelernten)
   // Entladegrenze. Nur der darüber hinausgehende Rest wird auf die übrigen
   // Speicher gewichtsproportional verteilt (Water-Filling für den Rest).
-  private computeShareAlternierend(
-    active: CtConsumer[], target: CtConsumer, gesamtZiel: number,
-  ): number {
+  private computeShareAlternierend(active: CtConsumer[], target: CtConsumer, gesamtZiel: number): number {
     const aktiv = active.find((x) => x.key === this.aktiverKey);
     // Kein gültiger aktiver Speicher bestimmt -> normales Verhalten (parallel).
-    if (!aktiv) return this.computeShare(active, target, gesamtZiel, active.reduce((s, x) => s + (x.weight > 0 ? x.weight : 0), 0));
+    if (!aktiv) {
+      return this.computeShare(
+        active,
+        target,
+        gesamtZiel,
+        active.reduce((s, x) => s + (x.weight > 0 ? x.weight : 0), 0),
+      );
+    }
 
     // Anteil des aktiven Speichers: begrenzt durch seine gelernte Entladegrenze
     // (capDischargeW), sofern bekannt. Ohne Grenze übernimmt er das volle Ziel.
@@ -758,9 +872,9 @@ export class CtBalancer {
     // automatisch an; liefert er nicht mehr, fällt der Überschuss beim nächsten
     // Poll ohnehin an die anderen. So bleibt die Grenze lernfähig statt statisch.
     const capAktiv = aktiv.capDischargeW;
-    let aktivZiel: number;      // Ziel, das der aktive Speicher gesetzt bekommt
+    let aktivZiel: number; // Ziel, das der aktive Speicher gesetzt bekommt
     if (capAktiv == null) {
-      aktivZiel = gesamtZiel;                    // keine Grenze -> volles Ziel
+      aktivZiel = gesamtZiel; // keine Grenze -> volles Ziel
     } else {
       const probe = Math.max(SAT_GAP_W, this.lastMaxStepW || SAT_GAP_W);
       aktivZiel = Math.min(gesamtZiel, capAktiv + probe); // etwas über Grenze antesten
@@ -801,7 +915,7 @@ export class CtBalancer {
     const others = active.filter((x) => x.key !== aktiv.key);
     const restWeight = others.reduce((s, x) => s + (x.weight > 0 ? x.weight : 0), 0);
     const wI = target.weight > 0 ? target.weight : 0;
-    return restWeight > 0 ? rest * wI / restWeight : rest / others.length;
+    return restWeight > 0 ? (rest * wI) / restWeight : rest / others.length;
   }
 
   // wobei Speicher an ihrer gelernten Leistungsgrenze (capChargeW/capDischargeW)
@@ -812,22 +926,20 @@ export class CtBalancer {
   // Ohne Kappung entspricht das Ergebnis exakt der bisherigen rein
   // gewichtsproportionalen Aufteilung; die Grenzen greifen nur, wenn zuvor eine
   // Sättigung erkannt wurde.
-  private computeShare(
-    active: CtConsumer[], target: CtConsumer, gesamtZiel: number, totalWeight: number,
-  ): number {
+  private computeShare(active: CtConsumer[], target: CtConsumer, gesamtZiel: number, totalWeight: number): number {
     if (active.length === 0) return gesamtZiel;
     if (active.length === 1) return gesamtZiel;
 
     // Richtung des Gesamtziels bestimmt, welche Grenze relevant ist.
     const laden = gesamtZiel < 0; // negativ = laden
-    const capOf = (x: CtConsumer): number | undefined =>
-      laden ? x.capChargeW : x.capDischargeW; // Betrag der Grenze in dieser Richtung
+    // Betrag der Grenze in dieser Richtung
+    const capOf = (x: CtConsumer): number | undefined => (laden ? x.capChargeW : x.capDischargeW);
 
     // Iteratives Water-Filling: gekappte Speicher bekommen ihre Grenze (mit
     // passendem Vorzeichen), der Rest wird auf die übrigen gewichtsproportional
     // verteilt. Wiederholen, bis keine weitere Kappung mehr auftritt.
     const shares = new Map<string, number>();
-    let remaining = gesamtZiel;               // noch zu verteilende Leistung (W)
+    let remaining = gesamtZiel; // noch zu verteilende Leistung (W)
     let poolWeight = active.reduce((s, x) => s + (x.weight > 0 ? x.weight : 0), 0);
     const uncapped = new Set(active.map((x) => x.key));
 
@@ -838,7 +950,7 @@ export class CtBalancer {
       for (const x of active) {
         if (!uncapped.has(x.key)) continue;
         const wI = x.weight > 0 ? x.weight : 0;
-        const anteil = remaining * wI / poolWeight;
+        const anteil = (remaining * wI) / poolWeight;
         const cap = capOf(x);
         // Kappung greift nur, wenn der proportionale Anteil die Grenze in der
         // Lade-/Entladerichtung betragsmäßig überschreiten würde.
@@ -864,13 +976,15 @@ export class CtBalancer {
           cappedThisRound = true;
         }
       }
+
       if (!cappedThisRound) {
         // Keine weitere Kappung: verbleibende Speicher proportional bedienen.
         for (const x of active) {
           if (!uncapped.has(x.key)) continue;
           const wI = x.weight > 0 ? x.weight : 0;
-          shares.set(x.key, poolWeight > 0 ? remaining * wI / poolWeight : 0);
+          shares.set(x.key, poolWeight > 0 ? (remaining * wI) / poolWeight : 0);
         }
+
         break;
       }
     }
@@ -878,21 +992,20 @@ export class CtBalancer {
     if (shares.has(target.key)) return shares.get(target.key)!;
     // Fallback (sollte nicht eintreten): rein proportional.
     const wI = target.weight > 0 ? target.weight : 0;
-    return totalWeight > 0 ? gesamtZiel * wI / totalWeight : gesamtZiel / active.length;
+    return totalWeight > 0 ? (gesamtZiel * wI) / totalWeight : gesamtZiel / active.length;
   }
 
   // Momentaufnahme des aktuellen Zustands für die Live-Anzeige.
-  snapshot(): CtBalancerSnapshot {    const now = Date.now();
+  snapshot(): CtBalancerSnapshot {
+    const now = Date.now();
     const active = [...this.consumers.values()].filter(
-      (x) => !this.isExpired(x, now) && ["A", "B", "C", "D"].includes(x.phase)
+      (x) => !this.isExpired(x, now) && ["A", "B", "C", "D"].includes(x.phase),
     );
     const gesamtIst = active.reduce((s, x) => s + x.reportedPower, 0);
     const gesamtZiel = gesamtIst + this.lastGridReading;
     // IP des aktiven Speichers aus dem gemerkten Key ableiten (falls vorhanden
     // und noch aktiv).
-    const aktiverConsumer = this.aktiverKey != null
-      ? active.find((x) => x.key === this.aktiverKey)
-      : undefined;
+    const aktiverConsumer = this.aktiverKey != null ? active.find((x) => x.key === this.aktiverKey) : undefined;
     const aktiverIp = aktiverConsumer ? aktiverConsumer.ip : null;
     return {
       active: active.length > 0,
@@ -927,9 +1040,8 @@ export class CtBalancer {
   // Anzahl aktuell aktiver Speicher (für Status/Logging).
   activeCount(): number {
     const now = Date.now();
-    return [...this.consumers.values()].filter(
-      (x) => !this.isExpired(x, now) && ["A", "B", "C", "D"].includes(x.phase)
-    ).length;
+    return [...this.consumers.values()].filter((x) => !this.isExpired(x, now) && ["A", "B", "C", "D"].includes(x.phase))
+      .length;
   }
 
   reset(): void {

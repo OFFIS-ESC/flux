@@ -45,17 +45,34 @@ function coreRegs(model: MarstekModbusModel): Reg[] {
     // Anker Solix (Max AC / Solarbank 4) nutzt den „M1"-Third-Party-Registermap
     // mit einem völlig anderen Adressbereich (30001er-Reihe).
     return [
-      { metric: "power",         label: "Batterieleistung",     addr: 30001, words: 2, signed: true,  scale: 1,     unit: "W" },
-      { metric: "soc",           label: "Ladezustand (SoC)",    addr: 34002, words: 1, signed: false, scale: 1,     unit: "%" },
-      { metric: "voltage",       label: "Batteriespannung",     addr: 30100, words: 1, signed: false, scale: 0.01,  unit: "V" },
-      { metric: "current",       label: "Batteriestrom",        addr: 30101, words: 1, signed: true,  scale: 0.01,  unit: "A" },
-      { metric: "temperature",   label: "Temperatur",           addr: 35000, words: 1, signed: true,  scale: 0.1,   unit: "°C" },
-      { metric: "acPower",       label: "AC-Leistung",          addr: 30006, words: 2, signed: true,  scale: 1,     unit: "W" },
-      { metric: "capacity",     label: "Batteriegröße",        addr: 32105, words: 1, signed: false, scale: 0.001, unit: "kWh" },
-      { metric: "chargeTotal",   label: "Geladen gesamt",       addr: 33000, words: 2, signed: false, scale: 0.01,  unit: "kWh" },
-      { metric: "dischargeTotal",label: "Entladen gesamt",      addr: 33002, words: 2, signed: true,  scale: 0.01,  unit: "kWh" },
+      { metric: "power", label: "Batterieleistung", addr: 30001, words: 2, signed: true, scale: 1, unit: "W" },
+      { metric: "soc", label: "Ladezustand (SoC)", addr: 34002, words: 1, signed: false, scale: 1, unit: "%" },
+      { metric: "voltage", label: "Batteriespannung", addr: 30100, words: 1, signed: false, scale: 0.01, unit: "V" },
+      { metric: "current", label: "Batteriestrom", addr: 30101, words: 1, signed: true, scale: 0.01, unit: "A" },
+      { metric: "temperature", label: "Temperatur", addr: 35000, words: 1, signed: true, scale: 0.1, unit: "°C" },
+      { metric: "acPower", label: "AC-Leistung", addr: 30006, words: 2, signed: true, scale: 1, unit: "W" },
+      { metric: "capacity", label: "Batteriegröße", addr: 32105, words: 1, signed: false, scale: 0.001, unit: "kWh" },
+      {
+        metric: "chargeTotal",
+        label: "Geladen gesamt",
+        addr: 33000,
+        words: 2,
+        signed: false,
+        scale: 0.01,
+        unit: "kWh",
+      },
+      {
+        metric: "dischargeTotal",
+        label: "Entladen gesamt",
+        addr: 33002,
+        words: 2,
+        signed: true,
+        scale: 0.01,
+        unit: "kWh",
+      },
     ];
   }
+
   // Marstek Venus – ALLE Generationen (Venus A / D / E-v1/v2/v3) verwenden
   // denselben Registerblock 32100er-Reihe (Community-Referenz ViperRNMC /
   // bvweerd / scruysberghs, mehrfach unabhängig bestätigt):
@@ -67,49 +84,60 @@ function coreRegs(model: MarstekModbusModel): Reg[] {
   // Wichtig: Die Batterieleistung ist ein int32 über ZWEI Register – ein
   // Ein-Wort-Lesen liefert einen unsinnigen Riesenwert.
   return [
-    { metric: "power",         label: "Batterieleistung",     addr: 32102, words: 2, signed: true,  scale: 1,     unit: "W" },
-    { metric: "soc",           label: "Ladezustand (SoC)",    addr: 32104, words: 1, signed: false, scale: 1,     unit: "%" },
-    { metric: "voltage",       label: "Batteriespannung",     addr: 32100, words: 1, signed: false, scale: 0.01,  unit: "V" },
-    { metric: "current",       label: "Batteriestrom",        addr: 32101, words: 1, signed: true,  scale: 0.01,  unit: "A" },
-    { metric: "temperature",   label: "Temperatur",           addr: 35000, words: 1, signed: true,  scale: 0.1,   unit: "°C" },
-    { metric: "acPower",       label: "AC-Leistung",          addr: 32202, words: 2, signed: true,  scale: 1,     unit: "W" },
-    { metric: "capacity",     label: "Batteriegröße",        addr: 32105, words: 1, signed: false, scale: 0.001, unit: "kWh" },
-    { metric: "chargeTotal",   label: "Geladen gesamt",       addr: 33000, words: 2, signed: false, scale: 0.01,  unit: "kWh" },
-    { metric: "dischargeTotal",label: "Entladen gesamt",      addr: 33002, words: 2, signed: true,  scale: 0.01,  unit: "kWh" },
+    { metric: "power", label: "Batterieleistung", addr: 32102, words: 2, signed: true, scale: 1, unit: "W" },
+    { metric: "soc", label: "Ladezustand (SoC)", addr: 32104, words: 1, signed: false, scale: 1, unit: "%" },
+    { metric: "voltage", label: "Batteriespannung", addr: 32100, words: 1, signed: false, scale: 0.01, unit: "V" },
+    { metric: "current", label: "Batteriestrom", addr: 32101, words: 1, signed: true, scale: 0.01, unit: "A" },
+    { metric: "temperature", label: "Temperatur", addr: 35000, words: 1, signed: true, scale: 0.1, unit: "°C" },
+    { metric: "acPower", label: "AC-Leistung", addr: 32202, words: 2, signed: true, scale: 1, unit: "W" },
+    { metric: "capacity", label: "Batteriegröße", addr: 32105, words: 1, signed: false, scale: 0.001, unit: "kWh" },
+    { metric: "chargeTotal", label: "Geladen gesamt", addr: 33000, words: 2, signed: false, scale: 0.01, unit: "kWh" },
+    {
+      metric: "dischargeTotal",
+      label: "Entladen gesamt",
+      addr: 33002,
+      words: 2,
+      signed: true,
+      scale: 0.01,
+      unit: "kWh",
+    },
   ];
 }
 
 // Steuerregister (über alle Modelle identisch, Referenz-Spalten a/d/e_v12/e_v3).
 const CTRL = {
   rs485ControlMode: 42000, // command_on=21930, command_off=21947
-  forceMode: 42010,        // 0=None,1=Charge,2=Discharge
-  chargeToSoc: 42011,      // Ziel-SoC (%)
-  setChargePower: 42020,   // W
-  setDischargePower: 42021,// W
-  backup: 41200,           // 0/1
-  workMode: 43000,         // 0=Manuell, 1=Anti-Feed-In (Eigenverbrauch), 2=Trade
+  forceMode: 42010, // 0=None,1=Charge,2=Discharge
+  chargeToSoc: 42011, // Ziel-SoC (%)
+  setChargePower: 42020, // W
+  setDischargePower: 42021, // W
+  backup: 41200, // 0/1
+  workMode: 43000, // 0=Manuell, 1=Anti-Feed-In (Eigenverbrauch), 2=Trade
 } as const;
+
 const RS485_ON = 21930;
 const RS485_OFF = 21947;
 
 // Betriebsmodus des Speichers (User Work Mode, Register 43000).
 export type MarstekWorkMode = "manual" | "selfconsumption" | "trade";
+
 const WORK_MODE_CODE: Record<MarstekWorkMode, number> = {
   manual: 0,
   selfconsumption: 1,
   trade: 2,
 };
+
 // Ist das eine gültige Betriebsart?
 export function isMarstekWorkMode(m: string | undefined): m is MarstekWorkMode {
   return m === "manual" || m === "selfconsumption" || m === "trade";
 }
 
 export interface MarstekModuleStatus {
-  index: number;              // Modulnummer (1-basiert)
-  soc: number | null;         // Ladestand des Moduls (%, hochauflösend)
-  cellMinV: number | null;    // niedrigste Zellspannung im Modul (V)
-  cellMaxV: number | null;    // höchste Zellspannung im Modul (V)
-  imbalanceV: number | null;  // Spannungsspreizung max−min (V)
+  index: number; // Modulnummer (1-basiert)
+  soc: number | null; // Ladestand des Moduls (%, hochauflösend)
+  cellMinV: number | null; // niedrigste Zellspannung im Modul (V)
+  cellMaxV: number | null; // höchste Zellspannung im Modul (V)
+  imbalanceV: number | null; // Spannungsspreizung max−min (V)
 }
 
 export interface MarstekModbusReading {
@@ -127,13 +155,13 @@ export interface MarstekModbusReading {
 // Wert, wird bis zur Obergrenze gelesen und beim ersten nicht antwortenden
 // Modul abgebrochen (wie in der Referenz).
 const MARSTEK_MODULE = {
-  countAddr: 30086,   // Anzahl angebundener Batteriemodule (uint16)
-  base: 34000,        // Basis des ersten Moduls
-  stride: 100,        // Adressabstand je Modul
-  socOffset: 2,       // SoC-Register relativ zur Modulbasis (×0.1 %)
-  cellOffset: 18,     // erstes Zellspannungs-Register relativ zur Modulbasis
-  cellCount: 13,      // Zellen je Modul
-  maxModules: 16,     // Sicherheitsobergrenze
+  countAddr: 30086, // Anzahl angebundener Batteriemodule (uint16)
+  base: 34000, // Basis des ersten Moduls
+  stride: 100, // Adressabstand je Modul
+  socOffset: 2, // SoC-Register relativ zur Modulbasis (×0.1 %)
+  cellOffset: 18, // erstes Zellspannungs-Register relativ zur Modulbasis
+  cellCount: 13, // Zellen je Modul
+  maxModules: 16, // Sicherheitsobergrenze
 } as const;
 
 function combine(words: number[], signed: boolean): number {
@@ -144,12 +172,16 @@ function combine(words: number[], signed: boolean): number {
     const max = 2 ** bits;
     if (raw >= max / 2) raw -= max;
   }
+
   return raw;
 }
 
 // Öffnet eine Modbus-TCP-Verbindung und ruft fn mit dem Client auf.
 function withClient<T>(
-  host: string, port: number, unitId: number, timeoutMs: number,
+  host: string,
+  port: number,
+  unitId: number,
+  timeoutMs: number,
   fn: (client: ModbusTCPClient) => Promise<T>,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -160,22 +192,38 @@ function withClient<T>(
       if (done) return;
       done = true;
       clearTimeout(timer);
-      try { socket.destroy(); } catch { /* ignore */ }
-      if (err) reject(err); else resolve(res!);
+      try {
+        socket.destroy();
+      } catch {
+        /* ignore */
+      }
+
+      if (err) {
+        reject(err);
+      } else {
+        resolve(res!);
+      }
     };
+
     const timer = setTimeout(() => finish(new Error("Modbus-Zeitüberschreitung")), timeoutMs);
     socket.on("error", (e) => finish(e));
     socket.connect(port, host, async () => {
-      try { finish(null, await fn(client)); }
-      catch (e: any) { finish(e instanceof Error ? e : new Error(String(e))); }
+      try {
+        finish(null, await fn(client));
+      } catch (e: any) {
+        finish(e instanceof Error ? e : new Error(String(e)));
+      }
     });
   });
 }
 
 // Liest die Kernregister eines Marstek-Speichers per Modbus TCP.
 export function readMarstekModbus(
-  host: string, port: number, unitId: number,
-  model: MarstekModbusModel, timeoutMs: number,
+  host: string,
+  port: number,
+  unitId: number,
+  model: MarstekModbusModel,
+  timeoutMs: number,
 ): Promise<MarstekModbusReading> {
   return withClient(host, port, unitId, timeoutMs, async (client) => {
     const regs = coreRegs(model);
@@ -196,9 +244,11 @@ export function readMarstekModbus(
         // Modellabhängig nicht verfügbare Register überspringen.
       }
     }
+
     if (Object.keys(values).length === 0) {
       throw new Error("keine Register gelesen (Modell/Adressen prüfen)");
     }
+
     // Aktuell gespeicherte Energie = Batteriegröße (Kapazität) × Ladezustand.
     // Register 32105 liefert die Kapazität, nicht die momentan gespeicherte
     // Energie – daher hier aus Kapazität und SoC berechnen und als eigene Kachel
@@ -208,9 +258,13 @@ export function readMarstekModbus(
       values.storedEnergy = stored;
       const capIdx = display.findIndex((d) => d.label === "Batteriegröße");
       const entry = { label: "Gespeicherte Energie", value: stored, unit: "kWh" };
-      if (capIdx >= 0) display.splice(capIdx + 1, 0, entry);
-      else display.push(entry);
+      if (capIdx >= 0) {
+        display.splice(capIdx + 1, 0, entry);
+      } else {
+        display.push(entry);
+      }
     }
+
     // Status der einzelnen Batteriemodule (nur Marstek Venus). Best effort: schlägt
     // das Lesen fehl oder liefert keine plausible Modulzahl, wird es weggelassen.
     let modules: MarstekModuleStatus[] | undefined;
@@ -222,6 +276,7 @@ export function readMarstekModbus(
         modules = undefined;
       }
     }
+
     return { values, display, modules };
   });
 }
@@ -236,14 +291,20 @@ async function readMarstekModules(client: ModbusTCPClient): Promise<MarstekModul
     try {
       const r = await client.readHoldingRegisters(addr, 1);
       return (r.response.body.valuesAsArray as unknown as number[])[0];
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   };
+
   const rdBlock = async (addr: number, count: number): Promise<number[] | null> => {
     try {
       const r = await client.readHoldingRegisters(addr, count);
       return [...(r.response.body.valuesAsArray as unknown as number[])];
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   };
+
   const s16 = (v: number): number => (v >= 0x8000 ? v - 0x10000 : v);
 
   // Modulzahl bestimmen; ohne plausiblen Wert bis zur Obergrenze probieren.
@@ -259,7 +320,9 @@ async function readMarstekModules(client: ModbusTCPClient): Promise<MarstekModul
     const soc = Math.round(socRaw * 0.1 * 10) / 10;
 
     // 13 Zellspannungen (int16, ×0,001 V) als Block lesen.
-    let cellMinV: number | null = null, cellMaxV: number | null = null, imbalanceV: number | null = null;
+    let cellMinV: number | null = null;
+    let cellMaxV: number | null = null;
+    let imbalanceV: number | null = null;
     const cellsRaw = await rdBlock(base + MARSTEK_MODULE.cellOffset, MARSTEK_MODULE.cellCount);
     if (cellsRaw && cellsRaw.length > 0) {
       const cells = cellsRaw.map((w) => s16(w) * 0.001).filter((v) => v > 0.5 && v < 5);
@@ -269,6 +332,7 @@ async function readMarstekModules(client: ModbusTCPClient): Promise<MarstekModul
         imbalanceV = Math.round((cellMaxV - cellMinV) * 1000) / 1000;
       }
     }
+
     const socPlausibel = soc > 0 && soc <= 100;
     const hatZellen = cellMinV != null;
     // Ein Modul gilt nur als real vorhanden, wenn es einen plausiblen Ladestand
@@ -279,23 +343,32 @@ async function readMarstekModules(client: ModbusTCPClient): Promise<MarstekModul
     out.push({
       index: i,
       soc: soc >= 0 && soc <= 100 ? soc : null,
-      cellMinV, cellMaxV, imbalanceV,
+      cellMinV,
+      cellMaxV,
+      imbalanceV,
     });
   }
+
   return out;
 }
 
 // Liest zusätzlich die aktuellen Steuerwerte (Betriebsmodus etc.) aus.
 export async function readMarstekModbusControl(
-  host: string, port: number, unitId: number, timeoutMs: number,
+  host: string,
+  port: number,
+  unitId: number,
+  timeoutMs: number,
 ): Promise<{ forceMode: number | null; chargeToSoc: number | null; backup: number | null }> {
   return withClient(host, port, unitId, timeoutMs, async (client) => {
     const rd = async (addr: number): Promise<number | null> => {
       try {
         const r = await client.readHoldingRegisters(addr, 1);
         return (r.response.body.valuesAsArray as unknown as number[])[0];
-      } catch { return null; }
+      } catch {
+        return null;
+      }
     };
+
     return {
       forceMode: await rd(CTRL.forceMode),
       chargeToSoc: await rd(CTRL.chargeToSoc),
@@ -309,8 +382,12 @@ export type MarstekForceMode = "none" | "charge" | "discharge";
 // Setzt den Force-Modus (und optional Leistung/Ziel-SoC). Aktiviert zunächst den
 // RS485-Control-Mode, ohne den Steuerregister nicht angenommen werden.
 export async function setMarstekModbusForce(
-  host: string, port: number, unitId: number, timeoutMs: number,
-  mode: MarstekForceMode, opts: { powerW?: number; toSoc?: number } = {},
+  host: string,
+  port: number,
+  unitId: number,
+  timeoutMs: number,
+  mode: MarstekForceMode,
+  opts: { powerW?: number; toSoc?: number } = {},
 ): Promise<void> {
   return withClient(host, port, unitId, timeoutMs, async (client) => {
     // 1) RS485-Control-Mode aktivieren.
@@ -318,9 +395,13 @@ export async function setMarstekModbusForce(
     // 2) Optional Leistung/Ziel-SoC setzen.
     if (opts.powerW != null && Number.isFinite(opts.powerW)) {
       const p = Math.max(0, Math.round(Math.abs(opts.powerW)));
-      if (mode === "charge") await client.writeSingleRegister(CTRL.setChargePower, p);
-      else if (mode === "discharge") await client.writeSingleRegister(CTRL.setDischargePower, p);
+      if (mode === "charge") {
+        await client.writeSingleRegister(CTRL.setChargePower, p);
+      } else if (mode === "discharge") {
+        await client.writeSingleRegister(CTRL.setDischargePower, p);
+      }
     }
+
     if (opts.toSoc != null && Number.isFinite(opts.toSoc)) {
       const s = Math.min(100, Math.max(0, Math.round(opts.toSoc)));
       await client.writeSingleRegister(CTRL.chargeToSoc, s);
@@ -333,7 +414,11 @@ export async function setMarstekModbusForce(
 
 // Backup-Funktion (Notstromreserve) ein-/ausschalten.
 export async function setMarstekModbusBackup(
-  host: string, port: number, unitId: number, timeoutMs: number, on: boolean,
+  host: string,
+  port: number,
+  unitId: number,
+  timeoutMs: number,
+  on: boolean,
 ): Promise<void> {
   return withClient(host, port, unitId, timeoutMs, async (client) => {
     await client.writeSingleRegister(CTRL.rs485ControlMode, RS485_ON);
@@ -346,7 +431,11 @@ export async function setMarstekModbusBackup(
 // abgeschaltet (command_off), damit der gewählte Work-Mode tatsächlich greift und
 // der Speicher wieder eigenständig regelt.
 export async function setMarstekModbusWorkMode(
-  host: string, port: number, unitId: number, timeoutMs: number, mode: MarstekWorkMode,
+  host: string,
+  port: number,
+  unitId: number,
+  timeoutMs: number,
+  mode: MarstekWorkMode,
 ): Promise<void> {
   return withClient(host, port, unitId, timeoutMs, async (client) => {
     // RS485-Steuermodus kurz aktivieren, um schreiben zu dürfen.

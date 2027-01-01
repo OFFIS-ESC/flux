@@ -9,8 +9,17 @@ import { computeTagesKosten } from "../costs.js";
 import * as db from "../db.js";
 import { ladevorgaenge } from "../ladevorgaenge.js";
 import {
-  computeCurrentViertelstunde, currentDayHistory, currentViertelstunde, deleteHistoryMonth, getSources, newDay,
-  day as pollerDay, resetDrosselungen, resetDrosselungenForSource, resetHistory, saveEnergySettings,
+  computeCurrentViertelstunde,
+  currentDayHistory,
+  currentViertelstunde,
+  deleteHistoryMonth,
+  getSources,
+  newDay,
+  day as pollerDay,
+  resetDrosselungen,
+  resetDrosselungenForSource,
+  resetHistory,
+  saveEnergySettings,
 } from "../poller.js";
 import { berechneRueckblick } from "../rueckblick.js";
 import { aggregateWpKpi } from "../wpkpi.js";
@@ -33,7 +42,9 @@ router.post("/api/history/rebuild", (req, res) => {
   // Ohne Datum: alle Tage, für die Viertelstundenwerte existieren, neu aufbauen.
   const tage = db.getViertelstundenTage();
   const rebuilt: string[] = [];
-  for (const t of tage) { if (db.rebuildHistoryFromViertelstunden(t, true)) rebuilt.push(t); }
+  for (const t of tage) {
+    if (db.rebuildHistoryFromViertelstunden(t, true)) rebuilt.push(t);
+  }
   res.json({ ok: true, rebuilt });
 });
 
@@ -93,9 +104,13 @@ router.get("/api/history/all", (_req, res) => {
         modul1Anteil: tk.modul1Anteil,
       },
     };
+
     const idx = rows.findIndex((r) => r.date === today.date);
-    if (idx >= 0) rows[idx] = liveRow;
-    else rows.push(liveRow);
+    if (idx >= 0) {
+      rows[idx] = liveRow;
+    } else {
+      rows.push(liveRow);
+    }
   }
 
   res.json(rows);
@@ -106,6 +121,7 @@ router.post("/api/newDay", (_req, res) => {
   newDay();
   res.json({ ok: true });
 });
+
 // Gesamte Energiekosten-Einstellungen speichern (Body = Settings-Teilobjekt)
 router.post("/api/energySettings", (req, res) => {
   const body = req.body;
@@ -122,18 +138,29 @@ router.get("/api/co2/config", (_req, res) => {
   const token = getSources().find((s) => s.role === "entsoe" && s.enabled !== false)?.entsoeToken ?? "";
   const intens = getLetzteCo2Intensitaet();
   const uebersicht = db.getCo2Uebersicht();
-  res.json({ ok: true, tokenGesetzt: token !== "", aktuelleIntensitaet: intens?.gPerKwh ?? null, stand: intens?.ts ?? null, daten: uebersicht });
+  res.json({
+    ok: true,
+    tokenGesetzt: token !== "",
+    aktuelleIntensitaet: intens?.gPerKwh ?? null,
+    stand: intens?.ts ?? null,
+    daten: uebersicht,
+  });
 });
+
 router.post("/api/co2/config", (req, res) => {
   const token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
   db.setSettingRaw("entsoeToken", token);
   res.json({ ok: true });
 });
+
 router.get("/api/co2/tag", (req, res) => {
-  const tag = typeof req.query?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-    ? req.query.date : new Date().toISOString().slice(0, 10);
+  const tag =
+    typeof req.query?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
+      ? req.query.date
+      : new Date().toISOString().slice(0, 10);
   res.json({ ok: true, slots: db.getCo2Tag(tag) });
 });
+
 router.get("/api/co2/bilanz", (req, res) => {
   const ebene = req.query?.ebene === "monat" ? "monat" : "jahr";
   const jahr = req.query?.jahr != null ? Number(req.query.jahr) : new Date().getFullYear();
@@ -141,6 +168,7 @@ router.get("/api/co2/bilanz", (req, res) => {
   const prefix = ebene === "jahr" ? String(jahr) : `${jahr}-${String(monat + 1).padStart(2, "0")}`;
   res.json({ ok: true, ...db.getCo2Summe(prefix) });
 });
+
 // Rückwirkendes Befüllen der CO₂-Bilanz aus ENTSO-E-Historie (wie Börsenpreise
 // nachladbar). Holt die historische Netzintensität und verrechnet sie mit dem
 // bereits gespeicherten Viertelstunden-Netzbezug.
@@ -160,10 +188,12 @@ router.post("/api/co2/backfill", async (req, res) => {
       if (r.ok && r.werte) for (const [k, v] of r.werte) werte.set(k, v);
       cursor = scheibeBis;
     }
+
     if (werte.size === 0) return res.json({ ok: false, error: "Keine Intensitätsdaten von ENTSO-E erhalten" });
     // Historischen Netzbezug je Viertelstunde holen und verrechnen.
     const p = (n: number) => String(n).padStart(2, "0");
-    const isoTs = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+    const isoTs = (d: Date) =>
+      `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
     const vs = db.getViertelstunden(isoTs(von), isoTs(bis));
     let geschrieben = 0;
     for (const v of vs) {
@@ -175,6 +205,7 @@ router.post("/api/co2/backfill", async (req, res) => {
       db.saveCo2(ts, intens, v.bezogen ?? 0, v.eingespeist ?? 0, eigen);
       geschrieben++;
     }
+
     res.json({ ok: true, intensitaetStunden: werte.size, geschriebeneViertelstunden: geschrieben });
   } catch (e: any) {
     res.status(500).json({ ok: false, error: e?.message ?? "Backfill fehlgeschlagen" });
@@ -193,19 +224,26 @@ router.get("/api/rueckblick", async (req, res) => {
     const r = await ladevorgaenge(evccSrc);
     if (r.ok) sessions = r.sessions;
   }
+
   // evcc kennt oft Ladedaten aus der Zeit VOR FLUX. Für einen konsistenten
   // Rückblick (Auto darf den gemessenen Gesamtverbrauch nicht übersteigen) nur
   // Ladungen an Tagen zählen, für die FLUX überhaupt Verbrauchsdaten (history) hat.
   {
     const fluxTage = new Set(db.getAllHistory().map((h) => h.date));
-    if (fluxTage.size > 0) sessions = sessions.filter((s) => {
-      const d = new Date(s.created); if (isNaN(d.getTime())) return false;
-      const p = (n: number) => String(n).padStart(2, "0");
-      return fluxTage.has(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
-    });
+    if (fluxTage.size > 0) {
+      sessions = sessions.filter((s) => {
+        const d = new Date(s.created);
+        if (isNaN(d.getTime())) return false;
+        const p = (n: number) => String(n).padStart(2, "0");
+        return fluxTage.has(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
+      });
+    }
   }
+
   // Verfügbare Jahre aus der Historie.
-  const jahre = [...new Set(db.getAllHistory().map((h) => Number(h.date.slice(0, 4))))].filter((y) => Number.isFinite(y)).sort((a, b) => b - a);
+  const jahre = [...new Set(db.getAllHistory().map((h) => Number(h.date.slice(0, 4))))]
+    .filter((y) => Number.isFinite(y))
+    .sort((a, b) => b - a);
   // Laufenden Tag (bis jetzt) aus den Live-Tagessummen zusammensetzen, damit der
   // Rückblick den aktuellen Tag mit einschließt (wie die anderen Seiten).
   const d = new Date();
@@ -217,16 +255,22 @@ router.get("/api/rueckblick", async (req, res) => {
   const verbrauchHeute = pollerDay.hausverbrauchDayMonoton ?? 0;
   const netzHeute = pollerDay.gridDayBezug ?? 0;
   const eigenHeute = Math.max(0, verbrauchHeute - netzHeute);
-  const heuteEintrag = verbrauchHeute > 0 || pvGesamtHeute > 0 ? {
-    date: heuteDatum,
-    verbrauch: verbrauchHeute,
-    netzbezug: netzHeute,
-    eingespeist: eingespeistHeute,
-    // pvDirekt + speicher = Eigenverbrauch; Aufteilung grob (für die Summen genügt es).
-    pvDirekt: eigenHeute, speicher: 0,
-    autarkie: verbrauchHeute > 0 ? (eigenHeute / verbrauchHeute) * 100 : 0,
-    eingespeist42cPv: pollerDay.pvTo42cEnergy ?? 0, eingespeist42cSpeicher: pollerDay.batteryTo42cEnergy ?? 0,
-  } as any : null;
+  const heuteEintrag =
+    verbrauchHeute > 0 || pvGesamtHeute > 0
+      ? ({
+          date: heuteDatum,
+          verbrauch: verbrauchHeute,
+          netzbezug: netzHeute,
+          eingespeist: eingespeistHeute,
+          // pvDirekt + speicher = Eigenverbrauch; Aufteilung grob (für die Summen genügt es).
+          pvDirekt: eigenHeute,
+          speicher: 0,
+          autarkie: verbrauchHeute > 0 ? (eigenHeute / verbrauchHeute) * 100 : 0,
+          eingespeist42cPv: pollerDay.pvTo42cEnergy ?? 0,
+          eingespeist42cSpeicher: pollerDay.batteryTo42cEnergy ?? 0,
+        } as any)
+      : null;
+
   const kennzahlen = berechneRueckblick(ebene, jahr, monat, sessions, heuteEintrag);
 
   // --- Verbrauchsaufteilung in Haushalt / Wärmepumpe / Auto (mit Autarkie) ---
@@ -241,22 +285,25 @@ router.get("/api/rueckblick", async (req, res) => {
     // Warmwasser-Aufteilung (WP-Anteil vs. Heizstab vs. Solar).
     const ww = computeWwKpi(von, bis);
     const wpKwh = wp.energieKwh ?? 0;
-    const wpAutark = wpKwh > 0 ? Math.min(100, (wp.pvKwh ?? 0) / wpKwh * 100) : 0;
+    const wpAutark = wpKwh > 0 ? Math.min(100, ((wp.pvKwh ?? 0) / wpKwh) * 100) : 0;
 
     // Auto: exakt aus evcc-Sessions (geladene kWh + gewichteter Sonnenanteil).
-    let autoKwh = 0, autoSonne = 0;
+    let autoKwh = 0,
+      autoSonne = 0;
     // Sessions sind bereits global auf FLUX-Tage gefiltert (siehe oben).
     for (const s of sessions) {
       const d = new Date(s.created);
-      const passt = ebene === "jahr" ? d.getFullYear() === jahr : (d.getFullYear() === jahr && d.getMonth() === monat);
+      const passt = ebene === "jahr" ? d.getFullYear() === jahr : d.getFullYear() === jahr && d.getMonth() === monat;
       if (!passt) continue;
-      autoKwh += s.chargedEnergy; autoSonne += s.chargedEnergy * ((s.solarPercentage ?? 0) / 100);
+      autoKwh += s.chargedEnergy;
+      autoSonne += s.chargedEnergy * ((s.solarPercentage ?? 0) / 100);
     }
+
     const autoAutark = autoKwh > 0 ? (autoSonne / autoKwh) * 100 : 0;
 
     // Einzelgrößen der Wärmepumpe (nach Betriebsmodus getrennt) und des Heizstabs.
-    const wpHeizKwh = wp.energieHeizKwh ?? 0;      // WP für Heizen
-    const wpWwKwh = wp.energieWwKwh ?? 0;          // WP für Warmwasser, nach Betriebsart getrennt
+    const wpHeizKwh = wp.energieHeizKwh ?? 0; // WP für Heizen
+    const wpWwKwh = wp.energieWwKwh ?? 0; // WP für Warmwasser, nach Betriebsart getrennt
     const wpWwExtra = Math.max(0, ww.energieWpKwh - wpWwKwh); // Wärmepumpen nur für Warmwasser, eigener Zähler
     const heizstabWwKwh = ww.energieHeizstabKwh ?? 0; // Heizstab (eigener Zähler)
     const warmwasserKwh = wpWwKwh + wpWwExtra + heizstabWwKwh; // Warmwasser gesamt
@@ -273,18 +320,22 @@ router.get("/api/rueckblick", async (req, res) => {
     // Haushalt-Rest = Gesamt - Heizen - Warmwasser(inkl. Heizstab) - Auto.
     const haushaltKwh = Math.max(0, kennzahlen.verbrauch - wpHeizKwh - warmwasserKwh - autoKwh);
     const haushaltEigen = Math.max(0, kennzahlen.eigenverbrauch - heizPv - warmwasserPv - autoSonne);
-    const aut = (eigen: number, kwh: number) => kwh > 0 ? Math.min(100, eigen / kwh * 100) : 0;
+    const aut = (eigen: number, kwh: number) => (kwh > 0 ? Math.min(100, (eigen / kwh) * 100) : 0);
 
     kennzahlen.bereiche = {
       heizen: { kwh: wpHeizKwh, autarkie: aut(heizPv, wpHeizKwh) },
       warmwasser: {
-        kwh: warmwasserKwh, autarkie: aut(warmwasserPv, warmwasserKwh),
-        wpKwh: wpWwKwh + wpWwExtra, heizstabKwh: heizstabWwKwh,
+        kwh: warmwasserKwh,
+        autarkie: aut(warmwasserPv, warmwasserKwh),
+        wpKwh: wpWwKwh + wpWwExtra,
+        heizstabKwh: heizstabWwKwh,
       },
       auto: { kwh: autoKwh, autarkie: autoAutark },
       haushalt: { kwh: haushaltKwh, autarkie: aut(haushaltEigen, haushaltKwh) },
     };
-  } catch { /* Bereiche optional */ }
+  } catch {
+    /* Bereiche optional */
+  }
 
   // Echte CO₂-Bilanz aus co2_log, falls für den Zeitraum aufgezeichnet.
   const prefix = ebene === "jahr" ? String(jahr) : `${jahr}-${String(monat + 1).padStart(2, "0")}`;
@@ -295,9 +346,10 @@ router.get("/api/rueckblick", async (req, res) => {
     //   (1) Eigenverbrauch (PV-direkt + Speicher), (2) Einspeisung.
     // Fallback auf Ø-Intensität nur, falls für den Zeitraum noch kein viertel-
     // stündlicher Eigenverbrauch aufgezeichnet wurde (z. B. alter Backfill).
-    const vermiedenEigenKg = co2.vermiedenEigenG > 0
-      ? co2.vermiedenEigenG / 1000
-      : (kennzahlen.eigenverbrauch * co2.schnittIntensitaet) / 1000;
+    const vermiedenEigenKg =
+      co2.vermiedenEigenG > 0
+        ? co2.vermiedenEigenG / 1000
+        : (kennzahlen.eigenverbrauch * co2.schnittIntensitaet) / 1000;
     const vermiedenEinspeisungKg = co2.vermiedenEinspeisungG / 1000;
     kennzahlen.co2VermiedenKg = vermiedenEigenKg;
     kennzahlen.co2Geschaetzt = false;
@@ -306,6 +358,7 @@ router.get("/api/rueckblick", async (req, res) => {
     (kennzahlen as any).co2NetzEmissionenKg = co2.emissionenG / 1000;
     (kennzahlen as any).co2SchnittIntensitaet = Math.round(co2.schnittIntensitaet);
   }
+
   res.json({ ok: true, jahre, kennzahlen });
 });
 
@@ -314,9 +367,10 @@ router.get("/api/wasser/stand", (_req, res) => {
   const r = db.getLetzterWasserStand();
   res.json(r ?? { ts: null, stand: null });
 });
+
 router.get("/api/wasser/tag", (req, res) => {
-  const date = typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-    ? req.query.date : isoToday();
+  const date =
+    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
   const { von, bis } = db.dayBounds(date);
   const values = new Array(96).fill(0);
   for (const r of db.getWasserViertelstunden(von, bis)) {
@@ -325,12 +379,15 @@ router.get("/api/wasser/tag", (req, res) => {
     if (idx < 0) idx = 95;
     if (idx >= 0 && idx < 96) values[idx] = r.liter;
   }
+
   res.json({ date, values, summe: values.reduce((a, b) => a + b, 0) });
 });
 
 router.get("/api/wasser/monat", (req, res) => {
-  const month = typeof req.query.month === "string" && /^\d{4}-\d{2}$/.test(req.query.month)
-    ? req.query.month : isoToday().slice(0, 7);
+  const month =
+    typeof req.query.month === "string" && /^\d{4}-\d{2}$/.test(req.query.month)
+      ? req.query.month
+      : isoToday().slice(0, 7);
   const von = `${month}-01T00:00`;
   const bis = `${month}-31T23:59`;
   const tage = db.getWasserTagesverbrauch(von, bis);
@@ -342,17 +399,28 @@ router.get("/api/wasser/monat", (req, res) => {
   const rows = tage.map((t) => {
     const m3 = t.liter / 1000;
     const verbrauchskosten = m3 * preisProM3;
-    return { tag: t.tag, liter: t.liter, kosten: verbrauchskosten + grundpreisProTag, verbrauchskosten, grundpreis: grundpreisProTag };
+    return {
+      tag: t.tag,
+      liter: t.liter,
+      kosten: verbrauchskosten + grundpreisProTag,
+      verbrauchskosten,
+      grundpreis: grundpreisProTag,
+    };
   });
-  res.json({ month, rows, preisFrisch: s.wasserFrischEuroM3, preisAbwasser: s.wasserAbwasserEuroM3, grundpreisMonat: s.wasserGrundpreisMonat });
+
+  res.json({
+    month,
+    rows,
+    preisFrisch: s.wasserFrischEuroM3,
+    preisAbwasser: s.wasserAbwasserEuroM3,
+    grundpreisMonat: s.wasserGrundpreisMonat,
+  });
 });
 
 // Viertelstunden-Energiewerte eines Tages (?date=YYYY-MM-DD, Default heute).
 router.get("/api/viertelstunden", (req, res) => {
   const date =
-    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-      ? req.query.date
-      : isoToday();
+    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
   // Slots des Tages: erstes Intervall endet 00:15, letztes (23:45–00:00)
   // endet am Folgetag um 00:00.
   const { von, bis } = db.dayBounds(date);
@@ -369,6 +437,7 @@ router.get("/api/viertelstunden", (req, res) => {
       if (!rows.some((r) => r.ts === cur.ts)) rows.push(cur);
     }
   }
+
   res.json(rows);
 });
 
@@ -377,6 +446,7 @@ router.get("/api/viertelstunden", (req, res) => {
 router.get("/api/viertelstunden/debug", (_req, res) => {
   res.json(computeCurrentViertelstunde().debug);
 });
+
 router.post("/api/resetDrosselungen", (req, res) => {
   const source = req.query.source;
   if (typeof source === "string" && source) {
@@ -384,12 +454,15 @@ router.post("/api/resetDrosselungen", (req, res) => {
   } else {
     resetDrosselungen();
   }
+
   res.json({ ok: true });
 });
+
 router.post("/api/resetTagesstatistiken", (_req, res) => {
   resetHistory();
   res.json({ ok: true });
 });
+
 router.post("/api/deleteMonth", (req, res) => {
   const month = req.query.month ?? req.body?.month;
   if (typeof month === "string" && /^\d{4}-\d{2}$/.test(month)) {

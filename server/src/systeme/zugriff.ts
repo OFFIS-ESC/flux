@@ -14,99 +14,238 @@
 import type { SourceConfig } from "../sources.js";
 import { istSystem, SYSTEMNAME, zerlege, type SystemArt, type Teil } from "./ausdruck.js";
 
-export interface Zustand { entity_id: string; state: string; attributes: Record<string, any>; last_updated: string; am?: number; domaene?: string }
-export interface HaEntitaet { id: string; name: string; geraet: string | null; geraetId: string | null; raum: string | null; wert: string; einheit: string; klasse: string | null; zaehler: boolean; schaltbar: boolean; nebensache: boolean; plattform?: string; domaene?: string }
+export interface Zustand {
+  entity_id: string;
+  state: string;
+  attributes: Record<string, any>;
+  last_updated: string;
+  am?: number;
+  domaene?: string;
+}
+
+export interface HaEntitaet {
+  id: string;
+  name: string;
+  geraet: string | null;
+  geraetId: string | null;
+  raum: string | null;
+  wert: string;
+  einheit: string;
+  klasse: string | null;
+  zaehler: boolean;
+  schaltbar: boolean;
+  nebensache: boolean;
+  plattform?: string;
+  domaene?: string;
+}
+
 export type Antwort = { ok: boolean; error?: string };
+
 export interface Zugriff {
   an(): boolean; // vom Nutzer eingeschaltet
   bereit(): boolean; // verbunden, alle Werte gelesen
   zustand(id: string): Zustand | undefined;
   eigen(id: string): boolean; // stammt von diesem FLUX und darf nicht wieder eingelesen werden
   entitaeten(): Promise<HaEntitaet[]>;
-  befehl(id: string, domain: string, service: string, daten: Record<string, any>): Promise<void>; // wirft, wenn es nicht geklappt hat
+  // wirft, wenn es nicht geklappt hat
+  befehl(id: string, domain: string, service: string, daten: Record<string, any>): Promise<void>;
 }
+
 const angemeldet = new Map<SystemArt, Zugriff>();
 // Anbindung bekannt machen. Jedes System ruft das beim Laden seines Moduls einmal auf.
 export const meldeAn = (art: SystemArt, z: Zugriff): void => void angemeldet.set(art, z);
 // Steht die Verbindung, und sind alle Werte gelesen?
 export const systemBereit = (art: SystemArt): boolean => angemeldet.get(art)?.bereit() === true;
+
 // Zu welcher anderen Hauszentrale gehört diese Quelle? null, wenn FLUX das Gerät selbst abfragt.
-export const systemVon = (s: Pick<SourceConfig, "connection" | "hubTyp" | "role">): SystemArt | null => (istSystem(s.connection) ? s.connection : s.role === "ccuHub" && istSystem(s.hubTyp) ? s.hubTyp : null);
+export const systemVon = (s: Pick<SourceConfig, "connection" | "hubTyp" | "role">): SystemArt | null =>
+  istSystem(s.connection) ? s.connection : s.role === "ccuHub" && istSystem(s.hubTyp) ? s.hubTyp : null;
 
 // Was nach Schloss, Tür, Tor oder Alarm klingt, bietet FLUX nicht zum Schalten an.
-export const HEIKEL = /schloss|\block\b|unlock|t(ü|ue)r.?(ö|oe)ffner|door.?(opener|release|buzzer)|garage|\bgate\b|\btor\b|hoftor|alarm|siren|scharf|\barm(ed)?\b/i;
+export const HEIKEL =
+  /schloss|\block\b|unlock|t(ü|ue)r.?(ö|oe)ffner|door.?(opener|release|buzzer)|garage|\bgate\b|\btor\b|hoftor|alarm|siren|scharf|\barm(ed)?\b/i;
+
 // Kennung und Name als Wörter, damit HEIKEL auch in „hm-rpc.0.KEYMATIC.LOCK“ etwas findet.
-export const wortlaut = (e: { id: string; name: string }): string => `${e.id.replace(/[._]/g, " ")} ${e.id.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._]/g, " ")} ${e.name}`;
+export const wortlaut = (e: { id: string; name: string }): string =>
+  `${e.id.replace(/[._]/g, " ")} ${e.id.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[._]/g, " ")} ${e.name}`;
+
 // Art eines Werts. Home Assistant schreibt sie in die Kennung, die anderen Anbindungen geben sie an.
 export const domaene = (e: { id: string; domaene?: string }): string => e.domaene ?? e.id.split(".")[0];
 export const SCHALTBAR = new Set(["switch", "light", "input_boolean", "fan"]);
 
 // ---- Lesen -------------------------------------------------------------------
 // Alles auf die Einheiten bringen, mit denen FLUX rechnet.
-const UM: Record<string, [string, number, number?]> = { kW: ["W", 1000], MW: ["W", 1e6], mW: ["W", 0.001], Wh: ["kWh", 0.001], MWh: ["kWh", 1000], GWh: ["kWh", 1e6], mV: ["V", 0.001], mA: ["A", 0.001], L: ["m³", 0.001], l: ["m³", 0.001], m3: ["m³", 1], "°F": ["°C", 5 / 9, -32], mi: ["km", 1.609344] };
+const UM: Record<string, [string, number, number?]> = {
+  kW: ["W", 1000],
+  MW: ["W", 1e6],
+  mW: ["W", 0.001],
+  Wh: ["kWh", 0.001],
+  MWh: ["kWh", 1000],
+  GWh: ["kWh", 1e6],
+  mV: ["V", 0.001],
+  mA: ["A", 0.001],
+  L: ["m³", 0.001],
+  l: ["m³", 0.001],
+  m3: ["m³", 1],
+  "°F": ["°C", 5 / 9, -32],
+  mi: ["km", 1.609344],
+};
+
 // Wert in die Einheit umrechnen, mit der FLUX rechnet, etwa kW in W oder Liter in m³.
-export function normiert(wert: number, einheit?: string): { wert: number; einheit: string } { const u = einheit ? UM[einheit] : undefined; return u ? { wert: (wert + (u[2] ?? 0)) * u[1], einheit: u[0] } : { wert, einheit: einheit ?? "" }; }
+export function normiert(wert: number, einheit?: string): { wert: number; einheit: string } {
+  const u = einheit ? UM[einheit] : undefined;
+  return u ? { wert: (wert + (u[2] ?? 0)) * u[1], einheit: u[0] } : { wert, einheit: einheit ?? "" };
+}
+
 // Liefert dieser Wert gerade nichts?
 export const fehlt = (z?: Zustand): boolean => !z || z.state === "unavailable" || z.state === "unknown";
 
 function rohwert(art: SystemArt, t: Teil): number | string | boolean {
-  const q = angemeldet.get(art)!, z = q.zustand(t.id), name = SYSTEMNAME[art];
+  const q = angemeldet.get(art)!;
+  const z = q.zustand(t.id);
+  const name = SYSTEMNAME[art];
   if (q.eigen(t.id)) throw new Error(`${t.id} stammt von diesem FLUX und würde doppelt zählen`);
   if (!z) throw new Error(`${t.id} gibt es in ${name} nicht`);
   if (fehlt(z)) throw new Error(`${t.id} ist in ${name} gerade nicht verfügbar`);
-  const roh = t.attribut ? z.attributes?.[t.attribut] : z.state; if (roh == null) throw new Error(`${t.id} hat kein Attribut ${t.attribut}`);
-  if (roh === "on" || roh === true) return true; if (roh === "off" || roh === false) return false;
-  const n = typeof roh === "number" ? roh : roh === "" ? NaN : Number(roh); return Number.isFinite(n) ? normiert(n, t.attribut ? undefined : z.attributes?.unit_of_measurement).wert : String(roh);
+  const roh = t.attribut ? z.attributes?.[t.attribut] : z.state;
+  if (roh == null) throw new Error(`${t.id} hat kein Attribut ${t.attribut}`);
+  if (roh === "on" || roh === true) return true;
+  if (roh === "off" || roh === false) return false;
+  const n = typeof roh === "number" ? roh : roh === "" ? NaN : Number(roh);
+  return Number.isFinite(n)
+    ? normiert(n, t.attribut ? undefined : z.attributes?.unit_of_measurement).wert
+    : String(roh);
 }
 
 // Liest die Felder einer Quelle. Fehlt ein Messwert, gilt die ganze Quelle als nicht
 // gelesen, statt still mit 0 weiterzurechnen. Reine Anzeigewerte dürfen fehlen.
 export function leseSystem(src: SourceConfig): { src: SourceConfig; doc: Record<string, unknown> } {
-  const art = istSystem(src.connection) ? src.connection : "homeassistant", q = angemeldet.get(art);
-  if (!q?.bereit()) throw new Error(q?.an() ? `keine Verbindung zu ${SYSTEMNAME[art]}` : `Die Verbindung zu ${SYSTEMNAME[art]} ist nicht eingerichtet`);
-  const brennstoff = src.role === "brennstoff", doc: Record<string, unknown> = {}, fields = (src.fields ?? []).map((f, i) => {
+  const art = istSystem(src.connection) ? src.connection : "homeassistant";
+  const q = angemeldet.get(art);
+  if (!q?.bereit()) {
+    throw new Error(
+      q?.an()
+        ? `keine Verbindung zu ${SYSTEMNAME[art]}`
+        : `Die Verbindung zu ${SYSTEMNAME[art]} ist nicht eingerichtet`,
+    );
+  }
+
+  const brennstoff = src.role === "brennstoff";
+  const doc: Record<string, unknown> = {};
+  const fields = (src.fields ?? []).map((f, i) => {
     try {
-      const teile = zerlege(f.jsonPath, art), w = teile.map((t) => ({ t, w: rohwert(art, t) }));
-      if (w.length === 1 && w[0].t.vz === 1) doc[`w${i}`] = w[0].w;
-      else { const n = w.map((x) => (typeof x.w === "number" ? x.t.vz * x.w : NaN)), s = n.reduce((a, b) => a + b, 0); if (!Number.isFinite(s)) throw new Error(`„${f.jsonPath}“ lässt sich nicht berechnen, weil ein Wert keine Zahl ist`); doc[`w${i}`] = s; }
-      if (f.metric !== "info" && (f.valueType ?? "number") === "number" && typeof doc[`w${i}`] === "string") throw new Error(`${f.jsonPath} liefert keine Zahl, sondern „${doc[`w${i}`]}“`);
-      if (brennstoff && f.unit === "l" && f.scale == null && teile.every((t) => /^(l|L|m³|m3)$/.test(q.zustand(t.id)?.attributes?.unit_of_measurement ?? ""))) doc[`w${i}`] = Number(doc[`w${i}`]) * 1000; // Öl in Litern, nicht in m³
-    } catch (e) { delete doc[`w${i}`]; if (f.metric !== "info" || (brennstoff && i === 0)) throw e; } // ohne Zähler ist die Quelle nicht gelesen
+      const teile = zerlege(f.jsonPath, art);
+      const w = teile.map((t) => ({ t, w: rohwert(art, t) }));
+      if (w.length === 1 && w[0].t.vz === 1) {
+        doc[`w${i}`] = w[0].w;
+      } else {
+        const n = w.map((x) => (typeof x.w === "number" ? x.t.vz * x.w : NaN));
+        const s = n.reduce((a, b) => a + b, 0);
+        if (!Number.isFinite(s)) {
+          throw new Error(`„${f.jsonPath}“ lässt sich nicht berechnen, weil ein Wert keine Zahl ist`);
+        }
+        doc[`w${i}`] = s;
+      }
+
+      if (f.metric !== "info" && (f.valueType ?? "number") === "number" && typeof doc[`w${i}`] === "string") {
+        throw new Error(`${f.jsonPath} liefert keine Zahl, sondern „${doc[`w${i}`]}“`);
+      }
+      if (
+        brennstoff &&
+        f.unit === "l" &&
+        f.scale == null &&
+        teile.every((t) => /^(l|L|m³|m3)$/.test(q.zustand(t.id)?.attributes?.unit_of_measurement ?? ""))
+      ) {
+        doc[`w${i}`] = Number(doc[`w${i}`]) * 1000; // Öl in Litern, nicht in m³
+      }
+    } catch (e) {
+      delete doc[`w${i}`];
+      if (f.metric !== "info" || (brennstoff && i === 0)) throw e;
+    } // ohne Zähler ist die Quelle nicht gelesen
+
     return { ...f, jsonPath: `w${i}` };
   });
+
   return { src: { ...src, fields }, doc };
 }
+
 // Standort eines Autos. Ohne GPS ist nur „zuhause“ oder „unterwegs“ bekannt.
 export function systemStandort(src: SourceConfig): { lat: number; lon: number } | null {
-  const a = istSystem(src.connection) ? angemeldet.get(src.connection)?.zustand((src.fields ?? []).find((f) => f.zweck === "standort")?.jsonPath ?? "")?.attributes : undefined, lat = Number(a?.latitude), lon = Number(a?.longitude);
+  const a = istSystem(src.connection)
+    ? angemeldet.get(src.connection)?.zustand((src.fields ?? []).find((f) => f.zweck === "standort")?.jsonPath ?? "")
+        ?.attributes
+    : undefined;
+  const lat = Number(a?.latitude);
+  const lon = Number(a?.longitude);
   return a?.latitude != null && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
 }
+
 // Alter der Leistungsmessung in ms. Gemeldet werden nur Änderungen. Ob ein Wert noch
 // frisch ist, zeigt also nur sein letzter Zeitpunkt, wichtig für die Regelung der Speicher.
 export function systemAlter(src: SourceConfig): number | null {
-  const art = src.connection, f = (src.fields ?? []).find((x) => x.metric === "power"); if (!f || !istSystem(art) || !systemBereit(art)) return null;
+  const art = src.connection;
+  const f = (src.fields ?? []).find((x) => x.metric === "power");
+  if (!f || !istSystem(art) || !systemBereit(art)) return null;
   // Ab der ersten Änderung zählt die eigene Uhr, damit eine falsch gehende Uhr drüben nichts ausmacht.
-  try { const t = zerlege(f.jsonPath, art).map((x) => { const z = angemeldet.get(art)!.zustand(x.id); return z?.am ?? Date.parse(z?.last_updated ?? ""); }); return t.some(Number.isNaN) ? null : Date.now() - Math.max(...t); } catch { return null; }
+  try {
+    const t = zerlege(f.jsonPath, art).map((x) => {
+      const z = angemeldet.get(art)!.zustand(x.id);
+      return z?.am ?? Date.parse(z?.last_updated ?? "");
+    });
+    return t.some(Number.isNaN) ? null : Date.now() - Math.max(...t);
+  } catch {
+    return null;
+  }
 }
 
 // ---- Schalten ----------------------------------------------------------------
 // Aktueller Zustand eines Werts samt Attributen.
-export const zustand = (art: SystemArt, id: string): Zustand | undefined => (systemBereit(art) ? angemeldet.get(art)!.zustand(id) : undefined);
+export const zustand = (art: SystemArt, id: string): Zustand | undefined =>
+  systemBereit(art) ? angemeldet.get(art)!.zustand(id) : undefined;
+
 // Ist das Gerät an? null, wenn es weder an noch aus meldet.
-export const schaltzustand = (art: SystemArt, id: string): boolean | null => { const s = zustand(art, id)?.state; return s === "on" ? true : s === "off" ? false : null; };
+export const schaltzustand = (art: SystemArt, id: string): boolean | null => {
+  const s = zustand(art, id)?.state;
+  return s === "on" ? true : s === "off" ? false : null;
+};
+
 // Gerät ein- oder ausschalten. Aufrufer übergeben nur, was der Nutzer ausgewählt hat.
 export async function schalte(art: SystemArt, id: string, an: boolean): Promise<Antwort> {
-  const z = zustand(art, id); if (z ? !SCHALTBAR.has(domaene({ id, domaene: z.domaene })) : art === "homeassistant" && !SCHALTBAR.has(domaene({ id }))) return { ok: false, error: `${id} darf FLUX nicht schalten` };
+  const z = zustand(art, id);
+  if (
+    z ? !SCHALTBAR.has(domaene({ id, domaene: z.domaene })) : art === "homeassistant" && !SCHALTBAR.has(domaene({ id }))
+  ) {
+    return { ok: false, error: `${id} darf FLUX nicht schalten` };
+  }
+
   return befehl(art, id, "homeassistant", an ? "turn_on" : "turn_off");
 }
-// Befehl ausführen, benannt wie in Home Assistant. Ob das Gerät geschaltet werden darf, prüfen `schalte` und hausgeraete.ts vorher.
-export async function befehl(art: SystemArt, id: string, domain: string, service: string, daten: Record<string, any> = {}): Promise<Antwort> {
-  const q = angemeldet.get(art), name = SYSTEMNAME[art]; if (!q?.bereit()) return { ok: false, error: `keine Verbindung zu ${name}` };
+
+// Befehl ausführen, benannt wie in Home Assistant. Ob das Gerät geschaltet werden darf, prüfen `schalte` und
+// hausgeraete.ts vorher.
+export async function befehl(
+  art: SystemArt,
+  id: string,
+  domain: string,
+  service: string,
+  daten: Record<string, any> = {},
+): Promise<Antwort> {
+  const q = angemeldet.get(art);
+  const name = SYSTEMNAME[art];
+  if (!q?.bereit()) return { ok: false, error: `keine Verbindung zu ${name}` };
   if (q.eigen(id)) return { ok: false, error: `${id} stammt von diesem FLUX` };
   if (fehlt(q.zustand(id))) return { ok: false, error: `${id} ist in ${name} nicht verfügbar` };
-  try { await q.befehl(id, domain, service, daten); return { ok: true }; }
-  catch (e: any) { return { ok: false, error: /timeout/.test(e?.message) ? `${name} hat den Befehl nicht bestätigt` : e?.message ?? String(e) }; }
+  try {
+    await q.befehl(id, domain, service, daten);
+    return { ok: true };
+  } catch (e: any) {
+    return {
+      ok: false,
+      error: /timeout/.test(e?.message) ? `${name} hat den Befehl nicht bestätigt` : (e?.message ?? String(e)),
+    };
+  }
 }
 
 // Alle lesbaren Werte zur Auswahl, ohne die von FLUX selbst angelegten.
-export const entitaeten = async (art: SystemArt): Promise<HaEntitaet[]> => (systemBereit(art) ? (await angemeldet.get(art)!.entitaeten()).map((e) => ({ ...e, domaene: domaene(e) })) : []);
+export const entitaeten = async (art: SystemArt): Promise<HaEntitaet[]> =>
+  systemBereit(art) ? (await angemeldet.get(art)!.entitaeten()).map((e) => ({ ...e, domaene: domaene(e) })) : [];

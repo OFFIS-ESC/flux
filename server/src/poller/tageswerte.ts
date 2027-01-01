@@ -18,8 +18,18 @@ import { ladungAusSonne, sonnenanteilLadung } from "./ladung.js";
 import { evaluateAutomationRules } from "./regelwerk.js";
 import { computeSinks } from "./senken.js";
 import {
-  accumulateConsumers, accumulatePv, ausZaehler, checkViertelstunde, consumerDaySumsToday, consumerVsAccum, VS_ANCHOR, vsBattKey,
-  vsBattOutAcKey, vsPvDcKey, vsPvKey, vsReanchored,
+  accumulateConsumers,
+  accumulatePv,
+  ausZaehler,
+  checkViertelstunde,
+  consumerDaySumsToday,
+  consumerVsAccum,
+  VS_ANCHOR,
+  vsBattKey,
+  vsBattOutAcKey,
+  vsPvDcKey,
+  vsPvKey,
+  vsReanchored,
 } from "./viertelstunden.js";
 import { verarbeiteWasserstand } from "./wasser.js";
 import { fortlaufend } from "../zaehler.js";
@@ -102,6 +112,7 @@ function describeAnchor(anchorKey: string): string {
     acCharge: "Ladezaehler (aenergy gesamt)",
     acDischarge: "Entladezaehler (ret_aenergy)",
   };
+
   return `${label} - ${typText[typ] ?? typ}`;
 }
 
@@ -155,6 +166,7 @@ function dayDiff(anchorKey: string, energy: number | undefined | null): number {
   if (energy == null || !Number.isFinite(energy)) {
     return reanchoredSinceStart.has(anchorKey) ? db.getReset(aKey, 0) : 0;
   }
+
   if (!reanchoredSinceStart.has(anchorKey)) {
     // Erster Wert dieser Quelle seit Programmstart.
     if (energy > 0) {
@@ -168,8 +180,10 @@ function dayDiff(anchorKey: string, energy: number | undefined | null): number {
       db.setReset(anchorKey, energy); // last = aktueller Rohstand
       return persisted;
     }
+
     return 0; // beim ersten Lauf nach Start ohne gueltigen Wert: 0
   }
+
   const last = db.getReset(anchorKey, -1);
   let accum = db.getReset(aKey, 0);
   if (last < 0) {
@@ -181,6 +195,7 @@ function dayDiff(anchorKey: string, energy: number | undefined | null): number {
     }
     return accum;
   }
+
   if (energy >= last - COUNTER_RESET_EPS) {
     // Normaler (monotoner) Zuwachs; winziges Zittern nach unten -> 0.
     const inc = Math.max(0, energy - last);
@@ -210,6 +225,7 @@ function dayDiff(anchorKey: string, energy: number | undefined | null): number {
     //    auf, wenn Generated_All beim ersten Kontakt kurz 0/undefined war).
     //  - kleiner, unplausibler Rueckgang (nicht nahe 0): Glitch, ebenfalls halten.
   }
+
   return accum;
 }
 
@@ -228,6 +244,7 @@ export function loadStartDaySums(force = false): void {
   if (force) {
     for (const k of Object.keys(startDaySums)) delete startDaySums[k];
   }
+
   try {
     const heute = now().date;
     const { von, bis } = db.dayBounds(heute);
@@ -242,8 +259,12 @@ export function loadStartDaySums(force = false): void {
     for (const src of sources) {
       if (!sourceEnabled(src)) continue;
       if (src.role === "grid" || src.role === "grid42c" || src.role === "grid42cEmu") {
-        if (startDaySums[gridInAnchorKey(src.id)] === undefined) startDaySums[gridInAnchorKey(src.id)] = vs.bezogen ?? 0;
-        if (startDaySums[gridOutAnchorKey(src.id)] === undefined) startDaySums[gridOutAnchorKey(src.id)] = vs.eingespeist ?? 0;
+        if (startDaySums[gridInAnchorKey(src.id)] === undefined) {
+          startDaySums[gridInAnchorKey(src.id)] = vs.bezogen ?? 0;
+        }
+        if (startDaySums[gridOutAnchorKey(src.id)] === undefined) {
+          startDaySums[gridOutAnchorKey(src.id)] = vs.eingespeist ?? 0;
+        }
       } else if (src.role === "pv") {
         startDaySums[energyAnchorKey(src.id)] = pvSums[src.id] ?? 0;
       } else if (src.role === "acBattery") {
@@ -279,20 +300,35 @@ export function loadStartDaySums(force = false): void {
 
 // --- Aggregation über alle Quellen ---
 function aggregate(): void {
-  let gridPower = 0, gridIn = 0, gridOut = 0;
-  let pvPower = 0, pvDcPower = 0, batteryOutPower = 0, batteryInPower = 0;
-  let gridDayBezug = 0, gridDayEing = 0, pvDay = 0, pvDcDay = 0, batteryOutDay = 0, batteryInDay = 0;
-  let batterySoC = 0, socBekannt = false, batteryVoltage = 0;
+  let gridPower = 0,
+    gridIn = 0,
+    gridOut = 0;
+  let pvPower = 0,
+    pvDcPower = 0,
+    batteryOutPower = 0,
+    batteryInPower = 0;
+  let gridDayBezug = 0;
+  let gridDayEing = 0;
+  let pvDay = 0;
+  let pvDcDay = 0;
+  let batteryOutDay = 0;
+  let batteryInDay = 0;
+  let batterySoC = 0,
+    socBekannt = false,
+    batteryVoltage = 0;
   // null heißt: kein Wert. 0 °C wäre für Regeln ein echter Messwert.
-  let tankUp: number | null = null, tankDown: number | null = null;
+  let tankUp: number | null = null,
+    tankDown: number | null = null;
   // Merker, damit jeder Netz-Kernwert nur von der ERSTEN aktiven grid-Quelle
   // gezählt wird, die ihn liefert (mehrere Netz-Quellen dürfen sich die Rolle
   // teilen: z. B. eine mit Zählerständen, eine mit schneller Leistung).
-  let gridTotalsSet = false;   // Bezugs-/Einspeise-Zählerstände (gridIn/gridOut)
-  let gridPowerSet = false;    // Momentanleistung (gridPower)
-  let gridDaySet = false;      // Tages-Bezug/-Einspeisung (Differenzbildung)
+  let gridTotalsSet = false; // Bezugs-/Einspeise-Zählerstände (gridIn/gridOut)
+  let gridPowerSet = false; // Momentanleistung (gridPower)
+  let gridDaySet = false; // Tages-Bezug/-Einspeisung (Differenzbildung)
   // Absolute Gesamt-Zählerstände (für die Viertelstunden-Differenzen):
-  let pvTotal = 0, batteryOutTotal = 0, pvDcTotal = 0;
+  let pvTotal = 0,
+    batteryOutTotal = 0,
+    pvDcTotal = 0;
 
   // Hilfswerte (role "helper"): power je Quellen-ID, für Korrektur-Formeln.
   // Die frühere Rolle "info" ist in "helper" aufgegangen und wird hier
@@ -315,8 +351,16 @@ function aggregate(): void {
     // in der Bilanz/Verbraucherliste geführt (sonst Doppelzählung der Leistung).
     if (src.subordinateOf) continue;
     const istVerbraucherOderSpeicher =
-      src.role === "consumer" || src.role === "batteryIn" || src.role === "batteryOut" || src.role === "acBattery" || src.role === "dcBattery"
-      || src.role === "evcc" || src.role === "prusa" || src.role === "vallox" || src.role === "mitsubishiAc";
+      src.role === "consumer" ||
+      src.role === "batteryIn" ||
+      src.role === "batteryOut" ||
+      src.role === "acBattery" ||
+      src.role === "dcBattery" ||
+      src.role === "evcc" ||
+      src.role === "prusa" ||
+      src.role === "vallox" ||
+      src.role === "mitsubishiAc";
+
     // Deaktivierte Quellen normalerweise überspringen – ABER Verbraucher und
     // Speicher sollen dennoch in der Verbraucherliste auftauchen (mit 0 W und dem
     // heutigen Tagesverbrauch aus der DB), damit die Liste vollständig ist und
@@ -338,8 +382,10 @@ function aggregate(): void {
           disabled: true,
         });
       }
+
       continue;
     }
+
     const read = lastRead[src.id];
     if (!read) {
       // Aktivierte Verbraucher auch dann in der Liste zeigen, wenn (noch) kein
@@ -377,8 +423,10 @@ function aggregate(): void {
           extraLinks: src.extraLinks,
         });
       }
+
       continue;
     }
+
     const v = read.values;
 
     const power = powerOf(src.id);
@@ -389,7 +437,8 @@ function aggregate(): void {
         // liefert (eigenes power-Feld oder verknüpfte Leistungsquelle). So zählt
         // ein schneller Leistungsmesser, ohne dass ein zweiter Netzzähler die
         // Leistung ein zweites Mal beisteuert.
-        const liefertPower = !!src.powerSourceId || (src.fields ?? []).some((f) => f.metric === "power") || ausZaehler.has(src.id);
+        const liefertPower =
+          !!src.powerSourceId || (src.fields ?? []).some((f) => f.metric === "power") || ausZaehler.has(src.id);
         if (liefertPower && !gridPowerSet) {
           gridPower += power;
           gridPowerSet = true;
@@ -407,11 +456,13 @@ function aggregate(): void {
           db.setReset(accumKey(gridInAnchorKey(src.id)), startDaySums[gridInAnchorKey(src.id)] ?? 0);
           reanchoredSinceStart.add(gridInAnchorKey(src.id));
         }
+
         if (v.gridOutTotal != null && db.getReset(gridOutAnchorKey(src.id), -1) < 0) {
           db.setReset(gridOutAnchorKey(src.id), outT);
           db.setReset(accumKey(gridOutAnchorKey(src.id)), startDaySums[gridOutAnchorKey(src.id)] ?? 0);
           reanchoredSinceStart.add(gridOutAnchorKey(src.id));
         }
+
         // Gesamtzählerstände (Bezug/Einspeisung) und die daraus gebildete
         // Tagesdifferenz stammen von der ERSTEN grid-Quelle, die Zählerstände
         // liefert. Eine zweite Netz-Quelle (z. B. reiner Leistungsmesser ohne
@@ -422,11 +473,13 @@ function aggregate(): void {
           gridOut += outT;
           gridTotalsSet = true;
         }
+
         if (liefertTotals && !gridDaySet) {
           gridDayBezug += dayDiff(gridInAnchorKey(src.id), v.gridInTotal);
           gridDayEing += dayDiff(gridOutAnchorKey(src.id), v.gridOutTotal);
           gridDaySet = true;
         }
+
         break;
       }
       case "pv": {
@@ -456,6 +509,7 @@ function aggregate(): void {
         } else if (src.pvTarget === "dc") {
           pvDcPower += power;
         }
+
         if (src.pvTarget === "dc") pvDcTotal += e ?? 0;
         if (v.soc != null) socBekannt = true;
         if ((v.soc ?? 0) > batterySoC) batterySoC = v.soc ?? 0;
@@ -496,6 +550,7 @@ function aggregate(): void {
           battOutDayThis = dayDiff(energyAnchorKey(src.id), e);
           batteryOutDay += battOutDayThis;
         }
+
         // Verbraucher-Anzeige (Übersicht, aufklappbarer Tagesverlauf), OHNE
         // Änderung der obigen Bilanz. Als bidirektional markiert, damit Bezug und
         // Einspeisung in der VS-Integration getrennt erfasst werden. Die
@@ -520,6 +575,7 @@ function aggregate(): void {
           url: src.url,
           extraLinks: src.extraLinks,
         });
+
         break;
       }
       case "batteryIn": {
@@ -545,6 +601,7 @@ function aggregate(): void {
           url: src.url,
           extraLinks: src.extraLinks,
         });
+
         break;
       }
       case "acBattery": {
@@ -559,6 +616,7 @@ function aggregate(): void {
         } else if (power > 0) {
           batteryInPower += power; // Ladung: wie Netzladung
         }
+
         // TAGESENERGIE über echte Zähler (nicht Leistungsintegration):
         //   aenergy      (energyTotal)       = GESAMT-Wirkenergie beider
         //                                       Richtungen (Laden + Entladen)!
@@ -570,7 +628,7 @@ function aggregate(): void {
         // damit unabhaengige Anker/Neustarts sauber behandelt werden. Der
         // Ladeanteil wird auf >= 0 geklemmt (Mess-/Timing-Jitter).
         // Zaehler sitzen ggf. auf der verknuepften Mess-Shelly (powerSourceId).
-        const acTotal = energyMetricOf(src.id, "energyTotal");       // aenergy (gesamt)
+        const acTotal = energyMetricOf(src.id, "energyTotal"); // aenergy (gesamt)
         const acDischarge = energyMetricOf(src.id, "energyReturnTotal"); // ret_aenergy
         let dOut = 0;
         if (acDischarge != null) {
@@ -578,6 +636,7 @@ function aggregate(): void {
           batteryOutDay += dOut;
           batteryOutTotal += acDischarge;
         }
+
         let acLadungDay = 0;
         if (acTotal != null) {
           const dTotal = dayDiff(acChargeAnchorKey(src.id), acTotal);
@@ -585,6 +644,7 @@ function aggregate(): void {
           acLadungDay = Math.max(0, dTotal - dOut);
           batteryInDay += acLadungDay;
         }
+
         // In der Geräteliste der Übersicht anzeigen. Leistung MIT Vorzeichen:
         // >0 = Netzladung/Bezug, <0 = Einspeisung/Entladung. So wird auf der
         // Verbraucherseite korrekt zwischen Laden und Entladen unterschieden
@@ -599,12 +659,13 @@ function aggregate(): void {
           room: src.room,
           power,
           bidirectional: true,
-          energyDay: acLadungDay,      // Ladung/Bezug heute
-          energyDayFeedin: dOut,       // Entladung/Einspeisung heute
+          energyDay: acLadungDay, // Ladung/Bezug heute
+          energyDayFeedin: dOut, // Entladung/Einspeisung heute
           url: src.url,
           extraLinks: src.extraLinks,
           context: v.soc != null ? { label: "SoC", value: Math.round(v.soc), unit: "%" } : undefined,
         });
+
         break;
       }
       case "evcc": {
@@ -626,6 +687,7 @@ function aggregate(): void {
           url: src.url,
           extraLinks: src.extraLinks,
         });
+
         break;
       }
       case "prusa":
@@ -655,6 +717,7 @@ function aggregate(): void {
           url: src.url,
           extraLinks: src.extraLinks,
         });
+
         break;
       }
       case "consumer": {
@@ -685,14 +748,17 @@ function aggregate(): void {
           extraLinks: src.extraLinks,
           context,
         });
+
         break;
       }
       case "waterTank": {
-        // Warmwasserspeicher: ein oder zwei °C-Felder (oben, unten). Schweigt der Fühler, gilt der alte Wert nicht weiter.
+        // Warmwasserspeicher: ein oder zwei °C-Felder (oben, unten). Schweigt der Fühler, gilt der alte Wert nicht
+        // weiter.
         const zuletzt = sourceStatus[src.id]?.lastSuccess;
         if (zuletzt != null && Date.now() - zuletzt > Math.max(600_000, 5000 * (src.intervalSec || 60))) break;
         if (src.id !== speicher(sources).id) break; // die Übersicht zeigt den Hauptspeicher
-        tankUp ??= zahlMit(read.display, "oben"); tankDown ??= zahlMit(read.display, "unten");
+        tankUp ??= zahlMit(read.display, "oben");
+        tankDown ??= zahlMit(read.display, "unten");
         break;
       }
       case "water": {
@@ -735,6 +801,7 @@ function aggregate(): void {
     const p = powerOf(src.id);
     if (p > 0) sharing42cGesamt += p;
   }
+
   // Aufteilung: Der Teil, den ich selbst liefere, ist durch meine aktuelle
   // Netzeinspeisung (PV-Direkteinspeisung + Batterieeinspeisung) begrenzt.
   // Der Rest wird vom Reststromlieferanten aus dem Netz gedeckt.
@@ -780,6 +847,7 @@ function aggregate(): void {
       }
     }
   }
+
   lastShareTick = nowMs;
   live.sharing42cEnergyDay = db.getReset(SHARE42C_ENERGY_KEY, 0);
   day.pvTo42cEnergy = db.getReset(SHARE42C_PV_ENERGY_KEY, 0);
@@ -795,10 +863,14 @@ function aggregate(): void {
       try {
         const today = new Date().toLocaleDateString("sv-SE");
         restPvCacheVal = Math.max(0, pvanlagen.loadStoredPrognose(today).remainingKwh);
-      } catch { restPvCacheVal = 0; }
+      } catch {
+        restPvCacheVal = 0;
+      }
     }
+
     live.restPvKwh = restPvCacheVal;
   }
+
   // Speicher-SoC-Liste für die Übersicht: in DERSELBEN Reihenfolge wie die
   // Speicher-Seite – erst alle AC-Speicher (acBattery, ohne die als reine
   // Leistungsmessung verknüpften Shellys), dann alle DC-Speicher (dcBattery),
@@ -811,12 +883,14 @@ function aggregate(): void {
     const v = lastRead[id]?.values.soc;
     return v != null && Number.isFinite(v) ? v : null;
   };
+
   // Rohe (vorzeichenbehaftete) Leistung einer Quelle; null wenn kein Messwert.
   const rawPower = (id: string | undefined): number | null => {
     if (!id) return null;
     const v = powerOf(id);
     return Number.isFinite(v) ? v : null;
   };
+
   const linkedPowerIds = new Set(
     sources.map((s) => s.powerSourceId).filter((id): id is string => typeof id === "string" && !!id),
   );
@@ -829,6 +903,7 @@ function aggregate(): void {
     const power = rawPower(s.id) ?? rawPower(s.powerSourceId);
     batterySocs.push({ label: `AC${acCount}`, soc, power });
   }
+
   let dcCount = 0;
   for (const s of sources) {
     if (s.role !== "dcBattery" || !sourceEnabled(s)) continue;
@@ -860,12 +935,14 @@ function aggregate(): void {
       //    (die Entladung) übernehmen, Standby ignorieren.
       //  rein einspeisend: outW ist positiv = Entladung → als −outW einrechnen.
       const entladeBeitrag = outBidirektional
-        ? Math.min(0, outW ?? 0)     // nur echte Entladung (negativ), Standby (>0) ignorieren
-        : -(outW ?? 0);              // positive Entladung invertieren
+        ? Math.min(0, outW ?? 0) // nur echte Entladung (negativ), Standby (>0) ignorieren
+        : -(outW ?? 0); // positive Entladung invertieren
       power = (pvW ?? 0) + (chW ?? 0) + entladeBeitrag;
     }
+
     batterySocs.push({ label: `DC${dcCount}`, soc, power });
   }
+
   live.batterySocs = batterySocs;
   live.tankUpTemp = tankUp;
   live.tankDownTemp = tankDown;
@@ -886,6 +963,7 @@ function aggregate(): void {
       pvIntegratedDcDayAccum = 0;
       lastPvIntegratedTick = 0;
     }
+
     if (!pvIntegratedStartSeeded) {
       pvIntegratedStartSeeded = true;
       try {
@@ -899,8 +977,11 @@ function aggregate(): void {
           pvIntegratedDayAccum += seed;
           if (s.pvTarget === "dc") pvIntegratedDcDayAccum += seed;
         }
-      } catch { /* Seed best effort */ }
+      } catch {
+        /* Seed best effort */
+      }
     }
+
     const nowMsPvI = Date.now();
     if (lastPvIntegratedTick > 0) {
       const dtH = (nowMsPvI - lastPvIntegratedTick) / 3_600_000;
@@ -916,8 +997,10 @@ function aggregate(): void {
         }
       }
     }
+
     lastPvIntegratedTick = nowMsPvI;
   }
+
   // PV-Eigenverbrauch als zeitintegrierte Momentanleistung fortschreiben: die
   // PV-AC-Leistung, die nicht ins Netz eingespeist wird. Beim Tageswechsel auf 0.
   {
@@ -928,9 +1011,17 @@ function aggregate(): void {
       // noch mit dem korrekten Eigenverbrauch schreiben kann – sonst würde der
       // gerade genullte Akku (0) in die Tagesbilanz des Vortags geschrieben
       // ("verbrauch aus pv" = 0 nach einem Neustart am Vorabend).
-      if (pvEigenDay) { prevDayConsumedSaved = day.energyDayConsumed; prevDaySpeicherSaved = day.speicherHausDay; prevDayConsumedFor = pvEigenDay; }
-      pvEigenDay = heutePv; pvEigenDayAccum = 0; lastPvEigenTick = 0;
+      if (pvEigenDay) {
+        prevDayConsumedSaved = day.energyDayConsumed;
+        prevDaySpeicherSaved = day.speicherHausDay;
+        prevDayConsumedFor = pvEigenDay;
+      }
+
+      pvEigenDay = heutePv;
+      pvEigenDayAccum = 0;
+      lastPvEigenTick = 0;
     }
+
     // Einmalig BEIM PROGRAMMSTART (nicht bei jedem Tageswechsel!) den heute bereits
     // aufgelaufenen PV-Eigenverbrauch aus den persistierten Viertelstundenwerten
     // (verbrauchPv) vorbelegen. Ohne diese Vorbelegung würde der Zähler nach einem
@@ -946,8 +1037,11 @@ function aggregate(): void {
         const s = db.getViertelstundenSummen(von, bis);
         const seed = Math.max(0, s?.verbrauchPv ?? 0);
         if (seed > pvEigenDayAccum) pvEigenDayAccum = seed;
-      } catch { /* Seed best effort */ }
+      } catch {
+        /* Seed best effort */
+      }
     }
+
     const nowMs2 = Date.now();
     if (lastPvEigenTick > 0) {
       const dtH = (nowMs2 - lastPvEigenTick) / 3_600_000;
@@ -972,6 +1066,7 @@ function aggregate(): void {
         pvEigenDayAccum += (pvEigenLeistung / 1000) * dtH;
       }
     }
+
     lastPvEigenTick = nowMs2;
   }
 
@@ -1042,8 +1137,7 @@ function aggregate(): void {
   // Haus genutzte PV – anders als die Tagesbilanz pvDay−eingespeist−pvDc, die
   // zeitversetzten Verbrauch/Erzeugung überschätzt.
   day.pvConsumedDayMonoton = Math.max(0, pvEigenDayAccum);
-  day.energyAutarkie =
-    (day.energyDayConsumed / (day.energyDayConsumed + gridDayBezug || 1)) * 100;
+  day.energyAutarkie = (day.energyDayConsumed / (day.energyDayConsumed + gridDayBezug || 1)) * 100;
   // Tageskosten und Einspeisevergütung viertelstundengenau aus den
   // gespeicherten VS-Werten und Spotpreisen berechnen (on-the-fly, nicht
   // persistiert). Bis zum aktuellen Zeitpunkt des Tages aufsummiert.
@@ -1073,8 +1167,11 @@ function aggregate(): void {
 // Zuletzt im aggregate() gesehene Zähler-Gesamtstände (für die Berechnung des
 // laufenden, noch nicht abgeschlossenen Viertelstunden-Slots ohne Schreiben).
 export let lastCurTotals: {
-  gridIn: number; gridOut: number; pvTotal: number;
-  batteryOutTotal: number; pvDcTotal: number;
+  gridIn: number;
+  gridOut: number;
+  pvTotal: number;
+  batteryOutTotal: number;
+  pvDcTotal: number;
 } | null = null;
 
 // --- newDay (Tagesabschluss + Anker neu setzen) ---
@@ -1152,8 +1249,7 @@ export function newDay(resetAnchors = true): void {
         netzbezug: nNetz,
         eingespeist: nEin,
         eingespeist42cPv: (existing.eingespeist42cPv ?? 0) + day.pvTo42cEnergy,
-        eingespeist42cSpeicher:
-          (existing.eingespeist42cSpeicher ?? 0) + batt42c,
+        eingespeist42cSpeicher: (existing.eingespeist42cSpeicher ?? 0) + batt42c,
         autarkie: nAut,
       });
     } else {
@@ -1170,6 +1266,7 @@ export function newDay(resetAnchors = true): void {
         autarkie: verbrauch > 0 ? 100 * (energyConsumed / verbrauch) : 0,
       });
     }
+
     if (istGrenztag(dayReset)) db.rebuildHistoryFromViertelstunden(dayReset, true);
   }
 
@@ -1196,8 +1293,7 @@ export function newDay(resetAnchors = true): void {
     // später wieder erreichbare Quelle beim ersten Wert keinen historischen
     // Gesamtzählerstand als Tages-/Viertelstundenwert einschleusen; die reguläre
     // Differenzbildung bleibt intakt.
-    const isValid = (x: number | undefined): x is number =>
-      typeof x === "number" && x > 0;
+    const isValid = (x: number | undefined): x is number => typeof x === "number" && x > 0;
     // Setzt fuer den neuen Tag last=aktueller Rohstand und accum=0. Fehlt der
     // aktuelle Stand (Quelle offline), bleibt der alte Anker stehen; der naechste
     // gueltige Wert fuehrt regulaer nach. So beginnt jede Tagesmenge sauber bei 0,
@@ -1207,16 +1303,14 @@ export function newDay(resetAnchors = true): void {
       db.setReset(anchorKey, cur);
       db.setReset(accumKey(anchorKey), 0);
     };
+
     for (const src of sources) {
       const read = lastRead[src.id];
       const v = read?.values ?? {};
       if (src.role === "grid" || src.role === "gridEmu") {
         resetDayAnchor(gridInAnchorKey(src.id), v.gridInTotal);
         resetDayAnchor(gridOutAnchorKey(src.id), v.gridOutTotal);
-      } else if (
-        src.role === "pv" ||
-        src.role === "batteryIn"
-      ) {
+      } else if (src.role === "pv" || src.role === "batteryIn") {
         resetDayAnchor(energyAnchorKey(src.id), v.energyTotal);
       } else if (src.role === "batteryOut") {
         // Rein einspeisend: energyAnchorKey/energyTotal (bisher). Bidirektional:
@@ -1233,6 +1327,7 @@ export function newDay(resetAnchors = true): void {
         resetDayAnchor(acDischargeAnchorKey(src.id), energyMetricOf(src.id, "energyReturnTotal"));
       }
     }
+
     // Viertelstunden-Anker synchron zum Tageswechsel nachführen – pro Quelle und
     // nur für aktuell gültige Werte, damit VS- und Tageswerte konsistent bleiben
     // und eine nachts ausgefallene Quelle morgens keinen Summensprung erzeugt.
@@ -1262,10 +1357,17 @@ export function newDay(resetAnchors = true): void {
           vsReanchored.add(vsBattOutAcKey(src.id));
         }
       } else if (src.role === "grid" || src.role === "gridEmu") {
-        if (isValid(v.gridInTotal)) { db.setReset(VS_ANCHOR.gridIn, v.gridInTotal); vsReanchored.add(VS_ANCHOR.gridIn); }
-        if (isValid(v.gridOutTotal)) { db.setReset(VS_ANCHOR.gridOut, v.gridOutTotal); vsReanchored.add(VS_ANCHOR.gridOut); }
+        if (isValid(v.gridInTotal)) {
+          db.setReset(VS_ANCHOR.gridIn, v.gridInTotal);
+          vsReanchored.add(VS_ANCHOR.gridIn);
+        }
+        if (isValid(v.gridOutTotal)) {
+          db.setReset(VS_ANCHOR.gridOut, v.gridOutTotal);
+          vsReanchored.add(VS_ANCHOR.gridOut);
+        }
       }
     }
+
     // Nach echtem Tageswechsel dürfen die Quellen wieder frisch verankern.
     reanchoredSinceStart.clear();
     // Tages-Startsummen für den NEUEN Tag neu laden. Wichtig: Ohne dies behielte
@@ -1282,11 +1384,16 @@ export function newDay(resetAnchors = true): void {
     // wieder erreichbare Quelle sauber auf ihren aktuellen Stand verankert.
     for (const src of sources) {
       const keys = [
-        gridInAnchorKey(src.id), gridOutAnchorKey(src.id),
-        energyAnchorKey(src.id), acChargeAnchorKey(src.id), acDischargeAnchorKey(src.id),
+        gridInAnchorKey(src.id),
+        gridOutAnchorKey(src.id),
+        energyAnchorKey(src.id),
+        acChargeAnchorKey(src.id),
+        acDischargeAnchorKey(src.id),
       ];
+
       for (const k of keys) db.setReset(accumKey(k), 0);
     }
+
     // Prozessweite Tages-Akkumulatoren (leistungsintegriert) ebenfalls auf 0 –
     // sie werden andernfalls erst beim nächsten Tick über den Datumsvergleich
     // zurückgesetzt, was einen kurzen Übertrag zeigen könnte.
@@ -1345,5 +1452,6 @@ export function recomputeDay(): void {
     // geleert -> sauberer Tagesstart).
     newDay(true);
   }
+
   aggregate();
 }

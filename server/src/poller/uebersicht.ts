@@ -36,8 +36,10 @@ export function getState(): FullState {
       if (!linked || !disp) continue;
       for (const d of disp) out.push({ label: `${linked.label}: ${d.label}`, value: d.value, unit: d.unit ?? "" });
     }
+
     return out;
   };
+
   // Untergeordnete Quellen (subordinateOf): ihre Werte werden in die übergeordnete
   // Quelle integriert, mit Herkunft beschriftet. So erscheint ein AC-Speicher mit
   // zwischengeschaltetem Shelly als EIN zusammengefasster Block (analog DC).
@@ -49,81 +51,110 @@ export function getState(): FullState {
       if (!disp) continue;
       for (const d of disp) out.push({ label: `${sub.label}: ${d.label}`, value: d.value, unit: d.unit ?? "" });
     }
+
     return out;
   };
-  const imHaus = new Set(aktiv(bestaetigt() ?? leereAnlage()).filter((t) => t.status === "betrieb").flatMap((t) => t.quellen ?? []));
+
+  const imHaus = new Set(
+    aktiv(bestaetigt() ?? leereAnlage())
+      .filter((t) => t.status === "betrieb")
+      .flatMap((t) => t.quellen ?? []),
+  );
+
   const srcStatus: SourceStatus[] = sources
     // Untergeordnete Quellen nicht separat listen – sie erscheinen integriert in
     // ihrer übergeordneten Quelle.
     .filter((src) => !src.subordinateOf)
     .map((src) => ({
-    key: src.id,
-    label: src.label,
-    url: src.url,
-    role: src.role,
-    deviceType: src.deviceType,
-    wwArt: src.wwArt,
-    ...(src.deviceType === "heatpump" && !istSystem(src.connection) && String(src.wpAnbindung ?? "").startsWith("heishamon") ? { heishamon: true } : {}),
-    ...(mitBild(src) ? { mitWpBild: true } : {}),
-    ...(src.role === "brennstoff" && wwFeld(src) ? { mitWarmwasser: true } : {}),
-    ...(src.role === "brennstoff" && alleFelder(src).some((f) => ["vorlauf", "ruecklauf", "modulation"].includes(f.zweck ?? "")) ? { mitKesselbild: true } : {}),
-    ...(imHaus.has(src.id) ? { inAnlage: true } : {}),
-    icon: src.icon,
-    lastSuccess: src.role === "dcBattery"
-      ? // DC-Speicher gilt als „frisch", wenn eine verlinkte Quelle frisch ist.
-        [src.dcLinkedPv, src.dcLinkedBatteryOut, src.dcLinkedCharger]
-          .filter(Boolean)
-          .map((id) => sourceStatus[id as string]?.lastSuccess ?? null)
-          .reduce<number | null>((acc, v) => (v == null ? acc : Math.max(acc ?? 0, v)), null)
-      : sourceStatus[src.id]?.lastSuccess ?? null,
-    lastError: sourceStatus[src.id]?.lastError ?? null,
-    ...(sourceStatus[src.id]?.lastError ? { fehler: erklaere(sourceStatus[src.id].lastError, src) } : {}),
-    ausgeschaltet: sourceStatus[src.id]?.ausgeschaltet ?? false,
-    intervalSec: src.intervalSec,
-    // Schaltbar: entweder die Quelle selbst, ODER eine verlinkte Leistungsquelle
-    // (powerSourceId), die schaltbar ist (z. B. Prusa-Drucker mit verlinktem
-    // Shelly). Dann wird über die verlinkte Quelle geschaltet.
-    ...(() => {
-      if (src.switchable) {
-        return { switchable: true, switchState: switchStateCache[src.id] ?? null, switchVia: src.id };
-      }
-      const linkId = (src as any).powerSourceId as string | undefined;
-      if (linkId) {
-        const linked = sources.find((x) => x.id === linkId);
-        if (linked?.switchable) {
-          return { switchable: true, switchState: switchStateCache[linkId] ?? null, switchVia: linkId };
+      key: src.id,
+      label: src.label,
+      url: src.url,
+      role: src.role,
+      deviceType: src.deviceType,
+      wwArt: src.wwArt,
+      ...(src.deviceType === "heatpump" &&
+      !istSystem(src.connection) &&
+      String(src.wpAnbindung ?? "").startsWith("heishamon")
+        ? { heishamon: true }
+        : {}),
+      ...(mitBild(src) ? { mitWpBild: true } : {}),
+      ...(src.role === "brennstoff" && wwFeld(src) ? { mitWarmwasser: true } : {}),
+      ...(src.role === "brennstoff" &&
+      alleFelder(src).some((f) => ["vorlauf", "ruecklauf", "modulation"].includes(f.zweck ?? ""))
+        ? { mitKesselbild: true }
+        : {}),
+      ...(imHaus.has(src.id) ? { inAnlage: true } : {}),
+      icon: src.icon,
+      lastSuccess:
+        src.role === "dcBattery"
+          ? // DC-Speicher gilt als „frisch", wenn eine verlinkte Quelle frisch ist.
+            [src.dcLinkedPv, src.dcLinkedBatteryOut, src.dcLinkedCharger]
+              .filter(Boolean)
+              .map((id) => sourceStatus[id as string]?.lastSuccess ?? null)
+              .reduce<number | null>((acc, v) => (v == null ? acc : Math.max(acc ?? 0, v)), null)
+          : (sourceStatus[src.id]?.lastSuccess ?? null),
+      lastError: sourceStatus[src.id]?.lastError ?? null,
+      ...(sourceStatus[src.id]?.lastError ? { fehler: erklaere(sourceStatus[src.id].lastError, src) } : {}),
+      ausgeschaltet: sourceStatus[src.id]?.ausgeschaltet ?? false,
+      intervalSec: src.intervalSec,
+      // Schaltbar: entweder die Quelle selbst, ODER eine verlinkte Leistungsquelle
+      // (powerSourceId), die schaltbar ist (z. B. Prusa-Drucker mit verlinktem
+      // Shelly). Dann wird über die verlinkte Quelle geschaltet.
+      ...(() => {
+        if (src.switchable) {
+          return { switchable: true, switchState: switchStateCache[src.id] ?? null, switchVia: src.id };
         }
-      }
-      return { switchable: false, switchState: undefined, switchVia: undefined };
-    })(),
-    enabled: sourceEnabled(src),
-    values: src.role === "dcBattery"
-      ? dcLinkedValues(src)
-      : (() => {
-          const eigene = lastRead[src.id]?.display ?? src.fields.map((f) => ({
-            label: f.label, value: 0 as number | boolean | string, unit: f.unit,
-          }));
-          const subs = subordinateValues(src.id);
-          let alle = [...eigene, ...subs];
-          // Leere/namenlose Einträge entfernen (z. B. ein Feld ohne Label, das
-          // sonst als ": 0 W" erscheint).
-          alle = alle.filter((v) => (v.label ?? "").trim() !== "");
-          // Geräte-Rollen mit verlinkter Leistungsquelle: genau EINEN sauberen
-          // Leistungs-Eintrag zeigen (Momentanleistung der verlinkten Quelle),
-          // und etwaige doppelte/rohe Leistungszeilen der Unterquelle entfernen.
-          const geraeteRolle = src.role === "prusa" || src.role === "vallox" || src.role === "mitsubishiAc" || src.role === "airSensor";
-          if (geraeteRolle && (src as any).powerSourceId) {
-            // vorhandene Leistungszeilen (Einheit W) herausfiltern, dann eine
-            // einheitliche hinzufügen.
-            alle = alle.filter((v) => v.unit !== "W");
-            const pEl = powerOf(src.id);
-            if (typeof pEl === "number" && !Number.isNaN(pEl)) {
-              alle.push({ label: "Leistung", value: Math.round(pEl), unit: "W" });
-            }
+        const linkId = (src as any).powerSourceId as string | undefined;
+        if (linkId) {
+          const linked = sources.find((x) => x.id === linkId);
+          if (linked?.switchable) {
+            return { switchable: true, switchState: switchStateCache[linkId] ?? null, switchVia: linkId };
           }
-          return alle;
-        })(),
-  }));
+        }
+
+        return { switchable: false, switchState: undefined, switchVia: undefined };
+      })(),
+      enabled: sourceEnabled(src),
+      values:
+        src.role === "dcBattery"
+          ? dcLinkedValues(src)
+          : (() => {
+              const eigene =
+                lastRead[src.id]?.display ??
+                src.fields.map((f) => ({
+                  label: f.label,
+                  value: 0 as number | boolean | string,
+                  unit: f.unit,
+                }));
+
+              const subs = subordinateValues(src.id);
+              let alle = [...eigene, ...subs];
+              // Leere/namenlose Einträge entfernen (z. B. ein Feld ohne Label, das
+              // sonst als ": 0 W" erscheint).
+              alle = alle.filter((v) => (v.label ?? "").trim() !== "");
+              // Geräte-Rollen mit verlinkter Leistungsquelle: genau EINEN sauberen
+              // Leistungs-Eintrag zeigen (Momentanleistung der verlinkten Quelle),
+              // und etwaige doppelte/rohe Leistungszeilen der Unterquelle entfernen.
+              const geraeteRolle =
+                src.role === "prusa" ||
+                src.role === "vallox" ||
+                src.role === "mitsubishiAc" ||
+                src.role === "airSensor";
+
+              if (geraeteRolle && (src as any).powerSourceId) {
+                // vorhandene Leistungszeilen (Einheit W) herausfiltern, dann eine
+                // einheitliche hinzufügen.
+                alle = alle.filter((v) => v.unit !== "W");
+                const pEl = powerOf(src.id);
+                if (typeof pEl === "number" && !Number.isNaN(pEl)) {
+                  alle.push({ label: "Leistung", value: Math.round(pEl), unit: "W" });
+                }
+              }
+
+              return alle;
+            })(),
+    }));
+
   return {
     stoerungen: getStoerungen(),
     brennstoff: brennstoffLive(powerOf),
@@ -156,14 +187,11 @@ export function getDiagnostics() {
     if (src.role === "grid" || src.role === "gridEmu") {
       anchors[gridInAnchorKey(src.id)] = db.getReset(gridInAnchorKey(src.id), -1);
       anchors[gridOutAnchorKey(src.id)] = db.getReset(gridOutAnchorKey(src.id), -1);
-    } else if (
-      src.role === "pv" ||
-      src.role === "batteryOut" ||
-      src.role === "batteryIn"
-    ) {
+    } else if (src.role === "pv" || src.role === "batteryOut" || src.role === "batteryIn") {
       anchors[energyAnchorKey(src.id)] = db.getReset(energyAnchorKey(src.id), -1);
     }
   }
+
   return {
     initDone: db.getInitDone(),
     dayReset: db.getDayReset(),

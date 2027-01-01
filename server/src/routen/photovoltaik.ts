@@ -6,7 +6,15 @@
 import { Router } from "express";
 import { aussenLuft } from "../raeume.js";
 import * as db from "../db.js";
-import { eigeneLadungen, ladeplanerConfigLesen, ladungenAusPlaner, loescheLadung, speichereLadung, ladeplanerConfigSpeichern, loesePlan } from "../ladeplaner.js";
+import {
+  eigeneLadungen,
+  ladeplanerConfigLesen,
+  ladungenAusPlaner,
+  loescheLadung,
+  speichereLadung,
+  ladeplanerConfigSpeichern,
+  loesePlan,
+} from "../ladeplaner.js";
 import { getPvCurrentSlot, getSources } from "../poller.js";
 import * as pvanlagen from "../pvanlagen.js";
 import { holeWetter } from "../wetter.js";
@@ -18,6 +26,7 @@ export const router = Router();
 router.get("/api/pvanlagen", (_req, res) => {
   res.json(pvanlagen.loadPvAnlagen());
 });
+
 router.post("/api/pvanlagen", (req, res) => {
   const anlagen = req.body?.anlagen;
   if (!Array.isArray(anlagen)) {
@@ -26,6 +35,7 @@ router.post("/api/pvanlagen", (req, res) => {
   pvanlagen.savePvAnlagen(anlagen);
   res.json({ ok: true });
 });
+
 // Ertragsprognose (heute/morgen) für alle Anlagen. Ruft forecast.solar ab
 // (kann je nach Anzahl Strings einige Sekunden dauern).
 router.get("/api/pvanlagen/forecast", async (_req, res) => {
@@ -36,6 +46,7 @@ router.get("/api/pvanlagen/forecast", async (_req, res) => {
     res.status(502).json({ ok: false, error: e?.message ?? String(e) });
   }
 });
+
 // Diagnose: rohe watts-Zeitstempel der ersten Anlage direkt von forecast.solar,
 // plus wie der Server sie interpretiert (lokale Stunde). Zeigt, ob der Dienst in
 // lokaler Zeit oder UTC liefert und ob die Zeitzone korrekt greift.
@@ -47,6 +58,7 @@ router.get("/api/pvanlagen/forecast/raw", async (_req, res) => {
     res.status(502).json({ ok: false, error: e?.message ?? String(e) });
   }
 });
+
 // Gespeicherte (persistierte) Prognose für einen Tag – ohne neuen Abruf. Dient
 // dem Tagesverlauf-Chart und der PV-Anlagenseite, damit die zuletzt abgerufene
 // Prognose einen Seitenwechsel/Neustart übersteht.
@@ -62,8 +74,10 @@ function realPvSlots(date: string): number[] {
       if (idx >= 0 && idx < 96) slots[idx] += r.ertrag;
     }
   }
+
   return slots;
 }
+
 // Aktuellen Skalierungsfaktor für heute berechnen (real vs. Prognose).
 function aktuelleSkalierung(): { faktor: number; prozent: number; vorhanden: boolean } {
   const today = isoToday();
@@ -80,29 +94,51 @@ function aktuelleSkalierung(): { faktor: number; prozent: number; vorhanden: boo
 router.get("/api/ladeplaner/config", (_req, res) => {
   res.json({ ok: true, book: ladeplanerConfigLesen() });
 });
+
 router.post("/api/ladeplaner/config", (req, res) => {
   const book = req.body?.book;
   if (!book || typeof book !== "object") return res.status(400).json({ ok: false, error: "book fehlt" });
-  try { ladeplanerConfigSpeichern(book); res.json({ ok: true }); }
-  catch (e: any) { res.status(500).json({ ok: false, error: e?.message ?? String(e) }); }
+  try {
+    ladeplanerConfigSpeichern(book);
+    res.json({ ok: true });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  }
 });
+
 // Ladevorgänge unterwegs: aus dem Ladeplaner übernommen und von Hand eingetragen.
 router.get("/api/ladeplaner/unterwegs", (_req, res) => {
   res.json({ ok: true, ladeplaner: ladungenAusPlaner(ladeplanerConfigLesen()), eigene: eigeneLadungen() });
 });
+
 router.post("/api/ladeplaner/unterwegs", (req, res) => {
-  try { res.json({ ok: true, ladung: speichereLadung(req.body) }); } catch (e: any) { res.status(400).json({ ok: false, error: e?.message ?? String(e) }); }
+  try {
+    res.json({ ok: true, ladung: speichereLadung(req.body) });
+  } catch (e: any) {
+    res.status(400).json({ ok: false, error: e?.message ?? String(e) });
+  }
 });
-router.delete("/api/ladeplaner/unterwegs/:id", (req, res) => { loescheLadung(req.params.id); res.json({ ok: true }); });
+
+router.delete("/api/ladeplaner/unterwegs/:id", (req, res) => {
+  loescheLadung(req.params.id);
+  res.json({ ok: true });
+});
+
 router.post("/api/ladeplaner/solve", async (req, res) => {
   const st = req.body?.st;
   if (!st || typeof st !== "object") return res.status(400).json({ ok: false, error: "st fehlt" });
-  try { const r = await loesePlan(st); res.json({ ok: true, r }); }
-  catch (e: any) { res.status(500).json({ ok: false, error: e?.message ?? String(e) }); }
+  try {
+    const r = await loesePlan(st);
+    res.json({ ok: true, r });
+  } catch (e: any) {
+    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  }
 });
+
 router.get("/api/pvanlagen/standort", (_req, res) => {
   res.json({ ok: true, standort: pvanlagen.getPvStandort() });
 });
+
 // Löst die Wetter-Konfiguration auf: bevorzugt eine aktive Quelle der Rolle "weather"
 // (Station-ID oder Koordinaten), sonst Fallback auf den PV-Standort. Ruft die
 // Vorhersage ab und persistiert die Stundenwerte (neue Prognose überschreibt alte).
@@ -112,48 +148,74 @@ router.get("/api/pvanlagen/standort", (_req, res) => {
 function getGemesseneTageswerte(tag: string): { temp: number | null; humidity: number | null } {
   const heute = isoToday();
   if (tag !== heute) return { temp: null, humidity: null };
-  const a = aussenLuft(); return { temp: a.temp, humidity: a.feuchte };
+  const a = aussenLuft();
+  return { temp: a.temp, humidity: a.feuchte };
 }
 
 // Prüft, ob eine Wetter-Quelle (Rolle "weather") mit brauchbarer Konfiguration da ist.
 export function hatWetterQuelle(): boolean {
-  const ort = pvanlagen.getPvStandort(); if (ort && Number.isFinite(ort.lat) && Number.isFinite(ort.lon)) return true; // dann holt FLUX das Wetter dafür
+  const ort = pvanlagen.getPvStandort();
+  if (ort && Number.isFinite(ort.lat) && Number.isFinite(ort.lon)) return true; // dann holt FLUX das Wetter dafür
   const wq = getSources().find((s) => s.role === "weather" && s.enabled !== false);
   if (!wq) return false;
-  return !!(wq.wetterStationId && wq.wetterStationId.trim()) || (Number.isFinite(wq.wetterLat) && Number.isFinite(wq.wetterLon));
+  return (
+    !!(wq.wetterStationId && wq.wetterStationId.trim()) ||
+    (Number.isFinite(wq.wetterLat) && Number.isFinite(wq.wetterLon))
+  );
 }
+
 // Der Wetterdienst liefert Zeiten in UTC, gespeichert wird die Ortszeit.
-const lokaleStunde = (ts: unknown) => { const d = new Date(String(ts)), p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:00`; };
+const lokaleStunde = (ts: unknown) => {
+  const d = new Date(String(ts));
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:00`;
+};
+
 // Wetter am Standort des Hauses abrufen. Ohne Wetterquelle gilt der Standort der PV-Anlagen.
 export async function holeWetterKonfiguriert(tage = 7, persistieren = true, rueckblickTage = 1): Promise<any> {
   const wq = getSources().find((s) => s.role === "weather" && s.enabled !== false);
-  let lat: number | undefined, lon: number | undefined, stationId: string | undefined, label: string | undefined;
+  let lat: number | undefined;
+  let lon: number | undefined;
+  let stationId: string | undefined;
+  let label: string | undefined;
   if (wq) {
     stationId = wq.wetterStationId && wq.wetterStationId.trim() ? wq.wetterStationId.trim() : undefined;
     lat = Number.isFinite(wq.wetterLat) ? wq.wetterLat : undefined;
     lon = Number.isFinite(wq.wetterLon) ? wq.wetterLon : undefined;
     label = wq.label;
   }
+
   if (stationId == null && (lat == null || lon == null)) {
     // Ohne eigene Wetterquelle gilt der Standort des Hauses.
     const standort = pvanlagen.getPvStandort();
     if (standort && Number.isFinite(standort.lat) && Number.isFinite(standort.lon)) {
-      lat = standort.lat; lon = standort.lon; label = label ?? standort.label;
+      lat = standort.lat;
+      lon = standort.lon;
+      label = label ?? standort.label;
     }
   }
+
   if (stationId == null && (lat == null || lon == null)) {
     return { ok: false, error: "Für die Vorhersage fehlt noch der Standort", keineQuelle: true, stunden: [] };
   }
   const w = await holeWetter(lat ?? 0, lon ?? 0, tage, stationId, rueckblickTage);
   if (w.ok && persistieren && Array.isArray(w.stunden) && w.stunden.length > 0) {
     try {
-      db.saveWetterStunden(w.stunden.map((s: any) => ({
-        ts: lokaleStunde(s.ts),
-        temperature: s.temperature ?? null, cloudCover: s.cloudCover ?? null, solar: s.solar ?? null,
-        humidity: s.humidity ?? null, sunshineMin: s.sunshine ?? null,
-      })));
-    } catch { /* Persistierung optional */ }
+      db.saveWetterStunden(
+        w.stunden.map((s: any) => ({
+          ts: lokaleStunde(s.ts),
+          temperature: s.temperature ?? null,
+          cloudCover: s.cloudCover ?? null,
+          solar: s.solar ?? null,
+          humidity: s.humidity ?? null,
+          sunshineMin: s.sunshine ?? null,
+        })),
+      );
+    } catch {
+      /* Persistierung optional */
+    }
   }
+
   return { ...w, standortLabel: label };
 }
 
@@ -162,6 +224,7 @@ router.get("/api/wetter", async (req, res) => {
   const tage = req.query?.tage != null ? Number(req.query.tage) : 7;
   res.json({ ...(await holeWetterKonfiguriert(tage)), hatWetterQuelle: hatWetterQuelle() });
 });
+
 // Persistierte Wetter-Stundenwerte eines Tages (für den Historisches-Wetter-Chart).
 router.get("/api/wetter/tag", (req, res) => {
   const rx = /^\d{4}-\d{2}-\d{2}$/;
@@ -172,10 +235,15 @@ router.get("/api/wetter/tag", (req, res) => {
   const mess = getGemesseneTageswerte(tag);
   res.json({ ok: true, tag, stunden, ...kennzahlen, gemessen: mess, hatWetterQuelle: hatWetterQuelle() });
 });
+
 router.post("/api/pvanlagen/standort", (req, res) => {
   const b = req.body ?? {};
-  if (b.standort === null) { pvanlagen.setPvStandort(null); return res.json({ ok: true, standort: null }); }
-  const lat = Number(b.lat), lon = Number(b.lon);
+  if (b.standort === null) {
+    pvanlagen.setPvStandort(null);
+    return res.json({ ok: true, standort: null });
+  }
+  const lat = Number(b.lat);
+  const lon = Number(b.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
     return res.status(400).json({ ok: false, error: "Ungültige Koordinaten" });
   }
@@ -183,6 +251,7 @@ router.post("/api/pvanlagen/standort", (req, res) => {
   pvanlagen.setPvStandort(s);
   res.json({ ok: true, standort: s });
 });
+
 router.get("/api/pvanlagen/prognose", (req, res) => {
   const date = String(req.query.date ?? "").trim() || new Date().toLocaleDateString("sv-SE");
   const p = pvanlagen.loadStoredPrognose(date);
@@ -194,15 +263,21 @@ router.get("/api/pvanlagen/prognose", (req, res) => {
   const aktiv = pvanlagen.getPrognoseSkalierungAktiv();
   if (istHeute && aktiv) {
     const sk = aktuelleSkalierung();
-    if (sk.vorhanden) { remainingKwhSkaliert = p.remainingKwh * sk.faktor; skalierungProzent = sk.prozent; }
+    if (sk.vorhanden) {
+      remainingKwhSkaliert = p.remainingKwh * sk.faktor;
+      skalierungProzent = sk.prozent;
+    }
   }
+
   res.json({ ok: true, date, ...p, remainingKwhSkaliert, skalierungAktiv: aktiv, skalierungProzent });
 });
+
 // Historie der Tagesprognosen (je Tag der letzte Abruf).
 router.get("/api/pvanlagen/prognose/historie", (req, res) => {
   const limit = Math.min(365, Math.max(1, Number(req.query.limit) || 90));
   res.json({ ok: true, tage: pvanlagen.listStoredPrognosen(limit) });
 });
+
 // Prognose-Verlauf eines Tages fuer den Slider: Liste der Zeitpunkte, zu denen
 // es eine (veraenderte) Prognose gab. Optional ein bestimmter Stand ("stand"),
 // dann werden zusaetzlich die Gesamt-Slots dieses Standes geliefert. Ohne
@@ -213,10 +288,20 @@ router.get("/api/pvanlagen/prognose/verlauf", (req, res) => {
   const stand = String(req.query.stand ?? "").trim();
   if (stand) {
     const p = pvanlagen.loadStoredPrognoseStand(date, stand);
-    return res.json({ ok: true, date, zeitpunkte, gewaehlt: stand, gesamtSlots: p.gesamtSlots, kwhTotal: p.kwhTotal, anlagen: p.anlagen });
+    return res.json({
+      ok: true,
+      date,
+      zeitpunkte,
+      gewaehlt: stand,
+      gesamtSlots: p.gesamtSlots,
+      kwhTotal: p.kwhTotal,
+      anlagen: p.anlagen,
+    });
   }
+
   res.json({ ok: true, date, zeitpunkte, slotMax: pvanlagen.maxSlotTagesverlauf(date) });
 });
+
 // Skalierungsfaktor "an reale Produktion anpassen" für heute.
 router.get("/api/pvanlagen/prognose/skalierung", (_req, res) => {
   const today = isoToday();
@@ -226,10 +311,12 @@ router.get("/api/pvanlagen/prognose/skalierung", (_req, res) => {
   const s = pvanlagen.computePrognoseSkalierung(today, gestern, realPvSlots(today), realPvSlots(gestern), nowSlot);
   res.json({ ok: true, ...s, aktiv: pvanlagen.getPrognoseSkalierungAktiv() });
 });
+
 // Einstellung "Prognose an reale Produktion anpassen" lesen/schreiben.
 router.get("/api/pvanlagen/prognose/skalierung/einstellung", (_req, res) => {
   res.json({ ok: true, aktiv: pvanlagen.getPrognoseSkalierungAktiv() });
 });
+
 router.post("/api/pvanlagen/prognose/skalierung/einstellung", (req, res) => {
   const aktiv = req.body?.aktiv;
   if (typeof aktiv !== "boolean") return res.status(400).json({ ok: false, error: "aktiv (boolean) erwartet" });
@@ -237,19 +324,18 @@ router.post("/api/pvanlagen/prognose/skalierung/einstellung", (req, res) => {
   res.json({ ok: true, aktiv });
 });
 
-
 function pvAnlagenMitLeistung(): Array<{ id: string; label: string }> {
   return getSources()
-    .filter((s: any) => s.role === "pv" && (!!s.powerSourceId || (s.fields ?? []).some((f: any) => f.metric === "power")))
+    .filter(
+      (s: any) => s.role === "pv" && (!!s.powerSourceId || (s.fields ?? []).some((f: any) => f.metric === "power")),
+    )
     .map((s) => ({ id: s.id, label: s.label }));
 }
 
 // PV-Ertrag je Anlage als Tagesverlauf (96 Viertelstunden-Slots).
 router.get("/api/pv/day", (req, res) => {
   const date =
-    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-      ? req.query.date
-      : isoToday();
+    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
   const { von, bis } = db.dayBounds(date);
   const heute = date === isoToday();
   const anlagen = pvAnlagenMitLeistung();
@@ -261,12 +347,14 @@ router.get("/api/pv/day", (req, res) => {
       if (idx < 0) idx = 95;
       if (idx >= 0 && idx < 96) values[idx] = r.ertrag;
     }
+
     if (heute) {
       const cur = getPvCurrentSlot(g.id);
       if (cur.slotIndex >= 0 && cur.slotIndex < 96 && cur.kwh > 0) values[cur.slotIndex] = cur.kwh;
     }
     return { id: g.id, label: g.label, values, summe: values.reduce((a, b) => a + b, 0) };
   });
+
   res.json({ date, heute, series });
 });
 
@@ -294,5 +382,6 @@ router.get("/api/pv/month", (req, res) => {
       perSource,
       summe: Object.values(perSource).reduce((a, b) => a + b, 0),
     }));
+
   res.json({ month, anlagen: anlagenInfo, rows });
 });

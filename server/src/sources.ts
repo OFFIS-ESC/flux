@@ -55,52 +55,52 @@ export type SourceRole =
   | "brennstoff" // Zähler für Gas, Öl, Flüssiggas, Pellets oder Fernwärme (siehe brennstoff.ts).
   //             Misst keinen Strom und zählt nicht in die Strombilanz.
   | "hueBridge" // Philips Hue Bridge: EINE Quelle, die per CLIP-v2-API alle
-//             Leuchten/Sensoren der Bridge in EINEM Poll einliest und als
-//             Untergeräte führt. Zählt nicht in die Energiebilanz; dient der
-//             Statusanzeige, als Schaltziel und als Bedingungs-/Detektorquelle.
+  //             Leuchten/Sensoren der Bridge in EINEM Poll einliest und als
+  //             Untergeräte führt. Zählt nicht in die Energiebilanz; dient der
+  //             Statusanzeige, als Schaltziel und als Bedingungs-/Detektorquelle.
 
-// (weitere Smart-Home-Hub-Rollen unten, generisch für CCU3/HCU/...)
+  // (weitere Smart-Home-Hub-Rollen unten, generisch für CCU3/HCU/...)
   | "ccuHub" // Homematic CCU3 (und später HCU): EINE Quelle, die per XML-API alle
-//             Geräte/Kanäle des Hubs einliest und als Untergeräte führt. Analog zu
-//             hueBridge: Anzeige, Schaltziel, Bedingungs-/Detektorquelle.
+  //             Geräte/Kanäle des Hubs einliest und als Untergeräte führt. Analog zu
+  //             hueBridge: Anzeige, Schaltziel, Bedingungs-/Detektorquelle.
   | "securitySpy" // SecuritySpy-Überwachungssoftware: EINE Quelle, die per Web-API
-//             die Kameraliste einliest. Zeigt Live-Bilder auf einer eigenen
-//             Kameraseite, gibt Zugriff auf Aufnahmen und liefert Bewegungs-/
-//             Klassifikations-Events für Regeln.
+  //             die Kameraliste einliest. Zeigt Live-Bilder auf einer eigenen
+  //             Kameraseite, gibt Zugriff auf Aufnahmen und liefert Bewegungs-/
+  //             Klassifikations-Events für Regeln.
   | "mitsubishiAc" // Mitsubishi Klimaanlage über mitsubishi2MQTT (REST): ein Gerät
-//             mit Zustand (power/mode/temp/room_temp/fan/vane) und Steuerung.
-//             Anzeige+Bedienung auf der Statusseite, in Regeln und als Kachel.
+  //             mit Zustand (power/mode/temp/room_temp/fan/vane) und Steuerung.
+  //             Anzeige+Bedienung auf der Statusseite, in Regeln und als Kachel.
   | "vallox" // Vallox-Lüftungsanlage über valloxesp (ESP32): liefert eine
-//             HTML-Statusseite; Steuerung per GET (/setOn, /setOff, /set1..8).
-//             Anzeige+Bedienung auf der Statusseite.
+  //             HTML-Statusseite; Steuerung per GET (/setOn, /setOff, /set1..8).
+  //             Anzeige+Bedienung auf der Statusseite.
   | "prusa" // Prusa 3D-Drucker über PrusaLink (lokale HTTP-API): Druckauftrag,
-//             Telemetrie und Status. Energiemessung als verlinkte Quelle möglich.
+  //             Telemetrie und Status. Energiemessung als verlinkte Quelle möglich.
   | "sauger" // Saugroboter: Dreame und Mova über die Cloud des Herstellers, andere über Valetudo
-//             (sauger/sauger.ts). Eigene Seite mit Hauskarte, Aufträgen, Wochenplan.
+  //             (sauger/sauger.ts). Eigene Seite mit Hauskarte, Aufträgen, Wochenplan.
   | "airSensor" // Luftmess-Sensor (Feinstaub PM2.5/PM10, Temperatur, Luftdruck)
-//             über lokale HTTP-API (/api/data, /api/status). Anzeige, Kachel,
-//             Nutzung in Regel-Bedingungen.
+  //             über lokale HTTP-API (/api/data, /api/status). Anzeige, Kachel,
+  //             Nutzung in Regel-Bedingungen.
   | "accessReader" // Zugangskontrolle: Wiegand-RFID/PIN-Reader über MQTT. Meldet
-//             gelesene Karten (card) und PINs (pin); FLUX prüft gegen eine
-//             Whitelist und sendet Feedback (cmd) sowie löst Aktionen aus.
+  //             gelesene Karten (card) und PINs (pin); FLUX prüft gegen eine
+  //             Whitelist und sendet Feedback (cmd) sowie löst Aktionen aus.
   | "evcc" // Elektroauto-Ladung über evcc (REST-API). Vollständige Rolle mit
-//             eigener Seite: Live-Status (Modus, Ladestand, Verbindung, Limit),
-//             Steuerung und Ladehistorie über /api/state und /api/sessions.
+  //             eigener Seite: Live-Status (Modus, Ladestand, Verbindung, Limit),
+  //             Steuerung und Ladehistorie über /api/state und /api/sessions.
   | "pleosVehicle" // Fahrzeugdaten Hyundai/Kia/Genesis über die Pleos Vehicle Data
-//             API (EU Data Act): Standort, SoC, Reichweite, Kilometerstand,
-//             Lade-/Steckerstatus. Eigene Seite mit Kartenansicht + Positionsverlauf.
+  //             API (EU Data Act): Standort, SoC, Reichweite, Kilometerstand,
+  //             Lade-/Steckerstatus. Eigene Seite mit Kartenansicht + Positionsverlauf.
   | "fuel" // Spritpreise (MTS-K via Tankerkönig) einer Tankstelle. Live-Kachel,
-//             Regel-Zugriff (z. B. Push bei Preisunterschreitung), optionale
-//             lokale Persistierung für Tages-/Wochenverlauf.
+  //             Regel-Zugriff (z. B. Push bei Preisunterschreitung), optionale
+  //             lokale Persistierung für Tages-/Wochenverlauf.
   | "entsoe" // ENTSO-E Transparency Platform REST-API. Liefert die CO₂-Intensität
-//             des Netzes (über den Strommix) für die CO₂-Bilanz im Rückblick.
-//             Trägt nur den Security-Token; keine Leistung, keine Bilanz-Zählung.
+  //             des Netzes (über den Strommix) für die CO₂-Bilanz im Rückblick.
+  //             Trägt nur den Security-Token; keine Leistung, keine Bilanz-Zählung.
   | "smgw" // Smart Meter Gateway (SMGW) über die lokale HAN-Schnittstelle des
-//             Letztverbrauchers (BSI TR-03109-1, TLS + HTTP-Digest). Liest die
-//             OBIS-Messwerte der am Gateway geführten Zähler sowie Geräteinfos
-//             und erkannte Tarifanwendungsfälle (TAF). Eigene Seite „Smart Meter
-//             Gateway". Reine Anzeige/Monitoring – zählt NICHT in die Energiebilanz
-//             (vermeidet Doppelzählung mit einem vorhandenen Netzzähler).
+  //             Letztverbrauchers (BSI TR-03109-1, TLS + HTTP-Digest). Liest die
+  //             OBIS-Messwerte der am Gateway geführten Zähler sowie Geräteinfos
+  //             und erkannte Tarifanwendungsfälle (TAF). Eigene Seite „Smart Meter
+  //             Gateway". Reine Anzeige/Monitoring – zählt NICHT in die Energiebilanz
+  //             (vermeidet Doppelzählung mit einem vorhandenen Netzzähler).
   | "weather"; // Wetter (DWD via Bright Sky). Koordinaten oder DWD-Station-ID; liefert
 //              die stündliche Vorhersage (Temperatur, Bewölkung, Luftfeuchtigkeit,
 //              Sonnenminuten), die persistiert wird. Keine Leistung/Bilanz.
@@ -145,8 +145,42 @@ export interface SourceField {
   system?: SystemArt; // nur bei haZusatz: woher der ergänzte Wert kommt, ohne Angabe Home Assistant
   zweck?: Zweck; // wofür FLUX den Wert auswertet. Die Bezeichnung spielt dafür keine Rolle (zuordnung.ts)
 }
-export type Zweck = "haupt" | "oben" | "unten" | "heizleistung" | "wwLeistung" | "kuehlleistung" | "betriebsmodus" | "wwBetrieb" | "dreiwege" | "kompressor" | "abtauung" | "aussen" | "vorlauf" | "vorlaufSoll" | "ruecklauf"
-  | "wwTemperatur" | "wwSoll" | "volumenstrom" | "brenner" | "modulation" | "pumpe" | "abgas" | "druck" | "status" | "sitzung" | "ladestand" | "reichweite" | "kilometerstand" | "laedt" | "angesteckt" | "ladeziel" | "standort" | "soleEin" | "soleAus";
+
+export type Zweck =
+  | "haupt"
+  | "oben"
+  | "unten"
+  | "heizleistung"
+  | "wwLeistung"
+  | "kuehlleistung"
+  | "betriebsmodus"
+  | "wwBetrieb"
+  | "dreiwege"
+  | "kompressor"
+  | "abtauung"
+  | "aussen"
+  | "vorlauf"
+  | "vorlaufSoll"
+  | "ruecklauf"
+  | "wwTemperatur"
+  | "wwSoll"
+  | "volumenstrom"
+  | "brenner"
+  | "modulation"
+  | "pumpe"
+  | "abgas"
+  | "druck"
+  | "status"
+  | "sitzung"
+  | "ladestand"
+  | "reichweite"
+  | "kilometerstand"
+  | "laedt"
+  | "angesteckt"
+  | "ladeziel"
+  | "standort"
+  | "soleEin"
+  | "soleAus";
 
 // Korrektur-Term für virtuelle Verbraucher: addiert/subtrahiert die
 // power-Metrik einer anderen Quelle.
@@ -181,24 +215,31 @@ export const DEFAULT_PUMPE_KENNLINIE: Array<{ lMin: number; watt: number }> = [
 //  - oberhalb der größten Stützstelle -> auf den größten Wert begrenzt.
 export function pumpeLeistungW(flowLMin: number, kennlinie?: Array<{ lMin: number; watt: number }>): number {
   if (!(flowLMin > 0)) return 0;
-  const src = (kennlinie && kennlinie.length > 0) ? kennlinie : DEFAULT_PUMPE_KENNLINIE;
-  const pts = src.filter((p) => p != null && isFinite(p.lMin) && isFinite(p.watt) && p.lMin >= 0 && p.watt >= 0)
-    .slice().sort((a, b) => a.lMin - b.lMin);
+  const src = kennlinie && kennlinie.length > 0 ? kennlinie : DEFAULT_PUMPE_KENNLINIE;
+  const pts = src
+    .filter((p) => p != null && isFinite(p.lMin) && isFinite(p.watt) && p.lMin >= 0 && p.watt >= 0)
+    .slice()
+    .sort((a, b) => a.lMin - b.lMin);
   if (pts.length === 0) return 0;
-  const first = pts[0], last = pts[pts.length - 1];
+  const first = pts[0];
+  const last = pts[pts.length - 1];
   if (flowLMin <= first.lMin) return first.lMin > 0 ? (flowLMin / first.lMin) * first.watt : first.watt;
   if (flowLMin >= last.lMin) return last.watt;
   for (let i = 0; i + 1 < pts.length; i++) {
-    const a = pts[i], b = pts[i + 1];
+    const a = pts[i];
+    const b = pts[i + 1];
     if (flowLMin >= a.lMin && flowLMin <= b.lMin) {
-      const f = (b.lMin - a.lMin) > 0 ? (flowLMin - a.lMin) / (b.lMin - a.lMin) : 0;
+      const f = b.lMin - a.lMin > 0 ? (flowLMin - a.lMin) / (b.lMin - a.lMin) : 0;
       return a.watt + f * (b.watt - a.watt);
     }
   }
+
   return last.watt;
 }
 
-export type WwArt = "wp" | "heizstab" | "solar" | "gas" | "oel" | "fernwaerme" | "sonstig" | "dle" | "direkt"; // die letzten beiden nur aus dem Anlagenmodell
+// die letzten beiden nur aus dem Anlagenmodell
+export type WwArt = "wp" | "heizstab" | "solar" | "gas" | "oel" | "fernwaerme" | "sonstig" | "dle" | "direkt";
+
 export interface SourceConfig {
   id: string; // eindeutige ID (stabil, für DB-Anker)
   label: string; // Anzeigename
@@ -224,7 +265,7 @@ export interface SourceConfig {
 
   // --- Modbus TCP (nur bei connection "modbus") ------------------------------
   // Zieladresse wird aus url (Host/IP) und modbusPort (Default 502) gebildet.
-  modbusPort?: number;   // TCP-Port, Default 502
+  modbusPort?: number; // TCP-Port, Default 502
   modbusUnitId?: number; // Modbus Unit-/Slave-ID, Default 1
   // Unterstützte Marstek-Modelle: "venus-e", "venus-a".
   modbusModel?: string;
@@ -236,7 +277,7 @@ export interface SourceConfig {
   bearerToken?: string; // nur bei authType "bearer"
 
   // --- MQTT-Verbindung (nur bei connection "mqtt") ---------------------------
-  mqttUrl?: string;   // Broker-URL, z. B. mqtt://192.168.1.110:1883 oder mqtts://...
+  mqttUrl?: string; // Broker-URL, z. B. mqtt://192.168.1.110:1883 oder mqtts://...
   // Wenn true: FLUX-interner MQTT-Broker (localhost:1883) als Ziel, ohne dass eine
   // URL/Zugangsdaten eingetragen werden müssen. Überschreibt mqttUrl.
   mqttIntern?: boolean;
@@ -249,8 +290,8 @@ export interface SourceConfig {
   mqttUsername?: string;
   mqttPassword?: string;
   mqttClientCert?: string; // PEM (bei clientcert)
-  mqttClientKey?: string;  // PEM (bei clientcert)
-  mqttCaCert?: string;     // PEM der CA (optional, bei selbstsignierten Brokern)
+  mqttClientKey?: string; // PEM (bei clientcert)
+  mqttCaCert?: string; // PEM der CA (optional, bei selbstsignierten Brokern)
   mqttRejectUnauthorized?: boolean; // TLS-Zertifikat prüfen? Default true
   // Virtueller Verbraucher: echte Leistung = eigene power + Summe der
   // Korrektur-Terme. Beispiel Klima: Basis Shelly + Balkon-PV (geteilte
@@ -307,7 +348,8 @@ export interface SourceConfig {
   sensorOrt?: Record<string, "innen" | "aussen">; // Fühler einer Zentrale. Ohne Eintrag zählt ein Fühler nirgends mit
   ortOffen?: boolean; // Zentrale aus der Zeit vor v778, Fühler werden einmal nach der alten Regel zugeordnet
   luftOrt?: "innen" | "aussen"; // Luftsensor
-  // Einzelne Werte, die das Gerät selbst nicht liefert und die deshalb aus Home Assistant dazukommen. Nur bei anderer Anbindung.
+  // Einzelne Werte, die das Gerät selbst nicht liefert und die deshalb aus Home Assistant dazukommen. Nur bei anderer
+  // Anbindung.
   haZusatz?: SourceField[];
   haVentile?: Record<string, string>; // Thermostat (climate.…) -> Sensor mit der Ventilöffnung in %
   haGeraete?: string[]; // Hauszentrale wie Home Assistant: ausgewählte Werte, nur sie werden gelesen und geschaltet
@@ -318,7 +360,7 @@ export interface SourceConfig {
   hcuDoorLockPin?: string; // optionale Zutritts-PIN für HmIP-DLD-Türschloss
   // Nur für Rolle "securitySpy": Zugang zum SecuritySpy-Webserver.
   ssHost?: string;
-  ssPort?: number;   // Default 8000 (bei dir 8056)
+  ssPort?: number; // Default 8000 (bei dir 8056)
   ssUser?: string;
   ssPass?: string;
   // Nur für Rolle "mitsubishiAc": Host/IP der mitsubishi2MQTT-Einheit.
@@ -326,39 +368,39 @@ export interface SourceConfig {
   // Nur für Rolle "vallox": Host/IP des valloxesp-ESP32.
   valloxHost?: string;
   // Nur für Rolle "prusa": PrusaLink-Zugang.
-  prusaHost?: string;                          // IP/Host des Druckers
-  prusaAuth?: "apikey" | "digest";             // Authentifizierungsart
-  prusaApiKey?: string;                         // bei apikey: X-Api-Key
-  prusaUser?: string;                           // bei digest: Benutzer (oft "maker")
-  prusaPass?: string;                           // bei digest: Passwort
+  prusaHost?: string; // IP/Host des Druckers
+  prusaAuth?: "apikey" | "digest"; // Authentifizierungsart
+  prusaApiKey?: string; // bei apikey: X-Api-Key
+  prusaUser?: string; // bei digest: Benutzer (oft "maker")
+  prusaPass?: string; // bei digest: Passwort
   // Nur für Rolle "sauger": Konto beim Hersteller und der gewählte Roboter.
   saugerMarke?: "mova" | "dreame" | "valetudo";
   saugerRegion?: string;
   saugerNutzer?: string;
   saugerPasswort?: string;
-  saugerDid?: string;                           // Gerätekennung in der Cloud
-  valetudoHost?: string;                        // Adresse eines Roboters mit Valetudo, dazu der Zugang, falls eingeschaltet
+  saugerDid?: string; // Gerätekennung in der Cloud
+  valetudoHost?: string; // Adresse eines Roboters mit Valetudo, dazu der Zugang, falls eingeschaltet
   valetudoNutzer?: string;
   valetudoPasswort?: string;
   // Nur für Rolle "airSensor": Host/IP des Luftsensors.
   airHost?: string;
   // Nur für Rolle "accessReader": MQTT-Topics des Wiegand-Readers. Broker wird
   // über die geraeteMqtt*-Felder gewählt (lokal oder extern, wie Klima/Vallox).
-  readerTopicBase?: string;   // Basis-Topic, z.B. "zutritt/reader" (ohne Suffix)
+  readerTopicBase?: string; // Basis-Topic, z.B. "zutritt/reader" (ohne Suffix)
   // Nur für Rolle "evcc": Host der evcc-Instanz und Loadpoint-Index.
-  evccHost?: string;          // z.B. "192.168.1.130:7070" oder "evcc.local:7070"
-  evccLoadpoint?: number;     // 1-basierter Ladepunkt-Index (Standard 1)
+  evccHost?: string; // z.B. "192.168.1.130:7070" oder "evcc.local:7070"
+  evccLoadpoint?: number; // 1-basierter Ladepunkt-Index (Standard 1)
   // Nur für Rolle "entsoe": Security-Token der ENTSO-E Transparency Platform.
   entsoeToken?: string;
   // Nur für Rolle "smgw": Zugang zur lokalen HAN-Schnittstelle des Smart Meter
   // Gateways (BSI TR-03109-1). Zugangsdaten und HAN-IP vergibt der
   // Messstellenbetreiber (Gateway-Administrator).
-  smgwHost?: string;            // HAN-IP/Host (PPC-Default 192.168.1.200)
-  smgwPort?: number;            // HTTPS-Port, Default 443
-  smgwUser?: string;            // Benutzername
-  smgwPassword?: string;        // Passwort
+  smgwHost?: string; // HAN-IP/Host (PPC-Default 192.168.1.200)
+  smgwPort?: number; // HTTPS-Port, Default 443
+  smgwUser?: string; // Benutzername
+  smgwPassword?: string; // Passwort
   smgwVariant?: "ppc" | "theben" | "generic"; // Geräteprofil, Default "ppc"
-  smgwPath?: string;            // abweichender Pfad (Default je Variante)
+  smgwPath?: string; // abweichender Pfad (Default je Variante)
   smgwRejectUnauthorized?: boolean; // TLS-Zertifikat prüfen? Default false (selbstsigniert)
   // Wetter-Quelle (DWD/Bright Sky): Koordinaten ODER DWD-Station-ID. Ist eine Station-ID
   // gesetzt, hat sie Vorrang; sonst werden die Koordinaten verwendet.
@@ -368,7 +410,7 @@ export interface SourceConfig {
   // Nur für Rolle "fuel": Tankerkönig-API-Key (UUID), Stations-UUID und ob die
   // abgerufenen Preise lokal für den Verlauf (Tag/Woche) persistiert werden.
   fuelApiKey?: string;
-  fuelStationId?: string;    // (Alt, eine Tankstelle – für Rückwärtskompatibilität)
+  fuelStationId?: string; // (Alt, eine Tankstelle – für Rückwärtskompatibilität)
   // Mehrere Tankstellen-UUIDs (eine je Zeile oder kommagetrennt). Jede wird separat
   // abgerufen und auf der Spritpreise-Seite in einem eigenen Block angezeigt.
   fuelStationIds?: string;
@@ -406,28 +448,29 @@ export interface SourceConfig {
   // Default DEFAULT_WP_STANDBY_W (11 W). Reine Hinterlegung zur Information.
   wpStandbyW?: number;
   // Warmwasser (siehe warmwasser.ts). Fehlt wwArt, gilt die Vorgabe aus Gerätetyp und Name.
-  wwArt?: WwArt | "nein";       // Erzeugt dieses Gerät Warmwasser?
-  wwAbW?: number;               // läuft ab dieser Leistung (W)
-  wwAuchHeizung?: boolean;      // derselbe Erzeuger heizt auch das Haus
+  wwArt?: WwArt | "nein"; // Erzeugt dieses Gerät Warmwasser?
+  wwAbW?: number; // läuft ab dieser Leistung (W)
+  wwAuchHeizung?: boolean; // derselbe Erzeuger heizt auch das Haus
   // Nur Rolle "brennstoff" (siehe brennstoff.ts):
   bsArt?: BrennstoffArt;
   bsMessung?: "zaehler" | "fuellstand" | "hand" | "laufzeit" | "leistung";
-  bsEinheit?: "kwh";            // Gaszähler, der schon in kWh zählt, etwa der in der Heizung
-  bsErzeuger?: string;          // Quellen-ID des Kessels: Laufzeit, Wärmezähler, Betriebsart
-  bsLeistungKw?: number;        // Brennstoffleistung. Bei "laufzeit" und "leistung" für den Verbrauch, sonst nur für die Liveansicht
-  bsNullIstMin?: boolean;       // 0 % Modulation heißt kleinste Stufe. Fehlt es, heißt 0 % aus
-  bsMinKw?: number;             // Brennstoffleistung der kleinsten Stufe. Solange der Brenner läuft, rechnet FLUX nie mit weniger
-  bsBrennwert?: boolean;        // false: Heizwertgerät, das Abgas kondensiert nicht (nur Liveansicht)
-  bsKwhJe?: number;             // Energie je Liter oder kg, abweichend von der Vorgabe
-  bsNutzungsgrad?: number;      // %, für die Wärme ohne Wärmezähler
-  bsWwAnteil?: number;          // %, fester Anteil für Warmwasser
-  bsCo2?: number;               // g/kWh, abweichend von der Vorgabe
-  bsWartungJahr?: number;       // € im Jahr für Wartung und Schornsteinfeger
+  bsEinheit?: "kwh"; // Gaszähler, der schon in kWh zählt, etwa der in der Heizung
+  bsErzeuger?: string; // Quellen-ID des Kessels: Laufzeit, Wärmezähler, Betriebsart
+  // Brennstoffleistung. Bei "laufzeit" und "leistung" für den Verbrauch, sonst nur für die Liveansicht
+  bsLeistungKw?: number;
+  bsNullIstMin?: boolean; // 0 % Modulation heißt kleinste Stufe. Fehlt es, heißt 0 % aus
+  bsMinKw?: number; // Brennstoffleistung der kleinsten Stufe. Solange der Brenner läuft, rechnet FLUX nie mit weniger
+  bsBrennwert?: boolean; // false: Heizwertgerät, das Abgas kondensiert nicht (nur Liveansicht)
+  bsKwhJe?: number; // Energie je Liter oder kg, abweichend von der Vorgabe
+  bsNutzungsgrad?: number; // %, für die Wärme ohne Wärmezähler
+  bsWwAnteil?: number; // %, fester Anteil für Warmwasser
+  bsCo2?: number; // g/kWh, abweichend von der Vorgabe
+  bsWartungJahr?: number; // € im Jahr für Wartung und Schornsteinfeger
   // Nur Rolle "waterTank":
-  speicherLiter?: number;       // Inhalt
-  fuehlerObenPct?: number;      // Höhe der Fühler im Speicher, 0 = Boden, 100 = Deckel
+  speicherLiter?: number; // Inhalt
+  fuehlerObenPct?: number; // Höhe der Fühler im Speicher, 0 = Boden, 100 = Deckel
   fuehlerUntenPct?: number;
-  speicherBezugC?: number;      // ab dieser Temperatur zählt Wärme als gespeichert, Vorgabe 20
+  speicherBezugC?: number; // ab dieser Temperatur zählt Wärme als gespeichert, Vorgabe 20
   // Nur deviceType "heatpump": Kennlinie der Heizkreispumpe als Stützstellen
   // Durchfluss (l/min) -> elektrische Leistungsaufnahme (W). Zwischen Stützstellen
   // wird linear interpoliert (siehe pumpeLeistungW). Leer/fehlt = Default-Kennlinie
@@ -441,8 +484,8 @@ export interface SourceConfig {
   pleosClientId?: string;
   pleosClientSecret?: string;
   pleosVin?: string;
-  pleosValidUntil?: string;     // ISO-Datum, bis wann der API-Key (Client-Token) gilt
-  pleosPersistPos?: boolean;    // Positionsverlauf lokal speichern
+  pleosValidUntil?: string; // ISO-Datum, bis wann der API-Key (Client-Token) gilt
+  pleosPersistPos?: boolean; // Positionsverlauf lokal speichern
   // Für Geräte-Rollen mit persistierbaren Datenpunkten (Luftsensor, Lüftung,
   // 3D-Drucker): Liste der Datenpunkt-Labels, die persistiert werden sollen.
   // Leer/fehlt = keine Persistierung. Auswahl je Datenpunkt in der Config.
@@ -456,9 +499,9 @@ export interface SourceConfig {
   geraeteMqttExtern?: boolean;
   geraeteMqttHost?: string;
   geraeteMqttPort?: number;
-  geraeteMqttUser?: string;    // Anmeldung am externen Broker, leer = keine
+  geraeteMqttUser?: string; // Anmeldung am externen Broker, leer = keine
   geraeteMqttPass?: string;
-  geraeteMqttTopic?: string;   // Basis-Topic, z. B. "mitsubishi2mqtt"
+  geraeteMqttTopic?: string; // Basis-Topic, z. B. "mitsubishi2mqtt"
   // Beliebige weitere URLs je Quelle (z. B. Link zur Weboberfläche des Geräts),
   // jeweils mit einem Beschreibungstext, der als Link-Name dient. Rein zur
   // Anzeige – diese URLs werden nicht abgefragt.

@@ -18,7 +18,10 @@ export const DEMO = process.env.FLUX_DEMO === "1";
 
 // Ordner für Datenbank und Übernahme aus einer Vorversion. Im Container zeigt
 // FLUX_DATEN auf ein Volume, sonst ist es der Ordner "server".
-export const DATEN = DEMO ? mkdtempSync(path.join(tmpdir(), "flux-demo-")) : process.env.FLUX_DATEN || path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const DATEN = DEMO
+  ? mkdtempSync(path.join(tmpdir(), "flux-demo-"))
+  : process.env.FLUX_DATEN || path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+
 export const DB_PFAD = path.join(DATEN, "hems.db");
 
 // Mindest-Pollintervall (verhindert versehentliches Dauerfeuer).
@@ -40,4 +43,13 @@ export const MOSQUITTO_PORTS = [1883, 1884, 8883, 8884];
 export const brokerPort = (wahl: number) => (!wahl || wahl === 1884 ? 1885 : wahl);
 export const BROKER_UMGEZOGEN = ALS_APP && appBroker() && appOption("mqtt_broker_port") === 1884;
 const ausUmgebung = Number(process.env.FLUX_MQTT_PORT?.trim() || NaN);
-export const BROKER_PORT = DEMO ? 0 : ALS_APP ? (appBroker() ? brokerPort(appOption("mqtt_broker_port")) : 0) : Number.isInteger(ausUmgebung) && ausUmgebung >= 0 && ausUmgebung < 65536 ? ausUmgebung : 1883;
+
+export const BROKER_PORT = DEMO
+  ? 0
+  : ALS_APP
+    ? appBroker()
+      ? brokerPort(appOption("mqtt_broker_port"))
+      : 0
+    : Number.isInteger(ausUmgebung) && ausUmgebung >= 0 && ausUmgebung < 65536
+      ? ausUmgebung
+      : 1883;

@@ -35,9 +35,9 @@ export interface MarstekRegisterInput {
 export interface MarstekRegisterResult {
   ok: boolean;
   alreadyExisted: boolean;
-  ctMac?: string;          // devid == mac des angelegten/gefundenen Geräts
+  ctMac?: string; // devid == mac des angelegten/gefundenen Geräts
   deviceType: "ct002" | "ct003";
-  cloudType?: string;      // HME-4 / HME-3
+  cloudType?: string; // HME-4 / HME-3
   message: string;
 }
 
@@ -99,6 +99,7 @@ async function httpGetJson(
   } catch (e: any) {
     throw new Error(`Netzwerkfehler beim Aufruf der Marstek-Cloud: ${e?.message ?? e}`);
   }
+
   let payload: any;
   try {
     payload = JSON.parse(body);
@@ -106,6 +107,7 @@ async function httpGetJson(
     const snippet = body ? body.slice(0, 200) : "<leer>";
     throw new Error(`Unerwartete Antwort der Marstek-Cloud: ${snippet}`);
   }
+
   if (status < 200 || status >= 300) {
     throw new Error(`HTTP ${status} von der Marstek-Cloud: ${JSON.stringify(payload)}`);
   }
@@ -115,7 +117,9 @@ async function httpGetJson(
 // Login + vorhandene Geräte holen. Gibt Token und die zusammengeführte
 // Geräteliste (Solar- + EMS-Endpoint) zurück.
 async function fetchTokenAndDevices(
-  baseUrl: string, mailbox: string, password: string,
+  baseUrl: string,
+  mailbox: string,
+  password: string,
 ): Promise<{ token: string; devices: CloudDevice[] }> {
   const pwdMd5 = md5(password);
   const tokenResp = await httpGetJson(baseUrl, "/app/Solar/v2_get_device.php", { mailbox, pwd: pwdMd5 });
@@ -126,14 +130,17 @@ async function fetchTokenAndDevices(
     const translated = translateMessage(code, rawMsg);
     throw new Error(`Login fehlgeschlagen (code=${code}): ${translated || rawMsg}`);
   }
+
   const token: string = tokenResp.token;
   const solarDevices: CloudDevice[] = Array.isArray(tokenResp?.data) ? tokenResp.data : [];
 
   const listResp = await httpGetJson(
-    baseUrl, "/ems/api/v1/getDeviceList",
+    baseUrl,
+    "/ems/api/v1/getDeviceList",
     { mailbox, token },
     { "User-Agent": "Dart/2.19 (dart:io)" },
   );
+
   const emsDevices: CloudDevice[] = Array.isArray(listResp?.data) ? listResp.data : [];
 
   const byDevid = new Map<string, CloudDevice>();
@@ -152,6 +159,7 @@ async function fetchTokenAndDevices(
       type: (d.type as string) ?? (e.type as string),
     });
   }
+
   return { token, devices: merged };
 }
 
@@ -162,6 +170,7 @@ function findExistingManaged(devices: CloudDevice[], expectedType: string): Clou
     if (String(d.type ?? "") !== expectedType) continue;
     if (isManagedPrefix(devid) && isManagedPrefix(mac)) return d;
   }
+
   return null;
 }
 
@@ -179,8 +188,12 @@ function generateNewId(devices: CloudDevice[]): string {
 }
 
 async function addDevice(
-  baseUrl: string, mailbox: string, token: string,
-  deviceType: "ct002" | "ct003", devidMac: string, timezone: string,
+  baseUrl: string,
+  mailbox: string,
+  token: string,
+  deviceType: "ct002" | "ct003",
+  devidMac: string,
+  timezone: string,
 ): Promise<void> {
   const typeValue = desiredType(deviceType);
   const suffix = devidMac.slice(-4);
@@ -197,12 +210,14 @@ async function addDevice(
     timeZone: timezone,
     version: "121",
   };
+
   const headers = {
     "Content-Type": "application/json",
-    "Accept": "application/json",
-    "token": token,
+    Accept: "application/json",
+    token: token,
     "User-Agent": "Dart/2.19 (dart:io)",
   };
+
   const resp = await httpGetJson(baseUrl, "/app/Solar/v2_add_device.php", params, headers);
   const code = String(resp?.code ?? "");
   if (code !== "1" && code !== "2") {
@@ -247,9 +262,11 @@ export async function registerCtDevice(input: MarstekRegisterInput): Promise<Mar
       alreadyExisted: false,
       deviceType: input.deviceType,
       cloudType: expectedType,
-      message: "Das Gerät wurde angelegt, konnte aber in der Geräteliste nicht bestätigt werden. Bitte in der Marstek-App die CT-Liste aktualisieren und erneut prüfen.",
+      message:
+        "Das Gerät wurde angelegt, konnte aber in der Geräteliste nicht bestätigt werden. Bitte in der Marstek-App die CT-Liste aktualisieren und erneut prüfen.",
     };
   }
+
   return {
     ok: true,
     alreadyExisted: false,

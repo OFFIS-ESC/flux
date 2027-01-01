@@ -26,23 +26,35 @@ import http from "node:http";
 // Ein aus dem Hub abgeleitetes Untergerät (ein Datenpunkt eines Kanals). Bewusst
 // generisch (nicht CCU-spezifisch) für spätere Hub-Typen.
 export interface HubSubDevice {
-  id: string;          // stabile ID (CCU: ise_id des Datenpunkts; HCU: dev:ch:dp)
-  channelId: string;   // ID des Kanals
-  name: string;        // Anzeigename (Gerät/Kanal)
-  room?: string;       // Raum, falls zuordenbar
-  kind: HubKind;       // abgeleitete Art (switch/sensor/climate/shutter/...)
-  datapoint: string;   // Name des Datenpunkts (z. B. STATE, LEVEL, shutterLevel)
+  id: string; // stabile ID (CCU: ise_id des Datenpunkts; HCU: dev:ch:dp)
+  channelId: string; // ID des Kanals
+  name: string; // Anzeigename (Gerät/Kanal)
+  room?: string; // Raum, falls zuordenbar
+  kind: HubKind; // abgeleitete Art (switch/sensor/climate/shutter/...)
+  datapoint: string; // Name des Datenpunkts (z. B. STATE, LEVEL, shutterLevel)
   wert: number | boolean | string | null; // aktueller Wert
-  einheit?: string;    // Einheit, falls vorhanden
+  einheit?: string; // Einheit, falls vorhanden
   schaltbar?: boolean; // kann dieser Datenpunkt gesetzt werden?
   // Für Funktionsgruppen (HCU): kennzeichnet, dass dies eine Gruppe ist, die als
   // Einheit angesteuert wird (nicht ein Einzelgerät).
   istGruppe?: boolean;
-  gruppenId?: string;  // groupId für Gruppen-Schaltbefehle
-  geraetId?: string;   // Gerät, zu dem der Wert gehört, wenn der Name dafür nicht eindeutig ist (Home Assistant)
+  gruppenId?: string; // groupId für Gruppen-Schaltbefehle
+  geraetId?: string; // Gerät, zu dem der Wert gehört, wenn der Name dafür nicht eindeutig ist (Home Assistant)
 }
 
-export type HubKind = "switch" | "dimmer" | "shutter" | "contact" | "motion" | "temperature" | "humidity" | "climate" | "valve" | "button" | "lock" | "sonstiges"; // valve: Öffnung eines Heizkörperventils
+export type HubKind =
+  | "switch"
+  | "dimmer"
+  | "shutter"
+  | "contact"
+  | "motion"
+  | "temperature"
+  | "humidity"
+  | "climate"
+  | "valve"
+  | "button"
+  | "lock"
+  | "sonstiges"; // valve: Öffnung eines Heizkörperventils
 
 export interface HubSnapshot {
   rawState?: any; // roher getCurrentState (nur HCU, für Diagnose)
@@ -53,8 +65,8 @@ export interface HubSnapshot {
   subDevices: HubSubDevice[];
   // Alarm-/Sicherheitszustand (nur HCU/Homematic mit Sicherheitszonen).
   alarm?: {
-    internal: boolean;   // Innenzone scharf?
-    external: boolean;   // Außenzone scharf?
+    internal: boolean; // Innenzone scharf?
+    external: boolean; // Außenzone scharf?
     modus: "unscharf" | "anwesenheit" | "vollschutz"; // abgeleiteter Klartext-Modus
     ausgeloest?: boolean; // Alarm aktuell ausgelöst?
   };
@@ -79,18 +91,37 @@ function kindFromDatapoint(dp: string): HubKind {
 // Welche Datenpunkte sind für die Anzeige relevant? (Reduziert das Rauschen der
 // vielen internen Kanäle einer CCU.)
 const RELEVANTE_DATENPUNKTE = new Set([
-  "STATE", "LEVEL", "ACTUAL_TEMPERATURE", "TEMPERATURE", "HUMIDITY",
-  "SET_POINT_TEMPERATURE", "SET_TEMPERATURE", "MOTION", "PRESENCE_DETECTION_STATE",
-  "WINDOW_STATE", "DOOR_STATE", "ILLUMINATION", "CURRENT", "POWER", "VOLTAGE",
+  "STATE",
+  "LEVEL",
+  "ACTUAL_TEMPERATURE",
+  "TEMPERATURE",
+  "HUMIDITY",
+  "SET_POINT_TEMPERATURE",
+  "SET_TEMPERATURE",
+  "MOTION",
+  "PRESENCE_DETECTION_STATE",
+  "WINDOW_STATE",
+  "DOOR_STATE",
+  "ILLUMINATION",
+  "CURRENT",
+  "POWER",
+  "VOLTAGE",
 ]);
 
 function wertParsen(roh: string, dp: string): number | boolean | string {
   const u = dp.toUpperCase();
   // Boolesche Datenpunkte
-  if (u === "STATE" || u.includes("MOTION") || u.includes("CONTACT") || u === "WINDOW_STATE" || u === "PRESENCE_DETECTION_STATE") {
+  if (
+    u === "STATE" ||
+    u.includes("MOTION") ||
+    u.includes("CONTACT") ||
+    u === "WINDOW_STATE" ||
+    u === "PRESENCE_DETECTION_STATE"
+  ) {
     if (roh === "true" || roh === "1") return true;
     if (roh === "false" || roh === "0") return false;
   }
+
   const n = Number(roh);
   return Number.isFinite(n) ? n : roh;
 }
@@ -103,8 +134,12 @@ function ccuGet(host: string, port: number, pfad: string, timeoutMs = 8000): Pro
       res.on("data", (c) => (body += c));
       res.on("end", () => resolve(body));
     });
+
     req.on("error", (e) => reject(e));
-    req.on("timeout", () => { req.destroy(); reject(new Error("Zeitüberschreitung")); });
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("Zeitüberschreitung"));
+    });
     req.end();
   });
 }
@@ -115,8 +150,14 @@ function attr(tag: string, name: string): string | undefined {
   const m = tag.match(new RegExp(`${name}="([^"]*)"`));
   return m ? decodeXml(m[1]) : undefined;
 }
+
 function decodeXml(s: string): string {
-  return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  return s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
 }
 
 // Die statelist.cgi-Antwort parsen. Struktur (vereinfacht):
@@ -161,21 +202,33 @@ export function parseCcuStatelist(xml: string): HubSnapshot {
         const schreibbar = Number.isFinite(opsN) ? (opsN & 2) !== 0 : false;
         if (kurz.toUpperCase() === "STATE") {
           const gt = dpFull.toUpperCase();
-          if (gt.includes("SWDO") || gt.includes("SCI") || gt.includes("RCV") || gt.includes("CONTACT")) kind = "contact";
-          else if (gt.includes("SMI") || gt.includes("SMO") || gt.includes("MOTION") || gt.includes("PIR")) kind = "motion";
-          else if (schreibbar) kind = "switch";
-          else kind = "contact"; // nicht schreibbarer STATE -> eher Sensor
+          if (gt.includes("SWDO") || gt.includes("SCI") || gt.includes("RCV") || gt.includes("CONTACT")) {
+            kind = "contact";
+          } else if (gt.includes("SMI") || gt.includes("SMO") || gt.includes("MOTION") || gt.includes("PIR")) {
+            kind = "motion";
+          } else if (schreibbar) {
+            kind = "switch";
+          } else {
+            kind = "contact"; // nicht schreibbarer STATE -> eher Sensor
+          }
         }
+
         if (thermostat && kurz.toUpperCase() === "LEVEL") kind = "valve";
         const schaltbar = schreibbar && (kind === "switch" || kind === "dimmer");
         devices.push({
-          id: iseId, channelId: chId, name: chName, kind,
-          datapoint: kurz, wert: roh === "" ? null : wertParsen(roh, kurz),
-          einheit, schaltbar,
+          id: iseId,
+          channelId: chId,
+          name: chName,
+          kind,
+          datapoint: kurz,
+          wert: roh === "" ? null : wertParsen(roh, kurz),
+          einheit,
+          schaltbar,
         });
       }
     }
   }
+
   return { ok: true, hubName: "Homematic CCU3", geraeteAnzahl: geraete, subDevices: devices };
 }
 
@@ -194,11 +247,21 @@ export async function pollCcuHub(host: string, port = 80): Promise<HubSnapshot> 
 }
 
 // Einen Datenpunkt setzen (schalten/dimmen) über statechange.cgi.
-export async function schalteCcuDatenpunkt(host: string, port: number, iseId: string, wert: number | boolean): Promise<{ ok: boolean; error?: string }> {
+export async function schalteCcuDatenpunkt(
+  host: string,
+  port: number,
+  iseId: string,
+  wert: number | boolean,
+): Promise<{ ok: boolean; error?: string }> {
   if (!host || !iseId) return { ok: false, error: "Host/ID fehlt" };
   const v = typeof wert === "boolean" ? (wert ? "true" : "false") : String(wert);
   try {
-    const resp = await ccuGet(host, port || 80, `/addons/xmlapi/statechange.cgi?ise_id=${encodeURIComponent(iseId)}&new_value=${encodeURIComponent(v)}`);
+    const resp = await ccuGet(
+      host,
+      port || 80,
+      `/addons/xmlapi/statechange.cgi?ise_id=${encodeURIComponent(iseId)}&new_value=${encodeURIComponent(v)}`,
+    );
+
     if (resp.includes("not_found") || resp.includes("<error")) return { ok: false, error: "CCU meldete Fehler" };
     return { ok: true };
   } catch (e: any) {
@@ -227,7 +290,13 @@ const snapshots = new Map<string, HubSnapshot>();
 import https from "node:https";
 import crypto from "node:crypto";
 
-interface HcuConfig { host: string; port?: number; authToken?: string; sgtin?: string; doorLockPin?: string; }
+interface HcuConfig {
+  host: string;
+  port?: number;
+  authToken?: string;
+  sgtin?: string;
+  doorLockPin?: string;
+}
 
 // Vollständige clientCharacteristics. WICHTIG: Die HCU1 lehnt einen Aufruf mit nur
 // { apiVersion } als INVALID_REQUEST ab – sie erwartet den vollständigen Satz
@@ -246,7 +315,11 @@ const CLIENT_CHARACTERISTICS = {
 // CLIENTAUTH = SHA512(sgtin + "jiLpVitHvWnIGD1yo7MA"). Der Suffix ist der bekannte
 // feste Client-Auth-Wert der Homematic-IP-API (aus den offenen Projekten).
 function clientAuth(sgtin: string): string {
-  return crypto.createHash("sha512").update(sgtin + "jiLpVitHvWnIGD1yo7MA").digest("hex").toUpperCase();
+  return crypto
+    .createHash("sha512")
+    .update(sgtin + "jiLpVitHvWnIGD1yo7MA")
+    .digest("hex")
+    .toUpperCase();
 }
 
 function hcuRequest(cfg: HcuConfig, pfad: string, bodyObj?: unknown, timeoutMs = 8000): Promise<any> {
@@ -254,18 +327,30 @@ function hcuRequest(cfg: HcuConfig, pfad: string, bodyObj?: unknown, timeoutMs =
     const payload = JSON.stringify(bodyObj ?? {});
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
-      "VERSION": "12",
+      VERSION: "12",
       "Content-Length": String(Buffer.byteLength(payload)),
     };
+
     if (cfg.authToken) headers["AUTHTOKEN"] = cfg.authToken;
     if (cfg.sgtin) headers["CLIENTAUTH"] = clientAuth(cfg.sgtin);
     const req = https.request(
-      { host: cfg.host, port: cfg.port ?? 6969, path: pfad, method: "POST", headers, rejectUnauthorized: false, timeout: timeoutMs },
+      {
+        host: cfg.host,
+        port: cfg.port ?? 6969,
+        path: pfad,
+        method: "POST",
+        headers,
+        rejectUnauthorized: false,
+        timeout: timeoutMs,
+      },
       (res) => {
         let b = "";
         res.on("data", (c) => (b += c));
         res.on("end", () => {
-          if (b.trim().startsWith("<")) { reject(new Error("HCU lieferte HTML statt JSON (Token/SGTIN prüfen)")); return; }
+          if (b.trim().startsWith("<")) {
+            reject(new Error("HCU lieferte HTML statt JSON (Token/SGTIN prüfen)"));
+            return;
+          }
           const status = res.statusCode ?? 0;
           // HCU-Steuerbefehle antworten mit 200 (oft leerer Body). Ein Fehlerstatus
           // (4xx/5xx) bedeutet, dass der Endpunkt/die Parameter nicht akzeptiert
@@ -273,16 +358,31 @@ function hcuRequest(cfg: HcuConfig, pfad: string, bodyObj?: unknown, timeoutMs =
           // fehlgeschlagenes Schalten wie "nichts passiert".
           if (status >= 400) {
             let detail = b.trim();
-            try { const j = JSON.parse(b); detail = j?.errorCode || j?.message || detail; } catch { /* Rohtext */ }
+            try {
+              const j = JSON.parse(b);
+              detail = j?.errorCode || j?.message || detail;
+            } catch {
+              /* Rohtext */
+            }
+
             reject(new Error(`HCU HTTP ${status}${detail ? `: ${detail}` : ""} (Pfad ${pfad})`));
             return;
           }
-          try { resolve(b ? JSON.parse(b) : {}); } catch { resolve({}); }
+
+          try {
+            resolve(b ? JSON.parse(b) : {});
+          } catch {
+            resolve({});
+          }
         });
       },
     );
+
     req.on("error", (e) => reject(e));
-    req.on("timeout", () => { req.destroy(); reject(new Error("Zeitüberschreitung")); });
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("Zeitüberschreitung"));
+    });
     req.write(payload);
     req.end();
   });
@@ -305,18 +405,30 @@ function kindFromChannelType(ct: string): HubKind {
 
 // Aus einem functionalChannel ALLE relevanten Zustandswerte ziehen (ein Kanal
 // kann mehrere haben, z. B. Thermostat: Ist-Temp, Soll-Temp, Feuchte).
-function extractChannelStates(ch: any): Array<{ datapoint: string; wert: number | boolean | string | null; einheit?: string; schaltbar: boolean }> {
-  const out: Array<{ datapoint: string; wert: number | boolean | string | null; einheit?: string; schaltbar: boolean }> = [];
+function extractChannelStates(
+  ch: any,
+): Array<{ datapoint: string; wert: number | boolean | string | null; einheit?: string; schaltbar: boolean }> {
+  const out: Array<{
+    datapoint: string;
+    wert: number | boolean | string | null;
+    einheit?: string;
+    schaltbar: boolean;
+  }> = [];
+
   const t = (ch.functionalChannelType || "").toUpperCase();
   if (t.includes("SWITCH") && ch.on != null) out.push({ datapoint: "on", wert: !!ch.on, schaltbar: true });
-  if (ch.dimLevel != null) out.push({ datapoint: "dimLevel", wert: Math.round(ch.dimLevel * 100), einheit: "%", schaltbar: true });
-  if (ch.shutterLevel != null) out.push({ datapoint: "shutterLevel", wert: Math.round(ch.shutterLevel * 100), einheit: "%", schaltbar: true });
+  if (ch.dimLevel != null) {
+    out.push({ datapoint: "dimLevel", wert: Math.round(ch.dimLevel * 100), einheit: "%", schaltbar: true });
+  }
+  if (ch.shutterLevel != null) {
+    out.push({ datapoint: "shutterLevel", wert: Math.round(ch.shutterLevel * 100), einheit: "%", schaltbar: true });
+  }
   // Fenster-/Türkontakt: Kanaltyp SHUTTER_CONTACT_CHANNEL bzw. channelRole
   // WINDOW_SENSOR/DOOR. Der Zustand liegt direkt als STRING "CLOSED"/"OPEN" auf
   // diesem Kanal. Ein Boolean-windowState anderswo meint NICHT den Kontaktzustand.
   const chRolle = (ch.channelRole || "").toUpperCase();
-  const istKontaktKanal = t.includes("CONTACT") || t.includes("ROTARY_HANDLE")
-    || chRolle.includes("WINDOW") || chRolle.includes("DOOR");
+  const istKontaktKanal =
+    t.includes("CONTACT") || t.includes("ROTARY_HANDLE") || chRolle.includes("WINDOW") || chRolle.includes("DOOR");
   if (istKontaktKanal && typeof ch.windowState === "string") {
     out.push({ datapoint: "windowState", wert: ch.windowState.toUpperCase() !== "CLOSED", schaltbar: false });
   }
@@ -325,8 +437,12 @@ function extractChannelStates(ch: any): Array<{ datapoint: string; wert: number 
   // Temperatur: Ist-Wert (verschiedene Feldnamen je Gerät)
   const ist = ch.actualTemperature ?? ch.valveActualTemperature;
   if (ist != null) out.push({ datapoint: "actualTemperature", wert: ist, einheit: "°C", schaltbar: false });
-  if (ch.setPointTemperature != null) out.push({ datapoint: "setPointTemperature", wert: ch.setPointTemperature, einheit: "°C", schaltbar: true });
-  if (typeof ch.valvePosition === "number") out.push({ datapoint: "valvePosition", wert: Math.round(ch.valvePosition * 100), einheit: "%", schaltbar: false });
+  if (ch.setPointTemperature != null) {
+    out.push({ datapoint: "setPointTemperature", wert: ch.setPointTemperature, einheit: "°C", schaltbar: true });
+  }
+  if (typeof ch.valvePosition === "number") {
+    out.push({ datapoint: "valvePosition", wert: Math.round(ch.valvePosition * 100), einheit: "%", schaltbar: false });
+  }
   if (ch.humidity != null) out.push({ datapoint: "humidity", wert: ch.humidity, einheit: "%", schaltbar: false });
   // Türschloss (HmIP-DLD): lockState als Status (LOCKED/UNLOCKED/OPEN/NONE). Schaltbar
   // (Ziel-Lock-Status wird über setLockState gesetzt). Erkennung robust: entweder der
@@ -337,10 +453,15 @@ function extractChannelStates(ch: any): Array<{ datapoint: string; wert: number 
   // kalibriert ist oder klemmt). null wird als "NONE" (unbekannt) dargestellt. Nur der
   // tatsächliche Schloss-Kanal (DOOR_LOCK_CHANNEL / channelRole DOOR_LOCK_ACTUATOR mit
   // lockState-Feld), nicht die ACCESS_AUTHORIZATION_CHANNELs desselben Geräts.
-  const istSchlossKanal = t.includes("DOOR_LOCK") || (("lockState" in ch) && ("motorState" in ch));
+  const istSchlossKanal = t.includes("DOOR_LOCK") || ("lockState" in ch && "motorState" in ch);
   if (istSchlossKanal) {
-    out.push({ datapoint: "lockState", wert: ch.lockState != null ? String(ch.lockState).toUpperCase() : "NONE", schaltbar: true });
+    out.push({
+      datapoint: "lockState",
+      wert: ch.lockState != null ? String(ch.lockState).toUpperCase() : "NONE",
+      schaltbar: true,
+    });
   }
+
   return out;
 }
 
@@ -354,6 +475,7 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "HCU-Abruf fehlgeschlagen", geraeteAnzahl: 0, subDevices: [] };
   }
+
   const devicesObj = state?.devices;
   if (!devicesObj || typeof devicesObj !== "object") {
     return { ok: false, error: "Unerwartete HCU-Antwort (keine devices)", geraeteAnzahl: 0, subDevices: [] };
@@ -364,8 +486,8 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
   // "PRESENCE", EXTENDED_LINKED_SHUTTER "Obergeschoss", HEATING, INDOOR_CLIMATE,
   // SWITCHING, LOCK_OUT_PROTECTION_RULE usw.) sind Funktionsgruppen und dürfen NICHT
   // als Raum eines Geräts erscheinen.
-  const raumLabel = new Map<string, string>();   // gid -> Raumname (nur META)
-  const groupLabel = new Map<string, string>();  // gid -> Label (alle, für Gruppen-Anzeige)
+  const raumLabel = new Map<string, string>(); // gid -> Raumname (nur META)
+  const groupLabel = new Map<string, string>(); // gid -> Label (alle, für Gruppen-Anzeige)
   for (const gid of Object.keys(groups)) {
     const g = groups[gid];
     if (g?.label) {
@@ -373,6 +495,7 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
       if ((g.type || "").toUpperCase() === "META") raumLabel.set(gid, g.label.trim());
     }
   }
+
   // Die Menge aller Raumnamen (für Namensabgleich als Fallback).
   const raumNamen = new Set([...raumLabel.values()]);
   // Den echten Raum (META) eines Kanals bestimmen: direkt META, per metaGroupId,
@@ -384,6 +507,7 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
       const meta = groups[gid]?.metaGroupId;
       if (meta && raumLabel.get(meta)) return raumLabel.get(meta);
     }
+
     for (const gid of chGroups ?? []) {
       const lbl = groups[gid]?.label?.trim();
       if (lbl && raumNamen.has(lbl)) return lbl;
@@ -408,12 +532,20 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
       for (const st of states) {
         // Feinere kind-Zuordnung je Datenpunkt.
         let stKind = kind;
-        if (st.datapoint === "actualTemperature") stKind = "temperature";
-        else if (st.datapoint === "humidity") stKind = "humidity";
-        else if (st.datapoint === "valvePosition") stKind = "valve";
-        else if (st.datapoint === "shutterLevel") stKind = "shutter";
-        else if (st.datapoint === "dimLevel") stKind = "dimmer";
-        else if (st.datapoint === "lockState") stKind = "lock";
+        if (st.datapoint === "actualTemperature") {
+          stKind = "temperature";
+        } else if (st.datapoint === "humidity") {
+          stKind = "humidity";
+        } else if (st.datapoint === "valvePosition") {
+          stKind = "valve";
+        } else if (st.datapoint === "shutterLevel") {
+          stKind = "shutter";
+        } else if (st.datapoint === "dimLevel") {
+          stKind = "dimmer";
+        } else if (st.datapoint === "lockState") {
+          stKind = "lock";
+        }
+
         // Klemm-Info des Schlosses (lockJammed) liegt am DEVICE_OPERATIONLOCK-Kanal (0)
         // desselben Geräts; an den Schloss-State anhängen, damit die UI warnen kann.
         let wertFinal = st.wert;
@@ -421,10 +553,12 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
           const opCh = channels["0"];
           if (opCh?.lockJammed === true && (wertFinal === "NONE" || wertFinal == null)) wertFinal = "JAMMED";
         }
+
         subDevices.push({
           id: `${devId}:${chIdx}:${st.datapoint}`, // Gerät+Kanal+Datenpunkt = eindeutig
           channelId: String(chIdx),
-          geraetId: `${devId}:${chIdx}`, // Kanalnummer und Name sind bei gleichen Geräten in verschiedenen Räumen gleich
+          // Kanalnummer und Name sind bei gleichen Geräten in verschiedenen Räumen gleich
+          geraetId: `${devId}:${chIdx}`,
           name: ch.label || devName,
           room,
           kind: stKind,
@@ -465,7 +599,8 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
   try {
     const sec = state?.home?.functionalHomes?.SECURITY_AND_ALARM;
     if (sec) {
-      let internal = false, external = false;
+      let internal = false,
+        external = false;
       // 1) Bevorzugt den Scharf-Zustand direkt am Home-Objekt lesen (neuere HCU-
       //    Firmware). securityZonesArmedMode kann OFF | INTERNAL | EXTERNAL |
       //    INTERNAL_AND_EXTERNAL (klassisch) oder OFF | PRESENCE | ABSENCE
@@ -480,6 +615,7 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
         internal = armedMode.includes("INTERNAL") || armedMode === "ABSENCE";
         external = armedMode.includes("EXTERNAL") || armedMode === "ABSENCE" || armedMode === "PRESENCE";
       }
+
       // 2) Fallback: Scharf-Zustand aus den Sicherheitszonen-Gruppen ableiten –
       //    sowohl klassische (INTERNAL/EXTERNAL) als auch request-based
       //    (ABSENCE/PRESENCE) Labels/Zonentypen berücksichtigen.
@@ -496,10 +632,18 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
           if (istAussen && g.active) external = true;
         }
       }
-      const modus = internal && external ? "vollschutz" : (external ? "anwesenheit" : "unscharf");
-      alarm = { internal, external, modus, ausgeloest: !!(sec.alarmActive ?? sec.intrusionAlarmActive ?? sec.safetyAlarmActive) };
+
+      const modus = internal && external ? "vollschutz" : external ? "anwesenheit" : "unscharf";
+      alarm = {
+        internal,
+        external,
+        modus,
+        ausgeloest: !!(sec.alarmActive ?? sec.intrusionAlarmActive ?? sec.safetyAlarmActive),
+      };
     }
-  } catch { /* Alarm optional */ }
+  } catch {
+    /* Alarm optional */
+  }
 
   // HCU-Automatisierungen (nur Abruf). In der API sind das "homeAutomation"-
   // Einträge bzw. Regeln; Struktur variiert – tolerant auslesen. Wenn die API
@@ -512,8 +656,14 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
       const r = rules[rid];
       // Verschiedene mögliche Felder für den letzten Auslösezeitpunkt (ms seit
       // Epoche). Die HCU-API ist hier nicht einheitlich – mehrere Kandidaten prüfen.
-      const lastMs = r?.lastExecutionTimestamp ?? r?.lastExecution ?? r?.lastTriggerTimestamp
-        ?? r?.lastActivationTimestamp ?? r?.lastTimeTriggered ?? null;
+      const lastMs =
+        r?.lastExecutionTimestamp ??
+        r?.lastExecution ??
+        r?.lastTriggerTimestamp ??
+        r?.lastActivationTimestamp ??
+        r?.lastTimeTriggered ??
+        null;
+
       arr.push({
         id: rid,
         name: r?.label || "Automatisierung",
@@ -522,17 +672,32 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
         zuletzt: typeof lastMs === "number" && lastMs > 0 ? lastMs : undefined,
       });
     }
-    if (arr.length) automatisierungen = arr;
-  } catch { /* optional */ }
 
-  return { ok: true, hubName: "Homematic IP HCU", geraeteAnzahl: geraete, subDevices, alarm, automatisierungen, rawState: state };
+    if (arr.length) automatisierungen = arr;
+  } catch {
+    /* optional */
+  }
+
+  return {
+    ok: true,
+    hubName: "Homematic IP HCU",
+    geraeteAnzahl: geraete,
+    subDevices,
+    alarm,
+    automatisierungen,
+    rawState: state,
+  };
 }
 
 // Schaltbefehl an ein HCU-Untergerät. Der Wert-Typ bestimmt die Aktion:
 //   - boolean: Schaltkanal an/aus (oder Gruppen-Schalten)
 //   - Zahl 0..100: Rollladen-/Dimmer-Position (Prozent)
 //   - "stop": Rollladen stoppen
-async function schalteHcuDatenpunkt(cfg: HcuConfig, id: string, wert: number | boolean | string): Promise<{ ok: boolean; error?: string }> {
+async function schalteHcuDatenpunkt(
+  cfg: HcuConfig,
+  id: string,
+  wert: number | boolean | string,
+): Promise<{ ok: boolean; error?: string }> {
   if (!cfg.host || !cfg.authToken || !cfg.sgtin) return { ok: false, error: "HCU: Zugangsdaten fehlen" };
 
   // Gruppen-Befehl? id = "group:<gid>" (Rollladen-Gruppe, Typ EXTENDED_LINKED_SHUTTER).
@@ -544,10 +709,14 @@ async function schalteHcuDatenpunkt(cfg: HcuConfig, id: string, wert: number | b
       if (wert === "stop") {
         await hcuRequest(cfg, "/hmip/group/switching/stop", { groupId: gid });
       } else if (typeof wert === "number") {
-        await hcuRequest(cfg, "/hmip/group/switching/setShutterLevel", { groupId: gid, shutterLevel: Math.max(0, Math.min(1, wert / 100)) });
+        await hcuRequest(cfg, "/hmip/group/switching/setShutterLevel", {
+          groupId: gid,
+          shutterLevel: Math.max(0, Math.min(1, wert / 100)),
+        });
       } else {
         await hcuRequest(cfg, "/hmip/group/switching/setShutterLevel", { groupId: gid, shutterLevel: wert ? 1 : 0 });
       }
+
       return { ok: true };
     } catch (e: any) {
       return { ok: false, error: e?.message ?? "HCU-Gruppenschaltfehler" };
@@ -566,20 +735,32 @@ async function schalteHcuDatenpunkt(cfg: HcuConfig, id: string, wert: number | b
         await hcuRequest(cfg, "/hmip/device/control/stop", { deviceId, channelIndex });
       } else if (typeof wert === "number") {
         // FLUX-Prozent (0=offen..100=zu) -> HmIP shutterLevel (0.0=offen..1.0=zu)
-        await hcuRequest(cfg, "/hmip/device/control/setShutterLevel", { deviceId, channelIndex, shutterLevel: Math.max(0, Math.min(1, wert / 100)) });
+        await hcuRequest(cfg, "/hmip/device/control/setShutterLevel", {
+          deviceId,
+          channelIndex,
+          shutterLevel: Math.max(0, Math.min(1, wert / 100)),
+        });
       }
     } else if (datapoint === "dimLevel") {
-      const lvl = typeof wert === "number" ? Math.max(0, Math.min(1, wert / 100)) : (wert ? 1 : 0);
+      const lvl = typeof wert === "number" ? Math.max(0, Math.min(1, wert / 100)) : wert ? 1 : 0;
       await hcuRequest(cfg, "/hmip/device/control/setDimLevel", { deviceId, channelIndex, dimLevel: lvl });
     } else if (datapoint === "setPointTemperature") {
-      if (typeof wert === "number") await hcuRequest(cfg, "/hmip/device/control/setSetPointTemperature", { deviceId, channelIndex, setPointTemperature: wert });
+      if (typeof wert === "number") {
+        await hcuRequest(cfg, "/hmip/device/control/setSetPointTemperature", {
+          deviceId,
+          channelIndex,
+          setPointTemperature: wert,
+        });
+      }
     } else if (datapoint === "lockState") {
       // Türschloss (HmIP-DLD): Ziel-Lock-Status setzen. Erlaubte Werte LOCKED/UNLOCKED/
       // OPEN. Die HmIP-API verlangt das Feld authorizationPin IMMER im Body – auch
       // ohne vergebene Zutritts-PIN als leeren String. Fehlt es, antwortet die HCU
       // mit HTTP 400 INVALID_REQUEST.
       const ziel = String(wert).toUpperCase();
-      if (!["LOCKED", "UNLOCKED", "OPEN"].includes(ziel)) return { ok: false, error: `Ungültiger Lock-Status: ${ziel}` };
+      if (!["LOCKED", "UNLOCKED", "OPEN"].includes(ziel)) {
+        return { ok: false, error: `Ungültiger Lock-Status: ${ziel}` };
+      }
       const pin = cfg.doorLockPin && String(cfg.doorLockPin).trim() ? String(cfg.doorLockPin).trim() : "";
       const body: any = { deviceId, channelIndex, targetLockState: ziel, authorizationPin: pin };
       await hcuRequest(cfg, "/hmip/device/control/setLockState", body);
@@ -587,6 +768,7 @@ async function schalteHcuDatenpunkt(cfg: HcuConfig, id: string, wert: number | b
       // Schaltkanal
       await hcuRequest(cfg, "/hmip/device/control/setSwitchState", { deviceId, channelIndex, on: !!wert });
     }
+
     return { ok: true };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "HCU-Schaltfehler" };
@@ -599,48 +781,111 @@ async function schalteHcuDatenpunkt(cfg: HcuConfig, id: string, wert: number | b
 export interface HubConfig {
   hubTyp?: "ccu3" | "hcu" | SystemArt;
   haGeraete?: string[];
-  host: string; port?: number;
-  hcuAuthToken?: string; hcuSgtin?: string; hcuDoorLockPin?: string;
+  host: string;
+  port?: number;
+  hcuAuthToken?: string;
+  hcuSgtin?: string;
+  hcuDoorLockPin?: string;
 }
+
 // Alle Geräte einer Zentrale lesen: Homematic CCU, Homematic IP HCU oder Home Assistant.
 export async function pollHub(cfg: HubConfig): Promise<HubSnapshot> {
-  if (cfg.hubTyp === "hcu") return pollHcuHub({ host: cfg.host, port: cfg.port, authToken: cfg.hcuAuthToken, sgtin: cfg.hcuSgtin });
+  if (cfg.hubTyp === "hcu") {
+    return pollHcuHub({ host: cfg.host, port: cfg.port, authToken: cfg.hcuAuthToken, sgtin: cfg.hcuSgtin });
+  }
   return pollCcuHub(cfg.host, cfg.port ?? 80);
 }
+
 // Zugangsdaten einer Zentrale aus der Quelle.
-export const hubKonfig = (s: SourceConfig): HubConfig => ({ hubTyp: s.hubTyp, host: s.ccuHost ?? "", port: s.ccuPort, hcuAuthToken: s.hcuAuthToken, hcuSgtin: s.hcuSgtin, hcuDoorLockPin: s.hcuDoorLockPin, haGeraete: s.haGeraete });
+export const hubKonfig = (s: SourceConfig): HubConfig => ({
+  hubTyp: s.hubTyp,
+  host: s.ccuHost ?? "",
+  port: s.ccuPort,
+  hcuAuthToken: s.hcuAuthToken,
+  hcuSgtin: s.hcuSgtin,
+  hcuDoorLockPin: s.hcuDoorLockPin,
+  haGeraete: s.haGeraete,
+});
+
 // Einen Datenpunkt der Zentrale setzen. Was erlaubt ist, hängt von der Art der Zentrale ab.
-export async function schalteHub(cfg: HubConfig, id: string, wert: number | boolean | string): Promise<{ ok: boolean; error?: string }> {
+export async function schalteHub(
+  cfg: HubConfig,
+  id: string,
+  wert: number | boolean | string,
+): Promise<{ ok: boolean; error?: string }> {
   if (istSystem(cfg.hubTyp)) return schalteHaus(cfg.haGeraete ?? [], id, wert, cfg.hubTyp);
-  if (cfg.hubTyp === "hcu") return schalteHcuDatenpunkt({ host: cfg.host, port: cfg.port, authToken: cfg.hcuAuthToken, sgtin: cfg.hcuSgtin, doorLockPin: cfg.hcuDoorLockPin }, id, wert);
+  if (cfg.hubTyp === "hcu") {
+    return schalteHcuDatenpunkt(
+      {
+        host: cfg.host,
+        port: cfg.port,
+        authToken: cfg.hcuAuthToken,
+        sgtin: cfg.hcuSgtin,
+        doorLockPin: cfg.hcuDoorLockPin,
+      },
+      id,
+      wert,
+    );
+  }
+
   // CCU3 kennt bislang nur bool/Zahl; "stop" und String-Befehle (z.B. Lock-Status)
   // werden dort nicht unterstützt (das DLD läuft nur über die HCU-JSON-API).
-  if (typeof wert === "string") return { ok: false, error: "String-Befehle (Stop/Schloss) werden für CCU3 nicht unterstützt – nur über HCU" };
+  if (typeof wert === "string") {
+    return { ok: false, error: "String-Befehle (Stop/Schloss) werden für CCU3 nicht unterstützt – nur über HCU" };
+  }
   return schalteCcuDatenpunkt(cfg.host, cfg.port ?? 80, id, wert);
 }
 
 // --- Alarm-/Sicherheitsfunktionen (nur HCU) ---
-// Neuere Zentralen kennen statt der Zonen INTERNAL und EXTERNAL die Arten PRESENCE und ABSENCE. Die alten Namen lehnen sie mit UNKNOWN_GROUP ab.
-const neueZonen = (state: any): boolean => { const sec = state?.home?.functionalHomes?.SECURITY_AND_ALARM; return sec?.securityZoneActivationMode === "ACTIVATION_REQUEST_BASED" || "PRESENCE" in (sec?.securityZones ?? {}); };
+// Neuere Zentralen kennen statt der Zonen INTERNAL und EXTERNAL die Arten PRESENCE und ABSENCE. Die alten Namen lehnen
+// sie mit UNKNOWN_GROUP ab.
+const neueZonen = (state: any): boolean => {
+  const sec = state?.home?.functionalHomes?.SECURITY_AND_ALARM;
+  return sec?.securityZoneActivationMode === "ACTIVATION_REQUEST_BASED" || "PRESENCE" in (sec?.securityZones ?? {});
+};
+
 // Modi: unscharf (beide Zonen aus), anwesenheit (nur Außenhaut), vollschutz (beide).
-export async function setAlarmModus(cfg: HubConfig, modus: "unscharf" | "anwesenheit" | "vollschutz"): Promise<{ ok: boolean; error?: string }> {
+export async function setAlarmModus(
+  cfg: HubConfig,
+  modus: "unscharf" | "anwesenheit" | "vollschutz",
+): Promise<{ ok: boolean; error?: string }> {
   if (cfg.hubTyp !== "hcu") return { ok: false, error: "Alarm nur für HCU verfügbar" };
   const hcfg: HcuConfig = { host: cfg.host, port: cfg.port, authToken: cfg.hcuAuthToken, sgtin: cfg.hcuSgtin };
   const internal = modus === "vollschutz";
   const external = modus === "vollschutz" || modus === "anwesenheit";
   try {
-    const state = await hcuRequest(hcfg, "/hmip/home/getCurrentState", { clientCharacteristics: CLIENT_CHARACTERISTICS });
+    const state = await hcuRequest(hcfg, "/hmip/home/getCurrentState", {
+      clientCharacteristics: CLIENT_CHARACTERISTICS,
+    });
     if (!neueZonen(state)) {
-      await hcuRequest(hcfg, "/hmip/home/security/setZonesActivation", { zonesActivation: { EXTERNAL: external, INTERNAL: internal } });
+      await hcuRequest(hcfg, "/hmip/home/security/setZonesActivation", {
+        zonesActivation: { EXTERNAL: external, INTERNAL: internal },
+      });
       return { ok: true };
     }
-    // Hier schließen sich Hüllschutz (PRESENCE) und Vollschutz (ABSENCE) gegenseitig aus. Steht etwas offen, antwortet die
-    // Zentrale trotzdem mit 200 und nennt die Hindernisse. Dann ist nichts scharf, das muss der Nutzer erfahren. Übergangen wird es nie.
-    const r = await hcuRequest(hcfg, "/hmip/home/security/setExtendedZonesActivation", { zonesActivation: { PRESENCE: external && !internal, ABSENCE: internal }, ignoreLowBat: true });
-    const kanaele = Object.keys(r?.channelActivationProblems ?? {}), allgemein = r?.activationProblems, hindert = kanaele.length > 0 || (Array.isArray(allgemein) ? allgemein.length > 0 : !!allgemein && Object.keys(allgemein).length > 0);
+
+    // Hier schließen sich Hüllschutz (PRESENCE) und Vollschutz (ABSENCE) gegenseitig aus. Steht etwas offen, antwortet
+    // die Zentrale trotzdem mit 200 und nennt die Hindernisse. Dann ist nichts scharf, das muss der Nutzer erfahren.
+    // Übergangen wird es nie.
+    const r = await hcuRequest(hcfg, "/hmip/home/security/setExtendedZonesActivation", {
+      zonesActivation: { PRESENCE: external && !internal, ABSENCE: internal },
+      ignoreLowBat: true,
+    });
+    const kanaele = Object.keys(r?.channelActivationProblems ?? {});
+    const allgemein = r?.activationProblems;
+    const hindert =
+      kanaele.length > 0 ||
+      (Array.isArray(allgemein) ? allgemein.length > 0 : !!allgemein && Object.keys(allgemein).length > 0);
     if (!hindert || modus === "unscharf") return { ok: true };
-    const namen = [...new Set(kanaele.map((k) => String(state?.devices?.[k.split(":")[0]]?.label ?? "ein unbekanntes Gerät")))];
-    return { ok: false, error: namen.length ? `Nicht scharf geschaltet, es melden sich noch: ${namen.join(", ")}. Schließe Fenster und Türen und prüfe die Geräte.` : "Nicht scharf geschaltet, die Zentrale meldet ein Hindernis. Prüfe in der Homematic-App, ob etwas offen steht oder nicht erreichbar ist." };
+    const namen = [
+      ...new Set(kanaele.map((k) => String(state?.devices?.[k.split(":")[0]]?.label ?? "ein unbekanntes Gerät"))),
+    ];
+    return {
+      ok: false,
+      error: namen.length
+        ? `Nicht scharf geschaltet, es melden sich noch: ${namen.join(", ")}. Schließe Fenster und Türen und prüfe die Geräte.`
+        : "Nicht scharf geschaltet, die Zentrale meldet ein Hindernis. Prüfe in der Homematic-App, ob etwas offen steht oder nicht erreichbar ist.",
+    };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Alarm-Schaltfehler" };
   }
@@ -652,7 +897,9 @@ export async function loeseSirenAus(cfg: HubConfig, ausloesen: boolean): Promise
   if (cfg.hubTyp !== "hcu") return { ok: false, error: "Sirene nur für HCU verfügbar" };
   const hcfg: HcuConfig = { host: cfg.host, port: cfg.port, authToken: cfg.hcuAuthToken, sgtin: cfg.hcuSgtin };
   try {
-    await hcuRequest(hcfg, "/hmip/home/security/setIntrusionAlertThroughSmokeDetectors", { intrusionAlertThroughSmokeDetectors: ausloesen });
+    await hcuRequest(hcfg, "/hmip/home/security/setIntrusionAlertThroughSmokeDetectors", {
+      intrusionAlertThroughSmokeDetectors: ausloesen,
+    });
     return { ok: true };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Sirenen-Fehler" };
@@ -660,9 +907,14 @@ export async function loeseSirenAus(cfg: HubConfig, ausloesen: boolean): Promise
 }
 
 // Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
-export function setHubSnapshot(sourceId: string, snap: HubSnapshot): void { snapshots.set(sourceId, snap); }
+export function setHubSnapshot(sourceId: string, snap: HubSnapshot): void {
+  snapshots.set(sourceId, snap);
+}
+
 // Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
-export function getHubSnapshot(sourceId: string): HubSnapshot | undefined { return snapshots.get(sourceId); }
+export function getHubSnapshot(sourceId: string): HubSnapshot | undefined {
+  return snapshots.get(sourceId);
+}
 
 // Datenpunkte aller Zentralen, mit der Kennung ihrer Quelle.
 export function getAllHubSubDevices(): Array<HubSubDevice & { sourceId: string }> {

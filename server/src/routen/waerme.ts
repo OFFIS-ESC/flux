@@ -3,62 +3,207 @@
 
 // Schnittstellen für Brennstoffe und Wärmebilanz.
 import { Router } from "express";
-import { BRENNSTOFFE, bestandVerlauf, brennstoffZaehler, kwhJe, neuRechnen, plusTage, preisVerlauf, tagIso, tageZwischen, vertragAm, vorraete } from "../brennstoff.js";
+import {
+  BRENNSTOFFE,
+  bestandVerlauf,
+  brennstoffZaehler,
+  kwhJe,
+  neuRechnen,
+  plusTage,
+  preisVerlauf,
+  tagIso,
+  tageZwischen,
+  vertragAm,
+  vorraete,
+} from "../brennstoff.js";
 import * as db from "../db.js";
 import type { BrennstoffArt } from "../sources.js";
 import { ueberWechsel } from "../zaehler.js";
 import { energiekosten, vergleichNeu, verlauf, waermebilanz } from "../waermebilanz.js";
 
 export const router = Router();
-const TAG = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, istTag = (v: unknown): v is string => typeof v === "string" && TAG.test(v) && tagIso(new Date(`${v}T12:00:00`)) === v;
-const zeitraum = (q: any): { von: string; bis: string } | null => (istTag(q.von) && istTag(q.bis) && q.von <= q.bis && tageZwischen(q.von, q.bis) <= 800 ? { von: q.von, bis: q.bis } : null);
-const geaendert = () => { neuRechnen(); vergleichNeu(); };
-const zahl = (v: unknown): number | null => { const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.replace(",", ".")) : NaN; return Number.isFinite(n) ? n : null; };
+const TAG = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+const istTag = (v: unknown): v is string =>
+  typeof v === "string" && TAG.test(v) && tagIso(new Date(`${v}T12:00:00`)) === v;
+
+const zeitraum = (q: any): { von: string; bis: string } | null =>
+  istTag(q.von) && istTag(q.bis) && q.von <= q.bis && tageZwischen(q.von, q.bis) <= 800
+    ? { von: q.von, bis: q.bis }
+    : null;
+
+const geaendert = () => {
+  neuRechnen();
+  vergleichNeu();
+};
+
+const zahl = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.replace(",", ".")) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
 
 router.get("/api/waerme/bilanz", (req, res) => {
-  const z = zeitraum(req.query); if (!z) return res.status(400).json({ ok: false, error: "Zeitraum fehlt oder ist zu lang." });
-  const b = waermebilanz(z.von, z.bis), raster = req.query.raster === "monat" ? "monat" : "tag", temp = db.getTagesmittelTemperatur(z.von, z.bis);
+  const z = zeitraum(req.query);
+  if (!z) return res.status(400).json({ ok: false, error: "Zeitraum fehlt oder ist zu lang." });
+  const b = waermebilanz(z.von, z.bis);
+  const raster = req.query.raster === "monat" ? "monat" : "tag";
+  const temp = db.getTagesmittelTemperatur(z.von, z.bis);
   // Tagesverbrauch über der Außentemperatur. Aus Ablesungen verteilte Tage wären hier ein Zirkelschluss.
-  const streu = b.filter((x) => x.brennstoff).map((x) => ({ id: x.id, punkte: brennstoffZaehler().find((q) => q.id === x.id)?.messung === "hand" ? [] : x.tage.filter((t) => temp.has(t.tag) && t.tag < tagIso(new Date())).map((t) => ({ tag: t.tag, t: temp.get(t.tag)!, kwh: t.ein })) }));
-  res.json({ ok: true, ...z, raster, zeilen: b.map(({ tage: _t, ...x }) => x), verlauf: verlauf(b, raster, z.von, z.bis), streu });
+  const streu = b
+    .filter((x) => x.brennstoff)
+    .map((x) => ({
+      id: x.id,
+      punkte:
+        brennstoffZaehler().find((q) => q.id === x.id)?.messung === "hand"
+          ? []
+          : x.tage
+              .filter((t) => temp.has(t.tag) && t.tag < tagIso(new Date()))
+              .map((t) => ({ tag: t.tag, t: temp.get(t.tag)!, kwh: t.ein })),
+    }));
+
+  res.json({
+    ok: true,
+    ...z,
+    raster,
+    zeilen: b.map(({ tage: _t, ...x }) => x),
+    verlauf: verlauf(b, raster, z.von, z.bis),
+    streu,
+  });
 });
+
 router.get("/api/waerme/energiekosten", (req, res) => {
-  const z = zeitraum(req.query); if (!z) return res.status(400).json({ ok: false, error: "Zeitraum fehlt oder ist zu lang." });
+  const z = zeitraum(req.query);
+  if (!z) return res.status(400).json({ ok: false, error: "Zeitraum fehlt oder ist zu lang." });
   res.json({ ok: true, ...energiekosten(z.von, z.bis) });
 });
+
 router.get("/api/brennstoff/tag", (req, res) => {
-  const z = brennstoffZaehler().find((x) => x.id === req.query.source); if (!z || !istTag(req.query.date)) return res.status(400).json({ ok: false, error: "Zähler oder Tag fehlt." });
-  const { von, bis } = db.dayBounds(req.query.date), values = new Array(96).fill(0);
-  if (["zaehler", "fuellstand", "leistung"].includes(z.messung)) for (const r of db.getBrennstoffVs(z.id, von, bis)) { const [h, m] = r.ts.slice(11).split(":").map(Number); values[(Math.round((h * 60 + m) / 15) + 95) % 96] += r.menge; }
-  res.json({ ok: true, einheit: z.einheit, values, summe: values.reduce((a: number, x: number) => a + x, 0), kwhJe: kwhJe(z, vertragAm(z.art, req.query.date)) });
+  const z = brennstoffZaehler().find((x) => x.id === req.query.source);
+  if (!z || !istTag(req.query.date)) return res.status(400).json({ ok: false, error: "Zähler oder Tag fehlt." });
+  const { von, bis } = db.dayBounds(req.query.date);
+  const values = new Array(96).fill(0);
+  if (["zaehler", "fuellstand", "leistung"].includes(z.messung)) {
+    for (const r of db.getBrennstoffVs(z.id, von, bis)) {
+      const [h, m] = r.ts.slice(11).split(":").map(Number);
+      values[(Math.round((h * 60 + m) / 15) + 95) % 96] += r.menge;
+    }
+  }
+
+  res.json({
+    ok: true,
+    einheit: z.einheit,
+    values,
+    summe: values.reduce((a: number, x: number) => a + x, 0),
+    kwhJe: kwhJe(z, vertragAm(z.art, req.query.date)),
+  });
 });
+
 router.get("/api/brennstoff", (_req, res) => {
-  const z = brennstoffZaehler(), v = vorraete(z), heute = tagIso(new Date());
-  res.json({ ok: true, arten: BRENNSTOFFE,
-    zaehler: z.map((x) => ({ id: x.id, label: x.label, art: x.art, einheit: x.einheit, messung: x.messung, geschaetzt: x.geschaetzt, stand: db.getBrennstoffStand(x.id), ablesungen: x.messung === "hand" ? ((l) => { const f = BRENNSTOFFE[x.art].vertrag ? new Map(ueberWechsel(x.id, l).map((y) => [y.tag, y.stand])) : null; return l.map((y) => ({ ...y, laufend: f?.get(y.tag) ?? y.stand })); })(db.getAblesungen(x.id)) : [], kwhJe: kwhJe(x, vertragAm(x.art, heute)) })),
-    lieferungen: db.getLieferungen(), vorrat: v.map((x) => ({ ...x, verlauf: bestandVerlauf(x, plusTage(heute, -364), z), preise: preisVerlauf(x.art, z) })) });
+  const z = brennstoffZaehler();
+  const v = vorraete(z);
+  const heute = tagIso(new Date());
+  res.json({
+    ok: true,
+    arten: BRENNSTOFFE,
+    zaehler: z.map((x) => ({
+      id: x.id,
+      label: x.label,
+      art: x.art,
+      einheit: x.einheit,
+      messung: x.messung,
+      geschaetzt: x.geschaetzt,
+      stand: db.getBrennstoffStand(x.id),
+      ablesungen:
+        x.messung === "hand"
+          ? ((l) => {
+              const f = BRENNSTOFFE[x.art].vertrag ? new Map(ueberWechsel(x.id, l).map((y) => [y.tag, y.stand])) : null;
+              return l.map((y) => ({ ...y, laufend: f?.get(y.tag) ?? y.stand }));
+            })(db.getAblesungen(x.id))
+          : [],
+      kwhJe: kwhJe(x, vertragAm(x.art, heute)),
+    })),
+    lieferungen: db.getLieferungen(),
+    vorrat: v.map((x) => ({
+      ...x,
+      verlauf: bestandVerlauf(x, plusTage(heute, -364), z),
+      preise: preisVerlauf(x.art, z),
+    })),
+  });
 });
+
 router.post("/api/brennstoff/ablesung", (req, res) => {
-  const { source, tag } = req.body ?? {}, stand = zahl(req.body?.stand), z = brennstoffZaehler().find((x) => x.id === source && x.messung === "hand");
-  if (!z) return res.status(400).json({ ok: false, error: "Diesen Zähler gibt es nicht, oder er wird nicht von Hand abgelesen." });
-  if (!istTag(tag) || tag > tagIso(new Date())) return res.status(400).json({ ok: false, error: "Gib ein Datum an, das nicht in der Zukunft liegt." });
+  const { source, tag } = req.body ?? {};
+  const stand = zahl(req.body?.stand);
+  const z = brennstoffZaehler().find((x) => x.id === source && x.messung === "hand");
+  if (!z) {
+    return res
+      .status(400)
+      .json({ ok: false, error: "Diesen Zähler gibt es nicht, oder er wird nicht von Hand abgelesen." });
+  }
+
+  if (!istTag(tag) || tag > tagIso(new Date())) {
+    return res.status(400).json({ ok: false, error: "Gib ein Datum an, das nicht in der Zukunft liegt." });
+  }
   if (stand == null || stand < 0) return res.status(400).json({ ok: false, error: "Gib den Stand als Zahl an." });
-  if (BRENNSTOFFE[z.art].vertrag) { const a = ueberWechsel(z.id, [...db.getAblesungen(z.id).filter((x) => x.tag !== tag), { tag, stand }]), i = a.findIndex((x) => x.tag === tag); if ((i > 0 && a[i - 1].stand > a[i].stand) || (a[i + 1] && a[i + 1].stand < a[i].stand)) return res.status(400).json({ ok: false, error: "Der Stand passt nicht zu den Ablesungen davor und danach. Ein Zähler läuft nur vorwärts. Wurde er gewechselt, trage das zuerst unter Zähler ein." }); }
-  db.saveAblesung(z.id, tag, stand); geaendert(); res.json({ ok: true });
+  if (BRENNSTOFFE[z.art].vertrag) {
+    const a = ueberWechsel(z.id, [...db.getAblesungen(z.id).filter((x) => x.tag !== tag), { tag, stand }]);
+    const i = a.findIndex((x) => x.tag === tag);
+    if ((i > 0 && a[i - 1].stand > a[i].stand) || (a[i + 1] && a[i + 1].stand < a[i].stand)) {
+      return res.status(400).json({
+        ok: false,
+        error:
+          "Der Stand passt nicht zu den Ablesungen davor und danach. Ein Zähler läuft nur vorwärts. Wurde er gewechselt, trage das zuerst unter Zähler ein.",
+      });
+    }
+  }
+
+  db.saveAblesung(z.id, tag, stand);
+  geaendert();
+  res.json({ ok: true });
 });
-router.post("/api/brennstoff/ablesung/loeschen", (req, res) => { const ok = db.deleteAblesung(String(req.body?.source ?? ""), String(req.body?.tag ?? "")); geaendert(); res.status(ok ? 200 : 404).json(ok ? { ok } : { ok, error: "Diese Ablesung gibt es nicht." }); });
+
+router.post("/api/brennstoff/ablesung/loeschen", (req, res) => {
+  const ok = db.deleteAblesung(String(req.body?.source ?? ""), String(req.body?.tag ?? ""));
+  geaendert();
+  res.status(ok ? 200 : 404).json(ok ? { ok } : { ok, error: "Diese Ablesung gibt es nicht." });
+});
+
 router.post("/api/brennstoff/lieferung", (req, res) => {
-  const { art, tag } = req.body ?? {}, menge = zahl(req.body?.menge), betrag = zahl(req.body?.betrag);
-  if (!(typeof art === "string" && Object.hasOwn(BRENNSTOFFE, art)) || BRENNSTOFFE[art as BrennstoffArt].vertrag) return res.status(400).json({ ok: false, error: "Lieferungen gibt es nur für Heizöl, Flüssiggas und Pellets." });
+  const { art, tag } = req.body ?? {};
+  const menge = zahl(req.body?.menge);
+  const betrag = zahl(req.body?.betrag);
+  if (!(typeof art === "string" && Object.hasOwn(BRENNSTOFFE, art)) || BRENNSTOFFE[art as BrennstoffArt].vertrag) {
+    return res.status(400).json({ ok: false, error: "Lieferungen gibt es nur für Heizöl, Flüssiggas und Pellets." });
+  }
   if (!istTag(tag)) return res.status(400).json({ ok: false, error: "Gib das Datum der Lieferung an." });
-  if (!menge || menge <= 0 || betrag == null || betrag < 0) return res.status(400).json({ ok: false, error: "Gib Menge und Rechnungsbetrag an." });
-  db.saveLieferung({ art, tag, menge, betrag }); geaendert(); res.json({ ok: true });
+  if (!menge || menge <= 0 || betrag == null || betrag < 0) {
+    return res.status(400).json({ ok: false, error: "Gib Menge und Rechnungsbetrag an." });
+  }
+  db.saveLieferung({ art, tag, menge, betrag });
+  geaendert();
+  res.json({ ok: true });
 });
-router.post("/api/brennstoff/lieferung/loeschen", (req, res) => { const ok = db.deleteLieferung(Number(req.body?.id)); geaendert(); res.status(ok ? 200 : 404).json(ok ? { ok } : { ok, error: "Diese Lieferung gibt es nicht." }); });
+
+router.post("/api/brennstoff/lieferung/loeschen", (req, res) => {
+  const ok = db.deleteLieferung(Number(req.body?.id));
+  geaendert();
+  res.status(ok ? 200 : 404).json(ok ? { ok } : { ok, error: "Diese Lieferung gibt es nicht." });
+});
+
 for (const art of ["gas", "fernwaerme"] as const) {
   router.get(`/api/perioden/${art}`, (_req, res) => res.json(db.loadBrennstoffPerioden(art)));
   router.post(`/api/perioden/${art}`, (req, res) => {
-    const p = req.body?.perioden; if (!Array.isArray(p) || !p.length || p.some((x: any) => !istTag(x?.gueltigAb) || !x?.werte || typeof x.werte !== "object")) return res.status(400).json({ ok: false, error: "perioden-Array erwartet" });
-    db.saveBrennstoffPerioden(art, p); geaendert(); res.json({ ok: true });
+    const p = req.body?.perioden;
+    if (
+      !Array.isArray(p) ||
+      !p.length ||
+      p.some((x: any) => !istTag(x?.gueltigAb) || !x?.werte || typeof x.werte !== "object")
+    ) {
+      return res.status(400).json({ ok: false, error: "perioden-Array erwartet" });
+    }
+
+    db.saveBrennstoffPerioden(art, p);
+    geaendert();
+    res.json({ ok: true });
   });
 }

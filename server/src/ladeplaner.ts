@@ -16,6 +16,7 @@ import { getSettingRaw, setSettingRaw } from "./db.js";
 
 // HiGHS wird nur einmal geladen und danach wiederverwendet (wie in fahrplanOpt.ts).
 let highsInstanz: any = null;
+
 async function getHighs(): Promise<any> {
   if (!highsInstanz) highsInstanz = await highsLoader();
   return highsInstanz;
@@ -32,7 +33,8 @@ function fmt(c: number): string {
 //   { optimize:'obj', opType:'min', constraints:{name:{max|min|equal}}, variables:{v:{obj,constr:coef}}, ints:{v:1} }
 // in einen CPLEX-LP-String um, den HiGHS (highs.solve) einliest.
 function modellZuLp(model: any): string {
-  const V = model.variables || {}, C = model.constraints || {};
+  const V = model.variables || {};
+  const C = model.constraints || {};
   const sense = model.opType === "max" ? "Maximize" : "Minimize";
 
   // Zielfunktion: Koeffizient = variables[v].obj
@@ -61,10 +63,20 @@ function modellZuLp(model: any): string {
     const terms = rows[cname];
     if (!terms || !terms.length) continue; // leere Bedingung ist trivial erfuellt
     const o = C[cname];
-    let op = "<=", rhs = 0;
-    if (o.equal != null) { op = "="; rhs = o.equal; }
-    else if (o.min != null) { op = ">="; rhs = o.min; }
-    else { op = "<="; rhs = o.max != null ? o.max : 0; }
+    let op = "<=",
+      rhs = 0;
+
+    if (o.equal != null) {
+      op = "=";
+      rhs = o.equal;
+    } else if (o.min != null) {
+      op = ">=";
+      rhs = o.min;
+    } else {
+      op = "<=";
+      rhs = o.max != null ? o.max : 0;
+    }
+
     lp += ` ${cname}: ${terms.join(" ")} ${op} ${fmt(rhs)}\n`;
   }
 
@@ -81,8 +93,12 @@ function macheSolver(highs: any) {
     Solve(model: any) {
       const lp = modellZuLp(model);
       let sol: any;
-      try { sol = highs.solve(lp); }
-      catch { return { feasible: false }; }
+      try {
+        sol = highs.solve(lp);
+      } catch {
+        return { feasible: false };
+      }
+
       if (!sol || sol.Status !== "Optimal") return { feasible: false };
       const out: any = { feasible: true, result: sol.ObjectiveValue };
       const cols = sol.Columns || {};
@@ -106,7 +122,11 @@ const CFG_KEY = "ladeplanerConfig";
 export function ladeplanerConfigLesen(): any | null {
   const raw = getSettingRaw(CFG_KEY);
   if (!raw) return null;
-  try { return JSON.parse(raw); } catch { return null; }
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 // Szenarien des Ladeplaners speichern.
@@ -115,46 +135,124 @@ export function ladeplanerConfigSpeichern(book: any): void {
 }
 
 // ---- Ladevorgänge unterwegs: aus dem Ladeplaner und von Hand eingetragen ----
-export interface LadungUnterwegs { id?: string; datum: string; anbieter: string; kwh: number; kosten: number | null; guthaben?: number }
-const EIGENE = "ladungUnterwegs", TAG = /^\d{4}-\d{2}-\d{2}$/;
+export interface LadungUnterwegs {
+  id?: string;
+  datum: string;
+  anbieter: string;
+  kwh: number;
+  kosten: number | null;
+  guthaben?: number;
+}
+
+const EIGENE = "ladungUnterwegs",
+  TAG = /^\d{4}-\d{2}-\d{2}$/;
 
 // Was im Ladeplaner als geladen eingetragen ist. Die Kosten rechnet derselbe Kern wie dort: Preis laut
 // Tarif oder Eintrag, abzüglich Rabatt, Guthaben und Cashback. Szenarien sind oft Kopien voneinander,
 // deshalb zählt derselbe Vorgang nur einmal, zwei gleiche Stopps an einem Tag aber zweimal.
 export function ladungenAusPlaner(book: any): LadungUnterwegs[] {
-  const liste: any[] = Array.isArray(book?.list) ? [...book.list].sort((a, b) => Number(b?.id === book.cur) - Number(a?.id === book.cur)) : [];
-  const alle: LadungUnterwegs[] = [], anzahl = new Map<string, number>();
+  const liste: any[] = Array.isArray(book?.list)
+    ? [...book.list].sort((a, b) => Number(b?.id === book.cur) - Number(a?.id === book.cur))
+    : [];
+  const alle: LadungUnterwegs[] = [];
+  const anzahl = new Map<string, number>();
   for (const z of liste) {
     if (!Array.isArray(z?.st?.demands)) continue;
-    const st = { ...z.st, providers: z.st.providers ?? [], credits: z.st.credits ?? [], actions: z.st.actions ?? [] }, hier = new Map<string, number>();
-    const da = new Set(st.providers.map((p: any) => p.id)), eintraege: LadungUnterwegs[] = [];
-    let fx: Record<string, any[]> = {}; try { fx = applyFixed(st).fx; } catch { /* unvollständiges Szenario: Einträge ohne Kosten */ }
+    const st = { ...z.st, providers: z.st.providers ?? [], credits: z.st.credits ?? [], actions: z.st.actions ?? [] };
+    const hier = new Map<string, number>();
+    const da = new Set(st.providers.map((p: any) => p.id));
+    const eintraege: LadungUnterwegs[] = [];
+    let fx: Record<string, any[]> = {};
+    try {
+      fx = applyFixed(st).fx;
+    } catch {
+      /* unvollständiges Szenario: Einträge ohne Kosten */
+    }
+
     for (const d of st.demands) {
       if (!TAG.test(d?.date ?? "")) continue;
-      for (const l of fx[d.id] ?? []) eintraege.push({ datum: d.date, anbieter: l.p.name || "unbekannt", kwh: l.x, kosten: Number.isFinite(l.pay) ? l.pay : null, guthaben: [...l.crs, ...l.rew].reduce((s: number, c: any) => s + (+c.u || 0), 0) });
+      for (const l of fx[d.id] ?? []) {
+        eintraege.push({
+          datum: d.date,
+          anbieter: l.p.name || "unbekannt",
+          kwh: l.x,
+          kosten: Number.isFinite(l.pay) ? l.pay : null,
+          guthaben: [...l.crs, ...l.rew].reduce((s: number, c: any) => s + (+c.u || 0), 0),
+        });
+      }
+
       // Anbieter inzwischen gelöscht oder Szenario nicht berechenbar
-      for (const s of d.done ?? []) if (+s.kwh > 0 && (!da.has(s.provider) || !fx[d.id])) eintraege.push({ datum: d.date, anbieter: st.providers.find((p: any) => p.id === s.provider)?.name || "unbekannt", kwh: +s.kwh, kosten: s.price === "" || s.price == null || !Number.isFinite(+s.price) ? null : +s.price * +s.kwh });
+      for (const s of d.done ?? []) {
+        if (+s.kwh > 0 && (!da.has(s.provider) || !fx[d.id])) {
+          eintraege.push({
+            datum: d.date,
+            anbieter: st.providers.find((p: any) => p.id === s.provider)?.name || "unbekannt",
+            kwh: +s.kwh,
+            kosten: s.price === "" || s.price == null || !Number.isFinite(+s.price) ? null : +s.price * +s.kwh,
+          });
+        }
+      }
     }
+
     for (const e of eintraege) {
-      const k = `${e.datum}|${e.anbieter}|${e.kwh.toFixed(2)}`, n = (hier.get(k) ?? 0) + 1; hier.set(k, n);
-      if (n > (anzahl.get(k) ?? 0)) { anzahl.set(k, n); alle.push(e); }
+      const k = `${e.datum}|${e.anbieter}|${e.kwh.toFixed(2)}`;
+      const n = (hier.get(k) ?? 0) + 1;
+      hier.set(k, n);
+      if (n > (anzahl.get(k) ?? 0)) {
+        anzahl.set(k, n);
+        alle.push(e);
+      }
     }
   }
+
   return alle.sort((a, b) => a.datum.localeCompare(b.datum));
 }
 
 // Von Hand eingetragene Ladungen unterwegs.
-export function eigeneLadungen(): LadungUnterwegs[] { try { const l = JSON.parse(getSettingRaw(EIGENE) || "[]"); return Array.isArray(l) ? l : []; } catch { return []; } }
+export function eigeneLadungen(): LadungUnterwegs[] {
+  try {
+    const l = JSON.parse(getSettingRaw(EIGENE) || "[]");
+    return Array.isArray(l) ? l : [];
+  } catch {
+    return [];
+  }
+}
+
 // Ladung unterwegs anlegen oder ändern. Wirft bei unbrauchbaren Angaben.
 export function speichereLadung(x: any): LadungUnterwegs {
-  const kwh = Number(x?.kwh), ohne = x?.kosten == null || x.kosten === "", kosten = ohne ? null : Number(x.kosten), datum = String(x?.datum ?? "");
-  if (!TAG.test(datum) || Number.isNaN(Date.parse(`${datum}T12:00:00Z`)) || new Date(`${datum}T12:00:00Z`).toISOString().slice(0, 10) !== datum) throw new Error("Das Datum ist ungültig.");
+  const kwh = Number(x?.kwh);
+  const ohne = x?.kosten == null || x.kosten === "";
+  const kosten = ohne ? null : Number(x.kosten);
+  const datum = String(x?.datum ?? "");
+  if (
+    !TAG.test(datum) ||
+    Number.isNaN(Date.parse(`${datum}T12:00:00Z`)) ||
+    new Date(`${datum}T12:00:00Z`).toISOString().slice(0, 10) !== datum
+  ) {
+    throw new Error("Das Datum ist ungültig.");
+  }
+
   if (typeof x?.kwh === "object" || !(kwh > 0 && kwh <= 1000)) throw new Error("Trage die geladene Menge in kWh ein.");
   if (kosten != null && !(kosten >= 0 && kosten <= 10000)) throw new Error("Die Kosten sind ungültig.");
-  const liste = eigeneLadungen(), alt = typeof x?.id === "string" ? liste.find((l) => l.id === x.id) : undefined;
+  const liste = eigeneLadungen();
+  const alt = typeof x?.id === "string" ? liste.find((l) => l.id === x.id) : undefined;
   if (typeof x?.id === "string" && !alt) throw new Error("Diesen Ladevorgang gibt es nicht mehr.");
-  const neu: LadungUnterwegs = { id: alt?.id ?? randomUUID(), datum, anbieter: String(x?.anbieter ?? "").trim().slice(0, 80) || "Unterwegs", kwh, kosten };
-  setSettingRaw(EIGENE, JSON.stringify([...liste.filter((l) => l !== alt), neu])); return neu;
+  const neu: LadungUnterwegs = {
+    id: alt?.id ?? randomUUID(),
+    datum,
+    anbieter:
+      String(x?.anbieter ?? "")
+        .trim()
+        .slice(0, 80) || "Unterwegs",
+    kwh,
+    kosten,
+  };
+
+  setSettingRaw(EIGENE, JSON.stringify([...liste.filter((l) => l !== alt), neu]));
+  return neu;
 }
+
 // Ladung unterwegs löschen.
-export function loescheLadung(id: string): void { setSettingRaw(EIGENE, JSON.stringify(eigeneLadungen().filter((l) => l.id !== id))); }
+export function loescheLadung(id: string): void {
+  setSettingRaw(EIGENE, JSON.stringify(eigeneLadungen().filter((l) => l.id !== id)));
+}

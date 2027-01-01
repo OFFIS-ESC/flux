@@ -7,27 +7,60 @@ import type { Request, Response, NextFunction } from "express";
 import * as db from "./db.js";
 import { stoerung } from "./stoerungen.js";
 
-const kurz = (e: any) => String(e?.stack ?? e?.message ?? e).split("\n").slice(0, 4).map((z) => z.trim()).join(" | ").slice(0, 900);
+const kurz = (e: any) =>
+  String(e?.stack ?? e?.message ?? e)
+    .split("\n")
+    .slice(0, 4)
+    .map((z) => z.trim())
+    .join(" | ")
+    .slice(0, 900);
+
 const HILFE = "Wenn es öfter vorkommt, melde es bitte auf GitHub. Die Einzelheiten stehen unter Hilfe, Debugging.";
 
 // Nicht behandelte Fehler abfangen und melden, statt FLUX zu beenden.
 export function fangeProgrammfehler(): void {
   // Eine vergessene Fehlerbehandlung an einer Stelle soll nicht alles beenden.
   process.on("unhandledRejection", (e) => {
-    console.error("Unerwarteter Fehler:", e); db.addLog(db.LOG_LEVELS.error, "server", `Unerwarteter Fehler: ${kurz(e)}`);
-    stoerung("intern", { stufe: "warnung", ereignis: true, titel: "In FLUX ist ein unerwarteter Fehler aufgetreten", folge: "Eine einzelne Aufgabe wurde abgebrochen. FLUX läuft weiter.", tun: HILFE, detail: String((e as any)?.message ?? e).slice(0, 300) });
+    console.error("Unerwarteter Fehler:", e);
+    db.addLog(db.LOG_LEVELS.error, "server", `Unerwarteter Fehler: ${kurz(e)}`);
+    stoerung("intern", {
+      stufe: "warnung",
+      ereignis: true,
+      titel: "In FLUX ist ein unerwarteter Fehler aufgetreten",
+      folge: "Eine einzelne Aufgabe wurde abgebrochen. FLUX läuft weiter.",
+      tun: HILFE,
+      detail: String((e as any)?.message ?? e).slice(0, 300),
+    });
   });
+
   // Hier ist der Zustand des Programms ungewiss: festhalten und neu starten lassen.
   process.on("uncaughtException", (e) => {
     console.error("FLUX beendet sich nach einem Fehler:", e);
-    try { db.addLog(db.LOG_LEVELS.error, "server", `Absturz: ${kurz(e)}`); db.setSettingRaw("absturz", JSON.stringify({ am: Date.now(), text: String(e?.message ?? e).slice(0, 300) })); } catch { /* steht auf der Konsole */ }
+    try {
+      db.addLog(db.LOG_LEVELS.error, "server", `Absturz: ${kurz(e)}`);
+      db.setSettingRaw("absturz", JSON.stringify({ am: Date.now(), text: String(e?.message ?? e).slice(0, 300) }));
+    } catch {
+      /* steht auf der Konsole */
+    }
+
     process.exit(1);
   });
+
   try {
-    const a = JSON.parse(db.getSettingRaw("absturz") || "null"); if (!a) return;
+    const a = JSON.parse(db.getSettingRaw("absturz") || "null");
+    if (!a) return;
     db.setSettingRaw("absturz", "");
-    stoerung("absturz", { stufe: "fehler", ereignis: true, titel: "FLUX ist abgestürzt und wurde neu gestartet", folge: "Für die Zeit dazwischen fehlen Messwerte, und es liefen keine Regeln.", tun: HILFE, detail: `${new Date(a.am).toLocaleString("de-DE")}: ${a.text}` });
-  } catch { /* unlesbarer Merker */ }
+    stoerung("absturz", {
+      stufe: "fehler",
+      ereignis: true,
+      titel: "FLUX ist abgestürzt und wurde neu gestartet",
+      folge: "Für die Zeit dazwischen fehlen Messwerte, und es liefen keine Regeln.",
+      tun: HILFE,
+      detail: `${new Date(a.am).toLocaleString("de-DE")}: ${a.text}`,
+    });
+  } catch {
+    /* unlesbarer Merker */
+  }
 }
 
 // Letzte Station für Fehler in Routen: ins Protokoll schreiben und verständlich antworten.

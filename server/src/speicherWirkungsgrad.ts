@@ -38,14 +38,22 @@ export function speicherWirkungsgrad(): SpeicherWirkungsgrad {
   const { bis } = db.dayBounds(iso(new Date()));
   // Untergeordnete Zähler messen denselben Speicher ein zweites Mal.
   const ids = new Set(
-    db.loadSources().filter((s) => s.role === "acBattery" && !s.subordinateOf).map((s) => s.id)
+    db
+      .loadSources()
+      .filter((s) => s.role === "acBattery" && !s.subordinateOf)
+      .map((s) => s.id),
   );
+
   let ladung = 0;
   let entladung = 0;
   for (const r of db.getConsumerTagesSummen(von, bis)) {
-    if (ids.has(r.consumer)) ladung += r.kwh;
-    else if (r.consumer.endsWith("::feedin") && ids.has(r.consumer.slice(0, -"::feedin".length))) entladung += r.kwh;
+    if (ids.has(r.consumer)) {
+      ladung += r.kwh;
+    } else if (r.consumer.endsWith("::feedin") && ids.has(r.consumer.slice(0, -"::feedin".length))) {
+      entladung += r.kwh;
+    }
   }
+
   const wert = wirkungsgradAus(ladung, entladung);
   cache = { zeit: Date.now(), wert };
   return wert;

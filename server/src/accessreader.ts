@@ -16,8 +16,8 @@ import { leserBasis } from "./mqttZugang.js";
 
 export interface ReaderStatus {
   sourceId: string;
-  online: boolean | null;      // aus dem retained status-Topic (null = unbekannt)
-  uptimeS?: number | null;     // Uptime (s) aus dem JSON-Heartbeat, falls gesendet
+  online: boolean | null; // aus dem retained status-Topic (null = unbekannt)
+  uptimeS?: number | null; // Uptime (s) aus dem JSON-Heartbeat, falls gesendet
   letztesEreignis?: { art: "card" | "pin"; wert: string; bits?: number; ts: string; ergebnis?: string };
   // Diagnose: ob auf dem konfigurierten Basis-Topic jemals eine Nachricht eintraf
   // (hilft, einen falsch gesetzten Topic-Namen zu erkennen), plus das Basis-Topic.
@@ -30,24 +30,40 @@ const status = new Map<string, ReaderStatus>();
 // Letzte Meldung je Leser. Ein gespeichertes „online“ allein beweist nicht, dass er noch lebt.
 const zuletzt = new Map<string, { ts: number; herzschlag: boolean; offlineSeit?: number }>();
 const STILLE_MS = 90_000; // der Leser meldet sich alle 20 s
+
 function gemeldet(src: SourceConfig, topic: string, payload: string): void {
-  const v = zuletzt.get(src.id), jetzt = Date.now(), an = topic.endsWith("/status") ? statusIstOnline(payload) : true;
-  zuletzt.set(src.id, { ts: jetzt, herzschlag: (v?.herzschlag ?? false) || (topic.endsWith("/status") && statusUptime(payload) !== null), offlineSeit: an === false ? v?.offlineSeit ?? jetzt : undefined });
+  const v = zuletzt.get(src.id);
+  const jetzt = Date.now();
+  const an = topic.endsWith("/status") ? statusIstOnline(payload) : true;
+  zuletzt.set(src.id, {
+    ts: jetzt,
+    herzschlag: (v?.herzschlag ?? false) || (topic.endsWith("/status") && statusUptime(payload) !== null),
+    offlineSeit: an === false ? (v?.offlineSeit ?? jetzt) : undefined,
+  });
 }
+
 // Seit wann ist der Leser weg, und woran merkt man es? null = alles in Ordnung.
 // Leser ohne regelmäßige Meldung gelten bis zu ihrer Abmeldung als erreichbar.
-export function leserAusfall(src: SourceConfig, start: number, jetzt = Date.now()): { seit: number; text: string } | null {
+export function leserAusfall(
+  src: SourceConfig,
+  start: number,
+  jetzt = Date.now(),
+): { seit: number; text: string } | null {
   const z = zuletzt.get(src.id);
   if (!z) return { seit: start, text: `Seit dem Start von FLUX keine Meldung auf ${topicBase(src)}/status` };
   if (z.offlineSeit) return { seit: z.offlineSeit, text: "Der Leser ist nicht mehr mit dem MQTT-Broker verbunden" };
   return z.herzschlag && jetzt - z.ts > STILLE_MS ? { seit: z.ts, text: "Der Leser meldet sich nicht mehr" } : null;
 }
+
 // Callback, den Schritt 2 (Whitelist/Aktionen) setzt. Bekommt das Ereignis und
 // entscheidet über Ergebnis + Feedback. In Schritt 1 nur Protokollierung.
 type EreignisHook = (src: SourceConfig, art: "card" | "pin", wert: string, bits: number | undefined) => void;
 let ereignisHook: EreignisHook | null = null;
+
 // Wer entscheidet über gelesene Karten und PINs? Gesetzt von accesscontrol.ts.
-export function setAccessEreignisHook(fn: EreignisHook): void { ereignisHook = fn; }
+export function setAccessEreignisHook(fn: EreignisHook): void {
+  ereignisHook = fn;
+}
 
 // Basis-Topic einer Reader-Quelle (ohne Suffix), Default "zutritt/reader".
 function topicBase(src: SourceConfig): string {
@@ -67,8 +83,11 @@ function statusIstOnline(payload: string): boolean | null {
     try {
       const j = JSON.parse(t);
       if (typeof j?.status === "string") return j.status.trim().toLowerCase() === "online";
-    } catch { /* kein gültiges JSON */ }
+    } catch {
+      /* kein gültiges JSON */
+    }
   }
+
   return null;
 }
 
@@ -80,7 +99,9 @@ function statusUptime(payload: string): number | null {
     const j = JSON.parse(t);
     const u = Number(j?.uptime);
     return Number.isFinite(u) ? u : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 // Eine Reader-Quelle für den Empfang registrieren (Abos + lokaler Listener).
@@ -101,10 +122,14 @@ export function registriereReader(src: SourceConfig): void {
       if (!zuletzt.has(src.id)) gemeldet(src, `${base}/status`, cached);
       status.set(src.id, st);
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
+
   const extern = !!src.geraeteMqttExtern && !!src.geraeteMqttHost;
   if (extern) {
-    const host = src.geraeteMqttHost!; const port = src.geraeteMqttPort ?? 1883;
+    const host = src.geraeteMqttHost!;
+    const port = src.geraeteMqttPort ?? 1883;
     subscribeExternal(host, port, `${base}/card`);
     subscribeExternal(host, port, `${base}/pin`);
     subscribeExternal(host, port, `${base}/status`);
@@ -127,9 +152,11 @@ function verarbeite(src: SourceConfig, topic: string, payload: string): void {
     status.set(src.id, st);
     return;
   }
+
   if (topic === `${base}/card` || topic === `${base}/pin`) {
     let art: "card" | "pin" = topic.endsWith("/pin") ? "pin" : "card";
-    let wert = ""; let bits: number | undefined;
+    let wert = "";
+    let bits: number | undefined;
     try {
       const j = JSON.parse(payload);
       wert = String(j.value ?? "");
@@ -141,13 +168,18 @@ function verarbeite(src: SourceConfig, topic: string, payload: string): void {
     } catch {
       wert = payload.trim();
     }
+
     if (!wert) return;
     // Protokollieren (Schritt 1). Ergebnis/Name folgen in Schritt 2.
     db.addAccessLog({ sourceId: src.id, ts: jetztIso, art, wert, bits });
     st.letztesEreignis = { art, wert, bits, ts: jetztIso };
     status.set(src.id, st);
     // Schritt-2-Hook (Whitelist/Aktionen/Feedback), falls gesetzt.
-    try { ereignisHook?.(src, art, wert, bits); } catch { /* ignore */ }
+    try {
+      ereignisHook?.(src, art, wert, bits);
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -163,7 +195,10 @@ export function sendeFeedback(src: SourceConfig, result: "ok" | "denied" | "wait
 }
 
 // Letzter bekannter Zustand eines Lesers.
-export function getReaderStatus(sourceId: string): ReaderStatus | undefined { return status.get(sourceId); }
+export function getReaderStatus(sourceId: string): ReaderStatus | undefined {
+  return status.get(sourceId);
+}
+
 // Zustand aller Leser, abgeglichen mit den zuletzt gemeldeten Nachrichten am Broker.
 export function getAllReaderStatus(): ReaderStatus[] {
   // Vor der Rückgabe den Online-Status mit dem retained Broker-Cache abgleichen,
@@ -182,16 +217,25 @@ export function getAllReaderStatus(): ReaderStatus[] {
           const up = statusUptime(cached);
           if (up !== null) st.uptimeS = up;
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
+
     // Diagnose: kam auf irgendeinem der erwarteten Topics jemals eine Nachricht an?
     st.topicBasis = base;
     try {
-      st.nachrichtenEmpfangen = !!(getLastPayload(`${base}/status`) ?? getLastPayload(`${base}/card`) ?? getLastPayload(`${base}/pin`))
-        || st.online !== null || st.letztesEreignis != null;
-    } catch { /* ignore */ }
+      st.nachrichtenEmpfangen =
+        !!(getLastPayload(`${base}/status`) ?? getLastPayload(`${base}/card`) ?? getLastPayload(`${base}/pin`)) ||
+        st.online !== null ||
+        st.letztesEreignis != null;
+    } catch {
+      /* ignore */
+    }
+
     status.set(src.id, st);
   }
+
   return [...status.values()].map((st) => {
     const q = quellen.find((s) => s.id === st.sourceId);
     return st.online && q && leserAusfall(q, 0) ? { ...st, online: false } : st;
@@ -201,6 +245,7 @@ export function getAllReaderStatus(): ReaderStatus[] {
 // Initialisierung: lokalen Broker-Listener anmelden. Für jede eingehende lokale
 // Nachricht prüfen, ob sie zu einer Reader-Quelle gehört.
 let quellenGetter: (() => SourceConfig[]) | null = null;
+
 // Meldet die Leser am eingebauten Broker an und abonniert die an fremden Brokern.
 export function initAccessReader(getQuellen: () => SourceConfig[]): void {
   quellenGetter = getQuellen;
@@ -209,12 +254,16 @@ export function initAccessReader(getQuellen: () => SourceConfig[]): void {
     for (const src of quellen) {
       if (src.role !== "accessReader") continue;
       const base = topicBase(src);
-      if (topic.startsWith(base + "/")) { verarbeite(src, topic, payload); break; }
+      if (topic.startsWith(base + "/")) {
+        verarbeite(src, topic, payload);
+        break;
+      }
     }
   });
+
   // Externe Reader abonnieren + deren Nachrichten pollen (der externe Client
   // cached die letzte Nachricht; wir prüfen im Poll-Zyklus auf Änderungen).
-  for (const src of (getQuellen() ?? [])) {
+  for (const src of getQuellen() ?? []) {
     if (src.role === "accessReader") registriereReader(src);
   }
 }
@@ -223,13 +272,15 @@ export function initAccessReader(getQuellen: () => SourceConfig[]): void {
 // verarbeiten (wird vom Poller regelmäßig aufgerufen). Verhindert Doppel-
 // verarbeitung über einen einfachen Payload-Vergleich je Topic.
 const externLetzte = new Map<string, string>();
+
 // Nachrichten von Lesern an fremden Brokern abholen. Läuft alle zwei Sekunden (start.ts).
 export function pollExterneReader(): void {
   const quellen = quellenGetter?.() ?? [];
   for (const src of quellen) {
     if (src.role !== "accessReader" || !src.geraeteMqttExtern || !src.geraeteMqttHost) continue;
     const base = topicBase(src);
-    const host = src.geraeteMqttHost; const port = src.geraeteMqttPort ?? 1883;
+    const host = src.geraeteMqttHost;
+    const port = src.geraeteMqttPort ?? 1883;
     for (const suffix of ["card", "pin", "status"]) {
       const topic = `${base}/${suffix}`;
       const payload = getExternalPayload(host, port, topic);

@@ -8,25 +8,35 @@
 
 import https from "node:https";
 
-export interface FuelConfig { apiKey: string; stationId: string; }
+export interface FuelConfig {
+  apiKey: string;
+  stationId: string;
+}
 
 // Alle konfigurierten Tankstellen-UUIDs einer Quelle (aus fuelStationIds, mehrzeilig
 // oder kommagetrennt; Fallback auf das alte Einzelfeld fuelStationId).
 export function parseStationIds(src: { fuelStationIds?: string; fuelStationId?: string }): string[] {
   const roh = (src.fuelStationIds ?? "").trim();
   const liste = roh
-    ? roh.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean)
-    : (src.fuelStationId ? [src.fuelStationId.trim()] : []);
+    ? roh
+        .split(/[\s,;]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : src.fuelStationId
+      ? [src.fuelStationId.trim()]
+      : [];
+
   // Duplikate entfernen, Reihenfolge erhalten.
   return [...new Set(liste)];
 }
+
 export interface FuelPreise {
   ok: boolean;
-  e5?: number | null;      // Euro/Liter (oder null = führt die Sorte nicht)
+  e5?: number | null; // Euro/Liter (oder null = führt die Sorte nicht)
   e10?: number | null;
   diesel?: number | null;
-  status?: string;         // "open" | "closed" | "no prices"
-  stationName?: string;    // Name/Ort der Tankstelle (aus detail.php, gecacht)
+  status?: string; // "open" | "closed" | "no prices"
+  stationName?: string; // Name/Ort der Tankstelle (aus detail.php, gecacht)
   error?: string;
 }
 
@@ -37,11 +47,19 @@ function httpsGetJson(url: string, timeoutMs = 10000): Promise<any> {
       res.on("data", (c) => (b += c));
       res.on("end", () => {
         if ((res.statusCode ?? 500) >= 400) return reject(new Error(`HTTP ${res.statusCode}`));
-        try { resolve(JSON.parse(b)); } catch (e: any) { reject(new Error("Ungültige JSON-Antwort")); }
+        try {
+          resolve(JSON.parse(b));
+        } catch (e: any) {
+          reject(new Error("Ungültige JSON-Antwort"));
+        }
       });
     });
+
     req.on("error", (e) => reject(e));
-    req.on("timeout", () => { req.destroy(); reject(new Error("Zeitüberschreitung")); });
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("Zeitüberschreitung"));
+    });
   });
 }
 
@@ -64,7 +82,9 @@ export async function readFuelPrices(cfg: FuelConfig): Promise<FuelPreise> {
     return {
       ok: true,
       status: p.status,
-      e5: toNum(p.e5), e10: toNum(p.e10), diesel: toNum(p.diesel),
+      e5: toNum(p.e5),
+      e10: toNum(p.e10),
+      diesel: toNum(p.diesel),
     };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? "Spritpreis-Abruf fehlgeschlagen" };
@@ -73,8 +93,14 @@ export async function readFuelPrices(cfg: FuelConfig): Promise<FuelPreise> {
 
 // Stammdaten der Tankstelle (Name/Marke/Ort) einmalig über detail.php holen.
 // Diese ändern sich nicht, daher wird das Ergebnis je Station gecacht.
-export interface FuelStation { name?: string; brand?: string; place?: string; }
+export interface FuelStation {
+  name?: string;
+  brand?: string;
+  place?: string;
+}
+
 const stationCache = new Map<string, FuelStation>();
+
 // Name und Ort einer Tankstelle. Wird nur einmal abgefragt.
 export async function readFuelStation(cfg: FuelConfig): Promise<FuelStation> {
   if (!cfg.apiKey || !cfg.stationId) return {};
@@ -87,15 +113,24 @@ export async function readFuelStation(cfg: FuelConfig): Promise<FuelStation> {
     const st: FuelStation = { name: j.station.name, brand: j.station.brand, place: j.station.place };
     stationCache.set(cfg.stationId, st);
     return st;
-  } catch { return {}; }
+  } catch {
+    return {};
+  }
 }
 
 // Zustände aller Spritpreis-Quellen zwischenspeichern (für Kachel/Seite/Regeln).
 const states = new Map<string, FuelPreise & { ts: number }>();
+
 // Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
-export function setFuelState(sourceId: string, p: FuelPreise): void { states.set(sourceId, { ...p, ts: Date.now() }); }
+export function setFuelState(sourceId: string, p: FuelPreise): void {
+  states.set(sourceId, { ...p, ts: Date.now() });
+}
+
 // Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
-export function getFuelState(sourceId: string): (FuelPreise & { ts: number }) | undefined { return states.get(sourceId); }
+export function getFuelState(sourceId: string): (FuelPreise & { ts: number }) | undefined {
+  return states.get(sourceId);
+}
+
 // Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllFuelStates(): Array<{ sourceId: string } & FuelPreise & { ts: number }> {
   return [...states.entries()].map(([sourceId, s]) => ({ sourceId, ...s }));

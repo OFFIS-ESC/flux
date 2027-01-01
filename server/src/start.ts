@@ -13,10 +13,22 @@ import { schutzAktiv, startpasswortGilt } from "./auth.js";
 import { getLetzteCo2Intensitaet, holeCo2Intensitaet, setLetzteCo2Intensitaet } from "./co2.js";
 import { ALS_APP, DEMO, PORT, BROKER_PORT, BROKER_UMGEZOGEN, MOSQUITTO_PORTS } from "./config.js";
 import * as db from "./db.js";
-import { getEebusState, loadEebusConfig, setLimitFlankeHandler, setLppUmsetzung, stelleLimitsWiederHer, tickEebus } from "./eebus.js";
+import {
+  getEebusState,
+  loadEebusConfig,
+  setLimitFlankeHandler,
+  setLppUmsetzung,
+  stelleLimitsWiederHer,
+  tickEebus,
+} from "./eebus.js";
 import { parseStationIds, readFuelPrices, readFuelStation, setFuelState } from "./fuel.js";
 import { sendHeishaCommands } from "./heishaControl.js";
-import { loadLpcMonitorConfig, setLpcIstLeistungProvider, setLpcTeilLeistungProvider, tickLpcMonitor } from "./lpcMonitor.js";
+import {
+  loadLpcMonitorConfig,
+  setLpcIstLeistungProvider,
+  setLpcTeilLeistungProvider,
+  tickLpcMonitor,
+} from "./lpcMonitor.js";
 import { loadLppControlConfig, setIstLeistungProvider, setLppLimit } from "./lppControl.js";
 import { starteHomeAssistant } from "./homeassistant.js";
 import { starteEingang } from "./homeassistant/eingang.js";
@@ -33,15 +45,30 @@ import { systemStandort } from "./systeme/zugriff.js";
 import { readSource } from "./fetcher.js";
 import { readPleosData, setPleosState } from "./pleos.js";
 import {
-  getCtFadeout, getCtNoAcCharge, getCtNoAcDischarge, getCtSinkInfo, getDiscoverySinkInfo, getSources, powerOf,
-  setCtFadeout, setCtNoAcCharge, setCtNoAcDischarge,
+  getCtFadeout,
+  getCtNoAcCharge,
+  getCtNoAcDischarge,
+  getCtSinkInfo,
+  getDiscoverySinkInfo,
+  getSources,
+  powerOf,
+  setCtFadeout,
+  setCtNoAcCharge,
+  setCtNoAcDischarge,
 } from "./poller.js";
 import { berechneUndUebernehmeFahrplan, sendAutoFahrplanNotify } from "./routen/fahrplan.js";
 import { holeWetterKonfiguriert } from "./routen/photovoltaik.js";
 import { aktualisierePrognoseRoh, ladePrognoseRohPersistiert, sammleSteuerDaten } from "./routen/prognosedaten.js";
 import {
-  manualTrigger, runAccessAction, setCtFadeoutProvider, setCtFadeStateProvider, setCtNoAcChargeProvider,
-  setCtNoAcChargeStateProvider, setCtNoAcDischargeProvider, setCtNoAcDischargeStateProvider, setWpControlProvider,
+  manualTrigger,
+  runAccessAction,
+  setCtFadeoutProvider,
+  setCtFadeStateProvider,
+  setCtNoAcChargeProvider,
+  setCtNoAcChargeStateProvider,
+  setCtNoAcDischargeProvider,
+  setCtNoAcDischargeStateProvider,
+  setWpControlProvider,
   setWwBoostProvider,
 } from "./rules.js";
 import { startShellyDiscovery } from "./shellyudp.js";
@@ -59,39 +86,99 @@ import { steuerWp } from "./wpGeraet.js";
 export function starteDienste(): void {
   console.log(`FLUX läuft auf http://localhost:${PORT}`);
   db.addLog(db.LOG_LEVELS.info, "server", `FLUX ${APP_VERSION} gestartet auf Port ${PORT}`);
-  if (startpasswortGilt() && !ALS_APP) console.log("Startpasswort: flux. FLUX fragt nach der ersten Anmeldung nach einem eigenen.");
-  if (!schutzAktiv()) console.log("Hinweis: FLUX ist ohne Anmeldung erreichbar. Ein Passwort setzt du unter Einstellungen, Nutzer & Zugriff.");
+  if (startpasswortGilt() && !ALS_APP) {
+    console.log("Startpasswort: flux. FLUX fragt nach der ersten Anmeldung nach einem eigenen.");
+  }
+  if (!schutzAktiv()) {
+    console.log(
+      "Hinweis: FLUX ist ohne Anmeldung erreichbar. Ein Passwort setzt du unter Einstellungen, Nutzer & Zugriff.",
+    );
+  }
+
   if (!DEMO) starteUpdateSuche(APP_VERSION);
-  void starteEingang(); starteSysteme();
-  setTimeout(() => { void starteHomeAssistant(); }, 15000); // erst, wenn die Quellen gelesen sind
+  void starteEingang();
+  starteSysteme();
+  setTimeout(() => {
+    void starteHomeAssistant();
+  }, 15000); // erst, wenn die Quellen gelesen sind
   // Eingebauten MQTT-Broker (Aedes) starten. Geräte publizieren
   // dort ihren Zustand; die Topics sind auf der Statusseite einsehbar.
   starteAusloeser();
-  if (BROKER_UMGEZOGEN) stoerung("mqtt_port", { stufe: "warnung", titel: `Der MQTT-Broker von FLUX hat jetzt den Port ${BROKER_PORT}`, folge: "Geräte, die noch an Port 1884 senden, erreichen FLUX nicht mehr. Der Port gehört dem Mosquitto broker.", tun: `Trage in der Konfiguration der App ${BROKER_PORT} ein, starte FLUX neu und stelle die Geräte um.`, seite: "status" }); else behoben("mqtt_port");
-  void beobachteDienst(() => reconcileMqtt(getSources())).then(() => { if (BROKER_PORT && haDienst() && MOSQUITTO_PORTS.includes(BROKER_PORT)) return sperreBroker(BROKER_PORT, `Port ${BROKER_PORT} gehört dem Mosquitto broker von Home Assistant. Trage in der Konfiguration der App 1885 ein.`);
-    if (BROKER_PORT) return startMqttBroker(BROKER_PORT).then(() => db.addLog(db.LOG_LEVELS.info, "mqtt", `MQTT-Broker gestartet auf Port ${BROKER_PORT}`));
-  }).catch((e: any) => db.addLog(db.LOG_LEVELS.warn, "mqtt", `MQTT-Broker-Start fehlgeschlagen: ${e?.message ?? e}`));
+  if (BROKER_UMGEZOGEN) {
+    stoerung("mqtt_port", {
+      stufe: "warnung",
+      titel: `Der MQTT-Broker von FLUX hat jetzt den Port ${BROKER_PORT}`,
+      folge: "Geräte, die noch an Port 1884 senden, erreichen FLUX nicht mehr. Der Port gehört dem Mosquitto broker.",
+      tun: `Trage in der Konfiguration der App ${BROKER_PORT} ein, starte FLUX neu und stelle die Geräte um.`,
+      seite: "status",
+    });
+  } else {
+    behoben("mqtt_port");
+  }
+
+  void beobachteDienst(() => reconcileMqtt(getSources()))
+    .then(() => {
+      if (BROKER_PORT && haDienst() && MOSQUITTO_PORTS.includes(BROKER_PORT)) {
+        return sperreBroker(
+          BROKER_PORT,
+          `Port ${BROKER_PORT} gehört dem Mosquitto broker von Home Assistant. Trage in der Konfiguration der App 1885 ein.`,
+        );
+      }
+
+      if (BROKER_PORT) {
+        return startMqttBroker(BROKER_PORT).then(() =>
+          db.addLog(db.LOG_LEVELS.info, "mqtt", `MQTT-Broker gestartet auf Port ${BROKER_PORT}`),
+        );
+      }
+    })
+    .catch((e: any) => db.addLog(db.LOG_LEVELS.warn, "mqtt", `MQTT-Broker-Start fehlgeschlagen: ${e?.message ?? e}`));
+
   // Zugangskontrolle: MQTT-Reader-Empfang initialisieren (nach dem Broker-Start).
-  try { initAccessReader(() => getSources()); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Reader-Init fehlgeschlagen: ${e?.message ?? e}`); }
+  try {
+    initAccessReader(() => getSources());
+  } catch (e: any) {
+    db.addLog(db.LOG_LEVELS.warn, "access", `Reader-Init fehlgeschlagen: ${e?.message ?? e}`);
+  }
+
   // Zugangskontrolle Schritt 2: Whitelist-Auswertung + Aktions-/Regel-Runner.
   try {
     setAccessAktionRunner((action, triggerId) => runAccessAction(action, getSources(), triggerId));
-    setAccessRegelTrigger((ruleId) => { void manualTrigger(ruleId, true); });
+    setAccessRegelTrigger((ruleId) => {
+      void manualTrigger(ruleId, true);
+    });
     initAccessControl();
-  } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Zugangskontroll-Init fehlgeschlagen: ${e?.message ?? e}`); }
+  } catch (e: any) {
+    db.addLog(db.LOG_LEVELS.warn, "access", `Zugangskontroll-Init fehlgeschlagen: ${e?.message ?? e}`);
+  }
+
   // Externe Reader-Broker regelmäßig auf neue Ereignisse prüfen (der lokale
   // Broker liefert über den Listener sofort; extern wird gepollt).
-  setInterval(ueberwacht("zugang:abruf", "Die Zugangskontrolle liest nicht", "Tags und PINs werden womöglich nicht erkannt.", pollExterneReader), 2000);
+  setInterval(
+    ueberwacht(
+      "zugang:abruf",
+      "Die Zugangskontrolle liest nicht",
+      "Tags und PINs werden womöglich nicht erkannt.",
+      pollExterneReader,
+    ),
+    2000,
+  );
 
   // CO₂-Intensität (ENTSO-E) stündlich abrufen und je Viertelstunde mit dem
   // aktuellen Netzbezug verrechnen. Nur wenn ein Token konfiguriert ist.
-  const co2Abruf = ueberwacht("co2", "Die CO₂-Werte des Stromnetzes fehlen", "Die CO₂-Bilanz rechnet mit dem letzten bekannten Wert weiter.", async () => {
-    const token = getSources().find((s) => s.role === "entsoe" && s.enabled !== false)?.entsoeToken ?? "";
-    if (!token) return;
-    const r = await holeCo2Intensitaet({ token });
-    if (!r.ok) throw new Error(r.error ?? "ENTSO-E lieferte keine Werte");
-    if (r.gPerKwh != null) setLetzteCo2Intensitaet(r.gPerKwh);
-  }, { ab: 3 });
+  const co2Abruf = ueberwacht(
+    "co2",
+    "Die CO₂-Werte des Stromnetzes fehlen",
+    "Die CO₂-Bilanz rechnet mit dem letzten bekannten Wert weiter.",
+    async () => {
+      const token = getSources().find((s) => s.role === "entsoe" && s.enabled !== false)?.entsoeToken ?? "";
+      if (!token) return;
+      const r = await holeCo2Intensitaet({ token });
+      if (!r.ok) throw new Error(r.error ?? "ENTSO-E lieferte keine Werte");
+      if (r.gPerKwh != null) setLetzteCo2Intensitaet(r.gPerKwh);
+    },
+    { ab: 3 },
+  );
+
   co2Abruf();
   setInterval(co2Abruf, 60 * 60 * 1000); // stündlich
 
@@ -100,21 +187,57 @@ export function starteDienste(): void {
   // regelmäßig (alle 15 min) aktualisieren. So lädt die Seite ohne Wartezeit.
   // Wetter regelmäßig abrufen und persistieren (neue Prognose überschreibt alte).
   // Bright Sky aktualisiert die DWD-Vorhersage ~4x täglich; stündlich reicht.
-  const wetter = ueberwacht("wetter", "Die Wettervorhersage kommt nicht an", "Wetterseite und Fahrplan der Wärmepumpe nutzen den letzten Stand.", async () => {
-    const w = await holeWetterKonfiguriert(7, true, 14); if (!w.ok && !w.keineQuelle) throw new Error(w.error);
-  }, { ab: 2 });
-  setTimeout(wetter, 12000); setInterval(wetter, 60 * 60 * 1000);
+  const wetter = ueberwacht(
+    "wetter",
+    "Die Wettervorhersage kommt nicht an",
+    "Wetterseite und Fahrplan der Wärmepumpe nutzen den letzten Stand.",
+    async () => {
+      const w = await holeWetterKonfiguriert(7, true, 14);
+      if (!w.ok && !w.keineQuelle) throw new Error(w.error);
+    },
+    { ab: 2 },
+  );
 
-  setInterval(() => { try { merkeSollwerte(); } catch { /* beim nächsten Mal */ } }, 10 * 60 * 1000); // Solltemperaturen der Räume für die Heizlast
+  setTimeout(wetter, 12000);
+  setInterval(wetter, 60 * 60 * 1000);
+
+  setInterval(
+    () => {
+      try {
+        merkeSollwerte();
+      } catch {
+        /* beim nächsten Mal */
+      }
+    },
+    10 * 60 * 1000,
+  ); // Solltemperaturen der Räume für die Heizlast
 
   ladePrognoseRohPersistiert();
-  const prognose = ueberwacht("fahrplan:daten", "Die Daten für den Fahrplan werden nicht aktualisiert", "Der Fahrplan der Wärmepumpe rechnet mit dem letzten Stand.", aktualisierePrognoseRoh, { ab: 2 });
-  setTimeout(prognose, 8000); setInterval(prognose, 15 * 60 * 1000); // kurz nach Start, dann alle 15 min
+  const prognose = ueberwacht(
+    "fahrplan:daten",
+    "Die Daten für den Fahrplan werden nicht aktualisiert",
+    "Der Fahrplan der Wärmepumpe rechnet mit dem letzten Stand.",
+    aktualisierePrognoseRoh,
+    { ab: 2 },
+  );
+
+  setTimeout(prognose, 8000);
+  setInterval(prognose, 15 * 60 * 1000); // kurz nach Start, dann alle 15 min
 
   // Automatische Fahrplanübernahme für den FOLGETAG: Sobald alle nötigen Prognosedaten
   // für morgen vorliegen (abends), wird der Fahrplan nach der gewählten Option berechnet
   // und für den morgigen Wochentag übernommen – der heutige Tag bleibt unangetastet.
-  const fehltFahrplan = (detail: string) => stoerung("fahrplan:auto", { stufe: "warnung", ereignis: true, titel: "Der Fahrplan der Wärmepumpe für morgen wurde nicht erstellt", folge: "Morgen gilt der bisherige Fahrplan dieses Wochentags.", tun: "Öffne den Fahrplan und übernimm bei Bedarf selbst eine Empfehlung.", detail, seite: "wp-fahrplan" });
+  const fehltFahrplan = (detail: string) =>
+    stoerung("fahrplan:auto", {
+      stufe: "warnung",
+      ereignis: true,
+      titel: "Der Fahrplan der Wärmepumpe für morgen wurde nicht erstellt",
+      folge: "Morgen gilt der bisherige Fahrplan dieses Wochentags.",
+      tun: "Öffne den Fahrplan und übernimm bei Bedarf selbst eine Empfehlung.",
+      detail,
+      seite: "wp-fahrplan",
+    });
+
   const autoFahrplanTick = async () => {
     const modus = db.getSettingRaw("autoFahrplanModus") || "aus";
     if (modus === "aus") return behoben("fahrplan:auto");
@@ -139,20 +262,31 @@ export function starteDienste(): void {
       const spotOk = !dyn || (db.getSpotpreise(morgenIso)?.prices?.length ?? 0) >= 24;
       // Für CO₂-Option muss eine echte CO₂-Prognose für morgen vorliegen.
       const co2Ok = modus !== "co2" || (basis.co2EchtBis?.[morgenIso] ?? -1) >= 0;
-      if (!tempOk || !pvOk || !spotOk || !co2Ok) { // noch nicht alle Daten da
-        if (jetzt.getHours() >= Math.max(21, abendStunde + 1)) fehltFahrplan(`Es fehlt noch: ${[!tempOk && "Temperaturvorhersage", !pvOk && "PV-Prognose", !spotOk && "Börsenpreise", !co2Ok && "CO₂-Prognose"].filter(Boolean).join(", ")}`);
+      if (!tempOk || !pvOk || !spotOk || !co2Ok) {
+        // noch nicht alle Daten da
+        if (jetzt.getHours() >= Math.max(21, abendStunde + 1)) {
+          fehltFahrplan(
+            `Es fehlt noch: ${[!tempOk && "Temperaturvorhersage", !pvOk && "PV-Prognose", !spotOk && "Börsenpreise", !co2Ok && "CO₂-Prognose"].filter(Boolean).join(", ")}`,
+          );
+        }
+
         return;
       }
+
       const erg = await berechneUndUebernehmeFahrplan(morgenIso, modus);
       if (erg.ok) {
-        behoben("fahrplan:auto"); db.setSettingRaw("autoFahrplanLetzte", morgenIso);
+        behoben("fahrplan:auto");
+        db.setSettingRaw("autoFahrplanLetzte", morgenIso);
         db.addLog(db.LOG_LEVELS.info, "autofahrplan", `Fahrplan für ${morgenIso} automatisch übernommen (${modus})`);
         void sendAutoFahrplanNotify(morgenIso, modus, erg);
-      } else fehltFahrplan((erg as any).error ?? "Die Berechnung lieferte kein Ergebnis");
+      } else {
+        fehltFahrplan((erg as any).error ?? "Die Berechnung lieferte kein Ergebnis");
+      }
     } catch (e: any) {
       fehltFahrplan(e?.message ?? String(e));
     }
   };
+
   setTimeout(autoFahrplanTick, 20000);
   setInterval(autoFahrplanTick, 20 * 60 * 1000); // alle 20 min prüfen
 
@@ -168,16 +302,31 @@ export function starteDienste(): void {
     letzterAbruf.set(src.id, Date.now());
     return true;
   };
+
   const dienst = (id: string, ok: boolean, titel: string, folge: string, fehler: string | undefined, seite: string) => {
     if (ok) return behoben(id);
-    const u = erklaere(fehler); stoerung(id, { stufe: "warnung", titel, folge, tun: u.tun ?? "Prüfe die Zugangsdaten unter Einstellungen, Quellen.", detail: mitTechnik(u), seite }, { ab: 3 });
+    const u = erklaere(fehler);
+    stoerung(
+      id,
+      {
+        stufe: "warnung",
+        titel,
+        folge,
+        tun: u.tun ?? "Prüfe die Zugangsdaten unter Einstellungen, Quellen.",
+        detail: mitTechnik(u),
+        seite,
+      },
+      { ab: 3 },
+    );
   };
+
   const fuelTick = async () => {
     for (const src of getSources().filter((s) => s.role === "fuel" && s.enabled !== false)) {
       if (!faellig(src, 300)) continue;
       await fuelAbrufEine(src);
     }
   };
+
   const fuelAbrufEine = async (src: any) => {
     // Alle konfigurierten Tankstellen dieser Quelle abrufen und je Station unter einem
     // zusammengesetzten Schlüssel (src.id::stationId) ablegen, sodass die Spritpreise-
@@ -187,57 +336,113 @@ export function starteDienste(): void {
       try {
         const cfg = { apiKey: src.fuelApiKey ?? "", stationId };
         const p = await readFuelPrices(cfg);
-        if (p.ok) { const st = await readFuelStation(cfg); if (st.name) p.stationName = st.place && !st.name.includes(st.place) ? `${st.name}, ${st.place}` : st.name; }
+        if (p.ok) {
+          const st = await readFuelStation(cfg);
+          if (st.name) p.stationName = st.place && !st.name.includes(st.place) ? `${st.name}, ${st.place}` : st.name;
+        }
         const key = `${src.id}::${stationId}`;
         setFuelState(key, p);
-        dienst(`sprit:${key}`, p.ok, `Spritpreise für „${p.stationName ?? src.label}“ kommen nicht an`, "Die Preise bleiben auf dem letzten Stand.", p.error, "spritpreise");
+        dienst(
+          `sprit:${key}`,
+          p.ok,
+          `Spritpreise für „${p.stationName ?? src.label}“ kommen nicht an`,
+          "Die Preise bleiben auf dem letzten Stand.",
+          p.error,
+          "spritpreise",
+        );
+
         if (p.ok && src.fuelPersist) {
-          const d = new Date(); const pad = (n: number) => String(n).padStart(2, "0");
+          const d = new Date();
+          const pad = (n: number) => String(n).padStart(2, "0");
           const ts = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
           db.saveFuelPrice(key, ts, p.e5 ?? null, p.e10 ?? null, p.diesel ?? null);
         }
-      } catch (e: any) { dienst(`sprit:${src.id}::${stationId}`, false, `Spritpreise für „${src.label}“ kommen nicht an`, "Die Preise bleiben auf dem letzten Stand.", e?.message, "spritpreise"); }
+      } catch (e: any) {
+        dienst(
+          `sprit:${src.id}::${stationId}`,
+          false,
+          `Spritpreise für „${src.label}“ kommen nicht an`,
+          "Die Preise bleiben auf dem letzten Stand.",
+          e?.message,
+          "spritpreise",
+        );
+      }
     }
   };
+
   // Fahrzeugdaten (Pleos): Positionsverlauf nur bei aktivierter Persistierung und
   // echter Positionsänderung.
   const pleosTick = async () => {
     for (const src of getSources().filter((s) => s.role === "pleosVehicle" && s.enabled !== false)) {
       if (!faellig(src, 300)) continue;
       try {
-        const d = istSystem(src.connection) ? await readSource(src).then((r) => autoZustand(r, systemStandort(src))) : await readPleosData({ brand: src.pleosBrand ?? "hyundai", clientId: src.pleosClientId ?? "", clientSecret: src.pleosClientSecret ?? "", vin: src.pleosVin ?? "" });
+        const d = istSystem(src.connection)
+          ? await readSource(src).then((r) => autoZustand(r, systemStandort(src)))
+          : await readPleosData({
+              brand: src.pleosBrand ?? "hyundai",
+              clientId: src.pleosClientId ?? "",
+              clientSecret: src.pleosClientSecret ?? "",
+              vin: src.pleosVin ?? "",
+            });
+
         setPleosState(src.id, d);
-        dienst(`fahrzeug:${src.id}`, d.ok, `Fahrzeugdaten von „${src.label}“ kommen nicht an`, "Ladestand und Reichweite sind veraltet, Regeln dazu lösen nicht aus.", d.error, "elektroauto");
+        dienst(
+          `fahrzeug:${src.id}`,
+          d.ok,
+          `Fahrzeugdaten von „${src.label}“ kommen nicht an`,
+          "Ladestand und Reichweite sind veraltet, Regeln dazu lösen nicht aus.",
+          d.error,
+          "elektroauto",
+        );
+
         if (d.ok && src.pleosPersistPos && d.lat != null && d.lon != null) {
-          const dt = new Date(); const pad = (n: number) => String(n).padStart(2, "0");
+          const dt = new Date();
+          const pad = (n: number) => String(n).padStart(2, "0");
           const ts = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}:00`;
           const letzte = db.getVehiclePos(src.id, "0000", "9999").slice(-1)[0];
           const gleich = letzte && Math.abs(letzte.lat - d.lat) < 0.00005 && Math.abs(letzte.lon - d.lon) < 0.00005;
           if (!gleich) db.saveVehiclePos(src.id, ts, d.lat, d.lon, d.soc ?? null);
         }
+
         // Gewählte Fahrzeug-Messwerte (persistLabels) in device_data aufzeichnen.
         if (d.ok) {
           const gewaehlt = new Set(src.persistLabels ?? []);
           if (gewaehlt.size > 0) {
             const werte: Record<string, number | null | undefined> = {
-              "Ladestand": d.soc, "Reichweite": d.rangeKm, "Kilometerstand": d.odometerKm,
-              "Ladeziel": d.limitSoc, "Ladezeit": d.timeToFullMin, "Innentemperatur": d.innenTemp,
+              Ladestand: d.soc,
+              Reichweite: d.rangeKm,
+              Kilometerstand: d.odometerKm,
+              Ladeziel: d.limitSoc,
+              Ladezeit: d.timeToFullMin,
+              Innentemperatur: d.innenTemp,
               "12-V-Batterie": d.twelveVSoc,
             };
+
             const series: Record<string, number> = {};
             for (const [label, v] of Object.entries(werte)) {
               if (gewaehlt.has(label) && typeof v === "number") series[label] = v;
             }
             if (Object.keys(series).length > 0) {
-              const dt2 = new Date(); const p2 = (n: number) => String(n).padStart(2, "0");
+              const dt2 = new Date();
+              const p2 = (n: number) => String(n).padStart(2, "0");
               const ts2 = `${dt2.getFullYear()}-${p2(dt2.getMonth() + 1)}-${p2(dt2.getDate())}T${p2(dt2.getHours())}:${p2(dt2.getMinutes())}:00`;
               db.saveDeviceDataSmart(src.id, ts2, series);
             }
           }
         }
-      } catch (e: any) { dienst(`fahrzeug:${src.id}`, false, `Fahrzeugdaten von „${src.label}“ kommen nicht an`, "Ladestand und Reichweite sind veraltet, Regeln dazu lösen nicht aus.", e?.message, "elektroauto"); }
+      } catch (e: any) {
+        dienst(
+          `fahrzeug:${src.id}`,
+          false,
+          `Fahrzeugdaten von „${src.label}“ kommen nicht an`,
+          "Ladestand und Reichweite sind veraltet, Regeln dazu lösen nicht aus.",
+          e?.message,
+          "elektroauto",
+        );
+      }
     }
   };
+
   // Direkt beim Start einmal abrufen, dann im Basistakt nach Fälligkeit.
   // Einmalige Migration der Spritpreis-Historie auf das neue Schlüsselschema
   // (src.id -> src.id::stationId). Nur bei fuel-Quellen mit genau EINER Tankstelle,
@@ -246,29 +451,63 @@ export function starteDienste(): void {
     const stationen = parseStationIds(src);
     if (stationen.length === 1) {
       const n = db.migrateFuelHistory(src.id, stationen[0]);
-      if (n > 0) db.addLog(db.LOG_LEVELS.info, "fuel", `Spritpreis-Historie migriert: ${n} Einträge für ${src.label ?? src.id}`);
+      if (n > 0) {
+        db.addLog(db.LOG_LEVELS.info, "fuel", `Spritpreis-Historie migriert: ${n} Einträge für ${src.label ?? src.id}`);
+      }
     }
   }
-  fuelTick(); pleosTick();
-  setInterval(() => { fuelTick(); pleosTick(); }, 30 * 1000);
+
+  fuelTick();
+  pleosTick();
+  setInterval(() => {
+    fuelTick();
+    pleosTick();
+  }, 30 * 1000);
 
   // Wochen-Fahrplan-Scheduler der Wärmepumpe starten (minütlicher Takt + Catch-up).
   startWpScheduler();
 
   // Fälschlich persistierte leere KPI-Tagessätze entfernen (z.B. frühere Zukunftstage).
-  try { const weg = db.cleanupLeereWpKpiTage(); if (weg > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `${weg} leere KPI-Tagessätze bereinigt`); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "wpkpi", `Bereinigung: ${e?.message ?? e}`); }
+  try {
+    const weg = db.cleanupLeereWpKpiTage();
+    if (weg > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `${weg} leere KPI-Tagessätze bereinigt`);
+  } catch (e: any) {
+    db.addLog(db.LOG_LEVELS.warn, "wpkpi", `Bereinigung: ${e?.message ?? e}`);
+  }
+
   // WP-KPI-Backfill: fehlende Tagessätze einmalig vorberechnen (verzögert, damit der
   // Start nicht blockiert). Danach sind lange Auswertungszeiträume schnell.
   setTimeout(() => {
-    backfillWpKpi().then((r) => { if (r.berechnet > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `KPI-Backfill: ${r.berechnet} Tage vorberechnet`); })
+    backfillWpKpi()
+      .then((r) => {
+        if (r.berechnet > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `KPI-Backfill: ${r.berechnet} Tage vorberechnet`);
+      })
       // Danach die modusgetrennte Außentemperatur für Alt-Tage nachtragen (für den
       // COP-Scatterplot). Rohdaten liegen vor, daher einmalig neu durchrechnen.
-      .then(() => backfillAussenTempModus()).then((r) => { if (r.aktualisiert > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `Außentemperatur-Backfill: ${r.aktualisiert} Tage ergänzt`); })
+      .then(() => backfillAussenTempModus())
+      .then((r) => {
+        if (r.aktualisiert > 0) {
+          db.addLog(db.LOG_LEVELS.info, "wpkpi", `Außentemperatur-Backfill: ${r.aktualisiert} Tage ergänzt`);
+        }
+      })
       // Danach den Heizkreispumpenverbrauch (energiePumpeKwh) für Alt-Tage nachtragen.
-      .then(() => backfillPumpeEnergie()).then((r) => { if (r.aktualisiert > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `Heizkreispumpen-Backfill: ${r.aktualisiert} Tage ergänzt`); })
-      .then(() => backfillKompressorHz()).then((r) => { if (r.aktualisiert > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `Kompressorfrequenz für ${r.aktualisiert} Tage nachgetragen`); })
-      .catch((e: any) => db.addLog(db.LOG_LEVELS.error, "wpkpi", `Nachberechnung der Kennzahlen abgebrochen: ${e?.message ?? e}`));
+      .then(() => backfillPumpeEnergie())
+      .then((r) => {
+        if (r.aktualisiert > 0) {
+          db.addLog(db.LOG_LEVELS.info, "wpkpi", `Heizkreispumpen-Backfill: ${r.aktualisiert} Tage ergänzt`);
+        }
+      })
+      .then(() => backfillKompressorHz())
+      .then((r) => {
+        if (r.aktualisiert > 0) {
+          db.addLog(db.LOG_LEVELS.info, "wpkpi", `Kompressorfrequenz für ${r.aktualisiert} Tage nachgetragen`);
+        }
+      })
+      .catch((e: any) =>
+        db.addLog(db.LOG_LEVELS.error, "wpkpi", `Nachberechnung der Kennzahlen abgebrochen: ${e?.message ?? e}`),
+      );
   }, 30000);
+
   // Verrechnung alle 5 min: die gerade abgeschlossene(n) Viertelstunde(n) aus den
   // gespeicherten Viertelstundenwerten (echte Zählerdifferenzen) mit der bekannten
   // Netzintensität verrechnen und in co2_log ablegen. Das ist robust gegen den
@@ -276,36 +515,66 @@ export function starteDienste(): void {
   // dadurch waren die meisten Viertelstunden fälschlich 0. Jetzt wird der tatsäch-
   // liche Bezug/Einspeisung/Eigenverbrauch der Viertelstunde verwendet, unabhängig
   // davon, ob zum Abfragezeitpunkt gerade Netzbezug herrscht.
-  const co2Verrechnung = ueberwacht("co2:bilanz", "Die CO₂-Bilanz wird nicht fortgeschrieben", "In der CO₂-Auswertung entstehen Lücken.", () => {
-    {
-      const intens = getLetzteCo2Intensitaet();
-      if (!intens) return;
-      const p = (n: number) => String(n).padStart(2, "0");
-      const now = new Date();
-      // Die letzten ~40 min abdecken (mehrere Viertelstunden, falls ein Tick ausfiel).
-      const von = new Date(now.getTime() - 45 * 60 * 1000);
-      const isoTs = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-      const vs = db.getViertelstunden(isoTs(von), isoTs(now));
-      // Nur abgeschlossene Viertelstunden (nicht die laufende) schreiben.
-      const laufendeVs = new Date(now); laufendeVs.setMinutes(Math.floor(now.getMinutes() / 15) * 15, 0, 0);
-      for (const v of vs) {
-        const tsVoll = v.ts.length === 16 ? `${v.ts}:00` : v.ts;
-        if (new Date(tsVoll) >= laufendeVs) continue; // laufende VS überspringen
-        const eigen = (v.verbrauchPv ?? 0) + (v.verbrauchSpeicher ?? 0);
-        db.saveCo2(tsVoll, intens.gPerKwh, v.bezogen ?? 0, v.eingespeist ?? 0, eigen);
+  const co2Verrechnung = ueberwacht(
+    "co2:bilanz",
+    "Die CO₂-Bilanz wird nicht fortgeschrieben",
+    "In der CO₂-Auswertung entstehen Lücken.",
+    () => {
+      {
+        const intens = getLetzteCo2Intensitaet();
+        if (!intens) return;
+        const p = (n: number) => String(n).padStart(2, "0");
+        const now = new Date();
+        // Die letzten ~40 min abdecken (mehrere Viertelstunden, falls ein Tick ausfiel).
+        const von = new Date(now.getTime() - 45 * 60 * 1000);
+        const isoTs = (d: Date) =>
+          `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+        const vs = db.getViertelstunden(isoTs(von), isoTs(now));
+        // Nur abgeschlossene Viertelstunden (nicht die laufende) schreiben.
+        const laufendeVs = new Date(now);
+        laufendeVs.setMinutes(Math.floor(now.getMinutes() / 15) * 15, 0, 0);
+        for (const v of vs) {
+          const tsVoll = v.ts.length === 16 ? `${v.ts}:00` : v.ts;
+          if (new Date(tsVoll) >= laufendeVs) continue; // laufende VS überspringen
+          const eigen = (v.verbrauchPv ?? 0) + (v.verbrauchSpeicher ?? 0);
+          db.saveCo2(tsVoll, intens.gPerKwh, v.bezogen ?? 0, v.eingespeist ?? 0, eigen);
+        }
       }
-    }
-  });
+    },
+  );
+
   co2Verrechnung();
   setInterval(co2Verrechnung, 5 * 60 * 1000);
-  const kaputt = (k: string, e: any) => stoerung(`einstellung:${k}`, { stufe: "fehler", titel: "Einstellungen zur Netzsteuerung sind unlesbar", folge: "FLUX verwendet die Grundeinstellung und setzt Vorgaben des Netzbetreibers womöglich nicht um.", tun: "Öffne die Netzsteuerung, prüfe die Angaben und speichere sie neu.", detail: `${k}: ${e?.message ?? e}`, seite: "eebus" });
+  const kaputt = (k: string, e: any) =>
+    stoerung(`einstellung:${k}`, {
+      stufe: "fehler",
+      titel: "Einstellungen zur Netzsteuerung sind unlesbar",
+      folge: "FLUX verwendet die Grundeinstellung und setzt Vorgaben des Netzbetreibers womöglich nicht um.",
+      tun: "Öffne die Netzsteuerung, prüfe die Angaben und speichere sie neu.",
+      detail: `${k}: ${e?.message ?? e}`,
+      seite: "eebus",
+    });
+
   // EEBUS-Konfiguration laden und periodische Prüfung (ablaufende Limits,
   // Heartbeat-Timeout) starten.
-  try { loadEebusConfig(db.getSettingRaw("eebusConfig") ?? null); } catch (e) { kaputt("eebusConfig", e); }
+  try {
+    loadEebusConfig(db.getSettingRaw("eebusConfig") ?? null);
+  } catch (e) {
+    kaputt("eebusConfig", e);
+  }
+
   // §9-Umsetzung (Growatt-Ansteuerung) laden und mit dem EEBUS-LPP-Empfang
   // verbinden.
-  try { loadLppControlConfig(db.getSettingRaw("lppControlConfig") ?? null); } catch (e) { kaputt("lppControlConfig", e); }
-  setLppUmsetzung((aktiv, wert) => { setLppLimit(aktiv, wert); });
+  try {
+    loadLppControlConfig(db.getSettingRaw("lppControlConfig") ?? null);
+  } catch (e) {
+    kaputt("lppControlConfig", e);
+  }
+
+  setLppUmsetzung((aktiv, wert) => {
+    setLppLimit(aktiv, wert);
+  });
+
   // Push-Benachrichtigung bei Netzeingriff: wenn eine §9- oder §14a-Drosselung
   // eingeht oder wieder aufgehoben wird. notifyTransition feuert nur bei der
   // Flanke und in beide Richtungen.
@@ -319,34 +588,86 @@ export function starteDienste(): void {
     const key = `eebus_limit_${useCase}`;
     const dauerTxt = dauerSek != null ? ` für ${Math.round(dauerSek / 60)} min` : "";
     notifyTransition(
-      key, aktiv,
+      key,
+      aktiv,
       () => ({
         text: `Netzbetreiber-Eingriff aktiv: ${art} auf ${wert} W${dauerTxt}.`,
-        opts: { title: `${para} Drosselung aktiv`, priority: 4, tags: ["warning"], triggerId: `transition:eebus_${useCase}` },
+        opts: {
+          title: `${para} Drosselung aktiv`,
+          priority: 4,
+          tags: ["warning"],
+          triggerId: `transition:eebus_${useCase}`,
+        },
       }),
       () => ({
         text: `${art} nach ${para} wurde aufgehoben. Normalbetrieb.`,
-        opts: { title: `${para} Drosselung aufgehoben`, priority: 3, tags: ["white_check_mark"], triggerId: `transition:eebus_${useCase}` },
+        opts: {
+          title: `${para} Drosselung aufgehoben`,
+          priority: 3,
+          tags: ["white_check_mark"],
+          triggerId: `transition:eebus_${useCase}`,
+        },
       }),
     );
   });
+
   // Ist-Leistung je WR aus den Quellen (powerOf) für die Regelung bereitstellen.
   setIstLeistungProvider((sourceId) => powerOf(sourceId));
   stelleLimitsWiederHer();
   // §14a-Überwachung: Konfiguration laden, Ist-Leistungs-Provider setzen.
-  try { loadLpcMonitorConfig(db.getSettingRaw("lpcMonitorConfig") ?? null); } catch (e) { kaputt("lpcMonitorConfig", e); }
+  try {
+    loadLpcMonitorConfig(db.getSettingRaw("lpcMonitorConfig") ?? null);
+  } catch (e) {
+    kaputt("lpcMonitorConfig", e);
+  }
+
   setLpcIstLeistungProvider((sourceId) => powerOf(sourceId));
-  setLpcTeilLeistungProvider((id) => { const a = bestaetigt(); return a ? anlageLive(a).teile[id]?.w ?? null : null; });
-  const netz = ueberwacht("netz:takt", "Vorgaben des Netzbetreibers werden nicht überwacht", "Abgelaufene Begrenzungen werden womöglich nicht aufgehoben.", tickEebus);
-  const lpc = ueberwacht("netz:lpc", "Die Begrenzung des Bezugs wird nicht überwacht", "Überschreitungen nach § 14a fallen nicht auf.", () => { const est = getEebusState(); tickLpcMonitor(est.lpc.aktiv, est.lpc.wert); });
-  setInterval(() => { void netz(); void lpc(); }, 10000);
+  setLpcTeilLeistungProvider((id) => {
+    const a = bestaetigt();
+    return a ? (anlageLive(a).teile[id]?.w ?? null) : null;
+  });
+  const netz = ueberwacht(
+    "netz:takt",
+    "Vorgaben des Netzbetreibers werden nicht überwacht",
+    "Abgelaufene Begrenzungen werden womöglich nicht aufgehoben.",
+    tickEebus,
+  );
+
+  const lpc = ueberwacht(
+    "netz:lpc",
+    "Die Begrenzung des Bezugs wird nicht überwacht",
+    "Überschreitungen nach § 14a fallen nicht auf.",
+    () => {
+      const est = getEebusState();
+      tickLpcMonitor(est.lpc.aktiv, est.lpc.wert);
+    },
+  );
+
+  setInterval(() => {
+    void netz();
+    void lpc();
+  }, 10000);
   // Urlaubsmodus: geplanten Beginn und letzten Tag bemerken.
-  const urlaub = ueberwacht("urlaub", "Der Urlaubsmodus lässt sich nicht prüfen", "Er beginnt oder endet womöglich nicht zur geplanten Zeit.", () => pruefeUrlaub());
-  setTimeout(urlaub, 10_000); setInterval(urlaub, 30_000);
+  const urlaub = ueberwacht(
+    "urlaub",
+    "Der Urlaubsmodus lässt sich nicht prüfen",
+    "Er beginnt oder endet womöglich nicht zur geplanten Zeit.",
+    () => pruefeUrlaub(),
+  );
+
+  setTimeout(urlaub, 10_000);
+  setInterval(urlaub, 30_000);
   // Saugroboter: Wochenplan. Die Abfrage selbst läuft im Takt der Quellen.
   setSaugerQuellen(getSources);
-  const sauger = ueberwacht("sauger:plan", "Der Wochenplan der Saugroboter lässt sich nicht prüfen", "Geplante Reinigungen starten womöglich nicht.", () => pruefePlan());
-  setTimeout(sauger, 15_000); setInterval(sauger, 20_000);
+  const sauger = ueberwacht(
+    "sauger:plan",
+    "Der Wochenplan der Saugroboter lässt sich nicht prüfen",
+    "Geplante Reinigungen starten womöglich nicht.",
+    () => pruefePlan(),
+  );
+
+  setTimeout(sauger, 15_000);
+  setInterval(sauger, 20_000);
   // Regel-Aktion "ctfade" mit der Poller-Funktion verbinden.
   setCtFadeoutProvider((on) => setCtFadeout(on));
   // Regel-Bedingung "ctFadeState" mit dem Lese-Zustand verbinden.
@@ -364,7 +685,11 @@ export function starteDienste(): void {
     for (const erg of r.results) db.addHeishaLog(wp.id, `[Regel] ${erg.set}`, erg.value, erg.ok, erg.error ?? null);
     return r.ok;
   });
-  setWwBoostProvider(async (temp) => { const r = await startWwBoost(temp); return r.ok; });
+
+  setWwBoostProvider(async (temp) => {
+    const r = await startWwBoost(temp);
+    return r.ok;
+  });
   // Erreichbare LAN-Adressen ausgeben
   const nets = networkInterfaces();
   for (const ifaces of Object.values(nets)) {
@@ -374,24 +699,30 @@ export function starteDienste(): void {
       }
     }
   }
+
   // UDP-Discovery-Responder für den emulierten Shelly Pro 3EM starten, damit
   // Marstek-Speicher die Senke automatisch im LAN finden können.
-  if (!DEMO) try {
-    startShellyDiscovery(
-      () => getDiscoverySinkInfo(),
-      (m) => db.addLog(db.LOG_LEVELS.info, "shelly-udp", m)
-    );
-  } catch (e: any) {
-    db.addLog(db.LOG_LEVELS.warn, "shelly-udp", `Start fehlgeschlagen: ${e?.message ?? e}`);
+  if (!DEMO) {
+    try {
+      startShellyDiscovery(
+        () => getDiscoverySinkInfo(),
+        (m) => db.addLog(db.LOG_LEVELS.info, "shelly-udp", m),
+      );
+    } catch (e: any) {
+      db.addLog(db.LOG_LEVELS.warn, "shelly-udp", `Start fehlgeschlagen: ${e?.message ?? e}`);
+    }
   }
+
   // UDP-Emulation eines Marstek CT002/CT003 (Port 12345) starten – aktiv nur,
   // wenn eine Senke einen CT-Typ emuliert.
-  if (!DEMO) try {
-    startCtEmulation(
-      () => getCtSinkInfo(),
-      (m) => db.addLog(db.LOG_LEVELS.info, "marstek-ct", m)
-    );
-  } catch (e: any) {
-    db.addLog(db.LOG_LEVELS.warn, "marstek-ct", `Start fehlgeschlagen: ${e?.message ?? e}`);
+  if (!DEMO) {
+    try {
+      startCtEmulation(
+        () => getCtSinkInfo(),
+        (m) => db.addLog(db.LOG_LEVELS.info, "marstek-ct", m),
+      );
+    } catch (e: any) {
+      db.addLog(db.LOG_LEVELS.warn, "marstek-ct", `Start fehlgeschlagen: ${e?.message ?? e}`);
+    }
   }
 }

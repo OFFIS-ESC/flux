@@ -38,7 +38,7 @@ export interface ValloxMqttCfg {
   extern?: boolean;
   host?: string;
   port?: number;
-  topic: string;   // Basis-Topic, Default "vallox"
+  topic: string; // Basis-Topic, Default "vallox"
 }
 
 function holePayload(cfg: ValloxMqttCfg, subtopic: string): string | undefined {
@@ -46,11 +46,13 @@ function holePayload(cfg: ValloxMqttCfg, subtopic: string): string | undefined {
   if (cfg.extern && cfg.host) return getExternalPayload(cfg.host, cfg.port ?? 1883, topic);
   return getLastPayload(topic);
 }
+
 function publish(cfg: ValloxMqttCfg, subtopic: string, payload: string): boolean {
   const topic = `${cfg.topic}/${subtopic}`;
   if (cfg.extern && cfg.host) return publishExternal(cfg.host, cfg.port ?? 1883, topic, payload);
   return publishLocal(topic, payload);
 }
+
 // Themen der Lüftung abonnieren, falls sie an einem fremden Broker hängt.
 export function ensureSubscribed(cfg: ValloxMqttCfg): void {
   if (cfg.extern && cfg.host) {
@@ -64,6 +66,7 @@ function feld(obj: any, ...namen: string[]): any {
   for (const n of namen) if (obj[n] != null) return obj[n];
   return undefined;
 }
+
 function alsBool(v: any): boolean | undefined {
   if (v == null) return undefined;
   if (typeof v === "boolean") return v;
@@ -72,6 +75,7 @@ function alsBool(v: any): boolean | undefined {
   if (s === "0" || s === "false" || s === "off") return false;
   return undefined;
 }
+
 function alsNum(v: any): number | undefined {
   if (v == null || v === "") return undefined;
   const n = Number(v);
@@ -85,7 +89,11 @@ export function readValloxState(cfg: ValloxMqttCfg): ValloxState {
   const tempRaw = holePayload(cfg, "temp");
   if (stateRaw == null && tempRaw == null) return { ok: false, error: "Noch keine MQTT-Daten empfangen" };
   // valloxesp sendet nur, wenn sich etwas ändert.
-  const namen = ["state", "temp"].map((t) => `${cfg.topic}/${t}`), still = cfg.extern && cfg.host ? verstummtExtern(cfg.host, cfg.port ?? 1883, namen, 12 * 3600_000) : verstummt(namen, 12 * 3600_000);
+  const namen = ["state", "temp"].map((t) => `${cfg.topic}/${t}`);
+  const still =
+    cfg.extern && cfg.host
+      ? verstummtExtern(cfg.host, cfg.port ?? 1883, namen, 12 * 3600_000)
+      : verstummt(namen, 12 * 3600_000);
   if (still) return { ok: false, error: still };
   const st: ValloxState = { ok: true };
   try {
@@ -97,8 +105,12 @@ export function readValloxState(cfg: ValloxMqttCfg): ValloxState {
       // An/Aus wird aus dem MODUS abgeleitet (mode "OFF" = aus, sonst an), da das
       // Feld "on" in der Firmware nur lesbar/unzuverlässig ist. Fallback auf "on",
       // falls kein mode geliefert wird.
-      if (st.mode != null) st.on = st.mode.toUpperCase() !== "OFF";
-      else st.on = alsBool(feld(s, "on", "power", "state"));
+      if (st.mode != null) {
+        st.on = st.mode.toUpperCase() !== "OFF";
+      } else {
+        st.on = alsBool(feld(s, "on", "power", "state"));
+      }
+
       st.heating = alsBool(feld(s, "heating", "heat"));
       st.fault = alsBool(feld(s, "fault", "error"));
       st.serviceNeeded = alsBool(feld(s, "service_needed", "serviceNeeded", "service"));
@@ -109,7 +121,10 @@ export function readValloxState(cfg: ValloxMqttCfg): ValloxState {
       st.tempIncoming = alsNum(feld(s, "temp_incoming", "tempIncoming", "t_incoming", "incoming"));
       st.tempExhaust = alsNum(feld(s, "temp_exhaust", "tempExhaust", "t_exhaust", "exhaust"));
     }
-  } catch { /* state unlesbar */ }
+  } catch {
+    /* state unlesbar */
+  }
+
   try {
     if (tempRaw) {
       // temp-Topic: JSON mit temp_outside/temp_inside/temp_incoming/temp_exhaust
@@ -123,7 +138,10 @@ export function readValloxState(cfg: ValloxMqttCfg): ValloxState {
         st.tempExhaust = st.tempExhaust ?? alsNum(feld(o, "temp_exhaust", "exhaust", "t_exhaust"));
       }
     }
-  } catch { /* temp unlesbar */ }
+  } catch {
+    /* temp unlesbar */
+  }
+
   return st;
 }
 
@@ -140,12 +158,14 @@ export function valloxSetPower(cfg: ValloxMqttCfg, on: boolean): { ok: boolean; 
   const ok = publish(cfg, "set", JSON.stringify({ mode: on ? "FAN" : "OFF" }));
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+
 // Lüfterstufe setzen, begrenzt auf den erlaubten Bereich.
 export function valloxSetSpeed(cfg: ValloxMqttCfg, speed: number): { ok: boolean; error?: string } {
   const s = Math.max(VALLOX_SPEED_MIN, Math.min(VALLOX_SPEED_MAX, Math.round(speed)));
   const ok = publish(cfg, "set", JSON.stringify({ speed: s }));
   return { ok, error: ok ? undefined : "Publizieren fehlgeschlagen" };
 }
+
 // Betriebsart der Lüftung setzen.
 export function valloxSetMode(cfg: ValloxMqttCfg, mode: string): { ok: boolean; error?: string } {
   const ok = publish(cfg, "set", JSON.stringify({ mode }));
@@ -154,10 +174,17 @@ export function valloxSetMode(cfg: ValloxMqttCfg, mode: string): { ok: boolean; 
 
 // --- Zustands-Speicher je Vallox-Quelle ---
 const states = new Map<string, ValloxState>();
+
 // Letzten gelesenen Stand dieser Quelle merken. Er liegt nur im Arbeitsspeicher.
-export function setValloxState(sourceId: string, st: ValloxState): void { states.set(sourceId, st); }
+export function setValloxState(sourceId: string, st: ValloxState): void {
+  states.set(sourceId, st);
+}
+
 // Letzter gelesener Stand dieser Quelle. undefined, solange noch nichts gelesen ist.
-export function getValloxState(sourceId: string): ValloxState | undefined { return states.get(sourceId); }
+export function getValloxState(sourceId: string): ValloxState | undefined {
+  return states.get(sourceId);
+}
+
 // Letzter gelesener Stand aller Quellen dieser Art.
 export function getAllValloxStates(): Array<ValloxState & { sourceId: string }> {
   const out: Array<ValloxState & { sourceId: string }> = [];

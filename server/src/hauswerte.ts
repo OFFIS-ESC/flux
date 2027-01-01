@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
-// Kennwerte des Hauses, eine Quelle für alle Seiten: Verlustwert, Heizgrenze, Wärmespeicherung und Sonne durch die Fenster.
-// Grundlage sind Gebäude & Anlagen und die gemessene Heizwärme. Eigene Annahmen auf einzelnen Seiten soll es nicht geben.
+// Kennwerte des Hauses, eine Quelle für alle Seiten: Verlustwert, Heizgrenze, Wärmespeicherung und Sonne durch die
+// Fenster. Grundlage sind Gebäude & Anlagen und die gemessene Heizwärme. Eigene Annahmen auf einzelnen Seiten soll es
+// nicht geben.
 import * as db from "./db.js";
 import { getAbkuehlung } from "./abkuehlung.js";
 import { heizlast } from "./anlage/heizlast.js";
@@ -14,49 +15,154 @@ import { hausWaerme, verlustAus, type HausVerlust } from "./hauswaerme.js";
 import { raumTemperatur } from "./raeume.js";
 
 // Aus der Heizwärme aller Erzeuger, nicht nur der Wärmepumpe.
-export function gemessenerVerlust(): HausVerlust | null { try { return verlustAus(hausWaerme()); } catch { return null; } }
+export function gemessenerVerlust(): HausVerlust | null {
+  try {
+    return verlustAus(hausWaerme());
+  } catch {
+    return null;
+  }
+}
+
 // Aus der Gebäudehülle, nur wenn alle Räume erfasst sind.
-export const berechneterVerlust = (a: Anlage | null): number | null => { if (!a?.teile.some((t) => t.art === "raum")) return null; const h = heizlast(a, 0); return h.vollstaendig && h.wk > 0 ? h.wk : null; };
+export const berechneterVerlust = (a: Anlage | null): number | null => {
+  if (!a?.teile.some((t) => t.art === "raum")) return null;
+  const h = heizlast(a, 0);
+  return h.vollstaendig && h.wk > 0 ? h.wk : null;
+};
 
 // Wirksame Wärmespeicherfähigkeit je m² beheizter Fläche in Wh/(m²K), übliche Werte nach DIN V 18599-2.
 const SPEICHERT: Record<string, number> = { massiv: 130, gemischt: 90, holz: 50 };
+
 // Beheizte Fläche (m²): Summe der Räume, wenn alle eine Fläche haben, sonst die Angabe zum Haus.
 export function beheizteFlaeche(a: Anlage): number | null {
-  const r = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true), alle = r.length > 0 && r.every((t) => typeof t.werte.flaeche === "number");
-  return alle ? r.reduce((n, t) => n + (t.werte.flaeche as number), 0) : typeof a.gebaeude.flaeche === "number" ? a.gebaeude.flaeche : null;
+  const r = a.teile.filter((t) => t.art === "raum" && t.status === "betrieb" && t.werte.unbeheizt !== true);
+  const alle = r.length > 0 && r.every((t) => typeof t.werte.flaeche === "number");
+  return alle
+    ? r.reduce((n, t) => n + (t.werte.flaeche as number), 0)
+    : typeof a.gebaeude.flaeche === "number"
+      ? a.gebaeude.flaeche
+      : null;
 }
+
 // Wärme, die das Haus je Kelvin speichert, geschätzt aus Bauweise und Fläche.
-export const speicherfaehigkeit = (a: Anlage | null): number | null => { const m2 = a && beheizteFlaeche(a), je = a && SPEICHERT[String(a.gebaeude.bauweise)]; return m2 && je ? m2 * je : null; };
+export const speicherfaehigkeit = (a: Anlage | null): number | null => {
+  const m2 = a && beheizteFlaeche(a);
+  const je = a && SPEICHERT[String(a.gebaeude.bauweise)];
+  return m2 && je ? m2 * je : null;
+};
 
-// Sonne durch die Fenster in diesem Augenblick. Die Wetterstunde nennt den Mittelwert der Stunde davor, also gilt für jetzt die nächste volle Stunde.
-export function sonneJetzt(a: Anlage | null, jetzt = new Date()): { watt: number | null; global: number | null; fenster: number; ohneRichtung: number } {
-  const p = (n: number) => String(n).padStart(2, "0"), iso = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}`, ab = new Date(jetzt.getTime() - 2 * 3600_000), bis = new Date(jetzt.getTime() + 3600_000);
-  const global = db.getWetterStunden(`${iso(ab)}:00`, `${iso(bis)}:00`).filter((x) => x.solar != null).at(-1)?.solar ?? null, { fenster, ohneRichtung } = a ? sonnenFenster(a) : { fenster: [], ohneRichtung: 0 }, ort = getPvStandort();
-  return { global, fenster: fenster.length, ohneRichtung, watt: global == null || !ort || !fenster.length ? null : Math.round(fenster.reduce((n, f) => n + f.m2 * aufFlaeche(global, jetzt.getTime(), ort.lat, ort.lon, f), 0)) };
-}
+// Sonne durch die Fenster in diesem Augenblick. Die Wetterstunde nennt den Mittelwert der Stunde davor, also gilt für
+// jetzt die nächste volle Stunde.
+export function sonneJetzt(
+  a: Anlage | null,
+  jetzt = new Date(),
+): { watt: number | null; global: number | null; fenster: number; ohneRichtung: number } {
+  const p = (n: number) => String(n).padStart(2, "0");
+  const iso = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}`;
+  const ab = new Date(jetzt.getTime() - 2 * 3600_000);
+  const bis = new Date(jetzt.getTime() + 3600_000);
+  const global =
+    db
+      .getWetterStunden(`${iso(ab)}:00`, `${iso(bis)}:00`)
+      .filter((x) => x.solar != null)
+      .at(-1)?.solar ?? null;
 
-// Heizwärme je Tag über der Außentemperatur, solange die Wärmepumpe noch keine Messwerte dafür hat: aus der Gebäudehülle, Heizgrenze 15 °C.
-export function waermeAusHuelle(a = ladeAnlage()): { a: number; b: number } | null { const wk = berechneterVerlust(a); return wk == null ? null : { a: (-wk * 24) / 1000, b: (wk * 24 * 15) / 1000 }; }
-
-export interface Hauswerte { wk: number | null; wkAus: "gemessen" | "berechnet" | null; wkBerechnet: number | null; grenze: number | null; tauH: number | null; tauAus: "gemessen" | "bauweise" | null; speicherWhK: number | null }
-// Gerechnete und gemessene Kennwerte des Hauses an einer Stelle, damit alle Seiten dieselben zeigen.
-export function hauswerte(a = ladeAnlage(), v: Pick<HausVerlust, "wk" | "grenze"> | null = gemessenerVerlust(), tau = getAbkuehlung().tauH): Hauswerte {
-  const ber = berechneterVerlust(a), wk = v?.wk ?? ber, c = tau != null && wk != null ? wk * tau : speicherfaehigkeit(a), tauH = tau ?? (c != null && wk ? c / wk : null);
-  return { wk, wkAus: v ? "gemessen" : ber != null ? "berechnet" : null, wkBerechnet: ber, grenze: v?.grenze ?? null, tauH, tauAus: tau != null ? "gemessen" : tauH != null ? "bauweise" : null, speicherWhK: c };
-}
-
-// Was im Haus gerade gilt, für alle Liveansichten gleich und unabhängig vom Wärmeerzeuger. `aussen` in °C, Leistungen in W, gespeicherte
-// Wärme in kWh. Der Verlust folgt aus dem Unterschied zwischen innen und außen. Was die Heizung davon decken muss, beginnt erst unter der
-// Heizgrenze, den Rest liefern Menschen, Geräte und Sonne. Abkühlphasen erkennt FLUX an den Pausen einer Wärmepumpe. Ohne sie zählte jede
-// Stunde als Pause, deshalb gilt dann die Bauweise.
-export function gebaeudeJetzt(aussen: number | null, jetzt = new Date()) {
-  const a = ladeAnlage(), { mittel: raum, anzahl: raumAnzahl, aus: raumAus } = raumTemperatur(), mitWp = db.wpIds().length > 0, ab = mitWp ? getAbkuehlung() : null, haus = hauswerte(a, undefined, ab?.tauH ?? null), sonne = sonneJetzt(a, jetzt);
-  const innenErsatz = raum != null ? null : typeof a?.gebaeude.soll === "number" ? a.gebaeude.soll : 20, dT = aussen != null ? (raum ?? innenErsatz!) - aussen : null, rund = (x: number | null) => (x == null ? null : Math.round(x)), rund1 = (x: number | null) => (x == null ? null : Math.round(x * 10) / 10);
-  const verlustW = haus.wk != null && dT != null ? Math.round(haus.wk * Math.max(0, dT)) : null, bedarfW = haus.wk != null && haus.grenze != null && aussen != null ? Math.min(verlustW ?? Infinity, Math.round(haus.wk * Math.max(0, haus.grenze - aussen))) : null;
+  const { fenster, ohneRichtung } = a ? sonnenFenster(a) : { fenster: [], ohneRichtung: 0 };
+  const ort = getPvStandort();
   return {
-    raum, raumAnzahl, raumAus, innenErsatz, verlustW, bedarfW, uaWperK: rund(haus.wk), uaAus: haus.wkAus, uaBerechnet: rund(haus.wkBerechnet), heizgrenze: rund1(haus.grenze),
-    speicherKwh: haus.speicherWhK != null && dT != null ? Math.round((haus.speicherWhK * Math.max(0, dT)) / 100) / 10 : null, speicherCwhK: rund(haus.speicherWhK), zeitkonstanteH: rund1(haus.tauH), tauQuelle: haus.tauAus,
-    abkuehlSegmente: ab?.segmente ?? null, abkuehlStunden: ab?.stundenGesamt ?? null, abkuehlR2: ab?.r2 ?? null, abkuehlSpanne: ab?.spanne ?? null, abkuehlHinweis: ab ? ab.hinweis ?? null : "FLUX erkennt sie nur an einer Wärmepumpe",
-    solarW: sonne.watt, solarWm2: sonne.global, solarFenster: sonne.fenster, solarOhneRichtung: sonne.ohneRichtung,
+    global,
+    fenster: fenster.length,
+    ohneRichtung,
+    watt:
+      global == null || !ort || !fenster.length
+        ? null
+        : Math.round(fenster.reduce((n, f) => n + f.m2 * aufFlaeche(global, jetzt.getTime(), ort.lat, ort.lon, f), 0)),
+  };
+}
+
+// Heizwärme je Tag über der Außentemperatur, solange die Wärmepumpe noch keine Messwerte dafür hat: aus der
+// Gebäudehülle, Heizgrenze 15 °C.
+export function waermeAusHuelle(a = ladeAnlage()): { a: number; b: number } | null {
+  const wk = berechneterVerlust(a);
+  return wk == null ? null : { a: (-wk * 24) / 1000, b: (wk * 24 * 15) / 1000 };
+}
+
+export interface Hauswerte {
+  wk: number | null;
+  wkAus: "gemessen" | "berechnet" | null;
+  wkBerechnet: number | null;
+  grenze: number | null;
+  tauH: number | null;
+  tauAus: "gemessen" | "bauweise" | null;
+  speicherWhK: number | null;
+}
+
+// Gerechnete und gemessene Kennwerte des Hauses an einer Stelle, damit alle Seiten dieselben zeigen.
+export function hauswerte(
+  a = ladeAnlage(),
+  v: Pick<HausVerlust, "wk" | "grenze"> | null = gemessenerVerlust(),
+  tau = getAbkuehlung().tauH,
+): Hauswerte {
+  const ber = berechneterVerlust(a);
+  const wk = v?.wk ?? ber;
+  const c = tau != null && wk != null ? wk * tau : speicherfaehigkeit(a);
+  const tauH = tau ?? (c != null && wk ? c / wk : null);
+  return {
+    wk,
+    wkAus: v ? "gemessen" : ber != null ? "berechnet" : null,
+    wkBerechnet: ber,
+    grenze: v?.grenze ?? null,
+    tauH,
+    tauAus: tau != null ? "gemessen" : tauH != null ? "bauweise" : null,
+    speicherWhK: c,
+  };
+}
+
+// Was im Haus gerade gilt, für alle Liveansichten gleich und unabhängig vom Wärmeerzeuger. `aussen` in °C, Leistungen
+// in W, gespeicherte Wärme in kWh. Der Verlust folgt aus dem Unterschied zwischen innen und außen. Was die Heizung
+// davon decken muss, beginnt erst unter der Heizgrenze, den Rest liefern Menschen, Geräte und Sonne. Abkühlphasen
+// erkennt FLUX an den Pausen einer Wärmepumpe. Ohne sie zählte jede Stunde als Pause, deshalb gilt dann die Bauweise.
+export function gebaeudeJetzt(aussen: number | null, jetzt = new Date()) {
+  const a = ladeAnlage();
+  const { mittel: raum, anzahl: raumAnzahl, aus: raumAus } = raumTemperatur();
+  const mitWp = db.wpIds().length > 0;
+  const ab = mitWp ? getAbkuehlung() : null;
+  const haus = hauswerte(a, undefined, ab?.tauH ?? null);
+  const sonne = sonneJetzt(a, jetzt);
+  const innenErsatz = raum != null ? null : typeof a?.gebaeude.soll === "number" ? a.gebaeude.soll : 20;
+  const dT = aussen != null ? (raum ?? innenErsatz!) - aussen : null;
+  const rund = (x: number | null) => (x == null ? null : Math.round(x));
+  const rund1 = (x: number | null) => (x == null ? null : Math.round(x * 10) / 10);
+  const verlustW = haus.wk != null && dT != null ? Math.round(haus.wk * Math.max(0, dT)) : null;
+  const bedarfW =
+    haus.wk != null && haus.grenze != null && aussen != null
+      ? Math.min(verlustW ?? Infinity, Math.round(haus.wk * Math.max(0, haus.grenze - aussen)))
+      : null;
+
+  return {
+    raum,
+    raumAnzahl,
+    raumAus,
+    innenErsatz,
+    verlustW,
+    bedarfW,
+    uaWperK: rund(haus.wk),
+    uaAus: haus.wkAus,
+    uaBerechnet: rund(haus.wkBerechnet),
+    heizgrenze: rund1(haus.grenze),
+    speicherKwh:
+      haus.speicherWhK != null && dT != null ? Math.round((haus.speicherWhK * Math.max(0, dT)) / 100) / 10 : null,
+    speicherCwhK: rund(haus.speicherWhK),
+    zeitkonstanteH: rund1(haus.tauH),
+    tauQuelle: haus.tauAus,
+    abkuehlSegmente: ab?.segmente ?? null,
+    abkuehlStunden: ab?.stundenGesamt ?? null,
+    abkuehlR2: ab?.r2 ?? null,
+    abkuehlSpanne: ab?.spanne ?? null,
+    abkuehlHinweis: ab ? (ab.hinweis ?? null) : "FLUX erkennt sie nur an einer Wärmepumpe",
+    solarW: sonne.watt,
+    solarWm2: sonne.global,
+    solarFenster: sonne.fenster,
+    solarOhneRichtung: sonne.ohneRichtung,
   };
 }

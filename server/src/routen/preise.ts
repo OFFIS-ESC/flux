@@ -76,6 +76,7 @@ router.get("/api/abrechnung", (req, res) => {
     eigenKwhPv: 0,
     eigenKwhSpeicher: 0,
   });
+
   type Agg = ReturnType<typeof leer>;
   const addTag = (a: Agg, tk: ReturnType<typeof computeTagesKosten>, d: string) => {
     a.tage++;
@@ -128,6 +129,7 @@ router.get("/api/abrechnung", (req, res) => {
         strompreis: p?.werte.strompreis ?? 0,
       });
     }
+
     addTag(proPeriode.get(key)!, tk, d);
   }
 
@@ -207,18 +209,26 @@ router.get("/api/tarifvergleich", (req, res) => {
   if (heute && heute.date >= von && heute.date <= bis) tage.add(heute.date);
 
   // E-Auto-/Wallbox-Quellen (evcc) für die Lastverschiebungs-Potenzialanalyse.
-  const evccIds = getSources().filter((x) => x.role === "evcc").map((x) => x.id);
+  const evccIds = getSources()
+    .filter((x) => x.role === "evcc")
+    .map((x) => x.id);
+
   // Diagnose: ?diag=1 zeigt, welche evcc-Quellen erkannt wurden und wie viel
   // Ladeenergie je Quelle im Zeitraum gefunden wird (für LV-Fehlersuche).
   if (req.query?.diag != null) {
     const info = evccIds.map((id) => {
       const src = getSources().find((x) => x.id === id);
       let kwh = 0;
-      for (const d of [...tage]) { const b = db.dayBounds(d); for (const c of db.getConsumerViertelstunden(id, b.von, b.bis)) kwh += c.verbrauch; }
+      for (const d of [...tage]) {
+        const b = db.dayBounds(d);
+        for (const c of db.getConsumerViertelstunden(id, b.von, b.bis)) kwh += c.verbrauch;
+      }
       return { id, name: src?.label ?? id, ladeKwh: Math.round(kwh * 100) / 100 };
     });
+
     return res.json({ ok: true, evccGefunden: evccIds.length, quellen: info });
   }
+
   const tageSortiert = [...tage].sort();
   const rows = tageSortiert.map((d) => computeTagBezugVergleich(d, s, evccIds));
   const summe = rows.reduce(
@@ -232,6 +242,7 @@ router.get("/api/tarifvergleich", (req, res) => {
     }),
     { bezogenKwh: 0, fix: 0, fixM3: 0, fixM3Lv: 0, dyn: 0, dynM3: 0 },
   );
+
   res.json({
     von,
     bis,
@@ -265,6 +276,7 @@ router.get("/api/boerse/statistik", (req, res) => {
     jahresvergleich: computeJahresvergleich(2020),
   });
 });
+
 router.post("/api/setCosts", (req, res) => {
   const costs = Number(req.query.costs);
   if (Number.isFinite(costs)) setCosts(costs);
@@ -276,45 +288,48 @@ router.get("/api/perioden/stromtarif", (_req, res) => res.json(db.loadStromtarif
 router.get("/api/perioden/modul1", (_req, res) => res.json(db.loadModul1Perioden()));
 router.get("/api/perioden/modul3", (_req, res) => res.json(db.loadModul3Perioden()));
 router.get("/api/perioden/wasser", (_req, res) => res.json(db.loadWasserPerioden()));
+
 router.post("/api/perioden/stromtarif", (req, res) => {
   if (!Array.isArray(req.body?.perioden)) return res.status(400).json({ ok: false, error: "perioden-Array erwartet" });
-  db.saveStromtarifPerioden(req.body.perioden); res.json({ ok: true });
+  db.saveStromtarifPerioden(req.body.perioden);
+  res.json({ ok: true });
 });
+
 router.post("/api/perioden/modul1", (req, res) => {
   if (!Array.isArray(req.body?.perioden)) return res.status(400).json({ ok: false, error: "perioden-Array erwartet" });
-  db.saveModul1Perioden(req.body.perioden); res.json({ ok: true });
+  db.saveModul1Perioden(req.body.perioden);
+  res.json({ ok: true });
 });
+
 router.post("/api/perioden/modul3", (req, res) => {
   if (!Array.isArray(req.body?.perioden)) return res.status(400).json({ ok: false, error: "perioden-Array erwartet" });
-  db.saveModul3Perioden(req.body.perioden); res.json({ ok: true });
+  db.saveModul3Perioden(req.body.perioden);
+  res.json({ ok: true });
 });
+
 router.post("/api/perioden/wasser", (req, res) => {
   if (!Array.isArray(req.body?.perioden)) return res.status(400).json({ ok: false, error: "perioden-Array erwartet" });
-  db.saveWasserPerioden(req.body.perioden); res.json({ ok: true });
+  db.saveWasserPerioden(req.body.perioden);
+  res.json({ ok: true });
 });
 
 // Spotpreise eines Tages liefern. ?date=YYYY-MM-DD (Default: heute).
 // Sind die Daten noch nicht gespeichert, wird einmalig versucht, sie zu holen.
 router.get("/api/spotpreise", async (req, res) => {
   const date =
-    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-      ? req.query.date
-      : isoToday();
+    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
   let rec = db.getSpotpreise(date);
   if (!rec || rec.prices.length === 0) {
     rec = await fetchSpotpreise(date);
   }
   res.json({ ...(rec ?? { date, prices: [], fetched: "" }), sourceUrl: spotSourceUrl(date) });
 });
+
 // Liste der Tage, für die Preise vorliegen (z.B. zum Markieren im Kalender)
-router.get("/api/spotpreise/dates", (_req, res) =>
-  res.json(db.getSpotpreisDates())
-);
+router.get("/api/spotpreise/dates", (_req, res) => res.json(db.getSpotpreisDates()));
 
 // Spätestes verfügbares Börsenpreis-Datum (für die Folgetag-Navigation).
-router.get("/api/spotpreise/latest", (_req, res) =>
-  res.json({ latest: db.getSpotpreisLatest() })
-);
+router.get("/api/spotpreise/latest", (_req, res) => res.json({ latest: db.getSpotpreisLatest() }));
 
 // Energy-Sharing-Modus setzen (statisch/dynamisch).
 router.post("/api/sharing/config", (req, res) => {
@@ -327,6 +342,7 @@ router.post("/api/sharing/config", (req, res) => {
 
 // Abnehmer lesen.
 router.get("/api/abnehmer", (_req, res) => res.json(db.loadAbnehmer()));
+
 // Abnehmer speichern (komplette Liste; Quoten werden auf Summe ≤ 100 gedeckelt).
 router.post("/api/abnehmer", (req, res) => {
   const list = req.body?.abnehmer;
@@ -341,9 +357,7 @@ router.post("/api/abnehmer", (req, res) => {
 // Energy-Sharing-Analyse eines Tages, basierend auf den Abnehmern.
 router.get("/api/sharing", (req, res) => {
   const date =
-    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-      ? req.query.date
-      : isoToday();
+    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
   const s = db.loadSettings();
   // Auch deaktivierte Abnehmer mit aufgezeichneten Werten, damit vergangene Tage
   // vollständig bleiben. Die Oberfläche kennzeichnet sie als inaktiv.
@@ -359,14 +373,14 @@ router.get("/api/sharing", (req, res) => {
       enabled: src.enabled,
       role: src.role,
     }));
+
   res.json({ date, mode: s.sharingMode, abnehmer, quellen, slots });
 });
+
 // Erzwungener Neu-Download für einen Tag (überschreibt vorhandene Daten).
 router.post("/api/spotpreise/reload", async (req, res) => {
   const date =
-    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-      ? req.query.date
-      : isoToday();
+    typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : isoToday();
   const rec = await fetchSpotpreise(date);
   res.json(rec ?? { date, prices: [], fetched: "" });
 });

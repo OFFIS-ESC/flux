@@ -5,11 +5,51 @@
 
 import { db } from "./verbindung.js";
 
-export interface Reinigung { quelle: string; start: string; minuten: number; m2: number; art: string | null; raeume: string[]; auftrag: string | null; fertig: boolean | null }
-const zeile = (r: any): Reinigung => ({ ...r, raeume: JSON.parse(r.raeume || "[]"), fertig: r.fertig == null ? null : r.fertig === 1 });
+export interface Reinigung {
+  quelle: string;
+  start: string;
+  minuten: number;
+  m2: number;
+  art: string | null;
+  raeume: string[];
+  auftrag: string | null;
+  fertig: boolean | null;
+}
+
+const zeile = (r: any): Reinigung => ({
+  ...r,
+  raeume: JSON.parse(r.raeume || "[]"),
+  fertig: r.fertig == null ? null : r.fertig === 1,
+});
+
 // Fahrt speichern. Dieselbe Quelle mit demselben Beginn überschreibt.
-export function saveReinigung(r: Reinigung): void { db.prepare("INSERT OR REPLACE INTO sauger_reinigungen (quelle, start, minuten, m2, art, raeume, auftrag, fertig) VALUES (?,?,?,?,?,?,?,?)").run(r.quelle, r.start, r.minuten, r.m2, r.art, JSON.stringify(r.raeume), r.auftrag, r.fertig == null ? null : Number(r.fertig)); }
+export function saveReinigung(r: Reinigung): void {
+  db.prepare(
+    "INSERT OR REPLACE INTO sauger_reinigungen (quelle, start, minuten, m2, art, raeume, auftrag, fertig) VALUES (?,?,?,?,?,?,?,?)",
+  ).run(
+    r.quelle,
+    r.start,
+    r.minuten,
+    r.m2,
+    r.art,
+    JSON.stringify(r.raeume),
+    r.auftrag,
+    r.fertig == null ? null : Number(r.fertig),
+  );
+}
+
 // Fahrten eines Zeitraums (Ortszeit), neueste zuerst.
-export function getReinigungen(von: string, bis: string, quelle?: string): Reinigung[] { return (db.prepare(`SELECT * FROM sauger_reinigungen WHERE start >= ? AND start <= ?${quelle ? " AND quelle = ?" : ""} ORDER BY start DESC`).all(...(quelle ? [von, bis, quelle] : [von, bis])) as any[]).map(zeile); }
+export function getReinigungen(von: string, bis: string, quelle?: string): Reinigung[] {
+  return (
+    db
+      .prepare(
+        `SELECT * FROM sauger_reinigungen WHERE start >= ? AND start <= ?${quelle ? " AND quelle = ?" : ""} ORDER BY start DESC`,
+      )
+      .all(...(quelle ? [von, bis, quelle] : [von, bis])) as any[]
+  ).map(zeile);
+}
+
 // Beginn der letzten gespeicherten Fahrt eines Roboters.
-export function letzteReinigung(quelle: string): string | null { return (db.prepare("SELECT MAX(start) s FROM sauger_reinigungen WHERE quelle = ?").get(quelle) as any)?.s ?? null; }
+export function letzteReinigung(quelle: string): string | null {
+  return (db.prepare("SELECT MAX(start) s FROM sauger_reinigungen WHERE quelle = ?").get(quelle) as any)?.s ?? null;
+}

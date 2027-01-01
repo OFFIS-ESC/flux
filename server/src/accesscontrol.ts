@@ -23,14 +23,20 @@ import { sendNtfy } from "./notify.js";
 // in den Benachrichtigungen einzelnen Kanälen zuordnen lassen.
 type AktionRunner = (action: any, triggerId?: string) => Promise<void> | void;
 let aktionRunner: AktionRunner | null = null;
+
 // Verbindet die Zugangskontrolle mit der Ausführung von Aktionen (start.ts).
-export function setAccessAktionRunner(fn: AktionRunner): void { aktionRunner = fn; }
+export function setAccessAktionRunner(fn: AktionRunner): void {
+  aktionRunner = fn;
+}
 
 // Callback zum Auslösen einer Regel per ID (wie /api/rules/:id/trigger).
 type RegelTrigger = (ruleId: string) => Promise<void> | void;
 let regelTrigger: RegelTrigger | null = null;
+
 // Verbindet die Zugangskontrolle mit dem Auslösen von Regeln (start.ts).
-export function setAccessRegelTrigger(fn: RegelTrigger): void { regelTrigger = fn; }
+export function setAccessRegelTrigger(fn: RegelTrigger): void {
+  regelTrigger = fn;
+}
 
 // Prüft, ob eine Berechtigung JETZT zeitlich gültig ist.
 function zeitlichGueltig(e: AccessEntry, jetzt: Date): boolean {
@@ -39,20 +45,35 @@ function zeitlichGueltig(e: AccessEntry, jetzt: Date): boolean {
     const ab = new Date(e.ablauf + "T23:59:59");
     if (!Number.isNaN(ab.getTime()) && jetzt > ab) return false;
   }
+
   if (e.wochentage && e.wochentage.length > 0) {
     if (!e.wochentage.includes(jetzt.getDay())) return false;
   }
+
   if (e.vonUhr || e.bisUhr) {
     const min = jetzt.getHours() * 60 + jetzt.getMinutes();
-    const parse = (s?: string) => { if (!s) return null; const [h, m] = s.split(":").map(Number); return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0); };
-    const von = parse(e.vonUhr); const bis = parse(e.bisUhr);
+    const parse = (s?: string) => {
+      if (!s) return null;
+      const [h, m] = s.split(":").map(Number);
+      return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+    };
+
+    const von = parse(e.vonUhr);
+    const bis = parse(e.bisUhr);
     if (von != null && bis != null) {
       // Fenster, ggf. über Mitternacht (von > bis).
-      if (von <= bis) { if (min < von || min > bis) return false; }
-      else { if (min < von && min > bis) return false; }
-    } else if (von != null) { if (min < von) return false; }
-    else if (bis != null) { if (min > bis) return false; }
+      if (von <= bis) {
+        if (min < von || min > bis) return false;
+      } else {
+        if (min < von && min > bis) return false;
+      }
+    } else if (von != null) {
+      if (min < von) return false;
+    } else if (bis != null) {
+      if (min > bis) return false;
+    }
   }
+
   return true;
 }
 
@@ -67,19 +88,44 @@ const pendingKombi = new Map<string, { entryId: string; ts: number }>();
 // Nach fünf falschen Eingaben ruht das Tastenfeld fünf Minuten, danach mit jedem weiteren
 // Fehlversuch doppelt so lange, höchstens eine Stunde. Karten öffnen weiter, sonst könnte
 // jemand die Bewohner aussperren. Zurück auf null geht es erst mit einem gültigen Zutritt.
-const MAX_FALSCH = 5, SPERRE_MIN = 5, SPERRE_MAX_MIN = 60;
+const MAX_FALSCH = 5,
+  SPERRE_MIN = 5,
+  SPERRE_MAX_MIN = 60;
+
 const falsch = new Map<string, { n: number; bis: number; letzter: string; ts: number }>();
+
 // Ende der Sperre nach falschen PINs (ms seit 1970) oder null, wenn das Tastenfeld frei ist.
-export const pinSperre = (sourceId: string): number | null => { const f = falsch.get(sourceId); return f && f.bis > Date.now() ? f.bis : null; };
+export const pinSperre = (sourceId: string): number | null => {
+  const f = falsch.get(sourceId);
+  return f && f.bis > Date.now() ? f.bis : null;
+};
+
 // Sperre des Tastenfelds vorzeitig aufheben.
-export function hebeSperreAuf(sourceId: string): void { if (falsch.delete(sourceId)) db.addLog(db.LOG_LEVELS.info, "access", "Sperre des Tastenfelds aufgehoben"); }
+export function hebeSperreAuf(sourceId: string): void {
+  if (falsch.delete(sourceId)) db.addLog(db.LOG_LEVELS.info, "access", "Sperre des Tastenfelds aufgehoben");
+}
+
 function zaehleFalsch(src: SourceConfig, wert: string): void {
-  const f = falsch.get(src.id) ?? { n: 0, bis: 0, letzter: "", ts: 0 }, jetzt = Date.now();
+  const f = falsch.get(src.id) ?? { n: 0, bis: 0, letzter: "", ts: 0 };
+  const jetzt = Date.now();
   // Dieselbe Eingabe kurz hintereinander ist kein Durchprobieren, sondern ein doppelt gelesener Anhänger.
   if (f.bis > jetzt || (f.letzter === wert && jetzt - f.ts < 10_000)) return;
-  f.n++; f.letzter = wert; f.ts = jetzt; falsch.set(src.id, f); if (f.n < MAX_FALSCH) return;
-  const min = Math.min(SPERRE_MAX_MIN, SPERRE_MIN * 2 ** (f.n - MAX_FALSCH)); f.bis = jetzt + min * 60_000;
-  stoerung(`zugang:sperre:${src.id}`, { stufe: "warnung", ereignis: true, titel: `„${src.label}“: ${f.n} falsche Eingaben in Folge`, folge: `Das Tastenfeld nimmt ${min} Minuten lang keine PIN an. Karten öffnen weiter.`, tun: "Sieh im Protokoll der Zugangskontrolle nach. Dort lässt sich die Sperre auch aufheben.", seite: "zugangskontrolle" });
+  f.n++;
+  f.letzter = wert;
+  f.ts = jetzt;
+  falsch.set(src.id, f);
+  if (f.n < MAX_FALSCH) return;
+  const min = Math.min(SPERRE_MAX_MIN, SPERRE_MIN * 2 ** (f.n - MAX_FALSCH));
+  f.bis = jetzt + min * 60_000;
+  stoerung(`zugang:sperre:${src.id}`, {
+    stufe: "warnung",
+    ereignis: true,
+    titel: `„${src.label}“: ${f.n} falsche Eingaben in Folge`,
+    folge: `Das Tastenfeld nimmt ${min} Minuten lang keine PIN an. Karten öffnen weiter.`,
+    tun: "Sieh im Protokoll der Zugangskontrolle nach. Dort lässt sich die Sperre auch aufheben.",
+    seite: "zugangskontrolle",
+  });
+
   void pushe().catch(() => {}); // sofort aufs Handy, nicht erst beim nächsten Sammeln
 }
 
@@ -87,19 +133,32 @@ function zaehleFalsch(src: SourceConfig, wert: string): void {
 // Auslöser für die Kanal-Zuordnung unter „Benachrichtigungen“. Die eingegebene PIN steht nie in der Nachricht.
 export const FEHLVERSUCH = "access:fehlversuch";
 const zuletztGemeldet = new Map<string, { wert: string; ts: number }>();
+
 function meldeFehlversuch(src: SourceConfig, wert: string, was: string): void {
-  const z = zuletztGemeldet.get(src.id), jetzt = Date.now();
+  const z = zuletztGemeldet.get(src.id);
+  const jetzt = Date.now();
   if (z?.wert === wert && jetzt - z.ts < 10_000) return; // doppelt gelesen
   zuletztGemeldet.set(src.id, { wert, ts: jetzt });
-  const f = falsch.get(src.id), min = f && f.bis > jetzt ? Math.round((f.bis - jetzt) / 60_000) : 0;
+  const f = falsch.get(src.id);
+  const min = f && f.bis > jetzt ? Math.round((f.bis - jetzt) / 60_000) : 0;
   const text = `${was}${f && f.n > 1 ? ` Das war der ${f.n}. Fehlversuch in Folge.` : ""}${min ? ` Das Tastenfeld nimmt jetzt ${min} Minuten lang keine PIN an.` : ""}`;
-  void sendNtfy(text, { title: "FLUX: Zutritt abgewiesen", priority: 4, tags: ["no_entry"], triggerId: FEHLVERSUCH }).catch(() => {});
+  void sendNtfy(text, {
+    title: "FLUX: Zutritt abgewiesen",
+    priority: 4,
+    tags: ["no_entry"],
+    triggerId: FEHLVERSUCH,
+  }).catch(() => {});
 }
-const giltNicht = (src: SourceConfig, art: string, name: string): string => `${art} „${name}“ an „${src.label}“ abgewiesen, sie gilt gerade nicht.`;
+
+const giltNicht = (src: SourceConfig, art: string, name: string): string =>
+  `${art} „${name}“ an „${src.label}“ abgewiesen, sie gilt gerade nicht.`;
+
 // Zählt und meldet. Während der Sperre bleibt es still, sonst käme bei jedem Tastendruck eine Nachricht.
 function falscheEingabe(src: SourceConfig, wert: string, was: string): void {
-  verweigere(src, "unbekannt", null); if (pinSperre(src.id)) return;
-  zaehleFalsch(src, wert); meldeFehlversuch(src, wert, was);
+  verweigere(src, "unbekannt", null);
+  if (pinSperre(src.id)) return;
+  zaehleFalsch(src, wert);
+  meldeFehlversuch(src, wert, was);
 }
 
 // Gewährt den Zugang für einen (zeitlich bereits geprüften) Eintrag: Protokoll,
@@ -108,12 +167,26 @@ async function gewaehreZugang(src: SourceConfig, treffer: AccessEntry, art: stri
   falsch.delete(src.id);
   db.updateLetztesAccessResult(src.id, "ok", treffer.name);
   sendeFeedback(src, "ok");
-  db.addLog(db.LOG_LEVELS.info, "access", `Zugang gewährt: ${treffer.name} (${art === "card" ? `Karte ${wert}` : "PIN"})`);
-  for (const a of (treffer.aktionen ?? [])) {
-    try { await aktionRunner?.(a, `access:${treffer.id}`); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Aktion fehlgeschlagen: ${e?.message ?? e}`); }
+  db.addLog(
+    db.LOG_LEVELS.info,
+    "access",
+    `Zugang gewährt: ${treffer.name} (${art === "card" ? `Karte ${wert}` : "PIN"})`,
+  );
+
+  for (const a of treffer.aktionen ?? []) {
+    try {
+      await aktionRunner?.(a, `access:${treffer.id}`);
+    } catch (e: any) {
+      db.addLog(db.LOG_LEVELS.warn, "access", `Aktion fehlgeschlagen: ${e?.message ?? e}`);
+    }
   }
-  for (const rid of (treffer.ausloeseRegeln ?? [])) {
-    try { await regelTrigger?.(rid); } catch (e: any) { db.addLog(db.LOG_LEVELS.warn, "access", `Regel-Trigger fehlgeschlagen: ${e?.message ?? e}`); }
+
+  for (const rid of treffer.ausloeseRegeln ?? []) {
+    try {
+      await regelTrigger?.(rid);
+    } catch (e: any) {
+      db.addLog(db.LOG_LEVELS.warn, "access", `Regel-Trigger fehlgeschlagen: ${e?.message ?? e}`);
+    }
   }
 }
 
@@ -123,7 +196,12 @@ function verweigere(src: SourceConfig, grund: string, name: string | null): void
 }
 
 // Ein Ereignis auswerten.
-async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string, _bits: number | undefined): Promise<void> {
+async function werteAus(
+  src: SourceConfig,
+  art: "card" | "pin",
+  wert: string,
+  _bits: number | undefined,
+): Promise<void> {
   const jetzt = new Date();
   const entries = db.loadAccessEntries() as AccessEntry[];
 
@@ -131,20 +209,32 @@ async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string, _b
     // 1) Reine Karten-Berechtigung → sofort öffnen.
     const karte = entries.find((e) => e.aktiv && e.art === "card" && e.wert !== "" && e.wert === wert);
     if (karte) {
-      if (!zeitlichGueltig(karte, jetzt)) { verweigere(src, "abgelaufen", karte.name); meldeFehlversuch(src, wert, giltNicht(src, "Karte", karte.name)); return; }
+      if (!zeitlichGueltig(karte, jetzt)) {
+        verweigere(src, "abgelaufen", karte.name);
+        meldeFehlversuch(src, wert, giltNicht(src, "Karte", karte.name));
+        return;
+      }
+
       await gewaehreZugang(src, karte, "card", wert);
       return;
     }
+
     // 2) Kombi-Berechtigung (Tag + PIN): Tag vormerken, auf PIN warten.
     const kombi = entries.find((e) => e.aktiv && e.art === "kombi" && e.wert !== "" && e.wert === wert);
     if (kombi) {
-      if (!zeitlichGueltig(kombi, jetzt)) { verweigere(src, "abgelaufen", kombi.name); meldeFehlversuch(src, wert, giltNicht(src, "Karte", kombi.name)); return; }
+      if (!zeitlichGueltig(kombi, jetzt)) {
+        verweigere(src, "abgelaufen", kombi.name);
+        meldeFehlversuch(src, wert, giltNicht(src, "Karte", kombi.name));
+        return;
+      }
+
       pendingKombi.set(src.id, { entryId: kombi.id, ts: Date.now() });
       db.updateLetztesAccessResult(src.id, "pin-erwartet", kombi.name);
       db.addLog(db.LOG_LEVELS.info, "access", `Tag erkannt, PIN erwartet: ${kombi.name}`);
       sendeFeedback(src, "wait"); // Zwischen-Feedback (Firmware ohne "wait" ignoriert es)
       return;
     }
+
     // 3) Fallback: Keypad sendet PIN evtl. als CARD-Frame → als PIN behandeln.
     if (pendingKombi.has(src.id) || entries.some((e) => e.aktiv && e.art === "pin" && e.wert === wert)) {
       await werteAus(src, "pin", wert, _bits);
@@ -155,19 +245,30 @@ async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string, _b
   }
 
   // art === "pin"
-  if (pinSperre(src.id)) { pendingKombi.delete(src.id); verweigere(src, "gesperrt", null); return; }
+  if (pinSperre(src.id)) {
+    pendingKombi.delete(src.id);
+    verweigere(src, "gesperrt", null);
+    return;
+  }
+
   // 1) Offene Kombi-Anforderung dieser Quelle zuerst prüfen.
-  const pend = pendingKombi.get(src.id); let inhaber: string | null = null;
+  const pend = pendingKombi.get(src.id);
+  let inhaber: string | null = null;
   if (pend) {
     const kombi = entries.find((e) => e.id === pend.entryId && e.aktiv && e.art === "kombi");
-    const fensterMs = ((kombi?.kombiTimeoutSek ?? KOMBI_TIMEOUT_SEK_DEFAULT) * 1000);
+    const fensterMs = (kombi?.kombiTimeoutSek ?? KOMBI_TIMEOUT_SEK_DEFAULT) * 1000;
     const frisch = Date.now() - pend.ts <= fensterMs;
     pendingKombi.delete(src.id); // in jedem Fall verbraucht
     if (kombi && frisch && (kombi.pinWert ?? "") !== "" && kombi.pinWert === wert && zeitlichGueltig(kombi, jetzt)) {
       await gewaehreZugang(src, kombi, "kombi", wert);
       return;
     }
-    if (kombi && !frisch) { verweigere(src, "kombi-zeit", kombi.name); meldeFehlversuch(src, wert, `„${kombi.name}“ hat an „${src.label}“ die PIN zu spät eingegeben.`); return; }
+    if (kombi && !frisch) {
+      verweigere(src, "kombi-zeit", kombi.name);
+      meldeFehlversuch(src, wert, `„${kombi.name}“ hat an „${src.label}“ die PIN zu spät eingegeben.`);
+      return;
+    }
+
     inhaber = kombi?.name || null;
     // Falsche PIN nach Tag: unten noch auf reine PIN prüfen, sonst verweigern.
   }
@@ -175,12 +276,28 @@ async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string, _b
   // 2) Reine PIN-Berechtigung.
   // Nur echte PINs. Kartennummern sind oft aufgedruckt und dürfen, am Tastenfeld getippt, nicht öffnen.
   const treffer = entries.find((e) => e.aktiv && e.art === "pin" && e.wert !== "" && e.wert === wert);
-  if (!treffer) { falscheEingabe(src, wert, pend && inhaber ? `Falsche PIN zur Karte von „${inhaber}“ an „${src.label}“.` : `Falsche PIN an „${src.label}“.`); return; }
-  if (!zeitlichGueltig(treffer, jetzt)) { verweigere(src, "abgelaufen", treffer.name); meldeFehlversuch(src, wert, giltNicht(src, "PIN", treffer.name)); return; }
+  if (!treffer) {
+    falscheEingabe(
+      src,
+      wert,
+      pend && inhaber ? `Falsche PIN zur Karte von „${inhaber}“ an „${src.label}“.` : `Falsche PIN an „${src.label}“.`,
+    );
+
+    return;
+  }
+
+  if (!zeitlichGueltig(treffer, jetzt)) {
+    verweigere(src, "abgelaufen", treffer.name);
+    meldeFehlversuch(src, wert, giltNicht(src, "PIN", treffer.name));
+    return;
+  }
+
   await gewaehreZugang(src, treffer, "pin", wert);
 }
 
 // Auswertung aktivieren (Hook registrieren).
 export function initAccessControl(): void {
-  setAccessEreignisHook((src, art, wert, bits) => { void werteAus(src, art, wert, bits); });
+  setAccessEreignisHook((src, art, wert, bits) => {
+    void werteAus(src, art, wert, bits);
+  });
 }

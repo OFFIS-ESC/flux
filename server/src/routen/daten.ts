@@ -5,8 +5,18 @@
 
 import { Router } from "express";
 import {
-  applyDataImport, buildDataExport, countDataExport, DATA_TABLE_LABELS, dataCalendar, dayDetail, deleteDataRange,
-  inspectDataImport, runSql, sqlSchema, sqlSchreibt, reihenUmfang
+  applyDataImport,
+  buildDataExport,
+  countDataExport,
+  DATA_TABLE_LABELS,
+  dataCalendar,
+  dayDetail,
+  deleteDataRange,
+  inspectDataImport,
+  runSql,
+  sqlSchema,
+  sqlSchreibt,
+  reihenUmfang,
 } from "../dataexport.js";
 import { getAllHubSubDevices } from "../ccu.js";
 import * as db from "../db.js";
@@ -22,9 +32,7 @@ export const router = Router();
 // --- Import/Export der Einstellungen ---
 router.get("/api/settings/sections", (_req, res) => {
   // Verfügbare Bereiche inkl. Info, wie viele Datensätze vorhanden sind.
-  res.json(
-    SECTIONS.map((s) => ({ key: s.key, label: s.label, count: countSection(s.key) }))
-  );
+  res.json(SECTIONS.map((s) => ({ key: s.key, label: s.label, count: countSection(s.key) })));
 });
 
 router.post("/api/settings/export", (req, res) => {
@@ -49,9 +57,7 @@ router.post("/api/settings/import", (req, res) => {
     const obj = req.body?.data;
     inspectImport(obj); // validiert Format
     const known = new Set(SECTIONS.map((s) => s.key));
-    const sel = Array.isArray(req.body?.sections)
-      ? req.body.sections.filter((k: any) => known.has(k))
-      : [];
+    const sel = Array.isArray(req.body?.sections) ? req.body.sections.filter((k: any) => known.has(k)) : [];
     const mode: ImportMode = req.body?.mode === "replace" ? "replace" : "merge";
 
     // Wird die Quellen-Konfiguration importiert, vorab die Eindeutigkeit der
@@ -63,6 +69,7 @@ router.post("/api/settings/import", (req, res) => {
         for (const x of candidate) byId.set(x.id, x);
         candidate = [...byId.values()];
       }
+
       const gridErr = validateGridCoreValues(candidate);
       if (gridErr) {
         return res.status(400).json({
@@ -76,10 +83,25 @@ router.post("/api/settings/import", (req, res) => {
     // Falls EEBUS-Konfigurationen importiert wurden, die laufenden Module sofort
     // neu laden, damit die Änderungen ohne Neustart wirksam werden.
     if (applied.includes("eebus")) {
-      try { loadEebusConfig(db.getSettingRaw("eebusConfig") ?? null); } catch { /* ignore */ }
-      try { loadLppControlConfig(db.getSettingRaw("lppControlConfig") ?? null); } catch { /* ignore */ }
-      try { loadLpcMonitorConfig(db.getSettingRaw("lpcMonitorConfig") ?? null); } catch { /* ignore */ }
+      try {
+        loadEebusConfig(db.getSettingRaw("eebusConfig") ?? null);
+      } catch {
+        /* ignore */
+      }
+
+      try {
+        loadLppControlConfig(db.getSettingRaw("lppControlConfig") ?? null);
+      } catch {
+        /* ignore */
+      }
+
+      try {
+        loadLpcMonitorConfig(db.getSettingRaw("lpcMonitorConfig") ?? null);
+      } catch {
+        /* ignore */
+      }
     }
+
     db.addLog(db.LOG_LEVELS.info, "settings", `Import (${mode}): ${applied.join(", ") || "nichts"}`);
     res.json({ ok: true, applied });
   } catch (e: any) {
@@ -96,7 +118,12 @@ router.get("/api/data/export", (req, res) => {
   }
   if (von > bis) return res.status(400).json({ ok: false, error: "Startdatum liegt nach Enddatum" });
   const data = buildDataExport(von, bis);
-  db.addLog(db.LOG_LEVELS.info, "data", `Datenexport ${von}..${bis}: ${Object.values(data.counts).reduce((a, b) => a + b, 0)} Datensätze`);
+  db.addLog(
+    db.LOG_LEVELS.info,
+    "data",
+    `Datenexport ${von}..${bis}: ${Object.values(data.counts).reduce((a, b) => a + b, 0)} Datensätze`,
+  );
+
   res.json({ hemsDataExport: true, ...data });
 });
 
@@ -115,10 +142,33 @@ router.get("/api/data/export/preview", (req, res) => {
 
 // Umfang der Gerätereihen je Quelle und Messwert. Eigener Aufruf, weil das Zählen bei Millionen Werten dauert.
 router.get("/api/data/export/reihen", (req, res) => {
-  const von = String(req.query?.von ?? "").trim(), bis = String(req.query?.bis ?? "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(von) || !/^\d{4}-\d{2}-\d{2}$/.test(bis) || von > bis) return res.status(400).json({ ok: false, error: "von/bis als YYYY-MM-DD erwartet" });
-  const quellen = new Map(getSources().map((s) => [s.id, s.label])), punkte = new Map(getAllHubSubDevices().map((d) => [`${d.sourceId}|${d.id}`, d.room && !d.name.includes(d.room) ? `${d.room}, ${d.name}` : d.name])), intern: Record<string, string> = { _ModusCode: "Betriebsart", _Laeuft: "Kompressor läuft" };
-  res.json({ ok: true, quellen: reihenUmfang(von, bis).map((x) => ({ n: x.n, name: quellen.get(x.quelle) ?? "Gelöschte Quelle", geloescht: !quellen.has(x.quelle), reihen: x.reihen.map((r) => ({ n: r.n, fein: r.tabelle === "device_power", label: punkte.get(`${x.quelle}|${r.label}`) ?? intern[r.label] ?? r.label })) })) });
+  const von = String(req.query?.von ?? "").trim();
+  const bis = String(req.query?.bis ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(von) || !/^\d{4}-\d{2}-\d{2}$/.test(bis) || von > bis) {
+    return res.status(400).json({ ok: false, error: "von/bis als YYYY-MM-DD erwartet" });
+  }
+  const quellen = new Map(getSources().map((s) => [s.id, s.label]));
+  const punkte = new Map(
+    getAllHubSubDevices().map((d) => [
+      `${d.sourceId}|${d.id}`,
+      d.room && !d.name.includes(d.room) ? `${d.room}, ${d.name}` : d.name,
+    ]),
+  );
+
+  const intern: Record<string, string> = { _ModusCode: "Betriebsart", _Laeuft: "Kompressor läuft" };
+  res.json({
+    ok: true,
+    quellen: reihenUmfang(von, bis).map((x) => ({
+      n: x.n,
+      name: quellen.get(x.quelle) ?? "Gelöschte Quelle",
+      geloescht: !quellen.has(x.quelle),
+      reihen: x.reihen.map((r) => ({
+        n: r.n,
+        fein: r.tabelle === "device_power",
+        label: punkte.get(`${x.quelle}|${r.label}`) ?? intern[r.label] ?? r.label,
+      })),
+    })),
+  });
 });
 
 router.post("/api/data/import/inspect", (req, res) => {
@@ -193,8 +243,13 @@ router.post("/api/data/sql", (req, res) => {
   const sql = String(req.body?.sql ?? "");
   // Eingriffe nur mit ausdrücklicher Bestätigung.
   if (sqlSchreibt(sql) && req.body?.bestaetigt !== true) {
-    return res.status(409).json({ ok: false, bestaetigen: true, error: "Diese Anweisung verändert die Datenbank und muss bestätigt werden." });
+    return res.status(409).json({
+      ok: false,
+      bestaetigen: true,
+      error: "Diese Anweisung verändert die Datenbank und muss bestätigt werden.",
+    });
   }
+
   try {
     const result = runSql(sql);
     if (result.kind === "changes") {

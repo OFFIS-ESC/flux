@@ -22,9 +22,7 @@ type MonatsProfil = Record<string, Record<Tagestyp, number[]>>;
 type AllProfiles = Record<string, MonatsProfil>;
 
 // Eingebaute Profile (read-only) aus der mitgelieferten JSON.
-const builtinProfiles: AllProfiles = JSON.parse(
-  readFileSync(path.join(__dirname, "emu_profiles.json"), "utf8")
-);
+const builtinProfiles: AllProfiles = JSON.parse(readFileSync(path.join(__dirname, "emu_profiles.json"), "utf8"));
 const BUILTIN_NAMES = Object.keys(builtinProfiles);
 
 // Benutzerdefinierte (hochgeladene) Profile – zur Laufzeit gesetzt (aus DB).
@@ -89,6 +87,7 @@ function isHoliday(d: Date): boolean {
     day.setDate(day.getDate() + off);
     if (day.getMonth() === d.getMonth() && day.getDate() === d.getDate()) return true;
   }
+
   return false;
 }
 
@@ -109,10 +108,12 @@ function jahresRohsumme(prof: MonatsProfil, year: number): number {
     for (const v of arr) total += v;
     d.setDate(d.getDate() + 1);
   }
+
   return total;
 }
 
 const rohsummeCache: Record<string, number> = {};
+
 function rohsumme(profilName: string, prof: MonatsProfil, year: number): number {
   const key = `${profilName}:${year}`;
   if (!(key in rohsummeCache)) rohsummeCache[key] = jahresRohsumme(prof, year);
@@ -120,12 +121,7 @@ function rohsumme(profilName: string, prof: MonatsProfil, year: number): number 
 }
 
 // Verbrauch (kWh) eines simulierten Haushalts in einer Viertelstunde des Tages.
-export function emuBezug(
-  profilName: string,
-  jahresverbrauchKWh: number,
-  d: Date,
-  slotIndex: number
-): number {
+export function emuBezug(profilName: string, jahresverbrauchKWh: number, d: Date, slotIndex: number): number {
   const prof = profilOf(profilName);
   const arr = prof[String(d.getMonth() + 1)][tagestyp(d)];
   const raw = arr[Math.max(0, Math.min(95, slotIndex))];
@@ -134,11 +130,7 @@ export function emuBezug(
 }
 
 // Leistung (W) eines simulierten Haushalts.
-export function emuPowerNow(
-  profilName: string,
-  jahresverbrauchKWh: number,
-  now = new Date()
-): number {
+export function emuPowerNow(profilName: string, jahresverbrauchKWh: number, now = new Date()): number {
   const slot = now.getHours() * 4 + Math.floor(now.getMinutes() / 15);
   const kwh = emuBezug(profilName, jahresverbrauchKWh, now, slot);
   return (kwh / 0.25) * 1000;
@@ -146,45 +138,29 @@ export function emuPowerNow(
 
 // Kumulierter Bezugs-Zählerstand (gridIn): summiert nur positive Slot-Werte.
 // Negative Profilwerte (Eigeneinspeisung des Abnehmers) zählen hier nicht.
-export function emuMeterReading(
-  profilName: string,
-  jahresverbrauchKWh: number,
-  now = new Date()
-): number {
+export function emuMeterReading(profilName: string, jahresverbrauchKWh: number, now = new Date()): number {
   return emuMeterReadingSigned(profilName, jahresverbrauchKWh, now, "in");
 }
 
 // Kumulierter Einspeise-Zählerstand (gridOut): summiert die Beträge der
 // negativen Slot-Werte. 0, wenn das Profil keine negativen Werte enthält.
-export function emuMeterReadingOut(
-  profilName: string,
-  jahresverbrauchKWh: number,
-  now = new Date()
-): number {
+export function emuMeterReadingOut(profilName: string, jahresverbrauchKWh: number, now = new Date()): number {
   return emuMeterReadingSigned(profilName, jahresverbrauchKWh, now, "out");
 }
 
-function emuMeterReadingSigned(
-  profilName: string,
-  jahresverbrauchKWh: number,
-  now: Date,
-  which: "in" | "out"
-): number {
+function emuMeterReadingSigned(profilName: string, jahresverbrauchKWh: number, now: Date, which: "in" | "out"): number {
   const prof = profilOf(profilName);
   const year = now.getFullYear();
   const scale = jahresverbrauchKWh / rohsumme(profilName, prof, year);
-  const take = (v: number) =>
-    which === "in" ? Math.max(0, v) : Math.max(0, -v);
+  const take = (v: number) => (which === "in" ? Math.max(0, v) : Math.max(0, -v));
   let sum = 0;
   const d = new Date(year, 0, 1);
-  while (
-    d.getMonth() < now.getMonth() ||
-    (d.getMonth() === now.getMonth() && d.getDate() < now.getDate())
-  ) {
+  while (d.getMonth() < now.getMonth() || (d.getMonth() === now.getMonth() && d.getDate() < now.getDate())) {
     const arr = prof[String(d.getMonth() + 1)][tagestyp(d)];
     for (const v of arr) sum += take(v);
     d.setDate(d.getDate() + 1);
   }
+
   const arrToday = prof[String(now.getMonth() + 1)][tagestyp(now)];
   const slotNow = now.getHours() * 4 + Math.floor(now.getMinutes() / 15);
   // Alle BEREITS ABGESCHLOSSENEN Viertelstunden des Tages voll aufsummieren.
@@ -200,6 +176,7 @@ function emuMeterReadingSigned(
     const frac = Math.min(1, secsIntoSlot / (15 * 60));
     sum += take(arrToday[slotNow]) * frac;
   }
+
   // Bei "in" multiplizieren wir mit dem (vorzeichenbehafteten) scale; da scale
   // bei sinnvollen Profilen positiv ist, bleibt der Zähler monoton.
   return sum * Math.abs(scale);
@@ -210,7 +187,7 @@ function emuMeterReadingSigned(
 export function dayProfile(
   profilName: string,
   jahresverbrauchKWh: number,
-  d: Date
+  d: Date,
 ): { tagestyp: Tagestyp; values: number[] } {
   const prof = profilOf(profilName);
   const t = tagestyp(d);
@@ -254,6 +231,7 @@ const TAGESTYPEN: Tagestyp[] = ["WT", "SA", "FT"];
 function beispielTag(i: number, offset = 0): number {
   return 0.4 + 0.6 * Math.max(0, Math.sin(((i - 24 + offset) / 96) * 2 * Math.PI));
 }
+
 function zeitfenster(i: number): string {
   const h = Math.floor(i / 4);
   const m = (i % 4) * 15;
@@ -279,8 +257,8 @@ export function exampleProfileCsv(format: ProfilFormat = "einfach"): string {
       "# 96 Datenzeilen (00:00-00:15 ... 23:45-00:00). Dezimaltrenner: Punkt.",
       "zeit;wert",
     ];
-    for (let i = 0; i < 96; i++)
-      lines.push(`${zeitfenster(i)};${beispielTag(i).toFixed(3)}`);
+
+    for (let i = 0; i < 96; i++) lines.push(`${zeitfenster(i)};${beispielTag(i).toFixed(3)}`);
     return lines.join("\n") + "\n";
   }
 
@@ -291,25 +269,27 @@ export function exampleProfileCsv(format: ProfilFormat = "einfach"): string {
       "# Spalte 1 = Zeitfenster (nur Info). 96 Datenzeilen. Dezimaltrenner: Punkt.",
       "zeit;WT;SA;FT",
     ];
+
     for (let i = 0; i < 96; i++) {
       const wt = beispielTag(i).toFixed(3);
       const sa = beispielTag(i, 8).toFixed(3); // Samstag etwas verschoben
       const ft = beispielTag(i, 16).toFixed(3); // Sonn-/Feiertag flacher/spaeter
       lines.push(`${zeitfenster(i)};${wt};${sa};${ft}`);
     }
+
     return lines.join("\n") + "\n";
   }
 
   // vollstaendig: 12 Monate × 3 Tagestypen = 36 Wertespalten
   const head: string[] = ["zeit"];
-  for (let mo = 1; mo <= 12; mo++)
-    for (const t of TAGESTYPEN) head.push(`${mo}_${t}`);
+  for (let mo = 1; mo <= 12; mo++) for (const t of TAGESTYPEN) head.push(`${mo}_${t}`);
   const lines = [
     "# Lastprofil-Vorlage – vollstaendiges Format (12 Monate × 3 Tagestypen).",
     "# Spaltenreihenfolge: zeit;1_WT;1_SA;1_FT;2_WT;...;12_FT (36 Wertespalten).",
     "# Spalte 1 = Zeitfenster (nur Info). 96 Datenzeilen. Dezimaltrenner: Punkt.",
     head.join(";"),
   ];
+
   for (let i = 0; i < 96; i++) {
     const row: string[] = [zeitfenster(i)];
     for (let mo = 1; mo <= 12; mo++) {
@@ -319,8 +299,10 @@ export function exampleProfileCsv(format: ProfilFormat = "einfach"): string {
       row.push((beispielTag(i, 8) * saison).toFixed(3)); // SA
       row.push((beispielTag(i, 16) * saison).toFixed(3)); // FT
     }
+
     lines.push(row.join(";"));
   }
+
   return lines.join("\n") + "\n";
 }
 
@@ -333,13 +315,13 @@ export function profileToCsv(name: string): string | null {
 
 function profToCsv(name: string, prof: MonatsProfil, art: string): string {
   const header = ["zeit"];
-  for (let mo = 1; mo <= 12; mo++)
-    for (const t of TAGESTYPEN) header.push(`${mo}_${t}`);
+  for (let mo = 1; mo <= 12; mo++) for (const t of TAGESTYPEN) header.push(`${mo}_${t}`);
   const lines = [
     `# ${art} "${name}" – volles Format (Monat_Tagestyp), 96 Viertelstunden`,
     `# Tagestyp: WT=Werktag, SA=Samstag, FT=Sonn-/Feiertag`,
     header.join(";"),
   ];
+
   for (let i = 0; i < 96; i++) {
     const h = Math.floor(i / 4);
     const m = (i % 4) * 15;
@@ -347,10 +329,10 @@ function profToCsv(name: string, prof: MonatsProfil, art: string): string {
     const eMin = (i + 1) * 15;
     const bis = `${String(Math.floor(eMin / 60) % 24).padStart(2, "0")}:${String(eMin % 60).padStart(2, "0")}`;
     const row = [`${von}-${bis}`];
-    for (let mo = 1; mo <= 12; mo++)
-      for (const t of TAGESTYPEN) row.push(prof[String(mo)][t][i].toFixed(3));
+    for (let mo = 1; mo <= 12; mo++) for (const t of TAGESTYPEN) row.push(prof[String(mo)][t][i].toFixed(3));
     lines.push(row.join(";"));
   }
+
   return lines.join("\n") + "\n";
 }
 
@@ -370,12 +352,12 @@ export function parseProfileCsv(text: string): MonatsProfil {
     }
     dataLines.push(line);
   }
+
   if (header === null) throw new Error("Datei enthält keine Kopfzeile.");
   const valueCols = header.length - 1; // erste Spalte = Zeit
-  if (dataLines.length !== 96)
-    throw new Error(
-      `Es werden genau 96 Datenzeilen erwartet (eine je Viertelstunde), gefunden: ${dataLines.length}.`
-    );
+  if (dataLines.length !== 96) {
+    throw new Error(`Es werden genau 96 Datenzeilen erwartet (eine je Viertelstunde), gefunden: ${dataLines.length}.`);
+  }
 
   const parseRow = (line: string): number[] => {
     const cols = line.split(";").map((c) => c.trim());
@@ -394,10 +376,10 @@ export function parseProfileCsv(text: string): MonatsProfil {
     // Einfaches Format: ein Tagesgang für alle Monate/Tagestypen.
     const day: number[] = [];
     for (const line of dataLines) day.push(parseRow(line)[0]);
-    for (let mo = 1; mo <= 12; mo++)
-      for (const t of TAGESTYPEN) prof[String(mo)][t] = [...day];
+    for (let mo = 1; mo <= 12; mo++) for (const t of TAGESTYPEN) prof[String(mo)][t] = [...day];
     return prof;
   }
+
   if (valueCols === 3) {
     // Erweitertes Format: je ein Tagesgang für WT, SA, FT (für alle Monate
     // gleich). Spaltenreihenfolge: zeit;WT;SA;FT.
@@ -408,21 +390,22 @@ export function parseProfileCsv(text: string): MonatsProfil {
       cols.SA.push(row[1]);
       cols.FT.push(row[2]);
     }
-    for (let mo = 1; mo <= 12; mo++)
-      for (const t of TAGESTYPEN) prof[String(mo)][t] = [...cols[t]];
+
+    for (let mo = 1; mo <= 12; mo++) for (const t of TAGESTYPEN) prof[String(mo)][t] = [...cols[t]];
     return prof;
   }
+
   if (valueCols === 36) {
     // Vollständiges Format: 12 Monate × 3 Tagestypen.
     const matrix: number[][] = dataLines.map(parseRow);
     for (let i = 0; i < 96; i++) {
       let col = 0;
-      for (let mo = 1; mo <= 12; mo++)
-        for (const t of TAGESTYPEN) prof[String(mo)][t][i] = matrix[i][col++];
+      for (let mo = 1; mo <= 12; mo++) for (const t of TAGESTYPEN) prof[String(mo)][t][i] = matrix[i][col++];
     }
     return prof;
   }
+
   throw new Error(
-    `Unerwartete Spaltenzahl: ${valueCols} Wertespalten. Erlaubt sind 1 (einfaches Format), 3 (erweitertes Format: WT/SA/FT) oder 36 (vollständiges Format).`
+    `Unerwartete Spaltenzahl: ${valueCols} Wertespalten. Erlaubt sind 1 (einfaches Format), 3 (erweitertes Format: WT/SA/FT) oder 36 (vollständiges Format).`,
   );
 }

@@ -33,11 +33,11 @@ interface BrokerConn {
   // solange verbunden. Grundlage für den Watchdog.
   offlineSeit: number | null;
   letzterConnectTs: number | null;
-  letzteAktivitaet: number;    // letzte Nachricht ODER (Re)Connect
+  letzteAktivitaet: number; // letzte Nachricht ODER (Re)Connect
   letzterReconnectTs: number | null; // letzter Reconnect-Versuch der mqtt-Lib
   letzterFehler: string | null;
-  neuaufbauLief: boolean;      // verhindert parallele Neuaufbauten
-  zugang: string;              // Adresse und Anmeldung, mit denen verbunden wurde
+  neuaufbauLief: boolean; // verhindert parallele Neuaufbauten
+  zugang: string; // Adresse und Anmeldung, mit denen verbunden wurde
 }
 
 const conns = new Map<string, BrokerConn>();
@@ -57,20 +57,45 @@ const WATCHDOG_INTERVAL_MS = 20_000;
 // angefasst. Da reconnectPeriod 5 s ist, bleibt der Zeitstempel bei gesunder Lib frisch.
 const RECONNECT_STUCK_MS = 60_000;
 
-function key(host: string, port: number): string { return `${host}:${port}`; }
+function key(host: string, port: number): string {
+  return `${host}:${port}`;
+}
 
 function log(level: number, msg: string): void {
-  try { db.addLog(level, "mqtt-extern", msg); } catch { /* ignore */ }
+  try {
+    db.addLog(level, "mqtt-extern", msg);
+  } catch {
+    /* ignore */
+  }
 }
 
 // Adresse und Anmeldung stehen bei der Quelle, bei der Mosquitto-App von Home Assistant kennt FLUX sie selbst.
-interface Ziel { url: string; benutzer?: string; passwort?: string }
+interface Ziel {
+  url: string;
+  benutzer?: string;
+  passwort?: string;
+}
+
 function ziel(host: string, port: number): Ziel {
-  if (host === HA_BROKER) { const d = haDienst(); return { url: d?.adresse ?? "mqtt://127.0.0.1:1883", benutzer: d?.benutzer, passwort: d?.passwort }; }
-  const s = db.loadSources().find((x) => x.geraeteMqttExtern && x.geraeteMqttHost === host && (x.geraeteMqttPort ?? 1883) === port && x.geraeteMqttUser);
+  if (host === HA_BROKER) {
+    const d = haDienst();
+    return { url: d?.adresse ?? "mqtt://127.0.0.1:1883", benutzer: d?.benutzer, passwort: d?.passwort };
+  }
+  const s = db
+    .loadSources()
+    .find(
+      (x) =>
+        x.geraeteMqttExtern && x.geraeteMqttHost === host && (x.geraeteMqttPort ?? 1883) === port && x.geraeteMqttUser,
+    );
+
   return { url: `mqtt://${host}:${port}`, benutzer: s?.geraeteMqttUser, passwort: s?.geraeteMqttPass };
 }
-const verbinde = (z: Ziel) => mqtt.connect(z.url, { ...clientOptions(), ...(z.benutzer ? { username: z.benutzer, password: z.passwort ?? "" } : {}) });
+
+const verbinde = (z: Ziel) =>
+  mqtt.connect(z.url, {
+    ...clientOptions(),
+    ...(z.benutzer ? { username: z.benutzer, password: z.passwort ?? "" } : {}),
+  });
 
 function clientOptions(): IClientOptions {
   return {
@@ -89,12 +114,16 @@ function clientOptions(): IClientOptions {
 function verdrahteHandler(conn: BrokerConn): void {
   const c = conn.client;
   c.on("message", (topic, payload, paket) => {
-    const z = conn.zeiten.get(topic), jetzt = Date.now();
+    const z = conn.zeiten.get(topic);
+    const jetzt = Date.now();
     // Aufbewahrte Nachrichten kommen bei jedem Verbinden erneut und sind kein Lebenszeichen.
-    if (!z || !paket.retain) conn.zeiten.set(topic, { ts: jetzt, abstaende: z ? [...z.abstaende, jetzt - z.ts].slice(-5) : [] });
+    if (!z || !paket.retain) {
+      conn.zeiten.set(topic, { ts: jetzt, abstaende: z ? [...z.abstaende, jetzt - z.ts].slice(-5) : [] });
+    }
     conn.letzteNachricht.set(topic, payload.toString("utf8"));
     conn.letzteAktivitaet = Date.now();
   });
+
   c.on("connect", () => {
     const warOffline = !conn.connected;
     conn.connected = true;
@@ -106,16 +135,23 @@ function verdrahteHandler(conn: BrokerConn): void {
     // Nach (Re)Connect alle Abos erneut setzen (der Broker kennt sie nach einem
     // Verbindungsabbruch nicht mehr).
     for (const t of conn.abos) {
-      c.subscribe(t, (err) => { if (err) log(db.LOG_LEVELS.warn, `Abo ${t} @ ${conn.host}:${conn.port}: ${err.message}`); });
+      c.subscribe(t, (err) => {
+        if (err) log(db.LOG_LEVELS.warn, `Abo ${t} @ ${conn.host}:${conn.port}: ${err.message}`);
+      });
     }
+
     if (warOffline) log(db.LOG_LEVELS.info, `verbunden mit ${conn.host}:${conn.port} (${conn.abos.size} Abos)`);
   });
-  c.on("reconnect", () => { conn.letzterReconnectTs = Date.now(); });
+
+  c.on("reconnect", () => {
+    conn.letzterReconnectTs = Date.now();
+  });
   c.on("close", () => {
     if (conn.connected) log(db.LOG_LEVELS.info, `Verbindung zu ${conn.host}:${conn.port} getrennt`);
     conn.connected = false;
     if (conn.offlineSeit == null) conn.offlineSeit = Date.now();
   });
+
   c.on("offline", () => {
     conn.connected = false;
     if (conn.offlineSeit == null) conn.offlineSeit = Date.now();
@@ -136,9 +172,20 @@ function baueNeuAuf(conn: BrokerConn, grund = "gilt als tot"): void {
   if (conn.neuaufbauLief) return;
   conn.neuaufbauLief = true;
   log(db.LOG_LEVELS.warn, `Verbindung ${conn.host}:${conn.port} ${grund}, wird neu aufgebaut`);
-  try { conn.client.removeAllListeners(); } catch { /* ignore */ }
-  try { conn.client.end(true); } catch { /* ignore */ }
-  const z = ziel(conn.host, conn.port); conn.zugang = JSON.stringify(z);
+  try {
+    conn.client.removeAllListeners();
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    conn.client.end(true);
+  } catch {
+    /* ignore */
+  }
+
+  const z = ziel(conn.host, conn.port);
+  conn.zugang = JSON.stringify(z);
   conn.client = verbinde(z);
   conn.connected = false;
   conn.offlineSeit = Date.now();
@@ -148,17 +195,19 @@ function baueNeuAuf(conn: BrokerConn, grund = "gilt als tot"): void {
 }
 
 let watchdog: ReturnType<typeof setInterval> | null = null;
+
 function starteWatchdog(): void {
   if (watchdog) return;
   watchdog = setInterval(() => {
     const jetzt = Date.now();
     for (const conn of conns.values()) {
       if (conn.connected || conn.offlineSeit == null) continue;
-      const langeOffline = (jetzt - conn.offlineSeit) > DEAD_REBUILD_MS;
-      const reconnectHaengt = conn.letzterReconnectTs == null || (jetzt - conn.letzterReconnectTs) > RECONNECT_STUCK_MS;
+      const langeOffline = jetzt - conn.offlineSeit > DEAD_REBUILD_MS;
+      const reconnectHaengt = conn.letzterReconnectTs == null || jetzt - conn.letzterReconnectTs > RECONNECT_STUCK_MS;
       if (langeOffline && reconnectHaengt) baueNeuAuf(conn);
     }
   }, WATCHDOG_INTERVAL_MS);
+
   // Der Watchdog soll den Prozess nicht am Leben halten.
   if (typeof watchdog.unref === "function") watchdog.unref();
 }
@@ -166,15 +215,31 @@ function starteWatchdog(): void {
 // Verbindung zu einem externen Broker holen/aufbauen (idempotent).
 function getConn(host: string, port: number): BrokerConn {
   const k = key(host, port);
-  const c = conns.get(k), z = ziel(host, port), zugang = JSON.stringify(z);
-  if (c) { if (c.zugang !== zugang) baueNeuAuf(c, "hat eine neue Anmeldung"); return c; }
+  const c = conns.get(k);
+  const z = ziel(host, port);
+  const zugang = JSON.stringify(z);
+  if (c) {
+    if (c.zugang !== zugang) baueNeuAuf(c, "hat eine neue Anmeldung");
+    return c;
+  }
   const client = verbinde(z);
   const conn: BrokerConn = {
-    client, host, port,
-    letzteNachricht: new Map(), zeiten: new Map(), abos: new Set(),
-    connected: false, offlineSeit: Date.now(), letzterConnectTs: null,
-    letzteAktivitaet: Date.now(), letzterReconnectTs: null, letzterFehler: null, neuaufbauLief: false, zugang,
+    client,
+    host,
+    port,
+    letzteNachricht: new Map(),
+    zeiten: new Map(),
+    abos: new Set(),
+    connected: false,
+    offlineSeit: Date.now(),
+    letzterConnectTs: null,
+    letzteAktivitaet: Date.now(),
+    letzterReconnectTs: null,
+    letzterFehler: null,
+    neuaufbauLief: false,
+    zugang,
   };
+
   verdrahteHandler(conn);
   conns.set(k, conn);
   starteWatchdog();
@@ -187,16 +252,29 @@ export function subscribeExternal(host: string, port: number, topic: string): vo
   if (conn.abos.has(topic)) return;
   conn.abos.add(topic);
   if (conn.client.connected) {
-    conn.client.subscribe(topic, (err) => { if (err) log(db.LOG_LEVELS.warn, `Abo ${topic} @ ${host}:${port}: ${err.message}`); });
+    conn.client.subscribe(topic, (err) => {
+      if (err) log(db.LOG_LEVELS.warn, `Abo ${topic} @ ${host}:${port}: ${err.message}`);
+    });
   }
 }
 
 // Wie verstummt() beim eingebauten Broker. Ob das Gerät selbst noch verbunden ist, weiß nur der andere Broker.
-export function verstummtExtern(host: string, port: number, namen: string[], nachMs: number, jetzt = Date.now()): string | null {
-  const c = conns.get(key(host, port)); if (!c) return null;
+export function verstummtExtern(
+  host: string,
+  port: number,
+  namen: string[],
+  nachMs: number,
+  jetzt = Date.now(),
+): string | null {
+  const c = conns.get(key(host, port));
+  if (!c) return null;
   if (c.offlineSeit != null && jetzt - c.offlineSeit > 300_000) return "Keine Verbindung zum externen MQTT-Broker";
-  const z = namen.map((t) => c.zeiten.get(t)).filter((x) => x != null); if (!z.length) return null;
-  const alter = jetzt - Math.max(...z.map((x) => x.ts)); return alter > Math.max(nachMs, 4 * Math.max(0, ...z.flatMap((x) => x.abstaende))) ? `Seit ${Math.round(alter / 60_000)} Minuten keine Nachricht` : null;
+  const z = namen.map((t) => c.zeiten.get(t)).filter((x) => x != null);
+  if (!z.length) return null;
+  const alter = jetzt - Math.max(...z.map((x) => x.ts));
+  return alter > Math.max(nachMs, 4 * Math.max(0, ...z.flatMap((x) => x.abstaende)))
+    ? `Seit ${Math.round(alter / 60_000)} Minuten keine Nachricht`
+    : null;
 }
 
 // Letzten Payload eines Topics von einem externen Broker holen.
@@ -217,8 +295,14 @@ export function publishExternal(host: string, port: number, topic: string, paylo
 }
 
 // Verbindungsstatus eines externen Brokers (Diagnose, z. B. für die Statusseite).
-export function getExternalBrokerStatus(host: string, port: number): {
-  verbunden: boolean; offlineSeitMs: number | null; letzterFehler: string | null; abos: number;
+export function getExternalBrokerStatus(
+  host: string,
+  port: number,
+): {
+  verbunden: boolean;
+  offlineSeitMs: number | null;
+  letzterFehler: string | null;
+  abos: number;
 } | null {
   const conn = conns.get(key(host, port));
   if (!conn) return null;

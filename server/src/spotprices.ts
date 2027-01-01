@@ -45,10 +45,7 @@ export function hasSpotpreise(date: string): boolean {
 //  "ratelimit" – HTTP 429 (zu viele Anfragen) -> später erneut versuchen
 //  "error"     – sonstiger Fehler -> später erneut versuchen
 type FetchOutcome =
-  | { status: "ok"; rec: SpotpreisTag }
-  | { status: "empty" }
-  | { status: "ratelimit" }
-  | { status: "error" };
+  { status: "ok"; rec: SpotpreisTag } | { status: "empty" } | { status: "ratelimit" } | { status: "error" };
 
 async function fetchOnce(date: string, quiet = false): Promise<FetchOutcome> {
   const url = spotSourceUrl(date);
@@ -68,6 +65,7 @@ async function fetchOnce(date: string, quiet = false): Promise<FetchOutcome> {
       if (!quiet) log.error("spot", `HTTP ${res.status} für ${date}`);
       return { status: "error" };
     }
+
     const data: any = await res.json();
     const eurMwh: number[] = Array.isArray(data?.price) ? data.price : [];
     if (eurMwh.length === 0) {
@@ -87,10 +85,7 @@ async function fetchOnce(date: string, quiet = false): Promise<FetchOutcome> {
 // Holt die Preise eines Liefertags von Energy-Charts und speichert sie.
 // Gibt den gespeicherten Datensatz zurück oder null bei Fehler/keine Daten.
 // quiet unterdrückt Fehlermeldungen (für erwartbare 404 vor Veröffentlichung).
-export async function fetchSpotpreise(
-  date: string,
-  quiet = false
-): Promise<SpotpreisTag | null> {
+export async function fetchSpotpreise(date: string, quiet = false): Promise<SpotpreisTag | null> {
   const out = await fetchOnce(date, quiet);
   return out.status === "ok" ? out.rec : null;
 }
@@ -120,12 +115,36 @@ export async function ensureSpotpreise(): Promise<void> {
       await fetchSpotpreise(tomorrow, quiet);
     }
   }
+
   // Fehlt heute, stimmt schon die laufende Abrechnung nicht. Morgen erscheint nachmittags.
-  const dyn = db.loadSettings().tarifMode === "dyn", tun = "FLUX versucht es stündlich erneut. Hält es an, prüfe die Internetverbindung.";
-  if (hasSpotpreise(today)) behoben("spot:heute");
-  else stoerung("spot:heute", { stufe: dyn ? "fehler" : "warnung", titel: "Die Börsenstrompreise für heute fehlen", folge: dyn ? "Kosten und Regeln nach Strompreis rechnen heute ohne den echten Preis." : "Der Preisverlauf für heute bleibt leer.", tun, detail: "Energy-Charts lieferte keine Werte", seite: "boersenstrompreis" });
-  if (hour < 18 || hasSpotpreise(isoDate(new Date(Date.now() + 24 * 3600 * 1000)))) behoben("spot:morgen");
-  else if (dyn) stoerung("spot:morgen", { stufe: "warnung", titel: "Die Börsenstrompreise für morgen fehlen", folge: "Ladeplanung und Fahrplan der Wärmepumpe kennen die Preise für morgen noch nicht.", tun, seite: "boersenstrompreis" });
+  const dyn = db.loadSettings().tarifMode === "dyn";
+  const tun = "FLUX versucht es stündlich erneut. Hält es an, prüfe die Internetverbindung.";
+  if (hasSpotpreise(today)) {
+    behoben("spot:heute");
+  } else {
+    stoerung("spot:heute", {
+      stufe: dyn ? "fehler" : "warnung",
+      titel: "Die Börsenstrompreise für heute fehlen",
+      folge: dyn
+        ? "Kosten und Regeln nach Strompreis rechnen heute ohne den echten Preis."
+        : "Der Preisverlauf für heute bleibt leer.",
+      tun,
+      detail: "Energy-Charts lieferte keine Werte",
+      seite: "boersenstrompreis",
+    });
+  }
+
+  if (hour < 18 || hasSpotpreise(isoDate(new Date(Date.now() + 24 * 3600 * 1000)))) {
+    behoben("spot:morgen");
+  } else if (dyn) {
+    stoerung("spot:morgen", {
+      stufe: "warnung",
+      titel: "Die Börsenstrompreise für morgen fehlen",
+      folge: "Ladeplanung und Fahrplan der Wärmepumpe kennen die Preise für morgen noch nicht.",
+      tun,
+      seite: "boersenstrompreis",
+    });
+  }
 }
 
 function isoDate(d: Date): string {
@@ -153,6 +172,7 @@ const num = (env: string | undefined, def: number) => {
   const n = Number(env);
   return Number.isFinite(n) && n > 0 ? n : def;
 };
+
 const PAUSE_BASE = num(process.env.SPOT_PAUSE_BASE, 1500); // ms
 const PAUSE_MAX = num(process.env.SPOT_PAUSE_MAX, 60000); // ms
 const PAUSE_MIN = num(process.env.SPOT_PAUSE_MIN, 800); // ms
@@ -181,8 +201,11 @@ export async function backfillFromYear(startYear = BACKFILL_START_YEAR): Promise
   let skipped = 0;
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
     const day = isoDate(d);
-    if (hasSpotpreise(day)) skipped++;
-    else pending.push(day);
+    if (hasSpotpreise(day)) {
+      skipped++;
+    } else {
+      pending.push(day);
+    }
   }
 
   let pause = PAUSE_BASE;
@@ -205,9 +228,11 @@ export async function backfillFromYear(startYear = BACKFILL_START_YEAR): Promise
       } else if (out.status === "error") {
         retry.push(day); // später erneut versuchen
       }
+
       // "empty": Tag existiert (noch) nicht -> nicht erneut versuchen
       await sleep(pause);
     }
+
     pending = retry;
     if (pending.length > 0) {
       // vor der nächsten Runde zusätzlich warten, wenn Rate-Limit auftrat
@@ -216,8 +241,9 @@ export async function backfillFromYear(startYear = BACKFILL_START_YEAR): Promise
         "spot",
         `Backfill Runde ${round}: ${pending.length} Tage offen` +
           (r429 > 0 ? ` (${r429}× 429)` : "") +
-          `, nächste Runde in ${Math.round(cooldown / 1000)} s`
+          `, nächste Runde in ${Math.round(cooldown / 1000)} s`,
       );
+
       await sleep(cooldown);
     }
   }
@@ -226,12 +252,12 @@ export async function backfillFromYear(startYear = BACKFILL_START_YEAR): Promise
     log.warn(
       "spot",
       `Backfill ab ${startYear}: ${totalFetched} geholt, ${skipped} vorhanden, ` +
-        `${pending.length} nach ${MAX_ROUNDS} Runden weiter offen (später erneut).`
+        `${pending.length} nach ${MAX_ROUNDS} Runden weiter offen (später erneut).`,
     );
   } else {
     log.info(
       "spot",
-      `Backfill ab ${startYear}: ${totalFetched} neu geholt, ${skipped} bereits vorhanden, vollständig.`
+      `Backfill ab ${startYear}: ${totalFetched} neu geholt, ${skipped} bereits vorhanden, vollständig.`,
     );
   }
 }
@@ -240,9 +266,15 @@ export async function backfillFromYear(startYear = BACKFILL_START_YEAR): Promise
 // Preise), danach stündlich nur heute/morgen nachziehen. Bereits gespeicherte
 // Tage werden nie erneut abgefragt (Daten sind fix).
 let timer: ReturnType<typeof setInterval> | null = null;
+
 // Börsenpreise nachladen und danach regelmäßig abrufen.
 export function startSpotScheduler(): void {
-  void (DEMO ? Promise.resolve() : backfillFromYear()).then(() => ensureSpotpreise()).catch((e) => log.error("spot", `Abruf: ${e?.message ?? e}`));
+  void (DEMO ? Promise.resolve() : backfillFromYear())
+    .then(() => ensureSpotpreise())
+    .catch((e) => log.error("spot", `Abruf: ${e?.message ?? e}`));
   if (timer) clearInterval(timer);
-  timer = setInterval(ueberwacht("spot:abruf", "Der Abruf der Börsenstrompreise bricht ab", "Neue Preise fehlen.", ensureSpotpreise), 60 * 60 * 1000);
+  timer = setInterval(
+    ueberwacht("spot:abruf", "Der Abruf der Börsenstrompreise bricht ab", "Neue Preise fehlen.", ensureSpotpreise),
+    60 * 60 * 1000,
+  );
 }

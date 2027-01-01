@@ -23,22 +23,40 @@ import { getCtSinkInfo, getSinkStatus } from "./senken.js";
 import { leserAusfall } from "../accessreader.js";
 import { sinks, sourceById, sourceEnabled, sources } from "./zustand.js";
 
-// Rollen mit eigenem Abruf (start.ts) oder die sich von selbst melden (RFID-Leser). Sie haben keine Adresse zum Abfragen.
+// Rollen mit eigenem Abruf (start.ts) oder die sich von selbst melden (RFID-Leser). Sie haben keine Adresse zum
+// Abfragen.
 export const EIGENER_ABRUF = new Set<string>(["weather", "fuel", "pleosVehicle", "entsoe", "accessReader"]);
 
 const FOLGE: Record<string, string> = {
-  grid: "Verbrauch, Kosten und die Regelung der Speicher stimmen nicht mehr.", gridEmu: "Verbrauch, Kosten und die Regelung der Speicher stimmen nicht mehr.",
-  pv: "Erzeugung und Eigenverbrauch fehlen in der Anzeige.", acBattery: "Ladestand und Leistung fehlen, der Speicher lässt sich nicht steuern.",
-  batteryIn: "Die Ladung des Speichers fehlt in der Anzeige.", batteryOut: "Die Entladung des Speichers fehlt in der Anzeige.",
-  consumer: "Der Verbrauch dieses Geräts fehlt in der Anzeige.", evcc: "Das Laden lässt sich nicht steuern, und die Werte sind veraltet.",
+  grid: "Verbrauch, Kosten und die Regelung der Speicher stimmen nicht mehr.",
+  gridEmu: "Verbrauch, Kosten und die Regelung der Speicher stimmen nicht mehr.",
+  pv: "Erzeugung und Eigenverbrauch fehlen in der Anzeige.",
+  acBattery: "Ladestand und Leistung fehlen, der Speicher lässt sich nicht steuern.",
+  batteryIn: "Die Ladung des Speichers fehlt in der Anzeige.",
+  batteryOut: "Die Entladung des Speichers fehlt in der Anzeige.",
+  consumer: "Der Verbrauch dieses Geräts fehlt in der Anzeige.",
+  evcc: "Das Laden lässt sich nicht steuern, und die Werte sind veraltet.",
   ccuHub: "Die Geräte dahinter lassen sich nicht schalten, und die Werte sind veraltet.",
   securitySpy: "Kameras und Bewegungsmeldungen fehlen.",
 };
-const min = (ms: number) => (ms < 5400_000 ? `${Math.round(ms / 60_000)} min` : ms < 172800_000 ? `${Math.round(ms / 3600_000)} h` : `${Math.round(ms / 86400_000)} Tagen`);
+
+const min = (ms: number) =>
+  ms < 5400_000
+    ? `${Math.round(ms / 60_000)} min`
+    : ms < 172800_000
+      ? `${Math.round(ms / 3600_000)} h`
+      : `${Math.round(ms / 86400_000)} Tagen`;
 
 // Quellen, die liefern sollten, es aber nicht tun.
 export function stummeQuellen(jetzt = Date.now()): Array<{ s: SourceConfig; seit: number }> {
-  const tag = istPvZeit({ standort: pvanlagen.getPvStandort(), jetztMs: jetzt, pvStraenge: sources.filter((s) => s.role === "pv" && sourceEnabled(s)).map((s) => ({ id: s.id, label: s.label, watt: Math.max(0, powerOf(s.id)), gruppe: s.id })) });
+  const tag = istPvZeit({
+    standort: pvanlagen.getPvStandort(),
+    jetztMs: jetzt,
+    pvStraenge: sources
+      .filter((s) => s.role === "pv" && sourceEnabled(s))
+      .map((s) => ({ id: s.id, label: s.label, watt: Math.max(0, powerOf(s.id)), gruppe: s.id })),
+  });
+
   return sources.flatMap((s) => {
     const st = sourceStatus[s.id];
     if (!sourceEnabled(s) || EIGENER_ABRUF.has(s.role) || st?.ausgeschaltet) return [];
@@ -50,30 +68,89 @@ export function stummeQuellen(jetzt = Date.now()): Array<{ s: SourceConfig; seit
 
 // RFID-Leser melden sich selbst. Ein kurzer Neustart ist keine Störung.
 function pruefeLeser(): void {
-  const weg = sources.flatMap((s) => { const a = s.role === "accessReader" && sourceEnabled(s) ? leserAusfall(s, FLUX_START_MS) : null; return a && Date.now() - a.seit > 3 * 60_000 ? [{ s, a }] : []; });
+  const weg = sources.flatMap((s) => {
+    const a = s.role === "accessReader" && sourceEnabled(s) ? leserAusfall(s, FLUX_START_MS) : null;
+    return a && Date.now() - a.seit > 3 * 60_000 ? [{ s, a }] : [];
+  });
   nurNoch("leser:", new Set(weg.map(({ s }) => `leser:${s.id}`)));
-  for (const { s, a } of weg) stoerung(`leser:${s.id}`, { stufe: "warnung", titel: `„${s.label}“ ist nicht erreichbar`, folge: "Tags und PINs werden nicht erkannt.", tun: "Prüfe Strom und WLAN des Lesers, und ob Broker, Zugangsdaten und Topic stimmen.", detail: a.text, seite: "zugangskontrolle" }, { seit: a.seit });
+  for (const { s, a } of weg) {
+    stoerung(
+      `leser:${s.id}`,
+      {
+        stufe: "warnung",
+        titel: `„${s.label}“ ist nicht erreichbar`,
+        folge: "Tags und PINs werden nicht erkannt.",
+        tun: "Prüfe Strom und WLAN des Lesers, und ob Broker, Zugangsdaten und Topic stimmen.",
+        detail: a.text,
+        seite: "zugangskontrolle",
+      },
+      { seit: a.seit },
+    );
+  }
 }
 
 function pruefeQuellen(): void {
   // Fehlt die Verbindung zu einer anderen Hauszentrale, meldet sich diese selbst, nicht jede Quelle einzeln.
-  const alle = stummeQuellen().filter(({ s }) => { const x = systemVon(s); return !x || systemBereit(x); }), ids = new Set(alle.map(({ s }) => `quelle:${s.id}`));
+  const alle = stummeQuellen().filter(({ s }) => {
+    const x = systemVon(s);
+    return !x || systemBereit(x);
+  });
+  const ids = new Set(alle.map(({ s }) => `quelle:${s.id}`));
   // Fällt vieles gleichzeitig aus, liegt es selten an den einzelnen Geräten.
   const laut = alle.filter(({ s }) => !getStoerungen().some((x) => x.stumm && x.id === `quelle:${s.id}`));
   if (laut.length >= 5) {
     nurNoch("quelle:", new Set([...ids].filter((id) => !laut.some(({ s }) => `quelle:${s.id}` === id))), true);
-    stoerung("quellen", { stufe: "fehler", titel: `${laut.length} Quellen liefern keine Werte`, folge: "Anzeige, Auswertung und Regeln arbeiten mit alten oder fehlenden Werten.", tun: "Prüfe Router, WLAN und die Verbindung des Rechners, auf dem FLUX läuft.", detail: laut.map(({ s }) => s.label).join(", "), seite: "status" }, { seit: Math.min(...laut.map((x) => x.seit)) });
+    stoerung(
+      "quellen",
+      {
+        stufe: "fehler",
+        titel: `${laut.length} Quellen liefern keine Werte`,
+        folge: "Anzeige, Auswertung und Regeln arbeiten mit alten oder fehlenden Werten.",
+        tun: "Prüfe Router, WLAN und die Verbindung des Rechners, auf dem FLUX läuft.",
+        detail: laut.map(({ s }) => s.label).join(", "),
+        seite: "status",
+      },
+      { seit: Math.min(...laut.map((x) => x.seit)) },
+    );
+
     return;
   }
-  behoben("quellen"); nurNoch("quelle:", ids);
+
+  behoben("quellen");
+  nurNoch("quelle:", ids);
   for (const { s, seit } of alle) {
-    const fehler = sourceStatus[s.id]?.lastError, u: Erklaerung = fehler ? erklaere(fehler, s) : { text: "Das Gerät hat bisher keine Werte gesendet." }, nie = sourceStatus[s.id]?.lastSuccess == null;
-    stoerung(`quelle:${s.id}`, { stufe: s.role === "grid" ? "fehler" : "warnung", titel: `„${s.label}“ liefert keine Werte`, folge: (istSystem(s.hubTyp) ? "Raumtemperaturen und Ventile sind veraltet." : FOLGE[s.role]) ?? (s.deviceType === "heatpump" ? "Messwerte und Steuerung der Wärmepumpe fallen aus." : "Die Werte sind veraltet."), tun: u.tun ?? "Prüfe die Quelle unter Einstellungen, Quellen.", detail: `${nie ? "Seit dem Start von FLUX kein Wert" : `Letzter Wert vor ${min(Date.now() - seit)}`}. ${mitTechnik(u)}`, seite: "status" }, s.role === "pv" ? { nachMin: 60 } : { seit }); // morgens Zeit zum Aufwachen lassen
+    const fehler = sourceStatus[s.id]?.lastError;
+    const u: Erklaerung = fehler ? erklaere(fehler, s) : { text: "Das Gerät hat bisher keine Werte gesendet." };
+    const nie = sourceStatus[s.id]?.lastSuccess == null;
+    stoerung(
+      `quelle:${s.id}`,
+      {
+        stufe: s.role === "grid" ? "fehler" : "warnung",
+        titel: `„${s.label}“ liefert keine Werte`,
+        folge:
+          (istSystem(s.hubTyp) ? "Raumtemperaturen und Ventile sind veraltet." : FOLGE[s.role]) ??
+          (s.deviceType === "heatpump"
+            ? "Messwerte und Steuerung der Wärmepumpe fallen aus."
+            : "Die Werte sind veraltet."),
+        tun: u.tun ?? "Prüfe die Quelle unter Einstellungen, Quellen.",
+        detail: `${nie ? "Seit dem Start von FLUX kein Wert" : `Letzter Wert vor ${min(Date.now() - seit)}`}. ${mitTechnik(u)}`,
+        seite: "status",
+      },
+      s.role === "pv" ? { nachMin: 60 } : { seit },
+    ); // morgens Zeit zum Aufwachen lassen
   }
 }
 
 // Störung melden: Messwerte lassen sich nicht speichern.
-export const datenbankFehler = (m: string) => stoerung("datenbank", { stufe: "fehler", titel: "FLUX kann keine Daten speichern", folge: "Messwerte und geänderte Einstellungen gehen verloren.", tun: "Prüfe freien Speicherplatz und Schreibrechte auf dem Rechner und starte FLUX danach neu.", detail: m, seite: "datenverwaltung" });
+export const datenbankFehler = (m: string) =>
+  stoerung("datenbank", {
+    stufe: "fehler",
+    titel: "FLUX kann keine Daten speichern",
+    folge: "Messwerte und geänderte Einstellungen gehen verloren.",
+    tun: "Prüfe freien Speicherplatz und Schreibrechte auf dem Rechner und starte FLUX danach neu.",
+    detail: m,
+    seite: "datenverwaltung",
+  });
 
 // Regelmäßig nach Störungen sehen: Quellen ohne Werte, Kartenleser, Datenbank.
 export function pruefeZustand(): void {
@@ -82,43 +159,153 @@ export function pruefeZustand(): void {
 
   // Datenbank: nach einem Fehler so lange probeweise schreiben, bis es wieder geht.
   const f = db.nimmLogFehler();
-  if (f) datenbankFehler(f);
-  else if (getStoerungen().some((s) => s.id === "datenbank")) try { db.setSettingRaw("schreibprobe", String(Date.now())); behoben("datenbank"); } catch (e: any) { datenbankFehler(e?.message ?? String(e)); }
+  if (f) {
+    datenbankFehler(f);
+  } else if (getStoerungen().some((s) => s.id === "datenbank")) {
+    try {
+      db.setSettingRaw("schreibprobe", String(Date.now()));
+      behoben("datenbank");
+    } catch (e: any) {
+      datenbankFehler(e?.message ?? String(e));
+    }
+  }
 
   // Speicherplatz
-  const p = fs.statfsSync(DATEN), mb = Math.floor((p.bavail * p.bsize) / 1e6);
-  if (mb > 1000) behoben("platte");
-  else stoerung("platte", { stufe: mb < 200 ? "fehler" : "warnung", titel: "Der Speicherplatz wird knapp", folge: "Ist er voll, kann FLUX keine Messwerte mehr speichern.", tun: "Gib auf dem Rechner Platz frei.", detail: `Noch ${mb} MB frei`, seite: "datenverwaltung" });
+  const p = fs.statfsSync(DATEN);
+  const mb = Math.floor((p.bavail * p.bsize) / 1e6);
+  if (mb > 1000) {
+    behoben("platte");
+  } else {
+    stoerung("platte", {
+      stufe: mb < 200 ? "fehler" : "warnung",
+      titel: "Der Speicherplatz wird knapp",
+      folge: "Ist er voll, kann FLUX keine Messwerte mehr speichern.",
+      tun: "Gib auf dem Rechner Platz frei.",
+      detail: `Noch ${mb} MB frei`,
+      seite: "datenverwaltung",
+    });
+  }
 
   // Regelung der Speicher über den nachgebildeten Stromzähler
   for (const s of sinks) {
-    const id = `regelung:${s.id}`, ct = s.enabled && s.sinkRole !== "extHems" && (s.emulatedMeter === "ct002" || s.emulatedMeter === "ct003");
-    if (!ct || !s.baseSourceId || isFreshForControl(s.baseSourceId)) behoben(id);
-    else stoerung(id, { stufe: "fehler", titel: "Die Speicherregelung ist angehalten", folge: "FLUX fährt die Speicher auf 0 W, damit sie nicht nach einem veralteten Messwert laden oder entladen.", tun: "Prüfe den Netzzähler. Sobald er wieder misst, läuft die Regelung von selbst weiter.", detail: `Keine frische Messung von „${sourceById(s.baseSourceId)?.label ?? s.baseSourceId}“`, seite: "senken" }, { nachMin: 1 });
+    const id = `regelung:${s.id}`;
+    const ct = s.enabled && s.sinkRole !== "extHems" && (s.emulatedMeter === "ct002" || s.emulatedMeter === "ct003");
+    if (!ct || !s.baseSourceId || isFreshForControl(s.baseSourceId)) {
+      behoben(id);
+    } else {
+      stoerung(
+        id,
+        {
+          stufe: "fehler",
+          titel: "Die Speicherregelung ist angehalten",
+          folge: "FLUX fährt die Speicher auf 0 W, damit sie nicht nach einem veralteten Messwert laden oder entladen.",
+          tun: "Prüfe den Netzzähler. Sobald er wieder misst, läuft die Regelung von selbst weiter.",
+          detail: `Keine frische Messung von „${sourceById(s.baseSourceId)?.label ?? s.baseSourceId}“`,
+          seite: "senken",
+        },
+        { nachMin: 1 },
+      );
+    }
   }
+
   nurNoch("regelung:", new Set(sinks.map((s) => `regelung:${s.id}`)));
-  if (getCtFehler() && getCtSinkInfo()) stoerung("ctport", { stufe: "fehler", titel: "Der nachgebildete Stromzähler ist nicht erreichbar", folge: "Die Speicher bekommen keine Vorgaben von FLUX.", tun: "Läuft auf dem Rechner ein zweites FLUX oder ein anderes Programm auf UDP-Port 12345? Beende es und starte FLUX neu.", detail: getCtFehler()!, seite: "senken" });
-  else behoben("ctport");
+  if (getCtFehler() && getCtSinkInfo()) {
+    stoerung("ctport", {
+      stufe: "fehler",
+      titel: "Der nachgebildete Stromzähler ist nicht erreichbar",
+      folge: "Die Speicher bekommen keine Vorgaben von FLUX.",
+      tun: "Läuft auf dem Rechner ein zweites FLUX oder ein anderes Programm auf UDP-Port 12345? Beende es und starte FLUX neu.",
+      detail: getCtFehler()!,
+      seite: "senken",
+    });
+  } else {
+    behoben("ctport");
+  }
 
   // Werte, die FLUX per MQTT an andere sendet
   for (const s of getSinkStatus()) {
     const id = `senden:${s.id}`;
-    if (!s.enabled || !s.daten || s.daten.verbunden) behoben(id);
-    else stoerung(id, { stufe: "warnung", titel: `„${s.name}“ kann keine Werte senden`, folge: "Empfänger wie ein Display oder ein anderer Energiemanager sehen alte Werte.", tun: "Prüfe Adresse und Zugangsdaten des MQTT-Brokers unter Senken.", detail: "MQTT-Broker nicht verbunden", seite: "senken" }, { nachMin: 5 });
+    if (!s.enabled || !s.daten || s.daten.verbunden) {
+      behoben(id);
+    } else {
+      stoerung(
+        id,
+        {
+          stufe: "warnung",
+          titel: `„${s.name}“ kann keine Werte senden`,
+          folge: "Empfänger wie ein Display oder ein anderer Energiemanager sehen alte Werte.",
+          tun: "Prüfe Adresse und Zugangsdaten des MQTT-Brokers unter Senken.",
+          detail: "MQTT-Broker nicht verbunden",
+          seite: "senken",
+        },
+        { nachMin: 5 },
+      );
+    }
   }
+
   nurNoch("senden:", new Set(getSinkStatus().map((s) => `senden:${s.id}`)));
 
   if (!DEMO) {
     const m = getMqttStatus();
     // In Home Assistant ist der Broker ab Werk aus. Das ist nur dann ein Fehler, wenn ein Gerät ihn braucht.
-    const braucht = BROKER_PORT ? [] : sources.filter((s) => s.enabled !== false && (heishaNutztInternenBroker(s) || (["mitsubishiAc", "vallox", "accessReader"].includes(s.role) && !(s.geraeteMqttExtern && s.geraeteMqttHost))));
-    if (m.laeuft || (!BROKER_PORT && !braucht.length)) behoben("mqtt");
-    else if (!BROKER_PORT) stoerung("mqtt", { stufe: "warnung", titel: "Für manche Geräte fehlt ein MQTT-Broker", folge: `Keine Werte von: ${braucht.map((s) => s.label).join(", ")}.`, tun: "Wähle bei diesen Quellen den Mosquitto broker von Home Assistant oder schalte den Broker von FLUX in der Konfiguration der App ein.", seite: "quellen" }, { nachMin: 2 });
-    else stoerung("mqtt", { stufe: "warnung", titel: "Der eingebaute MQTT-Broker läuft nicht", folge: "Geräte, die ihre Werte per MQTT an FLUX senden, fallen aus.", tun: `Meist belegt ein anderes Programm den Port ${m.port}. Nutzt du nur einen eigenen Broker, kannst du diese Meldung stummschalten.`, detail: m.fehler ?? undefined, seite: "status" }, { nachMin: 2 });
+    const braucht = BROKER_PORT
+      ? []
+      : sources.filter(
+          (s) =>
+            s.enabled !== false &&
+            (heishaNutztInternenBroker(s) ||
+              (["mitsubishiAc", "vallox", "accessReader"].includes(s.role) &&
+                !(s.geraeteMqttExtern && s.geraeteMqttHost))),
+        );
+
+    if (m.laeuft || (!BROKER_PORT && !braucht.length)) {
+      behoben("mqtt");
+    } else if (!BROKER_PORT) {
+      stoerung(
+        "mqtt",
+        {
+          stufe: "warnung",
+          titel: "Für manche Geräte fehlt ein MQTT-Broker",
+          folge: `Keine Werte von: ${braucht.map((s) => s.label).join(", ")}.`,
+          tun: "Wähle bei diesen Quellen den Mosquitto broker von Home Assistant oder schalte den Broker von FLUX in der Konfiguration der App ein.",
+          seite: "quellen",
+        },
+        { nachMin: 2 },
+      );
+    } else {
+      stoerung(
+        "mqtt",
+        {
+          stufe: "warnung",
+          titel: "Der eingebaute MQTT-Broker läuft nicht",
+          folge: "Geräte, die ihre Werte per MQTT an FLUX senden, fallen aus.",
+          tun: `Meist belegt ein anderes Programm den Port ${m.port}. Nutzt du nur einen eigenen Broker, kannst du diese Meldung stummschalten.`,
+          detail: m.fehler ?? undefined,
+          seite: "status",
+        },
+        { nachMin: 2 },
+      );
+    }
   }
 
   // Steuerbox. Abgeregelt wird bei einem Ausfall ausdrücklich nicht.
   const e = getEebusState();
-  if (e.enabled && e.failsafeAktiv) stoerung("steuerbox", { stufe: "warnung", titel: "Die Steuerbox des Netzbetreibers meldet sich nicht", folge: "Neue Vorgaben kommen nicht an. FLUX regelt deshalb nichts ab.", tun: "Prüfe Netzwerk und Strom der Steuerbox und den EEBUS-Dienst.", detail: e.letzterHeartbeat ? `Letztes Lebenszeichen ${new Date(e.letzterHeartbeat).toLocaleString("de-DE")}` : undefined, seite: "eebus" }, { nachMin: 5 });
-  else behoben("steuerbox");
+  if (e.enabled && e.failsafeAktiv) {
+    stoerung(
+      "steuerbox",
+      {
+        stufe: "warnung",
+        titel: "Die Steuerbox des Netzbetreibers meldet sich nicht",
+        folge: "Neue Vorgaben kommen nicht an. FLUX regelt deshalb nichts ab.",
+        tun: "Prüfe Netzwerk und Strom der Steuerbox und den EEBUS-Dienst.",
+        detail: e.letzterHeartbeat
+          ? `Letztes Lebenszeichen ${new Date(e.letzterHeartbeat).toLocaleString("de-DE")}`
+          : undefined,
+        seite: "eebus",
+      },
+      { nachMin: 5 },
+    );
+  } else {
+    behoben("steuerbox");
+  }
 }

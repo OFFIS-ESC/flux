@@ -46,11 +46,15 @@ router.post("/api/sources", (req, res) => {
   // Datenpunkte fest + die zusätzlich gewählten). So muss der Nutzer keine
   // JSON-Pfade mehr konfigurieren; der Rest der Pipeline nutzt weiter "fields".
   // Ein Browserfenster aus der Zeit vor v778 kennt die Zuordnungen noch nicht und schickt die Quellen ohne sie.
-  const da = new Set(getSources().map((s) => s.id)); next.forEach((s: any, i: number) => { if (s && !s.zuordnung && da.has(s.id)) next[i] = uebernimmAlt([s]).quellen[0]; });
+  const da = new Set(getSources().map((s) => s.id));
+  next.forEach((s: any, i: number) => {
+    if (s && !s.zuordnung && da.has(s.id)) next[i] = uebernimmAlt([s]).quellen[0];
+  });
   for (const s of next) heishaFelder(s);
   setSources(next);
   res.json({ ok: true });
 });
+
 // Speicher-Reihenfolge per Drag&Drop ändern: erwartet geordnete ID-Listen für
 // AC- und/oder DC-Speicher. Die betreffenden Quellen werden in der
 // sourcesConfig in genau diese Reihenfolge gebracht (dauerhaft gespeichert);
@@ -59,8 +63,7 @@ router.post("/api/sources", (req, res) => {
 router.post("/api/speicher/reorder", (req, res) => {
   const acOrder: unknown = req.body?.acOrder;
   const dcOrder: unknown = req.body?.dcOrder;
-  const isIdList = (x: unknown): x is string[] =>
-    Array.isArray(x) && x.every((v) => typeof v === "string");
+  const isIdList = (x: unknown): x is string[] => Array.isArray(x) && x.every((v) => typeof v === "string");
   if (acOrder !== undefined && !isIdList(acOrder)) {
     return res.status(400).json({ ok: false, error: "acOrder muss eine ID-Liste sein" });
   }
@@ -75,6 +78,7 @@ router.post("/api/speicher/reorder", (req, res) => {
     (order ?? []).forEach((id, i) => m.set(id, i));
     return m;
   };
+
   const acRank = rankOf(isIdList(acOrder) ? acOrder : undefined);
   const dcRank = rankOf(isIdList(dcOrder) ? dcOrder : undefined);
 
@@ -83,20 +87,31 @@ router.post("/api/speicher/reorder", (req, res) => {
   // sammeln wir die Indizes der acBattery- bzw. dcBattery-Quellen und füllen sie
   // in der neuen Reihenfolge wieder auf.
   const reorderRole = (
-    list: SourceConfig[], isRole: (s: SourceConfig) => boolean, rank: Map<string, number>,
+    list: SourceConfig[],
+    isRole: (s: SourceConfig) => boolean,
+    rank: Map<string, number>,
   ): SourceConfig[] => {
     if (rank.size === 0) return list;
     const slots: number[] = [];
     const items: SourceConfig[] = [];
-    list.forEach((s, i) => { if (isRole(s)) { slots.push(i); items.push(s); } });
+    list.forEach((s, i) => {
+      if (isRole(s)) {
+        slots.push(i);
+        items.push(s);
+      }
+    });
+
     // Nach gewünschtem Rang sortieren; unbekannte IDs hinten anhängen (stabil).
     items.sort((a, b) => {
       const ra = rank.has(a.id) ? rank.get(a.id)! : Number.MAX_SAFE_INTEGER;
       const rb = rank.has(b.id) ? rank.get(b.id)! : Number.MAX_SAFE_INTEGER;
       return ra - rb;
     });
+
     const out = [...list];
-    slots.forEach((slotIdx, k) => { out[slotIdx] = items[k]; });
+    slots.forEach((slotIdx, k) => {
+      out[slotIdx] = items[k];
+    });
     return out;
   };
 
@@ -108,6 +123,7 @@ router.post("/api/speicher/reorder", (req, res) => {
 });
 
 router.get("/api/rooms", (_req, res) => res.json(getRooms()));
+
 router.post("/api/rooms", (req, res) => {
   const next = req.body?.rooms;
   if (Array.isArray(next)) {
@@ -125,6 +141,7 @@ router.get("/api/switchable", (_req, res) => {
     .map((s) => ({ id: s.id, label: s.label, channels: s.switchChannels ?? 1 }));
   res.json(list);
 });
+
 // Manuelles Testschalten eines Ausgangs.
 router.post("/api/switch/test", async (req, res) => {
   const { sourceId, channel, on } = req.body ?? {};
@@ -136,11 +153,23 @@ router.post("/api/switch/test", async (req, res) => {
   const ok = await switchSource(src, ch || 0, !!on);
   // Bei Fehlschlag: Schalt-Basis-URL zur Diagnose mitgeben (hilft, eine falsche
   // Abfrage-/Schalt-URL zu erkennen).
-  if (!ok && (src.haSchalter || istSystem(src.connection))) return res.json({ ok: false, error: src.haSchalter ? `${SYSTEMNAME[istSystem(src.connection) ? src.connection : "homeassistant"]} hat ${src.haSchalter} nicht geschaltet. Den Grund findest du unter Logs.` : "Wähle bei der Quelle zuerst einen Schalter aus." });
+  if (!ok && (src.haSchalter || istSystem(src.connection))) {
+    return res.json({
+      ok: false,
+      error: src.haSchalter
+        ? `${SYSTEMNAME[istSystem(src.connection) ? src.connection : "homeassistant"]} hat ${src.haSchalter} nicht geschaltet. Den Grund findest du unter Logs.`
+        : "Wähle bei der Quelle zuerst einen Schalter aus.",
+    });
+  }
+
   if (!ok) {
     const basis = (src.switchUrl && src.switchUrl.trim()) || src.url || "(keine)";
-    return res.json({ ok: false, error: `Schalten fehlgeschlagen. Schalt-Basis aus: ${basis}. Prüfe die Schalt-URL der Quelle.` });
+    return res.json({
+      ok: false,
+      error: `Schalten fehlgeschlagen. Schalt-Basis aus: ${basis}. Prüfe die Schalt-URL der Quelle.`,
+    });
   }
+
   res.json({ ok: true });
 });
 
@@ -149,24 +178,33 @@ router.get("/api/hue/devices", (_req, res) => {
   // Alle Hue-Untergeräte über alle Bridge-Quellen (für Auswahl/Anzeige).
   res.json({ ok: true, devices: getAllHueSubDevices() });
 });
+
 router.post("/api/hue/switch", async (req, res) => {
   const { sourceId, serviceId, on, brightness, colorX, colorY } = req.body ?? {};
   const src = getSources().find((s) => s.id === sourceId && hatLeuchten(s));
   if (!src) return res.status(400).json({ ok: false, error: "Quelle der Leuchte nicht gefunden" });
   if (typeof serviceId !== "string") return res.status(400).json({ ok: false, error: "serviceId erwartet" });
-  const r = await schalteLeuchte(src, serviceId, !!on,
+  const r = await schalteLeuchte(
+    src,
+    serviceId,
+    !!on,
     brightness != null && brightness !== "" ? Number(brightness) : undefined,
     colorX != null && colorX !== "" ? Number(colorX) : undefined,
-    colorY != null && colorY !== "" ? Number(colorY) : undefined);
+    colorY != null && colorY !== "" ? Number(colorY) : undefined,
+  );
+
   res.json(r);
 });
+
 // Verfügbare (numerische/bool) Datenpunkt-Labels einer Quelle – für die Auswahl,
 // welche persistiert werden sollen.
 router.get("/api/source/datapoints", (req, res) => {
   const sourceId = typeof req.query?.sourceId === "string" ? req.query.sourceId : "";
   const st = getState();
   const src = st.sources?.find((s: any) => s.key === sourceId);
-  const leistung = new Set((getSources().find((s) => s.id === sourceId)?.fields ?? []).filter((f) => f.metric === "power").map((f) => f.label)); // hat einen eigenen Schalter
+  const leistung = new Set(
+    (getSources().find((s) => s.id === sourceId)?.fields ?? []).filter((f) => f.metric === "power").map((f) => f.label),
+  ); // hat einen eigenen Schalter
   // Aktuell eingehende Datenpunkte (aus dem Live-State).
   const aktuell = (src?.values ?? [])
     .filter((v: any) => typeof v.value === "number" || typeof v.value === "boolean")
@@ -182,8 +220,28 @@ router.get("/api/source/datapoints", (req, res) => {
 });
 
 // Fühler einer Zentrale mit Vorschlag, ob sie innen oder außen hängen. Festlegen muss es der Nutzer.
-router.get("/api/source/fuehler", (req, res) => res.json({ ok: true, fuehler: getAllHubSubDevices().filter((d) => d.sourceId === req.query.sourceId && ["temperature", "humidity"].includes(d.kind)).map((d) => ({ id: d.id, name: d.name, raum: d.room ?? null, art: d.kind, wert: d.wert, vorschlag: ortVorschlag(d) })),
-  regler: [...new Map(getAllHubSubDevices().filter((d) => d.sourceId === req.query.sourceId && d.kind === "climate").map((d) => [d.channelId, { id: d.channelId, name: d.name }])).values()] }));
+router.get("/api/source/fuehler", (req, res) =>
+  res.json({
+    ok: true,
+    fuehler: getAllHubSubDevices()
+      .filter((d) => d.sourceId === req.query.sourceId && ["temperature", "humidity"].includes(d.kind))
+      .map((d) => ({
+        id: d.id,
+        name: d.name,
+        raum: d.room ?? null,
+        art: d.kind,
+        wert: d.wert,
+        vorschlag: ortVorschlag(d),
+      })),
+    regler: [
+      ...new Map(
+        getAllHubSubDevices()
+          .filter((d) => d.sourceId === req.query.sourceId && d.kind === "climate")
+          .map((d) => [d.channelId, { id: d.channelId, name: d.name }]),
+      ).values(),
+    ],
+  }),
+);
 
 // Liefert die in der Quellendefinition hinterlegten Links (extraLinks) aller
 // Quellen mit einer der angefragten Rollen. Wird genutzt, um die Geräte-Links
@@ -193,7 +251,13 @@ router.get("/api/source/fuehler", (req, res) => res.json({ ok: true, fuehler: ge
 // role=heatpump auch Quellen mit deviceType "heatpump" einbezogen.
 router.get("/api/source-links", (req, res) => {
   const rolesParam = typeof req.query.roles === "string" ? req.query.roles : "";
-  const roles = new Set(rolesParam.split(",").map((r) => r.trim()).filter(Boolean));
+  const roles = new Set(
+    rolesParam
+      .split(",")
+      .map((r) => r.trim())
+      .filter(Boolean),
+  );
+
   const wantHeatpump = roles.has("heatpump");
   const out = getSources()
     .filter((s: any) => {
@@ -206,26 +270,50 @@ router.get("/api/source-links", (req, res) => {
       label: s.label,
       links: (s.extraLinks ?? []).filter((l: any) => l?.url).map((l: any) => ({ url: l.url, label: l.label || l.url })),
     }));
+
   res.json({ sources: out });
 });
+
 // Einrichtungsassistent: alle Zahlen auflisten, die ein Gerät unter einer Adresse liefert.
 function heishaFelder(s: any): void {
   if (s?.deviceType !== "heatpump" || (s.wpAnbindung !== "heishamon" && s.wpAnbindung !== "heishamon-mqtt")) return;
   // Ohne eigenen Stromzähler nimmt FLUX die Stromaufnahme, die HeishaMon selbst angibt.
-  s.fields = heishaFieldsFromNames([...new Set([...HEISHA_DEFAULT_NAMES, ...(s.powerSourceId ? [] : ["Heat_Power_Consumption", "DHW_Power_Consumption", "Cool_Power_Consumption"]), ...(Array.isArray(s.heishaNames) ? s.heishaNames : [])])]);
+  s.fields = heishaFieldsFromNames([
+    ...new Set([
+      ...HEISHA_DEFAULT_NAMES,
+      ...(s.powerSourceId ? [] : ["Heat_Power_Consumption", "DHW_Power_Consumption", "Cool_Power_Consumption"]),
+      ...(Array.isArray(s.heishaNames) ? s.heishaNames : []),
+    ]),
+  ]);
 }
+
 router.post("/api/sources/werte", async (req, res) => {
   const url = String(req.body?.url ?? "").trim();
-  if (!/^https?:\/\/[^/\s]+/i.test(url)) return void res.status(400).json({ ok: false, error: "Die Adresse ist nicht vollständig." });
-  try { res.json({ ok: true, werte: zahlenAus(await httpGetJson(url, { timeoutMs: 6000, noCache: true })) }); }
-  catch (e) { const u = erklaere(e, { url }); res.json({ ok: false, error: u.text, tun: u.tun, technisch: u.technisch }); }
+  if (!/^https?:\/\/[^/\s]+/i.test(url)) {
+    return void res.status(400).json({ ok: false, error: "Die Adresse ist nicht vollständig." });
+  }
+  try {
+    res.json({ ok: true, werte: zahlenAus(await httpGetJson(url, { timeoutMs: 6000, noCache: true })) });
+  } catch (e) {
+    const u = erklaere(e, { url });
+    res.json({ ok: false, error: u.text, tun: u.tun, technisch: u.technisch });
+  }
 });
+
 // Testabfrage einer (noch nicht gespeicherten) Quelle: liefert die per
 // JSON-Pfad gelesenen Werte zurück, damit man die Konfiguration prüfen kann.
 router.post("/api/sources/test", async (req, res) => {
-  const src = req.body?.source, nein = (e: unknown) => { const u = erklaere(e, src ?? {}); return { ok: false, error: u.text, tun: u.tun, technisch: u.technisch }; };
+  const src = req.body?.source;
+  const nein = (e: unknown) => {
+    const u = erklaere(e, src ?? {});
+    return { ok: false, error: u.text, tun: u.tun, technisch: u.technisch };
+  };
   // Felder, zu denen das Gerät nichts geliefert hat. Sonst fiele ein Tippfehler im Pfad erst später auf.
-  const fehlend = (r: { display: Array<{ label: string }> }) => (src.fields ?? []).filter((f: any) => !r.display.some((d) => d.label === f.label)).map((f: any) => f.label || f.jsonPath);
+  const fehlend = (r: { display: Array<{ label: string }> }) =>
+    (src.fields ?? [])
+      .filter((f: any) => !r.display.some((d) => d.label === f.label))
+      .map((f: any) => f.label || f.jsonPath);
+
   try {
     if (!src) {
       res.status(400).json({ ok: false, error: "source erwartet" });
@@ -248,23 +336,49 @@ router.post("/api/sources/test", async (req, res) => {
         const n = Number(raw);
         doc = { value: Number.isFinite(n) ? n : raw };
       }
+
       const result = extractFields(src, doc);
       res.json({ ok: true, ...result, raw, fehlend: fehlend(result) });
       return;
     }
+
     // Geräte-spezifische Rollen: passendes Poll aufrufen und Erreichbarkeit melden.
     if (src.role === "airSensor") {
       const st = await pollAir({ host: src.airHost ?? "" });
-      if (st.ok) return void res.json({ ok: true, values: { pm25: st.pm25, pm10: st.pm10, temperatur: st.temperature, luftdruck: st.pressure } });
+      if (st.ok) {
+        return void res.json({
+          ok: true,
+          values: { pm25: st.pm25, pm10: st.pm10, temperatur: st.temperature, luftdruck: st.pressure },
+        });
+      }
+
       return void res.json(nein(st.error ?? "Sensor nicht erreichbar"));
     }
+
     if (src.role === "sauger") {
       const st = await pollSauger(src, true);
-      return void res.json({ ok: true, values: { zustand: st.text, akku: st.akku, karte: st.karte ? "vorhanden" : st.karteFehler ?? "fehlt" } });
+      return void res.json({
+        ok: true,
+        values: { zustand: st.text, akku: st.akku, karte: st.karte ? "vorhanden" : (st.karteFehler ?? "fehlt") },
+      });
     }
+
     if (src.role === "prusa") {
-      const st = await pollPrusaTest({ host: src.prusaHost ?? "", auth: src.prusaAuth ?? "digest", apiKey: src.prusaApiKey, user: src.prusaUser, pass: src.prusaPass });
-      if (st.ok) return void res.json({ ok: true, values: { status: st.state, druck: st.jobDatei, fortschritt: st.jobFortschritt } });
+      const st = await pollPrusaTest({
+        host: src.prusaHost ?? "",
+        auth: src.prusaAuth ?? "digest",
+        apiKey: src.prusaApiKey,
+        user: src.prusaUser,
+        pass: src.prusaPass,
+      });
+
+      if (st.ok) {
+        return void res.json({
+          ok: true,
+          values: { status: st.state, druck: st.jobDatei, fortschritt: st.jobFortschritt },
+        });
+      }
+
       return void res.json(nein(st.error ?? "Drucker nicht erreichbar"));
     }
 
@@ -273,7 +387,11 @@ router.post("/api/sources/test", async (req, res) => {
       return;
     }
     const result = await testSource(src);
-    res.json({ ok: true, ...result, fehlend: String(src.wpAnbindung ?? "").startsWith("heishamon") ? [] : fehlend(result) });
+    res.json({
+      ok: true,
+      ...result,
+      fehlend: String(src.wpAnbindung ?? "").startsWith("heishamon") ? [] : fehlend(result),
+    });
   } catch (e: any) {
     res.json(nein(e));
   }

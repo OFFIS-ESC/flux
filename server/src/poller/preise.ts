@@ -43,8 +43,8 @@ export function currentDrosselVorteilCt(): number | null {
   if (eff.tarifMode !== "dyn") return null;
   const spot = db.getSpotpreise(dateStr)?.prices ?? null;
   const spotCt = preisAm(spot, d);
-  const bezugCt = bezugspreisVS(eff, d, spotCt) * 100;      // ct/kWh
-  const vergCt = einspeiseVerguetungVS(eff, spotCt) * 100;  // ct/kWh (0 falls EEG aussetzt)
+  const bezugCt = bezugspreisVS(eff, d, spotCt) * 100; // ct/kWh
+  const vergCt = einspeiseVerguetungVS(eff, spotCt) * 100; // ct/kWh (0 falls EEG aussetzt)
   return -(bezugCt + vergCt);
 }
 

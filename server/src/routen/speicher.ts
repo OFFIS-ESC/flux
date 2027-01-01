@@ -5,8 +5,21 @@
 
 import { Router } from "express";
 import * as db from "../db.js";
-import { getMarstekMode, type MarstekMode, marstekStructured, parseMarstekTarget, readMarstek, setMarstekMode } from "../marstek.js";
-import { clearBalancerLog, getBalancerLogInfo, getBalancerLogRows, startBalancerLog, stopBalancerLog } from "../marstekCt.js";
+import {
+  getMarstekMode,
+  type MarstekMode,
+  marstekStructured,
+  parseMarstekTarget,
+  readMarstek,
+  setMarstekMode,
+} from "../marstek.js";
+import {
+  clearBalancerLog,
+  getBalancerLogInfo,
+  getBalancerLogRows,
+  startBalancerLog,
+  stopBalancerLog,
+} from "../marstekCt.js";
 import { readMarstekModbusControl, setMarstekModbusBackup, setMarstekModbusForce } from "../marstekModbus.js";
 import { getLastRead, getSources } from "../poller.js";
 import { getSwitchState, resolveSwitchChannel } from "../switch.js";
@@ -29,101 +42,115 @@ router.get("/api/acspeicher/status", async (_req, res) => {
     if (typeof p !== "number") return null;
     return [{ label: "Batterie-Leistung", value: p, unit: "W" }];
   };
+
   // IDs von Quellen, die nur als Leistungslieferant einer anderen Quelle dienen
   // (powerSourceId-Verknüpfung). Diese gehören zum verknüpfenden Gerät und
   // werden NICHT als eigener Speicher gelistet, sondern dort eingewoben.
   const linkedPowerIds = new Set(
-    allSources.map((s) => s.powerSourceId).filter((id): id is string => typeof id === "string" && !!id)
+    allSources.map((s) => s.powerSourceId).filter((id): id is string => typeof id === "string" && !!id),
   );
-  const list = allSources.filter(
-    (s) => s.role === "acBattery" && s.enabled !== false && !linkedPowerIds.has(s.id)
-  );
-  const speicher = await Promise.all(list.map(async (src) => {
-    const conn = effConnection(src);
-    // Schaltbare AC-Speicher (z. B. über einen zwischengeschalteten Shelly Pro
-    // 2PM): Schaltzustand des zuständigen Kanals ermitteln, damit auf der
-    // Speicher-Seite ein Ein/Aus-Schalter mit Zustandsanzeige erscheint –
-    // unabhängig davon, ob die Anbindung eine eigene Modus-Steuerung bietet.
-    const switchCh = resolveSwitchChannel(src);
-    let switchState: boolean | null | undefined;
-    let switchSourceId = src.id;
-    let switchChannel = switchCh;
-    let switchable = src.switchable === true;
-    if (src.switchable) {
-      switchState = await withTimeout(getSwitchState(src, switchCh), 800, null);
-    } else if (src.powerSourceId) {
-      // Hauptspeicher selbst nicht schaltbar, aber der verlinkte Speicher (der
-      // die Leistung beisteuert, z. B. ein zwischengeschalteter Shelly) ist es:
-      // dessen Schalter in die Kachel des Hauptspeichers einweben. Geschaltet
-      // wird dann der verlinkte Speicher (switchSourceId), nicht der Haupt-
-      // speicher.
-      const linked = allSources.find((s) => s.id === src.powerSourceId) as any;
-      if (linked?.switchable) {
-        switchable = true;
-        switchSourceId = linked.id;
-        switchChannel = resolveSwitchChannel(linked);
-        switchState = await withTimeout(getSwitchState(linked, switchChannel), 800, null);
+  const list = allSources.filter((s) => s.role === "acBattery" && s.enabled !== false && !linkedPowerIds.has(s.id));
+  const speicher = await Promise.all(
+    list.map(async (src) => {
+      const conn = effConnection(src);
+      // Schaltbare AC-Speicher (z. B. über einen zwischengeschalteten Shelly Pro
+      // 2PM): Schaltzustand des zuständigen Kanals ermitteln, damit auf der
+      // Speicher-Seite ein Ein/Aus-Schalter mit Zustandsanzeige erscheint –
+      // unabhängig davon, ob die Anbindung eine eigene Modus-Steuerung bietet.
+      const switchCh = resolveSwitchChannel(src);
+      let switchState: boolean | null | undefined;
+      let switchSourceId = src.id;
+      let switchChannel = switchCh;
+      let switchable = src.switchable === true;
+      if (src.switchable) {
+        switchState = await withTimeout(getSwitchState(src, switchCh), 800, null);
+      } else if (src.powerSourceId) {
+        // Hauptspeicher selbst nicht schaltbar, aber der verlinkte Speicher (der
+        // die Leistung beisteuert, z. B. ein zwischengeschalteter Shelly) ist es:
+        // dessen Schalter in die Kachel des Hauptspeichers einweben. Geschaltet
+        // wird dann der verlinkte Speicher (switchSourceId), nicht der Haupt-
+        // speicher.
+        const linked = allSources.find((s) => s.id === src.powerSourceId) as any;
+        if (linked?.switchable) {
+          switchable = true;
+          switchSourceId = linked.id;
+          switchChannel = resolveSwitchChannel(linked);
+          switchState = await withTimeout(getSwitchState(linked, switchChannel), 800, null);
+        }
       }
-    }
-    const base = {
-      sourceId: src.id, label: src.label, connection: conn,
-      switchable,
-      switchSourceId,
-      switchChannel,
-      switchState,
-    };
-    try {
-      if (conn === "udp") {
-        const target = parseMarstekTarget(src.url, src.acUdpPort ?? 30000);
-        if (!target) throw new Error("ungültige Adresse");
-        const reading = await readMarstek(target.host, target.port, src.timeoutMs ?? 3000);
-        const mode = await getMarstekMode(target.host, target.port, src.timeoutMs ?? 3000);
-        const structured = marstekStructured(reading);
-        if (mode?.mode && !structured.mode) structured.mode = mode.mode;
-        return { ...base, control: "udp", ...structured, online: true };
-      }
-      if (conn === "modbus") {
-        // Wie die REST/MQTT-Speicher: die zuletzt vom Poller geholten Modbus-
-        // Werte aus dem Live-State nutzen, statt beim Seitenaufruf LIVE (zwei
-        // sequenzielle Modbus-TCP-Roundtrips mit langem Timeout) abzufragen. Das
-        // machte die Speicherseite sehr langsam, wenn das Gerät träge/nicht
-        // erreichbar war. Der Poller liest diese Quelle ohnehin regelmäßig.
+
+      const base = {
+        sourceId: src.id,
+        label: src.label,
+        connection: conn,
+        switchable,
+        switchSourceId,
+        switchChannel,
+        switchState,
+      };
+
+      try {
+        if (conn === "udp") {
+          const target = parseMarstekTarget(src.url, src.acUdpPort ?? 30000);
+          if (!target) throw new Error("ungültige Adresse");
+          const reading = await readMarstek(target.host, target.port, src.timeoutMs ?? 3000);
+          const mode = await getMarstekMode(target.host, target.port, src.timeoutMs ?? 3000);
+          const structured = marstekStructured(reading);
+          if (mode?.mode && !structured.mode) structured.mode = mode.mode;
+          return { ...base, control: "udp", ...structured, online: true };
+        }
+
+        if (conn === "modbus") {
+          // Wie die REST/MQTT-Speicher: die zuletzt vom Poller geholten Modbus-
+          // Werte aus dem Live-State nutzen, statt beim Seitenaufruf LIVE (zwei
+          // sequenzielle Modbus-TCP-Roundtrips mit langem Timeout) abzufragen. Das
+          // machte die Speicherseite sehr langsam, wenn das Gerät träge/nicht
+          // erreichbar war. Der Poller liest diese Quelle ohnehin regelmäßig.
+          const last = getLastRead(src.id);
+          const linkedFields = linkedPowerFields(src);
+          const display = last?.display ?? [];
+          return {
+            ...base,
+            online: last != null,
+            control: "modbus",
+            fields: linkedFields ? [...linkedFields, ...display] : display,
+            values: last?.values ?? {},
+            modules: last?.modules ?? [],
+            // Steuerungs-Infos (forceMode/chargeToSoc/backup) kommen nicht aus dem
+            // normalen Poll. Sie werden bei Bedarf über die Steuer-Endpunkte
+            // (force/backup) frisch geladen, nicht bei jedem Seitenaufruf.
+            mode: null,
+            forceMode: null,
+            chargeToSoc: null,
+            backup: null,
+          };
+        }
+
+        // REST/MQTT: die zuletzt gepollten Werte aus dem Live-State nutzen.
         const last = getLastRead(src.id);
-        const linkedFields = linkedPowerFields(src);
-        const display = last?.display ?? [];
+        // Zendure-Speicher (acModel "zendure" mit appKey+Serial) sind über MQTT
+        // steuerbar; sonst reines Monitoring.
+        const isZendure =
+          (src as any).acModel === "zendure" && (src as any).zendureAppKey && (src as any).zendureSerial;
         return {
           ...base,
           online: last != null,
-          control: "modbus",
-          fields: linkedFields ? [...linkedFields, ...display] : display,
+          control: isZendure ? "zendure" : "none",
+          generic: true,
+          fields: last?.display ?? [],
           values: last?.values ?? {},
-          modules: last?.modules ?? [],
-          // Steuerungs-Infos (forceMode/chargeToSoc/backup) kommen nicht aus dem
-          // normalen Poll. Sie werden bei Bedarf über die Steuer-Endpunkte
-          // (force/backup) frisch geladen, nicht bei jedem Seitenaufruf.
-          mode: null,
-          forceMode: null,
-          chargeToSoc: null,
-          backup: null,
         };
+      } catch (e: any) {
+        return { ...base, online: false, error: e?.message ?? String(e) };
       }
-      // REST/MQTT: die zuletzt gepollten Werte aus dem Live-State nutzen.
-      const last = getLastRead(src.id);
-      // Zendure-Speicher (acModel "zendure" mit appKey+Serial) sind über MQTT
-      // steuerbar; sonst reines Monitoring.
-      const isZendure = (src as any).acModel === "zendure" && (src as any).zendureAppKey && (src as any).zendureSerial;
-      return {
-        ...base, online: last != null, control: isZendure ? "zendure" : "none", generic: true,
-        fields: last?.display ?? [],
-        values: last?.values ?? {},
-      };
-    } catch (e: any) {
-      return { ...base, online: false, error: e?.message ?? String(e) };
-    }
-  }));
+    }),
+  );
+
   // Kürzel AC1/AC2/… in Listenreihenfolge anhängen (identisch zur SoC-Liste auf
   // der Übersicht), damit sich die Speicher dort leicht zuordnen lassen.
-  speicher.forEach((sp: any, i) => { sp.kuerzel = `AC${i + 1}`; });
+  speicher.forEach((sp: any, i) => {
+    sp.kuerzel = `AC${i + 1}`;
+  });
   const _dt = Date.now() - _t0;
   if (_dt > 1000) db.addLog(db.LOG_LEVELS.warn, "acspeicher", `Statusabruf dauerte ${_dt} ms (Geräte träge?)`);
   res.json({ configured: speicher.length > 0, speicher });
@@ -136,68 +163,81 @@ router.get("/api/dcspeicher/status", async (_req, res) => {
   const _t0 = Date.now();
   const list = getSources().filter((s) => s.role === "dcBattery" && s.enabled !== false);
   const allSources = getSources();
-  const speicher = await Promise.all(list.map(async (src) => {
-    const linkedPv = src.dcLinkedPv ? allSources.find((s) => s.id === src.dcLinkedPv) : undefined;
-    const linkedBatt = src.dcLinkedBatteryOut ? allSources.find((s) => s.id === src.dcLinkedBatteryOut) : undefined;
-    const linkedCharger = src.dcLinkedCharger ? allSources.find((s) => s.id === src.dcLinkedCharger) : undefined;
-    const pvRead = linkedPv ? getLastRead(linkedPv.id) : null;
-    const battRead = linkedBatt ? getLastRead(linkedBatt.id) : null;
-    const chargerRead = linkedCharger ? getLastRead(linkedCharger.id) : null;
+  const speicher = await Promise.all(
+    list.map(async (src) => {
+      const linkedPv = src.dcLinkedPv ? allSources.find((s) => s.id === src.dcLinkedPv) : undefined;
+      const linkedBatt = src.dcLinkedBatteryOut ? allSources.find((s) => s.id === src.dcLinkedBatteryOut) : undefined;
+      const linkedCharger = src.dcLinkedCharger ? allSources.find((s) => s.id === src.dcLinkedCharger) : undefined;
+      const pvRead = linkedPv ? getLastRead(linkedPv.id) : null;
+      const battRead = linkedBatt ? getLastRead(linkedBatt.id) : null;
+      const chargerRead = linkedCharger ? getLastRead(linkedCharger.id) : null;
 
-    // Momentanwerte zusammenstellen: alle Display-Felder der verlinkten Quellen,
-    // jeweils mit Herkunft beschriftet.
-    const fields: Array<{ label: string; value: number | boolean | string; unit: string; from?: string }> = [];
-    if (pvRead) for (const d of pvRead.display) fields.push({ ...d, from: linkedPv!.label });
-    if (battRead) for (const d of battRead.display) fields.push({ ...d, from: linkedBatt!.label });
-    if (chargerRead) for (const d of chargerRead.display) fields.push({ ...d, from: linkedCharger!.label });
+      // Momentanwerte zusammenstellen: alle Display-Felder der verlinkten Quellen,
+      // jeweils mit Herkunft beschriftet.
+      const fields: Array<{ label: string; value: number | boolean | string; unit: string; from?: string }> = [];
+      if (pvRead) for (const d of pvRead.display) fields.push({ ...d, from: linkedPv!.label });
+      if (battRead) for (const d of battRead.display) fields.push({ ...d, from: linkedBatt!.label });
+      if (chargerRead) for (const d of chargerRead.display) fields.push({ ...d, from: linkedCharger!.label });
 
-    // Abgeleitete Kernwerte: Ladeleistung (aus PV-Quelle), Entladeleistung (aus
-    // batteryOut), SoC (falls eine der Quellen ihn liefert).
-    const ladeW = pvRead?.values?.power ?? null;
-    const entladeW = battRead?.values?.power ?? null;
-    const soc = battRead?.values?.soc ?? pvRead?.values?.soc ?? null;
+      // Abgeleitete Kernwerte: Ladeleistung (aus PV-Quelle), Entladeleistung (aus
+      // batteryOut), SoC (falls eine der Quellen ihn liefert).
+      const ladeW = pvRead?.values?.power ?? null;
+      const entladeW = battRead?.values?.power ?? null;
+      const soc = battRead?.values?.soc ?? pvRead?.values?.soc ?? null;
 
-    // Schalter ergeben sich IMPLIZIT aus den verlinkten Quellen (PV, batteryOut,
-    // AC-Ladegerät), soweit diese schaltbar sind – keine separate Schalterliste.
-    const switchCandidates = [linkedPv, linkedBatt, linkedCharger]
-      .filter((s): s is NonNullable<typeof s> => s != null && s.switchable === true);
-    // Duplikate (falls z. B. dieselbe Quelle mehrfach) entfernen.
-    const seen = new Set<string>();
-    const uniqueSwitches = switchCandidates.filter((s) => {
-      if (seen.has(s.id)) return false; seen.add(s.id); return true;
-    });
-    // Je Schalter nur den zuständigen Kanal (switchChannel, Default 0) und
-    // dessen aktuellen Zustand ermitteln. state = null, wenn nicht sicher lesbar.
-    const switches = await Promise.all(uniqueSwitches.map(async (s) => {
-      const ch = resolveSwitchChannel(s);
-      const state = await withTimeout(getSwitchState(s, ch), 800, null);
-      return { id: s.id, label: s.label, channel: ch, state };
-    }));
+      // Schalter ergeben sich IMPLIZIT aus den verlinkten Quellen (PV, batteryOut,
+      // AC-Ladegerät), soweit diese schaltbar sind – keine separate Schalterliste.
+      const switchCandidates = [linkedPv, linkedBatt, linkedCharger].filter(
+        (s): s is NonNullable<typeof s> => s != null && s.switchable === true,
+      );
+      // Duplikate (falls z. B. dieselbe Quelle mehrfach) entfernen.
+      const seen = new Set<string>();
+      const uniqueSwitches = switchCandidates.filter((s) => {
+        if (seen.has(s.id)) return false;
+        seen.add(s.id);
+        return true;
+      });
 
-    // Weboberflächen-Links aller verlinkten Quellen einsammeln (für den Link-
-    // Kasten auf der Speicher-Seite).
-    const links: Array<{ url: string; label: string }> = [];
-    for (const q of [linkedPv, linkedBatt, linkedCharger]) {
-      for (const l of (q?.extraLinks ?? [])) {
-        if (l?.url && l?.label) links.push({ url: l.url, label: l.label });
+      // Je Schalter nur den zuständigen Kanal (switchChannel, Default 0) und
+      // dessen aktuellen Zustand ermitteln. state = null, wenn nicht sicher lesbar.
+      const switches = await Promise.all(
+        uniqueSwitches.map(async (s) => {
+          const ch = resolveSwitchChannel(s);
+          const state = await withTimeout(getSwitchState(s, ch), 800, null);
+          return { id: s.id, label: s.label, channel: ch, state };
+        }),
+      );
+
+      // Weboberflächen-Links aller verlinkten Quellen einsammeln (für den Link-
+      // Kasten auf der Speicher-Seite).
+      const links: Array<{ url: string; label: string }> = [];
+      for (const q of [linkedPv, linkedBatt, linkedCharger]) {
+        for (const l of q?.extraLinks ?? []) {
+          if (l?.url && l?.label) links.push({ url: l.url, label: l.label });
+        }
       }
-    }
 
-    return {
-      id: src.id,
-      label: src.label,
-      linkedPv: linkedPv ? { id: linkedPv.id, label: linkedPv.label } : null,
-      linkedBatteryOut: linkedBatt ? { id: linkedBatt.id, label: linkedBatt.label } : null,
-      linkedCharger: linkedCharger ? { id: linkedCharger.id, label: linkedCharger.label } : null,
-      online: pvRead != null || battRead != null || chargerRead != null,
-      ladeW, entladeW, soc,
-      fields,
-      switches,
-      links,
-    };
-  }));
+      return {
+        id: src.id,
+        label: src.label,
+        linkedPv: linkedPv ? { id: linkedPv.id, label: linkedPv.label } : null,
+        linkedBatteryOut: linkedBatt ? { id: linkedBatt.id, label: linkedBatt.label } : null,
+        linkedCharger: linkedCharger ? { id: linkedCharger.id, label: linkedCharger.label } : null,
+        online: pvRead != null || battRead != null || chargerRead != null,
+        ladeW,
+        entladeW,
+        soc,
+        fields,
+        switches,
+        links,
+      };
+    }),
+  );
+
   // Kürzel DC1/DC2/… in Listenreihenfolge (analog AC), passend zur SoC-Liste.
-  speicher.forEach((sp: any, i) => { sp.kuerzel = `DC${i + 1}`; });
+  speicher.forEach((sp: any, i) => {
+    sp.kuerzel = `DC${i + 1}`;
+  });
   const _dt = Date.now() - _t0;
   if (_dt > 1000) db.addLog(db.LOG_LEVELS.warn, "dcspeicher", `Statusabruf dauerte ${_dt} ms (Geräte träge?)`);
   res.json({ configured: speicher.length > 0, speicher });
@@ -217,8 +257,7 @@ router.get("/api/dcspeicher/status", async (_req, res) => {
 // Ein DC-Speicher ohne vollständig messbare Ladung (fehlendes dcLinkedPv) wird
 // als nicht auswertbar markiert (evaluable=false).
 router.get("/api/speicherverluste", (req, res) => {
-  const isoDate = (x: unknown): x is string =>
-    typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  const isoDate = (x: unknown): x is string => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
   const von = isoDate(req.query.von) ? req.query.von : null;
   if (!von) {
     res.status(400).json({ error: "Parameter 'von' (YYYY-MM-DD) erforderlich." });
@@ -263,6 +302,7 @@ router.get("/api/speicherverluste", (req, res) => {
       const ent = consIdx[`${entladeConsumerId}::feedin`]?.[tag];
       if (ent) bucket.entladung += ent;
     }
+
     return Object.entries(acc)
       .map(([periode, v]) => ({ periode, ladung: v.ladung, entladung: v.entladung }))
       .sort((a, b) => a.periode.localeCompare(b.periode));
@@ -277,10 +317,16 @@ router.get("/api/speicherverluste", (req, res) => {
     const reihen = baueReihen([{ kind: "consumer", id: s.id }], s.id);
     const hatDaten = reihen.some((r) => r.ladung > 0 || r.entladung > 0);
     speicher.push({
-      id: s.id, label: s.label, typ: "AC", evaluable: true, hatDaten,
-      hinweis: null, reihen: reihen.map(withWirkungsgrad),
+      id: s.id,
+      label: s.label,
+      typ: "AC",
+      evaluable: true,
+      hatDaten,
+      hinweis: null,
+      reihen: reihen.map(withWirkungsgrad),
     });
   }
+
   for (const s of dcSources) {
     const ladeQuellen: { kind: "consumer" | "pv"; id: string }[] = [];
     if (s.dcLinkedPv) ladeQuellen.push({ kind: "pv", id: s.dcLinkedPv });
@@ -290,7 +336,10 @@ router.get("/api/speicherverluste", (req, res) => {
     if (!entladeId) continue; // ohne Entladepfad gar nicht darstellbar
     const reihen = evaluable ? baueReihen(ladeQuellen, entladeId) : [];
     speicher.push({
-      id: s.id, label: s.label, typ: "DC", evaluable,
+      id: s.id,
+      label: s.label,
+      typ: "DC",
+      evaluable,
       hatDaten: reihen.some((r) => r.ladung > 0 || r.entladung > 0),
       hinweis: evaluable
         ? null
@@ -329,10 +378,22 @@ router.post("/api/acspeicher/modbus/force", async (req, res) => {
   }
   const powerW = typeof req.body?.powerW === "number" ? req.body.powerW : undefined;
   const toSoc = typeof req.body?.toSoc === "number" ? req.body.toSoc : undefined;
-  const host = (src.url || "").replace(/^\w+:\/\//, "").replace(/[/:].*$/, "").trim();
+  const host = (src.url || "")
+    .replace(/^\w+:\/\//, "")
+    .replace(/[/:].*$/, "")
+    .trim();
+
   try {
-    await setMarstekModbusForce(host, src.modbusPort ?? 502, src.modbusUnitId ?? 1, src.timeoutMs ?? 4000, mode, { powerW, toSoc });
-    db.addLog(db.LOG_LEVELS.info, "acspeicher", `Modbus Force ${mode}${powerW != null ? ` (${powerW} W)` : ""} an ${src.label}`);
+    await setMarstekModbusForce(host, src.modbusPort ?? 502, src.modbusUnitId ?? 1, src.timeoutMs ?? 4000, mode, {
+      powerW,
+      toSoc,
+    });
+    db.addLog(
+      db.LOG_LEVELS.info,
+      "acspeicher",
+      `Modbus Force ${mode}${powerW != null ? ` (${powerW} W)` : ""} an ${src.label}`,
+    );
+
     res.json({ ok: true });
   } catch (e: any) {
     res.status(500).json({ ok: false, error: e?.message ?? String(e) });
@@ -347,7 +408,10 @@ router.post("/api/acspeicher/modbus/backup", async (req, res) => {
     return res.status(400).json({ ok: false, error: "kein Modbus-AC-Speicher mit dieser ID" });
   }
   const on = req.body?.on === true;
-  const host = (src.url || "").replace(/^\w+:\/\//, "").replace(/[/:].*$/, "").trim();
+  const host = (src.url || "")
+    .replace(/^\w+:\/\//, "")
+    .replace(/[/:].*$/, "")
+    .trim();
   try {
     await setMarstekModbusBackup(host, src.modbusPort ?? 502, src.modbusUnitId ?? 1, src.timeoutMs ?? 4000, on);
     db.addLog(db.LOG_LEVELS.info, "acspeicher", `Modbus Backup ${on ? "an" : "aus"} an ${src.label}`);
@@ -368,11 +432,22 @@ router.get("/api/acspeicher/modbus/control-status", async (req, res) => {
   if (!src || effConnection(src) !== "modbus") {
     return res.status(400).json({ ok: false, error: "kein Modbus-AC-Speicher mit dieser ID" });
   }
-  const host = (src.url || "").replace(/^\w+:\/\//, "").replace(/[/:].*$/, "").trim();
+  const host = (src.url || "")
+    .replace(/^\w+:\/\//, "")
+    .replace(/[/:].*$/, "")
+    .trim();
+
   try {
-    const ctrl = await readMarstekModbusControl(host, src.modbusPort ?? 502, src.modbusUnitId ?? 1, src.timeoutMs ?? 4000);
+    const ctrl = await readMarstekModbusControl(
+      host,
+      src.modbusPort ?? 502,
+      src.modbusUnitId ?? 1,
+      src.timeoutMs ?? 4000,
+    );
+
     const fm = ctrl?.forceMode;
-    const modeLabel = fm === 1 ? "Laden (erzwungen)" : fm === 2 ? "Entladen (erzwungen)" : fm === 0 ? "Automatik" : null;
+    const modeLabel =
+      fm === 1 ? "Laden (erzwungen)" : fm === 2 ? "Entladen (erzwungen)" : fm === 0 ? "Automatik" : null;
     res.json({
       ok: true,
       mode: modeLabel,
@@ -399,7 +474,8 @@ router.post("/api/acspeicher/zendure/mode", async (req, res) => {
   // Leistung: explizit übergeben oder aus den Quell-Defaults.
   let powerW = typeof req.body?.powerW === "number" ? req.body.powerW : undefined;
   if (powerW == null) {
-    powerW = mode === "charge" ? (src.zendureMaxChargeW ?? 800) : mode === "discharge" ? (src.zendureMaxDischargeW ?? 800) : 0;
+    powerW =
+      mode === "charge" ? (src.zendureMaxChargeW ?? 800) : mode === "discharge" ? (src.zendureMaxDischargeW ?? 800) : 0;
   }
   try {
     await setZendureMode(src, mode, powerW, (m) => db.addLog(db.LOG_LEVELS.info, "zendure", m));
@@ -433,13 +509,15 @@ router.post("/api/marstek/mode", async (req, res) => {
   if (!["Auto", "AI", "Manual", "Passive"].includes(mode)) {
     return res.status(400).json({ ok: false, error: "ungültiger Modus" });
   }
+
   try {
     const result = await setMarstekMode(m.host, m.port, mode, { power, durationS }, m.src.timeoutMs ?? 4000);
     db.addLog(
       result.ok ? db.LOG_LEVELS.info : db.LOG_LEVELS.warn,
       "marstek",
-      `SetMode ${mode}${power != null ? ` (${power} W)` : ""}: ${result.ok ? "ok" : result.error}`
+      `SetMode ${mode}${power != null ? ` (${power} W)` : ""}: ${result.ok ? "ok" : result.error}`,
     );
+
     res.json(result);
   } catch (e: any) {
     res.status(500).json({ ok: false, error: e?.message ?? String(e) });
@@ -461,29 +539,54 @@ router.get("/api/balancer/log", (_req, res) => {
   if (!info) return res.json({ ok: false, error: "Balancer nicht aktiv (keine CT-Senke?)" });
   res.json({ ok: true, ...info });
 });
+
 router.post("/api/balancer/log/start", (_req, res) => {
   const ok = startBalancerLog();
   res.json({ ok, ...(getBalancerLogInfo() ?? {}) });
 });
+
 router.post("/api/balancer/log/stop", (_req, res) => {
   const ok = stopBalancerLog();
   res.json({ ok, ...(getBalancerLogInfo() ?? {}) });
 });
+
 router.post("/api/balancer/log/clear", (_req, res) => {
   const ok = clearBalancerLog();
   res.json({ ok, ...(getBalancerLogInfo() ?? {}) });
 });
+
 // CSV-Export der bisher aufgezeichneten Zeilen (zum Herunterladen und Analysieren).
 router.get("/api/balancer/log/csv", (_req, res) => {
   const rows = getBalancerLogRows();
   const pad = (n: number) => String(n).padStart(2, "0");
-  const fmtTs = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, "0")}`; };
-  const head = "ts,ts_ms,ip,phase,modus,aktiverKey,gridReading,gesamtIst,gesamtZiel,reportedPower,zielAnteil,delta,stepLimited,soc,capDischargeW,capChargeW";
-  const lines = rows.map((r) => [
-    fmtTs(r.ts), r.ts, r.ip, r.phase, r.modus, r.aktiverKey ?? "",
-    r.gridReading, r.gesamtIst, r.gesamtZiel, r.reportedPower, r.zielAnteil, r.delta,
-    r.stepLimited ? 1 : 0, r.soc ?? "", r.capDischargeW ?? "", r.capChargeW ?? "",
-  ].join(","));
+  const fmtTs = (ms: number) => {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, "0")}`;
+  };
+  const head =
+    "ts,ts_ms,ip,phase,modus,aktiverKey,gridReading,gesamtIst,gesamtZiel,reportedPower,zielAnteil,delta,stepLimited,soc,capDischargeW,capChargeW";
+
+  const lines = rows.map((r) =>
+    [
+      fmtTs(r.ts),
+      r.ts,
+      r.ip,
+      r.phase,
+      r.modus,
+      r.aktiverKey ?? "",
+      r.gridReading,
+      r.gesamtIst,
+      r.gesamtZiel,
+      r.reportedPower,
+      r.zielAnteil,
+      r.delta,
+      r.stepLimited ? 1 : 0,
+      r.soc ?? "",
+      r.capDischargeW ?? "",
+      r.capChargeW ?? "",
+    ].join(","),
+  );
+
   const csv = [head, ...lines].join("\n");
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="balancer-log-${Date.now()}.csv"`);

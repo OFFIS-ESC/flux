@@ -29,23 +29,23 @@ const FORECAST_BASE = "https://api.forecast.solar/estimate";
 const CACHE_TTL_MS = 55 * 60 * 1000; // 55 Minuten
 
 export interface PvString {
-  id: string;            // stabile ID (für Reihenfolge/Bearbeitung)
-  nr: number;            // fortlaufende Nummer (Anzeige)
-  moduleCount: number;   // Anzahl Module
-  moduleWp: number;      // Modulleistung in Wp
-  azimuth: number;       // Ausrichtung in Grad (-180…180, 0 = Süd)
-  tilt: number;          // Aufstellwinkel in Grad gegenüber horizontal (0…90)
+  id: string; // stabile ID (für Reihenfolge/Bearbeitung)
+  nr: number; // fortlaufende Nummer (Anzeige)
+  moduleCount: number; // Anzahl Module
+  moduleWp: number; // Modulleistung in Wp
+  azimuth: number; // Ausrichtung in Grad (-180…180, 0 = Süd)
+  tilt: number; // Aufstellwinkel in Grad gegenüber horizontal (0…90)
 }
 
 export interface PvAnlage {
   id: string;
   name: string;
-  lat?: number;          // Standort Breitengrad
-  lon?: number;          // Standort Längengrad
-  sourceIds: string[];   // zugeordnete Quellen (Rolle "pv")
+  lat?: number; // Standort Breitengrad
+  lon?: number; // Standort Längengrad
+  sourceIds: string[]; // zugeordnete Quellen (Rolle "pv")
   strings: PvString[];
-  teil?: string;         // zugehörige PV-Anlage im Anlagenmodell
-  ruht?: boolean;        // geplant oder stillgelegt: keine Prognose
+  teil?: string; // zugehörige PV-Anlage im Anlagenmodell
+  ruht?: boolean; // geplant oder stillgelegt: keine Prognose
 }
 
 // kWp eines Strings = Modulzahl * Modulleistung(Wp) / 1000.
@@ -83,7 +83,11 @@ interface PlaneForecast {
   watts: Record<string, number>;
 }
 
-interface CacheEntry { at: number; data: PlaneForecast }
+interface CacheEntry {
+  at: number;
+  data: PlaneForecast;
+}
+
 const planeCache = new Map<string, CacheEntry>();
 
 function planeKey(lat: number, lon: number, dec: number, az: number, kwp: number): string {
@@ -91,9 +95,7 @@ function planeKey(lat: number, lon: number, dec: number, az: number, kwp: number
 }
 
 // Ruft die Prognose für EINE Ebene (String) ab; nutzt Cache.
-async function fetchPlane(
-  lat: number, lon: number, dec: number, az: number, kwp: number,
-): Promise<PlaneForecast> {
+async function fetchPlane(lat: number, lon: number, dec: number, az: number, kwp: number): Promise<PlaneForecast> {
   const key = planeKey(lat, lon, dec, az, kwp);
   const cached = planeCache.get(key);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.data;
@@ -148,6 +150,7 @@ async function forecastAnlage(a: PvAnlage, standort: PvStandort | null): Promise
     out.error = "Keine Strings mit Leistung";
     return out;
   }
+
   try {
     for (const s of strings) {
       const pf = await fetchPlane(lat, lon, s.tilt, s.azimuth, stringKwp(s));
@@ -159,16 +162,23 @@ async function forecastAnlage(a: PvAnlage, standort: PvStandort | null): Promise
         out.watts[ts] = (out.watts[ts] ?? 0) + (Number(w) || 0);
       }
     }
+
     out.ok = true;
   } catch (e: any) {
     out.error = e?.message ?? String(e);
     // Fehler beim Prognose-Abruf protokollieren (Debug-Seite), damit
     // Netzwerk-/API-Probleme nachvollziehbar sind.
     try {
-      db.addLog(db.LOG_LEVELS.warn, "forecast",
-        `forecast.solar-Abruf fehlgeschlagen für Anlage "${a.name}": ${out.error}`);
-    } catch { /* Logging best effort */ }
+      db.addLog(
+        db.LOG_LEVELS.warn,
+        "forecast",
+        `forecast.solar-Abruf fehlgeschlagen für Anlage "${a.name}": ${out.error}`,
+      );
+    } catch {
+      /* Logging best effort */
+    }
   }
+
   return out;
 }
 
@@ -219,6 +229,7 @@ function remainingToday(fc: AnlageForecast, today: string, now: Date): number {
     const dtH = prev ? (cur.t.getTime() - Math.max(prev.t.getTime(), now.getTime())) / 3_600_000 : 0;
     kwh += (cur.w / 1000) * Math.max(0, dtH);
   }
+
   return kwh;
 }
 
@@ -244,35 +255,51 @@ function slotProfileForDate(fc: AnlageForecast, dateStr: string): number[] {
     if (min >= P[P.length - 1].min) return P[P.length - 1].w;
     for (let i = 1; i < P.length; i++) {
       if (min <= P[i].min) {
-        const a = P[i - 1], b = P[i];
+        const a = P[i - 1];
+        const b = P[i];
         const f = (min - a.min) / (b.min - a.min || 1);
         return a.w + (b.w - a.w) * f;
       }
     }
+
     return 0;
   };
+
   // Je Viertelstunde über 3 Stützpunkte (Anfang/Mitte/Ende) mitteln -> kWh.
   for (let s = 0; s < 96; s++) {
-    const m0 = s * 15, m1 = m0 + 15;
+    const m0 = s * 15;
+    const m1 = m0 + 15;
     const avgW = (wattAt(m0) + wattAt(m0 + 7.5) + wattAt(m1)) / 3;
     slots[s] = (avgW / 1000) * 0.25; // kWh in 15 min
   }
+
   return slots;
 }
 
 // Gesamtprognose über alle Anlagen.
 // Diagnose: rohe watts-Zeitstempel der ersten Anlage, wie forecast.solar sie
 // liefert, mit Server-Interpretation (welche lokale Stunde FLUX daraus macht).
-export async function getForecastRaw(): Promise<{ anlage?: string; standort?: { lat: number | null; lon: number | null }; watts: Array<{ ts: string; w: number; interpretiertLokal: string }> }> {
+export async function getForecastRaw(): Promise<{
+  anlage?: string;
+  standort?: { lat: number | null; lon: number | null };
+  watts: Array<{ ts: string; w: number; interpretiertLokal: string }>;
+}> {
   const anlagen = aktivePvAnlagen();
   const standort = getPvStandort();
   if (anlagen.length === 0) return { watts: [] };
   const fc = await forecastAnlage(anlagen[0], standort);
-  const watts = Object.entries(fc.watts).slice(0, 48).map(([ts, w]) => {
-    const d = new Date(ts.replace(" ", "T"));
-    return { ts, w, interpretiertLokal: isNaN(d.getTime()) ? "ungültig" : d.toString() };
-  });
-  return { anlage: anlagen[0].name, standort: { lat: standort?.lat ?? anlagen[0].lat ?? null, lon: standort?.lon ?? anlagen[0].lon ?? null }, watts };
+  const watts = Object.entries(fc.watts)
+    .slice(0, 48)
+    .map(([ts, w]) => {
+      const d = new Date(ts.replace(" ", "T"));
+      return { ts, w, interpretiertLokal: isNaN(d.getTime()) ? "ungültig" : d.toString() };
+    });
+
+  return {
+    anlage: anlagen[0].name,
+    standort: { lat: standort?.lat ?? anlagen[0].lat ?? null, lon: standort?.lon ?? anlagen[0].lon ?? null },
+    watts,
+  };
 }
 
 // Ertragsprognose für heute und morgen neu abrufen und berechnen.
@@ -305,6 +332,7 @@ export async function getForecast(): Promise<ForecastResult> {
     const prof = slotProfileForDate(fc, today);
     for (let i = 0; i < 96; i++) todaySlots[i] += prof[i];
   }
+
   const todayKwhTotal = summary.reduce((a, s) => a + (s.ok ? s.todayKwh : 0), 0);
   const remainingTodayKwhTotal = summary.reduce((a, s) => a + (s.ok ? s.remainingTodayKwh : 0), 0);
 
@@ -320,14 +348,23 @@ export async function getForecast(): Promise<ForecastResult> {
       const sumForDate = (date: string) => fc.kwhByDate[date] ?? 0;
       try {
         db.savePvPrognoseAnlage(today, {
-          anlageId: fc.anlageId, anlageName: fc.name,
-          slots: slotProfileForDate(fc, today), kwhTotal: sumForDate(today), updatedAt: nowIso,
+          anlageId: fc.anlageId,
+          anlageName: fc.name,
+          slots: slotProfileForDate(fc, today),
+          kwhTotal: sumForDate(today),
+          updatedAt: nowIso,
         });
+
         db.savePvPrognoseAnlage(tomorrow, {
-          anlageId: fc.anlageId, anlageName: fc.name,
-          slots: slotProfileForDate(fc, tomorrow), kwhTotal: sumForDate(tomorrow), updatedAt: nowIso,
+          anlageId: fc.anlageId,
+          anlageName: fc.name,
+          slots: slotProfileForDate(fc, tomorrow),
+          kwhTotal: sumForDate(tomorrow),
+          updatedAt: nowIso,
         });
-      } catch (e: any) { db.addLog(db.LOG_LEVELS.error, "forecast", `Prognose nicht gespeichert: ${e?.message ?? e}`); }
+      } catch (e: any) {
+        db.addLog(db.LOG_LEVELS.error, "forecast", `Prognose nicht gespeichert: ${e?.message ?? e}`);
+      }
     }
   }
 
@@ -338,7 +375,8 @@ export async function getForecast(): Promise<ForecastResult> {
 // gespeicherte Stände. Vergangene Tage bleiben, wie sie waren, damals lief sie ja.
 export function nurVorhandene<T extends { anlageId: string }>(date: string, rows: T[]): T[] {
   if (date < isoDateLocal(new Date())) return rows;
-  const da = new Set(aktivePvAnlagen().map((a) => a.id)); return rows.filter((r) => da.has(r.anlageId));
+  const da = new Set(aktivePvAnlagen().map((a) => a.id));
+  return rows.filter((r) => da.has(r.anlageId));
 }
 
 // Gespeicherte Tagesprognose laden – je Anlage UND als Gesamtverlauf. Für "heute"
@@ -348,11 +386,12 @@ export function nurVorhandene<T extends { anlageId: string }>(date: string, rows
 export interface StoredPrognose {
   vorhanden: boolean;
   updatedAt: string | null;
-  gesamtSlots: number[];    // Summe über alle Anlagen (96 Werte)
-  kwhTotal: number;         // Tagesertrag gesamt
-  remainingKwh: number;     // Restertrag (heute ab jetzt; sonst voller Tag)
+  gesamtSlots: number[]; // Summe über alle Anlagen (96 Werte)
+  kwhTotal: number; // Tagesertrag gesamt
+  remainingKwh: number; // Restertrag (heute ab jetzt; sonst voller Tag)
   anlagen: Array<{ anlageId: string; anlageName: string; slots: number[]; kwhTotal: number }>;
 }
+
 // Gespeicherte Prognose eines Tages, ohne inzwischen gelöschte Anlagen.
 export function loadStoredPrognose(date: string): StoredPrognose {
   return prognoseFromRows(date, nurVorhandene(date, db.loadPvPrognoseTag(date)));
@@ -381,8 +420,16 @@ export function maxSlotTagesverlauf(date: string): number {
 
 function prognoseFromRows(date: string, rows: db.PvPrognoseAnlage[]): StoredPrognose {
   if (rows.length === 0) {
-    return { vorhanden: false, updatedAt: null, gesamtSlots: new Array(96).fill(0), kwhTotal: 0, remainingKwh: 0, anlagen: [] };
+    return {
+      vorhanden: false,
+      updatedAt: null,
+      gesamtSlots: new Array(96).fill(0),
+      kwhTotal: 0,
+      remainingKwh: 0,
+      anlagen: [],
+    };
   }
+
   const gesamtSlots = new Array<number>(96).fill(0);
   let kwhTotal = 0;
   let updatedAt: string | null = null;
@@ -391,6 +438,7 @@ function prognoseFromRows(date: string, rows: db.PvPrognoseAnlage[]): StoredProg
     kwhTotal += r.kwhTotal;
     if (!updatedAt || r.updatedAt > updatedAt) updatedAt = r.updatedAt;
   }
+
   const now = new Date();
   const isToday = date === isoDateLocal(now);
   let remainingKwh = 0;
@@ -400,9 +448,19 @@ function prognoseFromRows(date: string, rows: db.PvPrognoseAnlage[]): StoredProg
   } else {
     remainingKwh = kwhTotal;
   }
+
   return {
-    vorhanden: true, updatedAt, gesamtSlots, kwhTotal, remainingKwh,
-    anlagen: rows.map((r) => ({ anlageId: r.anlageId, anlageName: r.anlageName, slots: r.slots, kwhTotal: r.kwhTotal })),
+    vorhanden: true,
+    updatedAt,
+    gesamtSlots,
+    kwhTotal,
+    remainingKwh,
+    anlagen: rows.map((r) => ({
+      anlageId: r.anlageId,
+      anlageName: r.anlageName,
+      slots: r.slots,
+      kwhTotal: r.kwhTotal,
+    })),
   };
 }
 
@@ -414,12 +472,14 @@ export function listStoredPrognosen(limit: number): Array<{ date: string; kwhTot
 // Einstellung "Prognose an reale Produktion anpassen". Wird persistiert; Default
 // ist AKTIV (Häkchen gesetzt), solange nichts anderes gespeichert wurde.
 const SKALIERUNG_KEY = "pvPrognoseSkalierungAktiv";
+
 // Soll die Prognose an den bisher gemessenen Ertrag angepasst werden?
 export function getPrognoseSkalierungAktiv(): boolean {
   const raw = db.getSettingRaw(SKALIERUNG_KEY);
   if (raw === undefined) return true; // Default: an
   return raw === "1" || raw === "true";
 }
+
 // Anpassung der Prognose ein- oder ausschalten.
 export function setPrognoseSkalierungAktiv(aktiv: boolean): void {
   db.setSettingRaw(SKALIERUNG_KEY, aktiv ? "1" : "0");
@@ -429,7 +489,13 @@ export function setPrognoseSkalierungAktiv(aktiv: boolean): void {
 // wird der Standort nur einmal zentral gepflegt (statt je Anlage lat/lon). Der
 // Wert wird als JSON in den Settings abgelegt.
 const STANDORT_KEY = "pvStandort";
-export interface PvStandort { lat: number; lon: number; label?: string }
+
+export interface PvStandort {
+  lat: number;
+  lon: number;
+  label?: string;
+}
+
 // Standort des Hauses oder null.
 export function getPvStandort(): PvStandort | null {
   const raw = db.getSettingRaw(STANDORT_KEY);
@@ -437,12 +503,19 @@ export function getPvStandort(): PvStandort | null {
   try {
     const o = JSON.parse(raw);
     if (typeof o?.lat === "number" && typeof o?.lon === "number") return o;
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
+
   return null;
 }
+
 // Standort des Hauses speichern, null löscht ihn.
 export function setPvStandort(s: PvStandort | null): void {
-  if (s == null) { db.setSettingRaw(STANDORT_KEY, ""); return; }
+  if (s == null) {
+    db.setSettingRaw(STANDORT_KEY, "");
+    return;
+  }
   db.setSettingRaw(STANDORT_KEY, JSON.stringify({ lat: s.lat, lon: s.lon, label: s.label ?? "" }));
 }
 
@@ -452,11 +525,17 @@ export function setPvStandort(s: PvStandort | null): void {
 // Ergebnis wird auf [0.30, 4.00] begrenzt (entspricht -70% … +300%).
 // realHeute/realVortag: 96-Slot-Arrays der realen Gesamterzeugung (kWh je VS).
 export function computePrognoseSkalierung(
-  today: string, vortag: string, realHeute: number[], realVortag: number[], nowSlot: number,
+  today: string,
+  vortag: string,
+  realHeute: number[],
+  realVortag: number[],
+  nowSlot: number,
 ): { faktor: number; prozent: number; basis: number; vorhanden: boolean } {
   const progHeute = loadStoredPrognose(today);
   const progVortag = loadStoredPrognose(vortag);
-  let realSum = 0, progSum = 0, slotsMitErtrag = 0;
+  let realSum = 0,
+    progSum = 0,
+    slotsMitErtrag = 0;
   // Eine Viertelstunde nur einbeziehen, wenn dort tatsächlich realer Ertrag
   // erfasst wurde (real > 0). So verfälschen fehlende Messwerte (z. B. weil das
   // Tool erst seit ein paar Stunden läuft) den Faktor nicht nach unten. Es wird
@@ -472,6 +551,7 @@ export function computePrognoseSkalierung(
       slotsMitErtrag++;
     }
   }
+
   // Vortag: ganzer Tag, ebenfalls nur VS mit realem Ertrag.
   if (progVortag.vorhanden) {
     for (let i = 0; i < 96; i++) {
@@ -482,13 +562,14 @@ export function computePrognoseSkalierung(
       slotsMitErtrag++;
     }
   }
+
   // Zu wenig Vergleichsgrundlage -> kein sinnvoller Faktor. Mindestens ein paar
   // Viertelstunden mit Ertrag und nennenswerte Prognosesumme verlangen.
   if (slotsMitErtrag < 4 || progSum < 0.05) {
     return { faktor: 1, prozent: 0, basis: progSum, vorhanden: false };
   }
   let faktor = realSum / progSum;
-  faktor = Math.max(0.30, Math.min(4.0, faktor));
+  faktor = Math.max(0.3, Math.min(4.0, faktor));
   return { faktor, prozent: Math.round((faktor - 1) * 100), basis: progSum, vorhanden: true };
 }
 
@@ -498,15 +579,25 @@ export function computePrognoseSkalierung(
 // Kontingent. Erster Lauf verzögert, damit der Serverstart nicht blockiert.
 let prognoseTimer: ReturnType<typeof setInterval> | null = null;
 let prognoseIntervalMs = 0;
+
 function currentPrognoseIntervalMs(): number {
   const min = db.loadSettings().prognoseIntervalMin;
   const safe = Number.isFinite(min) && min >= 15 ? min : 90; // Untergrenze 15 min
   return safe * 60 * 1000;
 }
+
 // Nach einer Änderung an den Anlagen neu abrufen, erst wenn eine Minute lang nichts mehr geändert wurde.
-let abrufen: (() => void) | null = null, bald: ReturnType<typeof setTimeout> | undefined;
+let abrufen: (() => void) | null = null;
+let bald: ReturnType<typeof setTimeout> | undefined;
+
 // In einer Minute neu abrufen. Mehrere Änderungen kurz nacheinander ergeben nur einen Abruf.
-export function prognoseBald(): void { if (!abrufen) return; clearTimeout(bald); bald = setTimeout(abrufen, 60_000); bald.unref?.(); }
+export function prognoseBald(): void {
+  if (!abrufen) return;
+  clearTimeout(bald);
+  bald = setTimeout(abrufen, 60_000);
+  bald.unref?.();
+}
+
 // Prognose regelmäßig abrufen, im eingestellten Abstand.
 export function startPrognoseScheduler(): void {
   const run = () => {
@@ -517,16 +608,37 @@ export function startPrognoseScheduler(): void {
       if (prognoseTimer) clearInterval(prognoseTimer);
       prognoseTimer = setInterval(run, prognoseIntervalMs);
     }
+
     // Nur abrufen, wenn überhaupt Anlagen mit Standort konfiguriert sind.
     if (aktivePvAnlagen().length === 0) return;
-    void ueberwacht("prognose:abruf", "Die PV-Prognose bricht ab", "Prognose und Ladeplanung nutzen den letzten Stand.", async () => {
-      for (const a of (await getForecast()).anlagen) {
-        if (a.ok) { behoben(`prognose:${a.anlageId}`); continue; }
-        const u = erklaere(a.error);
-        stoerung(`prognose:${a.anlageId}`, { stufe: "warnung", titel: `Für „${a.name}“ gibt es keine neue PV-Prognose`, folge: "Prognose, Ladeplanung und Fahrplan nutzen den letzten Stand.", tun: u.tun ?? "Prüfe Standort und Ausrichtung unter Gebäude & Anlagen.", detail: mitTechnik(u), seite: "anlage" }, { ab: 3 });
-      }
-    })();
+    void ueberwacht(
+      "prognose:abruf",
+      "Die PV-Prognose bricht ab",
+      "Prognose und Ladeplanung nutzen den letzten Stand.",
+      async () => {
+        for (const a of (await getForecast()).anlagen) {
+          if (a.ok) {
+            behoben(`prognose:${a.anlageId}`);
+            continue;
+          }
+          const u = erklaere(a.error);
+          stoerung(
+            `prognose:${a.anlageId}`,
+            {
+              stufe: "warnung",
+              titel: `Für „${a.name}“ gibt es keine neue PV-Prognose`,
+              folge: "Prognose, Ladeplanung und Fahrplan nutzen den letzten Stand.",
+              tun: u.tun ?? "Prüfe Standort und Ausrichtung unter Gebäude & Anlagen.",
+              detail: mitTechnik(u),
+              seite: "anlage",
+            },
+            { ab: 3 },
+          );
+        }
+      },
+    )();
   };
+
   if (prognoseTimer) return;
   abrufen = run;
   prognoseIntervalMs = currentPrognoseIntervalMs();

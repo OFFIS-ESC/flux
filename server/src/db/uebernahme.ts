@@ -18,10 +18,18 @@ import { db } from "./verbindung.js";
 // neue Schema unangetastet. Nach erfolgreicher Übernahme wird hems_old.db in
 // hems_old.imported.<zeitstempel>.db umbenannt, damit die Übernahme nicht bei
 // jedem Start erneut läuft.
-export interface OldDbImportResult { imported: boolean; tables: Array<{ table: string; rows: number }>; error?: string }
+export interface OldDbImportResult {
+  imported: boolean;
+  tables: Array<{ table: string; rows: number }>;
+  error?: string;
+}
+
 let oldDbImportResult: OldDbImportResult = { imported: false, tables: [] };
+
 // Ergebnis der einmaligen Übernahme aus einer älteren Datenbank.
-export function getOldDbImportResult(): OldDbImportResult { return oldDbImportResult; }
+export function getOldDbImportResult(): OldDbImportResult {
+  return oldDbImportResult;
+}
 
 function migrateFromOldDb() {
   const oldPath = path.join(DATEN, "hems_old.db");
@@ -31,16 +39,40 @@ function migrateFromOldDb() {
   // Zeitreihen/Stammdaten. Nur Tabellen, die es in beiden DBs gibt, werden
   // angefasst; fehlende werden übersprungen.
   const TABLES = [
-    "settings", "history", "resets", "viertelstunden", "pv_viertelstunden",
-    "consumer_viertelstunden", "sharing_viertelstunden", "wasser_viertelstunden", "waerme_viertelstunden",
-    "brennstoff_viertelstunden", "brennstoff_stand", "brennstoff_ablesung", "brennstoff_lieferung",
-    "wasser_zaehler", "warmwasser_data", "warmwasser_weitere", "wp_data", "wp_power", "wp_kpi_tag", "wp_kpi_weitere", "drosselungen", "spotpreise",
-    "pv_prognose", "logs", "rule_log", "bauplan",
+    "settings",
+    "history",
+    "resets",
+    "viertelstunden",
+    "pv_viertelstunden",
+    "consumer_viertelstunden",
+    "sharing_viertelstunden",
+    "wasser_viertelstunden",
+    "waerme_viertelstunden",
+    "brennstoff_viertelstunden",
+    "brennstoff_stand",
+    "brennstoff_ablesung",
+    "brennstoff_lieferung",
+    "wasser_zaehler",
+    "warmwasser_data",
+    "warmwasser_weitere",
+    "wp_data",
+    "wp_power",
+    "wp_kpi_tag",
+    "wp_kpi_weitere",
+    "drosselungen",
+    "spotpreise",
+    "pv_prognose",
+    "logs",
+    "rule_log",
+    "bauplan",
     // Anomalie-Erkennung (Verlauf + Feedback) und EEBUS-Protokolle: müssen bei der
     // Versionsübernahme mitkommen, sonst ist die Anomalie-Liste nach dem Update leer.
-    "anomalie_log", "anomalie_feedback", "eebus_logs",
+    "anomalie_log",
+    "anomalie_feedback",
+    "eebus_logs",
     // Generische Geräte-Datenreihen (Luftsensor, Lüftung, 3D-Drucker, ...).
-    "device_data", "device_power",
+    "device_data",
+    "device_power",
     // Zugangskontrolle-Protokoll.
     "access_log",
     // Verschickte Push-Nachrichten.
@@ -48,7 +80,8 @@ function migrateFromOldDb() {
     // CO₂-Bilanz (Netzintensität × Netzbezug je Viertelstunde).
     "co2_log",
     // Spritpreis-Verlauf.
-    "fuel_log", "wetter_stunde",
+    "fuel_log",
+    "wetter_stunde",
     // Fahrzeug-Positionsverlauf.
     "vehicle_pos",
     // HeishaMon-Schreibprotokoll (Steuerbefehle).
@@ -58,11 +91,14 @@ function migrateFromOldDb() {
     // Wochen-Fahrplan der Wärmepumpe.
     "wp_schedule",
   ];
+
   const tableCols = (attach: string, table: string): string[] => {
     try {
       const rows = db.prepare(`PRAGMA ${attach}table_info(${table})`).all() as Array<{ name: string }>;
       return rows.map((r) => r.name);
-    } catch { return []; }
+    } catch {
+      return [];
+    }
   };
 
   try {
@@ -76,12 +112,15 @@ function migrateFromOldDb() {
   try {
     // Prüfen, welche Tabellen in der alten DB existieren.
     const oldTables = new Set(
-      (db.prepare("SELECT name FROM old.sqlite_master WHERE type='table'").all() as Array<{ name: string }>).map((r) => r.name)
+      (db.prepare("SELECT name FROM old.sqlite_master WHERE type='table'").all() as Array<{ name: string }>).map(
+        (r) => r.name,
+      ),
     );
+
     for (const t of TABLES) {
       if (!oldTables.has(t)) continue;
-      const neuCols = tableCols("", t);          // Spalten der neuen DB
-      const altCols = tableCols("old.", t);      // Spalten der alten DB
+      const neuCols = tableCols("", t); // Spalten der neuen DB
+      const altCols = tableCols("old.", t); // Spalten der alten DB
       const common = neuCols.filter((c) => altCols.includes(c));
       if (common.length === 0) continue;
       const colList = common.map((c) => `"${c}"`).join(", ");
@@ -92,11 +131,16 @@ function migrateFromOldDb() {
       const after = (db.prepare(`SELECT COUNT(*) AS c FROM "${t}"`).get() as { c: number }).c;
       übernommen.push({ table: t, rows: after - before });
     }
+
     oldDbImportResult = { imported: true, tables: übernommen };
   } catch (e: any) {
     oldDbImportResult = { imported: false, tables: übernommen, error: e?.message ?? String(e) };
   } finally {
-    try { db.exec("DETACH DATABASE old"); } catch { /* ignore */ }
+    try {
+      db.exec("DETACH DATABASE old");
+    } catch {
+      /* ignore */
+    }
   }
 
   // Alte Datei nach erfolgreicher Übernahme wegräumen, damit sie nicht bei jedem
@@ -105,7 +149,9 @@ function migrateFromOldDb() {
     try {
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");
       fs.renameSync(oldPath, path.join(DATEN, `hems_old.imported.${stamp}.db`));
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -132,22 +178,31 @@ migrateFromOldDb();
          SELECT ?, ts, label, value FROM wp_data
          WHERE NOT EXISTS (
            SELECT 1 FROM device_data d WHERE d.source_id = ? AND d.ts = wp_data.ts AND d.label = wp_data.label
-         )`
+         )`,
       ).run(wpId, wpId);
+
       db.prepare(
         `INSERT INTO device_power (source_id, ts, value)
          SELECT ?, ts, value FROM wp_power
          WHERE NOT EXISTS (
            SELECT 1 FROM device_power p WHERE p.source_id = ? AND p.ts = wp_power.ts
-         )`
+         )`,
       ).run(wpId, wpId);
+
       db.exec("DELETE FROM wp_data");
       db.exec("DELETE FROM wp_power");
       db.exec("COMMIT");
       addLog(LOG_LEVELS.info, "migration", `Waermepumpen-Daten in device_data/device_power migriert (Quelle ${wpId})`);
     } catch (e: any) {
-      try { db.exec("ROLLBACK"); } catch { /* ignore */ }
+      try {
+        db.exec("ROLLBACK");
+      } catch {
+        /* ignore */
+      }
+
       addLog(LOG_LEVELS.warn, "migration", `WP->device-Migration fehlgeschlagen: ${e?.message ?? e}`);
     }
-  } catch { /* Tabellen evtl. noch nicht da */ }
+  } catch {
+    /* Tabellen evtl. noch nicht da */
+  }
 })();

@@ -8,7 +8,14 @@ import express from "express";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { authOeffentlich, authVerwaltung, haltBedienungFest, setzeStartpasswort, vomSelbenRechner, zugriffsschutz } from "./auth.js";
+import {
+  authOeffentlich,
+  authVerwaltung,
+  haltBedienungFest,
+  setzeStartpasswort,
+  vomSelbenRechner,
+  zugriffsschutz,
+} from "./auth.js";
 import { getAllHubSubDevices } from "./ccu.js";
 import { PORT } from "./config.js";
 import * as db from "./db.js";
@@ -52,42 +59,106 @@ const app = express();
 // Body-Limit großzügig: Der Daten-Import (Messwerte über lange Zeiträume) kann
 // viele MB groß werden. Läuft rein lokal, daher unkritisch.
 app.disable("x-powered-by");
+
 // Der Starter auf demselben Rechner sieht zusätzlich Version und Zahl der Quellen mit
 // aktuellen Messwerten. Daran erkennt er nach einem Update, ob alles läuft.
-app.get("/api/health", (req, res) => res.json({ ok: true, ...(vomSelbenRechner(req) ? { version: APP_VERSION, quellen: quellenFrisch() } : {}) }));
+app.get("/api/health", (req, res) =>
+  res.json({ ok: true, ...(vomSelbenRechner(req) ? { version: APP_VERSION, quellen: quellenFrisch() } : {}) }),
+);
+
 app.use(demoGeraete());
 app.use(authOeffentlich());
 app.use(zugriffsschutz);
 app.use(express.json({ limit: "200mb" }));
-app.use((req, _res, next) => { req.body ??= {}; next(); }); // ohne Inhalt liefert Express 5 sonst undefined
+
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+}); // ohne Inhalt liefert Express 5 sonst undefined
+
 app.use(authVerwaltung());
-app.use(feinpruefung({
-  istSchloss: (id) => getAllHubSubDevices().some((d) => d.kind === "lock" && (d.id === id || d.channelId === id || d.gruppenId === id)),
-  regelGesperrt: (id) => { const l = db.loadRules(), r = l.find((x) => x.id === id); return !!r && regelGesperrt(r, l); },
-}));
+
+app.use(
+  feinpruefung({
+    istSchloss: (id) =>
+      getAllHubSubDevices().some((d) => d.kind === "lock" && (d.id === id || d.channelId === id || d.gruppenId === id)),
+    regelGesperrt: (id) => {
+      const l = db.loadRules();
+      const r = l.find((x) => x.id === id);
+      return !!r && regelGesperrt(r, l);
+    },
+  }),
+);
+
 app.use(haltBedienungFest((id) => getSources().find((s) => s.id === id)?.label ?? String(id)));
+
 // Unlesbare Anfragen verständlich beantworten statt mit einer HTML-Fehlerseite.
 app.use((e: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
-  if (e?.type === "entity.too.large") return void res.status(413).json({ ok: false, error: "Die Datei ist zu groß (höchstens 200 MB)." });
-  if (e?.type === "entity.parse.failed") return void res.status(400).json({ ok: false, error: "Der Inhalt ist kein gültiges JSON." });
+  if (e?.type === "entity.too.large") {
+    return void res.status(413).json({ ok: false, error: "Die Datei ist zu groß (höchstens 200 MB)." });
+  }
+  if (e?.type === "entity.parse.failed") {
+    return void res.status(400).json({ ok: false, error: "Der Inhalt ist kein gültiges JSON." });
+  }
   next(e);
 });
 
 // --- Schnittstellen, nach Themen aufgeteilt ---
 for (const router of [
-  auswertung, daten, energiemanagement, fahrplan, geraete, systeme, oberflaeche, photovoltaik, preise, profile,
-  anlage, quellen, regeln, sauger, senken, sicherheit, speicher, system, verbrauch, waerme, waermepumpe, zaehler,
-]) app.use(router);
+  auswertung,
+  daten,
+  energiemanagement,
+  fahrplan,
+  geraete,
+  systeme,
+  oberflaeche,
+  photovoltaik,
+  preise,
+  profile,
+  anlage,
+  quellen,
+  regeln,
+  sauger,
+  senken,
+  sicherheit,
+  speicher,
+  system,
+  verbrauch,
+  waerme,
+  waermepumpe,
+  zaehler,
+]) {
+  app.use(router);
+}
+
 app.use(schnittstellenFehler);
 
 // --- Statisches Frontend (gebautes Vite-Bundle) ---
 const webDist = path.join(__dirname, "..", "..", "web", "dist");
+
 // Die Startseite nennt die Dateien der aktuellen Fassung, der Browser fragt deshalb jedes Mal nach.
-app.use(express.static(webDist, { setHeaders: (res, datei) => { if (datei.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache"); } }));
-app.use("/api", (_req, res) => { res.status(404).json({ ok: false, error: "Diesen Endpunkt gibt es nicht." }); });
+app.use(
+  express.static(webDist, {
+    setHeaders: (res, datei) => {
+      if (datei.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache");
+    },
+  }),
+);
+
+app.use("/api", (_req, res) => {
+  res.status(404).json({ ok: false, error: "Diesen Endpunkt gibt es nicht." });
+});
+
 // Die Oberfläche hat nur eine Adresse, denn ihre Pfade sind relativ. In der Seitenleiste von
 // Home Assistant liegt sie unter einem wechselnden Pfad.
-app.get(/.*/, (req, res) => res.redirect(`${String(req.headers["x-ingress-path"] ?? "").replace(/[^\w/-]/g, "").replace(/^\/*/, "/").replace(/\/$/, "")}/`));
+app.get(/.*/, (req, res) =>
+  res.redirect(
+    `${String(req.headers["x-ingress-path"] ?? "")
+      .replace(/[^\w/-]/g, "")
+      .replace(/^\/*/, "/")
+      .replace(/\/$/, "")}/`,
+  ),
+);
 
 startPoller();
 startSpotScheduler();
@@ -99,24 +170,56 @@ pvanlagen.startPrognoseScheduler();
   const imp = db.getOldDbImportResult();
   if (imp.imported && imp.tables.length > 0) {
     const summe = imp.tables.reduce((a, t) => a + t.rows, 0);
-    const detail = imp.tables.filter((t) => t.rows > 0).map((t) => `${t.table}=${t.rows}`).join(", ");
+    const detail = imp.tables
+      .filter((t) => t.rows > 0)
+      .map((t) => `${t.table}=${t.rows}`)
+      .join(", ");
     const msg = `Daten aus hems_old.db übernommen: ${summe} Datensätze (${detail || "nur Einstellungen/keine neuen Zeilen"}).`;
     console.log(msg);
-    try { db.addLog(db.LOG_LEVELS.info, "migration", msg); } catch { /* ignore */ }
+    try {
+      db.addLog(db.LOG_LEVELS.info, "migration", msg);
+    } catch {
+      /* ignore */
+    }
   } else if (imp.error) {
     const msg = `Übernahme aus hems_old.db fehlgeschlagen: ${imp.error}`;
     console.log(msg);
-    try { db.addLog(db.LOG_LEVELS.warn, "migration", msg); } catch { /* ignore */ }
+    try {
+      db.addLog(db.LOG_LEVELS.warn, "migration", msg);
+    } catch {
+      /* ignore */
+    }
   }
 }
+
 // Sauber beenden, wenn der Starter oder das Betriebssystem darum bittet.
-for (const s of ["SIGTERM", "SIGINT"] as const) process.on(s, () => { void stoppeHomeAssistant().finally(() => { try { db.schliesse(); } catch { /* schon zu */ } process.exit(0); }); });
+for (const s of ["SIGTERM", "SIGINT"] as const) {
+  process.on(s, () => {
+    void stoppeHomeAssistant().finally(() => {
+      try {
+        db.schliesse();
+      } catch {
+        /* schon zu */
+      }
+
+      process.exit(0);
+    });
+  });
+}
 
 // "0.0.0.0" bindet an alle Netzwerk-Interfaces, damit das Backend auch
 // von anderen Geräten im LAN erreichbar ist (nicht nur localhost).
 void starteSeitenleiste(app);
+
 // Nicht app.listen: Express 5 riefe starteDienste auch dann auf, wenn der Port belegt ist.
-createServer(app).listen(PORT, "0.0.0.0", () => starteDienste()).on("error", (e: any) => {
-  console.error(e?.code === "EADDRINUSE" ? `Port ${PORT} ist schon belegt. Läuft FLUX bereits?` : `FLUX kann nicht starten: ${e?.message ?? e}`);
-  process.exit(1);
-});
+createServer(app)
+  .listen(PORT, "0.0.0.0", () => starteDienste())
+  .on("error", (e: any) => {
+    console.error(
+      e?.code === "EADDRINUSE"
+        ? `Port ${PORT} ist schon belegt. Läuft FLUX bereits?`
+        : `FLUX kann nicht starten: ${e?.message ?? e}`,
+    );
+
+    process.exit(1);
+  });

@@ -22,56 +22,292 @@ import { httpGetText } from "./httpClient.js";
 export type HeishaValueKind = "enum" | "int" | "range" | "json";
 
 export interface HeishaCommand {
-  set: string;          // z.B. "SetHeatpump"
-  label: string;        // deutschsprachig
+  set: string; // z.B. "SetHeatpump"
+  label: string; // deutschsprachig
   kind: HeishaValueKind;
-  min?: number;         // für range/int
+  min?: number; // für range/int
   max?: number;
-  enumValues?: number[];// für enum (erlaubte ganze Zahlen)
+  enumValues?: number[]; // für enum (erlaubte ganze Zahlen)
   beschreibung: string;
-  serie?: string;       // optionale Serien-Einschränkung ("J", "K/L", ...)
-  nurZwei?: boolean;    // nur relevant bei 2-Zonen-Anlagen (bei 1 Zone ausblenden)
+  serie?: string; // optionale Serien-Einschränkung ("J", "K/L", ...)
+  nurZwei?: boolean; // nur relevant bei 2-Zonen-Anlagen (bei 1 Zone ausblenden)
   gruppe: "grundbetrieb" | "warmwasser" | "heizkurve" | "regelung" | "service";
 }
 
 export const HEISHA_COMMANDS: HeishaCommand[] = [
   // --- Grundbetrieb ---
-  { set: "SetHeatpump", label: "Wärmepumpe Ein/Aus", kind: "enum", enumValues: [0, 1], beschreibung: "0=aus, 1=ein", gruppe: "grundbetrieb" },
-  { set: "SetOperationMode", label: "Betriebsmodus", kind: "enum", enumValues: [0, 1, 2, 3, 4, 5, 6], beschreibung: "0=Heizen, 1=Kühlen, 2=Auto, 3=Warmwasser, 4=Heizen+WW, 5=Kühlen+WW, 6=Auto+WW", gruppe: "grundbetrieb" },
-  { set: "SetQuietMode", label: "Leisemodus", kind: "enum", enumValues: [0, 1, 2, 3], beschreibung: "0=aus, 1=leise, 2=leiser, 3=am leisesten", gruppe: "grundbetrieb" },
-  { set: "SetPowerfulMode", label: "Powerful/Boost", kind: "enum", enumValues: [0, 1, 2, 3], beschreibung: "0=aus, 1=30min, 2=60min, 3=90min", gruppe: "grundbetrieb" },
-  { set: "SetHolidayMode", label: "Urlaubsmodus", kind: "enum", enumValues: [0, 1], beschreibung: "0=aus, 1=ein", gruppe: "grundbetrieb" },
-  { set: "SetZones", label: "Aktive Zonen", kind: "enum", enumValues: [0, 1, 2], beschreibung: "0=Zone 1, 1=Zone 2, 2=beide", nurZwei: true, gruppe: "grundbetrieb" },
+  {
+    set: "SetHeatpump",
+    label: "Wärmepumpe Ein/Aus",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0=aus, 1=ein",
+    gruppe: "grundbetrieb",
+  },
+  {
+    set: "SetOperationMode",
+    label: "Betriebsmodus",
+    kind: "enum",
+    enumValues: [0, 1, 2, 3, 4, 5, 6],
+    beschreibung: "0=Heizen, 1=Kühlen, 2=Auto, 3=Warmwasser, 4=Heizen+WW, 5=Kühlen+WW, 6=Auto+WW",
+    gruppe: "grundbetrieb",
+  },
+  {
+    set: "SetQuietMode",
+    label: "Leisemodus",
+    kind: "enum",
+    enumValues: [0, 1, 2, 3],
+    beschreibung: "0=aus, 1=leise, 2=leiser, 3=am leisesten",
+    gruppe: "grundbetrieb",
+  },
+  {
+    set: "SetPowerfulMode",
+    label: "Powerful/Boost",
+    kind: "enum",
+    enumValues: [0, 1, 2, 3],
+    beschreibung: "0=aus, 1=30min, 2=60min, 3=90min",
+    gruppe: "grundbetrieb",
+  },
+  {
+    set: "SetHolidayMode",
+    label: "Urlaubsmodus",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0=aus, 1=ein",
+    gruppe: "grundbetrieb",
+  },
+  {
+    set: "SetZones",
+    label: "Aktive Zonen",
+    kind: "enum",
+    enumValues: [0, 1, 2],
+    beschreibung: "0=Zone 1, 1=Zone 2, 2=beide",
+    nurZwei: true,
+    gruppe: "grundbetrieb",
+  },
   // Zonen-Wunschtemperatur: -5..5 = Kurven-Shift, 20..max = Direkt-Temperatur.
-  { set: "SetZ1HeatRequestTemperature", label: "Zone 1 Heizen (Shift/Direkt)", kind: "range", min: -5, max: 60, beschreibung: "-5..+5 = Kurvenverschiebung, ≥20 = feste Vorlauftemperatur", gruppe: "grundbetrieb" },
-  { set: "SetZ1CoolRequestTemperature", label: "Zone 1 Kühlen (Shift/Direkt)", kind: "range", min: -5, max: 30, beschreibung: "-5..+5 = Verschiebung, ≥5 = feste Temperatur", gruppe: "grundbetrieb" },
-  { set: "SetZ2HeatRequestTemperature", label: "Zone 2 Heizen (Shift/Direkt)", kind: "range", min: -5, max: 60, beschreibung: "-5..+5 = Verschiebung, ≥20 = feste Vorlauftemperatur", nurZwei: true, gruppe: "grundbetrieb" },
-  { set: "SetZ2CoolRequestTemperature", label: "Zone 2 Kühlen (Shift/Direkt)", kind: "range", min: -5, max: 30, beschreibung: "-5..+5 = Verschiebung, ≥5 = feste Temperatur", nurZwei: true, gruppe: "grundbetrieb" },
+  {
+    set: "SetZ1HeatRequestTemperature",
+    label: "Zone 1 Heizen (Shift/Direkt)",
+    kind: "range",
+    min: -5,
+    max: 60,
+    beschreibung: "-5..+5 = Kurvenverschiebung, ≥20 = feste Vorlauftemperatur",
+    gruppe: "grundbetrieb",
+  },
+  {
+    set: "SetZ1CoolRequestTemperature",
+    label: "Zone 1 Kühlen (Shift/Direkt)",
+    kind: "range",
+    min: -5,
+    max: 30,
+    beschreibung: "-5..+5 = Verschiebung, ≥5 = feste Temperatur",
+    gruppe: "grundbetrieb",
+  },
+  {
+    set: "SetZ2HeatRequestTemperature",
+    label: "Zone 2 Heizen (Shift/Direkt)",
+    kind: "range",
+    min: -5,
+    max: 60,
+    beschreibung: "-5..+5 = Verschiebung, ≥20 = feste Vorlauftemperatur",
+    nurZwei: true,
+    gruppe: "grundbetrieb",
+  },
+  {
+    set: "SetZ2CoolRequestTemperature",
+    label: "Zone 2 Kühlen (Shift/Direkt)",
+    kind: "range",
+    min: -5,
+    max: 30,
+    beschreibung: "-5..+5 = Verschiebung, ≥5 = feste Temperatur",
+    nurZwei: true,
+    gruppe: "grundbetrieb",
+  },
   // --- Warmwasser ---
-  { set: "SetForceDHW", label: "Warmwasser erzwingen", kind: "enum", enumValues: [0, 1], beschreibung: "0=aus, 1=ein (Betriebsmodus muss WW einschließen)", gruppe: "warmwasser" },
-  { set: "SetDHWTemp", label: "Warmwasser-Zieltemperatur", kind: "range", min: 40, max: 75, beschreibung: "40–75 °C", gruppe: "warmwasser" },
-  { set: "SetSmartDHW", label: "Smart-Warmwasser", kind: "enum", enumValues: [0, 1], beschreibung: "0=variabel, 1=standard", gruppe: "warmwasser" },
-  { set: "SetForceSterilization", label: "Sterilisation (Legionellen) erzwingen", kind: "enum", enumValues: [0, 1], beschreibung: "0/1", gruppe: "warmwasser" },
-  { set: "SetDHWHeatDelta", label: "Warmwasser-Delta", kind: "range", min: -12, max: -2, beschreibung: "-12..-2 K", gruppe: "warmwasser" },
-  { set: "SetDHWHeaterState", label: "WW-Heizstab freigeben", kind: "enum", enumValues: [0, 1], beschreibung: "0=gesperrt, 1=frei", gruppe: "warmwasser" },
+  {
+    set: "SetForceDHW",
+    label: "Warmwasser erzwingen",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0=aus, 1=ein (Betriebsmodus muss WW einschließen)",
+    gruppe: "warmwasser",
+  },
+  {
+    set: "SetDHWTemp",
+    label: "Warmwasser-Zieltemperatur",
+    kind: "range",
+    min: 40,
+    max: 75,
+    beschreibung: "40–75 °C",
+    gruppe: "warmwasser",
+  },
+  {
+    set: "SetSmartDHW",
+    label: "Smart-Warmwasser",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0=variabel, 1=standard",
+    gruppe: "warmwasser",
+  },
+  {
+    set: "SetForceSterilization",
+    label: "Sterilisation (Legionellen) erzwingen",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0/1",
+    gruppe: "warmwasser",
+  },
+  {
+    set: "SetDHWHeatDelta",
+    label: "Warmwasser-Delta",
+    kind: "range",
+    min: -12,
+    max: -2,
+    beschreibung: "-12..-2 K",
+    gruppe: "warmwasser",
+  },
+  {
+    set: "SetDHWHeaterState",
+    label: "WW-Heizstab freigeben",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0=gesperrt, 1=frei",
+    gruppe: "warmwasser",
+  },
   // --- Heizkurve & Regelung ---
-  { set: "SetCurves", label: "Heiz-/Kühlkurven", kind: "json", beschreibung: "JSON je Zone/Modus (target high/low, outside high/low)", gruppe: "heizkurve" },
-  { set: "SetHeatingOffOutdoorTemp", label: "Heizung-Aus-Außentemperatur", kind: "range", min: 5, max: 35, beschreibung: "5–35 °C: darüber Heizen aus", gruppe: "regelung" },
-  { set: "SetHeaterOnOutdoorTemp", label: "Heizstab-Freigabe-Außentemperatur", kind: "range", min: -15, max: 20, beschreibung: "-15..20 °C: darunter Heizstab erlaubt", gruppe: "regelung" },
-  { set: "SetFloorHeatDelta", label: "Fußboden Heiz-Delta", kind: "range", min: 1, max: 15, beschreibung: "1–15 K", gruppe: "regelung" },
-  { set: "SetFloorCoolDelta", label: "Fußboden Kühl-Delta", kind: "range", min: 1, max: 15, beschreibung: "1–15 K", gruppe: "regelung" },
-  { set: "SetRoomHeaterState", label: "Raum-Heizstab freigeben", kind: "enum", enumValues: [0, 1], beschreibung: "0=gesperrt, 1=frei", gruppe: "regelung" },
-  { set: "SetHeatingControl", label: "Heizkomfort/-effizienz", kind: "enum", enumValues: [0, 1], beschreibung: "0=Komfort, 1=Effizienz", gruppe: "regelung" },
-  { set: "SetMainSchedule", label: "WP-internes Zeitprogramm", kind: "enum", enumValues: [0, 1], beschreibung: "0=aus, 1=ein (FLUX fährt den Fahrplan selbst; standardmäßig aus)", gruppe: "regelung" },
+  {
+    set: "SetCurves",
+    label: "Heiz-/Kühlkurven",
+    kind: "json",
+    beschreibung: "JSON je Zone/Modus (target high/low, outside high/low)",
+    gruppe: "heizkurve",
+  },
+  {
+    set: "SetHeatingOffOutdoorTemp",
+    label: "Heizung-Aus-Außentemperatur",
+    kind: "range",
+    min: 5,
+    max: 35,
+    beschreibung: "5–35 °C: darüber Heizen aus",
+    gruppe: "regelung",
+  },
+  {
+    set: "SetHeaterOnOutdoorTemp",
+    label: "Heizstab-Freigabe-Außentemperatur",
+    kind: "range",
+    min: -15,
+    max: 20,
+    beschreibung: "-15..20 °C: darunter Heizstab erlaubt",
+    gruppe: "regelung",
+  },
+  {
+    set: "SetFloorHeatDelta",
+    label: "Fußboden Heiz-Delta",
+    kind: "range",
+    min: 1,
+    max: 15,
+    beschreibung: "1–15 K",
+    gruppe: "regelung",
+  },
+  {
+    set: "SetFloorCoolDelta",
+    label: "Fußboden Kühl-Delta",
+    kind: "range",
+    min: 1,
+    max: 15,
+    beschreibung: "1–15 K",
+    gruppe: "regelung",
+  },
+  {
+    set: "SetRoomHeaterState",
+    label: "Raum-Heizstab freigeben",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0=gesperrt, 1=frei",
+    gruppe: "regelung",
+  },
+  {
+    set: "SetHeatingControl",
+    label: "Heizkomfort/-effizienz",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0=Komfort, 1=Effizienz",
+    gruppe: "regelung",
+  },
+  {
+    set: "SetMainSchedule",
+    label: "WP-internes Zeitprogramm",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0=aus, 1=ein (FLUX fährt den Fahrplan selbst; standardmäßig aus)",
+    gruppe: "regelung",
+  },
   // --- J-Serie spezifisch ---
-  { set: "SetHeaterDelayTime", label: "Heizstab-Startverzögerung (J)", kind: "int", min: 0, max: 600, beschreibung: "Minuten (nur J-Serie)", serie: "J", gruppe: "service" },
-  { set: "SetHeaterStartDelta", label: "Heizstab-Start-Delta (J)", kind: "int", min: 0, max: 30, beschreibung: "Kelvin (nur J-Serie)", serie: "J", gruppe: "service" },
-  { set: "SetHeaterStopDelta", label: "Heizstab-Stopp-Delta (J)", kind: "int", min: 0, max: 30, beschreibung: "Kelvin (nur J-Serie)", serie: "J", gruppe: "service" },
+  {
+    set: "SetHeaterDelayTime",
+    label: "Heizstab-Startverzögerung (J)",
+    kind: "int",
+    min: 0,
+    max: 600,
+    beschreibung: "Minuten (nur J-Serie)",
+    serie: "J",
+    gruppe: "service",
+  },
+  {
+    set: "SetHeaterStartDelta",
+    label: "Heizstab-Start-Delta (J)",
+    kind: "int",
+    min: 0,
+    max: 30,
+    beschreibung: "Kelvin (nur J-Serie)",
+    serie: "J",
+    gruppe: "service",
+  },
+  {
+    set: "SetHeaterStopDelta",
+    label: "Heizstab-Stopp-Delta (J)",
+    kind: "int",
+    min: 0,
+    max: 30,
+    beschreibung: "Kelvin (nur J-Serie)",
+    serie: "J",
+    gruppe: "service",
+  },
   // --- Service / Experten (selten, mit Vorsicht) ---
-  { set: "SetForceHeater", label: "Not-/Heizstab erzwingen", kind: "enum", enumValues: [0, 1], beschreibung: "0=aus, 1=ein (Notheizen)", gruppe: "service" },
-  { set: "SetForceDefrost", label: "Abtauung erzwingen", kind: "enum", enumValues: [0, 1], beschreibung: "0/1", gruppe: "service" },
-  { set: "SetReset", label: "Fehler quittieren/Reset", kind: "enum", enumValues: [0, 1], beschreibung: "0=nichts, 1=Reset aktiver Fehlercode", gruppe: "service" },
-  { set: "SetMaxPumpDuty", label: "Max. Pumpen-Duty", kind: "int", min: 64, max: 254, beschreibung: "64–254 (Servicemenü)", gruppe: "service" },
+  {
+    set: "SetForceHeater",
+    label: "Not-/Heizstab erzwingen",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0=aus, 1=ein (Notheizen)",
+    gruppe: "service",
+  },
+  {
+    set: "SetForceDefrost",
+    label: "Abtauung erzwingen",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0/1",
+    gruppe: "service",
+  },
+  {
+    set: "SetReset",
+    label: "Fehler quittieren/Reset",
+    kind: "enum",
+    enumValues: [0, 1],
+    beschreibung: "0=nichts, 1=Reset aktiver Fehlercode",
+    gruppe: "service",
+  },
+  {
+    set: "SetMaxPumpDuty",
+    label: "Max. Pumpen-Duty",
+    kind: "int",
+    min: 64,
+    max: 254,
+    beschreibung: "64–254 (Servicemenü)",
+    gruppe: "service",
+  },
 ];
 
 const bySet = new Map(HEISHA_COMMANDS.map((c) => [c.set, c]));
@@ -116,25 +352,42 @@ export const HEISHA_CURVE_READ = {
   z1HeatOutsideLow: "Z1_Heat_Curve_Outside_Low_Temp",
 };
 
-export interface HeishaCommandResult { ok: boolean; set: string; value: string; error?: string; }
+export interface HeishaCommandResult {
+  ok: boolean;
+  set: string;
+  value: string;
+  error?: string;
+}
 
 // Validiert einen Wert gegen die Befehlsdefinition. Gibt die zu sendende String-
 // Repräsentation zurück oder einen Fehler.
-export function validateHeishaValue(set: string, value: number | string): { ok: boolean; sendValue?: string; error?: string } {
+export function validateHeishaValue(
+  set: string,
+  value: number | string,
+): { ok: boolean; sendValue?: string; error?: string } {
   const cmd = bySet.get(set);
   if (!cmd) return { ok: false, error: `Unbekannter Befehl: ${set}` };
   if (cmd.kind === "json") {
     // SetCurves: muss gültiges JSON sein (Struktur wird hier nicht tief geprüft).
     const s = typeof value === "string" ? value : JSON.stringify(value);
-    try { JSON.parse(s); } catch { return { ok: false, error: "Ungültiges JSON für Kurven" }; }
+    try {
+      JSON.parse(s);
+    } catch {
+      return { ok: false, error: "Ungültiges JSON für Kurven" };
+    }
+
     return { ok: true, sendValue: s };
   }
+
   const n = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(n)) return { ok: false, error: "Wert ist keine Zahl" };
   if (cmd.kind === "enum") {
-    if (!cmd.enumValues!.includes(n)) return { ok: false, error: `Wert ${n} nicht erlaubt (erlaubt: ${cmd.enumValues!.join(", ")})` };
+    if (!cmd.enumValues!.includes(n)) {
+      return { ok: false, error: `Wert ${n} nicht erlaubt (erlaubt: ${cmd.enumValues!.join(", ")})` };
+    }
     return { ok: true, sendValue: String(n) };
   }
+
   // int / range
   if (cmd.min != null && n < cmd.min) return { ok: false, error: `Wert ${n} < Minimum ${cmd.min}` };
   if (cmd.max != null && n > cmd.max) return { ok: false, error: `Wert ${n} > Maximum ${cmd.max}` };
@@ -158,7 +411,9 @@ export async function sendHeishaCommands(
   controlEnabled: boolean,
   befehle: Array<{ set: string; value: number | string }>,
 ): Promise<{ ok: boolean; results: HeishaCommandResult[]; error?: string }> {
-  if (!controlEnabled) return { ok: false, results: [], error: "Schreibsteuerung ist nicht aktiviert (Cloud abgeklemmt? Flag gesetzt?)" };
+  if (!controlEnabled) {
+    return { ok: false, results: [], error: "Schreibsteuerung ist nicht aktiviert (Cloud abgeklemmt? Flag gesetzt?)" };
+  }
   const base = commandBase(sourceUrl);
   if (!base) return { ok: false, results: [], error: "Keine gültige HeishaMon-URL" };
 
@@ -166,10 +421,14 @@ export async function sendHeishaCommands(
   const parts: string[] = [];
   for (const b of befehle) {
     const v = validateHeishaValue(b.set, b.value);
-    if (!v.ok) { results.push({ ok: false, set: b.set, value: String(b.value), error: v.error }); continue; }
+    if (!v.ok) {
+      results.push({ ok: false, set: b.set, value: String(b.value), error: v.error });
+      continue;
+    }
     parts.push(`${encodeURIComponent(b.set)}=${encodeURIComponent(v.sendValue!)}`);
     results.push({ ok: true, set: b.set, value: v.sendValue! });
   }
+
   if (parts.length === 0) return { ok: false, results, error: "Kein gültiger Befehl zu senden" };
 
   try {
@@ -177,13 +436,29 @@ export async function sendHeishaCommands(
     return { ok: true, results };
   } catch (e: any) {
     // Bei Sendefehler die zuvor als ok markierten Ergebnisse auf Fehler setzen.
-    for (const r of results) if (r.ok) { r.ok = false; r.error = e?.message ?? "Sendefehler"; }
+    for (const r of results) {
+      if (r.ok) {
+        r.ok = false;
+        r.error = e?.message ?? "Sendefehler";
+      }
+    }
+
     return { ok: false, results, error: e?.message ?? "HeishaMon nicht erreichbar" };
   }
 }
 
 // Baut die SetCurves-JSON-Struktur aus einzelnen Kurvenpunkten (für den Editor).
-export function buildCurveJson(zone: "zone1" | "zone2", modus: "heat" | "cool",
-  targetHigh: number, targetLow: number, outsideHigh: number, outsideLow: number): string {
-  return JSON.stringify({ [zone]: { [modus]: { target: { high: targetHigh, low: targetLow }, outside: { high: outsideHigh, low: outsideLow } } } });
+export function buildCurveJson(
+  zone: "zone1" | "zone2",
+  modus: "heat" | "cool",
+  targetHigh: number,
+  targetLow: number,
+  outsideHigh: number,
+  outsideLow: number,
+): string {
+  return JSON.stringify({
+    [zone]: {
+      [modus]: { target: { high: targetHigh, low: targetLow }, outside: { high: outsideHigh, low: outsideLow } },
+    },
+  });
 }

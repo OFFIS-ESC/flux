@@ -49,14 +49,37 @@ function emStatusResult(power: number): Record<string, any> {
   const pPh = power / 3;
   const iPh = r3(Math.abs(pPh) / voltage);
   const ph = (p: number) => ({
-    current: iPh, voltage, act_power: r1(p), aprt_power: r1(Math.abs(p)), pf: 1.0, freq: 50.0,
+    current: iPh,
+    voltage,
+    act_power: r1(p),
+    aprt_power: r1(Math.abs(p)),
+    pf: 1.0,
+    freq: 50.0,
   });
-  const a = ph(pPh), b = ph(pPh), c = ph(pPh);
+
+  const a = ph(pPh);
+  const b = ph(pPh);
+  const c = ph(pPh);
   return {
     id: 0,
-    a_current: a.current, a_voltage: a.voltage, a_act_power: a.act_power, a_aprt_power: a.aprt_power, a_pf: a.pf, a_freq: a.freq,
-    b_current: b.current, b_voltage: b.voltage, b_act_power: b.act_power, b_aprt_power: b.aprt_power, b_pf: b.pf, b_freq: b.freq,
-    c_current: c.current, c_voltage: c.voltage, c_act_power: c.act_power, c_aprt_power: c.aprt_power, c_pf: c.pf, c_freq: c.freq,
+    a_current: a.current,
+    a_voltage: a.voltage,
+    a_act_power: a.act_power,
+    a_aprt_power: a.aprt_power,
+    a_pf: a.pf,
+    a_freq: a.freq,
+    b_current: b.current,
+    b_voltage: b.voltage,
+    b_act_power: b.act_power,
+    b_aprt_power: b.aprt_power,
+    b_pf: b.pf,
+    b_freq: b.freq,
+    c_current: c.current,
+    c_voltage: c.voltage,
+    c_act_power: c.act_power,
+    c_aprt_power: c.aprt_power,
+    c_pf: c.pf,
+    c_freq: c.freq,
     n_current: null,
     total_current: r3(Math.abs(power) / voltage),
     total_act_power: Math.round(power * 1000) / 1000,
@@ -110,10 +133,16 @@ export function startShellyDiscovery(getInfo: InfoProvider, log?: (m: string) =>
     } catch {
       continue;
     }
+
     sock.on("error", (err) => {
       log?.(`Shelly-Discovery Port ${port}: ${err.message}`);
-      try { sock.close(); } catch { /* ignore */ }
+      try {
+        sock.close();
+      } catch {
+        /* ignore */
+      }
     });
+
     sock.on("message", (msg, rinfo) => {
       const sinks = getInfo();
       if (!sinks || sinks.length === 0) return; // keine aktive Discovery-Senke
@@ -142,15 +171,27 @@ export function startShellyDiscovery(getInfo: InfoProvider, log?: (m: string) =>
           result = em1StatusResult(info.power);
           src = info.meter === "emg3" ? "shellyemg3-hemssink" : "shellyproem50-hemssink";
         }
+
         const reply = JSON.stringify({ id, src, dst: rinfo.address, result });
-        try { sock.send(Buffer.from(reply), rinfo.port, rinfo.address); } catch { /* ignore */ }
+        try {
+          sock.send(Buffer.from(reply), rinfo.port, rinfo.address);
+        } catch {
+          /* ignore */
+        }
       }
     });
+
     try {
       sock.bind(port, () => {
-        try { sock.setBroadcast(true); } catch { /* ignore */ }
+        try {
+          sock.setBroadcast(true);
+        } catch {
+          /* ignore */
+        }
+
         log?.(`Shelly-Discovery lauscht auf UDP ${port}`);
       });
+
       servers.push(sock);
     } catch (e: any) {
       log?.(`Shelly-Discovery bind ${port} fehlgeschlagen: ${e?.message ?? e}`);
@@ -160,7 +201,14 @@ export function startShellyDiscovery(getInfo: InfoProvider, log?: (m: string) =>
 
 // Suche nach Shelly-Geräten im Netz beenden.
 export function stopShellyDiscovery(): void {
-  for (const s of servers) { try { s.close(); } catch { /* ignore */ } }
+  for (const s of servers) {
+    try {
+      s.close();
+    } catch {
+      /* ignore */
+    }
+  }
+
   servers = [];
   running = false;
 }
