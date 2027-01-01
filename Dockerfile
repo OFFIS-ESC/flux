@@ -1,6 +1,6 @@
 # FLUX als Container. Gebaut wird in zwei Schritten: Der erste übersetzt
 # Oberfläche und Server, der zweite enthält nur noch, was zum Betrieb nötig ist.
-FROM --platform=$BUILDPLATFORM node:24-slim AS bau
+FROM --platform=$BUILDPLATFORM node:26-slim AS bau
 WORKDIR /flux
 COPY web/package.json web/package-lock.json web/
 RUN cd web && npm ci --no-audit --no-fund
@@ -11,7 +11,7 @@ COPY server server
 RUN cd web && npm run build
 RUN cd server && npm run build && npm prune --omit=dev --no-audit --no-fund
 
-FROM node:24-slim
+FROM node:26-slim
 WORKDIR /flux
 ENV NODE_ENV=production FLUX_CONTAINER=1 FLUX_DATEN=/daten TZ=Europe/Berlin
 COPY --from=bau /flux/web/dist web/dist
