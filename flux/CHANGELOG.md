@@ -1,3 +1,13 @@
+## 825
+
+- Saugroboter mit Valetudo (neu): FLUX bindet Roboter mit der freien Software Valetudo direkt im Heimnetz an, gleich welcher Marke. In der Quelle „Saugroboter“ wählst du dafür „Valetudo“ und trägst die Adresse ein
+- Saugroboter: Geräte verschiedener Hersteller teilen sich eine Seite mit Karten, Aufträgen, Wochenplan, Kacheln und Statistik. Ein Auftrag kann Räume mehrerer Roboter enthalten, jeder bekommt seinen Teil. FLUX bietet nur an, was die Roboter können
+- Eigene Kacheln je Nutzer: Jeder stellt sich die Gesamtansicht über „Anpassen“ selbst zusammen, auch wer nur ansehen darf. Die bisherigen Kacheln bleiben als Vorlage für alle, die nichts ändern
+- Nutzer: Verwalter richten Kacheln auch für andere ein, übernehmen sie von jemandem oder ändern die Vorlage. Die Liste zeigt, wer eigene Kacheln hat und wann jemand zuletzt angemeldet war
+- Welche Menügruppen offen sind, merkt sich FLUX je Nutzer
+- Export und Import: Die Kacheln enthalten jetzt auch die eigenen der Nutzer, zugeordnet nach Namen
+- Kacheln mit Links nehmen keine Adressen mehr an, die Programmcode ausführen
+
 ## 824
 
 - Home Assistant hat keine eigene Seite mehr. Die Verbindung steht jetzt bei „Quellen“ und „Senken“ unter „Andere Systeme“: unter Quellen holst du Werte von dort, unter Senken schickst du Werte hin. Alle Einstellungen und Quellen bleiben erhalten
@@ -64,10 +74,4 @@
 ## 816
 
 - Grundriss: Räume lassen sich frei drehen, zum Beispiel eine schräg stehende Garage, am runden Pfeil im Plan oder mit einer Gradzahl. Bisher ging es nur in 90-Grad-Schritten. Wandlängen, Ecken und „Teilen“ folgen der schrägen Lage, die Himmelsrichtung der Außenwände stimmt
-
-## 815
-
-- Grundriss: „Geschoss ausrichten“ verschiebt alle Räume eines Geschosses samt Bauplan, auf Wunsch automatisch. Im untersten Geschoss siehst du das darüber gestrichelt
-- Grundriss: Liegen zwei Geschosse nicht übereinander, weist FLUX darauf hin. Bisher stand dann ohne Erklärung „Boden (Erdreich)“ statt Keller
-- Grundriss: Räume lassen sich direkt im Plan umbenennen
 
