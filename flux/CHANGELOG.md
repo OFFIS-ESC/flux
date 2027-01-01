@@ -1,3 +1,13 @@
+## 822
+
+- Saugroboter von Dreame und Mova (neu): Quelle „Saugroboter (Dreame/Mova)“ je Gerät, mehrere Roboter an einem Konto. Im Menü erscheint dann die Seite „Saugroboter“
+- Saugroboter: Räume im Grundriss antippen, Saugen, Wischen oder beides wählen, starten. Liegen die Räume in zwei Geschossen, teilt FLUX sie auf die Roboter auf
+- Saugroboter: FLUX legt die Karte jedes Roboters auf den Grundriss und schlägt vor, welcher Abschnitt welcher Raum ist. Sperrzonen, Wischverbote, virtuelle Wände und Teppiche stehen im Grundriss und lassen sich dort ändern
+- Saugroboter: Wochenplan, den FLUX selbst führt. Termine am Rechner ziehen, am Handy antippen, einzelne Tage aussetzen
+- Saugroboter: Reinigungsaufträge als Kachel auf der Gesamtansicht und als Aktion in Automatisierungsregeln, zum Beispiel für einen Taster
+- Saugroboter: Statistik mit gesaugter und gewischter Fläche, Fahrten, Räumen und Verschleiß
+- Demo: Das Beispielhaus hat jetzt Räume, einen Grundriss und zwei Saugroboter
+
 ## 821
 
 - Gesamtansicht am Handy: Zuerst erscheinen nur die Stromflüsse. Die Kacheln stehen auf einer linken und einer rechten Seite, zu denen du wischst. Punkte unten zeigen, wo du bist, „Übersicht“ führt zurück in die Mitte
@@ -58,9 +68,4 @@
 - Energieausweis: Werte aus Ausweis, Wärmeschutznachweis und Blower-Door-Test der Reihe nach abtippen. Die Heizlast vergleicht den Wert H′T mit der eigenen Rechnung
 - Aufbauten: 60 statt 21 Materialien, nach Gruppen sortiert und mit Wärmeleitfähigkeit in der Auswahl
 - Gebäude & Anlagen: In den Schritten stehen die Eingaben oben, das Schema darunter. Am Handy erscheint es erst auf Wunsch, „Zurück“ und „Weiter“ bleiben immer sichtbar. Geräte und die Abschnitte eines Raums sind zugeklappt und zeigen, was eingetragen ist
-
-## 812
-
-- Heizlast: Mit gezeichnetem Grundriss zählt jetzt auch die Wärme zwischen unterschiedlich warmen Räumen. Ein warmes Bad braucht dadurch mehr Wärme und einen höheren Vorlauf, seine Nachbarn etwas weniger. Aufgeklappt zeigt jeder Raum, wie viel er abgibt oder bekommt. Die Heizlast des Hauses bleibt gleich, ohne Grundriss ändert sich nichts
-- Heizlast: Die Erklärung trennt klar zwischen Heizlast und Rohrnetz. Leitungsquerschnitte und Druckverluste bildet FLUX nicht ab
 
