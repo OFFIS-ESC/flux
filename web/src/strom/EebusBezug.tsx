@@ -9,8 +9,10 @@ import { Formular, TextFeld, WahlFeld, ZahlFeld } from "../ui/Formular";
 import { zahlText } from "../ui/chartUtils";
 import type { LpcKonfig, Entwurf, LpcStatus, Daten } from "./eebusTypen";
 
+// Leistung in ganzen Watt.
 export const watt = (v: number) => `${zahlText(v, 0)} W`;
 
+// Datum und Uhrzeit aus ISO-Text, „noch nie“ ohne Wert.
 export const zeit = (s: string | null) =>
   s
     ? new Date(s).toLocaleString("de-DE", {
@@ -26,6 +28,7 @@ export const GUT = "#3d9142";
 
 export const SCHLECHT = "#c62f26";
 
+// Liste von Ereignissen, zunächst die neuesten acht.
 export function Protokoll({
   eintraege,
   leer,

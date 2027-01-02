@@ -24,10 +24,12 @@ export const FELD = ARTEN.raum.felder[0];
 
 export const RASTER = 0.05;
 
+// Maß in Metern, auf Zentimeter gerundet.
 export const rund = (x: number) => Math.round(x * 100) / 100;
 
 const genau = (x: number) => Math.round(x * 1000) / 1000;
 
+// Punkte um dx und dy Meter verschoben.
 export const schieb = (p: Punkt[], dx: number, dy: number): Punkt[] =>
   p.map(([x, y]) => [genau(x + dx), genau(y + dy)]);
 

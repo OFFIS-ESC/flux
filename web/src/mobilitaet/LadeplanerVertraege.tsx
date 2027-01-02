@@ -8,9 +8,11 @@ import { DatumFeld, Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "../ui/
 import { type Edit, zahl, mehr, Weg } from "./LadeplanerBedarfe";
 import { cent, dlang, eur, uid } from "./ladeplanerDaten";
 
+// Zeitraum als Text, „unbefristet“ ohne Anfang und Ende.
 export const spanne = (von: string, bis: string) =>
   von && bis ? `${dlang(von)} bis ${dlang(bis)}` : von ? `ab ${dlang(von)}` : bis ? `bis ${dlang(bis)}` : "unbefristet";
 
+// Unterpunkt eines Eintrags mit eigenem Knopf zum Entfernen.
 export const Teil = ({ children, onWeg, text }: { children: ReactNode; onWeg: () => void; text: string }) => (
   <div className="lp-teil">
     <Formular eng>{children}</Formular>

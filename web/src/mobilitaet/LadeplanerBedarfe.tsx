@@ -9,8 +9,10 @@ import { cent, demandKwh, dtag, eur, kw, priceOn, sortDem, uid } from "./ladepla
 
 export type Edit = (fn: (s: any) => void) => void;
 
+// Wert eines Zahlenfelds, leer bleibt leer.
 export const zahl = (v: number | "") => v;
 
+// Knopf, der den ganzen Eintrag entfernt.
 export const Weg = ({ text, onClick }: { text: string; onClick: () => void }) => (
   <button type="button" className="ui-btn gefahr" style={{ marginTop: 12 }} onClick={onClick}>
     {text}

@@ -427,7 +427,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Gebäude und Anlagen
 
-`web/src/anlage`, 23 Dateien
+`web/src/anlage`, 25 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -442,6 +442,8 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [AnlageSpeicher.tsx](../web/src/anlage/AnlageSpeicher.tsx) | Maße des Wärmespeichers: Volumen, Höhe der Fühler und Einbauhöhe des Heizstabs. Daraus folgt, wie viel Wärme im Speicher steckt und welchen Teil des Wassers der Heizstab erwärmt. |
 | [AnlageTeile.tsx](../web/src/anlage/AnlageTeile.tsx) | Eingaben zum Anlagenmodell: Ankreuzen, Bilder für den Speicher und das Formular eines Bausteins. |
 | [AnlagenSchema.tsx](../web/src/anlage/AnlagenSchema.tsx) | Zeichnet das Bild aus anlage/schema.ts. Ein Haus bekommt hier keine eigene Behandlung. |
+| [GrundrissBedienung.tsx](../web/src/anlage/GrundrissBedienung.tsx) | Bedienelemente rund um den Grundriss: Werkzeuge, Arbeitsschritte, Maße des gewählten Raums und die Übernahme in die Heizlast. |
+| [GrundrissZeichnung.tsx](../web/src/anlage/GrundrissZeichnung.tsx) | Die Zeichnung eines Geschosses mit Räumen, Wänden, Maßen und Griffen. Bewegungen verarbeitet AnlageGrundriss.tsx. |
 | [Haus3D.tsx](../web/src/anlage/Haus3D.tsx) | Zeichnet das Modell aus anlage/modell3d.ts mit three.js. Wird erst geladen, wenn jemand das 3D-Modell öffnet. Ziehen dreht das Haus, zwei Finger oder die Knöpfe zoomen, Pfeiltasten gehen auch. |
 | [HausAnsichten.tsx](../web/src/anlage/HausAnsichten.tsx) | Grundriss und 3D-Modell an einer Stelle, oben umschaltbar. Im Schritt „Grundriss“ lässt sich der Plan bearbeiten, in der Übersicht des Gebäudes wird er nur gezeigt. |
 | [SchemaPage.tsx](../web/src/anlage/SchemaPage.tsx) | Die ganze Wärme- oder Stromseite des Hauses mit aktuellen Werten, gezeichnet aus dem Anlagenmodell. Zu jedem Gerät die Seiten, die es dafür gibt. Angeboten wird nur, was auch im Menü stehen könnte. |
@@ -509,15 +511,17 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Mobilität
 
-`web/src/mobilitaet`, 9 Dateien
+`web/src/mobilitaet`, 11 Dateien
 
 | Datei | Aufgabe |
 |---|---|
 | [ElektroautoPage.tsx](../web/src/mobilitaet/ElektroautoPage.tsx) | Seite „Elektroauto“: Ladezustand und Laden über evcc, Fahrzeug und Ladevorgänge zu Hause und unterwegs. |
 | [FahrzeugKarte.tsx](../web/src/mobilitaet/FahrzeugKarte.tsx) | Karte mit Standort und gefahrenen Strecken eines Fahrzeugs. |
 | [LadeplanerAngaben.tsx](../web/src/mobilitaet/LadeplanerAngaben.tsx) | Eingaben eines Szenarios. `edit` ändert das aktive Szenario (mit Rückgängig), Berechnung und Speicherung stößt die Seite selbst an. |
+| [LadeplanerBedarfe.tsx](../web/src/mobilitaet/LadeplanerBedarfe.tsx) | Ladebedarfe eines Szenarios: wann wie viel geladen werden soll und was davon schon geladen ist. |
 | [LadeplanerPage.tsx](../web/src/mobilitaet/LadeplanerPage.tsx) | Seite „Ladeplaner" (Mobilität): plant das günstigste Schnellladen über mehrere Tage. Eingaben in LadeplanerAngaben, Ergebnis in LadeplanerPlan, Rechnung im Server. Szenarien werden bei jeder Änderung im Server gespeichert. |
 | [LadeplanerPlan.tsx](../web/src/mobilitaet/LadeplanerPlan.tsx) | Ergebnis der Optimierung: was zu zahlen ist, wo an welchem Tag geladen wird und was mit Guthaben und Aktionen passiert. |
+| [LadeplanerVertraege.tsx](../web/src/mobilitaet/LadeplanerVertraege.tsx) | Was die Preise eines Szenarios bestimmt: Guthaben, Aktionen und Abo-Tarife. |
 | [SpritpreisePage.tsx](../web/src/mobilitaet/SpritpreisePage.tsx) | Seite „Spritpreise“: aktuelle Preise der beobachteten Tankstellen und ihr Verlauf. |
 | [ladeplanerDaten.ts](../web/src/mobilitaet/ladeplanerDaten.ts) | Datenmodell des Ladeplaners: Beispiel, Umstellung älterer Stände und kleine Rechenhilfen. Die Optimierung selbst läuft im Server (HiGHS). |
 | [ladestand.ts](../web/src/mobilitaet/ladestand.ts) | Ladestand des Elektroautos, gleich auf der Seite „Elektroauto“ und in der Kachel. |
@@ -618,13 +622,15 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Strom
 
-`web/src/strom`, 20 Dateien
+`web/src/strom`, 23 Dateien
 
 | Datei | Aufgabe |
 |---|---|
 | [AcSpeicherPage.tsx](../web/src/strom/AcSpeicherPage.tsx) | Seite „Speicher“: Livewerte und Steuerung der AC-Speicher, DC-Speicher am Wechselrichter, Wirkungsgrad und Verluste. |
 | [BalancerLog.tsx](../web/src/strom/BalancerLog.tsx) | Diagnose-Log des Balancers: zeichnet ab Knopfdruck jeden Regelzyklus je AC-Speicher auf. Der CSV-Export dient der Analyse des Regelverhaltens. |
 | [BoersenstrompreisPage.tsx](../web/src/strom/BoersenstrompreisPage.tsx) | Seite „Börsenstrompreis“: Preise eines Tages und negative Stunden je Tag und Monat. |
+| [EebusBezug.tsx](../web/src/strom/EebusBezug.tsx) | Netzsteuerung: Bezug steuerbarer Geräte überwachen (§ 14a EnWG). |
+| [EebusEinspeisung.tsx](../web/src/strom/EebusEinspeisung.tsx) | Netzsteuerung: Einspeisung der Wechselrichter begrenzen (§ 9 EEG). |
 | [EebusPage.tsx](../web/src/strom/EebusPage.tsx) | Steuerbox des Netzbetreibers: Empfang über EEBUS, Überwachung des Bezugs nach § 14a EnWG und Drosselung der Einspeisung nach § 9 EEG. Alle Einstellungen der Seite liegen in einem Entwurf und werden je Bereich gespeichert. |
 | [EnergySharingPage.tsx](../web/src/strom/EnergySharingPage.tsx) | Seite „Energy Sharing“: geteilter Strom je Viertelstunde und Abnehmer. |
 | [LppWechselrichter.tsx](../web/src/strom/LppWechselrichter.tsx) | Wechselrichter für die Drosselung nach § 9, in der Reihenfolge, in der gedrosselt wird. |
@@ -640,6 +646,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [StromverbrauchPage.tsx](../web/src/strom/StromverbrauchPage.tsx) | Seite „Stromverbrauch“: Viertelstundenwerte von Netz, PV und Speicher mit Kosten, je Tag und Monat. |
 | [VerbraucherPage.tsx](../web/src/strom/VerbraucherPage.tsx) | Seite „Verbraucher“: gemessene Einzelgeräte und ihr Anteil am Stromverbrauch. |
 | [ZaehlerKarten.tsx](../web/src/strom/ZaehlerKarten.tsx) | Zähler auf den Tarifseiten: welcher Strom-, Gas- oder Wasserzähler eingebaut ist, wer ihn betreibt, und der Austausch durch Netzbetreiber oder Versorger. Gemeint ist der Zähler selbst, nicht das Gerät, mit dem FLUX ihn abliest. |
+| [eebusTypen.ts](../web/src/strom/eebusTypen.ts) | Was die Seite „Netzsteuerung“ vom Server bekommt und dort speichert. |
 | [tarif.ts](../web/src/strom/tarif.ts) | Welcher Lasttarif und welches Netzentgelt gelten zu einer Uhrzeit (§ 14a EnWG, Modul 3)? |
 | [tarifBearbeiten.tsx](../web/src/strom/tarifBearbeiten.tsx) | Gemeinsame Bearbeitung von Tarifen, die je Zeitraum gelten (Strom, Wasser, Gas, Fernwärme). Jede Seite lädt und speichert nur ihre eigenen Blöcke. |
 
@@ -725,10 +732,12 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Wärmepumpe
 
-`web/src/waermepumpe`, 10 Dateien
+`web/src/waermepumpe`, 13 Dateien
 
 | Datei | Aufgabe |
 |---|---|
+| [SchemaGeraet.tsx](../web/src/waermepumpe/SchemaGeraet.tsx) | Live-Schema: das Gerät mit Wärmequelle, Kältekreis und Verdichter. |
+| [SchemaHaus.tsx](../web/src/waermepumpe/SchemaHaus.tsx) | Live-Schema: das Haus mit Wasserkreis, Heizkreis, Warmwasser, Sonne und Räumen. |
 | [WpAuswertungPage.tsx](../web/src/waermepumpe/WpAuswertungPage.tsx) | Kennzahlen-Auswertung der Wärmepumpe über einen wählbaren Zeitraum. Die Tageswerte berechnet der Server beim Tagesabschluss; der laufende Tag wird live ergänzt. |
 | [WpEmpfehlung.tsx](../web/src/waermepumpe/WpEmpfehlung.tsx) | Empfehlung, wann die Wärmepumpe laufen sollte, mit Prognosen, Gewichtung und der automatischen Übernahme in den Fahrplan. |
 | [WpEnergieflussPage.tsx](../web/src/waermepumpe/WpEnergieflussPage.tsx) | Liveansicht der Wärmepumpe. Das Bild steht in WpSchema.tsx und richtet sich nach der Anlage, hier stehen Abruf, Kurzfassung fürs Handy und die Listen darunter. Werte: /api/waermepumpe/flow. |
@@ -737,6 +746,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [WpSchema.tsx](../web/src/waermepumpe/WpSchema.tsx) | Detailbild der Heizung: links die Wärmepumpe mit Wärmequelle und Kältekreis oder ein anderer Erzeuger (KesselBild.tsx), rechts Wasserkreis und Haus, für alle gleich. |
 | [WpSteuerungPage.tsx](../web/src/waermepumpe/WpSteuerungPage.tsx) | Seite „Steuerung“: alle Einstellungen der Wärmepumpe über HeishaMon. |
 | [WpTagesverlaufPage.tsx](../web/src/waermepumpe/WpTagesverlaufPage.tsx) | Seite „Tagesverlauf“ der Wärmepumpe: Messwerte eines Tages als Diagramme. |
+| [schemaLage.tsx](../web/src/waermepumpe/schemaLage.tsx) | Live-Schema der Heizung: Was steht wo, welche Farbe hat es, was bewegt sich? Gezeichnet wird in den Dateien daneben. |
 | [wpBau.ts](../web/src/waermepumpe/wpBau.ts) | Wie ist die Wärmepumpe gebaut, und wo steht im Detailbild was? Die Angaben kommen aus der bestätigten Anlage (server/src/anlage/wpBau.ts). Ohne sie gilt der Monoblock im Freien. |
 | [wpSteuerung.ts](../web/src/waermepumpe/wpSteuerung.ts) | Gemeinsame Daten und Texte der Wärmepumpen-Steuerung über HeishaMon. |
 

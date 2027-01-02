@@ -139,16 +139,15 @@ function geraetZu(kachel: OverviewTile, umfeld: KachelUmfeld) {
 }
 
 // Auftrag einer Saugroboter-Kachel und die Roboter, die ihn gerade ausführen.
-function saugerLage(t: OverviewTile, umfeld: KachelUmfeld) {
+function saugerLage(kachel: OverviewTile, umfeld: KachelUmfeld) {
   const { sauger } = umfeld;
-
-  const a = sauger?.auftraege.find((x) => x.id === t.auftrag);
-  const robos = a ? sauger!.sauger.filter((r) => r.erreicht.some((x) => a.raeume.includes(x))) : [];
+  const auftrag = sauger?.auftraege.find((x) => x.id === kachel.auftrag);
+  const robos = auftrag ? sauger!.sauger.filter((r) => r.erreicht.some((x) => auftrag.raeume.includes(x))) : [];
   return {
-    a,
+    a: auftrag,
     robos,
-    laeuft: robos.filter((r) => aktiv(r) && r.auftrag === a!.name),
-    wartet: robos.some((r) => r.wartet.includes(a!.name)),
+    laeuft: robos.filter((r) => aktiv(r) && r.auftrag === auftrag!.name),
+    wartet: robos.some((r) => r.wartet.includes(auftrag!.name)),
   };
 }
 

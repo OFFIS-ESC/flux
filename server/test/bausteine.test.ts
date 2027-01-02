@@ -6,11 +6,18 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { test } from "node:test";
+import { after, test } from "node:test";
 
 const { BESCHREIBUNGEN } = await import("../src/geraete/bausteine/beschreibungen.js");
 const { bausteinStand, leseBaustein, schalteBaustein } = await import("../src/geraete/bausteine/bausteine.js");
 const { ANBINDUNGEN } = await import("../src/geraete/bausteine/anbindungen.js");
+
+const db = await import("../src/db.js");
+
+after(() => {
+  db.schliesse();
+  setTimeout(() => process.exit(process.exitCode ?? 0), 300);
+}); // Zeitgeber der Geräteanbindungen laufen sonst weiter
 
 test("Jede Beschreibung ist in sich stimmig", () => {
   const rollen = BESCHREIBUNGEN.map((b) => b.rolle);
@@ -82,7 +89,6 @@ test("Geräte mit verknüpfter Strommessung stehen in der Verbraucherliste", asy
   const { lastRead } = await import("../src/poller/messwerte.js");
   const { recomputeDay } = await import("../src/poller/tageswerte.js");
   const { live } = await import("../src/poller/zustand.js");
-  const db = await import("../src/db.js");
   const quelle = (id: string, role: string, x: object = {}) =>
     ({ id, label: id, role, url: "", enabled: true, intervalSec: 5, timeoutMs: 500, fields: [], ...x }) as any;
   const mitMessung = BESCHREIBUNGEN.filter((b) => b.verbraucher).map((b) => b.rolle);
@@ -99,6 +105,4 @@ test("Geräte mit verknüpfter Strommessung stehen in der Verbraucherliste", asy
     mitMessung.map((rolle) => [rolle, 30]),
   );
   P.setSources([]);
-  db.schliesse();
-  setTimeout(() => process.exit(process.exitCode ?? 0), 300); // Zeitgeber laufen sonst weiter
 });

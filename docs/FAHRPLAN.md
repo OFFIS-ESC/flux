@@ -16,7 +16,8 @@ Entwurf. Hier steht, woran als Nächstes gearbeitet wird und wo Hilfe willkommen
 - [x] Code, den Server und Oberfläche gemeinsam nutzen, liegt nur noch einmal vor
 - [x] Ein Gerät als Baustein: ein Ordner und zwei Einträge, siehe [Neues Gerät in 30 Minuten](NEUES_GERAET.md)
 - [ ] Klimaanlage und Saugroboter als Baustein
-- [ ] Die größten Funktionen aufteilen
+- [x] Die acht größten Funktionen aufteilen
+- [ ] Die übrigen Funktionen über 400 Zeilen aufteilen
 - [ ] Genauere Typen für Messwerte und Ladeplaner
 - [ ] Automatische Tests der Oberfläche im Browser
 
