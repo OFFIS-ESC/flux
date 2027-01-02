@@ -4,7 +4,7 @@
 // Untere Leiste am Handy: folgt dem Menü des Nutzers.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { leistenBereiche } from "../../web/src/leiste.js";
+import { leistenBereiche } from "../../web/src/rahmen/leiste.js";
 
 type N = { id: string; label: string; children?: N[] };
 const s = (id: string): N => ({ id, label: id });

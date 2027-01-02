@@ -5,7 +5,7 @@
 // Breite und zeichnet genau dafür: Schrift bleibt immer gleich gut lesbar.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { zahlText, niceScale } from "../chartUtils";
+import { zahlText, niceScale } from "./chartUtils";
 import { dfarbe, useDesign } from "./design";
 import { useGroesse } from "./groesse";
 

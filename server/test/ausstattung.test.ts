@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { SEITEN, ausstattung } from "../../web/src/ausstattung.js";
+import { SEITEN, ausstattung } from "../../web/src/rahmen/ausstattung.js";
 
 const q = (role: string, x = {}) => ({ key: role, label: role, role, enabled: true, ...x }) as any;
 const haus = (l: any[], x = {}) => ausstattung({ sources: l, sinks: [], ...x } as any);
@@ -66,7 +66,7 @@ test("Jedes Gerät bringt seine Seiten mit, ein deaktiviertes nicht", () => {
 });
 
 test("Alle Regeln gehören zu Seiten, die es im Menü gibt", () => {
-  const m = readFileSync(new URL("../../web/src/Menu.tsx", import.meta.url), "utf8");
+  const m = readFileSync(new URL("../../web/src/rahmen/Menu.tsx", import.meta.url), "utf8");
   for (const s of Object.keys(SEITEN)) assert.ok(m.includes(`id: "${s}"`), s);
 });
 

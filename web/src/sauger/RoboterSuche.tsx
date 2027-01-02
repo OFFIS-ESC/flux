@@ -5,7 +5,7 @@
 // der Quelle zuweisen.
 
 import { useState } from "react";
-import type { Quelle } from "../quellenModell";
+import type { Quelle } from "../quellen/quellenModell";
 import { Hinweisbox } from "../ui/Bausteine";
 import { sende } from "../rahmen/server";
 

@@ -6,7 +6,7 @@
 // Dort heißen die Werte je Hersteller anders. FLUX SCHLÄGT anhand von Name, Klasse und Einheit vor,
 // welcher Wert was bedeutet, und trägt das als `zweck` ein. Der Nutzer sieht die Zuordnung vor dem
 // Anlegen und kann sie ändern. Ausgewertet wird danach nur noch `zweck`, nie der Name. Dieselben
-// Plätze kennt der Quellen-Editor (web/src/haPlaetze.ts), test/homeassistantGeraete.test.ts prüft das.
+// Plätze kennt der Quellen-Editor (web/src/systeme/haPlaetze.ts), test/homeassistantGeraete.test.ts prüft das.
 
 import type { EvccState } from "../geraete/evcc.js";
 import type { PleosData } from "../geraete/pleos.js";

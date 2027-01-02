@@ -4,8 +4,8 @@
 // Statistik der Saugroboter: Fläche je Art, Fahrten, Räume, Gesamtwerte und Verschleiß.
 
 import { useEffect, useState } from "react";
-import { zahlText } from "../chartUtils";
-import { darf } from "../rechte";
+import { zahlText } from "../ui/chartUtils";
+import { darf } from "../rahmen/rechte";
 import { Karte, Kennzahl, Kennzahlen, Klappzeile, Umschalter, Werteliste, type Rueckmeldung } from "../ui/Bausteine";
 import { BalkenDiagramm, MONATE_KURZ } from "../ui/Diagramm";
 import { plusTage, useZeitraum } from "../ui/zeitraum";

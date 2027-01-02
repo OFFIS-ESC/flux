@@ -4,7 +4,7 @@
 // Wochenplan der Saugroboter. Am Rechner ein Raster, in dem sich Termine ziehen lassen, am Handy eine Liste je Tag.
 
 import { useRef, useState, type PointerEvent } from "react";
-import { Dialog } from "../KachelTeile";
+import { Dialog } from "../start/KachelTeile";
 import { Karte } from "../ui/Bausteine";
 import { DatumFeld, Formular, Haken, Mehrfach, WahlFeld } from "../ui/Formular";
 import { dfarbe } from "../ui/design";

@@ -4,7 +4,7 @@
 
 Alle Antworten sind JSON, außer wo es anders dabeisteht. Mit eingeschaltetem Zugriffsschutz braucht jede Anfrage eine Anmeldung oder einen Schlüssel, siehe Handbuch. Für Regeln, die von außen ausgelöst werden, gibt es eine Anleitung unter Einstellungen, Automatisierung.
 
-Neue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabellen.
+Neue Adressen gehören in `web/src/hilfe/HilfeApiPage.tsx`, von dort kommen diese Tabellen.
 
 ## Live-Zustand & System
 

@@ -4,7 +4,7 @@
 // Ladestand des Elektroautos: Kachel und Seite zeigen dasselbe, 0 % von evcc gilt als unbekannt.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ladestand } from "../../web/src/ladestand.js";
+import { ladestand } from "../../web/src/mobilitaet/ladestand.js";
 
 test("evcc kennt den Ladestand nicht: Es gilt der Wert des Fahrzeugs, auch bei angestecktem Auto", () => {
   const auto = { ok: true, soc: 63, rangeKm: 280, limitSoc: 90 };

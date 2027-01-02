@@ -17,7 +17,7 @@ import {
   VOLL,
   zapfDle,
   type Extra,
-} from "../../web/src/wpBau.js";
+} from "../../web/src/waermepumpe/wpBau.js";
 import { pvFarben } from "../../web/src/ui/pvFarben.js";
 
 const db = await import("../src/db.js");

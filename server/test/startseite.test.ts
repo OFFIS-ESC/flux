@@ -11,7 +11,7 @@ import express from "express";
 
 const db = await import("../src/db.js");
 const { router } = await import("../src/routen/oberflaeche.js");
-const S = await import("../../web/src/startseiten.js");
+const S = await import("../../web/src/start/startseiten.js");
 const app = express();
 app.use(express.json());
 app.use(router);

@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { innen, type Punkt } from "../../../server/src/gemeinsam/anlage/grundriss";
-import { zahlText } from "../chartUtils";
+import { zahlText } from "../ui/chartUtils";
 import { Hinweisbox, Karte, Umschalter, type Rueckmeldung } from "../ui/Bausteine";
 import { Mehrfach } from "../ui/Formular";
 import { SpeicherLeiste } from "../ui/entwurf";

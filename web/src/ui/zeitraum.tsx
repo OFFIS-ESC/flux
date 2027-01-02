@@ -6,8 +6,8 @@
 // Mitternacht).
 
 import { useMemo, useState, type ReactNode } from "react";
-import { DateNav } from "../DateNav";
-import { MonthNav } from "../MonthNav";
+import { DateNav } from "./DateNav";
+import { MonthNav } from "./MonthNav";
 import { Blaettern, Umschalter } from "./Bausteine";
 
 export type Modus = "saison" | "jahr" | "monat" | "woche" | "tag" | "frei";

@@ -5,8 +5,8 @@
 import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { setzePlatz, PLAETZE, platzArt } from "../../web/src/haPlaetze.js";
-import { rolleWechseln, setzeZweck, zuordnungFehlt, zweckeFuer } from "../../web/src/quellenModell.js";
+import { setzePlatz, PLAETZE, platzArt } from "../../web/src/systeme/haPlaetze.js";
+import { rolleWechseln, setzeZweck, zuordnungFehlt, zweckeFuer } from "../../web/src/quellen/quellenModell.js";
 
 const db = await import("../src/db.js");
 const Z = await import("../src/quellen/zuordnung.js");

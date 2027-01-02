@@ -132,14 +132,14 @@ Die Heizlast ist eine Schätzung zum Verstehen, kein Nachweis nach DIN EN 12831.
 ## Oberfläche
 
 - `web/src/App.tsx` ordnet die Adresse (`#/stromverbrauch`) einer Seite zu. Eine Seite ist eine Datei `…Page.tsx`.
-- Den laufenden Zustand hält `web/src/useLiveState.ts` und reicht ihn nach unten. Alles andere lädt die Seite selbst.
+- Den laufenden Zustand hält `web/src/rahmen/useLiveState.ts` und reicht ihn nach unten. Alles andere lädt die Seite selbst.
 - Seiten setzen sich aus `web/src/ui/Bausteine.tsx`, `web/src/ui/Formular.tsx` und `web/src/ui/Diagramm.tsx` zusammen. Farben stehen nur als CSS-Variablen in `web/src/ui/ui.css`, in Diagrammen über `dfarbe()`. So passen helle und dunkle Ansicht von selbst.
-- `web/src/ausstattung.ts` bestimmt, was es im Haus gibt. Menü und Seiten blenden den Rest aus.
+- `web/src/rahmen/ausstattung.ts` bestimmt, was es im Haus gibt. Menü und Seiten blenden den Rest aus.
 - Einstellungen arbeiten mit einem Entwurf und „Speichern“ (`web/src/ui/entwurf.tsx`). Ausnahme ist „Gebäude & Anlagen“, dort wird sofort gespeichert.
 
 ## Sicherheit
 
-- Anmeldung, Sitzungen und Schlüssel regelt `server/src/nutzer/auth.ts`, die Rechte der Stufen „Ansehen“, „Bedienen“ und „Verwalten“ `server/src/nutzer/rechte.ts`. Die Liste ist positiv: Was nicht darin steht, dürfen nur Verwalter. `web/src/rechte.tsx` blendet nur aus, entschieden wird im Server.
+- Anmeldung, Sitzungen und Schlüssel regelt `server/src/nutzer/auth.ts`, die Rechte der Stufen „Ansehen“, „Bedienen“ und „Verwalten“ `server/src/nutzer/rechte.ts`. Die Liste ist positiv: Was nicht darin steht, dürfen nur Verwalter. `web/src/rahmen/rechte.tsx` blendet nur aus, entschieden wird im Server.
 - Zugangsdaten verlassen den Server nur an Verwalter. Alle Daten bleiben auf dem eigenen Rechner. Welche Dienste FLUX im Internet abruft, steht im Handbuch.
 - Updates werden nur eingespielt, wenn ihre Unterschrift stimmt (`server/src/signatur.ts`). Scheitert der Start der neuen Version, stellt der Starter die alte samt Daten wieder her.
 - Home Assistant, ioBroker und openHAB liefern ihre Werte über `server/src/systeme/zugriff.ts` in einer gemeinsamen Form. Vorschläge, Hausgeräte und Schalten bauen darauf auf und kennen das System nicht. Eine weitere Zentrale braucht nur eine Klasse wie `server/src/systeme/openhab.ts`.

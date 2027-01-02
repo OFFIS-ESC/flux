@@ -5,7 +5,7 @@
 import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { demoTag } from "../../web/src/gasheizungDemo.js";
+import { demoTag } from "../../web/src/waerme/gasheizungDemo.js";
 import {
   LEER,
   bildKessel,
@@ -14,7 +14,7 @@ import {
   rechne,
   rechneFuer,
   wirkungsgradHi,
-} from "../../web/src/gasheizungModell.js";
+} from "../../web/src/waerme/gasheizungModell.js";
 
 const db = await import("../src/db.js");
 const C = await import("../src/geraete/ccu.js");

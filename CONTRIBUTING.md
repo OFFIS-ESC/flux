@@ -116,7 +116,7 @@ lässt vorher `npm test` laufen.
 ### Tests
 
 `npm test` prüft alles, `npm run test:abdeckung` zeigt dazu, welche Stellen dabei nicht durchlaufen werden. Neue Adressen
-unter `/api/` prüft `test/schnittstellen.test.ts` von selbst mit. Jede braucht einen Eintrag in `web/src/HilfeApiPage.tsx`, das prüft
+unter `/api/` prüft `test/schnittstellen.test.ts` von selbst mit. Jede braucht einen Eintrag in `web/src/hilfe/HilfeApiPage.tsx`, das prüft
 `test/hilfe.test.ts`. Neue Tabellen und Spalten für Messwerte gehören in
 `server/src/betrieb/dataexport.ts`, sonst schlägt `test/datensicherung.test.ts` an. Geräte werden in den Tests nachgestellt, nie
 echte angesprochen. Wer einen Fehler behebt, legt einen Test dazu, der ohne die Korrektur scheitert.
@@ -125,7 +125,7 @@ echte angesprochen. Wer einen Fehler behebt, legt einen Test dazu, der ohne die 
 
 Eine neue Adresse unter `/api/` ist zunächst nur für Verwalter offen. Soll sie auch mit „Ansehen“ oder „Bedienen“
 erreichbar sein, trage sie in `server/src/nutzer/rechte.ts` ein und prüfe, ob die Antwort Zugangsdaten, Adressen oder
-persönliche Angaben enthält. Neue Seiten kommen in `web/src/rechte.tsx`, wenn sie mehr als „Ansehen“ brauchen.
+persönliche Angaben enthält. Neue Seiten kommen in `web/src/rahmen/rechte.tsx`, wenn sie mehr als „Ansehen“ brauchen.
 
 ### Pakete signieren
 

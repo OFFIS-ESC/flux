@@ -5,11 +5,11 @@
 // Geräte von dort übernehmen.
 
 import { useEffect, useState } from "react";
-import { AnlageZuerst } from "../anlageStand";
-import { EnergieDashboard } from "../HaUebernahme";
-import { HaHaus } from "../HaHaus";
-import { HaAuswahl, haNeuLaden } from "../HaEntitaet";
-import type { Quelle } from "../quellenModell";
+import { AnlageZuerst } from "../anlage/anlageStand";
+import { EnergieDashboard } from "./HaUebernahme";
+import { HaHaus } from "./HaHaus";
+import { HaAuswahl, haNeuLaden } from "./HaEntitaet";
+import type { Quelle } from "../quellen/quellenModell";
 import { Karte, Klappzeile } from "../ui/Bausteine";
 import { alsFehler, Fehlerhinweis, type Erklaerung } from "../ui/Fehlerhinweis";
 import { Formular, GeheimFeld, TextFeld } from "../ui/Formular";

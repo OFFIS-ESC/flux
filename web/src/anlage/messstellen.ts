@@ -8,7 +8,7 @@
 // denselben Angaben, und es kann keine zweite, abweichende Zuordnung geben. Namen spielen nirgends eine Rolle.
 
 import { istSystem, SYSTEMNAME, type SystemArt } from "../../../server/src/gemeinsam/systeme/ausdruck";
-import { setzePlatz } from "../haPlaetze.js";
+import { setzePlatz } from "../systeme/haPlaetze.js";
 import {
   bsEinheit,
   neueQuelle,
@@ -19,7 +19,7 @@ import {
   type Quelle,
   type SourceField,
   type Zweck,
-} from "../quellenModell.js";
+} from "../quellen/quellenModell.js";
 import {
   aktiv,
   aendere,

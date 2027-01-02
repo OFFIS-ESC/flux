@@ -3,7 +3,7 @@
 
 // Bauart rund um eine Wärmepumpe, einen Kessel, eine Fernwärmestation oder ein BHKW für das Detailbild, aus der
 // bestätigten Anlage. Was dort nicht steht, bleibt `null`, die Oberfläche zeichnet dann den üblichen Fall. Gegenstück:
-// web/src/wpBau.ts.
+// web/src/waermepumpe/wpBau.ts.
 
 import { teil, type Anlage, type Teil } from "../gemeinsam/anlage/modell.js";
 import type { SourceConfig } from "../quellen/sources.js";

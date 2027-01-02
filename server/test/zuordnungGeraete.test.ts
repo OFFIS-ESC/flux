@@ -10,7 +10,7 @@ import { nimmAuf, pruefe, vorschlaege, type Anlage } from "../src/gemeinsam/anla
 import * as M from "../../web/src/anlage/messstellen.js";
 import { fluesse, knotenLive } from "../../web/src/anlage/fluss.js";
 import { stromBild, waermeBild } from "../../web/src/anlage/schema.js";
-import { SEITEN, ausstattung } from "../../web/src/ausstattung.js";
+import { SEITEN, ausstattung } from "../../web/src/rahmen/ausstattung.js";
 
 const q = (id: string, role: string, x: object = {}): any => ({
   id,

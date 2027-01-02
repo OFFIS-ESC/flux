@@ -165,14 +165,14 @@ function apiGruppen(n: ts.Node): Array<{ titel: string; l: Endpunkt[] }> {
 
 // Quelle ist die Seite „API-Endpunkte“ in FLUX. Dass sie vollständig ist, prüft test/hilfe.test.ts.
 export function api(): string {
-  const datei = "web/src/HilfeApiPage.tsx";
+  const datei = "web/src/hilfe/HilfeApiPage.tsx";
   const gruppen = apiGruppen(ts.createSourceFile(datei, lies(datei), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
 
   const tabelle = (l: (typeof gruppen)[number]["l"]) =>
     `| Adresse | Zweck |\n|---|---|\n${l.map((e) => `| \`${e.art} ${e.pfad}\` | ${zelle(e.text)}${e.param ? ` Parameter: \`${zelle(e.param)}\`` : ""} |`).join("\n")}\n`;
   return (
     KOPF("Schnittstellen (API)") +
-    "Alle Antworten sind JSON, außer wo es anders dabeisteht. Mit eingeschaltetem Zugriffsschutz braucht jede Anfrage eine Anmeldung oder einen Schlüssel, siehe Handbuch. Für Regeln, die von außen ausgelöst werden, gibt es eine Anleitung unter Einstellungen, Automatisierung.\n\nNeue Adressen gehören in `web/src/HilfeApiPage.tsx`, von dort kommen diese Tabellen.\n" +
+    "Alle Antworten sind JSON, außer wo es anders dabeisteht. Mit eingeschaltetem Zugriffsschutz braucht jede Anfrage eine Anmeldung oder einen Schlüssel, siehe Handbuch. Für Regeln, die von außen ausgelöst werden, gibt es eine Anleitung unter Einstellungen, Automatisierung.\n\nNeue Adressen gehören in `web/src/hilfe/HilfeApiPage.tsx`, von dort kommen diese Tabellen.\n" +
     gruppen.map((g) => `\n## ${g.titel}\n\n${tabelle(g.l)}`).join("")
   );
 }

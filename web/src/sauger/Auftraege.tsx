@@ -4,8 +4,8 @@
 // Reinigungsaufträge: feste Kombination aus Räumen und Art, zum Starten per Kachel, Regel oder Wochenplan.
 
 import { useState } from "react";
-import { Dialog } from "../KachelTeile";
-import { darf } from "../rechte";
+import { Dialog } from "../start/KachelTeile";
+import { darf } from "../rahmen/rechte";
 import { Karte, Umschalter, type Rueckmeldung } from "../ui/Bausteine";
 import { TextFeld } from "../ui/Formular";
 import {

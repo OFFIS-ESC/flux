@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import * as M from "../../web/src/anlage/messstellen.js";
 import * as A from "../src/gemeinsam/anlage/modell.js";
-import { netzKonflikt, zuordnungFehlt, ROLLEN, type Quelle } from "../../web/src/quellenModell.js";
+import { netzKonflikt, zuordnungFehlt, ROLLEN, type Quelle } from "../../web/src/quellen/quellenModell.js";
 
 const db = await import("../src/db.js");
 const { leiteAb } = await import("../src/anlage/ableiten.js");

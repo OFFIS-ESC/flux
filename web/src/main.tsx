@@ -7,7 +7,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/inter/wght.css";
 import App from "./App";
-import { achteAufNeueFassung } from "./neueFassung";
+import { achteAufNeueFassung } from "./rahmen/neueFassung";
 import { wendeDesignAn } from "./ui/design";
 import { verhindereEingabeZoom, wendeGroesseAn } from "./ui/groesse";
 

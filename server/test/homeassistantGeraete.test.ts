@@ -10,7 +10,7 @@ const { schlageVor } = await import("../src/homeassistant/eingang.js");
 const { ladeZustand, PLAETZE, wallboxZustand, autoZustand } = await import("../src/homeassistant/geraetearten.js");
 const { uebersetze, weitere } = await import("../src/homeassistant/energie.js");
 const { ladevorgaenge } = await import("../src/mobilitaet/ladevorgaenge.js");
-const W = await import("../../web/src/haPlaetze.js");
+const W = await import("../../web/src/systeme/haPlaetze.js");
 const db = await import("../src/db.js");
 after(() => db.schliesse());
 
