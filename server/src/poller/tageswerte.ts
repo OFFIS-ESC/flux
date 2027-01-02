@@ -3,6 +3,7 @@
 
 // Messwerte zu Leistungen und Tageswerten zusammenrechnen, Tageswechsel.
 
+import type { SourceConfig } from "../quellen/sources.js";
 import { beschreibungZu } from "../geraete/bausteine/beschreibungen.js";
 import { computeTagesKosten } from "../strom/costs.js";
 import * as db from "../db.js";
@@ -561,134 +562,479 @@ function rechneTageskosten() {
   day.costsAdded = tk.saldo;
 }
 
-// --- Aggregation über alle Quellen ---
-function aggregate(): void {
-  let gridPower = 0,
-    gridIn = 0,
-    gridOut = 0;
-  let pvPower = 0;
-
-  let pvDcPower = 0;
-
-  let batteryOutPower = 0;
-
-  let batteryInPower = 0;
-  let gridDayBezug = 0;
-  let gridDayEing = 0;
-  let pvDay = 0;
-  let pvDcDay = 0;
-  let batteryOutDay = 0;
-  let batteryInDay = 0;
-  let batterySoC = 0,
-    socBekannt = false,
-    batteryVoltage = 0;
+// Zwischensummen eines Durchlaufs über alle Quellen.
+interface Bilanz {
+  gridPower: number;
+  gridIn: number;
+  gridOut: number;
+  pvPower: number;
+  pvDcPower: number;
+  batteryOutPower: number;
+  batteryInPower: number;
+  gridDayBezug: number;
+  gridDayEing: number;
+  pvDay: number;
+  pvDcDay: number;
+  batteryOutDay: number;
+  batteryInDay: number;
+  batterySoC: number;
+  socBekannt: boolean;
+  batteryVoltage: number;
   // null heißt: kein Wert. 0 °C wäre für Regeln ein echter Messwert.
-  let tankUp: number | null = null,
-    tankDown: number | null = null;
-  // Merker, damit jeder Netz-Kernwert nur von der ERSTEN aktiven grid-Quelle
-  // gezählt wird, die ihn liefert (mehrere Netz-Quellen dürfen sich die Rolle
-  // teilen: z. B. eine mit Zählerständen, eine mit schneller Leistung).
-  let gridTotalsSet = false; // Bezugs-/Einspeise-Zählerstände (gridIn/gridOut)
-  let gridPowerSet = false; // Momentanleistung (gridPower)
-  let gridDaySet = false; // Tages-Bezug/-Einspeisung (Differenzbildung)
-  // Absolute Gesamt-Zählerstände (für die Viertelstunden-Differenzen):
-  let pvTotal = 0,
-    batteryOutTotal = 0,
-    pvDcTotal = 0;
+  tankUp: number | null;
+  tankDown: number | null;
+  // Jeder Netz-Kernwert zählt nur von der ERSTEN aktiven grid-Quelle, die ihn liefert. Mehrere Netz-Quellen dürfen sich
+  // die Rolle teilen, etwa eine mit Zählerständen und eine mit schneller Leistung.
+  gridTotalsSet: boolean; // Bezugs- und Einspeise-Zählerstände
+  gridPowerSet: boolean; // Momentanleistung
+  gridDaySet: boolean; // Tagesbezug und -einspeisung
+  // Gesamt-Zählerstände, für die Differenzen je Viertelstunde
+  pvTotal: number;
+  batteryOutTotal: number;
+  pvDcTotal: number;
+  helperPower: Record<string, number>; // Leistung der Hilfswerte je Quelle, für Korrektur-Formeln
+  consumers: ConsumerEntry[];
+  pvErzeuger: Array<{ id: string; power: number }>; // einzelne PV-Anlagen, ihr Ertrag wird getrennt aufgezeichnet
+}
 
-  // Hilfswerte (role "helper"): power je Quellen-ID, für Korrektur-Formeln.
-  // Die frühere Rolle "info" ist in "helper" aufgegangen und wird hier
-  // gleichbehandelt (falls noch alte info-Quellen existieren).
-  const helperPower: Record<string, number> = {};
+const leereBilanz = (): Bilanz => ({
+  gridPower: 0,
+  gridIn: 0,
+  gridOut: 0,
+  pvPower: 0,
+  pvDcPower: 0,
+  batteryOutPower: 0,
+  batteryInPower: 0,
+  gridDayBezug: 0,
+  gridDayEing: 0,
+  pvDay: 0,
+  pvDcDay: 0,
+  batteryOutDay: 0,
+  batteryInDay: 0,
+  batterySoC: 0,
+  socBekannt: false,
+  batteryVoltage: 0,
+  tankUp: null,
+  tankDown: null,
+  gridTotalsSet: false,
+  gridPowerSet: false,
+  gridDaySet: false,
+  pvTotal: 0,
+  batteryOutTotal: 0,
+  pvDcTotal: 0,
+  helperPower: {},
+  consumers: [],
+  pvErzeuger: [],
+});
+
+type Werte = (typeof lastRead)[string]["values"];
+type Anzeige = (typeof lastRead)[string]["display"];
+
+// Gerät ohne eigenen Stromzähler, dessen Leistung eine verknüpfte Quelle liefert.
+const istGeraetMitMessung = (src: SourceConfig): boolean =>
+  (!!beschreibungZu(src.role)?.verbraucher || src.role === "mitsubishiAc") && !!src.powerSourceId;
+
+// Was jeder Eintrag der Verbraucherliste über seine Quelle sagt.
+const grundangaben = (src: SourceConfig) => ({
+  id: src.id,
+  label: src.label,
+  deviceType: src.deviceType ?? ("generic" as const),
+  role: src.role,
+  icon: src.icon,
+  room: src.room,
+  url: src.url,
+  extraLinks: src.extraLinks,
+});
+
+// Aktive Quelle, von der noch keine Werte da sind.
+function zeigeOhneWerte(src: SourceConfig, bilanz: Bilanz): void {
+  // Aktivierte Verbraucher auch dann in der Liste zeigen, wenn (noch) kein
+  // erfolgreicher Abruf vorliegt – sonst fehlt das Gerät kommentarlos. Mit
+  // 0 W dargestellt; der Verbindungsstatus ist über die Quellen-Statusseite
+  // sichtbar. Andere Rollen (grid, pv, …) brauchen ohne Daten keinen Eintrag.
+  if (src.role === "consumer" || src.role === "batteryIn" || src.role === "batteryOut") {
+    bilanz.consumers.push({
+      ...grundangaben(src),
+      power: 0,
+      bidirectional: src.role === "batteryOut" ? true : undefined,
+      energyDay: consumerDaySumsToday()[src.id] ?? 0,
+    });
+  } else if (istGeraetMitMessung(src)) {
+    // Geräte-Rollen mit verlinkter Leistungsquelle auch ohne eigenen Abruf
+    // zeigen (Leistung kommt aus der verlinkten Quelle).
+    const linkedCfg = sources.find((s) => s.id === src.powerSourceId);
+    bilanz.consumers.push({
+      id: src.id,
+      label: src.label,
+      deviceType: src.deviceType ?? "generic",
+      role: src.role,
+      icon: src.icon,
+      room: src.room ?? linkedCfg?.room,
+      power: Math.max(0, powerOf(src.id)),
+      energyDay: consumerDaySumsToday()[src.id] ?? 0,
+      url: src.url,
+      extraLinks: src.extraLinks,
+    });
+  }
+}
+
+// Abgeschaltete Quelle: Verbraucher und Speicher bleiben mit 0 W in der Liste, damit sie vollständig ist und man sie auch
+// für vergangene Tage findet.
+function zeigeAbgeschaltet(src: SourceConfig, bilanz: Bilanz): void {
+  const istVerbraucherOderSpeicher =
+    src.role === "consumer" ||
+    src.role === "batteryIn" ||
+    src.role === "batteryOut" ||
+    src.role === "acBattery" ||
+    src.role === "dcBattery" ||
+    src.role === "evcc" ||
+    !!beschreibungZu(src.role)?.verbraucher ||
+    src.role === "mitsubishiAc";
+
+  if (!istVerbraucherOderSpeicher) return;
+  bilanz.consumers.push({
+    ...grundangaben(src),
+    power: 0,
+    bidirectional: src.role === "batteryOut" ? true : undefined,
+    energyDay: consumerDaySumsToday()[src.id] ?? 0,
+    disabled: true,
+  });
+}
+
+// Netzzähler: Leistung, Zählerstände und Tagesbezug, jeweils nur von der ersten Quelle, die sie liefert.
+function bilanziereNetz(src: SourceConfig, werte: Werte, power: number, bilanz: Bilanz): void {
+  // Momentanleistung nur von der ersten grid-Quelle übernehmen, die eine
+  // liefert (eigenes power-Feld oder verknüpfte Leistungsquelle). So zählt
+  // ein schneller Leistungsmesser, ohne dass ein zweiter Netzzähler die
+  // Leistung ein zweites Mal beisteuert.
+  const liefertPower =
+    !!src.powerSourceId || (src.fields ?? []).some((f) => f.metric === "power") || ausZaehler.has(src.id);
+  if (liefertPower && !bilanz.gridPowerSet) {
+    bilanz.gridPower += power;
+    bilanz.gridPowerSet = true;
+  }
+  const inT = werte.gridInTotal ?? 0;
+  const outT = werte.gridOutTotal ?? 0;
+  // Anker-Initialisierung für die Init-Bereitschaft: Sobald die Netzquelle
+  // definierte Zählerstände liefert, den Tagesanker setzen – auch wenn ein
+  // Stand 0 ist (z.B. Bezugszähler an einem reinen Einspeisetag). Ohne das
+  // bliebe resetsReady() an einem Tag ohne Netzbezug dauerhaft false und es
+  // würden keine Viertelstundenwerte geschrieben. dayDiff verankert nur bei
+  // Werten > 0; hier wird die "echte 0" (Wert vorhanden) ergänzend gesetzt.
+  if (werte.gridInTotal != null && db.getReset(gridInAnchorKey(src.id), -1) < 0) {
+    db.setReset(gridInAnchorKey(src.id), inT);
+    db.setReset(accumKey(gridInAnchorKey(src.id)), startDaySums[gridInAnchorKey(src.id)] ?? 0);
+    reanchoredSinceStart.add(gridInAnchorKey(src.id));
+  }
+
+  if (werte.gridOutTotal != null && db.getReset(gridOutAnchorKey(src.id), -1) < 0) {
+    db.setReset(gridOutAnchorKey(src.id), outT);
+    db.setReset(accumKey(gridOutAnchorKey(src.id)), startDaySums[gridOutAnchorKey(src.id)] ?? 0);
+    reanchoredSinceStart.add(gridOutAnchorKey(src.id));
+  }
+
+  // Gesamtzählerstände (Bezug/Einspeisung) und die daraus gebildete
+  // Tagesdifferenz stammen von der ERSTEN grid-Quelle, die Zählerstände
+  // liefert. Eine zweite Netz-Quelle (z. B. reiner Leistungsmesser ohne
+  // Zählerstände) trägt hier nichts bei.
+  const liefertTotals = werte.gridInTotal != null || werte.gridOutTotal != null;
+  if (liefertTotals && !bilanz.gridTotalsSet) {
+    bilanz.gridIn += inT;
+    bilanz.gridOut += outT;
+    bilanz.gridTotalsSet = true;
+  }
+
+  if (liefertTotals && !bilanz.gridDaySet) {
+    bilanz.gridDayBezug += dayDiff(gridInAnchorKey(src.id), werte.gridInTotal);
+    bilanz.gridDayEing += dayDiff(gridOutAnchorKey(src.id), werte.gridOutTotal);
+    bilanz.gridDaySet = true;
+  }
+}
+
+// PV-Anlage: Leistung und Tagesertrag.
+function bilanzierePv(src: SourceConfig, werte: Werte, power: number, bilanz: Bilanz): void {
+  bilanz.pvPower += power;
+  // Nur PV-Anlagen mit einem Leistungswert werden für die getrennte
+  // Ertragsaufzeichnung berücksichtigt (Integration der Leistung über die
+  // Zeit). Quellen, die ausschließlich einen Zählerstand liefern (kein
+  // power-Feld und keine verknüpfte Leistungsquelle), bleiben außen vor.
+  const hatLeistung = !!src.powerSourceId || (src.fields ?? []).some((f) => f.metric === "power");
+  if (hatLeistung) bilanz.pvErzeuger.push({ id: src.id, power });
+  const zaehlerstand = werte.energyTotal;
+  bilanz.pvTotal += zaehlerstand ?? 0;
+  // dayDiff IMMER aufrufen, damit der Zähler-Anker weiterläuft (nahtloses
+  // Umschalten auf "counter" möglich). Der Beitrag zu pvDay hängt aber vom
+  // Quellentyp ab:
+  //   - counter-Quellen: zählerbasiert (eDay geht in pvDay ein)
+  //   - integrated-Quellen: der Zählerpfad ist unzuverlässig (v.a. nach
+  //     Datenübernahme). Ihr Tagesertrag kommt aus dem Leistungsintegral
+  //     (pvIntegratedDayAccum), das weiter unten aufsummiert wird.
+  const eDay = dayDiff(energyAnchorKey(src.id), zaehlerstand);
+  if (src.energySource !== "integrated") {
+    bilanz.pvDay += eDay;
+    if (src.pvTarget === "dc") {
+      bilanz.pvDcPower += power;
+      bilanz.pvDcDay += eDay;
+    }
+  } else if (src.pvTarget === "dc") {
+    bilanz.pvDcPower += power;
+  }
+
+  if (src.pvTarget === "dc") bilanz.pvDcTotal += zaehlerstand ?? 0;
+  if (werte.soc != null) bilanz.socBekannt = true;
+  if ((werte.soc ?? 0) > bilanz.batterySoC) bilanz.batterySoC = werte.soc ?? 0;
+  if ((werte.voltage ?? 0) > bilanz.batteryVoltage) bilanz.batteryVoltage = werte.voltage ?? 0;
+}
+
+// Speicher, der nur entlädt oder dessen Zähler beide Richtungen kennt.
+function bilanziereEntladung(src: SourceConfig, werte: Werte, power: number, bilanz: Bilanz): void {
+  // Batterie-Einspeisung (Entladung). Zwei unterstützte Zählerarten:
+  //
+  // (1) REIN EINSPEISEND (bisheriges Verhalten, unverändert): ein Shelly
+  //     mit immer positiver Leistung und nur einem Energiezähler
+  //     (energyTotal). Die gesamte Energie ist Einspeisung.
+  //
+  // (2) BIDIREKTIONAL: neuerer Shelly mit vorzeichenbehafteter Leistung
+  //     (power<0 = Einspeisung, power>0 = Standby-Eigenverbrauch) und ZWEI
+  //     Zählern: energyTotal (aenergy = gesamt) + energyReturnTotal
+  //     (ret_aenergy = nur Einspeisung). Nur die Rückrichtung zählt als
+  //     Einspeisung; der Standby-Verbrauch ist Hausverbrauch und wird NICHT
+  //     in batteryOutDay verrechnet (nur in der Verbraucher-Anzeige, s.u.).
+  //
+  // Erkennung: hat die Quelle ein energyReturnTotal-Feld -> Variante (2).
+  const hasReturn = (src.fields ?? []).some((f) => f.metric === "energyReturnTotal");
+  let battOutDayThis = 0;
+  if (hasReturn) {
+    // Variante (2): Live-Leistung nur der Einspeiseanteil (power<0).
+    if (power < 0) bilanz.batteryOutPower += -power;
+    const ret = werte.energyReturnTotal;
+    if (ret != null) {
+      battOutDayThis = dayDiff(acDischargeAnchorKey(src.id), ret);
+      bilanz.batteryOutDay += battOutDayThis;
+      bilanz.batteryOutTotal += ret;
+    }
+  } else {
+    // Variante (1): unverändert – positive Leistung = Einspeisung.
+    bilanz.batteryOutPower += power;
+    const e = werte.energyTotal;
+    bilanz.batteryOutTotal += e ?? 0;
+    battOutDayThis = dayDiff(energyAnchorKey(src.id), e);
+    bilanz.batteryOutDay += battOutDayThis;
+  }
+
+  // Verbraucher-Anzeige (Übersicht, aufklappbarer Tagesverlauf), OHNE
+  // Änderung der obigen Bilanz. Als bidirektional markiert, damit Bezug und
+  // Einspeisung in der VS-Integration getrennt erfasst werden. Die
+  // Vorzeichenkonvention wird für die Anzeige rollengerecht normalisiert:
+  //   - rein einspeisend: power>0 = Einspeisung -> in der Anzeige als
+  //     Einspeisung (negatives Vorzeichen), damit accumulateConsumers es
+  //     unter "<id>::feedin" führt.
+  //   - bidirektional: power<0 = Einspeisung (schon korrekt), power>0 =
+  //     Standby-Verbrauch (bleibt positiv).
+  const displayPower = hasReturn ? power : -Math.abs(power);
+  bilanz.consumers.push({
+    ...grundangaben(src),
+    power: displayPower,
+    bidirectional: true,
+    energyDay: 0,
+    energyDayFeedin: battOutDayThis, // Tages-Einspeisung/Entladung
+  });
+}
+
+// Ladegerät eines Speichers.
+function bilanziereLadung(src: SourceConfig, werte: Werte, power: number, bilanz: Bilanz): void {
+  // AC-Speicher, der aus dem Netz lädt. Separat ausgewiesen (Pfeil
+  // Netz->Batterie). Keine Autarkie-Verrechnung: Energie steckt schon
+  // im Netzbezug und kommt über batteryOut zurück (sonst Doppelzählung).
+  bilanz.batteryInPower += power;
+  const zaehlerstand = werte.energyTotal;
+  const battInDayThis = dayDiff(energyAnchorKey(src.id), zaehlerstand);
+  bilanz.batteryInDay += battInDayThis;
+  // Zusätzlich in der Verbraucher-Tabelle der Übersicht anzeigen (mit
+  // Raumzuordnung). Rolle bleibt batteryIn – die Leistung wird NICHT als
+  // Hausverbrauch gewertet, dient hier nur der Übersichtsdarstellung.
+  bilanz.consumers.push({
+    ...grundangaben(src),
+    power,
+    energyDay: battInDayThis,
+  });
+}
+
+// AC-Speicher mit eigener Schnittstelle.
+function bilanziereAcSpeicher(src: SourceConfig, werte: Werte, power: number, bilanz: Bilanz): void {
+  // AC-Speicher mit eigener API (z.B. Marstek). power-Konvention aus dem
+  // Fetcher: >0 = Ladung (aus dem Netz/Haus), <0 = Entladung (Abgabe ans
+  // Haus). Entladung verhält sich bilanziell wie batteryOut, Ladung wie
+  // batteryIn.
+  //
+  // LEISTUNG (Live-Ansicht) unverändert über power:
+  if (power < 0) {
+    bilanz.batteryOutPower += -power; // Entladung: Abgabe ans Haus
+  } else if (power > 0) {
+    bilanz.batteryInPower += power; // Ladung: wie Netzladung
+  }
+
+  // TAGESENERGIE über echte Zähler (nicht Leistungsintegration):
+  //   aenergy      (energyTotal)       = GESAMT-Wirkenergie beider
+  //                                       Richtungen (Laden + Entladen)!
+  //   ret_aenergy  (energyReturnTotal) = nur Rueckrichtung = Entladung
+  // Diese Shellys zaehlen aenergy als Summe beider Richtungen. Daraus folgt:
+  //   Entladung (batteryOut) = ret_aenergy
+  //   Ladung    (batteryIn)  = aenergy - ret_aenergy  (Vorwaertsanteil)
+  // Beide Tagesdifferenzen getrennt verankern und erst danach subtrahieren,
+  // damit unabhaengige Anker/Neustarts sauber behandelt werden. Der
+  // Ladeanteil wird auf >= 0 geklemmt (Mess-/Timing-Jitter).
+  // Zaehler sitzen ggf. auf der verknuepften Mess-Shelly (powerSourceId).
+  const acTotal = energyMetricOf(src.id, "energyTotal"); // aenergy (gesamt)
+  const acDischarge = energyMetricOf(src.id, "energyReturnTotal"); // ret_aenergy
+  let dOut = 0;
+  if (acDischarge != null) {
+    dOut = dayDiff(acDischargeAnchorKey(src.id), acDischarge);
+    bilanz.batteryOutDay += dOut;
+    bilanz.batteryOutTotal += acDischarge;
+  }
+
+  let acLadungDay = 0;
+  if (acTotal != null) {
+    const dTotal = dayDiff(acChargeAnchorKey(src.id), acTotal);
+    // Vorwaertsanteil (echte Ladung) = Gesamt - Rueckanteil, nie negativ.
+    acLadungDay = Math.max(0, dTotal - dOut);
+    bilanz.batteryInDay += acLadungDay;
+  }
+
+  // In der Geräteliste der Übersicht anzeigen. Leistung MIT Vorzeichen:
+  // >0 = Netzladung/Bezug, <0 = Einspeisung/Entladung. So wird auf der
+  // Verbraucherseite korrekt zwischen Laden und Entladen unterschieden
+  // (kein Absolutwert). Ein Flag markiert die Quelle als bidirektional,
+  // damit die Viertelstunden-Integration Bezug und Einspeisung trennt.
+  bilanz.consumers.push({
+    ...grundangaben(src),
+    power,
+    bidirectional: true,
+    energyDay: acLadungDay, // Ladung/Bezug heute
+    energyDayFeedin: dOut, // Entladung/Einspeisung heute
+    context: werte.soc != null ? { label: "SoC", value: Math.round(werte.soc), unit: "%" } : undefined,
+  });
+}
+
+// Wallbox über evcc.
+function bilanziereWallbox(src: SourceConfig, werte: Werte, power: number, bilanz: Bilanz): void {
+  // Elektroauto (evcc): liefert die Ladeleistung selbst. Wie ein normaler
+  // Verbraucher behandeln – erscheint in der Verbraucherliste UND zählt in
+  // den Hausverbrauch (dazu unten evccPower zur Verbrauchsbilanz addiert).
+  const heuteVsEv = consumerDaySumsToday();
+  const connected = (werte.connected ?? 0) > 0.5;
+  bilanz.consumers.push({
+    id: src.id,
+    label: src.label,
+    deviceType: src.deviceType ?? "car",
+    role: src.role,
+    icon: src.icon,
+    room: src.room,
+    power: Math.max(0, power),
+    energyDay: (heuteVsEv[src.id] ?? 0) + (consumerVsAccum[src.id] ?? 0),
+    context: { label: "verbunden", value: connected, unit: "" },
+    url: src.url,
+    extraLinks: src.extraLinks,
+  });
+}
+
+// Gerät, dessen Strom eine verknüpfte Quelle misst, etwa Lüftung oder 3D-Drucker.
+function bilanziereGeraet(src: SourceConfig, power: number, bilanz: Bilanz): void {
+  // Diese Geräte-Rollen erscheinen in der Verbraucherliste, WENN sie eine
+  // verlinkte Leistungsquelle (powerSourceId) haben – dann steuern sie einen
+  // echten Energieverbrauch bei. Ohne Verlinkung tauchen sie hier nicht auf
+  // (sie haben ihre eigene Darstellung auf der Statusseite).
+  if (!src.powerSourceId) return;
+  const linkedCfg = sources.find((s) => s.id === src.powerSourceId);
+  const heuteVsG = consumerDaySumsToday();
+  // Tagesenergie wird unter der Geräte-ID gebucht (das Gerät steht jetzt in
+  // der Verbraucherliste; accumulateConsumers bucht die verlinkte Leistung
+  // unter dieser ID). Keine zusätzliche Addition der verlinkten Quelle,
+  // sonst Doppelzählung.
+  const energyDayG = (heuteVsG[src.id] ?? 0) + (consumerVsAccum[src.id] ?? 0);
+  bilanz.consumers.push({
+    id: src.id,
+    label: src.label,
+    deviceType: src.deviceType ?? "generic",
+    role: src.role,
+    icon: src.icon,
+    room: src.room ?? linkedCfg?.room,
+    power: Math.max(0, power),
+    energyDay: energyDayG,
+    url: src.url,
+    extraLinks: src.extraLinks,
+  });
+}
+
+// Verbraucher mit eigener Messung, auch aus mehreren Quellen zusammengesetzt.
+function bilanziereVerbraucher(src: SourceConfig, werte: Werte, power: number, bilanz: Bilanz): void {
+  // Echte Leistung = eigene power + Summe der Korrektur-Terme.
+  // (Virtueller Verbraucher, z.B. Klima = Shelly + Balkon-PV.)
+  let real = power;
+  for (const corr of src.powerCorrections ?? []) {
+    const hp = bilanz.helperPower[corr.sourceId] ?? powerOf(corr.sourceId);
+    real += corr.sign === "-" ? -hp : hp;
+  }
+  // Kontextwert je Gerätetyp (Auto: SoC; sonst keiner vorerst).
+  let context: ConsumerEntry["context"];
+  if (src.deviceType === "car") {
+    const connected = (werte.connected ?? 0) > 0.5;
+    context = { label: "verbunden", value: connected, unit: "" };
+  }
+  const heuteVs = consumerDaySumsToday();
+  bilanz.consumers.push({
+    ...grundangaben(src),
+    power: real,
+    energyDay: (heuteVs[src.id] ?? 0) + (consumerVsAccum[src.id] ?? 0),
+    context,
+  });
+}
+
+// Warmwasserspeicher: Temperatur oben und unten.
+function liesWarmwasser(src: SourceConfig, display: Anzeige, bilanz: Bilanz): void {
+  // Warmwasserspeicher: ein oder zwei °C-Felder (oben, unten). Schweigt der Fühler, gilt der alte Wert nicht
+  // weiter.
+  const zuletzt = sourceStatus[src.id]?.lastSuccess;
+  if (zuletzt != null && Date.now() - zuletzt > Math.max(600_000, 5000 * (src.intervalSec || 60))) return;
+  if (src.id !== speicher(sources).id) return; // die Übersicht zeigt den Hauptspeicher
+  bilanz.tankUp ??= zahlMit(display, "oben");
+  bilanz.tankDown ??= zahlMit(display, "unten");
+}
+
+// Wasserzähler: Verbrauch der laufenden Viertelstunde.
+function liesWasserzaehler(src: SourceConfig, display: Anzeige): void {
+  // Wasserzähler: Zählerstand (m³) aus dem konfigurierten Feld lesen und
+  // die Differenz zum letzten Stand als Liter in die laufende Viertelstunde
+  // buchen. Feldwert kann "512.3020" (AI-on-the-Edge main.value) sein.
+  const standM3 = zahlMit(display, "haupt") ?? NaN;
+  if (isFinite(standM3) && standM3 > 0) {
+    verarbeiteWasserstand(standM3, fortlaufend(src, "stand", standM3, false));
+  }
+}
+
+// Liest alle Quellen in die Zwischensummen ein.
+function sammleBilanz(): Bilanz {
+  const bilanz = leereBilanz();
+  // „info“ ist in „helper“ aufgegangen, alte Quellen können noch so heißen.
   for (const src of sources) {
     if (src.role !== "helper" && src.role !== "info") continue;
     if (!sourceEnabled(src)) continue;
-    helperPower[src.id] = powerOf(src.id);
+    bilanz.helperPower[src.id] = powerOf(src.id);
   }
 
-  const consumers: ConsumerEntry[] = [];
-  // Einzelne PV-Anlagen (id + aktuelle Leistung) für die getrennte Ertrags-
-  // Aufzeichnung je Anlage.
-  const pvErzeuger: Array<{ id: string; power: number }> = [];
-
   for (const src of sources) {
-    // Untergeordnete Leistungsquelle (Gegenstück zu powerSourceId): liefert nur
-    // ihren power-Wert an die Hauptquelle und wird selbst nicht als eigenes Gerät
-    // in der Bilanz/Verbraucherliste geführt (sonst Doppelzählung der Leistung).
+    // Untergeordnete Leistungsquelle (Gegenstück zu powerSourceId): liefert nur ihren power-Wert an die Hauptquelle und
+    // steht nicht selbst in der Bilanz, sonst zählte die Leistung doppelt.
     if (src.subordinateOf) continue;
-    const istVerbraucherOderSpeicher =
-      src.role === "consumer" ||
-      src.role === "batteryIn" ||
-      src.role === "batteryOut" ||
-      src.role === "acBattery" ||
-      src.role === "dcBattery" ||
-      src.role === "evcc" ||
-      !!beschreibungZu(src.role)?.verbraucher ||
-      src.role === "mitsubishiAc";
-
-    // Deaktivierte Quellen normalerweise überspringen – ABER Verbraucher und
-    // Speicher sollen dennoch in der Verbraucherliste auftauchen (mit 0 W und dem
-    // heutigen Tagesverbrauch aus der DB), damit die Liste vollständig ist und
-    // man sie auch für vergangene Tage findet.
     if (!sourceEnabled(src)) {
-      if (istVerbraucherOderSpeicher) {
-        consumers.push({
-          id: src.id,
-          label: src.label,
-          deviceType: src.deviceType ?? "generic",
-          role: src.role,
-          icon: src.icon,
-          room: src.room,
-          power: 0,
-          bidirectional: src.role === "batteryOut" ? true : undefined,
-          energyDay: consumerDaySumsToday()[src.id] ?? 0,
-          url: src.url,
-          extraLinks: src.extraLinks,
-          disabled: true,
-        });
-      }
-
+      zeigeAbgeschaltet(src, bilanz);
       continue;
     }
 
     const read = lastRead[src.id];
     if (!read) {
-      // Aktivierte Verbraucher auch dann in der Liste zeigen, wenn (noch) kein
-      // erfolgreicher Abruf vorliegt – sonst fehlt das Gerät kommentarlos. Mit
-      // 0 W dargestellt; der Verbindungsstatus ist über die Quellen-Statusseite
-      // sichtbar. Andere Rollen (grid, pv, …) brauchen ohne Daten keinen Eintrag.
-      if (src.role === "consumer" || src.role === "batteryIn" || src.role === "batteryOut") {
-        consumers.push({
-          id: src.id,
-          label: src.label,
-          deviceType: src.deviceType ?? "generic",
-          role: src.role,
-          icon: src.icon,
-          room: src.room,
-          power: 0,
-          bidirectional: src.role === "batteryOut" ? true : undefined,
-          energyDay: consumerDaySumsToday()[src.id] ?? 0,
-          url: src.url,
-          extraLinks: src.extraLinks,
-        });
-      } else if ((beschreibungZu(src.role)?.verbraucher || src.role === "mitsubishiAc") && src.powerSourceId) {
-        // Geräte-Rollen mit verlinkter Leistungsquelle auch ohne eigenen Abruf
-        // zeigen (Leistung kommt aus der verlinkten Quelle).
-        const linkedCfg = sources.find((s) => s.id === src.powerSourceId);
-        consumers.push({
-          id: src.id,
-          label: src.label,
-          deviceType: src.deviceType ?? "generic",
-          role: src.role,
-          icon: src.icon,
-          room: src.room ?? linkedCfg?.room,
-          power: Math.max(0, powerOf(src.id)),
-          energyDay: consumerDaySumsToday()[src.id] ?? 0,
-          url: src.url,
-          extraLinks: src.extraLinks,
-        });
-      }
-
+      zeigeOhneWerte(src, bilanz);
       continue;
     }
 
@@ -697,427 +1043,73 @@ function aggregate(): void {
     const power = powerOf(src.id);
     switch (src.role) {
       case "grid":
-      case "gridEmu": {
-        // Momentanleistung nur von der ersten grid-Quelle übernehmen, die eine
-        // liefert (eigenes power-Feld oder verknüpfte Leistungsquelle). So zählt
-        // ein schneller Leistungsmesser, ohne dass ein zweiter Netzzähler die
-        // Leistung ein zweites Mal beisteuert.
-        const liefertPower =
-          !!src.powerSourceId || (src.fields ?? []).some((f) => f.metric === "power") || ausZaehler.has(src.id);
-        if (liefertPower && !gridPowerSet) {
-          gridPower += power;
-          gridPowerSet = true;
-        }
-        const inT = werte.gridInTotal ?? 0;
-        const outT = werte.gridOutTotal ?? 0;
-        // Anker-Initialisierung für die Init-Bereitschaft: Sobald die Netzquelle
-        // definierte Zählerstände liefert, den Tagesanker setzen – auch wenn ein
-        // Stand 0 ist (z.B. Bezugszähler an einem reinen Einspeisetag). Ohne das
-        // bliebe resetsReady() an einem Tag ohne Netzbezug dauerhaft false und es
-        // würden keine Viertelstundenwerte geschrieben. dayDiff verankert nur bei
-        // Werten > 0; hier wird die "echte 0" (Wert vorhanden) ergänzend gesetzt.
-        if (werte.gridInTotal != null && db.getReset(gridInAnchorKey(src.id), -1) < 0) {
-          db.setReset(gridInAnchorKey(src.id), inT);
-          db.setReset(accumKey(gridInAnchorKey(src.id)), startDaySums[gridInAnchorKey(src.id)] ?? 0);
-          reanchoredSinceStart.add(gridInAnchorKey(src.id));
-        }
-
-        if (werte.gridOutTotal != null && db.getReset(gridOutAnchorKey(src.id), -1) < 0) {
-          db.setReset(gridOutAnchorKey(src.id), outT);
-          db.setReset(accumKey(gridOutAnchorKey(src.id)), startDaySums[gridOutAnchorKey(src.id)] ?? 0);
-          reanchoredSinceStart.add(gridOutAnchorKey(src.id));
-        }
-
-        // Gesamtzählerstände (Bezug/Einspeisung) und die daraus gebildete
-        // Tagesdifferenz stammen von der ERSTEN grid-Quelle, die Zählerstände
-        // liefert. Eine zweite Netz-Quelle (z. B. reiner Leistungsmesser ohne
-        // Zählerstände) trägt hier nichts bei.
-        const liefertTotals = werte.gridInTotal != null || werte.gridOutTotal != null;
-        if (liefertTotals && !gridTotalsSet) {
-          gridIn += inT;
-          gridOut += outT;
-          gridTotalsSet = true;
-        }
-
-        if (liefertTotals && !gridDaySet) {
-          gridDayBezug += dayDiff(gridInAnchorKey(src.id), werte.gridInTotal);
-          gridDayEing += dayDiff(gridOutAnchorKey(src.id), werte.gridOutTotal);
-          gridDaySet = true;
-        }
-
+      case "gridEmu":
+        bilanziereNetz(src, werte, power, bilanz);
         break;
-      }
-      case "pv": {
-        pvPower += power;
-        // Nur PV-Anlagen mit einem Leistungswert werden für die getrennte
-        // Ertragsaufzeichnung berücksichtigt (Integration der Leistung über die
-        // Zeit). Quellen, die ausschließlich einen Zählerstand liefern (kein
-        // power-Feld und keine verknüpfte Leistungsquelle), bleiben außen vor.
-        const hatLeistung = !!src.powerSourceId || (src.fields ?? []).some((f) => f.metric === "power");
-        if (hatLeistung) pvErzeuger.push({ id: src.id, power });
-        const zaehlerstand = werte.energyTotal;
-        pvTotal += zaehlerstand ?? 0;
-        // dayDiff IMMER aufrufen, damit der Zähler-Anker weiterläuft (nahtloses
-        // Umschalten auf "counter" möglich). Der Beitrag zu pvDay hängt aber vom
-        // Quellentyp ab:
-        //   - counter-Quellen: zählerbasiert (eDay geht in pvDay ein)
-        //   - integrated-Quellen: der Zählerpfad ist unzuverlässig (v.a. nach
-        //     Datenübernahme). Ihr Tagesertrag kommt aus dem Leistungsintegral
-        //     (pvIntegratedDayAccum), das weiter unten aufsummiert wird.
-        const eDay = dayDiff(energyAnchorKey(src.id), zaehlerstand);
-        if (src.energySource !== "integrated") {
-          pvDay += eDay;
-          if (src.pvTarget === "dc") {
-            pvDcPower += power;
-            pvDcDay += eDay;
-          }
-        } else if (src.pvTarget === "dc") {
-          pvDcPower += power;
-        }
-
-        if (src.pvTarget === "dc") pvDcTotal += zaehlerstand ?? 0;
-        if (werte.soc != null) socBekannt = true;
-        if ((werte.soc ?? 0) > batterySoC) batterySoC = werte.soc ?? 0;
-        if ((werte.voltage ?? 0) > batteryVoltage) batteryVoltage = werte.voltage ?? 0;
+      case "pv":
+        bilanzierePv(src, werte, power, bilanz);
         break;
-      }
-      case "batteryOut": {
-        // Batterie-Einspeisung (Entladung). Zwei unterstützte Zählerarten:
-        //
-        // (1) REIN EINSPEISEND (bisheriges Verhalten, unverändert): ein Shelly
-        //     mit immer positiver Leistung und nur einem Energiezähler
-        //     (energyTotal). Die gesamte Energie ist Einspeisung.
-        //
-        // (2) BIDIREKTIONAL: neuerer Shelly mit vorzeichenbehafteter Leistung
-        //     (power<0 = Einspeisung, power>0 = Standby-Eigenverbrauch) und ZWEI
-        //     Zählern: energyTotal (aenergy = gesamt) + energyReturnTotal
-        //     (ret_aenergy = nur Einspeisung). Nur die Rückrichtung zählt als
-        //     Einspeisung; der Standby-Verbrauch ist Hausverbrauch und wird NICHT
-        //     in batteryOutDay verrechnet (nur in der Verbraucher-Anzeige, s.u.).
-        //
-        // Erkennung: hat die Quelle ein energyReturnTotal-Feld -> Variante (2).
-        const hasReturn = (src.fields ?? []).some((f) => f.metric === "energyReturnTotal");
-        let battOutDayThis = 0;
-        if (hasReturn) {
-          // Variante (2): Live-Leistung nur der Einspeiseanteil (power<0).
-          if (power < 0) batteryOutPower += -power;
-          const ret = werte.energyReturnTotal;
-          if (ret != null) {
-            battOutDayThis = dayDiff(acDischargeAnchorKey(src.id), ret);
-            batteryOutDay += battOutDayThis;
-            batteryOutTotal += ret;
-          }
-        } else {
-          // Variante (1): unverändert – positive Leistung = Einspeisung.
-          batteryOutPower += power;
-          const e = werte.energyTotal;
-          batteryOutTotal += e ?? 0;
-          battOutDayThis = dayDiff(energyAnchorKey(src.id), e);
-          batteryOutDay += battOutDayThis;
-        }
-
-        // Verbraucher-Anzeige (Übersicht, aufklappbarer Tagesverlauf), OHNE
-        // Änderung der obigen Bilanz. Als bidirektional markiert, damit Bezug und
-        // Einspeisung in der VS-Integration getrennt erfasst werden. Die
-        // Vorzeichenkonvention wird für die Anzeige rollengerecht normalisiert:
-        //   - rein einspeisend: power>0 = Einspeisung -> in der Anzeige als
-        //     Einspeisung (negatives Vorzeichen), damit accumulateConsumers es
-        //     unter "<id>::feedin" führt.
-        //   - bidirektional: power<0 = Einspeisung (schon korrekt), power>0 =
-        //     Standby-Verbrauch (bleibt positiv).
-        const displayPower = hasReturn ? power : -Math.abs(power);
-        consumers.push({
-          id: src.id,
-          label: src.label,
-          deviceType: src.deviceType ?? "generic",
-          role: src.role,
-          icon: src.icon,
-          room: src.room,
-          power: displayPower,
-          bidirectional: true,
-          energyDay: 0,
-          energyDayFeedin: battOutDayThis, // Tages-Einspeisung/Entladung
-          url: src.url,
-          extraLinks: src.extraLinks,
-        });
-
+      case "batteryOut":
+        bilanziereEntladung(src, werte, power, bilanz);
         break;
-      }
-      case "batteryIn": {
-        // AC-Speicher, der aus dem Netz lädt. Separat ausgewiesen (Pfeil
-        // Netz->Batterie). Keine Autarkie-Verrechnung: Energie steckt schon
-        // im Netzbezug und kommt über batteryOut zurück (sonst Doppelzählung).
-        batteryInPower += power;
-        const zaehlerstand = werte.energyTotal;
-        const battInDayThis = dayDiff(energyAnchorKey(src.id), zaehlerstand);
-        batteryInDay += battInDayThis;
-        // Zusätzlich in der Verbraucher-Tabelle der Übersicht anzeigen (mit
-        // Raumzuordnung). Rolle bleibt batteryIn – die Leistung wird NICHT als
-        // Hausverbrauch gewertet, dient hier nur der Übersichtsdarstellung.
-        consumers.push({
-          id: src.id,
-          label: src.label,
-          deviceType: src.deviceType ?? "generic",
-          role: src.role,
-          icon: src.icon,
-          room: src.room,
-          power,
-          energyDay: battInDayThis,
-          url: src.url,
-          extraLinks: src.extraLinks,
-        });
-
+      case "batteryIn":
+        bilanziereLadung(src, werte, power, bilanz);
         break;
-      }
-      case "acBattery": {
-        // AC-Speicher mit eigener API (z.B. Marstek). power-Konvention aus dem
-        // Fetcher: >0 = Ladung (aus dem Netz/Haus), <0 = Entladung (Abgabe ans
-        // Haus). Entladung verhält sich bilanziell wie batteryOut, Ladung wie
-        // batteryIn.
-        //
-        // LEISTUNG (Live-Ansicht) unverändert über power:
-        if (power < 0) {
-          batteryOutPower += -power; // Entladung: Abgabe ans Haus
-        } else if (power > 0) {
-          batteryInPower += power; // Ladung: wie Netzladung
-        }
-
-        // TAGESENERGIE über echte Zähler (nicht Leistungsintegration):
-        //   aenergy      (energyTotal)       = GESAMT-Wirkenergie beider
-        //                                       Richtungen (Laden + Entladen)!
-        //   ret_aenergy  (energyReturnTotal) = nur Rueckrichtung = Entladung
-        // Diese Shellys zaehlen aenergy als Summe beider Richtungen. Daraus folgt:
-        //   Entladung (batteryOut) = ret_aenergy
-        //   Ladung    (batteryIn)  = aenergy - ret_aenergy  (Vorwaertsanteil)
-        // Beide Tagesdifferenzen getrennt verankern und erst danach subtrahieren,
-        // damit unabhaengige Anker/Neustarts sauber behandelt werden. Der
-        // Ladeanteil wird auf >= 0 geklemmt (Mess-/Timing-Jitter).
-        // Zaehler sitzen ggf. auf der verknuepften Mess-Shelly (powerSourceId).
-        const acTotal = energyMetricOf(src.id, "energyTotal"); // aenergy (gesamt)
-        const acDischarge = energyMetricOf(src.id, "energyReturnTotal"); // ret_aenergy
-        let dOut = 0;
-        if (acDischarge != null) {
-          dOut = dayDiff(acDischargeAnchorKey(src.id), acDischarge);
-          batteryOutDay += dOut;
-          batteryOutTotal += acDischarge;
-        }
-
-        let acLadungDay = 0;
-        if (acTotal != null) {
-          const dTotal = dayDiff(acChargeAnchorKey(src.id), acTotal);
-          // Vorwaertsanteil (echte Ladung) = Gesamt - Rueckanteil, nie negativ.
-          acLadungDay = Math.max(0, dTotal - dOut);
-          batteryInDay += acLadungDay;
-        }
-
-        // In der Geräteliste der Übersicht anzeigen. Leistung MIT Vorzeichen:
-        // >0 = Netzladung/Bezug, <0 = Einspeisung/Entladung. So wird auf der
-        // Verbraucherseite korrekt zwischen Laden und Entladen unterschieden
-        // (kein Absolutwert). Ein Flag markiert die Quelle als bidirektional,
-        // damit die Viertelstunden-Integration Bezug und Einspeisung trennt.
-        consumers.push({
-          id: src.id,
-          label: src.label,
-          deviceType: src.deviceType ?? "generic",
-          role: src.role,
-          icon: src.icon,
-          room: src.room,
-          power,
-          bidirectional: true,
-          energyDay: acLadungDay, // Ladung/Bezug heute
-          energyDayFeedin: dOut, // Entladung/Einspeisung heute
-          url: src.url,
-          extraLinks: src.extraLinks,
-          context: werte.soc != null ? { label: "SoC", value: Math.round(werte.soc), unit: "%" } : undefined,
-        });
-
+      case "acBattery":
+        bilanziereAcSpeicher(src, werte, power, bilanz);
         break;
-      }
-      case "evcc": {
-        // Elektroauto (evcc): liefert die Ladeleistung selbst. Wie ein normaler
-        // Verbraucher behandeln – erscheint in der Verbraucherliste UND zählt in
-        // den Hausverbrauch (dazu unten evccPower zur Verbrauchsbilanz addiert).
-        const heuteVsEv = consumerDaySumsToday();
-        const connected = (werte.connected ?? 0) > 0.5;
-        consumers.push({
-          id: src.id,
-          label: src.label,
-          deviceType: src.deviceType ?? "car",
-          role: src.role,
-          icon: src.icon,
-          room: src.room,
-          power: Math.max(0, power),
-          energyDay: (heuteVsEv[src.id] ?? 0) + (consumerVsAccum[src.id] ?? 0),
-          context: { label: "verbunden", value: connected, unit: "" },
-          url: src.url,
-          extraLinks: src.extraLinks,
-        });
-
+      case "evcc":
+        bilanziereWallbox(src, werte, power, bilanz);
         break;
-      }
-      case "prusa":
-      case "vallox":
-      case "mitsubishiAc": {
-        // Diese Geräte-Rollen erscheinen in der Verbraucherliste, WENN sie eine
-        // verlinkte Leistungsquelle (powerSourceId) haben – dann steuern sie einen
-        // echten Energieverbrauch bei. Ohne Verlinkung tauchen sie hier nicht auf
-        // (sie haben ihre eigene Darstellung auf der Statusseite).
-        if (!src.powerSourceId) break;
-        const linkedCfg = sources.find((s) => s.id === src.powerSourceId);
-        const heuteVsG = consumerDaySumsToday();
-        // Tagesenergie wird unter der Geräte-ID gebucht (das Gerät steht jetzt in
-        // der Verbraucherliste; accumulateConsumers bucht die verlinkte Leistung
-        // unter dieser ID). Keine zusätzliche Addition der verlinkten Quelle,
-        // sonst Doppelzählung.
-        const energyDayG = (heuteVsG[src.id] ?? 0) + (consumerVsAccum[src.id] ?? 0);
-        consumers.push({
-          id: src.id,
-          label: src.label,
-          deviceType: src.deviceType ?? "generic",
-          role: src.role,
-          icon: src.icon,
-          room: src.room ?? linkedCfg?.room,
-          power: Math.max(0, power),
-          energyDay: energyDayG,
-          url: src.url,
-          extraLinks: src.extraLinks,
-        });
-
+      case "consumer":
+        bilanziereVerbraucher(src, werte, power, bilanz);
         break;
-      }
-      case "consumer": {
-        // Echte Leistung = eigene power + Summe der Korrektur-Terme.
-        // (Virtueller Verbraucher, z.B. Klima = Shelly + Balkon-PV.)
-        let real = power;
-        for (const corr of src.powerCorrections ?? []) {
-          const hp = helperPower[corr.sourceId] ?? powerOf(corr.sourceId);
-          real += corr.sign === "-" ? -hp : hp;
-        }
-        // Kontextwert je Gerätetyp (Auto: SoC; sonst keiner vorerst).
-        let context: ConsumerEntry["context"];
-        if (src.deviceType === "car") {
-          const connected = (werte.connected ?? 0) > 0.5;
-          context = { label: "verbunden", value: connected, unit: "" };
-        }
-        const heuteVs = consumerDaySumsToday();
-        consumers.push({
-          id: src.id,
-          label: src.label,
-          deviceType: src.deviceType ?? "generic",
-          role: src.role,
-          icon: src.icon,
-          room: src.room,
-          power: real,
-          energyDay: (heuteVs[src.id] ?? 0) + (consumerVsAccum[src.id] ?? 0),
-          url: src.url,
-          extraLinks: src.extraLinks,
-          context,
-        });
-
+      case "waterTank":
+        liesWarmwasser(src, read.display, bilanz);
         break;
-      }
-      case "waterTank": {
-        // Warmwasserspeicher: ein oder zwei °C-Felder (oben, unten). Schweigt der Fühler, gilt der alte Wert nicht
-        // weiter.
-        const zuletzt = sourceStatus[src.id]?.lastSuccess;
-        if (zuletzt != null && Date.now() - zuletzt > Math.max(600_000, 5000 * (src.intervalSec || 60))) break;
-        if (src.id !== speicher(sources).id) break; // die Übersicht zeigt den Hauptspeicher
-        tankUp ??= zahlMit(read.display, "oben");
-        tankDown ??= zahlMit(read.display, "unten");
+      case "water":
+        liesWasserzaehler(src, read.display);
         break;
-      }
-      case "water": {
-        // Wasserzähler: Zählerstand (m³) aus dem konfigurierten Feld lesen und
-        // die Differenz zum letzten Stand als Liter in die laufende Viertelstunde
-        // buchen. Feldwert kann "512.3020" (AI-on-the-Edge main.value) sein.
-        const standM3 = zahlMit(read.display, "haupt") ?? NaN;
-        if (isFinite(standM3) && standM3 > 0) {
-          verarbeiteWasserstand(standM3, fortlaufend(src, "stand", standM3, false));
-        }
-        break;
-      }
-      case "brennstoff": // eigene Auswertung in takt.ts, zählt nicht in die Strombilanz
-        break;
-      case "info":
-      case "helper": {
-        // Hilfswert/Info: keine Bilanz- oder Übersichtswirkung. Die Leistung
-        // wurde oben bereits als helperPower erfasst (für Korrektur-Formeln und
-        // die Anzeige auf der Statusseite). "info" und "helper" sind dieselbe
-        // Rolle (info ist in helper aufgegangen).
-        break;
-      }
+      default:
+        // Alles andere zählt nicht in die Strombilanz. Geräte mit verknüpfter Strommessung stehen aber in der Liste.
+        if (istGeraetMitMessung(src)) bilanziereGeraet(src, power, bilanz);
     }
   }
 
-  live.gridPower = gridPower;
-  live.gridInTotal = gridIn;
-  live.gridOutTotal = gridOut;
-  live.pvPower = pvPower;
-  live.pvDcPower = pvDcPower;
-  live.batteryOutPower = batteryOutPower;
-  live.batteryInPower = batteryInPower;
-  live.batteryInPvPower = ladungAusSonne(batteryInPower, live.gridPower, pvPower - pvDcPower);
-  // §42c: Gesamtbezug aller Abnehmer (nur positiver Netzbezug; speist ein
-  // Abnehmer mit eigener PV selbst ein, zählt das nicht als Versorgung).
-  rechneSharing(gridPower, batteryOutPower);
-  live.batterySoC = batterySoC;
-  live.batteryVoltage = batteryVoltage;
-  // Prognostizierter Rest-PV-Ertrag des heutigen Tages (unskalierte Basis-
-  // Prognose ab der aktuellen Viertelstunde). Nur ~1x/Minute aus der DB laden.
-  {
-    const tnow = Date.now();
-    if (tnow - restPvCacheTs > 60_000) {
-      restPvCacheTs = tnow;
-      try {
-        const today = new Date().toLocaleDateString("sv-SE");
-        restPvCacheVal = Math.max(0, pvanlagen.loadStoredPrognose(today).remainingKwh);
-      } catch {
-        restPvCacheVal = 0;
-      }
-    }
+  return bilanz;
+}
 
-    live.restPvKwh = restPvCacheVal;
+// Prognostizierter Rest-PV-Ertrag des heutigen Tages, unskaliert ab der aktuellen Viertelstunde. Kommt höchstens einmal
+// je Minute aus der Datenbank.
+function aktualisiereRestPv(): void {
+  const tnow = Date.now();
+  if (tnow - restPvCacheTs > 60_000) {
+    restPvCacheTs = tnow;
+    try {
+      const today = new Date().toLocaleDateString("sv-SE");
+      restPvCacheVal = Math.max(0, pvanlagen.loadStoredPrognose(today).remainingKwh);
+    } catch {
+      restPvCacheVal = 0;
+    }
   }
 
-  // Speicher-SoC-Liste für die Übersicht: in DERSELBEN Reihenfolge wie die
-  // Speicher-Seite – erst alle AC-Speicher (acBattery, ohne die als reine
-  // Leistungsmessung verknüpften Shellys), dann alle DC-Speicher (dcBattery),
-  // jeweils in Konfigurationsreihenfolge. Nummeriert AC1/AC2/… bzw. DC1/DC2/…
-  // Je Speicher: SoC (null = n. v.) und vorzeichenbehaftete Leistung mit der
-  // Konvention „>0 = Ladung, <0 = Entladung" (power = null, wenn nicht bestimmbar).
-  sammleLadestaende();
-  live.tankUpTemp = tankUp;
-  live.tankDownTemp = tankDown;
-  live.consumers = consumers;
-  // Verbraucher-Energie der laufenden Viertelstunde fortschreiben (Integration).
-  accumulateConsumers(consumers);
-  accumulatePv(pvErzeuger);
-  // Tages-PV-Ertrag der integrated-Quellen per Leistungsintegration fortschreiben
-  // (migrationsfest, unabhängig von Zähler-Ankern). Analog zu pvEigenDayAccum:
-  // Reset beim Tageswechsel, Seed beim Programmstart aus den persistierten
-  // pv_viertelstunden. So entspricht pvDay auf der Übersicht dem tatsächlichen
-  // Ertrag (wie die Stromerzeugungsseite), auch direkt nach einer Datenübernahme.
-  zaehlePvErtrag(pvErzeuger);
+  live.restPvKwh = restPvCacheVal;
+}
 
-  // PV-Eigenverbrauch als zeitintegrierte Momentanleistung fortschreiben: die
-  // PV-AC-Leistung, die nicht ins Netz eingespeist wird. Beim Tageswechsel auf 0.
-  zaehleEigenverbrauch();
-
-  // --- Automatisierungsregeln auswerten (inkl. aller Push-Auslöser) ---
-  void evaluateAutomationRules(socBekannt ? batterySoC : null);
-
-  day.gridDayBezug = gridDayBezug;
-  day.gridDayEingespeist = gridDayEing;
+// Tageswerte für Übersicht, Bilanz und Abrechnung.
+function schreibeTageswerte(bilanz: Bilanz): void {
+  day.gridDayBezug = bilanz.gridDayBezug;
+  day.gridDayEingespeist = bilanz.gridDayEing;
   // pvDay = zählerbasierter Anteil (counter-Quellen, oben über dayDiff summiert)
   // + leistungsintegrierter Anteil der integrated-Quellen (migrationsfest). Ohne
   // Letzteres war pvDay auf der Übersicht viel zu klein, weil die integrated-
   // Anlagen (z.B. Growatt MOD/MIC) über den unzuverlässigen Zähler-Ankerpfad
   // liefen. Jetzt konsistent zum PV-Ertrag der Stromerzeugungsseite.
-  day.pvDay = pvDay + Math.max(0, pvIntegratedDayAccum);
-  day.pvDcDay = pvDcDay + Math.max(0, pvIntegratedDcDayAccum);
-  day.batteryOutDay = batteryOutDay;
-  day.batteryInDay = batteryInDay;
-  day.batteryInPvDay = batteryInDay * sonnenanteilLadung(live.batteryInPower, live.batteryInPvPower, now().date);
+  day.pvDay = bilanz.pvDay + Math.max(0, pvIntegratedDayAccum);
+  day.pvDcDay = bilanz.pvDcDay + Math.max(0, pvIntegratedDcDayAccum);
+  day.batteryOutDay = bilanz.batteryOutDay;
+  day.batteryInDay = bilanz.batteryInDay;
+  day.batteryInPvDay = bilanz.batteryInDay * sonnenanteilLadung(live.batteryInPower, live.batteryInPvPower, now().date);
 
   // Im Haus verbrauchter Anteil = im Haus genutzte PV (direkt) + im Haus genutzte
   // Batterie-Entladung.
@@ -1137,12 +1129,12 @@ function aggregate(): void {
   // (batteryOutDay) abzüglich des an §42c-Abnehmer gelieferten Batterie-Anteils.
   // Er stammt aus eigenen, migrationsfesten Ankern und bleibt unverändert.
   const pvEigenHeute = Math.max(0, pvEigenDayAccum);
-  const batt42cHeute = Math.min(day.batteryTo42cEnergy, batteryOutDay);
+  const batt42cHeute = Math.min(day.batteryTo42cEnergy, bilanz.batteryOutDay);
   // Speicher-Hausverbrauch heute. batteryOutDay wird bereits neustart-robust über
   // dayDiff/startDaySums aus den persistierten Tagessummen wiederhergestellt – es
   // ist daher KEIN zusätzlicher VS-Seed nötig (ein solcher würde den Speicher-
   // Anteil nach einem Neustart doppelt zählen).
-  const speicherHeute = Math.max(0, batteryOutDay - batt42cHeute);
+  const speicherHeute = Math.max(0, bilanz.batteryOutDay - batt42cHeute);
   // Für die Tagesbilanz (currentDayHistory/newDay) denselben Wert ablegen.
   day.speicherHausDay = speicherHeute;
   day.energyDayConsumed = pvEigenHeute + speicherHeute;
@@ -1170,7 +1162,56 @@ function aggregate(): void {
   // Haus genutzte PV – anders als die Tagesbilanz pvDay−eingespeist−pvDc, die
   // zeitversetzten Verbrauch/Erzeugung überschätzt.
   day.pvConsumedDayMonoton = Math.max(0, pvEigenDayAccum);
-  day.energyAutarkie = (day.energyDayConsumed / (day.energyDayConsumed + gridDayBezug || 1)) * 100;
+  day.energyAutarkie = (day.energyDayConsumed / (day.energyDayConsumed + bilanz.gridDayBezug || 1)) * 100;
+}
+
+// --- Aggregation über alle Quellen ---
+function aggregate(): void {
+  const bilanz = sammleBilanz();
+
+  live.gridPower = bilanz.gridPower;
+  live.gridInTotal = bilanz.gridIn;
+  live.gridOutTotal = bilanz.gridOut;
+  live.pvPower = bilanz.pvPower;
+  live.pvDcPower = bilanz.pvDcPower;
+  live.batteryOutPower = bilanz.batteryOutPower;
+  live.batteryInPower = bilanz.batteryInPower;
+  live.batteryInPvPower = ladungAusSonne(bilanz.batteryInPower, live.gridPower, bilanz.pvPower - bilanz.pvDcPower);
+  // §42c: Gesamtbezug aller Abnehmer (nur positiver Netzbezug; speist ein
+  // Abnehmer mit eigener PV selbst ein, zählt das nicht als Versorgung).
+  rechneSharing(bilanz.gridPower, bilanz.batteryOutPower);
+  live.batterySoC = bilanz.batterySoC;
+  live.batteryVoltage = bilanz.batteryVoltage;
+  aktualisiereRestPv();
+
+  // Speicher-SoC-Liste für die Übersicht: in DERSELBEN Reihenfolge wie die
+  // Speicher-Seite – erst alle AC-Speicher (acBattery, ohne die als reine
+  // Leistungsmessung verknüpften Shellys), dann alle DC-Speicher (dcBattery),
+  // jeweils in Konfigurationsreihenfolge. Nummeriert AC1/AC2/… bzw. DC1/DC2/…
+  // Je Speicher: SoC (null = n. v.) und vorzeichenbehaftete Leistung mit der
+  // Konvention „>0 = Ladung, <0 = Entladung" (power = null, wenn nicht bestimmbar).
+  sammleLadestaende();
+  live.tankUpTemp = bilanz.tankUp;
+  live.tankDownTemp = bilanz.tankDown;
+  live.consumers = bilanz.consumers;
+  // Verbraucher-Energie der laufenden Viertelstunde fortschreiben (Integration).
+  accumulateConsumers(bilanz.consumers);
+  accumulatePv(bilanz.pvErzeuger);
+  // Tages-PV-Ertrag der integrated-Quellen per Leistungsintegration fortschreiben
+  // (migrationsfest, unabhängig von Zähler-Ankern). Analog zu pvEigenDayAccum:
+  // Reset beim Tageswechsel, Seed beim Programmstart aus den persistierten
+  // pv_viertelstunden. So entspricht pvDay auf der Übersicht dem tatsächlichen
+  // Ertrag (wie die Stromerzeugungsseite), auch direkt nach einer Datenübernahme.
+  zaehlePvErtrag(bilanz.pvErzeuger);
+
+  // PV-Eigenverbrauch als zeitintegrierte Momentanleistung fortschreiben: die
+  // PV-AC-Leistung, die nicht ins Netz eingespeist wird. Beim Tageswechsel auf 0.
+  zaehleEigenverbrauch();
+
+  // --- Automatisierungsregeln auswerten (inkl. aller Push-Auslöser) ---
+  void evaluateAutomationRules(bilanz.socBekannt ? bilanz.batterySoC : null);
+
+  schreibeTageswerte(bilanz);
   // Tageskosten und Einspeisevergütung viertelstundengenau aus den
   // gespeicherten VS-Werten und Spotpreisen berechnen (on-the-fly, nicht
   // persistiert). Bis zum aktuellen Zeitpunkt des Tages aufsummiert.
@@ -1178,14 +1219,14 @@ function aggregate(): void {
 
   // Viertelstunden-Energiewerte fortschreiben (sobald die Zähler bereit sind).
   if (db.getInitDone()) {
-    lastCurTotals = { gridIn, gridOut, pvTotal, batteryOutTotal, pvDcTotal };
-    checkViertelstunde({
-      gridIn,
-      gridOut,
-      pvTotal,
-      batteryOutTotal,
-      pvDcTotal,
-    });
+    lastCurTotals = {
+      gridIn: bilanz.gridIn,
+      gridOut: bilanz.gridOut,
+      pvTotal: bilanz.pvTotal,
+      batteryOutTotal: bilanz.batteryOutTotal,
+      pvDcTotal: bilanz.pvDcTotal,
+    };
+    checkViertelstunde(lastCurTotals);
   }
 
   // Senken (emulierter Shelly Pro 3EM) mit den frischesten Werten neu berechnen.

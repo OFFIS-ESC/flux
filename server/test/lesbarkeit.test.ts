@@ -10,8 +10,8 @@ import { test } from "node:test";
 import ts from "typescript";
 import { dateien } from "../doku/erzeuge.js";
 
-const LANGE_ZEILEN = 458; // über 120 Zeichen, meist ein langer Text
-const LANGE_FUNKTIONEN = 99; // über 200 Zeilen
+const LANGE_ZEILEN = 1; // über 120 Zeichen, meist ein langer Text
+const LANGE_FUNKTIONEN = 1; // über 200 Zeilen
 
 const KURZE_NAMEN = 0; // ein oder zwei Zeichen in Blöcken über 10 Zeilen
 
