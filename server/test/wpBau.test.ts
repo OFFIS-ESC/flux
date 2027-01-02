@@ -5,7 +5,7 @@
 import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import * as A from "../src/anlage/modell.js";
+import * as A from "../src/gemeinsam/anlage/modell.js";
 import { anlagenBau, extras, kesselBau, ohneZentrale, quellenBau, unpassend, wpBau } from "../src/anlage/wpBau.js";
 import {
   mass,

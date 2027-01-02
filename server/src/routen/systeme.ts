@@ -4,7 +4,7 @@
 // Schnittstellen zu anderen Hauszentralen: Home Assistant, ioBroker und openHAB. Passwörter und Token
 // werden nie zurückgegeben.
 
-import { fluxRaum } from "../anlage/modell.js";
+import { fluxRaum } from "../gemeinsam/anlage/modell.js";
 import { ladeAnlage } from "../anlage/stand.js";
 import { Router, type Request, type Response } from "express";
 import { DEMO } from "../config.js";
@@ -19,7 +19,7 @@ import {
   type EinKonfig,
 } from "../homeassistant/eingang.js";
 import { ortVorschlag } from "../zuordnung.js";
-import { istSystem, SYSTEMNAME, type SystemArt } from "../systeme/ausdruck.js";
+import { istSystem, SYSTEMNAME, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import { ABFRAGE, AUSGANG } from "../systeme/ausgang.js";
 import { entitaeten, systemBereit } from "../systeme/zugriff.js";
 import { RESTSYSTEME, speichere, zugang, type RestSystem, type Zugang } from "../systeme/zugang.js";

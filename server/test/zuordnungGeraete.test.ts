@@ -6,7 +6,7 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { leiteAb } from "../src/anlage/ableiten.js";
-import { nimmAuf, pruefe, vorschlaege, type Anlage } from "../src/anlage/modell.js";
+import { nimmAuf, pruefe, vorschlaege, type Anlage } from "../src/gemeinsam/anlage/modell.js";
 import * as M from "../../web/src/anlage/messstellen.js";
 import { fluesse, knotenLive } from "../../web/src/anlage/fluss.js";
 import { stromBild, waermeBild } from "../../web/src/anlage/schema.js";

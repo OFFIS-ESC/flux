@@ -5,7 +5,13 @@
 
 import { useEffect, useId, useState } from "react";
 import type { Quelle } from "./quellenModell";
-import { kennungen, SYSTEMNAME, WERTBEISPIEL, WERTNAME, type SystemArt } from "./systeme/ausdruck";
+import {
+  kennungen,
+  SYSTEMNAME,
+  WERTBEISPIEL,
+  WERTNAME,
+  type SystemArt,
+} from "../../server/src/gemeinsam/systeme/ausdruck";
 import { Hinweisbox } from "./ui/Bausteine";
 import { Feld } from "./ui/Formular";
 

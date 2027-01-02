@@ -44,7 +44,7 @@ Hat ein Wert eine neue Bedeutung, kommt sie als `Zweck` in `server/src/sources.t
 3. Zugriff: Ohne weiteren Eintrag dürfen nur Verwalter. Für „Ansehen“ kommt sie in `LESEN`, für „Bedienen“ in `BEDIENEN` (`server/src/rechte.ts`). Vorher prüfen, dass die Antwort keine Zugangsdaten, Adressen oder persönlichen Angaben enthält.
 4. Antworten sind JSON mit `ok`. Bei Fehlern `{ ok: false, error }` mit einem Satz, der dem Nutzer hilft.
 
-Daten von außen nie ungeprüft speichern. Muster sind `lesAnlage()` in `server/src/anlage/modell.ts` und `liesPlan()` in `server/src/anlage/grundriss.ts`: Unbekanntes fällt weg, Zahlen haben Grenzen.
+Daten von außen nie ungeprüft speichern. Muster sind `lesAnlage()` in `server/src/gemeinsam/anlage/modell.ts` und `liesPlan()` in `server/src/gemeinsam/anlage/grundriss.ts`: Unbekanntes fällt weg, Zahlen haben Grenzen.
 
 ## Eine Seite
 
@@ -65,11 +65,10 @@ Daten von außen nie ungeprüft speichern. Muster sind `lesAnlage()` in `server/
 
 ## Ein Baustein im Anlagenmodell
 
-1. Art in `Art` und Eintrag in `ARTEN` (`server/src/anlage/modell.ts`): Bezeichnung, Fragen, erlaubte Ziele.
+1. Art in `Art` und Eintrag in `ARTEN` (`server/src/gemeinsam/anlage/modell.ts`): Bezeichnung, Fragen, erlaubte Ziele.
 2. Kachel in `KACHELN`, damit man ihn ankreuzen kann. Passt etwas technisch nicht zusammen, sagt das `pruefe()`.
-3. Datei unverändert nach `web/src/anlage/modell.ts` kopieren.
-4. Zeichnung in `web/src/anlage/schema.ts` und Zustand in `server/src/anlage/live.ts` prüfen. Meist ist dort nichts zu tun.
-5. Soll FLUX ihn aus Quellen vorschlagen? `server/src/anlage/ableiten.ts`.
+3. Zeichnung in `web/src/anlage/schema.ts` und Zustand in `server/src/anlage/live.ts` prüfen. Meist ist dort nichts zu tun.
+4. Soll FLUX ihn aus Quellen vorschlagen? `server/src/anlage/ableiten.ts`.
 
 Eine neue Frage zu einem vorhandenen Baustein ist nur ein weiteres Feld im selben Katalog. Nie eine stille Vorgabe setzen: Was nicht beantwortet ist, bleibt leer.
 

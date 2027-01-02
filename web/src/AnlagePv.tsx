@@ -7,7 +7,14 @@
 import { zahlText } from "./chartUtils";
 import type { AnlageStand } from "./anlageStand";
 import type { Setze } from "./AnlageTeile";
-import { neuesTeil, neueId, setzeStraenge, strangKwp, type Strang, type Teil } from "./anlage/modell";
+import {
+  neuesTeil,
+  neueId,
+  setzeStraenge,
+  strangKwp,
+  type Strang,
+  type Teil,
+} from "../../server/src/gemeinsam/anlage/modell";
 import { Karte } from "./ui/Bausteine";
 import { Formular, ZahlFeld } from "./ui/Formular";
 import { sende } from "./rahmen/server";

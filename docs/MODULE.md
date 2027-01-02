@@ -121,18 +121,14 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Server: Gebäude und Anlagen
 
-`server/src/anlage`, 16 Dateien
+`server/src/anlage`, 12 Dateien
 
 | Datei | Aufgabe |
 |---|---|
 | [ableiten.ts](../server/src/anlage/ableiten.ts) | Entwurf des Anlagenmodells aus vorhandenen Quellen. |
-| [dach.ts](../server/src/anlage/dach.ts) | Dachgeometrie aus den Angaben zum Haus: Form, Neigung, Höhe und wie hoch das Dach an einem Punkt ist. Wände und Decken werden daran abgeschnitten. Diese Datei liegt gleichlautend in web/src/anlage und server/src/anlage, test/heizlast.test.ts prüft das. |
-| [grundriss.ts](../server/src/anlage/grundriss.ts) | Grundriss: Räume als Vielecke je Geschoss. Daraus folgen Außenwände mit Richtung, Böden, Decken und Dach. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/grundriss.test.ts prüft das. Sie importiert nur huelle.ts. |
 | [heizflaechen.ts](../server/src/anlage/heizflaechen.ts) | Reichen die Heizflächen? Aus Heizlast und Heizflächen folgen je Raum die nötige Vorlauftemperatur und die Wassermenge. |
 | [heizlast.ts](../server/src/anlage/heizlast.ts) | Heizlast je Raum aus der Gebäudehülle. Eine Schätzung für Betrieb und Verständnis, kein Nachweis nach DIN EN 12831: Wärme zwischen beheizten Räumen zählt nur mit, wenn der Grundriss gezeichnet ist. Aufheizzuschläge und Sonne bleiben außen vor. |
-| [huelle.ts](../server/src/anlage/huelle.ts) | Gebäudehülle: Aufbauten des Hauses und Außenflächen je Raum. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/heizlast.test.ts prüft das. Sie importiert nichts. |
 | [live.ts](../server/src/anlage/live.ts) | Was tun die Geräte der Anlage gerade? Gelesen wird nur, was über die Verbindungen eines Geräts bekannt ist, und zwar nach Rolle, Größe und Bedeutung, nie nach Namen. Was niemand misst, bleibt unbekannt (null) und wird nicht vermutet. |
-| [modell.ts](../server/src/anlage/modell.ts) | Anlagenmodell: Was steht im Haus, und wie ist es verbunden? Unabhängig davon, was gemessen wird. |
 | [netz.ts](../server/src/anlage/netz.ts) | Was die Netzsteuerung aus Gebäude & Anlagen übernimmt: welche Geräte die Steuerbox begrenzt, die zugesicherte Mindestleistung und die Nennleistung der Wechselrichter. Zugeordnet wird nur über Quellen und Häkchen, die der Nutzer selbst gesetzt hat. |
 | [normaussen.ts](../server/src/anlage/normaussen.ts) | Normaußentemperatur für die Heizlast. Sie steht in der DIN/TS 12831-1 je Postleitzahl, die Tabelle darf FLUX nicht mitliefern. Deshalb trägt der Nutzer sie einmal ein. Bis dahin gilt eine Annahme, und die Oberfläche sagt das deutlich. |
 | [pvStraenge.ts](../server/src/anlage/pvStraenge.ts) | PV-Anlagen stehen im Anlagenmodell. Ihre Modulstränge braucht die Ertragsprognose, deshalb liegen sie weiter dort (pvanlagen.ts), mit derselben Kennung wie bisher, damit gespeicherte Prognosen dazugehören. |
@@ -169,6 +165,33 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [viertelstunden.ts](../server/src/db/viertelstunden.ts) | Viertelstundenwerte von Haus, Geräten, PV und Energy Sharing. |
 | [waermepumpe.ts](../server/src/db/waermepumpe.ts) | Messwerte und Kennzahlen von Geräten, Wärmepumpe und Warmwasser. |
 | [wasser.ts](../server/src/db/wasser.ts) | Wasserzähler. |
+
+## Gemeinsam: Gebäude und Anlagen
+
+`server/src/gemeinsam/anlage`, 4 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [dach.ts](../server/src/gemeinsam/anlage/dach.ts) | Dachgeometrie aus den Angaben zum Haus: Form, Neigung, Höhe und wie hoch das Dach an einem Punkt ist. Wände und Decken werden daran abgeschnitten. Diese Datei liegt gleichlautend in web/src/anlage und server/src/anlage, test/heizlast.test.ts prüft das. |
+| [grundriss.ts](../server/src/gemeinsam/anlage/grundriss.ts) | Grundriss: Räume als Vielecke je Geschoss. Daraus folgen Außenwände mit Richtung, Böden, Decken und Dach. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/grundriss.test.ts prüft das. Sie importiert nur huelle.ts. |
+| [huelle.ts](../server/src/gemeinsam/anlage/huelle.ts) | Gebäudehülle: Aufbauten des Hauses und Außenflächen je Raum. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/heizlast.test.ts prüft das. Sie importiert nichts. |
+| [modell.ts](../server/src/gemeinsam/anlage/modell.ts) | Anlagenmodell: Was steht im Haus, und wie ist es verbunden? Unabhängig davon, was gemessen wird. |
+
+## Gemeinsam: Saugroboter
+
+`server/src/gemeinsam/sauger`, 1 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [lage.ts](../server/src/gemeinsam/sauger/lage.ts) | Karte des Roboters auf den Grundriss legen. Der Grundriss gilt, die Karte wird gedreht, verschoben und wenn nötig leicht gestreckt. Diese Datei liegt gleichlautend in server/src/sauger und web/src/sauger, test/sauger.test.ts prüft das. |
+
+## Gemeinsam: andere Systeme
+
+`server/src/gemeinsam/systeme`, 1 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [ausdruck.ts](../server/src/gemeinsam/systeme/ausdruck.ts) | Andere Hauszentralen (Home Assistant, ioBroker, openHAB): Namen und die Schreibweise ihrer Werte. |
 
 ## Server: Home Assistant
 
@@ -238,7 +261,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## server/src/sauger
 
-`server/src/sauger`, 9 Dateien
+`server/src/sauger`, 8 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -247,19 +270,17 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [cloud.ts](../server/src/sauger/cloud.ts) | Zugang zur Cloud von Dreame und Mova: Anmeldung, Geräteliste, Messwerte, Befehle, Reinigungsverlauf und Kartendateien. Der Roboter hat keine offene Schnittstelle im Heimnetz, deshalb führt der Weg über den Hersteller. |
 | [dreame.ts](../server/src/sauger/dreame.ts) | Saugroboter von Dreame und Mova über die Cloud des Herstellers. Nummern und Bedeutung der Werte stehen in protokoll.ts. |
 | [karte.ts](../server/src/sauger/karte.ts) | Gespeicherte und laufende Karte eines Saugroboters lesen. Der Roboter zählt in Millimetern, x nach rechts und y nach oben. Aufbau der Dateien nach github.com/Tasshack/dreame-vacuum (MIT, Copyright (c) 2022 Tasshack). |
-| [lage.ts](../server/src/sauger/lage.ts) | Karte des Roboters auf den Grundriss legen. Der Grundriss gilt, die Karte wird gedreht, verschoben und wenn nötig leicht gestreckt. Diese Datei liegt gleichlautend in server/src/sauger und web/src/sauger, test/sauger.test.ts prüft das. |
 | [protokoll.ts](../server/src/sauger/protokoll.ts) | Saugroboter von Dreame und Mova: Nummern der Messwerte und Befehle (MIOT, „siid.piid“) und ihre Bedeutung auf Deutsch. |
 | [sauger.ts](../server/src/sauger/sauger.ts) | Saugroboter abfragen und steuern: Zustand, Karte, Start einer Reinigung, Warteschlange, Wochenplan und Aufzeichnung der Fahrten. |
 | [valetudo.ts](../server/src/sauger/valetudo.ts) | Saugroboter mit Valetudo, der freien Software, die die Cloud des Herstellers ersetzt (valetudo.cloud). FLUX spricht im Heimnetz direkt mit dem Roboter, gleich welcher Marke er ist. Was er kann, nennt er selbst („Capabilities“), danach richtet sich FLUX. |
 
 ## Server: andere Systeme
 
-`server/src/systeme`, 7 Dateien
+`server/src/systeme`, 6 Dateien
 
 | Datei | Aufgabe |
 |---|---|
 | [abfrage.ts](../server/src/systeme/abfrage.ts) | Hält die Werte von ioBroker oder openHAB aktuell: einmal alles lesen, danach alle paar Sekunden nachfragen. Was die beiden unterscheidet, steht in iobroker.ts und openhab.ts. |
-| [ausdruck.ts](../server/src/systeme/ausdruck.ts) | Andere Hauszentralen (Home Assistant, ioBroker, openHAB): Namen und die Schreibweise ihrer Werte. |
 | [ausgang.ts](../server/src/systeme/ausgang.ts) | Werte von FLUX an ioBroker und openHAB senden und freigegebene Befehle von dort annehmen. |
 | [iobroker.ts](../server/src/systeme/iobroker.ts) | Werte aus ioBroker lesen und dort schalten, über den Adapter „REST-API“ (iobroker.rest-api, Port 8093). |
 | [openhab.ts](../server/src/systeme/openhab.ts) | Items aus openHAB lesen und dort schalten, über die eingebaute REST-Schnittstelle (Port 8080). |
@@ -442,17 +463,13 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Gebäude und Anlagen
 
-`web/src/anlage`, 10 Dateien
+`web/src/anlage`, 6 Dateien
 
 | Datei | Aufgabe |
 |---|---|
-| [dach.ts](../web/src/anlage/dach.ts) | Dachgeometrie aus den Angaben zum Haus: Form, Neigung, Höhe und wie hoch das Dach an einem Punkt ist. Wände und Decken werden daran abgeschnitten. Diese Datei liegt gleichlautend in web/src/anlage und server/src/anlage, test/heizlast.test.ts prüft das. |
 | [fluss.ts](../web/src/anlage/fluss.ts) | Vom Zustand der Geräte zu den Leitungen: Wo fließt gerade etwas, und in welche Richtung? Eine Leitung gilt nur dann als aktiv, wenn das aus Messwerten folgt. |
-| [grundriss.ts](../web/src/anlage/grundriss.ts) | Grundriss: Räume als Vielecke je Geschoss. Daraus folgen Außenwände mit Richtung, Böden, Decken und Dach. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/grundriss.test.ts prüft das. Sie importiert nur huelle.ts. |
 | [heizkoerper.ts](../web/src/anlage/heizkoerper.ts) | Normwärmeleistung eines Heizkörpers aus seinen Maßen, bei 75/65/20 °C. Ein Richtwert für alle, die kein Datenblatt haben. Diese Datei importiert nichts, test/heizkoerper.test.ts prüft sie. |
-| [huelle.ts](../web/src/anlage/huelle.ts) | Gebäudehülle: Aufbauten des Hauses und Außenflächen je Raum. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/heizlast.test.ts prüft das. Sie importiert nichts. |
 | [messstellen.ts](../web/src/anlage/messstellen.ts) | Messstellen: Welche Werte gehören zu einem Gerät der Anlage, wofür braucht FLUX sie, und woher kommen sie? |
-| [modell.ts](../web/src/anlage/modell.ts) | Anlagenmodell: Was steht im Haus, und wie ist es verbunden? Unabhängig davon, was gemessen wird. |
 | [modell3d.ts](../web/src/anlage/modell3d.ts) | Aus Grundriss, Raumhöhen, Fenstern und Dachangaben wird ein räumliches Modell des Hauses. Hier entsteht nur die Geometrie, gezeichnet wird sie in Haus3D.tsx. Was fehlt oder angenommen ist, steht in `hinweise`, damit niemand eine Annahme für eine Messung hält. |
 | [schema.ts](../web/src/anlage/schema.ts) | Vom Anlagenmodell zum Bild: Spalten, Reihenfolge und Leitungswege nach festen Regeln, für jedes Haus dieselben. Hier wird nur gerechnet, gezeichnet wird in AnlagenSchema.tsx. |
 | [schrittstand.ts](../web/src/anlage/schrittstand.ts) | Was fehlt in den Schritten Haus, Räume und Grundriss noch? „Weiß ich nicht“ gilt als beantwortet. |
@@ -467,7 +484,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## web/src/sauger
 
-`web/src/sauger`, 9 Dateien
+`web/src/sauger`, 8 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -479,18 +496,16 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [Stufen.tsx](../web/src/sauger/Stufen.tsx) | Ablauf, Saugkraft, Wasser und Durchgänge einer Reinigung. |
 | [Wochenplan.tsx](../web/src/sauger/Wochenplan.tsx) | Wochenplan der Saugroboter. Am Rechner ein Raster, in dem sich Termine ziehen lassen, am Handy eine Liste je Tag. |
 | [daten.ts](../web/src/sauger/daten.ts) | Saugroboter: Daten vom Server und gemeinsame Texte. |
-| [lage.ts](../web/src/sauger/lage.ts) | Karte des Roboters auf den Grundriss legen. Der Grundriss gilt, die Karte wird gedreht, verschoben und wenn nötig leicht gestreckt. Diese Datei liegt gleichlautend in server/src/sauger und web/src/sauger, test/sauger.test.ts prüft das. |
 
 ## web/src/systeme
 
-`web/src/systeme`, 5 Dateien
+`web/src/systeme`, 4 Dateien
 
 | Datei | Aufgabe |
 |---|---|
 | [RestZugang.tsx](../web/src/systeme/RestZugang.tsx) | Zugang zu ioBroker oder openHAB. Derselbe für beide Richtungen, auf „Quellen“ und „Senken“. |
 | [SystemQuellen.tsx](../web/src/systeme/SystemQuellen.tsx) | Karte „Andere Systeme“ auf der Seite „Quellen“: Home Assistant, ioBroker und openHAB verbinden und Geräte von dort übernehmen. |
 | [SystemSenken.tsx](../web/src/systeme/SystemSenken.tsx) | Karte „Andere Systeme“ auf der Seite „Senken“: Werte von FLUX an Home Assistant, ioBroker und openHAB senden und festlegen, was sich von dort bedienen lässt. |
-| [ausdruck.ts](../web/src/systeme/ausdruck.ts) | Andere Hauszentralen (Home Assistant, ioBroker, openHAB): Namen und die Schreibweise ihrer Werte. |
 | [gemeinsam.tsx](../web/src/systeme/gemeinsam.tsx) | Andere Hauszentralen: gemeinsame Bausteine für „Quellen“ und „Senken“ und der Stand aller drei. |
 
 ## Oberfläche: gemeinsame Bausteine

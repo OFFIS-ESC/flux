@@ -60,7 +60,7 @@ test("Demo nutzt eine eigene Datenbank mit Verlauf", () => {
 
 test("Demo zeigt eine vollständig erfasste, bestätigte Anlage", async () => {
   const { ladeAnlage } = await import("../src/anlage/speicher.js");
-  const { pruefe, offen, fehlende } = await import("../src/anlage/modell.js");
+  const { pruefe, offen, fehlende } = await import("../src/gemeinsam/anlage/modell.js");
   const { entwurf } = await import("../src/anlage/speicher.js");
   const a = ladeAnlage()!;
   assert.equal(a.bestaetigt, true);

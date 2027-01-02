@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fehltIm } from "../../web/src/anlage/schrittstand.js";
-import { lesAnlage } from "../src/anlage/modell.js";
+import { lesAnlage } from "../src/gemeinsam/anlage/modell.js";
 
 test("Schritte: Was fehlt noch bei Haus, Räumen und Grundriss?", () => {
   const a = (x: object) => lesAnlage({ version: 1, teile: [], ...x }) as never;

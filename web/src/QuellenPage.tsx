@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { effectiveIcon } from "./iconDefaults";
 import { QuellenDetail } from "./QuellenDetail";
-import { ARTEN, type Anlage } from "./anlage/modell";
+import { ARTEN, type Anlage } from "../../server/src/gemeinsam/anlage/modell";
 import {
   ABSCHNITTE,
   abschnitt,
@@ -22,7 +22,7 @@ import { UEBERGABE } from "./AnlageMesswerte";
 import { anbindung, freieAnbindung, netzKonflikt, neueQuelle, rolle, type Quelle } from "./quellenModell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { SpeicherLeiste } from "./ui/entwurf";
-import { SYSTEMNAME } from "./systeme/ausdruck";
+import { SYSTEMNAME } from "../../server/src/gemeinsam/systeme/ausdruck";
 import { SystemQuellen } from "./systeme/SystemQuellen";
 import type { SourceStatus } from "./types";
 import type { Erklaerung } from "./ui/Fehlerhinweis";

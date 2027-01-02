@@ -3,11 +3,11 @@
 
 // Beheizte Räume aus den Thermostaten der Zentralen (Quellen mit der Rolle "ccuHub"). Ob sie von Homematic oder aus
 // Home Assistant kommen, spielt hier keine Rolle mehr.
-import { istSystem, SYSTEMNAME } from "./systeme/ausdruck.js";
+import { istSystem, SYSTEMNAME } from "./gemeinsam/systeme/ausdruck.js";
 import { getAllHubSubDevices, type HubSubDevice } from "./ccu.js";
 import { getAllAirStates } from "./airsensor.js";
 import { bestaetigt } from "./anlage/stand.js";
-import { aktiv as aktiveTeile, type ExternerRaum } from "./anlage/modell.js";
+import { aktiv as aktiveTeile, type ExternerRaum } from "./gemeinsam/anlage/modell.js";
 import * as db from "./db.js";
 import { getAllHueSubDevices } from "./hue.js";
 import { getAllAcStates } from "./mitsubishiac.js";

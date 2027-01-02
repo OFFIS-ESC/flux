@@ -95,7 +95,8 @@ if (formen.length) {
 }
 
 for (const projekt of ["server", "web"]) {
-  if ([...dateien].some((d) => d.startsWith(`${projekt}/`))) {
+  // Gemeinsame Dateien nutzen beide.
+  if ([...dateien].some((d) => d.startsWith(`${projekt}/`) || d.startsWith("server/src/gemeinsam/"))) {
     pruefe(`Typen ${projekt}`, projekt, "typescript/bin/tsc", "--noEmit", "-p", ".");
   }
 }

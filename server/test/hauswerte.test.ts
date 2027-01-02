@@ -4,7 +4,7 @@
 import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { lesAnlage, type Anlage } from "../src/anlage/modell.js";
+import { lesAnlage, type Anlage } from "../src/gemeinsam/anlage/modell.js";
 import { sonnenFenster } from "../src/anlage/sonne.js";
 import * as db from "../src/db.js";
 import { beheizteFlaeche, hauswerte, sonneJetzt, waermeAusHuelle } from "../src/hauswerte.js";

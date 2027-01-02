@@ -4,7 +4,7 @@
 // Was die Netzsteuerung aus Gebäude & Anlagen übernimmt: welche Geräte die Steuerbox begrenzt, die zugesicherte
 // Mindestleistung und die Nennleistung der Wechselrichter. Zugeordnet wird nur über Quellen und Häkchen, die der Nutzer
 // selbst gesetzt hat.
-import { aktiv, teil, type Anlage, type Art, type Teil } from "./modell.js";
+import { aktiv, teil, type Anlage, type Art, type Teil } from "../gemeinsam/anlage/modell.js";
 import { bestaetigt, teilZu } from "./stand.js";
 
 export const BEZIEHT: Art[] = ["waermepumpe", "heizstab", "klima", "wallbox", "batterie"];

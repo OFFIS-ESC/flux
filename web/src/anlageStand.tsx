@@ -4,8 +4,8 @@
 // Anlagenmodell laden und jede Änderung sofort speichern.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { leereAnlage, type Anlage, type Strang, type Vorschlag } from "./anlage/modell";
-import { pruefe } from "./anlage/modell";
+import { leereAnlage, type Anlage, type Strang, type Vorschlag } from "../../server/src/gemeinsam/anlage/modell";
+import { pruefe } from "../../server/src/gemeinsam/anlage/modell";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
 import { sende } from "./rahmen/server";
 

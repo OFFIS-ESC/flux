@@ -5,7 +5,7 @@
 // bestätigten Anlage. Was dort nicht steht, bleibt `null`, die Oberfläche zeichnet dann den üblichen Fall. Gegenstück:
 // web/src/wpBau.ts.
 
-import { teil, type Anlage, type Teil } from "./modell.js";
+import { teil, type Anlage, type Teil } from "../gemeinsam/anlage/modell.js";
 import type { SourceConfig } from "../sources.js";
 import { teilZu } from "./stand.js";
 

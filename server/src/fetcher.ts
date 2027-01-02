@@ -6,8 +6,8 @@
 
 import { leseHaus } from "./homeassistant/hausgeraete.js";
 import { wallboxZustand } from "./homeassistant/geraetearten.js";
-import type { SystemArt } from "./systeme/ausdruck.js";
-import { istSystem } from "./systeme/ausdruck.js";
+import type { SystemArt } from "./gemeinsam/systeme/ausdruck.js";
+import { istSystem } from "./gemeinsam/systeme/ausdruck.js";
 import { entitaeten, leseSystem } from "./systeme/zugriff.js";
 import type { SourceConfig, Metric } from "./sources.js";
 import type { Anzeige } from "./zuordnung.js";

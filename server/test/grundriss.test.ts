@@ -2,7 +2,6 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   wandTeile,
@@ -20,8 +19,8 @@ import {
   uebernehme,
   type Plan,
   type Punkt,
-} from "../src/anlage/grundriss.js";
-import { lesAnlage } from "../src/anlage/modell.js";
+} from "../src/gemeinsam/anlage/grundriss.js";
+import { lesAnlage } from "../src/gemeinsam/anlage/modell.js";
 
 const q = (x: number, y: number, b: number, h: number): Punkt[] => [
   [x, y],
@@ -40,12 +39,6 @@ const haus = (ids: string[], x = {}, geschoss: Record<string, string> = {}) => (
 
 const wand = (e: ReturnType<typeof auswerten>, raum: string, azimut: number) =>
   e.find((r) => r.raum === raum)!.flaechen.find((f) => f.art === "wand" && f.azimut === azimut)?.laenge;
-
-test("Grundriss: Server und Oberfläche rechnen gleich", () =>
-  assert.equal(
-    readFileSync("src/anlage/grundriss.ts", "utf8"),
-    readFileSync("../web/src/anlage/grundriss.ts", "utf8"),
-  ));
 
 test("Grundriss: Innenmaße, Hausecken bekommen die Wanddicke dazu, Innenwände zählen nicht", () => {
   // Haus 10 x 8 m außen, 40 cm Außenwand, 20 cm Innenwand: Räume innen 4,5 und 4,5 m breit, 7,2 m tief

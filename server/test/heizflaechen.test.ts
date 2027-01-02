@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gelieferterVorlauf, heizflaechen, kennwert, kurvenwert, uebertemperatur } from "../src/anlage/heizflaechen.js";
 import { heizlast } from "../src/anlage/heizlast.js";
-import { lesAnlage } from "../src/anlage/modell.js";
+import { lesAnlage } from "../src/gemeinsam/anlage/modell.js";
 
 const nah = (x: number | null | undefined, y: number, d: number) =>
   assert.ok(x != null && Math.abs(x - y) <= d, `${x} statt ${y}`);

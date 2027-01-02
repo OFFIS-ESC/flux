@@ -7,7 +7,7 @@
 import { DEMO } from "../config.js";
 import { erklaere } from "../fehlertexte.js";
 import { behoben, mitTechnik, stoerung } from "../stoerungen.js";
-import { SYSTEMNAME } from "./ausdruck.js";
+import { SYSTEMNAME } from "../gemeinsam/systeme/ausdruck.js";
 import {
   domaene,
   fehlt,

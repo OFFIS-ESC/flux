@@ -21,7 +21,7 @@ import {
   type Anlage,
   type Art,
   type Teil,
-} from "./modell.js";
+} from "../../../server/src/gemeinsam/anlage/modell.js";
 
 export interface Port {
   id: string;

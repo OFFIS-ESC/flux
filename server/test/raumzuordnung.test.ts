@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bildRahmen, liesPlan, skaliere, type PlanBild } from "../src/anlage/grundriss.js";
+import { bildRahmen, liesPlan, skaliere, type PlanBild } from "../src/gemeinsam/anlage/grundriss.js";
 import {
   externVerworfen,
   fluxRaum,
@@ -12,7 +12,7 @@ import {
   loeseRaum,
   ordneRaumZu,
   type ExternerRaum,
-} from "../src/anlage/modell.js";
+} from "../src/gemeinsam/anlage/modell.js";
 import { externeRaeume, type RaumGeraet } from "../src/raeume.js";
 
 const r = (system: string, name: string, geraete: string[] = [], geschoss?: string): ExternerRaum => ({

@@ -38,7 +38,7 @@ import {
   type Bereich,
   type Teil,
   type Vorschlag,
-} from "./anlage/modell";
+} from "../../server/src/gemeinsam/anlage/modell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 
 type Schritt =

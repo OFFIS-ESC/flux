@@ -4,7 +4,7 @@
 // Maße des Wärmespeichers: Volumen, Höhe der Fühler und Einbauhöhe des Heizstabs. Daraus folgt, wie viel Wärme im
 // Speicher steckt und welchen Teil des Wassers der Heizstab erwärmt.
 
-import { aendere, aktiv, teil, type Anlage, type Teil, type Wert } from "./anlage/modell";
+import { aendere, aktiv, teil, type Anlage, type Teil, type Wert } from "../../server/src/gemeinsam/anlage/modell";
 import { lageVon } from "./anlage/schema";
 import type { Setze } from "./AnlageTeile";
 import { zahlText } from "./chartUtils";

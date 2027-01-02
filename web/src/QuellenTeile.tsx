@@ -4,7 +4,7 @@
 // Teile des Quellen-Editors: Auswahl der aufzuzeichnenden Messwerte, Felder mit
 // JSON-Pfad, Pumpenkennlinie und der Abrufstatus einzelner Dienste.
 
-import { istSystem, rechnung, WERTNAME, type SystemArt } from "./systeme/ausdruck";
+import { istSystem, rechnung, WERTNAME, type SystemArt } from "../../server/src/gemeinsam/systeme/ausdruck";
 import { useEffect, useMemo, useState } from "react";
 import { zahlText } from "./chartUtils";
 import { Hinweisbox, Klappzeile, Werteliste } from "./ui/Bausteine";

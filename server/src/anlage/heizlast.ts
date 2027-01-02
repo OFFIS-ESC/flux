@@ -4,10 +4,19 @@
 // Heizlast je Raum aus der Gebäudehülle. Eine Schätzung für Betrieb und Verständnis, kein Nachweis nach DIN EN 12831:
 // Wärme zwischen beheizten Räumen zählt nur mit, wenn der Grundriss gezeichnet ist. Aufheizzuschläge und Sonne bleiben
 // außen vor. Reine Rechnung, ohne Datenbank und Netz.
-import { wandModell, wandM2 } from "./dach.js";
-import { nachbarn } from "./grundriss.js";
-import { AUFBAUTEN, FLAECHEN, HOEHE, bruttoM2, nettoM2, oeffnungM2, vorlage, type Flaeche } from "./huelle.js";
-import { aktiv, type Anlage, type Teil } from "./modell.js";
+import { wandModell, wandM2 } from "../gemeinsam/anlage/dach.js";
+import { nachbarn } from "../gemeinsam/anlage/grundriss.js";
+import {
+  AUFBAUTEN,
+  FLAECHEN,
+  HOEHE,
+  bruttoM2,
+  nettoM2,
+  oeffnungM2,
+  vorlage,
+  type Flaeche,
+} from "../gemeinsam/anlage/huelle.js";
+import { aktiv, type Anlage, type Teil } from "../gemeinsam/anlage/modell.js";
 
 export const LUFT = 0.34; // Wh/(m³K)
 

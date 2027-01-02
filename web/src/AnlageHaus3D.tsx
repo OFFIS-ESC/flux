@@ -8,7 +8,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { Angaben } from "./AnlageTeile";
 import type { AnlageStand } from "./anlageStand";
 import { baueModell, zeichenbar, type Hinweis3D } from "./anlage/modell3d";
-import { ARTEN, DACH, GEBAEUDE, wertText, type Anlage } from "./anlage/modell";
+import { ARTEN, DACH, GEBAEUDE, wertText, type Anlage } from "../../server/src/gemeinsam/anlage/modell";
 import { zahlText } from "./chartUtils";
 import { Karte, Klappzeile, Umschalter } from "./ui/Bausteine";
 

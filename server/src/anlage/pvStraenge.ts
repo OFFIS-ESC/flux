@@ -6,7 +6,7 @@
 // Baustein und ein Eintrag der Prognose über die gemerkte Kennung oder über eine gemeinsame Quelle, nie über den Namen.
 import { getSources } from "../poller.js";
 import { loadPvAnlagen, prognoseBald, savePvAnlagen, type PvAnlage } from "../pvanlagen.js";
-import { setzeStraenge, strangKwp, type Anlage, type Strang, type Teil } from "./modell.js";
+import { setzeStraenge, strangKwp, type Anlage, type Strang, type Teil } from "../gemeinsam/anlage/modell.js";
 
 const pvTeile = (a: Anlage): Teil[] => a.teile.filter((t) => t.art === "pv");
 

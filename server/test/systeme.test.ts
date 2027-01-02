@@ -4,11 +4,10 @@
 // ioBroker und openHAB: nach denselben Grundsätzen wie Home Assistant lesen, schalten und beliefern.
 import "./hilfen.js";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { ioBroker, openHab } from "./systemeNachbau.js";
 
-const A = await import("../src/systeme/ausdruck.js");
+const A = await import("../src/gemeinsam/systeme/ausdruck.js");
 const Z = await import("../src/systeme/zugriff.js");
 const X = await import("../src/systeme/ausgang.js");
 const Zu = await import("../src/systeme/zugang.js");
@@ -71,12 +70,6 @@ const q = (connection: string, jsonPath: string, x = {}) =>
   }) as any;
 
 const lies = (c: string, p: string) => Object.values(Z.leseSystem(q(c, p)).doc)[0];
-
-test("Schreibweise ist in Server und Oberfläche gleich", () =>
-  assert.equal(
-    readFileSync("src/systeme/ausdruck.ts", "utf8"),
-    readFileSync("../web/src/systeme/ausdruck.ts", "utf8"),
-  ));
 
 test("Adressen mit üblichem Port", () => {
   for (const [a, e, b] of [

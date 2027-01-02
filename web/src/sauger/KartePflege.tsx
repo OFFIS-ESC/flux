@@ -5,7 +5,7 @@
 // bearbeiten.
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { innen, type Punkt } from "../anlage/grundriss";
+import { innen, type Punkt } from "../../../server/src/gemeinsam/anlage/grundriss";
 import { zahlText } from "../chartUtils";
 import { Hinweisbox, Karte, Umschalter, type Rueckmeldung } from "../ui/Bausteine";
 import { Mehrfach } from "../ui/Formular";
@@ -23,7 +23,7 @@ import {
   type Zuordnung,
 } from "./daten";
 import { GeschossPlan, PlanLegende, ZonenBild, zonenEck } from "./GeschossPlan";
-import { stelle, zumPlan, zumRoboter, type Passung } from "./lage";
+import { stelle, zumPlan, zumRoboter, type Passung } from "../../../server/src/gemeinsam/sauger/lage";
 
 const KEINE: Passung = { dreh: 0, x: 0, y: 0, mass: 1 };
 const mitteVon = (k: RoboKarte): Punkt => [k.links + (k.b * k.raster) / 2, k.unten + (k.h * k.raster) / 2];

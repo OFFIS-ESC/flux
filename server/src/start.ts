@@ -39,7 +39,7 @@ import { reconcileMqtt } from "./mqttClient.js";
 import { sperreBroker, startMqttBroker } from "./mqttbroker.js";
 import { notifyTransition } from "./notify.js";
 import { autoZustand } from "./homeassistant/geraetearten.js";
-import { istSystem } from "./systeme/ausdruck.js";
+import { istSystem } from "./gemeinsam/systeme/ausdruck.js";
 import { starteSysteme } from "./systeme/ausgang.js";
 import { systemStandort } from "./systeme/zugriff.js";
 import { readSource } from "./fetcher.js";

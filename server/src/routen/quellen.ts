@@ -4,7 +4,7 @@
 // Schnittstellen für Messquellen, Räume und Schalter.
 
 import { erklaere } from "../fehlertexte.js";
-import { istSystem, SYSTEMNAME } from "../systeme/ausdruck.js";
+import { istSystem, SYSTEMNAME } from "../gemeinsam/systeme/ausdruck.js";
 import { Router } from "express";
 import { pollAir } from "../airsensor.js";
 import { pollSauger } from "../sauger/sauger.js";

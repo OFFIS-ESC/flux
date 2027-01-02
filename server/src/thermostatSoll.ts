@@ -5,7 +5,7 @@
 // bei offenem Fenster stellen Thermostate herunter. Es zählt der Median der letzten Tage, ein einzelner heißer Abend
 // verschiebt nichts.
 import * as db from "./db.js";
-import type { Anlage } from "./anlage/modell.js";
+import type { Anlage } from "./gemeinsam/anlage/modell.js";
 import { ladeAnlage } from "./anlage/speicher.js";
 import { raumGeraete, raumWerte } from "./raeume.js";
 

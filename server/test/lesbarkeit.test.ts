@@ -93,9 +93,10 @@ test("Keine neuen Funktionen über 200 Zeilen", () => {
   assert.ok(lang.length <= LANGE_FUNKTIONEN, `${lang.length} statt höchstens ${LANGE_FUNKTIONEN}:\n${lang.join("\n")}`);
 });
 
-test("Gemeinsame Dateien sind in Server und Oberfläche gleich", () => {
-  const anlage = ["modell", "huelle", "grundriss", "dach"].map((n) => `anlage/${n}`);
-  for (const f of [...anlage, "systeme/ausdruck", "sauger/lage"]) {
-    assert.ok(lies(`server/src/${f}.ts`) === lies(`web/src/${f}.ts`), `${f}.ts unterscheidet sich, bitte angleichen`);
-  }
+test("Gemeinsame Dateien brauchen nichts aus Server oder Oberfläche", () => {
+  const fremd = alle
+    .filter((f) => f.startsWith("server/src/gemeinsam/"))
+    .flatMap((f) => [...lies(f).matchAll(/from "([^"]+)"/g)].map((m) => ({ f, pfad: m[1] })))
+    .filter(({ f, pfad }) => !path.posix.join(path.posix.dirname(f), pfad).startsWith("server/src/gemeinsam/"));
+  assert.deepEqual(fremd, []);
 });

@@ -4,10 +4,9 @@
 // Anlagenmodell: Zwölf sehr verschiedene Häuser müssen sich vollständig erfassen, prüfen und zeichnen lassen.
 import "./hilfen.js";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { after, test } from "node:test";
 import { stromBild, waermeBild, type Bild } from "../../web/src/anlage/schema.js";
-import * as M from "../src/anlage/modell.js";
+import * as M from "../src/gemeinsam/anlage/modell.js";
 
 const db = await import("../src/db.js");
 const P = await import("../src/poller.js");
@@ -239,11 +238,6 @@ function pruefeBild(b: Bild, name: string) {
     assert.ok(Math.abs(x - n.x) < 0.2 && y > n.y && y < n.y + n.h, `${wo} endet am Rand`);
   }
 }
-
-test("Server und Oberfläche verwenden dasselbe Modell", () => {
-  const l = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
-  assert.equal(l("../src/anlage/modell.ts"), l("../../web/src/anlage/modell.ts"));
-});
 
 for (const [name, a] of Object.entries(HAEUSER)) {
   test(`Prüfhaus ${name}`, () => {

@@ -15,7 +15,7 @@ import { erklaere, type Erklaerung } from "../fehlertexte.js";
 import { anzeige, baueBefehle, fuehreAus, letzter, type Befehl } from "../homeassistant/bedienung.js";
 import { baueGeraete, type Geraet } from "../homeassistant/geraete.js";
 import { behoben, mitTechnik, stoerung } from "../stoerungen.js";
-import { SYSTEMNAME } from "./ausdruck.js";
+import { SYSTEMNAME } from "../gemeinsam/systeme/ausdruck.js";
 import type { Abfrage } from "./abfrage.js";
 import { IOB_BASIS, iobroker, liesPunkte } from "./iobroker.js";
 import { OH_VORSATZ, openhab } from "./openhab.js";

@@ -9,7 +9,7 @@ import { Hinweisbox, Karte, Klappzeile } from "../ui/Bausteine";
 import { alsFehler, Fehlerhinweis, type Erklaerung } from "../ui/Fehlerhinweis";
 import { Formular, GeheimFeld, TextFeld } from "../ui/Formular";
 import { sende } from "../rahmen/server";
-import { SYSTEMNAME } from "./ausdruck";
+import { SYSTEMNAME } from "../../../server/src/gemeinsam/systeme/ausdruck";
 import {
   Bedienung,
   Block,

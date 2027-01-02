@@ -5,7 +5,7 @@
 import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import * as A from "../src/anlage/modell.js";
+import * as A from "../src/gemeinsam/anlage/modell.js";
 
 const db = await import("../src/db.js");
 const C = await import("../src/ccu.js");

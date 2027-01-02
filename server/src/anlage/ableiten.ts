@@ -9,7 +9,16 @@
 import type { PvAnlage } from "../pvanlagen.js";
 import type { SourceConfig } from "../sources.js";
 import { wwArt } from "../warmwasser.js";
-import { ARTEN, geruest, leereAnlage, type Anlage, type Art, type Teil, type Wert, type Ziel } from "./modell.js";
+import {
+  ARTEN,
+  geruest,
+  leereAnlage,
+  type Anlage,
+  type Art,
+  type Teil,
+  type Wert,
+  type Ziel,
+} from "../gemeinsam/anlage/modell.js";
 
 export interface RaumInfo {
   name: string;

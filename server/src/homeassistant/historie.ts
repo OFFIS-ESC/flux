@@ -13,7 +13,7 @@ import { log } from "../logger.js";
 import { BRENNSTOFFE } from "../brennstoff.js";
 import { slotEndIso } from "../poller/viertelstunden.js";
 import type { SourceConfig } from "../sources.js";
-import { zerlege } from "../systeme/ausdruck.js";
+import { zerlege } from "../gemeinsam/systeme/ausdruck.js";
 import { frageHa } from "./eingang.js";
 
 const STUNDE = 3_600_000;

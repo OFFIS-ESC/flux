@@ -2,7 +2,7 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 // Was fehlt in den Schritten Haus, Räume und Grundriss noch? „Weiß ich nicht“ gilt als beantwortet.
-import { GEBAEUDE, type Anlage } from "./modell";
+import { GEBAEUDE, type Anlage } from "../../../server/src/gemeinsam/anlage/modell";
 
 const feldname = (k: string) => GEBAEUDE.find((f) => f.k === k)!.l;
 

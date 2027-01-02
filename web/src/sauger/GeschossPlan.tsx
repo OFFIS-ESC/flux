@@ -5,9 +5,9 @@
 // Räume und Namen kommen aus dem Grundriss, die Angaben der Roboter werden darauf umgerechnet.
 
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from "react";
-import { rahmen, schildPlatz, type Punkt } from "../anlage/grundriss";
+import { rahmen, schildPlatz, type Punkt } from "../../../server/src/gemeinsam/anlage/grundriss";
 import type { Raum, RoboKarte, Zonen } from "./daten";
-import { zumPlan, type Passung } from "./lage";
+import { zumPlan, type Passung } from "../../../server/src/gemeinsam/sauger/lage";
 
 // Rechteck einer Zone in Millimetern als Vieleck im Plan. `grad` dreht es um seine Mitte.
 export function zonenEck(passung: Passung, zone: number[], grad = 0): Punkt[] {

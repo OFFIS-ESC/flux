@@ -3,7 +3,7 @@
 
 // Zustand für Oberfläche und Diagnose zusammenstellen.
 
-import { istSystem } from "../systeme/ausdruck.js";
+import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import { erklaere } from "../fehlertexte.js";
 import * as db from "../db.js";
 import { getStoerungen } from "../stoerungen.js";
@@ -11,7 +11,7 @@ import type { SourceConfig } from "../sources.js";
 import type { FullState, SourceStatus } from "../types.js";
 import { lastRead, powerOf, sourceStatus } from "./messwerte.js";
 import { brennstoffLive, wwFeld } from "../brennstoff.js";
-import { aktiv, leereAnlage } from "../anlage/modell.js";
+import { aktiv, leereAnlage } from "../gemeinsam/anlage/modell.js";
 import { bestaetigt } from "../anlage/stand.js";
 import { alleFelder } from "../zuordnung.js";
 import { mitBild } from "../wpGeraet.js";

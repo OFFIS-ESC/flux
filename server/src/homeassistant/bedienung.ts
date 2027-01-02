@@ -7,7 +7,7 @@
 // Alarmanlage stehen nicht zur Wahl, auch nicht über eine Regel, die sie schaltet.
 // Alle Befehle laufen über dieselben Wege wie in der Oberfläche, mit deren Grenzen.
 
-import { istSystem, SYSTEMNAME, type SystemArt } from "../systeme/ausdruck.js";
+import { istSystem, SYSTEMNAME, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import * as db from "../db.js";
 import { evccSetLimitSoc, evccSetMode, getEvccState } from "../evcc.js";
 import { getHeishaRawValue } from "../fetcher.js";

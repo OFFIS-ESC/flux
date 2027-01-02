@@ -38,34 +38,44 @@ nächsten freien, eine laufende Installation stört also nicht.
 - [Quelldateien](docs/MODULE.md), [Datenbank](docs/DATENBANK.md) und [Schnittstellen](docs/API.md): entstehen mit
   `npm run doku` aus dem Code. Nach Änderungen an Dateiköpfen, Tabellen oder Schnittstellen neu erzeugen.
 
-## Aufbau des Servers
+## Aufbau
 
-| Ort in `server/src` | Inhalt |
-|---|---|
-| `index.ts`, `start.ts` | Server starten, regelmäßige Aufgaben |
-| `routen/` | Schnittstellen unter `/api`, nach Themen |
-| `poller.ts`, `poller/` | Quellen abfragen, Tageswerte und Viertelstunden berechnen |
-| `db.ts`, `db/` | Datenbank, nach Themen |
-| `rules.ts` | Automatisierungsregeln |
-| `ctBalancer.ts`, `marstek*.ts`, `zendure.ts` | Batteriespeicher |
-| `eebus.ts`, `lpcMonitor.ts`, `lppControl.ts` | Vorgaben des Netzbetreibers |
-| `stoerungen.ts`, `poller/pruefung.ts` | Störungen melden, regelmäßige Prüfung |
-| `zuordnung.ts` | Welcher Messwert was bedeutet (`zweck`). Auswertungen fragen immer danach und nie nach der Bezeichnung eines Felds, einer Quelle oder eines Raums |
-| `anlage/` | Anlagenmodell: Katalog und Prüfregeln (`modell.ts`), Entwurf aus Quellen (`ableiten.ts`), Speichern (`speicher.ts`), Zugriff für Auswertungen (`stand.ts`), Zustand der Geräte (`live.ts`). Flussrichtungen rechnet `web/src/anlage/fluss.ts`, Unbekanntes bleibt dort `null`. `modell.ts` liegt byte-gleich in `web/src/anlage`, ein Test prüft das. Sonderfälle kommen als Baustein oder Feld in den Katalog, nie als eigenes Schema |
-| `anlage/huelle.ts`, `anlage/heizlast.ts`, `anlage/heizflaechen.ts` | Gebäudehülle, Heizlast und nötiger Vorlauf, reine Rechnung. `huelle.ts` liegt ebenfalls byte-gleich in `web/src/anlage` |
-| `anlage/grundriss.ts`, `anlage/sonne.ts` | Außenflächen aus dem gezeichneten Grundriss (ebenfalls byte-gleich in `web/src/anlage`), Sonne durch die Fenster |
-| `hauswaerme.ts` | Heizwärme je Tag aus allen Erzeugern und der gemessene Verlustwert daraus |
-| `hauswerte.ts` | Verlustwert, Heizgrenze, Zeitkonstante und Sonne für alle Seiten. Annahmen zum Haus gehören hierher, nicht in einzelne Routen |
-| `anlage/netz.ts` | Geräte, Mindestleistung und Nennleistungen für die Netzsteuerung aus dem Anlagenmodell |
-| `thermostatSoll.ts` | Sollwerte der Thermostate als Raumtemperatur für die Heizlast |
-| `verlustwert.ts`, `vorlaufMessung.ts`, `raumverlauf.ts` | Auswertung gemessener Werte für den Vergleich mit der Heizlast |
-| `wpGeraet.ts` | Welche Wärmepumpe gemeint ist. Kennzahlen immer mit Quellen-ID abfragen, gesteuert wird nur `steuerWp()` |
-| `web/src/anlage/messstellen.ts` | Welche Werte ein Gerät hat und aus welcher Verbindung sie kommen. Speichert nichts Eigenes, sondern schreibt Rolle, Größe und `zweck` an die Quelle |
-| `raeume.ts` | Räume, Raumtemperatur und Außenluft aus den Fühlern der Zentralen |
-| `homeassistant.ts`, `homeassistant/` | Werte an Home Assistant senden, Geräte von dort nutzen (`eingang.ts`), Befehle von dort (`bedienung.ts`), Betrieb als App (`app.ts`, Vorlage in `homeassistant-app/`) |
-| `fetcher.ts` und je Gerät eine Datei | Geräte auslesen |
+Server und Oberfläche sind nach Fachgebieten geordnet. Gleiche Gebiete heißen in `server/src` und `web/src` gleich, so
+findest du zu einer Seite schnell die Rechnung dahinter. Jede Datei beginnt mit einem Satz zu ihrer Aufgabe, alle auf
+einen Blick zeigt das [Verzeichnis der Quelldateien](docs/MODULE.md).
 
-Andere Dateien binden nur `db.ts` und `poller.ts` ein, nicht die Teile in den Ordnern.
+| Ordner | Server | Oberfläche |
+|---|---|---|
+| `strom` | Preise, Kosten, PV, Speicherregelung, Netzsteuerung, Zähler | Verbrauch, Erzeugung, Speicher, Tarife |
+| `waerme` | Wärmepumpe, Warmwasser, Brennstoffe, Räume, Wärmebilanz | Liveansichten, Heizlast, Warmwasser |
+| `waermepumpe` | | Auswertung, Steuerung, Fahrplan, Detailbild |
+| `mobilitaet` | Ladeplaner, Ladevorgänge | Elektroauto, Ladeplaner, Spritpreise |
+| `wasser` | | Verbrauch und Tarif |
+| `anlage` | Gebäude und Anlagen: Entwurf, Speichern, Heizlast | Erfassen, Grundriss, 3D-Modell, Schema |
+| `haus` | | Haustechnik, Kameras, Zugangskontrolle |
+| `sauger` | Saugroboter | Saugroboter |
+| `geraete` | je Gerät eine Datei: lesen und steuern | |
+| `quellen` | Quellenmodell, Zuordnung, Auslesen, Schalten | Quellen und Senken |
+| `homeassistant`, `systeme` | Home Assistant, ioBroker, openHAB | Zugang und Auswahl |
+| `regeln` | Automatisierung, Urlaubsmodus | Automatisierung, Urlaub |
+| `nutzer` | Anmeldung, Rechte, Nachrichten, Kacheln | Profil, Benachrichtigungen, Zugriff |
+| `auswertung` | Anomalien, Rückblick, Wetter | Anomalien, Rückblick, Wetter |
+| `betrieb` | Updates, Störungen, Protokoll, Sicherung | Einrichtung, Status, Updates, Daten |
+| `db`, `poller`, `routen`, `netzwerk`, `demo` | Datenbank, Abfragetakt, Schnittstellen unter `/api`, HTTP und MQTT, Beispielhaus | |
+| `ui`, `rahmen`, `start`, `hilfe` | | Bausteine, Menü und Anmeldung, Gesamtansicht, Hilfe |
+| `gemeinsam` | was auch die Oberfläche nutzt, reine Rechnung | bindet es von dort ein |
+
+Was man den Ordnern nicht ansieht:
+
+- Andere Dateien binden nur `db.ts` und `poller.ts` ein, nicht die Teile in den Ordnern.
+- Was ein Messwert bedeutet, steht im Feld `zweck` (`quellen/zuordnung.ts`). Auswertungen fragen immer danach und nie nach
+  der Bezeichnung eines Felds, einer Quelle oder eines Raums.
+- Annahmen zum Haus gehören nach `waerme/hauswerte.ts`, nicht in einzelne Routen.
+- Kennzahlen der Wärmepumpe immer mit Quellen-ID abfragen. Gesteuert wird nur `steuerWp()` (`waerme/wpGeraet.ts`).
+- Der Katalog in `gemeinsam/anlage/modell.ts` kennt keine Sonderfälle einzelner Häuser. Was fehlt, kommt als Baustein oder
+  Feld hinein. Flussrichtungen rechnet `web/src/anlage/fluss.ts`, Unbekanntes bleibt dort `null`.
+- `index.ts`, `version.ts`, `signatur.ts`, `signaturSchluessel.ts`, `gesund.ts`, `demo.ts` und `passwortReset.ts` bleiben, wo sie sind.
+  Skripte und der Updater rufen sie an diesem Ort auf.
 
 ## Vor einem Pull Request
 

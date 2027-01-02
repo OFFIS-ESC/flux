@@ -33,7 +33,7 @@ import {
   type Status,
   type Teil,
   type Wert,
-} from "./anlage/modell";
+} from "../../server/src/gemeinsam/anlage/modell";
 import { PvStraenge } from "./AnlagePv";
 import { HeizstabHoehe, SpeicherGeometrie, stabLage } from "./AnlageSpeicher";
 import { Umschalter } from "./ui/Bausteine";

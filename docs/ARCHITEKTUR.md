@@ -43,7 +43,7 @@ flowchart LR
 | Starter | `starter` | startet den Server, spielt Updates ein und kehrt bei Problemen zur alten Version zurück |
 | App für Home Assistant | `homeassistant-app` | Vorlage für den Betrieb als App |
 
-Server und Oberfläche sind getrennte Projekte ohne gemeinsames Paket. Sechs Dateien brauchen beide, sie liegen byte-gleich in `server/src` und `web/src`: `modell.ts`, `huelle.ts`, `grundriss.ts` und `dach.ts` im Ordner `anlage`, dazu `systeme/ausdruck.ts` und `sauger/lage.ts`. Wer eine ändert, ändert beide. Ein Test prüft das.
+Server und Oberfläche sind getrennte Projekte ohne gemeinsames Paket. Was beide brauchen, liegt in `server/src/gemeinsam`: Anlagenmodell, Gebäudehülle, Grundriss und Dach, die Schreibweise der Systeme und das Einpassen der Roboterkarte. Die Oberfläche bindet es von dort ein. Diese Dateien rechnen nur und brauchen nichts aus Server oder Oberfläche, ein Test prüft das.
 
 ## Der Weg eines Messwerts
 
@@ -102,7 +102,7 @@ Tarife, Netzentgelte und Verträge liegen als Folge von Zeiträumen vor (`server
 
 ## Das Anlagenmodell
 
-Unter „Gebäude & Anlagen“ beschreibt der Nutzer, was gebaut ist: Haus, Räume, Geräte und ihre Verbindungen. Das Modell (`server/src/anlage/modell.ts`) ist unabhängig davon, was gemessen wird.
+Unter „Gebäude & Anlagen“ beschreibt der Nutzer, was gebaut ist: Haus, Räume, Geräte und ihre Verbindungen. Das Modell (`server/src/gemeinsam/anlage/modell.ts`) ist unabhängig davon, was gemessen wird.
 
 - Es besteht aus Bausteinen (`Teil`) mit einer Art, Angaben und Zielen, etwa „Kessel liefert in Speicher, unterer Wärmetauscher“. Der Katalog `ARTEN` legt fest, welche Arten es gibt, was gefragt wird und womit sie verbunden sein dürfen.
 - Jeder Baustein nennt die Quellen, die ihn messen. So findet FLUX von einem Gerät zu seinen Werten und umgekehrt.

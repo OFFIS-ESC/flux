@@ -5,7 +5,7 @@
 import * as db from "./db.js";
 import { aussenQuellen } from "./abkuehlung.js";
 import { sollVon } from "./anlage/heizlast.js";
-import type { Anlage } from "./anlage/modell.js";
+import type { Anlage } from "./gemeinsam/anlage/modell.js";
 import { getAllHubSubDevices } from "./ccu.js";
 import { raumGeraete } from "./raeume.js";
 import { getSources } from "./poller.js";

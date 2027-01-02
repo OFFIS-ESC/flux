@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { fluesse, knotenLive, type Live } from "../../web/src/anlage/fluss.js";
 import { stromBild, waermeBild } from "../../web/src/anlage/schema.js";
-import * as A from "../../web/src/anlage/modell.js";
+import * as A from "../src/gemeinsam/anlage/modell.js";
 
 const db = await import("../src/db.js");
 const P = await import("../src/poller.js");

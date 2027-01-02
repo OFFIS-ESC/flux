@@ -6,7 +6,7 @@
 import type { Anzeige } from "../zuordnung.js";
 import { mqttAlter } from "../mqttClient.js";
 import * as db from "../db.js";
-import { istSystem } from "../systeme/ausdruck.js";
+import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import { systemAlter } from "../systeme/zugriff.js";
 import type { SourceConfig } from "../sources.js";
 import { getSources, sources } from "./zustand.js";

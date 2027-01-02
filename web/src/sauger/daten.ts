@@ -4,9 +4,9 @@
 // Saugroboter: Daten vom Server und gemeinsame Texte.
 
 import { useCallback, useEffect, useState } from "react";
-import type { Punkt } from "../anlage/grundriss";
+import type { Punkt } from "../../../server/src/gemeinsam/anlage/grundriss";
 import { sende } from "../rahmen/server";
-import type { Passung } from "./lage";
+import type { Passung } from "../../../server/src/gemeinsam/sauger/lage";
 
 export type Art = "saugen" | "wischen" | "beides" | "nacheinander";
 

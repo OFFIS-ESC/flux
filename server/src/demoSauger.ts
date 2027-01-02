@@ -4,8 +4,8 @@
 // Zwei nachgestellte Saugroboter für den Demo-Modus und die Tests: eine Cloud im Kleinen, die Anmeldung, Geräteliste,
 // Werte, Befehle und Karten so beantwortet wie die des Herstellers. Dazu die Räume des Beispielhauses.
 import { deflateSync } from "node:zlib";
-import { innen, rahmen, flaecheVon, type Punkt } from "./anlage/grundriss.js";
-import { zumRoboter, type Passung } from "./sauger/lage.js";
+import { innen, rahmen, flaecheVon, type Punkt } from "./gemeinsam/anlage/grundriss.js";
+import { zumRoboter, type Passung } from "./gemeinsam/sauger/lage.js";
 
 const rechteck = (x0: number, y0: number, x1: number, y1: number): Punkt[] => [
   [x0, y0],

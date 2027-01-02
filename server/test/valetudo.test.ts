@@ -10,7 +10,7 @@ import * as db from "../src/db.js";
 import { DEMO_RAEUME, SaugerCloud } from "../src/demoSauger.js";
 import { ValetudoRobo } from "../src/demoValetudo.js";
 import { aendereConfig } from "../src/sauger/auftraege.js";
-import { proben, suche, vorschlag } from "../src/sauger/lage.js";
+import { proben, suche, vorschlag } from "../src/gemeinsam/sauger/lage.js";
 import {
   alleSauger,
   befehl,

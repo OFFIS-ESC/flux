@@ -18,7 +18,7 @@
 //   /addons/xmlapi/statelist.cgi   – alle Geräte/Kanäle/Zustände (ein Abruf)
 //   /addons/xmlapi/statechange.cgi?ise_id=<id>&new_value=<v> – Wert setzen
 
-import { istSystem, type SystemArt } from "./systeme/ausdruck.js";
+import { istSystem, type SystemArt } from "./gemeinsam/systeme/ausdruck.js";
 import { schalteHaus } from "./homeassistant/hausgeraete.js";
 import type { SourceConfig } from "./sources.js";
 import http from "node:http";

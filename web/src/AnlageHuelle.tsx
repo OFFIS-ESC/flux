@@ -7,7 +7,7 @@
 import { zahlText } from "./chartUtils";
 import { Abschnitt, type Setze } from "./AnlageTeile";
 import type { AnlageStand } from "./anlageStand";
-import { aendere, neueId, type Anlage, type Teil } from "./anlage/modell";
+import { aendere, neueId, type Anlage, type Teil } from "../../server/src/gemeinsam/anlage/modell";
 import {
   AUFBAUTEN,
   MATERIALIEN,
@@ -31,8 +31,8 @@ import {
   type Grenze,
   type Oeffnung,
   type Richtung,
-} from "./anlage/huelle";
-import { wandModell, wandM2 } from "./anlage/dach";
+} from "../../server/src/gemeinsam/anlage/huelle";
+import { wandModell, wandM2 } from "../../server/src/gemeinsam/anlage/dach";
 import { Hinweisbox, Karte, Klappzeile } from "./ui/Bausteine";
 import { Feld, Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 

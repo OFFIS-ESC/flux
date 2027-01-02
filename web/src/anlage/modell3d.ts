@@ -7,10 +7,18 @@
 // reichen kann, keine Gauben, Anbauten bekommen ein flaches Dach.
 
 import C from "clipper-lib";
-import { dachHoehen, dachVon, FOLGE, RAUMHOEHE } from "./dach";
-import { azimutVon } from "./huelle";
-import { deckung, flaecheVon, rahmen, schildPlatz, wandTeile, type PlanRaum, type Punkt } from "./grundriss";
-import { ARTEN, wertText, type Anlage } from "./modell";
+import { dachHoehen, dachVon, FOLGE, RAUMHOEHE } from "../../../server/src/gemeinsam/anlage/dach";
+import { azimutVon } from "../../../server/src/gemeinsam/anlage/huelle";
+import {
+  deckung,
+  flaecheVon,
+  rahmen,
+  schildPlatz,
+  wandTeile,
+  type PlanRaum,
+  type Punkt,
+} from "../../../server/src/gemeinsam/anlage/grundriss";
+import { ARTEN, wertText, type Anlage } from "../../../server/src/gemeinsam/anlage/modell";
 
 export type P3 = [number, number, number]; // x nach rechts im Plan, Höhe, y nach unten im Plan. Alles in Metern
 export type FlaechenTyp = "wand" | "innen" | "schnitt" | "dach" | "flachdach" | "boden" | "unten" | "fenster" | "tuer";

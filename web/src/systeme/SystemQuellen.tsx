@@ -14,7 +14,7 @@ import { Karte, Klappzeile } from "../ui/Bausteine";
 import { alsFehler, Fehlerhinweis, type Erklaerung } from "../ui/Fehlerhinweis";
 import { Formular, GeheimFeld, TextFeld } from "../ui/Formular";
 import { sende } from "../rahmen/server";
-import { SYSTEMNAME, type SystemArt } from "./ausdruck";
+import { SYSTEMNAME, type SystemArt } from "../../../server/src/gemeinsam/systeme/ausdruck";
 import {
   Block,
   farbe,

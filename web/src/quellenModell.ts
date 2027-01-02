@@ -4,7 +4,7 @@
 // der Rollen. Welche Eingaben eine Rolle braucht, steht hier als Daten; gezeichnet
 // werden sie in QuellenDetail.
 
-import { istSystem, SYSTEME, SYSTEMNAME, type SystemArt } from "./systeme/ausdruck";
+import { istSystem, SYSTEME, SYSTEMNAME, type SystemArt } from "../../server/src/gemeinsam/systeme/ausdruck";
 import type { MqttFelder } from "./MqttZugang";
 
 export type Metric =

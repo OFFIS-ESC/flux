@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { AufbautenKarte, AusweisKarte } from "./AnlageHuelle";
 import { Angaben } from "./AnlageTeile";
 import type { AnlageStand } from "./anlageStand";
-import { AUSWEIS, DACH, GEBAEUDE, wertText, type Anlage } from "./anlage/modell";
+import { AUSWEIS, DACH, GEBAEUDE, wertText, type Anlage } from "../../server/src/gemeinsam/anlage/modell";
 import { grad } from "./chartUtils";
 import { StandortBlock } from "./StandortBlock";
 import { Hinweisbox, Karte, Klappzeile, type Rueckmeldung } from "./ui/Bausteine";

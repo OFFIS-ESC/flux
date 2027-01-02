@@ -3,11 +3,11 @@
 
 // Quellen und aktuelle Werte für die Seite „Anlage“.
 
-import { istSystem, SYSTEMNAME, type SystemArt } from "./systeme/ausdruck";
+import { istSystem, SYSTEMNAME, type SystemArt } from "../../server/src/gemeinsam/systeme/ausdruck";
 import { Abschnitt } from "./AnlageTeile";
 import { messwertText } from "./chartUtils";
 import { useCallback, useEffect, useState } from "react";
-import { aendere, type Anlage, type Teil } from "./anlage/modell";
+import { aendere, type Anlage, type Teil } from "../../server/src/gemeinsam/anlage/modell";
 import {
   belegung,
   fehlendeWerte,

@@ -3,7 +3,7 @@
 
 // Schnittstellen für Wärmepumpe und Warmwasser.
 
-import { istSystem } from "../systeme/ausdruck.js";
+import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import { ladevorgaenge } from "../ladevorgaenge.js";
 import { Router } from "express";
 import { getAbkuehlung } from "../abkuehlung.js";

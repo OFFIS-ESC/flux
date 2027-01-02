@@ -87,6 +87,9 @@ function kurz(t: string): string {
 const ORDNER: Record<string, string> = {
   "server/src": "Server",
   "server/src/anlage": "Server: Gebäude und Anlagen",
+  "server/src/gemeinsam/anlage": "Gemeinsam: Gebäude und Anlagen",
+  "server/src/gemeinsam/sauger": "Gemeinsam: Saugroboter",
+  "server/src/gemeinsam/systeme": "Gemeinsam: andere Systeme",
   "server/src/db": "Server: Datenbank",
   "server/src/homeassistant": "Server: Home Assistant",
   "server/src/systeme": "Server: andere Systeme",

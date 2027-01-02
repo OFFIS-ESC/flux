@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { type Rueckmeldung, Schalter } from "../ui/Bausteine";
 import type { Erklaerung } from "../ui/Fehlerhinweis";
 import { sende } from "../rahmen/server";
-import { SYSTEMNAME, type SystemArt } from "./ausdruck";
+import { SYSTEMNAME, type SystemArt } from "../../../server/src/gemeinsam/systeme/ausdruck";
 
 export type Melde = (m: Rueckmeldung) => void;
 export type RestSystem = Exclude<SystemArt, "homeassistant">;

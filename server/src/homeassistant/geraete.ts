@@ -8,7 +8,7 @@
 // Kennzeichnung. Daten von Nachbarn (§ 42c), Kameras, Zugang und Alarmanlage werden nie
 // gesendet, ebenso Hue und Homematic, die Home Assistant selbst anbinden kann.
 
-import type { SystemArt } from "../systeme/ausdruck.js";
+import type { SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import { getLetzteCo2Intensitaet } from "../co2.js";
 import { einspeiseVerguetungVS } from "../costs.js";
 import { brennstoffLive } from "../brennstoff.js";

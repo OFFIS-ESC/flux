@@ -6,7 +6,7 @@
 import { Router } from "express";
 import * as db from "../db.js";
 import { aendereConfig, hausRaeume, ladeConfig, liesAuswahl, liesZuordnung, naechster } from "../sauger/auftraege.js";
-import { proben, suche, vorschlag } from "../sauger/lage.js";
+import { proben, suche, vorschlag } from "../gemeinsam/sauger/lage.js";
 import {
   alleSauger,
   befehl,

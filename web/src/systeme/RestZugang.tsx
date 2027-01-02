@@ -7,7 +7,7 @@ import { useState, type ReactNode } from "react";
 import { Hinweisbox } from "../ui/Bausteine";
 import { alsFehler, Fehlerhinweis, type Erklaerung } from "../ui/Fehlerhinweis";
 import { Formular, GeheimFeld, TextFeld } from "../ui/Formular";
-import { SYSTEMNAME } from "./ausdruck";
+import { SYSTEMNAME } from "../../../server/src/gemeinsam/systeme/ausdruck";
 import type { Melde, RestStand, RestSystem, Richtung } from "./gemeinsam";
 
 const SCHRITTE: Record<RestSystem, ReactNode> = {

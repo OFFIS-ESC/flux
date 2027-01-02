@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { zahlText } from "./chartUtils";
-import { aendere, type Anlage } from "./anlage/modell";
+import { aendere, type Anlage } from "../../server/src/gemeinsam/anlage/modell";
 import { LppWechselrichter, neuerWechselrichter, type Wechselrichter, type WrAnlage } from "./LppWechselrichter";
 import {
   Hinweisbox,

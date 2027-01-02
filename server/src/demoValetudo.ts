@@ -4,9 +4,9 @@
 // Nachgestellter Saugroboter mit Valetudo für den Demo-Modus und die Tests. Er beantwortet die Anfragen der
 // Schnittstelle
 // /api/v2/robot und reinigt die Räume eines Geschosses im Beispielhaus.
-import { flaecheVon, innen, rahmen, type Punkt } from "./anlage/grundriss.js";
+import { flaecheVon, innen, rahmen, type Punkt } from "./gemeinsam/anlage/grundriss.js";
 import { DEMO_RAEUME } from "./demoSauger.js";
-import { zumRoboter, type Passung } from "./sauger/lage.js";
+import { zumRoboter, type Passung } from "./gemeinsam/sauger/lage.js";
 
 const TEMPO = 1.1,
   MITTE = 2560,

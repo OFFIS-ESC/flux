@@ -4,7 +4,7 @@
 // Normaußentemperatur für die Heizlast. Sie steht in der DIN/TS 12831-1 je Postleitzahl, die Tabelle darf FLUX nicht
 // mitliefern. Deshalb trägt der Nutzer sie einmal ein. Bis dahin gilt eine Annahme, und die Oberfläche sagt das
 // deutlich.
-import type { Anlage } from "./modell.js";
+import type { Anlage } from "../gemeinsam/anlage/modell.js";
 
 const ANNAHME = -12;
 

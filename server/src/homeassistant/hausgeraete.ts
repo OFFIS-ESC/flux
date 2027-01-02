@@ -11,7 +11,7 @@
 import type { HubKind, HubSnapshot, HubSubDevice } from "../ccu.js";
 import type { HueBridgeSnapshot, HueSubDevice } from "../hue.js";
 import type { SourceConfig } from "../sources.js";
-import { SYSTEMNAME, type SystemArt } from "../systeme/ausdruck.js";
+import { SYSTEMNAME, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import { befehl, domaene, HEIKEL, systemBereit, wortlaut, zustand, type HaEntitaet } from "../systeme/zugriff.js";
 import { erkenne } from "./geraetearten.js";
 

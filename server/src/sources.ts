@@ -8,7 +8,7 @@
 // Antwort und ordnet ihn einer "Messgröße" (metric) zu. Die Aggregation
 // summiert dann über alle Quellen je Rolle/Metrik – egal wie viele.
 
-import type { SystemArt } from "./systeme/ausdruck.js";
+import type { SystemArt } from "./gemeinsam/systeme/ausdruck.js";
 
 // === Achse 1: Rolle (rein bilanziell) ===
 // Bestimmt NUR, wie eine Quelle in die Energiebilanz einfließt.

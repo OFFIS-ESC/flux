@@ -22,11 +22,11 @@ import { DEMO_RAEUME, SaugerCloud } from "./demoSauger.js";
 import { ValetudoRobo } from "./demoValetudo.js";
 import type { SourceConfig, SourceField } from "./sources.js";
 import { vomSelbenRechner } from "./auth.js";
-import { auswerten, flaecheVon, uebernehme, type Plan } from "./anlage/grundriss.js";
-import type { Flaeche } from "./anlage/huelle.js";
+import { auswerten, flaecheVon, uebernehme, type Plan } from "./gemeinsam/anlage/grundriss.js";
+import type { Flaeche } from "./gemeinsam/anlage/huelle.js";
 import { ersetzeConfig, type Auftrag, type Termin } from "./sauger/auftraege.js";
 import { leiteAb } from "./anlage/ableiten.js";
-import type { Anlage, Teil } from "./anlage/modell.js";
+import type { Anlage, Teil } from "./gemeinsam/anlage/modell.js";
 import {
   DACH,
   Haus,

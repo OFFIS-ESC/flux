@@ -5,14 +5,13 @@
 import "./hilfen.js";
 import assert from "node:assert/strict";
 import { createCipheriv, createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
 import * as db from "../src/db.js";
 import { DEMO_RAEUME, SaugerCloud, packe } from "../src/demoSauger.js";
 import { aendereConfig, faellig, ladeConfig, naechster, type Termin } from "../src/sauger/auftraege.js";
 import { liesKarte, liesLauf, packeAus, umrisse } from "../src/sauger/karte.js";
-import { proben, stelle, suche, vorschlag, zumPlan, zumRoboter } from "../src/sauger/lage.js";
+import { proben, stelle, suche, vorschlag, zumPlan, zumRoboter } from "../src/gemeinsam/sauger/lage.js";
 import { artVon, fehlerText, lageVon, rohVon } from "../src/sauger/protokoll.js";
 import {
   alleSauger,
@@ -335,11 +334,6 @@ test("Falsches Passwort: klare Meldung, danach ruht der Zugang", async () => {
   await assert.rejects(pollSauger(quellen[0], true), /offline/);
   assert.equal(alleSauger()[0].lage, "offline");
   cloud.offline.clear();
-});
-
-test("Die Datei zum Einpassen ist in Server und Oberfläche gleich", () => {
-  const d = (p: string) => readFileSync(new URL(`../../${p}/src/sauger/lage.ts`, import.meta.url), "utf8");
-  assert.equal(d("server"), d("web"));
 });
 
 test("Regel startet einen Auftrag, zum Beispiel nach einem Taster", async () => {

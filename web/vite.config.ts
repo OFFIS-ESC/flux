@@ -18,6 +18,8 @@ export default defineConfig({
     // damit der Dev-Server auch von anderen Geräten im LAN erreichbar ist
     // (sonst nur localhost / 127.0.0.1).
     host: true,
+    // Was Server und Oberfläche gemeinsam nutzen, liegt in server/src/gemeinsam.
+    fs: { allow: [".", "../server/src/gemeinsam"] },
     // Im Dev-Modus Anfragen an den Server auf demselben Rechner durchreichen.
     proxy: {
       "/api": {

@@ -7,7 +7,7 @@
 // und der Baustein merkt sich in `quellen`, welche Quellen zu ihm gehören. So rechnen alle Auswertungen weiter mit
 // denselben Angaben, und es kann keine zweite, abweichende Zuordnung geben. Namen spielen nirgends eine Rolle.
 
-import { istSystem, SYSTEMNAME, type SystemArt } from "../systeme/ausdruck";
+import { istSystem, SYSTEMNAME, type SystemArt } from "../../../server/src/gemeinsam/systeme/ausdruck";
 import { setzePlatz } from "../haPlaetze.js";
 import {
   bsEinheit,
@@ -20,7 +20,16 @@ import {
   type SourceField,
   type Zweck,
 } from "../quellenModell.js";
-import { aktiv, aendere, geruest, neuesTeil, teil, type Anlage, type Art, type Teil } from "./modell.js";
+import {
+  aktiv,
+  aendere,
+  geruest,
+  neuesTeil,
+  teil,
+  type Anlage,
+  type Art,
+  type Teil,
+} from "../../../server/src/gemeinsam/anlage/modell.js";
 
 export interface Stelle {
   k: string;

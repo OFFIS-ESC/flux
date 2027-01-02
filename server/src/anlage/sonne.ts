@@ -3,8 +3,8 @@
 
 // Wie viel Wärme bringt die Sonne durch die Fenster? Aus der Globalstrahlung der Wetterstunden, dem Sonnenstand und der
 // Richtung jedes Fensters. Reine Rechnung, ohne Datenbank und Netz.
-import { azimutVon, gWert, oeffnungM2, VERSCHATTUNG, vorlage } from "./huelle.js";
-import type { Anlage } from "./modell.js";
+import { azimutVon, gWert, oeffnungM2, VERSCHATTUNG, vorlage } from "../gemeinsam/anlage/huelle.js";
+import type { Anlage } from "../gemeinsam/anlage/modell.js";
 
 // Glasanteil des Fensters und Abschlag, weil die Sonne selten senkrecht auftrifft. Beides übliche Pauschalwerte.
 const GLAS = 0.7;

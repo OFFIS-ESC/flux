@@ -7,7 +7,7 @@
 import * as db from "./db.js";
 import { getAbkuehlung } from "./abkuehlung.js";
 import { heizlast } from "./anlage/heizlast.js";
-import type { Anlage } from "./anlage/modell.js";
+import type { Anlage } from "./gemeinsam/anlage/modell.js";
 import { aufFlaeche, sonnenFenster } from "./anlage/sonne.js";
 import { ladeAnlage } from "./anlage/stand.js";
 import { getPvStandort } from "./pvanlagen.js";

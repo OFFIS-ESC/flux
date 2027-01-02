@@ -5,7 +5,7 @@
 // als aktiv, wenn das aus Messwerten folgt. Liefert ein Gerät an zwei Ziele und meldet nicht, welches gerade dran ist,
 // bleiben beide Leitungen offen (null). Hier wird nur gerechnet, gezeichnet wird in AnlagenSchema.tsx.
 
-import { RAEUME, teil, type Anlage, type Teil } from "./modell.js";
+import { RAEUME, teil, type Anlage, type Teil } from "../../../server/src/gemeinsam/anlage/modell.js";
 import { UMWELT, type Bild, type Kante, type Knoten } from "./schema.js";
 
 export interface TeilLive {

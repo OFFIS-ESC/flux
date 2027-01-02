@@ -5,7 +5,7 @@
 // Brennstoffe, Fernwärme, BHKW und elektrische Direktheizung. Daraus ergibt sich der gemessene Verlustwert, siehe
 // hauswerte.ts.
 import * as db from "./db.js";
-import { ERZEUGER, aktiv, type Teil } from "./anlage/modell.js";
+import { ERZEUGER, aktiv, type Teil } from "./gemeinsam/anlage/modell.js";
 import { bestaetigt, teilZu, versorgt } from "./anlage/stand.js";
 import { alleTage, brennstoffZaehler, nutzungsgrad, plusTage, tagIso } from "./brennstoff.js";
 import { heizwaermeTage } from "./routen/prognosedaten.js";

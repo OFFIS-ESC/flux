@@ -5,7 +5,7 @@
 // auch die Rechenteile sie lesen können. Gefragt wird das Modell erst, wenn der Nutzer es bestätigt hat.
 
 import * as db from "../db.js";
-import { RAEUME, aktiv, lesAnlage, teil, type Anlage, type Teil } from "./modell.js";
+import { RAEUME, aktiv, lesAnlage, teil, type Anlage, type Teil } from "../gemeinsam/anlage/modell.js";
 
 let cache: { roh: string; a: Anlage | null } | null = null;
 

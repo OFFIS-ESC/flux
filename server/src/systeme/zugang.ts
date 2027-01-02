@@ -7,7 +7,7 @@
 // und Token verlassen den Server nie.
 
 import * as db from "../db.js";
-import type { SystemArt } from "./ausdruck.js";
+import type { SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 
 export type RestSystem = Exclude<SystemArt, "homeassistant">;
 export const RESTSYSTEME: RestSystem[] = ["iobroker", "openhab"];

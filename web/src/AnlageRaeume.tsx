@@ -28,7 +28,7 @@ import {
   type Heizflaeche,
   type HeizflaechenArt,
   type Teil,
-} from "./anlage/modell";
+} from "../../server/src/gemeinsam/anlage/modell";
 import type { AnlageStand } from "./anlageStand";
 import { Haken } from "./ui/Formular";
 import { Karte, Klappzeile } from "./ui/Bausteine";

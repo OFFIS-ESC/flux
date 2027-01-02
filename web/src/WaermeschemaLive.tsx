@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { Live } from "./anlage/fluss";
-import type { Anlage } from "./anlage/modell";
+import type { Anlage } from "../../server/src/gemeinsam/anlage/modell";
 import { waermeBild } from "./anlage/schema";
 import { Zeichnung } from "./AnlagenSchema";
 import { Hinweisbox } from "./ui/Bausteine";

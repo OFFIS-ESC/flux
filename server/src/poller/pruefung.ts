@@ -13,7 +13,7 @@ import { getCtFehler } from "../marstekCt.js";
 import { getMqttStatus } from "../mqttbroker.js";
 import { heishaNutztInternenBroker } from "../mqttClient.js";
 import type { Erklaerung } from "../fehlertexte.js";
-import { istSystem } from "../systeme/ausdruck.js";
+import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import { systemBereit, systemVon } from "../systeme/zugriff.js";
 import * as pvanlagen from "../pvanlagen.js";
 import type { SourceConfig } from "../sources.js";

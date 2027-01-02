@@ -7,7 +7,7 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import * as M from "../../web/src/anlage/messstellen.js";
-import * as A from "../../web/src/anlage/modell.js";
+import * as A from "../src/gemeinsam/anlage/modell.js";
 import { netzKonflikt, zuordnungFehlt, ROLLEN, type Quelle } from "../../web/src/quellenModell.js";
 
 const db = await import("../src/db.js");

@@ -7,7 +7,7 @@
 // und bei Geräten in ihrer Rolle. Fehlt die Angabe, wertet FLUX den Wert nicht aus und zeigt ihn nur an.
 // Namen dürfen einen VORSCHLAG begründen, den der Nutzer sieht und bestätigt (homeassistant/geraetearten.ts).
 
-import { istSystem } from "./systeme/ausdruck.js";
+import { istSystem } from "./gemeinsam/systeme/ausdruck.js";
 import type { SourceConfig, SourceField, Zweck } from "./sources.js";
 
 export interface Anzeige {

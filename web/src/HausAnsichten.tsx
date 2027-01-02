@@ -7,7 +7,7 @@
 import { Suspense, lazy, useState } from "react";
 import { GrundrissKarte } from "./AnlageGrundriss";
 import type { AnlageStand } from "./anlageStand";
-import type { Anlage } from "./anlage/modell";
+import type { Anlage } from "../../server/src/gemeinsam/anlage/modell";
 import { geschosse, geschossName, type Raum } from "./sauger/daten";
 import { GeschossPlan } from "./sauger/GeschossPlan";
 import { Karte, Umschalter } from "./ui/Bausteine";

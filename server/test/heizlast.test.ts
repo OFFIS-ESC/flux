@@ -2,13 +2,12 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { heizflaechen } from "../src/anlage/heizflaechen.js";
 import { heizlast, luftwechsel } from "../src/anlage/heizlast.js";
-import { wandModell } from "../src/anlage/dach.js";
-import { bruttoM2, liesFlaechen, nettoM2, vorlage } from "../src/anlage/huelle.js";
-import { lesAnlage } from "../src/anlage/modell.js";
+import { wandModell } from "../src/gemeinsam/anlage/dach.js";
+import { bruttoM2, liesFlaechen, nettoM2, vorlage } from "../src/gemeinsam/anlage/huelle.js";
+import { lesAnlage } from "../src/gemeinsam/anlage/modell.js";
 import { aussenFuerHeizlast } from "../src/anlage/normaussen.js";
 
 const nah = (x: number | null | undefined, y: number, d = 0.1) =>
@@ -53,12 +52,6 @@ const les = (x: unknown) => {
   assert.ok(a);
   return a;
 };
-
-test("Server und Oberfläche haben dieselbe Gebäudehülle", () =>
-  assert.equal(readFileSync("src/anlage/huelle.ts", "utf8"), readFileSync("../web/src/anlage/huelle.ts", "utf8")));
-
-test("Server und Oberfläche haben dieselbe Dachgeometrie", () =>
-  assert.equal(readFileSync("src/anlage/dach.ts", "utf8"), readFileSync("../web/src/anlage/dach.ts", "utf8")));
 
 test("Heizlast: Rechenbeispiel", () => {
   const h = heizlast(les(haus()), -12);

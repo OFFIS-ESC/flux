@@ -4,7 +4,7 @@
 // Licht, Rollläden, Kontakte und Raumklima aus Home Assistant auswählen. Daraus wird eine einzige Quelle.
 
 import { useCallback, useEffect, useState } from "react";
-import { SYSTEMNAME, type SystemArt } from "./systeme/ausdruck";
+import { SYSTEMNAME, type SystemArt } from "../../server/src/gemeinsam/systeme/ausdruck";
 import { Block } from "./systeme/gemeinsam";
 import { Hinweisbox, type Rueckmeldung } from "./ui/Bausteine";
 import { sende } from "./rahmen/server";

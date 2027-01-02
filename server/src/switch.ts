@@ -9,7 +9,7 @@
 // Wir versuchen zuerst den RPC-Weg (verbreitet bei den hier genutzten Geräten)
 // und fallen bei Bedarf auf Gen1 zurück.
 
-import { istSystem, SYSTEMNAME, type SystemArt } from "./systeme/ausdruck.js";
+import { istSystem, SYSTEMNAME, type SystemArt } from "./gemeinsam/systeme/ausdruck.js";
 import { schalte, schaltzustand } from "./systeme/zugriff.js";
 
 const systemDer = (s: SourceConfig): SystemArt => (istSystem(s.connection) ? s.connection : "homeassistant");

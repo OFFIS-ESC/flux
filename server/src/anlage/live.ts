@@ -19,7 +19,7 @@ import { getValloxState } from "../vallox.js";
 import { waermeerzeuger } from "../warmwasser.js";
 import { istHeishamon } from "../wpGeraet.js";
 import { mitZweck, zahlMit } from "../zuordnung.js";
-import { aktiv, type Anlage, type Teil } from "./modell.js";
+import { aktiv, type Anlage, type Teil } from "../gemeinsam/anlage/modell.js";
 
 // an: läuft gerade. w: elektrische Leistung, beim Netz positiv für Bezug, bei der Batterie positiv für Laden.
 // ww: macht gerade Warmwasser (true) oder heizt (false). schaetzung: Wert ist berechnet, nicht gemessen.

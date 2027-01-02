@@ -8,7 +8,7 @@ import { evalFormula } from "./formula.js";
 import type { SourceConfig, WwArt } from "./sources.js";
 import { alleFelder } from "./zuordnung.js";
 import { bestaetigt, geladeneSpeicher, teilZu, versorgt } from "./anlage/stand.js";
-import type { Art, Teil } from "./anlage/modell.js";
+import type { Art, Teil } from "./gemeinsam/anlage/modell.js";
 
 // ---- Erzeuger ------------------------------------------------------------------
 // Vorgabe der Leistung, ab der ein Gerät als laufend zählt. Sie liegt über der Bereitschaft und unter dem Betrieb.

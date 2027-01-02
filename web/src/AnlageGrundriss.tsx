@@ -9,7 +9,15 @@ import { entferneBauplan, liesBauplan, speichereBauplan } from "./bauplan";
 import { benenneInListe, merke } from "./AnlageRaeume";
 import type { AnlageStand } from "./anlageStand";
 import { zahlText } from "./chartUtils";
-import { ARTEN, aendere, neueId, raumDazu, wertText, type Anlage, type Teil } from "./anlage/modell";
+import {
+  ARTEN,
+  aendere,
+  neueId,
+  raumDazu,
+  wertText,
+  type Anlage,
+  type Teil,
+} from "../../server/src/gemeinsam/anlage/modell";
 import {
   wandTeile,
   drehe,
@@ -34,8 +42,8 @@ import {
   type PlanFlaeche,
   type PlanRaum,
   type Punkt,
-} from "./anlage/grundriss";
-import { FLAECHEN, GRENZEN, RICHTUNGEN, richtungVon } from "./anlage/huelle";
+} from "../../server/src/gemeinsam/anlage/grundriss";
+import { FLAECHEN, GRENZEN, RICHTUNGEN, richtungVon } from "../../server/src/gemeinsam/anlage/huelle";
 import { Hinweisbox, Karte, Klappzeile, Umschalter } from "./ui/Bausteine";
 import { DateiWahl, Feld, Formular, ZahlFeld } from "./ui/Formular";
 

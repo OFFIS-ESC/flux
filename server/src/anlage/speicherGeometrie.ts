@@ -7,7 +7,7 @@
 import * as db from "../db.js";
 import { getSources } from "../poller.js";
 import type { SourceConfig } from "../sources.js";
-import type { Anlage, Teil } from "./modell.js";
+import type { Anlage, Teil } from "../gemeinsam/anlage/modell.js";
 
 const FELDER = [
   ["liter", "speicherLiter", 1, 10_000],

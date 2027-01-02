@@ -13,7 +13,7 @@ import { leiteAb } from "./ableiten.js";
 import { ladeAnlage } from "./stand.js";
 import { mitStraengen, pvOhneTeil, uebernimmStraenge } from "./pvStraenge.js";
 import { mitGeometrie, uebernimmGeometrie } from "./speicherGeometrie.js";
-import { lesAnlage, vorschlaege, type Anlage, type Vorschlag } from "./modell.js";
+import { lesAnlage, vorschlaege, type Anlage, type Vorschlag } from "../gemeinsam/anlage/modell.js";
 
 const SCHLUESSEL = "anlage";
 export { ladeAnlage };

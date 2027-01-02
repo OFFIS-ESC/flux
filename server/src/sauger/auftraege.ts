@@ -4,9 +4,9 @@
 // Reinigungsaufträge und Wochenplan der Saugroboter. Aufträge nennen Räume des Hauses. Welcher Roboter fährt, ergibt
 // sich aus der bestätigten Zuordnung seiner Karte, ein Auftrag über zwei Geschosse geht deshalb an zwei Roboter.
 import { ladeAnlage } from "../anlage/stand.js";
-import type { PlanRaum } from "../anlage/grundriss.js";
+import type { PlanRaum } from "../gemeinsam/anlage/grundriss.js";
 import * as db from "../db.js";
-import type { Passung } from "./lage.js";
+import type { Passung } from "../gemeinsam/sauger/lage.js";
 import { istArt, type Art } from "./protokoll.js";
 
 export interface Auswahl {

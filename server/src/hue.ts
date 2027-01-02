@@ -14,7 +14,7 @@
 // lokale Verbindung wird die Zertifikatsprüfung bewusst übersprungen
 // (rejectUnauthorized: false) – das ist bei lokalen Hue-Integrationen üblich.
 
-import { istSystem } from "./systeme/ausdruck.js";
+import { istSystem } from "./gemeinsam/systeme/ausdruck.js";
 import { schalteLicht } from "./homeassistant/hausgeraete.js";
 import type { SourceConfig } from "./sources.js";
 import https from "node:https";

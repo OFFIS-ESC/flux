@@ -3,7 +3,7 @@
 
 // Eine einzelne Quelle bearbeiten. Welche Eingaben erscheinen, beschreibt quellenModell.ts.
 
-import { istSystem, SYSTEME, SYSTEMNAME, type SystemArt } from "./systeme/ausdruck";
+import { istSystem, SYSTEME, SYSTEMNAME, type SystemArt } from "../../server/src/gemeinsam/systeme/ausdruck";
 import { SystemLink } from "./systeme/gemeinsam";
 import { alsFehler, Fehlerhinweis, type Erklaerung } from "./ui/Fehlerhinweis";
 import { PLAETZE, platzArt, platzIndex, setzePlatz, type Platz } from "./haPlaetze";

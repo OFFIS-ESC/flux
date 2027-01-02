@@ -4,7 +4,7 @@
 // zusammenhängt, fragt „Gebäude & Anlagen“.
 // Alles wird sofort gespeichert und lässt sich später auf den eigenen Seiten ändern.
 
-import { istSystem, SYSTEME, SYSTEMNAME, type SystemArt } from "./systeme/ausdruck";
+import { istSystem, SYSTEME, SYSTEMNAME, type SystemArt } from "../../server/src/gemeinsam/systeme/ausdruck";
 import { SystemLink } from "./systeme/gemeinsam";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { zahlText } from "./chartUtils";

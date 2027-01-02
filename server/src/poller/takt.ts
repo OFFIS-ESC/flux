@@ -3,7 +3,7 @@
 
 // Quellen im Takt abfragen und alles Weitere anstoßen.
 
-import { istSystem } from "../systeme/ausdruck.js";
+import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import * as anomalyModule from "../anomaly.js";
 import { getAllHubSubDevices } from "../ccu.js";
 import { MIN_INTERVAL_SEC } from "../config.js";

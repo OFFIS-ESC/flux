@@ -4,7 +4,7 @@
 // Zeichnet das Bild aus anlage/schema.ts. Ein Haus bekommt hier keine eigene Behandlung.
 
 import { useMemo, useState } from "react";
-import type { Anlage } from "./anlage/modell";
+import type { Anlage } from "../../server/src/gemeinsam/anlage/modell";
 import { fluesse, knotenLive, type KnotenLive, type Live } from "./anlage/fluss";
 import { stromBild, waermeBild, type Bild, type Knoten } from "./anlage/schema";
 import { Karte, Umschalter } from "./ui/Bausteine";

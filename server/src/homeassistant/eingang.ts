@@ -17,7 +17,7 @@ import type { SourceConfig } from "../sources.js";
 import type { Erklaerung } from "../fehlertexte.js";
 import { behoben, erklaere, stoerung, mitTechnik } from "../stoerungen.js";
 import { instanz } from "../homeassistant.js";
-import { rechnung, type SystemArt } from "../systeme/ausdruck.js";
+import { rechnung, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import {
   domaene,
   fehlt,

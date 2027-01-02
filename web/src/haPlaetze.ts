@@ -4,7 +4,7 @@
 // Welche Werte brauchen Wärmepumpe, Heizkessel, Wallbox und Auto? Jeder Platz trägt seine Bedeutung (`z`)
 // ausdrücklich ins Feld ein. Die Bezeichnung ist nur der Vorschlag für den Namen und darf geändert werden.
 
-import { istSystem } from "./systeme/ausdruck";
+import { istSystem } from "../../server/src/gemeinsam/systeme/ausdruck";
 import type { Metric, Quelle, SourceField, Zweck } from "./quellenModell.js";
 
 export interface Platz {

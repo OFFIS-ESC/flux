@@ -25,7 +25,7 @@ import { anlageStand, ladeAnlage, speichereAnlage, speichereMitPv } from "../anl
 import { sonnenFenster, sonnenTag } from "../anlage/sonne.js";
 import { getPvStandort } from "../pvanlagen.js";
 import { mitThermostaten } from "../thermostatSoll.js";
-import { pruefe, type Anlage } from "../anlage/modell.js";
+import { pruefe, type Anlage } from "../gemeinsam/anlage/modell.js";
 
 export const router = Router();
 router.get("/api/anlage", (_req, res) => res.json({ ok: true, ...anlageStand() }));

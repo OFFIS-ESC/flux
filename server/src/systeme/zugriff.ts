@@ -12,7 +12,7 @@
 // wird damit weder angeboten noch geschaltet.
 
 import type { SourceConfig } from "../sources.js";
-import { istSystem, SYSTEMNAME, zerlege, type SystemArt, type Teil } from "./ausdruck.js";
+import { istSystem, SYSTEMNAME, zerlege, type SystemArt, type Teil } from "../gemeinsam/systeme/ausdruck.js";
 
 export interface Zustand {
   entity_id: string;

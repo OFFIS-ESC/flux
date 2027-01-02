@@ -5,7 +5,7 @@
 // Wassermenge. Fußbodenheizung nach dem Kennlinienansatz der EN 1264 (Rohr im Zementestrich, 45 mm Überdeckung, Rohr um
 // 14 bis 17 mm), Heizkörper mit Normleistung bei 75/65/20 °C und Exponent 1,3. Reine Rechnung, ohne Datenbank und Netz.
 import { faktor, type Heizlast, type RaumLast } from "./heizlast.js";
-import { HEIZFLAECHEN, type Anlage, type Heizflaeche, type Teil } from "./modell.js";
+import { HEIZFLAECHEN, type Anlage, type Heizflaeche, type Teil } from "../gemeinsam/anlage/modell.js";
 
 export const SPREIZUNG = 5,
   MAX_SPREIZUNG = 10; // K. 5 K gelten nur, solange keine Spreizung gemessen ist, MAX begrenzt die gemessene

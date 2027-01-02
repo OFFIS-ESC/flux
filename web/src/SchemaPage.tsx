@@ -5,7 +5,7 @@
 // Zu jedem Gerät die Seiten, die es dafür gibt. Angeboten wird nur, was auch im Menü stehen könnte.
 
 import { useEffect, useMemo, useState } from "react";
-import { ARTEN, ERZEUGER, teil, type Anlage, type Art } from "./anlage/modell";
+import { ARTEN, ERZEUGER, teil, type Anlage, type Art } from "../../server/src/gemeinsam/anlage/modell";
 import type { Live } from "./anlage/fluss";
 import { stromBild, waermeBild } from "./anlage/schema";
 import { Zeichnung } from "./AnlagenSchema";
