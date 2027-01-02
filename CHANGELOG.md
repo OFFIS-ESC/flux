@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v830
+
+- LED-Streifen mit WLED (neu): FLUX liest und schaltet sie direkt, mit Kachel, Helligkeit und Regeln. Die Anbindung ist noch nicht an echter Hardware geprüft
+- Quellen: Die Testabfrage von Luftsensor und 3D-Drucker zeigt Einheiten und die üblichen Bezeichnungen
+- Technik: Neue Geräte brauchen nur noch einen Ordner und zwei Einträge. Die Anleitung „Neues Gerät in 30 Minuten“ führt durch. Luftsensor, Lüftung und 3D-Drucker sind schon umgestellt
+- Technik: Der Code ist nach Fachgebieten geordnet, mit ausgeschriebenen Namen und kürzeren Zeilen. `npm run dev` startet alles zum Entwickeln
+
 ## v829
 
 - Liveansicht der Heizung: Auch mit Gas, Öl, Fernwärme, BHKW oder ganz ohne zentrale Heizung zeigt das Haus jetzt solare Gewinne, Wärmeverluste und gespeicherte Wärme. Bisher standen sie nur bei der Wärmepumpe
