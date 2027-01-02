@@ -3,6 +3,7 @@
 
 // Seite „Status“: Dienste, Quellen ohne Werte, Senken und MQTT-Topics.
 
+import { BESCHREIBUNGEN } from "../../../server/src/geraete/bausteine/beschreibungen";
 import { Fehlerhinweis } from "../ui/Fehlerhinweis";
 import { useCallback, useEffect, useState } from "react";
 import { messwertText, zahlText } from "../ui/chartUtils";
@@ -73,7 +74,10 @@ function Datensenke({ senke }: { senke: SinkStatus }) {
   );
 }
 
-const HAUS = ["hueBridge", "ccuHub", "mitsubishiAc", "vallox"];
+const bausteine = (passt: (b: (typeof BESCHREIBUNGEN)[number]) => unknown) =>
+  BESCHREIBUNGEN.filter(passt).map((b) => b.rolle as string);
+
+const HAUS = ["hueBridge", "ccuHub", "mitsubishiAc", ...bausteine((b) => b.befehle)];
 
 const GRUPPEN: Array<{ rollen: string[]; titel: string }> = [
   { rollen: ["grid"], titel: "Netz" },
@@ -84,9 +88,9 @@ const GRUPPEN: Array<{ rollen: string[]; titel: string }> = [
   { rollen: ["evcc"], titel: "Wallbox" },
   { rollen: ["brennstoff"], titel: "Heizung" },
   { rollen: ["waterTank", "water"], titel: "Wasser" },
-  { rollen: ["info", "airSensor", "helper"], titel: "Sensoren und Hilfswerte" },
+  { rollen: ["info", ...bausteine((b) => b.messwert), "helper"], titel: "Sensoren und Hilfswerte" },
   { rollen: HAUS, titel: "Haustechnik" },
-  { rollen: ["sauger", "prusa", "securitySpy"], titel: "Weitere Geräte" },
+  { rollen: ["sauger", ...bausteine((b) => !b.befehle && !b.messwert), "securitySpy"], titel: "Weitere Geräte" },
 ];
 
 const vor = (ms: number | null | undefined) => {

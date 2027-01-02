@@ -116,6 +116,7 @@ Neue Adressen gehören in `web/src/hilfe/HilfeApiPage.tsx`, von dort kommen dies
 | Adresse | Zweck |
 |---|---|
 | `GET /api/klima/devices` | Mitsubishi-Klimaanlagen mit Zustand (power/mode/temp/room/fan/vane). |
+| `GET /api/bausteine` | Geräte aus geraete/bausteine mit letztem Stand und den Werten ihrer Messpunkte. |
 | `GET /api/vallox/devices` | Vallox-Lüftungsanlagen mit Zustand (an/aus, Stufe, Temperaturen). |
 | `GET /api/sauger` | Saugroboter mit Zustand, dazu Räume des Hauses, Aufträge, Wochenplan und wann jeder Raum zuletzt gereinigt wurde. |
 | `GET /api/sauger/:id/karte` | Karte eines Roboters in Millimetern: Abschnitte, Sperrzonen, Teppiche, Station, Ort und Weg. |
@@ -284,6 +285,7 @@ Neue Adressen gehören in `web/src/hilfe/HilfeApiPage.tsx`, von dort kommen dies
 | `POST /api/ccu/alarm` | Homematic Alarm-Modus setzen (unscharf/anwesenheit/vollschutz). |
 | `POST /api/ccu/sirene` | Homematic Sirene auslösen/stoppen (sicherheitskritisch). |
 | `POST /api/klima/set` | Mitsubishi-Klimaanlage steuern (feld: power/mode/temp/fan/vane/wideVane). |
+| `POST /api/bausteine/schalten` | Befehl an ein Gerät aus geraete/bausteine (sourceId, befehl, wert). |
 | `POST /api/vallox/set` | Vallox-Lüftung steuern (feld: power/speed). |
 | `POST /api/access/entries` | Zugangskontrolle: gültige Tags/PINs samt Aktionen speichern. |
 | `POST /api/evcc/mode` | Elektroauto (evcc): Lademodus setzen (off/pv/minpv/now). |

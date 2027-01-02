@@ -430,6 +430,10 @@ export function HilfeApiPage() {
               path: "/api/klima/devices",
               desc: "Mitsubishi-Klimaanlagen mit Zustand (power/mode/temp/room/fan/vane).",
             },
+            {
+              path: "/api/bausteine",
+              desc: "Geräte aus geraete/bausteine mit letztem Stand und den Werten ihrer Messpunkte.",
+            },
             { path: "/api/vallox/devices", desc: "Vallox-Lüftungsanlagen mit Zustand (an/aus, Stufe, Temperaturen)." },
             {
               path: "/api/sauger",
@@ -936,6 +940,11 @@ export function HilfeApiPage() {
               method: "POST",
               path: "/api/klima/set",
               desc: "Mitsubishi-Klimaanlage steuern (feld: power/mode/temp/fan/vane/wideVane).",
+            },
+            {
+              method: "POST",
+              path: "/api/bausteine/schalten",
+              desc: "Befehl an ein Gerät aus geraete/bausteine (sourceId, befehl, wert).",
             },
             { method: "POST", path: "/api/vallox/set", desc: "Vallox-Lüftung steuern (feld: power/speed)." },
             {

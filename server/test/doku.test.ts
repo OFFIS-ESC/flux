@@ -35,7 +35,14 @@ test("Erzeugte Dokumente sind aktuell", () => {
 
 test("Verweise in der Entwicklerdokumentation führen auf vorhandene Dateien", () => {
   const falsch: string[] = [];
-  for (const f of ["README.md", "CONTRIBUTING.md", "docs/ARCHITEKTUR.md", "docs/ERWEITERN.md", "docs/MODULE.md"]) {
+  for (const f of [
+    "README.md",
+    "CONTRIBUTING.md",
+    "docs/ARCHITEKTUR.md",
+    "docs/ERWEITERN.md",
+    "docs/NEUES_GERAET.md",
+    "docs/MODULE.md",
+  ]) {
     const t = gespeichert(f);
     assert.ok(t, f);
     const da = (x: string) => existsSync(path.join("..", x));

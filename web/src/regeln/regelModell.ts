@@ -5,6 +5,8 @@
 // lauten. Fehlt ein Wert, den der Server zwingend braucht, zeigt die Oberfläche
 // „bitte wählen" statt eines Vorgabewerts, der gar nicht gespeichert ist.
 
+import { beschreibungZu } from "../../../server/src/geraete/bausteine/beschreibungen";
+import { allgemeine, type GeraeteStand } from "../haus/geraeteStand";
 import { useEffect, useState } from "react";
 import type { Ausstattung } from "../rahmen/ausstattung";
 import { zahlText } from "../ui/chartUtils";
@@ -74,6 +76,7 @@ export interface Daten {
   alarm: Optionen;
   kameras: Optionen;
   vallox: Optionen;
+  geraete: GeraeteStand[];
   luft: Optionen;
   drucker: Optionen;
   auto: Optionen;
@@ -94,6 +97,7 @@ const LEER: Daten = {
   alarm: [],
   kameras: [],
   vallox: [],
+  geraete: [],
   luft: [],
   drucker: [],
   auto: [],
@@ -144,6 +148,7 @@ export function useRegelDaten(regeln: Optionen): Daten {
       hole(`api/${pfad}/devices`, (j) => ({ [datenfeld]: paare(j.devices) }));
     }
 
+    hole("api/bausteine", (j) => ({ geraete: allgemeine(j.geraete ?? []) }));
     hole("api/sauger", (j) => ({ sauger: paare((j.auftraege ?? []).map((a: any) => ({ id: a.id, label: a.name }))) }));
     hole("api/push-variables", (j) => ({ platzhalter: (j.variables ?? []).map((v: any) => [v.key, v.beschreibung]) }));
     return () => {
@@ -289,6 +294,32 @@ const EVCC: Optionen = [
   ["smart", "Smart"],
   ["now", "Schnell"],
 ];
+
+// ---- Geräte aus server/src/geraete/bausteine ---------------------------------
+const geraeteWahl = (d: Daten): Optionen => d.geraete.map((g) => [g.sourceId, g.label]);
+const beschreibungDes = (d: Daten, id: any) => beschreibungZu(d.geraete.find((g) => g.sourceId === id)?.rolle);
+
+const regelpunkte = (d: Daten, id: any) =>
+  Object.entries(beschreibungDes(d, id)?.messpunkte ?? {}).filter(([, punkt]) => punkt.regel);
+
+const befehleZu = (d: Daten, id: any) => Object.entries(beschreibungDes(d, id)?.befehle ?? {});
+
+// Vorgabe für einen Messpunkt: Zustände prüfen auf „ein“, alles andere auf eine Schwelle.
+function punktVorgabe(d: Daten, id: any, punkt: string | undefined) {
+  const schaltet = befehleZu(d, id).some(([, b]) => b.punkt === punkt && b.art === "schalter");
+  const wert = d.geraete.find((g) => g.sourceId === id)?.werte[punkt ?? ""];
+  return schaltet || typeof wert === "boolean"
+    ? { geraetPunkt: punkt, geraetWert: true, geraetCompare: undefined }
+    : { geraetPunkt: punkt, geraetWert: 0, geraetCompare: "gt" };
+}
+
+const geraeteVorgabe = (d: Daten, id: any) => ({ geraetId: id, ...punktVorgabe(d, id, regelpunkte(d, id)[0]?.[0]) });
+
+function befehlVorgabe(d: Daten, id: any, befehl: string | undefined, phase: Phase) {
+  const alle = befehleZu(d, id);
+  const [schluessel, b] = alle.find(([k]) => k === befehl) ?? alle[0] ?? [];
+  return { geraetId: id, geraetBefehl: schluessel, geraetWert: b?.art === "zahl" ? (b.min ?? 0) : phase === "on" };
+}
 
 const evccName = (m: any) => (m === "pv" || m === "minpv" ? "Smart" : name(EVCC, m));
 const seit = (c: Bedingung) => (c.forMinutes > 0 ? ` seit ${zahlText0(c.forMinutes)} min` : "");
@@ -615,6 +646,41 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
     ],
     satz: (c, d) =>
       `${name(d.klima, c.klimaSourceId)} ${c.klimaExpectPower != null ? (c.klimaExpectPower ? "ein" : "aus") : `Raum ${grenzText(c.klimaCompare)} ${zahlText0(c.klimaThreshold)} °C`}`,
+  },
+  // Gerät aus server/src/geraete/bausteine, allein nach seiner Beschreibung.
+  geraet: {
+    l: "Weiteres Gerät",
+    gruppe: GERAET,
+    std: (d) => geraeteVorgabe(d, d.geraete.find((g) => regelpunkte(d, g.sourceId).length)?.sourceId),
+    felder: (bedingung, daten) => {
+      const punkte = regelpunkte(daten, bedingung.geraetId);
+      const punkt = punkte.find(([k]) => k === bedingung.geraetPunkt)?.[1];
+      return [
+        wahl("Gerät", bedingung.geraetId, geraeteWahl(daten), (v) => geraeteVorgabe(daten, v)),
+        wahl(
+          "Prüfen",
+          bedingung.geraetPunkt,
+          punkte.map(([k, p]) => [k, p.name]),
+          (v) => punktVorgabe(daten, bedingung.geraetId, v),
+        ),
+        ...(typeof bedingung.geraetWert === "boolean"
+          ? [jaNein("Zustand", bedingung.geraetWert, "ein", "aus", "geraetWert")]
+          : [
+              wahl("Vergleich", bedingung.geraetCompare ?? "gt", optionen, (v) => ({ geraetCompare: v })),
+              zahl("Wert", bedingung.geraetWert, (v) => ({ geraetWert: v }), { e: punkt?.einheit }),
+            ]),
+      ];
+    },
+    satz: (c, d) => {
+      const punkt = regelpunkte(d, c.geraetId).find(([k]) => k === c.geraetPunkt)?.[1];
+      const ist =
+        typeof c.geraetWert === "boolean"
+          ? c.geraetWert
+            ? "ein"
+            : "aus"
+          : `${grenzText(c.geraetCompare)} ${zahlText0(c.geraetWert)} ${punkt?.einheit ?? ""}`.trim();
+      return `${name(geraeteWahl(d), c.geraetId)}: ${punkt?.name ?? "?"} ${ist}`;
+    },
   },
   valloxState: {
     l: "Lüftung",
@@ -1068,6 +1134,38 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
       return `${geraet} ${(a.klimaPower ?? p === "on") ? "einschalten" : "ausschalten"}`;
     },
   },
+  geraet: {
+    l: "Weiteres Gerät",
+    gruppe: "Geräte",
+    std: (d, p) => befehlVorgabe(d, d.geraete.find((g) => befehleZu(d, g.sourceId).length)?.sourceId, undefined, p),
+    felder: (aktion, daten, phase) => {
+      const befehle = befehleZu(daten, aktion.geraetId);
+      const befehl = befehle.find(([k]) => k === aktion.geraetBefehl)?.[1];
+      return [
+        wahl("Gerät", aktion.geraetId, geraeteWahl(daten), (v) => befehlVorgabe(daten, v, undefined, phase)),
+        wahl(
+          "Aktion",
+          aktion.geraetBefehl,
+          befehle.map(([k, b]) => [k, b.name]),
+          (v) => befehlVorgabe(daten, aktion.geraetId, v, phase),
+        ),
+        befehl?.art === "zahl"
+          ? zahl("Wert", aktion.geraetWert, (v) => ({ geraetWert: v }), {
+              e: befehl.einheit,
+              min: befehl.min,
+              max: befehl.max,
+            })
+          : einAus("geraetWert", aktion.geraetWert, phase),
+      ];
+    },
+    satz: (a, d, p) => {
+      const befehl = befehleZu(d, a.geraetId).find(([k]) => k === a.geraetBefehl)?.[1];
+      const soll = a.geraetWert ?? p === "on";
+      const text =
+        typeof soll === "boolean" ? (soll ? "ein" : "aus") : `${zahlText0(soll)} ${befehl?.einheit ?? ""}`.trim();
+      return `${name(geraeteWahl(d), a.geraetId)}: ${befehl?.name ?? "?"} ${text}`;
+    },
+  },
   vallox: {
     l: "Lüftung",
     gruppe: "Geräte",
@@ -1304,6 +1402,7 @@ export function regelOhne(ausstattung: Ausstattung, daten: Daten): string[] {
     [!!daten.alarm.length, ["alarmMode", "alarm"]],
     [ausstattung.kameras, ["ssEvent"]],
     [!!daten.klima.length, ["klimaState", "klima"]],
+    [daten.geraete.some((g) => regelpunkte(daten, g.sourceId).length), ["geraet"]],
     [!!daten.vallox.length, ["valloxState", "vallox"]],
     [ausstattung.luft, ["airState"]],
     [!!daten.drucker.length, ["prusaState"]],

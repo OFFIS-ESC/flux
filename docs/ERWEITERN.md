@@ -25,14 +25,16 @@ Oft reicht das: Liefert das Gerät JSON über HTTP oder MQTT, legt man unter „
 
 ## Ein Gerät mit eigener Anbindung
 
-Als Vorbild eignet sich `server/src/geraete/airsensor.ts`, es ist die kleinste.
+Für Geräte, die messen und sich schalten lassen, gibt es Gerätebausteine: ein Ordner, zwei Einträge, der Rest entsteht von selbst. Das beschreibt [Neues Gerät in 30 Minuten](NEUES_GERAET.md).
+
+Wärmepumpe, Speicher, Zähler und Wallbox sind anders gebaut, weil an ihnen eigene Seiten und Berechnungen hängen. Für solche Geräte:
 
 1. **Datei anlegen**, etwa `meingeraet.ts` in `server/src/geraete`: eine Funktion, die liest und bei Fehlern `{ ok: false, error }` liefert, dazu `set…State` und `get…State` für den letzten Stand.
 2. **Rolle ergänzen:** `SourceRole` und die Felder für Adresse und Zugang in `SourceConfig` (`server/src/quellen/sources.ts`).
-3. **Lesen:** ein Abschnitt in `readSource()` (`server/src/quellen/fetcher.ts`). `values` füllen, was in die Strombilanz gehört, `display`, was angezeigt oder ausgewertet wird. Scheitert das Lesen, einen Fehler werfen. Um Wiederholung und Störungsmeldung kümmert sich der Takt.
+3. **Lesen:** ein Abschnitt in `leseGeraet()` (`server/src/quellen/fetcher.ts`). `values` füllen, was in die Strombilanz gehört, `display`, was angezeigt oder ausgewertet wird. Scheitert das Lesen, einen Fehler werfen. Um Wiederholung und Störungsmeldung kümmert sich der Takt.
 4. **Eingaben beschreiben:** ein Eintrag in `ROLLEN` (`web/src/quellen/quellenModell.ts`). Das Formular entsteht daraus.
 5. **Schalten**, falls das Gerät das kann: eine Route, siehe unten, und die Rechte dazu.
-6. **Zuordnung:** Welche Bausteine kann das Gerät messen? `web/src/anlage/messstellen.ts`.
+6. **Zuordnung:** Welche Bausteine im Anlagenmodell kann das Gerät messen? `web/src/anlage/messstellen.ts`.
 7. **Test** mit nachgestelltem Gerät, Vorbild `server/test/geraete.test.ts`.
 
 Hat ein Wert eine neue Bedeutung, kommt sie als `Zweck` in `server/src/quellen/sources.ts` und in die Auswahl `zweckeFuer()` (`web/src/quellen/quellenModell.ts`). Auswertungen lesen sie mit `mitZweck()` oder `zahlMit()`.

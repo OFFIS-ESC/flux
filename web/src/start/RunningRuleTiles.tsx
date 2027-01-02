@@ -5,6 +5,8 @@
 // Der Typ (rule, shelly, hue, klima, wp, scene, link, …) bestimmt Aussehen und Bedienung,
 // das Ziel nennt die Regel, Quelle oder Seite.
 
+import { beschreibungZu } from "../../../server/src/geraete/bausteine/beschreibungen";
+import { allgemeine, hauptschalter, punktText, type GeraeteStand } from "../haus/geraeteStand";
 import { ARTFARBE, ARTNAME, aktiv, type Stand as SaugerStand } from "../sauger/daten";
 import { ladestand, type FahrzeugKurz } from "../mobilitaet/ladestand";
 import { befehl } from "../rahmen/server";
@@ -43,6 +45,7 @@ export interface OverviewTile {
     | "alarm"
     | "scene"
     | "klima"
+    | "geraet"
     | "vallox"
     | "prusa"
     | "airSensor"
@@ -163,6 +166,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   const [ccuDevs, setCcuDevs] = useState<any[]>([]);
   const [alarmQuellen, setAlarmQuellen] = useState<Array<{ id: string; modus: string }>>([]);
   const [klimaDevs, setKlimaDevs] = useState<any[]>([]);
+  const [geraete, setGeraete] = useState<GeraeteStand[]>([]);
   const [valloxDevs, setValloxDevs] = useState<any[]>([]);
   const [prusaDevs, setPrusaDevs] = useState<any[]>([]);
   const [airDevs, setAirDevs] = useState<any[]>([]);
@@ -296,6 +300,9 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
       fetch("api/vehicle/devices")
         .then((r) => r.json())
         .catch(() => null),
+      fetch("api/bausteine")
+        .then((r) => r.json())
+        .catch(() => null),
     ])
       .then(
         ([
@@ -315,6 +322,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
           url,
           regeldaten,
           auto,
+          bausteine,
         ]: any[]) => {
           const runById = new Map((running ?? []).map((r: any) => [r.id, r]));
           const regelnNachId = new Map<string, RunningRule>();
@@ -340,6 +348,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
             if (ccu.alarm) setAlarmQuellen(Object.keys(ccu.alarm).map((id) => ({ id, modus: ccu.alarm[id].modus })));
           }
           if (klima?.ok) setKlimaDevs(klima.devices ?? []);
+          if (bausteine?.ok) setGeraete(allgemeine(bausteine.geraete));
           if (vallox?.ok) setValloxDevs(vallox.devices ?? []);
           if (prusa?.ok) setPrusaDevs(prusa.devices ?? []);
           if (air?.ok) setAirDevs(air.devices ?? []);
@@ -629,12 +638,20 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
     if (kachel.typ === "hue") return hueDevs.find((x) => x.serviceId === kachel.serviceId)?.on === true;
     if (kachel.typ === "hmGroup") return ccuDevs.find((x) => x.id === kachel.iseId)?.wert === true;
     if (kachel.typ === "klima") return klimaDevs.find((x) => x.sourceId === kachel.sourceId)?.power === true;
+    if (kachel.typ === "geraet") return geraetZu(kachel)?.haupt?.an === true;
     if (kachel.typ === "vallox") return valloxDevs.find((x) => x.sourceId === kachel.sourceId)?.on === true;
     if (kachel.typ === "evcc") return evccDevs.find((x) => x.sourceId === kachel.sourceId)?.charging === true;
     if (kachel.typ === "sauger") return saugerLage(kachel).laeuft.length > 0;
     if (kachel.typ === "prusa") return prusaDevs.find((x) => x.sourceId === kachel.sourceId)?.jobAktiv === true;
     return false;
   };
+
+  // Gerät einer allgemeinen Kachel samt Beschreibung und Hauptschalter.
+  function geraetZu(kachel: OverviewTile) {
+    const geraet = geraete.find((g) => g.sourceId === kachel.sourceId);
+    const beschreibung = beschreibungZu(geraet?.rolle);
+    return geraet && beschreibung ? { geraet, beschreibung, haupt: hauptschalter(geraet) } : null;
+  }
 
   // Auftrag einer Saugroboter-Kachel und die Roboter, die ihn gerade ausführen.
   function saugerLage(t: OverviewTile) {
@@ -659,6 +676,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
     }
 
     if (kachel.typ === "link") return kachel.linkUrl ? "verweis" : "seite";
+    if (kachel.typ === "geraet") return geraetZu(kachel)?.beschreibung.symbol ?? "stecker";
     return (
       {
         rule: "regel",
@@ -1092,6 +1110,47 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
     });
   }
 
+  // Kachel eines Geräts, allein aus seiner Beschreibung: Schalter, Zahlen zum Einstellen, sonst die ersten Messwerte.
+  function kachelGeraet(kachel: OverviewTile, fehler: Fehler, bau: Bau) {
+    const gefunden = geraetZu(kachel);
+    if (!gefunden) return fehler("Gerät nicht gefunden");
+    const { geraet, beschreibung, haupt } = gefunden;
+    const name = kachel.name || geraet.label;
+    const setze = (befehl: string, wert: boolean | number) =>
+      schicke("api/bausteine/schalten", { sourceId: geraet.sourceId, befehl, wert }, `„${name}“`, 1500);
+    const werte = Object.entries(beschreibung.messpunkte)
+      .map(([k, punkt]) => punktText(punkt, geraet.werte[k]))
+      .filter((x) => x != null);
+    const zahlen = Object.entries(beschreibung.befehle ?? {}).filter(([, x]) => x.art === "zahl");
+    return bau({
+      symbol: beschreibung.symbol,
+      farbe: "#17806c",
+      an: haupt?.an === true,
+      name,
+      neben: !geraet.ok ? "nicht erreichbar" : haupt ? (haupt.an ? "Ein" : "Aus") : werte.slice(0, 2).join(", "),
+      rechts: haupt && <Schalter aktiv={haupt.an} label={name} onChange={(v) => setze(haupt.befehl, v)} />,
+      inhalt:
+        haupt?.an === true &&
+        zahlen.map(([schluessel, x]) => {
+          const wert = geraet.werte[x.punkt];
+          return (
+            typeof wert === "number" && (
+              <Schrittwahl
+                key={schluessel}
+                label={x.name}
+                wert={wert}
+                einheit={x.einheit ?? ""}
+                min={x.min ?? 0}
+                max={x.max ?? 100}
+                schritt={x.schritt}
+                onSenden={(v) => setze(schluessel, v)}
+              />
+            )
+          );
+        }),
+    });
+  }
+
   // Kachel der Lüftungsanlage.
   function kachelLueftung(kachel: OverviewTile, bau: Bau) {
     const lueftung = valloxDevs.find((x) => x.sourceId === kachel.sourceId);
@@ -1400,6 +1459,10 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
 
     if (kachel.typ === "klima" && kachel.sourceId) {
       return kachelKlima(kachel, bau);
+    }
+
+    if (kachel.typ === "geraet" && kachel.sourceId) {
+      return kachelGeraet(kachel, fehler, bau);
     }
 
     if (kachel.typ === "vallox" && kachel.sourceId) {
@@ -1750,6 +1813,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
           ccuDevs={ccuDevs}
           alarmQuellen={alarmQuellen}
           klimaDevs={klimaDevs}
+          geraete={geraete}
           valloxDevs={valloxDevs}
           prusaDevs={prusaDevs}
           airDevs={airDevs}

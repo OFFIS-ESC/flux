@@ -8,11 +8,13 @@
 // Antwort und ordnet ihn einer "Messgröße" (metric) zu. Die Aggregation
 // summiert dann über alle Quellen je Rolle/Metrik – egal wie viele.
 
+import type { BausteinRolle } from "../geraete/bausteine/beschreibungen.js";
 import type { SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 
 // === Achse 1: Rolle (rein bilanziell) ===
 // Bestimmt NUR, wie eine Quelle in die Energiebilanz einfließt.
 export type SourceRole =
+  | BausteinRolle // Geräte mit eigenem Ordner unter geraete/bausteine
   | "grid" // Netz-Smartmeter (Bezug/Einspeisung)
   | "pv" // PV-Erzeugung (mit pvTarget ac/dc)
   | "batteryOut" // Batterie-Einspeisung ins Hausnetz (Entladung)
@@ -70,16 +72,8 @@ export type SourceRole =
   | "mitsubishiAc" // Mitsubishi Klimaanlage über mitsubishi2MQTT (REST): ein Gerät
   //             mit Zustand (power/mode/temp/room_temp/fan/vane) und Steuerung.
   //             Anzeige+Bedienung auf der Statusseite, in Regeln und als Kachel.
-  | "vallox" // Vallox-Lüftungsanlage über valloxesp (ESP32): liefert eine
-  //             HTML-Statusseite; Steuerung per GET (/setOn, /setOff, /set1..8).
-  //             Anzeige+Bedienung auf der Statusseite.
-  | "prusa" // Prusa 3D-Drucker über PrusaLink (lokale HTTP-API): Druckauftrag,
-  //             Telemetrie und Status. Energiemessung als verlinkte Quelle möglich.
   | "sauger" // Saugroboter: Dreame und Mova über die Cloud des Herstellers, andere über Valetudo
   //             (sauger/sauger.ts). Eigene Seite mit Hauskarte, Aufträgen, Wochenplan.
-  | "airSensor" // Luftmess-Sensor (Feinstaub PM2.5/PM10, Temperatur, Luftdruck)
-  //             über lokale HTTP-API (/api/data, /api/status). Anzeige, Kachel,
-  //             Nutzung in Regel-Bedingungen.
   | "accessReader" // Zugangskontrolle: Wiegand-RFID/PIN-Reader über MQTT. Meldet
   //             gelesene Karten (card) und PINs (pin); FLUX prüft gegen eine
   //             Whitelist und sendet Feedback (cmd) sowie löst Aktionen aus.

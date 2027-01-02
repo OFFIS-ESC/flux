@@ -3,6 +3,7 @@
 
 // Quellen im Takt abfragen und alles Weitere anstoßen.
 
+import { istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import * as anomalyModule from "../auswertung/anomaly.js";
 import { getAllHubSubDevices } from "../geraete/ccu.js";
@@ -226,10 +227,8 @@ async function pollSource(id: string): Promise<void> {
     // Heartbeat, wie bei der Wärmepumpe). Optional zusätzlich die hochaufgelöste
     // elektrische Leistung der verlinkten Leistungsquelle (persistPower).
     if (
-      src.role === "airSensor" ||
+      istBaustein(src.role) ||
       src.role === "sauger" ||
-      src.role === "prusa" ||
-      src.role === "vallox" ||
       src.role === "mitsubishiAc" ||
       src.role === "hueBridge" ||
       src.role === "evcc"

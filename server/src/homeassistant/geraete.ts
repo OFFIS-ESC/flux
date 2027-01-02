@@ -8,6 +8,7 @@
 // Kennzeichnung. Daten von Nachbarn (§ 42c), Kameras, Zugang und Alarmanlage werden nie
 // gesendet, ebenso Hue und Homematic, die Home Assistant selbst anbinden kann.
 
+import { beschreibungZu, istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import type { SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import { getLetzteCo2Intensitaet } from "../strom/co2.js";
 import { einspeiseVerguetungVS } from "../strom/costs.js";
@@ -470,10 +471,7 @@ const ROLLEN = new Set([
   "consumer",
   "evcc",
   "waterTank",
-  "airSensor",
-  "vallox",
   "mitsubishiAc",
-  "prusa",
   "helper",
   "info",
 ]);
@@ -486,10 +484,7 @@ const MODELL: Record<string, string> = {
   batteryOut: "Batteriespeicher",
   evcc: "Wallbox",
   waterTank: "Warmwasserspeicher",
-  airSensor: "Luftsensor",
-  vallox: "Lüftung",
   mitsubishiAc: "Klimaanlage",
-  prusa: "3D-Drucker",
   helper: "Sensor",
   info: "Sensor",
 };
@@ -513,7 +508,13 @@ export function baueGeraete(ziel: SystemArt = "homeassistant"): Geraet[] {
   const out = [haus()];
   for (const quelle of sources) {
     if (quelle.connection === ziel) continue; // kommt von dort und ist dort schon vorhanden
-    if (!quelle.enabled || quelle.subordinateOf || teil.has(quelle.id) || !ROLLEN.has(quelle.role)) continue;
+    if (
+      !quelle.enabled ||
+      quelle.subordinateOf ||
+      teil.has(quelle.id) ||
+      !(ROLLEN.has(quelle.role) || istBaustein(quelle.role))
+    )
+      continue;
     const id = kennung(quelle.id);
     const werte: Wert[] = [];
     const verbrauch = verbraucher.get(quelle.id);
@@ -598,7 +599,13 @@ export function baueGeraete(ziel: SystemArt = "homeassistant"): Geraet[] {
       out.push({
         id,
         name: quelle.label || quelle.id,
-        modell: quelle.deviceType === "heatpump" ? "Wärmepumpe" : (MODELL[quelle.role] ?? "Verbraucher"),
+        modell:
+          quelle.deviceType === "heatpump"
+            ? "Wärmepumpe"
+            : (beschreibungZu(quelle.role)?.kurz ??
+              beschreibungZu(quelle.role)?.name ??
+              MODELL[quelle.role] ??
+              "Verbraucher"),
         raum: quelle.room || undefined,
         da: !stumm.has(quelle.id) && !stumm.has(quelle.powerSourceId ?? ""),
         werte: werte,

@@ -119,12 +119,18 @@ export interface RuleCondition {
     | "alarmMode"
     | "ssEvent"
     | "klimaState"
+    | "geraet"
     | "valloxState"
     | "airState"
     | "prusaState"
     | "evccState"
     | "fuelPrice"
     | "vehicleState";
+  // kind "geraet": Messpunkt eines Geräts aus geraete/bausteine
+  geraetId?: string;
+  geraetPunkt?: string;
+  geraetCompare?: "gt" | "lt";
+  geraetWert?: number | boolean;
   // kind "metric":
   metric?: RuleMetric;
   sourceId?: string; // für metric=sourcePower bzw. sourceActive/Inactive
@@ -246,6 +252,7 @@ export type RuleActionType =
   | "ccu"
   | "alarm"
   | "klima"
+  | "geraet"
   | "vallox"
   | "evcc"
   | "delay"
@@ -277,6 +284,10 @@ export interface AccessEntry {
 }
 
 export interface RuleAction {
+  // type "geraet": Befehl an ein Gerät aus geraete/bausteine
+  geraetId?: string;
+  geraetBefehl?: string;
+  geraetWert?: number | boolean;
   type: RuleActionType;
   // type "switch":
   targetSourceId?: string; // schaltbare Quelle

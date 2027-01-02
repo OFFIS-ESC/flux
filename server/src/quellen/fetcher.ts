@@ -4,6 +4,8 @@
 // Liest die Werte einer Quelle, gleich welcher Art: REST, MQTT, Modbus, Home Assistant und
 // die Anbindungen mit eigenem Protokoll. Jede Art liefert dieselben Felder (readSource).
 
+import { leseBaustein } from "../geraete/bausteine/bausteine.js";
+import { istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import { leseHaus } from "../homeassistant/hausgeraete.js";
 import { wallboxZustand } from "../homeassistant/geraetearten.js";
 import type { SystemArt } from "../gemeinsam/systeme/ausdruck.js";
@@ -17,10 +19,7 @@ import { pollHueBridge, setHueSnapshot } from "../geraete/hue.js";
 import { pollCcuHub, setHubSnapshot, pollHub } from "../geraete/ccu.js";
 import { pollSecuritySpy, setSsSnapshot, starteEventStream } from "../geraete/securityspy.js";
 import { readAcState, setAcState } from "../geraete/mitsubishiac.js";
-import { readValloxState, setValloxState } from "../geraete/vallox.js";
 import { pollSauger } from "../sauger/sauger.js";
-import { pollPrusa, setPrusaState } from "../geraete/prusa.js";
-import { pollAir, setAirState } from "../geraete/airsensor.js";
 import { readEvccState, setEvccState } from "../geraete/evcc.js";
 import { readSmgwState, setSmgwState } from "../geraete/smgw.js";
 import {
@@ -182,32 +181,6 @@ async function leseHue(src: SourceConfig) {
   return { values: {}, display };
 }
 
-// Lüftungsanlage aus ihren MQTT-Nachrichten.
-function leseVallox(src: SourceConfig) {
-  const cfg = {
-    extern: src.geraeteMqttExtern,
-    host: src.geraeteMqttHost,
-    port: src.geraeteMqttPort,
-    topic: src.geraeteMqttTopic ?? "vallox",
-  };
-
-  const zustand = readValloxState(cfg);
-  setValloxState(src.id, zustand);
-  if (!zustand.ok) throw new Error(zustand.error ?? "Vallox: keine MQTT-Daten");
-  const display: SourceReadResult["display"] = [];
-  display.push({ label: "Zustand", value: zustand.on ? "an" : "aus", unit: "" });
-  if (zustand.speed != null) display.push({ label: "Stufe", value: zustand.speed, unit: "" });
-  if (zustand.mode) display.push({ label: "Modus", value: zustand.mode, unit: "" });
-  if (zustand.tempInside != null) display.push({ label: "Innen", value: zustand.tempInside, unit: "°C" });
-  if (zustand.tempOutside != null) display.push({ label: "Außen", value: zustand.tempOutside, unit: "°C" });
-  if (zustand.tempIncoming != null) display.push({ label: "Zuluft", value: zustand.tempIncoming, unit: "°C" });
-  if (zustand.tempExhaust != null) display.push({ label: "Abluft", value: zustand.tempExhaust, unit: "°C" });
-  if (zustand.heating) display.push({ label: "Heizung", value: "aktiv", unit: "" });
-  if (zustand.fault) display.push({ label: "Störung", value: "ja", unit: "" });
-  if (zustand.serviceNeeded) display.push({ label: "Wartung", value: "fällig", unit: "" });
-  return { values: {}, display };
-}
-
 // Wallbox über evcc.
 async function leseEvcc(src: SourceConfig) {
   const zustand = await readEvccState({ host: src.evccHost ?? "", loadpoint: src.evccLoadpoint });
@@ -268,21 +241,6 @@ async function leseSmgw(src: SourceConfig) {
   return { values: {}, display };
 }
 
-// Feinstaub, Temperatur und Luftdruck.
-async function leseLuftsensor(src: SourceConfig) {
-  const zustand = await pollAir({ host: src.airHost ?? "" });
-  setAirState(src.id, zustand);
-  if (!zustand.ok) throw new Error(zustand.error ?? "Luftsensor-Abruf fehlgeschlagen");
-  const display: SourceReadResult["display"] = [];
-  if (zustand.pm25 != null) display.push({ label: "PM2.5", value: zustand.pm25, unit: "µg/m³" });
-  if (zustand.pm10 != null) display.push({ label: "PM10", value: zustand.pm10, unit: "µg/m³" });
-  if (zustand.temperature != null) display.push({ label: "Temperatur", value: zustand.temperature, unit: "°C" });
-  if (zustand.pressure != null) display.push({ label: "Luftdruck", value: zustand.pressure, unit: "hPa" });
-  if (zustand.sdsWarmup) display.push({ label: "Feinstaubsensor", value: "Aufwärmphase", unit: "" });
-  if (zustand.systemOk === false) display.push({ label: "System", value: "Fehler", unit: "" });
-  return { values: {}, display };
-}
-
 // Saugroboter, gleich welcher Anbindung.
 async function leseSauger(src: SourceConfig) {
   const st = await pollSauger(src);
@@ -292,37 +250,6 @@ async function leseSauger(src: SourceConfig) {
   if (st.minuten != null) display.push({ label: "Dauer", value: st.minuten, unit: "min" });
   if (st.gesamt.m2 != null) display.push({ label: "Fläche insgesamt", value: st.gesamt.m2, unit: "m²" });
   if (st.gesamt.fahrten != null) display.push({ label: "Reinigungen", value: st.gesamt.fahrten, unit: "" });
-  return { values: {}, display };
-}
-
-// 3D-Drucker über PrusaLink.
-async function lesePrusa(src: SourceConfig) {
-  const zustand = await pollPrusa({
-    host: src.prusaHost ?? "",
-    auth: src.prusaAuth ?? "digest",
-    apiKey: src.prusaApiKey,
-    user: src.prusaUser,
-    pass: src.prusaPass,
-  });
-
-  setPrusaState(src.id, zustand);
-  if (!zustand.ok) throw new Error(zustand.error ?? "Prusa-Abruf fehlgeschlagen");
-  const display: SourceReadResult["display"] = [];
-  if (zustand.state) display.push({ label: "Status", value: zustand.state, unit: "" });
-  if (zustand.jobAktiv && zustand.jobDatei) display.push({ label: "Druck", value: zustand.jobDatei, unit: "" });
-  if (zustand.jobFortschritt != null) display.push({ label: "Fortschritt", value: zustand.jobFortschritt, unit: "%" });
-  if (zustand.jobRestzeitSek != null) {
-    display.push({ label: "Restzeit", value: Math.round(zustand.jobRestzeitSek / 60), unit: "min" });
-  }
-  if (zustand.tempNozzle != null) display.push({ label: "Düse", value: zustand.tempNozzle.toFixed(0), unit: "°C" });
-  if (zustand.tempBed != null) display.push({ label: "Bett", value: zustand.tempBed.toFixed(0), unit: "°C" });
-  if (zustand.axisX != null) display.push({ label: "Achse X", value: zustand.axisX, unit: "mm" });
-  if (zustand.axisY != null) display.push({ label: "Achse Y", value: zustand.axisY, unit: "mm" });
-  if (zustand.axisZ != null) display.push({ label: "Achse Z", value: zustand.axisZ, unit: "mm" });
-  if (zustand.flow != null) display.push({ label: "Flow", value: zustand.flow, unit: "%" });
-  if (zustand.speed != null) display.push({ label: "Speed", value: zustand.speed, unit: "%" });
-  if (zustand.fanHotend != null) display.push({ label: "Lüfter Hotend", value: zustand.fanHotend, unit: "" });
-  if (zustand.fanPrint != null) display.push({ label: "Lüfter Druck", value: zustand.fanPrint, unit: "" });
   return { values: {}, display };
 }
 
@@ -544,9 +471,8 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     return leseHue(src);
   }
 
-  if (src.role === "vallox") {
-    // Vallox-Lüftungsanlage: Zustand aus MQTT-Nachrichten (state/temp) lesen.
-    return leseVallox(src);
+  if (istBaustein(src.role)) {
+    return { values: {}, display: await leseBaustein(src) };
   }
 
   if (src.role === "evcc") {
@@ -561,19 +487,9 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     return leseSmgw(src);
   }
 
-  if (src.role === "airSensor") {
-    // Luftmess-Sensor: Feinstaub, Temperatur, Luftdruck.
-    return leseLuftsensor(src);
-  }
-
   if (src.role === "sauger") {
     // Saugroboter, gleich welcher Anbindung.
     return leseSauger(src);
-  }
-
-  if (src.role === "prusa") {
-    // Prusa 3D-Drucker: PrusaLink-Zustand abrufen und als Anzeige aufbereiten.
-    return lesePrusa(src);
   }
 
   if (src.role === "mitsubishiAc") {

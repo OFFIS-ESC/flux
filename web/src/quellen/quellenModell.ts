@@ -4,6 +4,7 @@
 // der Rollen. Welche Eingaben eine Rolle braucht, steht hier als Daten; gezeichnet
 // werden sie in QuellenDetail.
 
+import { BESCHREIBUNGEN } from "../../../server/src/geraete/bausteine/beschreibungen";
 import { istSystem, SYSTEME, SYSTEMNAME, type SystemArt } from "../../../server/src/gemeinsam/systeme/ausdruck";
 import type { MqttFelder } from "./MqttZugang";
 
@@ -187,6 +188,8 @@ const wahl = (f: string, l: string, std: string, o: Array<[string, string]>): Ei
 export const GRUPPEN = ["Netz und Erzeugung", "Speicher", "Verbraucher", "Haus und Geräte", "Dienste und Hilfswerte"];
 const [NETZ, SPEICHER, VERBRAUCHER, HAUS, DIENSTE] = GRUPPEN;
 
+const UNGEPRUEFT = "Diese Anbindung ist neu und noch nicht an echter Hardware geprüft.";
+
 export const ROLLEN: Rolle[] = [
   {
     v: "grid",
@@ -345,33 +348,17 @@ export const ROLLEN: Rolle[] = [
     info: "Anbindung über mitsubishi2MQTT. FLUX liest <Topic>/settings und <Topic>/state und steuert über <Topic>/…/set.",
     felder: () => [text("geraeteMqttTopic", "Basis-Topic", "mitsubishi2mqtt")],
   },
-  {
-    v: "vallox",
-    l: "Lüftungsanlage Vallox",
-    gruppe: HAUS,
-    geraet: true,
-    mqtt: true,
-    aufzeichnen: true,
-    info: "Anbindung über valloxesp. FLUX liest <Topic>/state und <Topic>/temp und steuert über <Topic>/set.",
-    felder: () => [text("geraeteMqttTopic", "Basis-Topic", "vallox")],
-  },
-  {
-    v: "airSensor",
-    l: "Luftsensor",
+  ...BESCHREIBUNGEN.map((baustein): Rolle => ({
+    v: baustein.rolle,
+    l: baustein.name,
     gruppe: HAUS,
     geraet: true,
     aufzeichnen: true,
-    test: true,
-    info: "Liest Feinstaub, Temperatur und Luftdruck über die lokale Schnittstelle des Sensors.",
-    felder: () => [
-      text("airHost", "Adresse", "192.168.1.190"),
-      wahl("luftOrt", "Hängt", "", [
-        ["", "keine Angabe"],
-        ["aussen", "draußen"],
-        ["innen", "drinnen"],
-      ]),
-    ],
-  },
+    test: !baustein.mqtt,
+    ...(baustein.mqtt ? { mqtt: true } : {}),
+    info: baustein.ungeprueft ? `${baustein.info} ${UNGEPRUEFT}` : baustein.info,
+    felder: baustein.eingaben,
+  })),
   {
     v: "securitySpy",
     l: "Kameras (SecuritySpy)",
@@ -426,25 +413,6 @@ export const ROLLEN: Rolle[] = [
             text("saugerNutzer", "E-Mail"),
             geheim("saugerPasswort", "Passwort"),
           ]),
-    ],
-  },
-  {
-    v: "prusa",
-    l: "3D-Drucker Prusa",
-    gruppe: HAUS,
-    geraet: true,
-    aufzeichnen: true,
-    test: true,
-    info: "Liest Druckauftrag und Zustand über PrusaLink. Passwort oder API-Key stehen in den PrusaLink-Einstellungen des Druckers.",
-    felder: (s) => [
-      text("prusaHost", "Adresse", "192.168.1.180"),
-      wahl("prusaAuth", "Anmeldung", "digest", [
-        ["digest", "Benutzer und Passwort"],
-        ["apikey", "API-Key"],
-      ]),
-      ...(s.prusaAuth === "apikey"
-        ? [geheim("prusaApiKey", "API-Key")]
-        : [{ ...text("prusaUser", "Benutzername", "maker"), std: "maker" }, geheim("prusaPass", "Passwort")]),
     ],
   },
   {

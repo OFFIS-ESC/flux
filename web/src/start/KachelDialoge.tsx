@@ -3,6 +3,7 @@
 
 // Dialoge der Übersicht: Kachel hinzufügen und Szenen bearbeiten.
 
+import type { GeraeteStand } from "../haus/geraeteStand";
 import { useState } from "react";
 import { buildItems } from "../rahmen/Menu";
 import { darfSeite } from "../rahmen/rechte";
@@ -53,6 +54,7 @@ export function KachelHinzufuegen({
   ccuDevs,
   alarmQuellen,
   klimaDevs,
+  geraete,
   valloxDevs,
   prusaDevs,
   airDevs,
@@ -66,6 +68,7 @@ export function KachelHinzufuegen({
 }: Geraete & {
   rules: RunningRule[];
   klimaDevs: any[];
+  geraete: GeraeteStand[];
   valloxDevs: any[];
   prusaDevs: any[];
   airDevs: any[];
@@ -109,6 +112,11 @@ export function KachelHinzufuegen({
       wahl: alarmQuellen.map((a) => [a.id, `Alarmanlage (${a.modus})`]),
     },
     klima: { l: "Klimaanlage", feld: "Klimaanlage", wahl: quellen(klimaDevs) },
+    geraet: {
+      l: "Weiteres Gerät",
+      feld: "Gerät",
+      wahl: geraete.map((g): [string, string] => [g.sourceId, g.label]),
+    },
     vallox: { l: "Lüftungsanlage", feld: "Lüftungsanlage", wahl: quellen(valloxDevs) },
     prusa: { l: "3D-Drucker (Prusa)", feld: "3D-Drucker", wahl: quellen(prusaDevs) },
     sauger: {

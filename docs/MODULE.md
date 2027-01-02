@@ -162,6 +162,54 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [vallox.ts](../server/src/geraete/vallox.ts) | Vallox-Lüftungsanlage über valloxesp (kotope) – MQTT-basiert. |
 | [zendure.ts](../server/src/geraete/zendure.ts) | Steuerung von Zendure-SolarFlow-Speichern über die lokale MQTT-Properties-API. |
 
+## server/src/geraete/bausteine
+
+`server/src/geraete/bausteine`, 5 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [anbindung.ts](../server/src/geraete/bausteine/anbindung.ts) | Was die Anbindung eines Geräts im Server leisten muss: lesen und, wenn es etwas zu schalten gibt, schalten. |
+| [anbindungen.ts](../server/src/geraete/bausteine/anbindungen.ts) | Zu jeder Beschreibung die Anbindung. Fehlt eine, meldet das die Typprüfung. |
+| [bausteine.ts](../server/src/geraete/bausteine/bausteine.ts) | Lesen und Schalten aller Geräte, die als Baustein gebaut sind. Merkt sich den letzten Stand je Quelle. |
+| [beschreibungen.ts](../server/src/geraete/bausteine/beschreibungen.ts) | Alle Geräte, die als Baustein gebaut sind. Ein neues Gerät kommt hier und in anbindungen.ts dazu. |
+| [schnittstelle.ts](../server/src/geraete/bausteine/schnittstelle.ts) | Was ein Gerät mitbringen muss, damit FLUX es kennt. Jedes Gerät hat einen eigenen Ordner mit zwei Dateien: beschreibung.ts Name, Eingaben, Messpunkte und Befehle. Reine Angaben, die auch die Oberfläche liest. anbindung.ts Lesen und Schalten. |
+
+## server/src/geraete/bausteine/luftsensor
+
+`server/src/geraete/bausteine/luftsensor`, 2 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [anbindung.ts](../server/src/geraete/bausteine/luftsensor/anbindung.ts) | Luftsensor lesen. |
+| [beschreibung.ts](../server/src/geraete/bausteine/luftsensor/beschreibung.ts) | Luftsensor für Feinstaub, Temperatur und Luftdruck. |
+
+## server/src/geraete/bausteine/prusa
+
+`server/src/geraete/bausteine/prusa`, 2 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [anbindung.ts](../server/src/geraete/bausteine/prusa/anbindung.ts) | 3D-Drucker von Prusa lesen. |
+| [beschreibung.ts](../server/src/geraete/bausteine/prusa/beschreibung.ts) | 3D-Drucker von Prusa über PrusaLink. |
+
+## server/src/geraete/bausteine/vallox
+
+`server/src/geraete/bausteine/vallox`, 2 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [anbindung.ts](../server/src/geraete/bausteine/vallox/anbindung.ts) | Lüftungsanlage Vallox lesen und steuern. |
+| [beschreibung.ts](../server/src/geraete/bausteine/vallox/beschreibung.ts) | Lüftungsanlage Vallox über valloxesp (MQTT). |
+
+## server/src/geraete/bausteine/wled
+
+`server/src/geraete/bausteine/wled`, 2 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [anbindung.ts](../server/src/geraete/bausteine/wled/anbindung.ts) | LED-Streifen mit WLED lesen und schalten, über dessen JSON-Schnittstelle (https://kno.wled.ge/interfaces/json-api). |
+| [beschreibung.ts](../server/src/geraete/bausteine/wled/beschreibung.ts) | Lichtsteuerung WLED für LED-Streifen. |
+
 ## Server: Home Assistant
 
 `server/src/homeassistant`, 10 Dateien
@@ -437,7 +485,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Haustechnik
 
-`web/src/haus`, 4 Dateien
+`web/src/haus`, 5 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -445,6 +493,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [LuftsensorChart.tsx](../web/src/haus/LuftsensorChart.tsx) | Diagramm: Verlauf der Werte des Luftsensors. |
 | [StatusHaus.tsx](../web/src/haus/StatusHaus.tsx) | Bedienung der Haustechnik: Homematic (Alarm, Schloss, Rollläden, Raumklima), Hue-Leuchten, Klimageräte und Lüftung. |
 | [ZugangskontrollePage.tsx](../web/src/haus/ZugangskontrollePage.tsx) | Seite „Zugangskontrolle“: Codes und Karten, und was sie auslösen. |
+| [geraeteStand.ts](../web/src/haus/geraeteStand.ts) | Stand und Bedienung der Geräte aus server/src/geraete/bausteine. Kacheln, Statusseite und Regeln bauen darauf auf. |
 
 ## Oberfläche: Hilfe
 

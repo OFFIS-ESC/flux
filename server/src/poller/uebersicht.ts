@@ -3,6 +3,7 @@
 
 // Zustand für Oberfläche und Diagnose zusammenstellen.
 
+import { istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import { erklaere } from "../betrieb/fehlertexte.js";
 import * as db from "../db.js";
@@ -135,11 +136,7 @@ export function getState(): FullState {
               // Geräte-Rollen mit verlinkter Leistungsquelle: genau EINEN sauberen
               // Leistungs-Eintrag zeigen (Momentanleistung der verlinkten Quelle),
               // und etwaige doppelte/rohe Leistungszeilen der Unterquelle entfernen.
-              const geraeteRolle =
-                src.role === "prusa" ||
-                src.role === "vallox" ||
-                src.role === "mitsubishiAc" ||
-                src.role === "airSensor";
+              const geraeteRolle = istBaustein(src.role) || src.role === "mitsubishiAc";
 
               if (geraeteRolle && (src as any).powerSourceId) {
                 // vorhandene Leistungszeilen (Einheit W) herausfiltern, dann eine

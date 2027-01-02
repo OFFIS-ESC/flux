@@ -3,6 +3,8 @@
 
 // Schnittstellen für Geräte: Wallbox, Fahrzeug, Lüftung, Klima, MQTT, Smart Meter Gateway und weitere.
 
+import { bausteinStand, schalteBaustein } from "../geraete/bausteine/bausteine.js";
+import { istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import { Router } from "express";
 import { getAllAirStates } from "../geraete/airsensor.js";
 import * as db from "../db.js";
@@ -78,6 +80,37 @@ router.post("/api/mqtt/schutz/zugang/:id/passwort", async (req, res) => {
 router.delete("/api/mqtt/schutz/zugang/:id", (req, res) => {
   const ok = entferne(req.params.id);
   res.status(ok ? 200 : 404).json({ ok });
+});
+
+// --- Geräte aus geraete/bausteine: Stand und Befehle, für alle gleich ---
+router.get("/api/bausteine", (_req, res) => {
+  const geraete = getSources().flatMap((quelle) => {
+    if (quelle.enabled === false || !istBaustein(quelle.role)) return [];
+    const stand = bausteinStand(quelle.id);
+    return [
+      {
+        sourceId: quelle.id,
+        rolle: quelle.role,
+        label: quelle.label,
+        ok: stand?.ok ?? false,
+        fehler: stand?.fehler,
+        werte: stand?.werte ?? {},
+      },
+    ];
+  });
+  res.json({ ok: true, geraete });
+});
+
+router.post("/api/bausteine/schalten", async (req, res) => {
+  const { sourceId, befehl, wert } = req.body ?? {};
+  const quelle = getSources().find((s) => s.id === sourceId && istBaustein(s.role));
+  if (!quelle) return void res.status(400).json({ ok: false, error: "Das Gerät gibt es nicht." });
+  try {
+    await schalteBaustein(quelle, String(befehl), wert);
+    res.json({ ok: true });
+  } catch (e: any) {
+    res.json({ ok: false, error: e?.message ?? String(e) });
+  }
 });
 
 // --- Vallox-Lüftungsanlage: Zustände + Steuerung ---

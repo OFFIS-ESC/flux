@@ -3,6 +3,7 @@
 
 // Schnittstellen für den Verbrauch einzelner Geräte und Räume.
 
+import { beschreibungZu } from "../geraete/bausteine/beschreibungen.js";
 import { Router } from "express";
 import * as db from "../db.js";
 import { getConsumerCurrentSlot, getSources } from "../poller.js";
@@ -160,8 +161,7 @@ router.get("/api/room/day", (req, res) => {
     (s) =>
       (s.role === "consumer" ||
         s.role === "evcc" ||
-        s.role === "prusa" ||
-        s.role === "vallox" ||
+        beschreibungZu(s.role)?.verbraucher ||
         s.role === "mitsubishiAc") &&
       !s.subordinateOf &&
       (s.room?.trim() || OHNE) === (room || OHNE),
@@ -213,8 +213,7 @@ router.get("/api/consumers/day", (req, res) => {
         s.role === "batteryOut" ||
         s.role === "acBattery" ||
         s.role === "evcc" ||
-        s.role === "prusa" ||
-        s.role === "vallox" ||
+        beschreibungZu(s.role)?.verbraucher ||
         s.role === "mitsubishiAc") &&
       !s.subordinateOf,
   );

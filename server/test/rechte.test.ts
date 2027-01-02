@@ -147,7 +147,7 @@ test("Ansehen schaltet nichts, Bedienen nur Freigegebenes, Extras gelten einzeln
     "/api/wp/fahrplanopt",
   ]);
 
-  assert.equal(schalten.length, 40, schalten.join("\n"));
+  assert.equal(schalten.length, 41, schalten.join("\n"));
   assert.ok(
     !darfNutzer(r("bedienen"), "POST", "/api/ccu/alarm") &&
       darfNutzer(r("bedienen", "zugang"), "POST", "/api/ccu/alarm"),

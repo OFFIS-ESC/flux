@@ -817,6 +817,7 @@ const TEXT: Array<[RegExp, (b: any, t: string, name: Name) => string]> = [
   [/sauger\/reinigen$/, () => "Reinigung gestartet"],
   [/sauger\/aktualisieren$/, () => "Saugroboter abgefragt"],
   [/klima\/set$/, (b) => `Klimaanlage ${b.feld} ${b.wert}`],
+  [/bausteine\/schalten$/, (b) => `Gerät ${b.sourceId}: ${b.befehl} ${b.wert}`],
   [/vallox\/set$/, (b) => `Lüftung ${b.feld} ${b.wert}`],
   [
     /evcc\/(\w+)$/,

@@ -13,6 +13,7 @@ Namen und Kommentare im Code sind deutsch. Hier steht, was die Begriffe in FLUX 
 | Rolle *(role)* | Was eine Quelle für die Energiebilanz bedeutet, etwa `grid`, `pv`, `acBattery` oder `consumer` |
 | Größe *(metric)* | Was ein Feld misst, etwa `power` oder `energyTotal` |
 | Zweck *(purpose)* | Genauere Bedeutung eines Felds, etwa `vorlauf`. Auswertungen fragen danach und nie nach dem Namen |
+| Gerätebaustein | Gerät mit eigenem Ordner unter `server/src/geraete/bausteine`, das FLUX allein aus seiner Beschreibung anzeigt und bedient. Nicht zu verwechseln mit den Bausteinen im Anlagenmodell |
 | Zentrale *(hub)* | Gerät oder System, das viele andere verwaltet: CCU3, Home Control Unit, Home Assistant, ioBroker, openHAB |
 | Untergeordnete Quelle | Quelle, die nur für eine andere misst und in der Bilanz nicht noch einmal zählt (`subordinateOf`) |
 | Regel *(rule)* | Automatisierung aus Bedingungen und Aktionen |

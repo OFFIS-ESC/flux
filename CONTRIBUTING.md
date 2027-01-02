@@ -34,6 +34,7 @@ nächsten freien, eine laufende Installation stört also nicht.
 
 - [Architektur](docs/ARCHITEKTUR.md): Aufbau, Weg der Daten, Grundregeln. Der beste Einstieg.
 - [Glossar](docs/GLOSSAR.md): Was Senke, Zweck, Steuerbox oder Anker bedeuten.
+- [Neues Gerät in 30 Minuten](docs/NEUES_GERAET.md): Ein Ordner, zwei Einträge, Schritt für Schritt am Beispiel.
 - [Erweitern](docs/ERWEITERN.md): Gerät, Seite, Regel, Schnittstelle oder Tabelle ergänzen, Schritt für Schritt.
 - [Quelldateien](docs/MODULE.md), [Datenbank](docs/DATENBANK.md) und [Schnittstellen](docs/API.md): entstehen mit
   `npm run doku` aus dem Code. Nach Änderungen an Dateiköpfen, Tabellen oder Schnittstellen neu erzeugen.
@@ -54,7 +55,7 @@ einen Blick zeigt das [Verzeichnis der Quelldateien](docs/MODULE.md).
 | `anlage` | Gebäude und Anlagen: Entwurf, Speichern, Heizlast | Erfassen, Grundriss, 3D-Modell, Schema |
 | `haus` | | Haustechnik, Kameras, Zugangskontrolle |
 | `sauger` | Saugroboter | Saugroboter |
-| `geraete` | je Gerät eine Datei: lesen und steuern | |
+| `geraete` | je Gerät eine Datei: lesen und steuern. Neue Geräte als Ordner in `geraete/bausteine` | |
 | `quellen` | Quellenmodell, Zuordnung, Auslesen, Schalten | Quellen und Senken |
 | `homeassistant`, `systeme` | Home Assistant, ioBroker, openHAB | Zugang und Auswahl |
 | `regeln` | Automatisierung, Urlaubsmodus | Automatisierung, Urlaub |

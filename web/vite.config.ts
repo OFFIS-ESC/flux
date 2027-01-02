@@ -19,7 +19,7 @@ export default defineConfig({
     // (sonst nur localhost / 127.0.0.1).
     host: true,
     // Was Server und Oberfläche gemeinsam nutzen, liegt in server/src/gemeinsam.
-    fs: { allow: [".", "../server/src/gemeinsam"] },
+    fs: { allow: [".", "../server/src/gemeinsam", "../server/src/geraete/bausteine"] },
     // Im Dev-Modus Anfragen an den Server auf demselben Rechner durchreichen.
     proxy: {
       "/api": {

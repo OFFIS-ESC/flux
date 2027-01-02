@@ -9,6 +9,7 @@ Für alle, die FLUX verstehen, prüfen oder erweitern wollen. Wie man es benutzt
 | [DATENBANK.md](DATENBANK.md) | alle Tabellen und Spalten |
 | [API.md](API.md) | alle Schnittstellen |
 | [GLOSSAR.md](GLOSSAR.md) | Begriffe und Abkürzungen |
+| [NEUES_GERAET.md](NEUES_GERAET.md) | Ein Gerät ergänzen, am Beispiel eines LED-Streifens |
 | [ERWEITERN.md](ERWEITERN.md) | Anleitungen: Gerät, Seite, Regel, Schnittstelle, Tabelle ergänzen |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | entwickeln, testen, veröffentlichen |
 
@@ -48,7 +49,7 @@ Server und Oberfläche sind getrennte Projekte ohne gemeinsames Paket. Was beide
 ## Der Weg eines Messwerts
 
 1. **Quelle.** Der Nutzer legt unter „Quellen“ fest, was gelesen wird (`SourceConfig` in `server/src/quellen/sources.ts`). Die Rolle (`role`) sagt, was die Quelle für die Bilanz bedeutet, etwa `grid`, `pv`, `acBattery` oder `consumer`. Jedes Feld hat eine Größe (`metric`, zum Beispiel `power`) und bei Bedarf eine Bedeutung (`zweck`, zum Beispiel `vorlauf`).
-2. **Lesen.** `server/src/poller/takt.ts` ruft für jede Quelle in ihrem eigenen Abstand `readSource()` in `server/src/quellen/fetcher.ts` auf. Heraus kommen `values` für die Bilanz und `display` für Anzeige und Auswertung. Geräte mit eigenem Protokoll haben je eine Datei, etwa `server/src/geraete/hue.ts`.
+2. **Lesen.** `server/src/poller/takt.ts` ruft für jede Quelle in ihrem eigenen Abstand `readSource()` in `server/src/quellen/fetcher.ts` auf. Heraus kommen `values` für die Bilanz und `display` für Anzeige und Auswertung. Geräte mit eigenem Protokoll haben je eine Datei, etwa `server/src/geraete/hue.ts`, oder einen Ordner unter `server/src/geraete/bausteine`.
 3. **Merken.** `server/src/poller/messwerte.ts` hält den letzten Stand und weiß, wie alt er ist.
 4. **Rechnen.** `recomputeDay()` in `server/src/poller/tageswerte.ts` bildet nach jedem Lesen die Leistungen des Hauses, Tageswerte aus Zählerständen und die Aufteilung auf PV, Speicher und Netz.
 5. **Speichern.** Am Ende jeder Viertelstunde schreibt `server/src/poller/viertelstunden.ts` die Energie in die Datenbank. Sie ist die Grundlage fast aller Auswertungen. Um Mitternacht kommt der Tageswert dazu.

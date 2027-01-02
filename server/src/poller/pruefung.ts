@@ -4,6 +4,7 @@
 // Alle 30 Sekunden nachsehen, ob Quellen liefern und die Umgebung von FLUX in Ordnung
 // ist. Auffälligkeiten gehen in die Störungsliste und verschwinden dort von selbst.
 
+import { beschreibungZu } from "../geraete/bausteine/beschreibungen.js";
 import fs from "node:fs";
 import { BROKER_PORT, DATEN, DEMO } from "../config.js";
 import * as db from "../db.js";
@@ -258,7 +259,7 @@ export function pruefeZustand(): void {
           (s) =>
             s.enabled !== false &&
             (heishaNutztInternenBroker(s) ||
-              (["mitsubishiAc", "vallox", "accessReader"].includes(s.role) &&
+              ((beschreibungZu(s.role)?.mqtt || ["mitsubishiAc", "accessReader"].includes(s.role)) &&
                 !(s.geraeteMqttExtern && s.geraeteMqttHost))),
         );
 

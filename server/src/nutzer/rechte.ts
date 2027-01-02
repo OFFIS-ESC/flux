@@ -52,6 +52,7 @@ const muster = (l: string): RegExp =>
 const LESEN = muster(`
   anlage/live anlage/heizlast anlage/kalte-tage state stream version stoerungen switchable source-links
   overviewtiles tileorder tilefolders menu menu/expanded rules rules/running rooms
+  bausteine
   hue/devices ccu/devices klima/devices vallox/devices prusa/devices air/devices air/verlauf evcc/devices
   evcc/sessions fuel/devices fuel/history vehicle/devices
   acspeicher/status acspeicher/modbus-list acspeicher/modbus/control-status dcspeicher/status marstek/status
@@ -75,6 +76,7 @@ const LESEN = muster(`
 const HARMLOS = muster("ladeplaner/solve wp/fahrplanopt menu/expanded logs/oberflaeche");
 
 const BEDIENEN = muster(`
+  bausteine/schalten
   switch/test hue/switch klima/set vallox/set ccu/switch evcc/mode evcc/limitsoc evcc/mincurrent evcc/maxcurrent
   evcc/phases evcc/alwayscharge
   acspeicher/modbus/force acspeicher/modbus/backup acspeicher/zendure/mode marstek/mode sinks/ctfade

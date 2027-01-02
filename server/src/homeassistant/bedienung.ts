@@ -7,6 +7,8 @@
 // Alarmanlage stehen nicht zur Wahl, auch nicht über eine Regel, die sie schaltet.
 // Alle Befehle laufen über dieselben Wege wie in der Oberfläche, mit deren Grenzen.
 
+import { bausteinStand, schalteBaustein } from "../geraete/bausteine/bausteine.js";
+import { beschreibungZu, istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import { istSystem, SYSTEMNAME, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import * as db from "../db.js";
 import { evccSetLimitSoc, evccSetMode, getEvccState } from "../geraete/evcc.js";
@@ -38,13 +40,6 @@ import type { SourceConfig } from "../quellen/sources.js";
 import { behoben, stoerung } from "../betrieb/stoerungen.js";
 import { resolveSwitchChannel, switchSource } from "../quellen/switch.js";
 import type { AutomationRule as Rule } from "../types.js";
-import {
-  getValloxState,
-  VALLOX_SPEED_MAX,
-  VALLOX_SPEED_MIN,
-  valloxSetPower,
-  valloxSetSpeed,
-} from "../geraete/vallox.js";
 import { istSchedulerAktiv, schalteFahrplan } from "../waerme/wpScheduler.js";
 import { istBoostAktiv, startWwBoost, stopWwBoost } from "../waerme/wwBoost.js";
 import { kennung, type Entitaet } from "./geraete.js";
@@ -237,40 +232,47 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
           tue: zahl(20, 100, (n) => evccSetLimitSoc(cfg, n)),
         },
       );
-    } else if (quelle.role === "vallox") {
-      const cfg = {
-        extern: quelle.geraeteMqttExtern,
-        host: quelle.geraeteMqttHost,
-        port: quelle.geraeteMqttPort,
-        topic: quelle.geraeteMqttTopic ?? "vallox",
-      };
-
-      const zustand = getValloxState(quelle.id);
-      befehle.push(
-        {
+    } else if (istBaustein(quelle.role)) {
+      const stand = bausteinStand(quelle.id);
+      for (const [schluessel, befehl] of Object.entries(beschreibungZu(quelle.role)?.befehle ?? {})) {
+        const wert = stand?.ok ? stand.werte[befehl.punkt] : undefined;
+        const gemeinsam = {
           ...dran,
-          id: `${geraet}_an`,
-          name: "Lüftung",
-          art: "switch",
-          symbol: "fan",
-          wert: zustand?.on ?? null,
+          id: `${geraet}_${schluessel}`,
+          name: befehl.name,
+          symbol: befehl.mdi ?? "tune",
           haltbarS: takt,
-          tue: schalter((a) => valloxSetPower(cfg, a)),
-        },
-        {
-          ...dran,
-          id: `${geraet}_stufe`,
-          name: "Lüfterstufe",
-          art: "number",
-          symbol: "fan",
-          min: VALLOX_SPEED_MIN,
-          max: VALLOX_SPEED_MAX,
-          schritt: 1,
-          wert: zustand?.speed ?? null,
-          haltbarS: takt,
-          tue: zahl(VALLOX_SPEED_MIN, VALLOX_SPEED_MAX, (n) => valloxSetSpeed(cfg, n)),
-        },
-      );
+        };
+        const schalte = async (soll: number | boolean) => {
+          try {
+            await schalteBaustein(quelle, schluessel, soll);
+            return { ok: true };
+          } catch (e: any) {
+            return { ok: false, error: e?.message ?? String(e) };
+          }
+        };
+        if (befehl.art === "schalter") {
+          befehle.push({
+            ...gemeinsam,
+            art: "switch",
+            wert: typeof wert === "boolean" ? wert : null,
+            tue: schalter(schalte),
+          });
+        } else {
+          const min = befehl.min ?? 0;
+          const max = befehl.max ?? 100;
+          befehle.push({
+            ...gemeinsam,
+            art: "number",
+            einheit: befehl.einheit,
+            min,
+            max,
+            schritt: befehl.schritt ?? 1,
+            wert: typeof wert === "number" ? wert : null,
+            tue: zahl(min, max, schalte),
+          });
+        }
+      }
     } else if (quelle.role === "mitsubishiAc") {
       const cfg = {
         extern: quelle.geraeteMqttExtern,

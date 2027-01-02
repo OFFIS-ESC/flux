@@ -4,6 +4,8 @@
 // Bedienung der Haustechnik: Homematic (Alarm, Schloss, Rollläden, Raumklima),
 // Hue-Leuchten, Klimageräte und Lüftung.
 
+import { beschreibungZu } from "../../../server/src/geraete/bausteine/beschreibungen";
+import { allgemeine, hauptschalter, punktText, type GeraeteStand } from "./geraeteStand";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { zahlText } from "../ui/chartUtils";
 import type { SourceStatus } from "../types";
@@ -36,7 +38,7 @@ function useGeraete<T>(url: string, id: (d: T) => string) {
       .then((r) => r.json())
       .then((j) => {
         if (j.ok) {
-          setRoh(j.devices ?? []);
+          setRoh(j.devices ?? j.geraete ?? []);
           setExtra(j);
         }
       })
@@ -882,6 +884,77 @@ function Lueftung({ quellen, melde }: { quellen: string[]; melde: Melde }) {
   );
 }
 
+// ---- Geräte aus server/src/geraete/bausteine, die keine eigene Karte haben ------
+function Geraetekarten({ melde }: { melde: Melde }) {
+  const { liste, merke, vergiss, nachladen } = useGeraete<GeraeteStand>("api/bausteine", (g) => g.sourceId);
+  const setze = async (g: GeraeteStand, befehl: string, punkt: string, wert: boolean | number) => {
+    merke(g, { werte: { ...g.werte, [punkt]: wert } });
+    const r = await sende("api/bausteine/schalten", { sourceId: g.sourceId, befehl, wert });
+    if (!r.ok) {
+      vergiss(g);
+      melde({ ok: false, text: `${g.label} wurde nicht geschaltet: ${r.error}` });
+    }
+    nachladen();
+  };
+
+  return (
+    <>
+      {allgemeine(liste ?? []).map((geraet) => {
+        const beschreibung = beschreibungZu(geraet.rolle)!;
+        const befehle = Object.entries(beschreibung.befehle ?? {});
+        const haupt = hauptschalter(geraet);
+        const bedient = new Set(befehle.map(([, x]) => x.punkt));
+        return (
+          <Karte
+            key={geraet.sourceId}
+            titel={geraet.label}
+            rechts={
+              geraet.ok && haupt ? (
+                <Schalter
+                  aktiv={haupt.an}
+                  label={`${haupt.name} ein oder aus`}
+                  onChange={(v) => setze(geraet, haupt.befehl, beschreibung.befehle![haupt.befehl].punkt, v)}
+                />
+              ) : undefined
+            }
+          >
+            {!geraet.ok ? (
+              <div className="ui-leer">Das Gerät ist nicht erreichbar.</div>
+            ) : (
+              <div className="ui-reihen">
+                {befehle.map(([schluessel, x]) => {
+                  const wert = geraet.werte[x.punkt];
+                  return (
+                    x.art === "zahl" &&
+                    typeof wert === "number" && (
+                      <Schrittwahl
+                        key={schluessel}
+                        label={x.name}
+                        einheit={x.einheit ?? ""}
+                        min={x.min ?? 0}
+                        max={x.max ?? 100}
+                        schritt={x.schritt}
+                        wert={wert}
+                        onSenden={(v) => setze(geraet, schluessel, x.punkt, v)}
+                      />
+                    )
+                  );
+                })}
+                <Werteliste
+                  zeilen={Object.entries(beschreibung.messpunkte).map(([k, punkt]): [string, string] | false => {
+                    const text = bedient.has(k) ? undefined : punktText(punkt, geraet.werte[k]);
+                    return text != null && [punkt.name, text];
+                  })}
+                />
+              </div>
+            )}
+          </Karte>
+        );
+      })}
+    </>
+  );
+}
+
 export function StatusHaus({ sources, melde }: { sources: SourceStatus[]; melde: Melde }) {
   const ids = (r: string) => sources.filter((s) => s.enabled && s.role === r).map((s) => s.key);
   return (
@@ -890,6 +963,7 @@ export function StatusHaus({ sources, melde }: { sources: SourceStatus[]; melde:
       {(ids("hueBridge").length > 0 || ids("ccuHub").length > 0) && <Licht melde={melde} />}
       {ids("mitsubishiAc").length > 0 && <Klima quellen={ids("mitsubishiAc")} melde={melde} />}
       {ids("vallox").length > 0 && <Lueftung quellen={ids("vallox")} melde={melde} />}
+      <Geraetekarten melde={melde} />
     </div>
   );
 }

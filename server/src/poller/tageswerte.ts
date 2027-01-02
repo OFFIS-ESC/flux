@@ -3,6 +3,7 @@
 
 // Messwerte zu Leistungen und Tageswerten zusammenrechnen, Tageswechsel.
 
+import { beschreibungZu } from "../geraete/bausteine/beschreibungen.js";
 import { computeTagesKosten } from "../strom/costs.js";
 import * as db from "../db.js";
 import { zahlMit } from "../quellen/zuordnung.js";
@@ -622,8 +623,7 @@ function aggregate(): void {
       src.role === "acBattery" ||
       src.role === "dcBattery" ||
       src.role === "evcc" ||
-      src.role === "prusa" ||
-      src.role === "vallox" ||
+      !!beschreibungZu(src.role)?.verbraucher ||
       src.role === "mitsubishiAc";
 
     // Deaktivierte Quellen normalerweise überspringen – ABER Verbraucher und
@@ -671,7 +671,7 @@ function aggregate(): void {
           url: src.url,
           extraLinks: src.extraLinks,
         });
-      } else if ((src.role === "prusa" || src.role === "vallox" || src.role === "mitsubishiAc") && src.powerSourceId) {
+      } else if ((beschreibungZu(src.role)?.verbraucher || src.role === "mitsubishiAc") && src.powerSourceId) {
         // Geräte-Rollen mit verlinkter Leistungsquelle auch ohne eigenen Abruf
         // zeigen (Leistung kommt aus der verlinkten Quelle).
         const linkedCfg = sources.find((s) => s.id === src.powerSourceId);

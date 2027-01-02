@@ -10,6 +10,8 @@
 // einem Ergebnis-Text (aufgenommene Energie, Temperaturänderung), der beim
 // Ausschalten aus den Werten zu Beginn/Ende gebildet wird.
 
+import { bausteinStand, schalteBaustein } from "../geraete/bausteine/bausteine.js";
+import { beschreibungZu } from "../geraete/bausteine/beschreibungen.js";
 import { behoben, stoerung } from "../betrieb/stoerungen.js";
 import { ladeConfig } from "../sauger/auftraege.js";
 import { alleSauger, befehl, reinige } from "../sauger/sauger.js";
@@ -780,6 +782,16 @@ function pruefeKlima(c: RuleCondition) {
   return false;
 }
 
+// Bedingung einer Regel: Messpunkt eines Geräts aus geraete/bausteine.
+function pruefeGeraet(c: RuleCondition) {
+  const stand = c.geraetId ? bausteinStand(c.geraetId) : undefined;
+  const ist = stand?.ok && c.geraetPunkt ? stand.werte[c.geraetPunkt] : undefined;
+  if (ist == null || c.geraetWert == null) return false;
+  if (typeof c.geraetWert === "boolean") return ist === c.geraetWert;
+  if (typeof ist !== "number") return false;
+  return c.geraetCompare === "lt" ? ist < c.geraetWert : ist > c.geraetWert;
+}
+
 // Bedingung einer Regel: Lüftung ein, aus oder Stufe.
 function pruefeLueftung(c: RuleCondition) {
   if (!c.valloxSourceId) return false;
@@ -909,6 +921,9 @@ function evalConditionInstant(bedingung: RuleCondition, messwerte: RuleMetrics, 
     case "klimaState": {
       // Zustand einer Klimaanlage prüfen (an/aus oder Raumtemperatur-Vergleich).
       return pruefeKlima(bedingung);
+    }
+    case "geraet": {
+      return pruefeGeraet(bedingung);
     }
     case "valloxState": {
       // Zustand der Lüftung prüfen (an/aus oder Lüfterstufe-Vergleich).
@@ -1637,6 +1652,24 @@ function aktionKlima(sources: SourceConfig[], action: RuleAction, einschalten: b
   }
 }
 
+// Aktion einer Regel: Befehl an ein Gerät aus geraete/bausteine.
+async function aktionGeraet(sources: SourceConfig[], action: RuleAction, einschalten: boolean, rule: AutomationRule) {
+  const quelle = sources.find((s) => s.id === action.geraetId);
+  const befehl = action.geraetBefehl ?? "";
+  if (!quelle) return melde(rule, `geraet:${action.geraetId}`, false, "Das Gerät", FEHLT);
+  const name = beschreibungZu(quelle.role)?.befehle?.[befehl]?.name ?? befehl;
+  const soll = action.geraetWert ?? einschalten;
+  const text = `${quelle.label}: ${name} ${typeof soll === "boolean" ? (soll ? "ein" : "aus") : soll}`;
+  let fehler: string | undefined;
+  try {
+    await schalteBaustein(quelle, befehl, soll);
+  } catch (e: any) {
+    fehler = e?.message ?? String(e);
+  }
+  db.addRuleLog(rule.id, rule.name, soll === false ? "off" : "on", fehler ? `${text} fehlgeschlagen: ${fehler}` : text);
+  melde(rule, `geraet:${quelle.id}`, !fehler, quelle.label, fehler);
+}
+
 // Aktion einer Regel: Lüftung schalten oder Stufe setzen.
 function aktionLueftung(sources: SourceConfig[], action: RuleAction, einschalten: boolean, rule: AutomationRule) {
   const src = sources.find((s) => s.id === action.valloxSourceId && s.role === "vallox");
@@ -1962,6 +1995,8 @@ async function runSingleAction(
   } else if (action.type === "klima" && action.klimaSourceId) {
     // Klimaanlage steuern (an/aus, Temperatur, Modus) über MQTT.
     return aktionKlima(sources, action, einschalten, rule);
+  } else if (action.type === "geraet" && action.geraetId) {
+    return aktionGeraet(sources, action, einschalten, rule);
   } else if (action.type === "vallox" && action.valloxSourceId) {
     // Lüftung steuern (an/aus, Stufe) über MQTT.
     return aktionLueftung(sources, action, einschalten, rule);

@@ -3,10 +3,11 @@
 
 // Schnittstellen für Messquellen, Räume und Schalter.
 
+import { testeBaustein } from "../geraete/bausteine/bausteine.js";
+import { istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import { erklaere } from "../betrieb/fehlertexte.js";
 import { istSystem, SYSTEMNAME } from "../gemeinsam/systeme/ausdruck.js";
 import { Router } from "express";
-import { pollAir } from "../geraete/airsensor.js";
 import { pollSauger } from "../sauger/sauger.js";
 import * as db from "../db.js";
 import { extractFields, readSource as testSource, zahlenAus } from "../quellen/fetcher.js";
@@ -17,7 +18,6 @@ import { httpGetJson } from "../netzwerk/httpClient.js";
 import { getAllHueSubDevices, hatLeuchten, schalteLeuchte } from "../geraete/hue.js";
 import { testMqttSource } from "../netzwerk/mqttClient.js";
 import { getRooms, getSources, getState, setRooms, setSources } from "../poller.js";
-import { pollPrusa as pollPrusaTest } from "../geraete/prusa.js";
 import type { SourceConfig } from "../quellen/sources.js";
 import { resolveSwitchChannel, switchSource } from "../quellen/switch.js";
 import { validateGridCoreValues } from "./gemeinsam.js";
@@ -347,21 +347,8 @@ router.post("/api/sources/test", async (req, res) => {
     }
 
     // Geräte-spezifische Rollen: passendes Poll aufrufen und Erreichbarkeit melden.
-    if (src.role === "airSensor") {
-      const zustand = await pollAir({ host: src.airHost ?? "" });
-      if (zustand.ok) {
-        return void res.json({
-          ok: true,
-          values: {
-            pm25: zustand.pm25,
-            pm10: zustand.pm10,
-            temperatur: zustand.temperature,
-            luftdruck: zustand.pressure,
-          },
-        });
-      }
-
-      return void res.json(nein(zustand.error ?? "Sensor nicht erreichbar"));
+    if (istBaustein(src.role)) {
+      return void res.json({ ok: true, values: await testeBaustein(src) });
     }
 
     if (src.role === "sauger") {
@@ -370,25 +357,6 @@ router.post("/api/sources/test", async (req, res) => {
         ok: true,
         values: { zustand: st.text, akku: st.akku, karte: st.karte ? "vorhanden" : (st.karteFehler ?? "fehlt") },
       });
-    }
-
-    if (src.role === "prusa") {
-      const zustand = await pollPrusaTest({
-        host: src.prusaHost ?? "",
-        auth: src.prusaAuth ?? "digest",
-        apiKey: src.prusaApiKey,
-        user: src.prusaUser,
-        pass: src.prusaPass,
-      });
-
-      if (zustand.ok) {
-        return void res.json({
-          ok: true,
-          values: { status: zustand.state, druck: zustand.jobDatei, fortschritt: zustand.jobFortschritt },
-        });
-      }
-
-      return void res.json(nein(zustand.error ?? "Drucker nicht erreichbar"));
     }
 
     if (!src.url && !istSystem(src.connection)) {
