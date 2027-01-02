@@ -17,6 +17,7 @@ export interface Geraet {
 export interface Anbindung {
   // Aktuelle Werte zu den Messpunkten. Fehlende bleiben weg. Ist das Gerät nicht erreichbar, einen Fehler werfen.
   lies: (geraet: Geraet) => Promise<Record<string, Wert | undefined>> | Record<string, Wert | undefined>;
-  // Ein Befehl aus der Beschreibung. Scheitert er, einen Fehler werfen. Zahlen sind schon auf min und max begrenzt.
-  schalte?: (geraet: Geraet, befehl: string, wert: number | boolean) => Promise<void> | void;
+  // Ein Befehl aus der Beschreibung. Scheitert er, einen Fehler werfen. Der Wert ist schon geprüft:
+  // Zahlen liegen zwischen min und max, eine Auswahl steht in den Optionen.
+  schalte?: (geraet: Geraet, befehl: string, wert: Wert) => Promise<void> | void;
 }

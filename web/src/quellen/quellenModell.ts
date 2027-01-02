@@ -338,16 +338,6 @@ export const ROLLEN: Rolle[] = [
       geheim("hueAppKey", "Schlüssel (Application-Key)"),
     ],
   },
-  {
-    v: "mitsubishiAc",
-    l: "Klimaanlage Mitsubishi",
-    gruppe: HAUS,
-    geraet: true,
-    mqtt: true,
-    aufzeichnen: true,
-    info: "Anbindung über mitsubishi2MQTT. FLUX liest <Topic>/settings und <Topic>/state und steuert über <Topic>/…/set.",
-    felder: () => [text("geraeteMqttTopic", "Basis-Topic", "mitsubishi2mqtt")],
-  },
   ...BESCHREIBUNGEN.map((baustein): Rolle => ({
     v: baustein.rolle,
     l: baustein.name,
@@ -380,40 +370,6 @@ export const ROLLEN: Rolle[] = [
     mqtt: true,
     info: "Empfängt Karten und PINs über <Topic>/card, /pin und /status und antwortet über /cmd. Berechtigungen verwaltest du auf der Seite „Zugangskontrolle“.",
     felder: () => [text("readerTopicBase", "Basis-Topic", "zutritt/reader")],
-  },
-  {
-    v: "sauger",
-    l: "Saugroboter",
-    gruppe: HAUS,
-    geraet: true,
-    aufzeichnen: true,
-    test: true,
-    info: "Je Roboter legst du eine Quelle an, auch wenn sie von verschiedenen Herstellern sind. Alle erscheinen gemeinsam auf der Seite „Saugroboter“.",
-    felder: (quelle) => [
-      wahl("saugerMarke", "Anbindung", "mova", [
-        ["mova", "Mova (Cloud)"],
-        ["dreame", "Dreame (Cloud)"],
-        ["valetudo", "Valetudo"],
-      ]),
-      ...(quelle.saugerMarke === "valetudo"
-        ? [
-            text("valetudoHost", "Adresse", "192.168.1.60"),
-            text("valetudoNutzer", "Benutzer", "nur falls eingerichtet"),
-            geheim("valetudoPasswort", "Passwort", "nur falls eingerichtet"),
-          ]
-        : [
-            wahl("saugerRegion", "Region des Kontos", "eu", [
-              ["eu", "Europa"],
-              ["us", "Amerika"],
-              ["sg", "Asien (Singapur)"],
-              ["cn", "China"],
-              ["kr", "Korea"],
-              ["ru", "Russland"],
-            ]),
-            text("saugerNutzer", "E-Mail"),
-            geheim("saugerPasswort", "Passwort"),
-          ]),
-    ],
   },
   {
     v: "weather",

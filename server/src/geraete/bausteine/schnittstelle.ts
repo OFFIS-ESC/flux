@@ -7,7 +7,8 @@
 // Schritt für Schritt: docs/NEUES_GERAET.md
 // Formular, Anzeige, Kachel, Regeln, Aufzeichnung und Weitergabe an andere Systeme entstehen daraus von selbst.
 // Symbole der Oberfläche, aus denen ein Gerät wählen kann (web/src/ui/Bausteine.tsx).
-export type Symbolname = "lampe" | "luefter" | "luft" | "drucker" | "stecker" | "waerme" | "flocke" | "auto" | "schild";
+export type Symbolname =
+  "lampe" | "luefter" | "luft" | "drucker" | "stecker" | "waerme" | "flocke" | "auto" | "schild" | "sauger";
 
 export type Wert = number | boolean | string;
 
@@ -32,12 +33,13 @@ export interface Messpunkt {
 
 export interface Befehl {
   name: string;
-  art: "schalter" | "zahl";
+  art: "schalter" | "zahl" | "auswahl";
   punkt: string; // Messpunkt, der den aktuellen Zustand zeigt
   einheit?: string;
   min?: number;
   max?: number;
   schritt?: number;
+  optionen?: Array<[string, string]>; // nur bei „auswahl“: Wert und Bezeichnung
   mdi?: string; // Symbol in Home Assistant, ohne „mdi:“
 }
 
@@ -54,6 +56,7 @@ export interface Beschreibung<Rolle extends string = string> {
   messpunkte: Record<string, Messpunkt>;
   befehle?: Record<string, Befehl>;
   verbraucher?: boolean; // erscheint mit verknüpfter Strommessung unter den Verbrauchern
+  nurInFlux?: boolean; // erscheint nicht als Gerät in Home Assistant, ioBroker und openHAB
   eigeneBedienung?: boolean; // hat schon eigene Kacheln und Regeln, daher keine allgemeinen
 }
 

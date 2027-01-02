@@ -304,13 +304,26 @@ const regelpunkte = (d: Daten, id: any) =>
 
 const befehleZu = (d: Daten, id: any) => Object.entries(beschreibungDes(d, id)?.befehle ?? {});
 
+// Mögliche Werte eines Messpunkts, den ein Befehl mit fester Auswahl setzt.
+const auswahlZu = (d: Daten, id: any, punkt: string | undefined) =>
+  befehleZu(d, id).find(([, b]) => b.punkt === punkt && b.art === "auswahl")?.[1].optionen;
+
 // Vorgabe für einen Messpunkt: Zustände prüfen auf „ein“, alles andere auf eine Schwelle.
 function punktVorgabe(d: Daten, id: any, punkt: string | undefined) {
   const schaltet = befehleZu(d, id).some(([, b]) => b.punkt === punkt && b.art === "schalter");
   const wert = d.geraete.find((g) => g.sourceId === id)?.werte[punkt ?? ""];
+  const optionen = auswahlZu(d, id, punkt);
+  if (optionen) return { geraetPunkt: punkt, geraetWert: optionen[0]?.[0], geraetCompare: undefined };
   return schaltet || typeof wert === "boolean"
     ? { geraetPunkt: punkt, geraetWert: true, geraetCompare: undefined }
     : { geraetPunkt: punkt, geraetWert: 0, geraetCompare: "gt" };
+}
+
+// Wert einer Bedingung oder Aktion in Worten.
+function sollText(wert: any, optionen: Array<[string, string]> = [], einheit = ""): string {
+  if (typeof wert === "boolean") return wert ? "ein" : "aus";
+  if (typeof wert === "string") return name(optionen, wert);
+  return `${zahlText0(wert)} ${einheit}`.trim();
 }
 
 const geraeteVorgabe = (d: Daten, id: any) => ({ geraetId: id, ...punktVorgabe(d, id, regelpunkte(d, id)[0]?.[0]) });
@@ -318,7 +331,8 @@ const geraeteVorgabe = (d: Daten, id: any) => ({ geraetId: id, ...punktVorgabe(d
 function befehlVorgabe(d: Daten, id: any, befehl: string | undefined, phase: Phase) {
   const alle = befehleZu(d, id);
   const [schluessel, b] = alle.find(([k]) => k === befehl) ?? alle[0] ?? [];
-  return { geraetId: id, geraetBefehl: schluessel, geraetWert: b?.art === "zahl" ? (b.min ?? 0) : phase === "on" };
+  const geraetWert = b?.art === "zahl" ? (b.min ?? 0) : b?.art === "auswahl" ? b.optionen?.[0]?.[0] : phase === "on";
+  return { geraetId: id, geraetBefehl: schluessel, geraetWert };
 }
 
 const evccName = (m: any) => (m === "pv" || m === "minpv" ? "Smart" : name(EVCC, m));
@@ -655,6 +669,7 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
     felder: (bedingung, daten) => {
       const punkte = regelpunkte(daten, bedingung.geraetId);
       const punkt = punkte.find(([k]) => k === bedingung.geraetPunkt)?.[1];
+      const werte = auswahlZu(daten, bedingung.geraetId, bedingung.geraetPunkt);
       return [
         wahl("Gerät", bedingung.geraetId, geraeteWahl(daten), (v) => geraeteVorgabe(daten, v)),
         wahl(
@@ -665,21 +680,20 @@ export const BEDINGUNGEN: Record<string, Beschreibung<Bedingung>> = {
         ),
         ...(typeof bedingung.geraetWert === "boolean"
           ? [jaNein("Zustand", bedingung.geraetWert, "ein", "aus", "geraetWert")]
-          : [
-              wahl("Vergleich", bedingung.geraetCompare ?? "gt", optionen, (v) => ({ geraetCompare: v })),
-              zahl("Wert", bedingung.geraetWert, (v) => ({ geraetWert: v }), { e: punkt?.einheit }),
-            ]),
+          : werte
+            ? [wahl("Zustand", bedingung.geraetWert, werte, (v) => ({ geraetWert: v }))]
+            : [
+                wahl("Vergleich", bedingung.geraetCompare ?? "gt", optionen, (v) => ({ geraetCompare: v })),
+                zahl("Wert", bedingung.geraetWert, (v) => ({ geraetWert: v }), { e: punkt?.einheit }),
+              ]),
       ];
     },
-    satz: (c, d) => {
-      const punkt = regelpunkte(d, c.geraetId).find(([k]) => k === c.geraetPunkt)?.[1];
-      const ist =
-        typeof c.geraetWert === "boolean"
-          ? c.geraetWert
-            ? "ein"
-            : "aus"
-          : `${grenzText(c.geraetCompare)} ${zahlText0(c.geraetWert)} ${punkt?.einheit ?? ""}`.trim();
-      return `${name(geraeteWahl(d), c.geraetId)}: ${punkt?.name ?? "?"} ${ist}`;
+    satz: (bedingung, daten) => {
+      const { geraetId, geraetPunkt, geraetWert } = bedingung;
+      const punkt = regelpunkte(daten, geraetId).find(([k]) => k === geraetPunkt)?.[1];
+      const grenze = typeof geraetWert === "number" ? `${grenzText(bedingung.geraetCompare)} ` : "";
+      const wert = sollText(geraetWert, auswahlZu(daten, geraetId, geraetPunkt), punkt?.einheit);
+      return `${name(geraeteWahl(daten), geraetId)}: ${punkt?.name ?? "?"} ${grenze}${wert}`;
     },
   },
   valloxState: {
@@ -1155,15 +1169,15 @@ export const AKTIONEN: Record<string, Beschreibung<Aktion>> = {
               min: befehl.min,
               max: befehl.max,
             })
-          : einAus("geraetWert", aktion.geraetWert, phase),
+          : befehl?.art === "auswahl"
+            ? wahl("Wert", aktion.geraetWert, befehl.optionen ?? [], (v) => ({ geraetWert: v }))
+            : einAus("geraetWert", aktion.geraetWert, phase),
       ];
     },
-    satz: (a, d, p) => {
-      const befehl = befehleZu(d, a.geraetId).find(([k]) => k === a.geraetBefehl)?.[1];
-      const soll = a.geraetWert ?? p === "on";
-      const text =
-        typeof soll === "boolean" ? (soll ? "ein" : "aus") : `${zahlText0(soll)} ${befehl?.einheit ?? ""}`.trim();
-      return `${name(geraeteWahl(d), a.geraetId)}: ${befehl?.name ?? "?"} ${text}`;
+    satz: (aktion, daten, phase) => {
+      const befehl = befehleZu(daten, aktion.geraetId).find(([k]) => k === aktion.geraetBefehl)?.[1];
+      const wert = sollText(aktion.geraetWert ?? phase === "on", befehl?.optionen, befehl?.einheit);
+      return `${name(geraeteWahl(daten), aktion.geraetId)}: ${befehl?.name ?? "?"} ${wert}`;
     },
   },
   vallox: {

@@ -174,6 +174,15 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [beschreibungen.ts](../server/src/geraete/bausteine/beschreibungen.ts) | Alle Geräte, die als Baustein gebaut sind. Ein neues Gerät kommt hier und in anbindungen.ts dazu. |
 | [schnittstelle.ts](../server/src/geraete/bausteine/schnittstelle.ts) | Was ein Gerät mitbringen muss, damit FLUX es kennt. Jedes Gerät hat einen eigenen Ordner mit zwei Dateien: beschreibung.ts Name, Eingaben, Messpunkte und Befehle. Reine Angaben, die auch die Oberfläche liest. anbindung.ts Lesen und Schalten. |
 
+## server/src/geraete/bausteine/klima
+
+`server/src/geraete/bausteine/klima`, 2 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [anbindung.ts](../server/src/geraete/bausteine/klima/anbindung.ts) | Klimaanlage von Mitsubishi lesen und steuern. |
+| [beschreibung.ts](../server/src/geraete/bausteine/klima/beschreibung.ts) | Klimaanlage von Mitsubishi über mitsubishi2MQTT. |
+
 ## server/src/geraete/bausteine/luftsensor
 
 `server/src/geraete/bausteine/luftsensor`, 2 Dateien
@@ -191,6 +200,15 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 |---|---|
 | [anbindung.ts](../server/src/geraete/bausteine/prusa/anbindung.ts) | 3D-Drucker von Prusa lesen. |
 | [beschreibung.ts](../server/src/geraete/bausteine/prusa/beschreibung.ts) | 3D-Drucker von Prusa über PrusaLink. |
+
+## server/src/geraete/bausteine/sauger
+
+`server/src/geraete/bausteine/sauger`, 2 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [anbindung.ts](../server/src/geraete/bausteine/sauger/anbindung.ts) | Saugroboter lesen, gleich welcher Anbindung. Gefahren wird über Aufträge, siehe server/src/sauger. |
+| [beschreibung.ts](../server/src/geraete/bausteine/sauger/beschreibung.ts) | Saugroboter von Mova und Dreame über die Cloud des Herstellers, andere über Valetudo. Hauskarte, Aufträge und Wochenplan liegen in server/src/sauger, sie gehen über Messen und Schalten hinaus. |
 
 ## server/src/geraete/bausteine/vallox
 

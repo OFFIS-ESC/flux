@@ -787,7 +787,7 @@ function pruefeGeraet(c: RuleCondition) {
   const stand = c.geraetId ? bausteinStand(c.geraetId) : undefined;
   const ist = stand?.ok && c.geraetPunkt ? stand.werte[c.geraetPunkt] : undefined;
   if (ist == null || c.geraetWert == null) return false;
-  if (typeof c.geraetWert === "boolean") return ist === c.geraetWert;
+  if (typeof c.geraetWert !== "number") return ist === c.geraetWert;
   if (typeof ist !== "number") return false;
   return c.geraetCompare === "lt" ? ist < c.geraetWert : ist > c.geraetWert;
 }
@@ -1659,7 +1659,9 @@ async function aktionGeraet(sources: SourceConfig[], action: RuleAction, einscha
   if (!quelle) return melde(rule, `geraet:${action.geraetId}`, false, "Das Gerät", FEHLT);
   const name = beschreibungZu(quelle.role)?.befehle?.[befehl]?.name ?? befehl;
   const soll = action.geraetWert ?? einschalten;
-  const text = `${quelle.label}: ${name} ${typeof soll === "boolean" ? (soll ? "ein" : "aus") : soll}`;
+  const optionen = beschreibungZu(quelle.role)?.befehle?.[befehl]?.optionen;
+  const bezeichnung = optionen?.find(([wert]) => wert === soll)?.[1];
+  const text = `${quelle.label}: ${name} ${typeof soll === "boolean" ? (soll ? "ein" : "aus") : (bezeichnung ?? soll)}`;
   let fehler: string | undefined;
   try {
     await schalteBaustein(quelle, befehl, soll);

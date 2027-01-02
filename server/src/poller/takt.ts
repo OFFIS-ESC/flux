@@ -226,13 +226,7 @@ async function pollSource(id: string): Promise<void> {
     // persistLabels ausgewählten Datenpunkte speichern (mit Änderungserkennung +
     // Heartbeat, wie bei der Wärmepumpe). Optional zusätzlich die hochaufgelöste
     // elektrische Leistung der verlinkten Leistungsquelle (persistPower).
-    if (
-      istBaustein(src.role) ||
-      src.role === "sauger" ||
-      src.role === "mitsubishiAc" ||
-      src.role === "hueBridge" ||
-      src.role === "evcc"
-    ) {
+    if (istBaustein(src.role) || src.role === "hueBridge" || src.role === "evcc") {
       speichereGeraet(src, result);
     }
 

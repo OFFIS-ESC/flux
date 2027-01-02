@@ -47,6 +47,8 @@ export default beschreibe({
 - `regel: true` bietet einen Messpunkt als Bedingung an.
 - `punkt` verbindet einen Befehl mit dem Messpunkt, der seinen Zustand zeigt.
 - Zahlenbefehle brauchen `min` und `max`. FLUX schickt nie etwas außerhalb dieser Grenzen.
+- Feste Möglichkeiten wie eine Betriebsart bekommen `art: "auswahl"` und `optionen: [["HEAT", "Heizen"], ["COOL", "Kühlen"]]`. Links steht, was das Gerät versteht, rechts die Bezeichnung. Ein Beispiel ist die [Klimaanlage](../server/src/geraete/bausteine/klima/beschreibung.ts).
+- `eigeneBedienung: true` setzen nur Geräte, die schon eigene Kacheln und Regeln haben.
 
 Alle Angaben erklärt [schnittstelle.ts](../server/src/geraete/bausteine/schnittstelle.ts).
 

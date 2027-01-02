@@ -69,11 +69,6 @@ export type SourceRole =
   //             die Kameraliste einliest. Zeigt Live-Bilder auf einer eigenen
   //             Kameraseite, gibt Zugriff auf Aufnahmen und liefert Bewegungs-/
   //             Klassifikations-Events für Regeln.
-  | "mitsubishiAc" // Mitsubishi Klimaanlage über mitsubishi2MQTT (REST): ein Gerät
-  //             mit Zustand (power/mode/temp/room_temp/fan/vane) und Steuerung.
-  //             Anzeige+Bedienung auf der Statusseite, in Regeln und als Kachel.
-  | "sauger" // Saugroboter: Dreame und Mova über die Cloud des Herstellers, andere über Valetudo
-  //             (sauger/sauger.ts). Eigene Seite mit Hauskarte, Aufträgen, Wochenplan.
   | "accessReader" // Zugangskontrolle: Wiegand-RFID/PIN-Reader über MQTT. Meldet
   //             gelesene Karten (card) und PINs (pin); FLUX prüft gegen eine
   //             Whitelist und sendet Feedback (cmd) sowie löst Aktionen aus.

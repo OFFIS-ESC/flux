@@ -91,10 +91,13 @@ export async function schalteBaustein(quelle: SourceConfig, befehl: string, wert
   const angabe =
     beschreibung.befehle && Object.hasOwn(beschreibung.befehle, befehl) ? beschreibung.befehle[befehl] : undefined;
   if (!angabe || !anbindung.schalte) throw new Error("Diesen Befehl gibt es nicht.");
-  let soll: number | boolean;
+  let soll: Wert;
   if (angabe.art === "schalter") {
     if (typeof wert !== "boolean") throw new Error("Erwartet wird ein oder aus.");
     soll = wert;
+  } else if (angabe.art === "auswahl") {
+    if (!angabe.optionen?.some(([option]) => option === wert)) throw new Error("Dieser Wert steht nicht zur Wahl.");
+    soll = String(wert);
   } else {
     if (typeof wert !== "number" || !Number.isFinite(wert)) throw new Error("Erwartet wird eine Zahl.");
     soll = Math.max(angabe.min ?? -Infinity, Math.min(angabe.max ?? Infinity, wert));

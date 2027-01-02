@@ -77,7 +77,7 @@ function Datensenke({ senke }: { senke: SinkStatus }) {
 const bausteine = (passt: (b: (typeof BESCHREIBUNGEN)[number]) => unknown) =>
   BESCHREIBUNGEN.filter(passt).map((b) => b.rolle as string);
 
-const HAUS = ["hueBridge", "ccuHub", "mitsubishiAc", ...bausteine((b) => b.befehle)];
+const HAUS = ["hueBridge", "ccuHub", ...bausteine((b) => b.befehle)];
 
 const GRUPPEN: Array<{ rollen: string[]; titel: string }> = [
   { rollen: ["grid"], titel: "Netz" },
@@ -90,7 +90,7 @@ const GRUPPEN: Array<{ rollen: string[]; titel: string }> = [
   { rollen: ["waterTank", "water"], titel: "Wasser" },
   { rollen: ["info", ...bausteine((b) => b.messwert), "helper"], titel: "Sensoren und Hilfswerte" },
   { rollen: HAUS, titel: "Haustechnik" },
-  { rollen: ["sauger", ...bausteine((b) => !b.befehle && !b.messwert), "securitySpy"], titel: "Weitere Geräte" },
+  { rollen: [...bausteine((b) => !b.befehle && !b.messwert), "securitySpy"], titel: "Weitere Geräte" },
 ];
 
 const vor = (ms: number | null | undefined) => {

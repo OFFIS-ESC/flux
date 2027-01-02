@@ -632,7 +632,7 @@ type Anzeige = (typeof lastRead)[string]["display"];
 
 // Gerät ohne eigenen Stromzähler, dessen Leistung eine verknüpfte Quelle liefert.
 const istGeraetMitMessung = (src: SourceConfig): boolean =>
-  (!!beschreibungZu(src.role)?.verbraucher || src.role === "mitsubishiAc") && !!src.powerSourceId;
+  !!beschreibungZu(src.role)?.verbraucher && !!src.powerSourceId;
 
 // Was jeder Eintrag der Verbraucherliste über seine Quelle sagt.
 const grundangaben = (src: SourceConfig) => ({
@@ -688,8 +688,7 @@ function zeigeAbgeschaltet(src: SourceConfig, bilanz: Bilanz): void {
     src.role === "acBattery" ||
     src.role === "dcBattery" ||
     src.role === "evcc" ||
-    !!beschreibungZu(src.role)?.verbraucher ||
-    src.role === "mitsubishiAc";
+    !!beschreibungZu(src.role)?.verbraucher;
 
   if (!istVerbraucherOderSpeicher) return;
   bilanz.consumers.push({

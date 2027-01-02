@@ -18,8 +18,6 @@ import { parseMarstekTarget, readMarstek, marstekBatteryPowerW, marstekDisplayFi
 import { pollHueBridge, setHueSnapshot } from "../geraete/hue.js";
 import { pollCcuHub, setHubSnapshot, pollHub } from "../geraete/ccu.js";
 import { pollSecuritySpy, setSsSnapshot, starteEventStream } from "../geraete/securityspy.js";
-import { readAcState, setAcState } from "../geraete/mitsubishiac.js";
-import { pollSauger } from "../sauger/sauger.js";
 import { readEvccState, setEvccState } from "../geraete/evcc.js";
 import { readSmgwState, setSmgwState } from "../geraete/smgw.js";
 import {
@@ -241,45 +239,6 @@ async function leseSmgw(src: SourceConfig) {
   return { values: {}, display };
 }
 
-// Saugroboter, gleich welcher Anbindung.
-async function leseSauger(src: SourceConfig) {
-  const st = await pollSauger(src);
-  const display: SourceReadResult["display"] = [{ label: "Zustand", value: st.text, unit: "" }];
-  if (st.akku != null) display.push({ label: "Akku", value: st.akku, unit: "%" });
-  if (st.m2 != null) display.push({ label: "Fläche", value: st.m2, unit: "m²" });
-  if (st.minuten != null) display.push({ label: "Dauer", value: st.minuten, unit: "min" });
-  if (st.gesamt.m2 != null) display.push({ label: "Fläche insgesamt", value: st.gesamt.m2, unit: "m²" });
-  if (st.gesamt.fahrten != null) display.push({ label: "Reinigungen", value: st.gesamt.fahrten, unit: "" });
-  return { values: {}, display };
-}
-
-// Mitsubishi-Klimaanlage aus ihren MQTT-Nachrichten.
-function leseKlima(src: SourceConfig) {
-  const cfg = {
-    extern: src.geraeteMqttExtern,
-    host: src.geraeteMqttHost,
-    port: src.geraeteMqttPort,
-    topic: src.geraeteMqttTopic ?? "mitsubishi2mqtt",
-  };
-
-  const zustand = readAcState(cfg);
-  setAcState(src.id, zustand);
-  if (!zustand.ok) throw new Error(zustand.error ?? "Klima: keine MQTT-Daten");
-  const display: SourceReadResult["display"] = [];
-  display.push({ label: "Zustand", value: zustand.power ? "an" : "aus", unit: "" });
-  if (zustand.mode) display.push({ label: "Modus", value: zustand.mode, unit: "" });
-  if (zustand.action) display.push({ label: "Aktivität", value: zustand.action, unit: "" });
-  if (zustand.temp != null) display.push({ label: "Ziel", value: zustand.temp, unit: "°C" });
-  if (zustand.roomTemp != null) display.push({ label: "Raum", value: zustand.roomTemp, unit: "°C" });
-  if (zustand.fan) display.push({ label: "Lüfter", value: zustand.fan, unit: "" });
-  if (zustand.vane) display.push({ label: "Lamelle", value: zustand.vane, unit: "" });
-  if (zustand.wideVane) display.push({ label: "Lamelle seitl.", value: zustand.wideVane, unit: "" });
-  if (zustand.compressorFrequency != null) {
-    display.push({ label: "Kompressor", value: zustand.compressorFrequency, unit: "Hz" });
-  }
-  return { values: {}, display };
-}
-
 // Kameraliste von SecuritySpy.
 async function leseKameras(src: SourceConfig) {
   const snap = await pollSecuritySpy({
@@ -485,16 +444,6 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
     // Messwerte und Geräteinfos; Zustand wird im smgw-Modul abgelegt (für die
     // eigene Seite). Reine Anzeige – keine Bilanz-Metrik.
     return leseSmgw(src);
-  }
-
-  if (src.role === "sauger") {
-    // Saugroboter, gleich welcher Anbindung.
-    return leseSauger(src);
-  }
-
-  if (src.role === "mitsubishiAc") {
-    // Mitsubishi-Klimaanlage: Zustand aus MQTT-Nachrichten (settings/state) lesen.
-    return leseKlima(src);
   }
 
   if (src.role === "securitySpy") {

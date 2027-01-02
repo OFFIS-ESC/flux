@@ -8,7 +8,7 @@
 // Kennzeichnung. Daten von Nachbarn (§ 42c), Kameras, Zugang und Alarmanlage werden nie
 // gesendet, ebenso Hue und Homematic, die Home Assistant selbst anbinden kann.
 
-import { beschreibungZu, istBaustein } from "../geraete/bausteine/beschreibungen.js";
+import { beschreibungZu } from "../geraete/bausteine/beschreibungen.js";
 import type { SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import { getLetzteCo2Intensitaet } from "../strom/co2.js";
 import { einspeiseVerguetungVS } from "../strom/costs.js";
@@ -462,6 +462,12 @@ function haus(): Geraet {
   return { id: "haus", name: "FLUX", modell: "Energiemanagement", da: true, werte: werte };
 }
 
+// Gerätebausteine melden sich von selbst, außer ihre Beschreibung schließt das aus.
+const meldetSich = (rolle: string) => {
+  const beschreibung = beschreibungZu(rolle);
+  return !!beschreibung && !beschreibung.nurInFlux;
+};
+
 const ROLLEN = new Set([
   "pv",
   "acBattery",
@@ -471,7 +477,6 @@ const ROLLEN = new Set([
   "consumer",
   "evcc",
   "waterTank",
-  "mitsubishiAc",
   "helper",
   "info",
 ]);
@@ -484,7 +489,6 @@ const MODELL: Record<string, string> = {
   batteryOut: "Batteriespeicher",
   evcc: "Wallbox",
   waterTank: "Warmwasserspeicher",
-  mitsubishiAc: "Klimaanlage",
   helper: "Sensor",
   info: "Sensor",
 };
@@ -512,7 +516,7 @@ export function baueGeraete(ziel: SystemArt = "homeassistant"): Geraet[] {
       !quelle.enabled ||
       quelle.subordinateOf ||
       teil.has(quelle.id) ||
-      !(ROLLEN.has(quelle.role) || istBaustein(quelle.role))
+      !(ROLLEN.has(quelle.role) || meldetSich(quelle.role))
     )
       continue;
     const id = kennung(quelle.id);

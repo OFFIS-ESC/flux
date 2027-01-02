@@ -159,10 +159,7 @@ router.get("/api/room/day", (req, res) => {
   // Alle Consumer-Quellen dieses Raums (untergeordnete Leistungsquellen außen vor).
   const geraete = getSources().filter(
     (s) =>
-      (s.role === "consumer" ||
-        s.role === "evcc" ||
-        beschreibungZu(s.role)?.verbraucher ||
-        s.role === "mitsubishiAc") &&
+      (s.role === "consumer" || s.role === "evcc" || beschreibungZu(s.role)?.verbraucher) &&
       !s.subordinateOf &&
       (s.room?.trim() || OHNE) === (room || OHNE),
   );
@@ -213,8 +210,7 @@ router.get("/api/consumers/day", (req, res) => {
         s.role === "batteryOut" ||
         s.role === "acBattery" ||
         s.role === "evcc" ||
-        beschreibungZu(s.role)?.verbraucher ||
-        s.role === "mitsubishiAc") &&
+        beschreibungZu(s.role)?.verbraucher) &&
       !s.subordinateOf,
   );
 

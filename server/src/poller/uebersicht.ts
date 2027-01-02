@@ -136,7 +136,7 @@ export function getState(): FullState {
               // Geräte-Rollen mit verlinkter Leistungsquelle: genau EINEN sauberen
               // Leistungs-Eintrag zeigen (Momentanleistung der verlinkten Quelle),
               // und etwaige doppelte/rohe Leistungszeilen der Unterquelle entfernen.
-              const geraeteRolle = istBaustein(src.role) || src.role === "mitsubishiAc";
+              const geraeteRolle = istBaustein(src.role);
 
               if (geraeteRolle && (src as any).powerSourceId) {
                 // vorhandene Leistungszeilen (Einheit W) herausfiltern, dann eine

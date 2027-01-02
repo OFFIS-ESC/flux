@@ -32,6 +32,11 @@ test("Jede Beschreibung ist in sich stimmig", () => {
       if (befehl.art === "zahl") {
         assert.ok(befehl.min! < befehl.max!, `${b.rolle}.${schluessel}: min und max fehlen oder sind vertauscht`);
       }
+      if (befehl.art === "auswahl") {
+        const werte = (befehl.optionen ?? []).map(([wert]) => wert);
+        assert.ok(werte.length > 1, `${b.rolle}.${schluessel}: Auswahl ohne Möglichkeiten`);
+        assert.equal(new Set(werte).size, werte.length, `${b.rolle}.${schluessel}: Möglichkeit doppelt`);
+      }
     }
     assert.equal(!!b.befehle, !!ANBINDUNGEN[b.rolle].schalte, `${b.rolle}: Befehle und schalte gehören zusammen`);
   }
@@ -82,6 +87,37 @@ test("LED-Streifen: lesen, schalten, Grenzen und Ausfall", async () => {
   await new Promise((fertig) => geraet.close(fertig));
   await assert.rejects(leseBaustein(q));
   assert.equal(bausteinStand("streifen")?.ok, false);
+});
+
+test("Klimaanlage: lesen, schalten und nur Werte aus der Auswahl", async () => {
+  const { startMqttBroker, publishLocal, onMqttMessage } = await import("../src/netzwerk/mqttbroker.js");
+  await startMqttBroker(18977);
+  const warte = () => new Promise((fertig) => setTimeout(fertig, 100));
+  const q = { id: "klima", label: "Klima", role: "mitsubishiAc", enabled: true, timeoutMs: 500, fields: [] } as any;
+  await assert.rejects(leseBaustein(q), /Klima|MQTT/);
+
+  publishLocal("mitsubishi2mqtt/settings", JSON.stringify({ power: "ON", mode: "HEAT", temperature: 21, fan: "AUTO" }));
+  publishLocal("mitsubishi2mqtt/state", JSON.stringify({ roomTemperature: 19.5 }));
+  await warte();
+  assert.deepEqual(await leseBaustein(q), [
+    { label: "Zustand", value: "an", unit: "" },
+    { label: "Modus", value: "HEAT", unit: "" },
+    { label: "Ziel", value: 21, unit: "°C" },
+    { label: "Raum", value: 19.5, unit: "°C" },
+    { label: "Lüfter", value: "AUTO", unit: "" },
+  ]);
+
+  const gesendet: string[] = [];
+  onMqttMessage((thema: string, inhalt: string) => {
+    if (thema.endsWith("/set")) gesendet.push(`${thema} ${inhalt}`);
+  });
+  await schalteBaustein(q, "betriebsart", "COOL");
+  await schalteBaustein(q, "temperatur", 99);
+  await assert.rejects(schalteBaustein(q, "betriebsart", "GRILLEN"), /nicht zur Wahl/);
+  await assert.rejects(schalteBaustein(q, "luefter", 1), /nicht zur Wahl/);
+  await warte();
+  assert.deepEqual(gesendet, ["mitsubishi2mqtt/mode/set COOL", "mitsubishi2mqtt/temp/set 31"]);
+  assert.equal(bausteinStand("klima")?.werte.mode, "COOL");
 });
 
 test("Geräte mit verknüpfter Strommessung stehen in der Verbraucherliste", async () => {

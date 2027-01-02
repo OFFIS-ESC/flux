@@ -130,7 +130,7 @@ export interface RuleCondition {
   geraetId?: string;
   geraetPunkt?: string;
   geraetCompare?: "gt" | "lt";
-  geraetWert?: number | boolean;
+  geraetWert?: number | boolean | string;
   // kind "metric":
   metric?: RuleMetric;
   sourceId?: string; // für metric=sourcePower bzw. sourceActive/Inactive
@@ -287,7 +287,7 @@ export interface RuleAction {
   // type "geraet": Befehl an ein Gerät aus geraete/bausteine
   geraetId?: string;
   geraetBefehl?: string;
-  geraetWert?: number | boolean;
+  geraetWert?: number | boolean | string;
   type: RuleActionType;
   // type "switch":
   targetSourceId?: string; // schaltbare Quelle

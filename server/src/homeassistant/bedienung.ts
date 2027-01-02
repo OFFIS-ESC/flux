@@ -232,48 +232,8 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
           tue: zahl(20, 100, (n) => evccSetLimitSoc(cfg, n)),
         },
       );
-    } else if (istBaustein(quelle.role)) {
-      const stand = bausteinStand(quelle.id);
-      for (const [schluessel, befehl] of Object.entries(beschreibungZu(quelle.role)?.befehle ?? {})) {
-        const wert = stand?.ok ? stand.werte[befehl.punkt] : undefined;
-        const gemeinsam = {
-          ...dran,
-          id: `${geraet}_${schluessel}`,
-          name: befehl.name,
-          symbol: befehl.mdi ?? "tune",
-          haltbarS: takt,
-        };
-        const schalte = async (soll: number | boolean) => {
-          try {
-            await schalteBaustein(quelle, schluessel, soll);
-            return { ok: true };
-          } catch (e: any) {
-            return { ok: false, error: e?.message ?? String(e) };
-          }
-        };
-        if (befehl.art === "schalter") {
-          befehle.push({
-            ...gemeinsam,
-            art: "switch",
-            wert: typeof wert === "boolean" ? wert : null,
-            tue: schalter(schalte),
-          });
-        } else {
-          const min = befehl.min ?? 0;
-          const max = befehl.max ?? 100;
-          befehle.push({
-            ...gemeinsam,
-            art: "number",
-            einheit: befehl.einheit,
-            min,
-            max,
-            schritt: befehl.schritt ?? 1,
-            wert: typeof wert === "number" ? wert : null,
-            tue: zahl(min, max, schalte),
-          });
-        }
-      }
     } else if (quelle.role === "mitsubishiAc") {
+      // In Home Assistant ist eine Klimaanlage ein einziges Gerät mit Betriebsart, Temperatur und Lüfter.
       const cfg = {
         extern: quelle.geraeteMqttExtern,
         host: quelle.geraeteMqttHost,
@@ -316,6 +276,56 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
           return { ok: false, error: "Unbekannte Funktion" };
         },
       });
+    } else if (istBaustein(quelle.role)) {
+      const stand = bausteinStand(quelle.id);
+      for (const [schluessel, befehl] of Object.entries(beschreibungZu(quelle.role)?.befehle ?? {})) {
+        const wert = stand?.ok ? stand.werte[befehl.punkt] : undefined;
+        const gemeinsam = {
+          ...dran,
+          id: `${geraet}_${schluessel}`,
+          name: befehl.name,
+          symbol: befehl.mdi ?? "tune",
+          haltbarS: takt,
+        };
+        const schalte = async (soll: number | boolean | string) => {
+          try {
+            await schalteBaustein(quelle, schluessel, soll);
+            return { ok: true };
+          } catch (e: any) {
+            return { ok: false, error: e?.message ?? String(e) };
+          }
+        };
+        if (befehl.art === "schalter") {
+          befehle.push({
+            ...gemeinsam,
+            art: "switch",
+            wert: typeof wert === "boolean" ? wert : null,
+            tue: schalter(schalte),
+          });
+        } else if (befehl.art === "auswahl") {
+          const optionen = befehl.optionen ?? [];
+          befehle.push({
+            ...gemeinsam,
+            art: "select",
+            optionen: optionen.map(([, text]) => text),
+            wert: nenne<unknown>(optionen, wert),
+            tue: auswahl(optionen, schalte),
+          });
+        } else {
+          const min = befehl.min ?? 0;
+          const max = befehl.max ?? 100;
+          befehle.push({
+            ...gemeinsam,
+            art: "number",
+            einheit: befehl.einheit,
+            min,
+            max,
+            schritt: befehl.schritt ?? 1,
+            wert: typeof wert === "number" ? wert : null,
+            tue: zahl(min, max, schalte),
+          });
+        }
+      }
     }
 
     if (

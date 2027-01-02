@@ -259,7 +259,7 @@ export function pruefeZustand(): void {
           (s) =>
             s.enabled !== false &&
             (heishaNutztInternenBroker(s) ||
-              ((beschreibungZu(s.role)?.mqtt || ["mitsubishiAc", "accessReader"].includes(s.role)) &&
+              ((beschreibungZu(s.role)?.mqtt || s.role === "accessReader") &&
                 !(s.geraeteMqttExtern && s.geraeteMqttHost))),
         );
 

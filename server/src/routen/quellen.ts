@@ -8,7 +8,6 @@ import { istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import { erklaere } from "../betrieb/fehlertexte.js";
 import { istSystem, SYSTEMNAME } from "../gemeinsam/systeme/ausdruck.js";
 import { Router } from "express";
-import { pollSauger } from "../sauger/sauger.js";
 import * as db from "../db.js";
 import { extractFields, readSource as testSource, zahlenAus } from "../quellen/fetcher.js";
 import { getAllHubSubDevices } from "../geraete/ccu.js";
@@ -349,14 +348,6 @@ router.post("/api/sources/test", async (req, res) => {
     // Geräte-spezifische Rollen: passendes Poll aufrufen und Erreichbarkeit melden.
     if (istBaustein(src.role)) {
       return void res.json({ ok: true, values: await testeBaustein(src) });
-    }
-
-    if (src.role === "sauger") {
-      const st = await pollSauger(src, true);
-      return void res.json({
-        ok: true,
-        values: { zustand: st.text, akku: st.akku, karte: st.karte ? "vorhanden" : (st.karteFehler ?? "fehlt") },
-      });
     }
 
     if (!src.url && !istSystem(src.connection)) {

@@ -887,7 +887,7 @@ function Lueftung({ quellen, melde }: { quellen: string[]; melde: Melde }) {
 // ---- Geräte aus server/src/geraete/bausteine, die keine eigene Karte haben ------
 function Geraetekarten({ melde }: { melde: Melde }) {
   const { liste, merke, vergiss, nachladen } = useGeraete<GeraeteStand>("api/bausteine", (g) => g.sourceId);
-  const setze = async (g: GeraeteStand, befehl: string, punkt: string, wert: boolean | number) => {
+  const setze = async (g: GeraeteStand, befehl: string, punkt: string, wert: boolean | number | string) => {
     merke(g, { werte: { ...g.werte, [punkt]: wert } });
     const r = await sende("api/bausteine/schalten", { sourceId: g.sourceId, befehl, wert });
     if (!r.ok) {
@@ -924,6 +924,17 @@ function Geraetekarten({ melde }: { melde: Melde }) {
               <div className="ui-reihen">
                 {befehle.map(([schluessel, x]) => {
                   const wert = geraet.werte[x.punkt];
+                  if (x.art === "auswahl") {
+                    return (
+                      <Wahlzeile
+                        key={schluessel}
+                        label={x.name}
+                        optionen={(x.optionen ?? []).map(([v, l]) => ({ v, l }))}
+                        wert={typeof wert === "string" ? wert : undefined}
+                        onChange={(v) => setze(geraet, schluessel, x.punkt, v)}
+                      />
+                    );
+                  }
                   return (
                     x.art === "zahl" &&
                     typeof wert === "number" && (

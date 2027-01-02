@@ -2,13 +2,15 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 // Alle Geräte, die als Baustein gebaut sind. Ein neues Gerät kommt hier und in anbindungen.ts dazu.
+import klima from "./klima/beschreibung.js";
 import luftsensor from "./luftsensor/beschreibung.js";
 import prusa from "./prusa/beschreibung.js";
+import sauger from "./sauger/beschreibung.js";
 import type { Beschreibung } from "./schnittstelle.js";
 import vallox from "./vallox/beschreibung.js";
 import wled from "./wled/beschreibung.js";
 
-const ALLE = [luftsensor, vallox, prusa, wled] as const;
+const ALLE = [klima, luftsensor, vallox, prusa, wled, sauger] as const;
 
 export type BausteinRolle = (typeof ALLE)[number]["rolle"];
 export const BESCHREIBUNGEN: readonly Beschreibung<BausteinRolle>[] = ALLE;

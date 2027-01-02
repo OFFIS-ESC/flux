@@ -584,12 +584,12 @@ function kachelGeraet(kachel: OverviewTile, fehler: Fehler, bau: Bau, umfeld: Ka
   if (!gefunden) return fehler("Gerät nicht gefunden");
   const { geraet, beschreibung, haupt } = gefunden;
   const name = kachel.name || geraet.label;
-  const setze = (befehl: string, wert: boolean | number) =>
+  const setze = (befehl: string, wert: boolean | number | string) =>
     schicke("api/bausteine/schalten", { sourceId: geraet.sourceId, befehl, wert }, `„${name}“`, 1500);
   const werte = Object.entries(beschreibung.messpunkte)
     .map(([k, punkt]) => punktText(punkt, geraet.werte[k]))
     .filter((x) => x != null);
-  const zahlen = Object.entries(beschreibung.befehle ?? {}).filter(([, x]) => x.art === "zahl");
+  const einstellbar = Object.entries(beschreibung.befehle ?? {}).filter(([, x]) => x.art !== "schalter");
   return bau({
     symbol: beschreibung.symbol,
     farbe: "#17806c",
@@ -599,8 +599,26 @@ function kachelGeraet(kachel: OverviewTile, fehler: Fehler, bau: Bau, umfeld: Ka
     rechts: haupt && <Schalter aktiv={haupt.an} label={name} onChange={(v) => setze(haupt.befehl, v)} />,
     inhalt:
       haupt?.an === true &&
-      zahlen.map(([schluessel, x]) => {
+      einstellbar.map(([schluessel, x]) => {
         const wert = geraet.werte[x.punkt];
+        if (x.art === "auswahl") {
+          return (
+            <label key={schluessel} className="ui-schritt-text">
+              {x.name}
+              <select
+                className="ui-auswahl"
+                value={typeof wert === "string" ? wert : ""}
+                onChange={(e) => setze(schluessel, e.target.value)}
+              >
+                {(x.optionen ?? []).map(([option, text]) => (
+                  <option key={option} value={option}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        }
         return (
           typeof wert === "number" && (
             <Schrittwahl
