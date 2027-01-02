@@ -286,7 +286,7 @@ export const AENDERNDE_ADRESSEN: Array<{ titel: string; adressen: AenderndeAdres
       {
         method: "POST",
         path: "/api/ladeplaner/unterwegs",
-        desc: "Ladevorgang unterwegs eintragen oder mit id ändern (datum, anbieter, kwh, kosten).",
+        desc: "Ladevorgang unterwegs eintragen oder mit id ändern: datum, anbieter, kwh, kosten und ort.",
       },
       {
         method: "DELETE",

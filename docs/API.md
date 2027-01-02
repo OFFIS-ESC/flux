@@ -191,7 +191,8 @@ Neue Adressen gehören in `web/src/hilfe/apiLesen.ts` oder `web/src/hilfe/apiAen
 | `GET /api/menu` | Gespeicherte Menüstruktur (frei verschachtelte Gruppen, Reihenfolge, eigene Gruppennamen, Sichtbarkeit). |
 | `GET /api/menu/expanded` | Auf-/Zuklapp-Zustand der Menügruppen, je Nutzer und auf allen Geräten gleich. |
 | `GET /api/ladeplaner/config` | Ladeplaner (Mobilität): gespeicherte Szenarien (Tarife, Abos, Aktionen, Guthaben, Ladebedarfe). |
-| `GET /api/ladeplaner/unterwegs` | Ladevorgänge unterwegs mit Menge und Kosten: aus dem Ladeplaner und von Hand eingetragen. |
+| `GET /api/ladeplaner/unterwegs` | Ladevorgänge unterwegs mit Menge und Kosten, aus dem Ladeplaner und von Hand eingetragen. |
+| `GET /api/ladeplaner/orte` | Bewertete Ladeorte mit Sternen und Besuchen. Braucht das Recht auf den Standort. |
 | `GET /api/notify/kanaele` | Kanäle mit ihren Meldungen und den Nutzern, die sie gewählt haben. Nur für Verwalter. |
 | `GET /api/profil/nachrichten` | Empfang und gewählte Meldungen des angemeldeten Nutzers. Verwalter sehen mit fuer=ID auch die der anderen. |
 | `GET /api/notify/channels` | Empfänger ohne Nutzer, zum Beispiel ein Tablet im Flur. |
@@ -334,7 +335,7 @@ Neue Adressen gehören in `web/src/hilfe/apiLesen.ts` oder `web/src/hilfe/apiAen
 | `POST /api/menu` | Menüstruktur speichern (frei verschachtelte Gruppen, Reihenfolge, eigene Gruppennamen, Sichtbarkeit). |
 | `POST /api/menu/expanded` | Auf-/Zuklapp-Zustand der Menügruppen speichern. |
 | `POST /api/ladeplaner/config` | Ladeplaner: Szenarien speichern (geräteübergreifend). |
-| `POST /api/ladeplaner/unterwegs` | Ladevorgang unterwegs eintragen oder mit id ändern (datum, anbieter, kwh, kosten). |
+| `POST /api/ladeplaner/unterwegs` | Ladevorgang unterwegs eintragen oder mit id ändern: datum, anbieter, kwh, kosten und ort. |
 | `DELETE /api/ladeplaner/unterwegs/:id` | Von Hand eingetragenen Ladevorgang löschen. |
 | `POST /api/ladeplaner/solve` | Ladeplaner: Optimalplan für eine Szenario-Konfiguration berechnen (MILP via HiGHS). |
 | `POST /api/notify/kanaele` | Kanäle umbenennen, eigene anlegen und Meldungen verschieben (eigene, namen, nurVerwalter, wohin). |

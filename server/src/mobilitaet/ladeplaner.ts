@@ -11,6 +11,7 @@
 
 import { randomUUID } from "node:crypto";
 import highsLoader from "highs";
+import { pruefeLadeort, type Besuch, type Ladeort } from "../gemeinsam/ladeplaner/ladeort.js";
 import type { Ladestopp, Planergebnis } from "../gemeinsam/ladeplaner/plan.js";
 import type { Szenarien, Szenario } from "../gemeinsam/ladeplaner/szenario.js";
 import { applyFixed, solvePlan, type Loesung, type Loeser, type Optimierungsmodell } from "./ladeplanerCore.js";
@@ -145,6 +146,7 @@ export interface LadungUnterwegs {
   kwh: number;
   kosten: number | null;
   guthaben?: number;
+  ort?: Ladeort;
 }
 
 const EIGENE = "ladungUnterwegs",
@@ -246,6 +248,7 @@ export function speichereLadung(eingabe: any): LadungUnterwegs {
   const liste = eigeneLadungen();
   const alt = typeof eingabe?.id === "string" ? liste.find((l) => l.id === eingabe.id) : undefined;
   if (typeof eingabe?.id === "string" && !alt) throw new Error("Diesen Ladevorgang gibt es nicht mehr.");
+  const ort = pruefeLadeort(eingabe?.ort);
   const neu: LadungUnterwegs = {
     id: alt?.id ?? randomUUID(),
     datum,
@@ -255,6 +258,7 @@ export function speichereLadung(eingabe: any): LadungUnterwegs {
         .slice(0, 80) || "Unterwegs",
     kwh,
     kosten,
+    ...(ort && { ort }),
   };
 
   setSettingRaw(EIGENE, JSON.stringify([...liste.filter((l) => l !== alt), neu]));
@@ -265,3 +269,30 @@ export function speichereLadung(eingabe: any): LadungUnterwegs {
 export function loescheLadung(id: string): void {
   setSettingRaw(EIGENE, JSON.stringify(eigeneLadungen().filter((l) => l.id !== id)));
 }
+
+// Ladevorgänge mit Ortsangabe, aus allen Szenarien des Ladeplaners und von Hand eingetragen. Kopien eines Szenarios
+// enthalten dieselben Ladevorgänge, es zählt der aus dem gewählten Szenario.
+export function besuchteLadeorte(book: Szenarien | null, eigene: LadungUnterwegs[]): Besuch[] {
+  const besuche: Besuch[] = eigene.flatMap(({ id, datum, anbieter, kwh, ort }) =>
+    ort ? [{ id, datum, anbieter, kwh, ort }] : [],
+  );
+  const schon = new Set<string>();
+  const szenarien = [...(book?.list ?? [])].sort((a, b) => Number(b?.id === book?.cur) - Number(a?.id === book?.cur));
+  for (const { st: szenario } of szenarien.filter((eintrag) => Array.isArray(eintrag?.st?.demands))) {
+    for (const fahrt of szenario.demands) {
+      (Array.isArray(fahrt?.done) ? fahrt.done : []).forEach((ladung, nummer) => {
+        const ort = pruefeLadeort(ladung?.ort);
+        const anbieter = szenario.providers?.find((p) => p.id === ladung?.provider)?.name || "unbekannt";
+        const kennung = [fahrt.id, nummer, fahrt.date, anbieter, ladung?.kwh].join("|");
+        if (!ort || !TAG.test(fahrt.date ?? "") || schon.has(kennung)) return;
+        schon.add(kennung);
+        besuche.push({ datum: fahrt.date, anbieter, kwh: +ladung.kwh || 0, ort });
+      });
+    }
+  }
+  return besuche;
+}
+
+// Dieselben Daten ohne Orte, für Nutzer ohne Recht auf den Standort.
+export const ohneLadeorte = <T>(daten: T): T =>
+  JSON.parse(JSON.stringify(daten, (feld, wert) => (feld === "ort" ? undefined : wert)));

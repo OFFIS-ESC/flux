@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { zahlText } from "../ui/chartUtils";
-import { osmKarte, osmSuche } from "../mobilitaet/osm";
+import { nadel as stecknadel, osmKarte, osmSuche } from "../mobilitaet/osm";
 import { Hinweisbox, Karte } from "../ui/Bausteine";
 import { sende } from "../rahmen/server";
 
@@ -17,13 +17,6 @@ interface Standort {
   lon: number;
   label?: string;
 }
-
-const NADEL = L.divIcon({
-  className: "pv-nadel",
-  iconSize: [30, 40],
-  iconAnchor: [15, 39],
-  html: '<svg viewBox="0 0 30 40" width="30" height="40"><path d="M15 39C9 28 2 23 2 14a13 13 0 0 1 26 0c0 9-7 14-13 25z" fill="#2f6b00" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>',
-});
 
 export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: string }) => void }) {
   const bezug = useRef<HTMLDivElement>(null);
@@ -55,7 +48,7 @@ export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: strin
     if (nadel.current) {
       nadel.current.setLatLng([lat, lon]);
     } else {
-      nadel.current = L.marker([lat, lon], { icon: NADEL, draggable: true }).addTo(aktuelleKarte);
+      nadel.current = L.marker([lat, lon], { icon: stecknadel(), draggable: true }).addTo(aktuelleKarte);
       nadel.current.on("dragend", () => {
         const p = nadel.current!.getLatLng();
         setWahl({ lat: p.lat, lon: p.lng });

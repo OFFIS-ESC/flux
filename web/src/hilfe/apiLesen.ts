@@ -606,7 +606,11 @@ export const LESENDE_ADRESSEN: Array<{ titel: string; hinweis?: string; adressen
       },
       {
         path: "/api/ladeplaner/unterwegs",
-        desc: "Ladevorgänge unterwegs mit Menge und Kosten: aus dem Ladeplaner und von Hand eingetragen.",
+        desc: "Ladevorgänge unterwegs mit Menge und Kosten, aus dem Ladeplaner und von Hand eingetragen.",
+      },
+      {
+        path: "/api/ladeplaner/orte",
+        desc: "Bewertete Ladeorte mit Sternen und Besuchen. Braucht das Recht auf den Standort.",
       },
       {
         path: "/api/notify/kanaele",

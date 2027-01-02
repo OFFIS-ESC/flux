@@ -2,6 +2,14 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v833
+
+- Ladeorte bewerten (neu): Zu jedem Ladevorgang unterwegs lassen sich Ort, Notiz und Sterne für Ladeerlebnis und Umgebung angeben, im Ladeplaner unter „Schon geladen“ und beim Elektroauto. Den Punkt auf der Karte findest du über die Suche, durch Antippen oder über den Standort des Autos, mit https auch über den des Handys
+- Ladeorte (neue Seite unter Mobilität): alle bewerteten Orte als Stecknadeln auf der Karte, mit Filter nach Anbieter und Sternen. Wer den Standort des Autos nicht sehen darf, sieht auch die Ladeorte nicht
+- Ladeplaner: „Szenario weitergeben“ lässt die besuchten Orte weg
+- Demo im Browser: FLUX lässt sich unter https://offis-esc.github.io/flux/ ohne Installation ausprobieren
+- Technik: README und Anleitung zum Mitmachen gibt es als Kurzfassung auf Englisch. React 19, TypeScript 7 und PDF.js 6
+
 ## v832
 
 - Heizlast: Auf dem Handy passt die Seite wieder in die Breite. Der Hinweis auf fehlende Angaben ragte über den Rand hinaus

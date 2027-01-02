@@ -7,15 +7,19 @@ import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { Router } from "express";
 import { aussenLuft } from "../waerme/raeume.js";
 import * as db from "../db.js";
+import { ladeplaetze } from "../gemeinsam/ladeplaner/ladeort.js";
 import {
+  besuchteLadeorte,
   eigeneLadungen,
   ladeplanerConfigLesen,
   ladungenAusPlaner,
   loescheLadung,
+  ohneLadeorte,
   speichereLadung,
   ladeplanerConfigSpeichern,
   loesePlan,
 } from "../mobilitaet/ladeplaner.js";
+import { hat, rechteVon } from "../nutzer/rechte.js";
 import { getPvCurrentSlot, getSources } from "../poller.js";
 import * as pvanlagen from "../strom/pvanlagen.js";
 import { holeWetter } from "../auswertung/wetter.js";
@@ -92,8 +96,9 @@ function aktuelleSkalierung(): { faktor: number; prozent: number; vorhanden: boo
 // ---- Ladeplaner (Mobilität): Schnelllade-Optimierung per HiGHS ----
 // Loest den MILP serverseitig (nicht mehr im Browser eingebettet) und haelt
 // die Szenario-Einstellungen in der settings-Tabelle vor.
-router.get("/api/ladeplaner/config", (_req, res) => {
-  res.json({ ok: true, book: ladeplanerConfigLesen() });
+router.get("/api/ladeplaner/config", (req, res) => {
+  const book = ladeplanerConfigLesen();
+  res.json({ ok: true, book: hat(rechteVon(req), "standort") ? book : ohneLadeorte(book) });
 });
 
 router.post("/api/ladeplaner/config", (req, res) => {
@@ -108,8 +113,19 @@ router.post("/api/ladeplaner/config", (req, res) => {
 });
 
 // Ladevorgänge unterwegs: aus dem Ladeplaner übernommen und von Hand eingetragen.
-router.get("/api/ladeplaner/unterwegs", (_req, res) => {
-  res.json({ ok: true, ladeplaner: ladungenAusPlaner(ladeplanerConfigLesen()), eigene: eigeneLadungen() });
+router.get("/api/ladeplaner/unterwegs", (req, res) => {
+  const eigene = eigeneLadungen();
+  res.json({
+    ok: true,
+    ladeplaner: ladungenAusPlaner(ladeplanerConfigLesen()),
+    eigene: hat(rechteVon(req), "standort") ? eigene : ohneLadeorte(eigene),
+  });
+});
+
+// Bewertete Ladeorte für die Karte. Braucht das Recht auf den Standort, siehe nutzer/rechte.ts.
+router.get("/api/ladeplaner/orte", (_req, res) => {
+  const besuche = besuchteLadeorte(ladeplanerConfigLesen(), eigeneLadungen());
+  res.json({ ok: true, orte: ladeplaetze(besuche) });
 });
 
 router.post("/api/ladeplaner/unterwegs", (req, res) => {

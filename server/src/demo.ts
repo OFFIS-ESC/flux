@@ -390,6 +390,9 @@ function einstellungen(): void {
     db.saveAblesung("demo_ofen", vor(n), stand);
   }
 
+  // Ladevorgänge unterwegs, mit Orten zum Ausprobieren der Karte. Anbieter und Orte sind erfunden.
+  db.setSettingRaw("ladungUnterwegs", JSON.stringify(ladungenUnterwegs(vor)));
+
   db.saveAbnehmer(db.loadAbnehmer().map((a) => ({ ...a, verguetung: 0.12, quote: 50 })));
   db.setSettingRaw("pvStandort", JSON.stringify(ORT));
   db.setSettingRaw(
@@ -443,6 +446,42 @@ function einstellungen(): void {
   );
 
   saugroboter();
+}
+
+// Zwei Besuche an einem Ort zeigen, wie daraus eine Nadel mit Mittelwert wird.
+function ladungenUnterwegs(vor: (tage: number) => string) {
+  const nord = { name: "Ladepark Autobahn Nord", lat: 52.452, lon: 9.69 };
+  return [
+    { tage: 62, anbieter: "Anbieter A", kwh: 41.2, kosten: 24.31, ort: { ...nord, laden: 4, umgebung: 3 } },
+    {
+      tage: 48,
+      anbieter: "Stadtwerke Beispiel",
+      kwh: 18.5,
+      kosten: 9.07,
+      ort: { name: "Parkhaus Innenstadt", lat: 52.377, lon: 9.741, laden: 3, umgebung: 5, notiz: "Cafés nebenan" },
+    },
+    {
+      tage: 33,
+      anbieter: "Anbieter B",
+      kwh: 36.8,
+      kosten: 18.03,
+      ort: { name: "Raststätte Süd", lat: 52.246, lon: 9.861, laden: 2, umgebung: 2, notiz: "Zwei Säulen defekt" },
+    },
+    {
+      tage: 19,
+      anbieter: "Anbieter A",
+      kwh: 45.1,
+      kosten: 26.61,
+      ort: { ...nord, laden: 5, umgebung: 4, notiz: "Saubere Toiletten, überdacht" },
+    },
+    {
+      tage: 6,
+      anbieter: "Anbieter B",
+      kwh: 29.4,
+      kosten: 14.41,
+      ort: { name: "Supermarkt am Stadtrand", lat: 52.334, lon: 9.646, laden: 4, umgebung: 5, notiz: "Bis 22 Uhr" },
+    },
+  ].map(({ tage, ...ladung }, i) => ({ id: `demo_laden_${i}`, datum: vor(tage), ...ladung }));
 }
 
 // Zwei Saugroboter mit zugeordneten Karten, Aufträgen, Wochenplan und den Fahrten der letzten Monate.

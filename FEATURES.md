@@ -160,7 +160,7 @@ Hardware verifiziert werden.
 
 - Gliederung nach Bereichen: Strom (Stromschema, Stromverbrauch, Verbraucher, Stromerzeugung, Börsenstrompreis,
   Energy Sharing, Smart Meter Gateway, Speicher, Stromtarif, Netzsteuerung, Rückblick), Wärme (Wärmeschema, Liveansicht,
-  Wärmepumpe, Wärmebilanz, Heizlast, Warmwasser, Brennstofftarif), Mobilität (Elektroauto, Spritpreise, Ladeplaner), Wasser
+  Wärmepumpe, Wärmebilanz, Heizlast, Warmwasser, Brennstofftarif), Mobilität (Elektroauto, Spritpreise, Ladeplaner, Ladeorte), Wasser
   (Wasserverbrauch, Wassertarif) und Sicherheit (Zugangskontrolle, Kameras, Urlaubsmodus)
 - Es erscheinen nur Seiten, für die es im Haus etwas gibt
 - Voll dynamischer Menü-Editor (unter Visualisierung): eigene Gruppen anlegen,
@@ -444,6 +444,10 @@ Hardware verifiziert werden.
 - Bereits getätigte Ladevorgänge festhaltbar; nur der Restbedarf wird weitergeplant.
   Bestätigte externe Ladevorgänge erscheinen zusätzlich in der Ladehistorie der
   Elektroauto-Seite (eigene Farbe „Unterwegs", ohne Sonne/Netz-Aufteilung)
+- Ort zu jedem Ladevorgang, als Text und als Punkt auf der Karte (Suche, Antippen, Standort des Autos, über https auch
+  Standort des Handys), mit Sternen für Ladeerlebnis und Umgebung und einer Notiz
+- Eigene Seite "Ladeorte": alle bewerteten Orte als Stecknadeln auf der Karte und als Liste, mit Filter nach Anbieter
+  und Sternen. Sichtbar nur mit dem Recht auf den Standort
 - Am Handy getrennte Ansichten „Plan“ und „Angaben“, am Desktop nebeneinander;
   fällige Ladestopps lassen sich im Plan als geladen eintragen
 - Optimierung als gemischt-ganzzahliges Modell (MILP) im FLUX-Backend mit dem

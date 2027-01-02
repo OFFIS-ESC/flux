@@ -133,6 +133,7 @@ export const SEITEN: Record<string, { da: (a: Ausstattung) => boolean; wann: str
   brennstofftarif: { da: (a) => a.brennstoff, wann: "mit einem Brennstoffzähler" },
   elektroauto: { da: (a) => a.wallbox || a.fahrzeug, wann: "mit einer Wallbox oder einem Elektroauto" },
   spritpreise: { da: (a) => a.sprit, wann: "mit einer Quelle „Spritpreise“" },
+  ladeorte: { da: (a) => a.fahrzeug, wann: "mit einer Wallbox oder einem Elektroauto" },
   ladeplaner: { da: (a) => a.fahrzeug, wann: "mit einer Wallbox oder einem Elektroauto" },
   warmwasser: { da: (a) => a.warmwasser, wann: "mit einem Warmwasserspeicher oder Warmwassererzeuger" },
   wasserverbrauch: { da: (a) => a.wasser, wann: "mit einem Wasserzähler" },

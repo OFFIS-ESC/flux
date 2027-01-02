@@ -10,6 +10,7 @@
   --c-rand: #dfe6e2;
   --c-linie: #e9eeeb;
   --c-bedienrand: #c5d1ca;
+  --c-stern: #b87900;
   --c-text: #16262f;
   --c-neben: #4a5c65;
   --c-aktiv: #2f6600;
@@ -81,6 +82,7 @@
   --c-rand: #2c3a41;
   --c-linie: #26333a;
   --c-bedienrand: #44555d;
+  --c-stern: #f0b429;
   --c-text: #e6edea;
   --c-neben: #a5b4b0;
   --c-aktiv: #94cc4c;
@@ -5050,4 +5052,69 @@ button.an-karte {
 }
 .fe-technik code {
   overflow-wrap: anywhere;
+}
+
+/* --- Sterne --- */
+.ui-sterne {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: -3px;
+  white-space: nowrap;
+}
+.ui-stern {
+  width: 17px;
+  height: 17px;
+}
+.ui-stern path {
+  stroke: var(--c-stern);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  fill: none;
+}
+.ui-stern .voll {
+  fill: var(--c-stern);
+}
+.ui-sterne.waehlbar {
+  gap: 0;
+}
+.content .ui-sterne.waehlbar button {
+  display: grid;
+  place-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  cursor: pointer;
+}
+.ui-sterne.waehlbar .ui-stern {
+  width: 27px;
+  height: 27px;
+}
+
+/* --- Ladeorte --- */
+.lo-knoepfe {
+  margin: 8px 0;
+}
+.pv-karte.lo-wahl {
+  height: min(300px, 45vh);
+  margin-bottom: 12px;
+}
+.pv-karte.lo-karte {
+  height: min(520px, 62vh);
+  margin-top: 0;
+}
+.lo-werte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  margin: 0 0 10px;
+}
+.lo-werte dt {
+  color: var(--c-neben);
+  font-size: var(--ui-fs-s);
+}
+.lo-werte dd {
+  margin: 0;
 }

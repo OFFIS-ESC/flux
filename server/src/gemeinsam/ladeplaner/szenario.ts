@@ -4,6 +4,8 @@
 // Ladeplaner: Aufbau eines Szenarios, so wie es gespeichert wird, und die Rechenregeln dazu.
 // Server und Oberfläche lesen beide diese Datei. Die Feldnamen stehen in gespeicherten Daten und bleiben deshalb.
 
+import type { Ladeort } from "./ladeort.js";
+
 export type Zahl = number | ""; // leeres Eingabefeld, "" heißt: keine Angabe
 
 // Zeitraum, in dem etwas gilt. Datum als JJJJ-MM-TT, leer heißt: ohne Grenze.
@@ -76,6 +78,7 @@ export interface ErledigteLadung {
   credit: string; // Kennung des Guthabens oder „bonus:“ und Kennung der Aktion
   amt: Zahl; // davon aus Guthaben, Euro
   action: string; // Kennung der Rabattaktion
+  ort?: Ladeort; // wo geladen wurde, mit Bewertung
 }
 
 export interface Ladebedarf {

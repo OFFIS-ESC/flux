@@ -24,7 +24,7 @@ export const STUFEN: Record<Stufe, [string, string]> = {
 export const EXTRAS: Record<Extra, [string, string]> = {
   kameras: ["Kameras", "Bilder und Aufnahmen ansehen"],
   zugang: ["Türschloss und Alarmanlage", "je nach Stufe ansehen oder bedienen"],
-  standort: ["Standort des Autos", "aktuelle Position und Verlauf"],
+  standort: ["Standort des Autos", "aktuelle Position, Verlauf und Ladeorte"],
 };
 
 const RANG: Record<Stufe, number> = { ansehen: 0, bedienen: 1, verwalten: 2 };
@@ -63,6 +63,7 @@ const SEITEN: Record<string, [Stufe, Extra?]> = {
   "wp-steuerung": ["bedienen"],
   "waermepumpe-steuerung": ["bedienen"],
   kameras: ["ansehen", "kameras"],
+  ladeorte: ["ansehen", "standort"],
   zugangskontrolle: VERWALTEN,
   smgw: VERWALTEN,
   energiekosten: VERWALTEN,

@@ -10,6 +10,7 @@ test("Dunkel umschalten und merken", async ({ page, oeffne }) => {
   await expect(page.locator("html")).toHaveAttribute("data-design", "dunkel");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-design", "dunkel");
+  await expect(page.locator("main .ui-karte").first()).toBeVisible();
   const [schrift, grund] = await page.evaluate(() => {
     const hell = (farbe: string) => (farbe.match(/\d+/g) ?? []).slice(0, 3).reduce((n, x) => n + Number(x), 0);
     const karte = document.querySelector("main .ui-karte")!;

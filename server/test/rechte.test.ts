@@ -155,6 +155,7 @@ test("Ansehen schaltet nichts, Bedienen nur Freigegebenes, Extras gelten einzeln
   for (const [p, e] of [
     ["securityspy/image", "kameras"],
     ["vehicle/track", "standort"],
+    ["ladeplaner/orte", "standort"],
     ["access/log", "zugang"],
   ]) {
     assert.ok(!darfNutzer(r("ansehen"), "GET", `/api/${p}`));

@@ -60,6 +60,7 @@ import { SaugerPage } from "./sauger/SaugerPage";
 import { SmgwPage } from "./strom/SmgwPage";
 import { RueckblickPage } from "./auswertung/RueckblickPage";
 import { SpritpreisePage } from "./mobilitaet/SpritpreisePage";
+import { LadeortePage } from "./mobilitaet/LadeortePage";
 import { LadeplanerPage } from "./mobilitaet/LadeplanerPage";
 import { Anmeldung } from "./rahmen/Anmeldung";
 import { ZugriffPage } from "./nutzer/ZugriffPage";
@@ -213,6 +214,7 @@ function Oberflaeche() {
               {route === "smgw" && <SmgwPage />}
               {route === "rueckblick" && <RueckblickPage />}
               {route === "spritpreise" && <SpritpreisePage />}
+              {route === "ladeorte" && <LadeortePage />}
               {route === "ladeplaner" && <LadeplanerPage />}
               {route === "energysharing" && <EnergySharingPage state={state} />}
               {route === "hilfe-konzept" && <HilfeKonzeptPage />}

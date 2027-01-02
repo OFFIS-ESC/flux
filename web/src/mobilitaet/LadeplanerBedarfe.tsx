@@ -12,6 +12,7 @@ import {
   type Ladebedarf as Bedarf,
   type Szenario,
 } from "../../../server/src/gemeinsam/ladeplaner/szenario";
+import { LadeortFelder } from "./LadeortFelder";
 import { cent, dtag, eur, kw, sortDem, uid } from "./ladeplanerDaten";
 
 export type Edit = (fn: (s: Szenario) => void) => void;
@@ -73,7 +74,7 @@ function ErledigteLadung({
       punkt={farbe(ladung.provider)}
       name={anbieter?.name ?? "unbekannt"}
       wert={kw(+ladung.kwh || 0)}
-      neben={[cent(preis), guthaben + betrag, ...(ladung.action ? [rabatt] : [])].join(", ")}
+      neben={[ladung.ort?.name, cent(preis), guthaben + betrag, ladung.action && rabatt].filter(Boolean).join(", ")}
     >
       <Formular>
         <WahlFeld
@@ -145,6 +146,14 @@ function ErledigteLadung({
           }
         />
       </Formular>
+      <LadeortFelder
+        wert={ladung.ort}
+        onChange={(ort) =>
+          bearbeiteLadung((x) => {
+            x.ort = ort;
+          })
+        }
+      />
       <Weg
         text="Ladevorgang entfernen"
         onClick={() =>

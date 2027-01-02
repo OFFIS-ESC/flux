@@ -51,7 +51,7 @@ export const BEREICHE = [
     gruppe: "mobilitaet",
     label: "Mobilität",
     symbol: "auto",
-    seiten: ["elektroauto", "spritpreise", "ladeplaner"],
+    seiten: ["elektroauto", "spritpreise", "ladeplaner", "ladeorte"],
   },
   {
     id: "sicherheit",

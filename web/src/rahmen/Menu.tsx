@@ -67,11 +67,12 @@ export function buildItems(ausstattung: Ausstattung | null, immer: ReadonlySet<s
     { id: "wasserverbrauch", label: "Wasserverbrauch" },
     { id: "wassertarif", label: "Wassertarif & Zähler" },
   ];
-  // Gruppe „Mobilität": Elektroauto, Spritpreise, Ladeplaner.
+  // Gruppe „Mobilität": Elektroauto, Spritpreise, Ladeplaner, Ladeorte.
   const mobilitaetKinder: MenuNode[] = [
     { id: "elektroauto", label: "Elektroauto" },
     { id: "spritpreise", label: "Spritpreise" },
     { id: "ladeplaner", label: "Ladeplaner" },
+    { id: "ladeorte", label: "Ladeorte" },
   ];
 
   const passt = (l: MenuNode[]): MenuNode[] =>

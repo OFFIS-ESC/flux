@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 
 const L = await import("../src/mobilitaet/ladeplaner.js");
+const { ladeplaetze } = await import("../src/gemeinsam/ladeplaner/ladeort.js");
 const db = await import("../src/db.js");
 after(() => db.schliesse());
 
@@ -96,4 +97,42 @@ test("eigene Einträge anlegen, ändern, prüfen, löschen", () => {
 
   L.loescheLadung(n.id!);
   assert.deepEqual(L.eigeneLadungen(), []);
+});
+
+test("Ladeorte: brauchbare Angaben bleiben, unbrauchbare fallen weg", () => {
+  const n = L.speichereLadung({
+    datum: "2026-12-24",
+    anbieter: "A",
+    kwh: 20,
+    ort: { name: " Rasthof ", lat: 53.1, lon: 8.2, laden: 4, umgebung: 7, notiz: "", fremd: 1 },
+  });
+  assert.deepEqual(n.ort, { name: "Rasthof", lat: 53.1, lon: 8.2, laden: 4 });
+  assert.equal(L.speichereLadung({ ...n, ort: { name: " ", lat: 200, lon: 8 } }).ort, undefined);
+  L.loescheLadung(n.id!);
+});
+
+test("Ladeorte: Besuche am selben Punkt werden ein Ort, Kopien eines Szenarios zählen einmal", () => {
+  const rasthof = (x: object) => ({ ort: { name: "Rasthof", lat: 53.1, lon: 8.2, ...x } });
+  const szenario = st([s(30, rasthof({ laden: 5, umgebung: 3 })), s(10, { ort: { name: "ohne Sterne" } })]);
+  const eigene = [
+    { id: "x", datum: "2026-12-20", anbieter: "a", kwh: 12, kosten: null, ...rasthof({ lat: 53.1004, laden: 3 }) },
+    { id: "y", datum: "2026-12-21", anbieter: "B", kwh: 12, kosten: null, ...rasthof({ umgebung: 1 }) },
+  ];
+  const besuche = L.besuchteLadeorte(buch(szenario, szenario) as any, eigene as any);
+  assert.equal(besuche.length, 4);
+  const orte = ladeplaetze(besuche);
+  assert.deepEqual(
+    orte.map((o) => [o.anbieter, o.besuche.length, o.laden, o.umgebung, o.sterne]),
+    [
+      ["a", 2, 4, 3, 3.5],
+      ["B", 1, null, 1, 1],
+    ],
+  );
+  assert.equal(orte[0].besuche[0].datum, "2026-12-20", "der letzte Besuch zuerst");
+});
+
+test("Ladeorte: ohne Recht auf den Standort fehlt der Ort", () => {
+  const ohne = L.ohneLadeorte({ done: [{ kwh: 5, ort: { name: "Rasthof" } }] });
+  assert.deepEqual(ohne, { done: [{ kwh: 5 }] });
+  assert.equal(L.ohneLadeorte(null), null);
 });

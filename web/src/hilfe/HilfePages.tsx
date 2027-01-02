@@ -463,6 +463,17 @@ export function HilfeKonfigurationPage() {
           lohnt.
         </p>
       </Thema>
+      <Thema titel="Ladeorte bewerten" seite={["ladeorte", "Ladeorte"]}>
+        <p>
+          Zu jedem Ladevorgang unterwegs kannst du den Ort angeben und mit Sternen bewerten, getrennt nach Ladeerlebnis
+          und Umgebung. Das geht im Ladeplaner unter „Schon geladen“ und auf der Seite Elektroauto.
+        </p>
+        <p>
+          Den Punkt auf der Karte findest du über die Suche, durch Antippen oder über den Standort des Autos.{" "}
+          <strong>Mein Standort</strong> geht nur, wenn du FLUX über https öffnest, sonst gibt der Browser ihn nicht
+          frei.
+        </p>
+      </Thema>
       <Thema titel="Menü und Gesamtansicht anpassen" seite={["visualisierung", "Visualisierung"]}>
         <p>
           Menü, Farben und Schriftgrößen gelten auf allen Geräten, die Größe der Bedienelemente nur auf dem jeweiligen

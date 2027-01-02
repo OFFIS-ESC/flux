@@ -90,7 +90,7 @@ const KAMERAS = muster(
   "securityspy/cameras securityspy/image securityspy/stream securityspy/recordings securityspy/recording",
 );
 
-const STANDORT = muster("vehicle/track");
+const STANDORT = muster("vehicle/track ladeplaner/orte");
 const ZUGANG_LESEN = muster("access/log access/status");
 const ZUGANG_BEDIENEN = muster("ccu/alarm ccu/sirene urlaub/schalten");
 // Eigenes Konto. Welche Angaben und Sitzungen das sind, prüft auth.ts selbst.

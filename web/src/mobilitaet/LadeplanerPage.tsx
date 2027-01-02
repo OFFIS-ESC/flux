@@ -59,7 +59,8 @@ function Weitergeben({
           type="button"
           className="ui-btn"
           onClick={() => {
-            const text = JSON.stringify(stand);
+            // Besuchte Orte sind persönlich und gehören nicht in einen Text zum Weitergeben.
+            const text = JSON.stringify(stand, (feld, wert) => (feld === "ort" ? undefined : wert));
             const hand = () => {
               setText(text);
               setMeldung({

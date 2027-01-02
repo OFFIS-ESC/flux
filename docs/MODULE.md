@@ -136,10 +136,11 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## server/src/gemeinsam/ladeplaner
 
-`server/src/gemeinsam/ladeplaner`, 2 Dateien
+`server/src/gemeinsam/ladeplaner`, 3 Dateien
 
 | Datei | Aufgabe |
 |---|---|
+| [ladeort.ts](../server/src/gemeinsam/ladeplaner/ladeort.ts) | Orte, an denen unterwegs geladen wurde, mit ihrer Bewertung. Server und Oberfläche nutzen beide diese Datei. |
 | [plan.ts](../server/src/gemeinsam/ladeplaner/plan.ts) | Ladeplaner: Aufbau des fertigen Plans. Der Server rechnet ihn aus, die Oberfläche zeigt ihn. Beträge in Euro. |
 | [szenario.ts](../server/src/gemeinsam/ladeplaner/szenario.ts) | Ladeplaner: Aufbau eines Szenarios, so wie es gespeichert wird, und die Rechenregeln dazu. Server und Oberfläche lesen beide diese Datei. Die Feldnamen stehen in gespeicherten Daten und bleiben deshalb. |
 
@@ -555,21 +556,24 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Mobilität
 
-`web/src/mobilitaet`, 11 Dateien
+`web/src/mobilitaet`, 14 Dateien
 
 | Datei | Aufgabe |
 |---|---|
 | [ElektroautoPage.tsx](../web/src/mobilitaet/ElektroautoPage.tsx) | Seite „Elektroauto“: Ladezustand und Laden über evcc, Fahrzeug und Ladevorgänge zu Hause und unterwegs. |
 | [FahrzeugKarte.tsx](../web/src/mobilitaet/FahrzeugKarte.tsx) | Karte mit Standort und gefahrenen Strecken eines Fahrzeugs. |
+| [LadeortFelder.tsx](../web/src/mobilitaet/LadeortFelder.tsx) | Ort und Bewertung eines Ladevorgangs: Name, Punkt auf der Karte, Sterne und Notiz. Alles ist freiwillig. |
+| [LadeortePage.tsx](../web/src/mobilitaet/LadeortePage.tsx) | Seite „Ladeorte“ (Mobilität): alle bewerteten Ladeorte als Stecknadeln auf der Karte und als Liste. |
 | [LadeplanerAngaben.tsx](../web/src/mobilitaet/LadeplanerAngaben.tsx) | Eingaben eines Szenarios. `edit` ändert das aktive Szenario (mit Rückgängig), Berechnung und Speicherung stößt die Seite selbst an. |
 | [LadeplanerBedarfe.tsx](../web/src/mobilitaet/LadeplanerBedarfe.tsx) | Ladebedarfe eines Szenarios: wann wie viel geladen werden soll und was davon schon geladen ist. |
 | [LadeplanerPage.tsx](../web/src/mobilitaet/LadeplanerPage.tsx) | Seite „Ladeplaner" (Mobilität): plant das günstigste Schnellladen über mehrere Tage. Eingaben in LadeplanerAngaben, Ergebnis in LadeplanerPlan, Rechnung im Server. Szenarien werden bei jeder Änderung im Server gespeichert. |
 | [LadeplanerPlan.tsx](../web/src/mobilitaet/LadeplanerPlan.tsx) | Ergebnis der Optimierung: was zu zahlen ist, wo an welchem Tag geladen wird und was mit Guthaben und Aktionen passiert. |
 | [LadeplanerVertraege.tsx](../web/src/mobilitaet/LadeplanerVertraege.tsx) | Was die Preise eines Szenarios bestimmt: Guthaben, Aktionen und Abo-Tarife. |
 | [SpritpreisePage.tsx](../web/src/mobilitaet/SpritpreisePage.tsx) | Seite „Spritpreise“: aktuelle Preise der beobachteten Tankstellen und ihr Verlauf. |
+| [UnterwegsDialog.tsx](../web/src/mobilitaet/UnterwegsDialog.tsx) | Dialog, um einen Ladevorgang unterwegs von Hand einzutragen, samt Ort und Bewertung. |
 | [ladeplanerDaten.ts](../web/src/mobilitaet/ladeplanerDaten.ts) | Datenmodell des Ladeplaners: Beispiel, Umstellung älterer Stände und kleine Rechenhilfen. Die Optimierung selbst läuft im Server (HiGHS). |
 | [ladestand.ts](../web/src/mobilitaet/ladestand.ts) | Ladestand des Elektroautos, gleich auf der Seite „Elektroauto“ und in der Kachel. |
-| [osm.ts](../web/src/mobilitaet/osm.ts) | Zugriff auf OpenStreetMap: Karte und Adresssuche. |
+| [osm.ts](../web/src/mobilitaet/osm.ts) | Zugriff auf OpenStreetMap: Karte, Stecknadeln und Adresssuche. |
 
 ## Oberfläche: Nutzer und Nachrichten
 
@@ -714,7 +718,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: gemeinsame Bausteine
 
-`web/src/ui`, 28 Dateien
+`web/src/ui`, 29 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -733,6 +737,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [MonthNav.tsx](../web/src/ui/MonthNav.tsx) | Monatsauswahl mit Schnell-Navigation (Vor-/Folgemonat), analog zu DateNav. Wert ist ein "YYYY-MM"-String. Optional lassen sich Ober-/Untergrenze setzen. |
 | [OffisLogo.tsx](../web/src/ui/OffisLogo.tsx) | OFFIS-Logo (Institut für Informatik, Oldenburg). Quelle: Wikimedia Commons, als PD-Textlogo geführt. Eingebettet als data-URI, damit kein separates Asset gebundlet werden muss. Höhe wird per CSS-Klasse gesteuert. |
 | [SortableGrid.tsx](../web/src/ui/SortableGrid.tsx) | Wiederverwendbare Drag&Drop-Sortierung für Kachel-Raster. |
+| [Sterne.tsx](../web/src/ui/Sterne.tsx) | Bewertung mit Sternen: anzeigen und vergeben. |
 | [WetterSymbol.tsx](../web/src/ui/WetterSymbol.tsx) | Wettersymbole als einfache Zeichnungen, damit sie auf jedem Gerät gleich aussehen. |
 | [chartDownload.ts](../web/src/ui/chartDownload.ts) | Macht aus einem Chart ein JPG (als data-URL). Übergeben wird das umschließende Element (Karte/Container), das SVG und ggf. HTML-Legende enthält. Das Element wird als Bild gerendert und als JPG gespeichert – so, wie es auf dem Bildschirm aussieht. |
 | [chartUtils.ts](../web/src/ui/chartUtils.ts) | Gemeinsame Chart-Hilfen: „schöne" Achsenskalen mit Zwischenlinien sowie Umrechnung von Energie (kWh je Viertelstunde) auf mittlere Leistung (W). |
