@@ -27,7 +27,7 @@ Oft reicht das: Liefert das Gerät JSON über HTTP oder MQTT, legt man unter „
 
 Als Vorbild eignet sich `server/src/geraete/airsensor.ts`, es ist die kleinste.
 
-1. **Datei anlegen**, etwa `meingeraet.ts` in `server/src`: eine Funktion, die liest und bei Fehlern `{ ok: false, error }` liefert, dazu `set…State` und `get…State` für den letzten Stand.
+1. **Datei anlegen**, etwa `meingeraet.ts` in `server/src/geraete`: eine Funktion, die liest und bei Fehlern `{ ok: false, error }` liefert, dazu `set…State` und `get…State` für den letzten Stand.
 2. **Rolle ergänzen:** `SourceRole` und die Felder für Adresse und Zugang in `SourceConfig` (`server/src/quellen/sources.ts`).
 3. **Lesen:** ein Abschnitt in `readSource()` (`server/src/quellen/fetcher.ts`). `values` füllen, was in die Strombilanz gehört, `display`, was angezeigt oder ausgewertet wird. Scheitert das Lesen, einen Fehler werfen. Um Wiederholung und Störungsmeldung kümmert sich der Takt.
 4. **Eingaben beschreiben:** ein Eintrag in `ROLLEN` (`web/src/quellen/quellenModell.ts`). Das Formular entsteht daraus.
@@ -48,7 +48,7 @@ Daten von außen nie ungeprüft speichern. Muster sind `lesAnlage()` in `server/
 
 ## Eine Seite
 
-1. `MeinePage.tsx` in `web/src` anlegen. Aufbau mit `Seite` und `Karte` aus `web/src/ui/Bausteine.tsx`, Eingaben aus `web/src/ui/Formular.tsx`, Diagramme aus `web/src/ui/Diagramm.tsx`.
+1. `MeinePage.tsx` im passenden Ordner unter `web/src` anlegen, etwa `web/src/strom`. Aufbau mit `Seite` und `Karte` aus `web/src/ui/Bausteine.tsx`, Eingaben aus `web/src/ui/Formular.tsx`, Diagramme aus `web/src/ui/Diagramm.tsx`.
 2. Adresse in `web/src/App.tsx` eintragen.
 3. Menüpunkt in `buildItems()` (`web/src/rahmen/Menu.tsx`).
 4. Gibt es die Seite nur mit bestimmten Geräten? Dann in `SEITEN` (`web/src/rahmen/ausstattung.ts`).

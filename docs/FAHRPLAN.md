@@ -12,8 +12,8 @@ Entwurf. Hier steht, woran als Nächstes gearbeitet wird und wo Hilfe willkommen
 
 ## Danach: Beiträge werden einfacher
 
-- [ ] Dateien nach Fachgebiet ordnen
-- [ ] Code, den Server und Oberfläche gemeinsam nutzen, nur noch einmal ablegen
+- [x] Dateien nach Fachgebiet geordnet
+- [x] Code, den Server und Oberfläche gemeinsam nutzen, liegt nur noch einmal vor
 - [ ] Ein Gerät als Baustein: ein Ordner mit Lesen, Schalten, Eingaben und Test
 - [ ] Die größten Funktionen aufteilen
 - [ ] Genauere Typen für Messwerte und Ladeplaner

@@ -6,6 +6,7 @@
 import "./hilfen.js";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
@@ -103,5 +104,5 @@ test("Karten nennen OpenStreetMap ihre Herkunft, auch in der Seitenleiste von Ho
       /tileLayer\(|(tile|nominatim)\.openstreetmap/.test(readFileSync(new URL(f.replace(/\\/g, "/"), src), "utf8")),
     );
 
-  assert.deepEqual(l, ["osm.ts"], "Karten bitte über osm.ts einbinden");
+  assert.deepEqual(l, [path.join("mobilitaet", "osm.ts")], "Karten bitte über mobilitaet/osm.ts einbinden");
 });
