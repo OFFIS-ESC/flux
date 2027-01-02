@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { SYSTEMNAME, type SystemArt } from "./systeme/ausdruck";
 import { Block } from "./systeme/gemeinsam";
 import { Hinweisbox, type Rueckmeldung } from "./ui/Bausteine";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 type Ort = "innen" | "aussen";
 

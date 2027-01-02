@@ -19,10 +19,10 @@ import {
   type Rueckmeldung,
 } from "./ui/Bausteine";
 import { WP_FARBEN } from "./ui/farben";
+import { sende } from "./rahmen/server";
 import {
   EINHEITEN,
   name,
-  sende,
   useSteuerung,
   wertText,
   type Aktion,

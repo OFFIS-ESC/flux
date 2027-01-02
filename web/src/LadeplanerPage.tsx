@@ -10,7 +10,7 @@ import { TextFeld, WahlFeld } from "./ui/Formular";
 import { LadeplanerAngaben } from "./LadeplanerAngaben";
 import { LadeplanerPlan } from "./LadeplanerPlan";
 import { DEFAULT, EMBED, FARBEN, LEER, eur, migrate, migrateBook, uid } from "./ladeplanerDaten";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 import { darf } from "./rechte";
 
 const kopie = <T,>(x: T): T => JSON.parse(JSON.stringify(x));

@@ -22,7 +22,7 @@ import { BalkenDiagramm } from "./ui/Diagramm";
 import { SpeicherLeiste } from "./ui/entwurf";
 import { Formular, ZahlFeld } from "./ui/Formular";
 import { kurz } from "./ui/zeitraum";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface Begruendung {
   titel: string;

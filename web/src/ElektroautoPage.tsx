@@ -28,7 +28,7 @@ import { Dialog } from "./KachelTeile";
 import { DatumFeld, Formular, TextFeld, ZahlFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
 import { Nur, Sperre, darf } from "./rechte";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface EvccSession {
   created: string;

@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import type { Stoerung } from "./types";
 import { Hinweisbox, Karte, Klappzeile, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 import { darf, darfSeite } from "./rechte";
 
 const zeit = (ms: number) => {

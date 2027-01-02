@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Punkt } from "../anlage/grundriss";
-import { sende } from "../wpSteuerung";
+import { sende } from "../rahmen/server";
 import type { Passung } from "./lage";
 
 export type Art = "saugen" | "wischen" | "beides" | "nacheinander";

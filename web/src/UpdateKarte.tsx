@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Hinweisbox, Karte, Schalter } from "./ui/Bausteine";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 import { updateNeuLaden, useUpdate, type UpdateLauf, type UpdateStand } from "./useVersion";
 
 const SCHRITT: Record<UpdateLauf["schritt"], string> = {

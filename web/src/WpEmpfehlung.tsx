@@ -11,7 +11,8 @@ import { Hinweisbox, Karte, Legende, Punkt, Umschalter, Wahlzeile, Werteliste, Z
 import { ZeitDiagramm } from "./ui/Diagramm";
 import { WP_FARBEN } from "./ui/farben";
 import { kurz } from "./ui/zeitraum";
-import { sende, type Melden } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
+import { type Melden } from "./wpSteuerung";
 
 interface Fenster {
   startH: number;

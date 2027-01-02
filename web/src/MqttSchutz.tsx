@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Hinweisbox, Karte, type Rueckmeldung } from "./ui/Bausteine";
 import { Formular, TextFeld, WahlFeld } from "./ui/Formular";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 type Stufe = "aus" | "zugang" | "alle";
 

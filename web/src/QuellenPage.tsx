@@ -28,7 +28,7 @@ import type { SourceStatus } from "./types";
 import type { Erklaerung } from "./ui/Fehlerhinweis";
 import { Haken } from "./ui/Formular";
 import { AnlageHinweis, AnlageZuerst } from "./anlageStand";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 const WEGE: Record<string, string> = {
   mqtt: "MQTT",

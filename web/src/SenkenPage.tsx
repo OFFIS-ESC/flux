@@ -21,7 +21,7 @@ import {
 } from "./ui/Bausteine";
 import { SpeicherLeiste } from "./ui/entwurf";
 import { Formular, GeheimFeld, Haken, LangFeld, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 type Zaehler = "pro3em" | "proem50" | "emg3" | "ct002" | "ct003";
 

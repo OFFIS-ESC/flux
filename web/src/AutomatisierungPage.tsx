@@ -21,7 +21,7 @@ import {
 import { Hinweisbox, Karte, Klappzeile, Meldung, Schalter, Seite, Symbol, type Rueckmeldung } from "./ui/Bausteine";
 import { SpeicherLeiste } from "./ui/entwurf";
 import { DatumFeld, Feld, Formular, GeheimFeld, TextFeld, WahlFeld } from "./ui/Formular";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 import { useDirekt } from "./useVersion";
 
 interface Lauf {

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { leereAnlage, type Anlage, type Strang, type Vorschlag } from "./anlage/modell";
 import { pruefe } from "./anlage/modell";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 export interface PvOhne {
   id: string;

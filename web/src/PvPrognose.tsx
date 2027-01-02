@@ -14,7 +14,7 @@ import { BalkenDiagramm } from "./ui/Diagramm";
 import { Formular, Haken, ZahlFeld } from "./ui/Formular";
 import { isoLokal, kurz, plusTage } from "./ui/zeitraum";
 import { Nur } from "./rechte";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface Tag {
   vorhanden: boolean;

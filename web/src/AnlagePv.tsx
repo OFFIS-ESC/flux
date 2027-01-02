@@ -10,7 +10,7 @@ import type { Setze } from "./AnlageTeile";
 import { neuesTeil, neueId, setzeStraenge, strangKwp, type Strang, type Teil } from "./anlage/modell";
 import { Karte } from "./ui/Bausteine";
 import { Formular, ZahlFeld } from "./ui/Formular";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 const richtung = (az: number) =>
   ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest", "Nord"][

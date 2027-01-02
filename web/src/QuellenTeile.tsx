@@ -21,7 +21,7 @@ import {
   type Zweck,
 } from "./quellenModell";
 import { EntitaetFeld, type Entitaet } from "./HaEntitaet";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 const vor = (ms?: number | null) => {
   if (!ms) return "noch nie";

@@ -129,21 +129,6 @@ export const name = (c: { set: string; label: string }) => NAMEN[c.set] ?? c.lab
 // Verständlicher Text zu einem Wert, etwa „Heizen“ statt 0.
 export const wertText = (set: string, v: number) => WERTNAMEN[set]?.[v] ?? String(v);
 
-// Anfrage an den Server. Fehler kommen als { ok: false } zurück.
-export const sende = async (pfad: string, body?: unknown, method = "POST"): Promise<any> => {
-  try {
-    const r = await fetch(pfad, {
-      method,
-      ...(body !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
-    });
-    const j = await r.json().catch(() => null);
-    if (r.ok && j?.ok !== false) return j ?? { ok: true };
-    return { ...j, ok: false, error: j?.error ?? j?.results?.find((x: any) => x.error)?.error ?? "unbekannter Fehler" };
-  } catch {
-    return { ok: false, error: "FLUX ist nicht erreichbar" };
-  }
-};
-
 // Befehle und aktuelle Werte der Wärmepumpe laden.
 export function useSteuerung() {
   const [stand, setStand] = useState<SteuerStand | null>(null);
@@ -177,11 +162,3 @@ export function useSteuerung() {
 }
 
 export type Melden = (m: Rueckmeldung) => void;
-
-// Wie sende(), zeigt einen Fehlschlag aber selbst am unteren Rand an (siehe App.tsx).
-// Für Stellen ohne eigene Rückmeldung, etwa Kacheln.
-export const befehl = async (pfad: string, body: unknown, was: string, method = "POST"): Promise<any> => {
-  const r = await sende(pfad, body, method);
-  if (!r.ok) window.dispatchEvent(new CustomEvent("fluxmeldung", { detail: `${was}: ${r.error}` }));
-  return r;
-};

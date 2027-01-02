@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Hinweisbox, Karte, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { Formular, TextFeld, WahlFeld } from "./ui/Formular";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 import { MqttSchutz } from "./MqttSchutz";
 import { useDirekt } from "./useVersion";
 import { NutzerKarte, VerlaufKarte, type Nutzer } from "./NutzerKarte";

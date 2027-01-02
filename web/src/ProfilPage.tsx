@@ -21,7 +21,7 @@ import { MeldungsWahl, type WahlKanal } from "./MeldungsWahl";
 import { RechteFelder, type Nutzer } from "./NutzerKarte";
 import { EXTRAS, STUFEN, darf, useIch, type Stufe } from "./rechte";
 import { setzeKachelFuer } from "./SortableGrid";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface Sitzung {
   id: string;

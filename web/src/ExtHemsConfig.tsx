@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { MqttZugang, type MqttFelder } from "./MqttZugang";
 import { Hinweisbox, Klappzeile, Symbol } from "./ui/Bausteine";
 import { Formular, Haken, TextFeld, ZahlFeld } from "./ui/Formular";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 export interface ExtHemsPublishTopic {
   topic: string;

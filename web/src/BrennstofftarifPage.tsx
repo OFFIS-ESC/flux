@@ -11,7 +11,7 @@ import { useTarif, type Block } from "./tarifBearbeiten";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Meldung, Seite, Symbol, type Rueckmeldung } from "./ui/Bausteine";
 import { DatumFeld, Formular, TextFeld, ZahlFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 export interface BrennstoffStand {
   arten: Record<string, { label: string; einheit: string; vertrag: boolean }>;

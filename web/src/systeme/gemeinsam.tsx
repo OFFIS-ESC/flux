@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { type Rueckmeldung, Schalter } from "../ui/Bausteine";
 import type { Erklaerung } from "../ui/Fehlerhinweis";
-import { sende } from "../wpSteuerung";
+import { sende } from "../rahmen/server";
 import { SYSTEMNAME, type SystemArt } from "./ausdruck";
 
 export type Melde = (m: Rueckmeldung) => void;

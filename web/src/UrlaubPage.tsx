@@ -11,7 +11,7 @@ import { Hinweisbox, Karte, Klappzeile, Meldung, Schalter, Seite, type Rueckmeld
 import { SpeicherLeiste } from "./ui/entwurf";
 import { DatumFeld, Formular, Haken, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface Einstellungen {
   schwelleWatt: number;

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, Umschalter, type Rueckmeldung } from "./ui/Bausteine";
 import { DateiWahl, DatumFeld, Formular, Haken, speichereDatei } from "./ui/Formular";
 import { isoLokal, plusTage } from "./ui/zeitraum";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface Bereich {
   key: string;

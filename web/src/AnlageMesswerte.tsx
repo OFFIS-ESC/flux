@@ -31,7 +31,7 @@ import { EntitaetFeld, useHa, type Entitaet } from "./HaEntitaet";
 import { netzKonflikt, type Quelle } from "./quellenModell";
 import type { SourceStatus } from "./types";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 export interface Messdaten {
   quellen: Quelle[] | null;

@@ -23,7 +23,7 @@ import {
   Werteliste,
   type Rueckmeldung,
 } from "./ui/Bausteine";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 import { darf, NurAnsehen } from "./rechte";
 
 type Ansicht = "quellen" | "haus" | "mqtt";

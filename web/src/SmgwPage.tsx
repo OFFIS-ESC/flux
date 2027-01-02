@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { zahlText } from "./chartUtils";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Meldung, Seite, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface Messwert {
   obis: string;

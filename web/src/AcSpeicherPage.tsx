@@ -4,7 +4,7 @@
 // Seite „Speicher“: Livewerte und Steuerung der AC-Speicher, DC-Speicher am Wechselrichter,
 // Wirkungsgrad und Verluste.
 
-import { befehl } from "./wpSteuerung";
+import { befehl } from "./rahmen/server";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { BalancerLog } from "./BalancerLog";
 import { ChartDownloadButton } from "./ChartDownloadButton";

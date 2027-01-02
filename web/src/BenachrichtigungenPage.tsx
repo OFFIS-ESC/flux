@@ -10,7 +10,7 @@ import { SpeicherLeiste } from "./ui/entwurf";
 import { Formular, GeheimFeld, Haken, TextFeld, WahlFeld } from "./ui/Formular";
 import { MeldungsWahl, type WahlKanal } from "./MeldungsWahl";
 import { oeffneProfil } from "./ProfilPage";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface Empfaenger {
   id: string;

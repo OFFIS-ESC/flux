@@ -10,7 +10,7 @@ import { Hinweisbox, Karte, Meldung, Seite, type Rueckmeldung } from "./ui/Baust
 import { SpeicherLeiste } from "./ui/entwurf";
 import { ZahlFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 export type Block = "stromtarif" | "modul1" | "modul3" | "wasser" | "gas" | "fernwaerme";
 export type Zeiten = Record<Block, Zeitraum[]>;

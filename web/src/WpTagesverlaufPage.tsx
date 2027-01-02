@@ -3,7 +3,7 @@
 
 // Seite „Tagesverlauf“ der Wärmepumpe: Messwerte eines Tages als Diagramme.
 
-import { befehl } from "./wpSteuerung";
+import { befehl } from "./rahmen/server";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { zahlText } from "./chartUtils";
 import { DateNav } from "./DateNav";

@@ -457,6 +457,14 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [schema.ts](../web/src/anlage/schema.ts) | Vom Anlagenmodell zum Bild: Spalten, Reihenfolge und Leitungswege nach festen Regeln, für jedes Haus dieselben. Hier wird nur gerechnet, gezeichnet wird in AnlagenSchema.tsx. |
 | [schrittstand.ts](../web/src/anlage/schrittstand.ts) | Was fehlt in den Schritten Haus, Räume und Grundriss noch? „Weiß ich nicht“ gilt als beantwortet. |
 
+## web/src/rahmen
+
+`web/src/rahmen`, 1 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [server.ts](../web/src/rahmen/server.ts) | Anfragen der Oberfläche an den Server, die etwas ändern. Gelesen wird direkt mit fetch. |
+
 ## web/src/sauger
 
 `web/src/sauger`, 9 Dateien

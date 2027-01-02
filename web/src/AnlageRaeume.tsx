@@ -34,7 +34,7 @@ import { Haken } from "./ui/Formular";
 import { Karte, Klappzeile } from "./ui/Bausteine";
 import { Abschnitt } from "./AnlageTeile";
 import { normLeistung } from "./anlage/heizkoerper";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 export interface RaumVorschlag {
   name: string;

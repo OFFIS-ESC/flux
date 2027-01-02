@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Schalter, Seite, Umschalter, type Rueckmeldung } from "./ui/Bausteine";
 import { Formular, TextFeld, WahlFeld, speichereDatei } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface Eintrag {
   id: number;

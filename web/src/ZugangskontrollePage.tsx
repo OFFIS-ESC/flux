@@ -8,7 +8,7 @@ import { Aktionen } from "./RegelEditor";
 import { useRegelDaten } from "./regelModell";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Schalter, Seite, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { DatumFeld, Formular, Mehrfach, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 import { useMqttSchutz } from "./MqttSchutz";
 
 type Art = "card" | "pin" | "kombi";

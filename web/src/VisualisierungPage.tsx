@@ -12,7 +12,7 @@ import type { FullState } from "./types";
 import { DesignWahl, GroessenWahl, Hinweisbox, Karte, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { SpeicherLeiste } from "./ui/entwurf";
 import { Formular, ZahlFeld } from "./ui/Formular";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 // Standardfarben, gleich mit ENERGY_DEFAULTS im Server.
 const FARBEN = {

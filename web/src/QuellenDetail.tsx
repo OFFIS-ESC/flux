@@ -48,7 +48,7 @@ import {
 } from "./quellenModell";
 import { EntitaetFeld } from "./HaEntitaet";
 import { RoboterSuche } from "./sauger/RoboterSuche";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 type Setzen = (p: Partial<Quelle>) => void;
 

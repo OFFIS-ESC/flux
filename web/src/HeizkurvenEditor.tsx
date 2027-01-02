@@ -7,7 +7,8 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Karte, Zahlwahl } from "./ui/Bausteine";
 import { useMasse } from "./ui/Diagramm";
 import { zahlText } from "./chartUtils";
-import { sende, type Kurve, type Melden } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
+import { type Kurve, type Melden } from "./wpSteuerung";
 
 // HeishaMon-Zuordnung: kalter Punkt = outside.low / target.high (hoher Vorlauf),
 // warmer Punkt = outside.high / target.low (niedriger Vorlauf).

@@ -3,7 +3,7 @@
 
 // Bauplan für den Grundriss einlesen: Foto, Scan oder PDF. Verkleinert wird im Browser, das Bild liegt danach nur auf
 // dem eigenen Server.
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 const MAX = 2600; // Pixel an der langen Seite, das reicht für Maßketten
 

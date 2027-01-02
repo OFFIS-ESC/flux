@@ -8,7 +8,7 @@ import { EntitaetFeld, haNeuLaden } from "./HaEntitaet";
 import { Hinweisbox, Karte, Schalter, type Rueckmeldung } from "./ui/Bausteine";
 import { Formular } from "./ui/Formular";
 import { Block } from "./systeme/gemeinsam";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 const ImEintrag = (p: { titel: string; info?: ReactNode; rechts?: ReactNode; children?: ReactNode }) => (
   <Block auf {...p} />

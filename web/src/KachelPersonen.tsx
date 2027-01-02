@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { Karte } from "./ui/Bausteine";
 import { WahlFeld } from "./ui/Formular";
-import { befehl } from "./wpSteuerung";
+import { befehl } from "./rahmen/server";
 
 export interface KachelStand {
   eigene: boolean;

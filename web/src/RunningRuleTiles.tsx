@@ -7,7 +7,7 @@
 
 import { ARTFARBE, ARTNAME, aktiv, type Stand as SaugerStand } from "./sauger/daten";
 import { ladestand, type FahrzeugKurz } from "./ladestand";
-import { befehl } from "./wpSteuerung";
+import { befehl } from "./rahmen/server";
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
   SortableGrid,

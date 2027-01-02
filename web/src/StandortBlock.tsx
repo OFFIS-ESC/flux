@@ -10,7 +10,7 @@ import "leaflet/dist/leaflet.css";
 import { zahlText } from "./chartUtils";
 import { osmKarte, osmSuche } from "./osm";
 import { Hinweisbox, Karte } from "./ui/Bausteine";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface Standort {
   lat: number;

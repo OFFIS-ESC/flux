@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Blaettern, Hinweisbox, Karte, Legende, Meldung, Seite, type Rueckmeldung } from "./ui/Bausteine";
 import { DatumFeld, Formular, LangFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface TagInfo {
   date: string;

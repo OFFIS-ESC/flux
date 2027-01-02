@@ -20,7 +20,7 @@ import {
   Werteliste,
   type Rueckmeldung,
 } from "./ui/Bausteine";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 type Melde = (m: Rueckmeldung) => void;
 

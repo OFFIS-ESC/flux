@@ -13,7 +13,7 @@ import { Hinweisbox, Karte, Meldung, Seite, type Rueckmeldung } from "./ui/Baust
 import { BalkenDiagramm } from "./ui/Diagramm";
 import { DateiWahl, Formular, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface Profil {
   name: string;

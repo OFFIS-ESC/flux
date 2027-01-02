@@ -7,7 +7,7 @@
 import { useState } from "react";
 import type { Quelle } from "../quellenModell";
 import { Hinweisbox } from "../ui/Bausteine";
-import { sende } from "../wpSteuerung";
+import { sende } from "../rahmen/server";
 
 interface Fund {
   did: string;

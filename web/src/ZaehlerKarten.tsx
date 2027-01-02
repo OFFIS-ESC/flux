@@ -12,7 +12,7 @@ import { datum } from "./KostenZeitraum";
 import { Hinweisbox, Karte, Meldung, Werteliste, type Rueckmeldung } from "./ui/Bausteine";
 import { DatumFeld, Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
 import { isoLokal } from "./ui/zeitraum";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 type Werk = "bezug" | "einspeisung" | "stand";
 type Staende = Partial<Record<Werk, number>>;

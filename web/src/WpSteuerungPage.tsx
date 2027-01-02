@@ -8,7 +8,8 @@ import { useCallback, useEffect, useState } from "react";
 import { zahlText } from "./chartUtils";
 import { HeizkurvenEditor } from "./HeizkurvenEditor";
 import { Hinweisbox, Karte, Meldung, Seite, Wahlzeile, Weblinks, Zahlwahl, type Rueckmeldung } from "./ui/Bausteine";
-import { EINHEITEN, name, sende, useSteuerung, wertText, type HeishaBefehl } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
+import { EINHEITEN, name, useSteuerung, wertText, type HeishaBefehl } from "./wpSteuerung";
 import { darf, Nur } from "./rechte";
 
 const zeit = (ts: string) =>

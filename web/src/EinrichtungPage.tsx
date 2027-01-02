@@ -23,7 +23,7 @@ import { useAnlage } from "./anlageStand";
 import { merkeWeiter, nimmAnsicht } from "./einrichtungStart";
 import { HausVorfuehrung } from "./HausVorfuehrung";
 import type { WpBau } from "./wpBau";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 // Hinweis auf der Gesamtansicht: Demo-Modus oder noch leere Installation.
 export function Einstieg({ leer, navigate }: { leer: boolean; navigate: (r: string) => void }) {

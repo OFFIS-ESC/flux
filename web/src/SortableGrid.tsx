@@ -12,7 +12,7 @@
 //   const items = [{ id: "a", node: <Kachel/> }, ...];
 //   <SortableGrid bereich="wpkpi" className="wpkpi-grid" items={items} />
 
-import { befehl } from "./wpSteuerung";
+import { befehl } from "./rahmen/server";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 

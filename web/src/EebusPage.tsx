@@ -23,7 +23,7 @@ import {
 } from "./ui/Bausteine";
 import { SpeicherLeiste } from "./ui/entwurf";
 import { Formular, GeheimFeld, Haken, TextFeld, WahlFeld, ZahlFeld } from "./ui/Formular";
-import { sende } from "./wpSteuerung";
+import { sende } from "./rahmen/server";
 
 interface Grenze {
   aktiv: boolean;
