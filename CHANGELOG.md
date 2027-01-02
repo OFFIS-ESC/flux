@@ -2,6 +2,11 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v831
+
+- Geräte mit verknüpfter Strommessung: Ein LED-Streifen mit WLED steht jetzt auch in der Verbraucherliste, wenn eine andere Quelle seinen Strom misst. In v830 fehlte er dort
+- Technik: Die größten Seiten und Berechnungen sind in überschaubare Teile gegliedert, darunter Gesamtansicht, Live-Schema, Grundriss, Netzsteuerung, Ladeplaner und Strombilanz
+
 ## v830
 
 - LED-Streifen mit WLED (neu): FLUX liest und schaltet sie direkt, mit Kachel, Helligkeit und Regeln. Die Anbindung ist noch nicht an echter Hardware geprüft
