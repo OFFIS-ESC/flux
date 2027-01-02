@@ -1,3 +1,8 @@
+## 831
+
+- Geräte mit verknüpfter Strommessung: Ein LED-Streifen mit WLED steht jetzt auch in der Verbraucherliste, wenn eine andere Quelle seinen Strom misst. In v830 fehlte er dort
+- Technik: Die größten Seiten und Berechnungen sind in überschaubare Teile gegliedert, darunter Gesamtansicht, Live-Schema, Grundriss, Netzsteuerung, Ladeplaner und Strombilanz
+
 ## 830
 
 - LED-Streifen mit WLED (neu): FLUX liest und schaltet sie direkt, mit Kachel, Helligkeit und Regeln. Die Anbindung ist noch nicht an echter Hardware geprüft
@@ -73,10 +78,4 @@
 - Saugroboter: Reinigungsaufträge als Kachel auf der Gesamtansicht und als Aktion in Automatisierungsregeln, zum Beispiel für einen Taster
 - Saugroboter: Statistik mit gesaugter und gewischter Fläche, Fahrten, Räumen und Verschleiß
 - Demo: Das Beispielhaus hat jetzt Räume, einen Grundriss und zwei Saugroboter
-
-## 821
-
-- Gesamtansicht am Handy: Zuerst erscheinen nur die Stromflüsse. Die Kacheln stehen auf einer linken und einer rechten Seite, zu denen du wischst. Punkte unten zeigen, wo du bist, „Übersicht“ führt zurück in die Mitte
-- Gesamtansicht am Rechner: Ist genug Platz, stehen die Kacheln links und rechts neben der Grafik, sonst wie bisher darunter
-- Kacheln und Ordner lassen sich unter „Anpassen“ der linken oder rechten Seite zuordnen, mit dem Pfeil oder durch Ziehen. Anfangs steht die erste Hälfte links und die zweite rechts
 
