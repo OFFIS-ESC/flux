@@ -47,6 +47,17 @@ zieht keine zusätzliche Drittanbieter-Abhängigkeit nach.
 | typescript | Apache-2.0 | https://github.com/microsoft/TypeScript |
 | @types/react, @types/react-dom, @types/leaflet | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 
+## Demo im Browser
+
+Nur in der Demo unter https://offis-esc.github.io/flux/ enthalten, nicht in FLUX selbst.
+
+| Komponente | Lizenz | Projekt |
+| --- | --- | --- |
+| @sqlite.org/sqlite-wasm | Apache-2.0, SQLite selbst ist gemeinfrei | https://github.com/sqlite/sqlite-wasm |
+| @noble/hashes | MIT | https://github.com/paulmillr/noble-hashes |
+| buffer | MIT | https://github.com/feross/buffer |
+| fflate | MIT | https://github.com/101arrowz/fflate |
+
 ## EEBUS-Sidecar (Go)
 
 | Komponente | Lizenz | Projekt |

@@ -217,6 +217,8 @@ laufend werden die benötigten Tage geladen und in der Datenbank zwischengespeic
 
 ## Demo mit einem Beispielhaus
 
+Ohne Installation geht es im Browser: [offis-esc.github.io/flux](https://offis-esc.github.io/flux/).
+
 `bash demo.sh` startet FLUX unter http://localhost:3100 mit einem erfundenen Haus und 400 Tagen
 Verlauf. Mit Docker geht es so:
 

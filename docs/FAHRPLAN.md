@@ -22,10 +22,10 @@ Entwurf. Hier steht, woran als Nächstes gearbeitet wird und wo Hilfe willkommen
 - [ ] Übrige `any` durch genaue Typen ersetzen, ein Test zählt sie
 - [x] Automatische Tests der Oberfläche im Browser
 - [x] Kurzfassung von [README](../README.en.md) und [Mitmachen](../CONTRIBUTING.en.md) auf Englisch
+- [x] [Demo im Browser](https://offis-esc.github.io/flux/), ohne Installation
 
 ## Später
 
-- [ ] Demo im Browser, ohne Installation
 - [ ] Oberfläche in weiteren Sprachen, wenn es Nachfrage gibt
 
 ## Was bleibt, wie es ist

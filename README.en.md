@@ -34,7 +34,10 @@ measurements stay with you.
 
 ## Try the demo
 
-The demo shows an invented house with 400 days of history. It talks to no devices and makes no internet connection.
+**[Open the demo in your browser](https://offis-esc.github.io/flux/)**, nothing to install. It shows an invented house with
+400 days of history, in German. The house exists only in your browser, and reloading the page starts over.
+
+To run the same demo on your own computer:
 
 ```bash
 docker run --rm -p 3100:3100 -e FLUX_DEMO=1 ghcr.io/offis-esc/flux

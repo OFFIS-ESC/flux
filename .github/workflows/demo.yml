@@ -1,0 +1,29 @@
+# Baut die Demo im Browser und legt sie unter https://offis-esc.github.io/flux/ ab. Läuft nach jeder neuen Version von
+# selbst, von Hand unter „Actions, Demo im Browser, Run workflow“.
+name: Demo im Browser
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "*/package-lock.json"
+      - run: npm run demo:browser
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: browserdemo/dist
+      - uses: actions/deploy-pages@v5
+        id: seite

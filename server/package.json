@@ -9,8 +9,8 @@
     "test": "tsx --test test/*.test.ts",
     "test:abdeckung": "tsx --test --experimental-test-coverage --test-coverage-include=src/**/*.ts test/*.test.ts",
     "doku": "tsx doku/erzeuge.ts",
-    "format": "prettier --write \"../{server,web}/{src,test,doku}/**/*.{ts,tsx,css}\" \"../{starter/,werkzeuge/,}*.mjs\" \"../browsertest/{,test/}*.ts\" --config ../.prettierrc.json --ignore-path ../.prettierignore",
-    "format:pruefen": "prettier --check \"../{server,web}/{src,test,doku}/**/*.{ts,tsx,css}\" \"../{starter/,werkzeuge/,}*.mjs\" \"../browsertest/{,test/}*.ts\" --config ../.prettierrc.json --ignore-path ../.prettierignore",
+    "format": "prettier --write \"../{server,web}/{src,test,doku}/**/*.{ts,tsx,css}\" \"../{starter/,werkzeuge/,}*.mjs\" \"../browsertest/{,test/}*.ts\" \"../browserdemo/{,src/**/}*.ts\" --config ../.prettierrc.json --ignore-path ../.prettierignore",
+    "format:pruefen": "prettier --check \"../{server,web}/{src,test,doku}/**/*.{ts,tsx,css}\" \"../{starter/,werkzeuge/,}*.mjs\" \"../browsertest/{,test/}*.ts\" \"../browserdemo/{,src/**/}*.ts\" --config ../.prettierrc.json --ignore-path ../.prettierignore",
     "passwort-zuruecksetzen": "node --disable-warning=ExperimentalWarning dist/passwortReset.js"
   },
   "dependencies": {

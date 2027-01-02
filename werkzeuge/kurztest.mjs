@@ -101,6 +101,11 @@ for (const projekt of ["server", "web"]) {
   }
 }
 
+if ([...dateien].some((d) => d.startsWith("browserdemo/"))) {
+  installiere("browserdemo");
+  pruefe("Typen browserdemo", "browserdemo", "typescript/bin/tsc", "--noEmit", "-p", ".");
+}
+
 const betroffen = readdirSync(path.join(WURZEL, "server/test"))
   .filter((d) => d.endsWith(".test.ts"))
   .map((d) => `server/test/${d}`)

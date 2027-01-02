@@ -149,3 +149,5 @@ Die Heizlast ist eine Schätzung zum Verstehen, kein Nachweis nach DIN EN 12831.
 ## Demo und Tests
 
 Mit `FLUX_DEMO=1` läuft ein erfundenes Beispielhaus (`server/src/demo/demoHaus.ts`) in einer eigenen Datenbank. Verbindungen nach außen sind dabei gesperrt. Die Tests in `server/test` legen je Datei eine leere Datenbank an und stellen Geräte nach. Echte Geräte spricht kein Test an.
+
+Die [Demo im Browser](https://offis-esc.github.io/flux/) braucht keinen Server. `browserdemo` packt den unveränderten Server von FLUX in ein Hintergrundprogramm der Seite (Web Worker). Was er von Node.js erwartet, liefern die Dateien in `browserdemo/src/node`: die Datenbank als WebAssembly, ein kleines Express und Ersatz für Netzwerk und Dateien. Die Oberfläche bleibt ebenfalls unverändert, `browserdemo/src/seite.ts` leitet ihre Anfragen um. Bindet der Server ein neues Modul von Node.js oder ein neues Paket ein, braucht es dort einen Ersatz. Ob alles zusammenpasst, prüft `npm run test:browser -- browserdemo`.

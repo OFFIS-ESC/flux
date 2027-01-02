@@ -32,6 +32,14 @@ jobs:
           echo "neu=ja" >> "$GITHUB_OUTPUT"
   pruefung:
     uses: ./.github/workflows/pruefung.yml
+  # Dafür muss in den Einstellungen unter „Pages“ als Quelle „GitHub Actions“ gewählt sein.
+  demo:
+    needs: [version, freigabe]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/demo.yml
   freigabe:
     needs: [version, pruefung]
     if: github.ref == 'refs/heads/main' && needs.version.outputs.neu == 'ja'

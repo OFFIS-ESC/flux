@@ -9,6 +9,7 @@
     "test:kurz": "node werkzeuge/kurztest.mjs",
     "test": "npm test --prefix server",
     "test:browser": "node werkzeuge/browsertest.mjs",
+    "demo:browser": "node werkzeuge/browserdemo.mjs",
     "format": "npm run format --prefix server",
     "doku": "npm run doku --prefix server"
   },

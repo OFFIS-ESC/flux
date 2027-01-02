@@ -1,0 +1,23 @@
+{
+  "name": "flux-browserdemo",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "FLUX mit dem Beispielhaus, das ganz im Browser läuft",
+  "scripts": {
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.5.1",
+    "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
+    "buffer": "^6.0.3",
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

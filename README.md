@@ -70,9 +70,13 @@ Die vollständige Liste steht in der [Funktionsübersicht](FEATURES.md).
 
 ## Erst einmal ansehen
 
+**[Demo im Browser öffnen](https://offis-esc.github.io/flux/)**, ganz ohne Installation.
+
 Die Demo zeigt FLUX mit einem erfundenen Haus samt Verlauf über 400 Tage: PV, Speicher, Wärmepumpe,
-Elektroauto und Energy Sharing. Sie fragt keine Geräte ab, stellt keine Verbindung ins Internet her
-und berührt keine vorhandenen Daten.
+Elektroauto und Energy Sharing. Das Haus entsteht in deinem Browser und bleibt dort. Du kannst alles ausprobieren,
+beim Neuladen beginnt es von vorn.
+
+Auf dem eigenen Rechner läuft dieselbe Demo so. Sie fragt keine Geräte ab und berührt keine vorhandenen Daten.
 
 ```bash
 docker run --rm -p 3100:3100 -e FLUX_DEMO=1 ghcr.io/offis-esc/flux

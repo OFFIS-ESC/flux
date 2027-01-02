@@ -29,6 +29,7 @@ device is switched.
 | `npm run test:kurz` | Formatting, types and the tests closest to your changes, usually under a minute |
 | `npm test` | All tests, about three minutes |
 | `npm run test:browser` | Clicks through the interface in Chrome, about two minutes |
+| `npm run demo:browser -- --zeigen` | Builds the demo that runs in the browser without a server |
 | `npm run format` | Formats the code |
 | `npm run doku` | Regenerates the generated documents |
 

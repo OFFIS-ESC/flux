@@ -20,11 +20,12 @@ function fuehreAus(projekt, programm, ...argumente) {
   if (lauf.status !== 0) process.exit(lauf.status ?? 1);
 }
 
-for (const projekt of ["server", "web", "browsertest"]) installiere(projekt);
+for (const projekt of ["server", "browsertest"]) installiere(projekt);
 
 console.log("==> Server und Oberfläche werden gebaut ...");
 const npm = spawnSync("npm run -s build", { cwd: path.join(WURZEL, "server"), stdio: "inherit", shell: true });
 if (npm.status !== 0) process.exit(1);
-fuehreAus("web", "vite/bin/vite.js", "build", "--logLevel", "warn");
+const demo = spawnSync(process.execPath, [path.join(WURZEL, "werkzeuge/browserdemo.mjs")], { stdio: "inherit" }); // mit Oberfläche
+if (demo.status !== 0) process.exit(1);
 fuehreAus("browsertest", "typescript/bin/tsc", "--noEmit");
 fuehreAus("browsertest", "@playwright/test/cli.js", "test", ...process.argv.slice(2));

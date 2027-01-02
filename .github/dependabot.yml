@@ -2,7 +2,7 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directories: ["/server", "/web", "/browsertest"]
+    directories: ["/server", "/web", "/browsertest", "/browserdemo"]
     schedule: { interval: monthly }
     groups:
       pakete: { patterns: ["*"], update-types: [minor, patch] }

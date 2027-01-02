@@ -3,6 +3,7 @@ server/src/signaturSchluessel.ts
 # Erzeugt oder fremd
 server/dist
 web/dist
+browserdemo/dist
 node_modules
 docs
 server/test/schema-v746.json

@@ -29,6 +29,7 @@ nächsten freien, eine laufende Installation stört also nicht.
 | `npm run test:kurz -- DATEI` | dasselbe für bestimmte Dateien |
 | `npm test` | alle Tests, rund drei Minuten |
 | `npm run test:browser` | klickt die Oberfläche in Chrome durch, rund zwei Minuten |
+| `npm run demo:browser -- --zeigen` | baut die Demo, die ohne Server im Browser läuft |
 | `npm run format` | den Code in die gemeinsame Form bringen |
 | `npm run doku` | die erzeugten Dokumente erneuern |
 
