@@ -251,7 +251,6 @@ router.get("/api/rueckblick", async (req, res) => {
   const heuteDatum = `${datum.getFullYear()}-${zweistellig(datum.getMonth() + 1)}-${zweistellig(datum.getDate())}`;
   const pvGesamtHeute = pollerDay.pvDay ?? 0;
   const eingespeistHeute = pollerDay.gridDayEingespeist ?? 0;
-  const pvEigenHeute = Math.max(0, pvGesamtHeute - eingespeistHeute); // grob: Erzeugung minus Einspeisung
   const verbrauchHeute = pollerDay.hausverbrauchDayMonoton ?? 0;
   const netzHeute = pollerDay.gridDayBezug ?? 0;
   const eigenHeute = Math.max(0, verbrauchHeute - netzHeute);
@@ -285,7 +284,6 @@ router.get("/api/rueckblick", async (req, res) => {
     // Warmwasser-Aufteilung (WP-Anteil vs. Heizstab vs. Solar).
     const ww = computeWwKpi(von, bis);
     const wpKwh = wp.energieKwh ?? 0;
-    const wpAutark = wpKwh > 0 ? Math.min(100, ((wp.pvKwh ?? 0) / wpKwh) * 100) : 0;
 
     // Auto: exakt aus evcc-Sessions (geladene kWh + gewichteter Sonnenanteil).
     let autoKwh = 0,

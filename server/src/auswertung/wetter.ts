@@ -50,7 +50,7 @@ function httpsGetJson(url: string, timeoutMs = 10000): Promise<any> {
       res.on("end", () => {
         try {
           resolve(JSON.parse(text));
-        } catch (e) {
+        } catch {
           reject(new Error("Ungültige Antwort"));
         }
       });

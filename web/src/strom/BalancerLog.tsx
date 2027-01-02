@@ -24,7 +24,7 @@ export function BalancerLog() {
         .then(setInfo)
         .catch(() => {});
 
-    laden();
+    void laden();
     const wecker = setInterval(laden, 3000);
     return () => clearInterval(wecker);
   }, []);

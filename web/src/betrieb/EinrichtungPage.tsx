@@ -186,7 +186,7 @@ function HaFinden({
         }),
       )
       .catch(() => setFehler("FLUX ist nicht erreichbar."));
-  }, []);
+  }, [system]);
 
   const verbinde = async () => {
     setVerbindet(true);

@@ -156,7 +156,7 @@ test("Karte und PIN zusammen: nur beides, in der richtigen Reihenfolge und recht
   assert.equal(await lese("pin", "2580"), "denied", "inzwischen gesperrt");
   erlaube({ art: "kombi", wert: "333", pinWert: "" });
   await lese("card", "333");
-  assert.equal(await lese("pin", "" || "0"), "denied");
+  assert.equal(await lese("pin", "0"), "denied");
   assert.equal(getan.length, 1);
 });
 

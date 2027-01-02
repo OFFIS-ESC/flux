@@ -197,12 +197,7 @@ function verweigere(src: SourceConfig, grund: string, name: string | null): void
 }
 
 // Ein Ereignis auswerten.
-async function werteAus(
-  src: SourceConfig,
-  art: "card" | "pin",
-  wert: string,
-  _bits: number | undefined,
-): Promise<void> {
+async function werteAus(src: SourceConfig, art: "card" | "pin", wert: string): Promise<void> {
   const jetzt = new Date();
   const entries = db.loadAccessEntries() as AccessEntry[];
 
@@ -238,7 +233,7 @@ async function werteAus(
 
     // 3) Fallback: Keypad sendet PIN evtl. als CARD-Frame → als PIN behandeln.
     if (pendingKombi.has(src.id) || entries.some((e) => e.aktiv && e.art === "pin" && e.wert === wert)) {
-      await werteAus(src, "pin", wert, _bits);
+      await werteAus(src, "pin", wert);
       return;
     }
     falscheEingabe(src, wert, `Unbekannte Karte oder PIN an „${src.label}“.`);
@@ -298,7 +293,7 @@ async function werteAus(
 
 // Auswertung aktivieren (Hook registrieren).
 export function initAccessControl(): void {
-  setAccessEreignisHook((src, art, wert, bits) => {
-    void werteAus(src, art, wert, bits);
+  setAccessEreignisHook((src, art, wert) => {
+    void werteAus(src, art, wert);
   });
 }

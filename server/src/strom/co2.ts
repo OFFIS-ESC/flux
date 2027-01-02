@@ -14,7 +14,6 @@
 import { DEMO } from "../config.js";
 import { co2Intensitaet, zeit } from "../demo/demoHaus.js";
 import https from "node:https";
-import * as db from "../db.js";
 
 // Deutschland (DE-LU Gebotszone).
 const EIC_DE = "10Y1001A1001A82H";

@@ -153,6 +153,7 @@ function LagePflege({ s: stand, r: roboter, k: karte, tue, melde, lade }: Teil) 
 
   useEffect(() => {
     if (!karte.zuordnung && mitPlan.length) void suche();
+    // oxlint-disable-next-line react/exhaustive-deps -- eigene Eingaben bleiben stehen
   }, []);
   const neuVorschlagen = async () => {
     const j = await tue(`${roboter.id}/vorschlag`, zuordnung);
@@ -394,6 +395,7 @@ function ZonenPflege({ s: stand, r: roboter, k: karte, tue, melde, lade }: Teil)
   const svg = useRef<SVGSVGElement>(null);
   useEffect(() => {
     if (!offen) setZonen(karte.zonen);
+    // oxlint-disable-next-line react/exhaustive-deps -- eigene Eingaben bleiben stehen
   }, [karte.zonen]);
   const setze = (art: keyof Zonen, i: number, w: number[]) => {
     setZonen((x) => ({ ...x, [art]: x[art].map((y, n) => (n === i ? w : y)) }));

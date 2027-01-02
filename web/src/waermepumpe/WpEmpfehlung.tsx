@@ -700,7 +700,7 @@ export function WpEmpfehlung({
     setGewichte(n);
     setOpt(null);
     setModelltext(null);
-    sende("api/wp/optgewichte", n).then((r) => {
+    void sende("api/wp/optgewichte", n).then((r) => {
       if (!r.ok) melde({ ok: false, text: `Gewichtung nicht gespeichert: ${r.error}` });
     });
   };

@@ -71,7 +71,7 @@ export function DebugPage() {
   }, [startstelle]);
 
   useEffect(() => {
-    lade();
+    void lade();
     if (!laufend) return;
     const t = setInterval(lade, 4000);
     return () => clearInterval(t);
@@ -82,7 +82,7 @@ export function DebugPage() {
   const tue = async (r: Promise<any>, text: string) => {
     const x = await r;
     setMeldung(x.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${x.error}` });
-    lade();
+    void lade();
   };
 
   const alle = daten?.logs ?? [];
@@ -191,7 +191,7 @@ export function DebugPage() {
             className="ui-btn gefahr"
             onClick={() => {
               if (window.confirm("Alle Meldungen löschen?")) {
-                tue(sende("api/logs", undefined, "DELETE"), "Meldungen gelöscht.");
+                void tue(sende("api/logs", undefined, "DELETE"), "Meldungen gelöscht.");
               }
             }}
           >

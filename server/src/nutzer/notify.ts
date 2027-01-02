@@ -135,7 +135,6 @@ function sanitizeHeader(s: string): string {
 // Nicht-ASCII-Zeichen, kodieren wir ihn so; reiner ASCII-Text bleibt unverändert.
 function encodeHeaderUtf8(s: string): string {
   const clean = sanitizeHeader(s);
-  // eslint-disable-next-line no-control-regex
   if (/^[\x00-\x7F]*$/.test(clean)) return clean; // nur ASCII -> unverändert
   return `=?UTF-8?B?${Buffer.from(clean, "utf-8").toString("base64")}?=`;
 }

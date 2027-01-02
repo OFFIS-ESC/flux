@@ -73,6 +73,7 @@ export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: strin
       karte.current = null;
       nadel.current = null;
     };
+    // oxlint-disable-next-line react/exhaustive-deps -- die Karte entsteht nur beim Aufklappen neu
   }, [auf]);
 
   const suchen = async () => {
@@ -133,7 +134,7 @@ export function StandortBlock({ melde }: { melde: (m: { ok: boolean; text: strin
             className="ui-reihe"
             onSubmit={(e) => {
               e.preventDefault();
-              suchen();
+              void suchen();
             }}
           >
             <input

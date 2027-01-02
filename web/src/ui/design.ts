@@ -91,7 +91,7 @@ export function dfarbe(hex: string): string {
   if (!istDunkel() || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return hex;
   const bekannt = merker.get(hex);
   if (bekannt) return bekannt;
-  const lang = hex.length === 4 ? "#" + [...hex.slice(1)].map((c) => c + c).join("") : hex;
+  const lang = hex.length === 4 ? "#" + Array.from(hex.slice(1), (c) => c + c).join("") : hex;
   let rgb = [1, 3, 5].map((i) => parseInt(lang.slice(i, i + 2), 16) / 255);
   for (let i = 0; i < 40 && (leucht(rgb[0], rgb[1], rgb[2]) + 0.05) / (GRUND + 0.05) < 4.2; i++) {
     rgb = rgb.map((v) => v + (1 - v) * 0.05);

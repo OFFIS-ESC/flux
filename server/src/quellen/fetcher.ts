@@ -17,7 +17,7 @@ import type { Anzeige } from "./zuordnung.js";
 import { emuPowerNow, emuMeterReading, emuMeterReadingOut } from "../strom/emu.js";
 import { parseMarstekTarget, readMarstek, marstekBatteryPowerW, marstekDisplayFields } from "../geraete/marstek.js";
 import { pollHueBridge, setHueSnapshot } from "../geraete/hue.js";
-import { pollCcuHub, setHubSnapshot, pollHub } from "../geraete/ccu.js";
+import { setHubSnapshot, pollHub } from "../geraete/ccu.js";
 import { pollSecuritySpy, setSsSnapshot, starteEventStream } from "../geraete/securityspy.js";
 import { readEvccState, setEvccState } from "../geraete/evcc.js";
 import { readSmgwState, setSmgwState } from "../geraete/smgw.js";

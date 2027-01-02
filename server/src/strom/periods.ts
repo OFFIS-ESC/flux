@@ -13,18 +13,7 @@
 // gegebenes Datum (effectiveSettingsForDate) – so bleibt die Kostenberechnung
 // nahezu unverändert und arbeitet weiter mit einem Settings-Objekt.
 
-import type {
-  Settings,
-  StromtarifPeriode,
-  Modul1Periode,
-  Modul3Periode,
-  WasserPeriode,
-  StromtarifWerte,
-  Modul1Werte,
-  Modul3Werte,
-  WasserWerte,
-  Periode,
-} from "../types.js";
+import type { Settings, StromtarifWerte, Modul1Werte, Modul3Werte, WasserWerte, Periode } from "../types.js";
 
 export const MIN_DATE = "2000-01-01";
 

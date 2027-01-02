@@ -90,6 +90,7 @@ export function RueckblickPage() {
     return () => {
       abgebrochen = true;
     };
+    // oxlint-disable-next-line react/exhaustive-deps -- key steht für Jahr oder Monat
   }, [key, ebene]);
 
   const aktuelle = geladen?.key === key ? geladen : null;

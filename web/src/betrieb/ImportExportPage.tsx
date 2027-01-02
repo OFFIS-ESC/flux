@@ -7,7 +7,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Hinweisbox, Karte, Klappzeile, Meldung, Seite, Umschalter, type Rueckmeldung } from "../ui/Bausteine";
 import { DateiWahl, DatumFeld, Formular, Haken, speichereDatei } from "../ui/Formular";
 import { isoLokal, plusTage } from "../ui/zeitraum";
-import { sende } from "../rahmen/server";
 
 interface Bereich {
   key: string;
@@ -253,7 +252,7 @@ export function ImportExportPage() {
   }, []);
 
   useEffect(() => {
-    lade();
+    void lade();
   }, [lade]);
   const falsch = !von || !bis || von > bis;
   useEffect(() => {
@@ -337,11 +336,11 @@ export function ImportExportPage() {
       return;
     }
 
-    tue("Einstellungen werden eingespielt …", async () => {
+    void tue("Einstellungen werden eingespielt …", async () => {
       const r = await schicke("api/settings/import", datei.f, { sections: [...importwahl], mode: modus });
       if (!r.ok) return { ok: false, text: `Nicht eingespielt: ${r.error}` };
       setDatei(null);
-      lade();
+      void lade();
       const n = r.applied?.length ?? 0;
       return { ok: true, text: `${n} ${n === 1 ? "Bereich" : "Bereiche"} eingespielt. Lade offene FLUX-Seiten neu.` };
     });
@@ -388,7 +387,7 @@ export function ImportExportPage() {
       return;
     }
 
-    tue("Messdaten werden eingespielt …", async () => {
+    void tue("Messdaten werden eingespielt …", async () => {
       const r = await schicke("api/data/import", dDatei.f, { mode: dModus });
       if (!r.ok) return { ok: false, text: `Nicht eingespielt: ${r.error}` };
       setDDatei(null);

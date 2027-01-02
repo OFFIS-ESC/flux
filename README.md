@@ -160,6 +160,11 @@ Anfang an durch ein Passwort geschützt, bei älteren legst du es unter *Einstel
 - Für Entwickler: [Architektur](docs/ARCHITEKTUR.md), [Erweitern](docs/ERWEITERN.md), [Quelldateien](docs/MODULE.md), [Datenbank](docs/DATENBANK.md), [Schnittstellen](docs/API.md)
 - [Mitmachen](CONTRIBUTING.md), [Fahrplan](docs/FAHRPLAN.md), [Glossar](docs/GLOSSAR.md), [Verhaltenskodex](CODE_OF_CONDUCT.md), [Fehler melden](https://github.com/OFFIS-ESC/flux/issues)
 
+## Mitwirkende
+
+FLUX entsteht bei OFFIS, [alle Beteiligten](https://github.com/OFFIS-ESC/flux/graphs/contributors) stehen auf GitHub.
+Wer mitmachen möchte, findet den Einstieg unter [Mitmachen](CONTRIBUTING.md).
+
 ## Förderhinweis / Danksagung
 
 **Autor.** Sven Rosinger, OFFIS e.V. – Institut für Informatik, Oldenburg,

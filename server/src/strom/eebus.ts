@@ -112,7 +112,7 @@ function meldeLimitFlanke(useCase: EebusUseCase, aktiv: boolean, wert: number, d
   }
 }
 
-let state: EebusState = {
+const state: EebusState = {
   enabled: false,
   verbunden: false,
   steuerboxSki: null,

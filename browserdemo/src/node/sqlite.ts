@@ -2,7 +2,7 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 // Ersatz für „node:sqlite“: dieselbe Datenbank als WebAssembly, sie liegt nur im Arbeitsspeicher.
-import ladeSqlite, { type SqlValue, type Database, type PreparedStatement } from "@sqlite.org/sqlite-wasm";
+import ladeSqlite, { type Database, type PreparedStatement } from "@sqlite.org/sqlite-wasm";
 
 const sqlite = await ladeSqlite();
 
@@ -180,7 +180,9 @@ export class DatabaseSync {
     try {
       this.#ablage.befehl(sql); // meldet Schreibfehler sofort
     } catch (fehler) {
-      throw new Error(String((fehler as Error).message).replace(/^SQLITE_\w+: sqlite3 result code \d+: /, ""));
+      throw new Error(String((fehler as Error).message).replace(/^SQLITE_\w+: sqlite3 result code \d+: /, ""), {
+        cause: fehler,
+      });
     }
     return new Befehl(this.#ablage, sql);
   }

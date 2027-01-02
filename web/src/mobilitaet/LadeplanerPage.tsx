@@ -252,6 +252,7 @@ export function LadeplanerPage() {
     }, 300);
 
     return () => clearTimeout(wecker);
+    // oxlint-disable-next-line react/exhaustive-deps -- stKey ist der Inhalt des Szenarios
   }, [stKey, szenario?.id]);
 
   // Speichern kurz nach der letzten Änderung, beim Verlassen der Seite sofort.

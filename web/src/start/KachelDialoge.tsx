@@ -12,7 +12,6 @@ import type {
   Luftsensor,
   Tankstelle,
   Wallbox,
-  WpLive,
 } from "../../../server/src/gemeinsam/geraete/zustand";
 import type { GeraeteStand } from "../haus/geraeteStand";
 import { useState } from "react";

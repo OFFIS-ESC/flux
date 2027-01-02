@@ -53,6 +53,7 @@ function PunktWahl({ punkt, onPunkt }: { punkt: Punkt | null; onPunkt: (punkt: P
       aktuell.setView(stelle, 15);
     }
     if (!aktuell.getBounds().contains(stelle)) aktuell.setView(stelle, Math.max(aktuell.getZoom(), 15));
+    // oxlint-disable-next-line react/exhaustive-deps -- der Punkt zählt nur mit seinen Koordinaten
   }, [punkt?.lat, punkt?.lon]);
 
   return <div ref={bezug} className="pv-karte lo-wahl" role="application" aria-label="Karte, Ladepunkt antippen" />;

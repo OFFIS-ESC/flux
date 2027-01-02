@@ -313,7 +313,7 @@ function Homematic({ melde }: { melde: Melde }) {
                     className="ui-btn"
                     disabled={zustandstext === "UNLOCKED"}
                     onClick={() => {
-                      if (confirm(`${zentrale.name} entriegeln?`)) schalte(zentrale, "UNLOCKED");
+                      if (confirm(`${zentrale.name} entriegeln?`)) void schalte(zentrale, "UNLOCKED");
                     }}
                   >
                     Entriegeln
@@ -323,7 +323,7 @@ function Homematic({ melde }: { melde: Melde }) {
                     className="ui-btn gefahr"
                     onClick={() => {
                       if (confirm("Tür wirklich öffnen? Der Riegel wird ganz zurückgezogen, die Tür springt auf.")) {
-                        schalte(zentrale, "OPEN");
+                        void schalte(zentrale, "OPEN");
                       }
                     }}
                   >

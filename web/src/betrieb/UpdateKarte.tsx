@@ -250,6 +250,7 @@ export function UpdateKarte() {
     if (!stand.einspielen.lauf && !(stand.geprueft && Date.now() - Date.parse(stand.geprueft) < 60_000)) {
       void tue("api/update/suchen");
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- sucht einmal, sobald der Stand da ist
   }, [stand]);
 
   if (!stand) return null;

@@ -158,7 +158,7 @@ export async function getSwitchState(src: SourceConfig, channel: number): Promis
   // 1PM Mini Gen3): KEINEN separaten Status-Request feuern. Mehrere parallele
   // Zugriffe (Poll + Kachel + Regel-Aktionsstatus) auf dasselbe Gerät waren die
   // Ursache dafür, dass sie ihre Netzwerkverbindung verloren.
-  const readCached = async (url: string): Promise<any | null> => {
+  const readCached = async (url: string): Promise<any> => {
     try {
       // maxAgeMs großzügig, damit der zuletzt vom Poller geholte Gerätestatus
       // wiederverwendet wird. timeoutMs bewusst kurz: Liegt nichts im Cache und

@@ -100,7 +100,7 @@ export function WetterPage() {
         .then(setData)
         .catch(() => setData((p) => p ?? { ok: false, error: "FLUX ist nicht erreichbar", stunden: [] }));
 
-    lade();
+    void lade();
     const wecker = setInterval(lade, 30 * 60000);
     return () => clearInterval(wecker);
   }, [neu]);

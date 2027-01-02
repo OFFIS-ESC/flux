@@ -98,7 +98,7 @@ async function httpGetJson(
     status = resp.status;
     body = await resp.text();
   } catch (e) {
-    throw new Error(`Netzwerkfehler beim Aufruf der Marstek-Cloud: ${meldungVon(e)}`);
+    throw new Error(`Netzwerkfehler beim Aufruf der Marstek-Cloud: ${meldungVon(e)}`, { cause: e });
   }
 
   let payload: unknown;

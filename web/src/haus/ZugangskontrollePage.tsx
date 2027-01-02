@@ -224,7 +224,7 @@ export function ZugangskontrollePage() {
     if (ohneWert) {
       return setMeldung({ ok: false, text: `Bei „${ohneWert.name || "ohne Name"}“ fehlt die Kartennummer oder PIN.` });
     }
-    schreibe(liste, "Berechtigungen gespeichert.");
+    void schreibe(liste, "Berechtigungen gespeichert.");
   };
 
   const daten = useRegelDaten(regeln);

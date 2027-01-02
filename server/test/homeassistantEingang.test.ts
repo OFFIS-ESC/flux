@@ -85,7 +85,7 @@ const bestand = [
 
 let server: any;
 let kunde: any;
-let befehle: any[] = [];
+const befehle: any[] = [];
 let anmeldungen = 0;
 
 before(async () => {

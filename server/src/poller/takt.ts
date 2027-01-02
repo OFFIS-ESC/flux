@@ -38,7 +38,6 @@ import {
 } from "./messwerte.js";
 import { checkDrosselung, switchStateCache } from "./regelwerk.js";
 import { loadStartDaySums, recomputeDay } from "./tageswerte.js";
-import { tagVon } from "../regeln/urlaub.js";
 import { EIGENER_ABRUF, datenbankFehler, pruefeZustand } from "./pruefung.js";
 import { getState } from "./uebersicht.js";
 import {
@@ -406,7 +405,7 @@ export function startTimers(): void {
     // Auch MQTT-Quellen bekommen einen Timer: pollSource liest bei ihnen die
     // zuletzt empfangene Payload aus dem Cache und übernimmt sie in die Bilanz.
     const sec = Math.max(MIN_INTERVAL_SEC, src.intervalSec);
-    pollSource(src.id);
+    void pollSource(src.id);
     timers.set(
       src.id,
       setInterval(() => pollSource(src.id), sec * 1000),

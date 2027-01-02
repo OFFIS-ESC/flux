@@ -183,7 +183,6 @@ export function buildResponse(
   const phase = (reqFields[4] ?? "").toUpperCase();
   const phasenleistung = Math.round(phaseShare);
   const singlePhase = phase === "A" || phase === "B" || phase === "C";
-  const combined = phase === "D"; // dreiphasig saldierend (whole-home)
 
   // Phasenaufteilung.
   //  - Einphasiger Betrieb (Phase A/B/C): Sollwert auf die angefragte Phase.

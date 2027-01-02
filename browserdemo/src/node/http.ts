@@ -95,7 +95,7 @@ class Anruf extends Ereignisse {
   }
 
   async #sende(): Promise<void> {
-    await null; // erst danach hört jemand auf „error“
+    await Promise.resolve(); // erst danach hört jemand auf „error“
     const pfad = eigenerPfad(this.adresse);
     if (pfad == null) {
       this.emit("error", gesperrt());

@@ -17,7 +17,6 @@ import type {
   AnomalieDetektorConfig,
   AnomalieDetektorId,
   Anomalie,
-  AnomalieStatus,
   AnomalieStatusResponse,
 } from "../types.js";
 

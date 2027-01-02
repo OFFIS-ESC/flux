@@ -281,7 +281,7 @@ export function computeTagesKosten(date: string, einstellungen: Settings): Tages
   const arbeitskosten = bezugskosten;
 
   // Monatliche Grundgebühr des Stromtarifs anteilig je Tag.
-  const [jahr, monat, tag] = date.split("-").map(Number);
+  const [jahr, monat] = date.split("-").map(Number);
   const tageImMonat = new Date(jahr, monat, 0).getDate();
   const grundgebuehrAnteil = (einstellungen.grundgebuehrMonat ?? 0) / tageImMonat;
 

@@ -218,7 +218,7 @@ test("Ein Limit übersteht den Neustart, ein abgelaufenes nicht", () => {
   };
 
   E.applyIncomingLimit("lpp", true, 1800, 3600);
-  let l = neustart(10);
+  const l = neustart(10);
   assert.ok(l.aktiv);
   assert.equal(l.wert, 1800);
   assert.equal(l.dauerSek, 3000);

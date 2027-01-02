@@ -59,6 +59,7 @@ export function Haus3DKarte({
     } catch {
       return null;
     }
+    // oxlint-disable-next-line react/exhaustive-deps -- key ist der Inhalt der Anlage
   }, [key, bis]);
 
   useEffect(() => {

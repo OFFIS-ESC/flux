@@ -189,6 +189,7 @@ export function AnlagePage() {
   const los = !!anlage && weiter;
   useEffect(() => {
     if (los) geh(ersterImGanzen(anlage!));
+    // oxlint-disable-next-line react/exhaustive-deps -- nur beim Start
   }, [los]);
   const nimm = (b: Teilbereich) => {
     zuletzt = b;
@@ -559,7 +560,7 @@ function Uebersicht({
             </p>
           }
         >
-          {luecken.map(({ teil: teil, feld, unbekannt }) => (
+          {luecken.map(({ teil, feld, unbekannt }) => (
             <div key={teil.id + feld.k} className="ui-posten an-befund">
               <div>
                 {teil.name}: {feld.l.replace(/\?$/, "")}

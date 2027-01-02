@@ -380,7 +380,7 @@ const OBIS_RE = /\b(\d+-\d+:\d+\.\d+\.\d+(?:\*\d+)?)\b/;
 
 // "12.345,67" (deutsch) und "12345.67": Ohne Komma ist ein einzelner Punkt das Dezimalzeichen.
 export const toNum = (s: string): number | null => {
-  const z = String(s).replace(/[^\d.,\-]/g, "");
+  const z = String(s).replace(/[^\d.,-]/g, "");
   if (!/\d/.test(z)) return null;
   const n = Number(
     z.includes(",") ? z.replace(/\./g, "").replace(",", ".") : z.split(".").length > 2 ? z.replace(/\./g, "") : z,

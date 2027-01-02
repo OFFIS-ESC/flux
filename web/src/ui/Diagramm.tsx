@@ -92,6 +92,7 @@ function Hinweis({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [zeigerbreite, setZeigerbreite] = useState(0);
+  // oxlint-disable-next-line react/exhaustive-deps -- misst nach jedem Zeichnen, gleiche Werte lösen nichts aus
   useLayoutEffect(() => {
     setZeigerbreite(ref.current?.offsetWidth ?? 0);
   });
@@ -778,6 +779,7 @@ export function StreuDiagramm({
 }) {
   const { ref, b: breite, h: hoehe, fs } = useMasse(faktor);
   const [akt, setAkt] = useState<{ r: number; p: number } | null>(null);
+  // oxlint-disable-next-line react/exhaustive-deps -- der Text ändert sich nur mit den Reihen
   useEffect(() => setAkt(null), [reihen.map((r) => r.id + r.punkte.length).join()]);
   const alle = reihen.flatMap((r) => r.punkte);
   if (alle.length === 0) {

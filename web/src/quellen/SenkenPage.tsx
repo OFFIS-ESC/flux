@@ -412,7 +412,7 @@ function Zaehler({
             senke={senke}
             onMac={(mac) => {
               if (mac && entwurf) set({ ctMac: mac });
-              lade();
+              void lade();
             }}
           />
           {gespeicherte?.enabled && (
@@ -485,7 +485,7 @@ export function SenkenPage() {
   }, []);
 
   useEffect(() => {
-    lade();
+    void lade();
     const t = setInterval(lade, 2000);
     return () => clearInterval(t);
   }, [lade]);

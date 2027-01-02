@@ -101,7 +101,7 @@ export function DatenverwaltungPage() {
   useEffect(() => {
     setTage(null);
     setTag(null);
-    lade(jahr);
+    void lade(jahr);
   }, [jahr, lade]);
 
   useEffect(() => {
@@ -167,7 +167,7 @@ export function DatenverwaltungPage() {
     }
 
     setErg(ergebnis);
-    if (ergebnis.ok && ergebnis.kind === "changes") lade(jahr);
+    if (ergebnis.ok && ergebnis.kind === "changes") void lade(jahr);
     setBusy(false);
   };
 

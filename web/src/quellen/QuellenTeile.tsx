@@ -742,7 +742,7 @@ export function Dienststatus({ quelle, geaendert }: { quelle: Quelle; geaendert:
         )
         .catch(() => {});
 
-    lade();
+    void lade();
     const wecker = setInterval(lade, 30000);
     return () => clearInterval(wecker);
   }, [quelle.id, quelle.role, auffrischung]);

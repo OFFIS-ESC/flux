@@ -190,9 +190,9 @@ function Dienste() {
         .catch(() => {});
 
     const lade = () => {
-      hole("api/vehicle/devices", (j) => setAuto(j.devices ?? []));
-      hole("api/fuel/devices", (j) => setSprit(j.devices ?? []));
-      hole("api/co2/config", setCo2);
+      void hole("api/vehicle/devices", (j) => setAuto(j.devices ?? []));
+      void hole("api/fuel/devices", (j) => setSprit(j.devices ?? []));
+      void hole("api/co2/config", setCo2);
     };
 
     lade();

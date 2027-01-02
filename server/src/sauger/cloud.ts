@@ -91,6 +91,7 @@ export class Cloud {
         e?.name === "TimeoutError"
           ? "Die Cloud des Herstellers antwortet nicht"
           : "Die Cloud des Herstellers ist nicht erreichbar",
+        { cause: e },
       );
     }
 

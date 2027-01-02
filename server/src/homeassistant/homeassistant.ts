@@ -536,8 +536,7 @@ export async function pruefeBroker(
     const client = mqtt.connect(url, { ...optionen(konfig), connectTimeout: 6000, reconnectPeriod: 0 });
     const thema = `flux/pruefung/${randomBytes(4).toString("hex")}`;
     const vorhanden = new Set<string>();
-    let letzter = "",
-      steht = false;
+    let steht = false;
     const ende = (r: { ok: boolean; error?: string; tun?: string; technisch?: string }) => {
       clearTimeout(wecker);
       client.removeAllListeners();
@@ -559,7 +558,7 @@ export async function pruefeBroker(
               error: "Die Verbindung steht, aber der Benutzer darf nicht schreiben.",
               tun: "Gib ihm am Broker Schreib- und Leserechte für flux/# und homeassistant/#.",
             })
-          : schlecht(letzter || "timeout"),
+          : schlecht("timeout"),
       8000,
     );
 
@@ -579,7 +578,7 @@ export async function pruefeBroker(
       schlecht((e as any)?.errors?.[0]?.message || e?.message || (e as any)?.code || String(e)),
     );
     client.on("close", () => {
-      if (!steht) schlecht(letzter || "ECONNREFUSED");
+      if (!steht) schlecht("ECONNREFUSED");
     });
   });
 }

@@ -59,13 +59,13 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
   const [skal, setSkal] = useState<{ aktiv: boolean; prozent: number; vorhanden: boolean } | null>(null);
   const [aus, toggle] = useAusblenden();
   useEffect(() => {
-    Promise.all([hole(heute), hole(morgen)]).then(setKpi);
+    void Promise.all([hole(heute), hole(morgen)]).then(setKpi);
   }, [auffrischung, heute, morgen]);
 
   useEffect(() => {
     let abgebrochen = false;
     setAlt(null);
-    Promise.all([hole(tag), hole(plusTage(tag, 1))]).then((t) => {
+    void Promise.all([hole(tag), hole(plusTage(tag, 1))]).then((t) => {
       if (!abgebrochen) setTage(t);
     });
 
@@ -94,12 +94,13 @@ export function PvPrognose({ melde }: { melde: (m: { ok: boolean; text: string }
       setAlt(null);
       return;
     }
-    hole(tag, staende[idx]).then((t) => {
+    void hole(tag, staende[idx]).then((t) => {
       if (!abgebrochen) setAlt(t);
     });
     return () => {
       abgebrochen = true;
     };
+    // oxlint-disable-next-line react/exhaustive-deps -- der Tag wechselt zusammen mit den Ständen
   }, [idx, staende]);
 
   useEffect(() => {

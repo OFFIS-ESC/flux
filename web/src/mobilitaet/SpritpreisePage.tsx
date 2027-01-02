@@ -65,6 +65,7 @@ function Verlauf({ id, name }: { id: string; name: string }) {
     return () => {
       abgebrochen = true;
     };
+    // oxlint-disable-next-line react/exhaustive-deps -- key steht für Zeitraum und Ende
   }, [id, key]);
 
   const verlauf = geladen?.key === key ? geladen.h : null;
@@ -218,7 +219,7 @@ export function SpritpreisePage() {
         .then((j) => setTankstellen(j.devices ?? []))
         .catch(() => setTankstellen((p) => p ?? []));
 
-    lade();
+    void lade();
     const wecker = setInterval(lade, 60000);
     return () => clearInterval(wecker);
   }, []);

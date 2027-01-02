@@ -99,6 +99,7 @@ export function WpEnergieflussPage() {
     return () => {
       if (timer.current) window.clearInterval(timer.current);
     };
+    // oxlint-disable-next-line react/exhaustive-deps -- neu laden nur bei einem anderen Gerät
   }, [geraetewahl.frage]);
 
   // Ohne Angaben aus der Anlage gilt ein Monoblock im Freien.

@@ -52,7 +52,7 @@ function Normalzustand({ gesperrt, tue }: { gesperrt: boolean; tue: Tue }) {
         disabled={gesperrt}
         onClick={() => {
           if (confirm("Wärmepumpe auf den Normalzustand zurücksetzen? Der Fahrplan wird dabei ausgeschaltet.")) {
-            tue(
+            void tue(
               () => sende("api/heishamon/safe"),
               () => "Normalzustand gesendet, Fahrplan ausgeschaltet.",
             );
@@ -77,7 +77,7 @@ function Befehlsprotokoll({
     <details
       className="ui-karte ui-klapp"
       onToggle={(e) => {
-        if (e.currentTarget.open) ladeLog();
+        if (e.currentTarget.open) void ladeLog();
       }}
     >
       <summary>Gesendete Befehle</summary>
@@ -156,7 +156,7 @@ export function WpSteuerungPage() {
       .catch(() => setLog([]));
 
   useEffect(() => {
-    ladeProfile();
+    void ladeProfile();
     ladeBoost();
     const t = setInterval(ladeBoost, 30000);
     return () => clearInterval(t);
@@ -382,14 +382,14 @@ export function WpSteuerungPage() {
                   ereignis.preventDefault();
                   const bezeichnung = profilName.trim();
                   if (bezeichnung) {
-                    tue(
+                    void tue(
                       () => sende("api/heishamon/profiles", { name: bezeichnung }),
                       (r) =>
                         `„${bezeichnung}“ gesichert: ${r.anzahl} Werte${r.mitKurve ? ", Heizkurve" : ""}${r.mitFahrplan ? ", Fahrplan" : ""}.`,
                     ).then((ok) => {
                       if (ok) {
                         setProfilName("");
-                        ladeProfile();
+                        void ladeProfile();
                       }
                     });
                   }
@@ -425,7 +425,7 @@ export function WpSteuerungPage() {
                             `Profil „${profil.name}“ wiederherstellen? Die Einstellungen werden an die Wärmepumpe gesendet, ein gesicherter Fahrplan ersetzt den jetzigen.`,
                           )
                         ) {
-                          tue(
+                          void tue(
                             () => sende(`api/heishamon/profiles/${profil.id}/restore`),
                             () => `„${profil.name}“ wird wiederhergestellt.`,
                           );
@@ -440,7 +440,7 @@ export function WpSteuerungPage() {
                       disabled={busy}
                       onClick={() => {
                         if (confirm(`Profil „${profil.name}“ löschen?`)) {
-                          tue(
+                          void tue(
                             () => sende(`api/heishamon/profiles/${profil.id}`, undefined, "DELETE"),
                             () => `„${profil.name}“ gelöscht.`,
                           ).then(ladeProfile);

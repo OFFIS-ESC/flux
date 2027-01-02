@@ -21,7 +21,6 @@ import { instanz } from "./homeassistant.js";
 import { rechnung, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import {
   domaene,
-  fehlt,
   meldeAn,
   normiert,
   schalte,

@@ -574,9 +574,10 @@ function LadungenTabelle({
   );
 }
 
+const MONATSNAMEN = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+
 // Spinnendiagramm: Sonnenanteil je Monat. Ein oder mehrere Jahre (je Farbe).
 function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahre: number[] }) {
-  const namen = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
   const farben = ["#e8a13a", "#5a7fa5", "#5aa469", "#d9534f", "#8e6fb0", "#4aa6b8", "#c9803a", "#7a8a3a"];
   const [ausgeblendet, setAusgeblendet] = useState<Set<number>>(new Set());
   const [hover, setHover] = useState<{
@@ -598,7 +599,7 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
         gesamt[m] += s.chargedEnergy;
       }
 
-      return { jahr, werte: namen.map((_, m) => (gesamt[m] > 0 ? (sonne[m] / gesamt[m]) * 100 : 0)) };
+      return { jahr, werte: MONATSNAMEN.map((_, m) => (gesamt[m] > 0 ? (sonne[m] / gesamt[m]) * 100 : 0)) };
     });
   }, [sessions, jahre]);
 
@@ -654,13 +655,13 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
           {[0.25, 0.5, 0.75, 1].map((f) => (
             <circle key={f} cx={mitteX} cy={mitteY} r={radius * f} fill="none" stroke="var(--c-raster)" />
           ))}
-          {namen.map((monatsname, monatIndex) => {
+          {MONATSNAMEN.map((monatsname, monatIndex) => {
             const achsenende = achsePunkt(monatIndex);
             const schriftpunkt = achsePunkt(monatIndex, 1.12);
             // unsichtbare Hover-Fläche entlang der Achse für den Tooltip
             const eintraege = proJahr
               .filter((pj) => !ausgeblendet.has(pj.jahr))
-              .map((pj, idx) => ({
+              .map((pj) => ({
                 jahr: pj.jahr,
                 wert: pj.werte[monatIndex],
                 farbe: farben[proJahr.indexOf(pj) % farben.length],
@@ -789,7 +790,7 @@ export function ElektroautoPage() {
         })
         .catch(() => {});
 
-    lade();
+    void lade();
     const wecker = setInterval(lade, 60000);
     return () => clearInterval(wecker);
   }, []);

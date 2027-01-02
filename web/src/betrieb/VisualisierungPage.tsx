@@ -101,7 +101,7 @@ function Alles({ state }: { state: FullState }) {
   }, []);
 
   useEffect(() => {
-    lade();
+    void lade();
   }, [lade]);
 
   const setze = (p: Entwurf) => setEntwurf({ ...entwurf, ...p });

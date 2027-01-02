@@ -330,7 +330,6 @@ export function WpSchema({
     tank,
     raumLinks,
     raumRechts,
-    first,
   } = schema;
 
   return (

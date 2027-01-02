@@ -26,10 +26,11 @@ device is switched.
 | Command in the main folder | What it does |
 |---|---|
 | `npm run dev` | Develop with the example house |
-| `npm run test:kurz` | Formatting, types and the tests closest to your changes, usually under a minute |
+| `npm run test:kurz` | Formatting, types, common mistakes and the tests closest to your changes, usually under a minute |
 | `npm test` | All tests, about three minutes |
 | `npm run test:browser` | Clicks through the interface in Chrome, about two minutes |
 | `npm run demo:browser -- --zeigen` | Builds the demo that runs in the browser without a server |
+| `npm run fehlersuche` | Finds common mistakes in the whole code within seconds |
 | `npm run format` | Formats the code |
 | `npm run doku` | Regenerates the generated documents |
 
@@ -95,6 +96,8 @@ GitHub runs everything else. The rules that matter most:
   explanation with unit and sign.
 - Use exact types instead of `any`, and split long functions into named steps. A test counts both and rejects more.
 - What a reading means is stored in its field `zweck`. Never derive it from the name of a device, field or room.
+- `npm run fehlersuche` reports unused names, forgotten promises and the like. If a report is wrong, add
+  `// oxlint-disable-next-line RULE -- reason` above the line.
 - Do not swallow errors. Report them with `stoerung()` and clear them with `behoben()`.
 - If you fix a bug, add a test that fails without the fix. Tests use simulated devices, never real ones.
 - No passwords, serial numbers or locations in code, tests or pictures.

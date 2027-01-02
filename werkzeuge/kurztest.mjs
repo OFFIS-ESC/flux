@@ -8,6 +8,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { sucheFehler } from "./fehlersuche.mjs";
 import { installiere, WURZEL } from "./gemeinsam.mjs";
 
 const HOECHSTENS = 12; // so viele Tests laufen, die nächsten zuerst
@@ -105,6 +106,9 @@ if ([...dateien].some((d) => d.startsWith("browserdemo/"))) {
   installiere("browserdemo");
   pruefe("Typen browserdemo", "browserdemo", "typescript/bin/tsc", "--noEmit", "-p", ".");
 }
+
+console.log("\n==> Typische Fehler");
+if (!sucheFehler()) fehler.push("Typische Fehler");
 
 const betroffen = readdirSync(path.join(WURZEL, "server/test"))
   .filter((d) => d.endsWith(".test.ts"))

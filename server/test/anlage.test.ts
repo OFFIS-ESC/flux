@@ -754,7 +754,7 @@ test("PV-Anlagen: Modulstränge gelten für die Prognose, die Kennung bleibt, st
     ...M.leereAnlage(),
     teile: [{ id: "dach", art: "pv", name: "Irgendwas", status: "betrieb", werte: {}, ziele: [], quellen: ["wr"] }],
   });
-  let s = S.anlageStand();
+  const s = S.anlageStand();
   assert.deepEqual(
     [t(s.anlage).straenge, t(s.anlage).werte.kwp],
     [[strang], 4],

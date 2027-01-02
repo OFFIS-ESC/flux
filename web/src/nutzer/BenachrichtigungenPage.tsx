@@ -115,9 +115,9 @@ function Verlauf({ stoss }: { stoss: unknown }) {
         () => setFehler(true),
       );
 
-    lade();
+    void lade();
     const wecker = setInterval(() => {
-      if (!document.hidden) lade();
+      if (!document.hidden) void lade();
     }, 10_000);
     return () => clearInterval(wecker);
   }, [stoss]);
@@ -548,7 +548,7 @@ export function BenachrichtigungenPage() {
   }, []);
 
   useEffect(() => {
-    lade();
+    void lade();
   }, [lade]);
 
   const kopf = (

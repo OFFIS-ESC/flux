@@ -688,6 +688,7 @@ export function Klappzeile({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (auf === "hin") ref.current?.scrollIntoView({ block: "center" });
+    // oxlint-disable-next-line react/exhaustive-deps -- nur beim ersten Anzeigen
   }, []);
 
   const inhalt = (

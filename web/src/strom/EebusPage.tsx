@@ -191,7 +191,7 @@ function Ereignisse({
             disabled={busy}
             onClick={() => {
               if (window.confirm("Alle Ereignisse aus dem Protokoll löschen?")) {
-                sofort("api/eebus/log/clear", {}, "Protokoll geleert.");
+                void sofort("api/eebus/log/clear", {}, "Protokoll geleert.");
               }
             }}
           >
@@ -339,7 +339,7 @@ export function EebusPage() {
   }, []);
 
   useEffect(() => {
-    lade();
+    void lade();
     const wecker = setInterval(lade, 5000);
     fetch("api/sources")
       .then((r) => r.json())
@@ -371,7 +371,7 @@ export function EebusPage() {
   }
 
   const konfig = entwurf ?? { ee: daten.ee, lpc: daten.lpc, lpp: daten.lpp };
-  const { stand: dienststand, helfer: dienst, lpcStatus: lpcStatus } = daten;
+  const { stand: dienststand, helfer: dienst, lpcStatus } = daten;
   const aendereEe = (p: Partial<EeKonfig>) => setEntwurf({ ...konfig, ee: { ...konfig.ee, ...p } });
   const lpc = (p: Partial<LpcKonfig>) => setEntwurf({ ...konfig, lpc: { ...konfig.lpc, ...p } });
   const lpp = (p: Partial<LppKonfig>) => setEntwurf({ ...konfig, lpp: { ...konfig.lpp, ...p } });
@@ -444,7 +444,7 @@ export function EebusPage() {
       return;
     }
 
-    sofort("api/eebus/simulate", { kind, ...sim }, text);
+    void sofort("api/eebus/simulate", { kind, ...sim }, text);
   };
 
   const teste = (eingabe: Wechselrichter, prozent: number) => {
@@ -455,7 +455,7 @@ export function EebusPage() {
     ) {
       return;
     }
-    sofort(
+    void sofort(
       "api/lppcontrol/test",
       { invId: wechselrichter.id, prozent },
       daten.lpp.scharf

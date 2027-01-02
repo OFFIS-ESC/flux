@@ -86,7 +86,6 @@ export interface TagesEmpfehlung {
 // Zielgröße (Summe über die Stunden) maximiert. kennwert(h) liefert den Wert je Stunde.
 function bestesFenster(laenge: number, kennwert: (h: number) => number | null): Fenster | null {
   if (laenge <= 0) return null;
-  const ganz = Math.min(24, Math.ceil(laenge));
   let bestStart = -1;
   let bestSumme = -Infinity;
   // In 0,25-h-Schritten über mögliche Startzeiten iterieren (feinere Platzierung).
@@ -114,7 +113,6 @@ function bestesFenster(laenge: number, kennwert: (h: number) => number | null): 
   const endH = Math.min(24, Math.round((startH + laenge) * 4) / 4);
   // Warmwasser am Ende: WW-Start = Ende minus WW-Dauer (wird außen gesetzt).
   return { startH, endH, wwStartH: endH };
-  void ganz;
 }
 
 export interface SteuerEmpfehlung {

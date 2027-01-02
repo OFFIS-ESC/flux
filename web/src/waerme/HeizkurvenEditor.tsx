@@ -32,7 +32,7 @@ const ROT = "#d9534f";
 const BLAU = "#1f77b4";
 
 export function HeizkurvenEditor({
-  kurve: kurve,
+  kurve,
   frei,
   melde,
   neuLaden,
@@ -74,6 +74,7 @@ export function HeizkurvenEditor({
   }, [svg]);
 
   // Meldet die Wärmepumpe die gesendeten Werte zurück, ist nichts mehr offen.
+  // oxlint-disable-next-line react/exhaustive-deps -- setzt nur zurück, wenn etwas offen ist
   useEffect(() => {
     if (neu && ist && !zieht && (Object.keys(neu) as Array<keyof Punkte>).every((f) => neu[f] === ist[f])) setNeu(null);
   });

@@ -21,6 +21,8 @@ Projekte in der tatsächlich installierten Version.
 | jsmodbus | MIT | https://github.com/Cloud-Automation/node-modbus |
 | highs | MIT | https://github.com/lovasoa/highs-js |
 | typescript | Apache-2.0 | https://github.com/microsoft/TypeScript |
+| oxlint | MIT | https://github.com/oxc-project/oxc |
+| oxlint-tsgolint | MIT | https://github.com/oxc-project/tsgolint |
 | @typescript/typescript6 | Apache-2.0 | https://github.com/microsoft/TypeScript |
 | tsx | MIT | https://github.com/privatenumber/tsx |
 | @types/node, @types/express | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |

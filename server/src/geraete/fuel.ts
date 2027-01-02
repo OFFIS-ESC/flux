@@ -42,7 +42,7 @@ function httpsGetJson(url: string, timeoutMs = 10000): Promise<any> {
         if ((res.statusCode ?? 500) >= 400) return reject(new Error(`HTTP ${res.statusCode}`));
         try {
           resolve(JSON.parse(text));
-        } catch (e) {
+        } catch {
           reject(new Error("Ungültige JSON-Antwort"));
         }
       });

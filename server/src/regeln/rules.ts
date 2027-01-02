@@ -21,7 +21,7 @@ import type { AutomationRule, RuleAction, RuleCondition, RuleConditionGroup, Rul
 import type { SourceConfig } from "../quellen/sources.js";
 import { switchSource, getSwitchState, resolveSwitchChannel } from "../quellen/switch.js";
 import { getHueSnapshot, hatLeuchten, schalteLeuchte } from "../geraete/hue.js";
-import { getHubSnapshot, schalteCcuDatenpunkt, hubKonfig, schalteHub, setAlarmModus } from "../geraete/ccu.js";
+import { getHubSnapshot, hubKonfig, schalteHub, setAlarmModus } from "../geraete/ccu.js";
 import { hatSsEreignis } from "../geraete/securityspy.js";
 import { getAcState, acSetPower, acSetTemp, acSetMode } from "../geraete/mitsubishiac.js";
 import { getValloxState, valloxSetPower, valloxSetSpeed } from "../geraete/vallox.js";

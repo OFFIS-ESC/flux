@@ -18,7 +18,6 @@ import { beschreibungZu } from "../../../server/src/geraete/bausteine/beschreibu
 import { hauptschalter, punktText, type GeraeteStand } from "../haus/geraeteStand";
 import { ladestand, type FahrzeugKurz } from "../mobilitaet/ladestand";
 import { darf } from "../rahmen/rechte";
-import { befehl } from "../rahmen/server";
 import { darfUrlaub, urlaubText, type Urlaub } from "../regeln/UrlaubPage";
 import { ARTFARBE, ARTNAME, aktiv, type Stand as SaugerStand } from "../sauger/daten";
 import type { BrennstoffLive } from "../types";
@@ -198,7 +197,7 @@ export function artSymbol(kachel: OverviewTile, umfeld: KachelUmfeld): SymbolNam
 }
 
 // Kachel mit Link auf eine Seite von FLUX oder eine fremde Adresse.
-function kachelLink(kachel: OverviewTile, bau: Bau, umfeld: KachelUmfeld) {
+function kachelLink(kachel: OverviewTile, bau: Bau) {
   const extern = !!kachel.linkUrl;
   const name = kachel.linkLabel || kachel.name || (extern ? "Link" : "Seite");
   const host = (() => {
@@ -935,7 +934,7 @@ function kachelWaermepumpe(kachel: OverviewTile, fehler: Fehler, bau: Bau, umfel
 // Die passende Zeichnung zur Art einer Kachel.
 export function zeichneKachel(kachel: OverviewTile, fehler: Fehler, bau: Bau, umfeld: KachelUmfeld) {
   if (kachel.typ === "link") {
-    return kachelLink(kachel, bau, umfeld);
+    return kachelLink(kachel, bau);
   }
 
   if (kachel.typ === "rule" && kachel.ruleId) {

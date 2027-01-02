@@ -25,11 +25,12 @@ nächsten freien, eine laufende Installation stört also nicht.
 |---|---|
 | `npm run dev` | Entwickeln mit dem Beispielhaus |
 | `npm run dev -- --daten ORDNER` | Entwickeln mit eigener Datenbank. Vorsicht: Regeln und Speicherregelung schalten echte Geräte, sobald sie eingetragen sind |
-| `npm run test:kurz` | Form, Typen und die Tests, die deinen Änderungen am nächsten stehen, meist unter einer Minute |
+| `npm run test:kurz` | Form, Typen, typische Fehler und die Tests, die deinen Änderungen am nächsten stehen, meist unter einer Minute |
 | `npm run test:kurz -- DATEI` | dasselbe für bestimmte Dateien |
 | `npm test` | alle Tests, rund drei Minuten |
 | `npm run test:browser` | klickt die Oberfläche in Chrome durch, rund zwei Minuten |
 | `npm run demo:browser -- --zeigen` | baut die Demo, die ohne Server im Browser läuft |
+| `npm run fehlersuche` | findet typische Fehler im ganzen Code in wenigen Sekunden |
 | `npm run format` | den Code in die gemeinsame Form bringen |
 | `npm run doku` | die erzeugten Dokumente erneuern |
 
@@ -96,6 +97,9 @@ lässt vorher `npm test` laufen.
 - `npm run format` bringt den ganzen Code in die gemeinsame Form (Prettier, höchstens 120 Zeichen je
   Zeile). GitHub prüft das. Überlange Zeilen, lange Funktionen, Namen mit ein oder zwei Buchstaben und `any`
   zählt `test/lesbarkeit.test.ts`. Mehr dürfen es nicht werden.
+- `npm run fehlersuche` meldet zum Beispiel unbenutzte Namen, vergessene Promises und fehlende Abhängigkeiten in
+  React. Die Regeln stehen in `.oxlintrc.json`. Ist eine Meldung an einer Stelle falsch, schreib darüber
+  `// oxlint-disable-next-line REGEL -- Grund`.
 - Statt `any` den genauen Typ nehmen. Zustände der Geräte stehen in `server/src/gemeinsam/geraete/zustand.ts`, das
   Szenario des Ladeplaners in `server/src/gemeinsam/ladeplaner`. Für Daten von außen passt `unknown`.
 - Lange Funktionen in benannte Schritte teilen, mit einem Satz darüber, was der Schritt tut. Mehr als zwei ineinander
@@ -112,7 +116,8 @@ lässt vorher `npm test` laufen.
 
 1. `APP_VERSION` in `server/src/version.ts` erhöhen, ebenso `version` in beiden
    `package.json` und in `CITATION.cff`.
-2. Im `CHANGELOG.md` oben einen Abschnitt `## vNNN` ergänzen.
+2. Im `CHANGELOG.md` oben einen Abschnitt `## vNNN` ergänzen. Steckt darin ein Beitrag von anderen, endet der Punkt
+   mit „Danke an NAME“, sofern die Person damit einverstanden ist.
 3. Alles nach `main` übertragen. GitHub prüft den Stand, baut ZIP und Container und legt die
    Veröffentlichung an. Schlägt die Prüfung fehl, wird nichts veröffentlicht. Installierte
    Systeme zeigen das Update danach innerhalb eines Tages an.

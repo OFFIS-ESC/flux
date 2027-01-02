@@ -135,9 +135,9 @@ let limitAktiv = false;
 let limitW = 0;
 
 // Aktuelle Soll-Prozente je WR-ID (0..100). Start: alle 100 (unbegrenzt).
-let sollProzent = new Map<string, number>();
+const sollProzent = new Map<string, number>();
 // Zuletzt tatsächlich gesendete Prozente (um unnötige Wiederholungen zu sparen).
-let letztGesendet = new Map<string, number>();
+const letztGesendet = new Map<string, number>();
 
 export interface LppControlLogEntry {
   ts: string;

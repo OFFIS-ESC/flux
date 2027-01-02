@@ -227,7 +227,7 @@ export function AnomaliePage() {
   }, []);
 
   useEffect(() => {
-    lade();
+    void lade();
     const t = setInterval(lade, 15000);
     return () => clearInterval(t);
   }, [lade]);

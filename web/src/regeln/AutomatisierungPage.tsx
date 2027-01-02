@@ -387,7 +387,7 @@ export function AutomatisierungPage() {
   }, []);
 
   useEffect(() => {
-    lade();
+    void lade();
     ladeLauf();
     const t = setInterval(ladeLauf, 5000);
     return () => clearInterval(t);
@@ -395,6 +395,7 @@ export function AutomatisierungPage() {
 
   const { regeln, gruppen } = entwurf ?? stand ?? { regeln: [], gruppen: [] };
   const namen = regeln.map((r) => `${r.id}\n${r.name}`).join("\t");
+  // oxlint-disable-next-line react/exhaustive-deps -- namen ändert sich nur mit Kennung oder Name einer Regel
   const daten = useRegelDaten(useMemo(() => regeln.map((r) => [r.id, r.name] as [string, string]), [namen]));
   const aendere = (p: Partial<Stand>) => setEntwurf({ regeln, gruppen, ...p });
   const setze = (id: string, p: Partial<Regel>) =>

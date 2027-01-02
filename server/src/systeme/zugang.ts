@@ -113,6 +113,7 @@ export async function frage(art: RestSystem, zugang: Zugang, pfad: string, anfra
     const c = e?.cause;
     throw new Error(
       e?.name === "TimeoutError" ? "timeout" : c?.errors?.[0]?.message || c?.message || e?.message || String(e),
+      { cause: e },
     );
   }
 

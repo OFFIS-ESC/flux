@@ -24,6 +24,8 @@
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.8",
     "@typescript/typescript6": "^6.0.2",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "prettier": "3.10.3",
     "tsx": "^4.23.17",
     "typescript": "^7.1.2"

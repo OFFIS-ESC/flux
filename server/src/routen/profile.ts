@@ -67,7 +67,7 @@ router.post("/api/profiles", (req, res) => {
   const name = String(req.body?.name ?? "").trim();
   const csv = String(req.body?.csv ?? "");
   if (!name) return res.status(400).json({ ok: false, error: "Name fehlt." });
-  if (!/^[A-Za-z0-9 _.\-]{1,40}$/.test(name)) {
+  if (!/^[A-Za-z0-9 _.-]{1,40}$/.test(name)) {
     return res.status(400).json({
       ok: false,
       error: "Name darf nur Buchstaben, Ziffern, Leerzeichen, _ . - enthalten (max. 40).",

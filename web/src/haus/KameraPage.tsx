@@ -158,7 +158,7 @@ export function KameraPage() {
           setFehler("FLUX ist nicht erreichbar");
         });
 
-    lade();
+    void lade();
     const wecker = setInterval(lade, 15000);
     return () => clearInterval(wecker);
   }, []);

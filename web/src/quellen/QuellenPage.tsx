@@ -125,7 +125,7 @@ function useStoerungen() {
         )
         .catch(() => {});
 
-    ladeWerte();
+    void ladeWerte();
     const wecker = setInterval(ladeWerte, 10_000);
     return () => clearInterval(wecker);
   }, []);
@@ -236,7 +236,7 @@ function quellenSpeichern({
       if (entwurf) setStand(entwurf);
       setEntwurf(null);
       setNeu("");
-      lade();
+      void lade();
     }
 
     setMeldung(
@@ -280,7 +280,7 @@ export function QuellenPage() {
   }, []);
 
   useEffect(() => {
-    lade();
+    void lade();
     hole("api/rooms")
       .then((l) => setRaeume(Array.isArray(l) ? l : null))
       .catch(() => {});

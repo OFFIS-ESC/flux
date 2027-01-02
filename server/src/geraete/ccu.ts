@@ -461,7 +461,7 @@ function leseHcuKanaele(
     const states = extractChannelStates(kanal);
     if (states.length === 0) continue;
     // Raum aus der META-Gruppe (echter Raum), nicht aus irgendeiner Gruppe.
-    let room: string | undefined = raumFuerKanal(kanal.groups);
+    const room: string | undefined = raumFuerKanal(kanal.groups);
     const kind = kindFromChannelType(kanal.functionalChannelType);
     for (const messwert of states) {
       // Feinere kind-Zuordnung je Datenpunkt.
@@ -651,7 +651,7 @@ async function pollHcuHub(cfg: HcuConfig): Promise<HubSnapshot> {
   }
 
   // Die Menge aller Raumnamen (für Namensabgleich als Fallback).
-  const raumNamen = new Set([...raumLabel.values()]);
+  const raumNamen = new Set(raumLabel.values());
   // Den echten Raum (META) eines Kanals bestimmen: direkt META, per metaGroupId,
   // oder Fallback über eine Kanal-Gruppe mit Raumnamen (z. B. Shutter-Gruppe "Büro").
   const raumFuerKanal = (chGroups: string[] | undefined): string | undefined => {

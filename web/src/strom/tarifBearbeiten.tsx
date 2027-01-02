@@ -77,9 +77,9 @@ export function useTarif<Z extends object = never>(
     }
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    lade();
+    void lade();
+    // oxlint-disable-next-line react/exhaustive-deps -- nur beim Öffnen
   }, []);
 
   if (!stand) {

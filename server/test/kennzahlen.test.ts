@@ -151,7 +151,6 @@ test("Warmwasser: Tage und Anteile je Erzeuger, Bereitschaft der Solarpumpe zäh
     ],
   );
 
-  const M = await import("../src/waerme/warmwasser.js");
   d.exec("DELETE FROM warmwasser_data");
   assert.equal(WW.aktuelleSpeicherWaerme().kwh, null);
   db.saveWarmwasser("2026-02-10T12:00:00", 60, 40);
@@ -309,7 +308,7 @@ test("Ladeplaner: billigster Anbieter, Ausschluss, Guthaben und Aktionspreis", a
   });
 
   const anbieter = (r: any) => r.days[0].legs.map((l: any) => l.p?.id ?? l.provider ?? l.j);
-  let r = await L.loesePlan(st());
+  const r = await L.loesePlan(st());
   nahe(r.cash, 16, "Kosten");
   nahe(r.kwh, 40, "Energie");
   assert.ok(JSON.stringify(anbieter(r)).includes("b"), JSON.stringify(r.days[0].legs));

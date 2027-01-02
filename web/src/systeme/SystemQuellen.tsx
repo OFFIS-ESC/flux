@@ -96,7 +96,7 @@ function HomeAssistant(uebernahme: Uebernahme) {
           /* die Seite zeigt den Ausfall schon an */
         });
 
-    lade();
+    void lade();
     const wecker = setInterval(lade, 5000);
     return () => clearInterval(wecker);
   }, []);

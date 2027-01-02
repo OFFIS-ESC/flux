@@ -20,6 +20,7 @@ Entwurf. Hier steht, woran als Nächstes gearbeitet wird und wo Hilfe willkommen
 - [x] Die übrigen Funktionen über 400 Zeilen aufteilen, ein Test verhindert neue
 - [x] Genauere Typen für Messwerte und Ladeplaner
 - [ ] Übrige `any` durch genaue Typen ersetzen, ein Test zählt sie
+- [x] Typische Fehler automatisch finden, mit `npm run fehlersuche`
 - [x] Automatische Tests der Oberfläche im Browser
 - [x] Kurzfassung von [README](../README.en.md) und [Mitmachen](../CONTRIBUTING.en.md) auf Englisch
 - [x] [Demo im Browser](https://offis-esc.github.io/flux/), ohne Installation

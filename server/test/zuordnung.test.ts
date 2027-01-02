@@ -13,7 +13,6 @@ const Z = await import("../src/quellen/zuordnung.js");
 const { extractFields } = await import("../src/quellen/fetcher.js");
 const H = await import("../src/geraete/heishamon.js");
 const E = await import("../src/homeassistant/energie.js");
-const { collectSection, applySection } = (await import("../src/betrieb/importexport.js")) as any;
 after(() => db.schliesse());
 
 const f = (label: string, unit: string, x: object = {}) =>

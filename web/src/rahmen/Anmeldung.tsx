@@ -38,7 +38,7 @@ export function Anmeldung({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    pruefe();
+    void pruefe();
     // Geänderte Rechte auch ohne neue Anmeldung bemerken.
     const sperre = (e: Event) => {
       setWeg((e as CustomEvent).detail === "selbst");

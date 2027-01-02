@@ -163,7 +163,7 @@ function starteCo2Abruf() {
     { ab: 3 },
   );
 
-  co2Abruf();
+  void co2Abruf();
   setInterval(co2Abruf, 60 * 60 * 1000);
 }
 
@@ -440,11 +440,11 @@ function starteSpritUndFahrzeug() {
     }
   }
 
-  fuelTick();
-  pleosTick();
+  void fuelTick();
+  void pleosTick();
   setInterval(() => {
-    fuelTick();
-    pleosTick();
+    void fuelTick();
+    void pleosTick();
   }, 30 * 1000);
 }
 
@@ -521,7 +521,7 @@ function starteCo2Bilanz() {
     },
   );
 
-  co2Verrechnung();
+  void co2Verrechnung();
   setInterval(co2Verrechnung, 5 * 60 * 1000);
 }
 
@@ -734,7 +734,7 @@ export function starteDienste(): void {
 
   if (!DEMO) starteUpdateSuche(APP_VERSION);
   void starteEingang();
-  starteSysteme();
+  void starteSysteme();
   setTimeout(() => {
     void starteHomeAssistant();
   }, 15000); // erst, wenn die Quellen gelesen sind

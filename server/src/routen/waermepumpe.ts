@@ -8,7 +8,6 @@ import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import { ladevorgaenge } from "../mobilitaet/ladevorgaenge.js";
 import { Router } from "express";
 import { getAbkuehlung } from "../waerme/abkuehlung.js";
-import { getAllHubSubDevices } from "../geraete/ccu.js";
 import * as db from "../db.js";
 import { getHeishaRawValue, heishaRawVorhanden } from "../quellen/fetcher.js";
 import {

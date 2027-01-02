@@ -73,7 +73,7 @@ export function useMessdaten(): Messdaten {
         })
         .catch(() => {});
 
-    werte();
+    void werte();
     const wecker = setInterval(werte, 10_000);
     return () => clearInterval(wecker);
   }, [lade]);

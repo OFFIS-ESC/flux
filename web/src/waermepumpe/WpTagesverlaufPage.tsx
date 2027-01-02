@@ -219,6 +219,7 @@ export function WpTagesverlaufPage() {
     }
 
     return [...gruppen.entries()].sort(([a], [b]) => gruppe(a).rang - gruppe(b).rang);
+    // oxlint-disable-next-line react/exhaustive-deps -- hängt über reihen und schluessel an allem, was sich ändern kann
   }, [reihen, schluessel, tVon, tBis]);
 
   // Im Hinweisfeld stehen die Werte aller Diagramme, nicht nur des berührten.

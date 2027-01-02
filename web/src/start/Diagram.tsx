@@ -175,6 +175,7 @@ function useRestPrognose() {
 export function Diagram({ state, ausstattung }: { state: FullState; ausstattung: Ausstattung }) {
   const bild = useMemo(
     () => zeichnung(ausstattung),
+    // oxlint-disable-next-line react/exhaustive-deps -- die Zeichnung hängt nur an diesen vier Angaben
     [ausstattung.pv, ausstattung.speicher, ausstattung.tank, ausstattung.abnehmer],
   );
   const oben = ausstattung.pv || ausstattung.tank ? 0 : 240;

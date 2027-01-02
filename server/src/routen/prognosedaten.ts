@@ -48,7 +48,6 @@ export function ladePrognoseRohPersistiert(): void {
 
 // Teure Rohdaten (Wetter/PV/CO₂) sammeln und cachen. tarifunabhängig.
 export async function aktualisierePrognoseRoh(): Promise<PrognoseRoh> {
-  const standort = pvanlagen.getPvStandort();
   const pad = (n: number) => String(n).padStart(2, "0");
   const isoTag = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const heute = new Date();

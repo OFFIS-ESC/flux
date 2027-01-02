@@ -10,7 +10,7 @@
 // also nur die gemessene Summe gegen diesen einen Wattwert. Es findet KEIN
 // realer Eingriff statt; die Überwachung zeigt an, warnt und protokolliert.
 
-import type { LpcMonitorConfig, SteuVe } from "../types.js";
+import type { LpcMonitorConfig } from "../types.js";
 import { log } from "../betrieb/logger.js";
 import { netzvorgabe } from "../anlage/netz.js";
 

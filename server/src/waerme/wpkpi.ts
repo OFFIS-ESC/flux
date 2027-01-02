@@ -36,7 +36,6 @@ const L_HZ_CANDS = ["Kompressorfrequenz", "Compressor_Freq"]; // ohne _Laeuft, d
 const L_ABTAU_CANDS = ["Abtauung", "Defrosting_State"];
 const L_FLOW_CANDS = ["Volumenstrom", "Pump_Flow", "Durchfluss"]; // l/min
 const L_MODUS = "_ModusCode"; // 1=Heiz, 2=WW, 3=Kühl (intern abgeleitet)
-const L_ELEKT = "_ElektrischW"; // W (elektrische Leistungsaufnahme, Shelly)
 
 // Ersten vorhandenen Kandidaten aus einem Sample-Objekt lesen.
 function pick(o: Record<string, number>, cands: string[]): number | undefined {

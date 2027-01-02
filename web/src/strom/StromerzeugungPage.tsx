@@ -150,6 +150,7 @@ export function StromerzeugungPage() {
     const m: Record<string, number> = {};
     for (const r of rows) for (const [id, v] of Object.entries(r.perSource)) m[id] = (m[id] ?? 0) + v;
     return m;
+    // oxlint-disable-next-line react/exhaustive-deps -- series und rows kommen aus tag und monat
   }, [rows]);
 
   // Alle Anlagen mit Ertrag im Tag oder Monat. Die Farbe hängt an der Anlage,
@@ -158,12 +159,14 @@ export function StromerzeugungPage() {
     const ids = (monat?.anlagen ?? []).map((a) => a.id);
     for (const s of series) if (!ids.includes(s.id)) ids.push(s.id);
     return pvFarben(ids);
+    // oxlint-disable-next-line react/exhaustive-deps -- series und rows kommen aus tag und monat
   }, [monat, tag]);
 
   const anlagen: PvAnlage[] = useMemo(() => {
     const l = (monat?.anlagen ?? []).filter((a) => (summeMonat[a.id] ?? 0) > 0 || series.some((s) => s.id === a.id));
     for (const s of series) if (!l.some((a) => a.id === s.id)) l.push({ id: s.id, label: s.label });
     return l;
+    // oxlint-disable-next-line react/exhaustive-deps -- series und rows kommen aus tag und monat
   }, [monat, summeMonat, tag]);
 
   const sichtbar = anlagen.filter((a) => !aus.has(a.id));

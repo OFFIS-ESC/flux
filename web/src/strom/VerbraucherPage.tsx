@@ -183,6 +183,7 @@ function GeraetDetail({ geraet, tag, farbe }: { geraet: Geraet; tag: string; far
     return () => {
       abgebrochen = true;
     };
+    // oxlint-disable-next-line react/exhaustive-deps -- key steht für den Zeitraum
   }, [geraet.id, gran, key]);
 
   const aktuelle = geladen?.key === key ? geladen : null;
@@ -319,7 +320,7 @@ export function VerbraucherPage({ state }: { state: FullState }) {
           if (!abgebrochen) setTag((p) => (p?.date === date ? p : { date, series: [] }));
         });
 
-    lade();
+    void lade();
     const wecker = istHeute ? setInterval(lade, 120000) : null; // Verlauf des laufenden Tages nachführen
     return () => {
       abgebrochen = true;

@@ -572,7 +572,7 @@ function applySection(key: SectionKey, data: any, mode: ImportMode, applySources
       }
       if (data?.systeme && typeof data.systeme === "object") {
         db.setSettingRaw("systeme", JSON.stringify(data.systeme));
-        starteSysteme();
+        void starteSysteme();
       }
       break;
     }

@@ -69,7 +69,7 @@ export function ProfilSeite({ state }: { state: FullState }) {
   }, []);
 
   useEffect(() => {
-    lade();
+    void lade();
   }, [lade]);
 
   useEffect(() => {

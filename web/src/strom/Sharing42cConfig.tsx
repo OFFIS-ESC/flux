@@ -103,7 +103,7 @@ export function Sharing42cConfig() {
   const aendere = (id: string, p: Partial<Abnehmer>) => {
     const l = abnehmer.map((a) => (a.id === id ? { ...a, ...p } : a));
     setAbnehmer(l);
-    sende("api/abnehmer", { abnehmer: l });
+    void sende("api/abnehmer", { abnehmer: l });
   };
 
   const quelle = (a: Abnehmer) => quellen.find((q) => q.id === a.sourceId);
@@ -139,7 +139,7 @@ export function Sharing42cConfig() {
         wert={mode}
         onChange={(m) => {
           setMode(m as Schluessel);
-          sende("api/sharing/config", { mode: m });
+          void sende("api/sharing/config", { mode: m });
         }}
       />
       <p className="ui-neben" style={{ margin: "6px 0 12px" }}>

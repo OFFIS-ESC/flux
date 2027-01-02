@@ -30,9 +30,9 @@ const warte = async (f: () => boolean) => {
   assert.ok(f());
 };
 
-let broker: any,
-  server: net.Server,
-  passwort = "richtig";
+let broker: any;
+let server: net.Server;
+const passwort = "richtig";
 
 const echt = globalThis.fetch;
 const port = () => (server.address() as AddressInfo).port;

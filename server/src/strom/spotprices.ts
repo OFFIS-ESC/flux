@@ -200,7 +200,7 @@ export async function backfillFromYear(startYear = BACKFILL_START_YEAR): Promise
   // Liste aller noch fehlenden Tage aufbauen
   let pending: string[] = [];
   let skipped = 0;
-  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+  for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
     const day = isoDate(d);
     if (hasSpotpreise(day)) {
       skipped++;

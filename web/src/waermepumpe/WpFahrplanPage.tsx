@@ -486,7 +486,7 @@ export function WpFahrplanPage() {
   }, []);
 
   useEffect(() => {
-    laden();
+    void laden();
   }, [laden]);
 
   const plan = entwurf ?? gespeichert ?? [];
@@ -538,7 +538,7 @@ export function WpFahrplanPage() {
       return;
     }
 
-    schreibe(plan, "Fahrplan gespeichert.");
+    void schreibe(plan, "Fahrplan gespeichert.");
   };
 
   const schalte = async (einschalten: boolean) => {
@@ -610,7 +610,7 @@ export function WpFahrplanPage() {
                 wert={aktiv ? 1 : 0}
                 disabled={busy || !frei || !darf("bedienen")}
                 onChange={(v) => {
-                  if ((v === 1) !== aktiv) schalte(v === 1);
+                  if ((v === 1) !== aktiv) void schalte(v === 1);
                 }}
               />
             }
