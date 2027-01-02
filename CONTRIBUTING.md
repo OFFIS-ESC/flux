@@ -1,6 +1,7 @@
 # Mitmachen
 
-Fehlermeldungen, Ideen und Code sind willkommen. *Contributions in English are welcome, too.*
+Fehlermeldungen, Ideen und Code sind willkommen. *Contributions in English are welcome, too, see the
+[short version in English](CONTRIBUTING.en.md).*
 
 Zum Anfangen eignen sich die Issues mit [good first issue](https://github.com/OFFIS-ESC/flux/labels/good%20first%20issue).
 Schreib kurz dazu, wenn du eines übernimmst. Wohin das Projekt will, steht im [Fahrplan](docs/FAHRPLAN.md). Für alle gilt

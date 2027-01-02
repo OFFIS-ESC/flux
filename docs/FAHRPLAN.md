@@ -21,10 +21,10 @@ Entwurf. Hier steht, woran als Nächstes gearbeitet wird und wo Hilfe willkommen
 - [x] Genauere Typen für Messwerte und Ladeplaner
 - [ ] Übrige `any` durch genaue Typen ersetzen, ein Test zählt sie
 - [x] Automatische Tests der Oberfläche im Browser
+- [x] Kurzfassung von [README](../README.en.md) und [Mitmachen](../CONTRIBUTING.en.md) auf Englisch
 
 ## Später
 
-- [ ] Kurzfassung der wichtigsten Seiten auf Englisch
 - [ ] Demo im Browser, ohne Installation
 - [ ] Oberfläche in weiteren Sprachen, wenn es Nachfrage gibt
 

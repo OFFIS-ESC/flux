@@ -14,10 +14,8 @@ FLUX läuft auf einem eigenen Rechner im Heimnetz und wird im Browser bedient, a
 Deine Messdaten bleiben bei dir. Welche Dienste FLUX für Preise, Wetter und Prognosen abruft, steht im
 [Handbuch](docs/HANDBUCH.md#welche-dienste-flux-im-internet-abruft).
 
-*English: FLUX is a self-hosted home energy management system. It records and visualises
-all energy flows of a household in 15-minute resolution, evaluates tariffs, feed-in and
-energy sharing under German regulation, and controls batteries, heat pumps, EV charging and
-switchable loads. The user interface and documentation are in German.*
+*English: FLUX is a self-hosted home energy management system. See the [short version in English](README.en.md).
+The user interface is in German.*
 
 <table>
   <tr>

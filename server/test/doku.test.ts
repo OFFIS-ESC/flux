@@ -38,6 +38,8 @@ test("Verweise in der Entwicklerdokumentation führen auf vorhandene Dateien", (
   for (const f of [
     "README.md",
     "CONTRIBUTING.md",
+    "README.en.md",
+    "CONTRIBUTING.en.md",
     "docs/ARCHITEKTUR.md",
     "docs/ERWEITERN.md",
     "docs/NEUES_GERAET.md",

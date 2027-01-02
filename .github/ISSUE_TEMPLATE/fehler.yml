@@ -4,7 +4,7 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Bitte keine Passwörter, Tokens, Standortdaten oder Seriennummern eintragen. Sicherheitslücken bitte nicht hier melden, siehe SECURITY.md.
+      value: "*English is welcome, too.* Bitte keine Passwörter, Tokens, Standortdaten oder Seriennummern eintragen. Sicherheitslücken bitte nicht hier melden, siehe SECURITY.md."
   - type: textarea
     id: was
     attributes: { label: Was ist passiert, description: "Und was hättest du erwartet?" }
