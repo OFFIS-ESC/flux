@@ -18,7 +18,8 @@ import {
 import { Schmal, wasserFarbe } from "./GasheizungSchema";
 import { HausKarte } from "./HausKarte";
 import type { KesselDaten } from "./KesselBild";
-import { hausWerte, type Werte, type WwAnlage } from "../waermepumpe/WpSchema";
+import { hausWerte } from "../waermepumpe/WpSchema";
+import { type Werte, type WwAnlage } from "../waermepumpe/schemaLage";
 import { STOFF, istStoff, stimmig, VOLL, type WpBau } from "../waermepumpe/wpBau";
 import { Karte, Kennzahl, Kennzahlen } from "../ui/Bausteine";
 import { useMasse } from "../ui/Diagramm";

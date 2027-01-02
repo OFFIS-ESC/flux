@@ -6,7 +6,8 @@
 
 import type { ReactNode } from "react";
 import { Karte, Werteliste } from "../ui/Bausteine";
-import { mitNachkomma, watttext, type Werte } from "../waermepumpe/WpSchema";
+import { mitNachkomma, watttext } from "../waermepumpe/SchemaGeraet";
+import { type Werte } from "../waermepumpe/schemaLage";
 
 const mitEinheit = (v: number | null | undefined, e: string, d = 1) => (v == null ? "–" : `${mitNachkomma(v, d)} ${e}`);
 

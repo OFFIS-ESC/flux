@@ -11,15 +11,9 @@ import { LEER, rechneFuer, type KesselWerte } from "./gasheizungModell";
 import { HausKarte } from "./HausKarte";
 import type { KesselDaten } from "./KesselBild";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen } from "../ui/Bausteine";
-import {
-  DEMO_RAEUME,
-  betrieb,
-  demoWerte,
-  mitNachkomma,
-  hausWerte,
-  leereWerte,
-  type Werte,
-} from "../waermepumpe/WpSchema";
+import { DEMO_RAEUME, demoWerte, hausWerte, leereWerte } from "../waermepumpe/WpSchema";
+import { mitNachkomma } from "../waermepumpe/SchemaGeraet";
+import { betrieb, type Werte } from "../waermepumpe/schemaLage";
 import {
   ERKLAERUNG,
   NAME,

@@ -12,7 +12,8 @@ import { RaumKacheln } from "./RaumKacheln";
 import { Karte, Symbol } from "../ui/Bausteine";
 import { ROHR_FARBEN } from "../ui/farben";
 import { WaermeschemaLive } from "./WaermeschemaLive";
-import { WPF_CSS, WpSchema, betrieb, type Werte, type WwAnlage } from "../waermepumpe/WpSchema";
+import { WPF_CSS, WpSchema } from "../waermepumpe/WpSchema";
+import { betrieb, type Werte, type WwAnlage } from "../waermepumpe/schemaLage";
 import { Kompakt } from "../waermepumpe/WpKompakt";
 import { mass, raumAuswahl, raumRaster, type WpBau } from "../waermepumpe/wpBau";
 

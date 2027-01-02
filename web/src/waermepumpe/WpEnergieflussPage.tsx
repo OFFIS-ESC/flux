@@ -14,7 +14,9 @@ import { GebaeudeErklaerung, GebaeudeKarte } from "../waerme/GebaeudeKarte";
 import { HausKarte } from "../waerme/HausKarte";
 import { AnsichtLink } from "../betrieb/einrichtungStart";
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Seite, Umschalter, Weblinks, Werteliste } from "../ui/Bausteine";
-import { bereinigt, betrieb, mitNachkomma, watttext, type Werte, type WwAnlage } from "./WpSchema";
+import { bereinigt } from "./WpSchema";
+import { mitNachkomma, watttext } from "./SchemaGeraet";
+import { betrieb, type Werte, type WwAnlage } from "./schemaLage";
 import { ERKLAERUNG, QUELLE, VOLL, variante, type WpBau } from "./wpBau";
 
 interface FlowResp {

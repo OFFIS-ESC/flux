@@ -8,18 +8,8 @@
 import type { CSSProperties } from "react";
 import { zahlText } from "../ui/chartUtils";
 import type { KesselDaten } from "../waerme/KesselBild";
-import {
-  INAKTIV,
-  LUFT,
-  STROM,
-  WARM,
-  mitNachkomma,
-  wasserFarben,
-  watttext,
-  type Betrieb,
-  type Kessel,
-  type Werte,
-} from "./WpSchema";
+import { STROM, mitNachkomma, watttext } from "./SchemaGeraet";
+import { INAKTIV, LUFT, WARM, wasserFarben, type Betrieb, type Kessel, type Werte } from "./schemaLage";
 import { QUELLE, STOFF, UEBERGABE, variante, type WpBau } from "./wpBau";
 
 // Die Kurzfassung selbst.
