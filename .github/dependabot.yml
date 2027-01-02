@@ -6,6 +6,9 @@ updates:
     schedule: { interval: monthly }
     groups:
       pakete: { patterns: ["*"], update-types: [minor, patch] }
+      # Große Sprünge einzeln, außer bei Paketen, die nur zusammen funktionieren.
+      react: { patterns: ["react", "react-dom", "@types/react", "@types/react-dom"], update-types: [major] }
+      typescript: { patterns: ["typescript"], update-types: [major] }
     ignore: # Die Typen gehören zur ältesten Node-Version, die FLUX unterstützt (22).
       - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
   - package-ecosystem: github-actions

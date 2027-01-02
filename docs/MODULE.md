@@ -463,7 +463,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 |---|---|
 | [App.tsx](../web/src/App.tsx) | Rahmen der Oberfläche: Menü, Kopfzeile, untere Leiste und die Zuordnung von Adresse zu Seite. |
 | [clipper-lib.d.ts](../web/src/clipper-lib.d.ts) | Typen für clipper-lib, soweit das 3D-Modell sie braucht. Das Paket bringt selbst keine mit. |
-| [dateien.d.ts](../web/src/dateien.d.ts) | Typ für Dateien, deren Adresse per „?url“ eingebunden wird. |
+| [dateien.d.ts](../web/src/dateien.d.ts) | Typen für Dateien, die kein TypeScript sind: Stilvorlagen und was per „?url“ nur als Adresse eingebunden wird. |
 | [main.tsx](../web/src/main.tsx) | Einstiegspunkt der Oberfläche. |
 | [svg.d.ts](../web/src/svg.d.ts) | Typen für eingebundene Bilder. |
 | [types.ts](../web/src/types.ts) | Gemeinsame Typen – werden von Backend und (kopiert) Frontend genutzt. |

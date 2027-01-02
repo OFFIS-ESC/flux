@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import ts from "typescript";
+// TypeScript 7 bringt keine Schnittstelle zum Lesen von Quellcode mehr mit, dieses Paket von Microsoft liefert sie.
+import ts from "@typescript/typescript6";
 import { dateien } from "../doku/erzeuge.js";
 
 const LANGE_ZEILEN = 447; // über 120 Zeichen, meist ein langer Text

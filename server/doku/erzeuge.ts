@@ -6,7 +6,8 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+// TypeScript 7 bringt keine Schnittstelle zum Lesen von Quellcode mehr mit, dieses Paket von Microsoft liefert sie.
+import ts from "@typescript/typescript6";
 import { AENDERNDE_ADRESSEN } from "../../web/src/hilfe/apiAendern.js";
 import { LESENDE_ADRESSEN } from "../../web/src/hilfe/apiLesen.js";
 
