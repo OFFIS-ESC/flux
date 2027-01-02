@@ -2,6 +2,13 @@
 
 Alle spürbaren Änderungen je Version. FLUX zählt Versionen fortlaufend.
 
+## v832
+
+- Heizlast: Auf dem Handy passt die Seite wieder in die Breite. Der Hinweis auf fehlende Angaben ragte über den Rand hinaus
+- Quellen: Die Testabfrage von Klimaanlage und Saugroboter zeigt Einheiten und die üblichen Bezeichnungen
+- Technik: Klimaanlage und Saugroboter sind Gerätebausteine. Neue Geräte können jetzt auch eine Auswahl anbieten, etwa eine Betriebsart, in Kachel, Regeln und Home Assistant
+- Technik: Bei jedem Beitrag prüft GitHub jede Seite und die wichtigsten Abläufe im Browser
+
 ## v831
 
 - Geräte mit verknüpfter Strommessung: Ein LED-Streifen mit WLED steht jetzt auch in der Verbraucherliste, wenn eine andere Quelle seinen Strom misst. In v830 fehlte er dort
