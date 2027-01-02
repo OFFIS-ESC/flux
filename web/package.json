@@ -13,12 +13,12 @@
     "clipper-lib": "^6.4.2",
     "leaflet": "^1.9.4",
     "pdfjs-dist": "^4.10.38",
-    "react": "^18.3.1",
+    "react": "^19.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "@types/react": "^18.3.5",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^18.3.0",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
